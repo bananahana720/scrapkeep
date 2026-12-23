@@ -364,7 +364,8 @@ func _step_roster() -> void:
 		_pending_play_action = ""
 		screens.sync_play_waiting(false, 1.0)
 		flow.press_start()
-	if _bg_loaded.has(CLASS_PREVIEW_PATH):
+	# The turning pilot is a drawn view of its own, and the first one asks for the whole yard.
+	if _bg_loaded.has(CLASS_PREVIEW_PATH) and (first_draws == null or first_draws.title_open):
 		screens.prepare_preview(_bg_loaded[CLASS_PREVIEW_PATH])
 
 

@@ -4,9 +4,13 @@ extends Node
 # draw, up to seconds each, and that draw waits. This renders an empty view of its own beside
 # the covered park. Any rendered view makes the engine ask for the pipelines of everything
 # standing in any world, so they compile together on all worker threads while nothing waits.
+# It renders only from the first mark on: loads and building use the same threads, and asked for
+# piece by piece the compiles would stand in front of every one of them.
 
 const PROBE_US := 2000
 
+# The title crew has been compiled, so other views may be drawn too.
+var title_open := false
 var _view: SubViewport
 var _lock := Mutex.new()
 var _freed := {}
@@ -21,7 +25,7 @@ func _ready() -> void:
 	_view = SubViewport.new()
 	_view.own_world_3d = true
 	_view.size = Vector2i(64, 64)
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var camera := Camera3D.new()
 	camera.cull_mask = 0
 	# Ambient occlusion decides which depth passes the pipelines are asked for.
@@ -35,6 +39,7 @@ func _ready() -> void:
 
 # Everything standing now counts for the next settled().
 func mark() -> void:
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_asked = false
 	_freed = {}
 

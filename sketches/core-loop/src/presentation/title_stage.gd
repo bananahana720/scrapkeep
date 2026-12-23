@@ -181,6 +181,8 @@ func setup(ctx, staged := false) -> void:
 			assets.ask_covered()
 		while is_instance_valid(draws) and not draws.settled():
 			await get_tree().process_frame
+		if is_instance_valid(draws):
+			draws.title_open = true
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		await RenderingServer.frame_post_draw
 	_layer = CanvasLayer.new()

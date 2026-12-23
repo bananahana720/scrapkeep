@@ -37,9 +37,12 @@ func _run() -> void:
 func _waits_for_the_driver() -> void:
 	var draws := FirstDraws.new()
 	root.add_child(draws)
+	var view := draws.get_child(0) as SubViewport
+	t.check("nothing is asked for while the yard is still being built", view.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 	var driver := Semaphore.new()
 	var compile := WorkerThreadPool.add_task(driver.wait, true)
 	draws.mark()
+	t.check("the mark asks for everything", view.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
 	t.check("nothing is settled before the marked frame is drawn", not draws.settled())
 	RenderingServer.frame_post_draw.emit()
 	t.check("the cover stays while one compile still runs", not await _settles(draws, 120))
