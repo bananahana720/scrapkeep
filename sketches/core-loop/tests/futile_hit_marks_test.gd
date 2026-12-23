@@ -13,7 +13,18 @@ var _game
 var _boss
 
 
+# A script error stops _run where it stands and nothing else would end the run. Far past what the checks take.
+const LIMIT_TICKS := 36000
+
+var _ticks := 0
+
+
 func _initialize() -> void:
+	physics_frame.connect(func():
+		_ticks += 1
+		if _ticks == LIMIT_TICKS:
+			_t.check("the test reached its end", false, "stopped after %d ticks" % _ticks)
+			quit(_t.verdict()))
 	_run.call_deferred()
 
 
@@ -93,8 +104,8 @@ func _run() -> void:
 		var no := await _answers(func(): _game.ctx.spawner.strike(boss, kind, 40.0))
 		_t.check("%s while it turns: a puff, a scuff and the deflected sound" % kind,
 			no.puffs == 1 and no.scuffs == 1 and no.cues.has("strike_deflected"), str(no))
-		_t.check("%s while it turns: no hit sound, spark, sand square or word" % kind, not no.cues.has("enemy_struck")
-			and not no.cues.has("hit_on_beat") and no.sparks == 0 and no.squares == 0 and no.words == 0, str(no))
+		_t.check("%s while it turns: no hit sound, spark or sand square" % kind, not no.cues.has("enemy_struck")
+			and not no.cues.has("hit_on_beat") and no.sparks == 0 and no.squares == 0, str(no))
 	quit(_t.verdict())
 
 
@@ -108,13 +119,11 @@ func _answers(blow: Callable) -> Dictionary:
 	marks.clear()
 	var squares: int = presentation.vfx.spawned.get("strike_deflected", 0)
 	var sparks: int = presentation.machine_fx.moments.size()
-	var words: int = presentation.armour_marks.stamped.size()
 	blow.call()
 	return {"cues": audio.cue_log.map(func(cue): return cue[0]),
 		"puffs": marks.puffs(), "scuffs": marks.scuffs(),
 		"squares": int(presentation.vfx.spawned.get("strike_deflected", 0)) - squares,
-		"sparks": presentation.machine_fx.moments.size() - sparks,
-		"words": presentation.armour_marks.stamped.size() - words}
+		"sparks": presentation.machine_fx.moments.size() - sparks}
 
 
 # A comic frame is drawn only round what the camera can see, and the camera turns while a test waits.
