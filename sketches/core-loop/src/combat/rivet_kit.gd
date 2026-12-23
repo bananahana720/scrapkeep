@@ -33,6 +33,8 @@ const PIN_WINDOW := 1.5
 const ARROW_LENGTH := 6.0
 const BLADE_RAYS := 32
 const RING_RAYS := 40
+# Light lies on ground at most this far under the ball; over a drop there is none.
+const GROUND_UNDER := 6.0
 const WAVE_ROWS := 6
 
 var blade: CutterBlade
@@ -710,7 +712,14 @@ func _ring_edge(shape: Dictionary) -> Array:
 
 # The ground at a point, or in front of the wall that stands between.
 func _ground_towards(from: Vector3, to: Vector3) -> Vector3:
-	return combat.floor_at(_commit_beam(from, from.direction_to(to), from.distance_to(to), 0.0)["endpoint"])
+	return _ground_below(_commit_beam(from, from.direction_to(to), from.distance_to(to), 0.0)["endpoint"], GROUND_UNDER)
+
+
+# Vector3.INF where nothing lies within `depth` under it.
+func _ground_below(at: Vector3, depth: float) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
+	var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * depth, Hitscan.WORLD))
+	return ground.get("position", Vector3.INF)
 
 
 func peak(id: String, at: Vector3) -> void:
@@ -989,7 +998,7 @@ func drive_step(ball: Vector3) -> int:
 			held.hold(enemy)
 			_excepted.append(enemy)
 	var shape := _commit_sector(ball, heading, drive_reach(), PI, 0.0, ctx.player.tuning.RADIUS)
-	heat.press("rivet_ram", shape, heading, drive_reach(), combat.floor_at(ball))
+	heat.press("rivet_ram", shape, heading, drive_reach(), _ground_below(ball, GROUND_UNDER))
 	for enemy in select(shape):
 		var to: Vector3 = enemy.global_position - ball
 		var id: int = enemy.get_instance_id()
