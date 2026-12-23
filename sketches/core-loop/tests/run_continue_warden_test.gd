@@ -39,6 +39,13 @@ func _run() -> void:
 	await _c.ticks(200)
 	_t.check("nothing wakes a Warden again", game.flow.state_name() == "gates" and not is_instance_valid(game.flow.warden))
 
+	# A park may lie still for a moment before it shows its cards; the ring comes with them.
+	for i in 6 * Engine.physics_ticks_per_second:
+		if game.build.gates.visible:
+			break
+		await _c.ticks(1)
+	_t.check("the cards are shown", game.build.gates.visible and game.flow.presenting_gates())
+
 	# The relic ring beside the cards sells its one relic.
 	_t.eq("a relic ring stands by the way out", _c.rings("dear").size(), 1)
 	game.run.add_cogs(5000)
