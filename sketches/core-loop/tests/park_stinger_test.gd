@@ -232,9 +232,10 @@ func _row_level_checks() -> void:
 		var row := MusicRows.cue(cue, options)
 		var e = MusicEngine.new()
 		e.band_muted = true
-		e.park_cue(cue, roundi(10.0 * Harmony.RATE) if row.rise else 0, 0, options, 0.0, "ev")
-		for action in _active(e):
-			e._run(action)
+		var lead := roundi(10.0 * Harmony.RATE) if row.rise else 0
+		e.park_cue(cue, lead, 0, options, 0.0, "ev")
+		while e.clock <= lead:
+			e.render(4096)
 		var trim := SfxBank.trim_db(row.trim_sound)
 		var up := {"riser_cargo_winch": 3.0, "drop_cargo_crash": 2.0}[cue] as float
 		var files: Array = e.park_cue_log.filter(func(entry): return entry.cell == 0 and entry.voice == row.voice and absf(entry.db - trim - up) < 0.01)
