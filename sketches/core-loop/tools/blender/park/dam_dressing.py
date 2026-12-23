@@ -1115,8 +1115,9 @@ def style_pipeline(d):
     while z < hl - 2.0:
         d.bar(d.d1, (-0.8, z), (0.8, z), 0.08, C("iron"), OFF_MARK, **top)
         z += 2.5
+    d.rect(d.base, -1.0, 1.0, -hl + 0.5, hl - 0.5, C("concrete_dk"), OFF_PAINT, **top)
     d.chips(d.d2, 120, [C(n) for n in ("concrete", "concrete_dk", "stone", "steel")], maxslope=2.0)
-    d.pass_flat(lambda i: concrete_color(d, i, (6.0, 2.0), "concrete_dk" if abs(i["lx"]) < 1.0 else "concrete", 0.05))
+    d.pass_flat(lambda i: concrete_color(d, i, (6.0, 4.0), "concrete", 0.04))
     return 0
 
 
@@ -1810,6 +1811,54 @@ def load_rows():
     return {r["id"]: r for r in park["park_rows"]}
 
 
+SKIRTED = ("pipeline_bridge",)
+
+
+def add_perimeter_skirt(d, out, depth=1.2, tone="concrete_dk"):
+    """A vertical concrete skirt diving `depth` m below ground along every outer boundary edge of d.facets,
+    sealing jagged drape edges into the terrain without lifting the rolling surface or touching d.base."""
+    from collections import Counter
+
+    def q2(p):
+        return (round(p[0], 3), round(p[1], 3))
+
+    edge_count = Counter()
+    edge_meta = {}
+    for poly, _ in d.facets:
+        c = centroid(poly)
+        n = len(poly)
+        for k in range(n):
+            a, b = poly[k], poly[(k + 1) % n]
+            key = tuple(sorted((q2(a), q2(b))))
+            edge_count[key] += 1
+            edge_meta[key] = (a, b, c)
+    base_col = C(tone)
+    for key, cnt in edge_count.items():
+        if cnt != 1:
+            continue
+        a, b, c = edge_meta[key]
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dx, dz)
+        if ln < 1e-4:
+            continue
+        # Outward normal in XZ: pick sign pointing away from the adjacent facet's centroid.
+        mx, mz = 0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])
+        nx, nz = -dz, dx
+        if nx * (c[0] - mx) + nz * (c[1] - mz) > 0:
+            a, b = b, a
+            dx, dz = b[0] - a[0], b[1] - a[1]
+        # Build quad whose geometric normal (e1 x e2) points horizontally along (-dz, 0, dx) in world space.
+        # Godots (+Y up): if p0=a_top, p1=b_top, p2=b_bot, p3=a_bot:
+        # e1 = b_top - a_top = (dx, dy, dz), e2 = b_bot - b_top = (0, -H, 0)
+        # e1 x e2 = (H*dz, 0, -H*dx) -> wait: (-dz, dx) is opposite, so flip order!
+        p0 = node_local(d, (a[0], a[2] + OFF_BASE, a[1]))
+        p1 = node_local(d, (b[0], b[2] + OFF_BASE, b[1]))
+        p2 = node_local(d, (b[0], b[2] - depth, b[1]))
+        p3 = node_local(d, (a[0], a[2] - depth, a[1]))
+        col = tint(base_col, 0.90 + 0.14 * hn(d.id, "skirt", key[0][0], key[0][1]))
+        out.add("enamel", [p0, p3, p2, p1], col, up=False)
+
+
 def build_row(rid, rows, ground):
     """Everything one `dam_<rid>` recipe holds: the dresser, the exception parts and the notes."""
     row = rows[rid]
@@ -1831,6 +1880,8 @@ def build_row(rid, rows, ground):
         notes.update(build_corner(d, extra))
         d.base.cap = cap - extra.tris()
     STYLES[rid](d)
+    if rid in SKIRTED:
+        add_perimeter_skirt(d, extra)
     return d, extra, lens, col, cls, notes
 
 
@@ -1878,6 +1929,8 @@ def build(rid, out_dir, rows, ground, count_only=False):
         has_col = rid in HAS_COL
         if has_col:
             base_nodes = [(name, [d.base], True), (name + "_arch", [extra, lens], True), (name + "-col", [col], False)]
+        elif rid in SKIRTED:
+            base_nodes = [(name, [d.base], True), (name + "_skirt", [extra], True)]
         else:
             base_nodes = [(name, [d.base], True)] + ([(name + "_haunch", [extra], True)] if extra.tris() else [])
         shells = (d.d1, d.d2)
@@ -1925,6 +1978,9 @@ def registry_rows(results):
             if fname == name and name == "dam_intake_deck":
                 row["exception"] = {"draws": 2}
                 row["exception_why"] = "The deck's drape and the haunch in its back corner are two primitives, so the drape's flush contract reads without the haunch; the landform class allows one draw."
+            if fname == name and name[4:] in SKIRTED:
+                row["exception"] = {"draws": 2}
+                row["exception_why"] = "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw."
             if fname == name and name == "dam_spillway_tunnel":
                 row["exception"] = {"draws": 3}
                 row["exception_why"] = "The concrete chute drape, the portal headwall arch and its -col trimesh are three primitives; the park_large class allows two."

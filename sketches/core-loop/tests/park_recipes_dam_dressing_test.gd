@@ -235,7 +235,7 @@ func row_misses(row: Dictionary, ground: Callable, lift: float) -> Dictionary:
 			misses.append("place: a dressed row keeps its greybox")
 		for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 			var vname := String(view.name)
-			if view.mesh == null or vname.ends_with(ParkRecipes.COL_SUFFIX) or vname.ends_with("_arch") or vname == HAUNCH:
+			if view.mesh == null or vname.ends_with(ParkRecipes.COL_SUFFIX) or vname.ends_with("_arch") or vname.ends_with("_skirt") or vname == HAUNCH:
 				continue
 			for s in view.mesh.get_surface_count():
 				var arrays := view.mesh.surface_get_arrays(s)
