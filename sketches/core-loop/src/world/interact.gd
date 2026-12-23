@@ -47,9 +47,6 @@ const DEVICES := {
 var ctx
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const CHALLENGE := "challenge"
-const CONTRACT_SIDE_M := 48.0
-# A sign's reach, a shelf label's reach and the shelf's half width.
-const CONTRACT_CLEAR_M := Interactables.GLYPH_REACH + Interactables.REACH * 2.0 + 5.0
 var devices: Array = []
 # The device E reaches this tick, or null, and the lock it keeps (see find_target).
 var target = null
@@ -277,9 +274,8 @@ func _queue_extras(stage: int, map_id: String, m) -> void:
 			var fspec_entry := {"id": fid, "device": "cracked_cache", "at": fat, "face": fspec["face"]}
 			Secrets.copy_front(fspec_entry, fspec)
 			queued.append({"d2": fat.distance_squared_to(spawn_at), "spec": fspec_entry, "relic_only": false, "world_find": fspec})
-		var contract_anchor := Interactables.relic_spot_for(map_id)
-		if contract_anchor != Vector2.INF:
-			var contract_at := _contract_spot(m, map_id, contract_anchor)
+		var contract_at := Interactables.contract_spot_for(map_id, m.play_rect if m != null and "play_rect" in m else Rect2())
+		if contract_at != Vector2.INF:
 			for cspec in TradePockets.stage_contract_devices(stage, ctx.run.run_seed, contract_at):
 				var cid := "contract_" + String(cspec["id"])
 				var cdict: Dictionary = cspec.merged({"id": cid, "face": Vector2(0.0, -1.0)}, true)
@@ -357,20 +353,6 @@ func _exit_tree() -> void:
 	_poll_salvage_prep(true)
 	_poll_glbs(true)
 	StageReaper.flush(self)
-
-
-# The stage's contract stands to one side of the relic spot: west, unless that leaves the park or puts its sign
-# in reach while the ball reads a risk site's shelf, where it would take one of the shelf's three labels.
-func _contract_spot(m, map_id: String, anchor: Vector2) -> Vector2:
-	var west := anchor + Vector2(-CONTRACT_SIDE_M, 0.0)
-	var east := anchor + Vector2(CONTRACT_SIDE_M, 0.0)
-	if m != null and "play_rect" in m and not m.play_rect.grow(-24.0).has_point(west):
-		return east
-	var shelves: Array = RiskSites.risk_payloads(map_id, m.park) if m != null and "park" in m else []
-	if shelves.any(func(p): return west.distance_to(p.at) < CONTRACT_CLEAR_M) \
-			and not shelves.any(func(p): return east.distance_to(p.at) < CONTRACT_CLEAR_M):
-		return east
-	return west
 
 
 func _spawn_device_on_ground(stage: int, spec: Dictionary, relic_only := false) -> Node3D:
@@ -474,9 +456,8 @@ func _place_park_extras(stage: int) -> void:
 			var fdata := Secrets.find_entry(String(fspec["find"]))
 			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:
 				ctx.codex.declare(fdata["codex"])
-		var contract_anchor := Interactables.relic_spot_for(map_id)
-		if contract_anchor != Vector2.INF:
-			var contract_at := _contract_spot(m, map_id, contract_anchor)
+		var contract_at := Interactables.contract_spot_for(map_id, m.play_rect if m != null and "play_rect" in m else Rect2())
+		if contract_at != Vector2.INF:
 			for cspec in TradePockets.stage_contract_devices(stage, ctx.run.run_seed, contract_at):
 				var cid := "contract_" + String(cspec["id"])
 				if _owned.any(func(d): return is_instance_valid(d) and d.id == cid):

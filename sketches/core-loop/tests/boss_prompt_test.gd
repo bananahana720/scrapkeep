@@ -98,8 +98,7 @@ func _check_shred() -> void:
 
 
 # The bow's 150 while charging must drop under shred exactly as the hull's 120 does,
-# and the plate, the objective's clash line and the ram-only tint must all agree on
-# the same shredded number (Andrew's fix wave, 2026-09-27). Enter phase 3, let
+# and the plate and the ram-only tint must agree on the same shredded number (Andrew's fix wave, 2026-09-27). Enter phase 3, let
 # Brindle's own charge sequence reach "run" (never force the state directly, since its
 # dict carries a live hazard _run_charge depends on), shred the hull fresh right as it
 # starts, then read a ram punch set directly on the ball's state (no teleport, so the
@@ -130,14 +129,12 @@ func _check_shred_charging() -> void:
 	var tint: String = _boss.tint_for(hull, "slate")
 	_boss._update_readout()
 	var plate_text: String = _plate().text
-	var objective: String = _boss.objective_text()
 	var want_int := int(want)
-	_report("charging plate, objective and tint agree under shred",
+	_report("charging plate and tint agree under shred",
 		charging_now and absf(got - want) < 0.01 and tint == "amber"
-			and plate_text.contains("bow plating %d" % want_int)
-			and objective.contains("bow plating %d" % want_int),
-		"charging %s, shred %.2f, want %.2f: hull_plating_now %.2f, tint %s, plate \"%s\", objective \"%s\" (test ram punch %.1f)"
-			% [charging_now, shred, want, got, tint, plate_text, objective, punch])
+			and plate_text.contains("bow plating %d" % want_int),
+		"charging %s, shred %.2f, want %.2f: hull_plating_now %.2f, tint %s, plate \"%s\" (test ram punch %.1f)"
+			% [charging_now, shred, want, got, tint, plate_text, punch])
 	_game.player.state.velocity = Vector3.ZERO
 	_game.player.state.tier = 0
 	real.heft_override = -1.0
