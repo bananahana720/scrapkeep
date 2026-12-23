@@ -52,6 +52,17 @@ func near(at: Vector3, radius: float) -> bool:
 	return not _root.get_world_3d().direct_space_state.intersect_shape(_query, 1).is_empty()
 
 
+# Every drawn point of a mesh in the world, a skinned one in the pose its bones have now.
+static func points(view: MeshInstance3D) -> PackedVector3Array:
+	var skeleton := view.get_node_or_null(view.skeleton) as Skeleton3D
+	if view.skin == null or skeleton == null:
+		return view.global_transform * view.mesh.get_faces()
+	var out := PackedVector3Array()
+	for bone_faces in _by_bone(view, skeleton):
+		out.append_array(skeleton.global_transform * skeleton.get_bone_global_pose(bone_faces[0]) * bone_faces[1])
+	return out
+
+
 func _add(faces: PackedVector3Array, mesh: MeshInstance3D, skeleton: Skeleton3D, bone: int) -> void:
 	if faces.is_empty():
 		return
