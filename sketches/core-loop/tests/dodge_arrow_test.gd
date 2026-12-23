@@ -1,10 +1,12 @@
 # PLANT --plant-nearer-edge -> [rolling across the middle: one side only]
+# PLANT --plant-open-ground -> [a wall on the nearer side: the other side]
 # PLANT --plant-no-cruise -> [above cruise never back, however wide the line]
 extends SceneTree
 
 # The dodge arrow (near_miss.gd escape, way_out.gd). It points where the ball will be out soonest
 # when the blow lands, keeps its side while the ball rolls across the middle, changes once when the
-# ball clearly turns back, and does not ask a fast ball to turn round.
+# ball clearly turns back, and does not ask a fast ball to turn round. A side that ends at a wall or
+# a drop is passed over when the arrow first shows, and that is not judged again.
 
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -16,9 +18,10 @@ const WARN := 2.0
 const CRUISE := 14.0
 
 var _t := T.new("dodge_arrow_test")
-var _ball := Node3D.new()
+var _ball := RigidBody3D.new()
 var _speed := Vector3.ZERO
 var _nearer := OS.get_cmdline_user_args().has("--plant-nearer-edge")
+var _open_ground := OS.get_cmdline_user_args().has("--plant-open-ground")
 var _no_cruise := OS.get_cmdline_user_args().has("--plant-no-cruise")
 
 
@@ -32,11 +35,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_ball.freeze = true
 	root.add_child(_ball)
 	for hz in [60, 90, 120]:
 		_rolling(hz)
 		_beside_another(hz)
 	_turning_back()
+	await _ground()
 	quit(_t.verdict())
 
 
@@ -148,10 +153,69 @@ func _late_side(sideways: float, half := HALF) -> String:
 	return "right" if dir.x > 0.9 else ("left" if dir.x < -0.9 else str(dir))
 
 
-func _watch() -> Node:
+func _ground() -> void:
+	var floor_box := _box(Vector3(0.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0))
+	_t.check("open ground: the nearer side", await _shown(1.0) == ["right"])
+	var wall := _box(Vector3(HALF + 0.5, 2.0, -20.0), Vector3(0.4, 4.0, 60.0))
+	var seen := await _shown(1.0)
+	_t.check("a wall on the nearer side: the other side", seen == ["left"], str(seen))
+	seen = await _shown(-1.0, 2.0)
+	_t.check("rolling at the wall: the other side to the end", seen == ["left"], str(seen))
+	seen = await _shown(1.0, 0.0, wall)
+	_t.check("the wall goes: not judged again", seen == ["left"], str(seen))
+	seen = await _shown(1.0, 0.0, null, true)
+	_t.check("a wall comes: not judged again", seen == ["right"], str(seen))
+	floor_box.free()
+	var ledge := _box(Vector3(HALF - 20.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0))
+	seen = await _shown(1.0)
+	_t.check("a drop past the nearer side: the other side", seen == ["left"], str(seen))
+	ledge.free()
+	var ramp := _box(Vector3(0.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0), 0.45)
+	seen = await _shown(1.0)
+	_t.check("a slope the ball can roll up is no wall", seen == ["right"], str(seen))
+	ramp.free()
+
+
+# The sides shown through one warning. `goes` is taken away, or a wall put up, after the first arrow.
+func _shown(from: float, sideways := 0.0, goes: Node = null, comes := false) -> Array:
+	var lane := _lane()
+	var watch := _watch(not _open_ground)
+	var wall: Node = null
+	_ball.position = Vector3(from, 2.0, -20.0)
+	_speed = Vector3(sideways, 0.0, 0.0)
+	await _settle()
+	var seen := []
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	for tick in int(WARN / dt):
+		lane.age = tick * dt
+		watch.step(dt)
+		var dir: Vector3 = watch.escape()["dir"]
+		var side := "right" if dir.x > 0.9 else ("left" if dir.x < -0.9 else str(dir))
+		if seen.is_empty() or seen[-1] != side:
+			seen.append(side)
+		_ball.position += _speed * dt
+		if tick == 0:
+			if goes != null:
+				goes.free()
+			if comes:
+				wall = _box(Vector3(HALF + 0.5, 2.0, -20.0), Vector3(0.4, 4.0, 60.0))
+			await _settle()
+	for thing in [watch, lane, wall]:
+		if thing != null:
+			thing.free()
+	return seen
+
+
+func _settle() -> void:
+	for i in 3:
+		await physics_frame
+
+
+func _watch(on_ground := false) -> Node:
 	var watch := NearMiss.new()
 	watch.setup(_Bus.new(), func() -> Vector3: return _ball.global_position, func() -> Vector3: return _speed,
-		Callable() if _no_cruise else func() -> float: return CRUISE)
+		Callable() if _no_cruise else func() -> float: return CRUISE,
+		func(from: Vector3, to: Vector3) -> bool: return NearMiss.WayOut.can_roll(from, to, _ball) if on_ground else true)
 	root.add_child(watch)
 	watch.set_physics_process(false)
 	return watch
@@ -163,3 +227,15 @@ func _lane(half := HALF) -> Hazard:
 	lane.commit_lane("stamp", Threat.Type.LANE, Vector3.ZERO, Vector3.FORWARD, 3.0, 40.0, half, 5.0, WARN, 2.0)
 	root.add_child(lane)
 	return lane
+
+
+func _box(at: Vector3, size: Vector3, lean := 0.0) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
+	body.add_child(shape)
+	body.position = at
+	body.rotation.z = lean
+	root.add_child(body)
+	return body

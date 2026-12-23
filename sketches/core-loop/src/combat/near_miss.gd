@@ -25,6 +25,8 @@ var ball: Callable
 # Without these two the ball counts as still.
 var velocity: Callable
 var cruise: Callable
+# can_roll of way_out.gd for the ball. Without it the ground counts as open.
+var rolls: Callable
 var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
 var fired := 0
 
@@ -36,12 +38,14 @@ var _standing := -1.0
 var _escape := {}
 
 
-func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), cruise_ref := Callable()) -> void:
+func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), cruise_ref := Callable(),
+		rolls_ref := Callable()) -> void:
 	name = "NearMiss"
 	events = events_ref
 	ball = ball_ref
 	velocity = velocity_ref
 	cruise = cruise_ref
+	rolls = rolls_ref
 	events.player_hit.connect(func(_amount: float, _source: String): _hit_pending = true)
 
 
@@ -154,7 +158,7 @@ func step(delta: float) -> void:
 func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
 	var rolling: Vector3 = velocity.call() if velocity.is_valid() else Vector3.ZERO
 	return w.way.pick(d, at, rolling, _seconds_left(w, at, d), _clock,
-		float(cruise.call()) if cruise.is_valid() else INF).duplicate()
+		float(cruise.call()) if cruise.is_valid() else INF, rolls).duplicate()
 
 
 static func _front_of(d: Dictionary) -> float:

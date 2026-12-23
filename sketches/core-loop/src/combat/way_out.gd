@@ -1,8 +1,11 @@
 extends RefCounted
 # The way out of one warning. It reckons with where the ball will be when the blow lands, and once
-# it has named a side it stays with it until another is clearly shorter from there. Walls, drops
-# and other warnings do not count: they come and go while the ball rolls, and the arrow with them.
+# it has named a side it stays with it until another is clearly shorter from there. Walls
+# and drops stand still: they are looked for once, when the arrow first shows. Other warnings do not
+# count, they come and go while the ball rolls and the arrow would with them.
 # Shapes are the descriptors of threat_grammar.gd. It only advises: nothing here moves the ball.
+
+const Tuning := preload("res://src/movement/tuning.gd")
 
 # Another side takes over when its way is under this share of the held one, this much shorter,
 # and stays so for SURE_S: one bounce does not turn the arrow.
@@ -17,9 +20,17 @@ const TRAIL_M := 0.25
 const TURN_S := 1.0
 const BACK := 0.3
 const LAST_RESORT_M := 10000.0
+const WORLD_LAYER := 1
+const STRIDE_M := 1.0
+# More than this up or down in one stride is a wall or a drop.
+const STEP_M := 1.2
+const SHIN_M := 0.7
+const AIR_M := 12.0
 const NONE := {"dir": Vector3.ZERO, "metres": 0.0}
 
 var _held := {}
+# The edges found walled when the arrow first showed.
+var _walled: Array[String] = []
 var _shorter_since := INF
 
 
@@ -29,17 +40,21 @@ static func nearest(d: Dictionary, at: Vector3) -> Dictionary:
 	return NONE if best.is_empty() else _way(d, at, best)
 
 
-# `seconds` until the blow lands.
-func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: float, cruise := INF) -> Dictionary:
+# `seconds` until the blow lands. `rolls` says whether the ball can roll from one place to another.
+func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: float, cruise := INF, rolls := Callable()) -> Dictionary:
 	var meets := _local(d, meeting(d, at, velocity, seconds))
 	var sides := _sides(d, meets, _held.get("bearing", Vector3.ZERO))
 	if sides.is_empty():
 		return NONE
+	var first := _held.is_empty()
 	var held := _follow(meets, sides)
 	for side: Dictionary in sides + [held]:
 		if not side.is_empty():
 			side["turn"] = _turn(_way_dir(d, at, side), velocity, cruise)
-	var choice := _shortest(sides)
+	if first and rolls.is_valid():
+		_look_for_walls(d, at, meets, sides, rolls)
+	var free := sides.filter(func(side: Dictionary) -> bool: return not _walled.has(side["edge"]))
+	var choice := _shortest(sides if free.is_empty() else free)
 	if not held.is_empty() and not _gives_way(held, choice, clock):
 		choice = held
 	_held = choice
@@ -53,6 +68,54 @@ static func meeting(d: Dictionary, at: Vector3, velocity: Vector3, seconds: floa
 		return at
 	var dir := flat.normalized()
 	return at + dir * minf(flat.length() * seconds, _run_out(d, _local(d, at), dir))
+
+
+# Whether a ball can roll from `from` to `to`, with no wall and no drop in the way.
+static func can_roll(from: Vector3, to: Vector3, ball: PhysicsBody3D) -> bool:
+	var space := ball.get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * AIR_M, WORLD_LAYER, [ball.get_rid()])
+	var hit := space.intersect_ray(ray)
+	if hit.is_empty():
+		return false
+	var foot := Vector3(from.x, hit["position"].y, from.z)
+	var way := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	var strides := maxi(1, ceili(way.length() / STRIDE_M))
+	for i in strides:
+		var next := foot + way / strides
+		ray.from = next + Vector3.UP * STEP_M
+		ray.to = next + Vector3.DOWN * STEP_M
+		hit = space.intersect_ray(ray)
+		if hit.is_empty():
+			return false
+		next.y = hit["position"].y
+		ray.from = foot + Vector3.UP * SHIN_M
+		ray.to = next + Vector3.UP * SHIN_M
+		if not space.intersect_ray(ray).is_empty():
+			return false
+		foot = next
+	return true
+
+
+# Marks the sides that end at a wall or a drop, the shortest first, until one is free. With none
+# free the shortest stays.
+func _look_for_walls(d: Dictionary, at: Vector3, meets: Vector3, sides: Array, rolls: Callable) -> void:
+	var left := sides.duplicate()
+	while not left.is_empty():
+		var side := _shortest(left)
+		if rolls.call(at, _past(d, at, meets, side)):
+			return
+		_walled.append(side["edge"])
+		left.erase(side)
+	_walled.clear()
+
+
+# Where the ball, met at `p`, stands clear of the edge.
+static func _past(d: Dictionary, at: Vector3, p: Vector3, side: Dictionary) -> Vector3:
+	var bearing: Vector3 = side["bearing"]
+	var spot: Vector3 = p + bearing * (side["cost"] + Tuning.RADIUS)
+	if side.has("round"):
+		spot = bearing * maxf(side["round"] + (Tuning.RADIUS if side["edge"] == "r_out" else -Tuning.RADIUS), 0.0)
+	return at - _local(d, at) + spot
 
 
 func _gives_way(held: Dictionary, other: Dictionary, clock: float) -> bool:
