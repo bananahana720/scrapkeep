@@ -10,7 +10,7 @@ extends SceneTree
 # PLANT --plant-moving-mark -> [60 Hz, run_down: a mark stays where it appeared]
 # PLANT --plant-no-crouch -> [60 Hz, run_down: a chaser is down for 0.3 s before its mark]
 # PLANT --plant-no-pause -> [a stopped blow buys 0.4 s without another]
-# PLANT --plant-forgets-the-answer -> [run_down: whoever turns out of a mark gets by without another]
+# PLANT --plant-forgets-the-answer -> [trio: whoever turns out of a mark gets by without another]
 # PLANT --plant-by-heart -> [another try gets another order]
 
 const Game := preload("res://src/game.gd")
