@@ -3312,6 +3312,9 @@ def build_giant(rid, out_dir):
 
 
 def build(rid, out_dir):
+    if rid == "annex_hall":
+        import annex_hall
+        return annex_hall.build(out_dir)
     if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_wall_60x24x6", "flume_pour_spout"):
         return build_giant(rid, out_dir)
     if rid in LINERS:

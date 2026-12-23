@@ -743,6 +743,7 @@ func _aim_crane(h, i: int) -> void:
 	var sweep := 1.0 if i == 0 else -1.0
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Works.sweep_band(to_ball.length()), bearing - sweep * Rules.CRANE_SPAN * 0.5,
 		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
+	h.tall = true  # The boom swings overhead and is not stopped by the lie of the ground.
 
 
 # Load the end nearest the first strike after the ship has travelled through the wind-up.

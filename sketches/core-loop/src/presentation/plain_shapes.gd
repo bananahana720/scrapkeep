@@ -43,6 +43,13 @@ static func piece(mesh: Mesh, colour: Color, at: Vector3, turn := Vector3.ZERO) 
 	return view
 
 
+# Which way is up from the ground at a spot. floor_at: its height at (x, z).
+static func normal(floor_at: Callable, at: Vector3) -> Vector3:
+	var over_x: float = floor_at.call(at.x + 0.5, at.z) - floor_at.call(at.x - 0.5, at.z)
+	var over_z: float = floor_at.call(at.x, at.z + 0.5) - floor_at.call(at.x, at.z - 0.5)
+	return Vector3(-over_x, 1.0, -over_z).normalized()
+
+
 # How far a body reaches below and above its own middle, unscaled.
 static func span(body: Node3D) -> Vector2:
 	var low := INF

@@ -165,13 +165,14 @@ const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_enga
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
 	"break_yard_crew": "pack_arrived",
 	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
+	"knock_caisson": "warden_engaged", "hear_tube": "warden_engaged", "ride_tube": "warden_engaged",
 	"slam_skip": "warden_engaged", "clear_skip": "warden_engaged", "ram_warden": "warden_engaged", "knock_prop": "warden_engaged", "cut_rope": "warden_engaged",
 	"mind_dodge": "warden_engaged", "mind_strike": "boss_arena_entered", "mind_over": "boss_arena_entered", "mind_side": "boss_arena_entered",
 	"mind_weight": "boss_arena_entered", "mind_behind": "boss_arena_entered", "mind_run_up": "boss_arena_entered",
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
-	"ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
+	"ride_sheet", "line_fight", "knock_caisson", "hear_tube", "ride_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
 const TOAST_KEY := "hud:toast"
@@ -277,6 +278,8 @@ var _health: Control
 var _plate: Control
 var _plate_floor := Vector2.ZERO
 var boss_plate: Control
+# What the Warden's fight says of the bar, as last seated.
+var _plate_claim := ""
 var boss_spot: Control
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
@@ -627,10 +630,14 @@ func setup(game_ref, menu_profile = null) -> void:
 	why_callout.ball_box = ball_rect
 	rack_name = RackName.new()
 	rack_name.playing = func() -> bool: return game.flow.in_play() and not _quiet and not (_busy != null and _busy.signs_wait())
+	rack_name.ball_box = ball_rect
 	add_child(rack_name)
 	if game.build != null:
 		rack_name.racks = game.build.racks
 		game.build.racks.bought.connect(func(row: Dictionary) -> void:
+			# In a fight the piece that flies onto the ball says it alone.
+			if _busy != null and _busy.fighting():
+				return
 			part_name.show_bought(RackWords.of(row))
 			_seat_part_name())
 	part_name = PartName.new()
@@ -1230,13 +1237,15 @@ func _begin_engagement(engaged: bool) -> void:
 
 
 func _seat_boss_plate() -> void:
-	var warden = game.flow.warden if _engaged else _brindle_hull()
+	_plate_claim = _warden_claim()
+	var claimed := _plate_claim == "warden"
+	var warden = game.flow.warden if _engaged or claimed else _brindle_hull()
 	var posture: bool = is_instance_valid(warden) and warden.has_method("fight") and warden.fight() == "posture"
 	var body = warden if posture else game.world.rogue
-	if is_instance_valid(body):
+	if is_instance_valid(body) and _plate_claim != "wait":
 		if boss_plate == null:
 			boss_plate = BossPlate.new()
-		boss_plate.bind(body, _arena_phases() if posture and not _engaged else null)
+		boss_plate.bind(body, _arena_phases() if posture and not _engaged and not claimed else null)
 		mount_plate(boss_plate)
 	elif boss_plate != null:
 		if _plate == boss_plate:
@@ -1244,6 +1253,11 @@ func _seat_boss_plate() -> void:
 		boss_plate.unbind()
 		boss_plate.queue_free()
 		boss_plate = null
+
+
+func _warden_claim() -> String:
+	var warden = game.flow.warden
+	return String(warden.plate_claim()) if is_instance_valid(warden) and warden.has_method("plate_claim") else ""
 
 
 # A Warden's or a boss's bar stands on the screen.
@@ -1966,8 +1980,8 @@ func objective_reading() -> Dictionary:
 		var to = warden.where_now()
 		if to is Vector3 and not to.is_finite():
 			id = ""
-	if id == "":
-		return {"id": "", "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
+	if id in ["", Objectives.IN_TUBE]:
+		return {"id": id, "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
 	var words := Objectives.words(id)
 	if id == "break_guard" and warden != null and warden.get("guard_words"):
 		words = warden.guard_words
@@ -2172,6 +2186,8 @@ func _process(delta: float) -> void:
 	var pf := Engine.get_physics_frames()
 	var phys_ticks := pf - _hud_last_pframe if _hud_last_pframe >= 0 else 1
 	var ran_phys := phys_ticks != 0
+	if ran_phys and _warden_claim() != _plate_claim:
+		_seat_boss_plate()
 	_hud_last_pframe = pf
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var flow = game.flow

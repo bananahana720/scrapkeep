@@ -8,12 +8,18 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const STICKY := 1.2
 # The rope reaches the held target a little further, so the mark does not flip at its end.
 const HELD_REACH := 1.05
+# How old the last picture may be for the press to take the target it showed.
+const SHOWN_S := 0.1
 # A near enemy beats a far one that is a little closer to the aim.
 const NEAR_WEIGHT := 0.5
 # A choice between a hook point and an enemy stays until the aim is this far off it, one between two
 # enemies until the aim is this far past the middle between them.
 const HOLD_DEG := 2.0
 const ENEMY_HOLD_DEG := 0.5
+# Who looks near a Warden means the Warden. Another machine takes the hook only with the aim on its body, or this much
+# nearer to its edge than to the Warden's. The one that has the hook keeps it for WARDEN_HOLD_DEG more.
+const WARDEN_LEAD_DEG := 3.0
+const WARDEN_HOLD_DEG := 1.0
 # A hook point this near the aim counts as aimed at. An enemy within POINT_TIE_DEG of it still wins.
 const POINT_DEG := 5.0
 const POINT_TIE_DEG := 3.0
@@ -51,6 +57,7 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 	var reach: float = tuning.f("rope_range")
 	var cone := deg_to_rad(tuning.f("harpoon_lock_deg"))
 	forward = forward.normalized()
+	kit.look = forward
 	var tall := _tall_ones(enemies)
 	var handle := _handle(tall, space, from, forward, ball, reach)
 	if not handle.is_empty():
@@ -67,8 +74,10 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 			enemies.erase(one)
 			held = null if held == one else held
 	var found := _in_lock(_this_look(kit, enemies, forward), held, locked, cone, from, forward, ball, reach)
-	kit.lock_best = found.near + found.far
+	kit.lock_best = found.near + found.far + found.wardens
 	var pick := _nearer(high.near, _first_free(space, found.near, from, ball), from)
+	if not found.wardens.is_empty() and (pick.is_empty() or pick.body != found.wardens[0].body):
+		pick = _warden_first(pick, _first_free(space, found.wardens, from, ball))
 	var points := _hook_points(space, from, forward, ball, reach, last.get("point") if last.has("hook_point") else null,
 		INF if pick.is_empty() else rad_to_deg(pick.off) - _tie_deg(pick, false))
 	var swing: Dictionary = points.near
@@ -95,6 +104,52 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 			beyond["far"] = clampf((ball.distance_to(beyond.point) - reach) / (reach * BEYOND), 0.0, 1.0)
 			world["beyond"] = beyond
 	return world
+
+
+# The target the last picture showed, if a press would take another one now and the shown one can still be hooked.
+# Otherwise nothing. Of two places on plain ground the newer one is right.
+static func shown(kit, tuning, space: PhysicsDirectSpaceState3D, ball: Vector3) -> Dictionary:
+	var aim: Dictionary = kit.shown_aim
+	if int(aim.get("state", Augments.AIM_NONE)) == Augments.AIM_NONE \
+			or Engine.get_physics_frames() - kit.shown_tick > SHOWN_S * Engine.physics_ticks_per_second:
+		return {}
+	if int(kit.aim.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE and kit.aim.get("body") == aim.get("body") \
+			and kit.aim.has("hook_point") == aim.has("hook_point"):
+		return {}
+	aim = aim.duplicate()
+	var reach: float = tuning.f("rope_range")
+	if aim.has("body"):
+		var body = aim.body
+		if not is_instance_valid(body) or not body is CollisionObject3D or body.collision_layer == 0:
+			return {}
+		if body.is_in_group("enemy"):
+			if not _takes_hook(body):
+				return {}
+			aim.merge(_on_enemy(body, ball), true)
+		elif (body.collision_layer & Augments.GRAPPLE_HANDLE_MASK) != 0:
+			aim.point = body.global_position
+		if not (_line_free(space, body, ball, ball) if body.is_in_group("enemy") else _reaches(space, ball, aim.point)):
+			return {}
+		reach *= HELD_REACH
+	elif not _reaches(space, ball, aim.point):
+		return {}
+	if ball.distance_to(aim.point) > reach or (aim.point - ball).slide(Vector3.UP).dot(kit.look) <= 0.0:
+		return {}
+	return aim
+
+
+static func _reaches(space: PhysicsDirectSpaceState3D, ball: Vector3, at: Vector3) -> bool:
+	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, at, Augments.WORLD_MASK))
+	return wall.is_empty() or wall.position.distance_to(at) <= 0.65
+
+
+static func _warden_first(pick: Dictionary, warden: Dictionary) -> Dictionary:
+	if warden.is_empty() or pick.is_empty():
+		return warden if pick.is_empty() else pick
+	if pick.off <= (deg_to_rad(ENEMY_HOLD_DEG) if pick.held else 0.0):
+		return pick
+	var lead := WARDEN_LEAD_DEG + (WARDEN_HOLD_DEG if warden.held else 0.0) - (WARDEN_HOLD_DEG if pick.held else 0.0)
+	return pick if warden.off - pick.off >= deg_to_rad(lead) else warden
 
 
 # All enemies, or in a crowd one half of them and the best of the look before, so none that matters drops out.
@@ -253,11 +308,15 @@ static func _in_lock(enemies: Array, held, locked: bool, cone: float, from: Vect
 		reach: float) -> Dictionary:
 	var near: Array[Dictionary] = []
 	var far: Array[Dictionary] = []
+	# The best Warden once more by itself, so a crowd before it never pushes it out of the few that are kept.
+	var wardens: Array[Dictionary] = []
 	var limit := reach * (1.0 + BEYOND)
 	var limit_squared := limit * limit
 	var ball_cone := cos(maxf(cone * 2.5, deg_to_rad(PARALLAX_MIN_CONE_DEG)))
 	if held != null:
 		_weigh_held(held, locked, near, far, cone, from, forward, ball, reach)
+		if not near.is_empty() and held.has_method(&"draws_hook"):
+			wardens.append(near[0])
 	for enemy: Node3D in enemies:
 		var at := enemy.global_position
 		var from_ball := at - ball
@@ -278,9 +337,11 @@ static func _in_lock(enemies: Array, held, locked: bool, cone: float, from: Vect
 		if gap <= reach:
 			if near.size() < LINE_CHECKS or score < near[-1].score:
 				_keep(near, LINE_CHECKS, enemy, off, off <= 0.0, false, score)
+			if enemy.has_method(&"draws_hook"):
+				_keep(wardens, 1, enemy, off, off <= 0.0, false, score)
 		elif far.size() < BEYOND_CHECKS or score < far[-1].score:
 			_keep(far, BEYOND_CHECKS, enemy, off, off <= 0.0, false, score)
-	return {"near": near, "far": far}
+	return {"near": near, "far": far, "wardens": wardens}
 
 
 # The target of the last look gets a wider cone and a head start, and a longer rope if it was in reach. It
@@ -304,11 +365,15 @@ static func _weigh_held(held: Node3D, locked: bool, near: Array[Dictionary], far
 		_keep(far, BEYOND_CHECKS, held, off, under, true, score)
 
 
+# A Warden without a guard gives the line nothing to pull on.
+static func _takes_hook(enemy: Node3D) -> bool:
+	return enemy is CollisionObject3D and (enemy.collision_layer & Augments.ENEMY_MASK) != 0 and Augments.hookable_body(enemy) \
+		and not enemy.get_meta("guardless", false) and not (enemy.has_method(&"draws_hook") and not enemy.draws_hook())
+
+
 # Only the few whose line will be looked at are kept, so a crowd is never sorted.
 static func _keep(best: Array[Dictionary], most: int, enemy: Node3D, off: float, under: bool, held: bool, score: float) -> void:
-	# A Warden without a guard gives the line nothing to pull on.
-	if not enemy is CollisionObject3D or (enemy.collision_layer & Augments.ENEMY_MASK) == 0 or not Augments.hookable_body(enemy) \
-			or enemy.get_meta("guardless", false):
+	if not _takes_hook(enemy):
 		return
 	var place := best.size()
 	while place > 0 and score < best[place - 1].score:

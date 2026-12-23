@@ -61,6 +61,8 @@ const JOBS := {
 		"singed": {"work": "coal_walk", "rise": "coal_down", "hold": "coal_wave", "greet": "", "after": "coal_up", "back_s": 1.3, "sees_s": 3.6},
 	},
 }
+# Something of his furniture did not load: he stands there with empty paws, watches the ball and salutes.
+const BARE := {"work": "scale_watch", "rise": "scale_watch", "hold": "scale_watch", "greet": "desk_salute", "after": "scale_watch"}
 
 const SEES_S := 2.3
 const SEES_PAST_M := 40.0

@@ -1130,9 +1130,9 @@ def build_penstock_tower():
             "shells": (s1, s2), "shell_slot": "enamel", "clear": CLEAR}
 
 
-PIT_FEET = ((12.0, 10.0), (-12.0, 10.0), (-12.0, -10.0), (12.0, -10.0))
+PIT_FEET = ((11.63, 9.69), (-11.63, 9.69), (-11.63, -9.69), (11.63, -9.69))
 PIT_TOPS = ((6.0, 5.0), (-6.0, 5.0), (-6.0, -5.0), (6.0, -5.0))
-PIT_FOOT_Y, PIT_DECK_Y = -12.0, 104.5
+PIT_FOOT_Y, PIT_DECK_Y = -4.8, 104.5
 PIT_ROPE = (0.882, 0.0, 0.470)
 PIT_PERP = (-0.470, 0.0, 0.882)
 PIT_WHEEL_Y, PIT_WHEEL_R = 113.0, 7.0
@@ -1224,7 +1224,8 @@ def pit_back():
 def pit_footings(drawn, solid):
     """A poured pedestal under each leg and back strut, the same block drawn and solid."""
     flat = ((1.0, 0.0, 0.0), UP, (0.0, 0.0, 1.0))
-    blocks = [(pit_leg(i, -7.0), 1.65, 1.65, flat, -9.8, -6.4) for i in range(4)]
+    # The dish is 3.2 m deep where the legs stand in it.
+    blocks = [(pit_leg(i, -3.2), 1.65, 1.65, flat, -6.0, -2.6) for i in range(4)]
     for f, t in pit_back():
         along = sky.norm((t[0] - f[0], 0.0, t[2] - f[2]))
         c = vlerp(f, t, (0.6 - f[1]) / (t[1] - f[1]))

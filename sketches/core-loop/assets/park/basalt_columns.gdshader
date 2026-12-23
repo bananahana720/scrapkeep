@@ -59,7 +59,7 @@ void fragment() {
 	float detail = clamp(lum * 2.35, 0.56, 1.50);
 	vec3 neutral_col = vec3(0.132, 0.126, 0.118) * detail * (0.84 + 0.32 * broad);
 
-	vec3 mask = all(greaterThan(COLOR.rgb, vec3(0.995))) ? vec3(0.0) : COLOR.rgb;
+	vec3 mask = all(greaterThan(COLOR.rgb, vec3(0.995))) ? vec3(0.0) : paint_in_range(COLOR).rgb;
 	// Soil & gravel cap on upper column crowns and sculpted overburden (matches reynisfjara-basalt-02.jpg).
 	float soil_w = clamp(mask.r * smoothstep(0.18, 0.70, max(facet.y, 0.0) + mask.r * 0.32), 0.0, 1.0);
 	if (soil_w > 0.01) {

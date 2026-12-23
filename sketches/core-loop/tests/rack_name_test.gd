@@ -1,8 +1,11 @@
+# smoke: fixed-fps=60
 extends SceneTree
 
 # A rack names the one piece the ball is heading for before the hit, and the ball says what it got right after it.
-# The name comes at 25 m and goes at 29 m, never lies on a price light, and says in at most five words what the piece does.
+# The name comes at 25 m and goes at 29 m, never lies on a price light or on the ball, and says in at most five words what the piece does.
 # The words at the ball are gone 1.2 s after the hit, also while a new kit is being shown.
+# The piece itself flies from its hook onto the ball, over it and in the picture, and stays out of the picture's middle road.
+# In a fight it does so without a word.
 # The gift rack goes dark the moment its gift is taken.
 
 const Game := preload("res://src/game.gd")
@@ -35,6 +38,8 @@ var _want := {}
 var _seen_before := false
 var _sold := 0
 var _since := -1
+var _piece: Node3D
+var _way := []
 
 
 func _initialize() -> void:
@@ -64,6 +69,11 @@ func _physics_process(_delta: float) -> bool:
 		"shop":
 			if _roll_done():
 				_judge_roll("a paid piece")
+				_start_roll("fight")
+		"fight":
+			if _roll_done():
+				_judge_way("a piece won in a fight")
+				_game.ctx.screen_busy.fight_over()
 				_start_roll("gift")
 		"gift":
 			if _roll_done():
@@ -175,6 +185,11 @@ func _judge_spot() -> void:
 		_t.check("%s: the name moves from the beam down once" % sign_of, under and turns == 1, "%d moves" % turns)
 	cam.queue_free()
 	_game.camera.cam.make_current()
+	var name_rect := Rect2(100.0, 100.0, 280.0, 56.0)
+	var ball := Vector2(80.0, 80.0)
+	var room := func(gap: float, was: bool) -> bool: return RackName.on_ball(name_rect, Rect2(Vector2(200.0, 156.0 + gap), ball), was)
+	_t.eq("a name goes at the ball and comes back with clear room only", [room.call(-20.0, false), room.call(3.0, false), room.call(15.0, false), room.call(15.0, true), room.call(40.0, true)],
+		[true, true, false, true, false])
 
 
 func _hang(kind: String) -> void:
@@ -192,6 +207,10 @@ func _start_roll(kind: String) -> void:
 	_seen_before = false
 	_since = -1
 	_sold = _racks.sold
+	_piece = _rack.hooks[1].part
+	_way.clear()
+	if kind == "fight":
+		_game.events.fight_phase_changed.emit("a_warden", 1, 1)
 	_game.hud.part_name.clear()
 	_game.hud.begin_kit_confirmation(null)
 	var start: Vector3 = _game.ctx.terrain.drop_point(AT.x, AT.y - APPROACH, 1.05)
@@ -205,20 +224,68 @@ func _start_roll(kind: String) -> void:
 func _roll_done() -> bool:
 	_game.run.since_damage = 0.0
 	var plate = _game.hud.rack_name.plate
+	if _phase == "gift" and _racks.sold == _sold:
+		_put_the_ball_under(plate)
 	if _racks.sold == _sold:
 		_seen_before = _seen_before or plate.visible and Array(plate.shown_lines()) == [_want["name"], _want["effect"]]
 		return _wait > 3 * Engine.physics_ticks_per_second
 	_since += 1
+	if _since == 0:
+		_t.check("%s: the rack names it no more from the tick of the hit" % _phase, _racks.ahead().is_empty(), str(_racks.ahead().get("row")))
+	_watch()
 	if _since == roundi(ANSWER_S * Engine.physics_ticks_per_second):
-		_judge_answer("a paid piece" if _phase == "shop" else "a gift")
+		if _phase == "fight":
+			_t.eq("in a fight no word comes up at the ball", Array(_game.hud.part_name.drawn_words()), [])
+		else:
+			_judge_answer("a paid piece" if _phase == "shop" else "a gift")
 	if _since == 1:
 		_game.hud.begin_kit_confirmation(_want["mark"])
 	return _since >= roundi(GONE_S * Engine.physics_ticks_per_second) + 1
 
 
+# Where the won piece is, as the player sees it: [far from the ball in metres, over the ball in the picture, in the picture,
+# clear of the name at the ball, a name is up anywhere].
+func _watch() -> void:
+	if not is_instance_valid(_piece) or _piece.is_queued_for_deletion():
+		return
+	var cam: Camera3D = _game.camera.cam
+	var ball: Vector3 = _game.player.ball_position()
+	var at := _piece.global_position
+	var seen := cam.unproject_position(at)
+	_way.append([at.distance_to(ball), seen.y < cam.unproject_position(ball).y, not cam.is_position_behind(at) and get_root().get_visible_rect().has_point(seen),
+		not _game.hud.part_name.rect().has_point(seen), int(_game.hud.part_name.speaks()) + int(_game.hud.rack_name.plate.visible)])
+
+
+func _judge_way(what: String) -> void:
+	var ticks: float = Engine.physics_ticks_per_second
+	var early := _way.slice(0, roundi(0.6 * _way.size()))
+	_t.check("%s flies from its hook for half a second and more" % what, _way.size() >= 0.5 * ticks and _way.size() <= GONE_S * ticks, "%d ticks" % _way.size())
+	_t.check("%s is over the ball and in the picture on the way" % what, not early.is_empty() and early.all(func(at: Array) -> bool: return at[1] and at[2]), str(early.filter(func(at: Array) -> bool: return not at[1] or not at[2]).size()))
+	_t.check("%s is not behind its own name" % what, early.all(func(at: Array) -> bool: return at[3]), "%d ticks" % early.filter(func(at: Array) -> bool: return not at[3]).size())
+	_t.check("%s is seen before it is named, and named in one place" % what, _way.slice(2, roundi(0.15 * ticks)).all(func(at: Array) -> bool: return at[4] == 0) and _way.slice(2).all(func(at: Array) -> bool: return at[4] <= 1), str(_way.map(func(at: Array) -> int: return at[4])))
+	_t.check("%s ends in the ball" % what, not _way.is_empty() and _way[-1][0] < 0.6, "%.2f m" % (_way[-1][0] if not _way.is_empty() else INF))
+	_t.check("%s is gone then" % what, _racks.on_the_way().is_empty() and not is_instance_valid(_piece))
+
+
 func _judge_roll(what: String) -> void:
+	_judge_way(what)
 	_t.check("%s: %.1f s after the hit the ball is clear again, new kit or not" % [what, GONE_S], _sold != _racks.sold and _game.hud.kit_confirming() and not _game.hud.part_name.visible,
 		"sold %s, kit shown %s, words %s" % [_sold != _racks.sold, _game.hud.kit_confirming(), _game.hud.part_name.drawn_words()])
+
+
+# As when the player looks up from low down: the ball is drawn where the name stands.
+func _put_the_ball_under(plate) -> void:
+	var names = _game.hud.rack_name
+	if _wait == 10:
+		_t.check("the gift is named on the way in", plate.visible)
+		_t.check("it keeps off the drawn ball", names.ball_box == _game.hud.ball_rect)
+		var over: Rect2 = names.rect()
+		names.ball_box = func() -> Rect2: return over
+	elif _wait == 18:
+		_t.check("a name that would lie on the ball gives way", not plate.visible)
+		names.ball_box = _game.hud.ball_rect
+	elif _wait == 26:
+		_t.check("and is back once the ball is clear of it", plate.visible)
 
 
 func _judge_answer(what: String) -> void:

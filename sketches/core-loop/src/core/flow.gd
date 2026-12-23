@@ -1876,6 +1876,12 @@ func warden_fight_in() -> float:
 	return left / speed if speed > 0.0 else INF
 
 
+# A fight can open without a blow on the Warden: its own machinery was struck against it.
+func open_warden_fight() -> void:
+	if sealed and not _held and state in [STAGE, BEACON] and is_instance_valid(warden):
+		_engage()
+
+
 func _engage() -> void:
 	if _engaged:
 		return
@@ -1903,7 +1909,8 @@ func _on_player_died() -> void:
 	var death_cause_script := load(DEATH_CAUSE_PATH) as Script
 	var death_tips_script := load(DEATH_TIPS_PATH) as Script
 	death_cause = String(death_cause_script.call("line", _last_hit_source, _landed_attack(), String(death_cause_script.call("phase_note", _boss_module())) if state == BOSS else ""))
-	death_tip = String(death_tips_script.call("line", _last_hit_source, _landed_attack(), _fight_gap()))
+	var tip_row := String(warden.tip_row()) if big_fight_on() and is_instance_valid(warden) and warden.has_method("tip_row") else ""
+	death_tip = String(death_tips_script.call("line", _last_hit_source, _landed_attack(), _fight_gap(), tip_row))
 	ctx.player.set_frozen(true)
 	ctx.run.end_ride()
 	if store != null:

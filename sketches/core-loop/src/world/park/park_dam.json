@@ -175,10 +175,8 @@
   {"id": "pool_geyser", "kind": "launcher", "site": "plunge_pool", "recipe": "geyser_vent", "style": "geyser", "at": [-110, 540], "radius": 3.5, "target": [-51, 12.9, 576], "floor": 16.0, "min_flight": 2.2, "charge": 3.0},
   {"id": "gallery_valve", "kind": "valve", "site": "service_ledge", "recipe": "gauge", "at": [-190, 535], "door": {"at": [-180, 550], "size": [12, 6, 1], "turn": 0.6}, "cache": {"at": [-177, 554.5]}, "codex": {"id": "spillway_gallery_cache", "title": "Spillway gallery cache", "category": "world", "name": "Spillway gallery cache", "hint": "A gauge on the service ledge ticks toward a sealed gallery."}},
   {"id": "slot_bulkhead", "kind": "cracked_wall", "site": "corkscrew_slot", "recipe": "gauge", "finish": "sluice", "at": [20, 30], "size": [10, 8, 1.4], "turn": 0.25, "break_at_cruise": true, "model": "world_one/slot_bulkhead", "wreck": "world_one/slot_bulkhead_broken", "stays": ["BulkheadFrame"]},
-  {"id": "service_lift", "kind": "lift", "site": "lobber_ledge", "recipe": "lift_platform", "at": [-185, 432], "radius": 4.5, "rise": 24.0, "charge": 3.2, "offset": 0.0},
+  {"id": "service_lift", "kind": "lift", "site": "lobber_ledge", "recipe": "lift_platform", "at": [-185, 435], "radius": 4.5, "rise": 24.0, "charge": 3.2, "offset": 0.0},
   {"id": "culvert_glaze", "kind": "glaze", "site": "headrace", "recipe": "geyser_vent", "finish": "sluice", "strips": [[128, -35, 0, 140, 11, 16.5]], "push": 6.0, "cap": 30.0, "sheen": true},
-  {"id": "apron_sluice", "kind": "sluice_valve", "site": "toe_apron", "recipe": "gauge", "finish": "sluice", "at": [66, 494], "lane": {"from": [66, 504], "to": [66, 572], "half_width": 5.0, "reach": 4.0}, "charge": 16.0, "price": 20},
-  {"id": "pump_yard_sluice", "kind": "sluice_valve", "site": "east_bench_flats", "recipe": "gauge", "finish": "sluice", "at": [176, 492], "lane": {"from": [172, 478], "to": [138, 478], "half_width": 7.0, "reach": 7.0}, "charge": 14.0, "price": 20},
   {"id": "apron_overlook_geyser", "kind": "launcher", "site": "toe_apron", "recipe": "geyser_vent", "style": "geyser", "at": [84, 448], "radius": 3.5, "target": [120, 22.0, 515], "floor": 18.0, "min_flight": 2.0, "charge": 3.0},
   {"id": "bend_cable", "kind": "cable", "site": "powerhouse", "recipe": "gauge", "finish": "sluice", "from": [120.0, 27.0, 537.0], "to": [113.0, 35.0, 562.0], "radius": 3.0, "floor": 24.0, "hung": true}
  ],
@@ -190,7 +188,7 @@
   {"id": "domes_camp", "activity": "enemy_camp", "site": "headrace_step_1", "at": [114, -262], "pack": ["mag_trapper", "chaser", "chaser"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["mag_trapper", "chaser", "mag_trapper"]}]},
   {"id": "rim_cache", "activity": "cracked_cache", "site": "west_rim_bench", "at": [-210, 400], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "bench_altar", "activity": "ambush_altar", "site": "corkscrew_slot", "at": [0, -176], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "hauler_bounty", "pack": []}]},
-  {"id": "incline_cache", "activity": "cracked_cache", "site": "construction_incline", "at": [-44, 255], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
+  {"id": "incline_cache", "activity": "cracked_cache", "site": "construction_incline", "at": [-18, 444], "face": [0, -1], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "rescue_rows": [
   {"id": "rivet_cage", "quiet_until": "headrace_pigs", "site": "headrace_step_1", "at": [142, -316], "face": [-1, 0], "quest": "rivet", "pilot": "runner_gunner", "prompt": "free the machinist"}
@@ -592,8 +590,8 @@
   {"id": "slot_board_6", "tier": 1, "at": [32.6, 107.72, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
   {"id": "slot_board_7", "tier": 1, "at": [27.6, 106.65, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
   {"id": "slot_board_8", "tier": 1, "at": [12.4, 106.46, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
-  {"id": "headworks_box_1", "tier": 1, "at": [121, 139.11, -374], "size": [4.0, 3.0, 3.0], "yaw_deg": -14, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
-  {"id": "headworks_box_2", "tier": 1, "at": [135.5, 138.76, -367], "size": [4.0, 3.0, 3.0], "yaw_deg": 22, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "headworks_box_1", "tier": 1, "at": [121, 139.11, -374], "size": [4.0, 3.0, 3.0], "yaw_deg": 62, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "headworks_box_2", "tier": 1, "at": [135.5, 138.76, -367], "size": [4.0, 3.0, 3.0], "yaw_deg": -38, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "headrace_box_1", "tier": 1, "at": [119, 121.36, -178], "size": [4.0, 3.0, 3.0], "yaw_deg": 12, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "headrace_box_2", "tier": 1, "at": [136, 121.09, -172], "size": [4.0, 3.0, 3.0], "yaw_deg": -20, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "headrace_box_3", "tier": 1, "at": [126, 120.7, -164], "size": [4.0, 3.0, 3.0], "yaw_deg": 40, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},

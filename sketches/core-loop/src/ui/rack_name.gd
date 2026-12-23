@@ -1,7 +1,8 @@
 extends Control
 
 # The name of the one piece the ball is heading for, at any rack. It stands on the beam. Close up the beam leaves the
-# picture, and then the name hangs under the price lights, never on them.
+# picture, and then the name hangs under the price lights, never on them. The ball comes first: where the name would lie
+# on it, the name goes.
 
 const Palette := preload("res://src/core/palette.gd")
 const RackWords := preload("res://src/ui/rack_words.gd")
@@ -12,12 +13,17 @@ const SPEECH_GROUP := "speech_keep_clear"
 const GAP := 8.0
 # This much more room than it needs before a name goes back up onto the beam.
 const BACK_PX := 32.0
+# It goes this near the ball, and comes back with this much room.
+const OFF_BALL_PX := 6.0
+const BACK_BALL_PX := 30.0
 
 var racks: Node3D
 var playing := Callable()
+var ball_box := Callable()
 var plate: WorldPrompt
 var _named := []
 var _under := false
+var _off := false
 
 
 func _init() -> void:
@@ -37,6 +43,7 @@ func _process(_delta: float) -> void:
 	if what.is_empty() or cam == null or cam.is_position_behind(what["top"]):
 		plate.visible = false
 		_named = []
+		_off = false
 		return
 	var named := [what["row"]["kind"], what["row"]["id"]]
 	if named != _named:
@@ -51,7 +58,8 @@ func _process(_delta: float) -> void:
 	_under = spot["under"]
 	plate.position = (spot["rect"] as Rect2).position.round()
 	plate.size = spot["rect"].size
-	plate.visible = space.has_point(Vector2(clampf(spot["rect"].get_center().x, 0.0, view.x - 1.0), spot["rect"].get_center().y))
+	_off = ball_box.is_valid() and on_ball(spot["rect"], ball_box.call(), _off)
+	plate.visible = not _off and space.has_point(Vector2(clampf(spot["rect"].get_center().x, 0.0, view.x - 1.0), spot["rect"].get_center().y))
 
 
 # On the beam while there is room above it, else from `low` down.
@@ -62,6 +70,10 @@ static func stand(top: Vector2, low: Vector2, extent: Vector2, space: Rect2, was
 		y = low.y + GAP
 	var x := clampf(top.x - extent.x * 0.5, space.position.x, maxf(space.position.x, space.end.x - extent.x))
 	return {"under": under, "rect": Rect2(Vector2(x, y), extent)}
+
+
+static func on_ball(name_rect: Rect2, ball: Rect2, was: bool) -> bool:
+	return ball.has_area() and name_rect.intersects(ball.grow(BACK_BALL_PX if was else OFF_BALL_PX))
 
 
 func rect() -> Rect2:
