@@ -97,6 +97,7 @@ func _run() -> void:
 			t.check("%s has a way to go off shift" % kind, OffShift.manner_of(kind) != "")
 	for kind in STAY:
 		await _goes_off_shift(kind)
+	await _paint_comes_off()
 	await _ball_keeps_speed()
 	await _never_throws_a_resting_ball()
 	await _nothing_trails_the_ball()
@@ -153,6 +154,51 @@ func _goes_off_shift(kind: String) -> void:
 	t.check("%s hurts nobody" % kind, game.run.hp >= hp)
 	var up: float = body.global_position.y - game.ctx.terrain.height(body.global_position.x, body.global_position.z) - body.half_height
 	t.check("%s rests at its own height" % kind, absf(up - (3.4 if body.manner == "adrift" else 0.0)) < 0.6, "%.2f m" % up)
+
+
+# From the side it was struck on, over about a second.
+func _paint_comes_off() -> void:
+	OffShift.clear(self)
+	game.player.reset_to(ball)
+	var enemy = game.combat.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
+	await _frames(0.3)
+	var pictures := {}
+	for view in enemy.find_children("*", "MeshInstance3D", true, false):
+		var paint := view.get_active_material(0) as StandardMaterial3D if view.mesh != null else null
+		if paint != null and paint.metallic_texture != null:
+			pictures[view.name] = [paint.albedo_texture, paint.metallic_texture]
+	enemy.take_damage(99999.0)
+	var body: Node3D = null
+	var bare := {}
+	var step := 1.0 / Engine.physics_ticks_per_second
+	var skin: Array[Node] = []
+	for i in ceili(3.0 / step):
+		await physics_frame
+		if body == null:
+			body = OffShift.standing(self).pop_back()
+			if body == null:
+				continue
+			skin = body.find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D) -> bool: return view.get_instance_shader_parameter(&"inst_blow") != null)
+		var gone = skin[0].get_instance_shader_parameter(&"inst_bare") if not skin.is_empty() else null
+		if gone != null:
+			bare[snappedf(body.age(), 0.01)] = gone
+	var half: Array = bare.keys().filter(func(at: float) -> bool: return at > 0.4 and at < 0.6)
+	t.check("the paint is halfway off after half a second", not half.is_empty() and half.all(func(at: float) -> bool: return bare[at] > 0.3 and bare[at] < 0.7))
+	t.eq("and then as far as it goes", bare.values().back() if not bare.is_empty() else -1.0, 1.0)
+	t.check("and nothing hangs in the air over it", body != null and body.find_children("*", "Label3D", true, false).is_empty())
+	var kept := pictures.keys().filter(func(part: StringName) -> bool:
+		var view := body.find_child(part, true, false) as MeshInstance3D
+		var worn := view.get_active_material(0) as ShaderMaterial if view != null else null
+		return worn != null and worn.get_shader_parameter("painted_tex") == pictures[part][0] and worn.get_shader_parameter("finish_rows") == pictures[part][1] and worn.get_shader_parameter("use_uv_atlas") == true)
+	t.check("armour with its own colours keeps them", not pictures.is_empty() and kept.size() == pictures.size(), "%d of %d" % [kept.size(), pictures.size()])
+	var near := 0
+	for view in skin:
+		var at: Vector4 = view.get_instance_shader_parameter(&"inst_blow")
+		var blow: Vector3 = view.to_global(Vector3(at.x, at.y, at.z))
+		if absf(blow.distance_to(body.global_position) - body.radius) < 0.6:
+			near += 1
+	t.check("it starts at the blow, on all of the body", skin.size() > 1 and near == skin.size(), "%d of %d" % [near, skin.size()])
+	OffShift.clear(self)
 
 
 # The same roll twice, with and without a machine in the lane.

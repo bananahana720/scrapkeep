@@ -81,8 +81,11 @@ uniform float ink_fade_to = 70.0;
 instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
 instance uniform vec4 inst_emit_color = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform float inst_emit_energy = 0.0;
-// 0 is the paint as issued. Towards 1 it flakes off in patches down to old metal.
+// 0 is the paint as issued. Towards 1 it flakes off in patches down to worn steel,
+// from the blow outwards and never more than about half of it.
 instance uniform float inst_bare = 0.0;
+// Where the blow landed, in the space of the mesh, and how far the flaking goes.
+instance uniform vec4 inst_blow = vec4(0.0, 0.0, 0.0, 1.0);
 instance uniform float inst_dim = 0.0;
 
 varying vec3 v_local_pos;
@@ -126,11 +129,13 @@ void fragment() {
 		q += 0.6 * sin(q.yzx * 2.7);
 		float flake = 0.5 + 0.2 * (sin(q.x * 1.7 + 2.0 * sin(q.y * 1.3)) + sin(q.z * 2.1 + 2.0 * sin(q.x * 1.1 + q.y)))
 			+ 0.1 * sin(q.x * 7.3 + q.z * 5.1) * sin(q.y * 6.7 - q.z * 4.3);
-		gone = smoothstep(-0.015, 0.015, inst_bare * 0.86 - flake);
-		float edge = gone * (1.0 - smoothstep(0.015, 0.05, inst_bare * 0.86 - flake));
-		float grey = dot(col, vec3(0.30, 0.59, 0.11));
-		col = mix(col, (0.40 + 0.60 * sqrt(grey)) * vec3(0.80, 0.72, 0.60), gone);
-		col = mix(col, vec3(0.86, 0.80, 0.68), edge * 0.5);
+		float away = min(1.0, distance(v_local_pos, inst_blow.xyz) / inst_blow.w);
+		float loose = mix(0.68, 0.30, away) * smoothstep(0.0, 0.5, inst_bare * 2.0 - away * 1.5);
+		gone = smoothstep(-0.015, 0.015, loose - flake);
+		// Always darker than the paint around it. What is nearly black keeps its paint.
+		float light = dot(col, vec3(0.30, 0.59, 0.11));
+		gone *= smoothstep(0.03, 0.045, light);
+		col = mix(col, clamp(light * 0.5, 0.024, 0.15) * vec3(1.32, 0.93, 0.68), gone);
 	}
 	float reaction = mask_reaction ? COLOR.a : 1.0;
 	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
@@ -287,7 +292,8 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 	mat.set_shader_parameter("use_finish_rows", has_finish_rows)
 	if has_finish_rows and opts.has("finish_rows"):
 		mat.set_shader_parameter("finish_rows", opts["finish_rows"])
-	mat.set_shader_parameter("painted_tex", Palette.painted_texture())
+	mat.set_shader_parameter("use_uv_atlas", opts.has("atlas"))
+	mat.set_shader_parameter("painted_tex", opts.get("atlas", Palette.painted_texture()))
 	mat.set_shader_parameter("tex_scale", float(opts.get("tex_scale", 0.5)))
 	mat.set_shader_parameter("mat_roughness", float(opts.get("roughness", 0.8)))
 	mat.set_shader_parameter("mat_metallic", float(opts.get("metallic", 0.0)))
@@ -315,9 +321,16 @@ static func _wearable(mat: Material) -> Material:
 	var plain := mat as StandardMaterial3D
 	if plain == null or plain.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return mat
-	var tint := Color.WHITE if plain.vertex_color_use_as_albedo else plain.albedo_color
-	return shared_archetype_material("worn|%s|%s|%.2f|%.2f" % [tint.to_html(false), plain.vertex_color_use_as_albedo, plain.metallic, plain.roughness], {
-		"albedo": tint, "use_vertex_color": plain.vertex_color_use_as_albedo, "metallic": plain.metallic, "roughness": plain.roughness})
+	var opts := {"albedo": plain.albedo_color, "use_vertex_color": plain.vertex_color_use_as_albedo, "metallic": plain.metallic, "roughness": plain.roughness}
+	# Armour with pictures of its own keeps them: without them bare metal turns black.
+	var own := ""
+	if plain.albedo_texture != null and plain.albedo_texture != Palette.painted_texture() and not plain.uv1_triplanar:
+		opts.atlas = plain.albedo_texture
+		own = str(plain.albedo_texture.get_rid().get_id())
+		if plain.metallic_texture != null:
+			opts.use_finish_rows = true
+			opts.finish_rows = plain.metallic_texture
+	return shared_archetype_material("worn|%s|%s|%.2f|%.2f|%s" % [plain.albedo_color.to_html(false), plain.vertex_color_use_as_albedo, plain.metallic, plain.roughness, own], opts)
 
 
 static func local_transform(node: Node, root_node: Node) -> Transform3D:
