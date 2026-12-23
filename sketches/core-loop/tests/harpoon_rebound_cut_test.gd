@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 const PILOTS := {"sable": "pylon_engineer", "rivet": "runner_gunner", "kest": "demolitions_caster"}
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
@@ -81,6 +82,9 @@ func _run() -> void:
 	_combat.heft_override = 1.0
 	_clear_field()
 	await _sim(0.2)
+	# These rows are about what the line does, so their light machines stand through a fast ram.
+	for kind in ["chaser", "lobber"]:
+		Roster.ROWS[kind]["outlasts_fast_ram"] = true
 	await _rebound_through("plated_brute", true)
 	await _rebound_through("lobber", false)
 	await _stomp_through()

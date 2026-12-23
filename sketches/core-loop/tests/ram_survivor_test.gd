@@ -33,7 +33,7 @@ func _run() -> void:
 	await _breaking("chaser", 23.0, 0.0, true)
 	await _breaking("chaser", 23.0, 1.0, true)
 	await _breaking("chaser", 23.0, 1.8, false)
-	await _breaking("deflector", 23.0, 0.0, false)
+	await _breaking("lobber", 23.0, 0.0, true)
 	await _breaking("splitter", 23.0, 0.0, true)
 	await _breaking("plated_brute", 30.0, 0.0, false)
 	await _from_afar()

@@ -10,6 +10,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const LevelGround := preload("res://tests/support/level_ground.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -133,6 +134,8 @@ func _head_on() -> void:
 	var player = _game.player
 	var toward: Vector3 = enemy.global_position - player.shown_position()
 	var heading := Vector3(toward.x, 0.0, toward.z).normalized()
+	# A body that the ram broke could push nothing, so this chaser stays standing.
+	Roster.ROWS["chaser"]["outlasts_fast_ram"] = true
 	player.set_velocity_now(heading * 25.0)
 	var whole: float = enemy.hp
 	var slowest := 25.0
@@ -142,6 +145,7 @@ func _head_on() -> void:
 	_t.check("head-on: the fast ball strikes the lunging body", enemy.hp < whole, "%.0f of %.0f" % [enemy.hp, whole])
 	_t.check("head-on: and keeps going its way, less the push at most", slowest >= 25.0 - Chaser.SHOVE - SLACK, "slowest %.1f along its heading" % slowest)
 	enemy.free()
+	Roster.ROWS["chaser"].erase("outlasts_fast_ram")
 
 
 # One contact is one ram, at the speed the ball brought to it. The chaser has its own health: the
