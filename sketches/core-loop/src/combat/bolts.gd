@@ -95,9 +95,9 @@ void vertex() {
 float ray(vec2 p, float angle, float reach, float gone) {
 	vec2 way = vec2(cos(angle), sin(angle));
 	float far = dot(p, way);
-	float from = mix(0.12, 0.62, gone) * reach;
+	float from = mix(0.3, 0.7, gone) * reach;
 	float t = clamp((far - from) / (reach - from), 0.0, 1.0);
-	float wide = 0.085 * sin(3.14159 * pow(t, 0.6)) * (1.0 - 0.4 * gone);
+	float wide = 0.05 * sin(3.14159 * pow(t, 0.6)) * (1.0 - 0.4 * gone);
 	return step(from, far) * step(far, reach) * step(abs(p.x * way.y - p.y * way.x), wide);
 }
 void fragment() {
@@ -107,8 +107,9 @@ void fragment() {
 		shape = step(sqrt(abs(p.x)) * 0.35 + abs(p.x) * 0.65 + abs(p.y), 1.0);
 	} else {
 		float gone = 1.0 - left;
-		shape = ray(p, 0.10 + turn, 0.95, gone) + ray(p, 0.62 - turn, 0.78, gone) + ray(p, 1.12 + turn, 0.98, gone) + ray(p, 1.72 - turn, 0.72, gone)
-			+ ray(p, 2.14 + turn, 0.96, gone) + ray(p, 2.62 - turn, 0.80, gone) + ray(p, 3.06 + turn, 0.92, gone);
+		// Five uneven sparks thrown up, never an even star.
+		shape = ray(p, 0.36 + turn, 0.82, gone) + ray(p, 0.98 - turn, 0.98, gone) + ray(p, 1.30 + turn, 0.66, gone)
+			+ ray(p, 2.02 - turn, 0.92, gone) + ray(p, 2.78 + turn, 0.72, gone);
 	}
 	ALBEDO = mix(COLOR.rgb, vec3(1.0), 0.45 * (1.0 - smoothstep(0.0, 0.7, length(p))));
 	ALPHA = COLOR.a * min(shape, 1.0) * shot_coverage(VERTEX, horde_ball_view);
@@ -181,7 +182,8 @@ void vertex() {
 	vec3 out_dir = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
 	float depth = max(-at.z, 0.05);
 	float per_px = 2.0 * depth / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]));
-	float w = min(width_px * per_px, width_cap);
+	// Thin while the shot leaves the ball, full further out, where it has to stand off the ground.
+	float w = min(width_px * per_px, width_cap) * mix(0.3, 1.0, smoothstep(2.0, 9.0, distance(at, horde_ball_view)));
 	vec3 screen_out = out_dir - normalize(at) * dot(out_dir, normalize(at));
 	vec3 push_dir = length(screen_out) > 0.001 ? normalize(screen_out) : out_dir;
 	at += push_dir * w + normalize(at) * (w * 0.06);
