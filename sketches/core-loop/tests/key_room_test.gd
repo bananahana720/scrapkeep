@@ -415,6 +415,27 @@ func _hours() -> void:
 	_t.eq("done once, it is gone", _stands(40.0, _view()), 0.0)
 	_keys.teach("new_move", "cl_boost", "cat_mobility")
 	_t.eq("and asking again does not bring it back", _stands(10.0, _view()), 0.0)
+	# A line to a thing is pulled in for as long as the key is held.
+	_keys.new_run()
+	_game.camera.used.clear()
+	var line := _view({"winch": true})
+	line.merge({"line": "body", "points": {"winch": _game.player.ball, "boost": _game.player.ball}}, true)
+	_keys.step(0.016, line)
+	var tapped := _keys.word_rects()[0]
+	line.line = "world"
+	_keys.step(0.016, line)
+	var holding := _keys.word_rects()[0]
+	_t.check("a key that has to be held has a track under it, one to tap has none", holding.size.y > tapped.size.y + KeyGlyphs.TRACK_H, "%s, %s" % [holding, tapped])
+	var tap := line.duplicate()
+	tap.winching = true
+	for i in 3:
+		_keys.step(0.1, tap)
+		_keys.step(0.1, line)
+	_t.eq("three taps have not learned to hold it", _game.camera.uses("winch"), 0)
+	for i in 8:
+		_keys.step(0.1, tap)
+	_t.eq("one long pull counts once", _game.camera.uses("winch"), 1)
+	_keys.new_run()
 	_keys.teach("aside", "cl_boost", "cat_mobility")
 	_stands(1.0, _view())
 	_keys.set_aside("aside")

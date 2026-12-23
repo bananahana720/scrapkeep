@@ -30,6 +30,8 @@ const LETGO := "letgo"
 # The second lunch: once a run, when health first runs low. The track under its key says hold.
 const LUNCH := "lunch"
 const LUNCH_SHOWN := 10.0
+# The winch on a line to a thing pulls as long as its key is held. A tap has not learned that.
+const WINCH_HELD_S := 0.5
 const LETGO_WORD := "LET GO"
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
 const WORDED := [LETGO, "recall", "bail"]
@@ -80,6 +82,7 @@ var _free := {}
 var _letgo_latch := 0
 var _stood := 0.0
 var _winch_held := false
+var _winch_s := 0.0
 var _release_cued := false
 var _line := ""
 var _points := {}
@@ -149,6 +152,7 @@ func new_run() -> void:
 		_free[verb] = 0.0
 	_stood = 0.0
 	_winch_held = false
+	_winch_s = 0.0
 	_release_cued = false
 	_letgo_latch = 0
 	_boost_rest = 0.0
@@ -354,7 +358,9 @@ func step(delta: float, view: Dictionary) -> void:
 		if ready[verb] and not (verb == "jump" and vault_only):
 			_forced[verb] = maxf(0.0, _forced[verb] - delta)
 	var line: String = view["line"]
-	if view["winching"] and not _winch_held:
+	var pulled := _winch_s
+	_winch_s = _winch_s + delta if view["winching"] else 0.0
+	if _winch_s >= WINCH_HELD_S and pulled < WINCH_HELD_S:
 		record_use("winch")
 	_winch_held = view["winching"]
 	_release_cued = _winch_held and (_release_cued or float(view.get("swing_gain", 0.0)) >= RELEASE_GAIN)
@@ -607,7 +613,7 @@ static func _bounds(item: Dictionary) -> Rect2:
 		size.x += 5.0 + KEY_H * 0.9
 	if item["word"] != "":
 		size.x += 5.0 + UiDraw.width(item["word"], WORD_SIZE)
-	if item["verb"] == LUNCH:
+	if item.get("hold", false):
 		size.y += TRACK_H + 5.0
 	return Rect2(left, size)
 
@@ -831,7 +837,7 @@ func _placements() -> Array:
 			at += THING_OFFSET
 		var alone := on_thing(verb)
 		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
-			"glyph": _glyph(verb), "then": _then(verb), "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
+			"glyph": _glyph(verb), "then": _then(verb), "hold": _holds(verb), "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
 	if not out.is_empty():
 		_clear_sight(cam, ball, out)
 	return out.filter(func(item: Dictionary): return not item.get("off", false))
@@ -877,8 +883,17 @@ func _process(_delta: float) -> void:
 		label.position = item.at
 		label.scale = Vector2.ONE * (URGENT_SCALE if item.verb == urgent else 1.0)
 		if i >= previous.size() or item.glyph != previous[i].glyph or item.word != previous[i].word \
-				or item.icon != previous[i].icon or item.get("then") != previous[i].get("then") or item.verb != previous[i].verb or item.verb == LUNCH:
+				or item.icon != previous[i].icon or item.get("then") != previous[i].get("then") or item.verb != previous[i].verb or item.get("hold", false):
 			label.queue_redraw()
+
+
+# The track under a key says: hold it.
+func _holds(verb: String) -> bool:
+	return verb == LUNCH or (verb == "winch" and _line == "world")
+
+
+func _held_share(verb: String) -> float:
+	return _held if verb == LUNCH else minf(_winch_s / WINCH_HELD_S, 1.0)
 
 
 func _draw_key(canvas: Node2D, at: Vector2, glyph: String) -> Rect2:
@@ -909,9 +924,9 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 		else:
 			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
 		edge = box.end.x + 5.0
-	if placed.verb == LUNCH:
+	if placed.get("hold", false):
 		var track := Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H)
 		canvas.draw_rect(track, Color(cream, 0.3))
-		canvas.draw_rect(Rect2(track.position, Vector2(track.size.x * _held, TRACK_H)), cream)
+		canvas.draw_rect(Rect2(track.position, Vector2(track.size.x * _held_share(placed.verb), TRACK_H)), cream)
 	if placed.word != "":
 		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)
