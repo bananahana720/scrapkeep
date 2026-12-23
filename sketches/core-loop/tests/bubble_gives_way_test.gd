@@ -247,11 +247,13 @@ func _hellos() -> void:
 	busy.done("title")
 	_bubble.say_line("moss", "Hull is low.", true)
 	var warned: bool = _bubble.visible and _bubble.text != line
+	# A hello that still waited its turn would take the screen back on the next step.
+	_bubble._process(DT)
+	var kept: bool = _bubble.visible and _bubble.text.ends_with("Hull is low.")
+	_t.check("H12 a warning goes up over a held hello, and the hello is over", warned and kept,
+		"warned %s, bubble '%s'" % [warned, _bubble.text if _bubble.visible else ""])
 	_bubble.hush()
 	_bubble.hide()
-	_bubble._process(DT)
-	_t.check("H12 a warning goes up over a held hello, and the hello is over", warned and not _bubble.visible,
-		"warned %s, bubble '%s'" % [warned, _bubble.text if _bubble.visible else ""])
 
 
 func _plates() -> void:
