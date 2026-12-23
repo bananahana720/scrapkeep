@@ -73,6 +73,7 @@ var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
 var _warden_at := Vector3.ZERO
+var _held := false
 var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
 const SEALED_CAP := 0.99
@@ -427,7 +428,7 @@ func show_start_card() -> void:
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
 	var briefing: bool = host != null and host.armed
 	var offered: bool = interactive and in_stage() and ctx.run.start_pick_pending() \
-			and not (host != null and host.kit_pick_due()) and not start_pick_waits() \
+			and not (host != null and host.kit_pick_due()) and not start_pick_waits() and not _turn_park() \
 			and not (gift_on_hooks() and not shift_open())
 	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
 	_pick_waits = offered and (choice_blocked() or (needs_stop and not start_pick_open() and not choice_may_open()))
@@ -443,6 +444,11 @@ func show_start_card() -> void:
 	if host != null:
 		host.sync_start_card_pointer()
 		host.sync_briefing()
+
+
+func _turn_park() -> bool:
+	var world = ctx.root.get("world")
+	return world != null and world.has_method("turn_park") and world.turn_park()
 
 
 # The gift hangs in the world, so the card never asks for it there.
@@ -466,6 +472,10 @@ func wait_for_start_pick() -> void:
 
 func pick_waiting() -> bool:
 	return _pick_waits
+
+
+func slow() -> bool:
+	return ctx.player.planar_velocity().length() <= Tuning.BANK_REST * ctx.player.tuning.tier_cruise()
 
 
 # A Warden or a boss is up, or a ride or a big fall has the screen: no choice opens over it.
@@ -729,7 +739,19 @@ func _progress_doc() -> Dictionary:
 	return {"schema": RunProgress.SCHEMA, "run_id": ctx.run.run_id, "stage": ctx.run.stage, "now": now, "given": ctx.given.to_doc()}
 
 
-# Asked for at a pause and when the game is closed; it returns once the file is on the disk.
+# Asked for at a pause: nobody waits for the disk.
+func keep_soon() -> void:
+	if _park_open():
+		_progress.write(_progress_doc())
+		_keep_wait = KEEP_EVERY_S
+
+
+# Something asked for is not on the disk yet.
+func keeping() -> bool:
+	return _progress != null and _progress.busy()
+
+
+# Asked for when the game is closed or left for the title; it returns once the file is on the disk.
 func keep_now() -> void:
 	if _park_open():
 		_progress.write(_progress_doc())
@@ -818,6 +840,8 @@ func _apply_tree_picks() -> void:
 	var allowed: int = ctx.run.tree_allowed
 	tree.restore_late_skip(ctx.run.tree_late_skipped)
 	tree.allowed = saved.size()
+	tree.restore_turns(ctx.run.craft_turns)
+	tree.replaying = true
 	for id in saved:
 		var picked_ok: bool = tree.pick(id)
 		if not picked_ok and ctx.tuning.world_one() and not tree.world_one and tree.picks.size() < int(upgrade_tree.call("depth_cap", 1)):
@@ -828,6 +852,7 @@ func _apply_tree_picks() -> void:
 			warn_once("resume_pick", "flow: saved tree pick %s does not fit the tree; later picks dropped" % id)
 			break
 	tree.world_one = final_world_one
+	tree.replaying = false
 	if allowed > tree.picks.size():
 		tree.allowed = allowed - 1
 		tree.open_checkpoint()
@@ -1322,16 +1347,40 @@ func _place_beacon() -> void:
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false
+	_held = false
 	_arrival = {}
 	_sighted = false
 	sealed = ((not ctx.calm) or force_warden) and not ctx.given.taken(WARDEN_BEATEN)
 	warden = _spawn_warden() if sealed else null
 	_warden_at = warden.global_position if warden != null else Vector3.ZERO
-	beacon.visible = warden == null or not bool(warden.get_meta("hides_beacon", false))
+	var beaten: Variant = ctx.given.left_of(WARDEN_BEATEN)
+	beacon.visible = not (warden != null and bool(warden.get_meta("hides_beacon", false))) \
+		and not (beaten is Dictionary and beaten.get("beacon_hidden") == true)
 	if warden == null:
 		sealed = false
 	_stops = GoalStops.new(stops)
 	_show_stop()
+
+
+# A park can keep its Warden out of the stage until enough of its jobs are done (world/warden_release.gd). A held
+# Warden is no part of the fight, and rolling into its yard starts nothing.
+func hold_warden() -> void:
+	if _engaged or not sealed or not is_instance_valid(warden):
+		return
+	_held = true
+	ctx.spawner.set_aside(warden)
+
+
+func wake_warden() -> void:
+	if not _held:
+		return
+	_held = false
+	if is_instance_valid(warden):
+		ctx.spawner.bring_back(warden)
+
+
+func warden_held() -> bool:
+	return _held
 
 
 func _spawn_warden() -> Node3D:
@@ -1411,6 +1460,9 @@ func physics_step(delta: float) -> void:
 		STAGE, BEACON:
 			if sealed and not is_instance_valid(warden):
 				_warden_vanished()
+				return
+			if _held:
+				_rescue_if_fallen(ball)
 				return
 			var done: bool = beacon.advance(delta, ball, sealed)
 			if sealed:
@@ -1899,7 +1951,8 @@ func _set_state(next: int) -> void:
 	if next not in [GATES, LAUNCH]:
 		_clear_exit_ride()
 	if next == GATES:
-		ctx.given.take(WARDEN_BEATEN)
+		# The beacon a Warden hid stays hidden after its fall.
+		ctx.given.take(WARDEN_BEATEN, {"beacon_hidden": not beacon.visible})
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):

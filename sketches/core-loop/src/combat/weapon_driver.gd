@@ -114,6 +114,9 @@ func step(delta: float, intent, weapon: String, pattern: Resource, rate_hz: floa
 	var was_held := _press_held
 	var held: bool = bool(intent.fire_held) if intent != null else false
 	var pressed: bool = bool(intent.fire_pressed) if intent != null else false
+	if context.get("silent", false):
+		held = false
+		pressed = false
 	var released: bool = (bool(intent.fire_released) if intent != null else false) or (was_held and not held)
 	_press_held = held
 	_buffer_latched = false
