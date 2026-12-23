@@ -329,8 +329,9 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 				var big_path := RUBBLE_DIR + String(W2_BLOCKS[rng.randi() % W2_BLOCKS.size()])
 				var big_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_big),
 					Vector3(big_at.x, foot.x - 0.18 * s_big, big_at.y))
-				if sites.clear(big_at, 0.0) and _put(batches, big_path, big_xf):
-					_fx.faces.append(big_xf * Vector3(0, 1.8, 0.0))
+				if sites.clear(big_at, 0.0):
+					if _put_rubble(batches, sites, big_path, big_xf):
+						_fx.faces.append(big_xf * Vector3(0, 1.8, 0.0))
 					_faces += 1
 				# Downhill scree skirt always seats below the main block.
 				var sc_at := at + inward * 1.6
@@ -340,7 +341,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 				var sc_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * s_sc),
 					Vector3(sc_at.x, sc_foot.x - 0.12 * s_sc, sc_at.y))
 				if sites.clear(sc_at, 0.0):
-					_put(batches, sc_path, sc_xf)
+					_put_rubble(batches, sites, sc_path, sc_xf)
 				# One or two smaller downhill blocks.
 				var n_small := 1 if rng.randf() < 0.55 else 2
 				var tangent := Vector2(-inward.y, inward.x)
@@ -352,7 +353,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 					var sm_xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_sm),
 						Vector3(sm_at.x, sm_foot.x - 0.16 * s_sm, sm_at.y))
 					if sites.clear(sm_at, 0.0):
-						_put(batches, sm_path, sm_xf)
+						_put_rubble(batches, sites, sm_path, sm_xf)
 			continue
 		if _toes >= PARK_TOE_MAX:
 			continue
@@ -368,7 +369,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 			var sc_f := _park_seat(sites, at, inward, 1.8 * sc_s)
 			if sc_f.y <= 2.5:
 				var sc_p := RUBBLE_DIR + String(W2_SCREES[rng.randi() % W2_SCREES.size()])
-				_put(batches, sc_p, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * sc_s),
+				_put_rubble(batches, sites, sc_p, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * sc_s),
 					Vector3(at.x, sc_f.x - 0.12 * sc_s, at.y)))
 				_toes += 1
 			continue
@@ -660,6 +661,27 @@ func _stone(file: String) -> String:
 
 func _mech(file: String) -> String:
 	return mech_dir + file
+
+
+# A heap of rubble has a flat underside and stands level. Where a slope or a lip lets the ground fall away under any part
+# of it, the underside shows and the heap hangs in the air, so it stays out.
+const RUBBLE_COVER_M := 0.1
+
+func _put_rubble(batches: Dictionary, sites: ParkSites, path: String, xf: Transform3D) -> bool:
+	for part in _parts(path):
+		if rubble_air(xf * part["local"], (part["mesh"] as Mesh).get_aabb(), sites.height) > -RUBBLE_COVER_M:
+			return false
+	return _put(batches, path, xf)
+
+
+# How far the underside of a heap stands over the ground at its worst place, over nine points of its footprint.
+static func rubble_air(xf: Transform3D, box: AABB, height: Callable) -> float:
+	var worst := -INF
+	for x: float in [0.1, 0.5, 0.9]:
+		for z: float in [0.1, 0.5, 0.9]:
+			var foot := xf * (box.position + box.size * Vector3(x, 0.0, z))
+			worst = maxf(worst, foot.y - float(height.call(Vector2(foot.x, foot.z))))
+	return worst
 
 
 func _put_lod(batches: Dictionary, p0: String, p1: String, p2: String, xf: Transform3D) -> void:
