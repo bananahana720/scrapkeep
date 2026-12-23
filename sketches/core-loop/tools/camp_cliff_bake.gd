@@ -52,7 +52,7 @@ func _initialize() -> void:
 		var mixed := false
 		for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			mixed = mixed or _fineness(_away(tile.x + side.x, tile.y + side.y)) != tile.z
-		var mesher := CliffMesher.new(ground, kind, SALT)
+		var mesher := CliffMesher.new(CliffShape.new(ground, kind, SALT))
 		if mesher.build(tile.x, tile.y, tile.z, mixed):
 			built[at] = mesher
 	, built.size(), THREADS, false, "camp cliffs")
@@ -63,7 +63,7 @@ func _initialize() -> void:
 	var drawn := {}
 	for mesher in built:
 		if mesher != null:
-			meshes.append(mesher.mesh())
+			meshes.append(CliffMesher.mesh_of([mesher], mesher.corner))
 			places.append(mesher.corner)
 			triangles += mesher.faces.size() / 3
 	for tile in tiles:
