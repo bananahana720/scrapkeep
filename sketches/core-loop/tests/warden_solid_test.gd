@@ -31,6 +31,7 @@ var _player
 var _drum := false
 var _speeds: Array = SPEEDS
 var _rolls := true
+var _ended := 0
 
 
 func _initialize() -> void:
@@ -69,10 +70,14 @@ func _run() -> void:
 	await _ticks(0.1)
 	for case in CASES:
 		if only == "" or only == case.mounting:
-			if not _speeds.is_empty():
-				await _fly(case)
+			# The rolls come first. The flights take minutes, and a Warden set up after them has vanished half way.
+			var parts := int(_rolls) + int(not _speeds.is_empty())
+			_ended = 0
 			if _rolls:
 				await _roll(case)
+			if not _speeds.is_empty():
+				await _fly(case)
+			_t.eq(case.mounting + ": every part ran to its end", _ended, parts)
 	_game.free()
 	Engine.physics_ticks_per_second = before
 	quit(_t.verdict())
@@ -168,6 +173,7 @@ func _fly(case: Dictionary) -> void:
 	_t.check(case.mounting + ": no contact beside the picture", beside.is_empty(), "\n  ".join(beside.slice(0, 12)))
 	_t.check(case.mounting + ": both kinds of pass were flown", met >= 6 * _speeds.size() and clear >= 3 * _speeds.size(), "%d met, %d clear" % [met, clear])
 	picture.free_all()
+	_ended += int(is_instance_valid(warden))
 	warden.queue_free()
 	await _ticks(0.1)
 
@@ -262,5 +268,6 @@ func _roll(case: Dictionary) -> void:
 			stuck.append("%d deg went %.2f m, %d ticks in contact, %s" % [k * 45, went, touched, track])
 	_player.source.hold = {}
 	_t.check(case.mounting + ": a slow ball rolls in under him and out again", stuck.is_empty(), str(stuck))
+	_ended += int(is_instance_valid(warden))
 	warden.queue_free()
 	await _ticks(0.1)

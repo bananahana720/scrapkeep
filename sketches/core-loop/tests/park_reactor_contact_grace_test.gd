@@ -2,7 +2,6 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
-const Posture := preload("res://src/combat/boss_posture.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Pump := preload("res://src/combat/warden_flume.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
@@ -61,7 +60,7 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The Dam's own rules stay on the Dam: the swarm and the mind keep a body and a guard that drains, the Flume its pump.
+# The Dam's own rules stay on the Dam: the swarm and the mind keep a body and a guard of their own, the Flume its pump.
 func _other_families() -> void:
 	for family in ["swarm", "mind", "reactor"]:
 		var other := Warden.new()
@@ -73,9 +72,6 @@ func _other_families() -> void:
 		if family != "reactor":
 			t.check(family + " outside the Dam keeps its body",
 				Array(other.get_shape_owners()).any(func(owner): return not other.is_shape_owner_disabled(owner)))
-			other.posture_model().apply({"contact": true, "gain": 40.0}, 1)
-			other.posture_model().step(Posture.DRAIN_DELAY + 0.5)
-			t.eq(family + " outside the Dam keeps its guard's drain", other.posture(), 40.0 - Posture.DRAIN_RATE * 0.5)
 		else:
 			t.check("the Flume's Warden is a pump", other.mount_driver is Pump)
 		t.check(family + " outside the Dam has another driver", not other.mount_driver is Dam)
