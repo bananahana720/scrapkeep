@@ -50,6 +50,7 @@ func _run() -> void:
 	_plate.bind(_mod.warden)
 	await _reads()
 	await _late()
+	await _light()
 	await _breaks()
 	await _back_up()
 	await _last_piece()
@@ -85,7 +86,7 @@ func _put(out: float, speed := 0.0, up := 0.0) -> void:
 
 
 # One blow, and everything it said about itself.
-func _blow(boss = _mod) -> Dictionary:
+func _blow(boss = _mod, force := 30.0) -> Dictionary:
 	var fx = _game.presentation.player_fx
 	var cam: Camera3D = fx.camera.cam
 	var hub: Vector3 = _mod.warden.global_position
@@ -94,7 +95,7 @@ func _blow(boss = _mod) -> Dictionary:
 	var flashes: int = fx.spawned.get("impact_frame", 0)
 	_facts.clear()
 	_game.ctx.boss = boss
-	_game.ctx.spawner.strike(_mod.warden, "ram", 30.0)
+	_game.ctx.spawner.strike(_mod.warden, "ram", force)
 	_game.ctx.boss = _mod
 	var flash: int = fx.spawned.get("impact_frame", 0) - flashes
 	await physics_frame
@@ -187,6 +188,21 @@ func _late() -> void:
 		_put(5.0)
 		await _blow()
 		_t.eq("%s: and the next turn takes its blow" % row[0], _mod.guard.blows, 1)
+
+
+# A ball without armour rolls up at an easy speed. Its blow on the open guard counts, so nothing may ring as if it bounced off.
+func _light() -> void:
+	var deflected := [0]
+	var heard := func(_enemy, _kind, _punch, _plating): deflected[0] += 1
+	_game.run.mass = 0.0
+	_mod.guard.start_piece()
+	await _until(_shut_and_ready)
+	await _until(func(): return _mod.guard_open())
+	_put(5.0)
+	_game.events.strike_deflected.connect(heard)
+	var hit := await _blow(_mod, 11.0)
+	_t.eq("a light ball's blow that counts looks and sounds like one", [hit, deflected[0]], [COUNTS, 0])
+	_game.events.strike_deflected.disconnect(heard)
 
 
 # A weight that falls right after a blow opens the guard again. The ball still lies where it struck, and is not told to back

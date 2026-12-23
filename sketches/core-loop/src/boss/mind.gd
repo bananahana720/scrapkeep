@@ -746,12 +746,13 @@ func _way(kind: String) -> String:
 	return MindGuard.way_of(kind, ctx.player.ball_position().y - _top())
 
 
-# Before a hit is shown: one that will not count bounces off, so it never looks like one that did.
+# Before a hit is shown: one that will not count bounces off, so it never looks like one that did. One that will count
+# never bounces off, however light the ball is.
 func machine_judge(result: Dictionary, kind: String) -> Dictionary:
 	var fit: bool = guard_open() and not _struck and (_counts(result) or not kind in CONTACTS)
 	var covered: bool = fit and kind in CONTACTS and _way(kind) == guard.cover
 	if fit and not covered:
-		return result
+		return result.merged({"full": true, "glance": false}, true) if kind in CONTACTS else result
 	if kind in CONTACTS:
 		_bounce_tick = Engine.get_physics_frames()
 	var out := result.duplicate()
