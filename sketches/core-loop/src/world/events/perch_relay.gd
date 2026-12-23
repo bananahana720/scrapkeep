@@ -19,12 +19,13 @@ const FRONT_M := 70.0
 const LANE_M := 22.0
 const LEAN := 0.21
 const LEAN_S := 2.0
-# The beaten hand comes down this far beyond the spire's middle, in front of the ball.
-const CRASH_M := 16.0
+# The beaten hand comes down this far beyond the spire's middle, in front of the ball and beside the lane.
+const CRASH_M := 30.0
 const STAND_M := 9.0
-# Every hit pulls the hand down to where the ball looks: this far ahead of where the ball is by then, beside its line.
+# Every hit pulls the hand down to where the ball looks: this far ahead of where the ball is by then, and so far beside
+# its line that no finger reaches the ball, however the hand is turned.
 const PULL_AHEAD_M := 22.0
-const PULL_BESIDE_M := 9.0
+const PULL_BESIDE_M := 14.0
 const PULL_SPEED_MAX := 32.0
 const PULL_RIM_M := 95.0
 const PULL_SPIRE_M := 23.0
@@ -53,6 +54,7 @@ const COLD := Color("637485")
 var active := false
 # What stands where the foot of the spire hides it, and would bar the lane once the foot is gone.
 var inside_foot: Node3D
+var pull_beside_m := PULL_BESIDE_M
 var source := Vector3.INF
 var destination := Vector3.INF
 var _feet: Array[Vector3] = []
@@ -277,7 +279,7 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 	var last := destination == _center
 	if last:
 		_ahead = _onward if (ball - _center).dot(_onward) < 0.0 else -_onward
-		_hand.mount_driver.pull_down_to(_hand, _center + _ahead * CRASH_M)
+		_hand.mount_driver.pull_down_to(_hand, _center + _ahead * CRASH_M + _drift_free_side() * (GAP + pull_beside_m))
 	else:
 		_hand.mount_driver.pull_down_to(_hand, _in_view(ball))
 	if not _hand.receive_strike():
@@ -302,13 +304,32 @@ func _in_view(ball: Vector3) -> Vector3:
 	var toward: Vector3 = (destination if destination.is_finite() else _hand.global_position) - ball
 	var way := travel if travel.length() > 1.0 else Vector3(toward.x, 0.0, toward.z)
 	way = way.normalized() if way.length() > 0.1 else _onward
+	return landing(ball, way, travel.length(), _hand.global_position, _center, pull_beside_m)
+
+
+# Off the spire and inside the rim, and never nearer to the ball's line than `aside`. The hand's own side comes first.
+static func landing(ball: Vector3, way: Vector3, speed: float, hand_at: Vector3, center: Vector3, aside: float) -> Vector3:
 	var beside := way.cross(Vector3.UP)
-	if beside.dot(_hand.global_position - ball) < 0.0:
+	if beside.dot(hand_at - ball) < 0.0:
 		beside = -beside
-	var at := ball + way * (minf(travel.length(), PULL_SPEED_MAX) * Mind.KNOCK_SECONDS + PULL_AHEAD_M) + beside * PULL_BESIDE_M
-	var out := Vector3(at.x - _center.x, 0.0, at.z - _center.z)
-	out = out.normalized() * clampf(out.length(), PULL_SPIRE_M, PULL_RIM_M) if out.length() > 0.1 else beside * PULL_SPIRE_M
-	return _center + out
+	var first := Vector3.INF
+	for side: Vector3 in [beside, -beside]:
+		var at := ball + way * (minf(speed, PULL_SPEED_MAX) * Mind.KNOCK_SECONDS + PULL_AHEAD_M) + side * aside
+		var out := Vector3(at.x - center.x, 0.0, at.z - center.z)
+		out = out.normalized() * clampf(out.length(), PULL_SPIRE_M, PULL_RIM_M) if out.length() > 0.1 else side * PULL_SPIRE_M
+		at = center + out
+		at += side * maxf(0.0, aside - (at - ball).dot(side))
+		if Vector2(at.x - center.x, at.z - center.z).length() >= PULL_SPIRE_M - 0.01:
+			return at
+		if not first.is_finite():
+			first = at
+	return first
+
+
+# The side of the lane the ball is not rolling towards.
+func _drift_free_side() -> Vector3:
+	var side := _ahead.cross(Vector3.UP)
+	return -side if side.dot(_hand.target.planar_velocity()) > 0.0 else side
 
 
 static func _inside(ball: Vector3, foot: Vector3, radius: float) -> bool:
