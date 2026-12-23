@@ -6,6 +6,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const PilotCrests := preload("res://src/presentation/pilot_crests.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
@@ -440,10 +441,13 @@ func _fit_pilot() -> void:
 	if ball == null:
 		seat_pilot()
 		return
-	if PilotCrests.FITTINGS.has(shell_id) and PilotCrests.FITTINGS[shell_id].has("kit"):
+	if PilotCrests.FITTINGS.has(shell_id) and PilotCrests.FITTINGS[shell_id].has("kit") and not PilotCrests.hand_built(_pilot):
 		_outriggers = PilotOutriggers.new(_pod, PilotCrests.FITTINGS[shell_id].kit, null, null, true)
 		_outriggers.step(0.0, Vector2.ZERO, 0.0, 0.0, false, _is_reduced_motion(), null)
 	HeroAssets.bind_cockpit(_liveliness, _pod)
+	var craft := _pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		craft.hush_wall()
 	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, shell_id)
 	seat_pilot()
 
