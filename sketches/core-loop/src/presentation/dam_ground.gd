@@ -85,6 +85,14 @@ func pose(w, driver, base: Vector3) -> void:
 	_warn_splash(w, count, base)
 
 
+# The fight is won: the lamps and marks go, and the water leaves the yard from the gates on, `u` from 0 to 1.
+func run_off(u: float) -> void:
+	for mark: Node3D in get_children():
+		mark.visible = mark == _pool and _pool.visible and u < 1.0
+	_pool.material_override.set_shader_parameter("lands", Vector3(-1e4, 0.0, 1.0))
+	_pool.material_override.set_shader_parameter("tail", lerpf(-5.0, YARD.size.y, u))
+
+
 # Both blows of the winch are said in the danger light every other attack uses, so its bars
 # fill to the hit here too.
 func _warn_steam(w, vent) -> void:

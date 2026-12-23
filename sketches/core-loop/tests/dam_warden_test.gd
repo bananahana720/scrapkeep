@@ -10,6 +10,8 @@ const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
+# How long the last wave is watched after the win.
+const SINK_LOOK := 1.0
 var t := T.new("dam_warden_test")
 var game
 var writes := 0
@@ -109,13 +111,15 @@ func _run() -> void:
 	for i in 2:
 		await _roll(w, d, i)
 	var helper = game.ctx.spawner.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(9, 556, 1.2))
+	var view = _winch(w)
 	await _roll(w, d, 2)
+	await _sinks(view)
 	t.check("the last blow throws the helpers down", is_instance_valid(helper) and helper.knockdown_left() > DamRide.STILL)
 	t.eq("boiler after second chunk", phases, [[1, 3], [2, 3], [3, 3]])
 	t.check("no draft on the last impact", not game.build.gates.visible and not game.flow.presenting_gates())
 	var dry := true
 	var asked := ""
-	for i in int((DamRide.STILL - 0.1) * Engine.physics_ticks_per_second):
+	for i in int((DamRide.STILL - SINK_LOOK - 0.1) * Engine.physics_ticks_per_second):
 		await physics_frame
 		dry = dry and not game.flow.ride_carrying()
 		asked += game.flow.objective_text()
@@ -587,6 +591,27 @@ func _floor_lamps(w) -> void:
 				ahead += int(lamp.global_position.z > ball.z)
 				behind += int(lamp.global_position.z < ball.z - 0.5)
 		t.eq("ball at z %d: the lamps before it lie there, those it has passed do not" % z, [ahead, behind], [ceili((540.5 - z) / 7.0) if z > 526.0 else 3, 0])
+
+
+# The winner is on the last wave. It sinks away under them as a picture, and the ball flies on as if there were none.
+func _sinks(view) -> void:
+	var hz := Engine.physics_ticks_per_second
+	var body = game.player.body()
+	var from: Vector3 = body.linear_velocity
+	var full: float = view.wave_high()
+	var highs := []
+	var slowed := 0.0
+	var fell := 0.0
+	for i in int(SINK_LOOK * hz):
+		await physics_frame
+		highs.append(view.wave_high())
+		if i == int(0.3 * hz):
+			slowed = Vector2(from.x, from.z).distance_to(Vector2(body.linear_velocity.x, body.linear_velocity.z))
+			fell = from.y - body.linear_velocity.y
+	var stood := highs.filter(func(high): return high > 0.0).size() / float(hz)
+	var evenly := range(1, highs.size()).all(func(i): return highs[i] <= highs[i - 1] and highs[i - 1] - highs[i] < full * 0.1)
+	t.check("the last wave sinks for more than half a second", full > 3.0 and stood > 0.5 and evenly and highs[-1] == 0.0, str([full, stood, evenly]))
+	t.check("and neither carries nor slows the ball", slowed < 0.5 and fell > 0.3 * 20.0, str([from, slowed, fell]))
 
 
 # The torn-off drum may not come down on the ball or fill the picture.
