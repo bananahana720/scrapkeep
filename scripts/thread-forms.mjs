@@ -1,23 +1,28 @@
-// The GDScript operators that crash when two threads run them for the first time at once.
-//
-// Godot 4.7.2 remembers, per operator in the source, which function to call. It writes the remembered
-// types first and the function last, without a lock, so a second thread can read "remembered" and call
-// address 0. The compiler leaves that path out only when it knows a built-in type on both sides, and a
-// release build also takes it for whole-number division and remainder. A debug run never shows those two.
-//
-// This follows the source from every WorkerThreadPool start through the calls it can name and lists the
-// operators it can recognise. It does not see: calls through an untyped object when three or more scripts
-// have a method of that name, callables handed over in a variable, sums and comparisons on an untyped
-// variable (only on a field read straight from a Dictionary), or threads started any other way. A call known only
-// by name can also lead it to a script no thread runs.
-//
-// What a function calls between lock() and unlock() of a `static var ... := Mutex.new()` runs on one thread at a
-// time and is not followed. A lock kept per object does not count, because two objects have two locks.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { sketchSources } from "./source-names.mjs";
 import { stripGdLineComment } from "./sketch-lint-arch.mjs";
+
+const HELP = `Lists the GDScript operators that crash when two threads run them for the first time at once.
+
+  node scripts/thread-forms.mjs          one line per place; sketch-lint reports the same as L58
+
+Godot 4.7.2 remembers, per operator in the source, which function to call. It writes the remembered
+types first and the function last, without a lock, so a second thread can read "remembered" and call
+address 0. The compiler leaves that path out only when it knows a built-in type on both sides, and a
+release build also takes it for whole-number division and remainder. A debug run never shows those two.
+
+The check follows the source from every WorkerThreadPool start through the calls it can name.
+It does not see:
+  - calls through an untyped object when three or more scripts have a method of that name
+  - callables handed over in a variable
+  - sums and comparisons on an untyped variable, only on a field read straight from a Dictionary
+  - threads started any other way
+A call known only by name can also lead it to a script no thread runs.
+
+What a function calls between lock() and unlock() of a "static var ... := Mutex.new()" runs on one
+thread at a time and is not followed. A lock kept per object does not count: two objects have two locks.`;
 
 const START = /\bWorkerThreadPool\.add_(?:group_)?task\(/g;
 const INT_CALLS = new Set(
@@ -58,7 +63,6 @@ function closing(text, open) {
   return text.length;
 }
 
-// What a job is bound to is worked out before the thread starts.
 function withoutBound(line) {
   let out = line;
   for (let at = out.indexOf(".bind("); at >= 0; at = out.indexOf(".bind(", at + 6))
@@ -87,7 +91,7 @@ function declared(text, types) {
 }
 
 function countsUp(source, types) {
-  if (/^range\(/.test(source)) return true;
+  if (source.startsWith("range(")) return true;
   return typeOf(source.replace(/:\s*[^:]*$/, "").trim(), types) === "int";
 }
 
@@ -120,7 +124,6 @@ function split(text) {
   return parts;
 }
 
-// "int", "float" or "" for an expression made of sums, products and atoms.
 function typeOf(text, types) {
   if (
     !text ||
@@ -485,8 +488,10 @@ export function lintThreadForms(rels, read) {
 }
 
 if (isMain(import.meta.url)) {
+  const { values } = parseCliArgs(process.argv.slice(2), { flags: ["help"] });
   const sketch = path.join(REPO_ROOT, "sketches", "core-loop");
-  if (existsSync(sketch))
+  if (values.help) console.log(HELP);
+  else if (existsSync(sketch))
     for (const item of lintThreadForms(sketchSources(sketch), (rel) =>
       readFileSync(path.join(sketch, rel), "utf8"),
     ))
