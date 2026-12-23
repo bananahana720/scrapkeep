@@ -131,7 +131,6 @@ const TOAST_HOLD := {3: 2.4, 2: 1.6}
 const TOAST_MIN_CONTRAST := 6.5
 const TOAST_FONT := {3: UiTokens.LABEL, 2: UiTokens.BODY}
 const TOAST_WORDS := 4
-const CORE_WORDS := ["", "Gates may offer rares", "Gates offer rares, relics", "Gates at their best"]
 const ACH_LAYER := 8
 const ACH_TOTAL := 3.0
 const ACH_TOP := 14.0
@@ -1190,9 +1189,6 @@ func _connect_toasts(events) -> void:
 	for kind in toast_kinds():
 		if kind in ["boss_phase_changed", "event_ended", "event_announced"]:
 			continue
-		if kind == "core_gained":
-			events.connect(kind, _on_core_gained)
-			continue
 		var argc: int = SignalWire.arg_count(events, kind)
 		if FIELD_ARGS.has(kind):
 			events.connect(kind, _drop_args(_on_field_fact.bind(kind), argc - 1))
@@ -1213,16 +1209,6 @@ func _on_field_fact(value, kind: String, hold := -1.0, tint := Color(0, 0, 0, 0)
 
 func _on_fact(kind: String) -> void:
 	toast_kind(kind)
-
-
-func _on_core_gained(source: String, _at: Vector3, count: int) -> void:
-	if source == StartPicks.SOURCE:
-		return
-	toast(core_words(count), EventKinds.color("core_gained"), EventKinds.row("core_gained").get("shape", "none"), mini(EventKinds.priority("core_gained"), 3))
-
-
-static func core_words(count: int) -> String:
-	return CORE_WORDS[clampi(count, 0, CORE_WORDS.size() - 1)]
 
 
 func _begin_engagement(engaged: bool) -> void:
