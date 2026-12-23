@@ -1326,7 +1326,7 @@ func _call_assist(at: Vector3, dealt: float) -> void:
 		effects.arc(ball, ball + dir * radius * 2.0, Palette.VERDIGRIS)
 	else:
 		effects.ring(at, radius, Palette.VERDIGRIS)
-	last_assist = {"id": row["id"], "name": row["name"], "word": row["word"], "cue": row["cue"], "at": at,
+	last_assist = {"id": row["id"], "name": row["name"], "cue": row["cue"], "at": at,
 		"radius": radius, "knock": power["knock"], "area": power["area"], "layers": power["layers"],
 		"hits": struck.size(), "mark": int(Companion.mark_of(heft)["mark"])}
 	companion_assisted.emit(last_assist)
