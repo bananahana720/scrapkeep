@@ -32,8 +32,9 @@ extends RefCounted
 # it happens, so the rest after another line does not hold it back, and nothing else is picked
 # while it waits. named_only: only the speaker the emit names as "by" answers it, and may be a
 # pilot who is not driving. after_arrival: said no sooner than this many seconds into a park, so
-# that it does not tread on the park's own gate. before_opening: when both may be said, this one
-# goes first and the opening takes a later turn. plainest_first: the first of its rows is the only
+# that it does not tread on the park's own gate. greeting: not said while the pilot still owes an
+# opening. before_greetings: when both may be said, this one goes first, and a greeting or an opening
+# takes a later turn. plainest_first: the first of its rows is the only
 # one offered until it has been heard.
 
 const ROWS := {
@@ -46,7 +47,7 @@ const ROWS := {
 	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},
 	"warden_dry": {"rank": 88, "wait": 2.0, "in_fight": true, "set_piece": true, "words": 8, "plainest_first": true},
 	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},
-	"first_words": {"rank": 80, "wait": 80.0},
+	"first_words": {"rank": 80, "wait": 80.0, "after_arrival": 15.0, "greeting": true},
 	"back_again": {"rank": 70, "wait": 20.0},
 	"same_hole": {"rank": 65, "wait": 4.0},
 	"odd_win": {"rank": 60, "wait": 4.0, "words": 8},
@@ -59,8 +60,8 @@ const ROWS := {
 	"stepped_aside": {"rank": 42, "wait": 2.0, "set_piece": true},
 	"pack_offshift": {"rank": 58, "wait": 4.0, "set_piece": true, "words": 8},
 	"rolled_past": {"rank": 50, "wait": 10.0},
-	"crew_brought_down": {"rank": 52, "wait": 12.0, "words": 8, "after_arrival": 15.0, "before_opening": true},
-	"crew_rolled_past": {"rank": 51, "wait": 12.0, "words": 8, "after_arrival": 15.0, "before_opening": true},
+	"crew_brought_down": {"rank": 52, "wait": 12.0, "words": 8, "after_arrival": 15.0, "before_greetings": true},
+	"crew_rolled_past": {"rank": 51, "wait": 12.0, "words": 8, "after_arrival": 15.0, "before_greetings": true},
 	"trick_repeated": {"rank": 48, "wait": 4.0, "words": 8},
 	"beat_felt": {"rank": 45, "wait": 2.5, "per_act": 1},
 	"trace_seen": {"rank": 40, "wait": 2.5, "quiet": true},

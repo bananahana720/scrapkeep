@@ -352,7 +352,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			why = "share"
 		elif _answered and _is_answer(rule):
 			why = "answered"
-		elif moment == "pair_setup" and owed:
+		elif owed and (moment == "pair_setup" or rule.get("greeting", false)):
 			why = "opening"
 		elif _place_age < float(rule.get("after_arrival", 0.0)):
 			why = "arrived"
@@ -380,8 +380,9 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 				candidates.append(_ranked(row, moment, rule))
 	if candidates.is_empty():
 		return {}
-	if candidates.any(func(c): return MOMENTS[c.moment].get("before_opening", false)):
-		candidates = candidates.filter(func(c): return not MOMENTS[c.moment].get("first_call", false))
+	if candidates.any(func(c): return MOMENTS[c.moment].get("before_greetings", false)):
+		candidates = candidates.filter(func(c):
+			return not (MOMENTS[c.moment].get("first_call", false) or MOMENTS[c.moment].get("greeting", false)))
 	_let_lead(candidates)
 	candidates.sort_custom(_before)
 	var best: Dictionary = candidates[0]

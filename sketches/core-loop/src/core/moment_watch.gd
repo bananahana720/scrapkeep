@@ -342,7 +342,7 @@ func _joined() -> Array:
 # A Warden that has not been dented for a long while gets one hint, once no machine of its wave is
 # left standing by the ball.
 func _watch_warden(delta: float) -> void:
-	var warden: Node3D = _game.flow.warden
+	var warden: Node3D = _game.flow.get("warden")
 	if not is_instance_valid(warden) or not _game.flow.engaged():
 		_warden = null
 		director.forget("warden_dry")

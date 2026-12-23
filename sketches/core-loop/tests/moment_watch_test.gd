@@ -130,7 +130,9 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-static func _rows() -> Array:
+# A morning's first words, openings and the word after a long quiet come unasked, and after one of
+# them another answer may have to wait its turn, so a game has their rows only when it asks.
+static func _rows(unasked := []) -> Array:
 	var rows: Array = []
 	for moment in ["flight_long", "flight_stupid", "near_miss", "quiet_long", "low_health", "same_hole",
 			"odd_win", "boss_beat", "rolled_past"]:
@@ -153,7 +155,7 @@ static func _rows() -> Array:
 			"needs": ["runs=0"]})
 		rows.append({"id": "their.%d" % i, "speaker": "rivet", "moment": "opening", "text": "their.%d" % i, "words": 1,
 			"needs": ["pilot_runs=0"]})
-	return rows
+	return rows.filter(func(row): return row.moment not in ["first_words", "opening", "quiet_long"] or row.moment in unasked)
 
 
 func _profile(name: String) -> Profile:
@@ -165,7 +167,7 @@ func _profile(name: String) -> Profile:
 
 
 # A game at the start of a park: `run_of` shares a run with a game already made, as a resume does.
-func _game(profile: Profile, run_of = null, pilot := "pylon_engineer") -> Array:
+func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked := []) -> Array:
 	var game := Game.new()
 	_games.append(game)
 	game.ctx.profile = profile
@@ -181,7 +183,7 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer") -> Array:
 		else (CutIsSaid if T.plant_active("--plant-cut-is-said") else Watch)).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
-	watch.setup(game, drawer, _rows())
+	watch.setup(game, drawer, _rows(unasked))
 	game.events.stage_entered.emit(game.ctx.run.stage, false)
 	return [game, watch, drawer]
 
@@ -248,7 +250,7 @@ func _other_moments() -> void:
 	_play(rig, 0.2)
 	_t.eq("a near miss", rig[2].lines, ["near_miss"])
 
-	var still := _game(_profile("still"))
+	var still := _game(_profile("still"), null, "pylon_engineer", ["quiet_long"])
 	still[0].player.state.velocity = Vector3.ZERO
 	_play(still, 200.0, 0.1)
 	_t.eq("standing still is not a quiet stretch", still[2].lines.filter(func(l): return l == "quiet_long"), [])
@@ -318,13 +320,13 @@ func _other_moments() -> void:
 
 func _over_runs() -> void:
 	var profile := _profile("runs")
-	var first := _game(profile)
-	_play(first, 12.0, 0.1)
+	var first := _game(profile, null, "pylon_engineer", ["first_words"])
+	_play(first, 17.0, 0.1)
 	_t.eq("a new run has its first words", first[2].lines, ["first_words"])
 	first[0].events.rescue_completed.emit("rivet")
 	first[0].events.run_ended.emit(false)
 
-	var resumed := _game(profile, first[0].ctx.run)
+	var resumed := _game(profile, first[0].ctx.run, "pylon_engineer", ["first_words"])
 	_play(resumed, 12.0, 0.1)
 	_t.eq("a run taken up again has none", resumed[2].lines, [])
 	_t.eq("and keeps its facts", RunFacts.of(resumed[0].ctx.run).get("freed"), ["rivet"])
@@ -380,7 +382,7 @@ func _over_runs() -> void:
 	_play(same_night, 0.2)
 	_t.eq("once, even in the next run", same_night[2].lines, [])
 
-	var hello := _game(_profile("hello"))
+	var hello := _game(_profile("hello"), null, "pylon_engineer", ["first_words"])
 	hello[2].said.emit("exchange")
 	_play(hello, 60.0, 0.1)
 	_t.eq("after a hello the first words are not said", hello[2].lines.filter(func(l): return l == "first_words"), [])
@@ -415,18 +417,18 @@ func _cut_off() -> void:
 # Sable's first lines in a new game: in order, each after what it waits for, never again.
 func _opening() -> void:
 	var profile := _profile("opening")
-	var first := _game(profile)
+	var first := _game(profile, null, "pylon_engineer", ["opening", "first_words"])
 	var told := func() -> Array: return first[2].lines.filter(func(l): return l.begins_with("open."))
-	_play(first, 9.0, 0.1)
+	_play(first, 14.0, 0.1)
 	_t.eq("nothing in the first seconds", first[2].lines, [])
-	_play(first, 5.0, 0.1)
+	_play(first, 2.0, 0.1)
 	_t.eq("rolling brings the first line", first[2].lines, ["open.0"])
 	_play(first, 60.0, 0.1)
 	_t.eq("a quiet stretch the second", told.call(), ["open.0", "open.1"])
 	_play(first, 60.0, 0.1)
 	_t.eq("the third waits for a trace", told.call(), ["open.0", "open.1"])
-	var traced := _game(_profile("traced"))
-	_play(traced, 75.0, 0.1)
+	var traced := _game(_profile("traced"), null, "pylon_engineer", ["opening"])
+	_play(traced, 110.0, 0.1)
 	traced[0].events.moment_seen.emit("trace_seen", {"by": "track", "beside": "", "id": "a"})
 	_play(traced, 2.0, 0.1)
 	_t.eq("a trace brings it", traced[2].lines.filter(func(l): return l.begins_with("open.")), ["open.0", "open.1", "open.2"])
@@ -441,14 +443,14 @@ func _opening() -> void:
 	_t.eq("and the last waits for a launch", told.call().size(), 5)
 	first[0].events.run_ended.emit(false)
 	profile.add_stat("deaths", 1)
-	var second := _game(profile)
+	var second := _game(profile, null, "pylon_engineer", ["opening"])
 	_play(second, 120.0, 0.1)
 	_t.eq("a later run has none of it", second[2].lines.filter(func(l): return l.begins_with("open.")), [])
 
 	# Another pilot's runs from the first quiet stretch to the last without a launch.
-	var other := _game(_profile("other_opening"), null, "runner_gunner")
+	var other := _game(_profile("other_opening"), null, "runner_gunner", ["opening"])
 	var theirs := func() -> Array: return other[2].lines.filter(func(l): return l.begins_with("their."))
-	_play(other, 14.0, 0.1)
+	_play(other, 17.0, 0.1)
 	_t.eq("another pilot's first roll", theirs.call(), ["their.0"])
 	_play(other, 300.0, 0.1)
 	_t.eq("and the rest in quiet stretches, a trace or none", theirs.call(),

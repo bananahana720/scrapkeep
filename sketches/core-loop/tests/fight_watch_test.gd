@@ -124,6 +124,8 @@ func _chooser() -> void:
 		{"id": "hooked", "speaker": "moss", "moment": "fight_over", "text": "Hooked.", "words": 1, "needs": ["hook"]},
 		{"id": "other", "speaker": "moss", "moment": "fight_over", "text": "Quiet.", "words": 1},
 		{"id": "last", "speaker": "moss", "moment": "fight_over", "text": "Again.", "words": 1},
+		{"id": "aside", "speaker": "moss", "moment": "quiet_long", "text": "Nice out.", "words": 2},
+		{"id": "aside2", "speaker": "moss", "moment": "quiet_long", "text": "Still nice.", "words": 2},
 	]
 	var director: Director = SaysAgain.new(rows) if T.plant_active("--plant-says-again") else Director.new(rows)
 	director.start_run(7, 1, {})
@@ -136,18 +138,24 @@ func _chooser() -> void:
 			if not row.is_empty():
 				said.append(row.id)
 		return said
+	# Two answers never follow each other: something said of its own accord goes between.
+	var aside := func() -> void:
+		director.notice("quiet_long")
+		director.step(0.1, after.merged({"free": true, "fighting": false}, true))
+		play.call(46.0)
 	play.call(11.0)
 	director.notice("fight_over", {"untouched": true, "hook": false})
 	_t.eq("a special line that fits is preferred, past marks and more coming", play.call(0.2), ["clean"])
 	play.call(60.0)
 	director.notice("fight_over", {"untouched": false, "hook": true})
 	_t.eq("not twice in 75 seconds", play.call(3.0), [])
-	play.call(15.0)
+	aside.call()
 	director.notice("fight_over", {"untouched": false, "hook": true})
 	_t.eq("and then the hook line", play.call(0.2), ["hooked"])
 	director.cut()
 	_t.eq("one cut off is not said late", play.call(60.0), [])
 	play.call(30.0)
+	aside.call()
 	director.notice("fight_over", {"untouched": false, "hook": false})
 	var said: Array = play.call(0.2)
 	_t.check("and a special line stays out when its case is not there",

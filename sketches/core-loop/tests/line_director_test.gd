@@ -485,6 +485,20 @@ func _arrival() -> void:
 		director.notice("opening")
 		said.append_array(_play(director, 0.1, scene))
 	_t.eq("what the ball just did goes before the opening", said, ["down"])
+	director = _director([_row("morning", "first_words"), _row("open", "opening", "sable")])
+	director.enter_place()
+	said = []
+	director.notice("first_words")
+	for i in 170:
+		director.notice("opening")
+		said.append_array(_play(director, 0.1, scene))
+	_t.eq("a greeting stands back for an opening that is owed", said, ["open"])
+	director = _director([_row("morning", "first_words"), _row("down", "crew_brought_down")])
+	director.enter_place()
+	director.notice("first_words")
+	_play(director, 9.0, scene)
+	director.notice("crew_brought_down")
+	_t.eq("and for what the ball just did", _play(director, 8.0, scene), ["down"])
 	var hints := [_row("plain", "warden_dry", "pump_crew"), _row("sly", "warden_dry", "pump_crew"), _row("sly2", "warden_dry", "pump_crew")]
 	for seed_of_run in 20:
 		director = _director(hints, seed_of_run)
