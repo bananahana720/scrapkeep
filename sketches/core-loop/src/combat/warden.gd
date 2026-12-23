@@ -957,14 +957,15 @@ var _drum: CollisionShape3D
 var _solid: WardenSolid
 
 
-# The picture brings its bones, and the solid body takes their shape.
+# The picture brings its bones, and the solid body takes their shape. Without a picture it is the plain drum again.
 func wear_solid(skeleton: Skeleton3D) -> void:
-	if not WardenSolid.fits(mounting, skeleton):
-		return
 	if _solid != null:
 		_solid.release()
-	_solid = WardenSolid.new(self, mounting, skeleton)
-	_drum.disabled = true
+		_solid = null
+		_drum.disabled = false
+	if WardenSolid.fits(mounting, skeleton):
+		_solid = WardenSolid.new(self, mounting, skeleton)
+		_drum.disabled = true
 
 
 func _build_body() -> void:

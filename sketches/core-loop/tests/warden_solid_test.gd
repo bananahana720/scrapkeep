@@ -15,11 +15,13 @@ const T := preload("res://tests/support/t.gd")
 const SLACK := 0.5
 const OUT := 16.0
 const SPEEDS := [14.0, 24.0, 30.0]
+const HOOK_SPEED := 24.0
+const HOOK_OUT := 13.0
 # `low` and `high` bound the aimed heights from the Warden's centre. `down` is the height of a ball on the ground below
-# a Warden who came down to it.
+# a Warden who came down to it, `line` that of a ball before it swings through on the hook.
 const CASES := [
-	{"family": "mind", "stage": 5, "mounting": "under_island", "low": -9.5, "high": 3.5, "down": -8.0},
-	{"family": "mind", "stage": 6, "mounting": "spires", "low": -2.5, "high": 8.5},
+	{"family": "mind", "stage": 5, "mounting": "under_island", "low": -9.5, "high": 3.5, "down": -8.0, "line": -5.0},
+	{"family": "mind", "stage": 6, "mounting": "spires", "low": -2.5, "high": 8.5, "line": 1.0},
 ]
 const SIDES := [0.0, -1.6, 2.4, -3.4, 4.6]
 
@@ -119,8 +121,7 @@ func _fly(case: Dictionary) -> void:
 	var warden := _spawn(case, 45.0)
 	await _ticks(0.2)
 	if _drum:
-		for owner in warden.get_shape_owners():
-			warden.shape_owner_set_disabled(owner, warden.shape_owner_get_owner(owner) == warden)
+		warden.wear_solid(null)
 	var picture := Picture.new(warden.get_node("HeroWarden"), _game.ctx.root)
 	_t.check(case.mounting + ": the drawn body was read", picture.size() > 10, str(picture.size()))
 	if case.has("down"):
@@ -144,6 +145,23 @@ func _fly(case: Dictionary) -> void:
 					missed.append(label)
 				if got.met and not got.close:
 					beside.append(label)
+	if HOOK_SPEED in _speeds:
+		var hooked := 0
+		for k in 8:
+			var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0)
+			if not await _latch(warden, out, case.line):
+				continue
+			hooked += 1
+			_player.body().set_velocity_now(-out * HOOK_SPEED)
+			var got := await _watch(warden, picture, 2.0 * OUT / HOOK_SPEED)
+			var label := "on the hook at %d m/s from %d deg: %s" % [HOOK_SPEED, k * 45, got]
+			print("  " + label)
+			if got.deep and not got.met:
+				missed.append(label)
+			if got.met and not got.close:
+				beside.append(label)
+			_player.source.hold = {}
+		_t.check(case.mounting + ": the hook held for its passes", hooked >= 6, "%d of 8" % hooked)
 	print("%s at %d Hz: %d passes, %d contacts, %d clear, %d through the picture without a contact, %d contacts beside it" % [case.mounting,
 		Engine.physics_ticks_per_second, turn, met, clear, missed.size(), beside.size()])
 	_t.check(case.mounting + ": no pass through the picture without a contact", missed.is_empty(), "\n  ".join(missed.slice(0, 12)))
@@ -177,8 +195,34 @@ func _pass(warden, picture: Picture, out: Vector3, speed: float, side: float, he
 	var fall := 0.5 * float(ProjectSettings.get_setting("physics/3d/default_gravity")) * pow(OUT / speed, 2.0)
 	var aim: Vector3 = warden.global_position + out.cross(Vector3.UP) * side + Vector3.UP * height
 	_player.reset_to(aim + out * OUT + Vector3.UP * fall, -out * speed)
+	return await _watch(warden, picture, 1.6 * OUT / speed)
+
+
+# The ball hangs still beside him, aims at his nearest hold and shoots the hook.
+func _latch(warden, out: Vector3, line: float) -> bool:
+	var from: Vector3 = warden.global_position + out * HOOK_OUT + Vector3.UP * line
+	var kit = _player.kit
+	_player.source.hold = {}
+	for i in roundi(0.5 * Engine.physics_ticks_per_second):
+		_player.reset_to(from)
+		var holds: Array = warden.hardpoints.map(func(p): return warden.global_position + p)
+		holds.sort_custom(func(a, b): return a.distance_squared_to(from) < b.distance_squared_to(from))
+		var way: Vector3 = (holds[0] - _game.camera.aim_origin()).normalized()
+		_game.camera.yaw = atan2(-way.x, -way.z)
+		_game.camera.pitch = clampf(asin(way.y), -1.25, 0.55)
+		await physics_frame
+	_player.source.hold = {"harpoon_held": true}
+	_player.source.press = {"harpoon_pressed": true}
+	for i in roundi(0.8 * Engine.physics_ticks_per_second):
+		await physics_frame
+		if kit.hooked and kit.anchor_body == warden:
+			return true
+	return false
+
+
+func _watch(warden, picture: Picture, seconds: float) -> Dictionary:
 	var got := {"met": false, "deep": false, "close": false}
-	for i in ceili((1.6 * OUT / speed) * Engine.physics_ticks_per_second):
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
 		picture.follow()
 		var ball: Vector3 = _player.body().global_position
