@@ -234,35 +234,39 @@ func _nothing_trails_the_ball() -> void:
 
 
 # A heavy one is a landmark: rammed at full speed it still stands near the place
-# where it was beaten, beside the road and on the ground.
+# where it was beaten, beside the road, on the ground and on its feet. The way
+# runs down a slope, where a machine that is only thrown sails out of the picture.
 func _stands_where_it_fell() -> void:
 	var before := Engine.physics_ticks_per_second
 	for kind in ["boom_tender", "plated_brute"]:
 		var went := []
 		var beside := []
 		var highest := 0.0
+		var upright := 1.0
 		for hz in TICK_RATES:
 			Engine.physics_ticks_per_second = hz
 			await process_frame
 			await physics_frame
 			OffShift.clear(self)
 			game.player.reset_to(ball)
-			var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + 3.4, ball.z + 0.3, 1.5))
-			await _frames(0.3)
+			var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + 0.3, ball.z + 3.4, 1.5))
+			await _frames(0.6)
 			var from: Vector3 = enemy.global_position
-			game.player.reset_to(ball, Vector3.RIGHT * 28.0)
+			game.player.reset_to(ball, Vector3.BACK * 28.0)
 			enemy.take_damage(99999.0)
-			game.combat.bowl_hulk(enemy, Vector3.RIGHT, 28.0)
+			game.combat.bowl_hulk(enemy, Vector3.BACK, 28.0)
 			for i in ceili(1.8 * hz):
 				await physics_frame
 				for body in OffShift.standing(self):
 					highest = maxf(highest, body.global_position.y - body.half_height - game.ctx.terrain.height(body.global_position.x, body.global_position.z))
 			for body in OffShift.standing(self):
 				went.append(body.global_position.distance_to(from))
-				beside.append(absf(body.global_position.z - ball.z))
-		t.check("a beaten %s stands near where it was hit" % kind, went.size() == TICK_RATES.size() and went.max() < 24.0, str(went))
+				beside.append(absf(body.global_position.x - ball.x))
+				upright = minf(upright, (body.get_node("Tilt").get_child(0) as Node3D).global_basis.y.normalized().y)
+		t.check("a beaten %s stands near where it was hit" % kind, went.size() == TICK_RATES.size() and went.max() < 20.0, str(went))
 		t.check("the %s stands beside the road" % kind, beside.size() == TICK_RATES.size() and beside.min() > 2.4, str(beside))
 		t.check("the %s never flies off upwards" % kind, highest < 1.6, "%.2f m" % highest)
+		t.check("the %s stands on its feet" % kind, upright > 0.95, "%.2f" % upright)
 	Engine.physics_ticks_per_second = before
 	await process_frame
 	game.player.reset_to(ball)
@@ -348,11 +352,12 @@ func _signs_off_last() -> void:
 func _shed_while_alive() -> void:
 	var enemy = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
 	await _frames(0.3)
-	t.check("a living machine can lose a named part", enemy.shed_part("fin") and EnemyMotion.live_parts() == 1 and not enemy.is_dead())
-	t.check("but only once", not enemy.shed_part("fin"))
+	var part: String = enemy.machine.parts()[0].name if enemy.machine != null else "fin"
+	t.check("a living machine can lose a named part", enemy.shed_part(part) and EnemyMotion.live_parts() == 1 and not enemy.is_dead(), part)
+	t.check("but only once", not enemy.shed_part(part))
 	t.check("and none it never had", not enemy.shed_part("no_such_part"))
 	enemy.queue_free()
-	await _frames(3.0)
+	await _frames(4.0)
 	t.check("the shed part is swept up too", EnemyMotion.live_parts() == 0)
 
 
@@ -405,7 +410,7 @@ func _crew_machine_ends() -> void:
 			body.left = {}
 		enemy.machine = body
 		enemy.reaction_pivot.add_child(body)
-		var wreck := {"elite": false, "crest": SphereMesh.new() if case == "with a crest" else null, "weight": {}, "finish": {}}
+		var wreck := {"elite": false, "crest": _crest() if case == "with a crest" else null, "weight": {}, "finish": {}}
 		if case == "over the edge":
 			enemy.ringed_out = true
 			enemy.shed_shell()
@@ -419,6 +424,12 @@ func _crew_machine_ends() -> void:
 		t.check("%s: its own parts" % case, own == want[case] and (old == 0) == (want[case] > 0), "%d own, %d of the old kit" % [own, old])
 		enemy.queue_free()
 	await _frames(1.5)
+
+
+func _crest() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, SphereMesh.new().get_mesh_arrays())
+	return mesh
 
 
 func _loose(holder: String) -> Array:
@@ -450,8 +461,8 @@ func _light_parts() -> void:
 	for i in ceili(Engine.physics_ticks_per_second * 0.9):
 		await physics_frame
 		most = maxi(most, EnemyMotion.live_parts())
-	for node in game.find_children("*Roll", "MeshInstance3D", true, false):
-		rolled = rolled or node.is_visible_in_tree()
+	for node in game.find_children("LooseParts*", "Node3D", true, false):
+		rolled = rolled or node.get_children().any(func(piece: Node) -> bool: return piece.has_meta("rim") and piece.is_visible_in_tree())
 	t.check("a light machine leaves a wheel that rolls", rolled)
 	t.check("loose parts keep to their number", most > 10 and most <= EnemyMotion.LIVE_PARTS, str(most))
 	t.check("a light machine leaves nobody standing", OffShift.standing(self).is_empty())

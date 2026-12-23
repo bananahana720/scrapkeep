@@ -10,6 +10,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 
 var game
@@ -47,6 +48,8 @@ func _run() -> void:
 	at = game.ctx.terrain.drop_point(spawn.x + 24.0, spawn.z, 1.5)
 	var kinds := MachineBody.BUILT.filter(func(kind: String) -> bool: return MachineBody.parts_scene(kind) != null and not WindupRows.ROWS.get(kind, {}).get("death", {}).is_empty())
 	t.check("there are crew machines", kinds.size() >= 2, str(kinds))
+	# The park breaks one of each behind the curtain when it opens.
+	await _frames(EnemyMotion.TOGETHER_S)
 	for kind in kinds:
 		await _breaks(kind)
 	await _few_on_low(kinds[0])
@@ -64,11 +67,16 @@ func _in_file(kind: String) -> Array:
 	return meshes
 
 
+# Only what broke here: somewhere else in the park a machine may fall by itself.
+func _holders(holder: String) -> Array:
+	return game.find_children(holder + "*", "Node3D", true, false).filter(func(node: Node3D) -> bool: return node.global_position.distance_to(at) < 40.0)
+
+
 func _flying(holder: String) -> Array:
 	var meshes := []
-	for node in game.find_children(holder + "*", "Node3D", true, false):
+	for node in _holders(holder):
 		for view in node.find_children("*", "MeshInstance3D", true, false):
-			if view.mesh != null:
+			if view.mesh != null and not view is ShellBurst:
 				meshes.append(view.mesh)
 	return meshes
 
@@ -87,11 +95,17 @@ func _breaks(kind: String) -> void:
 	var enemy = game.combat.spawn_enemy(kind, at)
 	await _frames(0.2)
 	t.check("%s stands as a crew machine" % kind, enemy.machine != null)
-	EnemyMotion.scatter(enemy, kind, Vector3.RIGHT)
+	var wheels: bool = enemy.machine != null and enemy.machine.parts().any(func(row: Dictionary) -> bool: return row.rolls)
+	EnemyMotion.scatter(enemy, kind, Vector3.RIGHT, Callable(game.ctx.terrain, "height"))
 	var out := _flying("LooseParts")
 	t.check("%s breaks into its own pieces" % kind, out.size() >= 3 and out.size() <= EnemyMotion.MACHINE_PIECES and out.all(func(mesh: Mesh) -> bool: return mesh in file), "%d pieces" % out.size())
 	t.check("%s: the three biggest are among them" % kind, file.slice(0, 3).all(func(mesh: Mesh) -> bool: return mesh in out))
 	t.check("%s: nothing of the old kit" % kind, _flying("DeathScatter").is_empty())
+	if wheels:
+		var runs := false
+		for node in _holders("LooseParts"):
+			runs = runs or node.get_children().any(func(piece: Node) -> bool: return piece.has_meta("rim"))
+		t.check("%s: a wheel runs on" % kind, runs)
 	enemy.queue_free()
 	await _all_gone()
 	# The whole way, as the ball does it.

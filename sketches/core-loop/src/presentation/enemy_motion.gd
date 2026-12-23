@@ -458,6 +458,10 @@ static func machine_pieces(machine, most: int, tools := false) -> Array:
 			var row: Dictionary = rows.get(String(part.name), rows[part_name])
 			pieces.append({"node": part, "weight": row.weight, "rolls": row.rolls, "bulk": _bulk(part)})
 	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.bulk > b.bulk)
+	# One wheel runs on, however small, as long as the three biggest keep their place.
+	var wheel := pieces.find_custom(func(piece: Dictionary) -> bool: return piece.rolls)
+	if wheel >= most and most > LOW_MACHINE_PIECES:
+		pieces.insert(most - 1, pieces.pop_at(wheel))
 	for spare in pieces.slice(most):
 		spare.node.free()
 	return pieces.slice(0, most)
@@ -536,6 +540,15 @@ static func _pieces_now() -> int:
 	return TOGETHER_PIECES[mini(_broke.size(), TOGETHER_PIECES.size() - 1)]
 
 
+# For the warm-up behind the curtain: every piece flies however many broke just
+# before, and the first machine of the fight still breaks as richly as ever.
+static func scatter_alone(enemy: Node3D, kind: String, direction: Vector3) -> Node3D:
+	_broke.clear()
+	var out := scatter(enemy, kind, direction)
+	_broke.clear()
+	return out
+
+
 static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Callable(), speed := 0.0, wreck := {}) -> Node3D:
 	var death: Dictionary = WindupRows.ROWS.get(kind, {}).get("death", {})
 	var parent: Node = wreck.get("parent", enemy.get_parent())
@@ -557,7 +570,7 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 	node.style = String(death.style)
 	node._finish = finish
 	node.seconds = float(death.seconds)
-	parent.add_child(node)
+	parent.add_child(node, true)
 	var at := enemy.global_position
 	var moving := motion_scale > 0.0 and active()
 	if land.is_valid() and moving:
@@ -690,7 +703,7 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 	if land.is_valid():
 		node.ground = land
 		node.rest = LAND_REST
-	parent.add_child(node)
+	parent.add_child(node, true)
 	var at: Vector3 = held[0].node.transform.origin
 	node.global_transform = Transform3D(Basis.IDENTITY, at)
 	_live.append(node)

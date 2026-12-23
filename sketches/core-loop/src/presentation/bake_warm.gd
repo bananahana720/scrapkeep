@@ -1345,7 +1345,7 @@ static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
-		EnemyMotion.scatter(body, body.kind, Vector3.FORWARD)
+		EnemyMotion.scatter_alone(body, body.kind, Vector3.FORWARD)
 	_uncull(holder)
 
 

@@ -645,8 +645,10 @@ func _recoil_time(age: float) -> float:
 
 
 func _roll_hulk(progress: float) -> void:
-	var lift := 4.0 * progress * (1.0 - progress) * _launch_height * EnemyMotion.motion_scale
-	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * progress * EnemyMotion.motion_scale)
+	# A body that stays is too heavy to be tossed: it slides on its feet.
+	var toss := EnemyMotion.motion_scale if _stay.is_empty() else 0.0
+	var lift := 4.0 * progress * (1.0 - progress) * _launch_height * toss
+	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * progress * toss)
 	var pivot := EnemyMotion.HULK_PIVOT
 	var at: Vector3 = _hulk["at"]
 	var release := minf(_split_at, 0.135)
