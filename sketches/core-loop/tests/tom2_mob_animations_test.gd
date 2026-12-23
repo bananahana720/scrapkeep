@@ -8,7 +8,11 @@ const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
+
+const SETTLED_TICKS := 180
 
 const W23_KINDS := [
 	"burrower", "drill_crew", "prop_crew", "pit_jaw",
@@ -255,11 +259,52 @@ func _check_w23_clips_and_death() -> void:
 		# An earlier wreck may still be bouncing and own the unsuffixed name.
 		var scattered := parent.get_children().filter(func(c): return c is EnemyMotion and not existing.has(c))
 		await _frames(2)
-		_t.check("%s death collapse hands off to scatter and frees holder" % kind,
-			scattered.size() == 1 and not is_instance_valid(holder), "%d new wrecks" % scattered.size())
+		var stays := OffShift.manner_of(kind) != ""
+		_t.check("%s death collapse hands off to one scatter" % kind, scattered.size() == 1, "%d new wrecks" % scattered.size())
+		_t.check("%s collapse %s" % [kind, "keeps the body" if stays else "frees the body"], is_instance_valid(holder) == stays)
 		for wreck in scattered:
 			_check_surfaces(wreck, kind + " scatter")
+		if stays:
+			await _check_stays(kind, holder)
 		await _frames(4)
+
+
+# A heavy one goes off shift where it fell: down on the ground, at rest, and
+# nothing of it solid to the ball.
+func _check_stays(kind: String, body: Node3D) -> void:
+	var standing := OffShift.standing(self)
+	_t.check("%s goes off shift, once" % kind, standing.size() == 1, "%d standing" % standing.size())
+	if standing.is_empty() or not is_instance_valid(body):
+		return
+	var wreck: Node3D = standing[0]
+	_t.check("%s is the body that was beaten" % kind, wreck.is_ancestor_of(body) and body.is_visible_in_tree())
+	await _frames(SETTLED_TICKS)
+	var solid: Array[Node] = [wreck]
+	solid.append_array(wreck.find_children("*", "CollisionObject3D", true, false))
+	solid = solid.filter(func(c: CollisionObject3D) -> bool:
+		return c.collision_mask != 0 or c.collision_layer & ~Augments.GRAPPLE_HANDLE_MASK != 0)
+	_t.check("%s has nothing in the ball's way" % kind, solid.is_empty(), str(solid))
+	var at := wreck.global_position
+	var low := _reach(wreck).x
+	var ground: float = _game.ctx.terrain.height(at.x, at.z)
+	_t.check("%s does not hover, and is there to be seen" % kind, low - ground < 0.3 and _reach(wreck).y - ground > 0.8,
+		"%.2f to %.2f m over the ground" % [low - ground, _reach(wreck).y - ground])
+	await _frames(SETTLED_TICKS)
+	_t.check("%s stays there at rest" % kind, is_instance_valid(wreck) and body.is_visible_in_tree()
+		and wreck.global_position.distance_to(at) < 0.02 and absf(_reach(wreck).x - low) < 0.05)
+	OffShift.clear(self)
+
+
+# How low and how high its drawn body goes.
+func _reach(body: Node3D) -> Vector2:
+	var reach := Vector2(INF, -INF)
+	for view: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh != null and view.is_visible_in_tree() and view.name != &"BreakLamp":
+			for surface in view.mesh.get_surface_count():
+				for point: Vector3 in view.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+					var y := (view.global_transform * point).y
+					reach = Vector2(minf(reach.x, y), maxf(reach.y, y))
+	return reach
 
 
 func _check_articulated_parts() -> void:
