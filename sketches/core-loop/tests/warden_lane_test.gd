@@ -20,6 +20,8 @@ const T := preload("res://tests/support/t.gd")
 const BEFORE_FOOT_M := 26.0
 const WALK_OFF_S := 3.0
 const WATCH_S := 4.0
+# One that has struck the ball lies in the way where its lunge ended. Once it can walk it is off within this time.
+const GET_UP_S := 1.0
 const RAMP_HALF_M := 9.0
 const PACK := ["chaser", "chaser", "chaser", "chaser", "ramp_flipper", "boom_tender", "plated_brute", "mag_trapper", "splitter_pod"]
 const SECTOR := {"angle_deg": 90.0, "reach": 60.0}
@@ -113,7 +115,8 @@ func _lane() -> void:
 			if not struck.has(enemy) and gap < nearest:
 				nearest = gap
 				who = enemy.kind
-	var blocking := {}
+	var since := {}
+	var longest := {}
 	for i in roundi(WATCH_S * _hz):
 		_hold_water()
 		# The ball leans a little to either side and the way with it.
@@ -123,9 +126,11 @@ func _lane() -> void:
 		_note_starts(before, ball, foot, started)
 		before = _yard.attackers()
 		for enemy in _standing():
-			if _blocks(enemy, leans, foot) and not before.has(enemy.get_instance_id()):
-				blocking[enemy] = "%s at %s" % [enemy.kind, (enemy.global_position - foot).snappedf(0.1)]
-	_t.check("%d Hz: nobody stands in the way to the water" % _hz, blocking.is_empty(), str(blocking.values()))
+			var stays: bool = _blocks(enemy, leans, foot) and _yard.free_to_go(enemy)
+			since[enemy.get_instance_id()] = int(since.get(enemy.get_instance_id(), 0)) + 1 if stays else 0
+			var name_of := "%s %d" % [enemy.kind, _yard.pack.find(enemy)]
+			longest[name_of] = maxf(longest.get(name_of, 0.0), float(since[enemy.get_instance_id()]) / _hz)
+	_t.check("%d Hz: nobody stands in the way to the water" % _hz, longest.values().max() <= GET_UP_S, "seconds in it: %s" % longest)
 	_t.check("%d Hz: nobody on it begins a blow" % _hz, started.is_empty(), str(started))
 	_t.check("%d Hz: nobody walks into the ball on the way off" % _hz, nearest > 0.5, "%.2f m from a %s" % [nearest, who])
 
