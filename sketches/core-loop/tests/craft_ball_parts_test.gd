@@ -1,7 +1,7 @@
 extends SceneTree
 
 # On the hand-built ball the parts a player picked up stay in sight: they stand on the level ring
-# while the shell under them rolls.
+# while the shell under them rolls. The scrap lies on the paint and rolls with it.
 
 const Accretion := preload("res://src/build/accretion.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
@@ -11,6 +11,8 @@ const T := preload("res://tests/support/t.gd")
 
 const HELD := 9
 const SETTLE_S := 1.2
+const MASS := 60.0
+const HEFT := 3
 
 var checks := T.new("craft_ball_parts_test")
 
@@ -34,12 +36,13 @@ func _run() -> void:
 	shell.add_child(held)
 	held.setup()
 	CraftBall.take_over({"core": core, "pod": pod, "pilot": "pylon_engineer"})
-	held.show_build(3.0, Parts.ids().slice(0, HELD), [])
+	held.show_build(MASS, Parts.ids().slice(0, HELD), [], HEFT)
 	await _roll(shell, core)
 	_look(held, "picked up before the roll")
-	held.show_build(3.0, Parts.ids().slice(0, HELD + 1), [])
+	held.show_build(MASS, Parts.ids().slice(0, HELD + 1), [], HEFT)
 	await _roll(shell, core)
 	_look(held, "one more picked up on the way")
+	_look_at_scrap(held, shell)
 	checks.check("the last part counts too", held.piece_count() == HELD + 1, str(held.piece_count()))
 	mount.free()
 	quit(checks.verdict())
@@ -88,3 +91,24 @@ func _look(held: Node3D, when: String) -> void:
 		for j in i:
 			nearest = minf(nearest, places[i].distance_to(places[j]))
 	checks.check("%s: each has a place of its own" % when, nearest > 0.2, "%.3f m apart" % nearest)
+
+
+func _look_at_scrap(held: Node3D, shell: Node3D) -> void:
+	var scrap: Array[MeshInstance3D] = []
+	for child in held.get_children():
+		if child is MeshInstance3D:
+			scrap.append(child)
+	var adrift := 0.0
+	var low := INF
+	var high := 0.0
+	var inked := 0
+	for i in scrap.size():
+		var at := scrap[i].global_position
+		adrift = maxf(adrift, at.distance_to(shell.global_transform * held.chunk_point(i)))
+		low = minf(low, at.length())
+		high = maxf(high, at.length())
+		inked += int(scrap[i].material_override == null or scrap[i].material_override.next_pass != null)
+	checks.check("the shell is turned while the scrap is measured", shell.basis.get_rotation_quaternion().get_angle() > 0.2)
+	checks.check("the scrap rolls with the paint", scrap.size() > 5 and adrift < 0.01, "%d pieces, %.3f m off" % [scrap.size(), adrift])
+	checks.check("the scrap lies on the paint", low > 1.07 and high < 1.10, "%.3f to %.3f m from the middle" % [low, high])
+	checks.check("the scrap has no ink", inked == 0, "%d pieces inked" % inked)

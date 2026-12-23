@@ -320,19 +320,18 @@ func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: St
 	t.eq("no light node rides %s's shell" % pilot, pod.find_children("*", "Light3D", true, false).size(), 0)
 
 
-# A pilot's row can darken the far wall behind them. A misspelt value would leave it pale and say nothing.
+# The wall behind every pilot is dark, and the skin carries marks that show the roll. A misspelt value would leave the wall pale and say nothing.
 func _wall(core: Node3D, pilot: String, when: String) -> void:
-	var row: Dictionary = CraftBall.WALLS.get(CraftBall.KITS[pilot], {})
+	var row: Dictionary = CraftBall.wall_of(CraftBall.KITS[pilot]).merged({"marked": 1.0})
 	var known := (BallLooks.CUTAWAY_SHADER_RES.get_shader_uniform_list() + RollGlass.GLASS.get_shader_uniform_list()).map(func(one): return String(one.name))
 	for key: String in row:
 		t.check("the shell has a %s for %s to set" % [key, pilot], key in known)
-	for key: String in ["lining", "lining_frame"]:
-		if row.has(key):
-			var worn := {}
-			for view in _views(core):
-				for i in view.mesh.get_surface_count():
-					worn[(view.get_active_material(i) as ShaderMaterial).get_shader_parameter(key)] = true
-			t.eq("%s, %s: the whole far wall wears their %s" % [pilot, when, key], worn.keys(), [row[key]])
+	for key: String in row:
+		var worn := {}
+		for view in _views(core):
+			for i in view.mesh.get_surface_count():
+				worn[(view.get_active_material(i) as ShaderMaterial).get_shader_parameter(key)] = true
+		t.eq("%s, %s: the whole shell wears their %s" % [pilot, when, key], worn.keys(), [row[key]])
 
 
 # A misspelt value in a pilot's row would leave the eye as it was and say nothing.

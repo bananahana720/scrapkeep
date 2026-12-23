@@ -269,7 +269,7 @@ def claw(look):
 BOOM = [(1.095, -0.130), (1.112, 0.080), (1.040, 0.400), (0.865, 0.705), (0.665, 0.905), (0.495, 1.060)]  # out and up, on the right side
 BOOM_R = (0.055, 0.045)  # at the foot and at the head
 HEAD_X, HEAD_Z, HEAD = 0.298, 1.085, 0.70  # where the electrodes face each other, and their size
-SAIL_AT = (1.234, 0.600)  # the glide sail hangs here, on a bracket: right and up from the middle of the ball
+SAIL_AT = (1.234, 0.600)  # the glide sail hangs here: right and up from the middle of the ball
 
 
 def sail_mounts(gun):
@@ -313,9 +313,6 @@ def booms(k, look):
         k.put(body.tube("spring", coil, [0.0095] * len(coil), 7), "8f8b83", STEEL, flat=60)
         cable = [q * (1 + 0.074 / float(np.linalg.norm(q))) for q in line[8:-2]]
         k.put(body.tube("cable", [line[7], *cable, line[-1]], [0.013] * (len(cable) + 2), 7), "2a2421", HIDE)
-        # The bracket for the glide sail: a short pin with an eye, from the arm out to where the sail hangs.
-        k.put(body.tube("bracket", [line[12], spot(*SAIL_AT)], [0.020, 0.016], 8), "77736c", STEEL)
-        k.put(body.lathe("eye", spot(*SAIL_AT) - v3((0, 0.022, 0)), (0, 1, 0), [(0.014, 0.0), (0.034, 0.0), (0.036, 0.006), (0.036, 0.038), (0.034, 0.044), (0.014, 0.044)], 16), look["trim"], BRASS, flat=35)
         # the head: a dark coil case, two glazed skirts, a copper ball
         way, small = v3((-s, 0, 0)), lambda rows: [(r * HEAD, h * HEAD) for r, h in rows]
         k.put(body.lathe("case", spot(HEAD_X + 0.280 * HEAD, HEAD_Z), way, small([(0.0, -0.070), (0.090, -0.070), (0.122, -0.050), (0.122, 0.040), (0.106, 0.050), (0.106, 0.124), (0.122, 0.132), (0.122, 0.176), (0.086, 0.196), (0.0, 0.196)]), 20), "4c4843", STEEL, flat=35)
