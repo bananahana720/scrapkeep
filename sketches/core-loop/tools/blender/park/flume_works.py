@@ -3385,17 +3385,21 @@ def bbox(pts):
     return [min(p[k] for p in pts) for k in range(3)], [max(p[k] for p in pts) for k in range(3)]
 
 
+# The hit body each broken hook pier must have: (z from, z to, top). Written out as numbers, so a
+# change to the builder cannot move what the check expects along with it. Every other box stays plain.
+CRIB_STEPS = {
+    "crib_pier_28x28x6": [(-14.0, 14 / 3, 28.0), (14 / 3, 70 / 9, 26.32), (70 / 9, 98 / 9, 25.2), (98 / 9, 14.0, 24.64)],
+    "crib_pier_24x18x6": [(-12.0, -28 / 3, 14.625), (-28 / 3, -20 / 3, 15.1875), (-20 / 3, -4.0, 16.3125), (-4.0, 12.0, 18.0)],
+    "crib_pier_20x28x6": [(-10.0, 10 / 3, 28.0), (10 / 3, 50 / 9, 26.32), (50 / 9, 70 / 9, 25.2), (70 / 9, 10.0, 24.64)],
+}
+
+
 def corners_of(rid):
     spec = RECIPES[rid]
     L, H, W = spec["size"]
     hx, hz = W / 2, L / 2
-    if RECIPES[rid].get("ragged"):
-        # A crib's hit body is stepped where its corner has broken off.
-        zs, tops = crib_profile(L, H)
-        out = set()
-        for a, b, top in zip(zs, zs[1:], tops):
-            out |= {(x, y, z) for x in (-hx, hx) for y in (0.0, top) for z in (a, b)}
-        return out
+    if rid in CRIB_STEPS:
+        return {(x, y, z) for a, b, top in CRIB_STEPS[rid] for x in (-hx, hx) for y in (0.0, top) for z in (a, b)}
     if spec["kind"] == "box":
         return {(x, y, z) for x in (-hx, hx) for y in (0.0, H) for z in (-hz, hz)}
     if rid == "weir_apron":
