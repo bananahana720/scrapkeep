@@ -116,6 +116,7 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 		events.maker_set_completed.connect(_on_maker_set)
 	events.run_started.connect(func(_class_id: String): _reset(true))
 	events.player_died.connect(func(): _reset(false))
+	events.run_ended.connect(func(_won: bool): _drop_finds())
 	events.stage_entered.connect(func(_stage: int, retry: bool):
 		flush_pending()
 		if retry:
@@ -846,14 +847,26 @@ func seen(part_id: String) -> bool:
 	return _seen.has(part_id)
 
 
-func _reset(new_run: bool) -> void:
-	for find in _queue:
-		_release_crate(find)
-	_queue.clear()
+# With the run over nobody can use a find any more, and the screen belongs to the ending. The trophy stays.
+func _drop_finds() -> void:
+	_drop_waiting()
+	if not view.card.is_empty() and not view.card.get("ceremony", false):
+		_release_slot()
+		view.card = {}
+
+
+func _drop_waiting() -> void:
 	if _busy() != null:
 		for find in _cards:
 			_busy().done("find:" + String(find["part"]))
 	_cards.clear()
+
+
+func _reset(new_run: bool) -> void:
+	for find in _queue:
+		_release_crate(find)
+	_queue.clear()
+	_drop_waiting()
 	_calm_since = -1
 	if not _active.is_empty():
 		if _embers != null:

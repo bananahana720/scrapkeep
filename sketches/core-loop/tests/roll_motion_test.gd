@@ -62,7 +62,7 @@ func _run() -> void:
 		_pace(hz)
 		_slipstream(hz)
 		_flanks(hz)
-		_tread(hz)
+		_wake(hz)
 		_movement(hz)
 		_coat(hz)
 	_surfaces()
@@ -162,7 +162,7 @@ func _flanks(hz: int) -> void:
 	t.check(label + "both highlights bend and stretch with the projected track", error < 0.00001 and offset.length() > 0.10)
 
 
-func _tread(hz: int) -> void:
+func _wake(hz: int) -> void:
 	var label := "%d Hz " % hz
 	var soil := Ground.new()
 	var track := RollTrack.new()
@@ -177,12 +177,28 @@ func _tread(hz: int) -> void:
 	var press := func(where: Vector3):
 		response.step(dt, where, state)
 		track.step(dt, response)
+	for ground in [[1, "sand"], [1, "sandstone"], [1, "concrete"], [2, "sand"], [2, "stone"]]:
+		soil.biome = ground[0]
+		soil.kind = ground[1]
+		var printed := false
+		for i in hz:
+			press.call(at)
+			printed = printed or track.visible
+			at += stride
+		t.check(label + "world %d %s takes no print under the ball" % ground, not printed
+			and track.multimesh.visible_instance_count == 0 and response.contact)
+	track.clear()
+	response.clear()
+	soil.biome = 1
+	soil.kind = "water"
+	at = Vector3.UP * Tuning.RADIUS
+	soil.points.clear()
 	for i in hz:
 		press.call(at)
 		at += stride
 	var pool := track.multimesh
 	var used := pool.visible_instance_count
-	if not t.check(label + "a continuous roll presses sand", track.visible and used >= 25):
+	if not t.check(label + "a continuous roll parts the water", track.visible and used >= 25):
 		track.free()
 		return
 	var interval := ceilf(RollTrack.STEP / stride.length())
@@ -194,7 +210,7 @@ func _tread(hz: int) -> void:
 	for i in roundi(0.2 * hz):
 		at += stride
 		press.call(at + Vector3.UP)
-	t.eq(label + "a jump adds no tread", pool.visible_instance_count, used)
+	t.eq(label + "a jump adds no wake", pool.visible_instance_count, used)
 	state.grounded = true
 	press.call(at)
 	t.eq(label + "landing never bridges the jump", pool.visible_instance_count, used)
@@ -202,38 +218,41 @@ func _tread(hz: int) -> void:
 		at += stride
 		press.call(at)
 	t.eq(label + "long runs reuse the same pool", pool.visible_instance_count, pool.instance_count)
-	soil.kind = "concrete"
+	soil.kind = "sand"
 	for i in roundi(0.6 * hz):
 		at += stride
 		press.call(at)
-	t.check(label + "the last print stays behind on leaving the sand", track.visible)
+	t.check(label + "the last ripple stays behind on leaving the water", track.visible)
 	for i in roundi(0.2 * hz):
 		at += stride
 		press.call(at)
-	t.check(label + "the tail fades on hard surfaces", not track.visible and pool.visible_instance_count == 0)
-	soil.kind = "sand"
+	t.check(label + "the tail fades on dry ground", not track.visible and pool.visible_instance_count == 0)
+	soil.kind = "water"
 	soil.level = -2.0
 	for i in hz:
 		at += stride
 		press.call(at)
-	t.check(label + "a raised deck leaves no marks on the sand below", not track.visible)
+	t.check(label + "a raised deck leaves no wake on the water below", not track.visible)
 	soil.level = 0.0
 	press.call(at)
 	press.call(at + Vector3.RIGHT * 20.0)
-	t.check(label + "a warp leaves no strip of ground ink", not track.visible)
+	t.check(label + "a warp leaves no strip of wake", not track.visible)
 	press.call(at + Vector3.RIGHT * 21.0)
-	t.check(label + "a new path restarts the tread", track.visible)
-	soil.kind = "basalt"
+	t.check(label + "a new path restarts the wake", track.visible)
+	soil.biome = 3
+	soil.kind = "sand"
 	press.call(at + Vector3.RIGHT * 22.0)
-	t.eq(label + "a surface change does not drag a sand mark over rock", pool.visible_instance_count, 1)
+	t.eq(label + "a surface change does not drag a water wake into cloud", pool.visible_instance_count, 1)
 	press.call(at + Vector3.RIGHT * 23.0)
-	t.eq(label + "the first full stride on basalt cuts a new scratch", pool.visible_instance_count, 2)
+	t.eq(label + "the first full stride in cloud parts it afresh", pool.visible_instance_count, 2)
+	soil.biome = 1
+	soil.kind = "water"
 	track.clear()
 	at = Vector3.UP * Tuning.RADIUS
 	press.call(at)
 	soil.level = 0.9
 	press.call(at + Vector3.UP * soil.level)
-	t.check(label + "vertical displacement alone never cuts a rut", not track.visible)
+	t.check(label + "vertical displacement alone never draws a wake", not track.visible)
 	track.clear()
 	t.check(label + "clearing the run clears all tracks", not track.visible and pool.visible_instance_count == 0)
 	var fx := WorldFx.install(root, 1)
@@ -248,7 +267,7 @@ func _tread(hz: int) -> void:
 	press.call(at + Vector3.FORWARD * 2.0)
 	t.check(label + "the dry bank starts with a clean footprint", response.kind == RollResponse.SLICK and not track.visible)
 	press.call(at + Vector3.FORWARD * 3.0)
-	t.check(label + "the next dry stride presses the bank", track.visible)
+	t.check(label + "the next dry stride takes no print either", not track.visible)
 	fx.free()
 	track.free()
 

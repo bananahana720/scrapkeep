@@ -134,10 +134,11 @@ func owed(row: Dictionary) -> bool:
 	return row.get("until_seen", false) and ctx.profile != null and not ctx.profile.is_seen(SEEN_KEY + String(row["id"]))
 
 
+# What came loose gets no second beat in this stage, seen or not. It stays owed until the player saw it.
 func _on_freed(place: String, at: Vector3) -> void:
+	rows = rows.filter(func(row: Dictionary): return row["id"] != place)
 	if ctx.profile == null or not in_full_view(get_viewport().get_camera_3d(), at) or not ctx.profile.mark_seen(SEEN_KEY + place):
 		return
-	rows = rows.filter(func(row: Dictionary): return row["id"] != place)
 	if ctx.profile.can_save and not ctx.profile.save():
 		push_warning("beat_watch: profile not saved: %s" % ctx.profile.last_error)
 

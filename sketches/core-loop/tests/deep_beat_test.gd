@@ -29,6 +29,7 @@ func _run() -> void:
 	_stoplogs()
 	_tram_halt()
 	_owed()
+	_freed()
 	_one_at_a_time()
 	_leaving_the_stage()
 	await _pause()
@@ -147,8 +148,16 @@ class Seen:
 
 	var ids := []
 
+	var can_save := false
+
 	func is_seen(id: String) -> bool:
 		return id in ids
+
+	func mark_seen(id: String) -> bool:
+		if is_seen(id):
+			return false
+		ids.append(id)
+		return true
 
 
 class Flow:
@@ -346,6 +355,32 @@ func _owed() -> void:
 	ctx.flow.free()
 	ctx.events.free()
 	watch.free()
+
+
+# Something else's beat frees the place, then the ball stands beside it for more than a minute.
+func _freed() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	var before := Vector3(0, 0, -20)
+	for case: Array in [["out of view", -before, false], ["in view, after an earlier run had seen it", before, true], ["in view for the first time", before, false]]:
+		for place: Array in [["park_dam", "stoplogs"], ["park_islands", "tram_halt"]]:
+			var ctx := Ctx.new()
+			var watch := _watch(ctx)
+			var key: String = BeatWatch.SEEN_KEY + place[1]
+			if case[2]:
+				ctx.profile.ids.append(key)
+			watch.rows = BeatRows.of(place[0]).filter(func(row): return row["id"] == place[1])
+			var at: Vector2 = watch.rows[0]["at"]
+			ctx.player.at = Vector3(at.x, 0, at.y + 20.0)
+			ctx.deep_beat.let_go(place[1], case[1])
+			for i in roundi((BeatWatch.REST_S + 5.0) / tick):
+				watch._physics_process(tick)
+			t.check("%s, freed %s: no more beat for it in this stage" % [place[1], case[0]], watch.fallen.is_empty(), str(watch.fallen))
+			t.check("%s, freed %s: it is owed in the next run only if nobody saw it" % [place[1], case[0]], ctx.profile.is_seen(key) == (case[0] != "out of view"))
+			_end(ctx, watch)
+	camera.free()
 
 
 # What a listener does that books both blows ahead, as the sound does, on a clock that never stops.

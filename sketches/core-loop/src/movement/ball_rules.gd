@@ -137,8 +137,13 @@ static func level_way(intent, drive_basis: Basis) -> Vector3:
 	return flat
 
 
+# A stick that is barely touched asks for nothing, on the ground and in the air.
+static func at_rest(move: Vector2) -> bool:
+	return move.length_squared() < 0.02
+
+
 static func wish_direction(intent, drive_basis: Basis, state) -> Vector3:
-	if intent.move.length_squared() < 0.02:
+	if at_rest(intent.move):
 		return Vector3.ZERO
 	var flat := level_way(intent, drive_basis)
 	if flat.length_squared() < 0.0001:
@@ -210,7 +215,7 @@ static func tick_steer(state, delta: float) -> void:
 # with A or D: it fades with the forward part of the stick and is gone at A, D and S.
 static func sail_push(state, tuning, held: Vector3, move: Vector2) -> Vector3:
 	var travel := Vector3(state.velocity.x, 0.0, state.velocity.z)
-	if move.y <= 0.0 or held.length_squared() < 0.0001 or travel.length_squared() < 1.0:
+	if at_rest(move) or move.y <= 0.0 or held.length_squared() < 0.0001 or travel.length_squared() < 1.0:
 		return Vector3.ZERO
 	travel = travel.normalized()
 	var way := held.normalized()

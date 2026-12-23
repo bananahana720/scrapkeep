@@ -6,8 +6,8 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Profile := preload("res://src/core/profile.gd")
 
-# The launch Andrew plays, --profile=sitting-earned (loops on: heat, overtime, called shot, marked
-# hull, carry a core), played by the self-play bot with real ticks to the win at Brindle
+# The sitting launch, --profile=sitting-earned (loops on: heat, overtime, marked hull, carry a core),
+# with the called shot switched on beside it, played by the self-play bot with real ticks to the win at Brindle
 # (final world 1). The run log's "loops" block (src/core/loop_tally.gd, the redline's counts for heat)
 # must show each loop fired at least once, and the profile the run saved in its own scratch folder must
 # hold what it earned and load again. The bot saves to user://self-play-<name> (src/game.gd takes that
@@ -77,7 +77,7 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 	t.check("the run log has a closing line", not last.is_empty(), str(full["lines"]) + " lines")
 	t.eq("the run was won", last.get("outcome", ""), "won")
 	var fired := _fired(last)
-	var expected := []
+	var expected := ["called_shot"]
 	for flag: String in Tuning.SITTING_SET:
 		t.eq("%s is enabled in the sitting launch" % flag, Tuning.SITTING_SET[flag], "on")
 		expected.append(flag.replace("-", "_"))
@@ -167,7 +167,7 @@ func _start(save: String, extra: Array) -> Dictionary:
 	var args: Array = ["-c", "out=$1; shift; \"$@\" > \"$out\" 2>&1; echo $? > \"$out.code\"", "sh", out, "env"]
 	args += ChildRuns.home_env(base) + [OS.get_executable_path(),
 		"--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"), "--",
-		"--self-play", "--self-play-until=win", "--self-play-hold=1", "--self-play-save=" + save, "--self-play-seed=%d" % SEED, "--profile=sitting-earned", "--final-world=1"]
+		"--self-play", "--self-play-until=win", "--self-play-hold=1", "--self-play-save=" + save, "--self-play-seed=%d" % SEED, "--profile=sitting-earned", "--called-shot=on", "--final-world=1"]
 	args.append_array(extra)
 	var pid := OS.create_process("sh", args)
 	return {"base": base, "out": out, "save": save, "pid": pid}

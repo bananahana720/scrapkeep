@@ -1,0 +1,59 @@
+shader_type spatial;
+render_mode cull_back;
+
+#include "res://assets/shaders/world_surface.gdshaderinc"
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
+// The inside of a lava tube: dark glazed rock whose old flow marks run level along the walls,
+// broken beds where the roof fell, ochre and grey where water has run down from the land above.
+
+varying vec3 world;
+varying vec3 face;
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	face = MODEL_NORMAL_MATRIX * NORMAL;
+}
+
+void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+		discard;
+	}
+	vec3 n = normalize(face);
+	vec3 w = max(pow(abs(n), vec3(5.0)) - 0.002, vec3(0.0));
+	w /= dot(w, vec3(1.0));
+	vec3 dx = dFdx(world);
+	vec3 dy = dFdy(world);
+	float pixel = max(length(dx), length(dy));
+	float fold = world_patch(world.xz / 21.0);
+	float cut = world_patch(vec2(world.x - world.z, world.y) / 6.0);
+
+	// Big shapes from one scan, the grain from the tube wall's own.
+	WorldScan broad = world_stone(world_beds.z, world, dx, dy, w, 19.0, fold);
+	WorldScan skin = world_stone(world_beds.y, world, dx, dy, w, 5.2, cut);
+	WorldScan s = world_blend(skin, broad, 0.30 + 0.35 * fold);
+	float grey = dot(s.ah.rgb, vec3(0.30, 0.59, 0.11));
+	vec3 rock = mix(vec3(grey), s.ah.rgb, 0.45) * vec3(1.02, 0.93, 0.84);
+
+	// The lava stood at many levels on its way out and left a line at each.
+	float level = world.y * 1.15 + 1.1 * (fold - 0.5) + 0.5 * cut;
+	float line = world_patch(vec2(level * 1.6, dot(world.xz, vec2(0.021, 0.017))));
+	float upright = 1.0 - smoothstep(0.45, 0.85, abs(n.y));
+	rock *= mix(1.0, 0.72 + 0.62 * line, upright * (1.0 - smoothstep(0.35, 1.2, pixel)));
+
+	// Runs of iron and lime below cracks in the roof.
+	float run = world_patch(vec2((world.x + world.z) * 0.33, world.y * 0.045 + fold * 3.0));
+	float ochre = smoothstep(0.60, 0.84, run);
+	float lime = smoothstep(0.76, 0.92, world_patch(vec2((world.x - world.z) * 0.41, world.y * 0.06 + 9.0)));
+	rock = mix(rock, rock * vec3(1.75, 1.20, 0.72) + vec3(0.020, 0.010, 0.002), ochre * 0.75);
+	rock = mix(rock, rock * 1.25 + vec3(0.050, 0.046, 0.040), lime * 0.5);
+
+	vec3 slope = s.slope - n * dot(n, s.slope) + 0.8 * (broad.slope - n * dot(n, broad.slope));
+	float fine = 1.0 - smoothstep(0.03, 0.30, pixel);
+	ALBEDO = rock;
+	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(n + slope * mix(0.35, 0.95, fine)));
+	ROUGHNESS = mix(0.86, s.roughness * 0.8, fine);
+	SPECULAR = 0.35;
+	AO = 1.0 - 0.5 * (1.0 - smoothstep(0.05, 0.5, broad.ah.a));
+	AO_LIGHT_AFFECT = 0.5;
+}

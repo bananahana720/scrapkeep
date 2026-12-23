@@ -111,7 +111,7 @@ func _reads() -> void:
 	_put(5.0)
 	var missed := await _blow()
 	_t.eq("a blow on the shut guard rings, says guarded, and nothing more", missed, CLOSED)
-	_t.eq("and it is no field on the bar", _plate.guard_fields(), {"of": 3, "done": 0})
+	_t.eq("and it wears nothing off the piece", [_plate.wear(), _plate.guard()], [0.0, 0.0])
 	await _seconds(1.0)
 	await _until(_shut_and_ready)
 	var planted := await _blow(null)
@@ -119,7 +119,8 @@ func _reads() -> void:
 
 	await _until(func(): return _mod.guard_open())
 	_put(5.0)
-	_t.eq("open, the bar still shows the blows and not the time", _plate.bar_fraction(), 0.0)
+	_t.check("open, the piece is still whole and the ring on the machine has its time", _plate.wear() == 0.0 and _plate.open_left() > 0.5,
+		"wear %.2f, time %.2f" % [_plate.wear(), _plate.open_left()])
 	var hit := await _blow()
 	_t.eq("a blow that counts flashes, throws the machine back and has its own sound", hit, COUNTS)
 	var told: float = _mod.clock
@@ -134,14 +135,14 @@ func _reads() -> void:
 	await _until(func(): return _mod.clock - told > Mind.STRUCK_SECONDS + 0.1)
 	_t.check("then it is guarded again", _guarded() or _mod.guard_open())
 
-	_t.eq("three blows want three fields", _plate.ticks().size() + 1, MindGuard.BLOWS)
+	_t.eq("one blow of three is a third of the piece", _plate.guard_fields(), {"of": MindGuard.BLOWS, "done": 1})
 	var steady := true
 	while _mod.clock - told < 9.0:
 		_put(16.0)
-		steady = steady and is_equal_approx(_plate.bar_fraction(), 1.0 / 3.0) \
+		steady = steady and is_equal_approx(_plate.wear(), 1.0 / 3.0) and _plate.guard() == 0.0 \
 			and (_mod.guard_open() or is_equal_approx(_mod.warden.posture(), 100.0 / 3.0))
 		await physics_frame
-	_t.check("the bar stands still for nine seconds, open and shut", steady, "%.3f, posture %.1f" % [_plate.bar_fraction(), _mod.warden.posture()])
+	_t.check("the piece stays worn by a third for nine seconds, open and shut", steady, "%.3f, posture %.1f" % [_plate.wear(), _mod.warden.posture()])
 
 
 # How the ball goes when the guard shuts, whether its blow a moment later counts, and whether the next turn is still good.
@@ -204,8 +205,7 @@ func _last_piece() -> void:
 	_mod.jump_to_phase(4)
 	await _until(func(): return _mod.phase == 4)
 	await physics_frame
-	_t.eq("the last piece wants two blows and starts empty", _plate.guard_fields(), {"of": 2, "done": 0})
-	_t.eq("so its bar has two fields", _plate.ticks(), [0.5])
+	_t.eq("the last piece wants two blows and starts whole", _plate.guard_fields(), {"of": 2, "done": 0})
 	await _sign_clears()
 	await _faces()
 
