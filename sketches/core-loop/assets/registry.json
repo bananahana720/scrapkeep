@@ -5050,7 +5050,7 @@
    "loader": "src/world/wish_thing.gd",
    "provenance": {
     "recipe": "tools/blender/camp/tractor_seat.py",
-    "note": "Built from plain geometry by the script: an iron tractor seat with slots, a high back and two hollows for the legs."
+    "note": "Built from plain geometry by the script: an iron tractor seat with slots side by side, a high back and hollows for the legs."
    }
   },
   {
