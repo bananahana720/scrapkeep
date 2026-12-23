@@ -6,6 +6,7 @@ const RingRows := preload("res://src/core/ring_rows.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
 const Relics := preload("res://src/build/relics.gd")
 const RelicShapes := preload("res://src/build/relic_shapes.gd")
+const PartShapes := preload("res://src/build/part_shapes.gd")
 const Util := preload("res://tools/alpha_gate/probe_util.gd")
 
 # Rolls the ball through one hook at 60, 90 and 120 Hz and prints one measured row per case: the speed in the last
@@ -216,7 +217,7 @@ func _start_turn() -> void:
 
 func _longest(part: Node3D) -> float:
 	var box := AABB()
-	for mesh: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+	for mesh: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false) + ([part] if part is MeshInstance3D else []):
 		var own: AABB = part.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
 		box = own if box.size == Vector3.ZERO else box.merge(own)
 	return box.get_longest_axis_size()
@@ -315,6 +316,14 @@ func _judge_tags() -> void:
 func _judge_shapes() -> void:
 	var stray: Array = RelicShapes.SHAPES.keys().filter(func(id: String) -> bool: return not Relics.has(id))
 	_report("every shape belongs to a relic", stray.is_empty(), str(stray))
+	var gifts := {}
+	for pilot: String in HookRacks.StartPicks.LISTS:
+		for id: String in HookRacks.StartPicks.ids_for(pilot):
+			gifts[id] = true
+	var plain: Array = gifts.keys().filter(func(id: String) -> bool: return not PartShapes.has(id))
+	_report("every piece a gift rack can hold has a shape of its own", gifts.size() > 10 and plain.is_empty(), "%d pieces, without: %s" % [gifts.size(), plain])
+	var dull: Array = PartShapes.OWN.keys().filter(func(id: String) -> bool: return _glows(_racks.hung_mesh(id)) or _racks.hung_mesh(id).get_surface_count() > 4)
+	_report("none of them glows, and each is drawn in four strokes at most", dull.is_empty(), str(dull))
 	for id: String in RelicShapes.SHAPES:
 		_racks.clear()
 		var rack = _racks.hang_dear(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), Relics.part_of(id), 1)
@@ -332,6 +341,10 @@ func _judge_shapes() -> void:
 			wide = maxf(wide, Vector2(at.x, at.z).length())
 		_report("%s hangs as itself, without a glow, clear of posts, tag and ground" % id, skins == 3 and glows == 0 and wide > 1.0 and wide < HookRacks.POST_ROOM - 0.3
 			and high < HookRacks.ROPE + HookRacks.TAG_Y - HookRacks.TAG.y * 0.5 and HookRacks.BEAM_Y - HookRacks.ROPE + low > 0.0, "%d materials, %d glow, %.2f m to the side, %.2f to %.2f m" % [skins, glows, wide, low, high])
+
+
+func _glows(mesh: Mesh) -> bool:
+	return range(mesh.get_surface_count()).any(func(i: int) -> bool: return (mesh.surface_get_material(i) as StandardMaterial3D).emission_enabled)
 
 
 # The outline a piece shows on its hook.

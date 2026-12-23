@@ -14,6 +14,7 @@ const RingRows := preload("res://src/core/ring_rows.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const Relics := preload("res://src/build/relics.gd")
 const RelicShapes := preload("res://src/build/relic_shapes.gd")
+const PartShapes := preload("res://src/build/part_shapes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -182,6 +183,7 @@ var _mint: StandardMaterial3D
 var _red: StandardMaterial3D
 var _metals := {}
 var _shapes := {}
+var _hung := {}
 var sold := 0
 var _known := false
 var _laid := false
@@ -553,11 +555,21 @@ func _twin_among(id: String, hung: Array) -> bool:
 
 
 func _shape_of(id: String) -> Mesh:
+	if PartShapes.has(id):
+		return hung_mesh(id)
 	if not _shapes.has(id):
 		var piece := Accretion.piece(id)
 		_shapes[id] = (piece.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		piece.free()
 	return _shapes[id]
+
+
+func hung_mesh(id: String) -> Mesh:
+	if not _hung.has(id):
+		var piece := PartShapes.build(id, Palette.solid(PartShapes.OWN[id]), _metal(_gold, 1.0, 0.0), _worn, _metal(_dull, 1.0, 0.0))
+		_hung[id] = piece.mesh
+		piece.free()
+	return _hung[id]
 
 
 func _ware(id: String) -> Dictionary:
@@ -655,6 +667,15 @@ func _dress(hook: Hook, row: Dictionary) -> void:
 # On the ball a part points outward. On a hook it hangs three quarters on, so its outline tells it from the next one.
 # Its tier plate stays behind it and smaller than the part.
 func _show_piece(id: String, size: float) -> Node3D:
+	if PartShapes.has(id):
+		var whole := Node3D.new()
+		var own := MeshInstance3D.new()
+		own.mesh = hung_mesh(id)
+		var room := own.mesh.get_aabb()
+		own.scale = Vector3.ONE * size / room.get_longest_axis_size()
+		own.position = -room.get_center() * own.scale.x
+		whole.add_child(own)
+		return whole
 	var piece := Accretion.piece(id)
 	piece.basis = Basis(Vector3.UP, SHOW_YAW) * Basis(Vector3.RIGHT, PI * 0.5)
 	for plate: Node3D in piece.get_children():
@@ -695,9 +716,12 @@ func _battery() -> Node3D:
 		ring.position.y = tin[2]
 		ring.material_override = _metal(tin[3], 1.0, 0.0)
 		cell.add_child(ring)
-	var bolt := _cut(BOLT, _cream)
-	bolt.position.z = 1.2
-	cell.add_child(bolt)
+	# On both sides: a hook swings round, and a rack is seen from behind too.
+	for side: float in [1.0, -1.0]:
+		var bolt := _cut(BOLT, _cream)
+		bolt.position.z = 1.2 * side
+		bolt.rotation.y = 0.0 if side > 0.0 else PI
+		cell.add_child(bolt)
 	return cell
 
 
@@ -708,14 +732,9 @@ func _shape(row: Dictionary) -> Node3D:
 		var own := RelicShapes.build(Relics.relic_of(row["id"]), _metal(_gold, 1.0, 0.0), _worn, _metal(_dull, 1.0, 0.0))
 		if own != null:
 			return own
-	if Parts.has(row["id"]):
+	if row["kind"] != REPAIR:
 		return _show_piece(row["id"], PART_M)
 	var patch := Node3D.new()
-	if row["kind"] != REPAIR:
-		var coin := _disc(1.55, 0.6, 8 if row["id"] == "cogs" else 24)
-		coin.material_override = _metal(_gold, 1.0, 0.0)
-		patch.add_child(coin)
-		return patch
 	var enamel := _metal(_mint, 1.0, 1.0)
 	_box(patch, Vector3(3.2, 1.1, 0.7), Vector3.ZERO, enamel)
 	_box(patch, Vector3(1.1, 3.2, 0.7), Vector3.ZERO, enamel)
