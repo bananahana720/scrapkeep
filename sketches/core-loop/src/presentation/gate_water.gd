@@ -1,0 +1,169 @@
+extends RefCounted
+
+# The water out of the first Warden's gate, and what runs on from it through the yard. It is the way up to the drum, so it
+# is the clear river and never looks like a flood. river.gdshader draws both. Its front reaches the foot of the sheet with
+# the moment the sheet carries a ball. Where that moment hurts, the front is brown until it no longer does.
+
+const RIVER := preload("res://src/world/park/river.gdshader")
+const Count := preload("res://src/combat/dam_count.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+
+# Seconds the front takes down the sheet, and the sheet takes to run dry behind a shut gate.
+const RUNS_S := 0.7
+const DRIES_S := 0.45
+const HURTS_S := 0.5
+# How far the run-off gets through the yard, and how soon it slows down.
+const YARD_M := 60.0
+const SLOWS_S := 1.9
+const YARD_DRIES_S := 1.6
+const SHEET_LIP_M := 1.1
+const YARD_LIP_M := 0.45
+# Behind its crest the wave comes down over this much ground, beside its face over this much, and a little way under it.
+const BACK_M := 14.0
+const FLANK_M := 3.5
+const SUNK_M := 1.5
+const BREAKS_M := 9.0
+# What stands on a surface counts as this deep for its waves.
+const SHEET_DEEP_M := 0.65
+const YARD_DEEP_M := 0.35
+# Ground this much higher than the middle of the yard stays dry.
+const MOUND_M := 1.6
+const ROW_M := 1.5
+
+
+static func sheet_material() -> ShaderMaterial:
+	var out := _material(SHEET_LIP_M)
+	out.set_shader_parameter("falls_m", BREAKS_M)
+	out.set_shader_parameter("airy", 1.0)
+	return out
+
+
+static func yard_material() -> ShaderMaterial:
+	var out := _material(YARD_LIP_M)
+	out.set_shader_parameter("froths", 0.3)
+	out.set_shader_parameter("rough_m", 0.3)
+	return out
+
+
+static func _material(lip_m: float) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = RIVER
+	out.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
+	out.set_shader_parameter("tumbles", 0.35)
+	out.set_shader_parameter("lip_m", lip_m)
+	return out
+
+
+# The wave the gate throws up, from its foot at the origin to its back. The face is the slope that carries a ball, `width`
+# wide. Behind the crest and beside the face the water comes down to the ground. It runs towards -Z.
+static func sheet(rise: float, width: float) -> ArrayMesh:
+	var wide := width + 2.0 * FLANK_M
+	return _grid(ceili(wide / ROW_M), ceili((BACK_M + Count.RUN) / ROW_M), func(x: float, down: float) -> Array:
+		var run := lerpf(-BACK_M, Count.RUN, down)
+		var at := Vector3((x - 0.5) * wide, _face(rise, run), Count.RUN - run)
+		at.y = lerpf(-SUNK_M, at.y, _flank(at.x, width))
+		var falls := (_face(rise, run + 0.1) - _face(rise, run - 0.1)) / 0.2 * _flank(at.x, width)
+		var leans := (_flank(at.x + 0.1, width) - _flank(at.x - 0.1, width)) / 0.2 * (_face(rise, run) + SUNK_M)
+		return [at, Vector3(0.0, falls, -1.0).normalized(), Vector2(run, at.x), Vector2(SHEET_DEEP_M, 9.0),
+			Vector3(-leans, 1.0, falls).normalized()])
+
+
+static func _face(rise: float, run: float) -> float:
+	var u := 1.0 - run / Count.RUN
+	# Its last metres slip under the water of the yard.
+	return rise * u * u - 0.6 * smoothstep(Count.RUN - 6.0, Count.RUN, run) if run >= 0.0 else cubic_interpolate(rise, -SUNK_M, -SUNK_M - 4.0 * rise * BACK_M / Count.RUN, rise, -run / BACK_M)
+
+
+static func _flank(x: float, width: float) -> float:
+	return 1.0 - smoothstep(0.0, FLANK_M, absf(x) - width * 0.5)
+
+
+# The yard in front of the gates, `area` in x and z. `drape` gives the place on the ground. UV runs from `area`'s far edge.
+static func yard(area: Rect2, drape: Callable) -> ArrayMesh:
+	return _grid(ceili(area.size.x / 3.0), ceili(area.size.y / 2.0), func(x: float, down: float) -> Array:
+		var z := area.end.y - down * area.size.y
+		var at := Vector3(area.position.x + x * area.size.x, 0.0, z)
+		var here: Vector3 = drape.call(at)
+		var next: Vector3 = drape.call(at + Vector3.FORWARD)
+		var low: Vector3 = drape.call(Vector3(0.0, 0.0, z))
+		return [here, (next - here).normalized(), Vector2(down * area.size.y, at.x),
+			Vector2(YARD_DEEP_M - 0.4 * maxf(0.0, here.y - low.y - MOUND_M), (0.5 - absf(x - 0.5)) * area.size.x)])
+
+
+static func _grid(columns: int, rows: int, spot: Callable) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rows + 1:
+		for j in columns + 1:
+			var p: Array = spot.call(float(j) / columns, float(i) / rows)
+			st.set_tangent(Plane(p[1], 1.0))
+			st.set_normal(p[4] if p.size() > 4 else Vector3.RIGHT.cross(p[1]))
+			st.set_uv(p[2])
+			st.set_uv2(p[3])
+			st.add_vertex(p[0])
+			if i > 0 and j > 0:
+				var b := i * (columns + 1) + j
+				var a := b - columns - 1
+				for index in [a - 1, a, b, b, b - 1, a - 1]:
+					st.add_index(index)
+	return st.commit()
+
+
+# How far the gate is down, 0 to 1: a crack for the front to come through, then all of it when the count ends.
+static func gate_open(time: float) -> float:
+	return 0.16 * smoothstep(Count.COUNT - RUNS_S - 0.15, Count.COUNT - RUNS_S + 0.1, time) + 0.84 * smoothstep(Count.COUNT, Count.COUNT + 0.38, time)
+
+
+# How far the front has come from the crest: from the back of the wave to its foot, and past it.
+static func front_m(time: float) -> float:
+	if time <= Count.COUNT:
+		return Count.RUN + (Count.RUN + BACK_M) * (time - Count.COUNT) / RUNS_S
+	return Count.RUN + YARD_M * (1.0 - exp((Count.COUNT - time) / SLOWS_S))
+
+
+static func hurts(count: Count) -> float:
+	return 0.0 if count.phase < 2 else 1.0 - smoothstep(Count.COUNT + HURTS_S * 0.5, Count.COUNT + HURTS_S, count.time)
+
+
+static func runs(count: Count) -> bool:
+	return count.time > Count.COUNT - RUNS_S and count.time < Count.COUNT + count.duration
+
+
+# Follows one opening of the gate, and what still runs when it is shut again. Nobody rides that rest.
+class Pour:
+	var ran := -INF
+	var dry := INF
+
+	func step(time: float, running: bool, dt: float) -> void:
+		if running:
+			ran = time
+			dry = 0.0
+		else:
+			ran += dt
+			dry += dt
+
+
+static func pour(water: ShaderMaterial, count: Count, now: Pour) -> bool:
+	water.set_shader_parameter("front", front_m(now.ran))
+	water.set_shader_parameter("hurts", hurts(count))
+	water.set_shader_parameter("spares", float(not count.live() and now.dry == 0.0))
+	water.set_shader_parameter("upright", lerpf(1.0, -0.15, smoothstep(0.0, DRIES_S, now.dry)))
+	return now.dry < DRIES_S
+
+
+# The yard's water, from the gates on. `starts_z` is where its bed begins. Says whether there is any.
+static func flow(water: ShaderMaterial, count: Count, now: Pour, foot: Vector3, starts_z: float, back: bool) -> bool:
+	var stands := count.phase > 1 or back
+	var out := starts_z - foot.z
+	var past := front_m(now.ran) - Count.RUN
+	var running := now.dry < YARD_DRIES_S
+	# Over standing water the wave runs on until it has left the yard.
+	water.set_shader_parameter("wave", out + past + (6.0 * maxf(0.0, now.ran - Count.COUNT) if stands else 0.0) if now.dry < INF else -9e2)
+	water.set_shader_parameter("front", 1e4 if stands else out + past)
+	water.set_shader_parameter("hurts", hurts(count) if running else 0.0)
+	water.set_shader_parameter("tail", -1e4 if stands else (out + YARD_M) * now.dry / YARD_DRIES_S - 5.0)
+	# Where the sheet comes down on it, it boils.
+	water.set_shader_parameter("lands", Vector3(out + 1.0, foot.x, 13.0) if count.live() else Vector3(-1e4, 0.0, 1.0))
+	water.set_shader_parameter("lane", Vector4(foot.x, 1e4, 0.0, 0.0) if stands else Vector4(foot.x, 12.0, 0.12, out))
+	return stands or running
