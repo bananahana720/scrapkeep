@@ -52,8 +52,9 @@ PIECES = {
     },
 }
 # A stand that is free on all sides: the same columns twice, back to back, with their backs drawn.
-# twin: how far each half stands out from the middle. The file holds one half and shows it twice.
-PIECES["basalt_stand_a"] = {**PIECES["basalt_cliff_a"], "twin": 1.2}
+# twin: how far each half stands out from the middle. The file holds one half and shows it twice, the second time turned
+# round and only `low` as high, so that no two sides are alike.
+PIECES["basalt_stand_a"] = {**PIECES["basalt_cliff_a"], "twin": 1.2, "low": 0.68}
 
 
 def wave(x, y, salt, size):
@@ -106,8 +107,8 @@ class Column:
         self.tips[-1] = (rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2))
         self.drums[-1]["chips"][1] = [rng.uniform(0.08, 0.3) if rng.random() < 0.4 else 0.0 for _ in poly]
 
-    def move(self, by):
-        self.site, self.poly = (self.site[0], self.site[1] + by), [(x, z + by) for x, z in self.poly]
+    def move(self, dx, dz):
+        self.site, self.poly = (self.site[0] + dx, self.site[1] + dz), [(x + dx, z + dz) for x, z in self.poly]
 
     def corner(self, k, i, y, end):
         """Corner i of drum k at height y. `end` 0 or 1 when y is the drum's own lower or upper joint."""
@@ -247,7 +248,7 @@ class Piece:
             if span is not None:
                 sizes[site] = span
                 out.append(Column(site, poly, *span, own, joints))
-                out[-1].move(self.moved.get(site, 0.0))
+                out[-1].move(*self.moved.get(site, (0.0, 0.0)))
         return sites, out, sizes
 
     def stand(self, site, lip, rng):
@@ -368,8 +369,10 @@ class Piece:
                 # Beside a stump that settle() moved nothing fits any more, so there every side is drawn.
                 apart = col.place in self.moved or other in self.moved
                 beside.append((-9.0, self.rim(col.site[0]) - 1.6) if buried else None if apart else spans.get(other))
-            draw_column(soup, col, beside, 0.3 if near else 0.6)
-            if near:
+            # Of a stand's far mesh seen_faces() takes what counts, so it gets the small faces to choose from too.
+            stand = "twin" in self.row
+            draw_column(soup, col, beside, 0.3 if near else 0.05 if stand else 0.6)
+            if near or stand:
                 self.close_clefts(soup, col, beside, others, spans)
         # A stand has its other half behind it in place of the cave's wall.
         if near and "twin" not in self.row:
@@ -383,30 +386,65 @@ class Piece:
 
         Returns how many metres the two still lie apart at the worst place."""
         solid = hull_tree(self.foot_hull())
-        half, best = self.row["half"], (99.0, {})
+        half, best = self.row["half"], (99.0, 0.0, {})
         for turn in range(36):
             soup, spans = self.build(True)
-            tree = BVHTree.FromPolygons(soup.points, [f[0] for f in soup.faces])
-            off, worst = {}, 0.0
-            for y in (1.0, 1.5, 2.0, 2.5):
-                for k in range(int(16 * half) + 1):
-                    start = (0.125 * k - half, y, 9.0)
-                    rock, hull = (ball_stop(t, start, Vector((0, 0, -1))) for t in (tree, solid))
-                    if rock is None or hull is None:
-                        continue
-                    gap = hull.z - rock.z
-                    worst = max(worst, abs(gap))
-                    if abs(gap) < 0.25:
-                        continue
-                    spot = tree.find_nearest(rock + Vector((0, 0, 1)))[0]
-                    site = min(spans, key=lambda s: (s[0] - spot.x) ** 2 + (s[1] + self.moved.get(s, 0.0) - spot.z + 0.3) ** 2)
-                    off.setdefault(site, []).append(gap)
-            if worst < best[0]:
-                best = (worst, dict(self.moved))
+            off, worst, score = {}, 0.0, 0.0
+            for gap, spot, way in (self.gaps_round(soup, solid) if "twin" in self.row else self.gaps_front(soup, solid)):
+                worst = max(worst, abs(gap))
+                if abs(gap) < 0.25:
+                    continue
+                score += (abs(gap) - 0.25) ** 2
+                site = min(spans, key=lambda s: (s[0] + self.moved.get(s, (0.0, 0.0))[0] - spot.x) ** 2 + (s[1] + self.moved.get(s, (0.0, 0.0))[1] - spot.z + 0.3) ** 2)
+                off.setdefault(site, []).append((gap, way))
+            rank = score if "twin" in self.row else worst
+            if rank < best[0]:
+                best = (rank, worst, dict(self.moved))
             for site, gaps in off.items():
-                self.moved[site] = max(-1.0, min(1.0, self.moved.get(site, 0.0) + (0.7 if turn < 10 else 0.3) * (max(gaps) + min(gaps)) / 2))
-        self.moved = best[1]
-        return round(best[0], 2)
+                by = (0.7 if turn < 10 else 0.3) * (max(g for g, _ in gaps) + min(g for g, _ in gaps)) / 2
+                x, z = self.moved.get(site, (0.0, 0.0))
+                way = sum((w for _, w in gaps), Vector()).normalized()
+                self.moved[site] = (max(-1.0, min(1.0, x - by * way.x)), max(-1.0, min(1.0, z - by * way.z)))
+        self.moved = best[2]
+        return round(best[1], 2)
+
+    def gaps_front(self, soup, solid):
+        """How far the solid lies before the drawn rock, where on the rock, and which way the ball came."""
+        tree, way = BVHTree.FromPolygons(soup.points, [f[0] for f in soup.faces]), Vector((0, 0, -1))
+        for y in (1.0, 1.5, 2.0, 2.5):
+            for k in range(int(16 * self.row["half"]) + 1):
+                start = (0.125 * k - self.row["half"], y, 9.0)
+                rock, hull = (ball_stop(t, start, way) for t in (tree, solid))
+                if rock is not None and hull is not None:
+                    yield hull.z - rock.z, tree.find_nearest(rock - way)[0], way
+
+    def gaps_round(self, soup, solid):
+        """The same for a stand, all round it. What the turned half shows counts for the stump it was made from."""
+        low, middle = self.row["low"], Vector((0.0, 0.0, self.row["twin"]))
+        n = len(soup.points)
+        points = [p + middle for p in soup.points]
+        points = [p - middle for p in points + [turned(p, low) for p in points]]
+        tree = BVHTree.FromPolygons(points, [f[0] for f in soup.faces] + [tuple(i + n for i in f[0]) for f in soup.faces])
+        own = len(soup.faces)
+        for y in (1.0, 1.5, 2.0, 2.5):
+            for k in range(180):
+                out = Vector((math.sin(math.tau * k / 180), 0.0, math.cos(math.tau * k / 180)))
+                start = Vector((8.0 * out.x, y, 0.0)) + out * 14.0 - middle
+                rock, hull = (ball_stop(t, start, -out) for t in (tree, solid))
+                if rock is None or hull is None:
+                    continue
+                # ball_stop gives the ball's foremost point; its middle lies 1 m behind.
+                rock, hull = rock + out, hull + out
+                if (hull - start).length < (rock - start).length:
+                    spot, _, face, far = tree.find_nearest(hull)
+                    gap = far - 1.0
+                else:
+                    spot, _, face, _ = tree.find_nearest(rock)
+                    gap = 1.0 - solid.find_nearest(rock)[3]
+                way = -out
+                if face >= own:
+                    spot, way = turned(spot + middle, 1.0) - middle, turned(way, 1.0)
+                yield gap, spot, way
 
     def close_clefts(self, soup, col, beside, others, spans):
         """Closes the finger-wide clefts between columns. Without it the cave's wall, which stands before the columns at
@@ -468,13 +506,13 @@ class Piece:
             f = self.front(x) - FOOT_IN_M
             out_m, full = self.row["foot_m"], self.row["foot_high"]
             # A stand has low stumps at both ends, a cliff piece only where it runs out into the hill.
-            high = min(full, 1.25 + 0.9 * ((half - abs(x)) if "twin" in self.row else (half + x)))
+            high = min(full, 1.5 + 1.2 * (half - abs(x)) if "twin" in self.row else 1.25 + 0.9 * (half + x))
             for y, z in ((-0.6, f + out_m + 0.2), (0.5, f + out_m), (high, f + 0.3 + (out_m - 0.3) * (1.0 - high / full)), (high, -4.0), (-0.6, -4.0)):
                 out.append(self.bend(Vector((x, y, z))))
         if "twin" in self.row:
             # One foot all round, so a ball finds no gap between the backs.
             middle = Vector((0.0, 0.0, self.row["twin"]))
-            out += [turned(p + middle) - middle for p in out]
+            out += [turned(p + middle, self.row["low"]) - middle for p in out]
         return out
 
     def upper_hulls(self, soup, bays=8):
@@ -500,16 +538,131 @@ class Piece:
         return [marks[k] + marks[k + 1] for k in range(bays)]
 
 
-def turned(p):
-    """A point of a stand's other half: turned half round its middle."""
-    return Vector((-p.x, p.y, -p.z))
+def turned(p, low):
+    """A point of a stand's other half: turned half round its middle, and lower."""
+    return Vector((-p.x, p.y * low, -p.z))
 
 
-def both_halves(soup):
+def both_halves(soup, low):
     n, whole = len(soup.points), Soup()
-    whole.points = soup.points + [turned(p) for p in soup.points]
+    whole.points = soup.points + [turned(p, low) for p in soup.points]
     whole.faces = soup.faces + [(tuple(i + n for i in idx), *rest) for idx, *rest in soup.faces]
     return whole
+
+
+def seen_faces(soup, low, rings, most=None):
+    """The faces that show in at least one of the two halves from somewhere on the rings (radius, heights). With `most`
+    triangles, those that show the largest area."""
+    whole = both_halves(soup, low)
+    tree = BVHTree.FromPolygons(whole.points, [f[0] for f in whole.faces])
+    eyes = [Vector((far * math.sin(math.tau * k / 24), y, far * math.cos(math.tau * k / 24))) for far, heights in rings for y in heights for k in range(24)]
+    half, shown = len(soup.faces), {}
+    for n, (idx, *_) in enumerate(whole.faces):
+        face = n % half
+        if most is None and face in shown:
+            continue
+        corners = [whole.points[i] for i in idx]
+        nrm = (corners[2] - corners[0]).cross(corners[-1] - corners[1]) if len(idx) > 3 else (corners[1] - corners[0]).cross(corners[2] - corners[0])
+        area = nrm.length * 0.5
+        if area < 1e-9:
+            continue
+        nrm.normalize()
+        mid = sum(corners, Vector()) / len(idx)
+        spots = [mid] + [p + (mid - p) * t for p in corners for t in (0.1, 0.5)]
+        for eye in eyes:
+            flat = (eye - mid).normalized().dot(nrm)
+            if flat <= 0.0:
+                continue
+            free = 0
+            for spot in spots:
+                start = spot + nrm * 0.02
+                way = eye - start
+                free += tree.ray_cast(start, way.normalized(), way.length)[0] is None
+                if free and most is None:
+                    break
+            if free:
+                shown[face] = max(shown.get(face, 0.0), area * flat * free / len(spots))
+                if most is None:
+                    break
+    if most is None:
+        return set(shown)
+    closing = set()
+    for _ in range(8):
+        kept, count = set(), 0
+        for face in sorted(shown, key=lambda f: (f not in closing, -shown[f])):
+            size = len(soup.faces[face][0]) - 2
+            if count + size <= most:
+                kept.add(face)
+                count += size
+        holes = see_through(whole, half, kept, eyes)
+        print("BASALT_CLIFF far mesh: sky shows through", len(holes), "faces")
+        if not holes - closing:
+            break
+        closing |= holes
+        shown.update({face: shown.get(face, 0.0) for face in holes})
+    return kept
+
+
+def see_through(whole, half, kept, eyes, step=0.25):
+    """The faces whose loss lets the sky shine through the rock, seen from `eyes`."""
+    def front(tree, start, way):
+        """The first face turned to the eye: the game draws no backs."""
+        for _ in range(40):
+            at, nrm, face, _ = tree.ray_cast(start, way)
+            if at is None or nrm.dot(way) < 0.0:
+                return face
+            start = at + way * 0.005
+        return None
+
+    full = BVHTree.FromPolygons(whole.points, [f[0] for f in whole.faces])
+    left = BVHTree.FromPolygons(whole.points, [f[0] for n, f in enumerate(whole.faces) if n % half in kept])
+    holes = set()
+    for eye in eyes[::2]:
+        side = Vector((eye.z, 0.0, -eye.x)).normalized()
+        for k in range(int(24 / step)):
+            for y in range(int(15 / step)):
+                way = (side * (k * step - 12.0) + Vector((0.0, (y + 0.5) * step, 0.0)) - eye).normalized()
+                if front(left, eye, way) is None:
+                    face = front(full, eye, way)
+                    if face is not None:
+                        holes.add(face % half)
+    return holes
+
+
+def held_up(soup, kept):
+    """The kept faces, and one more beside each group of them that touches no other, so that nothing hangs in the air.
+    A strip in a cleft that nothing touches goes: a stand has its other half behind it."""
+    tree = BVHTree.FromPolygons(soup.points, [f[0] for f in soup.faces])
+
+    def beside(face):
+        corners = [soup.points[i] for i in soup.faces[face][0]]
+        mid = sum(corners, Vector()) / len(corners)
+        return {hit[2] for p in corners + [mid] for hit in tree.find_nearest_range(p, 0.025)} - {face}
+
+    touching = {n: set() for n in range(len(soup.faces))}
+    for n in touching:
+        for other in beside(n):
+            touching[n].add(other)
+            touching[other].add(n)
+    size = lambda n: soup.faces[n][2][0] * soup.faces[n][2][1]
+    for _ in range(4):
+        left, groups = set(kept), []
+        while left:
+            group, edge = set(), [left.pop()]
+            while edge:
+                n = edge.pop()
+                group.add(n)
+                edge += touching[n] & left
+                left -= touching[n]
+            groups.append(group)
+        groups.sort(key=len)
+        for group in groups[:-1]:
+            more = set().union(*(touching[n] for n in group)) - kept
+            if more:
+                kept.add(max(more, key=lambda n: (len(touching[n] & kept), size(n))))
+            elif all(soup.faces[n][4] == BEHIND for n in group):
+                kept -= group
+    return kept
 
 
 def open_sky(soups, base, floor_to, rays=40, reach=7.0):
@@ -551,9 +704,13 @@ def open_sky(soups, base, floor_to, rays=40, reach=7.0):
     return out
 
 
-def drop_unseen(soup, sky, dark):
-    """Leaves out faces no light reaches: they lie inside the bundle."""
+def drop_unseen(soup, sky, dark, seen=None, whole=False):
+    """Leaves out faces no light reaches: they lie inside the bundle. Of a stand also those that are not in `seen`,
+    and with `whole` it leaves nothing hanging in the air."""
     keep = [i for i, free in enumerate(sky) if max(free) > dark or soup.faces[i][4] == BEHIND]
+    if seen is not None:
+        keep = seen.intersection(keep)
+        keep = sorted(held_up(soup, keep) if whole else keep)
     soup.faces = [soup.faces[i] for i in keep]
     return [sky[i] for i in keep]
 
@@ -615,14 +772,18 @@ def make(name):
     near, spans = piece.build(True)
     far, _ = piece.build(False)
     foot, walls = piece.foot_hull(), piece.upper_hulls(near)
-    stand = "twin" in piece.row
+    stand, seen = "twin" in piece.row, (None, None)
     if stand:
         out = Vector((0.0, 0.0, piece.row["twin"]))
         near.points, far.points = [p + out for p in near.points], [p + out for p in far.points]
         foot, walls = [p + out for p in foot], [[p + out for p in wall] for wall in walls]
-        walls += [[turned(p) for p in wall] for wall in walls]
-    sky = open_sky([near, far], both_halves(near) if stand else near, -60 if stand else -1)
-    sky = [drop_unseen(near, sky[0], 0.03), drop_unseen(far, sky[1], 0.12)]
+        walls += [[turned(p, piece.row["low"]) for p in wall] for wall in walls]
+        whole = both_halves(near, piece.row["low"])
+        seen = [seen_faces(near, piece.row["low"], ((13.0, (1.5, 3.5, 9.0)), (26.0, (3.0, 14.0)))),
+                seen_faces(far, piece.row["low"], ((95.0, (3.0, 14.0)),), 1240)]
+    sky = open_sky([near, far], whole if stand else near, -60 if stand else -1)
+    # A stand's far mesh keeps its dark faces: they close it against the sky behind.
+    sky = [drop_unseen(near, sky[0], 0.03, seen[0], True), drop_unseen(far, sky[1], -1.0 if stand else 0.12, seen[1])]
     sky[1] = level(near, far, sky)
     root = common.empty(name + "_root")
     mat = bpy.data.materials.new("basalt_cliff")
@@ -634,6 +795,7 @@ def make(name):
             bpy.context.scene.collection.objects.link(half)
             half.parent = root
             half.rotation_euler.z = math.pi
+            half.scale.z = piece.row["low"]
     solids = [to_solid("%s_hull%d" % (name, k), points, root) for k, points in enumerate([foot] + walls)]
     print("BASALT_CLIFF", json.dumps({"piece": name, "columns": len(spans), "stumps moved": len(piece.moved), "solid off by": apart, "near": near.triangles(), "far": far.triangles(), "solids": len(solids)}))
     return root

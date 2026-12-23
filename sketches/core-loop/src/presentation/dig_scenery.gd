@@ -1735,14 +1735,15 @@ static func malpais_basalt_specs() -> Array:
 const BASALT_CLIFF_SHADER := preload("res://assets/park/basalt_cliff.gdshader")
 const BASALT_CLIFF_NEAR_M := 100.0
 # Pieces of tools/blender/park/basalt_cliff.py, set into a bare cliff. `at` is the cliff's face, `floor` a place on
-# the ground before it: on the face itself the height map is halfway up.
+# the ground before it: on the face itself the height map is halfway up. `scale` is the size of the whole piece.
 const BASALT_CLIFFS := [
 	# The end of the corkscrew's hill (row corkscrew_hill_west), west of the way out into the great room.
 	# Far enough out that the hill's face stays behind the second row of columns.
-	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -100.6), "floor": Vector2(-26.6, -97.0), "yaw": 0.0},
+	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -100.6), "floor": Vector2(-26.6, -97.0), "yaw": 0.0, "scale": 1.0},
 	# Two free stands in the west of the great room. A ball rolls round each, and between them over 40 m of open floor.
-	{"kind": "basalt_stand_a", "at": Vector2(-134.0, -22.0), "floor": Vector2(-134.0, -22.0), "yaw": 1.2},
-	{"kind": "basalt_stand_a", "at": Vector2(-109.0, 30.0), "floor": Vector2(-109.0, 30.0), "yaw": 0.6},
+	# The second is smaller and turned 65 degrees, so the two do not look like one rock twice.
+	{"kind": "basalt_stand_a", "at": Vector2(-134.0, -22.0), "floor": Vector2(-134.0, -22.0), "yaw": 1.2, "scale": 1.0},
+	{"kind": "basalt_stand_a", "at": Vector2(-109.0, 30.0), "floor": Vector2(-109.0, 30.0), "yaw": 0.07, "scale": 0.8},
 ]
 
 
@@ -1754,11 +1755,10 @@ func _place_basalt_cliffs(sites: ParkSites) -> void:
 	rock.shader = BASALT_CLIFF_SHADER
 	for row: Dictionary in BASALT_CLIFFS:
 		var kind := String(row.kind)
-		var piece := (load(BASALT_COLUMN_DIR + kind + ".glb") as PackedScene).instantiate() as Node3D
+		var piece := basalt_cliff_piece(kind, float(row.scale))
 		piece.name = "BasaltCliff_%d_%s" % [holder.get_child_count(), kind]
 		piece.transform = Transform3D(Basis(Vector3.UP, float(row.yaw)), Vector3(row.at.x, sites.height(row.floor), row.at.y))
 		holder.add_child(piece)
-		piece.add_child(basalt_cliff_solid(piece, kind))
 		for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
 			view.material_override = rock
 			view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
@@ -1771,18 +1771,28 @@ func _place_basalt_cliffs(sites: ParkSites) -> void:
 				view.visibility_range_end_margin = 6.0
 
 
-## Takes the solids out of a loaded cliff piece and returns them as one body.
-static func basalt_cliff_solid(piece: Node3D, kind: String) -> StaticBody3D:
+## A cliff piece or a stand at the given size, with its solids as one body. The body itself stays unscaled:
+## the physics engine wants the size in the points of the shapes.
+static func basalt_cliff_piece(kind: String, size: float) -> Node3D:
+	var piece := (load(BASALT_COLUMN_DIR + kind + ".glb") as PackedScene).instantiate() as Node3D
 	var body := StaticBody3D.new()
 	body.name = "Solid"
 	body.collision_layer = 1
 	body.physics_material_override = basalt_glance_material()
 	for solid: MeshInstance3D in piece.find_children(kind + "_hull*", "MeshInstance3D", true, false):
+		var shape := solid.mesh.create_convex_shape()
+		var points := shape.points
+		for i in points.size():
+			points[i] *= size
+		shape.points = points
 		var hull := CollisionShape3D.new()
-		hull.shape = solid.mesh.create_convex_shape()
+		hull.shape = shape
 		body.add_child(hull)
 		solid.free()
-	return body
+	for view: Node3D in piece.get_children():
+		view.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO) * view.transform
+	piece.add_child(body)
+	return piece
 
 
 static func basalt_column_transform(spec: Dictionary, ground_y: float) -> Transform3D:

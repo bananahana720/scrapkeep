@@ -152,11 +152,12 @@ func _run() -> void:
 func _glide_along_cliffs(world: Node3D) -> void:
 	var kinds := {}
 	for row: Dictionary in DigScenery.BASALT_CLIFFS:
-		kinds[String(row.kind)] = true
-	for kind: String in kinds:
-		var piece := (load(DigScenery.BASALT_COLUMN_DIR + kind + ".glb") as PackedScene).instantiate() as Node3D
-		piece.add_child(DigScenery.basalt_cliff_solid(piece, kind))
-		var front := (piece.find_child(kind, true, false) as MeshInstance3D).mesh.get_aabb().end.z
+		kinds[[String(row.kind), float(row.scale)]] = true
+	for key: Array in kinds:
+		var kind: String = key[0]
+		var size: float = key[1]
+		var piece := DigScenery.basalt_cliff_piece(kind, size)
+		var front := (piece.find_child(kind, true, false) as MeshInstance3D).mesh.get_aabb().end.z * size
 		world.add_child(piece)
 		await physics_frame
 		await physics_frame
@@ -186,7 +187,7 @@ func _glide_along_cliffs(world: Node3D) -> void:
 				if at.x * way > 11.0:
 					break
 			var end := ball.shown_position()
-			t.check("%s: 20 m/s at 10 degrees glides past, heading %+.0f" % [kind, way],
+			t.check("%s at size %.1f: 20 m/s at 10 degrees glides past, heading %+.0f" % [kind, size, way],
 				end.x * way > 11.0 and nearest < front + 1.1 and least >= 16.0 and high < 3.0,
 				"slowest %.1f m/s, highest %.1f m, nearest %.2f m before the stumps, end %s" % [least, high, nearest - front, end.snapped(Vector3.ONE * 0.1)])
 			ball.queue_free()
