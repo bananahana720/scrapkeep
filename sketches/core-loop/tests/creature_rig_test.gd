@@ -12,6 +12,7 @@ const Dig := preload("res://src/combat/roster_dig.gd")
 const Highdraft := preload("res://src/combat/roster_highdraft.gd")
 const Specials := preload("res://src/combat/roster_specials.gd")
 const Elite := preload("res://src/combat/elite_affixes.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const T := preload("res://tests/support/t.gd")
 
 var checks := T.new("creature_rig_test")
@@ -351,30 +352,26 @@ func _fuse(ball: Vector3) -> void:
 	pod.free()
 
 
+# The pod's warning is light on the floor (ground_light.gd); these are the numbers it is drawn with.
 func _ink(ring: Node3D) -> void:
-	var painter = ring.painter()
+	var light: GeometryInstance3D = ring.light()
 	if plant:
-		var zone: Dictionary = ring.descriptor()
-		painter.paint(Threat.marks(zone, false) + Threat.driven_marks(zone), ["stripe", "stripe_motion", "fill"])
-		painter.paint([], ["base"])
-	var inside: Array[float] = []
-	var edge := 0.0
-	for info in painter.drawn_layers().values():
-		if not painter.visible or (not info["visible"] and info["tint"].a > 0.001):
-			continue
-		var vertices: PackedVector3Array = info["vertices"]
-		var colors: PackedColorArray = info["colors"]
-		for index in vertices.size():
-			var point: Vector3 = vertices[index] - ring.center
-			var radius := Vector2(point.x, point.z).length()
-			if radius < 0.05:
-				inside.append(colors[index].a)
-				break
-			if absf(radius - Pod.BLAST_RADIUS) < 0.01:
-				edge = maxf(edge, colors[index].a)
-	inside.sort()
-	checks.check("warning leaves the floor visible through all three fills", inside.size() == 3 and inside[0] > 0.0 and inside[0] < 0.11 and inside[1] < 0.22 and inside[2] < 0.4, str(inside))
-	checks.check("warning keeps a bright contact edge", edge > 0.7, str(edge))
+		light.set_instance_shader_parameter("fill", Vector4(1.0, GroundLight.AREA, 0.0, 0.2))
+	var extent: Vector4 = light.get_instance_shader_parameter("extent")
+	var fill: Vector4 = light.get_instance_shader_parameter("fill")
+	checks.check("warning lights the floor out to its blast", light.visible and is_equal_approx(extent.y, Pod.BLAST_RADIUS), str(extent))
+	# A headless run compiles no shader, so the paint's alphas are read from its source.
+	var source := FileAccess.get_file_as_string("res://assets/shaders/ground_paint.gdshaderinc")
+	var paint := func(name: String) -> float:
+		var found := RegEx.create_from_string("uniform float " + name + " = ([0-9.]+);").search(source)
+		return found.get_string(1).to_float() if found != null else -1.0
+	var wash: float = paint.call("wash_alpha")
+	var gap: float = paint.call("gap_alpha")
+	checks.check("warning leaves the floor visible until it strikes", fill.x < 1.0 and wash > 0.0 and wash < 0.22 and gap < 0.11,
+		"filled %.2f, wash %.3f, between the bars %.3f" % [fill.x, wash, gap])
+	var edge: float = paint.call("edge_alpha")
+	checks.check("warning keeps a bright contact edge, at a crew strike's lesser strength",
+		edge > 0.7 and is_equal_approx(fill.w, Pod.STRIKE_LIGHT), "edge %.2f at strength %.2f" % [edge, fill.w])
 
 
 func _crown() -> void:
