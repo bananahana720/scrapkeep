@@ -113,6 +113,8 @@ const DROP_PACE := 7.0
 # angle the ball fills: 0.3 of the angle is a quarter of the face. The first lets the lens into the ground, and the second
 # takes it out.
 const DROP_OUT := Vector2(0.3, 0.25)
+# A view that swings up or down fast lets it in sooner and at once, or the ball would be gone before the lens is down.
+const DROP_SWINGS := 0.13
 # So long it has to be so from one picture on, and never for one alone: on a slow machine the ball goes a metre from one
 # picture to the next, and one of them can be wrong. The first picture after a cut decides at once.
 const DROP_SURE_S := 0.03
@@ -1482,7 +1484,7 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	if _fits_over(ball, desired, floor_at):
 		return false
 	_drop_low = low + _picture_step() if low >= 0.0 else 0.0
-	return _drop or _drop_low >= DROP_SURE_S
+	return _drop or _drop_low >= DROP_SURE_S or _look_pace() > 0.0
 
 
 # Whether a lens over the bank has the ball in the picture, opened as far as it goes. A wall is no ground to stay over.
@@ -1492,11 +1494,13 @@ func _fits_over(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	_drop = false
 	_walled = false
 	var land := _land(ball, desired, floor_at)
-	var fits := not land.is_empty()
+	# A view that swings fast needs the lens on its way before the ball leaves the picture.
+	var swings := _look_pace() > 0.0
+	var fits := not (land.is_empty() or _walled and swings)
 	if fits:
 		var from := _give_way(desired - ball, land)
 		var under := _low_edge(from) - deg_to_rad(maxf(OPEN_FOV, cam.fov)) * 0.5
-		fits = under <= 2.0 * asin(minf(ROOM_BALL_R / from.length(), 1.0)) * (DROP_OUT.y if held else DROP_OUT.x)
+		fits = under <= 2.0 * asin(minf(ROOM_BALL_R / from.length(), 1.0)) * (DROP_OUT.y if held else DROP_SWINGS if swings else DROP_OUT.x)
 	_drop = held
 	_walled = walled
 	return fits
