@@ -218,11 +218,25 @@ class Surface:
                     attr.data[li].color = common.rgba(c)
             mesh.color_attributes.active_color = attr
             mesh.materials.append(stone_material(mat_name))
+        elif mat_name == "world_rock":
+            mesh.materials.append(world_rock_material())
         obj = bpy.data.objects.new(self.name, mesh)
         obj.location = xyz(location)
         bpy.context.scene.collection.objects.link(obj)
         obj.parent = root
         return obj
+
+
+def world_rock_material():
+    mat = bpy.data.materials.get("world_rock")
+    if mat is not None:
+        return mat
+    mat = bpy.data.materials.new("world_rock")
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = .94
+    bsdf.inputs["Metallic"].default_value = 0.0
+    return mat
 
 
 def stone_material(mat_name="enamel"):
@@ -693,14 +707,15 @@ def _add_hemp_lashing(surf, center, radius, height, tone=H_HEMP):
     surf.rod((center[0], center[1] - height * 0.5, center[2]), (center[0], center[1] + height * 0.5, center[2]), radius, tone, sides=6)
 
 
-def viga_pivot(base, col, d1, d2):
-    """Painted open timber wind harvester on a rough granite-and-log crib with spinning linen wheels."""
+def viga_pivot(base, col, d1, d2, stone=None):
+    """Painted open timber wind harvester on a Crown-granite and log crib with spinning linen wheels."""
+    st = base if stone is None else stone
     hx = C_W / 2
     r = base.rng
     gr = random.Random(211)
     poly = profile(C_LEN, C_RAMP)
-    # Recessed mortar stone core beneath the sculpted granite flank blocks
-    base.prism_x(poly, -hx, hx, H_STONE_MORTAR, mottle=.08)
+    # Recessed granite core beneath the sculpted granite flank blocks (shelf + ramp cheeks + base gap wedge)
+    st.prism_x(poly, -hx, hx, H_STONE_MORTAR, mottle=.08)
     shelf_col(col, C_LEN, C_RAMP, -hx, hx)
 
     # Smooth worn planked deck & ramps (top remains flat and smooth for rolling)
@@ -708,16 +723,18 @@ def viga_pivot(base, col, d1, d2):
     # Heavy side curb timber along the top edge of the long flank (x = +5.8..+6.02)
     base.box((hx - 0.24, SHELF_Y - 0.16, C_RAMP), (hx + 0.06, SHELF_Y + 0.04, C_LEN - C_RAMP), H_WOOD_DARK, mottle=.07)
 
-    # Sculpted rough granite courses on the long front flank (biggest area in the 43 m view)
-    _granite_courses_x(base, hx, +1.0, 0.2, C_LEN - 0.2, -3.2, SHELF_Y - 0.06, gr, (H_STONE_A, H_STONE_B, H_STONE_C), rows=4, clip_ramp=True)
+    # Sculpted rough granite courses on the long front flank and exposed rear ramp cheeks (world_rock slot)
+    _granite_courses_x(st, hx, +1.0, 0.2, C_LEN - 0.2, -3.2, SHELF_Y - 0.06, gr, (H_STONE_A, H_STONE_B, H_STONE_C), rows=4, clip_ramp=True)
+    _granite_courses_x(st, -hx, -1.0, 0.2, C_CRIB_Z0, -2.4, SHELF_Y - 0.06, gr, (H_STONE_A, H_STONE_B, H_STONE_C), rows=3, clip_ramp=True)
+    _granite_courses_x(st, -hx, -1.0, C_CRIB_Z1, C_LEN - 0.2, -2.4, SHELF_Y - 0.06, gr, (H_STONE_A, H_STONE_B, H_STONE_C), rows=3, clip_ramp=True)
 
     # 1. Real closed solid crib base (lowest ~5.45 m above y=0, matching collider 1:1)
-    base.box((C_CRIB_X0 - 0.5, -8.0, C_CRIB_Z0 - 0.4), (C_CRIB_X1, 0.6, C_CRIB_Z1 + 0.4), H_STONE_MORTAR, mottle=.08)
-    base.box((C_CRIB_X0, 0.6, C_CRIB_Z0), (C_CRIB_X1, SHELF_Y, C_CRIB_Z1), H_STONE_MORTAR, mottle=.08)
+    st.box((C_CRIB_X0 - 0.5, -8.0, C_CRIB_Z0 - 0.4), (C_CRIB_X1, 0.6, C_CRIB_Z1 + 0.4), H_STONE_MORTAR, mottle=.08)
+    st.box((C_CRIB_X0, 0.6, C_CRIB_Z0), (C_CRIB_X1, SHELF_Y, C_CRIB_Z1), H_STONE_MORTAR, mottle=.08)
     # Rough granite courses covering the lower crib on rear and end flanks
-    _granite_courses_x(base, C_CRIB_X0, -1.0, C_CRIB_Z0 + 0.1, C_CRIB_Z1 - 0.1, -1.6, SHELF_Y + 0.02, gr, (H_STONE_A, H_STONE_B, H_STONE_C), rows=3)
-    _granite_courses_z(base, C_CRIB_Z0, -1.0, C_CRIB_X0 + 0.1, C_CRIB_X1 - 0.1, -1.4, SHELF_Y + 0.02, gr, (H_STONE_A, H_STONE_B, H_STONE_C), rows=3)
-    _granite_courses_z(base, C_CRIB_Z1, +1.0, C_CRIB_X0 + 0.1, C_CRIB_X1 - 0.1, -1.4, SHELF_Y + 0.02, gr, (H_STONE_A, H_STONE_B, H_STONE_C), rows=3)
+    _granite_courses_x(st, C_CRIB_X0, -1.0, C_CRIB_Z0 + 0.1, C_CRIB_Z1 - 0.1, -1.6, SHELF_Y + 0.02, gr, (H_STONE_A, H_STONE_B, H_STONE_C), rows=3)
+    _granite_courses_z(st, C_CRIB_Z0, -1.0, C_CRIB_X0 + 0.1, C_CRIB_X1 - 0.1, -1.4, SHELF_Y + 0.02, gr, (H_STONE_A, H_STONE_B, H_STONE_C), rows=3)
+    _granite_courses_z(st, C_CRIB_Z1, +1.0, C_CRIB_X0 + 0.1, C_CRIB_X1 - 0.1, -1.4, SHELF_Y + 0.02, gr, (H_STONE_A, H_STONE_B, H_STONE_C), rows=3)
     # Closed heavy timber-log crib core (y = 2.5..5.45) with proud stacked log reliefs on all sides
     base.box((C_CRIB_X0, SHELF_Y, C_CRIB_Z0), (C_CRIB_X1, C_CRIB_TOP - 0.25, C_CRIB_Z1), H_WOOD_DARK, mottle=.09)
     for row_i in range(5):
@@ -824,7 +841,7 @@ def viga_pivot(base, col, d1, d2):
     for k in range(4):
         sz = r.choice([r.uniform(5.2, 7.0), r.uniform(29.8, 31.4)])
         sy = _ramp_y(sz)
-        base.rock((r.uniform(-5.6, -4.1), sy - 0.02, sz), (r.uniform(.7, 1.3), r.uniform(.5, .9), r.uniform(.7, 1.3)), H_STONE_B)
+        st.rock((r.uniform(-5.6, -4.1), sy - 0.02, sz), (r.uniform(.7, 1.3), r.uniform(.5, .9), r.uniform(.7, 1.3)), H_STONE_B)
 
     # Mid detail shell (<= 120 m): corner hemp guy-lines, tarred post shoes, base stones
     d = d1
@@ -929,8 +946,8 @@ def export_one(path, name, surfaces, mat_name="enamel", extra_nodes=()):
     root = common.empty(name + "_root")
     for s in surfaces:
         s.finish(root, mat_name=mat_name)
-    for s, loc in extra_nodes:
-        s.finish(root, mat_name=mat_name, location=loc)
+    for s, loc, smat in extra_nodes:
+        s.finish(root, mat_name=smat, location=loc)
     common.export(root, str(path))
     return gltf_metrics(path)
 
@@ -949,13 +966,21 @@ def main():
         col = Surface(rid + "-col", seed, colored=False)
         d1 = Surface(rid + "_detail1", seed + 100)
         d2 = Surface(rid + "_detail2", seed + 200)
-        fn(base, col, d1, d2)
-        extra = _build_harvester_wheels(seed) if rid == "viga_pivot" else ()
+        stone = Surface(rid + "_stone", seed + 300, colored=False) if rid == "viga_pivot" else None
+        if stone is not None:
+            fn(base, col, d1, d2, stone=stone)
+        else:
+            fn(base, col, d1, d2)
+        extra = [(s, loc, "harvester_matte") for s, loc in _build_harvester_wheels(seed)] if rid == "viga_pivot" else []
+        if stone is not None:
+            extra.append((stone, (0.0, 0.0, 0.0), "world_rock"))
         mat_name = "harvester_matte" if rid == "viga_pivot" else "enamel"
-        wheel_tris = sum(len(s.tris) for s, _ in extra)
+        stone_tris = len(stone.tris) if stone is not None else 0
+        wheel_tris = sum(len(s.tris) for s, _, sm in extra if sm != "world_rock")
         check_recipe(rid, length, base, col, d1, d2)
-        assert len(base.tris) + wheel_tris + len(col.tris) <= LANDFORM_TRIS, (rid, "base+wheels+col", len(base.tris) + wheel_tris + len(col.tris))
-        counts = {"base": len(base.tris), "wheels": wheel_tris, "col": len(col.tris), "detail1": len(d1.tris), "detail2": len(d2.tris)}
+        total_base = len(base.tris) + stone_tris + wheel_tris + len(col.tris)
+        assert total_base <= LANDFORM_TRIS, (rid, "base+stone+wheels+col", total_base)
+        counts = {"base": len(base.tris), "stone": stone_tris, "wheels": wheel_tris, "col": len(col.tris), "detail1": len(d1.tris), "detail2": len(d2.tris)}
         print("LEDGES_COUNT", rid, json.dumps(counts, sort_keys=True))
         if args.count_only:
             continue
