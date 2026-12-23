@@ -20,7 +20,8 @@ func _process(_delta: float) -> bool:
 	if peer == null:
 		if server.is_connection_available():
 			peer = server.take_connection()
-			_send("profiler:servers", [true, [1024]])
+			# PROF_NATIVE=1 also names the engine's own calls, which otherwise belong to nobody.
+			_send("profiler:servers", [true, [4096, true] if OS.get_environment("PROF_NATIVE") == "1" else [1024]])
 		return false
 	peer.poll()
 	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
