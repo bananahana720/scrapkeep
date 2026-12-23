@@ -2,8 +2,8 @@ extends SceneTree
 
 # The line on the ground where a Warden's fight begins. A ball sees it from 45 m to the line and loses it past 60 m,
 # whichever side it is on; while a ball charges the beacon from inside, the line stays however far it is. In all six
-# parks, at 60, 90 and 120 Hz, it goes when the fight starts and is back after the restart. A park whose row leaves
-# it out never shows it.
+# parks, at 60, 90 and 120 Hz, it goes when the fight starts and is back after the restart. The Dam and the Crown
+# leave it out: no line before, in or after the fight.
 # Plants, each must turn this red: --plant-stays (the line comes back in the middle of a fight),
 # --plant-lost (it does not come back after the restart).
 const Game := preload("res://src/game.gd")
@@ -17,6 +17,7 @@ const RATES := {1: 60, 2: 90, 3: 120, 4: 60, 5: 90, 6: 120}
 const FADED_S := Beacon.RING_FADE_S + 0.2
 # Near enough to see the line, and on the Dam, whose fight starts 82 m from the Warden, still before the fight.
 const OUTSIDE_M := 40.0
+const WITHOUT := ["park_dam", "park_crown"]
 
 var t := T.new("readiness_ring_test")
 var g
@@ -94,7 +95,7 @@ func _stand(beacon, metres: float, is_sealed: bool) -> void:
 # The ball rests just outside the line, where it would see it, before the fight, in it and after the restart.
 func _fight(stage: int) -> void:
 	var what: String = ParkDefs.of(stage).map
-	var has_line := bool(ParkDefs.of(stage).get("readiness_ring", true))
+	var has_line := what not in WITHOUT
 	g.flow.enter_stage(stage, Vector3.ZERO, false)
 	await physics_frame
 	await _rest()
