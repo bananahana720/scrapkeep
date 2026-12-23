@@ -273,6 +273,9 @@ static func keepouts(park: Dictionary) -> Array:
 		out.append(_circle("activity " + String(row["id"]), _v2(row["at"]), SPOT_M))
 	for row in park.get("rescue_rows", []):
 		out.append(_circle("rescue " + String(row["id"]), _v2(row["at"]), SPOT_M))
+	var crew := AmbientKinds.pipe_crew(String(park.get("map", "")))
+	if not crew.is_empty():
+		out.append(_circle("workers on their pipe", _v2(crew["at"]), float(crew["keep_m"])))
 	for row in park["contraption_rows"]:
 		var spots := []
 		for key in ["at", "from", "to"]:

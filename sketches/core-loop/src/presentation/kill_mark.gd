@@ -19,9 +19,8 @@ const SPIN := 1.6
 const CARD_TILT := 0.21
 const RENDER_PRIORITY := 0
 const HEAT := 0.8
-const SCREEN_CAP := 0.4
-const CAP_WITHIN_M := 7.5
-const CAP_FULL_M := 6.0
+## No mark is wider than this share of the picture's height, near or far.
+const SCREEN_CAP := 0.2
 
 const MODE_BURST := 0
 const MODE_CARD := 1
@@ -186,7 +185,9 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = c.rgb;
-	ALPHA = (mode == 1 ? alpha : alpha * horde_coverage(stamp_view, horde_ball_view)) * c.a;
+	// No mark is drawn over the ball.
+	float clear = horde_sight_ball.w > 0.0 && horde_ball_view.z < 0.0 ? rim_coverage(stamp_view, horde_ball_view, horde_sight_ball.w) : 1.0;
+	ALPHA = alpha * clear * c.a;
 }
 """
 
@@ -351,11 +352,10 @@ func _cap_for(node: Node3D, half_m: float) -> float:
 
 
 static func cap(half_m: float, eye_m: float, fov_deg: float) -> float:
-	if eye_m >= CAP_WITHIN_M or half_m <= 0.0:
+	if half_m <= 0.0:
 		return 1.0
 	var view_h := 2.0 * eye_m * tan(deg_to_rad(fov_deg) * 0.5)
-	var capped := minf(1.0, SCREEN_CAP * view_h * 0.5 / half_m)
-	return lerpf(capped, 1.0, clampf((eye_m - CAP_FULL_M) / (CAP_WITHIN_M - CAP_FULL_M), 0.0, 1.0))
+	return minf(1.0, SCREEN_CAP * view_h * 0.5 / half_m)
 
 
 func _draw(slot: Dictionary) -> void:

@@ -144,6 +144,7 @@ const PRESSURE := [
 
 # `big_hit` is the usual full health of a player at that stage over 100: what a
 # big marked hit is multiplied by (core/damage_rule.gd). Bosses: core/worlds.gd.
+# `warden_hit` multiplies that for the stage's Warden alone, 1.0 without it.
 const DEFS := [
 	{"stage": 1, "big_hit": 1.0, "world": 1, "music": {"theme": 0, "ace": "spillway"}, "warden_family": "reactor", "name": STATION_NAMES.spillway, "map": "spillway", "threat": 1.0,
 		"unlock_base": 2, "ancient": "reactor_relic",
@@ -151,7 +152,7 @@ const DEFS := [
 		"warden_plating": 105.0, "warden_hp": 650.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[0]["posture_curve"], "ram_shatters": false}, "pressure": PRESSURE[0], "warden_hint": "Break its guard, then smash the core.",
 		"packs": PACKS_DAM, "elite": ELITE_SPILLWAY, "warden_variant": ""},
-	{"stage": 2, "big_hit": 1.35, "world": 1, "music": {"theme": 1, "ace": "cable_reach"}, "warden_family": "reactor", "name": STATION_NAMES.reach, "map": "reach", "threat": 1.0,
+	{"stage": 2, "big_hit": 1.35, "warden_hit": 1.63, "world": 1, "music": {"theme": 1, "ace": "cable_reach"}, "warden_family": "reactor", "name": STATION_NAMES.reach, "map": "reach", "threat": 1.0,
 		"unlock_base": 4, "ancient": "reactor_relic",
 		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 110.0, "warden_hp": 800.0, "warden_lesson": "",

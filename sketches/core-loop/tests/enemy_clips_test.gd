@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
@@ -31,6 +32,8 @@ var _t := T.new("enemy_clips_test")
 
 
 func _initialize() -> void:
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	_run.call_deferred()
 
 
@@ -370,14 +373,13 @@ func _bowled_death() -> void:
 			and not hull.global_basis.is_equal_approx(from.basis), "offset %s" % at)
 		var wreck := parent.get_node_or_null("DeathScatter") as Node3D
 		var motor := wreck.get_node_or_null("Motor") as Node3D if wreck != null else null
-		_t.check("only the exposed motor still rides the bowling line at %d Hz" % hz,
+		_t.check("the shell opens and its parts let go together at %d Hz" % hz,
 			motor != null and motor.is_visible_in_tree() and not hull.is_visible_in_tree() and not body.is_visible_in_tree()
-			and motor.global_position.distance_to(hull.global_transform * EnemyMotion.HULK_PIVOT) < 0.4
-			and motor.global_basis.is_equal_approx(hull.global_basis)
 			and wreck.has_node("RatFace") and wreck.get_node("LeftEar").position.z * wreck.get_node("RightEar").position.z < 0.0)
 		await _frames(roundi(hz * 0.4))
-		_t.check("the motor continues downrange after the roll at %d Hz" % hz, not is_instance_valid(hull)
-			and is_instance_valid(motor) and motor.is_visible_in_tree() and motor.global_position.x > from.origin.x + at.x)
+		_t.check("the motor flies on, but out of the ball's line, at %d Hz" % hz, not is_instance_valid(hull)
+			and is_instance_valid(motor) and motor.is_visible_in_tree() and motor.global_position.x > from.origin.x + at.x
+			and absf(motor.global_position.z - from.origin.z) > 1.5)
 		await _frames(int(hz))
 	Engine.physics_ticks_per_second = previous
 	await process_frame

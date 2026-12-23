@@ -35,6 +35,9 @@ const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const Neighbours := preload("res://src/presentation/neighbours.gd")
 const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
+const GroundTraces := preload("res://src/presentation/ground_traces.gd")
+const TraceSight := preload("res://src/presentation/trace_sight.gd")
+const TraceThings := preload("res://src/presentation/trace_things.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -144,7 +147,7 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
-	PieceSurfaces.set_material_for(SpillwayScenery.w1_riding_material)
+	PieceSurfaces.set_material_for(_piece_material)
 	Stoplogs.set_foam_maker(WorldFxAnchor.make.bind("spill_flood"))
 	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
 	TroughCourse.set_flood_view(Callable(TroughFlood, "new"))
@@ -199,7 +202,7 @@ func setup(ctx_ref, staged := false) -> void:
 	status_marks.setup(ctx, vfx)
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
-	armour_marks.setup(ctx, player_fx)
+	armour_marks.setup(ctx)
 	warning_lamps = WarningLamps.new()
 	add_child(warning_lamps)
 	warning_lamps.setup(ctx)
@@ -261,6 +264,14 @@ func setup(ctx_ref, staged := false) -> void:
 	site_markers = SiteMarkers.new()
 	add_child(site_markers)
 	site_markers.setup(ctx)
+	GroundTraces.hook(ctx.terrain)
+	var trace_sight := TraceSight.new()
+	add_child(trace_sight)
+	trace_sight.setup(ctx)
+	var trace_things := TraceThings.new()
+	add_child(trace_things)
+	trace_things.setup(ctx)
+	trace_things.prop_kicked.connect(juice.on_prop_kicked)
 	conduit_cable = ConduitCable.new()
 	add_child(conduit_cable)
 	conduit_cable.setup(ctx, site_markers)
@@ -591,6 +602,11 @@ func w1_material(kind: String) -> Material:
 # World 1 has no set for: the model's own finish stays.
 func w1_riding(kind: String) -> Material:
 	return SpillwayScenery.w1_riding_material(kind)
+
+
+func _piece_material(surface: String) -> Material:
+	var stone := WorldSurface.rock(surface)
+	return stone if stone != null else SpillwayScenery.w1_riding_material(surface)
 
 
 # Gives every `world_rock` slot under `root` the one shared stone, for world code that draws its own rock.

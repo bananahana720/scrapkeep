@@ -56,6 +56,14 @@ func _physics_process(_delta: float) -> void:
 	if get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait") or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()
+	var game = get_parent()
+	if game.player != null and game.camera != null and game.run != null:
+		print("DRIVE ",_frame," ",game.run.stage_time," ",game.player.shown_position()," ",game.player.state.velocity," ",game.player.state.velocity.length()," ",rad_to_deg(game.camera.yaw)," ",rad_to_deg(game.camera.pitch)," ",game.run.hp)
+		if game.flow != null and is_instance_valid(game.flow.warden):
+			var tender = game.flow.warden
+			if tender.mount_driver != null and tender.mount_driver.get("caisson") != null:
+				var machine = tender.mount_driver.caisson
+				print("BYHAND ",game.run.stage_time," ",tender.chunks_left()," ",machine.job()," ",machine.riding," ",machine.flying," ",machine.lit," ",machine.alternate)
 	var events = get_parent().events
 	if events != null and not events.line_state_changed.is_connected(_note_line):
 		events.line_state_changed.connect(_note_line)
@@ -197,13 +205,17 @@ func _near() -> Dictionary:
 	var speed: Vector3 = game.player.planar_velocity()
 	var aim: Vector3 = game.ctx.aim_forward()
 	var machines := []
-	for enemy in game.combat.nearest_enemies(ball, 120.0, 8):
+	for enemy in game.combat.nearest_enemies(ball, 120.0, 8) if game.combat != null else []:
 		var at: Vector3 = enemy.global_position
 		machines.append({"kind": enemy.get("kind"), "at": [at.x, at.y, at.z]})
 	var eye: Vector3 = get_viewport().get_camera_3d().global_position
 	var hook: Dictionary = game.player.kit.aim
 	var body = hook.get("body")
-	return {"at": [ball.x, ball.y, ball.z], "speed": [speed.x, speed.z], "aim": [aim.x, aim.z], "tilt": rad_to_deg(asin(clampf(aim.y, -1.0, 1.0))),
+	var boss = game.ctx.get("boss")
+	var asks: Dictionary = boss.plate_reading() if is_instance_valid(boss) and boss.has_method("plate_reading") else {}
+	if not asks.is_empty() and boss.get("beat") != null:
+		asks["count"] = boss.beat.position
+	return {"boss": asks, "at": [ball.x, ball.y, ball.z], "speed": [speed.x, speed.z], "aim": [aim.x, aim.z], "tilt": rad_to_deg(asin(clampf(aim.y, -1.0, 1.0))),
 		"eye": [eye.x, eye.y, eye.z], "hook": body.get("kind") if is_instance_valid(body) else null, "hooked": game.player.kit.hooked, "machines": machines}
 
 

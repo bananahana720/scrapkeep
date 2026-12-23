@@ -22,6 +22,7 @@ const UNCHANGED := [
       "family": "reactor",
       "hp": 650.0,
       "plating": 105.0,
+      "hit_scale": 1.0,
       "posture": {
         "curve": 2.0,
         "ram_shatters": false
@@ -39,6 +40,7 @@ const UNCHANGED := [
       "family": "reactor",
       "hp": 800.0,
       "plating": 110.0,
+      "hit_scale": 1.63,
       "posture": {
         "curve": 2.0,
         "ram_shatters": false
@@ -56,6 +58,7 @@ const UNCHANGED := [
       "family": "swarm",
       "hp": 950.0,
       "plating": 130.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -76,6 +79,7 @@ const UNCHANGED := [
       "family": "swarm",
       "hp": 1100.0,
       "plating": 150.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -95,6 +99,7 @@ const UNCHANGED := [
       "family": "mind",
       "hp": 1250.0,
       "plating": 170.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -119,6 +124,7 @@ const UNCHANGED := [
       "family": "mind",
       "hp": 1400.0,
       "plating": 190.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -194,6 +200,9 @@ func _run() -> void:
 			continue
 		var path := "res://src/world/park/" + file
 		var row: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		# A park no run reaches yet is wired to no stage of a run.
+		if ParkDefs.ALL.any(func(def: Dictionary) -> bool: return def["map"] == row["map"] and not def.get("in_run", true)):
+			continue
 		var stage := 0
 		for def in ParkDefs.DEFS:
 			if def["map"] == row["map"]:

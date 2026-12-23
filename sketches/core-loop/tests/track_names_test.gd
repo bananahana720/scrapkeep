@@ -5,8 +5,8 @@ const RadioTakes := preload("res://src/core/radio_takes.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
-# PF-51: the radio listed "Shelf Warden" and "Reach Warden" beside the boss bar's "Reactor
-# Warden" and "Meltdown Warden", so a first-time reader counted four Wardens. No track display
+# A radio record called "Shelf Warden" beside the boss bar's "Gate Warden" reads as one Warden
+# more than there is. No track display
 # name holds the word Warden or equals a boss bar name (the names come from Roster).
 
 var _t := T.new("track_names_test")

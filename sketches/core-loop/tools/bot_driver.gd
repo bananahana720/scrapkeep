@@ -17,6 +17,8 @@ const BossRules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
+const BotFightLog := preload("res://tools/bot_fight_log.gd")
+const BotThrowerLog := preload("res://tools/bot_thrower_log.gd")
 const BotLoops := preload("res://tools/bot_loops.gd")
 
 
@@ -351,6 +353,11 @@ var _ignore_walls := false
 var _seen := {}
 var band = null
 var _min_hp := INF
+var _fight_log := BotFightLog.new()
+var _thrower_log := BotThrowerLog.new()
+var _blow_attack := ""
+var _warden_mind = null
+var _boss_attacks_before := {}
 var _evaded := {}
 var _read := {}
 var _charge_read := {}
@@ -493,6 +500,7 @@ func wire(connect_tree := true) -> void:
 	events.stage_entered.connect(_on_stage_entered)
 	events.stage_cleared.connect(func(_s: int): _close_note())
 	events.reward_offered.connect(_on_offers)
+	events.player_blow.connect(func(blow: Dictionary): _blow_attack = String(blow["attack"]))
 	events.reward_chosen.connect(func(_id: String):
 		# Keep the gate bearing until the stage swap for steering up the river.
 		if not game.flow.riding_exit():
@@ -501,8 +509,12 @@ func wire(connect_tree := true) -> void:
 	events.run_ended.connect(func(won: bool): _end("won" if won else "lost"))
 	events.warden_engaged.connect(func(_s: int):
 		_note_set("warden_engaged_s", snappedf(game.run.stage_time, 0.01))
+		_note_set("warden_log", _fight_log.start("warden " + String(game.flow.warden.spec.get("family", "")), _fight_place(String(game.flow.stage_def().get("map", ""))), float(game.run.hp), float(game.run.max_hp)))
+		_watch_attacks(game.flow.warden)
 		_punch_seen = float(game.flow.punch_now()))
 	events.beacon_unsealed.connect(func(_s: int):
+		_fight_log.stop()
+		_note_set("warden_last_stand", _at_last_stand())
 		_note_set("warden_broken_s", snappedf(game.run.stage_time, 0.01))
 		if _haul_made:
 			_count("latch_chunks")
@@ -550,6 +562,8 @@ func wire(connect_tree := true) -> void:
 			hits[point_id] = int(hits.get(point_id, 0)) + 1)
 	_connect_optional("boss_defeated", func():
 		_boss_set("defeated_s", snappedf(_boss_clock, 0.01))
+		_boss_set("attacks_started", _boss_attacks_started())
+		_fight_log.stop()
 		_boss_hold_note())
 	events.scrap_lost.connect(func(amount: int, _at: Vector3, _total: int, cause: String):
 		_fair.loss(cause, float(amount))
@@ -702,6 +716,7 @@ func tick(delta: float) -> bool:
 	_line_hold_off = maxf(0.0, _line_hold_off - delta)
 	_play_clock += delta
 	_min_hp = minf(_min_hp, float(game.run.hp))
+	_fight_log.read(float(game.run.hp))
 	_ult_wait -= delta
 	_active_wait -= delta
 	_harpoon_held = false
@@ -712,6 +727,7 @@ func tick(delta: float) -> bool:
 	_fair.tick(delta)
 	if flow.in_stage():
 		_content_scan()
+		_look_at_throwers()
 	_plant_cool -= delta
 	var punch_now: float = float(flow.punch_now()) if ticks >= _knock_until else 0.0
 	_punch_seen = maxf(punch_now, _punch_seen - PUNCH_FADE * delta)
@@ -818,6 +834,7 @@ func _end(why: String) -> void:
 			boss_note["died_s"] = snappedf(_boss_clock, 0.01)
 		boss_note["outcome"] = why
 		boss_note["seconds"] = snappedf(_boss_clock, 0.01)
+		boss_note["attacks_started"] = _boss_attacks_started()
 		_boss_hold_note()
 		var boss = _boss()
 		if boss != null:
@@ -915,7 +932,8 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		"specials": 0, "punch_short_s": 0.0, "plate_slams": 0, "thermal_rides": 0,
 		"first_contact_s": null, "first_hit_s": null, "hull_lost_120s": 0.0, "alive_120s": null, "fight_s": 0.0, "circle_s": 0.0,
 		"circle_share": null, "line_rides": 0, "lines_in_reach": null, "line_misses": 0, "telegraph_reads": 0,
-		"rogue_woke_s": null, "rogue_beaten_s": null, "rogues_beaten": 0, "rib_caches_placed": 0, "rib_caches_taken": 0}
+		"rogue_woke_s": null, "rogue_beaten_s": null, "rogues_beaten": 0, "rib_caches_placed": 0, "rib_caches_taken": 0,
+		"throwers": _thrower_log.start()}
 
 
 func _note_set(key: String, value) -> void:
@@ -983,12 +1001,63 @@ func _in_boss() -> bool:
 	return game.flow.state_name() == "boss" and not boss_note.is_empty() and not boss_note.has("outcome")
 
 
+# Only the throwers that need a bolt. Their ring is out while they have none.
+func _look_at_throwers() -> void:
+	var machines = game.world.contraptions.get(game.run.stage)
+	if machines == null:
+		return
+	var ball: Vector3 = game.player.ball_position()
+	for thrower: Dictionary in machines.launchers:
+		if String(thrower.spec.get("wants", "")).is_empty():
+			continue
+		var off: Vector3 = ball - thrower.mouth
+		if absf(off.y) < 3.0:
+			_thrower_log.look(String(thrower.spec.id), Vector2(off.x, off.z).length() - float(thrower.spec.radius) - Tuning.RADIUS, thrower.ring.visible)
+
+
+func _fight_place(ground: String) -> String:
+	return "stage %d %s" % [game.run.stage, ground]
+
+
+func _boss_name() -> String:
+	var boss = _boss()
+	return String(boss.get_script().get_script_constant_map().get("BOSS_ID", boss.get_script().resource_path.get_file())) if boss != null else ""
+
+
+func _watch_attacks(warden) -> void:
+	_warden_mind = warden.get("mount_driver") if is_instance_valid(warden) else null
+	if _warden_mind != null and _warden_mind.has_signal("attack_cue") and not _warden_mind.is_connected("attack_cue", _on_warden_cue):
+		_warden_mind.connect("attack_cue", _on_warden_cue)
+
+
+func _on_warden_cue(attack: String, _seconds: float) -> void:
+	_fight_log.started("warden:" + attack)
+
+
+# The Warden itself is already gone from the flow when its gates open. Null: it has no last stand.
+func _at_last_stand():
+	return _warden_mind.last_stand() if is_instance_valid(_warden_mind) and _warden_mind.has_method("last_stand") else null
+
+
+# A boss books its attacks by family on the run, across all bosses: the ones started since this fight began.
+func _boss_attacks_started() -> Dictionary:
+	var out := {}
+	var now: Dictionary = game.run.get_meta("boss_attacks", {})
+	for family in now:
+		var here := int(now[family]) - int(_boss_attacks_before.get(family, 0))
+		if here > 0:
+			out[family] = here
+	return out
+
+
 func _on_player_hit(amount: float, source_id: String) -> void:
 	var hull: float = amount if _hull_seen < 0.0 else maxf(0.0, _hull_seen - float(game.run.hp))
 	_hull_seen = float(game.run.hp)
 	_count("hp_lost", amount)
 	_count("hull_lost", hull)
 	_count("hits")
+	_fight_log.landed(source_id + (":" + _blow_attack if _blow_attack != "" else ""), amount, hull, float(game.run.hp))
+	_blow_attack = ""
 	_note_contact_hit(hull)
 	_fair.hit(source_id, hull)
 	if source_id == "brindle_charge":
@@ -1260,7 +1329,9 @@ func _on_boss_entered() -> void:
 		"hold_s": null, "hold_bound_s": null,
 		"weak_opened": null, "weak_sealed": null, "weak_timed_out": null, "weak_broken": null, "weak_open_at_end": null,
 		"crew_waves": null,
-		"charge_reads": 0, "charge_sidesteps": 0, "charge_hits": 0, "clash_tries": 0}
+		"charge_reads": 0, "charge_sidesteps": 0, "charge_hits": 0, "clash_tries": 0,
+		"log": _fight_log.start("boss " + _boss_name(), _fight_place("arena"), float(game.run.hp), float(game.run.max_hp))}
+	_boss_attacks_before = (game.run.get_meta("boss_attacks", {}) as Dictionary).duplicate()
 	if DisplayServer.get_name() != "headless" and game != null and game.ctx != null and game.ctx.terrain != null \
 			and game.ctx.terrain.has_method("map") and game.ctx.terrain.has_method("height"):
 		var live_boss = _boss()
@@ -2581,7 +2652,12 @@ func _fight(target: Node3D, delta: float) -> void:
 	if short:
 		_count("punch_short_s", delta)
 	_note_shred(target, delta)
-	if _hoist_warden(target):
+	if target.get("mount_driver") != null and target.mount_driver.get("caisson") != null:
+		var fight = target.mount_driver.caisson
+		if fight.job() != "":
+			_caisson_fight(fight, target, delta)
+			return
+	elif _hoist_warden(target):
 		_hoist_fight(target, delta)
 		return
 	if (_anchor_warden(target) or _is_flume_warden(target)) and (_kit("harpoon") or _sheet_warden(target)):
@@ -2598,6 +2674,47 @@ func _ground_fight(target: Node3D, short: bool, delta: float) -> void:
 		return
 	_goal = "fight %s %s%s" % [target.get("kind"), _fight_phase, " short" if short else ""]
 	_ram_laps(target, _aim_node(target, short), delta)
+
+
+func _caisson_fight(fight, target: Node3D, delta: float) -> void:
+	var ball: Vector3 = game.player.shown_position()
+	_goal = fight.job()
+	# This approach bypasses _drive. Keep its usual escape when a slow
+	# climb ends with the ball pressed against the edge of the flare.
+	if fight.lit >= 0 and fight.riding < 0 and fight.flying < 0 and game.player.planar_velocity().length() < STUCK_SPEED:
+		_slow_time += delta
+		if _slow_time >= STUCK_SECONDS and game.player.state.grounded and game.player.verb_ready("jump"):
+			source.press["jump_pressed"] = true
+			_slow_time = 0.0
+	else:
+		_slow_time = 0.0
+	if fight.riding >= 0 or (fight.flying >= 0 and not game.player.state.grounded):
+		var look := target.global_position
+		source.hold = {}
+		if fight.riding >= 0:
+			var way = fight.ways[fight.riding]
+			var station: float = way.locate(ball).x
+			look = way.frame(station + 12.0).origin
+		_look(ball, look, true, delta)
+		return
+	if _goal == "hear_tube":
+		source.hold = {}
+		_look(ball, target.global_position, true, delta)
+		return
+	var at: Vector3 = fight.approach(fight.lit, ball) if fight.lit >= 0 else fight.centre
+	if fight.waiting_for_plate():
+		at += fight.ways[0].first.z * 17.0
+	var wish: Vector3 = at - ball
+	wish.y = 0.0
+	if fight.flying >= 0:
+		at = target.global_position
+		wish = (at - ball) * Vector3(1, 0, 1)
+	elif fight.lit >= 0:
+		wish += fight.ways[fight.lit].first.z * 4.0
+	wish -= game.player.planar_velocity() * 0.34
+	var watch: bool = fight.warning() or fight.lit < 0
+	_look(ball, target.global_position if watch else at, true, delta)
+	source.hold = {"move": _world_to_stick(wish.normalized()), "shift_held": wish.length() > 15.0}
 
 
 func _hoist_warden(target) -> bool:

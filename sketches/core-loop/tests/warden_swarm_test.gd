@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Caisson := preload("res://src/combat/caisson_fight.gd")
 
 # KF3 (wardens/swarm.md sections 3 and 4): the swarm's two mountings through its driver,
 # src/combat/warden_swarm.gd, in a stepped headless fight on the alpha table, counted in
@@ -299,7 +300,9 @@ func _lose_chunk() -> bool:
 	return _warden.chunks_left() == chunks - 1
 
 
-func _pool_step(driver, floor_y: float, _centre: Vector3) -> void:
+func _pool_step(driver, floor_y: float, centre: Vector3) -> void:
+	# A quarter of the bowl the layout draws where the caisson stands in one.
+	var step: float = Caisson.dish(Caisson.layout(_warden), centre).y / 4.0 if driver.caisson != null else POOL_STEP
 	_facts.clear()
 	var lost := await _lose_chunk()
 	var lost_frame := Engine.get_physics_frames()
@@ -311,20 +314,21 @@ func _pool_step(driver, floor_y: float, _centre: Vector3) -> void:
 		await physics_frame
 		if rose_at < 0 and float(driver.pool_floor) > start + 0.001:
 			rose_at = Engine.get_physics_frames()
-		if done_at < 0 and absf(float(driver.pool_floor) - (floor_y + POOL_STEP)) < 0.001:
+		if done_at < 0 and absf(float(driver.pool_floor) - (floor_y + step)) < 0.001:
 			done_at = Engine.get_physics_frames()
 	var swells := _facts.filter(func(f): return f["kind"] == "pool_swell").size()
-	_report("sinkhole: a chunk lost raises the pool floor 5 m behind a 2 s swell", lost and absf(target - (floor_y + POOL_STEP)) < 0.001
+	_report("sinkhole: a chunk lost raises the pool floor one step behind a 2 s swell", lost and absf(target - (floor_y + step)) < 0.001
 			and swells == 1 and rose_at > 0 and absf(float(rose_at - lost_frame) * _tick() - SWELL) <= SLOW_TOLERANCE
 			and done_at > 0 and absf(float(done_at - rose_at) * _tick() - POOL_RISE) <= SLOW_TOLERANCE,
 		"lost %s, floor %.2f to target %.2f (want %.2f), %d swells, rose %.3f s after the loss, took %.3f s" % [lost, start,
-			target, floor_y + POOL_STEP, swells, float(rose_at - lost_frame) * _tick(), float(done_at - rose_at) * _tick()])
+			target, floor_y + step, swells, float(rose_at - lost_frame) * _tick(), float(done_at - rose_at) * _tick()])
 	await _frames(_ticks(4.5))
 
 
 # Lose a chunk and stand the ball on the pool: the floor holds under it; after 6 s the fallback
 # lifts the ball straight up with planar speed kept, and the floor rises under the airborne ball.
 func _pool_hold(driver, floor_y: float, centre: Vector3) -> void:
+	var step: float = Caisson.dish(Caisson.layout(_warden), centre).y / 4.0 if driver.caisson != null else POOL_STEP
 	var lost := await _lose_chunk()
 	var stand := Vector3(centre.x, float(driver.pool_floor) + 1.0, centre.z)
 	_player.reset_to(stand)
@@ -359,9 +363,9 @@ func _pool_hold(driver, floor_y: float, centre: Vector3) -> void:
 			break
 	var share := absf(planar_after - planar_before) / maxf(planar_before, 0.001)
 	_report("sinkhole: no step rises while the ball is grounded on the pool", lost and under == 0
-			and absf(float(driver.pool_floor) - target) < 0.001 and absf(target - (floor_y + 2.0 * POOL_STEP)) < 0.001,
+			and absf(float(driver.pool_floor) - target) < 0.001 and absf(target - (floor_y + 2.0 * step)) < 0.001,
 		"lost %s, %d ticks rose under a grounded ball, floor %.2f of target %.2f (want %.2f)" % [lost, under, driver.pool_floor,
-			target, floor_y + 2.0 * POOL_STEP])
+			target, floor_y + 2.0 * step])
 	_report("sinkhole: the 6 s fallback lifts the ball with planar speed within 1 percent", lift_frame >= 0
 			and held_peak >= HOLD_FALLBACK - 2.0 * _tick() and planar_before > 2.0 and share <= 0.01,
 		"held %.2f s, lifted %s, planar %.3f to %.3f m/s (%.2f%%)" % [held_peak, lift_frame >= 0, planar_before, planar_after, share * 100.0])

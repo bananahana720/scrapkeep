@@ -40,7 +40,7 @@ void fragment() {
 	// Unpainted glTF vertices arrive white. A painted mask stores
 	// dust on ledges, wet pockets and dark varnish, respectively.
 	// Smoothed edges read the paint a little outside a thin triangle, where it runs far past 0 and 1.
-	vec3 mask = all(greaterThan(COLOR.rgb, vec3(0.999))) ? vec3(0.0) : clamp(COLOR.rgb, 0.0, 1.0);
+	vec3 mask = all(greaterThan(COLOR.rgb, vec3(0.999))) ? vec3(0.0) : paint_in_range(COLOR).rgb;
 	if (!painted) {
 		mask = vec3(0.0);
 	}

@@ -25,9 +25,10 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
 const ParkLand := preload("res://src/world/park/park_land.gd")
+const ParkRock := preload("res://src/world/park/park_rock.gd")
 
 const BAKE_SCHEMA := "scrapkeep-park-bake/1"
-const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_spill.gd", "res://src/world/park/park_land.gd"]
+const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_spill.gd", "res://src/world/park/park_land.gd", "res://src/world/park/park_rock.gd"]
 # A stamp with a file of its own counts only for the parks that use it, so work on it leaves the other parks fresh.
 const STAMP_FILES := {
 	"lay": "res://src/world/park/park_lay.gd",
@@ -112,6 +113,7 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 		_stamp_ground(ground, f, box)
 		_stamp_apron(apron, f, box)
 	ParkSpill.lay(ground, ParkSpill.rows_of(park))
+	ParkRock.lay(ground, park)
 	close_slits(ground)
 	if APRON_RIMS.has(String(park["map"])):
 		_rim_apron(apron, ground, APRON_RIMS[String(park["map"])])
