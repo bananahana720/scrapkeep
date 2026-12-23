@@ -14,7 +14,8 @@ const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
 const KINDS := ["card", "stamp", "caption", "panels", "sfx_word", "speed_lines", "inset"]
 
 const ROWS := {
-	"cold_open": {"priority": 1,
+	# A player's very first run: the ticket goes up without its words, so Moss is heard first.
+	"cold_open": {"priority": 1, "wordless_for_new": true,
 		"full": [
 			{"kind": "caption", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 4.0,
 				"card": ["PUMP CREW", "CLOCKED IN"],

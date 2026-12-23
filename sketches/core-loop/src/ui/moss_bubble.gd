@@ -14,7 +14,6 @@ const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
-const LineDirector := preload("res://src/core/line_director.gd")
 
 
 const TEXT_WIDTH := 330.0
@@ -43,9 +42,6 @@ const CALL_BREATHE_S := 1.2
 const BEAT_PHASE_TOL := 0.14
 # A line a codex entry hangs on: refused, it is kept and comes later.
 const OWED_KINDS := ["patch_trail", "pair_field"]
-# A park is quiet at first; a hello that has found no free moment by then plus 30 s is dropped.
-const HELLO_AFTER_S := LineDirector.PLACE_QUIET
-const HELLO_DROP_S := HELLO_AFTER_S + 30.0
 
 static var reduced_motion := false
 
@@ -85,7 +81,6 @@ var _intro_showing := false
 var _intro_row := {}
 var _hello_due := 0
 var _hello_retry := false
-var _hello_age := 0.0
 var _calls_played := {}
 var _pair_call_used := false
 var _call := {}
@@ -204,9 +199,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		_end_call()
 	_end_exchange(false)
 	_end_intro()
-	_hello_due = stage
+	_hello_due = 0
 	_hello_retry = retry
-	_hello_age = 0.0
+	_begin_exchange.call_deferred(stage, retry)
 
 
 func _begin_exchange(stage: int, retry := false) -> void:
@@ -216,10 +211,8 @@ func _begin_exchange(stage: int, retry := false) -> void:
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
 	if _waits() or _reading() or _call_up():
-		# Its time has come: it goes up as soon as the screen is free.
 		_hello_due = stage
 		_hello_retry = retry
-		_hello_age = maxf(_hello_age, HELLO_AFTER_S)
 		return
 	var world: int = _game.ctx.stages.world_of(stage)
 	var local: int = _game.ctx.stages.local(stage)
@@ -242,18 +235,6 @@ func _begin_exchange(stage: int, retry := false) -> void:
 	_zones_played[zone] = true
 	_exchange_index = 0
 	_show_exchange_line()
-
-
-func _tick_hello(delta: float) -> void:
-	if get_tree().paused:
-		return
-	_hello_age += delta
-	var lines = _game.ctx.get("lines")
-	# The hello also gives way to the line that opens a new game.
-	if _hello_age > HELLO_DROP_S or (lines != null and lines.opening_due()):
-		_hello_due = 0
-	elif _hello_age >= HELLO_AFTER_S and not _waits():
-		_begin_exchange(_hello_due, _hello_retry)
 
 
 func _zone_of(stage: int) -> String:
@@ -387,9 +368,7 @@ func _flush_intro() -> void:
 		_intros_played[String(carded["intro_key"])] = true
 		_voice(LoreRows.world_voice_of(carded), LoreRows.spoken(carded))
 		return
-	# A greeting whose time has not come holds nobody up.
-	var greeting_next := _hello_due > 0 and _hello_age >= HELLO_AFTER_S
-	if not _exchange.is_empty() or greeting_next or _waits() or _intro_held():
+	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
 		return
 	if _yields(_intro_queue[0]) and _reading():
 		return
@@ -997,8 +976,8 @@ func _process(delta: float) -> void:
 		_moss_accum = 0.0
 	_tick_call(delta)
 	_tick_turn()
-	if _hello_due > 0:
-		_tick_hello(delta)
+	if _hello_due > 0 and not _waits():
+		_begin_exchange(_hello_due, _hello_retry)
 	if not _intro_queue.is_empty() and not visible:
 		_flush_intro()
 	if not _holds_card():

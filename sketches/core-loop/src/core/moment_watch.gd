@@ -215,11 +215,6 @@ func claim_sound() -> bool:
 	return director.claim_sound(_drawer.showing())
 
 
-# The crew's hello gives way to the line that opens a new game.
-func opening_due() -> bool:
-	return director.first_call_due({"pilot": _pilot(), "facts": _facts()})
-
-
 func speaking() -> bool:
 	return _drawer.showing()
 
@@ -258,6 +253,7 @@ func step(delta: float) -> void:
 	if not over.is_empty():
 		notice("fight_over", over)
 	_watch_opening()
+	_watch_greeting()
 	_watch_warden(delta)
 	_watch_reading(delta)
 	# Nobody warns of a hull that has been mended since.
@@ -530,6 +526,13 @@ func _watch_opening() -> void:
 		_open("roll")
 	if not hushed() and _opening_ready == director.told_of("opening", _pilot()) + 1:
 		notice("opening")
+
+
+# A pilot's first words leave a full rest after the crew's hello: it starts when the hello has been
+# read, not when it went up.
+func _watch_greeting() -> void:
+	if _drawer.greeting() and director.first_call_due({"pilot": _pilot(), "facts": _facts()}):
+		director.spoke(_game.ctx.stages.world_of(_run().stage))
 
 
 func _pair(trigger: String) -> void:

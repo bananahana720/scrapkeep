@@ -423,7 +423,7 @@
     "sketches/core-loop/tests/burden_sweep_test.gd": 5,
     "sketches/core-loop/tests/cache_waking_pylon_lit_test.gd": 3,
     "sketches/core-loop/tests/cadence_audio_test.gd": 96,
-    "sketches/core-loop/tests/call_in_test.gd": 50,
+    "sketches/core-loop/tests/call_in_test.gd": 49,
     "sketches/core-loop/tests/camera_glance_test.gd": 1,
     "sketches/core-loop/tests/camera_profiles_test.gd": 25,
     "sketches/core-loop/tests/camp_hub_test.gd": 13,

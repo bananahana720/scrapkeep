@@ -68,6 +68,8 @@ var _live: Array = []
 var _anchors := {}
 var _queue: Array = []
 var _seen_key := ""
+# This playing's ticket is the helmet alone: see `wordless_for_new` in flourish_rows.gd.
+var _wordless := false
 var _layer: CanvasLayer
 var _overlay: Control
 var _lines: Control
@@ -189,7 +191,10 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	var profile = _profile() if form == "" else null
 	var key: String = Rows.SEEN_PREFIX + row_id
 	short = form == "short" or (profile != null and profile.is_seen(key))
-	_seen_key = key if profile != null and not short else ""
+	_wordless = profile != null and not short and Rows.row(row_id).get("wordless_for_new", false) \
+		and int(profile.stat("deaths")) + int(profile.stat("runs_won")) == 0
+	# Words nobody was shown are not seen: they come in full on the next run.
+	_seen_key = key if profile != null and not short and not _wordless else ""
 	for entry in _live.duplicate():
 		_drop(entry)
 	_clear_lines()
@@ -575,7 +580,7 @@ func _ticket(piece: Dictionary) -> Control:
 	var size := maxi(WordBudget.CAPTION_MIN_PX, roundi(21.0 * s))
 	if id == "cold_open":
 		var crew_size := maxi(WordBudget.CAPTION_MIN_PX, roundi(24.0 * s))
-		var line := _label(piece.text, crew_size, Palette.LEDGER_CREAM) if piece.kind == "caption" else null
+		var line := _label(piece.text, crew_size, Palette.LEDGER_CREAM) if piece.kind == "caption" and not _wordless else null
 		var crew := CrewTicket.new(line, width, maxf(44.0, roundf(64.0 * s)))
 		_overlay.add_child(crew)
 		_seat(crew, at)

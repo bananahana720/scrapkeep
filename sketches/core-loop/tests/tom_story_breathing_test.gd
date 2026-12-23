@@ -6,7 +6,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
-const Greeting := preload("res://tests/support/greeting.gd")
 const CALL := "call.spillway.trestle"
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -121,7 +120,6 @@ func _stage_card_gone() -> void:
 	_game.presentation.flourish.stop_all()
 	_game.hud.launch_card.hide()
 	_game.ctx.screen_busy.drop_all()
-	Greeting.due(_bubble)
 
 
 # The one world call of this park that the radio still carries, not yet heard.

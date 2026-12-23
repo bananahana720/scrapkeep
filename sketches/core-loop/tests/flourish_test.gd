@@ -15,7 +15,7 @@ const TitleIntros := preload("res://src/presentation/title_intros.gd")
 #            slots are known; every line keeps the word cap and lore lines carry no exclamation mark
 #   seeds    the same seed resolves the same words; across seeds the variant lines do vary
 #   budget   the repeat run's short forms of world 1's rows add to 10 s or less (ledger: 30 s for all)
-#   live     in a park Game: a fresh run's stage 1 entry plays cold_open in full, held at 0 s; it
+#   live     in a park Game: a returning player's stage 1 entry plays cold_open in full, held at 0 s; it
 #            stays out of the top, toast, prompts and bottom bands; a fresh press before SKIP_GRACE does
 #            nothing, one after ends it and is not consumed; a paused tree hides it and stops its
 #            clock; the run's "flourishes" meta records it; a second run plays the short form
@@ -221,6 +221,9 @@ func _caption_arrow(player, size: Vector2) -> void:
 
 
 func _live(player) -> void:
+	# The ticket's words are for a player with a run behind them: the very first run's goes up without
+	# them (first_minute_test).
+	_game.ctx.profile.add_stat("deaths", 1)
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	# A run opens with the ball falling in, and nothing new comes up in flight: these checks are about
@@ -230,7 +233,7 @@ func _live(player) -> void:
 	_game.player.state.grounded = true
 	_game.player.state.velocity = Vector3.ZERO
 	await _frames(3)
-	_t.check("40 a fresh run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
+	_t.check("40 a run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
 	_t.check("41 first play is the full form", not player.short, "short %s" % player.short)
 	_t.check("42 the profile is not marked until the row has shown", not _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "cold_open"), "")
 	var lessons = _game.hud.first_steps

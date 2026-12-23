@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Greeting := preload("res://tests/support/greeting.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -81,7 +80,6 @@ func _physics_process(_delta: float) -> bool:
 			_game.player.source = Intent.Scripted.new()
 			_bubble = _game.get_node("Workshop").bubble
 			_beat = _game.presentation.flourish
-			Greeting.returning(_game.ctx.profile)
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
 			_phase = "flume"

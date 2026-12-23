@@ -103,6 +103,9 @@ class Drawer extends RefCounted:
 	func showing() -> bool:
 		return up > 0.0
 
+	func greeting() -> bool:
+		return false
+
 	func in_combat() -> bool:
 		return fighting
 
