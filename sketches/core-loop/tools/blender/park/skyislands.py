@@ -591,12 +591,12 @@ def fall_point(spread, u):
             -9 - drop * u * u, I_R + spread * (1 + 2 * u) - 41 * u * u)
 
 
-def island_spill(s, water):
+def island_spill(s, water, metal="copper"):
     def pipe(d, r):
         return [(-I_R - d, -9 + r * math.cos(i * math.pi / 4), I_R + r * math.sin(i * math.pi / 4)) for i in range(8)]
 
     s.ring_solid(pipe(-12, 8.2), pipe(7, 7.0), col("charcoal"), caps=(False, False))
-    s.ring_solid(pipe(5, 8.2), pipe(8, 8.2), col("copper"))
+    s.ring_solid(pipe(5, 8.2), pipe(8, 8.2), col(metal))
     for spread, shade in [(-4, "mist"), (0, "water"), (4, "8cbec8")]:
         for k in range(6):
             u = k / 5
@@ -608,7 +608,7 @@ def island_spill(s, water):
             prev = ring
 
 
-def build_island_base(distant=False, stream=None):
+def build_island_base(distant=False, stream=None, metal="copper"):
     s = Surf("floating_island")
     rings = 1 if distant else 8
     for j in range(rings):
@@ -631,7 +631,7 @@ def build_island_base(distant=False, stream=None):
                 s.poly([r0[n], r0[m], tip], i_band_colour(k, n), inside=(0.0, -i_depth(k) + 5, I_R))
             else:
                 s.poly([r0[n], r0[m], r1[m], r1[n]], i_band_colour(k, n), inside=(ctr[0], (r0[n][1] + r1[n][1]) / 2, ctr[2]))
-    island_spill(s, s if stream is None else stream)
+    island_spill(s, s if stream is None else stream, metal)
     # Structural sky-works steel mooring cleats & rim truss brackets around the Hanging Isle cliff rim (outside |x|<18 lane)
     for m in range(12):
         a = math.tau * (m + 0.35) / 12.0
@@ -640,7 +640,7 @@ def build_island_base(distant=False, stream=None):
             continue
         ox, oz = (I_R + 1.6) * math.cos(a), I_R + (I_R + 1.6) * math.sin(a)
         s.chunk((mx, -1.8, mz), (3.2, 1.9, 3.2), a, 600 + m, col("charcoal"), jitter=0.0)
-        s.chunk((ox, -1.1, oz), (2.2, 1.0, 2.6), a, 620 + m, col("copper"), jitter=0.0)
+        s.chunk((ox, -1.1, oz), (2.2, 1.0, 2.6), a, 620 + m, col(metal), jitter=0.0)
         # Stepped carved pale stone rim buttress directly under each mooring bracket
         s.chunk(((I_R - 2.5) * math.cos(a), -8.5, I_R + (I_R - 2.5) * math.sin(a)), (5.5, 6.8, 5.5), a, 640 + m, col("cream"), jitter=0.08, top=0.85)
     for (x, z, h, seed) in i_pine_sites():
