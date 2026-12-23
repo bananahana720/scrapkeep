@@ -5033,6 +5033,8 @@ const BESIDE_M := 5.0
 var _blow_from := Vector3.INF
 # What the last blow cost, negative once it was heard. The same number the picture uses.
 var _blow_cost := -1.0
+# A death save lifts the health again before the blow is told.
+var _blow_saved := false
 var _little_hurts: Array[float] = []
 var _hurt_kick_at := -100.0
 
@@ -5086,6 +5088,8 @@ func _on_blow_glanced(from: Vector3) -> void:
 func _on_player_hit(amount: float, _source: String) -> void:
 	var cost := _blow_cost if _blow_cost >= 0.0 else amount
 	_blow_cost = -1.0
+	var last: bool = _blow_saved or ctx.run.hp <= 0.0
+	_blow_saved = false
 	if _armor_on():
 		var hull := float(ctx.run.metrics.get("hull_damage", 0.0))
 		var took := hull if hull < _hull_seen else hull - _hull_seen
@@ -5096,7 +5100,8 @@ func _on_player_hit(amount: float, _source: String) -> void:
 			if not shed:
 				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
-	if cost >= float(MixRows.HURT["lot_from"]) * _ordinary_hit():
+	# What takes the last of the health is a lot, however little was left.
+	if last or cost >= float(MixRows.HURT["lot_from"]) * _ordinary_hit():
 		_side_play("player_hit")
 		_kick_for_hurt()
 	else:
@@ -5136,6 +5141,7 @@ func _wire_armor() -> void:
 	var run = ctx.get("run")
 	if run != null and run.has_signal("armor_hit") and not run.armor_hit.is_connected(_on_armor_hit):
 		run.armor_hit.connect(_on_armor_hit)
+		run.death_saved.connect(func(_hp: float): _blow_saved = true)
 	var combat = ctx.get("spawner")
 	var trail = combat.get("wear_trail") if combat != null else null
 	if trail != null and not trail.patched.is_connected(_on_wear_patch):

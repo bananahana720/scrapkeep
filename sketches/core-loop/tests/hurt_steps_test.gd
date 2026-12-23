@@ -40,6 +40,7 @@ func _process(_delta: float) -> bool:
 	_in_a_row()
 	_room()
 	_music()
+	_real_blows()
 	_shapes()
 	_game.free()
 	quit(_t.verdict())
@@ -119,6 +120,57 @@ func _room() -> void:
 	_t.check("and it never takes the room a warning has", _audio.room_offset_of("womp") < 0.0)
 	_audio.reset_room_for_tests()
 	_t.eq("all three belong to the hits", STEPS.map(func(id): return MixRows.lane_of(id, id in SfxBank.DANGER_SOUNDS)), ["hits", "hits", "hits"])
+
+
+# What is heard of a hit that goes through the run itself, armour, death save and all.
+func _hit(amount: float) -> Array:
+	_audio.clock += 20.0
+	_audio.clear_sound_gap()
+	_audio.cue_log.clear()
+	_run.damage(amount, "test")
+	return _names(_audio.cue_log.filter(func(c): return c[2] == "now" and (c[1] in STEPS or c[1].begins_with("armor_shed"))))
+
+
+func _real_blows() -> void:
+	var full: float = DamageRule.ordinary(LandingBook.hit_share(1))
+	var hooks := {}
+	for hook in ["ward_hook", "deflect_hook", "brace_hook", "defend_hook", "ride_hook", "death_save_hook"]:
+		hooks[hook] = _run.get(hook)
+		_run.set(hook, Callable())
+	_run.one_shot_guard = false
+	_run.stage = 1
+	_run.mitigation = 0.0
+	# `share` is what the armour pays, as long as its mass lasts.
+	var stand := func(armour: bool, hp: float, share := 0.0) -> void:
+		_run.armor_mode = armour
+		_run.armour_share = share
+		_run.mass = 1000.0
+		_run.hp = hp
+		_run.death_save_spent = false
+	stand.call(true, _run.max_hp, 1.0)
+	var hp: float = _run.hp
+	var heard := _hit(full)
+	_t.check("a real hit the armour pays whole is only its plates", _run.hp == hp and heard.size() == 1 and heard[0].begins_with("armor_shed"), str(heard))
+	for paid: Array in [[0.7, "hurt_little"], [0.4, "hurt"]]:
+		stand.call(true, _run.max_hp, paid[0])
+		heard = _hit(full)
+		_t.check("one of which it pays %.1f sounds by the health that went" % paid[0], paid[1] in heard and is_equal_approx(_run.max_hp - _run.hp, full * (1.0 - paid[0])), "%s, %s went" % [heard, _run.max_hp - _run.hp])
+	for armour in [false, true]:
+		var with := "with armour" if armour else "without armour"
+		stand.call(armour, _run.max_hp)
+		_t.eq("%s: a small hit is a little" % with, _hit(full * 0.3), ["hurt_little"])
+		stand.call(armour, full * 0.2)
+		_run.death_save_hook = func() -> float: return 40.0
+		_t.eq("%s: the last little health is a lot when a death save gives new ones" % with, _hit(full), ["hurt"])
+		_t.eq("%s: it did catch the blow" % with, _run.hp, 40.0)
+		_t.eq("%s: the small hit after it is a little" % with, _hit(full * 0.3), ["hurt_little"])
+		_run.death_save_hook = Callable()
+	for armour in [false, true]:
+		stand.call(armour, full * 0.2)
+		_t.eq("%s: the last little health is a lot" % ("with armour" if armour else "without armour"), _hit(full), ["hurt"])
+	stand.call(false, _run.max_hp)
+	for hook in hooks:
+		_run.set(hook, hooks[hook])
 
 
 # How far the music's lows are down after a blow.
