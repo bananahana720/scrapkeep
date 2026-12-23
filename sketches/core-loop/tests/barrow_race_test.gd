@@ -19,6 +19,9 @@ func _initialize() -> void:
 		_keeps_clear_and_in_the_picture(group)
 	for pace: float in [8.0, 10.0, 12.0, 14.0, 16.0, 20.0, 24.0, 28.0, 32.0]:
 		_the_end_is_seen(pace)
+	for hz: int in [60, 90, 120]:
+		for pace: float in [10.0, 16.0, 26.0]:
+			_jumps_down_a_step(hz, pace)
 	_hit_on_the_way()
 	_a_ball_that_stops()
 	_only_who_goes_its_way()
@@ -110,6 +113,28 @@ func _in_view(at: Vector3, ball: Vector3, way: Vector3) -> bool:
 	if from.z > -1.0 or from.z < -30.0:
 		return false
 	return Rect2(Vector2.ZERO, Vector2(1600.0, 790.0)).has_point(Vector2(from.x, -from.y) / -from.z / tan(deg_to_rad(32.5)) * VIEW.y * 0.5 + VIEW * 0.5)
+
+
+# A step as in the Dam's canal: 6 m down within 30 m.
+func _jumps_down_a_step(hz: int, pace: float) -> void:
+	var ground := func(_x: float, z: float) -> float: return -6.0 * clampf((z - 25.0) / 30.0, 0.0, 1.0)
+	var barrow := BarrowRace.new()
+	barrow.setup(WAY, 3, ground)
+	var seen := {"high": 0.0, "air": 0, "under": INF, "steepest": 0.0}
+	var last := [INF]
+	var told := _roll(barrow, hz, pace, 0.0, func(_ball: Vector3, _way: Vector3) -> void:
+		if barrow.state != BarrowRace.RACE:
+			return
+		var over: float = barrow.pos.y - ground.call(barrow.pos.x, barrow.pos.z)
+		seen["high"] = maxf(seen["high"], over)
+		seen["under"] = minf(seen["under"], over)
+		seen["air"] += 1 if over > 0.05 else 0
+		seen["steepest"] = maxf(seen["steepest"], absf(barrow.pos.y - last[0]) * hz if last[0] < INF else 0.0)
+		last[0] = barrow.pos.y)
+	var what := "a step at %d m/s, %d Hz" % [pace, hz]
+	_t.check(what + ": it jumps once and lands once", told.count("jumps") == 1 and told.count("lands") == 1, str(told))
+	_t.check(what + ": high and long enough to see", seen["high"] > 1.0 and seen["air"] > 0.5 * hz, str(seen))
+	_t.check(what + ": never in the ground, never thrown", seen["under"] > -0.01 and seen["steepest"] < 20.0, str(seen))
 
 
 func _hit_on_the_way() -> void:

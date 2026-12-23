@@ -44,6 +44,14 @@ const TIP_S := 0.5
 const FALL_S := 0.45
 const KNOCK_GAP_S := 0.5
 
+# Where the ground falls away before it, it does not roll down, it jumps: how steep the ground gets there and where it
+# counts as level again, how far ahead it looks, and how fast it goes up.
+const EDGE := Vector2(-0.12, -0.05)
+const EDGE_AHEAD_M := 3.0
+const JUMP_MPS := 7.0
+const NOSE_UP := -0.4
+const NOSE_DOWN := 0.3
+
 const ROUNDINGS := 3
 
 enum { REST, RACE, WAITS, BEATEN, LAP, FALLEN, HOME }
@@ -80,6 +88,7 @@ var _still := 0.0
 var _air := 0.0
 var _air_v := 0.0
 var _tumble := 0.0
+var _downhill := false
 var _touched := 0.0
 var _raced := false
 var _carry := 0.0
@@ -165,6 +174,7 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 			_rest(dt, ball, seen, along)
 		RACE:
 			_race(dt, seen, along)
+			_jump_at_an_edge()
 		WAITS:
 			_wait(dt, along)
 		BEATEN:
@@ -302,6 +312,19 @@ func _run(dt: float, pace: float, aside: float) -> void:
 	_place()
 
 
+func _jump_at_an_edge() -> void:
+	var slope := (ground(pos + _forward(_s) * EDGE_AHEAD_M) - pos.y) / EDGE_AHEAD_M
+	if slope > EDGE.y:
+		_downhill = false
+	elif slope < EDGE.x and not _downhill:
+		_downhill = true
+		if _air > 0.0 or _air_v > 0.0:
+			return
+		# Its height counts from the ground, which falls away under it.
+		_air_v = JUMP_MPS - slope * _pace
+		happened.append(["jumps", pos])
+
+
 func _hit() -> void:
 	_touched = KNOCK_GAP_S
 	var kinds := KNOCKS.filter(func(kind: String) -> bool: return kind != knock)
@@ -316,7 +339,7 @@ func _hit() -> void:
 func _fly(dt: float) -> void:
 	if _air <= 0.0 and _air_v <= 0.0:
 		return
-	var whole := 2.0 * float({"cartwheel": 8.0, "spin": 5.0, "leap": 11.0, "nose": 6.0}[knock]) / GRAVITY
+	var whole := 2.0 * float({"cartwheel": 8.0, "spin": 5.0, "leap": 11.0, "nose": 6.0}.get(knock, JUMP_MPS)) / GRAVITY
 	_air += _air_v * dt
 	_air_v -= GRAVITY * dt
 	_tumble = maxf(_tumble - dt / whole, 0.0)
@@ -350,7 +373,10 @@ func _look(dt: float, before: Vector3) -> void:
 		yaw = lerp_angle(yaw, atan2(flat.x, flat.y), 1.0 - exp(-10.0 * dt))
 	# Leans into the bend, and rears a little when it sprints.
 	roll = lerpf(roll, clampf(angle_difference(_heading(_s), yaw) * 0.8, -0.4, 0.4) + sin(_clock * 21.0) * 0.04, 1.0 - exp(-9.0 * dt))
-	pitch = lerpf(pitch, sin(_clock * 17.0) * 0.05 - 0.06, 1.0 - exp(-9.0 * dt))
+	var nose := sin(_clock * 17.0) * 0.05 - 0.06
+	if _air > 0.0 and _tumble <= 0.0:
+		nose = NOSE_UP if _air_v > 0.0 else NOSE_DOWN
+	pitch = lerpf(pitch, nose, 1.0 - exp(-9.0 * dt))
 
 
 func _room(ball_aside: float) -> float:
