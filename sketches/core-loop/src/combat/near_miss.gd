@@ -3,12 +3,9 @@ extends Node
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WayOut := preload("res://src/combat/way_out.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
 
 # How fast a body is taken to come down its lane until its run has been seen.
 const BODY_MPS := 24.0
-# The least speed a ball is taken to leave at, so it is never thought to come out too late.
-const LEAVES_MPS := 12.0
 
 
 class Watch:
@@ -25,10 +22,8 @@ class Watch:
 
 var events
 var ball: Callable
-# The ball's velocity, and floor_at_end of way_out.gd for it. Without them the ball counts as still
-# and the ground as open.
+# Without these two the ball counts as still.
 var velocity: Callable
-var floor_to: Callable
 var cruise: Callable
 var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
 var fired := 0
@@ -41,13 +36,11 @@ var _standing := -1.0
 var _escape := {}
 
 
-func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), floor_ref := Callable(),
-		cruise_ref := Callable()) -> void:
+func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), cruise_ref := Callable()) -> void:
 	name = "NearMiss"
 	events = events_ref
 	ball = ball_ref
 	velocity = velocity_ref
-	floor_to = floor_ref
 	cruise = cruise_ref
 	events.player_hit.connect(func(_amount: float, _source: String): _hit_pending = true)
 
@@ -160,37 +153,8 @@ func step(delta: float) -> void:
 
 func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
 	var rolling: Vector3 = velocity.call() if velocity.is_valid() else Vector3.ZERO
-	var left := _seconds_left(w, at, d)
-	return w.way.pick(d, at, rolling, left, _clock, _is_open.bind(w.node, at, maxf(rolling.length(), LEAVES_MPS), left),
+	return w.way.pick(d, at, rolling, _seconds_left(w, at, d), _clock,
 		float(cruise.call()) if cruise.is_valid() else INF).duplicate()
-
-
-# The way ends on ground the ball can roll to, outside every warning that is still there when it comes.
-func _is_open(spot: Vector3, own: Node, at: Vector3, pace: float, left: float) -> bool:
-	var arrives := minf(Vector2(spot.x - at.x, spot.z - at.z).length() / pace, left)
-	if floor_to.is_valid():
-		var floor_y: float = floor_to.call(at, spot)
-		if floor_y == INF:
-			return false
-		spot.y = floor_y + Tuning.RADIUS
-	for node in get_tree().get_nodes_in_group(Threat.GROUP):
-		if node != own and is_instance_valid(node) and node.has_method("contains") and node.has_method("descriptor") and _threatens(node, spot, arrives):
-			return false
-	return true
-
-
-static func _threatens(node: Node, spot: Vector3, arrives: float) -> bool:
-	if node.has_method("seconds_until_over") and node.seconds_until_over() < arrives:
-		return false
-	if not node.contains(spot):
-		return node.get("type") == Threat.Type.WAVE and _ahead_of_front(node, spot)
-	var d: Dictionary = node.descriptor()
-	if bool(d.get("air", false)):
-		return false
-	if not bool(d.get("live", false)):
-		return true
-	var along := _lane_along(spot, d)
-	return along > float(d.get("front_m", -INF)) and along > float(d.get("body_m", -INF)) - float(d.get("body_reach", 0.0))
 
 
 static func _front_of(d: Dictionary) -> float:

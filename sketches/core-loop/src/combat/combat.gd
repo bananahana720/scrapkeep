@@ -512,7 +512,7 @@ func setup(ctx_ref) -> void:
 	if ctx.terrain != null and ctx.terrain.has_signal("surface_changed"):
 		if not ctx.terrain.surface_changed.is_connected(_clear_cannon_ground_cache):
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
-	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"), _floor_to,
+	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func() -> float: return ctx.tuning.f("cruise"))
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
@@ -3841,10 +3841,6 @@ var _cannon_ground_arena := false
 
 func _clear_cannon_ground_cache() -> void:
 	_cannon_ground_cache.clear()
-
-
-func _floor_to(from: Vector3, to: Vector3) -> float:
-	return NearMiss.WayOut.floor_at_end(from, to, ctx.player.active_body())
 
 
 func _floor_at(at: Vector3) -> Vector3:
