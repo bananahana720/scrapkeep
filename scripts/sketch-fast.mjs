@@ -75,6 +75,25 @@ export const DEFAULT_ESTIMATE_MS = 180_000;
 export const UNKNOWN_BOT_NAME = /^(bot_.*|.*_sweep_.*)\.gd$/;
 export const HUB_TESTS = 25;
 export const CANARY_COUNT = 4;
+const HELP = `Usage: npm run sketch:fast [-- <flags>]
+
+Runs the Godot tests, the lint and the docs checks that what you changed calls for.
+
+  --base <ref>       what you changed is what differs from this commit (default origin/main)
+  --test <name>      run this test and no other; may be given more than once, * is a wildcard
+  --list             print the tests a hand-in needs and start nothing
+  --dry-run          print the plan and start nothing
+  --budget <s>       seconds the run may take (default 900)
+  --width <n>        how many games run at once
+  --shard <i>/<n>    run one part of n
+  --shuffle          run in another order; --seed <number> repeats one
+  --no-batch         one game for each test
+  --base-check       also run a red test at the base; --no-base-check never does
+  --receipt <name>   name of the result file (default fast)
+  --ci-godot-only    leave the Node stages to CI
+  --pre <number>     also the tests of this pull request
+  --fold-timings <receipt.json ...>   take test times from receipts`;
+
 export const ALWAYS = [
   "tests/unit_suite_test.gd",
   "tests/new_world_cost_test.gd",
@@ -105,6 +124,12 @@ export const PATH_RULES = [
     name: "jobs and locks",
     match: /(^|\/)lock_rows\.gd$|^src\/world\/park\/park_\w+\.json$|^src\/core\/park_defs\.gd$/,
     tests: ["tests/park_jobs_test.gd", "tests/stage_locks_test.gd"],
+  },
+  {
+    // quirk: a hump laid in front of a cage leaves the cage's own data untouched.
+    name: "cages after a bake",
+    match: /^src\/world\/park\/park_\w+\.json$|^tools\/blender\/park\/|^assets\/park\//,
+    tests: ["tests/park_rescue_test.gd", "tests/counterweight_rescue_test.gd"],
   },
   {
     name: "asset registry and model kits",
@@ -2434,7 +2459,9 @@ async function main() {
 }
 
 if (isMain(import.meta.url)) {
-  if (process.argv[2] === "--fold-timings") {
+  if (process.argv.some((arg) => arg === "--help" || arg === "-h")) {
+    console.log(HELP);
+  } else if (process.argv[2] === "--fold-timings") {
     const files = process.argv.slice(3);
     if (files.length === 0)
       throw new Error(
