@@ -1498,6 +1498,8 @@ func _step_director(delta: float) -> void:
 			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult)
 		if enemy != null:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
+			if spawn.has("tag"):
+				enemy.set_meta("called_by", spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)
