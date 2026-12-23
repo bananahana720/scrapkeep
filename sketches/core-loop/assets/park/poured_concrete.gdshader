@@ -12,6 +12,11 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // Camp pieces copy this material and darken or light their copy through it.
 uniform vec4 tint_color : source_color = vec4(1.0);
 instance uniform float foot_y = -100000.0;
+// Off for a piece whose slabs are cast with joints of their own, at their own angle.
+uniform float slab_joints = 1.0;
+// On for a road's slabs, which say where their edges are: UV.x metres in from the nearest edge,
+// UV.y metres clear of a broken-off corner (below zero: it is gone).
+uniform float blown_sand = 0.0;
 
 varying vec3 world;
 varying vec3 world_normal;
@@ -45,7 +50,7 @@ void fragment() {
 	vec2 bay = fract(world.xz / 6.0) * 6.0;
 	vec2 to_joint = min(bay, 6.0 - bay);
 	float joint = concrete_line(min(to_joint.x, to_joint.y), 0.09, s.pixel) * smoothstep(0.85, 0.93, abs(n.y));
-	albedo *= 1.0 - 0.45 * joint * plain;
+	albedo *= 1.0 - 0.45 * slab_joints * joint * plain;
 	float silt = smoothstep(0.93, 0.99, n.y) * smoothstep(0.5, 0.75, world_patch(world.xz / 5.0) + 0.2 * (world_patch(world.xz * 1.3) - 0.5));
 	albedo = mix(albedo, vec3(0.33, 0.25, 0.16), silt * plain * 0.5);
 	// Rain splash has stained the foot, and the wind has banked sand against it.
@@ -54,6 +59,22 @@ void fragment() {
 	float sand = (1.0 - smoothstep(0.2, 0.55, above)) * upright;
 	albedo = mix(albedo, albedo * vec3(0.68, 0.54, 0.42), splash * 0.75);
 	albedo = mix(albedo, vec3(0.39, 0.215, 0.11) * (0.85 + 0.3 * world_patch(world.xz * 4.0 + world.y)), sand * 0.9);
+
+	if (blown_sand > 0.0) {
+		float torn = world_patch(world.xz * 1.9) - 0.5 + 0.5 * (world_patch(world.xz * 5.7) - 0.5);
+		float clear = UV.y + 0.6 * torn;
+		// Sand lies over the slab in tongues, with a clear, grainy border and loose grains past it.
+		// It is the ground itself that shows, so it always matches the ground beside the road: the
+		// slab is simply not drawn there. The loose grains are dropped before they can shimmer.
+		float grit = world_patch(world.xz * 17.0);
+		float reach = 0.15 + 2.1 * smoothstep(0.46, 0.82, world_patch(world.xz / 2.3)) + 0.55 * torn + 0.14 * (grit - 0.5);
+		bool grain_past = UV.x - reach < 0.3 && grit > 0.74 + 0.3 * smoothstep(12.0, 32.0, length(VERTEX));
+		if (clear < 0.0 || UV.x < reach || grain_past) {
+			discard;
+		}
+		// The raw face where a corner broke away.
+		albedo *= 0.28 + 0.72 * smoothstep(0.09, 0.14, clear);
+	}
 
 	ALBEDO = albedo * tint_color.rgb;
 	NORMAL = normalize((VIEW_MATRIX * vec4(s.normal, 0.0)).xyz);

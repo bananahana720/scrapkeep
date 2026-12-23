@@ -15,6 +15,7 @@ const WardenMind := preload("res://src/combat/warden_mind.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
+const CribSpill := preload("res://src/world/park/crib_spill.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
@@ -573,7 +574,9 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 		var line := _node(row, parent, ground)
 		var terminal := IndustrialKit.new().line(line, row, ground)
 		var term_dir := "res://assets/models/world_three/" if recipe.begins_with("hd_") else GLB_DIR
-		for scene: Node in _load(term_dir + recipe + ".glb"):
+		# A road ends where it ends: no shrunken copy of the recipe stands at the head of its rail.
+		var head: Array = [] if line.has_node("Road") else _load(term_dir + recipe + ".glb")
+		for scene: Node in head:
 			for view in _views(scene, line, null, terminal):
 				_range(view, 0, 260, 22)
 			scene.free()
@@ -747,6 +750,10 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 		footing_view.set_meta(RecipeProps.META_FADE, true)
 		node.add_child(footing_view)
 		body.add_child(footing["shape"])
+	if CribSpill.RECIPES.has(String(row.get("recipe", ""))) and not (parts.get("base", []) as Array).is_empty():
+		var spill := CribSpill.view(row, node.transform, at_origin, col_faces(parts["base"][0]), ground)
+		if spill != null:
+			node.add_child(spill)
 	# A landmark swaps as one opaque object. Build the coarsest view first
 	# so its dependents go away first when the park unloads in reverse.
 	# A part that moves by itself swaps with its own coarser view, any other with the first view of that level.
