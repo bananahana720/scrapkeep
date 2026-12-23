@@ -20,6 +20,12 @@ const BOOST_REST := 20.0
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
 const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
 const RETICLE_VERBS := ["ultimate", "recall", "bail"]
+# These have one place only, and wait while a find is to be read there. A way out never waits.
+const LEAVES_FINDS := ["ultimate", SHOOT]
+# The line's keys go above or below a find's words, as far as this from what they name. With no room there
+# they stay on the words: the hook is never without its key.
+const LINE_KEYS := ["harpoon", "winch"]
+const LINE_REACH := 96.0
 const ULTIMATE_EXITS := {
 	"windup": {"verb": "recall", "word": "CANCEL"},
 	"flight": {"verb": "bail", "word": "BAIL OUT"},
@@ -134,6 +140,7 @@ func new_run() -> void:
 	_escape = ""
 	_escaped.clear()
 	_placed.clear()
+	_laid.clear()
 	for label in _labels:
 		label.hide()
 	for verb in PROMPT_VERBS:
@@ -471,7 +478,8 @@ func _far_machine(delta: float) -> Vector3:
 			if far >= SHOOT_FROM and far < nearest and cam.global_position.direction_to(enemy.global_position).dot(-cam.global_basis.z) > SHOOT_CONE:
 				nearest = far
 				_prey = enemy
-	return _prey.global_position if is_instance_valid(_prey) else Vector3.INF
+	# Between two looks the machine can have left the world.
+	return _prey.global_position if is_instance_valid(_prey) and _prey.is_inside_tree() else Vector3.INF
 
 
 func _hump_ahead() -> Vector3:
@@ -581,7 +589,7 @@ func word_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if not visible or shown.is_empty():
 		return out
-	var placed := _placed if not _placed.is_empty() else _placements()
+	var placed := _placed if not _placed.is_empty() or _as_laid() else _placements()
 	for item in placed:
 		out.append(item["rect"])
 	return out
@@ -625,8 +633,13 @@ func _on_machine(verb: String) -> bool:
 # seen now.
 func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, sight: Rect2, left_side: bool, left: float, right: float, taken: Array[Rect2]) -> bool:
 	var verb: String = item.verb
-	_covered.erase(verb)
+	var waited := _covered.erase(verb)
 	if _on_machine(verb) or verb in RETICLE_VERBS:
+		if verb in LINE_KEYS:
+			item.rect = _beside_finds(verb, item.rect, area, sight)
+		if verb in LEAVES_FINDS and KeyRoom.blocked(item.rect.grow(KeyRoom.ROOM if waited else 0.0), _find_words()):
+			_covered[verb] = true
+			return false
 		return true
 	var rect: Rect2 = item.rect
 	var places: Array[Rect2] = [rect]
@@ -657,6 +670,20 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 	return true
 
 
+func _beside_finds(verb: String, rect: Rect2, area: Rect2, sight: Rect2) -> Rect2:
+	var words := _find_words()
+	var places: Array[Rect2] = [rect]
+	var names := ["own"]
+	for way: String in ["below", "above"]:
+		var place := KeyRoom.past(rect, words, way == "below")
+		if area.encloses(place) and not place.intersects(sight) and absf(place.position.y - rect.position.y) <= LINE_REACH:
+			places.append(place)
+			names.append(way)
+	var spot := maxi(KeyRoom.pick(places, names.find(_place.get(verb, "")), words), 0)
+	_place[verb] = names[spot]
+	return places[spot]
+
+
 # The escape key keeps its place through an attack. Only the ball, the red mark or the machine about to
 # strike send it away, and each machine once: after that the key goes lower on the side where it is.
 func _escape_place(places: Array[Rect2], names: Array, taken: Array[Rect2], never: Array[Rect2], floor_y: float) -> String:
@@ -680,7 +707,14 @@ func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
 	var out := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
 	out.append_array(game.hud.first_steps.last_rects())
 	out.append_array(_red_marks())
+	out.append_array(_find_words())
 	return out
+
+
+# The player chooses by a find's own words: no key lies on them.
+func _find_words() -> Array[Rect2]:
+	var none: Array[Rect2] = []
+	return game.build.gates.keep_clear_rects() if is_inside_tree() else none
 
 
 func _red_marks() -> Array[Rect2]:
@@ -825,6 +859,17 @@ func _placements() -> Array:
 
 var _kg_last_pframe := -1
 var _kg_skip_streak := 0
+# What the last layout was made for, the keys it left out as well.
+var _laid: Array[String] = []
+
+
+func _as_laid() -> bool:
+	if _laid.is_empty() or shown.size() != _laid.size():
+		return false
+	for i in shown.size():
+		if shown[i]["verb"] != _laid[i]:
+			return false
+	return true
 
 
 func _process(_delta: float) -> void:
@@ -836,12 +881,13 @@ func _process(_delta: float) -> void:
 	_kg_last_pframe = pf
 	var horde_on: bool = game != null and game.get("combat") != null and game.combat.spatial_hash.size() > 24
 	var skip_cap := 2 if phys_ticks >= 2 else 1
-	if horde_on and ran_phys and _kg_skip_streak < skip_cap and not _placed.is_empty() and shown.size() == _placed.size() and shown[0]["verb"] == _placed[0]["verb"]:
+	if horde_on and ran_phys and _kg_skip_streak < skip_cap and _as_laid():
 		_kg_skip_streak += 1
 		return
 	_kg_skip_streak = 0
 	var previous := _placed
 	_placed = _placements()
+	_laid.assign(shown.map(func(prompt: Dictionary) -> String: return prompt["verb"]))
 	for i in _labels.size():
 		var label := _labels[i]
 		label.visible = i < _placed.size()

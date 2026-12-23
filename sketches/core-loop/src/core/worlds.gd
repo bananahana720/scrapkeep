@@ -25,15 +25,15 @@ const ROWS := [
 
 const BOSSES := {
 	"brindle": {"name": "Admiral Brindle", "title": "SPILLWAY RECLAIMED", "script": "res://src/boss/boss.gd", "big_hit": 1.5, "kind": "brindle", "music": "brindle",
-		"built": true, "card_icon": "fac_fleet", "card_event_tint": true, "help_lines": 4, "help_beside_fire": true,
+		"built": true, "bar": {"closed": true}, "card_icon": "fac_fleet", "card_event_tint": true, "help_lines": 4, "help_beside_fire": true,
 		"victory": "Back on the crew's books, kettle and all.", "epitaph": "Brindle, crane parked over the Slag Bowl. Anchors accounted for."},
 	"waking": {"name": "The Waking", "title": "THE WAKING STILLED", "script": "res://src/boss/waking.gd", "big_hit": 1.6, "kind": "waking", "music": "waking",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
-		"obj_closed": "Break the Waking's plates", "obj_open": "Smash the Waking's core",
+		"bar": {"closed": true}, "obj_closed": "Break the Waking's plates", "obj_open": "Smash the Waking's core",
 		"victory": "The Waking is stilled.", "epitaph": "The Waking, stilled in the Dig. Fallen floors await pit inspection."},
 	"mind": {"name": "The Mind", "title": "THE MIND QUIETED", "script": "res://src/boss/mind.gd", "big_hit": 1.6, "kind": "mind", "music": "mind",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
-		"obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
+		"bar": {"closed": true}, "obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
 		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
 		"epitaph": "The Mind, quieted in the Highdraft. Glove set by the empty place."},
 }
@@ -47,6 +47,10 @@ const HELD_BOSSES := {
 	"great": {"name": "The Great Ball", "title": "", "big_hit": 1.6, "kind": "great",
 		"music": "mind", "pack": "2-2", "built": false, "quiet_end": true, "victory": "", "epitaph": "The great ball, up on the edge and at rest."},
 }
+# How the bar of a begun fight leaves the screen: the ball farther than `leave_m` from the machine's home
+# for `leave_s`; within `back_m` it counts as back. In a closed arena only the end of the fight takes it.
+# A boss's or a stage's own row says otherwise under "bar".
+const FIGHT_BAR := {"closed": false, "leave_m": 160.0, "back_m": 145.0, "leave_s": 10.0}
 
 const DEFAULT_LOOK_KEY := "spillway"
 
