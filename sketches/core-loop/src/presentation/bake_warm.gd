@@ -64,15 +64,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
-<<<<<<< ours
-=======
-const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
-const FlumeChute := preload("res://src/world/flume_chute.gd")
-const DominoRun := preload("res://src/world/domino_run.gd")
-const FlumePump := preload("res://src/presentation/flume_pump.gd")
-const Warden := preload("res://src/combat/warden.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
->>>>>>> theirs
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HitRing := preload("res://src/presentation/hit_ring.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
