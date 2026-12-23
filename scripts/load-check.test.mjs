@@ -18,6 +18,8 @@ import {
   atRiskFirst,
   buildShadow,
   exitCode,
+  hangGuard,
+  slowdown,
   loadCheck,
   loadedAlone,
   passed,
@@ -173,6 +175,57 @@ test("a load of more than 100 scripts outside the queue is told to go in, and no
     assert.equal(queueHint(500, "abc123", { home: path.join(home, "none"), env: {} }), null);
   } finally {
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("a busy computer gets longer limits, at most four times, and is named in the line", () => {
+  assert.equal(slowdown(8, 32), 1);
+  assert.equal(slowdown(96, 32), 3);
+  assert.equal(slowdown(900, 32), 4);
+  assert.ok(hangGuard(21, 0, 1) < 31, "what may be cut is cut at the limit");
+  assert.ok(hangGuard(21, 2, 1) > 120, "what must be read is stopped only when it hangs");
+  assert.ok(hangGuard(63, 2, 3) > 360);
+  const result = { errors: [], planned: 4, loaded: 4, changed: 2, load: 96.4, slower: 3 };
+  assert.match(render(result, 40), /\(40\.0 s at load 96, time limits 3\.0 times as long\)$/);
+  assert.match(render({ ...result, slower: 1 }, 2), /\(2\.0 s\)$/);
+  const nothing = { errors: [], planned: 4, loaded: 0, changed: 0 };
+  assert.equal(exitCode(nothing), 1);
+  assert.match(render(nothing, 30), /time ran out before any of 4 scripts was read/);
+});
+
+// quirk: reads what must be read and no more, and writes down the seconds it was given.
+const TIMED_GODOT = `#!/usr/bin/env node
+const fs = require("node:fs");
+const [must, list, seconds] = process.argv.slice(-3);
+fs.appendFileSync(__filename + ".seen", must + " " + seconds + "\\n");
+console.log("LOADED " + Math.min(Number(must), fs.readFileSync(list, "utf8").split("\\n").length));
+`;
+
+test("every changed script is read before the time limit counts, however many there are", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
+  const put = (rel, text) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    writeFileSync(path.join(root, rel), text);
+  };
+  try {
+    put("godot", TIMED_GODOT);
+    chmodSync(path.join(root, "godot"), 0o755);
+    const changed = Array.from({ length: 130 }, (_, i) => `src/a${i}.gd`);
+    for (const rel of changed) put(`sketches/core-loop/${rel}`, "var x\n");
+    put("sketches/core-loop/tests/uses.gd", 'const A = preload("res://src/a0.gd")\n');
+    const result = loadCheck(root, {
+      changed,
+      push: true,
+      godot: path.join(root, "godot"),
+      load: 96,
+      threads: 32,
+    });
+    assert.equal(result.loaded, 130);
+    assert.equal(result.planned, 131);
+    assert.equal(exitCode(result), NOT_COMPLETE);
+    assert.match(readFileSync(path.join(root, "godot.seen"), "utf8"), /^131 159\n$/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
