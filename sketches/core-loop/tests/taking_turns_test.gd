@@ -6,7 +6,7 @@ extends SceneTree
 # Whoever rams the one that is about to strike stops its blow, the others jolt, and nobody starts another until
 # that has been felt. A ball that turns out of a mark rolls by before anybody starts again. The order comes from the run's seed and differs from one try to the next.
 # --only=60, 90, 120, ram, answer or order runs one part.
-# PLANT --plant-nobody-waits -> [60 Hz, run_down: never more than two marks at once]
+# PLANT --plant-nobody-waits -> [60 Hz, trio: never more than two marks at once]
 # PLANT --plant-moving-mark -> [60 Hz, run_down: a mark stays where it appeared]
 # PLANT --plant-no-crouch -> [60 Hz, run_down: a chaser is down for 0.3 s before its mark]
 # PLANT --plant-no-pause -> [a stopped blow buys 0.4 s without another]
