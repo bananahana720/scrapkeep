@@ -62,9 +62,15 @@ const SCATTER_FAR_M := 7.0
 const LEVEL_M := 1.0
 # Quiet stretches and ends count from this long before the ball is there.
 const QUIET_SOON_S := 1.5
-const END_SOON_S := 1.2
+const END_SOON_S := 2.0
 # At an end they brake so that they stand this far before it, wave, and hang their rods once the ball is gone.
-const END_DRAG := 24.0
+const END_DRAG := 90.0
+# They are there this long before the ball, so that it comes past them while they wave: behind the camera nobody sees it.
+const END_EARLY_S := 0.9
+const END_MPS := 42.0
+# Closer to the ball's line than this nobody overtakes it.
+const PASS_M := 3.2
+const PASS_ASIDE_MPS := 9.0
 const END_KEEP_M := 1.2
 const BYE_LEAP := 8.5
 const BYE_GONE_M := 45.0
@@ -759,10 +765,17 @@ func _wave(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) ->
 		return
 	var room := _room(tin.pos, _way)
 	var pace := _flat(tin.vel).length()
-	var want := minf(maxf(level.dot(_way), 6.0), sqrt(2.0 * END_DRAG * room)) if room > 0.0 else 0.0
-	if _hold_back and (tin.pos - _foot).dot(_way) > -0.5:
-		want = minf(want, maxf(0.0, level.dot(_way) - 2.0))
-	var run := _flat(tin.vel).move_toward(_way * want, 80.0 * dt)
+	var along := maxf(level.dot(_way), 6.0)
+	var from := tin.pos - _foot
+	var out := from.dot(_across())
+	var want := minf(clampf(room / maxf(_room(_foot, _way) / along - END_EARLY_S, 0.25), along, END_MPS), sqrt(2.0 * END_DRAG * room))
+	var aside := Vector3.ZERO
+	if _hold_back:
+		want = minf(want, along if from.dot(_way) < -0.5 else maxf(0.0, along - 2.0))
+	elif absf(out) < PASS_M and from.dot(_way) < PASS_M and room > 0.0:
+		want = minf(want, along - 1.0)
+		aside = _across() * (signf(out) if out != 0.0 else 1.0) * PASS_ASIDE_MPS
+	var run := _flat(tin.vel).move_toward(_way * want + aside, 160.0 * dt)
 	tin.vel = Vector3(run.x, tin.vel.y, run.z)
 	var look := ball - tin.pos
 	tin.yaw = lerp_angle(tin.yaw, atan2(look.x, look.z), 1.0 - exp(-10.0 * dt))
