@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 #     the old pair "COGS LEFT" and "SCRAP HELD" is one row; a zero side-job row is left out;
 #   - the shift board line is a plain sentence with no bracketed stamp word;
 #   - the comic's captions draw at no less than the smallest bold type the project allows;
-#   - one Esc press on the summary leaves it (it goes to the camp, as K does).
+#   - the summary shows no Esc, so Esc does nothing there; one press of the K it shows leaves it for the camp.
 
 const DIR := "user://summary_rows_test/"
 const PATH := DIR + "run.json"
@@ -49,7 +49,7 @@ func _run() -> void:
 	await _frames(3)
 	_t.eq("the run is over", _game.flow.state_name(), "summary")
 	_shown()
-	await _esc()
+	await _leave()
 	_game.free()
 	DirAccess.remove_absolute(PATH)
 	quit(_t.verdict())
@@ -116,22 +116,29 @@ func _shown() -> void:
 	_t.check("no bracketed stamp word on the body", not screens.body_text().contains("(LOGGED)") and not screens.body_text().contains("(HIRED)"), screens.body_text())
 
 
-# One press of Esc, through the engine's input path, and the summary is gone: the title with the camp open.
-func _esc() -> void:
+# Through the engine's input path: the page shows no Esc, so it stays, and one press of the K it shows opens the camp.
+func _leave() -> void:
 	var screens = _game.screens
+	await _press(KEY_ESCAPE)
+	_t.check("Esc, which the page does not show, leaves it where it is", _game.flow.state_name() == "summary" and not screens.camp_open() and screens.button_for("camp") != null,
+		"flow %s camp %s" % [_game.flow.state_name(), screens.camp_open()])
+	await _press(KEY_K)
+	_t.check("one K leaves the summary for the camp, with no second press", _game.flow.state_name() != "summary" and screens.camp_open(),
+		"flow %s camp %s" % [_game.flow.state_name(), screens.camp_open()])
+
+
+func _press(code: Key) -> void:
 	# Game._input returns early in test_mode, so the press goes through the whole tree with it off.
 	_game.test_mode = false
 	for down in [true, false]:
 		var key := InputEventKey.new()
-		key.keycode = KEY_ESCAPE
-		key.physical_keycode = KEY_ESCAPE
+		key.keycode = code
+		key.physical_keycode = code
 		key.pressed = down
 		Input.parse_input_event(key)
 		Input.flush_buffered_events()
 	await _frames(3)
 	_game.test_mode = true
-	_t.check("one Esc leaves the summary for the camp, with no second press", _game.flow.state_name() != "summary" and screens.camp_open(),
-		"flow %s camp %s" % [_game.flow.state_name(), screens.camp_open()])
 
 
 # Every caption the run-end page can print, with the longest facts the run can feed it.
