@@ -92,6 +92,7 @@ const SOFT_TAGS := ["plant", "soft", "foliage"]
 const GUARDED_SOCIETIES := ["hohokam", "ancestral_puebloan"]
 
 const FAMILY_BY_TIER := Kit.FAMILY_BY_TIER
+const STUFF := {"wood": "wood", "timber": "wood", "masonry": "rock", "brick": "rock", "rock": "rock", "glass": "rock"}
 const SHARD_SIZE := 0.35
 const VIEW_END_M := 320.0
 const VIEW_MARGIN_M := 30.0
@@ -568,6 +569,22 @@ func on_damage(at: Vector3, radius: float, amount: float, source := "damage", di
 		if bool(res["hit"]):
 			return p.id
 	return ""
+
+
+# What the whole piece standing closest within reach is made of, for what flies off it: wood, rock or metal.
+func stuff_near(at: Vector3, reach: float) -> String:
+	var best: Piece = null
+	var closest := reach
+	for p in _near(at, at, reach):
+		var away := at.distance_to(_closest(p, at)) if p.intact else INF
+		if away <= closest:
+			closest = away
+			best = p
+	return _stuff(best) if best != null else ""
+
+
+static func _stuff(piece: Piece) -> String:
+	return String(STUFF.get(Kit.sfx_id_for(piece.tier, piece.family).trim_prefix(Kit.SFX_PREFIX), "metal"))
 
 
 func tier_of(id: String) -> int:

@@ -239,6 +239,9 @@ var reaction_pivot: Node3D
 var _reaction_bus: Node
 var _react_row := {}
 var _react_time := 0.0
+var _react_twist := 0.0
+var _reeling := false
+var _reel_left := 0.0
 var _react_duration := 0.0
 var _react_start := Quaternion.IDENTITY
 var _react_pose := Quaternion.IDENTITY
@@ -416,6 +419,8 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_react_direction = Vector3(direction.x, 0.0, direction.z).normalized()
 	_react_speed = _knocked_speed()
 	_react_time = 0.0
+	_react_twist = 0.0
+	_reeling = reaction == "reel"
 	if struck and is_instance_valid(_clips):
 		_clips.hit()
 	_react_duration = float(_react_row["rise"]) + float(_react_row["hold"]) + float(_react_row["recover"])
@@ -488,16 +493,17 @@ func _update_reaction(delta: float) -> void:
 		_line_lean_goal = 0.0
 		_line_lean_from = 0.0
 	if not _react_row.is_empty():
-		_react_time += delta
+		_react_time += delta * (EventKinds.REEL_CATCH if _reeling and _braced() else 1.0)
 		var rise := float(_react_row["rise"])
 		var scale_angle := 1.0 / sqrt(maxf(weight, 1.0))
 		var axis := _reaction_axis(_react_direction)
 		var peak := deg_to_rad(float(_react_row["angle"])) * scale_angle
+		var twist := deg_to_rad(_react_twist)
 		if _react_time >= _react_duration:
 			_react_pose = Quaternion.IDENTITY
 			_react_row = {}
 		elif _react_time < rise:
-			_react_pose = _react_start.slerp(Quaternion(axis, peak), smoothstep(0.0, rise, _react_time))
+			_react_pose = _react_start.slerp(Quaternion(axis, peak) * Quaternion(Vector3.UP, twist), smoothstep(0.0, rise, _react_time))
 		else:
 			var recovery := rise + float(_react_row["hold"])
 			var progress := clampf((_react_time - recovery) / (_react_duration - recovery), 0.0, 1.0)
@@ -509,7 +515,7 @@ func _update_reaction(delta: float) -> void:
 			elif float(_react_row["overshoot"]) > 0.0:
 				var overshoot := -peak * float(_react_row["overshoot"])
 				angle = lerpf(peak, overshoot, smoothstep(0.0, 0.72, progress)) if progress < 0.72 else lerpf(overshoot, 0.0, smoothstep(0.72, 1.0, progress))
-			_react_pose = Quaternion(axis, angle)
+			_react_pose = Quaternion(axis, angle) * Quaternion(Vector3.UP, twist * clampf(angle / peak, -1.0, 1.0))
 	_line_lean_time = minf(LINE_EASE, _line_lean_time + delta)
 	_line_lean = _line_lean_goal if _line_lean_time >= LINE_EASE else lerpf(_line_lean_from, _line_lean_goal, smoothstep(0.0, LINE_EASE, _line_lean_time))
 	if reaction_pivot == null and (_line_lean != 0.0 or not _react_row.is_empty()):
@@ -889,6 +895,31 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 		_knock = Vector3(push.x, _knock.y, push.z)
 	_knock.y = maxf(_knock.y, maxf(push.y, force * 0.2 / weight))
 	_track_knocked()
+
+
+# A charge's hit beyond its shove (EventKinds.SHOT_FORCE): a heavy machine reels on its feet, and every body is turned
+# by it. None of it counts as knock speed, so it never breaks an attack or bowls a body.
+func take_shot(hit: String, direction: Vector3) -> void:
+	var row: Dictionary = EventKinds.SHOT_FORCE.get(hit, {})
+	# A machine on the hook answers to the rope alone.
+	if row.is_empty() or _dead or not _ordinary_reaction() or _line_lean_goal != 0.0:
+		return
+	var body: Dictionary = EventKinds.force_class(weight)
+	_knock.y *= float(body["hop"])
+	if bool(body["reels"]):
+		_reel_left = maxf(_reel_left, float(row["reel_s"]))
+		react("reel", Vector3(direction.x, 0.0, direction.z).normalized(), true, false)
+	_react_twist = float(body["blast_twist"]) * (0.4 if knocks % 2 == 0 else -0.4)
+
+
+# A charge has just taken its step from it.
+func is_reeling() -> bool:
+	return _reel_left > 0.0
+
+
+# An attack in progress plants its feet: its warning on the ground stays true.
+func _braced() -> bool:
+	return is_telegraphing() or winding_up()
 
 
 func flash() -> void:
@@ -1307,6 +1338,7 @@ func reset_for_pool() -> void:
 	soa_dirty = true
 	_hitstop_frozen = false
 	_knock = Vector3.ZERO
+	_reel_left = 0.0
 	velocity = Vector3.ZERO
 	_rally_left = 0.0
 	_flash = 0.0
@@ -1511,7 +1543,7 @@ func _move(delta: float, desired: Vector3) -> void:
 
 
 func _move_body(delta: float, desired: Vector3) -> void:
-	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0:
+	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
 		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
 		return
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
@@ -1520,10 +1552,13 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	if horizontal.length() < 1.0:
 		if accepts_crowd_steering or lod_tier == LodTier.NEAR:
 			horizontal = _rally_velocity(delta, desired) + _lod_separation
+			if _reel_left > 0.0 and not _braced():
+				horizontal = Vector3.ZERO
 		else:
 			horizontal = Vector3.ZERO
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
+	_reel_left = maxf(0.0, _reel_left - delta)
 	if _knock.y > 0.0:
 		velocity.y = _knock.y
 		_knock.y = 0.0
@@ -2528,7 +2563,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
 	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
-			and _clips_tried and _knock == Vector3.ZERO and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
+			and _clips_tried and _knock == Vector3.ZERO and _reel_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
 		f |= SOA_FLAG_PROXIED
