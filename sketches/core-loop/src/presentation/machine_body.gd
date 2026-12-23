@@ -565,14 +565,25 @@ func _write() -> void:
 	var root: int = _row.root
 	var sway := EnemyMotion.motion_scale
 	var shuffling: bool = SHUFFLE_SWAY.has(kind) and absf(_speed) > 0.25 and _pose != "windup" and _pose != "strike"
+	var moving_flat: bool = absf(_speed) > 0.25 and _pose != "windup" and _pose != "strike" and _answer != "hang"
+	var prop_walk: bool = kind == "prop_crew" and moving_flat
+	var lamp_walk: bool = kind == "lamp_swarm" and moving_flat
 	var gait := clampf(absf(_speed) / 3.8, 0.0, 1.35) * sway if shuffling else 0.0
+	var flat_gait := clampf(absf(_speed) / 3.4, 0.0, 1.2) * sway if (prop_walk or lamp_walk) else 0.0
 	var beat := fposmod(_clock * SHUFFLE_RATE, TAU)
 	var step_side := tanh(sin(beat) * 3.5)
 	var step_lift := pow(absf(cos(beat)), 0.7)
 	var lag_side := tanh(sin(beat - 0.85) * 3.2)
+	# Prop crew: ~1 short flat shove per second (zero roll/hop); roof load lags behind & pitches back 4-6 deg.
+	var shove_phase := fposmod(_clock * 1.05, 1.0)
+	var shove_push := (1.0 - exp(-shove_phase * 8.0)) * (1.0 - shove_phase) * 0.16 * flat_gait if prop_walk else 0.0
+	var roof_lag := sin(maxf(0.0, shove_phase - 0.14) * TAU) * deg_to_rad(5.0) * flat_gait if prop_walk else 0.0
+	# Lamp swarm: lamp nods & 3-phase turn-taking sway (arms/heads 120 deg apart; feet stay grounded).
+	var lamp_cycle := _clock * 5.2
 	for i in _off.size():
 		var off := _off[i]
 		var rot := _rot[i]
+		var bone_name := String(_row.names[i])
 		if i == root:
 			var shake := 0.0
 			if _pose == "windup":
@@ -583,9 +594,30 @@ func _write() -> void:
 			if gait > 0.0:
 				rot = Quaternion(Vector3.UP, step_side * SHUFFLE_YAW * gait) * Quaternion(Vector3.RIGHT, _lean.x + (step_lift - 0.5) * 0.08 * gait) * Quaternion(Vector3.BACK, _lean.y + shake + step_side * SHUFFLE_ROLL * gait) * rot
 				off.y += step_lift * SHUFFLE_HOP * gait
+			elif prop_walk:
+				# Picture-only flat shove on the skids: no roll, no vertical hop.
+				off.z -= shove_push
+				rot = Quaternion(Vector3.RIGHT, _lean.x * 0.25) * Quaternion(Vector3.BACK, shake) * rot
+			elif lamp_walk:
+				var leg_turn := sin(lamp_cycle) * 0.07 * flat_gait
+				var leg_push := absf(cos(lamp_cycle * 1.5)) * 0.06 * flat_gait
+				off.z -= leg_push
+				rot = Quaternion(Vector3.UP, leg_turn) * Quaternion(Vector3.RIGHT, _lean.x * 0.35 + sin(lamp_cycle * 1.5) * 0.025 * flat_gait) * Quaternion(Vector3.BACK, shake + cos(lamp_cycle) * 0.022 * flat_gait) * rot
 			else:
 				rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
 				off.y += absf(jolt) * 1.5
+		elif prop_walk and bone_name == "PropCanopy":
+			rot = Quaternion(Vector3.RIGHT, roof_lag) * Quaternion(Vector3.BACK, sin(shove_phase * TAU - 0.6) * deg_to_rad(2.2) * flat_gait) * rot
+		elif lamp_walk and bone_name == "Look":
+			rot = Quaternion(Vector3.RIGHT, sin(lamp_cycle * 1.5 - 0.4) * deg_to_rad(9.0) * flat_gait) * rot
+		elif lamp_walk and bone_name.begins_with("LampArm"):
+			var idx := bone_name.right(1).to_int()
+			var phase := lamp_cycle + float(idx) * TAU / 3.0
+			rot = Quaternion(Vector3.RIGHT, sin(phase) * deg_to_rad(8.0) * flat_gait) * Quaternion(Vector3.UP, cos(phase) * deg_to_rad(6.0) * flat_gait) * rot
+		elif lamp_walk and bone_name.begins_with("Lamp") and bone_name.length() == 5:
+			var idx := bone_name.right(1).to_int()
+			var phase := lamp_cycle + float(idx) * TAU / 3.0 - 0.55
+			rot = Quaternion(Vector3.RIGHT, sin(phase) * deg_to_rad(10.0) * flat_gait) * rot
 		elif i == _sway_bone and gait > 0.0:
 			rot = Quaternion(Vector3.BACK, -lag_side * SHUFFLE_LAG_ROLL * gait) * Quaternion(Vector3.RIGHT, sin(beat * 2.0 - 0.7) * SHUFFLE_LAG_PITCH * gait) * rot
 		elif i == _sprung_bone:
