@@ -496,7 +496,13 @@
    "provenance": {
     "recipe": "tools/blender/park/basalt_cliff.py",
     "notes": "Free stand of about 310 single basalt columns (22 m x 12 m, 15 m high, 10.1k triangles near, 2.5k far): the columns of basalt_cliff_a without the rock behind, and the same half turned round behind it, a third lower. One convex solid for the foot all round. Procedural, no texture of its own."
-   }
+   },
+   "exception": {
+    "tris": 13000,
+    "verts": 29000,
+    "draws": 21
+   },
+   "exception_why": "The file holds the near mesh and the far mesh, each as two halves, and 17 convex solids. The solids are never drawn, and near and far take turns, so two draws at a time of at most 9.9k triangles together."
   },
   {
    "id": "crust_wall",
