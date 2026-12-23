@@ -35,6 +35,7 @@ const FROM_NEAR_M := 12.0
 const IDLE_TURN := 0.5
 const RAISE_TURN := 7.0
 const FURLED := 0.07
+const DISC_TOP := 0.55
 
 signal raised(step: int)
 signal paid(step: int, finds: Array)
@@ -297,10 +298,28 @@ func _box(size: Array, look: String) -> MeshInstance3D:
 	var box := BoxMesh.new()
 	box.size = Vector3(size[0], size[1], size[2])
 	view.mesh = box
-	view.material_override = CraftMeshes.weathered_material(Palette.SAND, 0.92, 0.0, 0.0, "stay_cloth", false) if look == "cloth" \
-		else CraftMeshes.weathered_material(Palette.STEEL, 0.6, 0.5, 0.0, "stay_steel", true)
+	match look:
+		"cloth":
+			view.material_override = CraftMeshes.weathered_material(Palette.SAND, 0.92, 0.0, 0.0, "stay_cloth", false)
+		"disc":
+			view.mesh = _disc(size)
+			view.material_override = CraftMeshes.weathered_material(Palette.SAND, 0.35, 0.0, 0.0, "stay_disc", false)
+		_:
+			view.material_override = CraftMeshes.weathered_material(Palette.STEEL, 0.6, 0.5, 0.0, "stay_steel", true)
 	add_child(view)
 	return view
+
+
+# The glazed saucer of a lightning rod: wide and pale on a dark post, with a gap to the next one, so the raised ones are
+# counted by their shape from below as from far off.
+func _disc(size: Array) -> CylinderMesh:
+	var disc := CylinderMesh.new()
+	disc.bottom_radius = float(size[0]) * 0.5
+	disc.top_radius = disc.bottom_radius * DISC_TOP
+	disc.height = size[1]
+	disc.radial_segments = 24
+	disc.rings = 1
+	return disc
 
 
 func _move_pieces(delta: float) -> void:
@@ -321,6 +340,8 @@ func _pose(piece: Dictionary) -> void:
 	var row: Dictionary = piece.row
 	var half := float(row.size[1]) * 0.5
 	var t: float = piece.t
+	# A disc is there or it is not: one at rest would be counted.
+	piece.node.visible = row.look != "disc" or t > 0.0
 	if row.move == "unfurl":
 		var open := lerpf(FURLED, 1.0, smoothstep(0.5, 1.0, t))
 		piece.node.scale.y = open
