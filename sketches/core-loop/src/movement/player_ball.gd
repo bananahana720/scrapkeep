@@ -109,7 +109,7 @@ var _roll_mount: Node3D
 const GlideSail := preload("res://src/movement/glide_sail.gd")
 var _wings: GlideSail
 var _pylon: Node3D
-var _plate: MeshInstance3D
+var _plate_rim: MeshInstance3D
 var _roll := Basis.IDENTITY
 const SPIN_AIR_DAMP := 0.25
 const SPIN_HELD_DAMP := 2.5
@@ -539,7 +539,7 @@ func refit() -> void:
 func _paint_effects() -> void:
 	var color := class_color()
 	_wings.set_cloth_color(color)
-	_plate.material_override = Palette.solid(color, 1.2)
+	_plate_rim.material_override = Palette.solid(color, 1.2)
 
 
 func class_color() -> Color:
@@ -1723,10 +1723,16 @@ func _build_augment_visuals() -> void:
 	var plate := MeshInstance3D.new()
 	plate.name = "AnchorPlate"
 	plate.mesh = _build_pylon_plate_mesh()
-	plate.material_override = Palette.solid(class_color(), 1.2)
+	plate.material_override = coil_mat
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_plate = plate
 	_pylon.add_child(plate)
+
+	_plate_rim = MeshInstance3D.new()
+	_plate_rim.name = "AnchorRim"
+	_plate_rim.mesh = pylon_rim_mesh()
+	_plate_rim.material_override = Palette.solid(class_color(), 1.2)
+	_plate_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pylon.add_child(_plate_rim)
 	_pylon.visible = false
 	add_child(_pylon)
 
@@ -1807,11 +1813,18 @@ static func _build_insulator_coils_mesh(height: float) -> ArrayMesh:
 static func _build_pylon_plate_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_oct_band(st, -0.02, 0.04, 0.72, 0.72, 8)
-	_add_oct_band(st, 0.04, 0.08, 0.72, 0.62, 8)
-	_add_oct_cap(st, 0.08, 0.62, 8)
+	_add_oct_band(st, 0.05, 0.08, 0.66, 0.60, 8)
+	_add_oct_cap(st, 0.08, 0.60, 8)
 	_add_oct_band(st, 0.08, 0.14, 0.36, 0.30, 8)
 	_add_oct_cap(st, 0.14, 0.30, 8)
+	return st.commit()
+
+
+static func pylon_rim_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_oct_band(st, -0.02, 0.03, 0.72, 0.72, 8)
+	_add_oct_band(st, 0.03, 0.05, 0.72, 0.66, 8)
 	return st.commit()
 
 
