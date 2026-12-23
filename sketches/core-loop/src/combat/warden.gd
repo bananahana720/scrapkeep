@@ -57,11 +57,17 @@ const HARDPOINTS := [Vector3(0.0, HALF_HEIGHT, 0.0), Vector3(RADIUS, 0.0, 0.0), 
 static var warned_variants := {}
 # Godot main-thread load() of warden_swarm.gd stalls ~20 ms; pre-request on loader thread.
 static var _drivers_requested := false
+# path -> true while asked for and not yet taken, then path -> the script, kept for the session.
+static var _driver_asks := {}
+static var _drivers := {}
 
 
 static func reset_for_tests() -> void:
 	warned_variants.clear()
 	_drivers_requested = false
+	BackgroundLoads.drop_claims(_driver_asks)
+	_driver_asks.clear()
+	_drivers.clear()
 
 var stage := 1
 var reach := DEFAULT_REACH
@@ -558,7 +564,32 @@ static func _request_drivers() -> void:
 	for fam in Roster.WARDEN_FAMILIES:
 		var path := _driver_path(fam)
 		if ResourceLoader.exists(path) and not ResourceLoader.has_cached(path):
-			BackgroundLoads.request(path)
+			BackgroundLoads.claim(_driver_asks, path)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and not _driver_asks.is_empty() and not tree.process_frame.is_connected(_keep_drivers):
+		tree.process_frame.connect(_keep_drivers)
+
+
+# Each driver is taken as it arrives, so the door is left holding no ask.
+static func _keep_drivers() -> void:
+	for path: String in _driver_asks.keys():
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_keep_driver(path)
+	if _driver_asks.is_empty():
+		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_keep_drivers)
+
+
+static func _keep_driver(path: String) -> void:
+	var script := BackgroundLoads.take_claimed(_driver_asks, path)
+	if script != null:
+		_drivers[path] = script
+
+
+# A driver still on its way is joined here, through the door.
+static func _driver_script(path: String) -> Resource:
+	if _driver_asks.has(path):
+		_keep_driver(path)
+	return _drivers[path] if _drivers.has(path) else load(path)
 
 
 func _kind_driver():
@@ -571,7 +602,7 @@ func _kind_driver():
 	var path := _driver_path(family)
 	if not ResourceLoader.exists(path):
 		return null
-	var script = load(path)
+	var script = _driver_script(path)
 	if not script is GDScript:
 		return null
 	return _driver_or_null(script.new())
