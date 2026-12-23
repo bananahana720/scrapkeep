@@ -63,7 +63,7 @@ func _samples() -> Dictionary:
 		"companion": {"chassis": Companion.CHASSIS, "owned": [piece], "sockets": [piece], "escape_ready": true, "escape_spent": false},
 		"start_pick": {"options": StartPicks.draw("rivet", 9001, 0), "rerolls_left": 1, "taken": ""}, "run_tier": 1, "event_core_grants": 2, "carried_core": 1, "brew": 2, "brew_stage": 1, "core_seat": "roof",
 		"arrived_core": 1, "pick_opened": true, "_tier_closed": true, "settled": ["a_mark"], "retries_spent": {1: 1}, "extra": {"freed": ["rivet"]},
-		"tree_picks": ["a1"], "tree_allowed": 2, "tree_late_skipped": true, "_heft_class": 2, "class_rewarded": 2,
+		"tree_picks": ["a1"], "craft_turns": ["a_turn"], "tree_allowed": 2, "tree_late_skipped": true, "_heft_class": 2, "class_rewarded": 2,
 	}
 
 
