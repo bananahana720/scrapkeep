@@ -19,7 +19,7 @@
    "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
    "provenance": {
     "recipe": "tools/blender/pilots/cannon.py",
-    "note": "32200 triangles, 28051 vertices and 3 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
+    "note": "32526 triangles, 28265 vertices and 4 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
    }
   },
   {
