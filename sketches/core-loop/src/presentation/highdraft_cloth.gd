@@ -31,6 +31,7 @@ const MAST_OUT_M := 2.6
 const MAST_ROPE_M := 24.5
 const ROPE_M := 0.18
 const ROPE_COLOUR := Color("4a3b2e")
+# Keys are names of ways used in saved layouts, not names of colours.
 const RUNNER_COLOURS := {"madder": Color("c4a676"), "indigo": Color("c7bca2"), "ochre": Color("b3986e")}
 const RUNNER_MARKS := ["chevron", "diamond", "bar"]
 # It lies clear of the ground's own facets, and starts where the ways have parted.

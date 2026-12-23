@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // A long cloth that shows a way on, and the flags at its end. UV is metres across (0 is the middle) and along the way.
-// Every way has its own mark as well as its own colour. COLOR.r is how far a point hangs free, as on the sailcloth.
+// Every way has its own weave, border, and mark. COLOR.r is how far a point hangs free, as on the sailcloth.
 uniform sampler2D weave : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform vec3 cloth : source_color = vec3(0.77, 0.65, 0.46);
 uniform vec3 pale : source_color = vec3(0.91, 0.85, 0.72);

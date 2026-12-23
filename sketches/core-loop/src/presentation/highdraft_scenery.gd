@@ -1067,12 +1067,7 @@ const VALLEY := {
 			],
 			"flight_line": Vector4(0, 100, -606, -0.053),
 		},
-		"keel_banks": [
-			[Vector3(-21, 35, -20), 48, 13, 0.66], [Vector3(26, 43, 6), 43, 9, 0.72],
-			[Vector3(34, 84, -24), 73, 15, 0.82], [Vector3(-45, 109, 26), 81, 18, 0.73],
-			[Vector3(-39, 123, -41), 76, 17, 0.78], [Vector3(54, 186, 39), 99, 23, 0.86],
-			[Vector3(60, 209, -53), 87, 14, 0.76], [Vector3(-67, 262, -48), 117, 22, 0.84],
-		],
+		"isle_crown": true,
 		"tram_ends": [["tramway", 0], ["long_tram", 0], ["roost_line", 0], ["kite_string", 0]],
 		"haul_line": [[625.0, -720.0], [625.0, -480.0], [625.0, -240.0], [625.0, 0.0], [625.0, 240.0], [625.0, 470.0]],
 	},
@@ -1203,11 +1198,10 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 		var sky_light: Dictionary = dress.skyline.duplicate()
 		sky_light["deck_rects"] = _playable_deck_rects(map)
 		_airspace(root, state, sky_light, _park_gusts(map, ground), false)
-	if dress.has("keel_banks"):
+	if dress.get("isle_crown", false):
 		var stage_root: Node = parent.get_parent()
 		var spawn := Vector3(map.spawn.x, _height(ground, map, map.spawn.x, map.spawn.y), map.spawn.y)
 		var on_the_isle := func(rig: Node) -> void:
-			rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
 			IsleCrown.dress(rig.landmark, spawn)
 		var rig := stage_root.find_child("IsleRig", true, false)
 		if rig != null:
