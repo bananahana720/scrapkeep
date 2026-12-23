@@ -23,6 +23,9 @@ const TAUT_LIGHTEN := 0.4
 const TAUT_MIN_PX := 16.0
 const TAUT_MAX_PX := 26.0
 const INK_PX := 2.4
+# A line about to part: how thick the knot on it is, and how far it reaches, as a share of the line.
+const KNOT := 3.0
+const KNOT_LENGTH := 0.16
 const BRIDLE_REACH := 2.7
 const BRIDLE_TRAVEL_TIME := 0.1
 const BRIDLE_ANGLE := 1.07
@@ -65,6 +68,8 @@ const DRY_DART := 8.0
 const DRY_TIME := 0.25
 const DRY_REACH_AT := 0.08
 const DRY_SAG := 1.6
+# How long a rope that flew all the way takes to drop.
+const DRY_DROP := 0.35
 const LET_GO_TIME := 0.15
 const BROKE_TIME := 0.3
 const SMASH_FLASH := 0.12
@@ -147,6 +152,9 @@ var _lock_target: Node3D
 var _smash_age := 0.0
 var _dry_age := -1.0
 var _dry_dir := Vector3.FORWARD
+var _dry_reach := DRY_DART
+var _dry_out := DRY_REACH_AT
+var _dry_time := DRY_TIME
 var _let_go_age := -1.0
 var _broke_age := -1.0
 var _gone_anchor := Vector3.ZERO
@@ -170,6 +178,7 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	_cable_material = _wound_steel()
 	_fuse_material = _material()
 	_fuse_material.vertex_color_use_as_albedo = true
+	_fuse_material.vertex_color_is_srgb = true
 	_jacket = _cable_material.albedo_texture
 	cable = _node("Cable", _cable_material)
 	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -460,7 +469,7 @@ func _advance(delta: float) -> void:
 	_load_age = minf(LOAD_SPARK_TIME, _load_age + delta)
 	if _dry_age >= 0.0:
 		_dry_age += delta
-		if _dry_age >= DRY_TIME:
+		if _dry_age >= _dry_time:
 			_dry_age = -1.0
 	if _let_go_age >= 0.0:
 		_let_go_age += delta
@@ -531,6 +540,9 @@ func _on_line_state(state: String, target: Node3D, at: Vector3, _cause: String) 
 		"dry_fire":
 			_dry_age = 0.0
 			_dry_dir = _aim_direction(at)
+			_dry_reach = DRY_DART
+			_dry_out = DRY_REACH_AT
+			_dry_time = DRY_TIME
 			if cable_solver != null:
 				cable_solver.trigger_launch()
 			if flight_head != null:
@@ -545,6 +557,16 @@ func _on_line_state(state: String, target: Node3D, at: Vector3, _cause: String) 
 			_broke_age = 0.0
 			if cable_solver != null:
 				cable_solver.trigger_broke()
+
+
+# The throw that just found no hold was meant for something: the rope flies there for all to see, then drops.
+func throw_to(at: Vector3, seconds: float) -> void:
+	var from: Vector3 = player.shown_position()
+	_dry_age = 0.0
+	_dry_dir = from.direction_to(at)
+	_dry_reach = from.distance_to(at)
+	_dry_out = seconds
+	_dry_time = seconds + DRY_DROP
 
 
 func _on_harpoon_bit(enemy: Node3D, at: Vector3) -> void:
@@ -818,8 +840,8 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		flight_tip = tip
 		flight_dir = _gone_anchor - ball
 	elif _dry_age >= 0.0:
-		var reach := DRY_DART * clampf(_dry_age / DRY_REACH_AT, 0.0, 1.0)
-		var slack := clampf((_dry_age - DRY_REACH_AT) / (DRY_TIME - DRY_REACH_AT), 0.0, 1.0)
+		var reach := _dry_reach * clampf(_dry_age / _dry_out, 0.0, 1.0)
+		var slack := clampf((_dry_age - _dry_out) / (_dry_time - _dry_out), 0.0, 1.0)
 		cable_radius = SLACK_RADIUS
 		cable_taut = false
 		_cable_material.albedo_color = Color(EventKinds.line_color("dry_fire"), 1.0 - slack * 0.6)
@@ -828,7 +850,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		cable_tip = tip
 		if cable_solver != null:
 			cable_solver.step(delta, ball, tip, false)
-		var pts := _solve_points(ball, tip, slack * DRY_SAG, false)
+		var pts := _solve_points(ball, tip, slack * DRY_SAG * _dry_reach / DRY_DART, false)
 		_ribbon_points(mesh, pts, cable_radius, _cable_ink)
 		show_flight_head = true
 		flight_tip = tip
@@ -967,10 +989,10 @@ func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
 		elif not fuse.taut:
 			points[i].y -= 1.7 * sin(t * PI)
 	var thickness: float = TAUT_RADIUS if fuse.taut or fuse.ready() else SLACK_RADIUS
-	_ribbon_points(mesh, points, thickness, _cable_ink, Color.WHITE, fuse.heat)
+	_ribbon_points(mesh, points, thickness, _cable_ink, Color.WHITE, fuse.heat, fuse.parting())
 
 
-func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, ink: ImmediateMesh = null, tint := Color.WHITE, heat := -1.0) -> void:
+func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, ink: ImmediateMesh = null, tint := Color.WHITE, heat := -1.0, parting := 0.0) -> void:
 	var lens := _line_lens()
 	var eye := lens.global_position
 	var focal := focal_px(lens)
@@ -993,10 +1015,16 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 		var half := maxf(radius, MIN_PX * 0.5 * pixel)
 		var width := radius
 		if heat >= 0.0:
-			var front := heat - (1.0 - float(index) / (points.size() - 1))
-			var hot := EventKinds.role_color("hazard") if front > 0.06 else EventKinds.role_color("amber").lightened(0.65)
+			var along := float(index) / (points.size() - 1)
+			var front := heat - (1.0 - along)
+			# Winding is the right thing to do, so the line turns yellow.
+			var hot := EventKinds.role_color("amber").lightened(0.92 if front <= 0.06 else 0.0)
 			mesh.surface_set_color(hot if front >= 0.0 else EventKinds.role_color("live").lightened(TAUT_LIGHTEN))
-			if absf(front) < 0.055:
+			if parting > 0.0:
+				# About to part: all of it is red at once, and a thick knot runs down it. The knot reaches the ball as it parts.
+				mesh.surface_set_color(EventKinds.role_color("hazard"))
+				width *= lerpf(1.2, KNOT, smoothstep(KNOT_LENGTH, 0.0, absf(along - (1.0 - parting))))
+			elif absf(front) < 0.055:
 				width *= 1.8
 		if ink != null:
 			if index > 0:

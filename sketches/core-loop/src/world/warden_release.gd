@@ -3,19 +3,30 @@ extends Node3D
 # Some of the jobs of a park wake its Warden (a park's release and its job_rows). Until then it hangs dark and out of
 # reach and is no part of the fight. A finished job sets its own outlet running, for good and seen from anywhere; when
 # enough of them run, whichever they are, the Warden wakes: its lamps light and turn to the ball, but it still hangs.
-# It comes down when the ball is in its yard. The jobs that are left can be done at any time, also after the fight.
+# It comes down when the ball is in its yard. A ball under it is safe: it stops close above that ball, and a mark on the
+# ground shows the place to roll out of. The jobs that are left can be done at any time, also after the fight.
 # No door shuts and nothing counts for the player in words: a ball that comes too early finds an open yard.
 # It has no body and never touches the ball. Nothing here is saved: a stage entered again starts dry.
 
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const POUR_S := 1.8
 const PASS_DOWN_M := 2.0
 # A step longer than this in one tick is a ball that was placed, not one that rolled.
 const PLACED_MPS := 300.0
-# On its way down the Warden waits while a ball is this close to its side, so it never lands on one.
-const CLEAR_M := 5.0
+# On its way down the Warden keeps this far over a ball under it and this far beside one. It looks ahead along the
+# ball's own way, so it is out of the place before a fast ball gets there, and gives way at this share of the gap a second.
+const OVER_M := 1.5
+const SIDE_M := 0.7
+const LEAVE_M := 0.6
+const AHEAD_S := 0.3
+const GIVE_RATE := 8.0
+# The mark under it: faint while it comes down, bright for as long as it waits.
+const MARK_COMING := 0.45
+const MARK_S := 0.25
+const MARK_WEDGES := 8
 const DRY := 0.001
 const LIGHT_S := 0.8
 const TURN_RATE := 2.2
@@ -41,6 +52,10 @@ var _jobs: Array[Dictionary] = []
 var _activities_done := {}
 var _last_ball := Vector3.INF
 var _fall := -1.0
+var _waits := false
+var _draw := false
+var _mark := 0.0
+var _mark_views: Array[MeshInstance3D] = []
 var _marked := ""
 
 
@@ -72,6 +87,7 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_yard = Rect2(yard[0], yard[1], yard[2], yard[3])
 	for job in row.jobs:
 		_jobs.append({"row": job, "t": 0.0, "fall": null, "at": job.ways.map(_place_of)})
+	_draw = draw
 	if draw:
 		for job in _jobs:
 			_build(job)
@@ -130,6 +146,11 @@ func facing() -> Vector3:
 	return Vector3(sin(_yaw), 0.0, cos(_yaw))
 
 
+# How bright the mark on the ground under it is: 0 none, 1 while it waits for the ball to roll out.
+func mark() -> float:
+	return _mark
+
+
 # How far the water of a job's outlet has fallen: 0 dry, 1 down to its foot.
 func running(id: String) -> float:
 	for job in _jobs:
@@ -154,6 +175,7 @@ func _place_of(way: Dictionary) -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	_pour(delta)
+	_show_mark(delta)
 	if not _ctx.flow.in_stage():
 		_last_ball = Vector3.INF
 		return
@@ -213,16 +235,46 @@ func _place_warden(ball: Vector3, delta: float) -> void:
 		if not is_awake() or not _yard.has_point(Vector2(ball.x, ball.z)):
 			return
 		_fall = 0.0
+		if _draw:
+			_build_mark(warden)
 	var stand: Vector3 = warden.stand_point()
 	var next := minf(1.0, _fall + delta / _down_s)
-	var at := _hang.lerp(stand, smoothstep(0.0, 1.0, next))
-	# At any height: the ground can lie far over or under its stand, and a ball can fly. It never pushes a ball.
-	if Vector2(ball.x - at.x, ball.z - at.z).length() < float(warden.radius) + CLEAR_M:
-		return
+	var share := smoothstep(0.0, 1.0, next)
+	var room := _room(warden, ball, stand)
+	_waits = room < 1.0
+	if _waits:
+		# The other way round of the curve, so that it goes on from where it is once the ball has gone.
+		share = minf(share, lerpf(smoothstep(0.0, 1.0, _fall), room, 1.0 - exp(-GIVE_RATE * delta)))
+		next = 0.5 - sin(asin(1.0 - 2.0 * share) / 3.0)
 	_fall = next
-	warden.global_position = at
-	if _fall >= 1.0:
+	warden.global_position = _hang.lerp(stand, share)
+	if _fall >= 1.0 and not _waits:
 		_ctx.flow.wake_warden()
+
+
+# How far down its way it may be for the ball, 1 all the way. It has no body yet, so it never pushes or slows the ball:
+# it is the Warden that gives way, also upwards. A ball that is over it is not in its way.
+func _room(warden: Node3D, ball: Vector3, stand: Vector3) -> float:
+	var at := warden.global_position
+	var speed: Vector3 = _ctx.player.state.velocity
+	var here := Vector2(ball.x - at.x, ball.z - at.z)
+	var near := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, here, here + Vector2(speed.x, speed.z) * AHEAD_S)
+	if near.length() >= _reach(warden) + (LEAVE_M if _waits else 0.0) or ball.y >= at.y + float(warden.half_height) + Tuning.RADIUS:
+		return 1.0
+	var lowest: float = ball.y + maxf(0.0, speed.y) * AHEAD_S + Tuning.RADIUS + OVER_M + warden.foot_drop()
+	return clampf(inverse_lerp(_hang.y, stand.y, lowest), 0.0, 1.0)
+
+
+func _reach(warden: Node3D) -> float:
+	return float(warden.radius) + Tuning.RADIUS + SIDE_M
+
+
+func _show_mark(delta: float) -> void:
+	var coming: bool = _fall >= 0.0 and _ctx.flow.sealed and _ctx.flow.in_stage() and _ctx.flow.warden_held()
+	_mark = move_toward(_mark, (1.0 if _waits else MARK_COMING) if coming else 0.0, delta / MARK_S)
+	for view in _mark_views:
+		view.visible = _mark > 0.0
+		(view.material_override as StandardMaterial3D).albedo_color.a = float(view.get_meta("full")) * _mark
 
 
 func _look_at(ball: Vector3, delta: float) -> void:
@@ -253,6 +305,51 @@ func _build_head() -> void:
 		lamp.reparent(_head, false)
 		lamp.position = Vector3(side * 3.0, 0.0, 1.4)
 		_lamps.append(lamp)
+
+
+# Its footprint, laid over the ground: a dark plate, a pale ring where the ball is clear of it, and wedges that point out.
+func _build_mark(warden: Node3D) -> void:
+	var at: Vector3 = warden.stand_point()
+	var reach := _reach(warden)
+	var plate := PackedVector2Array()
+	var pale := PackedVector2Array()
+	for i in 24:
+		for band in 4:
+			_quad(plate, i, 24, reach * 1.5 * band / 4.0, reach * 1.5 * (band + 1) / 4.0)
+	for i in 48:
+		_quad(pale, i, 48, reach * 0.88, reach)
+	for i in MARK_WEDGES:
+		var turn := TAU * i / MARK_WEDGES
+		pale.append_array([Vector2.from_angle(turn - 0.16) * reach * 1.1, Vector2.from_angle(turn + 0.16) * reach * 1.1, Vector2.from_angle(turn) * reach * 1.4])
+	_mark_views = [_drape("FootprintPlate", plate, at, 0.1, Color(Palette.CHARCOAL, 0.6)), _drape("FootprintRing", pale, at, 0.18, Color(Palette.LEDGER_CREAM, 0.95))]
+	(_mark_views[1].material_override as StandardMaterial3D).render_priority = 1
+
+
+static func _quad(into: PackedVector2Array, i: int, count: int, inner: float, outer: float) -> void:
+	var a := Vector2.from_angle(TAU * i / count)
+	var b := Vector2.from_angle(TAU * (i + 1) / count)
+	into.append_array([a * inner, a * outer, b * outer, a * inner, b * outer, b * inner])
+
+
+func _drape(label: String, flat: PackedVector2Array, at: Vector3, lift: float, color: Color) -> MeshInstance3D:
+	var ground: PackedFloat64Array = _ctx.terrain.heights(Transform2D(0.0, Vector2(at.x, at.z)) * flat)
+	var points := PackedVector3Array()
+	for i in flat.size():
+		points.append(Vector3(flat[i].x, ground[i] - at.y + lift, flat[i].y))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var view := MeshInstance3D.new()
+	view.name = label
+	view.mesh = ArrayMesh.new()
+	(view.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	view.material_override = Palette.unshaded(color)
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.set_meta("full", color.a)
+	view.visible = false
+	add_child(view)
+	view.global_position = at
+	return view
 
 
 func _build(job: Dictionary) -> void:

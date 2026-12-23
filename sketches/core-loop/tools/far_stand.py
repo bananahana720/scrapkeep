@@ -25,6 +25,10 @@ CALM = {"park_crown": (0, -650, 0, 18.5), "park_islands": (0, -704, 0, 14.5)}
 LOOK = {"park_islands": [(43, 1180, 1.55, 4), (29, 2000, 1.6, 3), (20.5, 3100, 1.7, 4),
                          (-38, 1750, 1.6, 3), (-26, 2750, 1.75, 4), (-19, 4000, 1.8, 3)]}
 LOOK_SIDE, LOOK_M = 53, 4400
+# The low table that carries the mine far behind the Hanging Isle's first lip, as a row of stand(), and near which pillar
+# and how far beside its middle water falls (tools/far_signs.py).
+MINE = (2, 352.0, -72.0, -1066.0, 20.7, 0.9, 0.8)
+FALL = (533.0, -660.0, 16.0)
 
 
 def unpacked(path):
@@ -98,6 +102,8 @@ def stand(park, seed):
                 if free(cx, cz, scale):
                     group(cx, cz, scale, rng.integers(count[0], count[1] + 1))
                     break
+    if park == "park_islands":
+        out.append(MINE)
     return np.array(out, np.float32)
 
 

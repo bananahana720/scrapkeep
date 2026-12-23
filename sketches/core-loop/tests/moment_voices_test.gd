@@ -17,10 +17,10 @@ const T := preload("res://tests/support/t.gd")
 # own event in a real game and the word carriers it puts up are counted: toasts, stamps, captions,
 # cards, world words (a flourish's sound word or a machine's) and the boss plate's name.
 #   warden break   no toast; the plate tick and the next objective stay
-#   phase change   Brindle: one caption, no stamp and no world word (PF-26); never two of a kind at once
+#   phase change   Brindle: nothing written over the fight (PF-26)
 #   arrival        one card, one world word at a time, and the plate keeps its name off meanwhile
 #   rout           just the named stamp in the two seconds after the catch
-#   colour         no celebration stamp is drawn in the hazard colour
+#   colour         every celebration stamp is amber
 #   names          the flume Warden's plate reads its card's name; the core toast says what it does
 # Gaps, written down: the HUD's own clock (toast, achievement panel and call-in timers) is private
 # to its process and is not stepped here, so the achievement panel (Brindle's rout earns one), the
@@ -32,11 +32,13 @@ const T := preload("res://tests/support/t.gd")
 const DT := 1.0 / 90.0
 const WINDOW := 2.0
 const ROUT_CARRIERS := 1
-# The HUD still toasts a phase's name (hud.gd:359-360, another unit's file). That one toast per
-# phase is owed: check 52 collects every distinct toast over the phase window and wants exactly
-# [the phase's name as the HUD prints it]. Change PHASE_TOAST_OWED to false when the HUD stops
-# toasting phase names, and the list must then be empty. A second toast fails it.
-const PHASE_TOAST_OWED := true
+# A phase's name is internal: the HUD shows none, so check 52 wants no toast at all over a phase's window.
+# A celebration is a stamp for something won or begun: a crew clocked in (one ticket a world), a shift
+# finished, a boss beaten. Each is listed with the number of pieces that stamp it. News is not a
+# celebration and keeps its own colour: who can be picked again. No stamp names what comes next. A
+# stamp in neither list fails check 10 until somebody says which it is.
+const CELEBRATIONS := {"CLOCKED IN": 2, "BENCH OPEN": 2, "LINES RIGGED": 2, "SHIFT COMPLETE": 6, "BRINDLE ROUTED": 2, "STILLED": 2}
+const NEWS := ["BACK IN SERVICE", "ON THE WIRE"]
 const BREAK_KINDS := ["beacon_unsealed", "reward_offered"]
 const PLANTED_TOASTS := {"beacon_unsealed": "Warden broken: gates open", "reward_offered": "Reward gates ahead", "boss_defeated": "Brindle routed"}
 const PLANTED_SHOUTS := {"kind": "sfx_word", "at": 0.5, "for": 1.6, "text": "WOOO!", "at_share": Vector2(0.40, 0.33)}
@@ -97,11 +99,11 @@ func _rule_toasts(table: Dictionary, kind: String) -> bool:
 	return int(row.get("priority", 0)) > EventKinds.TOAST_PRIORITY or kind in Hud.NOTABLE or kind == "event_ended"
 
 
-# Celebration stamps drawn in the hazard colour, as "row form text", and how many were seen.
-func _hazard_celebrations(rows: Dictionary) -> Dictionary:
-	var celebrate := ["CLOCKED IN", "SHIFT COMPLETE", "BRINDLE ROUTED", "HIRED", "STILLED"]
-	var seen := 0
+# Each celebration stamp counted by its words, those not amber as "row form text", and the stamps in neither list.
+func _celebrations(rows: Dictionary) -> Dictionary:
+	var counts := {}
 	var bad: Array = []
+	var unnamed: Array = []
 	for id in rows:
 		for form in ["full", "short"]:
 			for piece in rows[id].get(form, []):
@@ -110,11 +112,15 @@ func _hazard_celebrations(rows: Dictionary) -> Dictionary:
 					stamp = piece.text
 				elif piece.get("slot") == "ticket" and piece.has("card"):
 					stamp = piece.card[1]
-				if stamp in celebrate:
-					seen += 1
+				else:
+					continue
+				if CELEBRATIONS.has(stamp):
+					counts[stamp] = int(counts.get(stamp, 0)) + 1
 					if piece.get("colour") != "AMBER":
 						bad.append("%s %s %s" % [id, form, stamp])
-	return {"seen": seen, "bad": bad}
+				elif not stamp in NEWS:
+					unnamed.append("%s %s %s" % [id, form, stamp])
+	return {"counts": counts, "bad": bad, "unnamed": unnamed}
 
 
 # The rout's two count rules, shared by the live check and the planted one.
@@ -168,17 +174,20 @@ func _tables() -> void:
 		and EventKinds.row("boss_defeated").sound == "stinger_boss_defeated", "")
 
 
-# Every stamp resolves to a colour: a celebration is amber, never the hazard colour.
+# Every stamp is named as a celebration or as news, and a celebration is amber.
 func _colours() -> void:
-	var live := _hazard_celebrations(Rows.ROWS)
-	_t.check("10 every celebration stamp is amber", live.seen == 16 and live.bad.is_empty(), "%d stamps, hazard: %s" % [live.seen, live.bad])
+	var live := _celebrations(Rows.ROWS)
+	_t.check("10 every celebration stamp is amber", live.counts == CELEBRATIONS and live.bad.is_empty() and live.unnamed.is_empty(),
+		"%s, not amber: %s, unnamed: %s" % [live.counts, live.bad, live.unnamed])
 	# Planted: one celebration stamp set back to the hazard colour in a copy of the rows is reported.
 	var planted: Dictionary = Rows.ROWS.duplicate(true)
 	for piece in planted["brindle_rout"]["full"]:
 		if piece.kind == "stamp":
 			piece["colour"] = "HAZARD"
-	var caught := _hazard_celebrations(planted)
+	var caught := _celebrations(planted)
 	_t.check("11 planted: a celebration stamp set back to hazard is reported", caught.bad == ["brindle_rout full BRINDLE ROUTED"], str(caught.bad))
+	planted["brindle_rout"]["short"].append({"kind": "stamp", "text": "NEW RECORD", "colour": "AMBER"})
+	_t.eq("12 planted: a stamp nobody has named is reported", _celebrations(planted).unnamed, ["brindle_rout short NEW RECORD"])
 
 
 # A minimal posture Warden: what the plate and the run summary read for its name.
@@ -197,8 +206,8 @@ class NamedWarden:
 		return 4
 
 
-# The name follows the variant: the dam's reactor Warden is the Reactor Warden, the flume's
-# meltdown one is the Meltdown Warden its card names. Returns what the plate and summary read.
+# The name follows the variant: the dam's Warden is the Gate Warden, the flume's
+# is the Pump Warden its card names. Returns what the plate and summary read.
 func _read_names(table: Dictionary) -> Dictionary:
 	var out := {}
 	for stage in [{"id": "dam", "variant": ""}, {"id": "flume", "variant": "meltdown"}]:
@@ -214,7 +223,7 @@ func _read_names(table: Dictionary) -> Dictionary:
 
 
 func _name_errors(table: Dictionary) -> Array:
-	var want := {"reactor:": "Reactor Warden", "reactor:meltdown": "Meltdown Warden", "swarm:": "Hive Warden", "swarm:brood": "Brood Warden", "mind:": "Mind Warden", "mind:choir": "Crown Warden"}
+	var want := {"reactor:": "Gate Warden", "reactor:meltdown": "Pump Warden", "swarm:": "Hoist Warden", "swarm:brood": "Lamp Warden", "mind:": "Ballast Warden", "mind:choir": "Crown Warden"}
 	var bad: Array = []
 	for key in want:
 		var parts: PackedStringArray = key.split(":")
@@ -241,17 +250,17 @@ func _variant_name_gaps() -> Array:
 
 func _names() -> void:
 	_t.eq("25 every Warden variant has its own name row or shares on purpose", _variant_name_gaps(), [])
-	_t.eq("26 the lore's names: brood is the Brood Warden, choir the Crown Warden", [Roster.warden_name("swarm", "brood"), Roster.warden_name("mind", "choir")], ["Brood Warden", "Crown Warden"])
+	_t.eq("26 the lore's names: brood is the Lamp Warden, choir the Crown Warden", [Roster.warden_name("swarm", "brood"), Roster.warden_name("mind", "choir")], ["Lamp Warden", "Crown Warden"])
 	var card: String = String(Rows.pieces("flume_warden_reveal", false)[0].card[0])
 	var read := _read_names(Roster.WARDEN_NAMES)
-	_t.eq("20 the flume Warden's plate and summary read its card's name", [read.flume.plate.to_upper(), read.flume.summary], [card, "The Meltdown Warden"])
-	_t.eq("21 the dam's Warden reads Reactor Warden on the plate and in the summary", [read.dam.plate, read.dam.summary], ["Reactor Warden", "The Reactor Warden"])
-	_t.eq("22 the NAMES.md name for a variant with no name of its own is its family's", Roster.warden_name("reactor", "nothing"), "Reactor Warden")
+	_t.eq("20 the flume Warden's plate and summary read its card's name", [read.flume.plate.to_upper(), read.flume.summary], [card, "The Pump Warden"])
+	_t.eq("21 the dam's Warden reads Gate Warden on the plate and in the summary", [read.dam.plate, read.dam.summary], ["Gate Warden", "The Gate Warden"])
+	_t.eq("22 the NAMES.md name for a variant with no name of its own is its family's", Roster.warden_name("reactor", "nothing"), "Gate Warden")
 	_t.eq("23 the name table has no wrong mapping", _name_errors(Roster.WARDEN_NAMES), [])
 	# Planted: a variant mapped to the wrong name is reported.
 	var table: Dictionary = Roster.WARDEN_NAMES.duplicate(true)
-	table["reactor"][""] = "Meltdown Warden"
-	_t.eq("24 planted: the dam mapped to Meltdown Warden is reported", _name_errors(table), ["reactor:"])
+	table["reactor"][""] = "Pump Warden"
+	_t.eq("24 planted: the dam mapped to Pump Warden is reported", _name_errors(table), ["reactor:"])
 
 
 # The Warden break through the HUD's own signals: nothing is toasted at either one.
@@ -303,9 +312,7 @@ func _phases() -> void:
 		player.stop_all()
 		var before: int = fx.moments.filter(func(m): return m[1] == "word").size()
 		_game.boss.jump_to_phase(phase)
-		var row_id := "brindle_phase_%d" % phase
-		_t.check("50 phase %d plays its row" % phase, player.playing and player.id == row_id, player.id)
-		var kinds := _by_kind(Rows.resolve(row_id, player.short, 7))
+		_t.check("50 phase %d starts no row of words" % phase, not player.playing, player.id)
 		var toasts: Array = []
 		var worst := {}
 		var t := 0.0
@@ -322,20 +329,16 @@ func _phases() -> void:
 				worst[kind] = maxi(int(worst.get(kind, 0)), int(live[kind]))
 			t += DT
 		var machine: int = fx.moments.filter(func(m): return m[1] == "word").size() - before
-		# PF-26: the boss's own change carries a phase turn, so Brindle's turns draw no stamp and no machine word over the fight.
-		_t.check("51 phase %d: one caption and no word over the fight, nothing else on its own" % phase,
-			kinds.get("caption", 0) == 1 and not kinds.has("stamp") and not kinds.has("sfx_word") and not kinds.has("card") and machine == 0 and _worst(worst) <= 1,
-			"row %s, machine words %d, live %s" % [kinds, machine, worst])
-		var owed: Array = [Hud.toast_text("boss_phase_changed", {"name": _phase_name.capitalize()})] if PHASE_TOAST_OWED else []
-		_t.check("52 phase %d: the toasts over the window are exactly the phase name the HUD still owes" % phase, toasts == owed, "toasts %s, owed %s" % [toasts, owed])
-		# Planted: a second toast raised inside the window is seen by the same collection.
-		var planted_seen: Array = []
-		hud.toast("Second voice")
-		for i in 3:
-			for text in hud.toast_texts():
-				if not text in planted_seen:
-					planted_seen.append(text)
-		_t.check("53 planted: a second toast in the window is reported" if phase == 2 else "53 planted again (phase 3)", (toasts + planted_seen) != owed and "Second voice" in planted_seen, str(planted_seen))
+		# PF-26: the boss's own change carries a phase turn.
+		_t.check("51 phase %d: no word over the fight" % phase, machine == 0 and worst.is_empty(), "machine words %d, live %s" % [machine, worst])
+		_t.check("52 phase %d: no toast over the window" % phase, toasts.is_empty(), "toasts %s" % [toasts])
+		# Planted: the phase's name toasted again is seen by the same collection, then taken down so that the next
+		# phase is measured on its own.
+		var named: String = Hud.toast_text("boss_phase_changed", {"name": _phase_name.capitalize()})
+		hud.toast_kind("boss_phase_changed", {"name": _phase_name.capitalize()})
+		var planted_seen: Array = hud.toast_texts()
+		_t.check("53 planted: the phase's name toasted again is reported" if phase == 2 else "53 planted again (phase 3)", planted_seen == [named], str(planted_seen))
+		hud.drop_toast(named)
 		player.advance(WINDOW)
 
 

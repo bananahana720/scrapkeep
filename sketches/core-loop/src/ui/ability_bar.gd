@@ -8,6 +8,7 @@ const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const DISC := preload("res://assets/ui/signs/tool_disc.svg")
 
 
@@ -15,6 +16,7 @@ const SLOT := UiTokens.TARGET
 const GAP := float(UiTokens.GAP_M)
 const KEY_GAP := float(UiTokens.GAP_XS)
 const KEY_H := 28.0
+const HOLD_H := 6.0
 const PIP := 3.0
 const PIP_GAP := float(UiTokens.GAP_XS)
 const PULSE_SECONDS := 0.18
@@ -615,7 +617,14 @@ func _draw() -> void:
 			var scale := CHIP_SCALE if is_chip(entry) else 1.0
 			var at := Vector2(rect.get_center().x, SLOT + KEY_GAP + KEY_H * 0.5)
 			# Small chips keep a key you can read.
-			_draw_cap(at, entry["key"], look, KEY_H * lerpf(scale, 1.0, 0.45), key_presence(name))
+			var key_h := KEY_H * lerpf(scale, 1.0, 0.45)
+			_draw_cap(at, entry["key"], look, key_h, key_presence(name))
+			# As under every key that is held rather than tapped: a track, filled while it is down.
+			if entry.has("hold"):
+				var wide := Keycap.size_of(entry["key"], key_h).x
+				var track := Rect2(at.x - wide * 0.5, at.y + key_h * 0.5 + 3.0, wide, HOLD_H)
+				draw_rect(track, Color(UiTokens.STEEL_FILL, key_presence(name)))
+				draw_rect(track.grow(-1.0), Color(Palette.LEDGER_CREAM, lerpf(0.35, 1.0, float(entry["hold"])) * key_presence(name)))
 		if name == _fitted:
 			_draw_fit(rect)
 	if not slots.is_empty() and _keys > 0.0:
@@ -641,7 +650,7 @@ func _draw_disc(entry: Dictionary, rect: Rect2) -> void:
 		draw_texture_rect(entry.gear_mark, face, false, Color(Color.WHITE, light * there))
 	else:
 		# The bold shape, not the painted picture: that one brings a dark ground, and dark means not ready.
-		draw_texture_rect(Icons.shape(entry.get("shape", Icons.glyph_of(entry["icon"]))), face, false, ink)
+		draw_texture_rect(AbilitySlots.sign_of(entry), face, false, ink)
 	var rim := r * 0.93
 	if state == "active":
 		draw_arc(mid, rim, 0.0, TAU, 40, Color(Palette.ARC, there), 3.5, true)

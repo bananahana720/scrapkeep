@@ -8,8 +8,10 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 # PF-52: a hostile landing's flash, crack ring and dust (TINTED_LAYERS) drew with no depth test in
 # every look, so a landing behind a ridge painted the screen flat orange. In the clear and edges
 # looks each tinted layer is now depth tested and moved DEPTH_PULL metres toward the eye; haze and
-# classic keep the old draw. The pull lives in Painter, so the live fill of an INSTANT telegraph and
-# of a boss hazard, plain Painters, get it too.
+# classic keep the old draw. The pull lives in Painter, so the live fill of an INSTANT telegraph
+# hung in the air, a plain Painter, gets it too. On the floor the fill is the ground light
+# (ground_light.gd), which lights only what the depth buffer shows, so no ridge can be painted
+# over: a floor mark and its landing hold a light and no painted fill.
 
 var _t := T.new("threat_landing_depth_test")
 
@@ -51,7 +53,11 @@ func _run() -> void:
 			continue
 		await process_frame
 		var layers: Dictionary = flash.drawn_layers()
+		var lit := flash.get_children().any(func(node: Node) -> bool: return node is MeshInstance3D and node.get("strength") != null)
+		_t.check("%s: the landing's fill is a light, not paint" % look, lit and not layers.has("fill"), str(layers.keys()))
 		for layer in Threat.TINTED_LAYERS:
+			if layer == "fill":
+				continue
 			_t.check("%s: the landing has a %s layer" % [look, layer], layers.has(layer))
 			if not layers.has(layer):
 				continue
@@ -86,7 +92,7 @@ func _run() -> void:
 		Threat.set_look(look)
 		var world := Node3D.new()
 		root.add_child(world)
-		var ring := Telegraph.ring(world, Flat.new(), Threat.Type.INSTANT, Vector3(0.0, 0.0, -30.0), 4.0)
+		var ring := Telegraph.aerial_ring(world, Flat.new(), Threat.Type.INSTANT, Vector3(0.0, 0.0, -30.0), 4.0, 3.5)
 		ring.set_progress(1.0)
 		var hazard := Hazard.new()
 		hazard.commit_annulus("pf52_test", Threat.Type.INSTANT, Vector3(0.0, 0.0, -30.0), Vector2(3.0, 6.0), 3.5, 1.0, 1.0)
@@ -94,7 +100,9 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 		_owner_fill(look, "live INSTANT telegraph", ring.painter(), cam)
-		_owner_fill(look, "boss hazard", hazard.painter(), cam)
+		var light: MeshInstance3D = hazard.light()
+		_t.check("%s: the boss hazard's fill is a light, not paint" % look,
+			light != null and light.visible and not hazard.painter().drawn_layers().has("fill"))
 		world.free()
 	Threat.set_look("haze")
 	quit(_t.verdict())

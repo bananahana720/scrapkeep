@@ -113,6 +113,8 @@ func _hit_once(what: String, before: float) -> bool:
 func _check_roll(kind: String, ball: Vector3) -> void:
 	var rig := Node3D.new()
 	game.add_child(rig)
+	# The tank bursts at the wall that stopped it, so the way out is back the way it came.
+	var way_out := Vector3.LEFT if kind == "chaser" else Vector3.RIGHT
 	for roll in [false, true]:
 		game.player.reset_to(ball, Vector3.ZERO)
 		hits.clear()
@@ -131,7 +133,7 @@ func _check_roll(kind: String, ball: Vector3) -> void:
 			continue
 		var centre: Vector3 = mark.centre
 		var at: Vector3 = game.ctx.terrain.drop_point(centre.x, centre.z, 1.0)
-		game.player.reset_to(at, Vector3.RIGHT * 14.0 if roll else Vector3.ZERO)
+		game.player.reset_to(at, way_out * 14.0 if roll else Vector3.ZERO)
 		var before: float = game.run.hp
 		await _frames(0.1)
 		t.check("%s marks the landing" % kind, mark.committed() and mark.hazard.is_hostile() == armed and mark.hazard.warn_seconds >= 1.0 and mark.global_position.is_zero_approx())

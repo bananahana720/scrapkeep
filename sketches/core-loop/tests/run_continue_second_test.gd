@@ -2,6 +2,7 @@ extends SceneTree
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const Panels := preload("res://src/build/panels.gd")
+const Progress := preload("res://src/core/progress.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A run ends, by death or by the ending, and the next one is begun, closed and continued. What comes back is the second
@@ -26,6 +27,9 @@ func _run() -> void:
 
 func _twice(ending: String) -> void:
 	var game = _c.game
+	# A pilot let out in the first run never sits in the cage again, and the parks have no neighbour for it yet. This one
+	# takes the seat, so that the second run has a cage that must be shut.
+	game.world.rescue.guests = func(_map: String) -> Dictionary: return {"kind": "weir_keeper", "who": "dam_judge"}
 	await _c.built()
 	game.run.add_cogs(1756)
 	game.run.add_part("boost_coil", "test")
@@ -34,7 +38,7 @@ func _twice(ending: String) -> void:
 	_t.check("%s: a cache waits in the first run" % ending, site != null)
 	if site != null:
 		game.world.activities.carve_near(site.global_position, 0.5)
-	for cage in game.world.rescue.waiting():
+	for cage in game.world.rescue.cages:
 		game.world.rescue.complete(cage.quest)
 	game.flow.unseal()
 	await _c.ticks(3)
@@ -65,6 +69,10 @@ func _twice(ending: String) -> void:
 			doc.now.run.run_id = second)
 	_t.check("%s: Continue goes on with the new run" % ending, await _c.again())
 	game = _c.game
+	# Continue copies into the run what the profile was ever paid, so that nothing pays twice.
+	for id in game.ctx.profile.settled_ids():
+		if not String(id).begins_with(Progress.SHIFT_RECEIPT) and not id in before.run.settled:
+			before.run.settled.append(id)
 	_t.eq("%s: it is as it was" % ending, _c.difference(before, _c.held()), "")
 	await _c.built()
 	_fresh(game, ending, "the continued run", first)
@@ -76,5 +84,10 @@ func _fresh(game, ending: String, who: String, first: String) -> void:
 	_t.eq(label + "has its own cogs", game.run.cogs, 7)
 	_t.check(label + "has no part or panel of the first", not "boost_coil" in game.run.parts and game.run.panels.is_empty(), "%s %s" % [game.run.parts, game.run.panels])
 	_t.eq(label + "has been given nothing", game.ctx.given.ids(), [])
-	_t.check(label + "finds every cage and cache shut", not game.world.rescue.waiting().is_empty() and game.world.activities.sites.all(func(s): return not s.done))
+	var open: Array = game.world.rescue.cages.filter(func(c): return c.spent).map(func(c): return "cage " + c.quest)
+	open.append_array(game.world.activities.sites.filter(func(s): return s.done).map(func(s): return "site " + s.id))
+	_t.eq(label + "finds nothing opened", open, [])
+	# A neighbour may sit in that cage now, the pilot may not.
+	var empty: Array = game.world.rescue.cages.filter(func(c): return c.guest == "").map(func(c): return c.quest)
+	_t.eq(label + "stands no cage with the pilot who was let out in the run before", empty, [])
 	_t.check(label + "has a Warden to beat", game.flow.sealed and is_instance_valid(game.flow.warden) and not game.flow.run_won and not game.flow.supper_due)

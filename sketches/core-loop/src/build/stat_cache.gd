@@ -37,7 +37,7 @@ func sync(held: Array) -> RefCounted:
 			inputs.get_or_add(category, []).append(source)
 	var counted := BuildSheet.counted_defs(held)
 	var makers := Parts.maker_counts(held)
-	var live := Synergies.active(makers)
+	var live := Synergies.active(makers, held)
 	var rows_changed := live != _sheet.synergies
 	var rows: Array = live.map(Synergies.row)
 	for category in CATEGORIES:

@@ -1,16 +1,29 @@
 extends "res://src/combat/creature_counter.gd"
 
+# It throws a magnet disc on the floor. The disc draws loose scrap and the small machines near it into a pile
+# (magnet_pile.gd), never the ball. Then the field turns round, with a warning of its own, and throws the pile
+# outwards: a ball that stands there is hurt and shoved. A ball that rolls into the pile first takes it along
+# and leaves the magnet without its disc.
+
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Pile := preload("res://src/combat/magnet_pile.gd")
 
 const PIT_RADIUS := 4.5
 const PIT_REACH := 1.4
 const LEAD := 0.7
-const CENTRE_PULL := 2.5
-const RATING_BASE := 1.6
-const RATING_PER_THREAT := 0.4
+# The pile stands about when a rolling ball gets there.
+const LEAD_ROLLING := 1.9
+const LEAD_MOST := 24.0
 const HP := 50.0
 
 const BASE_LIVE_SECONDS := 3.0
+const GATHER_S := 1.9
+const PILE_RADIUS := 2.2
+const PILE_HIGH := 3.0
+const PILE_AHEAD_S := 0.08
+const BARE_S := 2.2
+const BARE_SAG := 0.26
 const REPULSE_WARN := 0.9
 const REPULSE_RADIUS := 6.0
 const REPULSE_REACH := 2.4
@@ -26,12 +39,12 @@ const PUNT_LIFE := 1.6
 
 signal disc_punted(at: Vector3, hits: int)
 
-var rating := RATING_BASE
 var windup_pose_enabled := true
 var polarity_flips := 0
 var repulse_blasts := 0
 var disc_punts := 0
 var last_punt_hits := 0
+var piles_taken := 0
 var _stack: Node3D
 var _body: MeshInstance3D
 var _top_disc: MeshInstance3D
@@ -44,6 +57,9 @@ var _flip_center := Vector3.ZERO
 var _deployed_disc: MeshInstance3D
 var _deployed_base := Transform3D.IDENTITY
 var _slam_bus: Node
+var _pile: Pile
+var _taken := false
+var _bare := false
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -68,7 +84,6 @@ func _configure(threat: float) -> void:
 	live_seconds = BASE_LIVE_SECONDS
 	rest_seconds = 3.5
 	attack_range = 26.0
-	rating = RATING_BASE + RATING_PER_THREAT * (threat - 1.0)
 
 
 const BODY_LEAN := 0.22
@@ -89,6 +104,11 @@ static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	_crew.free()
 	_crew = null
 	_dress_painted(_material)
@@ -152,7 +172,8 @@ func _update_flash(delta: float) -> void:
 
 
 func _commit(_to_ball: Vector3) -> Node3D:
-	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
+	var motion: Vector3 = target.planar_velocity()
+	var aim: Vector3 = _ball() + (motion * LEAD_ROLLING).limit_length(LEAD_MOST) if _player().speed_tier() >= SpeedTier.CRUISE else _ball() + motion * LEAD
 	_facing(aim - global_position)
 	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PIT_RADIUS), PIT_REACH, Palette.HAZARD, true))
 
@@ -162,9 +183,17 @@ func _go_live() -> void:
 	var pit := telegraph()
 	if pit == null or not windup_pose_enabled:
 		return
-	var disc := MeshInstance3D.new()
-	disc.name = "DeployedDisc"
-	disc.mesh = _top_disc.mesh
+	var disc: MeshInstance3D
+	if machine != null:
+		disc = machine.shot()
+		if disc == null:
+			return
+		disc.name = "DeployedDisc"
+		machine.show_load(0.0)
+	else:
+		disc = MeshInstance3D.new()
+		disc.name = "DeployedDisc"
+		disc.mesh = _top_disc.mesh
 	pit.add_child(disc)
 	var at: Vector3 = pit.center
 	var x := Vector3.RIGHT * DISC_RADIUS
@@ -176,6 +205,38 @@ func _go_live() -> void:
 	disc.global_transform = Transform3D(basis, at + basis.y * CASING_HALF_HEIGHT)
 	_deployed_disc = disc
 	_deployed_base = disc.global_transform
+
+
+func _start_pile(centre: Vector3) -> void:
+	_pile = Pile.new()
+	world_root.add_child(_pile)
+	_pile.start(self, centre, terrain, _loose_scrap(), _creature_motion())
+
+
+func _loose_scrap():
+	var ctx = fleet.ctx if fleet != null else null
+	return ctx.build.scrap if ctx != null and ctx.get("build") != null else null
+
+
+# A rolling ball at the pile, or as good as there.
+func _rolled_in(player, centre: Vector3) -> bool:
+	if player.speed_tier() < SpeedTier.CRUISE:
+		return false
+	var way := centre - _real_ball()
+	if absf(way.y) > PILE_HIGH:
+		return false
+	way.y = 0.0
+	var motion: Vector3 = player.planar_velocity()
+	return way.length() <= PILE_RADIUS or (way.length() <= PILE_RADIUS + motion.length() * PILE_AHEAD_S and motion.dot(way) > 0.0)
+
+
+func _lose_pile(player) -> void:
+	piles_taken += 1
+	_taken = true
+	broken_by = "speed"
+	_pile.take_along(player.planar_velocity(), player.heft(), fleet.combat)
+	fleet.discover("heavy_roll", _real_ball())
+	FxLibrary.burst(world_root, "brass_spark", _real_ball(), 14)
 
 
 func _start_polarity_flip(pit: Node3D) -> void:
@@ -329,10 +390,18 @@ func _punt_disc() -> void:
 			puck.heading = pvel.normalized() if pvel.length() > 0.5 else Vector3.FORWARD
 		world_root.add_child(puck)
 		puck.global_position = _flip_center + Vector3.UP * 0.35
-		puck.setup_visual(_top_disc.mesh if _top_disc != null else null)
+		var puck_mesh: Mesh = null
+		if is_instance_valid(_deployed_disc):
+			puck_mesh = _deployed_disc.mesh
+		elif _top_disc != null:
+			puck_mesh = _top_disc.mesh
+		elif machine != null:
+			var shot_node: MeshInstance3D = machine.shot()
+			if shot_node != null:
+				puck_mesh = shot_node.mesh
+				shot_node.free()
+		puck.setup_visual(puck_mesh)
 		FxLibrary.burst(world_root, "brass_spark", _flip_center + Vector3.UP * 0.4, 14)
-	if fleet != null:
-		fleet.discover("heavy_roll", _real_ball())
 
 
 func _on_player_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
@@ -349,6 +418,12 @@ func _live(delta: float) -> bool:
 		return false
 	var player = _player()
 	var ball := _real_ball()
+	if _pile == null:
+		_start_pile(pit.center)
+	if player != null and _rolled_in(player, pit.center):
+		_lose_pile(player)
+		return false
+	_pile.draw_in(delta, ball)
 	if _polarity_flip:
 		if player != null and player.kit.slamming and player.state.on_floor():
 			var flat := Vector2(ball.x - _flip_center.x, ball.z - _flip_center.z).length()
@@ -363,7 +438,9 @@ func _live(delta: float) -> bool:
 			_deployed_disc.global_transform = Transform3D(flip_basis, _deployed_base.origin + Vector3.UP * (0.75 * sin(u * PI)))
 		if _flip_t >= REPULSE_WARN:
 			repulse_blasts += 1
-			if pit.contains(ball):
+			var rolls: bool = player != null and player.speed_tier() >= SpeedTier.CRUISE
+			_pile.throw_out(pit.center if rolls else ball)
+			if pit.contains(ball) and not rolls:
 				var out: Vector3 = ball - pit.center
 				out.y = 0.0
 				var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
@@ -373,19 +450,8 @@ func _live(delta: float) -> bool:
 				FxLibrary.burst(world_root, "slam_dust", pit.center, 12)
 			return false
 		return true
-	if not pit.contains(ball) or player.heft() >= rating:
-		if _holding():
-			_release("left")
-		if pit.contains(ball) and fleet != null:
-			fleet.discover("heavy_roll", ball)
-		if pit.contains(ball) and player.heft() >= rating and AttackBudget.ask_follow_up(self, REPULSE_WARN):
-			_start_polarity_flip(pit)
-		return true
-	if not _holding() and not _catch():
-		return true
-	var to_centre: Vector3 = pit.center - ball
-	to_centre.y = 0.0
-	_pull(to_centre * CENTRE_PULL)
+	if _t >= GATHER_S and AttackBudget.ask_follow_up(self, REPULSE_WARN):
+		_start_polarity_flip(pit)
 	return true
 
 
@@ -393,18 +459,24 @@ func _on_end() -> void:
 	_polarity_flip = false
 	_flip_t = 0.0
 	_deployed_disc = null
+	if machine != null:
+		machine.show_load(1.0)
 	live_seconds = BASE_LIVE_SECONDS
+	if is_instance_valid(_pile):
+		_pile.drop()
+	_pile = null
+	_bare = _taken
+	if _taken:
+		recover_left = BARE_S
+	_taken = false
 
 
 func _exit_tree() -> void:
 	if is_instance_valid(_slam_bus) and _slam_bus.slammed.is_connected(_on_player_slammed):
 		_slam_bus.slammed.disconnect(_on_player_slammed)
+	if is_instance_valid(_pile):
+		_pile.queue_free()
 	super._exit_tree()
-
-
-func _on_broken(_method: String) -> void:
-	if fleet != null:
-		fleet.discover("heavy_roll", _real_ball())
 
 
 func _pose() -> void:
@@ -416,12 +488,15 @@ func _pose() -> void:
 			t = clampf(_warn_progress(), 0.0, 1.0)
 		elif phase == Phase.LIVE and _t == 0.0:
 			t = 1.0
+	_bare = _bare and recovering()
 	var raised := t * t * (3.0 - 2.0 * t)
-	_body.rotation.x = -BODY_LEAN * raised
+	# Without its disc the cart hangs forward until it has a new one.
+	var sag := smoothstep(0.0, 0.3, minf(recover_left, BARE_S - recover_left)) if _bare else 0.0
+	_body.rotation.x = -BODY_LEAN * raised + BARE_SAG * sag
 	_top_disc.position = _top_rest + Vector3.UP * HOIST * raised
 	_top_disc.rotation.y = SPIN * t * t
 	var head := _top_disc.position.y
 	_top_link.scale = Vector3(1.0, maxf(head - LINK_FOOT, 0.0001), 1.0)
 	_top_link.position = Vector3(_top_disc.position.x, (head + LINK_FOOT) * 0.5, _top_disc.position.z)
-	_top_disc.visible = not windup_pose_enabled or phase != Phase.LIVE or is_dead() or is_queued_for_deletion()
+	_top_disc.visible = not windup_pose_enabled or (phase != Phase.LIVE and not _bare) or is_dead() or is_queued_for_deletion()
 	_top_link.visible = _top_disc.visible

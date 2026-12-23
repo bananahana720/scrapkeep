@@ -5,6 +5,7 @@ const Activities := preload("res://src/world/activities.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -357,6 +358,7 @@ var _spin_replaced := false
 var radio_hold := ""
 var radio_pinned := false
 var radio_silenced := false
+var stillness := false
 var _radio_args := []
 var _radio_respin_due := false
 var radio_finale := false
@@ -1069,7 +1071,9 @@ func _live_sfx_voices() -> int:
 
 
 func _is_telegraph(kind: String, sound: String) -> bool:
-	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind)
+	# The caisson answer must carry across the bowl. Keep the music
+	# stinger that uses the same anvil on its ordinary mix.
+	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind) or (kind == "world_fact" and sound == "fleet_anvil")
 
 
 func _focus() -> void:
@@ -2414,6 +2418,14 @@ func set_radio_silenced(on: bool) -> void:
 	_apply_volumes()
 
 
+# Holds music and room tone at nothing, whatever the radio plans, until it is let go.
+func set_stillness(on: bool) -> void:
+	if stillness == on:
+		return
+	stillness = on
+	_apply_volumes()
+
+
 func score_tune_wanted() -> String:
 	var top := TuneMoments.top(_moments, tune_available)
 	if top != "":
@@ -3577,7 +3589,8 @@ func _connect_all(events) -> void:
 			_story_until_ms = SimClock.display_msec() + STORY_HOLD_MS
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
-	events.part_gained.connect(func(_part: String, _source: String): play("part_gained"))
+	events.part_gained.connect(_on_part_gained)
+	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.blow_glanced.connect(_on_blow_glanced)
@@ -3661,6 +3674,10 @@ func wire_optional() -> void:
 			_warden_charging = false
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
+	_listen_optional(events, "caisson_roof", func(at: Vector3):
+		play_at("world_fact", at, 0.0, 1.0, "SFX", "cave_in_rumble", 2))
+	_listen_optional(events, "caisson_knock", func(at: Vector3, speed: float):
+		play_at("world_fact", at, lerpf(-9.0, 4.0, clampf(speed / 35.0, 0.0, 1.0)), 1.0, "SFX", "fleet_anvil", 2))
 	_listen_optional(events, "rail_fell", _on_rail_fell)
 	_listen_optional(events, "hung_machine_ended", _on_hung_machine_ended)
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
@@ -3752,6 +3769,7 @@ func wire_optional() -> void:
 	else:
 		_listen_optional(events, "boss_phase_changed", _on_boss_phase, true)
 	_listen_optional(events, "boss_defeated", func(): _on_boss_defeated(), true)
+	_listen_optional(events, "quiet_scene", set_stillness)
 	_listen_optional(events, "boss_attack_telegraphed", _on_boss_telegraph)
 	_listen_optional(events, "attack_cued", _on_attack_cued)
 	_listen_optional(events, "fight_phase_changed", _on_fight_phase)
@@ -4317,6 +4335,9 @@ func _on_flow_changed(state: String) -> void:
 		title_theme("A")
 		set_weather("")
 	_flow_state = state
+	if state != "boss":
+		# A silent scene ends with the fight it belongs to, however the player left it.
+		set_stillness(false)
 	if engine != null:
 		engine.landmark_hum_held = state in ["boss", "victory"]
 	if state != "title" and radio_hold == "":
@@ -6399,7 +6420,15 @@ func _on_core(_source: String, _at: Vector3, count: int) -> void:
 	engine.set_overcharge(count)
 
 
-func _on_synergy(_id: String, _category: String, first_time: bool) -> void:
+# The half that closes a hunted pair is heard once: when it locks.
+func _on_part_gained(part_id: String, _source: String) -> void:
+	if ctx.get("run") == null or not Hunts.closes(part_id, ctx.run.parts):
+		play("part_gained")
+
+
+func _on_synergy(id: String, _category: String, first_time: bool) -> void:
+	if Hunts.has(id):
+		return
 	on_beat("synergy_discovered", 0.0 if first_time else -6.0)
 
 
@@ -6679,7 +6708,7 @@ func _apply_volumes() -> void:
 			continue
 		var level := float(volumes.get(bus, volumes["SFX"]))
 		AudioServer.set_bus_volume_linear(index, level * db_to_linear(BUSES[bus] + float(mix_db.get(bus, 0.0))))
-		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music"))
+		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music") or (stillness and bus in ["Music", "Ambient"]))
 
 
 func set_muted(on: bool) -> void:

@@ -31,6 +31,8 @@ var spare_id := 0
 var warn_sound := ""
 var land_sound := ""
 var land_lead := 0.0
+# The ring of dust that rubble throws on landing. Off for whoever draws its own.
+var burst := true
 var _land_played := false
 var hazard: Hazard
 var crushed: Array = []
@@ -115,6 +117,7 @@ func _commit() -> void:
 	hazard = Hazard.new()
 	hazard.ground = ground_at
 	hazard.commit_annulus(id, Threat.Type.INSTANT, centre, Vector2(0.0, radius), REACH_M, warn_s, LIVE_S)
+	hazard.tall = true  # The slab comes down from above.
 	hazard.owner_voice = voice
 	hazard.mechanic_tag = tag
 	if _is_leaving and (not on_ball.is_valid() or not WarningGap.open(get_tree())):
@@ -154,7 +157,7 @@ func _land() -> void:
 				enemy.take_damage(enemy_damage)
 	if on_crush.is_valid() and crushed.any(func(enemy_id: int) -> bool: return enemy_id != spare_id):
 		on_crush.call(player.ball_position() if player != null and is_instance_valid(player) else centre)
-	if is_inside_tree() and not MotionPrefs.reduced_motion:
+	if burst and is_inside_tree() and not MotionPrefs.reduced_motion:
 		_spawn_impact_ring(Vector3(centre.x, ground_at(centre) + 0.14, centre.z))
 	landed.emit(crushed, hit_ball)
 
