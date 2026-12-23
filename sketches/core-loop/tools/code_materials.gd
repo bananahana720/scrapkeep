@@ -3,6 +3,9 @@ extends Node
 # The export translates only the shaders of materials it finds in resource files. This gathers
 # the materials the game builds in code while it plays, one of each kind, for a file that the
 # export does find: res://assets/generated/code_materials.tres.
+# It starts from what that file holds, so an entry stays until someone takes it out. Some entries
+# are only a shader's text: the sweep never sees a material that is changed or replaced within
+# one frame, the poster of the boot card, or the ground shaders Terrain3D writes for itself.
 
 const OUT := "res://assets/generated/code_materials.tres"
 const CodeMaterials := preload("res://src/presentation/code_materials.gd")
@@ -124,6 +127,7 @@ static func _lettering(node: GeometryInstance3D) -> Material:
 	mat.fixed_size = node.fixed_size
 	mat.alpha_antialiasing_mode = node.alpha_antialiasing_mode
 	mat.texture_filter = node.texture_filter
+	mat.texture_repeat = false
 	mat.billboard_mode = node.billboard
 	mat.billboard_keep_scale = node.billboard != BaseMaterial3D.BILLBOARD_DISABLED
 	return mat
