@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending}
+	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks}
 	if DisplayServer.get_name() == "headless" or out.is_empty() or not play.has(moment):
 		printerr("waking_moments: needs a drawn run, --out= and --moment=")
 		quit(2)
@@ -210,6 +210,30 @@ func _arrival() -> void:
 			if clock >= due[0]:
 				await _shoot("arrival-%s-%03.1f" % ["turned" if turned else "aside", due.pop_front()],
 					"not in the picture yet" if seen < 0.0 else "in the picture since %.2f s" % seen)
+
+
+# The mark of every blow on the first two floors and on the climb, the ball at rest in the middle of it.
+func _marks() -> void:
+	for floor_number: int in [1, 2]:
+		_again(floor_number)
+		await _ticks(200)
+		var f := boss.floors
+		game.player.reset_to(_on_deck(Vector3.RIGHT * 14.0), Vector3.ZERO)
+		game.ctx.camera.snap(Vector3.LEFT)
+		var shots := 0
+		var last: Node3D = null
+		for i in 1800:
+			await physics_frame
+			var blow := boss.blow()
+			if blow == null or blow == last or blow.seconds_until_live() > 0.35:
+				continue
+			last = blow
+			shots += 1
+			await _shoot("marks-floor%d-%d" % [floor_number, shots], blow.attack_id)
+			if shots == 3:
+				break
+			if floor_number == 2:
+				f.slab_due = true
 
 
 # From just below the last bolt to the end, the view turning slowly as a player's does.

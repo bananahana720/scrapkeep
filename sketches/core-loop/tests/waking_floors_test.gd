@@ -504,7 +504,7 @@ func _curl() -> void:
 	var out := func(angle: float, off: float) -> float:
 		var side := f.ramp_line.rotated(Vector3.UP, angle)
 		return f.ramp_surface(f.ramp_at(angle) + side * off) - f.ramp_height(f.ramp_at(angle) + side * off)
-	_t.check("the first planks are flat, so anybody rolls on", out.call(0.05, 6.0) == 0.0 and out.call(0.15, 6.0) == 0.0)
+	_t.check("the first planks are flat, so anybody rolls on", out.call(0.05, 6.0) == 0.0 and out.call(0.15, 6.0) < 0.02)
 	_t.check("the wall stands before a fast ball reaches the bend", out.call(0.6, 6.2) > 2.5, "%.2f" % out.call(0.6, 6.2))
 	_t.check("the middle and the inside stay flat", out.call(4.6, 0.0) == 0.0 and out.call(4.6, -6.0) == 0.0)
 	_t.check("the outside is a wall in the bend", out.call(4.6, 6.2) > 2.5, "%.2f" % out.call(4.6, 6.2))

@@ -1,3 +1,4 @@
+# smoke: timeout=600s
 extends SceneTree
 
 const Game := preload("res://src/game.gd")

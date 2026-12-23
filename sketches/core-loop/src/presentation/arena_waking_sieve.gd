@@ -2,6 +2,7 @@ extends Node3D
 
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
+const Stage := preload("res://src/boss/waking_stage.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
@@ -45,6 +46,11 @@ const SKINS := [
 ]
 const PAIRS := 12
 const DRUM_YIELDS := 3.0
+# How high the bars bow over the drum, and how much of that goes when they are pressed.
+const BOW := 1.78
+const YIELDS := 0.85
+# How much of the glow is left under a marked bite.
+const EMBERS := 0.12
 const ROW := 16
 const LOOSE := 42
 const CURLS := 8
@@ -62,6 +68,7 @@ var _tip: Node3D
 var _shell: Node3D
 var _clutch: Node3D
 var _pressed := 0.0
+var _ember := 1.0
 var _ore: Array[Node3D] = []
 var _bolts: Array[Node3D] = []
 var _teeth: Array[Node3D] = []
@@ -551,7 +558,7 @@ static func _quad(into: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, 
 
 static func _curl_at(angle: float, i: int) -> Vector3:
 	var turn := Floors.CURL_TURN * i / CURL_STEPS
-	var off := Floors.CURL_FROM + sin(turn) * Floors.CURL_RADIUS
+	var off := Floors.curl_from(angle) + sin(turn) * Floors.CURL_RADIUS
 	return _edge(angle, off / (Floors.RAMP_WIDTH * 0.5)) \
 		+ Vector3.UP * (1.0 - cos(turn)) * Floors.CURL_RADIUS * Floors.curl_share(angle)
 
@@ -623,6 +630,36 @@ func _strew_bolts() -> void:
 		_loose_at.append(Transform3D(frame, Vector3(sin(a) * r, 0.02, cos(a) * r)))
 	_place_bolts(0.0)
 	_loose.hide()
+
+
+# Whether this part of the last scene is before the player's eyes: a few of the loose bolts for
+# the knock, machine and hammer for everything else.
+func finale_seen(what: String, eye: Camera3D) -> bool:
+	if eye == null:
+		return true
+	var view := eye.global_transform
+	var half := Stage.half_of(eye)
+	if what != "knock":
+		return Stage.in_picture(view, half, _machine.face_at()) and Stage.in_picture(view, half, _machine.finale_props()[0])
+	var seen := 0
+	for bolt in loose_bolts():
+		seen += int(bolt.distance_to(view.origin) < 32.0 and Stage.in_picture(view, half, bolt))
+	return seen >= 4
+
+
+func loose_bolts() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for at in _loose_at:
+		out.append(_loose.global_transform * at.origin)
+	return out
+
+
+func take_stage(ball: Vector3, travel: Vector3, eye: Camera3D, since: float) -> void:
+	_machine.take_stage(ball, travel, eye, since)
+
+
+func set_stage(at: Vector3) -> void:
+	_machine.set_stage(at)
 
 
 func _place_bolts(up: float) -> void:
@@ -703,7 +740,7 @@ func raise_ramp(line: Vector3) -> void:
 
 # The whole last scene for one clock. The machine comes to the player's view and
 # brings the bolt along. The ramp goes, so the ball falls free of it.
-func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
+func play_finale(f: Floors, scene: Finale, since: float) -> void:
 	var t := scene.clock
 	# Retire the collision before lowering it, so neither the run-out nor its
 	# camera catches a beam.
@@ -715,7 +752,7 @@ func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
 	_guide.hide()
 	_slab.hide()
 	_bolt.hide()
-	_machine.play_finale(f, scene, gaze)
+	_machine.play_finale(f, scene, since)
 	if t >= Finale.STRIKE and _shown < Finale.STRIKE:
 		scatter(_machine.finale_at(), 0.0, true)
 	_shown = t
@@ -819,8 +856,17 @@ func _strike_row(f: Floors) -> void:
 # It lies under a deck that only looks bowed, so it goes down under the weight of the ball. Else
 # the ball would roll about inside it.
 func _press_drum(f: Floors) -> void:
-	var on := 1.0 - smoothstep(8.0, 11.5, f.ball_at.distance_to(f.hump))
+	# Before a bite the bars lie flat, so the mark on them can be read.
+	var on := 1.0 if f.bite_left > 0.0 else 1.0 - smoothstep(8.0, 11.5, f.ball_at.distance_to(f.hump))
 	_pressed = move_toward(_pressed, on, get_physics_process_delta_time() * 5.0)
+	_ember = move_toward(_ember, EMBERS if f.bite_left > 0.0 else 1.0, get_physics_process_delta_time() * 6.0)
+	_machine.bank_fire(_ember)
+
+
+# How far the bars stand above the deck there while they are pressed flat.
+func bars_over(at: Vector3, hump: Vector3) -> float:
+	var away := Vector2(at.x - hump.x, at.z - hump.z).length()
+	return BOW * (1.0 - YIELDS) * (1.0 - smoothstep(1.5, 9.5, away))
 
 
 # On the second floor the drum stands on edge behind the rail like a wheel.
@@ -870,7 +916,8 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 		if k < 3:
 			var local := f.hump.rotated(Vector3.UP, -i * Floors.ARC)
 			row.skin.set_shader_parameter("crown", Vector2(local.x, local.z))
-			row.skin.set_shader_parameter("bow", 1.78 * (1.0 - 0.85 * _pressed))
+			row.skin.set_shader_parameter("ember", _ember)
+			row.skin.set_shader_parameter("bow", BOW * (1.0 - YIELDS * _pressed))
 		if row.state != state:
 			row.state = state
 			if k == 3 and state == Floors.TORN:

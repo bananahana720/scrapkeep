@@ -131,8 +131,8 @@ func _ending_paused(blow: int) -> void:
 
 func _ending() -> void:
 	var boss = await _last_scene()
-	var nearest := INF
-	var farthest := 0.0
+	var stood := Vector3.INF
+	var strayed := 0.0
 	game.player.set_velocity_now(Vector3.RIGHT * 14.0)
 	var high := [0.0, 0.0]
 	while boss.seating() < Finale.KNOCK + 2.5 and boss.active():
@@ -140,11 +140,10 @@ func _ending() -> void:
 		ticks += 1
 		if not blows.is_empty():
 			high[blows.size() - 1] = maxf(high[blows.size() - 1], boss.bolts_up())
-		if boss.seating() > 1.0 and boss.seating() < Finale.PLACE:
-			var way: float = ((boss.finale_at() - game.player.shown_position()) * Vector3(1, 0, 1)).length()
-			nearest = minf(nearest, way)
-			farthest = maxf(farthest, way)
+		if boss.seating() > Finale.STRIKE:
+			stood = boss.finale_at() if not stood.is_finite() else stood
+			strayed = maxf(strayed, boss.finale_at().distance_to(stood))
 	var gap: float = float(blows[1][1] - blows[0][1]) / Engine.physics_ticks_per_second if blows.size() == 2 else 0.0
 	t.check("in the last scene the beat lands twice, long then short", blows.size() == 2 and absf(gap - Finale.GAP) < 0.03, "%s, %.3f s apart" % [blows, gap])
 	t.check("the bolts jump with it, once high and once low", high[0] > 1.2 and high[1] > 0.4 and high[1] < high[0] * 0.6, str(high))
-	t.check("until its work is done the machine keeps beside the ball, never on it", nearest > 8.0 and farthest < 26.0, "%.1f to %.1f m" % [nearest, farthest])
+	t.check("from the blow on the machine stays where it struck", stood.is_finite() and strayed < 0.1, "%.2f m" % strayed)

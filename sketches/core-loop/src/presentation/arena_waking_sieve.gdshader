@@ -14,6 +14,8 @@ uniform vec2 impact;
 uniform float strength;
 uniform vec2 crown = vec2(100.0);
 uniform float bow = 1.78;
+// The glow from the drum below. It dies down while a bite is marked, so the mark can be read.
+uniform float ember = 1.0;
 uniform vec2 brush = vec2(0.0);
 varying vec3 pos;
 
@@ -79,5 +81,5 @@ void fragment() {
 	ROUGHNESS = clamp(wear, 0.43, 0.95);
 	METALLIC = max(metal, 0.54 * line(rib, 0.29));
 	float shine = 1.0 - smoothstep(2.0, 9.0, distance(p, crown));
-	EMISSION = strength * (vec3(1.0, 0.33, 0.045) * shine * (0.32 + 0.82 * dark) + vec3(0.18,0.09,0.023) * line(abs(rim - 0.46), 0.09));
+	EMISSION = strength * (vec3(1.0, 0.33, 0.045) * ember * shine * (0.32 + 0.82 * dark) + vec3(0.18,0.09,0.023) * line(abs(rim - 0.46), 0.09));
 }

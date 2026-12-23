@@ -12,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 # Every contact of the Waking on the real rigid ball: the drum, the slab and the broom hurt
 # and shove, but never slow the ball, turn it back or touch the aim; the bolt and the ramp keep the roll; the ramp's foot never
 # holds a ball; a jump does not void the climb; the rescue does not throw the ball out again.
-# --plant-stop=<bite|fall|broom|crack|land|under|ramp|bolt> stops the ball at that contact and must
+# --plant-stop=<bite|fall|broom|crack|land|under|slant|ramp|bolt> stops the ball at that contact and must
 # turn this suite red.
 #
 # Evidence limit: contacts are staged (ball and tool set where they meet). No human play.
@@ -46,6 +46,7 @@ func _run() -> void:
 	await _climb()
 	await _jump()
 	await _foot()
+	await _slant()
 	await _rescue()
 	game.free()
 	quit(t.verdict())
@@ -350,6 +351,27 @@ func _foot() -> void:
 					break
 			t.check("the foot turns a ball aside at %.0f m/s, %+.0f m off the middle" % [speed, off],
 				free and least > (speed * 0.3 if speed > 10.0 else 1.0), "free %s, slowest %.2f, at %s" % [free, least, _rel()])
+
+
+# Onto the climb at a slant with a boost: the outer wall leads the ball round. It neither goes
+# over nor stops, though it slows for a moment while it swings up the wall.
+func _slant() -> void:
+	for speed: float in [16.0, 26.0, 36.0]:
+		for slant: float in [20.0, 45.0]:
+			await _fresh(4, 0.3)
+			var on := ((f.ramp_at(0.02) - f.ramp_at(0.0)) * Vector3(1, 0, 1)).normalized()
+			var way := on.rotated(Vector3.UP, 0.0) * cos(deg_to_rad(slant)) + f.ramp_line * sin(deg_to_rad(slant))
+			ball.reset_to(_deck(f.ramp_line * (Floors.ENTRY + 4.0) - way * 4.0), way * speed)
+			var over := false
+			var least := INF
+			for tick in roundi(1.2 * Engine.physics_ticks_per_second):
+				await physics_frame
+				var here := _rel()
+				if tick == 20:
+					_stop("slant")
+				least = minf(least, ball.state.velocity.length())
+				over = over or f.ramp_angle(here) < 3.0 and Vector2(here.x, here.z).length() > f.radius_at(f.ramp_angle(here)) + 10.5
+			t.check("the outer wall leads a ball round at %.0f m/s, %.0f degrees aslant" % [speed, slant], not over and least > speed * 0.2, "over %s, slowest %.1f" % [over, least])
 
 
 func _rescue() -> void:

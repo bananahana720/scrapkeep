@@ -43,6 +43,9 @@ var _slam := Vector3.INF
 var _last_broom := -INF
 var _last_chip := -INF
 var _finale := Finale.new()
+var _finale_since := 0.0
+# Where the last scene plays, from the middle of the hall. Not given, it picks its own place.
+var stage_at := Vector3.INF
 var _quiet := false
 var _promised := false
 var _blow: Node3D
@@ -159,6 +162,7 @@ func exit_arena() -> void:
 	_from_bank = false
 	_passed.clear()
 	_finale = Finale.new()
+	_finale_since = 0.0
 	_promised = false
 	_falling = false
 	_slam = Vector3.INF
@@ -188,7 +192,7 @@ func _physics_process(delta: float) -> void:
 		return
 	# The Warden's look arrives a little after the Warden.
 	BossModel.hide_warden_body(warden)
-	if phase == 1 and floors.met_at < 0.0 and in_picture():
+	if phase == 1 and floors.met_at < 0.0 and (floors.glimpsed or in_picture()):
 		floors.meet()
 	var cue := floors.tick(delta, flat, ctx.player.planar_velocity())
 	_step_strips(delta)
@@ -272,9 +276,24 @@ func in_picture() -> bool:
 	return is_instance_valid(eye) and is_instance_valid(_sieve) and eye.is_position_in_frustum(_sieve.face_at())
 
 
-# Where the machine is, for the arrow at the edge of the picture. Nothing in the last scene.
+# Where the machine is, for the arrow at the edge of the picture. In the last scene only while
+# it waits for the player's eyes with its hammer raised.
 func whereabouts() -> Vector3:
-	return _sieve.face_at() if active() and not _finale.running() and is_instance_valid(_sieve) else Vector3.INF
+	return _sieve.face_at() if active() and (not _finale.running() or waits_for_eyes()) and is_instance_valid(_sieve) else Vector3.INF
+
+
+# Its hammer is raised and it is not in the picture yet.
+func waits_for_eyes() -> bool:
+	return _finale.waiting == "strike"
+
+
+# Where the loose bolts lie that jump at the end.
+func loose_bolts() -> Array[Vector3]:
+	return _sieve.loose_bolts()
+
+
+func machine_at() -> Vector3:
+	return _sieve.face_at()
 
 
 func _struck(at: Vector3) -> void:
@@ -387,6 +406,8 @@ func _commit_blow(bite: bool) -> void:
 	var mark := Hazard.new()
 	mark.warn_floor = FAIR_WARN
 	mark.ground = Callable(self, "ground_height_at")
+	if phase < 3:
+		mark.drawn_on = _on_bars.bind(floors.hump)
 	var at := _deck() + _blow_point(bite)
 	if bite and phase == 2:
 		mark.commit_lane("waking_bite", Hazard.Threat.Type.INSTANT, at, floors.lane_dir, 0.0, floors.lane_length,
@@ -397,6 +418,11 @@ func _commit_blow(bite: bool) -> void:
 	ctx.root.add_child(mark)
 	_blow = mark
 	_blow_spent = false
+
+
+# The bars of the first two floors bow over the drum. What is painted on them lies on top.
+func _on_bars(point: Vector3, hump: Vector3) -> float:
+	return ground_height_at(point) + _sieve.bars_over(point - _center, hump) + 0.1
 
 
 # As long as the mark is lit it hits, also whoever rolls into it a moment late. Once.
@@ -547,9 +573,19 @@ func seat_bolt() -> void:
 
 # The ball met the last bolt. From here on nothing can hurt and nothing holds the ball.
 func _play_finale(delta: float, ball: Vector3) -> void:
-	var beats := _finale.tick(delta)
+	var eye: Camera3D = ctx.camera.get("cam") if ctx.camera != null else null
+	var gate := _finale.needs(delta)
+	var seen: bool = gate == "" or _sieve.finale_seen(gate, eye)
+	var beats := _finale.tick(delta, seen)
+	_finale_since += delta
 	floors.follow(Vector3(ball.x - _center.x, 0.0, ball.z - _center.z))
-	_sieve.play_finale(floors, _finale, _gaze())
+	if waits_for_eyes():
+		_wind_tighter(delta)
+	if stage_at.is_finite():
+		_sieve.set_stage(stage_at)
+	elif _finale_since <= delta * 1.5 or gate == "strike" and not seen:
+		_sieve.take_stage(ball - _center, ctx.player.planar_velocity(), eye, _finale_since)
+	_sieve.play_finale(floors, _finale, _finale_since)
 	var at: Vector3 = _sieve.finale_at()
 	# It asks until a beat is its own. Another one may still be falling, or a pause cut it off.
 	if _finale.waits() and not _promised:
@@ -577,6 +613,15 @@ func _play_finale(delta: float, ball: Vector3) -> void:
 				warden.queue_free()
 				_on_warden_died(ball, 0)
 				return
+
+
+# It takes aim until the player looks. Whoever does not hears from where, tighter and tighter.
+func _wind_tighter(delta: float) -> void:
+	_breath += delta
+	var share := _finale.waited / Finale.HELD
+	if _breath >= lerpf(0.42, 0.16, share):
+		_breath = 0.0
+		_sound("seal_ratchet", _sieve.face_at(), 1.0 + 0.5 * share, 1.0 if in_picture() else 6.0)
 
 
 # The knock from below, one long blow and one short. The two sounds stand in until
@@ -703,7 +748,7 @@ func _top() -> float:
 func ground_height_at(point: Vector3) -> float:
 	if not is_instance_valid(pad):
 		return super(point)
-	if phase == 4 and floors != null:
+	if phase == 4 and floors != null and not _finale.running():
 		return _top() + maxf(floors.ramp_surface(point - _center), _bank_rise_at(point))
 	return _top() + _bank_rise_at(point)
 

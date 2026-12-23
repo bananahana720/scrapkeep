@@ -41,6 +41,8 @@ var fine_lines := false
 var hatched := false
 # Where its warning sounds from. Not given, that is its centre.
 var heard_at := Vector3.INF
+# What the mark is painted on where that is not the ground it is measured from, such as raised bars.
+var drawn_on := Callable()
 var warning_only := false
 var owner_voice := ""
 var mechanic_tag := ""
@@ -121,7 +123,7 @@ func _ready() -> void:
 		push_error("hazard %s: a WAVE hazard is a sector sweep" % attack_id)
 		return
 	_painter = Threat.Painter.new()
-	_painter.ground = ground_at
+	_painter.ground = drawn_on if drawn_on.is_valid() else ground_at
 	if ground_many.is_valid():
 		_painter.ground_many = _ground_many_cached
 	_painter.floor_y = centre.y

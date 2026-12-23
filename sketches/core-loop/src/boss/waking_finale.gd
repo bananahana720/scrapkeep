@@ -18,10 +18,19 @@ const GAP := 0.698
 # The bolts lie still again before anybody says a word.
 const REST := 1.2
 const LINE_TIME := 2.6
+# The blow, the hop and the line are for the eyes. Each waits until it is in the picture,
+# but never longer than this: whoever looks away on purpose is not kept.
+const HELD := 4.0
+const HELD_IN_ALL := 8.0
 const LONG_BEAT := 0.6
 const SHORT_BEAT := 0.3
 
 var clock := 0.0
+# The beat it waits with right now, and for how long already.
+var waiting := ""
+var waited := 0.0
+var _held := {}
+var _held_in_all := 0.0
 var _long_at := INF
 var _short_at := INF
 var _done_at := INF
@@ -31,8 +40,25 @@ func running() -> bool:
 	return clock > 0.0
 
 
+# What must be in the picture before the clock goes on past now: "strike", "pick", "knock", "speak" or "".
+func needs(delta: float) -> String:
+	for gate: Array in [["strike", STRIKE - 0.12], ["pick", PICK], ["knock", KNOCK], ["speak", _done_at + REST]]:
+		if clock < gate[1] and gate[1] <= clock + delta:
+			return gate[0]
+	return ""
+
+
 # Each beat once, in order, whatever the clock rate.
-func tick(delta: float) -> Array[String]:
+func tick(delta: float, in_picture := true) -> Array[String]:
+	var gate := needs(delta)
+	if gate != "" and not in_picture and _held.get(gate, 0.0) < HELD and _held_in_all < HELD_IN_ALL:
+		_held[gate] = _held.get(gate, 0.0) + delta
+		_held_in_all += delta
+		waiting = gate
+		waited = _held[gate]
+		return []
+	waiting = ""
+	waited = 0.0
 	var from := clock
 	clock += delta
 	if not is_finite(_done_at) and clock > (_long_at if is_finite(_long_at) else KNOCK) + PATIENCE:

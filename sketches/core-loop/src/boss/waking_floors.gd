@@ -87,10 +87,14 @@ const RIDE_HEADROOM := 9.0
 const FOOT_ARC := 1.2
 const PROW_ARC := 0.7
 const PATCH_SECONDS := 12.0
-# Right after the first planks the outer side curls up into a wall and a little over.
-# A slow ball never meets it. A fast one lies in it and is carried round the bend.
-const CURL_IN := 0.15
-const CURL_FULL := 0.5
+# The outer side curls up into a wall and a little over. A slow ball never meets it.
+# A fast one lies in it and is carried round the bend. At the foot it already has its full
+# height but stands outside of the way in, and closes on it over the first planks: whoever comes
+# in at a slant is led round and not let over.
+const CURL_IN := 0.0
+const CURL_FULL := 0.1
+const CURL_WIDE := 6.5
+const CURL_CLOSED := 0.55
 const CURL_FROM := 2.2
 const CURL_RADIUS := 4.2
 const CURL_TURN := 2.2
@@ -126,6 +130,7 @@ var landed := -INF
 # Where it came up, and since when the player has had it in the picture.
 var seat := Vector3.INF
 var met_at := -1.0
+var glimpsed := false
 var at_work := true
 var age := 0.0
 var ball_at := Vector3.ZERO
@@ -517,6 +522,7 @@ func arrive(ball: Vector3, travel: Vector3, gaze: Vector3) -> void:
 	hump = seat.normalized() * 22.0
 	next_attack = FIRST_LATEST
 	met_at = -1.0
+	glimpsed = false
 	at_work = false
 
 
@@ -530,8 +536,10 @@ func risen() -> float:
 
 
 # The player has it in the picture. Its first bite follows a while after that, never at once.
+# Whoever saw it come up has met it, though a fast ball may have rolled past before it stood.
 func meet() -> void:
-	if met_at < 0.0 and age >= RISE_SECONDS:
+	glimpsed = glimpsed or risen() > 0.5
+	if met_at < 0.0 and glimpsed and age >= RISE_SECONDS:
 		met_at = age
 		next_attack = minf(FIRST_LATEST, age + FIRST_AFTER)
 
@@ -680,12 +688,17 @@ func ramp_surface(p: Vector3) -> float:
 	if h <= 0.0:
 		return 0.0
 	var a := ramp_angle(p)
-	var x := clampf(Vector2(p.x, p.z).length() - radius_at(a) - CURL_FROM, 0.0, CURL_RADIUS * 0.985)
+	var x := clampf(Vector2(p.x, p.z).length() - radius_at(a) - curl_from(a), 0.0, CURL_RADIUS * 0.985)
 	return h + (CURL_RADIUS - sqrt(CURL_RADIUS * CURL_RADIUS - x * x)) * curl_share(a)
 
 
 static func curl_share(angle: float) -> float:
 	return smoothstep(CURL_IN, CURL_FULL, angle)
+
+
+# How far outside of the middle of the planks the wall begins to rise.
+static func curl_from(angle: float) -> float:
+	return lerpf(CURL_WIDE, CURL_FROM, smoothstep(0.0, CURL_CLOSED, angle))
 
 
 # The press slides across the last plank so even a rider on the outer
