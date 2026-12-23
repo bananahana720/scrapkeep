@@ -74,6 +74,8 @@ const WATER_SURFACES := {
 const HIDDEN_DRAPE_MESHES := {
 	"dam_the_eye": ["dam_the_eye", "dam_the_eye_detail1", "dam_the_eye_detail2"],
 }
+# Detail shells that keep their authored vertex colours (e.g. timber ties and concrete rail bed on a sandstone ridge).
+const KEEP_DETAIL_PAINT := ["dam_incline_spine_detail1"]
 # The general enamel slot covers everything from canyon fins to ceramic flumes.
 const EXPOSED_FACES := {
 	"dam_domes_fin_east": SANDSTONE,
@@ -87,6 +89,7 @@ const EXPOSED_FACES := {
 	"dam_eye_fin_far": SANDSTONE,
 	"dam_eye_fin_west": SANDSTONE,
 	"dam_eye_mouth": SANDSTONE,
+	"dam_incline_spine": SANDSTONE,
 	"dam_eye_fall_spire_east": SANDSTONE,
 	"dam_eye_fall_spire_west": SANDSTONE,
 	"dam_the_eye": SANDSTONE,
@@ -185,6 +188,7 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true, "bank": true},
 		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
+		{"path": "res://assets/models/park/dam_incline_ledges.glb", "range_m": 420.0, "shadow": false},
 	],
 	"landmark_penstock_tower": [
 		{"path": "res://assets/models/park/spillway_penstock.glb", "range_m": 568.0, "shadow": true},
@@ -736,6 +740,10 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			continue
 		if String(view.name) in hidden_meshes:
 			view.visible = false
+			continue
+		if String(view.name) in KEEP_DETAIL_PAINT:
+			# Match the parent drape's skin_lift so ties, rails and concrete edge stay above the rock skin.
+			view.position.y += 0.075
 			continue
 		var view_lower := String(view.name).to_lower()
 		for i in view.mesh.get_surface_count():

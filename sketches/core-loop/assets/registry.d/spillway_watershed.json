@@ -264,6 +264,18 @@
    }
   },
   {
+   "id": "dam_incline_ledges",
+   "path": "res://assets/models/park/dam_incline_ledges.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "dam_incline_spine sandstone outline relief",
+    "recipe": "tools/blender/park/dam_incline_ledges.py: eight stepped sandstone ledges and fourteen fallen blocks along both flanks of dam_incline_spine, clear of the rail bed."
+   }
+  },
+  {
    "id": "spillway_skylight.png",
    "path": "res://assets/park/spillway_skylight.png",
    "class": "texture",
