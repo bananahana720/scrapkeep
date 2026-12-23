@@ -8,6 +8,8 @@ const Winch := preload("res://src/combat/island_winch.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 
 const JERK_M := 13.0
+# The rope without a winch is drawn down to here: under the lowest cloud, and inside the rock of the deck before the gap.
+const UNDER_THE_CLOUD_Y := -70.0
 # What flies where a blow meets the ground, and where a rope is cut: how many pieces, how large a patch, how fast, and their surface.
 const DEBRIS := {
 	"pluck": {"bits": 34, "puffs": 52, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(1.2, 0.1, 22), "skin": "w1_mooring_rope"},
@@ -80,7 +82,7 @@ func build(terrain, feet: Array, tops: Array) -> void:
 		var cords := Rope.new()
 		cords.name = "Cords"
 		rope.add_child(cords)
-		cords.build(foot, tops[i], on_deck)
+		cords.build(foot, tops[i], on_deck, UNDER_THE_CLOUD_Y)
 		_strands.append(cords)
 		_lines.append(_mesh(rope, _shape("tie"), _iron, "Tie"))
 		var winch := Winch.new()

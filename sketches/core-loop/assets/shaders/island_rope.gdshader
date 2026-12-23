@@ -8,11 +8,13 @@ uniform vec3 head;
 uniform vec3 pluck;
 // One shiver that runs along it: which way and how far it throws the rope, and how far up the rope it is.
 uniform vec4 shiver;
-// Where it parted, how far the two ends have whipped away, how far the winch has drawn in the lower one, and how the upper
-// one sways.
+// Where it parted, how far the two ends have whipped away, how far the upper one has settled, and how it sways.
 uniform float cut_m;
 uniform float open : hint_range(0.0, 1.0);
 uniform float fall : hint_range(0.0, 1.0);
+// How much of the lower end is drawn in, and how far the rope runs on below its foot, down into the cloud.
+uniform float wound : hint_range(0.0, 1.0);
+uniform float buried;
 uniform vec3 aside;
 uniform vec3 sway;
 // Over a winch the strands draw together and go down through the hole in its lid. How high over the foot the lid is, from
@@ -78,9 +80,9 @@ float kept_height(vec3 at) {
 	return mix(1.0, PRESSED, near * down * slack);
 }
 
-// So much of the lower end is on the drum. In the end all of it.
+// So much of the lower end is on the drum, or gone down into the cloud. In the end all of it.
 float reeled() {
-	return fall * (cut_m + 2.0);
+	return wound * (cut_m + 2.0 + buried);
 }
 
 // The rope as it stands between winch and mountain. Under the lid it hangs upright.
@@ -173,7 +175,7 @@ void fragment() {
 	// The ring of faces that would join the two ends.
 	if (open > 0.0 && abs(along - cut_m) < 1.05) { discard; }
 	// What the drum has wound in.
-	if (open > 0.0 && along < min(cut_m, reeled())) { discard; }
+	if (open > 0.0 && along < min(cut_m, reeled() - buried)) { discard; }
 	// Tight, the loose end opens round the ball it meets, so the ball never vanishes in it and there is rope on both sides.
 	if (whole_m > 0.0 && horde_sight_ball.w > 0.0) {
 		vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
