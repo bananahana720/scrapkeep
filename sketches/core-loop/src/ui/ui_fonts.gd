@@ -3,8 +3,9 @@ extends RefCounted
 
 # One family everywhere. Figures come from its even-width set, so a changing number stands still.
 const BOLD_PATH := "res://assets/fonts/BarlowSemiCondensed-Bold.ttf"
-# Letters and marks the family lacks.
+# Letters the family lacks, then the pips and shapes neither has.
 const SPARE_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
+const MARKS_PATH := "res://assets/fonts/NotoSansMono-Bold.ttf"
 const HANDWRITING_PATH := "res://assets/fonts/Kalam-Regular.ttf"
 const FIGURES := "figures"
 const HAND_FACES := [
@@ -45,7 +46,7 @@ static func _face(path: String) -> Font:
 
 
 static func vendored() -> bool:
-	for path in [BOLD_PATH, SPARE_PATH, HANDWRITING_PATH]:
+	for path in [BOLD_PATH, SPARE_PATH, MARKS_PATH, HANDWRITING_PATH]:
 		if _face(path) == ThemeDB.fallback_font:
 			return false
 	return true
@@ -57,7 +58,7 @@ static func _family(figures: bool) -> Font:
 		return base
 	var out := FontVariation.new()
 	out.base_font = base
-	out.fallbacks = [_face(SPARE_PATH)]
+	out.fallbacks = [_face(SPARE_PATH), _face(MARKS_PATH)]
 	if figures:
 		out.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 	return out

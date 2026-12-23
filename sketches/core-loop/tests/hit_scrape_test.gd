@@ -8,7 +8,9 @@ const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A blow that cost something shows for 0.6 s on the ball's own rim, on the side it came from, also
-# when the attacker is off the picture, and the attacker keeps its red light as long.
+# when the attacker is off the picture, and the attacker keeps its red light as long. Nothing is drawn
+# before the scrape knows where the ball is and how large.
+# PLANT --plant-early-scrape -> [nothing is drawn before the ball's place is known]
 
 var _t := T.new("hit_scrape_test")
 var _game
@@ -37,8 +39,18 @@ func _heaviest() -> void:
 	root.add_child(cam)
 	cam.look_at_from_position(Vector3(0.0, 4.0, 9.0), Vector3.ZERO)
 	_t.check("a blow from nowhere shows nothing", not scrape.strike(Vector3.ZERO, 5.0) and not scrape.shown())
+	var drawn := [0]
+	scrape.draw.connect(func() -> void: drawn[0] += 1)
 	_t.check("a blow shows", scrape.strike(Vector3.LEFT, 5.0))
+	if "--plant-early-scrape" in OS.get_cmdline_user_args():
+		scrape.visible = true
+	for i in 3:
+		await process_frame
+	_t.check("nothing is drawn before the ball's place is known", drawn[0] == 0, "drawn %d times" % drawn[0])
 	scrape.step(0.1, cam, Vector3.ZERO)
+	for i in 3:
+		await process_frame
+	_t.check("and then it is", drawn[0] > 0 and scrape.visible)
 	_t.check("a lighter one does not take its place", not scrape.strike(Vector3.RIGHT, 3.0) and scrape.toward().x < 0.0)
 	_t.check("a heavier one does", scrape.strike(Vector3.RIGHT, 9.0, true))
 	scrape.step(0.05, cam, Vector3.ZERO)
@@ -47,12 +59,34 @@ func _heaviest() -> void:
 	_t.check("it stays as long as promised", scrape.shown())
 	scrape.step(0.1, cam, Vector3.ZERO)
 	_t.check("then it is gone", not scrape.shown() and not scrape.visible)
+	_sizes(scrape, cam)
 	scrape.free()
 	cam.free()
 
 
+# From a ball that fills the picture to one that is a dot.
+func _sizes(scrape: HitScrape, cam: Camera3D) -> void:
+	# Moved many times within one frame, so it may not be smoothed between ticks.
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var torn := []
+	var seen := 0
+	for i in 120:
+		var away := 2.0 * pow(1.06, i)
+		cam.look_at_from_position(Vector3(0.0, 0.4, 0.9).normalized() * away, Vector3.ZERO)
+		scrape.strike(Vector3.LEFT, 5.0, i % 2 == 1)
+		scrape.step(0.01, cam, Vector3.ZERO)
+		if scrape.visible:
+			seen += 1
+			if Geometry2D.triangulate_polygon(scrape.shape(HitScrape.MIN_PX, scrape.span() * 0.5, HitScrape.EDGE)).is_empty():
+				torn.append(snappedf(away, 0.1))
+		scrape.step(1.0, cam, Vector3.ZERO)
+	_t.check("its edge is whole at every size it is drawn", torn.is_empty() and seen > 0, "%d sizes, torn at %s m" % [seen, torn])
+	_t.check("on a ball that is a dot it stays away", seen < 120, "%d of 120 drawn" % seen)
+	_t.check("and on every larger one it shows", seen > 40, "%d of 120 drawn" % seen)
+
+
 func _run() -> void:
-	_heaviest()
+	await _heaviest()
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"

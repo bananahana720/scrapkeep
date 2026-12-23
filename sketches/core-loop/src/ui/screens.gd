@@ -819,6 +819,8 @@ func _on_flow_changed(state: String) -> void:
 			if game.flow.supper_due:
 				# The won run ends on people, so its numbers lead on to supper and nowhere else.
 				_action("supper", "key_enter", "To supper")
+				# The ride ends on a press of the jump button, which is this page's accept button too.
+				_guard = CLICK_GUARD
 			else:
 				_action("again", "key_n", "New run")
 				_action("class", "key_c", "Choose pilot")
@@ -1567,6 +1569,11 @@ func refresh_lab_row() -> void:
 
 func overlay_open() -> bool:
 	return _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node) or _page_visible(_camp_node) or _walking or _page_visible(_jukebox_node) or _page_visible(_radio_node) or ending_open()
+
+
+# A press already on its way when the page opened must not take it: keys wait as the buttons do.
+func accepts_yet() -> bool:
+	return _guard <= 0.0
 
 
 func ending_open() -> bool:
