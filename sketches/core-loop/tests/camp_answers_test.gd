@@ -67,6 +67,7 @@ func _run() -> void:
 		await _touch(id)
 	await _crew_hops()
 	_same_at_any_rate()
+	await _leaves_in_mid_swing()
 	_game.queue_free()
 	await process_frame
 	quit(_t.verdict())
@@ -215,6 +216,60 @@ func _crew_hops() -> void:
 			_game.player.reset_to(_hub.spawn_position())
 			await _physics(int(1.6 * Engine.physics_ticks_per_second))
 			_t.check("%s sits in place again" % id, figure.position.is_equal_approx(home), "%s, %s" % [figure.position, home])
+
+
+# The walk ends while things swing, a light one is in the air and somebody is in a hop. In that same frame, without
+# another tick, all of it stands as it was built.
+func _leaves_in_mid_swing() -> void:
+	var lamps: Array = _hub.lamps.lights
+	var flames: Node3D = _hub.root.find_child("Flames", true, false)
+	_game.player.reset_to(_hub.spawn_position())
+	await _until_still()
+	await _physics(int(3.0 * Engine.physics_ticks_per_second))
+	var ids := ["fire", "generator", "lockers"]
+	var home := ids.map(_poses)
+	var solids := ids.map(_layers)
+	var shell: Node3D = _answers.shell_of("lockers")
+	var shut := shell.transform
+	var burning := flames.transform
+	var steady := lamps.map(func(light: Light3D) -> float: return light.get_meta("energy"))
+	var seats := {}
+	for id: String in Layout.AWAY:
+		seats[id] = _hub.crew_figure(id).position
+
+	for id: String in ["fire", "generator"]:
+		var way := _way_to(id)
+		await _dash(way[0], way[1], func() -> bool: return _answers.stir(id) > 0.2)
+	var at: Vector3 = _hub.HUB_ORIGIN + seats["line_splicer"] + Vector3(0.0, 0.0, 6.0)
+	at.y = _hub.land.height(at.x - _hub.HUB_ORIGIN.x, at.z - _hub.HUB_ORIGIN.z) + Tuning.RADIUS + 0.05
+	await _dash(at, Vector3.FORWARD, func() -> bool: return _hub.crew_figure("line_splicer").position.distance_to(seats["line_splicer"]) > 0.3)
+	var way := _way_to("lockers")
+	await _dash(way[0], way[1], func() -> bool: return 0 in _layers("lockers") and not shell.transform.is_equal_approx(shut))
+	_t.check("leaving: the fire or the generator is still swinging", not _same(_poses("fire") + _poses("generator"), home[0] + home[1]))
+	_t.check("leaving: the lockers are in the air and let the ball through", 0 in _layers("lockers") and not shell.transform.is_equal_approx(shut))
+	_t.check("leaving: somebody is off their seat", not _hub.crew_figure("line_splicer").position.is_equal_approx(seats["line_splicer"]))
+	_t.check("leaving: the flames are not at rest", not flames.transform.is_equal_approx(burning))
+
+	_hub.leave_walk()
+	for k in ids.size():
+		_t.check("left: %s stands as it was built" % ids[k], _same(_poses(ids[k]), home[k]))
+		_t.check("left: %s is solid" % ids[k], _layers(ids[k]) == solids[k] and not 0 in solids[k], str(_layers(ids[k])))
+	_t.check("left: the lockers are down", shell.transform.is_equal_approx(shut))
+	_t.check("left: nothing moves", _answers.still())
+	_t.check("left: the flames burn as they did", flames.transform.is_equal_approx(burning), "%s, %s" % [flames.transform, burning])
+	_t.check("left: the lamps are as bright as they are built", range(lamps.size()).all(func(i: int) -> bool:
+		return is_equal_approx((lamps[i] as Light3D).light_energy, steady[i])))
+	for id: String in seats:
+		_t.check("left: %s sits in place" % id, _hub.crew_figure(id).position.is_equal_approx(seats[id]))
+
+
+func _dash(from: Vector3, way: Vector3, there: Callable) -> void:
+	_game.player.reset_to(from, way * RAM)
+	_game.player.body().global_position = from
+	for i in int(1.5 * Engine.physics_ticks_per_second):
+		await physics_frame
+		if there.call():
+			return
 
 
 func _same_at_any_rate() -> void:
