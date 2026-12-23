@@ -32,6 +32,14 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+# A seat shows its portrait until its live cockpit, built underneath, is ready to take over.
+func _seats_filled(screens) -> bool:
+	for card in screens.class_cards():
+		if card.portrait_texture() == null or (card.preview_visible() and not card.preview.prepared()):
+			return false
+	return true
+
+
 func _run() -> void:
 	# 1. Fresh-process static closure guard on main.tscn.
 	var scene := load("res://main.tscn") as PackedScene
@@ -101,8 +109,8 @@ func _run() -> void:
 		await process_frame
 		frames += 1
 	_t.check("pilots appear before the run is wired", not game.gameplay_ready() and game.world == null)
-	_t.check("every seat has its portrait", game.screens.roster_ready() and game.screens.class_cards().all(
-		func(card): return card.preview is TextureRect and card.preview.texture != null))
+	_t.check("every seat has its portrait", game.screens.roster_ready() and _seats_filled(game.screens))
+	var seats_stayed := true
 	game.pick_pilot(0)
 	_t.check("confirm waits for the world", game.play_pending() and game.flow.state_name() == "class_select")
 	game.flow.show_title()
@@ -117,6 +125,7 @@ func _run() -> void:
 	while not game.gameplay_ready() and frames < FRAMES_MAX:
 		await process_frame
 		frames += 1
+		seats_stayed = seats_stayed and _seats_filled(game.screens)
 		var shot = game.screens.find_child("Boarding", true, false)
 		if shot != null and shot.is_visible_in_tree() and shot.get_child_count() == 1:
 			got_shot = shot.get_child(0).prepared() and shot.get_child(0).def.id == game.flow.classes[0].id
@@ -128,6 +137,7 @@ func _run() -> void:
 				looked = shot.get_child(0).looking()
 	await process_frame
 	_t.check("right stick turns the cockpit before control", looked)
+	_t.check("no seat goes empty while the park loads", seats_stayed)
 	_t.check("one live cockpit takes over the waiting shot", got_shot)
 
 	_t.check("background gameplay loader finishes within frame limit", game.gameplay_ready(), "%d frames" % frames)
