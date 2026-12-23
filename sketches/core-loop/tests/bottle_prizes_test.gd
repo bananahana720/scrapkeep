@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-give-early -> [two shots do not give it]
 # PLANT --plant-calm -> [the draught pulls harder with each prize]
+# PLANT --plant-no-draw -> [90 Hz: a shot too weak for the neck gets over it all the same]
 
 # The prizes over the bottle kilns (world/bottle_prizes.gd): held by a ring for each shot, given once, and each makes the
 # dragon's draught stronger. Then the real park: they hang over all three bottles and are seen from the way in.
@@ -14,17 +15,27 @@ const T := preload("res://tests/support/t.gd")
 const ROW := {"bottles": ["a", "b"], "rarities": ["rare"], "draught": "d", "stronger": 0.5, "hearths": ["f"]}
 const STAGE := 7
 const WAY_IN := Vector3(0, 116, -585)
+const GRAVITY := 26.0
 var t := T.new("bottle_prizes_test")
+
+
+class Tuned:
+	extends RefCounted
+
+	func f(_key: String) -> float:
+		return GRAVITY
 
 
 class Ball:
 	extends RefCounted
+	var tuning := Tuned.new()
+	var pushed := Vector3.ZERO
 	var at := Vector3(0, 0, 900)
 	var state := {"velocity": Vector3.ZERO}
 	var kit = null
 
-	func add_external_accel(_by: Vector3) -> void:
-		pass
+	func add_external_accel(by: Vector3) -> void:
+		pushed += by
 
 	func ball_position() -> Vector3:
 		return at
@@ -36,6 +47,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_rules()
+	for rate: int in [60, 90, 120]:
+		_weak_shot(rate)
 	await _park()
 	quit(t.verdict())
 
@@ -97,6 +110,36 @@ func _rules() -> void:
 	t.check("a run taken up again still has the one it was given", later.prizes[0].won and not later.prizes[1].won and is_equal_approx(HeatWorks.pull(again.rows[2]), 1.5))
 	works.free()
 	again.free()
+
+
+# Slowly into the pool at its foot, with a glow that has almost gone: by itself the steam does not reach the neck.
+func _weak_shot(rate: int) -> void:
+	var ball := Ball.new()
+	var works := HeatWorks.new()
+	works.setup(ball, [{"kind": "bottle", "id": "a", "at": [0, 13, 0], "size": [22, 26, 22], "shots": 3},
+		{"kind": "pool", "id": "p", "at": [0, 0, 0], "size": [14, 1, 14]},
+		{"kind": "draught", "id": "d", "at": [0, 0, 500], "size": [20, 20, 20], "push": 10}])
+	works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void: ball.state.velocity = velocity)
+	var prizes := BottlePrizes.new()
+	works.add_child(prizes)
+	prizes.hang(ball, works, {"bottles": ["a"], "draught": "d", "stronger": 0.5, "hearths": []}, func(_id: String) -> bool: return false, Callable())
+	var highs: Array[float] = []
+	for drawn: bool in [false, not T.plant_active("--plant-no-draw")]:
+		ball.at = Vector3(5, 1, -3)
+		ball.state.velocity = Vector3(12, 0, 0)
+		works.glow.value = 0.3
+		var high := 0.0
+		for i in 3 * rate:
+			ball.pushed = Vector3.ZERO
+			works.step(1.0 / rate)
+			if drawn:
+				prizes.step(1.0 / rate)
+			ball.state.velocity += (ball.pushed + Vector3.DOWN * GRAVITY) / rate
+			ball.at += ball.state.velocity / rate
+			high = maxf(high, ball.at.y)
+		highs.append(high)
+	t.check("%d Hz: a shot too weak for the neck gets over it all the same" % rate, highs[0] < 26.0 and highs[1] > 27.0 and highs[1] < 40.0, str(highs))
+	works.free()
 
 
 func _park() -> void:

@@ -5,10 +5,13 @@ extends "res://src/world/hung_prizes.gd"
 # `row` (great_rows.gd): "bottles" the ids, "rarities" what a prize is drawn from, "draught" the id of the one that gains,
 # "stronger" by how much of its own pull with every prize, "hearths" the fires along it, from its foot. With each prize they
 # flare up one after another, and burn higher from then on.
+# A shot too weak for the neck is drawn up to where the prize hangs, or hung, so nobody who did it right falls back in.
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
 
 const OVER_NECK_M := 6.0
+# How fast a drawn ball still rises when it is up there.
+const ARRIVES := 5.0
 const FLARE_EVERY_S := 0.28
 const FLARE_S := 1.2
 # How high the fires stay once every prize is won. A firing still goes above it.
@@ -50,6 +53,7 @@ func step(delta := 0.0) -> void:
 		_since += delta
 		_flare()
 	for p in prizes:
+		_draw_up(p)
 		if p.won:
 			continue
 		var bottle: Dictionary = p.bottle
@@ -62,6 +66,16 @@ func step(delta := 0.0) -> void:
 			_flare()
 			_pay.call(p.id, p.at)
 			won.emit(p)
+
+
+func _draw_up(p: Dictionary) -> void:
+	var rise: float = ball.state.velocity.y
+	var short: float = p.at.y - ball.ball_position().y
+	if not p.bottle.has("going") or rise <= 0.0 or short <= 0.1:
+		return
+	var lacks: float = ball.tuning.f("gravity") - (rise * rise - ARRIVES * ARRIVES) / (2.0 * short)
+	if lacks > 0.0:
+		ball.add_external_accel(Vector3.UP * lacks)
 
 
 func _many() -> int:

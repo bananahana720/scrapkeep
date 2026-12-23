@@ -129,6 +129,10 @@ func _receive() -> bool:
 		response["state"] = "stage %d %s" % [get_parent().run.stage, flow.state_name()]
 		if is_instance_valid(flow.warden):
 			response["state"] += ", Warden %s%s" % [flow.warden.global_position.round(), " open" if flow.warden.staggered() else ""]
+		var world = get_parent().world
+		var stone = world.great_ball if world != null else null
+		if is_instance_valid(stone):
+			response["state"] += ", great ball %s %.0f m/s%s" % [stone.centre().round(), stone.now.speed, " waits" if stone.waiting() else ""]
 	SafeStore.write_atomic(_reply, JSON.stringify(response))
 	var dir := inbox.path_join("in")
 	while true:
