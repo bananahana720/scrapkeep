@@ -38,6 +38,8 @@ func _run() -> void:
 	await _resting("rogue_skip", Rogue.State.WIND, Rogue.ATTACKS["haul"]["shove"])
 	await _head_on()
 	await _crossing()
+	await _one_ram(13.0)
+	await _one_ram(25.0)
 	await _swung_gate()
 	quit(_t.verdict())
 
@@ -140,6 +142,31 @@ func _head_on() -> void:
 	_t.check("head-on: the fast ball strikes the lunging body", enemy.hp < whole, "%.0f of %.0f" % [enemy.hp, whole])
 	_t.check("head-on: and keeps going its way, less the push at most", slowest >= 25.0 - Chaser.SHOVE - SLACK, "slowest %.1f along its heading" % slowest)
 	enemy.free()
+
+
+# One contact is one ram, at the speed the ball brought to it. The chaser has its own health: the
+# ball's two ways of striking a body differ by whether the next ram would beat it.
+func _one_ram(speed: float) -> void:
+	var enemy := await _stage("chaser", Chaser.State.WINDUP, 8.0)
+	if enemy == null:
+		return
+	enemy.hp = enemy.max_hp
+	await _until_running(enemy)
+	var player = _game.player
+	var rams: Array[float] = []
+	var note := func(_body, kind: String, force: float):
+		if kind == "ram":
+			rams.append(force)
+	player.struck.connect(note)
+	var toward: Vector3 = enemy.global_position - player.shown_position()
+	player.set_velocity_now(Vector3(toward.x, 0.0, toward.z).normalized() * speed)
+	for i in int(0.5 * Engine.physics_ticks_per_second):
+		await physics_frame
+	player.struck.disconnect(note)
+	_t.check("%.0f m/s into a lunge: one ram, at the speed the ball brought" % speed,
+		rams.size() == 1 and absf(rams[0] - speed) <= SLACK, "rams %s" % [rams])
+	if is_instance_valid(enemy):
+		enemy.free()
 
 
 # The ball crosses the lane so that both arrive at the same point together.
