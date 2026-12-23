@@ -38,8 +38,12 @@ class Rows extends Node3D:
 
 
 # Notes the tricks a fight reports.
-class Fleet:
+class Fleet extends "res://src/combat/fleet.gd":
 	var found := []
+
+	func _init() -> void:
+		ctx = {"events": preload("res://src/core/game_events.gd").new()}
+		add_child(ctx.events)
 
 	func discover(id: String, _at: Vector3) -> void:
 		found.append(id)
@@ -243,6 +247,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.step(dt, b + Vector3.LEFT * 14.0)
 	hand.fleet = null
 	t.check("the trick is found once, with the delivery %d" % hz, fleet.found == ["bolt_home"], str(fleet.found))
+	fleet.free()
 	t.check("the delivery tears the hand off its post", mind.phase == "knocked" and carry.seconds_left() == 0)
 	var pulled: Vector3 = hand.home + mind.mount_offset(hand, 43.0)
 	var ahead := pulled - (b + Vector3.LEFT * 14.0)
