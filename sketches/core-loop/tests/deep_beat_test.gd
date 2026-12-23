@@ -1,7 +1,7 @@
 extends SceneTree
 
 # The double beat: one call that everything listens to, on the music's grid, two blows always the
-# same distance apart, and a free second after the second. Then who asks for it.
+# same distance apart, and a free second after the second. Then who asks for it, and what hops.
 const T := preload("res://tests/support/t.gd")
 const DeepBeat := preload("res://src/core/deep_beat.gd")
 const BeatRows := preload("res://src/world/beat_rows.gd")
@@ -9,6 +9,10 @@ const BeatWatch := preload("res://src/world/beat_watch.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
+const PropKicks := preload("res://src/presentation/prop_kicks.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const BeatShake := preload("res://src/presentation/beat_shake.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
 
 var t := T.new("deep_beat_test")
 
@@ -29,10 +33,14 @@ func _run() -> void:
 	_stoplogs()
 	_tram_halt()
 	_owed()
+	_freed()
 	_one_at_a_time()
 	_leaving_the_stage()
 	await _pause()
 	await _view()
+	_hops()
+	_sounds()
+	_loudness()
 	quit(t.verdict())
 
 
@@ -147,8 +155,16 @@ class Seen:
 
 	var ids := []
 
+	var can_save := false
+
 	func is_seen(id: String) -> bool:
 		return id in ids
+
+	func mark_seen(id: String) -> bool:
+		if is_seen(id):
+			return false
+		ids.append(id)
+		return true
 
 
 class Flow:
@@ -156,12 +172,13 @@ class Flow:
 
 	var stage := true
 	var boss := false
+	var won := false
 
 	func in_stage() -> bool:
 		return stage
 
-	func in_play() -> bool:
-		return stage or boss
+	func hands_on() -> bool:
+		return stage or boss or won
 
 
 class Ball:
@@ -198,12 +215,19 @@ class Ctx:
 	var terrain := Ground.new()
 
 
+# The game answers the watch out of the profile; here the stand-in does.
+func _remembers(watch: BeatWatch, ctx: Ctx) -> void:
+	watch.seen_before = ctx.profile.is_seen
+	watch.saw = ctx.profile.mark_seen
+
+
 # The road the game takes: a stage begins, the watch steps, and the opening beat falls by itself.
 func _stage() -> void:
 	var ctx := Ctx.new()
 	var watch := BeatWatch.new()
 	root.add_child(watch)
 	watch.setup(ctx)
+	_remembers(watch, ctx)
 	watch.set_physics_process(false)
 	var heard := []
 	ctx.deep_beat.struck.connect(func(blow: int, beat: Dictionary): heard.append([blow, beat["place"]]))
@@ -229,6 +253,7 @@ func _roll_ball(map_id: String, run_seed: int, seen: Array, from: Vector3, veloc
 	var watch := BeatWatch.new()
 	root.add_child(watch)
 	watch.setup(ctx)
+	_remembers(watch, ctx)
 	watch.set_physics_process(false)
 	ctx.run.run_seed = run_seed
 	ctx.terrain.park["map"] = map_id
@@ -317,6 +342,7 @@ func _owed() -> void:
 	var watch := BeatWatch.new()
 	var ctx := Ctx.new()
 	watch.ctx = ctx
+	_remembers(watch, ctx)
 	var place: Dictionary = BeatRows.of("park_dam").filter(func(row): return row["id"] == "stoplogs")[0]
 	var here := func(run_seed: int) -> bool: return BeatWatch.roll("park_dam", run_seed, 1, watch.owed).any(func(row): return row["id"] == "stoplogs")
 	t.check("the first place comes in every run, seen or not", range(100).all(here))
@@ -345,6 +371,32 @@ func _owed() -> void:
 	ctx.flow.free()
 	ctx.events.free()
 	watch.free()
+
+
+# Something else's beat frees the place, then the ball stands beside it for more than a minute.
+func _freed() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	var before := Vector3(0, 0, -20)
+	for case: Array in [["out of view", -before, false], ["in view, after an earlier run had seen it", before, true], ["in view for the first time", before, false]]:
+		for place: Array in [["park_dam", "stoplogs"], ["park_islands", "tram_halt"]]:
+			var ctx := Ctx.new()
+			var watch := _watch(ctx)
+			var key: String = BeatWatch.SEEN_KEY + place[1]
+			if case[2]:
+				ctx.profile.ids.append(key)
+			watch.rows = BeatRows.of(place[0]).filter(func(row): return row["id"] == place[1])
+			var at: Vector2 = watch.rows[0]["at"]
+			ctx.player.at = Vector3(at.x, 0, at.y + 20.0)
+			ctx.deep_beat.let_go(place[1], case[1])
+			for i in roundi((BeatWatch.REST_S + 5.0) / tick):
+				watch._physics_process(tick)
+			t.check("%s, freed %s: no more beat for it in this stage" % [place[1], case[0]], watch.fallen.is_empty(), str(watch.fallen))
+			t.check("%s, freed %s: it is owed in the next run only if nobody saw it" % [place[1], case[0]], ctx.profile.is_seen(key) == (case[0] != "out of view"))
+			_end(ctx, watch)
+	camera.free()
 
 
 # What a listener does that books both blows ahead, as the sound does, on a clock that never stops.
@@ -411,6 +463,7 @@ func _watch(ctx: Ctx) -> BeatWatch:
 	var watch := BeatWatch.new()
 	root.add_child(watch)
 	watch.setup(ctx)
+	_remembers(watch, ctx)
 	watch.set_physics_process(false)
 	ctx.events.stage_entered.emit(1, false)
 	watch.rows = []
@@ -451,6 +504,7 @@ func _leaving_the_stage() -> void:
 			_end(ctx, watch)
 	_asked_for_outside()
 	_asked_for_at_a_boss()
+	_asked_for_after_the_win()
 	_nothing_left()
 
 
@@ -464,6 +518,34 @@ func _asked_for_outside() -> void:
 	for i in roundi(1.0 / tick):
 		watch._physics_process(tick)
 	t.check("asked for outside a stage: taken back at once", asked.off.is_empty() and asked.dropped == ["at the title"] and not ctx.deep_beat.falling())
+	_end(ctx, watch)
+
+
+# A win that is played through: the boss lies, the ball still rolls, and the beat goes on below.
+func _asked_for_after_the_win() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var ctx := Ctx.new()
+	var watch := _watch(ctx)
+	ctx.flow.stage = false
+	ctx.flow.won = true
+	ctx.events.flow_changed.emit("victory")
+	var booker := Booker.new(ctx.deep_beat)
+	watch.clock_s = 0.0
+	ctx.deep_beat.fall("hall", Vector3.ONE, 0.7)
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	t.check("asked for while the win is played through: it falls whole, with its free second", booker.off.size() == 2 and booker.dropped.is_empty()
+		and ctx.deep_beat.is_loose(), "%d blows, dropped %s" % [booker.off.size(), booker.dropped])
+	t.check("nothing falls there by itself", watch.clock_s == 0.0 and watch.fallen.is_empty())
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	ctx.deep_beat.fall("hall")
+	for i in roundi(0.4 / tick):
+		watch._physics_process(tick)
+	ctx.flow.won = false
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	t.check("once the ball is no longer the player's it ends early", booker.off.size() == 3 and booker.dropped == ["hall"], "%d blows, dropped %s" % [booker.off.size(), booker.dropped])
 	_end(ctx, watch)
 
 
@@ -575,3 +657,95 @@ func _view() -> void:
 		and not BeatWatch.in_full_view(camera, Vector3(0, 40, -110)) and not BeatWatch.in_full_view(camera, Vector3(0, -22, -30)))
 	camera.free()
 	wall.free()
+
+
+func _prop(kind: String, x: float, height := 0.5, tags := []) -> Dictionary:
+	return {"kind": kind, "pos": Vector3(x, 0, 0), "basis": Basis.IDENTITY, "scale": 1.0, "height": height, "tags": tags}
+
+
+func _hops() -> void:
+	var rows := [_prop("bush", 1.0, 0.5, ["plant"]), _prop("crane", 2.0, 4.0)]
+	for i in 20:
+		rows.append(_prop("bucket", 3.0 + i))
+	rows.append(_prop("lunch_pail", 26.0))
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = BoxMesh.new()
+	batch.instance_count = rows.size()
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = batch
+	view.set_meta("dress_members", rows)
+	var kicks := PropKicks.new()
+	kicks.index(rows, func(_inst): return true, [view])
+	var hopped := kicks.hop(Vector3.ZERO, 60.0, 12, 0.5)
+	t.check("at most the cap, small things only, the lunch pail among them", hopped.size() == 12 and Vector3(26, 0, 0) in hopped
+		and not Vector3(1, 0, 0) in hopped and not Vector3(2, 0, 0) in hopped, str(hopped))
+	var top := 0.0
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	for i in 200:
+		kicks.step(1.0 / Engine.physics_ticks_per_second, Vector3(500, 0, 0), Vector3.ZERO, 1.0, flat)
+		top = maxf(top, kicks.current_of(rows.size() - 1).origin.y)
+	t.check("it hops as high as asked", top > 0.3 and top <= 0.51, str(top))
+	t.check("and stands where it stood", kicks.live_count() == 0 and kicks.current_of(rows.size() - 1) == kicks.base_of(rows.size() - 1)
+		and kicks.base_of(rows.size() - 1).origin == Vector3(26, 0, 0))
+	view.free()
+
+
+func _sounds() -> void:
+	for world in range(1, BeatShake.WORLDS + 1):
+		for id in BeatShake.sounds(world):
+			t.check(id + " is recorded", SfxBank.file_exists(id) and SfxBank.samples(id).size() > Harmony.RATE)
+	# The two blows of the recording lie where the call says they do.
+	var buf := SfxBank.samples(BeatShake.BLOW_ID)
+	var second := _loudest_rise(buf)
+	t.check("the second blow lies GAP_S after the first", absf(second - DeepBeat.GAP_S) < 0.012, "%.3f s" % second)
+
+
+class Ear extends RefCounted:
+	var booked := []
+	var shaken := []
+
+	func book(_kind: String, sound: String, _at: int, db: float) -> void: booked.append([sound, snappedf(db, 0.1)])
+	func unbook(sound: String) -> void: booked.append([sound, "off"])
+	func play_at(_kind: String, _pos: Vector3, db: float, _pitch: float, _bus: String, _sound: String) -> void: shaken.append(snappedf(db, 0.1))
+	func dip(_amount: float, _hold_s: float) -> void: pass
+	func warm(_sounds: Array[String]) -> void: pass
+
+
+class Screen extends Ctx:
+	var camera = null
+
+
+func _loudness() -> void:
+	var ctx := Screen.new()
+	var watch := _watch(ctx)
+	var ear := Ear.new()
+	var shake := BeatShake.new()
+	shake.setup(ctx, ear, null, func(): return null)
+	ctx.deep_beat.fall("hall", Vector3.ONE, 0.7)
+	_times(ctx.deep_beat, 90)
+	t.check("a weaker beat sounds weaker, and so does what it shakes", ear.booked == [["deep_beat", -3.1]] and ear.shaken == [-3.1, -3.1], "%s %s" % [ear.booked, ear.shaken])
+	ctx.deep_beat.drop()
+	t.check("a beat that has struck twice rings out", ear.booked.size() == 1, str(ear.booked))
+	ctx.deep_beat.fall("hall")
+	ctx.deep_beat.drop()
+	t.check("one that ends early is silenced", ear.booked.slice(1) == [["deep_beat", 0.0], ["deep_beat", "off"]], str(ear.booked))
+	shake.free()
+	_end(ctx, watch)
+
+
+# Where the level jumps most, in seconds, leaving out the start itself.
+func _loudest_rise(buf: PackedFloat32Array) -> float:
+	var block := Harmony.RATE / 200
+	var was := 0.0
+	var best := 0.0
+	var at := 0.0
+	for i in range(int(0.3 * Harmony.RATE), buf.size() - block, block):
+		var sum := 0.0
+		for k in block:
+			sum += absf(buf[i + k])
+		if sum - was > best and was > 0.0:
+			best = sum - was
+			at = float(i) / Harmony.RATE
+		was = sum
+	return at

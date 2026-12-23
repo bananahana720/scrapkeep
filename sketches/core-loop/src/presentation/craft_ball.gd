@@ -19,17 +19,21 @@ const LOOK := "forged"
 const NODE_NAME := "CraftBall"
 const KITS := {
 	"pylon_engineer": "sable",
+	"runner_gunner": "rivet",
 	"remembered_cannon": "cannon",
 }
 # Values for character_eye.gdshader, by the same short name. What a row leaves out stays as the shader has it.
 const EYES := {
 	"sable": {"iris_pale": Color(1.0, 0.64, 0.14), "iris_deep": Color(0.50, 0.21, 0.04), "pupil_size": Vector2(0.35, 0.41), "iris_size": 0.76, "gaze": Vector2(0.0, 0.07)},
+	"rivet": {"iris_pale": Color(0.98, 0.62, 0.16), "iris_deep": Color(0.42, 0.19, 0.05), "pupil_size": Vector2(0.27, 0.30), "iris_size": 0.60, "gaze": Vector2(0.0, -0.02)},
 	"cannon": {"iris_pale": Color(0.74, 1.0, 0.90), "iris_deep": Color(0.03, 0.34, 0.33), "eye_white": Color(0.05, 0.09, 0.10), "iris_size": 0.70, "pupil_size": Vector2(0.27, 0.27), "painted": 1.0, "glint": Vector3(-0.15, 0.20, 0.13)},
 }
-# The far wall behind a pale pilot, by the same short name: colours for actor_ball_cutaway.gdshader, and how much of the
-# rolling paint still crosses it at speed (roll_glass.gdshader). The rim keeps all its colours. No row, no change.
+# The far wall behind every pilot, in the colours of actor_ball_cutaway.gdshader: dark, cool and quiet, so that the pilot's
+# outline is the strongest thing in the ball. No rolling paint crosses it at any speed; the rim keeps all its colours.
+const WALL := {"lining": Color(0.095, 0.180, 0.200), "lining_frame": Color(0.170, 0.290, 0.310), "wall_mark": Color(0.205, 0.335, 0.350)}
+# What a pilot wants otherwise, by the same short name.
 const WALLS := {
-	"cannon": {"lining": Color(0.055, 0.095, 0.17), "lining_frame": Color(0.17, 0.27, 0.36), "far_paint": 0.0},
+	"cannon": {"lining": Color(0.055, 0.095, 0.17), "lining_frame": Color(0.17, 0.27, 0.36), "wall_mark": Color(0.20, 0.31, 0.44)},
 }
 const BALL := "res://assets/models/ball_%s.glb"
 const PILOT := "res://assets/models/pilot_%s_craft.glb"
@@ -55,6 +59,8 @@ const BARE := Color(0.42, 0.38, 0.33)
 const FITTED := "craft_fitted"
 const RARITY_PLATE := "Foot_"
 const RING_Y := -0.165
+# Speeds between which the crisp rolling coat fades in over the same paint on the plating.
+const COAT_SHOWS := Vector2(0.3, 2.5)
 
 # Set while the line holds something; the arm then points at it.
 var held_at := Vector3.INF
@@ -96,7 +102,7 @@ static func take_over(shell: Dictionary) -> Node3D:
 		if not _kept(view, pod):
 			_retire(view)
 	_retire(pod)
-	_paint_wall(shell.core, WALLS.get(KITS[shell.pilot], {}))
+	_paint_wall(shell.core, wall_of(KITS[shell.pilot]))
 	var ball: Node3D = pod.get_node_or_null(NODE_NAME)
 	if ball != null:
 		return ball
@@ -140,15 +146,18 @@ static func lamps() -> Dictionary:
 	return {"lamp": LAMP, "lamp_at": (LAMP_AT - drop) / SEAT_SCALE, "front": FRONT_LAMP, "front_at": (FRONT_LAMP_AT - drop) / SEAT_SCALE}
 
 
+static func wall_of(stem: String) -> Dictionary:
+	return WALL.merged(WALLS.get(stem, {}), true)
+
+
 static func _paint_wall(core: Node3D, wall: Dictionary) -> void:
-	if wall.is_empty():
-		return
 	for view: MeshInstance3D in core.find_children("*", "MeshInstance3D", true, false) + ([core] if core is MeshInstance3D else []):
 		for i in view.get_surface_override_material_count():
 			var mat := view.get_active_material(i) as ShaderMaterial
 			if mat != null and mat.shader == BallLooks.CUTAWAY_SHADER_RES:
-				mat.set_shader_parameter("lining", wall.lining)
-				mat.set_shader_parameter("lining_frame", wall.lining_frame)
+				mat.set_shader_parameter("marked", 1.0)
+				for colour in wall:
+					mat.set_shader_parameter(colour, wall[colour])
 
 
 static func _kept(view: Node, pod: Node) -> bool:
@@ -168,7 +177,7 @@ static func _retire(root: Node) -> void:
 
 func build(stem: String, core: Node3D) -> void:
 	_rolling = core
-	_wall = WALLS.get(stem, {})
+	_wall = wall_of(stem)
 	_pod = get_parent() as Node3D
 	var model := (load(BALL % stem) as PackedScene).instantiate() as Node3D
 	add_child(model)
@@ -212,7 +221,7 @@ func _process(delta: float) -> void:
 		_find_pilot()
 	basis = _pod.get_meta("bank_local", Basis.IDENTITY)
 	if is_instance_valid(_parts):
-		_parts.global_transform = global_transform
+		_parts.hold_level(global_basis)
 	_follow_ball()
 	_run_carriages(delta)
 
@@ -321,10 +330,14 @@ func _quiet_latecomers() -> void:
 		_paint_wall(_rolling, _wall)
 		for child in mount.get_children():
 			if child is RollGlass:
-				child.coat.set_shader_parameter("far_paint", _wall.get("far_paint", 1.0))
+				child.coat.set_shader_parameter("far_paint", 0.0)
+				child.coat.set_shader_parameter("marked", 1.0)
+				child.shows_between = COAT_SHOWS
 			# On the choice card the seat hangs on the same node as the rolling shell.
 			if child != _rolling and child != _pod and not child.is_ancestor_of(_pod):
 				_carry(child)
+	if is_instance_valid(_parts):
+		BallLooks.cut_clean(_parts.get_parent())
 	for view in _pod.find_children("*", "MeshInstance3D", true, false):
 		if view.layers != 0 and not _kept(view, _pod):
 			_retire(view)

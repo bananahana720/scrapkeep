@@ -5,5 +5,16 @@
     "dusk_quail",
     "puddle_toad",
     "weir_keeper"
-  ]
+  ],
+  "floats": [
+    {"id": "intake_stranded", "at": [120.5, -356], "count": [3, 4]},
+    {"id": "launcher_stranded", "at": [114, -78], "count": [2, 3]},
+    {"id": "lip_stranded", "at": [116, 150], "count": [2, 3]}
+  ],
+  "barrow": {"way": [[135.5, 112], [135.5, 178]], "wide_m": 5.5, "run_out_m": 36, "lap_m": 2.4, "lap_on_m": 20, "rest_in": [134, 100, 3.6, 116], "give_way_in": [134, 100, 9, 116]},
+  "floats_behind": [[104, -438, 64, 74], [107, -335, 42, 235], [107, -45, 42, 105]],
+  "floats_ahead": [[107, 0, 14, 60], [135, 0, 14, 60]],
+  "floats_hurdles": [[117, 33.7, 6.2, 0.6], [132.8, 33.7, 6.2, 0.6]],
+  "floats_end": [[100, 60, 56, 48], [-150, 430, 340, 260]],
+  "judges": {"at": [58, 20], "water_m": 1.5, "deck_m": 1.6, "size": 1.6, "from_m": [147, 96]}
 }

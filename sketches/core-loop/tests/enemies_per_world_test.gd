@@ -12,8 +12,11 @@ const Cards := preload("res://src/world/director_cards.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const Activities := preload("res://src/world/activities.gd")
+const ParkMachines := preload("res://src/world/park_machines.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
+const HungMachine := preload("res://src/world/hung_machine.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
+const CrownCrews := preload("res://src/world/crown_crews.gd")
 
 # Every ordinary fight belongs to its world and is small enough to read:
 # - the authored rows of all six parks name only kinds that live there, three to six of
@@ -23,6 +26,8 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 #   yards, wards, haulers, yard locks, overtime, rising threat, waking machines) is handed
 #   strangers and an oversized pack, and still sends locals, six at most, one leader.
 # A path that spawns on its own instead of asking the muster fails here by name.
+# PLANT --plant-second-shift -> [no Crown post is staffed by more than two]
+# PLANT --plant-no-opening -> [stage 6 arrivals on the ground]
 
 const STRANGERS := ["deflector", "splitter", "jolt_layer", "chaser", "burrower", "kite_drone", "linker", "lobber"]
 const DOOR_RULES := {"pocket": "enemy_camp", "ring": "ambush_altar", "relay": "hold_the_relay",
@@ -31,25 +36,30 @@ const SEEDS := 12
 const DIRECTOR_S := 240
 # The only places that may put a body down without asking the muster, and how often:
 # bosses, wardens, vaults, site rogues, pieces of another machine, and the two doors
-# the muster itself uses.
+# the muster itself uses. And the Crown's posts: two workers at a machine who defend
+# it are not a pack and have no leader, so _crown_posts() holds each home to a kind
+# that lives there and each post to two bodies.
 const RAW_SPAWNS := {
 	"res://src/boss/boss.gd": 1,
-	"res://src/boss/mind.gd": 1,
 	"res://src/boss/waking.gd": 1,
 	"res://src/combat/combat.gd": 1,
 	"res://src/combat/fleet.gd": 3,
 	"res://src/combat/pack_muster.gd": 1,
 	"res://src/combat/splitter.gd": 2,
 	"res://src/core/flow.gd": 1,
-	"res://src/dev/dev_fight.gd": 1,
+	"res://src/dev/dev_fight.gd": 2,
 	"res://src/experimental/live_world_actors.gd": 1,
 	"res://src/world/activities.gd": 2,
+	"res://src/world/crown_crews.gd": 1,
+	"res://src/world/hung_machine.gd": 1,
 	"res://src/world/world.gd": 7,
 }
 
 var _t := T.new("enemies_per_world_test")
 var _game
 var _spawned: Array = []
+var _unprepared := {}
+var _posts := 0
 
 
 func _initialize() -> void:
@@ -117,7 +127,11 @@ func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
 	_game.player.source = Intent.Scripted.new()
-	_game.events.enemy_spawned.connect(func(enemy: Node3D, kind: String) -> void: _spawned.append([enemy, kind]))
+	_game.events.enemy_spawned.connect(func(enemy: Node3D, kind: String) -> void:
+		_spawned.append([enemy, kind])
+		var row := ParkDefs.of(_game.run.stage)
+		if kind != "warden" and kind not in ParkMachines.kinds(row, ParkDefs):
+			_unprepared["%s in park %d" % [kind, row.stage]] = true)
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(999999.0)
@@ -130,6 +144,8 @@ func _run() -> void:
 		await _stage(stage)
 		_clear()
 		_game.player.set_physics_process(true)
+	_t.check("loading prepares every machine that came in the six parks", _unprepared.is_empty(), str(_unprepared.keys()))
+	_t.check("the Crown's posts were staffed and counted", _posts > 0, "%d posts" % _posts)
 	_game.free()
 	await process_frame
 	quit(_t.verdict())
@@ -146,6 +162,9 @@ func _stage(stage: int) -> void:
 	var world: int = ctx.stages.world_of(stage)
 	var acts = _game.world.activities
 	_game.world.set_physics_process(false)
+	if _game.world.crown_works != null:
+		_crown_posts(stage, world)
+		_clear()
 	_director(stage, world)
 	await _live_director(stage, world)
 	_game.run.extra["overrides"] = ["code_double_shift"]
@@ -202,6 +221,34 @@ func _stage(stage: int) -> void:
 	_game.world.set_physics_process(true)
 
 
+# A second crew object over the same posts stands for a post that staffs itself again.
+func _crown_posts(stage: int, world: int) -> void:
+	var ctx = _game.ctx
+	var homes: Array = ctx.terrain.map().park.home_rows
+	var crews := [CrownCrews.new()]
+	if T.plant_active("--plant-second-shift"):
+		crews.append(CrownCrews.new())
+	for crew in crews:
+		crew.build(_game.world, false, ctx.root)
+	_spawned.clear()
+	var start: Vector3 = ctx.player.shown_position()
+	for home: Dictionary in homes:
+		_t.check("stage %d post %s sends its own %s" % [stage, home.id, home.enemy], PackMuster.lives(home.enemy, world, stage), home.enemy)
+		var beside: Vector3 = ctx.terrain.drop_point(float(home.post.at[0]) + 30.0, float(home.post.at[1]), 2.0)
+		ctx.player.reset_to(beside)
+		for i in 3:
+			for crew in crews:
+				crew.step(0.1)
+	ctx.player.reset_to(start)
+	var hands := {}
+	for entry in _spawned:
+		var id: String = entry[0].get_meta("home_id", "")
+		hands[id] = int(hands.get(id, 0)) + 1
+	_posts += hands.size()
+	_t.check("no Crown post is staffed by more than two", hands.values().all(func(n: int) -> bool: return n <= 2), str(hands))
+	_t.eq("stage %d every post got its workers" % stage, hands.size(), homes.size())
+
+
 func _hauls(site) -> void:
 	_t.check("the hauler carries the crate", is_instance_valid(site.brute) and site.brute.is_bounty() and site.brute.has_node("BountyCrate"), "hauler %s" % site.brute)
 
@@ -218,7 +265,17 @@ func _path(stage: int, world: int, label: String, fire: Callable, may_be_empty :
 	_spawned.clear()
 
 
-func _judge(label: String, world: int, stage: int, sent: Array, may_be_empty := false) -> void:
+# What was sent, without the machines hanging over the road at this moment: they are not part of a pack.
+func _loose(sent: Array) -> Array:
+	if T.plant_active("--plant-let-go"):
+		for entry in sent:
+			if HungMachine.holds(entry[0]):
+				entry[0].unhang(Vector3.ZERO)
+	return sent.filter(func(entry: Array) -> bool: return not HungMachine.holds(entry[0]))
+
+
+func _judge(label: String, world: int, stage: int, all_sent: Array, may_be_empty := false) -> void:
+	var sent := _loose(all_sent)
 	var strangers := sent.filter(func(entry: Array) -> bool: return not PackMuster.lives(entry[1], world, stage)).map(func(entry: Array) -> String: return entry[1])
 	var leaders := sent.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]) and entry[0].get("leads_pack") == true)
 	var fits := sent.size() <= PackMuster.MAX_PACK and (leaders.size() == 1 or may_be_empty and sent.is_empty())
@@ -281,6 +338,10 @@ func _tour() -> Array:
 # Rank and kind must survive the trip from the director's arrival to the body.
 func _live_director(stage: int, world: int, doubled := false) -> void:
 	var d = _game.world.director
+	d.paused = true
+	await _opening_over()
+	_clear()
+	await physics_frame
 	d.arrivals.clear()
 	_spawned.clear()
 	var ball3: Vector3 = _game.ctx.player.shown_position()
@@ -288,18 +349,31 @@ func _live_director(stage: int, world: int, doubled := false) -> void:
 	d.request_arrivals("splitter", 4, ball, Vector2.DOWN)
 	for arrival in d.arrivals:
 		arrival["left"] = 0.0
-	d.paused = true
 	_game.world.set_physics_process(true)
 	await physics_frame
 	await physics_frame
 	_game.world.set_physics_process(false)
 	d.paused = false
+	var sent := _loose(_spawned)
 	if doubled:
-		_t.eq("stage %d Double Shift fills a pack without doubling its leader" % stage, _spawned.size(), 6)
-	_judge("stage %d arrivals on the ground" % stage, world, stage, _spawned.duplicate())
-	_t.check("stage %d leader stands bigger than its crew" % stage, _spawned.is_empty() or _bigger(_spawned), str(_spawned.map(func(entry: Array) -> float: return entry[0].body_size)))
+		_t.eq("stage %d Double Shift fills a pack without doubling its leader" % stage, sent.size(), 6)
+	_judge("stage %d arrivals on the ground" % stage, world, stage, sent)
+	_t.check("stage %d leader stands bigger than its crew" % stage, sent.is_empty() or _bigger(sent), str(sent.map(func(entry: Array) -> float: return entry[0].body_size)))
 	_clear()
 	await physics_frame
+
+
+# A park may hold its director back while it opens (the Crown for ten seconds).
+func _opening_over() -> void:
+	if T.plant_active("--plant-no-opening"):
+		return
+	_game.world.set_physics_process(true)
+	for i in 15 * Engine.physics_ticks_per_second:
+		var works = _game.world.crown_works
+		if works == null or not works.quiet():
+			break
+		await physics_frame
+	_game.world.set_physics_process(false)
 
 
 static func _bigger(sent: Array) -> bool:

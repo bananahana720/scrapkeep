@@ -13,19 +13,20 @@ const STOP_SCREENS := ["title", "class_select", "dead", "summary"]
 const STINGS := {"cold_open": "sting_cold_open", "rivet_freed": "sting_rivet_cage", "flume_warden_reveal": "sting_warden_reveal",
 	"bowl_handoff": "sting_bowl_handoff", "spillway_clear": "sting_spillway_clear"}
 const WORLD_STINGS := {"dig_cold_open": "sting_cold_open", "kest_freed": "sting_rivet_cage", "swarm_warden_reveal": "sting_warden_reveal",
+	"gate_warden_reveal": "sting_warden_reveal", "lamp_warden_reveal": "sting_warden_reveal", "crown_warden_reveal": "sting_warden_reveal",
 	"waking_handoff": "sting_bowl_handoff", "highdraft_cold_open": "sting_cold_open", "tally_freed": "sting_rivet_cage",
 	"hand_warden_reveal": "sting_warden_reveal", "crown_handoff": "sting_bowl_handoff"}
 const ROWS := ["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_handoff", "spillway_clear"]
 
 var ctx
 var player
-var _revealed := false
 var _handed_off := false
 var _brindle_beaten := false
 var _asked := {}
 var _after_fight: Array = []
 var _open_due := false
 var _clear_due := false
+var _handoff_due := false
 
 
 func setup(ctx_ref, flourish_player) -> void:
@@ -38,7 +39,6 @@ func setup(ctx_ref, flourish_player) -> void:
 	events.boss_defeated.connect(_on_boss_defeated)
 	events.stage_entered.connect(_on_stage_entered)
 	events.rescue_completed.connect(_on_rescue_completed)
-	events.warden_sighted.connect(_on_warden_sighted)
 	events.warden_engaged.connect(_on_warden_engaged)
 	events.beacon_unsealed.connect(_on_beacon_unsealed)
 	events.world_entered.connect(_on_world_entered)
@@ -51,16 +51,17 @@ func setup(ctx_ref, flourish_player) -> void:
 		if state in STOP_SCREENS:
 			_drop_clear()
 			_after_fight.clear()
+			_handoff_due = false
 			player.stop_all())
 
 
 func _on_run_started(_class_id: String) -> void:
-	_revealed = false
 	_handed_off = false
 	_brindle_beaten = false
 	_asked.clear()
 	_after_fight.clear()
 	_open_due = false
+	_handoff_due = false
 	_drop_clear()
 
 
@@ -80,6 +81,7 @@ func _in_world_one(stage: int) -> bool:
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	_after_fight.clear()
 	_open_due = false
+	_handoff_due = false
 	if retry:
 		_drop_clear()
 		player.stop_all()
@@ -108,6 +110,8 @@ func _on_rescue_completed(quest: String) -> void:
 	var anchors := {}
 	var world = ctx.root.get("world") if ctx.root != null else null
 	var rescue = world.get("rescue") if world != null else null
+	if rescue != null and rescue.has_method("guest_in") and rescue.guest_in(quest) != "":
+		return
 	if rescue != null and rescue.has_method("cage"):
 		var cage = rescue.cage(quest)
 		if cage is Node3D:
@@ -128,27 +132,13 @@ func _on_warden_engaged(_stage: int) -> void:
 		player.stop_all()
 
 
-func _on_warden_sighted(stage: int) -> void:
-	if _revealed or not _in_world_one(stage) or ctx.flow == null:
-		return
-	var warden = ctx.flow.warden
-	if not is_instance_valid(warden):
-		return
-	var variant = warden.get("variant")
-	if not variant is String or variant != "meltdown":
-		return
-	if not _pending("flume_warden_reveal"):
-		_asked["flume_warden_reveal"] = true
-		player.play("flume_warden_reveal", -1, {"warden": warden})
-
-
 func _on_beacon_unsealed(stage: int) -> void:
 	for held in _after_fight:
 		player.play(held[0], -1, held[1])
 	_after_fight.clear()
 	if not _handed_off and not _pending("bowl_handoff") and _in_world_one(stage) and _stages().is_world_last(stage) and _boss_built():
-		_asked["bowl_handoff"] = true
-		player.play("bowl_handoff")
+		_handoff_due = true
+		set_process(true)
 
 
 func _on_world_entered(world: int) -> void:
@@ -163,10 +153,14 @@ func _on_world_entered(world: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	# The Warden falls first. Then the way on is named.
+	if _handoff_due and ctx.flow.presenting_gates():
+		_handoff_due = false
+		_asked["bowl_handoff"] = true
+		player.play("bowl_handoff")
 	if _clear_due:
 		_ask_clear()
-	else:
-		set_process(false)
+	set_process(_clear_due or _handoff_due)
 
 
 func _ask_clear() -> void:
@@ -240,9 +234,7 @@ func _on_finished(id: String, _skipped: bool) -> void:
 	var cut := String(record.get("cut", ""))
 	if cut == "expired" or (cut == "stopped" and float(record.get("s", 0.0)) < SHOWN_SECONDS):
 		return
-	if id == "flume_warden_reveal":
-		_revealed = true
-	elif id == "bowl_handoff":
+	if id == "bowl_handoff":
 		_handed_off = true
 
 

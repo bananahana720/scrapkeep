@@ -7,6 +7,7 @@ const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Flora := preload("res://src/world/flora.gd")
 
 const HIDE_MARGIN := 3.0
 const OPEN_TIME := 0.42
@@ -28,6 +29,7 @@ var _rows: Node
 var _in_stage := false
 var _faces: Array[Socket] = []
 var _field: GrappleMark
+var _machine: GrappleMark
 var _aim_left := 0.0
 var _jaw: ArrayMesh
 var _lens: ArrayMesh
@@ -38,8 +40,9 @@ var _idle: StandardMaterial3D
 var _works_iron: StandardMaterial3D
 var _works_signal: StandardMaterial3D
 var _vane: ArrayMesh
-var _pending: Array[Node3D] = []
-# Post batches by instance id: a dropped stage is freed piece by piece, so one can go first.
+# Mounts, and what stands for their posts (a batch, or plants), by instance id: a dropped stage is
+# freed piece by piece, so one can go first.
+var _pending: Array[int] = []
 var _batches: Dictionary[int, AABB] = {}
 var _crowns: Dictionary[Vector3, bool] = {}
 var _signals: MultiMeshInstance3D
@@ -111,6 +114,9 @@ func _clear(_reason: String) -> void:
 	_scan_left = 0.0
 	_clock = 0.0
 	_drop_field()
+	if _machine != null:
+		_machine.free()
+		_machine = null
 
 
 func _enter_stage(stage: int, _retry: bool) -> void:
@@ -130,7 +136,7 @@ func _add_mount(mount: Node) -> void:
 		return
 	var eye: Dictionary = Harpoon.CABLE_EYES.get(mount.get_meta("park_recipe", ""), {})
 	if eye.is_empty():
-		_pending.append(mount)
+		_pending.append(mount.get_instance_id())
 		return
 	for side in [-1.0, 1.0]:
 		var face := _make_face()
@@ -164,11 +170,10 @@ func _make_face() -> Socket:
 
 
 func _remove_mount(mount: Node) -> void:
-	_pending.erase(mount)
+	_pending.erase(mount.get_instance_id())
 	if mount.has_meta("anchor_posts"):
 		for view in mount.get_children():
-			if view is MultiMeshInstance3D:
-				_batches.erase(view.get_instance_id())
+			_batches.erase(view.get_instance_id())
 		_scan_left = 0.0
 	for index in range(_faces.size() - 1, -1, -1):
 		if _faces[index].mount == mount:
@@ -200,12 +205,14 @@ func step(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fi
 			var angle := 1.48 * (1.0 - smoothstep(0.0, 1.0, face.travel)) if caught else sweep
 			vane.basis = Basis(Vector3.BACK, angle).scaled(Vector3(hand, 1.0, 1.0))
 	_step_field(delta, state, reach, seated_tip, fixed_eye)
+	_step_machine(delta, state, still)
 
 
 func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
 	if not _pending.is_empty():
-		for mount in _pending:
-			if not mount.has_meta("anchor_posts"):
+		for id in _pending:
+			var mount := instance_from_id(id) as Node3D
+			if mount == null or not mount.has_meta("anchor_posts"):
 				continue
 			for child in mount.get_children():
 				var view := child as MultiMeshInstance3D
@@ -213,6 +220,14 @@ func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
 					# With no screen the renderer keeps neither a batch's box nor its places: every post reads as the first.
 					var box := view.get_aabb() if view.get_aabb().has_volume() else view.multimesh.mesh.get_aabb()
 					_batches[view.get_instance_id()] = (view.global_transform * box).grow(SIGNAL_HIDE)
+				elif child is Flora:
+					var tops: PackedVector3Array = child.crowns()
+					if tops.is_empty():
+						continue
+					var box := AABB(tops[0], Vector3.ZERO)
+					for top in tops:
+						box = box.expand(top)
+					_batches[child.get_instance_id()] = box.grow(SIGNAL_HIDE)
 		_pending.clear()
 		_scan_left = 0.0
 	_scan_left -= delta
@@ -234,18 +249,13 @@ func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
 func _scan_crowns(ball: Vector3) -> void:
 	var found: Dictionary[Vector3, bool] = {}
 	for id: int in _batches.keys():
-		var view := instance_from_id(id) as MultiMeshInstance3D
+		var view := instance_from_id(id) as Node3D
 		if view == null:
 			_batches.erase(id)
 			continue
 		if not _batches[id].has_point(ball) or not view.is_visible_in_tree():
 			continue
-		var posts := view.multimesh
-		var bounds := posts.mesh.get_aabb()
-		var peak := bounds.get_center() + Vector3.UP * bounds.size.y * 0.5
-		var placement := view.global_transform
-		for index in posts.instance_count:
-			var top := placement * (posts.get_instance_transform(index) * peak)
+		for top in _tops(view):
 			if ball.distance_squared_to(top) <= (SIGNAL_HIDE if _crowns.has(top) else SIGNAL_SHOW) ** 2:
 				found[top] = true
 	_crowns = found
@@ -269,6 +279,21 @@ func _scan_crowns(ball: Vector3) -> void:
 	batch.visible_instance_count = found.size()
 
 
+# The top of each post a batch or a planting still stands for, in world space.
+func _tops(view: Node3D) -> PackedVector3Array:
+	if view is Flora:
+		return view.crowns()
+	var batch := view as MultiMeshInstance3D
+	var posts := batch.multimesh
+	var bounds := posts.mesh.get_aabb()
+	var peak := bounds.get_center() + Vector3.UP * bounds.size.y * 0.5
+	var placement := batch.global_transform
+	var tops := PackedVector3Array()
+	for index in posts.instance_count:
+		tops.append(placement * (posts.get_instance_transform(index) * peak))
+	return tops
+
+
 func _step_jaws(face: Socket, delta: float, active: bool, caught: bool, opening: float) -> void:
 	if active != face.ready_to_catch:
 		face.ready_to_catch = active
@@ -287,7 +312,38 @@ func _step_jaws(face: Socket, delta: float, active: bool, caught: bool, opening:
 
 # Whether the forged ring is closed on the anchor, so nothing else needs to say so.
 func holding() -> bool:
-	return _field != null and _field.holding()
+	return _field != null and _field.holding() or _machine != null and _machine.holding()
+
+
+# One ring on one machine: the one on the rope, else the one the hook would take, else the one it
+# would take if the rope were longer. The hook chooses; the ring only shows its choice.
+func _step_machine(delta: float, state: Dictionary, still: bool) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var ball: Vector3 = state.shown_position
+	var held: bool = state.hooked and state.on_body and is_instance_valid(state.anchor_body) and not Augments.anchor_line(state.anchor_body)
+	var body: Node3D = state.anchor_body if held else null
+	var far := false
+	if body == null and not state.hooked:
+		if int(state.aim.get("state", Augments.AIM_NONE)) == Augments.AIM_BODY and is_instance_valid(state.aim.get("body")):
+			body = state.aim.body
+		else:
+			var out = state.aim.get("beyond", {}).get("body")
+			far = is_instance_valid(out)
+			body = out if far else null
+	if body == null and (_machine == null or not _machine.visible):
+		return
+	if _machine == null:
+		_machine = GrappleMark.new()
+		_machine.name = "MachineRing"
+		add_child(_machine)
+		_machine.on_machine()
+	if body != null:
+		var at := body.get_global_transform_interpolated().origin
+		_machine.far = far
+		_machine.seat(at, at.direction_to(cam.global_position))
+	_machine.step(delta, body != null, held, ball, still)
 
 
 func _drop_field() -> void:
@@ -307,17 +363,23 @@ func _step_field(delta: float, state: Dictionary, reach: float, seated_tip: Vect
 	if fixed_eye or (hooked and not world) or (not hooked and aim.has("socket")):
 		_drop_field()
 		return
+	var beyond: Dictionary = {} if hooked else aim.get("beyond", {})
+	var far := not beyond.is_empty() and not beyond.has("body")
+	if far:
+		aim = beyond
+		world = true
 	var point: Vector3 = state.anchor if hooked else aim.get("point", Vector3.ZERO)
 	var normal: Vector3 = state.anchor_normal if hooked else aim.get("normal", Vector3.ZERO)
 	var ball: Vector3 = state.shown_position
 	if hooked and world and normal.is_zero_approx():
 		normal = point.direction_to(ball)
 	var margin := HIDE_MARGIN if _field != null and _field.visible and point.distance_squared_to(_field.global_position) < 4.0 else 0.0
-	if world and not normal.is_zero_approx() and (hooked or point.distance_squared_to(ball) <= (reach + margin) ** 2):
+	if world and not normal.is_zero_approx() and (hooked or far or point.distance_squared_to(ball) <= (reach + margin) ** 2):
 		if _field == null:
 			_field = GrappleMark.new()
 			_field.name = "FieldSocket"
 			add_child(_field)
+		_field.far = far
 		_field.seat(point, normal)
 		_aim_left = AIM_GRACE
 	elif _field == null or not _field.visible:

@@ -26,6 +26,7 @@ var landmark := Vector3.INF
 var contraptions: Array = []
 var bay_dock := {}
 var reach_m := 0.0
+var goal_stops: Array = []
 var time_of_day := ""
 var rescue_sites: Array = []
 var survival_sites: Array = []
@@ -166,6 +167,7 @@ func _fill() -> void:
 	var mark: Dictionary = park["landmark"]
 	beacon = _v2(mark["beacon"])
 	reach_m = float(mark["reach_m"])
+	goal_stops = mark.get("goal_stops", [])
 	landmark = _v3(mark["sight_top"])
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}
 	gate_slots = []
@@ -204,7 +206,7 @@ func _fill() -> void:
 
 	rescue_sites = []
 	for row in park.get("rescue_rows", []):
-		var site := {"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
+		var site := {"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"], "quiet_until": String(row.get("quiet_until", "")),
 			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()}
 		if row.has("hang"):
 			site.merge({"hang": row["hang"], "net_y": float(park.get("air", {}).get("net_y", -INF))})
@@ -218,9 +220,11 @@ func _fill() -> void:
 
 	ring_spots = []
 	for row in park.get("ring_rows", []):
-		var spot := {"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))}
-		if row.has("y"):
-			spot["y"] = float(row["y"])
+		var spot := {"id": String(row["id"]), "kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))}
+		if row.has("always"):
+			spot["always"] = String(row["always"])
+		if row.has("side"):
+			spot["side"] = float(row["side"])
 		ring_spots.append(spot)
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}
@@ -230,9 +234,10 @@ func _fill() -> void:
 	scatter = scatter.duplicate(true)
 	var keep_out := []
 	for row in park["park_rows"]:
-		if open_to_scatter(row, play_rect) != "":
-			continue
-		keep_out.append(_footprint(row))
+		if row.has("stones_off_m"):
+			keep_out.append(_footprint(row, float(row["stones_off_m"])))
+		elif open_to_scatter(row, play_rect) == "":
+			keep_out.append(_footprint(row))
 	keep_out.append(_footprint(mark))
 	scatter["keep_out"] = keep_out
 
@@ -486,8 +491,8 @@ static func footprint_contains(row: Dictionary, world_xz: Vector2, margin := 0.0
 	return true
 
 
-static func _footprint(row: Dictionary) -> Dictionary:
-	return {"id": row["id"], "at": _v2(row["at"]), "size": Vector2(float(row["size"][0]), float(row["size"][2])),
+static func _footprint(row: Dictionary, margin := 0.0) -> Dictionary:
+	return {"id": row["id"], "at": _v2(row["at"]), "size": Vector2(float(row["size"][0]), float(row["size"][2])) + Vector2.ONE * 2.0 * margin,
 		"yaw": deg_to_rad(float(row["yaw_deg"]))}
 
 

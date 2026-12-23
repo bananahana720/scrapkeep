@@ -189,7 +189,7 @@ func _pieces(spec: Dictionary) -> void:
 	var most := 0
 	var tube: WaterTube
 	for child in rig.get_children():
-		if child is WaterTube:
+		if child is WaterTube and child.spec.id == spec.id:
 			tube = child
 	await _until_planned(tube)
 	var had := 0
@@ -200,7 +200,7 @@ func _pieces(spec: Dictionary) -> void:
 		most = maxi(most, tube.get_child_count() - had)
 		had = tube.get_child_count()
 		frames += 1
-	t.eq("the park's builder makes the tube", rig.tubes.size(), 1)
+	t.eq("the park's builder makes the tube", rig.tubes.size(), 4)
 	t.check("one frame never makes more than one piece of it", had >= 6 and most == 1, "%d pieces, %d at once" % [had, most])
 	t.eq("and it is the park's row", rig.tubes[0]["spec"]["id"], spec["id"])
 	rig.finish()

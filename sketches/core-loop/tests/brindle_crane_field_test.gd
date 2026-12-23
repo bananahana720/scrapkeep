@@ -21,7 +21,6 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Ship := preload("res://src/boss/requisition.gd")
-const WardenRing := preload("res://src/presentation/warden_ring.gd")
 const T := preload("res://tests/support/t.gd")
 
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
@@ -210,10 +209,6 @@ func _physics_process(_delta: float) -> bool:
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
 	_boss = _game.boss
-	# The spawner double skips the presentation listener that binds the hull's ring.
-	var ring := WardenRing.new()
-	_boss.ship.hull.add_child(ring)
-	ring.bind(_boss.ship.hull)
 	Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 30.0)
 	var motion := MotionPrefs.reduced_motion
 	var guard := FlashGuard.on
@@ -237,8 +232,6 @@ func _check_sweeps(hz: int) -> void:
 	var struck := [false, false]
 	var passed := [false, false]
 	var ended := [false, false]
-	var ring = _boss.ship.hull.get_node("WardenRing")
-	var quiet_ring := true
 	var aligned := true
 	var timed := true
 	var peak_error := 0.0
@@ -255,7 +248,7 @@ func _check_sweeps(hz: int) -> void:
 	var spill_limited := true
 	var early := T.plant_active("--plant-early-hoist") and hz == 60
 	var overrun := T.plant_active("--plant-long-glow") and hz == 60
-	var rim_vertices := [0, 0]
+	var waiting := [false, false]
 	var revealed := [false, false]
 	var spread := 0.0
 	var clear_tags := true
@@ -304,18 +297,18 @@ func _check_sweeps(hz: int) -> void:
 						idle = 9.65
 					if maxf(idle, active_y) < Ship.DECK - 0.4:
 						hanging += 1.0 / hz
-					rim_vertices[i] = h.painter().vertex_count("motion")
-					rim_only = rim_only and _rim_only(h.descriptor(), double_fill)
+					waiting[i] = true
+					rim_only = rim_only and _rim_only(h.descriptor(), double_fill) and _filled(h) == 0.0
 					continue
-				if not warned[i] or rim_vertices[i] > 0:
+				if not warned[i] or waiting[i]:
 					_check_floor(h.descriptor(), hz, i)
-					if rim_vertices[i] > 0:
+					if waiting[i]:
 						if hz == 60 and T.plant_active("--plant-stuck-rim"):
 							var stale: Dictionary = h.descriptor()
 							stale["outline_only"] = true
-							h.painter().paint(Threat.marks(stale, true), Threat.MOTION_LAYERS)
-						revealed[i] = h.painter().vertex_count("motion") > rim_vertices[i]
-						rim_vertices[i] = 0
+							h.light().show_zone(stale, h.ground)
+						revealed[i] = _filled(h) > 0.0
+						waiting[i] = false
 				warned[i] = true
 				if i == 1 and h.warn_fraction() > 0.60 and h.warn_fraction() < 0.83 and strokes[0].boom.visible:
 					var tip: Vector3 = _boss.ship.to_local(strokes[0].boom.to_global(Vector3.FORWARD * Ship.CraneBoom.LENGTH))
@@ -326,7 +319,6 @@ func _check_sweeps(hz: int) -> void:
 				var targets: Array = markers.targets()
 				clear_tags = clear_tags and targets.size() <= 1 and targets.all(func(m): return m.at != _boss.ship.magnets[i].global_position and m.tag == "")
 			struck[i] = true
-			quiet_ring = quiet_ring and ring.arc_color(0).a < 0.3
 			if not passed[i] and h.live_fraction() >= 0.5:
 				passed[i] = true
 				_check_floor(h.descriptor(), hz, i)
@@ -386,7 +378,6 @@ func _check_sweeps(hz: int) -> void:
 		aligned and peak_error < 0.002, "max offset %.5f m" % peak_error)
 	var lit: bool = fields.any(func(f): return f.visible)
 	_boss.jump_to_phase(2)
-	_t.check("%d Hz the base ring recedes under the sweep and returns for the vents" % hz, quiet_ring and ring.arc_color(0).a > 0.7)
 	_t.check("%d Hz changing phase cancels an in-flight charge" % hz, lit and not fields.any(func(f): return f.visible)
 		and not strokes.any(func(s): return s.track.visible)
 		and _boss.ship.model.global_basis.is_equal_approx(_boss.ship.global_basis) and not _boss.ship.get_node("Boom0").visible
@@ -473,6 +464,11 @@ func _check_crossing(hz: int) -> void:
 		"clear %s, largest step %.3f m, finished at %s" % [clear, peak_step, last])
 
 
+# The share of the zone the ground light has filled.
+func _filled(h: Node) -> float:
+	return (h.light().get_instance_shader_parameter("fill") as Vector4).x
+
+
 func _rim_only(d: Dictionary, double_fill: bool) -> bool:
 	if double_fill:
 		d.erase("outline_only")
@@ -502,9 +498,9 @@ func _check_floor(d: Dictionary, hz: int, i: int) -> void:
 	var tangent := Vector3(-sin(angle), 0.0, cos(angle))
 	for p in marks.get("margin", {}).get("tris", []):
 		half = maxf(half, absf(tangent.dot(p - d.centre)))
-	_t.check("%d Hz arm %d keeps the full contact margin and jump height under a fine warning" % [hz, i],
-		is_equal_approx(half, Threat.WAVE_EDGE) and marks.margin.tone.a < 0.2 and marks.band.height == d.reach
-		and marks.band.tone.a < Threat.BAND_ALPHA and is_equal_approx(marks.front.angle, angle))
+	_t.check("%d Hz arm %d keeps the full contact margin under a fine warning, with nothing upright" % [hz, i],
+		is_equal_approx(half, Threat.WAVE_EDGE) and marks.margin.tone.a < 0.2 and not marks.has("band")
+		and is_equal_approx(marks.front.angle, angle))
 	var veil: PackedVector3Array = marks.get("ahead", {}).get("tris", PackedVector3Array())
 	var teeth := 0
 	for p in marks.get("chevrons", {}).get("tris", []):

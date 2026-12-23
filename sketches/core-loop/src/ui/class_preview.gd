@@ -152,6 +152,7 @@ static func _has_shell(id: String) -> bool:
 
 
 var _preparing := 0
+var _asked := false
 var _finish_shell: Array[Callable] = []
 
 
@@ -191,10 +192,14 @@ func prepared() -> bool:
 	return _preparing == 0
 
 
-func prepare_next() -> void:
+# On a first start the driver has yet to compile the cockpit, and a view drawn before that waits.
+# So with first_draws the view stays dark, and the card keeps its portrait, until that is done.
+func prepare_next(first_draws: Node = null) -> void:
+	if first_draws != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	# A quick pick hides the roster before the cockpit has drawn. Keep the
 	# selected viewport rendering beneath its portrait until boarding.
-	if _preparing and not is_visible_in_tree():
+	elif _preparing and (not is_visible_in_tree() or _viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED):
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	match _preparing:
 		1:
@@ -214,8 +219,25 @@ func prepare_next() -> void:
 			_preparing = 4
 		4:
 			_finish_preview()
-			_preparing = 0
-			set_process(true)
+			_preparing = 5
+			if first_draws == null:
+				_show_prepared()
+		5:
+			if first_draws != null:
+				if not first_draws.title_open:
+					return
+				if not _asked:
+					_asked = true
+					first_draws.mark()
+				if not first_draws.settled():
+					return
+				_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			_show_prepared()
+
+
+func _show_prepared() -> void:
+	_preparing = 0
+	set_process(true)
 
 
 func _finish_preview() -> void:

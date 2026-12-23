@@ -1,6 +1,7 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
@@ -21,6 +22,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 #   5. Harpoon-yanking a cracked shortcut wall breaks it cleanly, disables the bite body, and
 #      emits wall_yanked + wall_crumbled + route_opened.
 #   6. Reset restores all bite bodies, collars, valves, and walls deterministically.
+#      A wall with a wreck of its own gets it back whole, a wall that leaves rubble loses it, twice over.
 #   7. Harpoon.swing_arc_points uses 26.0 default gravity and Harpoon.chain_snap_hint finds
 #      a reachable cable/launcher target along the swing arc.
 
@@ -87,16 +89,43 @@ func _all_vc_enabled(root_node: Node) -> bool:
 		for s in am.get_surface_count():
 			if (am.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0:
 				saw_vc = true
-				var mat := mi.get_active_material(s) as StandardMaterial3D
-				if mat == null or not mat.vertex_color_use_as_albedo:
+				if not _shows_vertex_colour(mi.get_active_material(s)):
 					return false
 	return saw_vc
+
+
+# The see-through paint of props near the ball carries the same switch. Any other material does not show the colours.
+func _shows_vertex_colour(mat: Material) -> bool:
+	if mat is StandardMaterial3D:
+		return mat.vertex_color_use_as_albedo
+	return mat is ShaderMaterial and mat.shader == ClearViewProps.PAINT and mat.get_shader_parameter("vertex_paint") == true
+
+
+# The same model with one coloured surface in a paint that hides its colours: the check has to see each of them.
+func _finds_hidden_colour(root_node: Node) -> bool:
+	for mi: MeshInstance3D in root_node.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count() if mi.mesh is ArrayMesh else 0:
+			if ((mi.mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) == 0:
+				continue
+			var kept := mi.get_surface_override_material(s)
+			var over := mi.material_override
+			mi.material_override = null
+			var found := true
+			var see_through := ClearViewProps.material(StandardMaterial3D.new())
+			for hiding: Material in [see_through, StandardMaterial3D.new(), ShaderMaterial.new()]:
+				mi.set_surface_override_material(s, hiding)
+				found = found and not _all_vc_enabled(root_node)
+			mi.set_surface_override_material(s, kept)
+			mi.material_override = over
+			return found
+	return false
 
 
 func _run() -> void:
 	await process_frame
 	for hz in [60, 90, 120]:
 		await _check_hz(hz)
+	_check_broken_walls_come_back()
 	_check_sightlines_and_harpoon_helpers()
 	quit(_t.verdict())
 
@@ -208,6 +237,36 @@ func _check_hz(hz: int) -> void:
 	holder.free()
 
 
+func _check_broken_walls_come_back() -> void:
+	var map = Gorge.new()
+	map.contraptions = [
+		{"kind": "cracked_wall", "id": "slot_bulkhead", "at": Vector2.ZERO, "size": Vector3(10.0, 8.0, 1.4), "turn": 0.0,
+			"break_at_cruise": true, "model": "world_one/slot_bulkhead", "wreck": "world_one/slot_bulkhead_broken", "stays": ["BulkheadFrame"]},
+		{"kind": "cracked_wall", "id": "crust", "at": Vector2(60.0, 0.0), "size": Vector3(10.0, 8.0, 1.4), "turn": 0.0,
+			"break_at_cruise": true, "kit": "crust_wall"},
+	]
+	var c = Contraptions.new()
+	root.add_child(c)
+	c.setup(map, Callable(self, "_flat_ground"), 14.0, 26.0)
+	var whole := c.get_child_count()
+	for time in 2:
+		for wall: Dictionary in c.walls:
+			var kit := FakeKit.new()
+			kit.hooked = true
+			kit.winching = true
+			kit.anchor_body = wall["bite_body"]
+			c.step(1.0 / Engine.physics_ticks_per_second, wall["home"] + Vector3(0.0, 0.0, -20.0), Vector3(0.0, 0.0, 5.0), kit, false)
+			_t.check("%s breaks, time %d" % [wall["spec"]["id"], time + 1], bool(wall["broken"]))
+		_t.check("the bulkhead's wreck shows, time %d" % (time + 1), is_instance_valid(c.walls[0]["wreck"]) and c.walls[0]["wreck"].visible)
+		_t.check("the crust leaves rubble, time %d" % (time + 1), c.get_node_or_null("crust_rubble") != null)
+		c.reset()
+		_t.check("the bulkhead's wreck waits hidden, time %d" % (time + 1), is_instance_valid(c.walls[0]["wreck"]) and not c.walls[0]["wreck"].visible)
+		_t.check("the crust's rubble is gone, time %d" % (time + 1), c.get_node_or_null("crust_rubble") == null)
+		_t.check("both walls stand again, time %d" % (time + 1), c.walls.all(func(w: Dictionary) -> bool: return not w["broken"] and w["body"].visible))
+	_t.check("nothing is left over", c.get_child_count() <= whole, "%d, then %d" % [whole, c.get_child_count()])
+	c.free()
+
+
 func _check_sightlines_and_harpoon_helpers() -> void:
 	var made := _make_contraptions()
 	var c = made["node"]
@@ -228,6 +287,8 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 		mast_from != null and mast_to != null and arrival_fitting != null)
 	_t.check("zip_shackle_ring GLB loads with vertex_color_use_as_albedo on color surfaces",
 		shackle_ring != null and _all_vc_enabled(shackle_ring) and _all_vc_enabled(mast_from))
+	_t.check("planted: a ring or a mast whose paint hides its vertex colours is found",
+		shackle_ring != null and _finds_hidden_colour(shackle_ring) and _finds_hidden_colour(mast_from))
 	_t.check("launcher has ground-conformed mouth & landing marks",
 		mouth_mark != null and landing != null)
 	var bad_prims: Array = arc.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
@@ -257,6 +318,8 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	sky_map.contraptions = [
 		{"kind": "cable", "id": "sky_drop_zip", "from": Vector3(0.0, Contraptions.MAST_MAX_H + 52.0, 0.0),
 			"to": Vector3(0.0, 10.0, 80.0), "radius": 4.0, "floor": 18.0},
+		{"kind": "cable", "id": "hung_zip", "from": Vector3(30.0, 12.0, 0.0), "to": Vector3(30.0, 10.0, 80.0), "radius": 4.0,
+			"floor": 18.0, "hung": true},
 	]
 	var sky_c = Contraptions.new()
 	holder.add_child(sky_c)
@@ -264,6 +327,9 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	_t.check("high-drop zip (> MAST_MAX_H) skips floating from-mast while grounding to-mast",
 		sky_c.find_child("sky_drop_zip_MastFrom", true, false) == null
 		and sky_c.find_child("sky_drop_zip_MastTo", true, false) != null)
+	_t.check("a hung ring has no mast under it, and its cable still ends on one",
+		sky_c.find_child("hung_zip_MastFrom", true, false) == null
+		and sky_c.find_child("hung_zip_MastTo", true, false) != null)
 
 	# The cable lamps' chase respects MotionPrefs.reduced_motion and runs in motion.
 	var chase := lamp_mmi.material_override as ShaderMaterial

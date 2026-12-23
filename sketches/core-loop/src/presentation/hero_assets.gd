@@ -608,6 +608,8 @@ func poll_pilot_scene(pilot_id: String) -> bool:
 	_pilot_loading.erase(path)
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
 		_scenes[path] = BackgroundLoads.take(path) as PackedScene
+	elif status == ResourceLoader.THREAD_LOAD_FAILED:
+		BackgroundLoads.drop(path)
 	return true
 
 
@@ -2792,7 +2794,7 @@ func _mecha_facts(rec: Dictionary, player) -> Dictionary:
 
 
 static func chunk_index(chunk: Node3D) -> int:
-	var y := clampf(chunk.position.y / 1.02, -1.0, 1.0)
+	var y := clampf(chunk.position.y / maxf(Accretion.CHUNK_SEAT, chunk.position.length()), -1.0, 1.0)
 	return clampi(roundi((1.0 - y) * Accretion.MAX_CHUNKS / 2.0 - 0.5), 0, Accretion.MAX_CHUNKS - 1)
 
 
@@ -2838,7 +2840,7 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 		batch.multimesh = MultiMesh.new()
 		batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		# The rolling batch gets a windowed copy. Detached scrap uses the intact template.
-		batch.loose_mesh = _chunk_batch_template(key, mesh)
+		batch.loose_mesh = _chunk_batch_template(key, mesh, shell.get_script() != Accretion or not shell.on_ring())
 		batch.multimesh.mesh = batch.loose_mesh
 		InstanceBuffer.reserve(batch.multimesh, Accretion.MAX_CHUNKS / CHUNK_BANDS.size())
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2889,20 +2891,22 @@ func warm_chunk_batch_views() -> Array[MultiMeshInstance3D]:
 	return out
 
 
-func _chunk_batch_template(key: String, source_mesh: Mesh) -> Mesh:
-	if _chunk_batch_templates.has(key):
-		return _chunk_batch_templates[key]
+func _chunk_batch_template(key: String, source_mesh: Mesh, inked := true) -> Mesh:
+	var slot := key if inked else key + "_plain"
+	if _chunk_batch_templates.has(slot):
+		return _chunk_batch_templates[slot]
 	var temp := MeshInstance3D.new()
 	temp.mesh = source_mesh
 	paint(temp, {})
-	InkOutline.apply(temp, "pilot")
+	if inked:
+		InkOutline.apply(temp, "pilot")
 	var baked := temp.mesh.duplicate() as Mesh
 	for i in baked.get_surface_count():
 		var mat := temp.get_surface_override_material(i)
 		if mat != null:
 			baked.surface_set_material(i, mat)
 	temp.free()
-	_chunk_batch_templates[key] = baked
+	_chunk_batch_templates[slot] = baked
 	return baked
 
 
@@ -3229,6 +3233,7 @@ func _dress_warden_body(warden) -> void:
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
 	_update_warden(rec)
+	warden.wear_solid(rec.skeleton)
 	if warden.fight() == "posture" and warden.fleet != null:
 		var bus = warden.fleet.events()
 		if not bus.posture_changed.is_connected(_warden_posture_changed):
@@ -3802,6 +3807,8 @@ func _step_prewarm() -> void:
 		_warden_loading = false
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_scenes[WARDEN_BASE] = BackgroundLoads.take(WARDEN_BASE) as PackedScene
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(WARDEN_BASE)
 		_begin_warden_stroke_prewarm()
 		return
 	if not _warden_stroke_state.is_empty():

@@ -257,6 +257,28 @@
     "draws": 3
    },
    "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
+  },
+  {
+   "id": "pit_barricade",
+   "path": "res://assets/models/world_two/pit_barricade.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/destructibles.gd (the Pit's destructible_rows)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_barricade.py",
+    "note": "Eight upright slabs of grey mine timber with daylight between them, on two rails and four raking struts; one snapped, one split (712 tris, 2 draws)."
+   }
+  },
+  {
+   "id": "pit_barricade_broken",
+   "path": "res://assets/models/world_two/pit_barricade_broken.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "src/world/destructibles.gd (the Pit's destructible_rows)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_barricade.py",
+    "note": "The same barricade in the ten pieces it flies apart into, in place, and three stumps that stay (1312 tris, 19 draws)."
+   }
   }
  ]
 }

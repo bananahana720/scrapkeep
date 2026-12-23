@@ -15,6 +15,8 @@ import {
   stripGdLineComment,
 } from "./sketch-lint-arch.mjs";
 export { lintL25File, stripGdLineComment };
+import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
+import { NO_ROW, trackedAssets, unlisted } from "./asset-rows.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
@@ -53,6 +55,8 @@ const COUNT_BASELINED_RULES = [
   "L46",
   "L47",
   "L49",
+  "L53",
+  "L54",
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -284,18 +288,52 @@ export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.
 }
 
 export const LIGHT_OWNERS = {
+  "src/build/hook_racks.gd": {
+    sites: 1,
+    owner:
+      "the racks module under build, session-lived; its one lamp is moved and hidden, never freed",
+  },
+  "src/presentation/great_show.gd": {
+    sites: 2,
+    owner:
+      "the glow of the great ball and of the small one beside it, and the daylight over it, freed with the fight",
+  },
   "src/presentation/graphics_preset.gd": {
     sites: 2,
     owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
+  },
+  "src/presentation/heat_view.gd": {
+    sites: 1,
+    owner:
+      "six lights that go to the nearest fires and one on the glowing ball, under presentation, session-lived",
   },
   "src/presentation/world_look.gd": {
     sites: 3,
     owner:
       "the Dig's LampPool under its stage geometry root, kept across stage changes; Night Shift's NightLights under the stage roots' parent, session-lived and darkened when the day returns",
   },
+  "src/presentation/brindle_at_work.gd": {
+    sites: 1,
+    owner:
+      "BrindleAtWork under presentation, session-lived; one lantern, hidden when he leaves a stage",
+  },
+  "src/presentation/daylight.gd": {
+    sites: 1,
+    owner:
+      "daylight lamps under the session-lived Presentation node, hidden when the stage's roof goes",
+  },
+  "src/presentation/window_lamps.gd": {
+    sites: 1,
+    owner: "presentation's WindowLamps, session-lived; a room only aims them and lets go",
+  },
   "src/presentation/title_stage.gd": {
-    sites: 3,
+    sites: 2,
     owner: "presentation's title stage, session-lived",
+  },
+  "src/presentation/title_intro_player.gd": {
+    sites: 1,
+    owner:
+      "the light on Brindle's face, under the title's stage, session-lived; hidden outside his openings",
   },
   "src/ui/class_preview.gd": {
     sites: 2,
@@ -331,9 +369,13 @@ export const LIGHT_OWNERS = {
     owner: "landmark under its stage geometry root, kept across stage changes",
   },
   "src/world/terrain.gd": { sites: 1, owner: "the world sun, session-lived" },
-  "src/world/camp_hub.gd": {
+  "src/world/camp_lamps.gd": {
     sites: 2,
-    owner: "the camp hub's root under the game node, session-lived and hidden outside the walk",
+    owner: "Camp's places under the camp hub's root, session-lived and hidden outside the walk",
+  },
+  "src/presentation/title_view.gd": {
+    sites: 1,
+    owner: "the sun over the title's view of Camp, in the title stage's own world, session-lived",
   },
   "src/presentation/arena_bowl_lighting.gd": {
     sites: 1,
@@ -344,6 +386,11 @@ export const LIGHT_OWNERS = {
     sites: 4,
     owner:
       "WakingLightPool under ctx.root, session-lived; lent to the arena and floors, darkened and returned before exit or drop",
+  },
+  "src/presentation/park_scenes.gd": {
+    sites: 1,
+    owner:
+      "session-lived SceneLampPool under park_props; darkened and hidden on reset, never freed with a stage-freed scene node",
   },
 };
 
@@ -390,6 +437,10 @@ export function lintL6Owners(counts, relative, owners = LIGHT_OWNERS) {
 }
 
 export const SIM_READS = {
+  "src/presentation/great_fight.gd": {
+    sites: 1,
+    why: "the air of the hole and the floor that lifts a pressed ball are rules of the fight, asked at the tick",
+  },
   "src/presentation/audio.gd": {
     sites: 1,
     why: "the landing-sound guard repeats the director's own clearance check, so it asks about the same ball the director does",
@@ -665,7 +716,6 @@ export const ID_COMPARE_LEGACY = {
     sites: 1,
     why: "pre-MG-16 park prefix check",
   },
-  "src/presentation/player_fx.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/presentation/quiet_gun.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/presentation/sfx_bank.gd": {
     sites: 3,
@@ -1315,9 +1365,7 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/world/park/park_recipes.gd:_anchor_meshes",
   "src/world/park/park_recipes.gd:_budgets",
   "src/world/park/park_recipes.gd:_ends",
-  "src/world/park/park_recipes.gd:_origins",
   "src/world/park/park_recipes.gd:_origins_lock",
-  "src/world/park/park_recipes.gd:_origins_read",
   "src/world/park/park_recipes.gd:_tiles",
   "src/world/park/park_schema.gd:_registry_ids",
   "src/world/park/park_schema.gd:_registry_lock",
@@ -1511,13 +1559,10 @@ export const L15_HZ_BASELINE = {
   "tests/enemy_counters_test.gd": 1,
   "tests/enemy_gait_test.gd": 2,
   "tests/enemy_linker_test.gd": 1,
-  "tests/enemy_mag_trapper_repulse_test.gd": 5,
-  "tests/enemy_pit_jaw_test.gd": 1,
   "tests/enemy_tenacity_test.gd": 1,
   "tests/entrance_closeup_test.gd": 1,
   "tests/exp04_grapple_sling_test.gd": 1,
   "tests/experimental_live_game_test.gd": 1,
-  "tests/field_tips_test.gd": 3,
   "tests/fight_phases_test.gd": 1,
   "tests/flume_side_spots_test.gd": 3,
   "tests/grapple_muts_test.gd": 1,
@@ -1573,7 +1618,6 @@ export const L15_HZ_BASELINE = {
   "tests/tree_bot_test.gd": 2,
   "tests/ui_edge_marker_pocket_test.gd": 1,
   "tests/ui_objective_board_test.gd": 1,
-  "tests/ui_objective_detour_hold_test.gd": 1,
   "tests/ultimate_set_piece_test.gd": 1,
   "tests/w1_stall_replay_test.gd": 1,
   "tests/w2_w3_kishotenketsu_test.gd": 2,
@@ -2038,16 +2082,69 @@ export function lintL26(file, text) {
   ];
 }
 
-const scriptNewAsValue = /\b[A-Z]\w*\.new\b(?!\s*\()/;
+// quirk: a bracket may open on a later line inside another bracket, so the search crosses line ends.
+const newWithoutCall = /\.new\b(?![ \t]*(?:\\?\n[ \t]*)*\()/g;
+const boundToScript = [
+  /\b(\w+)[ \t]*(?::[ \t]*(?:GD)?Script\b[ \t]*)?:?=[ \t]*(?:pre)?load\(/g,
+  /\b(\w+)[ \t]*:[ \t]*(?:GD)?Script\b/g,
+  /\b(\w+)[ \t]*:?=[^\n]*\bas[ \t]+(?:GD)?Script\b/g,
+];
+const boundToContainer =
+  /\b(?:const|var)[ \t]+(\w+)[ \t]*(?::[ \t]*[\w[\], ]+?)?[ \t]*:?=[ \t]*(?=[[{])/g;
+
+function closing(code, at) {
+  let depth = 0;
+  for (let i = at; i < code.length; i++) {
+    if ("([{".includes(code[i])) depth++;
+    else if (")]}".includes(code[i]) && --depth === 0) return i;
+  }
+  return code.length;
+}
+
+function opening(code, at) {
+  let depth = 0;
+  for (let i = at; i >= 0; i--) {
+    if (")]}".includes(code[i])) depth++;
+    else if ("([{".includes(code[i]) && --depth === 0) return i;
+  }
+  return 0;
+}
+
+const nameBefore = (code, at) =>
+  /([\w.]*?)(\w+)[ \t]*$/.exec(code.slice(Math.max(0, at - 200), at));
 
 export function lintL40(file, text) {
-  return codeLines(maskGdStringsAndComments(text))
-    .filter((line) => scriptNewAsValue.test(line.raw))
-    .map((line) =>
+  const code = maskGdStringsAndComments(text);
+  const scripts = new Set(
+    boundToScript.flatMap((pattern) => [...code.matchAll(pattern)].map((match) => match[1])),
+  );
+  const containers = new Set();
+  const tables = new Set();
+  for (const match of code.matchAll(boundToContainer)) {
+    const from = match.index + match[0].length;
+    containers.add(match[1]);
+    if (/\b(?:pre)?load\(/.test(code.slice(from, closing(code, from)))) tables.add(match[1]);
+  }
+  // quirk: A class or a preloaded script is PascalCase; an all-capitals name is data unless this file loads it.
+  const namesScript = (name) =>
+    scripts.has(name) || (/^[A-Z].*[a-z]/.test(name) && !containers.has(name));
+  const isScript = (at) => {
+    const last = code[at - 1];
+    if (last === "]") return tables.has(nameBefore(code, opening(code, at - 1))?.[2]);
+    if (last !== ")") return namesScript(/(\w*)$/.exec(code.slice(Math.max(0, at - 200), at))[1]);
+    const open = opening(code, at - 1);
+    const callee = nameBefore(code, open);
+    if (callee?.[2] === "load" || callee?.[2] === "preload") return true;
+    if (callee?.[2] === "get") return tables.has(callee[1].split(".").at(-2));
+    return /\bas[ \t]+(?:GD)?Script[ \t]*$/.test(code.slice(open + 1, at - 1));
+  };
+  return [...code.matchAll(newWithoutCall)]
+    .filter((match) => isScript(match.index))
+    .map((match) =>
       finding(
         "L40",
         file,
-        line.number,
+        code.slice(0, match.index).split("\n").length,
         'a script\'s .new passed as a value does not compile in the exported game (the editor accepts it); write Callable(Script, "new"), because a lambda kept in a static var crashes the game when it quits',
       ),
     );
@@ -2367,6 +2464,10 @@ const velocitySites = new Map(
     "src/combat/ultimate.gd:_land": ["Ultimate releases into a roll"],
     "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
     "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
+    "src/presentation/great_fight.gd:_throw": [
+      "The great ball, its steam and the air of the hole throw the ball",
+    ],
+    "src/dev/heat_yard.gd:_throw": ["Steam or a heavy ball throws you on a grey yard"],
     "src/game.gd:_fire_gate": ["Gate launches the next stage"],
     "src/movement/player_ball.gd:set_velocity_now": ["Player API forwards to Jolt"],
     "src/movement/player_ball.gd:_bank_release": ["Player releases stored speed"],
@@ -2377,11 +2478,16 @@ const velocitySites = new Map(
       "Stomp rebounds from contact",
       "Bowl restores pre-contact momentum",
     ],
+    "src/movement/player_ball.gd:roll_through": [
+      "A body that gives way restores pre-contact momentum",
+    ],
     "src/movement/player_ball.gd:_rebound": ["Heavy contact rebounds"],
     "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],
     "src/presentation/reward_ceremony.gd:_hold": ["Ceremony restores the held roll"],
     "src/world/victory_lap.gd:_vent": ["Victory vent launch"],
+    "src/world/world.gd:_lay_heat": ["Steam throws a glowing ball"],
     "src/world/world.gd:_on_stage_entered": ["Stage entry launch"],
+    "src/world/world.gd:_roll_great_ball": ["The great ball throws whoever is in its way"],
     "src/world/world.gd:_physics_process": ["Launch rail follows its path"],
     "src/world/world.gd:_on_reward_chosen": ["Reward gate starts a ride"],
     "src/world/world.gd:_hold_ride": ["Ride follows its path", "Ride restores exit velocity"],
@@ -2474,6 +2580,38 @@ export function lintL50(file, rel, text) {
     );
 }
 
+export function lintL52(file, rel, text) {
+  if (!/^tests\/[^/]+\.gd$/.test(rel)) return [];
+  const header = text.split("\n", 5).some((line) => /^#\s*smoke:.*\bfixed-fps=\d+\b/.test(line));
+  if (!header || /^extends\s+"res:\/\/tests\//m.test(text)) return [];
+  if (/preload\("res:\/\/tests\/support\/t\.gd"\)\.new\(/.test(text)) return [];
+  const helper = /\b(\w+)\s*:?=\s*preload\("res:\/\/tests\/support\/t\.gd"\)/.exec(text)?.[1];
+  if (helper && new RegExp(`\\b${helper}\\.new\\(`).test(maskGdStringsAndComments(text))) return [];
+  return [
+    finding(
+      "L52",
+      file,
+      1,
+      'its header asks for fixed frames and nothing in it says so when they are missing, so started without --fixed-fps it goes red for no fault. Start _initialize() with: if T.new("name").refused: return (T is res://tests/support/t.gd)',
+      { unconditional: true },
+    ),
+  ];
+}
+
+export function lintL53(file, text, names) {
+  if (!text.includes("ctx")) return [];
+  return contextReads(maskGdStringsAndComments(text), text)
+    .filter(({ name }) => !names.has(name))
+    .map(({ line, name }) =>
+      finding(
+        "L53",
+        file,
+        line,
+        `the context has no "${name}" (${CONTEXT_FILE}), so this reads null, or writes nothing, without an error. Use the name it has (the scene root is ctx.root) or add it there`,
+      ),
+    );
+}
+
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
 
@@ -2513,6 +2651,25 @@ export function lintL32(sketchDir, prefix) {
       { unconditional: true },
     ),
   );
+}
+
+const RESOURCE_PATH = /^\[ext_resource\b.*\bpath="res:\/\/([^"]+)"/;
+
+export function lintL55(file, text, exists) {
+  return codeLines(text).flatMap(({ raw, number }) => {
+    const target = raw.match(RESOURCE_PATH)?.[1];
+    return target && !exists(target)
+      ? [
+          finding(
+            "L55",
+            file,
+            number,
+            `names res://${target}, which does not exist, so the whole file fails to load; take the entry out or name the new file`,
+            { unconditional: true },
+          ),
+        ]
+      : [];
+  });
 }
 
 function sources(directory, extensions) {
@@ -2555,6 +2712,7 @@ export function lintSketch(sketch) {
       findings.push(...lintL25File(file.path, file.text));
       findings.push(...lintL26(file.path, file.text));
       findings.push(...lintL28(file.path, rel, file.text));
+      findings.push(...lintL52(file.path, rel, file.text));
       for (const item of namedParkBranches(rel, file.text, parks))
         findings.push(finding(item.rule, file.path, item.line, item.message));
     }
@@ -2562,6 +2720,14 @@ export function lintSketch(sketch) {
   if (sketch === "core-loop") {
     findings.push(...lintL15Baseline(seenTestRels, relative));
     findings.push(...lintL28Baseline(seenTestRels, relative));
+  }
+  const contextFile = path.join(directory, CONTEXT_FILE);
+  const declaredContext = existsSync(contextFile)
+    ? contextNames(readFileSync(contextFile, "utf8"))
+    : null;
+  if (declaredContext) {
+    for (const file of sources(path.join(directory, "tools"), new Set([".gd"])))
+      findings.push(...lintL53(file.path, file.text, declaredContext));
   }
   const lit = new Set();
   const contacted = new Set();
@@ -2579,6 +2745,7 @@ export function lintSketch(sketch) {
     if (file.path !== `${relative}/src/core/safe_store.gd`)
       findings.push(...lintL2(file.path, file.text));
     findings.push(...lintL7(file.path, file.text));
+    if (declaredContext) findings.push(...lintL53(file.path, file.text, declaredContext));
     if (sketch !== "core-loop") continue;
     const rel = file.path.slice(relative.length + 1);
     seenSrcRels.add(rel);
@@ -2615,9 +2782,18 @@ export function lintSketch(sketch) {
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
       findings.push(...lintL31(file.path, file.text));
+    const inSketch = (rel) => existsSync(path.join(directory, rel));
+    for (const folder of ["assets", "src", "tests", "tools"])
+      for (const file of sources(path.join(directory, folder), new Set([".tres", ".tscn"])))
+        findings.push(...lintL55(file.path, file.text, inSketch));
+    // quirk: The proof export and the self-play pack carry tools/, so it has to compile in an export too.
+    for (const file of sources(path.join(directory, "tools"), new Set([".gd"])))
+      findings.push(...lintL40(file.path, file.text));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
     const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
+    for (const file of unlisted(trackedAssets(root), read("assets/registry.json")))
+      findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
     const godotFiles = sketchSources(directory);
     for (const { rule, rel, line, message, unconditional } of [
       ...lintNames(godotFiles, read),

@@ -8,7 +8,7 @@ const ROWS := {
 	"find_warden": {"glyph": "obj_warden", "words": "Find the Warden"},
 	"break_guard": {"glyph": "cat_defense", "words": "Break its guard"},
 	"smash_core": {"glyph": "cat_damage", "words": "Smash the core"},
-	"grow_return": {"glyph": "res_heft", "words": "Get heavy, then return"},
+	"grow_return": {"glyph": "res_heft", "words": "Get heavy, then ram it"},
 	"break_warden": {"glyph": "obj_warden", "words": "Break the Warden"},
 	"charge_beacon": {"glyph": "obj_beacon", "words": "Charge the beacon"},
 	"roll_gate": {"glyph": "obj_gate", "words": "Roll through a gate"},
@@ -17,20 +17,24 @@ const ROWS := {
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Beat crew for a panel"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
 	"line_fight": {"glyph": "cat_defense", "words": "Swing, release, shoot core"},
+	"knock_caisson": {"glyph": "cat_damage", "words": "Ram the iron plate"},
+	"hear_tube": {"glyph": "obj_warden", "words": "Listen for the knock"},
+	"ride_tube": {"glyph": "obj_warden", "words": "Ride the lit tube"},
 	"slam_skip": {"glyph": "cat_damage", "words": "Slam the empty skip"},
 	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
 	"ram_warden": {"glyph": "obj_warden", "words": "Ram the Warden"},
 	"knock_prop": {"glyph": "cat_damage", "words": "Knock out the prop"},
-	"mind_dodge": {"glyph": "cat_defense", "words": "Dodge the clock's hand", "once": true},
-	"mind_strike": {"glyph": "cat_damage", "words": "Hit it now", "once": true},
-	"mind_run_up": {"glyph": "cat_mobility", "words": "Back up, then ram it", "once": true},
-	"mind_over": {"glyph": "cat_damage", "words": "Go over the gloves", "once": true},
-	"mind_side": {"glyph": "cat_damage", "words": "Go under, hit its side", "once": true},
-	"mind_weight": {"glyph": "cat_damage", "words": "Hook a hanging weight", "once": true},
-	"mind_behind": {"glyph": "cat_mobility", "words": "Get behind the glove", "once": true},
-	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
-	"slam_caps": {"glyph": "fac_fleet", "words": "Slam caps, then cockpit"},
-	"bait_charge": {"glyph": "fac_fleet", "words": "Bait into walls, then cockpit"},
+	"cut_rope": {"glyph": "cat_mobility", "words": "Fly through a rope"},
+	"mind_dodge": {"glyph": "cat_defense", "words": "Dodge the clock's hand"},
+	"mind_strike": {"glyph": "cat_damage", "words": "Hit it now"},
+	"mind_run_up": {"glyph": "cat_mobility", "words": "Back up, then ram it"},
+	"mind_over": {"glyph": "cat_damage", "words": "Go over the gloves"},
+	"mind_side": {"glyph": "cat_damage", "words": "Go under, hit its side"},
+	"mind_weight": {"glyph": "cat_damage", "words": "Hook a hanging weight"},
+	"mind_behind": {"glyph": "cat_mobility", "words": "Get behind the glove"},
+	"shoot_magnets": {"glyph": "fac_fleet", "words": "Swing loads into the furnace"},
+	"slam_caps": {"glyph": "fac_fleet", "words": "Roll over the valves"},
+	"bait_charge": {"glyph": "fac_fleet", "words": "Lure him into the wall"},
 	"ram_scooter": {"glyph": "fac_fleet", "words": "Ram the Admiral's scooter"},
 }
 
@@ -75,14 +79,16 @@ const LOST_WORDS := {
 }
 
 const TAGS := {
-	"magnet": "MAGNET",
-	"cap": "VENT CAP",
+	"magnet": "LOAD",
+	"cap": "VALVE",
 	"cockpit": "COCKPIT",
 	"scooter": "SCOOTER",
 	"latch": "HOOK",
 	"bank": "BANK",
 	"shoot": "SHOOT",
 	"core": "CORE",
+	"plate": "RAM",
+	"tube": "RIDE",
 	"skip": "SLAM",
 	"ram": "RAM",
 	"prop": "KNOCK OUT",
@@ -90,7 +96,7 @@ const TAGS := {
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
 	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false,
-	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false}
+	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false, "asleep": false}
 
 
 static func glyph(id: String) -> String:
@@ -101,11 +107,6 @@ static func words(id: String) -> String:
 	return ROWS[id]["words"] if ROWS.has(id) else ""
 
 
-# A row the fight shows by itself: its words are for the first time a player meets it, and for one who is stuck.
-static func once(id: String) -> bool:
-	return ROWS.has(id) and bool(ROWS[id].get("once", false))
-
-
 static func activity_words(kind: String, called := "") -> String:
 	if ACTIVITY_WORDS.has(kind):
 		return String(ACTIVITY_WORDS[kind])
@@ -113,7 +114,9 @@ static func activity_words(kind: String, called := "") -> String:
 
 
 # Rows a place's machine may ask for by name.
-const MACHINE_ROWS := ["slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+# A stretch of a fight with no line and no arrow.
+const IN_TUBE := "in_tube"
+const MACHINE_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 const JOB_TAGS := {
 	"hold_the_relay": "Hold relay",
 	"hauler_bounty": "Stop hauler",
@@ -150,9 +153,6 @@ static func lost_words(kind: String) -> String:
 
 const STEPS := {
 	"line_fight": ["latch", "shoot", "core"],
-	"shoot_magnets": ["magnet", "cockpit"],
-	"slam_caps": ["cap", "cockpit"],
-	"bait_charge": ["wall", "cockpit"],
 }
 const COCKPIT_GLYPH := "cat_damage"
 
@@ -163,33 +163,6 @@ static func live_step(id: String, what: String) -> int:
 
 static func tag(what: String) -> String:
 	return String(TAGS.get(what, ""))
-
-
-const DETOUR_UNDER := ["find_warden"]
-const CAGE_WORDS := "Free the caged pilot"
-
-
-static func detour_shown(id: String) -> bool:
-	return id in DETOUR_UNDER
-
-
-static func detour_site_matches(site, id: String, good: bool, already_ticked = null) -> bool:
-	if site == null or not is_instance_valid(site) or String(site.id) != id:
-		return false
-	if good:
-		if already_ticked != null and site == already_ticked:
-			return false
-		if "done" in site and not bool(site.done):
-			return false
-	elif "done" in site and bool(site.done):
-		return false
-	return true
-
-
-static func cage_words(prompt: String) -> String:
-	if prompt == "" or prompt.split(" ", false).size() > MAX_WORDS:
-		return CAGE_WORDS
-	return prompt.left(1).to_upper() + prompt.substr(1)
 
 
 static func choose(reading: Dictionary) -> String:
@@ -203,11 +176,17 @@ static func choose(reading: Dictionary) -> String:
 				return "charge_beacon"
 			if not r["engaged"] and r["site_at_hand"]:
 				return "find_activity"
+			if r["asleep"]:
+				return ""
 			if r["fight"] == "posture":
+				if r["job"] == IN_TUBE:
+					return IN_TUBE
 				if not r["engaged"]:
 					return r["job"] if r["job"] in MACHINE_ROWS else "find_warden"
 				if r["job"] in MACHINE_ROWS:
 					return r["job"]
+				if r["mount"] == "under_island":
+					return ""
 				if r["mount"] == "dam_face":
 					return "ride_sheet" if r["open"] else ""
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
@@ -322,3 +301,51 @@ class Struggle:
 			tally = 0.0
 		if tally >= TRYING_SECONDS:
 			struggling = true
+
+
+# The line a fight writes for a player who is stuck: never while a red mark stands on the ground, and each at
+# most once. A boss who leaves fire lying about for long says so in his row ("help_beside_fire"): there only
+# a mark that still warns holds the line back. A fight writes one, or as many as the row allows
+# ("help_lines") when its phases ask for different things. A line that a warning cuts off
+# before it could be read comes back, but not at once, so that it never flickers; one whose phase has
+# ended stays away.
+class StuckLine:
+	extends RefCounted
+
+	const SECONDS := 4.5
+	const READ_SECONDS := 1.5
+	const AWAY_SECONDS := 3.0
+
+	var saying := false
+	var _said := 0.0
+	var _away := 0.0
+	var _spent := {}
+	var _ask := ""
+
+	func begin() -> void:
+		saying = false
+		_said = 0.0
+		_away = 0.0
+		_spent = {}
+
+	func step(delta: float, stuck: bool, marked: bool, ask := "", lines := 1) -> void:
+		var was := saying
+		_away = maxf(0.0, _away - delta)
+		if ask != _ask:
+			if saying and (lines > 1 or _said >= READ_SECONDS):
+				_spent[_ask] = true
+			_ask = ask
+			_said = 0.0
+		var open := _spent.size() < lines and not _spent.has(ask)
+		var wanted := stuck and not marked and open and _away == 0.0
+		if saying:
+			_said += delta
+			if _said >= SECONDS or (not wanted and _said >= READ_SECONDS):
+				_spent[ask] = true
+				_said = 0.0
+				open = false
+			elif not wanted:
+				_said = 0.0
+		saying = wanted and open
+		if was and not saying:
+			_away = AWAY_SECONDS

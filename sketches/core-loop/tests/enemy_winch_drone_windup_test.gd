@@ -124,16 +124,19 @@ class ReelProbe extends "res://src/combat/winch_drone.gd":
 			var step := 1.0 / float(hz)
 			phase = Phase.LIVE
 			_t = 0.0
-			caught_live = 0
+			_tow_left = 0.0
 			_pose()
 			suite.near("no brace on miss %d" % hz, _aim.rotation.z, 0.0)
-			caught_live = 1
+			_tow_left = 1.0
+			_tow_clock = 0.0
 			var start: Vector3 = rims.global_transform * rims.pose(16).origin
 			for frame in roundi(0.1 * hz):
 				_t += step
+				_tow_clock += step
 				_pose()
 			suite.check("loaded reel braces %d" % hz, _aim.rotation.z >= 0.25)
 			suite.check("winding bar turns %d" % hz, start.distance_to(rims.global_transform * rims.pose(16).origin) > 0.5)
+			_tow_left = 0.0
 			phase = Phase.ROAM
 			_t = 0.0
 			_pose()
@@ -192,7 +195,6 @@ func _trace(enabled: bool) -> Dictionary:
 	var saw_live := false
 	var live_holds := true
 	var live_frames := 0
-	var held_frames := 0
 	var pivot_identity := true
 	var settled := false
 	for frame in FRAMES:
@@ -215,8 +217,6 @@ func _trace(enabled: bool) -> Dictionary:
 		if drone.phase == drone.Phase.LIVE:
 			saw_live = true
 			live_frames += 1
-			if drone._holding():
-				held_frames += 1
 			if enabled:
 				live_holds = live_holds and is_equal_approx(drone._aim.rotation.x, deg_to_rad(32.0))
 		if saw_live and drone.phase == drone.Phase.ROAM and drone._t >= 0.3:
@@ -224,7 +224,7 @@ func _trace(enabled: bool) -> Dictionary:
 	if enabled:
 		t.check("WD-3 release frame", saw_warn and saw_live and released.size() == 1 and abs(full_frame - released[0]) <= 1,
 			"first full pose frame %d; attack strike frames %s; physics tolerance 1 frame" % [full_frame, released])
-		t.check("WD-4 live and cycle rest", live_holds and settled and held_frames > 1, "full aim while live for %d frames, cable held %d frames; exact rest within 0.3 s after cycle" % [live_frames, held_frames])
+		t.check("WD-4 live and cycle rest", live_holds and settled, "full aim while live for %d frames; exact rest within 0.3 s after cycle" % live_frames)
 		t.check("WD-6 unhit pivot", pivot_identity, "identity through %d physics frames" % FRAMES)
 	game.free()
 	game = null
@@ -300,7 +300,6 @@ func _interruptions() -> void:
 		tipped = tipped or drone.reaction_pivot.transform != Transform3D.IDENTITY
 	t.check("WD-4 stagger and WD-6 ram", tipped and drone.phase == drone.Phase.ROAM and _rest(drone),
 		"real ram tips reaction_pivot; interrupted pose restores all nodes within 0.3 s")
-	# A smash clears a live hold; the kind's next physics tick uses its existing _end route.
 	drone._knock = Vector3.ZERO
 	drone._warn(drone._flat_to_ball())
 	drone._t = 0.5

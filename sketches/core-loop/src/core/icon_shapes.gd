@@ -6,6 +6,8 @@ const SHAPES := {
 	"burst": "burst", "bar": "bar", "star": "star", "tag": "tag", "cross": "cross", "wave": "wave",
 	"core": "core", "lane": "lane", "none": "disc", "disc": "disc", "bolt": "bolt", "double_chevron": "double_chevron",
 	"shield": "shield", "clamp": "clamp", "burst_ring": "burst_ring", "rings": "rings", "launch": "launch", "target": "target",
+	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash",
+	"machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
 }
 
 static var _shapes: Dictionary[String, Texture2D] = {}
@@ -89,9 +91,12 @@ static func distance(glyph: String, p: Vector2) -> float:
 			var hands := minf(_seg(p, Vector2.ZERO, Vector2(0.0, 0.45), 0.08), _seg(p, Vector2.ZERO, Vector2(0.32, 0.0), 0.08))
 			return minf(_ring(p, Vector2.ZERO, 0.72, 0.1), hands)
 		"hook":
-			var shaft := _seg(p, Vector2(0.3, 0.8), Vector2(0.3, -0.2), 0.12)
-			var cup := maxf(_ring(p, Vector2(0.0, -0.2), 0.3, 0.12), p.y + 0.2)
-			return minf(shaft, cup)
+			# An eye, a shank and two barbed claws: one bent stroke alone reads as the letter J, so as a key.
+			var side := Vector2(absf(p.x), p.y)
+			var shank := minf(_ring(p, Vector2(0.0, 0.62), 0.19, 0.09), _seg(p, Vector2(0.0, 0.4), Vector2(0.0, -0.6), 0.1))
+			var claws := maxf(_ring(p, Vector2(0.0, -0.12), 0.54, 0.1), p.y + 0.12)
+			var barbs := minf(_seg(side, Vector2(0.54, 0.06), Vector2(0.34, -0.2), 0.08), _seg(side, Vector2(0.54, 0.06), Vector2(0.76, -0.2), 0.08))
+			return minf(minf(shank, claws), barbs)
 		"triangle":
 			var q := Vector2(absf(p.x), p.y + 0.3)
 			return maxf(q.x * 0.87 + q.y * 0.5 - 0.55, -q.y - 0.15)
@@ -137,6 +142,47 @@ static func distance(glyph: String, p: Vector2) -> float:
 			return maxf(_box(p, Vector2(0.0, 0.05), Vector2(0.6, 0.72)), absf(p.x) * 0.8 - p.y * 0.6 - 0.45)
 		"target":
 			return minf(_ring(p, Vector2(0.2, -0.2), 0.45, 0.08), p.distance_to(Vector2(-0.55, 0.55)) - 0.18)
+		# The halves of a combination: what the player did, and what it met.
+		"ball":
+			var streaks := minf(_seg(p, Vector2(-0.88, 0.34), Vector2(-0.5, 0.34), 0.08), minf(_seg(p, Vector2(-0.9, 0.0), Vector2(-0.62, 0.0), 0.08), _seg(p, Vector2(-0.88, -0.34), Vector2(-0.5, -0.34), 0.08)))
+			return minf(streaks, maxf(p.distance_to(Vector2(0.25, 0.0)) - 0.6, -_ring(p, Vector2(0.25, 0.0), 0.34, 0.07)))
+		"wall":
+			var bricks := 99.0
+			for row in 3:
+				for column in 3:
+					var at := Vector2(-0.62 + column * 0.62 + (0.0 if row % 2 == 0 else 0.31), -0.52 + row * 0.52)
+					bricks = minf(bricks, _box(p, at, Vector2(0.25, 0.2)))
+			return maxf(bricks, absf(p.x) - 0.88)
+		# The pictures on the signs by the road: what waits there, in one silhouette.
+		"machine":
+			var q := Vector2(absf(p.x), p.y)
+			var head := maxf(_box(q, Vector2(0.0, 0.1), Vector2(0.62, 0.5)), -(q.distance_to(Vector2(0.3, 0.2)) - 0.17))
+			var teeth := minf(_box(q, Vector2(0.17, -0.62), Vector2(0.09, 0.2)), _box(q, Vector2(0.47, -0.62), Vector2(0.09, 0.2)))
+			return minf(minf(head, teeth), _box(q, Vector2(0.82, 0.12), Vector2(0.1, 0.24)))
+		"crate":
+			var lid := _box(p, Vector2(0.0, 0.5), Vector2(0.84, 0.18))
+			var box := _box(p, Vector2(0.0, -0.28), Vector2(0.7, 0.44))
+			return minf(lid, maxf(box, -_box(p, Vector2(0.0, -0.06), Vector2(0.17, 0.17))))
+		"prize":
+			return minf(distance("machine", (p - Vector2(0.0, 0.34)) / 0.62) * 0.62, distance("crate", (p + Vector2(0.0, 0.56)) / 0.44) * 0.44)
+		"mast":
+			var q := Vector2(absf(p.x), p.y)
+			var waves := maxf(minf(_ring(p, Vector2(0.0, 0.42), 0.42, 0.08), _ring(p, Vector2(0.0, 0.42), 0.76, 0.08)), absf(p.y - 0.42) - q.x * 0.8)
+			var legs := minf(_seg(q, Vector2(0.0, 0.42), Vector2(0.42, -0.86), 0.08), _seg(q, Vector2.ZERO, Vector2(0.28, -0.42), 0.07))
+			return minf(minf(waves, p.distance_to(Vector2(0.0, 0.42)) - 0.17), legs)
+		"flood":
+			var crest := absf(p.y + 0.62 - 0.12 * sin(p.x * PI * 2.2)) - 0.12
+			var second := absf(p.y + 0.18 - 0.12 * sin(p.x * PI * 2.2)) - 0.12
+			return minf(maxf(minf(crest, second), absf(p.x) - 0.86), minf(p.distance_to(Vector2(0.24, 0.5)) - 0.3, _seg(p, Vector2(-0.8, 0.5), Vector2(-0.3, 0.5), 0.07)))
+		"trap":
+			var q := Vector2(absf(p.x), p.y)
+			# Two jaws, closing on a crate.
+			q.y = absf(q.y)
+			var jaw := _box(q, Vector2(0.0, 0.8), Vector2(0.84, 0.12))
+			for x: float in [0.0, 0.52]:
+				var t := Vector2(absf(q.x - x), 0.72 - q.y)
+				jaw = minf(jaw, maxf(t.x * 0.8 + t.y * 0.6 - 0.2, -t.y))
+			return minf(jaw, distance("crate", p / 0.36) * 0.36)
 		"lane":
 			return minf(_box(p, Vector2(-0.15, 0.0), Vector2(0.6, 0.2)), _chevron(Vector2(p.y, p.x - 0.55)))
 		"mouse_left", "mouse_right", "mouse_wheel":

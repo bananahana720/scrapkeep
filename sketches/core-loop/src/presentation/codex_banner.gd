@@ -11,7 +11,8 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
-const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const CluePictures := preload("res://src/presentation/clue_pictures.gd")
+const CausePlate := preload("res://src/ui/cause_plate.gd")
 
 
 const HOLD := 2.5
@@ -19,17 +20,15 @@ const IN_TIME := 0.22
 const OUT_TIME := 0.3
 const WIDTH := 360.0
 const MARGIN := 18.0
-const TOAST_COLUMN := 800.0
+const DROP := 22.0
 const CARD_HOLD := 4.0
 const CARD_WORDS := 18
 const CARD_WORD_HOLD := 0.2
 const CARD_HOLD_MAX := 8.0
 const MAX_HELD := 3
-const GLYPH_CARD := 120.0
 const BANNER_HEIGHT := 125.0
-const CARD_HEIGHT := 184.0
+const CARD_HEIGHT := 92.0
 const CARD_LINES := 7
-const GLYPH_PERIOD := 1.2
 const DEFAULT_KIND := "synergy_discovered"
 const TINT_KICKER_LIFT := 0.35
 
@@ -41,6 +40,8 @@ var storage_dir := ""
 var last_style := ""
 var last_audio_cue := ""
 var cards_shown := 0
+# The clue of the entry coming up, by its id: what the two pictures are taken from.
+var clue_of := Callable()
 var now_ms: Callable = SimClock.msec
 var audio = null
 
@@ -56,12 +57,15 @@ var _style_name := "banner"
 var _hold := HOLD
 var _in_time := IN_TIME
 var _out_time := OUT_TIME
-var _glyph: Control
+var _glyph: CausePlate
 var _glyph_shape := "star"
 var _equipment: Texture2D
 var _ingredients: Array = []
-var _glyph_color := Color.WHITE
+var _glyph_color := Palette.LEDGER_CREAM
+var _pictures: Array[String] = []
 var _started_ms := -1
+var _hushed_ms := 0
+var _quiet := false
 var _panel: PanelContainer
 var _icon: TextureRect
 var _kicker: Label
@@ -77,19 +81,7 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_panel = PanelContainer.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_style = StyleBoxFlat.new()
-	_style.bg_color = Color(Palette.CHARCOAL.darkened(0.24), 0.97)
-	_style.set_border_width_all(2)
-	_style.border_width_bottom = 4
-	_style.border_width_top = 1
-	_style.corner_radius_top_left = 6
-	_style.corner_radius_top_right = 6
-	_style.corner_radius_bottom_left = 6
-	_style.corner_radius_bottom_right = 6
-	_style.content_margin_left = 14
-	_style.content_margin_right = 16
-	_style.content_margin_top = 10
-	_style.content_margin_bottom = 12
+	_style = CausePlate.ground()
 	_panel.add_theme_stylebox_override("panel", _style)
 	_panel.custom_minimum_size = Vector2(WIDTH, 0.0)
 	add_child(_panel)
@@ -101,11 +93,7 @@ func _init() -> void:
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(_icon)
-	_glyph = Control.new()
-	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_glyph.custom_minimum_size = Vector2(GLYPH_CARD, GLYPH_CARD)
-	_glyph.visible = false
-	_glyph.draw.connect(_draw_glyph)
+	_glyph = CausePlate.new()
 	row.add_child(_glyph)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
@@ -124,7 +112,8 @@ func _init() -> void:
 	_body.add_theme_font_size_override("font_size", WordBudget.CAPTION_MIN_PX)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size = Vector2(WIDTH - 90.0, 0.0)
-	_body.add_theme_color_override("font_color", Color(0.86, 0.84, 0.78))
+	_body.add_theme_color_override("font_color", CausePlate.QUIET)
+	_title.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	column.add_child(_body)
 	visible = false
 
@@ -191,7 +180,7 @@ func watch(events) -> void:
 
 
 func calm() -> bool:
-	return _busy == null or _busy.settled(ScreenBusy.FIND_HOLD)
+	return _busy == null or _busy.settled(WhyCallout.CALM_SECONDS)
 
 
 func held() -> bool:
@@ -228,6 +217,10 @@ func show_discovery(title: String, category: String, detail := "", kicker := "Ne
 
 func showing() -> bool:
 	return _started_ms >= 0
+
+
+func quiet(on: bool) -> void:
+	_quiet = on
 
 
 func queued() -> int:
@@ -280,7 +273,8 @@ func _mark_seen(key: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not showing() or _style_name == "banner":
+	# The press that answers a choice does not take away a find nobody can see behind it.
+	if not showing() or not visible or _style_name == "banner":
 		return
 	var pressed := false
 	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
@@ -305,7 +299,7 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 	_body.add_theme_constant_override("line_spacing", -2 if card else 3)
 	_icon.visible = not card
 	_glyph.visible = card
-	_kicker.visible = true
+	_kicker.visible = false
 	_hold = HOLD
 	_in_time = IN_TIME
 	_out_time = OUT_TIME
@@ -316,9 +310,6 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 	_title.add_theme_font_size_override("font_size", 24)
 	_body.add_theme_font_size_override("font_size", WordBudget.CAPTION_MIN_PX)
 	if card:
-		var side := GLYPH_CARD
-		_glyph.custom_minimum_size = Vector2(side, side)
-		_body.custom_minimum_size = Vector2(WIDTH - side - 12.0 - 30.0, 0.0)
 		_title.add_theme_font_size_override("font_size", 21)
 		_body.add_theme_font_size_override("font_size", WordBudget.CAPTION_MIN_PX)
 		_body.max_lines_visible = CARD_LINES
@@ -331,8 +322,9 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 		_glyph_color = row["color"]
 
 
+# What is found while a choice is open waits in the queue, without a sound.
 func show_next() -> void:
-	if _queue.is_empty():
+	if _queue.is_empty() or _quiet:
 		return
 	var head: Array = _queue[0]
 	if head[4] == "auto" and _was_seen(head[6]):
@@ -341,7 +333,7 @@ func show_next() -> void:
 		_queue.pop_front()
 		show_next()
 		return
-	if _busy != null and not _busy.may_show(head[6], ScreenBusy.FIND_HOLD):
+	if _busy != null and not _busy.may_show(head[6], WhyCallout.CALM_SECONDS):
 		return
 	_slot = head[6]
 	var item: Array = _queue.pop_front()
@@ -352,17 +344,18 @@ func show_next() -> void:
 		style = "card"
 		_mark_seen(item[6])
 	_apply_style(style, entry, item[5])
-	if item[7] is Color:
-		_glyph_color = color
 	var id := String(item[6]).trim_prefix("set:").trim_prefix("part:")
 	_equipment = EquipmentAtlas.for_id(id)
 	_ingredients = ingredients(id) if _equipment != null and style == "card" else []
+	_pictures = []
+	if clue_of.is_valid() and _ingredients.is_empty():
+		_pictures.assign(CluePictures.pair(String(clue_of.call(id))))
 	_icon.texture = _equipment if _equipment != null else CodexStyle.icon(item[1], item[7])
-	_kicker.visible = _equipment == null
 	if _equipment != null and style == "banner":
 		# Keep the same landing space when the emblem replaces the category line.
 		_panel.custom_minimum_size.y = minf(BANNER_HEIGHT, ScreenRegions.rect("toasts", _screen()).size.y)
-	_glyph.queue_redraw()
+	if style == "card":
+		_lay_card()
 	_kicker.text = String(entry["label"]).to_upper()
 	if item[8]:
 		_kicker.text = "%s  ·  %s" % [String(item[3]).to_upper(), _kicker.text]
@@ -370,11 +363,11 @@ func show_next() -> void:
 	_panel.accessibility_name = "%s. %s" % [_kicker.text, item[0]]
 	_title.text = item[0]
 	_body.text = item[2]
-	_body.visible = item[2] != ""
+	# The pictures say it. The sentence waits in the logbook.
+	_body.visible = item[2] != "" and _pictures.is_empty() and not (style == "card" and _ingredients.size() == 2)
 	if _style_name == "card":
-		_hold = card_hold(item[2])
+		_hold = card_hold(item[2]) if _body.visible else HOLD
 	_panel.reset_size()
-	_style.border_color = color
 	last_style = _style_name
 	if _style_name == "card":
 		cards_shown += 1
@@ -388,6 +381,15 @@ func show_next() -> void:
 
 
 func _process(_delta: float) -> void:
+	# An open choice has the screen to itself. What was up is read afterwards, for as long as it had left.
+	if _quiet:
+		if visible:
+			visible = false
+			_hushed_ms = int(now_ms.call())
+		return
+	if showing() and not visible:
+		visible = true
+		_started_ms += int(now_ms.call()) - _hushed_ms
 	if _started_ms < 0:
 		show_next()
 		return
@@ -410,23 +412,24 @@ func _process(_delta: float) -> void:
 			slide = 1.0 - (t - _in_time - _hold) / _out_time
 	_place(slide)
 	if _glyph.visible and not MotionPrefs.reduced_motion:
-		_glyph.queue_redraw()
+		_glyph.step(t)
 
 
 func _place(slide: float) -> void:
-	_panel.position = Vector2(lerpf(_screen().x + MARGIN, rest_position().x, slide), rest_position().y)
+	_panel.position = rest_position() - Vector2(0.0, DROP * (1.0 - slide))
 	_panel.modulate.a = clampf(slide * 1.4, 0.0, 1.0)
+
+
+# Where the card stands now. Empty while there is none.
+func card_rect() -> Rect2:
+	return _panel.get_global_rect() if showing() and visible else Rect2()
 
 
 func rest_position() -> Vector2:
 	var screen := _screen()
 	var band := ScreenRegions.rect("toasts", screen)
 	var panel := _panel.get_combined_minimum_size()
-	var x := screen.x - MARGIN - panel.x
-	var beside := x >= (screen.x + TOAST_COLUMN) * 0.5 + MARGIN and panel.y <= band.size.y
-	if beside:
-		return Vector2(x, band.position.y)
-	return Vector2(x, band.end.y + MARGIN)
+	return Vector2((screen.x - panel.x) * 0.5, band.position.y)
 
 
 func _screen() -> Vector2:
@@ -446,98 +449,15 @@ static func ingredients(id: String) -> Array:
 	return []
 
 
-func _draw_ingredients(at: Vector2, tint: Color) -> void:
-	if _ingredients.size() == 2:
-		for i in 2:
-			var center := at + Vector2.RIGHT * (i * 66.0 - 33.0)
-			_glyph.draw_texture_rect(_ingredients[i], Rect2(center - Vector2.ONE * 22.0, Vector2.ONE * 44.0), false)
-		for axis in [Vector2.RIGHT, Vector2.DOWN]:
-			_glyph.draw_line(at - axis * 6.0, at + axis * 6.0, Color.WHITE, 2.0, true)
+func _lay_card() -> void:
+	if not _ingredients.is_empty() or not _pictures.is_empty():
+		_glyph.show_cause(_ingredients, _pictures)
+	elif _equipment != null:
+		_glyph.show_cause([_equipment], [] as Array[String])
 	else:
-		_glyph.draw_texture_rect(_ingredients[0], Rect2(at - Vector2.ONE * 24.0, Vector2.ONE * 48.0), false)
-		for i in Synergies.AT:
-			var x := (i - (Synergies.AT - 1) * 0.5) * 68.0
-			_glyph.draw_colored_polygon(_poly(at + Vector2(x, 0), 6.0, 4, 0.0), tint)
-	var tip := at + Vector2.DOWN * 36.0
-	_glyph.draw_polyline(PackedVector2Array([tip + Vector2(-9, -6), tip, tip + Vector2(9, -6)]), tint, 3.0, true)
-
-
-func _draw_glyph() -> void:
-	if _started_ms < 0:
-		return
-	var side := _glyph.size.x
-	var c := Vector2(side, _glyph.size.y) * 0.5
-	var r := minf(side, _glyph.size.y) * 0.32
-	var t := (int(now_ms.call()) - _started_ms) / 1000.0
-	var ph := 0.25 if MotionPrefs.reduced_motion else fmod(t / GLYPH_PERIOD, 1.0)
-	var pulse := 1.0 if MotionPrefs.reduced_motion else 1.0 + 0.1 * sin(ph * TAU)
-	var col := _glyph_color
-	if not _ingredients.is_empty():
-		_draw_ingredients(Vector2(c.x, 26.0), col)
-		c.y = (_glyph.size.y + 64.0) * 0.5
-		r = (_glyph.size.y - 66.0) * 0.30
-	_glyph.draw_circle(c, r * 1.5, Color(Palette.CHARCOAL.darkened(0.5), 0.9))
-	_glyph.draw_arc(c, r * 1.5, 0.0, TAU, 48, Palette.COPPER, 2.0, true)
-	for i in 4:
-		_glyph.draw_circle(c + Vector2.from_angle(i * PI * 0.5) * r * 1.5, 2.5, Palette.BRASS)
-	_glyph.draw_arc(c, r * (1.0 + 0.55 * ph), 0.0, TAU, 40, Color(col, 1.0 - ph), 2.0)
-	if _equipment != null:
-		var ext := Vector2.ONE * r * 1.3 * pulse
-		_glyph.draw_texture_rect(_equipment, Rect2(c - ext, ext * 2.0), false)
-		return
-	var lw := maxf(2.0, r * 0.14)
-	match _glyph_shape:
-		"ring":
-			_glyph.draw_arc(c, r * pulse, 0.0, TAU, 40, col, lw)
-			_glyph.draw_circle(c, r * 0.22, col)
-		"diamond":
-			_glyph.draw_colored_polygon(_poly(c, r * pulse, 4, ph * PI * 0.5), col)
-		"square":
-			_glyph.draw_colored_polygon(_poly(c, r * pulse * 1.15, 4, PI * 0.25 + 0.25 * sin(ph * TAU)), col)
-		"chevron", "arrow":
-			for i in 3:
-				var o := fmod(ph + i / 3.0, 1.0)
-				var x := lerpf(-r, r, o)
-				var a := sin(o * PI)
-				var pts := PackedVector2Array([c + Vector2(x - r * 0.35, -r * 0.6), c + Vector2(x + r * 0.25, 0.0), c + Vector2(x - r * 0.35, r * 0.6)])
-				_glyph.draw_polyline(pts, Color(col, a), lw)
-			if _glyph_shape == "arrow":
-				_glyph.draw_line(c + Vector2(-r, 0.0), c + Vector2(r * 0.6, 0.0), Color(col, 0.6), lw)
-		"burst":
-			for i in 8:
-				var ang := i * TAU / 8.0 + ph * 0.5
-				var d := Vector2.from_angle(ang)
-				_glyph.draw_line(c + d * r * 0.35, c + d * r * (0.7 + 0.5 * ph), col, lw)
-		"bar":
-			var w := r * 2.0
-			_glyph.draw_rect(Rect2(c + Vector2(-r, -r * 0.25), Vector2(w, r * 0.5)), Color(col, 0.35), true)
-			_glyph.draw_rect(Rect2(c + Vector2(-r, -r * 0.25), Vector2(w * ph, r * 0.5)), col, true)
-		"star":
-			var pts := PackedVector2Array()
-			for i in 10:
-				pts.append(c + Vector2.from_angle(-PI * 0.5 + i * PI / 5.0 + ph * TAU * 0.25) * r * pulse * (1.0 if i % 2 == 0 else 0.45))
-			_glyph.draw_colored_polygon(pts, col)
-		"cross":
-			var d := Vector2.from_angle(PI * 0.25 + ph * TAU * 0.25) * r * pulse
-			var e := Vector2(-d.y, d.x)
-			_glyph.draw_line(c - d, c + d, col, lw)
-			_glyph.draw_line(c - e, c + e, col, lw)
-		"wave":
-			for i in 3:
-				var o := fmod(ph + i / 3.0, 1.0)
-				_glyph.draw_arc(c, r * (0.3 + 0.9 * o), 0.0, TAU, 40, Color(col, 1.0 - o), lw)
-		"core":
-			_glyph.draw_circle(c, r * 0.6 * pulse, col)
-			_glyph.draw_arc(c, r, ph * TAU, ph * TAU + TAU * 0.7, 32, col, lw)
-		_:
-			_glyph.draw_circle(c, r * 0.5 * pulse, col)
-
-
-static func _poly(c: Vector2, radius: float, n: int, rot: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in n:
-		pts.append(c + Vector2.from_angle(rot + i * TAU / n) * radius)
-	return pts
+		_glyph.show_cause([], [_glyph_shape] as Array[String], _glyph_color)
+	_body.custom_minimum_size = Vector2(WIDTH - _glyph.custom_minimum_size.x - 48.0, 0.0) if _pictures.is_empty() else Vector2.ZERO
+	_panel.custom_minimum_size = Vector2(0.0, CARD_HEIGHT)
 
 
 func _exit_tree() -> void:

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Effects := preload("res://src/combat/effects.gd")
@@ -197,12 +198,7 @@ class _Player:
 
 
 class _CountedReticle extends AimReticle:
-	var casts := 0
 	var cover_calls := 0
-
-	func _out_of_range(aim: Dictionary) -> bool:
-		casts += 1
-		return super(aim)
 
 	func cover(centre: Vector2) -> float:
 		cover_calls += 1
@@ -222,16 +218,6 @@ func _check_reticle() -> void:
 	var cam := Camera3D.new()
 	world.add_child(cam)
 	cam.position = Vector3(0.0, 1.0, 0.0)
-	var wall := StaticBody3D.new()
-	wall.collision_layer = Augments.WORLD_MASK
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(40.0, 40.0, 1.0)
-	shape.shape = box
-	wall.add_child(shape)
-	world.add_child(wall)
-	wall.position = Vector3(0.0, 0.0, -60.0)
-
 	var player := _Player.new()
 	var reticle := _CountedReticle.new()
 	reticle.visible = false
@@ -242,7 +228,6 @@ func _check_reticle() -> void:
 	reticle._on_line_state("dry_fire", null, Vector3.ZERO, "")
 	await _physics(3)
 	await _frames(5)
-	_t.eq("reticle: hidden reticle casts no rays", reticle.casts, 0)
 	_t.eq("reticle: hidden reticle queues no redraws", draws.n, 0)
 	_t.check("reticle: hidden reticle still steps shake timer", reticle._shake_left < AimReticle.DRY_SHAKE_TIME)
 
@@ -261,24 +246,24 @@ func _check_reticle() -> void:
 	player.kit.aim["point"] = Vector3(2.0, 1.0, -10.0)
 	cam.fov = 80.0
 	await _frames(2)
-	_t.eq("reticle: hooked dot ignores brackets snap point and fov changes", draws.n - d0, 0)
+	_t.eq("reticle: the dot ignores the target's point and fov changes", draws.n - d0, 0)
 
 	player.kit.hooked = false
 	await _frames(2)
 	d0 = draws.n
+	player.kit.aim["point"] = Vector3(4.0, 1.0, -10.0)
 	cam.fov = 95.0
 	await _frames(2)
-	_t.check("reticle: unhooked brackets redraw on camera fov change", draws.n > d0)
+	_t.eq("reticle: with no line out it does so too, the ring stands on the thing", draws.n - d0, 0)
 
 	reticle.set_process(false)
 	player.kit.aim = {"state": Augments.AIM_NONE}
 	await _frames(1)
-	var c0 := reticle.casts
 	var cov0 := reticle.cover_calls
 	reticle.queue_redraw()
 	await _frames(1)
-	_t.check("reticle: direct _draw without _process still computes out-of-range and cover",
-		reticle.casts == c0 + 1 and reticle.cover_calls == cov0 + 1)
+	_t.check("reticle: direct _draw without _process still computes cover",
+		reticle.cover_calls == cov0 + 1)
 
 	reticle.queue_free()
 	world.queue_free()
@@ -442,6 +427,8 @@ func _check_live_combat_and_vfx() -> void:
 		not _game.presentation.vfx._sparkles.is_empty() and sparkles_shadow_off)
 
 	var spawn: Vector3 = _game.player.ball_position() + Vector3(15.0, 0.0, 0.0)
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	var lobber = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(spawn.x, spawn.z, 2.1))
 	for i in 90:
 		if lobber.is_on_floor():
@@ -483,6 +470,7 @@ func _check_live_combat_and_vfx() -> void:
 	lobber._die()
 	_t.check("lobber: _die restores rest transforms cleanly",
 		not lobber._parts_off_rest and lobber._cart.transform == lobber._cart_rest and lobber._barrel.transform == lobber._barrel_rest)
+	MachineBody.enabled = true
 	await _physics(1)
 
 	var chaser = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.6))

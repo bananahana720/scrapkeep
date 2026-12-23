@@ -34,7 +34,6 @@ var only: Array = [POP] + KINDS
 var captions := true
 var rows := []
 var pops := []
-var hit_word := false
 var clock := 0.0
 
 var _caption: Label
@@ -160,7 +159,7 @@ func _run() -> void:
 	file.store_string(JSON.stringify({"tool": "sight_reel.gd", "table": game.table, "size": [size.x, size.y],
 		"adapter": RenderingServer.get_video_adapter_name(), "seconds": snappedf(clock, 0.01), "first_scene_s": first_scene,
 		"fixed_fps": is_equal_approx(_step_min, _step_max), "frame_s": [snappedf(_step_min, 0.0001), snappedf(_step_max, 0.0001)],
-		"snap": {"deg_s": SNAP_DEG, "m_s": SNAP_M, "ratio": SNAP_RATIO}, "pop": pops, "hit_word_shown": hit_word, "kinds": rows,
+		"snap": {"deg_s": SNAP_DEG, "m_s": SNAP_M, "ratio": SNAP_RATIO}, "pop": pops, "kinds": rows,
 		"limits": "One of each kind against a ball that stands still, so no pack, no chase and no knock. Parts only, not skinned bones. The count is the game's motion and compares between runs at the same fixed frame rate; the look is the film's, and only on the PC."}, "\t"))
 	file.close()
 	quit(0)
@@ -189,11 +188,6 @@ func _pop() -> void:
 			"width_of_view": snappedf(float(line[0]) * scale / view.x, 0.001),
 			"letters_of_height": snappedf(PickupLines.FONT * CAP * scale / view.y, 0.0001)})
 		await _seconds(PanelFx.POP_LIFE * 0.6 + GAP)
-	hit_word = game.presentation.player_fx.word("wham", game.player.shown_position() + Vector3.UP * 1.8)
-	_say("the player's own hit word, for scale" if hit_word else "")
-	await _seconds(1.5)
-	_say("")
-	await _seconds(GAP)
 
 
 func _process(delta: float) -> bool:

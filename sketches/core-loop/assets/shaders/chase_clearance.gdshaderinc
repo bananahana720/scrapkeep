@@ -19,6 +19,11 @@ bool chase_ground(vec3 chase_eye, mat4 chase_view) {
 	return abs(chase_at.y - bowl_rise * chase_run * chase_run - 0.15) < 0.55;
 }
 
+// How far inside the lip a paint still counts as part of the rim. A shader may ask for more before it includes this.
+#ifndef CHASE_LIP_INSET
+#define CHASE_LIP_INSET 0.4
+#endif
+
 // With the eye outside the lip, a hole is not enough: it would look through a wall, a yard deck and
 // the back of a stand. All of that opens up to the ball, and the wall wherever its outer face shows.
 // What lies below the line of sight stays.
@@ -30,7 +35,7 @@ float chase_beyond_lip(vec3 chase_eye, mat4 chase_view, vec3 chase_ball) {
 	vec3 chase_lens = chase_turn * -chase_view[3].xyz - bowl_rim.xyz;
 	float chase_out = smoothstep(bowl_rim.w - 0.3, bowl_rim.w + 0.7, length(chase_lens.xz));
 	vec3 chase_at = chase_turn * (chase_eye - chase_view[3].xyz) - bowl_rim.xyz;
-	if (chase_out <= 0.0 || chase_at.y < 0.1 || length(chase_at.xz) < bowl_rim.w - 0.4) {
+	if (chase_out <= 0.0 || chase_at.y < 0.1 || length(chase_at.xz) < bowl_rim.w - CHASE_LIP_INSET) {
 		return 0.0;
 	}
 	float chase_share = chase_eye.z / chase_ball.z;
@@ -70,4 +75,11 @@ float chase_coverage(vec3 chase_eye, mat4 chase_view) {
 bool chase_cut(vec3 chase_eye, mat4 chase_view, vec2 chase_pixel) {
 	float chase_opacity = chase_coverage(chase_eye, chase_view);
 	return chase_opacity < 1.0 && chase_opacity <= fract(52.982 * fract(dot(chase_pixel, vec2(0.06711, 0.00584))));
+}
+
+// The same for a surface that balls ride on. A face hides only what lies behind it, so a floor or a bank with the
+// ball in front of it stays whole, however steep. `normal` is the face's own, towards the eye.
+bool chase_cut_ridden(vec3 chase_eye, vec3 normal, mat4 chase_view, vec2 chase_pixel) {
+	vec3 chase_ball = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	return dot(chase_ball - chase_eye, normal) < 0.4 * horde_sight_ball.w && chase_cut(chase_eye, chase_view, chase_pixel);
 }

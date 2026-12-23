@@ -17,7 +17,7 @@ const T := preload("res://tests/support/t.gd")
 #   above the interrupted star and far off the ground telegraphs, on a crew spawned later too.
 
 const PUNCH := 30.0
-const EXPECTED_CHECKS := 20
+const EXPECTED_CHECKS := 22
 
 var _t := T.new("damage_families_test")
 var _game
@@ -76,8 +76,13 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# Ahead of the start, in the camera's view, unless `behind`: a read word stands beside its foe on
-# screen and waits for a later hit while the foe is out of view (player_fx.read_word).
+# What a hit reads is told by the badge and the sound; no word stands over the machine.
+func _read_words() -> Array:
+	return root.find_children("*", "Label3D", true, false).map(func(label): return label.text).filter(
+		func(text): return text in ["DENT", "ZZAP!"])
+
+
+# Ahead of the start, in the camera's view, unless `behind`.
 func _crew(offset: float, behind := false) -> Node3D:
 	var terrain = _game.ctx.terrain
 	var heading: Vector3 = terrain.entry_heading(1)
@@ -96,7 +101,6 @@ func _loss(crew: Node3D, kind: String, punch: float, source := "") -> float:
 
 
 func _live() -> void:
-	var marks = _game.presentation.armour_marks if _game.get("presentation") != null else null
 	var codex = _game.ctx.codex
 	_t.check("the drill crew is plated", DamageFamilies.armour_of(_crew(-40.0)) == "plated")
 	_t.check("the codex does not know plating yet", codex != null and not codex.known("armour_plated"))
@@ -105,11 +109,11 @@ func _live() -> void:
 	var hidden := _crew(-8.0, true)
 	hidden.plates = 0
 	_loss(hidden, "test_bolt", PUNCH, "weapon")
-	_t.check("a first read on a crew out of view is not spent", marks != null and marks.stamped.is_empty(), str(marks.stamped if marks != null else null))
+	_t.eq("a hit on a crew out of view puts no word up", _read_words(), [])
 	var a := _crew(-8.0)
 	a.plates = 0
 	var lost_kinetic := _loss(a, "test_bolt", PUNCH, "weapon")
-	_t.eq("the next resisted hit, in view, stamps DENT", Array(marks.stamped) if marks != null else [], ["DENT"])
+	_t.eq("a resisted hit in view puts no word over the machine", _read_words(), [])
 	_t.eq("a kinetic bolt reads resisted", String(a.get_meta("armour_read", "")), "resisted")
 	_t.check("the first read discovers the codex entry and badges the crew", codex.known("armour_plated") and a.has_node("ArmourIcon"),
 		"known %s" % codex.known("armour_plated"))
@@ -119,6 +123,10 @@ func _live() -> void:
 	var c := _crew(8.0)
 	c.plates = 0
 	var lost_arc := _loss(c, "arc", PUNCH)
+	_t.eq("a hit that reads weak puts no word over the machine", _read_words(), [])
+	var g := _crew(-16.0)
+	g.plates = 0
+	_loss(g, "electrify", PUNCH)
 	_t.near("kinetic deals 60% of a neutral hit", lost_kinetic / lost_frost, 0.6, 0.01)
 	_t.near("arc deals 125% of a neutral hit", lost_arc / lost_frost, 1.25, 0.01)
 	var d := _crew(16.0)
@@ -126,7 +134,7 @@ func _live() -> void:
 	_t.check("a hit short of the plating only chips, unread", String(d.get_meta("armour_read", "x")) == "" and chip < 10.0 * 0.6,
 		"chip %.2f" % chip)
 	_loss(a, "test_bolt", PUNCH, "weapon")
-	_t.eq("DENT and ZZAP! stamp once each per run", Array(marks.stamped) if marks != null else [], ["DENT", "ZZAP!"])
+	_t.eq("no hit of this run put a word over a machine", _read_words(), [])
 	var f := _crew(32.0)
 	f.plates = 0
 	f.plating = 0.0
@@ -141,4 +149,14 @@ func _live() -> void:
 	_t.check("the icon sits above the interrupted star, clear of ground telegraphs",
 		icon != null and icon.position.y >= 2.4 + ArmourMarks.ICON_SIZE and icon.position.y - ArmourMarks.ICON_SIZE * 0.5 > 2.0,
 		"icon at %.2f m" % (icon.position.y if icon != null else -1.0))
+	var audio = _game.presentation.audio
+	audio.sound_ready = true
+	var answers := []
+	for blow: Array in [["test_bolt", "weapon"], ["frost", ""], ["arc", ""]]:
+		audio.clear_sound_gap()
+		audio.cue_log.clear()
+		a.hp = 500.0
+		_loss(a, blow[0], PUNCH, blow[1])
+		answers.append(audio.cue_log.filter(func(c): return c[2] == "now" and String(c[1]).begins_with("armor_")).map(func(c): return c[1]))
+	_t.eq("armour that does not give sounds dull, armour that gives way cracks, and a plain hit says nothing", answers, [["armor_holds"], [], ["armor_gives"]])
 	_t.eq("the check count", _t.checks + 1, EXPECTED_CHECKS)

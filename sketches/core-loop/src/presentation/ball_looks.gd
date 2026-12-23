@@ -32,6 +32,7 @@ static var _shaders := {}
 static var _platings := {}
 static var _inside := {}
 static var _enamels := {}
+const CANOPY_PRIORITY := 43
 static var _canopy_material: ShaderMaterial
 
 
@@ -452,6 +453,7 @@ class RiderWindow extends RefCounted:
 	var pending: Array[Node] = []
 	var dirty := true
 	var centre := Vector3.ZERO
+	var clean := false
 
 	func move_to(at: Vector3) -> void:
 		if at == centre:
@@ -462,7 +464,27 @@ class RiderWindow extends RefCounted:
 
 	func track(mat: ShaderMaterial) -> void:
 		mat.set_shader_parameter("centre_at", centre)
+		if clean:
+			_unink(mat)
 		materials.append(mat)
+
+	func cut_clean() -> void:
+		if clean:
+			return
+		clean = true
+		for mat in materials:
+			_unink(mat)
+
+	func _unink(mat: ShaderMaterial) -> void:
+		mat.set_shader_parameter("ink_width", 0.0)
+		mat.set_shader_parameter("fringe", 0.0001)
+
+
+# Whatever rides this ball ends at the window without a black edge.
+static func cut_clean(roll: Node) -> void:
+	var state = roll.get_meta(RIDER_META) if roll != null and roll.has_meta(RIDER_META) else null
+	if state is RiderWindow:
+		state.cut_clean()
 
 
 static func rider_window(view: GeometryInstance3D) -> ShaderMaterial:
@@ -593,6 +615,9 @@ static func _canopy() -> ShaderMaterial:
 	if _canopy_material == null:
 		_canopy_material = ShaderMaterial.new()
 		_canopy_material.shader = CANOPY_SHADER_RES
+		# The glass lies over the ground warnings (threat_grammar.gd PRIORITY), so a mark seen
+		# through the ball never clouds it.
+		_canopy_material.render_priority = CANOPY_PRIORITY
 	return _canopy_material
 
 

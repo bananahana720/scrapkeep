@@ -84,6 +84,12 @@ func set_equipment(id: String) -> void:
 	queue_redraw()
 
 
+# For a thing that is no part and has only an icon.
+func set_mark(mark: Texture2D) -> void:
+	_equipment = mark
+	queue_redraw()
+
+
 func sign_margin() -> float:
 	return SIGN_MARK + ICON_GAP if _equipment != null else 0.0
 
@@ -155,6 +161,13 @@ func parts() -> Dictionary:
 
 func is_empty() -> bool:
 	return String(parts()["title"]) == "" and not _glyph
+
+
+# Awake, but with no name, key, price or filling ring to show from here: no plate is drawn for it.
+func says_nothing() -> bool:
+	var p := parts()
+	return String(p["title"]) == "" and keycap == "" and gauge < 0.0 and not _trading() \
+		and not (near and String(p["detail"]) != "")
 
 
 # While the player learns to steer or fits a kit, only an immediate purchase

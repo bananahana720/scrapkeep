@@ -15,6 +15,10 @@ const BRUSH := "res://assets/park/camp/brush.json"
 const TABLE_SIZE := 1.6 / 2.4
 const TABLE_TOP := 1.5
 const SEAT_Y := 1.14
+const STOVE := "res://assets/models/camp/people/moss_place.glb"
+const STOVE_THINGS := "res://assets/models/camp/people/stove_things.glb"
+const TINS: Array[String] = ["res://assets/models/camp/story/lunch_tin_string.glb", "res://assets/models/camp/story/lunch_tin_closed.glb"]
+const STOVE_SIZE := 1.6
 const PYLON_X := 6.3
 const PYLON_BAYS := [1.0, 3.3, 5.5, 7.5, 9.3, 10.9]
 const CRADLE_R := 3.0
@@ -34,19 +38,23 @@ var places := {}
 var bulbs: Array[Vector3] = []
 var arms: Array[Node3D] = []
 var needles: Array[Node3D] = []
+var gate_lamps: Array[Node3D] = []
 var cups: Array[Node3D] = []
 var trophies: Array[Node3D] = []
-var boots: Array[Node3D] = []
+var stove_door: Node3D
+# The fire's light: on the ground before the door, and in the firebox.
+var stove_glows: Array[Decal] = []
 
 
 # The yard is made in the pieces handed back, each short enough for one frame.
 func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
-	var out: Array[Callable] = [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _flatcar, _stools, _bulb_string,
-		_leaves, _dust]
+	var out: Array[Callable] = []
 	for key: String in Kit.MATERIALS:
-		out.push_front(Kit.material.bind(key))
+		out.append(Kit.material.bind(key))
+	out.append_array([_cradle, _table, _fire, _bulb_string, _wagon, _gate, _lockers, _moss, _generator, _stove, _music, _radio, _trophies,
+		_book, _board, _pen, _lane, _slab, _flatcar, _stools, _leaves, _dust])
 	out.append_array(Scrap.pieces(root, ground))
 	var stands := {}
 	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
@@ -58,7 +66,8 @@ func pieces(under: Node3D, land) -> Array[Callable]:
 
 # The files the plants are made of, for whoever reads them in beforehand.
 static func files() -> Array[String]:
-	var out: Array[String] = []
+	var out: Array[String] = [STOVE, STOVE_THINGS]
+	out.append_array(TINS)
 	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
 		var model: String = Flora.Rows.SPECIES[stand[0]].model
 		if model not in out:
@@ -121,7 +130,12 @@ func _dust() -> void:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_custom_data = true
-	multi.mesh = QuadMesh.new()
+	var haze := ShaderMaterial.new()
+	haze.shader = load("res://assets/park/camp/camp_dust.gdshader")
+	haze.set_shader_parameter("home", ground.global_position)
+	var bank := QuadMesh.new()
+	bank.material = haze
+	multi.mesh = bank
 	multi.instance_count = BANKS
 	for k in BANKS:
 		var z := lerpf(18.0, -80.0, (k + rng.randf()) / BANKS)
@@ -130,13 +144,9 @@ func _dust() -> void:
 		var high := rng.randf_range(2.2, 4.4)
 		multi.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(wide, high, 1.0)), Vector3(x, ground.height(x, z) + high * 0.36, z)))
 		multi.set_instance_custom_data(k, Color(rng.randf(), 0.0, 0.0))
-	var haze := ShaderMaterial.new()
-	haze.shader = load("res://assets/park/camp/camp_dust.gdshader")
-	haze.set_shader_parameter("home", ground.global_position)
 	var view := MultiMeshInstance3D.new()
 	view.name = "Dust"
 	view.multimesh = multi
-	view.material_override = haze
 	view.custom_aabb = AABB(Vector3(-24.0, -2.0, -100.0), Vector3(48.0, 12.0, 130.0))
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(view)
@@ -234,6 +244,7 @@ func _gate() -> void:
 		"steam_b": Vector3(-4.15, 1.1, 3.2), "steam_c": Vector3(10.6, 3.4, -2.8), "lamp_l": Vector3(-4.5, 7.35, 1.9), "lamp_r": Vector3(4.5, 7.35, 1.9)})
 	for side: float in [-1.0, 1.0]:
 		arms.append(_arm(holder, side))
+		gate_lamps.append(_gate_lamp(holder, side))
 	for row: Array in [[2.9, 0.0, 0.52], [2.0, 0.85, 0.36], [2.0, -0.75, 0.36]]:
 		_gauge(holder, Vector3(-PYLON_X + 1.35 + 0.02 * row[0], row[0], 1.75 + row[1] * 0.02), row[1], row[2])
 
@@ -266,10 +277,20 @@ func _pylon(kit: Kit, side: float) -> void:
 		if turn == side or side > 0.0:
 			for k in 5:
 				kit.rod(out - Vector3.UP * (0.25 + k * 0.19), out - Vector3.UP * (0.33 + k * 0.19), 0.19, "concrete", 10, 0.1)
-	# The work lamp on its bracket.
-	kit.bar(Vector3(x - side * 0.8, 7.5, 0.7), Vector3(x - side * 1.75, 7.75, 1.8), 0.09, 0.09, "iron")
-	var lamp := Transform3D(Basis.looking_at(Vector3(-side * 0.35, -0.72, 0.75)), Vector3(x - side * 1.8, 7.5, 1.9))
-	# A deep dish: iron outside, bright tin inside, the bulb far back behind a wire guard.
+	kit.bar(Vector3(x - side * 0.8, 7.5, 0.7), _lamp_hook(side), 0.09, 0.09, "iron")
+
+
+# Where the bracket of a pylon's work lamp ends.
+func _lamp_hook(side: float) -> Vector3:
+	return Vector3(side * (PYLON_X - 1.75), 7.95, 1.8)
+
+
+# A deep dish: iron outside, bright tin inside, the bulb far back behind a wire guard. It hangs free.
+func _gate_lamp(holder: Node3D, side: float) -> Node3D:
+	var kit := Kit.new()
+	var lamp := Transform3D(Basis.looking_at(Vector3(-side * 0.35, -0.72, 0.75)), Vector3(-side * 0.05, -0.62, 0.1))
+	kit.rod(Vector3.ZERO, lamp * Vector3(0.0, 0.0, 0.55), 0.035, "iron", 8)
+	kit.rod(Vector3(-0.09, 0.0, 0.0), Vector3(0.09, 0.0, 0.0), 0.075, "worn", 10)
 	kit.rod(lamp * Vector3(0.0, 0.0, 0.62), lamp * Vector3(0.0, 0.0, 0.3), 0.15, "iron", 14)
 	kit.rod(lamp * Vector3(0.0, 0.0, 0.32), lamp * Vector3(0.0, 0.0, -0.3), 0.2, "iron", 18, 0.62, false, false)
 	kit.cup(lamp * Vector3(0.0, 0.0, 0.26), lamp * Vector3(0.0, 0.0, -0.3), 0.14, 0.59, "dish", 18)
@@ -277,6 +298,7 @@ func _pylon(kit: Kit, side: float) -> void:
 	for k in 3:
 		var across := Vector3(cos(k * PI / 3.0), sin(k * PI / 3.0), 0.0) * 0.6
 		kit.rod(lamp * (across + Vector3(0.0, 0.0, -0.3)), lamp * (-across + Vector3(0.0, 0.0, -0.3)), 0.014, "iron", 5)
+	return kit.finish(holder, "LampLeft" if side < 0.0 else "LampRight", Transform3D(Basis.IDENTITY, _lamp_hook(side)), false)
 
 
 func _arm(holder: Node3D, side: float) -> Node3D:
@@ -328,6 +350,32 @@ func _gauge(holder: Node3D, at: Vector3, across: float, radius: float) -> void:
 	kit.bar(Vector3(-radius * 0.16, 0, 0.08), Vector3(radius * 0.7, 0, 0.08), 0.04, 0.02, "iron")
 	var needle := kit.finish(face, "Needle", Transform3D.IDENTITY, false)
 	needles.append(needle)
+
+
+# Where the ball stands overnight: two worn rails with a saddle bent into them, low enough to roll out of,
+# under a lamp on a bracket.
+func _cradle() -> void:
+	var kit := Kit.new()
+	for z: float in [-1.25, 0.0, 1.25]:
+		kit.box(Vector3(2.9, 0.16, 0.3), Transform3D(Basis(Vector3.UP, 0.05 * z), Vector3(0.04 * z, 0.02, z)), "timber")
+	for side: float in [-1.0, 1.0]:
+		kit.bar(Vector3(side * 1.12, 0.10, -1.5), Vector3(side * 1.12, 0.10, 1.5), 0.17, 0.03, "iron")
+		kit.bar(Vector3(side * 1.12, 0.16, -1.5), Vector3(side * 1.12, 0.16, 1.5), 0.04, 0.12, "iron")
+		kit.bar(Vector3(side * 1.12, 0.235, -1.5), Vector3(side * 1.12, 0.235, 1.5), 0.085, 0.045, "iron")
+		for z: float in [-0.62, 0.62]:
+			kit.arc(Vector3(0.0, 1.12, z), Vector3.RIGHT, Vector3.UP, 1.18, 270.0 + side * 24.0 - 18.0, 270.0 + side * 24.0 + 18.0, 0.2, 0.05, "iron", false, 9)
+			kit.bar(Vector3(side * 0.82, 0.08, z), Vector3(side * 0.98, 0.5, z), 0.13, 0.13, "iron")
+		kit.box(Vector3(0.34, 0.3, 0.3), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(side * 0.5, 0.12, -1.02)), "timber")
+	# The lamp's arm comes from the pole of the bulbs beside it, stayed with a wire.
+	var pole := Vector3(1.75, 0.0, 0.77)
+	var tip := Vector3(0.0, 4.2, 0.0)
+	kit.rod(pole + Vector3.UP * 3.95, tip, 0.04, "iron", 8)
+	kit.rod(pole + Vector3.UP * 4.55, tip, 0.012, "iron", 5)
+	kit.rod(tip, tip + Vector3.DOWN * 0.28, 0.016, "iron", 5)
+	kit.rod(Vector3(0.0, 3.92, 0.0), Vector3(0.0, 3.80, 0.0), 0.07, "iron", 14, 0.12)
+	kit.cup(Vector3(0.0, 3.82, 0.0), Vector3(0.0, 3.62, 0.0), 0.12, 0.42, "plate", 20)
+	kit.rod(Vector3(0.0, 3.80, 0.0), Vector3(0.0, 3.62, 0.0), 0.05, "bulb", 12, 0.075)
+	_hold(kit, "cradle", {"ball": Vector3.ZERO, "lamp": Vector3(0.0, 3.55, 0.0)})
 
 
 func _table() -> void:
@@ -614,7 +662,7 @@ func _moss() -> void:
 	_hold(kit, "moss", {"interact": Vector3(0.0, 1.0, 2.6), "seat": Vector3(0.0, 0.0, -1.5), "lamp": Vector3(0.0, 3.3, 0.2)})
 
 
-# A small generator on a sled, its cable run to the bulbs, with somebody's legs sticking out from under it.
+# A small generator on a sled, its cable run to the bulbs, and the board to lie on under it.
 func _generator() -> void:
 	var kit := Kit.new()
 	for x: float in [-1.0, 1.0]:
@@ -637,26 +685,86 @@ func _generator() -> void:
 	kit.box(Vector3(0.5, 0.4, 0.16), Transform3D(Basis.IDENTITY, Vector3(0.75, deck + 1.05, 0.35)), "timber")
 	for x: float in [0.62, 0.86]:
 		kit.rod(Vector3(x, deck + 1.08, 0.43), Vector3(x, deck + 1.08, 0.46), 0.085, "brass", 14)
-	# The roll of tools beside, a lamp on the ground and the board Moss lies on.
+	# The roll of tools beside, and the board for whoever works underneath.
 	kit.box(Vector3(0.95, 0.05, 1.9), Transform3D(Basis.IDENTITY, Vector3(0.0, _drop("generator", 0.0, 1.4) + 0.06, 1.0)), "plank")
 	kit.box(Vector3(0.9, 0.03, 0.55), Transform3D(Basis(Vector3.UP, 0.5), Vector3(1.75, _drop("generator", 1.75, 1.7) + 0.05, 1.7)), "canvas")
 	for k in 4:
 		kit.rod(Vector3(1.5 + k * 0.15, _drop("generator", 1.75, 1.7) + 0.09, 1.55), Vector3(1.6 + k * 0.17, _drop("generator", 1.75, 1.7) + 0.09, 1.85 + 0.04 * (k % 2)), 0.024, "worn", 6)
-	var holder := _hold(kit, "generator", {"smoke": Vector3(-0.8, deck + 1.9, -0.45), "wrench": Vector3(0.0, 0.5, 0.4)})
-	for side: float in [-1.0, 1.0]:
-		var leg := Kit.new()
-		# Hip at the origin, the foot out along +Z, toes up.
-		var knee := Vector3(0.02 * side, 0.10 if side > 0.0 else 0.34, 0.62)
-		var heel := Vector3(0.05 * side, 0.0, 1.22 if side > 0.0 else 1.05)
-		leg.rod(Vector3(0.0, 0.05, 0.0), knee, 0.15, "denim", 14, 0.125)
-		leg.rod(knee, heel, 0.125, "denim", 14, 0.105)
-		leg.finish(holder, "Leg%d" % int(side), Transform3D(Basis.IDENTITY, Vector3(side * 0.2, _drop("generator", 0.0, 1.4) + 0.2, 0.75)))
-		var boot := Kit.new()
-		boot.rod(Vector3(0.0, 0.0, -0.16), Vector3(0.0, 0.0, 0.05), 0.125, "leather", 14, 0.13)
-		boot.box(Vector3(0.2, 0.36, 0.17), Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0.0, 0.13, 0.05)), "leather")
-		boot.rod(Vector3(0.0, 0.30, -0.02), Vector3(0.0, 0.30, 0.14), 0.1, "leather", 14, 0.105)
-		boot.box(Vector3(0.22, 0.52, 0.05), Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0.0, 0.12, 0.155)), "iron")
-		boots.append(boot.finish(holder, "Boot%d" % int(side), Transform3D(Basis(Vector3.BACK, -side * 0.28), holder.get_node("Leg%d" % int(side)).position + heel)))
+	_hold(kit, "generator", {"smoke": Vector3(-0.8, deck + 1.9, -0.45)})
+
+
+# A stove under the open sky beside the road, and a bench. Drawn like the crew at 1.6 times its model, in whose
+# metres the points are.
+func _stove() -> void:
+	var kit := Kit.new()
+	kit.solid_box(Vector3(0.90, 1.0, 0.74), Transform3D(Basis.IDENTITY, Vector3(-0.78, 0.5, 0.0)))
+	kit.solid_box(Vector3(1.5, 0.94, 0.74), Transform3D(Basis.IDENTITY, Vector3(0.44, 0.47, 0.0)))
+	# Split wood, thrown down beside it.
+	for log: Array in [[-1.62, 0.07, 0.05, 0.1, 0.07], [-1.46, 0.06, 0.02, -0.2, 0.06], [-1.77, 0.06, -0.04, 0.35, 0.06], [-1.55, 0.18, 0.0, 0.5, 0.06],
+			[-1.69, 0.17, 0.06, -0.12, 0.065], [-1.36, 0.05, 0.36, 1.1, 0.055]]:
+		var way := Vector3(sin(log[3]), 0.0, cos(log[3])) * 0.26
+		var mid := Vector3(log[0], log[1] + _drop("stove", log[0], log[2], STOVE_SIZE), log[2])
+		kit.rod(mid - way, mid + way, log[4], "timber", 7)
+		for end: float in [-1.0, 1.0]:
+			kit.rod(mid + way * end, mid + way * end * 1.012, log[4] * 0.86, "new_plank", 7)
+	var holder := _hold(kit, "stove", {"door": Vector3(-0.78, 0.58, 0.3), "pipe": Vector3(-0.60, 1.77, -0.22), "tins": Vector3(0.63, 1.07, -0.09)}, STOVE_SIZE)
+	var made := _model(STOVE, holder, Transform3D(Basis.from_scale(Vector3.ONE * STOVE_SIZE), Vector3.ZERO))
+	stove_door = made.find_child("Door", true, false)
+	# Loaf, string, pencil and the rest are small: from further off nobody can tell them apart.
+	for view: MeshInstance3D in _model(STOVE_THINGS, made, Transform3D.IDENTITY).find_children("*", "MeshInstance3D", true, false):
+		view.visibility_range_end = 45.0
+		view.visibility_range_end_margin = 3.0
+	# Two tins on the bench.
+	for tin: Array in [["tin_a", TINS[0], 78.0], ["tin_b", TINS[1], 97.0]]:
+		_model(tin[1], made, Transform3D(Basis(Vector3.UP, deg_to_rad(tin[2])), made.find_child(tin[0], true, false).position))
+	_smoke(holder, Vector3(-0.60, 1.74, -0.22) * STOVE_SIZE, Vector2(1.7, 3.4))
+	_smoke(holder, Vector3(0.63, 1.03, -0.09) * STOVE_SIZE, Vector2(0.55, 1.1), Color(0.86, 0.78, 0.72), 0.30)
+	# Camp has its six lamps. What the fire throws past the door lies on the ground as a glow, and never on the stove's own iron.
+	for row: Array in [["Glow", Vector3(3.4, 1.6, 3.2), Vector3(-0.62, 0.0, 1.1), ground.LAND_LAYER], ["Firebox", Vector3(0.74, 0.50, 0.62), Vector3(-0.78, 0.55, 0.02), 1]]:
+		var glow := Decal.new()
+		glow.name = row[0]
+		glow.size = row[1] * STOVE_SIZE
+		glow.position = row[2] * STOVE_SIZE
+		glow.cull_mask = row[3]
+		glow.texture_emission = _pool()
+		glow.modulate = Color("ff7a2c")
+		glow.albedo_mix = 0.0
+		glow.distance_fade_enabled = true
+		glow.distance_fade_begin = 60.0
+		glow.distance_fade_length = 20.0
+		holder.add_child(glow)
+		stove_glows.append(glow)
+
+
+# A round pool of light, brightest a little before the middle.
+static func _pool() -> GradientTexture2D:
+	var fall := Gradient.new()
+	fall.offsets = PackedFloat32Array([0.0, 0.25, 0.6, 1.0])
+	fall.colors = PackedColorArray([Color.WHITE, Color(0.55, 0.55, 0.55), Color(0.13, 0.13, 0.13), Color.BLACK])
+	var out := GradientTexture2D.new()
+	out.gradient = fall
+	out.fill = GradientTexture2D.FILL_RADIAL
+	out.fill_from = Vector2(0.5, 0.36)
+	out.fill_to = Vector2(0.5, 0.95)
+	out.width = 128
+	out.height = 128
+	return out
+
+
+# A modeller's part: its slots named camp_* wear Camp's own materials, and its solid stays out.
+func _model(path: String, under: Node3D, at: Transform3D) -> Node3D:
+	var made: Node3D = (load(path) as PackedScene).instantiate()
+	made.transform = at
+	under.add_child(made)
+	for solid: StaticBody3D in made.find_children("*", "StaticBody3D", true, false):
+		solid.free()
+	for view: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		for k in view.mesh.get_surface_count():
+			var slot := view.mesh.surface_get_material(k)
+			var key := slot.resource_name.trim_prefix("camp_") if slot != null and slot.resource_name.begins_with("camp_") else ""
+			if Kit.MATERIALS.has(key) or Kit.GLOW.has(key):
+				view.set_surface_override_material(k, Kit.material(key))
+	return made
 
 
 # A slab of the old dam, tipped on its own rubble: the jump from the road back into the yard.

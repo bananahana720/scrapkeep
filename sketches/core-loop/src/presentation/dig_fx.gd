@@ -8,11 +8,14 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SmashKits := preload("res://src/world/smash_kits.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const RUPTURE_SECONDS := 0.45
 const BURST_SECONDS := 0.85
 const GRIT_REACH := 22.0
 const GRIT_INTERVAL := 0.2
+## Whoever has to stay under a cave's roof asks the nodes in this group, see roof_at.
+const ROOF_GROUP := &"cave_roof"
 const LAMP_SHADER_PATH := "res://assets/materials/dig_mechanical/lamp_motion.gdshader"
 static var lamp_shader_path := LAMP_SHADER_PATH
 
@@ -23,6 +26,11 @@ static func reset_for_tests() -> void:
 var available := false
 var lamp_centres: Array[Vector3] = []
 var lamp_views: Array[MultiMeshInstance3D] = []
+# Lamps the park's own rows stand and the ball can knock out; they join and leave lamp_centres.
+var _post_lamps: Array[Vector3] = []
+var _post_wait := 0.0
+## The cave roof of a park under ground, null under open sky.
+var vault: RefCounted
 var faces: Array[Vector3] = []
 var cable_pulses: Array = []
 var ruptures: Array = []
@@ -47,7 +55,13 @@ var _cold_open_shown := false
 var _story: StageCard
 
 
+## Height of the roof over a place in the stage that is shown, INF under open sky.
+func roof_at(x: float, z: float) -> float:
+	return vault.roof_at(x, z) if vault != null and is_visible_in_tree() else INF
+
+
 func prepare(stage_root: Node3D, map: RefCounted) -> void:
+	add_to_group(ROOF_GROUP)
 	_stage_root = stage_root
 	_map = map
 	if ResourceLoader.exists(lamp_shader_path):
@@ -72,6 +86,22 @@ func finish_build() -> void:
 	Kit.follow_quality(self)
 
 
+## Puts the standing lamp posts in the list the lamp pool draws from and takes the knocked-out ones off it.
+func sync_post_lamps() -> void:
+	if not is_inside_tree():
+		return
+	var now: Array[Vector3] = []
+	for marker in get_tree().get_nodes_in_group(SmashKits.LAMP_GROUP):
+		if (marker as Node3D).is_visible_in_tree():
+			now.append(to_local((marker as Node3D).global_position))
+	if now == _post_lamps:
+		return
+	for at in _post_lamps:
+		lamp_centres.erase(at)
+	lamp_centres.append_array(now)
+	_post_lamps = now
+
+
 func bind_context(ctx, stage: int) -> void:
 	if _ctx == null:
 		_ctx = ctx
@@ -84,8 +114,6 @@ func bind_context(ctx, stage: int) -> void:
 			ctx.events.boss_arena_entered.connect(_dismiss_cards)
 		if ctx.events.has_signal("flow_changed"):
 			ctx.events.flow_changed.connect(_on_flow_changed)
-		if ctx.events.has_signal("rescue_completed"):
-			ctx.events.rescue_completed.connect(_on_rescue_completed)
 		ctx.terrain.stage_freed.connect(_on_stage_freed)
 	_on_stage_entered(stage, false)
 
@@ -115,8 +143,6 @@ func _on_stage_freed(stage: int) -> void:
 		_ctx.events.boss_arena_entered.disconnect(_dismiss_cards)
 	if _ctx.events.has_signal("flow_changed") and _ctx.events.flow_changed.is_connected(_on_flow_changed):
 		_ctx.events.flow_changed.disconnect(_on_flow_changed)
-	if _ctx.events.has_signal("rescue_completed") and _ctx.events.rescue_completed.is_connected(_on_rescue_completed):
-		_ctx.events.rescue_completed.disconnect(_on_rescue_completed)
 	_dismiss_cards()
 	active = false
 	set_process(false)
@@ -136,20 +162,6 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		if not card.is_empty():
 			_cold_open_shown = true
 			_enqueue(card)
-
-
-func _on_rescue_completed(quest_id: String) -> void:
-	if not active or _map == null or not ("park" in _map):
-		return
-	var matched := false
-	for row in _map.park.get("rescue_rows", []):
-		if String(row.get("quest", "")) == quest_id:
-			matched = true
-			break
-	if not matched:
-		return
-	for beat in LoreRows.kest_rescue_banter():
-		_enqueue(beat)
 
 
 func _deactivate() -> void:
@@ -259,6 +271,10 @@ func _process(delta: float) -> void:
 	if _frozen or not active:
 		return
 	_clock += delta
+	_post_wait -= delta
+	if _post_wait <= 0.0:
+		_post_wait = 0.25
+		sync_post_lamps()
 	if _story != null:
 		_story.step(delta)
 	_tick_wayfinding_fx()

@@ -19,8 +19,8 @@ const T := preload("res://tests/support/t.gd")
 # - soaked crews: the chaser, the hooker and the sluice flap read "wet" (arc 125%, nothing
 #   resisted); the jolt layer is dry;
 # - wind-ups: the local crews and the retired mat still have playable tells;
-# - live: a sluice flap launches a FAST ball along its line and flings a slow one; a hooker's
-#   tether snaps on a harpoon bite on world geometry ("hook"); a jolt layer's mat laid on
+# - live: a sluice flap launches a FAST ball along its line and flings a slow one; a hooker
+#   in tow swings round on a harpoon bite on world geometry; a jolt layer's mat laid on
 #   standing water spreads WET_SPREAD wider; a boom tender pins a cruising ball in its lane, and
 #   a FAST ball bursts its floats instead, all five a strike. Each discovers its codex entry.
 
@@ -37,6 +37,7 @@ var _ball_at := Vector3.ZERO
 var _hooker: Node3D
 var _clock := 0.0
 var _started := false
+var _thrown := false
 var _done := false
 
 
@@ -91,7 +92,7 @@ func _tables() -> void:
 	for kind in SPILLWAY:
 		wired.append([Roster.built(kind), int(Roster.row(kind).get("world", 0)), Director.KIND_NAMES.has(kind), DirectorCards.CARDS.has(kind)])
 	_t.eq("each is a built world 1 kind with a director card", wired, [[true, 1, true, true], [true, 1, true, true], [true, 1, true, true], [true, 1, true, true]])
-	_t.check("the hooker breaks on a hook", "hook" in Roster.row("hooker")["breaks"], str(Roster.row("hooker")["breaks"]))
+	_t.eq("the hooker holds nothing", Roster.row("hooker")["holds"], false)
 
 
 func _soaked() -> void:
@@ -125,18 +126,21 @@ func _physics_process(delta: float) -> bool:
 	_clock += delta
 	# The flap checks wait for the ball to settle on the park floor.
 	if _hooker == null:
-		if _game.player.state.on_floor() or _clock > LIMIT:
+		if _thrown:
+			# The flap and the boom threw the ball. The hooker meets one that lies still.
+			_game.player.reset_to(_ball_at)
+			_hooker = _spawn("hooker")
+			_clock = 0.0
+		elif _game.player.state.on_floor() or _clock > LIMIT:
 			_flaps()
 			_wet_mat()
 			_boom()
-			_ball_at = _game.player.ball_position()
-			_hooker = _spawn("hooker")
-			_clock = 0.0
+			_thrown = true
 		return false
-	if _fleet.holds.held(_hooker):
+	if _hooker.jerked > 0:
 		return _hook_out()
 	if _clock > LIMIT:
-		_t.check("the hooker held the ball", false, "never held in %.0f s" % LIMIT)
+		_t.check("the hooker jerked the ball", false, "never in %.0f s, the ball is %.0f m off" % [LIMIT, _hooker.global_position.distance_to(_game.player.ball_position())])
 		return _finish()
 	return false
 
@@ -180,12 +184,11 @@ func _flap_live(tier: int) -> Node3D:
 
 func _flaps() -> void:
 	var fast := _flap_live(SpeedTier.FAST)
-	_t.eq("a FAST ball rides the flap and is never held", [fast.rides, fast.flings, fast.broken_by, _fleet.holds.held(fast)],
-		[1, 0, "speed", false])
+	_t.eq("a FAST ball rides the flap and is never held", [fast.rides, fast.flings, _fleet.holds.held(fast)], [1, 0, false])
 	_t.check("riding the flap discovers its codex entry", _combat.discovered.has("flap_ride"), str(_combat.discovered.keys()))
 	fast.queue_free()
-	var slow := _flap_live(SpeedTier.CRUISE)
-	_t.eq("a cruising ball is flung", [slow.rides, slow.flings, _fleet.holds.held(slow)], [0, 1, true])
+	var slow := _flap_live(SpeedTier.WALK)
+	_t.eq("a slow ball is thrown once and never held", [slow.rides, slow.flings, _fleet.holds.held(slow)], [0, 1, false])
 	_fleet.holds.clear()
 	slow.queue_free()
 
@@ -218,13 +221,13 @@ func _boom_live(tier: int) -> Node3D:
 
 
 func _boom() -> void:
-	var slow := _boom_live(SpeedTier.CRUISE)
-	_t.eq("a cruising ball in the lane is pinned", [slow.pinned, slow.pops, _fleet.holds.held(slow)], [1, 0, true])
+	var slow := _boom_live(SpeedTier.WALK)
+	_t.eq("a slow ball in the lane is struck once and never held", [slow.struck, slow.pops, _fleet.holds.held(slow)], [1, 0, false])
 	_fleet.holds.clear()
 	slow.queue_free()
 	var fast := _boom_live(SpeedTier.FAST)
-	_t.check("a FAST ball bursts the floats it touches and is never pinned",
-		fast.pops >= 1 and fast.pinned == 0 and not _fleet.holds.held(fast), "pops %d pinned %d" % [fast.pops, fast.pinned])
+	_t.check("a FAST ball bursts the floats it touches and is not struck",
+		fast.pops >= 1 and fast.struck == 0 and not _fleet.holds.held(fast), "pops %d struck %d" % [fast.pops, fast.struck])
 	_t.check("bursting a float discovers its codex entry", _combat.discovered.has("boom_pop"), str(_combat.discovered.keys()))
 	fast.queue_free()
 	var bowl := _boom_live(SpeedTier.FAST)
@@ -240,12 +243,12 @@ func _boom() -> void:
 func _hook_out() -> bool:
 	var player = _game.player
 	player.kit.anchor_body = null
-	var snaps_before: int = _hooker.snaps
+	_t.check("the hooker jerked the ball", true, "%.2f s after it came" % _clock)
+	_t.eq("the jerk is no hold", _fleet.holds.held(_hooker), false)
+	_hooker.take_in_tow()
 	_game.events.grapple_fired.emit(player.ball_position() + Vector3(0.0, 4.0, 6.0))
-	var last: Dictionary = _fleet.holds.last_release
-	_t.eq("a bite on a post snaps the tether by the hook", [_fleet.holds.held(_hooker), String(last.get("reason", "")),
-		_hooker.snaps - snaps_before, _hooker.broken_by], [false, "hook", 1, "hook"])
-	_t.check("hooking out discovers its codex entry", _combat.discovered.has("hook_out"), str(_combat.discovered.keys()))
+	_t.check("the rig stays in tow on a hook", _hooker.towing(), "")
+	_t.check("hooking a post with a rig in tow discovers its codex entry", _combat.discovered.has("hook_out"), str(_combat.discovered.keys()))
 	return _finish()
 
 
