@@ -39,6 +39,7 @@ func _stands(hz: int) -> void:
 	var rule: Dictionary = w.spec.get("crowd", {})
 	_t.check("%d Hz: the Dam's row asks for a free lane, one attacker and one big machine" % hz,
 		rule.get("lane", false) and rule.get("attackers", 0) == 1 and rule.get("large_max", 0) == 1, str(rule))
+	_t.eq("%d Hz: and for the whole ramp: as long and as wide as the water" % hz, rule.get("lane_on", []).map(func(m): return float(m)), [0.0, Count.RUN, Count.SPAN])
 	game.world.director.near_warden(w.spec, 0.0)
 	if T.plant_active("--plant-no-lane"):
 		game.world.director.crowd = rule.merged({"lane": false}, true)
