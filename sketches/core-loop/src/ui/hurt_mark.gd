@@ -2,7 +2,7 @@ extends Control
 
 # What just took health or armour, and from where: a red arc round the ball on the side of whoever
 # dealt it, with their shape in the middle. A blow from all sides closes the ring. One at a time,
-# the heaviest stays. What hits from ahead in plain sight needs no mark.
+# the heaviest stays. What hits from ahead in plain sight needs no mark. The picture never lies on the ball.
 
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -28,6 +28,13 @@ const RING := 1.5
 const RING_PAD := 26.0
 const RING_MIN := 88.0
 const EDGE := 12.0
+# The bare ball's cage, in metres. Parts and armour can stand out further.
+const CAGE_M := Tuning.RADIUS * 1.32
+# At the screen's edge the picture moves along the ring by up to this much, and takes the other way round
+# only when that is shorter by TURN_HOLD.
+const TURN_MOST := 2.2
+const TURN_HOLD := 0.5
+const TURN_STEP := 0.05
 # Nearer than this on the ground, it came from below or from all sides.
 const UNDER_BALL_M := 1.2
 # This close to straight ahead and in the picture, the player saw it.
@@ -42,6 +49,9 @@ var weight := 0.0
 # Where it came from, or INF for all sides.
 var from := Vector3.INF
 var _age := SECONDS
+var _ball_m := CAGE_M
+# Which way round the picture went last, 1 or -1.
+var _turned := 0.0
 
 
 func setup(game_ref) -> void:
@@ -81,6 +91,9 @@ func take(blow: Dictionary) -> void:
 	weight = maxf(weight, lost) if again else lost
 	heavy = bool(blow.get("marked", false)) or (again and heavy)
 	id = next
+	if not again:
+		_ball_m = maxf(CAGE_M, game.build.shell_reach())
+		_turned = 0.0
 	from = place
 	# The same thing hitting on keeps its mark standing, it does not come in anew.
 	_age = minf(_age, IN_S) if again else 0.0
@@ -105,7 +118,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-# {centre, radius, way, half, disc, picture} on the screen, empty while nothing stands.
+# {centre, radius, way, seat, half, disc, picture} on the screen, empty while nothing stands. `way` is where
+# it came from, `seat` where the picture stands.
 func shape() -> Dictionary:
 	var cam: Camera3D = game.camera.cam if game != null and shown() else null
 	var ball: Vector3 = game.player.shown_position() if cam != null else Vector3.ZERO
@@ -116,22 +130,45 @@ func shape() -> Dictionary:
 	var picture := PICTURE.y if heavy else PICTURE.x
 	var disc := picture * (FoeShapes.REACH + CLEAR) + STROKE * 0.5
 	var way := StopRing.ground_dir(cam, ball, from) if from.is_finite() else Vector2.DOWN
-	var radius := maxf(ball_px * RING + RING_PAD, RING_MIN)
-	# At the foot of the picture the arc comes nearer rather than leave it.
-	var room := Rect2(Vector2.ZERO, size).grow(-disc - EDGE)
-	if room.has_point(centre):
-		if way.y > 0.0:
-			radius = minf(radius, (room.end.y - centre.y) / way.y)
-		if absf(way.x) > 0.0:
-			radius = minf(radius, ((room.end.x - centre.x) if way.x > 0.0 else (centre.x - room.position.x)) / absf(way.x))
-	return {"centre": centre, "radius": radius, "way": way, "half": PI if not from.is_finite() else (HALF.y if heavy else HALF.x), "disc": disc, "picture": picture}
+	var radius := maxf(maxf(ball_px * RING + RING_PAD, RING_MIN), ball_px * _ball_m / Tuning.RADIUS + disc + UNDER + GAP)
+	var turn := _turn(centre, way * radius, Rect2(Vector2.ZERO, size).grow(-disc - EDGE))
+	return {"centre": centre, "radius": radius, "way": way, "seat": way.rotated(turn), "half": PI if not from.is_finite() else (HALF.y if heavy else HALF.x), "disc": disc, "picture": picture}
+
+
+# How far round the ring the picture has to go to be whole on the screen.
+func _turn(centre: Vector2, arm: Vector2, room: Rect2) -> float:
+	if room.has_point(centre + arm):
+		return 0.0
+	var best := 0.0
+	for side: float in [1.0, -1.0]:
+		var turn := _turn_to(centre, arm, room, side)
+		if turn != 0.0 and (best == 0.0 or absf(turn) + (TURN_HOLD if _turned == -side else 0.0) < absf(best) + (TURN_HOLD if _turned == side else 0.0)):
+			best = turn
+	_turned = signf(best)
+	return best
+
+
+func _turn_to(centre: Vector2, arm: Vector2, room: Rect2, side: float) -> float:
+	var short := 0.0
+	while short < TURN_MOST:
+		var enough := short + TURN_STEP
+		if room.has_point(centre + arm.rotated(enough * side)):
+			for i in 6:
+				var middle := (short + enough) * 0.5
+				if room.has_point(centre + arm.rotated(middle * side)):
+					enough = middle
+				else:
+					short = middle
+			return enough * side
+		short = enough
+	return 0.0
 
 
 func rect() -> Rect2:
 	var at := shape()
 	if at.is_empty():
 		return Rect2()
-	var middle: Vector2 = at.centre + at.way * at.radius
+	var middle: Vector2 = at.centre + at.seat * at.radius
 	return Rect2(middle - Vector2.ONE * at.disc, Vector2.ONE * at.disc * 2.0)
 
 
@@ -143,13 +180,14 @@ func _draw() -> void:
 	var grow := 1.0 if UiTokens.reduced_motion else lerpf(FROM_SCALE, 1.0, smoothstep(0.0, IN_S, _age))
 	var radius: float = at.radius * grow
 	var turn: float = at.way.angle()
+	var seat: float = at.way.angle_to(at.seat)
 	var skip: float = (at.disc + STROKE * 0.5 + GAP) / radius
 	for side: float in [-1.0, 1.0]:
-		var near := turn + side * skip
-		var far := turn + side * maxf(at.half, skip + 0.12)
+		var near := turn + seat + side * skip
+		var far := turn + (seat + side * PI if at.half >= PI else side * maxf(at.half, side * seat + skip + 0.12))
 		_arc(at.centre, radius, near, far, STROKE + UNDER, Color(UiTokens.INK, 0.7 * there))
 		_arc(at.centre, radius, near, far, STROKE, Color(Palette.HAZARD, there))
-	var middle: Vector2 = at.centre + at.way * radius
+	var middle: Vector2 = at.centre + at.seat * radius
 	draw_circle(middle, at.disc + (STROKE + UNDER) * 0.5, Color(UiTokens.INK, 0.7 * there), true, -1.0, true)
 	draw_circle(middle, at.disc, Color(UiTokens.STEEL_FILL, there), true, -1.0, true)
 	draw_arc(middle, at.disc, 0.0, TAU, 48, Color(Palette.HAZARD, there), STROKE, true)

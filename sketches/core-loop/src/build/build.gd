@@ -1106,6 +1106,11 @@ func _redraw(immediate := false) -> void:
 	_show_shell()
 
 
+# How far the parts and armour on the ball stand out from its middle, in metres.
+func shell_reach() -> float:
+	return maxf(accretion.reach(), PanelShell.extent(ctx.run.panels.size()))
+
+
 func _show_shell() -> void:
 	accretion.show_build(ctx.run.mass, ctx.run.parts, sheet.synergies, ctx.run.heft_class())
 	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)

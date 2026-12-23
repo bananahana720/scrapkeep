@@ -643,6 +643,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	part_name = PartName.new()
 	add_child(part_name)
 	boss_spot = BossSpot.new()
+	boss_spot.find_words = func() -> Array[Rect2]: return game.build.gates.keep_clear_rects()
+	edge_markers.find_words = boss_spot.find_words
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
@@ -732,6 +734,7 @@ func setup(game_ref, menu_profile = null) -> void:
 		_hud_last_armor_share = -1.0
 		part_name.clear()
 		_health.clear())
+	game.run.mended.connect(_on_mended)
 	_hud_setup = true
 	layout(_screen_size())
 
@@ -983,7 +986,8 @@ func _drop_tune_cards() -> void:
 # The boxes a card of the HUD's is drawn in, by name, whether or not it is up this frame.
 func card_nodes() -> Dictionary:
 	return {"message": _toast_plate, "unlock note": _ach_panel, "note pill": _lore_panel, "radio chip": _corner_chip,
-		"job line": _heading, "key prompts": key_glyphs}
+		"job line": _heading, "key prompts": key_glyphs,
+		"health": _health, "count": _cogs, "tools": ability_bar, "friend": _companion}
 
 
 func corner_rects() -> Array[Dictionary]:
@@ -1619,6 +1623,11 @@ func _screen_size() -> Vector2:
 	return get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
 
 
+func _on_mended(at: Vector3) -> void:
+	var from = _project_to_screen(at) if at.is_finite() else null
+	_health.gift(Vector2.INF if from == null else (from as Vector2).clamp(Vector2.ZERO, _screen_size()))
+
+
 func _project_to_screen(at: Vector3) -> Variant:
 	var cam: Camera3D = game.camera.cam
 	if cam.is_position_behind(at):
@@ -1646,7 +1655,7 @@ func layout(size: Vector2) -> void:
 			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
 			# Beside the plate, not under it: the raised weak point is seen below the phase marks.
 			var beside: float = _plate.position.x - _heading.size.x - PLATE_GAP * 2.0
-			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS and beside >= MARGIN:
+			if _plate == boss_plate and _objective.visible and beside >= MARGIN:
 				_heading.position = Vector2(beside, _plate.position.y + (BossPlate.SIZE.y - _heading.size.y) * 0.5)
 	if part_name != null:
 		part_name.position = Vector2.ZERO
