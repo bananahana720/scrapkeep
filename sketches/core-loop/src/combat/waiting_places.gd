@@ -2,30 +2,49 @@ extends RefCounted
 
 # While a Warden or boss is awake, each small machine waiting its turn has a place of its own on a
 # ring round the ball, so that they do not stand in a heap. A place is a bearing and a distance from
-# the ball: it travels with the ball and is kept for as long as its holder asks for it. All places
-# sway together, so the waiting walk without ever changing places.
+# the ball: it travels with the ball and is kept for as long as its holder asks for it. Each walks
+# to and fro about its place, a moment after the one before, and never past a neighbour. A place is
+# only given where its holder can walk to it: no wall, ledge, drop or water.
 
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const Roster := preload("res://src/combat/roster.gd")
 
-# The least distance between two places, and from a heavy machine's place to any other.
+# The least distance between two walking machines, and from a heavy one to any other.
 const APART_M := 5.0
 const HEAVY_APART_M := 7.0
 # A second ring this much further out takes whoever finds the first one full.
 const RING_STEP_M := 5.0
 const BEARINGS := 36
-const SWAY_RAD := 0.25
-const SWAY_S := 12.0
+# How far each walks to either side, how long one to and fro takes, and the most one lags another.
+const SWAY_M := 1.2
+const SWAY_S := 9.0
+const SHIFT_S := 1.2
+# Two walkers out of step come this much closer than their places are, so places stand wider.
+const SWAY_SLACK_M := 1.0
 # A place not asked for this long is free again.
 const LAPSE_S := 1.0
+# How often a kept place is looked at again, and how long one refused waits to ask again.
+const RECHECK_S := 0.5
 # A place lies on the ball's level, give or take this, or it is no place.
 const LEVEL_M := 6.0
+# The way to a place is felt out this often. A rise or drop of more than STEP_M in one stride is a
+# ledge or an edge, and anything a body this high up runs into is a wall.
+const STRIDE_M := 1.5
+const STEP_M := 1.2
+const SHIN_M := 0.5
+# The way from the holder is felt out this far; further off it is looked at again on the way.
+const AHEAD_M := 15.0
+# A ball with no floor this near under it is in the air, and places are left as they are.
+const AIR_M := 4.0
+const WORLD_LAYER := 1
 
 static var _held := {}
+static var _refused := {}
 
 
 static func _reset() -> void:
 	_held = {}
+	_refused = {}
 
 
 static func forget() -> void:
@@ -41,28 +60,41 @@ static func toward(unit: Node3D, ball: Vector3, near: float, pace: float) -> Vec
 	return way.limit_length(1.0) * pace
 
 
-# Where a unit waits, `near` metres or one ring further from the ball. INF when both rings are full.
-# A unit has a `kind`, a `half_height` and a `terrain`, which may be null.
+# Where a unit waits, `near` metres or one ring further from the ball. INF when there is nowhere.
+# A unit has a `kind`, a `half_height` and a `terrain`, which may be null, and stands in a world.
 static func place(unit: Node3D, ball: Vector3, near: float) -> Vector3:
 	var id := unit.get_instance_id()
 	var frame := Engine.get_physics_frames()
+	var every := ceili(RECHECK_S * Engine.physics_ticks_per_second)
 	_lapse(frame)
-	var sway := SWAY_RAD * sin(TAU * float(frame) / (SWAY_S * Engine.physics_ticks_per_second))
 	var mine: Dictionary = _held.get(id, {})
-	if not mine.is_empty() and _open(unit, ball, mine.yaw, mine.far):
-		mine.frame = frame
-		return _point(ball, mine.yaw + sway, mine.far)
-	_held.erase(id)
+	if not mine.is_empty():
+		var good := _clear_of_exit(ball, mine.yaw, mine.far)
+		if good and frame >= int(mine.look):
+			mine.look = frame + every
+			var under := _under(unit, ball)
+			good = under == INF or _reachable(unit, ball, under, _point(ball, mine.yaw, mine.far))
+		if good:
+			mine.frame = frame
+			return _point(ball, mine.yaw + _sway(unit, mine.far, frame), mine.far)
+		_held.erase(id)
+	if frame < int(_refused.get(id, 0)):
+		return Vector3.INF
+	var floor_y := _under(unit, ball)
+	if floor_y == INF:
+		return Vector3.INF
 	var heavy := String(Roster.row(String(unit.kind)).get("chassis", "")) == "heavy"
-	var apart := HEAVY_APART_M if heavy else APART_M
-	var own := atan2(unit.global_position.x - ball.x, unit.global_position.z - ball.z) - sway
+	var apart := (HEAVY_APART_M if heavy else APART_M) + SWAY_SLACK_M
+	var own := atan2(unit.global_position.x - ball.x, unit.global_position.z - ball.z)
 	for far: float in [near, near + RING_STEP_M]:
 		# The free bearing nearest to where it stands, so nobody crosses the ring for a place.
 		for step in range(0, BEARINGS + 1):
 			var yaw := own + ceilf(step * 0.5) * (1.0 if step % 2 else -1.0) * TAU / BEARINGS
-			if _open(unit, ball, yaw, far) and _clear_of_others(ball, yaw, far, apart):
-				_held[id] = {"unit": unit, "yaw": yaw, "far": far, "apart": apart, "frame": frame}
-				return _point(ball, yaw + sway, far)
+			if _clear_of_others(ball, yaw, far, apart) and _clear_of_exit(ball, yaw, far) \
+					and _reachable(unit, ball, floor_y, _point(ball, yaw, far)):
+				_held[id] = {"unit": unit, "yaw": yaw, "far": far, "apart": apart, "frame": frame, "look": frame + every}
+				return _point(ball, yaw + _sway(unit, far, frame), far)
+	_refused[id] = frame + every
 	return Vector3.INF
 
 
@@ -70,16 +102,19 @@ static func _point(ball: Vector3, yaw: float, far: float) -> Vector3:
 	return ball + Vector3(sin(yaw), 0.0, cos(yaw)) * far
 
 
-# Out of the way out through the whole sway, and on the ball's level.
-static func _open(unit: Node3D, ball: Vector3, yaw: float, far: float) -> bool:
-	for off: float in [-SWAY_RAD, 0.0, SWAY_RAD]:
-		if LandingBook.in_exit(_point(ball, yaw + off, far)):
+# The turn off its place a unit is at now. Its number in the pack sets how far behind it walks.
+static func _sway(unit: Node3D, far: float, frame: int) -> float:
+	var number: int = unit.lod_slot_id() if unit.has_method("lod_slot_id") else unit.get_index()
+	var late := SHIFT_S * fposmod(number * 0.618034, 1.0)
+	return SWAY_M / far * sin(TAU * (float(frame) / Engine.physics_ticks_per_second - late) / SWAY_S)
+
+
+# Out of the way out through the whole walk.
+static func _clear_of_exit(ball: Vector3, yaw: float, far: float) -> bool:
+	for off: float in [-SWAY_M, 0.0, SWAY_M]:
+		if LandingBook.in_exit(_point(ball, yaw + off / far, far)):
 			return false
-	var ground = unit.terrain
-	if ground == null:
-		return true
-	var spot := _point(ball, yaw, far)
-	return absf(float(ground.height(spot.x, spot.z)) - float(ground.height(ball.x, ball.z))) <= LEVEL_M
+	return true
 
 
 static func _clear_of_others(ball: Vector3, yaw: float, far: float, apart: float) -> bool:
@@ -88,6 +123,57 @@ static func _clear_of_others(ball: Vector3, yaw: float, far: float, apart: float
 		if spot.distance_to(_point(ball, other.yaw, other.far)) < maxf(apart, other.apart):
 			return false
 	return true
+
+
+# The floor under the ball, or INF while it flies.
+static func _under(unit: Node3D, ball: Vector3) -> float:
+	return _floor(unit, Vector3(ball.x, ball.y - AIR_M * 0.5, ball.z), AIR_M * 0.5)
+
+
+# Dry floor at the ball's level, with a clear walk to it from the ball and from the unit.
+static func _reachable(unit: Node3D, ball: Vector3, floor_y: float, spot: Vector3) -> bool:
+	var there := _walk(unit, Vector3(ball.x, floor_y, ball.z), spot, INF)
+	if there == INF or absf(there - floor_y) > LEVEL_M:
+		return false
+	var ground = unit.terrain
+	if ground != null and ground.material_at(Vector3(spot.x, there + 0.05, spot.z)).get("material", "") == "water":
+		return false
+	var at := unit.global_position
+	var feet := _floor(unit, Vector3(at.x, at.y - float(unit.half_height), at.z), STEP_M)
+	if feet == INF:
+		return true
+	var walked := _walk(unit, Vector3(at.x, feet, at.z), spot, AHEAD_M)
+	var whole := Vector2(spot.x - at.x, spot.z - at.z).length() <= AHEAD_M
+	return walked != INF and (not whole or absf(walked - there) <= STEP_M)
+
+
+# Walks the floor from a point on it towards `to`, `limit` metres at most. The floor's height where
+# the walk ends, or INF when it meets a wall, a ledge or a drop.
+static func _walk(unit: Node3D, from: Vector3, to: Vector3, limit: float) -> float:
+	var way := Vector2(to.x - from.x, to.z - from.z).limit_length(limit)
+	var strides := maxi(1, ceili(way.length() / STRIDE_M))
+	var at := from
+	for i in range(1, strides + 1):
+		var next := Vector3(from.x + way.x * i / strides, at.y, from.z + way.y * i / strides)
+		next.y = _floor(unit, next, STEP_M)
+		if next.y == INF or not _ray(unit, at + Vector3.UP * SHIN_M, next + Vector3.UP * SHIN_M).is_empty():
+			return INF
+		at = next
+	return at.y
+
+
+# The floor within `reach` above or below a point, or INF.
+static func _floor(unit: Node3D, point: Vector3, reach: float) -> float:
+	var hit := _ray(unit, point + Vector3.UP * (reach + 0.1), point + Vector3.DOWN * (reach + 0.1))
+	return INF if hit.is_empty() else float(hit.position.y)
+
+
+static func _ray(unit: Node3D, from: Vector3, to: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_LAYER)
+	var target = unit.get("target")
+	if target is CollisionObject3D:
+		query.exclude = [target.get_rid()]
+	return unit.get_world_3d().direct_space_state.intersect_ray(query)
 
 
 static func _lapse(frame: int) -> void:
