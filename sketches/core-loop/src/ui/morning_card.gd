@@ -2,6 +2,7 @@ extends Control
 
 # The next morning on a plain dark ground: a time clock comes down on the runner's card and leaves one
 # more round hole than yesterday, two lunch tins stand ready, and one line is written on the card by hand.
+# A pilot who became free that day is pinned to it: the face, with an open lock.
 
 signal punched
 
@@ -9,6 +10,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const Icons := preload("res://src/ui/icons.gd")
 
 const NIGHT := Color("0d1217")
 const TABLE := Color("171d20")
@@ -40,6 +42,10 @@ const PAGE_KEY_AT := Vector2(1460.0, 846.0)
 const GO_KEY_AT := Vector2(800.0, 800.0)
 const KEY_H := 26.0
 const KEY_WORD := 18
+# On the card's lower edge, under the longest line.
+const FACE_AT := Vector2(664.0, 520.0)
+const FACE_R := 46.0
+const FACE_STEP := 116.0
 
 var holes := 1
 var line := ""
@@ -48,6 +54,8 @@ var page_offered := true
 var page_lit := false
 # Nobody was at the controls of the run before, so the card says that it waits for a key.
 var waits := false
+# The pilots who became free in the run that is over.
+var freed: Array[String] = []
 var _t := 0.0
 var _still := false
 var _rows := PackedStringArray()
@@ -73,6 +81,11 @@ func open(mornings: int, words: String, still: bool, again := false) -> void:
 	queue_redraw()
 	if still and not again:
 		punched.emit()
+
+
+func show_freed(pilots: Array) -> void:
+	freed.assign(pilots)
+	queue_redraw()
 
 
 func step(delta: float) -> void:
@@ -196,6 +209,23 @@ func _draw_card() -> void:
 			draw_circle(at, 2.0, RULE)
 	for i in _rows.size():
 		draw_string(UiFonts.handwriting(), LINE_AT + Vector2(0.0, 30.0 + LINE_LEAD * i), _rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE, PENCIL)
+	for i in freed.size():
+		_draw_freed(FACE_AT - Vector2(FACE_STEP * i, 0.0), freed[i])
+
+
+func _draw_freed(at: Vector2, pilot: String) -> void:
+	draw_circle(at + Vector2(3.0, 5.0), FACE_R + 5.0, Color(0.0, 0.0, 0.0, 0.3), true, -1.0, true)
+	draw_circle(at, FACE_R + 5.0, TABLE, true, -1.0, true)
+	draw_texture_rect(Icons.texture(Icons.class_icon_id(pilot)), Rect2(at - Vector2.ONE * FACE_R, Vector2.ONE * FACE_R * 2.0), false)
+	var lock := at + Vector2(FACE_R * 0.78, FACE_R * 0.72)
+	draw_circle(lock, 24.0, TABLE, true, -1.0, true)
+	# Only one leg of the shackle is still in the lock.
+	var bow := lock + Vector2(8.0, -8.0)
+	draw_line(bow + Vector2(-7.0, 0.0), bow + Vector2(-7.0, 9.0), TIN_LIT, 3.5, true)
+	draw_arc(bow, 7.0, PI, TAU, 16, TIN_LIT, 3.5, true)
+	draw_line(bow + Vector2(7.0, 0.0), bow + Vector2(7.0, 3.0), TIN_LIT, 3.5, true)
+	draw_rect(Rect2(lock + Vector2(-12.0, 0.0), Vector2(20.0, 15.0)), Palette.BRASS)
+	draw_circle(lock + Vector2(-2.0, 7.0), 2.5, TABLE, true, -1.0, true)
 
 
 # The clock's arm, drawn over the hole it is about to make.

@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 #     the old pair "COGS LEFT" and "SCRAP HELD" is one row; a zero side-job row is left out;
 #   - the shift board line is a plain sentence with no bracketed stamp word;
 #   - the comic's captions draw at no less than the smallest bold type the project allows;
-#   - the summary shows no Esc, so Esc does nothing there; one press of the K it shows leaves it for the camp.
+#   - one Esc leaves the summary for the camp, though the page does not show it.
 
 const DIR := "user://summary_rows_test/"
 const PATH := DIR + "run.json"
@@ -120,10 +120,7 @@ func _shown() -> void:
 func _leave() -> void:
 	var screens = _game.screens
 	await _press(KEY_ESCAPE)
-	_t.check("Esc, which the page does not show, leaves it where it is", _game.flow.state_name() == "summary" and not screens.camp_open() and screens.button_for("camp") != null,
-		"flow %s camp %s" % [_game.flow.state_name(), screens.camp_open()])
-	await _press(KEY_K)
-	_t.check("one K leaves the summary for the camp, with no second press", _game.flow.state_name() != "summary" and screens.camp_open(),
+	_t.check("one Esc leaves the summary for the camp, with no second press", _game.flow.state_name() != "summary" and screens.camp_open(),
 		"flow %s camp %s" % [_game.flow.state_name(), screens.camp_open()])
 
 

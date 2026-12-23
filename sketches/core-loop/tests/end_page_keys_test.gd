@@ -7,7 +7,7 @@ const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The page at the end of a run, with keys pressed in quick succession and no frame between them.
-#   K1 only the keys the page shows do something, and only the first of them.
+#   K1 only the keys the page shows do something, and only the first of them. Esc is not shown and goes to Camp.
 #   K2 nothing opens over the loading screen that follows, in any order of two keys and in the order a
 #      player found it with three.
 #   K3 the gate opens when the next screen stands, and by itself when none ever comes.
@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 
 const DIR := "user://end_page_keys_test/"
 const KEYS := {"N": KEY_N, "C": KEY_C, "K": KEY_K, "Tab": KEY_TAB, "Esc": KEY_ESCAPE, "P": KEY_P, "Space": KEY_SPACE}
-const LEADS := {"N": "run", "C": "pilots", "K": "camp", "Tab": "card"}
+const LEADS := {"N": "run", "C": "pilots", "K": "camp", "Esc": "camp", "Tab": "card"}
 
 var _t := T.new("end_page_keys_test")
 var _game
@@ -105,7 +105,7 @@ func _run() -> void:
 			var wanted: String = LEADS.get(first, LEADS.get(second, "page"))
 			if _where() != wanted:
 				wrong.append("%s %s: %s, not %s" % [first, second, _where(), wanted])
-	_t.check("K1 K2 two keys in any order do what the first shown one says", wrong.is_empty(), "; ".join(wrong))
+	_t.check("K1 K2 two keys in any order do what the first one that leads anywhere says", wrong.is_empty(), "; ".join(wrong))
 
 	_to_page()
 	for key in [KEY_P, KEY_ESCAPE, KEY_K, KEY_TAB, KEY_ESCAPE, KEY_P]:
@@ -133,6 +133,14 @@ func _run() -> void:
 		if _morning.phase == NextMorning.LIFT:
 			break
 	_t.check("K4 keys on the card only hurry the morning", _where() == "run" and spent < 1.0 and not _paused_by_menu(), "%s after %.2f s" % [_where(), spent])
+	_open_gate()
+	_game.screens.stop_walk_for_launch()
+	_game.flow.new_run()
+	_game.flow.end_run_summary(true)
+	_game.summary_latched = false
+	_t.check("K1 a won run has its page and no morning card", _game.flow.state_name() == "summary" and _game.flow.run_won and not _morning.busy())
+	_press(KEY_ESCAPE)
+	_t.eq("K1 Esc on the page of a won run goes to Camp", _where(), "camp")
 	BackgroundLoads.settle()
 	_game.free()
 	for name in DirAccess.get_files_at(DIR):

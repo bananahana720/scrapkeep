@@ -2,11 +2,13 @@
 extends SceneTree
 
 # An unlock card is never lost and never doubled: it waits while the ball is in play and through
-# the ending, comes up once at the camp, and survives closing the game before it was shown.
+# the ending, comes up once at the camp, and survives closing the game before it was shown. The card of
+# the next morning uses none of its time, and shows the face of a pilot who became free that day, once.
 
 const Game := preload("res://src/game.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Achievements := preload("res://src/core/achievements.gd")
+const NextMorning := preload("res://src/ui/next_morning.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Long enough for three cards one after another, each with its quiet second before it.
@@ -71,6 +73,55 @@ func _watch(game, count: int) -> Dictionary:
 	return {"came": came, "most": most}
 
 
+# Nobody touches the controls, so the morning card stands until a key comes: far longer than an unlock card needs.
+func _lost_run() -> void:
+	var game = await _open_game()
+	game.bot_driven = false
+	var morning = game.next_morning
+	morning.enabled = true
+	morning.set_process(false)
+	await _start_run(game)
+	game.events.rescue_completed.emit("isles")
+	_t.check("a pilot is free and the card for it is owed", game.ctx.profile.has_pilot("tally") and "isles_rescued" in game.ctx.profile.owed_cards(), str(game.ctx.profile.owed_cards()))
+	await _to_morning_card(game)
+	_t.eq("the morning card shows who is free now", morning.card.freed, ["tally"] as Array[String])
+	var seen: Dictionary = await _watch(game, CAMP_FRAMES)
+	_t.eq("no unlock card has its time under the morning card", seen.came, [] as Array[String])
+	_t.check("and it is still owed", "isles_rescued" in game.ctx.profile.owed_cards(), str(game.ctx.profile.owed_cards()))
+	await _go_on(game)
+	await _to_morning_card(game)
+	_t.eq("the next morning tells it no more", morning.card.freed, [] as Array[String])
+	await _go_on(game)
+	game.flow.show_title()
+	seen = await _watch(game, CAMP_FRAMES)
+	_t.eq("at the camp the unlock card comes once", seen.came.count(Achievements.toast_text("isles_rescued")), 1)
+	_t.eq("and nothing is owed after the lost runs", game.ctx.profile.owed_cards(), [] as Array[String])
+	await _close_game(game)
+
+
+func _to_morning_card(game) -> void:
+	game.run.damage(9999.0, "chaser")
+	await _step_morning(game, func() -> bool: return game.next_morning.phase == NextMorning.CARD)
+	_t.check("the lost run is followed by a morning card that waits", game.next_morning.phase == NextMorning.CARD and game.next_morning.card.waits and paused)
+
+
+func _go_on(game) -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_SPACE
+	key.pressed = true
+	game.next_morning.press(key)
+	await _step_morning(game, func() -> bool: return not game.next_morning.busy())
+	_t.check("a key goes on to the next run", game.flow.in_play() and not game.next_morning.busy(), game.flow.state_name())
+
+
+func _step_morning(game, done: Callable) -> void:
+	for i in 900:
+		await process_frame
+		game.next_morning.step(1.0 / 30.0)
+		if done.call():
+			return
+
+
 func _run() -> void:
 	root.size = Vector2i(1600, 900)
 	var first := Achievements.toast_text("first_event")
@@ -121,6 +172,8 @@ func _run() -> void:
 	seen = await _watch(game, CAMP_FRAMES)
 	_t.eq("a card the game closed on comes once at the next start", seen.came, closed)
 	await _close_game(game)
+
+	await _lost_run()
 
 	# Three owed at once, with the ending on the screen first.
 	var saved := Profile.new(dir.path_join("profile.json"))

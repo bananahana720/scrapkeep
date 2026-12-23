@@ -20,7 +20,8 @@ const T := preload("res://tests/support/t.gd")
 # Once:
 #   H4 a pad lost behind the picture opens the pause menu as soon as the ball could roll.
 #   H5 a death with the pause menu open, in a boss arena or while the next park is being built ends in a new run
-#      in the first park, with nothing left paused.
+#      in the first park, with nothing left paused. So does a death in the new run while the card is still in
+#      front of it, or fades: it has its own picture and its own morning.
 
 const DIR := "user://next_morning_hands_test/"
 const LONG_S := 20.0
@@ -261,6 +262,21 @@ func _odd_deaths() -> void:
 	await _die(true)
 	_check("H5 the first park is being built", _game.ctx.terrain.under_way(1))
 	_ends_well("while the park was being built")
+	await _dies_again("behind the card", _started, NextMorning.CARD)
+	await _dies_again("while the card fades", func(): return _morning.phase == NextMorning.LIFT, NextMorning.LIFT)
+
+
+func _dies_again(how: String, there: Callable, phase: int) -> void:
+	await _die(true)
+	_until(there)
+	var run: String = _game.run.run_id
+	var mornings := LastDay.mornings(_game.ctx.profile)
+	_check("H5 the new run stands %s" % how, _started() and _morning.phase == phase)
+	await _die(true)
+	_check("H5 a death %s holds its own picture" % how, _morning.phase == NextMorning.HELD and _morning.holding() and paused
+		and not _game.screens.visible and root.canvas_cull_mask == NextMorning.PICTURE_BIT, "phase %d, page %s" % [_morning.phase, _game.screens.visible])
+	_ends_well(how)
+	_check("H5 and a death %s is a morning of its own" % how, _game.run.run_id != run and LastDay.mornings(_game.ctx.profile) == mornings + 1)
 
 
 func _first_park() -> void:

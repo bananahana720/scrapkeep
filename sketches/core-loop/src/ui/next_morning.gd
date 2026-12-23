@@ -12,6 +12,7 @@ const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const LastDay := preload("res://src/core/last_day.gd")
 const KeyGate := preload("res://src/ui/key_gate.gd")
 const MossMornings := preload("res://src/core/moss_mornings.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 
 enum { OFF, HELD, CARD, LIFT, PAGE }
 
@@ -51,6 +52,8 @@ var _away := false
 # Somebody touched the controls in this run.
 var _played := false
 var _run := ""
+# The pilots who were free when this run began.
+var _free: Array[String] = []
 var _waits := false
 
 
@@ -121,11 +124,23 @@ func _on_flow_changed(state: String) -> void:
 	if game.run != null and game.run.run_id != _run:
 		_run = game.run.run_id
 		_played = false
-	if tells(state) and phase == OFF:
+		_free = _free_pilots()
+	# The run behind the card can end before the card is gone. That is a death like any other.
+	if tells(state) and (phase in [OFF, LIFT] or (phase == CARD and _rolling)):
+		_close()
 		_begin()
 	elif phase != OFF and state != "summary" and (phase == PAGE or not _rolling):
 		_close()
 		game.sync_holds()
+
+
+func _free_pilots() -> Array[String]:
+	var out: Array[String] = []
+	var profile = game.ctx.profile
+	for def in ClassDef.all():
+		if not def.starter and profile != null and profile.has_pilot(def.id):
+			out.append(def.id)
+	return out
 
 
 func _begin() -> void:
@@ -214,6 +229,7 @@ func _open_card(again := false) -> void:
 	card.modulate.a = 0.0
 	var profile = game.ctx.profile
 	card.open(LastDay.mornings(profile), MossMornings.line(LastDay.last_hit(profile)), game.reduced_motion_on(), again)
+	card.show_freed(_free_pilots().filter(func(id: String) -> bool: return not id in _free))
 	card.wait_for_key(_waits)
 	game.capture_mouse(false)
 

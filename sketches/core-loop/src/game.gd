@@ -2698,14 +2698,15 @@ func screen_key(key: int) -> bool:
 			if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 				return get_viewport().gui_get_focus_owner() == null
 			match key:
-				KEY_K:
+				# The page does not show Esc, but a press must not come to nothing.
+				KEY_K, KEY_ESCAPE:
 					screens.open_camp_from_summary()
 				KEY_C:
 					flow.press_start()
 				KEY_N:
 					flow.new_run()
 				_:
-					return key == KEY_ESCAPE or not (dev or key in screens.FOCUS_KEYS)
+					return not (dev or key in screens.FOCUS_KEYS)
 			key_gate.hold_until(_next_screen_stands)
 			return true
 	return false
