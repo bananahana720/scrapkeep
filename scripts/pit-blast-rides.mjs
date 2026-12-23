@@ -17,6 +17,8 @@ const HELP = `Rides the Pit's blast with the real ball, headless, and prints eve
 
   The crank part needs no baked maps and takes the shortest.
 
+  --trace       with the rail part: where the ball is and how fast, for 2 s after the crank
+  --post X,Z    with the rail part: stand the crank there instead of at the park row's place
   --slots N     how many Godot processes run at once (default 4)
   --stale-ok    ride even when the Pit's baked maps do not match its layout file
 
@@ -96,8 +98,8 @@ function runGodot(godot, args) {
 async function main() {
   if (process.argv.includes("--help")) return console.log(HELP);
   const { values } = parseCliArgs(process.argv.slice(2), {
-    flags: ["stale-ok"],
-    values: ["slots"],
+    flags: ["stale-ok", "trace"],
+    values: ["slots", "post"],
     multi: ["part"],
   });
   const unknown = values.part.filter((id) => !PARTS.some((part) => part.id === id));
@@ -117,6 +119,12 @@ async function main() {
       throw new Error("the Pit's maps do not match its layout file, so the slope is not in them");
   }
 
+  if (values.post && !/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(values.post))
+    throw new Error("--post needs two numbers, as in --post=-262,74");
+  const railArgs = [
+    ...(values.trace ? ["--trace"] : []),
+    ...(values.post ? [`--post=${values.post}`] : []),
+  ];
   const godot = requireGodotBinary();
   const base = ["--headless", "--audio-driver", "Dummy", "--fixed-fps", "90", "--path", SKETCH];
   const script = (part) =>
@@ -125,14 +133,26 @@ async function main() {
   let failed = false;
   const results = await runPool(
     parts.map((part) => async () => {
-      const run = await runGodot(godot, [...base, "--script", script(part), "--", ...part.args]);
+      const run = await runGodot(godot, [
+        ...base,
+        "--script",
+        script(part),
+        "--",
+        ...part.args,
+        ...(part.id === "rail" ? railArgs : []),
+      ]);
       return { part, run, rides: part.test ? readTest(run.log) : readRides(run.log, part.rows) };
     }),
     slots,
   );
   for (const { part, run, rides } of results) {
     console.log(`\n== ${part.title} (${rides.done} of ${rides.rows ?? part.rows})`);
-    for (const line of rides.table) console.log(line);
+    // Each ride's trace comes before its row.
+    const lines =
+      values.trace && part.id === "rail"
+        ? run.log.split("\n").filter((line) => /^(\| | {3}after the rail)/.test(line))
+        : rides.table;
+    for (const line of lines) console.log(line);
     if (rides.ok && run.code === 0) continue;
     failed = true;
     console.log(`FAILED, exit ${run.code}. The last lines:`);
