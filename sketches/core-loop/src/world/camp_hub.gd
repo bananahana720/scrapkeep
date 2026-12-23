@@ -658,12 +658,12 @@ func build_a_little() -> bool:
 # The country beyond the canyon surrounds every lens there is, so it hides until somebody walks here.
 func _raise_horizon() -> void:
 	horizon = Horizon.new()
-	FarLand.stand(land, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	FarLand.stand(root, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
 	_far_land().visible = false
 
 
 func _far_land() -> Node3D:
-	return land.get_node(FarLand.NAME)
+	return root.get_node(FarLand.NAME)
 
 
 # One file off the disk in a frame of its own, and kept until what is made of it stands.

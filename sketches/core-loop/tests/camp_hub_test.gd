@@ -134,7 +134,7 @@ func _run() -> void:
 	_t.check("Camp is made in many small pieces, out of sight", _hub.built and pieces_made > 15 and not _hub.root.visible and not _hub.walking and player.frozen(),
 		"%d frames" % pieces_made)
 
-	_t.check("with its far land and the sky that belongs to it", _hub.land.get_node("FarLand").is_ready())
+	_t.check("with its far land and the sky that belongs to it", _hub.root.get_node("FarLand").is_ready())
 
 	var environments := _count_environments(_game)
 	# K enters the walk.
