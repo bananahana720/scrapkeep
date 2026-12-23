@@ -315,24 +315,6 @@ static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts:
 	_draw(parent, "WindLeaves", leaves, material).extra_cull_margin = 32.0
 
 
-static func keel_mist(material: ShaderMaterial, collars: Array) -> MultiMeshInstance3D:
-	# Relative to the island tip. Wisps shear off each collar in world space
-	# even as the island rolls on its tether.
-	var batch := _wind_batch(collars.size() * 2, 7)
-	for i in collars.size():
-		var row: Array = collars[i]
-		var at: Vector3 = row[0]
-		var basis := Basis.from_scale(Vector3(row[1], row[2], 1))
-		batch.set_instance_transform(i*2, Transform3D(basis, at))
-		batch.set_instance_custom_data(i*2, Color(i % 4, row[3], i * 2.39, 0.75))
-		var tuft := Basis.from_scale(Vector3(row[1] * 0.74, 2.5, 1))
-		batch.set_instance_transform(i*2 + 1, Transform3D(tuft, at + Vector3(-8, 4, 0)))
-		batch.set_instance_custom_data(i*2 + 1, Color(i % 4, 0.68, i * 1.37, 2.0))
-	var view := _view("KeelMist", batch, material)
-	view.extra_cull_margin = 55.0
-	return view
-
-
 static func _wind_batch(count: int, subdivisions: int) -> MultiMesh:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE

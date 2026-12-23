@@ -63,8 +63,12 @@ void vertex() {
 	VERTEX = at;
 	NORMAL = out_dir;
 	POSITION = PROJECTION_MATRIX * vec4(at, 1.0);
-	if (IN_SHADOW_PASS || w <= 0.0) {
+	if (IN_SHADOW_PASS) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+	} else if (w <= 0.0) {
+		// Behind the far end (depth is reversed), but at its own place on the screen: a triangle across the end of the
+		// fade is clipped inside the body's outline. One fixed spot would stretch it over the whole picture.
+		POSITION.z = -2.0 * POSITION.w;
 	}
 	%s
 }

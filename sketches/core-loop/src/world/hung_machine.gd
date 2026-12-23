@@ -4,6 +4,8 @@ extends RefCounted
 # it can be hooked, rammed and shot, but it neither walks nor strikes while it hangs. The holder places it every tick.
 # It ends in one of three ways, each told once: "killed" where it hung, "torn" off by a ball hanging on its line, or
 # "let_go" because the ball has passed it. From the last two on it lives as any other of its kind.
+#
+# Once beaten, wherever that was, it is marked in the list of what the park has given, and after Continue it does not come back.
 
 enum { ABSENT, HANGING, GONE }
 
@@ -15,6 +17,7 @@ const THROW_MPS := 7.0
 # It drops once the ball has been this near and is this much farther off again.
 const NEAR_M := 40.0
 const PASSED_M := 14.0
+const GIVEN := "machine/"
 
 signal ended(how: String, at: Vector3)
 
@@ -33,6 +36,21 @@ func _init(ctx_ref, holder_id: String, kind_name: String) -> void:
 	_ctx = ctx_ref
 	_holder = holder_id
 	kind = kind_name
+	if beaten(ctx_ref, holder_id):
+		phase = GONE
+
+
+static func beaten(ctx_ref, holder_id: String) -> bool:
+	var given = ctx_ref.get("given")
+	return given != null and given.taken(GIVEN + holder_id)
+
+
+func holder() -> String:
+	return _holder
+
+
+func gone() -> bool:
+	return phase == GONE
 
 
 func hanging() -> bool:
@@ -66,6 +84,7 @@ func hold(at: Vector3, lean: Basis, delta: float) -> void:
 			return
 		_body = _ctx.spawner.spawn_enemy(kind, at)
 		_body.died.connect(_on_died, CONNECT_ONE_SHOT)
+		_body.died.connect(_mark_beaten.unbind(2), CONNECT_ONE_SHOT)
 		phase = HANGING
 	_body.hang(at, lean, delta)
 	_reeled = hooked() and _ctx.player.kit.smash_left > 0.0
@@ -90,6 +109,12 @@ func _release(how: String, velocity: Vector3) -> void:
 	_body.died.disconnect(_on_died)
 	_body.unhang(velocity)
 	_end(how, at)
+
+
+func _mark_beaten() -> void:
+	var given = _ctx.get("given")
+	if given != null:
+		given.take(GIVEN + _holder)
 
 
 func _on_died(at: Vector3, _scrap: int) -> void:
