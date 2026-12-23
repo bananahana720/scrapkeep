@@ -6,6 +6,7 @@ import { requireGodotBinary } from "../lib/godot-runtime.mjs";
 import { dedupeBy, parseNdjson, shardJobs } from "./lib.mjs";
 import { gateBotArgs, planGateJobs, summarizeRun } from "./gates-lib.mjs";
 import { pool, runProcess, stateEnv } from "./proc.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "../lib/run-state.mjs";
 
 const root = REPO_ROOT;
 const outRoot = path.join(root, "artifacts/local/pack-pressure");
@@ -38,6 +39,7 @@ for (const arg of process.argv.slice(2)) {
   else if (k === "out") opts.out = v;
   else if (k === "resume") opts.resume = true;
   else if (k === "dry-run") opts.dryRun = true;
+  else if (arg === KEEP_SWITCH) continue;
   else {
     console.error("pack-pressure: unknown option " + arg);
     process.exit(1);
@@ -153,11 +155,14 @@ async function run() {
         mkdirSync(out, { recursive: true });
         const args = argsFor(job, out);
         writeFileSync(path.join(jd, "cmd.txt"), `${godot} ${args.join(" ")}\n`);
+        claimState(path.join(jd, "state"));
         const p = await runProcess(godot, root, args, {
           env: stateEnv(path.join(jd, "state")),
           timeout: TIMEOUT_MS,
           logFile: path.join(jd, "log.txt"),
         });
+        const ended = !p.timedOut && p.exit === 0;
+        settleState(path.join(jd, "state"), { ok: ended, text: p.text });
         const row = parseNdjson(read(path.join(out, "bots.ndjson"))).at(-1) ?? null;
         const rest = { ...job };
         delete rest.gate;

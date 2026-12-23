@@ -12,6 +12,7 @@
 ## Verification map
 
 - `npm run preflight` (under 10 s) — run before you start anything: base of your branch, import cache, memory and `/tmp`, queues, save folders, baked maps, private words.
+- `npm run states:clear` — private game folders that failed or older runs left under `artifacts/local`; lists them, `-- --yes` removes them. A run that ends well removes its own (`--keep-state` keeps it).
 - `npm run worktree:deps` — link `node_modules` in a fresh worktree (`node scripts/import-stamp.mjs import` for Godot imports).
 - `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
 - `npm run sketch:load -- --base ORIG_HEAD` — after a merge or a join: every script it changed, and each script using one, still compiles (under 30 s, no import needed; the push check runs it too).

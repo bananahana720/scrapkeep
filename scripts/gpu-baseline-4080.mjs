@@ -10,6 +10,7 @@ import { BUDGET, HORDE_SCENES } from "./frametime-check.mjs";
 import { isMain, parseCliArgs, REPO_ROOT, writeJsonAtomic } from "./lib/cli.mjs";
 import { isolatedXdgStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
 import { gitMetadata } from "./lib/git.mjs";
+import { keepAsked } from "./lib/run-state.mjs";
 
 const viewFailure = (message, sample) => Object.assign(new Error(message), { view: true, sample });
 const local = path.join(REPO_ROOT, "artifacts/local/gpu-baseline-4080");
@@ -30,7 +31,7 @@ const targets = [
 
 export function options(argv) {
   const { values: v } = parseCliArgs(argv, {
-    flags: ["dry-run"],
+    flags: ["dry-run", "keep-state"],
     values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load"],
   });
   const ids = v.only?.split(",") ?? targets.map((t) => t.id);
@@ -418,12 +419,13 @@ export async function withLock(signal, job, file = lockPath) {
   }
 }
 
+const STATE_DIRS = ["home", "config", "state", "data"];
+
 async function capture(dir, spec, signal) {
   signal.throwIfAborted();
   const { command, args, env } = launch(dir);
   mkdirSync(env.XDG_CACHE_HOME, { recursive: true });
-  for (const key of ["home", "config", "state", "data"])
-    mkdirSync(path.join(dir, key), { recursive: true });
+  for (const key of STATE_DIRS) mkdirSync(path.join(dir, key), { recursive: true });
   writeJsonAtomic(path.join(dir, "target.json"), spec);
   const child = spawn(command, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
@@ -440,7 +442,10 @@ async function capture(dir, spec, signal) {
   try {
     const [code] = await once(child, "close");
     signal.throwIfAborted();
-    return viewOutcome(dir, spec, { code, log, timedOut: deadline.aborted });
+    const sample = viewOutcome(dir, spec, { code, log, timedOut: deadline.aborted });
+    if (!keepAsked())
+      for (const key of STATE_DIRS) rmSync(path.join(dir, key), { recursive: true, force: true });
+    return sample;
   } finally {
     deadline.removeEventListener("abort", stop);
     writeFileSync(path.join(dir, "run.log"), log);

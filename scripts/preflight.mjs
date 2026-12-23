@@ -15,6 +15,7 @@ import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { strayStateDirs } from "./lib/godot-runtime.mjs";
 import { loadPrivateWords, scanChanges } from "./lib/private-words.mjs";
+import { findStates, gigabytes, measureState, statesDir } from "./lib/state-folders.mjs";
 import { DEFAULT_SKETCH, checkImportStamp } from "./import-stamp.mjs";
 import { replayedFiles } from "./merge-replayed.mjs";
 import { staleMaps } from "./park-bakes.mjs";
@@ -23,7 +24,7 @@ const HELP = `Usage: npm run preflight [-- --base <ref>] [--no-fetch] [file you 
 
 Run it before you start anything. In under ten seconds it says what is wrong and the command that
 repairs it: the base of your branch, the import cache, memory and /tmp, the queues, save folders,
-baked maps, git hooks, private words in your changes, and whether a group being joined changed your
+baked maps, git hooks, private words in your changes, old private game folders, and whether a group being joined changed your
 files too. Name the files you are about to change to hear that before you start.
 
   --base <ref>   the commit your branch must contain (default: origin/t3/trunk; while there is none,
@@ -38,6 +39,8 @@ const GROUP_FRESH_SECONDS = 48 * 3600;
 const GROUP_SHOWN = 6;
 const OLD_BASE_SECONDS = 2 * 3600;
 const GB = 1024 ** 3;
+const STATES_LIMIT = 5e9;
+const STATES_BUDGET_MS = 1500;
 
 const ok = (name, text) => ({ level: "ok", name, text });
 const note = (name, text, repair) => ({ level: "note", name, text, repair });
@@ -407,6 +410,26 @@ export function checkMerge(root) {
     : [];
 }
 
+export function checkStates(root, { limit = STATES_LIMIT, budgetMs = STATES_BUDGET_MS } = {}) {
+  const local = statesDir(root);
+  if (!local) return [];
+  const deadline = Date.now() + budgetMs;
+  let bytes = 0;
+  for (const dir of findStates(local)) {
+    bytes += measureState(dir, deadline).bytes;
+    if (bytes > limit || Date.now() >= deadline) break;
+  }
+  return bytes > limit
+    ? [
+        note(
+          "states",
+          `private game folders under artifacts/local hold more than ${gigabytes(limit)}`,
+          "npm run states:clear   (it lists them; add -- --yes to remove the old ones)",
+        ),
+      ]
+    : [];
+}
+
 export function checkSound(env = process.env) {
   const state = env.XDG_STATE_HOME || path.join(env.HOME || os.homedir(), ".local", "state");
   const file = path.join(state, "wireplumber", "stream-properties");
@@ -463,6 +486,7 @@ export async function preflight(
     await guarded("maps", () => checkMaps(root, programs)),
     await guarded("saves", () => checkSaves(root, env)),
     await guarded("private", () => checkPrivate(root, { base, env })),
+    await guarded("states", () => checkStates(root)),
     await guarded("sound", () => checkSound(env)),
     await guarded("merge", () => checkMerge(root)),
     await guarded("group", () => checkGroup(root, { planned })),
