@@ -50,6 +50,23 @@
     "draws": 65
    },
    "exception_why": "Holds the rack twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 16,500 triangles."
+  },
+  {
+   "id": "sink_listening_post",
+   "path": "res://assets/models/world_two/sink_listening_post.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/scene_set.gd (set_rows in src/world/park/props/park_sinkhole.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_listening_post.py",
+    "note": "Deck of 6 x 3 m beside fallen rock (w2_block_*): an iron pipe with a brass horn, a stool, a board of chalk strokes and a hammer on a string. Whole as one mesh, and again in the parts it comes apart into."
+   },
+   "exception": {
+    "tris": 40000,
+    "verts": 73000,
+    "draws": 85
+   },
+   "exception_why": "Holds the place twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 13,300 triangles and one hammer."
   }
  ]
 }

@@ -137,7 +137,7 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
-	PieceSurfaces.set_material_for(SpillwayScenery.w1_riding_material)
+	PieceSurfaces.set_material_for(_piece_material)
 	Stoplogs.set_foam_maker(WorldFxAnchor.make.bind("spill_flood"))
 	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
 	TroughCourse.set_flood_view(Callable(TroughFlood, "new"))
@@ -559,6 +559,11 @@ func close_sky() -> void:
 # The World 1 surfaces, for world code that dresses its own pieces.
 func w1_material(kind: String) -> Material:
 	return SpillwayScenery.w1_pbr_material(kind)
+
+
+func _piece_material(surface: String) -> Material:
+	var stone := WorldSurface.rock(surface)
+	return stone if stone != null else SpillwayScenery.w1_riding_material(surface)
 
 
 # Gives every `world_rock` slot under `root` the one shared stone, for world code that draws its own rock.

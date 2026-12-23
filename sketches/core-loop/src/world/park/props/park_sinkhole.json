@@ -3,7 +3,8 @@
  "map": "park_sinkhole",
  "kit": "res://assets/models/park/props/sinkhole/manifest.json",
  "set_rows": [
-  {"id": "hook_rack", "model": "world_two/sink_hook_rack", "at": [-228, -579.5], "yaw_deg": 200, "raise": 0.5, "clear_m": 6}
+  {"id": "hook_rack", "model": "world_two/sink_hook_rack", "at": [-228, -579.5], "yaw_deg": 200, "raise": 0.5, "clear_m": 6},
+  {"id": "listening_post", "model": "world_two/sink_listening_post", "at": [-212, -512], "yaw_deg": 137}
  ],
  "templates": {
   "pump_station": {

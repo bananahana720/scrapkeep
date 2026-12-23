@@ -12,7 +12,9 @@ extends SceneTree
 #     bench and board and stops at nothing, and the roof stays up as long as three of its posts do;
 # (g) what flew lies on the ground, in the same place at 60, 90 and 120 Hz;
 # (h) a third scene, a rack of empty hooks: a ball through the middle takes boards, hooks and shelf, both posts and the roof
-#     stay up; and a row that asks for clear ground around it gets it from the scattered scenery, while the others ask nothing.
+#     stay up; and a row that asks for clear ground around it gets it from the scattered scenery, while the others ask nothing;
+# (i) a fourth, a deck beside fallen rock: whatever stands on the deck goes with it, and the hammer comes down with the
+#     plank it hangs on.
 # PLANT --plant-solid -> (b) a solid stands in it
 # PLANT --plant-rate  -> (g) one run is thrown a little harder
 # PLANT --plant-clear -> (h) the clear ground is looked for beside the place it was asked for
@@ -25,6 +27,7 @@ const PROPS := "res://src/world/park/props"
 const ROW := {"id": "shed", "model": "world_two/pit_change_house", "at": [30, -362], "yaw_deg": -136.3}
 const SHELTER := {"id": "face_shelter", "model": "world_two/pit_face_shelter", "at": [-250, 52], "yaw_deg": 180}
 const RACK := {"id": "hook_rack", "model": "world_two/sink_hook_rack", "at": [-228, -579.5], "yaw_deg": 200, "raise": 0.5}
+const POST := {"id": "listening_post", "model": "world_two/sink_listening_post", "at": [-212, -512], "yaw_deg": 137}
 const GROUND_Y := 3.0
 const WALL_Z := -2.2
 const GRAVITY := 20.0
@@ -97,6 +100,7 @@ func _run() -> void:
 		t.check("and lie in the same places", most < 0.35, "%.3f m apart" % most)
 	_shelter()
 	_rack()
+	_post()
 	_clear_ground()
 	quit(t.verdict())
 
@@ -151,6 +155,33 @@ func _rack() -> void:
 		t.eq(what + " leaves the roof", _gone(through, "roof").size(), 0)
 		_on_the_ground(through)
 		through.free()
+
+
+func _post() -> void:
+	var passed := _stand(POST)
+	_roll(passed, Vector3(-11, 1, 4.6), Vector3(9, 1, 4.6), 30.0)
+	t.check("a ball passing in front of the deck leaves it whole", not passed.broken and _gone(passed, "").is_empty(), str(_gone(passed, "")))
+	passed.free()
+	for speed: float in [14.0, 30.0]:
+		var through := _stand(POST)
+		_roll(through, Vector3(0.7, 1, 8), Vector3(0.7, 1, -7), speed)
+		var what := "a ball at %d m/s over the deck" % int(speed)
+		t.check(what + " takes planks", _gone(through, "bit_bench").size() >= 6, str(_gone(through, "bit_bench").size()))
+		t.eq(what + " leaves no stool and no prop in the air", _gone(through, "boot"), ["boot_0", "boot_1"])
+		t.check(what + " takes some of the board", _gone(through, "bit_wall").size() in range(2, 6), str(_gone(through, "bit_wall")))
+		t.eq(what + " leaves the hammer on its plank", _gone(through, "hook").size() + _gone(through, "pole").size(), 0)
+		_on_the_ground(through)
+		through.free()
+	var struck := _stand(POST)
+	_roll(struck, Vector3(3.4, 1, 8), Vector3(3.4, 1, -7), 20.0)
+	t.eq("the hammer comes down with its plank", _gone(struck, "hook") + _gone(struck, "pole"), ["hook_30", "pole_30"])
+	_on_the_ground(struck)
+	struck.free()
+	var rock := _stand(POST)
+	_roll(rock, Vector3(-3.6, 1, 8), Vector3(-3.6, 1, -8), 20.0)
+	t.check("the fallen rock gives way", _gone(rock, "bit_crib").size() >= 5, str(_gone(rock, "bit_crib").size()))
+	_on_the_ground(rock)
+	rock.free()
 
 
 func _clear_ground() -> void:
