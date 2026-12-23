@@ -20,7 +20,7 @@ const HAUL := {
 	# Its own losses, so that it never seems tied to the ball: it takes a while to answer, slides
 	# in bends, and a full pile makes it lurch.
 	"answers": 6.0, "bend_costs": 0.35, "bend_turns": 2.2, "lurch_every": 2.7, "lurch_for": 0.45, "lurch_costs": 0.3, "lurch_from": 0.6,
-	"slow_ball": 5.0, "slow_for": 1.0, "show_round": 14.0, "show_mps": 12.0, "show_seconds": 5.0,
+	"slow_ball": 5.0, "slow_for": 1.0, "rolls_again": 8.0, "show_round": 14.0, "show_mps": 12.0, "show_seconds": 5.0,
 	"lane_clear": 9.0, "hop_near": 1.9, "hop_apart": 0.5,
 	"leave_mps": 24.0, "leave_seconds": 5.0, "gone_metres": 120.0,
 }
@@ -150,7 +150,9 @@ func _step_wait(delta: float) -> void:
 		_there = true
 		_wants = _let_fall(_heads * 4.0 + Vector3.UP * 4.0)
 	var goes := _bolts and not _there
-	_drive(delta, to.normalized() if goes else Vector3.ZERO, float(HAUL.fastest) if goes else 0.0)
+	# It brakes in time: this fast it may still be, that far from the middle of its floor.
+	var brakes := sqrt(2.0 * float(HAUL.gather_way) * to.length())
+	_drive(delta, to.normalized() if goes else Vector3.ZERO, minf(float(HAUL.fastest), brakes) if goes else 0.0)
 	if started:
 		_arrive()
 		_begin(Act.LOAD if _there and is_instance_valid(_wants) else Act.RUN)
@@ -198,6 +200,12 @@ func _away() -> Vector3:
 	return to.normalized() if to.dot(way) > 0.0 and to.length() > 2.0 else way
 
 
+# A spot it may drive to: on its floor, or nearer to it than it is now when it was caught before it got there.
+func _may_go(spot: Vector3) -> bool:
+	var off := spot.distance_to(_kept(spot))
+	return off < 0.01 or off < global_position.distance_to(_kept(global_position)) - 0.5
+
+
 # Inside the floor its place gives it, once the fight is on.
 func _kept(spot: Vector3) -> Vector3:
 	if place.has("keeps_x"):
@@ -236,7 +244,7 @@ func _open_way(way: Vector3) -> Vector3:
 	for degrees in HAUL.turns:
 		var turned := way.rotated(Vector3.UP, deg_to_rad(float(degrees)))
 		var spot := global_position + turned * float(HAUL.looks_m)
-		if _kept(spot).is_equal_approx(spot) and ball_can_come(spot, global_position):
+		if _may_go(spot) and ball_can_come(spot, global_position):
 			# At the end of its floor it comes round for good, or it would only shake there.
 			_look_in = float(HAUL.back_for) if absf(float(degrees)) > 90.0 else _look_in
 			return turned
@@ -250,7 +258,7 @@ func _nearest_lying() -> Node3D:
 	var least := float(HAUL.wants_within)
 	for thing in _lying:
 		var gap := global_position.distance_to(thing.global_position)
-		if gap < least and _kept(thing.global_position).is_equal_approx(thing.global_position):
+		if gap < least and thing.lies() and _kept(thing.global_position).is_equal_approx(thing.global_position):
 			least = gap
 			best = thing
 	return best
@@ -338,12 +346,14 @@ func _put_on() -> void:
 func _step_show(delta: float) -> void:
 	var out := -_flat_to_ball()
 	out = out.normalized() if out.length() > 0.5 else Vector3.BACK
-	var off := (_flat_to_ball().length() - float(HAUL.show_round)) / float(HAUL.show_round)
-	var way := (out.cross(Vector3.UP) * _round - out * clampf(off, -1.0, 1.0)).normalized()
-	_drive(delta, way, float(HAUL.show_mps))
+	# Far off it comes straight and fast, close by it only goes round.
+	var off := clampf((_flat_to_ball().length() - float(HAUL.show_round)) / (float(HAUL.show_round) * 0.5), -1.0, 1.0)
+	var way := (out.cross(Vector3.UP) * _round * (1.0 - absf(off) * 0.8) - out * off).normalized()
+	_drive(delta, way, lerpf(float(HAUL.show_mps), float(HAUL.fastest), maxf(off, 0.0)))
 	if _way == Vector3.ZERO:
 		_round = -_round
-	if _slow_for == 0.0:
+	# A ball that is only knocked about has not rolled off yet.
+	if target.planar_velocity().length() > float(HAUL.rolls_again):
 		_begin(Act.RUN)
 	elif _clock >= float(HAUL.show_seconds) and _flat_to_ball().length() < float(HAUL.show_round) * 1.6:
 		attacks += 1
@@ -437,6 +447,10 @@ func _tear_off(way: Vector3) -> void:
 func _rammed_well() -> void:
 	if act == Act.LOAD or act == Act.LEAVE:
 		return
+	# Caught on its way to its floor: the fight is on, and it makes for that floor from here.
+	if not started:
+		started = true
+		_arrive()
 	_clear_telegraph()
 	_facts_end(true)
 	_tipped = null

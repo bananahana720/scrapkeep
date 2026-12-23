@@ -33,6 +33,11 @@ func hop(way: Vector3) -> void:
 	_turn = Vector3(way.z, way.length() * 0.3, -way.x) * 0.4
 
 
+# It has come to lie: what still rolls downhill is not where it will be.
+func lies() -> bool:
+	return _way == Vector3.ZERO
+
+
 func step_sim(delta: float) -> void:
 	_physics_process(delta)
 
