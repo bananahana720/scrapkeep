@@ -144,7 +144,7 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 	var bodies := scenery.get_node_or_null("BasaltColumnColliders")
 	var specs := DigScenery.malpais_basalt_specs()
 	var count := specs.size()
-	if not _t.check("each Sinkhole basalt wall has one body", count >= 12 and walls != null
+	if not _t.check("each Sinkhole basalt wall has one body", count >= 8 and walls != null
 			and walls.get_child_count() == count and bodies != null and bodies.get_child_count() == count):
 		return 0
 	var collision_nodes := 0

@@ -1670,12 +1670,11 @@ const BASALT_COLUMN_BOUNDS := {
 
 
 static func malpais_basalt_specs() -> Array:
-	# 12 packed columnar basalt wall/corner/end sections arranged in 4 cohesive lava-flow stands
-	# (west_outer, lower_bend_west, lower_bend_east, tube_exit).
+	# 8 packed columnar basalt wall/corner/end sections arranged in 2 cohesive lava-flow stands (west_outer, tube_exit).
 	# Every stand leans one way with the cooling flow, faces its stepped front (+Z local) toward the road,
 	# and clears every driving line, corkscrew hill, mouth, great-room landing, curved catch wall, lift, zip, and crosscut.
 	return [
-		# Stand D (3): west outer rock flank (clear of great room landing x -45..62, z -96..75 & west_gallery)
+		# Stand D (4): west outer rock flank (clear of great room landing x -45..62, z -96..75 & west_gallery)
 		{"stand": "west_outer", "kind": "wall_b", "at": Vector2(-118.0, -22.0), "yaw": 1.48, "scale": 1.0,
 			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
 			"fallen": [[Vector2(4.6, 1.0), 0.6, "fallen_b"]]},
@@ -1685,23 +1684,9 @@ static func malpais_basalt_specs() -> Array:
 		{"stand": "west_outer", "kind": "end_a", "at": Vector2(-118.0, 28.0), "yaw": 1.54, "scale": 1.0,
 			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
 			"fallen": [[Vector2(4.2, -1.4), 2.2, "fallen_c"]]},
-		# Stand E (3): lower bend west outer wall (clear of main_tube_lower & crosscut_drift)
-		{"stand": "lower_bend_west", "kind": "wall_a", "at": Vector2(-114.0, 62.0), "yaw": 1.65, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
+		{"stand": "west_outer", "kind": "wall_a", "at": Vector2(-114.0, 62.0), "yaw": 1.65, "scale": 1.0,
+			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
 			"fallen": [[Vector2(4.5, 0.8), 1.2, "fallen_a"]]},
-		{"stand": "lower_bend_west", "kind": "wall_b", "at": Vector2(-111.0, 90.0), "yaw": 1.45, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(4.8, -2.2), 2.5, "fallen_b"]]},
-		{"stand": "lower_bend_west", "kind": "end_b", "at": Vector2(-107.0, 118.0), "yaw": 1.32, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(4.2, 1.4), 0.4, "fallen_c"]]},
-		# Stand F (2): lower bend east outer wall (clear of main_tube_lower_8/9, lift, and zip corridor)
-		{"stand": "lower_bend_east", "kind": "wall_a", "at": Vector2(112.0, 184.0), "yaw": -1.52, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(-4.5, 1.2), 1.6, "fallen_a"]]},
-		{"stand": "lower_bend_east", "kind": "wall_b", "at": Vector2(115.0, 212.0), "yaw": -1.60, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(-4.8, -1.6), 0.8, "fallen_b"]]},
 		# Stand G (4): the cut face of the corkscrew's hill, two either side of the way out, leaning back on the hill
 		{"stand": "tube_exit", "kind": "wall_b", "at": Vector2(-35.5, -99.5), "yaw": 0.08, "scale": 1.0,
 			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
