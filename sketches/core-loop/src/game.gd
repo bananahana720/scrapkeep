@@ -353,6 +353,15 @@ func _gameplay_stage_label() -> String:
 
 
 func request_play(action := "start") -> void:
+	# A supper still owed comes first: the title serves it as soon as the yard is ready, and nothing starts
+	# under it once it is up.
+	if flow.supper_waits() or (screens != null and screens.ending_open()):
+		# Asked while the park still loads, it shows the wait a Play does; the supper follows by itself.
+		if not _gameplay_ready:
+			_pending_play_action = "supper"
+			if screens != null:
+				screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
+		return
 	if _gameplay_ready or (action == "pilot" and screens != null and screens.roster_ready()):
 		_run_play_action(action)
 		return
@@ -408,6 +417,10 @@ func _run_play_action(action: String) -> void:
 	# A play pressed while the park loads runs before the first physics tick.
 	_listen_for_progress()
 	match action:
+		"supper":
+			# Nothing starts: the title serves the supper, and its button comes back.
+			if screens != null:
+				screens.sync_play_waiting(false, 1.0)
 		"resume":
 			if flow != null:
 				# A cleared entrance can resume directly in the arena without stage_entered.

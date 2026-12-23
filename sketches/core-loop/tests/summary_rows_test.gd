@@ -82,6 +82,8 @@ func _rows() -> void:
 	var heads: Array = blocks.map(func(block): return block[0])
 	_t.check("the blocks run kept, lost, then the save with no header", heads == ["Kept in your totals", "Lost with this run", ""], str(heads))
 	_t.check("a run that used no save has two blocks", SummaryRows.grouped(chips).size() == 2, "")
+	var after_win: Array = SummaryRows.grouped(chips, true).map(func(block): return block[0])
+	_t.check("after a win nothing is lost, the run carried it", after_win == ["Kept in your totals", SummaryRows.WON_HEADER], str(after_win))
 
 
 func _caption() -> void:
