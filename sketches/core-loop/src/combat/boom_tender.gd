@@ -271,6 +271,16 @@ func _go_live() -> void:
 			FxLibrary.burst(world_root, "steam_puff", _origin + Vector3.UP * 1.4, 6)
 
 
+# A buoy already batted back is the ball's blow: a knock or a stagger no longer recalls it.
+func interrupt_speed() -> float:
+	return INF if _buoy_returned else super()
+
+
+func _stagger() -> void:
+	if not _buoy_returned:
+		super()
+
+
 func _live(delta: float) -> bool:
 	if _buoy_throw:
 		return _live_buoy(delta)
