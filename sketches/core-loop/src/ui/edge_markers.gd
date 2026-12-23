@@ -92,6 +92,7 @@ const CALL_S := 0.35
 const CALL_SWELLS := 0.5
 const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
+const NUMBER_FONT := UiTokens.HEADING
 const HEAD_POINT := 14.0
 const HEAD_LIFT_M := 2.0
 # How far from the middle of the part to strike the head's point stays, in metres, and in pixels at least.
@@ -782,6 +783,12 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
+# Which head a machine carries. A rogue goes by the number painted on it.
+static func head_of(body: Node) -> String:
+	var row = body.get("row")
+	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
+
+
 # What the machine's head points at: the part that has to be struck, if it names one.
 func _head_aim() -> Vector3:
 	return foe.family_point_at() if foe.has_method("family_point_at") else foe.global_position + Vector3.UP * HEAD_LIFT_M
@@ -811,7 +818,7 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	if runs and not _water_runs and not seen:
 		_called_at = now
 	_water_runs = runs
-	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": WAVE if to_water else FoeShapes.head_of(foe),
+	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": WAVE if to_water else head_of(foe),
 		"swell": _swell(now - _called_at) if to_water else 1.0}
 
 
@@ -847,7 +854,7 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 			continue
 		_beside_side = side
 		var dir := disc.direction_to(middle)
-		return {"at": disc + dir * (HEAD_DISC + HEAD_POINT), "dir": dir, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": FoeShapes.head_of(foe)}
+		return {"at": disc + dir * (HEAD_DISC + HEAD_POINT), "dir": dir, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": head_of(foe)}
 	return {}
 
 
@@ -1262,8 +1269,10 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: f
 	var across := HEAD_PX * swell
 	if head == WAVE:
 		draw_texture_rect(WAVE_SIGN, Rect2(middle - Vector2.ONE * across * 0.5, Vector2.ONE * across), false)
-	else:
+	elif FoeShapes.PICTURES.has(head):
 		FoeShapes.draw_on(self, head, middle, across)
+	else:
+		UiDraw.text(self, middle.x - UiDraw.width(head, NUMBER_FONT, true) * 0.5, middle.y, head, NUMBER_FONT, Palette.LEDGER_CREAM, true)
 
 
 # Two cream arrowheads pointing down at a place to go to. What to hit now has the ring as well.

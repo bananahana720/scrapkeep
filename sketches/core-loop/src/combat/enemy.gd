@@ -109,6 +109,8 @@ const DEFAULT_HIT_FLASH_SECONDS := 0.12
 const STRIKE_DONE := -1
 const STRIKE_TINT := 0.85
 const STRIKE_GLOW := 1.6
+# The light that stays on whoever cost the ball something: so little that paint, light and shadow stay readable.
+const HELD_TINT := 0.25
 const PHASE_RECOVER := _TelegraphRecord.PHASE_RECOVERY
 const PHASE_CANCELLED := _TelegraphRecord.PHASE_CANCELLED
 const FACTS_UNMAPPED := {}
@@ -195,6 +197,10 @@ var _flash := 0.0
 var _strike_frames := 0
 # How long the strike's red light still burns after its blow cost the ball something.
 var _strike_held := 0.0
+var _strike_held_for := 1.0
+# How red the strike paints it now, and whether it glows with it.
+var _strike_tint := STRIKE_TINT
+var _strike_glow := STRIKE_GLOW
 var _dead := false
 var _material: StandardMaterial3D
 var _base_color := Palette.RUST
@@ -1478,6 +1484,7 @@ func reset_for_pool() -> void:
 	_flash = 0.0
 	_hit_profile = SOLO_HIT
 	_strike_frames = 0
+	_strike_held = 0.0
 	_last_inst_energy = -1.0
 	_soaked_left = 0.0
 	_spec_armour = ""
@@ -2061,15 +2068,19 @@ func _update_flash(delta: float) -> void:
 	if _material == null and _shader_instances.is_empty():
 		return
 	if _strike_held > 0.0:
-		_strike_held -= delta
-		_strike_frames = 0
-		if _flash <= 0.0:
-			if _strike_held > 0.0:
-				_show_strike()
-			else:
-				_apply_rest_look()
-	elif _strike_frames > 0:
+		_strike_held = 0.0 if _is_open() else maxf(0.0, _strike_held - delta)
+		if _strike_frames <= 0:
+			_strike_frames = 0
+			if _flash <= 0.0:
+				if _strike_held > 0.0:
+					_show_held()
+				else:
+					_apply_rest_look()
+			return
+	if _strike_frames > 0:
 		_strike_frames -= 1
+		_strike_tint = STRIKE_TINT
+		_strike_glow = STRIKE_GLOW
 		if _flash <= 0.0:
 			_show_strike()
 		if _strike_frames == 0:
@@ -2080,19 +2091,44 @@ func _update_flash(delta: float) -> void:
 			_apply_rest_look()
 
 
-# Its blow cost the ball something: the red light of the strike stays, so the eye finds who it was.
+# Its blow cost the ball something: a trace of the strike's red stays and fades, so the eye finds who it was.
+# Not on a machine that lies open: there its posture speaks.
 func hold_strike_light(seconds: float) -> void:
+	if _is_open():
+		return
 	_strike_held = seconds
-	if _flash <= 0.0 and not is_proxy_rendered():
-		_show_strike()
+	_strike_held_for = maxf(seconds, 0.001)
+	if _flash <= 0.0 and _strike_frames <= 0 and not is_proxy_rendered():
+		_show_held()
+
+
+func _show_held() -> void:
+	_strike_tint = HELD_TINT * _strike_held / _strike_held_for
+	_strike_glow = 0.0
+	_show_strike()
+
+
+# Whether it lies open for the ball just now. Most machines never do.
+func _is_open() -> bool:
+	return false
+
+
+# One tick of its light alone, for whoever steps it by hand.
+func show_light(delta: float) -> void:
+	_update_flash(delta)
+
+
+# How much of the strike's red lies on it now.
+func strike_tint() -> float:
+	return _strike_tint if strike_flashing() else 0.0
 
 
 func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
 	# A machine's blow is told by its pose and its lamp.
 	if machine != null:
 		return
-	var mix_amt := FlashGuard.info(STRIKE_TINT)
-	var energy := FlashGuard.spike(0.0, STRIKE_GLOW)
+	var mix_amt := FlashGuard.info(_strike_tint)
+	var energy := FlashGuard.spike(0.0, _strike_glow)
 	if mat == null:
 		_push_instance_shader(Palette.HAZARD, mix_amt, Palette.HAZARD, energy)
 		mat = _material

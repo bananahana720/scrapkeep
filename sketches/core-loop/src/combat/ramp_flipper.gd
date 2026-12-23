@@ -82,6 +82,11 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, 0.0)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -153,11 +158,12 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PLATE_RADIUS), 2.0, Palette.HAZARD, true))
 	ring.warn_seconds = warn_seconds
 	_fold_t = 0.0
-	_plate.top_level = true
-	_plate.scale = Vector3.ONE * mark_size
-	_plate.global_position = ring.center + Vector3.UP * 0.1
+	if _plate != null:
+		_plate.top_level = true
+		_plate.scale = Vector3.ONE * mark_size
+		_plate.global_position = ring.center + Vector3.UP * 0.1
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "slam_dust", _plate.global_position, 10)
+		FxLibrary.burst(world_root, "slam_dust", ring.center + Vector3.UP * 0.1, 10)
 	return ring
 
 

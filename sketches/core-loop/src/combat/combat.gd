@@ -860,7 +860,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			"chaser":
 				enemy = Chaser.new()
 			_ when Rogue.ROWS.has(kind):
-				enemy = Rogue.new()
+				enemy = Rogue.make(kind)
 			_ when fleet.makes(kind):
 				enemy = fleet.make(kind)
 			_:
