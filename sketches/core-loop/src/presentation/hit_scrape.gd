@@ -9,8 +9,6 @@ const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const AFTER_LENS := 121
-# On a ball that looks smaller than this no scrape is drawn: it is far away, or not measured yet.
-const LEAST_PX := 8.0
 const SECONDS := 0.6
 # How much of the rim it takes: a pack's blow, and a marked one.
 const SPAN := deg_to_rad(52.0)
@@ -126,8 +124,6 @@ func shape(depth: float, half: float, grow := 0.0) -> PackedVector2Array:
 
 
 func _draw() -> void:
-	if _px < LEAST_PX:
-		return
 	var strength := FlashGuard.info(1.0) * clampf((SECONDS - _age) / FADE_S, 0.0, 1.0)
 	var depth := maxf(_px * (BIG_DEPTH if _big else DEPTH), MIN_PX) * lerpf(1.0, 0.6, _age / SECONDS)
 	var half := span() * 0.5
