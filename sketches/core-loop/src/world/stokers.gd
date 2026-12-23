@@ -23,6 +23,9 @@ signal knocked_over(who: int, velocity: Vector3)
 enum { WORK, BRACE, TIPPED, RUNAWAY }
 
 const HERE_M := 0.5
+# A fire burns no nearer to a spot that stays cold, and so far ahead a cart that has got away tips before it.
+const COLD_M := 3.5
+const TIPS_BEFORE_M := 9.0
 # How finely they look along the ball's way for a spot to throw at, and how far.
 const LOOK_S := 0.1
 const LOOKS := 30
@@ -129,11 +132,11 @@ func step(delta: float) -> void:
 func _look(here: Vector3, velocity: Vector3) -> void:
 	if state == TIPPED or state == RUNAWAY:
 		return
+	if _flat(velocity).length() < row.runaway.slower_than and _comes_down(here, velocity):
+		_let_go()
+		return
 	var coming := BallSense.sense(here, velocity, 0.0, cart_at, row.sees_wide)
 	if coming.hits() and coming.touch < row.sees_s and _flat(velocity).length() > 4.0:
-		if _flat(velocity).length() < row.runaway.slower_than and _from_above(here, velocity):
-			_let_go()
-			return
 		if state == WORK:
 			state = BRACE
 			for i in folk.size():
@@ -148,6 +151,16 @@ func _look(here: Vector3, velocity: Vector3) -> void:
 func _from_above(here: Vector3, velocity: Vector3) -> bool:
 	var down := _slope()
 	return down.length() >= row.runaway.falls and _flat(velocity).normalized().dot(down.normalized()) > 0.6 and _flat(cart_at - here).dot(down) > 0.0
+
+
+# A ball from above that is soon beside them, near enough to see it.
+func _comes_down(here: Vector3, velocity: Vector3) -> bool:
+	var roll := _flat(velocity)
+	if roll.length() < 4.0 or _strays(cart_at) > row.cart.strays or not _from_above(here, velocity):
+		return false
+	var off := _flat(cart_at - here)
+	var ahead := off.dot(roll.normalized())
+	return ahead < roll.length() * row.runaway.above_s + row.sees_wide + Tuning.RADIUS and (off - roll.normalized() * ahead).length() < row.runaway.wide_m + Tuning.RADIUS
 
 
 # The way the ground falls at the cart, metres a metre.
@@ -231,7 +244,7 @@ func _run_on(delta: float, here: Vector3, velocity: Vector3) -> void:
 		cart_way = _turned(cart_way, slope.normalized().rotated(Vector3.UP, weave), deg_to_rad(row.runaway.turn_dps) * delta)
 	cart_at = _on_ground(cart_at + cart_way * _run * delta)
 	_meet_cart(here, velocity, _run)
-	if state == RUNAWAY and (clock >= _until or _falls() < row.runaway.falls * 0.5):
+	if state == RUNAWAY and (clock >= _until or _falls() < row.runaway.falls * 0.5 or _cold(cart_at, TIPS_BEFORE_M)):
 		_tip(cart_way * _run, 0.0)
 
 
@@ -304,8 +317,15 @@ func _tip(velocity: Vector3, closing: float, here := Vector3.INF) -> void:
 
 # --- fire ---
 
+# Whether nothing of theirs may burn here.
+func _cold(at: Vector3, margin := COLD_M) -> bool:
+	return row.get("cold", []).any(func(spot: Dictionary) -> bool: return Vector2(at.x, at.z).distance_to(spot.at) < spot.radius_m + margin)
+
+
 # HeatWorks speaks world metres.
 func _burn(at: Vector3, way: Vector3, size: Vector3, burns_s: float) -> void:
+	if _cold(at):
+		return
 	var place := _on_ground(at)
 	var up := to_global(place + Vector3.UP * size.y * 0.4)
 	fires.append({"at": place, "way": way, "size": size, "left": burns_s, "whole": burns_s, "built": works.add({"kind": "fire",
@@ -369,11 +389,11 @@ func aim(here: Vector3, velocity: Vector3, from: Vector3) -> Vector3:
 	var roll := _flat(velocity)
 	if roll.length() < 1.0:
 		var to: Vector3 = here + _flat(from - here).normalized() * row.pots.ahead_least_m
-		return _on_ground(to) if _flat(to - from).length() <= row.pots.reach_m else Vector3.INF
+		return _on_ground(to) if _flat(to - from).length() <= row.pots.reach_m and not _cold(to) else Vector3.INF
 	var soonest: float = row.pots.fly_s + maxf(row.pots.ahead_s, row.pots.ahead_least_m / roll.length())
 	for i in LOOKS:
 		var to := here + _rolls(roll, soonest + i * LOOK_S)
-		if _flat(to - from).length() <= row.pots.reach_m:
+		if _flat(to - from).length() <= row.pots.reach_m and not _cold(to):
 			return _on_ground(to)
 	return Vector3.INF
 

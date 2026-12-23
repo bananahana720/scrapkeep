@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-hard-cart -> [no push takes speed from the ball, 60 Hz]
 # PLANT --plant-lie-there -> [nothing they knock over is between ball and camera, 26 m/s, 60 Hz]
+# PLANT --plant-burns-anywhere -> [below_the_steps: they stay out of the round glass in the middle]
 # PLANT --plant-late-pots -> [no pot comes down beside or behind a ball that rolls past, 25 m/s]
 
 const T := preload("res://tests/support/t.gd")
@@ -13,6 +14,9 @@ const CrewDefs := preload("res://src/world/crew_defs.gd")
 # into a hearth that makes the ball glow, a pot comes down ahead of the ball, and no push ever slows it.
 
 const RATES := [60, 90, 120]
+# A park's baked ground: so many heights a side, so many metres apart.
+const SIDE := 801
+const STEP_M := 2.0
 # The slope the crew's yard has.
 const SLOPE := 0.14
 
@@ -72,18 +76,20 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-func _crew(ball: Ball, seed_value: int, from := Vector3(0, 0, -30), to := Vector3(0, 0, 30), falls := 0.0) -> Stokers:
+func _crew(ball: Ball, seed_value: int, from := Vector3(0, 0, -30), to := Vector3(0, 0, 30), falls := 0.0, place := "", ground := Callable()) -> Stokers:
 	var works := HeatWorks.new()
 	root.add_child(works)
 	works.setup(ball, [])
 	works.set_physics_process(false)
 	var crew: Stokers = Late.new() if T.plant_active("--plant-late-pots") else Stokers.new()
 	root.add_child(crew)
-	var row: Dictionary = CrewDefs.STOKERS.duplicate(true)
+	var row: Dictionary = CrewDefs.STOKERS.duplicate(true) if place == "" else CrewDefs.crew_at(place)
+	if T.plant_active("--plant-burns-anywhere"):
+		row.cold = []
 	if T.plant_active("--plant-lie-there"):
 		row.flung.body_m = 0.0
 		row.flung.cart_m = 0.0
-	crew.setup(ball, works, row, func(_x, z): return -falls * z, from, to, seed_value)
+	crew.setup(ball, works, row, ground if ground.is_valid() else func(_x, z): return -falls * z, from, to, seed_value)
 	return crew
 
 
@@ -347,31 +353,38 @@ func _check_pace() -> void:
 func _check_place() -> void:
 	for id: String in CrewDefs.PLACES:
 		var yard: Dictionary = CrewDefs.PLACES[id]
+		var ground := _ground_of(yard.map)
 		var carts := PackedVector2Array()
 		var burns := PackedVector2Array()
 		var strayed := 0.0
 		var thrown := 0.0
 		for seed_value in 3:
-			var far := _tease(yard, seed_value, carts, burns)
+			var far := _tease(id, seed_value, carts, burns, ground)
 			strayed = maxf(strayed, far.x)
 			thrown = maxf(thrown, far.y)
+		if yard.has("runs"):
+			_check_way_down(id, ground)
 		_t.check("%s: the cart keeps to its line" % id, strayed < CrewDefs.STOKERS.cart.strays + 0.2, "%.1f m" % strayed)
 		_t.check("%s: a cart that is hit lands no farther from it than it is thrown" % id, thrown < CrewDefs.STOKERS.cart.strays + CrewDefs.STOKERS.flung.cart_m + 0.2, "%.1f m" % thrown)
-		var out := 0.0
-		for at in carts:
-			out = maxf(out, at.distance_to(yard.level.at))
-		_t.check("%s: the cart stays on the level" % id, out < yard.level.radius_m - 2.0, "%.1f m from its middle" % out)
+		if yard.has("level"):
+			var out := 0.0
+			for at in carts:
+				out = maxf(out, at.distance_to(yard.level.at))
+			_t.check("%s: the cart stays on the level" % id, out < yard.level.radius_m - 2.0, "%.1f m from its middle" % out)
 		for spot: Dictionary in CrewDefs.KEEP_OUT[yard.map]:
 			var things := carts + (PackedVector2Array() if spot.get("fires", false) else burns)
 			var nearest := INF
 			for at in things:
 				nearest = minf(nearest, at.distance_to(spot.at) - spot.radius_m)
 			_t.check("%s: they stay out of the %s" % [id, spot.id], nearest > 1.8, "%.1f m" % nearest)
+			if spot.has("line_m"):
+				var off: float = spot.at.distance_to(Geometry2D.get_closest_point_to_segment(spot.at, yard.from, yard.to))
+				_t.check("%s: its line keeps away from the %s" % [id, spot.id], off >= spot.line_m, "%.1f m" % off)
 		for door: Dictionary in CrewDefs.DOORS[yard.map]:
 			_t.check("%s: no line ends in front of the door at %s" % [id, door.at], minf(CrewDefs.off_the_door(door, yard.from), CrewDefs.off_the_door(door, yard.to)) > 0.0)
 	var top: Dictionary = CrewDefs.PLACES.top_yard
 	var burnt := PackedVector2Array()
-	_tease(top, 0, PackedVector2Array(), burnt)
+	_tease("top_yard", 0, PackedVector2Array(), burnt, _ground_of(top.map))
 	var gifts := Array(burnt).filter(func(at): return at.x > top.hearth.x and at.x < 0.0 and at.y > 440.0 and at.y < 500.0).size()
 	_t.check("some of it burns between the hearth and the middle of the top yard", gifts > 0, str(gifts))
 	# Eleven metres out a door's strip begins, 36 m out it ends.
@@ -380,14 +393,59 @@ func _check_place() -> void:
 		and is_equal_approx(CrewDefs.off_the_door(south, Vector2(0, -40)), 4.0))
 
 
+# The ground of a park as it is baked, by the same numbers the game reads.
+func _ground_of(map: String) -> Callable:
+	var file := FileAccess.open_compressed("res://assets/park/%s/ground.bin" % map, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var heights := file.get_buffer(SIDE * SIDE * 4).to_float32_array()
+	return func(x: float, z: float) -> float:
+		var u := clampf(x / STEP_M + SIDE / 2, 0.0, SIDE - 1.001)
+		var v := clampf(z / STEP_M + SIDE / 2, 0.0, SIDE - 1.001)
+		var i := int(v) * SIDE + int(u)
+		return lerpf(lerpf(heights[i], heights[i + 1], u - int(u)), lerpf(heights[i + SIDE], heights[i + SIDE + 1], u - int(u)), v - int(v))
+
+
+# Whoever rolls down the way beside them, as fast as it makes a ball, has the cart and all four in front.
+func _check_way_down(id: String, ground: Callable) -> void:
+	var yard: Dictionary = CrewDefs.PLACES[id]
+	for speed: float in [17.0, 25.0, 36.0]:
+		var least := INF
+		var fewest := 4
+		var ran := 0
+		for seed_value in 6:
+			var ball := Ball.new()
+			var from := Vector3(yard.from.x, ground.call(yard.from.x, yard.from.y), yard.from.y)
+			var to := Vector3(yard.to.x, ground.call(yard.to.x, yard.to.y), yard.to.y)
+			var crew := _crew(ball, seed_value + 1, from, to, 0.0, id, ground)
+			ball.at = Vector3(4.0, 0.0, -190.0)
+			ball.state.velocity = Vector3(0, 0, speed)
+			var told := {"ran": 0.0}
+			crew.ran_away.connect(func(): told.ran = crew.clock)
+			for i in int(110.0 / speed * 60.0):
+				ball.at += ball.state.velocity / 60.0
+				ball.at.y = ground.call(ball.at.x, ball.at.z) + 1.0
+				ball.pull = Vector3.ZERO
+				crew.step(1.0 / 60)
+				if told.ran > 0.0 and crew.clock - told.ran < 2.0:
+					least = minf(least, crew.cart_at.z - ball.at.z)
+					fewest = mini(fewest, crew.folk.filter(func(one): return one.at.z > ball.at.z).size())
+			ran += int(told.ran > 0.0)
+			crew.works.free()
+			crew.free()
+		_t.check("%s: the cart runs ahead of whoever comes down the way, %d m/s" % [id, speed], ran == 6 and least > 10.0 and fewest == 4, "%d of 6, %.0f m ahead at least, %d in front" % [ran, least, fewest])
+
+
 # How far the cart strays from its line: pushed, and from being hit until it is back. Where it goes and what burns is added to `carts` and `burns`.
-func _tease(yard: Dictionary, seed_value: int, carts: PackedVector2Array, burns: PackedVector2Array) -> Vector2:
+func _tease(id: String, seed_value: int, carts: PackedVector2Array, burns: PackedVector2Array, ground: Callable) -> Vector2:
+	var yard: Dictionary = CrewDefs.PLACES[id]
 	var from := Vector3(yard.from.x, 0, yard.from.y)
 	var to := Vector3(yard.to.x, 0, yard.to.y)
 	var ball := Ball.new()
-	var crew := _crew(ball, seed_value + 1, from, to)
+	from.y = ground.call(from.x, from.z)
+	to.y = ground.call(to.x, to.z)
+	var crew := _crew(ball, seed_value + 1, from, to, 0.0, id, ground)
 	var strayed := Vector2.ZERO
 	var hit := false
+	var away := false
 	var rounds := 0
 	for i in 120 * 60:
 		if i % 150 == 0:
@@ -400,16 +458,23 @@ func _tease(yard: Dictionary, seed_value: int, carts: PackedVector2Array, burns:
 		crew.step(1.0 / 60)
 		ball.at += ball.state.velocity / 60.0 if i % 150 < 95 else Vector3.ZERO
 		var far := crew.cart_at.distance_to(Geometry3D.get_closest_point_to_segment(crew.cart_at, from, to))
-		hit = crew.state == Stokers.TIPPED or (hit and far > CrewDefs.STOKERS.cart.strays)
-		if hit:
-			strayed.y = maxf(strayed.y, far)
-		else:
-			strayed.x = maxf(strayed.x, far)
+		# One that has got away is off its line on purpose, until they have brought it back.
+		if crew.state == Stokers.RUNAWAY:
+			away = true
+		elif away and far < CrewDefs.STOKERS.cart.strays:
+			away = false
 		carts.append(Vector2(crew.cart_at.x, crew.cart_at.z))
 		for fire in crew.fires:
 			var at := Vector2(fire.at.x, fire.at.z)
 			if not burns.has(at):
 				burns.append(at)
+		if away:
+			continue
+		hit = crew.state == Stokers.TIPPED or (hit and far > CrewDefs.STOKERS.cart.strays)
+		if hit:
+			strayed.y = maxf(strayed.y, far)
+		else:
+			strayed.x = maxf(strayed.x, far)
 	crew.works.free()
 	crew.free()
 	return strayed

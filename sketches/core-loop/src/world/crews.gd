@@ -14,7 +14,7 @@ func setup(ball, works, places: Array, height: Callable, seed_value: int) -> voi
 		var place: Dictionary = CrewDefs.PLACES[id]
 		var crew := Stokers.new()
 		add_child(crew)
-		crew.setup(ball, works, place.crew, height, _on_ground(place.from, height), _on_ground(place.to, height), hash("%s:%d" % [id, seed_value]))
+		crew.setup(ball, works, CrewDefs.crew_at(id), height, _on_ground(place.from, height), _on_ground(place.to, height), hash("%s:%d" % [id, seed_value]))
 		crews.append(crew)
 
 

@@ -21,6 +21,11 @@ const EMBER := Color(1.0, 0.72, 0.30)
 const SEEN_M := 420.0
 # A cloud is thin so close to the eye that it never covers the picture.
 const THIN_M := Vector2(5.0, 26.0)
+# Everybody has a small lamp of their own, seen from far off. Pale, since what glows orange is the ball.
+const LAMP := Color(0.93, 1.0, 0.80)
+const LAMP_HALO_M := 2.6
+const LAMP_HALO_FROM_M := Vector2(8.0, 45.0)
+const BLADE := Color(0.80, 0.86, 0.88)
 const BELLS := [0.9, 1.0, 1.15, 1.3]
 
 var crew: Stokers
@@ -111,10 +116,10 @@ func _dress() -> void:
 		var body := Node3D.new()
 		root.add_child(body)
 		var clay := CLAY.lightened(_rng.randf_range(0.0, 0.2))
-		body.add_child(_box(Vector3(row.wide, 1.05, 1.3), Vector3(0, 0.75, 0), clay, 0.10))
+		body.add_child(_box(Vector3(row.wide, 1.05, 1.3), Vector3(0, 0.75, 0), clay, 0.22))
 		# The hopper: coals glow in the belly.
-		body.add_child(_box(Vector3(0.9, 0.5, 0.1), Vector3(0, 0.8, -0.66), COAL, 1.8))
-		body.add_child(_box(Vector3(0.6, 0.42, 0.6), Vector3(0, 1.55, 0), clay.darkened(0.15), 0.12))
+		body.add_child(_box(Vector3(0.9, 0.5, 0.1), Vector3(0, 0.8, -0.66), COAL.darkened(0.45), 0.5))
+		body.add_child(_box(Vector3(0.6, 0.42, 0.6), Vector3(0, 1.55, 0), clay, 0.26))
 		var arm := Node3D.new()
 		arm.position = Vector3(0.75, 1.2, 0)
 		arm.add_child(_box(Vector3(0.24, 0.24, 1.0), Vector3(0, 0, -0.5), clay, 0.1))
@@ -122,8 +127,16 @@ func _dress() -> void:
 		pot.visible = false
 		arm.add_child(pot)
 		body.add_child(arm)
+		body.add_child(_lamp(Vector3(-0.35, 2.05, 0.1)))
+		var shovel: Node3D = null
+		if i == int(row.shovel.who):
+			shovel = Node3D.new()
+			shovel.position = Vector3(-0.85, 1.3, 0)
+			shovel.add_child(_box(Vector3(0.12, 0.12, 2.3), Vector3(0, 0, -1.0), BRONZE, 0.15))
+			shovel.add_child(_box(Vector3(0.7, 0.1, 0.8), Vector3(0, 0, -2.4), BLADE, 0.35))
+			body.add_child(shovel)
 		add_child(root)
-		_folk.append({"root": root, "body": body, "arm": arm, "pot": pot, "phase": _rng.randf_range(0.0, TAU), "over": Vector3.FORWARD, "fell": 0.0})
+		_folk.append({"root": root, "body": body, "arm": arm, "shovel": shovel, "pot": pot, "phase": _rng.randf_range(0.0, TAU), "over": Vector3.FORWARD, "fell": 0.0})
 	_cart = Node3D.new()
 	var size: Array = row.cart.size
 	_cart.add_child(_box(Vector3(size[0], 1.2, size[2]), Vector3(0, 1.1, 0), BRONZE.darkened(0.2), 0.1))
@@ -144,6 +157,35 @@ func _dress() -> void:
 		way.spread = 7.0 if rising != _wheels else 22.0
 		way.gravity = Vector3(0, 0.6, 0) if rising != _wheels else Vector3(0, -9, 0)
 		add_child(rising)
+
+
+func _lamp(at: Vector3) -> Node3D:
+	var out := _box(Vector3(0.26, 0.34, 0.26), at, LAMP, 2.2)
+	var halo := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * LAMP_HALO_M
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	look.albedo_color = Color(LAMP, 0.45)
+	# The halo is for far off. Close by the lamp itself is enough.
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	look.distance_fade_min_distance = LAMP_HALO_FROM_M.x
+	look.distance_fade_max_distance = LAMP_HALO_FROM_M.y
+	var soft := GradientTexture2D.new()
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(0.5, 0.0)
+	soft.gradient = Gradient.new()
+	soft.gradient.offsets = PackedFloat32Array([0.0, 0.25, 0.6, 1.0])
+	soft.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.4), Color(1, 1, 1, 0.08), Color(1, 1, 1, 0)])
+	look.albedo_texture = soft
+	quad.material = look
+	halo.mesh = quad
+	out.add_child(halo)
+	return out
 
 
 # Sparks are seen from close by too, they never cover the picture.
@@ -209,6 +251,10 @@ func _step_one(view: Dictionary, one: Dictionary, delta: float) -> void:
 	var up: float = 1.0 - one.winds / row.pots.wind_s if one.winds > 0.0 else 0.0
 	view.arm.rotation.x = lerpf(0.0, 2.2, up)
 	view.pot.visible = one.winds > 0.0
+	if view.shovel != null:
+		# Slowly up over the head, quickly down.
+		var beat := fposmod(crew.clock / float(row.shovel.every_s), 1.0)
+		view.shovel.rotation.x = lerpf(-0.35, 1.9, smoothstep(0.0, 0.6, beat) * (1.0 - smoothstep(0.72, 0.9, beat)))
 
 
 # A pot in the air, and on the ground the ring it will come down in: it closes as the pot falls.

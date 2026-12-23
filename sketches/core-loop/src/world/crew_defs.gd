@@ -84,7 +84,9 @@ const STOKERS := {
 	"runaway": {"falls": 0.04, "gains": 7.0, "most": 17.0, "for_s": 2.6, "turn_dps": 50.0, "weaves": 0.45, "weave_s": 0.8,
 		# A ball that comes from above slower than "slower_than" does not find them behind the cart: it slips out of their hands
 		# and starts at "starts", ahead of the ball, and runs longer. The same when a ball from above takes one of them off it.
-		"slower_than": 20.0, "starts": 5.0, "ahead_for_s": 4.5},
+		"slower_than": 20.0, "starts": 5.0, "ahead_for_s": 4.5,
+		# So far beside them the ball may pass and still set it off, "above_s" before it is there.
+		"wide_m": 4.5, "above_s": 1.7},
 	# When it got away uphill of the ball, one of them comes by close beside it on the cart's side, so that you turn round.
 	"passer": {"who": 3, "beside_m": 4.0, "late_s": 0.2, "past_m": 5.0},
 	# What a fast ball knocks over lands so far to the side of its line that nothing of it is between ball and camera, which
@@ -103,6 +105,8 @@ const STOKERS := {
 	# So fast the ball itself has to run into the cart. Slower than that the cart moves you aside.
 	"tips_at": 6.0,
 	"shove": {"side": 9.0, "up": 2.5, "over_s": 0.12, "rest_s": 0.5},
+	# Who carries the shovel and how often it goes up.
+	"shovel": {"who": 2, "every_s": 2.1},
 	"down_s": 1.7,
 	"up_s": 0.6,
 }
@@ -110,9 +114,13 @@ const STOKERS := {
 # Where a crew works, in map metres (x, z): one row per place, and nothing about the place anywhere else. The cart goes to
 # and fro between "from" and "to". "hearth" is the standing fire it starts from, eight metres clear of it.
 const PLACES := {
-	"top_yard": {"map": "park_kilns", "at_work": true, "crew": STOKERS, "from": Vector2(-43.7, 482.9), "to": Vector2(-40.0, 505.0), "hearth": Vector2(-45.0, 475.0),
+	"top_yard": {"map": "park_kilns", "at_work": true, "crew": STOKERS, "from": Vector2(-20.0, 446.0), "to": Vector2(-21.0, 474.0), "hearth": Vector2(-45.0, 475.0),
 		# All of it is level.
 		"level": {"at": Vector2(0.0, 440.0), "radius_m": 88.0}},
+	# Beside the way down, below its last step, where the ground falls 7 in 100. Whoever comes by from above, as fast as that
+	# way makes them, sees the cart run off in front of them. It tips before the round glass in the middle.
+	"below_the_steps": {"map": "park_kilns", "at_work": true, "crew": STOKERS, "from": Vector2(-20.0, -106.0), "to": Vector2(-20.0, -88.0),
+		"runs": {"slower_than": 40.0, "wide_m": 30.0, "above_s": 2.2, "ahead_for_s": 3.5}},
 }
 
 # Where no crew goes, by map: a round spot each. Nothing of theirs burns there either, unless "fires" allows it. A place
@@ -123,7 +131,13 @@ const KEEP_OUT := {
 		{"id": "clay stacks and where their chimney falls", "at": Vector2(-154.0, -33.0), "radius_m": 60.0},
 		{"id": "foot of the climb", "at": Vector2(0.0, 386.0), "radius_m": 17.0},
 		{"id": "mouth of the road", "at": Vector2(-72.0, 375.0), "radius_m": 25.0},
-		{"id": "gate in the top yard", "at": Vector2(-20.0, 507.0), "radius_m": 11.0, "fires": true},
+		# Three gates or four stand in a row there, and each shows its price to a ball that comes near. "line_m": no line is nearer.
+		{"id": "round glass in the middle", "at": Vector2.ZERO, "radius_m": 21.5},
+		{"id": "outer gate", "at": Vector2(-30.0, 508.0), "radius_m": 11.0, "fires": true, "line_m": 30.0},
+		{"id": "left gate", "at": Vector2(-15.0, 508.0), "radius_m": 12.0, "fires": true, "line_m": 30.0},
+		{"id": "middle gate", "at": Vector2(0.0, 508.0), "radius_m": 11.0, "fires": true, "line_m": 30.0},
+		{"id": "right gate", "at": Vector2(15.0, 508.0), "radius_m": 12.0, "fires": true, "line_m": 30.0},
+		{"id": "far gate", "at": Vector2(30.0, 508.0), "radius_m": 11.0, "fires": true, "line_m": 30.0},
 	],
 }
 const DOORS := {
@@ -142,6 +156,16 @@ static func off_the_door(door: Dictionary, at: Vector2) -> float:
 	var half: float = door.house_m * 0.5
 	var ahead := off.dot(look)
 	return Vector2(maxf(0.0, absf(off.dot(look.orthogonal())) - half), maxf(0.0, maxf(half - ahead, ahead - half - door.free_m))).length()
+
+
+# The rows of the crew at a place: the crew's own, with what is different there.
+static func crew_at(id: String) -> Dictionary:
+	var place: Dictionary = PLACES[id]
+	var row: Dictionary = place.crew.duplicate(true)
+	row.merge(place.get("differs", {}), true)
+	row.runaway.merge(place.get("runs", {}), true)
+	row.cold = KEEP_OUT[place.map].filter(func(spot: Dictionary) -> bool: return not spot.get("fires", false))
+	return row
 
 
 # The places of a map where a crew is at work. While there is one, nobody else is sent to that map: "at_work" false brings
