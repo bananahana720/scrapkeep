@@ -1,7 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-early -> [until they are on their way down it stands still]
-# PLANT --plant-late -> [the first pass crosses just ahead of them, near enough to be felt]
+# PLANT --plant-late -> [the first pass goes through just before them, near enough to be felt, and does not touch them]
 # PLANT --plant-soft -> [a crew in its way is flattened, once for one pass]
 
 # The great ball in its own park, in the real run: it waits for the player, crosses in front of them, and rolls over
@@ -61,9 +61,9 @@ func _run() -> void:
 	var stood := stone.centre()
 	# The flight to the way in passes over the meeting place.
 	var spawn: Vector3 = game.player.ball_position()
-	game.player.reset_to(MEETS + Vector3.UP * 60.0, Vector3.ZERO)
+	game.player.reset_to(MEETS + Vector3.UP * 50.0, Vector3.ZERO)
 	game.player.set_frozen(true)
-	for i in 90:
+	for i in Engine.physics_ticks_per_second:
 		await physics_frame
 	t.check("until they are on their way down it stands still", stone.waiting() and stone.centre().distance_to(stood) < 0.01)
 	game.player.reset_to(spawn, Vector3.ZERO)
@@ -73,18 +73,19 @@ func _run() -> void:
 	game.camera.snap(Vector3.BACK)
 	hand.hold = {"move": Vector2(0, 1)}
 	var nearest := INF
-	var ahead := 0.0
-	for i in 90 * 20:
+	var hits: Array[String] = []
+	var heard := func(blow: Dictionary) -> void: hits.append(blow.source)
+	game.events.player_blow.connect(heard)
+	for i in Engine.physics_ticks_per_second * 20:
 		await physics_frame
 		var at: Vector3 = game.player.ball_position()
 		if absf(stone.centre().x) < 6.0 and stone.centre().z < -300.0:
-			var gap := Vector2(at.x - stone.centre().x, at.z - stone.centre().z).length()
-			if gap < nearest:
-				nearest = gap
-				ahead = stone.centre().z - at.z
+			nearest = minf(nearest, at.distance_to(stone.centre()))
 		if at.z > -330.0:
 			break
-	t.check("the first pass crosses just ahead of them, near enough to be felt", nearest > 14.0 and nearest < 90.0 and ahead > 0.0, "%.0f m" % nearest)
+	game.events.player_blow.disconnect(heard)
+	t.check("the first pass goes through just before them, near enough to be felt, and does not touch them",
+		nearest > 10.0 and nearest < 60.0 and not hits.has(GreatRound.SOURCE), "%.0f m, %s" % [nearest, hits])
 	game.player.reset_to(Vector3(0, 120, 95), Vector3.ZERO)
 	for i in 5:
 		await physics_frame

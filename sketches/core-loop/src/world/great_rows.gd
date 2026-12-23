@@ -6,7 +6,7 @@ extends RefCounted
 # Three pairs of fire and water in the whole of the great track: the way in, the casting floor and the runner's corner.
 const ROWS := {
 	"park_track": {
-		"ball": {"way": "round", "meets": [0, -345], "from_m": 255.0, "in_s": 6.3},
+		"ball": {"way": "round", "meets": [0, -345], "from_m": 255.0, "in_s": 6.0},
 		"heat": [
 			{"id": "fall_hearth", "kind": "fire", "at": [0, -512], "size": [50, 4, 26], "yaw_deg": 0},
 			{"id": "fall_pan", "kind": "pool", "at": [0, -420], "size": [50, 1, 10], "yaw_deg": 0},
