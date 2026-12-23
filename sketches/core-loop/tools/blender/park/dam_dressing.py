@@ -948,11 +948,17 @@ def style_kicker(d, kind):
     survey_chevrons(d, d.base, lip)
     for sgn in (-1, 1):
         d.bar(d.d1, (sgn * (d.wid / 2 - 0.5), -lip + 1), (sgn * (d.wid / 2 - 0.5), lip - 0.7), 0.25, C("paint"), OFF_PAINT)
-    if kind == "slick":
-        cracks(d, d.d1, 12, C("varnish"), minslope=0.0)
-        bedding_lines(d, d.d1, 14, C("cream2"), 6.0, minslope=0.0)
-        d.chips(d.d2, 120, [C(n) for n in ("cream", "sand", "red2", "cream3")])
-        return strata(d, SLICK, set_t=(1.2, 2.2), band_t=(0.7, 1.4), streak=0.0, crest=0.0, foot=0.0)
+    if kind == "plate":
+        # A steel launch plate like the park's other ramps. The game's deck material wears it and reads pale
+        # vertex colour as paint, so the plate is one dull tone with a row of bolt heads down each side.
+        for sgn in (-1, 1):
+            z = -lip + 1.6
+            while z < lip - 1.0:
+                at = sgn * (d.wid / 2 - 1.1)
+                d.decal(d.d2, [(at + 0.12 * math.cos(TAU * k / 6), z + 0.12 * math.sin(TAU * k / 6)) for k in range(6)], C("iron"), OFF_MARK)
+                z += 2.2
+        d.pass_flat(lambda i: C("gravel"))
+        return 0
     if kind == "bucket":
         for k in range(1, 6):
             d.bar(d.d1, (-d.wid / 2, lip - k * 2.6), (d.wid / 2, lip - k * 2.6), 0.1, C("joint"), OFF_PAINT)
@@ -1279,7 +1285,7 @@ STYLES.update({
     "eye_chute_west": style_canyon, "eye_chute_east": style_canyon,
     "eye_fall_spire_west": lambda d: style_canyon(d, hoodoo=True), "pool_pillar": style_pier, "training_wall_west": style_training_wall, "training_wall_east": style_training_wall,
     "cliff_rooms_west": style_rooms,
-    "corkscrew_step": lambda d: style_kicker(d, "slick"), "outlet_bucket": lambda d: style_kicker(d, "bucket"),
+    "corkscrew_step": lambda d: style_kicker(d, "plate"), "outlet_bucket": lambda d: style_kicker(d, "bucket"),
     "apron_kicker": lambda d: style_kicker(d, "gravel"),
     "service_ledge": style_gallery, "lobber_ledge": style_gallery, "east_abutment": style_abutment, "powerhouse": style_powerhouse,
     "plunge_pool": style_plunge, "toe_vent_pits": style_vents, "pipeline_bridge": style_pipeline, "canal_lips": style_canal,

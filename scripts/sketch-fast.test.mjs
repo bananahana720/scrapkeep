@@ -27,6 +27,7 @@ import {
   nodeTestsFor,
   selectStage1NodeTests,
   normalizeTestPattern,
+  noVerdictRun,
   parseArgs,
   batchable,
   resolveNamedTests,
@@ -2074,4 +2075,10 @@ test("PATH_RULES run the pack mark and pack track tests when any pack's manifest
     for (const file of tests) assert.equal(selectTests(index, [changed]).picked.get(file)?.tier, 0);
   const other = selectTests(index, ["assets/music_ace/STEMS.sha256"]).picked;
   for (const file of tests) assert.equal(other.has(file), false);
+});
+
+test("a run stopped at its time limit has no verdict unless a script error came first", () => {
+  assert.equal(noVerdictRun({ timedOut: true, scriptErrors: 0, ok: false }), true);
+  assert.equal(noVerdictRun({ timedOut: true, scriptErrors: 2, ok: false }), false);
+  assert.equal(noVerdictRun({ timedOut: false, scriptErrors: 0, ok: false }), false);
 });
