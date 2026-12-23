@@ -26,6 +26,7 @@ extends SceneTree
 #   --plant-wish-still     the thing on the pole does not notice the ball
 #   --plant-wish-stiff     the seat does not give under whoever sits on it
 #   --plant-wish-no-post   the post goes away together with the thing
+#   --plant-wish-opens     what hangs on the ball has the paint of what stands in the park
 #   --plant-wish-drags      the game itself slows the ball as it takes the thing (wish_thing.gd is changed before it loads)
 
 const T := preload("res://tests/support/t.gd")
@@ -86,10 +87,13 @@ func _run() -> void:
 		_plant(CampWish, "func _spin(_id: String) -> void:\n", "\treturn\n")
 	if T.plant_active("--plant-wish-stiff"):
 		_plant(CampWish, "func _sit(id: String) -> void:\n", "\treturn\n")
+	if T.plant_active("--plant-wish-opens"):
+		_plant(Kit, "static func carried(key: String) -> Material:\n", "\treturn polished(key)\n")
 	if T.plant_active("--plant-wish-no-post"):
 		_plant(WishThing, "func _bare() -> void:\n", "\t_id = \"\"\n\t_stand.queue_free()\n\treturn\n")
 	_table()
 	_view()
+	_paints()
 	_lamps()
 	_edges()
 	_leaning()
@@ -667,10 +671,14 @@ func _on_the_ball() -> void:
 	if not _t.check("it hangs on the ball", seen.size() == 1 and seen[0].shown() == _who and seen[0].has_node("Thing"), str(seen)):
 		return
 	var hung = seen[0]
-	var box := AABB(CarriedThing.HOOK - Vector3(0.22, 0.48, 0.21), CarriedThing.ROOM).grow(0.01)
-	for mesh: MeshInstance3D in hung.find_children("*", "MeshInstance3D", true, false):
+	var room: Vector3 = CarriedThing.ROOM
+	var box := AABB(CarriedThing.HOOK - Vector3(room.x * 0.5, room.y, room.z * 0.5), room).grow(0.05)
+	# A seat hangs a little further back, clear of the iron that holds it.
+	box = box.expand(box.end + Vector3(0.0, 0.0, CarriedThing.SEAT_BACK))
+	for mesh: MeshInstance3D in hung.get_node("Thing").find_children("*", "MeshInstance3D", true, false):
 		var at: Transform3D = Transform3D(Basis.IDENTITY, CarriedThing.HOOK) * hung.global_transform.affine_inverse() * mesh.global_transform
 		_t.check("inside the room it has: %s" % mesh.name, box.encloses(at * mesh.get_aabb()), str(at * mesh.get_aabb()))
+	_t.eq("nothing of it opens up before the lens", _opening(hung), [])
 	var most := 0.0
 	for i in 30:
 		_game.player.reset_to(_game.player.shown_position(), Vector3(0.0, 0.0, -8.0 if i % 10 < 5 else -24.0))
@@ -680,6 +688,31 @@ func _on_the_ball() -> void:
 	_game.run.damage(5.0, "test")
 	await _frames(2)
 	_t.eq("a hit does not take it off", Wishes.carried(_game.run), _who)
+
+
+# What the game's own rows hang on the ball stays whole, and the same thing on its post opens like the park round it.
+func _paints() -> void:
+	Wishes.use(Wishes.ROWS)
+	for id: String in Wishes.ROWS:
+		if not Wishes.ROWS[id].has("model"):
+			continue
+		var worn := WishThing.view(id, CarriedThing.ROOM, true, true)
+		var waits := WishThing.view(id, CarriedThing.ROOM)
+		_t.eq("%s on the ball stays whole" % id, _opening(worn), [])
+		_t.check("%s on its post opens" % id, not _opening(waits).is_empty())
+		worn.free()
+		waits.free()
+
+
+# The surfaces that the lens looks through when the ball is behind them.
+func _opening(of: Node3D) -> Array:
+	var open := []
+	for mesh: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false):
+		for k in mesh.mesh.get_surface_count():
+			var look := mesh.get_active_material(k) as ShaderMaterial
+			if look != null and look.get_shader_parameter("carried") != true:
+				open.append("%s %d" % [mesh.name, k])
+	return open
 
 
 # `other`: whatever else its pilot says on this visit is all right.
