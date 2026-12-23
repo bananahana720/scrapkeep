@@ -1,6 +1,14 @@
 extends SceneTree
 
+# PLANT --plant-lost-piece -> [boss_chunk_kept]
+# PLANT --plant-no-smash -> [boss_smash_staggers]
+
 const Game := preload("res://src/game.gd")
+const Harness := preload("res://tests/doubles/boss_harness.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
+const BossPosture := preload("res://src/combat/boss_posture.gd")
+const T := preload("res://tests/support/t.gd")
 
 # 2026-10-04: retire with F6. The plating regression uses explicit test-only rows.
 class PlatingGame extends "res://src/game.gd":
@@ -46,6 +54,14 @@ func _report(check: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [check, detail, "PASS" if ok else "FAIL"])
 	if not ok:
 		_failures += 1
+
+
+# The fight's own clock, with the ball far above him.
+func _let_pass(boss, seconds: float) -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for i in ceili(seconds / tick):
+		_game.ctx.player.reset_to(boss.arena.global_position + Vector3.UP * 40.0)
+		boss.advance(tick)
 
 
 func _physics_process(_delta: float) -> bool:
@@ -213,10 +229,10 @@ func _run_all() -> void:
 	_report("warden_slam_hits_zero", int(slam_hits_2.get("2", -1)) == 0,
 		"stage 2 broke with no hit on the Warden: warden_slam_hits %s (needs 0)" % [slam_hits_2])
 
-	# Boss. Repointed 2026-10-04 (F2a fix round): Brindle's health is four posture
-	# chunks, hp reads the chunks left, and guns never remove one. Guns stagger the
-	# hull, a smash a frame later shatters one chunk, and the ledger's boss bucket must
-	# rise by exactly that one, which is what boss.gd itself reports losing.
+	# Boss. Brindle's health is four posture chunks, hp reads the chunks left, and only
+	# his own machines remove one. Guns stagger the hull and a smash into the opening
+	# takes nothing; in his second phase a smash staggers him at once and takes nothing
+	# either. The ledger's boss bucket must not rise for any of it.
 	# The field's real HP lost is read before the arena: the boss case awaits a frame,
 	# and the arena entry frees the stage's enemies at that frame's end.
 	var field_lost := 0.0
@@ -244,15 +260,30 @@ func _run_all() -> void:
 	_combat.strike(hull, "ram", 150.0)
 	ctx.player.smash_landing = null
 	_boss_hull_strikes = shots + 1
-	var boss_hp_after: float = boss.hp
-	var real_boss_loss: float = boss_hp_before - boss_hp_after
+	if T.plant_active("--plant-lost-piece"):
+		for i in Works.QUOTAS[1]:
+			boss.works.score(1, boss.works.mouth())
+	var real_boss_loss: float = boss_hp_before - boss.hp
+	var chunks_after_smash: int = boss.chunks_left()
+	var phase_left: int = boss.phase
+	boss.jump_to_phase(2)
+	_let_pass(boss, BossPosture.STAGGER_SECONDS + BossPosture.DRAIN_DELAY + BossPosture.FULL / BossPosture.DRAIN_RATE)
+	var hp_in_second: float = boss.hp
+	var open_before: bool = boss.staggered()
+	await physics_frame
+	ctx.player.smash_landing = hull if not T.plant_active("--plant-no-smash") else null
+	_combat.strike(hull, "ram", 150.0)
+	ctx.player.smash_landing = null
+	_boss_hull_strikes += 1
+	_report("boss_smash_staggers", not open_before and boss.staggered() and boss.phase == 2 and boss.hp == hp_in_second,
+		"phase 2: staggered %s before the smash, %s after it, which took %.1f hp (needs false, true, 0)"
+			% [open_before, boss.staggered(), hp_in_second - boss.hp])
 	var boss_bucket_after: float = float(_combat.delivered_damage()["by_target_class"].get("boss", 0.0))
-	_report("boss_chunk_lost", guns_took == 0.0 and real_boss_loss == 1.0 and boss.chunks_left() == 3,
-		"%d shots staggered the hull and took %.1f hp; a smash in the opening took %.1f (needs one chunk), %d chunks left"
-			% [shots, guns_took, real_boss_loss, boss.chunks_left()])
-	_report("boss_target_class", absf(boss_bucket_after - boss_bucket_before - 1.0) < 0.05,
-		"one chunk lost dropped the boss %.1f hp; by_target_class.boss rose by %.1f (needs 1)"
-			% [real_boss_loss, boss_bucket_after - boss_bucket_before])
+	_report("boss_chunk_kept", guns_took == 0.0 and real_boss_loss == 0.0 and chunks_after_smash == 4 and phase_left == 1,
+		"%d shots staggered the hull and took %.1f hp; a smash in the opening took %.1f (needs 0), %d chunks left"
+			% [shots, guns_took, real_boss_loss, chunks_after_smash])
+	_report("boss_target_class", absf(boss_bucket_after - boss_bucket_before) < 0.05,
+		"guns and two smashes took no chunk; by_target_class.boss rose by %.1f (needs 0)" % [boss_bucket_after - boss_bucket_before])
 
 	# review finding 1, fix round 2: the scooter catch removes the rest of the boss's HP
 	# pool through boss.gd's own _defeat() (an enemy_struck listener that runs before
@@ -261,23 +292,31 @@ func _run_all() -> void:
 	# path used to miss the whole remaining pool and never retire the boss. jump_to_phase
 	# (boss.gd's own dev hook, also how the round-2 review reproduced this) goes straight
 	# to EJECT without simulating the full 75 s fight; the scooter still starts mid-air,
-	# so it is marked landed and the ball is put on it directly, the same way
+	# so its flight is let pass and the ball is put on it directly, the same way
 	# boss_flow_test.gd's own scooter case does (Harness.put_ball to the scooter, never
 	# the other way: the scooter is a kinematic AnimatableBody3D, and since BRINDLE-HULL it
 	# no longer has sync_to_physics, so the ball goes to it).
+	# He drives off after each smash that does not catch him yet, and only the last one takes health.
 	boss.jump_to_phase(4)
-	boss._eject["landed"] = true
-	ctx.player.reset_to(boss.scooter.global_position)
-	ctx.player.body().global_position = boss.scooter.global_position
+	_let_pass(boss, BossRules.EJECT_FLIGHT + 0.2)
 	var boss_hp_before_catch: float = boss.hp
 	var boss_bucket_before_catch: float = float(_combat.delivered_damage()["by_target_class"].get("boss", 0.0))
 	var boss_retirements_before: int = int(_combat.delivered_damage()["retirements"].get("boss", 0))
-	_combat.strike(boss.scooter, "ram", 50.0)
+	var catches := 0
+	while boss.state_name() == "eject" and catches < 12:
+		# Only a ball that touches him catches him, so it rests on him for two frames first.
+		Harness.put_ball(_game, boss.scooter.global_position + Vector3.UP * 1.8)
+		await physics_frame
+		await physics_frame
+		_combat.strike(boss.scooter, "ram", 50.0)
+		catches += 1
+		if boss.state_name() == "eject":
+			_let_pass(boss, Works.FLEE_S + 0.2)
 	var boss_bucket_after_catch: float = float(_combat.delivered_damage()["by_target_class"].get("boss", 0.0))
 	_report("boss_defeat_ledger", boss.state_name() == "defeated" and boss.hp == 0.0 and boss_hp_before_catch > 0.0
 			and absf(boss_bucket_after_catch - boss_bucket_before_catch - boss_hp_before_catch) < 0.05,
-		"the scooter catch dropped boss.hp %.1f -> %.1f (state %s); by_target_class.boss rose by %.1f (needs the whole remaining pool, %.1f, not 0)"
-			% [boss_hp_before_catch, boss.hp, boss.state_name(), boss_bucket_after_catch - boss_bucket_before_catch, boss_hp_before_catch])
+		"%d smashes on the scooter dropped boss.hp %.1f -> %.1f (state %s); by_target_class.boss rose by %.1f (needs the whole remaining pool, %.1f, not 0)"
+			% [catches, boss_hp_before_catch, boss.hp, boss.state_name(), boss_bucket_after_catch - boss_bucket_before_catch, boss_hp_before_catch])
 	_report("boss_retirement", int(_combat.delivered_damage()["retirements"].get("boss", 0)) == boss_retirements_before + 1,
 		"the boss's defeat retired %d under retirements.boss (needs %d, one more than before the catch)"
 			% [int(_combat.delivered_damage()["retirements"].get("boss", 0)), boss_retirements_before + 1])
@@ -310,8 +349,8 @@ func _run_all() -> void:
 
 	# No double counting: exactly the strike() calls made above, once each (chaser,
 	# adds, lobber,
-	# vault, the boss hull's gun shots and its smash, the scooter catch; the two
+	# vault, the boss hull's gun shots and its two smashes, the smashes on the scooter; the two
 	# scenery/proc-only calls above never reach take_damage() and are not in this count).
-	var calls := 5 + _boss_hull_strikes
+	var calls := 4 + _boss_hull_strikes + catches
 	_report("hit_count", int(ledger["hits"]) == calls,
 		"%d strike() calls above produced %d ledger hits (needs %d, one per call, none doubled)" % [calls, int(ledger["hits"]), calls])

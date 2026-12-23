@@ -70,9 +70,64 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+# How long a strike warns and how long it can be picked up. Free kites shorten only the second.
+func _round(hz: float, free: bool) -> void:
+	var strike := Strike.new([Vector3(0, 0, 20)] as Array[Vector3])
+	if free:
+		strike.free_kites()
+	var warned := 0
+	var lit := 0
+	strike.step(1.0 / hz, Vector3.ZERO, Vector3(0, 0, 14))
+	while strike.needle().is_finite() and warned + lit < hz * 10.0:
+		if strike.live():
+			lit += 1
+		else:
+			warned += 1
+		strike.step(1.0 / hz, Vector3.ZERO, Vector3(0, 0, 14))
+	var label := "%s at %d Hz" % ["free kites" if free else "held kites", int(hz)]
+	t.check("a strike warns for a full second, " + label, absf((warned + 1) / hz - 1.0) < 0.5 / hz, "%.3f s" % ((warned + 1) / hz))
+	var want := 1.5 if free else 3.0
+	t.check("and can be picked up for %.1f s, %s" % [want, label], absf(lit / hz - want) < 1.01 / hz, "%.3f s" % (lit / hz))
+
+
+# The tick that crosses from the warning into the strike hurries only its last part: a whole tick at either speed
+# makes one of these rounds a tick longer or shorter.
+func _crossing() -> void:
+	for uneven in [[0.07, 36], [0.08, 32]]:
+		var strike := Strike.new([Vector3(0, 0, 20)] as Array[Vector3])
+		strike.free_kites()
+		var ticks := 1
+		strike.step(uneven[0], Vector3.ZERO, Vector3(0, 0, 14))
+		while strike.needle().is_finite() and ticks < 100:
+			strike.step(uneven[0], Vector3.ZERO, Vector3(0, 0, 14))
+			ticks += 1
+		t.eq("a round of 2.5 s in ticks of %.2f s" % uneven[0], ticks, uneven[1])
+
+
+# A strike that waits for the park's tick lands on it, also where free kites hurry it: they leave the warning alone.
+func _beat(hz: float, free: bool) -> void:
+	const BEAT_S := 0.7
+	var strike := Strike.new([Vector3(0, 0, 20)] as Array[Vector3])
+	if free:
+		strike.free_kites()
+	var clock := [0.13]
+	strike.on_tick = func(hum_s: float, step_s: float) -> bool:
+		return ceilf((clock[0] + hum_s) / BEAT_S) * BEAT_S < clock[0] + hum_s + step_s
+	while not strike.live() and clock[0] < 5.0:
+		strike.step(1.0 / hz, Vector3.ZERO, Vector3(0, 0, 14))
+		clock[0] += 1.0 / hz
+	var off: float = absf(clock[0] - roundf(clock[0] / BEAT_S) * BEAT_S)
+	t.check("a strike lands on the tick, %s at %d Hz" % ["free kites" if free else "held kites", int(hz)], strike.live() and off < 1.01 / hz, "%.3f s beside it" % off)
+
+
 func _run() -> void:
+	_crossing()
 	for hz in [60, 90, 120]:
 		_clock(hz)
+		_round(hz, false)
+		_round(hz, true)
+		_beat(hz, false)
+		_beat(hz, true)
 		_drum(hz)
 		await _hardware(hz)
 	_target()
@@ -110,9 +165,12 @@ func _hardware(hz: int) -> void:
 	await physics_frame
 	t.check("slow pass takes bolt and leaves rod %d" % hz, field.carry.spend() and lamp.material_override == dark)
 	fixture.speed = Vector3(-12, 0, 16)
+	var fell := []
+	fixture.events.rail_fell.connect(func(rail: Dictionary): fell.append(rail["clear"]))
 	await physics_frame
 	for i in hz:
 		await physics_frame
+	t.eq("the fall is told once, as it lands and not when the ball is off it %d" % hz, fell, [false])
 	t.check("rail waits for clearance %d" % hz, kit.map_rails().is_empty() and not field.carry.needle().is_finite())
 	fixture.at = Vector3.RIGHT * 10
 	await physics_frame
@@ -373,6 +431,9 @@ func _path() -> void:
 	var original := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
+		# As in _hardware: after a slow frame the first ball would fall for some ticks at the old step.
+		while not is_equal_approx(root.get_physics_process_delta_time(), 1.0 / hz):
+			await physics_frame
 		var valid_fuse := true
 		var path := PackedVector3Array()
 		var worst := 0.0

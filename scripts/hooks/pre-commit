@@ -1,11 +1,14 @@
 #!/bin/sh
 # An address that names this computer stays out of the public history, as do scripts and shaders that
-# cannot load and the removal of a name that is still asked for. Takes under a second, and nothing when none is staged.
+# cannot load, a new picture or model with no row in the asset list, and the removal of a name that is
+# still asked for. Takes under a second, and nothing when none is staged.
 set -eu
 repo_root="$(git rev-parse --show-toplevel)"
 node "$repo_root/scripts/commit-identity.mjs"
 if [ -e "$(git rev-parse --git-path MERGE_HEAD)" ]; then
   node "$repo_root/scripts/merge-replayed.mjs" || true
+  node "$repo_root/scripts/merge-undone-rows.mjs" || true
 fi
 node "$repo_root/scripts/source-names.mjs" --staged
+node "$repo_root/scripts/asset-rows.mjs"
 exec node "$repo_root/scripts/asked-names.mjs"

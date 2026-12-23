@@ -87,7 +87,7 @@ const WORLD_RUNGS := {
 		"when": {"earned": "highdraft_reached"}, "stamp": "LOGGED", "pays": {"cosmetic": "paint_any_sky"}},
 	"highdraft_warden": {"name": "Ballast Dropped", "text": "Break the Ballast Warden at the Hanging Isles.", "act": 3, "gate_rung": "waking_stilled",
 		"when": {"earned": "highdraft_warden_broken"}, "stamp": "LOGGED", "pays": {"mark": "highdraft_warden"}},
-	"tally_hired": {"name": "Ledger Balanced", "text": "Return three ledger leaves at scrap stations.", "act": 3, "gate_rung": "waking_stilled",
+	"tally_hired": {"name": "Ledger Balanced", "text": "Bring three ledger leaves to a parts rack.", "act": 3, "gate_rung": "waking_stilled",
 		"when": {"earned": "ledger_balanced"}, "stamp": "HIRED", "pays": {"pilot": "tally"}},
 	"mind_quieted": {"name": "Mind Quieted", "text": "Quiet the Mind atop the Crown.", "act": 3, "gate_rung": "waking_stilled",
 		"when": {"earned": "mind_quieted"}, "stamp": "HIRED", "pays": {"pilot": "remembered_cannon"}},

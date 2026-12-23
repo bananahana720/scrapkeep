@@ -59,6 +59,14 @@ func _heaviest() -> void:
 	_t.check("it stays as long as promised", scrape.shown())
 	scrape.step(0.1, cam, Vector3.ZERO)
 	_t.check("then it is gone", not scrape.shown() and not scrape.visible)
+	scrape.gives_way = func() -> bool: return true
+	scrape.strike(Vector3.LEFT, 5.0)
+	scrape.step(0.01, cam, Vector3.ZERO)
+	_t.check("where another mark tells the side it stays away", not scrape.visible)
+	scrape.gives_way = Callable()
+	scrape.step(0.01, cam, Vector3.ZERO)
+	_t.check("and shows where none does", scrape.visible)
+	scrape.step(1.0, cam, Vector3.ZERO)
 	_sizes(scrape, cam)
 	scrape.free()
 	cam.free()
@@ -112,6 +120,7 @@ func _run() -> void:
 	foe.set_process(false)
 	await _blow(foe, 0.0, left.rotated(Vector3.UP, PI * 0.5) * 4.0)
 	_t.check("a blow from off the picture still shows its side", scrape.shown() and scrape.toward().x < -0.7, "%s %s" % [scrape.shown(), scrape.toward()])
+	_t.check("the red arc shows it, so the rim stays whole", _game.hud.hurt_mark.shown() and not scrape.visible)
 	_t.check("the attacker keeps its red light", foe.strike_flashing())
 	foe.global_position = _spot + left * 55.0
 	foe.set_physics_process(true)
