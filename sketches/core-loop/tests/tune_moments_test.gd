@@ -48,7 +48,7 @@ class Rig:
 	func _ace_named(id: String, at: int, _boss := false, _won := true, _start := 0) -> Dictionary:
 		named.append([id, at])
 		return {}
-	func _ace_stage(stage: int, at: int, fight := false, _start := 0) -> Dictionary:
+	func _ace_stage(stage: int, at: int, fight := false, _start := 0, _back_in_fight := false) -> Dictionary:
 		staged.append([stage, at, level_tune(stage, fight)])
 		return {}
 

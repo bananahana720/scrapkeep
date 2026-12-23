@@ -6,6 +6,7 @@ const Objectives := preload("res://src/core/objectives.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Overtime := preload("res://src/world/overtime.gd")
+const StayPlace := preload("res://src/world/stay_place.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
 
 
@@ -235,6 +236,8 @@ func _physics_process(delta: float) -> void:
 	if not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):
 		_retire_crew()
 		return
+	if ctx.flow.warden_held():
+		return
 	var ball: Vector3 = ctx.player.shown_position()
 	if lock_active():
 		_step_crew(delta, ball)
@@ -426,8 +429,15 @@ func _pay_crew() -> void:
 	lock_won = true
 	ctx.events.world_fact.emit("yard_won", lock_centre)
 	ctx.build.yard_cleared(lock_centre)
-	overtime.offer(lock_centre, _facing, lock_row())
+	if offers_bell():
+		overtime.offer(lock_centre, _facing, lock_row())
 	ctx.flow.show_start_card()
+
+
+# A park has one pot. Where a stay row holds it, the yard offers no bell of its own.
+func offers_bell() -> bool:
+	var map = ctx.terrain.map()
+	return not "park" in map or StayPlace.rows_in(map.park).is_empty()
 
 
 static func _alive(enemy) -> bool:

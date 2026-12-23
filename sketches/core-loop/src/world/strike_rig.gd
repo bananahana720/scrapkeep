@@ -31,6 +31,9 @@ func setup(piece: PackedScene, at: Vector3) -> void:
 	_lamp = model.find_child("Lamp", true, false)
 	_pivot = model.find_child("Arm" if piece == CRADLE else "Bend", true, false)
 	if piece == CRADLE:
+		for mat: BaseMaterial3D in [_cold, _hot]:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
+			_basket.append(mat)
 		for part: MeshInstance3D in [_pivot, model.find_child("Base", true, false)]:
 			for surface in part.mesh.get_surface_count():
 				var mat := part.get_active_material(surface).duplicate() as BaseMaterial3D

@@ -601,14 +601,14 @@ func _answer_pending_tree() -> void:
 	var guard := 0
 	while tree.pending() and guard < 8:
 		guard += 1
-		var depth: int = tree.picks.size() + 1
+		var depth: int = tree.next_depth()
 		var offered: Array = tree.offered(tree.class_id, depth)
 		if offered.is_empty():
 			break
 		var ids: Array = offered.map(func(n): return String(n["id"]))
-		var before: int = tree.picks.size()
+		var before: int = tree.picks.size() + tree.turns.size()
 		_on_tree_offered(tree.class_id, depth, ids)
-		if tree.picks.size() == before:
+		if tree.picks.size() + tree.turns.size() == before:
 			break
 
 

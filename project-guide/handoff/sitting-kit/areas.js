@@ -57,7 +57,7 @@ window.SITTING = {
           src: "DECISIONS.md, older rulings",
         },
         {
-          text: "Redline skims count only at cruise+; hot shell raises damage taken 1.5x without slowing handling, and cook-off at rest blasts at cruise floor.",
+          text: "Redline skims count only at cruise+; hot shell never slows handling or raises damage taken, and cook-off at rest blasts at cruise floor.",
           src: "OPEN-INQUIRIES.md assumption 16",
         },
       ],

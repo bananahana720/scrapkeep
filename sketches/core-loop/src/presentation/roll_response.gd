@@ -5,6 +5,8 @@ const SpillwayWake := preload("res://src/presentation/spillway_wake.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
+const LakeRows := preload("res://src/core/lake_rows.gd")
+
 enum { SAND, SLICK, TAILINGS, BASALT, CINDER, CLOUD, WATER, METAL }
 const BOOST_S := 0.30
 const VAULT_S := 0.42
@@ -19,14 +21,19 @@ const GROUND := {
 const FINISH := {"net": CLOUD, "tailings": TAILINGS, "basalt": BASALT, "slag": CINDER, "water": WATER}
 const GLASS := [Color("38fad4"), Color("3df5d1"), Color("ffb344"), Color("ff9552"),
 	Color("ff6640"), Color("72cdff"), Color("50eafa"), Color("9fdbdc")]
-const SPRAY := [Color("dca561"), Color("e5b675"), Color("bc7247"), Color("8b83a2"),
+const SPRAY := [Color("dca561"), Color("e5b675"), Color("bc7247"), Color("8f7f6e"),
 	Color("ff7432"), Color("e1f9ff"), Color("7ee7fa"), Color("ffc266")]
+# Drops of black water under warm lamps, not of the blue sea.
+const LAKE_SPRAY := Color("6e5a42")
+const SEA_GLINT := Color(0.74, 0.97, 1.0)
+const LAKE_GLINT := Color(0.66, 0.50, 0.32)
 
 var kind := SAND
 var point := Vector3.ZERO
 var normal := Vector3.UP
 var contact := false
 var imprint := false
+var on_lake := false
 var weight := 0.0
 var gear := 0
 var boost := 0.0
@@ -113,6 +120,10 @@ func step(delta: float, at: Vector3, state: BallState) -> void:
 	_finish(delta, state)
 
 
+func spray_tone() -> Color:
+	return LAKE_SPRAY if on_lake else SPRAY[kind]
+
+
 func enamel() -> Color:
 	return GLASS[kind] if _coat == Color.TRANSPARENT else _coat
 
@@ -120,7 +131,7 @@ func enamel() -> Color:
 # The tread changes on the boundary. A little reflected colour stays on the
 # glass and the ribbons as they leave a wash, a hot seam or a cloud bank.
 func _finish(delta: float, state: BallState) -> void:
-	var tone: Color = GLASS[kind]
+	var tone: Color = GLASS[BASALT if on_lake else kind]
 	if _coat != tone:
 		if _coat == Color.TRANSPARENT or _coat.is_equal_approx(tone):
 			_coat = tone
@@ -172,6 +183,7 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 		gust += Vector3(squall.wind.x, 0.0, squall.wind.y) * (4.0 * squall.gust_factor())
 	if not state.grounded and (_terrain.get("flood") == null or not _terrain.flood.in_basin(at)):
 		return
+	on_lake = false
 	var ground: Dictionary = _terrain.material_at(point)
 	if ground.is_empty():
 		kind = METAL if contact else kind
@@ -186,6 +198,13 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 		imprint = contact
 		return
 	if not state.grounded:
+		return
+	# The still lake draws its own wake, so the ball only throws drops and leaves no tread.
+	var map = _terrain.map() if _terrain.has_method("map") else null
+	if map != null and LakeRows.wet(str(map.get("title")), Vector2(at.x, at.z), height):
+		kind = WATER
+		on_lake = true
+		point.y = height + SpillwayWake.FILM_M
 		return
 	# The thin wash covers dry ground without changing its gameplay material.
 	# Its moving surface already paints the foam, including the entry ring.

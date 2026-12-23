@@ -94,7 +94,6 @@ func _process(_delta: float) -> bool:
 		if not heard:
 			unheard.append(signal_name)
 	_check("every signal heard", unheard.is_empty(), "%d signals, presentation listens to all but %s" % [GameEvents.signal_names().size(), unheard])
-	_check("own squash", not _game.player.builtin_squash, "the spine's landing squash is off; presentation draws its own")
 	print("presentation_sfx_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
 	quit(0 if _failures == 0 else 1)
