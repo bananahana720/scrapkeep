@@ -27,10 +27,20 @@ const ORDERS := {60: [0, 1, 2], 90: [2, 1, 0], 120: [0, 2, 1]}
 const SPEED := 28.0
 const MEET_WITHIN_S := 4.5
 
+class ErrorLog extends Logger:
+	var errors: Array[String] = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
+			error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != Logger.ERROR_TYPE_WARNING:
+			errors.append("%s:%d %s %s" % [file, line, code, rationale])
+
 var t := T.new("island_moorings_test")
+var _log := ErrorLog.new()
 
 
 func _initialize() -> void:
+	OS.add_logger(_log)
 	_run.call_deferred()
 
 
@@ -42,6 +52,8 @@ func _run() -> void:
 		await _pass(hz)
 	Engine.physics_ticks_per_second = rate
 	_wheels()
+	t.eq("nothing went wrong on the way", _log.errors, [] as Array[String])
+	OS.remove_logger(_log)
 	quit(t.verdict())
 
 
@@ -51,7 +63,7 @@ func _pass(hz: int) -> void:
 	var island := Node3D.new()
 	island.position = Vector3(0, 200, 520)
 	world.add_child(island)
-	var rig = IsleRig.attach(island)
+	var rig = IsleRig.attach(island, _tip_shape())
 	var deck := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -106,6 +118,9 @@ func _pass(hz: int) -> void:
 		if T.plant_active("--plant-road"):
 			road.collision_layer = 0
 		await _roll_out(player, hz)
+		if T.plant_active("--plant-ghost"):
+			rig.tip.collision_layer = 0
+		await _roll_at_tip(player, rig, hz)
 	world.free()
 	await physics_frame
 
@@ -237,3 +252,28 @@ func _roll_out(player: Player, hz: int) -> void:
 			break
 	t.check("roll over the crest to the gate without a stop", high >= 46.0 + IsleRig.ROAD_RISE_M + 0.8 and at.z >= 660.0 and absf(at.x) < 10.0 and slowest > 0.0,
 			"peak %.2f, low speed %.2f, exit %s" % [high, slowest, at])
+
+
+# The same cone as the collision model of the mountain's tip.
+func _tip_shape() -> CollisionShape3D:
+	var cone := PackedVector3Array([IsleRig.TIP_LOCAL])
+	for k in 12:
+		cone.append(Vector3(0, -69, 20.8).rotated(Vector3.UP, TAU * k / 12))
+	var out := CollisionShape3D.new()
+	out.shape = ConvexPolygonShape3D.new()
+	out.shape.points = cone
+	return out
+
+
+# Straight at the standing mountain, fast enough to get over the stones round it.
+func _roll_at_tip(player: Player, rig, hz: int) -> void:
+	var foot: Vector3 = rig.tip_point()
+	player.source.hold = {}
+	player.reset_to(Vector3(foot.x, 47.1, foot.z - 30.0), Vector3.BACK * 26.0)
+	var closest := INF
+	for tick in hz * 6:
+		await physics_frame
+		closest = minf(closest, (player.shown_position() - foot).slide(Vector3.UP).length())
+	var left := (player.shown_position() - foot).slide(Vector3.UP).length()
+	t.check("nobody rolls through the mountain's tip", closest > 2.5, "%.2f m from its middle" % closest)
+	t.check("and the ball comes away from it", left > 8.0, "%.2f m after 6 s" % left)

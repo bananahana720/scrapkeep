@@ -49,6 +49,8 @@ var _release := -1.0
 var _from: Transform3D
 var _ground
 var _pilot
+# The ball's body, which passes through the tip as long as the mountain hangs.
+var _passer: PhysicsBody3D
 var _road: StaticBody3D
 var _rising := 0.0
 # Which side of the road the tip stands on: the one the ball does not roll to.
@@ -89,6 +91,7 @@ const HEAP_REACH := Vector2(4.0, 13.0)
 # The hill comes up in the dust of the blow.
 const RISE_S := Vector2(0.2, 0.65)
 const RISE_FROM_M := 6.0
+const STONE_DUST := Color(0.5, 0.485, 0.455)
 
 
 static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
@@ -248,7 +251,8 @@ func allow_passage(body: PhysicsBody3D) -> void:
 	_stamp.visible = false
 	landmark.add_child(_stamp)
 	if tip != null:
-		body.add_collision_exception_with(tip)
+		_passer = body
+		_passer.add_collision_exception_with(tip)
 
 
 # Dust and grit run off the keel when the mountain jerks.
@@ -275,6 +279,10 @@ static func _keel_dust() -> CPUParticles3D:
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# Without this every puff is one metre wide, whatever its scale.
+	look.billboard_keep_scale = true
+	look.proximity_fade_enabled = true
+	look.proximity_fade_distance = 3.0
 	# None of it is drawn close to the lens.
 	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	look.distance_fade_min_distance = 10.0
@@ -301,7 +309,7 @@ static func _keel_dust() -> CPUParticles3D:
 	dust.scale_amount_max = 15.0
 	dust.color_ramp = Gradient.new()
 	dust.color_ramp.offsets = PackedFloat32Array([0.0, 0.12, 1.0])
-	dust.color_ramp.colors = PackedColorArray([Color(0.86, 0.82, 0.74, 0.0), Color(0.86, 0.82, 0.74, 0.5), Color(0.86, 0.82, 0.74, 0.0)])
+	dust.color_ramp.colors = PackedColorArray([Color(STONE_DUST, 0.0), Color(STONE_DUST, 0.4), Color(STONE_DUST, 0.0)])
 	return dust
 
 
@@ -373,7 +381,7 @@ func _land(delta: float) -> void:
 func _strike() -> void:
 	_down = true
 	var foot := _foot()
-	_blow(foot + Vector3.UP * 2.0, Vector3(7, 2, 7), 26.0)
+	_blow(foot + Vector3.UP * 2.0, Vector3(8, 1, 8), 20.0)
 	var stones := _stones()
 	landmark.add_child(stones)
 	stones.global_position = foot + Vector3.UP
@@ -399,8 +407,8 @@ func _raise(delta: float) -> void:
 		_road.global_transform = Transform3D.IDENTITY
 		_blow(crest, Vector3(ROAD_EDGE_M, 1, ROAD_RUN_M * 0.7), 9.0)
 		if tip != null:
-			tip.remove_collision_exception_with(_pilot)
-			_pilot.remove_collision_exception_with(tip)
+			if is_instance_valid(_passer):
+				_passer.remove_collision_exception_with(tip)
 			tip.collision_layer = Augments.WORLD_MASK
 	_rising += delta
 	(_road.get_node("Rock") as Node3D).position.y = -RISE_FROM_M * (1.0 - smoothstep(RISE_S.x, RISE_S.y, _rising))
@@ -518,17 +526,17 @@ func _blow(at: Vector3, spread: Vector3, speed: float) -> void:
 	dust.explosiveness = 0.94
 	dust.emission_box_extents = spread
 	dust.direction = Vector3.UP
-	dust.spread = 70.0
+	dust.spread = 88.0
 	dust.initial_velocity_min = speed * 0.3
 	dust.initial_velocity_max = speed
 	dust.damping_min = speed * 0.4
 	dust.damping_max = speed * 0.7
-	dust.gravity = Vector3.DOWN * 3.0
+	dust.gravity = Vector3.DOWN * 5.0
 	dust.scale_amount_min = 9.0
 	dust.scale_amount_max = 20.0
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.06, 0.3, 1.0])
-	ramp.colors = PackedColorArray([Color(0.86, 0.82, 0.74, 0.0), Color(0.86, 0.82, 0.74, 0.85), Color(0.84, 0.8, 0.73, 0.6), Color(0.86, 0.82, 0.74, 0.0)])
+	ramp.colors = PackedColorArray([Color(STONE_DUST, 0.0), Color(STONE_DUST, 0.8), Color(STONE_DUST, 0.5), Color(STONE_DUST, 0.0)])
 	dust.color_ramp = ramp
 	landmark.add_child(dust)
 	dust.global_position = at
@@ -536,19 +544,29 @@ func _blow(at: Vector3, spread: Vector3, speed: float) -> void:
 
 
 static func _stones() -> CPUParticles3D:
-	var stone := SphereMesh.new()
-	stone.radius = 0.5
-	stone.height = 0.8
-	stone.radial_segments = 5
-	stone.rings = 2
-	stone.material = _granite()
+	# One angular chip, every face for itself.
+	var chip := SurfaceTool.new()
+	chip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	chip.set_smooth_group(-1)
+	var top := Vector3(0.12, 0.42, -0.05)
+	var low := Vector3(-0.1, -0.3, 0.08)
+	var belt := [Vector3(0.62, 0.05, 0.1), Vector3(0.05, -0.08, 0.5), Vector3(-0.55, 0.12, 0.16), Vector3(-0.12, 0.02, -0.46)]
+	for i in belt.size():
+		var next: Vector3 = belt[(i + 1) % belt.size()]
+		for vertex: Vector3 in [top, belt[i], next, low, next, belt[i]]:
+			chip.add_vertex(vertex)
+	chip.generate_normals()
+	var stone := chip.commit()
+	var dark := _granite()
+	dark.set_shader_parameter("pale", 0.5)
+	stone.surface_set_material(0, dark)
 	var stones := CPUParticles3D.new()
 	stones.name = "BlowStones"
 	stones.mesh = stone
 	stones.one_shot = true
 	stones.emitting = false
 	stones.explosiveness = 1.0
-	stones.amount = 36
+	stones.amount = 18
 	stones.lifetime = 1.9
 	stones.local_coords = false
 	stones.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -558,7 +576,7 @@ static func _stones() -> CPUParticles3D:
 	stones.initial_velocity_min = 9.0
 	stones.initial_velocity_max = 24.0
 	stones.gravity = Vector3.DOWN * 26.0
-	stones.scale_amount_min = 0.6
+	stones.scale_amount_min = 1.0
 	stones.scale_amount_max = 2.8
 	stones.angle_max = 360.0
 	return stones
