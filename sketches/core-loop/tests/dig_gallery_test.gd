@@ -93,7 +93,7 @@ func _check_park(id: String, stage: int) -> void:
 		MineGallery.hang(bare_fx, ParkDefs.BASALT_GALLERY, Transform3D.IDENTITY, func(at: Vector2) -> float: return ground.call(at.x, at.y, 0.0).y)
 		var whole := bare_fx.get_node("MineGallery") as Node3D
 		_check_air(id, room, fx.vault, whole)
-		_check_space(id, room, ground, map, scenery)
+		_check_space(id, room, ground, map, scenery, fx.vault)
 		_check_tram(id, room, fx, ground, 0)
 		_check_tram(id + " under the arch", whole, bare_fx, ground, 2)
 		_check_winder(id + " under the arch", whole, bare_fx, ground)
@@ -157,7 +157,7 @@ func _check_air(id: String, room: Node3D, vault: CaveVault, whole: Node3D) -> vo
 	t.check(id + " each of those is there under the arch", missing.is_empty(), str(missing))
 	var shut := _shut_openings(id, vault, _surfaces(id, room))
 	t.check(id + " every opening shows the sky, straight up and toward the sun", shut.is_empty(), str(shut))
-	shut = _shut_openings(id, vault, _surfaces(id, whole))
+	shut = _shut_openings(id, vault, _surfaces(id, whole, false))
 	t.check(id + " planted: the whole gallery over the cave shuts its openings", not shut.is_empty())
 	print("MEASURE the arch would stand in %d of %d sight lines" % [shut.size(), 2 * CaveVault.PARKS[id]["holes"].size()])
 	var lamps := room.find_children("Gantry_*", "Node3D", true, false)
@@ -173,15 +173,22 @@ func _check_air(id: String, room: Node3D, vault: CaveVault, whole: Node3D) -> vo
 	t.check(id + " the side galleries get their own pools of light", lit == anchors.size() and lit >= 8, str(lit))
 
 
+# Openings with more than a quarter of their inner half closed. The ore rail may cross one, a roof may not.
 static func _shut_openings(id: String, vault: CaveVault, rock: TriangleMesh) -> Array:
 	var shut := []
 	var sun: Vector3 = -WorldLook.sun_way(ParkDefs.LIGHT[id])
 	for hole: Dictionary in CaveVault.PARKS[id]["holes"]:
 		var at: Vector2 = hole["at"]
-		var middle := Vector3(at.x, vault.ceiling(at.x, at.y), at.y)
+		var height := vault.ceiling(at.x, at.y)
 		for way: Vector3 in [Vector3.UP, sun]:
-			if not rock.intersect_segment(middle, middle + way * 600.0).is_empty():
-				shut.append("%s %s" % [at, "up" if way == Vector3.UP else "sun"])
+			var closed := 0
+			for i in 25:
+				var off := Vector2.from_angle(i * TAU / 8.0) * float(hole["r"]) * 0.2 * ceilf(i / 8.0)
+				var from := Vector3(at.x + off.x, height, at.y + off.y)
+				if not rock.intersect_segment(from, from + way * 600.0).is_empty():
+					closed += 1
+			if closed > 6:
+				shut.append("%s %s %d of 25" % [at, "up" if way == Vector3.UP else "sun", closed])
 	return shut
 
 
@@ -227,12 +234,13 @@ func _check_tiers(id: String, map: RefCounted) -> void:
 	holder.free()
 
 
-func _surfaces(id: String, room: Node3D) -> TriangleMesh:
+# `fitted`: the park or the arena has cut the haze to its own ground. A gallery hung alone has the plain box.
+func _surfaces(id: String, room: Node3D, fitted := true) -> TriangleMesh:
 	var triangles := PackedVector3Array()
 	for view: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
 		var material := view.material_override as ShaderMaterial
 		if material != null and material.shader == preload("res://src/presentation/rim_haze.gdshader"):
-			t.check("ColdAir uses a fitted haze volume", view.name == &"ColdAir" and view.mesh is ArrayMesh)
+			t.check("ColdAir uses a fitted haze volume", view.name == &"ColdAir" and (view.mesh is ArrayMesh) == fitted)
 			continue
 		if view.mesh is ArrayMesh:
 			triangles.append_array(view.global_transform * view.mesh.get_faces())
@@ -241,8 +249,9 @@ func _surfaces(id: String, room: Node3D) -> TriangleMesh:
 	return cliff
 
 
-# Places on the cave's floor with nothing but sky overhead. The land outside the cave's box is never entered.
-static func _bare_places(id: String, ground: Callable, scenery: Node3D, but_openings: bool) -> Array:
+# Places on the cave's floor with nothing but sky overhead. Ground higher than the roof is the land above the cave.
+# Under the opening of a loose slab one sees the slab, until it falls.
+static func _bare_places(id: String, ground: Callable, map: ParkMap, scenery: Node3D, vault: CaveVault, but_openings: bool) -> Array:
 	var faces := PackedVector3Array()
 	for view: MeshInstance3D in scenery.find_children("*", "MeshInstance3D", true, false):
 		if String(view.name).begins_with("Vault") or String(view.name).begins_with("Land"):
@@ -250,20 +259,24 @@ static func _bare_places(id: String, ground: Callable, scenery: Node3D, but_open
 	var rock := TriangleMesh.new()
 	rock.create_from_faces(faces)
 	var row: Dictionary = CaveVault.PARKS[id]
+	var openings: Array = row["holes"].duplicate()
+	for fall: Dictionary in map.park.fall_rows:
+		if fall.kind == "roof_slab":
+			openings.append({"at": Vector2(fall.at[0], fall.at[1]), "r": CaveVault.SLAB_HOLE_M})
 	var box: Rect2 = row["box"].grow(-20.0)
 	var bare := []
 	for z in range(int(box.position.y), int(box.end.y), 16):
 		for x in range(int(box.position.x), int(box.end.x), 16):
-			var open: bool = row["holes"].any(func(hole: Dictionary) -> bool: return Vector2(x, z).distance_to(hole["at"]) < float(hole["r"]) * 1.35)
+			var open: bool = openings.any(func(hole: Dictionary) -> bool: return Vector2(x, z).distance_to(hole["at"]) < float(hole["r"]) * 1.35)
 			if but_openings and open:
 				continue
 			var feet: Vector3 = ground.call(x, z, 0.0)
-			if rock.intersect_segment(feet, feet + Vector3.UP * 200.0).is_empty():
+			if feet.y < vault.ceiling(x, z) and rock.intersect_segment(feet, feet + Vector3.UP * 200.0).is_empty():
 				bare.append(Vector2i(x, z))
 	return bare
 
 
-func _check_space(id: String, room: Node3D, ground: Callable, map: ParkMap, scenery: Node3D) -> void:
+func _check_space(id: String, room: Node3D, ground: Callable, map: ParkMap, scenery: Node3D, vault: CaveVault) -> void:
 	var cliff := _surfaces(id, room)
 	var low := []
 	for z in range(-800, 801, 8):
@@ -272,9 +285,9 @@ func _check_space(id: String, room: Node3D, ground: Callable, map: ParkMap, scen
 			if not cliff.intersect_segment(feet, feet + Vector3.UP * 15.0).is_empty():
 				low.append(Vector2i(x, z))
 	t.check(id + " both banks and distant chambers have jump clearance", low.is_empty(), str(low.slice(0, 4)))
-	var bare := _bare_places(id, ground, scenery, true)
-	t.check(id + " the cave's rock spans every place between its openings", bare.is_empty(), str(bare.slice(0, 6)))
-	t.check(id + " planted: the openings themselves are bare", not _bare_places(id, ground, scenery, false).is_empty())
+	var bare := _bare_places(id, ground, map, scenery, vault, true)
+	t.check(id + " the cave's rock spans every place between its openings", bare.is_empty(), "%d: %s" % [bare.size(), bare.slice(0, 6)])
+	t.check(id + " planted: the openings themselves are bare", not _bare_places(id, ground, map, scenery, vault, false).is_empty())
 	var approach := _approach(map)
 	var hidden := _longest_hidden(approach, ground, map.landmark, cliff)
 	t.check(id + " the approach keeps the shaft in sight", hidden <= RAIL_BLINK_M, "%d m" % hidden)
