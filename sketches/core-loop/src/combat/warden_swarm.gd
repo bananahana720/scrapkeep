@@ -50,6 +50,11 @@ var _lamp_ram_frame := -100
 var _listening := false
 
 
+# A caisson's pool lies in the layout's bowl, a metre under its floor.
+static func caisson_floor(nest_y: float, bowl: Vector2) -> float:
+	return nest_y - bowl.y - 1.0
+
+
 func mount_offset(warden, mount_clock: float) -> Vector3:
 	var dt := maxf(0.0, mount_clock - _last_mount)
 	_last_mount = mount_clock
@@ -147,7 +152,7 @@ func _ready_pool(warden) -> void:
 				_pending_slab = false
 				return
 			pool_radius = bowl.x
-			pool_floor = warden.home.y - bowl.y - 1.0
+			pool_floor = caisson_floor(warden.home.y, bowl)
 			pool_target = pool_floor
 			pool_step = bowl.y / BossPosture.CHUNKS
 		_pool_base = pool_floor
