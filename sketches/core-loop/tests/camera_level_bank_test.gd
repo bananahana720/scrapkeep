@@ -4,7 +4,9 @@ extends SceneTree
 # The ball rolls straight across steep banks of the parks and the player looks level. A lens in the ground there has a band of dark
 # stone along the lower edge of the picture. So it stays over the ground up to a quarter of the ball under that edge. No band
 # may last longer than STONE_S, and in all the ball is cut for no longer than by the camera that never stood in the ground.
+# With a steep wall behind the ball that holds as well: the lens goes into the ground only for a ball that is cut.
 # PLANT --plant-tenth -> [a ball that stays on the ground: no band of dark stone lasts]
+# PLANT --plant-wall -> [before a steep wall: no band of dark stone lasts]
 
 const T := preload("res://tests/support/t.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -18,6 +20,12 @@ const ROLLS := {
 	"park_islands": [[-315.8, 134.5, 14, 41, 86]],
 	"park_crown": [[59.3, -431.5, 14, -95, -140], [-55.1, -429.4, 14, 107, 152], [-54.4, 241.5, 14, 107, 152]],
 }
+# Rolls that come before a steep wall. The ball is whole from over the ground.
+const WALLS := {
+	"park_flume": [[14.3, -472.6, 20, 140, 185], [79.5, -46.0, 14, -133, -43], [147.5, 401.0, 14, -126, -81]],
+	"park_islands": [[-314.6, 117.4, 14, -132, -222]],
+}
+const WALL_STONE_S := 0.3
 const STANDS_S := 0.4
 const BEFORE_S := 0.5
 const ROLLS_S := 1.8
@@ -44,12 +52,26 @@ class Tenth extends "res://src/movement/chase_camera.gd":
 		return fits
 
 
+# As it was: with a steep wall behind the ball the lens goes into the ground, whole ball or not.
+class Wall extends "res://src/movement/chase_camera.gd":
+	func _fits_over(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
+		var walled := _walled
+		var held := _drop
+		_walled = false
+		_drop = false
+		_land(ball, desired, floor_at)
+		var wall := _walled
+		_walled = walled
+		_drop = held
+		return super(ball, desired, floor_at) and not wall
+
+
 class Roll extends "res://tools/support/camera_walk.gd":
 	var _gravity := Tuning.new().f("gravity")
 
-	func plant(parent: Node3D) -> void:
+	func plant(parent: Node3D, lens: Node3D) -> void:
 		rig.free()
-		rig = Tenth.new()
+		rig = lens
 		parent.add_child(rig)
 		rig.set_process(false)
 		rig.setup(_ball, Tuning.new())
@@ -140,10 +162,11 @@ func _initialize() -> void:
 func _run() -> void:
 	root.add_child(world)
 	ParkTerrain.draw_regions = false
+	var walls := {"stone": 0.0, "peak": 0.0, "at": ""}
 	var most := {false: {"stone": 0.0, "cut": 0.0, "peak": 0.0, "at": ""}, true: {"stone": 0.0, "cut": 0.0, "peak": 0.0, "at": ""}}
 	for row: Dictionary in ParkDefs.DEFS:
 		if ROLLS.has(row.map):
-			await _park(row, most)
+			await _park(row, most, walls)
 	for flies: bool in most:
 		var had: Dictionary = most[flies]
 		var ball := "a ball that flies" if flies else "a ball that stays on the ground"
@@ -151,10 +174,12 @@ func _run() -> void:
 		t.check(ball + ": no band of dark stone lasts", had.stone <= STONE_S, "%.2f s, %s" % [had.stone, had.at])
 		t.check(ball + ": it is cut for no longer than from over the ground", had.cut <= limit, "%.2f s of %.1f s" % [had.cut, limit])
 		t.check(ball + ": never half of it is under the lower edge", had.peak < HALF, "%.0f%%" % (had.peak * 100.0))
+	t.check("before a steep wall: no band of dark stone lasts", walls.stone <= WALL_STONE_S, "%.2f s, %s" % [walls.stone, walls.at])
+	t.check("before a steep wall: never half of the ball is under the lower edge", walls.peak < HALF, "%.0f%%" % (walls.peak * 100.0))
 	quit(t.verdict())
 
 
-func _park(row: Dictionary, most: Dictionary) -> void:
+func _park(row: Dictionary, most: Dictionary, walls: Dictionary) -> void:
 	var land := ParkTerrain.new()
 	root.add_child(land)
 	land.start(row.map, Terrain.map_named(row.map, row.stage), false)
@@ -167,7 +192,7 @@ func _park(row: Dictionary, most: Dictionary) -> void:
 			for hz: int in [60, 120]:
 				var walk := Roll.new(world, height)
 				if T.plant_active("--plant-tenth"):
-					walk.plant(world)
+					walk.plant(world, Tenth.new())
 				var got := walk.go(roll, flies, hz)
 				walk.rig.free()
 				had.peak = maxf(had.peak, got.peak)
@@ -175,4 +200,15 @@ func _park(row: Dictionary, most: Dictionary) -> void:
 				if got.stone > had.stone:
 					had.stone = got.stone
 					had.at = "%s %s, %d Hz" % [row.map, roll, hz]
+	for roll: Array in WALLS.get(row.map, []):
+		for hz: int in [60, 120]:
+			var walk := Roll.new(world, height)
+			if T.plant_active("--plant-wall"):
+				walk.plant(world, Wall.new())
+			var got := walk.go(roll, true, hz)
+			walk.rig.free()
+			walls.peak = maxf(walls.peak, got.peak)
+			if got.stone > walls.stone:
+				walls.stone = got.stone
+				walls.at = "%s %s, %d Hz" % [row.map, roll, hz]
 	land.free()

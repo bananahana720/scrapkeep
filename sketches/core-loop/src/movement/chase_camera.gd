@@ -1492,7 +1492,7 @@ func _fits_over(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	_drop = false
 	_walled = false
 	var land := _land(ball, desired, floor_at)
-	var fits := not (land.is_empty() or _walled)
+	var fits := not land.is_empty()
 	if fits:
 		var from := _give_way(desired - ball, land)
 		var under := _low_edge(from) - deg_to_rad(maxf(OPEN_FOV, cam.fov)) * 0.5
