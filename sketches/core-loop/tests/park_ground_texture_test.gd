@@ -98,6 +98,9 @@ func _run() -> void:
 			t.eq(label + " exposes ironstone only in the pit", beds, 1 if loaded.get(node) == 3 else 0)
 			var basalt := shader.code.count(BASALT.code) if active else 0
 			t.eq(label + " exposes vesicular basalt only in the sinkhole", basalt, 1 if loaded.get(node) == 4 else 0)
+			# The height map stands before the hole's model in places: the floor there is drawn back behind it.
+			var behind := shader.code.count("v_vertex = behind_walls(v_vertex);") if active else 0
+			t.eq(label + " draws the floor behind a model's wall only in the sinkhole", behind, 1 if loaded.get(node) == 4 else 0)
 			var granite := shader.code.count(GRANITE.code) if active else 0
 			t.eq(label + " lays granite only on the islands and the crown", granite, 1 if loaded.get(node) in [5, 6] else 0)
 			if active:

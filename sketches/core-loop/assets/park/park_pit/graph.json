@@ -1,11 +1,11 @@
 {
-  "bake_sha256": "36e6455a99039d825547108a6d2d3ab70c3d8057ac491d5200f1bb97c5ee2883",
+  "bake_sha256": "8714f27d1b33f14be9bc175a4e5d6fad6655c4198b339de70cf11fadecd2c65d",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 841972,
-  "edges": 303914,
+  "bytes": 844981,
+  "edges": 303913,
   "files": {
-    "deposits.bin": "6eee76596d953a1ddbc429a8fc1af3bc211117ccc5406cc5b77b795b9a4a624f"
+    "deposits.bin": "7d0fa532a296a957dbfabd3eb1d4ad117d885b5a454a18ffd4c1ede6cd8a077d"
   },
   "first_failed": "",
   "flags": {
@@ -18,13 +18,13 @@
   },
   "full_visit_m": 2050,
   "full_visit_ratio": "2.239",
-  "graph_sha256": "a33f63d3ff8ab349b17439de2995d71d3b1deda20c01b2163202e37160625143",
+  "graph_sha256": "c54dd9ee2ef57d041c1c0a61e5a38da68372687854cb3f3cbc7dd9bd01236050",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 3270,
   "map": "park_pit",
   "nodes": 40433,
-  "park_sha256": "6e7a19bdb84534d600eda2e5336b7202d18074c971e66d605e0a77a85a8c0ee0",
+  "park_sha256": "d2803ffd2a297647671960716302e1fa4463ffdb98719dcaf48a4bda2051968f",
   "pockets": [
     {
       "clear_ring": [],
@@ -55,7 +55,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 513,
+      "d_landmark": 505,
       "d_spawn": 550,
       "detour_m": 176,
       "door_at": [
@@ -139,7 +139,7 @@
     {
       "clear_ring": [],
       "d_landmark": 379,
-      "d_spawn": 722,
+      "d_spawn": 737,
       "detour_m": 242,
       "door_at": [
         232,
@@ -165,8 +165,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 430,
-      "d_spawn": 631,
+      "d_landmark": 429,
+      "d_spawn": 632,
       "detour_m": 193,
       "door_at": [
         200,
@@ -189,7 +189,7 @@
       "site": "pit"
     }
   ],
-  "reward_ratio": "0.689",
+  "reward_ratio": "0.690",
   "ride_edges": 6,
   "routes": {
     "barge_ramp": [],
@@ -206,7 +206,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 916,
-    "farther_share": "0.238",
+    "farther_share": "0.237",
     "ok": true,
     "run": true
   },
@@ -224,12 +224,12 @@
       "value": 2.239
     }
   ],
-  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
+  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
   "zones": {
     "anchors": [
       {
         "cost": 1049.2,
-        "d_landmark": 376.6,
+        "d_landmark": 380.0,
         "name": "barge_apron",
         "on_route": false,
         "rank": 1,
@@ -253,7 +253,7 @@
       },
       {
         "cost": 833.6,
-        "d_landmark": 109.9,
+        "d_landmark": 110.0,
         "name": "ore_pile_mid",
         "on_route": false,
         "rank": 0,
@@ -269,7 +269,7 @@
       },
       {
         "cost": 731.5,
-        "d_landmark": 258.0,
+        "d_landmark": 258.1,
         "name": "lip_berm_5_2",
         "on_route": false,
         "rank": 0,
@@ -316,8 +316,8 @@
         "viable": false
       },
       {
-        "cost": 601.7,
-        "d_landmark": 472.2,
+        "cost": 607.2,
+        "d_landmark": 471.3,
         "name": "lip_berm_3_4",
         "on_route": false,
         "rank": 0,
@@ -340,8 +340,8 @@
         "viable": false
       },
       {
-        "cost": 581.6,
-        "d_landmark": 503.8,
+        "cost": 581.8,
+        "d_landmark": 502.9,
         "name": "bench2_camp_lane",
         "on_route": false,
         "rank": 4,
@@ -357,15 +357,15 @@
       },
       {
         "cost": 545.3,
-        "d_landmark": 560.3,
+        "d_landmark": 558.3,
         "name": "lip_berm_2_5",
         "on_route": false,
         "rank": 5,
         "viable": true
       },
       {
-        "cost": 538.5,
-        "d_landmark": 505.2,
+        "cost": 538.7,
+        "d_landmark": 493.2,
         "name": "switchback_camp",
         "on_route": false,
         "rank": 0,
@@ -396,11 +396,11 @@
         "viable": false
       }
     ],
-    "count": 112,
+    "count": 114,
     "crossings": {
-      "drop": 65,
+      "drop": 67,
       "ride": 5,
-      "walk": 184
+      "walk": 189
     },
     "hidden": [
       {

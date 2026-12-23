@@ -56,6 +56,13 @@ if (args.includes("--help")) {
     "--first-start=park|brindle judges a first start on empty stores up to that place: no picture stands still for more than a second. --plant-still=PLACE stops the game for 1.5 s there, so the run must fail. Exit 75 means the machine was too full to tell.",
   );
   console.log(
+    "--collect-materials, without --exe, writes the materials the game builds in code to assets/generated/code_materials.tres, which the export reads to ship their shaders finished, and one mesh of each kind loaded before the pilots to first_meshes.tres, which a first start asks the driver for.",
+  );
+  console.log(
+    "--time-listeners names every listener of a new run or stage that takes over 2 ms after the pick.",
+  );
+  console.log("--trace-loads names every file at the moment its load starts, with its thread.");
+  console.log(
     "--first-start=flume rides out of the first park into the Flume and prints a table: place, seconds, how long the picture stands still, longest stop. With --warm-from=last it is the same start on the stores the last such run filled. --exe=last takes the newest export of this checkout.",
   );
   console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
@@ -159,6 +166,9 @@ const spec = hardenGamescopeLaunch(
       ...(earlyPlay ? ["--live-early-play"] : []),
       ...(boss ? ["--live-boss"] : []),
       ...(beforeBoss ? ["--live-before-boss=" + beforeBoss] : []),
+      ...(args.includes("--collect-materials") ? ["--collect-materials"] : []),
+      ...(args.includes("--time-listeners") ? ["--time-listeners"] : []),
+      ...(args.includes("--trace-loads") ? ["--trace-loads"] : []),
       ...(args.includes("--plant-menu-stall") ? ["--plant-menu-stall"] : []),
       ...(args.includes("--plant-live-stall") ? ["--plant-live-stall"] : []),
     ],
@@ -221,7 +231,13 @@ const timeout = setTimeout(
     finishCapture();
     process.kill(-child.pid, "SIGKILL");
   },
-  goal && warm ? 160000 : cold30 ? 440000 : 115000,
+  args.includes("--collect-materials") || args.includes("--time-listeners")
+    ? 480000
+    : goal && warm
+      ? 160000
+      : cold30
+        ? 440000
+        : 115000,
 );
 function capture(node) {
   video = spawn(

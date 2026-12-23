@@ -1,0 +1,444 @@
+{
+ "parts": {
+  "LobberChassis": [
+   "",
+   0.0,
+   0.6,
+   -0.0
+  ],
+  "WheelFL": [
+   "LobberChassis",
+   -0.68,
+   0.36,
+   -0.55
+  ],
+  "WheelFR": [
+   "LobberChassis",
+   0.68,
+   0.36,
+   -0.55
+  ],
+  "WheelRL": [
+   "LobberChassis",
+   -0.68,
+   0.36,
+   0.72
+  ],
+  "WheelRR": [
+   "LobberChassis",
+   0.68,
+   0.36,
+   0.72
+  ],
+  "LobberBody": [
+   "LobberChassis",
+   0.0,
+   0.8,
+   0.1
+  ],
+  "Look": [
+   "LobberBody",
+   0.0,
+   2.92,
+   -0.46
+  ],
+  "LobberArm": [
+   "LobberBody",
+   0.0,
+   1.75,
+   -0.12
+  ],
+  "LobberBucket": [
+   "LobberArm",
+   0.0,
+   5.27,
+   -0.1
+  ],
+  "LobberLoad": [
+   "LobberBucket",
+   0.0,
+   5.34,
+   -0.17
+  ]
+ },
+ "poses": {
+  "rest": {
+   "LobberArm": [
+    0,
+    0,
+    0,
+    -0.24192,
+    0.0,
+    -0.0,
+    0.9703
+   ],
+   "LobberBucket": [
+    0,
+    0,
+    0,
+    0.12187,
+    0.0,
+    -0.0,
+    0.99255
+   ]
+  },
+  "notice": {
+   "LobberArm": [
+    0,
+    0,
+    0,
+    -0.05234,
+    0.0,
+    -0.0,
+    0.99863
+   ],
+   "LobberBody": [
+    0,
+    0.03,
+    0,
+    0.02618,
+    0.0,
+    -0.0,
+    0.99966
+   ]
+  },
+  "windup": {
+   "LobberArm": [
+    0,
+    0,
+    0,
+    0.69466,
+    0.0,
+    -0.0,
+    0.71934
+   ],
+   "LobberBucket": [
+    0,
+    0,
+    0,
+    -0.43837,
+    0.0,
+    -0.0,
+    0.89879
+   ],
+   "LobberChassis": [
+    0,
+    0.05,
+    0,
+    0.07846,
+    0.0,
+    -0.0,
+    0.99692
+   ]
+  },
+  "release": {
+   "LobberArm": [
+    0,
+    0,
+    0,
+    0.01745,
+    0.0,
+    -0.0,
+    0.99985
+   ],
+   "LobberBucket": [
+    0,
+    0,
+    0,
+    -0.25882,
+    0.0,
+    -0.0,
+    0.96593
+   ],
+   "LobberChassis": [
+    0,
+    0.02,
+    -0.04,
+    -0.02618,
+    0.0,
+    -0.0,
+    0.99966
+   ]
+  },
+  "strike": {
+   "LobberArm": [
+    0,
+    0,
+    0,
+    -0.35837,
+    0.0,
+    -0.0,
+    0.93358
+   ],
+   "LobberBucket": [
+    0,
+    0,
+    0,
+    -0.57358,
+    0.0,
+    -0.0,
+    0.81915
+   ],
+   "LobberChassis": [
+    0,
+    0,
+    -0.08,
+    -0.06976,
+    0.0,
+    -0.0,
+    0.99756
+   ]
+  },
+  "spent": {
+   "LobberArm": [
+    0,
+    0,
+    0,
+    -0.78801,
+    0.0,
+    -0.0,
+    0.61566
+   ],
+   "LobberBucket": [
+    0,
+    0,
+    0,
+    -0.42262,
+    0.0,
+    -0.0,
+    0.90631
+   ],
+   "LobberChassis": [
+    0,
+    0,
+    0,
+    -0.02618,
+    0.0,
+    -0.0,
+    0.99966
+   ]
+  },
+  "work": {
+   "LobberArm": [
+    0,
+    0,
+    0,
+    -0.82904,
+    0.0,
+    -0.0,
+    0.55919
+   ],
+   "LobberBucket": [
+    0,
+    0,
+    0,
+    0.57358,
+    0.0,
+    -0.0,
+    0.81915
+   ]
+  },
+  "off": {
+   "LobberArm": [
+    0,
+    0,
+    0,
+    -0.82904,
+    0.0,
+    -0.0,
+    0.55919
+   ],
+   "LobberBucket": [
+    0,
+    0,
+    0,
+    0.51504,
+    0.0,
+    -0.0,
+    0.85717
+   ],
+   "LobberChassis": [
+    0,
+    -0.04,
+    0,
+    -0.03489,
+    0.02616,
+    0.00091,
+    0.99905
+   ]
+  },
+  "wave": {
+   "LobberBody": [
+    0,
+    0,
+    0,
+    0.0,
+    -0.29237,
+    -0.0,
+    0.9563
+   ],
+   "LobberArm": [
+    0,
+    0,
+    0,
+    -0.39073,
+    0.0,
+    -0.0,
+    0.9205
+   ],
+   "LobberBucket": [
+    0,
+    0,
+    0,
+    -0.40674,
+    0.0,
+    -0.0,
+    0.91355
+   ],
+   "LobberChassis": [
+    0,
+    0.02,
+    0,
+    -0.03487,
+    0.00152,
+    -0.04359,
+    0.99844
+   ]
+  }
+ },
+ "rolls": {
+  "WheelFL": 0.36,
+  "WheelFR": 0.36,
+  "WheelRL": 0.36,
+  "WheelRR": 0.36
+ },
+ "load": "LobberLoad",
+ "sprung": "LobberBody",
+ "breaks": [
+  {
+   "name": "Part_Bucket",
+   "bone": "LobberBucket",
+   "weight": 0.8,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.1057,
+    -0.356
+   ]
+  },
+  {
+   "name": "Part_Arms",
+   "bone": "LobberArm",
+   "weight": 0.7,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    1.6668,
+    -0.045
+   ]
+  },
+  {
+   "name": "Part_House",
+   "bone": "LobberBody",
+   "weight": 1.4,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    1.22,
+    0.069
+   ]
+  },
+  {
+   "name": "Part_Cart",
+   "bone": "LobberChassis",
+   "weight": 1.0,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    -0.0475,
+    0.1
+   ]
+  },
+  {
+   "name": "Part_WheelL",
+   "bone": "WheelFL",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_WheelR",
+   "bone": "WheelRR",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0014,
+    0.1836
+   ]
+  },
+  {
+   "name": "load",
+   "bone": "LobberLoad",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.027,
+    0.1034,
+    -0.1485
+   ]
+  }
+ ],
+ "sockets": {
+  "WarningLamp": [
+   "Look",
+   0.0,
+   -0.0047,
+   -0.0949,
+   0.0,
+   -0.0499,
+   -0.9988
+  ],
+  "Muzzle": [
+   "LobberBucket",
+   0.0,
+   0.39,
+   -0.07,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "Exhaust": [
+   "LobberBody",
+   0.22,
+   2.42,
+   0.45,
+   0.0,
+   1.0,
+   -0.0
+  ]
+ }
+}

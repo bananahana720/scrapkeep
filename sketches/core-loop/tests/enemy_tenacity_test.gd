@@ -102,7 +102,7 @@ func _physics_process(delta: float) -> bool:
 				if _holds.holding():
 					_held_in_immunity += 1
 			if _tenacity > 0 and not _holds.immune():
-				_report("pack chain forms", _kinds.has("mag_pit") and _kinds.has("bola_wrap"),
+				_report("pack chain forms", _kinds.has("gyro_drift") and _kinds.has("bola_wrap"),
 					"the pack held the ball with %s" % [_kinds.keys()])
 				_report("pack chain ends by tenacity", _cut.size() >= 2 and _held_in_immunity == 0,
 					"tenacity cut %s together; %d held ticks inside the immunity" % [_cut, _held_in_immunity])
@@ -138,7 +138,7 @@ func _start_pack() -> void:
 	_tenacity = 0
 	var ball: Vector3 = ctx.terrain.drop_point(ctx.terrain.spawn_point(1).x, ctx.terrain.spawn_point(1).z, 1.05)
 	_game.player.reset_to(ball)
-	for spec in [["mag_trapper", Vector3(10.0, 0.0, 2.0)], ["bola_thrower", Vector3(-12.0, 0.0, 6.0)]]:
+	for spec in [["gyro_jammer", Vector3(10.0, 0.0, 2.0)], ["bola_thrower", Vector3(-12.0, 0.0, 6.0)]]:
 		var at: Vector3 = ball + spec[1]
 		var unit: Node3D = ctx.spawner.spawn_enemy(spec[0], ctx.terrain.drop_point(at.x, at.z, 1.8))
 		unit._rest = 0.3

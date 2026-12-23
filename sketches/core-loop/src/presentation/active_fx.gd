@@ -3,6 +3,7 @@ extends Node3D
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
 const Field := preload("res://src/build/element_field.gd")
 const Relay := preload("res://src/presentation/active_fx_relay.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -267,7 +268,7 @@ func _on_struck(target: Node3D, kind: String, _force: float) -> void:
 
 
 func _contact(kind: String, form: String, target: Node3D, at: Vector3) -> void:
-	if MotionPrefs.reduced_motion:
+	if MotionPrefs.reduced_motion or DullHit.futile(ctx, target):
 		return
 	if not _relaying():
 		if _clock < _relay_ready or OwnFx.hushed() or OwnFx.moment_rank() > 1:

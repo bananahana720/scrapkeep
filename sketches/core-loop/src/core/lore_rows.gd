@@ -90,10 +90,11 @@ static func world_voice_of(row: Dictionary) -> String:
 	return voice_of(row, true)
 
 
+# The words alone. The name before them tells who speaks, and the plate shows that.
 static func spoken(row: Dictionary) -> String:
 	var text := String(row.get("text", ""))
 	var named := text.get_slice(": ", 0)
-	return text.trim_prefix(named + ": ") if SPEAKERS.find_key(named) != null else text
+	return text.trim_prefix(named + ": ") if SPEAKERS.find_key(named) != null or WORLD_SPEAKER_ALIASES.has(named) else text
 
 
 static func call_text(row: Dictionary, run_seed: int) -> String:
@@ -409,7 +410,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_sinkhole.intro.warden", "kind": "intro", "zone": "2-2", "subject": "warden",
-		"text": "Brood Warden at the pool. That's the Waking knocking underneath.",
+		"text": "Lamp Warden at the pool. That's the Waking knocking underneath.",
 	},
 	{
 		"id": "lore.dig_depths.intro.waking", "kind": "intro", "zone": "2-2",
@@ -749,8 +750,8 @@ const WAKING_INTRO_CARD := {
 	"id": "lore.dig_depths.waking_card",
 	"zone": "2-2",
 	"title": "THE WAKING",
-	"subtitle": "COLLAPSING SHAFT EXCAVATOR",
-	"fallback_line": "Three floors down. Stay on the rim.",
+	"subtitle": "ORE SORTER",
+	"fallback_line": "Small bolts first. Then the washers.",
 	"skippable": true,
 	"duration_s": 2.4,
 }
@@ -779,6 +780,11 @@ const WORLD_THREE_COLD_OPEN := {
 		"skippable": true,
 		"duration_s": 3.4,
 	},
+}
+
+# Said by the boss itself in the middle of its own scene, never queued and never rolled.
+const BOSS_LINES := {
+	"waking.downstairs": {"speaker": "waking", "text": "Oh. It was downstairs."},
 }
 
 const HIRED_CEREMONY := {
@@ -870,7 +876,7 @@ const WORLD_CALLS := [
 	{"id": "call.dig.warden_pit", "on": "beacon_unsealed", "arg": [0, 3], "world": 2, "speaker": "dig_crew",
 		"text": ["Headframe gates unsealed. Pit stopped knocking for six seconds.", "Warden off the bench. Hoist bell rang once by itself.", "Pit Warden clocked out. We counted our fingers twice to check."]},
 	{"id": "call.dig.warden_sinkhole", "on": "beacon_unsealed", "arg": [0, 4], "world": 2, "speaker": "caisson_crew",
-		"text": ["Brood quieted. Pool dropped two rungs while nobody looked.", "Sinkhole gates open. Lamps turned back toward the door.", "Warden down in the dark. Our pumps finally agree on direction."]},
+		"text": ["Lamp Warden quiet. Pool dropped two rungs while nobody looked.", "Sinkhole gates open. Lamps turned back toward the door.", "Warden down in the dark. Our pumps finally agree on direction."]},
 	{"id": "call.dig.tailings", "on": "event_started", "arg": [0, "tailings_slump"], "world": 2, "speaker": "dig_crew",
 		"text": ["Bench slipped. Heard the knock before the stones went.", "That cut just settled. Nobody's digging on this shift."]},
 	{"id": "call.dig.drain", "on": "event_started", "arg": [0, "cenote_drain"], "world": 2, "speaker": "caisson_crew",

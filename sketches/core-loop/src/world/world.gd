@@ -4,6 +4,7 @@ signal rogue_changed
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -16,6 +17,12 @@ const EventView := preload("res://src/world/event_view.gd")
 const Launch := preload("res://src/world/launch.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const GreatRows := preload("res://src/world/great_rows.gd")
+const BallPrize := preload("res://src/world/ball_prize.gd")
+const GreatRound := preload("res://src/world/great_round.gd")
+const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
+const HeatWorks := preload("res://src/world/heat_works.gd")
+const KeepOut := preload("res://src/world/keep_out.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -29,6 +36,7 @@ const BlastRows := preload("res://src/world/blast_rows.gd")
 const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
+const WishThing := preload("res://src/world/wish_thing.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
@@ -47,6 +55,8 @@ const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const PitBlast := preload("res://src/world/pit_blast.gd")
+const PitHoistRig := preload("res://src/combat/pit_hoist_rig.gd")
+const ShaftDraft := preload("res://src/world/shaft_draft.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -106,6 +116,8 @@ var codex_world := CodexWorld.new()
 var discoveries: Array = []
 
 var contraptions := {}
+var great_ball: GreatRound
+var heat_works: HeatWorks
 var _building := {}
 var _entry_skip_frame := -1
 var terrain_view
@@ -122,6 +134,7 @@ var bowl_approach: Node3D
 var beat_watch: BeatWatch
 var tick_watch: TickWatch
 var rescue
+var wish
 var layer := ""
 var swap_log: Array[Dictionary] = []
 var breach
@@ -130,6 +143,8 @@ var domino_runs: Array[DominoRun] = []
 var fender_run: FenderRun
 var _set_pieces: Array[Node3D] = []
 var blasts: PitBlast
+## The air in the stage's open shafts.
+var draft: ShaftDraft
 var _blasted := {}
 var falls: PitProps
 var _fallen := {}
@@ -268,6 +283,9 @@ func setup(ctx_ref, staged := false) -> void:
 	beat_watch = BeatWatch.new()
 	ctx.root.add_child(beat_watch)
 	beat_watch.setup(ctx)
+	if ctx.root.has_method("seen_before"):
+		beat_watch.seen_before = ctx.root.seen_before
+		beat_watch.saw = ctx.root.keep_seen
 	tick_watch.beats = beat_watch
 	ctx.events.stage_entered.connect(_build_trail)
 	activities.sluice_opened.connect(func(row_id: String):
@@ -279,6 +297,9 @@ func setup(ctx_ref, staged := false) -> void:
 	rescue = RescueSites.new()
 	ctx.root.add_child(rescue)
 	rescue.setup(ctx, interact)
+	wish = WishThing.new()
+	ctx.root.add_child(wish)
+	wish.setup(ctx)
 	locks = StageLocks.new()
 	ctx.root.add_child(locks)
 	locks.setup(ctx)
@@ -402,6 +423,72 @@ func _add_contraptions(_active_stage := -1) -> void:
 		contraptions[stage_num] = c
 
 
+func _lay_heat(stage: int, m) -> void:
+	if is_instance_valid(heat_works):
+		heat_works.queue_free()
+	heat_works = null
+	var rows: Array = m.park.get("heat_rows", _great_rows(m).get("heat", [])) if "park" in m else []
+	if rows.is_empty() or ctx.player == null:
+		return
+	heat_works = HeatWorks.new()
+	heat_works.chance.seed = hash("firing:%d:%d" % [ctx.run.run_seed, stage])
+	terrain.geometry_root(stage).add_child(heat_works)
+	var ground := Callable(terrain, "height")
+	heat_works.setup(ctx.player, rows.map(func(row: Dictionary) -> Dictionary: return HeatWorks.on_ground(row, ground)))
+	heat_works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "steam"))
+	ctx.deep_beat.struck.connect(heat_works.beat_struck)
+	heat_works.loosened.connect(ctx.deep_beat.let_go)
+	ctx.events.heat_laid.emit(heat_works)
+	_hang_prizes(m)
+	var places: Array = _great_rows(m).get("keep_out", [])
+	if not places.is_empty():
+		var keeper := KeepOut.new()
+		keeper.setup(places)
+		heat_works.add_child(keeper)
+
+
+func _hang_prizes(m) -> void:
+	var row: Dictionary = _great_rows(m).get("prizes", {})
+	if row.is_empty():
+		return
+	var prizes := BottlePrizes.new()
+	heat_works.add_child(prizes)
+	prizes.hang(ctx.player, heat_works, row, _had_find, _pay_find.bind(row.rarities))
+	ctx.events.prizes_hung.emit(prizes)
+
+
+func _had_find(id: String) -> bool:
+	return ctx.given.taken("find/" + id)
+
+
+func _pay_find(id: String, at: Vector3, rarities: Array) -> void:
+	activities.pay_find(id, at, rarities)
+
+
+static func _great_rows(m) -> Dictionary:
+	return GreatRows.of(String(m.park.get("map", ""))) if "park" in m else {}
+
+
+func _roll_great_ball(stage: int, m) -> void:
+	if is_instance_valid(great_ball):
+		great_ball.queue_free()
+	great_ball = null
+	var row: Dictionary = _great_rows(m).get("ball", {})
+	if row.is_empty() or ctx.player == null:
+		return
+	great_ball = GreatRound.new()
+	terrain.geometry_root(stage).add_child(great_ball)
+	great_ball.roll(ctx.player, ctx.run, m.park, row)
+	var throw := func(velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "great_ball")
+	great_ball.struck.connect(throw)
+	great_ball.body().let_go.connect(throw)
+	ctx.events.great_ball_rolls.emit(great_ball)
+	var prize := BallPrize.new()
+	great_ball.add_child(prize)
+	prize.ride(ctx.player, great_ball, row.prize, _had_find, _pay_find.bind(row.prize.rarities))
+	ctx.events.prizes_hung.emit(prize)
+
+
 func strike_field():
 	var natural = event_families.get("natural")
 	return natural.field if natural != null else null
@@ -442,6 +529,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_show_ride()
 	terrain.use(stage)
 	_add_contraptions(stage)
+	# Only then does the ball stand where the run goes on, and nothing may be put over it.
+	_settle_landmark.call_deferred()
 	var m = terrain.map()
 	_host_destructibles(m)
 	_host_pipe_works(m)
@@ -455,6 +544,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
 	if contraptions.has(stage):
 		contraptions[stage].reset()
+	_lay_heat(stage, m)
+	_roll_great_ball(stage, m)
 	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
 	_open_the_sky()
 	layer = ""
@@ -495,6 +586,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if clocks is Dictionary:
 		director.stage_time = maxf(0.0, float(clocks.get("director", 0.0)))
 	_host_blasts(map)
+	draft = ShaftDraft.new(map.park.get("park_rows", []) if "park" in map else [], Callable(terrain, "height"),
+		func() -> bool: return get_tree().has_group(PitHoistRig.COVERS))
 	flood.cycle = events.flood
 	var basin: Dictionary = map.basin
 	if not basin.is_empty():
@@ -521,12 +614,28 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_cut_gov_air_refilled = false
 
 
+# Where the Warden was beaten before the run was closed, his landmark stands as the end of the fight left it.
+func _settle_landmark() -> void:
+	var rows: Node = terrain.park_rows(ctx.run.stage)
+	if rows == null or not ctx.given.taken(ctx.flow.WARDEN_BEATEN):
+		return
+	if not rows.is_ready():
+		if not rows.built.is_connected(_settle_landmark):
+			rows.built.connect(_settle_landmark, CONNECT_ONE_SHOT)
+		return
+	for rig in rows.landmark.get_children() if is_instance_valid(rows.landmark) else []:
+		if rig.has_method("bring_to"):
+			rig.bring_to(rig.LANDED, terrain, ctx.player)
+
+
 # Arena entry tears down the stage before the boss can read the meters.
 func warden_chunk_loose() -> bool:
 	return crown_works.warden_chunk_loose() if crown_works != null else _loose_chunk
 
 
 func _on_stage_content_cleared(reason: String) -> void:
+	if is_inside_tree():
+		OffShift.clear(get_tree())
 	if reason == "arena":
 		_loose_chunk = warden_chunk_loose()
 	cinder_heat.unbind_field()
@@ -535,6 +644,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	_release_park_works()
 	_release_set_pieces()
 	_release_blasts()
+	draft = null
 	_release_falls()
 	_release_destructibles()
 	_release_pipe_works()
@@ -560,6 +670,10 @@ func _on_stage_content_cleared(reason: String) -> void:
 	view.clear()
 	vault = null
 	_vault_pending = false
+	# A run continued at a boss comes here straight from the title, with the first park still loaded. It would keep one of
+	# the two ground pictures, and the park after the boss would have none.
+	if reason == "arena" and terrain.stage != ctx.run.stage:
+		terrain.use(ctx.run.stage)
 	terrain.park_all()
 	if _pressure > 0.0:
 		ctx.events.pressure_changed.emit(0.0)
@@ -579,9 +693,8 @@ func _host_destructibles(map) -> void:
 			rows.append(item)
 			continue
 		var r: Dictionary = (item as Dictionary).duplicate(true)
-		if r.has("ground_offset") and terrain != null and r.get("at") is Array:
-			var p: Array = r["at"]
-			r["at"] = [float(p[0]), terrain.height(float(p[0]), float(p[2])) + float(r["ground_offset"]), float(p[2])]
+		if terrain != null:
+			r = Destructibles.on_ground(r, Callable(terrain, "height"))
 		if r.has("glb") and ParkTerrain.draw_regions:
 			var vis := PieceSurfaces.build_visual(r)
 			if vis != null:
@@ -618,7 +731,18 @@ func _host_destructibles(map) -> void:
 func _wake_false_lamp(kind: String, at: Vector3) -> Node3D:
 	if ctx.spawner == null or ctx.calm:
 		return null
-	return ctx.spawner.spawn_enemy(kind, at + Vector3.UP)
+	var stage := int(ctx.run.stage)
+	var world_num: int = director.world if director != null else int(ctx.stages.world_of(stage))
+	if not PackMuster.lives(kind, world_num, stage):
+		return null
+	var ranks := PackMuster.form([kind], world_num, stage)
+	if ranks.is_empty():
+		return null
+	var rank: Dictionary = ranks[0].duplicate()
+	rank["lead"] = false
+	rank["size"] = 1.0
+	rank["nth"] = 0
+	return PackMuster.send(ctx.spawner, rank, at + Vector3.UP)
 
 
 func _on_enemy_dressed(enemy: Node3D, _kind: String) -> void:
@@ -1240,6 +1364,8 @@ func _physics_process(delta: float) -> void:
 	var riding: bool = ride != null or launch.flying()
 	if blasts != null:
 		blasts.step(delta)
+	if draft != null and not riding:
+		_step_draft(delta, player.shown_position(), player.body().linear_velocity)
 	var screen = ctx.get("screen_busy")
 	if screen != null:
 		screen.ride("world", riding)
@@ -1272,6 +1398,18 @@ func _physics_process(delta: float) -> void:
 		player.add_external_accel(flood.external_accel(ball, velocity) + events.push(ball, velocity))
 	_step_director(delta)
 	_step_cut_governor(delta, ball, velocity)
+
+
+func _step_draft(delta: float, ball: Vector3, velocity: Vector3) -> void:
+	var push := draft.step(delta, ball, velocity, ctx.tuning.f("gravity"))
+	if push != Vector3.ZERO:
+		ctx.player.add_external_accel(push)
+	if draft.threw:
+		ctx.events.world_fact.emit("thermal_ride", ball)
+	var machines = contraptions.get(ctx.flow.stage())
+	if machines != null:
+		for at in draft.puffs:
+			machines.steam_cloud(at, ShaftDraft.PUFF_SIZE)
 
 
 func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
@@ -1561,10 +1699,19 @@ func director_alive() -> int:
 	return maxi(0, get_tree().get_nodes_in_group("enemy").size() - activities.standing())
 
 
+func _hold_crowd() -> void:
+	var warden = ctx.flow.warden
+	var spec = warden.get("spec") if is_instance_valid(warden) else null
+	if spec is Dictionary:
+		var off: Vector3 = warden.global_position - ctx.player.shown_position()
+		director.near_warden(spec, Vector2(off.x, off.z).length())
+
+
 func director_held(dismiss_left := false) -> int:
 	var at: Vector3 = ctx.player.shown_position()
 	var ball := Vector2(at.x, at.z)
 	var held := 0
+	var large := 0
 	var total := 0
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not enemy is Node3D:
@@ -1583,6 +1730,9 @@ func director_held(dismiss_left := false) -> int:
 		var kind = enemy.get("kind")
 		if Director.holds(String(kind) if kind != null else "", spot, ball):
 			held += 1
+			if director.is_large(String(kind)):
+				large += 1
+	director.large_near = large
 	return Director.held_count(held, total, director.total_cap())
 
 
@@ -1627,6 +1777,7 @@ func _step_director(delta: float) -> void:
 		_build_clock = 0.0
 		director.build = ctx.spawner.build_read()
 	_director_scan_tick += 1
+	_hold_crowd()
 	if _director_alive_cached < 0 or _director_alive_cached <= 24 or (_director_scan_tick % 6) == 0 or not director.arrivals.is_empty():
 		_director_alive_cached = director_held(true)
 	var alive := _director_alive_cached

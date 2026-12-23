@@ -78,6 +78,7 @@ func _loose(phase: int) -> void:
 func _mark(at: Vector3, warn: float) -> void:
 	var up: float = _rig.ground.height(at.x, at.z)
 	var ring: Node3D = Telegraph.secondary_ring(_rig.get_parent(), _rig.ground, Threat.Type.INSTANT, Vector3(at.x, up, at.z), RADIUS, warn)
+	ring.tall = true  # The rock falls from above.
 	var cue := Look.view(_warning, null, Vector3.UP * 3.0)
 	cue.name = "OreWarning"
 	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -4,6 +4,8 @@ const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
+const Reach := preload("res://src/combat/reach.gd")
 
 const PRIORITY := Threat.PRIORITY
 const LIFT := 0.2
@@ -23,6 +25,11 @@ var length := 0.0
 var width := 0.0
 var reach_up := 3.5
 var aerial := false
+# The blow really goes up, so it is not cut off on walls (reach.gd).
+var tall := false
+var _reach := Reach.new()
+# The floor under the mark as it is. The painter's own is held at the walls, the light's is not.
+var _ground := Callable()
 var terrain
 var progress := 0.0
 var age := 0.0
@@ -38,6 +45,8 @@ var owner_voice := ""
 var mechanic_tag := ""
 
 var _painter
+# The mark on the floor. Null for one that hangs in the air.
+var _light
 var _flashed := false
 var lands_on_live := true
 var _body_m := 0.0
@@ -169,6 +178,11 @@ static func ground_under(terrain_ref, point: Vector3) -> float:
 func contains(point: Vector3) -> bool:
 	if not _covers(point):
 		return false
+	if not aerial and not tall and terrain != null:
+		var height := func(at: Vector3) -> float: return ground_under(terrain, at)
+		_reach.lay(descriptor(), height)
+		if not _reach.reaches(point, height):
+			return false
 	var ground: float = center.y if aerial else (ground_under(terrain, point) if terrain != null else center.y)
 	var above := point.y - ground
 	return above <= reach_up and above >= (0.0 if aerial else -2.0)
@@ -230,6 +244,7 @@ func set_flight(from: Vector3, arc_bump: float) -> void:
 	launch = from
 	bump = arc_bump
 	has_flight = true
+	_shine()
 	_paint_motion()
 	_repaint()
 	_cut_bound()
@@ -245,6 +260,7 @@ func _horde_active() -> bool:
 func set_progress(value: float) -> void:
 	var armed := progress < 1.0
 	progress = clampf(value, 0.0, 1.0)
+	_shine()
 	# Crossing warnings must agree on which attack hits first on this tick.
 	var skip_repaint := not _crowd_warning and _painter != null and _last_painted_progress >= 0.0 \
 		and not (armed and progress >= 1.0) and progress > 0.0 and progress < 1.0
@@ -272,15 +288,24 @@ func land() -> void:
 		return
 	var floor: bool = _painter != null
 	var d := descriptor()
+	var zone := d.duplicate()
+	var lit := _light != null and Threat.lands(d)
 	if _crowd_warning and shape == Shape.LANE:
 		# A dash kicks up dirt at takeoff. A full lane of cracks would keep marking spent ground.
 		d["length"] = minf(length, 1.0)
-	Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
+	if lit:
+		# The grammar still cracks the ground and throws dust; the light is its flash, and an
+		# instant is the only type it would fill as well.
+		d["type"] = Threat.Type.PROJECTILE
+	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
+	if lit and flash != null:
+		GroundLight.strike(flash, zone, _ground if floor else Callable())
 
 
 func run_body(along: float, reach: float) -> void:
 	_body_m = along
 	_body_reach = reach
+	_shine()
 	if _crowd_warning:
 		_painter.rush_body(along, reach)
 
@@ -291,6 +316,8 @@ func descriptor() -> Dictionary:
 		d["ground_strike"] = true
 	if _fine_lines:
 		d["fine_lines"] = true
+	if tall:
+		d["tall"] = true
 	match shape:
 		Shape.RING:
 			d["form"] = "radial"
@@ -343,13 +370,24 @@ func painter():
 	return _painter
 
 
+func light():
+	return _light
+
+
+# A lesser blow shows a lesser light.
+func soften(strength: float) -> void:
+	if _light != null:
+		_light.strength = strength
+		_shine()
+
+
 func screen_bound_box() -> AABB:
 	if _painter == null or center != _bound_centre:
 		return AABB()
 	if _bound_stale:
 		_bound_stale = false
 		bound_merges += 1
-		_bound = _bound.merge(WarningBound.mesh_box(_painter))
+		_bound = _bound.merge(WarningBound.mesh_box(self))
 	return _bound
 
 
@@ -357,7 +395,7 @@ func _cut_bound() -> void:
 	if _painter == null or not is_hostile():
 		return
 	_bound_centre = center
-	_bound = WarningBound.box(descriptor(), WarningBound.mesh_box(_painter))
+	_bound = WarningBound.box(descriptor(), WarningBound.mesh_box(self))
 
 
 func _build() -> void:
@@ -390,6 +428,9 @@ func _build() -> void:
 		_painter.ground = func(point: Vector3) -> float: return ground_under(land, point)
 		if terrain.has_method("heights"):
 			_painter.ground_many = terrain.heights
+		_ground = _painter.ground
+		_reach.lay(d, _painter.ground)
+		_painter.hold(_reach, _painter.ground, _painter.ground_many)
 	_painter.lift = 0.035 if _ground_strike else LIFT
 	_painter.driven = _driven
 	_painter.centre = center
@@ -397,20 +438,38 @@ func _build() -> void:
 	_painter.motion_class = {Threat.Type.WAVE: "swept", Threat.Type.LANE: "run"}.get(type, "fill")
 	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
+	# A warning in a crowd stays painted: its passes merge crossing lanes into one fill and clear
+	# the ground a runner has left, which one light to a mark cannot do.
+	if not aerial and not _crowd_warning and GroundLight.floor_light:
+		_light = GroundLight.new()
+		add_child(_light)
 	if _crowd_warning:
 		_painter.paint_crowd(Threat.crowd_marks(d), half_angle)
 	elif _driven:
 		var base_marks := Threat.marks(d, false) if type == Threat.Type.INSTANT else Threat.static_marks(d)
-		_painter.paint(base_marks + Threat.driven_marks(d), Threat.ALL_BUILD_LAYERS)
+		_painter.paint(_meshed(base_marks + Threat.driven_marks(d)), Threat.ALL_BUILD_LAYERS)
 	else:
-		_painter.paint(Threat.marks(d, false), Threat.STATIC_LAYERS)
+		_painter.paint(_meshed(Threat.marks(d, false)), Threat.STATIC_LAYERS)
+	_shine()
 	_repaint()
 	_cut_bound()
 
 
+# What the mesh painter still draws: all of a mark in the air, only what stands up from a floor one.
+func _meshed(marks: Array) -> Array:
+	return marks if _light == null else GroundLight.standing(marks)
+
+
+func _shine() -> void:
+	if _light == null:
+		return
+	_light.visible = not _ground_strike or progress < 1.0
+	_light.show_zone(descriptor(), _ground)
+
+
 func _paint_motion() -> void:
 	if _painter != null and _driven:
-		_painter.paint(Threat.driven_marks(descriptor()), Threat.MOTION_LAYERS)
+		_painter.paint(_meshed(Threat.driven_marks(descriptor())), Threat.MOTION_LAYERS)
 
 
 func _repaint() -> void:
@@ -432,10 +491,10 @@ func _repaint() -> void:
 	if _driven:
 		_painter.drive(Threat.drive(d))
 	else:
-		_painter.paint(Threat.marks(d, true), Threat.MOTION_LAYERS)
+		_painter.paint(_meshed(Threat.marks(d, true)), Threat.MOTION_LAYERS)
 		_bound_stale = _bound_stale or _bound.size != Vector3.ZERO
 	var fill := Threat.fill_tint(d) if (type == Threat.Type.INSTANT and progress >= 1.0) else Color(0.0, 0.0, 0.0, 0.0)
-	if fill != _fill_tint and (_painter.has_layer("fill") or (not _driven and type == Threat.Type.INSTANT)):
+	if fill != _fill_tint and (_painter.has_layer("fill") or (_light == null and not _driven and type == Threat.Type.INSTANT)):
 		_fill_tint = fill
 		_painter.tint("fill", fill)
 

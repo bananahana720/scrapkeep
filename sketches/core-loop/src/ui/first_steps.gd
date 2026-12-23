@@ -9,9 +9,18 @@ const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Palette := preload("res://src/core/palette.gd")
 const KeyRoom := preload("res://src/ui/key_room.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const TurnMoves := preload("res://src/combat/turn_moves.gd")
+const CraftTurns := preload("res://src/core/craft_turns.gd")
 
 
 const RETIRE_AFTER := {"roll": 3, "slam": 3, "plate": 1}
+# The key of a craft turn is asked for (key_glyphs.gd) while its move would do something, until it has been done once.
+# It comes after a moment and stays over a short gap. The next one waits TURN_PAUSE, and TURN_REST from when a key
+# left that had its whole time.
+const TURN_SETTLE := 0.2
+const TURN_GAP := 0.3
+const TURN_REST := 5.0
+const TURN_PAUSE := 1.0
 const DRIVE_LEARNED := 0.3
 const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
@@ -51,6 +60,9 @@ var _contact := {}
 var _plate_shown := false
 var _plate_at := Vector3.INF
 var _plate_retired := false
+var _moves: TurnMoves
+var _turn := {}
+var _turn_rest := 0.0
 
 
 func setup(game_ref, profile_ref) -> void:
@@ -76,12 +88,14 @@ func new_run() -> void:
 	shown = []
 	_was_drawn = {}
 	_glance = {}
+	_end_turn()
+	_turn_rest = 0.0
 	_plate_retired = false
 	_plate_at = Vector3.INF
 
 
 func retired(id: String) -> bool:
-	return profile.uses(id) >= RETIRE_AFTER[id]
+	return profile.uses(id) >= RETIRE_AFTER.get(id, 1)
 
 
 func drive_leads() -> bool:
@@ -94,7 +108,13 @@ func _can_teach_drive() -> bool:
 
 func core_open() -> bool:
 	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
-	return warden != null and warden.has_method("staggered") and warden.staggered() and _machine() == null
+	return warden != null and warden.has_method("staggered") and warden.staggered() and _machine() == null and not _rolls_in(warden)
+
+
+# Whether the ball rolls into the open core by itself, so that nobody has to jump for it.
+func _rolls_in(warden) -> bool:
+	var driver = warden.get("mount_driver")
+	return driver != null and driver.has_method("rolls_in") and driver.rolls_in()
 
 
 # The Warden's driver, when the place's own machine is the fight and an open core asks for a ram.
@@ -137,6 +157,7 @@ func step(delta: float, stage_card := false) -> void:
 			_glance = {}
 		else:
 			_add("plate", player.shown_position(), Vector2.ZERO, "streak", [])
+	_teach_turn(delta)
 	var drawn_now := {}
 	for lesson in shown:
 		drawn_now[lesson["id"]] = true
@@ -175,6 +196,57 @@ func _teach_slam(player) -> void:
 	if plate.is_finite():
 		_plate_at = plate
 		_add("slam", plate, Vector2.ZERO, "centre", parts)
+
+
+func _teach_turn(delta: float) -> void:
+	var combat = game.get("combat")
+	var tree = game.player.get("tree")
+	if combat == null or tree == null or tree.turns.is_empty():
+		return
+	if _moves == null:
+		_moves = TurnMoves.new(game.ctx, combat)
+	var keys = game.hud.key_glyphs
+	var open: Array = tree.turns.filter(func(id): return TurnMoves.helps(id) and not retired(id))
+	var done: Array = open.filter(_moves.done)
+	for id: String in done:
+		keys.record_use(id)
+	if open.is_empty() or not done.is_empty():
+		_end_turn()
+		return
+	_turn_rest = maxf(0.0, _turn_rest - delta)
+	if _turn_hushed():
+		keys.hold(_turn.get("id", ""))
+		return
+	var offer := _moves.offer(open)
+	if offer.is_empty():
+		_turn["gap"] = float(_turn.get("gap", 0.0)) + delta
+		if float(_turn["gap"]) > TURN_GAP:
+			_end_turn()
+		return
+	if _turn_rest > 0.0:
+		return
+	if _turn.get("id", offer["id"]) != offer["id"]:
+		_end_turn()
+		return
+	_turn = {"id": offer["id"], "gap": 0.0, "age": float(_turn.get("age", 0.0)) + delta}
+	if float(_turn["age"]) >= TURN_SETTLE:
+		# One key at a time: first the tool, and with the tool in hand the trigger. Beside it the sign from the turn's card.
+		keys.teach(offer["id"], offer["press"][0], CraftTurns.node(tree.class_id, offer["id"])["icon"], offer["at"])
+
+
+func _end_turn() -> void:
+	if _turn.has("id"):
+		_turn_rest = maxf(TURN_PAUSE, TURN_REST - game.hud.key_glyphs.forget(_turn["id"]))
+	_turn = {}
+
+
+# A Warden, another card or voice line, another lesson, and whatever can be opened right here come first. Behind
+# another key the turn's own waits by itself (key_glyphs.gd).
+func _turn_hushed() -> bool:
+	var busy = game.ctx.get("screen_busy")
+	return not shown.is_empty() or game.flow.engaged() or game.player.thing_in_front() \
+		or game.hud.launch_card.showing() or game.hud.holding_dialogue() \
+		or busy != null and (busy.showing() != "" or busy.held_back())
 
 
 func _on_glanced(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:

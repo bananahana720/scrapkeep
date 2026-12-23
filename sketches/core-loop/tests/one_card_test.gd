@@ -682,9 +682,8 @@ func _run() -> void:
 	await _watch("arriving in a new world")
 
 	_game.hud.clear_toasts()
-	flourish.stop_all()
 	# Whatever the world raised last goes, so the card the player asks for has an empty screen.
-	_busy().drop_all()
+	ClearScreen.cards(_game)
 	_game.radio_deck.turn(1)
 	_look("the player turns the radio dial")
 	await _watch("the player turns the radio dial", 1.0)
@@ -709,9 +708,8 @@ func _run() -> void:
 	await _watch("a forge within reach")
 
 	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 30.0)
-	_busy().drop_all()
 	_game.hud.clear_toasts()
-	flourish.stop_all()
+	ClearScreen.cards(_game)
 	await _held_back("a ride through a tube", func(on: bool): _busy().ride("test", on), ["job line", "key prompts", "radio chip"])
 	var faller := Faller.new()
 	_game.add_child(faller)

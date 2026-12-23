@@ -14,6 +14,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
+const ShaftDraft := preload("res://src/world/shaft_draft.gd")
 const Ore := preload("res://src/combat/pit_ore_fall.gd")
 const Fight := preload("res://src/combat/pit_fight.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
@@ -294,6 +295,7 @@ func _wakes() -> void:
 
 # Low on a skip with the camera behind, its usual place is inside the ramp.
 func _lens() -> void:
+	_fresh()
 	var rig = pit.rig
 	var out: Vector3 = rig.bearings[0]
 	var ball: Vector3 = rig.global_position + out * 30.0 + Vector3.UP * (rig.dish_depth + rig.profile(30.0) + 1.05)
@@ -326,6 +328,9 @@ func _fresh() -> void:
 	pit.ore.clear()
 	warden.posture_model().chunks = 4
 	warden.posture_model().step(99.0)
+	# Every throw starts with the park's machines at rest, whatever an earlier throw left them doing. The tipple
+	# lift still rises on its own clock 3.2 s later, and a slam that lands wide can meet its raised drum.
+	game.world.contraptions[game.flow.stage()].reset()
 
 
 func _throw(skip: int, speed: float, lane: float, way: String, keep := false, slant := false, look := false) -> Dictionary:
@@ -599,8 +604,8 @@ func _whole_fight() -> void:
 	if not is_instance_valid(rig):
 		return
 	player.source.hold = {}
-	var rising := Rig.DRAFT_SPEED + 16.0
-	player.reset_to(rig.global_position + Vector3.DOWN * (Rig.DRAFT_DEPTH + 3.0), Vector3.UP * rising)
+	var rising := ShaftDraft.UP_MPS + 16.0
+	player.reset_to(rig.global_position + Vector3.DOWN * (ShaftDraft.DEPTH + 3.0), Vector3.UP * rising)
 	for i in 4:
 		await physics_frame
 	t.check("the shaft draft never brakes a faster ascent", player.body().linear_velocity.y > rising - 5.0, str(player.body().linear_velocity))

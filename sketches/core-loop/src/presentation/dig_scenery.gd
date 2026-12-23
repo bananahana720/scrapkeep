@@ -7,6 +7,7 @@ const DigFx := preload("res://src/presentation/dig_fx.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const SceneSet := preload("res://src/world/scene_set.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
@@ -41,6 +42,7 @@ static var cart_dir := CART_DIR
 
 
 static func reset_for_tests() -> void:
+	_basalt_cliff = null
 	stone_dir = STONE_DIR
 	mech_dir = MECH_DIR
 	cart_dir = CART_DIR
@@ -69,6 +71,7 @@ var _dir_cache := {}
 var _warnings := {}
 var _fx: DigFx
 var _cart_bodies: Array[Transform3D] = []
+var _clear_spots := []
 
 
 static func hook(ctx, connect_stage_entered := true) -> void:
@@ -180,9 +183,12 @@ func _build(scenery: Node3D, stage_root: Node3D, map: RefCounted, map_id: String
 	_fx.finish_build()
 
 
-static func build_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3D:
+# clear_spots: other clear ground than what the park's small places ask for.
+static func build_park(stage_root: Node3D, map, ground: Callable, stage: int, clear_spots = null) -> Node3D:
 	var builder := new()
 	var scenery := builder._begin_park(stage_root, map, ground, stage)
+	if clear_spots != null:
+		builder._clear_spots = clear_spots
 	while builder._park_step():
 		pass
 	return scenery
@@ -213,6 +219,7 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 	_scenery.add_child(_fx)
 	_fx.prepare(stage_root, map)
 	_sites = ParkSites.new(map, ground, stage)
+	_clear_spots = SceneSet.clear_ground(String(map.park["map"]))
 	var stone: ShaderMaterial = MaterialSlots.row("ground").park_surface.rock_material(map.park["map"])
 	if stone != null:
 		_dir_cache["stone"] = stone
@@ -249,6 +256,7 @@ func _park_step() -> bool:
 				_build_bank_hoist(_scenery, _sites, floor_patch.cartway)
 			_phase = 2
 		2:
+			_leave_clear(_batches)
 			_flush(_scenery, _batches)
 			_phase = 3
 		3:
@@ -263,7 +271,7 @@ func _park_step() -> bool:
 		5:
 			var patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
 			if patch.has("gallery"):
-				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height)
+				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height, _vault != null)
 			_fit_volumes(_scenery)
 			_fx.finish_build()
 			_phase = 6
@@ -329,8 +337,9 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 				var big_path := RUBBLE_DIR + String(W2_BLOCKS[rng.randi() % W2_BLOCKS.size()])
 				var big_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_big),
 					Vector3(big_at.x, foot.x - 0.18 * s_big, big_at.y))
-				if sites.clear(big_at, 0.0) and _put(batches, big_path, big_xf):
-					_fx.faces.append(big_xf * Vector3(0, 1.8, 0.0))
+				if sites.clear(big_at, 0.0):
+					if _put_rubble(batches, sites, big_path, big_xf):
+						_fx.faces.append(big_xf * Vector3(0, 1.8, 0.0))
 					_faces += 1
 				# Downhill scree skirt always seats below the main block.
 				var sc_at := at + inward * 1.6
@@ -340,7 +349,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 				var sc_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * s_sc),
 					Vector3(sc_at.x, sc_foot.x - 0.12 * s_sc, sc_at.y))
 				if sites.clear(sc_at, 0.0):
-					_put(batches, sc_path, sc_xf)
+					_put_rubble(batches, sites, sc_path, sc_xf)
 				# One or two smaller downhill blocks.
 				var n_small := 1 if rng.randf() < 0.55 else 2
 				var tangent := Vector2(-inward.y, inward.x)
@@ -352,7 +361,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 					var sm_xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_sm),
 						Vector3(sm_at.x, sm_foot.x - 0.16 * s_sm, sm_at.y))
 					if sites.clear(sm_at, 0.0):
-						_put(batches, sm_path, sm_xf)
+						_put_rubble(batches, sites, sm_path, sm_xf)
 			continue
 		if _toes >= PARK_TOE_MAX:
 			continue
@@ -368,7 +377,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 			var sc_f := _park_seat(sites, at, inward, 1.8 * sc_s)
 			if sc_f.y <= 2.5:
 				var sc_p := RUBBLE_DIR + String(W2_SCREES[rng.randi() % W2_SCREES.size()])
-				_put(batches, sc_p, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * sc_s),
+				_put_rubble(batches, sites, sc_p, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * sc_s),
 					Vector3(at.x, sc_f.x - 0.12 * sc_s, at.y)))
 				_toes += 1
 			continue
@@ -662,6 +671,27 @@ func _mech(file: String) -> String:
 	return mech_dir + file
 
 
+# A heap of rubble has a flat underside and stands level. Where a slope or a lip lets the ground fall away under any part
+# of it, the underside shows and the heap hangs in the air, so it stays out.
+const RUBBLE_COVER_M := 0.1
+
+func _put_rubble(batches: Dictionary, sites: ParkSites, path: String, xf: Transform3D) -> bool:
+	for part in _parts(path):
+		if rubble_air(xf * part["local"], (part["mesh"] as Mesh).get_aabb(), sites.height) > -RUBBLE_COVER_M:
+			return false
+	return _put(batches, path, xf)
+
+
+# How far the underside of a heap stands over the ground at its worst place, over nine points of its footprint.
+static func rubble_air(xf: Transform3D, box: AABB, height: Callable) -> float:
+	var worst := -INF
+	for x: float in [0.1, 0.5, 0.9]:
+		for z: float in [0.1, 0.5, 0.9]:
+			var foot := xf * (box.position + box.size * Vector3(x, 0.0, z))
+			worst = maxf(worst, foot.y - float(height.call(Vector2(foot.x, foot.z))))
+	return worst
+
+
 func _put_lod(batches: Dictionary, p0: String, p1: String, p2: String, xf: Transform3D) -> void:
 	_put(batches, p0, xf, -1.0, false, Vector2(0.0, 85.0))
 	_put(batches, p1, xf, -1.0, false, Vector2(85.0, 185.0))
@@ -687,6 +717,20 @@ func _put(batches: Dictionary, path: String, xf: Transform3D, lamp_phase: float 
 		if batches[key].has("custom"):
 			batches[key]["custom"].append(Color(1.0 if flicker else 0.0, lamp_phase, 0.0, 1.0))
 	return not parts.is_empty()
+
+
+# What lies on ground a small place wants clear goes, and only that. It goes after everything has been drawn by lot:
+# a spot refused while the lots are drawn shifts every later one, and boulders vanish at the far end of the map.
+func _leave_clear(batches: Dictionary) -> void:
+	for spot in _clear_spots:
+		var away := func(at: Vector3) -> bool: return Vector2(at.x, at.z).distance_to(spot["at"]) >= spot["radius"]
+		var stands_away := func(xf: Transform3D) -> bool: return away.call(xf.origin)
+		for batch in batches.values():
+			# A lamp stays: the road needs it, and its light belongs to its place in the batch.
+			if not batch.has("custom"):
+				batch["xf"] = batch["xf"].filter(stands_away)
+		_cart_bodies.assign(_cart_bodies.filter(stands_away))
+		_fx.faces.assign(_fx.faces.filter(away))
 
 
 func _flush(scenery: Node3D, batches: Dictionary) -> void:
@@ -1668,86 +1712,81 @@ const BASALT_COLUMN_BOUNDS := {
 }
 
 
+# The packed wall sections of older layouts: none is left. The Sinkhole's own rock walls and BASALT_CLIFFS took their places.
 static func malpais_basalt_specs() -> Array:
-	# 22 packed columnar basalt wall/corner/end sections arranged in 7 cohesive lava-flow stands
-	# (drop_west, drop_east, bend_mouth, west_outer, lower_bend_west, lower_bend_east, tube_exit).
-	# Every stand leans one way with the cooling flow, faces its stepped front (+Z local) toward the road,
-	# and clears every driving line, corkscrew hill, mouth, great-room landing, curved catch wall, lift, zip, and crosscut.
-	return [
-		# Stand A (3): skylight drop west cliff face, facing east toward spawn channel, leaning SE
-		{"stand": "drop_west", "kind": "end_a", "at": Vector2(-262.0, -578.0), "yaw": 1.24, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(4.2, 1.5), 0.7, "fallen_a"], [Vector2(5.1, -3.6), 2.1, "fallen_c"]]},
-		{"stand": "drop_west", "kind": "wall_b", "at": Vector2(-249.0, -552.0), "yaw": 1.20, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(4.6, 2.2), 1.4, "fallen_b"], [Vector2(4.8, -5.0), 0.3, "fallen_a"]]},
-		{"stand": "drop_west", "kind": "wall_a", "at": Vector2(-239.0, -526.0), "yaw": 1.26, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(4.4, -1.2), 2.6, "fallen_c"]]},
-		# Stand B (3): skylight drop east shoulder, facing west across the channel, matching SE lean
-		{"stand": "drop_east", "kind": "wall_c", "at": Vector2(-144.0, -562.0), "yaw": -1.48, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(-4.5, 1.2), 1.1, "fallen_b"]]},
-		{"stand": "drop_east", "kind": "wall_b", "at": Vector2(-141.0, -534.0), "yaw": -1.62, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(-4.8, -2.5), 0.5, "fallen_a"], [Vector2(-4.4, 4.1), 2.3, "fallen_c"]]},
-		{"stand": "drop_east", "kind": "end_b", "at": Vector2(-146.0, -506.0), "yaw": -1.80, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(-4.2, 2.0), 1.9, "fallen_c"]]},
-		# Stand C (3): lamp road north bend toward mouth (strictly x < -45, z < -385), facing south
-		{"stand": "bend_mouth", "kind": "end_a", "at": Vector2(-146.0, -393.0), "yaw": 0.05, "scale": 1.0,
-			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(1.0, 4.5), 0.9, "fallen_a"]]},
-		{"stand": "bend_mouth", "kind": "wall_b", "at": Vector2(-118.0, -392.0), "yaw": -0.06, "scale": 1.0,
-			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(-3.2, 4.6), 1.7, "fallen_b"], [Vector2(4.0, 4.4), 0.2, "fallen_c"]]},
-		{"stand": "bend_mouth", "kind": "wall_c", "at": Vector2(-86.0, -394.0), "yaw": -0.14, "scale": 1.0,
-			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(0.4, 4.3), 2.4, "fallen_c"]]},
-		# Stand D (3): west outer rock flank (clear of great room landing x -45..62, z -96..75 & west_gallery)
-		{"stand": "west_outer", "kind": "wall_b", "at": Vector2(-118.0, -22.0), "yaw": 1.48, "scale": 1.0,
-			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
-			"fallen": [[Vector2(4.6, 1.0), 0.6, "fallen_b"]]},
-		{"stand": "west_outer", "kind": "corner_a", "at": Vector2(-110.0, 6.0), "yaw": 0.92, "scale": 1.0,
-			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
-			"fallen": [[Vector2(5.2, 3.0), 1.8, "fallen_a"]]},
-		{"stand": "west_outer", "kind": "end_a", "at": Vector2(-118.0, 28.0), "yaw": 1.54, "scale": 1.0,
-			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
-			"fallen": [[Vector2(4.2, -1.4), 2.2, "fallen_c"]]},
-		# Stand E (3): lower bend west outer wall (clear of main_tube_lower & crosscut_drift)
-		{"stand": "lower_bend_west", "kind": "wall_a", "at": Vector2(-114.0, 62.0), "yaw": 1.65, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(4.5, 0.8), 1.2, "fallen_a"]]},
-		{"stand": "lower_bend_west", "kind": "wall_b", "at": Vector2(-111.0, 90.0), "yaw": 1.45, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(4.8, -2.2), 2.5, "fallen_b"]]},
-		{"stand": "lower_bend_west", "kind": "end_b", "at": Vector2(-107.0, 118.0), "yaw": 1.32, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(4.2, 1.4), 0.4, "fallen_c"]]},
-		# Stand F (3): lower bend east outer wall (clear of main_tube_lower_8/9, lift, and zip corridor)
-		{"stand": "lower_bend_east", "kind": "wall_a", "at": Vector2(112.0, 184.0), "yaw": -1.52, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(-4.5, 1.2), 1.6, "fallen_a"]]},
-		{"stand": "lower_bend_east", "kind": "wall_b", "at": Vector2(115.0, 212.0), "yaw": -1.60, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(-4.8, -1.6), 0.8, "fallen_b"]]},
-		{"stand": "lower_bend_east", "kind": "end_a", "at": Vector2(110.0, 238.0), "yaw": -1.80, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(-4.2, 0.8), 2.1, "fallen_c"]]},
-		# Stand G (4): the cut face of the corkscrew's hill, two either side of the way out, leaning back on the hill
-		{"stand": "tube_exit", "kind": "wall_b", "at": Vector2(-35.5, -99.5), "yaw": 0.08, "scale": 1.0,
-			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(-3.0, 4.6), 0.8, "fallen_a"]]},
-		{"stand": "tube_exit", "kind": "end_a", "at": Vector2(-53.0, -102.5), "yaw": 0.22, "scale": 1.0,
-			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(-1.0, 4.4), 1.9, "fallen_c"]]},
-		{"stand": "tube_exit", "kind": "wall_a", "at": Vector2(33.5, -99.5), "yaw": -0.08, "scale": 1.0,
-			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(3.2, 4.5), 2.4, "fallen_b"]]},
-		{"stand": "tube_exit", "kind": "end_b", "at": Vector2(49.5, -102.0), "yaw": -0.2, "scale": 1.0,
-			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(1.5, 4.4), 0.5, "fallen_c"]]},
-	]
+	return []
+
+
+const BASALT_CLIFF_SHADER := preload("res://assets/park/basalt_cliff.gdshader")
+const BASALT_CLIFF_NEAR_M := 100.0
+static var _basalt_cliff: ShaderMaterial = null
+# Pieces of tools/blender/park/basalt_cliff.py, set into a bare cliff. `at` is the cliff's face, `floor` a place on
+# the ground before it: on the face itself the height map is halfway up. `scale` is the size of the whole piece.
+const BASALT_CLIFFS := [
+	# The end of the corkscrew's hill (row corkscrew_hill_west), west of the way out into the great room.
+	# Far enough out that the hill's face stays behind the second row of columns.
+	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -100.6), "floor": Vector2(-26.6, -97.0), "yaw": 0.0, "scale": 1.0},
+	# East of the way out, on the same hill. It gets lower with the hill, whose last 8 m stay bare: there it is under 4 m high.
+	{"kind": "basalt_cliff_b", "at": Vector2(28.6, -100.6), "floor": Vector2(28.6, -97.0), "yaw": 0.0, "scale": 1.0},
+	# Two free stands in the west of the great room. A ball rolls round each, and between them over 40 m of open floor.
+	# The second is smaller and turned 65 degrees, so the two do not look like one rock twice.
+	{"kind": "basalt_stand_a", "at": Vector2(-134.0, -22.0), "floor": Vector2(-134.0, -22.0), "yaw": 1.2, "scale": 1.0},
+	{"kind": "basalt_stand_a", "at": Vector2(-109.0, 30.0), "floor": Vector2(-109.0, 30.0), "yaw": 0.07, "scale": 0.8},
+]
+
+
+func _place_basalt_cliffs(sites: ParkSites) -> void:
+	var holder := Node3D.new()
+	holder.name = "BasaltCliffs"
+	_scenery.add_child(holder)
+	var rock := basalt_cliff_material()
+	for row: Dictionary in BASALT_CLIFFS:
+		var kind := String(row.kind)
+		var piece := basalt_cliff_piece(kind, float(row.scale))
+		piece.name = "BasaltCliff_%d_%s" % [holder.get_child_count(), kind]
+		piece.transform = Transform3D(Basis(Vector3.UP, float(row.yaw)), Vector3(row.at.x, sites.height(row.floor), row.at.y))
+		holder.add_child(piece)
+		for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+			view.material_override = rock
+			view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			if String(view.name).ends_with("_far"):
+				view.visibility_range_begin = BASALT_CLIFF_NEAR_M
+				view.visibility_range_begin_margin = 6.0
+				GraphicsPreset.register_scenery(view)
+			else:
+				view.visibility_range_end = BASALT_CLIFF_NEAR_M
+				view.visibility_range_end_margin = 6.0
+
+
+static func basalt_cliff_material() -> ShaderMaterial:
+	if _basalt_cliff == null:
+		_basalt_cliff = ShaderMaterial.new()
+		_basalt_cliff.shader = BASALT_CLIFF_SHADER
+	return _basalt_cliff
+
+
+## A cliff piece or a stand at the given size, with its solids as one body. The body itself stays unscaled:
+## the physics engine wants the size in the points of the shapes.
+static func basalt_cliff_piece(kind: String, size: float) -> Node3D:
+	var piece := (load(BASALT_COLUMN_DIR + kind + ".glb") as PackedScene).instantiate() as Node3D
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.collision_layer = 1
+	body.physics_material_override = basalt_glance_material()
+	for solid: MeshInstance3D in piece.find_children(kind + "_hull*", "MeshInstance3D", true, false):
+		var shape := solid.mesh.create_convex_shape()
+		var points := shape.points
+		for i in points.size():
+			points[i] *= size
+		shape.points = points
+		var hull := CollisionShape3D.new()
+		hull.shape = shape
+		body.add_child(hull)
+		solid.free()
+	for view: Node3D in piece.get_children():
+		view.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO) * view.transform
+	piece.add_child(body)
+	return piece
 
 
 static func basalt_column_transform(spec: Dictionary, ground_y: float) -> Transform3D:
@@ -1867,6 +1906,7 @@ func _place_malpais_basalt(sites: ParkSites) -> void:
 			sh.position = (bounds["offset"] as Vector3) * s
 			body.add_child(sh)
 		col_holder.add_child(body)
+	_place_basalt_cliffs(sites)
 
 
 static func _push_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:
