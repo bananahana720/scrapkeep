@@ -153,9 +153,8 @@ func _w7_tricks() -> void:
 	var fleet = _combat.fleet
 	var base: Vector3 = ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
 	var hooker: Node3D = ctx.spawner.spawn_enemy("hooker", ctx.terrain.drop_point(base.x, base.z, 1.6))
-	hooker._catch(0.0, Vector3.ZERO, hooker.anchor())
-	fleet.holds.snap(hooker, "speed")
-	_report("tether_snap", _combat.discovered.has("tether_snap"), "a tether held, then snapped by speed")
+	hooker.take_in_tow()
+	_report("tether_snap", _combat.discovered.has("tether_snap"), "a harpoon rig torn off its feet")
 
 	var dish: Node3D = ctx.spawner.spawn_enemy("deflector", ctx.terrain.drop_point(base.x + 8.0, base.z, 1.6))
 	dish.phase = dish.Phase.LIVE
@@ -224,12 +223,8 @@ func _w9_tricks() -> void:
 
 	var crew: Node3D = _w9_spawn("anchor_crew", home + Vector3(0.0, 0.0, 10.0))
 	crew._warn(_w9_to(crew))
-	crew.phase = crew.Phase.LIVE
-	crew._go_live()
-	var hooked: bool = fleet.holds.held(crew)
-	fleet.holds.snap(crew, "jump")
-	_report("deck_winch", _combat.discovered.has("deck_winch") and hooked and crew.broken_by == "jump",
-		"an anchor crew hooked the ball (%s), then a jump slipped it (%s)" % [hooked, crew.broken_by])
+	crew.take_in_tow()
+	_report("deck_winch", _combat.discovered.has("deck_winch") and crew.towing(), "an anchor crew in tow")
 	# A Foreman knocked out while its crew stands clocks them out.
 	var foreman: Node3D = _w9_spawn("foreman", home + Vector3(-8.0, 0.0, -14.0))
 	var hand: Node3D = _w9_spawn("chaser", home + Vector3(-12.0, 0.0, -14.0))
@@ -331,12 +326,8 @@ func _w10_pack_tricks(home: Vector3) -> void:
 	fleet.holds.immune_left = 0.0
 	var drone: Node3D = _w9_spawn("winch_drone", home + Vector3(0.0, 0.0, -10.0))
 	drone._warn(_w9_to(drone))
-	drone.phase = drone.Phase.LIVE
-	drone._go_live()
-	var winched: bool = fleet.holds.held(drone)
-	fleet.holds.snap(drone, "jump")
-	_report("cable_snap", _combat.discovered.has("cable_snap") and winched and drone.broken_by == "jump",
-		"a winch drone hooked the ball (%s), then a jump snapped the cable (%s)" % [winched, drone.broken_by])
+	drone.take_in_tow()
+	_report("cable_snap", _combat.discovered.has("cable_snap") and drone.towing(), "a winch drone in tow")
 
 	# 2026-10-17 (world rosters): a slam on a pit jaw's open jaw shuts it.
 	var jaw: Node3D = _w9_spawn("pit_jaw", home + Vector3(10.0, 0.0, -2.0))
@@ -405,12 +396,10 @@ func _spillway_tricks(home: Vector3) -> void:
 	fleet.holds.clear()
 	fleet.holds.immune_left = 0.0
 	var hooker: Node3D = _w9_spawn("hooker", home + Vector3(8.0, 0.0, -2.0))
-	hooker._catch(0.0, Vector3.ZERO, hooker.anchor())
-	var tethered: bool = fleet.holds.held(hooker)
+	hooker.take_in_tow()
 	player.kit.anchor_body = null
 	_game.events.grapple_fired.emit(player.ball_position() + Vector3(0.0, 4.0, 6.0))
-	_report("hook_out", _combat.discovered.has("hook_out") and tethered and hooker.broken_by == "hook",
-		"a harpoon bite on a post snapped a hooker's tether (held %s, broken by %s)" % [tethered, hooker.broken_by])
+	_report("hook_out", _combat.discovered.has("hook_out") and hooker.towing(), "a harpoon bite on a post with a rig in tow")
 
 	fleet.holds.clear()
 	var boom: Node3D = _w9_spawn("boom_tender", home + Vector3(5.0, 0.0, 2.0))

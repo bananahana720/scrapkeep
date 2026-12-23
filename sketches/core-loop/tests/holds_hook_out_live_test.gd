@@ -46,7 +46,7 @@ func _run() -> void:
 	var ball: Vector3 = _game.ctx.terrain.drop_point(FLAT_SHELF.x, FLAT_SHELF.z, 6.0)
 	var wall := ball + Vector3(0, 0, -8)
 	var hookers := {"mag_trapper": "mag_pit", "gyro_jammer": "gyro_drift", "catch_trap": "cup_hold",
-		"winch_drone": "winch_pull", "bola_thrower": "bola_wrap"}
+		"bola_thrower": "bola_wrap"}
 	for row_id in hookers:
 		var row: Dictionary = Roster.row(row_id)
 		var src := Node3D.new()

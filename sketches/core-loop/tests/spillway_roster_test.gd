@@ -19,8 +19,8 @@ const T := preload("res://tests/support/t.gd")
 # - soaked crews: the chaser, the hooker and the sluice flap read "wet" (arc 125%, nothing
 #   resisted); the jolt layer is dry;
 # - wind-ups: the local crews and the retired mat still have playable tells;
-# - live: a sluice flap launches a FAST ball along its line and flings a slow one; a hooker's
-#   tether snaps on a harpoon bite on world geometry ("hook"); a jolt layer's mat laid on
+# - live: a sluice flap launches a FAST ball along its line and flings a slow one; a hooker
+#   in tow swings round on a harpoon bite on world geometry; a jolt layer's mat laid on
 #   standing water spreads WET_SPREAD wider; a boom tender pins a cruising ball in its lane, and
 #   a FAST ball bursts its floats instead, all five a strike. Each discovers its codex entry.
 
@@ -91,7 +91,7 @@ func _tables() -> void:
 	for kind in SPILLWAY:
 		wired.append([Roster.built(kind), int(Roster.row(kind).get("world", 0)), Director.KIND_NAMES.has(kind), DirectorCards.CARDS.has(kind)])
 	_t.eq("each is a built world 1 kind with a director card", wired, [[true, 1, true, true], [true, 1, true, true], [true, 1, true, true], [true, 1, true, true]])
-	_t.check("the hooker breaks on a hook", "hook" in Roster.row("hooker")["breaks"], str(Roster.row("hooker")["breaks"]))
+	_t.eq("the hooker holds nothing", Roster.row("hooker")["holds"], false)
 
 
 func _soaked() -> void:
@@ -133,10 +133,10 @@ func _physics_process(delta: float) -> bool:
 			_hooker = _spawn("hooker")
 			_clock = 0.0
 		return false
-	if _fleet.holds.held(_hooker):
+	if _hooker.jerked > 0:
 		return _hook_out()
 	if _clock > LIMIT:
-		_t.check("the hooker held the ball", false, "never held in %.0f s" % LIMIT)
+		_t.check("the hooker jerked the ball", false, "never in %.0f s" % LIMIT)
 		return _finish()
 	return false
 
@@ -240,12 +240,11 @@ func _boom() -> void:
 func _hook_out() -> bool:
 	var player = _game.player
 	player.kit.anchor_body = null
-	var snaps_before: int = _hooker.snaps
+	_t.eq("the jerk is no hold", _fleet.holds.held(_hooker), false)
+	_hooker.take_in_tow()
 	_game.events.grapple_fired.emit(player.ball_position() + Vector3(0.0, 4.0, 6.0))
-	var last: Dictionary = _fleet.holds.last_release
-	_t.eq("a bite on a post snaps the tether by the hook", [_fleet.holds.held(_hooker), String(last.get("reason", "")),
-		_hooker.snaps - snaps_before, _hooker.broken_by], [false, "hook", 1, "hook"])
-	_t.check("hooking out discovers its codex entry", _combat.discovered.has("hook_out"), str(_combat.discovered.keys()))
+	_t.check("the rig stays in tow on a hook", _hooker.towing(), "")
+	_t.check("hooking a post with a rig in tow discovers its codex entry", _combat.discovered.has("hook_out"), str(_combat.discovered.keys()))
 	return _finish()
 
 

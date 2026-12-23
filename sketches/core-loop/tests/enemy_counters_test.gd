@@ -13,7 +13,7 @@ const Palette := preload("res://src/core/palette.gd")
 # - the player's own action (boost, jump or smash, the first the row lists) breaks it
 #   on the next tick with hold_broken, the refund, and the unit's tool spent.
 
-const HOLDERS := ["mag_trapper", "hooker", "netcaster", "bola_thrower", "winch_drone", "gyro_jammer", "swatter",
+const HOLDERS := ["mag_trapper", "netcaster", "bola_thrower", "gyro_jammer", "swatter",
 	"ramp_flipper", "catch_trap"]
 const OWN_ACTIONS := ["boost", "jump", "smash"]
 const OFFSET := Vector3(9.0, 0.0, 3.0)

@@ -104,7 +104,7 @@ const ROWS := {
 		"where": {"synergy_id": "mat_slip"}, "count": 1, "reward": {"cosmetic": "paint_any_jolt"}},
 	"ach_w19_flap_ride": {"name": "Ride the Flap", "text": "Ride a sluice flap instead of tumbling.", "on": "synergy_discovered",
 		"where": {"synergy_id": "flap_ride"}, "count": 1, "reward": {"cosmetic": "paint_any_sluice"}},
-	"ach_w19_hook_out": {"name": "Hook Out", "text": "Snap a hooker's tether by hooking another post.", "on": "synergy_discovered",
+	"ach_w19_hook_out": {"name": "Hook Out", "text": "Swing a harpoon rig on its own line by hooking a post.", "on": "synergy_discovered",
 		"where": {"synergy_id": "hook_out"}, "count": 1, "reward": {"cosmetic": "paint_any_tether"}},
 	"ach_w19_soaked": {"name": "Soaked", "text": "Hit a soaked Spillway crew with arc.", "on": "synergy_discovered",
 		"where": {"synergy_id": "armour_wet"}, "count": 1, "reward": {"cosmetic": "paint_any_soaked"}},

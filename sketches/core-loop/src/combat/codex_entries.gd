@@ -37,8 +37,8 @@ const ENTRIES := [
 	{
 		"id": "tether_snap", "name": "Slingshot Snap",
 		"hint": "A line is only as strong as what it holds.",
-		"clue": "a harpoon rig's tether + more speed than it can take",
-		"text": "Outrun or boost against a harpoon rig's tether and it snaps, slinging you forward.",
+		"clue": "a harpoon rig's line + a ball at cruising speed",
+		"text": "Take a harpoon rig's line at speed and the whole rig comes off its feet. Drag it through its own crew until the line breaks.",
 	},
 	{
 		"id": "shield_vault", "name": "Off the Dish",
@@ -102,9 +102,9 @@ const ENTRIES := [
 	},
 	{
 		"id": "hook_out", "name": "Hook Out",
-		"hint": "A tether holds you to one post. Any other post will do.",
-		"clue": "a harpoon rig's tether + a harpoon hook on a post or a wall",
-		"text": "Hook another post while a harpoon rig holds you and its line snaps, kicking you along your own.",
+		"hint": "What hangs on your line swings when you do.",
+		"clue": "a harpoon rig dragged behind you + your own hook on a post or a wall",
+		"text": "Hook a post while a harpoon rig drags behind you and it swings round with you.",
 	},
 	{
 		"id": "boom_pop", "name": "Bowl Through",
@@ -125,10 +125,10 @@ const ENTRIES := [
 		"text": "Throws a spinning cutter that severs your line over a gap. Hook a fresh line within half a second and the swing keeps a kick.",
 	},
 	{
-		"id": "deck_winch", "name": "Slip the Hook",
-		"hint": "A deck crew needs you on its cable before it can reel.",
-		"clue": "an anchor crew's cable lane + a jump before the cinch",
-		"text": "Hooks you down a cable lane and winches you onto its deck; jump to slip the hook before it cinches.",
+		"id": "deck_winch", "name": "Off the Deck",
+		"hint": "A winch is only as heavy as its deck is sticky.",
+		"clue": "an anchor crew's cable lane + a ball at cruising speed",
+		"text": "Take an anchor crew's cable at speed and winch and crew come along, over the rim too.",
 	},
 	{
 		"id": "thermal_dive", "name": "Leave the Mark",
@@ -209,10 +209,10 @@ const ENTRIES := [
 		"text": "Its outer plate takes the first breaking hit whole and pops off; hit it hard again and the body cracks.",
 	},
 	{
-		"id": "cable_snap", "name": "Snap the Cable",
-		"hint": "A winch can only reel what stays on its cable.",
-		"clue": "a winch drone's cable + a jump, boost or smash",
-		"text": "Hovers out of ramming reach and winches you toward its pack; jump, boost or smash to snap the cable.",
+		"id": "cable_snap", "name": "Fly the Kite",
+		"hint": "A hovering winch goes where its cable goes.",
+		"clue": "a winch drone's cable + a ball at cruising speed",
+		"text": "Take a winch drone's cable at speed and it flies behind you like a kite. Carve and it swings wide.",
 	},
 	{
 		"id": "warden_shatter", "name": "Crack the Clamp",

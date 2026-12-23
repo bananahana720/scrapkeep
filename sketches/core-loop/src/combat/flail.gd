@@ -126,7 +126,7 @@ func _swing(player) -> void:
 	for other in near_enemies:
 		if other == body or DamageDoor.dead(other):
 			continue
-		if not _touching(body, other):
+		if not touching(body, other):
 			continue
 		var id: int = other.get_instance_id()
 		if _clock - float(_last_hit.get(id, -INF)) < HIT_GAP:
@@ -154,7 +154,7 @@ func _strike(other: Node3D, scale: float) -> void:
 	combat.flail_hit(other, damage, body.global_position, KNOCK * scale)
 
 
-static func _touching(a: Node3D, b: Node3D) -> bool:
+static func touching(a: Node3D, b: Node3D) -> bool:
 	var ra = a.get("radius")
 	var rb = b.get("radius")
 	var reach := (float(ra) if ra != null else 1.0) + (float(rb) if rb != null else 1.0) + TOUCH
@@ -201,7 +201,7 @@ func _fly(delta: float) -> void:
 				continue
 			if other.has_method("is_dead") and other.is_dead():
 				continue
-			if _touching(node, other):
+			if touching(node, other):
 				f["hit"][other.get_instance_id()] = true
 				var heft := Grip.heft_of(node)
 				strikes += 1
