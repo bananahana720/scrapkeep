@@ -52,6 +52,8 @@ var lands_on_live := true
 var _body_m := 0.0
 var _body_reach := -1.0
 var _driven := false
+var _lamplit := false
+var _dark := false
 var _fine_lines := false
 var _ground_strike := false
 var _crowd_warning := false
@@ -317,6 +319,8 @@ func descriptor() -> Dictionary:
 		d["fine_lines"] = true
 	if tall:
 		d["tall"] = true
+	if _lamplit:
+		d["lamplit"] = true
 	match shape:
 		Shape.RING:
 			d["form"] = "radial"
@@ -371,6 +375,18 @@ func painter():
 
 func light():
 	return _light
+
+
+# While live, this strip is lit as lamp light on the ground.
+func set_lamplit() -> void:
+	_lamplit = true
+	_shine()
+
+
+# The strip has no harm left in it: its light goes out. contains() still answers.
+func put_out() -> void:
+	_dark = true
+	_shine()
 
 
 # A lesser blow shows a lesser light.
@@ -463,7 +479,7 @@ func _meshed(marks: Array) -> Array:
 func _shine() -> void:
 	if _light == null:
 		return
-	_light.visible = not _ground_strike or progress < 1.0
+	_light.visible = not _dark and (not _ground_strike or progress < 1.0)
 	_light.show_zone(descriptor(), _ground)
 
 

@@ -14,7 +14,9 @@ const PUFFS := 9
 const FIRST_OFF := 0.16
 const CLOSER := -0.6
 # What a thing can do in Camp, by the name its row gives.
-const DOES := {"whistle": "_whistle", "spin": "_spin"}
+const DOES := {"whistle": "_whistle", "spin": "_spin", "sit": "_sit"}
+# How long somebody takes to put their whole weight on a seat of their own, in seconds.
+const SIT_S := 6.0
 # A ball sets a thing on a pole whirling each time it rolls by: radians a second at first, and how long until half of it is gone.
 const WHIRL := 15.0
 const WHIRL_HALF_S := 1.6
@@ -26,6 +28,8 @@ var _posts := {}
 var _done := {}
 var _whirl := 0.0
 var _flashes := {}
+# How far along everybody is who sits down right now, 0 to 1.
+var _sitting := {}
 var _clock := 0.0
 
 
@@ -44,11 +48,14 @@ func settle() -> void:
 	_posts.clear()
 	_flashes.clear()
 	_done.clear()
+	_sitting.clear()
 	var profile = hub.camp_store
 	if profile == null:
 		return
 	var there: Array = hub.crew_standing()
 	var homes: Array = Wishes.ids().filter(func(id: String): return Wishes.is_home(profile, id))
+	for id: String in Wishes.ids().filter(func(id: String): return WishThing.is_seat(id) and not id in homes):
+		hub.seat_crew(id)
 	var fresh: Array = homes.filter(func(id: String): return id in there and not Wishes.thanked(profile, id))
 	var open := Wishes.open(profile)
 	# Its post stands empty even while the pilot who wishes is out at the gate and says nothing.
@@ -69,10 +76,15 @@ func settle() -> void:
 		var yard: Dictionary = Wishes.row(id)["yard"]
 		var at: Vector2 = yard["at"]
 		var foot := Layout.place(Vector3(at.x, hub.land.height(at.x, at.y), at.y), deg_to_rad(yard["yaw"]))
-		_posts[id] = WishThing.post(hub.root, foot.scaled_local(Vector3.ONE * float(yard.get("tall", 1.0))), id, float(yard.get("pole", WishThing.POST_M)))
+		foot = foot.scaled_local(Vector3.ONE * float(yard.get("tall", 1.0)))
+		_posts[id] = WishThing.arm(hub.root, foot) if WishThing.is_seat(id) else WishThing.post(hub.root, foot, id, float(yard.get("pole", WishThing.POST_M)))
 	for id: String in homes:
 		var thing := WishThing.hang(_posts[id], id, true)
 		if thing == null:
+			continue
+		if WishThing.is_seat(id):
+			# So far they only perch on it.
+			_weigh(id, 1.0 if MotionPrefs.reduced_motion else 0.0)
 			continue
 		if WishThing.stands(id) or WishThing.glints(id):
 			_flashes[id] = WishThing.add_flash(_posts[id])
@@ -119,10 +131,15 @@ func _process(delta: float) -> void:
 	if not hub.walking:
 		return
 	_turn(delta)
+	for id: String in _sitting.keys():
+		_sitting[id] = minf(_sitting[id] + delta / SIT_S, 1.0)
+		_weigh(id, smoothstep(0.0, 1.0, _sitting[id]))
+		if _sitting[id] >= 1.0:
+			_sitting.erase(id)
 	var ball: Vector3 = hub.to_local_point(hub.ball.shown_position()) if hub.ball != null else Vector3.INF
 	for id: String in _posts:
 		var far: bool = ball.distance_to(_posts[id].position) > NEAR_M
-		if far and WishThing.stands(id):
+		if far and WishThing.stands(id) and not WishThing.is_seat(id):
 			_done.erase(id)
 		if far or _done.has(id) or not _posts[id].has_node("Thing"):
 			continue
@@ -164,6 +181,21 @@ func _light(id: String, thing: Node3D, still: bool) -> void:
 # How large the star is, by how far the polished blade is turned away from the lens.
 static func flash(away: float, still: bool) -> float:
 	return FlashGuard.info(WishThing.GLEAM if still else pow(maxf(cos(away), 0.0), FLASH_SHARP))
+
+
+# The seat sinks under them and holds.
+func _sit(id: String) -> void:
+	if MotionPrefs.reduced_motion or not id in hub.crew_standing():
+		return
+	_sitting[id] = 0.0
+	var audio = hub.game.audio()
+	if audio != null:
+		audio.play_at("bay_bell", _posts[id].global_position, -6.0, 0.8, "SFX", "guard_creak")
+
+
+func _weigh(id: String, much: float) -> void:
+	var post: Node3D = _posts[id]
+	hub.seat_crew(id, Layout.place(post.transform * WishThing.give(post, much if id in hub.crew_standing() else 0.0), post.rotation.y))
 
 
 func _spin(_id: String) -> void:

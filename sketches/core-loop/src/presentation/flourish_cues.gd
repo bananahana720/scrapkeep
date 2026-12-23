@@ -254,7 +254,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if rows.is_empty() or _played_this_run.has(rows[0]):
 		return
 	var id := rows[0]
-	if _clear_pending():
+	if clear_pending():
 		_after_clear = id
 	else:
 		_played_this_run[id] = true
@@ -302,7 +302,7 @@ func _fight_live() -> bool:
 	return ctx.flow != null and ctx.flow.engaged() and ctx.flow.sealed
 
 
-func _clear_pending() -> bool:
+func clear_pending() -> bool:
 	if _clear_due != "":
 		return true
 	if player != null and player.playing and player.id in ["spillway_clear", "dig_clear"]:
