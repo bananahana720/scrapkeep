@@ -108,6 +108,9 @@ const DROP_LOOK := 0.07
 # Share of the climb that lets the lens in, and that keeps it there.
 const DROP_SHAPE := Vector2(0.5, 0.25)
 const DROP_PACE := 7.0
+# How high over the ball's foot the ground has to be to hold a lens that looks level, and so much less keeps it.
+const DROP_LENS_M := 3.4
+const DROP_KEEPS_M := 0.4
 # A view that turns up or down faster than this, in radians a second, takes the lens along as much faster.
 const DROP_TURN := 0.7
 const BANK_LOOK := -0.1
@@ -1000,9 +1003,10 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	# The picture's corners go behind the face before the lens does, so the cut hears of it a little earlier.
 	_rib_rests = RIB_LINGERS_S if _rib_before(ball, floor_at) else _rib_rests - _picture_step()
 	_rib = move_toward(_rib, 1.0 if _rib_rests > 0.0 else 0.0, RIB_RATE * _picture_step())
-	if (_in_rock or _lens_low or _rib > 0.0) and cut_rock.is_valid():
-		# Behind an open rib is no ground. The cut has to be whole in the first picture of it.
-		cut_rock.call(cam.global_position, ball, maxf(-_over(cam.global_position, floor_at), 0.0 if _rib > 0.0 else -INF))
+	var open := _rib > 0.0 or _passes > 0.0
+	if (_in_rock or _lens_low or open) and cut_rock.is_valid():
+		# Behind an open rib or open ground is nothing. The cut has to be whole in the first picture of it.
+		cut_rock.call(cam.global_position, ball, maxf(-_over(cam.global_position, floor_at), 0.0 if open else -INF))
 	_lens_roofed = ground.is_valid() and _under_roof(cam.global_position, ball, ground)
 	_room_eye = cam.global_basis.inverse() * (cam.global_position - ball)
 	_land_eye = yaw_basis().inverse() * (cam.global_position - ball)
@@ -1334,8 +1338,10 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	var turn := yaw_basis()
 	var back := turn.z * REST_ARM + turn.x * turn.x.dot(desired - ball)
 	var way := Vector2(back.x, back.z).normalized()
-	var climbs := smoothstep(DROP_LOW_M, DROP_FULL_M, float(floor_at.call(ball.x + way.x * REST_ARM, ball.z + way.y * REST_ARM)) - foot)
-	if climbs <= 0.0:
+	var high := float(floor_at.call(ball.x + way.x * REST_ARM, ball.z + way.y * REST_ARM)) - foot
+	var climbs := smoothstep(DROP_LOW_M, DROP_FULL_M, high)
+	# Where the lens would come out over the ground again it does not go in, or what lies before the ball stayed open.
+	if climbs <= 0.0 or high < DROP_LENS_M - REST_ARM * look - (DROP_KEEPS_M if _drop else 0.0):
 		return false
 	var last := foot
 	var most := 0.0

@@ -9,6 +9,8 @@ extends SceneTree
 # PLANT --plant-forgets -> [a 45 degree bank: a view that shivers takes the lens through the ground once at most]
 # PLANT --plant-drawn-within -> [a 45 degree bank: a machine beside the ball is in sight from within]
 # PLANT --plant-open-sky -> [a sheer wall: no sky under the horizon]
+# PLANT --plant-bare -> [a 45 degree bank: what shows through open ground is painted as stone]
+# PLANT --plant-told-higher -> [a rise lower than the lens stays whole under a level view]
 # PLANT --plant-all-fade -> [only ground and rock go for a lens on its way through]
 const T := preload("res://tests/support/t.gd")
 const Walk := preload("res://tools/support/camera_walk.gd")
@@ -43,6 +45,9 @@ class Look extends "res://tools/support/camera_walk.gd":
 	var rows: Array = []
 	var solid := false
 	var blind := false
+	# A planted fault: nobody hears of the cut.
+	var deaf := false
+	var _painted := false
 	var _look := PhysicsRayQueryParameters3D.new()
 
 	func _over(eye: Vector3) -> float:
@@ -78,7 +83,7 @@ class Look extends "res://tools/support/camera_walk.gd":
 	# The ball rests or rolls while `turn` turns the view. Answers how often the lens goes through the ground, how often it
 	# is back within RETURN_S, and how high it stands at the end.
 	func hold(at: Vector3, way: Vector3, speed: float, lasts: float, look: Vector3, degrees: float, hz: int, turn := Callable()) -> Dictionary:
-		var out := {"through": 0, "back": 0}
+		var out := {"through": 0, "back": 0, "bare": 0}
 		var step := 1.0 / hz
 		_ball.at = rest_on(at)
 		_ball.state.velocity = way * speed
@@ -101,7 +106,9 @@ class Look extends "res://tools/support/camera_walk.gd":
 			if no_ease:
 				rig.forget_lens()
 			rig._process(step)
+			_painted = false
 			rig.frame_pod(_told, _on_cut, shown)
+			out.bare += int(rig.passes_ground() > 0.0 and not _painted)
 			var eye := rig.cam.global_position
 			shown = eye - _ball.at
 			since += step
@@ -114,6 +121,10 @@ class Look extends "res://tools/support/camera_walk.gd":
 				since = 0.0
 			within = now_in
 		return out
+
+	func _on_cut(eye: Vector3, at: Vector3, depth: float) -> void:
+		super(eye, at, depth)
+		_painted = depth > -0.05 and not deaf
 
 	func cut_share() -> float:
 		var over: float = rig.cam.global_position.y - float(floor_at.call(rig.cam.global_position.x, rig.cam.global_position.z))
@@ -139,6 +150,7 @@ func _run() -> void:
 	_still(MADE_UP, foot, Vector3.RIGHT, rock.ground)
 	_within(MADE_UP, foot, Vector3.RIGHT, rock.ground)
 	rock.body.free()
+	await _low_rise()
 	var wall := Walk.valley(world, 30.0, 84.0, 2.0)
 	await physics_frame
 	await physics_frame
@@ -206,6 +218,7 @@ func _look(height: Callable) -> Look:
 	walk.solid = T.plant_active("--plant-solid-ground")
 	walk.blind = T.plant_active("--plant-blind")
 	walk.no_ease = T.plant_active("--plant-forgets")
+	walk.deaf = T.plant_active("--plant-bare")
 	return walk
 
 
@@ -232,20 +245,55 @@ func _through(label: String, ball: Vector3, up: Vector3, height: Callable) -> vo
 			t.check("%s: the ball is lost for two pictures at most" % name, worst[leg].y <= PASS_S, "%.3f s" % worst[leg].y)
 
 
+# A rise of 35 degrees that ends lower than the lens stands. The lens cannot stand in it and does not open it either.
+func _low_rise() -> void:
+	const CELLS := 65
+	for high: float in [2.4, 2.7, 3.0]:
+		var ground := func(x: float, _z: float) -> float: return clampf((x - 1.5) * 0.7, 0.0, high)
+		var map := HeightMapShape3D.new()
+		var data := PackedFloat32Array()
+		for z in CELLS:
+			for x in CELLS:
+				data.append(ground.call(float(x - CELLS / 2), 0.0))
+		map.map_width = CELLS
+		map.map_depth = CELLS
+		map.map_data = data
+		var part := CollisionShape3D.new()
+		part.shape = map
+		var body := StaticBody3D.new()
+		body.add_child(part)
+		world.add_child(body)
+		await physics_frame
+		await physics_frame
+		var more := 0.6 if T.plant_active("--plant-told-higher") else 0.0
+		var told := func(x: float, _z: float) -> float: return clampf((x - 1.5) * 0.7, 0.0, high + more)
+		var walk := _look(told)
+		walk.hold(Vector3(0.0, 1.0, 0.0), Vector3.ZERO, 0.0, 1.5, Vector3.LEFT, 2.5, 60)
+		var eye := walk.rig.cam.global_position
+		var over := eye.y - float(ground.call(eye.x, eye.z))
+		t.check("a rise lower than the lens stays whole under a level view", over > 0.0 and walk.rig.passes_ground() == 0.0, "%.1f m high, %.2f m over it, open %.2f" % [high, over, walk.rig.passes_ground()])
+		walk.rig.free()
+		body.free()
+
+
 # A view once round goes in and out once. A view that shivers where the lens goes in, and a ball that rolls across the bank
 # or down it, do not make it go to and fro.
 func _still(label: String, ball: Vector3, up: Vector3, height: Callable) -> void:
 	var round := 0
 	var shivers := 0
 	var back := 0
+	var bare := 0
 	var note := ""
 	for hz: int in RATES:
 		for degrees: float in [2.0, 20.0]:
 			var walk := _look(height)
 			var turns := func(rig: Walk.Chase, now: float) -> void: rig.yaw = atan2(up.x, up.z) + TAU * now / 6.0
-			round = maxi(round, walk.hold(ball, Vector3.ZERO, 0.0, 6.0, -up, degrees, hz, turns).through)
+			var once := walk.hold(ball, Vector3.ZERO, 0.0, 6.0, -up, degrees, hz, turns)
+			round = maxi(round, once.through)
+			bare += once.bare
 			for case: Array in [["across", up.cross(Vector3.UP), 6.0], ["across", up.cross(Vector3.UP), 14.0], ["down", -up, 6.0], ["down", -up, 14.0]]:
 				var got := walk.hold(ball, case[1], case[2], 2.0, -up, degrees, hz)
+				bare += got.bare
 				if got.back > back:
 					back = got.back
 					note = "%s at %d m/s, %d up, %d Hz" % [case[0], case[2], degrees, hz]
@@ -257,6 +305,7 @@ func _still(label: String, ball: Vector3, up: Vector3, height: Callable) -> void
 			walk.rig.free()
 	t.check("%s: a view once round takes the lens through the ground twice at most" % label, round <= 2, str(round))
 	t.check("%s: a view that shivers takes the lens through the ground once at most" % label, shivers <= 1, str(shivers))
+	t.check("%s: what shows through open ground is painted as stone" % label, bare == 0, "%d pictures" % bare)
 	t.check("%s: a rolling ball does not bring the lens back at once" % label, back == 0, "%d times, %s" % [back, note])
 
 
