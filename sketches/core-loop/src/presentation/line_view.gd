@@ -15,6 +15,13 @@ const CAST_SPEED := 112.0
 const CAST_MAX_TIME := 0.25
 const CAST_START := 0.38
 const HOOK_MARK_M := 0.55
+# A hook that is stopped close by is home again at once, instead of standing on the arm as a stub.
+const EMPTY_HOME_SPEED := 40.0
+const EMPTY_HOME_MIN_S := 0.08
+# A rope towards the lens: from which share of the ball's depth it thins, where it is gone, how wide it stays over the ball.
+const LENS_THINS := 0.7
+const LENS_GONE := 0.3
+const OVER_BALL := 0.2
 
 
 const MIN_PX := 6.0
@@ -541,7 +548,12 @@ func empty_way() -> float:
 		return -1.0
 	age += Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second
 	var out := _sent_s if _sent_s > 0.0 else clampf(player.kit.empty_reach / CAST_SPEED, 0.06, CAST_MAX_TIME)
-	return age / out if age < out else minf(2.0, 1.0 + (age - out) / (Tuning.EMPTY_THROW_S - out))
+	var back := Tuning.EMPTY_THROW_S - out
+	if _sent_s <= 0.0:
+		back = clampf(player.kit.empty_reach / EMPTY_HOME_SPEED, EMPTY_HOME_MIN_S, back)
+	if age < out:
+		return age / out
+	return 1.0 + (age - out) / back if age < out + back else -1.0
 
 
 func has_fixed_eye() -> bool:
@@ -674,6 +686,24 @@ func loose_hook() -> Vector3:
 	return cable_tip if cable.visible and not player.kit.hooked else Vector3.INF
 
 
+# How much of its width the rope keeps at this place. It runs out before the lens would cut it open, and over the ball it
+# is a wire that still shows the way.
+func rope_share(at: Vector3) -> float:
+	var lens := _line_lens()
+	var eye := lens.global_position
+	var ahead := -lens.global_basis.z
+	var ball: Vector3 = player.shown_position() - eye
+	var depth := ball.dot(ahead)
+	if depth <= 0.0:
+		return 1.0
+	var deep := (at - eye).dot(ahead)
+	var gone := clampf((cable_tip - eye).dot(ahead) / depth, LENS_GONE, LENS_THINS - 0.1)
+	var share := smoothstep(gone, LENS_THINS, deep / depth)
+	var beside := ball.cross(eye.direction_to(at)).length()
+	var over := smoothstep(0.0, 1.0, depth - deep) * smoothstep(FAIRLEAD_RADIUS + 0.1, FAIRLEAD_RADIUS - 0.1, beside)
+	return share * lerpf(1.0, OVER_BALL, over)
+
+
 # How many metres one pixel covers at this place.
 func metres_per_px(at: Vector3) -> float:
 	var lens := _line_lens()
@@ -706,7 +736,9 @@ func _draw_hook_mark(most_m: float, swell: float) -> void:
 		return
 	var along := to_eye.normalized().cross(side)
 	var pixel := to_eye.length() / focal_px(lens)
-	var span := minf(most_m, 16.0 * pixel) * (0.72 + 0.28 * swell)
+	var span := minf(most_m, 16.0 * pixel) * (0.72 + 0.28 * swell) * rope_share(cable_tip)
+	if span < pixel:
+		return
 	var tip := cable_tip + along * span * 0.9
 	var brass := EventKinds.role_color("amber")
 	var glint := brass.lightened(FlashGuard.whiten(0.85))
@@ -1016,7 +1048,7 @@ func _draw_bridle(points: Array[Vector3], centre: Vector3, bank: Basis, sag: flo
 		var axis := segment / length
 		_swage.global_position = joint
 		_swage.global_basis = Basis.looking_at(axis, Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT)
-		_swage.visible = true
+		_fit_to_rope(_swage)
 		for angle in [-BRIDLE_ANGLE, BRIDLE_ANGLE]:
 			var root := fairlead_point(centre, _fairlead_yaw + angle, bank)
 			_ribbon(cable.mesh, root, joint, sag * 0.125, STAY_RADIUS, _cable_ink, 5)
@@ -1048,7 +1080,7 @@ func _draw_fittings(points: Array[Vector3], span: float) -> void:
 		_seat_fitting(_dunk_runner, points, lerpf(0.84, 0.36, remaining))
 
 
-static func _seat_fitting(fitting: MeshInstance3D, points: Array[Vector3], fraction: float) -> void:
+func _seat_fitting(fitting: MeshInstance3D, points: Array[Vector3], fraction: float) -> void:
 	var sample := fraction * (points.size() - 1)
 	var index := floori(sample)
 	var axis := points[index].direction_to(points[index + 1])
@@ -1056,7 +1088,14 @@ static func _seat_fitting(fitting: MeshInstance3D, points: Array[Vector3], fract
 		return
 	fitting.global_position = points[index].lerp(points[index + 1], sample - index)
 	fitting.global_basis = Basis.looking_at(axis, Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT)
-	fitting.visible = true
+	_fit_to_rope(fitting)
+
+
+func _fit_to_rope(fitting: MeshInstance3D) -> void:
+	var share := rope_share(fitting.global_position)
+	fitting.visible = share > 0.05
+	if fitting.visible:
+		fitting.scale = Vector3.ONE * share
 
 
 # Keep the fairlead, cast and sockets on the normal rig. Shape the same
@@ -1097,6 +1136,7 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 		var pixel := dist / focal
 		var half := maxf(radius, MIN_PX * 0.5 * pixel)
 		var width := radius
+		var share := rope_share(point) if mesh == cable.mesh else 1.0
 		if heat >= 0.0:
 			var along := float(index) / (points.size() - 1)
 			var front := heat - (1.0 - along)
@@ -1115,10 +1155,11 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 			var scale_px := 0.5 * pixel * width / TAUT_RADIUS
 			half = clampf(width, TAUT_MIN_PX * scale_px, TAUT_MAX_PX * scale_px)
 			var backing := point - (to_eye / dist) * 0.014
-			var edge := side * (half + INK_PX * pixel * minf(radius / SLACK_RADIUS, 1.0))
+			var edge := side * (half + INK_PX * pixel * minf(radius / SLACK_RADIUS, 1.0)) * share
 			ink.surface_add_vertex(backing + edge)
 			ink.surface_add_vertex(backing - edge)
 			mesh.surface_set_uv(Vector2(0.0, to_tip / SERVING_SPACING))
+		half *= share
 		mesh.surface_add_vertex(point + side * half)
 		if ink != null:
 			mesh.surface_set_uv(Vector2(1.0, to_tip / SERVING_SPACING))
