@@ -1868,7 +1868,10 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 	parent.add_child(holder)
 	# Colliders sit beside HighdraftScenery under stage_root (matching DigScenery._build_pit_swing_frames)
 	# so decorative scenery stays collision-free and re-entry never doubles bodies.
-	var stage_root := parent.get_parent() as Node3D
+	var scenery: Node = parent
+	while scenery != null and scenery.name != "HighdraftScenery":
+		scenery = scenery.get_parent()
+	var stage_root := scenery.get_parent() as Node3D if scenery != null else null
 	var col_holder: Node3D = null
 	if stage_root != null:
 		col_holder = stage_root.get_node_or_null("HighdraftBuiltColliders") as Node3D
