@@ -34,6 +34,11 @@ const STAGE := 60.0
 const HOLD_EVERY_S := 0.25
 const HOLD_S := 0.6
 const KEEPS_BACK := 40.0
+# Nobody else stands nearer to it than this while it fights.
+const ELBOW_ROOM := 25.0
+const GOES_TO := 32.0
+const GOES_AT := 9.0
+const GOES_STEP := 4.0
 const ROLLING := 6.0
 
 var meeting := 1
@@ -217,8 +222,35 @@ func _hold_the_rest(delta: float) -> void:
 		return
 	_hold_left = HOLD_EVERY_S
 	_hold_near(_ball(), STAGE)
+	if is_on_floor():
+		_make_room()
 	for at in place.get("keeps_back", []):
 		_hold_near(Vector3(float(at[0]), 0.0, float(at[1])), KEEPS_BACK)
+
+
+func _make_room() -> void:
+	for other in AttackBudget.nearby_units(global_position, ELBOW_ROOM, get_tree()):
+		if other == self or not is_ordinary_kind(String(other.get("kind"))) or not other.has_method("rally_to") or other.is_rallying():
+			continue
+		var spot := way_out(other.global_position)
+		if spot.is_finite():
+			other.rally_to(spot, Vector2(spot.x - other.global_position.x, spot.z - other.global_position.z).length() / GOES_AT)
+
+
+# Straight away from it, or as near to that as the ground stays level.
+func way_out(from: Vector3) -> Vector3:
+	var out := from - global_position
+	out.y = 0.0
+	out = out.normalized() if out.length() > 0.5 else Vector3.BACK
+	for degrees in [0.0, 40.0, -40.0, 80.0, -80.0]:
+		var spot := global_position + out.rotated(Vector3.UP, deg_to_rad(degrees)) * GOES_TO
+		var level := true
+		for k in range(1, 5):
+			var at := from.lerp(spot, k / 4.0)
+			level = level and absf(terrain.height(at.x, at.z) - terrain.height(from.x, from.z)) <= GOES_STEP
+		if level:
+			return Vector3(spot.x, terrain.height(spot.x, spot.z), spot.z)
+	return Vector3.INF
 
 
 func _hold_near(at: Vector3, within: float) -> void:

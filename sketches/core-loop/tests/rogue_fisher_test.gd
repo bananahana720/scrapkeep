@@ -66,6 +66,7 @@ func _run() -> void:
 		_hull_stays_slow(hz)
 		_leaps_over(hz)
 		_lands_in_view(hz)
+		_makes_room(hz)
 		_always_in_full(hz)
 		_holds_the_rest(hz)
 		_leaves(hz)
@@ -374,6 +375,22 @@ func _lands_in_view(hz: int) -> void:
 	var blind := _lands(hz, Vector3.FORWARD, Vector3.BACK * 30.0)
 	View.plant = ""
 	_check(blind.is_finite() and blind.dot(Vector3.FORWARD) < 0.0, "%d Hz: without the rule it would land %.0f m behind the ball" % [hz, blind.dot(Vector3.BACK)])
+
+
+func _makes_room(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, 20.0)
+	var close = game.ctx.spawner.spawn_enemy("chaser", at + Vector3(0.0, 0.0, 9.0))
+	close.set_physics_process(false)
+	rogue.begin_act(rogue.Act.OPEN)
+	for _i in hz:
+		rogue.step_sim(1.0 / hz)
+	var spot: Vector3 = rogue.way_out(close.global_position)
+	_check(close.is_rallying() and Vector2(spot.x - rogue.global_position.x, spot.z - rogue.global_position.z).length() >= Rival.ELBOW_ROOM,
+		"%d Hz: whoever stands close is sent off to %.0f m" % [hz, Vector2(spot.x - rogue.global_position.x, spot.z - rogue.global_position.z).length()])
+	close.free()
+	rogue.free()
 
 
 func _is_pointed_at() -> void:
