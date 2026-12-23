@@ -90,7 +90,7 @@ func _knock(side: String, onward: Vector3) -> void:
 
 
 func _win() -> void:
-	_place(fight.centre + Vector3(4, 0, -30), Vector3.BACK, 0.0)
+	_place(fight.centre + Vector3(4, 0, 30), Vector3.FORWARD, 0.0)
 	hands.hold = {}
 	for i in 30:
 		if not is_instance_valid(warden) or warden.is_dead():
