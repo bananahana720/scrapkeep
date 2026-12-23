@@ -23,7 +23,7 @@ import far_spire as spire
 OUT = Path(__file__).resolve().parent.parent / "assets" / "models" / "world_three"
 BOX = np.array([4.0, 20.0, 7.5])
 STEP = 0.2
-FACES = 3000     # before the long edges are split
+FACES = 3700     # before the long edges are split
 LONG = 1.7       # no edge is longer: the fight moves the points, and what lies between them stays straight
 SIDES = {"left": (1.0, 21), "right": (-1.0, 34)}     # where the torn side looks, and the dice
 
@@ -32,11 +32,11 @@ def blocks(rng):
     """Rows of normal and distance as in far_spire, with x counted towards the torn side."""
     out = []
     #        x from, to     cuts in z                   how far the torn side stands back
-    for u0, u1, cuts in ((-4.0, 0.2, (-7.5, -3.6, 1.4, 7.5)), (-0.2, 4.0, (-7.5, -2.2, 3.0, 7.5))):
+    for u0, u1, cuts in ((-4.0, 0.2, (-7.5, -3.6, 1.4, 7.5)), (-0.2, 4.0, (-7.5, -3.9, -0.5, 3.6, 7.5))):
         for z0, z1 in zip(cuts, cuts[1:]):
             low = -20.0 - rng.uniform(0, 5)
             while low < 19:
-                high = low + rng.choice([rng.uniform(5, 9), rng.uniform(11, 20)])
+                high = low + (rng.choice([rng.uniform(5, 9), rng.uniform(11, 20)]) if u1 < 1 else rng.choice([rng.uniform(2.5, 5), rng.uniform(5, 11)]))
                 high = 20.5 if high > 15 else high
                 middle = np.array([(u0 + u1) / 2, (low + high) / 2, (z0 + z1) / 2])
                 rows = []
@@ -47,7 +47,11 @@ def blocks(rng):
                     n = spire.unit(*(n + rng.normal(0, 0.012 if outer else 0.03, 3) * (0.0 if axis == 2 and z0 < -7 and sign < 0 else 1.0)))
                     back = 0.0
                     if outer and axis == 0:
-                        back = rng.uniform(0.0, 0.1 if z0 < -7 else 0.3) if u1 > 1 else rng.uniform(0.0, 0.7)
+                        back = rng.uniform(0.0, 0.7)
+                        if u1 > 1:
+                            # It broke here: every block split along a plane of its own. All of it stays inside the box.
+                            n = spire.unit(1, rng.normal(0, 0.07), rng.normal(0, 0.08))
+                            back = rng.uniform(0.0, 0.3) + 0.3 * (abs(n[1]) * (high - low) + abs(n[2]) * (z1 - z0))
                     elif outer and z1 > 7:
                         back = rng.uniform(0.0, 0.9)
                     foot = middle.copy()
@@ -84,9 +88,9 @@ def carve(side, rng, seed):
     # What the collision fills is stone to within a hand's breadth or two, also between the blocks.
     field = np.maximum(field, np.minimum.reduce(np.broadcast_arrays(3.4 - u, u + 2.9, z + 7.5, 6.3 - z, 18.9 - h, h + 19.8)))
     field += 0.16 * (n(1, 2.2, 3.0) - 0.5)
-    # The flat face: whole up to the torn side, chipped along the outer edge and at both ends.
+    # The flat face: whole up to the torn side, where it meets the other half, chipped along the outer edge and at both ends.
     chip = np.clip(1.5 * n(2, 1.4, 2.4) - 0.35, 0, 0.6) + 0.2 * n(3, 1.0, 0.9)
-    road = np.minimum.reduce(np.broadcast_arrays(4.0 - 0.6 * (z + 7.5) - u, u + 4.0 - chip, 1.3 - (z + 7.5), 20.0 - 0.3 * chip - h, h + 20.0 - 0.3 * chip))
+    road = np.minimum.reduce(np.broadcast_arrays(4.8 - 1.4 * (z + 7.5) - u, u + 4.0 - chip, 1.3 - (z + 7.5), 20.0 - 0.3 * chip - h, h + 20.0 - 0.3 * chip))
     field = np.maximum(field, road)
     # One crack runs up the torn side, the bolt went through here.
     far, near = (np.cumsum(np.append(-24.0, rng.uniform(*gap, 40))) for gap in ((4, 12), (1.0, 2.8)))
@@ -168,7 +172,8 @@ def ages(pos, tri, axes, tone):
 def look(pos, nor, axes, side, field, fresh):
     """What the shader reads: red how fresh the break, blue how deep in a hollow."""
     torn = np.clip((nor[:, 0] * side - 0.5) / 0.3, 0, 1) * np.clip((pos[:, 0] * side - 2.6) / 0.5, 0, 1)
-    fresh = np.maximum(fresh, torn * 0.8)
+    # The torn side is pale, but no two blocks of it alike.
+    fresh = np.maximum(fresh, torn * np.clip(0.42 + 1.4 * fresh, 0, 0.95))
     # The face a ball rolls on is worn, neither fresh nor old.
     worn = np.clip((-nor[:, 2] - 0.8) / 0.15, 0, 1) * (pos[:, 2] < -7.3)
     # So is its rim: a pale one would lie in the middle of the road like a painted line.
@@ -251,6 +256,8 @@ def make(out):
         # The grid rounds the edge of the flat face off, and the ball would feel it.
         flat = pos[:, 2] < -7.15
         pos[flat, 2] = -7.5
+        # Along this edge the halves touch while the stone is whole: no light may come through.
+        pos[(pos[:, 0] * side > 3.7) & (pos[:, 2] < -7.0), 0] = 4.0 * side
         pos, tri = split(pos, tri.astype(np.int64))
         a, b, c = (pos[tri[:, k]] for k in range(3))
         tri = tri[np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-4]

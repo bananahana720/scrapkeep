@@ -4,6 +4,9 @@ render_mode cull_disabled;
 #include "res://assets/park/crown_granite.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
+// Where the ground reached while the stone still stood, from the middle of the half.
+const float GROUND = -19.0;
+
 varying vec3 at;
 varying vec3 rest;
 varying vec3 face;
@@ -27,7 +30,11 @@ void fragment() {
 	vec3 dx = dFdx(rest);
 	vec3 dy = dFdy(rest);
 	float pixel = max(length(dx), length(dy));
-	WorldScan s = crown_granite(rest, world_facet(rest, n), mark, dx, dy, pixel);
+	vec3 facet = world_facet(rest, n);
+	// Both long sides would show the same stain at the same spot.
+	vec3 seat = rest + (facet.x < -0.7 ? vec3(0.0, 13.0, 6.0) : vec3(0.0));
+	WorldScan s = crown_granite(seat, facet, mark, dx, dy, pixel);
+	s = crown_foot(s, rest, n, facet, mark.b, rest.y - GROUND, 0.0, dx, dy);
 	Surface rock = world_finish(s, at, n, pixel, 0.0);
 	float hollow = smoothstep(0.35, 1.0, mark.b);
 	ALBEDO = rock.albedo * (1.0 - 0.16 * hollow);

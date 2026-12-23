@@ -39,26 +39,8 @@ void fragment() {
 	float pixel = max(length(dx), length(dy));
 	WorldScan s = crown_granite(rest, facet, mark, dx, dy, pixel);
 
-	// Moss and dirt climb the lowest blocks in tongues of their own height, the low places of the stone first.
 	float up = rest.y - BOWL * dot(rest.xz, rest.xz);
-	if (up < 2.4) {
-		bool flat_top = facet.y > 0.7;
-		bool sideways = abs(n.x) > abs(n.z);
-		vec2 on = flat_top ? rest.xz : (sideways ? rest.zy : rest.xy);
-		vec2 on_dx = flat_top ? dx.xz : (sideways ? dx.zy : dx.xy);
-		vec2 on_dy = flat_top ? dy.xz : (sideways ? dy.zy : dy.xy);
-		float wave = world_patch(rest.xz / 2.3 + 3.0);
-		float grit = world_patch(on * 2.6 + 5.0);
-		float reach = mix(0.25 + 1.6 * smoothstep(0.35, 0.80, wave), 0.12, plate);
-		float level = up / reach + 1.1 * (s.ah.a - 0.5) + 0.9 * (grit - 0.5) - 0.35 * mark.b;
-		float dirt = 1.0 - smoothstep(0.35, 1.45, level);
-		s.ah.rgb *= mix(vec3(1.0), vec3(0.60, 0.51, 0.39), 0.85 * dirt);
-		float moss = (1.0 - smoothstep(0.20, 0.75, level)) * smoothstep(0.30, 0.62, 0.6 * grit + 0.4 * wave + 0.12 * facet.y);
-		moss *= mix(1.0, 0.7 * smoothstep(0.55, 0.75, wave), plate);
-		WorldScan grass = world_cut(HIGH_TURF, on / 2.51, on_dx / 2.51, on_dy / 2.51, sideways && !flat_top ? WORLD_Z : WORLD_X, flat_top ? WORLD_Z : WORLD_Y, wave);
-		grass.ah.rgb = mix(vec3(0.200, 0.165, 0.070), vec3(0.110, 0.126, 0.040), wave) * high_tone(grass.ah.rgb, vec3(0.144, 0.108, 0.042), 0.55);
-		s = world_blend(s, grass, 0.9 * moss);
-	}
+	s = crown_foot(s, rest, n, facet, mark.b, up, plate, dx, dy);
 	Surface rock = world_finish(s, at, n, pixel, 0.0);
 	float hollow = smoothstep(0.35, 1.0, mark.b);
 	ALBEDO = rock.albedo * (1.0 - 0.16 * hollow);
