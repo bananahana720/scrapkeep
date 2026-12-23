@@ -5,6 +5,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Flood := preload("res://src/presentation/flume_flood.gd")
 const Driver := preload("res://src/combat/warden_flume.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
+const Wreck := preload("res://src/combat/flume_wreck.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -196,7 +197,7 @@ func _tower() -> void:
 	_mount(_lid, BELL)
 	# Dark and spent under the bell. It shows only once the bell has flown off: a camera close to the bell hides it, and a
 	# player on the line has to see past the pump then, not another wall.
-	_spent = _mount(_rig, CORE, Vector3.UP * 2.4)
+	_spent = _mount(_rig, CORE, Vector3.UP * 1.73)
 	(_spent.find_child("CoreGlass", true, false) as MeshInstance3D).material_override = _iron
 	_spent.hide()
 	for i in Booms.COUNT:
@@ -597,7 +598,7 @@ func _tear_off(index: int) -> void:
 	fall.tween_callback(boom.hide)
 
 
-func break_span(phase: int, root: Node3D, live := 0) -> void:
+func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> void:
 	_tear_off(live)
 	if phase == 2:
 		var snap := _pipe.create_tween()
@@ -634,10 +635,46 @@ func break_span(phase: int, root: Node3D, live := 0) -> void:
 	_flood.hide()
 	if _mark != null:
 		_mark.hide()
+	if wreck == null:
+		return
+	_topple(wreck)
 	var blow := _lid.create_tween()
-	blow.tween_property(_lid, "position", Vector3(0, 30, 0), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	blow.tween_property(_lid, "position", Vector3(-10, 5.2, 15), 0.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	blow.parallel().tween_property(_lid, "rotation", Vector3(0, 0, PI * 0.5), 0.78)
+	var rests := _drawn(wreck.lid()).origin
+	blow.tween_property(_lid, "position", rests * 0.3 + Vector3.UP * 22.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	blow.tween_property(_lid, "position", rests, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	blow.parallel().tween_property(_lid, "rotation", Vector3(0, 0, PI * 0.5), 0.65)
+	blow.tween_callback(func() -> void:
+		_play("destructible_timber", _lid.global_position, 0.6, 8.0)
+		FxLibrary.burst(self, "slam_dust", _lid.global_position + Vector3.DOWN * 5.0, 16, Palette.SLATE))
+
+
+# The tower tips over beside the ball, ever faster, and rocks once where it lies.
+func _topple(wreck: Wreck) -> void:
+	var foot := Node3D.new()
+	foot.name = "Fallen"
+	_rig.add_child(foot)
+	foot.transform = _drawn(wreck.tower(0.0))
+	for part in _rig.get_children():
+		if part not in [foot, _lid, _frame, _arm, _spent, _steam]:
+			part.reparent(foot)
+	var tip := func(share: float) -> void: foot.transform = _drawn(wreck.tower(share))
+	var fall := foot.create_tween()
+	fall.tween_method(tip, 0.0, 1.0, wreck.fall_time)
+	fall.tween_callback(_crash.bind(wreck.tower(1.0)))
+	fall.tween_method(tip, 1.0, 0.97, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	fall.tween_method(tip, 0.97, 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+# A place in metres round the pump's middle, for the models drawn SIZE times as large.
+func _drawn(at: Transform3D) -> Transform3D:
+	return Transform3D(at.basis, at.origin / SIZE)
+
+
+func _crash(lies: Transform3D) -> void:
+	_play("destructible_timber", global_position + lies * Vector3(0, 20, 0), 0.45, 10.0)
+	_play("warden_gate_clunk", global_position + lies * Vector3(0, 28, 0), 0.4, 10.0)
+	for i in 4:
+		FxLibrary.burst(self, "slam_dust", global_position + lies * Vector3(0, 6.0 + i * 8.0, 0), 16, Palette.SANDSTONE)
 
 
 func _on_flow_changed(state: String) -> void:

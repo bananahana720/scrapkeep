@@ -3,6 +3,7 @@ extends RefCounted
 const Swing := preload("res://src/combat/flume_swing.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
 const Gate := preload("res://src/combat/flume_gate.gd")
+const Wreck := preload("res://src/combat/flume_wreck.gd")
 # The models are drawn at two thirds of the size they stand in the drum.
 const SIZE := 1.5
 const REST_REACH := 9.2
@@ -523,13 +524,15 @@ func on_chunk_lost(w, left: int) -> void:
 		var tick: SceneTreeTimer = w.get_tree().create_timer(0.12, false, true)
 		tick.timeout.connect(_exit_speed.bind(w.fleet.ctx.player), CONNECT_ONE_SHOT)
 	_cue(w, "win" if left == 0 else "chunk")
+	var wreck: Wreck = null
 	if left == 0:
 		_skirt.queue_free()
+		wreck = _wreck(w)
 	_turning = false
 	var activities = w.fleet.ctx.root.world.activities
 	activities.drop_next_span()
 	if _view != null:
-		_view.break_span(swing.phase, w.world_root, booms.live)
+		_view.break_span(swing.phase, w.world_root, booms.live, wreck)
 	if left == 0 and gate != null:
 		gate.tear()
 		if _view != null:
@@ -540,6 +543,19 @@ func on_chunk_lost(w, left: int) -> void:
 		swing.advance()
 		_offer(w, false)
 		pressure.change(activities.pump_loop(pressure.origin) if swing.phase == 3 else null)
+
+
+# The pump comes down and stays while the player rides out, solid where it lies.
+func _wreck(w) -> Wreck:
+	var pilot = w.fleet.ctx.player
+	var wreck := Wreck.new()
+	wreck.name = "FlumeWreck"
+	w.world_root.add_child(wreck)
+	wreck.global_position = pressure.origin
+	wreck.plan(pilot.shown_position() - pressure.origin, pilot.planar_velocity(), func(at: Vector3) -> float:
+		return w.terrain.height(pressure.origin.x + at.x, pressure.origin.z + at.z) - pressure.origin.y)
+	wreck.stand(pilot, w.fleet.events())
+	return wreck
 
 
 static func _exit_speed(pilot) -> void:
