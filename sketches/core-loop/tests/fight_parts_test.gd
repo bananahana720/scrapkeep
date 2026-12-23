@@ -16,6 +16,7 @@ const LONGEST_S := 0.21
 var _t := T.new("fight_parts_test")
 var _game
 var _audio
+var _target: Node3D
 var _done := false
 
 
@@ -40,6 +41,7 @@ func _process(_delta: float) -> bool:
 	_warning_first()
 	_stand_ins()
 	_one_slam()
+	_hard_blows()
 	_game.free()
 	quit(_t.verdict())
 	return true
@@ -116,8 +118,25 @@ func _stand_ins() -> void:
 		var row: Dictionary = MixRows.FIGHT_PARTS[key]
 		var kind := String(key).get_slice("/", 0) if "/" in key else "world_fact"
 		var sound := String(key).get_slice("/", 1) if "/" in key else String(key)
-		var want: Array = [] if row.get("silent", false) else [row.get("as", sound)]
+		var want: Array = [] if row.get("silent", false) or row.get("hard", false) else [row.get("as", sound)]
 		_t.eq("%s in a fight" % key, _heard(kind, sound), want)
+
+
+func _body_of(kind: String, force: float) -> Array:
+	_audio.clock += 10.0
+	_audio.cue_log.clear()
+	_game.ctx.events.enemy_struck.emit(_target, kind, force)
+	return _heard("enemy_struck", "womp", 0.02)
+
+
+func _hard_blows() -> void:
+	_target = Node3D.new()
+	root.add_child(_target)
+	_t.eq("a hard ram has its deep body", _body_of("ram", MixRows.HARD_BLOW_FORCE), ["womp"])
+	_t.eq("an ordinary one has not", _body_of("ram", MixRows.HARD_BLOW_FORCE - 1.0), [])
+	_t.eq("nor has a hard shot", _body_of("turret", MixRows.HARD_BLOW_FORCE + 10.0), [])
+	_t.eq("the deep sound of anything else is left alone", _heard("slammed", "womp"), ["womp"])
+	_target.free()
 
 
 func _one_slam() -> void:

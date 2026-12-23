@@ -129,6 +129,7 @@ const CROWD_FLOOR_DB := -9.0
 # The lane sets how loud a small sound is (LANES), a row says what plays and how often. A row is a sound, or "kind/sound" for that sound from one event kind only. Outside a fight none applies.
 #   silent  the picture or another sound already says it
 #   as      the thinner sound that stands in for it
+#   hard    only with a blow of the ball of at least HARD_BLOW_FORCE
 #   share   it shares one place in every half beat with all others that share, and leaves the start of a warning free
 const FIGHT_STATES := ["combat", "miniboss", "boss_1", "boss_2", "boss_3", "boss_4"]
 const FIGHT_PARTS := {
@@ -153,11 +154,16 @@ const FIGHT_PARTS := {
 	"fleet_motif": {"silent": true},
 	"kill_pop": {"as": "kill_crack"},
 	"destructible_timber": {"as": "timber_crack"},
+	"enemy_struck/womp": {"hard": true},
 	"enemy_struck/grown_crack": {"silent": true},
 	"enemy_struck/grown_tail": {"silent": true},
 	"enemy_struck/grown_rattle": {"silent": true},
 }
 const LIGHT_HIT := "hit_tick"
+# The blow that opens a hole in the music's lows is the blow that fills it.
+const HARD_BLOW_FORCE := 24.0
+# The body of a blow plays with the frame's other hits, a moment after the blow is told.
+const HARD_BLOW_S := 0.1
 
 # Several attacks at once (warning_queue.gd). `full` voices are heard in full, the rest `back_db` lower. Warnings of one
 # kind that start within `together_s` are one voice when they come from one side of the ball (`same_side_deg` apart at most). A name speaks for a mark this near to it (`same_place_m`). What comes first

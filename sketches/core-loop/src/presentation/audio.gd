@@ -1031,6 +1031,7 @@ var _live_sfx := 0
 var _live_ranks: Array[int] = [0, 0, 0]
 var _small_at := -100.0
 var _warned_at := -100.0
+var _hard_blow_at := -100.0
 var _live_frame := -1
 
 
@@ -3402,6 +3403,8 @@ func _in_fight() -> bool:
 func _has_place(part: Dictionary) -> bool:
 	if part.get("silent", false):
 		return false
+	if part.get("hard", false):
+		return clock - _hard_blow_at <= MixRows.HARD_BLOW_S
 	if not part.get("share", false):
 		return true
 	if clock - _warned_at < MixRows.WARNING_FREE_S or clock - _small_at < float(grid_unit(2)) / Harmony.RATE:
@@ -6127,6 +6130,8 @@ func _is_futile(enemy: Node3D) -> bool:
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if _is_futile(enemy):
 		return
+	if kind in ["stomp", "ram", "slam"] and force >= MixRows.HARD_BLOW_FORCE:
+		_hard_blow_at = clock
 	_answer_armour(enemy)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
