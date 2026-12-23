@@ -5,6 +5,7 @@ const HeatWorks := preload("res://src/world/heat_works.gd")
 const BallLamp := preload("res://src/presentation/ball_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const GREY := Color(0.42, 0.42, 0.44)
 const FIRE := Color(1.0, 0.52, 0.16)
@@ -169,6 +170,9 @@ func _view(r: Dictionary) -> Node3D:
 	elif r.kind != "draught" and view.mesh == null:
 		view.mesh = mesh
 	view.material_override = paint(color, glow)
+	if r.kind == "gate":
+		# A ball that hugs it has the lens behind it.
+		view.material_override = ClearViewProps.material(view.material_override)
 	view.top_level = true
 	_on.add_child(view)
 	view.global_transform = r.frame.translated_local(Vector3.UP * up)
@@ -211,7 +215,7 @@ static func _burn_on(view: Node3D, r: Dictionary) -> void:
 func _door_frame(r: Dictionary, view: Node3D) -> void:
 	var size: Vector3 = r.size
 	var half := size * 0.5
-	var brick := FiredClay.surface(CLAY)
+	var brick := ClearViewProps.material(FiredClay.surface(CLAY))
 	var hot := paint(FIRE, 1.4)
 	var face := -half.z - 0.03
 	for part: Array in [
