@@ -103,11 +103,11 @@ export const fits = (spentMin, longestMin, budgetMin) =>
 const isPark = (place) => Object.keys(PARKS).includes(place.toLowerCase());
 const title = (word) => word[0].toUpperCase() + word.slice(1);
 
-export function partTable(rows, weaving, { park = "dam", boss = 0 }) {
-  if (!boss) return placeTable(rows, title(park), weaving);
+export function partTable(rows, { park = "dam", boss = 0 }) {
+  if (!boss) return placeTable(rows, title(park));
   const places = [...new Set(rows.flat().map((r) => r.place))].filter((p) => p && !isPark(p));
   if (!places.length) return `boss ${boss}: no run has reached the fight`;
-  return places.map((place) => placeTable(rows, place, weaving)).join("\n\n");
+  return places.map((place) => placeTable(rows, place)).join("\n\n");
 }
 
 export const ballNote = ({ park = "dam", fresh = false, boss = 0 }) =>
@@ -127,11 +127,7 @@ function tables(results, part) {
   const done = RUNS.filter((run) => existsSync(path.join(results, runName(run), "arc.ndjson")));
   if (!done.length) return;
   const rows = done.map((run) => load(path.join(results, runName(run))));
-  const one = `${heading(part)}\n${partTable(
-    rows,
-    done.map((run) => run[2]),
-    part,
-  )}`;
+  const one = `${heading(part)}\n${partTable(rows, part)}`;
   const name = part.boss ? `boss-${part.boss}` : (part.park ?? "dam");
   writeFileSync(path.join(results, `${name}.txt`), `${one}\n`);
   writeFileSync(path.join(results, "table.txt"), `${heading(part)}\n${page(rows)}\n`);

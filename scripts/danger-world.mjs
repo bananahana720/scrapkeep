@@ -7,12 +7,14 @@ import { load, lows, ending, placeTable } from "./danger-table.mjs";
 import { PARKS, runArgs, verdict, whereArgs } from "./danger-runs.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const usage = `Usage: node scripts/danger-world.mjs <folder> --world=<1|2|3> [--lanes=4] [--minutes=38] [--dry]
-Both parks of one world and its boss fight, several bot runs side by side, with the ball carrying what
-sketches/core-loop/tools/carry_rows.json says for that point. World 1 adds one Dam run with a new ball and
-the recording check. No run lasts past --minutes. <folder>/results/world-<n>.txt is rewritten after every
-run. --dry prints the plan and starts nothing. Exit 1 and RED when the ball did not carry its row, when no
-attack is named or no health lost is recorded, or when the recording check fails.`;
+const usage = `Usage: node scripts/danger-world.mjs <folder> --world=<1|2|3> --part=<park|boss> [--lanes=4] [--minutes=45] [--dry]
+       [--game=<flag the game reads> ...]
+One part of a world: one of its two parks, or its boss fight. Three bots each play it twice with the same
+seed, once straight and once weaving, the ball carrying what sketches/core-loop/tools/carry_rows.json says.
+The Dam part adds one run with a new ball and the recording check. No run lasts past --minutes.
+<folder>/results/world-<n>-<part>.txt is rewritten after every run. --dry prints the plan and starts nothing.
+Exit 1 and RED when the ball did not carry its row, when no attack is named or no health lost is recorded,
+when no blow says whether its mark was seen, or when the recording check fails.`;
 
 export const TARGETS = {
   Dam: 65,
@@ -27,15 +29,16 @@ export const TARGETS = {
 };
 
 export const EQUIPPED = [
-  { policy: "completionist", seed: 1, weave: false, pilot: "runner_gunner" },
-  { policy: "camper", seed: 2, weave: true, pilot: "demolitions_caster" },
-  { policy: "skipper", seed: 3, weave: false, pilot: "tarn" },
+  { policy: "completionist", seed: 1, pilot: "runner_gunner" },
+  { policy: "camper", seed: 2, pilot: "demolitions_caster" },
+  { policy: "skipper", seed: 3, pilot: "tarn" },
 ];
 
 const ARENA_M = 40;
 const COUNTED = ["reached its goal", "won", "health at zero"];
 const MARGIN = 15;
 const LEAST_MIN = 4;
+const DAM_STAGE_S = 480;
 const title = (word) => word[0].toUpperCase() + word.slice(1);
 const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -43,16 +46,20 @@ const median = (values) => {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 
-export function plan(world) {
+export function plan(world, wanted) {
   const parks = Object.keys(PARKS).filter((park) => Math.ceil(PARKS[park] / 2) === world);
-  if (!parks.length) throw new Error(usage);
-  const one = (name, place, how, part, carry) => ({ name, place, ...how, part, carry });
-  const equipped = EQUIPPED.flatMap((how, i) =>
-    parks.map((park) => one(`${park}-${i + 1}`, title(park), how, { park, fresh: true }, true)),
+  if (!parks.length || ![...parks, "boss"].includes(wanted)) throw new Error(usage);
+  const where = wanted === "boss" ? { boss: world } : { park: wanted, fresh: true };
+  const place = wanted === "boss" ? "boss" : title(wanted);
+  const name = wanted === "boss" ? `boss-${world}` : wanted;
+  const one = (id, how, part, carry) => ({ name: id, place, ...how, part, carry });
+  const pairs = EQUIPPED.flatMap((how, i) =>
+    [false, true].map((weave) =>
+      one(`${name}-${i + 1}${weave ? "-w" : ""}`, { ...how, weave }, where, true),
+    ),
   );
-  const boss = one(`boss-${world}`, "boss", EQUIPPED[0], { boss: world }, true);
-  const bare = world === 1 ? [one("dam-bare", "Dam", EQUIPPED[0], { park: "dam" }, false)] : [];
-  return [...bare, ...equipped, boss];
+  const bare = { ...EQUIPPED[0], weave: false };
+  return wanted === "dam" ? [one("dam-bare", bare, { park: "dam" }, false), ...pairs] : pairs;
 }
 
 export function gameArgs(folder, job, minutes) {
@@ -60,6 +67,7 @@ export function gameArgs(folder, job, minutes) {
     ...runArgs(folder, [job.policy, job.seed, job.weave], whereArgs(job.part)),
     `--self-play-pilot=${job.pilot}`,
     ...(job.carry ? ["--self-play-carry"] : []),
+    ...(job.part.park === "dam" ? [`--self-play-stage-limit=${DAM_STAGE_S}`] : []),
     `--minutes=${minutes}`,
   ];
 }
@@ -103,20 +111,24 @@ export function carried(rows) {
   };
 }
 
-export function report(world, done, commit) {
-  const lines = [`${commit}, world ${world}, ball carries tools/carry_rows.json`];
+const pairKey = (job) => `${job.policy}-${job.seed}`;
+
+export function report(world, wanted, done, commit) {
+  const lines = [`${commit}, world ${world}, ${wanted}, ball carries tools/carry_rows.json`];
+  const tables = [];
   const wrong = [];
   const places = [...new Set(done.map((d) => d.job.place))];
-  for (const wanted of places) {
-    const group = done.filter((d) => d.job.place === wanted);
+  for (const at of places) {
+    const group = done.filter((d) => d.job.place === at);
     const place =
-      wanted !== "boss"
-        ? wanted
+      at !== "boss"
+        ? at
         : (group[0].rows.findLast((r) => r.row === "s" && !PARKS[r.place?.toLowerCase()])?.place ??
           "boss");
     const lowest = [];
     let deaths = 0;
     const detail = [];
+    const finished = [];
     for (const { job, rows } of group) {
       const here = lows(rows)[place];
       const how = ending(rows).how;
@@ -133,10 +145,12 @@ export function report(world, done, commit) {
       }
       const counted = job.carry && COUNTED.includes(how);
       if (counted) {
+        finished.push(job);
         lowest.push(Math.round(here.low * 100));
         deaths += here.deaths ? 1 : 0;
       }
-      const left = job.carry && !counted ? ", not counted: unfinished" : "";
+      const why = how === "stuck" ? "apart" : "unfinished";
+      const left = job.carry && !counted ? `, not counted: ${why}` : "";
       detail.push(`  ${job.name} (${who}): lowest ${Math.round(here.low * 100)} %; ${how}${left}`);
       const fight = wardenFight(rows, place);
       if (fight) {
@@ -158,19 +172,26 @@ export function report(world, done, commit) {
       `${place}: ${target ? judge(lowest, deaths, target) : "no target"} (target ${target ?? "-"} %; ${spread})`,
       ...detail,
     );
-  }
-  for (const wanted of places.filter((p) => p !== "boss")) {
-    const equipped = done.filter((d) => d.job.place === wanted && d.job.carry);
+    const whole = new Set(
+      finished
+        .filter((job) => finished.some((o) => o.weave !== job.weave && pairKey(o) === pairKey(job)))
+        .map(pairKey),
+    );
+    const equipped = group.filter((d) => d.job.carry && ending(d.rows).how !== "stuck");
     if (equipped.length)
-      lines.push(
+      tables.push(
         "",
         placeTable(
           equipped.map((d) => d.rows),
-          wanted,
-          equipped.map((d) => d.job.weave),
+          place,
+          equipped.map((d) => (whole.has(pairKey(d.job)) ? d.job.weave : null)),
         ),
       );
   }
+  lines.push(...tables);
+  const marked = done.flatMap((d) => d.rows).filter((r) => r.row === "hit" && r.in_mark);
+  if (marked.length && !marked.some((r) => r.seen !== undefined))
+    wrong.push("no blow says whether its mark was seen");
   const silent = done.length ? verdict(done.map((d) => d.rows)) : "nothing was played";
   if (silent) wrong.push(silent);
   return { text: lines.join("\n"), wrong };
@@ -209,27 +230,30 @@ async function main(argv) {
     Number(flags.find((f) => f.startsWith(`--${name}=`))?.slice(name.length + 3) ?? standard);
   const world = value("world", 0);
   const lanes = value("lanes", 4);
-  const budget = value("minutes", 38);
+  const budget = value("minutes", 45);
+  const wanted = flags.find((f) => f.startsWith("--part="))?.slice(7);
   if (!(lanes >= 1 && budget > 0)) throw new Error(usage);
-  const jobs = plan(world);
+  const jobs = plan(world, wanted);
+  const extra = flags.filter((f) => f.startsWith("--game="));
   const out = path.resolve(folder);
   if (flags.includes("--dry")) {
-    for (const job of jobs) console.log(gameArgs(job.name, job, budget).join(" "));
+    for (const job of jobs) console.log([...gameArgs(job.name, job, budget), ...extra].join(" "));
     console.log(`${jobs.length} runs, ${lanes} at a time, ${budget} minutes`);
     return;
   }
   const results = path.join(out, "results");
   mkdirSync(results, { recursive: true });
-  const commit = spawnSync("git", ["rev-parse", "--short=10", "HEAD"], {
+  const head = spawnSync("git", ["rev-parse", "--short=10", "HEAD"], {
     cwd: root,
     encoding: "utf8",
   }).stdout.trim();
+  const commit = [head, ...extra.map((f) => f.slice("--game=".length))].join(" ");
   const left = () => budget - (Date.now() - started) / 60_000;
   const done = [];
   let check = "";
   const write = () => {
     const ordered = jobs.flatMap((job) => done.filter((d) => d.job === job));
-    const { text, wrong } = report(world, ordered, commit);
+    const { text, wrong } = report(world, wanted, ordered, commit);
     if (check.includes("FAIL")) wrong.push("the recording check failed");
     const unplayed = jobs.filter((job) => !done.some((d) => d.job === job)).map((j) => j.name);
     const tail = [
@@ -238,13 +262,16 @@ async function main(argv) {
       "",
       wrong.length ? `RED: ${[...new Set(wrong)].join("; ")}` : "GREEN",
     ];
-    writeFileSync(path.join(results, `world-${world}.txt`), `${[text, ...tail].join("\n")}\n`);
+    writeFileSync(
+      path.join(results, `world-${world}-${wanted}.txt`),
+      `${[text, ...tail].join("\n")}\n`,
+    );
     return wrong;
   };
   const run = async (job) => {
     const played = path.join(out, job.name);
     rmSync(played, { recursive: true, force: true });
-    const ran = await play("run-arc.mjs", gameArgs(played, job, Math.floor(left())));
+    const ran = await play("run-arc.mjs", [...gameArgs(played, job, Math.floor(left())), ...extra]);
     console.log(`${job.name}: ${ran.said.trim()}`);
     if (!existsSync(path.join(played, "arc.ndjson"))) return;
     const errors = keep(played, path.join(results, job.name));
@@ -262,13 +289,13 @@ async function main(argv) {
     console.log(check);
   };
   const queue = [...jobs.map((job) => () => run(job))];
-  if (world === 1) queue.splice(1, 0, recording);
+  if (wanted === "dam") queue.splice(1, 0, recording);
   const lane = async () => {
     while (queue.length && left() >= LEAST_MIN) await queue.shift()();
   };
   await Promise.all(Array.from({ length: lanes }, lane));
   const wrong = write();
-  console.log(readFileSync(path.join(results, `world-${world}.txt`), "utf8"));
+  console.log(readFileSync(path.join(results, `world-${world}-${wanted}.txt`), "utf8"));
   if (wrong.length) process.exitCode = 1;
 }
 

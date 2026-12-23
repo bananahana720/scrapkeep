@@ -46,7 +46,7 @@ signal curses_changed(total_stacks: int, curse_id: String)
 # For the run recorder (tools/arc_log.gd). Nothing in the game listens.
 signal healed(offered: float, gained: float, cause: String)
 signal armour_gained(health: float, cause: String)
-signal blow_spared(source: String, why: String)
+signal blow_spared(source: String, why: String, attack: String)
 
 var events
 var class_def: Resource
@@ -810,8 +810,8 @@ func big_hit(source: String, harder := 1.0) -> bool:
 
 
 # A blow that reached the ball and cost nothing, and why.
-func note_spared(source: String, why: String) -> void:
-	blow_spared.emit(source, why)
+func note_spared(source: String, why: String, attack := "") -> void:
+	blow_spared.emit(source, why, attack)
 
 
 # `blow` is what is known about where it came from, for what the player is shown.

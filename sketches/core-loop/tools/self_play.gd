@@ -68,6 +68,7 @@ var _c_at := -1.0
 var _offered := false
 var _plant_end := false
 var _plant_limit := 0.0
+var _stage_limit := 0.0
 var _watch_on := false
 var _watch
 var _arc_file := ""
@@ -144,6 +145,8 @@ func _ready() -> void:
 			_continue = arg.trim_prefix("--self-play-continue=") == "1"
 		elif arg.begins_with("--self-play-plant-death="):
 			_plant_death = float(arg.trim_prefix("--self-play-plant-death="))
+		elif arg.begins_with("--self-play-stage-limit="):
+			_stage_limit = float(arg.trim_prefix("--self-play-stage-limit="))
 		elif arg.begins_with("--self-play-plant-limit="):
 			_plant_limit = float(arg.trim_prefix("--self-play-plant-limit="))
 		elif arg.begins_with("--self-play-dwell="):
@@ -587,6 +590,8 @@ func _start() -> void:
 	if _weave:
 		_driver.source = WeavingInput.new()
 	_driver.tree_policy = "random"
+	if _stage_limit > 0.0:
+		_driver.stage_limit = _stage_limit
 	if _plant_limit > 0.0:
 		_driver.stage_limit = _plant_limit
 	if _plant_end:

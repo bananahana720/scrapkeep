@@ -9,6 +9,7 @@ const usage = `Usage: node scripts/run-arc.mjs <new folder> [--policy=skipper] [
 The self-play bot plays the default game without a window. <folder>/arc.ndjson gets one row a second (health, armour, speed, machines near, words on screen) and one for each blow, marked attack and healing; scripts/danger-table.mjs sums them. <folder>/play.log gets the bot's own words.`;
 
 const OWN = /^--(policy|seed|save|minutes|table)=./;
+const GAME = "--game=";
 
 export function plan(argv) {
   const [folder, ...rest] = argv;
@@ -18,7 +19,7 @@ export function plan(argv) {
       .filter((a) => OWN.test(a))
       .map((a) => [a.slice(2, a.indexOf("=")), a.slice(a.indexOf("=") + 1)]),
   );
-  const passed = rest.filter((a) => !OWN.test(a) && a !== "--no-arc");
+  const passed = rest.filter((a) => !OWN.test(a) && !a.startsWith(GAME) && a !== "--no-arc");
   const unknown = passed.filter((a) => !a.startsWith("--self-play-"));
   if (unknown.length) throw new Error(`Unknown argument ${unknown[0]}`);
   const minutes = Number(own.minutes ?? 90);
@@ -34,6 +35,7 @@ export function plan(argv) {
     ...(own.save ? ["--self-play-continue=1"] : []),
     ...(passed.some((a) => a.startsWith("--self-play-until=")) ? [] : ["--self-play-until=win"]),
     ...passed,
+    ...rest.filter((a) => a.startsWith(GAME)).map((a) => a.slice(GAME.length)),
   ];
   return { out, save: own.save, minutes, game };
 }

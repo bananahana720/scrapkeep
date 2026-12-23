@@ -15,6 +15,7 @@ const EnemyBase := preload("res://src/combat/enemy.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Shape := preload("res://tools/mark_shape.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 
 # A blow this long after a mark struck can still be that mark's.
 const BLOW_AFTER_S := 0.25
@@ -256,6 +257,7 @@ func _step_mark(mark: Dictionary) -> void:
 			if not _marks.has(mark):
 				return
 		mark["shape"] = mark.node.descriptor()
+	_watch_mark(mark)
 	var ball: Vector3 = _game.player.ball_position()
 	if not mark.has("struck"):
 		if mark.has("shape") and Shape.edge(mark.shape, ball) <= 0.0:
@@ -269,6 +271,34 @@ func _step_mark(mark: Dictionary) -> void:
 		_meet(mark)
 	if _now - mark.struck > (LINGER_S if live else BLOW_AFTER_S):
 		_finish(mark)
+
+
+# How long this mark has been in the picture so far: in the camera's view with nothing solid before it.
+func _watch_mark(mark: Dictionary) -> void:
+	var since: float = _now - float(mark.get("looked", mark.born))
+	mark["looked"] = _now
+	mark["seen"] = float(mark.get("seen", 0.0)) + (since if mark.has("shape") and _in_picture(mark.shape) else 0.0)
+
+
+func _in_picture(shape: Dictionary) -> bool:
+	var view: Camera3D = _game.get_viewport().get_camera_3d()
+	if view == null:
+		return false
+	var centre: Vector3 = shape["centre"]
+	var points := [Shape.middle(shape)]
+	if String(shape["form"]) == "lane":
+		points.append_array([centre, centre + (shape["dir"] as Vector3) * float(shape["length"])])
+	else:
+		var reach := float(shape["r_out"])
+		points.append_array([centre + Vector3.RIGHT * reach, centre + Vector3.LEFT * reach, centre + Vector3.FORWARD * reach,
+			centre + Vector3.BACK * reach])
+	var space := view.get_world_3d().direct_space_state
+	for point: Vector3 in points:
+		var at := point + Vector3.UP * 0.5
+		if view.is_position_in_frustum(at) and space.intersect_ray(PhysicsRayQueryParameters3D.create(view.global_position, at,
+				ChaseCamera.WORLD_BIT | ChaseCamera.CAMERA_BODY_BIT)).is_empty():
+			return true
+	return false
 
 
 func _strike(mark: Dictionary) -> void:
@@ -380,9 +410,7 @@ func _on_blow(blow: Dictionary) -> void:
 	var source := String(blow.source)
 	var named := _blow_name(source)
 	var mark := _striker(source, named)
-	var id: String = mark.get("id", named)
-	if id == "":
-		id = source if String(blow.get("attack", "")) == "" else "%s %s" % [source, blow.attack]
+	var id := _blow_id(source, String(blow.get("attack", "")), named, mark)
 	if not mark.is_empty():
 		mark["landed"] = true
 	var from: Vector3 = blow.get("from", Vector3.INF)
@@ -395,14 +423,28 @@ func _on_blow(blow: Dictionary) -> void:
 		"big": blow.get("marked", false), "in_mark": not mark.is_empty()}
 	if from != Vector3.INF:
 		row["dist"] = snappedf(Vector2(ball.x - from.x, ball.z - from.z).length(), 0.1)
+	if mark.has("t0"):
+		row["seen"] = snappedf(mark.get("seen", 0.0), 0.01)
+		row["warned"] = snappedf(_now - float(mark.t0), 0.01)
 	_row("hit", row)
 
 
-func _on_spared(source: String, why: String) -> void:
-	var mark := _striker(source, _blow_name(source))
+func _blow_id(source: String, attack: String, named: String, mark: Dictionary) -> String:
+	var id: String = mark.get("id", named)
+	if id == "":
+		return source if attack == "" else "%s %s" % [source, attack]
+	return id
+
+
+# A blow that found the ball and cost nothing. One that slid off at speed is not a miss.
+func _on_spared(source: String, why: String, attack: String) -> void:
+	var named := _blow_name(source)
+	var mark := _striker(source, named)
+	var id := _blow_id(source, attack, named, mark)
 	if not mark.is_empty() and not mark.has("landed"):
-		mark["spared"] = why
-	_row("spared", {"by": source, "why": why, "attack": _name(mark.get("id", source))})
+		mark["spared"] = "glanced" if why == "speed" else why
+	_row("spared", {"by": source, "why": why, "attack": _name(id), "id": id, "boss": _is_boss(id, source),
+		"speed": snappedf(_game.player.planar_velocity().length(), 0.1)})
 
 
 func _on_healed(offered: float, gained: float, cause: String) -> void:

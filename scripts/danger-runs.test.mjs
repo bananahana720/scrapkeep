@@ -34,7 +34,7 @@ test("a boss part tables the fight, not the park the ball passed through", () =>
     { t: 1, row: "s", place: "Foreman", hp: 100, max: 100 },
     { t: 2, row: "hit", place: "Foreman", attack: "slam", lost: 30, armoured: 0, hp: 70, max: 100 },
   ];
-  const said = partTable([run], [false], { boss: 1 });
+  const said = partTable([run], { boss: 1 });
   assert.match(said, /^Foreman: rests on 1 runs/);
   assert.match(said, /slam/);
   assert.doesNotMatch(said, /Flume/);

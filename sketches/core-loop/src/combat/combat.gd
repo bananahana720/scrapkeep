@@ -6030,7 +6030,7 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	if not ctx.flow.in_play() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
 		# Refused whole: nothing that goes with the blow happens either.
 		if ctx.run != null and ctx.flow.in_play():
-			ctx.run.note_spared(source, "shielded" if ctx.run.shielded() else "pause")
+			ctx.run.note_spared(source, "shielded" if ctx.run.shielded() else "pause", attack)
 		if big > 0.0 and is_instance_valid(body):
 			body.blow_landed = false
 		return
@@ -6042,13 +6042,13 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 		if ctx.player.planar_velocity().length() >= ctx.tuning.f("cruise"):
 			glanced = amount > 0.0
 			if glanced:
-				ctx.run.note_spared(source, "speed")
+				ctx.run.note_spared(source, "speed", attack)
 			amount = 0.0
 			shove = DamageRule.shove(ctx.player.state.velocity, shove)
 		# One booking for the whole field: a second strike inside the stage's gap
 		# is spent, whoever deals it.
 		elif amount > 0.0 and not LandingBook.open():
-			ctx.run.note_spared(source, "pause")
+			ctx.run.note_spared(source, "pause", attack)
 			return
 	# Nothing is a pull or a lure, which shoves and costs nothing. Anything else
 	# costs what the damage rule says, whatever number the attacker carries.

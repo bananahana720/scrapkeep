@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PARKS } from "./danger-runs.mjs";
+import { attackers, attacks, placeTable } from "./danger-table.mjs";
+import { side } from "./danger-compare.mjs";
 import { carried, gameArgs, judge, plan, report, wardenFight } from "./danger-world.mjs";
 
 const ROWS = JSON.parse(
@@ -28,26 +30,34 @@ const fight = [
   second(5, { hp: 55, cogs: 200 }),
 ];
 
-test("a world plays both its parks three times and its boss once, and only world 1 a new ball", () => {
-  const names = (world) => plan(world).map((job) => job.name);
-  assert.deepEqual(names(2).sort(), [
-    "boss-2",
-    "pit-1",
-    "pit-2",
-    "pit-3",
-    "sinkhole-1",
-    "sinkhole-2",
-    "sinkhole-3",
-  ]);
-  assert.equal(names(1)[0], "dam-bare");
-  assert.ok(!names(3).some((name) => name.includes("bare")));
+const PARTS = [1, 2, 3].flatMap((world) =>
+  [...Object.keys(PARKS).filter((p) => Math.ceil(PARKS[p] / 2) === world), "boss"].map((part) => [
+    world,
+    part,
+  ]),
+);
+
+test("each part plays three bots with and without the weave on the same seed", () => {
+  for (const [world, part] of PARTS) {
+    const jobs = plan(world, part).filter((job) => job.carry);
+    const bot = (job) => `${job.policy} ${job.seed} ${job.pilot}`;
+    const straight = jobs.filter((j) => !j.weave).map(bot);
+    assert.equal(straight.length, 3);
+    assert.deepEqual(jobs.filter((j) => j.weave).map(bot), straight);
+  }
+  assert.equal(plan(1, "dam")[0].name, "dam-bare");
+  assert.ok(!plan(2, "pit").some((job) => !job.carry));
 });
 
-test("every run that carries has a row, and the new-ball run carries nothing", () => {
-  for (const world of [1, 2, 3])
-    for (const job of plan(world)) {
-      const args = gameArgs("x", job, 38);
+test("every run that carries has a row, and only the Dam gets a longer time limit", () => {
+  for (const [world, part] of PARTS)
+    for (const job of plan(world, part)) {
+      const args = gameArgs("x", job, 45);
       assert.equal(args.includes("--self-play-carry"), job.name !== "dam-bare");
+      assert.equal(
+        args.some((a) => a.startsWith("--self-play-stage-limit=")),
+        part === "dam",
+      );
       const key = job.part.boss ? `boss${job.part.boss}` : String(PARKS[job.part.park]);
       assert.ok(ROWS[key], key);
     }
@@ -75,10 +85,10 @@ test("a ball that did not carry its row turns the result red", () => {
   assert.equal(carried([got]).wrong, "");
   assert.match(carried([{ ...got, missing: ["craft turn"] }]).wrong, /craft turn/);
   assert.match(carried([]).wrong, /no record/);
-  const job = plan(2).find((j) => j.name === "pit-1");
+  const job = plan(2, "pit").find((j) => j.name === "pit-1");
   const hit = { row: "hit", attack: "a", lost: 5, hp: 95, max: 100, place: "Pit", t: 2 };
   const rows = [{ ...got, missing: ["craft turn"] }, ...fight, hit];
-  const { text, wrong } = report(2, [{ job, rows }], "abc");
+  const { text, wrong } = report(2, "pit", [{ job, rows }], "abc");
   assert.match(text, /^abc, world 2/);
   assert.match(text, /Pit: too few runs to say \(target 55 %/);
   assert.match(text, /more than 40 m from the Warden: 1 \(max 2\)/);
@@ -90,10 +100,85 @@ test("a run cut by the clock is shown and left out of the verdict", () => {
   const hit = { row: "hit", attack: "a", lost: 5, hp: 95, max: 100, place: "Pit", t: 2 };
   const played = (end) =>
     ["pit-1", "pit-2"].map((name) => ({
-      job: plan(2).find((j) => j.name === name),
+      job: plan(2, "pit").find((j) => j.name === name),
       rows: [got, ...fight, hit, ...end],
     }));
-  assert.match(report(2, played([]), "abc").text, /too few runs to say.*\n.*\n.*not counted/);
+  assert.match(
+    report(2, "pit", played([]), "abc").text,
+    /too few runs to say.*\n.*\n.*not counted/,
+  );
   const finished = [{ row: "end", code: 0, outcome: "", place: "Pit", t: 6 }];
-  assert.match(report(2, played(finished), "abc").text, /Pit: too hard/);
+  assert.match(report(2, "pit", played(finished), "abc").text, /Pit: too hard/);
+});
+
+const blows = (over) => [
+  { row: "s", place: "Flume", hp: 100, max: 100, t: 1 },
+  {
+    row: "hit",
+    place: "Flume",
+    attack: "a",
+    lost: 5,
+    armoured: 0,
+    hp: 95,
+    max: 100,
+    speed: 20,
+    seen: 1,
+    ...over,
+  },
+  {
+    row: "hit",
+    place: "Flume",
+    attack: "a",
+    lost: 5,
+    armoured: 0,
+    hp: 90,
+    max: 100,
+    speed: 20,
+    seen: 1,
+  },
+];
+const said = (rows) =>
+  /standing ball \(under 2 m\/s\) (\S+) %.*?s\) (\S+) %/.exec(placeTable([rows], "Flume")).slice(1);
+
+test("a planted standing blow shows in the standing share and nowhere else", () => {
+  assert.deepEqual(said(blows({})), ["0", "0"]);
+  assert.deepEqual(said(blows({ speed: 1.7 })), ["50", "0"]);
+});
+
+test("a planted unseen blow shows in the unseen share and nowhere else", () => {
+  assert.deepEqual(said(blows({ seen: 0.1 })), ["0", "50"]);
+  assert.deepEqual(said(blows({ seen: undefined })), ["0", "0"]);
+});
+
+test("straight and weaving are filled from whole pairs only", () => {
+  const rows = blows({});
+  assert.match(placeTable([rows, rows], "Flume", [false, null]), /no fair pair/);
+  assert.match(placeTable([rows, rows], "Flume", [false, true]), /1 fair pairs/);
+});
+
+test("a blow that slid off at speed found the ball, cost nothing and is no miss", () => {
+  const at = { place: "Flume", attack: "Chaser lunge", by: "chaser" };
+  const rows = [
+    { row: "s", place: "Flume", hp: 100, max: 100, t: 1 },
+    { ...at, row: "hit", lost: 10, armoured: 0, hp: 90, max: 100, speed: 12 },
+    { ...at, row: "spared", why: "speed", speed: 24 },
+    { ...at, row: "mark", id: "E01", t0: 2, outcome: "glanced" },
+  ];
+  const [chaser] = attackers([rows]);
+  assert.deepEqual([chaser.found, chaser.cost, chaser.health], [2, 1, 10]);
+  const [lunge] = attacks([rows]);
+  assert.deepEqual([lunge.found, lunge.cost, lunge.landed, lunge.launched], [2, 1, 1, 1]);
+});
+
+test("settings stand side by side on the runs all of them have", () => {
+  const run = (lost) => [
+    { row: "s", place: "Pit", hp: 100, max: 100, t: 1 },
+    { row: "hit", place: "Pit", by: "a", lost, hp: 100 - lost, max: 100, speed: 20, t: 2 },
+  ];
+  const text = side([
+    { label: "0", runs: { "pit-1": run(0), "pit-2": run(0) } },
+    { label: "0.4", runs: { "pit-1": run(8) } },
+  ]);
+  assert.match(text, /same 1 runs in each column: pit-1/);
+  assert.match(text, /health lost per run\s+0\.0\s+8\.0/);
 });

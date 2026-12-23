@@ -139,6 +139,20 @@ test("a run that was stopped or timed out is not a death", () => {
   assert.equal(ending(end("won", 0)).how, "won");
 });
 
+test("a ball held in one spot for two minutes is stuck, one that travels or fights is not", () => {
+  const path = (z, extra = {}) =>
+    Array.from({ length: 200 }, (_, t) =>
+      second(t, 80, { at: [6, -3, z(t)], goal: "Find the Warden", flow: "stage", ...extra }),
+    );
+  const held = path((t) => 435 + (t % 3));
+  assert.equal(ending(held).how, "stuck");
+  assert.match(ending(held).where, /around 6 -3 436/);
+  assert.equal(ending([...held, { t: 199, row: "end", outcome: "lost" }]).how, "stuck");
+  assert.equal(ending(path((t) => 2 * t)).how, "stopped");
+  assert.equal(ending(path(() => 435, { fight: true })).how, "stopped");
+  assert.equal(ending(path(() => 435).slice(0, 100)).how, "stopped");
+});
+
 test("machines that fell to automatic fire alone are counted by place and fight", () => {
   const fell = (how, scrap, fight = false) => ({ row: "fell", place: "Dam", how, scrap, fight });
   const rows = fallen([[fell("automatic alone", 3), fell("ball", 1), fell("shot", 2, true)]]);
@@ -155,7 +169,10 @@ test("one place's attacks, straight and weaving runs side by side", () => {
   const straight = [second(0, 100), blow("Dam steam vent", 30)];
   const weaving = [second(0, 100), blow("Dam steam vent", 10), blow("Dam falling timber", 4)];
   const text = placeTable([straight, weaving], "Dam", [false, true]);
-  assert.match(text, /rests on 2 runs \(1 straight, 1 weaving\)/);
-  assert.match(text, /\*Dam steam vent\s+20\.0\s+91\s+0\.0\s+1\.0\s+-\s+-\s+30\.0\s+10\.0/);
+  assert.match(text, /rests on 2 runs[\s\S]*weaving: 1 fair pairs/);
+  assert.match(
+    text,
+    /\*Dam steam vent\s+20\.0\s+91\s+0\.0\s+1\.0\s+1\.0\s+-\s+-\s+0\s+-\s+30\.0\s+10\.0/,
+  );
   assert.equal(placeTable([straight], "Flume"), "Flume: no run has reached it");
 });

@@ -190,6 +190,19 @@ export function fights(rows) {
 }
 
 const GAVE_UP = ["stalled", "boss_stalled", "fight_capped"];
+export const STUCK_S = 120;
+export const STUCK_M = 15;
+
+export function stuckAt(rows) {
+  const seconds = rows.filter((r) => r.row === "s" && r.at);
+  const last = seconds.at(-1);
+  if (!last || last.t - seconds[0].t < STUCK_S) return null;
+  const tail = seconds.filter((r) => r.t >= last.t - STUCK_S);
+  if (!tail.every((r) => r.goal && r.flow === "stage" && !r.fight)) return null;
+  const middle = [0, 1, 2].map((i) => tail.reduce((n, r) => n + r.at[i], 0) / tail.length);
+  const near = tail.every((r) => Math.hypot(...middle.map((m, i) => r.at[i] - m)) <= STUCK_M);
+  return near ? middle.map(Math.round) : null;
+}
 
 export function ending(rows) {
   const end = rows.findLast((r) => r.row === "end");
@@ -197,6 +210,8 @@ export function ending(rows) {
   const where = last ? `${last.place} at ${Math.round(last.t)} s` : "before the first second";
   if (rows.some((r) => r.row === "stopped")) return { how: "stopped: solid contact", where };
   if (end?.outcome === "won") return { how: "won", where };
+  const spot = stuckAt(rows);
+  if (spot) return { how: "stuck", where: `${where}, around ${spot.join(" ")}` };
   if (end?.outcome === "died" || end?.outcome === "lost") return { how: "health at zero", where };
   if (GAVE_UP.includes(end?.outcome) || end?.code === 3) return { how: "bot's time limit", where };
   return { how: end?.code === 0 ? "reached its goal" : "stopped", where };
@@ -252,12 +267,33 @@ export function hitSizes(runs) {
   );
 }
 
+const STANDING_M_S = 2;
+const SEEN_S = 0.25;
+const part = (list, of) => (of.length ? pct(list.length / of.length) : "-");
+
+export function standing(hits) {
+  return part(
+    hits.filter((h) => h.speed < STANDING_M_S),
+    hits,
+  );
+}
+
+export function unseen(hits) {
+  const marked = hits.filter((h) => h.seen !== undefined);
+  return part(
+    marked.filter((h) => h.seen < SEEN_S),
+    marked,
+  );
+}
+
 export function placeTable(runs, place, weaving = [], limit = 10) {
   const here = runs
-    .map((rows, i) => ({ rows: rows.filter((r) => r.place === place), weave: Boolean(weaving[i]) }))
+    .map((rows, i) => ({ rows: rows.filter((r) => r.place === place), weave: weaving[i] ?? null }))
     .filter((run) => run.rows.some((r) => r.row === "s"));
   if (!here.length) return `${place}: no run has reached it`;
-  const groups = [here.filter((r) => !r.weave), here.filter((r) => r.weave)];
+  const sides = [false, true].map((weave) => here.filter((r) => r.weave === weave));
+  const groups = sides.every((side) => side.length) ? sides : [[], []];
+  const landed = here.flatMap((run) => run.rows.filter((r) => r.row === "hit"));
   const hits = (group, names) =>
     group.flatMap((run) => run.rows.filter((r) => r.row === "hit" && names.has(r.attack)));
   const total = (list, key) => list.reduce((n, r) => n + r[key], 0);
@@ -270,7 +306,11 @@ export function placeTable(runs, place, weaving = [], limit = 10) {
   const each = (value, n) => (value / n).toFixed(1);
   const lowest = here.map((run) => lows(run.rows)[place].low);
   return [
-    `${place}: rests on ${here.length} runs (${groups[0].length} straight, ${groups[1].length} weaving); per run, * = Warden or boss attack`,
+    `${place}: rests on ${here.length} runs; per run, * = Warden or boss attack`,
+    groups[0].length
+      ? `straight and weaving: ${groups[0].length} fair pairs (same bot and seed, with and without the weave)`
+      : "straight and weaving: no fair pair, the two columns are empty",
+    `blows that cost armour or health: ${landed.length}; on a standing ball (under ${STANDING_M_S} m/s) ${standing(landed)} %; could not be seen (mark in the bot camera's picture under ${SEEN_S} s) ${unseen(landed)} % of those with a mark`,
     `lowest health: median ${pct(median(lowest))} %, worst ${pct(Math.min(...lowest))} %`,
     table(
       [
@@ -278,9 +318,12 @@ export function placeTable(runs, place, weaving = [], limit = 10) {
         "health",
         "% of health lost",
         "armour",
-        "blows",
+        "found",
+        "cost health",
         "launched",
-        "lands %",
+        "finds %",
+        "standing %",
+        "unseen %",
         "health, straight runs",
         "health, weaving runs",
       ],
@@ -292,12 +335,27 @@ export function placeTable(runs, place, weaving = [], limit = 10) {
           each(sum("lost"), here.length),
           lost ? pct(sum("lost") / lost) : "0",
           each(sum("armoured"), here.length),
-          each(sum("blows"), here.length),
+          each(sum("found"), here.length),
+          each(sum("cost"), here.length),
           sum("launched") ? each(sum("launched"), here.length) : "-",
           sum("launched") ? pct(sum("landed") / sum("launched")) : "-",
+          standing(landed.filter((h) => names.has(h.attack))),
+          unseen(landed.filter((h) => names.has(h.attack))),
           ...groups.map((g) => (g.length ? each(total(hits(g, names), "lost"), g.length) : "-")),
         ];
       }),
+    ),
+    "by attacker, per run (found = the blow touched the ball, glancing ones included; grace time and the pause between hits are left out)",
+    table(
+      ["attacker", "found", "cost health", "health", "glanced %", "ball speed, median m/s"],
+      attackers(here.map((r) => r.rows)).map((a) => [
+        a.by,
+        each(a.found, here.length),
+        each(a.cost, here.length),
+        each(a.health, here.length),
+        pct(a.glanced / a.found),
+        a.speeds.length ? median(a.speeds).toFixed(1) : "-",
+      ]),
     ),
   ].join("\n");
 }
@@ -313,9 +371,29 @@ export function volleys(marks) {
     }
     volley.last = mark.t0;
     volley.marks.push(mark);
-    volley.landed ||= mark.outcome === "landed";
+    volley.landed ||= mark.outcome === "landed" || mark.outcome === "glanced";
   }
   return out;
+}
+
+const glanced = (row) => row.row === "spared" && row.why === "speed";
+
+export function attackers(runs) {
+  const rows = runs.flat().filter((r) => r.row === "hit" || glanced(r));
+  return [...new Set(rows.map((r) => r.by))]
+    .map((by) => {
+      const own = rows.filter((r) => r.by === by);
+      const cost = own.filter((r) => r.lost > 0);
+      return {
+        by,
+        found: own.length,
+        cost: cost.length,
+        health: cost.reduce((n, r) => n + r.lost, 0),
+        glanced: own.filter(glanced).length,
+        speeds: own.flatMap((r) => r.speed ?? []),
+      };
+    })
+    .sort((a, b) => b.health - a.health || b.found - a.found);
 }
 
 export function attacks(runs) {
@@ -329,6 +407,8 @@ export function attacks(runs) {
         launched: 0,
         landed: 0,
         blows: 0,
+        found: 0,
+        cost: 0,
         hot: 0,
         lost: 0,
         armoured: 0,
@@ -354,11 +434,19 @@ export function attacks(runs) {
     for (const hit of rows.filter((r) => r.row === "hit")) {
       const attack = at(hit.attack);
       attack.blows += 1;
+      attack.found += 1;
+      attack.cost += hit.lost > 0 ? 1 : 0;
       attack.hot += hit.hot ? 1 : 0;
       attack.lost += hit.lost;
       attack.armoured += hit.armoured;
       attack.boss ||= hit.boss;
       attack.places.add(hit.place);
+    }
+    for (const glance of rows.filter(glanced)) {
+      const attack = at(glance.attack);
+      attack.found += 1;
+      attack.boss ||= glance.boss;
+      attack.places.add(glance.place);
     }
   }
   return [...found.values()].sort((a, b) => b.lost - a.lost || b.launched - a.launched);
