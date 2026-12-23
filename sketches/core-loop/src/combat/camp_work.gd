@@ -491,7 +491,8 @@ func _watch(ball: Vector3) -> void:
 		var far := to.length()
 		near = minf(near, far)
 		if _post.has("alert"):
-			if far < float(_post.alert):
+			# One sees it. The others hear it from that one.
+			if far < float(_post.alert) and not _pack.any(func(other: Dictionary) -> bool: return other.woken >= 0.0):
 				_first_awake("seen")
 				return
 			continue
