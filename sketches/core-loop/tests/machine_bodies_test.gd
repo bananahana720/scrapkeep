@@ -23,10 +23,11 @@ const ANSWERS := {
 	"mag_trapper": ["wave", "hang"],
 	"dispatcher": ["hang"],
 	"foreman": ["hang"],
+	"drill_crew": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
