@@ -63,9 +63,9 @@ func _on_flat() -> void:
 func _where_it_can_stand() -> void:
 	# A plank tipped 40 degrees under the death, with level ground seven metres along.
 	var steep := _box(Vector3(0, 0, 0), Vector3(12, 0.4, 12))
-	steep.rotation.z = deg_to_rad(40.0)
+	steep.rotation.z = deg_to_rad(-40.0)
 	await _floor([steep, _box(Vector3(10, -0.5, 0), Vector3(8, 1, 12))])
-	var found := _laid(Ctx.new(), [Vector3(1, 3, 0)])
+	var found := _laid(Ctx.new(), [Vector3(0, 1.3, 0)])
 	t.check("never on a slope too steep for a cone: the nearest level ground instead",
 		not found.dent.is_empty() and (found.dent["up"] as Vector3).y >= DeathCones.FLAT_UP
 			and found.cones.all(func(cone: Dictionary) -> bool: return (cone["basis"] as Basis).y.y >= DeathCones.FLAT_UP)
@@ -86,20 +86,17 @@ func _where_it_can_stand() -> void:
 	dry.free()
 	none.free()
 
-	# A shaft of level ground walled in by rock, with more level ground outside the wall.
-	await _floor([_box(Vector3(0, -0.5, 0), Vector3(80, 1, 80)), _box(Vector3(2.5, 3, 0), Vector3(1, 6, 12))])
-	var walled := _laid(Ctx.new(), [Vector3(1.4, 1, 0)])
-	t.check("never inside rock or through it: the crew stays on the ball's side of a wall",
-		not walled.dent.is_empty() and (walled.dent["at"] as Vector3).x < 2.0
-			and walled.cones.all(func(cone: Dictionary) -> bool: return (cone["pos"] as Vector3).x < 2.0),
-		"%s %s" % [walled.dent.get("at"), _places(walled).map(func(xf: Transform3D) -> Vector3: return xf.origin)])
+	# The only level ground is on the far side of a wall from where the ball broke.
+	await _floor([_box(Vector3(22, -0.5, 0), Vector3(38, 1, 40)), _box(Vector3(2, 3, 0), Vector3(0.4, 6, 40))])
+	var walled := _laid(Ctx.new(), [Vector3(0, 1, 0)])
+	t.check("never inside rock or through it: ground beyond a wall is left alone", walled.dent.is_empty(), str(walled.dent.get("at")))
 	walled.free()
 
-	# A narrow beam over nothing: no foot fits on it.
-	await _floor([_box(Vector3(0, -0.5, 0), Vector3(40, 1, 0.3))])
-	var beam := _laid(Ctx.new(), [Vector3(0, 1, 0)])
-	t.check("never half in the air: a beam narrower than a cone's foot gets nothing", beam.dent.is_empty(), str(beam.dent.get("at")))
-	beam.free()
+	# Planks half a metre wide with half a metre between: ground everywhere, never under a whole foot.
+	await _floor(range(-15, 16).map(func(row: int) -> StaticBody3D: return _box(Vector3(0, -0.5, row), Vector3(40, 1, 0.5))))
+	var planks := _laid(Ctx.new(), [Vector3(0, 1, 0)])
+	t.check("never half in the air: on planks narrower than a cone's foot there is nothing", planks.dent.is_empty(), str(planks.dent.get("at")))
+	planks.free()
 
 
 func _bowled() -> void:
