@@ -1676,8 +1676,8 @@
    "id": "s114_mid_shift_board",
    "template": "mid_shift_board",
    "at": [
-    97.0,
-    50.0
+    60.0,
+    51.0
    ],
    "yaw_deg": -29.6,
    "near": "beside the sealed crosscut: lunch spot, tally strokes"
