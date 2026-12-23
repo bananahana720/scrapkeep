@@ -14,6 +14,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Crew := preload("res://src/combat/cable_crew.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KINDS := {"hooker": "tether_snap", "winch_drone": "cable_snap", "anchor_crew": "deck_winch"}
@@ -36,6 +37,8 @@ var hits := 0
 func _initialize() -> void:
 	SimClock.ticks = true
 	Motion.headless_idle = true
+	# Machines hold still headless without this.
+	EnemyClips.headless = true
 	_run.call_deferred()
 
 
@@ -149,6 +152,14 @@ func _roll(unit, watch_s: float) -> Array:
 	return out
 
 
+func _light(unit) -> float:
+	return unit.machine.lamp() if unit.machine != null else unit.find_child("CrewLamp", true, false).energy()
+
+
+func _danger(unit) -> float:
+	return maxf(0.0, unit.machine.lamp()) if unit.machine != null else unit.find_child("CrewLamp", true, false).danger()
+
+
 func _towed(kind: String) -> void:
 	await _clear()
 	var alone := await _roll(null, 2.0)
@@ -167,16 +178,15 @@ func _towed(kind: String) -> void:
 	t.check("%s in tow leaves the ball's speed and line alone" % kind, off < 0.05 and slower < 0.05, "%.3f m and %.3f m/s off" % [off, slower])
 	t.check("%s stays on its line" % kind, with[-1][3] and longest < Crew.TOW_LENGTH + 2.5, "at most %.1f m behind" % longest)
 	var ticks := with.size()
-	var lamp := unit.find_child("CrewLamp", true, false) as Node3D
 	var blinks := 0
 	var red := 0.0
-	var was: float = lamp.energy()
+	var was := _light(unit)
 	while unit.towing() and ticks < hz * 6:
 		await physics_frame
 		ticks += 1
-		blinks += 1 if absf(lamp.energy() - was) > 0.5 else 0
-		was = lamp.energy()
-		red = maxf(red, lamp.danger() if unit.towing() else 0.0)
+		blinks += 1 if absf(_light(unit) - was) > 0.5 else 0
+		was = _light(unit)
+		red = maxf(red, _danger(unit) if unit.towing() else 0.0)
 	t.check("%s flickers with its lamp, not in red" % kind, blinks >= 8 and red == 0.0, "%d changes, red %.2f" % [blinks, red])
 	var knocks := _heard("tow_rattle")
 	t.check("%s clanks once and rattles behind the ball" % kind, _heard("tow_clank") == 1 and knocks >= 12, "%d and %d" % [_heard("tow_clank"), knocks])

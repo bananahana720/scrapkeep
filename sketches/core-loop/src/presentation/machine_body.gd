@@ -5,6 +5,7 @@ extends Node3D
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const DIR := "res://assets/models/machines/"
 const BUILT := ["chaser", "lobber", "boom_tender", "plated_brute", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew",
@@ -61,6 +62,8 @@ const LOOK_OVER := 1.6
 # Its lamp burns red in these, and this fast it gets there and back, in parts per second.
 const RED := ["gather", "windup", "strike", "charge", "rush", "hurl", "hurled", "haul", "hauling"]
 const LAMP_RATE := Vector2(14.0, 5.0)
+# Towed off by the ball, its warm light goes out and on this often a second.
+const PANIC_HZ := 8.0
 # A kind that throws has a pose "release". So far along the wind-up its arm starts up from behind,
 # and it gets there in the tick in which the shot leaves.
 const SWING_AT := 0.86
@@ -131,6 +134,8 @@ var _lean_speed := Vector2.ZERO
 var _chip := -1.0
 var _load := 1.0
 var _lamp := 0.0
+var _panicking := false
+var _flicker := 0.0
 var number := 0
 # Names of the parts that are off.
 var _gone := {}
@@ -379,6 +384,16 @@ func _burn(red: float) -> void:
 		skin.set_instance_shader_parameter("inst_lamp", red)
 
 
+# 0 is the warm light, 1 the red of a warning, -1 is out.
+func lamp() -> float:
+	return _lamp
+
+
+# A machine that has lost: the lamp flickers, and never in the colour of danger.
+func panic(on: bool) -> void:
+	_panicking = on
+
+
 # Where in the world the shot leaves: the mouth of its tool in the pose of the release, whatever the
 # tool is doing just now.
 func mouth() -> Vector3:
@@ -451,7 +466,11 @@ func _physics_process(delta: float) -> void:
 	_aim(_pull())
 	_turn_head(delta)
 	var red := 1.0 if _pose in RED else 0.0
-	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
+	if _panicking:
+		_flicker = fmod(_flicker + delta * FlashGuard.rate(PANIC_HZ), 1.0)
+		_burn(0.0 if EnemyMotion.motion_scale <= 0.0 or _flicker < 0.5 else -1.0)
+	else:
+		_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	_beat = move_toward(_beat, 0.0 if _sails.is_empty() or _pose in SAILS_HELD else 1.0, BEAT_BLEND * delta)
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()

@@ -194,6 +194,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 	super(delta, tick_dt)
 	if towing() and _eye != null:
 		_eye.panic(delta, _creature_motion())
+	if machine != null:
+		machine.panic(towing())
 
 
 func _pull_along(delta: float) -> void:
