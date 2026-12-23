@@ -10,6 +10,8 @@ extends RefCounted
 # swells: how a stem moves as its section opens: swell [from dB, to dB, bars it waits, bars it takes];
 # open_hz, the voice starts with nothing above this pitch and is whole after open_bars.
 # guests: the stems of other packs by section, with the same swell and open_hz.
+# climb: a guest that plays silently in the sections named in "in" and comes up with a number of the Warden's own, from
+# 0 to 1; "source" names the method of its driver that gives it. The band's own stems stay as they are.
 # fill: a guest that plays from a landed hit up to the drop's beat, ending at its end_bar.
 # ring: the bars the band takes to fade when a breath cuts in, by stem.
 # Bars are the section's own; a guest's start_bar counts the bars of its own clip,
@@ -57,12 +59,16 @@ const W3_BED := {"pack": "roam_highdraft", "clip": "travel", "stem": "other", "v
 const DROP_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 6.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
 # The flume's own drop is written without a bass, so the bass of its bars before the drop plays on through it.
 const FLUME_BASS := {"pack": "cable_reach", "clip": "open", "stem": "bass", "volume_db": 4.0, "lowpass_hz": null}
+# As the player winds the flume Warden's wheel, denser drums come up under the band.
+const WHEEL := {"source": "build_share", "in": ["build", "drop"],
+	"guest": {"pack": "boss_brindle", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "late_ms": 8.0, "climbs": true}}
 # Outside the dam a drop brings drums only: no tune from another key.
 const W1 := {
 	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": SILENT_DB, "other": 1.0}},
 	"swells": {"build": WAKE, "home": HOME},
 	"ring": RING,
 	"guests": {"telegraph": [W1_DRUMS], "open": [W1_TUNE, HIT], "break": [W1_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, FLUME_BASS]},
+	"climb": WHEEL,
 }
 const W2 := {
 	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": 4.0, "other": 1.0}},
@@ -133,7 +139,14 @@ static func level(db: float) -> float:
 
 
 static func guests(form: Dictionary, section: String) -> Array:
-	return (form.get("guests", {}) as Dictionary).get(section, [])
+	var own: Array = (form.get("guests", {}) as Dictionary).get(section, [])
+	var climb: Dictionary = form.get("climb", {})
+	return own + [climb["guest"]] if section in climb.get("in", []) else own
+
+
+# The method of the Warden's driver the band climbs with, or "".
+static func climb_source(form: Dictionary) -> String:
+	return (form.get("climb", {}) as Dictionary).get("source", "")
 
 
 # Every guest a band can bring in, so all of them are read with the band and none in a fight.
@@ -141,6 +154,8 @@ static func cast(form: Dictionary) -> Array:
 	var all: Array = []
 	for section in form.get("guests", {}):
 		all.append_array(form["guests"][section])
+	if form.has("climb"):
+		all.append(form["climb"]["guest"])
 	if form.has("fill"):
 		all.append(form["fill"])
 	return all

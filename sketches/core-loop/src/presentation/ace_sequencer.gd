@@ -184,6 +184,9 @@ var pause_level := 1.0
 var roll_level := {"drums": 1.0, "bass": 1.0}
 # 1 as a park is reached, 0 once the band has come down to its rolling level.
 var arrival := 0.0
+# How far the Warden's own number has brought the climbing guest up, and where it is going (WardenMusic, climb).
+var climb := 0.0
+var climb_want := 0.0
 var _serial := 0
 var native_mode := false
 
@@ -355,6 +358,8 @@ func sound_from() -> int:
 func start_level(at: int, fight := false, with_build := false, back_in_fight := false) -> void:
 	resumed = back_in_fight
 	arrival = 0.0
+	climb = 0.0
+	climb_want = 0.0
 	var faded := _cancel_pending(STOP_RAMP)
 	actions.clear()
 	var earliest := clock
@@ -663,6 +668,7 @@ func roll_gain(stem: String) -> float:
 # Up within a beat, down over two bars. It runs on through a change of section, whose new voices join in
 # milliseconds: a fight often changes the section as it starts.
 func _step_roll(span: int) -> void:
+	climb = move_toward(climb, climb_want, span / float(maxi(grid_beat, 1)))
 	arrival = move_toward(arrival, 0.0, span / float(maxi(grid_bar, 1) * ARRIVAL_BARS))
 	for stem: String in ROLL_DB:
 		var want := lerpf(roll_gain(stem), 1.0, arrival)
@@ -676,7 +682,18 @@ func arrive() -> void:
 
 
 func _roll_of(v: Voice) -> float:
-	return roll_level.get(v.stem, 1.0) if v.guest.is_empty() else 1.0
+	return _share_of(v, roll_level, climb)
+
+
+func _share_of(v: Voice, roll: Dictionary, climbed: float) -> float:
+	if v.guest.is_empty():
+		return roll.get(v.stem, 1.0)
+	return climbed if v.guest.has("climbs") else 1.0
+
+
+# The band climbs to share within a beat and comes down as fast. A drop never waits for it.
+func follow_climb(share: float) -> void:
+	climb_want = clampf(share, 0.0, 1.0) if mode == "warden" else 0.0
 
 
 func _lead_stripped(cadence := false) -> bool:
@@ -1095,6 +1112,7 @@ func _mix(at: int, span: int) -> void:
 	var l0 := level * d0 * p0
 	var l1 := level * duck_level * pause_level
 	var roll0: Dictionary = roll_level.duplicate()
+	var climb0 := climb
 	_step_roll(span)
 	var pump_on := _has_active_pump() and grid_beat > 0
 	var pump_s0 := 0.0
@@ -1132,7 +1150,7 @@ func _mix(at: int, span: int) -> void:
 			if w0 > 0.0 or v.wet > 0.0:
 				_lowpass(got, v, w0)
 			heard.append(got)
-			g0 *= float(roll0.get(v.stem, 1.0)) if v.guest.is_empty() else 1.0
+			g0 *= _share_of(v, roll0, climb0)
 			var g1 := v.gain * _roll_of(v)
 			if pump_on and (pd0 > 0.0 or v.pump_depth > 0.0):
 				starts.append(g0 * sw0 * l0 * (1.0 - pd0 * pump_s0))

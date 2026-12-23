@@ -1280,6 +1280,7 @@ func _process(delta: float) -> void:
 		_tend_moments()
 		_follow_warden()
 		_follow_escalation()
+	tend_climb()
 	if mid_poll:
 		_tend_set()
 		_tend_ear(_ear_accum)
@@ -5847,6 +5848,28 @@ func _follow_warden() -> void:
 	if ctx.flow == null or not ctx.flow.has_method("warden_integrity"):
 		return
 	engine.warden_charge(1.0 - float(ctx.flow.warden_integrity()))
+
+
+var _climb_step := 0
+var _climb_open := false
+
+
+# The band climbs with a number of the Warden's own, where the band's row names one. The log gets each tenth of it,
+# from 0 as the line catches, and the moment the Warden opens.
+func tend_climb() -> void:
+	var source := AceSequencer.WardenMusic.climb_source(ace.form) if ace_playing() else ""
+	if source == "":
+		return
+	var warden = ctx.flow.get("warden") if ctx != null and ctx.flow != null else null
+	var driver = warden.get("mount_driver") if is_instance_valid(warden) else null
+	var share := float(driver.call(source)) if driver != null and driver.has_method(source) else 0.0
+	var open: bool = driver != null and warden.staggered()
+	ace.follow_climb(share)
+	var step := ceili(share * 10.0)
+	if step != _climb_step or open != _climb_open:
+		_climb_step = step
+		_climb_open = open
+		_log_cue(["warden_climb", "open" if open else "wind", "now", ace.clock, share, 0.0])
 
 
 func _follow_escalation() -> void:
