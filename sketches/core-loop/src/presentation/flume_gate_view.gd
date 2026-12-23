@@ -2,6 +2,7 @@ extends Node3D
 
 # The outlet's steel leaves on their sills. Each carries its own arm, and the water foams at the hinge before it lifts.
 const Gate := preload("res://src/combat/flume_gate.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const FLAP := "res://assets/models/park/drum_flap_"
@@ -35,6 +36,9 @@ func dress(gate: Gate) -> void:
 		_arms.append(sill.find_children("Sill_hydraulic_arm*", "MeshInstance3D", true, false))
 		_leaves.append(_place(LEAF, flap.body))
 		_leaves[-1].position.y = PROUD
+		# A ball pressed against the steel still shows, also when the lens is on the outer side with the arm.
+		HordeCover.register_hull(_leaves[-1])
+		HordeCover.register_hull(sill)
 		var foam := Anchor.make("spill_surge_rim")
 		add_child(foam)
 		foam.position = flap.body.position
@@ -73,6 +77,7 @@ func tear() -> void:
 	_leaves[Gate.TORN].queue_free()
 	_leaves[Gate.TORN] = _place(WRECK, _gate.flaps[Gate.TORN].body, true)
 	_leaves[Gate.TORN].position.y = PROUD
+	HordeCover.register_hull(_leaves[Gate.TORN])
 
 
 func _process(_delta: float) -> void:
