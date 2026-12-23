@@ -39,6 +39,9 @@ const STRETCH := 1.06
 # The handle and its yoke, as a share of the model. The arm's end droops until the handle hangs at its height.
 const HANDLE_SIZE := 0.62
 const HANG := 2.5
+# A knock swings the wheel under its hinge toward the way that winds, like a struck bell.
+const KICK := deg_to_rad(56.0)
+const KICK_TIME := 0.62
 const DROOP := SEATED + ARM_ABOVE_LIP - HANG * HANDLE_SIZE - Driver.REST_HEIGHT / SIZE
 const GateView := preload("res://src/presentation/flume_gate_view.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -88,6 +91,7 @@ var _lift := 0.0
 var _open := 0.0
 var _last := 0.0
 var _heat := 0.0
+var _kick := KICK_TIME
 var _mark: Node3D
 var _gate: GateView
 var _flood := Flood.new()
@@ -244,19 +248,26 @@ func pose(w, driver) -> void:
 	_extension.position.x = end.length() - ARM_REACH
 	# Turn the yoke edge-on while there is no catch.
 	var turned := PI * 0.5 * (1.0 - maxf(_open, smoothstep(0.0, 1.5, swing.answer_height())))
-	_hanger.basis = (Basis(Vector3.BACK, end.angle()) * Basis(Vector3.UP, turned)).scaled(Vector3.ONE * HANDLE_SIZE)
+	_kick = minf(_kick + dt, KICK_TIME)
+	_hanger.basis = (Basis(Vector3.BACK, end.angle()) * Basis(Vector3.RIGHT, -swing.turn * _swung()) * Basis(Vector3.UP, turned)).scaled(Vector3.ONE * HANDLE_SIZE)
 	_heat = move_toward(_heat, swing.heat, 4.0 * dt)
 	for i in _lamps.size():
 		var n := i % 10
 		var lit := n < _heat * 10
 		_lenses[i].material_override = (_hot if n >= 5 else _grip) if lit else _iron
 	_cap.material_override = _hot if swing.ready() else null
-	_ring.material_override = _hot if swing.ready() else null
+	# The wheel goes dark while it is swung the way that winds nothing.
+	_ring.material_override = _hot if swing.ready() else (_iron if swing.jammed or _kick < KICK_TIME else null)
 	_ring_in(driver)
 	_pose_mark(w, pressure)
 	_flood.pose(pressure, driver.clock)
 	if camera != null:
 		_look_through(camera, dt)
+
+
+func _swung() -> float:
+	var left := 1.0 - _kick / KICK_TIME
+	return KICK * left * left * sin(TAU * 1.5 * _kick / KICK_TIME)
 
 
 # The pump clinks while it is wound. Once the cap is open the clinks come faster, higher and louder until the horn is
@@ -396,8 +407,15 @@ func cue(event: String, driver) -> void:
 			_play("boiler_burst", mouth, 1.3, 6.0)
 			FxLibrary.burst(self, "steam_puff", mouth, 10)
 		"jam":
+			_kick = 0.0
 			_play("warden_gate_clunk", driver.grip_point(), 0.8, 9.0)
-			FxLibrary.burst(self, "brass_spark", global_position + Vector3.UP * 9.5, 10)
+			# On the ball's side of the wheel, where it strikes its yoke to the left and to the right.
+			var grip: Vector3 = driver.grip_point()
+			var near: Vector3 = (_ball.shown_position() - grip).slide(Vector3.UP).normalized()
+			for side: float in [-1.0, 1.0]:
+				var hinge := grip + near * 1.2 + near.cross(Vector3.UP) * side * 1.5 + Vector3.UP
+				FxLibrary.burst(self, "brass_spark", hinge, 16)
+				FxLibrary.burst(self, "steam_puff", hinge, 5)
 		"thud":
 			var from: Vector3 = _ball.shown_position() - global_position
 			_rattle[driver.booms.nearest(from)] = 1.0
@@ -428,15 +446,15 @@ func gate_cue(event: String, at: Vector3) -> void:
 		_play("warden_gate_clunk", at)
 
 
-# The horn the ball went into flies on the way the ball came, and its boom with it.
+# The horn the ball went into flies on the way the ball came, faster than the ball, so it stays ahead of it and above.
 func _tear_off(index: int) -> void:
 	var horn := _horns[index]
 	var boom := _booms[index]
 	var away := Vector3.RIGHT.rotated(Vector3.UP, horn.rotation.y)
 	var fly := horn.create_tween()
-	fly.tween_property(horn, "position", horn.position + away * 9.0 + Vector3.UP * 7.0, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	fly.tween_property(horn, "position", horn.position + away * 14.0 + Vector3.UP * 11.0, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	fly.parallel().tween_property(horn, "rotation:z", -2.2, 0.4)
-	fly.tween_property(horn, "position", horn.position + away * 15.0 - Vector3.UP * 6.0, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fly.tween_property(horn, "position", horn.position + away * 25.0 - Vector3.UP * 2.0, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fly.parallel().tween_property(horn, "rotation:z", -5.0, 0.6)
 	fly.tween_callback(horn.hide)
 	var fall := boom.create_tween()

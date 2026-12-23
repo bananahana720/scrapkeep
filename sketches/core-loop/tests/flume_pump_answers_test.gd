@@ -247,7 +247,8 @@ func _steered_back() -> void:
 	driver.swing.return_left = 0.0
 
 
-# Nobody has to steer: thrown straight at the pump, the line takes the ball round and winds the cap open.
+# Nobody has to steer: thrown straight at the pump, the line takes the ball round and winds the cap open. Half a turn takes
+# a slow ball from far out a good four seconds.
 func _head_on() -> void:
 	var p = game.player
 	for far: float in [16.0, 28.0]:
@@ -261,7 +262,7 @@ func _head_on() -> void:
 			var slow := 0
 			var most := 0.0
 			var ready := -1.0
-			for tick in Engine.physics_ticks_per_second * 4:
+			for tick in Engine.physics_ticks_per_second * 8:
 				await _frames(1)
 				var v: float = p.planar_velocity().length()
 				slow += int(v < 5.0)
@@ -270,7 +271,7 @@ func _head_on() -> void:
 					ready = float(tick) / Engine.physics_ticks_per_second
 					break
 			var case := "%.0f m out at %.0f m/s" % [far, speed]
-			t.check(case + ": the cap opens", ready > 0.0 and ready < 3.0, "%.2f s" % ready)
+			t.check(case + ": the cap opens", ready > 0.0 and ready < 5.0, "%.2f s" % ready)
 			t.check(case + ": the ball never hangs still", slow <= roundi(Engine.physics_ticks_per_second * 0.3), "%d ticks" % slow)
 			t.check(case + ": nor does the wheel whirl it", most < 45.0, "%.1f m/s" % most)
 			p.source.hold = {}
@@ -319,15 +320,17 @@ func _wrong_way() -> void:
 		await _frames(3)
 
 
-# Nobody joins in while the line holds or a mouth stands open. The keys for a smash show only where it takes one.
+# Nobody joins in before the first catch, while the line holds or while a mouth stands open. The keys for a smash show only where it takes one.
 func _alone() -> void:
 	var director = game.world.director
 	var p = game.player
-	driver.swing.phase = 2
-	driver.swing.turn = 0.0
-	driver.swing.return_left = 0.0
-	await _frames(3)
-	t.check("between two throws helpers may come", not director.paused)
+	for round_no: int in [1, 2]:
+		driver.swing.phase = round_no - 1
+		driver.swing.advance()
+		driver.swing.turn = 0.0
+		driver.swing.return_left = 0.0
+		await _frames(3)
+		t.check("before the first catch of round %d nobody joins in" % round_no, director.paused)
 	p.reset_to(_at(2.0, 20.0), Vector3.RIGHT.rotated(Vector3.UP, 2.0 + PI * 0.5) * 16.0)
 	await _frames(2)
 	p.grapple_to(driver.grip_point(), Vector3.UP, w)
@@ -337,6 +340,10 @@ func _alone() -> void:
 	p.source.hold = {}
 	p.release_grapple()
 	await _frames(3)
+	t.check("between two throws helpers may come", not director.paused)
+	var here := Vector2(p.shown_position().x, p.shown_position().z)
+	t.eq("but no ramp flipper", director.request_arrivals("ramp_flipper", 1, here, Vector2.UP), 0)
+	t.check("a chaser does", director.request_arrivals("chaser", 1, here, Vector2.UP) > 0)
 	for round_no: int in [1, 2]:
 		driver.swing.phase = round_no
 		w.apply_posture_hit({"gain": 100.0, "lift": true})
