@@ -1,0 +1,167 @@
+{
+  "about": "The default keys and buttons of every action, oldest first. A change adds a line with the new keys and who asked for it; lint holds the code to the last line.",
+  "actions": {
+    "cl_forward": [
+      {
+        "keys": "keys: [W, UP], axis: [LEFT_Y, -1]",
+        "why": "first record"
+      }
+    ],
+    "cl_back": [
+      {
+        "keys": "keys: [S, DOWN], axis: [LEFT_Y, 1]",
+        "why": "first record"
+      }
+    ],
+    "cl_left": [
+      {
+        "keys": "keys: [A, LEFT], axis: [LEFT_X, -1]",
+        "why": "first record"
+      }
+    ],
+    "cl_right": [
+      {
+        "keys": "keys: [D, RIGHT], axis: [LEFT_X, 1]",
+        "why": "first record"
+      }
+    ],
+    "cl_look_left": [
+      {
+        "keys": "axis: [RIGHT_X, -1]",
+        "why": "first record"
+      }
+    ],
+    "cl_look_right": [
+      {
+        "keys": "axis: [RIGHT_X, 1]",
+        "why": "first record"
+      }
+    ],
+    "cl_look_up": [
+      {
+        "keys": "axis: [RIGHT_Y, -1]",
+        "why": "first record"
+      }
+    ],
+    "cl_look_down": [
+      {
+        "keys": "axis: [RIGHT_Y, 1]",
+        "why": "first record"
+      }
+    ],
+    "cl_jump": [
+      {
+        "keys": "keys: [SPACE], pad: A",
+        "why": "first record"
+      }
+    ],
+    "cl_fire": [
+      {
+        "keys": "button: LEFT, axis: [TRIGGER_RIGHT, 1]",
+        "why": "first record"
+      }
+    ],
+    "cl_harpoon": [
+      {
+        "keys": "button: RIGHT, axis: [TRIGGER_LEFT, 1]",
+        "why": "first record"
+      }
+    ],
+    "cl_haul": [
+      {
+        "keys": "keys: [CTRL], pad: X",
+        "why": "first record"
+      }
+    ],
+    "cl_winch": [
+      {
+        "keys": "keys: [Z], pad: PADDLE1, stick: RIGHT_STICK",
+        "why": "first record"
+      }
+    ],
+    "cl_boost": [
+      {
+        "keys": "keys: [SHIFT], pad: B",
+        "why": "first record"
+      }
+    ],
+    "cl_special": [
+      {
+        "keys": "keys: []",
+        "why": "first record"
+      }
+    ],
+    "cl_interact": [
+      {
+        "keys": "keys: [E], pad: Y",
+        "why": "first record"
+      }
+    ],
+    "cl_bay_1": [
+      {
+        "keys": "keys: [1], pad: DPAD_LEFT",
+        "why": "first record"
+      }
+    ],
+    "cl_bay_2": [
+      {
+        "keys": "keys: [2], pad: DPAD_UP",
+        "why": "first record"
+      }
+    ],
+    "cl_bay_3": [
+      {
+        "keys": "keys: [3], pad: DPAD_RIGHT",
+        "why": "first record"
+      }
+    ],
+    "cl_ultimate": [
+      {
+        "keys": "keys: [Q], pad: LEFT_SHOULDER",
+        "why": "first record"
+      }
+    ],
+    "cl_active": [
+      {
+        "keys": "keys: [F], pad: DPAD_DOWN",
+        "why": "first record"
+      }
+    ],
+    "cl_pause": [
+      {
+        "keys": "keys: [P, ESCAPE], pad: START",
+        "why": "first record"
+      }
+    ],
+    "cl_consumable": [
+      {
+        "keys": "keys: [C]",
+        "why": "first record"
+      }
+    ],
+    "cl_radio_next": [
+      {
+        "keys": "keys: [PERIOD]",
+        "why": "first record"
+      }
+    ],
+    "cl_radio_prev": [
+      {
+        "keys": "keys: [COMMA]",
+        "why": "first record"
+      }
+    ],
+    "cl_radio_skip": [
+      {
+        "keys": "keys: [SLASH]",
+        "why": "first record"
+      }
+    ],
+    "cl_radio_pin": [
+      {
+        "keys": "keys: [SEMICOLON]",
+        "why": "first record"
+      }
+    ]
+  }
+}

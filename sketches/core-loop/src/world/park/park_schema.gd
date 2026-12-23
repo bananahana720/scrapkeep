@@ -5,6 +5,7 @@ const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const ParkEvents := preload("res://src/core/park_events.gd")
 const Director := preload("res://src/world/director.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
@@ -65,6 +66,8 @@ const CONTRAPTION_KEYS := {
 		"rise_deg", "yaw_deg", "bend_r", "water", "grip"],
 	"catch_wall": ["from", "heading_deg", "radius", "turn_deg", "lead", "height", "foot", "lean"],
 }
+# A rope drawn lower than this leaves the ball riding on thin air.
+const ROPE_SAG_M := 2.0
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge", "dust_devil"]
 
@@ -86,7 +89,6 @@ const RECIPES := [
 	"ore_bin", "ore_bin_row", "timber_portal",
 	"lava_wash", "lava_wash_short", "gallery_wash", "drift_wash",
 	"skylight_lip", "tube_mouth_lip", "breach_lip", "miners_cap", "great_room_deck", "haulage_bed",
-	"cavern_wall",
 ]
 const GREYBOX := "greybox:"
 const SCATTER := "scatter"
@@ -138,7 +140,7 @@ const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_si
 # A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
 # A butte with this field has one all the way round instead of its slope, and may say how far it reaches in ("side_m").
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
-const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope"]
+const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "capstan", "bitts", "windlass"]
 # Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:
 # "after" (how many must go before the group changes something, else all), "opens" (a park row whose hole they keep
 # covered), "stops_nest" (a home row), "veil" (a cloth that then falls), "tips" (a deck that then rises on its hinge),
@@ -157,6 +159,9 @@ const TRACE_FIELDS := {"id": "s", "kind": ["dent", "patch", "split_sail"], "at":
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const COUNTERWEIGHT_FIELDS := {"by": ["counterweight"], "skip": "v2", "wheel": "v2", "skip_yaw_deg": "n"}
+# "car" on a cable: a tram car wedged at_m up from its foot. The named place of the double beat frees it, and then it pulls
+# a ride along at this speed or faster. size: how many times as big as its model.
+const CAR_FIELDS := {"beat": "s", "at_m": "n", "size": "n", "pulls": "n"}
 # What lights a lip: two posts, one that leans, one beside a broken stump, one beside a signal, or one with two arms.
 const LIP_LAMPS := ["pair", "leaning", "broken", "signal", "twin"]
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
@@ -197,6 +202,10 @@ const LANDMARK_FIELDS := {
 }
 # Optional "smoke": the chimney the Warden's smoke rises from, instead of the landmark's top.
 const LANDMARK_SMOKE_FIELDS := {"at": "v3", "rise_m": "n", "wind": "v3", "width": "n", "foot": "s"}
+# Optional on the landmark, "goal_stops": places one can roll to on the way to the Warden, in order. The goal lamp
+# shows "at" until the ball has been inside "until" ([x_min, z_min, x_max, z_max]), then the next, at the end the Warden.
+# "mast": true puts the lamp on a mast beside the stop; without it only the screen shows the way.
+const GOAL_STOP_FIELDS := {"at": "v2", "until": "v4"}
 const WARDEN_FIELDS := {"mounting": "s", "anchor": "v3", "path": "a", "hardpoints": "n"}
 const SLOT_FIELDS := {"at": "v2", "facing_deg": "n"}
 const EVENT_FIELDS := {
@@ -224,8 +233,20 @@ const TROUGH_FIELDS := {
 	"mouth_len_m": "n", "stands_m": "n", "spans": "n", "held_spans": "n", "ground_points": "a", "low_wall_m": "n",
 }
 const STOPLOG_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "bays": "n", "pond": "a", "level": "n", "run": "a", "wrecks": "a"}
+const CARRY_FIELDS := {"from": "v2", "lip": "v2", "mps": "n", "toss_mps": "n"}
 const RAKE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "rise": "n", "travel": "n", "period_s": "n", "scrap": "n", "crew": "s"}
 const PIG_FIELDS := {"id": "s", "muzzle": "v2", "period_s": "n", "crew": "s", "run": "a", "rack": "v2", "rack_yaw_deg": "n"}
+# A ball must neither ram a hung machine from the road nor meet the beam after it.
+const HUNG_LOW_M := 7.0
+const HUNG_ROOM_M := 8.0
+const HUNG_SPAN_M := 24.0
+# Or it hangs in the ball's way on purpose, with its feet just off the ground, and slides to where the ball comes.
+const HUNG_IN_WAY_M := 2.6
+const HUNG_FIELDS := {"kind": "s", "up_m": "n"}
+const HUNG_LINE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "kind": "s", "up_m": "n", "beat": "n"}
+# Machines at their work, seen by whoever rolls up to them: far enough apart that one does not stand in another.
+const CREW_FIELDS := {"id": "s", "kind": "s", "yaw_deg": "n", "stand": "a"}
+const CREW_APART_M := 4.0
 const TANK_FIELDS := {"id": "s", "run": "a"}
 const DRESSING_FIELDS := {"id": "s", "model": "s", "from": "v2", "to": "v2", "lean_deg": "n"}
 const TROUGH_GAP_FIELDS := {"at_m": "n", "len_m": "n", "drop_m": "n", "sags_m": "n", "sag_m": "n", "lip_m": "n", "open_wall_m": "n"}
@@ -234,6 +255,36 @@ const CHUTE_FIELDS := {
 	"id": "s", "points": "a", "radius_m": "n", "flat_m": "n", "arc_deg": "n", "bend_radius_m": "n", "ease_m": "n",
 	"boards": "v2", "rails": "a", "logs": "a",
 }
+# Stay or go (stay_place.gd): the thing a ball hits, what each step moves and which find a job then leaves in the pot,
+# who comes ("from" is the place they come from) and which event rows a step calls (every_s 0 calls once).
+# Optional: "stands", grey blocks that hold the pieces until a model does; "event", for a place that owns an event row:
+# the first step starts it, later ones push it back, and the pot is paid still_s after it begins. Its steps may leave
+# out the piece, and a step that only starts it pays "none" and needs no company. "strikes": more places for the
+# storm's lightning from a step on, in a park whose storm has needles.
+const STAY_FIELDS := {"id": "s", "hit": "o", "steps": "a", "company": "a", "calls": "a"}
+const STAY_HIT_FIELDS := {"at": "v2", "yaw_deg": "n", "reach_m": "n", "model": "s", "scale": "n"}
+const STAY_STEP_FIELDS := {"find": ["none", "common", "rare", "relic"]}
+const STAY_EVENT_FIELDS := {"id": "s", "still_s": "n"}
+const STAY_PIECE_FIELDS := {"move": ["rise", "unfurl"], "look": ["cloth", "steel", "disc"], "at": "v2", "size": "v3", "yaw_deg": "n", "low": "n", "high": "n"}
+const STAY_COMPANY_FIELDS := {"from_step": "n", "kind": "s", "count": "n", "from": "v2", "every_s": "n"}
+const STAY_CALL_FIELDS := {"from_step": "n", "event": "s", "every_s": "n"}
+const STAY_STRIKE_FIELDS := {"from_step": "n", "at": "v2"}
+const STAY_STAND_FIELDS := {"at": "v2", "size": "v3"}
+const STAY_MAX_STEPS := 3
+const STAY_MIN_EVERY_S := 10.0
+# Some jobs wake the Warden (warden_release.gd). release: how many jobs it takes, where the Warden hangs, the yard
+# ([x, z, width, length] from its low corner) that a ball has to be in for it to come down, and how long that takes.
+# A job row: its ways, any of which finishes it, what it pays, and the outlet it sets running ("at" is the mouth,
+# "size" the fall below it). A way names a piece to break, a valve, an activity, or a line to cross
+# ("from" and "to" lie on the floor of the channel, "high_m" is how high above it still counts).
+const RELEASE_FIELDS := {"need": "n", "hang": "v3", "down_s": "n", "yard": "v4"}
+const JOB_FIELDS := {"id": "s", "ways": "a", "outlet": "o", "pays": ["none", "panel"]}
+const JOB_WAY_FIELDS := {
+	"break": {"on": "s", "id": "s"}, "valve": {"on": "s", "id": "s"}, "activity": {"on": "s", "id": "s"},
+	"pass": {"on": "s", "from": "v3", "to": "v3", "high_m": "n"},
+}
+const JOB_OUTLET_FIELDS := {"at": "v3", "size": "v3", "yaw_deg": "n"}
+const RELEASE_MIN_HANG_M := 30.0
 const DOMINO_FIELDS := {
 	"id": "s", "slabs": "a", "first_s": "n", "quicken": "n", "ram_mps": "v2", "pace": "v2", "ramp_deg": "n",
 	"wedge": "v3", "wedge_reach_m": "v2", "stay_m": "n",
@@ -374,11 +425,38 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	for id in rakes:
 		if float(rakes[id]["period_s"]) <= 0.0 or float(rakes[id]["travel"]) * 2.0 >= float(rakes[id]["span"]):
 			_add(out, id, "range", "the magnet needs a period above 0 and a beam longer than its travel")
+		if rakes[id].has("hangs") and _fields(out, id, rakes[id]["hangs"], HUNG_FIELDS) \
+				and (float(rakes[id]["hangs"]["up_m"]) < HUNG_LOW_M or float(rakes[id]["hangs"]["up_m"]) > float(rakes[id]["rise"]) - HUNG_ROOM_M):
+			_add(out, id, "range", "the machine hangs %d m up or more, and %d m or more under the beam" % [HUNG_LOW_M, HUNG_ROOM_M])
 	var pigs := _rows(out, park, "pig_rows", PIG_FIELDS) if park.has("pig_rows") else {}
 	for id in pigs:
 		if float(pigs[id]["period_s"]) <= 0.0:
 			_add(out, id, "range", "the machine needs a period above 0")
+		if pigs[id].has("perch"):
+			_fields(out, id, pigs[id]["perch"], HUNG_FIELDS)
 		_run_points(out, id, pigs[id]["run"])
+	var lines := _rows(out, park, "hung_rows", HUNG_LINE_FIELDS) if park.has("hung_rows") else {}
+	for id in lines:
+		var slides = lines[id].get("slides", 0.0)
+		if not _is_num(slides) or float(slides) < 0.0 or float(slides) * 2.0 + HUNG_ROOM_M > float(lines[id]["span"]):
+			_add(out, id, "range", "slides is how far the machine runs to either side, %d m clear of both posts together" % HUNG_ROOM_M)
+		elif float(slides) > 0.0 and float(lines[id]["up_m"]) > HUNG_IN_WAY_M:
+			_add(out, id, "range", "a machine that slides into the ball's way hangs %.1f m up or less" % HUNG_IN_WAY_M)
+		elif (float(slides) <= 0.0 and float(lines[id]["up_m"]) < HUNG_LOW_M) or float(lines[id]["span"]) < HUNG_SPAN_M:
+			_add(out, id, "range", "the machine hangs %d m up or more, between posts %d m apart or more" % [HUNG_LOW_M, HUNG_SPAN_M])
+	var crews := _rows(out, park, "crew_rows", CREW_FIELDS) if park.has("crew_rows") else {}
+	for id in crews:
+		var stand: Array = crews[id]["stand"]
+		if stand.is_empty() or not stand.all(func(p): return _is_vec(p, 2)):
+			_add(out, id, "points", "stand must be one or more [x, z] points")
+			continue
+		for i in range(1, stand.size()):
+			if Vector2(stand[i][0], stand[i][1]).distance_to(Vector2(stand[i - 1][0], stand[i - 1][1])) < CREW_APART_M:
+				_add(out, id, "range", "the machines stand %d m apart or more" % CREW_APART_M)
+	for id in rescues:
+		var holder := String(rescues[id].get("quiet_until", ""))
+		if holder != "" and not (rakes.has(holder) and rakes[holder].has("hangs")) and not (pigs.has(holder) and pigs[holder].has("perch")) and not lines.has(holder):
+			_add(out, id, "refs", "quiet_until %s holds no machine in the air" % holder)
 	var dressings := _rows(out, park, "dressing_rows", DRESSING_FIELDS) if park.has("dressing_rows") else {}
 	for id in dressings:
 		if not ResourceLoader.exists("res://assets/models/%s.glb" % String(dressings[id]["model"])):
@@ -394,6 +472,11 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var dominoes := _rows(out, park, "domino_rows", DOMINO_FIELDS)
 		for id in dominoes:
 			_domino_row(out, id, dominoes[id], homes)
+	var stays := _rows(out, park, "stay_rows", STAY_FIELDS) if park.has("stay_rows") else {}
+	for id in stays:
+		_stay_row(out, id, stays[id], events, String(park["map"]))
+	if stays.size() > 1:
+		_add(out, "stay_rows", "range", "a park has one place to stay, not %d" % stays.size())
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):
@@ -403,6 +486,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 
 	var landmark: Dictionary = park["landmark"]
 	_landmark(out, landmark, ctx)
+	if park.has("release") or park.has("job_rows"):
+		_release(out, park, contraptions, activities)
 
 	var places := {DROP_IN: true, LANDMARK: true}
 	for id in rows:
@@ -430,7 +515,7 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_park_row(out, id, rows[id], homes, routes, events)
 	var has_needles := false
 	for id in events:
-		_event_row(out, id, events[id], rows, homes, routes, activities)
+		_event_row(out, id, events[id], rows, homes, routes, activities.merged(stays))
 		var event: Dictionary = events[id]
 		if event.effect.has("needles"):
 			var points = event.effect.needles
@@ -438,6 +523,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 				_add(out, id, "needles", "needles require a lightning event and a list of ground positions")
 			else:
 				has_needles = true
+		for thrower in event.effect.get("rests_on", []):
+			if not event.effect.has("needles") or not contraptions.has(thrower) or contraptions[thrower]["kind"] != "launcher":
+				_add(out, id, "rests_on", "a storm with needles rests while a ball flies from a launcher, not %s" % str(thrower))
 	if landmark.get("warden") is Dictionary and landmark.warden.has("strike_relay"):
 		var hand: Dictionary = landmark.warden
 		var path = hand.get("path")
@@ -454,9 +542,16 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_site(out, id, row, rows)
 		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
 			_add(out, id, "finish", "unknown machinery finish")
+		if row.has("sag_m") and not (row["kind"] == "cable" and _is_num(row["sag_m"]) and float(row["sag_m"]) >= 0.0 and float(row["sag_m"]) <= ROPE_SAG_M):
+			_add(out, id, "sag", "sag_m draws a cable as a steel rope that hangs 0 to %s m" % ROPE_SAG_M)
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])
+		if row.has("car"):
+			if row["kind"] != "cable":
+				_add(out, id, "car", "only a cable carries a tram car")
+			elif _fields(out, id, row["car"], CAR_FIELDS) and row.has("floor") and float(row["car"]["pulls"]) < float(row["floor"]):
+				_add(out, id, "value", "the car pulls slower than the cable carries anyway")
 	for id in weather:
 		_weather_row(out, id, weather[id], events)
 	for id in activities:
@@ -578,6 +673,17 @@ static func _landmark(out: Array, landmark: Dictionary, ctx: Dictionary) -> void
 			_add(out, id, "type", "gate slot is not an object")
 		else:
 			_fields(out, id, slot, SLOT_FIELDS)
+	var stops = landmark.get("goal_stops", [])
+	if not stops is Array:
+		_add(out, id, "type", "goal_stops is not a list")
+		return
+	for stop in stops:
+		if not _fields(out, id, stop, GOAL_STOP_FIELDS):
+			continue
+		if stop.has("mast") and not stop["mast"] is bool:
+			_add(out, id, "type", "goal_stops.mast %s is not true or false" % str(stop["mast"]))
+		if float(stop["until"][0]) >= float(stop["until"][2]) or float(stop["until"][1]) >= float(stop["until"][3]):
+			_add(out, id, "goal_stops", "until %s must be [x_min, z_min, x_max, z_max]" % str(stop["until"]))
 
 
 static func _waymarks(out: Array, waymarks: Array, places: Dictionary) -> void:
@@ -646,6 +752,8 @@ static func _stoplog_row(out: Array, id: String, row: Dictionary, homes: Diction
 	if not _is_vec(row["pond"], 4) or float(row["pond"][2]) <= 0.0 or float(row["pond"][3]) <= 0.0:
 		_add(out, id, "points", "pond must be [x, z, width, length]")
 	_run_points(out, id, row["run"])
+	if row.has("carry") and _fields(out, id, row["carry"], CARRY_FIELDS) and float(row["carry"]["mps"]) <= 0.0:
+		_add(out, id, "range", "a carry needs a speed above 0")
 	for home in row["wrecks"]:
 		if not homes.has(home):
 			_add(out, id, "reference", "wrecks %s is no home row" % str(home))
@@ -659,6 +767,110 @@ static func _chute_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "points", "a rail is [x, z, degrees up the wall]")
 	if not (row["logs"] as Array).all(func(p): return _is_vec(p, 4)):
 		_add(out, id, "points", "a log is [x, z, metres off the middle, degrees turned]")
+
+
+static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionary, map_id: String) -> void:
+	if _fields(out, id, row["hit"], STAY_HIT_FIELDS):
+		if float(row["hit"]["reach_m"]) <= 0.0 or float(row["hit"]["scale"]) <= 0.0:
+			_add(out, id, "range", "the thing to hit needs a reach and a scale above 0")
+		if not ResourceLoader.exists("res://assets/models/%s.glb" % String(row["hit"]["model"])):
+			_add(out, id, "reference", "no model %s" % row["hit"]["model"])
+	var steps: int = (row["steps"] as Array).size()
+	if steps < 1 or steps > STAY_MAX_STEPS:
+		_add(out, id, "range", "a place has 1 to %d steps, not %d" % [STAY_MAX_STEPS, steps])
+	for step in row["steps"]:
+		if _fields(out, id, step, STAY_STEP_FIELDS) and (step.has("piece") or not row.has("event")):
+			_fields(out, id, step.get("piece"), STAY_PIECE_FIELDS)
+	if row.has("event") and _fields(out, id, row["event"], STAY_EVENT_FIELDS):
+		if not events.has(row["event"]["id"]):
+			_add(out, id, "reference", "owns %s, no event row" % row["event"]["id"])
+		elif not ParkEvents.answers(map_id, row["event"]["id"]):
+			_add(out, id, "off", "owns %s, which is off in this park and not started by hand" % row["event"]["id"])
+		if float(row["event"]["still_s"]) < 0.0:
+			_add(out, id, "range", "still_s is a time after the event begins")
+	for stand in row.get("stands", []):
+		_fields(out, id, stand, STAY_STAND_FIELDS)
+	for step in steps:
+		var find: String = row["steps"][step].get("find", "") if row["steps"][step] is Dictionary else ""
+		if find == "none":
+			if step > 0 or not row.has("event"):
+				_add(out, id, "find", "only the step that starts a place's event may pay nothing")
+			continue
+		if not row["company"].any(func(group): return group is Dictionary and int(group.get("from_step", 0)) == step + 1):
+			_add(out, id, "company", "nobody new comes with step %d, so it is a gift" % (step + 1))
+	for group in row["company"]:
+		if not _fields(out, id, group, STAY_COMPANY_FIELDS):
+			continue
+		if not Director.KIND_NAMES.has(group["kind"]):
+			_add(out, id, "reference", "%s is no roster kind" % group["kind"])
+		if int(group["count"]) < 1 or int(group["count"]) > Director.PackMuster.MAX_PACK:
+			_add(out, id, "range", "a wave is 1 to %d machines" % Director.PackMuster.MAX_PACK)
+		if float(group["every_s"]) < STAY_MIN_EVERY_S:
+			_add(out, id, "range", "waves come at least %d s apart" % int(STAY_MIN_EVERY_S))
+	for call_row in row["calls"]:
+		if not _fields(out, id, call_row, STAY_CALL_FIELDS):
+			continue
+		if not events.has(call_row["event"]):
+			_add(out, id, "reference", "calls %s, no event row" % call_row["event"])
+		elif not ParkEvents.answers(map_id, call_row["event"]):
+			_add(out, id, "off", "calls %s, which is off in this park and not started by hand" % call_row["event"])
+		if float(call_row["every_s"]) != 0.0 and float(call_row["every_s"]) < STAY_MIN_EVERY_S:
+			_add(out, id, "range", "a call comes once (0) or at least %d s apart" % int(STAY_MIN_EVERY_S))
+	for strike in row.get("strikes", []):
+		if _fields(out, id, strike, STAY_STRIKE_FIELDS) and not events.values().any(func(event): return event["effect"].has("needles")):
+			_add(out, id, "strikes", "no storm with needles in this park")
+	for entry in row["company"] + row["calls"] + row.get("strikes", []):
+		if entry is Dictionary and _is_num(entry.get("from_step")) and (int(entry["from_step"]) < 1 or int(entry["from_step"]) > steps):
+			_add(out, id, "range", "from_step %s is no step" % str(entry["from_step"]))
+
+
+static func _release(out: Array, park: Dictionary, contraptions: Dictionary, activities: Dictionary) -> void:
+	if not park.has("release") or not park.has("job_rows"):
+		_add(out, "release", "missing", "release and job_rows come together")
+		return
+	var jobs := _rows(out, park, "job_rows", JOB_FIELDS)
+	if not _fields(out, "release", park["release"], RELEASE_FIELDS):
+		return
+	var need := float(park["release"]["need"])
+	if need < 1.0 or need > jobs.size() or need != floorf(need):
+		_add(out, "release", "range", "%s of %d jobs is no count" % [str(need), jobs.size()])
+	if float(park["release"]["down_s"]) <= 0.0:
+		_add(out, "release", "range", "the Warden needs time to come down")
+	var warden = park["landmark"].get("warden")
+	if not warden is Dictionary or not _is_vec(warden.get("anchor"), 3):
+		_add(out, "release", "reference", "a release needs a landmark warden with an anchor")
+	elif float(park["release"]["hang"][1]) - float(warden["anchor"][1]) < RELEASE_MIN_HANG_M:
+		_add(out, "release", "reach", "the Warden hangs at least %d m above its stand, out of a ball's reach" % int(RELEASE_MIN_HANG_M))
+	var yard: Array = park["release"]["yard"]
+	var stand = warden.get("anchor") if warden is Dictionary else null
+	if float(yard[2]) <= 0.0 or float(yard[3]) <= 0.0:
+		_add(out, "release", "range", "the yard needs a width and a length")
+	elif _is_vec(stand, 3) and not Rect2(yard[0], yard[1], yard[2], yard[3]).has_point(Vector2(stand[0], stand[2])):
+		_add(out, "release", "yard", "the Warden's stand is not in its yard")
+	var pieces: Array = park.get("destructible_rows", []).map(func(piece): return piece.get("id", ""))
+	for id in jobs:
+		_fields(out, id, jobs[id]["outlet"], JOB_OUTLET_FIELDS)
+		if (jobs[id]["ways"] as Array).is_empty():
+			_add(out, id, "missing", "a job needs a way to be done")
+		for way in jobs[id]["ways"]:
+			if not way is Dictionary or not JOB_WAY_FIELDS.has(way.get("on")):
+				_add(out, id, "enum", "a way is on one of %s" % str(JOB_WAY_FIELDS.keys()))
+				continue
+			if not _fields(out, id, way, JOB_WAY_FIELDS[way["on"]]):
+				continue
+			var known := true
+			match way["on"]:
+				"break":
+					known = pieces.has(way["id"])
+				"valve":
+					known = contraptions.has(way["id"]) and contraptions[way["id"]]["kind"] == "valve"
+				"activity":
+					known = activities.has(way["id"])
+				"pass":
+					if way["from"][0] == way["to"][0] and way["from"][2] == way["to"][2]:
+						_add(out, id, "range", "a line to cross needs two ends")
+			if not known:
+				_add(out, id, "reference", "no %s %s in this park" % [way["on"], way.get("id")])
 
 
 static func _domino_row(out: Array, id: String, row: Dictionary, homes: Dictionary) -> void:
@@ -884,6 +1096,11 @@ static func _event_row(out: Array, id: String, row: Dictionary, rows: Dictionary
 	_fields(out, id, row["music_cue"], CUE_FIELDS)
 	if not site.is_empty() and GUARDED_SOCIETIES.has(site["society"]) and GUARDED_EVENT_KINDS.has(kind):
 		_add(out, id, "guardrail", "%s at %s, a %s row" % [kind, site["id"], site["society"]])
+
+
+# How long a row is announced before it begins: its own time, never under the floor for its kind.
+static func full_warning(row: Dictionary) -> float:
+	return maxf(float(row["telegraph"]["lead_s"]), _lead_floor(row))
 
 
 static func _lead_floor(row: Dictionary) -> float:

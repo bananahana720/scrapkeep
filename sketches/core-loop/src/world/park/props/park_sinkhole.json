@@ -1818,7 +1818,7 @@
    "template": "lamp_wall",
    "at": [
     264.2,
-    -179.1
+    -175.1
    ],
    "yaw_deg": 99.0,
    "near": "east_drift_kicker: lamps facing the wrong way"
@@ -1994,16 +1994,6 @@
    "near": "east_haulage_3: lunch spot, tally strokes"
   },
   {
-   "id": "s115_mid_tailings_cart",
-   "template": "mid_tailings_cart",
-   "at": [
-    -100.8,
-    142.2
-   ],
-   "yaw_deg": -62.3,
-   "near": "main_tube_lower_4: carts of tailings left"
-  },
-  {
    "id": "s116_pump_station",
    "template": "pump_station",
    "at": [
@@ -2124,16 +2114,6 @@
    "near": "west_breakthrough_3: basalt stubs, lichen caps"
   },
   {
-   "id": "s128_low_ferns",
-   "template": "low_ferns",
-   "at": [
-    31.3,
-    227.0
-   ],
-   "yaw_deg": -19.4,
-   "near": "main_tube_lower_7: ferns in the cracks"
-  },
-  {
    "id": "s129_pump_station",
    "template": "pump_station",
    "at": [
@@ -2142,36 +2122,6 @@
    ],
    "yaw_deg": 129.2,
    "near": "crosscut_drift: pumped dry, left parked"
-  },
-  {
-   "id": "s131_low_stones",
-   "template": "low_stones",
-   "at": [
-    -52.0,
-    227.0
-   ],
-   "yaw_deg": -26.0,
-   "near": "main_tube_lower_5: rimstone and lichen"
-  },
-  {
-   "id": "s135_mid_skylight_garden",
-   "template": "mid_skylight_garden",
-   "at": [
-    10.0,
-    110.0
-   ],
-   "yaw_deg": 143.9,
-   "near": "main_tube_lower_6: ferns under the skylight"
-  },
-  {
-   "id": "s136_low_ferns",
-   "template": "low_ferns",
-   "at": [
-    118.0,
-    150.0
-   ],
-   "yaw_deg": 157.0,
-   "near": "main_tube_lower_7: ferns in the cracks"
   },
   {
    "id": "s139_low_gear",
@@ -2222,16 +2172,6 @@
    ],
    "yaw_deg": 102.3,
    "near": "west_breakthrough_6: ferns in the cracks"
-  },
-  {
-   "id": "s144_low_gear",
-   "template": "low_gear",
-   "at": [
-    -88.0,
-    229.0
-   ],
-   "yaw_deg": 142.4,
-   "near": "crosscut_drift: dropped gear in the dust"
   },
   {
    "id": "f10_low_gear",

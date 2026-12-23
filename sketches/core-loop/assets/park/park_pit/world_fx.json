@@ -18,6 +18,11 @@
         84,
         0
       ]
+    },
+    {
+      "mount": "recipe",
+      "set": "dig_vent",
+      "contraption": "dust_devil_east"
     }
   ]
 }

@@ -4,9 +4,10 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Palette := preload("res://src/core/palette.gd")
+const KeyRoom := preload("res://src/ui/key_room.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 
@@ -15,17 +16,18 @@ const DRIVE_LEARNED := 0.3
 const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
 const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
-const DRIVE_WORD := "DRIVE"
 const DRIVE_KEY := 26.0
 const DRIVE_GAP := 2.0
 const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
-const SLAM_WORD := "SLAM"
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
+# A plate that only a slam breaks: its key stands at the far edge, for a ball in the air above it.
+const PLATE_REACH := 16.0
+const PLATE_EDGE := Vector3(0.0, 1.2, 0.0)
 const BALL_OFFSET := Vector2(-UiTokens.GAP_XXL - 34.0, -2.0)
 const KEY_H := 28.0
 const GAP := 6.0
-const WORD_SIZE := UiTokens.BODY
+const PLATE_PAD := 8.0
 const PLATE_SHOW := 1.4
 const STREAK_GROW := 0.18
 const STREAK_FADE := 0.35
@@ -39,6 +41,7 @@ var game
 var profile
 var shown: Array = []
 var _placed: Array = []
+var _side := {}
 var _steered := 0.0
 var _lead_left := 0.0
 var _drive_done := false
@@ -46,6 +49,7 @@ var _was_drawn := {}
 var _glance := {}
 var _contact := {}
 var _plate_shown := false
+var _plate_at := Vector3.INF
 var _plate_retired := false
 
 
@@ -57,7 +61,7 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.run_started.connect(func(_class_id: String): new_run())
 	game.events.warden_engaged.connect(func(_stage: int): _lead_left = 0.0)
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
-		if game.flow.in_play() and not game.player.harpoon_landing() and _slam_spots().any(func(spot): return at.distance_to(spot) <= SLAM_REACH):
+		if game.flow.in_play() and not game.player.harpoon_landing() and (_slam_spots() + [_plate_at]).any(func(spot): return at.distance_to(spot) <= SLAM_REACH):
 			profile.add_use("slam"))
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
@@ -73,6 +77,7 @@ func new_run() -> void:
 	_was_drawn = {}
 	_glance = {}
 	_plate_retired = false
+	_plate_at = Vector3.INF
 
 
 func retired(id: String) -> bool:
@@ -140,13 +145,36 @@ func step(delta: float, stage_card := false) -> void:
 	_was_drawn = drawn_now
 
 
+# The far edge of a whole plate that only a slam breaks, under a ball in the air. INF: none.
+func _plate_below(ball: Vector3) -> Vector3:
+	var pieces = game.ctx.get("destructibles") if game.get("ctx") != null else null
+	if pieces == null or not pieces.has_method("break_by_of"):
+		return Vector3.INF
+	for id: String in pieces.ids():
+		if pieces.break_by_of(id) != "slam" or pieces.state_of(id) != "intact":
+			continue
+		var box: AABB = pieces.bounds_of(id)
+		var mid := box.get_center()
+		var over := Vector3(mid.x - ball.x, 0.0, mid.z - ball.z)
+		if ball.y > box.end.y and over.length() <= PLATE_REACH:
+			var way: Vector3 = over.normalized() if over.length() > 1.0 else Vector3(game.player.planar_velocity()).normalized()
+			return mid + way * (maxf(box.size.x, box.size.z) * 0.5 + 1.0) + PLATE_EDGE
+	return Vector3.INF
+
+
 func _teach_slam(player) -> void:
-	var parts: Array = [{"key": Glyphs.of("haul")}, {"word": SLAM_WORD}]
+	var parts: Array = [{"key": Glyphs.of("haul")}]
 	if player.state.grounded:
 		parts.push_front({"key": Glyphs.of("jump")})
 	# A skip that is the job carries its own tag; a second set of keys beside the ball reads as a second job.
 	if core_open():
 		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
+		return
+	var ball: Vector3 = player.shown_position()
+	var plate := _plate_below(ball) if not player.state.grounded else Vector3.INF
+	if plate.is_finite():
+		_plate_at = plate
+		_add("slam", plate, Vector2.ZERO, "centre", parts)
 
 
 func _on_glanced(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
@@ -232,7 +260,7 @@ func _drive_parts() -> Array:
 				keys.x += width + DRIVE_GAP
 		keys.x -= DRIVE_GAP
 		parts[0].at = parts[2].at * Vector2(1, -1)
-	parts.append({"word": DRIVE_WORD, "cluster": keys})
+	parts.append({"cluster": keys})
 	return parts
 
 
@@ -249,10 +277,10 @@ func _add(id: String, world: Vector3, offset: Vector2, align: String, parts: Arr
 
 static func row_width(parts: Array) -> float:
 	if not parts.is_empty() and parts.back().has("cluster"):
-		return parts.back().cluster.x + UiFonts.width(DRIVE_WORD, UiTokens.CAPTION) + 44.0
+		return parts.back().cluster.x
 	var w := 0.0
 	for part in parts:
-		w += Keycap.size_of(part["key"], KEY_H).x + GAP if part.has("key") else UiFonts.width(part["word"], WORD_SIZE) + GAP * 2.0
+		w += Keycap.size_of(part["key"], KEY_H).x + GAP
 	return w - GAP
 
 
@@ -269,28 +297,50 @@ func drawn_words() -> PackedStringArray:
 		return out
 	for lesson in shown:
 		for part in lesson["parts"]:
-			out.append_array(Keycap.words(part["key"]) if part.has("key") else PackedStringArray([part["word"]]))
+			if part.has("key"):
+				out.append_array(Keycap.words(part["key"]))
 	return out
 
 
 func word_colors() -> Array[Color]:
 	if not visible or drawn_words().is_empty():
 		return []
-	return [EventKinds.UI_ROWS["key_glyph"]["color"], EventKinds.role_color("live")]
+	return [Palette.LEDGER_CREAM]
 
 
 func word_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if not visible or shown.is_empty():
 		return out
-	var placed := _placed if not _placed.is_empty() else _placements()
+	return _rects(_placed if not _placed.is_empty() else _placements())
+
+
+# Where the lessons stood when they were last drawn.
+func last_rects() -> Array[Rect2]:
+	return _rects(_placed if visible else [])
+
+
+static func _rects(placed: Array) -> Array[Rect2]:
+	var out: Array[Rect2] = []
 	for lesson in placed:
-		if lesson.has("dir") or lesson["parts"].is_empty():
-			continue
-		var w := row_width(lesson["parts"])
-		var h: float = lesson.parts.back().cluster.y if lesson.parts.back().has("cluster") else KEY_H
-		out.append(Rect2(Vector2(float(lesson["at"].x), float(lesson["at"].y) - h * 0.5), Vector2(w, h)))
+		if not lesson.has("dir") and not lesson["parts"].is_empty():
+			out.append(_row(lesson["at"], lesson["parts"]))
 	return out
+
+
+static func _row(at: Vector2, parts: Array) -> Rect2:
+	var h: float = parts.back().cluster.y if parts.back().has("cluster") else KEY_H
+	return Rect2(Vector2(at.x, at.y - h * 0.5), Vector2(row_width(parts), h))
+
+
+# The other side of the ball while a machine stands on this one. INF: on both.
+func _beside_ball(id: String, cam: Camera3D, ball: Vector3, at: Vector2, offset: Vector2, parts: Array) -> Vector2:
+	var across := Vector2(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS).x - offset.x, at.y)
+	var taken := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
+	taken.append_array(game.hud.key_glyphs.last_rects())
+	var spot := KeyRoom.pick([_row(at, parts), _row(across, parts)], _side.get(id, -1), taken)
+	_side[id] = spot
+	return Vector2.INF if spot < 0 else [at, across][spot]
 
 
 var _phys_accum := 0.0
@@ -324,6 +374,14 @@ func _placements() -> Array:
 			point -= cam.global_basis.x * Tuning.RADIUS
 		var at: Vector2 = cam.unproject_position(point) + lesson["offset"]
 		at.x -= row_width(lesson["parts"]) * (1.0 if lesson["align"] == "end" else 0.5)
+		if not lesson["parts"].back().has("cluster"):
+			var room := Vector2(PLATE_PAD, KEY_H * 0.5 + PLATE_PAD * 0.7)
+			var plate := Rect2(at - room, Vector2(row_width(lesson["parts"]) + PLATE_PAD * 2.0, room.y * 2.0))
+			at.y = BossSpot.over_mark(plate, game.hud.boss_spot.mark_box()).position.y + room.y
+		if lesson["align"] == "end" and is_inside_tree():
+			at = _beside_ball(lesson["id"], cam, lesson["world"], at, lesson["offset"], lesson["parts"])
+			if not at.is_finite():
+				continue
 		out.append({"at": at.round(), "parts": lesson["parts"]})
 	return out
 
@@ -352,7 +410,6 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var cap_color: Color = EventKinds.UI_ROWS["key_glyph"]["color"]
 	var live := EventKinds.role_color("live")
 	for lesson in _placed:
 		if lesson.has("dir"):
@@ -362,39 +419,28 @@ func _draw() -> void:
 		if lesson.parts.back().has("cluster"):
 			_draw_drive(at, lesson.parts)
 			continue
+		var row := Rect2(at - Vector2(0.0, KEY_H * 0.5), Vector2(row_width(lesson.parts), KEY_H))
+		UiDraw.steel_plate(self, row.grow_individual(PLATE_PAD, PLATE_PAD * 0.7, PLATE_PAD, PLATE_PAD * 0.7))
 		var x := at.x
-		var y := at.y
 		for part in lesson["parts"]:
-			if part.has("key"):
-				var size := Keycap.size_of(part["key"], KEY_H)
-				Keycap.draw(self, Vector2(x + size.x * 0.5, y), part["key"], cap_color, KEY_H)
-				x += size.x + GAP
-			else:
-				var word: String = part["word"]
-				UiDraw.text(self, x, y, word, WORD_SIZE, live)
-				x += UiFonts.width(word, WORD_SIZE) + GAP * 2.0
+			var size := Keycap.size_of(part["key"], KEY_H)
+			_draw_key(Vector2(x + size.x * 0.5, at.y), part["key"], KEY_H, false, 1.0)
+			x += size.x + GAP
+
+
+# A cream enamel key. Held down it is hollow, so the press shows by shape.
+func _draw_key(at: Vector2, key: String, height: float, down: bool, alpha: float) -> void:
+	var cream := Color(Palette.LEDGER_CREAM, alpha)
+	var steel := Color(UiTokens.INK, alpha)
+	var drawn := Keycap.is_mouse(key)
+	Keycap.draw(self, at, key, cream if down or drawn else steel, height, steel if down else cream, cream if down else cream.darkened(0.35))
 
 
 func _draw_drive(at: Vector2, parts: Array) -> void:
 	var alpha := 1.0 - smoothstep(0.25, 1.0, _steered / maxf(DRIVE_LEARNED, 0.01))
-	var width: float = parts.back().cluster.x
-	var end := at.x + row_width(parts)
-	var x := at.x + width + 6.0
-	var tab := Rect2(x, at.y - 18.0, end - x, 36.0)
-	UiDraw.pill(self, tab, Color(Palette.CHARCOAL, 0.94), Color(Palette.COPPER, 0.85), alpha)
-	UiDraw.text(self, x + 8.0, at.y, DRIVE_WORD, UiTokens.CAPTION, Color(Palette.LEDGER_CREAM, alpha))
-	for i in 2:
-		var tip := Vector2(end - 7.0 - i * 7.0, at.y)
-		draw_polyline(PackedVector2Array([tip + Vector2(-5, -7), tip, tip + Vector2(-5, 7)]), Color(Palette.SODIUM, alpha), 3.0, true)
 	for i in parts.size() - 1:
 		var key: Dictionary = parts[i]
-		var centre: Vector2 = at + key.at
-		var height := width if parts.size() == 2 else DRIVE_KEY
-		var lit_cap: bool = key.down
-		Keycap.draw(self, centre, key.key, Color(Palette.CHARCOAL if lit_cap else Palette.LEDGER_CREAM, alpha), height,
-			Color(Palette.SODIUM if lit_cap else Palette.CHARCOAL, 0.95 * alpha), Color(Palette.SODIUM if lit_cap else Palette.COPPER, alpha))
-		if lit_cap:
-			draw_line(centre + Vector2(-5, 9), centre + Vector2(5, 9), Color(Palette.CHARCOAL, alpha), 2.0)
+		_draw_key(at + key.at, key.key, parts.back().cluster.x if parts.size() == 2 else DRIVE_KEY, key.down, alpha)
 
 
 func _draw_streak(streak: Dictionary, live: Color) -> void:

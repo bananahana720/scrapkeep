@@ -17,6 +17,22 @@ var _dry := Vector3.ZERO
 func _ready() -> void:
 	warning_only = true
 	super()
+	_iron.name = "MoltenIron"
+	_material.shader = Pour
+	_material.set_shader_parameter("rim", r_out)
+	_iron.material_override = _material
+	_iron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_iron.hide()
+	add_child(_iron)
+	_iron.global_position = centre
+	_glow = get_parent().get_node("BowlLighting").pour_light()
+	tree_exiting.connect(_cool, CONNECT_ONE_SHOT)
+	if not aiming():
+		_cast()
+
+
+# The iron is cast to the ground it will cover, so it waits until the edge has stopped.
+func _cast() -> void:
 	var fill := Threat.marks(descriptor(), false).filter(func(m): return m.layer == "fill")
 	var fitted := GroundMark.new().fit(fill, ground_at, ground_many, DRAW_LIFT)
 	var vertices: PackedVector3Array = fitted[0].tris.duplicate()
@@ -28,17 +44,7 @@ func _ready() -> void:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	var surface := ArrayMesh.new()
 	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_iron.name = "MoltenIron"
 	_iron.mesh = surface
-	_material.shader = Pour
-	_material.set_shader_parameter("rim", r_out)
-	_iron.material_override = _material
-	_iron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_iron.hide()
-	add_child(_iron)
-	_iron.global_position = centre
-	_glow = get_parent().get_node("BowlLighting").pour_light()
-	tree_exiting.connect(_cool, CONNECT_ONE_SHOT)
 
 
 # Clear the renderer's light overlaps before it releases the bowl meshes.
@@ -76,6 +82,8 @@ func heat() -> float:
 
 func step(delta: float) -> void:
 	super(delta)
+	if _iron.mesh == null and not aiming():
+		_cast()
 	_iron.visible = is_live()
 	if _glow.visible and not is_live():
 		_cool()

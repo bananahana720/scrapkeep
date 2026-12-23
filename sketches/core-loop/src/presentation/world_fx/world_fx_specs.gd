@@ -193,10 +193,6 @@ const SPECS := {
 	"lm_island_tether_sparks": {"attach": "anchor", "shape": "glint", "blend": "add", "motion": false,
 		"pulse": [1.8, 0.25], "max": 12, "life": 0.5, "speed": [1.0, 3.0], "spread": 180.0, "gravity": -3.0,
 		"size": [0.45, 0.9], "colour": ["EMBER", "BRASS"], "alpha": 1.0, "glow": 1.5, "lod_m": 220.0, "low": 0.5},
-	"lm_spire_ribbons": {"attach": "anchor", "shape": "streak", "blend": "mix", "width": 0.2,
-		"max": 70, "life": 3.0, "speed": [0.0, 0.5], "orbit": [0.12, 0.18], "dir": Vector3.UP, "spread": 5.0, "gravity": 2.2,
-		"size": [4.5, 9.0], "emit": {"ring": 17.0, "inner": 0.85, "height": 6.0}, "colour": "CLOUD", "alpha": 0.4,
-		"lod_m": 480.0, "low": 0.5, "aabb": AABB(Vector3(-40, -10, -40), Vector3(80, 60, 80))},
 
 	"relay_charge_motes": {"attach": "anchor", "shape": "dot", "blend": "add", "level": true,
 		"max": 80, "life": 1.6, "speed": [0.0, 0.0], "radial": [-14.0, -12.0], "gravity": 2.0, "orbit": [0.12, 0.18],
@@ -337,7 +333,6 @@ const SETS := {
 	"landmark_headframe": ["lm_headframe_beam_dust", "lm_headframe_sheave_sparks"],
 	"landmark_sinkhole": ["lm_sinkhole_vortex", "lm_sinkhole_grit"],
 	"landmark_sky_island": ["lm_island_shed", "lm_island_dust_trail", "lm_island_tether_sparks"],
-	"landmark_spire": ["lm_spire_ribbons"],
 	"relay": ["relay_charge_motes", "relay_charge_column"],
 	"secret": ["secret_glint"],
 	"camp": ["camp_fire_embers"],

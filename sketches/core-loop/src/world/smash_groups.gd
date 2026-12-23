@@ -22,6 +22,9 @@ const PIECES := {
 	"deck_kite": {"size": Vector3(5.0, 1.8, 3.5), "tier": 1, "family": "wood"},
 	"wheel_cover": {"size": Vector3(6.6, 2.4, 6.6), "tier": 1, "family": "wood"},
 	"cage_rope": {"size": Vector3(1.2, 8.0, 1.2), "tier": 1, "family": "wood"},
+	"capstan": {"size": Vector3(3.7, 1.62, 1.84), "tier": 1, "family": "wood"},
+	"bitts": {"size": Vector3(2.35, 1.44, 0.92), "tier": 1, "family": "wood"},
+	"windlass": {"size": Vector3(2.49, 1.58, 1.12), "tier": 1, "family": "wood"},
 }
 # These snap, tear or spill with a sound of their own on top of the wood.
 const SOUNDS := {"warp_frame": SNAP, "wind_screen": SNAP, "cloth_line": SNAP, "cage_rope": SNAP, "dye_vat": SPILL}
@@ -160,7 +163,7 @@ func _stand(row: Dictionary) -> void:
 			"on_break": func(id: String, at: Vector3) -> void: _broke(id, at, group, i),
 		}
 		if _show != null:
-			piece.merge(_show.dress(kind, size.y * 0.5, piece["id"], i))
+			piece.merge(_show.dress(kind, size.y * 0.5, piece["id"], i, piece["at"]))
 		_pieces.add_piece(piece)
 	if _show != null and row.has("yarn_to"):
 		_show.string_yarn(String(row["id"]), group.spots, Vector3(float(row["yarn_to"][0]), 0.0, float(row["yarn_to"][1])))

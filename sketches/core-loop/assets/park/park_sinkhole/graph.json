@@ -1,14 +1,7 @@
 {
-  "bake_sha256": "f5a91eebaa18f60abf9274338ca6cc6e90ab9f576c3221da7683826c597ebcdf",
+  "bake_sha256": "1e1b67568db26dbfbb6028f04c8783622680d76aa1c3c623dd4dbef8e84b44e1",
   "beacon_ok": true,
-  "breaches": [
-    {
-      "action": "move",
-      "detail": "within 40 m of the door: home gallery_lamps (site west_gallery_1)",
-      "pocket": "malpais_ridge_relay",
-      "rule": "clear_ring"
-    }
-  ],
+  "breaches": [],
   "bytes": 881816,
   "edges": 306238,
   "files": {
@@ -31,7 +24,7 @@
   "longest_est_m": 2443,
   "map": "park_sinkhole",
   "nodes": 40426,
-  "park_sha256": "050214e66ac789a0b583701b4d6c6fe476d1bb27039faa85a489d6cec0187641",
+  "park_sha256": "aad94b9442f09d7f8d8fa6b8bee2e42db79382958a39665b05476a46393b3a07",
   "pockets": [
     {
       "clear_ring": [],
@@ -116,9 +109,7 @@
       "site": "west_chamber"
     },
     {
-      "clear_ring": [
-        "home gallery_lamps (site west_gallery_1)"
-      ],
+      "clear_ring": [],
       "d_landmark": 786,
       "d_spawn": 284,
       "detour_m": 57,

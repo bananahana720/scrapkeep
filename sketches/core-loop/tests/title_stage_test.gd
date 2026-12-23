@@ -2,10 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
-const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
-const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
-const TitlePortrait := preload("res://src/presentation/title_portrait.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("title_stage_test")
@@ -41,7 +38,7 @@ func _run() -> void:
 		quit(_t.verdict())
 		return
 	_t.check("title stage is shown", display.active and display.stage.visible and display._layer.visible)
-	_t.check("the full-screen deck alone renders while the park builds", root.disable_3d and not display.viewport.disable_3d)
+	_t.check("the full-screen title alone renders while the park builds", root.disable_3d and not display.viewport.disable_3d)
 	var bodies_before := _bodies(root)
 	display.set_camp_walk(true)
 	_t.check("walking in camp restores the main view", not root.disable_3d)
@@ -54,18 +51,17 @@ func _run() -> void:
 	_t.check("returning to the menu covers the park again", root.disable_3d)
 	_t.eq("switching title views preserves the loaded physics bodies", _bodies(root), bodies_before)
 	_t.eq("stage has no collision objects", _colliders(display), 0)
-	# W1-47: the deck is the game's finished models, never shapes built in code (the audit counted 20).
 	var built: Array = display.stage.find_children("*", "MeshInstance3D", true, false).filter(
-		func(view): return view.is_visible_in_tree() and view.layers != 0 and view.mesh is PrimitiveMesh)
-	_t.eq("the deck draws no code-built shapes", built.map(func(view): return String(view.name)), [])
-	for row in display.DECK:
-		_t.check(String(row[0]) + " is on the deck from its model", display.stage.get_node_or_null(String(row[0])) != null)
+		func(view): return view.is_visible_in_tree() and view.layers != 0 and view.mesh is PrimitiveMesh and not display.camp.is_ancestor_of(view))
+	_t.eq("no guest is a stand-in shape", built.map(func(view): return String(view.name)), [])
+	_check_view(display)
+	_only_who_is_home(game, display)
 	for pilot in ["SableShell", "RivetShell", "KestShell"]:
 		var shell: Node = display.stage.get_node_or_null(pilot)
 		_t.check(pilot + " has real core, pod and seated pilot", shell != null and shell.find_child("Core", true, false) != null
 			and shell.find_child("Pod", true, false) != null and shell.find_child("AnimatedPilot", true, false) != null)
 		_t.check(pilot + " shows the working cockpit", shell.find_child("CraftCockpitRig", true, false) != null)
-		_on_deck(display, shell)
+		_on_ground(display, shell)
 	var companion: Node = display.stage.get_node_or_null("SPIL9")
 	var rigs: Array[Node] = companion.find_children("*", "Skeleton3D", true, false) if companion != null else []
 	var rig: Skeleton3D = rigs[0] as Skeleton3D if not rigs.is_empty() else null
@@ -81,15 +77,16 @@ func _run() -> void:
 	await _capture(game, "title")
 	display.set_process(false)
 	await _check_grip(display)
-	_opening_portrait(game, display)
+	_ball_comes_home(game, display)
 	display.set_process(true)
 	GraphicsPreset.apply("low")
-	_t.near("low holds the whole cockpit", display.camera.fov, display.COCKPIT_FOV, 0.01)
+	_t.near("low holds the whole view", display.camera.fov, display.camp.fov, 0.01)
 	before = display.camera.transform
 	await process_frame
 	await process_frame
 	_t.check("low preset holds a static frame", not display.is_processing() and display.camera.transform.is_equal_approx(before))
-	_t.check("low disables costly lighting", not display._environment.ssao_enabled and not display._environment.glow_enabled and not display._sun.shadow_enabled)
+	_t.check("low disables costly lighting", not display.camp.environment.ssao_enabled and not display.camp.environment.glow_enabled)
+	_t.check("low throws no shadow of the sun", not (display.camp.get_node("Sun") as DirectionalLight3D).shadow_enabled)
 	_t.eq("low respects viewport MSAA", display.viewport.msaa_3d, GraphicsPreset.PRESETS.low.msaa)
 	GraphicsPreset.apply("high")
 	_t.check("preset change resumes drift", display.is_processing())
@@ -101,11 +98,10 @@ func _run() -> void:
 		game.screens.toggle_help()
 	game.flow.press_start()
 	display.frame()
-	_t.near("Play returns to the full deck", display.camera.fov, 39.0, 0.01)
-	_t.near("pilot select clears the title grin", _shape(display, PilotReactions.MORPH_CHEER), 0.0, 0.01)
+	_t.near("Play returns to the full view", display.camera.fov, display.camp.fov, 0.01)
 	_t.eq("opens class select", game.flow.state_name(), "class_select")
 	_t.check("class select retains title stage", display.active and display.stage.visible and display._layer.visible)
-	_t.check("pilot select still draws only the deck", root.disable_3d)
+	_t.check("pilot select still draws only the title", root.disable_3d)
 	await _capture(game, "class-select")
 	game.flow.choose_class(0)
 	_t.check("class choice starts a run", game.flow.in_play())
@@ -115,6 +111,7 @@ func _run() -> void:
 	_t.eq("play keeps chase camera", game.camera.cam.get_instance_id(), main_camera)
 	game.flow.show_title()
 	_t.check("return to title restores stage", display.active and display.stage.visible and display._layer.visible)
+	await _picture_gives_way(game.screens)
 	for def in game.flow.classes:
 		display.cast_hero(def.id)
 		display.frame()
@@ -124,7 +121,7 @@ func _run() -> void:
 				actor = display.stage.get_node(seat.name)
 		if not _t.check(def.id + " has a hero seat", actor != null):
 			continue
-		_on_deck(display, actor)
+		_on_ground(display, actor)
 		var toward_camera := actor.global_position.direction_to(display.camera.global_position)
 		_t.check(def.id + " faces the camera even between glances", -actor.basis.z.normalized().dot(toward_camera) >= 0.8)
 		_t.check(def.id + " leaves the menu side free", display.camera.unproject_position(actor.global_position).x > display.viewport.size.x * 0.55)
@@ -135,13 +132,31 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _shape(display: Node, key: StringName) -> float:
-	var fox := display.stage.get_node("SableShell").find_child("AnimatedPilot", true, false) as Node3D
-	for mesh in PilotReactions.collect_morph_meshes(fox):
-		var index := mesh.find_blend_shape_by_name(key)
-		if index >= 0:
-			return mesh.get_blend_shape_value(index)
-	return -1.0
+# The still picture of the yard fades off the live view. A cut would let whoever stands there pop up.
+func _picture_gives_way(screens: Node) -> void:
+	var still := screens.find_child("DawnBackdrop", true, false) as Control
+	still.show()
+	screens.on_title_stage_ready()
+	await process_frame
+	await process_frame
+	_t.check("the still picture is there while it fades", still.visible and still.modulate.a > 0.0 and still.modulate.a < 1.0, str(still.modulate.a))
+	for i in 2000:
+		if not still.visible:
+			break
+		await process_frame
+	_t.check("then it is gone, ready for its next use", not still.visible and still.modulate.a == 1.0)
+
+
+# On a fresh save the player's ball is the only one. Everybody freed has theirs in the yard from then on.
+func _only_who_is_home(game: Node, display: Node) -> void:
+	var standing := func() -> Array: return display.PILOTS.map(func(row): return String(row.name)).filter(func(label): return display.stage.get_node(label).visible)
+	_t.eq("a fresh save shows one ball", standing.call(), ["SableShell"])
+	game.ctx.profile.unlock_pilot("runner_gunner")
+	game.flow.press_start()
+	game.flow.show_title()
+	_t.eq("a freed pilot stands in the yard", standing.call(), ["SableShell", "RivetShell"])
+	game.ctx.profile.unlock_pilot("demolitions_caster")
+	display.cast_hero()
 
 
 func _check_grip(display: Node) -> void:
@@ -161,109 +176,74 @@ func _check_grip(display: Node) -> void:
 	_t.check("the pilot keeps a fist on the yoke through a breath", gaps.size() >= 2 and gaps.max() < 0.003, str(gaps))
 
 
-func _opening_portrait(game: Node, display: Node) -> void:
-	var fox := display.stage.get_node("SableShell").find_child("AnimatedPilot", true, false) as Node3D
-	var body := PilotReactions.collect_morph_meshes(fox)[0] as MeshInstance3D
-	var ink := body.material_override as ShaderMaterial
-	var portrait := fox.find_child("TitlePortrait", true, false) as TitlePortrait
-	if not _t.check("the opening print is on the skinned head", portrait != null and portrait.active and ink != null
-			and ink.get_shader_parameter("portrait") == load("res://assets/ui/rivet_dawn.svg")):
-		return
-	var tail := fox.find_child("TailTip", true, false) as MeshInstance3D
-	var yoke := fox.get_parent().find_child("YokeRig", true, false) as MeshInstance3D
-	var panel := fox.get_parent().find_child("GaugeCluster", true, false) as MeshInstance3D
-	var metal := yoke.material_override as ShaderMaterial
-	var cloth := tail.material_override as ShaderMaterial
-	if not _t.check("ink reaches the tail and both controls", cloth != null and cloth != ink and cloth.shader == ink.shader
-			and metal != null and panel.material_override == metal and metal.get_shader_parameter("control")):
-		return
-	var contour := ink.next_pass as ShaderMaterial
-	var hem := cloth.next_pass as ShaderMaterial
-	var gameplay := InkOutline.ink("pilot")
-	_t.check("the title binds a heavier private contour from scarf to boots", contour != null and hem != null
-		and contour.get_shader_parameter("width_px") >= 3.0 and contour.get_shader_parameter("width_px") == hem.get_shader_parameter("width_px")
-		and gameplay.get_shader_parameter("width_px") == InkOutline.WIDTH_PX.pilot)
-	_t.check("the outline masks the painted face instead of retracing the eyes", contour != null and hem != null and contour.shader != hem.shader
-		and contour.get_shader_parameter("to_head") == ink.get_shader_parameter("to_head"))
-	_t.check("fox squints and grins in the match shot", _shape(display, PilotReactions.MORPH_CHEER) > 0.9
-		and _shape(display, PilotReactions.MORPH_WINCE) > 0.5)
+# The picture, its light and its distances belong together and stand where the lens stood.
+func _check_view(display: Node) -> void:
+	var paint: ShaderMaterial = display.camp.get_node("Picture").material_override
+	var size := (paint.get_shader_parameter("reach") as Texture2D).get_size()
+	for sheet in display.camp.SHEETS:
+		_t.eq(sheet + " covers the same view as the distances", (paint.get_shader_parameter(sheet) as Texture2D).get_size(), size)
+	_t.eq("the card shows the same view", (load("res://assets/ui/title/card.webp") as Texture2D).get_size(), size)
+
+
+func _ball_comes_home(game: Node, display: Node) -> void:
 	var reduced: bool = game.camera.reduced_motion
+	var hero: Node3D = display._hero
+	var rest: Vector3 = display.camp.cradle().origin + Vector3.UP * display.SEAT_UP
 	game.set_reduced_motion(true)
+	display.intro_hold = true
+	_t.check("reduced motion skips the arrival", not display.deck_opening())
 	display.frame()
 	var still: Transform3D = display.camera.transform
 	display.advance(1.0)
-	_t.near("reduced motion holds the gaze", ink.get_shader_parameter("glance"), 0.0, 0.001)
-	_t.near("reduced motion holds the reflection", metal.get_shader_parameter("lean"), 0.0, 0.001)
-	_t.check("reduced motion holds a static cockpit", display.camera.transform.is_equal_approx(still) and display.camera.fov == display.COCKPIT_FOV)
+	_t.check("reduced motion holds a still view", display.camera.transform.is_equal_approx(still) and hero.position.is_equal_approx(rest))
 	game.set_reduced_motion(false)
-	display.intro_hold = true
-	display.advance(1.0)
-	_t.near("the gaze waits for Play", ink.get_shader_parameter("glance"), 0.0, 0.001)
-	_t.check("the painted fox has a matching portrait", display.deck_opening())
 	for hz in [60, 90, 120]:
 		display.intro_hold = true
-		display.unseal_deck(0.6)
-		display.frame()
-		_t.near("the iris holds the painted eye scale", display.camera.fov, 11.4, 0.01)
-		_t.near("the print matches the poster through the wipe", ink.get_shader_parameter("poster"), 1.0, 0.001)
+		_t.check("the cradle is empty while the card opens at %d Hz" % hz, display.deck_opening())
 		display.unseal_deck(1.0)
+		display.advance(1.0 / hz)
+		_t.check("the ball waits out of the way at %d Hz" % hz, hero.position.distance_to(rest) > display.ARRIVE_M * 0.9)
 		display.release_intro()
-		var last := 11.4
-		var gradual := true
-		for tick in hz * 2:
+		var last := hero.position
+		var longest := 0.0
+		for tick in ceili(hz * display.ARRIVE_S) + 2:
 			display.advance(1.0 / hz)
-			var lens: float = display.camera.fov
-			gradual = gradual and lens >= last and lens - last < 26.0 / hz
-			last = lens
-			if tick == hz:
-				_t.check("the cockpit holds intermediate scale at %d Hz" % hz, lens > 16.0 and lens < 22.0, str(lens))
-		_t.check("no jump in the pullback at %d Hz" % hz, gradual)
-		_t.near("the full cockpit settles at %d Hz" % hz, last, display.COCKPIT_FOV, 0.01)
-		_t.near("the print follows the moving pilot", ink.get_shader_parameter("poster"), 0.0, 0.001)
-		portrait.advance(0.0, false, 0.0)
-		for tick in hz:
-			portrait.advance(1.0 / hz, true, 0.0)
-		_t.near("the eyes lead toward Play at %d Hz" % hz, ink.get_shader_parameter("glance"), 1.0, 0.001)
-		_t.near("the glint follows the lean at %d Hz" % hz, metal.get_shader_parameter("lean"), 1.0, 0.001)
-		for tick in roundi(hz * 1.4):
-			portrait.advance(1.0 / hz, true, 0.0)
-		_t.near("the eyes come back at %d Hz" % hz, ink.get_shader_parameter("glance"), 0.0, 0.001)
-		_t.near("the glint recedes at %d Hz" % hz, metal.get_shader_parameter("lean"), 0.0, 0.001)
-	portrait.advance(0.0, true, 0.225)
-	for finish in [ink, cloth, metal]:
-		_t.near("the whole portrait fades together", finish.get_shader_parameter("coverage"), 0.5, 0.001)
-	portrait.advance(0.1, true, 0.5)
-	_t.check("orbit releases the print and fittings", body.material_override != ink and tail.material_override != cloth
-		and panel.material_override != metal and yoke.material_override != metal)
-	display.advance(6.0)
-	var core := display.stage.get_node("SableShell").find_child("Core", true, false) as MeshInstance3D
+			longest = maxf(longest, hero.position.distance_to(last) * hz)
+			last = hero.position
+		_t.check("the ball rolls home without a jump at %d Hz" % hz, longest > 4.0 and longest < 18.0, "%.1f m/s" % longest)
+		_t.check("and rests in its cradle at %d Hz" % hz, hero.position.distance_to(rest) < 0.02, str(hero.position - rest))
+	var core := hero.find_child("Core", true, false) as MeshInstance3D
 	var radius := core.mesh.get_aabb().size.y * core.global_basis.get_scale().y * 0.5
 	var top: Vector2 = display.camera.unproject_position(core.global_position + Vector3.UP * radius)
 	var bottom: Vector2 = display.camera.unproject_position(core.global_position + Vector3.DOWN * radius)
 	var right: Vector2 = display.camera.unproject_position(core.global_position + display.camera.global_basis.x * radius)
-	var height := float(display.viewport.size.y)
-	_t.check("the entire ball fills the right side", top.y > 0 and bottom.y < height and bottom.y - top.y > height * 0.65
-		and top.x > display.viewport.size.x * 0.65 and right.x < display.viewport.size.x, "%s to %s in %s" % [top, bottom, display.viewport.size])
-	display.cast_hero("runner_gunner")
-	display.frame()
-	_t.near("another pilot gets the same cockpit framing", display.camera.fov, display.COCKPIT_FOV, 0.01)
-	_t.check("a new pilot leaves no paint on the fox", not portrait.active and body.material_override != ink
-		and tail.material_override != cloth and panel.material_override != metal and yoke.material_override != metal)
-	_t.near("switching seats releases the squint", _shape(display, PilotReactions.MORPH_WINCE), 0.0, 0.01)
-	display.cast_hero()
-	display.frame()
+	var left: Vector2 = display.camera.unproject_position(core.global_position - display.camera.global_basis.x * radius)
+	var pixels := Vector2(display.viewport.size)
+	_t.check("the whole ball stands large beside the menu", top.y > 0 and bottom.y < pixels.y and bottom.y - top.y > pixels.y * 0.3
+		and left.x > pixels.x * 0.5 and right.x < pixels.x, "%s to %s in %s" % [top, bottom, pixels])
 	game.set_reduced_motion(reduced)
 
 
-func _on_deck(display: Node, shell: Node3D) -> void:
-	var floor_mesh := display.stage.get_node("Barge").find_child("Hull", true, false) as MeshInstance3D
-	var core := shell.find_child("Core", true, false) as MeshInstance3D
-	var local_at := floor_mesh.to_local(core.global_position)
-	var hit := floor_mesh.mesh.generate_triangle_mesh().intersect_ray(local_at, Vector3.DOWN)
-	if not _t.check(String(shell.name) + " is over the deck", not hit.is_empty()):
+# The ground in the picture lies under every ball: it was rendered from the Camp these places come from.
+func _on_ground(display: Node, shell: Node3D) -> void:
+	var camp = display.camp
+	var reach: Image = (camp.get_node("Picture").material_override.get_shader_parameter("reach") as Texture2D).get_image()
+	var foot: Vector3 = shell.position + Vector3.DOWN * display.SEAT_UP
+	var seen: Vector3 = camp.lens.affine_inverse() * foot
+	var at: Vector2 = Vector2(seen.x, -seen.y) / -seen.z / camp.half_view * 0.5 + Vector2(0.5, 0.5)
+	if not _t.check(String(shell.name) + " stands in the picture", Rect2(0, 0, 1, 1).has_point(at), str(at)):
 		return
-	var bottom: AABB = core.global_transform * core.mesh.get_aabb()
-	_t.near(String(shell.name) + " rests on the deck floor", bottom.position.y, floor_mesh.to_global(hit.position).y, 0.025)
+	# Something nearer, like the table, may hide the foot itself: then the ground shows beside it at the same height.
+	var wide: float = 1.5 * camp.BALL_R / -seen.z / camp.half_view.x * 0.5
+	var far := INF
+	for k in range(-10, 11):
+		var pack := reach.get_pixelv(Vector2i(Vector2(clampf(at.x + wide * k / 10.0, 0.0, 0.999), at.y) * Vector2(reach.get_size())))
+		var there := pow(2.0, (pack.r * 255.0 + pack.g) / 255.0 * 13.0) - 1.0
+		if k == 0:
+			_t.check(String(shell.name) + " has nothing but ground behind its foot", there < seen.length() * 1.06 + 0.6, "%.1f" % there)
+		if absf(there - seen.length()) < absf(far - seen.length()):
+			far = there
+	_t.near(String(shell.name) + " rests on the ground in the picture", far, seen.length(), 0.6 + seen.length() * 0.06)
 
 
 func _capture(game: Node, label: String) -> void:

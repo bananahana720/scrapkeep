@@ -14,7 +14,7 @@ class StrikeTarget extends Node3D:
 
 
 # Juice through the real game: the camera hooks fire for dash, slam and launch; a
-# landing squashes the ball; the hits of one frame send one stop, never above the
+# landing loads the springs; the hits of one frame send one stop, never above the
 # spine's 60 ms cap, measured on real localized hitstop (enemy freeze and
 # is_hit_stopped()) while Engine.time_scale stays 1.0. The damage bands, spacing
 # and budget have their own test, presentation_hitstop_test.
@@ -105,7 +105,7 @@ func _process(_delta: float) -> bool:
 			_game.events.dashed.emit(Vector3.FORWARD)
 			_check("dash punch", _logged("punch_fov", "dashed") and _game.camera._punch > before, "dashed -> punch_fov, camera fov punch %.1f deg" % _game.camera._punch)
 			_game.events.landed.emit(20.0)
-			_check("landing squash", _juice.squash_amount() > 0.2 and not _game.player.builtin_squash, "a 20 m/s landing squashes the ball by %.2f" % _juice.squash_amount())
+			_check("landing load", _juice.squash_amount() > 0.2, "a 20 m/s landing loads the springs by %.2f" % _juice.squash_amount())
 			_game.events.slammed.emit(_game.player.ball_position(), 1.2, 1.0)
 			_check("slam kick", _logged("kick", "slammed") and _logged("punch_fov", "slammed"), "slammed -> camera kick and a zoom-in punch")
 			_check("slam no stop", _sent_for("slammed").is_empty(), "a slam on open ground asks for no hit-stop; only a break-through does")
@@ -215,9 +215,9 @@ func _process(_delta: float) -> bool:
 			_game.camera._shake = 0.0
 			_juice.hook_log.clear()
 			_juice.squash(0.0, Vector3.FORWARD)
-			_game.events.player_blow.emit({"amount": 10.0, "source": "chaser", "from": Vector3.INF, "marked": false})
-			_check("damage taken does not shake", _logged("edge_flash", "player_hit") and absf(_juice.squash_amount()) > 0.0 and _game.camera._shake == 0.0,
-				"a hit taken flashes the edge, squashes the shell by %.2f and leaves the camera shake at %.2f" % [_juice.squash_amount(), _game.camera._shake])
+			_game.events.player_blow.emit({"amount": 10.0, "source": "chaser", "from": Vector3.INF, "side": Vector3.INF, "by": null, "marked": false})
+			_check("damage taken does not shake", _logged("hit_scrape", "player_hit") and absf(_juice.squash_amount()) > 0.0 and _game.camera._shake == 0.0,
+				"a hit taken squashes the shell by %.2f and leaves the camera shake at %.2f" % [_juice.squash_amount(), _game.camera._shake])
 			_next(200)
 		5:
 			var within := true

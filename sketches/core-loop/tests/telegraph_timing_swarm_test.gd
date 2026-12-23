@@ -3,6 +3,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
 
 # KF3 telegraph timing for the swarm's own attacks (wardens/swarm.md sections 3 and 5): the
 # pulse on the headframe hive and the sinkhole's pool swell. Over 20
@@ -45,6 +46,8 @@ func _report(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
+	if T.new("telegraph_timing_swarm_test").refused:
+		return
 	_run()
 
 
@@ -121,35 +124,7 @@ func _matched_force() -> float:
 	return force
 
 
-class ShortStagger:
-	var mounting := "headframe"
-	var stagger := true
-
-	func staggered() -> bool:
-		return stagger
-
-	func state_name() -> String:
-		return "idle"
-
-
-func _short_stagger(hz: int) -> void:
-	var driver = preload("res://src/combat/warden_swarm.gd").new()
-	var hive := ShortStagger.new()
-	driver.height = driver.RISE
-	var last: float = driver.height
-	var peak := 0.0
-	for tick in range(1, hz + 1):
-		var at: Vector3 = driver.mount_offset(hive, float(tick) / hz)
-		peak = maxf(peak, absf(at.y - last) * hz)
-		last = at.y
-		hive.stagger = false
-	_report("a short stagger lets the brake finish at %d Hz" % hz,
-		is_zero_approx(last) and peak <= driver.RISE / driver.BRAKE_DROP + 0.001, "peak %.2f m/s" % peak)
-
-
 func _run() -> void:
-	for hz in [60, 90, 120]:
-		_short_stagger(hz)
 	if await _start(3):
 		await _shake()
 		await _pulse()

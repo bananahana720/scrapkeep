@@ -8,7 +8,7 @@ const ROWS := {
 	"find_warden": {"glyph": "obj_warden", "words": "Find the Warden"},
 	"break_guard": {"glyph": "cat_defense", "words": "Break its guard"},
 	"smash_core": {"glyph": "cat_damage", "words": "Smash the core"},
-	"grow_return": {"glyph": "res_heft", "words": "Get heavy, then return"},
+	"grow_return": {"glyph": "res_heft", "words": "Get heavy, then ram it"},
 	"break_warden": {"glyph": "obj_warden", "words": "Break the Warden"},
 	"charge_beacon": {"glyph": "obj_beacon", "words": "Charge the beacon"},
 	"roll_gate": {"glyph": "obj_gate", "words": "Roll through a gate"},
@@ -21,13 +21,13 @@ const ROWS := {
 	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
 	"ram_warden": {"glyph": "obj_warden", "words": "Ram the Warden"},
 	"knock_prop": {"glyph": "cat_damage", "words": "Knock out the prop"},
-	"mind_dodge": {"glyph": "cat_defense", "words": "Dodge the clock's hand", "once": true},
-	"mind_strike": {"glyph": "cat_damage", "words": "Hit it now", "once": true},
-	"mind_run_up": {"glyph": "cat_mobility", "words": "Back up, then ram it", "once": true},
-	"mind_over": {"glyph": "cat_damage", "words": "Go over the gloves", "once": true},
-	"mind_side": {"glyph": "cat_damage", "words": "Go under, hit its side", "once": true},
-	"mind_weight": {"glyph": "cat_damage", "words": "Hook a hanging weight", "once": true},
-	"mind_behind": {"glyph": "cat_mobility", "words": "Get behind the glove", "once": true},
+	"mind_dodge": {"glyph": "cat_defense", "words": "Dodge the clock's hand"},
+	"mind_strike": {"glyph": "cat_damage", "words": "Hit it now"},
+	"mind_run_up": {"glyph": "cat_mobility", "words": "Back up, then ram it"},
+	"mind_over": {"glyph": "cat_damage", "words": "Go over the gloves"},
+	"mind_side": {"glyph": "cat_damage", "words": "Go under, hit its side"},
+	"mind_weight": {"glyph": "cat_damage", "words": "Hook a hanging weight"},
+	"mind_behind": {"glyph": "cat_mobility", "words": "Get behind the glove"},
 	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
 	"slam_caps": {"glyph": "fac_fleet", "words": "Slam caps, then cockpit"},
 	"bait_charge": {"glyph": "fac_fleet", "words": "Bait into walls, then cockpit"},
@@ -90,7 +90,7 @@ const TAGS := {
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
 	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false,
-	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false}
+	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false, "asleep": false}
 
 
 static func glyph(id: String) -> String:
@@ -99,11 +99,6 @@ static func glyph(id: String) -> String:
 
 static func words(id: String) -> String:
 	return ROWS[id]["words"] if ROWS.has(id) else ""
-
-
-# A row the fight shows by itself: its words are for the first time a player meets it, and for one who is stuck.
-static func once(id: String) -> bool:
-	return ROWS.has(id) and bool(ROWS[id].get("once", false))
 
 
 static func activity_words(kind: String, called := "") -> String:
@@ -165,33 +160,6 @@ static func tag(what: String) -> String:
 	return String(TAGS.get(what, ""))
 
 
-const DETOUR_UNDER := ["find_warden"]
-const CAGE_WORDS := "Free the caged pilot"
-
-
-static func detour_shown(id: String) -> bool:
-	return id in DETOUR_UNDER
-
-
-static func detour_site_matches(site, id: String, good: bool, already_ticked = null) -> bool:
-	if site == null or not is_instance_valid(site) or String(site.id) != id:
-		return false
-	if good:
-		if already_ticked != null and site == already_ticked:
-			return false
-		if "done" in site and not bool(site.done):
-			return false
-	elif "done" in site and bool(site.done):
-		return false
-	return true
-
-
-static func cage_words(prompt: String) -> String:
-	if prompt == "" or prompt.split(" ", false).size() > MAX_WORDS:
-		return CAGE_WORDS
-	return prompt.left(1).to_upper() + prompt.substr(1)
-
-
 static func choose(reading: Dictionary) -> String:
 	var r: Dictionary = EMPTY_READING.duplicate()
 	r.merge(reading, true)
@@ -203,6 +171,8 @@ static func choose(reading: Dictionary) -> String:
 				return "charge_beacon"
 			if not r["engaged"] and r["site_at_hand"]:
 				return "find_activity"
+			if r["asleep"]:
+				return ""
 			if r["fight"] == "posture":
 				if not r["engaged"]:
 					return r["job"] if r["job"] in MACHINE_ROWS else "find_warden"
@@ -322,3 +292,31 @@ class Struggle:
 			tally = 0.0
 		if tally >= TRYING_SECONDS:
 			struggling = true
+
+
+# The one line a fight writes, for a player who is stuck: once in a fight, and never while a red
+# mark stands on the ground. A line that a mark cuts off before it could be read comes back.
+class StuckLine:
+	extends RefCounted
+
+	const SECONDS := 4.5
+	const READ_SECONDS := 1.5
+
+	var saying := false
+	var _said := 0.0
+	var _spent := false
+
+	func begin() -> void:
+		saying = false
+		_said = 0.0
+		_spent = false
+
+	func step(delta: float, stuck: bool, marked: bool) -> void:
+		var wanted := stuck and not marked and not _spent
+		if saying:
+			_said += delta
+			if _said >= SECONDS or (not wanted and _said >= READ_SECONDS):
+				_spent = true
+			elif not wanted:
+				_said = 0.0
+		saying = wanted and not _spent
