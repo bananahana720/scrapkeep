@@ -72,9 +72,7 @@ child.on("exit", (code) => {
       .filter((line) => /^film|SCRIPT ERROR|Parse Error/.test(line))
       .join("\n"),
   );
-  const starts = [...log.matchAll(/^film shot .* at frame (\d+)$/gm)].map(
-    (hit) => +hit[1],
-  );
+  const starts = [...log.matchAll(/^film shot .* at frame (\d+)$/gm)].map((hit) => +hit[1]);
   if (code !== 0 || starts.length === 0) {
     console.error(`no film, log ${path.join(out, "play.log")}`);
     process.exitCode = 1;
@@ -83,9 +81,7 @@ child.on("exit", (code) => {
   const frames = Math.round(values.shot * FPS);
   const step = Math.floor(frames / COLUMNS);
   const picked = starts
-    .flatMap((from) =>
-      Array.from({ length: COLUMNS }, (_, i) => from + i * step),
-    )
+    .flatMap((from) => Array.from({ length: COLUMNS }, (_, i) => from + i * step))
     .map((frame) => `eq(n\\,${frame})`)
     .join("+");
   ffmpeg(
