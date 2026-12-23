@@ -10,7 +10,7 @@ const OFF := {
 	"park_flume": ["wasteway_flash_flood", "dust_squall"],
 	"park_pit": ["tailings_slump", "bench3_drill_barge", "sump_flood", "hoist_boiler", "dust_devils"],
 	"park_sinkhole": ["junction_machine_wakes", "cenote_drain", "pump_boiler", "bore_barge", "afternoon_monsoon"],
-	"park_islands": ["fin_rim_collapse", "isle_shed", "cloud_rise"],
+	"park_islands": ["fin_rim_collapse", "cloud_rise"],
 	"park_crown": ["raft_drop", "collector_burst", "gauntlet_dropship"],
 }
 

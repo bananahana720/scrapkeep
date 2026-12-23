@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 // Hooded zip-line work lamp shader: weathered steel fitting + bulb with a traveling runway pulse.
 // Vertex colour encodes role: r > 0.5 marks the glass bulb; r <= 0.5 marks the dark steel hood/clamp.
 uniform vec4 steel_color : source_color = vec4(0.17, 0.18, 0.18, 1.0);
@@ -20,6 +22,8 @@ void vertex() {
 }
 
 void fragment() {
+	// A lamp between the eye and the ball gives way like the cable it hangs on.
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	if (v_is_bulb > 0.5) {
 		float d = abs(fract(v_along - run_phase + 0.5) - 0.5);
 		float chase = (1.0 - smoothstep(0.0, 0.14, d)) * pulse_amp;

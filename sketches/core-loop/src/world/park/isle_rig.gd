@@ -227,7 +227,7 @@ func tie_point(top: Vector3) -> Vector3:
 
 
 func allow_passage(body: PhysicsBody3D) -> void:
-	ClearViewProps.mark(landmark, 10.0)
+	ClearViewProps.mark(landmark, {}, 10.0)
 	# A soft footprint follows the island. A decal projects down onto the bowl,
 	# including its uneven parts, without putting a surface under a rolling ball.
 	_shade = Decal.new()
