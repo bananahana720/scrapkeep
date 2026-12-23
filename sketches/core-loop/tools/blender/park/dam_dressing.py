@@ -858,15 +858,27 @@ def style_slick_fin(d, pal=SLICK, crest=2.2):
 
 def style_mesa(d, spine=False):
     if spine:
+        # Timber ties, steel rails, and a low broken concrete edge under the rails on a sandstone ridge.
         lz = -d.len / 2 + 3
         while lz < d.len / 2 - 3:
             d.rect(d.d1, -1.5, 1.5, lz, lz + 0.28, C("timber"), OFF_MARK, maxslope=1.6)
             lz += 1.3
         for lx in (-0.75, 0.75):
             d.bar(d.d1, (lx, -d.len / 2 + 3), (lx, d.len / 2 - 3), 0.12, C("steel_lt"), OFF_TOP, maxslope=1.6)
-        joint_grid(d, d.d1, 6.0, 0, C("joint"), 0.1, OFF_PAINT)
-        d.chips(d.d2, 200, [C(n) for n in ("concrete", "concrete_lt", "concrete_dk", "stone")], sink=0.04)
-        return d.pass_cut(lambda i: concrete_color(d, i, (5.0, 3.0), "concrete", 0.07), [hp_y(1.0, d.ymin + 6.0), hp_y(1.0, d.ymin + 13.0)])
+        # Staggered broken concrete edge strips hugging both sides of the rail bed (staying inside FLUSH <= 0.12 m).
+        rng = d.rng
+        for side in (-1.0, 1.0):
+            cz = -d.len / 2 + 4.0
+            while cz < d.len / 2 - 5.0:
+                seg = rng.uniform(3.2, 6.8)
+                if rng.random() > 0.22:
+                    x0 = min(side * 1.32, side * (1.78 + rng.uniform(0.0, 0.35)))
+                    x1 = max(side * 1.32, side * (1.78 + rng.uniform(0.0, 0.35)))
+                    tone = C("concrete_dk" if rng.random() > 0.45 else "concrete")
+                    d.rect(d.d1, x0, x1, cz, min(d.len / 2 - 3.5, cz + seg), tone, OFF_PAINT, maxslope=1.6)
+                cz += seg + rng.uniform(0.8, 2.8)
+        d.chips(d.d2, 220, [C(n) for n in ("red", "cream", "red3", "sand", "cream3")], sink=0.04)
+        return strata(d, MESA, set_t=(6.0, 10.0), band_t=(1.4, 3.2), streak=0.3, crest=1.8, crest_tone="red4")
     cracks(d, d.d1, 60, C("varnish"))
     bedding_lines(d, d.d1, 60, C("cream2"), 10.0)
     d.chips(d.d2, 260, [C(n) for n in ("red", "cream", "red3", "sand", "cream3")])
@@ -1457,18 +1469,27 @@ def build_eye(d, rows, extra, lens, col):
         t = thick_a + (thick_s - thick_a) * (abs(x) / span) ** 2
         ext.append((x * (1.0 + 0.12 * (abs(x) / span) ** 2), ys + t))
     yt_out = max(max(legs) + 4.0, ext[0][1] - 3.0)
-    outline = [(-leg_out, yb), (-span, yb)] + soff + [(span, yb), (leg_out, yb), (leg_out, yt_out)] + ext[::-1] + [(-leg_out, yt_out)]
+    # Build smooth broken sandstone shoulders so the outer buttresses meet the arch haunch
+    # without the 11.2 m V-notch at (-33.6, 23.4) or lumps floating above it.
+    top_y_cap = min(yt_out, ext[1][1] + 0.8)
+    left_sh = [(-leg_out, top_y_cap - 1.2), (-leg_out + 6.0, top_y_cap - 0.3), (-leg_out + 13.0, top_y_cap + 0.2)]
+    y_join = 0.5 * (left_sh[-1][1] + ext[1][1])
+    ext[0] = (ext[0][0], y_join)
+    ext[-1] = (ext[-1][0], y_join)
+    right_sh = [(-x, y) for x, y in reversed(left_sh)]
+    top_poly = left_sh + ext + right_sh
+    outline = [(-leg_out, yb), (-span, yb)] + soff + [(span, yb), (leg_out, yb)] + top_poly[::-1]
     rng = random.Random(seed_of("eye-arch"))
     hf, hb = fin_half - 0.5, fin_half + 1.5
-    zf = [zc - hf - 1.0 * math.sin(k * 1.3) for k in range(len(outline))]
-    zb = [zc + hb + 1.0 * math.sin(k * 0.9 + 1.0) for k in range(len(outline))]
     zf0, zb0 = zc - hf, zc + hb
     zf, zb = [zf0] * len(outline), [zb0] * len(outline)
     tones = ["cream", "sand", "red2", "cream2", "red", "sand2"]
     loft_world(d, extra, col, "enamel", outline, zf, zb, arch_color_fn(d, tones))
+    top_xs = [p[0] for p in top_poly]
+    top_ys = [p[1] for p in top_poly]
     for k in range(18):
         x = -leg_out + 2.0 + (2 * leg_out - 4.0) * rng.random()
-        ytop = np.interp(x, [p[0] for p in ext], [p[1] for p in ext]) if abs(x) <= ext[-1][0] else yt_out
+        ytop = float(np.interp(x, top_xs, top_ys))
         lump(extra, rng, node_local(d, (x, ytop - 0.4, zc + rng.uniform(-fin_half, fin_half))), (rng.uniform(2.0, 4.5), rng.uniform(1.2, 2.6), rng.uniform(2.5, 5.0)),
              tint(C(rng.choice(tones)), rng.uniform(0.85, 1.05)))
     rim = [(x, y - 2.4) for x, y in ext]
