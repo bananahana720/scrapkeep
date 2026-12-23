@@ -13,6 +13,8 @@ const Miniboss := preload("res://src/combat/miniboss.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const LevelGround := preload("res://tests/support/level_ground.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -122,8 +124,9 @@ func _stage(kind: String, warning: int, away: float) -> Node3D:
 			if other != enemy:
 				other.free()
 		var apart := _planar(enemy.global_position - at).length()
-		# A ball just hit is immune to the next push, so wait for a warning it is open to.
-		if enemy.state == warning and apart >= NEAREST and player.immune_left <= 0.0:
+		# A ball just hit is immune to the next push, and a stopped one spends a second strike inside
+		# the stage's gap, so wait for a warning it is open to.
+		if enemy.state == warning and apart >= NEAREST and player.immune_left <= 0.0 and LandingBook.open():
 			_hits = 0
 			return enemy
 		# A slam leaves the body on the ball: hold the ball further off for what comes next.
@@ -135,6 +138,11 @@ func _stage(kind: String, warning: int, away: float) -> Node3D:
 	_t.check("%s: winds up its attack at a ball in front of it" % kind, false)
 	enemy.free()
 	return null
+
+
+# From this speed up the ball rams what it moves into.
+func _ram_speed() -> float:
+	return SpeedTier.MULTIPLES[SpeedTier.CRUISE] * _game.player.tuning.tier_cruise()
 
 
 func _planar(v: Vector3) -> Vector2:
@@ -433,7 +441,7 @@ func _from_behind(rate: int) -> void:
 	var lane: Vector3 = at - enemy.global_position
 	lane.y = 0.0
 	lane = lane.normalized()
-	var roll := lane * 5.5
+	var roll := lane * 5.0
 	_game.ctx.calm = false
 	for i in rate * 30:
 		if enemy.state == Chaser.State.LUNGE:
@@ -465,7 +473,7 @@ func _from_behind(rate: int) -> void:
 	player.struck.disconnect(note)
 	var name := "%d Hz, a blow from behind" % rate
 	_t.check("%s: lands and takes the ball to ramming speed" % name,
-		lunged and _hits > 0 and fastest >= player.tuning.tier_cruise(), "%d hits, %.1f m/s" % [_hits, fastest])
+		lunged and _hits > 0 and fastest >= _ram_speed(), "%d hits, %.1f m/s" % [_hits, fastest])
 	_t.check("%s: rams neither the attacker nor the one beside it" % name,
 		not rammed.has(enemy) and not rammed.has(others[0]), "attacker %s, beside %s" % [rammed.has(enemy), rammed.has(others[0])])
 	_t.check("%s: bowls over one that is in the way" % name, rammed.has(others[1]), "%d strikes" % rammed.size())
@@ -553,7 +561,7 @@ func _own_shove(rate: int) -> void:
 	player.struck.disconnect(note)
 	var name := "%d Hz, a blow that drags the ball into its dealer" % rate
 	_t.check("%s: brings it there at ramming speed" % name,
-		fastest >= player.tuning.tier_cruise() and nearest <= enemy.radius + Tuning.RADIUS + 0.2,
+		fastest >= _ram_speed() and nearest <= enemy.radius + Tuning.RADIUS + 0.2,
 		"%.1f m/s, nearest %.1f m" % [fastest, nearest])
 	_t.check("%s: does not ram the dealer" % name, not rammed.has(enemy))
 	_game.ctx.calm = false
