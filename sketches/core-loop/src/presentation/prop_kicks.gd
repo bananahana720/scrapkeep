@@ -64,7 +64,7 @@ static func place_of(inst: Dictionary) -> Transform3D:
 	return Transform3D((inst["basis"] as Basis).scaled_local(Vector3.ONE * float(inst["scale"])), inst["pos"])
 
 
-static func _key(at: Vector3) -> Vector3i:
+static func key_of(at: Vector3) -> Vector3i:
 	return Vector3i(roundi(at.x * 100.0), roundi(at.y * 100.0), roundi(at.z * 100.0))
 
 
@@ -81,13 +81,13 @@ func index(instances: Array, eligible: Callable, views: Array) -> void:
 		var id := _props.size()
 		_props.append({"inst": inst, "slots": [], "base": place_of(inst), "mode": mode_of(inst), "kind": String(inst["kind"]), "tags": inst.get("tags", []),
 			"height": float(inst["height"]), "reach": clampf(float(inst["height"]) * 0.4, 0.35, 1.0)})
-		by_key[_key(inst["pos"])] = id
+		by_key[key_of(inst["pos"])] = id
 	for view in views:
 		if not view is MultiMeshInstance3D or not view.has_meta("dress_members") or view.multimesh == null:
 			continue
 		var members: Array = view.get_meta("dress_members")
 		for i in members.size():
-			var id = by_key.get(_key(members[i]["pos"]))
+			var id = by_key.get(key_of(members[i]["pos"]))
 			if id != null:
 				_props[id]["slots"].append([view.multimesh, i])
 	for id in _props.size():

@@ -97,6 +97,8 @@ var deflect_hook := Callable()
 var ward_hook := Callable()
 var death_save_hook := Callable()
 var death_save_spent := false
+# Whether a death save caught the blow being told.
+var _caught := false
 var defend_hook := Callable()
 var ride_hook := Callable()
 # The road out of a cleared stage, where nothing hurts; the time from a boss's
@@ -750,8 +752,12 @@ func take_start_pick(index: int) -> bool:
 	var options := start_pick_options()
 	if index < 0 or index >= options.size():
 		return false
-	var id := String(options[index])
-	if not StartPicks.apply(self, class_id(), id):
+	return take_hung_gift(String(options[index]))
+
+
+# By name: a gift rack gives what hangs on it, also when the run's three have changed since.
+func take_hung_gift(id: String) -> bool:
+	if not start_pick_pending() or not _stage_entered or not StartPicks.apply(self, class_id(), id):
 		return false
 	start_pick["taken"] = id
 	return true
@@ -820,6 +826,7 @@ func big_hit(source: String, harder := 1.0) -> bool:
 
 # `blow` is what is known about where it came from, for what the player is shown.
 func damage(amount: float, source: String, blow := {}) -> void:
+	_caught = false
 	if not alive() or amount <= 0.0 or fight_won():
 		return
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
@@ -829,19 +836,28 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	if armor_mode:
 		_damage_armored(amount, source, blow)
 		return
+	var before := hp
 	hp = _after_hit(amount)
+	var hull := before - hp
 	_try_death_save()
 	since_damage = 0.0
-	_tell(amount, source, blow, amount)
+	_tell(amount, source, blow, amount, hull)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
 		events.player_died.emit()
 
 
+## Whether the blow being told took the last health: it ended the run, or a death save caught it.
+func took_last_health() -> bool:
+	return hp <= 0.0 or _caught
+
+
 # Sent before anything answers the hit, so what answers it knows where it came from.
-func _tell(amount: float, source: String, blow: Dictionary, lost: float) -> void:
-	events.player_blow.emit({"amount": amount, "lost": lost, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
+# `lost` is what got past the armour share, `armoured` what the armour mass paid of it
+# and `hull` the health that went, both in health points.
+func _tell(amount: float, source: String, blow: Dictionary, lost: float, hull := 0.0, armoured := 0.0) -> void:
+	events.player_blow.emit({"amount": amount, "lost": lost, "hull": hull, "armoured": armoured, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
 		"by": blow.get("by"), "side": blow.get("side", blow.get("from", Vector3.INF)),
 		"marked": blow.get("marked", false), "shove": blow.get("shove", Vector3.ZERO), "frame": Engine.get_physics_frames()})
 
@@ -870,6 +886,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 	var absorbed := 0.0 if riding else minf(left * armour_share, mass / scrap_per_hp)
 	var removed := absorbed * scrap_per_hp
 	var overflow := left - absorbed
+	var before := hp
 	if removed > 0.0:
 		mass = maxf(0.0, mass - removed)
 		var spill := int(round(removed * SPILL_SHARE))
@@ -886,8 +903,9 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 			after = maxf(after, float(ward_hook.call(after)))
 		metrics["hull_damage"] += hp - after
 		hp = after
+	var hull := before - hp
 	_try_death_save()
-	_tell(amount, source, blow, left)
+	_tell(amount, source, blow, left, hull, absorbed)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
@@ -901,6 +919,7 @@ func _try_death_save() -> void:
 	if saved <= 0.0:
 		return
 	death_save_spent = true
+	_caught = true
 	hp = minf(max_hp, saved)
 	death_saved.emit(hp)
 

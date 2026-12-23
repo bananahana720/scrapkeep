@@ -8,7 +8,7 @@
    "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
    "provenance": {
     "recipe": "tools/blender/pilots/ball.py",
-    "note": "62600 triangles, 60582 vertices and 3 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
+    "note": "67620 triangles, 59598 vertices and 10 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
    }
   },
   {
@@ -19,7 +19,7 @@
    "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
-    "note": "35054 triangles, 28258 vertices and 4 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
+    "note": "35676 triangles, 29023 vertices and 6 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
    }
   },
   {

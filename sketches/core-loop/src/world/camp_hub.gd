@@ -84,6 +84,8 @@ signal pilot_quipped(speaker: String, row_id: String, words: String)
 var game
 var ball
 var camp_store
+# Features from the layers above, as files. Each is attached like those in FEATURES, after them.
+var guests: Array[String] = []
 var root: Node3D
 var built := false
 var walking := false
@@ -639,6 +641,8 @@ func build_a_little() -> bool:
 			_to_build.append(game.screens.prepare_camp_page)
 		for feature in FEATURES:
 			_to_build.append(feature.attach.bind(self))
+		for path in guests:
+			_to_build.append(func() -> void: load(path).attach(self))
 		_pieces_of_it = _to_build.size()
 	else:
 		# Three kilometres off nobody sees it, but the card prepares to draw whatever is shown.
@@ -999,6 +1003,15 @@ func crew_standing() -> Array:
 
 func crew_figure(class_id: String) -> Node3D:
 	return _crew.get(class_id)
+
+
+# Gives one of them a seat elsewhere in the yard, or without one their own at the table again.
+func seat_crew(class_id: String, at = null) -> void:
+	var figure: Node3D = _crew.get(class_id)
+	if figure == null:
+		return
+	figure.transform = at if at != null else yard.seat(class_id, int(figure.get_meta("crew_index")))
+	(_zones["crew_" + class_id]["area"] as Area3D).global_position = figure.global_position
 
 
 func _build_figure(def, index: int) -> Node3D:
