@@ -11,6 +11,8 @@ const GAP_HEIGHT := 5.0
 const REBITE_WINDOW := 0.5
 const REBITE_KICK := 4.0
 const LANDING_DAMAGE := 8.0
+const LANDING_SHOVE := 4.0
+const LANDING_LIFT := 2.0
 const HEIGHT := 2.2
 const STING := 4.0
 const HP := 38.0
@@ -28,14 +30,17 @@ const RIM_SEARCH := 28.0
 const RIM_DROP := 4.0
 # A ring that has landed out there is lost. The crew bolts on the next one this much later.
 const NEW_RING_S := 1.2
-# A ball without a line that has been slow for this long gets the ring dropped on it.
+# A ball without a line that has been slow for this long is attacked without another cause.
 const IDLE_BALL_S := 2.0
 # From the middle of the drawn ring to the tips of its teeth.
 const DISC_RADIUS := 1.4
 
-# Throws at a line. They take turns with the boomerang; those at an idle ball do not count.
+# Throws at a ball on its line or in the air, and those at a ball on the ground.
 var throws := 0
-var idle_throws := 0
+var ground_throws := 0
+# After a throw at a line it goes for the ball once more, also for a slow one without a line. A grown cutter
+# goes on doing so.
+var follow_up_due := false
 var cuts := 0
 var dodged := 0
 var grazed := 0
@@ -58,7 +63,8 @@ var _boom_dir := Vector3.FORWARD
 var _boom_apex := Vector3.ZERO
 var _boom_cut_done := false
 var _boom_out := 0.0
-var _at_idle_ball := false
+var _at_ground_ball := false
+var _spends_follow_up := false
 var _boom_batted := false
 var _body: MeshInstance3D
 var _throw_arm: MeshInstance3D
@@ -227,7 +233,7 @@ func _wants_attack(to_ball: Vector3) -> bool:
 	if next_attack == "boomerang":
 		return true
 	return player.kit.hooked or not player.state.on_floor() or _ball_idles() \
-		or (throws > boomerangs and player.speed_tier() < SpeedTier.CRUISE)
+		or (follow_up_due and player.speed_tier() < SpeedTier.CRUISE)
 
 
 func _ball_idles() -> bool:
@@ -235,12 +241,18 @@ func _ball_idles() -> bool:
 	return player != null and not player.kit.hooked and player.state.on_floor() and LandingBook.slow_for(IDLE_BALL_S)
 
 
+# Only the ring dropped on it can hurt such a ball. A hop over a bump does not count as leaving the ground.
+func _ball_on_ground() -> bool:
+	var player = _player()
+	return player != null and not player.kit.hooked and (player.state.grounded or player.state.coyote > 0.0)
+
+
 func _use_boomerang() -> bool:
 	if next_attack == "boomerang":
 		return true
 	if next_attack == "line":
 		return false
-	return throws > boomerangs and not _ball_idles() and not RosterHighdraft.grown(self)
+	return follow_up_due and not _ball_on_ground() and not RosterHighdraft.grown(self)
 
 
 func attack_lead(_to_ball: Vector3) -> float:
@@ -250,7 +262,9 @@ func attack_lead(_to_ball: Vector3) -> float:
 func _commit(to_ball: Vector3) -> Node3D:
 	var is_boom := _use_boomerang()
 	_boomerang = is_boom
-	_at_idle_ball = next_attack == "" and _ball_idles()
+	_at_ground_ball = next_attack == "" and _ball_on_ground()
+	var idle := _at_ground_ball and _ball_idles()
+	_spends_follow_up = is_boom or _at_ground_ball and not idle and not RosterHighdraft.grown(self)
 	next_attack = ""
 	if is_boom:
 		aim = "boomerang"
@@ -268,9 +282,9 @@ func _commit(to_ball: Vector3) -> Node3D:
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	var landing: Vector3 = _ball()
-	if not _at_idle_ball:
+	if not idle:
 		landing += target.planar_velocity() * (FLIGHT + warn_seconds)
-	aim = "landing" if _at_idle_ball or RosterHighdraft.grown(self) and throws % 2 == 1 else "line"
+	aim = "landing" if _at_ground_ball or RosterHighdraft.grown(self) and throws % 2 == 1 else "line"
 	_target = landing
 	if aim == "landing" and terrain != null:
 		_target.y = terrain.height(landing.x, landing.z)
@@ -297,6 +311,8 @@ func _go_live() -> void:
 	returning_disc = false
 	if _boomerang:
 		boomerangs += 1
+	if _spends_follow_up:
+		follow_up_due = false
 
 
 func _live(_delta: float) -> bool:
@@ -320,10 +336,11 @@ func _live(_delta: float) -> bool:
 	if machine != null:
 		_bare_left = NEW_RING_S
 		machine.show_load(0.0)
-	if _at_idle_ball:
-		idle_throws += 1
+	if _at_ground_ball:
+		ground_throws += 1
 	else:
 		throws += 1
+		follow_up_due = true
 	var player = _player()
 	var ball := _real_ball()
 	if player == null or not ring.contains(ball):
@@ -331,7 +348,8 @@ func _live(_delta: float) -> bool:
 	if aim == "landing":
 		if player.state.grounded:
 			landing_hits += 1
-			hit_player.emit(LANDING_DAMAGE, Vector3.ZERO)
+			var flight := Vector3(_target.x - _launch.x, 0.0, _target.z - _launch.z).normalized()
+			hit_player.emit(LANDING_DAMAGE, flight * LANDING_SHOVE + Vector3.UP * LANDING_LIFT)
 		else:
 			dodged += 1
 		return false

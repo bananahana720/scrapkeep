@@ -107,7 +107,7 @@ func _start(unit, attack: String) -> void:
 			unit.take_in_tow()
 			return
 		"line":
-			unit.throws = 1
+			unit.follow_up_due = true
 	if "next_attack" in unit:
 		unit.next_attack = attack
 	unit.prime_attack()

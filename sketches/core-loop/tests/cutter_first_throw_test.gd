@@ -2,8 +2,9 @@ extends SceneTree
 # smoke: fixed-fps=60 timeout=300s
 # The line cutter goes for lines. A ball that only stands there gets the ring dropped on it after a while, from
 # an ordinary and from a grown cutter, also as the first attack of all; one that rolls out of the mark is not hurt.
-# A ball rolling by without a line is none of its business. The boomerang cuts a line as the ring goes by the
-# ball, so leaving the lane before that saves it.
+# A ball rolling by without a line is none of its business, except once after a throw at a line: then the ring
+# comes down where the ball will be. The boomerang cuts a line as the ring goes by the ball, so leaving the lane
+# before that saves it.
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -20,9 +21,11 @@ const SPEED := 16.0
 const ROUND := 8.0
 const LIMIT_S := 5.0
 const HIGH := 8.0
+const CRAWL := 6.0
 
 var t := T.new("cutter_first_throw_test")
 var plant := T.plant_active("--plant-old-cutter")
+var plant_shove := T.plant_active("--plant-second-shove")
 var game
 var hurt: Array[String] = []
 
@@ -61,13 +64,13 @@ func _boot() -> void:
 
 
 # In a circle about the start, so it stays in reach of the machine and on the floor.
-func _roll_on() -> void:
+func _roll_on(speed := SPEED) -> void:
 	var out: Vector3 = game.player.ball_position() - Vector3(START.x, 0.0, START.y)
 	out.y = 0.0
 	out = out.normalized()
 	var way := out.cross(Vector3.UP)
 	var off: float = Vector2(game.player.ball_position().x - START.x, game.player.ball_position().z - START.y).length() - ROUND
-	game.player.set_velocity_now((way - out * clampf(off * 0.3, -0.6, 0.6)).normalized() * SPEED)
+	game.player.set_velocity_now((way - out * clampf(off * 0.3, -0.6, 0.6)).normalized() * speed)
 
 
 func _spawn(at: Vector3):
@@ -130,6 +133,12 @@ func _stands(hz: int, grown: bool, leaves: bool) -> void:
 	t.check("%s: the ring lies on the ball" % label, mark.type == Threat.Type.PROJECTILE and cutter.aim == "landing" and off < 0.3,
 		"aim %s, %.2f m off" % [cutter.aim, off])
 	hurt.clear()
+	var shoves := _shoves_of(cutter)
+	var away: Vector3 = ball - cutter.global_position
+	away.y = 0.0
+	away = away.normalized()
+	# On calm ground a blow does not push.
+	game.ctx.calm = false
 	var hit_after := -1.0
 	for tick in 3 * hz:
 		if leaves and tick >= hz / 2:
@@ -141,13 +150,91 @@ func _stands(hz: int, grown: bool, leaves: bool) -> void:
 			hit_after = float(tick + 1) / hz
 		if cutter.phase == cutter.Phase.ROAM:
 			break
-	var facts := "hurt by %s after %.2f s, landing hits %d, idle throws %d, line throws %d, boomerangs %d" % [
-		hurt, hit_after, cutter.landing_hits, cutter.idle_throws, cutter.throws, cutter.boomerangs]
+	await _frames(2)
+	var pushed: float = game.player.planar_velocity().dot(away)
+	game.ctx.calm = true
+	var facts := "hurt by %s after %.2f s, landing hits %d, ground throws %d, line throws %d, boomerangs %d" % [
+		hurt, hit_after, cutter.landing_hits, cutter.ground_throws, cutter.throws, cutter.boomerangs]
 	if leaves:
-		t.check("%s: the ring lands and hurts nobody" % label, cutter.idle_throws == 1 and cutter.landing_hits == 0 and hurt.is_empty(), facts)
+		t.check("%s: the ring lands and hurts nobody" % label, cutter.ground_throws == 1 and cutter.landing_hits == 0 and hurt.is_empty(), facts)
 	else:
 		t.check("%s: hurt once, as the ring lands" % label, hurt == ["line_cutter"] and cutter.landing_hits == 1
 			and absf(hit_after - cutter.PRIMARY_WARN - cutter.FLIGHT) < 0.06, facts)
+		t.check("%s: one small shove, away from the cutter" % label, shoves.size() == 1
+			and shoves[0].distance_to(away * cutter.LANDING_SHOVE + Vector3.UP * cutter.LANDING_LIFT) < 0.3 and pushed > 2.0,
+			"shoves %s, away is %s, pushed to %.1f m/s" % [shoves, away, pushed])
+
+
+func _shoves_of(cutter) -> Array[Vector3]:
+	var shoves: Array[Vector3] = []
+	cutter.hit_player.connect(func(_amount: float, shove: Vector3):
+		shoves.append(shove)
+		if plant_shove and shoves.size() == 1:
+			cutter.hit_player.emit(0.0, -shove))
+	return shoves
+
+
+# A throw at a ball in the air, then the one that follows it, at a ball that rolls slowly along the ground.
+func _crawls(hz: int, turns: bool) -> void:
+	var label := "%d Hz, slow ball %s" % [hz, "turns away" if turns else "rolls straight on"]
+	await _roll_in(hz)
+	var cutter = _spawn(_place())
+	await _frames(hz / 4)
+	game.player.reset_to(game.ctx.terrain.drop_point(START.x, START.y, 1.05) + Vector3.UP * 3.0)
+	cutter.prime_attack()
+	var began := false
+	var first_aim := ""
+	for tick in 4 * hz:
+		if tick > hz / 2:
+			_roll_on()
+		await physics_frame
+		if cutter.phase != cutter.Phase.ROAM:
+			began = true
+			first_aim = cutter.aim
+		elif began:
+			break
+	t.check("%s: a ball in the air gets the throw at its line first" % label, first_aim == "line" and cutter.throws == 1 and cutter.follow_up_due,
+		"aim %s, line throws %d" % [first_aim, cutter.throws])
+	game.player.reset_to(game.ctx.terrain.drop_point(START.x - 7.0, START.y, 1.05))
+	for tick in hz / 4:
+		game.player.set_velocity_now(Vector3.RIGHT * CRAWL)
+		await physics_frame
+	if plant and not turns:
+		cutter.next_attack = "boomerang"
+	cutter.prime_attack()
+	hurt.clear()
+	var red_at := -1
+	var ahead := 0.0
+	var hit_after := -1.0
+	for tick in 4 * hz:
+		var turned: bool = turns and red_at >= 0 and tick >= red_at + hz / 4
+		game.player.set_velocity_now((Vector3.FORWARD if turned else Vector3.RIGHT) * CRAWL)
+		var mark = cutter.telegraph()
+		if plant and turned and is_instance_valid(mark):
+			mark.center = game.player.ball_position()
+		await physics_frame
+		if red_at < 0 and cutter.phase == cutter.Phase.WARN:
+			red_at = tick
+			ahead = cutter.telegraph().center.x - game.player.ball_position().x
+		if hit_after < 0.0 and not hurt.is_empty():
+			hit_after = float(tick - red_at) / hz
+		if red_at >= 0 and cutter.phase == cutter.Phase.ROAM:
+			break
+	var facts := "aim %s, ring %.1f m ahead, hurt by %s after %.2f s, landing hits %d, ground throws %d, boomerangs %d" % [
+		cutter.aim, ahead, hurt, hit_after, cutter.landing_hits, cutter.ground_throws, cutter.boomerangs]
+	if turns:
+		t.check("%s: the ring lands and hurts nobody" % label, cutter.ground_throws == 1 and cutter.landing_hits == 0 and hurt.is_empty(), facts)
+		return
+	t.check("%s: the ring comes down on it" % label, cutter.ground_throws == 1 and cutter.landing_hits == 1 and hurt == ["line_cutter"], facts)
+	if plant:
+		cutter.follow_up_due = true
+	cutter.prime_attack()
+	var again := false
+	for tick in 3 * hz:
+		_roll_on(CRAWL)
+		await physics_frame
+		again = again or cutter.phase != cutter.Phase.ROAM
+	t.check("%s: and not once more" % label, not again, "slow %s, %.1f m/s" % [LandingBook.slow(), game.player.planar_velocity().length()])
 
 
 # The ball hangs on its line in the middle of the lane, or is out of it from before the ring comes until it has gone by.
@@ -219,6 +306,8 @@ func _run() -> void:
 		await _stands(hz, false, false)
 		await _stands(hz, true, false)
 		await _stands(hz, false, true)
+		await _crawls(hz, false)
+		await _crawls(hz, true)
 		await _hangs(hz, false)
 		await _hangs(hz, true)
 	Engine.physics_ticks_per_second = rate
