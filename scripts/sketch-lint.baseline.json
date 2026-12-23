@@ -1378,15 +1378,5 @@
     "sketches/core-loop/src/world/flood.gd": 1,
     "sketches/core-loop/src/world/sluice_valves.gd": 5
   },
-  "L54": {
-    "sketches/core-loop/assets/models/rubble/w1_drift_a_lod1_w1_drift_wood_albedo.jpg": 1,
-    "sketches/core-loop/assets/models/rubble/w1_drift_a_lod2_w1_drift_wood_albedo.jpg": 1,
-    "sketches/core-loop/assets/models/rubble/w1_drift_a_w1_drift_wood_albedo.jpg": 1,
-    "sketches/core-loop/assets/models/rubble/w1_drift_b_lod1_w1_drift_wood_albedo.jpg": 1,
-    "sketches/core-loop/assets/models/rubble/w1_drift_b_lod2_w1_drift_wood_albedo.jpg": 1,
-    "sketches/core-loop/assets/models/rubble/w1_drift_b_w1_drift_wood_albedo.jpg": 1,
-    "sketches/core-loop/assets/models/rubble/w1_drift_c_lod1_w1_drift_wood_albedo.jpg": 1,
-    "sketches/core-loop/assets/models/rubble/w1_drift_c_lod2_w1_drift_wood_albedo.jpg": 1,
-    "sketches/core-loop/assets/models/rubble/w1_drift_c_w1_drift_wood_albedo.jpg": 1
-  }
+  "L54": {}
 }
