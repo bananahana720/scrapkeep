@@ -94,8 +94,6 @@ var field_rig := FieldRig.new()
 var accretion
 var pair_seat: PairSeat
 var waves: RamWave
-# Hunted pairs that have locked and not hit yet: that one hit is oversized.
-var _loaded := {}
 var panel_shell
 var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
@@ -1124,6 +1122,8 @@ func _redraw(immediate := false) -> void:
 
 func _show_shell() -> void:
 	pair_seat.show_parts(ctx.run.parts)
+	if not pair_seat.locking():
+		pair_seat.charge(_big_hit_waits(pair_seat.pair_shown()))
 	accretion.show_build(ctx.run.mass, PairSeat.rest(ctx.run.parts), sheet.synergies, ctx.run.heft_class())
 	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)
 
@@ -1315,7 +1315,6 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 
 func _on_run_started(_class_id_value: String) -> void:
 	_hit_count = 0
-	_loaded.clear()
 	waves.clear()
 	_weld_scrap = 0
 	_director_cached = null
@@ -2218,7 +2217,6 @@ func _follow_hunt(part_id: String) -> void:
 	if pair_id == "" or ctx.run.part_count(part_id) != 1:
 		return
 	if Hunts.closes(part_id, ctx.run.parts):
-		_loaded[pair_id] = true
 		var seen: bool = pair_seat.take_in(part_id, ctx.run.parts)
 		racks.follow_hunts()
 		ctx.events.hunt_locked.emit(pair_id)
@@ -2231,14 +2229,19 @@ func _follow_hunt(part_id: String) -> void:
 
 
 func _on_pair_closed(pair_id: String) -> void:
-	pair_seat.charge(_loaded.has(pair_id))
+	pair_seat.charge(_big_hit_waits(pair_id))
 	ctx.events.hunt_closed.emit(pair_id)
 
 
-# True once after a hunted pair has locked: this is its oversized hit.
-func _spend_load(pair_id: String) -> bool:
-	if not _loaded.erase(pair_id):
+# A hunted pair hits oversized once in a run, however often it closes.
+func _big_hit_waits(pair_id: String) -> bool:
+	return Hunts.closed(pair_id, ctx.run.parts) and not pair_id in ctx.run.hunts_hit
+
+
+func _take_big_hit(pair_id: String) -> bool:
+	if not _big_hit_waits(pair_id):
 		return false
+	ctx.run.hunts_hit.append(pair_id)
 	if pair_seat.pair_shown() == pair_id:
 		pair_seat.charge(false)
 	return true
@@ -2305,7 +2308,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		var ram_budget := mini(HORDE_RAM_BUDGET, _rams.size()) if horde else _rams.size()
 		for _ri in ram_budget:
 			var at: Vector3 = _rams.pop_front()
-			var big := _spend_load("wrecking_ball")
+			var big := _take_big_hit("wrecking_ball")
 			var reach := BIG_WRECK_RADIUS if big else WRECK_RADIUS
 			waves.start(at, reach)
 			var wrecked := false

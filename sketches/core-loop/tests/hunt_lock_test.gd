@@ -13,7 +13,9 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 #     Planted: an ordinary part's name does come up there;
 # (b) the first ram after the lock reaches 11 m, once, and hits what it shows; every later one 6 m;
 # (c) a wave runs out to its edge, stands on the ground, and ends; with reduced motion it stands still;
-# (d) the ball rolls as if none of it happened. Planted: a small push shows.
+# (d) the ball rolls as if none of it happened. Planted: a small push shows;
+# (e) the big wave comes once in a run: a pair paid away and bought back closes without it; Continue and a park begun
+#     again know whether it is still to come, and Continue knows that the guard is behind.
 # smoke: timeout=180s
 
 const PAIR := "wrecking_ball"
@@ -87,6 +89,7 @@ func _run() -> void:
 	await _sim(0.4)
 	await _closes()
 	await _hits()
+	await _once()
 	await _runs()
 	_names()
 	_game.free()
@@ -103,6 +106,7 @@ func _heard(kind: String) -> int:
 
 func _open_again() -> void:
 	_game.run.parts.clear()
+	_game.run.hunts_hit.clear()
 	_build.recompute()
 	_game.run.add_part(_first, "test")
 	_wordless("the first half")
@@ -224,6 +228,52 @@ func _roll(what: Callable) -> Array:
 	what.call()
 	await _sim(1.0)
 	return [_player.ball_position().snappedf(0.01), _player.state.velocity.snappedf(0.01)]
+
+
+# What Continue would read back from the disk.
+func _saved() -> Dictionary:
+	return JSON.parse_string(JSON.stringify(_game.run.to_now_doc(null)))
+
+
+func _continue(saved: Dictionary) -> bool:
+	var taken: bool = _game.run.take_up_now(saved)
+	_build.recompute(true)
+	return taken
+
+
+func _once() -> void:
+	var run = _game.run
+	_target = _body(0.0)
+	await _sim(0.3)
+	_open_again()
+	run.hunts_met.clear()
+	var ahead := _saved()
+	run.meet_guard(PAIR)
+	run.add_part(_second, "guard")
+	await _turn_home()
+	var unspent := _saved()
+	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
+	var first: Array = await _ram(_target.global_position)
+	t.check("(e) the first wave is the big one", first[0] > BIG_M - 0.5, str(first[0]))
+	var spent := _saved()
+	run.remove_part(_first)
+	_build.recompute()
+	run.add_part(_first, "test")
+	await _turn_home()
+	t.eq("(e) paid away and bought back, it closes again and does not burn", [_closed, _build.pair_seat.charged()], [[PAIR, PAIR], false])
+	var again: Array = await _ram(_target.global_position)
+	t.check("(e) and its wave is an ordinary one", again[0] <= SMALL_M, str(again[0]))
+	t.eq("(e) Continue before the big wave: it burns", [_continue(unspent), _build.pair_seat.charged()], [true, true])
+	t.eq("(e) Continue after it: it does not", [_continue(spent), _build.pair_seat.charged()], [true, false])
+	run.restore()
+	_build.recompute(true)
+	t.check("(e) the park begun again from before it: it burns", _build.pair_seat.charged())
+	t.eq("(e) none of these closed the pair", _closed, [PAIR, PAIR])
+	t.eq("(e) Continue knows whether the guard is behind", [ahead, unspent].map(func(saved):
+		_continue(saved)
+		return run.hunts_met.keys()), [[], [PAIR]])
+	t.check("(e) the next entrance does not say so", not run.to_entrance_doc().has("hunts_met"))
+	_target.queue_free()
 
 
 func _runs() -> void:

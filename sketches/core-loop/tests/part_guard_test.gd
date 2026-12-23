@@ -5,7 +5,8 @@ extends SceneTree
 # (b) hooked, beaten or rammed from behind the part comes off, at 14, 24 and 30 m/s and 60, 90 and 120 Hz,
 #     reaches the ball once, and nothing touches the ball; a ram from the front takes nothing off;
 # (c) rolled past, the guard is met and keeps its part; a guard beaten far away leaves it lying, and is met once
-#     the ball has left it there; a part on its way to the ball is not promised to a shop;
+#     the ball has left it there; a part on its way to the ball is not promised to a rack; a guard that never
+#     stood is passed like any other; and one whose part was taken is gone when the park is built again;
 # (d) its charge shows the pair's trick once each, and an ordinary part shows none;
 # (e) the seat shows a hole in the missing outline, locks when it fills, says so once, and is right after a jump in state;
 #     and it stays level at the back while the ball's level part turns, or takes the model's own place;
@@ -124,7 +125,18 @@ class FakeBuild:
 		shown.append(pair_id)
 
 
+class FakeGiven:
+	var ids: Array = []
+
+	func taken(id: String) -> bool:
+		return id in ids
+
+	func take(id: String) -> void:
+		ids.append(id)
+
+
 class FakeCtx:
+	var given := FakeGiven.new()
 	var terrain := FakeGround.new()
 	var events := FakeEvents.new()
 	var player := FakePlayer.new()
@@ -132,9 +144,10 @@ class FakeCtx:
 	var spawner := FakeSpawner.new()
 	var build := FakeBuild.new()
 	var calm := false
+	var room := true
 
 	func can_spawn() -> bool:
-		return true
+		return room
 
 
 func _initialize() -> void:
@@ -150,8 +163,9 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-func _stand(held: Array) -> Array:
+func _stand(held: Array, given := FakeGiven.new()) -> Array:
 	var ctx := FakeCtx.new()
+	ctx.given = given
 	ctx.spawner.tree = self
 	ctx.run.parts = held.duplicate()
 	var post := PartGuard.new()
@@ -238,7 +252,7 @@ func _after(label: String, made: Array, pace: float, hz: int) -> void:
 	var player: FakePlayer = made[1].player
 	var before := player.state.velocity
 	t.check(label + ", it is off", made[0].state in [PartGuard.FALLEN, PartGuard.FLYING])
-	t.eq(label + ", no shop is promised it on the way", made[1].run.met, [])
+	t.eq(label + ", no rack is promised it on the way", made[1].run.met, [])
 	for i in 2 * hz:
 		player.at += before / hz
 		made[0]._physics_process(1.0 / hz)
@@ -275,7 +289,22 @@ func _passed() -> void:
 	made[1].spawner.made.pop_back().free()
 	_roll(made, 4.0, 24.0, HZ[0])
 	t.eq("(c) a guard that is simply gone still leaves the part", made[1].run.gained, [[_second, "guard"]])
+	var given: FakeGiven = made[1].given
 	_drop(made)
+	made = _stand([], given)
+	_roll(made, -100.0, 24.0, HZ[0])
+	t.eq("(c) built again, a guard whose part was taken stays gone", [made[1].spawner.made.size(), made[1].run.gained], [0, []])
+	_drop(made)
+	for held: Array in [[_first], []]:
+		for why: String in ["calm", "room"]:
+			made = _stand(held)
+			made[1].set(why, why == "calm")
+			_roll(made, -80.0, 24.0, HZ[0])
+			t.eq("(c) never stood for %s, not met beside its post" % why, made[1].run.met, [])
+			_roll(made, -100.0, 24.0, HZ[0])
+			t.eq("(c) never stood for %s, met once its post is behind if a hole was open" % why,
+				[made[1].spawner.made.size(), made[1].run.met], [0, [PAIR] if held == [_first] else []])
+			_drop(made)
 
 
 func _trick() -> void:

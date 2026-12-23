@@ -45,6 +45,10 @@ static func missing(pair_id: String, held: Array) -> String:
 	return pair[1] if pair[0] in held else pair[0]
 
 
+static func closed(pair_id: String, held: Array) -> bool:
+	return has(pair_id) and halves(pair_id).all(func(id): return id in held)
+
+
 # Whether taking `part_id` has just closed its pair. `held` already counts it.
 static func closes(part_id: String, held: Array) -> bool:
 	var pair_id := pair_of(part_id)

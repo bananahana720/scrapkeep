@@ -132,6 +132,8 @@ var landed := false
 var _stage_entered := false
 # Hunted pairs whose guard is beaten or passed. A park begun again puts its guard back.
 var hunts_met := {}
+# Hunted pairs that have had their one oversized hit.
+var hunts_hit: Array[String] = []
 var _tier_closed := false
 var settled: Array[String] = []
 var escape_window_left := 0.0
@@ -243,6 +245,7 @@ func begin(chosen_class: Resource) -> void:
 	spent_cogs = 0
 	start_pick = {}
 	hunts_met = {}
+	hunts_hit.clear()
 	run_tier = 0
 	event_core_grants = 0
 	_parts_ref = load("res://src/build/parts.gd")
@@ -1237,6 +1240,7 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 		"relics": relics.duplicate(),
 		"kills": kills,
 		"events_won": events_won.duplicate(),
+		"hunts_hit": hunts_hit.duplicate(),
 		FieldTools.RUN_KEY: FieldTools.active(self),
 		"hotwire": (extra.get("hotwire", {}) as Dictionary).duplicate(true),
 		"start_pick": start_pick.duplicate(true),
@@ -1317,6 +1321,7 @@ func restore() -> void:
 	relics = (_snapshot.get("relics", {}) as Dictionary).duplicate()
 	kills = _snapshot["kills"]
 	events_won.assign(_snapshot["events_won"])
+	hunts_hit.assign(_snapshot.get("hunts_hit", []))
 	FieldTools.restore(self, _snapshot.get(FieldTools.RUN_KEY, []))
 	var hotwire: Dictionary = _snapshot.get("hotwire", {})
 	if hotwire.is_empty():
@@ -1383,7 +1388,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "hunts_met": "strs", "hunts_hit": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
@@ -1451,6 +1456,8 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		"part_offers": _snapshot.get("part_offers", part_offers).duplicate(),
 		"trade_memory": TradePockets.to_doc(_snapshot.get("trade_memory", trade_memory)),
 	}, true)
+	if not hunts_hit.is_empty():
+		doc["hunts_hit"] = Array(hunts_hit)
 	if not panels.is_empty():
 		doc["panels"] = Array(panels)
 	if not curses.is_empty():
@@ -1502,6 +1509,8 @@ func to_now_doc(tree) -> Dictionary:
 	var was := cleared
 	var doc := to_cleared_doc(tree, Vector3.ZERO)
 	cleared = was
+	if not hunts_met.is_empty():
+		doc["hunts_met"] = hunts_met.keys()
 	return {"run": doc.duplicate(true), "park": {
 		"stage_time": stage_time, "tier_closed": _tier_closed, "companion_salvage": companion_salvage.duplicate(true),
 		"consumable_state": consumable_state.duplicate(true), "loop_tally": loop_tally.duplicate(),
@@ -1783,6 +1792,9 @@ func from_entrance_doc(doc) -> bool:
 	landed = bool(doc.get("landed", false))
 	settled.assign(doc.get("settled", []))
 	hunts_met = {}
+	for pair_id in doc.get("hunts_met", []):
+		hunts_met[pair_id] = true
+	hunts_hit.assign(doc.get("hunts_hit", []))
 	start_pick = _start_pick_from(doc.get("start_pick", {}))
 	run_tier = int(doc.get("run_tier", 0))
 	event_core_grants = int(doc.get("event_core_grants", 0))

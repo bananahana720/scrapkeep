@@ -34,6 +34,7 @@ const FLY_S := 0.55
 const FLY_RISE := 2.5
 const FALL := 24.0
 const SOURCE := "guard"
+const GIVEN := "guard:"
 
 enum { WAITING, WORN, FALLEN, FLYING, TAKEN }
 
@@ -65,6 +66,8 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_ctx = ctx_ref
 	_row = row
 	_draw = draw
+	if _ctx.given.taken(GIVEN + String(row.id)):
+		state = TAKEN
 	_post = _ctx.terrain.drop_point(float(row.at[0]), float(row.at[1]), DROP_M)
 	_ctx.events.enemy_struck.connect(_on_struck)
 	_ctx.events.harpoon_bit.connect(_on_hooked)
@@ -204,13 +207,15 @@ func _fly() -> void:
 func _take() -> void:
 	state = TAKEN
 	_view.queue_free()
+	_ctx.given.take(GIVEN + String(_row.id))
 	_ctx.run.add_part(part_id, SOURCE)
 	_meet()
 
 
-# Rolling on is allowed: once the guard is well behind, or its part is left lying, shops may sell it.
+# Rolling on is allowed: once the post is well behind, or its part is left lying, racks may sell it. A guard that
+# found no room to stand is passed like any other.
 func _note_passing(ball: Vector3) -> void:
-	if _passed or state == WAITING:
+	if _passed:
 		return
 	var away := ball.distance_to(_post)
 	_came_near = _came_near or away < NEAR_M or state == FALLEN
@@ -220,6 +225,6 @@ func _note_passing(ball: Vector3) -> void:
 
 
 func _meet() -> void:
-	var pair_id := Hunts.pair_of(part_id)
+	var pair_id := Hunts.pair_of(part_id if part_id != "" else _part_to_wear())
 	if pair_id != "":
 		_ctx.run.meet_guard(pair_id)

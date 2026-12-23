@@ -125,7 +125,7 @@ func take_in(part_id: String, parts: Array) -> bool:
 	show_parts(parts)
 	if _missing >= 0 or _pair != Hunts.pair_of(part_id):
 		return false
-	_drop_line()
+	charge(false)
 	_lock_left = DROP_S + TURN_S
 	_arriving = _halves[Hunts.side_of(part_id)]
 	if is_inside_tree() and not MotionPrefs.reduced_motion:
