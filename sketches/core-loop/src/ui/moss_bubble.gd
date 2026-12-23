@@ -677,6 +677,9 @@ func _is_urgent_call(row: Dictionary) -> bool:
 func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool:
 	if not (urgent or past_marks) and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
 		return false
+	# The gap between two attacks is too short to read in: a quiet line waits for a breath without either.
+	if not (urgent or in_fight or past_marks) and _breathe_quiet < CALL_BREATHE_S:
+		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
@@ -811,6 +814,8 @@ func _tick_call(delta: float) -> void:
 		_beat_wait_from = -1
 		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight"):
 			hush()
+	elif WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
+		_breathe_quiet = 0.0
 	else:
 		_breathe_quiet += delta
 	if not _call.is_empty():
