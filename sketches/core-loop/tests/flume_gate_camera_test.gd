@@ -6,9 +6,12 @@ const Intent := preload("res://src/movement/intent.gd")
 const Gate := preload("res://src/combat/flume_gate.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const PumpView := preload("res://src/presentation/flume_pump.gd")
 const T := preload("res://tests/support/t.gd")
 # The ball rolls this far beside the leaves' hinge.
 const BESIDE := 3.0
+# So near the hinge a leaf stands before the whole ball when the view is tilted up.
+const CLOSE := 2.0
 # Nearer than this the ball fills the picture and nothing of the fight is left in it.
 const NEAREST := 3.0
 # Pressed against a leaf with the player looking back at the pump, the ball may be out of sight this long.
@@ -45,15 +48,22 @@ func _run() -> void:
 	await _seconds(0.1)
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	await _seconds(0.1)
+	# A game without a picture builds no looks, and the leaves open round the ball only with theirs.
+	var pump := PumpView.new()
+	game.flow.warden.add_child(pump)
+	pump.build(game.flow.warden)
+	game.flow.warden.mount_driver.bind_pump(pump)
 	game.ctx.spawner.strike(game.flow.warden, "ram", 400.0)
 	var usual := Engine.physics_ticks_per_second
-	for hz in [60, 90, 120]:
+	for hz: int in ([90] if "--one-rate" in OS.get_cmdline_user_args() else [60, 90, 120]):
 		Engine.physics_ticks_per_second = hz
 		driver = game.flow.warden.mount_driver
 		var centre: Vector3 = driver.pressure.origin
 		game.player.reset_to(centre + Vector3(-20, 1.05, 12))
 		await _seconds(4.0)
 		t.check("%d Hz the leaves stand" % hz, driver.gate.shut())
+		var looks: Array = driver.gate.flaps.map(func(flap) -> int: return flap.body.find_children("*", "MeshInstance3D", true, false).size())
+		t.check("%d Hz every leaf has its look" % hz, looks.min() > 0, str(looks))
 		if "--plant-closed-leaf" in OS.get_cmdline_user_args():
 			for view in driver.gate.find_children("*", "MeshInstance3D", true, false):
 				view.remove_from_group(HordeCover.HULL_GROUP)
@@ -61,7 +71,7 @@ func _run() -> void:
 			for way: float in [1.0, -1.0]:
 				for look: Vector3 in [Vector3(0, 0, way), Vector3.LEFT, Vector3.RIGHT]:
 					await _roll(hz, centre, speed, way, look)
-				await _roll(hz, centre, speed, way, Vector3.LEFT, FLAT)
+				await _roll(hz, centre, speed, way, Vector3.LEFT, FLAT, CLOSE)
 		for speed: float in [15.0, 25.0, 30.0]:
 			for aside: float in [0.0, 45.0]:
 				for jump: bool in [false, true]:
@@ -74,14 +84,15 @@ func _run() -> void:
 
 # Along the leaves, looking ahead, at the pump and at the steel. With --plant-closed-leaf the steel does not open round the
 # ball, and from low down it is out of sight.
-func _roll(hz: int, centre: Vector3, speed: float, way: float, look: Vector3, tilt := USUAL) -> void:
+func _roll(hz: int, centre: Vector3, speed: float, way: float, look: Vector3, tilt := USUAL, beside := BESIDE) -> void:
 	var p = game.player
 	var middle := Gate.FIRST + Gate.WIDTH * Gate.COUNT * 0.5
 	var half := Gate.WIDTH * Gate.COUNT * 0.5 - 4.0
-	p.reset_to(centre + Vector3(Gate.HINGE - BESIDE, 1.05, middle - way * half), Vector3(0, 0, way * speed))
+	p.reset_to(centre + Vector3(Gate.HINGE - beside, 1.05, middle - way * half), Vector3(0, 0, way * speed))
 	game.camera.snap(look, tilt)
 	await _seconds(0.1)
 	var hidden := 0
+	var crossed := 0
 	var ticks := 0
 	var nearest := INF
 	var furthest := -INF
@@ -94,10 +105,13 @@ func _roll(hz: int, centre: Vector3, speed: float, way: float, look: Vector3, ti
 		ticks += 1
 		nearest = minf(nearest, lens.distance_to(ball))
 		furthest = maxf(furthest, lens.x - centre.x)
+		crossed += int(_first(lens, ball) in driver.gate.flaps.map(func(flap) -> Node: return flap.body))
 		if _behind_steel(lens, ball):
 			hidden += 1
 	var label := "%d Hz %.0f m/s %s looking %s" % [hz, speed, "north" if way > 0.0 else "south", look] + (" from low down" if tilt == FLAT else "")
 	t.check(label + ": the ball stays in sight", ticks > 20 and hidden == 0, "%d of %d ticks hidden, lens out to %.1f m" % [hidden, ticks, furthest])
+	if tilt == FLAT:
+		t.check(label + ": a leaf stands before the ball", crossed > ticks / 2, "%d of %d ticks" % [crossed, ticks])
 	t.check(label + ": the lens keeps its distance", nearest >= NEAREST, "%.2f m" % nearest)
 
 
@@ -146,9 +160,16 @@ func _sunk(lens: Vector3, ball: Vector3) -> bool:
 	return not first.is_empty() and (front.is_empty() or not front.position.is_equal_approx(first.position))
 
 
+# What stands first between the lens and the middle of the ball.
+func _first(lens: Vector3, ball: Vector3) -> Object:
+	var sight := PhysicsRayQueryParameters3D.create(lens, ball, Augments.WORLD_MASK)
+	sight.hit_back_faces = false
+	return game.player.body().get_world_3d().direct_space_state.intersect_ray(sight).get("collider")
+
+
 # A leaf that opens round the ball does not hide it. Anything else that is drawn between lens and ball does.
 func _behind_steel(lens: Vector3, ball: Vector3) -> bool:
-	var sight := PhysicsRayQueryParameters3D.create(lens, ball + Vector3.UP * 0.6, Augments.WORLD_MASK)
+	var sight := PhysicsRayQueryParameters3D.create(lens, ball, Augments.WORLD_MASK)
 	sight.hit_back_faces = false
 	var shut: Array[RID] = []
 	for layer in Gate.COUNT + 1:
@@ -165,5 +186,5 @@ func _behind_steel(lens: Vector3, ball: Vector3) -> bool:
 func _opens(steel: Node) -> bool:
 	if not driver.gate.flaps.any(func(flap) -> bool: return flap.body == steel):
 		return false
-	var near := steel.find_children("*", "MeshInstance3D", true, false).filter(func(view) -> bool: return view.visibility_range_begin == 0.0)
+	var near := steel.find_children("*", "MeshInstance3D", true, false).filter(func(view) -> bool: return view.visibility_range_begin == 0.0 and view.is_visible_in_tree())
 	return not near.is_empty() and near.all(func(view) -> bool: return game.combat.view_cover.covers(view))
