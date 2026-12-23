@@ -16,7 +16,7 @@ import sys
 from mathutils import Vector, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _set_common import (BRASS, IRON, RUSTED, Bits, Part, at, beam, bent, blend, common, join, render, shade, stand, tone)
+from _set_common import (IRON, RUSTED, Bits, Part, at, beam, bent, blend, common, join, render, shade, stand, tone)
 
 NAME = "sink_hook_rack"
 POST_X = 2.85
@@ -33,6 +33,10 @@ WHITEWASH = (0.70, 0.67, 0.59)
 BARE = (0.40, 0.35, 0.29)
 GRIME = (0.13, 0.11, 0.09)
 SPARED = (0.72, 0.70, 0.62)
+# Boards put in later, never whitewashed; and the discs over the hooks, gone dull.
+NEWER = (0.44, 0.385, 0.315)
+REPLACED = (1, 6)
+DISC = (0.33, 0.30, 0.23)
 POST_WOOD = (0.52, 0.48, 0.43)
 DARK_WOOD = (0.40, 0.36, 0.32)
 SHEET = (0.12, 0.115, 0.11)
@@ -65,6 +69,13 @@ def wash(x, y, bare=0.0):
     return blend(colour, GRIME, min(0.94, rub(x, y)))
 
 
+def plain(x, y):
+    """A board that took the place of an older one: raw wood, not half as dark yet."""
+    grain = noise.noise(Vector((x * 16.0, y * 0.9, 11.0)))
+    colour = shade(NEWER, 1.0 + 0.16 * grain + 0.10 * noise.noise(Vector((x * 2.0, y * 1.7, 5.0))))
+    return blend(colour, GRIME, min(0.62, 0.62 * rub(x, y)))
+
+
 def board(p, x0, x1, y0, y1, z, thick, nx, ny, colour, slot):
     """An upright board whose front takes its colour point by point."""
     idx = p._slot(slot)
@@ -92,7 +103,7 @@ def strip(p, rows, z, colours, slot="flat_paint"):
             loop[p.col] = common.rgba(colours[n])
 
 
-def shape(p, x, rail, rng):
+def shape(p, x, rail, rng, spared=SPARED):
     """Where a lamp hung the wash kept its colour: some hung there for years, some not. The soot has crept in at the edge."""
     z, low, size = WALL_Z + 0.027, rail - LAMP_LOW, rng.uniform(1.04, 1.12)
     old = rng.uniform(0.0, 0.34)
@@ -101,7 +112,7 @@ def shape(p, x, rail, rng):
 
     def colour(cx, cy, edge):
         blotch = noise.noise(Vector((cx * 9.0, cy * 7.0, 5.0)))
-        return common.rgba(blend(SPARED, GRIME, min(0.8, max(0.0, old + 0.16 * blotch + edge))))
+        return common.rgba(blend(spared, GRIME, min(0.8, max(0.0, old + 0.16 * blotch + edge))))
 
     def sheet(lines):
         made = [[(p.bm.verts.new(at(cx, cy, z)), colour(cx, cy, edge)) for cx, cy, edge in line] for line in lines]
@@ -134,9 +145,9 @@ def wall(rng):
         p.split()
         bare, low, high = rng.uniform(0.0, 0.16), WALL_Y0 - rng.uniform(0.0, 0.07), WALL_Y1
         board(p, x0 + 0.006, x1 - 0.006, low, high, WALL_Z, 0.045, 12, 40,
-              lambda x, y: wash(x, y, bare + 0.5 * max(0.0, 1.0 - (y - low) / 0.25)), "canal_timber")
+              plain if n in REPLACED else lambda x, y: wash(x, y, bare + 0.5 * max(0.0, 1.0 - (y - low) / 0.25)), "canal_timber")
         for rail in RAILS:
-            shape(p, HOOK_X[n], rail, rng)
+            shape(p, HOOK_X[n], rail, rng, shade(NEWER, 1.18) if n in REPLACED else SPARED)
     return p
 
 
@@ -145,16 +156,17 @@ def hook(p, x, rail, rng):
     points = [(0.0, 0.05, 0.0), (0.0, -0.17, 0.03), (0.0, -0.225, 0.06), (turn, -0.245, 0.10), (turn * 1.6, -0.225, 0.14), (turn * 2.0, -0.165, 0.155)]
     bent(p, [at(x + a, rail + b, z + c) for a, b, c in points], 0.0165, shade(IRON, 0.62), 6)
     # A round of blank brass over each, rubbed by a thumb.
-    p.rod("sluice_iron", at(x, rail + 0.055, z - 0.022), at(x, rail + 0.055, z + 0.004), 0.052, 12, tone(rng, BRASS, 0.12))
+    p.rod("sluice_iron", at(x, rail + 0.055, z - 0.022), at(x, rail + 0.055, z + 0.004), 0.052, 12, tone(rng, DISC, 0.12))
 
 
 def rails(rng):
     out = []
     for n, rail in enumerate(RAILS):
         p = Bits("rail_%d" % n)
-        for x0, x1 in ((-WALL - 0.06, -0.87), (-0.87, 0.87), (0.87, WALL + 0.06)):
+        for part, (x0, x1) in enumerate(((-WALL - 0.06, -0.87), (-0.87, 0.87), (0.87, WALL + 0.06))):
             p.split()
-            board(p, x0 + 0.004, x1 - 0.004, rail - 0.085, rail + 0.105, WALL_Z + 0.062, 0.055, 26, 3, lambda x, y: wash(x, y, 0.12), "canal_beam")
+            board(p, x0 + 0.004, x1 - 0.004, rail - 0.085, rail + 0.105, WALL_Z + 0.062, 0.055, 26, 3,
+                  plain if (n, part) == (0, 2) else lambda x, y: wash(x, y, 0.12), "canal_beam")
             for x in HOOK_X:
                 if x0 < x < x1:
                     hook(p, x, rail, rng)
@@ -190,13 +202,13 @@ def sign(rng):
 
 
 def posts(rng):
-    """The hill falls away to one side, so the stacks go deep and the ground takes what it takes."""
+    """Two posts let deep into the slope, each braced from behind; between and around them stand the stacks."""
     out = []
     for n, s in enumerate((-1, 1)):
         p = Part("post_%d" % n)
         x = s * POST_X
-        beam(p, (x, STACK_TOP - 0.02, 0.0), (x + rng.uniform(-0.02, 0.02), 3.74, 0.0), 0.24, 0.24, rng, POST_WOOD)
-        beam(p, (x, STACK_TOP + 0.05, -0.86), (x, 1.55, -0.12), 0.15, 0.15, rng, DARK_WOOD)
+        beam(p, (x, STACK_LOW - 0.15, 0.0), (x + rng.uniform(-0.02, 0.02), 3.74, 0.0), 0.24, 0.24, rng, POST_WOOD)
+        beam(p, (x, STACK_LOW, -1.42), (x, 1.55, -0.12), 0.15, 0.15, rng, DARK_WOOD)
         beam(p, (x - s * 0.06, 3.02, -0.16), (x - s * 0.62, 3.66, -0.16), 0.12, 0.12, rng, DARK_WOOD)
         for y in (0.42, 2.02):
             p.rod("sluice_iron", at(x, y, 0.115), at(x, y, 0.150), 0.036, 6, shade(RUSTED, 0.8))
@@ -255,7 +267,6 @@ def footing(rng):
                     beam(p, (x - 0.62 - rng.uniform(0, 0.12), y, -0.34 + side * 0.44), (x + 0.62 + rng.uniform(0, 0.12), y, -0.34 + side * 0.44), thick, thick, rng, DARK_WOOD)
                 else:
                     beam(p, (x + side * 0.44, y, -1.02 - rng.uniform(0, 0.1)), (x + side * 0.44, y, 0.92 + rng.uniform(0, 0.1)), thick, thick, rng, DARK_WOOD)
-            beam(p, (x, y, -0.62), (x, y, 0.02), thick, thick, rng, DARK_WOOD)
             y -= thick
             k += 1
     for n, z in enumerate((0.42, 0.74)):

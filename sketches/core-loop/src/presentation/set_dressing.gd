@@ -12,7 +12,6 @@ const Features := preload("res://src/world/features.gd")
 const Reach := preload("res://src/world/map_reach.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
-const SceneSet := preload("res://src/world/scene_set.gd")
 const LitterKits := preload("res://src/presentation/litter_kits.gd")
 const TARGET_AIR_SHADER := preload("res://assets/shaders/target_air.gdshader")
 const DUST_SHADER := preload("res://assets/shaders/air_dust.gdshader")
@@ -894,8 +893,6 @@ static func keepouts(map, stage: int) -> Array:
 		for group in map.park.get("smash_rows", []):
 			for spot in group["at"]:
 				rows.append(_row("thing to smash", [Vector2(float(spot[0]), float(spot[1]))], 6.0))
-		for spot in SceneSet.clear_ground(String(map.park.get("map", ""))):
-			rows.append(_row("little scene", [spot["at"]], spot["radius"]))
 	if map.get_script() == Reach:
 		rows.append_array(pilot_rows(load_routes()))
 		rows.append(_arc_row("sweeper ramp", Reach.SWEEP_CENTRE, Reach.SWEEP_ARC, Reach.SWEEP_WIDTH + Reach.SWEEP_BANK, Reach.SWEEP_FROM, Reach.SWEEP_TO))

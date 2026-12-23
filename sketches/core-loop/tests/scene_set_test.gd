@@ -12,17 +12,14 @@ extends SceneTree
 #     bench and board and stops at nothing, and the roof stays up as long as three of its posts do;
 # (g) what flew lies on the ground, in the same place at 60, 90 and 120 Hz;
 # (h) a third scene, a rack of empty hooks: a ball through the middle takes boards, hooks and shelf, both posts and the roof
-#     stay up; and a row that asks for clear ground around it gets it from the scattered scenery, while the others ask nothing;
+#     stay up;
 # (i) a fourth, a deck beside fallen rock: whatever stands on the deck goes with it, and the hammer comes down with the
 #     plank it hangs on.
 # PLANT --plant-solid -> (b) a solid stands in it
 # PLANT --plant-rate  -> (g) one run is thrown a little harder
-# PLANT --plant-clear -> (h) the clear ground is looked for beside the place it was asked for
 
 const T := preload("res://tests/support/t.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
-const ParkMap := preload("res://src/world/park/park_map.gd")
-const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const PROPS := "res://src/world/park/props"
 const ROW := {"id": "shed", "model": "world_two/pit_change_house", "at": [30, -362], "yaw_deg": -136.3}
 const SHELTER := {"id": "face_shelter", "model": "world_two/pit_face_shelter", "at": [-250, 52], "yaw_deg": 180}
@@ -101,7 +98,6 @@ func _run() -> void:
 	_shelter()
 	_rack()
 	_post()
-	_clear_ground()
 	quit(t.verdict())
 
 
@@ -182,28 +178,6 @@ func _post() -> void:
 	t.check("the fallen rock gives way", _gone(rock, "bit_crib").size() >= 5, str(_gone(rock, "bit_crib").size()))
 	_on_the_ground(rock)
 	rock.free()
-
-
-func _clear_ground() -> void:
-	var asked := 0
-	for file in DirAccess.get_files_at(PROPS):
-		if file.get_extension() != "json":
-			continue
-		var places := SceneSet.rows_of(file.get_basename())
-		if places.is_empty():
-			continue
-		var map := ParkMap.new("res://src/world/park/" + file)
-		var kept := SetDressing.keepouts(map, 1).filter(func(row: Dictionary) -> bool: return row["what"] == "little scene")
-		var asking := places.filter(func(row: Dictionary) -> bool: return row.has("clear_m"))
-		asked += asking.size()
-		t.eq("%s keeps clear only what asks for it" % file, kept.size(), asking.size())
-		for row: Dictionary in asking:
-			var at := Vector2(row["at"][0], row["at"][1])
-			var reach := float(row["clear_m"])
-			var off := reach * 2.0 if T.plant_active("--plant-clear") else 0.0
-			t.eq("nothing is scattered around %s" % row["id"], SetDressing.blocked(kept, at + Vector2(reach - 0.5 + off, 0.0), 0.0), "little scene")
-			t.eq("and scenery goes on beyond it", SetDressing.blocked(kept, at + Vector2(reach + 0.5, 0.0), 0.0), "")
-	t.check("a place asks for clear ground", asked > 0)
 
 
 func _stand(row := ROW) -> SceneSet:

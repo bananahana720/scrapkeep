@@ -7,6 +7,7 @@ const DigFx := preload("res://src/presentation/dig_fx.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const SceneSet := preload("res://src/world/scene_set.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
@@ -67,6 +68,7 @@ var _dir_cache := {}
 var _warnings := {}
 var _fx: DigFx
 var _cart_bodies: Array[Transform3D] = []
+var _clear_spots := []
 
 
 static func hook(ctx, connect_stage_entered := true) -> void:
@@ -175,9 +177,12 @@ func _build(scenery: Node3D, stage_root: Node3D, map: RefCounted, map_id: String
 	_fx.finish_build()
 
 
-static func build_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3D:
+# clear_spots: other clear ground than what the park's small places ask for.
+static func build_park(stage_root: Node3D, map, ground: Callable, stage: int, clear_spots = null) -> Node3D:
 	var builder := new()
 	var scenery := builder._begin_park(stage_root, map, ground, stage)
+	if clear_spots != null:
+		builder._clear_spots = clear_spots
 	while builder._park_step():
 		pass
 	return scenery
@@ -208,6 +213,7 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 	_scenery.add_child(_fx)
 	_fx.prepare(stage_root, map)
 	_sites = ParkSites.new(map, ground, stage)
+	_clear_spots = SceneSet.clear_ground(String(map.park["map"]))
 	var stone: ShaderMaterial = MaterialSlots.row("ground").park_surface.rock_material(map.park["map"])
 	if stone != null:
 		_dir_cache["stone"] = stone
@@ -244,6 +250,7 @@ func _park_step() -> bool:
 				_build_bank_hoist(_scenery, _sites, floor_patch.cartway)
 			_phase = 2
 		2:
+			_leave_clear(_batches)
 			_flush(_scenery, _batches)
 			_phase = 3
 		3:
@@ -671,6 +678,18 @@ func _put(batches: Dictionary, path: String, xf: Transform3D, lamp_phase: float 
 		if batches[key].has("custom"):
 			batches[key]["custom"].append(Color(1.0 if flicker else 0.0, lamp_phase, 0.0, 1.0))
 	return not parts.is_empty()
+
+
+# What lies on ground a small place wants clear goes, and only that. It goes after everything has been drawn by lot:
+# a spot refused while the lots are drawn shifts every later one, and boulders vanish at the far end of the map.
+func _leave_clear(batches: Dictionary) -> void:
+	for spot in _clear_spots:
+		var away := func(at: Vector3) -> bool: return Vector2(at.x, at.z).distance_to(spot["at"]) >= spot["radius"]
+		var stands_away := func(xf: Transform3D) -> bool: return away.call(xf.origin)
+		for batch in batches.values():
+			batch["xf"] = batch["xf"].filter(stands_away)
+		_cart_bodies.assign(_cart_bodies.filter(stands_away))
+		_fx.faces.assign(_fx.faces.filter(away))
 
 
 func _flush(scenery: Node3D, batches: Dictionary) -> void:
