@@ -512,9 +512,9 @@ const NB3_W2_PBR := {
 	"basalt_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 16.0, "normal": 0.96, "rough": 0.90, "metal": 0.02, "tint": Color(1.10, 1.12, 1.16), "world": true},
 	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 2.4, "normal": 1.05, "rough": 0.90, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
 	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 2.6, "normal": 0.96, "rough": 0.88, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
-	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false, "grain": "plank"},
-	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "vertical"},
-	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "horizontal"},
+	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(0.90, 1.06, 1.40), "world": false, "grain": "plank"},
+	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(0.95, 1.12, 1.50), "world": false, "grain": "vertical"},
+	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(0.95, 1.12, 1.50), "world": false, "grain": "horizontal"},
 	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
 }
 
@@ -621,6 +621,9 @@ func _parts(path: String) -> Array:
 				if slot in ["world_rock", "world_rock_loose"]:
 					WorldSurface.dress(scene)
 					mat = view.get_surface_override_material(0)
+				elif source is BaseMaterial3D and source.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+					# The back of a tunnel is painted black. Any lit surface would shine there.
+					mat = source
 				else:
 					if (path.ends_with("strut_tall.glb") or path.ends_with("strut_bent.glb")
 							or path.ends_with("shell_crescent.glb") or path.ends_with("shell_saddle.glb")) and slot in ["steel", "enamel"]:
