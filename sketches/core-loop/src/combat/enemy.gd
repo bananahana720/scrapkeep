@@ -749,16 +749,15 @@ func _step_arrival(dt: float) -> void:
 		set_meta("clocked_out_until", hold_until)
 
 
-func _arrival_pack_key() -> String:
-	if has_meta("pack_seq"):
-		return "pack:%d" % int(get_meta("pack_seq", 0))
+# Everybody has to be seen for itself: behind a wall one of a pack is as hidden as if it stood there alone, and it
+# must not keep the others quiet. Only a swarm, which moves as one, shares a look.
+func _arrival_key() -> String:
 	var sw = get("swarm")
-	if sw != null:
-		if not sw.has_meta("swarm_serial"):
-			sw.set_meta("swarm_serial", _claim_slot(world_root))
-		return "swarm:%d" % int(sw.get_meta("swarm_serial"))
-	var at := global_position
-	return "cell:%d:%d" % [floori(at.x * 0.125), floori(at.z * 0.125)]
+	if sw == null:
+		return "unit:%d" % get_instance_id()
+	if not sw.has_meta("swarm_serial"):
+		sw.set_meta("swarm_serial", _claim_slot(world_root))
+	return "swarm:%d" % int(sw.get_meta("swarm_serial"))
 
 
 func _arrival_visible(cam: Camera3D) -> bool:
@@ -777,8 +776,8 @@ func _arrival_visible(cam: Camera3D) -> bool:
 			Vector3(0.0, 0.0, -r),
 		])
 	var frame := Engine.get_physics_frames()
-	var pack_key := _arrival_pack_key()
-	var cached: Dictionary = _arrival_los_cache.get(pack_key, {})
+	var key := _arrival_key()
+	var cached: Dictionary = _arrival_los_cache.get(key, {})
 	if not cached.is_empty() and frame - int(cached.get("frame", -100)) < ARRIVAL_RAY_INTERVAL_TICKS:
 		return bool(cached.get("visible", false))
 	var world := cam.get_world_3d()
@@ -796,14 +795,14 @@ func _arrival_visible(cam: Camera3D) -> bool:
 			ray.hit_from_inside = true
 			rays_fired += 1
 			seen = space.intersect_ray(ray).is_empty()
-			_arrival_los_cache[pack_key] = {
+			_arrival_los_cache[key] = {
 				"frame": frame,
 				"visible": seen,
 				"point_idx": (idx + 1) % _arrival_points.size(),
 			}
 			return seen
 	if rays_fired == 0:
-		_arrival_los_cache[pack_key] = {
+		_arrival_los_cache[key] = {
 			"frame": frame,
 			"visible": false,
 			"point_idx": (start_idx + 1) % _arrival_points.size(),
