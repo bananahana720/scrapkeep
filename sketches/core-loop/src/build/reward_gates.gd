@@ -129,7 +129,7 @@ func step(ball: Vector3) -> void:
 		var along: float = rel.dot(offer["facing"])
 		var was: float = _last_side.get(i, along)
 		_last_side[i] = along
-		if not _armed[i] and _seen_s[i] >= READY_S and not (inside_arch(rel, offer["facing"]) and absf(along) < WIDTH):
+		if not _armed[i] and _seen_s[i] >= READY_S and not in_mouth(rel, offer["facing"]):
 			_armed[i] = true
 			set_gate_state(i, "ready")
 		var through := was < 0.0 and along >= 0.0
@@ -170,6 +170,12 @@ static func sideways(rel: Vector3, facing: Vector3) -> float:
 
 static func inside_arch(rel: Vector3, facing: Vector3) -> bool:
 	return sideways(rel, facing) <= WIDTH * 0.5 + 1.0 and rel.y < HEIGHT and rel.y > -SLOPE_BELOW
+
+
+# Whether a ball at `rel` from a gate stands in its mouth. A gate arms only while the ball is out of it, so a ball
+# that was in it when it stood up must roll out before it can take that gate.
+static func in_mouth(rel: Vector3, facing: Vector3) -> bool:
+	return inside_arch(rel, facing) and absf(rel.dot(facing)) < WIDTH
 
 
 func _build_offer_record(part_id: String, at: Vector3, facing: Vector3) -> Dictionary:
