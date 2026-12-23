@@ -116,7 +116,7 @@ func _beside(park: String, lane: Dictionary, things: Array) -> void:
 	var back := 0.0
 	for m in range(0, floori(lane.from.distance_to(lane.to)) + 1):
 		var down: Vector2 = lane.from + way * m
-		var at := CampWork.beside_the_lane([lane], down + way.orthogonal() * 3.0, down - way * 60.0)
+		var at := CampWork.beside_the_lane([lane], down + way.orthogonal() * 3.0, down - way * FAR)
 		near = minf(near, absf((at - lane.from).cross(way)))
 		far = maxf(far, absf((at - lane.from).cross(way)))
 		back = maxf(back, (down - at).dot(way))
