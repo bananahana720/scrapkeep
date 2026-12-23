@@ -1858,6 +1858,20 @@ func _closing_speed(ball: Vector3) -> float:
 	return ctx.player.planar_velocity().dot(to.normalized())
 
 
+# Seconds until the ball, rolling on as it does, reaches the distance where the Warden's fight begins.
+# None are left inside it. Endless for a ball farther off that is not coming nearer, and for a Warden
+# without such a distance.
+func warden_fight_in() -> float:
+	if _engaged or not is_instance_valid(warden) or not warden.has_meta("engage_radius"):
+		return INF
+	var ball: Vector3 = ctx.player.ball_position()
+	var left := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() - float(warden.get_meta("engage_radius"))
+	if left <= 0.0:
+		return 0.0
+	var speed := _closing_speed(ball)
+	return left / speed if speed > 0.0 else INF
+
+
 func _engage() -> void:
 	if _engaged:
 		return

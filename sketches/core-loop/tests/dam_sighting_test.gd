@@ -3,12 +3,15 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const LoreRows := preload("res://src/core/lore_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Dam's Warden is announced early enough for its name card and the line after it: from 150 m,
 # to a faster ball from where 4.5 s are left before the fight, never from beyond 200 m. The camera
 # must have it in its picture with nothing solid before it.
-# It comes once for a stage, and a fight that begins unseen begins without it.
+# It comes once for a stage, and a fight that begins unseen begins without it. A line with
+# less than two seconds left before the fight is not begun at all.
 #
 # PLANT --plant-slow -> [a ball at 22 m/s is told at 180 m], [a ball at 30 m/s is told at 198 m]
 # PLANT --plant-eager -> [a ball at 22 m/s is not told at 184 m], [a ball at 30 m/s is not told at 203 m]
@@ -16,6 +19,8 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-no-wall -> [a wall before it hides it]
 # PLANT --plant-new-stage -> [circling at the edge does not announce it again]
 # PLANT --plant-seen -> [and was not announced]
+# PLANT --plant-time -> [with too little time left the line is not begun], [nor while the ball rests where the fight can begin at any moment]
+# PLANT --plant-no-time -> [with time enough it is], [and a ball that slows down gets it after all]
 
 # The camera's own tilt behind a rolling ball.
 const LEVEL := -0.3
@@ -96,6 +101,7 @@ func _run() -> void:
 	await _hidden()
 	await _once()
 	await _unseen()
+	await _line()
 	game.free()
 	quit(t.verdict())
 
@@ -140,3 +146,49 @@ func _unseen() -> void:
 	await physics_frame
 	t.check("a blow from a ball that never saw it starts the fight", game.flow.engaged())
 	t.eq("and was not announced", told, 0)
+
+
+# The ball lies this far before the Warden on the ground, rolls toward it at this speed, and the card has gone.
+func _roll(metres: float, speed: float) -> bool:
+	var w: Vector3 = game.flow.warden.home
+	var bubble = game.get_node("Workshop").bubble
+	var at: Vector3 = game.ctx.terrain.drop_point(w.x, w.z - metres, 1.05)
+	for i in 4:
+		game.player.reset_to(at, Vector3.BACK * speed)
+		game.player.state.grounded = true
+		ClearScreen.cards(game)
+		await process_frame
+	return bubble.showing() and bubble.text == _words()
+
+
+func _yard() -> bool:
+	game.camera.snap(Vector3.FORWARD)
+	return await _roll(60.0, 0.0)
+
+
+func _words() -> String:
+	for row in LoreRows.ROWS:
+		if row["kind"] == "intro" and row["zone"] == "1-1" and row["subject"] == "warden":
+			return row["text"]
+	return ""
+
+
+# The fight begins at 82 m. At 30 m/s a ball 127 m away has 1.5 s until then, one at 172 m has three.
+func _line() -> void:
+	var bubble = game.get_node("Workshop").bubble
+	var plenty := T.plant_active("--plant-time")
+	var never := T.plant_active("--plant-no-time")
+	for soon: bool in [true, false]:
+		await _again()
+		# The game announces it here, so that no second card comes up over the line below.
+		await _hold(120.0, 0.0)
+		ClearScreen.now(game)
+		game.events.warden_sighted.emit(game.run.stage)
+		var shown := await _roll(172.0 if plenty or not soon and not never else 127.0, 30.0)
+		if soon:
+			t.check("with too little time left the line is not begun", not shown, bubble.text)
+			t.check("nor while the ball rests where the fight can begin at any moment", not await _yard(), bubble.text)
+			shown = await _roll(127.0, 30.0 if never else 14.0)
+			t.check("and a ball that slows down gets it after all", shown, bubble.text)
+		else:
+			t.check("with time enough it is", shown, bubble.text)

@@ -32,6 +32,8 @@ const INTRO_HOLD := 4.0
 # A line on a boss or a Warden belongs to the meeting. One that has waited longer than this is
 # dropped unread, and the retry brings it.
 const INTRO_FRESH_S := 12.0
+# A Warden's line is not begun with less than this left before his fight takes it away.
+const INTRO_READ_S := 2.0
 # The boss's title comes up in the arena's first frames, and his line leaves it the screen.
 const DOOR_S := 0.1
 const KEEP_CLEAR_GROUP := "speech_keep_clear"
@@ -371,6 +373,8 @@ func _flush_intro() -> void:
 		return
 	# The name card goes first, also one that still waits its own turn.
 	if _yields(_intro_queue[0]) and (_reading() or _game.get("presentation") != null and _game.presentation.introducing(true)):
+		return
+	if _yields(_intro_queue[0]) and _game.flow.warden_fight_in() < INTRO_READ_S:
 		return
 	if not _yields(_intro_queue[0]) and (_attack_s > 0.0 or float(_intro_queue[0].get("waited", 0.0)) < DOOR_S):
 		return
