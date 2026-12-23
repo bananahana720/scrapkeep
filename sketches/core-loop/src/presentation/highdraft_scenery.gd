@@ -1546,7 +1546,7 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 
 
 # One strip per leg, with UV.y in metres. Burn away the margins and
-# whole spans of the strip. Only fractures in the ash still glow.
+# whole spans of the strip. Cold black soot and grey ash, no glow.
 static func _runner_ash() -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """shader_type spatial;
@@ -1571,11 +1571,8 @@ void fragment() {
 	float edge = abs(p.x + 0.25 * (grain(vec2(5.0, p.y * 0.9)) - 0.5));
 	if (edge > min(1.23, width) || sweep + 0.22 * scar < 0.32) { discard; }
 	float ash = smoothstep(0.05, 0.72, edge) * 0.54 + dust * 0.32;
-	ALBEDO = mix(vec3(0.009, 0.006, 0.008), vec3(0.118, 0.084, 0.07), ash);
+	ALBEDO = mix(vec3(0.014, 0.015, 0.018), vec3(0.145, 0.148, 0.155), ash);
 	ROUGHNESS = 1.0;
-	float vein = abs(grain(p * vec2(3.8, 1.5)) + 0.13 * dust - 0.57);
-	float hot = (1.0 - smoothstep(0.012, 0.062, vein)) * smoothstep(0.47, 0.76, scar);
-	EMISSION = vec3(1.0, 0.18, 0.018) * hot;
 }
 """
 	var mat := ShaderMaterial.new()
