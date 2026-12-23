@@ -7,7 +7,12 @@ const Tuning := preload("res://src/movement/tuning.gd")
 # One beat of the double knock.
 const BEAT_S := 120.0 / 172.0
 
+# No pack is sent while the ball is nearer to a crew than "in", until it is farther off than "out", and none arrives nearer than
+# "in". Measured from where the crew is now. A place that needs another distance says so under "differs".
+const CALM_M := {"in": 60.0, "out": 70.0}
+
 const SWEEPERS := {
+	"calm_m": CALM_M,
 	# Metres of the lap: down the long slope, over the crossing and up the other side.
 	"stretch": [560.0, 1440.0],
 	"walk": {
@@ -66,6 +71,7 @@ const SWEEPERS := {
 }
 
 const STOKERS := {
+	"calm_m": CALM_M,
 	"count": 4,
 	"tall": 1.8,
 	"wide": 1.6,
@@ -133,6 +139,7 @@ const ROUNDS := {
 		# "stand_m" beside the road's edge nobody of the crew stands either. The sign on the side the great ball comes from
 		# shows "warn_s" before it is on the road, the other one "then_s" before.
 		"roads": [{"deg": 0.0, "half_m": 9.0, "stand_m": 6.0, "warn_s": 2.8, "then_s": BEAT_S * 2.0}],
+		"calm_m": CALM_M,
 		# What it costs to be thrown off its way.
 		"hurts": 10.0},
 }
@@ -186,8 +193,7 @@ static func crew_at(id: String) -> Dictionary:
 	return row
 
 
-# The places of a map where a crew is at work. While there is one, nobody else is sent to that map: "at_work" false brings
-# its packs back.
+# The places of a map where a crew is at work.
 static func at_work(map: String) -> Array:
 	return _at_work(PLACES, map)
 

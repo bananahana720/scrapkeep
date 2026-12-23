@@ -1,6 +1,7 @@
 extends SceneTree
 
-# PLANT --plant-packs-too -> [nobody else is sent where a crew works]
+# PLANT --plant-whole-map -> [packs come to a ball beside its round]
+# PLANT --plant-no-distance -> [none is sent while something of it is near, and none arrives near it]
 # PLANT --plant-soft-ball -> [the great ball throws whoever stands on the road, and it hurts]
 
 const T := preload("res://tests/support/t.gd")
@@ -15,12 +16,13 @@ const SweeperView := preload("res://src/presentation/sweeper_view.gd")
 const GreatView := preload("res://src/presentation/great_view.gd")
 
 # The crew of a stage (world/crews.gd) works where its row says, on the ground there, and is drawn with all it sets alight.
-# The director sends nobody else to that map, and goes on sending to every other.
+# The director sends no pack near it, and goes on sending everywhere else.
 
 const HILL := 30.0
 const DT := 0.0125
 const A_SECOND := 80
 const WATCHED_S := 90.0
+const STEP := 1.0 / 30.0
 # Where the ball is while they wait for somebody: no one place is outside every map's quiet ground.
 const FROM := [Vector2(0, 300), Vector2(300, 0), Vector2(-300, 0), Vector2(0, -200)]
 
@@ -60,30 +62,138 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-func _sent(row: Dictionary) -> int:
-	var sent := 0
-	for from: Vector2 in FROM:
-		var director := Director.new(7)
+# Whether the crews go on working while a director is watched.
+var _at_work := true
+
+
+# What a director sends in so many seconds, the ball at rest or rolling at `rolls`: every arrival with when and where it was
+# announced, whether the ball counted as near then, and how near a crew it was when it was announced and when it came.
+func _watch(row: Dictionary, host, from: Vector2, seconds: float, rolls := Vector2.ZERO, director: Director = null) -> Dictionary:
+	if director == null:
+		director = Director.new(7)
 		director.author(row, ParkDefs)
 		director.use_row(row)
-		if T.plant_active("--plant-packs-too"):
-			director.author(row.merged({"map": ""}, true), ParkDefs)
-		for i in int(WATCHED_S * 30.0):
-			sent += director.advance(1.0 / 30.0, 0, from, Vector2(0, 10), Vector2(0, 1)).size()
-		sent += director.arrivals.size()
-	return sent
+		director.play_rect = Rect2(-600, -640, 1200, 1240)
+	var out := {"came": [], "said": [], "in_calm": 0, "off_m": INF, "calm_s": 0.0, "director": director}
+	var known := 0
+	var at := from
+	for i in int(seconds / STEP):
+		var rows: Array = []
+		if host != null:
+			if _at_work:
+				host._physics_process(STEP)
+			rows = host.whereabouts()
+		if T.plant_active("--plant-whole-map"):
+			rows = rows.map(func(one: Dictionary) -> Dictionary: return one.merged({"calm_m": {"in": 5000.0, "out": 5000.0}}, true))
+		if T.plant_active("--plant-no-distance"):
+			rows = []
+		at += rolls * STEP
+		director.mind_the_crews(STEP, rows, at)
+		out.calm_s += STEP * float(director.near_a_crew())
+		for came: Dictionary in director.advance(STEP, 0, at, rolls, Vector2(0, 1)):
+			out.came.append([i * STEP, came.at])
+			known -= 1
+			out.off_m = minf(out.off_m, _off(host, came.at))
+		for said: Dictionary in director.arrivals.slice(known):
+			out.said.append([i * STEP, said.at])
+			out.in_calm += int(_calm(host, at))
+			out.off_m = minf(out.off_m, _off(host, said.at))
+		known = director.arrivals.size()
+	return out
+
+
+func _off(host, at: Vector2) -> float:
+	var off := INF
+	for one: Dictionary in host.whereabouts() if host != null else []:
+		off = minf(off, one.at.distance_to(at))
+	return off
+
+
+func _calm(host, at: Vector2) -> bool:
+	return _off(host, at) < CrewDefs.CALM_M.in
+
+
+func _host(row: Dictionary, places: Array, rounds: Array) -> Crews:
+	var ball := Ball.new()
+	ball.at = Vector3(0, -500, 0)
+	var works := HeatWorks.new()
+	root.add_child(works)
+	works.setup(ball, [])
+	works.set_physics_process(false)
+	var host := Crews.new()
+	root.add_child(host)
+	host.set_physics_process(false)
+	host.setup(ball, works, places, func(_x, _z): return HILL, 5)
+	host.roll(ball, rounds, func(_x, _z): return HILL, 5)
+	return host
 
 
 func _check_director() -> void:
 	var with_crews := 0
 	for row: Dictionary in ParkDefs.ALL:
-		var here := CrewDefs.at_work(row.map)
-		if here.is_empty():
-			_t.check("others are still sent to %s" % row.map, _sent(row) > 0)
+		var places := CrewDefs.at_work(row.map)
+		var rounds := CrewDefs.rounds(row.map)
+		if places.is_empty() and rounds.is_empty():
+			var alone := 0
+			for from: Vector2 in FROM:
+				alone += _watch(row, null, from, WATCHED_S).came.size()
+			_t.check("others are still sent to %s" % row.map, alone > 0)
 			continue
 		with_crews += 1
-		_t.eq("nobody else is sent where a crew works", _sent(row), 0)
+		if not places.is_empty():
+			_check_standing(row, _host(row, places, []))
+		if not rounds.is_empty():
+			_check_moving(row, _host(row, [], rounds))
 	_t.check("some stage has a crew", with_crews > 0)
+	# A crew ten kilometres off changes nothing, not even the dice.
+	var plain: Dictionary = ParkDefs.ALL.filter(func(row: Dictionary) -> bool: return CrewDefs.at_work(row.map).is_empty())[0]
+	var far := _host(plain, CrewDefs.PLACES.keys().slice(0, 1), [])
+	far.position.x = 10000.0
+	_t.eq("a map without a crew near sends the same packs to the same places", _watch(plain, far, FROM[0], WATCHED_S).came, _watch(plain, null, FROM[0], WATCHED_S).came)
+
+
+# Crews that keep to their place.
+func _check_standing(row: Dictionary, host: Crews) -> void:
+	for i in host.crews.size():
+		var calm: Dictionary = host.crews[i].row.calm_m
+		var spot := Vector2(host.crews[i].cart_at.x, host.crews[i].cart_at.z)
+		var away := _way_out(spot)
+		var around := _watch(row, host, spot + away * 95.0, WATCHED_S)
+		_t.check("%d: packs come to a ball near a crew's place, but none near the crew" % i, around.came.size() > 3 and around.off_m >= calm.in, "%d came, nearest %.1f m" % [around.came.size(), around.off_m])
+		spot = Vector2(host.crews[i].cart_at.x, host.crews[i].cart_at.z)
+		_at_work = false
+		# From outside the ball counts as near at "in", from inside until "out".
+		var between := _watch(row, host, spot + away * (calm.out - 1.0), 30.0)
+		_t.check("%d: between the two distances packs still come to who has not been in" % i, between.said.size() > 0)
+		var inside := _watch(row, host, spot + away * 20.0, WATCHED_S)
+		_t.check("%d: nobody is sent while the ball is near a crew" % i, inside.said.is_empty() and inside.came.is_empty(), "%d" % inside.said.size())
+		var director: Director = inside.director
+		_watch(row, host, spot + away * (calm.in + 4.0), 10.0, Vector2.ZERO, director)
+		_t.check("%d: nor until it is farther off than it came in" % i, director.arrivals.is_empty() and director.near_a_crew())
+		var after := _watch(row, host, spot + away * 95.0, director.interval() * 0.9, Vector2.ZERO, director)
+		var times := {}
+		for said: Array in after.said:
+			times[said[0]] = true
+		_t.check("%d: the pack that waited comes once, and no second with it" % i, times.size() == 1, str(after.said))
+		_at_work = true
+
+
+# A great ball and its crew: they are where they are now, not all over their round.
+func _check_moving(row: Dictionary, host: Crews) -> void:
+	for one: Dictionary in host.rounds:
+		var road: Vector3 = one.roads[0].at
+		var lap: float = one.stone.path.lap_s()
+		var near := _watch(row, host, Vector2(road.x, road.z) + Vector2(road.x, road.z).normalized() * 75.0, lap * 3.0)
+		_t.check("packs come to a ball beside its round", near.came.size() > 3, "%d in %.0f s" % [near.came.size(), lap * 3.0])
+		_t.check("none is sent while something of it is near, and none arrives near it", near.in_calm == 0 and near.off_m >= one.calm_m.in - 1.0, "%d, nearest %.1f m" % [near.in_calm, near.off_m])
+		# On the way across it, a kilometre long.
+		var over := _watch(row, host, Vector2(road.x, road.z).normalized() * (road.length() + 400.0), 40.0, -Vector2(road.x, road.z).normalized() * 20.0)
+		_t.check("rolling over its road: packs before and after, none near it", over.came.size() > 3 and over.in_calm == 0 and over.off_m >= one.calm_m.in - 1.0, "%d came, %d in it, nearest %.1f m" % [over.came.size(), over.in_calm, over.off_m])
+
+
+# From the crew towards the middle of the map, or away from it if the crew is there already.
+func _way_out(from: Vector2) -> Vector2:
+	return -from.normalized() if from.length() > 200.0 else from.normalized()
 
 
 func _check_stage() -> void:

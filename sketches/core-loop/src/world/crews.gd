@@ -1,6 +1,6 @@
 extends Node3D
 # The crews at work in a stage, at the places its map has for them (crew_defs.gd PLACES). They are no enemies: nobody sends them,
-# nothing counts them, and they stay where they work.
+# nothing counts them, and they stay where they work. No pack is sent near them (director.gd mind_the_crews).
 
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 const Stokers := preload("res://src/world/stokers.gd")
@@ -50,7 +50,22 @@ func roll(ball, ids: Array, height: Callable, seed_value: int) -> void:
 		var crew := Sweepers.new()
 		add_child(crew)
 		crew.setup(ball, stone.path, row.crew, height, GrooveRound.metre(row.round, row.stretch_deg[0]), GrooveRound.metre(row.round, row.stretch_deg[1]), own, strips)
-		rounds.append({"stone": stone, "crew": crew, "roads": roads})
+		rounds.append({"stone": stone, "crew": crew, "roads": roads, "calm_m": row.calm_m})
+
+
+# Where every crew and every great ball is now, over the ground, and how far off packs stay from it.
+func whereabouts() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in crews.size():
+		out.append(_whereabouts("crew %d" % i, to_global(crews[i].cart_at), crews[i].row.calm_m))
+	for i in rounds.size():
+		out.append(_whereabouts("sweepers %d" % i, to_global(rounds[i].crew.body_at(1)), rounds[i].crew.row.calm_m))
+		out.append(_whereabouts("great ball %d" % i, rounds[i].stone.centre(), rounds[i].calm_m))
+	return out
+
+
+static func _whereabouts(id: String, at: Vector3, calm_m: Dictionary) -> Dictionary:
+	return {"id": id, "at": Vector2(at.x, at.z), "calm_m": calm_m}
 
 
 static func _on_ground(at: Vector2, height: Callable) -> Vector3:
