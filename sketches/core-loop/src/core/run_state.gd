@@ -13,7 +13,6 @@ const Panels := preload("res://src/build/panels.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const LandingBook := preload("res://src/combat/landing_book.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
@@ -96,6 +95,8 @@ var deflect_hook := Callable()
 var ward_hook := Callable()
 var death_save_hook := Callable()
 var death_save_spent := false
+# Whether a death save caught the blow being told.
+var _caught := false
 var defend_hook := Callable()
 var ride_hook := Callable()
 # The road out of a cleared stage, where nothing hurts; the time from a boss's
@@ -789,6 +790,7 @@ func big_hit(source: String, harder := 1.0) -> bool:
 
 # `blow` is what is known about where it came from, for what the player is shown.
 func damage(amount: float, source: String, blow := {}) -> void:
+	_caught = false
 	if not alive() or amount <= 0.0 or fight_won():
 		return
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
@@ -810,14 +812,9 @@ func damage(amount: float, source: String, blow := {}) -> void:
 		events.player_died.emit()
 
 
-# What a full ordinary hit would cost the ball now: armour and health together, or health alone.
-func full_blow(of_health: bool) -> float:
-	var full := DamageRule.ordinary(LandingBook.hit_share(stage))
-	if armor_mode:
-		full *= 1.0 - clampf(mitigation, 0.0, 1.0)
-		if of_health and mass > 0.0:
-			full *= 1.0 - clampf(armour_share, 0.0, 1.0)
-	return full
+## Whether the blow being told took the last health: it ended the run, or a death save caught it.
+func took_last_health() -> bool:
+	return hp <= 0.0 or _caught
 
 
 # Sent before anything answers the hit, so what answers it knows where it came from.
@@ -886,6 +883,7 @@ func _try_death_save() -> void:
 	if saved <= 0.0:
 		return
 	death_save_spent = true
+	_caught = true
 	hp = minf(max_hp, saved)
 	death_saved.emit(hp)
 

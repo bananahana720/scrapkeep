@@ -20,6 +20,7 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -1025,15 +1026,12 @@ func _on_player_hit(blow: Dictionary) -> void:
 	var from = blow["from"] if (blow["from"] as Vector3).is_finite() else null
 	var ball: Vector3 = player.shown_position()
 	var by = blow["by"]
-	var cost := DamageRule.blow_cost(blow)
-	var run = ctx.get("run") if ctx != null else null
-	var full: float = run.full_blow(blow.has("hull")) if run != null and run.has_method("full_blow") else 0.0
-	var size := DamageRule.shown_size(blow, full)
-	# Turned away whole: no red.
-	if float(blow.get("lost", amount)) > 0.0 and (blow["side"] as Vector3).is_finite() \
-			and vfx.hit_scrape(blow["side"] - ball, cost, big, size) \
-			and is_instance_valid(by) and by.has_method("hold_strike_light"):
-		by.hold_strike_light(HitScrape.SECONDS * size.y)
+	var level := LandingBook.hurt_of(ctx.run, blow)
+	# Turned away whole, it leaves nothing on the ball. What the armour paid alone leaves no red.
+	var paid: bool = level != DamageRule.Hurt.NONE or float(blow["armoured"]) > 0.0
+	if paid and (blow["side"] as Vector3).is_finite() and vfx.hit_scrape(blow["side"] - ball, float(blow["hull"]), big, level) \
+			and level != DamageRule.Hurt.NONE and is_instance_valid(by) and by.has_method("hold_strike_light"):
+		by.hold_strike_light(HitScrape.seconds_of(level))
 	if not big:
 		return
 	var side := Vector3.ZERO if from == null else Vector3(from.x - ball.x, 0.0, from.z - ball.z).normalized()

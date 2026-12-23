@@ -20,24 +20,18 @@ static func ordinary(share: float) -> float:
 	return STANDARD_HULL * share
 
 
-# How large a blow shows on the screen: a full hit or more at full size, a quarter of one at these shares of the
-# width (x) and the time (y), and never smaller.
-const SHOWN_LEAST_SHARE := 0.25
-const SHOWN_LEAST := Vector2(0.55, 0.6)
+# What a blow shows and sounds like, in three steps: nothing, a little, a lot.
+enum Hurt { NONE, LITTLE, LOT }
+# A lot starts at this share of what an ordinary hit costs at the stage.
+const HURT_LOT_FROM := 0.45
 
 
-# What a blow really cost the ball: health alone where the event says so, else armour and health together. The
-# event's `amount` is the blow before armour.
-static func blow_cost(blow: Dictionary) -> float:
-	return float(blow.get("hull", blow.get("lost", blow.get("amount", 0.0))))
-
-
-# The share of a full mark's width (x) and time (y) for a blow, against `full`, what a full ordinary hit would cost
-# now in the same measure. A marked hit, or one with nothing to compare with, shows in full.
-static func shown_size(blow: Dictionary, full: float) -> Vector2:
-	if full <= 0.0 or blow.get("marked", false):
-		return Vector2.ONE
-	return SHOWN_LEAST.lerp(Vector2.ONE, clampf(inverse_lerp(SHOWN_LEAST_SHARE, 1.0, blow_cost(blow) / full), 0.0, 1.0))
+# `hull` is the health that went, `ordinary_hit` what an ordinary hit costs now, `last` whether the blow took the
+# last health. A blow that took no health is nothing, whatever armour paid.
+static func hurt(hull: float, ordinary_hit: float, last: bool) -> Hurt:
+	if hull <= 0.0:
+		return Hurt.NONE
+	return Hurt.LOT if last or hull >= HURT_LOT_FROM * ordinary_hit else Hurt.LITTLE
 
 
 # `scale` is for a harder run or a glancing touch.

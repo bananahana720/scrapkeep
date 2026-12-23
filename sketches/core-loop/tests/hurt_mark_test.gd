@@ -6,7 +6,7 @@ const T := preload("res://tests/support/t.gd")
 # What hurt you, from where: the red arc round the ball (ui/hurt_mark.gd). The camera looks
 # along -Z, so +Z is behind the ball.
 # PLANT --plant-turned -> [a blow from behind stands under the ball]
-# PLANT --plant-fixed-size -> [a quarter of a hit shows at 55 % of the width]
+# PLANT --plant-one-size -> [a quarter of a hit is short and thin]
 
 const VIEW := Vector2i(1600, 900)
 const BEHIND := Vector3(0.0, 1.0, 9.0)
@@ -35,12 +35,13 @@ class Eye extends RefCounted:
 	var cam: Camera3D
 
 
-# What a full ordinary hit costs. At 1 every blow of the other checks is a full one.
+# A run at the first stage, where an ordinary hit costs 10.
 class Run extends RefCounted:
-	var full := 1.0
+	var stage := 1
+	var last := false
 
-	func full_blow(_of_health: bool) -> float:
-		return full
+	func took_last_health() -> bool:
+		return last or "--plant-one-size" in OS.get_cmdline_user_args()
 
 
 class World extends RefCounted:
@@ -130,46 +131,47 @@ func _one_at_a_time(world: World, mark) -> void:
 	mark.clear()
 
 
-# The mark is as wide and stays as long as the blow cost: health alone where the event says so.
+# A little blow's mark is shorter, thinner and sooner gone than a lot; one that took no health has none.
 func _by_cost(world: World, mark) -> void:
-	world.run.full = 0.0 if "--plant-fixed-size" in OS.get_cmdline_user_args() else 10.0
-	# [what the event says, share of the full width, share of the full time, what it is]
-	for row in [[{"lost": 10.0}, 1.0, 1.0, "a full hit"], [{"lost": 30.0}, 1.0, 1.0, "three hits' worth"],
-			[{"lost": 2.5}, 0.55, 0.6, "a quarter of a hit"], [{"lost": 4.0}, 0.64, 0.68, "0.4 of a hit"],
-			[{"lost": 0.2}, 0.55, 0.6, "a scratch"], [{"lost": 10.0, "hull": 2.5}, 0.55, 0.6, "a quarter off the health"],
-			[{"lost": 10.0, "hull": 0.0}, 0.55, 0.6, "one the armour took whole"],
-			[{"lost": 2.5, "hull": 10.0}, 1.0, 1.0, "a full one off the health"],
-			[{"lost": 2.5, "marked": true}, 1.0, 1.0, "a marked hit"]]:
+	# [health it took, whether it took the last, whether it is a little one, what it is]
+	for row in [[10.0, false, false, "a full hit"], [30.0, false, false, "three hits' worth"],
+			[4.6, false, false, "0.46 of a hit"], [4.4, false, true, "0.44 of a hit"],
+			[2.5, false, true, "a quarter of a hit"], [0.2, false, true, "a scratch"],
+			[2.0, true, false, "one that took the last health"]]:
 		mark.clear()
+		world.run.last = row[1]
 		_emit(world, "chaser", BEHIND, row[0])
-		var heavy := bool(row[0].get("marked", false))
+		world.run.last = false
+		var little: bool = row[2]
 		var at: Dictionary = mark.shape()
-		var width: float = at.get("half", 0.0) / (HurtMark.HALF.y if heavy else HurtMark.HALF.x)
-		var picture: float = at.get("picture", 0.0) / (HurtMark.PICTURE.y if heavy else HurtMark.PICTURE.x)
+		var length: float = at.get("half", 0.0) / HurtMark.HALF.x
+		var thick: float = at.get("stroke", 0.0) / HurtMark.STROKE
 		var stood := _time_left(mark) / HurtMark.SECONDS
-		_t.check("%s shows at %d %% of the width" % [row[3], roundi(row[1] * 100.0)],
-			absf(width - row[1]) < 0.01 and absf(picture - row[1]) < 0.01, "%.2f, picture %.2f" % [width, picture])
-		_t.check("%s stays %d %% of the time" % [row[3], roundi(row[2] * 100.0)],
-			absf(stood - row[2]) <= STEP * 1.5 / HurtMark.SECONDS, "%.2f" % stood)
+		_t.check("%s is %s" % [row[3], "short and thin" if little else "full"],
+			is_equal_approx(length, HurtMark.LITTLE_LENGTH if little else 1.0)
+				and is_equal_approx(thick, HurtMark.LITTLE_THICKNESS if little else 1.0), "length %.2f, thickness %.2f" % [length, thick])
+		_t.check("%s stays %s" % [row[3], "a shorter time" if little else "the full time"],
+			absf(stood - (HurtMark.LITTLE_SECONDS if little else 1.0)) <= STEP * 1.5 / HurtMark.SECONDS, "%.2f" % stood)
 	mark.clear()
-	_emit(world, "chaser", BEHIND, {"lost": 0.0, "hull": 0.0})
-	_t.check("a blow turned away leaves no red", not mark.shown())
-	_emit(world, "chaser", BEHIND, {"lost": 2.5})
-	var small: float = mark.shape().half
-	_emit(world, "lobber", RIGHT, {"lost": 10.0})
-	_t.check("after a small one the bigger takes over at its own size",
-		mark.id == "lobber" and mark.shape().half > small * 1.5, "%s %.2f" % [mark.id, mark.shape().half])
+	_emit(world, "chaser", BEHIND, 0.0, 5.0)
+	_t.check("a blow the armour paid alone leaves no red", not mark.shown())
+	_emit(world, "chaser", BEHIND, 0.0)
+	_t.check("nor does one turned away", not mark.shown())
+	_emit(world, "chaser", BEHIND, 2.5)
+	_emit(world, "lobber", RIGHT, 10.0)
+	_t.check("after a little one a lot takes over at its own size", mark.id == "lobber" and is_equal_approx(mark.shape().half, HurtMark.HALF.x))
 	for i in 6:
-		_emit(world, "chaser", BEHIND, {"lost": 2.5})
+		_emit(world, "chaser", BEHIND, 2.5)
 		mark._process(STEP)
-	_t.check("small ones after it neither take over nor shrink it", mark.id == "lobber" and mark.shape().half > small * 1.5)
-	_emit(world, "lobber", RIGHT, {"lost": 2.5})
-	_t.check("nor does a small one from the same machine", mark.shape().half > small * 1.5)
+	_t.check("little ones after it neither take over nor shrink it", mark.id == "lobber" and is_equal_approx(mark.shape().half, HurtMark.HALF.x))
+	_emit(world, "lobber", RIGHT, 2.5)
+	_t.check("nor does a little one from the same machine", is_equal_approx(mark.shape().half, HurtMark.HALF.x))
 	mark.clear()
 
 
-func _emit(world: World, source: String, side: Vector3, costs: Dictionary) -> void:
-	world.events.player_blow.emit({"amount": 10.0, "source": source, "from": side, "side": side, "by": null, "marked": false}.merged(costs, true))
+func _emit(world: World, source: String, side: Vector3, hull: float, armoured := 0.0, marked := false) -> void:
+	world.events.player_blow.emit({"amount": 10.0, "lost": hull + armoured, "hull": hull, "armoured": armoured,
+		"source": source, "from": side, "side": side, "by": null, "marked": marked})
 
 
 func _time_left(mark) -> float:
@@ -183,4 +185,5 @@ func _time_left(mark) -> float:
 func _hit(world: World, source: String, side: Vector3, lost := 5.0, marked := false) -> void:
 	if "--plant-turned" in OS.get_cmdline_user_args() and side.is_finite():
 		side.z = -side.z
-	world.events.player_blow.emit({"amount": 5.0, "lost": lost, "source": source, "from": side, "side": side, "by": null, "marked": marked})
+	# Raised past the start of a lot, so these blows differ only in what they took.
+	_emit(world, source, side, lost + 5.0 if lost > 0.0 else 0.0, 0.0, marked)
