@@ -7,6 +7,8 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const View := preload("res://src/combat/rival_view.gd")
+const Aim := preload("res://src/combat/rival_aim.gd")
+const Palette := preload("res://src/core/palette.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
@@ -74,6 +76,8 @@ func _run() -> void:
 		_near_is_enough(hz)
 		_throws_after(hz)
 		_lets_a_ball_go(hz)
+		await _aims_in_sight(hz)
+		_burns_its_lamp(hz)
 		_throw_hits(hz)
 		_throws_the_ball_off(hz)
 		_never_stops_the_ball(hz)
@@ -615,6 +619,74 @@ func _lets_a_ball_go(hz: int) -> void:
 	other.step_sim(1.0 / hz)
 	_check(other.act == other.Act.THROW, "%d Hz: what is in the air when the ball drives off flies on" % hz)
 	other.free()
+
+
+# A closed gate across the ball's way: the mark lies on the near side of it, and is shown for 0.9 s at the
+# least. Too close to the gate for that, it does not throw. Without the rule the mark lies behind it.
+func _aims_in_sight(hz: int) -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(60.0, 24.0, 2.0)
+	wall.add_child(shape)
+	root.add_child(wall)
+	for row in [[44.0, "", true], [44.0, "blind", true], [16.0, "", false]]:
+		var rogue := _crane()
+		rogue.started = true
+		game.player.reset_to(game.ctx.terrain.drop_point(at.x + 14.0, at.z - 10.0, 1.05), Vector3(0.0, 0.0, 26.0))
+		game.camera.snap(Vector3(0.0, 0.0, 1.0))
+		var gate: float = at.z - 10.0 + float(row[0])
+		wall.global_position = Vector3(at.x + 14.0, at.y, gate)
+		await physics_frame
+		await physics_frame
+		game.player.reset_to(game.ctx.terrain.drop_point(at.x + 14.0, at.z - 10.0, 1.05), Vector3(0.0, 0.0, 26.0))
+		Aim.plant = row[1]
+		rogue.begin_act(rogue.Act.AIM)
+		var seconds := 0.0
+		while rogue.act == rogue.Act.AIM and seconds < 2.0:
+			game.player.reset_to(game.ctx.terrain.drop_point(at.x + 14.0, at.z - 10.0, 1.05), Vector3(0.0, 0.0, 26.0))
+			rogue.step_sim(1.0 / hz)
+			seconds += 1.0 / hz
+		_check((rogue.act == rogue.Act.LIFT) == row[2], "%d Hz: %.0f m before a gate it %s" % [hz, row[0], "throws" if row[2] else "does not throw"])
+		if rogue.act == rogue.Act.LIFT:
+			var off: float = gate - 1.0 - rogue.telegraph().center.z
+			var warned := 0.0
+			while rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and warned < 6.0:
+				rogue.step_sim(1.0 / hz)
+				warned += 1.0 / hz
+			if row[1] == "":
+				_check(off >= 2.0 and warned >= Aim.LEAST_S - 0.001, "%d Hz: its mark lies %.1f m before the gate, shown for %.2f s" % [hz, off, warned])
+			else:
+				_check(off < 0.0, "%d Hz: (control) without the rule it lies %.1f m behind it" % [hz, -off])
+		Aim.plant = ""
+		rogue.free()
+	wall.free()
+	await physics_frame
+
+
+# Whichever side the ball sees it from: while it warns, its lamp burns above everything else on it.
+func _burns_its_lamp(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, 20.0)
+	rogue.step_sim(1.0 / hz)
+	var before: bool = rogue.lamp_burns()
+	rogue.begin_act(rogue.Act.LIFT)
+	var dark := 0
+	var low := 0
+	var ticks := 0
+	while rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and ticks < hz * 6:
+		rogue.step_sim(1.0 / hz)
+		ticks += 1
+		if not rogue.act in [rogue.Act.LIFT, rogue.Act.THROW]:
+			break
+		var lamp := rogue.find_child("GateCraneCore", true, false) as MeshInstance3D
+		dark += 0 if (lamp.material_override as StandardMaterial3D).emission.is_equal_approx(Palette.HAZARD) else 1
+		if ticks > hz / 4 and lamp.global_position.y - rogue.global_position.y < rogue.half_height + 0.9:
+			low += 1
+	_check(not before and dark == 0 and low == 0, "%d Hz: its lamp burns from the mark to the blow, on top of its mast (%d ticks dark, %d low)" % [hz, dark, low])
+	_check(not rogue.lamp_burns(), "%d Hz: and goes out when the throw is down" % hz)
+	rogue.free()
 
 
 # With no place in sight it does not whirl its hook for ever.
