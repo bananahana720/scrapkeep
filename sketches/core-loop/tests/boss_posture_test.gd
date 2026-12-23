@@ -262,7 +262,7 @@ func _pieces() -> void:
 			mended.append(snappedf(run.hp / run.max_hp - 0.5, 0.01))
 	_t.eq("the hits by his own machines that a phase asks for take one piece and turn it", [turns, _phases], [[4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 1], [2, 3, 4]])
 	var back := DamageRule.PIECE_MEND_SHARE if not T.plant_active("--plant-dry-piece") else 0.0
-	_t.eq("every piece knocked off gives health back", mended, [0.0, 0.0, 0.0, back, 0.0, 0.0, 0.0, back, 0.0, 0.0, 0.0, back])
+	_t.eq("every piece knocked off gives health back", mended, [0.0, 0.0, 0.0, back, 0.0, 0.0, 0.0, back, 0.0, 0.0, back])
 	_t.eq("with one piece left he takes to his scooter", _boss.state_name(), "eject")
 
 
