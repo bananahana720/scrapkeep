@@ -28,6 +28,9 @@ uniform float shade_fill = 0.34;
 // What the walls of the hall give back in the sky's place.
 uniform vec3 hall_light : source_color = vec3(0.60, 0.57, 0.52);
 global uniform float water_flow_scale;
+// How far this wall has faded out from between the lens and the ball, and the height below which it stays
+// (src/presentation/standing_wall.gd).
+uniform vec2 stands_aside = vec2(0.0);
 
 const float TILE = 4.0;
 const float RIVET = 0.025;
@@ -102,8 +105,14 @@ vec3 rust_colour(float bloom, float fine) {
 	return mix(col, orange, smoothstep(0.62, 1.0, bloom * 0.75 + fine * 0.35));
 }
 
+bool stood_aside(vec3 at, vec2 pixel) {
+	float gone = stands_aside.x * smoothstep(0.0, 0.35, at.y - stands_aside.y);
+	return gone > fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
+}
+
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (!IN_SHADOW_PASS && (chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)
+			|| stood_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy))) {
 		discard;
 	}
 	float pixel = max(length(dFdx(UV)), length(dFdy(UV)));
