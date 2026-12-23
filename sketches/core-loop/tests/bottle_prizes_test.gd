@@ -2,7 +2,7 @@ extends SceneTree
 
 # PLANT --plant-give-early -> [two shots do not give it]
 # PLANT --plant-calm -> [the draught pulls harder with each prize]
-# PLANT --plant-no-draw -> [90 Hz: a shot too weak for the neck gets over it all the same]
+# PLANT --plant-no-draw -> [90 Hz: a shot that falls just short gets over the neck all the same]
 
 # The prizes over the bottle kilns (world/bottle_prizes.gd): held by a ring for each shot, given once, and each makes the
 # dragon's draught stronger. Then the real park: they hang over all three bottles and are seen from the way in.
@@ -112,7 +112,7 @@ func _rules() -> void:
 	again.free()
 
 
-# Slowly into the pool at its foot, with a glow that has almost gone: by itself the steam does not reach the neck.
+# A ball not quite white: by itself the steam does not quite reach the neck. One that only grazed the fire stays down.
 func _weak_shot(rate: int) -> void:
 	var ball := Ball.new()
 	var works := HeatWorks.new()
@@ -122,23 +122,26 @@ func _weak_shot(rate: int) -> void:
 	works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void: ball.state.velocity = velocity)
 	var prizes := BottlePrizes.new()
 	works.add_child(prizes)
-	prizes.hang(ball, works, {"bottles": ["a"], "draught": "d", "stronger": 0.5, "hearths": []}, func(_id: String) -> bool: return false, Callable())
+	prizes.hang(ball, works, {"bottles": ["a"], "draught": "d", "stronger": 0.5, "hearths": []}, func(_id: String) -> bool: return false, func(_id: String, _at: Vector3) -> void: pass)
 	var highs: Array[float] = []
-	for drawn: bool in [false, not T.plant_active("--plant-no-draw")]:
+	var sideways := 0.0
+	for go: Array in [[0.65, false], [0.65, not T.plant_active("--plant-no-draw")], [0.3, true]]:
 		ball.at = Vector3(5, 1, -3)
 		ball.state.velocity = Vector3(12, 0, 0)
-		works.glow.value = 0.3
+		works.glow.value = go[0]
 		var high := 0.0
 		for i in 3 * rate:
 			ball.pushed = Vector3.ZERO
 			works.step(1.0 / rate)
-			if drawn:
+			if go[1]:
 				prizes.step(1.0 / rate)
+			sideways = maxf(sideways, Vector2(ball.pushed.x, ball.pushed.z).length())
 			ball.state.velocity += (ball.pushed + Vector3.DOWN * GRAVITY) / rate
 			ball.at += ball.state.velocity / rate
 			high = maxf(high, ball.at.y)
 		highs.append(high)
-	t.check("%d Hz: a shot too weak for the neck gets over it all the same" % rate, highs[0] < 26.0 and highs[1] > 27.0 and highs[1] < 40.0, str(highs))
+	t.check("%d Hz: a shot that falls just short gets over the neck all the same" % rate, highs[0] < 26.0 and highs[1] > 27.0 and highs[1] < 34.0, str(highs))
+	t.check("%d Hz: one that only grazed the fire stays down, and nothing is moved sideways" % rate, highs[2] < 20.0 and sideways == 0.0, str(highs))
 	works.free()
 
 

@@ -5,13 +5,15 @@ extends "res://src/world/hung_prizes.gd"
 # `row` (great_rows.gd): "bottles" the ids, "rarities" what a prize is drawn from, "draught" the id of the one that gains,
 # "stronger" by how much of its own pull with every prize, "hearths" the fires along it, from its foot. With each prize they
 # flare up one after another, and burn higher from then on.
-# A shot too weak for the neck is drawn up to where the prize hangs, or hung, so nobody who did it right falls back in.
+# A shot that falls just short of the neck is drawn up to where the prize hangs, or hung, so nobody who came through the fire
+# falls back in for a metre. It takes off no more than a fifth of the ball's weight, and never moves it sideways.
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
 
 const OVER_NECK_M := 6.0
 # How fast a drawn ball still rises when it is up there.
 const ARRIVES := 5.0
+const DRAWS_MOST := 5.0
 const FLARE_EVERY_S := 0.28
 const FLARE_S := 1.2
 # How high the fires stay once every prize is won. A firing still goes above it.
@@ -75,7 +77,7 @@ func _draw_up(p: Dictionary) -> void:
 		return
 	var lacks: float = ball.tuning.f("gravity") - (rise * rise - ARRIVES * ARRIVES) / (2.0 * short)
 	if lacks > 0.0:
-		ball.add_external_accel(Vector3.UP * lacks)
+		ball.add_external_accel(Vector3.UP * minf(lacks, DRAWS_MOST))
 
 
 func _many() -> int:

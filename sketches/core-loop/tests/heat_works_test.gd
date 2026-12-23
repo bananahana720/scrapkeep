@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-weak-bottle -> [steam lifts a ball over the neck]
+# PLANT --plant-old-lift -> [90 Hz: a ball that is hot but not white gets over the neck too]
 
 # The heat works that hold more than one rule (world/heat_works.gd): a bottle kiln, driven tick by tick with a ball
 # that only has a place and a speed, and a fuse that opens its gate.
@@ -30,6 +31,7 @@ func _initialize() -> void:
 	var t := T.new("heat_works_test")
 	for rate: int in [60, 90, 120]:
 		_bottle(t, rate)
+		_not_white(t, rate)
 		_flue(t, rate)
 		_firing(t, rate)
 		_ajar(t, rate)
@@ -73,6 +75,32 @@ func _bottle(t, rate: int) -> void:
 		t.check("%d Hz: it holds %d times, then bursts" % [rate, 2], bottle.open == (shot == 2) and bursts.size() == (1 if shot == 2 else 0), "shot %d" % (shot + 1))
 	works.reset()
 	t.check("%d Hz: a retry finds it whole" % rate, not bottle.open and bottle.shots == 0)
+	works.free()
+
+
+# Four fifths of white, as after one quick crossing of the hearth. It once left the water at 36 m/s and fell back in from the
+# very edge of the neck. In the game the air takes a little more than its weight off it.
+func _not_white(t, rate: int) -> void:
+	const HEAT := 0.807
+	const SLOWS := 27.2
+	const LIFTED := 1.4
+	var ball := Ball.new()
+	var works := Works.new()
+	works.setup(ball, [{"kind": "bottle", "id": "b", "at": [0, 13, 0], "size": SIZE, "shots": 3},
+		{"kind": "pool", "id": "p", "at": [0, 0, 0], "size": [14, 1, 14]}])
+	var old := "--plant-old-lift" in OS.get_cmdline_user_args()
+	works.thrown.connect(func(_at, _heat, velocity: Vector3) -> void:
+		ball.state.velocity = Vector3(velocity.x, velocity.y * (LIFTED / Works.BOTTLE_UP if old else 1.0), velocity.z))
+	ball.at = Vector3(0, 1, -6)
+	ball.state.velocity = Vector3(0, 0, 21)
+	works.glow.value = HEAT
+	var high := 0.0
+	for i in 2 * rate:
+		works.step(1.0 / rate)
+		ball.state.velocity.y -= SLOWS / rate
+		ball.at += ball.state.velocity / rate
+		high = maxf(high, ball.at.y)
+	t.check("%d Hz: a ball that is hot but not white gets over the neck too" % rate, high > SIZE[1] + 1.5, "%.1f m" % high)
 	works.free()
 
 

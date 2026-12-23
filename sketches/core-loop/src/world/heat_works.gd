@@ -58,7 +58,7 @@ const DOOR_SIDES := 4
 const DOOR_RINGS := 2
 const STUMP_RINGS := 1
 # Shut in, steam throws harder. It reaches the middle of the neck as it comes up to it.
-const BOTTLE_UP := 1.4
+const BOTTLE_UP := 1.5
 const TO_NECK_S := 0.8
 const AJAR_S := 1.0
 const AJAR_REACH_M := 4.0
