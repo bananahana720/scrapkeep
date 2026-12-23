@@ -90,6 +90,12 @@ func _watch(delta: float) -> void:
 		break_off()
 
 
+# The simpler motion far from the ball would undo a leap halfway, so it always moves in full.
+func _refresh_priority() -> void:
+	super._refresh_priority()
+	_is_priority = true
+
+
 # --- its hull stays slow enough to be rolled against ---
 
 # It can land half inside a slope or beside the ball. It climbs out and turns at these speeds

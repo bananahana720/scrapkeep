@@ -10,7 +10,7 @@ const Rope := preload("res://src/combat/rival_rope.gd")
 
 const FISH := {
 	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "leap_max": 62.0, "clears": 3.0, "leap_longest": 3.6,
-	"cast_beats": 4.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "grab": 6.0, "snag": 5.0, "low_half": 0.45,
+	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
 	"wall_speed": 7.0, "wall_damage": 7.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 18.0,
 	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "thrown_damage": 45.0,
@@ -285,11 +285,15 @@ func _step_fly(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
 	var t := clampf(_clock / _beat_of(FISH.fly_beats), 0.0, 1.0)
 	_fill((_wind_time(FISH.cast_beats) + _clock) / (_wind_time(FISH.cast_beats) + _beat_of(FISH.fly_beats)))
-	_hook_at = _hook_from.lerp(_mark, t) + Vector3.UP * sin(PI * t) * 5.0
+	# In the air it swerves after a ball that turned off a little. It costs the ball nothing.
+	var off := _ball() - _mark
+	off.y = 0.0
+	var lands := _on_ground(_mark + off.limit_length(float(FISH.swerve))) + Vector3.DOWN * half_height
+	_hook_at = _hook_from.lerp(lands, t) + Vector3.UP * sin(PI * t) * 5.0
 	if t < 1.0:
 		return
 	var shown := telegraph()
-	_hook_at = _mark
+	_hook_at = lands
 	off_by = off_the_rope()
 	var caught: bool = (shown != null and shown.contains(_ball())) or off_by <= float(FISH.grab)
 	_clear_telegraph()
@@ -435,7 +439,7 @@ func _step_stuck(delta: float) -> void:
 		_step_open(delta, FISH.stuck_beats)
 
 
-# How far the ball is from the hook and the low half of its rope, in metres.
+# How far the ball is beside the hook and the low half of its rope, in metres.
 func off_the_rope() -> float:
 	if not _hook_at.is_finite():
 		return INF
@@ -445,7 +449,8 @@ func off_the_rope() -> float:
 	var to := ball - global_position
 	to.y = 0.0
 	var along := clampf(to.dot(flat) / maxf(flat.length_squared(), 0.01), float(FISH.low_half), 1.0)
-	return (ball - (global_position + line * along)).length()
+	var off := ball - (global_position + line * along)
+	return Vector2(off.x, off.z).length() if absf(off.y) <= float(FISH.rope_height) else INF
 
 
 # A good ram into the wind-up spoils it.

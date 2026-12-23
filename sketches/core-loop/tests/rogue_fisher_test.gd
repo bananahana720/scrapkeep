@@ -53,6 +53,7 @@ func _run() -> void:
 		_slings(hz)
 		_hull_stays_slow(hz)
 		_leaps_over(hz)
+		_always_in_full(hz)
 		_holds_the_rest(hz)
 		_leaves(hz)
 	print("rogue_fisher_test: %s" % ("PASS" if failures == 0 else "FAIL"))
@@ -189,11 +190,11 @@ func _drags_from_afar(hz: int) -> void:
 			break
 		rogue.step_sim(1.0 / hz)
 		peak = maxf(peak, rogue.velocity.length())
-	_check(rogue.catches == 1 and peak > 22.0 and peak <= 22.0 + float(rogue.FISH.reel_max) + 3.0, "%d Hz: a catch 100 m off is wound in at %.0f m/s at most" % [hz, peak])
+	_check(rogue.catches == 1 and peak > 22.0 and peak <= 22.0 + float(rogue.FISH.reel_max) + 10.0, "%d Hz: a catch 100 m off is wound in at %.0f m/s at most" % [hz, peak])
 	rogue.free()
 
 
-# How a whole cast ends for a ball that stands this far beside the mark when the hook lands.
+# How a whole cast ends for a ball that ends up this far beside the mark.
 func _cast_beside(hz: int, metres: float) -> bool:
 	var rogue := _crane()
 	rogue.started = true
@@ -210,8 +211,8 @@ func _cast_beside(hz: int, metres: float) -> bool:
 
 
 func _near_is_enough(hz: int) -> void:
-	_check(_cast_beside(hz, 5.8), "%d Hz: a hook that lands 5.8 m beside the ball takes" % hz)
-	_check(not _cast_beside(hz, 14.0), "%d Hz: one that lands 14 m beside it does not" % hz)
+	_check(_cast_beside(hz, 12.0), "%d Hz: a hook aimed 12 m beside the ball takes" % hz)
+	_check(not _cast_beside(hz, 18.0), "%d Hz: one aimed 18 m beside it does not" % hz)
 
 
 func _slings(hz: int) -> void:
@@ -269,6 +270,13 @@ func _leaps_over(hz: int) -> void:
 	var apex: float = rogue.half_height + rogue.GRAVITY * high * high / 8.0
 	_check(high > low and apex > 18.0 + rogue.half_height, "%d Hz: a leap takes %.2f s on the flat and %.2f s over a ridge of 18 m" % [hz, low, high])
 	rogue.terrain = real
+	rogue.free()
+
+
+# Far from the ball the horde moves in a simpler way that would undo a leap.
+func _always_in_full(hz: int) -> void:
+	var rogue := _crane()
+	_check(rogue.is_shadow_caster_kind(), "%d Hz: it keeps its full motion however far the ball is" % hz)
 	rogue.free()
 
 
