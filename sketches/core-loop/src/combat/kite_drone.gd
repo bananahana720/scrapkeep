@@ -92,6 +92,22 @@ func _configure(threat: float) -> void:
 	interruptible = false
 
 
+# The mark of a drop fills until the weight lands. Of the swoop it is full when the kite sets off.
+func _warn_progress() -> float:
+	if _swoop:
+		return super()
+	return (_t + (warn_seconds if phase == Phase.LIVE else 0.0)) / (PRIMARY_WARN + DIVE)
+
+
+# How far the kite itself has wound up. It is ready when it lets go, before the mark is full.
+func attack_progress() -> float:
+	return windup_run() if phase == Phase.WARN else super()
+
+
+func _fitting_charge() -> float:
+	return maxf(windup_run(), 0.0)
+
+
 func windup_name() -> String:
 	return "charge" if _swoop else "windup"
 
@@ -180,7 +196,7 @@ func _pose() -> void:
 		return
 	var tension := 0.0
 	if phase == Phase.WARN:
-		tension = clampf(_warn_progress(), 0.0, 1.0)
+		tension = windup_run()
 	elif phase == Phase.LIVE:
 		tension = 1.0
 	var motion := _creature_motion()
@@ -307,11 +323,13 @@ func _live(delta: float) -> bool:
 			hit_player.emit(SWOOP_DAMAGE, _swoop_dir * 4.0 + Vector3.UP * 5.0)
 		return _t < SWOOP_LIVE
 	if _t < DIVE:
+		ring.set_progress(_warn_progress())
 		_fly_to(_dive_from.lerp(_dive_goal(ring), _t / DIVE), delta)
 		return true
 	if not _landed:
 		_fly_to(_dive_goal(ring), delta)
 		_landed = true
+		ring.set_progress(1.0)
 		var ball := _real_ball()
 		if ring.contains(ball):
 			var dir := ball - global_position

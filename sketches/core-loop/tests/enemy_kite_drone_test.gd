@@ -145,4 +145,75 @@ func _run() -> void:
 	t.check("KD-5 slow ball", live and slow_tier == 0 and drone.batted == 0 and still_live and drone.dives == 1 and drone._landed,
 		"live %s, tier %d, batted %d, still live after the ram %s, landed %s" % [live, slow_tier, drone.batted, still_live, drone._landed])
 	drone.free()
+
+	var rate := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		for swinging in [false, true]:
+			await _mark_lasts(hz, swinging)
+	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
+
+
+func _flashes() -> int:
+	return game.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node is Threat.Flash).size()
+
+
+# The mark burns until the weight lands. Mark, crack and hit end in one tick, 1.6 s after the first red.
+func _mark_lasts(hz: int, swinging: bool) -> void:
+	var early := T.plant_active("--plant-early-mark")
+	var label := "KD-6 %d Hz, %s" % [hz, "ball on its line in the air" if swinging else "ball on the ground"]
+	var kit = game.player.kit
+	var at := ball + (Vector3.UP * 9.0 if swinging else Vector3.ZERO)
+	game.player.reset_to(at)
+	game.player.set_frozen(swinging)
+	await _frames(hz)
+	var drone = _spawn(at.y - ball.y + HOVER, 1000.0)
+	var hit_at := [-1]
+	var now := [0]
+	drone.hit_player.connect(func(_amount: float, _shove: Vector3): hit_at[0] = now[0])
+	await _frames(4)
+	drone._rest = 0.0
+	drone.next_attack = "dive"
+	var red_at := -1
+	var gone_at := -1
+	var crack_at := -1
+	var slid_back := false
+	var filled := 0.0
+	var aerial := false
+	var cracks := 0
+	for tick in hz * 6:
+		now[0] = tick
+		game.player.reset_to(at)
+		if swinging:
+			kit.hooked = true
+			kit.gliding = false
+			kit.on_body = false
+			kit.anchor = at + Vector3.UP * 12.0
+			kit.rope = 12.0
+		if red_at < 0:
+			cracks = _flashes()
+		await physics_frame
+		var mark = drone.telegraph()
+		if mark != null and red_at < 0:
+			red_at = tick
+			aerial = mark.aerial
+		if mark != null:
+			if early and drone.phase == drone.Phase.LIVE:
+				mark.set_progress(1.0)
+			slid_back = slid_back or mark.progress < filled
+			filled = mark.progress
+		if red_at >= 0 and gone_at < 0 and (mark == null or mark.progress >= 1.0):
+			gone_at = tick
+		if red_at >= 0 and crack_at < 0 and _flashes() > cracks:
+			crack_at = tick
+		if red_at >= 0 and drone.phase == drone.Phase.ROAM:
+			break
+	t.check(label + ": the mark is there until the tick of the hit", hit_at[0] > 0 and gone_at == hit_at[0] and not slid_back and aerial == swinging,
+		"red at %d, mark gone at %d, hit at %d, in the air %s, slid back %s" % [red_at, gone_at, hit_at[0], aerial, slid_back])
+	t.check(label + ": the crack comes with the hit", crack_at == hit_at[0], "crack at %d, hit at %d" % [crack_at, hit_at[0]])
+	t.near(label + ": seconds from the first red to the hit", float(hit_at[0] - red_at) / hz, 1.6, 2.5 / hz)
+	kit.hooked = false
+	game.player.set_frozen(false)
+	drone.free()
+	await _frames(hz)
