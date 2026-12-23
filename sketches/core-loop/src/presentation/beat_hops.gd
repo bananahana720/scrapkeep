@@ -9,7 +9,6 @@ const ParkProps := preload("res://src/presentation/park_props.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const TIN := preload("res://assets/models/world_one/ph_control_tin.glb")
-const RACK := preload("res://assets/models/park/props/dam/hardhat_rack_c.glb")
 const DUST_SHADER := preload("res://assets/shaders/break_dust.gdshader")
 
 const REACH_M := 60.0
@@ -21,31 +20,20 @@ const TURN_RAD := 0.7
 const TIP_RAD := 0.4
 # The tin at the size the park's own props are built, so it reads from a rolling ball.
 const TIN_SCALE := 1.5
-const RACK_SCALE := 1.35
 # The bigger things a "prop" row can name: the model, its size here and its height at that size.
 const PROPS := {
 	"drum": [preload("res://assets/models/world_one/yard_drum.glb"), 0.7, 1.62],
 	"crate": [preload("res://assets/models/world_one/yard_crate.glb"), 0.65, 1.29],
 	"cart": [preload("res://assets/models/park/props/dam/compressor_cart_a.glb"), 0.6, 1.61],
 }
-# Where hats lie on the rack's top ledge, in the rack model's own metres.
-const HAT_PLACES: Array[Vector3] = [Vector3(-1.55, 2.44, -0.4), Vector3(-0.55, 2.44, -0.3),
-	Vector3(0.5, 2.44, -0.45), Vector3(1.5, 2.44, -0.35)]
-# The hat rack's own canvas: the hat, its brim a shade down, its ridge in the dusk blue.
-const HAT := Color("d9d2bc")
-const BRIM := Color("b9b095")
-const RIDGE := Color("6d7e70")
 const VIEW_M := 160.0
 # The grit is the wide thing, so it is seen from farther than a tin.
 const DUST_REACH_M := 90.0
-const WALL_REACH_M := 40.0
-# Half the length of wall one seam row sheds from.
-const WALL_SEAM_M := 5.0
 const DUST_POOL := 128
 # Puffs made each frame until the pool is full, so no one frame pays for all of them.
 const DUST_PER_FRAME := 16
-# The grit a seam lets go: the wall's own sand, in thin streaks that run down its face and are soon
-# gone. One streak every GRIT_STEP_M of seam on the whole, never evenly.
+# The grit a seam lets go: sand, in thin streaks that run down and are soon gone. One streak every
+# GRIT_STEP_M of seam on the whole, never evenly.
 const GRIT_STEP_M := 1.3
 const GRIT_S := 0.6
 const GRIT_MPS := 2.5
@@ -67,8 +55,8 @@ var kicks := PropKicks.new()
 var blows := 0
 # The hoppable things, in the same order as the ids `kicks` gives them.
 var loose: Array[Dictionary] = []
-# Where grit comes out: a line of two ends and the way down the face under it.
-var _seams: Array[Dictionary] = []
+# Where grit comes out, each a line of two ends.
+var _seams: Array[PackedVector3Array] = []
 var _puffs: Array[MeshInstance3D] = []
 var _live: Array[Dictionary] = []
 var _next_puff := 0
@@ -139,8 +127,6 @@ func _place() -> Dictionary:
 	rng.seed = hash("beat_hops:%d:%s" % [int(ctx.run.run_seed), park.get("map", "")])
 	var tins: Array = []
 	var props := {}
-	var hats: Array = []
-	var racks: Array = []
 	for row: Dictionary in rows:
 		match String(row["kind"]):
 			"tin":
@@ -150,37 +136,18 @@ func _place() -> Dictionary:
 				var model := String(row["model"])
 				var shape: Array = PROPS[model]
 				props.get_or_add(model, []).append(_thing(_stand(row["at"], 4.0), rng.randf_range(-PI, PI), shape[1], shape[2], float(row.get("lift", 1.0))))
-			"rack":
-				var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
-				var foot := _stand(row["at"], 4.0)
-				racks.append(_thing(foot, yaw, RACK_SCALE, 2.5, 0.0))
-				var rack := Transform3D(Basis(Vector3.UP, yaw), foot)
-				for place in HAT_PLACES:
-					hats.append(_thing(rack * place, rng.randf_range(-PI, PI), 1.0, 0.3, float(row.get("lift", 1.0))))
 			"dust":
-				_seams.append({"line": _line(park, row), "down": Vector3.DOWN})
-			"wall":
-				var seam := _wall(row["at"], float(row["side"]), float(row["height"]))
-				if not seam.is_empty():
-					_seams.append(seam)
-	return {"tins": tins, "hats": hats, "racks": racks, "props": props}
+				_seams.append(_line(park, row))
+	return {"tins": tins, "props": props}
 
 
 # Reads one model that is still to be read. False once all are.
 func _read_next(placed: Dictionary) -> bool:
 	var meshes: Dictionary = placed.get_or_add("meshes", {})
-	for wanted: String in ["rack", "tin", "hat"] + (placed["props"] as Dictionary).keys():
+	for wanted: String in ["tin"] + (placed["props"] as Dictionary).keys():
 		if meshes.has(wanted):
 			continue
-		match wanted:
-			"rack":
-				meshes[wanted] = _mesh(RACK)
-			"tin":
-				meshes[wanted] = _mesh(TIN)
-			"hat":
-				meshes[wanted] = _hat_mesh((meshes["rack"] as Mesh).surface_get_material(0))
-			_:
-				meshes[wanted] = _mesh(PROPS[wanted][0])
+		meshes[wanted] = _mesh(TIN if wanted == "tin" else PROPS[wanted][0])
 		return true
 	return false
 
@@ -188,12 +155,10 @@ func _read_next(placed: Dictionary) -> bool:
 func _draw(placed: Dictionary) -> void:
 	_built = true
 	var tins: Array = placed["tins"]
-	var hats: Array = placed["hats"]
 	var props: Dictionary = placed["props"]
 	var meshes: Dictionary = placed["meshes"]
-	_batch("Racks", meshes["rack"], placed["racks"])
-	var views := [_batch("Tins", meshes["tin"], tins), _batch("Hats", meshes["hat"], hats)]
-	loose.assign(tins + hats)
+	var views := [_batch("Tins", meshes["tin"], tins)]
+	loose.assign(tins)
 	for model: String in props:
 		views.append(_batch(model.capitalize(), meshes[model], props[model]))
 		loose.append_array(props[model])
@@ -222,29 +187,6 @@ func _surface(at: Vector2, top: float) -> float:
 			return maxf(ground, (hit["position"] as Vector3).y)
 		ray.exclude = ray.exclude + [hit["rid"]]
 	return ground
-
-
-# A stretch of seam on the first wall met going `side` (+1 is +x) from `at`, `height` above the
-# ground there, and the way down that face, which leans where the wall is sloped. No wall within
-# WALL_REACH_M, no seam.
-func _wall(at: Vector2, side: float, height: float) -> Dictionary:
-	var high: Variant = _face(at, side, height)
-	if high == null:
-		return {}
-	var low: Variant = _face(at, side, height * 0.5)
-	var down := Vector3.DOWN
-	# A thing standing before the wall would tip the way down level; only a real slope counts.
-	if low != null and (low - high).normalized().y < -0.5:
-		down = (low - high).normalized()
-	var on: Vector3 = high + Vector3.LEFT * side * 0.3
-	return {"line": PackedVector3Array([on + Vector3.FORWARD * WALL_SEAM_M, on + Vector3.BACK * WALL_SEAM_M]), "down": down}
-
-
-func _face(at: Vector2, side: float, up: float) -> Variant:
-	var from: Vector3 = ctx.terrain.ground_callable(ctx.terrain.stage).call(at.x, at.y, up)
-	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.RIGHT * side * WALL_REACH_M)
-	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-	return null if hit.is_empty() else hit["position"]
 
 
 # A dust row's ends are in the metres of the park row it hangs `on`.
@@ -290,48 +232,6 @@ func _batch(label: String, mesh: Mesh, members: Array) -> MultiMeshInstance3D:
 	return view
 
 
-# The hard hat the rack model wears, a dome, a brim and the ridge over the top, in the rack's paint.
-static func _hat_mesh(paint: Material) -> ArrayMesh:
-	var dome := SphereMesh.new()
-	dome.is_hemisphere = true
-	dome.radius = 0.27
-	dome.height = 0.22
-	dome.radial_segments = 14
-	dome.rings = 5
-	var brim := CylinderMesh.new()
-	brim.top_radius = 0.34
-	brim.bottom_radius = 0.37
-	brim.height = 0.05
-	brim.radial_segments = 14
-	brim.rings = 0
-	var ridge := BoxMesh.new()
-	ridge.size = Vector3(0.09, 0.06, 0.44)
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colours := PackedColorArray()
-	var indices := PackedInt32Array()
-	var parts := [[dome, Vector3(0.0, 0.04, 0.0), HAT], [brim, Vector3(0.0, 0.03, 0.0), BRIM], [ridge, Vector3(0.0, 0.25, 0.0), RIDGE]]
-	for part: Array in parts:
-		var arrays: Array = (part[0] as PrimitiveMesh).get_mesh_arrays()
-		var base := points.size()
-		for point: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-			points.append(point + (part[1] as Vector3))
-			colours.append((part[2] as Color).srgb_to_linear())
-		normals.append_array(arrays[Mesh.ARRAY_NORMAL])
-		for index: int in arrays[Mesh.ARRAY_INDEX]:
-			indices.append(base + index)
-	var out := []
-	out.resize(Mesh.ARRAY_MAX)
-	out[Mesh.ARRAY_VERTEX] = points
-	out[Mesh.ARRAY_NORMAL] = normals
-	out[Mesh.ARRAY_COLOR] = colours
-	out[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
-	mesh.surface_set_material(0, paint)
-	return mesh
-
-
 func _on_struck(blow: int, _beat: Dictionary) -> void:
 	if not _built or ctx.player == null:
 		return
@@ -344,8 +244,8 @@ func _on_struck(blow: int, _beat: Dictionary) -> void:
 	for id in moved:
 		var tip := Vector3(rng.randf_range(-TURN_RAD, TURN_RAD), rng.randf_range(0.4, 1.0) * TIP_RAD, rng.randf_range(-PI, PI))
 		kicks.hop(id, height * float(loose[id]["lift"]), tip)
-	for seam in _seams:
-		_shed(seam, ball, blow, rng)
+	for line in _seams:
+		_shed(line, ball, blow, rng)
 	# After the seams, so a full pool drops old grit and never these.
 	for id in moved:
 		var height_m := float(loose[id]["height"])
@@ -391,29 +291,27 @@ func _grow_pool() -> void:
 
 
 # Grit comes out of a seam here and there along it, more on the first blow than the second.
-func _shed(seam: Dictionary, ball: Vector3, blow: int, rng: RandomNumberGenerator) -> void:
-	var line: PackedVector3Array = seam["line"]
+func _shed(line: PackedVector3Array, ball: Vector3, blow: int, rng: RandomNumberGenerator) -> void:
 	if line.size() < 2 or Geometry3D.get_closest_point_to_segment(ball, line[0], line[1]).distance_to(ball) > DUST_REACH_M:
 		return
 	var step := GRIT_STEP_M * (1.0 if blow == 1 else 2.0) * (2.0 if MotionPrefs.reduced_motion else 1.0)
-	var down: Vector3 = seam["down"]
 	for i in maxi(1, int(line[0].distance_to(line[1]) / step)):
 		# Anywhere on the seam, so streaks bunch and leave gaps.
 		var at := line[0].lerp(line[1], rng.randf())
 		var wide := rng.randf_range(0.04, 0.14)
 		var tall := rng.randf_range(0.35, 1.1)
 		var late := rng.randf_range(0.0, 0.18)
-		_puff(at, wide, tall, late, GRIT_S * rng.randf_range(0.7, 1.0), down, GRIT_TINT, GRIT_ALPHA)
+		_puff(at, wide, tall, late, GRIT_S * rng.randf_range(0.7, 1.0), true, GRIT_TINT, GRIT_ALPHA)
 
 
-# A puff in place, or, given the way `down` a face, a streak of grit that runs that way.
-func _puff(at: Vector3, wide: float, tall: float, late: float, life: float, down := Vector3.ZERO, tint := DUST_TINT, alpha := DUST_ALPHA) -> void:
+# A puff in place, or a streak of grit that `falls`.
+func _puff(at: Vector3, wide: float, tall: float, late: float, life: float, falls := false, tint := DUST_TINT, alpha := DUST_ALPHA) -> void:
 	var puff := _puffs[_next_puff]
 	_next_puff = (_next_puff + 1) % _puffs.size()
 	_live = _live.filter(func(live: Dictionary) -> bool: return live["puff"] != puff)
 	puff.set_instance_shader_parameter("cloud_tint", tint)
 	puff.set_instance_shader_parameter("alpha_scale", alpha)
-	_live.append({"puff": puff, "t": -late, "life": life, "at": at, "wide": wide, "tall": tall, "down": down})
+	_live.append({"puff": puff, "t": -late, "life": life, "at": at, "wide": wide, "tall": tall, "falls": falls})
 
 
 func _step_dust(delta: float) -> void:
@@ -432,9 +330,8 @@ func _step_dust(delta: float) -> void:
 		var tall: float = float(grit["tall"]) * (0.5 + share)
 		var at: Vector3 = grit["at"]
 		# A streak hangs below where it came out and runs on down; a burst sits where it was made.
-		var down: Vector3 = grit["down"]
-		if down != Vector3.ZERO:
-			at += down * (GRIT_MPS * t + 0.5 * GRIT_FALL_MPS2 * t * t) + Vector3.DOWN * tall
+		if grit["falls"]:
+			at += Vector3.DOWN * (GRIT_MPS * t + 0.5 * GRIT_FALL_MPS2 * t * t + tall)
 		puff.transform = Transform3D(Basis.from_scale(Vector3(float(grit["wide"]) * (1.0 + share), tall, float(grit["wide"]))), at)
 		puff.set_instance_shader_parameter("progress", share)
 		puff.visible = true

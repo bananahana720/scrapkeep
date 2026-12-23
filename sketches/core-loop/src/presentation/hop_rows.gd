@@ -5,9 +5,7 @@ extends RefCounted
 #   {"kind": "tin", "at"}            a lunch tin on the ground at (x, z), or on the highest solid
 #                                    thing within `up` metres above it
 #   {"kind": "prop", "model", "at"}  a bigger thing on the ground: "drum", "crate" or "cart"
-#   {"kind": "rack", "at", "yaw_deg"} the hard hat rack with loose hats along its top
 #   {"kind": "dust", "on", "from", "to"}  grit out of a seam of the park row `on`, in its own metres
-#   {"kind": "wall", "at", "side", "height"}  grit off the first wall met going `side` in x from `at`
 # `lift` scales how high a row's things go: small where the stage belongs to something else.
 const ROWS := {
 	"park_dam": [
@@ -24,9 +22,9 @@ const ROWS := {
 		{"kind": "tin", "at": Vector2(122, -420)},
 		{"kind": "tin", "at": Vector2(134, -398)},
 		{"kind": "tin", "at": Vector2(122, -383)},
-		{"kind": "rack", "at": Vector2(140, -384), "yaw_deg": 180, "lift": 2.0},
-		# Hard hats just before the second drop.
-		{"kind": "rack", "at": Vector2(108, -63), "yaw_deg": 90, "lift": 2.0},
+		{"kind": "tin", "at": Vector2(134, -366)},
+		{"kind": "tin", "at": Vector2(122, -360)},
+		# Just before the second drop.
 		{"kind": "tin", "at": Vector2(110, -54)},
 		{"kind": "tin", "at": Vector2(111, -72)},
 		# The Stoplogs, on the ledge and at its foot.
@@ -45,13 +43,6 @@ const ROWS := {
 		{"kind": "dust", "on": "intake_headworks", "from": Vector3(11.8, 15.2, -4.0), "to": Vector3(18.2, 15.2, -4.0)},
 		{"kind": "dust", "on": "intake_headworks", "from": Vector3(-18.4, 7.55, -4.1), "to": Vector3(-11.6, 7.55, -4.1)},
 		{"kind": "dust", "on": "intake_headworks", "from": Vector3(11.6, 7.55, -4.1), "to": Vector3(18.4, 7.55, -4.1)},
-		# And out of the chute walls ahead, so that the first blow is met in front of the ball.
-		{"kind": "wall", "at": Vector2(128, -392), "side": 1, "height": 6.0},
-		{"kind": "wall", "at": Vector2(128, -392), "side": -1, "height": 6.0},
-		{"kind": "wall", "at": Vector2(128, -372), "side": 1, "height": 6.0},
-		{"kind": "wall", "at": Vector2(128, -372), "side": -1, "height": 6.0},
-		{"kind": "wall", "at": Vector2(128, -350), "side": 1, "height": 6.0},
-		{"kind": "wall", "at": Vector2(128, -350), "side": -1, "height": 6.0},
 	],
 }
 

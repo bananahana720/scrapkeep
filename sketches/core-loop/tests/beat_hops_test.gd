@@ -178,7 +178,7 @@ func _off_the_line() -> void:
 		var world := ParkProps.world_for(map_id)
 		var lines: Dictionary = ParkProps.context(world["map"], world["ground"], world["stage"]).lines
 		for row: Dictionary in HopRows.of(map_id):
-			if not row["kind"] in ["tin", "rack", "prop"]:
+			if not row["kind"] in ["tin", "prop"]:
 				continue
 			rows_seen += 1
 			var at: Vector2 = row["at"]
@@ -196,7 +196,7 @@ class Flow extends RefCounted:
 
 
 class Player extends RefCounted:
-	var at := Vector3(128, 100, -430)
+	var at := Vector3(128, 100, -410)
 	var state := BallState.new()
 
 	func shown_position() -> Vector3:
