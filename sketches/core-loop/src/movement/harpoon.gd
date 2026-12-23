@@ -69,6 +69,9 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		aim["state"] = Augments.AIM_BODY
 		return aim
 	kit.lock_body = null
+	var fresh := _fresh_pole(kit, space, forward, ball, reach)
+	if not fresh.is_empty():
+		return fresh
 	if not swing.is_empty():
 		return swing.aim
 	var world := _world(tuning, space, from, forward, ball, reach)
@@ -198,6 +201,17 @@ static func _world(tuning, space: PhysicsDirectSpaceState3D, from: Vector3, forw
 			if not world.has("body"):
 				_centre_on_eye(world, los, space, ball, reach)
 	return world
+
+
+static func _fresh_pole(kit, space: PhysicsDirectSpaceState3D, forward: Vector3, ball: Vector3, reach: float) -> Dictionary:
+	if kit.fresh_left <= 0.0 or not is_instance_valid(kit.fresh_pole) or kit.fresh_pole.is_queued_for_deletion():
+		return {}
+	var head: Vector3 = kit.fresh_pole.global_position
+	if head.distance_to(ball) > reach or ball.direction_to(head).dot(forward) < Augments.FRESH_POLE_VIEW:
+		return {}
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, head + ball.direction_to(head) * -0.1, Augments.WORLD_MASK)).is_empty():
+		return {}
+	return {"state": Augments.AIM_BODY, "point": head, "normal": Vector3.UP, "body": kit.fresh_pole}
 
 
 static func _centre_on_eye(world: Dictionary, hit: Dictionary, space: PhysicsDirectSpaceState3D,
