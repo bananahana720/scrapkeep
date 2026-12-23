@@ -1197,12 +1197,18 @@ def pit_rope_ends():
     return [vadd(vadd((75.0, 14.0, 40.0), PIT_ROPE, -PIT_ROPE_END_D), PIT_PERP, s * 3.5) for s in (-1, 1)]
 
 
-def pit_house_solid(s, roof_col, wall_col, slot=True):
+def pit_house_solid(s, roof_col, wall_col, slot=True, cut=None):
+    """cut: a height at which the walls get a ring of points, so that a colour can end there."""
     if not slot:
         c, ax, aw, hl, hw, roof = pit_house()
-        obox(s, vadd(c, UP, roof / 2), (hw, roof / 2, hl), (aw, UP, ax), wall_col)
+        for y0, y1 in ((0.0, cut), (cut, roof)) if cut else ((0.0, roof),):
+            obox(s, vadd(c, UP, (y0 + y1) / 2), (hw, (y1 - y0) / 2, hl), (aw, UP, ax), wall_col)
         return
-    for outline, y0, y1 in pit_house_pieces():
+    pieces = pit_house_pieces()
+    if cut:
+        outline, y0, y1 = pieces[0]
+        pieces[:1] = [(outline, y0, cut), (outline, cut, y1)]
+    for outline, y0, y1 in pieces:
         slab(s, outline, y0, y1, wall_col, roof_col if y1 > PIT_SLOT[3] + 1 else wall_col)
 
 
@@ -1277,6 +1283,25 @@ def _pit_drum_geometry(hc):
     return axle_mid, r_drum, rope_dir, n_in
 
 
+PIT_DUST_Y = 5.3
+
+
+def pit_aged(c):
+    """A brick or sheet red after eighty years of white sun and rock dust: brown and dull, lighter or darker as it was."""
+    brown = col("665a4a")
+    lum = lambda x: 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]
+    k = min(1.0, 0.86 * lum(c) / lum(brown))
+    return lerp(c, vscale(brown, k), 0.78)
+
+
+def pit_dusted(surf, first):
+    """Pale dust from the pit floor on every point from number `first` on: thick at the ground, gone at PIT_DUST_Y."""
+    pale = col("a89c88")
+    for i in range(first, len(surf.v)):
+        t = max(0.0, min(1.0, 1.0 - surf.v[i][1] / PIT_DUST_Y))
+        surf.c[i] = lerp(surf.c[i], pale, 0.72 * t ** 0.8)
+
+
 def build_pit_hoist_house(base, mid, far, colm):
     """Real brick-and-corrugated-iron winding engine house with plinth, visible steel frame,
     open front bay showing twin spoked winding drums with rope wraps, warm interior lamp,
@@ -1291,15 +1316,16 @@ def build_pit_hoist_house(base, mid, far, colm):
     gl = base["glass"]
     iron = col("iron")
     iron_hi = col("iron_hi")
-    brick_a = lerp(col("oxide"), col("deep_red"), 0.35)
-    brick_b = col("oxide")
+    brick_a = pit_aged(lerp(col("oxide"), col("deep_red"), 0.35))
+    brick_b = pit_aged(col("oxide"))
     conc = lerp(col("concrete"), col("lime"), 0.25)
     conc_lt = lerp(col("concrete_lt"), col("lime"), 0.35)
     stain = col("stain")
     galv = col("concrete_lt")
-    oxide_sheet = shade("oxide", 0.72, (7, 3), 0.10)
-    rust_sheet = shade("rust", 0.85, (11, 2), 0.10)
+    oxide_sheet = pit_aged(shade("oxide", 0.72, (7, 3), 0.10))
+    rust_sheet = pit_aged(shade("rust", 0.85, (11, 2), 0.10))
     yellow = col("amber")
+    before = [(s, len(s.v)) for s in (stone, st, en, mid["steel"], far["steel"])]
 
     # Collider stays exact to the original house box so no route changes.
     pit_house_solid(colm, iron, iron, slot=False)
@@ -1342,7 +1368,7 @@ def build_pit_hoist_house(base, mid, far, colm):
         for lx in (-21.4, -14.2, -7.0, 0.8, 7.6, 14.5, 21.4):
             if side == -1 and bay_x0 + 0.5 < lx < bay_x1 - 0.5:
                 continue
-            put_wall_box(stone, lx - 0.55, lx + 0.55, y_plinth, y_brick + 0.25, lw0, lw1, shade("deep_red", 0.82, (int(lx) + 30, side + 2), 0.08))
+            put_wall_box(stone, lx - 0.55, lx + 0.55, y_plinth, y_brick + 0.25, lw0, lw1, pit_aged(shade("deep_red", 0.82, (int(lx) + 30, side + 2), 0.08)))
         # Window sill belt course (skip front open bay).
         if side == 1:
             put_wall_box(stone, -hhl - 0.25, hhl + 0.25, y_brick, y_brick + 0.32, lw0, lw1, conc_lt)
@@ -1392,7 +1418,7 @@ def build_pit_hoist_house(base, mid, far, colm):
                 c_bot, c_top = shade("concrete_lt", 0.86, (bi, side), 0.05), shade("concrete_lt", 0.96, (bi + 5, side), 0.05)
                 slot_p = st
             else:
-                c_bot = shade("oxide", 0.68, (bi, side), 0.10) if bi % 2 == 0 else rust_sheet
+                c_bot = pit_aged(shade("oxide", 0.68, (bi, side), 0.10)) if bi % 2 == 0 else rust_sheet
                 c_top = oxide_sheet if bi % 2 == 1 else rust_sheet
                 slot_p = en
             # One slightly loose tilted sheet on the front wall for real weathered wear.
@@ -1567,7 +1593,7 @@ def build_pit_hoist_house(base, mid, far, colm):
     sc = pit_stack()
     box(stone, (sc[0] - 2.35, -1.5, sc[2] - 2.35), (sc[0] + 2.35, 4.6, sc[2] + 2.35), brick_a)
     box(stone, (sc[0] - 2.6, 4.6, sc[2] - 2.6), (sc[0] + 2.6, 5.15, sc[2] + 2.6), conc_lt)
-    frustum(stone, (sc[0], sc[2]), 1.80, 1.15, 5.0, 33.6, 10, shade("deep_red", 0.92, (2, 1), 0.06))
+    frustum(stone, (sc[0], sc[2]), 1.80, 1.15, 5.0, 33.6, 10, pit_aged(shade("deep_red", 0.92, (2, 1), 0.06)))
     for by in (10.5, 16.5, 22.5, 28.5):
         t = (by - 5.0) / (33.6 - 5.0)
         br = 1.80 + (1.15 - 1.80) * t + 0.07
@@ -1601,8 +1627,10 @@ def build_pit_hoist_house(base, mid, far, colm):
 
     # Mid & Far LOD silhouettes matching the pitched gable roof, brick body, lean-to & brick chimney.
     ms = mid["steel"]
-    pit_house_solid(ms, oxide_sheet, brick_a)
-    frustum(ms, (sc[0], sc[2]), 1.75, 1.15, 0.0, 34.0, 8, brick_a)
+    pit_house_solid(ms, oxide_sheet, brick_a, cut=PIT_DUST_Y)
+    r_cut = 1.75 - 0.60 * PIT_DUST_Y / 34.0
+    frustum(ms, (sc[0], sc[2]), 1.75, r_cut, 0.0, PIT_DUST_Y, 8, brick_a)
+    frustum(ms, (sc[0], sc[2]), r_cut, 1.15, PIT_DUST_Y, 34.0, 8, brick_a)
     card(ms, [
         _hoist_pt(hc, hax, haw, lt_x0 - 0.08, lt_y_wall, lt_w0),
         _hoist_pt(hc, hax, haw, lt_x0 - 0.08, lt_y_wall, lt_w1),
@@ -1610,8 +1638,12 @@ def build_pit_hoist_house(base, mid, far, colm):
         _hoist_pt(hc, hax, haw, lt_x1 + 0.4, lt_y_eave, lt_w0),
     ], rust_sheet, UP)
     fs = far["steel"]
-    pit_house_solid(fs, oxide_sheet, brick_a, slot=False)
-    frustum(fs, (sc[0], sc[2]), 1.75, 1.15, 0.0, 34.0, 6, brick_a)
+    pit_house_solid(fs, oxide_sheet, brick_a, slot=False, cut=PIT_DUST_Y)
+    r_cut = 1.75 - 0.60 * PIT_DUST_Y / 34.0
+    frustum(fs, (sc[0], sc[2]), 1.75, r_cut, 0.0, PIT_DUST_Y, 6, brick_a)
+    frustum(fs, (sc[0], sc[2]), r_cut, 1.15, PIT_DUST_Y, 34.0, 6, brick_a)
+    for surf, first in before:
+        pit_dusted(surf, first)
 
 
 def build_headframe():
