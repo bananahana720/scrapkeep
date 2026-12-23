@@ -35,7 +35,7 @@ func _hops() -> void:
 	hops.setup(ctx)
 	hops.set_process(false)
 	await process_frame
-	hops._process(1.0 / 90.0)
+	_build(hops)
 
 	var homes := _places(hops)
 	var near := hops.nearest(ctx.player.at)
@@ -58,9 +58,9 @@ func _hops() -> void:
 			continue
 		for id: int in near:
 			var now: Transform3D = hops.kicks.current_of(id)
-			peaks[blow - 1] = maxf(peaks[blow - 1], now.origin.y - hops.kicks.base_of(id).origin.y)
+			peaks[blow - 1] = maxf(peaks[blow - 1], (now.origin.y - hops.kicks.base_of(id).origin.y) / float(hops.loose[id]["lift"]))
 			turned = maxf(turned, now.basis.y.normalized().angle_to(Vector3.UP))
-	t.check("the first blow throws them about half a metre, the second less", peaks[0] > 0.45 and peaks[0] < 0.65 and peaks[1] > 0.1 and peaks[1] < 0.3,
+	t.check("at a row's lift of one, the first blow throws about half a metre, the second less", peaks[0] > 0.45 and peaks[0] < 0.65 and peaks[1] > 0.1 and peaks[1] < 0.3,
 		"%.2f m then %.2f m" % [peaks[0], peaks[1]])
 	t.check("they tip in the air", turned > 0.15, "%.2f rad" % turned)
 	var off := 0.0
@@ -97,7 +97,10 @@ func _hops() -> void:
 	other.run.run_seed = 99
 	t.check("the same run seed gives the same picture, another seed another", again == same and again != _tipped(other), "")
 
-	t.check("the grit leaves the seams on the blow", hops.dust_count() == 0 and _dust_after_blow(ctx, hops) > 0, "%d puffs" % hops.dust_count())
+	t.check("the grit leaves the seams on the blow", hops.dust_count() == 0 and _dust_after_blow(ctx, hops) > BeatHops.MOST, "%d puffs" % hops.dust_count())
+	var moved := hops.nearest(ctx.player.at)
+	var puffed := moved.filter(func(id: int) -> bool: return _puff_under(hops, hops.kicks.base_of(id).origin))
+	t.check("each thing that jumps leaves a puff where it stood", not moved.is_empty() and puffed.size() == moved.size(), "%d of %d" % [puffed.size(), moved.size()])
 
 	# A tin the ball rolls through while it is in the air is bowled over all the same.
 	ctx.deep_beat.fall("test")
@@ -119,6 +122,19 @@ func _hops() -> void:
 	hops.free()
 
 
+func _puff_under(hops: BeatHops, at: Vector3) -> bool:
+	for child in hops.get_children():
+		if String(child.name).begins_with("Grit") and child.visible and Vector2(child.position.x - at.x, child.position.z - at.z).length() < 0.1:
+			return true
+	return false
+
+
+# The module places on one frame and draws on the next.
+func _build(hops: BeatHops) -> void:
+	for i in 2:
+		hops._process(1.0 / 90.0)
+
+
 func _places(hops: BeatHops) -> Array:
 	var out := []
 	for id in hops.kicks.count():
@@ -132,7 +148,7 @@ func _tipped(ctx: Ctx) -> Transform3D:
 	root.add_child(hops)
 	hops.setup(ctx)
 	hops.set_process(false)
-	hops._process(1.0 / 90.0)
+	_build(hops)
 	ctx.deep_beat.fall("test")
 	for i in 30:
 		ctx.deep_beat.step(1.0 / 90.0)
@@ -160,7 +176,7 @@ func _off_the_line() -> void:
 		var world := ParkProps.world_for(map_id)
 		var lines: Dictionary = ParkProps.context(world["map"], world["ground"], world["stage"]).lines
 		for row: Dictionary in HopRows.of(map_id):
-			if not row["kind"] in ["tin", "rack"]:
+			if not row["kind"] in ["tin", "rack", "prop"]:
 				continue
 			rows_seen += 1
 			var at: Vector2 = row["at"]

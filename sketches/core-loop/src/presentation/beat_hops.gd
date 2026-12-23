@@ -22,6 +22,12 @@ const TIP_RAD := 0.4
 # The tin at the size the park's own props are built, so it reads from a rolling ball.
 const TIN_SCALE := 1.5
 const RACK_SCALE := 1.35
+# The bigger things a "prop" row can name: the model, its size here and its height at that size.
+const PROPS := {
+	"drum": [preload("res://assets/models/world_one/yard_drum.glb"), 0.7, 1.62],
+	"crate": [preload("res://assets/models/world_one/yard_crate.glb"), 0.65, 1.29],
+	"cart": [preload("res://assets/models/park/props/dam/compressor_cart_a.glb"), 0.6, 1.61],
+}
 # Where hats lie on the rack's top ledge, in the rack model's own metres.
 const HAT_PLACES: Array[Vector3] = [Vector3(-1.55, 2.44, -0.4), Vector3(-0.55, 2.44, -0.3),
 	Vector3(0.5, 2.44, -0.45), Vector3(1.5, 2.44, -0.35)]
@@ -35,11 +41,19 @@ const DUST_REACH_M := 90.0
 const WALL_REACH_M := 40.0
 # Half the length of wall one seam row sheds from.
 const WALL_SEAM_M := 5.0
-const DUST_POOL := 96
+const DUST_POOL := 128
+# Puffs made each frame until the pool is full, so no one frame pays for all of them.
+const DUST_PER_FRAME := 16
 const DUST_STEP_M := 1.4
 const DUST_S := 1.7
 const DUST_FALL_MPS2 := 4.5
 const DUST_TINT := Color("dfd6c4")
+const DUST_ALPHA := 0.85
+# The burst under a thing as it jumps, as shares of that thing's height, and its seconds.
+const FOOT_WIDE := 0.6
+const FOOT_TALL := 0.5
+const FOOT_UP := 0.35
+const FOOT_S := 0.9
 
 signal prop_kicked(at: Vector3, mode: String, speed: float, tags: Array)
 
@@ -52,7 +66,11 @@ var _dust_lines: Array[PackedVector3Array] = []
 var _puffs: Array[MeshInstance3D] = []
 var _live: Array[Dictionary] = []
 var _next_puff := 0
+var _puff_mesh: QuadMesh = null
+var _puff_paint: ShaderMaterial = null
 var _built := false
+# What the rows asked for, placed and waiting to be drawn.
+var _placed := {}
 
 
 func setup(context_in) -> void:
@@ -73,6 +91,7 @@ func clear() -> void:
 	_live.clear()
 	_next_puff = 0
 	_built = false
+	_placed = {}
 	blows = 0
 
 
@@ -82,7 +101,14 @@ func _process(delta: float) -> void:
 	if not _built:
 		if not ctx.flow.in_stage() or not ctx.terrain.is_ready(ctx.terrain.stage):
 			return
-		_build()
+		# Two frames, so neither one pays for both the placing and the drawing.
+		if _placed.is_empty():
+			_placed = _place()
+		else:
+			_draw(_placed)
+		return
+	if _puffs.size() < DUST_POOL and not (loose.is_empty() and _dust_lines.is_empty()):
+		_grow_pool()
 	_step_dust(delta)
 	if loose.is_empty() or ctx.player.frozen():
 		return
@@ -92,18 +118,21 @@ func _process(delta: float) -> void:
 		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])
 
 
-func _build() -> void:
-	_built = true
+# Where each thing and seam of this stage goes. Empty, with the module done, where no rows are.
+func _place() -> Dictionary:
 	var map = ctx.terrain.map()
 	if not "park" in map:
-		return
+		_built = true
+		return {}
 	var park: Dictionary = map.park
 	var rows := HopRows.of(String(park.get("map", "")))
 	if rows.is_empty():
-		return
+		_built = true
+		return {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("beat_hops:%d:%s" % [int(ctx.run.run_seed), park.get("map", "")])
 	var tins: Array = []
+	var props := {}
 	var hats: Array = []
 	var racks: Array = []
 	for row: Dictionary in rows:
@@ -111,6 +140,10 @@ func _build() -> void:
 			"tin":
 				var at := _stand(row["at"], float(row.get("up", 4.0)))
 				tins.append(_thing(at, rng.randf_range(-PI, PI), TIN_SCALE, 0.63, float(row.get("lift", 1.0))))
+			"prop":
+				var model := String(row["model"])
+				var shape: Array = PROPS[model]
+				props.get_or_add(model, []).append(_thing(_stand(row["at"], 4.0), rng.randf_range(-PI, PI), shape[1], shape[2], float(row.get("lift", 1.0))))
 			"rack":
 				var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
 				var foot := _stand(row["at"], 4.0)
@@ -124,13 +157,23 @@ func _build() -> void:
 				var line := _wall(row["at"], float(row["side"]), float(row["height"]))
 				if not line.is_empty():
 					_dust_lines.append(line)
-	_batch("Racks", _mesh(RACK), racks)
-	var views := [_batch("Tins", _mesh(TIN), tins), _batch("Hats", _hat_mesh(), hats)]
+	return {"tins": tins, "hats": hats, "racks": racks, "props": props}
+
+
+func _draw(placed: Dictionary) -> void:
+	_built = true
+	var tins: Array = placed["tins"]
+	var hats: Array = placed["hats"]
+	var props: Dictionary = placed["props"]
+	var rack_mesh := _mesh(RACK)
+	_batch("Racks", rack_mesh, placed["racks"])
+	var views := [_batch("Tins", _mesh(TIN), tins), _batch("Hats", _hat_mesh(rack_mesh.surface_get_material(0)), hats)]
 	loose.assign(tins + hats)
+	for model: String in props:
+		views.append(_batch(model.capitalize(), _mesh(PROPS[model][0]), props[model]))
+		loose.append_array(props[model])
 	kicks.reduced_motion = MotionPrefs.reduced_motion
 	kicks.index(loose, func(_thing: Dictionary) -> bool: return true, views.filter(func(view): return view != null))
-	if not _dust_lines.is_empty():
-		_make_puffs()
 
 
 static func _thing(at: Vector3, yaw: float, scale: float, height: float, lift: float) -> Dictionary:
@@ -157,14 +200,20 @@ func _surface(at: Vector2, top: float) -> float:
 
 
 # A stretch of seam on the first wall met going `side` (+1 is +x) from `at`, `height` above the
-# ground there. No wall within WALL_REACH_M, no seam.
+# ground there. A sloped wall stands out farther low down, and the seam hangs clear of that too, so
+# what falls from it stays in sight. No wall within WALL_REACH_M, no seam.
 func _wall(at: Vector2, side: float, height: float) -> PackedVector3Array:
-	var from: Vector3 = ctx.terrain.ground_callable(ctx.terrain.stage).call(at.x, at.y, height)
-	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.RIGHT * side * WALL_REACH_M)
-	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-	if hit.is_empty():
+	var from := Vector3.ZERO
+	var gap := INF
+	for up: float in [minf(2.5, height), height]:
+		from = ctx.terrain.ground_callable(ctx.terrain.stage).call(at.x, at.y, up)
+		var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.RIGHT * side * WALL_REACH_M)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty():
+			gap = minf(gap, absf((hit["position"] as Vector3).x - at.x))
+	if gap == INF:
 		return PackedVector3Array()
-	var on: Vector3 = hit["position"] + Vector3.LEFT * side * 0.4
+	var on := Vector3(at.x + side * (gap - 0.8), from.y, at.y)
 	return PackedVector3Array([on + Vector3.FORWARD * WALL_SEAM_M, on + Vector3.BACK * WALL_SEAM_M])
 
 
@@ -211,8 +260,8 @@ func _batch(label: String, mesh: Mesh, members: Array) -> MultiMeshInstance3D:
 	return view
 
 
-# The hard hat the rack model wears: a dome, a brim and the ridge over the top.
-static func _hat_mesh() -> ArrayMesh:
+# The hard hat the rack model wears, a dome, a brim and the ridge over the top, in the rack's paint.
+static func _hat_mesh(paint: Material) -> ArrayMesh:
 	var dome := SphereMesh.new()
 	dome.is_hemisphere = true
 	dome.radius = 0.27
@@ -249,9 +298,6 @@ static func _hat_mesh() -> ArrayMesh:
 	out[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
-	var paint := StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo = true
-	paint.roughness = 0.7
 	mesh.surface_set_material(0, paint)
 	return mesh
 
@@ -264,11 +310,16 @@ func _on_struck(blow: int, _beat: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("beat_hop_blow:%d:%d" % [int(ctx.run.run_seed), blows])
 	var height := (HIGH_M if blow == 1 else LOW_M) * (0.5 if MotionPrefs.reduced_motion else 1.0)
-	for id in nearest(ball, ctx.player.state.velocity):
+	var moved := nearest(ball, ctx.player.state.velocity)
+	for id in moved:
 		var tip := Vector3(rng.randf_range(-TURN_RAD, TURN_RAD), rng.randf_range(0.4, 1.0) * TIP_RAD, rng.randf_range(-PI, PI))
 		kicks.hop(id, height * float(loose[id]["lift"]), tip)
 	for line in _dust_lines:
 		_shed(line, ball, blow, rng)
+	# After the seams, so a full pool drops old grit and never these.
+	for id in moved:
+		var height_m := float(loose[id]["height"])
+		_puff(kicks.base_of(id).origin + Vector3.UP * FOOT_UP * height_m, FOOT_WIDE * height_m, FOOT_TALL * height_m, 0.0, FOOT_S, 0.0)
 
 
 # The ids of the things one blow moves: at most MOST within REACH_M, the nearest ahead of the
@@ -288,22 +339,24 @@ func dust_count() -> int:
 	return _live.size()
 
 
-func _make_puffs() -> void:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2.6, 2.6)
-	var material := ShaderMaterial.new()
-	material.shader = DUST_SHADER
-	for i in DUST_POOL:
+func _grow_pool() -> void:
+	if _puff_mesh == null:
+		_puff_mesh = QuadMesh.new()
+		_puff_mesh.size = Vector2(2.6, 2.6)
+		_puff_paint = ShaderMaterial.new()
+		_puff_paint.shader = DUST_SHADER
+	for i in range(_puffs.size(), mini(_puffs.size() + DUST_PER_FRAME, DUST_POOL)):
 		var puff := MeshInstance3D.new()
 		puff.name = "Grit%d" % i
-		puff.mesh = quad
-		puff.material_override = material
+		puff.mesh = _puff_mesh
+		puff.material_override = _puff_paint
 		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		puff.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		puff.visible = false
 		add_child(puff)
 		puff.set_instance_shader_parameter("seed", float(i) * 0.173)
 		puff.set_instance_shader_parameter("cloud_tint", DUST_TINT)
+		puff.set_instance_shader_parameter("alpha_scale", DUST_ALPHA)
 		_puffs.append(puff)
 
 
@@ -315,11 +368,16 @@ func _shed(line: PackedVector3Array, ball: Vector3, blow: int, rng: RandomNumber
 	var count := maxi(1, int(line[0].distance_to(line[1]) / step))
 	for i in count:
 		var at := line[0].lerp(line[1], (i + rng.randf()) / count)
-		var puff := _puffs[_next_puff]
-		_next_puff = (_next_puff + 1) % _puffs.size()
-		_live = _live.filter(func(live: Dictionary) -> bool: return live["puff"] != puff)
-		_live.append({"puff": puff, "t": -rng.randf_range(0.0, 0.12), "life": DUST_S * rng.randf_range(0.7, 1.15),
-			"at": at, "wide": rng.randf_range(0.28, 0.6), "tall": rng.randf_range(1.0, 2.0)})
+		var late := rng.randf_range(0.0, 0.12)
+		var life := DUST_S * rng.randf_range(0.7, 1.15)
+		_puff(at, rng.randf_range(0.28, 0.6), rng.randf_range(1.0, 2.0), late, life, DUST_FALL_MPS2)
+
+
+func _puff(at: Vector3, wide: float, tall: float, late: float, life: float, fall: float) -> void:
+	var puff := _puffs[_next_puff]
+	_next_puff = (_next_puff + 1) % _puffs.size()
+	_live = _live.filter(func(live: Dictionary) -> bool: return live["puff"] != puff)
+	_live.append({"puff": puff, "t": -late, "life": life, "at": at, "wide": wide, "tall": tall, "fall": fall})
 
 
 func _step_dust(delta: float) -> void:
@@ -337,7 +395,10 @@ func _step_dust(delta: float) -> void:
 		var share := t / float(grit["life"])
 		var tall: float = float(grit["tall"]) * (0.5 + share)
 		var at: Vector3 = grit["at"]
+		# Falling grit hangs below where it came out; a burst sits where it was made.
+		var fall: float = grit["fall"]
+		var drop := 0.5 * fall * t * t + tall if fall > 0.0 else 0.0
 		puff.transform = Transform3D(Basis.from_scale(Vector3(float(grit["wide"]) * (1.0 + share), tall, float(grit["wide"]))),
-			at + Vector3.DOWN * (0.5 * DUST_FALL_MPS2 * t * t + tall))
+			at + Vector3.DOWN * drop)
 		puff.set_instance_shader_parameter("progress", share)
 		puff.visible = true
