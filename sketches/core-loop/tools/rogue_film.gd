@@ -149,6 +149,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 	var jumping := false
 	var next_place := PLACE_EVERY_S
 	var seen_s := 0.0
+	var unseen := {}
 	var seen_ahead := 0.0
 	var longest_ahead := 0.0
 	var casting := false
@@ -202,7 +203,11 @@ func _ride(way: Vector2, seconds: float) -> void:
 		near_s += dt if gap < 30.0 else 0.0
 		slowest = minf(slowest, _speed())
 		_note_jolt(ball)
-		if _shows(rogue):
+		var why := _hides(rogue)
+		if why != "":
+			var ahead: String = "ahead" if (rogue.global_position - ball).dot(_game.player.planar_velocity()) > 0.0 else "behind"
+			unseen[ahead + ", " + why] = snappedf(unseen.get(ahead + ", " + why, 0.0) + dt, 0.001)
+		if why == "":
 			seen_s += dt
 			# Down on the ground, further on than the ball.
 			var lies_ahead: bool = (rogue.global_position - ball).dot(_game.player.planar_velocity()) > 0.0 and not (rogue.has_method("in_flight") and rogue.in_flight())
@@ -269,6 +274,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 				_note("opens %.1f m above the ball, %s" % [rogue.global_position.y - rogue.half_height - ball.y + 1.0,
 					"a ball gets there" if rogue.ball_can_come(rogue.global_position, ball) else "NO BALL GETS THERE"])
 			_note("%-14s hp %4.0f  gap %3.0f m  ball %2.0f m/s" % [now, rogue.hp, gap, _speed()])
+	_note("not in the picture (seconds): %s" % [unseen])
 	_note("throws %d, hits %d; in the picture for %.1f s, at the longest %.1f s on end standing ahead" % [throws, hits, seen_s, longest_ahead])
 	if ended < 0.0:
 		_note("end: hp %.0f, %.1f s within 30 m, its fastest step %.0f m/s, ball's slowest %.0f" % [
@@ -368,13 +374,20 @@ func _goal(rogue: Node3D, ball: Vector3) -> Vector3:
 	return ball + _game.player.planar_velocity() if held and near == 90.0 else best
 
 
-# Its middle is inside the picture and no wall stands before it.
-func _shows(rogue: Node3D) -> bool:
+# Empty while its middle or its top is inside the picture with no wall before it, else what keeps it out.
+func _hides(rogue: Node3D) -> String:
 	var cam := root.get_viewport().get_camera_3d()
-	if cam == null or not cam.is_position_in_frustum(rogue.global_position):
-		return false
-	var ray := PhysicsRayQueryParameters3D.create(cam.global_position, rogue.global_position, Hitscan.WORLD)
-	return cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	var why := "outside the picture"
+	for up in [0.0, rogue.half_height * 0.8]:
+		var at: Vector3 = rogue.global_position + Vector3.UP * up
+		if cam == null or not cam.is_position_in_frustum(at):
+			continue
+		var hit := cam.get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(cam.global_position, at, Hitscan.WORLD))
+		if hit.is_empty():
+			return ""
+		why = "%s at z %d" % [hit.collider.name, roundi(hit.position.z / 10.0) * 10]
+	return why
 
 
 func _hold_pace() -> void:
