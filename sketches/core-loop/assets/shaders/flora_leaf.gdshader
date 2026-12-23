@@ -29,11 +29,12 @@ void fragment() {
 	}
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.55;
-	vec3 colour = tex.rgb * tint * COLOR.rgb * 1.25 * mix(0.68, 1.0, COLOR.a);
+	vec4 paint = paint_in_range(COLOR);
+	vec3 colour = tex.rgb * tint * paint.rgb * 1.25 * mix(0.68, 1.0, paint.a);
 	ALBEDO = colour;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.08;
-	BACKLIGHT = colour * through * COLOR.a;
-	AO = COLOR.a;
+	BACKLIGHT = colour * through * paint.a;
+	AO = paint.a;
 	AO_LIGHT_AFFECT = 0.2;
 }
