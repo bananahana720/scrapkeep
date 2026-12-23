@@ -11,6 +11,7 @@ const WATER_CELL_M := 4.0
 const WATER_EVEN := 3
 const WATER_FILLS_FROM := 0.1
 const RIM_UNDER_M := 0.03
+const CaveSides := preload("res://src/world/events/cave_sides.gd")
 
 
 class Surface:
@@ -421,7 +422,7 @@ static func water_ground(world, point: Vector2) -> float:
 	return ground
 
 
-static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site: Dictionary, owner: Node, look: Material) -> Dictionary:
+static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site: Dictionary, owner: Node, look: Material, depth_m: float) -> Dictionary:
 	var surface := Surface.new()
 	var retained := {}
 	var normals := PackedVector3Array()
@@ -466,6 +467,8 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 		roof.body.add_child(collider)
 		rim.append_array([a, b, c, b, d, c])
 	roof.body.add_child(_roof_rim(heights, rim, surface.vertices, look))
+	roof["sides"] = CaveSides.build(surface, heights, depth_m, look)
+	roof.body.add_child(roof.sides)
 	return roof
 
 
@@ -568,6 +571,12 @@ static func lower_roof(roof: Dictionary, drop: float) -> void:
 	var view := roof.body.get_child(0) as Node3D
 	if view != null:
 		view.position = Vector3.DOWN * drop
+	if roof.has("sides"):
+		CaveSides.open(roof.sides, drop > 0.0)
+		# Found as it starts down, when every batch of the park stands.
+		if drop > 0.0 and not roof.has("loose") and roof.body.is_inside_tree():
+			roof["loose"] = CaveSides.loose(roof.body.get_tree(), baseline)
+		CaveSides.sink(roof.get("loose", []), drop)
 	for collider in roof.body.get_children():
 		if collider is CollisionShape3D:
 			if collider.has_meta("home"):
