@@ -10,6 +10,7 @@ const OPENING_S := 10.5
 const COME_S := 6.0
 const EVERY_S := 8.0
 const RING_M := 45.0
+const FAST_MPS := 30.0
 
 
 func _initialize() -> void:
@@ -26,6 +27,7 @@ func _run() -> void:
 		parks += 1
 		await _full_park(stage)
 		await _missed(stage)
+		await _rolling(stage)
 		await _nobody(stage)
 	t.eq("two parks have a place to stay", parks, 2)
 	await _waves()
@@ -97,6 +99,20 @@ func _missed(stage: int) -> void:
 	t.check("stage %d: a machine does not land on the ball" % stage, _came(1).size() < count, "%d of %d" % [_came(1).size(), count])
 	await _hold(at, _hz(), COME_S, func(): return _came(1).size() >= count)
 	t.eq("stage %d: and is sent again" % stage, _came(1).size(), count)
+
+
+# A ball at speed towards the machines' place: they land beside where it will be, not where it runs into them.
+func _rolling(stage: int) -> void:
+	var at := await _beside(stage)
+	var way: Vector2 = _place().way(_of(1), Vector2(at.x, at.z)) * FAST_MPS
+	g.player.reset_to(at, Vector3(way.x, 0, way.y))
+	await physics_frame
+	await physics_frame
+	_place().raise()
+	var ball: Vector3 = g.player.shown_position() + g.player.planar_velocity()
+	var gaps: Array = g.world.director.arrivals.map(func(a): return a.at.distance_to(Vector2(ball.x, ball.z)))
+	t.check("stage %d: they do not land in the way of a fast ball" % stage, gaps.size() == int(_of(1).count)
+		and gaps.min() >= g.world.director.MIN_GAP - 1.0, str(gaps))
 
 
 func _nobody(stage: int) -> void:
