@@ -48,8 +48,19 @@ class Fleet:
 	var ctx = Context.new()
 	var heard := Events.new()
 
+	# What the codex is told, in order.
+	var found: Array[String] = []
+
 	func events() -> Events:
 		return heard
+
+	func discover(id: String, _at: Vector3) -> void:
+		found.append(id)
+		if T.plant_active("--plant-twice"):
+			found.append(id)
+
+	func breaks() -> int:
+		return found.count("warden_shatter")
 
 # How each rope's ride sends the ball, and the order the ropes are cut in at each clock.
 const HEADINGS := [8.1, -104.9, 29.2]
@@ -148,6 +159,7 @@ func _pass(hz: int) -> void:
 	hand.apply_posture_hit({"gain": 999.0, "shatter": true, "dealt": hand.max_hp})
 	hand.take_damage(hand.max_hp)
 	t.eq("the Warden cannot be hurt while it hangs high", hand.chunks_left(), 3)
+	t.eq("and no break is told", fleet.breaks(), 0)
 	var cut := 0
 	t.check("the circle shows where the fight begins", circle.visible)
 	for i: int in ORDERS[hz]:
@@ -168,6 +180,7 @@ func _pass(hz: int) -> void:
 	t.eq("nothing is marked once the Warden falls", driver.plate_targets(hand), [])
 	await _comes_down(player, hand, rig, hz)
 	t.check("the Warden is gone", not is_instance_valid(hand))
+	t.eq("three plates broke, each told once", fleet.breaks(), 3)
 	t.near("the mountain's tip is stuck in the ground", rig.tip_point().y, 46.0 - IsleRig.STUCK_M, 0.1)
 	t.near("the tip stands beside the road", absf(rig.tip_point().x), IsleRig.ASIDE_M, 0.1)
 	var road := world.get_node_or_null("KeelRoad")
@@ -244,6 +257,8 @@ func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: in
 			"%.1f s, %.0f m apart" % [float(tick) / hz, player.shown_position().distance_to(hand.global_position)])
 	for k in 3:
 		await physics_frame
+	# The third plate breaks only when the Warden has fallen.
+	t.eq("each hit breaks one plate and tells it once", hand.fleet.breaks(), mini(before + 1, 2))
 	var after := player.state.velocity.slide(Vector3.UP).length()
 	t.check("the blow takes no speed", after > fast * 0.95, "%.1f to %.1f" % [fast, after])
 
