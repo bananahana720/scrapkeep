@@ -29,6 +29,9 @@ const NAMES := {
 	"rival_2": "finished, spared or missed",
 	"rival_3": "finished, spared or missed",
 	"rival_4": "finished, spared or missed",
+	"rogue_crane": "finished, spared or missed",
+	"rogue_skip": "finished, spared or missed",
+	"rogue_tender": "finished, spared or missed",
 	"rival_finished": "yes or no",
 	"rival_spared": "yes or no",
 	"rival_back": "yes or no",
@@ -63,6 +66,9 @@ const NAMES := {
 	"joined": "list",
 	"name_slips": "count",
 	"packed": "count",
+	"evening": "count",
+	"not_yet": "list",
+	"all_home": "yes or no, lasting",
 }
 
 

@@ -188,6 +188,11 @@ func trace_snapshot() -> Dictionary:
 	}
 
 
+# What dealt the last blow of this run, by damage source id.
+func last_hit_source() -> String:
+	return _last_hit_source
+
+
 func engaged() -> bool:
 	return _engaged
 
@@ -2017,11 +2022,15 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 		var deck: float = map.net_deck_height()
 		if ball.y < deck - NET_DECK_SLACK:
 			ctx.player.reset_to(Vector3(ball.x, deck + Tuning.RADIUS, ball.z), Vector3(v.x, 0.0, v.z) * NET_DAMP)
+			if ctx.lines != null:
+				ctx.lines.fell(ball, true)
 			return
 	if ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:
 		return
 	var back: Dictionary = ctx.terrain.way_back(ball, v)
 	ctx.player.reset_to(back["at"], back["velocity"])
+	if ctx.lines != null:
+		ctx.lines.fell(ball, false)
 
 
 func _rescue_lost_ball() -> void:

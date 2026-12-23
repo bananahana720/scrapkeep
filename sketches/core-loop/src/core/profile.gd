@@ -36,6 +36,7 @@ const SHAPE := {
 	"kits": SafeStore.STRING_MAP,
 	"days": SafeStore.DICT,
 	"supper_owed": SafeStore.DICT,
+	"memory": SafeStore.DICT,
 }
 
 const LOCK_WAIT_MS := 250
@@ -258,6 +259,7 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 			mine["sockets"] = other["sockets"].duplicate()
 		out["companion"] = mine
 	out["camp"] = _merge_camp(out.get("camp", {}), theirs.get("camp", {}))
+	out["memory"] = _merge_memory(out.get("memory", {}), theirs.get("memory", {}))
 	var times: Dictionary = theirs.get("achievements", {})
 	for id in times:
 		if not out["achievements"].has(id) or times[id] < out["achievements"][id]:
@@ -296,6 +298,19 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 		int(ours_gen) if SafeStore.is_count(ours_gen) else 0,
 		int(theirs_gen) if SafeStore.is_count(theirs_gen) else 0
 	)
+	return out
+
+
+# The writer that has met more runs knows the last one; every line keeps its latest hearing.
+static func _merge_memory(mine: Dictionary, other: Dictionary) -> Dictionary:
+	var newer: bool = int(other.get("runs", 0)) > int(mine.get("runs", 0))
+	var out: Dictionary = (other if newer else mine).duplicate(true)
+	var older: Dictionary = mine if newer else other
+	var heard: Dictionary = out.get("heard", {})
+	for id in older.get("heard", {}):
+		heard[id] = maxi(int(heard.get(id, 0)), int(older.heard[id]))
+	if not heard.is_empty():
+		out["heard"] = heard
 	return out
 
 
@@ -686,6 +701,15 @@ func set_radio(doc: Dictionary) -> void:
 	_doc["radio"] = doc.duplicate(true)
 
 
+# What the lines remember from run to run (line_memory.gd).
+func memory() -> Dictionary:
+	return _doc["memory"].duplicate(true)
+
+
+func set_memory(doc: Dictionary) -> void:
+	_doc["memory"] = doc.duplicate(true)
+
+
 func camp() -> Dictionary:
 	return _doc["camp"].duplicate(true)
 
@@ -847,6 +871,7 @@ func _defaults() -> Dictionary:
 		"radio": {},
 		"camp": {},
 		"supper_owed": {},
+		"memory": {},
 	}
 
 

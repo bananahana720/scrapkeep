@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -1601,7 +1602,8 @@ func _step_curse() -> void:
 func _card_for_stage(stage: int) -> void:
 	var modifier := StageModifier.for_stage(game.run, game.ctx.terrain, stage)
 	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"),
-		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile))
+		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
+			ScrapbookStore.new(game.storage_dir).summaries()))
 	if not modifier.is_empty() and game.player != null:
 		StageModifier.announce(game.player.shown_position())
 

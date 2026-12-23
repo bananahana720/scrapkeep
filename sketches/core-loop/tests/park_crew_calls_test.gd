@@ -68,31 +68,31 @@ func _run() -> void:
 		host.events.beacon_unsealed.emit(0)
 		t.check("no crew claims a missing gate on stage %d" % stage, not bubble.visible)
 		host.events.beacon_unsealed.emit(stage)
-		_heard(bubble, CREWS[i], "gate %d" % stage)
+		_silent(bubble, "gate %d" % stage)
 		host.events.run_started.emit("")
 		host.events.event_announced.emit(EVENTS[i], 5.0, Vector3.ZERO)
 		t.check("crew waits for %s to land" % EVENTS[i], not bubble.visible)
 		host.events.event_started.emit(EVENTS[i])
-		_heard(bubble, CREWS[i], EVENTS[i])
+		_silent(bubble, EVENTS[i])
 		host.events.run_started.emit("")
 		var alternate: String = ParkDefs.EVENT_RHYTHMS[ParkDefs.of(stage).map].alternate
 		host.events.event_started.emit(alternate)
-		_heard(bubble, CREWS[i], alternate)
+		_silent(bubble, alternate)
 	host.events.run_started.emit("")
 	host.run.stage = 3
 	host.events.world_fact.emit("wall_crumbled", Vector3.ZERO)
-	_heard(bubble, "dig_crew", "a Dig wall gives way")
+	_silent(bubble, "a Dig wall gives way")
 	for job in [[2, "ambush_altar", "flume_crew"], [3, "ambush_altar", "dig_crew"],
 			[4, "hauler_bounty", "moss"], [5, "surge_run", "roost_crew"], [6, "hauler_bounty", "mind"]]:
 		host.run.stage = job[0]
 		host.events.run_started.emit("")
 		host.events.activity_done.emit(job[1], Vector3.ZERO)
-		_heard(bubble, job[2], "%s on stage %d" % [job[1], job[0]])
+		_silent(bubble, "%s on stage %d" % [job[1], job[0]])
 	for stage in FRONTS:
 		host.run.stage = stage
 		host.events.run_started.emit("")
 		host.events.event_started.emit(FRONTS[stage])
-		_heard(bubble, CREWS[stage - 1], FRONTS[stage])
+		_silent(bubble, FRONTS[stage])
 		var zone := "%d-2" % ParkDefs.world_of(stage)
 		var lines := LoreRows.ROWS.filter(func(r): return r.zone == zone and r.kind == "exchange")
 		var intro := LoreRows.ROWS.filter(func(r): return r.zone == zone and r.get("subject") == "warden")
@@ -139,6 +139,11 @@ func _handoffs(host: Workshop, bubble: Bubble, hz: int) -> void:
 			await process_frame
 			await process_frame
 			t.check(tag + "drops a queued direction if the job ended", not bubble.visible, bubble.text)
+
+
+# The radio keeps only what a player needs there and then: these happenings have rows it no longer says.
+func _silent(bubble: Bubble, cause: String) -> void:
+	t.check("the radio says nothing for %s" % cause, not bubble.visible, bubble.text)
 
 
 func _heard(bubble: Bubble, who: String, cause: String) -> void:

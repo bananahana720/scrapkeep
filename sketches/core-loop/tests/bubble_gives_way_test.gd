@@ -23,6 +23,9 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 #   H7     cruise speed leaves a held hello behind, as it leaves one that is up
 #   H8-H9  the Warden's engagement and a shot end a held hello
 #   H10-11 a hello waits behind any card that takes the screen, and comes back when it has gone
+#   H12    a warning goes up over a held hello, and the hello is over
+#   P1-P4  while a crew shows the ball its plates no line begins, a danger call excepted; the one
+#          that was due begins when the plates are past, and one already up is not taken down
 #   B1     a boss's name card introduces them: no written line beside it, and the line after it
 #   B2     an intro waits behind a hello that is waiting its own turn
 
@@ -33,6 +36,11 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const SETTLE_FRAMES := 12
 const DT := 0.1
 const BEAT := "spillway_clear"
+
+class Plates extends Node:
+	var up := false
+	func showing() -> bool:
+		return up
 
 var _game
 var _bubble
@@ -101,6 +109,7 @@ func _physics_process(_delta: float) -> bool:
 			ClearScreen.now(_game)
 			_wardens_line()
 			_hellos()
+			_plates()
 			_boss_line()
 			print("bubble_gives_way_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 			quit(_t.verdict())
@@ -232,7 +241,46 @@ func _hellos() -> void:
 	busy.done("title")
 	_bubble._process(DT)
 	_t.check("H11 and comes back when the title has gone", line != "" and _bubble.visible and _bubble.text == line, "bubble '%s'" % _bubble.text)
-	_bubble.dismiss_exchange()
+	busy.claim("title", busy.Rank.STAGE)
+	_bubble._process(DT)
+	busy.done("title")
+	_bubble.say_line("moss", "Hull is low.", true)
+	var warned: bool = _bubble.visible and _bubble.text != line
+	# A hello that still waited its turn would take the screen back on the next step.
+	_bubble._process(DT)
+	var kept: bool = _bubble.visible and _bubble.text.ends_with("Hull is low.")
+	_t.check("H12 a warning goes up over a held hello, and the hello is over", warned and kept,
+		"warned %s, bubble '%s'" % [warned, _bubble.text if _bubble.visible else ""])
+	_bubble.hush()
+	_bubble.hide()
+
+
+func _plates() -> void:
+	var crew := Plates.new()
+	_game.add_child(crew)
+	var was = _game.ctx.neighbours
+	_game.ctx.neighbours = crew
+	_bubble.stand_down()
+	_game.ctx.screen_busy.drop_all()
+	ClearScreen.now(_game)
+	var clear: bool = _bubble.open_for_line(false)
+	crew.up = true
+	_t.check("P1 no line may begin while the plates are up, a danger call excepted", clear and not _bubble.open_for_line(false)
+		and _bubble.open_for_line(true), "clear before %s, plain %s, danger %s" % [clear, _bubble.open_for_line(false), _bubble.open_for_line(true)])
+	_hello()
+	_bubble._process(DT)
+	_t.check("P2 a hello that is due waits", not _bubble.visible, "bubble '%s'" % _bubble.text)
+	crew.up = false
+	_bubble._process(DT)
+	_t.check("P3 and begins when the plates are past", _bubble.visible and _bubble.text != "", "bubble '%s'" % _bubble.text)
+	var line: String = _bubble.text
+	crew.up = true
+	_bubble._process(DT)
+	_t.check("P4 a line already up is not taken down", _bubble.visible and _bubble.text == line, "bubble '%s'" % _bubble.text)
+	_bubble.stand_down()
+	_game.ctx.screen_busy.drop_all()
+	_game.ctx.neighbours = was
+	crew.queue_free()
 
 
 func _boss_line() -> void:
@@ -246,6 +294,8 @@ func _boss_line() -> void:
 	_t.check("B1b the card gone, the boss's line is written", _showing(line), "bubble '%s'" % _bubble.text)
 	_press("cl_interact")
 	# A written line, with a hello waiting for the card.
+	# The arena's fight is over by now: a Warden's line waits for that.
+	_game.ctx.screen_busy.fight_over()
 	var written := _intro("1-2", "warden")
 	_beat.play(BEAT)
 	_hello()

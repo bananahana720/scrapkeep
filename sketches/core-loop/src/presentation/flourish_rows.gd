@@ -19,7 +19,8 @@ const KINDS := ["card", "stamp", "caption", "sfx_word", "speed_lines", "inset"]
 const CAGE_LINE := [{"kind": "caption", "way": "rammed", "at": 0.0, "for": 2.0, "slot": "left_low", "text": "Opened from outside."}]
 
 const ROWS := {
-	"cold_open": {"priority": 1,
+	# The first time a player meets it, the row runs without its ticket, so Moss is heard first.
+	"cold_open": {"priority": 1, "no_ticket_first_time": true,
 		"full": [
 			{"kind": "caption", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 4.0,
 				"card": ["PUMP CREW", "CLOCKED IN"],
@@ -43,13 +44,6 @@ const ROWS := {
 		],
 		"short": [
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Floor floods? Ride the wall"]},
-		]},
-	"bowl_handoff": {"priority": 1,
-		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SLAG BOWL", "colour": "ARC"},
-		],
-		"short": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SLAG BOWL", "colour": "ARC"},
 		]},
 	"spillway_clear": {"priority": 0,
 		"full": [
@@ -144,13 +138,6 @@ const ROWS := {
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": CAGE_LINE, "short": CAGE_LINE},
-	"waking_handoff": {"priority": 1, "on": "handoff", "world_id": 2,
-		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SINKHOLE", "colour": "ARC"},
-		],
-		"short": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SINKHOLE", "colour": "ARC"},
-		]},
 	"dig_clear": {"priority": 0, "on": "world_clear", "world_id": 2,
 		"full": [
 			{"kind": "stamp", "at": 0.0, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
@@ -217,13 +204,6 @@ const ROWS := {
 		]},
 	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
 		"full": CAGE_LINE, "short": CAGE_LINE},
-	"crown_handoff": {"priority": 0, "on": "handoff", "world_id": 3,
-		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: THE CROWN", "colour": "ARC"},
-		],
-		"short": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: THE CROWN", "colour": "ARC"},
-		]},
 	# The spire leans and the road rises first. Nothing is written over them.
 	"highdraft_clear": {"priority": 0, "on": "stage_clear", "world_id": 3, "after": 4.0,
 		"full": [
