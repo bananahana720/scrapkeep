@@ -137,8 +137,8 @@ const ROUNDS := {
 		"round": {"at": Vector2.ZERO, "radius_m": 215.0, "middle_deg": 0.0, "turns": 9, "speed": 28.0, "slows_m": 50.0, "least": 0.6},
 		"stretch_deg": [-25.0, 25.0],
 		# "stand_m" beside the road's edge nobody of the crew stands either. The sign on the side the great ball comes from
-		# shows "warn_s" before it is on the road, the other one "then_s" before.
-		"roads": [{"deg": 0.0, "half_m": 9.0, "stand_m": 6.0, "warn_s": 2.8, "then_s": BEAT_S * 2.0}],
+		# swings up "warn_s" before its front edge is at the road's near edge, the other one "then_s" before.
+		"roads": [{"deg": 0.0, "half_m": 9.0, "stand_m": 6.0, "warn_s": BEAT_S * 5.0, "then_s": BEAT_S * 4.0}],
 		"calm_m": CALM_M,
 		# What a machine gets that it rolls over: a light one breaks. Who holds out flies aside, a machine of weight 1 at "throws",
 		# a heavier one slower.

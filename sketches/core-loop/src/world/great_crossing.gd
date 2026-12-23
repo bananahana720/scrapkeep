@@ -15,6 +15,8 @@ var at := Vector3.ZERO
 var way := Vector3.BACK
 # From the first moment the great ball touches the road's middle to the last: it is this long ahead of its middle.
 var _half_s := 0.0
+# From its front edge at the near edge of the road to its middle on the road's middle, on the way there and on the way back.
+var _edge_s := [0.0, 0.0]
 
 
 func setup(from: GreatPath, road: Dictionary, at_metre: float, middle: Vector3) -> void:
@@ -24,6 +26,10 @@ func setup(from: GreatPath, road: Dictionary, at_metre: float, middle: Vector3) 
 	at = path.along(metre).at
 	way = Vector3(at.x - middle.x, 0.0, at.z - middle.z).normalized()
 	_half_s = (GreatBody.RADIUS + Tuning.RADIUS) / maxf(path.where(path.wait_at(metre, 0.0)).speed, 1.0)
+	var off: float = road.half_m + GreatBody.RADIUS
+	var marks := [metre, path.lap_m() - metre]
+	for i in 2:
+		_edge_s[i] = path.wait_on_lap(marks[i], path.wait_on_lap(marks[i] - off, 0.0))
 
 
 # Seconds until it is on the road, 0 while it is.
@@ -43,4 +49,9 @@ func side(clock: float) -> int:
 
 # Whether the sign on that side of the road (1 right, -1 left) shows: first the one it comes from, then the other.
 func shows(sign_side: int, clock: float) -> bool:
-	return free_for(clock) < (row.warn_s if sign_side == side(clock) else row.then_s)
+	return passing(clock) or edge_in(clock) < (row.warn_s if sign_side == side(clock) else row.then_s)
+
+
+# Seconds until its front edge is at the near edge of the road. Below nought it is over the road's edge, not yet at its middle.
+func edge_in(clock: float) -> float:
+	return minf(path.wait_on_lap(metre, clock) - _edge_s[0], path.wait_on_lap(path.lap_m() - metre, clock) - _edge_s[1])

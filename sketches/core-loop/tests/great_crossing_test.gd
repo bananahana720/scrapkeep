@@ -1,6 +1,6 @@
 extends SceneTree
 
-# PLANT --plant-short-sign -> [the sign shows 0.9 s and more before every pass]
+# PLANT --plant-short-sign -> [both signs are up 2.5 s and more before the great ball is at the road, 0 degrees]
 # PLANT --plant-roads-forgotten -> [nobody of the crew stands beside the groove on the road, 60 Hz]
 # PLANT --plant-half-turn -> [it comes to rest on its flat side at both ends]
 
@@ -11,12 +11,16 @@ const GreatCrossing := preload("res://src/world/great_crossing.gd")
 const GrooveRound := preload("res://src/world/groove_round.gd")
 const GrooveWalk := preload("res://src/world/groove_walk.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
+const GreatView := preload("res://src/presentation/great_view.gd")
 
 # The great ball to and fro in a round groove (world/groove_round.gd) over a road (world/great_crossing.gd): it rests on its flat
 # side at both ends, the signs show early enough and on the side it comes from, the road is free most of the time, and the
 # crew of the groove waits at the road's edge or hurries over it, but is never on it when they step aside for the great ball.
 
-const WARNED_S := 0.9
+# Both signs all the way up, before the front edge of the great ball is at the near edge of the road.
+const WARNED_S := 2.5
+# A road in the middle of its way, where it is fastest, and one near each end, where it slows down.
+const ROADS_DEG := [0.0, -52.0, 52.0]
 # Whoever sees the sign from here still has a choice.
 const SEEN_FROM_M := 60.0
 const WATCHED_S := 80.0
@@ -53,15 +57,48 @@ func _check(t, row: Dictionary) -> void:
 			t.check("it is where it says, on both ways", false, "%.1f m" % there.distance_to(path.along(gone).at))
 	for road: Dictionary in row.roads:
 		_check_road(t, row, path, road)
+		for deg: float in ROADS_DEG:
+			_check_signs(t, row, path, road.merged({"deg": deg}, true))
 
 
 func _crossing(row: Dictionary, path: GreatPath, road: Dictionary) -> GreatCrossing:
 	var out := GreatCrossing.new()
 	var mine := road.duplicate()
 	if T.plant_active("--plant-short-sign"):
-		mine.warn_s = 0.4
+		mine.then_s = CrewDefs.BEAT_S * 2.0
 	out.setup(path, mine, GrooveRound.metre(row.round, road.deg), Vector3(row.round.at.x, 0.0, row.round.at.y))
 	return out
+
+
+# By its place alone, not by what the crossing says of itself.
+func _check_signs(t, row: Dictionary, path: GreatPath, road: Dictionary) -> void:
+	var crossing := _crossing(row, path, road)
+	var right: Vector3 = crossing.way.cross(Vector3.UP)
+	var dt := 1.0 / 120.0
+	var up := {-1: INF, 1: INF}
+	var least := INF
+	var speeds := Vector2(INF, 0.0)
+	var arrived := 0
+	var gone_on := 0
+	var was := 0.0
+	for i in int(path.lap_s() * 2.0 / dt):
+		var clock := i * dt
+		var there := path.where(clock)
+		var off: float = absf((there.at - crossing.at).dot(right)) - GreatBall.RADIUS - road.half_m
+		for side: int in up:
+			if not crossing.shows(side, clock):
+				up[side] = INF
+				gone_on += int(off < 0.0 and was >= 0.0)
+			elif up[side] == INF:
+				up[side] = clock + GreatView.SIGN_SWINGS_S
+		if off < 0.0 and was >= 0.0 and i > int(5.0 / dt):
+			arrived += 1
+			speeds = Vector2(minf(speeds.x, there.speed), maxf(speeds.y, there.speed))
+			for side: int in up:
+				least = minf(least, clock - up[side])
+		was = off
+	t.check("both signs are up %.1f s and more before the great ball is at the road, %.0f degrees" % [WARNED_S, road.deg], arrived >= 3 and least >= WARNED_S and gone_on == 0,
+		"%.2f s, %d times, at %.0f to %.0f m/s" % [least, arrived, speeds.x, speeds.y])
 
 
 func _check_road(t, row: Dictionary, path: GreatPath, road: Dictionary) -> void:
@@ -71,7 +108,6 @@ func _check_road(t, row: Dictionary, path: GreatPath, road: Dictionary) -> void:
 	t.check("the crossing lies on the road", there.distance_to(Vector2(sin(bearing), cos(bearing)) * row.round.radius_m) < 0.5, str(there))
 	var dt := 1.0 / 120.0
 	var shown := {-1: -1.0, 1: -1.0}
-	var least := INF
 	var wrong := 0
 	var passes := 0
 	var busy := 0.0
@@ -100,12 +136,10 @@ func _check_road(t, row: Dictionary, path: GreatPath, road: Dictionary) -> void:
 			var came := 1 if (from - crossing.at).dot(crossing.way.cross(Vector3.UP)) > 0.0 else -1
 			if shown[came] < 0.0 or shown[came] > shown[-came]:
 				wrong += 1
-			least = minf(least, clock - shown[came])
 			least_free = minf(least_free, free)
 			free = 0.0
 		was = now
 	t.check("it comes by", passes >= 3, "%d times in %.0f s" % [passes, path.lap_s() * 2.0])
-	t.check("the sign shows %.1f s and more before every pass" % WARNED_S, least >= WARNED_S, "%.2f s" % least)
 	t.eq("first the sign on the side it comes from, and only the great ball is ever on the road", wrong, 0)
 	t.check("the road is free nearly always", busy / (path.lap_s() * 2.0) < 0.05 and least_free > 0.0, "taken %.1f %% of the time" % (100.0 * busy / (path.lap_s() * 2.0)))
 	for rate: int in [60, 90, 120]:
