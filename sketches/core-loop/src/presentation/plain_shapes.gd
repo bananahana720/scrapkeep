@@ -29,10 +29,14 @@ static func box(x: float, y: float, z: float) -> BoxMesh:
 	return mesh
 
 
+static func coat(colour: Color) -> Material:
+	return PropMeshes.weathered_material(colour, 0.45, 0.3, 0.0, "", false)
+
+
 static func piece(mesh: Mesh, colour: Color, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
-	view.material_override = PropMeshes.weathered_material(colour, 0.45, 0.3, 0.0, "", false)
+	view.material_override = coat(colour)
 	view.position = at
 	view.rotation = turn
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
