@@ -45,9 +45,14 @@ const HOME_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db"
 const W1_DRUMS := {"pack": "boss_brindle", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "late_ms": 8.0, "swell": [-14.0, 0.0, 0.0, 4.0]}
 const W1_TUNE := {"pack": "roam_spillway", "clip": "calm", "stem": "other", "volume_db": 6.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
 const W2_DRUMS := {"pack": "boss_waking", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "late_ms": -8.0, "swell": [-14.0, 0.0, 0.0, 4.0]}
-const W2_TUNE := {"pack": "roam_dig", "clip": "calm", "stem": "other", "volume_db": 8.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
+const W2_TUNE := {"pack": "roam_dig", "clip": "calm", "stem": "other", "volume_db": 5.0, "lowpass_hz": null, "start_bar": 8.0, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
 const W3_DRUMS := {"pack": "boss_mind", "clip": "build", "stem": "drums", "volume_db": -2.0, "lowpass_hz": null, "swell": [-14.0, 0.0, 0.0, 4.0]}
 const W3_TUNE := {"pack": "roam_highdraft", "clip": "calm", "stem": "other", "volume_db": 6.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
+# After the fall the same tune lies low under the relief, a little under the level the park is rolled at:
+# four even bars of it, without a rest in them.
+const W1_BED := {"pack": "roam_spillway", "clip": "travel", "stem": "other", "volume_db": -12.0, "lowpass_hz": null, "start_bar": 4.0, "swell": [-6.0, 0.0, 0.0, 0.5], "open_hz": 900.0, "open_bars": 2.0}
+const W2_BED := {"pack": "roam_dig", "clip": "travel", "stem": "other", "volume_db": -12.0, "lowpass_hz": null, "start_bar": 0.0, "swell": [-6.0, 0.0, 0.0, 0.5], "open_hz": 900.0, "open_bars": 2.0}
+const W3_BED := {"pack": "roam_highdraft", "clip": "travel", "stem": "other", "volume_db": -14.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [-6.0, 0.0, 0.0, 0.5], "open_hz": 900.0, "open_bars": 2.0}
 const DROP_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 6.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
 # The flume's own drop is written without a bass, so the bass of its bars before the drop plays on through it.
 const FLUME_BASS := {"pack": "cable_reach", "clip": "open", "stem": "bass", "volume_db": 4.0, "lowpass_hz": null}
@@ -56,19 +61,19 @@ const W1 := {
 	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": SILENT_DB, "other": 1.0}},
 	"swells": {"build": WAKE, "home": HOME},
 	"ring": RING,
-	"guests": {"telegraph": [W1_DRUMS], "open": [W1_TUNE, HIT], "break": [W1_TUNE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, FLUME_BASS]},
+	"guests": {"telegraph": [W1_DRUMS], "open": [W1_TUNE, HIT], "break": [W1_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, FLUME_BASS]},
 }
 const W2 := {
 	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": 4.0, "other": 1.0}},
 	"swells": {"build": WAKE, "home": HOME},
 	"ring": RING,
-	"guests": {"telegraph": [W2_DRUMS], "open": [W2_TUNE, HIT], "break": [W2_TUNE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
+	"guests": {"telegraph": [W2_DRUMS], "open": [W2_TUNE, HIT], "break": [W2_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
 }
 const W3 := {
 	"own": {"pivot": FAR_TUNE, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": 0.0, "other": 2.0}},
 	"swells": {"pivot": DARK, "build": WAKE_TUNE, "home": HOME},
 	"ring": RING,
-	"guests": {"telegraph": [W3_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_TUNE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
+	"guests": {"telegraph": [W3_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
 }
 const ROWS := {
 	"cable_reach": W1,
@@ -83,7 +88,7 @@ const ROWS := {
 		"guests": {
 			"telegraph": [W1_DRUMS],
 			"open": [W1_TUNE, HIT],
-			"break": [W1_TUNE, HIT],
+			"break": [W1_BED, HIT],
 			"home": [HOME_HIT],
 			"drop": [
 				DROP_HIT,

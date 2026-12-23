@@ -2,6 +2,7 @@ extends SceneTree
 
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const WardenMusic := preload("res://src/presentation/warden_music.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 
@@ -11,16 +12,19 @@ const AceStub := preload("res://tests/support/ace_stub.gd")
 const HARD := {"volume_db": 0.0, "lowpass_hz": null}
 
 var t := T.new("warden_music_test")
+var _real := true
 
 
 func _initialize() -> void:
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()
+		_real = false
 	_dam()
 	_every_park()
 	_bass_in_the_drop()
 	_back_in_fight()
 	_fall()
+	_bed_after_the_fall()
 	_guests()
 	_breath()
 	WardenMusic.reset_for_tests()
@@ -138,7 +142,40 @@ func _fall() -> void:
 			band.commit_parameters(band.clock, now, true, false, "warden_broken")
 			band.warden_broken()
 			_to(band, 2.0)
-			t.check("%s keeps its tune through the Warden's fall, armour %.1f" % [park, armour], band.section == "break" and open > 1.0 and _loud(band, "other", true) > 1.0, "%s open %.2f fall %.2f" % [band.section, open, _loud(band, "other", true)])
+			t.check("%s keeps its tune through the Warden's fall, armour %.1f" % [park, armour], band.section == "break" and open > 1.0 and _loud(band, "other", true) > 0.1, "%s open %.2f fall %.2f" % [band.section, open, _loud(band, "other", true)])
+
+
+# The rendered bed from the fall's second bar on: under the level the park is rolled at, never a hole,
+# and no lower with a card open.
+func _bed_after_the_fall() -> void:
+	if not _real:
+		t.skip("the bed after a fall", "the band's files are not here, and the stand-in tones have no level of their own")
+		return
+	for park: String in WardenMusic.ROWS:
+		var band := Ace.new("res://assets/music_ace/%s/manifest.json" % park)
+		var bar := int(band.clips["build"]["bar"])
+		band.parameter_enabled = true
+		band.parameters = {"threat": 0.0, "speed": 1.0, "chain": 0.0, "approach": 0.0, "armour": 1.0}
+		band.start_level(0)
+		band.render(bar * 4)
+		var roll := _heard(band, bar * 4) + MixRows.state_db("roam", "Music")
+		var beds := []
+		var lowest := 0.0
+		for card in [false, true]:
+			band = Ace.new("res://assets/music_ace/%s/manifest.json" % park)
+			band.start_level(0, true)
+			band.render(bar * 6)
+			band.warden_broken()
+			while band.section != "break" and band.clock < bar * 9:
+				band.render(bar / 16)
+			band.render(bar)
+			band.pause_gain = 0.45 if card else 1.0
+			var halves := range(5).map(func(_i): return _heard(band, bar / 2))
+			beds.append(halves.reduce(func(a, b): return a + b) / halves.size())
+			lowest = minf(lowest, halves.min() - beds[-1])
+			t.check(park + " still lies in the breath", band.section == "break")
+		t.check(park + " has a soft bed after the fall", beds[0] <= roll - 3.0 and beds[0] >= roll - 14.0 and lowest >= -6.0 and absf(beds[1] - beds[0]) < 0.5,
+			"rolling %.1f bed %.1f with a card %.1f, lowest half bar %.1f under the bed" % [roll, beds[0], beds[1], lowest])
 
 
 # Six parks, one shape: a quiet start, a fight with room above it, a breath with the park's tune
