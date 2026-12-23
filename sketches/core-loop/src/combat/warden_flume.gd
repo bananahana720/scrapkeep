@@ -110,7 +110,6 @@ func step(w, dt: float) -> void:
 	if not ctx.flow.engaged() or w.hp <= 0.0:
 		return
 	if clock == 0.0:
-		ctx.flow.beacon.retire_ring()
 		pressure.approach(ctx.player.shown_position(), ctx.player.planar_velocity())
 		ctx.events.line_state_changed.connect(_line_state.bind(w))
 		if _trace:

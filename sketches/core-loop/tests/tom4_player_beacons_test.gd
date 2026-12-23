@@ -107,6 +107,8 @@ func _check_beacon_craft() -> void:
 		and ring != null and ring.mesh is ArrayMesh,
 		"spire=%s core=%s cage=%s collar=%s ring=%s" % [spire != null, core != null, cage != null, collar != null, ring != null])
 
+	_t.check("the ring is drawn for nobody while no ball is near", not ring.visible)
+
 	var prev_rm := MotionPrefs.reduced_motion
 	MotionPrefs.reduced_motion = false
 	var yaw0 := collar.rotation.y

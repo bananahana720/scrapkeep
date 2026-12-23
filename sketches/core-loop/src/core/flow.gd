@@ -1297,7 +1297,8 @@ func _place_beacon() -> void:
 		if park_map != null and is_instance_of(map, park_map) and map.ok:
 			radius = map.reach_m
 			stops = map.goal_stops
-	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius, ctx.terrain if ctx.stages == ParkDefs else null)
+	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius, ctx.terrain if ctx.stages == ParkDefs else null,
+		bool(def.get("readiness_ring", true)))
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false
@@ -1772,6 +1773,7 @@ func _engage() -> void:
 	if _engaged:
 		return
 	_engaged = true
+	beacon.retire_ring()
 	_arrival = _met("the Warden", warden_plating()) if is_instance_valid(warden) else {}
 	_sighted = true
 	if ctx.run.run_tier_open():
