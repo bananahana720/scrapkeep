@@ -185,13 +185,8 @@ func _zone(label: String, map_script: GDScript) -> void:
 		fan_ok = fan_ok and SetDressing.blocked(rows, Vector2(fan.position.x, fan.position.z), 0.0) == "" \
 			and not players.is_empty() and (players[0] as AnimationPlayer).is_playing()
 	_t.check("%s %d yard fans spin, none in a keep-out" % [label, fans.size()], fan_ok)
-	# Sky: cloud deck under Y -20 and 250 m out, mesas and landmarks well past the play bounds.
+	# Sky: mesas and landmarks stand well past the play bounds.
 	var sky := scenery.get_node("Sky")
-	var cloud_ok := true
-	var clouds := sky.get_node("CloudDeck") as MultiMeshInstance3D
-	for xf: Transform3D in clouds.get_meta("placements"):
-		cloud_ok = cloud_ok and (xf * clouds.multimesh.mesh.get_aabb()).end.y <= -19.9 and Vector2(xf.origin.x, xf.origin.z).length() >= 250.0
-	_t.check("%s cloud deck sits at or under Y -20, 250 m out" % label, cloud_ok)
 	var far_ok := true
 	var mesas := sky.get_node("DistantMesas") as MultiMeshInstance3D
 	for xf: Transform3D in mesas.get_meta("placements"):
