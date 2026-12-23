@@ -20,6 +20,7 @@ const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotFightLog := preload("res://tools/bot_fight_log.gd")
 const BotThrowerLog := preload("res://tools/bot_thrower_log.gd")
 const BotLoops := preload("res://tools/bot_loops.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "hold_fire", "tap_fire", "traversal", "orbit", "terrain"]
@@ -4319,6 +4320,11 @@ func _to_gate(delta: float) -> void:
 	var rel: Vector3 = game.player.ball_position() - at
 	var along := rel.dot(facing)
 	var side := (rel - facing * along).length()
+	if _gate_shut() and RewardGates.in_mouth(rel, facing):
+		# The ball stood in this gate when it rose: out of its mouth to the front, then in again.
+		_goal += " out"
+		_act(at - facing * (RewardGates.WIDTH + 3.0), null, delta)
+		return
 	var target := at - facing * 9.0
 	if side < 2.5 and along < 1.0:
 		target = at + facing * 10.0
@@ -4434,6 +4440,14 @@ func _drive_through_ring(fab: Dictionary, ball: Vector3, delta: float) -> void:
 	if _climbing(ball, at):
 		target = _fight_way_up(ball, target, delta)
 	_act(target, null, delta)
+
+
+# The picked gate stands shut: it rose less than RewardGates.READY_S ago, or with the ball in its mouth.
+func _gate_shut() -> bool:
+	var gates = game.ctx.build.gates if game.ctx.build != null else null
+	if gates == null or not is_instance_valid(gates) or not gates.is_open():
+		return false
+	return not gates.armed(mini(_gate_pick, _offers.size() - 1))
 
 
 func _switch_gate() -> void:

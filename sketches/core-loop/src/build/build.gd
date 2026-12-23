@@ -231,6 +231,7 @@ func setup(ctx_ref) -> void:
 	gates.active_row = _active_row
 	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.signs_wait())
 	gates.chosen.connect(_on_gate_chosen)
+	gates.unbarred.connect(_on_gate_unbarred)
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)
@@ -1757,7 +1758,7 @@ func _on_flow_changed(state: String) -> void:
 	if active != "":
 		picks.append(active)
 	var offers: Array = gates.open(picks, ctx.player.ball_position(), _heading(), ctx.run.parts)
-	# Arm the crossings immediately, even for a very fast last hit.
+	# Shown at once unless the exit ride still hides them; each gate takes only once it has been seen.
 	gates.visible = ctx.flow.presenting_gates()
 	if gates.visible:
 		_hang_dear_piece(offers, stage)
@@ -1793,6 +1794,10 @@ func _offer_rng(source: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.rng.seed, ctx.flow.run_key(), ctx.flow.stage(), source])
 	return rng
+
+
+func _on_gate_unbarred(_index: int, at: Vector3) -> void:
+	ctx.events.world_fact.emit("gate_unbarred", at)
 
 
 func _on_gate_chosen(part_id: String) -> void:
@@ -2075,8 +2080,7 @@ func _physics_process(delta: float) -> void:
 			_hang_dear_piece(gates.offers, ctx.flow.stage())
 			ctx.events.reward_offered.emit(gates.offers)
 		gates.beside = racks.dear_on_sale() if gates.visible else {}
-		if gates.step(ball, _heading()):
-			ctx.events.reward_offered.emit(gates.offers)
+		gates.step(ball)
 	_step_elements(ball, delta)
 	_step_synergies(ball, delta)
 	field.step(delta)

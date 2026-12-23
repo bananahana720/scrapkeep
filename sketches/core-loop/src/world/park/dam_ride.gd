@@ -158,8 +158,10 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	if _idle >= pickup:
 		_collecting = true
 	# The submerged apron starts on the yard side of the arches. Even a missed arch,
-	# a side entry or a dive under the bend is in the same current.
-	var wet: bool = profile != "channel" and pos.z >= APRON and absf(pos.x) <= width * 0.5 + player.tuning.RADIUS
+	# a side entry or a dive under the bend is in the same current, but a ball that has
+	# not chosen is carried only up to the arches: past them it rolls back for another go.
+	var wet: bool = profile != "channel" and pos.z >= APRON and absf(pos.x) <= width * 0.5 + player.tuning.RADIUS \
+		and (chosen or offers.is_empty() or pos.z < _arch_line(offers))
 	if not chosen and not wet and not _entered:
 		if _collecting and not offers.is_empty():
 			var gate: Dictionary = offers[offers.size() >> 1]
@@ -212,6 +214,13 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		force.x = -signf(pos.x) * clampf(signf(pos.x) * v.x * 12.0 + 6.0, 0.0, 120.0)
 	player.add_external_accel(force)
 	return false
+
+
+func _arch_line(offers: Array) -> float:
+	var line := -INF
+	for offer in offers:
+		line = maxf(line, (offer.at - foot).z)
+	return line
 
 
 func _trace(event: String, velocity: Vector3) -> void:
