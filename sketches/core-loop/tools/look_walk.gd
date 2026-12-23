@@ -193,6 +193,7 @@ func _serve(terrain) -> void:
 
 
 # reload <res path>...            read shaders and includes from disk again
+# dress <script path>...          read these scripts again and build the park's pipes anew
 # global <name> <value>           set a global shader value, written as in GDScript without spaces
 # image <name> <absolute path>    set a global shader texture from a picture on disk
 # at <x> <z> [heading]            a new stop
@@ -210,6 +211,7 @@ func _serve(terrain) -> void:
 # event <id> <above> [above]...   starts a natural event of this park, waits until its water stands, and draws it the same way
 # ground <x> <z> <x> <z> <step>  the height of the ground along this line, in metres
 # river <seconds>                 opens the park's exit river this long ago, for the views that follow
+# break <id> <speed x y z> <view ...>   breaks a door or a kicker as a ball at that speed would, eight stills of it
 # what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
 # hide <node name>...             takes these nodes out of the picture until "show"
 # lens                            where the lens is, how deep in the solid, what cuts the rock, which sky
@@ -232,6 +234,20 @@ func _obey(order: PackedStringArray, terrain) -> String:
 					return "failed: reload %s" % path
 			await _frames(3)
 			return "reloaded %d" % (order.size() - 1)
+		"dress":
+			for path in order.slice(1):
+				var script: GDScript = load(path)
+				script.source_code = FileAccess.get_file_as_string(path)
+				if script.reload(true) != OK:
+					return "failed: dress %s" % path
+				if script.has_method("reset"):
+					script.reset()
+			var began := Time.get_ticks_msec()
+			game.world.rebuild_pipe_works()
+			game.world.rebuild_destructibles()
+			began = Time.get_ticks_msec() - began
+			await _frames(3)
+			return "dressed in %d ms" % began
 		"global":
 			RenderingServer.global_shader_parameter_set(order[1], str_to_var(order[2]))
 			return "set %s" % order[1]
@@ -279,6 +295,8 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return await _climb(order.slice(1), terrain)
 		"burst":
 			return await _burst(Vector2(order[1].to_float(), order[2].to_float()), terrain)
+		"break":
+			return await _break(order[1], order.slice(2), terrain)
 		"run":
 			# Compiled from the file as it is now: load() would hand back the first copy it read.
 			var script := GDScript.new()
@@ -355,6 +373,52 @@ func _cost(names: PackedStringArray) -> String:
 
 
 func _view(row: PackedStringArray, terrain) -> String:
+	var free := _free_camera(row, terrain)
+	await _frames(SETTLE)
+	var id := "view%02d" % views
+	rays[id] = [free.global_transform, free.fov]
+	var names := PackedStringArray()
+	var frames := int(row[6]) if row.size() > 6 else 1
+	for i in frames:
+		names.append(await _still() + ".jpg")
+	_put_away(free)
+	return " ".join(names)
+
+
+func _break(id: String, row: PackedStringArray, terrain) -> String:
+	var speed := Vector3(row[0].to_float(), row[1].to_float(), row[2].to_float())
+	var free := _free_camera(row.slice(3), terrain)
+	await _frames(SETTLE)
+	var made := [await _still()]
+	var pieces = game.ctx.destructibles
+	if pieces.has_piece(id):
+		var middle: Vector3 = pieces.bounds_of(id).get_center()
+		pieces.on_ball(middle - speed.normalized() * 2.6, speed, 5)
+	else:
+		for works in root.get_tree().get_nodes_in_group("pipe_works"):
+			works.kicker_broke.emit(id, speed)
+			works.get_node(id).get_child(1).visible = false
+	for shot in 7:
+		await _frames([2, 4, 6, 8, 12, 20, 90][shot])
+		made.append(await _still())
+	_put_away(free)
+	return "%s to %s, %s" % [made[0], made[-1], pieces.state_of(id)]
+
+
+func _put_away(free: Camera3D) -> void:
+	game.camera.cam.current = true
+	free.queue_free()
+
+
+func _still() -> String:
+	await RenderingServer.frame_post_draw
+	var id := "view%02d" % views
+	views += 1
+	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+	return id
+
+
+func _free_camera(row: PackedStringArray, terrain) -> Camera3D:
 	var number := Array(row).map(func(text): return float(text))
 	var lens: Camera3D = game.camera.cam
 	var free := Camera3D.new()
@@ -368,22 +432,7 @@ func _view(row: PackedStringArray, terrain) -> String:
 	free.position = Vector3(number[0], terrain.height(number[0], number[2]) + number[1], number[2])
 	free.rotation_degrees = Vector3(number[4], number[3] + 180.0, 0.0)
 	free.current = true
-	await _frames(SETTLE)
-	await RenderingServer.frame_post_draw
-	var id := "view%02d" % views
-	views += 1
-	rays[id] = [free.global_transform, free.fov]
-	var names := PackedStringArray()
-	var frames := int(number[6]) if number.size() > 6 else 1
-	for i in frames:
-		if i > 0:
-			await RenderingServer.frame_post_draw
-		var file := "%s.jpg" % id if frames == 1 else "%s-%d.jpg" % [id, i]
-		root.get_texture().get_image().save_jpg(out.path_join(file), 0.96)
-		names.append(file)
-	lens.current = true
-	free.queue_free()
-	return " ".join(names)
+	return free
 
 
 # Rolls along the foot of a wall with the lens pressed into it, one picture for every 60th of a second.
@@ -470,7 +519,7 @@ func _dip(row: PackedStringArray) -> String:
 	model.trough_front = model.front
 	var at := row[1].to_float()
 	var along: Vector3 = _flat(course.trough.line.tangent(at)).rotated(Vector3.UP, deg_to_rad(row[3].to_float()) if row.size() > 3 else 0.0)
-	return await _still(course.trough.line.at(at) + Vector3.UP * (model.depth_at(at) + row[2].to_float()), along)
+	return await _still_from(course.trough.line.at(at) + Vector3.UP * (model.depth_at(at) + row[2].to_float()), along)
 
 
 func _event(row: PackedStringArray) -> String:
@@ -489,13 +538,13 @@ func _event(row: PackedStringArray) -> String:
 		var from: Vector3 = water.geometry.at - along * maxf(half.x, half.y) * 0.5
 		for above in row.slice(1):
 			from.y = water.surface.height(Vector2(from.x, from.z)) + water.depth_m + above.to_float()
-			names.append(await _still(from, along))
+			names.append(await _still_from(from, along))
 		return ", ".join(names)
 	return "failed: %s never brought water" % row[0]
 
 
 # A still from a lens at this point, looking level this way.
-func _still(at: Vector3, looks: Vector3) -> String:
+func _still_from(at: Vector3, looks: Vector3) -> String:
 	var lens: Camera3D = game.camera.cam
 	var free := Camera3D.new()
 	free.environment = lens.environment
