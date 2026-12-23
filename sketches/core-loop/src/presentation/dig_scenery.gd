@@ -1670,25 +1670,11 @@ const BASALT_COLUMN_BOUNDS := {
 
 
 static func malpais_basalt_specs() -> Array:
-	# 16 packed columnar basalt wall/corner/end sections arranged in 6 cohesive lava-flow stands
-	# (drop_west, bend_mouth, west_outer, lower_bend_west, lower_bend_east, tube_exit).
+	# 12 packed columnar basalt wall/corner/end sections arranged in 4 cohesive lava-flow stands
+	# (west_outer, lower_bend_west, lower_bend_east, tube_exit).
 	# Every stand leans one way with the cooling flow, faces its stepped front (+Z local) toward the road,
 	# and clears every driving line, corkscrew hill, mouth, great-room landing, curved catch wall, lift, zip, and crosscut.
 	return [
-		# Stand A (2): skylight drop west cliff face, facing east toward spawn channel, leaning SE
-		{"stand": "drop_west", "kind": "wall_b", "at": Vector2(-249.0, -552.0), "yaw": 1.20, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(4.6, 2.2), 1.4, "fallen_b"], [Vector2(4.8, -5.0), 0.3, "fallen_a"]]},
-		{"stand": "drop_west", "kind": "wall_a", "at": Vector2(-239.0, -526.0), "yaw": 1.26, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(4.4, -1.2), 2.6, "fallen_c"]]},
-		# Stand C (2): lamp road north bend toward mouth (strictly x < -45, z < -385), facing south
-		{"stand": "bend_mouth", "kind": "wall_b", "at": Vector2(-118.0, -392.0), "yaw": -0.06, "scale": 1.0,
-			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(-3.2, 4.6), 1.7, "fallen_b"], [Vector2(4.0, 4.4), 0.2, "fallen_c"]]},
-		{"stand": "bend_mouth", "kind": "wall_c", "at": Vector2(-86.0, -394.0), "yaw": -0.14, "scale": 1.0,
-			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(0.4, 4.3), 2.4, "fallen_c"]]},
 		# Stand D (3): west outer rock flank (clear of great room landing x -45..62, z -96..75 & west_gallery)
 		{"stand": "west_outer", "kind": "wall_b", "at": Vector2(-118.0, -22.0), "yaw": 1.48, "scale": 1.0,
 			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
