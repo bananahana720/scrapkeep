@@ -460,7 +460,8 @@ func build_tools() -> void:
 	_fill_puffs()
 	_slab = _put_waking_glb("waking_falling_slab", self, Vector3.ZERO, true)
 	for i in 18:
-		var chip := _box(self, Vector3(0.24, 0.27, 1.3), Vector3.ZERO, _paint if i % 3 == 0 else _iron)
+		var chip := _box(self, Vector3(0.24, 0.27, 1.3), Vector3.ZERO, _planks if i % 3 == 0 else _iron)
+		ClearViewProps.mark(chip)
 		chip.hide()
 		_chips.append(chip)
 	_ramp = StaticBody3D.new()
