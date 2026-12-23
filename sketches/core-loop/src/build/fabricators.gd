@@ -171,8 +171,9 @@ func lay_out(terrain, stage: int, class_id: String, rng: RandomNumberGenerator, 
 		_add(at, facing, held, "", KIND_LINE, stage)
 
 
-# `risen`: it came up during play, so its shutter stays shut until the ball has once been DEAR_READY_M away.
-func add_dear_ring(at: Vector3, facing: Vector3, relic_id: String, stage := -1, risen := false) -> Dictionary:
+# `rose_by`: where the ball was when the ring came up during play. Closer than DEAR_READY_M, its shutter
+# stays shut until the ball has once been that far away.
+func add_dear_ring(at: Vector3, facing: Vector3, relic_id: String, stage := -1, rose_by := Vector3.INF) -> Dictionary:
 	if relic_id == "":
 		return {}
 	var st := _stage if stage < 0 else stage
@@ -180,7 +181,7 @@ func add_dear_ring(at: Vector3, facing: Vector3, relic_id: String, stage := -1, 
 		return {}
 	var norm := facing.normalized() if facing.length_squared() > 0.001 else Vector3.FORWARD
 	var fab := _add(at, norm, [], Relics.part_of(relic_id), KIND_DEAR, st)
-	if risen:
+	if rose_by.distance_to(at) < RingRows.DEAR_READY_M:
 		fab["unseen"] = true
 		fab["shutter_target"] = 1.0
 		fab["shutter_pos"] = 1.0

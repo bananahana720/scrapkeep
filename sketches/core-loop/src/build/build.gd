@@ -2108,7 +2108,8 @@ func _open_dear_ring(offers: Array, stage: int) -> void:
 	var rng := _offer_rng("dear_ring")
 	var relic_id := String(pool[rng.randi_range(0, pool.size() - 1)])
 	var facing: Vector3 = offers[0]["facing"]
-	fabricators.add_dear_ring(_dear_ring_spot(offers, ctx.player.ball_position(), ctx.player.planar_velocity()), facing, relic_id, stage, true)
+	var ball: Vector3 = ctx.player.ball_position()
+	fabricators.add_dear_ring(_dear_ring_spot(offers, ball, ctx.player.planar_velocity()), facing, relic_id, stage, ball)
 
 
 # Beside the outermost free gate on the flatter side. A side the ball is about to roll into, a drop or a prop gives

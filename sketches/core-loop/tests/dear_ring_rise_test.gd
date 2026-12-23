@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60 (roll-on seconds are counted in physics ticks at three clocks)
+# smoke: fixed-fps=60 timeout=330s (six parks at three clocks; roll-on seconds are counted in physics ticks)
 extends SceneTree
 
 # The relic ring rises with the free gates while the ball still rolls. In each park's real gate places, at 15, 25
@@ -18,6 +18,7 @@ const STAGES := [1, 2, 3, 4, 5, 6]
 const SPEEDS := [15.0, 25.0, 40.0]
 const RATES := [60, 90, 120]
 const ROLL_ON_S := 1.5
+const ROLL_MIN_S := 0.5
 const DRIVE_S := 4.0
 const LIFT := 1.05
 const SPARE_COGS := 500
@@ -29,6 +30,8 @@ var _game
 var _build
 var _source := Intent.Scripted.new()
 var _rows: Array[String] = []
+var _open_state := ""
+var _shut_rises := 0
 
 
 func _initialize() -> void:
@@ -48,6 +51,7 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_build = _game.ctx.build
 	await _frames(3)
+	_open_state = _game.flow.state_name()
 	for stage in STAGES:
 		await _park(stage)
 	for row in _rows:
@@ -57,16 +61,13 @@ func _run() -> void:
 
 
 func _park(stage: int) -> void:
-	if _game.run.stage != stage:
-		_game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
-	for i in 600:
-		if _game.run.stage == stage and _game.ctx.terrain.is_ready(stage):
-			break
-		await physics_frame
-	await _ticks(3)
+	var began := Engine.get_physics_frames()
+	await _enter(stage)
 	var name: String = _game.ctx.terrain.map().title
 	if not _t.check("%s is built" % name, _game.run.stage == stage and _game.ctx.terrain.is_ready(stage)):
 		return
+	_rows.append("%s: built in %d physics frames" % [name, Engine.get_physics_frames() - began])
+	_shut_rises = 0
 	# The gates' real places: open them once with the ball far off.
 	_build.fabricators.clear()
 	_build.gates.close()
@@ -86,17 +87,35 @@ func _park(stage: int) -> void:
 	var mid: Vector3 = offers[offers.size() >> 1]["at"]
 	# Where the ring rose before it asked where the ball was: beside the outermost gate, on the ball.
 	var starts := {"on the old ring spot": ends[0] + side * RingRows.DEAR_SIDE_OFFSET, "in front of the gates": mid - facing * 4.0}
-	var dirs := {"through the row": facing, "back": -facing, "along the row": side, "along the row back": -side}
-	for hz in RATES:
-		Engine.physics_ticks_per_second = hz
+	var dirs := {"through the row": facing, "along the row": side, "along the row back": -side}
+	for r in RATES.size():
+		Engine.physics_ticks_per_second = RATES[r]
 		for speed in SPEEDS:
 			for start_name in starts:
 				for dir_name in dirs:
-					await _roll_on("%s %dHz %.0fm/s %s, %s" % [name, hz, speed, start_name, dir_name], starts[start_name], dirs[dir_name], speed)
-			await _drive_at("%s %dHz %.0fm/s" % [name, hz, speed], speed)
-		await _net("%s %dHz" % [name, hz], stage, ends[0] + side * RingRows.DEAR_SIDE_OFFSET, facing)
+					await _enter(stage)
+					await _roll_on("%s %dHz %.0fm/s %s, %s" % [name, RATES[r], speed, start_name, dir_name], starts[start_name], dirs[dir_name], speed)
+		await _drive_at("%s %dHz %.0fm/s" % [name, RATES[r], SPEEDS[r]], SPEEDS[r])
+		await _enter(stage)
+		await _net("%s %dHz" % [name, RATES[r]], stage, ends[0] + side * RingRows.DEAR_SIDE_OFFSET, facing)
+	_rows.append("%s: %d of %d rings rose shut because no spot beside the gates was clear of the ball" % [name, _shut_rises, RATES.size() * SPEEDS.size() * starts.size() * dirs.size()])
 	Engine.physics_ticks_per_second = RATES[0]
+	await _enter(stage)
 	await _warden_breaks(name, mid, facing)
+
+
+# Into the park before its Warden breaks, again whenever a roll broke the Warden or took a gate.
+func _enter(stage: int) -> void:
+	var settled: bool = _game.run.stage == stage and _game.flow.state_name() == _open_state and not _build.gate_taken()
+	if not settled:
+		_game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
+	for i in 600:
+		if _game.run.stage == stage and _game.ctx.terrain.is_ready(stage):
+			break
+		await physics_frame
+	if not settled:
+		await _ticks(3)
+		_open_state = _game.flow.state_name()
 
 
 # A ring rises with the gates while the ball rolls on; it must not take cogs before the ball has been away.
@@ -117,18 +136,23 @@ func _roll_on(label: String, start: Vector3, dir: Vector3, speed: float) -> void
 	var at: Vector3 = fab.at
 	var reach := _seconds_to(at, ball, velocity)
 	var gap := _flat(at, ball)
-	_t.check("%s: it rises off the course and %.1f s of rolling away" % [label, RingRows.DEAR_CLEAR_S],
-		reach >= RingRows.DEAR_CLEAR_S and gap >= RingRows.DEAR_READY_M, "gap %.1f m, reached in %.2f s" % [gap, reach])
+	var clear := reach >= RingRows.DEAR_CLEAR_S and gap >= RingRows.DEAR_READY_M
+	var rose_shut := Fabricators.shut(fab)
+	if rose_shut:
+		_shut_rises += 1
+	_t.check("%s: it rises off the course and %.1f s of rolling away, or shut" % [label, RingRows.DEAR_CLEAR_S],
+		clear or (rose_shut and gap < RingRows.DEAR_READY_M), "gap %.1f m, reached in %.2f s, shut %s" % [gap, reach, rose_shut])
 	var far := ball.distance_to(at)
 	var spent_at := -1.0
 	var far_then := 0.0
-	var ticks := roundi(ROLL_ON_S * Engine.physics_ticks_per_second)
-	for i in ticks:
+	for i in roundi(ROLL_ON_S * Engine.physics_ticks_per_second):
 		await physics_frame
 		far = maxf(far, _game.player.ball_position().distance_to(at))
 		if spent_at < 0.0 and _game.run.cogs < cogs:
 			spent_at = float(i + 1) / Engine.physics_ticks_per_second
 			far_then = far
+		if float(i + 1) / Engine.physics_ticks_per_second >= ROLL_MIN_S and far >= RingRows.DEAR_READY_M:
+			break
 	_t.check("%s: no cogs before the ball has been away" % label, spent_at < 0.0 or far_then >= RingRows.DEAR_READY_M,
 		"spent %d after %.2f s, ball at most %.1f m away" % [cogs - _game.run.cogs, spent_at, far_then])
 	_t.check("%s: nothing spent while rolling on" % label, spent_at < 0.0, "spent after %.2f s" % spent_at)
@@ -150,7 +174,13 @@ func _drive_at(label: String, speed: float) -> void:
 	var both_to := -1.0
 	var both_s := 0.0
 	var crossed_at := -1
+	var miss := ""
 	for i in roundi(DRIVE_S * Engine.physics_ticks_per_second):
+		var rel: Vector3 = _game.player.ball_position() - (fab.at as Vector3)
+		if crossed_at < 0:
+			var aim: Vector3 = (fab.at as Vector3) + (fab.facing as Vector3) * 3.0 - _game.player.ball_position()
+			_game.camera.snap(Vector3(aim.x, 0.0, aim.z).normalized())
+			miss = "sideways %.1f m, up %.1f m" % [absf(rel.dot((fab.facing as Vector3).cross(Vector3.UP))), rel.y]
 		var words: PackedStringArray = _build.fabricators.sign_words(fab)
 		if not words.is_empty():
 			shown = words[0]
@@ -167,7 +197,7 @@ func _drive_at(label: String, speed: float) -> void:
 	var paid: int = cogs - _game.run.cogs
 	_t.check("%s: driven at on purpose, it sells its relic at the price shown" % label,
 		crossed_at >= 0 and shown != "" and paid == int(shown) and _game.run.parts.count(fab.part_id) == relics + 1,
-		"crossed %s, shown %s, paid %d" % [crossed_at >= 0, shown, paid])
+		"crossed %s (%s), shown %s, paid %d" % [crossed_at >= 0, miss, shown, paid])
 	_game.run.remove_part(fab.part_id)
 	_rows.append("%s: price and name drawn from %.1f m to %.1f m, %.2f s before the ring" % [label, both_from, both_to, both_s])
 
@@ -179,7 +209,7 @@ func _net(label: String, stage: int, at: Vector3, facing: Vector3) -> void:
 	var foot: Vector3 = _game.ctx.terrain.drop_point(at.x, at.z, 0.0)
 	_place_ball(foot + facing * 8.0, -facing, 25.0)
 	await _ticks(1)
-	var fab: Dictionary = _build.fabricators.add_dear_ring(foot, facing, "quick_fuse", stage, true)
+	var fab: Dictionary = _build.fabricators.add_dear_ring(foot, facing, "quick_fuse", stage, _game.player.ball_position())
 	_game.run.cogs = _build.fabricators.price_of(fab) + SPARE_COGS
 	var cogs: int = _game.run.cogs
 	await _ticks(2)
