@@ -8,10 +8,37 @@ const SFX_CEILING_DB := -2.0
 const MASTER_COMP := {"threshold_db": -8.0, "ratio": 1.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0}
 const MASTER_CEILING_DB := -1.5
 
+# How the effects and the music share a fight; tuning `fight_mix` picks the row, "old" is the mix before it.
+#   event_duck    a sound of priority 2 or more pulls the whole music to this level for so many seconds
+#   danger_bass   a warning pulls the synth band's bass to this level (the recorded tracks have no such bus)
+#   world_duck    lightning or a crack of the crust lands: level, seconds
+#   fender_duck   a fender drum is struck: level, seconds
+#   moments       the only events whose fanfare pulls the music down; without the key, all of them do
+#   kick          the player's own hard hit makes a hole in the music below `hz`: how deep, how long it holds, how
+#                 long the way back is, the least time from one to the next, and from what strength of a slam
+#                 (0 to 1) and force of a blow on a machine it counts as hard
+#   rest          the lane of every effect that is no warning and nothing the ball strikes: its level where the tune
+#                 lies, and how much of that it gets back below and above; a warning presses it down (`warn_comp`)
+const FIGHT_MIXES := {
+	"old": {
+		"master_comp": {"threshold_db": -14.0, "ratio": 2.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0},
+		"event_duck": [0.55, 0.35], "danger_bass": 0.3, "world_duck": [0.48, 0.55], "fender_duck": [0.45, 0.15]},
+	"room": {
+		"master_comp": MASTER_COMP,
+		"moments": ["run_started", "world_entered", "stage_entered", "stage_cleared", "run_ended", "beacon_unsealed",
+			"reward_offered", "milestone_won", "event_announced", "event_started", "heft_class_changed",
+			"synergy_discovered", "ultimate_peak", "ultimate_landed", "special_drop",
+			"boss_arena_entered", "boss_phase_changed", "boss_defeated"],
+		"kick": {"hz": 300.0, "db": -6.0, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.2, "slam_from": 0.5, "force_from": 24.0},
+		"rest": {"db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
+			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}}},
+}
+
 # Lanes of the effects mix, each a bus into "SFX" at 0 dB with nothing on it, so a mix can treat
 # them apart. A warning (audio.gd says which sound is one) is in "warn", a sound listed here or
 # beginning with a prefix here in "hits" (what the ball strikes, lands on and breaks), and every
-# other effect goes straight to "SFX".
+# other effect in REST_BUS, which the fight's mix (FIGHT_MIXES) thins out.
+const REST_BUS := "SfxRest"
 const LANES := {
 	"warn": {"bus": "SfxWarn"},
 	"hits": {"bus": "SfxHits", "prefixes": ["destructible_"], "sounds": [
@@ -35,7 +62,7 @@ static func lane_of(sound: String, warning: bool) -> String:
 
 # The bus a lane's player sends to, "SFX" where the audio director has made none.
 static func lane_bus(lane: String) -> String:
-	var bus: String = LANES.get(lane, {}).get("bus", "SFX")
+	var bus: String = LANES.get(lane, {}).get("bus", REST_BUS)
 	return bus if AudioServer.get_bus_index(bus) >= 0 else "SFX"
 
 

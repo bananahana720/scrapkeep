@@ -47,6 +47,7 @@ func _physics_process(_delta: float) -> bool:
 	_glide_and_focus()
 	_loud_stays_loud()
 	_make_room()
+	_fight_mix()
 	_whoosh_room()
 	return false
 
@@ -204,6 +205,64 @@ func _make_room() -> void:
 	_check("the hold runs on the wall clock, not the audio clock slow motion scales", audio._room_offset("reactor_erupt") != 0.0)
 	audio._room_until_ms = 0
 	_check("the room ends after its hold", audio._room_offset("reactor_erupt") == 0.0)
+
+
+# Rule: in the fight's mix only the player's own hard hit, and the few events that mark a moment, move the music.
+# The hit opens a hole in its lows alone, for less than a fifth of a second. The row "old" is the mix before it.
+func _fight_mix() -> void:
+	var audio = _game.presentation.audio
+	var engine = audio.engine
+	var kick: Dictionary = MixRows.FIGHT_MIXES["room"]["kick"]
+	var none := func(): return engine.duck_targets() == [1.0, 1.0] and audio.music_dsp.snapshot()["kick_db"] == 0.0
+	var fresh := func(mix: String):
+		_game.ctx.tuning.set_option("fight_mix", mix)
+		audio.tend_fight_mix()
+		audio.reset_room_for_tests()
+		engine.free_duck()
+		engine.free_bass()
+		audio.music_dsp.step_kick(10.0)
+	fresh.call("room")
+	_check("the ship's mix is the new one", _game.ctx.tuning.base("fight_mix") == 1.0)
+	for sound: Array in [["boss_attack_telegraphed", "boss_telegraph"], ["near_miss", "near_whoosh"], ["player_hit", "hurt"], ["enemy_struck", "clank"]]:
+		fresh.call("room")
+		var started: bool = audio.play(sound[0], 0.0, 1.0, "SFX", sound[1], 3)
+		_check("%s starts and leaves the music alone" % sound[1], started and none.call(), str(engine.duck_targets()))
+	fresh.call("room")
+	audio.on_beat("threat_rose")
+	_check("a fanfare that marks no moment leaves the music alone", none.call())
+	audio.on_beat("boss_phase_changed")
+	_check("a boss's new phase pulls it down", engine.duck_targets()[0] < 1.0)
+	fresh.call("room")
+	_game.ctx.events.slammed.emit(Vector3.ZERO, float(kick["slam_from"]) - 0.05, 1.0)
+	_check("a soft slam leaves the music alone", none.call())
+	fresh.call("room")
+	_game.ctx.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+	var open := func() -> float: return audio.music_dsp.snapshot()["kick_db"]
+	_check("a hard slam opens the lows at once", absf(open.call() - float(kick["db"])) < 0.01 and engine.duck_targets()[0] == 1.0, str(open.call()))
+	_check("a second blow in the same flurry does not hold them open", not audio.music_dsp.kick(kick))
+	audio.music_dsp.step_kick(float(kick["hold_s"]) + float(kick["back_s"]) * 0.5)
+	_check("they come back", absf(open.call() - float(kick["db"]) * 0.5) < 0.01, str(open.call()))
+	audio.music_dsp.step_kick(float(kick["back_s"]) * 0.5 + 0.001)
+	_check("and are whole after %.2f s" % (float(kick["hold_s"]) + float(kick["back_s"])), absf(open.call()) < 0.01 and float(kick["hold_s"]) + float(kick["back_s"]) <= 0.2, str(open.call()))
+	_check("the hole lies under the tune", float(kick["hz"]) <= 300.0)
+	var rest := AudioServer.get_bus_index(MixRows.REST_BUS)
+	var master := AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) as AudioEffectCompressor
+	var on := func(): return range(AudioServer.get_bus_effect_count(rest)).all(func(i): return AudioServer.is_bus_effect_enabled(rest, i))
+	var pressed := AudioServer.get_bus_effect(rest, 2) as AudioEffectCompressor
+	_check("small effects step out of the tune, and further for a warning", on.call() and AudioServer.get_bus_send(rest) == &"SFX"
+		and AudioServer.get_bus_volume_db(rest) <= -6.0 and pressed.sidechain == &"SfxWarn")
+	_check("what is no warning and no blow plays there", MixRows.lane_bus(MixRows.lane_of("scrap_tick", false)) == MixRows.REST_BUS
+		and MixRows.lane_bus(MixRows.lane_of("core_slam", false)) == "SfxHits" and MixRows.lane_bus(MixRows.lane_of("hurt", true)) == "SfxWarn")
+	fresh.call("old")
+	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
+	_check("the old row ducks for every such sound", engine.duck_targets()[0] < 1.0 and is_equal_approx(engine.duck_targets()[1], 0.3))
+	audio.music_dsp.step_kick(10.0)
+	_game.ctx.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+	_check("the old row opens no hole", open.call() == 0.0)
+	_check("the old row lets small effects through and presses the whole", not range(3).any(func(i): return AudioServer.is_bus_effect_enabled(rest, i))
+		and AudioServer.get_bus_volume_db(rest) == 0.0 and master.threshold == -14.0 and master.ratio == 2.5)
+	fresh.call("room")
+	_check("and the new one is back", on.call() and is_equal_approx(master.ratio, MixRows.MASTER_COMP["ratio"]))
 
 
 const AceBounce := preload("res://tools/ace_bounce.gd")
