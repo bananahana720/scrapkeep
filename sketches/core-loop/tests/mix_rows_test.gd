@@ -303,6 +303,7 @@ func _fight_mix() -> void:
 		and MixRows.lane_bus(MixRows.lane_of("core_slam", false)) == "SfxHits" and MixRows.lane_bus(MixRows.lane_of("hurt", true)) == "SfxWarn")
 	_check("the hook's bite and its rope are the player's own", MixRows.lane_of("line_bite", false) == "hits" and MixRows.lane_of("line_hum", false) == "hits")
 	_causes(audio, fresh)
+	_beside_a_recorder(audio, fresh)
 	fresh.call("old")
 	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
 	_check("the old row ducks for every such sound", engine.duck_targets()[0] < 1.0 and is_equal_approx(engine.duck_targets()[1], 0.3))
@@ -313,6 +314,45 @@ func _fight_mix() -> void:
 		and AudioServer.get_bus_volume_db(rest) == 0.0 and master.threshold == -14.0 and master.ratio == 2.5)
 	fresh.call("room")
 	_check("and the new one is back", on.call() and is_equal_approx(master.ratio, MixRows.MASTER_COMP["ratio"]))
+
+
+# A recorder's tap at the head of a bus moves the bus's own effects one place on; the mix still finds them.
+func _beside_a_recorder(audio, fresh: Callable) -> void:
+	var buses := ["Master", "SfxWarn", "SfxShots", MixRows.REST_BUS]
+	var look := func() -> Array:
+		var out := []
+		for name: String in buses:
+			var bus := AudioServer.get_bus_index(name)
+			for i in AudioServer.get_bus_effect_count(bus):
+				var effect := AudioServer.get_bus_effect(bus, i)
+				if not AudioServer.is_bus_effect_enabled(bus, i):
+					if effect is AudioEffectCapture:
+						out.append([name, "the recorder is switched off"])
+				elif effect is AudioEffectFilter:
+					out.append([name, effect.cutoff_hz, effect.gain])
+				elif effect is AudioEffectCompressor:
+					out.append([name, effect.threshold, effect.ratio, effect.sidechain])
+		return out
+	var play := func() -> Array:
+		var out := []
+		for mix in ["old", "room"]:
+			fresh.call(mix)
+			for state in ["roam", "miniboss"]:
+				audio.tend_fight_room(state, 10.0)
+				out.append(look.call())
+		audio.tend_fight_room("roam", 10.0)
+		return out
+	var plain: Array = play.call()
+	for name: String in buses:
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(name), AudioEffectCapture.new(), 0)
+	var taped: Array = play.call()
+	for name: String in buses:
+		AudioServer.remove_bus_effect(AudioServer.get_bus_index(name), 0)
+	var apart := []
+	for i in plain.size():
+		if taped[i] != plain[i]:
+			apart.append("%s: %s against %s" % [["old, roaming", "old, fighting", "room, roaming", "room, fighting"][i], taped[i], plain[i]])
+	_check("a recorder at the head of the buses changes nothing in the mix", apart.is_empty() and plain[2] != plain[3], "\n".join(apart))
 
 
 # The same sound, struck by the ball and by a shot, takes two lanes; what breaks or dies stays with the ball's hits.

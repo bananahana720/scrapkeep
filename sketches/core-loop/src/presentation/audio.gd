@@ -1031,12 +1031,13 @@ func tend_fight_mix() -> void:
 		return
 	_fight_mix_set = name
 	var row := fight_mix()
-	_set_compressor(AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) as AudioEffectCompressor, row["master_comp"])
+	_set_compressor(_effect_of("Master", "AudioEffectCompressor"), row["master_comp"])
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
 	for i in AudioServer.get_bus_effect_count(bus):
-		AudioServer.set_bus_effect_enabled(bus, i, row.has("rest"))
+		if not AudioServer.get_bus_effect(bus, i) is AudioEffectCapture:
+			AudioServer.set_bus_effect_enabled(bus, i, row.has("rest"))
 	if row.has("rest"):
-		var pressed := AudioServer.get_bus_effect(bus, 2) as AudioEffectCompressor
+		var pressed: AudioEffectCompressor = _effect_of(MixRows.REST_BUS, "AudioEffectCompressor")
 		_set_compressor(pressed, row["rest"]["warn_comp"])
 		pressed.sidechain = MixRows.LANES["warn"]["bus"]
 	_open_fight_room()
@@ -1062,7 +1063,7 @@ func tend_fight_room(state: String, delta: float) -> void:
 func _open_fight_room() -> void:
 	for lane in LOWS_GIVEN_UP:
 		var row: Dictionary = fight_mix().get(lane, {"hz": 300.0, "db": 0.0})
-		var lows := AudioServer.get_bus_effect(AudioServer.get_bus_index(MixRows.LANES[lane]["bus"]), 0) as AudioEffectFilter
+		var lows: AudioEffectFilter = _effect_of(MixRows.LANES[lane]["bus"], "AudioEffectLowShelfFilter")
 		lows.cutoff_hz = float(row["hz"])
 		lows.gain = MusicDsp.shelf_gain(float(row["db"]) * _fight_room)
 	var rest: Dictionary = fight_mix().get("rest", {})
@@ -1070,12 +1071,22 @@ func _open_fight_room() -> void:
 	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _fight_room)
 	if rest.is_empty():
 		return
-	for i in 2:
-		var shelf := AudioServer.get_bus_effect(bus, i) as AudioEffectFilter
-		var side: Dictionary = rest[["low", "high"][i]]
+	for end: Array in [["low", "AudioEffectLowShelfFilter"], ["high", "AudioEffectHighShelfFilter"]]:
+		var shelf: AudioEffectFilter = _effect_of(MixRows.REST_BUS, end[1])
+		var side: Dictionary = rest[end[0]]
 		shelf.cutoff_hz = float(side["hz"])
 		shelf.gain = MusicDsp.shelf_gain(float(side["db"]) * _fight_room)
-	(AudioServer.get_bus_effect(bus, 2) as AudioEffectCompressor).ratio = lerpf(1.0, float(rest["warn_comp"]["ratio"]), _fight_room)
+	(_effect_of(MixRows.REST_BUS, "AudioEffectCompressor") as AudioEffectCompressor).ratio = lerpf(1.0, float(rest["warn_comp"]["ratio"]), _fight_room)
+
+
+# A bus's own effect by its class, not its place: a recorder puts its tap in front.
+static func _effect_of(bus_name: String, effect_class: String) -> AudioEffect:
+	var bus := AudioServer.get_bus_index(bus_name)
+	for i in AudioServer.get_bus_effect_count(bus):
+		var effect := AudioServer.get_bus_effect(bus, i)
+		if effect.get_class() == effect_class:
+			return effect
+	return null
 
 
 static func _bus_has_limiter(bus_idx: int) -> bool:
