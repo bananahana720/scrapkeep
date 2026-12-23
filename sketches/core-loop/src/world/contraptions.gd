@@ -313,6 +313,16 @@ const PLATE_SPEED := 56.0
 const LIFT_SIDES := 32
 const LIFT_PLATE_FLOOR := -0.5
 const LIFT_REST_SINK := 0.45
+# A lift stays down until a ball has rested on its plate: rest_s on it, slower than slow_mps over the ground. A ball
+# that rolls across never raises it. A row with "waits" is thrown by a ride instead, and a "clocked" row rises by itself.
+const WEIGHED_LIFT := {"slow_mps": 4.0, "rest_s": 0.6}
+# The plate drawn this much lower under a ball; its collider stays put.
+const LIFT_GIVE := 0.04
+const LIFT_GIVE_MPS := 0.4
+# Where a ball's centre counts as on the plate, over the plate's top.
+const LIFT_ON_M := 1.6
+# A raised plate stays up while a ball is within this of its rim at any height: it throws its rider high over itself.
+const LIFT_BESIDE_M := 2.0
 const LIFT_CATCH_M := 3.0
 const LIFT_THROW_MPS := 18.0
 const LIFT_MIN_FLIGHT_S := 2.2
@@ -640,11 +650,17 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 # A lift eases out quadratically and returns linearly. Scale both
 # strokes to the shaft to keep the peak below 56 m/s.
 static func _lift_cycle(spec: Dictionary) -> SteamCycle:
-	var cycle := SteamCycle.new(SteamCycle.WAITING if spec.get("waits", false) else SteamCycle.PERIODIC, spec.charge, spec.offset)
+	var waits: bool = spec.get("waits", false)
+	var weighed := not _weighing(spec).is_empty()
+	var cycle := SteamCycle.new(SteamCycle.WAITING if waits or weighed else SteamCycle.PERIODIC, 0.0 if weighed else float(spec.charge), spec.offset)
 	var travel := float(spec.rise) / PLATE_SPEED
 	cycle.rise = maxf(spec.get("rise_seconds", 0.85), 2.0 * travel)
 	cycle.sink = maxf(cycle.sink, travel)
 	return cycle
+
+
+static func _weighing(spec: Dictionary) -> Dictionary:
+	return {} if spec.get("waits", false) or spec.get("clocked", false) else WEIGHED_LIFT
 
 
 func _reset_built_item(kind: String, d: Dictionary) -> void:
@@ -994,6 +1010,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			var keep := Vector3.ZERO if steering else (v - velocity) * KEEP_STATION
 			facts.append({"kind": "carry", "accel": a + keep})
 	for l in lifts:
+		if not l["weigh"].is_empty():
+			_step_weighed(l, delta, ball, velocity, riding, facts)
+			continue
 		var what: String = l["cycle"].step(delta)
 		_place_lift(l)
 		if what == "fired":
@@ -1742,6 +1761,31 @@ func barge_position(index: int) -> Vector3:
 	return barges[index]["body"].global_position
 
 
+func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3, riding: bool, facts: Array) -> void:
+	var cycle: SteamCycle = l["cycle"]
+	var weigh: Dictionary = l["weigh"]
+	var radius := float(l["spec"]["radius"])
+	var top: float = l["body"].global_position.y + LIFT_PROFILE[0].y
+	var out := Vector2(ball.x - l["home"].x, ball.z - l["home"].z).length()
+	var held := out <= radius + LIFT_BESIDE_M
+	if not (held and cycle.phase in [SteamCycle.HOLDING, SteamCycle.RETURNING]):
+		cycle.step(delta)
+	var on := not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
+	if on and not l["laden"]:
+		facts.append({"kind": "fact", "fact": "lift_weighed", "at": ball})
+	l["laden"] = on
+	var slow := Vector2(velocity.x, velocity.z).length() < float(weigh["slow_mps"])
+	l["rested"] = l["rested"] + delta if on and slow else 0.0
+	if l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 and cycle.trigger():
+		facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
+		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
+	_place_lift(l)
+	var plate: Node3D = l["plate"]
+	plate.position.y = move_toward(plate.position.y, -LIFT_GIVE if on else 0.0, LIFT_GIVE_MPS * delta)
+	var resting := cycle.phase in [SteamCycle.CHARGING, SteamCycle.READY]
+	_needle(l["needle"], l["rested"] / float(weigh["rest_s"]) if resting else cycle.gauge())
+
+
 func _build_lift(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var foot: Vector3 = ground.call(at.x, at.y, 0.0)
@@ -1775,7 +1819,10 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 	drum.shape = cyl
 	drum.position = Vector3.UP * (drum_top - drum_len * 0.5)
 	body.add_child(drum)
-	var skinned := _recipe_of(spec) == "lift_platform" and not _skin_views(spec, "lift_platform", body,
+	var plate_view := Node3D.new()
+	plate_view.name = "PlateView"
+	body.add_child(plate_view)
+	var skinned := _recipe_of(spec) == "lift_platform" and not _skin_views(spec, "lift_platform", plate_view,
 		Transform3D(Basis.from_scale(Vector3(skin_scale, 1.0, skin_scale)), Vector3.ZERO)).is_empty()
 	if not skinned:
 		var plate := MeshInstance3D.new()
@@ -1784,12 +1831,13 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 		_lathe(st, outline)
 		plate.mesh = st.commit()
 		plate.material_override = Palette.striped(Palette.COPPER, Palette.CHARCOAL)
-		body.add_child(plate)
+		plate_view.add_child(plate)
 	body.add_child(_drum_view(drum_r, drum_top, drum_len))
 	add_child(body)
 	var home := foot + Vector3.DOWN * LIFT_REST_SINK
 	var needle := _dial(foot + Vector3(float(spec["radius"]) + 1.6, 0.0, 0.0), spec)
-	return {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null}
+	return {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null,
+		"plate": plate_view, "layer": body.collision_layer, "weigh": _weighing(spec).duplicate(), "rested": 0.0, "laden": false}
 
 
 func _drum_view(r: float, top: float, length: float) -> Node3D:
@@ -1852,12 +1900,18 @@ static func _lathe(st: SurfaceTool, outline: Array, shade_bottom := INF, shade_t
 func _rest_lift(l: Dictionary) -> void:
 	l["cycle"] = _lift_cycle(l["spec"])
 	l["aim"] = {}
+	l["rested"] = 0.0
+	l["laden"] = false
+	l["plate"].position = Vector3.ZERO
 	_place_lift(l)
 
 
 func _place_lift(l: Dictionary) -> void:
 	var ext: float = l["cycle"].extension() if l["cycle"] != null else 0.0
 	var body: AnimatableBody3D = l["body"]
+	# A weighed lift at rest is solid to nothing: a ball rolls on the ground it lies in, not on a lip over it.
+	if not l["weigh"].is_empty():
+		body.collision_layer = l["layer"] if ext > 0.0 else 0
 	body.transform = Transform3D(Basis.IDENTITY, (l["home"] as Vector3) + Vector3.UP * float(l["spec"]["rise"]) * ext)
 
 
