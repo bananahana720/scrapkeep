@@ -207,13 +207,14 @@ func _run() -> void:
 	_air(0.1)
 	_player.kit.aim = Augments.no_aim()
 	_player._press_harpoon()
-	var cooldown: float = _chain().miss_left
-	var ready_while: bool = _player.verb_ready("harpoon")
-	var before: int = _ids().count("chain_miss")
+	_player.step_empty_throw(0.4)
 	_player._press_harpoon()
-	_check("8 dry fire mid-chain", not _chain().active() and _end_cause() == "dry_fire" and absf(cooldown - 0.6) < 0.001 and _ids().has("chain_miss") \
-			and not ready_while and _ids().count("chain_miss") == before and _fails.has("cooldown"),
-		"ended %s cause %s, cooldown %.2f, harpoon refused while it runs (%s), a second press adds no miss" % [not _chain().active(), _end_cause(), cooldown, not ready_while])
+	_player.step_empty_throw(0.4)
+	var flies: bool = _chain().active() and not _ids().has("chain_miss")
+	_player.step_empty_throw(0.2)
+	_check("8 empty throw mid-chain", flies and not _chain().active() and _end_cause() == "dry_fire" and _ids().count("chain_miss") == 1 \
+			and _fails == ["no_aim"],
+		"chain stands while the hook is out %s, then ended by %s, two presses are %d miss, fails %s" % [flies, _end_cause(), _ids().count("chain_miss"), _fails])
 
 	var m1 := _paid_ratio_for(1)
 	_check("9 payout combo 1", absf(m1 - 1.0) < 0.001, "combo 1 pays x%.3f" % m1)
@@ -243,9 +244,9 @@ func _run() -> void:
 	_bite(a)
 	_let_go()
 	var single: float = _player._landing_mult
-	_check("14 combo 1 is today's game", _chain().combo == 1 and _chain().miss_left == 0.0 and ready_before and _player.verb_ready("harpoon") \
-			and _player._harpoon_refusal() == "" and not _ids().has("chain_miss") and single == 1.0 and not _fails.has("cooldown"),
-		"combo %d, no cooldown, the harpoon still fires, refusal '%s'" % [_chain().combo, _player._harpoon_refusal()])
+	_check("14 combo 1 is today's game", _chain().combo == 1 and ready_before and _player.verb_ready("harpoon") \
+			and _player._harpoon_refusal() == "" and not _ids().has("chain_miss") and single == 1.0 and _fails.is_empty(),
+		"combo %d, the harpoon still fires, refusal '%s'" % [_chain().combo, _player._harpoon_refusal()])
 
 	print("hook_chain_test: %s, %d sequences" % ["PASS" if _failures == 0 else "FAIL (%d)" % _failures, _count - 1])
 	quit(0 if _failures == 0 else 1)

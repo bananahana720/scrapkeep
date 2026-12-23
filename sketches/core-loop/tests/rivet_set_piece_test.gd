@@ -179,10 +179,10 @@ func _shape_dispatch_fixture() -> void:
 		_t.check(label + " terrain-covered target missed", not touched.call(covered))
 		var selected = _kit.get("selected_shapes")
 		_t.check(label + " dispatch called the selector", selected is Array and not selected.is_empty())
-		var drawn: Array = (_player.indicator.shapes.values() + _kit.volume_indicator.shapes.values()).filter(func(s): return s.has("rivet_shape"))
+		var drawn: Array = (_player.indicator.shapes.values() + _kit.volume_indicator.shapes.values() + _kit.blade.shapes.values()).filter(func(s): return s.has("rivet_shape"))
 		_t.check(label + " visual consumes the selected record", selected is Array and not drawn.is_empty() and drawn.all(func(s): return selected.has(s)))
 		if id == "foundry_cutter" and entry == "peak":
-			var scar: Dictionary = _kit.volume_indicator.shapes.get("rivet_scar", {})
+			var scar: Dictionary = _kit.blade.shapes.get("rivet_scar", {})
 			_t.near("Full Cut drawn width equals the independent kit constant", float(scar.get("width", -1.0)), Weapons.FULL_CUT_WIDTH)
 			_t.near("Full Cut drawn angle equals the independent kit constant", float(scar.get("half_angle", -1.0)), deg_to_rad(Weapons.FULL_CUT_DEG * 0.5))
 			_t.check("Full Cut committed centre stops at the independent wall face", scar.has("centre_endpoint") and absf((scar["centre_endpoint"] as Vector3).x - _player.ball_position().x - (wall_x - 0.25)) < 0.001)
@@ -275,7 +275,7 @@ func _terrain_shadow_fixture() -> void:
 		_t.check("wall %s independently blocks the centre ray" % label, not _game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_player.ball_position(), covered.global_position, 1)).is_empty())
 		_t.check("wall %s covered target receives zero hits" % label, _hits(covered).is_empty(), str(_damage(covered)))
 		var vertices: Array = []
-		for cell in _kit.volume_indicator.shapes["rivet_scar"]["cells"]:
+		for cell in _kit.blade.shapes["rivet_scar"]["cells"]:
 			for face in cell["faces"]:
 				vertices.append_array(face)
 		var origin: Vector3 = _player.ball_position()
@@ -336,7 +336,7 @@ func _terrain_shadow_fixture() -> void:
 	_tech("foundry_cutter", 4)
 	_combat.ultimate._peak(_player.ball_position())
 	_t.eq("real stage Full Cut completes one selector commitment", _kit.selected_shapes.size(), 1)
-	_t.check("real stage Full Cut retains exposed drawn volume", not _kit.volume_indicator.shapes.get("rivet_scar", {}).is_empty())
+	_t.check("real stage Full Cut retains exposed drawn volume", not _kit.blade.shapes.get("rivet_scar", {}).is_empty())
 	await _fresh()
 
 
@@ -352,8 +352,9 @@ func _alpha_terrain_cost_fixture() -> void:
 	_tech("foundry_cutter", 4, reach_aim)
 	_combat.ultimate._peak(_player.ball_position())
 	_t.eq("captured alpha Reach peak commits through one selector", _kit.selected_shapes.size(), 1)
-	_t.check("captured alpha Reach peak draws the committed volume", _kit.volume_indicator.shapes.get("rivet_scar", {}) == _kit.selected_shapes[0])
+	_t.check("captured alpha Reach peak draws the committed volume", _kit.blade.shapes.get("rivet_scar", {}) == _kit.selected_shapes[0])
 	var indicator = _kit.volume_indicator
+	indicator.set_shape("rivet_ram", _kit.selected_shapes[0])
 	indicator._process(0.0)
 	var changes := [0]
 	var changed := func(): changes[0] += 1
@@ -649,7 +650,7 @@ func _late_landing_fixture(at: Vector3, dir: Vector3) -> void:
 	var shares := 1
 	if not _kit._shade_late(late):
 		_kit._late.append(late)
-	_kit.volume_indicator.clear("rivet_breach")
+	_kit.blade.release("rivet_breach")
 	var carved_at := -1
 	var hit_at := -1
 	var twice := true
@@ -667,7 +668,7 @@ func _late_landing_fixture(at: Vector3, dir: Vector3) -> void:
 		if _kit._late.is_empty():
 			hit_at = tick
 			break
-	var drawn: Dictionary = _kit.volume_indicator.shapes.get("rivet_breach", {})
+	var drawn: Dictionary = _kit.blade.shapes.get("rivet_breach", {})
 	_t.check("late landing: a heavy carve takes one share per tick and hits the tick after its last", twice and shares > _kit.LATE_TICKS and carved_at == now + shares - 1 and hit_at == carved_at + 1 and not drawn.is_empty(), "%d shares, carved at +%d, hit at +%d" % [shares, carved_at - now, hit_at - now])
 	# A carve done in two shares still waits for LATE_TICKS.
 	_kit.late_work = work / 2 + 1
@@ -828,7 +829,7 @@ func _cylinder_terrain_fixture() -> void:
 	_t.eq("cylinder front target is hit exactly once", [snappedf(front_health - float(front.hp), 0.01), _hits(front).size()], [Weapons.FULL_CUT_DAMAGE, 1])
 	_t.eq("cylinder fully covered target receives no hits", _hits(covered).size(), 0)
 	_t.eq("cylinder exposed hull is hit exactly once", [snappedf(exposed_health - float(exposed.hp), 0.01), _hits(exposed).size()], [Weapons.FULL_CUT_DAMAGE, 1])
-	_t.check("cylinder clipped drawing consumes the selected record", _kit.volume_indicator.shapes.get("rivet_scar", {}) == _kit.selected_shapes[0])
+	_t.check("cylinder clipped drawing consumes the selected record", _kit.blade.shapes.get("rivet_scar", {}) == _kit.selected_shapes[0])
 	wall.queue_free()
 	await _fresh()
 
@@ -928,7 +929,7 @@ func _run() -> void:
 	var hits: int = _kit.full_cut(ball, Vector3.RIGHT, 1.0)
 	_t.eq("Full Cut sweeps both sides of the aim", [_damage(left), _damage(right)], [[18.0], [18.0]])
 	_t.check("and nothing outside 90 degrees", _hits(wide).is_empty() and hits == 2, str(hits))
-	_t.check("the scar is drawn", _kit.volume_indicator.shapes.has("rivet_scar"))
+	_t.check("the scar is drawn", _kit.blade.shapes.has("rivet_scar"))
 
 	# The Breach Skid: the forward cone at 1.5 x the class radius and the 2.5 m ring.
 	await _fresh()

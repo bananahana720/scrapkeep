@@ -158,6 +158,28 @@ def join(obs, name):
     return ob
 
 
+def split(ob, attr, names):
+    """Takes the faces marked 1, 2, ... out of ob into meshes of their own, skinned to the same bones."""
+    out = []
+    for value, name in enumerate(["", *names]):
+        one = ob if value == 0 else ob.copy()
+        if value:
+            one.data = source.copy()
+            one.name = one.data.name = name
+            bpy.context.scene.collection.objects.link(one)
+        else:
+            source = ob.data.copy()
+        bm = bmesh.new()
+        bm.from_mesh(one.data)
+        mark = bm.faces.layers.int[attr]
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[mark] != value], context="FACES")
+        bm.to_mesh(one.data)
+        bm.free()
+        out.append(one)
+    bpy.data.meshes.remove(source)
+    return out
+
+
 def tag(ob, value, attr="part"):
     a = ob.data.attributes.get(attr) or ob.data.attributes.new(attr, "INT", "FACE")
     a.data.foreach_set("value", np.full(len(ob.data.polygons), value, np.int32))
@@ -239,6 +261,26 @@ class Rig:
             out[k] = out.get(k, 0) + w[:, j]
         return out
 
+    def add(self, bone, parent, at):
+        """A bone the old clips do not know: it rides on its parent until something moves it."""
+        clay.only(self.arm)
+        bpy.ops.object.mode_set(mode="EDIT")
+        b = self.arm.data.edit_bones.new(bone)
+        b.head, b.tail = tuple(at), (at[0], at[1] + 0.05, at[2])
+        b.parent = self.arm.data.edit_bones[parent]
+        bpy.ops.object.mode_set(mode="OBJECT")
+        self.at[bone] = np.array(at, F)
+
+    def enlarge(self, bone, size):
+        """Every clip holds this bone, and all that hangs from it, at another size."""
+        hold = self.arm.pose.bones[bone].constraints.new("LIMIT_SCALE")
+        for axis in "xyz":
+            setattr(hold, "use_min_" + axis, True)
+            setattr(hold, "use_max_" + axis, True)
+            setattr(hold, "min_" + axis, size)
+            setattr(hold, "max_" + axis, size)
+        hold.owner_space = "LOCAL"
+
     def finish(self, ob):
         ob.parent = self.arm
         ob.modifiers.new("Armature", "ARMATURE").object = self.arm
@@ -250,6 +292,7 @@ def face_shapes(ob, moves):
     ob.shape_key_add(name="Basis")
     for k in FACES:
         key = ob.shape_key_add(name=k)
+        key.value = 0.0
         q = p + (moves[k](p) if k in moves else 0.0)
         key.data.foreach_set("co", np.asarray(q, F).ravel())
 

@@ -19,6 +19,10 @@ const RIDE_TAIL := 1.0
 const FLIGHT_S := 0.35
 const FLIGHT_MPS := 8.0
 const HIT_S := 1.0
+# The crowd score also counts the stage's clock, running events and machines far off, and only lets
+# go below its release line: with no machine within NEAR_M of the ball for CLEAR_S it is no fight.
+const NEAR_M := 60.0
+const CLEAR_S := 5.0
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
 # so no frame is ever drawn with both.
@@ -28,6 +32,7 @@ var _sources: Array[Callable] = []
 var opening_line := Callable()
 var _starter := ""
 var _combat := false
+var _clear_for := 0.0
 var _fights := {}
 var _quiet_for := INF
 var _combat_quiet := INF
@@ -88,7 +93,19 @@ func fight_over() -> void:
 
 
 func fighting() -> bool:
-	return _combat or not _fights.is_empty() or WhyCallout.warden_fight_live(_flow)
+	return _combat and _clear_for < CLEAR_S or not _fights.is_empty() or WhyCallout.warden_fight_live(_flow)
+
+
+func _machine_near() -> bool:
+	var player = _ctx.get("player") if _ctx != null else null
+	if not is_instance_valid(player) or not is_inside_tree():
+		return true
+	var at: Vector3 = player.shown_position()
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if node is Node3D and not (node.has_method("is_dead") and node.is_dead()) \
+				and Vector2(node.global_position.x - at.x, node.global_position.z - at.z).length() <= NEAR_M:
+			return true
+	return false
 
 
 func combat_quiet() -> float:
@@ -305,6 +322,7 @@ func step(delta: float) -> void:
 	var thrown: bool = _flow != null and _flow.has_method("in_play") and _flow.in_play() and is_instance_valid(player) \
 		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
 	_flying = _flying + delta if thrown else 0.0
+	_clear_for = 0.0 if _machine_near() else _clear_for + delta
 	if held_back():
 		_hush()
 	var tree := get_tree() if is_inside_tree() else null

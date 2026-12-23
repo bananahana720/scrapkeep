@@ -10,7 +10,9 @@ import { BUDGET, HORDE_SCENES } from "./frametime-check.mjs";
 import { isMain, parseCliArgs, REPO_ROOT, writeJsonAtomic } from "./lib/cli.mjs";
 import { isolatedXdgStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
 import { gitMetadata } from "./lib/git.mjs";
+import { claimState, settleState } from "./lib/run-state.mjs";
 
+const viewFailure = (message, sample) => Object.assign(new Error(message), { view: true, sample });
 const local = path.join(REPO_ROOT, "artifacts/local/gpu-baseline-4080");
 const parks = ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"];
 const targets = [
@@ -29,7 +31,7 @@ const targets = [
 
 export function options(argv) {
   const { values: v } = parseCliArgs(argv, {
-    flags: ["dry-run"],
+    flags: ["dry-run", "keep-state"],
     values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load"],
   });
   const ids = v.only?.split(",") ?? targets.map((t) => t.id);
@@ -109,7 +111,8 @@ export function launch(dir) {
 }
 
 export function guardLoad(maxLoad, loadavg = os.loadavg()) {
-  if (!(loadavg[0] < maxLoad)) throw new Error("Load " + loadavg[0] + " reached limit " + maxLoad);
+  if (!(loadavg[0] < maxLoad))
+    throw viewFailure("Load " + loadavg[0] + " reached limit " + maxLoad);
   const nproc =
     process.platform === "linux"
       ? Number(execFileSync("nproc", { encoding: "utf8" }))
@@ -285,23 +288,50 @@ function aggregate(rows) {
 
 export async function measure(config, run, check = guardLoad) {
   const passes = [];
+  const failures = [];
+  const load = (pass) => {
+    try {
+      return check(config.maxLoad);
+    } catch (error) {
+      failures.push({ id: "load", pass, reason: error.message, kept: false });
+      return { loadavg: os.loadavg() };
+    }
+  };
   for (let i = 1; i <= config.passes; i++) {
-    const before = check(config.maxLoad);
+    const before = load(i);
     const results = {};
     for (const target of config.targets) {
       const spec = { ...target, warmup_s: config.warmup_s, sample_s: config.sample_s };
-      check(config.maxLoad);
-      results[target.id] = summarizeSample(await run(spec, i), spec);
+      let sample, reason;
+      try {
+        check(config.maxLoad);
+        sample = await run(spec, i);
+      } catch (error) {
+        if (!error.view) throw error;
+        ({ sample, message: reason } = error);
+      }
+      try {
+        if (sample) results[target.id] = summarizeSample(sample, spec);
+      } catch (error) {
+        reason ??= error.message;
+      }
+      if (reason) failures.push({ id: target.id, pass: i, reason, kept: target.id in results });
     }
-    passes.push({ pass: i, before, results, after: check(config.maxLoad) });
+    passes.push({ pass: i, before, results, after: load(i) });
   }
   const summary = Object.fromEntries(
-    config.targets.map(({ id }) => [id, aggregate(passes.map((p) => p.results[id]))]),
+    config.targets
+      .map(({ id }) => [id, passes.map((p) => p.results[id]).filter(Boolean)])
+      .filter(([, rows]) => rows.length)
+      .map(([id, rows]) => [id, aggregate(rows)]),
   );
-  return { passes, summary };
+  return { passes, summary, failures };
 }
 
-export function markdown({ passes, summary, wallpaper_paused }) {
+const failedLine = ({ id, pass, reason, kept }) =>
+  `- ${id}, pass ${pass}: ${kept ? "numbers kept" : "nothing measured"}. ${reason}`;
+
+export function markdown({ passes, summary, wallpaper_paused, failures = [] }) {
   const round = (n) => Number(n.toFixed(3));
   const value = ({ median: mid, min, max }) => `${round(mid)} [${round(min)}–${round(max)}]`;
   const band = (ok) => (ok ? "pass" : "over");
@@ -344,6 +374,15 @@ export function markdown({ passes, summary, wallpaper_paused }) {
         " |",
     );
   }
+  if (failures.length)
+    rows.push(
+      "",
+      "## Failed views",
+      "",
+      "This baseline is red. A view that kept its numbers is in the table: read its reason before you trust them.",
+      "",
+      ...failures.map(failedLine),
+    );
   return rows.join("\n") + "\n";
 }
 
@@ -380,12 +419,13 @@ export async function withLock(signal, job, file = lockPath) {
   }
 }
 
+const STATE_DIRS = ["home", "config", "state", "data"];
+
 async function capture(dir, spec, signal) {
   signal.throwIfAborted();
   const { command, args, env } = launch(dir);
   mkdirSync(env.XDG_CACHE_HOME, { recursive: true });
-  for (const key of ["home", "config", "state", "data"])
-    mkdirSync(path.join(dir, key), { recursive: true });
+  for (const key of STATE_DIRS) claimState(path.join(dir, key));
   writeJsonAtomic(path.join(dir, "target.json"), spec);
   const child = spawn(command, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
@@ -401,16 +441,32 @@ async function capture(dir, spec, signal) {
   deadline.addEventListener("abort", stop);
   try {
     const [code] = await once(child, "close");
-    deadline.throwIfAborted();
-    if (code !== 0 || /^(?:SCRIPT ERROR|ERROR):/m.test(log))
-      throw new Error(
-        "Capture failed for " + spec.id + " (exit " + code + "), see " + dir + "/run.log",
-      );
-    return JSON.parse(readFileSync(path.join(dir, "frames.json"), "utf8"));
+    signal.throwIfAborted();
+    const sample = viewOutcome(dir, spec, { code, log, timedOut: deadline.aborted });
+    for (const key of STATE_DIRS) settleState(path.join(dir, key));
+    return sample;
   } finally {
     deadline.removeEventListener("abort", stop);
     writeFileSync(path.join(dir, "run.log"), log);
   }
+}
+
+// quirk: Godot can print an ERROR only as it shuts down, after the frames are written.
+export function viewOutcome(dir, spec, { code, log, timedOut }) {
+  let sample;
+  try {
+    sample = JSON.parse(readFileSync(path.join(dir, "frames.json"), "utf8"));
+  } catch {}
+  const error = /^(?:SCRIPT ERROR|ERROR):.*/m.exec(log)?.[0];
+  const wrong = timedOut
+    ? "ran past its time limit"
+    : code !== 0 || error
+      ? `exit ${code}${error ? `, ${error}` : ""}`
+      : sample
+        ? null
+        : "no frames were written";
+  if (!wrong) return sample;
+  throw viewFailure(`Capture failed for ${spec.id} (${wrong}), see ${dir}/run.log`, sample);
 }
 
 export function writeBaseline(dir, result) {
@@ -441,6 +497,10 @@ async function main(config) {
       signal.throwIfAborted();
       writeBaseline(config.out, result);
       console.log("Baseline written to " + config.out);
+      if (result.failures.length) {
+        console.error(["Failed views:", ...result.failures.map(failedLine)].join("\n"));
+        process.exitCode = 1;
+      }
     });
   });
 }

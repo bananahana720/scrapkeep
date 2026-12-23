@@ -47,9 +47,10 @@ func _initialize() -> void:
 	_drift()
 	_shader()
 	_dam()
-	_scrap()
 	_carry()
+	# Nothing is in the tree before the first frame, and a panel knows where it lies only once it is.
 	await process_frame
+	_scrap()
 	for hz in [60, 90, 120]:
 		_breaks(hz)
 		_beaten(hz)
@@ -230,7 +231,7 @@ func _scrap() -> void:
 	var cache: Dictionary = field.caches()[0]
 	var stood: Vector3 = cache.at
 	field.carry(stream, func(_x, z): return z * 0.1, 0.5)
-	t.eq("(g) the cache stays by its lamp", field.caches()[0].at, stood)
+	t.check("(g) the cache stays by its lamp", stood.x == 5.0 and field.caches()[0].at == stood, "%s, then %s" % [stood, field.caches()[0].at])
 	field.clear_caches()
 	t.check("(g) the lamp goes with the cache on a retry", cache.lamp.is_queued_for_deletion() and field.cache_count() == 0)
 	field.queue_free()

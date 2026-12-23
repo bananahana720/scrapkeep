@@ -10,14 +10,12 @@ const PER_LINK := 0.3
 const COMBO_CAP := 6
 const BURST := {3: 4, 4: 6, 5: 9, 6: 12}
 const GRACE := 0.8
-const MISS_COOLDOWN := 0.6
 
 var cap := COMBO_CAP
 var combo := 0
 var links := 0
 var pivots := 0
 var grace_left := 0.0
-var miss_left := 0.0
 var finished: Array = []
 var best_combo := 0
 var misses := 0
@@ -56,7 +54,6 @@ func snapshot() -> Dictionary:
 		"pivots": pivots,
 		"multiplier": multiplier(),
 		"grace_left": grace_left,
-		"miss_left": miss_left,
 		"mutations": mutations.duplicate(),
 	}
 
@@ -102,7 +99,6 @@ func let_go() -> void:
 
 
 func tick(delta: float, grounded: bool, hooked: bool) -> Array:
-	miss_left = maxf(0.0, miss_left - delta)
 	if not _active:
 		return []
 	_held = _held and hooked
@@ -118,7 +114,6 @@ func tick(delta: float, grounded: bool, hooked: bool) -> Array:
 
 func dry_fire() -> Array:
 	var out: Array = []
-	miss_left = MISS_COOLDOWN
 	misses += 1
 	if _active:
 		out.append_array(_end("dry_fire", false))
@@ -147,7 +142,6 @@ func reset() -> void:
 	links = 0
 	pivots = 0
 	grace_left = 0.0
-	miss_left = 0.0
 	finished.clear()
 	best_combo = 0
 	misses = 0
@@ -163,7 +157,6 @@ func clear_active() -> void:
 	links = 0
 	pivots = 0
 	grace_left = 0.0
-	miss_left = 0.0
 	_active = false
 	_pivot_run = 0
 	_airborne = false
