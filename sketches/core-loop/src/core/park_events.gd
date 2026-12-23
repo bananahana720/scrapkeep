@@ -16,6 +16,7 @@ const OFF := {
 
 # Off rows a player's own machine starts: trigger_event() takes these and no other off row.
 const BY_HAND := {
+	"park_pit": ["tailings_slump"],
 	"park_crown": ["gauntlet_dropship"],
 }
 
@@ -23,3 +24,8 @@ const BY_HAND := {
 const AFTER_WARDEN := {
 	"park_dam": ["east_bench_dropship"],
 }
+
+
+# Whether trigger_event() starts this row in this park.
+static func answers(map_id: String, id: String) -> bool:
+	return not OFF.get(map_id, []).has(id) or BY_HAND.get(map_id, []).has(id)

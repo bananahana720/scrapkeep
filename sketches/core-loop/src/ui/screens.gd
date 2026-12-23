@@ -1569,6 +1569,8 @@ func start_ending_sequence() -> void:
 	_ending.visible = false
 	_content.visible = false
 	_veil.visible = false
+	if game.hud != null:
+		game.hud.hold_achievement_toasts()
 	_ending_left = ENDING_HOLD
 	ending_sequence = script.new()
 	add_child(ending_sequence)
@@ -1598,6 +1600,8 @@ func start_ending_prelude() -> void:
 	visible = true
 	_content.visible = false
 	_veil.visible = false
+	if game.hud != null:
+		game.hud.hold_achievement_toasts()
 	_ending_left = ENDING_HOLD
 	ending_sequence = script.new()
 	add_child(ending_sequence)
@@ -2479,7 +2483,7 @@ func _present(card: Control) -> void:
 	if is_instance_valid(_presenting) and _presenting != card:
 		_presenting.retire_preview()
 	_presenting = card
-	card.prepare_preview(_preview_script)
+	card.prepare_preview(_preview_script, game.get("first_draws"))
 
 
 func _prepare_chosen() -> void:

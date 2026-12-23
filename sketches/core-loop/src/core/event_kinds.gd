@@ -93,6 +93,7 @@ const ROWS := {
 	"skid_smashed": {"group": "movement", "color": ClassDef.RIVET_COLOR, "shape": "chevron", "sound": "rivet_skid_plate", "sound_next": "rivet_snare_flam", "hud": "", "objective": "", "priority": 1},
 	"demo_slammed": {"group": "movement", "color": ClassDef.KEST_COLOR, "shape": "burst", "sound": "kest_demo_knock", "sound_next": "kest_falling_triad", "hud": "", "objective": "", "priority": 1},
 	"hold_started": {"group": "combat", "color": Palette.HAZARD, "shape": "bar", "sound": "hold_pit", "sound_next": "hold_by_kind", "hud": "", "objective": "", "priority": 1},
+	"hung_machine_ended": {"group": "combat", "color": Palette.SAND, "shape": "burst", "sound": "zipline_snap", "hud": "", "objective": "", "priority": 1},
 	"hold_broken": {"group": "combat", "color": Palette.SAND, "shape": "burst", "sound": "shatter", "sound_next": "class_break", "hud": "", "objective": "", "priority": 1},
 	"hold_ended": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"tenacity_gained": {"group": "combat", "color": Palette.SAND, "shape": "square", "sound": "tenacity_choke", "hud": "", "objective": "", "priority": 1},
@@ -144,7 +145,7 @@ const ROWS := {
 }
 
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
-	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken"]
+	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen"]
 
 const JUICE := {
 	"enemy_struck": {"stop_ms": 10.0, "stop_per_damage": 0.4, "stop_min_ms": 12.0, "stop_cap_ms": 40.0,
@@ -183,7 +184,7 @@ const JUICE := {
 	"timbers_gone": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"wall_crumbled": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"tank_burst": {"fx": {"crack_debris": 16, "slam_dust": 12}},
-	"trestle_wrecked": {"fx": {"crack_debris": 28, "slam_dust": 14}},
+	"trestle_wrecked": {"fx": {"timber_dust": 8}},
 	"trestle_cracked": {"fx": {"crack_debris": 14, "slam_dust": 18}},
 	"prop_kicked": {"fly": {"sound": "land_thud", "metal": "clank", "pitch": [1.5, 1.15], "db": -9.0, "dust": 8},
 		"shove": {"sound": "land_thud", "metal": "clank", "pitch": [0.95, 0.75], "db": -7.0, "dust": 10},
@@ -225,9 +226,27 @@ const REACTIONS := {
 	"flinch": {"angle": 10.0, "rise": 0.03, "hold": 0.0, "recover": 0.09, "overshoot": 0.0, "tumble": 0.0, "limit": 0.15},
 	"stagger": {"angle": 28.0, "rise": 0.05, "hold": 0.07, "recover": 0.24, "overshoot": 0.18, "tumble": 0.0, "limit": 0.45},
 	"launch": {"angle": 65.0, "rise": 0.05, "hold": 0.0, "recover": 0.18, "overshoot": 0.0, "tumble": 220.0, "limit": 0.9},
+	"reel": {"angle": 45.0, "rise": 0.06, "hold": 0.12, "recover": 0.7, "overshoot": 0.22, "tumble": 0.0, "limit": 0.9},
 }
+# What a charge's hit does to a machine on top of its IMPACT shove. reel_s: how long a heavy machine loses its step to
+# it; shorter than the reel one sees, so a bomb never holds a machine off for as long as it looks.
+const SHOT_FORCE := {
+	"sticky": {"reel_s": 0.7},
+	"line": {"reel_s": 0.7},
+	"burst": {"reel_s": 0.7},
+	"rocket": {"reel_s": 0.5},
+}
+# How a body of a given weight takes it, lightest first. hop: share of the hit's lift. blast_twist: degrees the body
+# turns. reels: it tips deep on its feet instead of flying.
+const FORCE_CLASS := [
+	{"id": "light", "upto": 1.7, "hop": 1.0, "blast_twist": 60.0, "reels": false},
+	{"id": "middle", "upto": 2.5, "hop": 1.0, "blast_twist": 40.0, "reels": false},
+	{"id": "heavy", "upto": INF, "hop": 0.0, "blast_twist": 25.0, "reels": true},
+]
+# A machine that starts an attack catches itself this much faster, so its wind-up is not read as a reel.
+const REEL_CATCH := 3.0
 const IMPACT_STOPS := ["none", "hit", "heavy"]
-const IMPACT_REACTS := ["flinch", "stagger", "launch"]
+const IMPACT_REACTS := ["flinch", "stagger", "launch", "reel"]
 const IMPACT_FALLBACK := {"knock": 0.0, "lift": 0.0, "stop": "hit", "shake": 0.1, "react": "flinch"}
 
 const STOP_GAP_MS := 90
@@ -314,6 +333,7 @@ const WEIGHT_EXEMPT := {
 	"interact_armed": "World, interaction and activity rows own their contextual glyph and sound.",
 	"field_tool": "Hardware has its own sound. An actual strike is carried by enemy_struck.",
 	"interact_fired": "World, interaction and activity rows own their contextual glyph and sound.",
+	"hung_machine_ended": "A machine comes off what held it; the blow that did it is enemy_struck's own.",
 	"interaction_found": "World, interaction and activity rows own their contextual glyph and sound.",
 	"jumped": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"landed": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
@@ -330,6 +350,7 @@ const WEIGHT_EXEMPT := {
 	"pack_arrived": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"part_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"panel_gained": "Reward and economy ladders own the cue; rewards never stop time.",
+	"blow_glanced": "A strike slid off a ball at speed and cost nothing; its small tick never stops time.",
 	"player_blow": "The scrape on the ball's rim toward the blow; the damage of the same hit is weighted through player_hit.",
 	"pressure_changed": "Run and stage lifecycle owns music and cleanup, not an impact.",
 	"rescue_completed": "Reward and economy ladders own the cue; rewards never stop time.",
@@ -429,6 +450,18 @@ static func juice(kind: String) -> Dictionary:
 
 static func impact(kind: String) -> Dictionary:
 	return IMPACT.get(kind, IMPACT_FALLBACK)
+
+
+## A gun round or thrown scrap: no stop, and nothing large drawn over the machine it lands on.
+static func is_light_hit(kind: String) -> bool:
+	return impact(kind).stop == "none"
+
+
+static func force_class(weight: float) -> Dictionary:
+	for row in FORCE_CLASS:
+		if weight <= float(row["upto"]):
+			return row
+	return FORCE_CLASS[-1]
 
 const THREAT_ROWS := {
 	"threat_instant": {"group": "combat", "color": Palette.HAZARD, "shape": "ring", "sound": "threat_tick", "hud": "", "objective": "", "priority": 2},
@@ -901,6 +934,8 @@ static func reward_row(tier: String) -> Dictionary:
 
 const ANCIENT_LIGHT := Palette.ANCIENT
 const WORLD_ROWS := {
+	"hook_taken": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "smash_crack", "db": 11.0, "hud": "", "objective": "", "priority": 2},
+	"hook_held": {"group": "economy", "color": Palette.SAND, "shape": "ring", "sound": "clank", "sound_next": "bench_clank", "db": 11.0, "hud": "", "objective": "", "priority": 2},
 	"ground_slump": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "pattern": "dust_crack", "dust_height_m": 3.0, "crack_width_m": 0.3, "sound": "threat_tick", "sound_next": "rock_grind_dust_hiss", "hud": "", "objective": "", "priority": 2},
 	"ground_slump_landed": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "pattern": "dust_crack", "dust_height_m": 3.0, "crack_width_m": 0.3, "sound": "slam_boom", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
 	"flood_rising": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whistle", "sound_next": "flood_falling_pure", "hud": "", "objective": "", "priority": 2},
@@ -926,8 +961,8 @@ const WORLD_ROWS := {
 	"trestle_landed": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "sound": "slam_boom", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
 	"timbers_gone": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "sound": "slam_boom", "sound_next": "flood_drop", "hud": "", "objective": "", "priority": 2},
 	"pig_sent": {"group": "event", "color": Palette.HAZARD, "shape": "arrow", "sound": "land_thud", "hud": "", "objective": "", "priority": 1},
-	"pig_struck": {"group": "event", "color": Palette.HAZARD, "shape": "burst", "sound": "clank", "sound_next": "pins_crash", "hud": "", "objective": "", "priority": 2},
-	"pigs_loose": {"group": "event", "color": Palette.HAZARD, "shape": "arrow", "sound": "slam_boom", "sound_next": "pins_crash", "hud": "", "objective": "", "priority": 2},
+	"pig_struck": {"group": "event", "color": Palette.HAZARD, "shape": "burst", "sound": "clank", "sound_next": "destructible_steel", "hud": "", "objective": "", "priority": 2},
+	"pigs_loose": {"group": "event", "color": Palette.HAZARD, "shape": "arrow", "sound": "slam_boom", "sound_next": "ride_rolling_metal", "hud": "", "objective": "", "priority": 2},
 	"surge_loose": {"group": "event", "color": Palette.HAZARD, "shape": "arrow", "sound": "clank", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
 	"surge_burst": {"group": "event", "color": Palette.HAZARD, "shape": "burst", "sound": "slam_boom", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
 	"rake_let_go": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "sound": "clank", "hud": "", "objective": "", "priority": 2},
@@ -994,7 +1029,7 @@ const WORLD_ROWS := {
 	"net_catch": {"group": "event", "color": Palette.SAND, "shape": "wave", "sound": "dash_whoosh", "sound_next": "ride_ledge_scuff", "hud": "", "objective": "", "priority": 1},
 	"net_throw": {"group": "event", "color": Palette.SAND, "shape": "arrow", "sound": "boost_whoosh", "sound_next": "thermal_updraft_swell", "hud": "", "objective": "", "priority": 1},
 	"warp_snapped": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "line_twang", "sound_next": "zipline_snap", "hud": "", "objective": "", "priority": 1},
-	"dye_spilled": {"group": "event", "color": Palette.SAND, "shape": "wave", "sound": "shatter", "sound_next": "pins_crash", "hud": "", "objective": "", "priority": 1},
+	"dye_spilled": {"group": "event", "color": Palette.SAND, "shape": "wave", "sound": "shatter", "sound_next": "sluice_gush_roar", "hud": "", "objective": "", "priority": 1},
 	"works_stopped": {"group": "event", "color": Palette.BRASS, "shape": "square", "sound": "slam_boom", "sound_next": "warden_gate_release", "hud": "", "objective": "", "priority": 1},
 	"wall_crumbled": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "shatter", "sound_next": "cracked_wall_crumble", "hud": "", "objective": "", "priority": 1},
 	"tank_burst": {"group": "event", "color": Palette.BRASS, "shape": "burst", "sound": "shatter", "sound_next": "valve_womp_hiss", "hud": "", "objective": "", "priority": 1},

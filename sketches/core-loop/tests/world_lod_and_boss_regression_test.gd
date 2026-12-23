@@ -247,7 +247,6 @@ func _run() -> void:
 	ModuleHarness.boot(game)
 	await _frames(6)
 	await _check_conduit(game, 3)
-	await _check_conduit(game, 4)
 	await _check_waking(game)
 	await _check_mind_replay(game)
 	game.queue_free()

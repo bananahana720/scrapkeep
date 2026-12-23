@@ -130,7 +130,12 @@ func _run() -> void:
 			if part_name in UNUSED_RUNTIME.get(row[1], []):
 				_check(device.find_child(part_name, true, false) == null, row[1] + " leaves out " + part_name)
 				continue
-			_check(device.find_child(part_name, true, false) is MeshInstance3D, row[1] + " runtime part " + part_name)
+			var part := device.find_child(part_name, true, false) as MeshInstance3D
+			_check(part != null, row[1] + " runtime part " + part_name)
+			if part != null and not device is Cache:
+				var paint := part.material_override as BaseMaterial3D
+				_check(paint != null and not paint.vertex_color_use_as_albedo and not paint.albedo_color.is_equal_approx(Palette.HAZARD),
+					row[1] + " " + part_name + " waits without danger red")
 		if device is Cache:
 			_check_cache(device)
 		elif device is Bet:
@@ -335,15 +340,10 @@ func _check_colour_language(scene: Node, stem: String) -> void:
 		var housing := scene.find_child("BetHousing", true, false) as MeshInstance3D
 		_check(dial != null and dial.mesh != null and _has_colour(dial.mesh, Palette.ARC, -1)
 			and _has_colour(dial.mesh, Palette.RUST, 1), "odds face is mint left and rust right")
-		_check(housing != null and housing.mesh != null and _has_colour(housing.mesh, Palette.COPPER)
-			and _has_colour(housing.mesh, Palette.HAZARD), "bet copper and HAZARD stripe retained")
+		_check(housing != null and housing.mesh != null and _has_colour(housing.mesh, Palette.COPPER), "bet housing retains copper")
 	else:
 		var post := scene.find_child("AltarPost", true, false) as MeshInstance3D
-		var cap := scene.find_child("AltarCap", true, false) as MeshInstance3D
-		var ring := scene.find_child("AltarRing", true, false) as MeshInstance3D
 		_check(post != null and post.mesh != null and _has_colour(post.mesh, Palette.COPPER), "altar post retains copper")
-		_check(cap != null and cap.mesh != null and ring != null and ring.mesh != null
-			and _has_colour(cap.mesh, Palette.HAZARD) and _has_colour(ring.mesh, Palette.HAZARD), "altar cap and ring retain HAZARD")
 
 
 const BASE_CONSTS := {

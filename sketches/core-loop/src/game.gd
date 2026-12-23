@@ -75,6 +75,7 @@ const SCENERY_PATHS := {
 const FAR_LAND_PATH := "res://src/presentation/far_land.gd"
 const WORLD_LOOK_PATH := "res://src/presentation/world_look.gd"
 const BAKE_WARM_PATH := "res://src/presentation/bake_warm.gd"
+const FIRST_DRAWS_PATH := "res://src/presentation/first_draws.gd"
 const BOSS_CODEX_PATH := "res://src/boss/codex_entries.gd"
 const CALLER_TILE_PATH := "res://src/ui/caller_tile.gd"
 const FLOURISH_PLAYER_PATH := "res://src/presentation/flourish_player.gd"
@@ -215,6 +216,10 @@ var hud
 var screens
 var radio_deck
 var launch_take
+# Only on a first start, until the covered park has compiled.
+var first_draws
+var _park_asked := false
+var _arrivals: RefCounted
 var opening
 var _hands_on := false
 var _first_control_said := false
@@ -420,6 +425,9 @@ func use_staged_boot() -> bool:
 
 
 func _ready() -> void:
+	# Read before the workers read scripts: a script loaded beside another waits for it.
+	if _launch_flag("--boot-profile"):
+		_arrivals = load("res://src/dev/frame_arrivals.gd").new()
 	# With the card up, Boot drives the same setup over several frames.
 	if has_meta(&"intro_hold"):
 		cover_park(true)
@@ -432,6 +440,10 @@ func _ready() -> void:
 			var launched := floori(Time.get_unix_time_from_system() - Time.get_ticks_msec() * 0.001)
 			_first_start = not FileAccess.file_exists(_cache_marker) and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(path) > launched)
 			_boot("first_start=%s" % _first_start)
+			if _first_start:
+				first_draws = load(FIRST_DRAWS_PATH).new()
+				add_child(first_draws)
+				first_draws.ask_meshes(load(first_draws.MESHES_PATH))
 		var timeline := AppShell.flag_value("--film-timeline=", "", true)
 		if timeline != "" and OS.has_feature("editor"):
 			var film = load("res://src/dev/film_timeline.gd").new()
@@ -448,10 +460,25 @@ func _ready() -> void:
 		prepare()
 
 
+func _end_first_start() -> void:
+	_first_start = false
+	_show_first_draws()
+
+
+func _show_first_draws() -> void:
+	if first_draws == null:
+		return
+	first_draws.finish()
+	first_draws = null
+	var assets := get_node_or_null("ParkAssets")
+	if assets != null:
+		assets.end_covered()
+	cover_park(false)
+
+
 # The card and title deck cover the chase camera. Only undo our own change.
 func cover_park(covered: bool) -> void:
-	if covered and _first_start:
-		return
+	covered = covered or first_draws != null
 	if covered == _park_covered:
 		return
 	var view := get_viewport()
@@ -610,6 +637,7 @@ func _step_menu_music(delta: float) -> void:
 func _begin_gameplay_bg_load() -> void:
 	if not test_mode and not AppShell.headless():
 		var assets := preload("res://src/presentation/park_assets.gd").new()
+		assets.name = "ParkAssets"
 		add_child(assets)
 		assets.start(ctx.stages, events)
 		_boot("park_assets=%d" % assets.assigned_count())
@@ -855,7 +883,7 @@ func _setup_gameplay_controls() -> void:
 		launch_take.prepare_swipe()
 		launch_take.first_start = _first_start
 	launch_take.finished.connect(_on_take_finished)
-	launch_take.settling_changed.connect(sync_holds)
+	launch_take.settling_changed.connect(_on_settling_changed)
 	notes = _take_script(FIELD_NOTES_PATH).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -1122,7 +1150,7 @@ func _prepare_controls() -> void:
 	launch_take = (load(LAUNCH_TAKE_PATH) as Script).new()
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
-	launch_take.settling_changed.connect(sync_holds)
+	launch_take.settling_changed.connect(_on_settling_changed)
 	notes = (load(FIELD_NOTES_PATH) as Script).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -1187,6 +1215,7 @@ func _profile_first_frames() -> void:
 		_boot("frame %d" % (frame + 1))
 	var last := Time.get_ticks_usec()
 	var compiled := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
+	_arrivals.watch(get_tree())
 	while not _gameplay_ready and is_inside_tree():
 		await RenderingServer.frame_pre_draw
 		var start := Time.get_ticks_usec()
@@ -1195,6 +1224,9 @@ func _profile_first_frames() -> void:
 		var count := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
 		if now - last > 50000:
 			_boot("menu frame gap=%d draw=%d surface=%d" % [now - last, now - start, count - compiled])
+		if now - last > 1000000:
+			_boot("long frame " + _arrivals.told())
+		_arrivals.begin()
 		last = now
 		compiled = count
 
@@ -1359,7 +1391,7 @@ func _ensure_next_world_scenery(stage: int) -> void:
 
 func _on_flow_changed_world_hooks(state: String) -> void:
 	if _first_start and state not in ["title", "class_select"] and launch_take != null and not launch_take.busy():
-		_first_start = false
+		_end_first_start()
 	if state == "gates" and ctx != null and ctx.run != null:
 		_ensure_next_world_scenery(ctx.run.stage)
 
@@ -1967,6 +1999,14 @@ func pause_wanted() -> bool:
 	return _pause_toggled or _notes_held or _shop_pausing() or (launch_take != null and launch_take.settling)
 
 
+# Anything that changes the state while the loading screen has time stopped frees the mouse,
+# so when the screen lets time go, the mouse goes back to whoever should have it.
+func _on_settling_changed() -> void:
+	sync_holds()
+	if not launch_take.settling:
+		recapture_mouse()
+
+
 # A counter takes controls without stopping time. A start card can take just the pointer.
 func sync_holds() -> void:
 	if is_inside_tree():
@@ -2012,7 +2052,7 @@ func _on_flow_changed(_state: String) -> void:
 
 func walk_input(live: bool) -> void:
 	if live:
-		_first_start = false
+		_end_first_start()
 	if keyboard != null:
 		keyboard.enabled = live
 		keyboard.walk = live
@@ -2186,9 +2226,31 @@ func _dam_drawn() -> bool:
 			return false
 		if _first_start:
 			launch_take.show_preparation(built + 2, total)
+		var effects := get_node_or_null("WorldFx")
+		if first_draws != null:
+			var assets := get_node_or_null("ParkAssets")
+			if assets != null:
+				assets.ask_covered()
+				if not assets.is_asked():
+					return false
+			var far := root.get_node_or_null("FarLand")
+			if far != null and far.is_coming():
+				if not far.can_process():
+					far.prepare_frame()
+				return false
+			if warm != null and not warm.is_asked():
+				return false
+			if not _park_asked:
+				_park_asked = true
+				if effects != null:
+					effects.prepare_view()
+				first_draws.mark()
+			if first_draws.settled():
+				_boot("first_draws_settled")
+				_show_first_draws()
+			return false
 		if warm != null and not warm.is_warmed():
 			return false
-		var effects := get_node_or_null("WorldFx")
 		if effects != null:
 			effects.prepare_view()
 	return ctx.terrain.is_ready(run.stage)
@@ -2214,7 +2276,7 @@ func _begin_opening() -> void:
 
 
 func _on_take_finished() -> void:
-	_first_start = false
+	_end_first_start()
 	if flow.in_stage():
 		flow.show_start_card()
 
