@@ -384,7 +384,7 @@ func _run_capture() -> void:
 		w1.add_child(gates)
 		gates.setup(terrain)
 		gates.open(["impact_driver", "arc_capacitor", "overdrive_core"], Vector3(0.0, 0.0, 22.0), Vector3.FORWARD)
-		gates.step(Vector3(-12.0, 1.0, -4.0), Vector3.FORWARD)
+		gates.step(Vector3(-12.0, 1.0, -4.0))
 		if gates.has_method("set_gate_state") and gates.offers.size() >= 3:
 			gates.set_gate_state(0, "ready")
 			gates.set_gate_state(1, "locked")

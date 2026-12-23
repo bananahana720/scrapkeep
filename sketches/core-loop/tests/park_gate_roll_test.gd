@@ -192,7 +192,7 @@ func _roll(rows: Array, slow: bool) -> void:
 				continue
 			var ball: Player = r.ball
 			r.last = ball.shown_position()
-			r.gates.step(r.last, Vector3.FORWARD)
+			r.gates.step(r.last)
 			if r.hit >= 0:
 				ball.queue_free()
 				r.gates.queue_free()

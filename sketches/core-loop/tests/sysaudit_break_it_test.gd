@@ -192,10 +192,10 @@ func _test_sequence_double_claim() -> void:
 		var offer: Dictionary = gates.offers[0]
 		var at: Vector3 = offer["at"]
 		var facing: Vector3 = offer["facing"]
-		gates.step(at - facing * 2.0, facing)
-		gates.step(at + facing * 2.0, facing)
-		gates.step(at - facing * 2.0, facing)
-		gates.step(at + facing * 2.0, facing)
+		gates.step(at - facing * 2.0)
+		gates.step(at + facing * 2.0)
+		gates.step(at - facing * 2.0)
+		gates.step(at + facing * 2.0)
 		await _frames(4)
 		_t.check("reward gates close immediately on first claim", not gates.is_open())
 	_t.eq("repeated gate crossings never duplicate a reward", game.run.parts.size() - parts_before, 1)

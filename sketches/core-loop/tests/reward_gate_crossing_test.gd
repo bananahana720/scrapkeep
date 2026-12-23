@@ -88,8 +88,8 @@ func _cross(gates, height: float, lateral: float, from_far: bool) -> bool:
 	var across := Vector3.UP.cross(facing).normalized()
 	var lead := 3.0 * (1.0 if from_far else -1.0)
 	var base := at + across * lateral + Vector3.UP * height
-	gates.step(base + facing * lead, Vector3.FORWARD)
-	gates.step(base - facing * lead, Vector3.FORWARD)
+	gates.step(base + facing * lead)
+	gates.step(base - facing * lead)
 	gates.chosen.disconnect(take)
 	gates.close()
 	return picked.size() == 1

@@ -3,9 +3,10 @@ extends SceneTree
 
 # A free gate takes only a choice that was seen. In every park the Warden breaks with the ball rolling at the middle
 # gate: no gate takes anything before it has stood drawn READY_S, a ball that only rolls on is never carried out of
-# the park without a part, and a ball that wants one gets one. In the Slag Bowl Brindle's two gates rise off the
-# ball's line, both in view and apart, are placed again only every REPLACE_S and never on its nose, and are taken by
-# a ball that steers at them. Rows give the seconds from the win to the take, rolling on and wanting one.
+# the park without a part, a ball that passes the arches without a choice rolls on as fast as its climb allows, and
+# a ball that wants one gets one. In the Slag Bowl Brindle's two gates rise off the ball's line, both in view and
+# apart, stay where they stood, and are taken by a ball that steers at them. Rows give the seconds from the win to
+# the take, rolling on and wanting one, and the speeds around the arches.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -27,9 +28,10 @@ const BOWL_RINGS := [12.0, 24.0]
 const VIEW_DEG := 50.0
 const APART_M := 12.0
 const LIFT := 1.05
+# Past the arches without a choice the ball keeps at least this share of the energy its climb leaves it.
+const KEPT_SHARE := 0.7
 # The gates' rules, read by name so the same test also runs, and goes red, on code from before them.
 var READY_S: float = (RewardGates as Script).get_script_constant_map().get("READY_S", 1.0)
-var REPLACE_S: float = (RewardGates as Script).get_script_constant_map().get("REPLACE_S", 3.0)
 var COURSE_M: float = (RewardGates as Script).get_script_constant_map().get("COURSE_M", 8.0)
 
 var _t := T.new("gate_seen_test")
@@ -103,11 +105,19 @@ func _park_break(stage: int, before_m: float, speed: float, wants: bool) -> void
 	var took_tick := -1
 	var stood := 0.0
 	var left := false
+	var line_at := Vector3(slot["at"].x, 0.0, slot["at"].y)
+	var trail: Array[Dictionary] = []
+	var passed_tick := -1
 	for i in roundi((WANT_S if wants else ROLL_S) * hz):
 		var gates = _build.gates
 		if wants and gates.is_open():
 			_want(gates.offers)
 		await physics_frame
+		trail.append({"speed": _game.player.state.velocity.length(), "at": _game.player.shown_position(), "flat": _game.player.planar_velocity()})
+		if passed_tick < 0 and _taken == "" and (_game.player.shown_position() - line_at).dot(facing) >= 0.0:
+			passed_tick = i
+		if not wants and passed_tick >= 0 and i == passed_tick + hz:
+			_passed(label, trail, passed_tick, hz)
 		if shown_tick < 0 and gates.is_open() and gates.visible:
 			shown_tick = i
 			shut_when_shown = range(gates.offers.size()).all(func(k: int) -> bool: return gates.gate_state(k) == "locked")
@@ -126,6 +136,21 @@ func _park_break(stage: int, before_m: float, speed: float, wants: bool) -> void
 		_t.check("%s: a ball that wants one gets one" % label, took_tick >= 0)
 	_rows.append("%s: win to take %s" % [label, "%.2f s" % (float(took_tick + 1) / hz) if took_tick >= 0 else "none in %.0f s" % (WANT_S if wants else ROLL_S)])
 	_source.hold = {}
+
+
+# Speeds one second before, at and after the arch line of a ball that crossed it without a choice.
+func _passed(label: String, trail: Array[Dictionary], at: int, hz: int) -> void:
+	var before: Dictionary = trail[maxi(0, at - hz)]
+	var cross: Dictionary = trail[at]
+	var after: Dictionary = trail[at + hz]
+	var gravity: float = _game.player.tuning.f("gravity")
+	var climb: float = (after["at"] as Vector3).y - (cross["at"] as Vector3).y
+	var left := maxf(0.0, cross["speed"] * cross["speed"] - 2.0 * gravity * climb)
+	var turned := rad_to_deg((cross["flat"] as Vector3).angle_to(after["flat"])) if (after["flat"] as Vector3).length() > 0.5 else 180.0
+	_t.check("%s: past the arches without a choice the ball rolls on as fast as its climb allows" % label,
+		after["speed"] * after["speed"] >= KEPT_SHARE * left, "%.1f m/s at the arches, %.1f a second later, climbed %.1f m" % [cross["speed"], after["speed"], climb])
+	_rows.append("%s: passed the arches without a choice, %.1f m/s a second before, %.1f at them, %.1f a second after, climbed %.1f m, turned %.0f deg" % [
+		label, before["speed"], cross["speed"], after["speed"], climb, turned])
 
 
 # Brindle's gates on the Slag Bowl's floor, opened as the rout opens them: at the ball, along its rolling.
@@ -168,31 +193,24 @@ func _bowl_case(label: String, arena, at: Vector3, heading: Vector3, wants: bool
 	var velocity: Vector3 = _game.player.planar_velocity()
 	gates.open(picks, ball, velocity.normalized(), _game.run.parts)
 	_placed_clear(label + ", rising", gates.offers, ball, velocity.normalized())
+	var stood_at: Array = gates.offers.map(func(offer: Dictionary) -> Vector3: return offer["at"])
+	var moved := false
 	var took := -1.0
-	var placed_tick := 0
-	var replaced := 0
-	var soonest := INF
 	var chose := [""]
 	gates.chosen.connect(func(id: String) -> void: chose[0] = id)
 	for i in roundi((WANT_S if wants else ROLL_S) * hz):
 		if wants and gates.is_open():
 			_want(gates.offers)
 		await physics_frame
-		var now: Vector3 = _game.player.shown_position()
-		var v: Vector3 = _game.player.planar_velocity()
-		var heading_now := v.normalized() if v.length() > 0.5 else heading
-		if gates.is_open() and gates.step(now, heading_now):
-			replaced += 1
-			soonest = minf(soonest, float(i - placed_tick) / hz)
-			placed_tick = i
-			_placed_clear(label + ", placed again", gates.offers, now, heading_now)
+		if gates.is_open():
+			gates.step(_game.player.shown_position())
+		if gates.is_open():
+			moved = moved or gates.offers.map(func(offer: Dictionary) -> Vector3: return offer["at"]) != stood_at
 		if chose[0] != "":
 			took = float(i + 1) / hz
-			_t.check("%s: taken only after the gate stood %.1f s" % [label, READY_S],
-				float(i - placed_tick) / hz >= READY_S - 1.0 / hz)
+			_t.check("%s: taken only after the gate stood %.1f s" % [label, READY_S], float(i) / hz >= READY_S - 1.0 / hz)
 			break
-	_t.check("%s: placed again at most every %.0f s" % [label, REPLACE_S], replaced == 0 or soonest >= REPLACE_S - 1.0 / hz,
-		"%d times, soonest after %.2f s" % [replaced, soonest])
+	_t.check("%s: the gates stay where they stood" % label, not moved)
 	if wants:
 		_t.check("%s: a ball that wants one gets one" % label, took >= 0.0)
 	gates.close()

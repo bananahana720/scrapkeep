@@ -268,10 +268,10 @@ func _suite_sequence(run_seed: int) -> void:
 		var offer: Dictionary = gates.offers[0]
 		var at: Vector3 = offer["at"]
 		var facing: Vector3 = offer["facing"]
-		gates.step(at - facing * 2.0, facing)
-		gates.step(at + facing * 2.0, facing)
-		gates.step(at - facing * 2.0, facing)
-		gates.step(at + facing * 2.0, facing)
+		gates.step(at - facing * 2.0)
+		gates.step(at + facing * 2.0)
+		gates.step(at - facing * 2.0)
+		gates.step(at + facing * 2.0)
 		await _frames(5)
 		if gates.is_open():
 			_note("sequence", "gates_stayed_open", "reward gates stayed open after first claim")

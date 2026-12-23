@@ -22,16 +22,13 @@ const AHEAD := 38.0
 const SPREAD := 9.0
 const WIDTH := 8.0
 const HEIGHT := 7.0
-const MISSED_BEYOND := 20.0
 const SLOPE_BELOW := 4.0
-const LOST_BEYOND := 110.0
 # A gate takes nothing until it has stood drawn this long, and then only from a ball that comes in from outside:
 # a ball already in its arch, or less than a gate's width in front of it, at that moment passes freely.
 const READY_S := 1.0
-# Gates placed during play stand off the ball's straight line, this far from each gate's middle, and are placed
-# again after the ball passed them all at most this often.
+# Gates placed during play stand off the ball's straight line, this far from each gate's middle, and stay where
+# they stood until one is taken.
 const COURSE_M := 8.0
-const REPLACE_S := 3.0
 const TURN_STEPS := [30.0, -30.0, 40.0, -40.0, 50.0, -50.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0, 150.0, -150.0, 180.0]
 const DISTANCES := [AHEAD, 30.0, 24.0, 18.0]
 const SPREADS := [SPREAD, 6.0]
@@ -78,7 +75,6 @@ var _fixed := false
 var _one_way := false
 var _seen_s: Array[float] = []
 var _armed: Array[bool] = []
-var _since_place := 0.0
 var _mesh_cache := {}
 var _curtain_shader := Shader.new()
 
@@ -123,11 +119,10 @@ func is_open() -> bool:
 	return not offers.is_empty()
 
 
-func step(ball: Vector3, heading: Vector3) -> bool:
+func step(ball: Vector3) -> void:
 	if offers.is_empty():
-		return false
+		return
 	_ball = ball
-	var passed_all := true
 	for i in offers.size():
 		var offer: Dictionary = offers[i]
 		var rel: Vector3 = ball - offer["at"]
@@ -144,13 +139,7 @@ func step(ball: Vector3, heading: Vector3) -> bool:
 			var id: String = offer["part_id"]
 			close()
 			chosen.emit(id)
-			return false
-		if along < MISSED_BEYOND and rel.length() < LOST_BEYOND:
-			passed_all = false
-	if passed_all and not _fixed and _since_place >= REPLACE_S:
-		_place(ball, heading)
-		return true
-	return false
+			return
 
 
 # Whether gate `index` would take a ball that comes in through it now.
@@ -161,7 +150,6 @@ func armed(index: int) -> bool:
 func _physics_process(delta: float) -> void:
 	if offers.is_empty() or not visible or not is_inside_tree() or get_tree().paused or (playing.is_valid() and not playing.call()):
 		return
-	_since_place += delta
 	for i in _seen_s.size():
 		_seen_s[i] += delta
 
@@ -291,7 +279,6 @@ func _place(ball: Vector3, heading: Vector3) -> void:
 		var rec := _build_offer_record(String(_ids[i]), at, facing)
 		offers.append(rec)
 		_gates.append(_build_gate(at, facing, rec))
-	_since_place = 0.0
 	_stand_shut()
 
 
