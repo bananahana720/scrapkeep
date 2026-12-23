@@ -1,8 +1,9 @@
 extends "res://src/combat/creature_counter.gd"
 
-# It digs its way under the ball and snaps shut on the second. A standing or slow ball is hurt and spat
-# straight up with its own speed over ground: a springboard for whoever knows it. A rolling ball is
+# It digs its way under the ball and snaps shut on the second. A standing or slow ball is hurt and thrown
+# up and on, the way it steers or last rolled: a springboard for whoever knows it. A rolling ball is
 # already past, the jaw shuts on nothing right behind it and is stuck, and a hook pulls it out like a tooth.
+# All jaws share one turn at the ball: one warns at a time, and after a throw none does for a while.
 
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -15,7 +16,10 @@ const Spoil := preload("res://src/combat/burrower_spoil.gd")
 const JAW_RADIUS := 2.4
 const LEAD := 0.7
 const BITE_DAMAGE := 6.0
-const SPIT_UP_M := 5.5
+const THROW_UP_M := 5.8
+const THROW_ON := 10.0
+const TURN := &"jaw_turn"
+const ALONE_S := 4.0
 # How far behind a rolling ball the middle of the mark lies, on top of the jaw's own radius.
 const BEHIND := 1.2
 # The mark has to lie about as high as the ball, or the jaw would bite over an edge.
@@ -58,6 +62,7 @@ var _missed := false
 var _flush := false
 var _dug_from := Vector3.ZERO
 var _depth := 0.0
+var _last_way := Vector3.ZERO
 var _spoil: Spoil
 var _spring_spit := false
 var _spit_hit := false
@@ -84,7 +89,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 4
-	weight = 1.2
+	# Light enough that a rolling ball goes on over it (player_ball.gd _can_bowl).
+	weight = 0.6
 	warn_seconds = 1.0
 	live_seconds = PRIMARY_LIVE
 	rest_seconds = 4.0
@@ -157,13 +163,27 @@ func _wants_attack(to_ball: Vector3) -> bool:
 	var player = _player()
 	if player == null or not FloorRule.on_floor(player.state):
 		return false
-	if to_ball.length() > attack_range:
+	if to_ball.length() > attack_range or not _has_turn():
 		return false
 	var mark := _mark()
 	var way := mark - global_position
 	way.y = 0.0
 	return way.length() <= attack_range and (terrain == null
 		or absf(Telegraph.ground_under(terrain, mark) - Telegraph.ground_under(terrain, _ball())) <= STEP)
+
+
+func _has_turn() -> bool:
+	var turn: Dictionary = _player().get_meta(TURN, {})
+	if turn.is_empty():
+		return true
+	if Engine.get_physics_frames() < int(turn["free_at"]):
+		return false
+	var other = instance_from_id(int(turn["by"]))
+	return other == null or other == self or other.is_dead() or other.phase == Phase.ROAM
+
+
+func _take_turn(alone_s := 0.0) -> void:
+	_player().set_meta(TURN, {"by": get_instance_id(), "free_at": Engine.get_physics_frames() + roundi(alone_s * Engine.physics_ticks_per_second)})
 
 
 # Under a slow ball where it will be at the snap, right behind a rolling one.
@@ -188,6 +208,7 @@ func _use_spring_spit() -> bool:
 
 
 func _commit(to_ball: Vector3) -> Node3D:
+	_take_turn()
 	var is_spit := _use_spring_spit()
 	_spring_spit = is_spit
 	next_attack = ""
@@ -265,6 +286,9 @@ func set_lod_tier(next_tier: int) -> void:
 
 func _step_counter(delta: float, tick_dt: float) -> void:
 	super(delta, tick_dt)
+	var motion: Vector3 = target.planar_velocity() if target != null else Vector3.ZERO
+	if motion.length() > 1.0:
+		_last_way = motion.normalized()
 	if _flush and phase == Phase.ROAM and _real_ball().distance_to(global_position) > CLEAR * mark_size:
 		_set_flush(false)
 	if _shut and not recovering():
@@ -308,8 +332,19 @@ func _snap() -> void:
 		return
 	bitten += 1
 	hit_player.emit(BITE_DAMAGE, Vector3.ZERO)
-	var up := sqrt(2.0 * player.tuning.f("gravity") * SPIT_UP_M) - minf(player.state.velocity.y, 0.0)
-	player.crowd_control("jaw_spit", Vector3.UP * up / maxf(get_physics_process_delta_time(), 0.001), false)
+	_take_turn(ALONE_S)
+	var step := maxf(get_physics_process_delta_time(), 0.001)
+	player.crowd_control("jaw_throw", (_throw(player) - player.state.velocity) / step, false)
+
+
+func _throw(player) -> Vector3:
+	var way: Vector3 = player.held_heading()
+	if way.length() < 0.2:
+		way = _last_way
+	if way == Vector3.ZERO:
+		way = fleet.ctx.heading()
+	way.y = 0.0
+	return way.normalized() * maxf(player.planar_velocity().length(), THROW_ON) + Vector3.UP * sqrt(2.0 * player.tuning.f("gravity") * THROW_UP_M)
 
 
 func _live(_delta: float) -> bool:
@@ -370,6 +405,7 @@ func _on_end() -> void:
 	if _shut:
 		stuck += 1
 		recover_left = STUCK_S
+		_take_turn(STUCK_S)
 	_missed = false
 	clenched = false
 	_spring_spit = false

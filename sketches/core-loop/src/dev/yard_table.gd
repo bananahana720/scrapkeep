@@ -22,6 +22,8 @@ const ROWS := {
 	"one_tender": {"kinds": ["boom_tender"]},
 	"one_trapper": {"kinds": ["mag_trapper"]},
 	"one_brute": {"kinds": ["plated_brute"]},
+	"one_jaw": {"kinds": ["pit_jaw"]},
+	"jaw_pack": {"kinds": ["pit_jaw", "pit_jaw", "burrower", "burrower"]},
 }
 const PLACE := {"pilot": "pylon_engineer", "at": YardMap.MIDDLE, "spread": 6.0, "places": []}
 
