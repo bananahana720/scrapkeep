@@ -41,15 +41,14 @@ const AUDIT := {
 	"res://src/combat/ramp_flipper.gd": ["INSTANT"],
 	"res://src/combat/catch_trap.gd": ["INSTANT"],
 	"res://src/combat/reactor_relic.gd": ["INSTANT"],
-	"res://src/combat/hooker.gd": ["LANE"],
+	# The line of the hooker, the winch drone and the anchor crew.
+	"res://src/combat/cable_crew.gd": ["LANE"],
 	"res://src/combat/deflector.gd": ["LANE"],
-	"res://src/combat/winch_drone.gd": ["LANE"],
 	"res://src/combat/swarm_remnant.gd": ["LANE"],
 	"res://src/combat/mind_hand.gd": ["LANE"],
 	"res://src/combat/bola_thrower.gd": ["PROJECTILE"],
 	# 2026-10-04 (wave 9): six new enemies, one telegraph each.
 	# 2026-11-25 (W48-COMBAT): 5 Dig 2-attack kits add secondary LANE/INSTANT/PROJECTILE sites.
-	"res://src/combat/anchor_crew.gd": ["LANE"],
 	"res://src/combat/burrower.gd": ["LANE", "INSTANT"],
 	"res://src/combat/drill_crew.gd": ["LANE", "INSTANT"],
 	"res://src/combat/kite_drone.gd": ["LANE", "INSTANT"],

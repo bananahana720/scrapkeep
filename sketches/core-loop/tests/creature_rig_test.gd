@@ -194,6 +194,10 @@ func _bore() -> void:
 
 
 func _bite() -> void:
+	# It wants a slow ball on the floor.
+	game.player.reset_to(game.ctx.terrain.drop_point(at.x - 8.0, at.z, 1.05))
+	for frame in 10:
+		await physics_frame
 	var unit = await _warn("pit_jaw", "bite")
 	var pivot := unit.find_child("PitJawPivot", true, false) as Node3D
 	var front := pivot.get_node("PitJawA") as Node3D

@@ -11,6 +11,7 @@ const YardTable := preload("res://src/dev/yard_table.gd")
 
 # Flat, empty ground, wherever the parks begin.
 const MIDDLE := Vector2(0.0, -40.0)
+const BESIDE := 2.2
 
 # The pit jaw digs its way under a ball on the floor. It hurts a standing ball once and throws it
 # up and on, leaves it alone for four seconds after that, shuts on nothing behind a rolling one and is stuck, comes out of the floor on a hook
@@ -147,8 +148,13 @@ func _rolled_over() -> void:
 	var front := pivot.get_node("PitJawA") as Node3D
 	var rear := pivot.get_node("PitJawB") as Node3D
 	t.check("%d Hz with its lips crossed" % rate, front.rotation.x < -1.2 and rear.rotation.x > 0.9 and absf(front.rotation.x) - rear.rotation.x > 0.1, "%.2f and %.2f" % [front.rotation.x, rear.rotation.x])
-	t.check("%d Hz and can be hooked again" % rate, unit.get_collision_layer_value(3), "")
 	var stuck_for := 0.3
+	while _flat(game.player.ball_position() - unit.global_position) < PitJaw.CLEAR + 0.5 and stuck_for < 1.0:
+		await physics_frame
+		stuck_for += 1.0 / rate
+	await _frames(2)
+	stuck_for += 2.0 / rate
+	t.check("%d Hz and solid once the ball is clear of it" % rate, unit.is_stuck() and unit.get_collision_layer_value(3), "%.2f s after the snap" % stuck_for)
 	while unit.is_stuck() and stuck_for < 4.0:
 		await physics_frame
 		stuck_for += 1.0 / rate
@@ -174,17 +180,25 @@ func _pulled_out() -> void:
 	await _frames(5)
 	var hole: Vector3 = unit.global_position
 	var start: Vector3 = game.player.ball_position()
-	var friend = await _bystander(start + Vector3(-12.0, 0.0, 2.0))
+	# Beside the ball's line by more than both bodies, near enough for the jaw behind it.
+	var friend = await _bystander(start + Vector3(-12.0, 0.0, BESIDE))
 	var full: float = friend.hp
 	var flail = game.combat.flail
 	var thrown: int = flail.thrown
 	game.player.source.hold = {"harpoon_held": true}
 	game.player.set_velocity_now(Vector3(-14.0, 0.0, 0.0), "test")
 	game.player.grapple_to(unit.global_position, Vector3.UP, unit)
-	await _frames(roundi(rate * 1.2))
+	var low := INF
+	var low_at := Vector3.ZERO
+	for tick in roundi(rate * 1.2):
+		await physics_frame
+		var speed: float = game.player.planar_velocity().length()
+		if speed < low:
+			low = speed
+			low_at = game.player.ball_position() - start
 	t.check("a hook pulls it out of the floor", flail.flailed > 0 and _flat(unit.global_position - hole) > 8.0, "%.1f m from its hole" % _flat(unit.global_position - hole))
 	t.check("it hangs behind the ball", _flat(unit.global_position - game.player.ball_position()) < 8.0, "%.1f m" % _flat(unit.global_position - game.player.ball_position()))
-	t.check("the ball rolls on", game.player.planar_velocity().length() > 12.0, "%.1f m/s" % game.player.planar_velocity().length())
+	t.check("the ball rolls on", low > 12.0, "slowest %.1f m/s, %s from its start" % [low, low_at])
 	t.check("it strikes the machine it is swung into", friend.hp < full, "%.0f of %.0f" % [friend.hp, full])
 	game.player.source.hold = {}
 	await _frames(roundi(rate * 1.6))
@@ -230,8 +244,9 @@ func _one_at_a_time() -> void:
 			way = game.player.planar_velocity()
 			game.player.source.hold = {}
 		elif tick > thrown_at + rate * 2:
+			# Not back onto the jaw that threw it: a ball on its lid is not on the floor.
 			if tick == thrown_at + rate * 2 + 1:
-				game.player.reset_to(ball)
+				game.player.reset_to(ball + Vector3(0.0, 0.0, -9.0))
 			if not busy.is_empty():
 				next_at = tick
 				break
@@ -239,7 +254,7 @@ func _one_at_a_time() -> void:
 	t.eq("never two jaws at once", both, 0)
 	t.check("a ball that steers right is thrown right", thrown_at >= 0 and way.length() > 8.0 and way.normalized().dot(right) > 0.9, str(way))
 	t.check("no jaw warns for four seconds after a throw", next_at < 0 or next_at - thrown_at >= rate * 4 - 1, "%.2f s" % (float(next_at - thrown_at) / rate))
-	t.check("and then they do again", next_at > 0, "")
+	t.check("and then they do again", next_at > 0, "ball %s, on the floor %s, phases %s" % [game.player.ball_position() - ball, game.player.state.grounded, pair.map(func(jaw): return jaw.phase)])
 	for jaw in pair:
 		jaw.free()
 	game.player.reset_to(ball)
