@@ -3,6 +3,7 @@ extends Node3D
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const BallLamp := preload("res://src/presentation/ball_lamp.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
 
 const GREY := Color(0.42, 0.42, 0.44)
@@ -14,6 +15,8 @@ const WAX := Color(0.78, 0.66, 0.40)
 const CLAY := Color(0.95, 0.68, 0.52)
 const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
+const STEAM_THIN_M := Vector2(6.0, 26.0)
+const EYE_REST := 0.12
 const BELTS := 7
 # The ones below it would bar the door.
 const FIRST_BELT := 2
@@ -67,6 +70,7 @@ func show_works(ball_ref, from: HeatWorks) -> void:
 	works.thrown.connect(func(at: Vector3, heat: float, _velocity: Vector3) -> void:
 		_trail_s = TRAIL_S
 		_puff(at, heat))
+	works.popped.connect(_puff.bind(0.4))
 	works.burst.connect(func(at: Vector3) -> void:
 		for i in 5:
 			_puff(at + Vector3(sin(i * TAU / 5.0) * 7.0, 0.0, cos(i * TAU / 5.0) * 7.0), 1.0))
@@ -110,9 +114,41 @@ func _view(r: Dictionary) -> Node3D:
 		"lamp":
 			mesh.size = Vector3(1.2, 3.5, 1.2)
 			color = CLAY
+		"bubble":
+			var ball_of := SphereMesh.new()
+			ball_of.radius = r.size.x * 0.5
+			ball_of.height = r.size.x
+			var stick := MeshInstance3D.new()
+			var pipe := BoxMesh.new()
+			pipe.size = Vector3(0.12, r.size.y - r.size.x, 0.12)
+			stick.mesh = pipe
+			stick.position.y = -r.size.y * 0.5
+			stick.material_override = paint(SOOT, 0.0)
+			view.add_child(stick)
+			view.mesh = ball_of
+			up = (r.size.y - r.size.x) * 0.5
+			color = Color(FIRE, 0.8)
+			glow = 1.4
+		"eye":
+			var glass := CylinderMesh.new()
+			glass.top_radius = r.size.x * 0.5
+			glass.bottom_radius = glass.top_radius
+			glass.height = 0.1
+			var rim := MeshInstance3D.new()
+			var iron := TorusMesh.new()
+			iron.inner_radius = glass.top_radius - 0.2
+			iron.outer_radius = glass.top_radius + 0.8
+			rim.mesh = iron
+			rim.scale.y = 0.2
+			rim.material_override = paint(SOOT, 0.0)
+			view.add_child(rim)
+			view.mesh = glass
+			up = 0.04 - r.size.y * 0.5
+			color = Color(GLAZE, 0.9)
+			glow = 1.0
 		"bottle":
 			return _bottle(r)
-	if r.kind != "draught":
+	if r.kind != "draught" and view.mesh == null:
 		view.mesh = mesh
 	view.material_override = paint(color, glow)
 	view.top_level = true
@@ -161,6 +197,8 @@ func _show_share(r: Dictionary, view: Node3D) -> void:
 	match r.kind:
 		"fire":
 			view.get_child(0).scale = Vector3(1.0, 1.0 + 2.0 * r.share, 1.0)
+		"eye":
+			FlashGuard.set_emission(view.material_override, EYE_REST, EYE_REST + 3.0 * r.share)
 		"draught":
 			view.get_child(0).speed_scale = 2.0 if r.fired else 1.0
 		"bottle":
@@ -245,6 +283,9 @@ func _burning() -> Array:
 			"bottle":
 				if r.share > 0.0:
 					out.append([r.frame.origin + Vector3.UP * r.size.y * (r.share - 0.4), FIRE, 6.0 * r.share, 40.0])
+			"eye":
+				if r.share > 0.0:
+					out.append([r.frame.origin + Vector3.UP * 5.0, WAX, FlashGuard.spike(0.0, 8.0 * r.share), 50.0])
 			"lamp":
 				if r.open:
 					out.append([r.frame.origin + Vector3.UP * 3.5, FIRE, 5.0, 26.0])
@@ -345,6 +386,11 @@ func _puff(at: Vector3, heat: float) -> void:
 	var out := cloud(70, 1.6, Vector2(5, 5), Color(0.95, 0.97, 1.0, 0.3), Color(0.8, 0.86, 0.95, 0.0))
 	out.one_shot = true
 	out.explosiveness = 0.94
+	# Steam between the camera and the ball is thin, so the flight it gives stays in sight.
+	var look: StandardMaterial3D = (out.draw_pass_1 as QuadMesh).material
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	look.distance_fade_min_distance = STEAM_THIN_M.x
+	look.distance_fade_max_distance = STEAM_THIN_M.y
 	var way: ParticleProcessMaterial = out.process_material
 	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	way.emission_sphere_radius = 1.5
@@ -430,7 +476,7 @@ func _process(delta: float) -> void:
 					_burnt[r.id] = r.burnt
 					_burn(r, view)
 				continue
-			"melt", "gate":
+			"melt", "gate", "bubble":
 				view.visible = not r.open
 			"bottle":
 				view.get_child(0).visible = not r.open

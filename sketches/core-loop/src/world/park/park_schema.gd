@@ -178,10 +178,10 @@ const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "headin
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
 # What heat does in a place, see heat_works.gd. "y" null stands it on the ground.
-const HEAT_KINDS := ["fire", "pool", "melt", "gate", "draught", "lamp", "fuse", "bottle", "firing"]
+const HEAT_KINDS := ["fire", "pool", "melt", "gate", "draught", "lamp", "fuse", "bottle", "firing", "bubble", "eye"]
 const HEAT_FIELDS := {"id": "s", "kind": HEAT_KINDS, "y": "n?"}
 const HEAT_PLACE := {"at": "v2", "size": "v3", "yaw_deg": "n"}
-const HEAT_KIND_FIELDS := {"melt": {"back_s": "n"}, "draught": {"push": "n", "pitch_deg": "n?", "speed": "n?"}, "fuse": {"points": "a", "opens": "s"}, "bottle": {"shots": "n"},
+const HEAT_KIND_FIELDS := {"melt": {"back_s": "n"}, "bubble": {"back_s": "n"}, "draught": {"push": "n", "pitch_deg": "n?", "speed": "n?"}, "fuse": {"points": "a", "opens": "s"}, "bottle": {"shots": "n"},
 	"firing": {"of": "a", "every_s": "v2", "rise_s": "n", "for_s": "n"}}
 
 const FALL_KINDS := ["ore_cart", "rail_cart", "drop_deck", "ore_bin", "shored_brow", "log_rick", "roof_slab", "shoring_set"]

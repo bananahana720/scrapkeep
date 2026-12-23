@@ -35,6 +35,9 @@ func _initialize() -> void:
 		_ajar(t, rate)
 	_door(t)
 	_fuse(t)
+	for rate in [60, 90, 120]:
+		_bubble(t, rate)
+	_eye(t)
 	quit(t.verdict())
 
 
@@ -215,4 +218,42 @@ func _fuse(t) -> void:
 	for i in 20:
 		works.step(1.0 / 60.0)
 	t.check("then it opens", works.rows[1].open)
+	works.free()
+
+
+# A bubble is no wall: it bursts, heats a cold ball, and is blown again only once the ball is away.
+func _bubble(t, rate: int) -> void:
+	var ball := Ball.new()
+	var works := Works.new()
+	var pops := []
+	works.popped.connect(func(at: Vector3) -> void: pops.append(at))
+	works.setup(ball, [{"kind": "bubble", "id": "b", "at": [0, 1.5, 0], "size": [2, 3, 2], "back_s": 2}])
+	t.check("%d Hz: a bubble stops nobody" % rate, works.get_child_count() == 0)
+	ball.at = Vector3(0, 1, -9)
+	works.step(1.0 / rate)
+	t.check("%d Hz: it waits for a touch" % rate, pops.is_empty() and works.glow.value == 0.0)
+	ball.at = Vector3(0, 1, -1)
+	for i in rate * 3:
+		works.step(1.0 / rate)
+	t.check("%d Hz: touched, it bursts once" % rate, pops.size() == 1 and works.rows[0].open, str(pops.size()))
+	works.reset()
+	works.step(1.0 / rate)
+	t.check("%d Hz: and the ball glows" % rate, works.glow.hot(), "heat %.2f" % works.glow.value)
+	ball.at = Vector3(0, 1, 60)
+	for i in int(rate * 2.1):
+		works.step(1.0 / rate)
+	t.check("%d Hz: then there is a new one" % rate, not works.rows[0].open)
+	works.free()
+
+
+func _eye(t) -> void:
+	var works := Works.new()
+	works.setup(Ball.new(), [{"kind": "eye", "id": "e", "at": [0, 0, 0], "size": [30, 1, 30]}])
+	works.beat_struck(1)
+	var first: float = works.rows[0].share
+	works.beat_struck(2)
+	t.check("the second blow lights the eye brighter", first > 0.0 and works.rows[0].share > first)
+	for i in 60:
+		works.step(1.0 / 60.0)
+	t.check("and it is dark a second later", works.rows[0].share == 0.0)
 	works.free()
