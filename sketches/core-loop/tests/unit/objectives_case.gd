@@ -9,6 +9,8 @@ const Hud := preload("res://src/ui/hud.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Activities := preload("res://src/world/activities.gd")
 const WardenReactor := preload("res://src/combat/warden_flume.gd")
+const T := preload("res://tests/support/t.gd")
+# PLANT --plant-line-comes-straight-back -> [cut off before it could be read, it comes back 3 s later]
 
 # The objective table (design-v3/LEGIBILITY.md, "A goal exists") and its chooser, walked on
 # bare readings with no scene: every row is reached by one reading, every row has a glyph
@@ -384,6 +386,15 @@ func _feed(tally, seconds: float, gap := 1.0) -> void:
 		elapsed += DT
 
 
+# The planted fault: a line that is back the moment the mark is gone.
+class HastyLine:
+	extends Objectives.StuckLine
+
+	func step(delta: float, stuck: bool, marked: bool, ask := "", lines := 1) -> void:
+		_away = 0.0
+		super.step(delta, stuck, marked, ask, lines)
+
+
 func _stuck_line(t) -> void:
 	for hz in [60, 90, 120]:
 		var line := Objectives.StuckLine.new()
@@ -392,7 +403,7 @@ func _stuck_line(t) -> void:
 			line.step(1.0 / hz, true, false)
 			up += 1.0 / hz if line.saying else 0.0
 		t.near("the stuck line is up once, for its seconds, at %d Hz" % hz, up, Objectives.StuckLine.SECONDS, 1.5 / hz)
-	var line := Objectives.StuckLine.new()
+	var line: Objectives.StuckLine = HastyLine.new() if T.plant_active("--plant-line-comes-straight-back") else Objectives.StuckLine.new()
 	line.step(DT, true, true)
 	t.eq("never while a mark on the ground holds it back", line.saying, false)
 	line.step(DT, true, false)
