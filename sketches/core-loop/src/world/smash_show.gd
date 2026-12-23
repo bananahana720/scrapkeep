@@ -550,17 +550,66 @@ func hang_veil(group_id: String, at: Transform3D, size: Vector2) -> void:
 	ball.radial_segments = 10
 	ball.rings = 5
 	ball.material = glass
+	var bar_y := -size.y * 0.12 + 15.0 * 0.12 + LAMP_CORD_M
+	# Bent ash pole planted on the wall top behind the veil, leaning out over the edge with tarred lashings.
+	var pole_local_z := -LAMP_BACK_M - 3.6
+	var pole_foot_y := -16.0
+	if _height.is_valid():
+		var wp := holder.to_global(Vector3(0.0, 0.0, pole_local_z))
+		var wy := float(_height.call(wp.x, wp.z))
+		if wy > 1.0:
+			pole_foot_y = wy - holder.global_position.y - 1.2
+	var wood := SurfaceTool.new()
+	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lash := SurfaceTool.new()
+	lash.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var elbow := Vector3(0.0, bar_y - 2.6, pole_local_z + 0.8)
+	var tip := Vector3(0.0, bar_y, -LAMP_BACK_M)
+	_add_taper_rod(wood, Vector3(0.0, pole_foot_y, pole_local_z - 0.6), elbow, 0.42, 0.28, 6)
+	_add_taper_rod(wood, elbow, tip + Vector3(0.0, 0.6, 0.4), 0.28, 0.20, 6)
+	# Horizontal cross-bar carrying all four lamp cords cleanly.
+	_add_taper_rod(wood, Vector3(-16.4, bar_y, -LAMP_BACK_M), Vector3(16.4, bar_y, -LAMP_BACK_M), 0.16, 0.16, 6)
+	# Diagonal brace from lower bent mast out to the cross-bar midpoint + flanking knee braces.
+	_add_taper_rod(wood, Vector3(0.0, pole_foot_y + 3.0, pole_local_z - 0.2), tip, 0.18, 0.14, 6)
+	for sx: float in [-1.0, 1.0]:
+		_add_taper_rod(wood, elbow, Vector3(sx * 10.0, bar_y, -LAMP_BACK_M), 0.14, 0.11, 6)
+		_add_taper_rod(lash, Vector3(sx * 10.0, bar_y - 0.22, -LAMP_BACK_M), Vector3(sx * 10.0, bar_y + 0.22, -LAMP_BACK_M), 0.22, 0.22, 6)
+	_add_taper_rod(lash, elbow + Vector3(0.0, -0.32, 0.0), elbow + Vector3(0.0, 0.32, 0.0), 0.36, 0.36, 6)
+	_add_taper_rod(lash, tip + Vector3(0.0, -0.28, 0.0), tip + Vector3(0.0, 0.28, 0.0), 0.29, 0.29, 6)
+	wood.generate_normals()
+	var pole_mesh := MeshInstance3D.new()
+	pole_mesh.name = "VeilLampPole"
+	pole_mesh.mesh = wood.commit()
+	pole_mesh.material_override = _screen_wood_mat()
+	pole_mesh.visibility_range_end = SEEN_M
+	holder.add_child(pole_mesh)
+	lash.generate_normals()
+	var lash_mesh := MeshInstance3D.new()
+	lash_mesh.name = "VeilLampLashing"
+	lash_mesh.mesh = lash.commit()
+	lash_mesh.material_override = _screen_rope_mat()
+	lash_mesh.visibility_range_end = SEEN_M
+	holder.add_child(lash_mesh)
+
 	for x: float in [-15.0, -5.0, 5.0, 15.0]:
 		var lamp := MeshInstance3D.new()
 		lamp.mesh = ball
 		lamp.position = Vector3(x, -size.y * 0.12 + absf(x) * 0.12, -LAMP_BACK_M)
 		holder.add_child(lamp)
+		var cord_len := bar_y - lamp.position.y
 		var cord := MeshInstance3D.new()
 		cord.mesh = BoxMesh.new()
-		(cord.mesh as BoxMesh).size = Vector3(0.12, LAMP_CORD_M, 0.12)
+		(cord.mesh as BoxMesh).size = Vector3(0.12, cord_len, 0.12)
 		cord.material_override = _rope_material()
-		cord.position = lamp.position + Vector3.UP * LAMP_CORD_M * 0.5
+		cord.position = Vector3(x, lamp.position.y + cord_len * 0.5, -LAMP_BACK_M)
 		holder.add_child(cord)
+		var tie_knot := MeshInstance3D.new()
+		var knot_box := BoxMesh.new()
+		knot_box.size = Vector3(0.32, 0.34, 0.32)
+		tie_knot.mesh = knot_box
+		tie_knot.material_override = _screen_rope_mat()
+		tie_knot.position = Vector3(x, bar_y, -LAMP_BACK_M)
+		holder.add_child(tie_knot)
 	# The light of the lamps on a cloth at the back of the slot. No real light, so nothing goes with the stage.
 	var back := MeshInstance3D.new()
 	back.mesh = _hung(size * Vector2(0.94, 0.62), Vector2i(8, 6), 0.35)

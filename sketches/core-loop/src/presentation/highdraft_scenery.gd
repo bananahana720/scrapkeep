@@ -2185,14 +2185,22 @@ static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
 				var pwp := at + fwd * (origin_z + pad_lz)
 				pads.append(Transform3D(pbasis, Vector3(pwp.x, base_y + pc + 0.12, pwp.y)))
 			continue
-		var half_w := minf(w * 0.5 + 2.6, 16.0) if is_lip else clampf(w * 0.30, 8.5, 13.0)
+		var half_w := minf(w * 0.5 + 2.6, 16.0) if is_lip else clampf(w * 0.30, 8.5, maxf(8.5, d * 0.5 - 4.4))
 		var lead := d * (0.28 if is_isle else 0.15)
 		var deck_y := _height(ground, map, at.x, at.y)
 		for side in [-1.0, 1.0]:
 			var pos: Vector2 = at + fwd * lead + right * (half_w * float(side))
 			var y := _height(ground, map, pos.x, pos.y)
-			# Skip flanks that drop off a sheer cliff edge rather than seating on the island deck.
+			# Require the beacon and a 3 m collar all round to sit solidly on stone.
 			if absf(y - deck_y) > 7.5:
+				continue
+			var on_rim := false
+			for off: Vector2 in [Vector2(3.0, 0), Vector2(-3.0, 0), Vector2(0, 3.0), Vector2(0, -3.0)]:
+				var near_y := _height(ground, map, pos.x + off.x, pos.y + off.y)
+				if absf(near_y - y) > 1.2:
+					on_rim = true
+					break
+			if on_rim:
 				continue
 			var scale := 1.25 if is_isle else 1.05
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
