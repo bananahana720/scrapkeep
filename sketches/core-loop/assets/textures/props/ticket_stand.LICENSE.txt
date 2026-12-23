@@ -1,0 +1,2 @@
+ticket_stand_c.webp, ticket_stand_n.webp and ticket_stand_m.webp
+Baked by tools/blender/ticket_stand.py from our own model. Every surface is computed there, no photograph or scan is used.

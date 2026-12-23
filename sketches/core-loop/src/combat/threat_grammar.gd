@@ -314,6 +314,11 @@ static func lob_bump(gravity: float, seconds: float) -> float:
 	return 0.5 * gravity * seconds * seconds
 
 
+# Whether any mark still warns. One that burns already has said its piece.
+static func warning_up(tree: SceneTree) -> bool:
+	return tree.get_nodes_in_group(GROUP).any(func(mark): return not mark.has_method("is_live") or not mark.is_live())
+
+
 # Choose the stroke once at commitment so a moving camera cannot change a live tell.
 static func close_crowd(tree: SceneTree, centre: Vector3) -> bool:
 	if tree.get_node_count_in_group("enemy") <= 2 * Density.ENEMY_SCALE and tree.get_node_count_in_group(GROUP) < Density.THREAT_SCALE:
