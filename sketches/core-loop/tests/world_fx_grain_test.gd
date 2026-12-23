@@ -202,3 +202,5 @@ func _foam() -> void:
 class _FakeWater extends Node3D:
 	var surface
 	var depth_m := 1.2
+	func wets(at: Vector2) -> bool:
+		return surface.height(at) > -INF

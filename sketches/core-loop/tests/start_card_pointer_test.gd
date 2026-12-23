@@ -85,6 +85,11 @@ func _begin(won: bool) -> void:
 	game.test_mode = false
 	game.bot_driven = false
 	game.flow.show_start_card()
+	if not won:
+		# Where a rack stands the gift hangs on it and no card comes. The card is for a map without one.
+		t.check("no card while the gift hangs on a rack", game.build.racks.gift_waits() and not game.flow.start_card.showing())
+		game.build.racks.clear()
+		game.flow.show_start_card()
 	await _frames(2)
 
 
@@ -293,7 +298,8 @@ func _rung() -> void:
 		t.check("rung: pause closed again", not menu.is_open())
 	game.flow._engage()
 	await _frames(2)
-	t.check("rung: engaging stage 1's Warden closes the tier, the card stays", not game.run.run_tier_open() and card.showing() and not card.wants_pointer())
+	t.check("rung: engaging stage 1's Warden closes the tier and the card, the gift stays on its rack", not game.run.run_tier_open()
+		and not card.showing() and not card.wants_pointer() and game.build.racks.gift_waits())
 	t.check("rung: look comes back", game.captured and not game.get_meta("menu_held", false))
 	yaw = game.camera.yaw
 	await _send(_motion())
