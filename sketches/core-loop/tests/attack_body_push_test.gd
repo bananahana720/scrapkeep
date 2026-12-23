@@ -2,8 +2,8 @@ extends SceneTree
 
 # An attacking body sends one push, the one its attack asks for. A lunge or charge moves far
 # faster than any walk, and the ball's solid contact with that body must not add a push of its
-# own: a resting ball leaves at the attack's push, a rolling or crossing ball keeps its travel,
-# and a fast ball still strikes the body it meets.
+# own: a resting ball leaves at the attack's push and the attacker is not hurt by it, a rolling or
+# crossing ball keeps its travel, and a fast ball still strikes the body it meets.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -18,6 +18,8 @@ const T := preload("res://tests/support/t.gd")
 const TURN_DEG := 9.3
 # The lift of the push and a tick of the slope.
 const SLACK := 2.0
+# What a lunge's push sends upward (chaser.gd).
+const LUNGE_UP := 2.0
 const WATCH_S := 2.0
 # Closer than this an attack has no run at the ball.
 const NEAREST := 4.0
@@ -108,14 +110,20 @@ func _resting(kind: String, warning: int, push: float) -> void:
 	if enemy == null:
 		return
 	var fastest := 0.0
+	var rose := 0.0
+	var whole: float = enemy.hp
 	var from: Vector3 = _game.player.shown_position()
 	for i in int(WATCH_S * Engine.physics_ticks_per_second):
 		await physics_frame
 		fastest = maxf(fastest, _planar(_game.player.state.velocity).length())
+		rose = maxf(rose, _game.player.state.velocity.y)
 		if _hits > 0 and _planar(_game.player.shown_position() - from).length() > 1.0:
 			break
 	_t.check("%s: the attack reaches the resting ball" % kind, _hits > 0)
 	_t.check("%s: the ball leaves at the attack's push, %.0f m/s" % [kind, push], fastest > push * 0.5 and fastest <= push + SLACK, "fastest %.1f" % fastest)
+	_t.check("%s: the attack does not hurt the attacker" % kind, is_equal_approx(enemy.hp, whole), "%.0f of %.0f" % [enemy.hp, whole])
+	if kind == "chaser":
+		_t.check("chaser: the ball is not thrown upward", rose <= LUNGE_UP + SLACK, "rose at %.1f m/s" % rose)
 	enemy.free()
 
 
