@@ -131,6 +131,8 @@ const PARK_FIELDS := {
 	"size": "v3", "yaw_deg": "n", "verb": VERBS, "ride_fact": "s", "home": "s", "recipe": "s",
 	"stamp": STAMPS, "hole": "b", "budget": BUDGETS, "routes": "a", "fragment": "s",
 }
+# Loose stones and scrap lie on ground rows, and never where something is built. "stones_off_m" on a ground row keeps them
+# off its footprint and this many metres round it. It counts to a stone's middle, so allow for half a stone.
 const FITS := ["seat", "tile", "drape"]
 const COVERS := ["hard", "soft", "surface"]
 const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
@@ -1006,6 +1008,11 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "wall", "wall needs a radius over its curl and an arc that runs forward")
 	if row.has("roped") and not row["roped"] is bool:
 		_add(out, id, "type", "roped %s is no bool" % str(row["roped"]))
+	if row.has("stones_off_m"):
+		if row["element"] != "ground":
+			_add(out, id, "stones_off_m", "stones_off_m belongs on a ground row; loose stones already keep off a %s" % row["element"])
+		elif not _is_num(row["stones_off_m"]) or row["stones_off_m"] < 0.0:
+			_add(out, id, "stones_off_m", "stones_off_m %s is no distance in metres" % str(row["stones_off_m"]))
 	if row.has("lip_lamps") and not row["lip_lamps"] in LIP_LAMPS:
 		_add(out, id, "enum", "lip_lamps %s is not in its list" % str(row["lip_lamps"]))
 	if row.has("clear_view"):

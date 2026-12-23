@@ -1549,6 +1549,30 @@
    }
   },
   {
+   "id": "far_park_islands_signs_0",
+   "path": "res://assets/far/park_islands/signs_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original mine headframe and falling water made in tools/far_signs.py",
+    "recipe": "python tools/far_signs.py, then tools/far_bundle.py."
+   }
+  },
+  {
+   "id": "far_park_islands_signs_1",
+   "path": "res://assets/far/park_islands/signs_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original mine headframe and falling water made in tools/far_signs.py",
+    "recipe": "python tools/far_signs.py, then tools/far_bundle.py."
+   }
+  },
+  {
    "id": "far_park_pit_collar_0",
    "path": "res://assets/far/park_pit/collar_0.glb",
    "class": "landform",
@@ -49494,7 +49518,7 @@
    "path": "res://assets/models/world_one/canal_intake_board.glb",
    "pivot": "floor, middle; painted face towards -z (upstream)",
    "provenance": {
-    "note": "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads with rust under them",
+    "note": "Five upright planks on three rails; a cream triangle warning and a band of slashes, worn; nail heads with rust under them",
     "recipe": "tools/blender/world_one/canal_intake_board.py"
    },
    "ships": true,
@@ -56489,6 +56513,28 @@
    "exception_why": "Separate Base (6 mats: ash_spar/ash_beam/ash_planks/canvas/cast_bronze/tarred_rope), moving Arm (1 mat cast_bronze), and Lamp (1 mat lamp) = 8 draws."
   },
   {
+   "id": "hd_deck_back",
+   "path": "res://assets/models/world_three/hd_deck_back.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_cloth.gd (World 3 boards behind the planks along a hole in a deck)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_deck_back.py",
+    "note": "Two rows of ash boards behind an hd_deck_edge, in line with the backs of two hd_deck_corner pieces."
+   }
+  },
+  {
+   "id": "hd_deck_corner",
+   "path": "res://assets/models/world_three/hd_deck_corner.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_cloth.gd (World 3 boards over the corners of a hole in a deck)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_deck_corner.py",
+    "note": "Mitred ash boards along the slant of a hole's corner, held by two iron straps. Fits between two hd_deck_edge pieces."
+   }
+  },
+  {
    "id": "hd_deck_edge",
    "path": "res://assets/models/world_three/hd_deck_edge.glb",
    "class": "park_large",
@@ -56742,6 +56788,17 @@
     "draws": 5
    },
    "exception_why": "Separate Base (ash_beam+cast_bronze), hinged Bend (cast_bronze), soot-switchable upper Collar (cast_bronze), and switchable Lamp (lightning) = 5 draws."
+  },
+  {
+   "id": "hd_net_ring",
+   "path": "res://assets/models/world_three/hd_net_ring.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/lid_net.gd (World 3 rings a net over a hole is tied to)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_net_ring.py",
+    "note": "Forged eye on a small bolted plate."
+   }
   },
   {
    "id": "hd_ropeway_bale",
@@ -61170,6 +61227,28 @@
    }
   },
   {
+   "id": "works_steel_dents.webp",
+   "path": "res://assets/textures/pbr/works_steel_dents.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "normal map of rolled plate: waves, dents and pits, made from noise"
+   }
+  },
+  {
+   "id": "works_steel_wear.webp",
+   "path": "res://assets/textures/pbr/works_steel_wear.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "rust blooms, paint flakes, scratches and runs, one per channel, made from noise"
+   }
+  },
+  {
    "id": "pilot-illustrated-fabric.webp",
    "path": "res://assets/textures/pilot-illustrated-fabric.webp",
    "class": "texture",
@@ -63271,6 +63350,8 @@
   "far_park_islands_collar_4",
   "far_park_islands_own_0.webp",
   "far_park_islands_own_1.webp",
+  "far_park_islands_signs_0",
+  "far_park_islands_signs_1",
   "far_park_pit_collar_0",
   "far_park_pit_collar_1",
   "far_park_pit_collar_2",
@@ -63577,6 +63658,8 @@
   "hd_canvas_end_lod1",
   "hd_cradle",
   "hd_cradle_lod1",
+  "hd_deck_back",
+  "hd_deck_corner",
   "hd_deck_edge",
   "hd_deck_edge_lod1",
   "hd_mast",
@@ -63592,6 +63675,7 @@
   "hd_mooring_windlass_lod2",
   "hd_needle",
   "hd_needle_lod1",
+  "hd_net_ring",
   "hd_ropeway_bale",
   "hd_ropeway_bale_lod1",
   "hd_ropeway_bale_lod2",
@@ -64894,6 +64978,8 @@
   "works_derrick",
   "works_nr.webp",
   "works_sluice",
+  "works_steel_dents.webp",
+  "works_steel_wear.webp",
   "workshop-enamel-painted.webp",
   "world_one_ah.webp",
   "world_one_nr.webp",
