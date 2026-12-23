@@ -56,6 +56,7 @@ const LINER := preload("res://assets/park/spillway_chute_liner.tres")
 const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
 const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
+const PAINTED_DECK := preload("res://assets/park/spillway_painted_deck.tres")
 const DECK := preload("res://assets/park/spillway_deck.tres")
 const CANAL := preload("res://assets/park/canal_lining.tres")
 const POURED := preload("res://assets/park/poured_concrete.tres")
@@ -136,10 +137,10 @@ const EXPOSED_FACES := {
 	"plate_kicker_18x4x10": DECK,
 	"plate_kicker_16x6x24": DECK,
 	"plate_kicker_8x3x20": DECK,
-	"dam_survey_gate_red": FOUNDRY,
-	"dam_survey_gate_blue": FOUNDRY,
-	"dam_pipeline_bridge": FOUNDRY,
-	"dam_crest_rail": FOUNDRY,
+	"dam_survey_gate_red": PAINTED_DECK,
+	"dam_survey_gate_blue": PAINTED_DECK,
+	"dam_pipeline_bridge": PAINTED_DECK,
+	"dam_crest_rail": PAINTED_DECK,
 	"gap_work_deck": CONDUIT,
 	"surge_pylon_28": POURED,
 	"surge_pylon_48": POURED,
@@ -752,7 +753,7 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			if active == null:
 				continue
 			var slot := String(active.resource_name).to_lower()
-			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or (face == FOUNDRY and slot == "steel"):
+			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or ((face == FOUNDRY or face == PAINTED_DECK) and slot == "steel"):
 				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else face
 				view.set_surface_override_material(i, finish)
 				if finish == POURED and recipe in FOOTED:
