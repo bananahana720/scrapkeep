@@ -69,13 +69,19 @@ const SOUNDS := ["cog_tick", "cog_tick", "cog_tick", "lock_tick", "arena_lock_sl
 const LOOSE_SPEED := 6.0
 const LOOSE_R := 14.0
 const LOOSE_TURN := 0.32
+# A ball that has been slow for this long out of the last glove's reach is walked up to, this near and at most this far out.
+const COMES_AFTER := 2.0
+const COMES_NEAR := 20.0
+const COMES_OUT := 23.0
+# It keeps this far from the weights that lie on the floor.
+const WEIGHT_CLEAR := 2.9
 const FACE_RATE := 1.25
 const FACE_RATE_TIRED := 0.65
 const TIRED_SECONDS := 20.0
 const BEHIND := deg_to_rad(100.0)
 const IN_FRONT := deg_to_rad(80.0)
 const SLAP_AT := deg_to_rad(55.0)
-const SLAP_RANGE := 24.0
+const SLAP_RANGE := MindAttacks.LOOSE_REACH
 # How far round from where it faces the last glove can still slap.
 const SLAP_ROUND := deg_to_rad(145.0)
 const SLAP_REST := 1.1
@@ -157,6 +163,8 @@ var _leaning := 0.0
 var _whip := 0.0
 var _went := Vector3.ZERO
 var _bend := 0.0
+var _slow_for := 0.0
+var _comes := false
 var _roll_heard := 0.0
 
 
@@ -181,11 +189,51 @@ func bound_r() -> float:
 func _route(_elapsed: float) -> Vector3:
 	if phase < LAST_PHASE:
 		return Vector3.ZERO
+	if _comes:
+		return _up_to_ball()
 	return _step_off.rotated(Vector3.UP, _loose_since * LOOSE_TURN) * LOOSE_R
 
 
+# Where the machine stands so that the last glove reaches the ball. It stops as soon as it is near enough.
+func _up_to_ball() -> Vector3:
+	var ball: Vector3 = (ctx.player.ball_position() - _hub()).slide(Vector3.UP)
+	if ball.distance_to(_travel) <= COMES_NEAR:
+		return _travel
+	var out := ball.normalized()
+	var at := out * minf(ball.length() - COMES_NEAR, COMES_OUT)
+	for weight in _lying_weights():
+		if at.distance_to(weight) < WEIGHT_CLEAR:
+			at = weight + _aside(out, at - weight) * WEIGHT_CLEAR
+	return at
+
+
+# Straight there, or past the weight that lies in the way.
+func _step_towards(to: Vector3) -> Vector3:
+	for weight in _lying_weights():
+		var by := Geometry3D.get_closest_point_to_segment(weight, _travel, to)
+		if by.distance_to(weight) < WEIGHT_CLEAR - 0.05:
+			to = weight + _aside((to - _travel).normalized(), by - weight) * (WEIGHT_CLEAR + 0.5)
+	return to
+
+
+# Square to the `way`, on the side `off` lies on.
+static func _aside(way: Vector3, off: Vector3) -> Vector3:
+	var side := way.cross(Vector3.UP)
+	return side if side.dot(off) >= 0.0 else -side
+
+
+func _lying_weights() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for weight in room.weights:
+		out.append((weight.global_position - _hub()).slide(Vector3.UP))
+	return out
+
+
 func mount_offset(_body, elapsed: float) -> Vector3:
-	_travel = _travel.move_toward(_route(elapsed), LOOSE_SPEED * get_physics_process_delta_time())
+	var to := _route(elapsed)
+	if phase == LAST_PHASE:
+		to = _step_towards(to)
+	_travel = _travel.move_toward(to, LOOSE_SPEED * get_physics_process_delta_time())
 	return _travel
 
 
@@ -909,6 +957,8 @@ func _step_loose(delta: float) -> void:
 	_loose_since += delta
 	bells.step_lost(delta, ball)
 	_slap_rest = maxf(0.0, _slap_rest - delta)
+	_slow_for = _slow_for + delta if ball_slow() else 0.0
+	_comes = _slow_for >= COMES_AFTER and (_comes or to.length() > SLAP_RANGE)
 	if to.length() < 0.5:
 		return
 	var turn: float = gloves.facing.signed_angle_to(to.normalized(), Vector3.UP)
@@ -1084,6 +1134,8 @@ func _enter_phase(next: int) -> void:
 	elif phase >= 3:
 		guard.gloves = 1
 		gloves.keep_one()
+	_slow_for = 0.0
+	_comes = false
 	if phase == LAST_PHASE:
 		_loose_since = 0.0
 		if _sound() != null:
