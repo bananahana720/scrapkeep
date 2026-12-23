@@ -15,7 +15,7 @@ extends SceneTree
 # - lead = onset - start, at least TelegraphRecord.REACTION_FLOOR on every spawn, and within
 #   one tick of the record's pre_shoot; no hit lands on the ball before onset;
 # - overlap = intersection over union, on a ground grid, of the area drawn at telegraph start
-#   (the windup descriptor, the fields the painter reads) and the area the hit test holds at
+#   (the windup descriptor, less what the blow's reach cuts) and the area the hit test holds at
 #   onset (Telegraph.contains; a wave's front swept over its run); at least OVERLAP_FLOOR;
 # - the marker class read from the committed geometry and the band class read from the attack
 #   type equal the record's, the same on all 50 spawns, and the radius matches the record.
@@ -34,6 +34,7 @@ const Swarm := preload("res://src/combat/swarm.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
+const Reach := preload("res://src/combat/reach.gd")
 const RECORD_PATH := "res://src/combat/telegraph_record.gd"
 const LEGIBILITY_PATH := "res://design-v3/LEGIBILITY.md"
 
@@ -176,6 +177,10 @@ func _overlap(drawn: Dictionary, tele: Node3D) -> float:
 		for i in WAVE_SAMPLES:
 			ages.append(tele.warn_seconds + run * float(i) / float(WAVE_SAMPLES - 1))
 	var saved_age: float = tele.age
+	# A wall or a ledge past the blow's reach is left out of the mark as it is of the hit.
+	var ground := func(at: Vector3) -> float: return Telegraph.ground_under(terrain, at)
+	var reach := Reach.new()
+	reach.lay(drawn, ground)
 	var both := 0
 	var either := 0
 	for ix in GRID:
@@ -183,7 +188,7 @@ func _overlap(drawn: Dictionary, tele: Node3D) -> float:
 			var x := box.position.x + box.size.x * (float(ix) + 0.5) / float(GRID)
 			var z := box.position.y + box.size.y * (float(iz) + 0.5) / float(GRID)
 			var p := _ground(x, z, terrain)
-			var drawn_in := _drawn(drawn, p)
+			var drawn_in := _drawn(drawn, p) and reach.reaches(p, ground)
 			var hurt_in := false
 			for age in ages:
 				if age != null:

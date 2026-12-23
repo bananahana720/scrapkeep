@@ -27,9 +27,13 @@ const ABOVE_M := 1.2
 const DISC_SIDES := 12
 # Seconds the light takes to go out once the blow has landed. Out means safe.
 const OUT_S := 0.15
-# The mesh painter's marks that stand up in the air; everything else it drew lies on the floor.
-const STANDING_ROLES := ["band", "band_top", "trace", "trace_under"]
+# The mesh painter's marks that stay painted: those that stand up in the air, and a boss's brass
+# rim ticks, which say whose blow it is. Everything else it drew on the floor is the light's.
+const STANDING_ROLES := ["band", "band_top", "trace", "trace_under", "owner"]
 
+# Off, a floor mark is left to the mesh painter, as one in the air is: the painter's own tests
+# draw that way.
+static var floor_light := true
 static var _box: BoxMesh
 static var _drum: CylinderMesh
 static var _material: ShaderMaterial
@@ -47,6 +51,7 @@ var _lit := AABB()
 
 
 static func reset_for_tests() -> void:
+	floor_light = true
 	_box = null
 	_drum = null
 	_material = null

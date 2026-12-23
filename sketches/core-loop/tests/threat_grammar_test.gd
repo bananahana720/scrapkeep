@@ -2,6 +2,7 @@ extends SceneTree
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -44,6 +45,7 @@ func _initialize() -> void:
 
 
 func _process(_delta: float) -> bool:
+	_check_floor_kinds()
 	_check_grammars()
 	_check_stances()
 	_check_wave()
@@ -90,6 +92,23 @@ func _mark(d: Dictionary, role: String) -> Dictionary:
 		if m["role"] == role:
 			return m
 	return {}
+
+
+# Each type is its own shape on the floor too, where the ground light draws it
+# (combat/ground_light.gd). Everything after this reads the mesh painter's grammar, as a mark in
+# the air or in a crowd is still drawn, so the floor light goes off.
+func _check_floor_kinds() -> void:
+	var kinds: Array = []
+	for node: Node3D in [Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3.ZERO, 6.0),
+			Telegraph.wave(_world, _ground, Vector3(40.0, 0.0, 0.0), 20.0, 8.0, 1.0),
+			Telegraph.ring(_world, _ground, Threat.Type.PROJECTILE, Vector3(80.0, 0.0, 0.0), 3.6),
+			Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(0.0, 0.0, 40.0), Vector3.RIGHT, 11.0, 3.0)]:
+		kinds.append(int((node.light().get_instance_shader_parameter("fill") as Vector4).y))
+		node.free()
+	_report("four shapes on the floor", kinds == [GroundLight.AREA, GroundLight.SWEEP, GroundLight.SHOT, GroundLight.LANE]
+			or kinds == [GroundLight.AREA, GroundLight.RING_FRONT, GroundLight.SHOT, GroundLight.LANE],
+		"the light paints instant, wave, projectile and lane as kinds %s" % [kinds])
+	GroundLight.floor_light = false
 
 
 func _check_grammars() -> void:
@@ -206,8 +225,9 @@ func _check_stances() -> void:
 	var hd: Dictionary = h.descriptor()
 	var owner := _mark(hd, "owner")
 	_report("boss owner mark", hd["tone"] == Palette.HAZARD and owner.get("owner") == Palette.BRASS and owner.get("tone") == Color(Palette.BRASS, 1.0)
-			and h.is_in_group(Threat.GROUP) and h.painter().vertex_count("stripe") > 0,
-		"a brass boss hazard draws its danger in HAZARD stripes and marks its owner with brass rim ticks")
+			and h.is_in_group(Threat.GROUP) and h.painter().vertex_count("base") > 0
+			and int((h.light().get_instance_shader_parameter("fill") as Vector4).y) == GroundLight.AREA,
+		"a brass boss hazard is lit as barred HAZARD danger and paints brass rim ticks that mark its owner")
 	for node in [lift, mine, h]:
 		node.free()
 

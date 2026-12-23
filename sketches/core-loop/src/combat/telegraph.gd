@@ -430,7 +430,7 @@ func _build() -> void:
 	add_child(_painter)
 	# A warning in a crowd stays painted: its passes merge crossing lanes into one fill and clear
 	# the ground a runner has left, which one light to a mark cannot do.
-	if not aerial and not _crowd_warning:
+	if not aerial and not _crowd_warning and GroundLight.floor_light:
 		_light = GroundLight.new()
 		add_child(_light)
 	if _crowd_warning:

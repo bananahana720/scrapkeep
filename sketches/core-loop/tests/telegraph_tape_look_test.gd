@@ -12,7 +12,7 @@ const GroundLight := preload("res://src/combat/ground_light.gd")
 # clear look with the hostile stripes back as a faint band of the same red.
 # A floor mark is now the ground light's (combat/ground_light.gd), which no look changes: it bars
 # a hostile fill and dashes the edge of the player's own. The looks still paint what the mesh
-# painter draws, and are read off a bare painter here.
+# painter draws, and are read off it here with the floor light off.
 #   - tape is a soft look and a haze look: everything clear changed stays changed;
 #   - a hostile ring's fill layers draw the stripe pattern; the player's own amber ring and a
 #     harmless bone ring draw none;
@@ -35,29 +35,18 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# Which of a ring's painter layers that hold any geometry draw with the stripe pattern.
+# Which of a ring's layers that hold any geometry draw with the stripe pattern.
 func _striped_layers(world: Node3D, tone: Color) -> Array:
 	var ring: Node3D = Telegraph.ring(world, Flat.new(), Threat.Type.INSTANT, Vector3.ZERO, 3.0, 3.5, tone)
-	var zone: Dictionary = ring.descriptor()
-	ring.free()
-	var painter := Threat.Painter.new()
-	painter.flat_ground = true
-	world.add_child(painter)
-	# Unbatched, so every layer is a node of this painter's own to read.
-	Threat.Painter.batching_enabled = false
-	# As a mark in the air paints an instant ring (telegraph.gd).
-	painter.driven = true
-	painter.paint(Threat.marks(zone, false) + Threat.driven_marks(zone), Threat.ALL_BUILD_LAYERS)
-	Threat.Painter.batching_enabled = true
 	var out := []
-	for layer in painter._layers:
-		var view: MeshInstance3D = painter._layers[layer]
+	for layer in ring.painter()._layers:
+		var view: MeshInstance3D = ring.painter()._layers[layer]
 		if view.mesh == null or view.mesh.get_surface_count() == 0:
 			continue
 		var mat = view.material_override
 		if (mat is ShaderMaterial and mat.shader.code.contains("#define STRIPES")) or (mat is StandardMaterial3D and mat.albedo_texture != null):
 			out.append(layer)
-	painter.free()
+	ring.free()
 	out.sort()
 	return out
 
@@ -87,6 +76,7 @@ static func _faint_but_there(p: Dictionary) -> bool:
 func _run() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
+	GroundLight.floor_light = false
 	Threat.set_look("tape")
 	_t.check("tape is a soft look and a haze look", Threat.soft() and Threat.haze() and Threat.striped())
 	var hostile := _striped_layers(world, Palette.HAZARD)
@@ -105,6 +95,7 @@ func _run() -> void:
 	_t.check("planted: a band as light as the rest carries no shape", not _faint_but_there({"light": 1.0, "dark": 1.0, "share": 0.35}))
 	_t.check("planted: classic's charcoal bar is not faint", not _faint_but_there(classic))
 	Threat.reset_for_tests()
+	GroundLight.floor_light = true
 	_t.check("with no look set, the shipping default is lamp", Threat.look() == "lamp", Threat.look())
 	var kinds := [Palette.HAZARD, Palette.AMBER, Palette.SAND].map(func(tone: Color) -> int:
 		var ring: Node3D = Telegraph.ring(world, Flat.new(), Threat.Type.INSTANT, Vector3.ZERO, 3.0, 3.5, tone)

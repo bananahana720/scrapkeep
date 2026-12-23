@@ -2,6 +2,7 @@ extends SceneTree
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 
 # A combat telegraph on a slope is drawn on the ground under each mark, so its drawn
 # height band ends where contains() ends, uphill and downhill.
@@ -49,6 +50,8 @@ func _check(name: String, ok: bool, detail: String) -> void:
 
 
 func _run() -> void:
+	# A floor mark is lit, not meshed: this reads the painter's, as for a mark it still draws.
+	GroundLight.floor_light = false
 	var world := Node3D.new()
 	root.add_child(world)
 	var lane = Telegraph.lane(world, Slope.new(), Threat.Type.LANE, Vector3.ZERO, Vector3(0, 0, 1), 20.0, 3.0, 3.5)
