@@ -21,6 +21,8 @@ signal bumped(at: Vector3, normal: Vector3, speed: float)
 var tuning
 var state
 var drive_basis := Basis.IDENTITY
+# The view's frame where it is not the keys' frame.
+var seen_basis: Variant = null
 signal velocity_setting
 signal teleporting
 var intent
@@ -272,12 +274,14 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 			body_state.angular_velocity = _submitted_spin
 	for body in _attacking:
 		attacked.emit(body)
-	Augments.apply(kit, state, tuning, intent, drive_basis, body_state)
+	var view: Basis = drive_basis if seen_basis == null else seen_basis
+	Augments.apply(kit, state, tuning, intent, view, body_state, drive_basis)
 	if kit != null and kit.gliding:
 		body_state.apply_central_force(Rules.sail_push(state, tuning, Rules.level_way(intent, drive_basis), intent.move) * mass)
 	_launched = _launched or held or (kit != null and kit.line_state == Augments.LINE_SMASH)
 	if not body_state.linear_velocity.is_finite():
 		body_state.linear_velocity = Vector3.ZERO
+	state.swing_on_rope(Augments.swings(kit, origin, state.swing > 0.0), delta)
 	_publish_kit(body_state)
 
 	if Augments.holding(kit):
@@ -287,7 +291,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		_submitted_spin = body_state.angular_velocity
 		return
 
-	var boost := Rules.boost(state, tuning, intent, wish, -drive_basis.z)
+	var boost := Rules.boost(state, tuning, intent, wish, -view.z)
 	if boost != Vector3.ZERO:
 		body_state.apply_central_impulse(boost * mass)
 		_launched = true

@@ -42,7 +42,7 @@
    "route": "side_raft",
    "hazards": [
     "needle_strikes",
-    "raft_drop"
+    "needle_kites"
    ],
    "reward": "kite_raft",
    "payload": {

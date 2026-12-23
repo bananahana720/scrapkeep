@@ -1,0 +1,2 @@
+coal_bucket_c.webp, coal_bucket_n.webp and coal_bucket_m.webp
+Baked by tools/blender/coal_bucket.py from our own model. Every surface is computed there, no photograph or scan is used.

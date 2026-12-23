@@ -7,16 +7,17 @@ extends RefCounted
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 
 # Stage 1 to 6: warning before a hit, least time between two hits, attackers at
-# once, the width of the arc the pack leaves open, and the share of the standard
-# hull (core/damage_rule.gd) an ordinary hit costs (rolling or stopped). "glance"
-# is how much of that a ball at cruising speed still pays, 0 for nothing.
+# once, small machines that may attack at once while a Warden or boss is awake,
+# the width of the arc the pack leaves open, and the share of the standard hull
+# (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
+# "glance" is how much of that a ball at cruising speed still pays, 0 for nothing.
 const STAGES := [
-	{"warn": 1.5, "gap": 0.6, "attackers": 3, "exit_deg": 90.0, "hit": 0.10, "glance": 0.0},
-	{"warn": 1.4, "gap": 0.55, "attackers": 3, "exit_deg": 84.0, "hit": 0.12, "glance": 0.0},
-	{"warn": 1.3, "gap": 0.45, "attackers": 3, "exit_deg": 78.0, "hit": 0.13, "glance": 0.0},
-	{"warn": 1.2, "gap": 0.45, "attackers": 3, "exit_deg": 72.0, "hit": 0.14, "glance": 0.0},
-	{"warn": 1.1, "gap": 0.4, "attackers": 4, "exit_deg": 66.0, "hit": 0.15, "glance": 0.0},
-	{"warn": 1.0, "gap": 0.35, "attackers": 4, "exit_deg": 60.0, "hit": 0.16, "glance": 0.0},
+	{"warn": 1.5, "gap": 0.6, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10, "glance": 0.0},
+	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12, "glance": 0.0},
+	{"warn": 1.3, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 78.0, "hit": 0.13, "glance": 0.0},
+	{"warn": 1.2, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 72.0, "hit": 0.14, "glance": 0.0},
+	{"warn": 1.1, "gap": 0.4, "attackers": 4, "in_fight": 3, "exit_deg": 66.0, "hit": 0.15, "glance": 0.0},
+	{"warn": 1.0, "gap": 0.35, "attackers": 4, "in_fight": 3, "exit_deg": 60.0, "hit": 0.16, "glance": 0.0},
 ]
 # How late a hit may run before its booking has to move.
 const LATE_S := 0.05
@@ -54,6 +55,7 @@ static var _exit_yaw := INF
 static var _loose := 0
 # A booking's number for one attacker and slot, in the order first asked for.
 static var _serials := {}
+static var _big_fight := false
 
 
 static func _reset() -> void:
@@ -71,6 +73,7 @@ static func _reset() -> void:
 	_ball_at = Vector3.ZERO
 	_exit_yaw = INF
 	_loose = 0
+	_big_fight = false
 
 
 static func now() -> float:
@@ -116,8 +119,9 @@ static func mounted() -> bool:
 
 
 # Called once a physics tick with where the ball is and how fast it moves.
-static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int) -> void:
+static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int, big_fight := false) -> void:
 	var t := now()
+	_big_fight = big_fight
 	_stage = stage
 	_ball_at = at
 	_mounted = mounted_now
@@ -179,15 +183,15 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 
 # An attack that goes now and lands `lead` seconds on, whatever else is booked.
 # Later reservations keep their distance from it.
-static func claim(unit: Node3D, lead: float, slot := MAIN) -> void:
+static func claim(unit: Node3D, lead: float, slot := MAIN, big := false) -> void:
 	var t := now()
-	_write(unit, slot, t + ticks(lead), t, true)
+	_write(unit, slot, t + ticks(lead), t, true, big)
 
 
-static func _write(unit: Node3D, slot: int, at: float, booked: float, started := false) -> void:
+static func _write(unit: Node3D, slot: int, at: float, booked: float, started := false, big := false) -> void:
 	var key := _key(unit, slot)
 	_entries[key] = {"id": key, "unit": unit, "tick": at, "booked": booked, "from": unit.global_position, "loose": false,
-		"by": unit.get_instance_id(), "pack": int(unit.get_meta("pack_seq", -1)), "started": started}
+		"by": unit.get_instance_id(), "pack": int(unit.get_meta("pack_seq", -1)), "started": started, "big": big}
 
 
 static func due(unit: Object, lead: float, slot := MAIN) -> bool:
@@ -266,6 +270,19 @@ static func on_their_way(pack: int) -> Array:
 		if entry.pack == pack and entry.started and entry.tick > t:
 			out.append(entry.by)
 	return out
+
+
+# How many small machines may attack at once, or 0 while no Warden or boss is awake.
+static func fight_cap() -> int:
+	return int(row().in_fight) if _big_fight else 0
+
+
+# The small machines whose hit is still to come, by instance id.
+static func coming_from() -> Array:
+	_prune()
+	var t := now()
+	return _entries.values().filter(func(e: Dictionary) -> bool: return e.tick > t and not e.big).map(
+		func(e: Dictionary) -> int: return e.by)
 
 
 # A hit is booked, or one landed a moment ago.

@@ -26,12 +26,17 @@ func _init(ctx_ref, combat_ref) -> void:
 	combat = combat_ref
 
 
+# Whether there is a key to ask for at all. The other turns work by rolling, or by a key everybody knows.
+static func helps(id: String) -> bool:
+	return HELPED.has(id)
+
+
 # {"id", "press", "at"} of the newest of these turns whose move would do something now. "at" is INF for a
 # move of the ball, else the place it goes to.
 func offer(turns: Array) -> Dictionary:
 	for i in range(turns.size() - 1, -1, -1):
 		var id := String(turns[i])
-		var press: Array = call(HELPED[id][0]) if HELPED.has(id) else []
+		var press: Array = call(HELPED[id][0]) if helps(id) else []
 		if not press.is_empty():
 			return {"id": id, "press": press, "at": ctx.player.kit.aim["point"] if HELPED[id][0] == "_tie" else Vector3.INF}
 	return {}
@@ -39,7 +44,7 @@ func offer(turns: Array) -> Dictionary:
 
 # Asked many times a second, so something that lasts a moment is enough.
 func done(id: String) -> bool:
-	return HELPED.has(id) and bool(call(HELPED[id][1]))
+	return helps(id) and bool(call(HELPED[id][1]))
 
 
 func _pole_thrown() -> bool:

@@ -1,0 +1,134 @@
+{
+ "assets": [
+  {
+   "id": "drum_flap_leaf",
+   "path": "res://assets/models/park/drum_flap_leaf.glb",
+   "class": "landform",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "One 8.5 m x 3.2 m curved steel fish-belly flap gate leaf for the second Warden drum east exit. Pivot on outer hinge line (X along gate). Flat at rotation.x=0 deg (<=1.6 cm above floor, rubber edge seals filling +-4.25 m); closed at +68 deg leaning outward (-Z) so the concave steel slope faces +Z (drum). 2 draws, 1596 tris, shared WebP textures via material_slots.gd, smooth slab collider drum_flap_leaf-col."
+   }
+  },
+  {
+   "id": "drum_flap_leaf_lod1",
+   "path": "res://assets/models/park/drum_flap_leaf_lod1.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD1 (798 tris) of drum_flap_leaf sharing the same WebP textures via material_slots.gd."
+   }
+  },
+  {
+   "id": "drum_flap_leaf_lod2",
+   "path": "res://assets/models/park/drum_flap_leaf_lod2.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD2 (446 tris) plain-color far copy of drum_flap_leaf (zero texture bindings)."
+   }
+  },
+  {
+   "id": "drum_flap_leaf_torn",
+   "path": "res://assets/models/park/drum_flap_leaf_torn.glb",
+   "class": "landform",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "Bent and water-torn end-state copy of drum_flap_leaf (same pivot, 2 draws, 832 tris, shared WebP textures, torn slab collider drum_flap_leaf_torn-col)."
+   }
+  },
+  {
+   "id": "drum_flap_leaf_torn_lod1",
+   "path": "res://assets/models/park/drum_flap_leaf_torn_lod1.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD1 (456 tris) of drum_flap_leaf_torn sharing the same WebP textures via material_slots.gd."
+   }
+  },
+  {
+   "id": "drum_flap_leaf_torn_lod2",
+   "path": "res://assets/models/park/drum_flap_leaf_torn_lod2.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD2 (242 tris) plain-color far copy of drum_flap_leaf_torn (zero texture bindings)."
+   }
+  },
+  {
+   "id": "drum_flap_sill",
+   "path": "res://assets/models/park/drum_flap_sill.glb",
+   "class": "landform",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 2 draws, 440 tris, shared WebP textures."
+   }
+  },
+  {
+   "id": "drum_flap_sill_lod1",
+   "path": "res://assets/models/park/drum_flap_sill_lod1.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD1 (328 tris) of drum_flap_sill sharing the same WebP textures via material_slots.gd."
+   }
+  },
+  {
+   "id": "drum_flap_sill_lod2",
+   "path": "res://assets/models/park/drum_flap_sill_lod2.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill (zero texture bindings)."
+   }
+  },
+  {
+   "id": "flap_concrete_map.webp",
+   "path": "res://assets/textures/scenes/drum_flap/flap_concrete_map.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/park/flap_concrete.tres",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "Shared colour map of the sill of the drum's outlet gate."
+   }
+  },
+  {
+   "id": "flap_steel_map.webp",
+   "path": "res://assets/textures/scenes/drum_flap/flap_steel_map.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/park/flap_steel.tres",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "Shared colour map of the leaves, the torn leaf and the arm of the drum's outlet gate."
+   }
+  }
+ ]
+}

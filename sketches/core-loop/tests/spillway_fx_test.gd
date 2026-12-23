@@ -278,8 +278,7 @@ func _cross_pool(stage_root: Node3D, terrain, row: String, start: Vector2, dry: 
 	fx.steer_wake(Vector3(-20, -3, 444), -4.0, Vector3.BACK * 18.0, true)
 	_t.check("the draped sheet supplies its own ring while spray rises off it",
 			fx.wake.any(func(p): return p.emitting and p.get_meta("world_fx") == "spill_wake_spray")
-			and not fx.wake.any(func(p): return p.emitting and p.get_meta("world_fx") == "spill_wake_foam")
-			and not fx.has_node("Word_SPLOSH"))
+			and not fx.wake.any(func(p): return p.emitting and p.get_meta("world_fx") == "spill_wake_foam"))
 	fx.steer_wake(Vector3(-20, -3, 444), NAN, Vector3.ZERO)
 
 

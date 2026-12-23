@@ -31,6 +31,12 @@ const LEAD_CHASE_S := 1.5
 const STALL_PRESS_SPEED := 4.5
 const STALL_PRESS_RANGE := 26.0
 const STALL_PRESS_MAX_MULT := 1.16
+# How far from the ball a machine waits for its turn in a big fight, how far off
+# it may stand, and the way ahead of a rolling ball that it does not walk into.
+const WAIT_M := 9.0
+const HOLD_M := 15.0
+const LANE_HALF_M := 4.0
+const LANE_AHEAD_M := 24.0
 
 static var lead_plant := ""
 
@@ -263,3 +269,37 @@ static func is_harpooned_by(enemy: Node, player) -> bool:
 
 static func is_winching_enemy(enemy: Node, player) -> bool:
 	return is_harpooned_by(enemy, player) and bool(player.get("kit").winching)
+
+
+# Where a machine that is not attacking goes instead of `desired`: out to `room`
+# metres from the ball, round it, and never into the way of a rolling one. A
+# machine the ball is charging keeps its own mind, so it can still be rammed.
+# No `room`, no change.
+static func elbow_room(desired: Vector3, at: Vector3, target, pace: float, room: float) -> Vector3:
+	if room <= 0.0 or target == null or not target.has_method("planar_velocity") or not target.has_method("ball_position"):
+		return desired
+	var ball: Vector3 = target.ball_position()
+	var v: Vector3 = target.planar_velocity()
+	var out := Vector3(at.x - ball.x, 0.0, at.z - ball.z)
+	var far := out.length()
+	if far < 0.1:
+		return desired
+	var away := out / far
+	var go := desired
+	var speed := v.length()
+	if speed >= STALL_PRESS_SPEED:
+		var heading := v / speed
+		var ahead := out.dot(heading)
+		var across := out - heading * ahead
+		var wide := across.length()
+		if ahead > 0.0 and ahead < LANE_AHEAD_M:
+			if wide <= LANE_HALF_M:
+				return desired
+			if wide < LANE_HALF_M * 2.0:
+				go -= across / wide * minf(go.dot(across / wide), 0.0)
+	var inward := minf(go.dot(away), 0.0)
+	if far < room + 1.0:
+		go -= away * inward * clampf(room + 1.0 - far, 0.0, 1.0)
+	if far < room:
+		go += away * pace * clampf((room - far) * 0.5, 0.0, 1.0)
+	return go.limit_length(maxf(pace, desired.length()))

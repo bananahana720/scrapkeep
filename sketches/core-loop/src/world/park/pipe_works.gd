@@ -240,7 +240,7 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		flow.boost_speed = float(row.get("boost_mps", 0.0))
 		flow.boost_push = float(row.get("boost_push", 0.0))
 		if row.get("wet_only", false):
-			flow.wet = PipeSweep.lanes(path)
+			flow.wet = PipeSweep.lanes(path, row.get("sheet", false))
 		_flows.append(flow)
 	if not row.get("stilts", false):
 		return

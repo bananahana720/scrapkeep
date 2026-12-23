@@ -1,8 +1,8 @@
 extends SceneTree
 
-# W47-E3 ramp_flipper secondary: Catapult Double-Snap (double-ratchet steeper kicker when
+# W47-E3 ramp_flipper secondary: Catapult Double-Snap (0.9 s double-ratchet steeper kicker when
 # approaching >= FAST) -> Jump on double-snap = +12 m/s forward boost + instant Blazing tier.
-# Verifies tell floor >= 0.60 s, Palette.HAZARD, AttackBudget + 0.2 s gap, ruling cu (FAST ball
+# Verifies tell floor >= 0.90 s, Palette.HAZARD, AttackBudget + 0.2 s gap, ruling cu (FAST ball
 # never held/stopped), Sonic Turbo-Ramp payoff, and clean reset after attack end.
 
 const Game := preload("res://src/game.gd")
@@ -68,8 +68,8 @@ func _run() -> void:
 	var player = game.player
 	var fleet = game.combat.fleet
 
-	# 1. Tell floor invariant >= 0.60 s.
-	t.check("Catapult Double-Snap warn >= 0.60 s", RampFlipper.DOUBLE_SNAP_WARN >= 0.60, str(RampFlipper.DOUBLE_SNAP_WARN))
+	# 1. Tell floor invariant >= 0.90 s.
+	t.check("Catapult Double-Snap warn >= 0.90 s", RampFlipper.DOUBLE_SNAP_WARN >= 0.90, str(RampFlipper.DOUBLE_SNAP_WARN))
 	t.near("Catapult Double-Snap warns as long as any park machine's shortest mark", RampFlipper.DOUBLE_SNAP_WARN, TelegraphRecord.SHORT_WARN, 0.001)
 
 	# 2. Slow/parked ball triggers primary 1.0 s warn, not double-snap.
@@ -82,7 +82,7 @@ func _run() -> void:
 	t.near("primary warn stays 1.0 s", primary.warn_seconds, 1.0, 0.001)
 	primary.free()
 
-	# 3. Approaching >= FAST ball triggers Catapult Double-Snap with a HAZARD ring and obeys AttackBudget.
+	# 3. Approaching >= FAST ball triggers Catapult Double-Snap with 0.9 s HAZARD ring and obeys AttackBudget.
 	_clear()
 	var cruise: float = player.tuning.f("cruise")
 	var fast_speed := cruise * SpeedTier.MULTIPLES[SpeedTier.FAST] + 1.5
