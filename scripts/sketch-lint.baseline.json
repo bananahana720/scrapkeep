@@ -342,7 +342,7 @@
     "sketches/core-loop/tests/boot_card_test.gd": 13,
     "sketches/core-loop/tests/borderlands_look_test.gd": 2,
     "sketches/core-loop/tests/boss_brindle_read_test.gd": 2,
-    "sketches/core-loop/tests/boss_bughunt_test.gd": 24,
+    "sketches/core-loop/tests/boss_bughunt_test.gd": 8,
     "sketches/core-loop/tests/boss_charge_tear_test.gd": 2,
     "sketches/core-loop/tests/boss_clip_isolation_test.gd": 46,
     "sketches/core-loop/tests/boss_codex_detectors_test.gd": 8,
