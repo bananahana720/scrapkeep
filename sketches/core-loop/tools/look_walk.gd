@@ -895,6 +895,10 @@ func _ride(row: PackedStringArray, terrain) -> String:
 	var goal := 1
 	var log := []
 	for frame in int(seconds * 60.0):
+		# A card that opens on the way holds the whole game: the ball would hang in every picture that follows.
+		if paused:
+			_go_on()
+			_hide_overlay()
 		var at: Vector3 = game.player.shown_position()
 		if goal < road.size() - 1 and Vector2(at.x, at.z).distance_to(road[goal]) < maxf(6.0, pace * 0.4):
 			goal += 1
