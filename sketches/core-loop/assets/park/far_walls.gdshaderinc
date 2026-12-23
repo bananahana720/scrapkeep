@@ -1,6 +1,8 @@
 // For the ground of a park with stepped walls. Far off the mesh has a corner every 4 to 32 m, so it hangs like an
 // apron from the last corner on a wall to the first one before it. It is left out where it hides rock, and stays
 // where a look past it comes down on open ground, which would be a hole.
+// The sliding tailings wear the same rock on a mesh of their own, which has none of the names the terrain has.
+#ifdef FRAGMENT_PASS
 if (v_vertex_xz_dist > 150.0 && textureLod(cliff_mask, on_mask, 4.0).r > 0.0) {
 	vec2 cell = floor(UV);
 	vec2 part = fract(UV);
@@ -21,3 +23,4 @@ if (v_vertex_xz_dist > 150.0 && textureLod(cliff_mask, on_mask, 4.0).r > 0.0) {
 		if (landing.z < 0 || texelFetch(_height_maps, landing, 0).r > solid + 1.0) { discard; }
 	}
 }
+#endif
