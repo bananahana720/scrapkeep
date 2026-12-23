@@ -31,6 +31,7 @@ const CTRL_START := 5.0
 const WIN_START_OFFSET := 6.5
 const WIN_END_OFFSET := 14.5
 const SETTLE_TICKS := 4
+const MAX_DRIVE_MS := 15000
 const SEG_OFFSETS: Array[float] = [80.0, 50.0, 110.0, 30.0, 130.0]
 
 var _parks: Array[int] = [1, 2, 3, 4, 5, 6]
@@ -386,7 +387,12 @@ func _roll(terrain, spot: Dictionary, speed: float, is_ctrl: bool) -> Dictionary
 	var max_dvy := 0.0
 	var hit_body := ""
 	var hit_n := ""
+	var started_ms := Time.get_ticks_msec()
+	var timed_out := false
 	for tick in total_ticks:
+		if Time.get_ticks_msec() - started_ms > MAX_DRIVE_MS:
+			timed_out = true
+			break
 		await physics_frame
 		var pos: Vector3 = p.shown_position()
 		var v: Vector3 = p.state.velocity
@@ -442,6 +448,7 @@ func _roll(terrain, spot: Dictionary, speed: float, is_ctrl: bool) -> Dictionary
 		"loss_pct": loss_pct,
 		"side_kick_mps": side_kick,
 		"max_dvy": max_dvy,
-		"hit_body": hit_body,
+		"hit_body": "timeout" if timed_out else hit_body,
 		"hit_n": hit_n,
+		"timed_out": timed_out,
 	}
