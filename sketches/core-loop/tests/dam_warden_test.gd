@@ -190,7 +190,7 @@ func _passes(hz: int) -> void:
 			await physics_frame
 			var ball: Vector3 = p.shown_position()
 			crossed += int(ring.in_ring(ball))
-			if (ball - w.global_position).slide(Vector3.UP).length() > float(w.get_meta("engage_radius")):
+			if (ball - w.home).slide(Vector3.UP).length() > float(w.get_meta("engage_radius")):
 				break
 			lowest = minf(lowest, ball.y - game.ctx.terrain.height(ball.x, ball.z))
 		t.check("%d Hz, a ball %s crosses the ring" % [hz, way], crossed > 1 and (lowest > Dam.YARD_LOW) == thrown, "%d ticks, %.1f m at its lowest" % [crossed, lowest])
