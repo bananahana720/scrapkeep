@@ -134,6 +134,9 @@ func _who_gets_two_rings(audio, fx) -> void:
 	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
 	vfx.hit_ring.clear()
 	var pinned: Array = [_target(), _target(), _target()]
+	# Held still: a falling machine moves on between the ring's last frame and the read below.
+	for enemy: Node3D in pinned:
+		enemy.set_physics_process(false)
 	for i in 3:
 		_game.ctx.events.enemy_pinned.emit(pinned[i], 1.0)
 		if i == 1:
@@ -142,7 +145,9 @@ func _who_gets_two_rings(audio, fx) -> void:
 	await _wait(0.12)
 	t.check("the third machine of a pin streak: two rings in brass, round it", vfx.hit_ring.inner_m() > 0.0
 		and vfx.hit_ring.colour().is_equal_approx(Color(Palette.BRASS, 1.0))
-		and vfx.hit_ring.centre().is_equal_approx(pinned[2].global_position), str(vfx.hit_ring.colour()))
+		and vfx.hit_ring.centre().is_equal_approx(pinned[2].global_position),
+		"%s, %.2f m wide inside, %.3f m off its machine" % [vfx.hit_ring.colour(), vfx.hit_ring.inner_m(),
+			vfx.hit_ring.centre().distance_to(pinned[2].global_position)])
 	for enemy in pinned:
 		enemy.queue_free()
 
