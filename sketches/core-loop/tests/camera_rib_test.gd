@@ -2,6 +2,8 @@ extends SceneTree
 
 # A ball that rolls out past the end of a wall leaves the wall's last rib between itself and the lens. A picture is bad
 # when the ball is not in it, or when a wall's rock nearer than the ball covers the crosshair or more than half of it.
+# One exception: rock over more than half of the picture is no fault while the whole ball and the crosshair are free. The
+# ball then rolls close along a wall that stands beside the view, and the player loses neither the ball nor the aim.
 # Here: such pictures never last, the lens never jumps on its way past, and the rib opens only where it has to.
 # The ball itself always has its window in rock and ground, see cliff_rock.gdshader.
 # PLANT --plant-whole-rib -> [the Flume, 60 Hz: no bad picture lasts]
@@ -9,6 +11,7 @@ extends SceneTree
 # PLANT --plant-open-ground -> [a bank of 30 degrees never opens]
 # PLANT --plant-late-cut -> [the stone behind an open rib is there from its first picture]
 # PLANT --plant-all-open -> [only rock and steep ground open]
+# PLANT --plant-half-ball -> [a ball with a wall before one side of it is not free]
 const T := preload("res://tests/support/t.gd")
 const Walk := preload("res://tools/support/camera_walk.gd")
 const Sites := preload("res://tools/support/cliff_sites.gd")
@@ -34,9 +37,11 @@ class Eye extends "res://tools/support/camera_walk.gd":
 	const REACHES := 0.92
 	const FOOT := 0.9
 	const STEEP := 0.7
+	const BALL_SIDE := 0.8
 	var hz := 60
 	var whole := false
 	var late := false
+	var centre_only := false
 	var bad := 0
 	var longest := 0
 	var most := 0.0
@@ -45,6 +50,12 @@ class Eye extends "res://tools/support/camera_walk.gd":
 	var where := ""
 	var _run := 0
 	var _cut := false
+
+	# Whether the ball is free for an eye behind it, with nothing on the way but what the test put there.
+	func ball_free(ball: Vector3) -> bool:
+		_ball.at = ball
+		rig.cam.global_transform = Transform3D(Basis.IDENTITY, ball + Vector3(0.0, 1.0, 8.0))
+		return _ball_free(rig.cam.global_position, rig.cam.to_local(ball))
 
 	func _judge(_out: Dictionary, before: Vector3, local: Vector3, _seen: Vector3, _tick: int, name: String) -> void:
 		var eye := rig.cam.global_position
@@ -55,7 +66,8 @@ class Eye extends "res://tools/support/camera_walk.gd":
 			for x in WIDE:
 				covered += int(_rock_before(eye, axes * Vector3(((x + 0.5) * 2.0 / WIDE - 1.0) * half * ASPECT, ((y + 0.5) * 2.0 / HIGH - 1.0) * half, -1.0), -local.z))
 		var framed := local.z < -1.0 and absf(local.y) < -local.z * half and absf(local.x) < -local.z * half * ASPECT
-		_run = 0 if framed and covered * 2 <= WIDE * HIGH and not _rock_before(eye, -axes.z, -local.z) else _run + 1
+		var fine := framed and not _rock_before(eye, -axes.z, -local.z)
+		_run = 0 if fine and (covered * 2 <= WIDE * HIGH or _ball_free(eye, local)) else _run + 1
 		bad += int(_run > 0)
 		if _run > longest:
 			longest = _run
@@ -68,6 +80,14 @@ class Eye extends "res://tools/support/camera_walk.gd":
 	func _on_cut(eye: Vector3, at: Vector3, depth: float) -> void:
 		super(eye, at, depth)
 		_cut = _cut or depth - (0.3 if late else 0.0) >= -0.05
+
+	# Whether no rock stands before the middle of the ball nor before any of its four sides.
+	func _ball_free(eye: Vector3, local: Vector3) -> bool:
+		for side: Vector2 in [Vector2.ZERO] if centre_only else [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			var to := local + Vector3(side.x, side.y, 0.0) * BALL_SIDE
+			if _rock_before(eye, rig.cam.global_basis * to / maxf(-local.z, 0.01), -local.z):
+				return false
+		return true
 
 	# Whether a wall's rock that is drawn stands nearer than the ball on this line.
 	func _rock_before(eye: Vector3, way: Vector3, depth: float) -> bool:
@@ -106,6 +126,7 @@ func _run() -> void:
 	root.add_child(world)
 	ParkTerrain.draw_regions = false
 	await _open_ground()
+	await _free_ball()
 	for row: Dictionary in ParkDefs.DEFS:
 		if PARKS.has(row.map):
 			await _park(row)
@@ -119,6 +140,7 @@ func _eye(ground: Callable, hz: int) -> Eye:
 	walk.whole = T.plant_active("--plant-whole-rib")
 	walk.no_ease = T.plant_active("--plant-forgets")
 	walk.late = T.plant_active("--plant-late-cut")
+	walk.centre_only = T.plant_active("--plant-half-ball")
 	return walk
 
 
@@ -139,6 +161,27 @@ func _open_ground() -> void:
 				walk.rig.free()
 		t.check("%s never opens" % ("level ground" if steep == 0.0 else "a bank of 30 degrees"), opened == 0, "%d pictures" % opened)
 		land.body.free()
+
+
+# What may excuse a wall over most of the picture: the whole ball in sight, not only its middle.
+func _free_ball() -> void:
+	var free := []
+	for edge: float in [-1.5, -0.3]:
+		var wall := StaticBody3D.new()
+		var part := CollisionShape3D.new()
+		part.shape = BoxShape3D.new()
+		part.shape.size = Vector3(20.0, 30.0, 1.0)
+		wall.add_child(part)
+		wall.position = Vector3(edge - 10.0, 200.0, 4.0)
+		world.add_child(wall)
+		await physics_frame
+		await physics_frame
+		var walk := _eye(func(_x: float, _z: float) -> float: return 0.0, 60)
+		free.append(walk.ball_free(Vector3(0.0, 200.0, 0.0)))
+		walk.rig.free()
+		wall.free()
+	t.check("a ball beside a wall is free", free[0])
+	t.check("a ball with a wall before one side of it is not free", not free[1])
 
 
 # A rib of rock on the open ground, for the ball to roll past.
