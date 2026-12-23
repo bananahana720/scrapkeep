@@ -10,10 +10,10 @@ from kit import Machine, mat4
 
 
 def _wheel(part, cx, cy, cz, r=0.38, width=0.16, spokes=6, segs=16):
-    """Flanged iron mine-rail wheel."""
+    """Flanged oiled-iron mine-rail wheel with weathered-bone outer rim for dark readability."""
     segs = 10 if kit.COARSE else segs
     ax = (1, 0, 0)
-    part.disc((cx, cy, cz), ax, r, width, segs, "steel", bore=r * 0.72)
+    part.disc((cx, cy, cz), ax, r, width, segs, "painted", "cream", bore=r * 0.72)
     flange_x = cx - width * 0.42 if cx > 0 else cx + width * 0.42
     part.disc((flange_x, cy, cz), ax, r + 0.06, 0.04, segs, "cast", bore=r * 0.78)
     part.disc((cx, cy, cz), ax, r * 0.25, width * 1.15, max(8, segs - 4), "cast")
@@ -76,14 +76,14 @@ def drill_crew():
     for s in (-1, 1):
         b.beam((s * 0.78, -1.28, 0.44), (s * 0.78, 1.08, 0.44), 0.16, 0.18, "cast", ch=0.0)
         for fy in (-1.30, 1.08):
-            b.box((0.24, 0.12, 0.22), (s * 0.78, fy, 0.36), mat="painted", paint="ochre", ch=0.015)
+            b.box((0.24, 0.12, 0.22), (s * 0.78, fy, 0.36), mat="painted", paint="slate", ch=0.015)
     for y in (-1.18, -0.45, 0.35, 0.98):
         b.beam((-0.82, y, 0.44), (0.82, y, 0.44), 0.14, 0.14, "cast", ch=0.0)
     b.box((1.62, 2.02, 0.20), (0, -0.12, 0.58), mat="cast", ch=0.02)
 
-    # Rear ochre compressed-air tank with riveted straps, cream badge, brass dome, & exhaust stack
+    # Rear oiled-iron compressed-air tank with riveted straps, cream badge, brass dome, & exhaust stack
     b.lathe([(0.0, 0.0), (0.0, 0.42), (0.14, 0.54), (1.36, 0.54), (1.50, 0.42), (1.50, 0.0)],
-            (-0.75, -0.78, 1.18), (0.75, -0.78, 1.18), 12 if kit.COARSE else 20, "painted", "ochre")
+            (-0.75, -0.78, 1.18), (0.75, -0.78, 1.18), 12 if kit.COARSE else 20, "painted", "slate")
     for sx in (-0.42, 0.42):
         b.disc((sx, -0.78, 1.18), (1, 0, 0), 0.565, 0.08, 12 if kit.COARSE else 18, "cast", bore=0.51)
         b.box((0.18, 0.72, 0.26), (sx, -0.78, 0.72), mat="cast", ch=0.015)
@@ -99,7 +99,7 @@ def drill_crew():
 
     # Drill drive gearbox & guide rails bridging chassis to shield
     b.box((0.98, 1.12, 0.76), (0, 0.36, 1.02), mat="cast", ch=0.03)
-    b.box((0.76, 0.05, 0.26), (0, -0.22, 1.02), mat="painted", paint="ochre", ch=0.01)
+    b.box((0.76, 0.05, 0.26), (0, -0.22, 1.02), mat="painted", paint="slate", ch=0.01)
     for s in (-1, 1):
         b.rod((s * 0.62, 0.50, 1.02), (s * 0.62, 1.98, 1.02), 0.07, 8, "steel")
         b.beam((s * 0.62, 0.90, 0.50), (s * 0.62, 1.32, 1.02), 0.09, 0.09, "cast", ch=0.0)
@@ -133,7 +133,7 @@ def drill_crew():
             pl.box((0.43, 0.16, ph), (px, 0, 0.08 if abs(px) <= 0.7 else -0.12), mat="timber", ch=0.018)
         for pz in (-0.42, 0.34):
             pl.box((2.32, 0.22, 0.16), (0, 0, pz), mat="cast", ch=0.012)
-        pl.box((1.62, 0.24, 0.24), (0, 0, 0.78), mat="painted", paint="ochre", ch=0.018)
+        pl.box((1.62, 0.24, 0.24), (0, 0, 0.78), mat="painted", paint="slate", ch=0.018)
         pl.box((1.72, 0.56, 0.14), (0, 0.20, 0.94), (24, 0, 0), "cast", ch=0.014)
         pl.box((0.68, 0.04, 0.34), (0, 0.115, 0.56), mat="painted", paint="cream", ch=0.008)
         pl.number((0, 0.142, 0.56), (0, 1, 0), 0.28)
@@ -146,7 +146,7 @@ def drill_crew():
     # Oversized forward conical spiral auger bit (tip reaches ~y=4.2 -> inside 3 m ground mark on strike)
     bit = m.part("DrillBit", (0, 1.05, 1.02), "DrillBody")
     bit.disc((0, 1.02, 1.02), (0, 1, 0), 0.58, 0.26, 12 if kit.COARSE else 18, "cast")
-    bit.disc((0, 1.18, 1.02), (0, 1, 0), 0.46, 0.16, 12 if kit.COARSE else 16, "painted", "ochre")
+    bit.disc((0, 1.18, 1.02), (0, 1, 0), 0.46, 0.16, 12 if kit.COARSE else 16, "painted", "slate")
     _auger(bit, (0, 1.24, 1.02), r_base=0.60, r_tip=0.08, length=2.95, turns=3.2, flights=2)
     m.socket("bit_tip", (0, 4.19, 1.02), "DrillBit", (0, 1, 0))
     m.socket("plate_attach", (0, 0.62, 1.32), "DrillPlate", (0, 1, 0))
@@ -219,15 +219,15 @@ def burrower():
     m = Machine("burrower")
     mk = m.part("BurrowMarker", (0, 0, 0.16))
     segs = 12 if kit.COARSE else 20
-    # Heavy ore-dust rock mound & bolted iron borehole ring collar seated flush on z=0
-    mk.disc((0, 0, 0.10), (0, 0, 1), 1.72, 0.20, segs, "stone")
-    mk.disc((0, 0, 0.22), (0, 0, 1), 1.48, 0.24, segs, "cast", bore=1.06)
-    # Pushed basalt/ore spoil chunks readable against Pit ochre and Sinkhole dark floor
-    for i in range(8):
-        a = math.tau * i / 8
+    # Wide sloped thrown-up earth/rubble mound (r=2.26 m at ground, 0.46 m tall rim) hiding the collar's lower edge even on slopes.
+    mk.lathe([(0.0, 1.06), (0.0, 2.26), (0.14, 2.12), (0.34, 1.78), (0.48, 1.46), (0.48, 1.24), (0.38, 1.06)],
+             (0, 0, -0.02), None, segs, "cast")
+    for i in range(9):
+        a = math.tau * i / 9 + 0.22 * (i % 3)
+        r = 1.62 + 0.16 * (i % 2)
         rx, ry = math.cos(a), math.sin(a)
-        mk.box((0.50, 0.44, 0.30 + 0.12 * (i % 3)),
-               (rx * 1.56, ry * 1.56, 0.15), (10 * (i % 2), 14, math.degrees(a)), "stone", ch=0.04)
+        mk.box((0.52 + 0.14 * (i % 2), 0.44 + 0.10 * ((i + 1) % 3), 0.28 + 0.10 * (i % 3)),
+               (rx * r, ry * r, 0.26 + 0.04 * (i % 3)), (10 * (i % 3), 14 - 8 * (i % 2), math.degrees(a) + 18 * i), "cast", ch=0.06)
     # Hinged collar teeth ring (left/right jaws pinch visibly inward on windup!)
     for side, s in (("L", -1), ("R", 1)):
         jt = m.part(f"BurrowTeeth{side}", (s * 1.15, 0, 0.28), "BurrowMarker")
@@ -235,17 +235,21 @@ def burrower():
             a = math.radians(22.5 + 45 * i) * s + (0 if s > 0 else math.pi)
             rx, ry = math.cos(a), math.sin(a)
             jt.beam((rx * 1.24, ry * 1.24, 0.26), (rx * 1.62, ry * 1.62, 0.80), 0.22, 0.16, "steel", ch=0.0)
-    mk.disc((0, 0, 0.26), (0, 0, 1), 1.28, 0.06, segs, "painted", "ochre", bore=1.06)
-    mk.number((0, -1.52, 0.24), (0, -1, 0), 0.24)
-    mk.grease((0, 0, 0.34), 0.9)
+    mk.disc((0, 0, 0.38), (0, 0, 1), 1.32, 0.08, segs, "painted", "slate", bore=1.06)
+    mk.number((0, -1.56, 0.36), (0, -1, 0), 0.24)
+    mk.grease((0, 0, 0.44), 0.9)
+
+    # Telescoping steel inner shaft anchored inside the collar (rest low = 0.02 so collider seats flush on z=0).
+    shf = m.part("BurrowShaft", (0, 0, 0.45), "BurrowMarker")
+    shf.rod((0, 0, 0.02), (0, 0, 0.98), 0.30, 12 if kit.COARSE else 16, "steel")
 
     hull = m.part("BurrowHull", (0, 0, 0.45), "BurrowMarker")
-    # Deep telescoping steel drive shaft reaching well below z=0 so strike never hovers above the collar!
-    hull.rod((0, 0, -0.95), (0, 0, 0.65), 0.34, 12 if kit.COARSE else 16, "steel")
+    # Upper shaft sleeve seated at z=0.02 at rest; pairs with BurrowShaft so strike stays plugged inside collar!
+    hull.rod((0, 0, 0.02), (0, 0, 0.65), 0.36, 12 if kit.COARSE else 16, "steel")
     hull.lathe([(0.0, 1.04), (0.58, 0.92), (0.72, 0.74)], (0, 0, 0.36), None, 12 if kit.COARSE else 18, "cast")
-    hull.disc((0, 0, 0.72), (0, 0, 1), 0.98, 0.18, 12 if kit.COARSE else 16, "painted", "ochre", bore=0.66)
+    hull.disc((0, 0, 0.72), (0, 0, 1), 0.98, 0.18, 12 if kit.COARSE else 16, "painted", "slate", bore=0.66)
     for s in (-1, 1):
-        hull.box((0.62, 0.16, 0.76), (s * 1.08, 0.12, 0.88), (0, s * 22, s * -15), "painted", "ochre", ch=0.02)
+        hull.box((0.62, 0.16, 0.76), (s * 1.08, 0.12, 0.88), (0, s * 22, s * -15), "painted", "slate", ch=0.02)
     # Conical twin-flight vertical Archimedes screw pointing upward (+Z, slight forward lean)
     with hull.on(mat4((0, 0, 0.74), (82, 0, 0))):
         _auger(hull, (0, 0, 0), r_base=0.92, r_tip=0.12, length=2.55, turns=2.8, flights=2)
@@ -257,20 +261,25 @@ def burrower():
     m.socket("Exhaust", (-0.75, -0.55, 0.92), "BurrowHull", (-0.3, -0.3, 1))
     m.socket("marker_center", (0, 0, 0.0), "BurrowMarker")
 
-    # Biggest piece first for shell_break parts handling
+    # Biggest piece first for shell_break parts handling (4 named pieces).
     m.breaks = [
         ["Part_Collar", "BurrowMarker", 1.8],
         ["Part_Screw", "BurrowHull", 1.4],
+        ["Part_TeethL", "BurrowTeethL", 0.5],
+        ["Part_TeethR", "BurrowTeethR", 0.5],
     ]
     m.rolling, m.tools = [], ["Part_Screw"]
     m.pose("rest")
     m.pose("notice", BurrowHull=((0, 0, 0.20), (0, 0, 32)))
     m.pose("windup",
+           BurrowShaft=((0, 0, -0.35), (0, 0, 0)),
            BurrowHull=((0, 0, -0.78), (0, 0, -90)),
-           BurrowTeethL=((0.14, 0, 0.04), (0, -24, 0)),
-           BurrowTeethR=((-0.14, 0, 0.04), (0, 24, 0)))
+           BurrowTeethL=((0.02, 0, 0.0), (0, -18, 0)),
+           BurrowTeethR=((-0.02, 0, 0.0), (0, 18, 0)))
     # Strike: erupts way UP on its telescoping steel shaft (zero air gap above collar!)
-    m.pose("strike", BurrowHull=((0, 0.18, 0.85), (-14, 0, 210)))
+    m.pose("strike",
+           BurrowShaft=((0, 0, 0.28), (0, 0, 0)),
+           BurrowHull=((0, 0.18, 0.85), (-14, 0, 210)))
     # Spent (helpless opening): slumped far sideways (-38 deg) stuck crooked in the rim
     m.pose("spent", BurrowHull=((0.42, 0.16, 0.18), (-10, 38, 260)))
     m.pose("work", BurrowHull=((0, 0, 0.10), (0, 0, 120)))
@@ -299,9 +308,9 @@ def lamp_swarm():
         fx, fy = math.cos(a) * 0.98, math.sin(a) * 0.98
         st.beam((fx, fy, 0.08), (0, 0, 1.15), 0.11, 0.11, "cast", ch=0.0)
         st.disc((fx, fy, 0.05), (0, 0, 1), 0.20, 0.10, 10, "steel")
-    # Central ochre carbide gas generator tank + brass manifold cap
+    # Central oiled-iron carbide gas generator tank + brass manifold cap
     st.lathe([(0, 0), (0, 0.40), (0.08, 0.44), (0.90, 0.44), (0.98, 0.38), (0.98, 0)],
-             (0, 0, 0.88), None, 12 if kit.COARSE else 18, "painted", "ochre")
+             (0, 0, 0.88), None, 12 if kit.COARSE else 18, "painted", "slate")
     st.disc((0, 0, 1.88), (0, 0, 1), 0.48, 0.14, 14, "cast")
     st.number((0, -0.43, 1.32), (0, -1, 0), 0.30)
     st.rod((0, 0, 1.88), (0, 0, 3.42), 0.085, 10, "cast")
@@ -384,9 +393,10 @@ def prop_crew():
     `PropCanopy` is detachable (`load`) so after the drop the jack stands bare with nothing on its head."""
     m = Machine("prop_crew")
     b = m.part("PropBody", (0, 0, 0.4))
-    for s in (-1, 1):
-        b.box((0.36, 2.15, 0.20), (s * 1.05, 0, 0.10), mat="cast", ch=0.03)
-        b.box((0.32, 0.36, 0.12), (s * 1.05, 0.92, 0.22), mat="painted", paint="ochre", ch=0.015)
+    for side, s in (("L", -1), ("R", 1)):
+        sk = m.part(f"PropSkid{side}", (s * 1.05, 0, 0.16), "PropBody")
+        sk.box((0.36, 2.15, 0.20), (s * 1.05, 0, 0.10), mat="cast", ch=0.03)
+        sk.box((0.32, 0.36, 0.12), (s * 1.05, 0.92, 0.22), mat="painted", paint="ochre", ch=0.015)
         b.beam((s * 0.96, 0, 0.40), (s * 0.36, 0, 1.62), 0.18, 0.20, "timber", ch=0.0)
         b.box((0.26, 0.26, 0.14), (s * 0.88, 0, 0.46), mat="cast", ch=0.01)
     b.box((2.04, 1.48, 0.34), (0, 0, 0.36), mat="cast", ch=0.03)
@@ -437,11 +447,14 @@ def prop_crew():
                 can.box((0.11, 0.11, 0.24), (sx, 1.72, z_off), mat="rust", ch=0.01)
     m.socket("canopy_centre", (0, 0, 3.56), "PropCanopy")
 
-    # Wait: kit.py claims `m.load` separately from `m.breaks`, so keep PropCanopy in `load` only.
+    # Expose PropCanopy in `breaks`/`pieces` under "load" so `machine.shot()` returns the real falling roof crib!
     m.load = "PropCanopy"
+    m.look.append(["load", "PropCanopy", 0.8])
     m.breaks = [
         ["Part_Jack", "PropShore", 1.2],
         ["Part_Base", "PropBody", 1.0],
+        ["Part_SkidL", "PropSkidL", 0.45],
+        ["Part_SkidR", "PropSkidR", 0.45],
     ]
     m.rolling, m.tools = [], ["Part_Jack"]
     m.pose("rest")
@@ -475,56 +488,52 @@ def prop_crew():
 
 
 def pit_jaw():
-    """Flat bear-trap jaw crusher: lies open nearly flush with the ground at rest (<=0.25 m, only tooth tips
-    and brow lamp peeking up so a rolling ball clears it). Rises into a ~35 deg toothy V on windup, clamps
-    shut and leaps up on twin thick ground-anchored coil springs on strike, sits shut and crooked with one
-    loose spring on spent, and keeps its gnarled tooth root underneath when pulled out by a hook."""
+    """Flat bear-trap jaw crusher: jaw upper faces lie flush with z=0.0 at rest, tooth tips <=0.25 m,
+    and lamp tucked low beside the hinge (rises with windup). Windup lifts both halves to ~36 deg into a
+    toothy V. Strike clamps shut so teeth mesh cleanly and leaps up on twin ground-anchored coil springs.
+    Spent folds flat shut & crooked with one loose spring. Hang shows the gnarled rusty tooth root."""
     m = Machine("pit_jaw")
-    fr = m.part("PitJawFrame", (0, 0, 0.12))
-    # Low flat cast hinge bed & low timber skids (stays under 0.22 m!)
-    fr.box((2.92, 0.58, 0.18), (0, 0.0, 0.09), mat="cast", ch=0.02)
+    fr = m.part("PitJawFrame", (0, 0, 0.0))
+    # Hinge bed & skids sunk so upper faces lie flush at z=0.0
+    fr.box((2.92, 0.58, 0.18), (0, 0.0, -0.09), mat="cast", ch=0.02)
     for s in (-1, 1):
-        fr.box((0.36, 1.35, 0.16), (s * 1.36, 0.0, 0.08), mat="timber", ch=0.02)
-        # Low horizontal spring-drum cheek caps (replaces tall upright flywheels so rest stays <=0.25 m!)
-        fr.disc((s * 1.56, 0.0, 0.12), (0, 0, 1), 0.34, 0.14, 12, "cast", bore=0.14)
-    fr.rod((-1.62, 0.0, 0.14), (1.62, 0.0, 0.14), 0.10, 10, "steel")
+        fr.box((0.36, 1.35, 0.16), (s * 1.36, 0.0, -0.08), mat="timber", ch=0.02)
+        fr.disc((s * 1.56, 0.0, -0.07), (0, 0, 1), 0.34, 0.14, 12, "cast", bore=0.14)
+    fr.rod((-1.62, 0.0, -0.04), (1.62, 0.0, -0.04), 0.08, 10, "steel")
     # Gnarled cast tooth-root anchors below ground line (shows when sprung up & hooked!)
     for sx, sy in ((-0.78, -0.18), (0.78, -0.18), (0.0, 0.20)):
-        fr.lathe([(0, 0.22), (0.48, 0.16), (0.82, 0.07)], (sx, sy, 0.10), (sx, sy, -0.68), 8, "rust")
-    fr.grease((0, 0.0, 0.18), 0.72)
+        fr.lathe([(0, 0.22), (0.48, 0.16), (0.82, 0.07)], (sx, sy, -0.04), (sx, sy, -0.80), 8, "rust")
+    fr.grease((0, 0.0, -0.01), 0.72)
 
-    # Rear half (`PitJawA`): lies FLAT open along -Y at rest (<=0.20 m + tooth tips up to ~0.26 m!)
-    ja = m.part("PitJawA", (0, -0.18, 0.12), "PitJawFrame")
-    ja.box((2.52, 1.65, 0.14), (0, -1.00, 0.07), mat="cast", ch=0.02)
-    ja.box((2.58, 0.22, 0.15), (0, -1.78, 0.075), mat="painted", paint="ochre", ch=0.015)
+    # Rear half (`PitJawA`): upper face flush with z=0.0 at rest, tooth tips strictly <=0.22 m!
+    ja = m.part("PitJawA", (0, -0.18, 0.0), "PitJawFrame")
+    ja.box((2.52, 1.65, 0.14), (0, -1.00, -0.07), mat="cast", ch=0.018)
+    ja.box((2.58, 0.22, 0.14), (0, -1.78, -0.07), mat="painted", paint="ochre", ch=0.015)
     for rx in (-0.92, 0.0, 0.92):
-        ja.box((0.20, 1.48, 0.10), (rx, -0.96, 0.03), mat="timber", ch=0.012)
-    # Blunt steel tooth tips poking straight UP along outer jaw rim
+        ja.box((0.20, 1.48, 0.10), (rx, -0.96, -0.11), mat="timber", ch=0.012)
     for tx in (-0.96, -0.48, 0.0, 0.48, 0.96):
-        ja.lathe([(0.0, 0.14), (0.24, 0.04)], (tx, -1.62, 0.10), (tx, -1.62, 0.30), 6, "steel")
+        ja.lathe([(0.0, 0.12), (0.20, 0.035)], (tx, -1.62, -0.02), (tx, -1.62, 0.18), 6, "steel")
 
-    # Front half (`PitJawB`): lies FLAT open along +Y at rest like an inviting steel ramp / bear trap!
-    jb = m.part("PitJawB", (0, 0.18, 0.12), "PitJawFrame")
-    jb.box((2.52, 1.65, 0.14), (0, 1.00, 0.07), mat="steel", ch=0.02)
-    jb.box((2.58, 0.22, 0.15), (0, 1.78, 0.075), mat="painted", paint="ochre", ch=0.015)
+    # Front half (`PitJawB`): upper face flush with z=0.0 at rest; lamp tucked low beside hinge (rises on windup!)
+    jb = m.part("PitJawB", (0, 0.18, 0.0), "PitJawFrame")
+    jb.box((2.52, 1.65, 0.14), (0, 1.00, -0.07), mat="steel", ch=0.018)
+    jb.box((2.58, 0.22, 0.14), (0, 1.78, -0.07), mat="painted", paint="ochre", ch=0.015)
     for ry in (0.62, 1.15):
-        jb.box((2.16, 0.14, 0.05), (0, ry, 0.13), mat="cast", ch=0.01)
+        jb.box((2.16, 0.14, 0.04), (0, ry, -0.01), mat="cast", ch=0.008)
     for tx in (-0.96, -0.48, 0.0, 0.48, 0.96):
-        jb.lathe([(0.0, 0.14), (0.24, 0.04)], (tx, 1.62, 0.10), (tx, 1.62, 0.30), 6, "steel")
-    # Hooded carbide lamp perched low right at the front jaw edge (reads as bear-trap jaw in dark Sinkhole!)
-    jb.beam((0.0, 1.78, 0.12), (0.0, 1.98, 0.24), 0.09, 0.09, "cast", ch=0.0)
-    m.lamp("PitJawB", (0.0, 2.04, 0.28), (0, 0.90, 0.22), 0.85, (0.0, 1.94, 0.22))
+        jb.lathe([(0.0, 0.12), (0.20, 0.035)], (tx, 1.62, -0.02), (tx, 1.62, 0.18), 6, "steel")
+    # Hooded carbide lamp tucked flat beside the hinge hollow at rest (<=0.24 m high; rises with PitJawB on windup!)
+    m.lamp("PitJawB", (0.0, 0.36, 0.06), (0, 0.96, 0.18), 0.56, (0.0, 0.26, -0.02))
 
-    # Two thick exposed coil springs extending DOWN underground from the frame (so on strike leap +0.88 m
-    # they stay visibly planted ALL THE WAY into the ground with zero air gap!)
+    # Two thick exposed coil springs extending DOWN underground from the frame (zero gap on strike leap!)
     for side, s in (("L", -1), ("R", 1)):
-        sp = m.part(f"PitSpring{side}", (s * 1.12, 0.0, 0.12), "PitJawFrame")
-        sp.spring((s * 1.12, 0.0, -0.88), (s * 1.12, 0.0, 0.12), 0.22, 0.062, 6, segs=6, per=8, mat="steel")
-        sp.disc((s * 1.12, 0.0, 0.12), (0, 0, 1), 0.26, 0.08, 10, "cast")
-        sp.disc((s * 1.12, 0.0, -0.88), (0, 0, 1), 0.26, 0.08, 10, "cast")
+        sp = m.part(f"PitSpring{side}", (s * 1.12, 0.0, 0.0), "PitJawFrame")
+        sp.spring((s * 1.12, 0.0, -0.92), (s * 1.12, 0.0, -0.02), 0.22, 0.062, 6, segs=6, per=8, mat="steel")
+        sp.disc((s * 1.12, 0.0, -0.02), (0, 0, 1), 0.26, 0.08, 10, "cast")
+        sp.disc((s * 1.12, 0.0, -0.92), (0, 0, 1), 0.26, 0.08, 10, "cast")
 
-    m.socket("Exhaust", (0, -0.22, 0.20), "PitJawFrame", (0, 0, 1))
-    m.socket("catch_centre", (0, 0.0, 0.20), "PitJawFrame")
+    m.socket("Exhaust", (0, -0.22, 0.04), "PitJawFrame", (0, 0, 1))
+    m.socket("catch_centre", (0, 0.0, 0.06), "PitJawFrame")
 
     m.breaks = [
         ["Part_Frame", "PitJawFrame", 1.8],
@@ -536,18 +545,17 @@ def pit_jaw():
     m.rolling, m.tools = [], ["Part_UpperJaw", "Part_LowerJaw"]
     m.pose("rest")
     m.pose("notice", PitJawA=((0, 0, 0), (-12, 0, 0)), PitJawB=((0, 0, 0), (12, 0, 0)))
-    # Windup: both halves lift to ~36 deg forming a menacing toothy V growing out of the ground!
+    # Windup: both halves lift to 36 deg forming a toothy V growing out of the ground (lamp rises with it!)
     m.pose("windup",
-           PitJawFrame=((0, 0, 0.14), (0, 0, 0)),
+           PitJawFrame=((0, 0, 0.18), (0, 0, 0)),
            PitJawA=((0, 0, 0), (-36, 0, 0)),
            PitJawB=((0, 0, 0), (36, 0, 0)))
-    # Strike: clamps SHUT (~82 deg each), whole trap springs UP +0.86 m on its two visible ground-anchored coil springs!
+    # Strike: jaws clamp tightly shut (-98/+98 tilts both tips together so teeth mesh with ZERO gap!)
     m.pose("strike",
            PitJawFrame=((0, 0, 0.86), (-4, 0, 0)),
-           PitJawA=((0, 0, 0), (-80, 0, 0)),
-           PitJawB=((0, 0, 0), (80, 0, 0)))
-    # Spent (helpless opening): front jaw folded flat shut onto rear jaw on the ground (<=0.34 m high,
-    # zero dive below z=0), crooked, with one coil spring hanging loose sideways!
+           PitJawA=((0, 0, 0), (-96, 0, 0)),
+           PitJawB=((0, 0, 0), (96, 0, 0)))
+    # Spent (helpless opening): front jaw folded flat shut onto rear jaw, crooked, one spring sticking loose!
     m.pose("spent",
            PitJawFrame=((0.06, 0, 0.04), (3, 8, -10)),
            PitJawA=((0, 0, 0), (-3, 0, 0)),
@@ -562,15 +570,15 @@ def pit_jaw():
     # Hang: pulled out of the ground like a tooth! Shut jaws + gnarled rusty root hanging down!
     m.pose("hang",
            PitJawFrame=((0, 0, 0.55), (14, 0, 0)),
-           PitJawA=((0, 0, 0), (-64, 0, 0)),
-           PitJawB=((0, 0, 0), (64, 0, 0)),
+           PitJawA=((0, 0, 0), (-88, 0, 0)),
+           PitJawB=((0, 0, 0), (88, 0, 0)),
            PitSpringR=((0.22, 0.14, 0.0), (18, 22, 0)))
     m.pose("gather", PitJawA=((0, 0, 0), (-22, 0, 0)), PitJawB=((0, 0, 0), (22, 0, 0)))
-    m.pose("release", PitJawFrame=((0, 0, 0.55), (-4, 0, 0)), PitJawA=((0, 0, 0), (-70, 0, 0)), PitJawB=((0, 0, 0), (70, 0, 0)))
+    m.pose("release", PitJawFrame=((0, 0, 0.55), (-4, 0, 0)), PitJawA=((0, 0, 0), (-86, 0, 0)), PitJawB=((0, 0, 0), (86, 0, 0)))
     m.pose("lean", PitJawFrame=((0.08, 0, 0), (0, 12, 0)))
     m.pose("hop", PitJawFrame=((0, 0, 0.45), (-4, 0, 0)))
     m.pose("open", PitJawA=((0, 0, 0), (6, 0, 0)), PitJawB=((0, 0, 0), (-6, 0, 0)))
-    m.pose("dragged", PitJawFrame=((0, -0.10, 0.25), (-22, 0, 0)), PitJawA=((0, 0, 0), (-45, 0, 0)), PitJawB=((0, 0, 0), (45, 0, 0)))
+    m.pose("dragged", PitJawFrame=((0, -0.10, 0.25), (-22, 0, 0)), PitJawA=((0, 0, 0), (-65, 0, 0)), PitJawB=((0, 0, 0), (65, 0, 0)))
     return m
 
 

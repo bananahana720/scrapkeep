@@ -6,6 +6,18 @@
    0.4,
    -0.0
   ],
+  "PropSkidL": [
+   "PropBody",
+   -1.05,
+   0.16,
+   -0.0
+  ],
+  "PropSkidR": [
+   "PropBody",
+   1.05,
+   0.16,
+   -0.0
+  ],
   "PropShore": [
    "PropBody",
    0.0,
@@ -281,8 +293,8 @@
    "tool": true,
    "heart": [
     0.0,
-    1.8143,
-    -0.0174
+    1.28,
+    -0.0655
    ]
   },
   {
@@ -293,7 +305,31 @@
    "tool": false,
    "heart": [
     0.0,
-    0.4321,
+    0.5271,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_SkidL",
+   "bone": "PropSkidL",
+   "weight": 0.45,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    -0.02,
+    -0.0125
+   ]
+  },
+  {
+   "name": "Part_SkidR",
+   "bone": "PropSkidR",
+   "weight": 0.45,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    -0.02,
     -0.0125
    ]
   },
@@ -307,6 +343,18 @@
     0.0,
     0.0477,
     0.1746
+   ]
+  },
+  {
+   "name": "load",
+   "bone": "PropCanopy",
+   "weight": 0.8,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    -0.0959,
+    -0.0174
    ]
   }
  ],
