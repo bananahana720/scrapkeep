@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 
 # The screen says one goal and nothing else: no second line for a side place and no metres that
 # could count up as the ball rolls past it. A side place shows itself in the world. Only a run that
@@ -74,9 +75,17 @@ func _run() -> void:
 	_t.eq("then the goal comes back", _said(), [goal])
 
 	# A run left behind gives the line back to the goal, once, and to no other side place.
-	var left = sites.filter(func(other): return other != site and not other.done)[0]
+	# By the Warden no side place takes the line, so the run stands clear of that ring.
+	var stand: Vector3 = _game.flow.warden.global_position
+	var clear := sites.filter(func(other): return other != site and not other.done and other.global_position.distance_to(stand) > EdgeMarkers.WARDEN_NEAR.y + 10.0)
+	_t.check("a side place stands clear of the Warden", not clear.is_empty())
+	if clear.is_empty():
+		_game.free()
+		quit(_t.verdict())
+		return
+	var left = clear[0]
 	var run_words := Objectives.activity_words(String(left.id), acts.called(String(left.id)))
-	var away: Vector3 = left.global_position - _game.flow.warden.global_position
+	var away: Vector3 = left.global_position - stand
 	away.y = 0.0
 	left.started = true
 	var lines: Array = []
