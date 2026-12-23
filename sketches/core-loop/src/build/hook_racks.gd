@@ -56,6 +56,15 @@ const BOLT := [Vector2(0.18, 0.8), Vector2(-0.5, -0.1), Vector2(-0.06, -0.1), Ve
 const HEART_SHAPE := [Vector2(0.0, -0.5), Vector2(0.5, 0.08), Vector2(0.5, 0.3), Vector2(0.38, 0.45), Vector2(0.2, 0.45), Vector2(0.0, 0.25),
 	Vector2(-0.2, 0.45), Vector2(-0.38, 0.45), Vector2(-0.5, 0.3), Vector2(-0.5, 0.08)]
 const HIT_SPEED := 7.0
+# A piece knocked off its hook goes onto the ball in sight of the player: it rides along over the ball and over the name
+# there, small enough to leave the way free, and then comes down into it. Its shape says what was won before the word does.
+const WON_FLY_S := 0.85
+const WON_OVER := 5.0
+const WON_AHEAD := 1.5
+const WON_SMALL := 0.5
+# Shares of the flight: up there from here on, and down from here on.
+const WON_UP := 0.2
+const WON_DOWN := 0.68
 const DEAR_TURN := 0.5
 const DEAR_TURN_RATE := 0.7
 const SWEEP_MAX_M := 8.0
@@ -194,6 +203,8 @@ var _badges := {}
 var sold := 0
 var _known := false
 var _laid := false
+# The pieces on their way from a hook onto the ball.
+var _won: Array[Dictionary] = []
 
 
 func setup(ctx_ref) -> void:
@@ -226,6 +237,9 @@ func clear() -> void:
 	for rack in racks:
 		rack.queue_free()
 	racks.clear()
+	for one in _won:
+		one["part"].queue_free()
+	_won.clear()
 	_ahead = null
 	_lamp.visible = false
 	_spots.clear()
@@ -369,7 +383,7 @@ func _look_ahead(ball: Vector3, velocity: Vector3, eye: Camera3D) -> void:
 			off.y = 0.0
 			var along := off.dot(way)
 			var aside := absf(off.cross(way).y) - (NAME_KEEP_OFF_M if keeps else 0.0)
-			if hook.open and off.length() <= (NAME_KEEP_M if keeps else NAME_M) and along > 0.0 and aside < along and aside < least:
+			if hook.open and hook.part != null and not hook.spent and off.length() <= (NAME_KEEP_M if keeps else NAME_M) and along > 0.0 and aside < along and aside < least:
 				least = aside
 				_ahead = hook
 
@@ -405,6 +419,7 @@ func hang_shop(at: Vector3, facing: Vector3, stage: int) -> Rack:
 
 
 func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
+	_bring(ball, delta)
 	if not ctx.flow.in_stage() or not ctx.run.alive():
 		_last = Vector3.INF
 		_ahead = null
@@ -923,8 +938,7 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 	rack.purchases += 1
 	sold += 1
 	_hand_in(at)
-	hook.part.queue_free()
-	hook.part = null
+	_win(hook, ball, way)
 	hook.touching = false
 	ctx.events.world_fact.emit(TAKEN, at)
 	ctx.events.world_fact.emit("fabricator_used", at)
@@ -938,6 +952,33 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 	if hook.row["kind"] != GIFT:
 		ctx.events.world_fact.emit(SALE, at)
 	bought.emit(hook.row)
+
+
+func _win(hook: Hook, ball: Vector3, way: Vector3) -> void:
+	var part := hook.part
+	hook.part = null
+	part.reparent(self)
+	_won.append({"part": part, "age": 0.0, "from": part.global_position - ball, "over": Vector3.UP * WON_OVER + way.normalized() * WON_AHEAD, "size": part.scale})
+
+
+# Measured from the ball, so the piece keeps up with it at any speed.
+func _bring(ball: Vector3, delta: float) -> void:
+	for one in _won.duplicate():
+		one["age"] += delta / WON_FLY_S
+		var t: float = one["age"]
+		if t >= 1.0:
+			one["part"].queue_free()
+			_won.erase(one)
+			continue
+		var up := smoothstep(0.0, WON_UP, t)
+		var down := smoothstep(WON_DOWN, 1.0, t)
+		one["part"].global_position = ball + (one["from"] as Vector3).lerp(one["over"], up).lerp(Vector3.ZERO, down)
+		one["part"].scale = one["size"] * lerpf(1.0, WON_SMALL, up) * lerpf(1.0, 0.3, down)
+
+
+# What flies onto the ball right now.
+func on_the_way() -> Array:
+	return _won.map(func(one: Dictionary) -> Node3D: return one["part"])
 
 
 # Whoever trades at a rack hands in the ledger leaves they carry, and from then on every leaf a boss gives up.
