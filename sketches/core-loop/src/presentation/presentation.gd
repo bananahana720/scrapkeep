@@ -5,6 +5,7 @@ const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
@@ -172,6 +173,9 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
+	var dull_hit := DullHit.new()
+	add_child(dull_hit)
+	dull_hit.setup(ctx, juice, vfx)
 	if staged:
 		await get_tree().process_frame
 	status_marks = StatusMarks.new()
