@@ -65,6 +65,8 @@ func _init(dust: GPUParticles3D) -> void:
 	mat.set_shader_parameter("sand", FxLibrary.colour("roll_dust", "rolling"))
 	mat.set_shader_parameter("erosion", FxLibrary.erosion_atlas())
 	_dust.material_override = mat
+	# Each particle points along its flight, so a spark can be drawn as a streak.
+	(_dust.process_material as ParticleProcessMaterial).particle_flag_align_y = true
 	clear()
 
 
@@ -163,6 +165,8 @@ func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:
 		set_instance_shader_parameter("opacity", minf(1.0, strength + 0.08 * _weight) * (1.0 - smoothstep(1.0, REACH, gap)))
 	var plane := Basis(Quaternion(Vector3.UP, normal))
 	global_transform = Transform3D(plane.scaled_local(Vector3(_radius, 1.0, _radius)), point)
+	_dust.set_instance_shader_parameter("foot", point)
+	_dust.set_instance_shader_parameter("ground_up", normal)
 	visible = true
 
 

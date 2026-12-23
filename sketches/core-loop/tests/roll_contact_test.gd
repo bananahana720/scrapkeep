@@ -3,6 +3,8 @@ extends SceneTree
 # PLANT --plant-frozen-panel -> [60 Hz each turn carries the panel over the sloping crown]
 # PLANT --plant-broken-spray -> [60 Hz low spray follows the measured bank arc through a small skip]
 # PLANT --plant-orange-shadow -> [the shadow on dry ground is neutral]
+# PLANT --plant-hot-metal -> [only cinder grains are always sparks]
+# PLANT --plant-glowing-dust -> [concrete's dust takes the light of its place]
 
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
@@ -50,6 +52,7 @@ func _run() -> void:
 	t.check("the shadow falls beneath the trail ink and the landing ring",
 		contact.get_active_material(0).render_priority < Vfx.TRAIL_PRIORITY - 2)
 	_shadow_colour(contact)
+	_concrete_dust()
 	await physics_frame
 	await physics_frame
 	for hz in [60, 90, 120]:
@@ -204,6 +207,18 @@ func _shadow_colour(contact: RollContact) -> void:
 	if T.plant_active("--plant-orange-shadow"):
 		code = code.replace(NEUTRAL_SHADE, "")
 	t.check("the shadow on dry ground is neutral", code.contains("if (!water) {\n\t\t" + NEUTRAL_SHADE))
+
+
+func _concrete_dust() -> void:
+	var tone: Color = RollResponse.SPRAY[RollResponse.METAL]
+	t.check("concrete and iron throw a pale dust, close to grey", tone.s < 0.15 and tone.v > 0.6)
+	var wake: String = RollContact.WAKE.code
+	if T.plant_active("--plant-hot-metal"):
+		wake = wake.replace("bool hot = finish == CINDER;", "bool hot = finish == CINDER || finish == METAL;")
+	t.check("only cinder grains are always sparks", wake.contains("bool hot = finish == CINDER;"))
+	if T.plant_active("--plant-glowing-dust"):
+		wake = wake.replace("ALBEDO = lit ? col : vec3(0.0);", "ALBEDO = vec3(0.0);")
+	t.check("concrete's dust takes the light of its place", wake.contains("ALBEDO = lit ? col : vec3(0.0);"))
 
 
 func _diameter(contact: RollContact) -> float:
