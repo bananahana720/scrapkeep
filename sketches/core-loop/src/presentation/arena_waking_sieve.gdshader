@@ -13,12 +13,13 @@ uniform int seam;
 uniform vec2 impact;
 uniform float strength;
 uniform vec2 crown = vec2(100.0);
+uniform float bow = 1.78;
 uniform vec2 brush = vec2(0.0);
 varying vec3 pos;
 
 void vertex() {
 	pos = VERTEX;
-	VERTEX.y += 1.78 * (1.0 - smoothstep(1.5, 9.5, distance(pos.xz, crown)));
+	VERTEX.y += bow * (1.0 - smoothstep(1.5, 9.5, distance(pos.xz, crown)));
 }
 
 float line(float d, float width) {

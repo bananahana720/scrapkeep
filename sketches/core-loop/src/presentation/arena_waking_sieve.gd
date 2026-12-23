@@ -44,6 +44,7 @@ const SKINS := [
 	{"slot": "basalt_stone", "pitch": 3.2, "gauge": 0.87, "color": Color("ffa992")},
 ]
 const PAIRS := 12
+const DRUM_YIELDS := 3.0
 const ROW := 16
 const LOOSE := 42
 const CURLS := 8
@@ -60,6 +61,7 @@ var _hot_dim: StandardMaterial3D
 var _tip: Node3D
 var _shell: Node3D
 var _clutch: Node3D
+var _pressed := 0.0
 var _ore: Array[Node3D] = []
 var _bolts: Array[Node3D] = []
 var _teeth: Array[Node3D] = []
@@ -808,6 +810,13 @@ func _strike_row(f: Floors) -> void:
 			_row[i].rotation = Vector3(-0.3, atan2(f.lane_dir.x, f.lane_dir.z), 0.0)
 
 
+# It lies under a deck that only looks bowed, so it goes down under the weight of the ball. Else
+# the ball would roll about inside it.
+func _press_drum(f: Floors) -> void:
+	var on := 1.0 - smoothstep(8.0, 11.5, f.ball_at.distance_to(f.hump))
+	_pressed = move_toward(_pressed, on, get_physics_process_delta_time() * 5.0)
+
+
 # On the second floor the drum stands on edge behind the rail like a wheel.
 func _seat_drum(f: Floors, k: int) -> void:
 	_hump.visible = k == 1 or k == 2
@@ -818,7 +827,7 @@ func _seat_drum(f: Floors, k: int) -> void:
 		var turn := atan2(f.hump.x, f.hump.z) * Floors.DRUM_RAIL / Floors.DRUM_SIZE
 		_hump.basis = Basis(into.cross(Vector3.UP).normalized(), into, Vector3.UP).orthonormalized() * Basis(Vector3.UP, turn)
 	else:
-		_hump.position = f.hump + Vector3.UP * (-0.16 + 0.16 * sin(f.age * 6.0))
+		_hump.position = f.hump + Vector3.UP * (-0.16 + 0.16 * sin(f.age * 6.0) - DRUM_YIELDS * _pressed)
 		_hump.basis = Basis.IDENTITY
 
 
@@ -837,6 +846,7 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 		_lay_planks(f)
 		_bolt.position = _ramp.basis.inverse() * f.bolt_at()
 		return
+	_press_drum(f)
 	_seat_drum(f, k)
 	_broom.visible = k == 3
 	_broom.rotation.y = f.broom
@@ -854,6 +864,7 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 		if k < 3:
 			var local := f.hump.rotated(Vector3.UP, -i * Floors.ARC)
 			row.skin.set_shader_parameter("crown", Vector2(local.x, local.z))
+			row.skin.set_shader_parameter("bow", 1.78 * (1.0 - 0.85 * _pressed))
 		if row.state != state:
 			row.state = state
 			if k == 3 and state == Floors.TORN:
@@ -876,7 +887,7 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 			row.leaf.get_parent().get_node("CatchTray").hide()
 		var bump := maxf(0.0, 1.0 - at.distance_to(f.hump) / 14.0) if k < 3 else 0.0
 		var knock := absf(sin(f.age * 32.0)) if f.bite_left > 0 and not Motion.reduced_motion else 0.0
-		row.nut.position = at + Vector3.UP * bump * (0.4 + knock)
+		row.nut.position = at + Vector3.UP * bump * (0.4 + knock) * (1.0 - _pressed)
 		row.screen.rotation.x = -bump * 0.009
 		if state == Floors.OPEN:
 			# The chosen casting tears off first and drops ahead of the ball.

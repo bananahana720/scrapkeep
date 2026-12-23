@@ -10,6 +10,7 @@ const Props := preload("res://src/core/craft_prop_meshes.gd")
 const Guard := preload("res://src/core/flash_guard.gd")
 const Motion := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 # How far off the ball's way the machine stands in the last scene, seen from the ball.
 const ASIDE := 0.42
 # From its seat past the rim to its place over the deck.
@@ -354,8 +355,10 @@ func _build_rail() -> void:
 	# Six powered maintenance carriages around the shaft, one for each radial leaf.
 	# A pair of continuous tracks runs through the bogies; only the boss has an eye.
 	for y in [3.4, 8.7]:
-		_hoop(_rail, Vector3.UP * y, 34.5, 0.68, _iron)
-		_hoop(_rail, Vector3.UP * y, 33.77, 0.16, _brass)
+		_hoop(_rail, Vector3.UP * y, 34.5, 0.68, ClearViewProps.material(_iron))
+		_hoop(_rail, Vector3.UP * y, 33.77, 0.16, ClearViewProps.material(_brass))
+	# They stand between the ball at the rim and the eye behind it, and open there.
+	var side := ClearViewProps.material(_iron_vc)
 	var carriage_packed := take_model("waking_rail_carriage")
 	if carriage_packed == null:
 		push_error("arena_waking_machine: missing waking_rail_carriage")
@@ -374,7 +377,7 @@ func _build_rail() -> void:
 				view.material_override = _carriage_lamp
 				_lamps.append(view)
 			else:
-				view.material_override = _iron_vc
+				view.material_override = side
 
 
 func work(f: Floors, floor_y: float, gaze := Vector3.FORWARD) -> void:
