@@ -350,7 +350,7 @@ func _practice(game, sandbox, yard: Vector3) -> void:
 	game.camera.snap(approach, -0.24)
 	await _put(game, entry)
 	var camp = game.screens.camp_page()
-	_t.check("one hint meets the roll at the gate", "Water" in camp.walk_words() and "leave camp" in camp.walk_words(), camp.walk_words())
+	_t.check("one hint meets the roll at the gate", "Water" in camp.walk_words() and "back to the menu" in camp.walk_words(), camp.walk_words())
 	var speed_pad: Vector3 = at.water_sheet_ram
 	var launch: Vector3 = at.bank_carve_lip
 	var before_water: int = sandbox.pad_state("water_sheet_ram").hits

@@ -1,0 +1,122 @@
+// One surface for everything that is alive or built by hand: fur, worn gear, wet eyes, thick glass.
+// The four character_*.gdshader files are thin users of this file.
+
+float chr_hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+vec2 chr_hash2(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.xx + q.yz) * q.zy);
+}
+
+// The corner of the next cell, as the next cell itself writes it: see world_next.
+vec2 chr_next(vec2 cell, vec2 corner) {
+	return floor(cell + corner + 0.5);
+}
+
+float chr_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(chr_hash(i), chr_hash(chr_next(i, vec2(1.0, 0.0))), f.x), mix(chr_hash(chr_next(i, vec2(0.0, 1.0))), chr_hash(chr_next(i, vec2(1.0))), f.x), f.y);
+}
+
+// ---- fur ----------------------------------------------------------------
+// flow map: RG = comb direction in tangent space, B = hair length / CHR_FUR_MAX, A = open sky.
+const float CHR_FUR_MAX = 0.064;
+
+struct ChrHair {
+	vec3 offset;
+	vec3 strand;
+};
+
+// Where a shell at height h (0 root, 1 tip) stands, and which way the hair runs there.
+ChrHair chr_hair(vec4 flow, float h, vec3 n, vec3 t, vec3 b, vec3 drift) {
+	vec2 comb = flow.rg * 2.0 - 1.0;
+	float lean = min(length(comb), 0.96);
+	vec3 along = t * comb.x + b * comb.y;
+	float rise = sqrt(1.0 - lean * lean);
+	float len = flow.b * CHR_FUR_MAX;
+	ChrHair hair;
+	hair.offset = (n * h * mix(0.55, rise, h) + along * h * h * 0.9 + drift * h * h) * len;
+	hair.strand = normalize(n * mix(0.9, rise * 0.6, h) + along * (0.25 + h) + drift * h);
+	return hair;
+}
+
+float chr_strands(vec2 at, float h, float seed, float cut) {
+	vec2 cell = floor(at);
+	vec2 r = chr_hash2(cell + seed);
+	float tall = 0.50 + 0.50 * chr_hash(cell + seed + 7.7);
+	float thick = 0.60 * sqrt(max(0.0, 1.0 - h / tall));
+	float d = length(at - cell - 0.5 - (r - 0.5) * 0.45);
+	return thick - d + cut;
+}
+
+// x: how much hair covers this spot (0.5 is the edge), y: a tone per hair, 0..1.
+// Hairs that get thinner than a pixel join into locks, so fur far away keeps an edge and stays still.
+vec2 chr_fur(vec2 metres, float h, float strand) {
+	vec2 q = metres / strand;
+	float px = max(length(dFdx(q)), length(dFdy(q)));
+	float level = max(0.0, log2(max(px, 0.001) * 1.7));
+	float k = floor(level);
+	float part = smoothstep(0.55, 0.95, level - k);
+	vec2 lock_cell = floor(q / 5.0);
+	vec2 lock_at = (lock_cell + 0.5 + (chr_hash2(lock_cell) - 0.5) * 0.6) * 5.0;
+	q = mix(q, lock_at, 0.34 * h * h);
+	vec2 a = q / exp2(k);
+	float cover = mix(chr_strands(a, h, k * 3.1, 0.0), chr_strands(a * 0.5, h, floor(k + 1.5) * 3.1, 0.0), part);
+	float tone = mix(chr_hash(floor(a) + k * 3.1), chr_hash(floor(a * 0.5) + floor(k + 1.5) * 3.1), part);
+	return vec2(clamp(0.5 + cover * 2.0, 0.0, 1.0), mix(tone, chr_hash(lock_cell), 0.45));
+}
+
+vec3 chr_fur_diffuse(vec3 n, vec3 l, vec3 v, vec3 strand, float depth) {
+	float wrap = clamp((dot(n, l) + 0.30) / 1.30, 0.0, 1.0);
+	float across = sqrt(max(0.0, 1.0 - pow(dot(strand, l), 2.0)));
+	float through = pow(clamp(dot(v, -l) * 0.5 + 0.5, 0.0, 1.0), 5.0) * clamp(dot(n, l) + 0.75, 0.0, 1.0);
+	return vec3(wrap * mix(0.72, 1.0, across)) * mix(0.55, 1.0, depth) + vec3(1.0, 0.72, 0.45) * through * depth * 0.45;
+}
+
+// Two streaks along the hair: a clear one from its surface, a wider one tinted by its colour.
+vec3 chr_fur_shine(vec3 n, vec3 l, vec3 v, vec3 strand, vec3 tint, float depth) {
+	vec3 half_way = normalize(l + v);
+	float a = dot(normalize(strand + n * 0.08), half_way);
+	float b = dot(normalize(strand - n * 0.18), half_way);
+	float s1 = pow(max(0.0, 1.0 - a * a), 40.0);
+	float s2 = pow(max(0.0, 1.0 - b * b), 9.0);
+	return (vec3(0.045) * s1 + tint * 0.16 * s2) * clamp(dot(n, l) * 1.4 + 0.25, 0.0, 1.0) * depth;
+}
+
+// ---- eye ----------------------------------------------------------------
+struct ChrEye {
+	vec3 colour;
+	float iris;
+	float rim;
+};
+
+// p: angle from the front of the eye in radians (x right, y up). slope: view direction over the surface.
+ChrEye chr_eye(vec2 p, vec2 slope, vec3 pale, vec3 deep, vec3 white, float iris_r, vec2 pupil) {
+	ChrEye e;
+	float r0 = length(p);
+	float in_cornea = 1.0 - smoothstep(iris_r * 0.86, iris_r * 1.10, r0);
+	vec2 q = p - slope * 0.26 * in_cornea;
+	float r = length(q);
+	float a = atan(q.y, q.x);
+	float fibre = chr_noise(vec2(a * 13.0 + 40.0, r * 5.0)) * 0.6 + chr_noise(vec2(a * 34.0 + 80.0, r * 9.0)) * 0.4;
+	float t = clamp(r / iris_r, 0.0, 1.0);
+	vec3 iris = mix(deep * 1.25, pale, smoothstep(0.18, 0.62, t)) * (0.62 + 0.76 * fibre);
+	iris = mix(iris, deep, smoothstep(0.66, 0.98, t) * 0.85);
+	float hole = length(q / pupil);
+	iris *= smoothstep(0.90, 1.16, hole);
+	float out_iris = smoothstep(iris_r * 0.93, iris_r * 1.05, r);
+	vec3 ball = mix(white * 0.42, white, smoothstep(iris_r, iris_r * 1.5, r0));
+	ball *= mix(vec3(1.0), vec3(0.62, 0.36, 0.30), smoothstep(1.05, 1.55, abs(p.x)));
+	e.colour = mix(iris, ball, out_iris);
+	e.colour *= mix(1.0, 0.30, smoothstep(0.30, 0.95, p.y));
+	e.iris = 1.0 - out_iris;
+	e.rim = in_cornea;
+	return e;
+}

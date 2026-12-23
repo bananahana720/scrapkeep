@@ -95,8 +95,12 @@ func _check_sled(sled: Node3D) -> void:
 		if part.is_visible_in_tree() and part.layers != 0 and part.mesh != null:
 			checks.check("%s uses authored geometry" % part.name, part.mesh is ArrayMesh)
 			loose[part.name] = Util.world_aabb_of_mesh(part)
-	var connected := [loose.ScooterBody]
-	loose.erase("ScooterBody")
+	# The painted scooter he rides now. The old sled's own body stays hidden under it.
+	checks.check("the scooter shows its body", loose.has("Body"), str(loose.keys()))
+	if not loose.has("Body"):
+		return
+	var connected := [loose.Body]
+	loose.erase("Body")
 	while not connected.is_empty():
 		var box: AABB = connected.pop_back()
 		for part in loose.keys():

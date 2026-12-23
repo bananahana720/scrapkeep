@@ -92,7 +92,7 @@ func _unit_radial_mesh() -> ArrayMesh:
 
 
 func batch_material(shape: String, kind: String, stripes: bool, priority: int, soft: bool, cfg: Dictionary) -> ShaderMaterial:
-	var key := "%s|%s|%s|%d|%s" % [shape, kind, str(stripes), priority, str(soft)]
+	var key := "%s|%s|%s|%d|%s|%s" % [shape, kind, str(stripes), priority, str(soft), str(cfg["stripe_lamp"])]
 	if _materials.has(key):
 		return _materials[key]
 	var code := "shader_type spatial;\n"
@@ -116,6 +116,7 @@ func batch_material(shape: String, kind: String, stripes: bool, priority: int, s
 		mat.set_shader_parameter("depth_pull", cfg["depth_pull"])
 	if stripes:
 		mat.set_shader_parameter("stripe_pitch", cfg["stripe_pitch"])
+		mat.set_shader_parameter("stripe_lamp", cfg["stripe_lamp"])
 		mat.set_shader_parameter("stripe_tape", 1.0 if soft else 0.0)
 		mat.set_shader_parameter("tape_dark", cfg["tape_dark"])
 		mat.set_shader_parameter("tape_share", cfg["tape_share"])
