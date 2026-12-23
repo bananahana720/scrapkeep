@@ -20,7 +20,7 @@ const CREW_R := 0.8
 const PLATE_REACH := 1.95
 const Y_BOTTOM := -1.1
 const BASE_CONSTS := {
-	"PLATING_SCALE": 0.6, "SLAM_RADIUS": 6.0, "SLAM_RANGE": 6.5, "SLAM_DAMAGE": 12.0, "SLAM_SHOVE": 9.0, "HP": 110.0,
+	"PLATING_SCALE": 0.6, "SLAM_RADIUS": 4.4, "SLAM_INSIDE": 0.8, "TRICK_RANGE": 6.5, "SLAM_DAMAGE": 12.0, "SLAM_SHOVE": 9.0, "HP": 110.0,
 }
 var failures := 0
 var game
@@ -118,9 +118,9 @@ func _run() -> void:
 		"the dressing adds no collision object")
 	_check(brute.radius == 0.8 and brute.half_height == 1.1 and is_equal_approx(brute.weight, 3.0), "radius 0.8, half-height 1.1 and weight 3 unchanged")
 	_check(is_equal_approx(brute.warn_seconds, 1.1) and is_equal_approx(brute.live_seconds, 0.15) and is_equal_approx(brute.rest_seconds, 2.8)
-		and is_equal_approx(brute.attack_range, 6.5) and is_equal_approx(brute.keep_near, 3.0) and is_equal_approx(brute.walk_speed, 3.2)
+		and is_equal_approx(brute.attack_range, 3.6) and is_equal_approx(brute.keep_near, 3.0) and is_equal_approx(brute.walk_speed, 3.2)
 		and brute.scrap_value == 8 and not brute.interruptible,
-		"warn 1.1, live 0.15, rest 2.8, range 6.5, keep-near 3, walk 3.2, scrap 8 and uninterruptible unchanged")
+		"warn 1.1, live 0.15, rest 2.8, range 3.6, keep-near 3, walk 3.2, scrap 8 and uninterruptible unchanged")
 	_check(brute.plates == 1 and brute.plates_popped == 0 and is_equal_approx(brute.plating, float(brute.spec.get("plating", 24.0))) and is_equal_approx(brute.hp, 110.0),
 		"one plate, plating from the spec (default 24) and 110 health unchanged")
 	var consts: Dictionary = (brute.get_script() as Script).get_script_constant_map()

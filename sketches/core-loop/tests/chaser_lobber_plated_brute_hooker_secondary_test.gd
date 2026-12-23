@@ -322,8 +322,8 @@ func _check_plated_brute_bulldoze() -> void:
 	# Before any slam, orbiting 11 m away must NOT trigger shield-charge.
 	_t.check("12 brute before first slam does not charge", not brute._can_charge(brute._flat_to_ball()))
 
-	# Trigger one primary slam first (ball inside SLAM_RANGE).
-	_game.player.reset_to(brute.global_position + Vector3(-4.0, 0.0, 0.0))
+	# Trigger one primary slam first (ball well inside its circle).
+	_game.player.reset_to(brute.global_position + Vector3(-3.4, 0.0, 0.0))
 	brute._rest = 0.0
 	for f in 160:
 		await physics_frame
@@ -332,8 +332,8 @@ func _check_plated_brute_bulldoze() -> void:
 	_t.check("13 brute primary slam primes shield-charge", brute.slams == 1 and brute._charge_primed)
 
 	# Now player orbits 11 m away with a Tier 5 Heft Destructible wall directly in the charge lane!
-	# Square the brute on the spawn line first, so the lane misses the ledge beside it.
-	brute.global_position.z = _ball_at.z
+	# Stand the brute on the spawn line first, clear of the ledge beside it.
+	brute.global_position = _game.ctx.terrain.drop_point(_ball_at.x + 9.0, _ball_at.z, 1.8)
 	var wall_pos: Vector3 = brute.global_position + Vector3(-5.0, 0.0, 0.0)
 	var wall_y: float = _game.ctx.terrain.height(wall_pos.x, wall_pos.z) + 1.5
 	var props := Destructibles.new()

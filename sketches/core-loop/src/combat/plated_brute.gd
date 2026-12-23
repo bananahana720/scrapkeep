@@ -9,8 +9,13 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 enum Breath { NONE, STRIKE, RELEASE }
 
 const PLATING_SCALE := 0.6
-const SLAM_RADIUS := 6.0
-const SLAM_RANGE := 6.5
+# The circle it slams, painted and hit, for a body of ordinary size. A pack's leader draws it half as wide again, and
+# even there a ball that boosts as soon as it sees the mark gets out.
+const SLAM_RADIUS := 4.4
+# It starts only when the ball is this far inside its circle, and walks up that close.
+const SLAM_INSIDE := 0.8
+# An elite's own trick starts from further away.
+const TRICK_RANGE := 6.5
 const SLAM_DAMAGE := 12.0
 const SLAM_SHOVE := 9.0
 const HP := 110.0
@@ -123,7 +128,7 @@ func _configure(threat: float) -> void:
 	walk_speed = 3.2
 	keep_near = 3.0
 	keep_far = 30.0
-	attack_range = SLAM_RANGE
+	attack_range = _slam_from()
 	warn_seconds = 1.1
 	live_seconds = 0.15
 	rest_seconds = 2.8
@@ -283,8 +288,19 @@ static func _reset() -> void:
 	_warned_asset = false
 
 
+func _slam_from() -> float:
+	return grown(SLAM_RADIUS) - SLAM_INSIDE
+
+
+func take_rank(rank: Dictionary) -> void:
+	super(rank)
+	attack_range = _slam_from()
+	keep_far = attack_range * 0.9
+
+
 func _wants_attack(to_ball: Vector3) -> bool:
-	return (to_ball.length() <= attack_range or _can_hurl(to_ball) or _can_charge(to_ball)) and is_on_floor()
+	var reach := TRICK_RANGE if not affix.is_empty() and _next_affix else attack_range
+	return (to_ball.length() <= reach or _can_hurl(to_ball) or _can_charge(to_ball)) and is_on_floor()
 
 
 func is_charging() -> bool:
