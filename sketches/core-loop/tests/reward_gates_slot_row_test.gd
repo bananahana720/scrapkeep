@@ -1,5 +1,6 @@
 extends SceneTree
 
+# PLANT --plant-pit-slot-off -> [the pit's two gates stand on its outer gate slots]
 # A park with one gate slot stands more gates in a row centred on it, across its facing (reward_gates.gd
 # _slot_plan), not at the ordinary placement. The pit and the sinkhole author one slot; a two-gate
 # offer there once used the ordinary placement, and in the sinkhole's bowl every candidate climbs,
@@ -61,11 +62,17 @@ func _run() -> void:
 		and _flat(one["spots"][0]).distance_to(slot) < 0.01, str(one.get("spots")))
 
 	terrain.use(2)
-	var pit_slot: Vector2 = terrain.map().gate_slots[0]["at"]
+	var pit_slots: Array = terrain.map().gate_slots
+	# ebef5be698 gave the pit three slots south of the shaft; two gates take the outer pair (0 and 2), facing +z.
 	var pit := _plan(gates, 2, Vector3(0.0, -100.0, 255.0), Vector3.FORWARD)
-	# The pit's slot faces +z, so its row runs along x.
-	t.check("the pit's two gates stand on its slot row", pit.get("fixed", false) and _row(pit, pit_slot, Vector2(-1, 0), 18.0),
-		str(pit.get("spots")))
+	var pit_spots: Array = pit.get("spots", [])
+	var pit_ok: bool = pit.get("fixed", false) and pit_slots.size() == 3 and pit_spots.size() == 2 \
+		and _flat(pit_spots[0]).distance_to(pit_slots[0]["at"]) < 0.01 \
+		and _flat(pit_spots[1]).distance_to(pit_slots[2]["at"]) < 0.01 \
+		and pit.get("facing", Vector3.ZERO).is_equal_approx(pit_slots[0]["facing"])
+	if T.plant_active("--plant-pit-slot-off"):
+		pit_ok = pit_ok and _flat(pit_spots[0]).distance_to(pit_slots[0]["at"] + Vector2(1.0, 0.0)) < 0.01
+	t.check("the pit's two gates stand on its outer gate slots", pit_ok, str(pit_spots))
 
 	terrain.use(3)
 	var dam_slots: Array = terrain.map().gate_slots
