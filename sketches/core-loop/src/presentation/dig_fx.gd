@@ -14,6 +14,8 @@ const RUPTURE_SECONDS := 0.45
 const BURST_SECONDS := 0.85
 const GRIT_REACH := 22.0
 const GRIT_INTERVAL := 0.2
+## Whoever has to stay under a cave's roof asks the nodes in this group, see roof_at.
+const ROOF_GROUP := &"cave_roof"
 const LAMP_SHADER_PATH := "res://assets/materials/dig_mechanical/lamp_motion.gdshader"
 static var lamp_shader_path := LAMP_SHADER_PATH
 
@@ -53,7 +55,13 @@ var _cold_open_shown := false
 var _story: StageCard
 
 
+## Height of the roof over a place in the stage that is shown, INF under open sky.
+func roof_at(x: float, z: float) -> float:
+	return vault.roof_at(x, z) if vault != null and is_visible_in_tree() else INF
+
+
 func prepare(stage_root: Node3D, map: RefCounted) -> void:
+	add_to_group(ROOF_GROUP)
 	_stage_root = stage_root
 	_map = map
 	if ResourceLoader.exists(lamp_shader_path):
