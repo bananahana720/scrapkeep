@@ -87,7 +87,8 @@ class Cage extends "res://src/world/device.gd":
 		_quiet = String(spec.get("quiet_until", "")) != ""
 		if _quiet:
 			_asleep = true
-			ctx.events.hung_machine_ended.connect(_on_hung_machine_ended)
+			ctx.events.hung_machine_ended.connect(func(holder_id: String, _how: String, _at: Vector3) -> void: _wake_for(holder_id))
+			ctx.events.hung_machine_passed.connect(_wake_for)
 		var ring_node: Node = null if _quiet else _build_ring()
 		var kit := RescueSite.parts()
 		if kit.is_empty():
@@ -191,7 +192,7 @@ class Cage extends "res://src/world/device.gd":
 				child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return ring_node
 
-	func _on_hung_machine_ended(holder_id: String, _how: String, _at: Vector3) -> void:
+	func _wake_for(holder_id: String) -> void:
 		if holder_id == String(spec["quiet_until"]):
 			_asleep = false
 			_visual_state()
