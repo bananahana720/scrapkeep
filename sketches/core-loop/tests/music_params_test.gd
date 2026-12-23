@@ -1,4 +1,4 @@
-# smoke: solo timeout=360s (fixed-physics 5 minute Game trace in a child process)
+# smoke: solo (the five-minute Game trace of the same feed is music_params_trace_game_test)
 extends SceneTree
 
 const Music := preload("res://src/presentation/music_engine.gd")
@@ -120,14 +120,6 @@ func _run() -> void:
 	_stopped_ultimate_fixture()
 	_handback_hum_fixture()
 	_live_radio_spin_fixture()
-	if OS.get_environment("KE10_UNIT_ONLY") == "1":
-		quit(t.verdict())
-		return
-	var output := []
-	var code := OS.execute(OS.get_executable_path(), ["--headless", "--fixed-fps", "60", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/music_params_trace_game_test.gd", "--", "--ke10-fixed-trace"], output, true)
-	for line in output:
-		print(line)
-	t.eq("recorded five-minute Game fixture", code, 0)
 	quit(t.verdict())
 
 
