@@ -17,7 +17,6 @@ instance uniform vec4 focus_ball;
 instance uniform vec3 span;
 instance uniform vec3 beat;
 instance uniform vec3 impact;
-instance uniform float burst_scale = 1.0;
 varying flat vec3 ball_view;
 varying float fade;
 varying float band;
@@ -78,7 +77,6 @@ void vertex() {
             fade *= smoothstep(0.0, 0.18, impact.y) * (1.0 - smoothstep(0.68, 1.0, hit));
         }
     }
-    VERTEX = origin + (VERTEX - origin) * burst_scale;
 }
 
 void fragment() {
@@ -93,10 +91,6 @@ void fragment() {
 }
 """
 
-const BURST_SECONDS := 0.24
-var _burst_age := 0.0
-var _edge_camera: Camera3D
-var _edge_anchor := Vector3.ZERO
 var _meshes := {}
 var _contacts: Array[Vector3] = []
 var _ids: Array[int] = []
@@ -162,7 +156,6 @@ static func _profile_mesh(form: String) -> ArrayMesh:
 
 
 func clear() -> void:
-	_edge_camera = null
 	_contacts.clear()
 	_ids.clear()
 	_hop = -1
@@ -184,37 +177,6 @@ func contact(kind: String, target: Node3D, at: Vector3) -> void:
 	if id not in _ids:
 		_ids.append(id)
 		_contacts.append(at + Vector3.UP * 0.65)
-
-
-# Callouts already have a confirmed hit. Start at contact, skipping the launch.
-func burst(target: Node3D, center: Vector3, tint: Color, cam: Camera3D = null) -> void:
-	clear()
-	var at := target.global_position + Vector3.UP * 0.65
-	# A pin can land behind the chase camera. Hold one edge echo on the
-	# victim's side for this beat, without reclassifying it as the camera turns.
-	if cam != null and not cam.is_position_in_frustum(at):
-		var right := (at - center).dot(cam.global_basis.x) >= 0.0
-		var edge := Vector2(0.86 if right else 0.14, 0.78)
-		at = cam.project_position(cam.get_viewport().get_visible_rect().size * edge, 4.5)
-		_edge_camera = cam
-		_edge_anchor = cam.to_local(at)
-	_contacts.append(at)
-	_burst_age = 0.0
-	step(FLIGHT, at, "kinetic", tint, center)
-	if visible:
-		set_instance_shader_parameter(&"burst_scale", 0.22 if _edge_camera != null else 1.0)
-	if visible and target.has_method("flash"):
-		target.flash()
-
-
-func advance_burst(delta: float, center: Vector3) -> void:
-	_burst_age += delta
-	if _burst_age >= BURST_SECONDS:
-		clear()
-	else:
-		if is_instance_valid(_edge_camera):
-			global_position = _edge_camera.to_global(_edge_anchor)
-		step(FLIGHT + STRIKE * _burst_age / BURST_SECONDS, global_position, "kinetic", Color.WHITE, center)
 
 
 func step(age: float, tip: Vector3, form: String, tint: Color, center: Vector3) -> void:

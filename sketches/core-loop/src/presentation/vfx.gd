@@ -1223,10 +1223,12 @@ func _hot(kind: String) -> Color:
 
 
 
-## A ram landed on the beat: the ring round that machine is drawn twice.
-func beat_ring(enemy: Node3D) -> void:
-	if hit_ring != null:
-		hit_ring.on_beat(enemy)
+## Two thin rings round `enemy`: the ball's own blow on the beat, or a pin streak.
+func twin_ring(enemy: Node3D, tint := Palette.LEDGER_CREAM) -> void:
+	if hit_ring == null:
+		return
+	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
+	hit_ring.double(enemy, ImpactLook.CONTACT.heavy, tint, _govern_fx("enemy_struck").x)
 
 
 func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:

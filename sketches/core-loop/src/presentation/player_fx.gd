@@ -2,7 +2,6 @@ extends Node
 
 const Vanes := preload("res://src/presentation/active_fx.gd")
 const Relay := preload("res://src/presentation/active_fx_relay.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -97,7 +96,6 @@ var pose := {}
 var overdrive := false
 var heat := 0.0
 var _evolutions := 0
-var _receiver: Relay
 var _clock := 0.0
 var _warn_frame := -1
 var _warn_rects: Array[Rect2] = []
@@ -478,21 +476,13 @@ func _on_smashed(_enemy: Node3D, at: Vector3, speed: float) -> void:
 		impact_frame(at, clampf(0.6 + might * 0.4, 0.0, 1.0))
 
 
-func _receive(target: Node3D, tint: Color) -> void:
-	if reduced_motion or root == null or player == null:
-		return
-	if _receiver == null:
-		_receiver = Relay.new()
-		root.add_child(_receiver)
-	_receiver.burst(target, player.shown_position(), tint, camera.cam if camera != null else null)
-
-
 func _on_pinned(victim: Node3D, _damage: float) -> void:
 	_pin_times.append(_clock)
 	while not _pin_times.is_empty() and _clock - float(_pin_times[0]) > STRIKE_WINDOW_S:
 		_pin_times.pop_front()
 	if _pin_times.size() == STRIKE_PINS and is_instance_valid(victim) and victim.is_inside_tree():
-		_receive(victim, Palette.BRASS)
+		if vfx != null:
+			vfx.twin_ring(victim, Palette.BRASS)
 		impact_frame(victim.global_position, 0.8)
 
 
@@ -503,21 +493,17 @@ func on_beat_hit(enemy: Node3D, kind: String) -> void:
 # Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
 func _beat_burst(enemy, kind: String) -> void:
 	spawned["on_beat"] = spawned.get("on_beat", 0) + 1
-	if (not is_instance_valid(enemy) or not enemy.is_inside_tree() or rout_owns_hit(enemy) or _clock - _last_beat < BEAT_GAP_S
-			or EventKinds.is_light_hit(kind)):
+	# Two rings mean the ball hit in time: a tool or a blast keeps its plain ring, and a kill its stamp.
+	if (not is_instance_valid(enemy) or not enemy.is_inside_tree() or not kind in CONTACT_KINDS or rout_owns_hit(enemy)
+			or (enemy.has_method("is_dead") and enemy.is_dead()) or _clock - _last_beat < BEAT_GAP_S):
 		return
 	_last_beat = _clock
 	spawned["beat_burst"] = spawned.get("beat_burst", 0) + 1
-	# A ram says it with its own ring, doubled, so nothing filled lies over the machine.
-	if kind != "ram":
-		_receive(enemy, Palette.ARC)
-	elif vfx != null:
-		vfx.beat_ring(enemy)
+	if vfx != null:
+		vfx.twin_ring(enemy)
 
 
 func clear() -> void:
-	if _receiver != null:
-		_receiver.clear()
 	for w in _words:
 		w["t"] = 1.0
 		w["node"].visible = false
@@ -2192,8 +2178,6 @@ func _process(delta: float) -> void:
 	if player == null or root == null:
 		return
 	_clock += delta
-	if _receiver != null and _receiver.visible:
-		_receiver.advance_burst(delta, player.shown_position())
 	_might_wait -= delta
 	if _might_wait <= 0.0:
 		_might_wait = MIGHT_REFRESH_S

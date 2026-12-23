@@ -2,7 +2,6 @@ extends SceneTree
 
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Vanes := preload("res://src/presentation/active_fx.gd")
-const Relay := preload("res://src/presentation/active_fx_relay.gd")
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
 const Field := preload("res://src/build/element_field.gd")
 const Elements := preload("res://src/build/elements.gd")
@@ -11,13 +10,6 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const T := preload("res://tests/support/t.gd")
 const CENTER := Vector3(30.0, 5.0, -9.0)
-
-class Victim extends Node3D:
-	var flashes := 0
-
-	func flash() -> void:
-		flashes += 1
-
 
 class TimedField extends Field:
 	func advance(seconds: float) -> void:
@@ -262,26 +254,6 @@ func _check_contacts(hz: int) -> void:
 		field.advance(1.0 / hz)
 	checks.check("second arc starts as first fades" + suffix, second.visible and first.get_instance_shader_parameter(&"life") < 0.5)
 	field.free()
-	var receiver := Relay.new()
-	var victim := Victim.new()
-	root.add_child(receiver)
-	root.add_child(victim)
-	victim.global_position = CENTER + Vector3.LEFT * 4.0
-	receiver.burst(victim, CENTER, Color.GOLD)
-	var anchor := victim.global_position + Vector3.UP * 0.65
-	checks.check("burst flashes receiving victim" + suffix, victim.flashes == 1 and receiver.global_position == anchor and receiver.get_instance_shader_parameter(&"impact").x == 1.0)
-	var profile := receiver.mesh
-	var cam := Camera3D.new()
-	root.add_child(cam)
-	victim.global_position = Vector3(-5, 0, 4)
-	receiver.burst(victim, Vector3.ZERO, Color.CYAN, cam)
-	checks.check("rear hit echoes on victim side" + suffix, receiver.mesh == profile and cam.is_position_in_frustum(receiver.global_position) and receiver.position.x < 0.0)
-	victim.free()
-	for tick in ceili(Relay.BURST_SECONDS * hz):
-		receiver.advance_burst(1.0 / hz, CENTER)
-	checks.check("burst retires after victim despawn" + suffix, not receiver.visible)
-	receiver.free()
-	cam.free()
 
 
 func _check_dynamo(hz: int) -> void:

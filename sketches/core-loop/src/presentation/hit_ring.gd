@@ -1,8 +1,9 @@
 extends Node3D
 # The burst a machine wears when it is hit: a ring around it, open in the middle, so the machine is
 # seen while it breaks or flies. Its strength is its width and thickness (ImpactLook.CONTACT). A gun
-# round's ring is a small one at the point of impact. A ram on the beat draws it twice, thin, one
-# inside the other: the shape says it, not the light.
+# round's ring is a small one at the point of impact. Two thin rings, one inside the other, mean the
+# ball's own blow landed on the beat (in brass: the third machine of a pin streak): the shape says it,
+# not the light.
 # There is one ring. While it lives only a harder hit takes it over, so a flurry never piles up.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -16,7 +17,7 @@ const DEFAULT_RADIUS_M := 0.7
 ## A tall machine widens its ring by this share of its half height, so the ring clears its head.
 const TALL_SHARE := 0.8
 const PRIORITY := 0
-## On the beat: the second ring follows this long after the first, this share of its width.
+## Doubled: the second ring follows this long after the first, this share of its width.
 const ECHO_S := 0.08
 const ECHO_SHARE := 0.8
 const BEAT_BAND := 0.07
@@ -165,15 +166,19 @@ func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.
 	return true
 
 
-## The blow on `target` landed on the beat: its ring turns thin and cream, and a second follows inside
-## it. False when the ring is not that machine's.
-func on_beat(target: Node3D) -> bool:
-	if not live() or _follow == null or _follow.get_ref() != target:
-		return false
+## Two thin rings round `target`, the second a moment later. Its own ring turns double in place;
+## otherwise they take the ring, unless a harder hit elsewhere still has it.
+func double(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.0) -> bool:
+	var its_own: bool = live() and _follow.get_ref() == target and _offset == Vector3.ZERO and _rank >= int(beat.rank)
+	if not its_own:
+		if live() and _rank > int(beat.rank):
+			return false
+		clear()
+		show_on(target, beat, tint, governed_alpha)
 	_doubled = true
 	_age = 0.0
 	for mat: ShaderMaterial in [_mat, _echo_mat]:
-		mat.set_shader_parameter("tint", Color(Palette.LEDGER_CREAM, 1.0))
+		mat.set_shader_parameter("tint", Color(tint, 1.0))
 		mat.set_shader_parameter("band", BEAT_BAND)
 		mat.set_shader_parameter("pull", _mat.get_shader_parameter("pull"))
 	_draw()

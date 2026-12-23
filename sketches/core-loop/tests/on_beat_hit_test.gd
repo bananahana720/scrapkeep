@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Hitting on the beat pays in sound and look only (Andrew, Q10 "Sound only", 17 Oct 22:12Z):
-# through the real game, an on-beat hit fires the on-beat clap cue and a burst on the thing hit, deals
+# through the real game, an on-beat hit fires the on-beat clap cue and, for the ball's own blows, two rings on the thing hit, deals
 # exactly what the same hit deals off the beat, and its own hit sound still plays on the
 # frame of the hit (inside the 5 ms contract), ahead of the stab. The beat clock is stood in
 # for by audio.beat_offset_hook, so this pins the decision, not the band's timing.
@@ -11,6 +11,7 @@ const Audio := preload("res://src/presentation/audio.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Density := preload("res://src/presentation/density.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 const STURDY_HP := 100000.0
 # 5 ms at the band's rate: the hit sound's budget from the hit.
@@ -92,16 +93,7 @@ func _run() -> void:
 	await _frames(1)
 	t.eq("a gun round on the beat draws no burst over its machine", fx.spawned.get("beat_burst", 0) - bursts, 2)
 
-	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
-	var rammed := _target()
-	_game.combat.strike(rammed, "ram", 20.0)
-	fx.on_beat_hit(rammed, "ram")
-	await _wait(0.12)
-	var ring = _game.presentation.vfx.hit_ring
-	var relay: Node3D = root.find_child("VaneRelay", true, false)
-	t.check("a ram on the beat shows two rings and nothing filled over the machine",
-		ring.inner_m() > 0.0 and (relay == null or not relay.visible), "inner %.2f, relay %s" % [ring.inner_m(), relay != null and relay.visible])
-	rammed.queue_free()
+	await _who_gets_two_rings(audio, fx)
 	t.check("and that is three a second at most", 1.0 / PlayerFx.BEAT_GAP_S <= 3.0)
 	struck.queue_free()
 	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
@@ -122,6 +114,69 @@ func _run() -> void:
 	audio.beat_offset_hook = Callable()
 	t.check("with no band playing there is no beat", audio.beat_offset_s() == INF or audio.engine.mode == audio.MusicEngine.PLAY)
 	quit(t.verdict())
+
+
+# Two rings mean the ball's own blow landed on the beat, or a pin streak. One row per caller.
+func _who_gets_two_rings(audio, fx) -> void:
+	var vfx = _game.presentation.vfx
+	for row in [["ram", true], ["stomp", true], ["slam", true], ["sticky", false], ["cannon", false], ["turret", false]]:
+		await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+		vfx.hit_ring.clear()
+		var enemy := _target()
+		var counted: int = fx.spawned.get("beat_burst", 0)
+		fx.on_beat_hit(enemy, row[0])
+		await _wait(0.12)
+		var doubled: bool = vfx.hit_ring.inner_m() > 0.0
+		t.check("%s on the beat: %s" % [row[0], "two rings" if row[1] else "no extra picture"],
+			doubled == row[1] and fx.spawned.get("beat_burst", 0) - counted == int(row[1]), "rings %s" % doubled)
+		enemy.queue_free()
+
+	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	vfx.hit_ring.clear()
+	var pinned: Array = [_target(), _target(), _target()]
+	for i in 3:
+		_game.ctx.events.enemy_pinned.emit(pinned[i], 1.0)
+		if i == 1:
+			await _wait(0.12)
+			t.check("two pins are no streak yet", is_zero_approx(vfx.hit_ring.inner_m()))
+	await _wait(0.12)
+	t.check("the third machine of a pin streak: two rings in brass, round it", vfx.hit_ring.inner_m() > 0.0
+		and vfx.hit_ring.colour().is_equal_approx(Color(Palette.BRASS, 1.0))
+		and vfx.hit_ring.centre().is_equal_approx(pinned[2].global_position), str(vfx.hit_ring.colour()))
+	for enemy in pinned:
+		enemy.queue_free()
+
+	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	vfx.hit_ring.clear()
+	var doomed := _target(1.0)
+	_game.combat.strike(doomed, "ram", 500.0)
+	fx.on_beat_hit(doomed, "ram")
+	await _wait(0.12)
+	t.check("a kill on the beat shows its stamp and no rings", is_zero_approx(vfx.hit_ring.inner_m()))
+
+	# Ten rammed in one frame in a horde, then ten more every tenth of a second.
+	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	_game.ctx.root.set_meta("horde_active", true)
+	var crowd: Array = []
+	for i in 10:
+		crowd.append(_target())
+	var counted: int = fx.spawned.get("beat_burst", 0)
+	for enemy in crowd:
+		_game.combat.strike(enemy, "ram", 20.0)
+		fx.on_beat_hit(enemy, "ram")
+	await _frames(1)
+	t.eq("ten machines rammed at once in a horde are one mark", fx.spawned.get("beat_burst", 0) - counted, 1)
+	var spent := 0.0
+	while spent < 0.9:
+		for enemy in crowd:
+			fx.on_beat_hit(enemy, "ram")
+		await process_frame
+		spent += _game.get_process_delta_time()
+	t.check("and never more than three marks in a second", fx.spawned.get("beat_burst", 0) - counted <= 3,
+		"%d" % (fx.spawned.get("beat_burst", 0) - counted))
+	_game.ctx.root.set_meta("horde_active", false)
+	for enemy in crowd:
+		enemy.queue_free()
 
 
 # One ram on a fresh sturdy chaser: what it dealt and what the sound and the picture did.
@@ -159,8 +214,8 @@ func _stabs(audio) -> int:
 	return n
 
 
-func _target() -> Node3D:
+func _target(hp := STURDY_HP) -> Node3D:
 	var ball: Vector3 = _game.player.shown_position()
 	var enemy: Node3D = _game.ctx.spawner.spawn_enemy("chaser", ball + Vector3(4, 0, 0))
-	enemy._set_health(STURDY_HP)
+	enemy._set_health(hp)
 	return enemy
