@@ -45,6 +45,7 @@ func _continue_into_stage(hz: int, stage: int) -> void:
 	audio.set_process(false)
 	_settle(game)
 	var first_pack: String = audio.music_state()["pack"]
+	t.eq("%s: a new run starts at the rolling level" % label, audio.ace.arrival, 0.0)
 	game.flow.enter_stage(stage, Vector3.ZERO, false)
 	_settle(game)
 	_pump(audio, frame, 44100 * 4)
@@ -63,7 +64,10 @@ func _continue_into_stage(hz: int, stage: int) -> void:
 	t.check("%s: the save resumes on the stage" % label, began and game.flow.stage() == stage, "began %s, stage %d" % [began, game.flow.stage()])
 	t.check("%s, the first frame: the band plays the stage's pack" % label, audio.music_state()["pack"] == pack,
 		"band %s, the stage's %s" % [audio.music_state()["pack"], pack])
+	var raised: float = audio.ace.arrival
 	_pump(audio, frame, 44100 * 4)
+	t.check("%s: the band starts above the rolling level and comes down" % label, raised > 0.5 and raised < 1.0 and audio.ace.arrival < raised - 0.2,
+		"%.2f, 4 s on %.2f" % [raised, audio.ace.arrival])
 	var state: Dictionary = audio.music_state()
 	t.check("%s, 4 s on: the band plays the stage's pack" % label, state["pack"] == pack, "band %s, the stage's %s" % [state["pack"], pack])
 	t.check("%s, 4 s on: the engine plays the stage's theme" % label, state["track"] == "level" and state["mode"] == "play" and audio.engine.theme == theme,

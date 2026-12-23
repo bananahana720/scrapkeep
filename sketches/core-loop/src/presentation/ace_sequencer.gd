@@ -182,7 +182,7 @@ var duck_until := 0
 var pause_gain := 1.0
 var pause_level := 1.0
 var roll_level := {"drums": 1.0, "bass": 1.0}
-# 1 as a park is reached, 0 once the band has come down to its rolling level.
+# 1 as a park is reached, less as a saved run goes on, 0 once the band has come down to its rolling level.
 var arrival := 0.0
 # How far the Warden's own number has brought the climbing guest up, and where it is going (WardenMusic, climb).
 var climb := 0.0
@@ -685,8 +685,8 @@ func _step_roll(span: int) -> void:
 
 
 # The band takes over from a landing's drop as loud as in a fight, and sinks to rolling from there.
-func arrive() -> void:
-	arrival = 1.0
+func arrive(share := 1.0) -> void:
+	arrival = share
 
 
 func _roll_of(v: Voice) -> float:

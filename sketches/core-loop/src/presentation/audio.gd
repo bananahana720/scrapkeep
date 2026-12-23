@@ -297,6 +297,8 @@ const PILOT_QUOTE_BARS := 8
 const CALL_ROLL_MPS := 6.0
 const CALL_LEAD_S := 0.3
 const CALL_DUCK := 0.6
+# A Continue lands on no drop: its band starts part of the way up from the rolling level.
+const RESUME_ARRIVAL := 0.7
 var _calling := ""
 var _streak_landed_ms := -100000
 var _summary_due := -1
@@ -6593,6 +6595,8 @@ func _flush_flow() -> void:
 				if start >= 0:
 					engine.schedule_restart(start, MusicEngine.PLAY, _stage_theme(first))
 				_ace_stage(first, start)
+				if first > 1 and ace_playing():
+					ace.arrive(RESUME_ARRIVAL)
 			"world":
 				on_beat("world_entered", 0.0, true, 1, SfxBank.world_stinger(item[1]))
 			"stage":
