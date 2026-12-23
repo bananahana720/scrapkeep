@@ -11,6 +11,9 @@ var hz := Engine.physics_ticks_per_second
 var game
 var w
 var driver
+# How long each part of the pump has been out of the picture without a break, and the longest it ever was.
+var _blind := {}
+var _longest := {}
 
 
 func _initialize() -> void:
@@ -21,6 +24,8 @@ func _frames(n: int) -> void:
 	for tick in n:
 		await physics_frame
 		game.run.hp = game.run.max_hp
+		if not _blind.is_empty():
+			_watch()
 
 
 func _run() -> void:
@@ -38,7 +43,9 @@ func _run() -> void:
 		for wait: float in [0.1, 0.2]:
 			await _over(start.x, start.y, wait)
 	await _wrong_way_stays_down()
-	await _miss()
+	await _miss(26.0, 16.0, false)
+	for start: Vector2 in [Vector2(12.0, 24.0), Vector2(26.0, 16.0)]:
+		await _miss(start.x, start.y, true)
 	game.free()
 	await physics_frame
 	quit(t.verdict())
@@ -66,6 +73,30 @@ func _begin(speed: float, far: float, right := true) -> void:
 	await _frames(2)
 	p.grapple_to(driver.grip_point(), Vector3.UP, w)
 	p.source.hold = {"harpoon_held": true, "move": Vector2(0, 1)}
+
+
+func _begin_watch() -> void:
+	_blind = {"body": 0.0, "wheel": 0.0, "mouth": 0.0, "any": 0.0}
+	_longest = _blind.duplicate()
+
+
+# What of the pump the picture shows: its middle from foot to neck, the wheel, the mouth the ball is meant for.
+func _watch() -> void:
+	var middle: Vector3 = driver.pressure.origin
+	var shows := {
+		"body": [1.0, 4.0, 8.0].any(func(up: float) -> bool: return _shown(middle + Vector3.UP * up)),
+		"wheel": _shown(driver.grip_point()),
+		"mouth": _shown(middle + driver.booms.mouth()),
+	}
+	shows["any"] = shows.values().any(func(seen: bool) -> bool: return seen)
+	for part: String in _blind:
+		_blind[part] = 0.0 if shows[part] else _blind[part] + 1.0 / hz
+		_longest[part] = maxf(_longest[part], _blind[part])
+
+
+func _shown(at: Vector3) -> bool:
+	var cam: Camera3D = game.camera.cam
+	return not cam.is_position_behind(at) and root.get_visible_rect().has_point(cam.unproject_position(at))
 
 
 func _height() -> float:
@@ -126,15 +157,31 @@ func _wrong_way_stays_down() -> void:
 	t.check("the wrong way the wheel stays down", top < 0.3, "%.2f m" % top)
 
 
-# Whoever lets go and never smashes flies past, keeps rolling, and finds the mouth down on the floor again.
-func _miss() -> void:
-	await _begin(26.0, 16.0)
+# Whoever lets go and never smashes flies past, off the drum's wall and back toward the middle without ever standing still,
+# and finds the mouth down on the floor again. On the line some part of the pump is always in the picture.
+func _miss(speed: float, far: float, looks_back: bool) -> void:
+	var case := "%.0f m/s from %.0f m, no smash%s" % [speed, far, ", looking back" if looks_back else ""]
+	await _begin(speed, far)
 	var chunks: int = w.posture_model().chunks
+	_begin_watch()
 	await _let_go()
+	t.check(case + ": on the line the pump stays in the picture", _longest["any"] < 0.1, str(_longest))
+	_begin_watch()
 	var least := INF
+	var furthest := 0.0
+	var out := 0.0
 	for tick in roundi(hz * 2.8):
+		var back: Vector3 = driver.pressure.origin - game.player.shown_position()
+		if looks_back and tick > hz * 0.4:
+			game.camera.yaw = rotate_toward(game.camera.yaw, atan2(-back.x, -back.z), deg_to_rad(200.0) / hz)
 		await _frames(1)
+		out = Vector2(back.x, back.z).length()
+		furthest = maxf(furthest, out)
 		least = minf(least, game.player.planar_velocity().length())
-	t.eq("no smash, no hit", w.posture_model().chunks, chunks)
-	t.check("the ball keeps rolling", least > 5.0, "%.1f m/s" % least)
-	t.check("the mouths come down again", driver.booms.tip < 0.2, "%.2f" % driver.booms.tip)
+	if looks_back:
+		t.check(case + ": one look back shows the pump again", _longest["any"] < 0.7, str(_longest))
+		t.check(case + ": the ball is on its way back", out < furthest - 3.0, "%.1f m out, now %.1f m" % [furthest, out])
+	_blind = {}
+	t.eq(case + ": no hit", w.posture_model().chunks, chunks)
+	t.check(case + ": the ball keeps rolling", least > 5.0, "%.1f m/s" % least)
+	t.check(case + ": the mouths come down again", driver.booms.tip < 0.2, "%.2f" % driver.booms.tip)
