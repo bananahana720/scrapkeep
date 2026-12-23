@@ -30,6 +30,7 @@ static var _sight_ball := Vector4.ZERO
 static var _sight_held := false
 static var _clear_effects := false
 
+const CHASE_CUT := "#include \"res://assets/shaders/chase_clearance.gdshaderinc\""
 # The optional second ink pass must open the same pixels as its painted hull.
 const SIGHT_UNIFORMS := """uniform vec2 lens_fade;
 global uniform vec4 horde_sight_ball;
@@ -248,22 +249,31 @@ static func opened_pass(own: Material) -> Material:
 	if _opened.has(key) and _opened[key][0] == pass_paint:
 		return _opened[key][1]
 	var cut := pass_paint.duplicate() as ShaderMaterial
-	cut.shader = _opened_shader(pass_paint.shader)
+	cut.shader = opened_shader(pass_paint.shader)
 	cut.set_shader_parameter("lens_fade", LENS_FADE)
 	cut.next_pass = opened_pass(pass_paint.next_pass)
 	_opened[key] = [pass_paint, cut]
 	return cut
 
 
-static func _opened_shader(own: Shader) -> Shader:
+static func opened_shader(own: Shader) -> Shader:
 	if own.code.contains("horde_sight_ball"):
 		return own
 	if not _opened_shaders.has(own):
 		var shader := Shader.new()
-		shader.code = own.code.replace("void vertex() {", SIGHT_UNIFORMS + "\nvoid vertex() {\n" + SIGHT_VERTEX) \
-			.replace("void fragment() {", "void fragment() {\n{\n" + SIGHT_FRAGMENT + "\n}")
+		shader.code = opened_code(own.code)
 		_opened_shaders[own] = shader
 	return _opened_shaders[own]
+
+
+static func opened_code(own: String) -> String:
+	var uniforms := SIGHT_UNIFORMS
+	if own.contains(CHASE_CUT):
+		# That file names the ball too, and has to stand before its first use.
+		own = own.replace(CHASE_CUT, "")
+		uniforms = CHASE_CUT + "\n" + uniforms.replace("global uniform vec4 horde_sight_ball;\n", "")
+	return own.replace("void vertex() {", uniforms + "\nvoid vertex() {\n" + SIGHT_VERTEX) \
+			.replace("void fragment() {", "void fragment() {\n{\n" + SIGHT_FRAGMENT + "\n}")
 
 
 static func ball_silhouette() -> Vector4:

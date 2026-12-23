@@ -6,12 +6,16 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const OpenedPaint := preload("res://src/combat/opened_paint.gd")
 
 # Keep a small pool of the same opaque paint used for the far silhouettes.
 # Stock materials stay on the scene nodes so attack lamps and hit paints
 # keep animating. Only the draw that crosses the pilot gets a cutaway.
-var _paints: Array[ShaderMaterial] = []
-var _used := 0
+# One coat for each paint, kept for as long as something wears it.
+var _coats: Dictionary[Material, ShaderMaterial] = {}
+var _worn: Dictionary[Material, int] = {}
+var _spare: Array[ShaderMaterial] = []
+var _beat := 0
 var _open: Dictionary[int, bool] = {}
 
 
@@ -49,18 +53,32 @@ static func stand_open(body: Enemy) -> Array[Material]:
 			if source == null and part.multimesh != null and part.multimesh.mesh != null:
 				source = part.multimesh.mesh.surface_get_material(0)
 			if cover._coat(source).is_valid():
-				copy.material_override = cover._paints[cover._used - 1]
+				copy.material_override = cover._coats[source]
 			continue
 		for i in part.mesh.get_surface_count():
 			if cover._coat(part.get_active_material(i)).is_valid():
-				(copy as MeshInstance3D).set_surface_override_material(i, cover._paints[cover._used - 1])
+				(copy as MeshInstance3D).set_surface_override_material(i, cover._coats[part.get_active_material(i)])
 	var coats: Array[Material] = []
-	coats.assign(cover._paints)
+	coats.assign(cover._coats.values())
 	return coats
 
 
 func covers(part: GeometryInstance3D) -> bool:
 	return _open.has(part.get_instance_id())
+
+
+func coat_count() -> int:
+	return _coats.size()
+
+
+# The paints whose coat is only the nearest look, because the engine gave no text for them.
+func guessed() -> Array[String]:
+	var near: Shader = ModelKit.shared_archetype_material("foreground").shader
+	var names: Array[String] = []
+	for source in _coats:
+		if _coats[source].shader == near:
+			names.append(source.resource_name)
+	return names
 
 
 func clear() -> void:
@@ -84,7 +102,7 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 	if distance <= radius:
 		clear()
 		return
-	_used = 0
+	_beat += 1
 	var toward := (eye - ball) / distance
 	var seen: Dictionary[int, bool] = {}
 	for candidate in bodies:
@@ -96,23 +114,22 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 		var center: Vector3 = body.global_position - ball
 		var reach: float = body.hull_reach()
 		var ahead := clampf(center.dot(toward), 0.0, distance)
-		# The machine may be out of the way while what it laid down at the ball is not.
-		var apart := body.part_apart()
-		var aside := center.distance_squared_to(toward * ahead) > reach * reach
-		if aside and apart == null:
+		if center.distance_squared_to(toward * ahead) > reach * reach:
 			continue
 		for piece: Variant in body.hull_parts():
 			# A shed armour plate can disappear between two draws.
-			if not is_instance_valid(piece):
-				continue
-			var laid: bool = apart != null and (piece == apart or apart.is_ancestor_of(piece))
-			if aside and not laid:
-				continue
-			_consider(piece, eye, ball, toward, distance, radius, seen)
+			if is_instance_valid(piece):
+				_consider(piece, eye, ball, toward, distance, radius, seen)
 	for part in hulls:
 		_consider(part, eye, ball, toward, distance, radius, seen)
 	clear()
 	_open = seen
+	if _beat % 16 == 0:
+		for source: Material in _coats.keys():
+			if _beat - _worn[source] > 4:
+				_spare.append(_coats[source])
+				_coats.erase(source)
+				_worn.erase(source)
 
 
 func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Vector3, distance: float,
@@ -179,34 +196,27 @@ func _coat(source: Material) -> RID:
 	var weathered: bool = source is ShaderMaterial and source.shader == Weathered
 	if not weathered and not source is BaseMaterial3D:
 		return RID()
-	if _used == _paints.size():
-		_paints.append(ModelKit.shared_archetype_material("foreground").duplicate())
-	var paint := _paints[_used]
-	_used += 1
+	var paint: ShaderMaterial = _coats.get(source)
+	if _worn.get(source, -1) == _beat:
+		return paint.get_rid()
+	_worn[source] = _beat
+	var fresh := paint == null
+	if fresh:
+		paint = _spare.pop_back() if not _spare.is_empty() else ModelKit.shared_archetype_material("foreground").duplicate()
+		_coats[source] = paint
 	# Lines and worn edges are the machine's own: none is added and none is lost.
 	paint.set_shader_parameter("single_pass_outline", false)
 	var after := ModelKit.opened_pass(source.next_pass)
 	if paint.next_pass != after:
 		paint.next_pass = after
-	var atlas: bool = not weathered and HordeSkin.uses_atlas(source)
-	var textured: bool = not weathered and source.albedo_texture != null
-	paint.set_shader_parameter("use_uv_atlas", atlas)
-	paint.set_shader_parameter("painted_tex", source.albedo_texture if textured else Palette.painted_texture())
-	paint.set_shader_parameter("finish_rows", source.metallic_texture if atlas else null)
-	if weathered:
-		# Painted metal with a wear mask stores the finish in shader fields.
-		paint.set_shader_parameter("base_albedo", source.get_shader_parameter("base_albedo"))
-		paint.set_shader_parameter("use_own_uv", false)
-		paint.set_shader_parameter("use_vertex_color", false)
-		paint.set_shader_parameter("use_painted_tex", true)
-		paint.set_shader_parameter("tex_scale", 0.5)
-		paint.set_shader_parameter("mat_roughness", source.get_shader_parameter("base_roughness"))
-		paint.set_shader_parameter("mat_metallic", source.get_shader_parameter("base_metallic"))
-		paint.set_shader_parameter("mat_specular", 0.5)
-		paint.set_shader_parameter("surface_glow", Vector3.ZERO)
-		paint.set_shader_parameter("use_glow_mask", false)
-		paint.set_shader_parameter("surface_opacity", 1.0)
+	if OpenedPaint.wear(paint, source, fresh):
 		return paint.get_rid()
+	# The engine has not given its own text: the nearest look instead.
+	paint.shader = ModelKit.shared_archetype_material("foreground").shader
+	var atlas := HordeSkin.uses_atlas(source)
+	paint.set_shader_parameter("use_uv_atlas", atlas)
+	paint.set_shader_parameter("painted_tex", source.albedo_texture if source.albedo_texture != null else Palette.painted_texture())
+	paint.set_shader_parameter("finish_rows", source.metallic_texture if atlas else null)
 	copy_paint(paint, source)
 	return paint.get_rid()
 

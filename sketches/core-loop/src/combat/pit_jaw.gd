@@ -141,10 +141,6 @@ func _use_spring_spit() -> bool:
 	return bitten > spits
 
 
-func part_apart() -> Node3D:
-	return _jaw if is_instance_valid(_jaw) and _jaw.top_level else null
-
-
 func _commit(_to_ball: Vector3) -> Node3D:
 	var is_spit := _use_spring_spit()
 	_spring_spit = is_spit

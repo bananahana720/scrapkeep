@@ -309,6 +309,7 @@ var _has_phys_proc := false
 var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
 var _hull_parts: Array[GeometryInstance3D] = []
+var _reach := 0.0
 var _lod_colliders: Array[CollisionShape3D] = []
 var _lod_separation := Vector3.ZERO
 var _shoulder_push := Vector3.ZERO
@@ -2312,6 +2313,7 @@ func _cache_lod_nodes() -> void:
 	_lod_geo_cached = true
 	_lod_geos.clear()
 	_hull_parts.clear()
+	_reach = 0.0
 	_lod_colliders.clear()
 	for node in find_children("*", "GeometryInstance3D", true, false):
 		_lod_geos.append(node as GeometryInstance3D)
@@ -2322,13 +2324,20 @@ func _cache_lod_nodes() -> void:
 			_lod_colliders.append(child as CollisionShape3D)
 
 
+# How far from its middle a part of it can be. Masts and long arms are measured, a line to a mate far off is not.
 func hull_reach() -> float:
-	return maxf(radius, half_height) + 5.0
-
-
-# A large part it has laid down away from its body, such as a ramp plate. Null while it carries everything.
-func part_apart() -> Node3D:
-	return null
+	_cache_lod_nodes()
+	if _reach > 0.0:
+		return _reach
+	_reach = maxf(radius, half_height) + 5.0
+	for part: Variant in _hull_parts:
+		if not is_instance_valid(part) or part.top_level:
+			continue
+		var box: AABB = part.global_transform * part.get_aabb()
+		var far := (box.get_center() - global_position).abs() + box.size * 0.5
+		if far.length() < 20.0:
+			_reach = maxf(_reach, far.length() + 1.0)
+	return _reach
 
 
 func hull_parts() -> Array[GeometryInstance3D]:

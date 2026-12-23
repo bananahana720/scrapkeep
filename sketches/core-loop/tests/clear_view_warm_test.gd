@@ -1,12 +1,15 @@
 extends SceneTree
 # smoke: fixed-fps=60
 # Loading draws every machine once with the paint that lets the ball show through, so nothing is compiled when one
-# first opens in a fight. Drawn, it counts the new pipelines; headless there are none, and it compares the looks.
+# first opens in a fight. Drawn, it counts the new pipelines; headless there are none, and it compares the looks
+# (drawn, the engine gives its text only at the end of the picture, too late for that).
 # Plant: -- --plant=cold (the warm-up leaves the open look out).
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkMachines := preload("res://src/world/park_machines.gd")
 const Cover := preload("res://src/combat/horde_cover.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const COUNTS := {"mesh": Performance.PIPELINE_COMPILATIONS_MESH, "surface": Performance.PIPELINE_COMPILATIONS_SURFACE,
@@ -34,14 +37,17 @@ func _run() -> void:
 	view.position = Vector3(0, 3, 14)
 	view.make_current()
 	stage.add_child(DirectionalLight3D.new())
-	var kits := []
+	var kinds := []
 	for world: int in BakeWarm.WORLD_KITS:
 		for kit: Script in BakeWarm.WORLD_KITS[world]:
-			if kit not in kits:
-				kits.append(kit)
+			kinds.append(BakeWarm.kind_of(kit))
+	for row: Dictionary in ParkDefs.DEFS:
+		for boss: String in ParkMachines.BOSS_SENDS:
+			kinds.append_array(ParkMachines.kinds(row, ParkDefs, boss))
+	kinds = kinds.reduce(func(all, kind): return all if kind in all else all + [kind], [])
 	var warm := {}
-	for kit: Script in kits:
-		var holder := BakeWarm.spawn_view(kit, stage, target, Ground.new())
+	for kind: String in kinds:
+		var holder := BakeWarm.spawn_view(BakeWarm.kit_of(kind), stage, target, Ground.new(), kind)
 		await _draw(2)
 		BakeWarm.glow_warm(holder)
 		if not T.plant_active("--plant=cold"):
@@ -53,8 +59,8 @@ func _run() -> void:
 		holder.free()
 	var fresh := []
 	var cold := []
-	for kit: Script in kits:
-		var holder := BakeWarm.spawn_view(kit, stage, target, Ground.new())
+	for kind: String in kinds:
+		var holder := BakeWarm.spawn_view(BakeWarm.kit_of(kind), stage, target, Ground.new(), kind)
 		holder.position = Vector3.ZERO
 		var body := holder.get_child(0) as Enemy
 		await _draw(12)
@@ -72,8 +78,8 @@ func _run() -> void:
 				cold.append("%s: %d %s" % [body.kind, after[what] - before[what], what])
 		cover.clear()
 		holder.free()
-	_t.check("Loading has shown every open look of %d kinds" % kits.size(), not warm.is_empty() and fresh.is_empty(), "; ".join(fresh.slice(0, 5)))
 	if AppShell.headless():
+		_t.check("Loading has shown every open look of %d kinds" % kinds.size(), not warm.is_empty() and fresh.is_empty(), "; ".join(fresh.slice(0, 5)))
 		print("headless: new pipelines are not counted")
 	else:
 		print("pipelines so far: %s" % _counts())

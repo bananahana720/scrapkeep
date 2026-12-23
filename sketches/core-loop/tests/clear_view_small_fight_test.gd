@@ -2,7 +2,6 @@ extends SceneTree
 # smoke: fixed-fps=60
 # A machine between lens and ball is cut open round the ball in a fight of any size, through the running game.
 # Plant: -- --plant=crowd (only the crowd list is handed over, which is empty in a small fight)
-# or --plant=apart (a part laid down far from its machine is not reported)
 # or --plant=lens (a part gets the coat only on the line to the ball, not at the lens)
 # or --plant=paint (the coat loses the glow mask and the layers over the paint).
 
@@ -49,6 +48,9 @@ func _run() -> void:
 		_game.combat.view_cover = CrowdOnly.new()
 	for i in 30:
 		await physics_frame
+	# A sealed stage whose Warden is gone opens its gates, the run moves on and clears the field.
+	_game.flow.sealed = false
+	_game.flow.warden = null
 	for e in get_nodes_in_group("enemy"):
 		e.queue_free()
 	await _wait(4, false)
@@ -121,42 +123,8 @@ func _run() -> void:
 	await _wait(6, false)
 	_t.check("The open machine may leave the fight", _count() == 8, str(_count()))
 	_before = null
-	for kind: String in ["ramp_flipper", "pit_jaw"]:
-		_apart(kind)
 	_past_the_lens()
 	quit(_t.verdict())
-
-
-# The lens 6 m behind the ball, the part halfway, its machine 26 m off.
-func _apart(kind: String) -> void:
-	var body := _spawn(kind, Vector3(26, 2, 0))
-	var part := body.find_child("RampPlate" if kind == "ramp_flipper" else "PitJawA", true, false) as MeshInstance3D
-	if not _t.check("%s has its part" % kind, part != null):
-		return
-	var laid: Node3D = part if kind == "ramp_flipper" else part.get_parent()
-	var ball: Vector3 = _game.player.shown_position()
-	var eye := ball + Vector3(0, 0, 6)
-	var cover := Cover.new()
-	cover.present([body], eye, ball, 1.05)
-	var folded := cover.covers(part)
-	laid.top_level = true
-	laid.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), ball.lerp(eye, 0.5))
-	if T.plant_active("--plant=apart"):
-		# In the same place, but nobody says that it lies apart.
-		var at := laid.global_transform
-		laid.top_level = false
-		laid.global_transform = at
-	cover.present([body], eye, ball, 1.05)
-	_t.check("%s: the part opens where it lies, its machine far away" % kind, cover.covers(part) and not folded)
-	laid.global_position = ball + Vector3(20, 0, -20)
-	cover.present([body], eye, ball, 1.05)
-	_t.check("%s: out of the way it is whole again" % kind, not cover.covers(part))
-	# At the lens, but beside the line to the ball: it fills the picture all the same.
-	laid.global_position = eye + Vector3(0, 0, 1.5 + laid.global_basis.y.length())
-	cover.present([body], eye, ball, 1.05)
-	_t.check("%s: it opens at the lens too" % kind, cover.covers(part))
-	cover.clear()
-	body.queue_free()
 
 
 # A large hull and a hammer pass close to the lens, across the line to the ball and out again.
