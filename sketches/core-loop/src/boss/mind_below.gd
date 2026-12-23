@@ -3,7 +3,7 @@ extends Node3D
 # Something under the clock goes on beating: one long blow, one short. Everything small on the floor hops to it, dust
 # jumps, and a warm light comes up through the floor's dial from the middle outward. It never touches the ball.
 
-const BossModel := preload("res://src/boss/boss_model.gd")
+const MindRoom := preload("res://src/boss/mind_room.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -114,19 +114,20 @@ func _add_tin(k: int, top: Dictionary) -> void:
 	var tin := (load(TIN) as PackedScene).instantiate() as Node3D
 	tin.scale = Vector3.ONE * TIN_SCALE
 	_bare(tin)
-	BossModel.thin_near_camera(tin)
 	add_child(tin)
 	var at: Vector3 = top["box"].position + Vector3.UP * float(top["up"])
 	_tins.append({"node": tin, "at": at, "hop": Vector3.ZERO, "box": top["box"], "up": float(top["up"]), "turn": 1.3 * k})
 	_pose_tin(_tins.back())
 
 
-# The enamel is worn off all of it. The edges and the clasp keep their own darker metal.
+# The enamel is worn off all of it. The edges and the clasp keep their own darker metal. Near the camera it thins out
+# together with the cabinet, so it never hangs in the air above one that is gone.
 static func _bare(tin: Node3D) -> void:
 	for view: MeshInstance3D in tin.find_children("*", "MeshInstance3D", true, false):
 		for surface in view.mesh.get_surface_count():
 			if view.mesh.surface_get_material(surface).resource_name == "tin_enamel":
 				view.set_surface_override_material(surface, PropMeshes.weathered_material(TIN_GREY, 0.6, 0.1, 0.0, "", false))
+			view.set_surface_override_material(surface, MindRoom.see_past(view.get_active_material(surface)))
 
 
 # The machine breaks: its loose parts fly out over the floor, more than half of them to where the player looks.

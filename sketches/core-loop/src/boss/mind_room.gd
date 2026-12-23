@@ -63,8 +63,8 @@ var _kickers: Array[StaticBody3D] = []
 var _kick := 0.0
 var _kick_want := 0.0
 var _cards: Array[Dictionary] = []
-var _loose_looks: Array[StandardMaterial3D] = [_see_past(Palette.solid(Palette.LEDGER_CREAM)), _see_past(Palette.solid(CABINET_WOOD))]
-var _box_looks: Array[StandardMaterial3D] = [_see_past(PropMeshes.weathered_material(CABINET_WOOD, 0.85, 0.0, 0.0, "", false)), _see_past(Palette.solid(Palette.LEDGER_CREAM))]
+var _loose_looks: Array[StandardMaterial3D] = [see_past(Palette.solid(Palette.LEDGER_CREAM)), see_past(Palette.solid(CABINET_WOOD))]
+var _box_looks: Array[StandardMaterial3D] = [see_past(PropMeshes.weathered_material(CABINET_WOOD, 0.85, 0.0, 0.0, "", false)), see_past(Palette.solid(Palette.LEDGER_CREAM))]
 var _axle: StaticBody3D
 var _wreck: StaticBody3D
 var _wrecked := false
@@ -283,11 +283,13 @@ func lit() -> float:
 
 
 # For what the camera passes through or over. It thins out before it can hide the ball.
-static func _see_past(look: StandardMaterial3D) -> StandardMaterial3D:
+static func see_past(look: StandardMaterial3D) -> StandardMaterial3D:
 	var mat := look.duplicate() as StandardMaterial3D
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 	mat.distance_fade_min_distance = 5.0
 	mat.distance_fade_max_distance = 10.0
+	if mat.next_pass is StandardMaterial3D:
+		mat.next_pass = see_past(mat.next_pass)
 	return mat
 
 
@@ -379,11 +381,11 @@ func _kicker(angle: float) -> StaticBody3D:
 	st.generate_tangents()
 	var view := MeshInstance3D.new()
 	view.mesh = st.commit()
-	view.material_override = _see_past(PropMeshes.weathered_material(Palette.OLD_VERDIGRIS, 0.7, 0.2))
+	view.material_override = see_past(PropMeshes.weathered_material(Palette.OLD_VERDIGRIS, 0.7, 0.2))
 	body.add_child(view)
 	var arrows := MeshInstance3D.new()
 	arrows.mesh = PropMeshes.cached_mesh("mind_kicker_arrows", _arrows)
-	arrows.material_override = _see_past(Palette.solid(Palette.SAND, 0.9, false))
+	arrows.material_override = see_past(Palette.solid(Palette.SAND, 0.9, false))
 	body.add_child(arrows)
 	var shape := CollisionShape3D.new()
 	var solid := ConcavePolygonShape3D.new()

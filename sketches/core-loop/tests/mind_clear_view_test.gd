@@ -1,6 +1,8 @@
 extends SceneTree
 
 const MindRoom := preload("res://src/boss/mind_room.gd")
+const MindBelow := preload("res://src/boss/mind_below.gd")
+const DeepBeat := preload("res://src/core/deep_beat.gd")
 const MindClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -69,6 +71,17 @@ func _run() -> void:
 	var stands := room.find_children("*", "MeshInstance3D", true, false).filter(func(view): return view.mesh.get_aabb().size.y > FLAT)
 	var stays := stands.filter(func(view): return view.material_override.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED).map(func(view): return room.get_path_to(view))
 	_t.check("everything that stands or hangs in the room thins out near the lens", stands.size() > MindRoom.KICKERS + MindRoom.CABINETS and stays.is_empty(), "%d parts, not %s" % [stands.size(), stays])
+	var below := MindBelow.new()
+	root.add_child(below)
+	below.build(null, room.cabinet_tops(), DeepBeat.new())
+	var cabinet: BaseMaterial3D = room.find_child("TimeCards0", true, false).get_child(0).material_override
+	var tins := []
+	for view in below.find_children("*", "MeshInstance3D", true, false):
+		for surface in view.mesh.get_surface_count():
+			if view.get_active_material(surface) is BaseMaterial3D:
+				tins.append(view.get_active_material(surface).distance_fade_max_distance)
+	_t.check("the tins thin out together with the cabinets they stand on", not tins.is_empty() and tins.all(func(far): return far == cabinet.distance_fade_max_distance), str(tins))
+	below.free()
 	room.free()
 	var hand := MindClockHand.new()
 	var views := hand.find_children("*", "MeshInstance3D", true, false)
