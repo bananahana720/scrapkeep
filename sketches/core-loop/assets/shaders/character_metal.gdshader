@@ -1,7 +1,7 @@
 shader_type spatial;
 
 // Everything hammered, cast or sewn onto a pilot's ball. COLOR is the coat and its kind:
-// 0 paint on steel, 1/8 bare steel, 2/8 brass and copper, 3/8 glaze, 4/8 leather, 5/8 a burning bulb, 6/8 a wheel.
+// 0 paint on steel, 1/8 bare steel, 2/8 brass and copper, 3/8 glaze, 4/8 leather, 5/8 a burning bulb, 6/8 a wheel, 7/8 a raised bar on it.
 // UV.x is how far an edge sticks out, UV.y the open sky. UV2.x - 1 is the cowl door, UV2.y = 1 swings with it.
 
 #include "res://assets/shaders/character_surface.gdshaderinc"
@@ -26,8 +26,9 @@ varying vec3 lamplight;
 varying flat float kind;
 
 const float SWING = 1.25;
-// The pale plates on a wheel: middle and half length, as in ball.py.
-const vec2 TREADS[5] = { vec2(-1.5708, 0.6283), vec2(-0.4887, 0.2269), vec2(0.2443, 0.2269), vec2(1.0472, 0.1745), vec2(2.4784, 0.2269) };
+// The dark places on a pale wheel: middle and half length, as in ball.py.
+const vec2 DARKS[4] = { vec2(-1.2217, 0.0314), vec2(0.1396, 0.0314), vec2(2.1817, 0.5934), vec2(3.7525, 0.0314) };
+const float BAR_HIGH = 0.024;
 const vec3 TYRE = vec3(0.036, 0.029, 0.024);
 const vec3 PLATE = vec3(0.86, 0.77, 0.58);
 
@@ -35,15 +36,15 @@ vec3 swing(vec3 p, vec3 axis, float a) {
 	return p * cos(a) + cross(axis, p) * sin(a) + axis * dot(axis, p) * (1.0 - cos(a));
 }
 
-// How much of a plate passed this place while the picture was held, the newest moment counting most:
+// How much of the dark passed this place while the picture was held, the newest moment counting most:
 // a sharp front, a fading tail, and at no speed a wheel that seems to turn backwards.
-float tread_cover(float around) {
+float dark_cover(float around) {
 	float way = smear < 0.0 ? -1.0 : 1.0;
 	float held = max(abs(smear), 0.015);
 	float cover = 0.0;
-	for (int i = 0; i < 5; i++) {
-		float mid = mod(way * (TREADS[i].x - around) + PI, TAU) - PI;
-		vec2 span = clamp(vec2(mid - TREADS[i].y, mid + TREADS[i].y) / held, 0.0, 1.0);
+	for (int i = 0; i < 4; i++) {
+		float mid = mod(way * (DARKS[i].x - around) + PI, TAU) - PI;
+		vec2 span = clamp(vec2(mid - DARKS[i].y, mid + DARKS[i].y) / held, 0.0, 1.0);
 		span *= 2.0 - span;
 		cover += span.y - span.x;
 	}
@@ -54,6 +55,10 @@ void vertex() {
 	at = VERTEX;
 	facing = NORMAL;
 	kind = floor(COLOR.a * 8.0 + 0.5);
+	if (kind > 6.5) {
+		// Bars at speed would seem to stand still or run backwards: they sink into the tread before that.
+		VERTEX.yz -= normalize(VERTEX.yz) * BAR_HIGH * smoothstep(0.10, 0.40, abs(smear));
+	}
 	if (UV2.y > 0.5) {
 		int n = clamp(int(UV2.x - 0.5), 0, 9);
 		float a = door[n] * SWING;
@@ -77,7 +82,7 @@ void fragment() {
 	vec3 coat = COLOR.rgb;
 	if (kind > 5.5) {
 		float blur = clamp(abs(smear) * 4.0, 0.0, 1.0);
-		coat = mix(TYRE, PLATE, tread_cover(atan(at.z, at.y)));
+		coat = mix(PLATE, TYRE, clamp(dark_cover(atan(at.z, at.y)), 0.0, 1.0));
 		d = mix(d, vec3(0.5), blur);
 		fine = mix(fine, 0.5, blur);
 		rubbed *= 1.0 - blur;

@@ -28,14 +28,16 @@ import body
 import clay
 from clay import F, length, noise, only, points, srgb, v3
 
-PAINT, STEEL, BRASS, GLAZE, HIDE, LAMP, TREAD = 0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75
+PAINT, STEEL, BRASS, GLAZE, HIDE, LAMP, TREAD, BAR = 0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875
 WIDE, TALL, ROUND = 0.975, 0.985, 2.15  # the ball is a little fuller at the shoulders than a sphere
 BELT_Z = -0.12
-RIM_X, RIM_W = 0.57, 0.075  # the wheels stand outside the bowl and just clear of the pilot's ears
-# Middle and half length of each tread plate in degrees, from ahead over the top. The shader paints them, and has the same list.
-# Uneven, one long and one missing, so that one side of the wheel is pale and the other dark: that still shows at full
-# speed, where even gaps would seem to stand still or run backwards.
-TREADS = ((0, 36), (62, 13), (104, 13), (150, 10), (232, 13))
+RIM_X, RIM_W = 0.607, 0.112  # the wheels stand outside the bowl and just clear of the pilot's ears
+# Middle and half length of each dark place on a wheel in degrees, from ahead over the top. The shader paints them, and has
+# the same list. A pale wheel with a single dark stretch: that still shows which way it turns at full speed, where even
+# marks would seem to stand still or run backwards.
+DARKS = ((20, 1.8), (98, 1.8), (215, 34), (305, 1.8))
+# Raised bars across each wheel, unevenly spaced for the same reason. The shader sinks them as the wheel speeds up.
+BARS = (6, 34, 59, 85, 112, 141, 166, 195, 226, 254, 281, 318, 341)
 RING_R, RING_Z = 1.018, -0.165  # tight against the belt: this is a ball, not a saucer
 BUILT_R = 1.135  # the carriages below are drawn for a ring of this radius and moved in
 LAMP_AT = (0.0, -0.02, 0.865)
@@ -49,7 +51,7 @@ MARKS = {"Lamp": LAMP_AT, "Tin1": (0.57, -0.25, -0.345), "Tin2": (0.49, -0.03, -
          "digits_l": (-0.76, -0.54, -0.44), "digits_r": (0.76, -0.54, -0.44)}
 
 LOOKS = {
-    "sable": {"coat": "3f7a78", "trim": "ad8748", "hide": "6b3d22", "lining": "2f3534", "boom": "8a4a28", "yoke": "insulators", "vents": False},
+    "sable": {"coat": "3f7a78", "plate": "c3d8c8", "trim": "ad8748", "hide": "6b3d22", "lining": "2f3534", "boom": "9fa8a3", "yoke": "insulators", "vents": False},
 }
 
 
@@ -161,14 +163,20 @@ def level_line(z, sides, lift=0.0):
 
 def rims(look):
     """Two wheels without hub or spokes. They run through forks on the hull and are what the ball stands on."""
-    k, w, tyre = Kit("Rims"), RIM_W, 0.984
+    k, w = Kit("Rims"), RIM_W
+    # The tread falls away outward, so that from behind the wheels round off the ball instead of squaring it.
+    tread = lambda h: 0.984 - 0.13 * ((h + w) / (2 * w)) ** 2
+    across = np.linspace(-w, w, 7)
     for s in (1, -1):
-        prof = [(tyre - 0.030, -w), (tyre - 0.006, -w + 0.010), (tyre, -w + 0.028), (tyre, w * 0.2), (tyre - 0.012, w * 0.7), (tyre - 0.042, w),
-                (0.935, w), (0.925, w - 0.010), (0.925, -w + 0.010), (0.935, -w)]
+        prof = [(tread(h) - 0.012, h) for h in across] + [(tread(h) - 0.050, h) for h in across[::-1]]
         k.put(ring("wheel", [(r, s * (RIM_X + h)) for r, h in prof], 120), "3a342f", TREAD, flat=30)
-        for deg, half in TREADS:
-            spot = lambda u, v, s=s, deg=deg, half=half: round_x(math.radians(deg + half * v), s * (RIM_X + w * 0.84 * u), 1.0 - 0.014 * max(u, 0.0) ** 1.5)
-            k.put(sheet("tread", spot, (-1, -0.5, 0, 0.5, 1), np.linspace(-1, 1, 2 * (half // 4) + 1), 0.026), "efe4c8", TREAD, bevel=0.004)
+        for (d0, h0), (d1, h1) in zip(DARKS, DARKS[1:] + ((DARKS[0][0] + 360, DARKS[0][1]),)):
+            a, b = d0 + h0, d1 - h1
+            spot = lambda u, v, s=s: round_x(math.radians(v), s * (RIM_X + w * 0.90 * u), tread(w * 0.90 * u))
+            k.put(sheet("tread", spot, np.linspace(-1, 1, 6), np.linspace(a, b, int((b - a) / 4) + 2), 0.022), "efe4c8", TREAD, bevel=0.004)
+        for deg in BARS:
+            spot = lambda u, v, s=s, deg=deg: round_x(math.radians(deg + 1.7 * v), s * (RIM_X + (w + 0.014) * u), tread(np.clip(w * 1.1 * u, -w, w)) + 0.018)
+            k.put(sheet("bar", spot, np.linspace(-1, 1, 6), (-1, 0, 1), 0.040), "efe4c8", BAR, bevel=0.005)
     return k
 
 
@@ -190,7 +198,7 @@ def keel(look):
 
 def door(k, look, n, spot, us, vs):
     """One cowl: a pressed plate with a frame, a spine and rivets, hung on two knuckles from its upper edge."""
-    k.put(sheet("door", lambda u, v: spot(u, v), us, vs, 0.020), look["coat"], PAINT, n, 0.005)
+    k.put(sheet("door", lambda u, v: spot(u, v), us, vs, 0.020), look["plate"], PAINT, n, 0.005)
     top, foot = 0.05, 0.94
     for u in (-0.90, 0.90):
         k.put(sheet("rail", lambda uu, v, u=u: spot(u + uu * 0.055, top + (foot - top) * v, 0.011), (-1, 1), np.linspace(0, 1, len(vs)), 0.015), "77736c", STEEL, n, 0.004)
@@ -220,7 +228,7 @@ def hull(look):
             def spot(u, v, lift=0.0, fore=fore, s=s):
                 x = s * (0.245 + 0.210 * u)
                 r = round_at(x)
-                a0, a1 = math.asin(top / r), math.radians(-61)
+                a0, a1 = math.asin(top / r), math.radians(-80)  # down to the roller, so the bowl closes its curve at the ground
                 a = a0 + (a1 - a0) * v
                 p = v3((x, fore * r * math.cos(a), r * math.sin(a)))
                 return p * (1 + lift / float(np.linalg.norm(p)))
@@ -251,9 +259,9 @@ def hull(look):
         def spot(u, v, s=s):
             x = s * (0.385 + 0.055 * u)
             r = round_at(x)
-            a = math.radians(-60 - 60 * v)
+            a = math.radians(-81 - 18 * v)
             return v3((x, r * math.cos(a), r * math.sin(a)))
-        k.put(sheet("keel", spot, (-1, 1), np.linspace(0, 1, 14), 0.05), "5e5a55", STEEL, bevel=0.006)
+        k.put(sheet("keel", spot, (-1, 1), np.linspace(0, 1, 6), 0.05), "5e5a55", STEEL, bevel=0.006)
         for a0 in (-50, -30, -150, -130):
             line = [v3((s * 0.44, 0.93 * round_at(0.44) * math.cos(math.radians(a)), 0.93 * round_at(0.44) * math.sin(math.radians(a)))) for a in np.linspace(a0 - 14, a0 + 14, 5)]
             k.put(body.tube("rib", line, [0.022] * 5, 6), "4c4843", STEEL)
@@ -271,7 +279,7 @@ def level(look):
     k.put(body.outward(body.obj("belt", rows, body.net((96, len(prof)), close_u=True, close_v=True))), "77736c", STEEL, flat=30)
     for i in range(0, 96, 4):
         way = out[i]
-        if abs(abs(loop[i][0]) - RIM_X) < 0.06:
+        if abs(abs(loop[i][0]) - RIM_X) < RIM_W + 0.01:
             continue
         k.put(hexbolt(loop[i] + way * 0.007 + v3((0, 0, -0.010)), way, 0.017, 0.013), "8d8a83", STEEL)
         if i % 8 == 0:  # clamps on the edge of the glass
@@ -281,10 +289,10 @@ def level(look):
     for s in (1, -1):
         for deg in (-28, -152):
             a, t = math.radians(deg), clay.rot(x=deg)
-            k.put(box("yoke", round_x(a, s * RIM_X, 0.840), (0.114, 0.050, 0.050), t), "5e5a55", STEEL, bevel=0.010)
-            for side in (-1, 1):
-                k.put(box("fork", round_x(a, s * RIM_X + side * 0.098, 0.895), (0.014, 0.090, 0.042), t), look["coat"], PAINT, bevel=0.008)
-                k.put(hexbolt(round_x(a, s * RIM_X + side * 0.112, 0.945), (side, 0, 0), 0.024, 0.013), look["trim"], BRASS)
+            k.put(box("yoke", round_x(a, s * RIM_X, 0.715), (RIM_W + 0.030, 0.040, 0.050), t), "5e5a55", STEEL, bevel=0.010)
+            for side, high in ((-s, 0.880), (s, 0.775)):  # the wheel is lower on its outer edge
+                k.put(box("fork", round_x(a, s * RIM_X + side * (RIM_W + 0.028), high), (0.012, 0.095, 0.042), t), look["coat"], PAINT, bevel=0.008)
+                k.put(hexbolt(round_x(a, s * RIM_X + side * (RIM_W + 0.040), high + 0.045), (side, 0, 0), 0.024, 0.013), look["trim"], BRASS)
     # the weapon ring on six brackets
     h, w = 0.022, 0.010
     k.put(ring("ring", [(RING_R - w, RING_Z - h), (RING_R + w * 0.4, RING_Z - h), (RING_R + w, RING_Z - h * 0.55), (RING_R + w, RING_Z + h * 0.55), (RING_R + w * 0.4, RING_Z + h),

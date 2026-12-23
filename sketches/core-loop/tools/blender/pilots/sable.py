@@ -35,7 +35,7 @@ def say(*a):
 
 # ---------------------------------------------------------------- the solid shapes
 
-EYE, EYE_R = (0.084, 0.106, 0.214), 0.056
+EYE, EYE_R = (0.084, 0.099, 0.214), 0.056
 EYE_TURN = rot(z=-14, y=0) @ rot(x=2)
 
 
@@ -177,17 +177,19 @@ def collar_mesh():
 
 # ---------------------------------------------------------------- building
 
+# The edge of the upper lid open, shut and squinting: degrees above the eye's middle, from the nose outward.
+LID_EDGES = [lambda u, up=up, bow=bow, slant=slant: up + bow * (1 - abs(u) ** 2.2) + slant * u for up, bow, slant in ((0, 19, 8), (-4, -12, 5), (-4, 8, 5))]
+
+
 def lids(side):
     """Upper and lower lid with their open and shut places: (mesh, shut offsets, squint offsets)."""
     s = side
     turn = EYE_TURN @ rot(y=-13)
     at = v3(EYE)
     arch = lambda u: 1 - abs(u) ** 2.2
-    outer = 118
-    open_up = lambda u: 0 + 19 * arch(u) + 8 * u
     open_low = lambda u: -3 - 11 * arch(u) + 7 * u
-    shut = lambda u: -4 - 12 * arch(u) + 5 * u
-    half_up, half_low = (lambda u: -4 + 8 * arch(u) + 5 * u), (lambda u: -4 - 8 * arch(u) + 5 * u)
+    open_up, shut, half_up = LID_EDGES
+    half_low = lambda u: -4 - 8 * arch(u) + 5 * u
     grow = lambda t: EYE_R + 0.0022 + 0.0035 * math.sin(min(t * 3, 1) * math.pi * 0.5) + 0.004 * t
     obs, shuts, squints = [], [], []
     for edge, closed, half, far in ((open_up, shut, half_up, 84), (open_low, lambda u: shut(u) - 1.0, half_low, -72)):
@@ -207,6 +209,23 @@ def lids(side):
         shuts.append(made[1] - made[0])
         squints.append(made[2] - made[0])
     return obs, shuts, squints
+
+
+def lash(side):
+    """One clean dark edge on the upper lid, with the lid's own shut and squint offsets."""
+    s, at, turn = side, v3(EYE), EYE_TURN @ rot(y=-13)
+    arch = lambda u: 1 - abs(u) ** 2.2
+    made = []
+    for edge in LID_EDGES:
+        line = body.ball_patch("lash", at, EYE_R + 0.0042, turn, 80, edge, edge, cols=19, rows=2)[0][:19]
+        ob = body.tube("lash", line, [0.0012 + 0.0030 * arch(u) ** 0.6 for u in np.linspace(-1, 1, 19)], 7)
+        made.append(clay.points(ob.data) * v3((s, 1, 1)))
+        if len(made) == 1:
+            kept = ob
+        else:
+            bpy.data.objects.remove(ob)
+    put(kept.data, made[0])
+    return body.outward(kept), made[1] - made[0], made[2] - made[0]
 
 
 def eyeball(side):
@@ -317,7 +336,7 @@ LID, LOCK = 6, 7  # among the furred parts: 1 head, 2 jaw, 3 ears, 4 tail, 5 woo
 fur, gear, eyes, glass = [], [], [], []
 
 
-def keep(kind, ob, weights, part=0, moves=None):
+def keep(kind, ob, weights, part=0, moves=None, lid=False):
     RIG.bind(ob, weights)
     if part:
         body.tag(ob, part)
@@ -328,7 +347,7 @@ def keep(kind, ob, weights, part=0, moves=None):
         a = ob.data.attributes.new("m_" + k, "FLOAT_VECTOR", "POINT")
         a.data.foreach_set("vector", np.asarray(d, F).ravel())
     a = ob.data.attributes.new("lid", "FLOAT", "POINT")
-    a.data.foreach_set("value", np.full(len(p), float(part == LID and kind is fur), F))
+    a.data.foreach_set("value", np.full(len(p), float(lid), F))
     kind.append(ob)
     return ob
 
@@ -563,10 +582,11 @@ nose = Clay().add(egg((0, 0.348, 0.136), (0.026, 0.022, 0.019))).add(egg((0, 0.3
 keep(gear, nose.mesh("nose", (-0.05, 0.30, 0.09), (0.05, 0.39, 0.17), 0.0022, 420), {"snout": 1.0}, NOSE, {k: FACE[k] for k in ("brace_grimace",)})
 for s in (1, -1):
     obs, shuts, squints = lids(s)
-    for ob, shut, sq in zip(obs, shuts, squints):
-        keep(fur, ob, {"head": 1.0}, LID, {"blink": lambda p, d=shut: d, "wince_squint": lambda p, d=sq: d,
-                                              "cheer_grin": lambda p, d=sq: d * 0.45, "brace_grimace": lambda p, d=sq: d * 0.6,
-                                              "species_quirk": lambda p, d=sq, k=s: d * (-0.15 if k > 0 else 0.55)})
+    line, line_shut, line_squint = lash(s)
+    for kind, part, ob, shut, sq in (*((fur, LID, *row) for row in zip(obs, shuts, squints)), (gear, LINER, line, line_shut, line_squint)):
+        keep(kind, ob, {"head": 1.0}, part, {"blink": lambda p, d=shut: d, "wince_squint": lambda p, d=sq: d,
+                                             "cheer_grin": lambda p, d=sq: d * 0.45, "brace_grimace": lambda p, d=sq: d * 0.6,
+                                             "species_quirk": lambda p, d=sq, k=s: d * (-0.15 if k > 0 else 0.55)}, lid=True)
     keep(eyes, eyeball(s), {"head": 1.0})
     for i in range(5):
         root = v3((s * (0.036 + 0.004 * (i % 2)), 0.300 - 0.012 * i, 0.112 + 0.007 * (i % 3)))
@@ -578,7 +598,7 @@ for s in (1, -1):
     fang = body.tube("fang", [(s * 0.021, 0.288, 0.118), (s * 0.0215, 0.290, 0.108), (s * 0.021, 0.288, 0.099)], [0.0042, 0.0032, 0.0006], 6)
     keep(gear, fang, {"head": 1.0}, PATCH)
 # one tooth stands out over the lip on the side that grins
-keep(gear, body.tube("tooth", [(0.043, 0.316, 0.110), (0.045, 0.326, 0.097), (0.046, 0.327, 0.080)], [0.0085, 0.0070, 0.0010], 8), {"head": 1.0}, PATCH)
+keep(gear, body.tube("tooth", [(0.043, 0.316, 0.110), (0.045, 0.325, 0.101), (0.0455, 0.326, 0.090)], [0.0085, 0.0066, 0.0010], 8), {"head": 1.0}, PATCH)
 tongue = Clay().add(limb((0, 0.08, 0.108), (0, 0.255, 0.100), 0.030, 0.017, flat=0.35))
 keep(gear, tongue.mesh("tongue", (-0.05, 0.03, 0.07), (0.05, 0.29, 0.14), 0.004, 120), {"jaw": 1.0}, TONGUE, JAWS)
 
@@ -648,8 +668,6 @@ off_mouth = np.minimum(np.hypot(q[:, 2] - at_mouth, np.maximum(q[:, 0] - ends, 0
 thin = 0.0025 * ramp(q[:, 0], 0.07, 0.115)
 mix = lay(mix, SOOT, ramp(off_mouth, 0.0088 - thin, 0.0058 - thin) * ramp(p[:, 1], 0.05, 0.08) * 0.95)
 mix = lay(mix, SOOT, ramp(p[:, 2], 0.095, 0.088) * ramp(p[:, 1], 0.17, 0.20) * 0.5)  # the shadow line under the muzzle
-for x, z in ((0.040, 0.142), (0.056, 0.152), (0.061, 0.134)):
-    mix = lay(mix, SOOT, ramp(np.hypot(q[:, 0] - x, q[:, 2] - z), 0.0050, 0.0030) * ramp(p[:, 1], 0.17, 0.20) * 0.8)
 rim = near(q, EYE, EYE_R + 0.012, 0.15)
 mix = lay(mix, SOOT, rim * 0.9 * ramp(p[:, 2], EYE[2] - 0.012, EYE[2] + 0.012))  # a dark rim below the eye looks like a sleepless night
 lip = np.abs(JAW.dist(p))
@@ -691,9 +709,8 @@ ln[is_tail] = (0.018 + 0.028 * ramp(run, 0.05, 0.45))[is_tail]
 off_eye = length(q - v3(EYE)) - EYE_R
 # the upper lid takes the colour of the brow, the lower one the white of the cheek
 lid = np.where((p[:, 2] < EYE[2])[:, None], WHITE * 0.92, np.tile(RED, (len(p), 1))).astype(F)
-lid = lay(lid, SOOT, ramp(off_eye, 0.0058, 0.0048) * np.where(p[:, 2] < EYE[2] - 0.004, 0.35, 1.0))
 col[is_lid] = lid[is_lid]
-ln[is_lid] = (0.0035 * ramp(off_eye, 0.0056, 0.0074))[is_lid]
+ln[is_lid] = (0.0020 * ramp(off_eye, 0.0056, 0.0074))[is_lid]
 
 wool = lay(np.tile(srgb("efe2c6"), (len(p), 1)).astype(F), srgb("bda67e"), noise(p, 0.022) * 0.8)
 col[is_wool] = wool[is_wool]

@@ -1,14 +1,14 @@
 shader_type spatial;
 render_mode blend_premul_alpha, depth_draw_never, cull_back, shadows_disabled;
 
-// The near side of a thick dome: clear to look through, a skin of sky at a flat angle, green where the
+// The near side of a thick dome: clear to look through, a skin of sky at a flat angle, pale where the
 // eye runs along inside the glass, scratches from years of rolling, dirt that has collected at the belt.
 // UV.x runs round the dome, UV.y from the belt to the crown.
 #include "res://assets/shaders/character_surface.gdshaderinc"
 
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 dust : source_color = vec3(0.70, 0.52, 0.36);
-uniform vec3 body : source_color = vec3(0.30, 0.46, 0.41);
+uniform vec3 body : source_color = vec3(0.74, 0.86, 0.82);
 
 float scratches(vec2 p, float turn, float seed) {
 	float c = cos(turn), s = sin(turn);
@@ -38,7 +38,7 @@ void fragment() {
 	vec2 p = vec2(UV.x * 6.28, UV.y * 1.5);
 	float lines = scratches(p, 0.3, 1.0) + scratches(p, 1.2, 5.0) + scratches(p, 2.3, 9.0);
 	float dirt = smoothstep(0.20, 0.0, UV.y + (d.g - 0.5) * 0.16) * 0.34 + smoothstep(0.60, 0.95, d.b) * 0.02 * curve;
-	float inside = smoothstep(0.24, 0.03, facing);
+	float inside = smoothstep(0.46, 0.10, facing);
 	float pane = windows(NORMAL.xy);
 	ALPHA = clamp(dirt + inside * 0.62 + pane * 0.10, 0.0, 0.9);
 	ALBEDO = dust * dirt + body * inside * 0.62 + vec3(0.75) * lines * 0.12 * curve + vec3(0.80, 0.90, 0.92) * pane * 0.42;
