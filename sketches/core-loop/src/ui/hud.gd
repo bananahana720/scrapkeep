@@ -687,6 +687,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	if game.ctx.profile != null:
 		for id in game.ctx.profile.owed_cards():
 			_raise_unlock(id)
+		for key in game.ctx.profile.owed_word_cards():
+			_raise_owed_words(key)
 	var progress = game.get("progress")
 	if progress != null:
 		if progress.has_signal("work_order_changed"):
@@ -1008,6 +1010,8 @@ func _drop_tune_cards() -> void:
 		if bool(_cards[key].get("tune", false)):
 			dropped.append(key)
 	for key in dropped:
+		# The radio is off, so the card is not owed any more.
+		_unlock_shown(_cards[key]["unlock"])
 		_cards.erase(key)
 		_free_slot(key)
 	if not _ach_entry.is_empty() and bool(_ach_entry.get("tune", false)):
@@ -1088,7 +1092,15 @@ func _head_card() -> String:
 	return "" if _cards.is_empty() else String(_cards.keys()[0])
 
 
+# A card that is no unlock is written into the save with its words, so closing the game cannot lose it.
 func _raise_card(text: String, tune: bool, unlock := "") -> void:
+	var saved = game.ctx.profile
+	if unlock == "" and saved != null:
+		var how := String(_take_tiers.get(text, "tune" if tune else "note"))
+		unlock = "%s%s|%s" % [saved.WORDS_CARD, how, text]
+		saved.owe_card(unlock)
+		if saved.can_save and not saved.save():
+			push_warning("hud: card %s owed but not saved: %s" % [text, saved.last_error])
 	_card_count += 1
 	var key := "hud:%d" % _card_count
 	_cards[key] = {"tune": tune, "text": text, "unlock": unlock}
@@ -1096,6 +1108,15 @@ func _raise_card(text: String, tune: bool, unlock := "") -> void:
 
 func _raise_unlock(id: String) -> void:
 	_raise_card(Achievements.toast_text(id), false, id)
+
+
+func _raise_owed_words(key: String) -> void:
+	var parts := key.trim_prefix(game.ctx.profile.WORDS_CARD).split("|", true, 1)
+	if parts.size() < 2:
+		return
+	if not parts[0] in ["tune", "note"]:
+		_take_tiers[parts[1]] = parts[0]
+	_raise_card(parts[1], parts[0] != "note", key)
 
 
 # The card has had its time: it is not owed to the next sitting.
