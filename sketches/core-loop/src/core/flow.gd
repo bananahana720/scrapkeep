@@ -1869,7 +1869,7 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 		if ball.y < deck - NET_DECK_SLACK:
 			ctx.player.reset_to(Vector3(ball.x, deck + Tuning.RADIUS, ball.z), Vector3(v.x, 0.0, v.z) * NET_DAMP)
 			return
-	if ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:
+	if not ctx.terrain.strayed() and ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:
 		return
 	var back: Dictionary = ctx.terrain.way_back(ball, v)
 	ctx.player.reset_to(back["at"], back["velocity"])

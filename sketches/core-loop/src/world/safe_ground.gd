@@ -7,6 +7,7 @@ extends RefCounted
 # The ball comes back to that very spot with the speed it had when it left the ground, heading along its road, from a named
 # place along the way its row gives. Where a wall or a rock stands in that line it heads the way it rolled there.
 # Before the first good place that is the stage's start.
+# A ball that stands or rolls STRAYED_S on ground outside the play area that no way leads back from is lost too.
 
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 
@@ -17,6 +18,7 @@ const LEVEL_M := 3.0
 const ROAD_HOPS := 3
 const SPEED_MIN := 14.0
 const ROLLING := 6.0
+const STRAYED_S := 5.0
 # How far from a named place, and how far above or below it, a ball still rolls past it.
 const PAST_M := 28.0
 const PAST_LEVEL_M := 8.0
@@ -38,6 +40,7 @@ var _named := []
 var _inside := Rect2()
 var _speed := 0.0
 var _look_left := 0.0
+var _beyond_s := 0.0
 
 
 # `free` takes a place and a way, and says whether a ball can roll off along it. `named` are the park's BackPlaces.
@@ -55,6 +58,7 @@ func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> voi
 	_look_left -= delta
 	if not on_floor:
 		return
+	_beyond_s = _beyond_s + delta if beyond(_graph, _inside, ball) else 0.0
 	_speed = Vector2(velocity.x, velocity.z).length()
 	if _look_left > 0.0:
 		return
@@ -111,6 +115,18 @@ static func _sound(graph, inside: Rect2, node: int, at: Vector2, by_rock: bool) 
 		if not by_rock and graph.node_flags[near] & ParkGraph.OPEN == 0 or graph.py[node] - graph.py[near] > ROOM_M:
 			return false
 	return true
+
+
+static func beyond(graph, inside: Rect2, ball: Vector3) -> bool:
+	return not inside.has_point(Vector2(ball.x, ball.z)) and not is_finite(graph.d_land[ParkGraph.lattice_index(ball.x, ball.z)])
+
+
+func strayed() -> bool:
+	return _beyond_s >= STRAYED_S
+
+
+func came_back() -> void:
+	_beyond_s = 0.0
 
 
 func place() -> Vector2:
