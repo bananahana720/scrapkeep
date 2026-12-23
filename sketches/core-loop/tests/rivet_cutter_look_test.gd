@@ -33,7 +33,7 @@ var _ball := Vector3.ZERO
 
 func _initialize() -> void:
 	_t = T.new("rivet_cutter_look_test")
-	_expected_checks = 25
+	_expected_checks = 26
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -50,8 +50,9 @@ func _run() -> void:
 		for aim in [Vector3(1.0, -0.05, 0.0), Vector3(0.9, -0.35, 0.4)]:
 			await _strike_seen(id, aim.normalized())
 	await _where_it_cuts()
+	await _in_front_of_the_ball()
 	_flashes()
-	_calm()
+	await _calm()
 	var look := CutterBlade.material()
 	_t.check("danger marks and whatever stands in front win over the blade", not look.no_depth_test
 		and look.render_priority < Threat.LINE_UNDER_PRIORITY and look.render_priority < Indicator.RENDER_PRIORITY)
@@ -167,7 +168,27 @@ func _flashes() -> void:
 	blade.free()
 
 
+# A cut straight at the lens: with no ball to keep clear of, the same light does cross it.
+func _in_front_of_the_ball() -> void:
+	await _fresh()
+	_hold_steps()
+	_ball = _player.ball_position()
+	_look_from("ahead")
+	var line := {"origin": _ball, "endpoint": _lens.global_position + Vector3.DOWN * 0.5, "width": 1.0}
+	_kit.blade.beam("a", line)
+	_kit.blade.advance(0.01)
+	var clear := _over_ball()
+	var known: Callable = _kit.blade.ball_at
+	_kit.blade.ball_at = Callable()
+	_kit.blade.advance(0.0)
+	var blind := _over_ball()
+	_kit.blade.ball_at = known
+	_t.check("a cut at the lens leaves the ball free, and does not when the blade is blind to it", clear == 0 and blind > 0, "%d and %d cells" % [clear, blind])
+
+
 func _calm() -> void:
+	await _fresh()
+	_ball = _player.ball_position()
 	_look_from("high")
 	MotionPrefs.reduced_motion = true
 	_kit.blade.clear()
