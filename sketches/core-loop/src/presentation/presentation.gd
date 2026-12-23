@@ -24,6 +24,9 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
+const PipeLook := preload("res://src/presentation/pipe_look.gd")
+const WindowLamps := preload("res://src/presentation/window_lamps.gd")
+const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
@@ -247,6 +250,9 @@ func setup(ctx_ref, staged := false) -> void:
 		get_tree().node_added.connect(_on_node_added)
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_read_windups(enemy)
+	add_child(WindowLamps.new())
+	for works in get_tree().get_nodes_in_group(PipeWorks.GROUP):
+		PipeLook.dress(works, works.plan()[0], works.plan()[1])
 
 
 # A card for this part is up or in line, so nothing else needs to name it.
@@ -324,6 +330,8 @@ func _exit_tree() -> void:
 func _on_node_added(node: Node) -> void:
 	if node.has_signal("attack_phase"):
 		_read_windups.call_deferred(node)
+	if node.get_script() == PipeWorks:
+		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground))
 
 
 var _boils_wired := false

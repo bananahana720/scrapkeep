@@ -368,6 +368,8 @@ class Chunked extends Node3D:
 	var _threaded := false
 	var threaded_loads := 0
 	var threaded_materials := 0
+	# A test sets it: a headless run otherwise loads this node's files at once.
+	var ask_when_headless := false
 
 	func is_ready() -> bool:
 		return phase == Phase.READY
@@ -375,7 +377,7 @@ class Chunked extends Node3D:
 	func start(map, ground: Callable, rows: Array, threaded: bool) -> void:
 		var t0 := Time.get_ticks_usec()
 		# Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
-		var loader := threaded and not AppShell.headless()
+		var loader := threaded and (ask_when_headless or not AppShell.headless())
 		_placement = Placement.new(map, ground)
 		_threaded = threaded
 		var work0 := Time.get_ticks_usec()
@@ -390,7 +392,7 @@ class Chunked extends Node3D:
 			var spec: String = group["spec"]
 			if loader and spec.begins_with("glb:") and ResourceLoader.exists(spec.trim_prefix("glb:")):
 				var path := spec.trim_prefix("glb:")
-				BackgroundLoads.request(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE)
+				BackgroundLoads.request(path, "PackedScene")
 				group["path"] = path
 				threaded_loads += 1
 			if not group.has("path"):
@@ -441,6 +443,8 @@ class Chunked extends Node3D:
 					group.erase("path")
 					if status != ResourceLoader.THREAD_LOAD_FAILED and status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 						group["source"] = Self._scene_source(BackgroundLoads.take(path) as PackedScene)
+					else:
+						BackgroundLoads.drop(path)
 			if group.has("material_path"):
 				var mat_path: String = group["material_path"]
 				var mat_status := BackgroundLoads.status(mat_path)
@@ -451,6 +455,8 @@ class Chunked extends Node3D:
 					if mat_status != ResourceLoader.THREAD_LOAD_FAILED and mat_status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 						group["material"] = BackgroundLoads.take(mat_path) as Material
 						(group["material"] as Material).resource_name = String(group["slot"])
+					else:
+						BackgroundLoads.drop(mat_path)
 		if not waiting:
 			_launch()
 
@@ -471,6 +477,16 @@ class Chunked extends Node3D:
 		if _group != -1:
 			WorkerThreadPool.wait_for_group_task_completion(_group)
 			_group = -1
+
+	# A park left while its files load gives up every ask it still holds.
+	func _notification(what: int) -> void:
+		if what != NOTIFICATION_PREDELETE:
+			return
+		for group: Dictionary in _groups:
+			for key in ["path", "material_path"]:
+				if group.has(key):
+					BackgroundLoads.drop(group[key])
+					group.erase(key)
 
 	func _process(_delta: float) -> void:
 		prepare_frame()
