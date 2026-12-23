@@ -2037,6 +2037,7 @@ func _open_cobalt_gates() -> void:
 	arena.add_child(_cobalt_gates)
 	_cobalt_gates.setup(arena.ground_query())
 	_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
+	_cobalt_gates.unbarred.connect(func(_index: int, at: Vector3) -> void: ctx.events.world_fact.emit("gate_unbarred", at))
 	_cobalt_gates.open(brindle_cobalt_offers, ctx.player.shown_position(), _reward_heading(), ctx.run.parts)
 
 

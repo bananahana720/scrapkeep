@@ -17,6 +17,8 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
 signal chosen(part_id: String)
+# The bar of gate `index` lifted: from now on a crossing of its middle takes its part.
+signal unbarred(index: int, at: Vector3)
 
 const AHEAD := 38.0
 const SPREAD := 9.0
@@ -24,8 +26,16 @@ const WIDTH := 8.0
 const HEIGHT := 7.0
 const SLOPE_BELOW := 4.0
 # A gate takes nothing until it has stood drawn this long, and then only from a ball that comes in from outside:
-# a ball already in its arch, or less than a gate's width in front of it, at that moment passes freely.
+# a ball already in its mouth (in_mouth) at that moment passes freely, until it rolls out or stands slow there.
 const READY_S := 1.0
+# A ball that stops in a gate's mouth arms it there too: once the gate has stood READY_S and the ball has rolled
+# no faster than SLOW_MS in that mouth for SLOW_S without a break (no step for longer than SLOW_GAP_S is a break).
+# Such a gate takes at the next crossing of its middle, either way; its bar lifting takes nothing.
+const SLOW_MS := 3.0
+const SLOW_S := 1.0
+const SLOW_GAP_S := 0.25
+# How long a lifting bar takes to rise out of the arch.
+const BAR_LIFT_S := 0.4
 # Gates placed during play stand off the ball's straight line, this far from each gate's middle, and stay where
 # they stood until one is taken.
 const COURSE_M := 8.0
@@ -75,6 +85,10 @@ var _fixed := false
 var _one_way := false
 var _seen_s: Array[float] = []
 var _armed: Array[bool] = []
+var _slow_s: Array[float] = []
+var _both_ways: Array[bool] = []
+var _step_at := Vector3.INF
+var _step_tick := -1
 var _mesh_cache := {}
 var _curtain_shader := Shader.new()
 
@@ -113,6 +127,8 @@ func close() -> void:
 	_name_beside()
 	_seen_s.clear()
 	_armed.clear()
+	_slow_s.clear()
+	_both_ways.clear()
 
 
 func is_open() -> bool:
@@ -123,17 +139,29 @@ func step(ball: Vector3) -> void:
 	if offers.is_empty():
 		return
 	_ball = ball
+	# The ball's speed since the last step, counted in physics ticks; several steps in one tick count no time.
+	var tick := Engine.get_physics_frames()
+	var dt := float(tick - _step_tick) / Engine.physics_ticks_per_second if _step_tick >= 0 else 0.0
+	var speed := ball.distance_to(_step_at) / dt if dt > 0.0 else INF
+	if dt > 0.0 or _step_tick < 0:
+		_step_tick = tick
+		_step_at = ball
 	for i in offers.size():
 		var offer: Dictionary = offers[i]
 		var rel: Vector3 = ball - offer["at"]
 		var along: float = rel.dot(offer["facing"])
 		var was: float = _last_side.get(i, along)
 		_last_side[i] = along
-		if not _armed[i] and _seen_s[i] >= READY_S and not in_mouth(rel, offer["facing"]):
+		var mouth := in_mouth(rel, offer["facing"])
+		if dt > 0.0:
+			_slow_s[i] = _slow_s[i] + dt if mouth and speed <= SLOW_MS and dt <= SLOW_GAP_S else 0.0
+		if not _armed[i] and _seen_s[i] >= READY_S and (not mouth or _slow_s[i] >= SLOW_S):
 			_armed[i] = true
+			_both_ways[i] = mouth
 			set_gate_state(i, "ready")
+			unbarred.emit(i, offer["at"])
 		var through := was < 0.0 and along >= 0.0
-		if _fixed and not _one_way and was > 0.0 and along <= 0.0:
+		if (_both_ways[i] or (_fixed and not _one_way)) and was > 0.0 and along <= 0.0:
 			through = true
 		if through and _armed[i] and inside_arch(rel, offer["facing"]):
 			var id: String = offer["part_id"]
@@ -158,9 +186,14 @@ func _physics_process(delta: float) -> void:
 func _stand_shut() -> void:
 	_seen_s.clear()
 	_armed.clear()
+	_slow_s.clear()
+	_both_ways.clear()
+	_step_tick = -1
 	for i in _gates.size():
 		_seen_s.append(0.0)
 		_armed.append(false)
+		_slow_s.append(0.0)
+		_both_ways.append(false)
 		set_gate_state(i, "locked")
 
 
@@ -692,8 +725,25 @@ func set_gate_state(index: int, state: String) -> void:
 	if not is_instance_valid(gate):
 		return
 	var normalized := state if state in ["ready", "locked", "taken"] else "ready"
+	var was := String(gate.get_meta("state", "ready"))
 	gate.set_meta("state", normalized)
 	_apply_gate_state_look(gate)
+	if was == "locked" and normalized == "ready":
+		_lift_bar(gate)
+
+
+# The bar rises out of the arch, then is gone; with reduced motion it is gone at once.
+func _lift_bar(gate: Node3D) -> void:
+	var bar := gate.get_node_or_null("ArchFrame/LockBar") as Node3D
+	if bar == null or MotionPrefs.reduced_motion or not gate.is_inside_tree():
+		return
+	var rest := bar.position
+	bar.visible = true
+	var lift := gate.create_tween()
+	lift.tween_property(bar, "position:y", HEIGHT * 0.95, BAR_LIFT_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	lift.tween_callback(func() -> void:
+		bar.visible = String(gate.get_meta("state", "ready")) == "locked"
+		bar.position = rest)
 
 
 func gate_state(index: int) -> String:

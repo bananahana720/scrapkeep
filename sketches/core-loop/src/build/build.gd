@@ -231,6 +231,7 @@ func setup(ctx_ref) -> void:
 	gates.active_row = _active_row
 	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.signs_wait())
 	gates.chosen.connect(_on_gate_chosen)
+	gates.unbarred.connect(_on_gate_unbarred)
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)
@@ -1777,6 +1778,10 @@ func _offer_rng(source: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.rng.seed, ctx.flow.run_key(), ctx.flow.stage(), source])
 	return rng
+
+
+func _on_gate_unbarred(_index: int, at: Vector3) -> void:
+	ctx.events.world_fact.emit("gate_unbarred", at)
 
 
 func _on_gate_chosen(part_id: String) -> void:
