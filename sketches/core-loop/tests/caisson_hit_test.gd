@@ -14,9 +14,12 @@ extends SceneTree
 # No bar is up before the first lamps; then it is the Lamp Warden's, whose death has its own tip.
 const T := preload("res://tests/support/t.gd")
 const Fight := preload("res://src/combat/caisson_fight.gd")
+const Rig := preload("res://src/combat/caisson_rig.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
 
@@ -66,11 +69,11 @@ func _run() -> void:
 		await physics_frame
 		if i > 40 and game.ctx.terrain.is_ready(1):
 			break
-	t.check("there is no Warden yet", not is_instance_valid(game.flow.warden))
+	var first := "no Warden" if not is_instance_valid(game.flow.warden) else "the first stage's Warden"
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
-		await _camera_frame("%d Hz, no Warden" % hz)
+		await _camera_frame("%d Hz, %s" % [hz, first])
 	Engine.physics_ticks_per_second = rate
 	_other_wardens()
 	game.flow.enter_stage(4, Vector3.ZERO, false)
@@ -86,6 +89,8 @@ func _run() -> void:
 	fight = warden.mount_driver.caisson
 	if t.check("the park uses the caisson", fight != null):
 		await _bar()
+		_roofs()
+		_seen_through()
 		for hz in [60, 90, 120]:
 			Engine.physics_ticks_per_second = hz
 			_give_back(hz)
@@ -272,7 +277,14 @@ func _mouth_guards(i: int) -> float:
 	for tick in 6 * hz:
 		fight.lit = i
 		game.run.hp = 100000.0
+		# The ball they are after stays in front of the mouth.
+		player.reset_to(ball, Vector3.ZERO)
 		await physics_frame
+		if tick % hz == 0:
+			for foe: Node3D in lamp.alive() + rack.alive():
+				print("GUARD %d s: %s %.1f m from the mouth, %.1f m above its floor" % [tick / hz, foe.kind,
+					Vector2(foe.global_position.x - lip.x, foe.global_position.z - lip.z).length(),
+					foe.global_position.y - fight.ways[i].bed(lip)])
 		if tick < 4 * hz:
 			continue
 		for foe: Node3D in lamp.alive() + rack.alive():
@@ -282,6 +294,68 @@ func _mouth_guards(i: int) -> float:
 		foe.withdraw()
 	fight.lit = -1
 	return nearest
+
+
+# Nothing over a mouth's closed hood is flat enough to hold a ball: rays straight down, a metre
+# apart, find no surface under 30 degrees from level. Plant: without the roofs they do.
+func _roofs() -> void:
+	t.eq("a roof over every mouth", fight.rig.roofs.size(), fight.ways.size())
+	for i in fight.ways.size():
+		t.eq("mouth %d: nothing flat over its hood" % i, _flat_over(i), 0)
+		var roof: StaticBody3D = fight.rig.roofs[i]
+		var layer := roof.collision_layer
+		roof.collision_layer = 0
+		var bare := _flat_over(i)
+		roof.collision_layer = layer
+		t.check("plant: mouth %d without its roof is flat there" % i, bare > 0, str(bare))
+
+
+func _flat_over(i: int) -> int:
+	var way = fight.ways[i]
+	var space: PhysicsDirectSpaceState3D = player.body().get_world_3d().direct_space_state
+	var flat := 0
+	var s: float = way.throat() + 0.5
+	while s < way.lead:
+		var f: Transform3D = way.frame(s)
+		var size: Vector2 = way.half(s)
+		var half := size.x
+		var lean := tan(deg_to_rad(Rig.ROOF_DEG))
+		var ridge: float = size.y / cos(atan(lean * size.x / size.y)) + way.lift(s) + 0.3
+		var x := -half + 0.5
+		while x < half:
+			var over := f.origin + f.basis.x * x
+			# From just over the roof's ridge: higher up the collar of the tube's own way out hangs
+			# over the mouth.
+			var q := PhysicsRayQueryParameters3D.create(over + Vector3.UP * ridge, over + Vector3.UP * 3.0,
+				Augments.WORLD_MASK, [player.body().get_rid()])
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty() and (hit.normal as Vector3).angle_to(Vector3.UP) < deg_to_rad(30.0):
+				flat += 1
+			x += 1.0
+		s += 1.0
+	return flat
+
+
+# His whole body is on the list of what opens round a ball it hides, and it does open.
+func _seen_through() -> void:
+	var body: Array = warden.find_children("*", "MeshInstance3D", true, false).filter(func(m):
+		return m.mesh != null and m.layers != 0 and m.is_visible_in_tree())
+	var listed: Array = body.filter(func(m): return m.is_in_group(HordeCover.HULL_GROUP))
+	t.check("the Warden's body is on the shared see-through list", not body.is_empty() and listed.size() == body.size(),
+		"%d of %d" % [listed.size(), body.size()])
+	var middle := Vector3.ZERO
+	for m: MeshInstance3D in body:
+		middle += (m.global_transform * m.get_aabb()).get_center() / body.size()
+	var cover := HordeCover.new()
+	cover.present([], middle + Vector3(0, 0, 14), middle - Vector3(0, 0, 14), Tuning.RADIUS, listed)
+	var opened: Array = listed.filter(cover.covers)
+	t.check("it opens where it stands between the lens and the ball", not opened.is_empty(), str(opened.size()))
+	cover.clear()
+
+
+func _from_middle(at: Vector3) -> String:
+	var out: Vector3 = at - fight.centre
+	return "%.1f m out, %.1f m up" % [Vector2(out.x, out.z).length(), out.y]
 
 
 # The Warden whole again, the ball at rest on the floor with no key held, then in the mouth.
@@ -309,6 +383,7 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 	var out := -1.0
 	var speed := 0.0
 	var near := INF
+	var closest := ""
 	var hit := false
 	var aimed := false
 	_ringed.clear()
@@ -328,7 +403,9 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 				aimed = true
 				t.check("mouth %d: a view turned after the throw has its own keys" % mouth,
 					player.drive_basis == game.camera.yaw_basis())
-			near = minf(near, ball.distance_to(warden.global_position))
+			if ball.distance_to(warden.global_position) < near:
+				near = ball.distance_to(warden.global_position)
+				closest = _from_middle(ball) + ", Warden " + _from_middle(warden.global_position)
 		var plate = game.hud.boss_plate
 		if fight.flying >= 0 and plate != null and plate.open_left() > 0.0:
 			_ringed.append(plate.open_left())
@@ -340,6 +417,8 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 	print("HIT mouth %d, %s, %d m/s in at %d Hz: %s, %s" % [mouth, style[0], int(entry), hz,
 		"never out" if out < 0.0 and not hit else "out after %.1f s at %.1f m/s, closest %.1f m" % [out, speed, near],
 		"hit" if hit else "missed"])
+	if not hit and closest != "":
+		print("CLOSEST ball %s" % closest)
 	hold.move = Vector2.ZERO
 	hold.shift_held = false
 	# A miss runs the time out: the shared ring's line on the Warden runs out with it.

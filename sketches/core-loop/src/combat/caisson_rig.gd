@@ -10,6 +10,9 @@ const BEAM := preload("res://assets/models/world_two/bc_warning_beam.glb")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+# Each mouth's hood is wide and nearly flat on top, and a ball that came down there stayed. A
+# pitched roof this steep lies over it, so a ball rolls off.
+const ROOF_DEG := 35.0
 const WARN := 1.2
 const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
@@ -34,6 +37,8 @@ var strings := []
 var beckons := []
 var arches := []
 var spills := []
+# The solid of the roof over each mouth's hood, in the tubes' order.
+var roofs: Array[StaticBody3D] = []
 var puffs := []
 var kicks := []
 var _dust := QuadMesh.new()
@@ -87,6 +92,7 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 		var lip: Transform3D = way.frame(-way.mouth_m)
 		spills.append(_spill(lip, terrain))
 		arches.append(_arch(way, terrain, arches.size() == 2))
+		roofs.append(_roof(way))
 		kicks.append(1.0)
 		var puff := []
 		for k in 18:
@@ -140,6 +146,17 @@ func _last_light() -> void:
 
 
 # An iron frame stands over the mouth, its lamps dark until this mouth is the answer.
+func _roof(way) -> StaticBody3D:
+	var rock = way.hood_roof(ROOF_DEG)
+	var body: StaticBody3D = rock.body()
+	body.name = "MouthRoof%d" % (roofs.size() + 1)
+	body.add_child(rock.view("Stone", [rock.arrays()]))
+	add_child(body)
+	body.top_level = true
+	body.global_position = Vector3.ZERO
+	return body
+
+
 func _arch(way, terrain, pointed: bool) -> Array:
 	var holder := Node3D.new()
 	holder.name = "MouthArch%d" % (arches.size() + 1)

@@ -41,6 +41,8 @@ const RIM_M := 4.0
 const SLEEVE_M := 10.0
 const ROOF_M := 1.2
 const ROOF_SPAN := 14
+# Steps across a gable of the pitched roof over a hood.
+const ROOF_ARC := 12
 # Steps of the rock's end face per step of the roof, so it follows the round rim.
 const FACE_FINE := 4
 const ROOF_BLEND_M := 20.0
@@ -200,6 +202,41 @@ class Course extends RefCounted:
 			var q := TAU * i / SIDES
 			out.append(f * (turned * Vector3(sin(q) * size.x, -cos(q) * size.y, 0.0) + Vector3(0.0, lift(s), 0.0)))
 		return out
+
+	# A pitched roof `steep` degrees from level over the closed hood of the way in: two planes that
+	# touch the hood where its own slope reaches theirs and meet over its middle, from where the
+	# bore closes to where it has narrowed, with both gables shut. Nothing of it is inside the bore.
+	func hood_roof(steep: float) -> SweptRock:
+		var rock := SweptRock.new()
+		var lean := tan(deg_to_rad(steep))
+		var from := throat()
+		var steps := ceili((lead - from) / STEP_M)
+		var last := PackedVector3Array()
+		var last_s := from
+		for j in steps + 1:
+			var s := lerpf(from, lead, float(j) / steps)
+			var f := frame(s)
+			var size := half(s)
+			var up := Vector3(0.0, lift(s), 0.0)
+			# Round from the top to where the hood is as steep as the roof.
+			var turned := atan(lean * size.x / size.y)
+			var ridge := size.y / cos(turned)
+			var row := PackedVector3Array([f * (up + Vector3(-sin(turned) * size.x, cos(turned) * size.y, 0.0)),
+				f * (up + Vector3(0.0, ridge, 0.0)), f * (up + Vector3(sin(turned) * size.x, cos(turned) * size.y, 0.0))])
+			if j > 0:
+				rock.join(last, row, Vector2(last_s, s), true, false)
+			if j == 0 or j == steps:
+				var hood := PackedVector3Array()
+				var eave := PackedVector3Array()
+				for i in ROOF_ARC + 1:
+					var q := lerpf(-turned, turned, float(i) / ROOF_ARC)
+					var x := sin(q) * size.x
+					hood.append(f * (up + Vector3(x, cos(q) * size.y, 0.0)))
+					eave.append(f * (up + Vector3(x, ridge - absf(x) * lean + 0.02, 0.0)))
+				rock.join(hood, eave, Vector2(s, s), j == 0, false)
+			last = row
+			last_s = s
+		return rock
 
 	# How far round the bore is, near enough.
 	func round_m(s: float) -> float:

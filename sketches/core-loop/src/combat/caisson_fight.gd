@@ -2,6 +2,7 @@ extends RefCounted
 
 const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 
 const BANK_BEYOND := 14.0
@@ -63,6 +64,7 @@ var _meet := Vector3.ZERO
 var _last := Vector3.INF
 # False is the keys as they were before the tubes turned them: the ride proof's planted fault.
 var turns_keys := true
+var _list_in := 0.0
 # False leaves guards where they stand: the same proof's plant for the mouths.
 var clears_mouths := true
 var _keys_way := -1
@@ -236,6 +238,7 @@ func step(warden, delta: float) -> void:
 			return
 	_clear_bank()
 	_clear_mouths(delta)
+	_list_body(warden, delta)
 	rig.clear_view(warden, ball)
 	_age += delta
 	rig.drop(delta, warden, _brood)
@@ -432,7 +435,8 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 static func landing(origin: Vector3, at: Vector3, velocity: Vector3, bottom: bool, curve: float) -> Vector3:
 	var here := at - origin
 	var height := 3.0 if bottom else 13.0
-	var reach := 15.0 if bottom else 30.0
+	# A ball that left slowly comes down near the far wall: he steps that far out after it.
+	var reach := 15.0 if bottom else 36.0
 	# The bottom rises `curve` metres for every square metre of radial distance.
 	# Find where the falling ball reaches the tender above that sloping floor.
 	var lo := 0.0
@@ -459,18 +463,28 @@ func _guard_post(terrain, i: int) -> Vector3:
 	return terrain.drop_point(at.x, at.z, 1.4)
 
 
-# The lit mouth nearest `at` within `reach` of it, or Vector3.INF.
+# The floor of the lit mouth nearest `at` within `reach` of it, or Vector3.INF.
 func _lit_mouth_near(at: Vector3, reach: float) -> Vector3:
 	var found := Vector3.INF
 	for i: int in [lit, alternate]:
 		if i < 0:
 			continue
 		var lip := mouth(i)
+		lip.y = ways[i].bed(lip)
 		var flat := Vector2(at.x - lip.x, at.z - lip.z).length()
 		if flat < reach and absf(at.y - lip.y) < CLEAR_RISE:
 			reach = flat
 			found = lip
 	return found
+
+
+# His body opens round a ball it hides, as the other big bodies do. It is painted after the fight
+# opens and changes as he breaks, so the list is kept up.
+func _list_body(warden, delta: float) -> void:
+	_list_in -= delta
+	if _list_in <= 0.0:
+		_list_in = 0.5
+		HordeCover.register_hull(warden)
 
 
 # Whoever stands by a lit mouth walks off and nobody walks in. A rack is moved whole, and may not
