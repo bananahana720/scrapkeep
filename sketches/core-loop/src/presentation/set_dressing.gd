@@ -79,6 +79,8 @@ class Plan:
 	# A ball's track leads the eye: a piece that would lie on one is left out. Its place stays taken, so that no other
 	# piece of the park moves.
 	var tracks: Array = []
+	# Built skins (drape, liner, seat wash) cover the ground; pieces over one are left out without shifting the rng.
+	var covers: Array = []
 
 	func stopped() -> bool:
 		return not stop.is_empty() and stop[0]
@@ -335,7 +337,7 @@ static func map_rows(map) -> Dictionary:
 		if "path" in map and not String(map.path).is_empty():
 			lane_mask = ParkMap.lane_mask_for(map.path, map.park)
 	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map),
-		"work_sites": work, "lane_mask": lane_mask, "sky_below": map.sky_below(), "tracks": tracks}
+		"work_sites": work, "lane_mask": lane_mask, "sky_below": map.sky_below(), "tracks": tracks, "covers": covers(map)}
 
 
 static func _add_work_site(work: Array[Vector2], at: Vector2) -> void:
@@ -409,6 +411,7 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 	p.stop = stop
 	p.sky = float(map.get("sky_below", -INF))
 	p.tracks = map.get("tracks", [])
+	p.covers = map.get("covers", [])
 	var out := {}
 	if p.stopped():
 		return out
@@ -422,16 +425,7 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 			for fan: Dictionary in fans:
 				if p.stopped():
 					return out
-				var fan_at: Vector2 = fan["at"]
-				var fan_rows := []
-				for row in rows:
-					if row.has("box"):
-						var reach := float(row.radius) + 34.0
-						if fan_at.x < float(row.min_x) - reach or fan_at.x > float(row.max_x) + reach \
-								or fan_at.y < float(row.min_z) - reach or fan_at.y > float(row.max_z) + reach:
-							continue
-					fan_rows.append(row)
-				_place_world_fan(p, fan, rect, fan_rows, wkit, cells, lane_mask)
+				_place_world_fan(p, fan, rect, rows, wkit, cells, lane_mask)
 			# Scrap lies ONLY in touching piles (5-15 pieces with one big piece) at worked sites,
 			# spaced so piles stay distinct heaps rather than continuous clutter across a district.
 			var work_sites: Array = map.get("work_sites", [])
@@ -835,7 +829,7 @@ static func _place_world_piece(p: Plan, id: String, at: Vector2, rect: Rect2, ro
 		var spot: Vector2 = at + Vector2.from_angle(k * TAU / 4.0) * footprint * 0.65
 		low = minf(low, (p.ground.call(spot.x, spot.y, 0.0) as Vector3).y)
 	var sink_m: float = float(spec[3]) * height_m
-	if blocked(p.tracks, at, footprint) == "":
+	if blocked(p.tracks, at, footprint) == "" and blocked(p.covers, at, footprint) == "":
 		_append_cell_xf(cells, id, Transform3D(basis, Vector3(at.x, low - sink_m, at.y)))
 	placed.append(Vector3(at.x, at.y, footprint))
 	return true
@@ -902,12 +896,13 @@ static func keepouts(map, stage: int) -> Array:
 	for row in Interactables.PLACEMENTS.get(stage, []):
 		rows.append(_row("device", [row.at], 7.0))
 	if "park" in map and map.park is Dictionary:
-		# A built skin (drape, liner, seat wash) covers the ground; free wall-foot scatter must not poke through it.
-		# A cut beside a routed talus slope also looks like a cliff foot to the clutter planner.
+		# A cut beside a routed slope looks like a cliff foot to the clutter planner.
+		# Reserve the riding line down the ramp, leaving its shoulders open to scatter.
 		for row in map.park.get("park_rows", []):
-			if ParkRecipes.lines_ground(row):
-				var margin := 1.5 if row.get("element", "") == "half_pipe" else 0.5
-				rows.append(_box_row(String(row.get("id", "liner")), Stamps.frame(row), margin, row.get("element", "") == "half_pipe"))
+			if row.get("element", "") == "half_pipe" and String(row.get("recipe", "")).begins_with("liner_"):
+				var pipe := Stamps.frame(row)
+				var half_pipe_run: Vector2 = pipe.along * pipe.length * 0.5
+				rows.append(_row("half pipe", [pipe.at - half_pipe_run, pipe.at + half_pipe_run], pipe.width * 0.5 + 1.5, true))
 				continue
 			if row.get("stamp") != "talus_ramp" or row.get("routes", []).is_empty():
 				continue
@@ -964,6 +959,16 @@ static func _arc_row(what: String, centre: Vector2, radius: float, band: float, 
 
 static func _row(what: String, points: Array, radius: float, ride := false) -> Dictionary:
 	return {"what": what, "points": PackedVector2Array(points), "radius": radius, "ride": ride}
+
+static func covers(map) -> Array:
+	var rows := []
+	if "park" in map and map.park is Dictionary:
+		for row in map.park.get("park_rows", []):
+			if ParkRecipes.lines_ground(row):
+				var margin := 1.5 if row.get("element", "") == "half_pipe" else 0.5
+				rows.append(_box_row(String(row.get("id", "liner")), Stamps.frame(row), margin, row.get("element", "") == "half_pipe"))
+	return rows
+
 
 static func _box_row(what: String, frame: Dictionary, radius := 0.5, ride := false) -> Dictionary:
 	var at: Vector2 = frame.at
