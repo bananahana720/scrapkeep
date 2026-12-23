@@ -169,7 +169,10 @@ async function main() {
     return;
   }
   const since = Date.now() - hours * 3_600_000;
-  const base = path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(homedir(), ".claude"), "projects");
+  const base = path.join(
+    process.env.CLAUDE_CONFIG_DIR ?? path.join(homedir(), ".claude"),
+    "projects",
+  );
   const rows = summary(await collect(base, since), { by, since: new Date(since).toISOString() });
   console.log(args.json ? JSON.stringify(rows, null, 2) : render(rows));
 }
