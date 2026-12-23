@@ -84,7 +84,8 @@ func heap() -> PackedVector3Array:
 	var ground := Basis(Vector3.RIGHT, rise)
 	var out := PackedVector3Array()
 	for x: float in [-width * 0.5, width * 0.5]:
-		out.append_array([Vector3(x, 0, -LEAD_M), Vector3(x, 0, length), ground * Vector3(x, -BURIED_M, -LEAD_M), ground * Vector3(x, -BURIED_M, length)])
+		# Its end stands square to the deck, like the boxes that are drawn there.
+		out.append_array([Vector3(x, 0, -LEAD_M), Vector3(x, 0, length), ground * Vector3(x, -BURIED_M, -LEAD_M), ground * Vector3(x, -BURIED_M, length / cos(rise))])
 	return out
 
 

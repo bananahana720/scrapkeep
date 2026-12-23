@@ -38,6 +38,7 @@ func _initialize() -> void:
 	for rate in [60, 90, 120]:
 		_bubble(t, rate)
 	_eye(t)
+	_sheets(t)
 	quit(t.verdict())
 
 
@@ -257,3 +258,22 @@ func _eye(t) -> void:
 		works.step(1.0 / 60.0)
 	t.check("and it is dark a second later", works.rows[0].share == 0.0)
 	works.free()
+
+
+# On a round hill a flat sheet stood in the air at its corners, and in a trough its ends were under the ground.
+func _sheets(t) -> void:
+	for shape: Array in [["hill", -0.02], ["trough", 0.02]]:
+		var ground := func(x: float, z: float) -> float: return 10.0 + shape[1] * (x * x + z * z)
+		for kind: String in ["fire", "pool"]:
+			var row := Works.on_ground({"kind": kind, "id": "s", "at": [0, 0], "size": [40, 1, 10], "yaw_deg": 30, "y": null}, ground)
+			var over := -INF
+			var under := INF
+			for p: Vector3 in row.sheet.points:
+				over = maxf(over, p.y - ground.call(p.x, p.z))
+				under = minf(under, p.y - ground.call(p.x, p.z))
+			t.check("%s on a %s: no edge in the air" % [kind, shape[0]], over <= Works.SHEET_UP_M + 0.001, "%.2f" % over)
+			if kind == "fire":
+				t.check("fire on a %s: none of it is buried" % shape[0], under > 0.0, "%.2f" % under)
+			var level: Array = Array(row.sheet.points).map(func(p: Vector3) -> float: return p.y)
+			if kind == "pool" and shape[0] == "trough":
+				t.check("water in a trough is level", level.max() - level.min() < 0.001)
