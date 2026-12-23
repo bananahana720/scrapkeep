@@ -3,6 +3,7 @@ extends SceneTree
 const Hand := preload("res://src/combat/warden.gd")
 const Relay := preload("res://src/world/events/perch_relay.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
+const Habits := preload("res://src/combat/habits.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
@@ -35,6 +36,20 @@ class Rows extends Node3D:
 
 	func part(id: String) -> Node3D:
 		return landmark.get_node("landmark_spire_" + id)
+
+
+# Notes the tricks a fight reports. Nobody hears its events, and the player has no habit yet.
+class Fleet:
+	var found := []
+	var ctx = null
+	var habits := Habits.new()
+	var _events := preload("res://src/core/game_events.gd").new()
+
+	func events():
+		return _events
+
+	func discover(id: String, _at: Vector3) -> void:
+		found.append(id)
 
 
 # Combat receives a height sampler. Only the relay has the stage map.
@@ -230,7 +245,12 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.step(dt, b + Vector3.UP * 24)
 	relay.step(dt, b + Vector3.LEFT * 14.1)
 	t.check("no delivery above or beyond ring", hand.chunks_left() == 4)
+	var fleet := Fleet.new()
+	hand.fleet = fleet
 	relay.step(dt, b + Vector3.LEFT * 14.0)
+	hand.fleet = null
+	fleet.events().free()
+	t.check("the trick is found once, with the delivery %d" % hz, fleet.found == ["bolt_home"], str(fleet.found))
 	t.check("the delivery tears the hand off its post", mind.phase == "knocked" and carry.seconds_left() == 0)
 	var pulled: Vector3 = hand.home + mind.mount_offset(hand, 43.0)
 	var ahead := pulled - (b + Vector3.LEFT * 14.0)
