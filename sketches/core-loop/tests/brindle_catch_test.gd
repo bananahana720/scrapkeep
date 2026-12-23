@@ -87,7 +87,7 @@ func _crash() -> void:
 	_boss.works.score(3, _boss.ship.global_position)
 	for tween in get_processed_tweens():
 		tween.custom_step(1.6)
-	_t.check("one shoe breaks free per crash", plates.size() == 6 and plates.filter(func(p): return p.visible).size() == 5)
+	_t.check("one shoe breaks free per crash", plates.size() == _boss.works.QUOTAS[3] and plates.filter(func(p): return p.visible).size() == plates.size() - 1)
 
 
 func _landing(hz: int) -> void:

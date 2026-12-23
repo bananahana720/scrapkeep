@@ -14,8 +14,8 @@ const ROWS := {
 	"park_islands": {
 		"job": "desk",
 		# Ten metres left of the tram's cable, looking up the deck to the lip the ball comes over two seconds earlier.
-		"at": Vector2(-10.0, -412.0),
-		"looks_at": Vector2(-1.0, -440.0),
+		"at": Vector2(-12.0, -470.0),
+		"looks_at": Vector2(0.0, -507.0),
 	},
 }
 

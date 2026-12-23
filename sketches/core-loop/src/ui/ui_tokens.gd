@@ -22,10 +22,15 @@ const DISPLAY := 56
 const TYPE := [CAPTION, BODY, LABEL, HEADING, DISPLAY]
 
 const INK := Palette.CHARCOAL
-const TEXT := Palette.SAND
+const TEXT := Palette.LEDGER_CREAM
 const ACCENT := Palette.AMBER
-const LINE := Color("5f8f8a")
-const ALERT := Palette.HAZARD
+const LINE := Color("6f7776")
+const STEEL_EDGE := Palette.STEEL_RIM
+const STEEL_FILL := Palette.STEEL_PLATE
+# Second rank words on steel.
+const STEEL_QUIET := Palette.STEEL_QUIET
+# The warning red, light enough to be read as words on a plate.
+const ALERT := Color("ff5a48")
 const COLORS := [INK, TEXT, ACCENT, LINE, ALERT]
 const THEME_PATH := "res://assets/ui/scrapkeep_theme.tres"
 
@@ -66,17 +71,19 @@ static func disabled(color: Color) -> Color:
 	return Color(color, DISABLED_ALPHA)
 
 
+const STEEL_HAND := {"fill": STEEL_FILL, "edge": STEEL_EDGE, "ink": Palette.LEDGER_CREAM, "quiet": STEEL_QUIET,
+	"caption": CAPTION, "tilt": 0.0, "trans": Tween.TRANS_QUAD}
+const OLD_WORKS_HAND := {"fill": STEEL_FILL, "edge": STEEL_EDGE, "ink": Palette.LEDGER_CREAM, "quiet": STEEL_QUIET,
+	"seam": STEEL_EDGE, "kindness_seam": Palette.KINDNESS, "caption": CAPTION, "tilt": 0.0, "trans": Tween.TRANS_QUAD}
+
 enum Hand { KEEPER, FLEET, OLD_WORKS, ROGUE }
 
+# Every maker's boards are the same enamel on steel now; the picture and the words say whose it is.
 const HANDS := {
-	Hand.KEEPER: {"fill": Palette.CHARCOAL, "edge": Palette.COPPER, "ink": Palette.LEDGER_CREAM, "quiet": Palette.SAND,
-		"caption": CAPTION, "tilt": 0.012, "trans": Tween.TRANS_BACK},
-	Hand.FLEET: {"fill": Color("3e2219"), "edge": Palette.BRASS, "ink": Palette.SAND, "quiet": Palette.BRASS,
-		"caption": CAPTION, "tilt": 0.0, "trans": Tween.TRANS_QUAD},
-	Hand.OLD_WORKS: {"fill": Color("10262a"), "edge": Color("4d8088"), "ink": Color("e6eeea"), "quiet": Palette.STEEL,
-		"seam": Palette.ANCIENT, "kindness_seam": Palette.KINDNESS, "caption": CAPTION, "tilt": 0.0, "trans": Tween.TRANS_LINEAR},
-	Hand.ROGUE: {"fill": Color("161918"), "edge": Palette.SAND, "ink": Palette.SAND, "quiet": Palette.STEEL,
-		"caption": CAPTION, "tilt": 0.0, "trans": Tween.TRANS_LINEAR},
+	Hand.KEEPER: STEEL_HAND,
+	Hand.FLEET: STEEL_HAND,
+	Hand.OLD_WORKS: OLD_WORKS_HAND,
+	Hand.ROGUE: STEEL_HAND,
 }
 
 

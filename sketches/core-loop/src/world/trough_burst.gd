@@ -1,6 +1,6 @@
 extends Node3D
 
-# A half of the trough that comes down on the ball goes to pieces over it: its staves fly off away from the ball, its
+# A half of the trough that comes down on the ball or an enemy goes to pieces: its staves fly off away from it, its
 # hoops topple round it, and nothing of it is ever solid. They lie on the ground for a while and sink into it.
 
 const Trough := preload("res://src/world/trough.gd")
