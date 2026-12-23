@@ -7,9 +7,11 @@ extends SceneTree
 # PLANT --plant-light-thin -> [the light keeps to a thin level band]
 # PLANT --plant-sunk-part -> [a flat part of a mark lies under the ground]
 # Then two places of the Flume, its Warden's pit and a cliff's foot, where marks once stood up
-# the walls: light and paint stop where the blow stops, and nothing stands up from the floor.
+# the walls: light and paint stop where the blow stops, and nothing stands up from the floor. The
+# way out's arrows lie on the floor there too.
 # PLANT --plant-uncapped -> [paint laid on the bare ground height]
 # PLANT --plant-rails -> [a look that stands posts and rails on the outline]
+# PLANT --plant-uncut-arrows -> [arrows that run on up the wall, turned to the camera]
 
 const T := preload("res://tests/support/t.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -21,10 +23,13 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Reach := preload("res://src/combat/reach.gd")
 const Game := preload("res://src/game.gd")
 const Lit := preload("res://tests/support/lit.gd")
+const StopWarning := preload("res://src/presentation/stop_warning.gd")
 
 const PLACES := {"Warden's pit": Vector3(220.5, -13.0, 518.2), "cliff's foot": Vector3(34.5, 0.9, 153.2)}
 # A painted line lies no higher than this over the ground under it; a post or a rail stands higher.
 const LAID_M := 0.6
+# An arrowhead on a bank as steep as a wall rises no more than this from end to end.
+const ARROW_TALL_M := 0.7
 # How far over CLIMB_M the edge of a line may lie.
 const SLACK_M := 0.5
 # How far over CLIMB_M the light's window may open, above ground the blow reaches.
@@ -87,21 +92,62 @@ func _places() -> void:
 		Threat.set_look("classic")
 	for place: String in PLACES:
 		await _place(place, ground, PLACES[place])
+	# The arrows feel for the floor with rays, which a disabled park does not answer.
+	game.process_mode = Node.PROCESS_MODE_INHERIT
+	await physics_frame
+	await physics_frame
+	for place: String in PLACES:
+		_arrows(place, game, ground, PLACES[place])
 	game.free()
+
+
+# Toward the highest ground 8 m off: the wall.
+func _wall_way(ground, at: Vector3) -> Vector3:
+	var wall := Vector3.RIGHT
+	var high := -INF
+	for i in 16:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16.0)
+		var height: float = Telegraph.ground_under(ground, at + way * 8.0)
+		if height > high:
+			high = height
+			wall = way
+	return wall
+
+
+# The way out from each place, into the wall and away from it.
+func _arrows(name: String, game, ground, at: Vector3) -> void:
+	StopWarning.cut_arrows = not T.plant_active("--plant-uncut-arrows")
+	var stop := StopWarning.new()
+	stop.setup(game)
+	stop.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(stop)
+	var ball := Vector3(at.x, Telegraph.ground_under(ground, at) + Tuning.RADIUS, at.z)
+	var wall := _wall_way(ground, at)
+	for way: Array in [["into the wall", wall], ["away from it", -wall]]:
+		var label := "%s, the way out %s" % [name, way[0]]
+		var arrows: Array = stop.way_out(stop.ground_path(ball, atan2(way[1].x, way[1].z)))
+		var off := 0.0
+		var tall := 0.0
+		for arrow: Array in arrows:
+			var low := INF
+			var top := -INF
+			for corner: Vector3 in arrow[1]:
+				off = maxf(off, absf(corner.y - Telegraph.ground_under(ground, corner)))
+				low = minf(low, corner.y)
+				top = maxf(top, corner.y)
+			tall = maxf(tall, top - low)
+		t.check(label + ": arrows are drawn", not arrows.is_empty(), "%d arrowheads" % arrows.size())
+		t.check(label + ": every arrow point lies on the floor", off <= LAID_M, "%.2f m from it" % off)
+		t.check(label + ": no arrow stands up", tall <= ARROW_TALL_M, "%.2f m tall" % tall)
+	stop.free()
+	StopWarning.cut_arrows = true
 
 
 func _place(name: String, ground, at: Vector3) -> void:
 	var floor_y: float = Telegraph.ground_under(ground, at)
 	at.y = floor_y
-	# Toward the highest ground 8 m off: the wall.
-	var wall := Vector3.RIGHT
-	var high := -INF
-	for i in 16:
-		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16.0)
-		var rise: float = Telegraph.ground_under(ground, at + way * 8.0) - floor_y
-		if rise > high:
-			high = rise
-			wall = way
+	var wall := _wall_way(ground, at)
+	var high: float = Telegraph.ground_under(ground, at + wall * 8.0) - floor_y
 	t.check(name + ": a wall stands beside it", high > Reach.CLIMB_M + 1.0, "highest ground 8 m off stands %.1f m over the floor" % high)
 	var kinds := [
 		["ring", func(w, g, p): return Telegraph.ring(w, g, Threat.Type.INSTANT, p, 9.0)],
