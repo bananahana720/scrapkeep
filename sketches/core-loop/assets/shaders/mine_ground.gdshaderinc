@@ -198,7 +198,8 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade, float road, float
 			rut += (mine_rut(swung, 4.5) + mine_rut(swung, 6.2)) * wide * 0.8;
 		}
 		// The two halves of the road lean away from each other, so the middle line itself lies level.
-		vec3 push = vec3(out_road.x, 0.0, out_road.y) * rut.y * smoothstep(0.0, 0.35, d);
+		// The map's own slope is nothing there and 0.18 beside it.
+		vec3 push = vec3(out_road.x, 0.0, out_road.y) * rut.y * smoothstep(0.02, 0.13, length(lean));
 		float gone = smoothstep(0.26, 0.48, world_patch(p.xz * 0.056 + 1.7) + 0.2 * grit) * flat_ground;
 		vec2 c = mine_rut(single + 0.6 * wander, 1.28) * gone * (1.0 - held) * (1.0 - rim);
 		push += vec3(out_track.x, 0.0, out_track.y) * c.y;
