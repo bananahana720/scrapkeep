@@ -51,6 +51,7 @@ func _run() -> void:
 		_drags_from_afar(hz)
 		_near_is_enough(hz)
 		_slings(hz)
+		_walls_have_a_limit(hz)
 		_hull_stays_slow(hz)
 		_leaps_over(hz)
 		_always_in_full(hz)
@@ -213,6 +214,16 @@ func _cast_beside(hz: int, metres: float) -> bool:
 func _near_is_enough(hz: int) -> void:
 	_check(_cast_beside(hz, 12.0), "%d Hz: a hook aimed 12 m beside the ball takes" % hz)
 	_check(not _cast_beside(hz, 18.0), "%d Hz: one aimed 18 m beside it does not" % hz)
+
+
+# Dragged into a wall at any speed it loses a good ram's worth or two, never the whole meeting.
+func _walls_have_a_limit(hz: int) -> void:
+	var rogue := _crane()
+	var worst: float = float(rogue.FISH.wall_hardest) * float(rogue.FISH.wall_damage)
+	var before: float = rogue.hp
+	rogue.hurt_on_wall(300.0)
+	_check(before - rogue.hp > 20.0 and before - rogue.hp <= worst + 0.1 and worst < rogue.max_hp * 0.2, "%d Hz: the hardest wall takes %.0f" % [hz, before - rogue.hp])
+	rogue.free()
 
 
 func _slings(hz: int) -> void:

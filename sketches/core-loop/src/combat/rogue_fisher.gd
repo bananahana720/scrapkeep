@@ -12,7 +12,7 @@ const FISH := {
 	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "leap_max": 62.0, "clears": 3.0, "leap_longest": 3.6,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
-	"wall_speed": 7.0, "wall_damage": 7.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 18.0,
+	"wall_speed": 7.0, "wall_damage": 4.5, "wall_hardest": 20.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 14.0,
 	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "thrown_damage": 45.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
 	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
@@ -288,7 +288,10 @@ func _step_fly(delta: float) -> void:
 	# In the air it swerves after a ball that turned off a little. It costs the ball nothing.
 	var off := _ball() - _mark
 	off.y = 0.0
-	var lands := _on_ground(_mark + off.limit_length(float(FISH.swerve))) + Vector3.DOWN * half_height
+	var lands := _mark + off.limit_length(float(FISH.swerve))
+	# Near the ball it comes down at the ball's own height, be that a ledge or a hop.
+	var beside := Vector2(_ball().x - lands.x, _ball().z - lands.z).length() <= float(FISH.grab)
+	lands.y = _ball().y if beside else _on_ground(lands).y - half_height
 	_hook_at = _hook_from.lerp(lands, t) + Vector3.UP * sin(PI * t) * 5.0
 	if t < 1.0:
 		return
@@ -373,11 +376,15 @@ func _hit_wall(before: Vector3) -> bool:
 		if _reaction_bus != null and _reaction_bus.has_signal("enemy_walled"):
 			_reaction_bus.enemy_walled.emit(self, hit.get_position(), n, into)
 		_drag = before.bounce(n) * 0.35
-		_hurt_itself(into * float(FISH.wall_damage))
+		hurt_on_wall(into)
 		if act == Act.TOW and into >= float(FISH.snap_speed):
 			_let_go(FISH.open_beats)
 		return true
 	return false
+
+
+func hurt_on_wall(into: float) -> void:
+	_hurt_itself(minf(into, float(FISH.wall_hardest)) * float(FISH.wall_damage))
 
 
 func _hit_friends() -> void:

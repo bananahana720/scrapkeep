@@ -136,6 +136,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 	var fastest_body := 0.0
 	var last_body := Vector3.INF
 	var ended := -1.0
+	var met := false
 	var jumping := false
 	var next_place := PLACE_EVERY_S
 	var casting := false
@@ -148,8 +149,9 @@ func _ride(way: Vector2, seconds: float) -> void:
 		if String(_args.alone) == "1" and rogue != null:
 			_game.ctx.calm = true
 		var ball: Vector3 = _game.player.ball_position()
-		if rogue == null and is_instance_valid(_game.world.rogue):
+		if not met and is_instance_valid(_game.world.rogue):
 			rogue = _game.world.rogue
+			met = true
 			_note("woke %.0f m away at ball speed %.0f, hp %.0f plating %.0f" % [ball.distance_to(rogue.global_position), _speed(), rogue.hp, rogue.plating])
 		if ended >= 0.0:
 			ended += dt
@@ -157,7 +159,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 			if ended > AFTER_S:
 				break
 			continue
-		if rogue != null and not is_instance_valid(rogue):
+		if met and not is_instance_valid(rogue):
 			_note("over: gone after %.1f s, %.1f s of it within 30 m, its fastest step %.0f m/s" % [_clock, near_s, fastest_body])
 			ended = 0.0
 			continue
@@ -167,6 +169,9 @@ func _ride(way: Vector2, seconds: float) -> void:
 			_fight(rogue, ball, dt)
 		if rogue == null:
 			continue
+		if String(_args.style) == "pass" and _via.is_empty() and String(_args.via) != "":
+			_note("the road is over")
+			break
 		var gap := ball.distance_to(rogue.global_position)
 		near_s += dt if gap < 30.0 else 0.0
 		slowest = minf(slowest, _speed())
@@ -196,7 +201,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 			was = now
 			_note("%-14s hp %4.0f  gap %3.0f m  ball %2.0f m/s" % [now, rogue.hp, gap, _speed()])
 	if ended < 0.0:
-		_note("time up: hp %.0f, %.1f s within 30 m, its fastest step %.0f m/s, ball's slowest %.0f" % [
+		_note("end: hp %.0f, %.1f s within 30 m, its fastest step %.0f m/s, ball's slowest %.0f" % [
 			rogue.hp if is_instance_valid(rogue) else -1.0, near_s, fastest_body, slowest])
 
 
