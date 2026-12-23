@@ -7,9 +7,14 @@ const SPILL_M := 21.0
 const MOUTH_M := 4.0
 const ROLL_MPS := 2.0
 # The two footings of the arch; the lane between them stays open.
-const FOOT_X := 10.6
-const FOOT_HALF := Vector3(2.7, 1.9, 2.9)
+# A footing is drawn from 7.9 m out to 13.3 m, and the lit channel a ball may follow runs at 8 m. Only the part from
+# HIT_FROM_M out answers, so a ball in the channel passes by.
+const HIT_FROM_M := 9.4
+const HIT_TO_M := 13.3
+const FOOT_HALF_Y := 1.9
+const FOOT_HALF_Z := 2.9
 
+var hit_from := HIT_FROM_M
 var _works: Works
 var _struck := Struck.new()
 
@@ -58,9 +63,11 @@ func tick(delta: float) -> void:
 
 # It gives and starts nothing but its spill, so a hit on a footing opens it as E does.
 func _watch_footings(delta: float) -> void:
-	var boxes: Array = [-FOOT_X, FOOT_X].map(func(x: float):
-		return {"frame": global_transform.translated_local(Vector3(x, FOOT_HALF.y, 0.0)), "half": FOOT_HALF})
-	var blow := _struck.ask(boxes, ctx.player.ball_position(), ctx.player.state.velocity, delta,
+	var half := Vector3((HIT_TO_M - hit_from) * 0.5, FOOT_HALF_Y, FOOT_HALF_Z)
+	var boxes: Array = [-1.0, 1.0].map(func(side: float):
+		var out := side * (hit_from + half.x)
+		return {"frame": global_transform.translated_local(Vector3(out, half.y, 0.0)), "half": half})
+	var blow := _struck.ask(boxes, ctx.player.ball_position(), ctx.player.planar_velocity(), delta,
 		float(spec.get("hard", Struck.HARD_SPEED)))
 	if blow.is_empty() or not blow["hard"]:
 		return

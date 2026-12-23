@@ -11,8 +11,9 @@ const Cache := preload("res://src/world/cracked_cache.gd")
 #            is at speed, not even when it crosses a pedestal;
 #   stopped  near the chest the parts come up, none chosen until the ball rolls onto one.
 # Then a wall and its chest fall to one run, and the Flume's salvage lock, which gives and starts
-# nothing but its spill, opens to a hit on a footing and not to a ride down its lane. Planted faults, each must fail: "plant_deaf" raises the
-# cache's hit speed out of reach, "plant_hurry" lifts the speed the offer waits under.
+# nothing but its spill, opens to a hit on a footing and not to a ride down its lane or along a lit channel.
+# Planted faults, each must fail: "plant_deaf" raises the cache's hit speed out of reach, "plant_hurry" lifts the
+# speed the offer waits under, "plant_wide" lets the whole drawn footing answer.
 # Every wait is counted in physics frames; none reads the wall clock.
 
 const RATES := [60, 90, 120]
@@ -181,8 +182,12 @@ func _lock(rate: int) -> void:
 	if lock == null:
 		_t.check("the Flume stands its salvage lock at %d Hz" % rate, false)
 		return
-	await _pass(lock, 0.0, HIT_MPS)
-	_t.check("a ride down the lane at %d Hz leaves the lock shut" % rate, not lock.spent)
+	if _t.plant_active("plant_wide"):
+		lock.hit_from = 7.9
+	for across: float in [0.0, -8.0, 8.0]:
+		for speed: float in [HIT_MPS, BREAK_MPS]:
+			await _pass(lock, across, speed)
+			_t.check("a ride %.0f m from the middle at %d m/s and %d Hz leaves the lock shut" % [across, speed, rate], not lock.spent)
 	await _pass(lock, 10.6, TOUCH_MPS)
 	_t.check("a touch on a footing at %d Hz leaves it shut" % rate, not lock.spent)
 	lock = await _fresh("penstock_salvage", 2)
