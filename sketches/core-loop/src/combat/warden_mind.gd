@@ -65,6 +65,8 @@ var _waiting := false
 # The relay sets this while the ball carries the bolt or comes for it: the hand stays on its post.
 var waits := false
 var _relay := false
+# The row's "falls": a hand broken on its post drops as well, for a yard with nothing to climb to it.
+var _falls := false
 var _departed := -1
 var _hub := Vector3.ZERO
 
@@ -174,7 +176,7 @@ func on_stagger(warden, open: bool) -> void:
 	if _mounting == "under_island":
 		_falter_target = 1.0 if open else 0.0
 	elif _mounting == "spires":
-		if open and (phase == "flight" or phase == "climb"):
+		if open and (phase == "flight" or phase == "climb" or (_falls and phase == "perched")):
 			var floor_y := maxf(floor_offset, _ground_offset(warden, _offset))
 			_begin("knocked", _offset, Vector3(_offset.x, floor_y, _offset.z))
 			attack_cue.emit("knock_down", KNOCK_SECONDS)
@@ -190,6 +192,7 @@ func _read(warden) -> void:
 	var spec: Dictionary = warden.spec if warden.spec is Dictionary else {}
 	_relay = spec.get("strike_relay", false)
 	_waiting = _relay
+	_falls = spec.get("falls", false)
 	var path = spec.get("path", [])
 	var first = null
 	if path is Array and path.size() >= 2:
