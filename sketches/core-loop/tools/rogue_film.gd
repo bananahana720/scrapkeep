@@ -172,6 +172,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 	var was_throwing := false
 	var caught := 0
 	var ground := {}
+	var rest := {}
 	while _clock < seconds:
 		await physics_frame
 		var dt := 1.0 / Engine.physics_ticks_per_second
@@ -225,6 +226,8 @@ func _ride(way: Vector2, seconds: float) -> void:
 			_cover(ground, "it", rogue.global_position)
 			for thing in rogue.things() if rogue.has_method("things") else []:
 				_cover(ground, "its things", thing.global_position)
+				if thing.lies():
+					rest[thing.get_instance_id()] = Vector2(thing.global_position.x, thing.global_position.z).round()
 		if last_body.is_finite():
 			var step := rogue.global_position - last_body
 			fastest_body = maxf(fastest_body, step.length() / dt)
@@ -287,6 +290,8 @@ func _ride(way: Vector2, seconds: float) -> void:
 			_note("%-14s hp %4.0f  gap %3.0f m  ball %2.0f m/s" % [now, rogue.hp, gap, _speed()])
 	for who in ground:
 		_note("while it fought %s kept to x %.0f to %.0f, z %.0f to %.0f" % [who, ground[who].position.x, ground[who].end.x, ground[who].position.y, ground[who].end.y])
+	if not rest.is_empty():
+		_note("its things came to rest at %s" % [rest.values()])
 	_note("not in the picture (seconds): %s" % [unseen])
 	_note("throws %d, hits %d; in the picture for %.1f s, at the longest %.1f s on end standing ahead" % [throws, hits, seen_s, longest_ahead])
 	if ended < 0.0:
