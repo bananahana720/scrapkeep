@@ -29,6 +29,9 @@ const LAMP_OUT_S := 0.4
 # names the way before any lamp does: round goes in, pointed goes high.
 const ROUND_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(13.9, 12.4), Vector2(10.6, 15.4), Vector2(5.7, 17.3), Vector2(0, 18)]
 const POINTED_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(11.25, 13.5), Vector2(7.5, 18), Vector2(3.75, 22.5), Vector2(0, 27)]
+# Metres of water over the bowl's middle. The ball rolls on the floor, and a player who looks up at
+# the Warden brings the lens down to it: deeper water would stand over the lens and tint the whole cave.
+const POOL_DEEP := 0.9
 
 var water: MeshInstance3D
 var lamps := []
@@ -74,7 +77,7 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	wet.albedo_color.a = 0.29
 	water = _disc(bowl.x - 0.5, 0.06, wet)
 	water.name = "Pool"
-	full = bowl.y - 0.4
+	full = minf(bowl.y - 0.4, POOL_DEEP)
 	water.position.y = full
 	level = full
 	for i in 7:
