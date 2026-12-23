@@ -11,6 +11,7 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const GuideMarks := preload("res://src/world/guide_marks.gd")
 
 
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
@@ -184,8 +185,9 @@ func _build_chest(kit: Array, chest: Vector3) -> void:
 		body.position = chest
 		_lid = ModelKit.attach(kit, "CacheLid", self)
 		_lid.position = chest + Vector3.UP * 1.35
-		if ctx != null and ctx.run != null and int(ctx.run.world) == 3:
-			var iron := Palette.solid(Color("68696a"))
+		var look: Dictionary = GuideMarks.WORLD_LOOKS.get(int(ctx.run.world), {}) if ctx != null and ctx.run != null else {}
+		if look.has("cache_iron"):
+			var iron := Palette.solid(look["cache_iron"])
 			iron.albedo_texture = Palette.painted_texture()
 			iron.uv1_triplanar = true
 			iron.uv1_scale = Vector3.ONE / 1.4

@@ -18,7 +18,7 @@ from _camp_w3_common import Part, cbox, gbeam, gcyl, ring_g  # noqa: E402
 import common  # noqa: E402
 
 
-C_BURN = (0.13, 0.07, 0.035)  # warm dark-brown ragged scorch baked into canvas nose (never pure black)
+C_BURN = (0.28, 0.17, 0.10)  # warm dark-brown ragged scorch baked into canvas nose (weave stays readable)
 
 
 def build_whole():
@@ -27,7 +27,8 @@ def build_whole():
     base = Part("Base")
 
     # Wide diamond sailcloth kite lifted on a 0.8 m deep keel fin & curved belly (reads from below and side!)
-    w3.canvas_sheet(base, "canvas", (-2.92, 0.62, -0.35), (0.0, 1.05, -1.95), (0.0, 1.45, 1.95), (-2.92, 0.62, -0.35),
+    # Left wing passes spine first and wingtip doubled (p10 == p11) so canvas_sheet has a non-zero normal.
+    w3.canvas_sheet(base, "canvas", (0.0, 1.45, 1.95), (-2.92, 0.62, -0.35), (-2.92, 0.62, -0.35), (0.0, 1.05, -1.95),
                     thick=0.10, sag=0.34, nx=7, nz=7, stripe_v=None, color=w3.C_HD_CANVAS, sag_dir=(0, 1, 0))
     w3.canvas_sheet(base, "canvas", (0.0, 1.05, -1.95), (2.92, 0.62, -0.35), (2.92, 0.62, -0.35), (0.0, 1.45, 1.95),
                     thick=0.10, sag=0.34, nx=7, nz=7, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 1, 0))
@@ -70,7 +71,7 @@ def _burn_obj_nose(obj, z_start=0.55, z_end=1.50):
             t = max(0.0, min(1.0, (gz + rag - z_start) / max(0.01, z_end - z_start)))
             if t <= 0.0:
                 continue
-            s = (t * t * (3.0 - 2.0 * t)) * 0.96
+            s = (t * t * (3.0 - 2.0 * t)) * 0.84
             cur = col.data[li].color
             # Blend in perceptual space via sqrt so mid-edge reads dark and ragged instead of staying bright tan.
             col.data[li].color = (
@@ -86,7 +87,7 @@ def build_broken():
     root = common.empty("crown_storm_kite_broken")
     base = Part("Base")
     # Folded cleanly in two along spine (narrow V shape resting flat on deck, <= 1.15 m!)
-    w3.canvas_sheet(base, "canvas", (-1.15, 0.10, -0.25), (0.0, 0.92, -1.85), (0.0, 0.98, 1.85), (-1.15, 0.10, -0.25),
+    w3.canvas_sheet(base, "canvas", (0.0, 0.98, 1.85), (-1.15, 0.10, -0.25), (-1.15, 0.10, -0.25), (0.0, 0.92, -1.85),
                     thick=0.09, sag=0.10, nx=6, nz=6, stripe_v=None, color=w3.C_HD_CANVAS, sag_dir=(0, -1, 0))
     w3.canvas_sheet(base, "canvas", (0.0, 0.92, -1.85), (0.95, 0.14, -0.45), (0.95, 0.14, -0.45), (0.0, 0.98, 1.85),
                     thick=0.09, sag=0.10, nx=6, nz=6, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, -1, 0))

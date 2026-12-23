@@ -101,10 +101,10 @@ void fragment() {
 func set_world(world_id: int) -> void:
 	if _paint == null:
 		return
-	if world_id == 3:
-		var look: Dictionary = GuideMarks.WORLD_LOOKS[3]
-		_paint.set_shader_parameter("tint", look["chalk"])
-		_paint.set_shader_parameter("rim_tint", look["scuff"])
+	var look: Dictionary = GuideMarks.WORLD_LOOKS.get(world_id, {})
+	if look.has("launch_paint"):
+		_paint.set_shader_parameter("tint", look["launch_paint"])
+		_paint.set_shader_parameter("rim_tint", look.get("launch_rim", Color(0.035, 0.035, 0.035)))
 	else:
 		_paint.set_shader_parameter("tint", Palette.AMBER)
 		_paint.set_shader_parameter("rim_tint", Color(0.035, 0.035, 0.035))
