@@ -650,7 +650,7 @@ func _end_call() -> void:
 func _call_may_speak(urgent := false) -> bool:
 	if not _game.flow.in_play() or _waits(urgent) or _reading():
 		return false
-	if not urgent and _in_combat():
+	if not urgent and (_in_combat() or not _game.flow.presenting_gates()):
 		return false
 	var opening = _game.get("opening")
 	if opening != null and opening.live:

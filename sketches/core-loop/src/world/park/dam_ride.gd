@@ -3,7 +3,8 @@ extends RefCounted
 # A current, in metres relative to the foot of the spillway. Leave either
 # bank and gravity takes over. Only the idle pickup reaches beyond the banks.
 const APRON := -38.0
-var reveal_in := 0.8
+# The wreck comes down alone in the picture. Only then the next choice shows.
+var reveal_in := 1.5
 # Over a crest the yard first lies still: the wreck comes down, then the river. A channel fills at once.
 const STILL := 2.6
 var still := 0.0
