@@ -156,6 +156,7 @@ const ROGUE := "rogue"
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _turn_checked := 0
+var _door_choice_waits := false
 var _class_picks_owed := 0
 var _pressure := -1.0
 const BUILD_REFRESH := 1.0
@@ -302,6 +303,8 @@ func _wire_terrain() -> void:
 	terrain.stage_built.connect(_on_stage_built)
 	ctx.events.warden_engaged.connect(_prepare_after)
 	ctx.events.flow_changed.connect(func(state: String):
+		if state != "launch":
+			_door_choice_waits = state == "gates" and ctx.stages.is_world_last(ctx.run.stage)
 		if state == "gates":
 			_prepare_after(ctx.run.stage))
 
@@ -1242,6 +1245,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var player = ctx.player
 	offer_turn()
+	_offer_at_door()
 	_deliver_waiting_picks()
 	_deliver_class_picks()
 	if _vault_pending:
@@ -1900,6 +1904,13 @@ func offer_turn() -> void:
 	tree.open_turns(ctx.stages.world_of(ctx.run.stage))
 	if not turn_park():
 		_on_class_rise(ctx.run.heft_class(), 0.0)
+
+
+# The way out of a world's last park leads into its boss. The choice waits until the ball is down, so it never holds a jump.
+func _offer_at_door() -> void:
+	if _door_choice_waits and _pick_calm() and not WhyCallout.warden_fight_live(ctx.flow):
+		_door_choice_waits = false
+		offer_last_turn()
 
 
 # The last turn is chosen at the door of the last fight. Whoever owns that door calls this.
