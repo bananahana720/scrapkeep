@@ -35,14 +35,21 @@ var t := T.new("sail_in_updraft_test")
 var world: Node3D
 var rig
 var row: Dictionary
+var _passed_s := 0.0
 
 
 func _initialize() -> void:
-	# A script error ends _run() without a word, and then nobody would call quit().
-	create_timer(ENDS_WITHIN_S).timeout.connect(func() -> void:
-		t.check("the test ran to its end", false, "still not over after %.0f s" % ENDS_WITHIN_S)
-		quit(t.verdict()))
 	_run.call_deferred()
+
+
+# A script error ends _run() without a word, and then nobody else would call quit().
+func _physics_process(delta: float) -> bool:
+	_passed_s += delta
+	if _passed_s > ENDS_WITHIN_S:
+		_passed_s = -INF
+		t.check("the test ran to its end", false, "still not over after %.0f s" % ENDS_WITHIN_S)
+		quit(t.verdict())
+	return false
 
 
 func _run() -> void:
