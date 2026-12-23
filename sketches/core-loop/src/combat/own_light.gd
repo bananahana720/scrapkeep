@@ -200,6 +200,15 @@ func _clear_of_ball(at: Vector3, radius: float) -> bool:
 	return (from - _sight * deep).length() > BALL_HULL * deep / _ball_deep + radius
 
 
+# A long line can cross the ball with both its ends clear of it.
+func _line_clear(a: Vector3, b: Vector3, radius: float) -> bool:
+	var steps := maxi(1, ceili(a.distance_to(b) / BALL_HULL))
+	for i in steps + 1:
+		if not _clear_of_ball(a.lerp(b, float(i) / steps), radius):
+			return false
+	return true
+
+
 # Towards the lens, so a line does not sink into the face it lies on.
 func _lifted(at: Vector3) -> Vector3:
 	return at + (_eye - at).normalized() * 0.12 if _lens != null else at
@@ -242,7 +251,7 @@ func _facing(a: Vector3, b: Vector3, width: float) -> PackedVector3Array:
 	var half_b := half_a
 	var side := (b - a).cross(_eye - a if _lens != null else Vector3.UP).normalized()
 	if _lens != null:
-		if not _clear_of_ball(a, half_a) or not _clear_of_ball(b, half_b):
+		if not _line_clear(a, b, half_a):
 			return PackedVector3Array()
 		half_a = minf(half_a, (a - _eye).dot(_way) * _per_metre)
 		half_b = minf(half_b, (b - _eye).dot(_way) * _per_metre)

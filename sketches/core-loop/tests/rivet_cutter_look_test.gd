@@ -198,11 +198,12 @@ func _seams() -> void:
 	target.global_position += Vector3.FORWARD * 3.0
 	_kit.blade.advance(0.0)
 	_t.check("the seam stays on the machine", before != _corners())
+	var stood := target.global_position
 	target.free()
 	_kit.blade.advance(0.0)
 	var alone := 0
 	for v in _corners():
-		alone += int(v.y - ground > 0.6)
+		alone += int(v.distance_to(stood) < hull * 1.5 + 0.3 and v.y - ground > 0.4)
 	_t.eq("and goes with it", alone, 0)
 	_kit.blade.advance(0.4)
 	_t.check("after a second all of it is cold", not _kit.blade.lit())

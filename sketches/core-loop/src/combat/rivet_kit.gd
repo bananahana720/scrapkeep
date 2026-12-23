@@ -33,10 +33,10 @@ const PIN_WINDOW := 1.5
 const ARROW_LENGTH := 6.0
 const BLADE_RAYS := 32
 const RING_RAYS := 40
-# The ground is scorched where it lies at most this far under a cut, sampled this often along a straight one.
-const SCORCH_UNDER := Weapons.FULL_CUT_WIDTH * 0.5
+# The heat of a cut marks ground at most this far under it, sampled this often along a straight one.
+const SCORCH_UNDER := Weapons.FULL_CUT_WIDTH
 const SCORCH_FROM := 3.0
-const SCORCH_RAYS := 10
+const SCORCH_RAYS := 16
 # Light lies on ground at most this far under the ball; over a drop there is none.
 const GROUND_UNDER := 6.0
 const WAVE_ROWS := 6

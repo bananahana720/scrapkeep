@@ -2,7 +2,8 @@ extends "res://tests/rivet_cutter_look_test.gd"
 
 # What Rivet's Juggernaut Drive draws, over a whole ride and from several lenses: never more than COVER_LIMIT of the
 # picture, nothing between the lens and the ball, the landing ring where the landing reaches, and nothing left over.
-# The ram's hit volume painted as a solid must turn the measure red; `--plant-solid-drive` adds it to the whole run.
+# The hit volumes painted as solids must turn the measure red; `--plant-solid-drive` adds
+# the ram's to the whole run.
 
 const DriveHeat := preload("res://src/combat/drive_heat.gd")
 
@@ -12,7 +13,7 @@ const STEP := 1.0 / 20.0
 
 func _initialize() -> void:
 	_t = T.new("rivet_drive_look_test")
-	_expected_checks = 15
+	_expected_checks = 16
 	_plant = T.plant_active("--plant-solid-drive")
 	_game = Game.new()
 	_game.test_mode = true
@@ -86,14 +87,14 @@ func _ride_seen() -> void:
 				worst_at = "%s at %.2f s" % [name, t]
 			over_ball = maxi(over_ball, _over_ball())
 			red = maxf(red, _reddest())
-			if beat == 3 and _kit.heat.shapes.has("rivet_ram"):
-				solid = maxf(solid, _covered(_solid(_kit.heat.shapes["rivet_ram"])))
+			if beat == 3 and _kit.heat.shapes.has("rivet_ram") and _kit.heat.shapes.has("rivet_wave"):
+				solid = maxf(solid, _covered(_solid(_kit.heat.shapes["rivet_ram"]) + _solid(_kit.heat.shapes["rivet_wave"])))
 		t += STEP
 	_t.check("the ride holds a small share of the picture", worst <= COVER_LIMIT, "%.1f%% %s, limit %.0f%%" % [worst * 100.0, worst_at, COVER_LIMIT * 100.0])
 	_t.check("the ride is seen from every lens all the way", least > 0.003, "least %.2f%%" % (least * 100.0))
 	_t.eq("nothing of it lies between the lens and the ball", over_ball, 0)
 	_t.check("white to pale gold, never red or orange; thrown ground is dark", red < 0.2, "%.2f more red than green" % red)
-	_t.check("the ram's volume painted solid turns the measure red", solid > COVER_LIMIT, "%.1f%%" % (solid * 100.0))
+	_t.check("the hit volumes painted solid turn the measure red", solid > COVER_LIMIT, "%.1f%%" % (solid * 100.0))
 	_t.check("gone when the ride is over", not _kit.heat.lit() and _mesh().get_surface_count() == 0)
 	_t.check("the ride never piles up", most < 12000, "%d corners" % most)
 	_t.check("at most three flashes a second", _kit.heat.flashes >= 1 and _kit.heat.flashes <= ceili(RIDE / FlashGuard.MIN_PERIOD) + 1, "%d flashes in %.1f s" % [_kit.heat.flashes, RIDE])
