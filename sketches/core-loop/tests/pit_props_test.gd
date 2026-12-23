@@ -10,8 +10,10 @@ extends SceneTree
 # 5. The same end at 60, 90 and 120 Hz.
 # 6. The rail cart leaves by itself or when its chocks go, and takes no speed from a ball it passes or lies in front of.
 # 7. The rail cart throws the same puffs at 60, 90 and 120 Hz and in slow motion, and none while the ball is far off.
+#    Two carts side by side never hold more than half of the dust clouds, and still raise dust.
 # PLANT --plant-puffs -> (7) a puff is found by looking one 60 Hz tick back, whatever the tick is
 # PLANT --plant-far   -> (7) the far ball is near after all
+# PLANT --plant-share -> (7) a cart no longer looks how many clouds are in the air
 
 const Game := preload("res://src/game.gd")
 const Ground := preload("res://tests/support/pit_falls_map.gd")
@@ -52,7 +54,7 @@ class StubPlayer extends RefCounted:
 class PuffLog extends Destructibles:
 	var at: Array[Vector3] = []
 
-	func raise_dust(where: Vector3, _half: Vector3, _kind: String, _dir := Vector3.FORWARD, _speed := 10.0) -> void:
+	func raise_dust(where: Vector3, _half: Vector3, _kind: String, _dir := Vector3.FORWARD, _speed := 10.0, _most := 10) -> void:
 		at.append(where)
 
 
@@ -437,15 +439,21 @@ func _check_rates() -> void:
 	_t.eq("same end at 120 Hz as at 60", ends[120.0], ends[60.0])
 
 
+# The module as it is, or with one line of it changed when the run asks for that fault.
+func _planted(flag: String, line: String, fault: String) -> GDScript:
+	if not flag in OS.get_cmdline_user_args():
+		return PitProps
+	_t.eq("the plant finds its line", PitProps.source_code.count(line), 1)
+	var kind := GDScript.new()
+	kind.source_code = PitProps.source_code.replace(line, fault)
+	kind.reload()
+	return kind
+
+
 # Where the cart threw dust on its whole run. The ball rides along beside it, or stays far away.
 func _puffs(hz: float, pace: float, far: bool) -> Array[Vector3]:
-	var kind: GDScript = PitProps
-	if "--plant-puffs" in OS.get_cmdline_user_args():
-		var now := "	if puff != l.data.puff:"
-		_t.eq("the plant finds its line", PitProps.source_code.count(now), 1)
-		kind = GDScript.new()
-		kind.source_code = PitProps.source_code.replace(now, "	if puff != int((l.t - %f) / RAIL_ORE_EVERY_S):" % (1.0 / Engine.physics_ticks_per_second))
-		kind.reload()
+	var kind := _planted("--plant-puffs", "	if puff != l.data.puff:",
+			"	if puff != int((l.t - %f) / RAIL_ORE_EVERY_S):" % (1.0 / Engine.physics_ticks_per_second))
 	var pieces := PuffLog.new()
 	root.add_child(pieces)
 	pieces.build({"destructible_rows": []}, {"no_visuals": true})
@@ -481,3 +489,39 @@ func _check_puffs() -> void:
 				"%d and %d puffs, %.2f m apart" % [got.size(), base.size(), most])
 	var away := _puffs(tick, 1.0, not "--plant-far" in OS.get_cmdline_user_args())
 	_t.eq("a cart far from the ball throws none", away.size(), 0)
+	_check_share(tick)
+
+
+# The real pool of clouds, two carts abreast and the ball between them.
+func _check_share(tick: float) -> void:
+	var half := Destructibles.CAMP_DUST_POOL / 2
+	var second: Dictionary = _rows.rail.duplicate(true)
+	second.id = "rail_2"
+	second.leaves_s = float(second.leaves_s) + 0.5
+	var pieces := Destructibles.new()
+	root.add_child(pieces)
+	pieces.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
+	pieces.finish_build()
+	pieces.set_process(false)
+	var falls: Node3D = _planted("--plant-share", "	var free := RAIL_DUST_MOST - int(_ctx.pieces.live_dust_clouds())", "	var free := 99").new()
+	root.add_child(falls)
+	var player := StubPlayer.new()
+	falls.build([_rows.rail, second], {"height": Callable(_game.ctx.terrain, "height"), "pieces": pieces, "player": player,
+		"gravity": _game.ctx.tuning.f("gravity"), "draw": false}, {})
+	player.at = falls.rest_of("rail") + Vector3(0.0, 0.0, float(_rows.rail.roll_m) * 0.5)
+	var most := 0
+	var dusty := 0
+	var rolling := 0
+	for i in int(20.0 * tick):
+		falls.step(1.0 / tick)
+		pieces.step_fx(1.0 / tick)
+		var live := pieces.live_dust_clouds()
+		most = maxi(most, live)
+		if falls.state_of("rail") == "falling" and falls.state_of("rail_2") == "falling":
+			rolling += 1
+			dusty += int(live >= half - 2)
+	_t.check("two carts leave half of the clouds free", most <= half, "%d of %d taken" % [most, Destructibles.CAMP_DUST_POOL])
+	_t.check("and trail dust nearly all the way", rolling > 0 and dusty > rolling * 0.8, "%d of %d ticks" % [dusty, rolling])
+	falls.queue_free()
+	pieces.teardown()
+	pieces.queue_free()
