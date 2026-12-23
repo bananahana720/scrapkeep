@@ -82,7 +82,7 @@ func _distances() -> void:
 
 
 func _paint(beacon) -> float:
-	return (_line(beacon).material_override as StandardMaterial3D).albedo_color.a
+	return (_line(beacon).material_override as ShaderMaterial).get_shader_parameter("shown")
 
 
 func _stand(beacon, metres: float, is_sealed: bool) -> void:

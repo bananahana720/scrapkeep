@@ -19,7 +19,11 @@ const LENS_PATH := "res://assets/models/lantern_beacon_lens.glb"
 const LANTERN_BULB_RADIUS := 0.6
 const DIG_DRAIN_BUDGET_USEC := 8000
 # The line on the ground where a Warden's fight begins: as wide in every park, seen only by a ball that comes near it.
+# Its width on the ground close by. From further away the shader widens it, so that it never gets too thin to see.
+const RING_SHADER := preload("res://assets/shaders/ring_line.gdshader")
 const RING_WIDTH_M := 0.3
+const RING_MOST_M := 1.5
+const RING_LEAST_PX := 3.0
 const RING_SOFT_M := 0.06
 const RING_STEP_M := 1.5
 const RING_LIFT_M := 0.09
@@ -60,7 +64,7 @@ var radius := 30.0
 var sealed := true
 var authored := true
 
-var _ring_material: StandardMaterial3D
+var _ring_material: ShaderMaterial
 var _core_material: StandardMaterial3D
 var _ring: MeshInstance3D
 var _ring_retired := false
@@ -138,11 +142,12 @@ func setup() -> void:
 
 	_paint_state(tint)
 
-	_ring_material = Palette.unshaded(Color(RING_COLOUR, 0.0))
-	_ring_material.vertex_color_use_as_albedo = true
-	_ring_material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	_ring_material.distance_fade_min_distance = 3.0
-	_ring_material.distance_fade_max_distance = 7.0
+	_ring_material = ShaderMaterial.new()
+	_ring_material.shader = RING_SHADER
+	_ring_material.set_shader_parameter("colour", RING_COLOUR)
+	_ring_material.set_shader_parameter("mesh_m", RING_WIDTH_M)
+	_ring_material.set_shader_parameter("most_m", RING_MOST_M)
+	_ring_material.set_shader_parameter("least_px", RING_LEAST_PX)
 	_ring = MeshInstance3D.new()
 	_ring.name = "ReadinessRing"
 	_ring.visible = false
@@ -334,7 +339,11 @@ func _paint_state(tint: Color) -> void:
 # A flat band that follows the ground, its outer edge on the ring. Both edges run out to nothing and the paint is
 # worn thinner in places. The mast can be deep in a pit, so the heights are the ground's own.
 func _ring_line(terrain) -> ArrayMesh:
-	var across := [radius - RING_WIDTH_M, radius - RING_WIDTH_M + RING_SOFT_M, radius - RING_SOFT_M, radius]
+	var half := RING_WIDTH_M * 0.5
+	var middle := radius - half
+	var sides := [-1.0, -1.0 + RING_SOFT_M / half, 1.0 - RING_SOFT_M / half, 1.0]
+	# The last two are only measured: how the ground goes on where the shader widens the line.
+	var across := sides.map(func(side: float): return middle + side * half) + [middle - RING_MOST_M * 0.5, middle + RING_MOST_M * 0.5]
 	var steps := maxi(24, ceili(TAU * radius / RING_STEP_M))
 	var feet := PackedVector2Array()
 	var colours := PackedColorArray()
@@ -342,8 +351,9 @@ func _ring_line(terrain) -> ArrayMesh:
 	for i in steps:
 		var way := Vector2.from_angle(TAU * i / steps)
 		var paint := 0.8 + 0.2 * sin(i * 0.9) * sin(i * 0.37 + 1.0)
-		for k in 4:
+		for k in across.size():
 			feet.append(way * across[k])
+		for k in 4:
 			colours.append(Color(1.0, 1.0, 1.0, paint if k in [1, 2] else 0.0))
 		for k in 3:
 			var a := i * 4 + k
@@ -352,16 +362,26 @@ func _ring_line(terrain) -> ArrayMesh:
 	var heights := PackedFloat64Array()
 	if terrain != null:
 		heights = terrain.heights(Transform2D(0.0, Vector2(global_position.x, global_position.z)) * feet)
+	else:
+		heights.resize(feet.size())
+		heights.fill(global_position.y)
 	var vertices := PackedVector3Array()
-	for i in feet.size():
-		vertices.append(Vector3(feet[i].x, heights[i] - global_position.y if terrain != null else 0.0, feet[i].y))
+	var places := PackedVector2Array()
+	for i in steps:
+		var first := i * across.size()
+		for k in 4:
+			vertices.append(Vector3(feet[first + k].x, heights[first + k] - global_position.y, feet[first + k].y))
+			var edge := 0 if k < 2 else 3
+			places.append(Vector2(sides[k], (heights[first + (4 if k < 2 else 5)] - heights[first + edge]) / (RING_MOST_M * 0.5 - half)))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV] = places
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.custom_aabb = mesh.get_aabb().grow(RING_MOST_M)
 	return mesh
 
 
@@ -416,7 +436,7 @@ func _physics_process(delta: float) -> void:
 
 func _paint_ring() -> void:
 	_ring.visible = _ring_shown > 0.0
-	_ring_material.albedo_color.a = (0.6 + fraction() * 0.35) * _ring_shown
+	_ring_material.set_shader_parameter("shown", (0.6 + fraction() * 0.35) * _ring_shown)
 
 
 func fraction() -> float:

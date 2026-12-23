@@ -73,7 +73,7 @@ func _run() -> void:
 	var not_yet := EventKinds.role_color("slate")
 	var offering := EventKinds.role_color("amber")
 	# The line on the ground says where the fight begins and not whether the beacon is open: worn cream in both states.
-	var line: Color = (beacon.get_node("ReadinessRing").material_override as StandardMaterial3D).albedo_color
+	var line: Color = (beacon.get_node("ReadinessRing").material_override as ShaderMaterial).get_shader_parameter("colour")
 	_clear_of("the ring on the ground", line)
 	for state: Color in [not_yet, offering]:
 		_t.check("the ring on the ground is no state colour", _cie76(line, state) >= MIN_GAP, "%.1f from %s" % [_cie76(line, state), state.to_html(false)])
