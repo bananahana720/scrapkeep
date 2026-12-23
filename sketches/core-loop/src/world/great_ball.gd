@@ -11,6 +11,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 signal knocked(kind: String, at: Vector3)
 # The ball was in its way. Whoever owns the ball applies the throw and the damage.
 signal struck(velocity: Vector3)
+# The same as a push on what the ball does already.
+signal pushed(push: Vector3)
 
 const RADIUS := GreatBody.RADIUS
 const FLAT_M := 1.0
@@ -25,6 +27,8 @@ const THROW_AHEAD_S := 0.08
 const THROW_REST_S := 0.9
 const THROW_SIDE := 17.0
 const THROW_UP := 15.0
+# Whoever rolls more directly at it than this runs into it.
+const INTO := 0.5
 # From beside it to far behind it, measured from its middle.
 const WAKE_NEAR := -4.0
 const WAKE_FAR := 56.0
@@ -50,9 +54,9 @@ var _short_in := -1.0
 var _rest := 0.0
 
 
-func setup(ball_ref, rows: Array, start_s := 0.0) -> void:
+func setup(ball_ref, rows: Array, start_s := 0.0, there_and_back := false) -> void:
 	ball = ball_ref
-	path.setup(rows)
+	path.setup(rows, there_and_back)
 	clock = start_s
 	now = path.where(clock)
 	_gone = now.gone
@@ -100,7 +104,7 @@ func _place() -> void:
 func _step_knock(delta: float) -> void:
 	if floorf(now.gone / TURN_M) > floorf(_gone / TURN_M):
 		knocked.emit("long", centre())
-		_short_in = maxf(KNOCK_GAP_S, FLAT_HALF * RADIUS / maxf(now.speed, 0.1))
+		_short_in = maxf(KNOCK_GAP_S, path.takes(FLAT_HALF * RADIUS, clock))
 	_gone = now.gone
 	if _short_in > 0.0:
 		_short_in -= delta
@@ -121,6 +125,7 @@ func _step_ball(delta: float) -> void:
 		_rest = THROW_REST_S
 		if held:
 			ball.release_grapple()
+		pushed.emit(throw_push(way, now.speed, off, velocity))
 		struck.emit(throw_off(way, now.speed, off))
 		return
 	var behind := -off.dot(way)
@@ -138,6 +143,16 @@ static func throw_off(way: Vector3, speed: float, off: Vector3) -> Vector3:
 	if off.dot(side) < 0.0:
 		side = -side
 	return way * speed * 0.6 + side * THROW_SIDE + Vector3.UP * THROW_UP
+
+
+# The same as a push for a ball that rolls at `velocity`: a roll that does not go into the stone is kept whole.
+static func throw_push(way: Vector3, speed: float, off: Vector3, velocity: Vector3) -> Vector3:
+	var to := throw_off(way, speed, off)
+	var roll := Vector3(velocity.x, 0.0, velocity.z)
+	var out := Vector3(off.x, 0.0, off.z).normalized()
+	if roll.length() > 1.0 and roll.normalized().dot(out) > -INTO:
+		to += roll.normalized() * maxf(0.0, roll.length() - to.dot(roll.normalized()))
+	return to - velocity
 
 
 # How the air beside and behind a rolling ball of this size pulls a small one, INF where there is none. `along` is the way

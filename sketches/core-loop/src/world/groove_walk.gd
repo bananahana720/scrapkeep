@@ -10,6 +10,8 @@ enum { WORK, TURN, OFF, BACK }
 const HEADING_M := 5.0
 # On their stretch the heavy thing is this much faster than they are. Behind a slower one they would walk back into it.
 const FASTER := 1.5
+# They are over a road this much sooner than they have to be.
+const SPARE_S := 0.2
 
 var path: GreatPath
 var row := {}
@@ -41,16 +43,22 @@ var _to := 0.0
 var _since := 0.0
 var _passes := 0.0
 var _clear_s := 0.0
+# Roads across their stretch, metres from and to. They wait at the edge or hurry over, and never step off on one.
+var _roads: Array = []
 
 
 # They work the stretch between two marks of the lap, in metres.
-func setup(way: GreatPath, walk: Dictionary, from: float, to: float, start: float, face: int, step_side: int) -> void:
+func setup(way: GreatPath, walk: Dictionary, from: float, to: float, start: float, face: int, step_side: int, roads: Array = []) -> void:
 	path = way
 	row = walk
 	_from = from
 	_to = to
+	_roads = roads
 	gone = clampf(start, from, to)
 	facing = face
+	for road: Vector2 in _roads:
+		if gone > road.x and gone < road.y:
+			gone = road.x if facing > 0 else road.y
 	side = step_side
 	state = WORK
 	out = 0.0
@@ -85,6 +93,7 @@ func step(delta: float, clock: float) -> void:
 			pace = move_toward(pace, _wanted(clock), row.gets_going * delta)
 			beside = move_toward(beside, _wanted_beside(), _sidles() * delta)
 			_under_pace = NAN
+			_mind_the_road(delta, clock)
 			gone = clampf(gone + pace * facing * delta, _from, _to)
 			if gone == (_to if facing > 0 else _from):
 				state = TURN
@@ -142,6 +151,28 @@ func stand(seconds: float, clock: float) -> void:
 
 func stands(clock: float) -> bool:
 	return state == WORK and clock < _stands_until
+
+
+# Over a road only when there is time to get to its other side at their own pace. On it they go as fast as that takes.
+func _mind_the_road(delta: float, clock: float) -> void:
+	for road: Vector2 in _roads:
+		var near := road.x if facing > 0 else road.y
+		var far := road.y if facing > 0 else road.x
+		var left := (far - gone) * facing
+		var into := (gone - near) * facing
+		if left <= 0.0 or into + pace * delta <= 0.0:
+			continue
+		if into > 0.0:
+			var time := path.wait_at(far, clock) - _before_s(clock, far) - SPARE_S
+			pace = maxf(pace, minf(left / maxf(time, 0.01), row.rushed))
+		elif path.wait_at(near, clock) < _before_s(clock, near) + SPARE_S or path.wait_at(far, clock) < left / row.speed + _before_s(clock, far) + SPARE_S:
+			pace = 0.0
+			gone = near
+
+
+# So long before the heavy thing is at a spot they have to be off it.
+func _before_s(clock: float, metre: float) -> float:
+	return row.lead_s + row.clear_m / maxf(path.where(clock + path.wait_at(metre, clock)).speed, 1.0)
 
 
 func _mind_the_beat(clock: float) -> void:

@@ -160,7 +160,7 @@ var _sends := true
 
 
 func author(def: Dictionary, stages) -> void:
-	_sends = CrewDefs.at_work(String(def.get("map", ""))).is_empty()
+	_sends = CrewDefs.at_work(String(def.get("map", ""))).is_empty() and CrewDefs.rounds(String(def.get("map", ""))).is_empty()
 	authored = _packs_of(def, stages)
 	elite = _elite_of(def, stages)
 	elite_arrival = int(def["elite_arrival"] if def.has("elite_arrival") else stages.elite_arrival())

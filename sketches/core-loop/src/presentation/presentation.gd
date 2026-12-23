@@ -3,6 +3,8 @@ extends Node
 const Audio := preload("res://src/presentation/audio.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const StokerView := preload("res://src/presentation/stoker_view.gd")
+const SweeperView := preload("res://src/presentation/sweeper_view.gd")
+const GreatView := preload("res://src/presentation/great_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
@@ -164,7 +166,13 @@ func setup(ctx_ref, staged := false) -> void:
 		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
 		ctx.events.crews_laid.connect(func(crews: Node3D) -> void:
 			for i in crews.crews.size():
-				StokerView.new().show_crew(crews.crews[i], _hear_crew, i + 1))
+				StokerView.new().show_crew(crews.crews[i], _hear_crew, i + 1)
+			for i in crews.rounds.size():
+				var one: Dictionary = crews.rounds[i]
+				var view := GreatView.new()
+				view.show_signs(one.stone, _hear_crew, ctx.player.shown_position, Callable(ctx.terrain, "height"))
+				view.show_ball(ctx.camera.shake, one.roads)
+				SweeperView.new().show_crew(one.crew, _hear_crew, ctx.camera.shake, i + 1))
 	machine_fx = MachineFx.new()
 	add_child(machine_fx)
 	machine_fx.setup(ctx)

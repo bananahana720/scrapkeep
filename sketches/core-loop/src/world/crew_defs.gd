@@ -123,6 +123,20 @@ const PLACES := {
 		"runs": {"slower_than": 40.0, "wide_m": 30.0, "above_s": 2.2, "ahead_for_s": 3.5}},
 }
 
+# Where the great ball rolls to and fro in a round groove (groove_round.gd), with the crew that brushes the groove. Bearings
+# in degrees: 0 is +z, 90 is +x. "turns" of the ball from end to end, "slows_m" the last metres before it stands.
+const ROUNDS := {
+	# Over the road up to the top yard, every twenty seconds.
+	"over_the_road": {"map": "park_kilns", "at_work": true, "crew": SWEEPERS,
+		"round": {"at": Vector2.ZERO, "radius_m": 215.0, "middle_deg": 0.0, "turns": 9, "speed": 28.0, "slows_m": 50.0, "least": 0.6},
+		"stretch_deg": [-25.0, 25.0],
+		# "stand_m" beside the road's edge nobody of the crew stands either. The sign on the side the great ball comes from
+		# shows "warn_s" before it is on the road, the other one "then_s" before.
+		"roads": [{"deg": 0.0, "half_m": 9.0, "stand_m": 6.0, "warn_s": 2.8, "then_s": BEAT_S * 2.0}],
+		# What it costs to be thrown off its way.
+		"hurts": 10.0},
+}
+
 # Where no crew goes, by map: a round spot each. Nothing of theirs burns there either, unless "fires" allows it. A place
 # "in front of a door" is a strip as wide as the door's house: they may cross it, but no line ends there.
 const KEEP_OUT := {
@@ -175,4 +189,13 @@ static func crew_at(id: String) -> Dictionary:
 # The places of a map where a crew is at work. While there is one, nobody else is sent to that map: "at_work" false brings
 # its packs back.
 static func at_work(map: String) -> Array:
-	return PLACES.keys().filter(func(id: String) -> bool: return PLACES[id].map == map and PLACES[id].at_work)
+	return _at_work(PLACES, map)
+
+
+# The same for the great balls of a map.
+static func rounds(map: String) -> Array:
+	return _at_work(ROUNDS, map)
+
+
+static func _at_work(all: Dictionary, map: String) -> Array:
+	return all.keys().filter(func(id: String) -> bool: return all[id].map == map and all[id].at_work)

@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-clock-drift -> [60, 90 and 120 Hz end at the same place]
 # PLANT --plant-stiff-hook -> [hooked at the back, the line goes up with the skin and lets go near the top]
 # PLANT --plant-no-wake -> [the wake takes a slower ball along, beside it and behind it]
+# PLANT --plant-stops-the-roll -> [a roll that does not go into it is kept whole]
 
 const T := preload("res://tests/support/t.gd")
 const GreatPath := preload("res://src/world/great_path.gd")
@@ -63,6 +64,7 @@ func _initialize() -> void:
 	_check_wake(t)
 	for rate: int in [60, 90, 120]:
 		_check_hook(t, rate)
+	_check_push(t)
 	quit(t.verdict())
 
 
@@ -85,6 +87,24 @@ func _check_wake(t: T) -> void:
 	t.check("beside it nothing draws the ball under it", pull.call(0.0, 9.0).x == 0.0)
 	t.check("in front of it and far off there is no pull", pull.call(20.0, 0.0) == Vector3.ZERO and pull.call(-30.0, 20.0) == Vector3.ZERO and pull.call(-70.0, 0.0) == Vector3.ZERO)
 	stone.free()
+
+
+# Over its way at right angles, from both sides and with it, at every speed: whoever it throws flies clear of it.
+func _check_push(t: T) -> void:
+	var lost := INF
+	var clear := INF
+	for fast: float in [0.0, 8.0, 14.0, 30.0, 45.0]:
+		for off: Vector3 in [Vector3(-3, -7, 8), Vector3(0, -7, 9), Vector3(5, -7, 7), Vector3(9, -7, 1)]:
+			for roll: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+				var velocity := roll * fast
+				var after := velocity + GreatBall.throw_push(Vector3.BACK, 28.0, off, velocity)
+				if T.plant_active("--plant-stops-the-roll"):
+					after = GreatBall.throw_off(Vector3.BACK, 28.0, off)
+				if roll.dot(Vector3(off.x, 0, off.z).normalized()) > -0.3:
+					lost = minf(lost, after.dot(roll) - fast)
+				clear = minf(clear, after.y)
+	t.check("a roll that does not go into it is kept whole", lost > -0.01, "%.1f m/s" % lost)
+	t.check("and everybody goes up", clear > 10.0, "%.1f m/s" % clear)
 
 
 # On a straight at 20 m/s: a line on the back of the tread, and one on the side.

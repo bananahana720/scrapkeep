@@ -72,13 +72,18 @@ func _hear(at: Vector3, db: float, pitch: float, sound: String) -> void:
 
 
 func _dust(at: Vector3, count: int, speed: float, spread: float) -> void:
-	var out := _thin(HeatView.cloud(count, 1.4, Vector2(4.0, 4.0), DUST, Color(DUST, 0.0)))
+	dust(self, at, count, speed, Vector3.UP, spread)
+
+
+# A cloud thrown up once, under `on`.
+static func dust(on: Node3D, at: Vector3, count: int, speed: float, way: Vector3, spread: float) -> void:
+	var out := thin(HeatView.cloud(count, 1.4, Vector2(4.0, 4.0), DUST, Color(DUST, 0.0)))
 	out.one_shot = true
 	out.explosiveness = 0.95
 	var how: ParticleProcessMaterial = out.process_material
 	how.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	how.emission_sphere_radius = 1.5
-	how.direction = Vector3.UP
+	how.direction = way
 	how.spread = spread
 	how.initial_velocity_min = speed * 0.4
 	how.initial_velocity_max = speed
@@ -87,11 +92,11 @@ func _dust(at: Vector3, count: int, speed: float, spread: float) -> void:
 	how.gravity = Vector3.ZERO
 	out.position = at
 	out.finished.connect(out.queue_free)
-	add_child(out)
+	on.add_child(out)
 	out.emitting = true
 
 
-static func _thin(cloud: GPUParticles3D) -> GPUParticles3D:
+static func thin(cloud: GPUParticles3D) -> GPUParticles3D:
 	var look: StandardMaterial3D = cloud.draw_pass_1.surface_get_material(0)
 	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	look.distance_fade_min_distance = THIN_M.x
@@ -99,7 +104,7 @@ static func _thin(cloud: GPUParticles3D) -> GPUParticles3D:
 	return cloud
 
 
-func _box(size: Vector3, at: Vector3, colour: Color, glow := 0.0) -> MeshInstance3D:
+static func box(size: Vector3, at: Vector3, colour: Color, glow := 0.0) -> MeshInstance3D:
 	var out := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -116,36 +121,36 @@ func _dress() -> void:
 		var body := Node3D.new()
 		root.add_child(body)
 		var clay := CLAY.lightened(_rng.randf_range(0.0, 0.2))
-		body.add_child(_box(Vector3(row.wide, 1.05, 1.3), Vector3(0, 0.75, 0), clay, 0.22))
+		body.add_child(box(Vector3(row.wide, 1.05, 1.3), Vector3(0, 0.75, 0), clay, 0.22))
 		# The hopper: coals glow in the belly.
-		body.add_child(_box(Vector3(0.9, 0.5, 0.1), Vector3(0, 0.8, -0.66), COAL.darkened(0.45), 0.5))
-		body.add_child(_box(Vector3(0.6, 0.42, 0.6), Vector3(0, 1.55, 0), clay, 0.26))
+		body.add_child(box(Vector3(0.9, 0.5, 0.1), Vector3(0, 0.8, -0.66), COAL.darkened(0.45), 0.5))
+		body.add_child(box(Vector3(0.6, 0.42, 0.6), Vector3(0, 1.55, 0), clay, 0.26))
 		var arm := Node3D.new()
 		arm.position = Vector3(0.75, 1.2, 0)
-		arm.add_child(_box(Vector3(0.24, 0.24, 1.0), Vector3(0, 0, -0.5), clay, 0.1))
-		var pot := _box(Vector3(0.55, 0.55, 0.55), Vector3(0, 0.3, -1.0), COAL, 2.4)
+		arm.add_child(box(Vector3(0.24, 0.24, 1.0), Vector3(0, 0, -0.5), clay, 0.1))
+		var pot := box(Vector3(0.55, 0.55, 0.55), Vector3(0, 0.3, -1.0), COAL, 2.4)
 		pot.visible = false
 		arm.add_child(pot)
 		body.add_child(arm)
-		body.add_child(_lamp(Vector3(-0.35, 2.05, 0.1)))
+		body.add_child(lamp(Vector3(-0.35, 2.05, 0.1)))
 		var shovel: Node3D = null
 		if i == int(row.shovel.who):
 			shovel = Node3D.new()
 			shovel.position = Vector3(-0.85, 1.3, 0)
-			shovel.add_child(_box(Vector3(0.12, 0.12, 2.3), Vector3(0, 0, -1.0), BRONZE, 0.15))
-			shovel.add_child(_box(Vector3(0.7, 0.1, 0.8), Vector3(0, 0, -2.4), BLADE, 0.35))
+			shovel.add_child(box(Vector3(0.12, 0.12, 2.3), Vector3(0, 0, -1.0), BRONZE, 0.15))
+			shovel.add_child(box(Vector3(0.7, 0.1, 0.8), Vector3(0, 0, -2.4), BLADE, 0.35))
 			body.add_child(shovel)
 		add_child(root)
 		_folk.append({"root": root, "body": body, "arm": arm, "shovel": shovel, "pot": pot, "phase": _rng.randf_range(0.0, TAU), "over": Vector3.FORWARD, "fell": 0.0})
 	_cart = Node3D.new()
 	var size: Array = row.cart.size
-	_cart.add_child(_box(Vector3(size[0], 1.2, size[2]), Vector3(0, 1.1, 0), BRONZE.darkened(0.2), 0.1))
-	_cart.add_child(_box(Vector3(size[0] * 0.85, 0.3, size[2] * 0.9), Vector3(0, 1.75, 0), COAL, 1.6))
+	_cart.add_child(box(Vector3(size[0], 1.2, size[2]), Vector3(0, 1.1, 0), BRONZE.darkened(0.2), 0.1))
+	_cart.add_child(box(Vector3(size[0] * 0.85, 0.3, size[2] * 0.9), Vector3(0, 1.75, 0), COAL, 1.6))
 	for x in [-1, 1]:
 		for z in [-1, 1]:
-			_cart.add_child(_box(Vector3(0.25, 0.9, 0.9), Vector3(x * size[0] * 0.5, 0.45, z * size[2] * 0.32), BRONZE, 0.12))
+			_cart.add_child(box(Vector3(0.25, 0.9, 0.9), Vector3(x * size[0] * 0.5, 0.45, z * size[2] * 0.32), BRONZE, 0.12))
 	add_child(_cart)
-	_smoke = _thin(HeatView.cloud(150, 2.6, Vector2(3.6, 3.6), SMOKE, Color(SMOKE.darkened(0.4), 0.0)))
+	_smoke = thin(HeatView.cloud(150, 2.6, Vector2(3.6, 3.6), SMOKE, Color(SMOKE.darkened(0.4), 0.0)))
 	_embers = _bright(HeatView.cloud(90, 2.0, Vector2(0.34, 0.34), EMBER, Color(COAL, 0.0)))
 	_wheels = _bright(HeatView.cloud(60, 0.5, Vector2(0.22, 0.22), EMBER, Color(COAL, 0.0)))
 	for rising: GPUParticles3D in [_smoke, _embers, _wheels]:
@@ -159,8 +164,8 @@ func _dress() -> void:
 		add_child(rising)
 
 
-func _lamp(at: Vector3) -> Node3D:
-	var out := _box(Vector3(0.26, 0.34, 0.26), at, LAMP, 2.2)
+static func lamp(at: Vector3) -> Node3D:
+	var out := box(Vector3(0.26, 0.34, 0.26), at, LAMP, 2.2)
 	var halo := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * LAMP_HALO_M
@@ -261,7 +266,7 @@ func _step_one(view: Dictionary, one: Dictionary, delta: float) -> void:
 func _show_pots() -> void:
 	var row: Dictionary = crew.row
 	while _pots.size() < crew.pots.size():
-		var pot := _box(Vector3(0.7, 0.7, 0.7), Vector3.ZERO, COAL, 2.6)
+		var pot := box(Vector3(0.7, 0.7, 0.7), Vector3.ZERO, COAL, 2.6)
 		add_child(pot)
 		_pots.append(pot)
 		var mark := MeshInstance3D.new()
@@ -298,7 +303,7 @@ func _show_fires() -> void:
 	for fire in crew.fires:
 		if _shown_fires.any(func(known): return is_same(known, fire.built)):
 			continue
-		var bed := _box(Vector3(fire.size.x, 0.14, fire.size.z), Vector3.ZERO, FIRE, 1.8)
+		var bed := box(Vector3(fire.size.x, 0.14, fire.size.z), Vector3.ZERO, FIRE, 1.8)
 		bed.add_child(HeatView.flames(fire.size, false))
 		add_child(bed)
 		bed.transform = Transform3D(Basis.looking_at(-fire.way, Vector3.UP), fire.at + Vector3.UP * 0.08)

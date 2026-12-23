@@ -407,12 +407,18 @@ func _lay_heat(stage: int, m) -> void:
 
 
 func _set_crews_to_work(stage: int) -> void:
-	var places: Array = Crews.CrewDefs.at_work(String(ctx.flow.stage_def().get("map", "")))
-	if places.is_empty():
+	var map := String(ctx.flow.stage_def().get("map", ""))
+	var places: Array = Crews.CrewDefs.at_work(map)
+	var rounds: Array = Crews.CrewDefs.rounds(map)
+	if places.is_empty() and rounds.is_empty():
 		return
 	crews = Crews.new()
 	terrain.geometry_root(stage).add_child(crews)
 	crews.setup(ctx.player, heat_works, places, Callable(terrain, "height"), ctx.run.run_seed)
+	crews.roll(ctx.player, rounds, Callable(terrain, "height"), ctx.run.run_seed)
+	crews.thrown.connect(func(push: Vector3, hurts: float) -> void:
+		ctx.player.add_velocity(push)
+		ctx.run.damage(hurts, "great_ball"))
 	ctx.events.crews_laid.emit(crews)
 
 

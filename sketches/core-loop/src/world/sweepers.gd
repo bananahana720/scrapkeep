@@ -44,7 +44,8 @@ var _rest := 0.0
 var _skirt_rest := 0.0
 
 
-func setup(ball_ref, path, defs: Dictionary, height: Callable, from: float, to: float, seed_value: int) -> void:
+# `roads` across the stretch, metres from and to: groove_walk.gd.
+func setup(ball_ref, path, defs: Dictionary, height: Callable, from: float, to: float, seed_value: int, roads: Array = []) -> void:
 	ball = ball_ref
 	row = defs
 	ground = height
@@ -53,7 +54,7 @@ func setup(ball_ref, path, defs: Dictionary, height: Callable, from: float, to: 
 	var way_of_working: Dictionary = defs.manners[rng.randi_range(0, defs.manners.size() - 1)]
 	manner = way_of_working.manner
 	walk.hand = 1 if rng.randf() < 0.5 else -1
-	walk.setup(path, defs.walk.merged(way_of_working), from, to, rng.randf_range(from, to), 1 if rng.randf() < 0.5 else -1, 1 if rng.randf() < 0.5 else -1)
+	walk.setup(path, defs.walk.merged(way_of_working), from, to, rng.randf_range(from, to), 1 if rng.randf() < 0.5 else -1, 1 if rng.randf() < 0.5 else -1, roads)
 	spin = 1 if rng.randf() < 0.5 else -1
 	reset()
 
