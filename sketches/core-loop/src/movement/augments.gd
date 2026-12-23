@@ -155,7 +155,7 @@ static func apply(kit, state, tuning, intent, aim: Basis, body_state, keys: Vari
 	var step: float = body_state.step
 	kit.tick_timers(step)
 	kit.vault_aim = {}
-	if _mount(kit, state, tuning, intent, aim, body_state, step, aim if keys == null else keys):
+	if _mount(kit, state, tuning, intent, aim, body_state, step, keys):
 		if kit.on(SPRINT):
 			kit.abilities.slot(AbilityState.MOVEMENT).active = false
 			state.cruise_boost = 1.0
@@ -664,7 +664,7 @@ static func _hold_plant(kit, state, intent, body_state, step: float) -> bool:
 	return false
 
 
-static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: float, keys: Basis) -> bool:
+static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: float, keys: Variant = null) -> bool:
 	if kit.mounted:
 		# The anchor already moved while we were pinned, including on the release tick.
 		_keep_body_line(kit, tuning, body_state)
@@ -696,7 +696,7 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			return false
 		var roll := Vector3.ZERO
 		if _rolls_off(kit, intent, gauge.charging, step):
-			roll = _roll_off(kit, tuning, intent, aim, keys, body_state.get_space_state())
+			roll = _roll_off(kit, tuning, intent, aim, aim if keys == null else keys, body_state.get_space_state())
 			if kit.mount_keys == kit.mount_key_old and not _ground_ahead(kit, roll.normalized(), body_state.get_space_state()):
 				kit.mount_key_s = 0.0
 				roll = Vector3.ZERO
