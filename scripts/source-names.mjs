@@ -15,7 +15,7 @@ const HELP = `Finds names that Godot reads wrongly and that stop a script or a s
 L41  a shader function has a variable with the name of a uniform. Godot writes the uniform in its place, and the
      graphics card refuses the shader or draws the wrong value. An include counts for every shader that reads it.
      An argument may have the name of a uniform: Godot keeps the two apart.
-L40  a script declares the same function twice, so it does not load.
+L40  a script declares the same name twice at its top level (func, var, const, signal, enum, class), so it does not load.
 
 Old L41 findings are counted in scripts/sketch-lint.baseline.json.`;
 
@@ -23,12 +23,15 @@ const TYPE = "(?:float|u?int|bool|[biu]?vec[234]|mat[234]|sampler\\w+)";
 
 const blank = (text, pattern) => text.replace(pattern, (hit) => hit.replace(/[^\n]/g, " "));
 
+const TOP_LEVEL =
+  /^(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?(?:func|var|const|signal|enum|class)\s+(\w+)/;
+
 export function twiceDeclared(text) {
   const seen = new Map();
   const out = [];
   const code = blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g);
   for (const [i, line] of code.split("\n").entries()) {
-    const name = line.match(/^(?:static\s+)?func\s+(\w+)\s*\(/)?.[1];
+    const name = TOP_LEVEL.exec(line)?.[1];
     if (!name) continue;
     if (seen.has(name)) out.push({ line: i + 1, name, first: seen.get(name) });
     else seen.set(name, i + 1);
@@ -115,7 +118,7 @@ export function lintNames(rels, read) {
           rule: "L40",
           rel,
           line,
-          message: `${name}() already stands on line ${first}, so this script does not load`,
+          message: `${name} already stands on line ${first}, so this script does not load`,
         });
   }
   for (const { file, line, name, shader } of hiddenByUniform(shaders))
