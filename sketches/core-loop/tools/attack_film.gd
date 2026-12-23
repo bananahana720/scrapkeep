@@ -15,6 +15,9 @@ const SPEEDS := [0.0, 25.0]
 const SIDE_SPEEDS := [6.5, 20.0]
 const SIDE_EYE := Vector3(0.0, 4.0, 17.0)
 const SETTLED := 3
+# Where the crowd begins behind the machine, how far apart they stand and how far beside the ball's line.
+const CROWD := Vector3(22.0, 7.0, 2.5)
+const CROWD_AT := {"mag_trapper": Vector3(-12.0, 5.0, 5.0)}
 const BESIDE := 7.0
 const CARVE_AFTER_S := 2.6
 const CARVE := 0.8
@@ -114,8 +117,9 @@ func _shot(speed: float) -> void:
 		await physics_frame
 	var ahead := 9.0 if speed == 0.0 else speed * 1.3
 	_unit = _spawn(kind, FROM.x + ahead, FROM.y + (BESIDE if speed > 0.0 else 2.0))
+	var place: Vector3 = CROWD_AT.get(kind, CROWD)
 	for i in crowd:
-		_spawn("chaser", FROM.x + ahead + 22.0 + 7.0 * i, FROM.y + (2.5 if i % 2 == 0 else -2.5))
+		_spawn("chaser", FROM.x + ahead + place.x + place.y * i, FROM.y + (place.z if i % 2 == 0 else -place.z))
 	await physics_frame
 	if speed > 0.0:
 		game.player.reset_to(_ground(FROM.x, FROM.y), Vector3(speed, 0.0, 0.0))
