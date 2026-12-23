@@ -165,41 +165,12 @@ func _fit_part() -> void:
 	_t.eq("B. a name at the flip boundary flips above once and a one pixel change does not flip it back", hung, [false, false, true, true, true, true])
 	hang["col"] = Vector2(400.0, edge_y - RewardGates.NAME_HOLD - 1.0)
 	_t.check("B. it comes back below with NAME_HOLD px to spare", not RewardGates.fit_names([hang], space)[0]["above"])
-	_panel_part()
-
-
-# B. An open panel at the right edge: a name that would run under it stays whole and keeps clear of it.
-func _panel_part() -> void:
-	var space := Rect2(0.0, 126.0, 1600.0, 600.0)
-	var panel: Array[Rect2] = [Rect2(1200.0, 200.0, 384.0, 420.0)]
-	var free: Dictionary = RewardGates.fit_names([_entry(0, 700.0, 50.0)], space, panel)[0]
-	_t.check("B. a name clear of the panel hangs under its own gate as before", free["shown"] and free["beside"] == "" and is_equal_approx((free["rect"] as Rect2).get_center().x, 700.0), str(free))
-	var near: Dictionary = RewardGates.fit_names([_entry(0, 1120.0, 50.0, 140.0, false, 80.0, 248.0)], space, panel)[0]
-	_t.check("B. one half under it moves aside, whole and still over its gate", near["shown"] and near["detail"] and near["beside"] == "left" and is_equal_approx((near["rect"] as Rect2).size.x, 248.0)
-		and not (near["rect"] as Rect2).intersects(panel[0]) and (near["rect"] as Rect2).end.x > 1120.0, str(near))
-	var under: Dictionary = RewardGates.fit_names([_entry(0, 1400.0, 50.0)], space, panel)[0]
-	_t.check("B. one behind its middle goes above or below it", under["shown"] and under["beside"] in ["up", "down"] and space.encloses(under["rect"]) and not (under["rect"] as Rect2).intersects(panel[0])
-		and is_equal_approx((under["rect"] as Rect2).get_center().x, 1400.0), str(under))
-	var walled: Array[Rect2] = [space]
-	_t.check("B. with no room anywhere it is not drawn, never cut", not RewardGates.fit_names([_entry(0, 700.0, 50.0)], space, walled)[0]["shown"])
-	# The gate drifts a pixel to and fro where two ways are equally near.
-	var grown := panel[0].grow(RewardGates.NAME_GAP)
-	var middle := (grown.position.y - 30.0 + grown.end.y) * 0.5 - RewardGates.NAME_DROP
-	for x in [grown.position.x - RewardGates.NAME_HOLD, grown.position.x, 1400.0]:
-		for y in [300.0, middle]:
-			var drift := _entry(0, x, 50.0)
-			var ways := {}
-			var turns := 0
-			var last := ""
-			for i in 40:
-				drift["col"] = Vector2(x + (1.0 if i % 2 == 0 else -1.0), y + (1.0 if i % 4 < 2 else -1.0))
-				var got: Dictionary = RewardGates.fit_names([drift], space, panel)[0]
-				turns += int(i > 0 and got["beside"] != last and got["beside"] != "" and last != "")
-				last = got["beside"]
-				ways[last] = true
-				drift["was_beside"] = last
-				drift["was_shown"] = got["shown"]
-			_t.check("B. a pixel to and fro at %d, %d changes its way once at most" % [x, y], turns <= 1, "%d turns, ways %s" % [turns, ways.keys()])
+	# A thing for sale beside the gates carries its own sign under the beam, so its name stands over the beam.
+	var over := Dictionary(_entry(-1, 400.0, 50.0))
+	over["col"] = Vector2(400.0, 300.0)
+	over["over"] = true
+	var stood: Dictionary = RewardGates.fit_names([over], space)[0]
+	_t.check("B. a name beside the gates stands on its beam", stood["shown"] and is_equal_approx((stood["rect"] as Rect2).end.y, 300.0 - RewardGates.NAME_DROP), str(stood))
 
 
 func _focal() -> float:
@@ -594,6 +565,16 @@ func _game_part() -> void:
 	var bubble = workshop.bubble
 	var base_y := view.y * 0.30
 
+	# The dear piece beside the gates has its name in the bubble's column: away with it for the seat, back again below.
+	var racks = game.ctx.build.racks
+	var dear: Array = racks.racks.filter(func(rack): return rack.kind == racks.DEAR)
+	_t.check("G. a dear piece hangs beside the gates", dear.size() == 1, "%d" % dear.size())
+	var dear_at: Vector3 = dear[0].global_position
+	var dear_facing: Vector3 = -dear[0].global_basis.z
+	var dear_id: String = dear[0].hooks[0].row["id"]
+	racks.clear()
+	for _i in 4:
+		await process_frame
 	# The stage card holds the screen at a stage's start, and a crew line waits its turn behind it.
 	ClearScreen.now(game)
 	bubble.bark({"text": "Pump crew: mind the gates"}, "moss_beat")
@@ -628,6 +609,12 @@ func _game_part() -> void:
 	_t.check("G. a rect only in the sound words' group does not move the bubble", is_equal_approx(bubble.position.y, base_y), "y %.1f seat %.1f" % [bubble.position.y, base_y])
 	other.queue_free()
 	await process_frame
+	var without: int = gates.keep_clear_rects().size()
+	racks.hang_dear(dear_at, dear_facing, dear_id, 1)
+	for _i in 20:
+		await process_frame
+	_t.check("G. the dear piece's name is one more to keep clear of", gates.keep_clear_rects().size() == without + 1, "%d names, %d without it" % [gates.keep_clear_rects().size(), without])
+	_t.check("G. the bubble makes way for the dear piece's name", bubble.position.y > base_y, "y %.1f seat %.1f" % [bubble.position.y, base_y])
 	# Gates open: the bubble is clear of the shown names.
 	var names: Array[Rect2] = gates.keep_clear_rects()
 	var box := Rect2(bubble.position, bubble.size)

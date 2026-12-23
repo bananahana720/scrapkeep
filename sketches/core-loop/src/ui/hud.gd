@@ -217,7 +217,7 @@ var part_name
 var danger_mark
 var hurt_mark
 var way_picture
-var _strike_ring := StrikeRing.new()
+var _strike_ring: StrikeRing
 var launch_card
 var _title_stage := 0
 var _cursed := false
@@ -636,6 +636,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	way_picture = WayPicture.new()
 	add_child(way_picture)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
+	_strike_ring = StrikeRing.new()
 	add_child(_strike_ring)
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
 
@@ -654,7 +655,11 @@ func setup(game_ref, menu_profile = null) -> void:
 	if game.presentation != null and game.presentation.get("vfx") != null and game.presentation.vfx.get("scrape") != null:
 		game.presentation.vfx.scrape.gives_way = hurt_mark.shown
 	game.codex.lore_found.connect(func(_id: String): _show_lore())
-	game.events.achievement_earned.connect(func(id: String): _raise_card(Achievements.toast_text(id), false))
+	game.events.achievement_earned.connect(_raise_unlock)
+	# Cards an earlier sitting earned and never showed.
+	if game.ctx.profile != null:
+		for id in game.ctx.profile.owed_cards():
+			_raise_unlock(id)
 	var progress = game.get("progress")
 	if progress != null:
 		if progress.has_signal("work_order_changed"):
@@ -1029,10 +1034,23 @@ func _head_card() -> String:
 	return "" if _cards.is_empty() else String(_cards.keys()[0])
 
 
-func _raise_card(text: String, tune: bool) -> void:
+func _raise_card(text: String, tune: bool, unlock := "") -> void:
 	_card_count += 1
 	var key := "hud:%d" % _card_count
-	_cards[key] = {"tune": tune, "text": text}
+	_cards[key] = {"tune": tune, "text": text, "unlock": unlock}
+
+
+func _raise_unlock(id: String) -> void:
+	_raise_card(Achievements.toast_text(id), false, id)
+
+
+# The card has had its time: it is not owed to the next sitting.
+func _unlock_shown(id: String) -> void:
+	var saved = game.ctx.profile
+	if id == "" or saved == null or not saved.card_shown(id):
+		return
+	if saved.can_save and not saved.save():
+		push_warning("hud: card %s shown but not saved: %s" % [id, saved.last_error])
 
 
 func _free_slot(key: String) -> void:
@@ -1071,6 +1089,13 @@ func clear_achievement_toasts() -> void:
 	dismiss_lore()
 
 
+# The ending has the screen: a card that is up goes back to the head of the line, whole.
+func hold_achievement_toasts() -> void:
+	if not _ach_entry.is_empty():
+		_yield_card()
+	dismiss_lore()
+
+
 func dismiss_lore() -> void:
 	_lore_due = false
 	_lore_left = 0.0
@@ -1106,7 +1131,7 @@ func _step_ach(delta: float) -> void:
 		var card: Dictionary = _cards[head]
 		_cards.erase(head)
 		var tune: bool = card["tune"]
-		_ach_entry = {"text": card["text"], "key": head, "tune": tune, "left": ACH_TOTAL, "age": 0.0}
+		_ach_entry = {"text": card["text"], "key": head, "tune": tune, "unlock": card["unlock"], "left": ACH_TOTAL, "age": 0.0}
 		var lines := String(_ach_entry["text"]).split("\n", true, 1)
 		_ach_name.text = lines[0]
 		_ach_detail.text = lines[1] if lines.size() > 1 else ""
@@ -1128,6 +1153,7 @@ func _step_ach(delta: float) -> void:
 	_ach_panel.modulate.a = clampf(minf(_ach_entry["age"] / TOAST_IN, _ach_entry["left"] / TOAST_OUT), 0.0, 1.0)
 	_ach_panel.position = Vector2(_screen_size().x - _ach_panel.size.x - MARGIN, _corner_under(_corner_chip, ACH_TOP))
 	if _ach_entry["left"] <= 0.0:
+		_unlock_shown(_ach_entry["unlock"])
 		_free_slot(_ach_entry["key"])
 		_ach_entry = {}
 		_ach_panel.visible = false
@@ -1138,7 +1164,7 @@ func _step_ach(delta: float) -> void:
 func _yield_card() -> void:
 	var key: String = _ach_entry["key"]
 	# Back to the head of the line.
-	var first := {key: {"tune": _ach_entry["tune"], "text": _ach_entry["text"]}}
+	var first := {key: {"tune": _ach_entry["tune"], "text": _ach_entry["text"], "unlock": _ach_entry["unlock"]}}
 	first.merge(_cards)
 	_cards = first
 	_busy.give_back(key)
@@ -1900,6 +1926,7 @@ func objective_reading() -> Dictionary:
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
+		"asleep": game.world != null and game.world.warden_asleep(),
 		"engaged": _engaged,
 		"fight": warden.fight() if warden != null and warden.has_method("fight") else "plating",
 		"staggered": warden != null and warden.has_method("staggered") and warden.staggered(),
@@ -2226,6 +2253,8 @@ func _process(delta: float) -> void:
 		_hud_slow_accum = 0.0
 		_hud_last_state = ""
 		_hud_last_armor_share = -1.0
+		# The fight is over, whatever its last frame showed. A win can run in slow motion, the mark goes in real time.
+		boss_spot.step(delta / maxf(Engine.time_scale, 0.01), null, null, 0.0, 0.0)
 		pickup_lines.step(delta)
 		_step_lore(delta)
 		_step_ach(delta)
@@ -2457,8 +2486,12 @@ func _physics_process(delta: float) -> void:
 		_struggle.step(delta)
 	if game.flow != null:
 		var boss = game.ctx.boss
-		var lost: bool = is_instance_valid(boss) and boss.has_method("plate_reading") and boss.plate_reading().get("stuck", false)
-		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or lost), get_tree().get_node_count_in_group(Threat.GROUP) > 0)
+		var in_fight: bool = is_instance_valid(boss) and boss.has_method("plate_reading")
+		var read: Dictionary = boss.plate_reading() if in_fight else {}
+		var row: Dictionary = game.flow.boss_row(game.ctx.stages.world_of(game.run.stage)) if in_fight else {}
+		var marked: bool = Threat.warning_up(get_tree()) if row.get("help_beside_fire", false) else get_tree().get_node_count_in_group(Threat.GROUP) > 0
+		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or read.get("stuck", false)),
+			marked, str(read.get("phase", "")), row.get("help_lines", 1))
 	_hud_phys_tick += 1
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0

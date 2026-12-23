@@ -329,7 +329,8 @@ func _drop_line() -> void:
 		_end_exchange()
 	elif _intro_showing:
 		_end_intro()
-	else:
+	# Asked again while it fades, the fade would begin anew every frame and never end.
+	elif _hold > 0.0:
 		hush()
 
 

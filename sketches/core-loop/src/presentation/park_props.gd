@@ -12,6 +12,7 @@ const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const FloraRows := preload("res://src/world/flora_rows.gd")
+const LakeRows := preload("res://src/core/lake_rows.gd")
 
 const FILE_SCHEMA := "scrapkeep-park-props/1"
 const KIT_SCHEMA := "scrapkeep-park-props-kit/1"
@@ -1019,6 +1020,8 @@ static func _litter(litter: Dictionary, id: String, kit: Dictionary, c: Context,
 				if _meets(feet, at, float(inst["radius"])):
 					continue
 				placed.append(at)
+				if LakeRows.wet(id, at, _height(ground, at)) and not kind in LakeRows.of(id)["stands"]:
+					continue
 				out.append(inst)
 			carried = fmod(carried + length, spacing)
 	return out
@@ -1637,6 +1640,13 @@ func _kick(delta: float) -> void:
 	var height := func(x: float, z: float) -> float: return (_ground.call(x, z, 0.0) as Vector3).y
 	for kick: Dictionary in kicks.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS, height):
 		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])
+
+
+# Throws the nearest small things straight up and says where they stand, nearest first.
+func hop(at: Vector3, reach_m: float, cap: int, height_m: float) -> Array:
+	if not visible or not kicks.indexed or kicks.reduced_motion:
+		return []
+	return kicks.hop(at, reach_m, cap, height_m)
 
 
 var _kick_accum := 0.0
