@@ -1,0 +1,122 @@
+extends SceneTree
+
+# Films one machine's attack from the player's camera: on a standing ball, then on one that rolls past at
+# speed and carves away. Use: node scripts/attack-film.mjs <kind>
+
+const Game := preload("res://src/game.gd")
+const Yard := preload("res://src/dev/yard.gd")
+const YardTable := preload("res://src/dev/yard_table.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+
+const FROM := Vector2(-55.0, -30.0)
+const SPEEDS := [0.0, 25.0]
+const BESIDE := 7.0
+const CARVE_AFTER_S := 2.6
+const CARVE := 0.8
+const EYE_TURN := 2.5
+
+
+class YardGame extends Game:
+	func _chosen_table():
+		return YardTable
+
+
+var game
+var kind := "pit_jaw"
+var shot_s := 5.4
+var crowd := 0
+var _source := Intent.Scripted.new()
+var _unit
+var _was := ""
+
+
+func _initialize() -> void:
+	SimClock.ticks = true
+	for arg in OS.get_cmdline_user_args():
+		var value := arg.get_slice("=", 1)
+		match arg.get_slice("=", 0):
+			"--kind": kind = value
+			"--crowd": crowd = int(value)
+			"--shot": shot_s = float(value)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	game = YardGame.new()
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null or game.camera == null or game.presentation == null:
+		await physics_frame
+	var yard = Yard.hook(game, "one_hooker")
+	while yard.pack.is_empty():
+		await physics_frame
+	yard.set_physics_process(false)
+	game.player.source = _source
+	game.run.set_max_hp(99999.0)
+	for speed in SPEEDS:
+		await _shot(speed)
+	quit()
+
+
+func _shot(speed: float) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	_source.hold = {}
+	game.player.reset_to(_ground(FROM.x, FROM.y))
+	game.camera.snap(Vector3.RIGHT)
+	for i in 60:
+		await physics_frame
+	var ahead := 9.0 if speed == 0.0 else speed * 1.3
+	_unit = _spawn(kind, FROM.x + ahead, FROM.y + (BESIDE if speed > 0.0 else 2.0))
+	for i in crowd:
+		_spawn("chaser", FROM.x + ahead + 22.0 + 7.0 * i, FROM.y + (2.5 if i % 2 == 0 else -2.5))
+	await physics_frame
+	if speed > 0.0:
+		game.player.reset_to(_ground(FROM.x, FROM.y), Vector3(speed, 0.0, 0.0))
+	print("film shot %.0f m/s at frame %d" % [speed, Engine.get_frames_drawn()])
+	_was = ""
+	var step := 1.0 / Engine.physics_ticks_per_second
+	var clock := 0.0
+	var fired := false
+	while clock < shot_s:
+		if is_instance_valid(_unit):
+			if not fired and _unit.phase == _unit.Phase.ROAM:
+				_unit.prime_attack()
+			fired = fired or _unit.phase != _unit.Phase.ROAM
+			_note(clock)
+		if speed > 0.0:
+			_drive(clock, step)
+		await physics_frame
+		clock += step
+
+
+func _drive(clock: float, step: float) -> void:
+	var way: Vector3 = game.player.planar_velocity().normalized()
+	if way == Vector3.ZERO:
+		return
+	game.camera.yaw = rotate_toward(game.camera.yaw, atan2(-way.x, -way.z), EYE_TURN * step)
+	if clock > CARVE_AFTER_S:
+		way = way.rotated(Vector3.UP, CARVE)
+	var basis: Basis = game.camera.yaw_basis()
+	_source.hold = {"move": Vector2(way.dot(basis.x), way.dot(-basis.z))}
+
+
+func _note(clock: float) -> void:
+	var state: String = _unit.state_name() + (" in tow" if _unit.has_method("towing") and _unit.towing() else "") \
+		+ (" stuck" if _unit.has_method("is_stuck") and _unit.is_stuck() else "")
+	if state == _was:
+		return
+	_was = state
+	var ball: Vector3 = game.player.ball_position()
+	print("film %.2f s %s, ball %.1f m/s at %s, machine at %s" % [clock, state, game.player.planar_velocity().length(), ball.round(), _unit.global_position.round()])
+
+
+func _ground(x: float, z: float) -> Vector3:
+	return game.ctx.terrain.drop_point(x, z, 1.05)
+
+
+func _spawn(what: String, x: float, z: float):
+	var at := _ground(x, z)
+	at.y = game.ctx.terrain.height(x, z) + 1.2
+	return game.combat.spawn_enemy(what, at)
