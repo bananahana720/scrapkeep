@@ -56094,13 +56094,13 @@
    "ships": true,
    "loader": "Crown Warden fight (wired separately)",
    "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "recipe": "tools/far_spire_halves.py",
     "solid_box": [
      8.0,
      40.0,
      15.0
     ],
-    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on +X, flat -Z road hidden inside flanks with flush ladder."
+    "note": "Pivot at centre (0,0,0). Blocks of the same granite as landmark_spire, torn open on +X with one strike_glass crack, flat -Z road with flush ladder and cable. Vertex colour: red how fresh the break, green water, blue hollows."
    }
   },
   {
@@ -56121,13 +56121,13 @@
    "ships": true,
    "loader": "Crown Warden fight (wired separately)",
    "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "recipe": "tools/far_spire_halves.py",
     "solid_box": [
      8.0,
      40.0,
      15.0
     ],
-    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on -X, flat -Z road hidden inside flanks with flush ladder."
+    "note": "Pivot at centre (0,0,0). Blocks of the same granite as landmark_spire, torn open on -X with one strike_glass crack, flat -Z road with flush ladder and cable. Vertex colour: red how fresh the break, green water, blue hollows."
    }
   },
   {

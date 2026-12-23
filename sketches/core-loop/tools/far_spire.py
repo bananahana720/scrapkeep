@@ -677,9 +677,8 @@ def read(path):
     return json.loads(blob[20:20 + n]), blob[28 + n:]
 
 
-def write(path, head, blob, given):
-    """`path` again with other meshes in its nodes. Nodes, materials and the collision mesh stay as they are."""
-    blob = bytearray(blob)
+def surface(head, blob, pos, nor, uv, tri, colour):
+    """Puts one surface at the end of the file and gives the row that names it."""
     def add(data, kind, target):
         blob.extend(b"\0" * (-len(blob) % 4))
         head["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": data.nbytes, "target": target})
@@ -689,6 +688,16 @@ def write(path, head, blob, given):
         head["accessors"].append(row)
         blob.extend(data.tobytes())
         return len(head["accessors"]) - 1
+    at = {"POSITION": add(pos, "VEC3", 34962), "NORMAL": add(nor, "VEC3", 34962)}
+    if uv is not None:
+        at["TEXCOORD_0"] = add(uv, "VEC2", 34962)
+    at["COLOR_0"] = add(colour, "VEC4", 34962)
+    return {"attributes": at, "indices": add(tri.astype(np.uint32).ravel(), "SCALAR", 34963)}
+
+
+def write(path, head, blob, given):
+    """`path` again with other meshes in its nodes. Nodes, materials and the collision mesh stay as they are."""
+    blob = bytearray(blob)
     slots = {m["name"]: i for i, m in enumerate(head["materials"])}
     # The crack is dark until something runs up it.
     for m in head["materials"]:
@@ -699,12 +708,13 @@ def write(path, head, blob, given):
             continue
         slot, pos, nor, tri, uv = given[node["name"]]
         pos = pos - np.array(node.get("translation", (0, 0, 0)), np.float32)
-        at = {"POSITION": add(pos, "VEC3", 34962), "NORMAL": add(nor, "VEC3", 34962)}
-        if uv is not None:
-            at["TEXCOORD_0"] = add(uv, "VEC2", 34962)
-        at["COLOR_0"] = add(np.full((len(pos), 4), (PART.get(node["name"], 0.0), 0.0, 0.0, 1.0) if slot == "elastomer" else (0.06, 0.05, 0.10, 1.0), np.float32), "VEC4", 34962)
-        head["meshes"][node["mesh"]]["primitives"] = [{"attributes": at, "indices": add(tri.astype(np.uint32).ravel(), "SCALAR", 34963), "material": slots[slot]}]
-    # Only what is still used is kept.
+        colour = np.full((len(pos), 4), (PART.get(node["name"], 0.0), 0.0, 0.0, 1.0) if slot == "elastomer" else (0.06, 0.05, 0.10, 1.0), np.float32)
+        head["meshes"][node["mesh"]]["primitives"] = [{**surface(head, blob, pos, nor, uv, tri, colour), "material": slots[slot]}]
+    pack(path, head, blob)
+
+
+def pack(path, head, blob):
+    """Writes the file with only what is still used in it."""
     used = [a for m in head["meshes"] for p in m["primitives"] for a in [*p["attributes"].values(), p["indices"]]]
     access, views, out = [], [], bytearray()
     new = {}
