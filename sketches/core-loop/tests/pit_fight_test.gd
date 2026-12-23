@@ -455,6 +455,16 @@ func _stood(at: Vector3) -> Vector3:
 	return Vector3(at.x, pit.rig.ground.height(at.x, at.z) + 1.05, at.z)
 
 
+# The fight's very first rock drops on the ball, to teach the shadow. Only the ones after it lead,
+# and past the skip's phase it has long fallen. Either way the next step of one full gap looses a fall.
+func _ore_for(phase: int) -> Ore:
+	var ore := Ore.new(pit.rig, warden)
+	if phase != Hoist.Phase.SKIP:
+		ore.step(Ore.GAP[Hoist.Phase.SKIP], true, phase)
+		ore.clear()
+	return ore
+
+
 func _ore_marks() -> void:
 	var from: Vector3 = _stood(pit.rig.run_up(0) + pit.rig.bearings[0] * 25.0)
 	var ahead: Vector3 = -pit.rig.bearings[0]
@@ -462,8 +472,8 @@ func _ore_marks() -> void:
 		for speed: float in [14.0, 21.0, 28.0]:
 			var run := ahead * speed
 			player.reset_to(from, run)
-			var ore := Ore.new(pit.rig, warden)
-			ore.step(4.0, true, phase)
+			var ore := _ore_for(phase)
+			ore.step(Ore.GAP[phase], true, phase)
 			var leading: bool = phase != Hoist.Phase.SKIP
 			var warning := 1.2 if leading else 1.0
 			var aim := _stood(from + run * warning)
@@ -532,10 +542,10 @@ func _ore_damage() -> void:
 
 
 func _take_ore(velocity: Vector3) -> int:
-	var ore := Ore.new(pit.rig, warden)
+	var ore := _ore_for(Hoist.Phase.SWARM)
 	var from: Vector3 = _stood(pit.rig.run_up(0) + pit.rig.bearings[0] * 38.0)
 	player.reset_to(from, velocity)
-	ore.step(4.0, true, Hoist.Phase.SWARM)
+	ore.step(Ore.GAP[Hoist.Phase.SWARM], true, Hoist.Phase.SWARM)
 	player.reset_to(_stood(from + velocity * 1.2), velocity)
 	ore.step(1.21, false, Hoist.Phase.SWARM)
 	ore.clear()
