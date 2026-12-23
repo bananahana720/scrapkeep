@@ -57,27 +57,32 @@ def flattened(linear, sigma):
 
 
 def layer(folder, size, flatten=None):
-    colour = pick(folder, "_diff").convert("RGB")
-    if colour.size != (size, size):
-        raise SystemExit(f"{folder.name} is {colour.size}, the stack needs {size}")
+    def fit(image):
+        if image.size == (size, size):
+            return image
+        if image.width != image.height or image.width % size:
+            raise SystemExit(f"{folder.name} is {image.size}, the stack needs {size}")
+        return image.reduce(image.width // size)
+
+    colour = fit(pick(folder, "_diff").convert("RGB"))
     linear = (np.asarray(colour).astype(np.float32) / 255.0) ** 2.2
-    linear *= (0.45 + 0.55 * grey(pick(folder, "_ao")))[..., None]
+    linear *= (0.45 + 0.55 * grey(fit(pick(folder, "_ao"))))[..., None]
     if flatten:
         linear = flattened(linear, flatten)
-    height = grey(pick(folder, "_disp"))
+    height = grey(fit(pick(folder, "_disp")))
     low, high = np.percentile(height, [0.5, 99.5])
     ah = np.dstack([(linear ** (1 / 2.2) * 255).round().astype(np.uint8),
                     byte((height - low) / max(high - low, 1e-4))])
-    nr = np.dstack([np.asarray(pick(folder, "nor_gl").convert("RGB")), byte(grey(pick(folder, "_rough")))])
+    nr = np.dstack([np.asarray(fit(pick(folder, "nor_gl").convert("RGB"))), byte(grey(fit(pick(folder, "_rough"))))])
     return ah, nr
 
 
 def main():
     table = json.loads((HOME / "surfaces.json").read_text())
-    size = table["size"]
     scans = Path(sys.argv[1])
     for name in sys.argv[2:] or table["stacks"]:
         rows = table["stacks"][name]
+        size = table.get("sizes", {}).get(name, table["size"])
         # Colour and normal. The game packs both again for the graphics card, so noisy scans can go lower.
         quality = table.get("quality", {}).get(name, [88, 84])
         across = table["grid"][0] if len(rows) > 4 else 2
@@ -96,7 +101,7 @@ def main():
         (HOME / f"{name}.LICENSE.txt").write_text("\n".join([
             f"{name}_ah.webp and {name}_nr.webp", *licence,
             "Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license",
-            "Transforms: 2K maps packed by tools/pack_surfaces.py. Colour times 0.45 + 0.55 ambient occlusion, "
+            f"Transforms: 2K maps, {size} pixels a side, packed by tools/pack_surfaces.py. Colour times 0.45 + 0.55 ambient occlusion, "
             "height stretched to full range into alpha, roughness into the alpha of the OpenGL normal, WebP."
             + (f" Broad colour patches, which showed as a grid where the tile repeats, evened out in "
                f"{' and '.join(evened)}." if evened else ""), ""]))

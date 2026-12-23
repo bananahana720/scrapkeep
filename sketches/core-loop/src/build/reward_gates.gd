@@ -57,7 +57,8 @@ var _detail := {}
 var _rows := {}
 var _above := {}
 var playing := Callable()
-# One thing for sale beside the gates, named as they are: {"id", "price", "top"}, `top` being the highest point it hangs from.
+# One thing for sale beside the gates, named as they are: {"id", "price", "top", "low"}, `top` being the highest point it
+# hangs from and `low` a place under its price.
 var beside := {}
 var _beside_name: Label
 var _beside_of := {}
@@ -904,7 +905,7 @@ func _place_names() -> void:
 			_shown[i] = false
 			continue
 		var fit: Dictionary = prompt.get_meta("fit")
-		entries.append(fit.merged({"index": i, "col": col, "dist": Vector2(from.x - point.x, from.z - point.z).length() if i == BESIDE else from.distance_to(_gates[i].global_position), "over": i == BESIDE,
+		entries.append(fit.merged({"index": i, "col": col, "dist": Vector2(from.x - point.x, from.z - point.z).length() if i == BESIDE else from.distance_to(_gates[i].global_position), "over": i == BESIDE, "low": cam.unproject_position(beside["low"]) if i == BESIDE else col,
 			"was_shown": _shown.get(i, false), "was_detail": _detail.get(i, false), "was_rows": _rows.get(i, 1), "was_above": _above.get(i, false)}))
 		live.append(prompt)
 	var band_end := ScreenRegions.rect("top", view.size).end.y
@@ -976,7 +977,12 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF))
 			# What hangs under a beam keeps its own sign in sight: its name stands on the beam.
 			var above := bool(e.get("over", false)) or y + height > bottom - (0.0 if not e.get("was_above", false) else NAME_HOLD)
 			if above:
-				y = clampf(column.y - NAME_DROP - height, space.position.y, bottom - height)
+				y = column.y - NAME_DROP - height
+				# Close up the beam leaves the picture. Then the name hangs under the price, never on it.
+				if e.get("over", false) and y < space.position.y + (0.0 if e.get("was_above", false) else NAME_HOLD):
+					above = false
+					y = (e["low"] as Vector2).y + NAME_DROP
+				y = clampf(y, space.position.y, bottom - height)
 			var rect := Rect2(Vector2(x, y), Vector2(width, height))
 			if placed.all(func(r): return _overlap(rect, r) <= reach):
 				result = {"shown": true, "rows": form["rows"], "detail": form["detail"], "above": above, "rect": rect}

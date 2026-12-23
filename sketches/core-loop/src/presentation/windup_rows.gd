@@ -112,7 +112,7 @@ const ROWS := {
 	"gap_net": {"color_role": "hazard", "shape": "star", "sound": "none", "attacks": {"E33": ["warn_seconds"]},
 		"idle": {"style": "sway", "amplitude": 0.05, "beats": 3.0}, "death": {"style": "scatter", "parts": 5, "seconds": 0.5,
 			"shell": {"kit": "Winch", "split": 0.11, "size": 1.03, "paint": Color("53989b")}}},
-	"rogue_crane": {"color_role": "hazard", "shape": "wave", "sound": "none", "attacks": {"E34": ["wind_lane"], "E35": ["wind_ring"]},
+	"rogue_crane": {"color_role": "hazard", "shape": "wave", "sound": "warn_winch", "heard_from_body": true, "attacks": {"E34": ["wind_lane"], "E35": ["wind_ring"]},
 		"idle": {"style": "tick", "amplitude": 0.02, "beats": 4.0}, "death": {"style": "spin_down", "parts": 8, "seconds": 0.7,
 			"shell": {"kit": "Winch", "split": 0.13, "size": 1.61, "paint": Color("b77731")}}},
 	"rogue_skip": {"color_role": "hazard", "shape": "arrow", "sound": "none", "attacks": {"E36": ["wind_lane"], "E37": ["wind_ring"]},
@@ -139,7 +139,8 @@ static func row(kind: String, enemy: Object, attack: String) -> Dictionary:
 		lead += float(value)
 	var shape: String = EventKinds.attack_glyph(attack) if spec.attacks.size() > 1 else spec.shape
 	return {"attack": attack, "phase": "none" if attack == EventKinds.NONE else "windup",
-		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": spec.sound}
+		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": spec.sound,
+		"heard_from_body": spec.get("heard_from_body", false)}
 
 
 static func timing_window(kind: String, enemy: Object, attack: String) -> Dictionary:

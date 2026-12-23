@@ -2,6 +2,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const DeathCause := preload("res://src/core/death_cause.gd")
+const DeathTips := preload("res://src/core/death_tips.gd")
+const Islands := preload("res://src/combat/warden_islands.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -12,6 +14,8 @@ const T := preload("res://tests/support/t.gd")
 #   (b) the game's path (a run store on, so a death goes straight to the summary): the rogue
 #       crane's leaf drop scraps the ball; combat files E35 on its hit, flow keeps the line and
 #       RUN OVER shows it under the pilot with Run again. A new run clears it.
+#   (c) the Islands' Warden's two blows: each names itself and gives its own tip, and a Warden
+#       without blows of its own still reads as before.
 
 const DIR := "user://death_cause_test/"
 const PATH := DIR + "run.json"
@@ -28,6 +32,8 @@ func _initialize() -> void:
 func _run() -> void:
 	_lines()
 	await _game_path()
+	await _warden_blow("pluck", "Scrapped by a whipping rope.", "The rope lies down across your way before it strikes. Jump it.", T.plant_active("--plant-rope-tip"))
+	await _warden_blow("ballast", "Scrapped by a ballast stone.", "The stone falls where your line is going. Turn, or brake when you are fast.", T.plant_active("--plant-stone-tip"))
 	DirAccess.remove_absolute(PATH)
 	quit(_t.verdict())
 
@@ -89,6 +95,30 @@ func _game_path() -> void:
 	_game.flow.new_run()
 	await _frames(3)
 	_t.eq("a new run clears it", _game.flow.death_cause, "")
+	_game.free()
+
+
+func _warden_blow(blow: String, line: String, tip: String, plant: bool) -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.run_store_path = PATH
+	root.add_child(_game)
+	_game.ctx.calm = true
+	_game.player.source = Intent.Scripted.new()
+	await _frames(2)
+	_game.flow.press_start()
+	_game.flow.choose_class(1)
+	await _frames(5)
+	var warden = _game.combat.spawn_enemy("warden", _game.player.ball_position() + Vector3(0.0, 0.0, 40.0))
+	await _frames(2)
+	_game.run.hp = 1.0
+	warden.landed_attack = "" if plant else Islands.ATTACK_IDS[blow]
+	_t.check("the %s lands" % blow, warden.deal_big_hit(Vector3.ZERO))
+	await _frames(2)
+	_t.eq("the run is over after the %s" % blow, _game.flow.state_name(), "summary")
+	_t.eq("the %s is named" % blow, _game.flow.death_cause, line)
+	_t.eq("the %s has its own tip" % blow, _game.flow.death_tip, tip)
+	_t.eq("another Warden keeps its tip", DeathTips.line("warden"), DeathTips.ROWS["warden"])
 	_game.free()
 
 

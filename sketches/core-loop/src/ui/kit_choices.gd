@@ -4,7 +4,7 @@ const Art := preload("res://src/ui/choice_pictures.gd")
 const WorldOneCards := preload("res://src/core/trees/world_one_cards.gd")
 
 
-# A picture, then the two strips visible together. A leading quantity has its own column.
+# A picture, then the two strips visible together. A leading quantity is larger and stands before its words.
 # From the third pick on, the ultimate supplies the second strip.
 const CARDS := {
 	# Sable and Patch share the two introductory arc-caster patterns in KitArt.

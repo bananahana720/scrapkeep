@@ -27,6 +27,14 @@ const STREWN := 60000
 const PUSHED := 170000
 const PUSHED_M := 92.0
 const BRUSH := 760
+# Up on the plateau sand and the bare foot of the walls round it meet in a hard line. This far out and this high, broken stone lies on it.
+const SEAM_M := 146.0
+const SEAM_UP_M := 20.0
+const SEAM_CELL_M := 0.5
+const SEAM_CELLS := 760
+const SEAM_FLAT := 0.5
+# How far sand has blown up onto the rock from there.
+const DRIFT_M := 5.0
 
 
 func _initialize() -> void:
@@ -57,29 +65,35 @@ func _initialize() -> void:
 			built[at] = mesher
 	, built.size(), THREADS, false, "camp cliffs")
 	WorkerThreadPool.wait_for_group_task_completion(job)
-	var meshes: Array[ArrayMesh] = []
-	var places := PackedVector3Array()
-	var triangles := 0
 	var drawn := {}
-	var blocks := {}
-	for at in built.size():
-		if built[at] != null:
-			triangles += built[at].faces.size() / 3
-			blocks.get_or_add(Vector2i(tiles[at].x, tiles[at].y) / ParkBake.JOINED, []).append(built[at])
-	for block: Vector2i in blocks:
-		var from := Vector3(block.x, 0.0, block.y) * ParkBake.JOINED * CliffMesher.TILE_M - Vector3(CliffShape.HALF, 0.0, CliffShape.HALF)
-		meshes.append(CliffMesher.mesh_of(blocks[block], from))
-		places.append(from)
 	for tile in tiles:
 		drawn[Vector2i(tile.x, tile.y)] = true
-	var pack := Resource.new()
-	pack.set_meta(&"tiles", meshes)
-	pack.set_meta(&"places", places)
 	var mask := ground.mask()
 	for k in mask.size():
 		var spot := Vector2i(k % CliffShape.SIDE, k / CliffShape.SIDE) * int(CliffShape.STEP) / int(CliffMesher.TILE_M)
 		if not drawn.has(spot):
 			mask[k] = 0
+	var seam := _seam(built.filter(func(tile) -> bool: return tile != null), mask)
+	var drift := _drift(seam)
+	var meshes: Array[ArrayMesh] = []
+	var places := PackedVector3Array()
+	var triangles := 0
+	var blocks := {}
+	for at in built.size():
+		if built[at] != null:
+			triangles += built[at].faces.size() / 3
+			# Camp's rock has no use for how bare a wall is. That place tells camp_rock.gdshader where sand has blown over it.
+			# The strips that close a tile's border come after the rock's own points and have no such place.
+			for p in built[at].bare.size():
+				built[at].bare[p] = _drift_at(drift, built[at].points[p])
+			blocks.get_or_add(Vector2i(tiles[at].x, tiles[at].y) / ParkBake.JOINED, []).append(built[at])
+	for block: Vector2i in blocks:
+		var from := Vector3(block.x, 0.0, block.y) * ParkBake.JOINED * CliffMesher.TILE_M - Vector3(CliffShape.HALF, 0.0, CliffShape.HALF)
+		meshes.append(CliffMesher.mesh_of(blocks[block], from))
+		places.append(from)
+	var pack := Resource.new()
+	pack.set_meta(&"tiles", meshes)
+	pack.set_meta(&"places", places)
 	# The stones ask for a park's graph to keep off its lines. Camp has none.
 	var none := ParkGraph.new()
 	none.off = PackedInt32Array([0])
@@ -88,6 +102,8 @@ func _initialize() -> void:
 		func(stone: PackedFloat32Array) -> bool: return Vector2(stone[0], stone[2]).length() < 230.0)
 	_strew(ground, stones)
 	_push_aside(stones)
+	stones = _resting(stones, seam)
+	_break_seam(stones, seam)
 	var brush := _sow()
 	DirAccess.remove_absolute(DIR + "/graph.bin")
 	var wrong := ResourceSaver.save(pack, DIR + "/cliffs.res", ResourceSaver.FLAG_COMPRESS)
@@ -167,6 +183,157 @@ static func _push_aside(stones: Array[PackedFloat32Array]) -> void:
 		var y := lerpf(lerpf(fine[at], fine[at + 1], x + SOLID_M - i), lerpf(fine[at + SOLID_SIDE], fine[at + SOLID_SIDE + 1], x + SOLID_M - i), z + SOLID_M - j)
 		var size := clampf(0.055 / pow(rng.randf_range(0.02, 1.0), 0.45), 0.055, 0.26)
 		stones.append(PackedFloat32Array([x, y - size * 0.2, z, size, rng.randi_range(4, 7), rng.randf()]))
+
+
+# Where the drawn ground gives way to the drawn rock, both lying flat enough to roll on: the middle of
+# each such half metre ("at"), and what is seen from above everywhere ("top", with how flat it lies).
+static func _seam(rocks: Array, mask: PackedByteArray) -> Dictionary:
+	var rock := _seen_from_above()
+	for tile in rocks:
+		_drop(rock, tile.points, tile.faces)
+	var soil := _seen_from_above()
+	var land: Node3D = (load("res://assets/models/camp/camp_ground.glb") as PackedScene).instantiate()
+	for view: MeshInstance3D in land.find_children("*", "MeshInstance3D", true, false):
+		for surface in view.mesh.get_surface_count():
+			var arrays: Array = view.mesh.surface_get_arrays(surface)
+			_drop(soil, _drawn_back(view.transform * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array), arrays[Mesh.ARRAY_NORMAL], mask), arrays[Mesh.ARRAY_INDEX])
+	land.free()
+	var out := PackedVector3Array()
+	for j in SEAM_CELLS - 1:
+		for i in SEAM_CELLS - 1:
+			var k := j * SEAM_CELLS + i
+			var spot := (Vector2(i, j) + Vector2.ONE) * SEAM_CELL_M - Vector2.ONE * SEAM_CELLS * SEAM_CELL_M * 0.5
+			if maxf(absf(spot.x), absf(spot.y)) < SEAM_M or soil.top[k] < SEAM_UP_M or rock.lie[k] < SEAM_FLAT or soil.lie[k] < SEAM_FLAT:
+				continue
+			var mine: bool = rock.top[k] > soil.top[k]
+			if mine != (rock.top[k + 1] > soil.top[k + 1]) or mine != (rock.top[k + SEAM_CELLS] > soil.top[k + SEAM_CELLS]):
+				out.append(Vector3(spot.x, maxf(rock.top[k], soil.top[k]), spot.y))
+	for k in soil.top.size():
+		if rock.top[k] > soil.top[k]:
+			soil.top[k] = rock.top[k]
+			soil.lie[k] = rock.lie[k]
+	return {"at": out, "top": soil.top, "lie": soil.lie}
+
+
+static func _seen_from_above() -> Dictionary:
+	var top := PackedFloat32Array()
+	top.resize(SEAM_CELLS * SEAM_CELLS)
+	top.fill(-1000.0)
+	var lie := PackedFloat32Array()
+	lie.resize(top.size())
+	return {"top": top, "lie": lie}
+
+
+# The ground as camp_ground.gdshader draws it: back behind the wall.
+static func _drawn_back(points: PackedVector3Array, normals: PackedVector3Array, mask: PackedByteArray) -> PackedVector3Array:
+	for p in points.size():
+		var on := _mask_at(mask, points[p].x, points[p].z)
+		points[p] -= normals[p] * lerpf(1.8, 2.7, smoothstep(0.8, 0.45, normals[p].y)) * smoothstep(225.0, 252.0, on)
+	return points
+
+
+# Writes the highest of these faces into the grid.
+static func _drop(grid: Dictionary, points: PackedVector3Array, faces: PackedInt32Array) -> void:
+	var half := SEAM_CELLS * SEAM_CELL_M * 0.5
+	var top: PackedFloat32Array = grid.top
+	var lie: PackedFloat32Array = grid.lie
+	for f in range(0, faces.size(), 3):
+		var a := points[faces[f]]
+		var b := points[faces[f + 1]]
+		var c := points[faces[f + 2]]
+		var least := a.min(b).min(c)
+		var most := a.max(b).max(c)
+		if most.x < -half or most.z < -half or least.x >= half or least.z >= half:
+			continue
+		var up := (c - a).cross(b - a).normalized()
+		if absf(up.y) < 0.02:
+			continue
+		for j in range(maxi(0, ceili((least.z + half) / SEAM_CELL_M - 0.5)), mini(SEAM_CELLS - 1, floori((most.z + half) / SEAM_CELL_M - 0.5)) + 1):
+			for i in range(maxi(0, ceili((least.x + half) / SEAM_CELL_M - 0.5)), mini(SEAM_CELLS - 1, floori((most.x + half) / SEAM_CELL_M - 0.5)) + 1):
+				# A little beside the middle, where no edge of the ground's net runs.
+				var x := (i + 0.513) * SEAM_CELL_M - half
+				var z := (j + 0.507) * SEAM_CELL_M - half
+				if not Geometry2D.point_is_inside_triangle(Vector2(x, z), Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+					continue
+				var y := a.y - ((x - a.x) * up.x + (z - a.z) * up.z) / up.y
+				var k := j * SEAM_CELLS + i
+				if y > top[k]:
+					top[k] = y
+					lie[k] = absf(up.y)
+	grid.top = top
+	grid.lie = lie
+
+
+# From 1 on the seam down to 0 where no more sand lies on the rock.
+static func _drift(seam: Dictionary) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(SEAM_CELLS * SEAM_CELLS)
+	var reach := ceili(DRIFT_M / SEAM_CELL_M)
+	for at: Vector3 in seam.at:
+		var middle := _cell(at.x, at.z)
+		for j in range(-reach, reach + 1):
+			for i in range(-reach, reach + 1):
+				var x := middle % SEAM_CELLS + i
+				var z := middle / SEAM_CELLS + j
+				if x >= 0 and z >= 0 and x < SEAM_CELLS and z < SEAM_CELLS:
+					var k := z * SEAM_CELLS + x
+					out[k] = maxf(out[k], 1.0 - Vector2(i, j).length() * SEAM_CELL_M / DRIFT_M)
+	return out
+
+
+static func _drift_at(drift: PackedFloat32Array, at: Vector3) -> float:
+	var half := SEAM_CELLS * SEAM_CELL_M * 0.5
+	return drift[_cell(at.x, at.z)] if maxf(absf(at.x), absf(at.z)) < half else 0.0
+
+
+static func _mask_at(mask: PackedByteArray, x: float, z: float) -> float:
+	var u := clampf((x + CliffShape.HALF) / CliffShape.STEP, 0.0, CliffShape.SIDE - 1.001)
+	var v := clampf((z + CliffShape.HALF) / CliffShape.STEP, 0.0, CliffShape.SIDE - 1.001)
+	var k := int(v) * CliffShape.SIDE + int(u)
+	u -= int(u)
+	v -= int(v)
+	return lerpf(lerpf(mask[k], mask[k + 1], u), lerpf(mask[k + CliffShape.SIDE], mask[k + CliffShape.SIDE + 1], u), v)
+
+
+# Without the stones that hang in the air: they were laid on the plain ground, and the drawn wall steps back from it in places.
+static func _resting(stones: Array[PackedFloat32Array], seam: Dictionary) -> Array[PackedFloat32Array]:
+	var reach := SEAM_CELLS * SEAM_CELL_M * 0.5
+	var out := stones.filter(func(stone: PackedFloat32Array) -> bool:
+		return maxf(absf(stone[0]), absf(stone[2])) >= reach or stone[1] - stone[3] * 0.3 < seam.top[_cell(stone[0], stone[2])] + 0.4)
+	print("camp_cliff_bake: %d stones hung in the air and are left out" % (stones.size() - out.size()))
+	return out
+
+
+# Heaps of broken stone on the line itself where it lies flat, and loose ones thinning out over the sand and the rock beside it.
+static func _break_seam(stones: Array[PackedFloat32Array], seam: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SALT + 11
+	var lumps := FastNoiseLite.new()
+	lumps.seed = SALT + 11
+	lumps.frequency = 0.07
+	var heaps := 0
+	var before := stones.size()
+	for at: Vector3 in seam.at:
+		var lump := smoothstep(-0.45, 0.45, lumps.get_noise_2d(at.x, at.z))
+		if seam.lie[_cell(at.x, at.z)] > 0.90 and rng.randf() < 0.30 + 0.25 * lump:
+			var wide := rng.randf_range(1.1, 1.8 + 1.4 * lump)
+			stones.append(PackedFloat32Array([at.x, at.y - wide * 0.05, at.z, wide, rng.randi_range(8, 10), rng.randf()]))
+			heaps += 1
+		for k in roundi(1.0 + 4.0 * lump):
+			var x := at.x + rng.randfn(0.0, 0.8)
+			var z := at.z + rng.randfn(0.0, 0.8)
+			var y: float = seam.top[_cell(x, z)]
+			# Not over an edge, where a stone would hang in the air.
+			if absf(y - at.y) > 1.6 or seam.lie[_cell(x, z)] < SEAM_FLAT:
+				continue
+			var size := clampf(0.17 / pow(rng.randf_range(0.004, 1.0), 0.5), 0.17, 0.5 + 1.1 * lump)
+			var kind := rng.randi_range(0, 3) if size > 0.8 else rng.randi_range(4, 7)
+			stones.append(PackedFloat32Array([x, y - size * 0.25, z, size, kind, rng.randf()]))
+	print("camp_cliff_bake: %d half metres of seam on the plateau, %d heaps and %d stones on it" % [seam.at.size(), heaps, stones.size() - before - heaps])
+
+
+static func _cell(x: float, z: float) -> int:
+	return clampi(floori(z / SEAM_CELL_M) + SEAM_CELLS / 2, 0, SEAM_CELLS - 1) * SEAM_CELLS + clampi(floori(x / SEAM_CELL_M) + SEAM_CELLS / 2, 0, SEAM_CELLS - 1)
 
 
 # Sagebrush, rabbitbrush and bunchgrass in loose patches, thickest at the bank and by the wash, none where the ball rolls.

@@ -17,6 +17,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 
 
@@ -232,6 +233,7 @@ func wire_optional() -> void:
 	SignalWire.listen(events, "carved", _on_carved)
 	SignalWire.listen(events, "bumped", _on_bumped)
 	SignalWire.listen(events, "enemy_walled", _on_walled)
+	SignalWire.listen(events, "enemy_fell", _on_fell)
 	SignalWire.listen(events, "posture_changed", _on_posture)
 	SignalWire.listen(events, "boss_defeated", _on_boss_defeated)
 
@@ -295,6 +297,17 @@ func _on_walled(_enemy: Node3D, at: Vector3, normal: Vector3, speed: float) -> v
 		vfx.play_fx("enemy_walled", at, Color.TRANSPARENT, "", normal)
 	if player != null and at.distance_to(player.shown_position()) <= float(row["near_m"]):
 		request_shake(float(row["shake"]) * share, 0.15, "enemy_walled")
+
+
+func _on_fell(at: Vector3, speed: float) -> void:
+	var row := EventKinds.juice("enemy_fell")
+	if speed < float(row["min_speed"]):
+		return
+	var share := collision_share(row, speed)
+	if audio != null:
+		audio.play_at("enemy_fell", at, _span(row["db"], share), _span(row["pitch"], share))
+	if vfx != null:
+		vfx.play_fx("enemy_fell", at, Color.TRANSPARENT, "", Vector3.UP)
 
 
 func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> void:
@@ -908,7 +921,9 @@ func _on_unsealed(_stage: int) -> void:
 	request_hit_stop(0.0, "beacon_unsealed")
 
 
-func _on_killed(_kind: String, at: Vector3, _value: int) -> void:
+func _on_killed(kind: String, at: Vector3, _value: int) -> void:
+	if Roster.is_warden_or_boss(kind):
+		return
 	var run = ctx.get("run") if ctx != null else null
 	var tags = run.get("kill_tags") if run != null else null
 	_kills.append(tags.get("contact", at) if tags is Dictionary else at)

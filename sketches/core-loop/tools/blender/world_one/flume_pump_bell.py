@@ -134,12 +134,14 @@ def _bell_color(gx, gy, gz, nx, ny, nz, is_inner, is_bore, deg):
         c = tuple(max(0.06, min(0.99, ch + n * 0.5)) for ch in c)
         return c
 
-    # Outer bell: darker worn blue-grey pressure iron with lifted cast rings
+    # Outer bell: cream enamel between dark cast rings, so the lid reads as bands from across the drum
     ring_lift = 0.0
     for ry in (0.72, 2.02, 3.74, 4.86):
         ring_lift = max(ring_lift, 1.0 - smoothstep(0.06, 0.22, abs(gy - ry)))
-    c = mix3(pc.C_PUMP_IRON, pc.C_PUMP_IRON_LT, 0.65 * ring_lift + 0.15 * max(0.0, ny))
-    c = tuple(max(0.05, min(0.95, ch + n)) for ch in c)
+    c = mix3(pc.C_ENAMEL, pc.C_ENAMEL_SHADE, 0.55 * n2 * (1.0 - smoothstep(0.6, 2.4, gy)))
+    c = tuple(max(0.05, min(0.98, ch + n)) for ch in c)
+    if ring_lift > 0.35:
+        c = mix3(pc.C_PUMP_IRON, pc.C_PUMP_IRON_LT, 0.65 * ring_lift)
 
     # Bottom lip rubbed to bright bare metal from repeated seating on the foot ring!
     if gy < 0.34:
@@ -160,7 +162,7 @@ def _bell_color(gx, gy, gz, nx, ny, nz, is_inner, is_bore, deg):
     # Heavy oil & vertical rack-rail rub smears running down from the crown collar
     d_card = min(wrap_deg_dist(deg, a) for a in (0.0, 90.0, 180.0, 270.0))
     if d_card < 10.0 and gy > 3.25:
-        c = mix3(c, pc.C_OIL, 0.52 * (1.0 - d_card / 10.0) * smoothstep(3.25, 4.85, gy))
+        c = mix3(c, pc.C_OIL, 0.40 * (1.0 - d_card / 10.0) * smoothstep(3.25, 4.85, gy))
 
     # Deep dark inside the carved V-groove crack!
     if 0.55 < gy < 3.45:

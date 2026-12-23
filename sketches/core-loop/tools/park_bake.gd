@@ -1,7 +1,8 @@
 extends SceneTree
 
 # The park bake (design-v3/PARK.md section 3, K-UNITS KB3): reads a park file, applies each
-# row's stamp in order (src/world/park/park_stamps.gd), and writes assets/park/<map_id>/:
+# row's stamp in order (src/world/park/park_stamps.gd) onto the park's own land, if it has any
+# (src/world/park/park_land.gd), and writes assets/park/<map_id>/:
 #
 #   ground.bin   801 by 801 heights at 2 m over -800..800, float32, row-major (z, then x), zstd;
 #                slits the stamps leave between them are filled (close_slits)
@@ -23,9 +24,15 @@ extends SceneTree
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
+const ParkLand := preload("res://src/world/park/park_land.gd")
+const ParkRock := preload("res://src/world/park/park_rock.gd")
 
 const BAKE_SCHEMA := "scrapkeep-park-bake/1"
-const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_spill.gd"]
+const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_spill.gd", "res://src/world/park/park_land.gd", "res://src/world/park/park_rock.gd"]
+# A stamp with a file of its own counts only for the parks that use it, so work on it leaves the other parks fresh.
+const STAMP_FILES := {
+	"lay": "res://src/world/park/park_lay.gd",
+}
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 
@@ -57,6 +64,8 @@ const APRON_RIMS := {
 		"buttes": 12, "butte_r_m": [24.0, 50.0], "butte_h_m": [20.0, 68.0]},
 	"park_sinkhole": {"seed": 3107, "lip_m": [24.0, 80.0], "fall_m": [75.0, 130.0], "warp_m": 34.0, "dune_m": 2.5,
 		"buttes": 10, "butte_r_m": [22.0, 46.0], "butte_h_m": [18.0, 58.0]},
+	"park_track": {"seed": 5281, "lip_m": [10.0, 50.0], "fall_m": [90.0, 160.0], "warp_m": 30.0, "dune_m": 2.5,
+		"buttes": 0, "butte_r_m": [24.0, 48.0], "butte_h_m": [20.0, 60.0]},
 }
 
 
@@ -88,8 +97,12 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 	var park: Dictionary = read["data"]
 	var rows: Array = park["park_rows"]
 
+	var land := ParkLand.new(park)
 	var ground := PackedFloat32Array()
-	ground.resize(SIDE * SIDE)
+	if land.empty():
+		ground.resize(SIDE * SIDE)
+	else:
+		ground = land.lay(-HALF, STEP, SIDE)
 	var apron := PackedFloat32Array()
 	apron.resize(APRON_SIDE * APRON_SIDE)
 	for row in rows:
@@ -100,6 +113,7 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 		_stamp_ground(ground, f, box)
 		_stamp_apron(apron, f, box)
 	ParkSpill.lay(ground, ParkSpill.rows_of(park))
+	ParkRock.lay(ground, park)
 	close_slits(ground)
 	if APRON_RIMS.has(String(park["map"])):
 		_rim_apron(apron, ground, APRON_RIMS[String(park["map"])])
@@ -175,7 +189,7 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 		"schema": BAKE_SCHEMA,
 		"map": String(park["map"]),
 		"park_sha256": FileAccess.get_sha256(park_path),
-		"tool_sha256": tool_sha256(),
+		"tool_sha256": tool_sha256(park_path),
 		"grid": {"step_m": STEP, "half_m": HALF, "side": SIDE, "cells": CELLS,
 			"apron_step_m": 1.0, "apron_half_m": APRON_HALF, "region_size": 1024,
 			"regions": [[-1, -1], [0, -1], [-1, 0], [0, 0]]},
@@ -202,7 +216,7 @@ static func freshness(park_path: String, bake_dir: String) -> Array:
 	var park_sha := FileAccess.get_sha256(park_path)
 	if info.get("park_sha256") != park_sha:
 		stale.append("park_sha256: bake has %s, %s is %s; rebake" % [info.get("park_sha256"), park_path, park_sha])
-	var tool_sha := tool_sha256()
+	var tool_sha := tool_sha256(park_path)
 	if info.get("tool_sha256") != tool_sha:
 		stale.append("tool_sha256: bake has %s, the tool is %s; rebake" % [info.get("tool_sha256"), tool_sha])
 	var files: Dictionary = info.get("files", {})
@@ -213,12 +227,17 @@ static func freshness(park_path: String, bake_dir: String) -> Array:
 	return stale
 
 
-# sha256 over the bake tool and the stamps it calls, so a stamp change makes every bake stale.
-static func tool_sha256() -> String:
+# sha256 over the bake tool and the stamps it calls for this park. scripts/park-bakes.mjs works out the same sum.
+static func tool_sha256(park_path: String) -> String:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	for path in TOOL_FILES:
 		ctx.update(FileAccess.get_file_as_bytes(path))
+	var park = JSON.parse_string(FileAccess.get_file_as_string(park_path))
+	var rows: Array = park.get("park_rows", []) if park is Dictionary else []
+	for stamp in STAMP_FILES:
+		if rows.any(func(row): return row.get("stamp") == stamp):
+			ctx.update(FileAccess.get_file_as_bytes(STAMP_FILES[stamp]))
 	return ctx.finish().hex_encode()
 
 
@@ -230,7 +249,7 @@ static func _stamp_ground(ground: PackedFloat32Array, f: Dictionary, box: Array)
 	for j in range(j0, j1 + 1):
 		var z := -HALF + STEP * j
 		for i in range(i0, i1 + 1):
-			ground[j * SIDE + i] += Stamps.offset(f, -HALF + STEP * i, z)
+			ground[j * SIDE + i] = Stamps.height(f, -HALF + STEP * i, z, ground[j * SIDE + i])
 
 
 # How far each point lies below the level a cross of five points (4 m both ways) comes to rest at when it is lowered
@@ -295,7 +314,7 @@ static func _stamp_apron(apron: PackedFloat32Array, f: Dictionary, box: Array) -
 		for i in range(i0, i1 + 1):
 			if in_band and i >= inner_lo and i <= inner_hi:
 				continue
-			apron[j * APRON_SIDE + i] += Stamps.offset(f, float(i - APRON_HALF), z)
+			apron[j * APRON_SIDE + i] = Stamps.height(f, float(i - APRON_HALF), z, apron[j * APRON_SIDE + i])
 
 
 # The ground at a cell's centre on the two triangles terrain.gd's collider and _grid_height use.

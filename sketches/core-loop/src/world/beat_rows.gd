@@ -36,6 +36,10 @@ const ROWS := {
 		{"id": "opening", "after_s": 2.2, "always": true},
 		{"id": "yard_thrower", "at": Vector2(0, -77)},
 	],
+	"park_kilns": [
+		{"id": "opening", "after_s": 2.2, "always": true},
+		{"id": "soft_room", "at": Vector2(-229, -32), "until_seen": true},
+	],
 }
 
 
