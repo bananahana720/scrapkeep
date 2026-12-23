@@ -1989,6 +1989,7 @@ async function main() {
         );
         kept.log = path.relative(root, file);
         log(`  log of this red run of ${run.test}: ${kept.log}`);
+        if (run.checks?.length > 0) log(`  failing checks: ${run.checks.slice(0, 20).join("; ")}`);
       } catch (error) {
         log(
           `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
