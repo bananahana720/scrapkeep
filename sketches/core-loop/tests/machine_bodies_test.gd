@@ -436,7 +436,7 @@ func _same_fight(kind: String) -> void:
 			ally = await _spawn("chaser", CLOSE[kind] + 4.0)
 			ally.hp = ally.max_hp * 0.25
 			ally.set_physics_process(false)
-		elif kind == "burrower":
+		elif kind in ["burrower", "prop_crew"]:
 			_game.player.body().freeze = false
 			await _frames(6)
 		var shape: CollisionShape3D = enemy.find_children("*", "CollisionShape3D", true, false)[0]
