@@ -11,7 +11,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
 const Radio := preload("res://src/core/radio.gd")
 const T := preload("res://tests/support/t.gd")
-const Practice := preload("res://tests/support/camp_practice.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
 
 const CAMP_FRAMES := 3000
 

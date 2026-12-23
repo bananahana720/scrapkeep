@@ -1,10 +1,11 @@
 extends RefCounted
 
-# The practice yard and its ring are off Camp's map and their code is kept. This stands them on a floor of
-# their own high over a real camp hub, so their rules are still held to.
+# The practice yard, its ring and the time trial are off Camp's map and their code is kept. This stands them on
+# a floor of their own high over a real camp hub, so their rules are still held to.
 
 const Sandbox := preload("res://src/world/camp_sandbox.gd")
 const Ring := preload("res://src/world/camp_ring.gd")
+const Trial := preload("res://src/world/camp_trial.gd")
 const AT := Vector3(0.0, 140.0, 0.0)
 const FLOOR_M := 160.0
 
@@ -25,3 +26,11 @@ static func stand(hub) -> Node:
 	Sandbox.attach(hub)
 	Ring.attach(hub)
 	return hub.root.get_node("CampSandbox")
+
+
+# On the floor that stand() laid.
+static func stand_trial(hub) -> Node:
+	for stem: String in [Trial.TRACK, Trial.ARCH]:
+		hub.place_piece(stem, Transform3D(Basis.IDENTITY, AT + Vector3(0.0, 0.0, 60.0)))
+	Trial.attach(hub)
+	return hub.root.get_node("CampTrial")

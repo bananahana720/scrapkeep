@@ -22,6 +22,7 @@ const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const Mind := preload("res://src/boss/mind_attacks.gd")
 const Trade := preload("res://src/world/trade_pockets.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
 const PACKS := "res://assets/music_ace/"
 const CREDIT := "Made with ACE Music (acemusic.ai)"
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
@@ -653,14 +654,22 @@ func _camp() -> void:
 	bus.activity_done.connect(func(id, _at): facts.append(id))
 	game.ctx.profile.earn(preload("res://src/core/secrets.gd").UNLOCK, 1.0)
 	bus.flow_changed.emit("title")
-	game.screens.toggle_camp()
 	var hub = game.camp_hub
-	while not hub.walking:
+	hub.ensure_built()
+	# The time trial and the ring are off Camp's map. Their music is kept, so they stand here for it.
+	Practice.stand(hub)
+	var trial = Practice.stand_trial(hub)
+	game.screens.toggle_camp()
+	for tick in 600:
+		if hub.walking:
+			break
 		await physics_frame
+	chill["walk_began_in_600_ticks"] = hub.walking
+	if not hub.walking:
+		return
 	await _put(hub.spawn_position())
 	chill["yard"] = hub.walking and _pack() == "camp"
 	camp_packs.append(_pack())
-	var trial = hub.root.get_node("CampTrial")
 	var track = hub.piece(trial.TRACK)
 	var line: Vector3 = hub.socket(trial.TRACK, "start").origin
 	var behind: Vector3 = track.global_basis.z
