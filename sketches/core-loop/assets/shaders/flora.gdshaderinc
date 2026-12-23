@@ -12,12 +12,14 @@ uniform float flutter = 0.006;
 uniform float bend = 0.0;		// metres a tip gives way to the ball
 
 varying flat vec2 fade;
+varying flat float gone;	// its wall is not drawn. The shadow stays, for the ground it falls on may be in sight
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float far = distance(origin.xz, MAIN_CAM_INV_VIEW_MATRIX[3].xz);
+	gone = float(wall_carries(origin));
 	fade = vec2(smoothstep(near_fade.x, near_fade.y, far), smoothstep(far_fade.x, far_fade.y, far));
-	if (fade.x <= 0.0 || fade.y >= 1.0 || wall_carries(origin)) {
+	if (fade.x <= 0.0 || fade.y >= 1.0) {
 		VERTEX = vec3(0.0);
 	} else {
 		vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -48,5 +50,5 @@ bool plant_hidden(vec3 eye, mat4 view, vec2 pixel, bool shadow) {
 	if (dither >= fade.x || dither < fade.y) {
 		return true;
 	}
-	return !shadow && chase_cut(eye, view, pixel);
+	return !shadow && (gone > 0.5 || chase_cut(eye, view, pixel));
 }

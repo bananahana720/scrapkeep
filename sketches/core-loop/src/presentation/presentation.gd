@@ -354,7 +354,7 @@ func _bank_ahead() -> Vector3:
 		RenderingServer.global_shader_parameter_set(&"cliff_heights", _cliff_ground)
 	var eye: Vector3 = ctx.camera.cam.global_position
 	var ground: float = ctx.terrain.floor_height(eye.x, eye.z)
-	return Vector3(eye.y, eye.y - 1.0 if ctx.camera.stands_in_wall(eye.y - ground) else maxf(eye.y, ground + ctx.camera.CAM_FLOOR_CLEARANCE), stone)
+	return Vector3(eye.y, eye.y - 1.0 if ctx.camera.stands_in_wall() else maxf(eye.y, ground + ctx.camera.CAM_FLOOR_CLEARANCE), stone)
 
 
 func _exit_tree() -> void:

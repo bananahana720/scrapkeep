@@ -7,6 +7,8 @@ extends SceneTree
 # PLANT --plant-stones-stay -> [no stone hangs in the air without the wall that carries it]
 # PLANT --plant-all-go -> [what stands on the ground before the wall stays]
 # PLANT --plant-bare-paint -> [every stone and plant asks for the wall that carries it]
+# PLANT --plant-one-limit -> [a lens about as deep as a wall begins does not make it a wall and a bank by turns]
+# PLANT --plant-shadow-goes -> [a plant or stone that goes keeps its shadow]
 const T := preload("res://tests/support/t.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -26,6 +28,8 @@ const RUNS := {"park_dam": [
 const ABROAD := 0.02
 const BLINK_S := 0.1
 const NEAR_M := 45.0
+# Between the two depths where a bank becomes a wall and a wall a bank.
+const DEEP_M := 3.5
 # A stone on a slope that the lens sees along its ground for a picture or two.
 const EDGE_ON := 0.03
 # What is no higher than this over level ground beside it stands on it.
@@ -58,6 +62,9 @@ class Wall extends "res://tools/support/camera_walk.gd":
 	var stands := 0
 	var lost := 0
 	var where := ""
+	# How deep the lens stood, and whether that was a wall.
+	var deep := PackedFloat64Array()
+	var walls: Array[bool] = []
 	var _cut := 0.0
 	var _abroad := 0.0
 	var _dark := 0.0
@@ -93,6 +100,30 @@ class Wall extends "res://tools/support/camera_walk.gd":
 			shown = rig.cam.global_position - _ball.at
 			if tick * step > WARM_S:
 				_measure(step, "ball %s, %d Hz" % [_ball.at.snappedf(0.1), hz])
+
+	# Two seconds along a bank, up and down it by a quarter of a metre twice a second.
+	func weave(at: Vector3, look: Vector3, hz: int) -> void:
+		_ball.at = at
+		_ball.state.velocity = Vector3.BACK * 8.0
+		_ball.state.grounded = true
+		rig.snap(look, 0.0)
+		var step := 1.0 / hz
+		var physics := 1.0
+		var shown := Vector3.INF
+		for tick in int(2.5 * hz):
+			var now := tick * step
+			var spot := at + Vector3.BACK * 8.0 * (now - 1.25) + look * 0.25 * sin(TAU * 2.0 * now)
+			_ball.at = _on_ground(spot, _ball.at.y)
+			physics += step * PHYSICS_HZ
+			if physics >= 1.0:
+				physics = fmod(physics, 1.0)
+				_tick_arm()
+			rig._process(step)
+			rig.frame_pod(_told, _on_cut, shown)
+			shown = rig.cam.global_position - _ball.at
+			if now > 0.5:
+				deep.append(float(floor_at.call(rig.cam.global_position.x, rig.cam.global_position.z)) - rig.cam.global_position.y)
+				walls.append(rig.stands_in_wall())
 
 	func _on_cut(eye: Vector3, at: Vector3, depth: float) -> void:
 		super(eye, at, depth)
@@ -165,7 +196,7 @@ class Wall extends "res://tools/support/camera_walk.gd":
 			over = maxf(over, _over_heights(eye + way * (within.WITHIN_M / within.WITHIN_STEPS * k)))
 			if over >= 0.0:
 				return 0.0
-		if rig.stands_in_wall(eye.y - float(floor_at.call(eye.x, eye.z))):
+		if rig.stands_in_wall():
 			top = _ball.at
 		var clear := INF
 		var far: float = within.TOP_FIRST_M
@@ -213,7 +244,42 @@ func _run() -> void:
 	var deaf := ASKS.filter(func(path: String) -> bool:
 		return T.plant_active("--plant-bare-paint") or not FileAccess.get_file_as_string(path).contains("wall_carries("))
 	t.check("every stone and plant asks for the wall that carries it", deaf.is_empty(), ", ".join(PackedStringArray(deaf)))
+	var cast := ASKS.filter(func(path: String) -> bool:
+		var code := FileAccess.get_file_as_string(path)
+		var asked := code.substr(code.find("wall_carries(")).get_slice("\n", 0)
+		return T.plant_active("--plant-shadow-goes") or asked.contains("VERTEX") or asked.contains("if") or not (code.contains("!shadow && (gone > 0.5") or code.contains("!IN_SHADOW_PASS && (v_gone > 0.5")))
+	t.check("a plant or stone that goes keeps its shadow", cast.is_empty(), ", ".join(PackedStringArray(cast)))
+	await _hovers()
 	quit(t.verdict())
+
+
+# A wall is looked past from the ball and a bank from its top, so a lens between the two would see stone come and go.
+func _hovers() -> void:
+	var most := 0
+	var where := ""
+	var crossed := 0
+	for steep: float in [58.0, 60.0, 62.0]:
+		var rock := Wall.valley(world, 30.0, steep, 2.0)
+		await physics_frame
+		await physics_frame
+		for up in range(2):
+			for hz: int in [60, 120]:
+				var walk := Wall.new(world, rock.ground)
+				walk.weave(Wall.beside(rock.ground, 30.0, up), Vector3.LEFT, hz)
+				var over := walk.deep.duplicate()
+				var changes := 0
+				var through := 0
+				for i in range(1, over.size()):
+					changes += int((over[i] >= DEEP_M) != (over[i - 1] >= DEEP_M) if T.plant_active("--plant-one-limit") else walk.walls[i] != walk.walls[i - 1])
+					through += int((over[i] >= DEEP_M) != (over[i - 1] >= DEEP_M))
+				crossed = maxi(crossed, through)
+				if changes > most:
+					most = changes
+					where = "%d degrees, %d m up, %d Hz, %.1f to %.1f m deep" % [steep, up, hz, Array(over).min(), Array(over).max()]
+				walk.rig.free()
+		rock.body.free()
+	t.check("some lens here goes through that depth again and again", crossed > 4, "%d times in 2 s" % crossed)
+	t.check("a lens about as deep as a wall begins does not make it a wall and a bank by turns", most <= 4, "%d times in 2 s, %s" % [most, where])
 
 
 func _park(row: Dictionary) -> void:
