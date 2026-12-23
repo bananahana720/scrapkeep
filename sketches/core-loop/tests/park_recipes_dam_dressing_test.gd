@@ -485,11 +485,15 @@ func _check_outlet_wall(row: Dictionary, ground: Callable) -> void:
 	root.add_child(holder)
 	var node := ParkRecipes.place_row(row, holder, ground, func(_kind: String, _at: Vector3) -> void: pass)
 	var drawn_view := node.find_child(OUTLET_WALL, true, false) as MeshInstance3D
-	var col_view := node.find_child(OUTLET_WALL_COL, true, false) as MeshInstance3D
+	var glb := _scene(DIR + "dam_outlet_bucket.glb")
+	var col_view := glb.find_child(OUTLET_WALL_COL, true, false) as MeshInstance3D if glb != null else null
+	var placed_faces := _faces(node)
 	if _t.check("(h) outlet_bucket ships %s and %s" % [OUTLET_WALL, OUTLET_WALL_COL],
-			drawn_view != null and drawn_view.mesh != null and col_view != null and col_view.mesh != null):
+			drawn_view != null and drawn_view.mesh != null and col_view != null and col_view.mesh != null and placed_faces.size() > 0):
 		var drawn := _mesh_world_verts(node, drawn_view)
-		var solid := _mesh_world_verts(node, col_view)
+		var solid: Array[Vector3] = []
+		for p in placed_faces:
+			solid.append(p)
 		var local_z: Array[float] = []
 		var max_z := -INF
 		var min_y := INF
@@ -522,4 +526,6 @@ func _check_outlet_wall(row: Dictionary, ground: Callable) -> void:
 				bumpy_drawn[k] += Vector3(0.0, 0.2, 0.0)
 				break
 		_t.check("planted: %s with one top vertex raised 0.2 m fails the straight-top check" % OUTLET_WALL, _wall_top_spread(bumpy_drawn, local_z, max_z, max_y) >= WALL_TOP_SPREAD_M)
+	if glb != null:
+		glb.free()
 	holder.free()
