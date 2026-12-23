@@ -68,6 +68,13 @@ func clear() -> void:
 	active_pressed = false
 
 
+# True while the player does anything that moves the ball. Shooting does not.
+func moves() -> bool:
+	return move.length_squared() > 0.01 or jump_pressed or jump_held or boost_pressed or brake_held or winch_held \
+		or line_pressed or line_held or movement_pressed or movement_held or shift_pressed or shift_held \
+		or harpoon_pressed or harpoon_held
+
+
 class Source:
 	extends RefCounted
 

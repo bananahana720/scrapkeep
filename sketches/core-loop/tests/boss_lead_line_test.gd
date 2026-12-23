@@ -792,6 +792,9 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 func _settle(boss) -> void:
 	_game.run.advance(2.0)
 	boss.clock += 2.0
+	# A lane still open from the last trial, or a bank already lit, would answer for this one.
+	for h in boss.active_hazards():
+		h.finish()
 	# The bank stays cold through a trial. A charge waits for one that is about to burn.
 	boss.phase_clock = 0.0
 	boss.works.hits = 0

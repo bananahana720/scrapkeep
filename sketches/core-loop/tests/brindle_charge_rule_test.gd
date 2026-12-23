@@ -1,8 +1,12 @@
 extends SceneTree
 # A charge ends one of two ways. He gets the ball, brakes and has won nothing back, or the ball got
-# out of the way and he pays for it at the wall. He waits a moment until he is seen, and his lane
+# out of the way and he pays for it at the wall. Only the player's own doing earns that. He waits a moment until he is seen, and his lane
 # never shares the red with a bank that is about to burn.
 # PLANT --plant-dodge-for-nothing -> [90 Hz a dodged charge ends in the wall and counts]
+# PLANT --plant-strict-dodge -> [90 Hz a slow ball that rolls out of the lane gets the crash too]
+# PLANT --plant-free-crash -> [90 Hz a ball knocked out of the lane while the player does nothing costs him nothing]
+# PLANT --plant-safe-lip -> [90 Hz his bow at the wall gets a ball on top of the bank]
+# PLANT --plant-self-made-hit -> [90 Hz he loses nothing in any phase to a player who does nothing]
 # PLANT --plant-paid-hit -> [90 Hz a charge that got the ball counts nothing]
 # PLANT --plant-aim-behind -> [90 Hz whoever only circles is hit by at least half of the charges]
 # PLANT --plant-long-wait -> [90 Hz he waits to be seen, and not for long]
@@ -47,6 +51,9 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_dodges(hz)
 		_circles(hz)
+		_earned(hz)
+		_lip(hz)
+		_still(hz)
 		_waits(hz)
 	_game.free()
 	quit(_t.verdict())
@@ -80,19 +87,23 @@ func _lane():
 
 # Rolls the ball round at one radius and speed. Returns one row per charge: was it hit, did it end
 # at the wall, did it count. `dodge` turns the ball back the moment the lane stands still.
-func _ride(hz: int, seconds: float, radius: float, dodge: bool, from := 0.7) -> Array:
+# `steers` says whether the player does it. Without it his own blow has knocked the ball out of the lane.
+func _ride(hz: int, seconds: float, radius: float, dodge: bool, from := 0.7, steers := true, speed := 14.0) -> Array:
 	var rows := []
 	var dt := 1.0 / hz
 	var angle := from
 	var way := 1.0
 	var row := {}
 	var turned := false
+	_game.player.intent.move = Vector2.RIGHT if steers else Vector2.ZERO
+	# The first blow he lands makes the ball his doing, and nothing the player does takes that back.
+	var knocked := steers
 	for i in roundi(seconds * hz):
 		if _boss.phase != 3 or _boss.state != _boss.FIGHT:
 			break
-		angle += way * 14.0 / radius * dt
+		angle += way * speed / radius * dt
 		Harness.put_ball(_game, _boss.arena.point_at(angle, radius, Tuning.RADIUS))
-		_game.player.state.velocity = _boss.arena.tangent(angle) * 14.0 * way
+		_game.player.state.velocity = _boss.arena.tangent(angle) * speed * way
 		PackPressure.observe_tick(_game.player.state.velocity, dt)
 		_game.run.advance(dt)
 		_game.run.heal(1000.0)
@@ -107,7 +118,9 @@ func _ride(hz: int, seconds: float, radius: float, dodge: bool, from := 0.7) -> 
 		_boss.advance(dt)
 		if not row.is_empty() and not _boss.charge_coming():
 			var out: float = (_boss.ship.global_position - _boss.arena.global_position).slide(Vector3.UP).length()
-			rows.append({"struck": _struck > row.struck, "counted": _boss.phase != 3 or _boss.works.hits > row.hits, "wall": out >= Rules.CHARGE_STOP_R - 0.5})
+			if knocked:
+				rows.append({"struck": _struck > row.struck, "counted": _boss.phase != 3 or _boss.works.hits > row.hits, "wall": out >= Rules.CHARGE_STOP_R - 0.5})
+			knocked = knocked or _struck > row.struck
 			row = {}
 	return rows
 
@@ -128,6 +141,55 @@ func _dodges(hz: int) -> void:
 		and missed.all(func(r): return r.wall or not r.counted), "%d dodged, %d at the wall, %d counted, %d pulled up short" % [missed.size(), wall, paid, short])
 
 
+# The same way out of the lane, once at a crawl and once without the player's doing.
+func _earned(hz: int) -> void:
+	var slow := []
+	var knocked := []
+	for from in [0.7, 3.9]:
+		_enter()
+		slow.append_array(_ride(hz, 60.0, 36.0, true, from, true, 7.0).filter(func(r): return not r.struck))
+		for radius in [24.0, 47.0]:
+			_enter()
+			knocked.append_array(_ride(hz, 60.0, radius, true, from, _planted(hz, "--plant-free-crash")).filter(func(r): return not r.struck))
+	var paid := slow.filter(func(r): return r.wall and r.counted).size()
+	if _planted(hz, "--plant-strict-dodge"):
+		paid = 0
+	_t.check("%d Hz a slow ball that rolls out of the lane gets the crash too" % hz, paid >= 4 and paid * 2 >= slow.size(), "%d of %d" % [paid, slow.size()])
+	var free := knocked.filter(func(r): return r.counted).size()
+	_t.check("%d Hz a ball knocked out of the lane while the player does nothing costs him nothing" % hz, knocked.size() >= 8 and free == 0,
+		"%d of %d charges past it counted" % [free, knocked.size()])
+
+
+# On top of the bank, out of the way of his bow, a ball would be safe for good. The player leans on the rim.
+func _lip(hz: int) -> void:
+	_enter()
+	var rows := _ride(hz, 40.0, 59.6, false, 1.1, true, 0.0)
+	var hit := rows.filter(func(r): return r.struck).size() if not _planted(hz, "--plant-safe-lip") else 0
+	_t.check("%d Hz his bow at the wall gets a ball on top of the bank" % hz, rows.size() >= 3 and hit * 2 > rows.size()
+		and rows.all(func(r): return not (r.struck and r.counted)), "%d of %d charges, %d counted" % [hit, rows.size(), rows.filter(func(r): return r.counted).size()])
+
+
+# Seventy-five seconds (at the other rates thirty) with a ball nobody plays, at rest on the floor, on the bank and at its top.
+func _still(hz: int) -> void:
+	var lost := []
+	for phase in [1, 2, 3]:
+		for radius in [26.0, 50.0, 58.0]:
+			_enter()
+			_boss.jump_to_phase(phase)
+			_game.player.intent.move = Vector2.ZERO
+			for i in (75 if hz == Engine.physics_ticks_per_second else 30) * hz:
+				Harness.put_ball(_game, _boss.arena.point_at(1.1, radius, Tuning.RADIUS))
+				_game.run.advance(1.0 / hz)
+				_game.run.heal(1000.0)
+				_look(true)
+				_boss.advance(1.0 / hz)
+			if _planted(hz, "--plant-self-made-hit") and phase == 3:
+				_boss.works.score(3, _boss.works.mouth())
+			if _boss.phase != phase or _boss.works.hits > 0 or _boss.chunks_left() != 5 - phase:
+				lost.append("phase %d at %.0f m: %d pieces, %d hits" % [phase, radius, _boss.chunks_left(), _boss.works.hits])
+	_t.eq("%d Hz he loses nothing in any phase to a player who does nothing" % hz, lost, [])
+
+
 func _circles(hz: int) -> void:
 	var rows := []
 	for radius in [18.0, 32.0, 47.0]:
@@ -145,6 +207,7 @@ func _circles(hz: int) -> void:
 
 # The ball rests mid-bowl with a clear lane. He is in the picture, or behind the player's back.
 func _waits(hz: int) -> void:
+	_game.player.intent.move = Vector2.RIGHT
 	var dt := 1.0 / hz
 	var longest := {true: 0.0, false: 0.0}
 	var shortest := {true: INF, false: INF}
