@@ -464,6 +464,8 @@ func _commit_blow(bite: bool) -> void:
 	else:
 		mark.commit_annulus("waking_bite" if bite else "waking_fall", Hazard.Threat.Type.INSTANT, at,
 			Vector2(0.0, WakingFloors.CLIMB_REACH if phase == 4 else WakingFloors.BITE_REACH), BLOW_HEIGHT, floors.warn, BLOW_SECONDS)
+	# A slab comes down from above. Jaws and teeth come along the floor and end where it climbs.
+	mark.tall = not bite
 	ctx.root.add_child(mark)
 	_blow = mark
 	_blow_spent = false
@@ -498,7 +500,6 @@ func _step_strips(delta: float) -> void:
 	var mark := Hazard.new()
 	mark.warn_floor = 0.0
 	mark.fine_lines = true
-	mark.hatched = true
 	mark.commit_sector("waking_broom", Hazard.Threat.Type.WAVE, _deck(), Vector2(WakingFloors.BROOM_IN, WakingFloors.BROOM_OUT),
 		PI * 0.5 - strip["from"], PI * 0.5 - strip["to"], 0.0, strip["warn"], strip["live"])
 	# Heard from the strip itself, so whoever looks elsewhere knows the side it comes from.

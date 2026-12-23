@@ -74,6 +74,10 @@ static func status(path: String) -> ResourceLoader.ThreadLoadStatus:
 	return _asks[path].status if _asks.has(path) else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
 
 
+static func running() -> Array[String]:
+	return _running.duplicate()
+
+
 # The caller needs it now: a file still waiting loads on this thread, ahead of the queue.
 static func take(path: String) -> Resource:
 	var ask: Ask = _asks.get(path)

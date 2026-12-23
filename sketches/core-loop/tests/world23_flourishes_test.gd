@@ -51,7 +51,7 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	var player = _game.presentation.flourish
-	_crew_badges(player)
+	_freed_rows(player)
 	await _layout_sweep(player)
 	await _waking_live(player)
 	await _mind_live(player)
@@ -132,19 +132,13 @@ func _row_contracts() -> void:
 		_t.eq("16 %s is the stamp alone" % id, Rows.pieces(id, false).map(func(p): return String(p.kind)), ["stamp"])
 
 
-func _crew_badges(player) -> void:
+func _freed_rows(player) -> void:
 	for pilot in ["rivet", "kest", "tally"]:
-		player.play(pilot + "_freed", SEED, {}, "full")
-		player.advance(2.0)
-		_t.eq("%s full is the comic strip alone" % pilot, player.live_kinds(), ["panels"])
-		player.stop_all()
-		player.play(pilot + "_freed", SEED, {}, "short")
-		player.advance(0.3)
-		var badges: Array = player.live_nodes().filter(func(node): return node.get_meta("flourish_kind", "") == "stamp")
-		_t.check("%s short earns a named rescue badge" % pilot, badges.size() == 1
-			and badges[0].get_child_count() == 2
-			and badges[0].get_child(0).text == pilot.to_upper() and badges[0].get_child(1).text == "BACK ON SHIFT")
-		player.stop_all()
+		for form in ["full", "short"]:
+			player.play(pilot + "_freed", SEED, {}, form)
+			player.advance(0.3)
+			_t.eq("%s %s: a freeing draws no strip, badge or word" % [pilot, form], player.live_kinds(), [])
+			player.stop_all()
 
 
 func _layout_sweep(player) -> void:

@@ -113,6 +113,8 @@ const MIND := [
 	},
 ]
 
+# Tricks no fight reports yet. The logbook lists one only for a player who already has it.
+const DETECTOR_PENDING := []
 
 const FLAVOUR := {
 	CRANE_DROP: {"speaker": "tally", "text": "Logged under unsolicited scrap returns. Brindle still invoiced the drop."},
@@ -156,4 +158,9 @@ static func for_boss(id: String) -> Array:
 
 
 static func all() -> Array:
-	return ENTRIES + WAKING + MIND
+	var out := []
+	for row in ENTRIES + WAKING + MIND:
+		var entry: Dictionary = row.duplicate()
+		entry["unlisted"] = row["id"] in DETECTOR_PENDING
+		out.append(entry)
+	return out

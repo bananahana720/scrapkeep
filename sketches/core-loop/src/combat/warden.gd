@@ -16,6 +16,8 @@ const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
+const PitFight := preload("res://src/combat/pit_fight.gd")
+const WardenSolid := preload("res://src/combat/warden_solid.gd")
 
 signal counter_hit(amount: float, shove: Vector3)
 
@@ -74,6 +76,8 @@ var reach := DEFAULT_REACH
 var pulses := 0
 var counters := 0
 var last_pulse_lifted := false
+# Which of its attacks the blow it deals belongs to; the blow carries the name on.
+var landed_attack := ""
 var min_pulse_telegraph := INF
 var family := Roster.REACTOR
 var fleet
@@ -88,6 +92,10 @@ var hardpoints: Array = []
 var pulse_radius := DEFAULT_REACH
 var shrug_delay := 0.0
 var mount_driver = null
+# Given by a fight that sends the ball from place to place: where to go now, from where the ball is.
+var goal := Callable()
+# What the goal line says while the guard holds, or empty for the usual words.
+var guard_words := ""
 var home := Vector3.ZERO
 var mount_velocity := Vector3.ZERO
 var shrugs := 0
@@ -127,7 +135,7 @@ var _bitten := -1
 
 
 func _harder(dial: String) -> float:
-	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage)
+	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage) * float(spec.get("hit_scale", 1.0))
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float, spec_ref := {}) -> void:
@@ -172,6 +180,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 	_build_body()
 	if mount_driver != null and mount_driver.has_method("install"):
 		mount_driver.install(self)
+	PitFight.mark(self)
 
 
 func state_name() -> String:
@@ -343,6 +352,8 @@ func _physics_process(delta: float) -> void:
 	_pose(delta)
 	if _frozen_tick != Engine.get_physics_frames():
 		_step_encounter(delta)
+	if _solid != null:
+		_solid.follow()
 
 
 # The open core and park machinery keep stage time even while a hit holds the pose.
@@ -362,12 +373,12 @@ func _step_encounter(delta: float) -> void:
 	_step_posture(delta)
 	if family == Roster.SWARM and not _machine_runs():
 		_step_guard(delta)
-	if not (_is_mounted_dam() or _is_mounted_flume()):
+	if not (_is_mounted_dam() or _is_mounted_flume() or _is_moored_isle()):
 		_step_pulse(delta, inside)
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered())
+	_discharge.step(delta, charge_fraction(), staggered(), open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -400,6 +411,15 @@ func _is_mounted_dam() -> bool:
 
 func _is_mounted_flume() -> bool:
 	return spec.get("park_landmark", false) and variant == "meltdown"
+
+
+# A fight whose blows are none of the called ones offers no call.
+func takes_calls() -> bool:
+	return not _is_moored_isle()
+
+
+func _is_moored_isle() -> bool:
+	return spec.get("park_landmark", false) and mounting == "under_island"
 
 
 func in_slag(point: Vector3) -> bool:
@@ -506,7 +526,20 @@ func anchor_point(point: Vector3, from = null) -> Vector3:
 
 
 func anchor_velocity() -> Vector3:
+	if mount_driver != null and mount_driver.has_method("grip_velocity"):
+		return mount_driver.grip_velocity().limit_length(MOUNT_SPEED_MAX)
 	return mount_velocity
+
+
+# The hook means this Warden before the small machines around it. One whose fight says when it lies open is no target
+# for the hook until then.
+func draws_hook() -> bool:
+	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
+
+
+# In such a fight the ball rolls right through the Warden, so a hook on it never turns the ball.
+func hook_keeps_line() -> bool:
+	return mount_driver != null and mount_driver.has_method("laid_open")
 
 
 var _hook_staggered := false
@@ -521,6 +554,11 @@ func _hook(method: String, args: Array) -> void:
 # A Warden whose fight waits until the player has it before them says so here. Every other one is always ready.
 func in_sight_of(ball: Vector3) -> bool:
 	return mount_driver == null or not mount_driver.has_method("in_sight_of") or mount_driver.in_sight_of(self, ball)
+
+
+# The same for its announcement: one that must be seen for it says whether it is.
+func in_plain_view() -> bool:
+	return mount_driver == null or not mount_driver.has_method("in_plain_view") or mount_driver.in_plain_view(self)
 
 
 func _charge_allowed() -> bool:
@@ -588,6 +626,8 @@ func _kind_driver():
 		return preload("res://src/combat/warden_flume.gd").new()
 	if _is_mounted_dam():
 		return preload("res://src/combat/warden_dam.gd").new()
+	if _is_moored_isle():
+		return preload("res://src/combat/warden_islands.gd").new()
 	var path := _driver_path(family)
 	if not ResourceLoader.exists(path):
 		return null
@@ -791,6 +831,9 @@ func _step_pulse(delta: float, inside: bool) -> void:
 func _step_counter(delta: float) -> void:
 	if spec.get("colossal", false) or counter_damage(stage) <= 0.0 or _machine_runs():
 		return
+	# The counter answers a ball that hammers the open core. Here the machine takes the piece before one could land.
+	if spec.get("strike_relay", false):
+		return
 	_stagger_time += delta
 	if is_instance_valid(_counter_ring):
 		_counter_time += delta
@@ -867,7 +910,7 @@ static func pulse_cycle(at_stage := 0) -> float:
 
 
 func chunk_count() -> int:
-	return 3 if _is_mounted_dam() or _is_mounted_flume() else BossPosture.CHUNKS
+	return 3 if _is_mounted_dam() or _is_mounted_flume() or _is_moored_isle() else BossPosture.CHUNKS
 
 
 # How far the piece in work is broken, 0..1, where the fight counts that itself.
@@ -962,8 +1005,24 @@ func _exit_tree() -> void:
 			lane["node"].queue_free()
 
 
+var _drum: CollisionShape3D
+var _solid: WardenSolid
+
+
+# The picture brings its bones, and the solid body takes their shape. Without a picture it is the plain drum again.
+func wear_solid(skeleton: Skeleton3D) -> void:
+	if _solid != null:
+		_solid.release()
+		_solid = null
+		_drum.disabled = false
+	if WardenSolid.fits(mounting, skeleton):
+		_solid = WardenSolid.new(self, mounting, skeleton)
+		_drum.disabled = true
+
+
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()
+	_drum = shape
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = RADIUS
 	cylinder.height = HALF_HEIGHT * 2.0
@@ -1127,12 +1186,39 @@ func staggered() -> bool:
 	return _posture.staggered
 
 
+func laid_open() -> bool:
+	return staggered() or (mount_driver != null and mount_driver.has_method("laid_open") and mount_driver.laid_open())
+
+
 func stagger_left() -> float:
 	return _posture.stagger_left
 
 
 func chunks_left() -> int:
 	return _posture.chunks
+
+
+# A Warden whose fight takes the ball round a bend turns the held keys with it: by how much, or null.
+func keys_turn(ball: Vector3) -> Variant:
+	if mount_driver != null and mount_driver.has_method("keys_turn"):
+		return mount_driver.keys_turn(ball)
+	return null
+
+
+# How much of a timed opening is left, 1 to 0; below zero where no machine times it.
+func open_share() -> float:
+	return float(mount_driver.open_share()) if mount_driver != null and mount_driver.has_method("open_share") else -1.0
+
+
+# "" leaves the boss bar to the game's own rule; "wait" shows none; "warden" shows this one's.
+func plate_claim() -> String:
+	if mount_driver != null and mount_driver.has_method("plate_claim"):
+		return mount_driver.plate_claim()
+	return ""
+
+
+func tip_row() -> String:
+	return mount_driver.tip_row() if mount_driver != null and mount_driver.has_method("tip_row") else ""
 
 
 func phase_chunks_left() -> int:
@@ -1195,10 +1281,9 @@ func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
 
 
-# Until the first delivery a lost bolt costs nothing: the ball is still learning where it goes.
-func strike_expired() -> void:
-	if spec.get("strike_relay", false) and not _dead and chunks_left() < BossPosture.CHUNKS:
-		deal_big_hit(Vector3.UP * 4.0)
+# The one place the ball should go to now, or INF for none. Null: this fight has no such place.
+func where_now():
+	return goal.call(target.shown_position()) if goal.is_valid() and not _dead else null
 
 
 # Use the normal stagger, chunk and death hooks. In flight the charge stays

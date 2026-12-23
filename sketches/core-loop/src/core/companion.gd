@@ -121,17 +121,17 @@ const ASSIST_KNOCK_STEP := 0.25
 const ASSIST_LANE_HALF_WIDTH := 0.4
 const ASSIST_SLICK_SECONDS := 1.2
 const ASSISTS := {
-	"": {"id": "bonk", "name": "Bonk", "word": "BONK!", "shape": "single", "prime": false, "shove": true, "slick": false},
-	CONDUCTIVE_PRIMER: {"id": "arc", "name": "Arc Call", "word": "ZZAK!", "shape": "ring", "prime": true, "shove": false, "slick": false},
-	RAM_BRACE: {"id": "pile", "name": "Pile Driver", "word": "KLANG!", "shape": "ring", "prime": false, "shove": true, "slick": false},
-	ESCAPE_CORRIDOR: {"id": "slip", "name": "Slipstream", "word": "FWOOSH!", "shape": "ring", "prime": false, "shove": true, "slick": true},
-	CONDUCTIVE_PRIMER + "+" + RAM_BRACE: {"id": "anvil", "name": "Thunder Anvil", "word": "KRA-KOOM!", "shape": "ring", "prime": true, "shove": true, "slick": false},
-	CONDUCTIVE_PRIMER + "+" + ESCAPE_CORRIDOR: {"id": "static", "name": "Static Slipstream", "word": "ZZZWAP!", "shape": "ring", "prime": true, "shove": true, "slick": true},
-	RAM_BRACE + "+" + ESCAPE_CORRIDOR: {"id": "bulldozer", "name": "Bulldozer Bow", "word": "WHUMP!", "shape": "lane", "prime": false, "shove": true, "slick": true},
-	SALVAGE_MAGNET: {"id": "magnet", "name": "Scrap Magnet", "word": "SCHLUNK!", "shape": "ring", "prime": false, "shove": true, "slick": false},
-	CONDUCTIVE_PRIMER + "+" + SALVAGE_MAGNET: {"id": "flux", "name": "Flux Scoop", "word": "ZAP-POP!", "shape": "ring", "prime": true, "shove": false, "slick": false},
-	RAM_BRACE + "+" + SALVAGE_MAGNET: {"id": "scrap_plow", "name": "Scrap Plow", "word": "CRUNCH!", "shape": "ring", "prime": false, "shove": true, "slick": false},
-	ESCAPE_CORRIDOR + "+" + SALVAGE_MAGNET: {"id": "skim_scoop", "name": "Skim Scoop", "word": "SWOOSH!", "shape": "ring", "prime": false, "shove": true, "slick": true},
+	"": {"id": "bonk", "name": "Bonk", "shape": "single", "prime": false, "shove": true, "slick": false},
+	CONDUCTIVE_PRIMER: {"id": "arc", "name": "Arc Call", "shape": "ring", "prime": true, "shove": false, "slick": false},
+	RAM_BRACE: {"id": "pile", "name": "Pile Driver", "shape": "ring", "prime": false, "shove": true, "slick": false},
+	ESCAPE_CORRIDOR: {"id": "slip", "name": "Slipstream", "shape": "ring", "prime": false, "shove": true, "slick": true},
+	CONDUCTIVE_PRIMER + "+" + RAM_BRACE: {"id": "anvil", "name": "Thunder Anvil", "shape": "ring", "prime": true, "shove": true, "slick": false},
+	CONDUCTIVE_PRIMER + "+" + ESCAPE_CORRIDOR: {"id": "static", "name": "Static Slipstream", "shape": "ring", "prime": true, "shove": true, "slick": true},
+	RAM_BRACE + "+" + ESCAPE_CORRIDOR: {"id": "bulldozer", "name": "Bulldozer Bow", "shape": "lane", "prime": false, "shove": true, "slick": true},
+	SALVAGE_MAGNET: {"id": "magnet", "name": "Scrap Magnet", "shape": "ring", "prime": false, "shove": true, "slick": false},
+	CONDUCTIVE_PRIMER + "+" + SALVAGE_MAGNET: {"id": "flux", "name": "Flux Scoop", "shape": "ring", "prime": true, "shove": false, "slick": false},
+	RAM_BRACE + "+" + SALVAGE_MAGNET: {"id": "scrap_plow", "name": "Scrap Plow", "shape": "ring", "prime": false, "shove": true, "slick": false},
+	ESCAPE_CORRIDOR + "+" + SALVAGE_MAGNET: {"id": "skim_scoop", "name": "Skim Scoop", "shape": "ring", "prime": false, "shove": true, "slick": true},
 }
 const STALL_AFTER := 0.5
 const LEASH_RANGE := 14.0

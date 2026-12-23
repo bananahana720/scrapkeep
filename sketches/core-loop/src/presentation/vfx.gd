@@ -15,6 +15,7 @@ const Interactables := preload("res://src/world/interactables.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Density := preload("res://src/presentation/density.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -54,6 +55,7 @@ const BURSTS := {
 	"dust": {"pool": 4, "max": 14, "life": 0.5, "speed": [2.0, 5.0], "spread": 85.0, "gravity": 1.5, "size": Vector3.ONE * 0.4, "soft": true},
 	"fountain": {"pool": 3, "max": 24, "life": 0.9, "speed": [6.0, 10.0], "spread": 22.0, "gravity": -18.0, "size": Vector3.ONE * 0.18},
 }
+const BACK_SPREAD := 30.0
 const BURST_LOOKS := {"debris": "chunk", "dust": "puff", "fountain": "bead"}
 const PIPS := 8
 const PIP_RADIUS := 0.9
@@ -299,7 +301,6 @@ func setup(ctx_ref, staged := false) -> void:
 func wire_optional() -> void:
 	var events = ctx.events
 	SignalWire.listen(events, "field_tool", _on_tool)
-	SignalWire.listen(events, "beacon_unsealed", _on_unsealed)
 	SignalWire.listen(events, "heft_class_changed", _on_heft_class)
 	SignalWire.listen(events, "world_fact", _on_world_fact_fx)
 	SignalWire.listen(events, "stage_entered", func(_stage: int, _retry: bool): stop_embers())
@@ -359,17 +360,6 @@ func _on_bet_resolved(_id: String, won: bool, _stake: int, at: Vector3) -> void:
 	glyph("bet_resolved", at + Vector3.UP * 5.0, 0.6, 2.6 if won else 1.0, 0.5, Vector3.ZERO, "star" if won else "cross", Palette.ARC if won else Palette.RUST)
 
 
-func _on_unsealed(stage: int) -> void:
-	var at := player.shown_position() as Vector3
-	var radius := 12.0
-	if ctx.terrain != null:
-		at = ctx.terrain.beacon_point(stage)
-	if ctx.flow != null and ctx.flow.has_method("stage_def"):
-		radius = float(ctx.flow.stage_def().get("beacon_radius", radius))
-	glyph("beacon_unsealed", at + Vector3.UP * 6.0, 1.0, 6.0, 0.6)
-	glyph("beacon_unsealed", at + Vector3.UP * 0.3, 2.0, radius, 0.7, Vector3.UP, "ring")
-
-
 func _on_heft_class(heft_class: int, _heft: float) -> void:
 	if heft_class < _heft_class:
 		_heft_class = heft_class
@@ -390,7 +380,8 @@ func _on_scrap_lost(_amount: int, at: Vector3, _total: int, _cause: String) -> v
 
 
 func _on_deflected(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
-	if is_instance_valid(enemy) and enemy.is_inside_tree():
+	# A hit that changes nothing has its one answer at the place struck; see DullHit.
+	if is_instance_valid(enemy) and enemy.is_inside_tree() and not DullHit.futile(ctx, enemy):
 		var row := EventKinds.state_row("glancing")
 		glyph("strike_deflected", enemy.global_position + Vector3.UP * 0.6, 0.35, 0.7, 0.15, Vector3.ZERO,
 			String(row["shape"]), EventKinds.state_color("glancing"))
@@ -1225,7 +1216,7 @@ func _hot(kind: String) -> Color:
 
 ## The vanes' leap arrived: the plain hit ring round that machine, unless one is still up.
 func landing_ring(enemy: Node3D) -> void:
-	if hit_ring == null or not is_instance_valid(enemy) or not enemy.is_inside_tree() or (enemy.has_method("is_dead") and enemy.is_dead()):
+	if hit_ring == null or not is_instance_valid(enemy) or not enemy.is_inside_tree() or (enemy.has_method("is_dead") and enemy.is_dead()) or DullHit.futile(ctx, enemy):
 		return
 	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
 	hit_ring.show_on(enemy, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, _govern_fx("enemy_struck").x)
@@ -1233,14 +1224,14 @@ func landing_ring(enemy: Node3D) -> void:
 
 ## Two thin rings round `enemy`: the ball's own blow on the beat, or a pin streak.
 func twin_ring(enemy: Node3D, tint := Palette.LEDGER_CREAM) -> void:
-	if hit_ring == null:
+	if hit_ring == null or DullHit.futile(ctx, enemy):
 		return
 	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
 	hit_ring.double(enemy, ImpactLook.CONTACT.heavy, tint, _govern_fx("enemy_struck").x)
 
 
 func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_ring == null:
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_ring == null or DullHit.futile(ctx, enemy):
 		return
 	var look := ImpactLook.current(enemy)
 	var beat: Dictionary = look.get("beat", ImpactLook.CONTACT.none)
@@ -1782,7 +1773,12 @@ func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	_burst(kind, at, color, count, null)
 
 
-func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Material) -> void:
+## A burst thrown one way, for a hit that comes off, in place of the kind's own upward fan.
+func burst_back(kind: String, at: Vector3, way: Vector3, color: Color, count: int) -> void:
+	_burst(kind, at, color, count, null, way)
+
+
+func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Material, way := Vector3.ZERO) -> void:
 	if not _bursts.has(kind) or count <= 0 or root == null or not root.is_inside_tree():
 		return
 	if not is_instance_valid(_root_cached):
@@ -1807,6 +1803,8 @@ func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Materi
 		p.amount = amount
 	p.lifetime = maxf(0.12, float(BURSTS[kind]["life"]) * governed.z)
 	p.global_position = at
+	p.direction = Vector3.UP if way == Vector3.ZERO else way
+	p.spread = BURSTS[kind]["spread"] if way == Vector3.ZERO else BACK_SPREAD
 	var tint := color
 	tint.a *= governed.x
 	p.color = tint

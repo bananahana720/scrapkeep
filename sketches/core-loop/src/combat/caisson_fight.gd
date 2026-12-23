@@ -1,0 +1,546 @@
+extends RefCounted
+
+const Enemy := preload("res://src/combat/enemy.gd")
+const Rig := preload("res://src/combat/caisson_rig.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
+const Objectives := preload("res://src/core/objectives.gd")
+
+const BANK_BEYOND := 14.0
+const LAST_GUARDS := 2
+# The longest a ball needs from anywhere on the bowl floor to a lit mouth, however it is turned.
+# An attack that only a tube answers may give no less notice than this.
+const TO_MOUTH_S := 6.0
+# Radius and depth of the bowl the fight was first drawn in, for a caller that asks for that one
+# by name. The fight itself only ever takes the layout's `caisson_pit` row.
+const DISH := Vector2(40.0, 20.0)
+const KNOCK_REACH := 9.5
+const ANSWER := 0.65
+const ECHO := 0.36
+const RELAY := 0.12
+const WAIT_FOR_LINE := 0.62
+const ANSWER_GAP := 0.94
+const LONG := 2
+const TOUCH := 7.5
+const WINDOW := 4.5
+const STEP_SPEED := 28.0
+# No guard stands this near a lit mouth, at about its height.
+const CLEAR_MOUTH := 15.0
+const CLEAR_RISE := 6.0
+# A guard rack's own post and spread reach this much past its middle.
+const RACK_REACH := 8.0
+# How long before the way out the Warden is asked for: the first moment it can be in the picture.
+const EXIT_CUE := 0.3
+# How level the bore must run again before the held keys turn with it, so they do not swing about
+# on the upright leg.
+const KEYS_TURN_LEVEL := 0.35
+
+var ways := []
+var bowl := Vector2.ZERO
+var rig: Rig
+var centre: Vector3
+var lit := -1
+var riding := -1
+var flying := -1
+var way_out := false
+var alternate := -1
+var _age := 0.0
+var _reply := -1.0
+var _echo := -1.0
+var _echo_below := Vector3.INF
+var _below_delay := 0.0
+var _left := 4
+var _vent := false
+var _next_mark := 6.0
+var _nest := 0.0
+var _brood
+var _called := false
+var _lamped := false
+var _inside := false
+var _meet := Vector3.ZERO
+var _last := Vector3.INF
+# False is the keys as they were before the tubes turned them: the ride proof's planted fault.
+var turns_keys := true
+var _list_in := 0.0
+# False leaves guards where they stand: the same proof's plant for the mouths.
+var clears_mouths := true
+var _keys_way := -1
+var _keys_turn := 0.0
+
+
+# The guide beacon stands in the middle of the bowl, where the plate to strike is. Unmarked it reads
+# as the thing to hit. Flow reads the mark as the park is entered. False is the proof's planted fault.
+static var hides_beacon := true
+
+
+static func reset_for_tests() -> void:
+	hides_beacon = true
+
+
+static func mark(warden) -> void:
+	if hides_beacon and rows(warden).size() == 3:
+		warden.set_meta("hides_beacon", true)
+
+
+static func rows(warden) -> Array:
+	if warden.fleet == null or not warden.spec.get("park_landmark", false):
+		return []
+	return layout(warden).return_courses()
+
+
+# The Warden's own ground only knows heights. The layout is read from the park's terrain.
+static func layout(warden):
+	return warden.fleet.ctx.terrain
+
+
+# Radius and depth of the bowl the layout draws round `at`; zero where no layout draws one.
+static func dish(terrain, at: Vector3) -> Vector2:
+	var map = terrain.map() if terrain.has_method("map") else null
+	if map == null or not map.has_method("warden_spec") or not map.ok:
+		return Vector2.ZERO
+	for row: Dictionary in map.park["park_rows"]:
+		var size: Array = row["size"]
+		if row["stamp"] == "bowl" and Vector2(at.x - row["at"][0], at.z - row["at"][1]).length() < float(size[0]) * 0.5:
+			return Vector2(float(size[0]) * 0.5, float(size[1]))
+	return Vector2.ZERO
+
+
+# How much the floor rises for each square metre of distance from the middle.
+static func curve_of(round_bowl: Vector2) -> float:
+	return round_bowl.y / (round_bowl.x * round_bowl.x)
+
+
+func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
+	centre = floor_at
+	ways = tubes
+	bowl = dish(layout(warden), floor_at)
+	rig = Rig.new()
+	rig.name = "Caisson"
+	base.add_child(rig)
+	rig.build(centre, ways, warden.terrain, bowl)
+	warden.weight = 0.1
+	warden.set_harpoon_anchor(false)
+	# Its bar is the pieces alone: the time left to ram is shown on the Warden.
+	warden.set_meta("guardless", true)
+	_meet = centre + Vector3.UP * 10.0
+
+
+func warning() -> bool:
+	return not rig.falls.is_empty()
+
+
+# The held keys keep their meaning round a bore: how far the travel of a ball in one has been turned,
+# or null for a ball in none. Only a ball that came in by the mouth is turned.
+func keys_turn(ball: Vector3) -> Variant:
+	if _keys_way >= 0 and not ways[_keys_way].contains(ball, 2.0):
+		_keys_way = -1
+	if _keys_way < 0:
+		for i in ways.size():
+			if ways[i].contains(ball) and ways[i].locate(ball).x < 1.0:
+				_keys_way = i
+				_keys_turn = 0.0
+				break
+	if _keys_way < 0 or not turns_keys:
+		return null
+	var way = ways[_keys_way]
+	var along: Vector3 = way.frame(way.locate(ball).x).basis.z * Vector3(1, 0, 1)
+	if along.length() >= KEYS_TURN_LEVEL:
+		_keys_turn = (way.first.z * Vector3(1, 0, 1)).signed_angle_to(along, Vector3.UP)
+	return _keys_turn
+
+
+func job() -> String:
+	if not _called:
+		return ""
+	if flying >= 0 or (riding >= 0 and way_out):
+		return "ram_warden"
+	# The water carries a ball up a lit tube, and the ride is left without a word.
+	if riding >= 0 and (riding == lit or riding == alternate):
+		return Objectives.IN_TUBE
+	if _reply >= 0.0:
+		return "hear_tube"
+	return "ride_tube" if lit >= 0 else "knock_caisson"
+
+
+func mouth(i: int) -> Vector3:
+	return ways[i].frame(-ways[i].mouth_m).origin
+
+
+# Outside the flare a ball can be directly above the target, or caught behind
+# the sleeve. Show the open side first so the player can turn back into it.
+func approach(i: int, ball: Vector3) -> Vector3:
+	var lip := mouth(i)
+	var axis: Vector3 = ways[i].first.z
+	var depth := (ball - lip).dot(axis)
+	var side: float = absf((ball - lip).dot(ways[i].first.x))
+	var outside := maxf(smoothstep(9.0, 14.0, side), smoothstep(7.0, 10.0, ball.y - lip.y))
+	if depth > 0.0 and not ways[i].contains(ball):
+		# A ball that rolled under the flared side must also back out.
+		outside = maxf(outside, smoothstep(0.0, 3.0, depth))
+	return lip - axis * 16.0 * outside * smoothstep(-11.0, 0.0, depth)
+
+
+# Whose bar is up: nobody's concern far off, no bar at all until the first lamps, then the
+# Warden's own.
+func plate_claim() -> String:
+	if not _called:
+		return ""
+	return "warden" if _lamped else "wait"
+
+
+func targets(warden) -> Array:
+	match job():
+		"knock_caisson": return [{"what": "plate", "at": centre + Vector3.UP}]
+		"ride_tube":
+			# The lamps alone tell the tubes apart: the marks read the same.
+			var choices := [{"what": "tube", "at": approach(lit, warden.target.shown_position()), "go": true}]
+			if alternate >= 0:
+				choices.append({"what": "tube", "at": approach(alternate, warden.target.shown_position()), "go": true})
+			return choices
+		"ram_warden": return [{"what": "ram", "at": warden.global_position}]
+	return []
+
+
+func offset(warden, delta: float) -> Vector3:
+	var look := centre + Vector3.UP * (4.0 if warden.chunks_left() == 1 else 11.0)
+	if flying >= 0:
+		look = _meet
+	elif _left == 1:
+		look += Vector3.BACK * 6.0
+	elif lit >= 0:
+		look += ways[lit].first.z * 6.0
+	# At the bottom it waits by the seventh lamp until the last reply.
+	if _called and (_left > 1 or lit >= 0) and flying < 0 and riding < 0:
+		# The tender comes up beside the route, leaving the line to the mouth clear.
+		var p: Vector3 = warden.target.shown_position()
+		var side: Vector3 = ways[lit].first.x if lit >= 0 else Vector3.RIGHT
+		var stride := ((p - centre) * Vector3(1, 0, 1) + side * 6.0).limit_length(bowl.x - 7.0)
+		look = centre + stride + Vector3.UP * (11.0 + stride.length_squared() * curve_of(bowl))
+	return warden.global_position.move_toward(look, delta * STEP_SPEED) - warden.home
+
+
+func step(warden, delta: float) -> void:
+	var ball: Vector3 = warden.target.shown_position()
+	var speed: float = warden.target.body().linear_velocity.length()
+	var gate = warden.spec.get("posture_gate")
+	if gate is Callable and gate.is_valid() and gate.call():
+		return
+	if not _called:
+		_called = ball.distance_to(centre) < 72.0
+		if not _called:
+			return
+	_clear_bank()
+	_clear_mouths(delta)
+	_list_body(warden, delta)
+	rig.clear_view(warden, ball)
+	_age += delta
+	rig.drop(delta, warden, _brood)
+	_ride(warden, ball, delta)
+	_last = ball
+	if riding < 0 and flying < 0:
+		_floor(warden, ball, speed, delta)
+	_lamped = _lamped or lit >= 0
+	rig.pose(delta, lit, _age, alternate)
+	rig.beckon(wants_knock())
+	if not warden.staggered():
+		warden.show_guard(0.75 if riding >= 0 else (0.45 if lit >= 0 else 0.0))
+
+
+# The plate is the next thing to hit: at the start, and once more at the bottom.
+func wants_knock() -> bool:
+	return _left in [4, 1] and lit < 0 and _reply < 0.0
+
+
+func waiting_for_plate() -> bool:
+	return _inside and lit < 0 and _reply < 0.0
+
+
+func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
+	var distance := ball.distance_to(centre)
+	var contact := distance < KNOCK_REACH and ball.y < centre.y + 4.5
+	if not _inside and contact and speed > 2.0 and lit < 0 and _reply < 0.0 and _left in [4, 1]:
+		_echo = -1.0
+		_reply = ANSWER
+		rig.flash = 0.18
+		_sound(warden, centre, speed)
+		if rig.falls.is_empty() and (_left == 4 or _age > 1.5):
+			rig.loosen(warden.terrain, ball)
+	_inside = contact or (_inside and distance < KNOCK_REACH + 2.5)
+	if _reply >= 0.0:
+		_reply -= delta
+		if _reply <= 0.0:
+			if _left in [2, 3] and _age < WAIT_FOR_LINE and not _on_line(ball, warden.target.planar_velocity()):
+				_reply = 0.0
+			else:
+				_answer(warden, ball)
+	elif _echo >= 0.0:
+		_echo -= delta
+		if _echo <= 0.0:
+			_echo = -1.0
+			_knock(warden, alternate if alternate >= 0 else lit)
+	# An immediate ram can start the last answer during the two return knocks.
+	if _echo_below.is_finite():
+		_below_delay -= delta
+		if _below_delay <= 0.0:
+			_sound(warden, _echo_below, 22.0)
+			_echo_below = Vector3.INF
+	if distance > 60.0:
+		return
+	_next_mark -= delta
+	if _next_mark <= 0.0 and distance < 47.0 and (_left < 4 or lit >= 0):
+		_mark(warden, ball)
+	if _left > 1 and speed < 7.0:
+		_nest += delta
+		if _nest >= 1.5 and (_brood == null or _brood.alive().is_empty()) \
+				and not _lit_mouth_near(ball, CLEAR_MOUTH + RACK_REACH).is_finite():
+			_brood = warden.fleet.spawn_guard(ball, ball + Vector3.BACK * 6.0)
+			_nest = 0.0
+	else:
+		_nest = 0.0
+
+
+# On a glancing hit the bank can turn the roll during the fall. Give it
+# a moment if neither short mouth is within four seconds at cruise.
+func _on_line(ball: Vector3, speed: Vector3) -> bool:
+	var line := (mouth(ahead(ball, speed)) - ball) * Vector3(1, 0, 1)
+	return line.length() <= 64.0 and line.dot(speed) >= 0.5 * line.length() * speed.length()
+
+
+# The first answer splits the climb. Read the vent, jump it or take
+# either side. After a break the tender leads the roll with the next
+# blow. At the bottom the roof also comes down on the line behind it.
+func _mark(warden, ball: Vector3) -> void:
+	var travel: Vector3 = warden.target.planar_velocity()
+	var aim := ball + travel.limit_length(18.0) * Rig.WARN
+	if _left == 4 and _vent:
+		aim = centre + ways[lit].first.z * 24.0
+	elif travel.length() < 5.0:
+		aim = ball
+	var stride := ((aim - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
+	aim = centre + stride
+	if not rig.loosen(warden.terrain, aim, _vent):
+		return
+	var at: Vector3 = rig.falls.back().ring.center
+	if _vent:
+		warden.fleet.events().world_fact.emit("pool_swell", at)
+	else:
+		warden.fleet.events().caisson_roof.emit(at + Vector3.UP * 23.0)
+	if _left == 1 and _vent:
+		# Two distinct places, even if the ball stopped after landing.
+		var other := ball
+		if ((ball - aim) * Vector3(1, 0, 1)).length() < 18.0:
+			var inward := (centre - aim).normalized() if aim != centre else Vector3.BACK
+			other = aim + inward * 19.0
+		if rig.loosen(warden.terrain, other):
+			var roof: Vector3 = rig.falls.back().ring.center
+			warden.fleet.events().caisson_roof.emit(roof + Vector3.UP * 23.0)
+			if lit < 0 and _age < 1.5:
+				_sound(warden, at, 22.0)
+				_echo_below = roof
+				_below_delay = ECHO
+	_vent = not _vent
+	_next_mark = ANSWER_GAP if _left < 4 else 2.4
+
+
+func _answer(warden, ball: Vector3) -> void:
+	_reply = -1.0
+	_age = 0.0
+	lit = ahead(ball, warden.target.planar_velocity())
+	if _left == 4:
+		_vent = true
+		_next_mark = 0.80
+	if _left == 1:
+		lit = LONG
+		rig.answer_below(lit)
+		_sound(warden, centre + Vector3.DOWN * 4.0, 35.0)
+		return
+	if _left in [2, 3]:
+		alternate = LONG
+		var home := _guard_post(warden.terrain, lit)
+		if _brood == null or _brood.alive().is_empty():
+			_brood = warden.fleet.spawn_guard(home, home)
+		else:
+			_brood.home = home
+	_knock(warden, lit)
+	_echo = ECHO
+
+
+func ahead(ball: Vector3, velocity: Vector3) -> int:
+	var projected := ball + velocity.normalized() * 40.0
+	return 0 if projected.distance_squared_to(mouth(0)) < projected.distance_squared_to(mouth(1)) else 1
+
+
+# How much of the time to ram is left, 1 to 0; below zero while there is none.
+func open_share() -> float:
+	return clampf(1.0 - _age / WINDOW, 0.0, 1.0) if flying >= 0 else -1.0
+
+
+func _knock(warden, i: int) -> void:
+	rig.kick(i)
+	_sound(warden, mouth(i), 35.0)
+
+
+func _sound(warden, at: Vector3, speed: float) -> void:
+	warden.fleet.events().caisson_knock.emit(at, speed)
+
+
+func _ride(warden, ball: Vector3, delta: float) -> void:
+	if flying >= 0:
+		if _age <= 0.55:
+			_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
+		if ball.distance_to(warden.global_position) <= TOUCH and warden.staggered():
+			warden.fleet.combat.strike(warden, "ram", warden.target.body().linear_velocity.length())
+		elif _age >= WINDOW:
+			# A miss: the same answer calls again, lamps and knocks.
+			flying = -1
+			_age = 0.0
+			_knock(warden, lit)
+			_echo = ECHO
+		return
+	if riding < 0:
+		for i in ways.size():
+			if ways[i].contains(ball) and ways[i].locate(ball).x >= 1.0 - ways[i].mouth_m:
+				riding = i
+				_age = 0.0
+				break
+	if riding < 0:
+		return
+	var way = ways[riding]
+	var s: float = way.locate(ball).x
+	var along: float = warden.target.body().linear_velocity.dot(way.frame(s).basis.z)
+	way_out = (riding == lit or riding == alternate) and along > 0.0 and way.total - s <= along * EXIT_CUE
+	if _last.is_finite() and way.leaves(_last, ball):
+		if riding != lit and riding != alternate:
+			riding = -1
+			return
+		flying = riding
+		riding = -1
+		_age = 0.0
+		_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
+		warden.open_guard(WINDOW)
+		# He calls from where he is, so the ear finds him as the ball comes out.
+		_sound(warden, warden.global_position, 35.0)
+	elif s < -way.mouth_m - 1.0 or not way.contains(ball, 2.0):
+		riding = -1
+
+
+# The tender steps into the descending arc. The ball is free to steer past it.
+static func landing(origin: Vector3, at: Vector3, velocity: Vector3, bottom: bool, curve: float) -> Vector3:
+	var here := at - origin
+	var height := 3.0 if bottom else 13.0
+	# A ball that left slowly comes down near the far wall: he steps that far out after it.
+	var reach := 15.0 if bottom else 36.0
+	# The bottom rises `curve` metres for every square metre of radial distance.
+	# Find where the falling ball reaches the tender above that sloping floor.
+	var lo := 0.0
+	var hi := 4.0
+	for i in 9:
+		var t := (hi + lo) * 0.5
+		var arc := here + velocity * t - Vector3.UP * 13.0 * t * t
+		if arc.y > height + minf(reach * reach, arc.x * arc.x + arc.z * arc.z) * curve:
+			lo = t
+		else:
+			hi = t
+	var stride := (here + velocity * hi) * Vector3(1, 0, 1)
+	stride = stride.limit_length(reach)
+	return origin + stride + Vector3.UP * (height + stride.length_squared() * curve)
+
+
+# Off to the pit side of a mouth, clear of the way in and of the mouth itself.
+func _guard_post(terrain, i: int) -> Vector3:
+	var lip := mouth(i)
+	var side: Vector3 = ways[i].first.x
+	if side.dot(centre - lip) < 0.0:
+		side = -side
+	var at := lip + side * (CLEAR_MOUTH + RACK_REACH + 2.0)
+	return terrain.drop_point(at.x, at.z, 1.4)
+
+
+# The floor of the lit mouth nearest `at` within `reach` of it, or Vector3.INF.
+func _lit_mouth_near(at: Vector3, reach: float) -> Vector3:
+	var found := Vector3.INF
+	for i: int in [lit, alternate]:
+		if i < 0:
+			continue
+		var lip := mouth(i)
+		lip.y = ways[i].bed(lip)
+		var flat := Vector2(at.x - lip.x, at.z - lip.z).length()
+		if flat < reach and absf(at.y - lip.y) < CLEAR_RISE:
+			reach = flat
+			found = lip
+	return found
+
+
+# His body opens round a ball it hides, as the other big bodies do. It is painted after the fight
+# opens and changes as he breaks, so the list is kept up.
+func _list_body(warden, delta: float) -> void:
+	_list_in -= delta
+	if _list_in <= 0.0:
+		_list_in = 0.5
+		HordeCover.register_hull(warden)
+
+
+# Whoever stands by a lit mouth walks off and nobody walks in. A rack is moved whole, and may not
+# dive from there; a machine that cannot walk is taken away.
+func _clear_mouths(delta: float) -> void:
+	var moved := []
+	for foe in rig.get_tree().get_nodes_in_group("enemy"):
+		if not foe is Enemy or not Enemy.is_ordinary_kind(foe.kind) or foe.is_dead():
+			continue
+		var at: Vector3 = foe.global_position
+		var lip := _lit_mouth_near(at, CLEAR_MOUTH + 1.0) if clears_mouths else Vector3.INF
+		foe.keep_off(lip, CLEAR_MOUTH)
+		if not lip.is_finite():
+			continue
+		var rack = foe.get("swarm")
+		if rack != null:
+			if rack in moved:
+				continue
+			moved.append(rack)
+			rack.end_dive()
+			var away := ((at - lip) * Vector3(1, 0, 1)).normalized() * Enemy.WALK_OFF * delta
+			rack.centre += away
+			if rack.home is Vector3:
+				rack.home += away
+		elif foe.get("walk_speed") != null and foe.walk_speed <= 0.0:
+			foe.withdraw()
+
+
+# Keep the first two guards in scene order, excluding machines that
+# can spawn reinforcements between this check and the next tick.
+func _clear_bank() -> void:
+	var guards := 0
+	for foe in rig.get_tree().get_nodes_in_group("enemy"):
+		if not foe is Enemy or not Enemy.is_ordinary_kind(foe.kind) or foe.is_dead():
+			continue
+		var offset: Vector3 = foe.global_position - centre
+		var on_bank := Vector2(offset.x, offset.z).length() <= bowl.x + BANK_BEYOND
+		# A fixed drill cannot plant its feet on a moving bank or inside
+		# a twist. Leave the crews on the dry gallery in service.
+		if foe.kind == "drill_crew" and (on_bank or ways.any(func(way): return way.contains(foe.global_position, 4.0))):
+			foe.withdraw()
+			continue
+		if _left != 1 or not on_bank:
+			continue
+		if guards >= LAST_GUARDS or foe.kind in ["splitter", "dispatcher"]:
+			foe.withdraw()
+		else:
+			guards += 1
+
+
+func lose(left: int) -> void:
+	_left = left
+	if left == 1:
+		_clear_bank()
+	rig.drain(left)
+	lit = -1
+	alternate = -1
+	riding = -1
+	flying = -1
+	way_out = false
+	_age = 0.0
+	_echo = -1.0
+	_reply = RELAY if left in [2, 3] else -1.0
+	_inside = left == 1 and _last.distance_to(centre) < KNOCK_REACH + 2.5
+	_echo_below = Vector3.INF
+	_next_mark = 6.0 if left == 4 else 0.48
+	_vent = left != 2

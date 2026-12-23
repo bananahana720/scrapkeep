@@ -38,6 +38,16 @@ const BOSSES := {
 		"epitaph": "The Mind, quieted in the Highdraft. Glove set by the empty place."},
 }
 
+# Worlds no run reaches yet, and their fights. Whoever lists the worlds does not see them; whoever asks for one by number does.
+const HELD_ROWS := [
+	{"id": 4, "name": "The Embers", "boss": "great", "final": true, "scenery": "", "world_one_rules": false, "ending_log": [], "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
+]
+# Its script comes with the table that has the stages (game.gd). Nothing is written over its end and no band plays it off. "pack": the band that plays, instead of the one of "music".
+const HELD_BOSSES := {
+	"great": {"name": "The Great Ball", "title": "", "big_hit": 1.6, "kind": "great",
+		"music": "mind", "pack": "2-2", "built": false, "quiet_end": true, "victory": "", "epitaph": "The great ball, up on the edge and at rest."},
+}
+
 const DEFAULT_LOOK_KEY := "spillway"
 
 # World-aware cool sky-rim & crisp bevel profiles anchored to the PR-01 3-world color script.
@@ -124,10 +134,15 @@ static func ending_close(home: Array) -> Array[String]:
 
 
 static func row(world: int) -> Dictionary:
-	for r in ROWS:
+	for r in ROWS + HELD_ROWS:
 		if int(r["id"]) == world:
 			return r
 	return {}
+
+
+# A world whose log is there and empty: after its fight nothing is told, neither pictures nor lines.
+static func ends_untold(world: int) -> bool:
+	return row(world).get("ending_log") == []
 
 
 static func is_final(world: int) -> bool:
@@ -167,7 +182,7 @@ static func boss_of(world: int) -> Dictionary:
 	var r := row(world)
 	if r.is_empty():
 		return {}
-	return BOSSES.get(String(r["boss"]), {})
+	return BOSSES.get(String(r["boss"]), HELD_BOSSES.get(String(r["boss"]), {}))
 
 
 static func world_of(defs: Array, stage: int) -> int:
