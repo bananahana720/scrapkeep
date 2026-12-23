@@ -1067,7 +1067,7 @@
     "sketches/core-loop/tests/ui_skill_bar_test.gd": 1,
     "sketches/core-loop/tests/ui_workshop_pick_test.gd": 2,
     "sketches/core-loop/tests/ui_worlds_test.gd": 23,
-    "sketches/core-loop/tests/ultimate_band_return_test.gd": 23,
+    "sketches/core-loop/tests/ultimate_band_return_test.gd": 21,
     "sketches/core-loop/tests/ultimate_knobs_test.gd": 6,
     "sketches/core-loop/tests/ultimate_set_piece_test.gd": 14,
     "sketches/core-loop/tests/unit_suite_test.gd": 1,

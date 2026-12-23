@@ -15,6 +15,7 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WarningQueue := preload("res://src/presentation/warning_queue.gd")
+const BossBreath := preload("res://src/presentation/boss_breath.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -194,6 +195,8 @@ var _handover_at := -1
 var _release_answered := false
 var _ace_arrival_stage := 0
 var _ace_arrival_at := -1
+# Where the last landing's drop was put. Only the band that waits for that drop takes over from a landing.
+var _landing_at := -1
 var _band_fade_start := -1
 var _character_wired := {}
 var _optional_listeners := {}
@@ -1124,6 +1127,7 @@ static func _limiter(ceiling_db: float) -> AudioEffectHardLimiter:
 
 var mix_db := {}
 var _focus_until := -1.0
+var _boss_breath := BossBreath.new()
 var _live_sfx := 0
 var _live_ranks: Array[int] = [0, 0, 0]
 var _small_at := -100.0
@@ -1138,9 +1142,12 @@ func _tend_mix(delta: float) -> void:
 	tend_fight_room(state, delta)
 	var focus := clock < _focus_until or _slowed
 	var room := _drop_room_now()
+	var arrival := ace.arrival if ace_playing() else 0.0
+	var boss := _active_boss_track() if _flow_state == "boss" else ""
 	var moved := false
 	for bus in BUSES:
-		var want := MixRows.state_db(state, bus) + (float(MixRows.FOCUS.get(bus, 0.0)) if focus else 0.0) + float(room.get(bus, 0.0))
+		var dip := minf(float(MixRows.FOCUS.get(bus, 0.0)) if focus else 0.0, _boss_breath.db(bus, clock))
+		var want := MixRows.state_db(state, bus, boss) + MixRows.arrival_db(state, bus, arrival) + dip + float(room.get(bus, 0.0))
 		var now := float(mix_db.get(bus, want))
 		var next := MixRows.glide(now, want, delta, room.has(bus)) if mix_db.has(bus) else want
 		if not mix_db.has(bus) or absf(next - now) > 0.001:
@@ -1858,9 +1865,12 @@ func _pump(virtual_frames := -1) -> void:
 			_ace_stage(_stage_now, engine.next_bar())
 	if _ace_arrival_stage > 0 and _ace_arrival_at >= 0 and engine.clock > _ace_arrival_at and not engine.in_drop():
 		var stage := _ace_arrival_stage
+		var landed := _ace_arrival_at == _landing_at
 		_ace_arrival_stage = 0
 		_ace_arrival_at = -1
 		_ace_return(stage, engine.next_bar())
+		if landed and ace_playing() and ace.mode == "level":
+			ace.arrive()
 	var ace_live := ace != null and ace.active()
 	if ace != null and (ace_live or ace.lead_returned):
 		if ace_live:
@@ -6101,6 +6111,7 @@ func _land_drop() -> void:
 	var at := engine.drop_now(4, 0.85, {}, _landing_theme if radio_hold == "" else -1)
 	if _ace_arrival_stage > 0:
 		_ace_arrival_at = at
+		_landing_at = at
 	_log_drop([touchdown, at])
 	if _ace_flight:
 		_ace_flight = false
@@ -6530,6 +6541,8 @@ func _on_posture_changed(enemy: Node3D, posture: float, staggered: bool) -> void
 	if staggered and not seen[0]:
 		_stagger_chord()
 		_cut_charge()
+		if _flow_state == "boss":
+			_boss_breath.opened(_active_boss_track(), _boss_phase, clock)
 	var shattered := chunks < int(seen[1])
 	_guard_warning(enemy, posture, staggered)
 	if shattered:
@@ -6811,6 +6824,7 @@ const BRINDLE_TELEGRAPHS := {
 
 
 func _on_boss_telegraph(attack_id: String, seconds_until: float) -> void:
+	_boss_breath.warned()
 	if engine.track == "warden":
 		engine.parameter_danger("boss_attack_telegraphed")
 	var urgency := Harmony.ratio(lerpf(3.0, 0.0, clampf(seconds_until / 1.5, 0.0, 1.0)))

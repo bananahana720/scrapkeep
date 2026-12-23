@@ -7,6 +7,7 @@ extends SceneTree
 # hurt cue makes room: every other effect but a warning steps down while it sounds.
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const BossBreath := preload("res://src/presentation/boss_breath.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
@@ -49,6 +50,8 @@ func _physics_process(_delta: float) -> bool:
 	_buses()
 	_states()
 	_glide_and_focus()
+	_boss_arc()
+	_boss_breathes()
 	_loud_stays_loud()
 	_make_room()
 	_fight_mix()
@@ -162,6 +165,32 @@ func _states() -> void:
 	_check("a fight holds inside the hysteresis", audio.mix_state() == "combat")
 	audio._pressure = 0.1
 	_check("calm ends it", audio.mix_state() == "roam")
+
+
+# What the Waking's four phases measured with every row at 0 dB, in LUFS; the Warden before it -22.7.
+func _boss_arc() -> void:
+	var track := [-20.5, -19.2, -17.3, -17.7]
+	var heard := range(4).map(func(i): return track[i] + MixRows.state_db("boss_%d" % (i + 1), "Music", "waking"))
+	_check("the Waking starts as loud as the Warden before it", heard[0] >= -22.75, str(heard))
+	_check("each phase of the Waking is a step louder", range(3).all(func(i): return heard[i + 1] - heard[i] >= 1.45 and heard[i + 1] - heard[i] <= 2.05), str(heard))
+	_check("no step lifts the music over its row", range(1, 5).all(func(i): return MixRows.state_db("boss_%d" % i, "Music", "waking") <= 0.0))
+	_check("the other bosses keep their levels", ["brindle", "mind"].all(func(boss): return range(1, 5).all(func(i): return MixRows.state_db("boss_%d" % i, "Music", boss) == MixRows.state_db("boss_%d" % i, "Music"))))
+
+
+func _boss_breathes() -> void:
+	for step: Array in [["waking", 1, 0.0], ["waking", 2, 0.0], ["waking", 3, -5.0], ["waking", 4, -5.0], ["mind", 3, 0.0], ["brindle", 3, 0.0]]:
+		var name := "%s phase %d" % [step[0], step[1]]
+		var breath := BossBreath.new()
+		_check(name + ": full before its core opens", breath.db("Music", 10.0) == 0.0)
+		breath.opened(step[0], step[1], 10.0)
+		_check(name + ": as its core opens", breath.db("Music", 10.1) == step[2] and breath.db("SFX", 10.1) == 0.0, "%.1f" % breath.db("Music", 10.1))
+		_check(name + ": over within four bars", breath.db("Music", 17.5) == 0.0)
+		breath.opened(step[0], step[1], 18.0)
+		_check(name + ": no second breath at once", breath.db("Music", 18.1) == 0.0)
+		breath.opened(step[0], step[1], 40.0)
+		_check(name + ": again later", breath.db("Music", 40.1) == step[2])
+		breath.warned()
+		_check(name + ": a warning ends it", breath.db("Music", 40.2) == 0.0)
 
 
 func _glide_and_focus() -> void:
