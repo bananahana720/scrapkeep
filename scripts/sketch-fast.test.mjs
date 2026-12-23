@@ -2109,3 +2109,16 @@ test("--help prints how to call it and starts nothing", () => {
     assert.equal(ran.stderr, "");
   }
 });
+
+test("a changed model runs the test that compares it with its solid shape", () => {
+  const index = files({
+    "tests/park_anchors_test.gd": "",
+    "tests/isle_tip_solid_test.gd": "",
+  });
+  const runs = (rel) => [...selectTests(index, [rel]).picked.keys()].sort();
+  assert.ok(runs("assets/models/park/anchor_cairn_a.glb").includes("tests/park_anchors_test.gd"));
+  assert.ok(runs("src/world/park/anchors/anchor_fit.json").includes("tests/park_anchors_test.gd"));
+  for (const rel of ["landmark_sky_island", "landmark_sky_island_tip"])
+    assert.ok(runs(`assets/models/park/${rel}.glb`).includes("tests/isle_tip_solid_test.gd"), rel);
+  assert.deepEqual(runs("assets/models/park/landmark_spire.glb"), []);
+});

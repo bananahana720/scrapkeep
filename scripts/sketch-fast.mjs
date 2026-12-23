@@ -146,6 +146,17 @@ export const PATH_RULES = [
     ],
   },
   {
+    // quirk: an anchor's solid boxes were measured from its model and live in a table of their own.
+    name: "anchor solids",
+    match: /^assets\/models\/park\/anchor_[^/]+\.glb$|^src\/world\/park\/anchors\//,
+    tests: ["tests/park_anchors_test.gd"],
+  },
+  {
+    name: "isle tip solid",
+    match: /^assets\/models\/park\/landmark_sky_island(?:_tip)?\.glb$/,
+    tests: ["tests/isle_tip_solid_test.gd"],
+  },
+  {
     name: "map standard",
     match: /(^|\/)parks?\/|(^|\/)park_[^/]*$/,
     tests: [
