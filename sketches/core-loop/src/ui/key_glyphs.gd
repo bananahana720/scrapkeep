@@ -449,7 +449,8 @@ func _far_machine(delta: float) -> Vector3:
 			if far >= SHOOT_FROM and far < nearest and cam.global_position.direction_to(enemy.global_position).dot(-cam.global_basis.z) > SHOOT_CONE:
 				nearest = far
 				_prey = enemy
-	return _prey.global_position if is_instance_valid(_prey) else Vector3.INF
+	# Between two looks the machine can have left the world.
+	return _prey.global_position if is_instance_valid(_prey) and _prey.is_inside_tree() else Vector3.INF
 
 
 func _hump_ahead() -> Vector3:
