@@ -7,9 +7,10 @@ extends SceneTree
 # (c) its staves fly clear of the ball;
 # (d) it does not come down through the camera either;
 # (e) a half with nobody under it stays whole and solid, unless it would lie across the way down.
-# (f) nor does it close in round the camera of a ball that rolls along the trough under it, at 30 pictures a second.
+# (f) nor does it close in round the camera of a ball that rolls along the trough under it, at 30 pictures a second. The
+#     camera meets the open end for a moment only, so the ball comes sooner and later in steps shorter than a picture.
 # `-- spans=0-3` drops only these, so that several runs can share the work. (e) goes with the last span.
-# `-- along spans=0-3` does only (f).
+# `-- along` does only (f), on the half that showed it.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -23,6 +24,9 @@ const AFTER_S := 0.4
 const HIT_MPS := 4.0
 const HIGH_M := 16.0
 const PICTURES := 30
+const ALONG := [5, 1]
+const AHEAD_M := Vector2(-4.0, 5.0)
+const AHEAD_STEP_M := 0.6
 const ALONE_S := 6.0
 const CLEAR_M := 1.4
 # Out of the way of everything that falls.
@@ -40,9 +44,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await _boot()
 	if "along" in OS.get_cmdline_user_args():
-		await _build()
-		for i: int in _which():
-			await _along(i)
+		await _along(ALONG[0], ALONG[1])
 		await _leave()
 		return
 	for first_fast: bool in [false, true]:
@@ -50,6 +52,7 @@ func _run() -> void:
 		for i: int in _which():
 			await _come_down(i, first_fast)
 	if _which().has(_course.trough.spans.size() - 1):
+		await _along(ALONG[0], ALONG[1])
 		await _build()
 		await _alone()
 	await _leave()
@@ -188,25 +191,27 @@ func _under(i: int, half: int, fast: bool) -> void:
 	_t.check(name + "it does not come down through the camera", through == 0, "%d times" % through)
 
 
-# The ball comes along the trough at speed and each half in turn comes down on it.
-func _along(i: int) -> void:
+# The ball comes along the trough at speed and the half comes down on it.
+func _along(i: int, half: int) -> void:
 	Engine.max_fps = PICTURES
-	for half in 1 if _is_bridge(i) else 2:
+	var seen := {"pictures": 0, "inside": 0, "whole": 0, "at": []}
+	var ahead := AHEAD_M.x
+	while ahead <= AHEAD_M.y:
 		await _build()
 		var node: Node3D = _pieces(i, half)[0]
 		var line = _course.trough.line
 		var d := _middle(i, half)
 		var way: Vector3 = (line.tangent(d) * Vector3(1.0, 0.0, 1.0)).normalized() * FAST_MPS
-		var spot := _on_ground(line.at(d))
+		var falls: float = sqrt(2.0 * (node.position.y - _pieces(i, half)[1].position.y) / _course.FALL_GRAVITY) + half * _course.HALF_LATE_S
 		_drop(i)
-		var falls: float = sqrt(2.0 * maxf(node.position.y - _pieces(i, half)[1].position.y, 1.0) / _course.FALL_GRAVITY) + half * _course.HALF_LATE_S
-		_game.player.reset_to(_on_ground(spot - way * falls), way)
+		_game.player.reset_to(_on_ground(line.at(d) + way.normalized() * ahead - way * falls), way)
 		_game.camera.snap(way.normalized())
-		var seen := {"pictures": 0, "inside": 0}
 		var look := func() -> void:
 			var lens := _lens_over(i, half, node)
 			seen.pictures += 1
-			seen.inside += int(node.visible and lens > 0.0 and lens < _course.trough.wall_height() and _on_piece(i, half, node, _game.player.shown_position()).z < 0.0)
+			if node.visible and lens > 0.0 and lens < _course.trough.wall_height() and _on_piece(i, half, node, _game.player.shown_position()).z < 0.0:
+				seen.inside += 1
+				seen.at.append(snappedf(ahead, 0.1))
 		var each := func() -> void: look.call_deferred()
 		process_frame.connect(each)
 		for tick in int((falls + AFTER_S) * Engine.physics_ticks_per_second):
@@ -214,8 +219,10 @@ func _along(i: int) -> void:
 				_game.player.set_velocity_now(_game.player.state.velocity.normalized() * FAST_MPS)
 			await physics_frame
 		process_frame.disconnect(each)
-		_t.check("(f) span %d half %d, 25 m/s along it: the camera is never in it with the ball under it" % [i, half], seen.inside == 0 and not node.visible, "%d of %d pictures, %s" % [seen.inside, seen.pictures, "whole" if node.visible else "in pieces"])
+		seen.whole += int(node.visible)
+		ahead += AHEAD_STEP_M
 	Engine.max_fps = 0
+	_t.check("(f) span %d half %d, 25 m/s along it: the camera is never in it with the ball under it" % [i, half], seen.inside == 0 and seen.whole == 0, str(seen))
 
 
 # How far the camera is over the floor of this piece, negative under it. INF beside it.
