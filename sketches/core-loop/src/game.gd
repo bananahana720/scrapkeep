@@ -1742,6 +1742,10 @@ func keep_seen(key: String) -> void:
 		push_warning("game: %s seen but not saved: %s" % [key, ctx.profile.last_error])
 
 
+func cage_opened_before(quest: String) -> bool:
+	return progress.cage_opened(ctx.profile, quest)
+
+
 func worlds_beaten() -> Array[int]:
 	return progress.worlds_beaten(ctx.profile)
 
