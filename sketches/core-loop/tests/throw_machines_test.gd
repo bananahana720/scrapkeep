@@ -5,7 +5,7 @@ extends SceneTree
 # (b) no throw leaves the ball slower than it came, whoever plays and however badly timed.
 # (c) from the foot of the truck ramp, straight down the pit and fast, with the bounds in RAMP_GOAL.
 # `--part=goal|60|90|120|weight|nohelp|mash|ramp` runs one share, `--part=rampmore` prints the ramp at other rates,
-#     weights and lanes, `--rows=<file>` another layout.
+#     weights and lanes, `--part=rampmiss` the way of a ball that passes the first machine, `--rows=<file>` another layout.
 # PLANT --plant-help -> (a) every hit gets the full help, the fourth throw too
 # Evidence limit: flat floor, no park, no feel. The stand-ins say what the rules allow, not what is fun.
 
@@ -19,13 +19,19 @@ const ThrowPlayer := preload("res://tests/support/throw_player.gd")
 
 # What a ball has when it leaves the road.
 const GOAL_MPS := 17.0
-const GOAL := {"two": 14, "forward": 4, "look": 3, "steer": 6, "timed": 12}
-# The truck ramp ends here, 18 m wide, and points straight down the pit.
-const RAMP := Vector2(130.0, 95.0)
-const RAMP_MPS := [24.0, 30.0, 36.0]
-const RAMP_BESIDE := [-3.0, 0.0, 3.0]
-const RAMP_EDGE := [-7.0, -5.0, -1.5, 1.5, 5.0, 7.0]
-const RAMP_GOAL := {"two": 7, "none": 1, "steer": 8, "timed": 9}
+const GOAL := {"two": 14, "none": 6, "forward": 4, "look": 3, "steer": 6, "timed": 12}
+# The truck ramp points straight down the pit. What a ball has at this point was measured on the ramp's own shape.
+const RAMP := Vector2(130.0, 100.0)
+const RAMP_MPS := [25.0, 29.0, 34.0]
+const RAMP_BESIDE := [-5.0, -3.0, 0.0, 3.0, 5.0]
+const RAMP_FAR := 8.4
+const RAMP_GOAL := {"two": 12, "none": 1, "steer": 10, "timed": 14}
+# The bench wall beside the line, and lanes that pass the first machine: at its ends, and up to 8 m beyond them.
+const WALL_X := 151.0
+# Known and open: at x 142 to 143 the narrow end of the first machine throws a ball into the wall, which all but
+# stops it. No ball measured on the ramp gets there.
+const MISS_X := [150.0, 147.0, 144.0, 143.0, 142.0, 119.0, 118.0, 117.0, 114.0, 111.0]
+const MISS_S := 5.0
 const FEW := [-12.0, -6.0, 0.0, 6.0, 12.0]
 const MASSES := {"light": 3.0, "game": 6.0, "heavy": 24.0}
 const RUN_S := 9.0
@@ -40,6 +46,8 @@ var _machines
 var _rows: Array
 var _least := {}
 var _last_bend := 0.0
+var _quiet_s := QUIET_S
+var _trail := ""
 var _part := ""
 var _start := ThrowPlayer.ROAD
 var _heading := ThrowPlayer.ROAD_DEG
@@ -87,6 +95,7 @@ func _run() -> void:
 		for who in ["forward", "look", "steer", "timed"]:
 			got[who] = await _table(90, "game", who, [GOAL_MPS], wide)
 			_t.check("two hits for %s" % who, got[who][2] >= GOAL["two"], "%d of 15" % got[who][2])
+		_t.check("no keys seldom finish", got["none"][4] <= GOAL["none"], "%d of 15" % got["none"][4])
 		_t.check("holding W seldom finishes", got["forward"][4] <= GOAL["forward"], "%d of 15" % got["forward"][4])
 		_t.check("turning only the view finishes some", got["look"][4] >= GOAL["look"] and got["look"][4] > got["forward"][4], "%d of 15" % got["look"][4])
 		_t.check("steering finishes more", got["steer"][4] >= GOAL["steer"] and got["steer"][4] > got["forward"][4], "%d of 15" % got["steer"][4])
@@ -103,21 +112,30 @@ func _run() -> void:
 	if _asked("mash"):
 		await _table(90, "game", "mash", [14.0, 26.0, 35.0, 45.0], FEW)
 		await _table(90, "game", "timed", [45.0], FEW)
-	if _asked("ramp"):
+	if _part.begins_with("ramp"):
+		_wall()
+	if _part == "ramp":
 		var got := {}
 		for who in ["none", "forward", "look", "steer", "timed"]:
 			got[who] = await _ramp(90, "game", who, RAMP_BESIDE)
-		_t.check("down the ramp W alone hits twice", got["forward"][2] >= RAMP_GOAL["two"], "%d of 9" % got["forward"][2])
-		_t.check("down the ramp no keys, no line", got["none"][4] <= RAMP_GOAL["none"], "%d of 9" % got["none"][4])
-		_t.check("down the ramp steering pays", got["steer"][4] >= RAMP_GOAL["steer"], "%d of 9" % got["steer"][4])
-		_t.check("down the ramp timing always pays", got["timed"][4] >= RAMP_GOAL["timed"], "%d of 9" % got["timed"][4])
+		var of := RAMP_BESIDE.size() * RAMP_MPS.size()
+		_t.check("down the ramp W alone hits twice", got["forward"][2] >= RAMP_GOAL["two"], "%d of %d" % [got["forward"][2], of])
+		_t.check("down the ramp no keys, no line", got["none"][4] <= RAMP_GOAL["none"], "%d of %d" % [got["none"][4], of])
+		_t.check("down the ramp steering pays", got["steer"][4] >= RAMP_GOAL["steer"], "%d of %d" % [got["steer"][4], of])
+		_t.check("down the ramp timing pays more", got["timed"][4] >= RAMP_GOAL["timed"] and got["timed"][4] > got["steer"][4], "%d of %d" % [got["timed"][4], of])
 	if _part == "rampmore":
 		for who in ["none", "forward", "look", "steer", "timed"]:
 			for rate in [60, 120]:
 				await _ramp(rate, "game", who, RAMP_BESIDE)
 			for mass in ["light", "heavy"]:
 				await _ramp(90, mass, who, RAMP_BESIDE)
-			await _ramp(90, "game", who, RAMP_EDGE)
+			# The worst that came down it: far aside, and aimed outward.
+			await _ramp(90, "game", who, [RAMP_FAR], 3.0)
+			await _ramp(90, "game", who, [-RAMP_FAR], -3.0)
+	if _part == "rampmiss":
+		_quiet_s = MISS_S
+		for who in ["none", "forward", "steer"]:
+			await _ramp(90, "game", who, MISS_X.map(func(x): return x - RAMP.x))
 	if _asked("nohelp"):
 		_machines.help = 0.0
 		for who in ["none", "forward", "steer", "timed"]:
@@ -132,13 +150,23 @@ func _asked(part: String) -> bool:
 	return _part in ["", part]
 
 
-# The nine arrivals and more: every speed from every lane beside the middle of the ramp.
-func _ramp(rate: int, mass: String, who: String, beside: Array) -> Array:
+func _wall() -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(20.0, 20.0, 160.0)
+	body.add_child(shape)
+	body.position = Vector3(WALL_X + 10.0, 10.0, 164.0)
+	_world.add_child(body)
+
+
+# Every speed from every lane beside the middle of the ramp.
+func _ramp(rate: int, mass: String, who: String, beside: Array, off := 0.0) -> Array:
 	var all := [0, 0, 0, 0, 0]
 	_heading = 0.0
 	for x in beside:
 		_start = RAMP + Vector2(x, 0.0)
-		var got: Array = await _table(rate, mass, who, RAMP_MPS, [0.0])
+		var got: Array = await _table(rate, mass, who, RAMP_MPS, [off])
 		for i in all.size():
 			all[i] += got[i]
 	_start = ThrowPlayer.ROAD
@@ -170,7 +198,7 @@ func _table(rate: int, mass: String, who: String, speeds: Array, angles: Array) 
 					_last_bend = maxf(_last_bend, absf(h.bend))
 				line += " %s%s(%.0f>%.0f t%.2f off%+.0f bend%+.0f)" % [h.id, "*" if h.timed else "", h.came, h.left, h.tick / float(rate),
 					rad_to_deg(h.off), rad_to_deg(h.bend)]
-			print("ROW %s%d %s %s v%.0f a%+.0f n%d%s" % [tag, rate, mass, who, speed, angle, hits.size(), line])
+			print("ROW %s%d %s %s x%.0f v%.0f a%+.0f n%d%s%s" % [tag, rate, mass, who, _start.x, speed, angle, hits.size(), line, " |" + _trail if _trail != "" else ""])
 	print("SUM %s%d %s %s of %d: 1+ %d, 2+ %d, 3+ %d, line %d" % [tag, rate, mass, who, reached[0], reached[1], reached[2], reached[3], reached[4]])
 	return reached
 
@@ -188,9 +216,12 @@ func _shot(speed: float, angle: float, who: String, n: int) -> Array:
 	var hits := []
 	var quiet := 0.0
 	var tick := 1.0 / Engine.physics_ticks_per_second
+	_trail = ""
 	for i in int(RUN_S / tick):
 		var v: Vector3 = _player.state.velocity
 		var at: Vector3 = _player.ball_position()
+		if _part == "rampmiss" and i % int(0.5 / tick) == 0:
+			_trail += " %.0f,%.0f/%.0f" % [at.x, at.z, v.length()]
 		if not hits.is_empty() and i == hits[-1]["tick"] + 1:
 			hits[-1]["left"] = v.length()
 		var aim: Vector3 = _player.held_heading()
@@ -207,7 +238,7 @@ func _shot(speed: float, angle: float, who: String, n: int) -> Array:
 				hits.append(hit)
 				quiet = 0.0
 			_player.add_velocity(hit["velocity"] - v)
-		elif quiet > QUIET_S or (hits.size() >= 4 and quiet > 0.2):
+		elif quiet > _quiet_s or (hits.size() >= 4 and quiet > 0.2):
 			break
 		hands.play(tick, at, v, _player.drive_basis, hits.size(), quiet)
 		_player.drive_basis = Basis.looking_at(Vector3(sin(hands.facing), 0.0, cos(hands.facing)))
