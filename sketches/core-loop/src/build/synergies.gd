@@ -205,8 +205,12 @@ static func active(counted: Dictionary, held: Array) -> Array:
 
 # Any two parts of a maker wake its other tricks, unless those two are just a pair-only trick's own.
 static func _any_two(maker: String, count: int, held: Array) -> bool:
-	return count > AT or count == AT and not ROWS.keys().any(func(key): return pair_only(key)
-		and ROWS[key]["maker"] == maker and _holds_all(held, [callout(key)["a"], callout(key)["b"]]))
+	if count != AT:
+		return count > AT
+	for key in ROWS:
+		if pair_only(key) and ROWS[key]["maker"] == maker and _holds_all(held, [callout(key)["a"], callout(key)["b"]]):
+			return false
+	return true
 
 
 # The other half of a pair-only trick, or "".
