@@ -32,6 +32,10 @@ const EARTH_TONES := {"park_pit": Color("5e544b"), "park_sinkhole": Color("35323
 const EARTH_FALLBACK := Color("5a5149")
 static var _earth_mats := {}
 
+
+static func reset_for_tests() -> void:
+	_earth_mats.clear()
+
 var hidden := true
 var bursts := 0
 var slam_kills := 0
@@ -199,12 +203,12 @@ func _earth_material() -> StandardMaterial3D:
 	var tone: Color = EARTH_TONES.get(map_id, EARTH_FALLBACK)
 	var key := tone.to_html(false)
 	if not _earth_mats.has(key):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = tone
+		var mat := Palette.solid(tone, 0.0).duplicate() as StandardMaterial3D
 		mat.vertex_color_use_as_albedo = true
 		mat.roughness = 0.96
 		mat.metallic = 0.0
 		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		Palette.surface_grain(mat)
 		_earth_mats[key] = mat
 	return _earth_mats[key]
 
