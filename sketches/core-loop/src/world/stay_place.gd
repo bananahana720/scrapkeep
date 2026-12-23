@@ -20,6 +20,7 @@ const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const LoopTally := preload("res://src/core/loop_tally.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const SluiceWheel := preload("res://src/world/sluice_wheel.gd")
 
 const MODEL_PATH := "res://assets/models/%s.glb"
 const HIT_UP_M := 5.0
@@ -37,10 +38,7 @@ const IDLE_TURN := 0.5
 const RAISE_TURN := 7.0
 const FURLED := 0.07
 const DISC_TOP := 0.55
-# The model's wheel turns round this axle, in front of the stand it is on. All in the model's own metres.
-const AXLE := Vector3(0.0, 2.95, 0.58)
-# The base plate of the stand reaches to 0.46, the wheel begins at 0.48.
-const WHEEL_FROM_Z := 0.47
+# Where the wheel lies in front of its stand, in the model's own metres.
 const LIE_AT := Vector3(0.0, 0.14, 2.2)
 const LIE_S := 0.7
 
@@ -300,7 +298,7 @@ func _build() -> void:
 	add_child(thing)
 	var model := thing.find_child("Wheel", true, false) as MeshInstance3D
 	if model != null:
-		_wheel = _take_wheel_off(model)
+		_wheel = SluiceWheel.take_off(model)
 	for stand in _row.get("stands", []):
 		_box(stand.size, "steel").position = _ground(stand.at) + Vector3.UP * float(stand.size[1]) * 0.5
 	for index in steps():
@@ -311,38 +309,6 @@ func _build() -> void:
 		body.rotation.y = deg_to_rad(float(piece.yaw_deg))
 		_pieces.append({"row": piece, "node": body, "foot": _ground(piece.at), "t": 0.0})
 		_pose(_pieces[-1])
-
-
-# The model is one mesh with its foot at zero, so turned as it is it would swing through the ground. The wheel is what
-# lies in front of the stand: it becomes a piece of its own that turns round the axle.
-func _take_wheel_off(body: MeshInstance3D) -> Node3D:
-	var axle := Node3D.new()
-	axle.name = "Axle"
-	axle.position = AXLE
-	var stand := ArrayMesh.new()
-	var wheel := ArrayMesh.new()
-	for surface in body.mesh.get_surface_count():
-		var arrays := body.mesh.surface_get_arrays(surface)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var parts := [PackedInt32Array(), PackedInt32Array()]
-		for i in range(0, corners.size(), 3):
-			var front := points[corners[i]].z > WHEEL_FROM_Z and points[corners[i + 1]].z > WHEEL_FROM_Z and points[corners[i + 2]].z > WHEEL_FROM_Z
-			parts[int(front)].append_array(corners.slice(i, i + 3))
-		for part in 2:
-			if parts[part].is_empty():
-				continue
-			arrays[Mesh.ARRAY_INDEX] = parts[part]
-			var into: ArrayMesh = [stand, wheel][part]
-			into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			into.surface_set_material(into.get_surface_count() - 1, body.get_active_material(surface))
-	body.mesh = stand
-	var view := MeshInstance3D.new()
-	view.mesh = wheel
-	view.position = -AXLE
-	axle.add_child(view)
-	body.add_child(axle)
-	return axle
 
 
 func _box(size: Array, look: String) -> MeshInstance3D:
@@ -390,7 +356,7 @@ func _move_pieces(delta: float) -> void:
 		# It turns slowly while it still takes a hit, and stands still when it does not.
 		_turn = fposmod(_turn + delta * (RAISE_TURN if moving else IDLE_TURN if can_raise() else 0.0), TAU)
 	var fallen := _lie * _lie
-	_wheel.transform = Transform3D(Basis(Vector3.LEFT, PI * 0.5 * fallen) * Basis(Vector3.BACK, _turn), AXLE.lerp(LIE_AT, fallen))
+	_wheel.transform = Transform3D(Basis(Vector3.LEFT, PI * 0.5 * fallen) * Basis(Vector3.BACK, _turn), SluiceWheel.AXLE.lerp(LIE_AT, fallen))
 
 
 # "rise" lifts a piece until its foot is at "high". "unfurl" lifts a rolled cloth by its upper edge, then lets it fall open.
