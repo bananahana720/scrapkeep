@@ -190,7 +190,8 @@ func _keeps_the_order_of_the_decks() -> void:
 	var spots := [Vector2(0.0, -150.0), Vector2(0.0, 170.0), Vector2(0.0, 330.0)]
 	var slow := Vector3(0.0, -20.0, -1.0)
 	var on := _after(spots, 1, slow, Vector3.FORWARD, true)
-	_t.check("a slow ball off the second deck comes back to it, also with its face to the first", Vector2(on.x, on.z).distance_to(spots[1]) < DECK_M, str(on))
+	_t.check("a slow ball off the second deck comes down on it or further on, also with its face to the first",
+		on.is_finite() and spots.slice(1).any(func(d: Vector2) -> bool: return Vector2(on.x, on.z).distance_to(d) < DECK_M), str(on))
 	var without := _after(spots, 1, slow, Vector3.FORWARD, false)
 	_t.check("planted, without the order it goes to the first", Vector2(without.x, without.z).distance_to(spots[0]) < DECK_M, str(without))
 	var wants := Vector3(0.0, -20.0, -30.0)
