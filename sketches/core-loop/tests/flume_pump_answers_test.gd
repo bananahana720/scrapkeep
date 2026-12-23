@@ -519,7 +519,8 @@ func _glass() -> void:
 func _under_the_horns() -> void:
 	var p = game.player
 	var hz := Engine.physics_ticks_per_second
-	var parts: Array = view.find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return part.mesh != null)
+	# Only the machine: the floor marks beside it come and go.
+	var parts: Array = view.get_node("Machine").find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return part.mesh != null)
 	var shapes := {}
 	for speed: float in [15.0, 22.0]:
 		for spin: float in [1.0, -1.0]:
