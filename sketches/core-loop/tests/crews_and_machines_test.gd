@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-ghost-cart -> [a machine that flies at it from the side is never inside the cart]
+# PLANT --plant-soft-stone -> [the great ball breaks a light machine in its way]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -39,6 +40,7 @@ func _initialize() -> void:
 	_game.world.director.paused = true
 	_game.run.set_max_hp(100000.0)
 	await _check_cart()
+	await _check_great_ball()
 	quit(_t.verdict())
 
 
@@ -127,3 +129,39 @@ func _check_cart() -> void:
 	_clear()
 	for i in 5:
 		await physics_frame
+
+
+# Lured into its way: the light one breaks and leaves what any machine leaves, the heavy one is hurt and flies aside, and who
+# stands beside the groove feels nothing.
+func _check_great_ball() -> void:
+	var one: Dictionary = _game.world.crews.rounds[0]
+	var stone = one.stone
+	var road = one.roads[0]
+	var spot: Vector3 = road.at
+	var out := Vector3(spot.x, 0.0, spot.z).normalized()
+	if T.plant_active("--plant-soft-stone"):
+		one.runs_over = {"damage": 0.0, "throws": 0.0}
+	stone.clock = fposmod(stone.path.wait_on_lap(road.metre, 0.0) - 0.6, stone.path.lap_s())
+	var light := _place("chaser", spot)
+	var heavy := _place("plated_brute", spot + out.cross(Vector3.UP) * 4.0)
+	var beside := _place("chaser", spot + out * 14.0)
+	var paid := [0]
+	light.died.connect(func(_at: Vector3, scrap: int) -> void: paid[0] += scrap)
+	var kills: int = _game.run.kills
+	var whole := [heavy.hp, beside.hp]
+	var hurt: float = _game.run.hp
+	var far := 0.0
+	var under := INF
+	for i in Engine.physics_ticks_per_second * 2:
+		var at := spot + out * 34.0
+		_game.player.reset_to(Vector3(at.x, _game.ctx.terrain.height(at.x, at.z) + 1.1, at.z), Vector3.ZERO)
+		await physics_frame
+		if is_instance_valid(heavy):
+			far = maxf(far, absf((heavy.global_position - spot).dot(out)))
+			under = minf(under, heavy.global_position.distance_to(stone.centre()))
+	_t.check("the great ball breaks a light machine in its way", not is_instance_valid(light) and paid[0] > 0 and _game.run.kills > kills, "%d scrap, %d kills" % [paid[0], _game.run.kills - kills])
+	var lives := is_instance_valid(heavy)
+	_t.check("a heavy one is hurt and flies aside, not under it", lives and heavy.hp < whole[0] and far > 14.0 and under > stone.RADIUS - 1.0, "hp %.0f of %.0f, %.1f m aside, nearest %.1f m to its middle" % [heavy.hp if lives else 0.0, whole[0], far, under])
+	_t.check("who stands beside the groove is not touched", is_instance_valid(beside) and beside.hp == whole[1])
+	_t.eq("nor the ball", _game.run.hp, hurt)
+	_clear()

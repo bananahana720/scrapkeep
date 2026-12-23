@@ -140,7 +140,10 @@ const ROUNDS := {
 		# shows "warn_s" before it is on the road, the other one "then_s" before.
 		"roads": [{"deg": 0.0, "half_m": 9.0, "stand_m": 6.0, "warn_s": 2.8, "then_s": BEAT_S * 2.0}],
 		"calm_m": CALM_M,
-		# What it costs to be thrown off its way.
+		# What a machine gets that it rolls over: a light one breaks. Who holds out flies aside, a machine of weight 1 at "throws",
+		# a heavier one slower.
+		"runs_over": {"damage": 120.0, "throws": 36.0},
+		# What it costs the player to be thrown off its way.
 		"hurts": 10.0},
 }
 
