@@ -11,7 +11,7 @@ and ends on the moment the event comes. Which park plays which is in BY_ZONE.
   drop_needle_slam       the strike: a tearing crack, a deep slam, the roll off the rock
   riser_steam_build      the collector boils over: pressure and hiss that flare up and then hold
   drop_steam_blast       it blows: a crack, then the blast
-  riser_cargo_winch      a crew barge comes down its cable in the Islands: one long rope groan, then a winch under load
+  riser_cargo_winch      a crew barge comes down its cable in the Islands: an iron ratchet that runs faster and faster
   drop_cargo_crash       the cargo crashes down, and one iron clank as it settles
   riser_timber_strain    the same barge in the Crown, where it is a timber raft: beams strain and crack
   drop_timber_collapse   the raft comes down: beams collapse, the last one bounces
@@ -277,39 +277,51 @@ def gust(n, lo, hi):
     return unit(noise(n, lo, hi)) + 0.5 * unit(noise(n, lo * 0.35, lo * 1.3))
 
 
+def pawl(weight=1.0):
+    """The ratchet's pawl falls into the next tooth: a clack of hard iron with its body at 1 to 3 kHz."""
+    x = np.zeros(int(0.22 * RATE))
+    add(x, 0, iron(0.0625, 1.8) * 0.9)
+    add(x, 0.005, iron(0.25, 1.8) * 1.5 * weight)
+    return band(x, 1000, 3000)
+
+
 def riser_cargo_winch():
     t = t_of(WARN_S)
     n, far = len(t), t / t[-1]
-    x = unit(noise(n, 40, 230)) * slow(n, 14, 0.25) * (0.3 + 0.7 * far) * 1.1
-    add(x, 0, rope_groan(0.68, 24, 41) * 1.9)
-    add(x, 1.18, rope_groan(0.66, 40, 74, 1.12) * 1.1)
-    # From then on the timbers knock in their joints, closer and closer.
-    at = 0.56
-    while at < WARN_S - 0.03:
-        go = at / WARN_S
-        add(x, at, iron(rng.uniform(0.5, 0.74), 0.6) * (0.3 + 0.7 * go) * rng.uniform(0.55, 1.2) * 1.8)
-        at += 0.19 * (0.052 / 0.19) ** go * rng.uniform(0.55, 1.5)
-    for at, seconds, amount in ((0.77, 0.22, 0.6), (1.27, 0.59, 0.75)):
-        m = t_of(seconds)
-        strain = gust(len(m), 700, 5000) * np.minimum(m / 0.012, 1) * np.exp(-m / (seconds * 0.45))
-        add(x, at, strain * amount)
-        add(x, at, iron(0.35, 0.4) * amount * 1.6)
-    return canyon(band(x, None, 6000, 1), 0.4, 0.35, 3000)
+    x = unit(noise(n, 40, 230)) * slow(n, 14, 0.25) * (0.3 + 0.7 * far) * 0.2
+    # The first tooth is the clearest, so the warning is heard from its first moment. Then the drum runs away.
+    teeth = [0.0, 0.085]
+    while teeth[-1] < WARN_S - 0.05:
+        teeth.append(teeth[-1] + 0.085 * (0.042 / 0.085) ** (teeth[-1] / WARN_S) * rng.uniform(0.92, 1.08))
+    # Under each click iron drags on iron and dies away before the next one.
+    drag = np.zeros(n)
+    for i, at in enumerate(teeth):
+        if i == 0:
+            add(x, at, pawl(1.5) * 2.0)
+        else:
+            add(x, at, pawl(rng.uniform(0.85, 1.15)) * (1.65 + 0.35 * at / WARN_S) * rng.uniform(0.9, 1.1))
+        add(drag, at, np.exp(-t_of(0.2) / 0.04) * 1.6)
+    x += unit(noise(n, 1050, 2400)) * drag * 2.0
+    add(x, 0.05, rope_groan(0.68, 24, 41, 2.6) * 0.125)
+    add(x, 1.18, rope_groan(0.66, 40, 74, 2.8) * 0.15)
+    # The file's loudness is fixed, so its first second gets the larger share of it.
+    x *= np.interp(t, [0, 0.35, 0.95, 1.3, WARN_S], [1.4, 1.0, 1.0, 0.65, 0.72])
+    return canyon(x, 0.4, 0.2, 5000)
 
 
 def drop_cargo_crash():
     t = t_of(2.1)
     n = len(t)
-    x = unit(noise(n, 30, 130)) * np.exp(-t / 0.2) * 3.6
-    add(x, 0, iron(0.95, 0.8) * 3.2)
+    x = unit(noise(n, 45, 160)) * np.exp(-t / 0.16) * 3.4
+    add(x, 0, iron(0.95, 0.8) * 2.4)
     add(x, 0.004, iron(0.6, 0.8) * 2.2)
-    burst = unit(noise(n, 350, 7500)) * np.exp(-t / 0.2) * 2.0 + unit(noise(n, 90, 700)) * np.exp(-t / 0.3) * 1.7
-    x += burst * np.minimum(t / 0.008, 1) * (0.8 + 0.2 * slow(n, 35))
-    # Crates tumble for half a second. Then one piece of iron settles, and nothing more.
-    for at, size, amount in ((0.17, 0.66, 1.5), (0.29, 0.74, 1.3), (0.38, 0.58, 0.9), (0.52, 0.7, 0.8)):
+    burst = unit(noise(n, 1100, 4500)) * np.exp(-t / 0.2) * 5.4 + unit(noise(n, 120, 900)) * np.exp(-t / 0.2) * 0.9
+    x += burst * np.minimum(t / 0.003, 1) * (0.7 + 0.3 * slow(n, 35))
+    # Crates burst and tumble for half a second. Then one piece of iron settles, and nothing more.
+    for at, size, amount in ((0.09, 0.3, 2.0), (0.17, 0.5, 2.0), (0.29, 0.36, 1.8), (0.38, 0.45, 1.5), (0.52, 0.5, 1.0)):
         add(x, at, iron(size, 0.55) * amount)
-    add(x, 1.02, iron(0.5, 2.6) * 1.5)
-    return canyon(x, 1.0, 0.6, 2400)
+    add(x, 1.02, iron(0.5, 2.6) * 1.2)
+    return canyon(x, 0.9, 0.4, 3400)
 
 
 def boards(seconds):
