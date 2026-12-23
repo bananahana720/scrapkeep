@@ -2,9 +2,11 @@ extends SceneTree
 
 # (a) a burst shows at once where it is called; (b) it has fallen after its time and its patch has dried later;
 # (c) a third one takes over the oldest; (d) clear() ends all of them; (e) nothing is built by a burst;
-# (f) no side of a face is wider than half a ball at the skirt's usual reach.
+# (f) no side of a face is wider than half a ball at the skirt's usual reach; (g) it lies on uneven ground, and a pit
+# beside it does not pull it down; (h) its drops and its sound stand ready before the first one.
 
 const WaterBurst := preload("res://src/presentation/water_burst.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const T := preload("res://tests/support/t.gd")
 
 var t := T.new("water_burst_test")
@@ -41,8 +43,31 @@ func _run() -> void:
 	t.eq("(e) no burst builds a node", water.find_children("*", "", true, false).size(), built)
 	water.clear()
 	t.eq("(d) cleared", water.standing() + _shown(water).size(), 0)
+	water.ground = func(x: float, _z: float) -> float: return -INF if x < -4.0 else 7.0 + x * 0.1
+	water.burst(Vector3(0, 7, 0), 5.0)
+	var lies: PackedFloat32Array = _shown_burst(water).looks[1].get_shader_parameter("ground_m")
+	t.near("(g) the ground rises towards +x", lies[8], 0.5, 0.001)
+	t.near("(g) half way out by half", lies[0], 0.25, 0.001)
+	t.eq("(g) a pit counts as level", lies[12], 0.0)
 	water.free()
+
+	var stage := Node3D.new()
+	root.add_child(stage)
+	WorldFx.install(stage, 1)
+	await process_frame
+	var ready_water := WaterBurst.new()
+	stage.add_child(ready_water)
+	var before := stage.find_children("*", "", true, false).size()
+	for i in 3:
+		ready_water.burst(Vector3(i, 0, 0))
+	t.eq("(h) a burst in a fight builds nothing", stage.find_children("*", "", true, false).size(), before)
+	t.check("(h) and throws its drops", stage.find_children("WorldFx_spill_burst_*", "GPUParticles3D", true, false).any(func(p): return p.emitting))
+	stage.free()
 	quit(t.verdict())
+
+
+func _shown_burst(water: Node3D) -> Node3D:
+	return water.get_children().filter(func(b): return b.visible).front()
 
 
 func _shown(water: Node3D) -> Array:

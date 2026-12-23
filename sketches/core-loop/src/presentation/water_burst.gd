@@ -6,7 +6,8 @@ extends Node3D
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
-const LOOK := preload("res://src/world/water_burst.gdshader")
+const THROWN := preload("res://src/world/water_burst.gdshader")
+const WET := preload("res://src/world/water_burst_floor.gdshader")
 
 const AT_ONCE := 2
 # It is this old when it is first drawn, so the picture of the hit already shows it standing.
@@ -26,6 +27,8 @@ class Burst:
 	var looks: Array[ShaderMaterial] = []
 
 
+# How high the ground lies at (x, z). Without it the floor counts as level.
+var ground := Callable()
 var _bursts: Array[Burst] = []
 
 
@@ -37,9 +40,12 @@ func _init() -> void:
 		burst.visible = false
 		for part in PARTS.size():
 			var look := ShaderMaterial.new()
-			look.shader = LOOK
-			look.set_shader_parameter("part", part)
-			look.set_shader_parameter("dries_s", DRIES_S)
+			look.shader = WET if part == 2 else THROWN
+			if part == 2:
+				look.set_shader_parameter("dries_s", DRIES_S)
+			else:
+				look.set_shader_parameter("part", part)
+			look.render_priority = 1 - part
 			burst.looks.append(look)
 			var view := MeshInstance3D.new()
 			view.name = PARTS[part]
@@ -52,6 +58,10 @@ func _init() -> void:
 		add_child(burst)
 
 
+func _ready() -> void:
+	WorldFx.prepare("water_burst")
+
+
 # `at` lies on the floor, in world space. `radius` is how far the skirt runs, in metres.
 func burst(at: Vector3, radius := 5.0) -> void:
 	var next := _bursts[0]
@@ -61,13 +71,30 @@ func burst(at: Vector3, radius := 5.0) -> void:
 	next.age = FIRST_S
 	next.visible = true
 	next.global_position = at
+	var lies := _lie_of(at, radius)
 	for look in next.looks:
 		look.set_shader_parameter("radius_m", radius)
+		look.set_shader_parameter("ground_m", lies)
 		look.set_shader_parameter("luck", fposmod(at.x * 0.137 + at.z * 0.311, 1.0))
+	for look in next.looks.slice(0, 2):
 		look.set_shader_parameter("runs", 0.0 if MotionPrefs.reduced_motion else 1.0)
 		look.set_shader_parameter("pale", FlashGuard.spike(0.45, 1.0))
 	_show(next)
 	WorldFx.fire("water_burst", at)
+
+
+# Two rings of eight, see water_burst_ground.gdshaderinc.
+func _lie_of(at: Vector3, radius: float) -> PackedFloat32Array:
+	var lies := PackedFloat32Array()
+	lies.resize(16)
+	if ground.is_valid():
+		for i in 16:
+			var turn := TAU * (i % 8) / 8.0
+			var far := radius * (0.5 if i < 8 else 1.0)
+			var y: float = ground.call(at.x + cos(turn) * far, at.z + sin(turn) * far)
+			# The edge of a pit is no floor to lie on.
+			lies[i] = clampf(y - at.y, -1.5, 1.5) if is_finite(y) else 0.0
+	return lies
 
 
 func clear() -> void:
