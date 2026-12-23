@@ -85,7 +85,8 @@ func let_out(body: Node3D, animator: AnimationPlayer, who: String) -> void:
 	_freed.name = "Freed"
 	add_child(_freed)
 	_thanked = false
-	_freed.setup(body, animator, who, ctx.player.shown_position(), ctx.player.state.velocity, _ground(ctx.terrain.stage))
+	_freed.setup(body, animator, who, ctx.player.shown_position(), ctx.player.state.velocity, _ground(ctx.terrain.stage),
+		-ctx.camera.yaw_basis().z)
 
 
 # The one who has just been freed, as long as they are about.
