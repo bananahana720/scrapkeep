@@ -86,9 +86,11 @@ func step(bodies: Array, view: Camera3D, ball: Vector3, delta: float, stands: Ar
 		_carry(body, out.has(body), first.has(body), delta)
 	for host: Node3D in stands:
 		_step_stand(host, eye, ahead, ball, far, delta)
+	# One that died or went to the far crowd is let go: its body comes back for another machine.
 	for id: int in _states.keys():
-		if not is_instance_id_valid(id):
-			_states.erase(id)
+		var host: Object = instance_from_id(id) if is_instance_id_valid(id) else null
+		if host == null or (host is Enemy and not close.has(host)):
+			_let_go(id)
 
 
 # How much of it stays, and how much of its outline.
@@ -119,16 +121,20 @@ func gone(body: Node3D) -> bool:
 
 
 func clear() -> void:
-	for id in _states:
-		if is_instance_id_valid(id):
-			var state := _states[id]
-			state.shown = Vector2(1.0, 0.0)
-			var host := instance_from_id(id) as Node3D
-			_show(host, state)
-			if host is Enemy:
-				host.gone_at_lens = false
-	_states.clear()
+	for id: int in _states.keys():
+		_let_go(id)
 	_last = 0
+
+
+func _let_go(id: int) -> void:
+	if is_instance_id_valid(id):
+		var state := _states[id]
+		state.shown = Vector2(1.0, 0.0)
+		var host := instance_from_id(id) as Node3D
+		_show(host, state)
+		if host is Enemy:
+			host.gone_at_lens = false
+	_states.erase(id)
 
 
 func _look(body: Enemy, eye: Vector3, ahead: Vector3, ball: Vector3, far: float, out: Dictionary, line: Dictionary) -> void:

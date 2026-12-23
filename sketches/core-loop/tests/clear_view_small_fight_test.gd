@@ -21,8 +21,9 @@ var _others: Array[Enemy] = []
 
 # Gets no machines while the fight is small.
 class CrowdOnly extends Cover:
-	func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = []) -> void:
-		super.present(bodies if bodies.size() > 8 else [], eye, ball, radius, hulls)
+	func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = [],
+			near: Cover.NearLens = null) -> void:
+		super.present(bodies if bodies.size() > 8 else [], eye, ball, radius, hulls, near)
 
 
 func _initialize() -> void:

@@ -5,6 +5,7 @@ extends SceneTree
 # measured: six machines round the ball seen from below, and a hit on a machine right before the lens.
 # Plant: -- --plant=edge (one threshold instead of two), --plant=strike (a warning does not count),
 # --plant=laid (a laid down plate counts as its machine),
+# --plant=dies (it does not die in that check),
 # --plant=own (the mark of a part with a rule of its own is not set) or --plant=off (nothing goes).
 
 const T := preload("res://tests/support/t.gd")
@@ -78,6 +79,7 @@ func _run() -> void:
 		_rule(hz)
 	_own_rule()
 	_laid_down()
+	_dies_hidden()
 	_in_line()
 	_outlines()
 	_things()
@@ -197,6 +199,27 @@ func _laid_down() -> void:
 	near.clear()
 	_body.laid = null
 	plate.transform = home
+
+
+# Its body goes back to the pool and comes again as another machine: nothing of it may stay hidden.
+func _dies_hidden() -> void:
+	var near := NearLens.new()
+	var body := _machine("chaser", _ball)
+	var toward := (_view.global_position - _ball).normalized()
+	body.global_position = _view.global_position - toward * 3.0
+	body.force_update_transform()
+	for i in 40:
+		near.step([body], _view, _ball, _step_s)
+	var was := near.gone(body) and body.gone_at_lens
+	if not T.plant_active("--plant=dies"):
+		body._dead = true
+	near.step([body], _view, _ball, _step_s)
+	var hidden := body.whole_body().filter(func(part) -> bool: return near.hides(part)).size()
+	var kept: Variant = body.machine.skin.get_instance_shader_parameter(NearLens.VALUE)
+	_t.check("it dies while it is gone: its body is given back whole", was and not body.gone_at_lens and hidden == 0 and kept == Vector2(1.0, 0.0),
+		"gone before: %s, now: %s, %d parts hidden, paint %s" % [was, body.gone_at_lens, hidden, kept])
+	near.clear()
+	body.free()
 
 
 # Three stand one behind the other on the way from the ball to the lens.
