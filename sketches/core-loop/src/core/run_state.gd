@@ -142,6 +142,8 @@ var tree_picks: Array[String] = []
 var tree_allowed := 0
 var tree_late_skipped := false
 var craft_turns: Array[String] = []
+# The Warden under the island fell: the sails on the decks are open for the rest of the run.
+var sails_out := false
 var _loaded_class_id := ""
 
 var _snapshot := {}
@@ -265,6 +267,7 @@ func begin(chosen_class: Resource) -> void:
 	tree_allowed = 0
 	tree_late_skipped = false
 	craft_turns.clear()
+	sails_out = false
 	parts.clear()
 	relics = {}
 	kills = 0
@@ -1235,6 +1238,7 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 		"entry_position": entry_position,
 		"entry_velocity": entry_velocity,
 		"camera_yaw": camera_yaw,
+		"sails_out": sails_out,
 	}
 	if not _stage_starts.has(stage):
 		_stage_starts[stage] = _snapshot.duplicate(true)
@@ -1306,6 +1310,7 @@ func restore() -> void:
 		Fabricators.reset_ingots(self)
 	relics = (_snapshot.get("relics", {}) as Dictionary).duplicate()
 	kills = _snapshot["kills"]
+	sails_out = bool(_snapshot.get("sails_out", false))
 	events_won.assign(_snapshot["events_won"])
 	FieldTools.restore(self, _snapshot.get(FieldTools.RUN_KEY, []))
 	var hotwire: Dictionary = _snapshot.get("hotwire", {})
@@ -1372,7 +1377,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
@@ -1440,6 +1445,8 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		"part_offers": _snapshot.get("part_offers", part_offers).duplicate(),
 		"trade_memory": TradePockets.to_doc(_snapshot.get("trade_memory", trade_memory)),
 	}, true)
+	if sails_out:
+		doc["sails_out"] = true
 	if not panels.is_empty():
 		doc["panels"] = Array(panels)
 	if not curses.is_empty():
@@ -1757,6 +1764,7 @@ func from_entrance_doc(doc) -> bool:
 	tree_late_skipped = bool(doc.get("tree_late_skipped", false))
 	craft_turns.assign(doc.get("craft_turns", []))
 	death_save_spent = bool(doc.get("death_save_spent", false))
+	sails_out = bool(doc.get("sails_out", false))
 	retries_spent = {}
 	for w in doc["retries_spent"]:
 		retries_spent[int(str(w))] = int(doc["retries_spent"][w])

@@ -283,6 +283,8 @@ def write(name, parts, budget):
     assert not any(kit.inside_out(o.data) for o in drawn), name + " holds a shell wound inside out"
     assert tris <= budget["tris"] and draws <= budget["draws"], name + " is over budget"
     common.export(root, path)
+    if name.endswith("_detail2"):
+        common.weld_vertices(path)  # 240 flat rivet heads: a third of the vertices are copies
     low, high = [lo[0], lo[2], -hi[1]], [hi[0], hi[2], -lo[1]]
     return {"min": [round(v, 4) for v in low], "max": [round(v, 4) for v in high],
             "size": [round(p - q, 4) for p, q in zip(high, low)]}

@@ -3,6 +3,7 @@ extends RefCounted
 const EventGround := preload("res://src/world/events/event_ground.gd")
 
 const Palette := preload("res://src/core/palette.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
 const Spillway := preload("res://src/world/map_spillway.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
@@ -62,7 +63,10 @@ class StageRoot extends Node3D:
 		if value == parked:
 			return
 		parked = value
-		visible = not parked
+		if parked:
+			StageReaper.let_go_of_lamps(self, hide)
+		else:
+			show()
 		position = Vector3.DOWN * PARK_DEPTH if parked else Vector3.ZERO
 		if is_inside_tree():
 			watch_additions(parked)
@@ -128,6 +132,8 @@ var _sample_holes := PackedByteArray()
 var _sample_under := PackedFloat32Array()
 var _sample_roofs := false
 var _sample_tubes: Array = []
+# Blocks that stand on the current stage and are ground until they go: id -> [Rect2, top y].
+var _lids := {}
 var _render: Array[Node3D] = []
 var _render_owner: Array[int] = []
 var last_use_usec := 0
@@ -209,6 +215,14 @@ static func _park_map(id: String, stage_number: int) -> RefCounted:
 			return park
 	var old: String = StageDefs.DEFS[clampi(stage_number, 1, StageDefs.COUNT) - 1]["map"]
 	return map_named(old, stage_number)
+
+
+func return_courses() -> Array:
+	var courses := []
+	for row in map().contraptions:
+		if row.kind == WaterTube.KIND and row.has("return_m"):
+			courses.append(WaterTube.Course.new(row))
+	return courses
 
 
 func map() -> RefCounted:
@@ -523,7 +537,8 @@ class Reaper extends Node:
 			root.park(true)
 			if root.is_inside_tree():
 				root.watch_additions(false)
-		root.visible = false
+		if root.visible:
+			StageReaper.let_go_of_lamps(root, root.hide)
 		root.process_mode = Node.PROCESS_MODE_DISABLED
 		var reaper := Reaper.new()
 		reaper.name = "Reaper"
@@ -559,16 +574,36 @@ func geometry_root(index: int) -> Node3D:
 	return _roots[_ensure(index)]
 
 
-# The plants of a stage give way to a rolling ball; returns where shrubs broke.
+## While a lid lies on `area`, everything that asks for the ground there gets at least `top`. -INF takes it off.
+func set_lid(id: String, area: Rect2, top: float) -> void:
+	if top == -INF:
+		_lids.erase(id)
+	else:
+		_lids[id] = [area, top]
+
+
+func _on_lids(x: float, z: float, ground: float) -> float:
+	for lid: Array in _lids.values():
+		if (lid[0] as Rect2).has_point(Vector2(x, z)):
+			ground = maxf(ground, lid[1])
+	return ground
+
+
+# The plants of a stage give way to a rolling ball; returns where something broke.
 func roll_through_plants(index: int, centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
-	var plants = _plants.get(index - 1)
-	if is_instance_valid(plants):
-		return plants.roll_through(centre, radius, velocity)
-	return [] as Array[Vector3]
+	var broken: Array[Vector3] = []
+	var root := _roots[index - 1] if index >= 1 and index <= _roots.size() else null
+	if not is_instance_valid(root):
+		return broken
+	# The park's own holder, and any a recipe has perched under this stage.
+	for plants: Node3D in root.get_tree().get_nodes_in_group(Flora.GROUP):
+		if root.is_ancestor_of(plants):
+			broken.append_array(plants.roll_through(centre, radius, velocity))
+	return broken
 
 
 func height(x: float, z: float) -> float:
-	var h := _under_rock(x, z, floor_height(x, z))
+	var h := _on_lids(x, z, _under_rock(x, z, floor_height(x, z)))
 	if overlays.is_empty():
 		return h
 	var ground := h
@@ -660,6 +695,8 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 				var d := _sample_grid[base + side + 1]
 				ground = a + (b - a) * fx + (c - a) * fz if fx + fz <= 1.0 else d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
 			var h := _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground
+			if not _lids.is_empty():
+				h = _on_lids(p.x, p.y, h)
 			if has_ids:
 				for id in ids:
 					h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
@@ -668,7 +705,7 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 	for k in points.size():
 		var p := points[k]
 		var ground := _floor(_sample_stage - 1, p.x, p.y)
-		var h := _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground
+		var h := _on_lids(p.x, p.y, _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground)
 		if has_ids:
 			for id in ids:
 				h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
@@ -986,10 +1023,16 @@ func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> v
 		_safe.roll(delta, ball, velocity, on_floor)
 
 
+# Whether the ball has been for a while where no way leads back into the park.
+func strayed() -> bool:
+	return _safe != null and _safe.strayed()
+
+
 # Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.
 func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
 	if _safe_ground() == null:
 		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
+	_safe.came_back()
 	var at: Vector2 = _safe.place()
 	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
 

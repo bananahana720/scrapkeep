@@ -161,6 +161,8 @@ func _spawn_next() -> void:
 	_spawned.clear()
 	var ahead: Vector3 = _anchor + ctx.terrain.entry_heading(1) * AHEAD
 	_boss = ctx.spawner.spawn_enemy(_kind, ctx.terrain.drop_point(ahead.x, ahead.z, float(Rogue.ROWS[_kind].half_height) + 0.2))
+	# Its last meeting: in the first one a rival leaves at half health and cannot be beaten.
+	_boss.meet(2)
 	_report("%s spawn" % _kind, _spawned == [_kind] and _boss.kind == _kind and _boss.hp > 0.0 and _boss.plating > 0.0,
 		"spawn_enemy published %s with %.0f hp, plating %.0f" % [_spawned, _boss.hp, _boss.plating])
 	_next("await_wind")

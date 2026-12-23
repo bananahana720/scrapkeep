@@ -7,6 +7,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 
 
 signal finished
@@ -51,6 +52,8 @@ var best_air := 0.0
 var rim_laps := 0
 var records: Array = []
 var captions: Array = []
+# After a world that ends untold the ride has no line either.
+var _untold := false
 var rescues := 0
 var vent_shots := 0
 # Throws in a row that nobody steered into or out of.
@@ -84,7 +87,8 @@ func build(ctx_ref) -> bool:
 	add_child(crater)
 	if not crater.build():
 		return false
-	captions = _caption_rows()
+	_untold = Worlds.ends_untold(ctx.stages.world_of(ctx.run.stage))
+	captions = [] if _untold else _caption_rows()
 	var presentation = ctx.root.get("presentation") if ctx.root != null else null
 	if presentation != null and presentation.has_method("dress_hole"):
 		presentation.dress_hole(crater)
@@ -101,7 +105,8 @@ func begin(carried: Vector3) -> void:
 	_build_overlay()
 	_set_the_scene(true)
 	_place(speed)
-	_show_word(BANNER, Palette.AMBER, 2.4, 64)
+	if not _untold:
+		_show_word(BANNER, Palette.AMBER, 2.4, 64)
 
 
 func _place(speed: float) -> void:
@@ -152,7 +157,7 @@ func leave() -> void:
 	if _leaving >= 0.0 or _done:
 		return
 	_leaving = 0.0
-	if _caption != null:
+	if _caption != null and not _untold:
 		_caption.text = CRASH
 
 

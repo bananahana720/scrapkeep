@@ -7,6 +7,10 @@ extends Node3D
 const Augments := preload("res://src/movement/augments.gd")
 
 const HOOK_RADIUS := 2.0
+const HOOK_BLOCK_SIZE := Vector3(1.70, 1.24, 0.94)
+const HOOK_BLOCK_AT := Vector3(0.0, 0.95, 0.0)
+const HOOK_SHANK_SIZE := Vector3(1.56, 1.98, 0.44)
+const HOOK_SHANK_AT := Vector3(0.05, -0.58, 0.0)
 const TAUT_SLACK_M := 0.6
 
 
@@ -23,12 +27,45 @@ class Hook extends AnimatableBody3D:
 		return false
 
 
+## Harpoon-only grab sphere on GRAPPLE_HANDLE_MASK so aim reach and tolerance stay
+## as authored without making the ball bounce off empty air around the drawn hook.
+class Grab extends StaticBody3D:
+	var target: PhysicsBody3D
+
+	func anchor_point(_hit: Vector3, _from = null) -> Vector3:
+		return target.global_position if is_instance_valid(target) else global_position
+
+	func anchor_velocity() -> Vector3:
+		return target.anchor_velocity() if is_instance_valid(target) and target.has_method("anchor_velocity") else Vector3.ZERO
+
+	func staggered() -> bool:
+		return false
+
+
+static func attach_grab(target: PhysicsBody3D, radius: float) -> Grab:
+	var grab := Grab.new()
+	grab.name = "Grab"
+	grab.target = target
+	grab.collision_layer = Augments.GRAPPLE_HANDLE_MASK
+	grab.collision_mask = 0
+	grab.add_to_group(Augments.ANCHOR_GROUP)
+	grab.add_to_group(Augments.WORLD_ANCHOR_GROUP)
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = radius
+	shape.shape = sphere
+	grab.add_child(shape)
+	target.add_child(grab)
+	return grab
+
+
 var hook: Hook
 var speed := 0.0
 
 var _row := {}
 var _player: Node3D
 var _bridge: Node3D
+var _grab: Grab
 var _was_velocity := Vector3.ZERO
 var _was_hung := false
 var _idle := 0.0
@@ -64,18 +101,23 @@ func setup(row: Dictionary, player: Node3D, paint: Callable) -> void:
 	if grab:
 		hook.add_to_group(Augments.ANCHOR_GROUP)
 		hook.add_to_group(Augments.WORLD_ANCHOR_GROUP)
-	var shape := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = HOOK_RADIUS
-	shape.shape = sphere
-	hook.add_child(shape)
-	var ball := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = HOOK_RADIUS
-	mesh.height = HOOK_RADIUS * 2.0
-	ball.mesh = mesh
-	ball.material_override = paint.call(null, Vector3.ZERO, Vector3.ZERO, "moves", false)
-	hook.add_child(ball)
+	var mat: Material = paint.call(null, Vector3.ZERO, Vector3.ZERO, "moves", false)
+	for part: Array in [[HOOK_BLOCK_AT, HOOK_BLOCK_SIZE], [HOOK_SHANK_AT, HOOK_SHANK_SIZE]]:
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = part[1]
+		shape.shape = box
+		shape.position = part[0]
+		hook.add_child(shape)
+		var view := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = part[1]
+		view.mesh = mesh
+		view.material_override = mat
+		view.position = part[0]
+		hook.add_child(view)
+	if grab:
+		_grab = attach_grab(hook, HOOK_RADIUS)
 	add_child(hook)
 	hook.global_position = Vector3(x, hook_y, float(row["park_z"]))
 	process_physics_priority = -10
@@ -94,7 +136,7 @@ func _physics_process(delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
 	var line: Dictionary = _player.grapple_rig_state()
-	var hung: bool = line["hooked"] and line["anchor_body"] == hook
+	var hung: bool = line["hooked"] and (line["anchor_body"] == hook or (_grab != null and line["anchor_body"] == _grab))
 	var velocity: Vector3 = _player.state.velocity
 	var at := hook.global_position
 	if hung:
