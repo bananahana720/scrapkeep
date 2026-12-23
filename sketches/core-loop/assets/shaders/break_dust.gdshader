@@ -13,7 +13,10 @@ instance uniform float alpha_scale = 0.85;
 varying vec3 puff_view;
 
 float _hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	// Whole-number arithmetic, so two neighbouring cells get the same value for their shared corner.
+	// A sine hash turns the last bit of rounding into another number, which draws square steps.
+	uvec2 q = uvec2(ivec2(p)) * uvec2(1597334673u, 3812015801u);
+	return float((q.x ^ q.y) * 1597334673u) * (1.0 / 4294967295.0);
 }
 
 float _noise(vec2 p) {
@@ -21,8 +24,8 @@ float _noise(vec2 p) {
 	vec2 f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(
-		mix(_hash(i), _hash(floor(i + vec2(1.5, 0.5))), u.x),
-		mix(_hash(floor(i + vec2(0.5, 1.5))), _hash(floor(i + 1.5)), u.x),
+		mix(_hash(i), _hash(i + vec2(1.0, 0.0)), u.x),
+		mix(_hash(i + vec2(0.0, 1.0)), _hash(i + vec2(1.0, 1.0)), u.x),
 		u.y
 	);
 }
