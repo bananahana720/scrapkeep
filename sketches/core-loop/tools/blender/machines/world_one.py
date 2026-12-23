@@ -97,8 +97,9 @@ def chaser():
            ChaserLegFR=((0, 0, 0), (0, -32, 0)), ChaserLegRR=((0, 0, 0), (0, -32, 0)))
     m.pose("stumble", ChaserBody=((0, 0.08, 0.10), (-13, -17, 12)), ChaserRam=((0, 0.45, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-70, 0, 26)), ChaserLegFR=((0, 0, 0), (0, 24, 0)))
     # Out of the way: it leans to where it will go, jumps with everything tucked in, and lands off balance.
-    m.pose("lean", ChaserBody=((0.16, 0, 0.0), (0, 21, 0)), ChaserRam=((0, -0.28, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-34, 0, 0)),
-           ChaserLegFR=((0, 0, 0), (0, -40, 0)), ChaserLegRR=((0, 0, 0), (0, -38, 0)), ChaserLegFL=((0, 0, 0), (0, 26, 0)), ChaserLegRL=((0, 0, 0), (0, -14, 0)))
+    # The whole machine lies over on its right wheels, the lamp far out, the front left wheel in the air. It has to be read from 20 m.
+    m.pose("lean", ChaserBody=((0.42, 0, 0.0), (0, 34, 0)), ChaserRam=((0, -0.28, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-34, 0, 0)),
+           ChaserLegFR=((0, 0, 0), (0, -44, 0)), ChaserLegRR=((0, 0, 0), (0, -48, 0)), ChaserLegFL=((0, 0, 0), (0, 6, 0)), ChaserLegRL=((0, 0, 0), (0, -58, 0)))
     m.pose("hop", ChaserBody=((0, 0, 0.12), (12, 8, 0)), ChaserRam=((0, -0.34, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-56, 0, 0)),
            ChaserLegFR=((0, 0, 0), (0, 24, 0)), ChaserLegRR=((0, 0, 0), (0, 24, 0)), ChaserLegFL=((0, 0, 0), (0, -24, 0)), ChaserLegRL=((0, 0, 0), (0, -24, 0)))
     m.pose("open", ChaserBody=((-0.06, 0, -0.14), (-9, -15, 8)), ChaserRam=((0, 0.42, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-64, 0, 18)),
