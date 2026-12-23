@@ -358,7 +358,8 @@ func _over(trial: Dictionary) -> bool:
 		var marked: int = trial.fight.rope_called(p, v)
 		trial.row.called = maxi(trial.row.called, marked)
 		trial.marked_s = trial.marked_s + 1.0 / HZ if marked >= 0 else 0.0
-		if steer and trial.marked_s >= REACT_S:
+		# Not before the sail is up: a key that is already held would keep it shut.
+		if steer and trial.marked_s >= REACT_S and not player.source.hold.is_empty():
 			player.drive_basis = Basis.looking_at((Fight.slice_at(marked, p.y) - p).slide(Vector3.UP).normalized())
 			player.source.hold = {"jump_held": true, "move": Vector2(0, 1)}
 	var push: Vector3 = trial.net.step(1.0 / HZ, p, v, -player.drive_basis.z, player.kit.gliding)

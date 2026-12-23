@@ -16,7 +16,7 @@ const Islands := preload("res://src/combat/warden_islands.gd")
 const HZ := 90
 const POOL := 48
 const SPEEDS := [14.0, 24.0, 30.0]
-const ANSWERS := ["nothing", "weave", "brake", "jump", "boost", "turn"]
+const ANSWERS := ["nothing", "weave", "brake", "jump", "boost", "boost_at_once", "turn"]
 const PLACES := 12
 const RING_M := 90.0
 const CENTRE := Vector3(0, 0, 520)
@@ -184,6 +184,8 @@ func _step(trial: Dictionary) -> bool:
 		player.events.boosted.connect(_note_boost.bind("%s at %d, %s" % [job.blow, job.speed, job.answer]), CONNECT_ONE_SHOT)
 		return false
 	var since := float(trial.tick - trial.aimed) / HZ
+	if job.answer == "boost_at_once" and trial.tick == trial.aimed + 1:
+		player.source.press = {"boost_pressed": true}
 	if since >= REACT_S and since - REACT_S < 1.5 / HZ:
 		match job.answer:
 			"brake":

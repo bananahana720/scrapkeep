@@ -37,7 +37,7 @@ const BEATS := [1.6, 1.1]
 const QUIET_S := 1.2
 const BALLAST_WARN := 1.15
 # The stone comes down so far ahead of the middle of its ring, where the ball sees it land.
-const STONE_AHEAD := 4.0
+const STONE_AHEAD := 5.0
 
 # The ways up out of the bowl: where the first cable takes the ball, and the ropes its last one can point at. Where the
 # west wheel forks, one branch runs and the other stands still.
@@ -47,7 +47,6 @@ const WHEELS := [
 ]
 const FORK := {0: "bullwheel_west_3", 2: "bullwheel_west_5"}
 # A rope is within reach of a ball so near, and so high above the bowl for every metre to it. Once it is, less will do.
-# A ball that comes from too far, like the one from the kite, is shown a wheel instead.
 const REACH_M := 235.0
 const REACH_FROM_Y := 60.0
 const REACH_RISE := 0.12
@@ -55,6 +54,11 @@ const REACH_KEEP := 0.05
 # It must also head for the rope: so far beside it at most.
 const PAST_M := 24.0
 const PAST_KEEP_M := 34.0
+# From farther than this it must also fly along the plane the rope stands in, where it meets the rope at any height. The
+# kite's flight comes across it: a pilot who steers at the mark reaches the rope in 1 of 12, so it is shown a wheel.
+const ACROSS_FROM_M := 45.0
+const ACROSS_COS := 0.906
+const ACROSS_KEEP_COS := 0.707
 # This near its mouth a ride has just begun on a wheel. What it leads to is marked until the ball is down again.
 const BOARDED_M := 14.0
 const FIGHT_NEAR := 380.0
@@ -377,6 +381,9 @@ func rope_called(at: Vector3, v: Vector3) -> int:
 		var held := _aloft and i == _rope
 		if gap > REACH_M or to.dot(way) <= 0.0 or absf(to.dot(way.cross(Vector3.UP))) > (PAST_KEEP_M if held else PAST_M) \
 				or at.y - REACH_FROM_Y <= gap * (REACH_KEEP if held else REACH_RISE):
+			continue
+		var plane := (TOPS[i] - FEET[i]).slide(Vector3.UP).normalized()
+		if gap > ACROSS_FROM_M and way.dot(plane) < (ACROSS_KEEP_COS if held else ACROSS_COS):
 			continue
 		if gap - (NEARER_M if held else 0.0) < best:
 			best = gap - (NEARER_M if held else 0.0)

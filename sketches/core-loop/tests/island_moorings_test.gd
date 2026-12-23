@@ -155,6 +155,11 @@ func _marks(player: Player, hand: Warden, driver) -> void:
 	await physics_frame
 	await physics_frame
 	t.eq("the kite's flight reaches no rope, so it is shown a wheel", driver.plate_targets(hand).map(func(row): return row.what), ["wheel"])
+	# The same flight on its likeliest line: it points at the first rope from afar and still curves away from it.
+	player.reset_to(Vector3(134, 108, 211), Vector3(-26.8, -4.9, 29.9))
+	await physics_frame
+	await physics_frame
+	t.eq("not even when it points at one from afar", driver.plate_targets(hand).map(func(row): return row.what), ["wheel"])
 	t.eq("the goal has a row of its own", driver.plate_reading(hand).job, "cut_rope")
 
 
