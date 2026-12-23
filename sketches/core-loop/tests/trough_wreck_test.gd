@@ -1,4 +1,4 @@
-# smoke: solo (the ball's speed is read tick by tick)
+# smoke: solo timeout=600s (the ball's speed is read tick by tick)
 extends SceneTree
 
 # Every half of the Flume's trough comes down in the running game with the real ball under it.
