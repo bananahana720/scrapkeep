@@ -228,6 +228,8 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 
 	var wish := Vector3.ZERO
 	var held: bool = Augments.holding(kit)
+	# A push from outside is in the ball's speed only after the solver's next step.
+	var pushed := Vector3.ZERO
 	if not held:
 		wish = Rules.wish_direction(intent, drive_basis, state)
 		if wish != Vector3.ZERO:
@@ -250,6 +252,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 
 		if external_accel != Vector3.ZERO:
 			body_state.apply_central_force(external_accel * mass)
+			pushed = external_accel * delta
 
 		var press := Rules.downforce(state, tuning)
 		if press != Vector3.ZERO and external_accel.dot(state.contact_normal) <= 0.0:
@@ -303,7 +306,8 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		landed.emit(_last_fall_speed)
 	_last_fall_speed = falling
 	state.velocity = body_state.linear_velocity
-	_submitted = state.velocity
+	# What the ball is handed includes the push on its way: a contact on the next step keeps it.
+	_submitted = state.velocity + pushed
 	_submitted_spin = body_state.angular_velocity
 	_land_held(body_state)
 

@@ -11,6 +11,7 @@ const Chaser := preload("res://src/combat/chaser.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const LevelGround := preload("res://tests/support/level_ground.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -23,6 +24,11 @@ const LUNGE_UP := 2.0
 const WATCH_S := 2.0
 # Closer than this an attack has no run at the ball.
 const NEAREST := 4.0
+# What a counted lunge leaves a standing ball with, along its lane.
+const PUSHED_MIN := 3.0
+const PUSHED_MAX := 8.0
+# The hit is its own event: it can come before the bodies touch, on that step or after it.
+const ORDERS := ["before the touch", "on the touch", "a step after the touch"]
 
 var _t := T.new("attack_body_push_test")
 var _game
@@ -44,6 +50,14 @@ func _run() -> void:
 	await _one_ram(13.0)
 	await _one_ram(25.0)
 	await _swung_gate()
+	var hz := Engine.physics_ticks_per_second
+	for rate in [60, 90, 120]:
+		Engine.physics_ticks_per_second = rate
+		for order in ORDERS:
+			await _ordered(order, rate)
+		await _in_turn(rate, false)
+	await _in_turn(90, true)
+	Engine.physics_ticks_per_second = hz
 	quit(_t.verdict())
 
 
@@ -178,6 +192,119 @@ func _one_ram(speed: float) -> void:
 	_t.check("%.0f m/s into a lunge: one ram, at the speed the ball brought" % speed,
 		rams.size() == 1 and absf(rams[0] - speed) <= SLACK, "rams %s" % [rams])
 	if is_instance_valid(enemy):
+		enemy.free()
+
+
+# A charge that runs through a standing ball, with its hit handed on when the case asks. A chaser's
+# lunge halts short of a standing ball, so the miniboss's charge carries the three orders.
+func _ordered(order: String, rate: int) -> void:
+	var enemy := await _stage("miniboss", Miniboss.State.CHARGE_BRACE, 8.0)
+	if enemy == null:
+		return
+	for i in rate * 4:
+		if enemy.state == Miniboss.State.CHARGE:
+			break
+		await physics_frame
+	var player = _game.player
+	var lane: Vector3 = enemy.telegraph().dir
+	var takers: Array = enemy.hit_player.get_connections()
+	for taker in takers:
+		enemy.hit_player.disconnect(taker["callable"])
+	var given := [false]
+	var touched := [false]
+	var give := func():
+		for taker in takers:
+			taker["callable"].call(10.0, lane * Miniboss.CHARGE_SHOVE + Vector3.UP * LUNGE_UP)
+		given[0] = true
+	var on_touch := func(_body):
+		touched[0] = true
+		if order == ORDERS[1] and not given[0]:
+			give.call()
+	player.body().attacked.connect(on_touch)
+	var since := 0
+	var along := 0.0
+	var was: Vector3 = enemy.global_position
+	for i in rate:
+		var step := _planar(enemy.global_position - was).length()
+		was = enemy.global_position
+		var gap: float = _planar(enemy.global_position - player.ball_position()).length() - enemy.radius - Tuning.RADIUS
+		if not given[0] and ((order == ORDERS[0] and step > 0.0 and gap <= step) or (order == ORDERS[2] and touched[0])):
+			give.call()
+		await physics_frame
+		if given[0] and touched[0]:
+			since += 1
+			if since == rate / 10:
+				along = player.state.velocity.dot(lane)
+				break
+	player.body().attacked.disconnect(on_touch)
+	var name := "%d Hz, hit %s" % [rate, order]
+	_t.check("%s: the bodies touch and the hit lands" % name, given[0] and touched[0], "hit %s, touch %s" % [given[0], touched[0]])
+	_t.check("%s: the ball is pushed along the lane" % name, along >= Miniboss.CHARGE_SHOVE * 0.5 and along <= Miniboss.CHARGE_SHOVE + SLACK,
+		"%.1f m/s" % along)
+	enemy.free()
+
+
+# Three chasers take turns at one standing ball. `immune` holds off the push, so the lunge alone
+# has to leave the ball clear.
+func _in_turn(rate: int, immune: bool) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	var player = _game.player
+	_game.ctx.calm = true
+	player.reset_to(_spot)
+	for i in rate:
+		await physics_frame
+	var at: Vector3 = player.shown_position()
+	var units: Array[Node3D] = []
+	for k in 3:
+		var off := Vector3.BACK.rotated(Vector3.UP, TAU * k / 3.0) * 8.0
+		var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x + off.x, at.z + off.z, 2.5))
+		enemy.hp = 100000.0
+		enemy.live = func(): return false
+		units.append(enemy)
+	_game.ctx.calm = false
+	for k in 3:
+		var enemy = units[k]
+		for i in rate * 2:
+			player.reset_to(at)
+			if i > rate and player.immune_left <= 0.0:
+				break
+			await physics_frame
+		if immune:
+			player.grant_immunity(30.0)
+		enemy.live = func(): return true
+		var lane := Vector3.ZERO
+		var ran := false
+		for i in rate * 30:
+			if enemy.state == Chaser.State.LUNGE:
+				ran = true
+				lane = enemy.telegraph().dir
+				break
+			player.reset_to(at)
+			await physics_frame
+		_hits = 0
+		var along := 0.0
+		var since := 0
+		for i in rate:
+			await physics_frame
+			if _hits > 0:
+				since += 1
+				if since == rate / 10:
+					along = player.state.velocity.dot(lane)
+			if enemy.state != Chaser.State.LUNGE and (immune or since >= rate / 10):
+				break
+		enemy.live = func(): return false
+		for i in rate / 2:
+			await physics_frame
+		var name := "%d Hz, chaser %d of 3%s" % [rate, k + 1, ", immune ball" if immune else ""]
+		_t.check("%s: lunges" % name, ran)
+		if not immune:
+			_t.check("%s: its hit pushes the standing ball along the lane" % name,
+				_hits == 1 and along >= PUSHED_MIN and along <= PUSHED_MAX, "%d hits, %.1f m/s" % [_hits, along])
+		var inside := units.filter(func(u): return _planar(u.global_position - player.ball_position()).length() < u.radius + Tuning.RADIUS - 0.05)
+		_t.check("%s: no attacker is left in the ball" % name, inside.is_empty(),
+			"%s" % [inside.map(func(u): return "%.2f m" % _planar(u.global_position - player.ball_position()).length())])
+	for enemy in units:
 		enemy.free()
 
 

@@ -13,6 +13,7 @@ const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const PackRat := preload("res://src/combat/pack_rat.gd")
 const RatStride := preload("res://src/combat/rat_stride.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const SPEED := 4.8
 const SPEED_CEILING := 12.0
@@ -28,6 +29,8 @@ const WINDUP := 0.6
 const LUNGE_TIME := 0.34
 const LUNGE_LENGTH := 11.0
 const LUNGE_PAST := 1.0
+# What a lunge leaves between itself and a stopped ball: a hand's breadth.
+const LUNGE_CLEAR := 0.1
 const LUNGE_WIDTH := 2.8
 const RECOVER := TelegraphRecord.RECOVERY
 const REST := 0.8
@@ -94,6 +97,8 @@ var _clock := 0.0
 var _rest := 0.0
 var _vault_cd := 0.0
 var _landed := false
+# This lunge was aimed at a stopped ball, and halts short of it.
+var _halts := false
 var _vaulting := false
 var _vault_from := Vector3.ZERO
 var _vault_to := Vector3.ZERO
@@ -453,11 +458,15 @@ func _physics_process(delta: float) -> void:
 			if _vaulting:
 				_step_vault(step_dt, tele)
 			else:
-				_move(step_dt, tele.dir * LUNGE_LENGTH / LUNGE_TIME)
+				var pace := LUNGE_LENGTH / LUNGE_TIME
+				if _halts:
+					var short := (_real_ball() - global_position).dot(tele.dir) - radius - Tuning.RADIUS - LUNGE_CLEAR
+					pace = clampf(short / step_dt, 0.0, pace)
+				_move(step_dt, tele.dir * pace)
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
 				_check_hit(tele)
-				if _clock >= LUNGE_TIME or along >= tele.length:
+				if _clock >= LUNGE_TIME or along >= tele.length or (_halts and _landed):
 					_end_attack(State.RECOVER)
 		State.RECOVER:
 			_move(step_dt, Vector3.ZERO)
@@ -763,9 +772,10 @@ func _begin_windup(to_ball: Vector3) -> void:
 	_vault_parried = false
 	_clock = 0.0
 	_landed = false
-	# At a stopped ball the lunge ends just past it, so the body stays on its own side and
-	# out of the way the pack leaves open.
-	var length := minf(to_ball.length() + LUNGE_PAST, LUNGE_LENGTH) if LandingBook.stopped() else LUNGE_LENGTH
+	# At a stopped ball the warning ends just past it and the body halts short of it, so it stays
+	# on its own side and out of the way the pack leaves open.
+	_halts = LandingBook.stopped()
+	var length := minf(to_ball.length() + LUNGE_PAST, LUNGE_LENGTH) if _halts else LUNGE_LENGTH
 	_commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, WINDUP).run_body(0.0, hit_reach())
 
 
