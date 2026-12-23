@@ -7,8 +7,9 @@ extends SceneTree
 #   - rising air opens no sail: a ball that climbs through it after a jump gets one only once it sinks;
 #   - away from rising air a sail still shuts as soon as the ball climbs;
 #   - every rate gives the same height.
-# The air is the Dam's own row over a flat floor. `UPDRAFT` lines give the heights in metres over the vent.
-# Plant: --plant-unheard drops the air's word to the sail.
+# The air is the test park's own row over a flat floor. `UPDRAFT` lines give the heights in metres over the vent.
+# Plants, each must turn this red: --plant-unheard drops the air's word to the sail, --plant-gone leaves the park
+# without a column, --plant-breaks stops the run halfway as a script error does.
 
 const T := preload("res://tests/support/t.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -18,14 +19,15 @@ const Intent := preload("res://src/movement/intent.gd")
 const Player := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-const PARK := "res://src/world/park/park_dam.json"
-const VENT := "spray_thermal"
+const PARK := "res://src/world/park/park_test.json"
 const RATES := [60, 90, 120]
+# All flights together take under a minute of game time.
+const ENDS_WITHIN_S := 180.0
 
 
 class OneVent:
 	extends RefCounted
-	var title := "park_dam"
+	var title := "park_test"
 	var contraptions: Array = []
 
 
@@ -36,6 +38,10 @@ var row: Dictionary
 
 
 func _initialize() -> void:
+	# A script error ends _run() without a word, and then nobody would call quit().
+	create_timer(ENDS_WITHIN_S).timeout.connect(func() -> void:
+		t.check("the test ran to its end", false, "still not over after %.0f s" % ENDS_WITHIN_S)
+		quit(t.verdict()))
 	_run.call_deferred()
 
 
@@ -44,7 +50,13 @@ func _run() -> void:
 	root.add_child(world)
 	world.add_child(Camera3D.new())
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PARK))
-	row = (park["contraption_rows"] as Array).filter(func(r: Dictionary) -> bool: return r["id"] == VENT)[0].duplicate(true)
+	var columns := (park["contraption_rows"] as Array).filter(func(r: Dictionary) -> bool:
+		return r["kind"] == "thermal" and not T.plant_active("--plant-gone"))
+	t.check("the test park has a column of rising air", not columns.is_empty())
+	if columns.is_empty():
+		quit(t.verdict())
+		return
+	row = columns[0].duplicate(true)
 	row["at"] = Vector2(row["at"][0], row["at"][1])
 	var map := OneVent.new()
 	map.contraptions = [row]
@@ -55,6 +67,8 @@ func _run() -> void:
 	var tops := []
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
+		if T.plant_active("--plant-breaks"):
+			return
 		tops.append(await _at_rate(rate))
 	Engine.physics_ticks_per_second = usual
 	for key: String in tops[1]:
