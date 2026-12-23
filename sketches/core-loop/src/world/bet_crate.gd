@@ -119,7 +119,20 @@ func terms() -> String:
 
 
 func fire() -> bool:
-	stake = ctx.run.bonus_cores
+	if _given() != null and id != "":
+		_given().take("bet/" + id, ctx.run.bonus_cores)
+	return _roll(ctx.run.bonus_cores)
+
+
+# A bet that was rolling when the run was closed rolls to its end.
+func roll_on() -> void:
+	var laid: Variant = _given().left_of("bet/" + id) if _given() != null else null
+	if not spent and (laid is int or laid is float):
+		_roll(int(laid))
+
+
+func _roll(cores: int) -> bool:
+	stake = cores
 	outcome = system.luck(id).randf() < ODDS
 	rolling = true
 	_landed = false
@@ -148,6 +161,13 @@ func tick(delta: float) -> void:
 	if _clock >= SPIN + LAND:
 		rolling = false
 		_resolve()
+
+
+func stand_spent() -> void:
+	super()
+	_signal.finish(false)
+	_hopper.settle(false)
+	_sync_state_visuals()
 
 
 func _sync_state_visuals() -> void:

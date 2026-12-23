@@ -174,6 +174,11 @@ export function atRiskFirst(users, texts, earlier) {
   return [...risky, ...users.filter((rel) => !risky.has(rel))];
 }
 
+// quirk: Godot may print what it left behind at exit after the loader's last line.
+export function readLoaded(out) {
+  return Number([...out.matchAll(/^LOADED (\d+)\s*$/gm)].at(-1)?.[1] ?? 0);
+}
+
 function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, seconds }) {
   const shadow = path.join(work, name);
   buildShadow(sketchDir, shadow, texts);
@@ -205,7 +210,7 @@ function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, secon
       maxBuffer: 256 * 1024 * 1024,
     },
   );
-  const done = Number(/LOADED (\d+)\s*$/.exec(ran.stdout ?? "")?.[1] ?? 0);
+  const done = readLoaded(ran.stdout ?? "");
   const stopped = ran.error?.code === "ETIMEDOUT";
   if (ran.error && !stopped) throw new Error(`Godot did not start: ${ran.error.message}`);
   if (!stopped && ran.status !== 0) {

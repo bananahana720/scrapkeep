@@ -20,9 +20,9 @@ const ROOMS := {
 		"log": "Survey tag: sealed adit by the barge apron, on no plan. Inside, a chalk tally of every shift that came back. Someone added yours.",
 	},
 	"highdraft_lookout": {
-		"world": 3, "map": "park_islands", "site": "fin_west_slot", "at": [-48, -240], "skill": "grapple",
+		"world": 3, "map": "park_islands", "site": "stray_rock", "at": [-128, 184], "skill": "grapple",
 		"name": "Uncharted Lookout",
-		"log": "Rigging note: a hut on the west fin, never charted. One chair, facing where the Mind sits. Cushion worn. Visitor log signed: later.",
+		"log": "Rigging note: a hut on a stray rock under the big deck's edge, never charted. One chair, facing where the Mind sits. Cushion worn. Visitor log signed: later.",
 	},
 }
 
@@ -107,7 +107,7 @@ const FINDS := {
 	},
 	"flume_crew_radio": {
 		"world": 1, "map": "park_flume", "kind": "radio", "front": "barred_window", "housing": "w1_pump_hut",
-		"spots": [{"site": "weir_mesa", "at": [-480, -608], "face": [1, 0]}, {"site": "bluff_outcrop_5", "at": [200, 384], "face": [-1, 0], "front": "gate_boards"}],
+		"spots": [{"site": "weir_mesa", "at": [-488, -608], "face": [1, 0]}, {"site": "bluff_outcrop_5", "at": [200, 384], "face": [-1, 0], "front": "gate_boards"}],
 		"name": "Pond Shift Wireless",
 		"log": "Pond shift: the wireless stays tuned to the dance hour. Requests are taken. None played since the Mind clocked in.",
 		"codex": {"id": "spillway_crew_radio", "category": "world", "name": "Requests Taken",
@@ -132,8 +132,8 @@ const DOOR_RUNS := "door.runs_started"
 const DOOR_FOR := "door.brindle_clock_run"
 
 const WARDS := {
-	"dam_ledge_ward": {"world": 1, "site": "lobber_ledge", "at": [-185, 455]},
-	"flume_hollow_ward": {"world": 1, "site": "trestle_hollow", "at": [-40, 20]},
+	"dam_ledge_ward": {"world": 1, "site": "lobber_ledge", "at": [-192, 450]},
+	"flume_hollow_ward": {"world": 1, "site": "trestle_hollow", "at": [-32, 10]},
 	"pit_wash_ward": {"world": 2, "site": "pit", "at": [-180, -230]},
 	"sinkhole_cone_ward": {"world": 2, "site": "east_drift_11", "at": [120, -8]},
 	"islands_wing_ward": {"world": 3, "site": "loom_deck", "at": [-150, 60]},

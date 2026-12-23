@@ -352,6 +352,7 @@ func _check_stage6_foreman_crown_line() -> void:
 	if T.plant_active("--plant-mind-named"):
 		_game.presentation.flourish.play("brindle_arrival")
 	_game.events.boss_arena_entered.emit()
+	_game.hud.launch_card.hide()
 	_bubble._process(0.1)
 	_t.check("MossBubble 3-2 no name card introduces the boss", not _game.presentation.introducing(false),
 		"beat '%s'" % _game.presentation.flourish.id)

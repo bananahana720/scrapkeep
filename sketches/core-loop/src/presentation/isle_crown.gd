@@ -29,6 +29,8 @@ const COLOURS := {
 	"tarred_rope": Color("4a3b2e"), "cast_bronze": Color("c98b3f"), "lamp": Color("ffb04a"),
 }
 const LAMP_GLOW := 1.6
+# Water that falls this far breaks up white.
+const SPRAY := {"deep": Vector3(0.60, 0.69, 0.71), "broken": Vector3(0.95, 0.98, 0.97)}
 # Piece, metres across the face (+ is the player's left), metres behind the front rim, turn, size, stands upright.
 const TOWN := [
 	["crown_meter_house", 52.0, 34.0, 200.0, 2.4, false],
@@ -91,8 +93,20 @@ func _paint(isle: Node3D) -> void:
 	var rock := _finish(ROCK, {"tint": Color(1.22, 1.02, 0.90), "rim_y": RIM_Y})
 	for view: MeshInstance3D in isle.find_children("landmark_sky_island*", "MeshInstance3D", true, false):
 		for s in view.mesh.get_surface_count():
-			if view.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR and view.get_active_material(s) is BaseMaterial3D:
+			var water := view.get_active_material(s) as ShaderMaterial
+			if water != null and water.get_shader_parameter("falling"):
+				view.set_surface_override_material(s, _spray(water))
+			elif view.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR and view.get_active_material(s) is BaseMaterial3D:
 				view.set_surface_override_material(s, rock)
+
+
+func _spray(water: ShaderMaterial) -> ShaderMaterial:
+	if not _paints.has(water):
+		var spray := water.duplicate() as ShaderMaterial
+		for key: String in SPRAY:
+			spray.set_shader_parameter(key, SPRAY[key])
+		_paints[water] = spray
+	return _paints[water]
 
 
 func _gallery(label: String, radius: float, foot_y: float) -> void:

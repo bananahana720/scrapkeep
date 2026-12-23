@@ -61,7 +61,10 @@ func _arrive() -> void:
 	_game.events.boss_arena_entered.emit()
 
 
+# The cards have been read and the ball lies still: nobody talks to a ball in the air.
 func _cards_read() -> void:
+	_game.player.state.grounded = true
+	_game.player.state.velocity = Vector3.ZERO
 	if not T.plant_active("--plant-cards-stay"):
 		ClearScreen.cards(_game)
 
