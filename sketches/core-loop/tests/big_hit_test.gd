@@ -521,8 +521,9 @@ func _check_mending() -> void:
 	_t.near("a piece knocked off gives back 15% of full health", run.hp, 65.0, 0.001)
 	run.since_damage = 99.0
 	run.advance(1.0, true, false)
+	run.soften(5.0)
 	run.hp = run.max_hp
 	run.mend_piece()
-	_t.eq("it says where it came from; mending by itself and a whole ball say nothing", told, [Vector3(1.0, 2.0, 3.0)] as Array[Vector3])
+	_t.eq("it says where it came from; mending by itself, a softened blow and a whole ball say nothing", told, [Vector3(1.0, 2.0, 3.0)] as Array[Vector3])
 	run.mended.disconnect(hear)
 	_t.check("no Warden and no boss is not a big fight", not _game.flow.big_fight_on())

@@ -751,6 +751,12 @@ func heal(amount: float, at := Vector3.INF) -> void:
 		mended.emit(at)
 
 
+# Part of the blow just taken, given back: a smaller loss, and no gift.
+func soften(amount: float) -> void:
+	if alive():
+		hp = minf(max_hp, hp + amount)
+
+
 # A piece knocked off a Warden or boss: attacking is how you heal.
 func mend_piece(at := Vector3.INF) -> void:
 	heal(max_hp * DamageRule.PIECE_MEND_SHARE, at)
