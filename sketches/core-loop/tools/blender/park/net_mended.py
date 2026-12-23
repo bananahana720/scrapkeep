@@ -1,19 +1,20 @@
-"""Net that the ball mends (World 3 Islands, row `net_mended`): grey-form bow loom & diamond net.
+"""Net that the ball mends (World 3 Islands, row `net_mended`): painted bow loom & diamond net.
 
-No placement, no layout file, no motion, neutral matte `raft_matte` material only.
+No placement, no layout file, no motion, single `raft_matte` vertex-color material (zero new textures).
 Frame: curved bent-bow arch (>= 11.4 m clear width at ball height, sagging head rope lowest point 6.80 m).
-All four net states share identical bounds and stay under 6,000 triangles combined (including frame & shuttle).
+Limits: <= 7,000 tris for all four states together, <= 7,800 tris including frame (<= 3 materials; uses 1).
 
 Parts exported:
-  net_mended_frame.glb    curved bent-bow timber arch on stone feet, tension stays, sagging head rope,
-                          right-shoulder shuttle arm. Collider `net_mended_frame-col`: leg/foot boxes only.
-  net_mended_state0.glb   torn: sagging dark tarred diamond net with wide oval tear & downward drooping ends.
-  net_mended_state1.glb   one slack cream rope curving left-to-right across the tear.
-  net_mended_state2.glb   second slack cream rope crossing off-center (no stiff symmetrical X).
+  net_mended_frame.glb    bent weathered wood arch (grain along arc) on pale granite feet, tarred collars &
+                          stays, sagging head rope, right-shoulder shuttle arm. Collider: leg/foot boxes only.
+  net_mended_state0.glb   torn: sagging thin (7.2 cm) dark tarred diamond net, oval tear, drooping ends.
+  net_mended_state1.glb   one thick (15 cm) warm cream slack rope with dark whipping every ~1.2 m.
+  net_mended_state2.glb   second thick (15 cm) warm cream slack rope crossing off-center with dark whipping.
   net_mended_state3.glb   whole curtain: static dark outer net + upper cream diamond valance (>= 6.0 m) +
-                          9 independent swinging cream strand children (`curtain_strand_0..8`), each pivoted
-                          exact at its top attachment on the head rope with zero cross-links below 6.0 m.
-  net_mended_shuttle.glb  separate 2.2 m needle-shaped weaving shuttle hanging on a cord (no collider).
+                          9 independent swinging cream diamond-zigzag strands (`curtain_strand_0..8`),
+                          alternating phase so neighbor bends nearly kiss to form diamonds (unjoined below 6 m),
+                          each pivoted exact at its head-rope tie (`rotation.x` swings along Z).
+  net_mended_shuttle.glb  separate 2.2 m pale-wood needle shuttle wound with warm cream yarn (no collider).
 
   /Applications/Blender.app/Contents/MacOS/Blender --background --threads 2 --python-exit-code 1 \\
       --python sketches/core-loop/tools/blender/park/net_mended.py -- [--out-dir DIR]
@@ -46,18 +47,21 @@ HEAD_END_Y = 7.42        # where head rope ties into both bow haunches
 HEAD_HALF_X = 4.65
 NET_BOT_Y = 0.28         # dangling strand weights hover cleanly just above deck
 
-# Strand radii (round thin fishing-net cord: 6..9 cm diameter).
+# Strand radii: thick = new (14..16 cm), thin = old (7.2 cm).
 R_OLD = 0.036            # 7.2 cm old dark tarred hemp
 R_HEAD = 0.115           # 23 cm sagging main head rope
-R_NEW = 0.044            # 8.8 cm new cream mend rope
+R_NEW = 0.073            # 14.6 cm new warm cream mend rope (stands out against cloud & rock)
 R_TAIL = 0.032           # 6.4 cm drooping loose torn end
 
-# Neutral grey-form palette (dark tarred hemp vs bright pale cream new mend lines; no glow/red/orange/teal).
-G_STONE = ("989792", "85847f", "61605c")
-G_TIMBER = ("b6b4ae", "a09e98", "76746f")
-G_HEMP_OLD = ("433d36", "322d27", "221e1a")
-G_DARK = ("4d4a46", "3a3733", "282623")
-G_CREAM = ("f4eedc", "e6dfc9", "c2bba6")
+# Painted palette (single `raft_matte` vertex-color material; zero red, zero orange, zero glow).
+G_STONE = ("cfc9bf", "bab4a9", "8c877d")      # pale granite feet
+G_WOOD_A = ("b3a188", "9a8970", "6d604e")     # bent weathered wood grain tone A
+G_WOOD_B = ("a18f76", "887860", "5f5443")     # bent weathered wood grain tone B
+G_PALE_WOOD = ("e0d2b6", "cabaa0", "9b8d75")  # pale wood shuttle
+G_HEMP_OLD = ("3a332b", "2a251f", "1b1713")   # dark tarred hemp (old net & stays)
+G_DARK = ("44484c", "32363a", "212427")       # forged dark iron sinker weights
+G_TAR = ("2e2924", "211d1a", "151210")        # dark tarred collars & whipping bands
+G_CREAM = ("fff6dc", "f5e9c6", "d8c89e")      # warmer, clearly brighter cream than cloud
 
 
 def hexf(h):
@@ -128,7 +132,7 @@ class Surface:
         self.rng = random.Random(seed)
         self.verts, self.tris, self.colors = [], [], []
 
-    def add(self, verts, faces, tone=G_TIMBER, mottle=0.05):
+    def add(self, verts, faces, tone=G_WOOD_A, mottle=0.05):
         used = sorted({i for f in faces for i in f})
         remap = {old: k for k, old in enumerate(used)}
         pts = [verts[i] for i in used]
@@ -156,7 +160,7 @@ class Surface:
                 self.tris.append((idx[0], idx[k], idx[k + 1]))
                 self.colors.append(c)
 
-    def box(self, lo, hi, tone=G_TIMBER, mottle=0.05):
+    def box(self, lo, hi, tone=G_WOOD_A, mottle=0.05):
         xs, ys, zs = (lo[0], hi[0]), (lo[1], hi[1]), (lo[2], hi[2])
         pts = [(xs[i], ys[j], zs[k]) for i in (0, 1) for j in (0, 1) for k in (0, 1)]
         faces = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
@@ -172,7 +176,7 @@ class Surface:
         faces = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
         self.add(pts, faces, tone, mottle)
 
-    def rod(self, a, b, r, tone=G_TIMBER, sides=3, mottle=0.04, r_end=None, cap=True):
+    def rod(self, a, b, r, tone=G_WOOD_A, sides=3, mottle=0.04, r_end=None, cap=True, grain_tones=None):
         rb = r if r_end is None else r_end
         if dot(sub(b, a), sub(b, a)) < 1e-8:
             return
@@ -183,10 +187,18 @@ class Surface:
         ring_a = [add3(scale3(u, math.cos(2.0 * math.pi * k / sides) * r), scale3(v, math.sin(2.0 * math.pi * k / sides) * r)) for k in range(sides)]
         ring_b = [add3(scale3(u, math.cos(2.0 * math.pi * k / sides) * rb), scale3(v, math.sin(2.0 * math.pi * k / sides) * rb)) for k in range(sides)]
         pts = [add3(a, q) for q in ring_a] + [add3(b, q) for q in ring_b]
-        faces = [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)]
-        if cap:
-            faces = [tuple(range(sides)), tuple(range(sides, 2 * sides))] + faces
-        self.add(pts, faces, tone, mottle)
+        if grain_tones is None:
+            faces = [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)]
+            if cap:
+                faces = [tuple(range(sides)), tuple(range(sides, 2 * sides))] + faces
+            self.add(pts, faces, tone, mottle)
+        else:
+            # Longitudinal wood grain stripes running right along the bent arch segment.
+            for i in range(sides):
+                gt = grain_tones[i % len(grain_tones)]
+                self.add(pts, [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i)], gt, mottle=0.07)
+            if cap:
+                self.add(pts, [tuple(range(sides)), tuple(range(sides, 2 * sides))], tone, mottle=0.05)
 
     def rope_curve(self, pts, r, tone=G_HEMP_OLD, sides=4, mottle=0.04):
         for i in range(len(pts) - 1):
@@ -234,33 +246,33 @@ def make_matte_material(name="raft_matte"):
 
 
 def build_frame(base, col):
-    """Curved bent-bow timber arch on stone feet, tension stays, sagging head rope, shuttle peg."""
+    """Curved bent-bow weathered wood arch on pale granite feet, tarred collars/stays, sagging head rope."""
     for sx in (-1.0, 1.0):
         px = sx * ARCH_RX
-        base.tapered_box(px, 0.0, -0.75, 0.85, 0.78, 0.78, 0.50, 0.50, G_STONE)
-        # Side stay peg + angled guy rope resisting wind load.
+        base.tapered_box(px, 0.0, -0.75, 0.85, 0.78, 0.78, 0.50, 0.50, G_STONE, mottle=0.09)
+        # Side stay peg + angled dark tarred hemp guy rope resisting wind load.
         gx = sx * (ARCH_RX + 2.35)
-        base.rod((gx, -0.75, 0.0), (gx, 0.70, 0.0), 0.19, G_TIMBER, sides=5)
+        base.rod((gx, -0.75, 0.0), (gx, 0.70, 0.0), 0.19, G_WOOD_B, sides=5, mottle=0.07)
         anchor = arch_pt(0.32 * math.pi if sx < 0 else 0.68 * math.pi)
         base.rod((gx, 0.48, 0.0), (anchor[0] + sx * 0.16, anchor[1], 0.0), 0.075, G_HEMP_OLD, sides=4)
         # Simple box collider for arch foot/lower leg only (clear lane stays >= 11.4 m wide).
         col.box((px - 0.52, -0.75, -0.52), (px + 0.52, 6.20, 0.52))
 
-    # Smooth 12-segment curved bent-bow arch rib.
+    # Smooth 12-segment curved bent-bow arch rib with weathered wood grain running along the curve.
     segs = 12
     arch = [arch_pt(math.pi * k / segs) for k in range(segs + 1)]
     for k in range(segs):
-        base.rod(arch[k], arch[k + 1], ARCH_R, G_TIMBER, sides=6)
+        base.rod(arch[k], arch[k + 1], ARCH_R, G_WOOD_A, sides=6, grain_tones=(G_WOOD_A, G_WOOD_B, G_WOOD_A))
     # Dark tarred rope collars wrapped cleanly tangent to the rib.
     for k in (2, 4, 6, 8, 10):
         tang = norm3(sub(arch[k + 1], arch[k - 1]))
-        base.rod(add3(arch[k], scale3(tang, -0.14)), add3(arch[k], scale3(tang, 0.14)), ARCH_R + 0.07, G_HEMP_OLD, sides=6)
+        base.rod(add3(arch[k], scale3(tang, -0.14)), add3(arch[k], scale3(tang, 0.14)), ARCH_R + 0.07, G_TAR, sides=6)
 
     # Outward wooden peg on the right bow shoulder where `net_mended_shuttle` hangs clear outside the leg.
     peg_y = 6.20
     peg_x = arch_inner_x(peg_y) + ARCH_R + 0.25
-    base.rod((peg_x - 0.20, peg_y, 0.0), (peg_x + 2.05, peg_y, 0.0), 0.12, G_TIMBER, sides=5)
-    base.rod((peg_x + 1.80, peg_y, 0.0), (peg_x + 1.96, peg_y, 0.0), 0.16, G_HEMP_OLD, sides=5)
+    base.rod((peg_x - 0.20, peg_y, 0.0), (peg_x + 2.05, peg_y, 0.0), 0.12, G_WOOD_A, sides=5)
+    base.rod((peg_x + 1.80, peg_y, 0.0), (peg_x + 1.96, peg_y, 0.0), 0.16, G_TAR, sides=5)
 
     # Sagging thick dark tarred head rope tying cleanly between both haunches (lowest mid y = 6.80 m).
     hpts = []
@@ -358,25 +370,43 @@ def _slack_curve(a, b, sag, segs=10, z_bow=0.04):
     return pts
 
 
+def _add_whipped_rope(base, pts, r=R_NEW, every_m=1.25):
+    """Draw a thick warm cream rope with thin dark tarred whipping bands every ~1.2 m."""
+    base.rope_curve(pts, r, G_CREAM, sides=4, mottle=0.015)
+    acc = 0.0
+    nxt = every_m * 0.6
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]
+        dv = sub(b, a)
+        seg = math.sqrt(dot(dv, dv))
+        if seg < 1e-5:
+            continue
+        tang = scale3(dv, 1.0 / seg)
+        while acc + seg >= nxt:
+            t = (nxt - acc) / seg
+            mid = add3(a, scale3(dv, t))
+            base.rod(add3(mid, scale3(tang, -0.055)), add3(mid, scale3(tang, 0.055)), r + 0.016, G_TAR, sides=4)
+            nxt += every_m
+        acc += seg
+
+
 def _add_state1_line(base):
-    """One slack cream rope woven left-to-right across the tear with gentle hanging curve."""
+    """One thick (14.6 cm) slack warm cream rope woven left-to-right with dark whipping bands."""
     pts = _slack_curve((-3.45, 4.18, 0.03), (3.55, 3.35, -0.02), sag=1.35, segs=10, z_bow=0.06)
-    base.rope_curve(pts, R_NEW, G_CREAM, sides=3, mottle=0.02)
-    # Soft cream whipping collars where the mend rope ties into the dark edges.
-    base.rod(pts[0], (pts[0][0] - 0.14, pts[0][1] + 0.22, pts[0][2]), R_NEW * 1.35, G_CREAM, sides=3)
-    base.rod(pts[-1], (pts[-1][0] + 0.14, pts[-1][1] + 0.22, pts[-1][2]), R_NEW * 1.35, G_CREAM, sides=3)
-    # Short hanging cream tail off the right knot.
-    base.rod(pts[-1], (pts[-1][0] + 0.10, pts[-1][1] - 0.72, 0.06), R_TAIL, G_CREAM, sides=3)
+    _add_whipped_rope(base, pts, R_NEW, every_m=1.25)
+    base.rod(pts[0], (pts[0][0] - 0.14, pts[0][1] + 0.24, pts[0][2]), R_NEW * 1.25, G_CREAM, sides=4)
+    base.rod(pts[-1], (pts[-1][0] + 0.14, pts[-1][1] + 0.24, pts[-1][2]), R_NEW * 1.25, G_CREAM, sides=4)
+    base.rod(pts[-1], (pts[-1][0] + 0.10, pts[-1][1] - 0.72, 0.06), R_TAIL * 1.4, G_CREAM, sides=3)
 
 
 def _add_state2_line(base):
-    """Second slack cream rope crossing state 1 clearly off-center (no stiff symmetrical X!)."""
+    """Second thick (14.6 cm) slack cream rope crossing off-center with dark whipping bands."""
     pts = _slack_curve((-3.15, 5.28, 0.0), (3.52, 1.85, 0.0), sag=1.08, segs=10, z_bow=-0.05)
-    base.rope_curve(pts, R_NEW, G_CREAM, sides=3, mottle=0.02)
-    base.rod(pts[0], (pts[0][0] - 0.16, pts[0][1] + 0.24, pts[0][2]), R_NEW * 1.35, G_CREAM, sides=3)
-    base.rod(pts[-1], (pts[-1][0] + 0.16, pts[-1][1] - 0.56, 0.03), R_TAIL, G_CREAM, sides=3)
-    # Small cream wrap-tie where the second curve crosses the first off-center (approx x = -0.35).
-    base.sinker(-0.32, 2.38, 0.02, r=0.095, h=0.20, tone=G_CREAM)
+    _add_whipped_rope(base, pts, R_NEW, every_m=1.25)
+    base.rod(pts[0], (pts[0][0] - 0.16, pts[0][1] + 0.26, pts[0][2]), R_NEW * 1.25, G_CREAM, sides=4)
+    base.rod(pts[-1], (pts[-1][0] + 0.16, pts[-1][1] - 0.56, 0.03), R_TAIL * 1.4, G_CREAM, sides=3)
+    # Dark tarred seizing knot where both cream ropes cross off-center.
+    base.sinker(-0.32, 2.38, 0.02, r=0.115, h=0.22, tone=G_TAR)
 
 
 def build_state0(root, mat):
@@ -401,7 +431,7 @@ def build_state2(root, mat):
 
 
 def build_state3(root, mat):
-    """Whole mended net: static dark border + upper static cream valance (>= 6 m) + 9 swinging strand children."""
+    """Whole mended net: static dark border + upper static cream valance (>= 6 m) + 9 swinging diamond-zigzag strands."""
     static_s = Surface("net_mended_state3", 6104, smooth=True)
     _add_dark_torn_net(static_s, seed=6100)
     # Static upper cream diamond valance strictly above y = 6.0 m (keeps lower opening completely unlinked).
@@ -409,43 +439,43 @@ def build_state3(root, mat):
     for k in range(len(top_xs) - 1):
         x0, x1 = top_xs[k], top_xs[k + 1]
         xm = 0.5 * (x0 + x1)
-        static_s.rod((x0, head_rope_y(x0) - 0.02, 0.0), (xm, 6.05, 0.0), R_NEW * 0.9, G_CREAM, sides=3, mottle=0.02)
-        static_s.rod((x1, head_rope_y(x1) - 0.02, 0.0), (xm, 6.05, 0.0), R_NEW * 0.9, G_CREAM, sides=3, mottle=0.02)
+        static_s.rod((x0, head_rope_y(x0) - 0.02, 0.0), (xm, 6.06, 0.0), R_NEW * 0.85, G_CREAM, sides=3, mottle=0.015)
+        static_s.rod((x1, head_rope_y(x1) - 0.02, 0.0), (xm, 6.06, 0.0), R_NEW * 0.85, G_CREAM, sides=3, mottle=0.015)
     static_s.finish(root, mat)
 
-    # 9 independent swinging curtain strands, each with its pivot exact at the head rope (y_top) and ZERO cross-links below 6.0 m!
-    rng = random.Random(6109)
+    # 9 independent swinging curtain strands, alternating bend sign so neighboring bends nearly kiss to form diamonds!
+    # Spacing = 0.70 m, bend amp = 0.275 m, rope r = 0.070 m -> ~6 mm real air gap at rest, zero cross-links below 6.0 m.
+    bend_amp = 0.275
+    r_strand = 0.070  # 14.0 cm thick warm cream strand
+    n_seg = 6
     for idx, xx in enumerate(top_xs):
         y_top = head_rope_y(xx) - 0.04
         strand = Surface(f"curtain_strand_{idx}", 6110 + idx, pivot=(xx, y_top, 0.0), smooth=True)
-        n_seg = 4
+        phase = 1.0 if (idx % 2 == 0) else -1.0
         pts = [(xx, y_top, 0.0)]
         for s in range(1, n_seg):
             t = s / n_seg
             yy = y_top + (NET_BOT_Y - y_top) * t
-            pts.append((xx + rng.uniform(-0.045, 0.045), yy, rng.uniform(-0.035, 0.035)))
-        pts.append((xx, NET_BOT_Y, 0.0))
-        strand.rope_curve(pts, R_NEW, G_CREAM, sides=3, mottle=0.02)
-        # Alternating diamond-ruffle twin braids strictly within +-0.27 m of each strand (zero cross-links below 6 m!).
-        for s in range(1, n_seg):
-            px, py, pz = pts[s]
-            w = 0.27 if (s % 2 == 1) else -0.27
-            strand.rod((px, py + 0.62, pz), (px + w, py, pz), R_NEW * 0.90, G_CREAM, sides=3, mottle=0.02)
-            strand.rod((px + w, py, pz), (px, py - 0.62, pz), R_NEW * 0.90, G_CREAM, sides=3, mottle=0.02)
-        # Dark tarred sinker weight just above the ground.
-        strand.sinker(xx, NET_BOT_Y - 0.02, 0.0, r=0.088, h=0.20, tone=G_DARK)
+            sign = phase if (s % 2 == 1) else -phase
+            pts.append((xx + sign * bend_amp, yy, 0.0))
+        pts.append((xx, NET_BOT_Y + 0.06, 0.0))
+        # Whipping collar every ~1.25 m (near alternating bends) so diamonds pop against bright AND dark rock!
+        _add_whipped_rope(strand, pts, r_strand, every_m=1.25)
+        # Forged dark iron sinker weight just above the ground.
+        strand.sinker(xx, NET_BOT_Y - 0.02, 0.0, r=0.095, h=0.22, tone=G_DARK)
         strand.finish(root, mat)
 
 
 def build_shuttle(root, mat):
-    """Separate thick needle-shaped weaving shuttle (~2.2 m long) hanging on a cream cord (base at y = 0)."""
+    """Separate thick pale-wood needle shuttle (~2.2 m long) wound with warm cream yarn (base at y = 0)."""
     s = Surface("net_mended_shuttle", 6106, smooth=True)
-    s.rod((0.0, 0.0, 0.0), (0.0, 0.65, 0.0), 0.045, G_TIMBER, sides=6, r_end=0.21)
-    s.rod((0.0, 0.65, 0.0), (0.0, 1.55, 0.0), 0.21, G_TIMBER, sides=6, r_end=0.21)
-    s.rod((0.0, 1.55, 0.0), (0.0, 2.20, 0.0), 0.21, G_TIMBER, sides=6, r_end=0.045)
-    s.rod((0.0, 0.78, 0.0), (0.0, 1.44, 0.0), 0.265, G_CREAM, sides=6, mottle=0.02)
-    s.rod((0.0, 2.15, 0.0), (0.0, 3.85, 0.0), 0.065, G_CREAM, sides=4, mottle=0.02)
-    s.box((-0.13, 3.70, -0.13), (0.13, 3.92, 0.13), G_CREAM, mottle=0.02)
+    s.rod((0.0, 0.0, 0.0), (0.0, 0.65, 0.0), 0.045, G_PALE_WOOD, sides=6, r_end=0.21)
+    s.rod((0.0, 0.65, 0.0), (0.0, 1.55, 0.0), 0.21, G_PALE_WOOD, sides=6, r_end=0.21)
+    s.rod((0.0, 1.55, 0.0), (0.0, 2.20, 0.0), 0.21, G_PALE_WOOD, sides=6, r_end=0.045)
+    s.rod((0.0, 0.78, 0.0), (0.0, 1.44, 0.0), 0.270, G_CREAM, sides=6, mottle=0.015)
+    s.rod((0.0, 1.08, 0.0), (0.0, 1.16, 0.0), 0.285, G_TAR, sides=6)
+    s.rod((0.0, 2.15, 0.0), (0.0, 3.85, 0.0), 0.072, G_CREAM, sides=4, mottle=0.015)
+    s.box((-0.13, 3.70, -0.13), (0.13, 3.92, 0.13), G_CREAM, mottle=0.015)
     s.finish(root, mat)
 
 
@@ -511,9 +541,12 @@ def main():
         m = export_fn(out, name, fn)
         states_tris += m["triangles"]
     m_shuttle = export_fn(out, "net_mended_shuttle", build_shuttle)
+    total_with_frame = states_tris + m_frame["triangles"]
     print("NET_MENDED_V2_STATES_TRIS", states_tris)
-    print("NET_MENDED_V2_ALL_TRIS", states_tris + m_frame["triangles"] + m_shuttle["triangles"])
-    assert states_tris <= 6000, f"All four states exceeded 6000 tris: {states_tris}"
+    print("NET_MENDED_V2_WITH_FRAME_TRIS", total_with_frame)
+    print("NET_MENDED_V2_ALL_TRIS", total_with_frame + m_shuttle["triangles"])
+    assert states_tris <= 7000, f"All four states exceeded 7000 tris: {states_tris}"
+    assert total_with_frame <= 7800, f"States + frame exceeded 7800 tris: {total_with_frame}"
 
 
 if __name__ == "__main__":
