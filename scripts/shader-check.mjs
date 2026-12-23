@@ -5,6 +5,7 @@ import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
 import { renderErrors } from "./lib/render-errors.mjs";
+import { settleState } from "./lib/run-state.mjs";
 import { sketchSources } from "./source-names.mjs";
 
 const HELP = `Has the graphics card compile shaders of the game, and fails when it refuses one.
@@ -43,7 +44,7 @@ async function main(argv) {
     game: paths,
   });
   const stop = setTimeout(() => process.kill(-child.pid, "SIGTERM"), 120_000);
-  await once(child, "exit");
+  const [code] = await once(child, "exit");
   clearTimeout(stop);
   const file = path.join(out, "play.log");
   const log = readFileSync(file, "utf8");
@@ -61,6 +62,7 @@ async function main(argv) {
   console.log(
     `shader-check: ${paths.length - bad} of ${paths.length} shaders compile${bad ? `, see ${file}` : ""}`,
   );
+  settleState(path.join(out, "state"), { ok: code === 0 && !bad, logs: [file] });
   return bad ? 1 : 0;
 }
 
