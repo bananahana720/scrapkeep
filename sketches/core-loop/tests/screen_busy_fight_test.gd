@@ -6,6 +6,7 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const MachineNear := preload("res://tests/support/machine_near.gd")
 
 # A named fight is live from its first phase until its own enemy dies, read from the bus and not
 # latched until a pressure emission (PF-19). A mini-boss enters phase one and dies while the stage's
@@ -13,6 +14,8 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 # within the find's quiet hold plus 60 frames of the death. Planted control: before the death it must NOT
 # show, so the card is really being held by the fight; and the old latch (no clear on death) is the
 # state this test fails in.
+# The crowd score alone is a fight only with a machine near: it holds a card with one at 59 m, and
+# lets the card out once none has been within NEAR_M for CLEAR_S. A named fight needs none near.
 
 const SLACK_S := 1.0
 
@@ -67,6 +70,8 @@ func _run() -> void:
 		if _card_up():
 			shown_at = _clock - over_at
 	_t.check("the waiting card shows within the quiet hold plus 60 frames of the death", shown_at >= 0.0, "shown after %.2f s" % shown_at)
+	# Run while the ball is on the ground: a ball in the air holds every new card by itself.
+	await _a_crowd_score_needs_a_machine_near()
 	# A field machine freed without a kill (the arena opens) takes its named fight with it; a
 	# retry inside the arena keeps the Warden's.
 	var busy = _game.ctx.screen_busy
@@ -90,6 +95,40 @@ func _run() -> void:
 		_t.check("beating %s ends its fight" % boss, live and not busy.fighting(), "before %s, after %s" % [live, busy.fighting()])
 	await _flying_into_the_arena_ends_the_ride()
 	quit(_t.verdict())
+
+
+# The score counts the stage's clock, running events and machines far off, so it stays high with the ground
+# round the ball clear. The card it holds there comes late, never not at all.
+func _a_crowd_score_needs_a_machine_near() -> void:
+	var busy = _game.ctx.screen_busy
+	ClearScreen.now(_game)
+	busy.fight_over()
+	var machine = MachineNear.stand(_game, ScreenBusy.NEAR_M - 1.0)
+	# The busy owner sees the machine on its next step; a card raised before that finds no fight.
+	await _settle(0.1)
+	_game.events.pressure_changed.emit(0.45)
+	_game.presentation.banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
+	await _settle(ScreenBusy.CLEAR_S + ScreenBusy.FIND_HOLD + SLACK_S)
+	_t.check("planted control: the score with a machine inside reach holds the card", not _card_up() and busy.fighting(),
+		"card up %s, fighting %s" % [_card_up(), busy.fighting()])
+	machine.range_m = ScreenBusy.NEAR_M + 1.0
+	await _settle(ScreenBusy.CLEAR_S - 1.0)
+	_t.check("a machine just out of reach keeps the fight a while", busy.fighting(), "fighting %s" % busy.fighting())
+	var until := _clock + 1.0 + ScreenBusy.FIND_HOLD + SLACK_S
+	while _clock < until and not _card_up():
+		await _settle(0.02)
+		_game.hud.clear_toasts()
+	_t.check("with nothing within reach the fight is over and the card shows", _card_up() and not busy.fighting(),
+		"card up %s, fighting %s, waiting %s" % [_card_up(), busy.fighting(), busy.waiting()])
+	machine.range_m = ScreenBusy.NEAR_M - 1.0
+	await _settle(0.2)
+	_t.check("a machine back inside reach is a fight again at once", busy.fighting(), "fighting %s" % busy.fighting())
+	machine.free()
+	_game.events.pressure_changed.emit(0.0)
+	_game.events.fight_phase_changed.emit("miniboss", 1, 2)
+	await _settle(ScreenBusy.CLEAR_S + 1.0)
+	_t.check("a named fight needs no machine in reach", busy.fighting(), "fighting %s" % busy.fighting())
+	_game.events.enemy_killed.emit("miniboss", Vector3.ZERO, 0)
 
 
 # The flight out of a world's last park is a ride. The arena opens in the middle of it and takes the park away.

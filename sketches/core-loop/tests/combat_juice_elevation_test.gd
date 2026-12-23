@@ -164,6 +164,13 @@ func _check_fusions_and_shockwaves() -> void:
 		and float(fast_wave["intensity"]) > float(slow_wave["intensity"])
 		and int(vfx.kill_mark.spawned.get("shockwave", 0)) == 2
 		and int(vfx.spawned.get("dunk_shockwave", 0)) == 2)
+	OwnFx.reset_for_tests()
+	var drawn := []
+	for kind: String in ["dunk_shockwave", "break_ring"]:
+		var before := int(vfx.spawned.get("shockwave_glyph", 0))
+		vfx.impact_shockwave(Vector3.RIGHT * 60.0 * drawn.size(), 34.0, Vector3.UP, Palette.AMBER, kind)
+		drawn.append(int(vfx.spawned.get("shockwave_glyph", 0)) - before)
+	_t.check("what breaks gets the ring alone, no star and no sparks", drawn[0] > 1 and drawn[1] == 1, str(drawn))
 	var sw_start := KillMark.shape_at(0.05, KillMark.MODE_SHOCKWAVE, false)
 	var sw_late := KillMark.shape_at(0.75, KillMark.MODE_SHOCKWAVE, false)
 	var sw_still := KillMark.shape_at(0.5, KillMark.MODE_SHOCKWAVE, true)

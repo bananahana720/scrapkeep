@@ -15,7 +15,7 @@ void vertex() {
 
 void fragment() {
 	// The tarp and the pipes open when they come between the lens and the ball.
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (!carried && !IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 dirt = COLOR.rgb * weathered;

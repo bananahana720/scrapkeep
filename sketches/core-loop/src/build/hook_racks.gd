@@ -997,7 +997,7 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 		return
 	ctx.player.shove(way.normalized() * SPRING_PUSH)
 	if hook.row["kind"] == GIFT:
-		if not ctx.run.take_start_pick(rack.hooks.find(hook)):
+		if not ctx.run.take_hung_gift(hook.row["id"]):
 			return
 		ctx.flow.show_start_card()
 	elif not ctx.run.spend_cogs(rack.price(hook.row)):

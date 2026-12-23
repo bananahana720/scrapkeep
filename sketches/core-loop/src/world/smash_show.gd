@@ -205,7 +205,8 @@ static func _boxes(size: Vector3, count: int, half_height: float) -> Node3D:
 	for i in count:
 		var view := MeshInstance3D.new()
 		view.mesh = box
-		view.material_override = FiredClay.surface(CLAY * (0.8 + 0.3 * fposmod(sin(i * 12.9) * 437.5, 1.0)), true)
+		# They fall and fly between the lens and the ball. What is in the way opens up.
+		view.material_override = ClearViewProps.material(FiredClay.surface(CLAY * (0.8 + 0.3 * fposmod(sin(i * 12.9) * 437.5, 1.0)), true))
 		view.position = Vector3(0.0, (i + 0.5) * size.y * 1.05 - half_height, 0.0)
 		view.visibility_range_end = SEEN_M
 		out.add_child(view)
@@ -696,8 +697,6 @@ func plank(deck: Node3D) -> void:
 				pile.position = Vector3(0.0, -deep - 1.0, z)
 				under.add_child(pile)
 		deck.add_child(under)
-		# It comes down over a ball that drives on. Whatever of it is before the ball opens up.
-		ClearViewProps.mark(deck)
 		return
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D

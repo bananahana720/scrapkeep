@@ -58,3 +58,16 @@ test("L40 finds a second declaration and leaves inner classes alone", () => {
     [["L40", "src/x.gd", 6]],
   );
 });
+
+test("L40 finds a name declared twice whatever it names, as two merged branches leave it", () => {
+  const names = (text) => twiceDeclared(text).map(({ line, name }) => `${name} ${line}`);
+  assert.deepEqual(names('var landed_attack := ""\nvar hp := 1\nvar landed_attack := ""\n'), [
+    "landed_attack 3",
+  ]);
+  assert.deepEqual(names("signal hit\n@onready var hit := 1\n"), ["hit 2"]);
+  assert.deepEqual(names("const A := 1\n@export_range(0, 1) var A := 2\nenum A { X }\n"), [
+    "A 2",
+    "A 3",
+  ]);
+  assert.deepEqual(names("var a := 1\nfunc f():\n\tvar a := 2\n# var a\nenum { a1 }\n"), []);
+});

@@ -8,7 +8,8 @@ extends Node3D
 #   melt   solid for a cold ball, gone for a hot one, and set again after "back_s" (0: never)
 #   gate   solid until the fuse that names it has burnt down
 #   draught  air drawn along its +z with "push" metres a second squared, the pull of a kiln. In a park "pitch_deg" tips it
-#            up from its foot, so 90 is a flue. With "speed" it stops pushing a ball that is that fast along it
+#            up from its foot, so 90 is a flue. With "speed" it stops pushing a ball that is that fast along it. One that
+#            a ball rides on never holds back a ball that comes the other way
 #          "loose" names it for the double beat: on the second blow it stands ajar for a moment, with fire enough in it
 #          to make a ball glow
 #   lamp   lights when a glowing ball passes
@@ -60,9 +61,17 @@ const STUMP_RINGS := 1
 # Shut in, steam throws harder. It reaches the middle of the neck as it comes up to it.
 const BOTTLE_UP := 1.5
 const TO_NECK_S := 0.8
+# So near its door the ball pushes it.
+const DOOR_TOUCH_M := 0.3
 const AJAR_S := 1.0
 const AJAR_REACH_M := 4.0
 const FIRED_PUSH := 2.0
+# A draught without a speed of its own fades out over these, so no pull makes a ball faster than the second.
+const DRAUGHT_FADES := Vector2(55.0, 63.0)
+# Less steep than this, as the rise of its way, a draught is ridden. A steeper one is a flue and lifts all that falls in.
+const RIDDEN_RISE := 0.7
+# A ball this slow stands, whichever way it rolls.
+const STANDS_MS := 1.0
 # How bright each blow of the beat lights an eye, and how long that takes to fade.
 const EYE_BLOWS := [0.6, 1.0]
 const EYE_FADE_S := 0.9
@@ -269,8 +278,8 @@ func step(delta: float) -> void:
 				if _rest <= 0.0 and glow.value > 0.0 and _inside(r, at, Tuning.RADIUS):
 					_quench(at, velocity)
 			"draught":
-				if _inside(r, at, 0.0) and (r.row.get("speed") == null or velocity.dot(r.frame.basis.z) < r.row.speed):
-					ball.add_external_accel(r.frame.basis.z * float(r.row.push) * pull(r))
+				if _inside(r, at, 0.0):
+					ball.add_external_accel(r.frame.basis.z * float(r.row.push) * pull(r) * _takes(r, velocity))
 			"melt":
 				if r.get("ajar", 0.0) > 0.0:
 					r.ajar -= delta
@@ -296,6 +305,8 @@ func step(delta: float) -> void:
 				_step_fuse(r, delta, at)
 			"bottle":
 				_step_bottle(r, delta, at, velocity)
+			"gate":
+				_push_out(r, at)
 			"firing":
 				_step_firing(r, delta)
 	if glow.step(delta, in_fire, top):
@@ -324,14 +335,38 @@ func _up_the_neck(r: Dictionary, at: Vector3, out: Vector3) -> Vector3:
 	return Vector3(off.x / TO_NECK_S, out.y * BOTTLE_UP, off.z / TO_NECK_S)
 
 
-# Above the neck the ball has the way and the speed back that it came in with.
+# How much of a draught's push a ball at that velocity takes, from 0 to 1.
+static func _takes(r: Dictionary, velocity: Vector3) -> float:
+	var way: Vector3 = r.frame.basis.z
+	if way.y < RIDDEN_RISE and velocity.dot(Vector3(way.x, 0.0, way.z).normalized()) < -STANDS_MS:
+		return 0.0
+	var along := velocity.dot(way)
+	if r.row.get("speed") != null:
+		return 1.0 if along < r.row.speed else 0.0
+	return 1.0 - smoothstep(DRAUGHT_FADES.x, DRAUGHT_FADES.y, along)
+
+
+# A door in a bottle's wall gives way to a ball that touches it from inside, so nobody is shut in.
+func _push_out(gate: Dictionary, at: Vector3) -> void:
+	if gate.open or not _inside(gate, at, Tuning.RADIUS + DOOR_TOUCH_M):
+		return
+	for r in rows:
+		if r.kind == "bottle" and _inside(r, at, 0.0) and _inside(r, gate.frame.origin, 0.0):
+			_open(gate, true)
+			opened.emit(gate.id)
+			return
+
+
+# Above the neck the ball has the way and the speed back that it came in with. So has one that falls short, once the
+# wall is wide enough around it.
 func _step_bottle(r: Dictionary, delta: float, at: Vector3, velocity: Vector3) -> void:
 	if r.has("going"):
 		var up: float = (r.inverse * at).y - r.size.y * 0.5
 		if up > Tuning.RADIUS:
 			thrown.emit(at, 0.2, r.going + Vector3.UP * velocity.y)
 			r.erase("going")
-		elif velocity.y < 0.0:
+		elif velocity.y < 0.0 and up < (BOTTLE[DOOR_RINGS][1] - 1.0) * r.size.y:
+			thrown.emit(at, 0.0, r.going + Vector3.UP * velocity.y)
 			r.erase("going")
 	if r.fired and not r.open and _rest <= 0.0 and _inside(r, at, 0.0) and velocity.y < 1.0:
 		glow.value = 1.0
