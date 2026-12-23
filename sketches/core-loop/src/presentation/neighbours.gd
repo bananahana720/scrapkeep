@@ -141,6 +141,7 @@ func _people(stage: int) -> void:
 			var under: Dictionary = ctx.terrain.material_at(at)
 			return float(under["surface_y"]) if under.get("material", "") == "water" else -INF,
 		AmbientKinds.floats_behind(map_id), AmbientKinds.floats_end(map_id), AmbientKinds.floats_ahead(map_id))
+	flock.hurdles = AmbientKinds.floats_hurdles(map_id)
 	for tin in flock.tins:
 		var view := _block()
 		add_child(view)

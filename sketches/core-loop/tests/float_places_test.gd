@@ -89,11 +89,13 @@ func _past_the_first_crew(t: T, hz: int, pace: float, behind: Array[Rect2], ends
 func _goodbye_at_the_pond(t: T, hz: int, lane: float, pace: float, behind: Array[Rect2], ends: Array[Rect2], ahead: Array[Rect2], boards: Array) -> void:
 	var flock := FloatFlock.new()
 	flock.setup(AmbientKinds.floats_in("park_dam"), 3, func(_x: float, _z: float) -> float: return 0.0, Callable(), behind, ends, ahead)
+	flock.hurdles = AmbientKinds.floats_hurdles("park_dam")
 	var ball := Vector3(lane, 1.0, -372.0)
 	var waved := 0.0
 	var middle := 0
 	var wet := 0
 	var through := 0
+	var over := 0
 	var last := {}
 	while ball.z < 66.0:
 		ball.z += pace / hz
@@ -107,7 +109,8 @@ func _goodbye_at_the_pond(t: T, hz: int, lane: float, pace: float, behind: Array
 			for board: Dictionary in boards:
 				var at: Array = board["at"]
 				if ball.z < at[2] - 1.0 and float(last.get(tin.id, INF)) < at[2] and tin.pos.z >= at[2] and absf(tin.pos.x - at[0]) < board["size"][0] * 0.5 + FloatFlock.RADIUS:
-					through += 1
+					through += 1 if tin.pos.y - FloatFlock.RADIUS < board["size"][1] else 0
+					over += 1
 			last[tin.id] = tin.pos.z
 		if ball.z < 34.0:
 			middle += waving.filter(func(tin) -> bool: return tin.pos.z > ball.z + 1.0 and absf(tin.pos.x - MIDDLE_X) < AHEAD_OFF_M - 0.1).size()
@@ -116,6 +119,7 @@ func _goodbye_at_the_pond(t: T, hz: int, lane: float, pace: float, behind: Array
 	t.eq(what + ": nobody ahead in the middle before the stretch ends", middle, 0)
 	t.eq(what + ": nobody goes in", wet, 0)
 	t.eq(what + ": and nobody runs through a board that still stands", through, 0)
+	t.check(what + ": they jump over it", over >= 2, str(over))
 
 
 func _in(places: Array[Rect2], x: float, z: float) -> bool:
