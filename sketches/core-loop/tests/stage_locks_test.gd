@@ -125,10 +125,10 @@ func _stops(game) -> void:
 	game.world.ride = RefCounted.new()
 	_t.check("a stalled ride never counts", not locks.crew_stop(apron))
 	game.world.ride = null
-	var relay = game.world.activities.site("hold_the_relay")
-	relay.started = true
-	_t.check("a live relay takes priority", not locks.crew_stop(apron))
-	relay.started = false
+	var camp = game.world.activities.site("enemy_camp")
+	camp.started = true
+	_t.check("a live job takes priority", not locks.crew_stop(apron))
+	camp.started = false
 	_t.check("back on the apron the crew may land", locks.crew_stop(apron))
 
 

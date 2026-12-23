@@ -268,31 +268,40 @@ func _judge_tags() -> void:
 	var hung: Array = []
 	for seed_step in 60:
 		_game.run.run_seed += 1
+		_game.run.run_seed_override = _game.run.run_seed
 		_racks.clear()
 		for hook in _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1 + seed_step % 6).hooks:
 			_racks.step(hook.global_position + Vector3(0.0, 0.0, 30.0), Vector3.ZERO, 0.0)
 			if hook.old != "":
 				hung.append([hook.row["id"], tier.call(hook.row["id"]) >= tier.call(hook.old) or hook.health > 0.0])
 	var twins: Array = []
+	var stocks := {}
 	var pairs := 0
+	_report("a harpoon coil and an arc coil are one shape from the road", _racks.alike("grapple_coil", "arc_coil") and not _racks.alike("grapple_coil", "ram_plow"), "")
+	run.hp = run.max_hp
+	var cells := 0
 	for seed_step in 60:
 		_game.run.run_seed += 1
+		_game.run.run_seed_override = _game.run.run_seed
 		_racks.clear()
-		var shown: Array = _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1 + seed_step % 6).hooks.slice(0, 2)
+		var shown: Array = _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1 + seed_step % 6).hooks
 		pairs += 1
-		var looks := shown.map(func(hook) -> String: return _look(hook.row["id"]))
-		if looks[0] == looks[1]:
-			twins.append(shown.map(func(hook) -> String: return hook.row["id"]))
-	_report("two parts that look alike never hang side by side", pairs == 60 and twins.is_empty(), "%d racks, alike: %s" % [pairs, str(twins)])
+		var pieces := shown.map(func(hook) -> String: return hook.row["id"])
+		cells += int(pieces[2].begins_with("cell_"))
+		var looks := {}
+		for hook in shown:
+			looks[_look(hook.part)] = true
+		stocks[pieces] = true
+		if looks.size() < pieces.size():
+			twins.append(pieces)
+	_report("two parts of one shape never hang side by side", stocks.size() > 30 and cells == 60 and twins.is_empty(), "%d racks, %d different, %d with a cell, alike: %s" % [pairs, stocks.size(), cells, str(twins)])
+	_game.run.run_seed_override = null
 	_report("nothing worse hangs for a full place", not hung.is_empty() and hung.all(func(row: Array) -> bool: return row[1]), "%d swaps in 60 racks: %s" % [hung.size(), str(hung.slice(0, 4))])
 
 
-func _look(id: String) -> String:
-	var piece: Node3D = HookRacks.Accretion.piece(id)
-	var body: MeshInstance3D = piece.find_children("*", "MeshInstance3D", true, false)[0]
-	var look := "%s %s" % [body.mesh.get_instance_id(), body.get_active_material(0).get_instance_id()]
-	piece.free()
-	return look
+# The outline a piece shows on its hook.
+func _look(hung: Node3D) -> int:
+	return hung.find_children("*", "MeshInstance3D", true, false)[0].mesh.get_instance_id()
 
 
 # What the old list also did has to happen at a rack.

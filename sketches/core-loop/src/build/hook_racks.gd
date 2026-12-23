@@ -7,6 +7,7 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Items := preload("res://src/build/items.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
@@ -15,6 +16,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const BuildSheet := preload("res://src/build/build_sheet.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 
 const BUILD_M := 130.0
 # An unlock hangs the wares while the ball is still this many times as far away.
@@ -29,7 +31,6 @@ const PART_REACH := 1.9
 # Every part hangs equally big, whatever its size on the ball. Part and tag must read 1.5 s before a hit at 25 m/s.
 const PART_M := 4.4
 const SHOW_YAW := 0.9
-const TWINS_MAX := 6
 const PLATE_SHARE := 0.6
 const TAG_Y := -2.0
 const TAG := Vector2(4.2, 2.7)
@@ -44,6 +45,7 @@ const OUT_ARROW := [Vector2(-0.6, -0.14), Vector2(0.1, -0.14), Vector2(0.1, -0.4
 const STEP_DOWN := [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, -0.2), Vector2(0.17, -0.2), Vector2(0.17, 0.12), Vector2(-0.17, 0.12), Vector2(-0.17, 0.45), Vector2(-0.5, 0.45)]
 # The red of the health bar.
 const HEART := Color("f34846")
+const BOLT := [Vector2(0.18, 0.8), Vector2(-0.5, -0.1), Vector2(-0.06, -0.1), Vector2(-0.18, -0.8), Vector2(0.5, 0.14), Vector2(0.06, 0.14)]
 const HEART_SHAPE := [Vector2(0.0, -0.5), Vector2(0.5, 0.08), Vector2(0.5, 0.3), Vector2(0.38, 0.45), Vector2(0.2, 0.45), Vector2(0.0, 0.25),
 	Vector2(-0.2, 0.45), Vector2(-0.38, 0.45), Vector2(-0.5, 0.3), Vector2(-0.5, 0.08)]
 const HIT_SPEED := 7.0
@@ -87,6 +89,8 @@ const MINT := Color("59e3b8")
 const CHANGE_M := 45.0
 const TAKEN := "hook_taken"
 const HELD := "hook_held"
+# The run goes on from the last rack that sold something.
+const SALE := "forge_sold"
 
 
 class Hook extends Node3D:
@@ -120,6 +124,8 @@ class Hook extends Node3D:
 
 class Rack extends Node3D:
 	var kind := PART
+	# The place in the park's data this rack hangs at. A dear piece has none.
+	var spot := ""
 	var stage := 1
 	var purchases := 0
 	# This many buys do not make the next one dearer.
@@ -156,8 +162,10 @@ var _frame: StandardMaterial3D
 var _mint: StandardMaterial3D
 var _red: StandardMaterial3D
 var _metals := {}
+var _shapes := {}
 var sold := 0
 var _known := false
+var _laid := false
 
 
 func setup(ctx_ref) -> void:
@@ -191,6 +199,7 @@ func clear() -> void:
 	racks.clear()
 	_lamp.visible = false
 	_spots.clear()
+	_laid = false
 	_last = Vector3.INF
 
 
@@ -207,6 +216,7 @@ func near(at: Vector3, reach: float) -> Array:
 # One selling rack stands on the park's road, and a park may hang the gift somewhere else.
 func lay_out(terrain, stage: int) -> void:
 	clear()
+	_laid = true
 	_stage = stage
 	var map = terrain.map_for(stage) if terrain != null and terrain.has_method("map_for") else null
 	if map != null and "ring_spots" in map:
@@ -228,6 +238,63 @@ func wares() -> Array[Dictionary]:
 				out.append({"kind": hook.row["kind"], "id": hook.row["id"], "price": rack.price(hook.row), "buys": rack.purchases,
 					"at": hook.at(), "facing": -rack.global_basis.z})
 	return out
+
+
+# What Continue needs to hang the same pieces again. Null while no park is laid out.
+func as_it_stands() -> Variant:
+	if not _laid:
+		return null
+	return {"known": _known, "racks": racks.map(func(rack: Rack) -> Dictionary:
+		return {"kind": rack.kind, "spot": rack.spot, "stage": rack.stage, "purchases": rack.purchases, "sells_next": rack.sells_next,
+			"at": ParkGiven.spot(rack.global_position), "facing": ParkGiven.spot(-rack.global_basis.z),
+			"hooks": rack.hooks.map(func(hook: Hook) -> Dictionary:
+				return {"row": hook.row.duplicate(), "sold": hook.part == null or hook.spent, "old": hook.old if hook.spent else ""})})}
+
+
+# The racks hang as they hung when the run was closed: the same pieces, the empty hooks empty, the next one as dear.
+func stand_as_left(before: Variant) -> void:
+	if not before is Dictionary or not before.get("racks") is Array:
+		return
+	_known = bool(before.get("known", false))
+	for left: Variant in before["racks"]:
+		if not left is Dictionary or not left.get("hooks") is Array or not left["hooks"].all(_can_hang):
+			continue
+		var facing := ParkGiven.at_spot(left.get("facing"), Vector3.BACK)
+		var rows: Array = left["hooks"].map(func(hook: Dictionary) -> Dictionary: return hook["row"].duplicate())
+		var rack := _raise(ParkGiven.at_spot(left.get("at")), facing, rows, String(left.get("kind", PART)), int(left.get("stage", _stage)))
+		rack.spot = String(left.get("spot", ""))
+		rack.purchases = int(left.get("purchases", 0))
+		rack.sells_next = bool(left.get("sells_next", false))
+		for i in rack.hooks.size():
+			if left["hooks"][i].get("sold", false):
+				_leave_empty(rack.hooks[i], String(left["hooks"][i].get("old", "")))
+		_spots = _spots.filter(func(spot: Dictionary) -> bool: return spot.get("id", "") != rack.spot)
+
+
+static func _can_hang(hook: Variant) -> bool:
+	if not hook is Dictionary or not hook.get("row") is Dictionary:
+		return false
+	var row: Dictionary = hook["row"]
+	return row.get("kind") is String and row.get("id") is String and row.has("tier") and row.get("fits") is String \
+		and (row["kind"] == REPAIR or row["id"] == "cogs" or Parts.has(row["id"]))
+
+
+func _leave_empty(hook: Hook, old: String) -> void:
+	hook.part.queue_free()
+	hook.part = null
+	if Parts.has(old):
+		hook.part = _show_piece(old, PART_M)
+		hook.part.position.y = -ROPE
+		hook.add_child(hook.part)
+		hook.spent = true
+		hook.keeps = true
+		hook.old = old
+	else:
+		hook.hoist = 1.0
+
+
+func has_dear() -> bool:
+	return racks.any(func(rack: Rack) -> bool: return rack.kind == DEAR)
 
 
 func open_for_trade() -> bool:
@@ -299,13 +366,15 @@ func _raise_spot(at: Vector2, spot: Dictionary) -> void:
 	var gift: bool = ctx.run.start_pick_pending()
 	if spot["kind"] == GIFT:
 		if gift:
-			hang_gift(ctx.terrain.drop_point(at.x, at.y, 0.0), facing, _stage)
+			hang_gift(ctx.terrain.drop_point(at.x, at.y, 0.0), facing, _stage).spot = spot.get("id", "")
 		return
 	var foot := _shoulder(at, facing, spot.get("side", 1.0))
 	if gift:
-		hang_gift(foot, facing, _stage).sells_next = open_for_trade()
+		var first := hang_gift(foot, facing, _stage)
+		first.sells_next = open_for_trade()
+		first.spot = spot.get("id", "")
 	elif open_for_trade():
-		hang_shop(foot, facing, _stage)
+		hang_shop(foot, facing, _stage).spot = spot.get("id", "")
 
 
 func _change_last(rack: Rack) -> void:
@@ -327,6 +396,7 @@ func _turn_over(rack: Rack) -> void:
 	var fresh := hang_shop(rack.global_position, -rack.global_basis.z, rack.stage)
 	for hook in fresh.hooks:
 		hook.hoist = 1.0
+	fresh.spot = rack.spot
 	racks.erase(rack)
 	rack.queue_free()
 
@@ -372,33 +442,43 @@ func _stock(stage: int) -> Array:
 	var ids := []
 	for from: Array in [pinned, pinned] if not pinned.is_empty() else [fits]:
 		var left := from.filter(func(id: String) -> bool: return id not in ids)
+		var other := left.filter(func(id: String) -> bool: return not _twin_among(id, ids))
+		if not other.is_empty():
+			left = other
 		if not left.is_empty():
 			ids.append(left[rng.randi_range(0, left.size() - 1)])
-	var looks := ids.map(_look_of)
 	var twins := []
 	while ids.size() < 2:
 		var next := Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 1, stage, ids + poor + twins)
 		if next.is_empty():
 			ids.append_array(twins.slice(0, 2 - ids.size()))
 			break
-		if _look_of(next[0]) in looks and twins.size() < TWINS_MAX:
+		if _twin_among(next[0], ids):
 			twins.append(next[0])
 			continue
 		ids.append(next[0])
-		looks.append(_look_of(next[0]))
 	var rows := ids.map(func(id: String) -> Dictionary:
 		return _ware(id))
 	rows.append(_last_row())
 	return rows
 
 
-# Two pieces of one shape and colour cannot be told apart from the road, so they never hang side by side.
-func _look_of(id: String) -> Array:
-	var piece := Accretion.piece(id)
-	var body: MeshInstance3D = piece.find_children("*", "MeshInstance3D", true, false)[0]
-	var look := [body.mesh, body.get_active_material(0)]
-	piece.free()
-	return look
+# Two pieces of one shape cannot be told apart from the road, so they never hang side by side. Bare metal leaves too
+# little of their paint to tell them by it.
+func alike(one: String, other: String) -> bool:
+	return _shape_of(one) == _shape_of(other)
+
+
+func _twin_among(id: String, hung: Array) -> bool:
+	return hung.any(func(other: String) -> bool: return alike(id, other))
+
+
+func _shape_of(id: String) -> Mesh:
+	if not _shapes.has(id):
+		var piece := Accretion.piece(id)
+		_shapes[id] = (piece.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		piece.free()
+	return _shapes[id]
 
 
 func _ware(id: String) -> Dictionary:
@@ -525,7 +605,24 @@ static func _bounds(top: Node3D, without: Node3D = null) -> AABB:
 	return box
 
 
+# On the ball a charge cell looks like a head for the hook. Hung, it is a battery with a bolt on it, unlike any part.
+func _battery() -> Node3D:
+	var cell := Node3D.new()
+	for tin: Array in [[1.15, 3.6, 0.0, _dull], [1.22, 0.45, 1.5, _gold], [1.22, 0.45, -1.5, _gold], [0.45, 0.6, 2.1, _gold]]:
+		var ring := _disc(tin[0], tin[1], 24)
+		ring.rotation = Vector3.ZERO
+		ring.position.y = tin[2]
+		ring.material_override = _metal(tin[3], 1.0, 0.0)
+		cell.add_child(ring)
+	var bolt := _cut(BOLT, _cream)
+	bolt.position.z = 1.2
+	cell.add_child(bolt)
+	return cell
+
+
 func _shape(row: Dictionary) -> Node3D:
+	if row["id"] in Items.CELLS:
+		return _battery()
 	if Parts.has(row["id"]):
 		return _show_piece(row["id"], PART_M)
 	var patch := Node3D.new()
@@ -725,6 +822,8 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 		if old != "" and ctx.run.remove_part(old):
 			_hang_old(hook, old, ball, way)
 		ctx.run.add_part(hook.row["id"], "dear_ring" if hook.row["kind"] == DEAR else "fabricator")
+	if hook.row["kind"] != GIFT:
+		ctx.events.world_fact.emit(SALE, at)
 
 
 # Whoever trades at a rack hands in the ledger leaves they carry, and from then on every leaf a boss gives up.
@@ -757,6 +856,7 @@ func _hang_old(hook: Hook, old: String, ball: Vector3, way: Vector3) -> void:
 	hook.add_child(hook.part)
 	hook.spent = true
 	hook.keeps = true
+	hook.old = old
 	if hook.signs != null:
 		hook.signs.queue_free()
 		hook.signs = null
