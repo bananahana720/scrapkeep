@@ -1823,8 +1823,8 @@ func _read_sighting(ball: Vector3) -> void:
 
 
 # A fight can open without a blow on the Warden: its own machinery was struck against it.
-func engage_warden() -> void:
-	if sealed and not _held and state in [STAGE, BEACON] and is_instance_valid(warden):
+func open_warden_fight() -> void:
+	if sealed and state in [STAGE, BEACON] and is_instance_valid(warden):
 		_engage()
 
 
