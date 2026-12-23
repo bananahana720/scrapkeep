@@ -1,6 +1,8 @@
 # smoke: solo timeout=360s
 extends SceneTree
 
+# PLANT --plant-blow-up-walls -> [probe up a wall outside tele.contains]
+
 const T := preload("res://tests/support/t.gd")
 const Affixes := preload("res://src/combat/elite_affixes.gd")
 const Director := preload("res://src/world/director.gd")
@@ -13,6 +15,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Brute := preload("res://src/combat/plated_brute.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const Lit := preload("res://tests/support/lit.gd")
 const SPAWNS := 50
 const TICK := 1.0 / 90.0
 const EDGE_STEP := 0.05
@@ -33,6 +36,11 @@ const EXPECTED := {
 var t := T.new("elite_affix_test")
 var game
 var ball_at := Vector3.ZERO
+# A blow on the floor reaches this high up a wall and no higher; a wall is ground steeper than this from level.
+const WALL_CLIMB_M := 2.0
+const WALL_STEEP_DEG := 40.0
+var _walled_probes := 0
+var _hit_probes := 0
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -49,8 +57,14 @@ func _run() -> void:
 		for id in EXPECTED:
 			for world in range(1, 4):
 				await _solo(id, world)
+		_both_kinds()
 	game.free()
 	quit(t.verdict())
+
+# Without probes of both kinds the wall rule was never put to the test.
+func _both_kinds() -> void:
+	t.check("some inside probes stand up a wall", _walled_probes > 0, str(_walled_probes))
+	t.check("some inside probes are hit", _hit_probes > 0, str(_hit_probes))
 
 func _records() -> void:
 	t.eq("all three original brute attacks", Affixes.IDS, EXPECTED.keys())
@@ -286,6 +300,7 @@ func _solo(id: String, world: int) -> void:
 	var unchanged := 0
 	var boundary_misses := 0
 	var nearby_hits := 0
+	var walled := 0
 	for spawn_index in SPAWNS:
 		_clear()
 		var enemy = _spawn(id)
@@ -315,6 +330,8 @@ func _solo(id: String, world: int) -> void:
 			if start < 0 and enemy.phase == enemy.Phase.WARN:
 				start = Engine.get_physics_frames()
 				tele = enemy.telegraph()
+				if T.plant_active("--plant-blow-up-walls"):
+					tele.tall = true
 				descriptor = tele.descriptor()
 				t.eq("added tell tag", tele.mechanic_tag, Affixes.row(id).mechanic_tag)
 				t.eq("added tell type", tele.type, Affixes.row(id).telegraph)
@@ -344,6 +361,7 @@ func _solo(id: String, world: int) -> void:
 				var probes := _boundaries(id, world, spawn_index, enemy, tele, damage)
 				boundary_misses += probes[0]
 				nearby_hits += probes[1]
+				walled += probes[2]
 				break
 		t.check("solo attack happened " + id, onset)
 		# The next attack remains the original slam.
@@ -361,7 +379,9 @@ func _solo(id: String, world: int) -> void:
 	t.eq("committed shape never retargets", unchanged, SPAWNS)
 	var probes_per_spawn := 6 if id == "stamp" else 5
 	t.eq("all boundary misses %s world %d" % [id, world], boundary_misses, SPAWNS * probes_per_spawn)
-	t.eq("all nearby positive hits %s world %d" % [id, world], nearby_hits, SPAWNS * probes_per_spawn)
+	t.eq("all nearby positive hits %s world %d" % [id, world], nearby_hits, SPAWNS * probes_per_spawn - walled)
+	_walled_probes += walled
+	_hit_probes += nearby_hits
 	print("SOLO affix=%s world=%d spawns=%d min_lead=%.6f outside_misses=%d inside_hits=%d same_geometry=%d boundary_misses=%d nearby_hits=%d" % [id, world, SPAWNS, shortest, misses, hits, unchanged, boundary_misses, nearby_hits])
 
 
@@ -385,6 +405,17 @@ func _geometry(id: String, tele, sample: Dictionary) -> void:
 	if id == "rail":
 		t.near("sampled lane heading x", tele.dir.x, sample.aim.x)
 		t.near("sampled lane heading z", tele.dir.z, sample.aim.z)
+
+
+func _up_a_wall(tele, point: Vector3) -> bool:
+	var ground = game.combat.ground
+	if ground.height_at(point) - tele.center.y <= WALL_CLIMB_M:
+		return false
+	var east := Vector3(0.5, 0.0, 0.0)
+	var south := Vector3(0.0, 0.0, 0.5)
+	var grade := Vector2(ground.height_at(point + east) - ground.height_at(point - east),
+		ground.height_at(point + south) - ground.height_at(point - south))
+	return grade.length() > tan(deg_to_rad(WALL_STEEP_DEG))
 
 
 func _boundaries(id: String, world: int, spawn_index: int, enemy, tele, damage: Array) -> Array:
@@ -422,6 +453,7 @@ func _boundaries(id: String, world: int, spawn_index: int, enemy, tele, damage: 
 		Vector3(inside.x, ground + tele.reach_up - EDGE_STEP, inside.z)])
 	var misses := 0
 	var hits := 0
+	var walled := 0
 	for pair in pairs:
 		var label := "%s world %d spawn %d %s" % [id, world, spawn_index, pair[0]]
 		var outside: Vector3 = pair[1]
@@ -433,11 +465,21 @@ func _boundaries(id: String, world: int, spawn_index: int, enemy, tele, damage: 
 		enemy._go_live()
 		if t.eq("boundary no damage " + label, damage.size(), before):
 			misses += 1
-		t.check("nearby positive inside tele.contains " + label, tele.contains(nearby))
+		var up_a_wall: bool = tele.shape == Telegraph.Shape.RING and _up_a_wall(tele, nearby)
+		var floor_at := func(at: Vector3) -> float: return Telegraph.ground_under(game.combat.ground, at)
+		t.check("light falls where the blow does " + label,
+			(Lit.covers(tele.light(), nearby) and Lit.takes(tele.light(), floor_at, nearby)) != up_a_wall)
+		if up_a_wall:
+			walled += 1
+			t.check("probe up a wall outside tele.contains " + label, not tele.contains(nearby))
+		else:
+			t.check("nearby positive inside tele.contains " + label, tele.contains(nearby))
 		game.player.reset_to(nearby)
 		game.player._rigid.global_position = nearby
 		before = damage.size()
 		enemy._go_live()
-		if t.check("nearby positive damage " + label, damage.size() == before + 1 and damage[before][0] == 10.0):
+		if up_a_wall:
+			t.eq("no damage up a wall " + label, damage.size(), before)
+		elif t.check("nearby positive damage " + label, damage.size() == before + 1 and damage[before][0] == 10.0):
 			hits += 1
-	return [misses, hits]
+	return [misses, hits, walled]

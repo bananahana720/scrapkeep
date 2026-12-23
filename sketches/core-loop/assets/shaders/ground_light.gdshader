@@ -130,9 +130,9 @@ void fragment() {
 
 	float u = 2.0;
 	float span = 1.0;
-	if (kind == AREA) {
+	if (kind == AREA || kind == GATHER) {
 		span = max(extent.y - extent.x, 0.01);
-		u = (r - extent.x) / span;
+		u = (kind == GATHER ? extent.y - r : r - extent.x) / span;
 	} else if (kind == SHOT) {
 		span = max(extent.y, 0.01);
 		u = (extent.y - r) / span;
