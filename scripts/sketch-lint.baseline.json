@@ -898,7 +898,7 @@
     "sketches/core-loop/tests/rogue_phase_test.gd": 17,
     "sketches/core-loop/tests/roster_test.gd": 2,
     "sketches/core-loop/tests/run_entrance_doc_test.gd": 3,
-    "sketches/core-loop/tests/run_log_boss_attacks_test.gd": 2,
+    "sketches/core-loop/tests/run_log_boss_attacks_test.gd": 1,
     "sketches/core-loop/tests/run_moments_test.gd": 4,
     "sketches/core-loop/tests/run_resume_boss_won_test.gd": 3,
     "sketches/core-loop/tests/run_resume_cleared_test.gd": 3,

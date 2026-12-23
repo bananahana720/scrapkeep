@@ -15,15 +15,17 @@ import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { strayStateDirs } from "./lib/godot-runtime.mjs";
 import { loadPrivateWords, scanChanges } from "./lib/private-words.mjs";
+import { findStates, gigabytes, measureState, statesDir } from "./lib/state-folders.mjs";
 import { DEFAULT_SKETCH, checkImportStamp } from "./import-stamp.mjs";
 import { replayedFiles } from "./merge-replayed.mjs";
 import { staleMaps } from "./park-bakes.mjs";
 
-const HELP = `Usage: npm run preflight [-- --base <ref>] [--no-fetch]
+const HELP = `Usage: npm run preflight [-- --base <ref>] [--no-fetch] [file you will change ...]
 
 Run it before you start anything. In under ten seconds it says what is wrong and the command that
 repairs it: the base of your branch, the import cache, memory and /tmp, the queues, save folders,
-baked maps, git hooks and private words in your changes.
+baked maps, git hooks, private words in your changes, old private game folders, and whether a group being joined changed your
+files too. Name the files you are about to change to hear that before you start.
 
   --base <ref>   the commit your branch must contain (default: origin/t3/trunk; while there is none,
                  any origin/t3/round35* branch will do)
@@ -32,8 +34,13 @@ baked maps, git hooks and private words in your changes.
 It ends with exit 1 when something needs repair. A "note" line never fails it.`;
 
 const BASE_PATTERNS = ["t3/trunk", "t3/round35"];
+const GROUP_REFS = ["refs/heads/t3/join-*", "refs/remotes/origin/t3/morning-*"];
+const GROUP_FRESH_SECONDS = 48 * 3600;
+const GROUP_SHOWN = 6;
 const OLD_BASE_SECONDS = 2 * 3600;
 const GB = 1024 ** 3;
+const STATES_LIMIT = 5e9;
+const STATES_BUDGET_MS = 1500;
 
 const ok = (name, text) => ({ level: "ok", name, text });
 const note = (name, text, repair) => ({ level: "note", name, text, repair });
@@ -87,13 +94,13 @@ export function queuePrograms(env = process.env, home = os.homedir()) {
 }
 
 export async function fetchBase(root, explicit) {
-  const refs = BASE_PATTERNS.map(
-    (name) => `+refs/heads/${name}*:refs/remotes/origin/${name}*`,
-  ).concat(
-    explicit?.startsWith("origin/")
-      ? [`+refs/heads/${explicit.slice(7)}:refs/remotes/${explicit}`]
-      : [],
-  );
+  const refs = [...BASE_PATTERNS, "t3/morning-"]
+    .map((name) => `+refs/heads/${name}*:refs/remotes/origin/${name}*`)
+    .concat(
+      explicit?.startsWith("origin/")
+        ? [`+refs/heads/${explicit.slice(7)}:refs/remotes/${explicit}`]
+        : [],
+    );
   const got = await run("git", ["fetch", "-q", "--no-tags", "origin", ...refs], {
     cwd: root,
     timeout: 4500,
@@ -337,6 +344,60 @@ export function checkPrivate(root, { base, env = process.env }) {
   return out;
 }
 
+export function checkGroup(root, { planned = [], now = Date.now() / 1000 } = {}) {
+  const lines = (args) => (gitOptional(args, { cwd: root }) ?? "").split("\n").filter(Boolean);
+  const groups = lines([
+    "for-each-ref",
+    "--sort=-committerdate",
+    "--format=%(refname:short) %(committerdate:unix)",
+    ...GROUP_REFS,
+  ])
+    .map((line) => line.split(" "))
+    .filter(([, date]) => now - Number(date) < GROUP_FRESH_SECONDS);
+  const seen = new Set();
+  const files = new Map();
+  for (const [ref] of groups) {
+    const common = gitOptional(["merge-base", "HEAD", ref], { cwd: root });
+    if (!common) continue;
+    const mine = [...new Set([...lines(["diff", "--name-only", common]), ...planned])];
+    if (!mine.length) continue;
+    const log = lines([
+      "log",
+      "--no-merges",
+      "--format=@%h",
+      "--name-only",
+      `HEAD..${ref}`,
+      "--",
+      ...mine,
+    ]);
+    let commit = "";
+    const here = new Set();
+    for (const line of log) {
+      if (line.startsWith("@")) commit = line.slice(1);
+      else if (!seen.has(commit)) {
+        here.add(commit);
+        if (!files.has(line)) files.set(line, { ref, commits: [] });
+        files.get(line).commits.push(commit);
+      }
+    }
+    for (const sha of here) seen.add(sha);
+  }
+  if (!files.size) return [];
+  const shown = [...files].slice(0, GROUP_SHOWN).map(([file, { ref, commits }]) => {
+    const more = commits.length > 3 ? ` +${commits.length - 3}` : "";
+    return `\n          ${file}: ${commits.slice(0, 3).join(" ")}${more} in ${ref}`;
+  });
+  const rest = files.size > GROUP_SHOWN ? `\n          and ${files.size - GROUP_SHOWN} more` : "";
+  const [first, { ref }] = [...files][0];
+  return [
+    note(
+      "group",
+      `files of yours were also changed in a group you do not have:${shown.join("")}${rest}`,
+      `git log -p HEAD..${ref} -- ${first}   and build on their version`,
+    ),
+  ];
+}
+
 export function checkMerge(root) {
   const files = replayedFiles(root);
   return files.length
@@ -344,6 +405,26 @@ export function checkMerge(root) {
         note(
           "merge",
           `Git solved ${files.join(", ")} from memory of an old conflict; read before you commit the merge`,
+        ),
+      ]
+    : [];
+}
+
+export function checkStates(root, { limit = STATES_LIMIT, budgetMs = STATES_BUDGET_MS } = {}) {
+  const local = statesDir(root);
+  if (!local) return [];
+  const deadline = Date.now() + budgetMs;
+  let bytes = 0;
+  for (const { parts } of findStates(local)) {
+    bytes += measureState(parts, deadline).bytes;
+    if (bytes > limit || Date.now() >= deadline) break;
+  }
+  return bytes > limit
+    ? [
+        note(
+          "states",
+          `private game folders under artifacts/local hold more than ${gigabytes(limit)}`,
+          "npm run states:clear   (it lists them; add -- --yes to remove the old ones)",
         ),
       ]
     : [];
@@ -388,7 +469,10 @@ async function guarded(name, check) {
   }
 }
 
-export async function preflight(root, { base: named, fetch = true, env = process.env } = {}) {
+export async function preflight(
+  root,
+  { base: named, fetch = true, env = process.env, planned = [] } = {},
+) {
   const programs = queuePrograms(env);
   const queued = guarded("queue", () => checkQueue(root, programs));
   const fetched = fetch ? await fetchBase(root, named) : true;
@@ -402,8 +486,10 @@ export async function preflight(root, { base: named, fetch = true, env = process
     await guarded("maps", () => checkMaps(root, programs)),
     await guarded("saves", () => checkSaves(root, env)),
     await guarded("private", () => checkPrivate(root, { base, env })),
+    await guarded("states", () => checkStates(root)),
     await guarded("sound", () => checkSound(env)),
     await guarded("merge", () => checkMerge(root)),
+    await guarded("group", () => checkGroup(root, { planned })),
     await guarded("memory", () =>
       checkRoom({ memory: availableMemory(), tmp: diskRoom("/tmp"), disk: diskRoom(root) }),
     ),
@@ -413,14 +499,20 @@ export async function preflight(root, { base: named, fetch = true, env = process
 }
 
 async function main() {
-  const { values } = parseCliArgs(process.argv.slice(2), {
+  const { values, positionals } = parseCliArgs(process.argv.slice(2), {
     flags: ["help", "no-fetch"],
     values: ["base"],
+    allowPositionals: true,
   });
   if (values.help) return console.log(HELP);
   const started = performance.now();
   const root = gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() }) ?? REPO_ROOT;
-  const results = await preflight(root, { base: values.base, fetch: !values["no-fetch"] });
+  const planned = positionals.map((file) => path.relative(root, path.resolve(file)));
+  const results = await preflight(root, {
+    base: values.base,
+    fetch: !values["no-fetch"],
+    planned,
+  });
   console.log(render(results, (performance.now() - started) / 1000));
   process.exitCode = results.some((r) => r.level === "FAIL") ? 1 : 0;
 }
