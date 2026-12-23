@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # A named fight is live from its first phase until its own enemy dies, read from the bus and not
 # latched until a pressure emission (PF-19). A mini-boss enters phase one and dies while the stage's
@@ -46,7 +47,9 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	_game.presentation.flourish.stop_all()
+	# The hello is asked for at the end of the frame: put away after it, it cannot come into the fight.
+	await _settle(0.1)
+	ClearScreen.now(_game)
 	await _settle(1.0)
 	_game.events.fight_phase_changed.emit("miniboss", 1, 2)
 	_game.presentation.banner.show_discovery("Arc Coil", "part", "", "Found", "part:arc_coil", "part_gained")

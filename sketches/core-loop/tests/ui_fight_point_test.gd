@@ -136,10 +136,77 @@ func _run() -> void:
 	_t.check("before the fight the amber lamp shows the way", shown.size() == 1 and not shown[0].has("head"), str(shown))
 	for id in ["reactor", "swarm", "mind"]:
 		_t.check("the family %s has a head" % id, FoeShapes.PICTURES.has(FoeShapes.Roster.WARDEN_HEADS[id]))
+	_beside(plain)
+	for hz: int in [60, 90, 120]:
+		_over(plain, hz)
 	_aims(warden)
 	_offers(plain)
 	_marks.free()
 	quit(_t.verdict())
+
+
+# While a picture explains it, the machine in plain sight wears its head beside it, off the ball.
+func _beside(plain: Node3D) -> void:
+	plain.global_position = Vector3(3.0, 1.0, -20.0)
+	_t.eq("in plain sight it has no head", _shown(plain).size(), 0)
+	_marks.point_out = true
+	for at in [Vector3(3.0, 1.0, -20.0), Vector3(0.0, 1.0, -4.0), Vector3(-16.0, 6.0, -20.0)]:
+		plain.global_position = at
+		var shown := _shown(plain)
+		_t.check("explained by a picture it has, at %s" % at, shown.size() == 1 and shown[0].get("head", "") != "", str(shown))
+		if shown.size() != 1:
+			continue
+		var machine := _cam.unproject_position(at + Vector3.UP * EdgeMarkers.HEAD_LIFT_M)
+		var tip: Vector2 = shown[0].at
+		_t.check("and it points at the machine", tip.direction_to(machine).dot(shown[0].dir) > 0.99, str(shown))
+		var disc: Vector2 = tip - shown[0].dir * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT)
+		_t.check("clear of the ball", disc.distance_to(_cam.unproject_position(Vector3(0.0, 1.0, 0.0))) > EdgeMarkers.HEAD_DISC + 40.0, str(disc))
+	plain.global_position = Vector3(0.4, 0.0, 60.0)
+	_t.eq("out of the picture it is one head at the edge, not two", _shown(plain).size(), 1)
+	_marks.point_out = false
+
+
+# Which edge its head stands at while the machine moves along `path` at 8 m/s: how often that changes,
+# whether it was ever at the bottom, and the farthest it went sideways in one frame.
+func _edges(plain: Node3D, path: Array, hz: int) -> Dictionary:
+	var out := {"changes": 0, "bottom": 0, "top": 0, "jump": 0.0, "missing": 0}
+	var before := {}
+	for leg in path.size() - 1:
+		var steps := maxi(1, ceili(path[leg].distance_to(path[leg + 1]) / 8.0 * hz))
+		for i in steps:
+			plain.global_position = path[leg].lerp(path[leg + 1], float(i) / steps)
+			var shown := _shown(plain)
+			if shown.size() != 1:
+				out.missing += 1
+				continue
+			var mark: Dictionary = shown[0]
+			out["bottom" if mark.dir.y > 0.0 else "top"] += 1
+			if not before.is_empty():
+				out.changes += int(signf(mark.dir.y) != signf(before.dir.y))
+				if signf(mark.dir.y) == signf(before.dir.y):
+					out.jump = maxf(out.jump, absf(mark.at.x - before.at.x))
+			before = mark
+	return out
+
+
+# A machine hanging over the player stays at the top when the lens has passed under it. One behind
+# the player stays at the bottom.
+func _over(plain: Node3D, hz: int) -> void:
+	var lens := _cam.global_position
+	var lift := EdgeMarkers.HEAD_LIFT_M
+	var high := Vector3(0.4, 16.0 - lift, lens.z)
+	var over := _edges(plain, [high + Vector3.FORWARD * 5.0, high + Vector3.BACK * 5.0, high + Vector3.FORWARD * 5.0], hz)
+	_t.check("%d Hz: fifteen metres over the ball it never drops to the bottom" % hz, over.bottom == 0 and over.missing == 0, str(over))
+	var low := Vector3(0.0, 1.0 - lift, lens.z + 16.0)
+	var behind := _edges(plain, [low + Vector3.LEFT * 0.5, low + Vector3.RIGHT * 0.5, low + Vector3.LEFT * 0.5], hz)
+	_t.check("%d Hz: straight behind it stays at the bottom" % hz, behind.top == 0 and behind.missing == 0, str(behind))
+	_t.check("%d Hz: and does not jump sideways" % hz, behind.jump < SIZE.x * 0.02, str(behind))
+	var away := _edges(plain, [high + Vector3.BACK, high + Vector3.BACK * 24.0, high + Vector3.BACK], hz)
+	_t.eq("%d Hz: on its way off and back it changes once each way" % hz, away.changes, 2)
+	var rim := (lens.y - high.y - lift) * -1.0
+	var wobble := [high + Vector3.BACK * rim * 0.95, high + Vector3.BACK * rim * 1.05]
+	var still := _edges(plain, wobble + wobble + wobble, hz)
+	_t.check("%d Hz: at the border it does not flicker" % hz, still.changes <= 1, str(still))
 
 
 # What the fight wants hit now: one ring on it, as on an open boss, and only in the picture.

@@ -149,6 +149,7 @@ async function main() {
     console.warn("The next act will pick up the missing pictures.");
   }
   if (values.debug) console.log("ball", response.ball);
+  if (values.debug && response.near) console.log("near", JSON.stringify(response.near));
 }
 main().catch((err) => {
   console.error(err.message);

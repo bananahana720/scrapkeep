@@ -84,6 +84,16 @@
   {"id": "tube_cache", "activity": "cracked_cache", "site": "plain", "at": [-400, -320], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "bench_altar", "activity": "ambush_altar", "site": "plain", "at": [240, -120], "pack": [], "pay": {"rarities": ["common", "rare"]}}
  ],
+ "destructible_rows": [
+  {"id": "job_drum_west", "tier": 1, "at": [-60, 40.0, -180], "size": [2.4, 2.4, 2.4], "yaw_deg": 0.0, "ground_offset": 1.2},
+  {"id": "job_drum_east", "tier": 1, "at": [-30, 40.0, -180], "size": [2.4, 2.4, 2.4], "yaw_deg": 0.0, "ground_offset": 1.2}
+ ],
+ "release": {"need": 2, "hang": [0, 92, 590], "down_s": 3.0, "yard": [-60, 480, 120, 135]},
+ "job_rows": [
+  {"id": "drums", "pays": "panel", "ways": [{"on": "break", "id": "job_drum_west"}, {"on": "break", "id": "job_drum_east"}], "outlet": {"at": [-50, 70, 584], "size": [10, 52, 3], "yaw_deg": 0}},
+  {"id": "channel", "pays": "panel", "ways": [{"on": "pass", "from": [-190, 30, -330], "to": [-190, 30, -270], "high_m": 14}], "outlet": {"at": [-28, 70, 584], "size": [10, 52, 3], "yaw_deg": 0}},
+  {"id": "wheel", "pays": "panel", "ways": [{"on": "valve", "id": "ledge_valve"}], "outlet": {"at": [42, 70, 584], "size": [10, 52, 3], "yaw_deg": 0}}
+ ],
  "cable_rows": [],
  "district_rows": [
   {"id": "intake", "name": "Intake Catwalks", "rect": [-760, -780, 1520, 500], "grade": "dam_intake"},

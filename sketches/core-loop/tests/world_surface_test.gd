@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-level-block -> [tilted beds follow a loose block]
 
 const T := preload("res://tests/support/t.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const ROCK := preload("res://assets/shaders/world_rock.gdshader")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
@@ -55,13 +56,15 @@ func _initialize() -> void:
 		loose = rock.get_active_material(2) as ShaderMaterial
 	t.check("tilted beds follow a loose block",
 		loose != null and loose.shader == ROCK and loose.get_shader_parameter("loose") == true)
-	for id: String in WorldSurface.PARKS:
+	for id: String in ParkDefs.SURFACES:
 		t.check("%s: granite belongs to World 3 alone" % id, WorldSurface.is_granite(id) == (id in ["park_islands", "park_crown"]))
 	var hung := Finishes.park_surface("landmark_sky_island_mid", StandardMaterial3D.new()) as ShaderMaterial
-	t.check("the hanging isle wears the rock of its world and its paint is no mask", hung != null and hung.shader == ROCK
+	t.check("the hanging isle is the rock of its world and its paint is no mask", hung != null and hung.shader == ROCK
 		and hung.get_shader_parameter("loose") == true and hung.get_shader_parameter("painted") == false)
 	var spire := Finishes.park_surface("landmark_spire", StandardMaterial3D.new()) as ShaderMaterial
-	t.check("the spire wears its own granite", spire != null and spire.shader.resource_path.ends_with("highdraft_spire.gdshader"))
+	t.check("the spire is granite, in a shader of its own", spire != null and spire.shader.resource_path.ends_with("crown_spire.gdshader")
+		and "crown_granite(" in spire.shader.code)
+	t.check("and reads its fresh breaks and wet ledges from a volume", spire != null and spire.get_shader_parameter("marks") is Texture3D)
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
 	var posts := 0
 	for row: Dictionary in park.park_rows:

@@ -4,6 +4,8 @@ extends RefCounted
 const SafeStore := preload("res://src/core/safe_store.gd")
 
 const SCHEMA := 4
+const CARD_OWED := "card_owed:"
+const CARD_SHOWN := "card_shown:"
 const MAX_GENERATION := SafeStore.MAX_SAFE_INT
 const RUN_TALLY_KEYS := ["stages_cleared", "time", "kills", "deaths", "wardens_seen"]
 const RUN_TALLY_PREFIX := "run_tallies."
@@ -597,6 +599,26 @@ func mark_seen(id: String) -> bool:
 
 func seen_ids() -> Array:
 	return _doc["seen"].duplicate()
+
+
+# An unlock card the player has not had yet is two marks in the seen list, under names no other
+# reader of that list asks for: owed when it is earned, shown once it has had its time. A save
+# without them owes nothing.
+func owe_card(id: String) -> void:
+	mark_seen(CARD_OWED + id)
+
+
+func card_shown(id: String) -> bool:
+	return mark_seen(CARD_SHOWN + id)
+
+
+func owed_cards() -> Array[String]:
+	var out: Array[String] = []
+	for mark in _doc["seen"]:
+		var id := String(mark).trim_prefix(CARD_OWED)
+		if id != mark and not is_seen(CARD_SHOWN + id):
+			out.append(id)
+	return out
 
 
 func has_option(id: String) -> bool:

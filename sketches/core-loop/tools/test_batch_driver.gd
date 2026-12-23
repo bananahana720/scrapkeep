@@ -64,6 +64,7 @@ const RescueSite := preload("res://src/world/rescue_site.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const VoiceBank := preload("res://src/presentation/voice_bank.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
@@ -71,6 +72,7 @@ const WeatherAudio := preload("res://src/presentation/weather_audio.gd")
 const QuietGun := preload("res://src/presentation/quiet_gun.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
+const RivetedIron := preload("res://src/presentation/riveted_iron.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
@@ -320,6 +322,7 @@ func _reset() -> void:
 	StakeDevices.reset_for_tests()
 	HazardHits.reset_for_tests()
 	WorldSurface.reset()
+	RivetedIron.reset()
 	ParkTerrain.reset_for_tests()
 	StageMap.reset_for_tests()
 	Terrain.reset_for_tests()
@@ -407,6 +410,7 @@ func _reset() -> void:
 	Synth.score_transpose = 0
 	Synth.reset_score_ctx()
 	SfxBank.reset_for_tests()
+	VoiceBank.reset_for_tests()
 	Footings.plant_ignore_lines = false
 	RescueSite.model_path = RescueSite.MODEL
 	RescueSite.scarf_path = RescueSite.SCARF
