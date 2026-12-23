@@ -4265,82 +4265,45 @@ func _to_gate(delta: float) -> void:
 
 
 func _chase_dear_ring(delta: float) -> bool:
-	var fabs = game.build.fabricators if game.build != null and game.build.get("fabricators") != null else null
-	if fabs == null:
-		return false
-	var ball: Vector3 = game.player.ball_position()
-	for fab in fabs.records():
-		if String(fab.get("kind", "")) != "dear":
-			continue
-		if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
-			continue
-		var key := "dear:%d" % int(fab.get("stage", game.run.stage))
-		if _ring_skip.has(key):
-			continue
-		var cost: int = fabs.price_of(fab, game.run.parts)
-		if game.run.cogs < cost:
-			continue
-		if _flat(ball, fab["at"] as Vector3) > RING_DEAR_SEEK_M:
-			continue
-		var spent := float(_ring_time.get(key, 0.0)) + delta
-		_ring_time[key] = spent
-		if spent > RING_CHASE_LIMIT:
-			_ring_skip[key] = true
-			return false
-		_goal = "ring dear"
-		_drive_through_ring(fab, ball, delta)
-		return true
-	return false
+	return _chase_ware(delta, func(ware: Dictionary) -> bool: return ware["kind"] == "dear", RING_DEAR_SEEK_M)
 
 
 func _chase_stage_ring(delta: float) -> bool:
-	var fabs = game.build.fabricators if game.build != null and game.build.get("fabricators") != null else null
-	if fabs == null:
+	var run = game.run
+	var reserve := int(preload("res://src/core/ring_rows.gd").dear_price(run.stage))
+	return _chase_ware(delta, func(ware: Dictionary) -> bool:
+		var spare: bool = ring_policy == "spend" or reserve <= 0 or run.cogs - int(ware["price"]) >= reserve
+		match String(ware["kind"]):
+			"repair":
+				return float(run.hp) < float(run.max_hp) * (0.85 if ring_policy == "spend" else 0.55) and (spare or float(run.hp) < float(run.max_hp) * 0.45)
+			"part":
+				return int(ware["buys"]) < RING_LINE_REBUYS_CAP and spare
+			"gift", "":
+				return true
+		return false, RING_SEEK_M)
+
+
+func _chase_ware(delta: float, wanted: Callable, reach: float) -> bool:
+	if game.build == null:
 		return false
 	var ball: Vector3 = game.player.ball_position()
-	var dear_reserve := int(preload("res://src/core/ring_rows.gd").dear_price(game.run.stage))
 	var best := {}
-	var best_dist := INF
-	for fab in fabs.records():
-		var kind := String(fab.get("kind", ""))
-		if kind == "dear":
+	for ware: Dictionary in game.build.racks.wares():
+		var key := "%s:%d:%d" % [ware["kind"], int(game.run.stage), int(ware["buys"])]
+		var far := _flat(ball, ware["at"])
+		if _ring_skip.has(key) or far > reach or game.run.cogs < int(ware["price"]) or not wanted.call(ware):
 			continue
-		if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
-			continue
-		var purchases := int(fab.get("purchases", 0))
-		if kind == "line" and purchases >= RING_LINE_REBUYS_CAP:
-			continue
-		var key := "%s:%d:%d" % [kind, int(fab.get("stage", game.run.stage)), purchases]
-		if _ring_skip.has(key):
-			continue
-		var cost: int = fabs.price_of(fab, game.run.parts)
-		if game.run.cogs < cost:
-			continue
-		var want := false
-		if kind == "repair":
-			var hurt := float(game.run.hp) < float(game.run.max_hp) * (0.85 if ring_policy == "spend" else 0.55)
-			want = hurt and (ring_policy == "spend" or game.run.cogs - cost >= dear_reserve or float(game.run.hp) < float(game.run.max_hp) * 0.45)
-		elif kind == "line":
-			if ring_policy == "spend":
-				want = true
-			else:
-				want = dear_reserve <= 0 or game.run.cogs - cost >= dear_reserve
-		if not want:
-			continue
-		var d := _flat(ball, fab["at"] as Vector3)
-		if d <= RING_SEEK_M and d < best_dist:
-			best_dist = d
-			best = {"fab": fab, "key": key, "kind": kind}
+		if best.is_empty() or far < best["far"]:
+			best = ware.merged({"far": far, "key": key})
 	if best.is_empty():
 		return false
-	var key := String(best["key"])
-	var spent := float(_ring_time.get(key, 0.0)) + delta
-	_ring_time[key] = spent
+	var spent := float(_ring_time.get(best["key"], 0.0)) + delta
+	_ring_time[best["key"]] = spent
 	if spent > RING_CHASE_LIMIT:
-		_ring_skip[key] = true
+		_ring_skip[best["key"]] = true
 		return false
 	_goal = "ring %s" % String(best["kind"])
-	_drive_through_ring(best["fab"], ball, delta)
+	_drive_through_ring(best, ball, delta)
 	return true
 
 

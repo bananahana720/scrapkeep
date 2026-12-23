@@ -210,7 +210,6 @@
     "tests/build_clock_test.gd": 5600,
     "tests/build_codex_test.gd": 6100,
     "tests/build_compaction_test.gd": 5500,
-    "tests/build_fabricator_test.gd": 6900,
     "tests/build_frost_test.gd": 7900,
     "tests/build_gate_props_test.gd": 7000,
     "tests/build_gate_seam_test.gd": 13900,
