@@ -787,7 +787,7 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	hp = _after_hit(amount)
 	_try_death_save()
 	since_damage = 0.0
-	_tell(amount, source, blow)
+	_tell(amount, source, blow, amount)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
@@ -795,8 +795,8 @@ func damage(amount: float, source: String, blow := {}) -> void:
 
 
 # Sent before anything answers the hit, so what answers it knows where it came from.
-func _tell(amount: float, source: String, blow: Dictionary) -> void:
-	events.player_blow.emit({"amount": amount, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
+func _tell(amount: float, source: String, blow: Dictionary, lost: float) -> void:
+	events.player_blow.emit({"amount": amount, "lost": lost, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
 		"by": blow.get("by"), "side": blow.get("side", blow.get("from", Vector3.INF)),
 		"marked": blow.get("marked", false), "shove": blow.get("shove", Vector3.ZERO), "frame": Engine.get_physics_frames()})
 
@@ -817,7 +817,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 	var left := 0.0 if deflected else amount * (1.0 - share)
 	since_damage = 0.0
 	if left <= 0.0:
-		_tell(amount, source, blow.merged({"side": Vector3.INF}, true))
+		_tell(amount, source, blow.merged({"side": Vector3.INF}, true), 0.0)
 		_try_escape_window()
 		events.player_hit.emit(amount, source)
 		return
@@ -842,7 +842,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 		metrics["hull_damage"] += hp - after
 		hp = after
 	_try_death_save()
-	_tell(amount, source, blow)
+	_tell(amount, source, blow, left)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
