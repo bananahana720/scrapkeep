@@ -29,6 +29,36 @@ func run(t) -> void:
 	_fair(t)
 	_ahead(t)
 	_ahead_on_a_circle(t)
+	_wide(t)
+
+
+# After a hit the next strike is a clear miss for a ball that stands, brakes or rolls on, wherever it is and whichever way
+# it goes. The machine stops a ball that comes at it.
+func _wide(t) -> void:
+	var nearest := INF
+	var where := ""
+	for half: float in [MindAttacks.HAND_HALF, MindAttacks.SLAP_HALF]:
+		for warn: float in [0.7, 1.0, 1.6]:
+			for r: float in [3.5, 5.0, 8.0, 14.0, 22.0, 33.0]:
+				for speed: float in [0.0, 6.0, 14.0, 24.0]:
+					for k in 16:
+						var ball := Vector3.RIGHT * r
+						var going := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 16.0) * speed
+						var lands := warn + MindAttacks.HAND_LIVE
+						var way := Mind.way_wide(Vector3.ZERO, Mind.path_ahead(ball, going, lands, Vector3.ZERO), half)
+						var near := r
+						for tick in int(lands * 30.0) + 1:
+							var at := (ball + going * tick / 30.0).limit_length(MindRoom.rim_r())
+							if at.length() < near and at.length() < Mind.BLOCKED_R:
+								break
+							near = at.length()
+							var beside := absf(way.cross(at).y) - half
+							var behind := -at.dot(way)
+							var gap := maxf(beside, behind)
+							if gap < nearest:
+								nearest = gap
+								where = "%.0f m out, %.0f m/s, turn %d of 16, %.1f s ahead, after %.1f s" % [r, speed, k, warn, tick / 30.0]
+	t.check("a strike that spares the ball passes it by at least 1.5 m", nearest >= 1.5, "%.2f m: %s" % [nearest, where])
 
 
 # {count: [seconds it was passed]} over some seconds, with the music `heard` as a Callable(clock) -> bar row.
