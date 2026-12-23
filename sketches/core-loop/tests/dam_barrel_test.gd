@@ -1,4 +1,4 @@
-# smoke: solo timeout=180s
+# smoke: solo fixed-fps=90 timeout=300s
 extends SceneTree
 
 # The Warden shows once, without words, how it is hit: its barrel rides the water into the drum. The barrel
