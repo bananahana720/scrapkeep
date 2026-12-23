@@ -184,19 +184,29 @@ func _caught_rolling(kind: String) -> void:
 	t.eq("%s is torn off by a ball rolling past" % kind, [unit.towed, unit.jerked, hits], [1, 0, 0])
 
 
-func _bowls_over() -> void:
+func _way_to_ball(unit) -> Vector3:
+	var way: Vector3 = game.player.ball_position() - unit.global_position
+	way.y = 0.0
+	return way
+
+
+# A hooker behind a rolling ball, its line pulled taut.
+func _on_taut_line():
 	await _clear()
 	game.player.reset_to(_ground(START.x, START.y))
 	var unit = await _spawn("hooker", START.x - 6.0, START.y)
 	game.player.reset_to(_ground(START.x, START.y), Vector3(SPEED, 0.0, 0.0))
 	unit.take_in_tow()
-	var way := Vector3.ZERO
 	for tick in hz * 2:
 		await physics_frame
-		way = game.player.ball_position() - unit.global_position
-		way.y = 0.0
-		if tick > hz / 2 and way.length() > Crew.TOW_LENGTH - 0.3:
+		if tick > hz / 2 and _way_to_ball(unit).length() > Crew.TOW_LENGTH - 0.3:
 			break
+	return unit
+
+
+func _bowls_over() -> void:
+	var unit = await _on_taut_line()
+	var way := _way_to_ball(unit)
 	# On the taut line, nearer to the ball: that one is gone already, and the machine comes along behind it.
 	var at: Vector3 = game.player.ball_position() - way.normalized() * 2.8
 	var other = await _spawn("chaser", at.x, at.z)
@@ -214,6 +224,32 @@ func _bowls_over() -> void:
 	t.check("and falls apart when the line breaks", gone.get_ref() == null or gone.get_ref().is_dead(), "")
 
 
+# What it hits may be destroyed by it. The tow goes on past the wreck.
+func _bowls_to_bits() -> void:
+	var unit = await _on_taut_line()
+	var fell := []
+	game.events.enemy_killed.connect(func(kind: String, _at: Vector3, _worth: int): fell.append(kind))
+	var at: Vector3 = game.player.ball_position() - _way_to_ball(unit).normalized() * 2.8
+	at.y = unit.global_position.y
+	var kite = game.combat.spawn_enemy("kite_drone", at)
+	kite.set_physics_process(false)
+	kite.hp = 1.0
+	var gone: WeakRef = weakref(kite)
+	var after := 0
+	var longest := 0.0
+	for tick in hz:
+		await physics_frame
+		if fell.is_empty():
+			continue
+		after += 1
+		longest = maxf(longest, unit.global_position.distance_to(game.player.ball_position()))
+		if after >= hz / 2:
+			break
+	t.eq("a machine in tow destroys the kite it meets", [fell, unit.bowled], [["kite_drone"], 1])
+	t.check("and stays on its line after it", after >= hz / 2 and unit.towing() and longest < Crew.TOW_LENGTH + 2.5, "%d steps on, at most %.1f m behind" % [after, longest])
+	t.check("with nothing left of the kite", gone.get_ref() == null or gone.get_ref().is_dead(), "")
+
+
 func _run() -> void:
 	await _boot()
 	for kind in KINDS:
@@ -221,5 +257,6 @@ func _run() -> void:
 		await _towed(kind)
 		await _caught_rolling(kind)
 	await _bowls_over()
+	await _bowls_to_bits()
 	game.free()
 	quit(t.verdict())
