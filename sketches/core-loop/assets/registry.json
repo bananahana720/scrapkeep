@@ -62460,6 +62460,78 @@
     "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
     "note": "Large picture, for 100 px and more"
    }
+  },
+  {
+   "id": "title_view_base.webp",
+   "path": "res://assets/ui/title/base.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/title_view.gd",
+   "provenance": {
+    "recipe": "tools/title_view_bake.gd",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "The corner of Camp behind the title, with everything but the lamp over the ball and the fire"
+   }
+  },
+  {
+   "id": "title_view_card.webp",
+   "path": "res://assets/ui/title/card.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/boot/title_reveal.gd",
+   "provenance": {
+    "recipe": "tools/title_view_bake.gd --card",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "The finished title photographed for the card shown while the game starts"
+   }
+  },
+  {
+   "id": "title_view_fire.webp",
+   "path": "res://assets/ui/title/fire.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/title_view.gd",
+   "provenance": {
+    "recipe": "tools/title_view_bake.gd",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "The light of the fire alone, on the same view"
+   }
+  },
+  {
+   "id": "title_view_lamp.webp",
+   "path": "res://assets/ui/title/lamp.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/title_view.gd",
+   "provenance": {
+    "recipe": "tools/title_view_bake.gd",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "The light of the lamp over the ball alone, on the same view"
+   }
+  },
+  {
+   "id": "title_view_near.png",
+   "path": "res://assets/ui/title/near.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/title_view.gd",
+   "provenance": {
+    "recipe": "tools/title_view_bake.gd",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "How near things are, smoothed: the view shifts by this as the lens sways, so nothing thin tears"
+   }
+  },
+  {
+   "id": "title_view_reach.png",
+   "path": "res://assets/ui/title/reach.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/title_view.gd",
+   "provenance": {
+    "recipe": "tools/title_view_bake.gd",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "How far off each point of the view is"
+   }
   }
  ],
  "fragment_ids": [
@@ -65460,6 +65532,12 @@
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",
+  "title_view_base.webp",
+  "title_view_card.webp",
+  "title_view_fire.webp",
+  "title_view_lamp.webp",
+  "title_view_near.png",
+  "title_view_reach.png",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",
