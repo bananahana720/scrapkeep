@@ -46,6 +46,11 @@ var physics_usec := 0
 var physics_ticks := 0
 var vp: RID
 var waited := 0.0
+# How a crowd fights: "respawn" puts every fallen machine back at once, "undying" lets none fall,
+# "real" leaves the fallen down and lets the park's own director send whoever comes next.
+var fight := "respawn"
+var fallen := 0
+var struck := 0
 
 
 func _initialize() -> void:
@@ -53,6 +58,7 @@ func _initialize() -> void:
 	spec = JSON.parse_string(FileAccess.get_file_as_string(input))
 	output = input.get_base_dir().path_join("frames.json")
 	stage = int(spec.get("stage", 0))
+	fight = String(spec.get("fight", fight))
 	_setup.call_deferred()
 
 
@@ -184,6 +190,8 @@ func _park_view(terrain) -> void:
 		source.hold = {"fire_held": bool(spec.get("fire", true)), "move": Vector2(0.25, 0.25)}
 		game.player.source = source
 		game.events.shot_fired.connect(func(_weapon, _from, _to): shots += 1)
+		game.events.enemy_killed.connect(func(_kind, _at, _scrap): fallen += 1)
+		game.events.enemy_struck.connect(func(_enemy, _kind, _force): struck += 1)
 		var pool := Parts.offer_pool(game.run.class_id(), ["common", "uncommon", "rare", "rare_plus"])
 		for id in ["loose_trigger", "hot_rivets", "double_feed", "chain_arc", "cross_split", "spiral_wave"].slice(0, int(spec.get("parts", stage + 1))):
 			if id in pool:
@@ -281,12 +289,18 @@ func _begin_combat_sample() -> void:
 	sim_start = game.combat.sim_clock()
 	shots = 0
 	peak_bolts = 0
+	fallen = 0
+	struck = 0
+	if fight == "real":
+		game.world.director.stage_time = float(spec.get("stage_time", 180.0))
+		game.world.director.paused = false
 
 
 func _workload() -> Dictionary:
 	var data := coverage.duplicate()
 	data.merge({"mobs": LoadSlot.living(slots), "enemy_nodes": get_node_count_in_group("enemy"),
 		"combat_s": game.combat.sim_clock() - sim_start, "shots": shots, "peak_bolts": peak_bolts,
+		"fight": fight, "fallen": fallen, "struck": struck,
 		"active_bolts": game.combat.live_projectiles()})
 	return data
 
@@ -311,6 +325,9 @@ func _physics_process(delta: float) -> bool:
 		game.player.grant_immunity(delta * 2)
 		if is_instance_valid(game.flow.warden):
 			game.flow.warden.hp = game.flow.warden.max_hp
+		if fight == "undying":
+			for enemy in get_nodes_in_group("enemy"):
+				enemy.hp = 1.0e6
 		peak_bolts = maxi(peak_bolts, game.combat.live_projectiles())
 		var ball: Vector3 = game.player.shown_position()
 		if ball.distance_to(anchor) > 6.0:
@@ -327,7 +344,7 @@ func _physics_end() -> void:
 	if physics_start != 0:
 		physics_usec += Time.get_ticks_usec() - physics_start
 		physics_start = 0
-		if not slots.is_empty():
+		if not slots.is_empty() and (fight != "real" or first == 0):
 			var ball: Vector3 = game.player.shown_position()
 			for slot in slots:
 				slot.maintain(ball, game.ctx.spawner, _ground)
@@ -423,7 +440,8 @@ func _sample() -> void:
 		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"gpu_ms": RenderingServer.viewport_get_measured_render_time_gpu(vp),
 		"render_cpu_ms": RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
-		"physics_ms": elapsed / 1000.0, "physics_ticks": ticks, "core_wait_ms": core_wait})
+		"physics_ms": elapsed / 1000.0, "physics_ticks": ticks, "core_wait_ms": core_wait,
+		"machines": get_node_count_in_group("enemy"), "bolts": game.combat.live_projectiles(), "fallen": fallen, "struck": struck})
 	last = now
 	if now - first < spec.sample_s * 1000000.0:
 		return
