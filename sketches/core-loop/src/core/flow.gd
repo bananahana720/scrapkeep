@@ -702,7 +702,19 @@ func _progress_doc() -> Dictionary:
 	return {"schema": RunProgress.SCHEMA, "run_id": ctx.run.run_id, "stage": ctx.run.stage, "now": now, "given": ctx.given.to_doc()}
 
 
-# Asked for at a pause and when the game is closed; it returns once the file is on the disk.
+# Asked for at a pause: nobody waits for the disk.
+func keep_soon() -> void:
+	if _park_open():
+		_progress.write(_progress_doc())
+		_keep_wait = KEEP_EVERY_S
+
+
+# Something asked for is not on the disk yet.
+func keeping() -> bool:
+	return _progress != null and _progress.busy()
+
+
+# Asked for when the game is closed or left for the title; it returns once the file is on the disk.
 func keep_now() -> void:
 	if _park_open():
 		_progress.write(_progress_doc())
