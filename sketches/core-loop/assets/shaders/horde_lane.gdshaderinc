@@ -10,6 +10,7 @@ uniform vec3 ink_col : source_color;
 uniform float depth_pull;
 uniform float flash_scale;
 uniform float floor_dot;
+uniform float stripe_lamp = 0.0;
 uniform vec2 lens;
 
 instance uniform vec3 centre;
@@ -77,7 +78,7 @@ void fragment() {
 			ink = length(vec2(length(lane) - tip, min(lateral, offset))) - 0.19;
 		}
 		float arrow = 1.0 - smoothstep(-aa, aa, ink);
-		float trim = 1.0 - smoothstep(0.045 - aa, 0.045 + aa, ink);
+		float trim = (1.0 - smoothstep(0.045 - aa, 0.045 + aa, ink)) * (1.0 - stripe_lamp);
 		float band = 1.0;
 #ifdef STRIPES
 		float stripe = dot(ground.xz, vec2(0.90, -0.44)) / 1.05;
@@ -87,6 +88,10 @@ void fragment() {
 #endif
 		paint *= band;
 		float density = 0.32 + 0.38 * heat;
+		if (stripe_lamp > 0.5) {
+			paint = hazard_col;
+			density = mix(0.14, 0.72, smoothstep(0.4, 0.9, band)) * mix(0.7, 1.0, heat);
+		}
 		if (phase.z >= 1.0 && !running && !volley) {
 			density = 0.94;
 		}

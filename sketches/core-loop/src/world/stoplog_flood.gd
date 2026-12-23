@@ -4,6 +4,8 @@ extends RefCounted
 # It holds no node, so a test can step it with made-up balls and a made-up ground.
 #
 # The water pushes the ball along the line only, and only up to the speed it is given. It never lifts, slows or aims it.
+# A flood with a carry does more on one stretch: its front waits behind a ball that is ahead, overtakes it there, carries it at
+# a set speed and throws it up at the lip where the stretch ends. That too is force alone, and never against the ball.
 
 const Route := preload("res://src/world/route.gd")
 
@@ -24,6 +26,16 @@ const RIDE_M := 1.6
 const SWEEP_DEEP_M := 0.3
 const CREST_CARRY_M := 18.0
 const CARRY := 0.8
+# The front keeps this far behind a ball ahead of it, and this far past one it carries.
+const FOLLOW_M := 18.0
+const LEAD_M := 10.0
+const CHASE_GAIN := 1.5
+const CHASE_EASE := 4.0
+const CHASE_MPS := 48.0
+const CARRY_PUSH := 24.0
+const TOSS_M := 14.0
+const TOSS_GAIN := 9.0
+const TOSS_PUSH := 80.0
 const SECTION_M := 3.0
 const COLUMNS := 12
 
@@ -37,6 +49,12 @@ var run: Route
 # Floor height under every vertex of the sheet, section by section, and the level each section fills from.
 var floors := PackedFloat32Array()
 var bases := PackedFloat32Array()
+
+# How fast it carries the ball between these two metres of the line, and how fast it throws it up at the second. 0 for no carry.
+var carry_mps := 0.0
+var carry_from := 0.0
+var carry_lip := 0.0
+var toss_mps := 0.0
 
 var _halves := PackedFloat32Array()
 var _ground := Callable()
@@ -110,12 +128,36 @@ func release() -> void:
 		phase = RUNNING
 
 
-func step(delta: float) -> void:
+func set_carry(from: Vector2, lip: Vector2, mps: float, toss: float) -> void:
+	carry_from = run.project(from).x
+	carry_lip = run.project(lip).x
+	carry_mps = mps
+	toss_mps = toss
+
+
+func carries(d: float) -> bool:
+	return carry_mps > 0.0 and d >= carry_from and d <= carry_lip
+
+
+# On the carrying stretch the water runs over whatever stands in it. Elsewhere it fills up from the bed.
+func level_at(d: float, bed: float, ground: float) -> float:
+	return ground if carries(d) else minf(bed, ground)
+
+
+# `ball` is INF where nobody is to be carried.
+func step(delta: float, ball := Vector3.INF, velocity := Vector3.ZERO) -> void:
 	if phase != RUNNING:
 		return
 	_drained += delta
 	var target := FLAT_MPS + SLOPE_MPS * maxf(0.0, _fall(front))
-	speed += (target - speed) * (1.0 - exp(-SPEED_EASE * delta))
+	var ease := SPEED_EASE
+	var ahead := locate(ball) if carry_mps > 0.0 and ball.is_finite() else Vector2.INF
+	if absf(ahead.y) < 1.0 and ahead.x < carry_lip and ahead.x > front - LEAD_M * 2.0:
+		var goal := ahead.x + (LEAD_M if ahead.x >= carry_from else -FOLLOW_M)
+		var pace := Vector2(velocity.x, velocity.z).dot(run.tangent(ahead.x))
+		target = clampf(pace + (goal - front) * CHASE_GAIN, target, CHASE_MPS)
+		ease = CHASE_EASE
+	speed += (target - speed) * (1.0 - exp(-ease * delta))
 	front += speed * delta
 	if front - BODY_M > run.total:
 		phase = GONE
@@ -155,7 +197,7 @@ func surface(point: Vector3) -> float:
 	var at := locate(point)
 	var deep := depth_at(at)
 	if deep > 0.0:
-		top = maxf(top, minf(_base(at.x), ground) + deep)
+		top = maxf(top, level_at(at.x, _base(at.x), ground) + deep)
 	return top if top > ground else -INF
 
 
@@ -172,10 +214,13 @@ func push(ball: Vector3, velocity: Vector3, up_to: float) -> Vector3:
 		return Vector3.ZERO
 	var along := run.tangent(at.x)
 	var going := Vector2(velocity.x, velocity.z)
-	if going.length() >= up_to or going.dot(along) < -0.5:
+	if going.dot(along) < -0.5:
 		return Vector3.ZERO
-	var accel := clampf((up_to - going.length()) * PUSH_GAIN, 0.0, PUSH)
-	return Vector3(along.x, 0.0, along.y) * accel
+	var carried := carries(at.x)
+	var most := maxf(up_to, carry_mps) if carried else up_to
+	var accel := clampf((most - going.length()) * PUSH_GAIN, 0.0, CARRY_PUSH if carried else PUSH)
+	var lift := clampf((toss_mps - velocity.y) * TOSS_GAIN, 0.0, TOSS_PUSH) if carried and at.x > carry_lip - TOSS_M else 0.0
+	return Vector3(along.x * accel, lift, along.y * accel)
 
 
 # Whether the flood is strong enough here to take a light machine off its feet.
