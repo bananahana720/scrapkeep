@@ -293,8 +293,10 @@ func _trick() -> void:
 
 
 func _seat() -> void:
+	var ball := Node3D.new()
+	root.add_child(ball)
 	var seat := PairSeat.new()
-	root.add_child(seat)
+	ball.add_child(seat)
 	seat.show_parts(["rivet_plating"])
 	t.eq("(e) nothing without a half", [seat.pair_shown(), seat.get_child_count()], ["", 0])
 	seat.show_parts([_first])
@@ -323,7 +325,7 @@ func _seat() -> void:
 	seat.show_parts([_first, _second])
 	t.eq("(e) loaded whole over an open hole: the same", [seat.missing_side(), seat.locking(), closed], [-1, false, [PAIR]])
 	t.eq("(e) both halves leave the ordinary places", PairSeat.rest(["a", _first, _second, _second]), ["a", _second])
-	seat.free()
+	ball.free()
 	var mount := Node3D.new()
 	root.add_child(mount)
 	var pod := Node3D.new()
