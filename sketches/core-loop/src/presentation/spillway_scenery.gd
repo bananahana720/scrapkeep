@@ -80,7 +80,7 @@ const HIDDEN_DRAPE_MESHES := {
 	"dam_the_eye": ["dam_the_eye", "dam_the_eye_detail1", "dam_the_eye_detail2"],
 }
 # Draped concrete decks lifted slightly (<= 0.3 m) to clear Terrain3D's finer grid, with ragged sand over edges.
-const SANDED_DRAPE_LIFT_M := 0.18
+const SANDED_DRAPE_LIFT_M := 0.16
 const SANDED_DRAPE_RECIPES := ["dam_spillway_tunnel"]
 # Detail shells that keep their authored vertex colours (e.g. timber ties and concrete rail bed on a sandstone ridge).
 const KEEP_DETAIL_PAINT := ["dam_incline_spine_detail1"]
@@ -747,12 +747,11 @@ static func _dress_park_row_node(row_node: Node) -> void:
 		if String(view.name) in hidden_meshes:
 			view.visible = false
 			continue
-		if String(view.name) == "dam_spillway_tunnel_arch":
-			continue
 		if String(view.name) in KEEP_DETAIL_PAINT:
 			# Match the parent drape's skin_lift so ties, rails and concrete edge stay above the rock skin.
 			view.position.y += 0.075
 			continue
+		var row_face: Material = null if String(view.name) == "dam_spillway_tunnel_arch" else face
 		var view_lower := String(view.name).to_lower()
 		for i in view.mesh.get_surface_count():
 			var active := view.get_surface_override_material(i)
@@ -761,12 +760,12 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			if active == null:
 				continue
 			var slot := String(active.resource_name).to_lower()
-			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or ((face == FOUNDRY or face == PAINTED_DECK) and slot == "steel"):
-				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else face
+			if active == SANDSTONE or active == row_face or slot == "slickrock" or (row_face != null and slot == "enamel") or ((row_face == FOUNDRY or row_face == PAINTED_DECK) and slot == "steel"):
+				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else row_face
 				view.set_surface_override_material(i, finish)
 				if finish == POURED and recipe in FOOTED:
 					view.set_instance_shader_parameter(&"foot_y", (row_node as Node3D).position.y)
-				if face == SANDSTONE and slot == "enamel":
+				if row_face == SANDSTONE and slot == "enamel":
 					# Leave room for the terrain's finer triangles between baked samples.
 					view.set_instance_shader_parameter(&"skin_lift", 0.065)
 				if recipe in SANDED_DRAPE_RECIPES and String(view.name) in [recipe, recipe + "_detail1", recipe + "_detail2"]:
@@ -778,11 +777,11 @@ static func _dress_park_row_node(row_node: Node) -> void:
 					pool.reflect_on(view, finish == DECK)
 				if WATER_SURFACES.has(recipe):
 					view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				elif face == DECK:
+				elif row_face == DECK:
 					view.set_instance_shader_parameter(&"half_m", maxf(1.0, view.mesh.get_aabb().size.x * 0.5))
 					if recipe in MARKED_LIP:
 						view.set_instance_shader_parameter(&"lip_m", view.mesh.get_aabb().end.z)
-				elif face == CHANNEL or face == LINER:
+				elif row_face == CHANNEL or row_face == LINER:
 					view.set_instance_shader_parameter(&"bank_m", maxf(3.0, view.mesh.get_aabb().size.x * 0.5 - 2.5))
 				continue
 			if _dress_w1_slot(view, i, slot):
