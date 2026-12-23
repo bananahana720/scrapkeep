@@ -161,8 +161,9 @@ const FIGHT_PARTS := {
 	"enemy_struck/grown_rattle": {"silent": true},
 }
 const LIGHT_HIT := "hit_tick"
-# The blow that opens a hole in the music's lows is the blow that fills it.
-const HARD_BLOW_FORCE := 24.0
+# The blow that opens a hole in the music's lows is the blow that fills it, so both read this one number. A ram in
+# passing is 8 to 39, a hook into a smash 53 to 172 (60 blows of six bot runs): one blow in five is hard.
+const HARD_BLOW_FORCE := 45.0
 # The body of a blow plays with the frame's other hits, a moment after the blow is told.
 const HARD_BLOW_S := 0.1
 # The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
