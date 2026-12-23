@@ -54,6 +54,7 @@ const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd
 const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
@@ -984,8 +985,9 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	out.append({"mat": signal_mat, "box": false})
 	for mat in Flood.warm_materials():
 		out.append({"mat": mat, "box": false})
-	for mat in SecretFronts.warm_materials():
-		out.append({"mat": mat, "box": true, "multimesh": true})
+	var brick_mat := CampSurfaces.w1_extra_material("brick")
+	if brick_mat != null:
+		out.append({"mat": SecretFronts.brick_batch_material(brick_mat), "box": true, "multimesh": true})
 	if all_worlds:
 		for world in WORLD_KITS:
 			out.append_array(_world_materials(world))

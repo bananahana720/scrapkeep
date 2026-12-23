@@ -790,13 +790,6 @@ static func brick_batch_material(paint: Material) -> Material:
 	return paint
 
 
-static func warm_materials() -> Array[Material]:
-	var brick: Material = load("res://src/presentation/camp_surfaces.gd").w1_extra_material("brick")
-	if brick == null:
-		return []
-	return [brick_batch_material(brick)]
-
-
 static func _step_bricks_prep(site: Node3D, state: Dictionary, job: Dictionary, sz: Vector3, sink: float,
 		deadline_usec: int) -> bool:
 	var phase := String(job["bricks_phase"])
