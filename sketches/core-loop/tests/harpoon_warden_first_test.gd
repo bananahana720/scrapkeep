@@ -196,16 +196,17 @@ func _holds() -> void:
 	t.check("a trembling aim never makes the mark jump to and fro", most <= 1, "most changes at one place: %d" % most)
 
 
-# In a crowd a look weighs half of the machines. The Warden is in every look.
+# Only a few machines are looked at closely. A crowd nearer to the aim, but not clearly nearer, never pushes the Warden out.
 func _crowd() -> void:
 	var more: Array[Node3D] = []
 	for i in 120:
 		var drone := _machine(Machine.new(), DRONE_RADIUS)
-		drone.global_position = BALL + EYE + _look(6.0 + 0.1 * i) * (8.0 + 0.2 * i)
+		_put(drone, 5.0 + 0.1 * i, 8.0 + 0.2 * i)
 		more.append(drone)
 	_apart()
 	_put(_warden, -7.0, WARDEN_M)
 	await _settle()
+	_fresh()
 	var lost := 0
 	for look in 20:
 		lost += int(_aim().get("body") != _warden)
