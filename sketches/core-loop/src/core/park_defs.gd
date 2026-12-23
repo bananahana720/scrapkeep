@@ -308,8 +308,7 @@ const PARKS := [
 	{"map": "park_dam"},
 	{"map": "park_flume", "name": "The Flume"},
 	{"map": "park_pit", "packs": PACKS_DIG_BASE},
-	# His last clip is over four seconds after the last hit.
-	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE, "warden_lies_s": 4.5},
+	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE},
 	{"map": "park_islands", "packs": PACKS_DRAFT_BASE},
 	{"map": "park_crown", "packs": PACKS_CROWN_BASE},
 ]
