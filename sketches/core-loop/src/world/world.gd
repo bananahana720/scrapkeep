@@ -43,6 +43,7 @@ const Breach := preload("res://src/world/breach.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
+const RunFacts := preload("res://src/core/run_facts.gd")
 const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
@@ -559,7 +560,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	event_families = EventFamilies.build(self, events)
 	director = Director.new(_stage_seed ^ 0x5eed)
 	var map_id := String(map.park.get("map", "")) if "park" in map else ""
-	rogue_plan = RogueDirector.plan(_stage_seed ^ 0x706e, ctx.stages.world_of(stage), RogueDirector.read_sites(map_id))
+	rogue_plan = RogueDirector.plan(_stage_seed ^ 0x706e, ctx.stages.world_of(stage), RogueDirector.read_sites(map_id), ctx.stages.local(stage))
 	rogue = null
 	if ctx.given.taken(ROGUE):
 		rogue_plan = {}
@@ -1377,6 +1378,8 @@ func _physics_process(delta: float) -> void:
 	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
 		_watch_rogue(ball)
+	if rogue != null and ctx.flow != null and ctx.flow.big_fight_on():
+		rogue.break_off()
 	_watch_layer(delta, ball)
 	if flood.visible:
 		flood.render()
@@ -1558,11 +1561,24 @@ func _watch_rogue(ball: Vector3) -> void:
 	if ctx.calm or not ctx.can_spawn():
 		return
 	var rect: Rect2 = terrain.map().play_rect
-	var x := clampf(float(plan.at.x), rect.position.x, rect.end.x)
-	var z := clampf(float(plan.at.y), rect.position.y, rect.end.y)
+	var stand := RogueDirector.stand(plan, ball)
+	var x := clampf(stand.x, rect.position.x, rect.end.x)
+	var z := clampf(stand.y, rect.position.y, rect.end.y)
 	rogue = ctx.spawner.spawn_enemy(String(plan.kind), terrain.drop_point(x, z, ROGUE_CLEARANCE))
 	if rogue != null and rogue.has_method("fit_site"):
+		rogue.meet(int(plan.get("meeting", 1)))
+		rogue.take_place(plan.get("place", {}))
 		rogue.fit_site(float(plan.radius_m))
+		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
+		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
+		rogue.clanked.connect(func(at: Vector3): _park_sfx("clank", at, -4.0, 1.25))
+		RunFacts.note(ctx.run, String(rogue.row.fact) + "_met")
+
+
+func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
+	RunFacts.note(ctx.run, String(body.row.fact) + "_mark", wound)
+	if rogue == body:
+		rogue = null
 
 
 func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:

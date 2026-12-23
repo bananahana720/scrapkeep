@@ -1176,6 +1176,10 @@ func posture() -> float:
 	return _posture.posture
 
 
+func _is_open() -> bool:
+	return staggered()
+
+
 func staggered() -> bool:
 	return _posture.staggered
 

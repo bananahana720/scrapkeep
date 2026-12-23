@@ -87,6 +87,7 @@ const CREW_GAIN_M := 4.0
 # own head stands at the edge.
 const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
+const NUMBER_FONT := UiTokens.HEADING
 const HEAD_POINT := 14.0
 const HEAD_LIFT_M := 2.0
 # How far from the machine's middle that points at it, in metres, and in pixels at least and at most.
@@ -768,6 +769,12 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
+# Which head a machine carries. A rogue goes by the number painted on it.
+static func head_of(body: Node) -> String:
+	var row = body.get("row")
+	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
+
+
 # The machine itself, once it has left the picture and until it is well back in it.
 func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	if not is_instance_valid(foe):
@@ -776,7 +783,7 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
 	var seen := not cam.is_position_behind(at) and (inner if _foe_away else screen).has_point(cam.unproject_position(at))
 	_foe_away = not seen
-	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": FoeShapes.head_of(foe)}
+	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe)}
 
 
 # The machine's head next to it in the picture, pointing at it: on the first side with room.
@@ -790,7 +797,7 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 	for side: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]:
 		var tip := (middle + side * off).round()
 		var disc := tip + side * (HEAD_DISC + HEAD_POINT)
-		var mark := {"at": tip, "dir": -side, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": FoeShapes.head_of(foe)}
+		var mark := {"at": tip, "dir": -side, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": head_of(foe)}
 		if first.is_empty():
 			first = mark
 		if _free(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC), view, clear) and _off_ball(disc, HEAD_DISC, cam, ball) == disc:
@@ -1205,6 +1212,9 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2) -> void:
 	var point := PackedVector2Array([at, middle + dir * HEAD_DISC * 0.5 + side * HEAD_DISC * 0.8, middle + dir * HEAD_DISC * 0.5 - side * HEAD_DISC * 0.8])
 	draw_colored_polygon(point, Palette.LEDGER_CREAM)
 	draw_circle(middle, HEAD_DISC, UiTokens.STEEL_FILL, true, -1.0, true)
+	if not FoeShapes.PICTURES.has(head):
+		UiDraw.text(self, middle.x - UiDraw.width(head, NUMBER_FONT, true) * 0.5, middle.y, head, NUMBER_FONT, Palette.LEDGER_CREAM, true)
+		return
 	FoeShapes.draw_on(self, head, middle, HEAD_PX)
 
 

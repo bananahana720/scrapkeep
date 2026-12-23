@@ -865,7 +865,7 @@ func _use_map(map) -> Dictionary:
 
 
 func _wire_sites() -> Array:
-	return Secrets.patch_wire_sites(_graph_map, ctx.run.run_seed, ctx.get("codex"))
+	return Secrets.patch_wire_sites(_graph_map, ctx.run.run_seed, ctx.get("codex"), ctx.run)
 
 
 func _plan(map, entry_data: Dictionary) -> Dictionary:
