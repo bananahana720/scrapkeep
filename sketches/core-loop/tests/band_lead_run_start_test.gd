@@ -251,6 +251,9 @@ func _run_start_after(left_behind: String) -> void:
 	var class_id: String = String(game.run.class_def.id) if game.run.get("class_def") != null else "sable"
 	game.ctx.events.run_started.emit(class_id)
 	audio._flush_flow()
+	# The band the player hears now: after a break the park's roaming record took over, and the new run
+	# puts the park's own band back on. The band from before the break stays off.
+	ace = audio.ace
 	if left_behind == "danger_floor":
 		t.eq("%s: committed danger floor resets on run start" % left_behind, engine.parameter_committed_danger_floor, 0.0)
 	var now := ace.parameter_gain("other")

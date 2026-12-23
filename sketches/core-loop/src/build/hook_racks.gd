@@ -404,9 +404,20 @@ func gift_waits() -> bool:
 
 # The first gift of a run: three hooks without a price. Take one and the other two wind up out of reach.
 func hang_gift(at: Vector3, facing: Vector3, stage: int) -> Rack:
-	var rows: Array = ctx.run.start_pick_options().map(func(id: String) -> Dictionary:
+	return _raise(at, facing, _gifts(), GIFT, stage)
+
+
+# The same rack for whoever asks the driver for its looks before the player comes near. It hangs nowhere.
+func gift_view() -> Node3D:
+	var rack := _bare(GIFT)
+	_build(rack, _gifts())
+	_sync(rack)
+	return rack
+
+
+func _gifts() -> Array:
+	return ctx.run.start_pick_options().map(func(id: String) -> Dictionary:
 		return {"kind": GIFT, "id": id, "tier": 1, "fits": ""})
-	return _raise(at, facing, rows, GIFT, stage)
 
 
 func hang_dear(at: Vector3, facing: Vector3, part_id: String, stage: int) -> Rack:
@@ -627,14 +638,28 @@ func _fit_of(id: String) -> String:
 
 
 func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int) -> Rack:
-	var rack := Rack.new()
-	rack.name = "HookRack_%s" % kind
-	rack.kind = kind
+	var rack := _bare(kind)
 	rack.stage = stage
 	rack.spared = 1 if _progress() != null and _progress().has_extra_reroll() else 0
 	add_child(rack)
 	rack.global_position = at
 	rack.global_basis = Basis.looking_at(facing.normalized(), Vector3.UP)
+	_build(rack, rows)
+	if stage in RingRows.LAMP_STAGES:
+		_hang_lamp(rack)
+	racks.append(rack)
+	return rack
+
+
+func _bare(kind: String) -> Rack:
+	var rack := Rack.new()
+	rack.name = "HookRack_%s" % kind
+	rack.kind = kind
+	return rack
+
+
+# A rack that stands in the park fits the ground under it, so it is placed first.
+func _build(rack: Rack, rows: Array) -> void:
 	var half := float(rows.size() - 1) * 0.5 * HOOK_GAP + POST_ROOM
 	var grounds: Array = range(rows.size()).map(func(i: int) -> float: return _rise(rack, _hook_x(i, rows.size())))
 	rack.lift = maxf(0.0, grounds.max())
@@ -659,10 +684,6 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 		_box(hook, Vector3(0.12, ROPE, 0.12), Vector3.DOWN * ROPE * 0.5, _dark)
 		_dress(hook, rows[i])
 		rack.hooks.append(hook)
-	if stage in RingRows.LAMP_STAGES:
-		_hang_lamp(rack)
-	racks.append(rack)
-	return rack
 
 
 static func _hook_x(i: int, of: int) -> float:
@@ -672,6 +693,8 @@ static func _hook_x(i: int, of: int) -> float:
 # How much higher the ground is this far to the side of the rack's middle. In the Crown one hook stands 0.7 m up the slope
 # and another 0.4 m down it.
 func _rise(rack: Rack, x: float) -> float:
+	if not rack.is_inside_tree():
+		return 0.0
 	var at := rack.to_global(Vector3(x, 0.0, 0.0))
 	return clampf(ctx.terrain.height(at.x, at.z) - ctx.terrain.height(rack.global_position.x, rack.global_position.z), -LEVEL_M, LEVEL_M)
 

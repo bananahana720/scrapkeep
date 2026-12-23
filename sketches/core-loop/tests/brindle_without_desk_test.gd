@@ -9,6 +9,7 @@ const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("brindle_without_desk_test")
 var _failed_load
+var _kept := []
 
 
 class Events:
@@ -55,7 +56,9 @@ func _init() -> void:
 
 func _run() -> void:
 	BackgroundLoads.request("res://tests/no_such_file.res")
+	Engine.print_error_messages = false
 	_failed_load = BackgroundLoads.take("res://tests/no_such_file.res")
+	Engine.print_error_messages = true
 	_t.check("a failed load is not what Array.has(null) looks for", _failed_load == null and not [_failed_load].has(null))
 	for map in Jobs.ROWS:
 		var whole := _files(map)
@@ -99,7 +102,16 @@ func _stands_without(map: String, whole: Dictionary, path: String) -> void:
 			seen.append(move)
 	_t.check("and salutes once as you go by", seen.count("desk_salute") == 1, str(seen))
 	_t.eq("and does not walk off", _walks(at_work), 0.0)
+	_keep_paint(at_work)
 	at_work.free()
+
+
+# The renderer still asks for a figure's materials while it is being freed.
+func _keep_paint(at_work: AtWork) -> void:
+	for view: MeshInstance3D in at_work.find_children("*", "MeshInstance3D", true, false):
+		_kept.append_array([view.mesh, view.material_override, view.material_overlay])
+		for i in view.get_surface_override_material_count():
+			_kept.append(view.get_active_material(i))
 
 
 func _at_work() -> AtWork:

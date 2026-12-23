@@ -2293,6 +2293,8 @@ func _dam_drawn() -> bool:
 				_park_asked = true
 				if effects != null:
 					effects.prepare_view()
+				if ctx.run.start_pick_pending():
+					first_draws.stand(ctx.build.racks.gift_view())
 				first_draws.mark()
 			if first_draws.settled():
 				_boot("first_draws_settled")
