@@ -267,8 +267,7 @@ func _check_covered_draw() -> void:
 	root.add_child(bricks_holder)
 	BakeWarm.warm_wave_shaders(bricks_holder)
 	var has_brick_batch := bricks_holder.get_children().any(func(child):
-		return child is MultiMeshInstance3D and child.material_override is BaseMaterial3D
-			and (child.material_override as BaseMaterial3D).uv1_world_triplanar)
+		return child is MultiMeshInstance3D and child.material_override is BaseMaterial3D and (child.material_override as BaseMaterial3D).uv1_world_triplanar)
 	t.check("wave warm-up draws the instanced brick rubble material", has_brick_batch)
 	bricks_holder.free()
 	for i in 10:
