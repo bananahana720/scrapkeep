@@ -48,6 +48,7 @@ const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
+const ThrowLine := preload("res://src/world/throw_line.gd")
 const FenderRows := preload("res://src/world/fender_rows.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
@@ -141,6 +142,7 @@ var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
+var throw_lines: Array[ThrowLine] = []
 var fender_run: FenderRun
 var _set_pieces: Array[Node3D] = []
 var blasts: PitBlast
@@ -1032,6 +1034,12 @@ func _host_set_pieces(stage: int, map) -> void:
 			presentation.dress_world_rock(run)
 		domino_runs.append(run)
 		_set_pieces.append(run)
+	for row in ThrowLine.rows_of(String(park.get("map", ""))):
+		var line := ThrowLine.new()
+		ctx.root.add_child(line)
+		line.setup(ctx, row, ground, ctx.tuning.f("gravity"))
+		throw_lines.append(line)
+		_set_pieces.append(line)
 	var fenders := FenderRows.of(String(park.get("map", "")))
 	if not fenders.is_empty():
 		fender_run = FenderRun.new()
@@ -1055,6 +1063,7 @@ func _release_set_pieces() -> void:
 			piece.queue_free()
 	_set_pieces.clear()
 	domino_runs.clear()
+	throw_lines.clear()
 	fender_run = null
 
 
