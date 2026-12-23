@@ -252,7 +252,7 @@ func _calls(warden) -> void:
 			for i in 2:
 				await physics_frame
 		if place.x > 50.0:
-			var top: float = sizes.max()
+			var top: float = sizes.max() if not sizes.is_empty() else 0.0
 			var peak := sizes.find(top)
 			_t.check("water that starts beside the picture swells its sign once", top > 1.35 and sizes[-1] == 1.0
 				and range(1, sizes.size()).all(func(i): return sizes[i] >= sizes[i - 1] if i <= peak else sizes[i] <= sizes[i - 1]), str(sizes))
