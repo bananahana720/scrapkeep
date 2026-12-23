@@ -87,5 +87,7 @@ func _fresh(game, ending: String, who: String, first: String) -> void:
 	var open: Array = game.world.rescue.cages.filter(func(c): return c.spent).map(func(c): return "cage " + c.quest)
 	open.append_array(game.world.activities.sites.filter(func(s): return s.done).map(func(s): return "site " + s.id))
 	_t.eq(label + "finds nothing opened", open, [])
-	_t.eq(label + "stands no cage whose pilot was let out in the run before", game.world.rescue.cages.map(func(c): return c.quest), [])
+	# A neighbour may sit in that cage now, the pilot may not.
+	var empty: Array = game.world.rescue.cages.filter(func(c): return c.guest == "").map(func(c): return c.quest)
+	_t.eq(label + "stands no cage with the pilot who was let out in the run before", empty, [])
 	_t.check(label + "has a Warden to beat", game.flow.sealed and is_instance_valid(game.flow.warden) and not game.flow.run_won and not game.flow.supper_due)

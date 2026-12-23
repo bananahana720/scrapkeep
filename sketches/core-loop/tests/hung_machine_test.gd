@@ -145,7 +145,9 @@ func _names() -> void:
 	for p: Dictionary in FakeCtx.new().get_property_list():
 		if p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			t.check("the game's own context has a %s" % p["name"], p["name"] in real)
-	t.check("the game's spawner makes one", Combat.new().has_method("spawn_enemy"))
+	var spawner := Combat.new()
+	t.check("the game's spawner makes one", spawner.has_method("spawn_enemy"))
+	spawner.free()
 
 
 func _stand(script: Script, row: Dictionary) -> Array:
