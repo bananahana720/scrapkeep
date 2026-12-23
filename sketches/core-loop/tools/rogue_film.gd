@@ -10,7 +10,7 @@ extends SceneTree
 #   --site=own takes the park's own rogue place, --way=x,z the direction to come from;
 #   --via=x,z;x,z;… starts on that road and rolls along it until the fight begins (pass: to its end);
 #   --pace=30 holds the ball at that speed while it is on the ground (the log then tells how long the machine was in the picture);
-#   --at=x,z puts the site somewhere else; --alone=1 keeps the rest of the park's crew home.
+#   --at=x,z puts the site somewhere else; --ahead=x,z;x,z gives its place these stands down the way to try them out; --alone=1 keeps the rest of the park's crew home.
 
 const Game := preload("res://src/game.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
@@ -34,7 +34,7 @@ const JOLT := 4.0
 const LETS_GO := 3.5
 
 var _before := Vector3.ZERO
-var _args := {"stage": "1", "site": "0", "style": "ram", "seconds": "75", "dir": "", "log": "", "at": "", "alone": "0", "seed": "7", "meeting": "1", "radius": "", "way": "", "via": "", "pace": "0"}
+var _args := {"stage": "1", "site": "0", "style": "ram", "seconds": "75", "dir": "", "log": "", "at": "", "alone": "0", "seed": "7", "meeting": "1", "radius": "", "way": "", "via": "", "pace": "0", "ahead": ""}
 var _game
 var _src := Intent.Scripted.new()
 var _frame := 0
@@ -102,6 +102,11 @@ func _main() -> void:
 	var plan := RogueDirector.plan(1, _game.ctx.stages.world_of(stage), {"schema": RogueDirector.SCHEMA, "miniboss_sites": [site]}, int(_args.meeting))
 	if String(_args.at) != "":
 		plan.at = Vector2(float(String(_args.at).get_slice(",", 0)), float(String(_args.at).get_slice(",", 1)))
+	if String(_args.ahead) != "":
+		plan.place = plan.place.duplicate(true)
+		plan.place.goes_ahead = Array(String(_args.ahead).split(";", false)).map(func(spot): return [float(spot.get_slice(",", 0)), float(spot.get_slice(",", 1))])
+		for spot in plan.place.goes_ahead:
+			_note("a stand at %s, ground %.1f" % [spot, terrain.height(spot[0], spot[1])])
 	if String(_args.radius) != "":
 		plan.radius_m = float(_args.radius)
 		plan.trigger_m = plan.radius_m + RogueDirector.TRIGGER_PAD_M
