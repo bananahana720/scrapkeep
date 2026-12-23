@@ -492,6 +492,8 @@ func _card() -> void:
 		t.check("production start card appears", false)
 		return
 	game.ctx.profile = _fresh_profile(false)
+	# The whole card, gift and ladder, is for a map without a rack.
+	game.build.racks.clear()
 	game.flow.show_start_card()
 	var card = game.flow.start_card
 	t.check("production start card appears", card.is_inside_tree() and card.showing() and card.is_processing_input())
@@ -675,6 +677,8 @@ func _continue_card() -> void:
 		game.flow.store = Flow.RunStore.new(path)
 		_begin(707, 0)
 		t.check("Continue fixture rerolls saved offer", game.run.reroll_start_pick())
+		# The Dam's rack holds this part in every offer (park_dam.json).
+		game.run.hold_in_start_pick("double_feed")
 		if stage_value == 2:
 			game.flow.enter_stage(2, Vector3.ZERO, false)
 		else:
@@ -723,10 +727,7 @@ func _continue_replay() -> void:
 	t.eq(label + " no automatic reroll", game.run.start_pick.rerolls_left, int(saved.start_pick.rerolls_left))
 	if expected_stage == 1 and continue_mode == "interactive":
 		t.check(label + " presents saved card", card.showing() and card.is_processing_input())
-		var shown_ids := []
-		for tile in card.tiles():
-			shown_ids.append(tile.id)
-		t.eq(label + " shows saved three options", shown_ids, expected_options)
+		t.check(label + " the gift is on the rack, not on the card", card.tiles().is_empty() and game.build.racks.gift_waits())
 		var hard: Dictionary = Cards.RUN_TIERS[1]
 		var threat := "Threat: %d%% more crowd, %d%% shorter intervals, plated elite brutes" % [roundi(100.0 * (hard.cap_weight - 1.0)), roundi(100.0 * (1.0 - hard.interval_weight))]
 		var pay := "Pay: %d%% more event cores and rare weight; gain cap %.1fx" % [roundi(100.0 * (hard.event_core_multiplier - 1.0)), RunTier.PAY_GAIN_CAP]
@@ -737,13 +738,10 @@ func _continue_replay() -> void:
 			and threat in card.drawn_words() and pay in card.drawn_words() and card.offered_tiers() == [0, 1], "words %s" % [card.drawn_words()])
 		if card.tier_button(1) != null:
 			card.tier_button(1).release_focus()
-		var key := InputEventKey.new()
-		key.pressed = true
-		key.keycode = KEY_2
-		key.physical_keycode = KEY_2
-		root.push_input(key, true)
-		t.eq(label + " viewport choice reaches RunState", game.run.start_pick.taken, expected_options[1])
+			card.tier_button(0).pressed.emit()
 		t.check(label + " choice closes card", not card.showing())
+		var rack = game.build.racks.hang_gift(game.player.shown_position() + Vector3.RIGHT * 20.0, Vector3.FORWARD, 1)
+		t.eq(label + " the rack hangs the saved three", rack.hooks.map(func(hook): return hook.row["id"]), expected_options)
 	else:
 		t.check(label + " card stays hidden", not card.showing())
 		t.eq(label + " returns to stage without waiting", game.flow.state, Flow.STAGE)
@@ -791,6 +789,7 @@ func _mouse_tiles() -> void:
 			if offer_index == 1:
 				game.flow._begin_run(ClassDef.by_id("tally"))
 			game.run.start_pick["options"] = offers[offer_index].duplicate()
+			game.build.racks.clear()
 			game.flow.show_start_card()
 			await process_frame
 			var card = game.flow.start_card
