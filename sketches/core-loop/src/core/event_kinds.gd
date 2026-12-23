@@ -225,9 +225,27 @@ const REACTIONS := {
 	"flinch": {"angle": 10.0, "rise": 0.03, "hold": 0.0, "recover": 0.09, "overshoot": 0.0, "tumble": 0.0, "limit": 0.15},
 	"stagger": {"angle": 28.0, "rise": 0.05, "hold": 0.07, "recover": 0.24, "overshoot": 0.18, "tumble": 0.0, "limit": 0.45},
 	"launch": {"angle": 65.0, "rise": 0.05, "hold": 0.0, "recover": 0.18, "overshoot": 0.0, "tumble": 220.0, "limit": 0.9},
+	"reel": {"angle": 45.0, "rise": 0.06, "hold": 0.12, "recover": 0.7, "overshoot": 0.22, "tumble": 0.0, "limit": 0.9},
 }
+# What a charge's hit does to a machine on top of its IMPACT shove. reel_s: how long a heavy machine loses its step to
+# it; shorter than the reel one sees, so a bomb never holds a machine off for as long as it looks.
+const SHOT_FORCE := {
+	"sticky": {"reel_s": 0.7},
+	"line": {"reel_s": 0.7},
+	"burst": {"reel_s": 0.7},
+	"rocket": {"reel_s": 0.5},
+}
+# How a body of a given weight takes it, lightest first. hop: share of the hit's lift. blast_twist: degrees the body
+# turns. reels: it tips deep on its feet instead of flying.
+const FORCE_CLASS := [
+	{"id": "light", "upto": 1.7, "hop": 1.0, "blast_twist": 60.0, "reels": false},
+	{"id": "middle", "upto": 2.5, "hop": 1.0, "blast_twist": 40.0, "reels": false},
+	{"id": "heavy", "upto": INF, "hop": 0.0, "blast_twist": 25.0, "reels": true},
+]
+# A machine that starts an attack catches itself this much faster, so its wind-up is not read as a reel.
+const REEL_CATCH := 3.0
 const IMPACT_STOPS := ["none", "hit", "heavy"]
-const IMPACT_REACTS := ["flinch", "stagger", "launch"]
+const IMPACT_REACTS := ["flinch", "stagger", "launch", "reel"]
 const IMPACT_FALLBACK := {"knock": 0.0, "lift": 0.0, "stop": "hit", "shake": 0.1, "react": "flinch"}
 
 const STOP_GAP_MS := 90
@@ -434,6 +452,13 @@ static func impact(kind: String) -> Dictionary:
 ## A gun round or thrown scrap: no stop, and nothing large drawn over the machine it lands on.
 static func is_light_hit(kind: String) -> bool:
 	return impact(kind).stop == "none"
+
+
+static func force_class(weight: float) -> Dictionary:
+	for row in FORCE_CLASS:
+		if weight <= float(row["upto"]):
+			return row
+	return FORCE_CLASS[-1]
 
 const THREAT_ROWS := {
 	"threat_instant": {"group": "combat", "color": Palette.HAZARD, "shape": "ring", "sound": "threat_tick", "hud": "", "objective": "", "priority": 2},

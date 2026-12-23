@@ -886,9 +886,9 @@
     "sketches/core-loop/tests/relay_models_test.gd": 3,
     "sketches/core-loop/tests/relics_per_world_test.gd": 8,
     "sketches/core-loop/tests/relics_run_test.gd": 7,
-    "sketches/core-loop/tests/rescue_cage_asset_test.gd": 18,
+    "sketches/core-loop/tests/rescue_cage_asset_test.gd": 15,
     "sketches/core-loop/tests/rescue_quest_test.gd": 6,
-    "sketches/core-loop/tests/rescue_state_read_test.gd": 28,
+    "sketches/core-loop/tests/rescue_state_read_test.gd": 19,
     "sketches/core-loop/tests/rest_bake_threaded_test.gd": 3,
     "sketches/core-loop/tests/restart_latency_test.gd": 1,
     "sketches/core-loop/tests/restart_parity_worlds_test.gd": 2,
@@ -1258,7 +1258,6 @@
     "sketches/core-loop/src/combat/actives/lift_pulse.gd": 1,
     "sketches/core-loop/src/combat/actives/quake_knock.gd": 1,
     "sketches/core-loop/src/combat/actives/slag_mortar.gd": 1,
-    "sketches/core-loop/src/combat/blast_weight.gd": 1,
     "sketches/core-loop/src/combat/bolts.gd": 1,
     "sketches/core-loop/src/combat/boom_tender.gd": 1,
     "sketches/core-loop/src/combat/burrower_spoil.gd": 1,
@@ -1385,5 +1384,12 @@
     "sketches/core-loop/tests/scatter_rows_test.gd": 2,
     "sketches/core-loop/tests/site_variants_test.gd": 2,
     "sketches/core-loop/tests/smoke_column_test.gd": 1
+  },
+  "L53": {
+    "sketches/core-loop/src/ui/key_glyphs.gd": 1,
+    "sketches/core-loop/src/ui/moss_bubble.gd": 1,
+    "sketches/core-loop/src/world/contraptions.gd": 2,
+    "sketches/core-loop/src/world/flood.gd": 1,
+    "sketches/core-loop/src/world/sluice_valves.gd": 5
   }
 }

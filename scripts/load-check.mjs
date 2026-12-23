@@ -35,6 +35,7 @@ const BUDGET_S = 20;
 const ALL_BUDGET_S = 900;
 const BASE_BUDGET_S = 10;
 const STARTUP_S = 9;
+const ALONE_BUDGET_S = 45;
 const LOADER = "tools/load_check.gd";
 const GROUPS = ["src", "tools", "tests"];
 const STAND_INS = [
@@ -87,6 +88,42 @@ export function scriptsToLoad(sketchDir, changed) {
     .filter((rel) => !touched.has(rel) && uses(rel, texts.get(rel)))
     .sort((a, b) => rank(a) - rank(b));
   return { first, users, all, texts };
+}
+
+const EXTENDS = /^[ \t]*(?:class(?:_name)?\s+\w+\s+)?extends\s+(?:["']([^"']+)["']|(\w+))/gm;
+const ALIAS = /const\s+(\w+)\s*:?=\s*preload\(\s*["']([^"']+\.gd)["']/g;
+
+// quirk: an inner class extends too, mostly a script it holds under a constant: class Probe extends Natural.
+function parentsOf(rel, text, classes) {
+  const at = (ref) =>
+    ref.startsWith("res://") ? ref.slice(6) : path.posix.join(path.posix.dirname(rel), ref);
+  const held = new Map([...text.matchAll(ALIAS)].map(([, name, ref]) => [name, at(ref)]));
+  return [...text.matchAll(EXTENDS)]
+    .map(([, ref, name]) => (ref ? at(ref) : (held.get(name) ?? classes.get(name))))
+    .filter(Boolean);
+}
+
+// quirk: Godot reports a script that cannot be used as a base class only to what it compiles first. Behind
+// quirk: another script, and inside a group, the one that extends it loads without a word, yet fails when it is run
+// quirk: by itself. So for each changed or newly extending script one that extends it is loaded alone.
+export function loadedAlone(texts, changed) {
+  const classes = new Map(
+    [...texts].flatMap(([rel, text]) => (className(text) ? [[className(text), rel]] : [])),
+  );
+  const parents = new Map([...texts].map(([rel, text]) => [rel, parentsOf(rel, text, classes)]));
+  const extending = new Map();
+  for (const [rel, bases] of parents)
+    for (const base of bases) extending.set(base, [...(extending.get(base) ?? []), rel]);
+  const touched = new Set(changed);
+  const bases = [...changed, ...changed.flatMap((rel) => parents.get(rel) ?? [])];
+  const rank = (rel) => (touched.has(rel) ? 0 : rel.startsWith("tests/") ? 1 : 2);
+  return [
+    ...new Set(
+      bases.flatMap((base) =>
+        (extending.get(base) ?? []).toSorted((a, b) => rank(a) - rank(b)).slice(0, 1),
+      ),
+    ),
+  ];
 }
 
 function mirror(from, to) {
@@ -181,11 +218,13 @@ export function readLoaded(out) {
 
 function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, seconds }) {
   const shadow = path.join(work, name);
-  buildShadow(sketchDir, shadow, texts);
-  for (const [rel, text] of earlier ?? []) {
-    rmSync(path.join(shadow, rel), { force: true });
-    mkdirSync(path.dirname(path.join(shadow, rel)), { recursive: true });
-    writeFileSync(path.join(shadow, rel), text);
+  if (!existsSync(shadow)) {
+    buildShadow(sketchDir, shadow, texts);
+    for (const [rel, text] of earlier ?? []) {
+      rmSync(path.join(shadow, rel), { force: true });
+      mkdirSync(path.dirname(path.join(shadow, rel)), { recursive: true });
+      writeFileSync(path.join(shadow, rel), text);
+    }
   }
   const list = path.join(work, `${name}.txt`);
   const steps = plan((scripts, group) => {
@@ -230,12 +269,14 @@ export function textsAt(root, base, files, sketch = DEFAULT_SKETCH) {
   });
 }
 
+const key = ({ file, line, message }) => `${file}:${line}:${message}`;
+const same = (a, b) => key(a) === key(b);
+
 // quirk: a script nobody here touched may have been broken already; it is loaded once more with
 // quirk: the touched files as they were at the base, and only what is new stops the run.
 function sortOut(errors, touched, reload) {
   const others = [...new Set(errors.map(({ file }) => file))].filter((file) => !touched.has(file));
   if (!others.length) return { errors, already: [] };
-  const key = ({ file, line, message }) => `${file}:${line}:${message}`;
   const before = new Set(reload(others).map(key));
   const old = (error) => !touched.has(error.file) && before.has(key(error));
   return { errors: errors.filter((error) => !old(error)), already: errors.filter(old) };
@@ -275,6 +316,17 @@ export function loadCheck(
     const run = (name, more) =>
       loadScripts({ work, sketchDir, texts, godot, seconds, name, ...more });
     const now = run("project", { plan: grouped });
+    const alone = loadedAlone(texts, changed);
+    const until = performance.now() + (budget ?? (all ? ALL_BUDGET_S : ALONE_BUDGET_S)) * 1000;
+    let notAlone = 0;
+    for (const rel of alone) {
+      if (performance.now() > until) {
+        notAlone += 1;
+        continue;
+      }
+      const errors = run("project", { plan: () => [each(rel)], seconds: BASE_BUDGET_S }).errors;
+      now.errors.push(...errors.filter((error) => !now.errors.some((seen) => same(seen, error))));
+    }
     const sorted =
       base && !all
         ? sortOut(
@@ -292,6 +344,7 @@ export function loadCheck(
       loaded: now.loaded,
       changed: first.length,
       all,
+      notAlone,
     };
   } finally {
     rmSync(work, { recursive: true, force: true });
@@ -317,7 +370,7 @@ export const notReached = (count) =>
   `load check: ${count} scripts NOT reached in the time there is; npm run sketch:load -- --all reads them all`;
 
 export function render(
-  { errors, already = [], planned, loaded, changed, all },
+  { errors, already = [], planned, loaded, changed, all, notAlone = 0 },
   seconds,
   { sketch = DEFAULT_SKETCH, list } = {},
 ) {
@@ -343,7 +396,13 @@ export function render(
   if (already.length) {
     const files = new Set(already.map(({ file }) => file));
     lines.push(
-      `load check: ${files.size} other scripts were broken before this change and do not stop it, first ${sketch}/${already[0].file}:${already[0].line}`,
+      `load check: ${files.size} other scripts were broken before this change and do not stop it:`,
+      ...perFile(already, sketch),
+    );
+  }
+  if (notAlone) {
+    lines.push(
+      `load check: ${notAlone} scripts that others extend were NOT checked on their own in the time there is`,
     );
   }
   if (!all && planned > loaded) lines.push(notReached(planned - loaded));

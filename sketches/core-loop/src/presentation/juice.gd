@@ -176,7 +176,6 @@ func setup(ctx_ref) -> void:
 	camera = ctx.camera
 	if camera != null and camera.has_method("set_feel_mode"):
 		camera.set_feel_mode(punch_mode())
-	player.builtin_squash = false
 	hit_stop_sink = ctx.hit_stop
 	var events = ctx.events
 	events.landed.connect(_on_landed)
@@ -399,6 +398,7 @@ func _rim_flash(tint: Color, scale := 1.0) -> void:
 		vfx.edge.pulse_rim(tint, strength, float(preset["rim_s"]))
 
 
+# Loads the springs and throws the pilot in the seat. The shell is steel and keeps its shape.
 func squash(amount: float, axis: Vector3) -> void:
 	var boosted := amount * (1.14 if (not _reduced_motion and amount >= 0.28) else 1.0)
 	_squash = clampf(boosted, -MAX_SQUASH, MAX_SQUASH)
@@ -454,14 +454,9 @@ func _process(delta: float) -> void:
 		return
 	step_springs(delta)
 	var juice: Node3D = player.juice_node()
-	var basis := _axis_scale(_axis, _squash)
-	var flat: Vector3 = player.planar_velocity()
-	if not _reduced_motion and flat.length() > 1.0:
-		var smear := lerpf(0.06, 0.20, smoothstep(0.20, 1.0, player.speed_fraction()))
-		basis = _axis_scale(flat.normalized(), -smear) * basis
-	juice.basis = basis.scaled(Vector3.ONE * shell)
+	juice.basis = Basis.from_scale(Vector3.ONE * shell)
 	var ground: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
-	juice.position = -_axis * Tuning.RADIUS * clampf(_squash, -0.3, MAX_SQUASH) * 0.9 * shell + ground * Tuning.RADIUS * (shell - 1.0)
+	juice.position = ground * Tuning.RADIUS * (shell - 1.0)
 	var mount: Node3D = player.pod_mount() if player.has_method("pod_mount") else null
 	if mount != null:
 		mount.position = juice.position
@@ -487,16 +482,6 @@ func step_springs(delta: float) -> void:
 		var shell_accel := SHELL_RATE * SHELL_RATE * (target - shell) - 2.0 * 0.45 * SHELL_RATE * _shell_velocity
 		_shell_velocity += shell_accel * h
 		shell += _shell_velocity * h
-
-
-static func _axis_scale(axis: Vector3, amount: float) -> Basis:
-	var up := axis.normalized()
-	var right := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
-	right = (right - up * right.dot(up)).normalized()
-	var align := Basis(right, up, right.cross(up))
-	var y_scale := clampf(1.0 - amount, 0.44, 1.56)
-	var side := 1.0 / sqrt(y_scale)
-	return align * Basis.from_scale(Vector3(side, y_scale, side)) * align.transposed()
 
 
 func squash_amount() -> float:

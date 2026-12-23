@@ -16,6 +16,7 @@ import {
   atRiskFirst,
   buildShadow,
   loadCheck,
+  loadedAlone,
   passed,
   readErrors,
   readLoaded,
@@ -167,6 +168,70 @@ test("how many scripts were not reached is the last thing said, errors or not", 
   assert.match(render(short, 20).split("\n").at(-1), /500 scripts NOT reached/);
   const broken = { ...short, errors: [{ file: "src/a.gd", line: 1, message: "gone" }] };
   assert.match(render(broken, 20).split("\n").at(-1), /500 scripts NOT reached/);
+});
+
+test("for every changed base one script that extends it is chosen, a changed one first", () => {
+  const texts = new Map([
+    ["src/base.gd", "class_name Base\n"],
+    ["src/real.gd", 'extends "base.gd"\n'],
+    ["src/other_base.gd", ""],
+    ["tests/by_name.gd", "extends Base\n"],
+    ["tests/new.gd", 'extends "res://src/other_base.gd"\n'],
+    ["tests/user.gd", 'const Base2 = preload("res://src/base.gd")\n'],
+  ]);
+  assert.deepEqual(loadedAlone(texts, ["src/base.gd"]), ["tests/by_name.gd"]);
+  assert.deepEqual(loadedAlone(texts, ["src/base.gd", "src/real.gd"]), ["src/real.gd"]);
+  assert.deepEqual(loadedAlone(texts, ["tests/new.gd"]), ["tests/new.gd"]);
+  assert.deepEqual(loadedAlone(texts, ["tests/user.gd"]), []);
+  texts.set(
+    "tests/probe.gd",
+    'const Real = preload("res://src/real.gd")\n\nclass Probe extends Real:\n\tpass\n',
+  );
+  assert.ok(loadedAlone(texts, ["src/real.gd"]).includes("tests/probe.gd"));
+});
+
+// quirk: like Godot with a base class it cannot resolve: the error shows only to the one script a start loads alone.
+const SHY_GODOT = `#!/usr/bin/env node
+const fs = require("node:fs");
+const lines = fs.readFileSync(process.argv.at(-2), "utf8").split("\\n");
+if (lines.join() === "res://tests/momentum_test.gd")
+  process.stderr.write('SCRIPT ERROR: Parse Error: Could not resolve class "res://src/natural.gd".\\n   at: f (res://tests/momentum_test.gd:126)\\n');
+console.log("LOADED " + lines.length);
+`;
+
+test("a test that no longer compiles is found although only its base changed", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
+  const put = (rel, text) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    writeFileSync(path.join(root, rel), text);
+  };
+  try {
+    put("godot", SHY_GODOT);
+    chmodSync(path.join(root, "godot"), 0o755);
+    put("sketches/core-loop/src/natural.gd", "var water\n");
+    put(
+      "sketches/core-loop/tests/momentum_test.gd",
+      'extends SceneTree\nconst Natural = preload("res://src/natural.gd")\n\nclass Probe extends Natural:\n\tpass\n',
+    );
+    const result = loadCheck(root, {
+      changed: ["src/natural.gd"],
+      godot: path.join(root, "godot"),
+    });
+    assert.deepEqual(
+      result.errors.map(({ file, line }) => `${file}:${line}`),
+      ["tests/momentum_test.gd:126"],
+    );
+    assert.equal(passed(result), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("every script that was broken before is named, not only the first", () => {
+  const already = ["tests/a.gd", "tests/b.gd"].map((file) => ({ file, line: 4, message: "old" }));
+  const said = render({ errors: [], already, planned: 1, loaded: 1, changed: 1 }, 1);
+  assert.match(said, /2 other scripts were broken before/);
+  for (const file of ["tests/a.gd", "tests/b.gd"]) assert.ok(said.includes(`${file}:4  old`), file);
 });
 
 const FAKE_GODOT = `#!/usr/bin/env node

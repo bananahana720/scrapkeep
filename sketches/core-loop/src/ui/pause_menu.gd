@@ -232,7 +232,7 @@ func open() -> void:
 	set_process(true)
 	if not game.pause_toggled():
 		game.toggle_pause()
-	game.flow.keep_now()
+	game.flow.keep_soon()
 	game.capture_mouse(false)
 	sync_glyphs(true)
 	_show_head_home()

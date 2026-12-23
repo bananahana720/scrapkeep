@@ -3,6 +3,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
 
 # KF3 telegraph timing for the swarm's own attacks (wardens/swarm.md sections 3 and 5): the
 # pulse on the headframe hive and the sinkhole's pool swell. Over 20
@@ -45,6 +46,8 @@ func _report(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
+	if T.new("telegraph_timing_swarm_test").refused:
+		return
 	_run()
 
 

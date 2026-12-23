@@ -145,4 +145,14 @@ func _live() -> void:
 	_t.check("the icon sits above the interrupted star, clear of ground telegraphs",
 		icon != null and icon.position.y >= 2.4 + ArmourMarks.ICON_SIZE and icon.position.y - ArmourMarks.ICON_SIZE * 0.5 > 2.0,
 		"icon at %.2f m" % (icon.position.y if icon != null else -1.0))
+	var audio = _game.presentation.audio
+	audio.sound_ready = true
+	var answers := []
+	for blow: Array in [["test_bolt", "weapon"], ["frost", ""], ["arc", ""]]:
+		audio.clear_sound_gap()
+		audio.cue_log.clear()
+		a.hp = 500.0
+		_loss(a, blow[0], PUNCH, blow[1])
+		answers.append(audio.cue_log.filter(func(c): return c[2] == "now" and String(c[1]).begins_with("armor_")).map(func(c): return c[1]))
+	_t.eq("armour that does not give sounds dull, armour that gives way cracks, and a plain hit says nothing", answers, [["armor_holds"], [], ["armor_gives"]])
 	_t.eq("the check count", _t.checks + 1, EXPECTED_CHECKS)
