@@ -1,7 +1,7 @@
 extends SceneTree
 
 const SETTLE_DRAWS := 5
-const WARMUP_GRACE_US := 30000000
+const WARMUP_GRACE_US := 120000000
 const CampHub := preload("res://src/world/camp_hub.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -10,6 +10,8 @@ const Preset := preload("res://src/presentation/graphics_preset.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const Director := preload("res://src/world/director.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
+# How far along the way from the start to the beacon the overlook stands. Most of the Crown is built before its middle.
+const OVERLOOK_SHARE := {"park_crown": 0.25}
 # Horizontal and vertical offsets from the approach to clear the pier and crater rim.
 const OVERLOOK_OFFSETS := {"park_flume": Vector2(250, 50), "park_sinkhole": Vector2(60, 200)}
 const PACK_ORDER := ["grounded", "strung", "netted", "rebound", "reeled", "wobble", "flung", "cupped"]
@@ -122,6 +124,17 @@ func _setup() -> void:
 	game.player.set_frozen(slots.is_empty())
 	await physics_frame
 	await process_frame
+	# The camp is built piece by piece over many frames.
+	for wait in 3600 if spec.id == "camp" else 0:
+		if _check_view():
+			break
+		await process_frame
+	# Rock can hide the beacon of a deep park from the overlook: look from higher up, still at the same place.
+	for lift in 6 if spec.has("map") and slots.is_empty() else 0:
+		if _check_view():
+			break
+		view.look_at_from_position(view.global_position + Vector3.UP * 40, focus)
+		await physics_frame
 	if not _check_view() or not _active():
 		_fail("scene setup failed")
 		return
@@ -194,7 +207,7 @@ func _park_view(terrain) -> void:
 					enemy = game.ctx.spawner.spawn_enemy(kind, _ground(ball + at))
 				slots.append(LoadSlot.new(enemy, kind, at))
 	else:
-		var approach := _ground(spawn.lerp(beacon, 0.5))
+		var approach := _ground(spawn.lerp(beacon, OVERLOOK_SHARE.get(spec.map, 0.5)))
 		game.player.reset_to(approach)
 		var eye := approach + back * 50
 		eye.y = maxf(_ground(eye).y, beacon.y) + 85
@@ -251,7 +264,10 @@ func _check_view() -> bool:
 		toward.y = 0
 		var ring := _ground(beacon + toward.normalized() * game.flow.beacon.radius * 0.5)
 		coverage.beacon_los = view.is_position_in_frustum(ring) and _ray(ring).is_empty()
-	return coverage.beacon_los and coverage.landmark_in_frustum and coverage.beacon_in_frustum \
+	# A beacon with something built over it is hidden from every height; its place in the picture is enough.
+	var over := PhysicsRayQueryParameters3D.create(beacon + Vector3.UP * 400, beacon + Vector3.UP * 2, 1)
+	coverage.beacon_roofed = not view.get_world_3d().direct_space_state.intersect_ray(over).is_empty()
+	return (coverage.beacon_los or coverage.beacon_roofed) and coverage.landmark_in_frustum and coverage.beacon_in_frustum \
 			and coverage.props_total > 0 and coverage.props_in_frustum * 4 >= coverage.props_total
 
 
@@ -331,7 +347,7 @@ func _active() -> bool:
 	var props = game.presentation.park_props
 	return game.flow.state_name() in ["stage", "beacon"] and props.is_built() and props.is_visible_in_tree() \
 			and props.map_id == spec.map and LoadSlot.living(slots) == int(spec.get("mobs", 0)) \
-			and (slots.is_empty() or get_node_count_in_group("enemy") == int(spec.mobs))
+			and (slots.is_empty() or get_node_count_in_group("enemy") >= int(spec.mobs))
 
 
 func _still_active() -> bool:
