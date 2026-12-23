@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -6,7 +7,7 @@ const WonRun := preload("res://tests/support/won_run.gd")
 const T := preload("res://tests/support/t.gd")
 
 # After the ride in the hole "To supper" is the only button, so every accept key takes it, sent the way
-# a device sends it (src/game.gd). A supper broken off for the title leaves nothing behind: a later
+# a device sends it (src/game.gd), but not one that was on its way as the page opened. A supper broken off for the title leaves nothing behind: a later
 # won run's pictures close on its numbers (src/ui/screens.gd).
 
 var _game
@@ -25,6 +26,11 @@ func _run() -> void:
 	enter.keycode = KEY_KP_ENTER
 	enter.physical_keycode = KEY_KP_ENTER
 	await _accepts("the numpad's Enter", enter)
+	await _too_soon("gamepad A", pad)
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.physical_keycode = KEY_SPACE
+	await _too_soon("Space", space)
 	await _broken_off()
 	quit(_t.verdict())
 
@@ -34,17 +40,40 @@ func _accepts(name: String, event: InputEvent) -> void:
 	await _to_supper_numbers()
 	# A test's game ignores devices; from here the event has to travel as a player's does.
 	_game.test_mode = false
-	event.set("pressed", true)
-	Input.parse_input_event(event)
+	await _tap(event)
+	var seq = _game.screens.ending_sequence
+	_t.check("%s takes the player to supper" % name, is_instance_valid(seq) and seq.active and not _game.flow.supper_due,
+		"supper due %s, pictures %s" % [_game.flow.supper_due, is_instance_valid(seq)])
+	_game.free()
+
+
+# The player is still tapping jump as the ride ends: the first tap leaves the numbers up, a later one leads on.
+func _too_soon(name: String, event: InputEvent) -> void:
+	await _start()
+	await WonRun.beat(_game, WonRun.final_world(_game))
+	_t.check("the won run reaches its numbers", await WonRun.ride_to_summary(_game), _game.flow.state_name())
+	_game.step_summary_latch()
+	_t.check("nothing held keeps the page shut", not _game.summary_shut())
+	_game.test_mode = false
+	await _tap(event)
+	_t.check("%s does nothing as the numbers open" % name, _game.flow.supper_due
+		and not is_instance_valid(_game.screens.ending_sequence))
+	await WonRun.frames(_game, 40)
+	await _tap(event)
+	_t.check("%s leads on once they have stood a moment" % name, not _game.flow.supper_due
+		and is_instance_valid(_game.screens.ending_sequence))
+	_game.free()
+
+
+func _tap(event: InputEvent) -> void:
+	var press := event.duplicate()
+	press.set("pressed", true)
+	Input.parse_input_event(press)
 	await WonRun.frames(_game, 5)
 	var release := event.duplicate()
 	release.set("pressed", false)
 	Input.parse_input_event(release)
 	await WonRun.frames(_game, 5)
-	var seq = _game.screens.ending_sequence
-	_t.check("%s takes the player to supper" % name, is_instance_valid(seq) and seq.active and not _game.flow.supper_due,
-		"supper due %s, pictures %s" % [_game.flow.supper_due, is_instance_valid(seq)])
-	_game.free()
 
 
 func _broken_off() -> void:

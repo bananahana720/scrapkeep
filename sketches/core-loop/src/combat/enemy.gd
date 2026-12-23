@@ -284,6 +284,8 @@ var lod_tier := LodTier.NEAR
 var pooled_archetype := false
 var has_combat_mark := false
 var is_swarm := false
+# True while something holds this machine in the air. It neither walks nor strikes, and a line on it bears a ball's weight.
+var hangs := false
 var _is_priority := false
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
@@ -673,6 +675,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	world_root = root_ref
 	live = live_ref
 	spec = spec_ref
+	hangs = false
 	_clear_rank()
 	_spec_armour = String(spec_ref.get("armour", ""))
 	_refresh_priority()
@@ -1403,6 +1406,13 @@ func shoved_off(from: Vector3) -> void:
 	var away := global_position - from
 	away.y = 0.0
 	knock(away.normalized() if away.length() > 0.1 else Vector3.FORWARD, LAUNCH_SHOVE)
+	drop_everything()
+
+
+# Whatever it was about to do ends now, and its warning goes out with it.
+func drop_everything() -> void:
+	if _dead:
+		return
 	break_attack()
 	_clear_elite_warning()
 	_AttackBudget.forget(self)
@@ -2181,6 +2191,10 @@ func _affix_progress() -> float:
 	return _elite_warn.progress if is_instance_valid(_elite_warn) else 0.0
 
 
+func elite_warning() -> bool:
+	return is_instance_valid(_elite_warn)
+
+
 func _clear_elite_warning() -> void:
 	if is_instance_valid(_elite_warn):
 		_elite_warn.queue_free()
@@ -2238,7 +2252,7 @@ func _dress_bake() -> void:
 func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = kind in ["warden", "miniboss", "crew_fitter"] \
+	_is_priority = hangs or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
@@ -2832,8 +2846,36 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 			_sync_step_rate()
 
 
+# Whoever holds it calls this every tick. `velocity` tells how fast it is carried.
+func hang(at: Vector3, lean: Basis, delta: float) -> void:
+	if _dead:
+		return
+	if not hangs:
+		hangs = true
+		_refresh_priority()
+		set_lod_tier(LodTier.NEAR)
+		_sync_step_rate()
+	velocity = (at - global_position) / delta if delta > 0.0 else Vector3.ZERO
+	_knock = Vector3.ZERO
+	global_transform = Transform3D(lean, at)
+	_dangle(delta)
+
+
+func unhang(thrown: Vector3) -> void:
+	if not hangs:
+		return
+	hangs = false
+	global_basis = Basis.IDENTITY
+	velocity = thrown
+	_refresh_priority()
+
+
+func _dangle(_delta: float) -> void:
+	pass
+
+
 func should_step_lod(delta: float) -> float:
-	if _hitstop_frozen or _dead:
+	if _hitstop_frozen or _dead or hangs:
 		return 0.0
 	_flush_soa_clocks()
 	if _lod_mode == LodStepMode.MANUAL_TICK:
