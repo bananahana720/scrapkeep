@@ -443,9 +443,10 @@ func _check_rates() -> void:
 func _planted(flag: String, line: String, fault: String) -> GDScript:
 	if not flag in OS.get_cmdline_user_args():
 		return PitProps
-	_t.eq("the plant finds its line", PitProps.source_code.count(line), 1)
+	var module: GDScript = PitProps
+	_t.eq("the plant finds its line", module.source_code.count(line), 1)
 	var kind := GDScript.new()
-	kind.source_code = PitProps.source_code.replace(line, fault)
+	kind.source_code = module.source_code.replace(line, fault)
 	kind.reload()
 	return kind
 
