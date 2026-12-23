@@ -156,8 +156,9 @@ export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD" } = {})
   const found = [];
   for (const { name, file, after, klass } of taken) {
     if (inherited(file, after, name)) continue;
+    const isTest = file.startsWith(`${sketch}/${TESTS}`);
     const elsewhere = [...declaring].some(
-      ([other, set]) => !other.startsWith(`${sketch}/${TESTS}`) && set.has(name),
+      ([other, set]) => (isTest || !other.startsWith(`${sketch}/${TESTS}`)) && set.has(name),
     );
     const moved = Boolean(klass) && (classFile(klass) ?? file) !== file;
     const ask = new RegExp(`\\.${name}\\b|\\b(?:call|call_deferred)\\(\\s*&?["']${name}["']`);

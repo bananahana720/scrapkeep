@@ -125,3 +125,17 @@ test("a constant no script declares is found behind a variable, but a dictionary
     ],
   );
 });
+
+test("retiring a test that aliases T does not trip on an unrelated .T access when another test keeps T", () => {
+  repo(
+    {
+      "tests/old_test.gd": 'const T := preload("res://tests/support/t.gd")\n',
+      "tests/other_test.gd": 'const T := preload("res://tests/support/t.gd")\n',
+      "tools/probe.gd": "func run(relay):\n\tprint(relay.rule.T)\n",
+    },
+    ({ root, asked }) => {
+      spawnSync("git", ["rm", "-q", `${SKETCH}/tests/old_test.gd`], { cwd: root });
+      assert.deepEqual(asked(), []);
+    },
+  );
+});
