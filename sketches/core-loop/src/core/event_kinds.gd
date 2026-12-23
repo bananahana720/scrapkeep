@@ -102,7 +102,6 @@ const ROWS := {
 	"skid_smashed": {"group": "movement", "color": ClassDef.RIVET_COLOR, "shape": "chevron", "sound": "rivet_skid_plate", "sound_next": "rivet_snare_flam", "hud": "", "objective": "", "priority": 1},
 	"demo_slammed": {"group": "movement", "color": ClassDef.KEST_COLOR, "shape": "burst", "sound": "kest_demo_knock", "sound_next": "kest_falling_triad", "hud": "", "objective": "", "priority": 1},
 	"hold_started": {"group": "combat", "color": Palette.HAZARD, "shape": "bar", "sound": "hold_pit", "sound_next": "hold_by_kind", "hud": "", "objective": "", "priority": 1},
-	"rail_fell": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "destructible_steel", "hud": "", "objective": "", "priority": 1},
 	"hung_machine_ended": {"group": "combat", "color": Palette.SAND, "shape": "burst", "sound": "zipline_snap", "hud": "", "objective": "", "priority": 1},
 	"hold_broken": {"group": "combat", "color": Palette.SAND, "shape": "burst", "sound": "shatter", "sound_next": "class_break", "hud": "", "objective": "", "priority": 1},
 	"hold_ended": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},

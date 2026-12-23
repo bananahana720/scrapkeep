@@ -18,6 +18,7 @@ const SITS := 0.9
 const REST := 2.5
 const GAP := {Hoist.Phase.SKIP: 6.0, Hoist.Phase.SWARM: 5.0, Hoist.Phase.PROP: 2.75}
 const FACT := "hoist_ore"
+const CREAK := "hoist_creak"
 
 var falls: Array = []
 var landed := 0
