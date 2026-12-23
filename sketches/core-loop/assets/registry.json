@@ -56585,6 +56585,23 @@
    }
   },
   {
+   "id": "pit_change_house",
+   "path": "res://assets/models/world_two/pit_change_house.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/scene_set.gd (set_rows in src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_change_house.py",
+    "note": "Open shed of 14 x 4.2 m with clothes on chains and boots on a bench. Whole as one mesh, and again in the parts it comes apart into."
+   },
+   "exception": {
+    "tris": 270000,
+    "verts": 400000,
+    "draws": 420
+   },
+   "exception_why": "Holds the shed twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 57,000 triangles, ten sets of clothes and five hooks."
+  },
+  {
    "id": "pit_deck_prop",
    "path": "res://assets/models/world_two/pit_deck_prop.glb",
    "class": "prop",
@@ -62021,6 +62038,7 @@
   "pipeline_rail",
   "pipeline_rail_detail1",
   "pipeline_rail_detail2",
+  "pit_change_house",
   "pit_deck_prop",
   "pit_deck_prop_snapped",
   "pit_drop_deck",
