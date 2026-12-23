@@ -1,7 +1,7 @@
 extends MeshInstance3D
 
 # One of the ropes that hold the mountain: undyed hemp in three thick strands, with tarred bands. It parts in one place.
-# Then one end lashes aside and drops, and the other springs up and hangs from the mountain.
+# Then one end lashes aside and is wound in by its winch, and the other springs up and hangs from the mountain.
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Paint := preload("res://assets/shaders/island_rope.gdshader")
@@ -11,8 +11,8 @@ const SIDES := 12
 const STRANDS := 3
 # The middle of the picture is free this soon after the cut.
 const PART_RATE := 9.0
-const DROP_AFTER := 0.35
-const DROP_S := 1.7
+const REEL_AFTER := 0.35
+const REEL_S := 1.7
 const RING_HZ := 0.85
 const RING_DIES := 0.8
 const SWAY_M := 9.0
@@ -140,5 +140,5 @@ func advance(delta: float) -> void:
 		return
 	_since += delta
 	_paint.set_shader_parameter("open", 1.0 - exp(-PART_RATE * _since))
-	_paint.set_shader_parameter("fall", smoothstep(DROP_AFTER, DROP_AFTER + DROP_S, _since))
+	_paint.set_shader_parameter("fall", smoothstep(REEL_AFTER, REEL_AFTER + REEL_S, _since))
 	_paint.set_shader_parameter("sway", _side * SWAY_M * sin(TAU * 0.3 * _since) * exp(-0.25 * _since))

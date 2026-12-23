@@ -8,7 +8,8 @@ uniform vec3 head;
 uniform vec3 pluck;
 // One shiver that runs along it: which way and how far it throws the rope, and how far up the rope it is.
 uniform vec4 shiver;
-// Where it parted, how far the two ends have whipped away, how far the lower one has dropped, and how the upper one sways.
+// Where it parted, how far the two ends have whipped away, how far the winch has drawn in the lower one, and how the upper
+// one sways.
 uniform float cut_m;
 uniform float open : hint_range(0.0, 1.0);
 uniform float fall : hint_range(0.0, 1.0);
@@ -42,6 +43,9 @@ const float TILE = 16.4;
 const float PRESSED = 0.06;
 const float PRESSED_M = 2.6;
 const float WHOLE_M = 7.5;
+// The lower end lies free of the winch from here on.
+const float FREE_FROM_M = 14.0;
+const float FREE_M = 60.0;
 
 varying float along;
 varying float near_end;
@@ -67,6 +71,11 @@ float kept_height(vec3 at) {
 	return mix(1.0, PRESSED, near * down * slack);
 }
 
+// So much of the lower end is on the drum. In the end all of it.
+float reeled() {
+	return fall * (cut_m + 2.0);
+}
+
 vec3 middle(float s, bool upper) {
 	if (whole_m > 0.0) { return loose(s); }
 	float whole = distance(foot, head);
@@ -83,10 +92,11 @@ vec3 middle(float s, bool upper) {
 		vec3 hang = head + vec3(0.0, -0.45, 0.0) * left * u + (sway - aside * 14.0 * (1.0 - fall)) * u * u;
 		return mix(at, hang, open);
 	}
-	// The other end lashes out to the side and drops over the edge.
-	float u = clamp(s / cut_m, 0.0, 1.0);
-	vec3 lash = normalize(aside + vec3(0.0, mix(0.45, -1.6, fall), 0.0) - vec3(way.x, 0.0, way.z) * 0.5);
-	return mix(at, foot + lash * cut_m * 0.85 * u, open);
+	// The other end lashes out to the side while the drum, which holds nothing any more, winds it in. Close to the winch it
+	// stays on the line it always had, so it never goes through the iron.
+	float out_m = max(s - reeled(), 0.0);
+	vec3 lash = normalize(aside + vec3(0.0, 0.45, 0.0) - vec3(way.x, 0.0, way.z) * 0.5);
+	return mix(at, foot + mix(way * out_m, lash * out_m * 0.85, smoothstep(FREE_FROM_M, FREE_M, out_m)), open);
 }
 
 void vertex() {
@@ -121,6 +131,8 @@ void vertex() {
 void fragment() {
 	// The ring of faces that would join the two ends.
 	if (open > 0.0 && abs(along - cut_m) < 1.05) { discard; }
+	// What the drum has wound in.
+	if (open > 0.0 && along < min(cut_m, reeled())) { discard; }
 	// Tight, the loose end opens round the ball it meets, so the ball never vanishes in it and there is rope on both sides.
 	if (whole_m > 0.0 && horde_sight_ball.w > 0.0) {
 		vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;

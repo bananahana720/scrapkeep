@@ -20,6 +20,8 @@ const CRACK_SECONDS := 0.9
 const NO_HAND := -1
 # How long the plate outstays a machine that left the picture.
 const SEEN_SECONDS := 3.0
+# How long the empty bar of a beaten Warden stands. He may take longer to fall.
+const EMPTY_SECONDS := 0.9
 static var reduced_motion := false
 
 var _warden: Node3D
@@ -38,6 +40,7 @@ var _sig_bank := -1.0
 var _sig_chunks := -1.0
 var _sig_wear := -1.0
 var _seen_left := 0.0
+var _empty_for := 0.0
 
 
 func _init() -> void:
@@ -51,6 +54,7 @@ func bind(warden: Node3D, phases = null) -> void:
 	_warden = warden
 	_glance_left = 0.0
 	_seen_left = 0.0
+	_empty_for = 0.0
 	_phases = phases
 	_seen_phase = phase()
 	_turn_age = -1.0
@@ -91,13 +95,19 @@ func active() -> bool:
 func watch(here: bool, delta: float) -> void:
 	var was := in_mind()
 	_seen_left = SEEN_SECONDS if here else maxf(0.0, _seen_left - delta)
+	_empty_for = _empty_for + delta if _beaten() else 0.0
 	if was != in_mind():
 		queue_redraw()
 
 
-# In the picture, or a moment ago.
+# In the picture, or a moment ago. And not beaten for longer than it takes to see the bar go empty.
 func in_mind() -> bool:
-	return _seen_left > 0.0
+	return _seen_left > 0.0 and _empty_for < EMPTY_SECONDS
+
+
+# All its parts are broken. A boss with phases may stand so between two of them.
+func _beaten() -> bool:
+	return _phases == null and active() and not rogue() and _warden.chunks_left() <= 0
 
 
 func hand() -> int:

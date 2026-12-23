@@ -156,7 +156,8 @@ var _since_cut := INF
 var _hang := Vector3.ZERO
 var _swing_from := Vector3.ZERO
 var _meet := Vector3.INF
-var _meet_way := Vector3.ZERO
+# Never without a direction: his stand is built from it, whoever cut the rope.
+var _meet_way := Vector3.BACK
 var _meet_side := 1.0
 var _swing := -1.0
 # How far to the side of the meeting place he stands, how far his hand is held out, and how he was turned before.
@@ -649,8 +650,9 @@ func _pay(w) -> void:
 # Both blows are aimed at where a ball that does nothing will be when they fall.
 static func whip_mark(parent: Node, terrain, string: int, at: Vector3, v: Vector3) -> Node3D:
 	var aim := (at - FEET[string] + v * PLUCK_WARN).slide(Vector3.UP)
-	# Past the ball wherever it is: from the first rope the far side of the bowl is 464 m away.
-	return Telegraph.lane(parent, terrain, Threat.Type.LANE, FEET[string], aim, maxf(LANE_M, aim.length() + LANE_PAST_M), 13.0, 3.5, PLUCK_WARN)
+	# Past the ball wherever it is: from the first rope the far side of the bowl is 464 m away. The rope comes down on the
+	# ground from above, so the cliff between the first foot and the bowl does not hold it off.
+	return Telegraph.lane(parent, terrain, Threat.Type.LANE, FEET[string], aim, maxf(LANE_M, aim.length() + LANE_PAST_M), 13.0, 3.5, PLUCK_WARN, true)
 
 
 static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Node3D:
