@@ -7,7 +7,8 @@ extends SceneTree
 # (a) A ball that comes at the end of a half at 12 m/s or more keeps at least four fifths of its speed: the half goes to
 #     pieces, or the ball rolls over it and loses nothing worth it;
 # (b) under a ball at 10 m/s it stays a body, seen and solid;
-# (c) a ball that comes down together with its own span keeps its speed as well.
+# (c) a ball that comes down together with its own span keeps its speed as well;
+# (d) the dust of what breaks goes up beside the ball's way, not on it.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -28,12 +29,15 @@ const FALL_S := 4.0
 # A blow shows inside this time. A slope or the roll alone takes nothing like a fifth in it.
 const BLOW_S := 0.1
 const ROLLS_OVER := 0.9
+const DUST_M := 6.0
 const AWAY := Vector3(230.0, 1.05, 480.0)
 
 var _game
 var _course
 # What stood beside the ball in the worst blow.
 var _blow := ""
+# How near its way the dust went up. INF: there was none.
+var _dust := INF
 var _t := preload("res://tests/support/t.gd").new("trough_ram_test")
 
 
@@ -133,6 +137,7 @@ func _hit(i: int, half: int, speed: float) -> void:
 		_t.check("(b) " + name + "it stays a body", _half(i, half).visible and _solid(i, half), "kept %.0f %% %s" % [kept * 100.0, _blow])
 	else:
 		_t.check("(a) " + name + "it goes to pieces, or the ball rolls over it", gone or kept >= ROLLS_OVER, "gone" if gone else "still there")
+		_t.check("(d) " + name + "the dust goes up beside its way", _dust > DUST_M and (_dust < INF or not gone), "%.1f m" % _dust)
 		_t.check("(a) " + name + "the ball keeps its speed", kept >= KEEPS, "%.0f %% %s" % [kept * 100.0, _blow])
 
 
@@ -155,9 +160,11 @@ func _least_kept(ticks: int) -> float:
 	var least := 1.0
 	var touched := 0
 	_blow = ""
+	_dust = INF
 	for tick in range(1, ticks + 1):
 		await physics_frame
 		speeds.append(_speed())
+		_see_dust()
 		var beside := _beside(_game.player.ball_position(), LETS_GO_M, true)
 		if beside.any(func(name: String) -> bool: return name.ends_with("/Legs")):
 			_blow = "%s; then at the legs of the next span" % _blow
@@ -172,6 +179,13 @@ func _least_kept(ticks: int) -> float:
 			least = kept
 			_blow = "from %.1f m/s, beside %s" % [speeds[before], _beside(_game.player.ball_position(), LETS_GO_M, false)]
 	return least
+
+
+func _see_dust() -> void:
+	var way: Vector3 = _game.player.state.velocity.slide(Vector3.UP).normalized()
+	for puff: GPUParticles3D in _course.get_node("Burst").find_children("*", "GPUParticles3D", true, false):
+		if puff.emitting:
+			_dust = minf(_dust, absf((puff.global_position - _game.player.ball_position()).dot(way.cross(Vector3.UP))))
 
 
 func _speed() -> float:

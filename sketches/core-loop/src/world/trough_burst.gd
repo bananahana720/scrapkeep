@@ -34,7 +34,7 @@ const STUMP_DEEP_M := 0.9
 const STUMP_LEANS := 0.2
 const PUFFS := 4
 const PUFF_OFF_M := 9.0
-const PUFF_UP_M := 4.0
+const PUFF_UP_M := 5.0
 const PUFF_APART_M := 6.0
 # How far outside the staves, over the rims and past the ends still counts as in the way, and how far under the floor.
 const BESIDE_M := 1.5
@@ -150,10 +150,12 @@ func burst(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3,
 		_stand(_loose[_next + STAVES + HOOPS + BEAMS + i], lerpf(reach.x, reach.y, 0.25 + 0.5 * i), i * 2.0 - 1.0, moved)
 	for i in BEAMS:
 		_break(_loose[_next + STAVES + HOOPS + i], i, reach, moved)
+	# The dust goes up on both sides of the ball's way, however the piece itself may lie: never on the ball or before it.
+	var heads: Vector3 = _rolls if _rolls != Vector3.ZERO else _trough.line.tangent(_trough.line.locate(moved.affine_inverse() * ball).x)
+	heads = Vector3(heads.x, 0.0, heads.z).normalized()
 	for i in _puffs.size():
 		var way := i % 2 * 2.0 - 1.0
-		var d := _trough.line.locate(moved.affine_inverse() * ball).x + (floorf(i * 0.5) - 0.5) * 2.0 * PUFF_APART_M
-		_timber.blow(_puffs[i], moved * (_trough.line.at(d) + _trough.line.side(d) * way * PUFF_OFF_M + Vector3.UP * PUFF_UP_M))
+		_timber.blow(_puffs[i], ball + heads * (floorf(i * 0.5) - 0.5) * 2.0 * PUFF_APART_M + heads.cross(Vector3.UP) * way * PUFF_OFF_M + Vector3.UP * PUFF_UP_M)
 	for i in STAVES + HOOPS:
 		var piece := _loose[_next + i]
 		var k := i + _bursts * 97
