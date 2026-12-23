@@ -1,7 +1,8 @@
 extends SceneTree
 
-# A blow that costs a machine nothing is shown none of what says a blow counted: no ring, no mark of its own and no
-# comic frame, whether they go up as the blow is judged or after it. The same machine shows them when it does count.
+# A blow that costs a machine nothing is shown none of what says a blow counted: no ring, no mark of its own, no comic
+# frame and no vanes leaping to it, whether they go up as the blow is judged or after it. The same machine shows them
+# when it does count.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -35,6 +36,7 @@ func _run() -> void:
 	var raised := {
 		"a ram": func(): _game.ctx.spawner.strike(boss, "ram", 40.0),
 		"a slam": func(): _game.ctx.spawner.strike(boss, "slam", 40.0),
+		"a gun hit": func(): _game.ctx.spawner.strike(boss, "cannon", 40.0),
 		"a blow on the beat": func(): _game.presentation.player_fx.on_beat_hit(boss, "ram"),
 		"a harpoon smash": func(): _game.events.harpoon_smashed.emit(boss, boss.global_position, 40.0),
 		"a leap arriving": func(): _game.presentation.vfx.landing_ring(boss),
@@ -43,10 +45,13 @@ func _run() -> void:
 		boss.hp = boss.max_hp
 		var shown := await _shows(raised[how])
 		_t.check("%s that counts is marked" % how, shown.rings > 0 or shown.frames > 0, str(shown))
+		if how == "a gun hit":
+			_t.check("a gun hit that counts starts the vanes", shown.vanes, str(shown))
 	boss.enter_phase(2)
 	for how in raised:
 		var shown := await _shows(raised[how])
-		_t.eq("%s while it turns: no ring, mark or comic frame" % how, shown, {"rings": 0, "marks": 0, "frames": 0})
+		_t.eq("%s while it turns: no ring, mark, comic frame or vanes" % how, shown,
+			{"rings": 0, "marks": 0, "frames": 0, "vanes": false})
 	quit(_t.verdict())
 
 
@@ -58,11 +63,15 @@ func _shows(blow: Callable) -> Dictionary:
 		await physics_frame
 		await process_frame
 	vfx.hit_ring.clear()
+	var vanes: Node = _game.presentation.panel_fx.find_child("InductionVanes", true, false)
+	for leap in vanes.get_children().filter(func(child): return child.has_method("busy")):
+		leap.clear()
 	# A heavy ball, which is when a blow gets the comic frame.
 	player_fx.might = 1.0
 	var marks: int = vfx.spawned.get("enemy_struck", 0)
 	var frames: int = player_fx.spawned.get("impact_frame", 0)
 	blow.call()
 	await process_frame
-	return {"rings": vfx.hit_ring.count(), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks,
+	var leaping := vanes.get_children().any(func(child): return child.has_method("busy") and child.busy())
+	return {"vanes": leaping, "rings": vfx.hit_ring.count(), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks,
 		"frames": int(player_fx.spawned.get("impact_frame", 0)) - frames}
