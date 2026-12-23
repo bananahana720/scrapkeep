@@ -1311,6 +1311,7 @@ func _close_note() -> void:
 
 
 func _on_boss_entered() -> void:
+	_sieve_phase = 0
 	_close_note()
 	_boss_clock = 0.0
 	_window_hits = []
@@ -3728,7 +3729,140 @@ func trace_snapshot() -> Dictionary:
 	}
 
 
+var _sorter_mark = null
+var _sorter_seen := false
+var _sorter_coming := false
+var _sorter_dice: RandomNumberGenerator
+var _sieve_phase := 0
+var _sieve_leaf := 0
+var _sieve_approach := false
+
+
+func _fight_sorter(boss, delta: float) -> void:
+	var f = boss.floors
+	var player = game.player
+	var flat: Vector3 = player.shown_position() - boss.arena_center()
+	flat.y = 0.0
+	if _sieve_phase != boss.phase:
+		_sieve_phase = boss.phase
+		var turn := int(seed_value / pow(3, boss.phase - 1)) % 3
+		_sieve_leaf = posmod(f.sector(flat) + turn - 1, f.LEAVES)
+		_sieve_approach = false
+	var target: Vector3
+	var slam := false
+	if boss.phase == 4:
+		var angle: float = f.ramp_angle(flat)
+		if f.riding or (angle < 0.45 and absf(flat.length() - f.ENTRY) < 4.0):
+			_sieve_approach = true
+		if not f.riding and angle > 0.9 and angle < TAU - 0.45:
+			_sieve_approach = false
+		if _sieve_approach:
+			# A retry starts just before zero, across the angle wrap.
+			# Aim through the entrance until the ball actually climbs.
+			if not f.riding and angle > PI:
+				angle -= TAU
+			target = f.ramp_at(minf(angle + 0.49, f.RAMP_ARC))
+			if angle >= f.RAMP_ARC - 0.25:
+				target = f.ramp_at(f.RAMP_ARC + 0.16) * 0.68
+		else:
+			target = f.ramp_at(-0.22)
+			if flat.distance_to(target) < 4.0:
+				_sieve_approach = true
+		_goal = "ride wreckage" if _sieve_approach else "line up ramp"
+	else:
+		if boss.phase == 1 and f.leaves.has(f.CRACK):
+			_sieve_leaf = f.leaves.find(f.CRACK)
+		elif boss.phase == 2:
+			if f.repairs.size() >= f.TEARS:
+				_sieve_leaf = f.repairs.back()
+			elif f.leaves[_sieve_leaf] == f.TORN:
+				_sieve_leaf = posmod(_sieve_leaf + 2, f.LEAVES)
+				if f.leaves[_sieve_leaf] == f.TORN:
+					_sieve_leaf = f.leaves.find(f.WHOLE)
+					if _sieve_leaf < 0:
+						_sieve_leaf = f.leaves.find(f.PATCH)
+		elif boss.phase == 3:
+			if f.swept >= f.THROWN:
+				_sieve_leaf = f.leaves.find(f.TORN)
+			elif f.leaves[_sieve_leaf] != f.WHOLE and f.leaves.has(f.WHOLE):
+				_sieve_leaf = f.leaves.find(f.WHOLE)
+		target = f.target(_sieve_leaf)
+		slam = f.ready(_sieve_leaf) or (boss.phase == 2 and f.leaves[_sieve_leaf] == f.CRACK)
+		if boss.phase == 1 and not slam and f.leaves[_sieve_leaf] == f.CRACK:
+			target += f.spoke(_sieve_leaf).cross(Vector3.UP) * (8.0 if fmod(f.age, 4.0) < 2.0 else -8.0)
+		elif not slam and flat.distance_to(target) < 6.0:
+			if f.leaves[_sieve_leaf] in [f.WHOLE, f.PATCH] and player.planar_velocity().length() < 14.0:
+				slam = true
+			else:
+				target = -target
+		_goal = "slam leaf" if slam else "ram rivet"
+	var away := _sorter_dodge(boss, flat)
+	if away != Vector3.INF:
+		target = flat + away
+		slam = false
+		_goal = "leave mark"
+	_drive(boss.arena_center() + target, null, delta)
+	# A new target can be directly below a hole. Finish the descent
+	# before pressing slam again on the next deck.
+	if slam and flat.distance_to(target) < 8.0 and f.opening < 0 and f.age >= 1.0:
+		if player.state.grounded:
+			source.press["jump_pressed"] = true
+		elif player.state.velocity.y < 3.0:
+			source.hold["brake_held"] = true
+
+
+# What a person does about a mark: sees it or not, once for each, then needs a moment, then
+# turns out of it by the nearer side. The broom is jumped when it is nearly there.
+const SORTER_SEES := {"skipper": 0.6, "completionist": 0.8}
+const SORTER_REACTS := 0.45
+
+
+func _sorter_dodge(boss, flat: Vector3) -> Vector3:
+	var f = boss.floors
+	var player = game.player
+	var going: Vector3 = player.planar_velocity()
+	if boss.phase == 3 and f.age >= f.BROOM_START and f.reversing <= 0.0:
+		var ahead: float = angle_difference(f.broom, atan2(flat.x, flat.z)) * f.direction
+		var turning: float = f.broom_rate() * f.direction - going.dot(Vector3(flat.z, 0, -flat.x).normalized()) * f.direction / maxf(flat.length(), 1.0)
+		var coming: bool = ahead > 0.0 and ahead < 1.2 and turning > 0.1
+		if coming and not _sorter_coming:
+			_sorter_seen = _sorter_rng().randf() < float(SORTER_SEES.get(policy, 0.6))
+		_sorter_coming = coming
+		if coming and _sorter_seen and ahead / turning < 0.32 and player.state.grounded:
+			source.press["jump_pressed"] = true
+		return Vector3.INF
+	var mark = boss.blow()
+	if mark == null or mark.is_live():
+		return Vector3.INF
+	if mark != _sorter_mark:
+		_sorter_mark = mark
+		_sorter_seen = _sorter_rng().randf() < float(SORTER_SEES.get(policy, 0.6))
+	if not _sorter_seen or mark.age < SORTER_REACTS:
+		return Vector3.INF
+	var there: Vector3 = player.shown_position() + going * mark.seconds_until_live()
+	if not mark.contains(Vector3(there.x, mark.ground_at(there) + 1.0, there.z)):
+		return Vector3.INF
+	var off: Vector3 = (there - mark.centre) * Vector3(1, 0, 1)
+	if mark.length > 0.0:
+		off -= mark.heading * off.dot(mark.heading)
+	elif going.length() > 1.0:
+		off -= going.normalized() * off.dot(going.normalized())
+	if off.length() < 0.3:
+		off = going.cross(Vector3.UP) if going.length() > 1.0 else Vector3.RIGHT
+	return off.normalized() * 14.0 + going * 0.15
+
+
+func _sorter_rng() -> RandomNumberGenerator:
+	if _sorter_dice == null:
+		_sorter_dice = RandomNumberGenerator.new()
+		_sorter_dice.seed = hash("sorter:%d" % seed_value)
+	return _sorter_dice
+
+
 func _fight_posture_boss(boss, delta: float) -> void:
+	if String(boss.name) == "WakingBoss" and boss.active():
+		_fight_sorter(boss, delta)
+		return
 	_read_weak_points(boss, delta)
 	var target = boss.get("warden")
 	if not boss.has_method("active") or not boss.active() or not is_instance_valid(target) or not target is Node3D:

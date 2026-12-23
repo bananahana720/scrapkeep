@@ -1220,7 +1220,10 @@ func _rescue_in_arena(ball: Vector3) -> void:
 		warn_once("arena_rescue", "flow: boss module has no floor_y()/rescue_point(); rescuing to the arena entry")
 		landing = entry
 	var v: Vector3 = ctx.player.state.velocity
-	ctx.player.reset_to(landing, Vector3(v.x, 0.0, v.z))
+	v.y = 0.0
+	if boss != null and boss.has_method("rescue_velocity"):
+		v = boss.rescue_velocity(landing, v)
+	ctx.player.reset_to(landing, v)
 
 
 const BURST_PER_STAGE := 20

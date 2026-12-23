@@ -697,7 +697,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if not head.is_empty():
 			away.append(head)
 		elif point_out and is_instance_valid(foe):
-			out.append(_head_beside(cam, view, taken, ball_at))
+			var beside := _head_beside(cam, view, taken, ball_at)
+			if not beside.is_empty():
+				out.append(beside)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
@@ -768,12 +770,23 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
+# Where a machine shows itself. A boss that moves about says so, and INF while it wants no mark.
+func _face_of(body: Node3D) -> Vector3:
+	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
+	if is_instance_valid(boss) and boss.has_method("whereabouts"):
+		return boss.whereabouts()
+	return body.global_position + Vector3.UP * HEAD_LIFT_M
+
+
 # The machine itself, once it has left the picture and until it is well back in it.
 func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	if not is_instance_valid(foe):
 		_foe_away = false
 		return {}
-	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
+	var at := _face_of(foe)
+	if not at.is_finite():
+		_foe_away = false
+		return {}
 	var seen := not cam.is_position_behind(at) and (inner if _foe_away else screen).has_point(cam.unproject_position(at))
 	_foe_away = not seen
 	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": FoeShapes.head_of(foe)}
@@ -781,7 +794,9 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 
 # The machine's head next to it in the picture, pointing at it: on the first side with room.
 func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> Dictionary:
-	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
+	var at := _face_of(foe)
+	if not at.is_finite():
+		return {}
 	var middle := cam.unproject_position(at)
 	var off := clampf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX.x, BESIDE_PX.y)
 	var clear: Array[Rect2] = taken.duplicate()
@@ -811,8 +826,8 @@ func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
 # Whether the machine can be seen now. A big one stands behind nothing for long.
 func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
 	var cam := _projection_camera()
-	var at := body.global_position + Vector3.UP * HEAD_LIFT_M
-	return not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
+	var at := _face_of(body)
+	return at.is_finite() and not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
 		and (not behind_rock or in_sight(cam, at))
 
 

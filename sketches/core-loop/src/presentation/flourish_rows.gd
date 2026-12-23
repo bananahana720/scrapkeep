@@ -172,24 +172,23 @@ const ROWS := {
 		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
 		"full": [
 			{"kind": "caption", "at": 0.0, "for": 1.6, "slot": "left_low",
-				"text": ["One floor gone. It rolls over in its sleep.", "Seam floor next. The fitters brought spare bolts.", "The shaft drops a rung. Still knocking."]},
+				"text": ["One floor gone. It rolls over in its sleep.", "Second floor. The sorting drum is still turning.", "The shaft drops a rung. Still knocking."]},
 		],
 		"short": [
 			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low",
-				"text": ["One floor gone. It rolls over in its sleep.", "Seam floor next. The fitters brought spare bolts.", "The shaft drops a rung. Still knocking."]},
+				"text": ["One floor gone. It rolls over in its sleep.", "Second floor. The sorting drum is still turning.", "The shaft drops a rung. Still knocking."]},
 		]},
 	"waking_phase_3": {"priority": 3, "on": "phase", "boss": "waking", "phases": [3],
 		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
 		"full": [
 			{"kind": "caption", "at": 0.0, "for": 1.6, "slot": "left_low",
-				"text": ["Bedrock. Nowhere left to drop.", "Bottom of the shaft. Wide awake now.", "Last floor down. The drill remembers its job."]},
+				"text": ["Third floor. It has found the broom.", "Wide awake now. And it wants a clean floor.", "Another rung down. Mind the broom."]},
 		],
 		"short": [
 			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low",
-				"text": ["Bedrock. Nowhere left to drop.", "Bottom of the shaft. Wide awake now.", "Last floor down. The drill remembers its job."]},
+				"text": ["Third floor. It has found the broom.", "Wide awake now. And it wants a clean floor.", "Another rung down. Mind the broom."]},
 		]},
 	"waking_rout": {"priority": 3, "on": "rout", "boss": "waking", "settle": 0.64, "quiet": 0.48,
-		"world": COLLAPSE, "fall": {"twist": 2.8, "tilt": 0.48, "travel": 1.5, "lift": 2.1, "sink": 1.35},
 		"full": [{"kind": "stamp", "at": LAND, "for": 0.92, "text": "STILLED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
 		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "STILLED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 	"highdraft_cold_open": {"priority": 1, "on": "cold_open", "world_id": 3,

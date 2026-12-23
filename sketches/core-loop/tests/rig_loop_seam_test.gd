@@ -12,9 +12,8 @@ extends SceneTree
 # Looped clips come from special_rig.gd CLIPS, linker.gd:48, mind_hand.gd:265, the
 # hero_assets.gd idle replay and BossModel.loop_clip (boss_model.gd:72, LOOP_LINEAR): Brindle's
 # idle_roll (requisition.gd:253) and the scooter's chase (requisition.gd:321), and the Mind
-# kit's attention (mind_dress.gd:93). The Waking's `sleeping` is not here: waking_dress.gd
-# never plays it (it opens on `wake`, :97) and never sets a loop mode on it, so it is a
-# held 3 s base pose, not a loop (waking.py:56 gives it zero key-pose seconds). Mirrors tools/blender/rig_pose_audit.py section 5.
+# kit's attention (mind_dress.gd:93). The Waking's `sleeping` is not here: the fight
+# never plays it, and it is a held 3 s base pose, not a loop (waking.py:56 gives it zero key-pose seconds). Mirrors tools/blender/rig_pose_audit.py section 5.
 # Real seam failures are findings. A failure that exists on the shipped clips today is listed in
 # KNOWN below with its cause; the test then requires it to still fail, so fixing the clip while
 # leaving its row fails the test as stale (the table ratchets down). Anything else that fails
