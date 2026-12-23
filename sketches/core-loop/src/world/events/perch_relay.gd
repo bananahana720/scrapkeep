@@ -19,8 +19,11 @@ const FRONT_M := 70.0
 const LANE_M := 22.0
 const LEAN := 0.21
 const LEAN_S := 2.0
-# The beaten hand comes down this far beyond the spire's middle, in front of the ball and beside the lane.
-const CRASH_M := 30.0
+# The beaten hand comes down this far beyond the spire's middle, beside the lane. A ball at full speed covers half of it
+# before he is down, and he still has to be in its picture after that.
+const CRASH_M := 66.0
+# The road to the gates rises no nearer to the spire's middle than this.
+const ROAD_FROM_M := 30.0
 const STAND_M := 9.0
 # Every hit pulls the hand down to where the ball looks: this far ahead of where the ball is by then, and so far beside
 # its line that no finger reaches the ball, however the hand is turned.
@@ -550,7 +553,7 @@ func won() -> void:
 		return
 	# The running face is local -Z. Bury its leading edge by 35 cm so a sphere coming off level ground cannot hit a step.
 	var along: float = (_hand.target.shown_position() - _center).dot(_ahead) + 23.0
-	_toe = _center + _ahead * maxf(along, CRASH_M)
+	_toe = _center + _ahead * maxf(along, ROAD_FROM_M)
 	_toe.y = _terrain.height(_toe.x, _toe.z) - 0.35
 	for slab in _slabs:
 		slab.show()

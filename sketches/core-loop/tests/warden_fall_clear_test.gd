@@ -23,6 +23,9 @@ const RIM_M := 125.0
 const NEAR_BESIDE_M := 9.0
 # Half the width of the picture is wider than this.
 const PICTURE_DEG := 40.0
+# Five of eight pictures over three seconds.
+const LAST_SEEN_S := 4.0 * 3.0 / 7.0
+const CAMERA_BACK_M := 12.0
 
 var _t := T.new("warden_fall_clear_test")
 var _game
@@ -78,6 +81,11 @@ func _landings() -> void:
 					var at := Relay.landing(ball, way, speed, post, Vector3.ZERO, Relay.PULL_BESIDE_M)
 					worst = minf(worst, absf((at - ball).dot(way.cross(Vector3.UP))))
 					spire = minf(spire, at.length())
+	var late := 0.0
+	for speed: float in [14.0, 24.0, 32.0]:
+		var camera := -(Relay.LANE_M - 2.0) + speed * LAST_SEEN_S - CAMERA_BACK_M
+		late = maxf(late, rad_to_deg(Vector2(Relay.CRASH_M - camera, Relay.GAP + Relay.PULL_BESIDE_M).angle()))
+	_t.check("the last fall stays in a rolling ball's picture", late < PICTURE_DEG, "%.0f degrees off" % late)
 	_t.check("he always lands as far aside as asked", worst >= Relay.PULL_BESIDE_M - 0.01, "%.2f m" % worst)
 	_t.check("and off the spire", spire >= Relay.PULL_SPIRE_M - 0.02, "%.2f m" % spire)
 
