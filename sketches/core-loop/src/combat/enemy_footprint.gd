@@ -9,8 +9,11 @@ const PARTS := {
 		[Vector3(-2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 		[Vector3(2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 	],
-	# Catch the suspended disc on +Z, leaving the wheels to carry the cart up slopes.
-	"mag_trapper": [[Vector3(0, 1.29, 1.94), Vector3(2.64, 0.58, 2.64)]],
+	# Catch the suspended disc on +Z and the rear cart body on -Z.
+	"mag_trapper": [
+		[Vector3(0, 1.29, 1.94), Vector3(2.64, 0.58, 2.64)],
+		[Vector3(0, 1.02, -0.64), Vector3(2.08, 1.57, 2.14)],
+	],
 	# Hull only; thin overhanging davit and harpoon stay free.
 	"hooker": [[Vector3(0.05, 1.00, -0.27), Vector3(2.24, 2.00, 2.81)]],
 	# Hull only; the tilted flap box is mounted and toggled by ramp_flipper via MachineBody.lend.
