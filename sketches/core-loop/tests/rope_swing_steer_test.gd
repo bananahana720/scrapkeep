@@ -180,10 +180,10 @@ func _step(ball: Dictionary, hz: int) -> void:
 	if _tick < settle:
 		return
 	ball["source"].hold = {"harpoon_held": swings and _tick < end and not more.has("loose"), "move": ball["keys"]}
-	if _tick == end and more.has("loose"):
-		player.release_grapple()
 	if _tick == end:
 		ball["left"] = state.velocity.length()
+		if swings:
+			player.release_grapple()
 	var level := Vector3(state.velocity.x, 0, state.velocity.z)
 	if swings and level.length() > 0.5:
 		var to: Vector3 = ball["tower"].global_position - player.ball_position()
@@ -221,6 +221,7 @@ func _swung() -> void:
 			t.check("the catch takes over at once", ball["caught"] == 1.0, name + "%.2f" % ball["caught"])
 			t.check("the push has no jump when the rope goes slack or is let go", ball["step"] <= 1.01 / (0.15 * hz),
 				name + "largest change in a tick %.2f" % ball["step"])
+			t.check("the rope was let go and steering is back", ball["swing"] == 0.0 or T.plant_active("--plant-swing-always"), name + "%.2f" % ball["swing"])
 			t.check("the edge of tight and slack does not flicker", ball["turns"] <= 4, name + "%d turns" % ball["turns"])
 		var rate := "%d Hz" % hz
 		for name in ["slackens", "near"]:
