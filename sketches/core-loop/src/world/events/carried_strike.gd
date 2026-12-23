@@ -7,6 +7,8 @@ signal launched(id: String, source: String)
 const FUSE_S := 9.0
 const JUMP_S := 1.5
 const HUM_S := 1.0
+# A warning whose beat moved away goes on until the next beat, but no longer than this.
+const WAIT_S := 1.0
 const LIVE_S := 3.0
 const RESCUE_S := 20.0
 const TAKE_M := 8.0
@@ -21,6 +23,7 @@ var _needles: Array[Vector3] = []
 var _needle := Vector3.INF
 var _rate := 1.0
 var _age := 0.0
+var _waited := 0.0
 var _left := 0.0
 # How often the fuse ran out on the ball. A spent or delivered bolt does not count.
 var burnt_out := 0
@@ -39,6 +42,7 @@ func reset() -> void:
 	_dry = 0.0
 	_rescue = ""
 	_age = 0.0
+	_waited = 0.0
 	_needle = Vector3.INF
 	_latched.clear()
 	_retry = false
@@ -65,6 +69,11 @@ func needle() -> Vector3:
 
 func live() -> bool:
 	return _needle.is_finite() and _age + CLOCK_EPS >= HUM_S
+
+
+# True while the full warning is over and the needle still waits for its beat.
+func waiting() -> bool:
+	return _needle.is_finite() and _waited > 0.0
 
 
 func seconds_left() -> float:
@@ -102,6 +111,7 @@ func spend() -> bool:
 func mark_perch(point: Vector3) -> void:
 	_needle = point if _left == 0.0 else Vector3.INF
 	_age = HUM_S
+	_waited = 0.0
 
 
 func tick_fuse(delta: float) -> bool:
@@ -123,13 +133,22 @@ func step(delta: float, ball: Vector3, velocity: Vector3, resting := false) -> b
 		return tick_fuse(delta)
 	_dry += delta
 	if not _needle.is_finite():
-		if resting or (on_tick.is_valid() and not on_tick.call(HUM_S, delta)):
+		if resting:
 			return false
-		_needle = StormSeek.ahead(_needles, ball, velocity, _retry)
+		# Asked only with a needle in reach: the question keeps the park's late beat away.
+		var next := StormSeek.ahead(_needles, ball, velocity, _retry)
+		if not next.is_finite() or (on_tick.is_valid() and not on_tick.call(HUM_S, delta)):
+			return false
+		_needle = next
 		_age = 0.0
-		if not _needle.is_finite():
-			return false
+		_waited = 0.0
 		_retry = false
+	if _beat_moved_away(delta):
+		_waited += delta
+		if _waited > WAIT_S:
+			_needle = Vector3.INF
+		return false
+	_waited = 0.0
 	# Free kites hurry the strike itself, never its warning. A tick that crosses into it hurries only its last part.
 	var warned := minf(delta, maxf(0.0, HUM_S - _age))
 	_age += warned + (delta - warned) * _rate
@@ -140,6 +159,12 @@ func step(delta: float, ball: Vector3, velocity: Vector3, resting := false) -> b
 		if ball.distance_squared_to(closest) <= TAKE_M * TAKE_M:
 			take()
 	return false
+
+
+# True on a step that would end the warning although no beat falls on it.
+func _beat_moved_away(delta: float) -> bool:
+	var left := HUM_S - _age
+	return left > CLOCK_EPS and left <= delta + CLOCK_EPS and on_tick.is_valid() and not on_tick.call(left - CLOCK_EPS, delta)
 
 
 func rescue_due() -> bool:

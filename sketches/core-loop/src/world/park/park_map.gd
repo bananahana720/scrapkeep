@@ -17,6 +17,9 @@ const FIXTURE := "res://src/world/park/park_test.json"
 const LINES_PATH := "res://assets/park/%s/lines.json"
 const TRAIL_GAP_MARGIN_M := 1.0
 const PLAIN_SLOPES := ["bank", "drop", "ground", "sky_island"]
+# How high over the ground a ball in the ring may be and still start the Warden's fight. `start_high_m` in the
+# landmark row sets another height for one park.
+const START_HIGH_M := 15.0
 
 var path := ""
 var ok := false
@@ -26,6 +29,7 @@ var landmark := Vector3.INF
 var contraptions: Array = []
 var bay_dock := {}
 var reach_m := 0.0
+var start_high_m := START_HIGH_M
 var goal_stops: Array = []
 var time_of_day := ""
 var rescue_sites: Array = []
@@ -167,6 +171,7 @@ func _fill() -> void:
 	var mark: Dictionary = park["landmark"]
 	beacon = _v2(mark["beacon"])
 	reach_m = float(mark["reach_m"])
+	start_high_m = float(mark.get("start_high_m", START_HIGH_M))
 	goal_stops = mark.get("goal_stops", [])
 	landmark = _v3(mark["sight_top"])
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}

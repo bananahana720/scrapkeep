@@ -581,6 +581,7 @@ static func _attach_thermal(parent: Node3D, state: Node, contraptions: Node, the
 	_loop(air, ["rise", "rise_loop"])
 	var vent_player := vent.find_children("*", "AnimationPlayer", true, false)
 	var row := {"base": base, "radius": float(spec["radius"]), "height": float(spec["height"]),
+		"air": thermal["air"], "air_view": air,
 		"player": vent_player[0] if not vent_player.is_empty() else null, "state": ""}
 	state.thermals.append(row)
 	return row
@@ -2739,6 +2740,19 @@ class Updater extends Node3D:
 	func _exit_tree() -> void:
 		_detach_contraptions()
 
+	# Tiring air rises slower and thins out.
+	func _show_air(row: Dictionary) -> void:
+		var shown: float = row["air"].shown
+		if shown == 1.0 and row.get("shown", 1.0) == 1.0:
+			return
+		row["shown"] = shown
+		for part: Node in row["air_view"].find_children("*", "", true, false):
+			if part is AnimationPlayer:
+				part.speed_scale = shown
+			elif part is GeometryInstance3D:
+				part.set_instance_shader_parameter("shown", shown)
+				part.set_instance_shader_parameter("lag_s", row["air"].lag_s)
+
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
 			return
@@ -2761,6 +2775,7 @@ class Updater extends Node3D:
 			if want != row["state"] and row["player"] != null:
 				(row["player"] as AnimationPlayer).play(want, 0.15)
 			row["state"] = want
+			_show_air(row)
 		if sky != null and ball != Vector3.INF:
 			sky.position = Vector3(ball.x, sky.position.y, ball.z)
 		if net != null:

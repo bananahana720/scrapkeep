@@ -9,6 +9,9 @@ uniform vec4 crown : source_color = vec4(0.80, 0.64, 0.48, 1.0);
 uniform float radius = 20.0;
 uniform float height = 60.0;
 uniform float rate = 1.0;
+// Tiring air (src/world/rising_air.gd): thinner, and this many seconds behind.
+uniform float shown = 1.0;
+uniform float lag_s = 0.0;
 
 varying float climb;
 varying float opacity;
@@ -16,7 +19,7 @@ varying float above;
 varying vec2 offset;
 
 void vertex() {
-	float t = TIME * rate;
+	float t = (TIME - lag_s) * rate;
 	float skirt = COLOR.r;
 	float h = mix(fract(VERTEX.y + t * 0.05), 0.0, skirt);
 	float spread = UV2.y;
@@ -49,5 +52,5 @@ void fragment() {
 	ALBEDO = mix(foot.rgb, crown.rgb, smoothstep(0.0, 0.38, climb) * (0.8 + 0.4 * (curl - 0.5)));
 	ROUGHNESS = 1.0;
 	// The dust lies against the ground without a cut line.
-	ALPHA = body * opacity * smoothstep(-0.1, 1.6, above);
+	ALPHA = body * opacity * shown * smoothstep(-0.1, 1.6, above);
 }

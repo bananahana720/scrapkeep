@@ -46,6 +46,8 @@ var rewind_left := 0.0
 var gliding := false
 # Set by the place: over open sky every ball has a sail.
 var open_sky := false
+# Rising air has hold of the ball this tick. An open sail then stays open on the way up.
+var in_updraft := false
 
 var slamming := false
 var slam_fall := 0.0
@@ -143,6 +145,11 @@ func on(key: String) -> bool:
 
 func can_glide() -> bool:
 	return on(Augments.GLIDE) or open_sky
+
+
+# Rising air says this on every tick it carries the ball.
+func lifted_by_air() -> void:
+	in_updraft = true
 
 
 # A pilot who brings their own glide to an open sky can also hold the sail on the way up.
@@ -248,6 +255,7 @@ func _stop(key: String) -> void:
 			harpoon_buffer_reason = ""
 		Augments.GLIDE:
 			gliding = false
+			in_updraft = false
 		Augments.SLAM:
 			slamming = false
 			slam_fall = 0.0
