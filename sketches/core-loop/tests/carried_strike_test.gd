@@ -1,5 +1,7 @@
 extends SceneTree
 
+# PLANT --plant-heavier-bolt -> [same rolling path at 60]
+
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const Field := preload("res://src/world/events/strike_field.gd")
 const Machines := preload("res://src/world/contraptions.gd")
@@ -83,12 +85,16 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _hardware(hz: int) -> void:
-	var original := Engine.physics_ticks_per_second
+# The frame that sets a new clock still runs its remaining ticks at the old step.
+func _set_clock(hz: int) -> void:
 	Engine.physics_ticks_per_second = hz
-	# The frame that sets a new clock still runs its remaining ticks at the old step.
 	while not is_equal_approx(root.get_physics_process_delta_time(), 1.0 / hz):
 		await physics_frame
+
+
+func _hardware(hz: int) -> void:
+	var original := Engine.physics_ticks_per_second
+	await _set_clock(hz)
 	var fixture := Fixture.new()
 	var kit := preload("res://src/combat/rivet_kit.gd").new()
 	kit.setup(fixture)
@@ -372,7 +378,7 @@ func _path() -> void:
 	root.add_child(body)
 	var original := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
-		Engine.physics_ticks_per_second = hz
+		await _set_clock(hz)
 		var valid_fuse := true
 		var path := PackedVector3Array()
 		var worst := 0.0
@@ -383,6 +389,9 @@ func _path() -> void:
 			root.add_child(player)
 			player.setup(fixture.tuning, fixture.events, Vector3.UP * 1.2)
 			player.source = Intent.Scripted.new()
+			# The same push moves a heavier ball less.
+			if charged and T.plant_active("--plant-heavier-bolt"):
+				fixture.tuning.set_mod("drive_accel", 1.0 / 1.01)
 			for i in 10:
 				await physics_frame
 			fixture.player = player
