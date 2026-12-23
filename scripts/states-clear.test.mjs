@@ -40,7 +40,8 @@ function scratch(run) {
 }
 
 function game(dir, bytes = 10) {
-  const file = path.join(dir, "data/godot/app_userdata/core-loop/save.bin");
+  const support = process.platform === "darwin" ? "Library/Application Support" : "";
+  const file = path.join(dir, "data", support, "godot/app_userdata/core-loop/save.bin");
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, Buffer.alloc(bytes, 1));
   return dir;
@@ -282,10 +283,12 @@ describe("states:clear", () => {
   it("leaves a folder that a running process uses", async () => {
     await scratch(async (dir) => {
       const at = checkout(dir);
+      symlinkSync(path.join(dir, "artifacts/local"), path.join(dir, "link"));
+      const linked = (name) => path.join(dir, "link", name);
       const holders = [
-        { env: { XDG_DATA_HOME: at("old/state/data") } },
+        { env: { XDG_DATA_HOME: linked("old/state/data") } },
         { cwd: at("serve/home") },
-        { args: [`--out=${at("power")}`] },
+        { args: [`--out=${linked("power")}`] },
       ].map(({ env, cwd, args = [] }) =>
         spawn(
           process.execPath,

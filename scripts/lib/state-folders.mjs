@@ -50,7 +50,8 @@ export function* findStates(dir, parent = "") {
     yield { at: dir, parts: [dir] };
     return;
   }
-  if (existsSync(path.join(dir, "target.json")) && existsSync(path.join(dir, "data/godot"))) {
+  const view = ["data/godot", "data/Library"].some((part) => existsSync(path.join(dir, part)));
+  if (view && existsSync(path.join(dir, "target.json"))) {
     const parts = VIEW_FOLDERS.map((part) => path.join(dir, part)).filter((at) => existsSync(at));
     yield { at: dir, parts };
     return;
@@ -136,7 +137,16 @@ function macUsers() {
 }
 
 export function inUse(local, platform = process.platform) {
-  const users = platform === "linux" ? procUsers() : macUsers();
+  const seen = new Map();
+  // quirk: a process may name a folder through a link, as every macOS path under /var does.
+  const real = (ref) => {
+    if (!seen.has(ref)) seen.set(ref, read(() => realpathSync(ref)) ?? ref);
+    return seen.get(ref);
+  };
+  const users = (platform === "linux" ? procUsers() : macUsers()).map((user) => ({
+    ...user,
+    named: user.named.map(real),
+  }));
   const holds = (dir, { inside, named, line }) =>
     Boolean(line?.includes(`${dir}/`)) ||
     [...inside, ...named].some((ref) => within(ref, dir)) ||
