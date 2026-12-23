@@ -10,6 +10,8 @@ const Gorge := preload("res://src/world/map_gorge.gd")
 const WATER_CELL_M := 4.0
 const WATER_EVEN := 3
 const WATER_FILLS_FROM := 0.1
+# Ground this little under the water counts as dry, so rounding draws no sheet that only touches it.
+const WATER_THIN_M := 0.001
 
 
 class Surface:
@@ -368,7 +370,7 @@ static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float
 			for i in 3:
 				var p := ground.vertices[k + i]
 				var y := _level_at(levels, along.call(p))
-				wet = wet or p.y < y + deep_m
+				wet = wet or p.y < y + deep_m - WATER_THIN_M
 				face.append(Vector3(p.x, y, p.z))
 			if not wet:
 				continue
