@@ -1469,9 +1469,9 @@ def fallen_boulder_world(rng, x, z, ytop_of, size, side, clear_x=6.05):
     min_y = min(p[1] for p in pts)
     max_y = max(p[1] for p in pts)
     h = max_y - min_y
-    sink_frac = rng.uniform(0.33, 0.50)
-    # Seat relative to the lowest arch height under the stone's span so no corner floats.
-    y_support = min(ytop_of(cx + min(xs_rel)), ytop_of(cx), ytop_of(cx + max(xs_rel)))
+    sink_frac = rng.uniform(0.33, 0.45)
+    # Seat relative to the arch height under the boulder's centre so 1/3-1/2 sits embedded while remaining readable.
+    y_support = ytop_of(cx)
     cy = y_support - sink_frac * h - min_y
     world_pts = [(cx + p[0], cy + p[1], z + p[2]) for p in pts]
     return world_pts, _ICO_FACES
@@ -1601,14 +1601,14 @@ def build_eye(d, rows, extra, lens, col):
     # each group mixes 1 large boulder with 2-3 small ones, tilted 10-25 deg, sunk 1/3-1/2, 12 verts (>8).
     # Strictly >= 12 m clear across the middle (|x| >= 6.0); solid shape copies drawn vertices identically.
     flank_groups = {
-        -1.0: [(13.5, -5.5), (27.5, 4.5), (41.5, -2.5)],
-        1.0: [(14.5, 5.0), (31.5, -4.0), (43.5, 2.5)],
+        -1.0: [(11.5, -4.0), (24.5, 4.5), (38.5, -2.5)],
+        1.0: [(12.5, 4.5), (27.5, -4.0), (41.0, 2.5)],
     }
     for side in (-1.0, 1.0):
         for gdist, gz in flank_groups[side]:
             gx = side * (gdist + rng.uniform(-1.0, 1.0))
             gz = max(-fin_half + 3.0, min(fin_half - 3.0, gz + rng.uniform(-1.2, 1.2)))
-            large_sz = (rng.uniform(4.8, 6.4), rng.uniform(2.5, 3.6), rng.uniform(4.2, 5.6))
+            large_sz = (rng.uniform(5.2, 6.8), rng.uniform(3.2, 4.4), rng.uniform(4.4, 6.0))
             w_pts, faces = fallen_boulder_world(rng, gx, zc + gz, ytop_of, large_sz, side, clear_x=6.05)
             l_pts = [node_local(d, p) for p in w_pts]
             b_col = tint(C(rng.choice(tones)), rng.uniform(0.84, 1.04))
@@ -1618,33 +1618,15 @@ def build_eye(d, rows, extra, lens, col):
             a0 = rng.uniform(0.0, TAU)
             for j in range(n_small):
                 ang = a0 + j * (TAU / n_small) + rng.uniform(-0.45, 0.45)
-                rad = rng.uniform(3.4, 5.3)
+                rad = rng.uniform(3.4, 5.2)
                 sx_pos = gx + math.cos(ang) * rad
                 sz_pos = max(-fin_half + 1.8, min(fin_half - 1.8, gz + math.sin(ang) * rad))
-                small_sz = (rng.uniform(1.4, 2.4), rng.uniform(0.9, 1.55), rng.uniform(1.3, 2.3))
+                small_sz = (rng.uniform(1.6, 2.6), rng.uniform(1.1, 1.8), rng.uniform(1.5, 2.5))
                 sw_pts, s_faces = fallen_boulder_world(rng, sx_pos, zc + sz_pos, ytop_of, small_sz, side, clear_x=6.05)
                 sl_pts = [node_local(d, p) for p in sw_pts]
                 s_col = tint(C(rng.choice(tones)), rng.uniform(0.82, 1.06))
                 convex_solid(extra, "enamel", sl_pts, s_faces, s_col)
                 convex_solid(col, "col", sl_pts, s_faces, s_col)
-        # 2 low sand drifts along each flank rim, strictly outside the 12 m clear middle.
-        for k in range(2):
-            sx = rng.uniform(10.0, 14.0)
-            x = side * (14.5 + k * 14.0)
-            sz = rng.uniform(7.0, 10.0)
-            sy = rng.uniform(0.8, 1.25)
-            ytop = float(np.interp(x, top_xs, top_ys))
-            z_pos = zc + (-3.0 if k == 0 else 4.0)
-            # Sloped flat-topped drift sinking 0.4 m into top_poly.
-            b_ring = [(x - sx * 0.5, ytop - 0.4, z_pos - sz * 0.5), (x + sx * 0.5, ytop - 0.4, z_pos - sz * 0.5),
-                      (x + sx * 0.5, ytop - 0.4, z_pos + sz * 0.5), (x - sx * 0.5, ytop - 0.4, z_pos + sz * 0.5)]
-            t_ring = [(x - sx * 0.32, ytop + sy, z_pos - sz * 0.32), (x + sx * 0.32, ytop + sy, z_pos - sz * 0.32),
-                      (x + sx * 0.32, ytop + sy, z_pos + sz * 0.32), (x - sx * 0.32, ytop + sy, z_pos + sz * 0.32)]
-            local_pts = [node_local(d, p) for p in b_ring + t_ring]
-            d_faces = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-            sand_col = tint(C("sand"), rng.uniform(0.95, 1.04))
-            convex_solid(extra, "enamel", local_pts, d_faces, sand_col)
-            convex_solid(col, "col", local_pts, d_faces, sand_col)
     rim = [(x, y - 2.4) for x, y in ext]
     for k in range(1, len(rim) - 1):
         x, y = rim[k]
