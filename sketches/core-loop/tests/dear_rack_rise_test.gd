@@ -104,7 +104,8 @@ func _park(stage: int) -> void:
 						continue
 					cases += 1
 					if got["paid"] >= 0.0:
-						bought.append("%.0f m/s %d deg %dHz" % [got["paid"], roundi(360.0 * k / HEADINGS), RATES[r]])
+						bought.append("%.0f m/s %d deg %dHz, %.2f s after it hung %.0f m off" % [got["paid"], roundi(360.0 * k / HEADINGS), RATES[r],
+							got["after_s"], got["off"]])
 					if got["near"] < near:
 						near = got["near"]
 						near_speed = got["near_speed"]
@@ -133,8 +134,8 @@ func _real_break(name: String, home: Vector3) -> float:
 	return hang_s
 
 
-# The ball flies on from the Warden; the piece hangs `hang_s` later. The ball's speed when it paid, or -1, and its
-# nearest pass.
+# The ball flies on from the Warden; the piece hangs `hang_s` later. The ball's speed when it paid, or -1, how long
+# after the piece hung and how far off the ball was then, and its nearest pass.
 func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind: String, hang_s: float) -> Dictionary:
 	_build.racks.clear()
 	_build.gates.close()
@@ -158,6 +159,8 @@ func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind:
 	if not _t.check("%s: a dear piece hangs" % label, rack != null):
 		return {}
 	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
+	var off := _flat(rack.hooks[0].at(), _game.player.shown_position())
+	var after_s := -1.0
 	var paid := -1.0
 	var near := INF
 	var near_speed := 0.0
@@ -167,13 +170,14 @@ func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind:
 		await physics_frame
 		if rack.purchases > 0:
 			paid = maxf(was, _game.player.planar_velocity().length())
+			after_s = float(i + 1) / hz
 			break
 		var gap := _flat(at, _game.player.shown_position())
 		if gap < near:
 			near = gap
 			near_speed = _game.player.planar_velocity().length()
 	_t.check("%s: nothing bought while flying on" % label, paid < 0.0, "paid at %.1f m/s" % paid)
-	return {"paid": paid, "near": 0.0 if paid >= 0.0 else near, "near_speed": paid if paid >= 0.0 else near_speed}
+	return {"paid": paid, "after_s": after_s, "off": off, "near": 0.0 if paid >= 0.0 else near, "near_speed": paid if paid >= 0.0 else near_speed}
 
 
 # Into the park before its Warden breaks, again whenever a break or a gate moved the flow on.
