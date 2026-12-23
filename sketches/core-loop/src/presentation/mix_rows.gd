@@ -66,6 +66,8 @@ const MAKE_ROOM := {
 	"warn_tether": {"db": -6.0, "hold_s": 0.38},
 	"warn_flap": {"db": -6.0, "hold_s": 0.38},
 	"warn_reel": {"db": -6.0, "hold_s": 0.38},
+	"warn_haul": {"db": -6.0, "hold_s": 0.38},
+	"warn_tip": {"db": -6.0, "hold_s": 0.38},
 }
 
 

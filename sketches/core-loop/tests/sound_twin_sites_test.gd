@@ -162,7 +162,8 @@ func _stirring_and_siren(game) -> void:
 # --- the rogue's cue ----------------------------------------------------------------------
 func _rogue_cue(game) -> void:
 	game.ctx.calm = true
-	var kind: String = Rogue.ROWS.keys()[0]
+	# A rogue with a script of its own has no cue: each of its blows has its own mark and its own sound.
+	var kind: String = Rogue.ROWS.keys().filter(func(id): return not Rogue.ROWS[id].has("script"))[0]
 	var rogue = game.ctx.spawner.spawn_enemy(kind, Vector3(0, 40, 0))
 	rogue.set_physics_process(false)
 	rogue.live = func(): return true

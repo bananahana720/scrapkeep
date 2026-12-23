@@ -34,6 +34,7 @@ var _kills := []
 var _seen := []
 var _inside := false
 var _hits_before := 0
+var _own := -1
 
 
 func _initialize() -> void:
@@ -69,22 +70,27 @@ func _physics_process(delta: float) -> bool:
 					_hold(_anchor + (_anchor - _boss.global_position).normalized() * 20.0)
 				_inside = shape != null and shape.contains(_anchor)
 				_hits_before = _hits.size()
+				_own = -1
 				# Where the ball is held, every shape but the dump's must cover it: a ring that only
 				# hurts at its rim, or a lane that misses the ball it aimed at, fails here.
 				_report("%s %s committed" % [_kind, _boss.attack], shape != null and _inside == (_boss.attack != "dump"),
 					"%s shape committed before its strike, ball inside %s" % [_boss.attack, _inside])
 				_next("await_weak")
 		"await_weak":
-			if state == "weak":
+			# An attack is judged when it is over: a rogue that opens only after some of its attacks
+			# goes on to the next one from here.
+			if _own < 0 and state not in ["wind", "strike"]:
 				# Only the rogue's own hits are judged: a stage hazard (a silt boil) that reaches the held
 				# ball in the same window says nothing about the rogue's shape.
 				var since: Array = _hits.slice(_hits_before)
-				var own: int = since.count(_kind)
-				# The haul runs its lane out and back, so a ball that stays in the lane is hit on each leg.
-				var want := (2 if _boss.attack == "haul" else 1) if _inside else 0
-				_report("%s %s honest" % [_kind, _boss.attack], own == want,
-					"ball inside %s, own hits %d, want %d (player_hit %s)" % [_inside, own, want, since])
+				_own = since.count(_kind)
+				var want := 1 if _inside else 0
+				_report("%s %s honest" % [_kind, _boss.attack], _own == want,
+					"ball inside %s, own hits %d, want %d (player_hit %s)" % [_inside, _own, want, since])
 				_seen.append(_boss.attack)
+			if state == "wind" and _own >= 0:
+				_next("await_wind")
+			if state == "weak":
 				var before: float = _boss.hp
 				_game.ctx.spawner.strike(_boss, "runner", PROBE)
 				var weak_drop: float = before - _boss.hp

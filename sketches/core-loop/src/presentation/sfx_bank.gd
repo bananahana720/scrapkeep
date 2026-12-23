@@ -61,7 +61,7 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel",
+	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "warn_haul", "warn_tip",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject",
@@ -124,7 +124,7 @@ const TRIM_DB := {
 	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -7.0, "threat_tear": -7.0, "stop_rev": -5.0,
 	"warn_burrow": -7.0, "warn_bore": -7.0, "warn_lure": -7.0,
 	"warn_cut": -7.0, "warn_winch": -7.0, "warn_dive": -7.0,
-	"warn_tether": -7.0, "warn_flap": -7.0, "warn_reel": -7.0,
+	"warn_tether": -7.0, "warn_flap": -7.0, "warn_reel": -7.0, "warn_haul": -7.0, "warn_tip": -7.0,
 	"flank_call": -6.0, "boil_rumble": -5.0,
 	"breach_crack": -4.0,
 	"sable_arpeggio": -3.0, "rivet_hihat_roll": -3.0, "kest_low_thump": -2.0, "tarn_latch_tear": -3.0, "tally_balance_due": -3.0, "cannon_recall": -3.0, "patch_splice_snap": -3.0,
@@ -1340,6 +1340,10 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warn_flap()
 		"warn_reel":
 			return _warn_reel()
+		"warn_haul":
+			return _warn_haul()
+		"warn_tip":
+			return _warn_tip()
 		"flank_call":
 			return _flank_call()
 		"boil_rumble":
@@ -2406,6 +2410,26 @@ static func _warn_reel() -> PackedFloat32Array:
 	for i in 5:
 		parts.append([_noise(0.025, 1800.0 + 350.0 * i, 900.0, 90.0), Synth.seconds(0.11 * i), 0.55 + 0.05 * i])
 	parts.append([_fm(0.3, _hz(70), 2.0, 1.2, 4.0, 6.0), Synth.seconds(0.5), 0.45])
+	return _mix(parts)
+
+
+# A heavy engine that is given more and more: four strokes, each higher and closer to the last.
+static func _warn_haul() -> PackedFloat32Array:
+	var parts := [[_tone(0.85, _hz(32), _hz(44), "saw_dark", 1.6), 0, 0.8]]
+	var at := 0.0
+	for i in 4:
+		parts.append([_fm(0.2, _hz(38 + 3 * i), 1.5, 3.0, 12.0), Synth.seconds(at), 0.8])
+		parts.append([_noise(0.05, 900.0 + 250.0 * i, 400.0, 60.0), Synth.seconds(at), 0.4])
+		at += 0.24 - 0.04 * i
+	return _mix(parts)
+
+
+# A bed that tilts: the ram groans upward, and what lies on it begins to slide and knock.
+static func _warn_tip() -> PackedFloat32Array:
+	var parts := [[_tone(0.8, _hz(43), _hz(50), "square_dark", 1.5), 0, 0.5],
+		[_noise(0.6, 500.0, 1500.0, 2.5, 0.15), Synth.seconds(0.15), 0.4]]
+	for at in [0.3, 0.47, 0.6, 0.7]:
+		parts.append([_fm(0.09, _hz(62), 2.7, 4.0, 30.0), Synth.seconds(at), 0.7])
 	return _mix(parts)
 
 
