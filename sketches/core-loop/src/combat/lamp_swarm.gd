@@ -69,6 +69,11 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	var packed := _parts()
 	if packed != null:
 		_crew.free()
@@ -81,8 +86,6 @@ func _build_tool() -> void:
 		Palette.surface_grain(_material)
 		for node in model.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
-			if mi.mesh != null and mi.mesh.has_meta("bake_safe"):
-				mi.mesh.remove_meta("bake_safe")
 			for surface in mi.mesh.get_surface_count():
 				var surface_material := mi.mesh.surface_get_material(surface)
 				if surface_material == null and not _warned_asset:

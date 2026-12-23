@@ -5,6 +5,10 @@ const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const T := preload("res://tests/support/t.gd")
 
 
+# From the middle of the mark to the key's edge: the ring's own reach and a little air.
+const NEAR_PX := 70.0
+
+
 class Controls:
 	signal prompt_shown(verb: String)
 	var cam: Camera3D
@@ -69,6 +73,47 @@ func _run() -> void:
 					var rects := prompts.word_rects()
 					var clear := rects.size() == 1 and not rects[0].intersects(hull) and not rects[0].intersects(aim) and area.encloses(rects[0])
 					t.check("%s clears the hull and sight at %s, %.1f m, hook %s" % [verb, resolution, depth, anchor], clear, str(rects))
+	_beside_its_mark(t, prompts, game, viewport, cam)
 	prompts.free()
 	viewport.free()
 	quit(t.verdict())
+
+
+# The hook's key belongs to its mark: it stands right beside it wherever neither the ball nor the
+# aim is in the way, however these two lie to each other, and does not hop while the mark drifts.
+func _beside_its_mark(t, prompts, game, viewport: SubViewport, cam: Camera3D) -> void:
+	viewport.size = Vector2i(1600, 900)
+	game.player.ball = cam.project_position(Vector2(405.0, 640.0), 9.0)
+	var far := []
+	for mark: Vector2 in [Vector2(557.0, 376.0), Vector2(700.0, 420.0), Vector2(640.0, 560.0), Vector2(300.0, 420.0), Vector2(1000.0, 470.0), Vector2(1590.0, 500.0)]:
+		prompts.new_run()
+		var gap := _gap(prompts, cam, mark)
+		if gap > NEAR_PX:
+			far.append([mark, gap])
+	t.eq("the key stands beside the hook's mark", far, [])
+	prompts.new_run()
+	var hops := 0
+	var was := 0.0
+	for i in 240:
+		var x := 640.0 + i + 6.0 * sin(i * 1.7)
+		_gap(prompts, cam, Vector2(x, 450.0))
+		var side := signf(prompts.word_rects()[0].get_center().x - x)
+		hops += int(was != 0.0 and side != was)
+		was = side
+	t.check("it changes its side at most twice while the mark crosses the aim", hops <= 2, "%d times" % hops)
+	var machine := Node3D.new()
+	viewport.add_child(machine)
+	machine.global_position = Vector3(2.0, 1.0, -20.0)
+	var touched := Vector3(6.0, 2.0, -18.0)
+	t.eq("on a machine it takes the ring's place, not the spot the aim touches", KeyGlyphs.hook_mark({"point": touched, "body": machine}), machine.global_position)
+	t.eq("on an eye the eye's", KeyGlyphs.hook_mark({"point": touched, "socket": Vector3.ONE}), Vector3.ONE)
+	t.eq("on a wall the spot itself", KeyGlyphs.hook_mark({"point": touched}), touched)
+	machine.free()
+
+
+# From the mark to the nearest edge of the key.
+func _gap(prompts, cam: Camera3D, mark: Vector2) -> float:
+	prompts.step(0.016, {"ready": {"harpoon": true}, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
+		"points": {"harpoon": cam.project_position(mark, 20.0)}})
+	var rect: Rect2 = prompts.word_rects()[0]
+	return mark.distance_to(mark.clamp(rect.position, rect.end))

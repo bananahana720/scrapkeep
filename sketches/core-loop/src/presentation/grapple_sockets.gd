@@ -332,6 +332,9 @@ func _step_machine(delta: float, state: Dictionary, still: bool) -> void:
 			var out = state.aim.get("beyond", {}).get("body")
 			far = is_instance_valid(out)
 			body = out if far else null
+	# Nothing hangs on a machine that is not drawn. The hook takes it all the same.
+	if body != null and body.get("gone_at_lens") == true:
+		body = null
 	if body == null and (_machine == null or not _machine.visible):
 		return
 	if _machine == null:

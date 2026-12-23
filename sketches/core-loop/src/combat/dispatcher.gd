@@ -201,6 +201,10 @@ func _build_crew() -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, 0.0)
+		_mouth = _sockets.get("drop_mouth", _mouth)
+		return
 	var parts := _parts()
 	if parts.is_empty():
 		_fallback_body()

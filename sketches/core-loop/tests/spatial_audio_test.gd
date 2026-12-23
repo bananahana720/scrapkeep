@@ -60,6 +60,7 @@ func _physics_process(_delta: float) -> bool:
 	_test_wrong_way(audio)
 	_test_rail_fell(audio)
 	_test_hung_machine(audio)
+	_test_wear_trail(audio)
 	_test_weather_beds_and_variants()
 	audio.allow_spatial_without_live_output = false
 	_finish()
@@ -315,6 +316,14 @@ func _test_hung_machine(audio) -> void:
 		_game.ctx.events.hung_machine_ended.emit("test", how, at)
 		heard[how] = audio.spatial_slots().filter(func(s): return s["playing"] and s["player"].global_position.is_equal_approx(at)).map(func(s): return s["sound"])
 	_check("a machine torn off or let go is heard where it was, each in its own way", heard == {"torn": ["zipline_snap"], "let_go": ["anchor_clunk"], "killed": []}, str(heard))
+	_reset_pool(audio)
+
+
+func _test_wear_trail(audio) -> void:
+	_reset_pool(audio)
+	_game.combat.wear_trail.patched.emit(Vector3.ZERO)
+	var heard: Array = audio.cue_log.filter(func(c): return c[1] == "wear_sputter" and c[2] == "now")
+	_check("each patch of worn scrap behind the ball sputters once", heard.size() == 1, str(audio.cue_log))
 	_reset_pool(audio)
 
 

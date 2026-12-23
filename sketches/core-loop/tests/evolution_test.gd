@@ -5,11 +5,12 @@ const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 
 # Seven evolutions: part pairs (Synergies.EVOLUTIONS) that become an Evolved part, the top rung
 # of the ladder. Since the systems audit fold (11 Nov 2026) an evolution is its own rule, apart
 # from the maker tricks. Holding one ingredient does nothing; holding both gains the Evolved part
-# once, announced as part_gained with source "evolution" at rarity evolved; the Evolved effect is
+# once (a hunted pair, build/hunts.gd, at the start of the next park), announced as part_gained with source "evolution" at rarity evolved; the Evolved effect is
 # measurable; the part list holds it, so a restore keeps it; a missing ingredient puts it
 # dormant; and no pool or roll ever offers an Evolved part. The first four fold numbers, so their
 # effect and dormancy read off the sheet. The three verb evolutions (Parts.VERB_EVOLVED, W45-B2
@@ -134,6 +135,9 @@ func _check_case(c: Dictionary) -> void:
 	var before: float = _build.weapon_mod("weapon_damage") * _build.weapon_mod("weapon_rate") + float(_build.pattern_level("spiral_wave"))
 	var punch_before: float = _build.punch_bonus()
 	run.add_part(c["parts"][1], "test")
+	if Hunts.has(Synergies.evolution_of(into)):
+		_report(into + " waits for the next park", _evolved_gains(into).is_empty() and not into in run.parts, "parts %s" % [run.parts])
+		_build.grant_evolutions(true)
 	var gains := _evolved_gains(into)
 	var d: Resource = Parts.def(into)
 	_report(into + " gained once", run.parts.count(into) == 1 and gains.size() == 1 and gains[0][1] == "evolution" and d.rarity == "evolved",
