@@ -204,12 +204,14 @@ func _pose(enemy: Node3D, plate: MeshInstance3D) -> void:
 		var once := plate.basis
 		enemy._pose()
 		_check(plate.basis.is_equal_approx(once), "same state and clock produce same pose without accumulation")
-	enemy._on_end()
+	enemy._end()
+	_check(enemy.is_ramp() and plate.top_level and plate.basis.orthonormalized().y.angle_to(Vector3.UP) > .6, "plate stands as a ramp after the snap")
+	enemy.recover_left = 0.0
+	enemy._step_counter(0.01, 0.01)
 	_check(not plate.top_level and plate.position.is_equal_approx(Vector3(0, 1.5, -.4))
 		and plate.rotation.is_zero_approx() and plate.scale.is_equal_approx(Vector3.ONE * .4), "recover restores base carried pose")
 	_check(enemy.find_children("*", "CollisionShape3D", true, false).size() == 1
 		and enemy.find_children("*", "CollisionObject3D", true, false).is_empty(), "deployed and recovered plate add no collider")
-	enemy._clear_telegraph()
 
 
 func _run() -> void:

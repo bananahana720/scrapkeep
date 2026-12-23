@@ -317,7 +317,10 @@ func _w10_pack_tricks(home: Vector3) -> void:
 	trap._live(0.0)
 	_report("heavy_roll", _combat.discovered.has("heavy_roll") and trap.piles_taken == 1 and not fleet.holds.held(trap),
 		"a ball rolling at %.0f m/s took the magnet's pile along" % roll.length())
+	# Back to where it lay, on the floor: the tricks after this one run in the same tick.
 	_game.player.reset_to(home)
+	_game.player.state.grounded = true
+	_game.player.state.contact_normal = Vector3.UP
 
 	var brute: Node3D = _w9_spawn("plated_brute", home + Vector3(-8.0, 0.0, -6.0))
 	_combat.strike(brute, "slam", 80.0)
