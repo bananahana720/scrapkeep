@@ -24,9 +24,12 @@ const PackMuster := preload("res://src/combat/pack_muster.gd")
 # detector reference is a DETECTORS row naming a script whose source fires the entry's id. An id in
 # DETECTOR_PENDING is the reverse: nothing fires it, or it has to come off that list.
 # Every combat page the codex lists is about a kind a park run can meet, with each park's
-# stand-ins cast; a page about one it cannot meet is listed only for a save that holds it.
+# stand-ins cast; a page about one it cannot meet is listed only for a save that holds it. So is a
+# trick on DETECTOR_PENDING or RETIRED, whose machine a run does meet.
 # PLANT --plant-silent-boss-trick -> [boss detector brindle_crane_drop]
 # PLANT --plant-shown -> [page mat_slip can be met]
+# PLANT --plant-hidden -> [page counter_ram is left out only if unmet]
+# PLANT --plant-listed -> [page slag_hop is on a list and left out]
 
 # Spawns written into code rather than a table, each cited where it happens.
 const WARDEN_GUARD := "swarm_remnant"  # combat/warden.gd guard_kind(); brood's lamp_swarm is in its packs
@@ -192,6 +195,10 @@ func _check_pages(t) -> void:
 	for entry in CombatCodex.all():
 		if T.plant_active("--plant-shown"):
 			entry.erase("unmet")
+		if entry["id"] == "counter_ram" and T.plant_active("--plant-hidden"):
+			entry["unmet"] = true
+		if entry["id"] == "slag_hop" and T.plant_active("--plant-listed"):
+			entry["unlisted"] = false
 		codex.declare(entry)
 	var listed: Array = codex.entries("enemy").map(func(e: Dictionary) -> String: return e["id"])
 	var held := ""
@@ -199,7 +206,9 @@ func _check_pages(t) -> void:
 		var kind := String(CombatCodex.DETECTORS[id]["kind"])
 		if kind == "":
 			continue
-		if id in listed:
+		if id in CombatCodex.DETECTOR_PENDING or id in CombatCodex.RETIRED:
+			t.check("page %s is on a list and left out" % id, not id in listed, kind)
+		elif id in listed:
 			t.check("page %s can be met" % id, met.has(kind), kind)
 		else:
 			t.check("page %s is left out only if unmet" % id, not met.has(kind), kind)

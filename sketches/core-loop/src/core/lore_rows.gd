@@ -90,10 +90,11 @@ static func world_voice_of(row: Dictionary) -> String:
 	return voice_of(row, true)
 
 
+# The words alone. The name before them tells who speaks, and the plate shows that.
 static func spoken(row: Dictionary) -> String:
 	var text := String(row.get("text", ""))
 	var named := text.get_slice(": ", 0)
-	return text.trim_prefix(named + ": ") if SPEAKERS.find_key(named) != null else text
+	return text.trim_prefix(named + ": ") if SPEAKERS.find_key(named) != null or WORLD_SPEAKER_ALIASES.has(named) else text
 
 
 static func call_text(row: Dictionary, run_seed: int) -> String:
