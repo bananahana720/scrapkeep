@@ -1,13 +1,16 @@
 extends Node3D
 
 # One park's line of throwing machines (throw_machines.gd holds the rules), the bin at its end and the deck
-# that comes up as a ramp the first time a full line reaches it. Grey stand-ins: each kind has its own shape.
+# that comes up as a ramp the first time a full line reaches it. How a machine looks is throw_rig.gd's.
 
 const ThrowMachines := preload("res://src/world/throw_machines.gd")
 const ThrowMouth := preload("res://src/world/throw_mouth.gd")
 const ThrowMark := preload("res://src/world/throw_mark.gd")
 const TipDeck := preload("res://src/world/tip_deck.gd")
-const Palette := preload("res://src/core/palette.gd")
+const ThrowRig := preload("res://src/world/throw_rig.gd")
+const ThrowPointer := preload("res://src/world/throw_pointer.gd")
+const ThrowLook := preload("res://src/world/throw_look.gd")
+const ThrowYard := preload("res://src/world/throw_yard.gd")
 
 # Beside the layout, not in it: nothing here shapes the ground, so moving a machine makes no baked map stale.
 const ROWS := "res://src/world/park/throws/%s.json"
@@ -18,7 +21,6 @@ signal thrown(hit: Dictionary)
 
 # The solid stands this far inside the face the ball is thrown from, so the throw always comes first.
 const INSET_M := 0.12
-const KICK_S := 0.34
 const LADDER_PITCH := [1.0, 1.26, 1.5, 2.0]
 const LADDER_DB := [-6.0, -3.0, 0.0, 3.0]
 const VOICE := {"belt": "rebound_spring_snap", "buffer": "shell_spring", "stamp": "slam_boom", "tipple": "bat_return_clang"}
@@ -34,15 +36,11 @@ const MAST_OUT := 4.5
 # After a hit the machine to hit next rings, from where it stands.
 const RING_S := 0.18
 const RING_DB := -2.0
-# The arrows that run along the belt, the way it throws.
-const ARROW_GAP := 3.5
-const ARROW_MPS := 5.0
 # A machine between the lens and the ball is left out of the picture. The camera itself is left alone.
 const LENS_BACK := 14.0
 const LENS_FRONT := 1.2
 const LENS_SLACK := 0.6
 const MOUTH_REACH := 6.0
-const GREYS := [Color(0.42, 0.42, 0.42), Color(0.58, 0.58, 0.58), Color(0.27, 0.27, 0.27)]
 
 var machines: ThrowMachines
 var deck: TipDeck
@@ -53,12 +51,12 @@ var poured := 0
 
 var _ctx
 var _bin := {}
-var _moving := {}
+var _look := ThrowLook.new()
+var _rigs := {}
+var _pointer: ThrowPointer
 var _marks := {}
 var _first := ""
 var _ring_in := 0.0
-var _arrows: Array[Node3D] = []
-var _run := 0.0
 var _clear := {}
 var _heap: Node3D
 var _rng := RandomNumberGenerator.new()
@@ -111,6 +109,7 @@ func setup(ctx_ref, row: Dictionary, ground: Callable, gravity: float) -> void:
 	for m in row["machines"]:
 		if m.get("invites", false):
 			_first = m["id"]
+	_build_pointer()
 	_call(_first)
 	_bin = row["bin"]
 	_build_bin(ground)
@@ -119,7 +118,7 @@ func setup(ctx_ref, row: Dictionary, ground: Callable, gravity: float) -> void:
 	add_child(deck)
 	deck.setup(Vector2(ramp["at"][0], ramp["at"][1]), Vector2(ramp["size"][0], ramp["size"][1]), deg_to_rad(float(ramp["yaw_deg"])),
 		deg_to_rad(float(ramp["rise_deg"])), ground)
-	_box(deck, Vector3(float(ramp["size"][0]), 0.3, float(ramp["size"][1])), Vector3(0.0, -0.16, float(ramp["size"][1]) * 0.5), 1)
+	ThrowYard.dress_deck(deck, _look)
 
 
 func _physics_process(delta: float) -> void:
@@ -146,13 +145,15 @@ func step(delta: float, ball: Vector3, velocity: Vector3, aim := Vector3.ZERO, p
 	fill = minf(fill + delta / float(_bin["refill_s"]), 1.0)
 	_heap.scale.y = maxf(fill, 0.02)
 	deck.step(delta)
-	_animate(delta)
+	for id in _rigs:
+		_rigs[id].step(delta)
+	if _pointer != null:
+		_pointer.step(delta)
 	if mouth != null:
 		mouth.step(delta)
 	for id in _marks:
 		_marks[id].step(delta)
 	_ring(delta)
-	_roll_arrows(delta)
 	if not ball.is_finite():
 		return Vector3.ZERO
 	var hit := machines.step(delta, ball, velocity, aim, pressed)
@@ -160,7 +161,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, aim := Vector3.ZERO, p
 		_call(_first)
 	if hit.is_empty():
 		return Vector3.ZERO
-	_moving[hit["id"]] = KICK_S
+	_rigs[hit["id"]].hit()
 	if mouth != null and mouth.get_parent().name == hit["id"]:
 		mouth.bite()
 	_call(_after(hit["id"]))
@@ -186,16 +187,6 @@ func _ring(delta: float) -> void:
 	_ring_in -= delta
 	if _ring_in <= 0.0 and called() != "":
 		_sound(RUNG, _marks[called()].global_position + Vector3.UP * ThrowMark.PLATE_Y, RING_DB, LADDER_PITCH[mini(machines.chain, LADDER_PITCH.size() - 1)])
-
-
-func _roll_arrows(delta: float) -> void:
-	_run = fmod(_run + delta * ARROW_MPS, ARROW_GAP)
-	var half := ARROW_GAP * _arrows.size() * 0.5
-	for i in _arrows.size():
-		var x := -half + i * ARROW_GAP + _run
-		_arrows[i].position.x = x
-		# They grow out of one drum and go into the other.
-		_arrows[i].scale = Vector3.ONE * clampf((half - absf(x)) / ARROW_GAP, 0.01, 1.0)
 
 
 # Takes out of the picture, but not out of its shadow, each machine that the lens is behind or inside of while the ball
@@ -240,6 +231,8 @@ func _call(id: String) -> void:
 		_marks[other].light(other == id)
 	if mouth != null:
 		mouth.asks = id == _first
+	if _pointer != null:
+		_pointer.points = id == _after(_first) and id != _first
 
 
 # Whom a machine throws to first. The last one throws to no machine, and there the line begins again.
@@ -286,46 +279,38 @@ func _build_machine(m: Dictionary) -> void:
 	body.rotation.y = deg_to_rad(float(row["face_deg"]))
 	_solid(body, size - Vector3(INSET_M, 0.0, INSET_M) * 2.0, Vector3(0.0, size.y * 0.5, 0.0))
 	add_child(body)
-	var part := Node3D.new()
-	part.name = "Part"
-	body.add_child(part)
+	var rig := ThrowRig.new()
+	body.add_child(rig)
+	rig.setup(row["kind"], size, _look)
+	_rigs[String(row["id"])] = rig
+	if row["kind"] == "stamp":
+		for side in [-1.0, 1.0]:
+			_solid(body, Vector3(0.9, 13.0, 0.9), Vector3(side * (size.x * 0.5 - 0.65), 6.5, 0.0))
 	if row.get("invites", false):
 		mouth = ThrowMouth.new()
 		body.add_child(mouth)
 		# A machine may reach on past its mouth, so that no ball slips by at that end.
 		var asks: Dictionary = row.get("mouth", {"off": 0.0, "wide": size.x})
 		mouth.position.x = float(asks["off"])
-		mouth.setup(Vector3(float(asks["wide"]), size.y, size.z))
-	# In the belt's own face, which lies open; on the front of the others, which are shut.
+		mouth.setup(Vector3(float(asks["wide"]), size.y, size.z), _look)
 	var mark := ThrowMark.new()
 	body.add_child(mark)
-	mark.setup(part, float(row.get("mouth", {"off": 0.0})["off"]), size.z * 0.5 + (-0.29 if row["kind"] == "belt" else 0.05),
-		-size.z * 0.5 - 0.9, 17.0 if row["kind"] == "stamp" else ThrowMark.HIGH)
+	mark.setup(rig.plate_host(), _look, float(row.get("mouth", {"off": 0.0})["off"]), rig.plate_z(), -size.z * 0.5 - 0.9,
+		17.0 if row["kind"] == "stamp" else ThrowMark.HIGH)
 	_marks[String(row["id"])] = mark
-	match row["kind"]:
-		"belt":
-			for side in [-1.0, 1.0]:
-				_drum(body, size.z * 0.75, size.y + 0.8, Vector3(side * (size.x * 0.5 - size.z * 0.5), (size.y + 0.8) * 0.5, 0.0), 2)
-			_box(part, Vector3(size.x - 1.0, size.y * 0.6, size.z * 0.5), Vector3(0.0, size.y * 0.5, 0.0), 0)
-			for i in int((size.x - 2.0) / ARROW_GAP):
-				_arrows.append(_arrow(part, Vector3(0.0, size.y * 0.5, size.z * 0.25 + 0.03)))
-		"buffer":
-			_box(part, Vector3(size.x, size.y, 0.5), Vector3(0.0, size.y * 0.5, size.z * 0.5 - 0.25), 1)
-			for k in 3:
-				for ring in 4:
-					_drum(body, 0.7, 0.18, Vector3((k - 1) * size.x * 0.33, size.y * 0.5, size.z * 0.5 - 0.7 - ring * 0.45), 2, true)
-			_box(body, Vector3(size.x * 0.8, size.y * 0.8, 0.8), Vector3(0.0, size.y * 0.4, -size.z * 0.5 - 0.8), 0)
-		"stamp":
-			_box(body, size * Vector3(1.0, 0.45, 1.0), Vector3(0.0, size.y * 0.225, 0.0), 0)
-			for side in [-1.0, 1.0]:
-				_box(body, Vector3(0.9, 13.0, 0.9), Vector3(side * (size.x * 0.5 - 0.65), 6.5, 0.0), 2)
-				_solid(body, Vector3(0.9, 13.0, 0.9), Vector3(side * (size.x * 0.5 - 0.65), 6.5, 0.0))
-			_box(body, Vector3(size.x, 1.0, 1.6), Vector3(0.0, 13.0, 0.0), 2)
-			_box(part, Vector3(size.x * 0.7, 2.4, size.z * 0.8), Vector3(0.0, 8.0, 0.0), 1)
-			_box(part, Vector3(1.0, 6.0, 1.0), Vector3(0.0, 11.0, 0.0), 1)
-		"tipple":
-			_box(part, Vector3(size.x, size.y, 0.6), Vector3(0.0, size.y * 0.5, size.z * 0.5 - 0.3), 1)
-			_drum(body, 0.6, size.x + 1.2, Vector3(0.0, 0.5, 0.0), 2, false, true)
+
+
+# On the end of the first machine that is nearer to the one it throws to.
+func _build_pointer() -> void:
+	if _first == "" or _after(_first) == _first:
+		return
+	var body: Node3D = get_node(_first)
+	var long: float = machines.machines.filter(func(m): return m["row"]["id"] == _first)[0]["row"]["size"][0]
+	var way := body.to_local((get_node(_after(_first)) as Node3D).global_position)
+	var foot := Vector3(signf(way.x) * (long * 0.5 - 2.6), 0.0, -2.6)
+	_pointer = ThrowPointer.new()
+	body.add_child(_pointer)
+	_pointer.setup(foot, way - foot, _look)
 
 
 func _build_bin(ground: Callable) -> void:
@@ -337,46 +322,9 @@ func _build_bin(ground: Callable) -> void:
 	body.rotation.y = deg_to_rad(float(_bin["yaw_deg"]))
 	add_child(body)
 	# One round mast at the side: four legs under the bin stood in the way of balls that roll through there.
-	_drum(body, MAST_R, 9.6, Vector3(0.0, 4.8, MAST_OUT), 2)
 	_solid_round(body, MAST_R, 9.6, Vector3(0.0, 4.8, MAST_OUT))
-	for x in [-2.4, 2.4]:
-		_box(body, Vector3(0.5, 0.6, MAST_OUT + 2.6), Vector3(x, 6.6, (MAST_OUT - 2.6) * 0.5), 2)
-	_box(body, Vector3(5.4, 0.8, 0.8), Vector3(0.0, 6.6, MAST_OUT), 2)
-	_box(body, Vector3(7.6, 0.4, 5.4), Vector3(0.0, 7.0, 0.0), 0)
 	_solid(body, Vector3(7.6, 3.2, 5.4), Vector3(0.0, 8.4, 0.0))
-	for x in [-3.7, 3.7]:
-		_box(body, Vector3(0.3, 3.0, 5.4), Vector3(x, 8.5, 0.0), 0)
-	_box(body, Vector3(7.6, 3.0, 0.3), Vector3(0.0, 8.5, -2.6), 0)
-	_heap = Node3D.new()
-	_heap.position.y = 7.2
-	body.add_child(_heap)
-	_box(_heap, Vector3(6.9, 3.4, 4.8), Vector3(0.0, 1.7, 0.0), 1)
-
-
-# Out on the hit and back, the same at any frame rate. Only what is seen moves; the solid stands still.
-func _animate(delta: float) -> void:
-	for id in _moving.keys():
-		var left: float = _moving[id] - delta
-		var part := get_node("%s/Part" % id) as Node3D
-		var out := sin(PI * clampf(left / KICK_S, 0.0, 1.0))
-		match _kind(id):
-			"belt", "buffer":
-				part.position = Vector3(0.0, 0.0, out * 1.1)
-			"stamp":
-				part.position = Vector3(0.0, -out * 4.0, 0.0)
-			"tipple":
-				part.rotation.x = out * 0.9
-		if left <= 0.0:
-			_moving.erase(id)
-		else:
-			_moving[id] = left
-
-
-func _kind(id: String) -> String:
-	for m in machines.machines:
-		if m["row"]["id"] == id:
-			return m["row"]["kind"]
-	return ""
+	_heap = ThrowYard.dress_bin(body, _look, MAST_R, MAST_OUT)
 
 
 func _solid(body: StaticBody3D, size: Vector3, at: Vector3) -> void:
@@ -396,48 +344,6 @@ func _solid_round(body: StaticBody3D, radius: float, length: float, at: Vector3)
 	holder.shape = shape
 	holder.position = at
 	body.add_child(holder)
-
-
-func _arrow(parent: Node3D, at: Vector3) -> Node3D:
-	var arrow := Node3D.new()
-	arrow.position = at
-	parent.add_child(arrow)
-	for side in [-1.0, 1.0]:
-		var bar := MeshInstance3D.new()
-		bar.mesh = BoxMesh.new()
-		bar.mesh.size = Vector3(1.5, 0.42, 0.06)
-		bar.material_override = Palette.solid(ThrowMark.LIGHT, ThrowMark.LIGHT_GLOW)
-		bar.position = Vector3(0.0, side * 0.42, 0.0)
-		bar.rotation.z = -side * PI * 0.25
-		arrow.add_child(bar)
-	return arrow
-
-
-func _box(parent: Node3D, size: Vector3, at: Vector3, grey: int) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	_show(parent, mesh, at, grey)
-
-
-func _drum(parent: Node3D, radius: float, length: float, at: Vector3, grey: int, facing := false, lying := false) -> void:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = length
-	var view := _show(parent, mesh, at, grey)
-	if facing:
-		view.rotation.x = PI * 0.5
-	if lying:
-		view.rotation.z = PI * 0.5
-
-
-func _show(parent: Node3D, mesh: Mesh, at: Vector3, grey: int) -> MeshInstance3D:
-	var view := MeshInstance3D.new()
-	view.mesh = mesh
-	view.material_override = Palette.solid(GREYS[grey])
-	view.position = at
-	parent.add_child(view)
-	return view
 
 
 func _sound(kind: String, at: Vector3, db: float, pitch: float) -> void:

@@ -13,6 +13,10 @@ extends SceneTree
 # (i) one lamp burns at a time: on the first machine, after a hit on the one it throws to, and when the line is over
 #     or has run out on the first again.
 # (j) a machine between the lens and the ball is seen through, and only that one; from in front all of them are whole.
+# (k) every solid of the line has the place and size it was tuned with, and nothing of the picture is solid.
+# (l) a hit moves each machine and it comes back to where it stood; the arm on the first machine points at the one that is
+#     called after it, hangs while the first is called, and moves alike at 60, 90 and 120 Hz.
+# PLANT --plant-fat -> (k) one solid is a centimetre wider
 # PLANT --plant-shut -> (b) the bin asks for more hits than the line has
 # PLANT --plant-deaf -> (g) the boost key never reaches the machine
 # PLANT --plant-still -> (h) the mouth never gets its time
@@ -68,6 +72,8 @@ func _run() -> void:
 	_mouth(row)
 	_lamps(row)
 	_lens(row)
+	_solids(row)
+	_moves(row)
 	print("%s: %d checks, %d failures" % ["PASS" if _t.failures == 0 else "FAIL", _t.checks, _t.failures])
 	quit(1 if _t.failures > 0 else 0)
 
@@ -221,9 +227,9 @@ func _mouth(row: Dictionary) -> void:
 	_t.check("a hit shuts it at once", threw != Vector3.ZERO and hit.mouth.open < 0.01, "%.2f open" % hit.mouth.open)
 	_t.check("nothing of it is solid", hit.mouth.find_children("*", "CollisionObject3D", true, false).is_empty() and hit.mouth.find_children("*", "CollisionShape3D", true, false).is_empty())
 	var front := -INF
-	var plate: Node3D = hit.get_node("belt/Part/Plate")
-	for ring in plate.get_children():
-		front = maxf(front, plate.position.z + ring.position.z + ring.mesh.height * 0.5)
+	var plate: Node3D = hit.get_node("belt/Rig/Part/Plate")
+	for view in plate.get_children():
+		front = maxf(front, plate.position.z + view.mesh.get_aabb().end.z)
 	hit.queue_free()
 	_t.check("the round plate lies in the face the ball meets", front > 0.5 and front <= float(row["machines"][0]["size"][2]) * 0.5, "%.2f m before the middle" % front)
 
@@ -263,6 +269,61 @@ func _lens(row: Dictionary) -> void:
 	_t.check("the mouth that asks stays in the picture", not line.mouth.find_children("*", "GeometryInstance3D", true, false).any(func(part):
 		return part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY))
 	line.queue_free()
+
+
+# Size, then place in the body it belongs to.
+const SOLIDS := {
+	"belt": [[Vector3(35.06, 4.0, 1.16), Vector3(0.0, 2.0, 0.0)]],
+	"buffer": [[Vector3(18.76, 4.0, 1.76), Vector3(0.0, 2.0, 0.0)]],
+	"stamp": [[Vector3(11.76, 6.0, 4.76), Vector3(0.0, 3.0, 0.0)], [Vector3(0.9, 13.0, 0.9), Vector3(-5.35, 6.5, 0.0)], [Vector3(0.9, 13.0, 0.9), Vector3(5.35, 6.5, 0.0)]],
+	"tipple": [[Vector3(12.76, 4.0, 1.76), Vector3(0.0, 2.0, 0.0)]],
+	"Bin": [[Vector3(0.55, 9.6, 0.55), Vector3(0.0, 4.8, 4.5)], [Vector3(7.6, 3.2, 5.4), Vector3(0.0, 8.4, 0.0)]],
+}
+
+
+func _solids(row: Dictionary) -> void:
+	var line := _line(row)
+	if T.plant_active("--plant-fat"):
+		line.get_node("buffer").find_children("*", "CollisionShape3D", true, false)[0].shape.size.x += 0.01
+	var count := 1
+	for id in SOLIDS:
+		var got := line.get_node(String(id)).find_children("*", "CollisionShape3D", true, false).map(func(holder):
+			var shape = holder.shape
+			return [shape.size if shape is BoxShape3D else Vector3(shape.radius, shape.height, shape.radius), holder.position])
+		count += got.size()
+		var off := INF if got.size() != SOLIDS[id].size() else 0.0
+		for i in mini(got.size(), SOLIDS[id].size()):
+			off = maxf(off, maxf(got[i][0].distance_to(SOLIDS[id][i][0]), got[i][1].distance_to(SOLIDS[id][i][1])))
+		_t.check("the solids of the %s are the tuned ones" % id, off < 0.0005, "%.4f m off" % off)
+	_t.eq("and there is no other solid but the deck", line.find_children("*", "CollisionShape3D", true, false).size(), count)
+	line.queue_free()
+
+
+func _moves(row: Dictionary) -> void:
+	var swings := []
+	for rate in [60, 90, 120]:
+		var line := _line(row)
+		var arm: Node3D = line.get_node("belt/Pointer/Arm")
+		var hung := arm.global_basis.x.y
+		var places := []
+		for k in 4:
+			var id := String(row["machines"][k]["id"])
+			var part: Node3D = line.get_node(id + "/Rig/Part")
+			var out: Vector3 = line.get_node(id).global_basis.z
+			var most := 0.0
+			line.step(1.0 / rate, line.machines.strike_point(k), -out * 20.0)
+			for i in roundi(rate * 1.5):
+				line.step(1.0 / rate, Vector3(0.0, 1.0, 0.0), Vector3.ZERO)
+				most = maxf(most, part.position.length() + part.rotation.length())
+			places.append(most > 0.2 and part.transform.is_equal_approx(Transform3D.IDENTITY))
+			if k == 0:
+				var way: Vector3 = line.get_node("buffer").global_position - arm.global_position
+				swings.append(rad_to_deg(Vector2(arm.global_basis.x.x, arm.global_basis.x.z).angle_to(Vector2(way.x, way.z))))
+				_t.check("the arm hangs, then points at the next machine, at %d Hz" % rate, hung < -0.99 and absf(swings[-1]) < 2.0 and absf(arm.global_basis.x.y) < 0.2, "%.1f deg off" % swings[-1])
+			elif k == 1:
+				_t.check("and hangs again once that one is hit, at %d Hz" % rate, arm.global_basis.x.y < -0.99)
+		_t.check("each machine moves on a hit and comes back, at %d Hz" % rate, places == [true, true, true, true], str(places))
+		line.queue_free()
 
 
 # How low the mouth reaches in front of the machine's face.

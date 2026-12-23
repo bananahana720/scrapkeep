@@ -4,7 +4,7 @@ extends Node3D
 # In one line only the lamp of the machine to hit now burns, and its plate swells and shrinks with it.
 # Seen, never felt: nothing here is solid.
 
-const Palette := preload("res://src/core/palette.gd")
+const ThrowLook := preload("res://src/world/throw_look.gd")
 
 const BEAT_S := 0.8
 const SWELL := 0.16
@@ -14,10 +14,7 @@ const HIGH := 15.0
 # The only round thing on the floor. Radius of each ring, light and dark in turn.
 const PLATE_Y := 3.5
 const PLATE := [3.2, 2.5, 1.6, 0.8]
-const LIGHT := Color(0.88, 0.88, 0.86)
-const DARK := Color(0.12, 0.12, 0.13)
-# The light parts hang in their own shadow; this much light of their own keeps them light.
-const LIGHT_GLOW := 0.22
+const DARK := Color(0.3, 0.3, 0.32)
 
 var lit := false
 
@@ -28,28 +25,43 @@ var _on: Material
 var _off: Material
 
 
-# `part` is what the machine kicks forward on a hit; the plate rides on it, `off` metres along the machine and
-# `face_z` in front of its middle. `back_z` is where the mast stands.
-func setup(part: Node3D, off: float, face_z: float, back_z: float, high := HIGH) -> void:
+# `host` is what the plate rides on, `off` metres along the machine and `face_z` in front of its middle. `back_z` is
+# where the mast stands.
+func setup(host: Node3D, look: ThrowLook, off: float, face_z: float, back_z: float, high := HIGH) -> void:
 	name = "Mark"
 	_plate = Node3D.new()
 	_plate.name = "Plate"
 	_plate.position = Vector3(off, PLATE_Y, face_z)
-	part.add_child(_plate)
+	host.add_child(_plate)
+	var iron := look.iron()
+	var cream := look.cream()
+	var target := ThrowLook.Weld.new()
 	for k in PLATE.size():
-		var ring := _disc(_plate, PLATE[k], 0.1, Vector3(0.0, 0.0, k * 0.06), LIGHT if k % 2 == 0 else DARK)
-		ring.material_override = Palette.solid(LIGHT, LIGHT_GLOW) if k % 2 == 0 else Palette.solid(DARK)
-	var mast := MeshInstance3D.new()
-	mast.mesh = BoxMesh.new()
-	mast.mesh.size = Vector3(0.8, high, 0.8)
-	mast.material_override = Palette.solid(DARK)
-	mast.position = Vector3(off, high * 0.5, back_z)
-	add_child(mast)
-	_disc(self, LAMP_R * 1.6, 0.5, Vector3(off, high, back_z + 0.6), DARK)
-	_lamp = _disc(self, LAMP_R, 0.4, Vector3(off, high, back_z + 1.0), DARK)
+		var z := k * 0.06
+		target.rod(cream if k % 2 == 0 else iron, Vector3(0.0, 0.0, z - 0.05), Vector3(0.0, 0.0, z + 0.05), PLATE[k], 40, Color.WHITE if k % 2 == 0 else DARK)
+	target.mount(_plate, "Target")
+	var mast := ThrowLook.Weld.new()
+	var foot := Vector3(off, 0.0, back_z)
+	mast.box(look.post(), Vector3(0.78, high, 0.78), foot + Vector3.UP * high * 0.5, Basis.IDENTITY, Color(0.8, 0.8, 0.8))
+	for y in range(3, int(high), 4):
+		mast.box(iron, Vector3(0.9, 0.24, 0.9), foot + Vector3.UP * y)
+	# The lamp's iron case with its hood.
+	var case := foot + Vector3(0.0, high, 0.35)
+	mast.rod(iron, case, case + Vector3.BACK * 0.5, LAMP_R * 1.45, 28, DARK)
+	mast.hoop(iron, case + Vector3.BACK * 0.9, Vector3.BACK, Vector3.UP, LAMP_R * 1.3, LAMP_R * 1.5, 0.9, 28)
+	mast.mount(self, "Mast")
+	_lamp = MeshInstance3D.new()
 	_lamp.name = "Lamp"
-	_on = Palette.solid(Palette.AMBER, LAMP_GLOW, false)
-	_off = Palette.solid(DARK.lightened(0.12))
+	var glass := CylinderMesh.new()
+	glass.top_radius = LAMP_R
+	glass.bottom_radius = LAMP_R
+	glass.height = 0.4
+	_lamp.mesh = glass
+	_lamp.rotation.x = PI * 0.5
+	_lamp.position = case + Vector3.BACK * 0.65
+	add_child(_lamp)
+	_on = look.lamp_lit(LAMP_GLOW)
+	_off = look.lamp_dark()
 	light(false)
 
 
@@ -64,17 +76,3 @@ func step(delta: float) -> void:
 	_at_s = fmod(_at_s + delta, BEAT_S)
 	var big := 1.0 + (SWELL * (0.5 - 0.5 * cos(TAU * _at_s / BEAT_S)) if lit else 0.0)
 	_plate.scale = Vector3(big, big, 1.0)
-
-
-func _disc(parent: Node3D, radius: float, length: float, at: Vector3, color: Color) -> MeshInstance3D:
-	var view := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = length
-	view.mesh = mesh
-	view.rotation.x = PI * 0.5
-	view.material_override = Palette.solid(color)
-	view.position = at
-	parent.add_child(view)
-	return view

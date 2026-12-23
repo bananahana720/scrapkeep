@@ -4,7 +4,7 @@ extends Node3D
 # snap shut, over and over, around the round plate where the ball should hit (throw_mark.gd).
 # Seen, never felt: nothing here is solid, and all of it hangs over the ball's head or lies in the machine's own face.
 
-const Palette := preload("res://src/core/palette.gd")
+const ThrowLook := preload("res://src/world/throw_look.gd")
 
 const BEAT_S := 2.4
 const OPEN_S := 1.5
@@ -15,17 +15,15 @@ const JAW_SHUT := deg_to_rad(18.0)
 const JAW_OPEN := deg_to_rad(66.0)
 const WING_SHUT := deg_to_rad(20.0)
 const WING_OPEN := deg_to_rad(55.0)
-# While another machine is to be hit, the wings lie flat along this one, out of the ball's picture.
+# While another machine is to be hit, the wings lie flat along this one and the jaw stays down, out of the ball's picture.
 const WING_AWAY := deg_to_rad(-88.0)
+const JAW_AWAY := deg_to_rad(4.0)
 const AWAY_S := 0.25
 const JAW_M := 5.5
 const JAW_Y := 7.4
 const WING := Vector3(0.4, 4.2, 7.0)
 const HEAD_ROOM := 3.2
-const LIGHT := Color(0.88, 0.88, 0.86)
-const DARK := Color(0.12, 0.12, 0.13)
-# The light parts hang in their own shadow; this much light of their own keeps them light.
-const LIGHT_GLOW := 0.22
+const TONE := Color(0.7, 0.7, 0.7)
 
 # How far open, 0 to 1, and how often it has snapped shut.
 var open := 0.0
@@ -39,26 +37,45 @@ var _jaw: Node3D
 var _wings: Array[Node3D] = []
 
 
-func setup(size: Vector3) -> void:
+func setup(size: Vector3, look: ThrowLook) -> void:
 	name = "Mouth"
+	var beam := look.beam()
+	var iron := look.iron()
+	var cream := look.cream()
 	_jaw = _hinge(Vector3(0.0, JAW_Y, 0.0))
 	var wide := size.x - 4.0
-	_box(_jaw, Vector3(wide, 0.35, JAW_M), Vector3(0.0, 0.0, JAW_M * 0.5), DARK)
+	var flap := ThrowLook.Weld.new()
+	# Boards side by side, held by iron on the back.
+	for k in 6:
+		flap.box(beam, Vector3(wide, 0.3, JAW_M / 6.0 - 0.05), Vector3(0.0, 0.0, JAW_M * (k + 0.5) / 6.0), Basis.IDENTITY, TONE * (0.86 + 0.09 * (k % 3)))
+	for k in 5:
+		flap.box(iron, Vector3(0.36, 0.16, JAW_M), Vector3((k - 2) * wide * 0.23, 0.2, JAW_M * 0.5))
 	# Light bars on the inside, slanting from both sides down to the plate.
 	for k in 3:
-		for side in [-1.0, 1.0]:
-			var bar := _box(_jaw, Vector3(1.1, 0.12, JAW_M * 1.05), Vector3(side * (2.0 + k * 3.6), -0.24, JAW_M * 0.5), LIGHT)
-			bar.rotation.y = side * deg_to_rad(34.0)
-	_box(_jaw, Vector3(wide, 0.5, 0.5), Vector3(0.0, -0.05, JAW_M), LIGHT)
-	for side in [-1.0, 1.0]:
+		for side: float in [-1.0, 1.0]:
+			flap.box(cream, Vector3(1.1, 0.12, JAW_M * 1.05), Vector3(side * (2.0 + k * 3.6), -0.2, JAW_M * 0.5), Basis(Vector3.UP, side * deg_to_rad(34.0)))
+	flap.box(cream, Vector3(wide, 0.5, 0.5), Vector3(0.0, -0.05, JAW_M))
+	flap.mount(_jaw, "Flap")
+	var still := ThrowLook.Weld.new()
+	still.rod(iron, Vector3(-size.x * 0.5, JAW_Y, 0.0), Vector3(size.x * 0.5, JAW_Y, 0.0), 0.2, 10)
+	for side: float in [-1.0, 1.0]:
 		var end: float = side * (size.x * 0.5 - 0.4)
-		_drum(self, 0.45, HEAD_ROOM + WING.y + 0.4, Vector3(end, (HEAD_ROOM + WING.y + 0.4) * 0.5, 0.0), DARK)
+		var tall := HEAD_ROOM + WING.y + 0.8
+		still.box(look.post(), Vector3(0.7, tall, 0.7), Vector3(end, tall * 0.5, 0.0), Basis.IDENTITY, TONE)
+		for y: float in [HEAD_ROOM + 0.5, HEAD_ROOM + WING.y - 0.5]:
+			still.box(iron, Vector3(0.84, 0.3, 0.84), Vector3(end, y, 0.0))
 		var wing := _hinge(Vector3(end, HEAD_ROOM + WING.y * 0.5, 0.0))
 		wing.set_meta("side", side)
-		_box(wing, WING, Vector3(0.0, 0.0, WING.z * 0.5), DARK)
-		for edge in [-1.0, 1.0]:
-			_box(wing, Vector3(0.6, 0.5, WING.z), Vector3(0.0, edge * (WING.y * 0.5 - 0.25), WING.z * 0.5), LIGHT)
+		var leaf := ThrowLook.Weld.new()
+		for k in 5:
+			leaf.box(beam, Vector3(WING.x * 0.7, WING.y / 5.0 - 0.04, WING.z), Vector3(0.0, WING.y * ((k + 0.5) / 5.0 - 0.5), WING.z * 0.5), Basis.IDENTITY, TONE * (0.86 + 0.09 * (k % 3)))
+		for z: float in [0.8, WING.z * 0.55]:
+			leaf.box(iron, Vector3(WING.x, WING.y - 0.6, 0.3), Vector3(0.0, 0.0, z))
+		for edge: float in [-1.0, 1.0]:
+			leaf.box(cream, Vector3(0.6, 0.5, WING.z), Vector3(0.0, edge * (WING.y * 0.5 - 0.25), WING.z * 0.5))
+		leaf.mount(wing, "Leaf")
 		_wings.append(wing)
+	still.mount(self, "Posts")
 	_pose()
 
 
@@ -85,7 +102,7 @@ func bite() -> void:
 
 
 func _pose() -> void:
-	_jaw.rotation.x = -lerpf(JAW_SHUT, JAW_OPEN, open)
+	_jaw.rotation.x = -lerpf(lerpf(JAW_SHUT, JAW_OPEN, open), JAW_AWAY, _away)
 	for wing in _wings:
 		wing.rotation.y = float(wing.get_meta("side")) * lerpf(lerpf(WING_SHUT, WING_OPEN, open), WING_AWAY, _away)
 
@@ -95,26 +112,3 @@ func _hinge(at: Vector3) -> Node3D:
 	node.position = at
 	add_child(node)
 	return node
-
-
-func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	return _show(parent, mesh, at, color)
-
-
-func _drum(parent: Node3D, radius: float, length: float, at: Vector3, color: Color) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = length
-	return _show(parent, mesh, at, color)
-
-
-func _show(parent: Node3D, mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
-	var view := MeshInstance3D.new()
-	view.mesh = mesh
-	view.material_override = Palette.solid(color, LIGHT_GLOW if color == LIGHT else 0.0)
-	view.position = at
-	parent.add_child(view)
-	return view
