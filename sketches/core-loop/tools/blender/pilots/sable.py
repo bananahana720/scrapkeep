@@ -746,7 +746,7 @@ say("light")
 # A red fox. From behind the coat hangs in the shade and turns dark red there, close to the colour of danger: BACK, a lighter orange, lies on nape, ear backs and tail, so that it looks like the face.
 BACK = srgb("dc6322")
 RED, DEEP, DUSK, SOOT, WHITE, CREAM, GREY = [srgb(h) for h in ("c74f1c", "a83c12", "7c2a10", "2a1d18", "fffcf4", "dcc09a", "b8966c")]
-FACE_WHITE = srgb("ffe8c2")  # under the blue sky a pure white turns violet and looks like plastic
+FACE_WHITE = srgb("fff0d6")  # under the blue sky a pure white turns violet and looks like plastic
 sheet = bake.Sheet(FUR, SIZE, "part")
 p, n = sheet.p, sheet.n
 inside = np.zeros(len(FUR.data.vertices), F)
@@ -841,7 +841,7 @@ lid = np.where(lower, lay(skin, SOOT, ramp(high, LOW_EDGE(along) - 9, LOW_EDGE(a
 col[is_lid] = lid[is_lid]
 ln[is_lid] = (0.0020 * ramp(off_eye, 0.0056, 0.0074))[is_lid]
 
-wool = lay(np.tile(srgb("efe2c6"), (len(p), 1)).astype(F), srgb("bda67e"), noise(p, 0.022) * 0.8)
+wool = lay(np.tile(srgb("f8eed8"), (len(p), 1)).astype(F), srgb("d8c39a"), noise(p, 0.022) * 0.7)
 col[is_wool] = wool[is_wool]
 ln[is_wool] = 0.016
 
@@ -877,8 +877,11 @@ streak = np.where(is_wool, 0.5 + (noise(p, 0.010) - 0.5) * 1.2, (streak - 0.5) *
 col = col * np.clip(0.95 + 0.14 * streak, 0.86, 1.14)[:, None]
 red = is_head | is_tail
 ln[is_head] *= np.clip(1 + (broad - 0.5) * 1.8, 0.65, 1.30)[is_head]  # locks, not a lawn
-col = lay(col, GREY, np.clip((streak - 0.54) * 1.0, 0, 0.26) * is_head * white)  # single hairs in the white, or it looks like plastic
+col = lay(col, GREY, np.clip((streak - 0.54) * 1.0, 0, 0.08) * is_head * white)  # single hairs in the white, or it looks like plastic
 col = lay(col, col.mean(1)[:, None] * v3((1.30, 1.02, 0.72)), np.clip((streak - 0.60) * 0.4, 0, 0.10) * red)
+# The cream of cheeks, ruff and collar hangs in the shade of the head already. Shaded twice it looks dusty beside the tail tip.
+pale = ramp(col[:, 2], 0.22, 0.45) * (is_head | is_jaw | is_lock | is_wool)
+ao = ao + (1 - ao) * 0.65 * pale
 col *= (0.80 + 0.20 * ao)[:, None]
 flow = np.stack([np.einsum("ij,ij->i", comb, sheet.t) * 0.5 + 0.5, np.einsum("ij,ij->i", comb, sheet.b) * 0.5 + 0.5, np.clip(ln / 0.064, 0, 1), ao], 1)
 stem = STEM
