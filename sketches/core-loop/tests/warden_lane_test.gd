@@ -105,7 +105,7 @@ func _lane() -> void:
 		await _yard.tick()
 		_note_starts(before, ball, foot, started)
 		before = _yard.attackers()
-		for enemy in _yard.pack:
+		for enemy in _standing():
 			# One that has struck may lie at the ball, where its lunge took it.
 			if before.has(enemy.get_instance_id()) or enemy.is_knocked():
 				struck[enemy] = true
@@ -122,7 +122,7 @@ func _lane() -> void:
 		await _yard.tick()
 		_note_starts(before, ball, foot, started)
 		before = _yard.attackers()
-		for enemy in _yard.pack:
+		for enemy in _standing():
 			if _blocks(enemy, leans, foot) and not before.has(enemy.get_instance_id()):
 				blocking[enemy] = "%s at %s" % [enemy.kind, (enemy.global_position - foot).snappedf(0.1)]
 	_t.check("%d Hz: nobody stands in the way to the water" % _hz, blocking.is_empty(), str(blocking.values()))
@@ -130,9 +130,14 @@ func _lane() -> void:
 	_t.check("%d Hz: nobody walks into the ball on the way off" % _hz, nearest > 0.5, "%.2f m from a %s" % [nearest, who])
 
 
+# A splitter pod is gone once it has blown up.
+func _standing() -> Array:
+	return _yard.pack.filter(func(enemy) -> bool: return is_instance_valid(enemy) and not enemy.is_dead())
+
+
 func _note_starts(before: Dictionary, ball: Vector3, foot: Vector3, started: Array) -> void:
 	for id in _yard.attackers():
-		if not before.has(id) and _blocks(instance_from_id(id), ball, foot):
+		if not before.has(id) and is_instance_id_valid(id) and _blocks(instance_from_id(id), ball, foot):
 			started.append(_yard.why(id))
 
 
@@ -150,7 +155,7 @@ func _sector() -> void:
 	for i in roundi(WATCH_S * _hz):
 		await _yard.tick()
 		var busy := _yard.attackers()
-		for enemy in _yard.pack:
+		for enemy in _standing():
 			if FreeGround.outside(shape, enemy.global_position) < 0.0 and _yard.metres_off(enemy) > NEAR_CENTRE_M \
 					and not busy.has(enemy.get_instance_id()) and _yard.free_to_go(enemy):
 				inside[enemy] = "%s %.1f m off" % [enemy.kind, _yard.metres_off(enemy)]
