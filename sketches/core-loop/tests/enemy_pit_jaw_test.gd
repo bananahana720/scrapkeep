@@ -215,17 +215,18 @@ func _pulled_out() -> void:
 	await _frames(5)
 	var hole: Vector3 = unit.global_position
 	var start: Vector3 = game.player.ball_position()
-	# Beside the ball's line by more than both bodies, near enough for the jaw behind it.
-	var friend = await _bystander(start + Vector3(-12.0, 0.0, BESIDE))
+	# Beside the ball's line by more than both bodies, near enough for the jaw behind it, and far enough on
+	# for the hook to have caught the jaw and drawn it up behind the ball.
+	var friend = await _bystander(start + Vector3(-18.0, 0.0, BESIDE))
 	var full: float = friend.hp
 	var flail = game.combat.flail
 	var thrown: int = flail.thrown
 	game.player.source.hold = {"harpoon_held": true}
-	game.player.set_velocity_now(Vector3(-14.0, 0.0, 0.0), "test")
+	game.player.set_velocity_now(Vector3(-16.0, 0.0, 0.0), "test")
 	game.player.grapple_to(unit.global_position, Vector3.UP, unit)
 	var low := INF
 	var low_at := Vector3.ZERO
-	for tick in roundi(rate * 1.2):
+	for tick in roundi(rate * 1.9):
 		await physics_frame
 		var speed: float = game.player.planar_velocity().length()
 		if speed < low:
@@ -271,8 +272,9 @@ func _one_at_a_time() -> void:
 		var busy := pair.filter(func(jaw): return jaw.phase != jaw.Phase.ROAM)
 		both += 1 if busy.size() > 1 else 0
 		if thrown_at < 0:
-			if busy.size() == 1 and busy[0].windup_run() > 0.95:
-				game.player.source.hold = {"move": Vector2(1.0, 0.0)}
+			# A light touch at the last moment: full steering for longer and the ball rolls away over the jaw.
+			if busy.size() == 1 and busy[0].windup_run() > 0.98:
+				game.player.source.hold = {"move": Vector2(0.35, 0.0)}
 			if pair[0].bitten + pair[1].bitten > 0:
 				thrown_at = tick
 		elif tick == thrown_at + 10:
@@ -285,6 +287,7 @@ func _one_at_a_time() -> void:
 			if not busy.is_empty():
 				next_at = tick
 				break
+	game.player.source.hold = {}
 	var right: Vector3 = game.camera.yaw_basis().x
 	t.eq("never two jaws at once", both, 0)
 	t.check("a ball that steers right is thrown right", thrown_at >= 0 and way.length() > 8.0 and way.normalized().dot(right) > 0.9, str(way))

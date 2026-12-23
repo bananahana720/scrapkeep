@@ -159,7 +159,8 @@ func _towed(kind: String) -> void:
 	var knocks := _heard("tow_rattle")
 	t.check("%s clanks once and rattles behind the ball" % kind, _heard("tow_clank") == 1 and knocks >= 12, "%d and %d" % [_heard("tow_clank"), knocks])
 	t.check("%s is let go after three to four seconds" % kind, ticks >= hz * 3 and ticks <= hz * 4, "%.2f s" % (float(ticks) / hz))
-	t.check("%s and lies open" % kind, unit.recovering() and unit.torn_off() and unit.get_collision_layer_value(3), "")
+	await _frames(2)
+	t.check("%s and lies open" % kind, unit.recovering() and unit.torn_off() and unit.get_collision_layer_value(3), "recovering %s, down %s, solid %s" % [unit.recovering(), unit.torn_off(), unit.get_collision_layer_value(3)])
 	await _frames(roundi(hz * (Crew.GET_UP_S + 0.2)))
 	t.eq("%s is silent once the line is broken" % kind, _heard("tow_rattle"), knocks)
 	t.check("%s stands up again" % kind, not unit.torn_off() and unit.global_basis.y.normalized().dot(Vector3.UP) > 0.99, "up %.2f" % unit.global_basis.y.normalized().dot(Vector3.UP))
@@ -186,7 +187,8 @@ func _bowls_over() -> void:
 	var other = await _spawn("chaser", START.x + 25.0, START.y)
 	other.set_physics_process(false)
 	var unit = await _spawn("hooker", START.x - 6.0, START.y)
-	game.player.reset_to(_ground(START.x, START.y - 1.8), Vector3(SPEED, 0.0, 0.0))
+	# The ball passes the other machine, the one behind it does not.
+	game.player.reset_to(_ground(START.x, START.y - 2.2), Vector3(SPEED, 0.0, 0.0))
 	unit.take_in_tow()
 	var before: float = other.hp
 	await _frames(hz * 2)
