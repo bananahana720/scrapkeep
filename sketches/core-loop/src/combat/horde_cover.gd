@@ -56,7 +56,7 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 		if not is_instance_valid(candidate):
 			continue
 		var body := candidate as Enemy
-		if body.is_proxy_rendered() or body.is_dead():
+		if body == null or body.is_proxy_rendered() or body.is_dead():
 			continue
 		var center: Vector3 = body.global_position - ball
 		var reach: float = body.hull_reach()
