@@ -79,6 +79,8 @@ var _since := {}
 var _since_boss := INF
 var _used_in_act := {}
 var _last_speaker := ""
+# Who had the last line of a moment that goes round in turns.
+var _last_turn := ""
 # The last line said, and the lines that have to come again.
 var _last := {}
 var _again: Array = []
@@ -114,6 +116,7 @@ func start_run(run_seed: int, run_no: int, heard_so_far: Dictionary) -> void:
 	_since_boss = INF
 	_used_in_act.clear()
 	_last_speaker = ""
+	_last_turn = ""
 	_last = {}
 	_again.clear()
 	_answered = false
@@ -177,6 +180,15 @@ func forget(moment: String, why := "") -> void:
 	_waiting.erase(moment)
 
 
+# What a moment was about is no longer so: it is let go, and a line of it that was cut, or is cut
+# from now on, does not come again.
+func over(moment: String) -> void:
+	forget(moment, "over")
+	_again = _again.filter(func(kept): return kept.moment != moment)
+	if _last.get("moment", "") == moment:
+		_last.over = true
+
+
 func waiting() -> bool:
 	return not (_waiting.is_empty() and _again.is_empty())
 
@@ -202,7 +214,8 @@ func cut() -> void:
 		heard[row.id] = _last.was
 	(recent.get(row.speaker, []) as Array).pop_back()
 	_last_speaker = ""
-	if not MOMENTS[_last.moment].get("after_fight", false):
+	_last_turn = _last.turn
+	if not (MOMENTS[_last.moment].get("after_fight", false) or _last.get("over", false)):
 		_again.append({"row": row, "moment": _last.moment})
 	_rest = minf(_rest, CUT_REST)
 	dropped.emit(_last.moment, "cut")
@@ -344,7 +357,7 @@ func _come_again(scene: Dictionary) -> Dictionary:
 
 # What saying a line changes.
 func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
-	_last = {"row": row, "moment": moment, "was": int(heard.get(row.id, -1))}
+	_last = {"row": row, "moment": moment, "was": int(heard.get(row.id, -1)), "turn": _last_turn}
 	_again = _again.filter(func(kept): return kept.row.id != row.id)
 	heard[row.id] = _run_no
 	picked.emit(String(row.id), moment)
@@ -352,6 +365,8 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 	marks.append(String(row.get("family", "")).split(";", false))
 	recent[row.speaker] = marks.slice(-KEPT)
 	_last_speaker = row.speaker
+	if MOMENTS[moment].get("in_turns", false):
+		_last_turn = row.speaker
 	_said += 1
 	_since_said = 0.0
 	_rest = maxf(_draw_rest(int(scene.get("act", 1))), MOMENTS[moment].get("hush", {}).get(row.speaker, 0.0))
@@ -365,7 +380,7 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 
 # `alone` names the only waiting moments that may be answered now, if not all of them may.
 func _pick(scene: Dictionary, alone: Array) -> Dictionary:
-	var pair_waits := _pair_waits(scene)
+	var pair_waits := _can_come("pair_setup", scene)
 	var owed := first_call_due(scene)
 	var candidates: Array = []
 	# Whoever is passed over for another's turn says so, should their wait run out.
@@ -381,6 +396,8 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			why = "answered"
 		elif owed and (moment == "pair_setup" or rule.get("greeting", false) \
 				or float(_waiting[moment].held) < float(rule.get("patient", 0.0))):
+			why = "opening"
+		elif rule.get("gives_way", false) and (pair_waits or _can_come("opening", scene)):
 			why = "opening"
 		elif _place_age < float(rule.get("after_arrival", 0.0)):
 			why = "arrived"
@@ -418,9 +435,10 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 		"over": candidates.slice(1).map(func(c): return c.row.id),
 		"also_waiting": _waiting.keys().filter(func(m): return m != best.moment)}
 	_said_now(row, best.moment, scene)
-	# Whatever else happened in the same breath is not saved for later, save what is first or patient.
+	# Whatever else happened in the same breath is not saved for later, save what is first, patient or kept.
 	for moment in _waiting.keys():
-		if moment == best.moment or not (MOMENTS[moment].get("first", false) or MOMENTS[moment].has("patient")):
+		var other: Dictionary = MOMENTS[moment]
+		if moment == best.moment or not (other.get("first", false) or other.has("patient") or other.get("kept", false)):
 			if moment != best.moment:
 				var fitted := candidates.any(func(c): return c.moment == moment)
 				dropped.emit(moment, "outranked" if fitted else String(_waiting[moment].why))
@@ -590,6 +608,8 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 		return false
 	if not rule.get("fixed", false) and _marked_out(speaker, String(row.get("family", ""))):
 		return false
+	if rule.get("in_turns", false) and speaker in PILOTS and _last_turn in PILOTS:
+		return false
 	if int(row.get("words", 0)) > int(rule.get("words", WORDS)) and not rule.get("first_call", false):
 		return false
 	var follows := String(row.get("follows", ""))
@@ -610,18 +630,15 @@ func first_call_due(scene: Dictionary) -> bool:
 	return false
 
 
-# A pilot's first line in the game has first call: until it is said, that pilot says nothing else.
-func _pair_waits(scene: Dictionary) -> bool:
-	if not _pair_due(scene):
+# Whether a moment is waiting that still has a line for this run and this place.
+func _can_come(moment: String, scene: Dictionary) -> bool:
+	if not _waiting.has(moment):
 		return false
-	var pilot := String(scene.get("pilot", ""))
-	return _rows_by_moment.get("pair_setup", []).any(func(row):
-		return row.speaker == pilot and int(heard.get(row.id, -1)) != _run_no \
-			and ((row.get("act", []) as Array).is_empty() or row.act.has(int(scene.get("act", 1)))))
-
-
-func _pair_due(scene: Dictionary) -> bool:
-	return _odds("pair_setup", scene)
+	var rule: Dictionary = MOMENTS[moment]
+	if rule.get("odds", false) and not _odds(moment, scene):
+		return false
+	var facts := _facts_of(moment, scene)
+	return _in_turn(moment, rule, scene).any(func(row): return _fits(row, rule, facts, scene))
 
 
 # Certain on a pilot's first run, later in one run out of PAIR_ODDS.
@@ -635,9 +652,13 @@ func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:
 	if "after:turn" in String(row.get("family", "")).split(";", false):
 		specific += 1
 	for key in ["place", "pilot", "follows", "thing"]:
-		# A pilot's own name in the pilot column says nothing more than who speaks.
-		if String(row.get(key, "")) != "" and not (key == "pilot" and row.pilot == row.speaker):
+		# A pilot's own name in the pilot column says nothing more than who speaks, and neither does a
+		# crew's own park.
+		var own: bool = (key == "pilot" and row.get(key) == row.speaker) or (key == "place" and row.speaker in CREWS)
+		if String(row.get(key, "")) != "" and not own:
 			specific += 1
+	if rule.get("in_turns", false):
+		specific += 2 if _leads_quiet(row) else int(row.speaker in PILOTS)
 	return {"row": row, "moment": moment, "first": _leads(rule), "specific": specific, "rank": int(rule.rank), "last": last,
 		"fresh": last < 0 or _run_no - last > int(row.get("rests", RESTS)),
 		"draw": hash([_run_seed, String(row.id)])}

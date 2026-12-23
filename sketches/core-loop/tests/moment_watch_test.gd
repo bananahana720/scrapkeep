@@ -8,6 +8,7 @@ const Profile := preload("res://src/core/profile.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
+const MomentRows := preload("res://src/core/moment_rows.gd")
 
 # What happens in a run, turned into moments (moment_watch.gd), and what is kept from run to
 # run. The game around it is stood in for; the run state, profile and event bus are real.
@@ -20,6 +21,9 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 #   --plant-fresh-clock    the Warden's dry spell starts over whenever the ball leaves
 #   --plant-no-hello-rest  a pilot's first words are timed from when the hello went up
 #   --plant-full-first-rest  a first run's opening sits out a full rest after the hello
+#   --plant-turn-once      the answer to the knocked wall is offered once and then lost
+#   --plant-mark-anywhere  a line names the mark on the wall where nobody can see it
+#   --plant-stale-floats   the floats are still remarked on when they are gone
 
 const DIR := "user://moment_watch_test"
 const HZ := [60.0, 90.0, 120.0]
@@ -63,6 +67,7 @@ class Ctx extends RefCounted:
 	var stages = ParkDefs
 	var profile
 	var screen_busy = null
+	var terrain = null
 	var destructibles = null
 	var flow
 
@@ -146,6 +151,30 @@ class FullFirstRest extends Watch:
 		return 0.0
 
 
+class TurnOnce extends Watch:
+	func _watch_turn(delta: float) -> void:
+		super(delta)
+		_turn_said = _turn_said or director.is_waiting("turn")
+
+
+class MarkAnywhere extends Watch:
+	func _watch_turn(delta: float) -> void:
+		_mark_left = MARK_S
+		super(delta)
+
+
+class StaleFloats extends Watch:
+	func _end_of(_what: String) -> void:
+		pass
+
+
+class Ground extends RefCounted:
+	var park := {"trace_rows": []}
+
+	func map() -> Ground:
+		return self
+
+
 class NoFarewell extends Watch:
 	func _farewell(_boss: String) -> void:
 		pass
@@ -164,6 +193,8 @@ func _initialize() -> void:
 	_cut_off()
 	_opening()
 	_dry_warden()
+	_turn()
+	_floats()
 	_farewells()
 	_saves()
 	for game in _games:
@@ -188,6 +219,9 @@ static func _rows(unasked := []) -> Array:
 	rows.append({"id": "bye", "speaker": "brindle", "moment": "boss_beat", "text": "bye", "words": 1,
 		"needs": ["phase=defeat"], "act": [1], "place": "park_slag_bowl"})
 	rows.append({"id": "wall", "speaker": "moss", "moment": "turn", "text": "turn", "words": 1, "thing": "knocks"})
+	rows.append({"id": "wall.unseen", "speaker": "moss", "moment": "turn", "text": "turn without it", "words": 1})
+	rows.append({"id": "floats", "speaker": "moss", "moment": "floats_joined", "text": "floats", "words": 1})
+	rows.append({"id": "lost", "speaker": "moss", "moment": "floats_left", "text": "lost", "words": 1, "needs": ["cause=lost"]})
 	rows.append({"id": "evening", "speaker": "moss", "moment": "present_used", "text": "evening", "words": 1,
 		"needs": ["evening>=1", "not_yet=where"]})
 	rows.append({"id": "evening.again", "speaker": "moss", "moment": "present_used", "text": "evening.again", "words": 1,
@@ -228,7 +262,10 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 		else (FreshClock if T.plant_active("--plant-fresh-clock")
 		else (NoHelloRest if T.plant_active("--plant-no-hello-rest")
 		else (FullFirstRest if T.plant_active("--plant-full-first-rest")
-		else (NoFarewell if T.plant_active("--plant-no-farewell") else Watch)))))).new()
+		else (NoFarewell if T.plant_active("--plant-no-farewell")
+		else (TurnOnce if T.plant_active("--plant-turn-once")
+		else (MarkAnywhere if T.plant_active("--plant-mark-anywhere")
+		else (StaleFloats if T.plant_active("--plant-stale-floats") else Watch))))))))).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
 	watch.setup(game, drawer, _rows(unasked))
@@ -566,6 +603,84 @@ func _opening() -> void:
 	_play(other, 300.0, 0.1)
 	_t.eq("and the rest in quiet stretches, a trace or none", theirs.call(),
 		["their.0", "their.1", "their.2", "their.3", "their.4"])
+
+
+# The pilot answers a wall somebody knocked on, in one room of one park.
+func _turn() -> void:
+	var room: Vector2 = MomentRows.TURN.at
+	var far := Vector3(room.x, 0.0, room.y - 300.0)
+	var inside := Vector3(room.x, 0.0, room.y)
+	var beyond := Vector3(room.x + 200.0, 0.0, room.y + 100.0)
+	var enter := func(name: String, stage: int, knocks: bool) -> Array:
+		var rig := _game(_profile(name))
+		rig[0].ctx.terrain = Ground.new()
+		if knocks:
+			rig[0].ctx.terrain.park.trace_rows = [{"id": "w", "kind": "knocks"}]
+		rig[0].ctx.run.stage = stage
+		rig[0].player.at = far
+		rig[0].events.stage_entered.emit(stage, false)
+		_play(rig, 60.0, 0.1)
+		rig[2].lines.clear()
+		return rig
+	var count := func(rig: Array) -> int: return rig[2].lines.count("turn without it")
+	var named := func(rig: Array) -> int: return rig[2].lines.count("turn")
+	var hall: Array = enter.call("turn_room", 4, false)
+	_play(hall, 30.0, 0.1)
+	_t.eq("nothing on the way there", count.call(hall), 0)
+	hall[0].player.at = inside
+	hall[2].fighting = true
+	_play(hall, 90.0, 0.1)
+	_t.eq("nor in the fight that waits in the room", count.call(hall), 0)
+	hall[2].fighting = false
+	hall[0].player.at = beyond
+	_play(hall, 1.0, 0.1)
+	_t.eq("the first free moment after it has the answer", count.call(hall), 1)
+	_play(hall, 200.0, 0.1)
+	_t.eq("once", count.call(hall), 1)
+	var round_it: Array = enter.call("turn_missed", 4, false)
+	round_it[0].player.at = beyond
+	_play(round_it, 12.0, 0.1)
+	_t.eq("whoever went round the room answers in the next quiet", count.call(round_it), 1)
+	var marked: Array = enter.call("turn_marked", 4, true)
+	marked[0].player.at = inside
+	_play(marked, 5.0, 0.1)
+	_t.eq("where the knocks can be seen, the room alone is not enough", [count.call(marked), named.call(marked)], [0, 0])
+	marked[0].events.moment_seen.emit("trace_seen", {"by": "knocks", "beside": "", "id": "w"})
+	_play(marked, 1.0, 0.1)
+	_t.eq("seeing them is, and the line may name them", [count.call(marked), named.call(marked)], [0, 1])
+	var late: Array = enter.call("turn_late", 4, true)
+	late[0].player.at = inside
+	late[2].fighting = true
+	late[0].events.moment_seen.emit("trace_seen", {"by": "knocks", "beside": "", "id": "w"})
+	_play(late, 20.0, 0.1)
+	late[2].fighting = false
+	_play(late, 1.0, 0.1)
+	_t.eq("after a fight the mark is out of sight and nobody names it", [count.call(late), named.call(late)], [1, 0])
+	for rig in [hall, round_it]:
+		_t.eq("nor where there is none", named.call(rig), 0)
+	var other: Array = enter.call("turn_elsewhere", 3, false)
+	other[0].player.at = inside
+	_play(other, 60.0, 0.1)
+	_t.eq("the same spot in another park is only a spot", count.call(other), 0)
+
+
+func _floats() -> void:
+	var tell := func(name: String, then: Callable) -> Array:
+		var rig := _game(_profile(name))
+		_settle(rig)
+		rig[2].fighting = true
+		rig[0].events.moment_seen.emit("floats_joined", {"by": "float", "count": 3})
+		_play(rig, 2.0, 0.1)
+		then.call(rig[0].events)
+		rig[2].fighting = false
+		_play(rig, 2.0, 0.1)
+		return rig[2].lines
+	_t.eq("the floats are remarked on after a short fight", tell.call("floats", func(_events): pass), ["floats"])
+	_t.eq("not once they have scattered", tell.call("floats_gone", func(events): events.world_fact.emit("floats_scattered", Vector3.ZERO)), [])
+	_t.eq("lost on the way, that is the remark", tell.call("floats_lost",
+		func(events): events.moment_seen.emit("floats_left", {"by": "float", "cause": "lost"})), ["lost"])
+	_t.eq("a goodbye is no loss", tell.call("floats_bye",
+		func(events): events.moment_seen.emit("floats_left", {"by": "float", "cause": "parted"})), [])
 
 
 # Saves from before the lines had a memory, or a run had facts.

@@ -229,6 +229,9 @@ func _process(delta: float) -> void:
 		_look_out()
 	var state = ctx.player.state
 	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, _enemies, _marked, -ctx.camera.yaw_basis().z, _rival())
+	# They all wave at once, and that is one thing to talk about.
+	if flock.happened.any(func(thing: Array) -> bool: return thing[0] == "bye"):
+		ctx.events.moment_seen.emit("floats_left", {"by": "float", "count": 0, "cause": "parted"})
 	for thing in flock.happened:
 		_tell(thing[0], thing[1], thing[2])
 	flock.happened.clear()
@@ -358,7 +361,7 @@ func _tell(what: String, at: Vector3, force: float) -> void:
 	if FACTS.has(what):
 		ctx.events.world_fact.emit(FACTS[what], at)
 	if MOMENTS.has(what):
-		ctx.events.moment_seen.emit(MOMENTS[what], {"by": "barrow"} if what.begins_with("barrow_") else {"by": "pipe_crew", "best": _crew.crew.best()} if what.begins_with("crew_") else {"by": "dam_judge", "best": _judges.marks.max()} if what.begins_with("judges_") else {"by": "float", "count": flock.following()})
+		ctx.events.moment_seen.emit(MOMENTS[what], {"by": "barrow"} if what.begins_with("barrow_") else {"by": "pipe_crew", "best": _crew.crew.best()} if what.begins_with("crew_") else {"by": "dam_judge", "best": _judges.marks.max()} if what.begins_with("judges_") else {"by": "float", "count": flock.following(), "cause": "lost" if what == "left" else ""})
 	if not SOUNDS.has(what) or _sound_wait > 0.0:
 		return
 	for voice in _voices:

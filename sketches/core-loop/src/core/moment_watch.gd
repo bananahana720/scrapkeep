@@ -53,6 +53,8 @@ const QUIET_S := 40.0
 const FIRST_QUIET_S := 10.0
 const WARDEN_DRY_S := 40.0
 const ROLLING_MPS := 3.0
+# How long after a mark was seen a line may still point at it.
+const MARK_S := 4.0
 const LOW_HULL := 0.3
 const PACK_M := 30.0
 # The rest after the crew's hello while the pilot's first words are owed, in a player's first run.
@@ -87,6 +89,12 @@ var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
 var _opening_ready := 0
+# Whether the pilot owes the knocks an answer, whether it was given, and for how much longer the mark on the wall
+# counts as seen: only so long may a line name it.
+var _turn_due := false
+var _turn_said := false
+var _mark_left := 0.0
+var _turn_things: Array = []
 # The Warden whose dry spell is counted (by run and stage, so a retry keeps the count), the body
 # last seen for it and what that had left, the seconds by it without a dent, and whether it has
 # had its hint.
@@ -131,6 +139,7 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	events.player_died.connect(_on_player_died)
 	events.near_miss.connect(func(_kind: String, _at: Vector3): notice("near_miss"))
 	events.moment_seen.connect(notice)
+	events.world_fact.connect(func(fact: String, _at: Vector3): _end_of(fact))
 	events.bumped.connect(_on_bumped)
 	# A rescue is named by its quest; a line knows the pilot it lets out.
 	events.rescue_completed.connect(func(quest: String):
@@ -172,6 +181,7 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 		detail = {"phase": _boss_phase}.merged(detail, true)
 	if moment == "trace_seen":
 		detail = detail.merged({"things": [detail.get("by", ""), detail.get("beside", ""), detail.get("id", "")]})
+	_end_of(moment)
 	director.notice(moment, detail)
 	if moment == "beat_felt":
 		_pair("first_beat")
@@ -179,7 +189,14 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 		_open("trace")
 		_pair("first_trace")
 		if "knocks" in detail.things:
-			director.notice("turn", {"things": detail.things})
+			_turn_due = true
+			_mark_left = MARK_S
+
+
+# What waits to be remarked on is no longer so.
+func _end_of(what: String) -> void:
+	for moment in MomentRows.ENDS.get(what, []):
+		director.over(moment)
 
 
 # A cage has just opened and `who` is out of it, a pilot or a neighbour. Returns at once the id
@@ -255,6 +272,7 @@ func step(delta: float) -> void:
 	if not over.is_empty():
 		notice("fight_over", over)
 	_watch_opening()
+	_watch_turn(delta)
 	_watch_greeting()
 	_watch_warden(delta)
 	_watch_reading(delta)
@@ -266,6 +284,8 @@ func step(delta: float) -> void:
 		return
 	if director.last_pick.moment == "warden_dry":
 		_dry_told = true
+	elif director.last_pick.moment == "turn":
+		_turn_said = true
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
@@ -454,6 +474,8 @@ func _watch_quiet(delta: float) -> void:
 		_calm = 0.0
 		_open("quiet")
 		_pair("first_quiet")
+		if _past_turn():
+			_turn_due = true
 		if _zone() == PAIR_FALLBACK_ZONE and not _pilot() in PAIR_KEEPS_WAITING:
 			_pair(PAIR_TRIGGERS.get(_pilot(), ""))
 
@@ -484,10 +506,36 @@ func _watch_fights() -> void:
 	_fight_was = fighting
 
 
-func _has_traces() -> bool:
+func _traces() -> Array:
 	var terrain = _game.ctx.get("terrain")
 	var map = terrain.map() if terrain != null else null
-	return map != null and "park" in map and not (map.park.get("trace_rows", []) as Array).is_empty()
+	return map.park.get("trace_rows", []) if map != null and "park" in map else []
+
+
+func _has_traces() -> bool:
+	return not _traces().is_empty()
+
+
+# The pilot answers the knocked wall as soon as they may, and is asked again until they have.
+func _watch_turn(delta: float) -> void:
+	_mark_left = maxf(0.0, _mark_left - delta)
+	if _turn_said:
+		return
+	if not _turn_due and _in_turn_room() and not _traces().any(func(row): return row.get("kind", "") == "knocks"):
+		_turn_due = true
+	var things := ["knocks"] if _mark_left > 0.0 else []
+	if _turn_due and not hushed() and (things != _turn_things or not director.is_waiting("turn")):
+		_turn_things = things
+		director.notice("turn", {"things": things})
+
+
+func _in_turn_room() -> bool:
+	var ball: Vector3 = _game.player.shown_position()
+	return _zone() == MomentRows.TURN.zone and Vector2(ball.x, ball.z).distance_to(MomentRows.TURN.at) <= float(MomentRows.TURN.within)
+
+
+func _past_turn() -> bool:
+	return _zone() == MomentRows.TURN.zone and _game.player.shown_position().z > MomentRows.TURN.at.y + float(MomentRows.TURN.within)
 
 
 # A fight or a higher card may take a line down before anybody could have read it.
@@ -568,6 +616,8 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 	_calm = 0.0
 	_finisher = ""
 	_fight.reset()
+	_turn_due = false
+	_mark_left = 0.0
 	director.enter_place()
 	if run.run_id != _run_id:
 		_run_id = run.run_id
@@ -585,6 +635,7 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		_finishers.clear()
 		_habit = ""
 		_opening_ready = 0
+		_turn_said = false
 		if new_run:
 			director.notice("first_words")
 	var breakables = _game.ctx.destructibles

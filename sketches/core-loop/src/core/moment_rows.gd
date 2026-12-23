@@ -35,14 +35,17 @@ extends RefCounted
 # that it does not tread on the park's own gate. greeting: not said while the pilot still owes an
 # opening. before_greetings: when both may be said, this one goes first, and a greeting takes a later
 # turn. patient: seconds a fight, an opening still owed or a line on air may hold it before its wait
-# starts; another line does not throw it away. gap: the quiet it needs after another line, in place of the whole rest. plainest_first: the first of its rows is the only
+# starts; another line does not throw it away. kept: another line does not throw it away either, and its wait runs on.
+# in_turns: a pilot never has two of these in a row, and has the next one after anybody else's; a line that leads goes
+# before both. gives_way: it is not answered while an opening or a pair_setup waits that still has a line.
+# gap: the quiet it needs after another line, in place of the whole rest. plainest_first: the first of its rows is the only
 # one offered until it has been heard. carries: its line is chosen as the deed happens, is kept
 # into the next park and no further, and is not checked against where the ball is when it is said.
 
 const ROWS := {
 	"turn": {"rank": 99, "wait": 60.0, "first": true, "set_piece": true, "fixed": true, "odds": true, "must_read": true,
 		"hush": {"tally": 60.0}},
-	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true,
+	"opening": {"rank": 98, "wait": 2.0, "gap": 30.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true,
 		"after_arrival": 15.0},
 	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
 	"boss_beat": {"rank": 90, "wait": 3.0, "set_piece": true, "boss": true, "after_hush": true},
@@ -50,7 +53,7 @@ const ROWS := {
 		"must_read": true, "carries": true, "also": "boss_beat"},
 	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},
 	"warden_dry": {"rank": 88, "wait": 2.0, "in_fight": true, "set_piece": true, "words": 8, "plainest_first": true},
-	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},
+	"pair_setup": {"rank": 85, "wait": 8.0, "gap": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},
 	"first_words": {"rank": 80, "wait": 80.0, "after_arrival": 15.0, "greeting": true},
 	"back_again": {"rank": 70, "wait": 20.0},
 	"same_hole": {"rank": 65, "wait": 4.0},
@@ -72,22 +75,22 @@ const ROWS := {
 		"patient": 45.0, "gap": 8.0},
 	"trick_repeated": {"rank": 48, "wait": 4.0, "words": 8},
 	"beat_felt": {"rank": 45, "wait": 2.5, "per_act": 1},
-	"trace_seen": {"rank": 40, "wait": 2.5, "quiet": true},
+	"trace_seen": {"rank": 40, "wait": 2.5, "gap": 8.0, "quiet": true},
 	"pack_idle": {"rank": 39, "wait": 2.5, "set_piece": true, "words": 8},
 	"pack_work": {"rank": 38, "wait": 2.0, "every": 45.0, "set_piece": true, "words": 8},
-	"floats_back": {"rank": 37, "wait": 3.0, "every": 60.0},
-	"floats_joined": {"rank": 36, "wait": 3.0, "every": 60.0},
+	"floats_back": {"rank": 37, "wait": 25.0, "gap": 8.0, "every": 60.0, "set_piece": true, "kept": true},
+	"floats_joined": {"rank": 36, "wait": 25.0, "every": 60.0, "set_piece": true, "kept": true},
 	"barrow_beaten": {"rank": 33, "wait": 3.0},
 	"barrow_wins": {"rank": 33, "wait": 3.0},
 	"judges_score": {"rank": 31, "wait": 3.0},
 	"crew_scored": {"rank": 32, "wait": 3.0, "every": 20.0},
 	"crew_rammed": {"rank": 33, "wait": 3.0},
-	"floats_left": {"rank": 34, "wait": 4.0, "every": 60.0},
+	"floats_left": {"rank": 34, "wait": 25.0, "gap": 8.0, "every": 60.0, "set_piece": true, "kept": true},
 	"flight_stupid": {"rank": 35, "wait": 2.0, "words": 8},
 	"flight_long": {"rank": 30, "wait": 2.0, "words": 8},
-	"fight_over": {"rank": 36, "wait": 2.0, "every": 75.0, "after_fight": true, "words": 8},
+	"fight_over": {"rank": 36, "wait": 2.0, "every": 75.0, "after_fight": true, "gives_way": true, "words": 8},
 	"near_miss": {"rank": 20, "wait": 1.5, "every": 60.0, "words": 8},
-	"quiet_long": {"rank": 10, "wait": 2.0, "quiet": true},
+	"quiet_long": {"rank": 10, "wait": 2.0, "quiet": true, "in_turns": true},
 }
 
 # Machines and neighbours that have words, and the name a caption gives each. None has a
@@ -98,6 +101,17 @@ const VOICES := {
 	"fleet_ramp_flipper": "Ramp Flipper",
 	"dam_judge": "Railing hand", "pit_diner": "Miner", "rope_hand": "Rope hand",
 }
+
+# What a moment or a world_fact puts an end to: nobody talks about it any more.
+const ENDS := {
+	"floats_scattered": ["floats_joined", "floats_back"],
+	"floats_left": ["floats_joined", "floats_back"],
+	"floats_joined": ["floats_left"],
+}
+
+# Where a pilot answers the knocks in a wall: the park, the room, how near counts as in it, and that whoever is
+# further along z has been past. The place stands in until a trace of the kind "knocks" lies in that park.
+const TURN := {"zone": "2-2", "at": Vector2(0.0, -20.0), "within": 45.0}
 
 # What each line of a pilot's opening waits for, in order: rolling, a quiet stretch, a trace
 # (a quiet stretch where the park has none), a long quiet, a launch. A pilot without
