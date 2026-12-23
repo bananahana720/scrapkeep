@@ -6,6 +6,7 @@ extends SceneTree
 #     -- --out=/abs/flights.json --count=20
 # --only=kite,tram flies just those ways.
 # With --road in place of those two it rolls a ball over the road out instead, at both ends of where its crest may lie.
+# With --edges it rolls badly aimed balls at the edges of that road and over the stones round the tip, W held.
 # Real Jolt contacts, the real sail, drag and net, no enemies and no rescue.
 const Terrain := preload("res://src/world/terrain.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
@@ -82,6 +83,10 @@ func _run() -> void:
 	terrain.finish_scatter(1)
 	if "--road" in OS.get_cmdline_user_args():
 		await _roads(world)
+		quit()
+		return
+	if "--edges" in OS.get_cmdline_user_args():
+		await _edges(world)
 		quit()
 		return
 	_plan()
@@ -164,6 +169,82 @@ func _roads(world: Node3D) -> void:
 					terrain.height(p.x, p.z), p.x, player.state.velocity.snappedf(0.1)])
 		road.free()
 		await physics_frame
+
+
+# Straight and slanted, on both sides, with the tip standing at either side. A ball that stands still is told with its place.
+func _edges(world: Node3D) -> void:
+	const START_M := 46.0
+	const RUN_S := 10.0
+	var lines: Array[Dictionary] = []
+	for speed: float in [8.0, 15.0, 25.0]:
+		for turn: float in [-20.0, 0.0, 20.0]:
+			for edge: float in [-IsleRig.ROAD_EDGE_M, IsleRig.ROAD_EDGE_M]:
+				lines.append({"what": "edge", "aim": edge, "turn": turn, "speed": speed})
+			for beside: float in [-5.0, 0.0, 5.0]:
+				lines.append({"what": "stones", "aim": beside, "turn": turn, "speed": speed})
+	for line in lines:
+		var player := PlayerBall.new()
+		var events := GameEvents.new()
+		world.add_child(events)
+		world.add_child(player)
+		player.source = Intent.Scripted.new()
+		player.setup(tuning, events, terrain.spawn_point(1))
+		player.set_process(false)
+		player.source.hold = {"move": Vector2(0, 1)}
+		line.player = player
+	for ahead: float in [IsleRig.CREST_NEAR, IsleRig.CREST_FAR]:
+		for side: float in [-1.0, 1.0]:
+			var crest := Vector3(0, 0, CENTRE.z + ahead)
+			crest.y = terrain.height(0, crest.z) + IsleRig.ROAD_RISE_M
+			var foot := Vector3(IsleRig.ASIDE_M * side, 0, crest.z)
+			foot.y = terrain.height(foot.x, foot.z)
+			var road := IsleRig.build_road(crest, foot, terrain, IsleRig.GATES_AT - ahead)
+			world.add_child(road)
+			var tip := _tip(foot + Vector3.DOWN * IsleRig.STUCK_M)
+			world.add_child(tip)
+			for line in lines:
+				var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(line.turn))
+				var aim: Vector3 = Vector3(line.aim, 0, crest.z) if line.what == "edge" else foot + Vector3.RIGHT * line.aim
+				var from: Vector3 = aim - way * START_M
+				from.y = terrain.height(from.x, from.z) + Tuning.RADIUS * 1.05
+				line.player.drive_basis = Basis.looking_at(way)
+				line.player.reset_to(from, way * line.speed)
+				line.merge({"slowest": INF, "slow_at": from, "still": 0, "longest": 0, "nearest": INF}, true)
+			for tick in roundi(HZ * RUN_S):
+				await physics_frame
+				for line in lines:
+					var p: Vector3 = line.player.shown_position()
+					# Only what happens on the road and the stones counts, not the bowl's rim behind them.
+					if tick < 2 or p.z > CENTRE.z + IsleRig.GATES_AT:
+						continue
+					var pace: float = line.player.state.velocity.length()
+					line.nearest = minf(line.nearest, (p - foot).slide(Vector3.UP).length())
+					line.still = line.still + 1 if pace < 1.0 else 0
+					line.longest = maxi(line.longest, line.still)
+					if pace < line.slowest:
+						line.slowest = pace
+						line.slow_at = p
+			for line in lines:
+				print("EDGE crest=%.0f tip=%+.0f %s aim=%+.0f turn=%+.0f speed=%.0f slowest=%.1f at=%s stood=%.2fs nearest to the tip=%.1f end=%s v=%.1f" % [
+					crest.z, foot.x, line.what, line.aim, line.turn, line.speed, line.slowest, line.slow_at.snappedf(0.1), float(line.longest) / HZ,
+					line.nearest, line.player.shown_position().snappedf(0.1), line.player.state.velocity.length()])
+			road.free()
+			tip.free()
+			await physics_frame
+
+
+# The cone of the tip's collision model.
+static func _tip(at: Vector3) -> StaticBody3D:
+	var cone := PackedVector3Array([Vector3.ZERO])
+	for k in 12:
+		cone.append(Vector3(0, 49, 20.8).rotated(Vector3.UP, TAU * k / 12))
+	var shape := CollisionShape3D.new()
+	shape.shape = ConvexPolygonShape3D.new()
+	shape.shape.points = cone
+	var body := StaticBody3D.new()
+	body.add_child(shape)
+	body.position = at
+	return body
 
 
 # The road's surface under the ball, by a ray, because the terrain does not know of it.

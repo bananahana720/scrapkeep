@@ -402,9 +402,10 @@ func _raise(delta: float) -> void:
 		var crest := Vector3(rest.origin.x, 0.0, rest.origin.z + _crest)
 		crest.y = _ground.height(crest.x, crest.z) + ROAD_RISE_M
 		_road = build_road(crest, _foot(), _ground, GATES_AT - _crest)
-		landmark.add_child(_road)
-		_road.top_level = true
+		# Beside the mountain and not under it: it is ground, and the story plate that lay here is lifted onto it.
+		landmark.get_parent().add_child(_road)
 		_road.global_transform = Transform3D.IDENTITY
+		_ground.surface_moved()
 		_blow(crest, Vector3(ROAD_EDGE_M, 1, ROAD_RUN_M * 0.7), 9.0)
 		if tip != null:
 			if is_instance_valid(_passer):

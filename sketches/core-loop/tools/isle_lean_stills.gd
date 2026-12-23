@@ -158,6 +158,9 @@ func _end(row: Dictionary, driver) -> void:
 			await _save("%s_end_%02d" % [row.name, (tick + 1) / rate], driver)
 			print("END %ds state=%s ball=%s v=%s tip=%s tilt=%.1f" % [(tick + 1) / rate, _g.flow.state_name(), _g.player.shown_position().snappedf(0.1),
 				_g.player.state.velocity.snappedf(0.1), rig.tip_point().snappedf(0.1) if rig != null else "gone", rig.tilt_deg if rig != null else 0.0])
+	for plate in _g.world.activities.plates:
+		if is_instance_valid(plate) and absf(plate.at.x) < 40.0 and plate.at.y > 560.0:
+			print("PLATE note=%s at=%s ground=%.1f" % [plate.note, plate.global_position.snappedf(0.01), _g.ctx.terrain.height(plate.at.x, plate.at.y)])
 
 
 func _save(name: String, driver) -> void:

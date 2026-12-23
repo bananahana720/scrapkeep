@@ -12,6 +12,11 @@ const Events := preload("res://src/core/game_events.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 
 class Bowl:
+	var moved := 0
+
+	func surface_moved() -> void:
+		moved += 1
+
 	func height(_x: float, _z: float) -> float:
 		return 46.0
 
@@ -82,7 +87,8 @@ func _pass(hz: int) -> void:
 	player.kit.open_sky = true
 	var hand := Warden.new()
 	world.add_child(hand)
-	hand.setup(player, Bowl.new(), world, Callable(), 1.0, {"stage": 5, "family": "mind",
+	var bowl := Bowl.new()
+	hand.setup(player, bowl, world, Callable(), 1.0, {"stage": 5, "family": "mind",
 			"park_landmark": true, "harpoon_anchor": true, "mounting": "under_island", "anchor": [0, 66, 520]})
 	await physics_frame
 	await physics_frame
@@ -113,7 +119,8 @@ func _pass(hz: int) -> void:
 	t.check("the Warden is gone", not is_instance_valid(hand))
 	t.near("the mountain's tip is stuck in the ground", rig.tip_point().y, 46.0 - IsleRig.STUCK_M, 0.1)
 	t.near("the tip stands beside the road", absf(rig.tip_point().x), IsleRig.ASIDE_M, 0.1)
-	var road := island.get_node_or_null("KeelRoad")
+	var road := world.get_node_or_null("KeelRoad")
+	t.eq("what lies on the ground is told that the road is new", bowl.moved, 1)
 	if t.check("road has a collision surface", road is StaticBody3D):
 		if T.plant_active("--plant-road"):
 			road.collision_layer = 0
