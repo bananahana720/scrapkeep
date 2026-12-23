@@ -5,6 +5,8 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Kit := preload("res://src/world/camp_kit.gd")
 const Wishes := preload("res://src/core/camp_wishes.gd")
 const Dressing := preload("res://src/world/kit_dressing.gd")
+const SalvageMesh := preload("res://src/world/camp_salvage_mesh.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 # The thing somebody in Camp wishes for, on its post in a park. Touch the post or hook it, and the thing comes
 # loose and rides behind the ball for the rest of the run. A run that is won brings it home, after one that is lost
@@ -12,7 +14,8 @@ const Dressing := preload("res://src/world/kit_dressing.gd")
 
 const POST_M := 2.7
 const ARM_M := 0.75
-const HANG_M := 2.45
+# How far under the top of the post the thing hangs.
+const DROP_M := 0.25
 # In a park the post stands taller than in Camp, clear above the ball, and the thing sways on it.
 const TALL := 1.6
 const SWAY := 0.16
@@ -30,12 +33,23 @@ const TOUCH_HIGH_M := 5.0
 const HOOK_M := 2.2
 const BITE_M := 1.0
 const FALL_S := 0.45
+# The star of light on polished metal, so that it is found from afar.
+const FLASH := Color("ffc58a")
+const FLASH_M := 1.5
+const GLINT_S := 2.2
+const GLINT_SHARP := 10.0
+# The bright edge round such a thing, so that it stands out of the ground behind it between two glints as well.
+const EDGE := Color("ffe2a8")
+const EDGE_M := 0.035
+# What is left of it when nothing moves: a still gleam.
+const GLEAM := 0.3
 
 var ctx
 var _id := ""
 var _map := ""
 var _stand: Node3D
 var _bite: StaticBody3D
+var _star: MeshInstance3D
 var _at_middle := Vector3.ZERO
 var _clock := 0.0
 
@@ -58,11 +72,13 @@ static func post(parent: Node3D, at: Transform3D, id: String, pole := POST_M) ->
 		var bare := kit.finish(parent, "WishPost", at)
 		bare.set_meta("pole", pole)
 		return bare
-	kit.rod(Vector3.ZERO, Vector3.UP * POST_M, 0.07, "timber")
-	kit.rod(Vector3(0.0, POST_M - 0.12, 0.0), Vector3(ARM_M, POST_M - 0.12, 0.0), 0.035, "iron")
-	kit.rod(Vector3(0.0, POST_M - 0.62, 0.0), Vector3(ARM_M * 0.62, POST_M - 0.14, 0.0), 0.025, "iron")
-	kit.rod(Vector3(ARM_M, POST_M - 0.1, 0.0), Vector3(ARM_M, HANG_M, 0.0), 0.02, "iron")
-	return kit.finish(parent, "WishPost", at)
+	kit.rod(Vector3.ZERO, Vector3.UP * pole, 0.07, "timber")
+	kit.rod(Vector3(0.0, pole - 0.12, 0.0), Vector3(ARM_M, pole - 0.12, 0.0), 0.035, "iron")
+	kit.rod(Vector3(0.0, pole - 0.62, 0.0), Vector3(ARM_M * 0.62, pole - 0.14, 0.0), 0.025, "iron")
+	kit.rod(Vector3(ARM_M, pole - 0.1, 0.0), Vector3(ARM_M, pole - DROP_M, 0.0), 0.02, "iron")
+	var armed := kit.finish(parent, "WishPost", at)
+	armed.set_meta("pole", pole)
+	return armed
 
 
 static func stands(id: String) -> bool:
@@ -119,9 +135,72 @@ static func _disarm(model: Node3D) -> void:
 static func hang(on: Node3D, id: String, clean := false) -> Node3D:
 	var thing := view(id, ROOM_ON_TOP if stands(id) else ROOM, clean)
 	if thing != null:
-		thing.position = Vector3.UP * (float(on.get_meta("pole")) - SLIP_M + float(thing.get_meta("high"))) if stands(id) else Vector3(ARM_M, HANG_M, 0.0)
+		thing.position = Vector3.UP * (float(on.get_meta("pole")) - SLIP_M + float(thing.get_meta("high"))) if stands(id) else Vector3(ARM_M, float(on.get_meta("pole")) - DROP_M, 0.0)
 		on.add_child(thing)
+		if glints(id):
+			_add_edge(thing)
 	return thing
+
+
+# The same shape a little larger, seen only where it stands out behind the thing.
+static func _add_edge(thing: Node3D) -> void:
+	var look := SalvageMesh.paint(true)
+	look.albedo_color = EDGE
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.vertex_color_use_as_albedo = false
+	look.cull_mode = BaseMaterial3D.CULL_FRONT
+	look.grow = true
+	look.grow_amount = EDGE_M
+	for mesh: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_overlay = look
+
+
+# Four thin points, full in the middle and gone at their ends.
+static func add_flash(post: Node3D) -> MeshInstance3D:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 8:
+		var tip := Vector3(cos(k * PI / 4.0), sin(k * PI / 4.0), 0.0) * (FLASH_M if k % 2 == 0 else FLASH_M * 0.16)
+		var next := Vector3(cos((k + 1) * PI / 4.0), sin((k + 1) * PI / 4.0), 0.0) * (FLASH_M if k % 2 == 1 else FLASH_M * 0.16)
+		for corner: Array in [[Vector3.ZERO, 1.0], [next, 0.0], [tip, 0.0]]:
+			tool.set_color(Color(FLASH, corner[1]))
+			tool.add_vertex(corner[0])
+	var look := SalvageMesh.paint(true)
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	look.billboard_keep_scale = true
+	look.disable_fog = true
+	var star := MeshInstance3D.new()
+	star.name = "Flash"
+	star.mesh = tool.commit()
+	star.material_override = look
+	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	star.visible = false
+	post.add_child(star)
+	return star
+
+
+# Puts the star before the thing, on the side the lens is on, and makes it so bright: 0 to 1.
+static func shine(star: MeshInstance3D, thing: Node3D, bright: float) -> void:
+	var lens := star.get_viewport().get_camera_3d()
+	star.visible = lens != null and bright > 0.02
+	if not star.visible:
+		return
+	var way: Vector3 = (star.get_parent() as Node3D).global_transform.affine_inverse() * lens.global_position - thing.position
+	way.y = 0.0
+	star.position = thing.position - Vector3.UP * float(thing.get_meta("high")) * 0.42 + way.normalized() * 0.75
+	star.scale = Vector3.ONE * bright
+
+
+# A hanging thing of polished metal catches the light each time it swings round.
+static func glint(clock: float, still: bool) -> float:
+	return FlashGuard.info(GLEAM if still else pow(maxf(cos(clock * TAU / GLINT_S), 0.0), GLINT_SHARP))
+
+
+static func glints(id: String) -> bool:
+	return bool(Wishes.row(id).get("glints", false))
 
 
 # Where it can be taken now, or nothing.
@@ -148,13 +227,14 @@ func _enter() -> void:
 	if _map == "" or waits.get("map", "") != _map:
 		return
 	var at: Vector3 = ctx.terrain.drop_point(waits.at.x, waits.at.y, 0.0)
-	_stand = post(self, Transform3D(Basis.from_scale(Vector3.ONE * TALL), at), waits.id)
+	_stand = post(self, Transform3D(Basis.from_scale(Vector3.ONE * TALL), at), waits.id, float(Wishes.row(waits.id).get("post", POST_M)))
 	var thing := hang(_stand, waits.id)
 	if thing == null:
 		_stand.queue_free()
 		return
 	_at_middle = thing.position - Vector3.UP * float(thing.get_meta("high")) * 0.5
 	_add_bite()
+	_star = add_flash(_stand) if glints(waits.id) else null
 	_id = waits.id
 
 
@@ -174,10 +254,14 @@ func _add_bite() -> void:
 
 
 func _process(delta: float) -> void:
-	if _id == "" or MotionPrefs.reduced_motion:
+	if _id == "":
 		return
 	_clock += delta
 	var thing := _stand.get_node("Thing") as Node3D
+	if _star != null:
+		shine(_star, thing, glint(_clock, MotionPrefs.reduced_motion))
+	if MotionPrefs.reduced_motion:
+		return
 	if stands(_id):
 		thing.rotate_y(breeze(_clock) * delta)
 		return
@@ -216,6 +300,9 @@ func _take() -> void:
 	var thing := _stand.get_node_or_null("Thing")
 	if thing != null:
 		thing.queue_free()
+	if _star != null:
+		_star.queue_free()
+		_star = null
 	var audio = ctx.root.audio() if ctx.root != null and ctx.root.has_method("audio") else null
 	if audio != null:
 		audio.play_at("bay_bell", at, 0.0, 1.0, "SFX", "ride_cable_clink")

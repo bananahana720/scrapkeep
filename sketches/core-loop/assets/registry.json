@@ -5032,6 +5032,17 @@
    }
   },
   {
+   "id": "steam_whistle",
+   "path": "res://assets/models/camp/steam_whistle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/wish_thing.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/steam_whistle.py",
+    "note": "Built from plain geometry by the script: a small brass steam whistle with three mouths, a valve, a lever and a pull ring."
+   }
+  },
+  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -65486,6 +65497,7 @@
   "station_part_press",
   "station_scrapper",
   "station_tri_terminal",
+  "steam_whistle",
   "strut_bent",
   "strut_tall",
   "sunwheel_bend",
