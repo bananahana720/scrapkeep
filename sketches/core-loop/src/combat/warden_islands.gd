@@ -346,7 +346,7 @@ func _find_way(w, at: Vector3, v: Vector3, delta: float) -> void:
 	elif out > FIGHT_FAR:
 		_near = false
 	_idle += delta
-	var world = w.fleet.ctx.get("world") if w.fleet != null and w.fleet.ctx != null else null
+	var world = _world_of(w)
 	var riding: bool = world != null and world.ride != null
 	if riding:
 		for i in WHEELS.size():
@@ -398,8 +398,14 @@ func _leads(wheel: Dictionary) -> bool:
 	return wheel.ropes.any(func(i: int) -> bool: return not gone[i])
 
 
+# The machines and the ride belong to the game's world. The context itself has none.
+static func _world_of(w):
+	var ctx = w.fleet.ctx if w.fleet != null else null
+	return ctx.root.get("world") if ctx != null and ctx.root != null else null
+
+
 func _run_cables(w) -> void:
-	var world = w.fleet.ctx.get("world") if w.fleet != null and w.fleet.ctx != null else null
+	var world = _world_of(w)
 	var machines = world.contraptions.get(w.fleet.ctx.flow.stage()) if world != null else null
 	if machines != null:
 		run_cables(machines)

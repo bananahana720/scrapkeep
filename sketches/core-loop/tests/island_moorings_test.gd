@@ -8,6 +8,7 @@ const Contraptions := preload("res://src/world/contraptions.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Context := preload("res://src/core/context.gd")
 const Events := preload("res://src/core/game_events.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
@@ -26,6 +27,26 @@ class Bowl:
 		out.resize(points.size())
 		out.fill(46.0)
 		return out
+
+# As much of the game as the Warden asks for, round the game's own context, so that it must look where things really are.
+class Flow extends Node:
+	func stage() -> int:
+		return 5
+
+class World:
+	var ride = null
+	var contraptions := {}
+
+class Game extends Node3D:
+	var world := World.new()
+	var presentation = null
+
+class Fleet:
+	var ctx = Context.new()
+	var heard := Events.new()
+
+	func events() -> Events:
+		return heard
 
 # How each rope's ride sends the ball, and the order the ropes are cut in at each clock.
 const HEADINGS := [8.1, -104.9, 29.2]
@@ -91,6 +112,15 @@ func _pass(hz: int) -> void:
 	var bowl := Bowl.new()
 	hand.setup(player, bowl, world, Callable(), 1.0, {"stage": 5, "family": "mind",
 			"park_landmark": true, "harpoon_anchor": true, "mounting": "under_island", "anchor": [0, 66, 520]})
+	var game := Game.new()
+	world.add_child(game)
+	var machines := _machines(game)
+	game.world.contraptions[5] = machines
+	var fleet := Fleet.new()
+	hand.fleet = fleet
+	fleet.ctx.flow = Flow.new()
+	if not T.plant_active("--plant-lost"):
+		fleet.ctx.root = game
 	await physics_frame
 	await physics_frame
 	var driver = hand.mount_driver
@@ -103,6 +133,8 @@ func _pass(hz: int) -> void:
 	var seen := moorings.find_children("Braid*", "Node3D", false, false).filter(func(rope): return rope.visible)
 	t.eq("three ropes are visible", seen.size(), 3)
 	await _marks(player, hand, driver)
+	await _aboard(player, hand, driver, game.world)
+	_rides_reach_a_rope(driver, machines)
 	hand.apply_posture_hit({"gain": 999.0, "shatter": true, "dealt": hand.max_hp})
 	hand.take_damage(hand.max_hp)
 	t.eq("the Warden cannot be hurt while it hangs high", hand.chunks_left(), 3)
@@ -115,6 +147,7 @@ func _pass(hz: int) -> void:
 		# A planted fault goes as soon as its own check has seen it, or the rolls after it fail too.
 		deck.global_transform = still
 		cut += 1
+		_rides_reach_a_rope(driver, machines)
 		if cut < 3:
 			await _floor_wakes(player, hand, driver, hz)
 	t.eq("nothing is marked once the Warden falls", driver.plate_targets(hand), [])
@@ -133,6 +166,8 @@ func _pass(hz: int) -> void:
 		if T.plant_active("--plant-ghost"):
 			rig.tip.collision_layer = 0
 		await _roll_at_tip(player, rig, hz)
+	fleet.ctx.flow.free()
+	fleet.heard.free()
 	world.free()
 	await physics_frame
 
@@ -241,12 +276,53 @@ func _floor_wakes(player: Player, hand: Warden, driver, hz: int) -> void:
 			"%s, rises with %.1f m/s" % [blows, rise])
 
 
+# A pilot on a wheel's ride is already told which rope it leads to.
+func _aboard(player: Player, hand: Warden, driver, game_world: World) -> void:
+	var wheel: Dictionary = Islands.WHEELS[1]
+	player.reset_to(wheel.mouth, Vector3.ZERO)
+	game_world.ride = RefCounted.new()
+	await physics_frame
+	await physics_frame
+	game_world.ride = null
+	var asked: Array = driver.plate_targets(hand)
+	t.eq("on the west wheel the mark goes to its rope", asked.map(func(row): return [row.what, row.at.distance_to(Islands.slice_at(2, player.shown_position().y)) < 1.0]), [["rope", true]])
+	player.reset_to(Vector3(40, 47, 600), Vector3.BACK * 5.0)
+	await physics_frame
+	await physics_frame
+
+
+# Nobody is sent on a ride without a rope at its end: each wheel that takes the ball ends where a rope that still stands
+# is marked for a ball that flies on.
+func _rides_reach_a_rope(driver, machines: Contraptions) -> void:
+	if driver.cuts() == Islands.FEET.size():
+		return
+	var running := 0
+	for wheel: Dictionary in Islands.WHEELS:
+		var at: Vector3 = wheel.mouth
+		var way := Vector3.ZERO
+		for hop in 6:
+			var ride = _ride_from(machines, at)
+			if ride == null:
+				break
+			at = ride.cable_to
+			way = ride.cable_to - ride.cable_from
+		if way == Vector3.ZERO:
+			continue
+		running += 1
+		var rope := _rope_for(driver, at, way)
+		t.check("with %s cut the ride from %s ends at a rope that stands" % [driver.gone, wheel.first], rope >= 0 and not driver.gone[rope], "ends at %s" % at)
+	t.check("with %s cut a wheel runs" % [driver.gone], running > 0)
+
+
+func _rope_for(driver, at: Vector3, way: Vector3) -> int:
+	var asked := Islands.new()
+	asked.gone.assign(driver.gone)
+	return asked.rope_called(at, way.normalized() * 30.0)
+
+
 # The wheels of the real park: those that lead to a rope run, and the fork points at one rope.
 func _wheels() -> void:
-	var map = ParkMap.new("res://src/world/park/park_islands.json")
-	var machines := Contraptions.new()
-	root.add_child(machines)
-	machines.setup(map, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, 46.0 + lift, z), 24.0, 26.0)
+	var machines := _machines(root)
 	var driver := Islands.new()
 	for case: Array in [[[false, false, false], true, true], [[true, false, true], true, false], [[false, true, false], false, true],
 			[[true, true, false], false, true], [[true, true, true], true, true]]:
@@ -259,13 +335,32 @@ func _wheels() -> void:
 	machines.stand_still("bullwheel_east_1", true)
 	machines.reset()
 	t.check("a new try starts with running wheels", _takes(machines, Islands.WHEELS[0].mouth))
-	machines.free()
+	machines.get_parent().free()
+
+
+# The real park's machines, in a space of their own, so that no ball of this test meets their masts.
+func _machines(parent: Node) -> Contraptions:
+	var aside := SubViewport.new()
+	aside.own_world_3d = true
+	parent.add_child(aside)
+	var machines := Contraptions.new()
+	aside.add_child(machines)
+	machines.setup(ParkMap.new("res://src/world/park/park_islands.json"),
+			func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, 46.0 + lift, z), 24.0, 26.0)
+	return machines
 
 
 func _takes(machines: Contraptions, mouth: Vector3) -> bool:
+	return _ride_from(machines, mouth) != null
+
+
+func _ride_from(machines: Contraptions, mouth: Vector3):
 	for k in 8:
 		machines.step(1.0, Vector3(0, 900, 0), Vector3.ZERO, null, false)
-	return machines.step(0.01, mouth, Vector3.BACK * 20.0, null, false).any(func(row): return row.kind == "ride")
+	for row: Dictionary in machines.step(0.01, mouth, Vector3.BACK * 20.0, null, false):
+		if row.kind == "ride":
+			return row.ride
+	return null
 
 
 func _roll_out(player: Player, hz: int) -> void:
