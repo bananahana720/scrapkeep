@@ -16,5 +16,5 @@
 - `npm run park:bake` — rebuild the baked maps of any park whose layout file or bake tools changed (`sketch:lint` fails while one is stale).
 - `npm run sketch:fast -- --base main --shuffle` — diff-scoped Godot tests, lint, and docs.
 - `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
-- `npm run gauntlet:eyes` — rendered visual gauntlet across play lanes.
+- `npm run gauntlet:eyes` — verify lanes and reference packs with headless runs (`-- lane <key> --out <dir>` films one).
 - `npm run sketch:ui-audit` — UI/playtest finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).
