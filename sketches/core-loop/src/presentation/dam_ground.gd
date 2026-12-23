@@ -68,6 +68,9 @@ func pose(w, driver, base: Vector3) -> void:
 	var count = driver.count
 	_pool.visible = count.phase > 1 or driver.in_backwash()
 	var line := Vector3(count.travel(), base.y, base.z)
+	var camera := get_viewport().get_camera_3d()
+	var lens := camera.global_position if camera != null else Vector3.INF
+	var sight: Vector3 = w.fleet.ctx.player.shown_position() - lens if w.fleet != null and camera != null else Vector3.ZERO
 	var moved := line != _last
 	for i in 3:
 		var strip := _lanes[i]
@@ -83,6 +86,8 @@ func pose(w, driver, base: Vector3) -> void:
 				var across := _drape(w, at + Vector3.RIGHT, 0) - _drape(w, at + Vector3.LEFT, 0)
 				light.basis = Basis.looking_at(-along, along.cross(across))
 				light.position = _drape(w, at, 0.28)
+			# A lamp the ball has reached would stand between it and the low chase lens.
+			light.visible = sight.is_zero_approx() or (light.global_position - lens).dot(sight.normalized()) > sight.length() + (0.0 if light.visible else 1.5)
 			_glass[i * 3 + k].material_override = _on if k < count.lit_steps() else _off
 	_last = line
 	_warn_steam(w, driver.vent)
