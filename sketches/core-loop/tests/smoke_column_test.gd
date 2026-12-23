@@ -9,7 +9,7 @@ extends SceneTree
 # PLANT --plant-clear -> [the sky clears in six seconds]
 # PLANT --plant-retry -> [retry restores a fresh sleeping column]
 # PLANT --plant-palette -> [every open park draws its world colours]
-# PLANT --plant-roof -> [lies under a roof and has no Warden smoke]
+# PLANT --plant-roof -> [park_sinkhole lies under a roof and has no Warden smoke]
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
