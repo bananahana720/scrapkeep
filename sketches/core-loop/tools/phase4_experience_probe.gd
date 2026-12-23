@@ -814,7 +814,7 @@ func _encounters(game) -> void:
 	game.flow.enter_stage(game.ctx.stages.last_of(2), Vector3.ZERO, false)
 	Harness.enter(game, Vector3.ZERO)
 	await physics_frame
-	var waking = Harness.module(game, 2)
+	var waking = game.flow._boss_module()
 	waking.jump_to_phase(4)
 	for i in maxi(30, Engine.physics_ticks_per_second / 2):
 		await physics_frame

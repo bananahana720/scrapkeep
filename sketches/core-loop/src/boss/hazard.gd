@@ -450,7 +450,7 @@ func _paint(reshaped: bool) -> void:
 	if d.has("aiming"):
 		_built = false
 		if reshaped:
-			_painter.paint(Threat.aim_marks(d, ground_at, DRAW_LIFT), Threat.ALL_BUILD_LAYERS)
+			_painter.paint(Threat.aim_marks(d, _painter.ground, DRAW_LIFT), Threat.ALL_BUILD_LAYERS)
 		return
 	var outline_only := d.has("outline_only")
 	# A committed rim is stationary. Upload it once and repaint on the first clear tick.
