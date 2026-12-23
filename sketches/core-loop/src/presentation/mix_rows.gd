@@ -85,6 +85,8 @@ static func lane_bus(lane: String) -> String:
 # A bus's own effect by its class, not its place: a recorder puts its tap in front.
 static func effect_of(bus_name: String, effect_class: String) -> AudioEffect:
 	var bus := AudioServer.get_bus_index(bus_name)
+	if bus < 0:
+		return null
 	for i in AudioServer.get_bus_effect_count(bus):
 		var effect := AudioServer.get_bus_effect(bus, i)
 		if effect.get_class() == effect_class:
