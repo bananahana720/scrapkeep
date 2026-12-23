@@ -88,7 +88,7 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	float apron = world_patch((p.xz + 2.0 * fan) * 0.049);
 	float foot = 1.0 - smoothstep(1.5, 4.0 + 18.0 * apron * apron, field.g + grit - 1.3 * fan);
 	float berm = smoothstep(4.1, 5.9, field.r) * (1.0 - smoothstep(6.1, 8.6, field.r + grit));
-	float waste = smoothstep(0.07, 0.22, field.b);
+	float waste = smoothstep(0.07, 0.22, world_deposit_at(p + vec3(fan - 0.5, 0.0, grit - 0.5) * 11.0).b);
 	float slide = 1.0 - smoothstep(2.0, 6.0, field.a);
 	float stones = max(max(foot, 0.82 * waste), max(berm, slide)) * (0.41 + 0.31 * grit + 0.45 * fan);
 	vec3 tone = quarry_tone(p, smoothstep(0.24, 0.84, fan));
