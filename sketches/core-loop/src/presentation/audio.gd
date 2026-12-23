@@ -10,6 +10,8 @@ const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WarningQueue := preload("res://src/presentation/warning_queue.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -4894,12 +4896,16 @@ func _on_beacon(fraction: float) -> void:
 
 const BESIDE_M := 5.0
 var _blow_from := Vector3.INF
+# What the last blow cost, negative once it was heard. The same number the picture uses.
+var _blow_cost := -1.0
+var _little_hurts: Array[float] = []
 
 
 # A marked blow is felt in the shell under whatever the hit sounds like: dull and close, never the crack of our own.
 func _on_player_blow(blow: Dictionary) -> void:
 	# One the armour took whole has no side to show, but it is still heard from somewhere.
 	_blow_from = blow["side"] if blow["side"].is_finite() else blow["from"]
+	_blow_cost = float(blow.get("hull", blow.get("lost", blow["amount"])))
 	if blow["marked"]:
 		_side_play("player_blow", 0.0, 1.0, "SFX", _next_take(BLOWS_TAKEN))
 
@@ -4916,12 +4922,12 @@ func beside(from: Vector3) -> Vector3:
 
 
 # From the side of whoever dealt the last blow.
-func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := "") -> void:
+func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := "", priority := -1) -> void:
 	var at := beside(_blow_from)
 	if at.is_finite():
-		play_at(kind, at, db, pitch, bus, sound)
+		play_at(kind, at, db, pitch, bus, sound, priority)
 	else:
-		play(kind, db, pitch, bus, sound)
+		play(kind, db, pitch, bus, sound, priority)
 
 
 const WRONG_WAY_FROM_MPS := 12.0
@@ -4942,19 +4948,37 @@ func _on_blow_glanced(from: Vector3) -> void:
 
 
 func _on_player_hit(amount: float, _source: String) -> void:
-	var run = ctx.get("run")
+	var cost := _blow_cost if _blow_cost >= 0.0 else amount
+	_blow_cost = -1.0
 	if _armor_on():
 		var hull := float(ctx.run.metrics.get("hull_damage", 0.0))
 		var took := hull if hull < _hull_seen else hull - _hull_seen
 		_hull_seen = hull
 		var shed := _shed_heard
 		_shed_heard = false
-		if took <= 0.0001:
+		if took <= 0.0001 or cost <= 0.0:
 			if not shed:
 				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
-		amount = took
-	_side_play("player_hit", clampf(amount / 10.0, 0.0, 1.0) * 4.0 - 4.0)
+	if cost >= float(MixRows.HURT["lot_from"]) * _ordinary_hit():
+		_side_play("player_hit")
+	else:
+		_side_play("player_hit", _little_hurt_db(), 1.0, "SFX", "hurt_little", 1)
+
+
+func _ordinary_hit() -> float:
+	var run = ctx.get("run")
+	return DamageRule.ordinary(LandingBook.hit_share(int(run.stage) if run != null else 1))
+
+
+func _little_hurt_db() -> float:
+	var row: Dictionary = MixRows.HURT
+	if not _little_hurts.is_empty() and clock - _little_hurts[-1] >= float(row["pause_s"]):
+		_little_hurts.clear()
+	_little_hurts = _little_hurts.filter(func(at): return clock - at < float(row["again_s"]))
+	var db := maxf(float(row["again_db"]) * _little_hurts.size(), float(row["least_db"]))
+	_little_hurts.append(clock)
+	return db
 
 
 func _armor_on() -> bool:

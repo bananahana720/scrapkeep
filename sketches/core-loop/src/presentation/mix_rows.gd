@@ -20,14 +20,16 @@ const LANES := {
 		"slam_boom", "core_slam", "smash_crack", "womp", "land_thud", "hop", "ride_ledge_scuff",
 		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
 		"chunk_low", "kest_kick_thump", "kest_snare_crack",
-		"grown_crack", "grown_sub", "grown_tail", "grown_rattle"]},
+		"grown_crack", "grown_sub", "grown_tail", "grown_rattle",
+		"hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2"]},
 }
 
 
 static func lane_of(sound: String, warning: bool) -> String:
-	if warning:
-		return "warn"
 	var row: Dictionary = LANES["hits"]
+	# Being hurt is protected as a warning is, but its weight belongs with the hits.
+	if warning and not sound in row["sounds"]:
+		return "warn"
 	if sound in row["sounds"] or row["prefixes"].any(func(prefix): return sound.begins_with(prefix)):
 		return "hits"
 	return ""
@@ -74,6 +76,8 @@ const DROP_ROOM_LEAD_S := 0.1
 
 const MAKE_ROOM := {
 	"hurt": {"db": -10.0, "hold_s": 0.35, "spare": ["blow_taken_1", "blow_taken_2"]},
+	"hurt_little": {"db": -8.0, "hold_s": 0.2, "late": true, "only": ["hit_tick", "shot_click", "reclaim_tick", "scrap_tick", "cog_tick",
+		"cable_click", "near_air", "land_tap", "boost_air", "clank", "synergy_hit", "panel_ratchet", "panel_note"]},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"near_air": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},
@@ -161,6 +165,10 @@ const FIGHT_PARTS := {
 	"enemy_struck/grown_tail": {"silent": true},
 	"enemy_struck/grown_rattle": {"silent": true},
 }
+# Being hurt has three steps: nothing, a little, a lot. A lot starts at `lot_from` of what an ordinary hit costs at this
+# stage. Behind armour an ordinary hit takes half of that from the health, and a glancing one without armour at most 0.4.
+# Several little ones within `again_s` get quieter, and the first after `pause_s` without one is full again.
+const HURT := {"lot_from": 0.45, "again_s": 10.0, "again_db": -3.0, "least_db": -9.0, "pause_s": 3.0}
 const LIGHT_HIT := "hit_tick"
 # The blow that opens a hole in the music's lows is the blow that fills it, so both read this one number. A ram in
 # passing is 8 to 39, a hook into a smash 53 to 172 (60 blows of six bot runs): one blow in five is hard.
@@ -196,7 +204,7 @@ static func rank_of(sound: String, warning: bool) -> int:
 const VOICE_DEFAULT := 3
 const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
 	"synergy_hit": 1, "breach_crack": 2, "bomb_blast_1": 1, "bomb_blast_2": 1, "bomb_blast_3": 1, "shell_spring": 1, "rebound_spring_snap": 1, "boss_weak_hit": 2,
-	"hop": 2, "land_thud": 2, "hurt": 2, "babble": 1, "rarity_tick": 2, "panel_note": 3, "clank": 2, "grapple_clink": 2,
+	"hop": 2, "land_thud": 2, "hurt": 2, "hurt_little": 2, "blow_slid": 1, "babble": 1, "rarity_tick": 2, "panel_note": 3, "clank": 2, "grapple_clink": 2,
 	"swarm_buzz": 2, "kill_chain_tier": 1, "achievement_chime": 1, "rescue_fanfare": 1,
 	"menu_move": 2, "menu_confirm": 1, "menu_back": 1, "verb_fail": 1, "gauge_dry_click": 1, "marble_tick_ladder": 3,
 	"drop_thud": 1, "fender_skin": 2, "drop_whiff": 1, "guard_creak": 1, "beacon_open_chime": 1, "callout_warden_chime": 1,
@@ -209,7 +217,7 @@ const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"rail_rise": 1, "rail_sink": 1}
 const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
 	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "rebound_spring_snap": 220, "boss_weak_hit": 140,
-	"hurt": 90, "armor_deflect": 150, "hop": 40, "womp": 45, "warden_wrong_way": 150, "armor_holds": 150, "armor_gives": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
+	"hurt": 90, "hurt_little": 90, "blow_slid": 150, "armor_deflect": 150, "hop": 40, "womp": 45, "warden_wrong_way": 150, "armor_holds": 150, "armor_gives": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
 	"grapple_clink": 60, "ride_cable_clink": 60, "ride_rolling_metal": 250, "ride_hop_lift": 60, "ride_ledge_scuff": 60, "line_bite": 60, "slam_boom": 60, "core_slam": 60,
 	"grown_sub": 60, "grown_crack": 60, "grown_tail": 120, "grown_rattle": 120,
 	"achievement_chime": 400, "rescue_fanfare": 400, "clank": 140, "bat_return_clang": 70, "rarity_tick": 45,

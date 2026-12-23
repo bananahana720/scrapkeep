@@ -242,7 +242,7 @@ func _test_weather_beds_and_variants() -> void:
 	_check("weather variants never repeat back-to-back", not repeated)
 
 
-# A blow is heard from whoever dealt it, wherever the camera looks. One that costs nothing ticks from there.
+# A blow is heard from whoever dealt it, wherever the camera looks. One that costs nothing is a touch from there.
 func _test_blow_from_its_side(audio) -> void:
 	var run = _game.ctx.run
 	var armour: bool = run.armor_mode
@@ -252,7 +252,7 @@ func _test_blow_from_its_side(audio) -> void:
 	for yaw in [0.0, 2.0]:
 		_cam.global_transform = Transform3D(Basis(Vector3.UP, yaw), ball + Vector3(0, 5, 9))
 		for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
-			for case: Array in [[4.0, "hurt"], [0.0, "armor_deflect"]]:
+			for case: Array in [[10.0, "hurt"], [4.0, "hurt_little"], [0.0, "blow_slid"]]:
 				_reset_pool(audio)
 				run.hp = run.max_hp
 				var from: Vector3 = ball + _cam.global_basis * side * 0.8
@@ -260,7 +260,7 @@ func _test_blow_from_its_side(audio) -> void:
 					run.damage(case[0], "test", {"from": from})
 				else:
 					_game.ctx.events.blow_glanced.emit(from)
-				var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] in ["hurt", "armor_deflect"])
+				var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] in ["hurt", "hurt_little", "blow_slid"])
 				var heard: Vector3 = _cam.to_local(placed[0]["player"].global_position) if placed.size() == 1 else Vector3.ZERO
 				_check("%s at yaw %.0f: a blow of %.0f is heard there, as %s" % [side, yaw, case[0], case[1]], placed.size() == 1 and placed[0]["sound"] == case[1]
 					and heard.normalized().dot(side) > 0.99 and heard.length() < 6.0, "%d sounds, heard at %s" % [placed.size(), heard])
@@ -275,7 +275,7 @@ func _test_blow_from_its_side(audio) -> void:
 	_check("a blow the armour takes whole ticks from its side too", ticks.size() == 1 and _cam.to_local(ticks[0]["player"].global_position).normalized().dot(Vector3.LEFT) > 0.99, str(ticks))
 	_reset_pool(audio)
 	run.hp = run.max_hp
-	run.damage(4.0, "test")
+	run.damage(10.0, "test")
 	_check("a blow without a side still sounds, in the middle", audio.cue_log.any(func(c): return c[1] == "hurt" and c[2] == "now")
 		and audio.spatial_slots().all(func(s): return not s["playing"] or s["sound"] != "hurt"), str(audio.cue_log))
 	run.armor_mode = armour

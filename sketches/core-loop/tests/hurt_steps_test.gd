@@ -1,0 +1,162 @@
+extends SceneTree
+
+# Rule: what a blow costs the ball is heard in three steps, nothing, a little and a lot, by what the hit took and not by
+# what it would have been without armour. The steps differ in shape, not only in level, and all are dull. Little ones in
+# a row get quieter, the first after a pause is full, and a lot is never quieter for them.
+const Game := preload("res://src/game.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const T := preload("res://tests/support/t.gd")
+
+const STEPS := ["blow_slid", "hurt_little", "hurt"]
+# People's values for a blow at full speed, as a share of an ordinary hit.
+const GLANCING := [0.25, 0.4]
+
+var _t := T.new("hurt_steps_test")
+var _game
+var _audio
+var _run
+var _done := false
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+
+
+func _process(_delta: float) -> bool:
+	if _done or _game.flow == null or _game.presentation == null:
+		return false
+	_done = true
+	_audio = _game.presentation.audio
+	_audio.sound_ready = true
+	_run = _game.ctx.run
+	_steps()
+	_armour()
+	_in_a_row()
+	_room()
+	_shapes()
+	_game.free()
+	quit(_t.verdict())
+	return true
+
+
+# The sounds and levels a blow makes. `extra` is what the event says beside the full hit.
+func _blow(amount: float, extra: Dictionary, after_s := 20.0) -> Array:
+	_audio.clock += after_s
+	_audio.clear_sound_gap()
+	_audio.cue_log.clear()
+	_game.ctx.events.player_blow.emit({"amount": amount, "lost": amount, "source": "test", "from": Vector3.INF, "side": Vector3.INF, "by": null,
+		"attack": "", "marked": false, "shove": Vector3.ZERO, "frame": Engine.get_physics_frames()}.merged(extra, true))
+	_game.ctx.events.player_hit.emit(amount, "test")
+	return _audio.cue_log.filter(func(c): return c[2] == "now" and c[1] in STEPS + ["armor_deflect"])
+
+
+func _names(cues: Array) -> Array:
+	return cues.map(func(c): return c[1])
+
+
+func _steps() -> void:
+	_run.armor_mode = false
+	for stage in [1, LandingBook.STAGES.size()]:
+		_run.stage = stage
+		var full: float = DamageRule.ordinary(LandingBook.hit_share(stage))
+		_t.eq("stage %d: an ordinary hit costs a lot" % stage, _names(_blow(full, {})), ["hurt"])
+		_t.eq("stage %d: so does a marked one" % stage, _names(_blow(DamageRule.marked(), {"marked": true})), ["hurt"])
+		for share: float in GLANCING:
+			_t.eq("stage %d: %.2f of it costs a little" % [stage, share], _names(_blow(full * share, {})), ["hurt_little"])
+	_run.stage = 1
+	_audio.clock += 20.0
+	_audio.cue_log.clear()
+	_game.ctx.events.blow_glanced.emit(Vector3.INF)
+	_t.eq("a blow that slides off costs nothing and is a touch", _names(_audio.cue_log.filter(func(c): return c[2] == "now")), ["blow_slid"])
+
+
+# `amount` is the hit before armour, `lost` what armour and health paid, `hull` health alone. The newest form wins.
+func _armour() -> void:
+	var full: float = DamageRule.ordinary(LandingBook.hit_share(1))
+	_t.eq("a big hit of which little arrived costs a little", _names(_blow(full, {"lost": full * 0.3})), ["hurt_little"])
+	_t.eq("health counts where the event names it", _names(_blow(full, {"lost": full, "hull": full * 0.3})), ["hurt_little"])
+	_t.eq("an ordinary hit behind armour still costs a lot", _names(_blow(full, {"lost": full, "hull": full * DamageRule.ARMOUR_SHARE})), ["hurt"])
+	_run.armor_mode = true
+	for form: Dictionary in [{"lost": full}, {"lost": full, "hull": 0.0}]:
+		_audio._on_armor_hit(50.0, 0, "test")
+		_t.eq("a blow the armour takes whole is only its plates, with %s" % [form], _names(_blow(full, form)), [])
+	_run.metrics["hull_damage"] = float(_run.metrics.get("hull_damage", 0.0)) + full * 0.5
+	_t.eq("the next one through it is heard", _names(_blow(full, {})), ["hurt"])
+	_run.armor_mode = false
+
+
+func _in_a_row() -> void:
+	var full: float = DamageRule.ordinary(LandingBook.hit_share(1))
+	var little := {"lost": full * 0.3}
+	var first: float = _blow(full, little)[0][5]
+	var levels := []
+	for i in 4:
+		levels.append(snappedf(float(_blow(full, little, 1.0)[0][5]) - first, 0.1))
+	_t.eq("little ones in a row get quieter down to a floor", levels, [-3.0, -6.0, -9.0, -9.0])
+	var before: float = _blow(full, {}, 20.0)[0][5]
+	_blow(full, little, 1.0)
+	_blow(full, little, 1.0)
+	_t.near("a lot among them keeps its level", _blow(full, {}, 0.2)[0][5], before, 0.01)
+	_t.near("the first little one after a pause is full", _blow(full, little, float(MixRows.HURT["pause_s"]))[0][5], first, 0.01)
+
+
+func _room() -> void:
+	var full: float = DamageRule.ordinary(LandingBook.hit_share(1))
+	_audio.reset_room_for_tests()
+	_blow(full, {"lost": full * 0.3})
+	_t.check("small sounds step back for a little one", _audio.room_offset_of("hit_tick") < 0.0 and _audio.room_offset_of("scrap_tick") < 0.0)
+	_t.check("no warning and no blow of the ball does", ["threat_tick", "threat_hum", "ball_blow", "hurt"].all(func(id): return _audio.room_offset_of(id) == 0.0))
+	_audio.reset_room_for_tests()
+	_audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_tick")
+	_blow(full, {"lost": full * 0.3}, 0.0)
+	_t.check("and it never takes the room a warning has", _audio.room_offset_of("womp") < 0.0)
+	_audio.reset_room_for_tests()
+	_t.eq("all three belong to the hits", STEPS.map(func(id): return MixRows.lane_of(id, id in SfxBank.DANGER_SOUNDS)), ["hits", "hits", "hits"])
+
+
+# Energy shares of a sound: below `hz`.
+func _below(buf: PackedFloat32Array, hz: float) -> float:
+	var step := TAU * hz / Harmony.RATE
+	var keep := step / (step + 1.0)
+	var low := [0.0, 0.0, 0.0]
+	var under := 0.0
+	var all := 0.0
+	for x in buf:
+		var v := x
+		for i in 3:
+			low[i] += keep * (v - low[i])
+			v = low[i]
+		under += v * v
+		all += x * x
+	return under / maxf(all, 1e-9)
+
+
+# Seconds in which a sound is within 20 dB of its strongest 5 ms.
+func _length(buf: PackedFloat32Array) -> float:
+	var block := int(0.005 * Harmony.RATE)
+	var loud := []
+	for at in range(0, buf.size() - block + 1, block):
+		var sum := 0.0
+		for i in block:
+			sum += buf[at + i] * buf[at + i]
+		loud.append(sum)
+	var top: float = loud.max()
+	var over := range(loud.size()).filter(func(i): return loud[i] > top * 0.01)
+	return (over[-1] - over[0] + 1) * 0.005
+
+
+func _shapes() -> void:
+	var bufs := STEPS.map(func(id): return SfxBank.samples(id))
+	var lengths := bufs.map(_length)
+	_t.check("each step is at least twice as long as the one before", lengths[1] >= 2.0 * lengths[0] and lengths[2] >= 2.0 * lengths[1], str(lengths))
+	var lows := bufs.map(func(b): return _below(b, 150.0))
+	_t.check("only a lot has weight, a little has none", lows[2] > 10.0 * lows[1] and lows[1] < 0.02, str(lows))
+	var dull := bufs.map(func(b): return _below(b, 1800.0))
+	_t.check("none is bright", dull.all(func(share): return share > 0.7), str(dull))
+	_t.check("the check hears a bright one", _below(SfxBank.samples("armor_deflect"), 1800.0) < 0.5, str(_below(SfxBank.samples("armor_deflect"), 1800.0)))

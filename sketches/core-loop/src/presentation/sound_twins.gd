@@ -68,7 +68,7 @@ const ACT := [
 	{"facts": ["site:audio.gd:_trigger_boss_phase:rockfall_boom", "site:audio.gd:_trigger_boss_phase:crater_crump_sub_boom"],
 		"traced": true, "what": "the Waking's phase name appears when the floor changes or Breakaway starts",
 		"script": "res://src/ui/hud.gd", "fn": "toast_kind", "token": "toast(toast_text(kind, fields), EventKinds.color(kind)", "toast": "boss_phase_changed"},
-	{"facts": ["ROWS:player_hit"], "traced": true, "what": "the glowing scrape on the ball's rim, on the side the hit came from",
+	{"facts": ["ROWS:player_hit", "site:audio.gd:_on_player_hit:hurt_little"], "traced": true, "what": "the glowing scrape on the ball's rim, on the side the hit came from",
 		"script": "res://src/presentation/juice.gd", "fn": "_on_player_hit", "token": "vfx.hit_scrape(blow[\"side\"] - ball"},
 	{"facts": ["ROWS:threat_rose"], "traced": true, "what": "the threat tier drawn on the run status line (hud.gd setup stores it from threat_rose; _process hands it to set_status)",
 		"script": "res://src/ui/hud.gd", "fn": "_process", "token": "_status.set_status(tbl.local(run.stage), world_stages, has_boss, flow.in_arena, _threat)"},
