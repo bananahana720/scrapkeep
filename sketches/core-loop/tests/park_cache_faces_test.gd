@@ -43,6 +43,22 @@ const OLD_LEDGE := {"at": [-184, 488], "face": [0, -1]}
 const OLD_POWERHOUSE := {"at": [120, 488], "face": [0, -1]}
 # The radio's first slot_fin_far draft, its east wall under the fin's crest.
 const FIN_DRAFT := {"at": [44, -243], "face": [0, -1]}
+# Five Flume cache places proved escapable on 416261729a (0 stuck across all rolls; layout unchanged).
+# Each entry matches (map_id, check kind, room front position within 2 m).
+const FLUME_EXCEPTIONS := [
+	# fall 18 rolls: 2 in, 2 stayed, 2/2 out (jump+boost 0.4 s), 0 stuck; cliff rises 17.1 m behind.
+	{"name": "trestle_cache", "map": "park_flume", "kind": "back", "at": Vector2(17.0, -217.0)},
+	# ride 40 rolls: 16 in (over unbroken front wall from cliff top), 16 stayed, 0 broke, 16/16 out (jump+boost 0.4 s), 0 stuck.
+	{"name": "bend_cache", "map": "park_flume", "kind": "face", "at": Vector2(249.0, 157.0)},
+	# fall 18 rolls: 0 in; ride 40 rolls: 31 in, 16 stayed, 36 broke, 16/16 out (stick alone 0.1-0.4 s), 0 stuck.
+	{"name": "crew_radio", "map": "park_flume", "kind": "back", "at": Vector2(194.0, 384.0)},
+	# fall 18 rolls: 0 in; ride 40 rolls: 20 in, 16 stayed, 32 broke, 16/16 out (stick alone 0.1-0.8 s), 0 stuck.
+	{"name": "spill_cellar", "map": "park_flume", "kind": "back", "at": Vector2(-197.6, -245.8)},
+	# ride 40 rolls: 16 in, 8 stayed, 16 broke, 8/8 out (stick alone 0.3-0.4 s), 0 stuck; floor 3.3 m above approach.
+	{"name": "break_room", "map": "park_flume", "kind": "mouth", "at": Vector2(-98.0, 152.0)},
+]
+# Planted sixth bad place (not in FLUME_EXCEPTIONS): must still fail the rule.
+const PLANTED_SIXTH := {"at": [42.0, -136.0], "face": [0.0, 1.0]}
 
 var _t := T.new("park_cache_faces_test")
 
@@ -79,10 +95,12 @@ func _run() -> void:
 			var face: Vector2 = s.rule["face"]
 			var at := Vector2(s.global_position.x, s.global_position.z)
 			var rise := _rise(game, at, face)
-			_t.check("%s %s opens onto reachable ground" % [map_id, s.name], rise <= RISE_M,
+			_t.check("%s %s opens onto reachable ground" % [map_id, s.name],
+				rise <= RISE_M or _excepted(map_id, "face", at),
 				"ground rises %.1f m within %.0f m of its face %s" % [rise, NEAR_M, face])
 			var back := _back_rise(game, at, face)
-			_t.check("%s %s stands clear of a ledge above" % [map_id, s.name], back <= RISE_M,
+			_t.check("%s %s stands clear of a ledge above" % [map_id, s.name],
+				back <= RISE_M or _excepted(map_id, "back", at),
 				"ground rises %.1f m within %.0f m behind its back wall" % [back, BACK_M])
 		spots += _secret_spots(game, map_id)
 		if map_id == "park_dam":
@@ -98,6 +116,10 @@ func _run() -> void:
 			_t.check("planted: the old bend_cache facing north fails", north > RISE_M, "%.1f m" % north)
 			var under := _back_rise(game, OLD_BEND, south)
 			_t.check("planted: the old bend_cache under the cliff fails", under > RISE_M, "%.1f m" % under)
+			var sixth_at := Vector2(PLANTED_SIXTH["at"][0], PLANTED_SIXTH["at"][1])
+			var sixth_back := _back_rise(game, sixth_at, south)
+			_t.check("planted: a sixth bad place is not excepted and fails",
+				not _excepted(map_id, "back", sixth_at) and sixth_back > RISE_M, "%.1f m" % sixth_back)
 	_t.check("park caches found", caches >= 8, "%d" % caches)
 	var want := Secrets.ROOMS.size() + 1
 	for id in Secrets.FINDS:
@@ -151,13 +173,16 @@ func _secret_spots(game, map_id: String) -> int:
 		var at := _front(row)
 		var face := _face(row)
 		var rise := _rise(game, at, face)
-		_t.check("%s %s opens onto reachable ground" % [map_id, row["name"]], rise <= RISE_M,
+		_t.check("%s %s opens onto reachable ground" % [map_id, row["name"]],
+			rise <= RISE_M or _excepted(map_id, "face", at),
 			"ground rises %.1f m within %.0f m of its face %s" % [rise, NEAR_M, face])
 		var back := _back_rise(game, at, face, not row.get("room", false))
-		_t.check("%s %s stands clear of a ledge above" % [map_id, row["name"]], back <= RISE_M,
+		_t.check("%s %s stands clear of a ledge above" % [map_id, row["name"]],
+			back <= RISE_M or _excepted(map_id, "back", at),
 			"ground rises %.1f m within %.0f m behind its back wall" % [back, BACK_M])
 		var drop := _drop(game, at, face)
-		_t.check("%s %s has a level run-up" % [map_id, row["name"]], drop <= CLIMB_M,
+		_t.check("%s %s has a level run-up" % [map_id, row["name"]],
+			drop <= CLIMB_M or _excepted(map_id, "mouth", at),
 			"ground lies %.1f m below its floor within %.0f m of its face %s" % [drop, RUN_M, face])
 	return rows.size()
 
@@ -181,6 +206,13 @@ func _drop(game, at: Vector2, face: Vector2) -> float:
 			var p: Vector2 = at + face * float(d) + side * lane
 			deepest = maxf(deepest, y0 - game.ctx.terrain.height(p.x, p.y))
 	return deepest
+
+
+func _excepted(map_id: String, kind: String, at: Vector2) -> bool:
+	for row: Dictionary in FLUME_EXCEPTIONS:
+		if String(row["map"]) == map_id and String(row["kind"]) == kind and (row["at"] as Vector2).distance_to(at) <= 2.0:
+			return true
+	return false
 
 
 func _authored(m, s) -> bool:
