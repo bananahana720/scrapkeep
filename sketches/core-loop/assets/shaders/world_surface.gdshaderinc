@@ -146,21 +146,11 @@ float world_ruts_at(vec3 p) {
 	return 1.0 - texture(world_cover, (p.xz * 0.5 + 400.5) / 801.0).g;
 }
 
-// Metres a dug mine's road border strays from its drawn line, on long turned waves so that no look across a road
-// finds it straight. Nothing where nobody dug.
-float world_road_wander(vec2 p) {
-	if (world_excavation.z <= 0.0) { return 0.0; }
-	vec2 turned = mat2(vec2(0.86, 0.51), vec2(-0.51, 0.86)) * p;
-	float stray = 8.0 * (world_patch(turned / 15.0 + 5.0) - 0.5) + 3.0 * (world_patch(turned.yx / 5.5 + 21.0) - 0.5);
-	// Gravel spills further out than the wheels ever pinch the bed in.
-	return clamp(stray - 0.4, -3.2, 2.4);
-}
-
 // Road centreline, foot of a steep slope, grade and watercourse.
 vec4 world_deposit_masks(vec3 p, vec4 field, float wear) {
 	float grit = world_patch(p.xz * 1.45) - 0.5;
 	float drift = world_patch(p.xz * 0.26 + 3.7) - 0.5;
-	float edge = field.r + 1.7 * drift + 0.72 * grit + world_road_wander(p.xz);
+	float edge = field.r + 1.7 * drift + 0.72 * grit;
 	float lane = 1.0 - smoothstep(4.0, 6.5, edge);
 	float shoulder = smoothstep(4.0, 5.6, edge) * (1.0 - smoothstep(5.5, 7.9, edge));
 	float sediment = field.a + 1.54 * drift + 1.1 * grit;
