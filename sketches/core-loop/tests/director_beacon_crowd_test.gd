@@ -4,7 +4,7 @@ extends SceneTree
 # PLANT --plant-no-side -> [no machine is placed on the free side]
 # PLANT --plant-drop -> [the group that had to wait comes as soon as there is room]
 # PLANT --plant-late -> [on the way up it holds already]
-# PLANT --plant-far -> [while it charges a group starts as near the ball as the row says]
+# PLANT --plant-far -> [while it charges a group starts as near the beacon as the row says]
 # PLANT --plant-everywhere -> [park_dam: without the field the arrivals are the same, charge or not]
 # A park's own limit on the crowd round its beacon (world/beacon_crowd_rows.gd): so many groups at once,
 # each of another kind, and a side where none is placed. A row without it plays as if the limit did not exist.
@@ -229,12 +229,12 @@ func _starts_near(row: Dictionary) -> void:
 				groups += 1
 				var first := INF
 				for m in pack:
-					first = minf(first, y.ball.distance_to(m[1]))
+					first = minf(first, y.beacon.distance_to(m[1]))
+					close = minf(close, y.ball.distance_to(m[1]))
 				# The one in the middle may have found no room; the others stand round it.
 				far += int(first > near.y + Director.PACK_SPREAD)
-				close = minf(close, first)
-	_t.check("while it charges a group starts as near the ball as the row says", groups > 0 and far == 0, "%d of %d further off" % [far, groups])
-	_t.check("but never on top of it", close >= Director.MIN_GAP, "%.1f m" % close)
+	_t.check("while it charges a group starts as near the beacon as the row says", groups > 0 and far == 0, "%d of %d further off" % [far, groups])
+	_t.check("but never on top of the ball", close >= Director.MIN_GAP, "%.1f m" % close)
 	var full := _yard(row, 1)
 	full.run(30.0)
 	_t.check("and there is room for all of them", full.most >= int(Rows.row(row.map).groups), "%d" % full.most)
