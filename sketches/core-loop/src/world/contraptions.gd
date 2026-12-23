@@ -109,6 +109,8 @@ const DOOR_MODEL_SIZE := Vector3(12.0, 6.0, 1.0)
 const ZIP_MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
 const RingBeckon := preload("res://assets/shaders/ring_beckon.gdshader")
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
+# What the ring of a cable row with a "hoop" field is made of. Without one it is plain painted metal.
+const HOOP_PAINTS := {"ash": "res://assets/materials/highdraft/ash_hoop.tres"}
 const ZIP_MAST_SOCKET_Y := 10.0
 const ZIP_RING_OUTER_REF_R := 3.9
 const LANDMARK_MODELS := {
@@ -2063,6 +2065,8 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		ring = ring_node
 		ring_node.name = String(spec["id"]) + "_ShackleRing"
 		_dress_grapple_glb(ring_node)
+		if spec.has("hoop"):
+			_paint_hoop(ring_node, load(HOOP_PAINTS[spec["hoop"]]))
 		ClearViewProps.mark(ring_node, _clear_paints)
 		var ring_scale := float(spec["radius"]) / ZIP_RING_OUTER_REF_R
 		ring_node.position = from
@@ -3055,6 +3059,14 @@ func _dress_grapple_glb(model: Node3D) -> void:
 					copy.rim_tint = 0.65
 				_grapple_mats[key] = copy
 			mi.set_surface_override_material(s, _grapple_mats[key])
+
+
+# The lit strip inside the ring keeps its own paint.
+static func _paint_hoop(ring: Node3D, paint: Material) -> void:
+	for view: MeshInstance3D in ring.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			if view.mesh.surface_get_material(i).resource_name == "zip_metal":
+				view.set_surface_override_material(i, paint)
 
 
 func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3, cradle_cable := false) -> void:
