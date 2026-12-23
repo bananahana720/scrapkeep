@@ -24,6 +24,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Parts := preload("res://src/build/parts.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const StocktakeDress := preload("res://src/world/stocktake_dress.gd")
 const PocketFog := preload("res://src/world/events/pocket_fog.gd")
@@ -223,6 +224,8 @@ var last_ahead_steps := PackedStringArray()
 var last_entry_adopted := 0
 var _holders: Array = []
 var wards: Array = []
+# The jobs of this park that were built and found their state.
+var _stood := {}
 var plates: Array = []
 var _pending_entries: Array = []
 var _housing_props: Array[Node3D] = []
@@ -240,6 +243,7 @@ static var _interior_block: StandardMaterial3D
 static var _wall: PhysicsMaterial
 var _owns_shared := false
 
+const COMPANION_PIECE := "companion_piece"
 const POCKET_HEAL_SHARE := 0.15
 const POCKET_FOG_SIZE := Vector3(32, 8, 32)
 const POCKET_SAFE_M := 4.0
@@ -337,6 +341,8 @@ class Site extends Node3D:
 	var yard_stood := false
 	var yard_dress
 	var yard_mast: Node3D
+	# Its name in the list of what the park has given.
+	var given_id := ""
 
 	func _exit_tree() -> void:
 		for enemy in pack + minibosses:
@@ -420,6 +426,8 @@ func setup(ctx_ref) -> void:
 	ctx.events.slammed.connect(func(at: Vector3, strength: float, _flatness: float): _slammed(at, strength))
 	ctx.events.world_fact.connect(_on_world_fact)
 	ctx.events.player_died.connect(_forfeit_yards)
+	if _given() != null:
+		_given().keep("jobs", _under_way)
 	Palette.look_texture("rusted-salvaged-plate-worn", true)
 	BakeLook.ramp()
 	_prepare_stage(1)
@@ -526,7 +534,7 @@ func _enter_stage(retry: bool) -> void:
 	last_entry_adopted = 0
 	_site_parent = null
 	if not retry:
-		_piece_paid = false
+		_piece_paid = _given() != null and _given().taken(COMPANION_PIECE)
 	var map = ctx.terrain.map()
 	var entry_data := _use_map(map)
 	if "stage" in ctx.terrain:
@@ -566,6 +574,7 @@ func _enter_stage(retry: bool) -> void:
 # Prebuilding a site during flight must not register a body in the outgoing park.
 func _attach_stage_site(site: Site, entry: Dictionary) -> void:
 	sites.append(site)
+	site.given_id = site_given_id(entry)
 	if site.id == "enemy_camp":
 		if entry.spec.has("home"):
 			# This job pays for the existing machine. Its workers belong to the home.
@@ -581,6 +590,162 @@ func _attach_stage_site(site: Site, entry: Dictionary) -> void:
 	if site.has_meta("pending_guest_pilot"):
 		_pending_guests.append({"site": site, "info": site.get_meta("pending_guest_pilot")})
 		site.remove_meta("pending_guest_pilot")
+	_stand_as_left(site)
+
+
+# The name of a job in the list of what its park has given: its row in the park's data. A place that has no row of its
+# own is named by its kind and the spot the data gives it.
+static func site_given_id(entry: Dictionary) -> String:
+	var spec: Dictionary = entry.spec
+	var spot := "%d_%d" % [roundi(entry.at.x), roundi(entry.at.y)]
+	for key in ["row", "home", "secret"]:
+		if String(spec.get(key, "")) != "":
+			return "site/%s/%s/%s" % [entry.id, spec[key], spot]
+	return "site/%s/%s" % [entry.id, spot]
+
+
+func _given():
+	return ctx.get("given") if ctx != null else null
+
+
+# Marks a job as over, with what still lies there: `parts` waits at `at` until it is `paid`.
+func _remember(s: Site, won: bool, at: Vector3) -> void:
+	if s.given_id == "" or _given() == null:
+		return
+	var parts := s.pickup_parts if not s.pickup_parts.is_empty() else ([s.pickup_part] if s.pickup_part != "" else [])
+	_given().take(s.given_id, {"won": won, "at": ParkGiven.spot(at), "parts": parts.duplicate(), "paid": s.pickup == null,
+		"double": s.double_cogs, "ground": ParkGiven.spot(s.global_position)})
+
+
+# What is half done, read whenever the list is written.
+func _under_way() -> Dictionary:
+	var out := {}
+	# Jobs that are not built yet are as they were when the run was closed.
+	var before: Variant = _given().kept("jobs")
+	if before is Dictionary:
+		for id in before:
+			if not _stood.has(id):
+				out[id] = before[id]
+	for s in sites:
+		if not is_instance_valid(s) or s.given_id == "":
+			continue
+		var left := {}
+		if s.id == "round_arena" and s.round_payments > 0:
+			left["rounds"] = s.round_payments
+		var waiting: Array = s.round_rewards.map(func(reward): return {"at": ParkGiven.spot(reward.pickup.global_position), "parts": reward.parts.duplicate()})
+		if not waiting.is_empty():
+			left["rewards"] = waiting
+		if not s.done and not s.failed:
+			if s.id == "scattered_marks" and s.marks_taken > 0:
+				left["marks"] = s.taken.keys().map(func(i): return ParkGiven.spot(s.targets[i]))
+			elif s.id == "objective_limit" and s.started:
+				left["ticks"] = s.ticks
+			elif s.yard != null and s.started:
+				left["left_yard"] = true
+		if s.failed and s.started:
+			left["failed"] = true
+		if not left.is_empty():
+			out[s.given_id] = left
+	return out
+
+
+# A run that is continued finds each job as it was left. A normal entrance has nothing to look up.
+func _stand_as_left(s: Site) -> void:
+	if _given() == null:
+		return
+	_stood[s.given_id] = true
+	var under_way: Variant = _given().kept("jobs", {})
+	var left: Variant = under_way.get(s.given_id, {}) if under_way is Dictionary else {}
+	if left is Dictionary:
+		_take_up_job(s, left)
+	var over: Variant = _given().left_of(s.given_id)
+	if over is Dictionary and not s.done:
+		_stand_over(s, over)
+
+
+func _take_up_job(s: Site, left: Dictionary) -> void:
+	if s.id == "round_arena":
+		s.round_payments = clampi(int(left.get("rounds", 0)), 0, int(s.rule.rounds))
+		s.round = s.round_payments
+		s.round_elements = s.rule.elements.slice(0, s.round)
+	for reward in left.get("rewards", []):
+		_lay_round_reward(s, ParkGiven.at_spot(reward.get("at"), s.global_position), reward.get("parts", []).filter(_is_part), false)
+	for spot in left.get("marks", []):
+		var at := ParkGiven.at_spot(spot, Vector3.INF)
+		for i in s.targets.size():
+			if not s.taken.has(i) and s.targets[i].distance_to(at) < 0.5:
+				s.taken[i] = true
+				s.marks_taken += 1
+				s.target_views[i].visible = false
+	if left.has("ticks"):
+		s.started = true
+		s.ticks = int(left.ticks)
+	if left.has("failed"):
+		s.failed = true
+		s.view.finish()
+		for marker in s.target_views:
+			marker.visible = false
+	# The ball no longer stands in the yard, so the yard is lost as if it had rolled away.
+	if left.has("left_yard"):
+		s.yard_owed = []
+		s.done = true
+		if s.yard_dress != null:
+			s.yard_dress.stand_down()
+		s.view.finish()
+		_remember(s, false, s.global_position)
+
+
+func _stand_over(s: Site, over: Dictionary) -> void:
+	s.done = true
+	s.started = true
+	s.double_cogs = bool(over.get("double", false))
+	if s.id == "elite_arena":
+		_elite_arrivals += 1
+	s.view.finish()
+	if s.cap != null:
+		s.cap.visible = false
+	for marker in s.target_views:
+		marker.visible = false
+	if s.wall != null:
+		s.wall.position += Vector3.DOWN * 400.0
+		s.wall.visible = false
+		if s.has_meta("front_state"):
+			SecretFronts.stand_open(s, s.get_meta("front_state"))
+	if s.stake_post != null:
+		s.stake_post.stand_spent()
+	if s.yard_dress != null:
+		s.yard_dress.stand_down()
+	if s.stakes != null and bool(over.get("won", false)) and not s.rule.pay.has("curse"):
+		s.stakes.set_parts("")
+	if s.camp_piece_id.begins_with("activity_camp_"):
+		s.camp_broken = true
+		var pieces = _camp_destructibles()
+		if pieces != null:
+			pieces.settle_broken(s.camp_piece_id)
+	s.pickup_taken = true
+	if bool(over.get("paid", true)):
+		return
+	var parts: Array = over.get("parts", []).filter(_is_part) if over.get("parts") is Array else []
+	if parts.is_empty():
+		return
+	if s.yard != null:
+		s.global_position = ParkGiven.at_spot(over.get("ground"), s.global_position)
+		s.visible = true
+	s.pickup_taken = false
+	s.pickup_part = parts[0]
+	if s.rule.has("bundle") or s.yard != null or s.rule.pay.has("reward_kind"):
+		s.pickup_parts = parts
+	_lay_pickup(s, ParkGiven.at_spot(over.get("at"), s.global_position))
+
+
+static func _is_part(id: Variant) -> bool:
+	return id is String and Parts.def(id) != null
+
+
+func _lay_pickup(s: Site, at: Vector3) -> void:
+	s.pickup = ActivityView.gem(String(s.rule.cue.view) if s.rule.has("bundle") or s.yard != null else s.id)
+	s.add_child(s.pickup)
+	s.pickup.global_position = at
 
 
 func is_built() -> bool:
@@ -973,6 +1138,7 @@ func _free_holder(ahead: Dictionary) -> void:
 
 func clear() -> void:
 	_wire_waiting = {}
+	_stood = {}
 	_pending_entries.clear()
 	_pending_wards.clear()
 	_pending_plates.clear()
@@ -1705,7 +1871,7 @@ func _physics_process(delta: float) -> void:
 	if not _wire_waiting.is_empty() and Vector2(ball.x, ball.z).distance_to(_wire_waiting.at) > Secrets.RADIO_HEAR_M:
 		var room := _build(_wire_waiting.id, _wire_waiting.at, _wire_waiting)
 		_dress_find(room)
-		sites.append(room)
+		_attach_stage_site(room, {"id": _wire_waiting.id, "at": _wire_waiting.at, "spec": _wire_waiting})
 		_wire_waiting = {}
 	for s in sites:
 		if not is_instance_valid(s):
@@ -2098,12 +2264,16 @@ func _pay_round(s: Site) -> void:
 	s.heal_paid = false
 	_heal(s)
 	var picks: Array = s.reward_parts.duplicate()
-	var pickup := ActivityView.gem(String(s.rule.cue.view))
-	s.add_child(pickup)
-	pickup.global_position = s.fog.committed.safe_at
-	s.round_rewards.append({"pickup": pickup, "parts": picks, "inside": _touches(ctx.player.ball_position(), pickup.global_position)})
+	_lay_round_reward(s, s.fog.committed.safe_at, picks, _touches(ctx.player.ball_position(), s.fog.committed.safe_at))
 	s.round_payments += 1
 	_cue(s, "clear")
+
+
+func _lay_round_reward(s: Site, at: Vector3, parts: Array, inside: bool) -> void:
+	var pickup := ActivityView.gem(String(s.rule.cue.view))
+	s.add_child(pickup)
+	pickup.global_position = at
+	s.round_rewards.append({"pickup": pickup, "parts": parts, "inside": inside})
 
 
 func _watch_round_pickups(s: Site, ball: Vector3) -> void:
@@ -2805,6 +2975,7 @@ func _yard_forfeit(s: Site) -> void:
 	if s.yard_dress != null:
 		s.yard_dress.stand_down()
 	s.view.finish()
+	_remember(s, false, s.global_position)
 	ctx.events.event_ended.emit(s.id, "lost")
 
 
@@ -3022,6 +3193,7 @@ func _finish(s: Site, at: Vector3) -> void:
 	if s.cap != null:
 		s.cap.visible = false
 	if s.id == "round_arena":
+		_remember(s, true, at)
 		_pay_piece()
 		ctx.events.activity_done.emit(s.id, at)
 		return
@@ -3047,15 +3219,14 @@ func _finish(s: Site, at: Vector3) -> void:
 	if s.stakes != null and not s.rule.pay.has("curse"):
 		s.stakes.set_parts("")
 	if s.pickup_part != "":
-		s.pickup = ActivityView.gem(String(s.rule.cue.view) if s.rule.has("bundle") or s.yard != null else s.id)
-		s.add_child(s.pickup)
 		var lift := Vector3.UP * (EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5) if s.id == "enemy_camp" and s.camp_piece_id != "" else Vector3.ZERO
-		s.pickup.global_position = at + lift
+		_lay_pickup(s, at + lift)
 		if far_rung(s):
 			WorldFx.fire("secret_found", at + Vector3.UP)
 		s.inside_pickup = _planar(ctx.player.ball_position(), at) <= PICKUP_REACH
 	else:
 		_pay_scrap(s, at)
+	_remember(s, true, s.pickup.global_position if s.pickup != null else at)
 	_pay_piece()
 	ctx.events.activity_done.emit(s.id, at)
 
@@ -3068,6 +3239,8 @@ func _pay_piece() -> void:
 		return
 	ctx.run.companion = Companion.with_piece(ctx.run.companion, id)
 	_piece_paid = true
+	if _given() != null:
+		_given().take(COMPANION_PIECE)
 
 
 func _route_parts(s: Site, rarities: Array) -> Array:
@@ -3133,6 +3306,10 @@ func _luck_id(s: Site) -> String:
 
 # Pays for a thing found out in the park that has no site of its own.
 func pay_find(id: String, at: Vector3, rarities: Array) -> void:
+	if _given() != null:
+		if _given().taken("find/" + id):
+			return
+		_given().take("find/" + id)
 	var part := _roll(id, rarities)
 	if part != "":
 		ctx.run.add_part(part, "activity_cache")
@@ -3165,6 +3342,7 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 		else:
 			ctx.run.add_part(s.pickup_part, String(s.rule["pay"]["source"]))
 		_pay_scrap(s, at)
+		_remember(s, true, at)
 		if s.rule.has("bundle"):
 			_cue(s, "pay")
 		return
@@ -3266,6 +3444,9 @@ func _build_ward(spec: Dictionary) -> MendWard:
 	w.fill.position = Vector3.UP * WARD_RING_H * 1.5
 	w.fill.scale = Vector3(0.001, 1.0, 0.001)
 	pad.add_child(w.fill)
+	if _given() != null and _given().taken("ward/" + w.ward_id):
+		w.paid = true
+		w.charge = MendWard.CHARGE_S
 	_range_tree(w, PROP_VIEW_END_M)
 	return w
 
@@ -3330,6 +3511,8 @@ func _watch_ward(w: MendWard, delta: float, ball: Vector3) -> void:
 			_ward_cue("event_announced")
 		"mend":
 			ctx.run.heal(ctx.run.max_hp * MendWard.HEAL_SHARE)
+			if _given() != null:
+				_given().take("ward/" + w.ward_id)
 			_ward_cue("event_ended")
 	var s := maxf(w.share(), 0.001)
 	w.fill.scale = Vector3(s, 1.0, s)

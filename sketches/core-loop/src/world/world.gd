@@ -129,6 +129,11 @@ var _chute_clock := 0.0
 var _skylight_clock := 0.0
 var _glide_clock := 0.0
 var _air_clock := 0.0
+const PICKS := "tree_picks"
+const HAULERS := "haulers"
+const PIECES := "pieces"
+const CLOCKS := "clocks"
+const ROGUE := "rogue"
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _class_picks_owed := 0
@@ -217,6 +222,10 @@ func setup(ctx_ref, staged := false) -> void:
 		_picks_opened.clear()
 		_picks_waiting.clear()
 		_class_picks_owed = 0)
+	ctx.given.keep(HAULERS, func() -> Variant: return neutral_works.loot_paid() if is_instance_valid(neutral_works) else null)
+	ctx.given.keep(PIECES, func() -> Variant: return ctx.destructibles.paid() if is_instance_valid(ctx.get("destructibles")) else null)
+	ctx.given.keep(CLOCKS, func() -> Variant: return {"director": director.stage_time, "events": events.stage_time} if events != null else null)
+	ctx.given.keep(PICKS, func() -> Dictionary: return {"owed": _class_picks_owed, "waiting": _picks_waiting.duplicate(), "opened": _picks_opened.keys()})
 	ctx.events.heft_class_changed.connect(_on_class_rise)
 	ctx.events.stage_cleared.connect(_open_pick)
 	ctx.events.warden_engaged.connect(_on_park_warden_engaged)
@@ -396,6 +405,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	cinder_heat.bind_field(_element_field())
 	if retry:
 		_class_picks_owed = 0
+	_owe_picks(ctx.given.kept(PICKS))
 	Threat.follow_row(ctx.tuning)
 	Threat.Painter.warm_up(ctx.root)
 	if events != null:
@@ -442,6 +452,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	var map_id := String(map.park.get("map", "")) if "park" in map else ""
 	rogue_plan = RogueDirector.plan(_stage_seed ^ 0x706e, ctx.stages.world_of(stage), RogueDirector.read_sites(map_id))
 	rogue = null
+	if ctx.given.taken(ROGUE):
+		rogue_plan = {}
 	_author_director(def)
 	_home_alive.clear()
 	_home_enemy_map.clear()
@@ -454,6 +466,10 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if not retry:
 		_fallen.clear()
 	_host_falls(map, stage)
+	# The pressure of a park grows with the time spent in it, and leaving does not take it back.
+	var clocks: Variant = ctx.given.kept(CLOCKS)
+	if clocks is Dictionary:
+		director.stage_time = maxf(0.0, float(clocks.get("director", 0.0)))
 	flood.cycle = events.flood
 	var basin: Dictionary = map.basin
 	if not basin.is_empty():
@@ -569,6 +585,7 @@ func _host_destructibles(map) -> void:
 	if noise != null:
 		pieces.add_child(noise)
 	smash_groups = SmashGroups.install(map, pieces, self, ParkTerrain.draw_regions)
+	pieces.paid_before(ctx.given.kept(PIECES))
 
 
 func _wake_false_lamp(kind: String, at: Vector3) -> Node3D:
@@ -914,6 +931,7 @@ func _host_neutral_works(stage: int, map) -> void:
 		works.queue_free()
 		return
 	neutral_works = works
+	works.paid_before(ctx.given.kept(HAULERS))
 
 
 func _release_neutral_works(immediate := false) -> void:
@@ -1297,6 +1315,7 @@ func _watch_rogue(ball: Vector3) -> void:
 func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
 	if rogue == body:
 		rogue = null
+		ctx.given.take(ROGUE)
 
 
 func _watch_ground(delta: float, ball: Vector3) -> void:
@@ -1674,6 +1693,18 @@ func _open_pick(stage: int) -> void:
 		return
 	tree.open_checkpoint()
 	ctx.run.pick_opened = ctx.run.pick_opened or stage == ctx.run.stage
+
+
+# Picks that were earned but had not been dealt when the run was closed.
+func _owe_picks(left: Variant) -> void:
+	if not left is Dictionary:
+		return
+	_class_picks_owed = maxi(0, int(left.get("owed", 0)))
+	for stage in left.get("opened", []):
+		_picks_opened[int(stage)] = true
+	for stage in left.get("waiting", []):
+		if not int(stage) in _picks_waiting:
+			_picks_waiting.append(int(stage))
 
 
 func _first_of_world(stage: int) -> bool:
