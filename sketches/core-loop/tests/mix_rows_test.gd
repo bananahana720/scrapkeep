@@ -8,6 +8,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const Rows := preload("res://src/presentation/rows.gd")
 
 var _game
 var _done := false
@@ -43,6 +45,7 @@ func _physics_process(_delta: float) -> bool:
 	_buses()
 	_states()
 	_glide_and_focus()
+	_loud_stays_loud()
 	_make_room()
 	_whoosh_room()
 	return false
@@ -73,6 +76,35 @@ func _buses() -> void:
 	_check("master compresses first", count >= 2 and AudioServer.get_bus_effect(master, 0) is AudioEffectCompressor)
 	var sfx := AudioServer.get_bus_index("SFX")
 	_check("effects bus glues then limits", AudioServer.get_bus_effect_count(sfx) == 2 and AudioServer.get_bus_effect(sfx, 0) is AudioEffectCompressor)
+
+
+# What the engine's compressor does to a steady level: it counts the overshoot 2.08 times.
+func _pressed(db: float, comp: Dictionary) -> float:
+	return db - 2.08136898 * maxf(0.0, db - float(comp["threshold_db"])) * (1.0 - 1.0 / float(comp["ratio"]))
+
+
+# The player's hard hit and every warning reach the music's level: the effects bus may soften, never turn a louder sound into a quieter one.
+func _loud_stays_loud() -> void:
+	var wrong := range(-24, 6).filter(func(db): return _pressed(db + 1.0, MixRows.SFX_COMP) <= _pressed(db, MixRows.SFX_COMP) + 0.25)
+	_check("a louder effect comes out louder", wrong.is_empty(), str(wrong))
+	var weak: Array = SfxBank.DANGER_SOUNDS.filter(func(id): return SfxBank.trim_db(id) - float(SfxBank.TRIM_DB.get(id, -8.0)) + float(MixRows.BUS_DB["SFX"]) < -6.0)
+	_check("a quiet warning is as loud as on a bus at -6 dB", weak.is_empty(), str(weak))
+	var audio = _game.presentation.audio
+	audio.sound_ready = true
+	var level := {}
+	for strength: float in [0.8, 1.0]:
+		audio.clear_sound_gap()
+		audio.cue_log.clear()
+		_game.ctx.events.slammed.emit(Vector3.ZERO, strength, 1.0)
+		for id in ["core_slam", "womp", "smash_crack"]:
+			var rows: Array = audio.cue_log.filter(func(c): return c[1] == id and c[2] == "now")
+			_check("a slam of %.1f sounds as %s" % [strength, id], rows.size() == 1, str(rows))
+			if rows.size() == 1:
+				level[[strength, id]] = float(rows[0][5])
+	var plain: float = SfxBank.trim_db("core_slam") + audio.PRIORITY_DB[Rows.priority("slammed")]
+	_check("the hardest slam stands 4 dB above its row", absf(level.get([1.0, "core_slam"], 0.0) - plain - 4.0) < 0.01, "%s over %.1f" % [level, plain])
+	audio.reset_room_for_tests()
+	_check("a harder slam is louder in each of its sounds", ["core_slam", "womp", "smash_crack"].all(func(id): return level.get([1.0, id], -99.0) > level.get([0.8, id], 99.0)), str(level))
 
 
 func _states() -> void:

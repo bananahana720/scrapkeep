@@ -159,7 +159,7 @@ const TRIM_DB := {
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
 	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
-	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": 5.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "below_long": 2.0, "below_short": 0.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
+	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": -1.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "below_long": 2.0, "below_short": 0.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
 	"menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
 	"found_twinkle": -8.0, "verb_fail": -9.0, "gauge_dry_click": -10.0,
 	"drop_thud": -7.0, "drop_whiff": -11.0, "guard_creak": -6.0, "beacon_open_chime": -9.0, "callout_warden_chime": -8.0,
@@ -408,7 +408,15 @@ static func plays_own(id: String) -> bool:
 	return has_recipe(id)
 
 
+# A quiet or far warning is not pressed down by the effects bus, so it needs this to stay over the music.
+const WARNING_LIFT_DB := 3.0
+
+
 static func trim_db(id: String) -> float:
+	return _own_trim_db(id) + (WARNING_LIFT_DB if id in DANGER_SOUNDS or id.ends_with("_tell") else 0.0)
+
+
+static func _own_trim_db(id: String) -> float:
 	if id.begins_with(CAUSE_NOTE):
 		return CAUSE_NOTE_DB
 	if id.begins_with(GRID_NOTE):

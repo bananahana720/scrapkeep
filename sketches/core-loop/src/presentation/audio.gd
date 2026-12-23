@@ -5543,15 +5543,20 @@ func _on_died() -> void:
 	_flow_queue.append(["dead"])
 
 
+# The harder the ball hits, the further it stands above everything else.
+const HARD_HIT_DB := 4.0
+
+
 func _on_slammed(_at: Vector3, strength: float, flatness: float) -> void:
 	if strength < 0.05:
 		return
 	var clamped_strength := clampf(strength, 0.0, 1.0)
-	play("slammed", lerpf(-8.0, 0.0, clamped_strength), lerpf(1.1, 0.9, clampf(strength - 0.5, 0.0, 1.0)))
+	var above := HARD_HIT_DB * clamped_strength
+	play("slammed", lerpf(-8.0, 0.0, clamped_strength) + above, lerpf(1.1, 0.9, clampf(strength - 0.5, 0.0, 1.0)))
 	var weight := clamped_strength * lerpf(0.5, 1.0, clampf(flatness, 0.0, 1.0))
-	play("slammed", lerpf(-12.0, 0.0, weight), Harmony.ratio(lerpf(0.0, -5.0, weight)), "SFX", "womp")
+	play("slammed", lerpf(-12.0, 0.0, weight) + above, Harmony.ratio(lerpf(0.0, -5.0, weight)), "SFX", "womp")
 	if strength >= 0.75 and flatness >= 0.5:
-		play("slammed", lerpf(-6.0, -1.5, clamped_strength), lerpf(1.06, 0.94, clamped_strength), "SFX", "smash_crack")
+		play("slammed", lerpf(-6.0, -1.5, clamped_strength) + above, lerpf(1.06, 0.94, clamped_strength), "SFX", "smash_crack")
 
 
 func _on_launched(_velocity: Vector3) -> void:
