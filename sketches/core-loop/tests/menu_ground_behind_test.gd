@@ -86,8 +86,11 @@ func _check_dressing(game) -> void:
 	_t.check("the dressing was built from a worker's plan", dressing.built_from_worker == true)
 	var terrain = game.ctx.terrain
 	var map = terrain.map_for(1)
+	var stage: Dictionary = game.ctx.stages.of(1)
+	# A park is dressed with its world's litter.
+	var world_id: int = int(stage.get("world", 1)) if map.get("park") is Dictionary else 0
 	var fresh: Dictionary = dressing.plan(dressing.map_rows(map), dressing.keepouts(map, 1), terrain.ground_callable(1),
-		String(game.ctx.stages.of(1).map).hash(), dressing._flags())
+		String(stage.map).hash(), dressing._flags(String(stage.map)), [], world_id)
 	var want := _wanted(fresh)
 	var built := {}
 	var mismatches := PackedStringArray()
