@@ -643,6 +643,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	part_name = PartName.new()
 	add_child(part_name)
 	boss_spot = BossSpot.new()
+	boss_spot.find_words = func() -> Array[Rect2]: return game.build.gates.keep_clear_rects()
+	edge_markers.find_words = boss_spot.find_words
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
@@ -732,6 +734,7 @@ func setup(game_ref, menu_profile = null) -> void:
 		_hud_last_armor_share = -1.0
 		part_name.clear()
 		_health.clear())
+	game.run.mended.connect(_on_mended)
 	_hud_setup = true
 	layout(_screen_size())
 
@@ -983,7 +986,8 @@ func _drop_tune_cards() -> void:
 # The boxes a card of the HUD's is drawn in, by name, whether or not it is up this frame.
 func card_nodes() -> Dictionary:
 	return {"message": _toast_plate, "unlock note": _ach_panel, "note pill": _lore_panel, "radio chip": _corner_chip,
-		"job line": _heading, "key prompts": key_glyphs}
+		"job line": _heading, "key prompts": key_glyphs,
+		"health": _health, "count": _cogs, "tools": ability_bar, "friend": _companion}
 
 
 func corner_rects() -> Array[Dictionary]:
@@ -1245,6 +1249,7 @@ func _seat_boss_plate() -> void:
 	if is_instance_valid(body) and _plate_claim != "wait":
 		if boss_plate == null:
 			boss_plate = BossPlate.new()
+		boss_plate.leaves = game.flow.bar_rule() if posture else {}
 		boss_plate.bind(body, _arena_phases() if posture and not _engaged and not claimed else null)
 		mount_plate(boss_plate)
 	elif boss_plate != null:
@@ -1618,6 +1623,11 @@ func _screen_size() -> Vector2:
 	return get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
 
 
+func _on_mended(at: Vector3) -> void:
+	var from = _project_to_screen(at) if at.is_finite() else null
+	_health.gift(Vector2.INF if from == null else (from as Vector2).clamp(Vector2.ZERO, _screen_size()))
+
+
 func _project_to_screen(at: Vector3) -> Variant:
 	var cam: Camera3D = game.camera.cam
 	if cam.is_position_behind(at):
@@ -1645,7 +1655,7 @@ func layout(size: Vector2) -> void:
 			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
 			# Beside the plate, not under it: the raised weak point is seen below the phase marks.
 			var beside: float = _plate.position.x - _heading.size.x - PLATE_GAP * 2.0
-			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS and beside >= MARGIN:
+			if _plate == boss_plate and _objective.visible and beside >= MARGIN:
 				_heading.position = Vector2(beside, _plate.position.y + (BossPlate.SIZE.y - _heading.size.y) * 0.5)
 	if part_name != null:
 		part_name.position = Vector2.ZERO
@@ -2035,10 +2045,11 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	var cam: Camera3D = game.camera.cam
 	var ball: Vector3 = game.player.shown_position()
 	var near: Array = []
+	var fight := boss_bar_up()
 	for prompt in get_tree().get_nodes_in_group(ScreenRegions.PROMPT_GROUP):
 		if prompt.owner_placed or (_engaged and prompt is WorldPrompt and prompt.route_preview):
 			continue
-		if not playing or prompt.is_empty():
+		if not playing or prompt.is_empty() or fight and prompt is WorldPrompt and prompt.sells():
 			continue
 		var at: Vector3 = prompt.anchor_point()
 		if at == Vector3.INF or cam.is_position_behind(at):
@@ -2310,7 +2321,9 @@ func _process(delta: float) -> void:
 		chain_counter.step(mid_delta, game.player.chain.combo)
 		var machine: Node3D = boss_plate.body() if boss_plate != null else null
 		if machine != null:
-			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta)
+			var home = machine.get("home")
+			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta,
+				game.player.shown_position().distance_to(home if home is Vector3 else machine.global_position))
 	var run = game.run
 	if hud_slow:
 		# Read at rest. A rolling ball has no use for a row of tubes.

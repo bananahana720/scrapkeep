@@ -197,14 +197,12 @@ func claim_note(key: String) -> bool:
 
 # Signs and labels in the world wait with the cards, and behind the boss's trophy.
 func signs_wait() -> bool:
-	return held_back() or _holder != "" and _rank == Rank.VICTORY
+	return held_back() or trophy_up()
 
 
-# A crew line: it takes an empty screen and nothing else, and no fight.
-func claim_line(key: String) -> bool:
-	if _holder == key:
-		return true
-	return _holder == "" and not fighting() and claim(key, Rank.LINE)
+# The finds' names at the gates make way for this alone: the choice is made while the water carries the ball.
+func trophy_up() -> bool:
+	return _holder != "" and _rank == Rank.VICTORY
 
 
 # Whether a claim at this rank would be given the card now.

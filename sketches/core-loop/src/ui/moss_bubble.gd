@@ -46,6 +46,8 @@ const PLATE_HEAD := 10.0
 const CALL_DEFER_FRESH_S := 12.0
 const CALL_BREATHE_S := 1.2
 const BEAT_PHASE_TOL := 0.14
+# A park's own line that could not be said in this long is no longer about where the ball is.
+const TALK_FRESH_S := 12.0
 
 static var reduced_motion := false
 
@@ -70,6 +72,7 @@ var _seated_y := -1.0
 var _spin := 0.0
 var _pop := 1.0
 var _tween: Tween
+var _fading := false
 var _game
 var _exchange: Array = []
 var _exchange_index := 0
@@ -93,6 +96,8 @@ var _on_air := {}
 var _deferred_call := {}
 var _deferred_fresh := 0.0
 var _breathe_quiet := CALL_BREATHE_S
+var _talk: Array = []
+var _talk_fresh := 0.0
 var _beat_wait_from := -1
 var _took_interact := -1000
 var _call_index_ready := false
@@ -184,6 +189,7 @@ func _on_run_started(_class_id: String) -> void:
 	_call_quiet = LoreRows.CALL_GAP_S
 	if mood == "call":
 		_clear_line()
+	_talk.clear()
 	_hello_due = 0
 	_hello_retry = false
 	_took_interact = -1000
@@ -203,6 +209,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_hello_due = 0
 	_hello_retry = retry
 	_begin_exchange.call_deferred(stage, retry)
+	_talk.clear()
+	if not retry:
+		_queue_talk.call_deferred(_arrival())
 
 
 func _begin_exchange(stage: int, retry := false) -> void:
@@ -251,6 +260,7 @@ func _on_warden_engaged(_stage: int) -> void:
 
 func _on_boss_arena_entered() -> void:
 	_attack_s = 0.0
+	_talk.clear()
 	_queue_intro(_zone_of(_game.run.stage), false)
 
 
@@ -291,6 +301,9 @@ func _queue_intro(zone: String, warden: bool) -> void:
 # A danger call does not wait for a thrown or just-hit ball to settle.
 func _waits(urgent := false) -> bool:
 	if get_tree().paused or _close_up():
+		return true
+	# The player chooses by the gates' own words: a line begins when those are gone.
+	if not urgent and not _kept_clear().is_empty():
 		return true
 	var busy = _busy()
 	# A line starts over a message or a note, never over a find's card already up: it waits.
@@ -442,6 +455,7 @@ func _clear_line() -> void:
 	if _tween != null:
 		_tween.kill()
 	_hold = 0.0
+	_fading = false
 	text = ""
 	_label.text = ""
 	_tile.clear()
@@ -481,6 +495,7 @@ func dismiss_exchange() -> void:
 
 
 func stand_down() -> void:
+	_talk.clear()
 	_hello_due = 0
 	_hello_retry = false
 	_call = {}
@@ -677,6 +692,7 @@ func _call_up() -> bool:
 
 
 func _end_call() -> void:
+	_talk.clear()
 	_call = {}
 	_on_air = {}
 	_deferred_call = {}
@@ -756,6 +772,35 @@ func _tick_call(delta: float) -> void:
 		_beat_wait_from = -1
 
 
+func _arrival() -> Array:
+	var terrain = _game.ctx.get("terrain") if _game.ctx != null else null
+	var map = terrain.map() if terrain != null else null
+	if map == null or not "park" in map:
+		return []
+	var line := LoreRows.arrival_line(String(map.park.get("landmark", {}).get("kind", "")))
+	return [] if line.is_empty() else [line]
+
+
+func _queue_talk(lines: Array) -> void:
+	_talk.append_array(lines)
+	_talk_fresh = TALK_FRESH_S
+
+
+# The park's own lines, each said like a call: behind every hello and every other voice, never in a fight.
+func _tick_talk(delta: float) -> void:
+	if _talk.is_empty():
+		return
+	if _call_may_speak():
+		_on_air = _talk.pop_front()
+		_talk_fresh = TALK_FRESH_S
+		var who := LoreRows.world_voice_of(_on_air)
+		_present(who, String(_on_air["line"]), _voice(who, String(_on_air["line"])))
+	elif not visible and _exchange.is_empty() and _hello_due == 0:
+		_talk_fresh -= delta
+		if _talk_fresh <= 0.0:
+			_talk.clear()
+
+
 func _voice(speaker: String, words: String) -> float:
 	_end_voice()
 	var audio = _audio()
@@ -826,13 +871,18 @@ func hush(spoken := false) -> void:
 	_tile.quiet()
 	if not spoken:
 		_end_voice()
+	# Asked again every frame (a fight, the gates' words), a fade begun anew would never end, and the empty line
+	# would keep the screen's one card.
+	if _fading:
+		return
+	_fading = true
 	if _tween != null:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_property(self, "modulate:a", 0.0, FADE).set_ease(Tween.EASE_IN)
 	_tween.tween_callback(func():
-		if _hold <= 0.0:
-			visible = false)
+		_fading = false
+		visible = false)
 
 
 func _say(line: String, fact: String, mood_now: String, level: float, grumbles: bool, hand: String, who := "", voice_s := 0.0) -> void:
@@ -858,6 +908,7 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	size = Vector2(TAIL + _lead + _body.x + 12.0, _body.y + HAND * 3.5)
 	pivot_offset = Vector2(0.0, _body.y * 0.5)
 	_hold = HOLD_BASE + HOLD_PER_WORD * line.split(" ", false).size()
+	_fading = false
 	visible = true
 	if _tween != null:
 		_tween.kill()
@@ -936,6 +987,7 @@ func _process(delta: float) -> void:
 	if tree != null and not tree.paused:
 		_attack_s = maxf(0.0, _attack_s - delta)
 	_tick_call(delta)
+	_tick_talk(delta)
 	_tick_turn()
 	if _hello_due > 0 and not _waits():
 		_begin_exchange(_hello_due, _hello_retry)
@@ -966,14 +1018,23 @@ func _seat(delta: float) -> void:
 		return
 	if not is_equal_approx(position.y, _seated_y):
 		_seat_base = position.y
-	var rects: Array[Rect2] = []
-	for node in get_tree().get_nodes_in_group(KEEP_CLEAR_GROUP):
-		if node.has_method("keep_clear_rects"):
-			rects.append_array(node.keep_clear_rects())
+	var rects := _kept_clear()
 	var limit := ScreenRegions.rect("prompts", get_viewport().get_visible_rect().size).position.y
 	var want := seat_y(_seat_base, Rect2(position.x, _seat_base, size.x, size.y), rects, limit)
 	position.y = move_toward(position.y, want, SEAT_SPEED * delta)
 	_seated_y = position.y
+	# No free place left beside the gates' words: those stay, the line goes. Only a danger call stays too.
+	var seat := Rect2(position.x, want, size.x, size.y)
+	if not (_call_up() and _is_urgent_call(_on_air)) and rects.any(func(kept: Rect2): return kept.intersects(seat)):
+		_drop_line()
+
+
+func _kept_clear() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for node in get_tree().get_nodes_in_group(KEEP_CLEAR_GROUP):
+		if node.has_method("keep_clear_rects"):
+			rects.append_array(node.keep_clear_rects())
+	return rects
 
 
 static func seat_y(base_y: float, box: Rect2, rects: Array[Rect2], limit_y: float) -> float:

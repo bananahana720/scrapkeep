@@ -229,7 +229,7 @@ func setup(ctx_ref) -> void:
 	called_shot.setup(ctx)
 	gates.mark_for = offer_mark
 	gates.active_row = _active_row
-	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.signs_wait())
+	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.trophy_up())
 	gates.chosen.connect(_on_gate_chosen)
 	field = ElementField.new()
 	field.name = "ElementField"
@@ -1104,6 +1104,11 @@ func _redraw(immediate := false) -> void:
 	_redraw_dirty = false
 	_redraw_force = false
 	_show_shell()
+
+
+# How far the parts and armour on the ball stand out from its middle, in metres.
+func shell_reach() -> float:
+	return maxf(accretion.reach(), PanelShell.extent(ctx.run.panels.size()))
 
 
 func _show_shell() -> void:

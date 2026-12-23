@@ -67,6 +67,7 @@ func _process(delta: float) -> bool:
 			_game.player.source = Intent.Scripted.new()
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
+			ClearScreen.hold_ball(_game)
 			_hud = _game.get_node("Hud")
 			_phase = "settle"
 			_wait = 0

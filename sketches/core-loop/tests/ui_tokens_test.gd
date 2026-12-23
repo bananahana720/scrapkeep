@@ -1,5 +1,6 @@
 extends SceneTree
 
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -37,6 +38,7 @@ func _initialize() -> void:
 	_scans()
 	_contrast()
 	_nine_patch_hands()
+	await _world_words()
 	quit(_t.verdict())
 
 
@@ -66,6 +68,24 @@ func _theme_matches() -> void:
 			and a_np.texture.resource_path == b_np.texture.resource_path
 			and is_equal_approx(a_np.texture_margin_left, b_np.texture_margin_left)
 			and a_np.draw_center == b_np.draw_center)
+
+
+# A word in the world without a font of its own stands in the one family, not in the engine's face.
+func _world_words() -> void:
+	var widths := {}
+	for row in [["bare", null], ["family", UiFonts.bold()], ["spare", load(UiFonts.SPARE_PATH)]]:
+		var label := Label3D.new()
+		label.text = "Find the Warden 128"
+		label.font_size = 96
+		if row[1] != null:
+			label.font = row[1]
+		root.add_child(label)
+		for i in 3:
+			await process_frame
+		widths[row[0]] = snappedf(label.get_aabb().size.x, 0.001)
+		label.free()
+	_t.check("a word in the world is set in the one family", widths.bare > 0.0 and widths.bare == widths.family, str(widths))
+	_t.check("another face would show", widths.bare != widths.spare, str(widths))
 
 
 func _scans() -> void:
