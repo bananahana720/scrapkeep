@@ -4,6 +4,7 @@ signal rogue_changed
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -515,6 +516,8 @@ func warden_chunk_loose() -> bool:
 
 
 func _on_stage_content_cleared(reason: String) -> void:
+	if is_inside_tree():
+		OffShift.clear(get_tree())
 	if reason == "arena":
 		_loose_chunk = warden_chunk_loose()
 	cinder_heat.unbind_field()

@@ -83,6 +83,8 @@ signal boss_defeated
 signal enemy_rebounded(enemy: Node3D, speed: float)
 signal enemy_pinned(enemy: Node3D, damage: float)
 signal enemy_ringed_out(kind: String, at: Vector3)
+# A beaten heavy machine has just gone off shift.
+signal pack_offshift(kind: String, at: Vector3)
 signal enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float)
 signal vault_kicked(at: Vector3, speed: float)
 signal gauge_charging(ability_id: String)

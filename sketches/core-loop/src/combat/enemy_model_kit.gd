@@ -80,6 +80,9 @@ uniform float ink_fade_to = 70.0;
 instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
 instance uniform vec4 inst_emit_color = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform float inst_emit_energy = 0.0;
+// 0 is the paint as issued. Towards 1 it flakes off in patches down to old metal.
+instance uniform float inst_bare = 0.0;
+instance uniform float inst_dim = 0.0;
 
 varying vec3 v_local_pos;
 varying vec3 v_local_nrm;
@@ -116,20 +119,33 @@ void fragment() {
 			col *= (sx * w.x + sy * w.y + sz * w.z);
 		}
 	}
+	float gone = 0.0;
+	if (inst_bare > 0.0) {
+		vec3 q = v_local_pos * 4.4;
+		q += 0.6 * sin(q.yzx * 2.7);
+		float flake = 0.5 + 0.2 * (sin(q.x * 1.7 + 2.0 * sin(q.y * 1.3)) + sin(q.z * 2.1 + 2.0 * sin(q.x * 1.1 + q.y)))
+			+ 0.1 * sin(q.x * 7.3 + q.z * 5.1) * sin(q.y * 6.7 - q.z * 4.3);
+		gone = smoothstep(-0.015, 0.015, inst_bare * 0.86 - flake);
+		float edge = gone * (1.0 - smoothstep(0.015, 0.05, inst_bare * 0.86 - flake));
+		float grey = dot(col, vec3(0.30, 0.59, 0.11));
+		col = mix(col, (0.40 + 0.60 * sqrt(grey)) * vec3(0.80, 0.72, 0.60), gone);
+		col = mix(col, vec3(0.86, 0.80, 0.68), edge * 0.5);
+	}
 	float reaction = mask_reaction ? COLOR.a : 1.0;
 	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
 	if (single_pass_outline) {
 		float dist_fade = 1.0 - smoothstep(ink_fade_from, ink_fade_to, view_dist);
 		float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
-		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade;
+		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade * (1.0 - 0.8 * gone);
 		col = mix(col, ink_color.rgb, contour * 0.92);
 	}
 	ALBEDO = col;
 	// Only the visor warns. A strike also catches the dimly reflective armour.
 	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);
-	EMISSION = surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask);
+	EMISSION = (surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask)) * (1.0 - inst_dim);
 	ROUGHNESS = mat_roughness * finish.x;
-	METALLIC = mat_metallic * finish.y;
+	// Old dull metal takes light from the sky, so a wreck never turns into a black lump.
+	METALLIC = mat_metallic * finish.y * (1.0 - 0.85 * gone);
 	SPECULAR = mat_specular;
 }
 """
@@ -282,6 +298,25 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 		mat.set_meta("no_ink", true)
 	_archetype_mats[full_key] = mat
 	return mat
+
+
+# The same finish in the shared shader, where paint can flake, eyes can fade and
+# whatever hides the ball is cut away. What has a shader already keeps its own.
+static func wear(view: GeometryInstance3D) -> void:
+	if view.material_override != null:
+		view.material_override = _wearable(view.material_override)
+	elif view is MeshInstance3D and view.mesh != null:
+		for surface in view.mesh.get_surface_count():
+			view.set_surface_override_material(surface, _wearable(view.get_active_material(surface)))
+
+
+static func _wearable(mat: Material) -> Material:
+	var plain := mat as StandardMaterial3D
+	if plain == null or plain.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return mat
+	var tint := Color.WHITE if plain.vertex_color_use_as_albedo else plain.albedo_color
+	return shared_archetype_material("worn|%s|%s|%.2f|%.2f" % [tint.to_html(false), plain.vertex_color_use_as_albedo, plain.metallic, plain.roughness], {
+		"albedo": tint, "use_vertex_color": plain.vertex_color_use_as_albedo, "metallic": plain.metallic, "roughness": plain.roughness})
 
 
 static func local_transform(node: Node, root_node: Node) -> Transform3D:

@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const CampWork := preload("res://src/combat/camp_work.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Palette := preload("res://src/core/palette.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -141,6 +143,9 @@ var scrap_value := 3
 var last_damage_source := ""
 var _impact_look := {}
 var ringed_out := false
+# at, velocity, radius: what a shoved wreck of this machine does to a pack.
+var shove_body := Callable()
+var _shed_parts: Array[Node3D] = []
 var _ring_from := INF
 var weight := 1.0
 var accepts_crowd_steering := true
@@ -273,9 +278,12 @@ var _release_age := -1.0
 var _idle_clock := -1.0
 var _idle_period := 0.0
 var _clips: Node
+# The crew machine that is this enemy's body, for the kinds that have one.
+var machine: Node3D
 var _clips_tried := false
 var _spec_armour := ""
 var _gait: EnemyGait
+var _work: CampWork
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
 var _arrival_was_visible := false
@@ -889,6 +897,8 @@ func knockdown_left() -> float:
 
 
 func knock(direction: Vector3, force: float) -> void:
+	if at_work():
+		_work.alert()
 	if _dead or direction.length_squared() < 0.0001:
 		return
 	_flush_soa_clocks()
@@ -1186,6 +1196,8 @@ func impact_look() -> Dictionary:
 func take_damage(amount: float) -> float:
 	if _dead:
 		return 0.0
+	if amount > 0.0 and at_work():
+		_work.alert()
 	var removed := minf(amount, hp)
 	hp -= amount
 	if hp <= 0.0:
@@ -1201,7 +1213,62 @@ func telegraph() -> Node3D:
 	return _telegraph if is_instance_valid(_telegraph) else null
 
 
+# What a body that stays needs to know once this node is gone.
+func off_shift_facts() -> Dictionary:
+	var player = target.player if is_instance_valid(target) and "player" in target else target
+	if ringed_out or OffShift.manner_of(kind) == "" or not is_instance_valid(player) or not player.has_method("shown_position"):
+		return {}
+	var bus := _reaction_bus
+	var shove := shove_body
+	return {"kind": kind, "radius": radius, "half_height": half_height, "player": player,
+		"number": int(machine.number) if is_instance_valid(machine) else -1,
+		"arrived": func(machine_kind: String, at: Vector3) -> void:
+			if is_instance_valid(bus) and bus.has_signal("pack_offshift"):
+				bus.pack_offshift.emit(machine_kind, at),
+		"report": func(at: Vector3, velocity: Vector3, size: float) -> void:
+			if shove.is_valid():
+				shove.call(at, velocity, size)
+			if is_instance_valid(bus) and bus.has_signal("world_fact"):
+				bus.world_fact.emit("off_shift_bumped", at)}
+
+
+# Throws one named part off this machine, alive or not. A crew machine lists its
+# own (Part_Disc). An older body takes a row of its clip parts ("claws",
+# "harpoon") or any node of the model.
+func shed_part(part_name: String, direction := Vector3.ZERO) -> bool:
+	if is_instance_valid(machine):
+		return _shed_machine_part(part_name, direction)
+	if not is_instance_valid(_clips) or not _clips.has_method("part_named"):
+		return false
+	var part: Node3D = _clips.part_named(part_name)
+	if part == null or not part.is_visible_in_tree():
+		return false
+	if EnemyMotion.fling(part, get_parent(), _shed_way(direction), _shed_floor()) == null:
+		return false
+	part.visible = false
+	_shed_parts.append(part)
+	return true
+
+
+func _shed_machine_part(part_name: String, direction: Vector3) -> bool:
+	for row in machine.parts():
+		if row.name == part_name:
+			var loose: Node3D = machine.take_off(part_name)
+			return loose != null and EnemyMotion.fling_parts([{"node": loose, "weight": row.weight, "rolls": row.rolls}],
+				get_parent(), _shed_way(direction), _shed_floor()) != null
+	return false
+
+
+func _shed_way(direction: Vector3) -> Vector3:
+	return direction if direction.length_squared() > 0.0001 else global_position - _reaction_ball()
+
+
+func _shed_floor() -> Callable:
+	return _terrain_height_cb if terrain != null else Callable()
+
+
 func _die() -> void:
+	_leave_work()
 	_clear_elite_warning()
 	_dead = true
 	soa_dirty = true
@@ -1219,7 +1286,7 @@ func _die() -> void:
 		remove_from_group("windup_subject")
 	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
-	if pool != null:
+	if pool != null and (ringed_out or OffShift.manner_of(kind) == ""):
 		visible = false
 		set_physics_process(false)
 		var dir := _death_direction()
@@ -1259,6 +1326,8 @@ func shed_shell() -> void:
 	var dir := _death_direction()
 	var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
 	var wreck := _wreck()
+	if is_instance_valid(machine) and not ringed_out:
+		_clips = EnemyClips.last_second(self)
 	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land, wreck)):
 		EnemyMotion.scatter(self, kind, dir, land, 0.0, wreck)
 	if not ringed_out and is_ordinary_kind(kind):
@@ -1298,6 +1367,11 @@ const LIFE_TAGS: Array[StringName] = [
 
 
 func reset_for_pool() -> void:
+	_leave_work()
+	for part in _shed_parts:
+		if is_instance_valid(part):
+			part.visible = true
+	_shed_parts.clear()
 	_dead = true
 	# A new life starts with the same pose as a freshly built hull.
 	basis = Basis.IDENTITY
@@ -1447,6 +1521,8 @@ func shoved_off(from: Vector3) -> void:
 func drop_everything() -> void:
 	if _dead:
 		return
+	if at_work():
+		_work.alert()
 	break_attack()
 	_clear_elite_warning()
 	_AttackBudget.forget(self)
@@ -1492,6 +1568,36 @@ func _flat_to_ball() -> Vector3:
 	var to: Vector3 = _ball() - global_position
 	to.y = 0.0
 	return to
+
+
+# Only assigned on delivery to a nest or an outpost, never on a road spawn.
+func start_work(player, facing: Vector3) -> bool:
+	var task: Dictionary = _Roster.row(kind).get("work", {})
+	if task.is_empty() or _work != null or _dead or is_telegraphing() or not _elite_attack.is_empty():
+		return false
+	if global_position.distance_squared_to(player.shown_position()) <= float(task.alert) ** 2:
+		return false
+	_work = CampWork.new()
+	add_child(_work)
+	_work.setup(task, player, facing, half_height / body_size)
+	_refresh_priority()
+	soa_dirty = true
+	set_lod_tier(LodTier.NEAR)
+	_sync_step_rate()
+	return true
+
+
+func at_work() -> bool:
+	return _work != null and _work.busy
+
+
+func _leave_work() -> void:
+	if _work == null:
+		return
+	_work.queue_free()
+	_work = null
+	_refresh_priority()
+	soa_dirty = true
 
 
 func can_rally() -> bool:
@@ -2175,6 +2281,13 @@ func _advance_lod_clocks(dt: float) -> void:
 
 
 func _lod_base_step(dt: float) -> void:
+	if _work != null:
+		if not _in_play():
+			return
+		if not _work.step(dt):
+			_leave_work()
+		elif at_work():
+			return
 	if not _elite_attack.is_empty() and _in_play() and is_instance_valid(target):
 		_step_elite_attack(dt)
 	if not _clips_tried:
@@ -2279,7 +2392,7 @@ func _dress_bake() -> void:
 func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = hangs or kind in ["warden", "miniboss", "crew_fitter"] \
+	_is_priority = hangs or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
@@ -2878,6 +2991,7 @@ func hang(at: Vector3, lean: Basis, delta: float) -> void:
 	if _dead:
 		return
 	if not hangs:
+		_leave_work()
 		hangs = true
 		_refresh_priority()
 		set_lod_tier(LodTier.NEAR)
@@ -2903,6 +3017,10 @@ func _dangle(_delta: float) -> void:
 
 func should_step_lod(delta: float) -> float:
 	if _hitstop_frozen or _dead or hangs:
+		return 0.0
+	if at_work():
+		if not is_on_floor() or is_rallying():
+			_move_body(delta, Vector3.ZERO)
 		return 0.0
 	_flush_soa_clocks()
 	if _lod_mode == LodStepMode.MANUAL_TICK:
