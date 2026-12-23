@@ -70,6 +70,8 @@ const CONTRAPTION_KEYS := {
 }
 # A rope drawn lower than this leaves the ball riding on thin air.
 const ROPE_SAG_M := 2.0
+# "hoop" on a cable: what the ring at its start is made of.
+const CABLE_HOOPS := ["ash"]
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge", "dust_devil"]
 
@@ -147,7 +149,9 @@ const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_si
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
 # A round bank inside a terrace (ParkStamps.bank_rise).
 const BANK_FIELDS := {"flat_m": "n", "round_m": "n", "slope": "n", "shelf": "n", "gap_from": "n", "gap_to": "n", "gap_ease": "n"}
-const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "capstan", "bitts", "windlass", "saggar_stack"]
+const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "capstan", "bitts", "windlass", "saggar_stack", "curtain_post"]
+# How far apart the two posts of a curtain of threads stand (src/world/warp_curtain.gd).
+const CURTAIN_SPAN_M := 9.3
 # Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:
 # "after" (how many must go before the group changes something, else all), "opens" (a park row whose hole they keep
 # covered), "stops_nest" (a home row), "veil" (a cloth that then falls), "tips" (a deck that then rises on its hinge, or with "stands" a tall stack that falls over and is a ramp),
@@ -592,6 +596,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_add(out, id, "finish", "unknown machinery finish")
 		if row.has("sag_m") and not (row["kind"] == "cable" and _is_num(row["sag_m"]) and float(row["sag_m"]) >= 0.0 and float(row["sag_m"]) <= ROPE_SAG_M):
 			_add(out, id, "sag", "sag_m draws a cable as a steel rope that hangs 0 to %s m" % ROPE_SAG_M)
+		if row.has("hoop") and not (row["kind"] == "cable" and row["hoop"] in CABLE_HOOPS):
+			_add(out, id, "hoop", "only a cable has a hoop, made of one of %s" % str(CABLE_HOOPS))
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])
@@ -1333,6 +1339,13 @@ static func _smash_row(out: Array, id: String, row: Dictionary, rows: Dictionary
 		_add(out, id, "type", "yarn_to is [x, z]")
 	if row.has("spill"):
 		_fields(out, id, row["spill"], SLICK_FIELDS)
+	for number in row.get("swept", []):
+		if not _is_num(number) or int(number) < 1 or int(number) > (row["at"] as Array).size():
+			_add(out, id, "range", "swept names pieces by number, 1 to %d, not %s" % [(row["at"] as Array).size(), str(number)])
+	if row["piece"] == "curtain_post":
+		var posts: Array = row["at"]
+		if posts.size() != 2 or absf(Vector2(posts[0][0], posts[0][1]).distance_to(Vector2(posts[1][0], posts[1][1])) - CURTAIN_SPAN_M) > 0.05:
+			_add(out, id, "range", "a curtain hangs between two posts %.1f m apart" % CURTAIN_SPAN_M)
 
 
 static func _home_row(out: Array, id: String, row: Dictionary, rows: Dictionary, ctx: Dictionary) -> void:

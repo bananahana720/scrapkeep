@@ -2,8 +2,8 @@ extends SceneTree
 # smoke: timeout=360s
 
 # Roll the road of the Islands from the first deck to the bowl, once with the sail held in the air and once without ever
-# touching Space, and drive the Crown's watch butte. Detect a filled gap, a deck the road misses, a ball that is lost on
-# the way, and a collision that kills forward speed.
+# touching Space, and roll the Crown's first deck into its cannon. Detect a filled gap, a deck the road misses, a ball that
+# is lost on the way, and anything that stops or slows a ball that rolls.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -14,6 +14,12 @@ const DECKS := [Vector2(0, -690), Vector2(0, -432), Vector2(-17, 0), Vector2(0, 
 const GAPS := [Vector2(0, -580), Vector2(0, 220)]
 const WAY := [Vector2(0, -640), Vector2(0, -432), Vector2(-21, -287), Vector2(-17, -80), Vector2(-10, 110), Vector2(0, 400)]
 const ON_DECK_M := 60.0
+# The Crown's first deck runs downhill to a cannon at its far end, and the cannon throws the ball up to the next deck.
+const CROWN_FROM_Z := -665.0
+const CROWN_CANNON_Z := -445.0
+const CROWN_NEXT_Z := -392.0
+const CROWN_NEXT_Y := 70.0
+const CROWN_LOSS_MPS := 2.0
 
 var t := T.new("highdraft_crossing_test")
 var game
@@ -50,14 +56,7 @@ func _run() -> void:
 	var rolled := await _road(14.0, false)
 	t.check("a ball that never touches Space reaches the bowl", rolled.decks == DECKS.size(), str(rolled))
 	t.check("the net carries it, and within 75 seconds", rolled.nets >= 1 and rolled.seconds <= 75.0, str(rolled))
-	var wall := StaticBody3D.new()
-	wall.collision_layer = 0
-	wall.set_collision_layer_value(ParkRecipes.WORLD_LAYER, true)
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(400, 150, 4)
-	wall.add_child(shape)
-	root.add_child(wall)
+	var wall := _plant(Vector3(400, 150, 4))
 	wall.global_position = Vector3(0, 100, GAPS[0].y)
 	await physics_frame
 	t.check("a planted wall closes the gap", not _open_sky(GAPS[0]))
@@ -67,11 +66,21 @@ func _run() -> void:
 	await _enter(6)
 	t.eq("stage 6 rides the Crown", terrain.map().title, "park_crown")
 	for approach in [Vector2(8, 14), Vector2(0, 21), Vector2(4, 9)]:
-		var y: float = terrain.floor_height(approach.x, -665.0)
-		var ride := await _drive(Vector3(approach.x, y + 1.1, -665), Vector3.BACK * approach.y, -392.0, Vector2(-525, -430))
-		t.check("watch butte carries the ball over the steep face at %.0f m/s" % approach.y,
-			ride.flight_s > 1.8 and ride.drop_m > 36.0, str(ride))
-		t.check("the landing runs clear of the sentinel towers", ride.clear and ride.slowest > 12.0, str(ride))
+		var ride := await _crown(approach)
+		t.check("the Crown's first deck never slows a ball at %.0f m/s" % approach.y, ride.lost <= CROWN_LOSS_MPS, str(ride))
+		t.check("and its cannon throws it onto the next deck", ride.landed, str(ride))
+	var bar := _plant(Vector3(80, 60, 2))
+	bar.global_position = Vector3(0, terrain.floor_height(0, -540), -540)
+	await physics_frame
+	var stuck := await _crown(Vector2(0, 14))
+	t.check("a planted wall holds the ball up", not stuck.landed and stuck.lost > CROWN_LOSS_MPS, str(stuck))
+	bar.free()
+	bar = _plant(Vector3(80, 1.0, 2))
+	bar.global_position = Vector3(0, terrain.floor_height(0, -540), -540)
+	await physics_frame
+	var slowed := await _crown(Vector2(0, 14))
+	t.check("a planted sill slows it, and that counts", slowed.landed and slowed.lost > CROWN_LOSS_MPS, str(slowed))
+	bar.free()
 	game.free()
 	quit(t.verdict())
 
@@ -126,34 +135,37 @@ func _road(speed: float, sail: bool, limit_s := 90.0) -> Dictionary:
 	return ride
 
 
-func _drive(at: Vector3, velocity: Vector3, finish_z: float, flight: Vector2) -> Dictionary:
+# From one place (x) and speed (y) at the head of the Crown's first deck, the stick held forward. "lost" is the most speed
+# the ball ever fell below its best before the cannon.
+func _crown(approach: Vector2) -> Dictionary:
 	var player = game.player
-	player.reset_to(at, velocity)
+	player.reset_to(Vector3(approach.x, game.ctx.terrain.floor_height(approach.x, CROWN_FROM_Z) + 1.1, CROWN_FROM_Z), Vector3.BACK * approach.y)
 	source.hold = {"move": Vector2(0, 0.8)}
-	var ride := {"clear": false, "slowest": INF, "flight_s": 0.0, "drop_m": 0.0}
-	var takeoff := -1
-	var peak := -INF
+	var ride := {"landed": false, "lost": 0.0, "best": approach.y, "at": Vector3.ZERO}
 	for tick in Engine.physics_ticks_per_second * 24:
 		game.camera.yaw = PI
 		player.grant_immunity(1.0)
 		await physics_frame
 		var p: Vector3 = player.shown_position()
-		if p.z < -605.0 or tick < 3:
-			continue
-		ride.slowest = minf(ride.slowest, player.planar_velocity().z)
-		if ride.slowest < 5.0:
-			break
-		# Stop at first contact. Counting the bounce would overstate air time.
-		if p.z >= flight.x and p.z < flight.y and ride.flight_s == 0.0:
-			if not player.state.grounded:
-				if takeoff < 0:
-					takeoff = tick
-				peak = maxf(peak, p.y)
-			elif takeoff >= 0:
-				ride.flight_s = float(tick - takeoff) / Engine.physics_ticks_per_second
-				ride.drop_m = peak - p.y
-		if p.z >= finish_z:
-			ride.clear = true
+		ride.at = p.round()
+		if p.z < CROWN_CANNON_Z:
+			var speed: float = player.planar_velocity().z
+			ride.best = maxf(ride.best, speed)
+			ride.lost = maxf(ride.lost, ride.best - speed)
+		elif p.z > CROWN_NEXT_Z and player.state.grounded:
+			ride.landed = p.y > CROWN_NEXT_Y
 			break
 	source.hold = {}
 	return ride
+
+
+func _plant(size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 0
+	body.set_collision_layer_value(ParkRecipes.WORLD_LAYER, true)
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
+	body.add_child(shape)
+	root.add_child(body)
+	return body

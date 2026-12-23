@@ -1191,6 +1191,11 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 const HD_DIR := "res://assets/models/world_three/"
 const HD_TILE_M := 20.0
 const HD_MIN_LINE_CLEAR_M := 14.0
+# The wheel is 8 m from its middle to its rim. The rest is room for the camera.
+const WHEEL_OFF_M := 12.5
+const WHEEL_REACH_M := 12.0
+const WHEEL_NEAR_M := 40.0
+const WHEEL_RUN_M := 40.0
 
 
 static func _crown_secrets_and_trace(parent: Node3D, state: Node, map, ground: Callable) -> void:
@@ -1793,23 +1798,8 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 					ropes.append(_rope_xf(prev_top, top, 0.10))
 				prev_top = top
 
-	# Bullwheels flanking cable start & end anchors (only if clear of main line).
-	for c: Dictionary in park_data.get("contraption_rows", []):
-		if String(c.get("kind", "")) != "cable":
-			continue
-		for key in ["from", "to"]:
-			var pt: Array = c.get(key, [])
-			if pt.size() < 3:
-				continue
-			var wp := Vector3(float(pt[0]), float(pt[1]), float(pt[2]))
-			if absf(wp.x) < HD_MIN_LINE_CLEAR_M + 8.0:
-				continue
-			var off_x := -10.0 if wp.x < 0.0 else 10.0
-			var bx := wp.x + off_x
-			var by := _height(ground, map, bx, wp.z)
-			if by < map.sky_below():
-				continue		# no deck to stand on
-			wheels.append(Transform3D(Basis.IDENTITY, Vector3(bx, by - 0.2, wp.z)))
+	for seat: Vector2 in drive_wheels(park_data, func(x: float, z: float) -> float: return _height(ground, map, x, z), map.sky_below()):
+		wheels.append(Transform3D(Basis.IDENTITY, Vector3(seat.x, _height(ground, map, seat.x, seat.y) - 0.2, seat.y)))
 
 	_place_hd_batch(parent, "HdCanvasEdges", "hd_canvas_edge", edges)
 	_place_hd_batch(parent, "HdDeckEdges", "hd_deck_edge", deck_edges)
@@ -2055,6 +2045,34 @@ static func _place_hd_one(parent: Node3D, label: String, asset: String, at: Vect
 		inst.add_child(lod2)
 	parent.add_child(inst)
 	return inst
+
+
+# A big wheel beside every cable that comes down to a deck. It stands square to the cable, on the side away from the road,
+# so far out that neither the ball nor the camera behind it passes through its wood. A layout that has a wheel of its own
+# there gets no second one.
+static func drive_wheels(park_data: Dictionary, height: Callable, sky_below: float) -> Array[Vector2]:
+	var seats: Array[Vector2] = []
+	var cables: Array = park_data.get("contraption_rows", []).filter(func(row: Dictionary) -> bool: return row.get("kind") == "cable")
+	var own: Array = park_data.get("smash_rows", []).filter(func(row: Dictionary) -> bool: return row.has("wheel"))
+	for cable: Dictionary in cables:
+		var foot := Vector2(cable["from"][0], cable["from"][2])
+		if float(cable["from"][1]) - float(height.call(foot.x, foot.y)) > WHEEL_REACH_M \
+				or own.any(func(row: Dictionary) -> bool: return foot.distance_to(Vector2(row["wheel"][0], row["wheel"][1])) < WHEEL_NEAR_M):
+			continue
+		var side := (Vector2(cable["to"][0], cable["to"][2]) - foot).normalized().orthogonal() * WHEEL_OFF_M
+		var seat := foot + (side if side.x * foot.x >= 0.0 else -side)
+		if absf(seat.x) >= HD_MIN_LINE_CLEAR_M + 8.0 and float(height.call(seat.x, seat.y)) >= sky_below \
+				and cables.all(func(row: Dictionary) -> bool: return cable_gap(row, seat) > WHEEL_OFF_M - 0.1):
+			seats.append(seat)
+	return seats
+
+
+# How far a spot is from the way a ball takes along a cable, its run-up and its flight off the end included.
+static func cable_gap(cable: Dictionary, spot: Vector2) -> float:
+	var from := Vector2(cable["from"][0], cable["from"][2])
+	var to := Vector2(cable["to"][0], cable["to"][2])
+	var way := (to - from).normalized() * WHEEL_RUN_M
+	return Geometry2D.get_closest_point_to_segment(spot, from - way, to + way).distance_to(spot)
 
 
 static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, xfs: Array[Transform3D]) -> void:
