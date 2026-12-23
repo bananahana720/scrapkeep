@@ -17,6 +17,8 @@ const FAST := 55.0
 # Air and the ground change a rolling ball less than this in one tick.
 const KICK := 6.0
 const HOOK_M := 24.0
+# His palm without the fingers.
+const PALM_M := 4.0
 # So high the road lifts a ball that comes to it at 26 m/s.
 const LIFT_M := 2.0
 
@@ -117,10 +119,14 @@ func _cups() -> void:
 	var low := INF
 	for view: MeshInstance3D in warden.get_node("HeroWarden").find_children("Body", "MeshInstance3D", true, false):
 		for point in Picture.points(view):
-			low = minf(low, point.y)
+			if _flat(point - warden.global_position).length() < PALM_M:
+				low = minf(low, point.y)
 	cups.sort_custom(func(a, b): return a.global_position.distance_to(warden.global_position) < b.global_position.distance_to(warden.global_position))
 	var rim: float = (cups[0].global_transform * cups[0].get_aabb()).end.y
-	_t.check("his hand reaches down into his", low <= rim and _flat(cups[0].global_position).distance_to(_flat(warden.global_position)) < 1.0, "hand from %.2f, rim at %.2f" % [low, rim])
+	_t.check("his palm lies in his", low <= rim + 0.1 and _flat(cups[0].global_position).distance_to(_flat(warden.global_position)) < 1.0, "palm from %.2f, rim at %.2f" % [low, rim])
+	var necks := cups.map(func(cup): return cup.owner.get_node("Neck")).map(func(neck): return neck.global_transform * neck.get_aabb())
+	_t.check("and every cup stands on the stone of its post", necks.all(func(neck): return _touches(neck.get_center() + Vector3.DOWN * neck.size.y * 0.5, 0.3).any(
+		func(body): return str(body.get_path()).contains("perch_spire"))))
 	# The waist of a cup, where its ribs stand closest.
 	var waist := func(cup: Node3D) -> bool: return _touches(cup.global_position + Vector3(0, 0.6, 0), 2.6).any(func(body): return cup.owner.is_ancestor_of(body))
 	_t.check("an empty cup is solid", waist.call(cups[1]) and waist.call(cups[2]))

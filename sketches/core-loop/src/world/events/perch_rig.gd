@@ -38,8 +38,13 @@ const FLARE_TO_Y := 17.0
 const FLARE_IN_X := -12.0
 const FLARE_OUT_X := 3.0
 const FLARE_Z := 1.95
-# The cup of a post hangs this far below the middle of the hand that sits in it, so its rim holds the heel of the hand.
-const CUP_DOWN_M := 6.0
+# The cup of a post stands this far below the middle of the hand that sits in it: his palm lies in its rim, and his
+# fingers hang over it. A neck carries it from the tip of the stone, above the place where a hook takes the post.
+const CUP_DOWN_M := 4.0
+const NECK_M := 3.4
+const NECK_TIP_M := 0.6
+const NECK_TOP_M := 2.3
+const NECK_BRONZE := Color(0.74, 0.68, 0.6)
 # While the hand is this near, or a ball this near its middle, a cup lets everything through.
 const CUP_HAND_M := 10.0
 const CUP_ROOM_M := 7.5
@@ -76,9 +81,35 @@ func raise_posts(posts: Array[Vector3], hand_y: float) -> void:
 		var ribs := CollisionShape3D.new()
 		ribs.shape = (cup.find_child("Cage", true, false) as MeshInstance3D).mesh.create_trimesh_shape()
 		body.add_child(ribs)
+		var neck := _neck(cup)
+		var stem := CollisionShape3D.new()
+		stem.shape = neck.mesh.create_convex_shape()
+		stem.position = neck.position
+		body.add_child(stem)
+		cup.add_child(neck)
 		cup.add_child(body)
 		_cups.append(cup)
 	light_post(-1)
+
+
+static func _neck(cup: Node3D) -> MeshInstance3D:
+	var neck := MeshInstance3D.new()
+	neck.name = "Neck"
+	var horn := CylinderMesh.new()
+	horn.top_radius = NECK_TOP_M
+	horn.bottom_radius = NECK_TIP_M
+	horn.height = NECK_M
+	horn.radial_segments = 12
+	horn.rings = 0
+	neck.mesh = horn
+	neck.position.y = 0.2 - NECK_M * 0.5
+	# The cup's own bronze, darker, laid on without a seam.
+	var bronze := (cup.find_child("Cage", true, false) as MeshInstance3D).get_surface_override_material(0).duplicate() as BaseMaterial3D
+	bronze.albedo_color = NECK_BRONZE
+	bronze.uv1_triplanar = true
+	bronze.uv1_scale = Vector3.ONE * 0.5
+	neck.material_override = bronze
+	return neck
 
 
 func has_posts() -> bool:
