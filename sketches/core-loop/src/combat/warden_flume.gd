@@ -114,6 +114,7 @@ func install(w) -> void:
 	w.posture_model().chunks = w.chunk_count()
 	w.set_meta("warden_hint", "")
 	w.set_meta("hides_beacon", true)
+	w.set_meta("own_steam", true)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
@@ -290,7 +291,7 @@ func step(w, dt: float) -> void:
 	if is_instance_valid(_view):
 		_view.pose(w, self)
 	if gate != null:
-		gate.step(dt, ctx.player.shown_position() - pressure.origin, ctx.player.planar_velocity(),
+		gate.step(dt, ctx.player.shown_position() - pressure.origin, ctx.player.state.velocity,
 				ctx.flow.engaged() and ctx.run.hp > 0.0 and w.hp > 0.0)
 	if not ctx.flow.engaged() or w.hp <= 0.0:
 		return
@@ -307,6 +308,7 @@ func step(w, dt: float) -> void:
 		gate.global_position = pressure.origin
 		gate.foams.connect(_gate_cue.bind("sill"))
 		gate.stands.connect(_gate_cue.bind("flap"))
+		gate.falls.connect(_gate_cue.bind("knock"))
 		if is_instance_valid(_view):
 			_view.dress_gate(gate)
 	clock += dt
@@ -328,10 +330,7 @@ func step(w, dt: float) -> void:
 		_bank_reach = offset.length() >= Swing.TROUGH + (0.5 if _bank_reach else 1.5)
 	if w.staggered():
 		if booms.within(booms.live, rel) and v.length() >= TURN_SPEED:
-			var posture: PumpPosture = w.posture_model()
-			posture.passing = true
-			w.fleet.combat.strike(w, "ram", v.length() * pilot.heft(), w.family_point())
-			posture.passing = false
+			_tear(w, v)
 		_landed = _landed or pilot.state.grounded
 		if _landed:
 			# Missed from the air, the ball can still roll in: the mouth comes down to the floor for it.
@@ -378,12 +377,16 @@ func step(w, dt: float) -> void:
 			_cue(w, "offer")
 		Swing.Beat.RAM:
 			_cue(w, "ram")
+			w.fleet.events().enemy_struck.emit(w, "ram", v.length() * pilot.heft())
 		Swing.Beat.OPEN:
 			_cue(w, "release" if letting_go else "ram")
 			w.posture_model().stagger_seconds = swing.open_seconds() if letting_go else 3.0
 			w.apply_posture_hit({"gain": 100.0, "lift": true})
 			if not w.staggered():
 				swing.lift = 0.0
+			elif not letting_go:
+				# The blow that opens the cap has the ball in the mouth already.
+				_tear(w, v)
 		Swing.Beat.EARLY:
 			_cue(w, "early")
 		Swing.Beat.VENT:
@@ -392,6 +395,14 @@ func step(w, dt: float) -> void:
 			_hurt(w, "vent", rel.normalized())
 	if not swing.hooked and w.harpoon_anchor != _holds():
 		_offer(w, _holds())
+
+
+# The ball goes through the open mouth and takes the horn with it.
+func _tear(w, v: Vector3) -> void:
+	var posture: PumpPosture = w.posture_model()
+	posture.passing = true
+	w.fleet.combat.strike(w, "ram", v.length() * w.fleet.ctx.player.heft(), w.family_point())
+	posture.passing = false
 
 
 func _tip(rise: float) -> void:
@@ -444,7 +455,8 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 	# where the ball is and not where it is going.
 	var rel := ball - pressure.origin
 	var circling := swing.hooked and swing.winds(Vector2(rel.x, rel.z).cross(Vector2(v.x, v.z)))
-	if pressure.step_strike(dt, 1 if swing.jammed else swing.phase, ball, v, swing.hooked, _in_view(w, ball), circling):
+	if pressure.step_strike(dt, 1 if swing.jammed else swing.phase, ball, v, swing.hooked, _in_view(w, ball), circling,
+			swing.ready()):
 		_hurt(w, "burst", Vector3.ZERO)
 	if before == 0.0 and pressure.warning > 0.0:
 		pressure.strike = w.terrain.drop_point(pressure.strike.x, pressure.strike.z, 0.0)

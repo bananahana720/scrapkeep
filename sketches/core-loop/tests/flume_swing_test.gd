@@ -161,9 +161,9 @@ func _help(hz: int) -> void:
 func _tracks() -> void:
 	var s := Swing.new()
 	for phase in 3:
-		for i in 4:
+		for i in 5:
 			var beat := s.step(0.1, Vector2.RIGHT * 24, Vector2.LEFT * 14, false, 0, false, false, true)
-			t.eq("ram %d" % i, beat, Swing.Beat.RAM if i < 3 else Swing.Beat.OPEN)
+			t.eq("ram %d" % i, beat, Swing.Beat.RAM if i < 4 else Swing.Beat.OPEN)
 			t.eq("one blow, one notch", s.step(0.1, Vector2.RIGHT * 23, Vector2.LEFT * 14, false, 0, false), Swing.Beat.NONE)
 		if phase < 2:
 			s.advance()
@@ -260,8 +260,8 @@ func _beat_of_marks(hz: int) -> void:
 
 
 # When the next mark begins for a ball that circles at `speed` from the start and is off the line after `off` seconds.
-# A mark is due 0.4 s in.
-func _next_mark(hz: int, phase: int, speed: float, off: float, first := 0.0) -> float:
+# A mark is due 0.4 s in. The lid is up from `up` seconds on.
+func _next_mark(hz: int, phase: int, speed: float, off: float, first := 0.0, up := INF) -> float:
 	var dt := 1.0 / hz
 	var p := Pressure.new()
 	for i in roundi(first * hz):
@@ -272,7 +272,7 @@ func _next_mark(hz: int, phase: int, speed: float, off: float, first := 0.0) -> 
 		var on_line := i * dt < off
 		var circling := on_line and not OS.get_cmdline_user_args().has("--plant-marks-on-the-swing")
 		var before := p.warning
-		p.step_strike(dt, phase, out * 14.0, Vector3.UP.cross(out) * speed, on_line, true, circling)
+		p.step_strike(dt, phase, out * 14.0, Vector3.UP.cross(out) * speed, on_line, true, circling, circling and i * dt >= up)
 		if laid and p.spray > 0.0:
 			return i * dt
 		if not laid and before == 0.0 and p.warning > 0.0:
@@ -292,6 +292,8 @@ func _swing_without_marks(hz: int) -> void:
 			t.check("then it comes at once", began <= off + Pressure.OFF_LINE + 2.01 / hz, "%d Hz, round %d: let go after %.1f s, mark after %.2f s" % [hz, phase, off, began])
 		t.near("%d Hz, round %d: who stays on the line has it after one circle" % [hz, phase], _next_mark(hz, phase, 21.0, INF), 0.4 + TAU * 14.0 / 21.0, 2.01 / hz)
 		t.near("%d Hz, round %d: who just hangs there has it too" % [hz, phase], _next_mark(hz, phase, 1.0, INF), 0.4 + Pressure.LONGEST, 2.01 / hz)
+		# The circle is full after 4.6 s, with the lid up and the throw still to come.
+		t.near("%d Hz, round %d: with the lid up it waits for the throw" % [hz, phase], _next_mark(hz, phase, 21.0, 5.0, 0.0, 4.3), 5.0 + Pressure.OFF_LINE, 2.01 / hz)
 		t.near("%d Hz, round %d: a mark from before the catch runs on" % [hz, phase], _next_mark(hz, phase, 21.0, INF, 0.8), Pressure.WARN - 0.4, 2.01 / hz)
 
 

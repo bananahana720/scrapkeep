@@ -3,8 +3,10 @@ extends Node3D
 # The leaves in the drum's outlet. They lie flush in the floor and swing up one after the other round a hinge on their
 # inner side until they lean outward, a steep bank for whoever rolls at them. So no ball leaves by accident while the
 # pump runs. The water first foams at a leaf's sill. It rises only while the ball is so far off that it stands before
-# the ball could arrive. If the ball does get out they all drop, away from the drum.
+# the ball could arrive. A slow ball turns back at a leaf. A fast one knocks it flat and rolls on over it. If the ball
+# does get out they all drop, away from the drum.
 const Augments := preload("res://src/movement/augments.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const COUNT := 6
 const WIDTH := 8.5
@@ -28,12 +30,17 @@ const APART := 0.18
 # A ball past the leaves by this much has left, and is back once it is well inside.
 const LEFT := 2.0
 const BACK := 8.0
+# A ball that meets a leaf squarely with this much speed knocks it flat. The leaf gives way this many ticks before the
+# touch, so the ball never feels it.
+const KNOCK := 14.0
+const AHEAD := 2.0
 # The leaf the water meets first is torn open. The one on either side is pushed flat with it, the others follow.
 const TORN := 4
 const REST_AFTER := 1.0
 
 signal foams(at: Vector3)
 signal stands(at: Vector3)
+signal falls(at: Vector3)
 
 class Flap extends RefCounted:
 	var body: AnimatableBody3D
@@ -135,7 +142,42 @@ func step(dt: float, ball: Vector3, motion: Vector3, hold: bool) -> void:
 			_wait = APART
 			flap.warned = dt
 			foams.emit(to_global(flap.body.position))
+		_press(i, ball, motion, dt)
 		_pose(flap)
+
+
+# A leaf in the way of a fast ball lies down under it, as far as the ball has come.
+func _press(index: int, ball: Vector3, motion: Vector3, dt: float) -> void:
+	var flap := flaps[index]
+	if flap.up <= 0.0 or not _meets(index, ball, motion):
+		return
+	var lean := RAISED * smoothstep(0.0, 1.0, flap.up)
+	if flap.rising and motion.dot(Vector3(sin(lean), -cos(lean), 0.0)) < KNOCK:
+		return
+	var under := _under(ball + motion * dt * AHEAD, lean)
+	if under >= lean:
+		return
+	if flap.rising:
+		flap.rising = false
+		falls.emit(to_global(flap.body.position))
+	flap.up = 0.5 - sin(asin(1.0 - 2.0 * under / RAISED) / 3.0)
+
+
+# Whether the ball crosses this leaf's width on its way out.
+static func _meets(index: int, ball: Vector3, motion: Vector3) -> bool:
+	var left := clampf((HINGE + LENGTH - ball.x) / maxf(motion.x, 1.0), 0.0, 0.5)
+	var goal := ball.z + motion.z * left
+	return maxf(ball.z, goal) + Tuning.RADIUS > FIRST + WIDTH * index \
+			and minf(ball.z, goal) - Tuning.RADIUS < FIRST + WIDTH * (index + 1)
+
+
+# How far a leaf can still lean up with the ball on its upper side, or `lean` where the ball does not reach it.
+static func _under(ball: Vector3, lean: float) -> float:
+	var from := Vector2(ball.x - HINGE, ball.y)
+	var far := from.length()
+	if from.angle() < lean or far > LENGTH + Tuning.RADIUS:
+		return lean
+	return clampf(from.angle() - asin(minf(1.0, Tuning.RADIUS / far)), 0.0, lean)
 
 
 func _pose(flap: Flap) -> void:

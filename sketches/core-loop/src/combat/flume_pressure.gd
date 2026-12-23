@@ -13,7 +13,8 @@ const RADIUS := 5.0
 const HEIGHT := 2.5
 # Whoever swings round on the line must not be asked to brake just when it is time to let go. The next mark waits until the
 # ball has been off the line this long, so a good throw is in the mouth by then. But a line is no shelter: once a mark is
-# due, one full circle, or this many seconds for a ball that hardly goes round, is the longest it waits.
+# due, one full circle, or this many seconds for a ball that hardly goes round, is the longest it waits. Only once the lid
+# is up does it wait for the throw itself: the line parts soon after, so nobody hangs there for long.
 const OFF_LINE := 0.7
 const LONGEST := 6.0
 # The drum's floor is flat for 40 m around the pump. A mark ends where the wall begins.
@@ -53,6 +54,7 @@ var _laid := false
 var _due := false
 var _off_line := INF
 var _circled := 0.0
+var _throws := false
 var _waited := 0.0
 var _last_at := Vector2.ZERO
 var _floor := HotFloor.new()
@@ -87,12 +89,12 @@ func change(next_surge) -> void:
 
 # Water bursts up through one round piece of floor. The mark is laid once and never moves again. The next one waits
 # until the player can see the ball: `seen` is false while something hides it. `circling` says that the ball is on the line
-# and goes round the way that winds; then the next one waits too.
-func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool, seen := true, circling := false) -> bool:
+# and goes round the way that winds; then the next one waits too. `open` says that the lid is up while it does.
+func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool, seen := true, circling := false, open := false) -> bool:
 	spray = maxf(0.0, spray - dt)
 	_rest -= dt
 	_follow(dt, v)
-	var held := _holds_back(dt, ball, circling)
+	var held := _holds_back(dt, ball, circling, open)
 	if warning > 0.0:
 		warning = maxf(0.0, warning - dt)
 		if warning > 0.0:
@@ -134,14 +136,15 @@ func _wait_anew() -> void:
 
 
 # Whether the swing holds the next mark back.
-func _holds_back(dt: float, ball: Vector3, circling: bool) -> bool:
+func _holds_back(dt: float, ball: Vector3, circling: bool, open: bool) -> bool:
 	var at := Vector2(ball.x - origin.x, ball.z - origin.z)
 	_off_line = 0.0 if circling else _off_line + dt
 	if _due:
 		_circled += absf(_last_at.angle_to(at))
 		_waited += dt
 	_last_at = at
-	return _off_line < OFF_LINE and _circled < TAU and _waited < LONGEST
+	_throws = _off_line < OFF_LINE and (_throws or open)
+	return _throws or (_off_line < OFF_LINE and _circled < TAU and _waited < LONGEST)
 
 
 # How the ball's way over the floor bends, as a yaw.

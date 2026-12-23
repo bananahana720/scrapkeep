@@ -1,5 +1,9 @@
-# smoke: solo timeout=240s
+# smoke: solo timeout=300s
+# PLANT --plant-stiff-flap -> [the flap at -30 lies down under a ball at 30 m/s]
 extends SceneTree
+
+# The pump's line, horns and outlet, played by every pilot. The outlet turns a slow ball back, and a fast one knocks the
+# flap flat and rolls on over it with nearly all its speed. `--plant-stiff-flap` puts in leaves that stay up.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -11,6 +15,11 @@ const T := preload("res://tests/support/t.gd")
 var t := T.new("flume_line_posture_test")
 var game
 var writes := 0
+
+
+class StiffGate extends "res://src/combat/flume_gate.gd":
+	func _press(_index: int, _ball: Vector3, _motion: Vector3, _dt: float) -> void:
+		pass
 
 
 func _initialize() -> void:
@@ -231,21 +240,41 @@ func _pump_view(w) -> void:
 	view.free()
 
 
-# The flaps in the outlet hold a ball that runs at them, wherever it strikes.
+# The flaps in the outlet hold a ball that runs at them, wherever it strikes. A fast one that comes straight at them knocks
+# them flat and rolls out with nearly all its speed.
 func _outlet(driver) -> void:
 	var p = game.player
 	var centre: Vector3 = driver.pressure.origin
-	p.reset_to(centre + Vector3(-20, 1.05, 12))
-	await _frames(Engine.physics_ticks_per_second * 4)
-	t.check("the outlet shuts behind the ball", driver.gate.shut())
+	if T.plant_active("--plant-stiff-flap"):
+		var stiff := StiffGate.new()
+		driver.gate.get_parent().add_child(stiff)
+		stiff.global_position = driver.gate.global_position
+		driver.gate.tear()
+		driver.gate = stiff
 	for speed: float in [15.0, 30.0]:
 		for z: float in [-30.0, -13.75, 3.25]:
+			p.reset_to(centre + Vector3(-20, 1.05, 12))
+			for tick in Engine.physics_ticks_per_second * 5:
+				await physics_frame
+				if driver.gate.shut():
+					break
+			t.check("the outlet shuts behind the ball", driver.gate.shut())
 			p.reset_to(centre + Vector3(14, 1.05, z), Vector3.RIGHT * speed)
 			var out := -INF
+			var came := 0.0
+			var least := INF
 			for tick in Engine.physics_ticks_per_second * 2:
 				await physics_frame
 				out = maxf(out, p.shown_position().x - centre.x)
-			t.check("the flap at %.0f holds a ball at %.0f m/s" % [z, speed], out < driver.Gate.HINGE + driver.Gate.LENGTH and out > 30.0, "%.1f m" % out)
+				var pace: float = p.planar_velocity().length()
+				if out < driver.Gate.HINGE - 3.0:
+					came = pace
+				elif out < driver.Gate.HINGE + driver.Gate.LENGTH + 1.0:
+					least = minf(least, pace)
+			if speed < driver.Gate.KNOCK + 2.0:
+				t.check("the flap at %.0f holds a ball at %.0f m/s" % [z, speed], out < driver.Gate.HINGE + driver.Gate.LENGTH and out > 30.0, "%.1f m" % out)
+			else:
+				t.check("the flap at %.0f lies down under a ball at %.0f m/s" % [z, speed], out > driver.Gate.HINGE + driver.Gate.LENGTH and least >= came * 0.85, "%.1f m, came with %.1f m/s, least %.1f" % [out, came, least])
 	p.reset_to(centre + Vector3(-20, 1.05, 12))
 
 
@@ -323,7 +352,8 @@ func _bank(id: String) -> void:
 	var course = game.world.activities.site("surge_run").course
 	t.eq("reserved trestles", course.model.held_standing(), 3)
 	for phase in 3:
-		for pass_index in 4:
+		# The fifth blow opens the cap and tears the horn off.
+		for pass_index in 5:
 			var booms = w.mount_driver.booms
 			var out: Vector3 = (booms.mouth() * Vector3(1, 0, 1)).normalized()
 			var from: Vector3 = centre + out * 35.0

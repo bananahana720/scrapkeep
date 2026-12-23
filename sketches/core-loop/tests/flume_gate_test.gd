@@ -1,7 +1,9 @@
+# PLANT --plant-stiff-leaf -> [a fast ball never meets solid steel]
 extends SceneTree
 
-# The flaps in the drum's outlet, stepped by hand at 60, 90 and 120 Hz.
+# The flaps in the drum's outlet, stepped by hand at 60, 90 and 120 Hz. `--plant-stiff-leaf` hides the ball's speed from them.
 const Gate := preload("res://src/combat/flume_gate.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const FAR := Vector3(-20.0, 1.0, 0.0)
@@ -17,6 +19,8 @@ func _run_all() -> void:
 		_closes(hz)
 		_never_touches(hz)
 		_lets_go(hz)
+		_gives_way(hz)
+		_holds_slow(hz)
 	_leans()
 	await _ends()
 	t.check("every flap covers the outlet", is_equal_approx(Gate.WIDTH * Gate.COUNT, 51.0))
@@ -53,7 +57,7 @@ func _closes(hz: int) -> void:
 	gate.free()
 
 
-# A ball that races for the outlet from any spot, at any speed, never meets a moving flap.
+# A ball that races for the outlet from any spot, at any speed, never meets a flap on its way up.
 func _never_touches(hz: int) -> void:
 	for speed: float in [15.0, 24.0, 30.0, 40.0]:
 		for start: float in [0.0, 0.4, 0.8, 1.2, 1.6, 2.0]:
@@ -67,7 +71,7 @@ func _never_touches(hz: int) -> void:
 				while ball.x < Gate.HINGE:
 					gate.step(1.0 / hz, ball, way * speed, true)
 					for k in Gate.COUNT:
-						if gate.flaps[k].up > 0.0 and gate.flaps[k].up < 1.0:
+						if gate.flaps[k].rising and gate.flaps[k].up < 1.0:
 							nearest = minf(nearest, Gate.gap(k, ball))
 					ball += way * speed / hz
 				t.check("a moving flap keeps clear", nearest >= Gate.SPARE - speed / hz - 0.01,
@@ -76,6 +80,62 @@ func _never_touches(hz: int) -> void:
 	var gate := _gate()
 	_run(gate, hz, 3.0, Vector3(20.0, 1.0, 0.0))
 	t.eq("a ball at the sill keeps the flap down", gate.flaps[4].up, 0.0)
+	gate.free()
+
+
+# How far the ball's middle is from a leaf that stands, or INF with none in its way.
+func _steel(gate: Gate, ball: Vector3) -> float:
+	var nearest := INF
+	for k in Gate.COUNT:
+		if not gate.flaps[k].rising:
+			continue
+		var to: Vector3 = gate.flaps[k].body.transform.affine_inverse() * ball
+		var at := Vector3(clampf(to.x, -Gate.WIDTH * 0.5, Gate.WIDTH * 0.5), 0.0, clampf(to.z, -Gate.LENGTH, 0.0))
+		nearest = minf(nearest, to.distance_to(at))
+	return nearest
+
+
+# A fast ball, rolling or falling, straight or across, in the middle of a leaf or on a seam, finds the leaf lying flat.
+func _gives_way(hz: int) -> void:
+	var stiff := "--plant-stiff-leaf" in OS.get_cmdline_user_args()
+	for speed: float in [16.0, 22.0, 30.0, 40.0]:
+		for aside: float in ([0.0] if speed < 20.0 else [-40.0, 0.0, 40.0]):
+			for down: float in [0.0, 12.0]:
+				for place: float in [1.5, 2.0, 2.1, 2.5]:
+					var gate := _gate()
+					_run(gate, hz, 4.0, FAR)
+					var way := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(aside)) * speed + Vector3.DOWN * down
+					var meet := Vector3(Gate.HINGE + 0.5, 1.0 + down * 0.05, Gate.FIRST + Gate.WIDTH * place)
+					var ball := meet - way * 0.6
+					var fell := [0]
+					gate.falls.connect(func(_at: Vector3) -> void: fell[0] += 1)
+					var nearest := INF
+					while ball.x < Gate.HINGE + Gate.LENGTH + 1.0:
+						gate.step(1.0 / hz, ball, Vector3.ZERO if stiff else way, true)
+						ball += way / hz
+						ball.y = maxf(ball.y, Tuning.RADIUS)
+						nearest = minf(nearest, _steel(gate, ball))
+					var label := "%d Hz, %.0f m/s at %.0f degrees, falling %.0f, at %.1f" % [hz, speed, aside, down, place]
+					t.check("a fast ball never meets solid steel", nearest >= Tuning.RADIUS - 0.02, "%.2f m: %s" % [nearest, label])
+					t.check("only the leaves in its way fall", fell[0] >= 1 and fell[0] <= 2, "%d: %s" % [fell[0], label])
+					gate.free()
+	var gate := _gate()
+	_run(gate, hz, 4.0, FAR)
+	for i in hz:
+		gate.step(1.0 / hz, Vector3(Gate.HINGE - 1.0, 1.0, 0.0), Vector3.RIGHT * 30.0, true)
+	t.eq("a knocked leaf lies down", gate.flaps[4].up, 0.0)
+	_run(gate, hz, 4.0, FAR)
+	t.check("it rises again behind the ball", gate.shut())
+	gate.free()
+
+
+func _holds_slow(hz: int) -> void:
+	var gate := _gate()
+	_run(gate, hz, 4.0, FAR)
+	for way: Vector3 in [Vector3.RIGHT * 12.0, Vector3(4.0, 0.0, 30.0), Vector3.LEFT * 30.0]:
+		for i in hz / 4:
+			gate.step(1.0 / hz, Vector3(Gate.HINGE - 0.7, 1.0, 0.0), way, true)
+		t.check("a slow or passing ball finds the leaf standing", gate.shut(), str(way))
 	gate.free()
 
 

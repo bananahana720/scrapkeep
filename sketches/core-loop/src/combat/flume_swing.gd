@@ -11,8 +11,8 @@ const FUSE := 1.2
 const LAST_STRAND := 0.7
 const TROUGH := 23.0
 const RIM := 40.0
-# Four blows open a cap. The line does it in one swing.
-const RAM := 0.25
+# The fifth blow opens a cap and tears the horn off. The line opens it in one swing.
+const RAM := 0.2
 const WAITS := 0.99
 const HELP := 20.0
 const REVERSE := 2.8

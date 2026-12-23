@@ -16,8 +16,10 @@ const CLOSE := 2.0
 const NEAREST := 3.0
 # Pressed against a leaf with the player looking back at the pump, the ball may be out of sight this long.
 const BLINK := 0.5
-# Up to this speed a leaf holds every ball that does not jump.
-const HELD := 25.0
+# Up to this speed a leaf holds every ball that does not jump. A faster one that comes straight at it knocks it flat and
+# keeps nearly all its speed.
+const HELD := 15.0
+const KEEPS := 0.85
 # The usual tilt of the view, and a view tilted up at the pump: from there a leaf stands before the ball.
 const USUAL := -0.30
 const FLAT := -0.12
@@ -125,10 +127,17 @@ func _roll(hz: int, centre: Vector3, speed: float, way: float, look: Vector3, ti
 
 
 # Sent at a leaf with the pump in view, straight or at an angle, on the floor or with a jump. Whoever jumps may get out.
+# Whoever is fast rolls out over it.
 func _against(hz: int, centre: Vector3, speed: float, aside: float, jump: bool) -> void:
 	var p = game.player
 	var way := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(aside))
 	var leaf := Vector3(Gate.HINGE, 1.05, Gate.FIRST + Gate.WIDTH * 2.5)
+	# The ball before this one may have got out, and then the leaves have dropped.
+	p.reset_to(centre + Vector3(-20, 1.05, 12))
+	for tick in 5 * hz:
+		if driver.gate.shut():
+			break
+		await physics_frame
 	p.reset_to(centre + leaf - way * 20.0, way * speed)
 	game.camera.snap(Vector3.LEFT)
 	var hidden := 0
@@ -136,6 +145,8 @@ func _against(hz: int, centre: Vector3, speed: float, aside: float, jump: bool) 
 	var sunk := 0
 	var out := -INF
 	var up := 0.0
+	var came := 0.0
+	var least := INF
 	var jumped := not jump
 	for tick in roundi(2.5 * hz):
 		await physics_frame
@@ -144,6 +155,11 @@ func _against(hz: int, centre: Vector3, speed: float, aside: float, jump: bool) 
 			jumped = true
 			game.player.source.press = {"jump_pressed": true}
 		out = maxf(out, ball.x)
+		var pace: float = p.planar_velocity().length()
+		if ball.x < Gate.HINGE - 3.0:
+			came = pace
+		else:
+			least = minf(least, pace)
 		if out > Gate.HINGE + Gate.LENGTH:
 			break
 		if ball.x > Gate.HINGE - 8.0:
@@ -153,9 +169,11 @@ func _against(hz: int, centre: Vector3, speed: float, aside: float, jump: bool) 
 			sunk += int(_sunk(game.camera.cam.global_position, ball + centre))
 	var label := "%d Hz %.0f m/s at %.0f degrees%s" % [hz, speed, aside, " with a jump" if jump else ""]
 	var over := out > Gate.HINGE + Gate.LENGTH
-	print("  %s: %s, %.1f m up, %.1f m out, lens inside the ground %.2f s" % [label, "OVER" if over else "held", up, out, float(sunk) / hz])
+	print("  %s: %s, %.1f m up, %.1f m out, lens inside the ground %.2f s, came with %.1f m/s, least %.1f" % [label, "OVER" if over else "held", up, out, float(sunk) / hz, came, least])
 	if not jump and speed <= HELD:
 		t.check(label + ": the leaf holds the ball", not over, "%.1f m up" % up)
+	elif not jump:
+		t.check(label + ": the ball rolls out over the leaf", over and least >= came * KEEPS, "came with %.1f m/s, least %.1f" % [came, least])
 	t.check(label + ": out of sight for a blink at most", longest <= BLINK * hz, "%.2f s" % (float(longest) / hz))
 
 

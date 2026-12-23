@@ -4,17 +4,22 @@ extends RefCounted
 # round. The live horn starts ahead of the line the ball would leave along, the line catches up with it while the cap
 # opens, and then runs past it. Letting go while the horn is on the line is the player's own moment. By itself the frame
 # stands still. All points are measured from the pump's middle.
+const Tuning := preload("res://src/movement/tuning.gd")
 const COUNT := 3
 const REACH := 24.0
 const HEIGHT := 3.9
-# The ball goes in when it comes this close to the middle of the mouth.
-const MOUTH := 5.0
+# The bell of a horn as it is drawn: how far behind the middle, and how wide there. What the ball touches is what counts,
+# in every round and at every tilt.
+const BELL: Array[Vector2] = [Vector2(-2.1, 4.6), Vector2(-1.2, 4.6), Vector2(-0.8, 4.0), Vector2(1.5, 3.4)]
+const MOUTH := 4.6
+# A ball this near to the bell still touches it. An open mouth takes a ball that is a little farther off.
+const GRAZE := 0.2
+const GULP := 0.6
 # In the second round the horns swing up on their booms: a ball in the air drops in from above. This far out and this
-# high stands the middle of the mouth then.
+# high stands the middle of the mouth then, and it leans back this far.
 const TIPPED_REACH := 23.0
 const TIPPED_HEIGHT := 5.5
-const TIPPED_MOUTH := 5.5
-const TIPPED_DEEP := Vector2(2.5, 7.5)
+const LEANS := deg_to_rad(40.0)
 # In the last round the horn stands on the very circle the line swings the ball round, near or far. It keeps ahead of the
 # ball by the way that takes it this many seconds until the cap is open, and then it stands still and the ball runs into it.
 const CLOSE_REACH := Vector2(13.0, 29.0)
@@ -52,7 +57,7 @@ var _start := 0.0
 var _lead := AHEAD
 var _circle := 14.5
 var _ball_yaw := 0.0
-var _mouth_yaw := [PI, PI, PI]
+var mouth_turn := [PI, PI, PI]
 
 
 static func yaw_of(at: Vector3) -> float:
@@ -77,7 +82,12 @@ func mouth() -> Vector3:
 
 # Which way the mouth looks, as a yaw. At rest it looks at the pump.
 func mouth_yaw(index: int) -> float:
-	return horn_yaw(index) + _mouth_yaw[index]
+	return horn_yaw(index) + mouth_turn[index]
+
+
+# The way the mouth points.
+func facing(index: int) -> Vector3:
+	return (Vector3.RIGHT * cos(LEANS * tip) + Vector3.UP * sin(LEANS * tip)).rotated(Vector3.UP, mouth_yaw(index))
 
 
 # Where the ball crosses the ring the horns stand on if it leaves the way it moves now.
@@ -150,7 +160,7 @@ func turn(dt: float, ball: Vector3, motion: Vector3, wound: float) -> void:
 		turned = side * (turned * side - maxf(turned * side * (1.0 - GEAR), MEET * dt))
 	yaw = wrapf(yaw + turned, -PI, PI)
 	var to := ball - mouth()
-	_mouth_yaw[live] = rotate_toward(_mouth_yaw[live], yaw_of(to) - horn_yaw(live), SLEW * dt)
+	mouth_turn[live] = rotate_toward(mouth_turn[live], yaw_of(to) - horn_yaw(live), SLEW * dt)
 
 
 # The standing horn whose closed cap a ball runs into, or -1.
@@ -158,16 +168,29 @@ func struck(ball: Vector3, motion: Vector3, least_speed: float) -> int:
 	if motion.length() < least_speed:
 		return -1
 	for i in COUNT:
-		if standing[i] and within(i, ball):
+		if standing[i] and touches(i, ball, GRAZE):
 			return i
 	return -1
 
 
+# Whether a ball is in the open mouth, or at its rim.
 func within(index: int, ball: Vector3) -> bool:
+	return touches(index, ball, GULP)
+
+
+func touches(index: int, ball: Vector3, spare: float) -> bool:
 	var away := ball - horn_point(index)
-	if tip > 0.5:
-		return Vector2(away.x, away.z).length() <= TIPPED_MOUTH and ball.y >= TIPPED_DEEP.x and ball.y <= TIPPED_DEEP.y
-	return Vector2(away.x, away.z).length() <= MOUTH and absf(away.y) <= MOUTH
+	var before := facing(index)
+	var back := -away.dot(before)
+	var room := Tuning.RADIUS + spare
+	if back < BELL[0].x - room or back > BELL[-1].x + room:
+		return false
+	var wide := BELL[-1].y
+	for n in BELL.size() - 1:
+		if back <= BELL[n + 1].x:
+			wide = lerpf(BELL[n].y, BELL[n + 1].y, clampf(inverse_lerp(BELL[n].x, BELL[n + 1].x, back), 0.0, 1.0))
+			break
+	return (away + before * back).length() <= wide + room
 
 
 # The standing horn nearest to a point in the drum.

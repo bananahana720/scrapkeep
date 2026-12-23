@@ -23,6 +23,10 @@ const NEAR_LENS_LEFT := 4.0
 const NEAR_WHEEL := 1.0
 const NEAR_WHEEL_LEFT := 1.5
 const HORN_ROOM := AABB(Vector3(-2.3, -3.6, -3.6), Vector3(7.0, 8.7, 7.2))
+# While a horn is as good as gone, thin lines still say where it hangs: rings along the bell, X how far in and Y how wide,
+# and four ribs from one to the next.
+const LINES: Array[Vector2] = [Vector2(-1.15, 3.0), Vector2(1.4, 2.1), Vector2(3.9, 1.25)]
+const LINE := 0.06
 const DITHER_SPAN := 1000.0
 const GLASS_RATE := 5.0
 # So long the ball must be in plain sight before the glass turns solid again, and the lens away from a part before that part
@@ -33,6 +37,7 @@ const PEEK := 0.75
 # Heights on the models, before they are drawn SIZE times as large.
 const SIZE := Driver.SIZE
 const SEATED := 0.65
+const PLUME := 3.5
 const ARM_ABOVE_LIP := 5.85
 const BOOM_HEIGHT := 8.7
 # How far a cap swings up while it is wound, and how much further once it is open. A blow makes it rattle. Seen from the
@@ -46,8 +51,7 @@ const FLUNG := deg_to_rad(45.0)
 const RATTLE := deg_to_rad(13.0)
 const RATTLE_TIME := 0.7
 const ARM_REACH := 5.4
-# In the second round the horns swing up by this much, and the booms slide out a little to hold them.
-const TIPPED := deg_to_rad(40.0)
+# In the second round the horns swing up, and the booms slide out a little to hold them.
 const STRETCH := 1.06
 # The handle and its yoke, as a share of the model. The arm's end droops until the handle hangs at its height.
 const HANDLE_SIZE := 0.62
@@ -83,6 +87,7 @@ var _booms: Array[Node3D] = []
 var _horns: Array[Node3D] = []
 var _caps: Array[Node3D] = []
 var _dark: Array[MeshInstance3D] = []
+var _lines: Array[MeshInstance3D] = []
 var _handle := Node3D.new()
 var _arm := Node3D.new()
 var _extension: Node3D
@@ -205,6 +210,7 @@ func _tower() -> void:
 		_throats.append(throat)
 		_caps.append(_horns[i].find_child("Cap", true, false))
 		_dark.append(_darkness(_horns[i]))
+		_lines.append(_outline(_horns[i]))
 		for part in _veils:
 			if _horns[i].is_ancestor_of(part):
 				_horn_of[part] = i
@@ -249,6 +255,38 @@ func _darkness(horn: Node3D) -> MeshInstance3D:
 	horn.add_child(dark)
 	_veil(dark)
 	return dark
+
+
+func _outline(horn: Node3D) -> MeshInstance3D:
+	var tool := SurfaceTool.new()
+	for i in LINES.size():
+		var ring := TorusMesh.new()
+		ring.inner_radius = LINES[i].y - LINE
+		ring.outer_radius = LINES[i].y + LINE
+		ring.rings = 32
+		ring.ring_segments = 6
+		tool.append_from(ring, 0, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.RIGHT * LINES[i].x))
+		if i == 0:
+			continue
+		for n in 4:
+			var turned := Basis(Vector3.RIGHT, (n + 0.5) * PI * 0.5)
+			var from := turned * Vector3(LINES[i - 1].x, LINES[i - 1].y, 0.0)
+			var to := turned * Vector3(LINES[i].x, LINES[i].y, 0.0)
+			var rib := CylinderMesh.new()
+			rib.top_radius = LINE
+			rib.bottom_radius = LINE
+			rib.height = from.distance_to(to)
+			rib.radial_segments = 6
+			rib.rings = 0
+			tool.append_from(rib, 0, Transform3D(Basis(Quaternion(Vector3.UP, from.direction_to(to))), (from + to) * 0.5))
+	var lines := MeshInstance3D.new()
+	lines.name = "Outline"
+	lines.mesh = tool.commit()
+	lines.material_override = _iron
+	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lines.hide()
+	horn.add_child(lines)
+	return lines
 
 
 func build(w) -> void:
@@ -345,12 +383,12 @@ func _pose_booms(booms, dt: float) -> void:
 		_booms[i].rotation.y = yaw
 		_booms[i].scale.x = lerpf(lerpf(1.0, STRETCH, booms.tip), booms.reach() / Booms.REACH, booms.close)
 		_horns[i].position = booms.horn_point(i) / SIZE
-		_horns[i].rotation = Vector3(0.0, booms.mouth_yaw(i) + PI, -TIPPED * booms.tip)
+		_horns[i].rotation = Vector3(0.0, booms.mouth_yaw(i) + PI, -Booms.LEANS * booms.tip)
 		_rattle[i] = maxf(0.0, _rattle[i] - dt / RATTLE_TIME)
 		var shake := absf(sin(_rattle[i] * 22.0)) * _rattle[i] * RATTLE
 		_caps[i].rotation.z = -(acos(1.0 - pow(_lift, GAPES) * (1.0 - cos(WOUND))) + _open * FLUNG if i == booms.live else 0.0) - shake
 		_dark[i].visible = not (open and i == booms.live)
-	var before: Vector3 = (Vector3.RIGHT * cos(TIPPED * booms.tip) + Vector3.UP * sin(TIPPED * booms.tip)).rotated(Vector3.UP, booms.mouth_yaw(booms.live))
+	var before: Vector3 = booms.facing(booms.live)
 	var mouth: Vector3 = booms.mouth()
 	_jet.visible = open
 	_jet.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, before)), global_position + mouth + before * 1.5)
@@ -384,8 +422,10 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 	var with_shadow: Array[Vector3] = points + ([ball + Vector3.DOWN * Tuning.RADIUS] as Array[Vector3])
 	var wanted: Dictionary[MeshInstance3D, float] = {}
 	var wholes: Array[float] = []
+	var round_lens: Array[bool] = []
 	for horn in _horns:
-		wholes.append(THIN if HORN_ROOM.has_point(horn.to_local(lens)) else 0.0)
+		round_lens.append(HORN_ROOM.has_point(horn.to_local(lens)))
+		wholes.append(THIN if round_lens[-1] else 0.0)
 	for part in _veils:
 		var index: int = _horn_of.get(part, -1)
 		wanted[part] = _wanted_glass(part, lens, points if index < 0 else with_shadow)
@@ -402,6 +442,8 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 		elif _clear_for[part] < STAYS:
 			want = GLASS
 		_set_glass(part, move_toward(_glass[part], want, GLASS_RATE * dt))
+	for i in _lines.size():
+		_lines[i].visible = _glass[_dark[i]] > GLASS and not round_lens[i]
 
 
 # How much of a part is see-through now.
@@ -482,7 +524,8 @@ func cue(event: String, driver) -> void:
 			_play("warden_gate_clunk", mouth, 0.62, 13.0)
 			_play("warden_gate_release", mouth)
 			_play("boiler_burst", mouth, 1.3, 6.0)
-			FxLibrary.burst(self, "steam_puff", mouth, 10)
+			# Above the mouth, so the ball flies into the dark opening and not into steam.
+			FxLibrary.burst(self, "steam_puff", mouth + Vector3.UP * PLUME, 5)
 		"jam":
 			_kick = 0.0
 			_play("warden_gate_clunk", driver.grip_point(), 0.8, 9.0)
@@ -530,6 +573,9 @@ func tear_gate(gate) -> void:
 func gate_cue(event: String, at: Vector3) -> void:
 	if event == "sill":
 		_play("sluice_valve_warning", at, 1.25)
+	elif event == "knock":
+		_play("warden_gate_clunk", at, 0.7, 7.0)
+		FxLibrary.burst(self, "slam_dust", at, 16, Palette.SLATE)
 	else:
 		_play("warden_gate_clunk", at)
 
