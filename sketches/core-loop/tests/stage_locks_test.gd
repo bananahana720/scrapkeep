@@ -129,6 +129,7 @@ func _stops(game) -> void:
 	game.world.ride = RefCounted.new()
 	_t.check("a stalled ride never counts", not locks.crew_stop(apron))
 	game.world.ride = null
+	_t.check("back on the apron the crew may land", locks.crew_stop(apron))
 	if T.plant_active("--plant-break"):
 		var nothing = null
 		nothing.started = true
@@ -153,7 +154,7 @@ func _relay_first() -> void:
 		relay.started = true
 		_t.check("a live relay takes priority", not locks.crew_stop(apron))
 		relay.started = false
-		_t.check("back on the apron the crew may land", locks.crew_stop(apron))
+		_t.check("the relay over, the Pit's crew may land again", locks.crew_stop(apron))
 	game.free()
 	await process_frame
 	_finished.append("relay_first")
