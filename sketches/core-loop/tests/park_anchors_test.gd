@@ -305,7 +305,7 @@ func _stale() -> void:
 		_t.check("(j) %s matches the table's sha256" % id, FileAccess.get_sha256(path) == String(glbs[id]), "GLB rebuilt without rebuilding anchor_fit.json")
 
 
-# (k) A radius 1 sphere at h 2 is cast at a placed fitted hoodoo post along each corner diagonal of its table boxes (from 10 m out,
+# (k) A radius 1 sphere at h 2 is cast at a placed fitted hoodoo post along each corner diagonal of its table boxes (from 10 m out to the post's middle,
 # the rolling-ball case the probe in park_anchor_corner_probe_test.gd forces). It must stop, and its surface must end within
 # 0.5 m of the drawn mesh (the box head stopped 1.5 to 2.5 m short of it at such corners).
 func _probe() -> void:
@@ -346,7 +346,7 @@ func _probe() -> void:
 					query.shape = ball
 					# From 10 m out, clear of the field's next post (20 m pitch); a start inside another post is skipped.
 					query.transform = Transform3D(Basis.IDENTITY, Vector3(aim.x, 2.0, aim.z) + out * 10.0)
-					query.motion = -out * 11.0
+					query.motion = -out * (10.0 + Vector2(corner.x, corner.z).length())
 					if not space.intersect_shape(query, 1).is_empty():
 						continue
 					var rest := space.cast_motion(query)

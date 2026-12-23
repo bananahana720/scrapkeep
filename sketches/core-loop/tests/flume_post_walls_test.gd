@@ -14,6 +14,8 @@ const T := preload("res://tests/support/t.gd")
 # ball: the shaft's half-width is 1.95-2.25 m, so this proves the 8 m box (half-width 4) is gone, not a full ball's clearance.
 
 const ROWS := {"crane_booms": 40.0, "east_butte": 22.0}
+# The place of the post on the east butte is kept clear for a route, so its row is fitted and stands up nothing.
+const STANDING := ["crane_booms"]
 const OFF_M := 3.0
 const SHAFT_R := 2.5
 
@@ -52,7 +54,7 @@ func _run() -> void:
 	for i in 3:
 		await physics_frame
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
-	for id: String in ROWS:
+	for id: String in STANDING:
 		var node := game.find_child("Park_" + id, true, false) as Node3D
 		_t.check("%s is built" % id, node != null)
 		if node == null:

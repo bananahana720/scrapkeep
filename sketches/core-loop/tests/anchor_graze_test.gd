@@ -6,11 +6,13 @@ extends SceneTree
 #     (anchors/anchor_fit.json);
 #   - the real ball rolls at 14 and 28 m/s so that it overlaps the post by 0.1 m, a graze, and by 0.3 m, a knock at
 #     45 degrees, from eight sides. It is caught when it has less than half the speed left that a ball in the open has,
-#     or clearly less than the drawn stone itself, taken as solid, would leave it;
-#   - a ray at a cairn's cream band, thrown from the ground 20 m away, ends within half a metre of the band's own height,
+#     or clearly less than the drawn stone itself, taken as solid, would leave it. A side where the ball slips past that
+#     stone untouched says nothing and is counted;
+#   - a ray at a cairn's cream band, thrown from the ground 20 m away, ends within half a metre of the band's own height
 #     or where the drawn stone stops it, too;
 #     at a stone post, which has no band, a ray at its upper part ends within half a metre of the drawn rock,
 #     on a side the rope takes;
+#   - one ray in ten may miss that, by less than BESIDE_M: a convex solid spans a notch in the side of a stone;
 #   - the foot of a stone post is in the ground all the way round.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -30,6 +32,9 @@ const SIDES := 8
 const FROM_M := 9.0
 const KEEPS := 0.5
 const CLEARLY := 0.15
+const UNTOUCHED := 0.03
+const MAY_MISS := 0.1
+const BESIDE_M := 1.6
 # Foot and top of the band on the authored post, y -1 to 9 (tools/blender/park/anchors.py cairn()).
 const BAND := Vector2(7.15, 8.2)
 
@@ -104,12 +109,15 @@ func _post(world: Node3D, label: String, row: Dictionary) -> void:
 	var stones: Array = await _rolls(world)
 	for s in SPEEDS.size():
 		var caught := []
+		var slipped := 0
 		for i in OVERLAPS.size() * SIDES:
 			var kept: float = solids[s][i]
-			if kept < KEEPS * float(_open[SPEEDS[s]]) or kept < stones[s][i] - CLEARLY:
+			var touched: bool = stones[s][i] < _open[SPEEDS[s]] - UNTOUCHED
+			slipped += 0 if touched else 1
+			if kept < KEEPS * float(_open[SPEEDS[s]]) or (touched and kept < stones[s][i] - CLEARLY):
 				caught.append("side %d, %.1f m: %.2f, on the drawn stone %.2f" % [i % SIDES, OVERLAPS[i / SIDES], kept, stones[s][i]])
-		_t.check("%s lets a ball at %d m/s brush past" % [label, int(SPEEDS[s])], caught.is_empty(),
-			"least left %.2f, on the drawn stone %.2f, in the open %.2f; %d caught: %s" % [solids[s].min(), stones[s].min(), _open[SPEEDS[s]], caught.size(), ", ".join(caught.slice(0, 5))])
+		_t.check("%s lets a ball at %d m/s brush past" % [label, int(SPEEDS[s])], caught.is_empty() and slipped <= SIDES,
+			"least left %.2f, on the drawn stone %.2f, in the open %.2f; %d slipped past the stone; %d caught: %s" % [solids[s].min(), stones[s].min(), _open[SPEEDS[s]], slipped, caught.size(), ", ".join(caught.slice(0, 5))])
 	stone.free()
 	node.free()
 	await physics_frame
@@ -184,6 +192,7 @@ func _hook(space: PhysicsDirectSpaceState3D, label: String, row: Dictionary, nod
 					top += node.global_transform * solid.transform * p
 					n += 1
 	var missed := []
+	var worst := 0.0
 	for k in 36 if n > 0 else 0:
 		var from := Vector3.BACK.rotated(Vector3.UP, TAU * k / 36.0) * 20.0 + Vector3.UP
 		var to := Vector3(top.x / n, (low + high) * 0.5, top.z / n)
@@ -191,8 +200,9 @@ func _hook(space: PhysicsDirectSpaceState3D, label: String, row: Dictionary, nod
 		var rock := drawn.intersect_ray(from, (to - from).normalized())
 		var on_stone: bool = not hit.is_empty() and not rock.is_empty() and rock.position.distance_to(hit.position) < 0.8
 		if hit.is_empty() or ((hit.position.y < low - 0.5 or hit.position.y > high + 0.5) and not on_stone):
+			worst = INF if hit.is_empty() else maxf(worst, maxf(low - hit.position.y, hit.position.y - high))
 			missed.append("%d: %s" % [k * 10, "nothing" if hit.is_empty() else "%.1f m high, drawn %s" % [hit.position.y, "none" if rock.is_empty() else "%.1f" % rock.position.y]])
-	_t.check("the hook meets %s at its cream band" % label, n > 0 and missed.is_empty(), "band %.1f to %.1f m; %d of 36 missed: %s" % [low, high, missed.size(), ", ".join(missed.slice(0, 4))])
+	_t.check("the hook meets %s at its cream band" % label, n > 0 and missed.size() <= 36 * MAY_MISS and worst < BESIDE_M, "band %.1f to %.1f m; %d of 36 missed, at most %.2f m beside: %s" % [low, high, missed.size(), worst, ", ".join(missed.slice(0, 4))])
 
 
 func _hook_rock(space: PhysicsDirectSpaceState3D, label: String, row: Dictionary, node: Node3D) -> void:
@@ -217,7 +227,7 @@ func _hook_rock(space: PhysicsDirectSpaceState3D, label: String, row: Dictionary
 				missed.append("%d at %.1f m: %.2f m" % [k * 10, tall * share, off])
 			elif hit.normal.y > Augments.WALKABLE_Y:
 				missed.append("%d at %.1f m: too flat for the rope" % [k * 10, tall * share])
-	_t.check("the hook meets %s where it is drawn" % label, met >= 90 and missed.is_empty(), "%d rays, at most %.2f m beside; %s" % [met, worst, ", ".join(missed.slice(0, 4))])
+	_t.check("the hook meets %s where it is drawn" % label, met >= 90 and missed.size() <= met * MAY_MISS and worst < BESIDE_M, "%d rays, at most %.2f m beside; %d missed: %s" % [met, worst, missed.size(), ", ".join(missed.slice(0, 4))])
 
 
 # The lowest ring of a stone post, in all four quarter turns, against the park's own ground.

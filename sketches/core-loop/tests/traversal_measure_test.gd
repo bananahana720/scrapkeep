@@ -504,8 +504,8 @@ var _fake
 var _ball: RigidBody3D
 var _rec
 var _contact_ticks := 0
-var _contact_row := {"id": "contact_t", "element": "anchor_field", "at": [0, 0], "y": null, "size": [20, 9, 20], "yaw_deg": 0, "ride_fact": "",
-	"recipe": "anchor_hoodoo", "stamp": "", "budget": "detail"}
+var _contact_row := {"id": "contact_t", "element": "anchor_field", "at": [0, 0], "y": null, "size": [20, 8, 20], "yaw_deg": 0, "ride_fact": "",
+	"recipe": "anchor_timber", "stamp": "", "budget": "detail"}
 
 
 func _start_contact() -> void:
