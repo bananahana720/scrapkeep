@@ -13,6 +13,18 @@
    }
   },
   {
+   "id": "spillway_sluice_mouth",
+   "path": "res://assets/models/park/spillway_sluice_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway relief and pressure works",
+    "recipe": "tools/blender/park/sluice_mouth.py: the slope behind the middle gate as one sheet of poured concrete on the baked ground, with torn bars, side frames and a lintel let into it."
+   }
+  },
+  {
    "id": "spillway_shingle",
    "path": "res://assets/models/park/spillway_shingle.glb",
    "class": "landform",

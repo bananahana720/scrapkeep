@@ -134,17 +134,20 @@ void fragment() {
 		float shreds = texture(water_foam, run / vec2(7.0, 3.1) + 0.19).r * 0.65 + texture(water_foam, run / vec2(2.6, 1.7)).g * 0.35;
 		shown *= mix(1.0, smoothstep(0.0, 0.10, abs(dot(VIEW, frame[2])) + (shreds - 0.62) * 0.75), rim);
 	}
-	// The inside of a standing wave: light comes through from above, in streaks, and nothing behind it shows.
+	// From under or inside a standing wave one sees out: only thin bright streaks are drawn. What is clear is left out
+	// altogether, because this water writes its depth and would hide the danger marks and the ball's glass behind it.
 	if (falls_m > 0.0 && dot(VIEW, frame[2]) < -0.04) {
 		float streaks = texture(water_foam, run / vec2(38.0, 4.0) + 0.37).b * 0.6 + texture(water_foam, run / vec2(90.0, 9.0)).r * 0.4;
-		float above = smoothstep(-0.35, 0.55, dot(-VIEW, VIEW_MATRIX[1].xyz));
-		vec3 lit = mix(AIRED * 0.7, vec3(0.23, 0.42, 0.31), clamp(above * 0.55 + 0.65 * smoothstep(0.35, 0.8, streaks), 0.0, 1.0));
-		ALBEDO = lit * 0.6;
-		BACKLIGHT = lit * 0.6;
+		float shimmer = smoothstep(0.55, 0.80, streaks) * smoothstep(0.0, 0.5, back) * smoothstep(0.0, 1.5, left) * shown * water_near(VERTEX);
+		if (shimmer < 0.05) {
+			discard;
+		}
+		ALBEDO = vec3(0.46, 0.66, 0.58);
+		BACKLIGHT = ALBEDO;
 		NORMAL = -frame[2];
 		ROUGHNESS = 0.7;
 		SPECULAR = 0.2;
-		ALPHA = smoothstep(0.0, 0.5, back) * smoothstep(0.0, 1.5, left) * shown * water_near(VERTEX);
+		ALPHA = 0.3 * shimmer;
 	} else {
 		vec3 swell = water_wave(run * vec2(0.8, 1.0), 4.0);
 		vec2 stands = water_standing(at_m, STANDING_M, STANDING_HIGH_M);

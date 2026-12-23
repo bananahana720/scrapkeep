@@ -5,18 +5,19 @@ const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
+const CausePlate := preload("res://src/ui/cause_plate.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # Waking a told-on-wake maker trick says so (world 1 design pass, 9 Nov: "Finishing a part set
 # shows nothing"; the former three-part sets are maker tricks since systems audit pass D). The
 # second distinct piece of a maker, gained in play, raises one "Set complete" banner with the
-# trick's name and its one line, edged in the trick's colour.
+# trick's name, its one line and its own picture, on the steel plate every message has.
 # 1. One piece raises nothing; the second raises build.set_completed once, with the trick's row.
 # 2. The trick's emblem carries completion with the same name and line. The kicker is spoken.
 # 3. A third piece, and selling a piece and taking it back, raise nothing: once per run.
 # 4. A recompute with no gain (a resume or a retry restoring a held trick) raises nothing.
 # 5. In cards mode the first showing ever is the card and the next run's is the small banner,
-#    with its line and the set's colour; an ordinary repeat discovery still shows nothing.
+#    with its line and the set's own picture; an ordinary repeat discovery still shows nothing.
 # 6. The set's banner goes ahead of first-find cards still waiting.
 # smoke: timeout=180s
 
@@ -98,11 +99,11 @@ func _check() -> void:
 	var detail: Label = panel.find_child("Description", true, false)
 	var card_mark: Texture2D = banner.emblem()
 	var expected := EquipmentMarks.for_id(SET)
-	_t.check("the banner names the set, in its colour", guard == 1 and banner.showing() and banner.last_title == row["name"]
+	_t.check("the banner names the set, beside its own picture, on the one steel plate", guard == 1 and banner.showing() and banner.last_title == row["name"]
 		and detail.text == row["text"] and not category.visible
 		and panel.accessibility_name.begins_with("SET COMPLETE") and card_mark is AtlasTexture
 		and card_mark.atlas == expected.atlas and card_mark.region == expected.region
-		and panel.get_theme_stylebox("panel").border_color.is_equal_approx(row["color"]) and banner.shown > shown_before,
+		and _on_steel(panel) and _own_picture(expected) and banner.shown > shown_before,
 		"title '%s', card image %s, edge %s" % [banner.last_title, card_mark, panel.get_theme_stylebox("panel").border_color])
 	_t.check("the first showing ever is the card", banner.last_style == "card" and banner.profile.discovered("set:" + SET),
 		"style '%s'" % banner.last_style)
@@ -121,12 +122,23 @@ func _check() -> void:
 	_t.check("a later run's completion shows the small banner", banner.showing() and banner.last_style == "banner"
 		and banner.last_title == row["name"] and banner.shown == shown_mid + 1, "style '%s', shown %d to %d" % [banner.last_style, shown_mid, banner.shown])
 	var picture: Texture2D = banner.emblem()
-	_t.check("the small banner keeps the full line, set picture and coloured edge", detail.visible and detail.text == row["text"]
+	_t.check("the small banner keeps the full line and the set's own picture, on the one steel plate", detail.visible and detail.text == row["text"]
 		and detail.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING and detail.max_lines_visible == -1
 		and picture is AtlasTexture and picture.atlas == expected.atlas and picture.region == expected.region
-		and panel.get_theme_stylebox("panel").border_color.is_equal_approx(row["color"]) and not category.visible,
+		and _on_steel(panel) and _own_picture(expected) and not category.visible,
 		"icon %s, edge %s" % [picture, panel.get_theme_stylebox("panel").border_color])
 	banner.dismiss(true)
 	banner.show_discovery(row["name"], "build", row["text"], "Synergy", "set:" + SET)
 	_t.check("an ordinary repeat discovery still shows nothing", not banner.showing() and banner.queued() == 0,
 		"showing %s, queued %d" % [banner.showing(), banner.queued()])
+
+
+func _on_steel(panel: PanelContainer) -> bool:
+	return panel.get_theme_stylebox("panel").border_color.is_equal_approx(CausePlate.ground().border_color)
+
+
+# The picture tells one set from another, so no two sets may share it.
+func _own_picture(picture: AtlasTexture) -> bool:
+	return Synergies.ROWS.keys().all(func(id: String) -> bool:
+		var other := EquipmentMarks.for_id(id) as AtlasTexture
+		return id == SET or other == null or other.atlas != picture.atlas or other.region != picture.region)

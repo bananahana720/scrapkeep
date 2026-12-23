@@ -7,11 +7,11 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
-	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16, "lean": 0.16, "hop": 0.08, "open": 0.1, "gather": 0.15}
+	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16, "lean": 0.16, "hop": 0.08, "open": 0.1, "gather": 0.15, "dragged": 0.12}
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
 const NOTICE_HOLD := 0.7
@@ -30,6 +30,14 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
+# Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
+const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
+const SHUFFLE_RATE := 4.4
+const SHUFFLE_ROLL := 0.13
+const SHUFFLE_YAW := 0.14
+const SHUFFLE_HOP := 0.15
+const SHUFFLE_LAG_ROLL := 0.24
+const SHUFFLE_LAG_PITCH := 0.11
 # Landed badly, it reels from side to side this often, less each time.
 const REEL_S := 0.8
 const REELS := 2.0
@@ -99,6 +107,7 @@ var _look_point := Vector3.INF
 var _head := Vector2.ZERO
 var _head_bone := -1
 var _sprung_bone := -1
+var _sway_bone := -1
 var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
@@ -110,6 +119,8 @@ var _lamp := 0.0
 var number := 0
 # Names of the parts that are off.
 var _gone := {}
+# Parts it has laid down somewhere for a while: not on it, but not lost either.
+var _lent := {}
 var _feet := 0.0
 var _yaw := 0.0
 # The ground's normal as it stands on it now, and what of the enemy touches the ground.
@@ -156,6 +167,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body.skin.set_instance_shader_parameter("inst_number", body.number)
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
+	body._sway_bone = body.skeleton.find_bone(String(SHUFFLE_SWAY.get(kind_name, "")))
 	body._add_sockets()
 	parent.add_child(body)
 	body.settle()
@@ -309,6 +321,7 @@ func settle() -> void:
 	_load = 1.0
 	_burn(0.0)
 	_gone.clear()
+	_lent.clear()
 	_up = Vector3.UP
 	transform = _upright()
 	show_wear(0.0)
@@ -561,9 +574,26 @@ func _travel(delta: float) -> void:
 func _write() -> void:
 	var root: int = _row.root
 	var sway := EnemyMotion.motion_scale
+	var shuffling: bool = SHUFFLE_SWAY.has(kind) and absf(_speed) > 0.25 and _pose != "windup" and _pose != "strike"
+	var moving_flat: bool = absf(_speed) > 0.25 and _pose != "windup" and _pose != "strike" and _answer != "hang"
+	var prop_walk: bool = kind == "prop_crew" and moving_flat
+	var lamp_walk: bool = kind == "lamp_swarm" and moving_flat
+	var gait := clampf(absf(_speed) / 3.8, 0.0, 1.35) * sway if shuffling else 0.0
+	var flat_gait := clampf(absf(_speed) / 3.4, 0.0, 1.2) * sway if (prop_walk or lamp_walk) else 0.0
+	var beat := fposmod(_clock * SHUFFLE_RATE, TAU)
+	var step_side := tanh(sin(beat) * 3.5)
+	var step_lift := pow(absf(cos(beat)), 0.7)
+	var lag_side := tanh(sin(beat - 0.85) * 3.2)
+	# Prop crew: ~1 short flat shove per second (zero roll/hop); roof load lags behind & pitches back 4-6 deg.
+	var shove_phase := fposmod(_clock * 1.05, 1.0)
+	var shove_push := (1.0 - exp(-shove_phase * 8.0)) * (1.0 - shove_phase) * 0.16 * flat_gait if prop_walk else 0.0
+	var roof_lag := sin(maxf(0.0, shove_phase - 0.14) * TAU) * deg_to_rad(5.0) * flat_gait if prop_walk else 0.0
+	# Lamp swarm: lamp nods & 3-phase turn-taking sway (arms/heads 120 deg apart; feet stay grounded).
+	var lamp_cycle := _clock * 5.2
 	for i in _off.size():
 		var off := _off[i]
 		var rot := _rot[i]
+		var bone_name := String(_row.names[i])
 		if i == root:
 			var shake := 0.0
 			if _pose == "windup":
@@ -571,8 +601,35 @@ func _write() -> void:
 			if _answer == "open" and clip_time < REEL_S:
 				shake += REEL * sin(clip_time / REEL_S * REELS * TAU) * (1.0 - clip_time / REEL_S) * sway
 			var jolt := sin(_clock * 23.0) * minf(absf(_speed), 8.0) * 0.0016 * sway
-			rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
-			off.y += absf(jolt) * 1.5
+			if gait > 0.0:
+				rot = Quaternion(Vector3.UP, step_side * SHUFFLE_YAW * gait) * Quaternion(Vector3.RIGHT, _lean.x + (step_lift - 0.5) * 0.08 * gait) * Quaternion(Vector3.BACK, _lean.y + shake + step_side * SHUFFLE_ROLL * gait) * rot
+				off.y += step_lift * SHUFFLE_HOP * gait
+			elif prop_walk:
+				# Picture-only flat shove on the skids: no roll, no vertical hop.
+				off.z -= shove_push
+				rot = Quaternion(Vector3.RIGHT, _lean.x * 0.25) * Quaternion(Vector3.BACK, shake) * rot
+			elif lamp_walk:
+				var leg_turn := sin(lamp_cycle) * 0.07 * flat_gait
+				var leg_push := absf(cos(lamp_cycle * 1.5)) * 0.06 * flat_gait
+				off.z -= leg_push
+				rot = Quaternion(Vector3.UP, leg_turn) * Quaternion(Vector3.RIGHT, _lean.x * 0.35 + sin(lamp_cycle * 1.5) * 0.025 * flat_gait) * Quaternion(Vector3.BACK, shake + cos(lamp_cycle) * 0.022 * flat_gait) * rot
+			else:
+				rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
+				off.y += absf(jolt) * 1.5
+		elif prop_walk and bone_name == "PropCanopy":
+			rot = Quaternion(Vector3.RIGHT, roof_lag) * Quaternion(Vector3.BACK, sin(shove_phase * TAU - 0.6) * deg_to_rad(2.2) * flat_gait) * rot
+		elif lamp_walk and bone_name == "Look":
+			rot = Quaternion(Vector3.RIGHT, sin(lamp_cycle * 1.5 - 0.4) * deg_to_rad(9.0) * flat_gait) * rot
+		elif lamp_walk and bone_name.begins_with("LampArm"):
+			var idx := bone_name.right(1).to_int()
+			var phase := lamp_cycle + float(idx) * TAU / 3.0
+			rot = Quaternion(Vector3.RIGHT, sin(phase) * deg_to_rad(8.0) * flat_gait) * Quaternion(Vector3.UP, cos(phase) * deg_to_rad(6.0) * flat_gait) * rot
+		elif lamp_walk and bone_name.begins_with("Lamp") and bone_name.length() == 5:
+			var idx := bone_name.right(1).to_int()
+			var phase := lamp_cycle + float(idx) * TAU / 3.0 - 0.55
+			rot = Quaternion(Vector3.RIGHT, sin(phase) * deg_to_rad(10.0) * flat_gait) * rot
+		elif i == _sway_bone and gait > 0.0:
+			rot = Quaternion(Vector3.BACK, -lag_side * SHUFFLE_LAG_ROLL * gait) * Quaternion(Vector3.RIGHT, sin(beat * 2.0 - 0.7) * SHUFFLE_LAG_PITCH * gait) * rot
 		elif i == _sprung_bone:
 			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
 		elif i == _head_bone:
@@ -585,8 +642,19 @@ func _write() -> void:
 
 func _write_sizes() -> void:
 	for part_name in _row.pieces:
-		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) else 1.0)
+		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) or _lent.has(part_name) else 1.0)
 	_shrink(String(_row.table.load), 0.0 if _gone.has(LOAD) else _load)
+
+
+# While `away`, the part is not drawn on it, because its owner shows it somewhere else.
+func lend(part_name: String, away: bool) -> void:
+	if away == _lent.has(part_name):
+		return
+	if away:
+		_lent[part_name] = true
+	else:
+		_lent.erase(part_name)
+	_write_sizes()
 
 
 # A part that is not there is drawn too small to see.

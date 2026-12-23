@@ -1,0 +1,232 @@
+extends Node3D
+
+# One entry of guard_rows.gd: an enemy that keeps its post and wears a part in the open.
+# `wears` names a part, or "missing_half" for the half a hole on the ball asks for; without a hole it is
+# an ordinary part. The part comes off when it is hooked, or the guard is beaten or rammed from behind,
+# and flies to the ball.
+
+const GuardRows := preload("res://src/world/guard_rows.gd")
+const Hunts := preload("res://src/build/hunts.gd")
+const Parts := preload("res://src/build/parts.gd")
+const PairSeat := preload("res://src/build/pair_seat.gd")
+const Augments := preload("res://src/movement/augments.gd")
+
+const WAKE_M := 260.0
+# The ball starts the fight inside the first and ends it outside the second, both measured from the post.
+const POST_WAKE_M := 48.0
+const POST_LEASH_M := 54.0
+const POST_RETURN := 9.0
+const DROP_M := 3.0
+# Upright on the shoulders, so its outline stands clear of the body from both sides.
+const WORN_AT := Vector3(0.0, 1.9, -0.5)
+const WORN_SIZE := 3.2
+# Beyond TRUE_M the part is drawn larger the farther it is, so that its outline can be told from the far
+# end of a straight. The hook reaches nowhere near that far.
+const TRUE_M := 60.0
+const FAR_SIZE := 2.2
+const FAR_RISE := 0.5
+const LOOSE_SIZE := 1.8
+const BEHIND := -0.25
+const NEAR_M := 60.0
+const PASSED_M := 90.0
+const REACH_M := 26.0
+const FLY_S := 0.55
+const FLY_RISE := 2.5
+const FALL := 24.0
+const SOURCE := "guard"
+const GIVEN := "guard:"
+
+enum { WAITING, WORN, FALLEN, FLYING, TAKEN }
+
+var state := WAITING
+var part_id := ""
+var guard: Node3D
+
+var _ctx
+var _row := {}
+var _post := Vector3.ZERO
+var _draw := false
+var _view: MeshInstance3D
+var _from := Vector3.ZERO
+var _fall_speed := 0.0
+var _flown := 0.0
+var _came_near := false
+var _passed := false
+var _charging := false
+var _last_at := Vector3.ZERO
+
+
+static func rows_in(park: Dictionary) -> Array:
+	return GuardRows.of(String(park.get("map", "")))
+
+
+func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
+	name = "Guard_" + String(row.id)
+	top_level = true
+	_ctx = ctx_ref
+	_row = row
+	_draw = draw
+	if _ctx.given.taken(GIVEN + String(row.id)):
+		state = TAKEN
+	_post = _ctx.terrain.drop_point(float(row.at[0]), float(row.at[1]), DROP_M)
+	_ctx.events.enemy_struck.connect(_on_struck)
+	_ctx.events.harpoon_bit.connect(_on_hooked)
+	_ctx.events.hunt_opened.connect(func(_pair_id: String): _dress())
+
+
+func _physics_process(delta: float) -> void:
+	var ball: Vector3 = _ctx.player.shown_position()
+	match state:
+		WAITING:
+			if ball.distance_to(_post) < WAKE_M and not _ctx.calm and _ctx.can_spawn():
+				_stand()
+		WORN:
+			if not is_instance_valid(guard) or guard.is_dead():
+				_come_off()
+			else:
+				_wear_at(ball)
+				_last_at = _view.global_position
+				_show_its_trick()
+		FALLEN:
+			_fall(delta)
+			if ball.distance_to(_view.global_position) < REACH_M:
+				_fly()
+		FLYING:
+			_flown += delta
+			var t := minf(_flown / FLY_S, 1.0)
+			_view.global_position = _from.lerp(_ctx.build.arrival_point(part_id), t * t) + Vector3.UP * sin(t * PI) * FLY_RISE
+			if t >= 1.0:
+				_take()
+	_note_passing(ball)
+
+
+func _stand() -> void:
+	guard = _ctx.spawner.spawn_enemy(String(_row.enemy), _post)
+	if guard == null:
+		return
+	state = WORN
+	guard.died.connect(func(_at: Vector3, _scrap: int): _come_off(), CONNECT_ONE_SHOT)
+	_dress()
+
+
+func _dress() -> void:
+	if state != WORN:
+		return
+	var wanted := _part_to_wear()
+	if wanted == part_id:
+		return
+	part_id = wanted
+	if _view != null:
+		_view.queue_free()
+	_view = PairSeat.loose_view(part_id)
+	guard.stand_out(true)
+	guard.crowd_model_root().add_child(_view)
+	guard.carry_bounty(_post, _view)
+	guard.bounty_wake = POST_WAKE_M
+	guard.bounty_leash = POST_LEASH_M
+	guard.bounty_return_speed = POST_RETURN
+	_view.name = "WornPart"
+	_view.visible = _draw
+	_wear_at(_ctx.player.shown_position())
+	_view.add_to_group(Augments.WORN_GROUP)
+	guard.set_meta(Augments.WORN, [_view])
+	_last_at = _view.global_position
+
+
+func _wear_at(ball: Vector3) -> void:
+	var larger := clampf(ball.distance_to(guard.global_position) / TRUE_M, 1.0, FAR_SIZE)
+	_view.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * WORN_SIZE * larger, WORN_AT + Vector3.UP * FAR_RISE * (larger - 1.0))
+
+
+func _part_to_wear() -> String:
+	if String(_row.wears) != Hunts.MISSING_HALF:
+		return String(_row.wears)
+	var holes := Hunts.open(_ctx.run.parts)
+	if not holes.is_empty():
+		return Hunts.missing(holes[0], _ctx.run.parts)
+	if part_id != "":
+		return part_id
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_ctx.run.run_seed, _ctx.run.stage, _row.id])
+	return Parts.roll(rng, ["common"], _ctx.run.class_id(), _ctx.run.parts, 1)[0]
+
+
+# What the finished pair will do for the ball, the guard already does with its charges.
+func _show_its_trick() -> void:
+	var charging: bool = guard.has_method("is_charging") and guard.is_charging()
+	if _charging and not charging and Hunts.pair_of(part_id) != "":
+		_ctx.build.show_trick(Hunts.pair_of(part_id), guard.global_position)
+	_charging = charging
+
+
+func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
+	if state != WORN or enemy != guard or kind != "ram":
+		return
+	var to_ball: Vector3 = _ctx.player.ball_position() - guard.global_position
+	to_ball.y = 0.0
+	if to_ball.normalized().dot(guard.global_basis.z.normalized()) < BEHIND:
+		_come_off()
+
+
+func _on_hooked(bitten: Node3D, _at: Vector3) -> void:
+	if state == WORN and bitten == _view:
+		_come_off()
+		_fly()
+
+
+func _come_off() -> void:
+	if state != WORN:
+		return
+	state = FALLEN
+	_fall_speed = 0.0
+	if not is_instance_valid(_view):
+		_view = PairSeat.loose_view(part_id)
+		add_child(_view)
+	elif _view.get_parent() != self:
+		_view.get_parent().remove_child(_view)
+		add_child(_view)
+	_view.remove_from_group(Augments.WORN_GROUP)
+	if is_instance_valid(guard):
+		guard.remove_meta(Augments.WORN)
+		guard.stand_out(false)
+	_view.visible = _draw
+	_view.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * LOOSE_SIZE, _last_at)
+
+
+func _fall(delta: float) -> void:
+	var at := _view.global_position
+	_fall_speed += FALL * delta
+	at.y = maxf(at.y - _fall_speed * delta, _ctx.terrain.drop_point(at.x, at.z, 1.0).y)
+	_view.global_position = at
+
+
+func _fly() -> void:
+	state = FLYING
+	_flown = 0.0
+	_from = _view.global_position
+
+
+func _take() -> void:
+	state = TAKEN
+	_view.queue_free()
+	_ctx.given.take(GIVEN + String(_row.id))
+	_ctx.run.add_part(part_id, SOURCE)
+	_meet()
+
+
+# Rolling on is allowed: once the post is well behind, or its part is left lying, racks may sell it. A guard that
+# found no room to stand is passed like any other.
+func _note_passing(ball: Vector3) -> void:
+	if _passed:
+		return
+	var away := ball.distance_to(_post)
+	_came_near = _came_near or away < NEAR_M or state == FALLEN
+	if _came_near and away > PASSED_M:
+		_passed = true
+		_meet()
+
+
+func _meet() -> void:
+	var pair_id := Hunts.pair_of(part_id if part_id != "" else _part_to_wear())
+	if pair_id != "":
+		_ctx.run.meet_guard(pair_id)
