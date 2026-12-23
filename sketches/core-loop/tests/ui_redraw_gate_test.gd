@@ -166,7 +166,8 @@ func _process(delta: float) -> bool:
 		var under: float = _plate.global_position.y + _plate.size.y + Hud.PLATE_GAP
 		_report("relayout on size", hud.layout_runs > _runs and absf(hud.objective_rect().position.y - under) < 0.5,
 			"layout ran %d times after the plate's minimum size changed, the objective at %.1f against the plate's end plus the gap %.1f" % [hud.layout_runs - _runs, hud.objective_rect().position.y, under])
-		hud._health.set_health(40.0, 100.0, 0.0)
+		# The run itself loses it: the display reads the run and would set a bare gauge back.
+		_game.run.hp = _game.run.max_hp * 0.4
 		return false
 	if _frame == WARM + WINDOW + 6:
 		_report("changed fraction", _count("health") >= 1, "health drew %d times after its fill changed" % _count("health"))

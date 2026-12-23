@@ -1,5 +1,6 @@
 extends "res://src/combat/enemy.gd"
 
+const Hitscan := preload("res://src/combat/hitscan.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
@@ -21,11 +22,11 @@ const SCALE_MAX := 1.25
 
 const ROWS := {
 	"rogue_crane": {"world": 1, "name": "Gate Crane No. 14", "crew": "14", "anthem": "anthem-gate-crane", "anthem_heavy": "anthem-gate-crane-heavy", "bpm": 140.0,
-		"hp": 640.0, "radius": 2.4, "half_height": 3.6, "attacks": ["sweep", "drop"]},
+		"hp": 640.0, "radius": 2.4, "half_height": 3.6, "attacks": ["sweep", "drop"], "fact": "rival_1", "script": "res://src/combat/rogue_fisher.gd"},
 	"rogue_skip": {"world": 2, "name": "Haul Skip No. 31", "crew": "31", "anthem": "anthem-haul-skip", "anthem_heavy": "anthem-haul-skip-heavy", "bpm": 145.0,
-		"hp": 700.0, "radius": 2.6, "half_height": 2.4, "attacks": ["haul", "dump"]},
+		"hp": 700.0, "radius": 2.6, "half_height": 2.4, "attacks": ["haul", "dump"], "fact": "rival_2"},
 	"rogue_tender": {"world": 3, "name": "Cable Tender No. 7", "crew": "7", "anthem": "anthem-cable-tender", "anthem_heavy": "anthem-cable-tender-heavy", "bpm": 150.0,
-		"hp": 660.0, "radius": 2.3, "half_height": 3.0, "attacks": ["harpoon", "whip"]},
+		"hp": 660.0, "radius": 2.3, "half_height": 3.0, "attacks": ["harpoon", "whip"], "fact": "rival_3"},
 }
 
 const ATTACKS := {
@@ -56,10 +57,19 @@ const PHASE_TWO_WIND := 0.75
 const TURN_SECONDS := 2.0
 const CUE_LEAD := 0.5
 const CUED_TOTAL := CUE_LEAD + ChallengeDials.TELL_FLOOR
+const RIGHT_UNDER := 1.5
+# Slower than this a ball counts as standing.
+const STANDS := 0.5
+const HEAD_ON := 0.1
+const ROOM_M := 15.0
 const ATTACK_IDS := {"sweep": "E34", "drop": "E35", "haul": "E36", "dump": "E37", "harpoon": "E38", "whip": "E39"}
 const CARVE_COLLAPSE_REACH := 12.0
 
 signal biome_synergy(rogue_kind: String, verb: String, at: Vector3)
+signal left(at: Vector3, wound: String)
+signal arrived
+# Something of its own that lies about was rolled through.
+signal clanked(at: Vector3)
 
 enum State { STALK, WIND, STRIKE, WEAK, TURN, CUE }
 
@@ -107,6 +117,26 @@ var wind_lane := 0.0
 var wind_ring := 0.0
 
 static var _model_warned := {}
+
+
+# The body for a kind: a row with a script of its own gets that one.
+static func make(rogue_kind: String) -> Node3D:
+	return load(String(ROWS[rogue_kind].get("script", "res://src/combat/rogue.gd"))).new()
+
+
+# Which meeting of the run this is, the first or the second.
+func meet(_which: int) -> void:
+	pass
+
+
+# The row of the place it is met at: when it may start and who keeps out.
+func take_place(_place: Dictionary) -> void:
+	pass
+
+
+# Something bigger begins: a rogue that can leave does.
+func break_off() -> void:
+	pass
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -232,6 +262,10 @@ func state_name() -> String:
 	return ["stalk", "wind", "strike", "weak", "turn", "cue"][state]
 
 
+func _is_open() -> bool:
+	return is_weak()
+
+
 func is_weak() -> bool:
 	return state == State.WEAK
 
@@ -336,6 +370,11 @@ func _enter(next: int) -> void:
 	_clock = 0.0
 
 
+# Whether it fights now, for whoever points at it.
+func in_the_fight() -> bool:
+	return not is_dead()
+
+
 func break_attack() -> void:
 	if state in [State.WIND, State.STRIKE, State.CUE]:
 		_open_weak_window()
@@ -423,9 +462,7 @@ func _strike(delta: float) -> void:
 				elif kind == "rogue_tender" and attack == "whip":
 					_trigger_perch_drop(shape.global_position)
 				if shape.contains(_ball()):
-					var away := _ball() - shape.global_position
-					away.y = 0.0
-					_land(away.normalized() if away.length() > 0.1 else Vector3.ZERO)
+					_land(way_off(shape.global_position))
 
 
 func _trigger_carve_collapse(at: Vector3) -> void:
@@ -457,7 +494,37 @@ static func strike_push(id: String, direction: Vector3) -> Vector3:
 	return direction * float(ATTACKS[id].shove) + Vector3.UP * 4.0
 
 
+# Which way a blow with its middle here throws the ball: out of it. A ball right under it has no way
+# out of its own, so it goes away from the machine that dealt the blow.
+func way_off(middle: Vector3) -> Vector3:
+	var out := _ball() - middle
+	out.y = 0.0
+	if out.length() < RIGHT_UNDER:
+		out = _flat_to_ball()
+	return out.normalized() if out.length() > 0.1 else -global_basis.z
+
+
+# No blow of theirs stops a rolling ball: what would point against its way goes to the side instead,
+# to the side it already points to. Straight against it, that is the side with more room.
+func past_the_ball(direction: Vector3) -> Vector3:
+	var way: Vector3 = target.planar_velocity()
+	if direction == Vector3.ZERO or way.length() < STANDS or direction.dot(way) >= 0.0:
+		return direction
+	way = way.normalized()
+	var side := direction - way * direction.dot(way)
+	if side.length() < HEAD_ON:
+		var right := way.cross(Vector3.UP)
+		side = right if _room(right) >= _room(-right) else -right
+	return side.normalized()
+
+
+func _room(way: Vector3) -> float:
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_ball(), _ball() + way * ROOM_M, Hitscan.WORLD))
+	return ROOM_M if hit.is_empty() else _ball().distance_to(hit.position)
+
+
 func _land(direction: Vector3) -> void:
+	direction = past_the_ball(direction)
 	if not attack in ["drop", "dump", "whip"]:
 		_hits_this_strike += 1
 	hits_landed += 1

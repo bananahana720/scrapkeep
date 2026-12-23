@@ -5,13 +5,15 @@ extends SceneTree
 # RefCounted, so a handler bound to the context made a cycle that outlived every freed game and kept
 # the scenery scripts' statics (thousands of graphics-preset WeakRefs) to exit. A run restart and a
 # return to the title keep one handler a hook; a park pass begun ahead stops when its stage is freed
-# and is gone with the game; a freed game frees its context and terrain. Fixture: a live game on the
-# park table; no check here is timed.
+# and is gone with the game; a freed game frees its context and terrain. A mesh hidden by its layers is on
+# a layer while its stage is hidden or it is thrown away, or the lamps that lit it are never told it is gone.
+# Fixture: a live game on the park table; no check here is timed.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Terrain := preload("res://src/world/terrain.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 
 var _t := T.new("scenery_teardown_test")
@@ -52,7 +54,37 @@ func _run() -> void:
 		await process_frame
 	var phase: int = reaped.pass_._phase
 	var kept_phase: int = kept.pass_._phase
+	# The layers each mesh is on in the moment it leaves sight: that is when its lamps are told.
+	var left := {}
+	var hidden := MeshInstance3D.new()
+	hidden.layers = 0
+	reaped.root.add_child(hidden)
+	hidden.visibility_changed.connect(func() -> void: left["freed stage"] = hidden.layers)
 	Terrain.Reaper.take(reaped.root)
+	var parked := Terrain.StageRoot.new()
+	var waiting := MeshInstance3D.new()
+	waiting.layers = 0
+	parked.add_child(waiting)
+	game.add_child(parked)
+	waiting.visibility_changed.connect(func() -> void:
+		if not waiting.is_visible_in_tree():
+			left["parked stage"] = waiting.layers)
+	parked.park(true)
+	var while_parked := waiting.layers
+	parked.park(false)
+	var pile := Node3D.new()
+	var buried := MeshInstance3D.new()
+	buried.layers = 0
+	pile.add_child(buried)
+	game.add_child(pile)
+	buried.tree_exiting.connect(func() -> void: left["thrown away"] = buried.layers)
+	StageReaper.take(game, [pile])
+	_t.check("a mesh on no layer is on one as its stage is hidden to be freed", left.get("freed stage", 0) != 0, str(left))
+	_t.check("and as its stage is parked", left.get("parked stage", 0) != 0, str(left))
+	_t.check("and as it is thrown away on its own", left.get("thrown away", 0) != 0, str(left))
+	_t.check("a parked stage's mesh is off its layers again, parked and back", while_parked == 0 and waiting.layers == 0,
+		"%d, then %d" % [while_parked, waiting.layers])
+	parked.free()
 	for i in 3:
 		await process_frame
 	_t.check("a pass begun ahead stops when its stage is freed", phase > 0 and reaped.pass_._phase == phase and kept.pass_._phase > kept_phase,

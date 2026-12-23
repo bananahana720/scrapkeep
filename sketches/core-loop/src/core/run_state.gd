@@ -132,6 +132,10 @@ var cleared := false
 var pick_opened := false
 var landed := false
 var _stage_entered := false
+# Hunted pairs whose guard is beaten or passed. A park begun again puts its guard back.
+var hunts_met := {}
+# Hunted pairs that have had their one oversized hit.
+var hunts_hit: Array[String] = []
 var _tier_closed := false
 var settled: Array[String] = []
 var escape_window_left := 0.0
@@ -244,6 +248,8 @@ func begin(chosen_class: Resource) -> void:
 	earned_cogs = 0
 	spent_cogs = 0
 	start_pick = {}
+	hunts_met = {}
+	hunts_hit.clear()
 	run_tier = 0
 	event_core_grants = 0
 	_parts_ref = load("res://src/build/parts.gd")
@@ -684,6 +690,10 @@ func add_relic(relic_id: String, source: String) -> bool:
 	return true
 
 
+func meet_guard(pair_id: String) -> void:
+	hunts_met[pair_id] = true
+
+
 func part_count(part_id: String) -> int:
 	return parts.count(part_id)
 
@@ -698,6 +708,16 @@ func hold_in_start_pick(part_id: String) -> void:
 	if start_pick_pending() and not options.is_empty() and not part_id in options and StartPicks.Parts.has(part_id):
 		options[-1] = part_id
 		start_pick["options"] = options
+
+
+# The pick offers something else from the pilot's own list instead.
+func keep_out_of_start_pick(part_id: String) -> void:
+	var options := start_pick_options()
+	var at := options.find(part_id)
+	if at < 0 or not start_pick_pending():
+		return
+	options[at] = StartPicks.ids_for(class_id()).filter(func(id: String) -> bool: return id != part_id and not id in options)[0]
+	start_pick["options"] = options
 
 
 func defer_start_pick() -> void:
@@ -955,11 +975,13 @@ func grant_start_mass(amount: float) -> void:
 
 const TRIGGERLESS_SOURCES := ["spark", "hazard"]
 var last_kill_triggerless := false
+var last_kill_source := ""
 var kill_tags := {}
 
 
 func record_kill(kind: String, at: Vector3, scrap_value: int, source := "") -> void:
 	kills += 1
+	last_kill_source = source
 	last_kill_triggerless = source in TRIGGERLESS_SOURCES
 	events.enemy_killed.emit(kind, at, scrap_value)
 	if kind in Roster.SPECIALS: events.special_broken.emit(kind)
@@ -1242,6 +1264,7 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 		"relics": relics.duplicate(),
 		"kills": kills,
 		"events_won": events_won.duplicate(),
+		"hunts_hit": hunts_hit.duplicate(),
 		FieldTools.RUN_KEY: FieldTools.active(self),
 		"hotwire": (extra.get("hotwire", {}) as Dictionary).duplicate(true),
 		"start_pick": start_pick.duplicate(true),
@@ -1324,12 +1347,14 @@ func restore() -> void:
 	kills = _snapshot["kills"]
 	sails_out = bool(_snapshot.get("sails_out", false))
 	events_won.assign(_snapshot["events_won"])
+	hunts_hit.assign(_snapshot.get("hunts_hit", []))
 	FieldTools.restore(self, _snapshot.get(FieldTools.RUN_KEY, []))
 	var hotwire: Dictionary = _snapshot.get("hotwire", {})
 	if hotwire.is_empty():
 		extra.erase("hotwire")
 	else:
 		extra["hotwire"] = hotwire.duplicate(true)
+	hunts_met = {}
 	start_pick = _start_pick_from(_snapshot.get("start_pick", {}))
 	run_tier = int(_snapshot.get("run_tier", 0))
 	event_core_grants = int(_snapshot.get("event_core_grants", 0))
@@ -1389,7 +1414,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "hunts_met": "strs", "hunts_hit": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
@@ -1459,6 +1484,8 @@ func to_entrance_doc(tree = null) -> Dictionary:
 	}, true)
 	if sails_out:
 		doc["sails_out"] = true
+	if not hunts_hit.is_empty():
+		doc["hunts_hit"] = Array(hunts_hit)
 	if not panels.is_empty():
 		doc["panels"] = Array(panels)
 	if not curses.is_empty():
@@ -1510,6 +1537,8 @@ func to_now_doc(tree) -> Dictionary:
 	var was := cleared
 	var doc := to_cleared_doc(tree, Vector3.ZERO)
 	cleared = was
+	if not hunts_met.is_empty():
+		doc["hunts_met"] = hunts_met.keys()
 	return {"run": doc.duplicate(true), "park": {
 		"stage_time": stage_time, "tier_closed": _tier_closed, "companion_salvage": companion_salvage.duplicate(true),
 		"consumable_state": consumable_state.duplicate(true), "loop_tally": loop_tally.duplicate(),
@@ -1791,6 +1820,10 @@ func from_entrance_doc(doc) -> bool:
 	pick_opened = bool(doc.get("pick_opened", false))
 	landed = bool(doc.get("landed", false))
 	settled.assign(doc.get("settled", []))
+	hunts_met = {}
+	for pair_id in doc.get("hunts_met", []):
+		hunts_met[pair_id] = true
+	hunts_hit.assign(doc.get("hunts_hit", []))
 	start_pick = _start_pick_from(doc.get("start_pick", {}))
 	run_tier = int(doc.get("run_tier", 0))
 	event_core_grants = int(doc.get("event_core_grants", 0))

@@ -35,11 +35,10 @@ const ROUT_CARRIERS := 1
 # A phase's name is internal: the HUD shows none, so check 52 wants no toast at all over a phase's window.
 # A celebration is a stamp for something won or begun: a crew clocked in (one ticket a world), a shift
 # finished, a boss beaten. Each is listed with the number of pieces that stamp it. News is not a
-# celebration and keeps its own colour: who comes next, who can be picked again. A stamp in neither
-# list fails check 10 until somebody says which it is.
+# celebration and keeps its own colour: who can be picked again. No stamp names what comes next. A
+# stamp in neither list fails check 10 until somebody says which it is.
 const CELEBRATIONS := {"CLOCKED IN": 2, "BENCH OPEN": 2, "LINES RIGGED": 2, "SHIFT COMPLETE": 6, "BRINDLE ROUTED": 2, "STILLED": 2}
 const NEWS := ["BACK IN SERVICE", "ON THE WIRE"]
-const POINTS_AHEAD := "NEXT: "
 const BREAK_KINDS := ["beacon_unsealed", "reward_offered"]
 const PLANTED_TOASTS := {"beacon_unsealed": "Warden broken: gates open", "reward_offered": "Reward gates ahead", "boss_defeated": "Brindle routed"}
 const PLANTED_SHOUTS := {"kind": "sfx_word", "at": 0.5, "for": 1.6, "text": "WOOO!", "at_share": Vector2(0.40, 0.33)}
@@ -119,7 +118,7 @@ func _celebrations(rows: Dictionary) -> Dictionary:
 					counts[stamp] = int(counts.get(stamp, 0)) + 1
 					if piece.get("colour") != "AMBER":
 						bad.append("%s %s %s" % [id, form, stamp])
-				elif not (stamp in NEWS or stamp.begins_with(POINTS_AHEAD)):
+				elif not stamp in NEWS:
 					unnamed.append("%s %s %s" % [id, form, stamp])
 	return {"counts": counts, "bad": bad, "unnamed": unnamed}
 

@@ -456,6 +456,25 @@ func _transients(view, player) -> void:
 			gone_at = clock
 	_t.check("HL-5 dry fire gone in 0.35 s", visible_at > 0.0 and gone_at > 0.0 and gone_at <= 0.35,
 		"a slack line appeared at %.3f s and was gone at %.3f s" % [visible_at, gone_at])
+	player.events.line_state_changed.emit("dry_fire", null, player.global_position, "")
+	view.throw_to(player.shown_position() + Vector3.FORWARD * 40.0, 0.36)
+	var farthest := 0.0
+	var full_at := 0.0
+	clock = 0.0
+	while clock < 1.0:
+		view.step(FRAME)
+		clock += FRAME
+		if view.cable.visible:
+			gone_at = clock
+			var out: float = view.cable_tip.distance_to(player.shown_position())
+			full_at = clock if out > farthest + 0.01 else full_at
+			farthest = maxf(farthest, out)
+	_t.check("a throw at something out of reach flies there and drops", absf(farthest - 40.0) < 1.5 and absf(full_at - 0.36) < 0.03
+		and gone_at > 0.5 and gone_at < 0.8, "%.1f m at %.2f s, gone at %.2f s" % [farthest, full_at, gone_at])
+	player.events.line_state_changed.emit("dry_fire", null, player.global_position, "")
+	for i in 30:
+		view.step(FRAME)
+	_t.check("the next empty throw is the short one again", not view.cable.visible)
 	player.events.line_state_changed.emit("broke", null, Vector3(4.0, 0.0, 0.0), "out_of_reach")
 	view.step(FRAME)
 	var pieces: int = view.cable.mesh.get_surface_count()

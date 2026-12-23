@@ -12,6 +12,8 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 # Seconds the front takes down the sheet, and the sheet takes to run dry behind a shut gate.
 const RUNS_S := 0.7
 const DRIES_S := 0.45
+# After the last blow the wave takes this long to sink.
+const SINKS_S := 0.8
 const HURTS_S := 0.5
 # How far the run-off gets through the yard, and how soon it slows down.
 const YARD_M := 60.0
@@ -162,8 +164,13 @@ static func pour(water: ShaderMaterial, count: Count, now: Pour) -> bool:
 	water.set_shader_parameter("front", front_m(now.ran))
 	water.set_shader_parameter("hurts", hurts(count))
 	water.set_shader_parameter("spares", float(not count.live() and now.dry == 0.0))
-	water.set_shader_parameter("upright", lerpf(1.0, -0.15, smoothstep(0.0, DRIES_S, now.dry)))
+	sink(water, now.dry / DRIES_S)
 	return now.dry < DRIES_S
+
+
+# Lets the wave down into its bed, `u` from 0 to 1.
+static func sink(water: ShaderMaterial, u: float) -> void:
+	water.set_shader_parameter("upright", lerpf(1.0, -0.15, smoothstep(0.0, 1.0, u)))
 
 
 # The yard's water, from the gates on. `starts_z` is where its bed begins. Says whether there is any.

@@ -189,13 +189,17 @@ func _stage_charge(roll: Dictionary, touch: bool) -> Vector3:
 	at.y = _boss.arena.ground(at) + 1.02
 	if not touch:
 		_boss.jump_to_phase(3)
-	# _live_mark compresses the entire wind-up into one tick. Let Jolt
-	# finish that placement with the ball clear before starting either roll.
+	await _let_ship_settle(at)
+	return _send(at, side, roll.speed)
+
+
+# _live_mark compresses the entire wind-up into one tick. Let Jolt
+# finish that placement with the ball clear before starting either roll.
+func _let_ship_settle(at: Vector3) -> void:
 	_boss.set_physics_process(false)
 	Harness.put_ball(_game, at + Vector3.UP * 40.0)
 	await physics_frame
 	_boss.set_physics_process(true)
-	return _send(at, side, roll.speed)
 
 
 func _live_mark(id: String) -> Hazard:
@@ -219,10 +223,13 @@ func _stage_crane(roll: Dictionary, touch: bool) -> Vector3:
 	var h := _live_mark("crane_0")
 	if h == null:
 		return Vector3.ZERO
-	var ball := h.centre + Arena.dir(h.sweep_angle()) * (h.r_in + h.r_out) * 0.5
+	# On painted ground ahead of the boom: the edge the sweep starts from hurts only by rounding.
+	var ahead := lerpf(h.a_from, h.a_to, h.live_fraction() + 0.1)
+	var ball := h.centre + Arena.dir(ahead) * (h.r_in + h.r_out) * 0.5
 	if not touch:
 		_boss.jump_to_phase(1)
 	ball.y = _boss.arena.ground(ball) + 1.02
+	await _let_ship_settle(ball)
 	return _send(ball, ball - _boss.ship.global_position, roll.speed)
 
 

@@ -227,6 +227,12 @@ func hide_placeholder_body() -> void:
 		_kit.visible = false
 
 
+# A Warden that is part of its place is drawn there. Any other wears its body under itself.
+func figure() -> Array:
+	var drawn: Array = mount_driver.figure() if mount_driver != null and mount_driver.has_method("figure") else []
+	return drawn if not drawn.is_empty() else [self]
+
+
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
 
@@ -272,6 +278,18 @@ func family_point_at() -> Vector3:
 	if variant == "choir":
 		at += (Vector3.RIGHT * CHOIR_RADIUS).rotated(Vector3.UP, open_lens * TAU / 3.0)
 	return at
+
+
+# The one place the ball should go to now, or INF for none. Null: the machine is the mark.
+func where_now():
+	if goal.is_valid():
+		return goal.call(target.shown_position()) if not _dead else null
+	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
+
+
+# Whether the water at that place runs now. Null: the way there is not water.
+func where_open():
+	return mount_driver.where_open(self) if mount_driver != null and mount_driver.has_method("where_open") else null
 
 
 func family_open() -> bool:
@@ -913,6 +931,12 @@ func chunk_count() -> int:
 	return 3 if _is_mounted_dam() or _is_mounted_flume() or _is_moored_isle() else BossPosture.CHUNKS
 
 
+# How far the piece in work is broken, 0..1, where the fight counts that itself.
+func work() -> float:
+	var done = spec.get("work")
+	return done.call() if done is Callable and done.is_valid() else 0.0
+
+
 func chunks_lost() -> int:
 	_lost_peak = maxi(_lost_peak, chunk_count() - phase_chunks_left())
 	return _lost_peak
@@ -1107,6 +1131,14 @@ func _dress_hero_materials() -> void:
 				mi.set_surface_override_material(s, dressed)
 
 
+# How far what you see of it reaches under its middle.
+func foot_drop() -> float:
+	var shell := get_node_or_null("CameraShell")
+	if shell == null:
+		return half_height
+	return ((shell.get_child(0) as CollisionShape3D).shape as CylinderShape3D).height * 0.5 - shell.position.y
+
+
 func fit_camera_shell() -> void:
 	_hero_dress_dirty = true
 	_dress_hero_materials()
@@ -1141,6 +1173,10 @@ func fit_camera_shell() -> void:
 		shell.name = "CameraShell"
 		shell.add_child(CollisionShape3D.new())
 		add_child(shell)
+		if has_meta("aside_layers"):
+			# It is set aside (combat.gd), so its new body is too, and comes back with it.
+			(get_meta("aside_layers") as Array).append([shell, shell.collision_layer, shell.collision_mask])
+			shell.collision_layer = 0
 	var drum := CylinderShape3D.new()
 	drum.radius = radius
 	drum.height = box.size.y
@@ -1174,6 +1210,10 @@ func fight() -> String:
 
 func posture() -> float:
 	return _posture.posture
+
+
+func _is_open() -> bool:
+	return staggered()
 
 
 func staggered() -> bool:
@@ -1273,11 +1313,6 @@ func monster_build() -> bool:
 
 func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
-
-
-# The one place the ball should go to now, or INF for none. Null: this fight has no such place.
-func where_now():
-	return goal.call(target.shown_position()) if goal.is_valid() and not _dead else null
 
 
 # Use the normal stagger, chunk and death hooks. In flight the charge stays

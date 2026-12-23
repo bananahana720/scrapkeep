@@ -426,6 +426,8 @@ func wear() -> float:
 		return 0.0
 	var asks := _asks()
 	var done := 1.0 - float(asks.left) / maxf(asks.of, 1.0) if not asks.is_empty() else 0.0
+	if _warden.has_method("work"):
+		done = maxf(done, _warden.work())
 	return maxf(done, 0.01 if _warden.chunk_cracked() else 0.0)
 
 
@@ -449,6 +451,11 @@ func open_left() -> float:
 
 func body() -> Node3D:
 	return _warden if active() else null
+
+
+# What the edge of the picture points at: a rogue only while it fights.
+func foe() -> Node3D:
+	return null if rogue() and _warden.has_method("in_the_fight") and not _warden.in_the_fight() else body()
 
 
 static func phase_color() -> Color:

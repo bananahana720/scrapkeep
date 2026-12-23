@@ -214,6 +214,11 @@ func holds(key: String) -> bool:
 	return _holder == key
 
 
+# Something asked for the screen lately and has not had it.
+func card_waiting() -> bool:
+	return _waiting.any(func(key): return _clock - float(_asked.get(key, -1000.0)) <= ASK_WINDOW)
+
+
 func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 	_asked[key] = _clock
 	if key == _holder:

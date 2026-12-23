@@ -17,7 +17,7 @@ const TitleIntros := preload("res://src/presentation/title_intros.gd")
 #            slots are known; every line keeps the word cap and lore lines carry no exclamation mark
 #   seeds    the same seed resolves the same words; across seeds the variant lines do vary
 #   budget   the repeat run's short forms of world 1's rows add to 10 s or less (ledger: 30 s for all)
-#   live     in a park Game: a fresh run's stage 1 entry plays cold_open in full, held at 0 s; it
+#   live     in a park Game: a returning player's stage 1 entry plays cold_open in full, held at 0 s; it
 #            stays out of the top, toast, prompts and bottom bands; a fresh press before SKIP_GRACE does
 #            nothing, one after ends it and is not consumed; a paused tree hides it and stops its
 #            clock; the run's "flourishes" meta records it; a second run plays the short form
@@ -30,7 +30,7 @@ const TitleIntros := preload("res://src/presentation/title_intros.gd")
 # Evidence limit: headless rules and layout rectangles, not how it reads at the sitting.
 
 const SEED := 23
-const WORLD_ONE := ["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_handoff", "spillway_clear", "brindle_chase"]
+const WORLD_ONE := ["cold_open", "rivet_freed", "flume_warden_reveal", "spillway_clear", "brindle_chase"]
 
 # One place to roll to before the Warden, as the park's layout file writes it.
 const STOP := {"at": [40, -300], "until": [35, -305, 45, -295]}
@@ -76,7 +76,7 @@ func _run() -> void:
 	_t.check("10 presentation builds the player", player is FlourishPlayer, str(player))
 	_stage_name_once()
 	await _live(player)
-	await _held_handoff(player)
+	await _held_stamp(player)
 	_ticket_timing(player)
 	await _sweep(player)
 	await _order(player)
@@ -86,7 +86,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _held_handoff(player) -> void:
+func _held_stamp(player) -> void:
 	var previous: Callable = player.hold_intro
 	player.hold_intro = func(): return true
 	player.play("cold_open", SEED, {}, "full")
@@ -95,7 +95,7 @@ func _held_handoff(player) -> void:
 	await _frames(2)
 	_t.check("a held ticket has its full reading time left", player.clock == 0.0 and not waiting.is_visible_in_tree())
 	player.stop_all()
-	player.play("bowl_handoff", SEED, {}, "short")
+	player.play("spillway_clear", SEED, {}, "short")
 	var stamp: Control = player.live_nodes()[0]
 	_t.check("the next stamp appears immediately without flashing the held ticket",
 		stamp.is_visible_in_tree() and not waiting.is_visible_in_tree())
@@ -297,6 +297,9 @@ func _at_the_gates(player, line: Control) -> void:
 
 
 func _live(player) -> void:
+	# The first time a player meets the cold open it draws no ticket (first_minute_test). These checks
+	# are about the ticket, so that time is behind them.
+	_game.ctx.profile.mark_seen(Rows.SEEN_PREFIX + "cold_open" + FlourishPlayer.NO_TICKET)
 	_game.ctx.terrain.map_for(1).goal_stops = [STOP]
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
@@ -307,7 +310,7 @@ func _live(player) -> void:
 	_game.player.state.grounded = true
 	_game.player.state.velocity = Vector3.ZERO
 	await _frames(3)
-	_t.check("40 a fresh run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
+	_t.check("40 a run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
 	_t.check("41 first play is the full form", not player.short, "short %s" % player.short)
 	_t.check("42 the profile is not marked until the row has shown", not _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "cold_open"), "")
 	var lessons = _game.hud.first_steps
@@ -456,12 +459,12 @@ func _order(player) -> void:
 	_t.check("64 stop_all ends it and empties the queue", not player.playing and player.queued().is_empty(), "")
 	var chain := func(done: String, _skipped: bool):
 		if done == "cold_open":
-			player.play("bowl_handoff")
+			player.play("spillway_clear")
 	player.finished.connect(chain)
 	player.play("cold_open")
 	player.play("rivet_freed")
 	_t.check("65 a row a finished listener starts during a preempt keeps playing; the preempting row waits",
-		player.id == "bowl_handoff" and player.queued() == ["rivet_freed"] and player.live_kinds().all(func(k): return k in ["stamp", "caption", "sfx_word"]),
+		player.id == "spillway_clear" and player.queued() == ["rivet_freed"] and player.live_kinds().all(func(k): return k in ["stamp", "caption", "sfx_word"]),
 		"%s %s %s" % [player.id, player.queued(), player.live_kinds()])
 	player.finished.disconnect(chain)
 	player.stop_all()
@@ -516,12 +519,7 @@ func _hooks(player) -> void:
 	while not _game.ctx.stages.is_world_last(last):
 		last += 1
 	events.beacon_unsealed.emit(last)
-	_t.check("72a nothing is written over the Warden's fall", not player.playing, player.id)
-	for i in 2:
-		await process_frame
-	_t.eq("72 world 1's last unseal plays bowl_handoff", player.id, "bowl_handoff")
-	player.advance(1.0)
-	player.stop_all()
+	_t.check("72 world 1's last unseal names no next place", not player.playing, player.id)
 	events.beacon_unsealed.emit(1 if last != 1 else 0)
 	_t.check("73 another stage's unseal plays nothing", not player.playing, player.id)
 	_game.flow.warden = VariantStub.new("meltdown")
