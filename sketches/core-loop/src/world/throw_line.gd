@@ -41,6 +41,9 @@ const LENS_BACK := 14.0
 const LENS_FRONT := 1.2
 const LENS_SLACK := 0.6
 const MOUTH_REACH := 6.0
+# A piece this near to the line from the lens to the ball is in the way; the line ends in front of the ball.
+const GAP_M := 0.3
+const BALL_M := 1.4
 
 var machines: ThrowMachines
 var deck: TipDeck
@@ -58,6 +61,7 @@ var _marks := {}
 var _first := ""
 var _ring_in := 0.0
 var _clear := {}
+var _views := {}
 var _heap: Node3D
 var _rng := RandomNumberGenerator.new()
 
@@ -110,6 +114,7 @@ func setup(ctx_ref, row: Dictionary, ground: Callable, gravity: float) -> void:
 		if m.get("invites", false):
 			_first = m["id"]
 	_build_pointer()
+	_list_views()
 	_call(_first)
 	_bin = row["bin"]
 	_build_bin(ground)
@@ -190,8 +195,10 @@ func _ring(delta: float) -> void:
 
 
 # Takes out of the picture, but not out of its shadow, each machine that the lens is behind or inside of while the ball
-# is in front, and the mouth of one that is not to be hit now when the lens comes into it.
+# is in front, each one that stands between the two from any side, and the mouth of one that is not to be hit now when
+# the lens comes into it. A leaf of the mouth or the signal arm goes alone when it alone is in the way.
 func see_through(lens: Vector3, ball: Vector3) -> void:
+	var near := ball.move_toward(lens, BALL_M)
 	for m in machines.machines:
 		var row: Dictionary = m["row"]
 		var id := String(row["id"])
@@ -201,21 +208,42 @@ func see_through(lens: Vector3, ball: Vector3) -> void:
 		var half := float(row["size"][0]) * 0.5 + 2.0 + slack
 		var face := float(row["size"][2]) * 0.5
 		var hides := absf(eye.x) < half and eye.z > -LENS_BACK - slack and eye.z < face + LENS_FRONT + slack and body.to_local(ball).z > 0.0
-		_leave_out(id, body, hides)
+		hides = hides or _views[_rigs[id]].any(_between.bind(lens, near))
+		_clear[id] = hides
+		for view in _views[_rigs[id]] + _views[_marks[id]]:
+			_leave_out(view, hides)
 		if mouth != null and row.get("invites", false):
 			slack = LENS_SLACK if _clear.get("mouth", false) else 0.0
 			var inside: bool = not _marks[id].lit and absf(eye.x) < half + MOUTH_REACH and absf(eye.z) < MOUTH_REACH + slack
-			_leave_out("mouth", mouth, hides or inside)
+			_clear["mouth"] = hides or inside
+			for view in _views[mouth]:
+				_leave_out(view, hides or inside or _between(view, lens, near))
+		if _pointer != null and id == _first:
+			for view in _views[_pointer]:
+				_leave_out(view, hides or _between(view, lens, near))
 
 
-func _leave_out(key: String, node: Node3D, out: bool) -> void:
-	if _clear.get(key, false) == out:
-		return
-	_clear[key] = out
-	for view: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
-		if key != "mouth" and mouth != null and mouth.is_ancestor_of(view):
-			continue
+# What is out already stays out a little longer, so that nothing flickers at the edge.
+func _between(view: GeometryInstance3D, from: Vector3, to: Vector3) -> bool:
+	var room := GAP_M + (LENS_SLACK if _is_out(view) else 0.0)
+	var back := view.global_transform.affine_inverse()
+	return view.get_aabb().grow(room).intersects_segment(back * from, back * to) != null
+
+
+func _is_out(view: GeometryInstance3D) -> bool:
+	return view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
+func _leave_out(view: GeometryInstance3D, out: bool) -> void:
+	if _is_out(view) != out:
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if out else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+# After everything is built: the plate of a machine hangs in its rig, so it goes with it.
+func _list_views() -> void:
+	for node: Node in _rigs.values() + _marks.values() + [mouth, _pointer]:
+		if node != null:
+			_views[node] = node.find_children("*", "GeometryInstance3D", true, false)
 
 
 # The machine whose lamp burns.

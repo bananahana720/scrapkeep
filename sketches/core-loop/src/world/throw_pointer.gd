@@ -42,12 +42,13 @@ func setup(at: Vector3, toward: Vector3, look: ThrowLook) -> void:
 	add_child(_arm)
 	var weld := ThrowLook.Weld.new()
 	# Cream on a dark board, so it stands out from sky and pale rock alike. Its back stays dark: seen from there it hangs.
-	for layer: Array in [[look.iron(), 0.62, 0.0, DARK], [look.cream(), 0.0, 0.1, Color.WHITE]]:
+	# The board has a hand's depth, so from the side it is a thing and not a sheet.
+	for layer: Array in [[look.iron(), 0.62, -0.13, DARK, 0.4], [look.cream(), 0.0, 0.1, Color.WHITE, 0.14]]:
 		var rim: float = layer[1]
-		weld.box(layer[0], Vector3(LONG, 1.2 + rim, 0.14), Vector3(LONG * 0.5 - 0.9, 0.0, layer[2]), Basis.IDENTITY, layer[3])
+		weld.box(layer[0], Vector3(LONG, 1.2 + rim, layer[4]), Vector3(LONG * 0.5 - 0.9, 0.0, layer[2]), Basis.IDENTITY, layer[3])
 		for side: float in [-1.0, 1.0]:
 			var slant := Basis(Vector3.BACK, side * PI * 0.25)
-			weld.box(layer[0], Vector3(4.0 + rim, 1.2 + rim, 0.16), Vector3(LONG - 1.9, side * -1.05, layer[2]), slant, layer[3])
+			weld.box(layer[0], Vector3(4.0 + rim, 1.2 + rim, layer[4] + 0.02), Vector3(LONG - 1.9, side * -1.05, layer[2]), slant, layer[3])
 	weld.box(look.iron(), Vector3(0.9, 1.5, 0.5), Vector3(-1.4, 0.0, 0.0))
 	weld.mount(_arm, "Board")
 	_pose()
