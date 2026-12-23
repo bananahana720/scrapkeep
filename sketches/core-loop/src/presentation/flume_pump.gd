@@ -10,6 +10,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 # A part that stands between the camera and the ball lets it shine through. No part of the pump ever goes. The dither is
 # on all the time and only its distances change, so nothing has to be compiled in the middle of the fight.
@@ -63,6 +64,13 @@ const HANG := 2.5
 const KICK := deg_to_rad(56.0)
 const KICK_TIME := 0.62
 const WHISTLES := 2
+# Out of the hook's reach in the last round the wheel swings this far on its chain, once in so many seconds. As the hook
+# takes it, it hangs still.
+const SWAY := deg_to_rad(9.0)
+const SWAY_TIME := 3.0
+const SETTLES := 3.0
+# Worn cream paint says that the player can use it.
+const CREAM := Color("e8e2d5")
 const DROOP := SEATED + ARM_ABOVE_LIP - HANG * HANDLE_SIZE - Driver.REST_HEIGHT / SIZE
 const NearLens := preload("res://src/combat/near_lens.gd")
 const GateView := preload("res://src/presentation/flume_gate_view.gd")
@@ -120,6 +128,8 @@ var _mark: Node3D
 var _gate: GateView
 var _flood := Flood.new()
 var _ring: MeshInstance3D
+var _away := 0.0
+var _creamed := false
 var _veils: Dictionary[MeshInstance3D, Array] = {}
 var _coats: Dictionary[MeshInstance3D, Dictionary] = {}
 var _glass: Dictionary[MeshInstance3D, float] = {}
@@ -331,7 +341,9 @@ func pose(w, driver) -> void:
 	# Turn the yoke edge-on while there is no catch.
 	var turned := PI * 0.5 * (1.0 - maxf(_open, smoothstep(0.0, 1.5, swing.answer_height())))
 	_kick = minf(_kick + dt, KICK_TIME)
-	_hanger.basis = (Basis(Vector3.BACK, end.angle()) * Basis(Vector3.RIGHT, -swing.turn * _swung()) * Basis(Vector3.UP, turned)).scaled(Vector3.ONE * HANDLE_SIZE)
+	_away = move_toward(_away, 1.0 if swing.phase == 3 and not w.harpoon_anchor else 0.0, SETTLES * dt)
+	var sway := 0.0 if MotionPrefs.reduced_motion else SWAY * _away * sin(TAU * driver.clock / SWAY_TIME)
+	_hanger.basis = (Basis(Vector3.BACK, end.angle()) * Basis(Vector3.RIGHT, sway - swing.turn * _swung()) * Basis(Vector3.UP, turned)).scaled(Vector3.ONE * HANDLE_SIZE)
 	_heat = move_toward(_heat, swing.heat, 4.0 * dt)
 	for i in _lamps.size():
 		var n := i % 10
@@ -341,6 +353,8 @@ func pose(w, driver) -> void:
 	# The wheel goes dark while it is swung the way that winds nothing, while no hook can take it, and while a mouth stands
 	# open: then the mouth is the place to go.
 	var dead: bool = swing.jammed or _kick < KICK_TIME or not w.harpoon_anchor or w.staggered()
+	if swing.phase == 3 and not _creamed:
+		_cream_tyre()
 	_wear(_ring, _danger if swing.parting() > 0.0 else (_hot if swing.ready() else (_iron if dead else null)))
 	_ring_in(driver)
 	_part(driver)
@@ -348,6 +362,26 @@ func pose(w, driver) -> void:
 	_flood.pose(pressure, driver.clock)
 	if camera != null:
 		_look_through(camera, dt)
+
+
+# In the last round the wheel is out of reach for long. Its tyre is cream from then on, under the dark iron it wears while
+# no hook can take it. The straps and the hub keep their colour.
+func _cream_tyre() -> void:
+	_creamed = true
+	for meshes: Dictionary in [_near, _far]:
+		var whole := meshes[_ring] as ArrayMesh
+		var painted := ArrayMesh.new()
+		for i in whole.get_surface_count():
+			var arrays := whole.surface_get_arrays(i)
+			var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			for n in colours.size():
+				if colours[n].s > 0.5 and colours[n].v > 0.4:
+					colours[n] = CREAM
+			arrays[Mesh.ARRAY_COLOR] = colours
+			painted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			painted.surface_set_material(i, whole.surface_get_material(i))
+		meshes[_ring] = painted
+	_ring.mesh = (_far if _distant else _near)[_ring]
 
 
 func _swung() -> float:
