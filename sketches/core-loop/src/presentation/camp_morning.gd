@@ -9,6 +9,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
+const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
@@ -29,16 +30,16 @@ const CUP_AFTER_S := 0.95
 const CLOCK_S := 2.1
 const SHORT_CLOCK_S := 0.95
 const BALL_S := 3.5
-const SHORT_BALL_S := 0.85
+const SHORT_BALL_S := 0.78
 # Lens points of the first two shots in the metres of the stove's model, the third in the ball's: where the lens is,
 # what it looks at and how wide it sees; then the one lamp that is lent to it, with colour, energy and reach.
 const SHOTS := {
-	"cup": {"eye": Vector3(1.16, 1.075, 0.93), "to": Vector3(0.70, 0.955, 0.12), "fov": 32.0,
-		"lamp": Vector3(1.22, 1.72, 0.40), "color": Color("ffb766"), "energy": 1.5, "range": 6.0},
-	"clock": {"eye": Vector3(1.26, 1.24, 1.02), "to": Vector3(1.65, 1.235, 0.0), "fov": 38.0,
+	"cup": {"eye": Vector3(1.12, 1.245, 0.95), "to": Vector3(0.725, 1.035, 0.15), "fov": 32.0,
+		"lamp": Vector3(1.24, 1.62, 0.74), "color": Color("ffb766"), "energy": 1.5, "range": 6.0},
+	"clock": {"eye": Vector3(1.26, 1.24, 1.02), "to": Vector3(1.65, 1.215, 0.0), "fov": 37.0,
 		"lamp": Vector3(1.20, 1.66, 0.50), "color": Color("ffb766"), "energy": 1.7, "range": 6.0},
 	"ball": {"eye": Vector3(1.15, 0.62, 2.75), "to": Vector3(0.10, 0.02, 0.0), "fov": 46.0,
-		"lamp": Vector3(1.9, 0.35, -0.7), "color": Color("ff8a3c"), "energy": 3.4, "range": 9.0},
+		"lamp": Vector3(1.9, 0.35, -0.7), "color": Color("ff9a52"), "energy": 3.0, "range": 7.0},
 }
 # Where the lens ends up behind the ball: the same place as on the road.
 const CHASE := {"eye": Vector3(0.0, 2.9, 7.6), "to": Vector3(0.0, 1.15, 0.0), "fov": 65.0}
@@ -48,14 +49,24 @@ const SHORT_RISE := [0.35, 0.45]
 const BALL_AT := Vector2(6.3, 21.4)
 const BALL_TO := Vector2(1.5, -71.0)
 const BALL_R := 1.0
-const ROLLS_AT := 2.55
+const ROLLS_AT := 2.35
 const SHORT_ROLLS_AT := 0.45
-const PULL := 5.5
+const PULL := 6.5
+# How much of the way the lens goes along: the ball draws ahead of it.
+const FOLLOWS := 0.62
+# The stove's door is flung open this long before the end: the last picture shows its fire.
+const DOOR_S := 0.55
+# The ball's own shade on the ground: how wide and how dark.
+const SHADE_M := 3.2
+const SHADE := 0.88
 # The two tins behind the seat, in the ball's metres, and when each lands.
 const TINS := [[Vector3(-0.24, -0.44, 0.56), 84.0, 0.55], [Vector3(0.25, -0.44, 0.54), 97.0, 1.15]]
 const SHORT_LANDS := [0.14, 0.34]
-const FALL_S := 0.22
-const FALL_M := 1.5
+# Each is thrown in through the open back, past the lens: from where, how high over the straight way, how far it turns.
+const FALL_S := 0.36
+const THROWN_FROM := Vector3(0.50, 0.10, 1.95)
+const THROWN_HIGH := 0.34
+const THROWN_TURN := 0.9
 # How the ball gives under a tin.
 const DIP_M := 0.035
 const DIP_RATE := 15.0
@@ -68,7 +79,10 @@ const DOWN_S := 0.13
 const HELD_S := 0.10
 const BACK_S := 0.34
 const CARD_DOWN := 0.045
+const CARD_IN := 0.015
 const CARD_HOLES := 20
+# Read in under the dark, so that none is waited for when it is due.
+const SOUNDS: Array[String] = ["camp_cup", "camp_clock", "camp_tin"]
 # What of the lent lamp goes back to how it was.
 const LENT: Array[StringName] = [&"position", &"light_color", &"light_energy", &"omni_range", &"shadow_enabled"]
 
@@ -239,7 +253,7 @@ func step(delta: float) -> void:
 	_black.modulate.a = move_toward(_black.modulate.a, 0.0, delta / (LIGHT_S if _shot == "cup" else 0.12))
 	var motion: bool = not MotionPrefs.reduced_motion
 	_hub.lamps.flicker(_clock_s, motion)
-	_hub.stove.step(delta, _clock_s, 0.0 if _shot == "ball" else INF, motion)
+	_hub.stove.step(delta, _clock_s, 0.0 if _shot == "ball" and _t >= (SHORT_BALL_S if _short else BALL_S) - DOOR_S else INF, motion)
 	match _shot:
 		"cup": _step_cup()
 		"clock": _step_clock()
@@ -279,6 +293,8 @@ func _set_up() -> void:
 	_stand_ball(stage)
 	_card(_day - 1, 0.0)
 	_hub.yard.clock.find_child("HandMinute", true, false).rotation.z = deg_to_rad(6.0)
+	for sound: String in SOUNDS:
+		WorldSound.stream(sound)
 	_game.ctx.deep_beat.in_scene = true
 	_game.ctx.deep_beat.struck.connect(_on_struck)
 	_lens.current = true
@@ -332,6 +348,7 @@ func _stand_ball(stage) -> void:
 	_ball.name = "MorningBall"
 	_hub.root.add_child(_ball)
 	_ball.global_transform = _ball_rest()
+	_ball.add_child(_shade())
 	if stage == null or _pilot == null:
 		return
 	_shell = stage.seat_shell(_ball, String(stage.PILOT_ALIASES.get(String(_pilot.id), String(_pilot.id))), _pilot.color)
@@ -350,6 +367,28 @@ func _stand_ball(stage) -> void:
 		tin.visible = false
 		_shell.pod.add_child(tin)
 		_tins.append(tin)
+
+
+# The low lamp throws the ball's shadow far to the side; this is the dark right under it, where it touches.
+func _shade() -> Decal:
+	var fall := Gradient.new()
+	fall.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	fall.colors = PackedColorArray([Color.BLACK, Color(0.0, 0.0, 0.0, 0.62), Color(0.0, 0.0, 0.0, 0.0)])
+	var disc := GradientTexture2D.new()
+	disc.gradient = fall
+	disc.fill = GradientTexture2D.FILL_RADIAL
+	disc.fill_from = Vector2(0.5, 0.5)
+	disc.fill_to = Vector2(0.5, 1.0)
+	disc.width = 128
+	disc.height = 128
+	var shade := Decal.new()
+	shade.name = "Shade"
+	shade.size = Vector3(SHADE_M, 1.2, SHADE_M)
+	shade.position.y = -BALL_R
+	shade.cull_mask = _hub.land.LAND_LAYER
+	shade.texture_albedo = disc
+	shade.albedo_mix = SHADE
+	return shade
 
 
 func _step_cup() -> void:
@@ -409,8 +448,8 @@ func _card(holes: int, down: float) -> void:
 	var paper: ShaderMaterial = card.material_override
 	# A full card makes room for a new one.
 	paper.set_shader_parameter("holes", 0 if holes <= 0 else (holes - 1) % CARD_HOLES + 1)
-	paper.set_shader_parameter("sunk", down * CARD_DOWN / Yard.CARD_SIZE.y)
-	card.position = Yard.CARD_AT - Vector3.UP * down * CARD_DOWN
+	paper.set_shader_parameter("sunk", (CARD_IN + down * CARD_DOWN) / Yard.CARD_SIZE.y)
+	card.position = Yard.CARD_AT - Vector3.UP * (CARD_IN + down * CARD_DOWN)
 
 
 func _step_ball(delta: float, motion: bool) -> void:
@@ -419,7 +458,8 @@ func _step_ball(delta: float, motion: bool) -> void:
 		var lands: float = SHORT_LANDS[k] if _short else TINS[k][2]
 		var left := clampf((lands - _t) / FALL_S, 0.0, 1.0)
 		_tins[k].visible = _t >= lands - FALL_S
-		_tins[k].position = TINS[k][0] + Vector3.UP * FALL_M * (1.0 - (1.0 - left) * (1.0 - left))
+		_tins[k].position = TINS[k][0] + THROWN_FROM * left + Vector3.UP * THROWN_HIGH * 4.0 * left * (1.0 - left)
+		_tins[k].rotation = Vector3(-0.5 * left, deg_to_rad(TINS[k][1]) + THROWN_TURN * left, 0.35 * left)
 		if _t >= lands:
 			if _landed == k:
 				_landed += 1
@@ -445,7 +485,7 @@ func _rise(rest: Transform3D, gone: Vector3, motion: bool) -> void:
 	var t := clampf((_t - span[0]) / span[1], 0.0, 1.0)
 	var share := t * t * t * (t * (t * 6.0 - 15.0) + 10.0) if motion else float(t > 0.0)
 	var near: Dictionary = SHOTS.ball
-	var follow := gone * share * 0.86
+	var follow := gone * share * FOLLOWS
 	var eye: Vector3 = (near.eye as Vector3).lerp(CHASE.eye, share)
 	var to: Vector3 = (near.to as Vector3).lerp(CHASE.to, share)
 	_lens.global_position = rest * eye + follow

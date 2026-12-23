@@ -23,6 +23,8 @@ const CUP := "res://assets/models/camp/story/story_cup.glb"
 const CLOCK := "res://assets/models/camp/story/time_clock.glb"
 const LOW_STOOL := "res://assets/models/camp/people/low_stool.glb"
 const CARD := "res://assets/textures/camp/story/punch_card.png"
+# How much higher than its model the tea stands, so that it shows over the rim.
+const TEA_UP := 0.018
 # In the metres of the stove's model: the cup on the bench, the clock on its shelf, and in the clock's own metres
 # the middle and size of the card in its slot.
 const CUP_AT := Vector3(0.76, 0.90, 0.288)
@@ -495,7 +497,7 @@ func _fire() -> void:
 
 
 # A thread of steam or smoke that stands over `foot`.
-func _smoke(holder: Node3D, foot: Vector3, size: Vector2, tint := Color(0.86, 0.72, 0.64), thick := 0.42) -> void:
+func _smoke(holder: Node3D, foot: Vector3, size: Vector2, tint := Color(0.86, 0.72, 0.64), thick := 0.42, blown_m := 0.55, curls := 1.0) -> void:
 	var steam := MeshInstance3D.new()
 	steam.name = "Steam"
 	var card := QuadMesh.new()
@@ -508,6 +510,8 @@ func _smoke(holder: Node3D, foot: Vector3, size: Vector2, tint := Color(0.86, 0.
 	wisp.shader = load("res://assets/park/camp/camp_steam.gdshader")
 	wisp.set_shader_parameter("tint", tint)
 	wisp.set_shader_parameter("thick", thick)
+	wisp.set_shader_parameter("blown_m", blown_m)
+	wisp.set_shader_parameter("curls", curls)
 	steam.material_override = wisp
 	holder.add_child(steam)
 
@@ -742,7 +746,13 @@ func _stove() -> void:
 	tea.shader = load("res://assets/park/camp/camp_tea.gdshader")
 	var level := cup.find_child("tea", true, false) as MeshInstance3D
 	level.material_override = tea
+	level.position.y += TEA_UP
 	clock = _model(CLOCK, made, Transform3D(Basis(Vector3.UP, -0.10), CLOCK_AT))
+	for view: MeshInstance3D in clock.find_children("*", "MeshInstance3D", true, false):
+		for k in view.mesh.get_surface_count():
+			var wood: String = {"oak_wood": "oak", "oak_dark": "oak_dark"}.get(view.mesh.surface_get_material(k).resource_name, "")
+			if wood != "":
+				view.set_surface_override_material(k, Kit.material(wood))
 	card = MeshInstance3D.new()
 	card.name = "Card"
 	card.mesh = QuadMesh.new()
@@ -752,13 +762,14 @@ func _stove() -> void:
 	paper.shader = load("res://assets/park/camp/camp_card.gdshader")
 	paper.set_shader_parameter("paper", load(CARD))
 	paper.set_shader_parameter("card_m", CARD_SIZE)
+	paper.set_shader_parameter("holes", 0)
 	card.material_override = paper
 	clock.add_child(card)
 	for view: GeometryInstance3D in cup.find_children("*", "MeshInstance3D", true, false) + [card]:
 		view.visibility_range_end = 45.0
 		view.visibility_range_end_margin = 3.0
 	_smoke(holder, Vector3(-0.60, 1.74, -0.22) * STOVE_SIZE, Vector2(1.7, 3.4))
-	_smoke(holder, Vector3(0.63, 1.03, -0.09) * STOVE_SIZE, Vector2(0.55, 1.1), Color(0.86, 0.78, 0.72), 0.30)
+	_smoke(holder, (CUP_AT + Vector3.UP * 0.095) * STOVE_SIZE, Vector2(0.20, 0.44), Color(0.86, 0.78, 0.72), 0.34, 0.07, 2.4)
 	# Camp has its six lamps. What the fire throws past the door lies on the ground as a glow, and never on the stove's own iron.
 	for row: Array in [["Glow", Vector3(3.4, 1.6, 3.2), Vector3(-0.62, 0.0, 1.1), ground.LAND_LAYER], ["Firebox", Vector3(0.74, 0.50, 0.62), Vector3(-0.78, 0.55, 0.02), 1]]:
 		var glow := Decal.new()
