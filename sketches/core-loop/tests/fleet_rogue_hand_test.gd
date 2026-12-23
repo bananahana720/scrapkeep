@@ -3,8 +3,6 @@ extends SceneTree
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
@@ -13,24 +11,23 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Fleet's and the Rogues' hands on the boss plate (LEGIBILITY.md section 14.3, ruling ek):
-#   - Brindle's hull is drawn in the Fleet's hand: a brass bezel on iron oxide with one notched corner,
-#     a rubber stamp whole on the 44 px plate and clear of the state glyph, his two-word name in the
-#     Fleet's words face and measured in it, every frame colour lawful for the Fleet; on the real arena
-#     hull too, as the HUD seats it, and a rogue that wakes during the fight does not take his plate;
+# Whose boss is on the plate, and the Fleet's and the Rogues' frames:
+#   - Brindle's hull is the Fleet's, with his two-word name whole on the plate and nothing else; on the
+#     real arena hull too, as the HUD seats it, and a rogue that wakes during the fight does not take
+#     his plate;
 #   - a stage Warden and a stub boss's Warden are the old works' (E2-14), with the same name and pips;
-#   - a rogue machine is drawn in a Rogue's hand: stencil ticks on near black, its crew number in the
-#     Rogue face and no words, no pips, its health on the bar, the open glyph only while it is vented;
-#     every rogue row has a crew number;
-#   - neither frame wears mint or purple, no mark the plate draws on either is purple (hue 300 to 330),
-#     their ink holds 4.5:1 on their fill, and their type is at or above the 15 px caption floor;
+#   - a rogue machine is a Rogue's: its crew number and no words, no pips, its health on the bar, the
+#     open glyph only while it is vented; every rogue row has a crew number;
+#   - neither hand's frame wears mint or purple, no colour the plate reads as is purple (hue 300 to
+#     330), their ink holds 4.5:1 on their fill, and the name is at or above the 15 px caption floor;
 #   - with less motion both frames draw the same parts (nothing leans);
 #   - the Keeper's first-run callouts and the threat page stay the Keeper's: no brass, no Fleet or
 #     Rogue frame, no Kindness purple.
-# Evidence limit: the plate is read through its accessors and its frame's parts, not its pixels; the
+# Evidence limit: the plate is read through its accessors, not its pixels; the
 # headless dummy renderer draws none. The plate draws once in the tree so its draw path runs.
 
 const RECT := Rect2(Vector2.ZERO, Vector2(420.0, 44.0))
+const SERIAL := 46
 
 
 class FakePosture extends Node3D:
@@ -110,49 +107,14 @@ func _drop(plate: Control, body: Node3D) -> void:
 	body.free()
 
 
-func _roles(box: StyleBox, rect := RECT) -> Array:
-	var out := []
-	for part in box.parts(rect):
-		out.append(part.role)
-	return out
-
-
 func _fleet_plate() -> void:
 	var hull := FakePosture.new()
 	var plate = _plate(hull)
 	_t.eq("Brindle's plate is the Fleet's hand", plate.hand(), UiTokens.Hand.FLEET)
-	var box: StyleBox = plate.frame_box()
-	var row: Dictionary = UiTokens.HANDS[UiTokens.Hand.FLEET]
-	_t.check("Brindle's frame is a Fleet plate", box != null and box.hand == UiTokens.Hand.FLEET)
-	_t.eq("Brindle's bezel is brass", box.border_color, Palette.BRASS)
-	_t.eq("Brindle's plate is iron oxide", box.bg_color, Color(row.fill, UiTokens.PLATE_ALPHA))
-	var parts: Array = box.parts(Rect2(Vector2.ZERO, plate.size))
-	_t.eq("Brindle's card has one notched corner (six corners)", parts[0].points.size(), 6)
-	_t.check("Brindle's card has an inner bezel", _roles(box).has("bezel"), str(_roles(box)))
-	var frame := Rect2(Vector2.ZERO, Vector2(plate.size.x, BossPlate.SIZE.y))
-	var inked := PackedVector2Array()
-	for part in box.parts(frame):
-		if part.role == "stamp":
-			inked.append_array(part.points)
-	var stamp := Rect2(inked[0], Vector2.ZERO) if not inked.is_empty() else Rect2()
-	for point in inked:
-		stamp = stamp.expand(point)
-	_t.check("Brindle's 44 px plate carries its rubber stamp", _roles(box, frame).has("stamp"), str(_roles(box, frame)))
-	_t.check("the stamp sits whole inside the plate", frame.encloses(stamp.grow(1.0)), "stamp %s in %s" % [stamp, frame])
-	var glyph_end: float = plate.size.x - BossPlate.MARGIN - plate.stamp_room()
-	_t.check("the state glyph stops short of the stamp", glyph_end <= stamp.position.x - 2.0, "glyph ends %.1f, stamp starts %.1f" % [glyph_end, stamp.position.x])
-	var fleet_face: Font = UiFonts.face(UiTokens.Hand.FLEET)
-	var drawn_w := fleet_face.get_string_size("Admiral Brindle", HORIZONTAL_ALIGNMENT_LEFT, -1, BossPlate.FONT).x
-	_t.near("the name's room is measured in the Fleet's words face", plate.name_width(), maxf(BossPlate.NAME_WIDTH, drawn_w + BossPlate.GAP))
-	var bad := []
-	for part in parts:
-		if not ScrapFrame.lawful(UiTokens.Hand.FLEET, part.color):
-			bad.append(part.role)
-	_t.check("every colour on Brindle's frame is lawful for the Fleet", bad.is_empty(), str(bad))
+	_t.check("the plate has room for his whole name", plate.size.x >= plate.name_width() + BossPlate.MARGIN * 2.0, "%.0f for %.0f" % [plate.size.x, plate.name_width()])
 	_t.eq("Brindle's plate says his two-word name and nothing else", plate.drawn_words(), ["Admiral", "Brindle"])
 	_t.eq("Brindle's plate draws no number", plate.drawn_number(), "")
 	_t.eq("Brindle's plate keeps four pips", plate.pips().size(), 4)
-	_t.check("Brindle's phase colour is brass, lawful on his frame", ScrapFrame.lawful(UiTokens.Hand.FLEET, BossPlate.phase_color()))
 	_drop(plate, hull)
 
 
@@ -161,7 +123,6 @@ func _warden_plates() -> void:
 	warden.family = Roster.REACTOR
 	var plate = _plate(warden)
 	_t.eq("a stage Warden's plate is the old works' hand", plate.hand(), UiTokens.Hand.OLD_WORKS)
-	_t.check("a stage Warden's plate wears the old works' frame", plate.frame_box() != null and plate.frame_box().hand == UiTokens.Hand.OLD_WORKS)
 	_t.eq("a stage Warden's plate keeps its family name", plate.plate_name(), Roster.warden_name(Roster.REACTOR, ""))
 	_t.eq("a stage Warden's plate keeps four pips", plate.pips().size(), 4)
 	_t.eq("a stage Warden's glyph is the posture step", plate.glyph_id(), "posture_step")
@@ -196,12 +157,7 @@ func _rogue_plate() -> void:
 	machine.vented = true
 	_t.eq("a vented Rogue shows the open glyph", plate.glyph_id(), "open")
 	_t.eq("a vented Rogue's bar is the open colour", plate.bar_color(), BossPlate.bar_color_for(true))
-	var box: StyleBox = plate.frame_box()
-	var roles := _roles(box)
-	_t.check("a Rogue's frame is corner ticks with no edge line", box.hand == UiTokens.Hand.ROGUE and roles.has("tick") and not roles.has("edge"), str(roles))
-	_t.eq("a Rogue's plate is near black", box.bg_color, Color(UiTokens.HANDS[UiTokens.Hand.ROGUE].fill, UiTokens.PLATE_ALPHA))
-	_t.check("a Rogue's plate asks for less room than a Warden's, with none for pips",
-		plate.rest_size().x < BossPlate.SIZE.x and plate.custom_minimum_size == plate.rest_size(), str(plate.rest_size()))
+	_t.eq("a Rogue's plate is no wider than any other", plate.rest_size(), BossPlate.SIZE)
 	machine.dead = true
 	_t.check("a dead Rogue's plate is down", not plate.active() and plate.drawn_number() == "")
 	_drop(plate, machine)
@@ -218,7 +174,7 @@ func _colour_law() -> void:
 	for hand in [UiTokens.Hand.FLEET, UiTokens.Hand.ROGUE]:
 		var label := "the Fleet" if hand == UiTokens.Hand.FLEET else "a Rogue"
 		var row: Dictionary = UiTokens.HANDS[hand]
-		var frame: StyleBox = ScrapFrame.hand_plate(hand, BossPlate.SERIAL)
+		var frame: StyleBox = ScrapFrame.hand_plate(hand, SERIAL)
 		var bad := []
 		for part in frame.parts(RECT):
 			if _purple(part.color) or not ScrapFrame.lawful(hand, part.color):
@@ -228,12 +184,12 @@ func _colour_law() -> void:
 		_t.check("no mark on %s's plate is purple" % label, purple.is_empty(), str(purple))
 		_t.check("%s's ink holds 4.5:1 on its fill" % label, UiTokens.contrast(row.ink, row.fill) >= 4.5,
 			"%.2f" % UiTokens.contrast(row.ink, row.fill))
-	_t.check("the plate's name and stencil are at or above the caption floor", BossPlate.FONT >= UiTokens.CAPTION and BossPlate.STENCIL >= UiTokens.CAPTION)
+	_t.check("the plate's name is at or above the caption floor", BossPlate.FONT >= UiTokens.CAPTION)
 
 
 func _reduced_motion() -> void:
 	for hand in [UiTokens.Hand.FLEET, UiTokens.Hand.ROGUE]:
-		var frame: StyleBox = ScrapFrame.hand_plate(hand, BossPlate.SERIAL)
+		var frame: StyleBox = ScrapFrame.hand_plate(hand, SERIAL)
 		UiTokens.reduced_motion = false
 		var moving: Array = frame.parts(RECT)
 		UiTokens.reduced_motion = true

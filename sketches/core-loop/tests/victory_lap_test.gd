@@ -82,6 +82,7 @@ func _physics_process(delta: float) -> bool:
 			if is_instance_valid(seq) and seq.active and seq.prelude and not _prelude_seen:
 				_prelude_seen = true
 				_t.eq("the crew's fly-over opens the ending", seq.phase, "flyover")
+				_t.check("the player sees the fly-over", seq.is_visible_in_tree())
 				_t.check("the win is recorded before the fly-over", _game.flow.run_won and _game.run.over)
 				_t.check("the ball waits frozen through the fly-over", _game.player.frozen())
 			if _game.flow.state_name() == "lap":
@@ -149,7 +150,8 @@ func _lap_tick() -> void:
 
 func _summary_tick() -> void:
 	_clock += 1.0 / Engine.physics_ticks_per_second
-	if _clock < 0.5:
+	# The page's keys and buttons wait half a second (screens.gd).
+	if _clock < 0.75:
 		return
 	_game.step_summary_latch()
 	_game.screen_key(KEY_SPACE)

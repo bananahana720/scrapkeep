@@ -226,7 +226,7 @@ export const ECONOMY_REWIND_MODEL = {
       id: "T10",
       from: "StagePlay",
       to: "RetryRewind",
-      label: "Death / Hold R retry",
+      label: "Death / retry",
       guard: "has_snapshot()",
       effect: "RunState.restore() + Shop.rewind_stage() exact rollback",
       kind: "rewind",

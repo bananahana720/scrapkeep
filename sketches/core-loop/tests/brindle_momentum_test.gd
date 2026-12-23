@@ -17,6 +17,7 @@ const Arena := preload("res://src/boss/arena.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Phases := preload("res://src/combat/fight_phases.gd")
+const Opening := preload("res://src/boss/opening_beat.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -112,6 +113,11 @@ func _judge(hz: int, id: String, roll: Dictionary) -> void:
 
 # The planar speed along the starting line, tick by tick.
 func _roll(id: String, roll: Dictionary, touch: bool) -> Array:
+	# A catch wins the fight, and the next roll needs a new one.
+	if _game.flow.state_name() != "boss":
+		Harness.start_run(_game)
+		Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
+		await physics_frame
 	_game.flow.retry_stage()
 	_game.run.heal(1000.0)
 	await physics_frame
@@ -193,7 +199,7 @@ func _stage_charge(roll: Dictionary, touch: bool) -> Vector3:
 
 
 func _live_mark(id: String) -> Hazard:
-	for i in 7 * Engine.physics_ticks_per_second:
+	for i in ceili(7.0 + Opening.CAP_SECONDS) * Engine.physics_ticks_per_second:
 		_boss.advance(1.0 / Engine.physics_ticks_per_second)
 		for h in _boss.active_hazards():
 			if h.attack_id == id and h.is_live():

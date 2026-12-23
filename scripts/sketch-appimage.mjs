@@ -16,7 +16,6 @@ export const EXECUTABLE = "core-loop.x86_64";
 export const SITTING_LOOP_FLAGS = [
   "--heat=on",
   "--overtime=on",
-  "--called-shot=on",
   "--marked-hull=on",
   "--carry-core=on",
 ];

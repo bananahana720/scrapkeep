@@ -85,7 +85,7 @@ func _refresh() -> void:
 	for key in _rows:
 		var spec: Dictionary = _rows[key]["spec"]
 		if spec.has("options"):
-			_rows[key]["label"].text = "%s: %s (hold R to apply)" % [spec["label"], tuning.option(key)]
+			_rows[key]["label"].text = "%s: %s (a new run applies it)" % [spec["label"], tuning.option(key)]
 		elif spec.get("toggle", false):
 			_rows[key]["label"].text = "%s: %s" % [spec["label"], "on" if tuning.on(key) else "off"]
 		else:
