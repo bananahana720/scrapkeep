@@ -8,7 +8,7 @@ extends SceneTree
 # (b) no call without water: when the siren goes the water is there, 40 to 60 m behind the ball, and it has come nearer
 #     three seconds later unless the ball is the faster one;
 # (c) before the ride the goal is the way in, and from the siren to the end it is the end of the trough: ahead of the ball
-#     all the way and never moved back.
+#     all the way and never moved back. Near the Warden, who stands beside that end, only the Warden is marked.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -102,8 +102,8 @@ func _ride(plan: Array, whole: bool) -> void:
 			later = on.x - _course.model.front
 		if on.x > _course.trough.mouth_m + 8.0 and on.x < PAST_M and out == "" and not _course.model.in_trough(on) and absf(on.y) > _course.trough.half_width(on.x):
 			out = "%.0f m along at %s" % [on.x, ball.round()]
-		if _site.surge_live:
-			var goal := _goal()
+		var goal := _goal()
+		if _site.surge_live and (goal.is_finite() or not _game.hud.edge_markers.near_warden()):
 			goals[goal.round()] = true
 			behind += int(goal == Vector3.INF or line.locate(goal).x < on.x)
 		if _site.done or not whole and on.x > PAST_M or _course.model.finished():
