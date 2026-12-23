@@ -202,19 +202,29 @@ func _parks(game) -> void:
 
 
 # The spire is a few metres thin up there: smoke that starts wider or higher hangs free in the air.
+# Smoke comes out of the stone tip, not the iron lightning rod mounted above it.
 func _on_the_tip(game, column, mat: ShaderMaterial) -> void:
-	var top := Vector3(0.0, -INF, 0.0)
+	var stone_top := Vector3(0.0, -INF, 0.0)
+	var iron_top := Vector3(0.0, -INF, 0.0)
 	for part: MeshInstance3D in game.ctx.terrain.park_rows(6).landmark.find_children("landmark_spire_*", "MeshInstance3D", true, false):
-		for point in part.mesh.get_faces():
-			var at := part.global_transform * point
-			if at.y > top.y:
-				top = at
+		for surf in part.mesh.get_surface_count():
+			var smat := part.mesh.surface_get_material(surf)
+			if smat == null:
+				continue
+			var verts: PackedVector3Array = part.mesh.surface_get_arrays(surf)[Mesh.ARRAY_VERTEX]
+			for point in verts:
+				var at := part.global_transform * point
+				if smat.resource_name == "elastomer" and at.y > stone_top.y:
+					stone_top = at
+				elif smat.resource_name == "steel" and at.y > iron_top.y:
+					iron_top = at
 	var from: Vector3 = column.home + mat.get_shader_parameter("tip")
 	if T.plant_active("--plant-tip"):
 		from = column.home + Vector3.UP * 16.0
 	var wide: float = float(mat.get_shader_parameter("neck")) * float(mat.get_shader_parameter("width"))
-	t.check("the Crown's smoke starts at the tip of its spire", from.distance_to(top) < 4.0 and from.y < top.y and wide < 4.0,
-		"%.1f m from the tip, %.1f m wide" % [from.distance_to(top), wide])
+	print("[smoke] stone_top=%s iron_top=%s smoke_from=%s" % [stone_top, iron_top, from])
+	t.check("the Crown's smoke starts at the tip of its spire", from.distance_to(stone_top) < 4.0 and from.y < stone_top.y and wide < 4.0,
+		"%.1f m from the tip, %.1f m wide" % [from.distance_to(stone_top), wide])
 
 
 # The landmark itself is the mark here: from every point of the main line its whole width stays clear of the smoke.
