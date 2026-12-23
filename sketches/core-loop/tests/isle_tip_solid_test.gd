@@ -6,7 +6,7 @@ extends SceneTree
 # ball: one that grazes the rock comes out with the line and the speed it has past the same body without edges, at 14, 20
 # and 28 m/s and at 60, 90 and 120 Hz. And the rock never closes round a ball that is where the mountain comes to stand.
 # Plants: --plant-cone (the plain cone it had before), --plant-rib (ribs of 0.25 m that are not drawn). For the last rule
-# take the check of the tip's own room out of isle_rig.gd's _raise.
+# take the check of the tip's own room out of isle_rig.gd's _harden.
 
 const T := preload("res://tests/support/t.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
@@ -253,10 +253,9 @@ func _comes_down(solid: ConcavePolygonShape3D, hz: int, flying: bool) -> void:
 	player.source = Intent.Scripted.new()
 	player.setup(Tuning.new(), events, Vector3(-40, GROUND + 1.0, 440))
 	player.reset_to(Vector3(-40, GROUND + 1.0, 440), Vector3(0.3, 0, 1) * 16.0)
-	rig.allow_passage(player.body())
+	rig.bring_to(rig.HANGING, Bowl.new(), player)
 	await physics_frame
-	rig.detach_hand()
-	rig.settle(Bowl.new(), player)
+	rig.bring_to(rig.FALLING, Bowl.new(), player)
 	var end := GROUND - IsleRig.STUCK_M
 	var ticks := 0
 	while rig.tip_point().y > end + 0.01 and ticks < hz * 14:
