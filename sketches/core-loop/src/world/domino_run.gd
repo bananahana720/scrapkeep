@@ -36,26 +36,6 @@ var _bodies: Array[AnimatableBody3D] = []
 var _last_ball := Vector3.INF
 
 
-static func sample_files() -> Array:
-	return ["domino_slab", "domino_slab_fallen", "domino_num_1", "domino_num_2", "domino_wedge"].map(
-		func(model: String) -> String: return DominoView.MODELS + model + ".glb")
-
-
-# Two slabs, the wedge and the hut at the origin, with no body: drawing them builds the run's shaders before the
-# park that holds it is entered.
-static func sample(row: Dictionary, dress: Callable) -> Node3D:
-	var house: Dictionary = (row["house"] as Dictionary).merged({"at": [24.0, 0.0]}, true)
-	var short := row.merged({"slabs": [[0.0, 0.0], [0.0, -24.0]], "sunk": [], "alone": [], "smash": [],
-		"wedge": [0.0, 0.0, 24.0], "house": house}, true)
-	var run := new()
-	run.setup(null, short, func(_x: float, _z: float) -> float: return 0.0, dress)
-	run.name = "DominoRunSample"
-	run.top_level = false
-	for body in run.find_children("*", "CollisionObject3D", true, false):
-		body.free()
-	return run
-
-
 # `ctx_ref` may be null: the rules and the bodies need only the ground. `dress` hands out the world's
 # material for a surface by name; without one nothing is drawn.
 func setup(ctx_ref, row: Dictionary, ground: Callable, dress: Callable) -> void:

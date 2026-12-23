@@ -64,12 +64,15 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
+<<<<<<< ours
+=======
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
 const FlumePump := preload("res://src/presentation/flume_pump.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+>>>>>>> theirs
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HitRing := preload("res://src/presentation/hit_ring.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
@@ -243,9 +246,6 @@ var _first_queue: Array = []
 var _shown: Array[Node3D] = []
 var _scheduled := {}
 var _extra_queue: Array = []
-# The next park's samples: made only once everything above is warm, so no start or crossing waits for them.
-var _later: Array[Dictionary] = []
-var _samples := {}
 var _pending_stage := 0
 var _first_total := 0
 var _preparing := false
@@ -337,7 +337,6 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		_pending_stage = stage
 		set_process(true)
 		return
-	_drop_samples(stage)
 	_queue_stage(stage)
 
 
@@ -1153,8 +1152,6 @@ func _process(_delta: float) -> void:
 		_queue_stage(_pending_stage)
 		if first:
 			_first_total = _batch_count()
-		_drop_samples(_pending_stage)
-		queue_set_pieces(_pending_stage + 1)
 		_pending_stage = 0
 	if live:
 		_prefetch_paths()
@@ -1174,10 +1171,7 @@ func _process(_delta: float) -> void:
 	if not _parked.is_empty() and not _asking():
 		_drop_parked()
 	if is_warmed():
-		if _later.is_empty():
-			set_process(false)
-		else:
-			_step_later(live)
+		set_process(false)
 		return
 	if live and ((not _preparing and BuildBudget.priority_active()) or not BuildBudget.has_room(2000)):
 		return
@@ -1219,99 +1213,8 @@ func _process(_delta: float) -> void:
 			break
 	if live:
 		BuildBudget.record(Time.get_ticks_usec() - step_t0)
-	if is_warmed() and _later.is_empty():
+	if is_warmed():
 		set_process(false)
-
-
-# A park's own set pieces are built in the frame it is entered. A short sample of each is drawn in the park
-# before, and kept until then so that no shader is thrown away in between.
-func queue_set_pieces(stage: int) -> void:
-	var presentation = ctx.root.get("presentation")
-	if _samples.has(stage) or presentation == null or not ParkTerrain.draw_regions:
-		return
-	for row: Dictionary in ctx.stages.DEFS:
-		if row["stage"] != stage:
-			continue
-		var park = ctx.terrain.map_for(stage).get("park")
-		if not park is Dictionary:
-			return
-		var dress := Callable(presentation, "w1_material")
-		var files: Array = []
-		var makers: Array[Callable] = []
-		for chute: Dictionary in park.get("chute_rows", []):
-			files.append_array(FlumeChute.sample_files())
-			makers.append(FlumeChute.sample.bind(chute, dress))
-		for domino: Dictionary in park.get("domino_rows", []):
-			files.append_array(DominoRun.sample_files())
-			makers.append(DominoRun.sample.bind(domino, dress))
-		var warden := "%s:%s" % [row.get("warden_family", ""), row.get("warden_variant", "")]
-		if Warden.MOUNTINGS.get(warden, "") == "flume":
-			makers.append(FlumePump.sample)
-		if makers.is_empty():
-			return
-		_samples[stage] = []
-		for path: String in files:
-			_later.append({"stage": stage, "path": path})
-		for make in makers:
-			_later.append({"stage": stage, "make": make})
-		set_process(true)
-		return
-
-
-# The samples standing ready for a park, for tests.
-func samples_for(stage: int) -> Array:
-	return _samples.get(stage, []).map(func(holder: Node3D) -> Node3D: return holder.get_child(0))
-
-
-func _step_later(live: bool) -> void:
-	if live and (ctx.root.launch_take.busy() or BuildBudget.priority_active() or not BuildBudget.has_room(2000)):
-		return
-	var step: Dictionary = _later[0]
-	var began := Time.get_ticks_usec()
-	if step.has("path"):
-		var path: String = step.path
-		if not _held.has(path):
-			if not step.has("asked"):
-				step["asked"] = true
-				BackgroundLoads.request(path)
-			var status := BackgroundLoads.status(path)
-			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				return
-			if status == ResourceLoader.THREAD_LOAD_LOADED:
-				_held[path] = BackgroundLoads.take(path)
-			elif status == ResourceLoader.THREAD_LOAD_FAILED:
-				BackgroundLoads.drop(path)
-		_later.pop_front()
-		return
-	_later.pop_front()
-	var holder := _make_extra_holder("set_piece")
-	holder.set_meta("kept_until", step.stage)
-	var view: Node3D = step.make.call()
-	holder.add_child(view)
-	ctx.root.presentation.dress_world_rock(view)
-	_uncull(holder)
-	for particles: CPUParticles3D in view.find_children("*", "CPUParticles3D", true, false):
-		particles.restart()
-	_position_extra_holder(holder)
-	_show_holder(holder, live, Engine.get_frames_drawn())
-	if live:
-		BuildBudget.record(Time.get_ticks_usec() - began)
-
-
-# The park now entered has built its own pieces, so its samples have done their work.
-func _drop_samples(entered: int) -> void:
-	var still: Array[Dictionary] = []
-	for step in _later:
-		if step.stage > entered:
-			still.append(step)
-		elif step.has("asked"):
-			BackgroundLoads.drop(step.path)
-	_later = still
-	for stage: int in _samples.keys():
-		if stage <= entered:
-			for holder: Node3D in _samples[stage]:
-				holder.queue_free()
-			_samples.erase(stage)
 
 
 func _show_holder(holder: Node3D, live: bool, frame: int) -> void:
@@ -1335,10 +1238,6 @@ func _advance_shown(live: bool, frame: int) -> void:
 
 	var debris: Array[Node3D] = []
 	for holder in _shown:
-		if holder.has_meta("kept_until") and _samples.has(holder.get_meta("kept_until")):
-			holder.visible = false
-			_samples[holder.get_meta("kept_until")].append(holder)
-			continue
 		if holder.has_meta("spawn_warm"):
 			var kind := String(holder.get_meta("kind", kind_of(holder.get_child(0).get_script())))
 			if not holder.has_meta("debris_warm") and not _stood.has(kind):

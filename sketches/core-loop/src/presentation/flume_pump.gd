@@ -293,20 +293,6 @@ func build(w) -> void:
 	name = "FlumePump"
 	top_level = true
 	global_position = w.mount_driver.pressure.origin
-	_assemble()
-	_ball = w.fleet.ctx.player
-	pose(w, w.mount_driver)
-
-
-# The whole pump with no Warden to drive it: drawing it builds the pump's shaders before its park is entered.
-static func sample() -> Node3D:
-	var pump := new()
-	pump._assemble()
-	pump.name = "FlumePumpSample"
-	return pump
-
-
-func _assemble() -> void:
 	_rig.name = "Machine"
 	_rig.scale = Vector3.ONE * SIZE
 	add_child(_rig)
@@ -315,6 +301,8 @@ func _assemble() -> void:
 		_rig.add_child(node)
 	_tower()
 	_low_meshes.clear()
+	_ball = w.fleet.ctx.player
+	pose(w, w.mount_driver)
 
 
 func pose(w, driver) -> void:
