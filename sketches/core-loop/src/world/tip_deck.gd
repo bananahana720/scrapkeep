@@ -22,6 +22,7 @@ var rise := 0.0
 var stands := false
 var _seat := Transform3D.IDENTITY
 var _t := -1.0
+var _heap: CollisionShape3D
 
 
 # `at` is the middle of the hinge, `size` how wide and how long the deck is, `yaw` the way the ramp leads.
@@ -50,6 +51,14 @@ func setup(at: Vector2, size: Vector2, yaw: float, up: float, height: Callable, 
 	hull.points = corners()
 	shape.shape = hull
 	add_child(shape)
+	if stands:
+		# What it lies on, down to the ground, so nothing rolls in under it.
+		_heap = CollisionShape3D.new()
+		var fill := ConvexPolygonShape3D.new()
+		fill.points = heap()
+		_heap.shape = fill
+		_heap.disabled = true
+		add_child(_heap)
 	_pose(0.0)
 
 
@@ -71,6 +80,14 @@ func corners() -> PackedVector3Array:
 	return out
 
 
+func heap() -> PackedVector3Array:
+	var ground := Basis(Vector3.RIGHT, rise)
+	var out := PackedVector3Array()
+	for x: float in [-width * 0.5, width * 0.5]:
+		out.append_array([Vector3(x, 0, -LEAD_M), Vector3(x, 0, length), ground * Vector3(x, -BURIED_M, -LEAD_M), ground * Vector3(x, -BURIED_M, length)])
+	return out
+
+
 func rise_share() -> float:
 	return smoothstep(0.0, 1.0, maxf(_t, 0.0))
 
@@ -89,6 +106,10 @@ func rise_now() -> void:
 func step(delta: float, ball := Vector3.INF) -> void:
 	if _t >= 1.0 and collision_layer == 0 and not _over(ball):
 		collision_layer = 1
+		_heap.disabled = false
+		var under := get_node_or_null("Heap")
+		if under != null:
+			under.visible = true
 	if _t < 0.0 or _t >= 1.0:
 		return
 	_t = minf(_t + delta / (FALL_S if stands else RISE_S), 1.0)
@@ -99,7 +120,7 @@ func _over(ball: Vector3) -> bool:
 	if not ball.is_finite():
 		return false
 	var p := transform.affine_inverse() * ball
-	return absf(p.y + THICK_M * 0.5) < THICK_M * 0.5 + 1.0 and p.z > -LEAD_M - 1.0 and p.z < length + 1.0 and absf(p.x) < width * 0.5 + 1.0
+	return p.y < 1.0 and p.y > -length and p.z > -LEAD_M - 1.0 and p.z < length + 1.0 and absf(p.x) < width * 0.5 + 1.0
 
 
 func _pose(share: float) -> void:

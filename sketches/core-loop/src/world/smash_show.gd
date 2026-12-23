@@ -197,10 +197,11 @@ func _scatter(t: float, rest: Node3D, going: Vector3, index: int) -> void:
 		var from: Transform3D = box.get_meta("from")
 		var odd := fposmod(sin(index * 7.1 + i * 12.9) * 437.5, 1.0) - 0.5
 		var to := from.origin + way * (2.0 + i * 1.5) + way.cross(Vector3.UP) * odd * 5.0
-		to.y = float(_height.call(to.x, to.z)) + BOX_M.y * 0.45
+		to.y = float(_height.call(to.x, to.z)) + BOX_M.y * 0.25
 		var at := from.origin.lerp(to, t)
 		at.y = lerpf(from.origin.y, to.y, t * t)
-		box.global_transform = Transform3D(Basis(Vector3.UP.cross(way).normalized(), t * PI * (1.0 + 0.5 * (i % 2)) + odd * 0.3 * t) * from.basis, at)
+		# It comes down in pieces: what stays is half a box.
+		box.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - 0.45 * t)) * Basis(Vector3.UP.cross(way).normalized(), t * PI * (1.0 + 0.5 * (i % 2)) + odd * 0.3 * t) * from.basis, at)
 
 
 func _run(play: Callable, seconds: float) -> void:
@@ -512,6 +513,19 @@ func plank(deck: Node3D) -> void:
 		# Its boxes lie along the deck, and their upper side is the deck.
 		tall.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, deck.THICK_M * -0.5, 0.0))
 		deck.add_child(tall)
+		# Broken boxes fill the space under it once it lies.
+		var under := Node3D.new()
+		under.name = "Heap"
+		under.visible = false
+		var row := int(deck.length / 3.0)
+		for i in row:
+			var z: float = (i + 0.5) * deck.length / row
+			var deep: float = z * tan(deck.rise)
+			if deep > deck.THICK_M:
+				var pile := _boxes(Vector3(deck.width - 0.8 * (i % 2), deep - deck.THICK_M + 1.0, 2.9), 1, 0.0)
+				pile.position = Vector3(0.0, -deep - 1.0, z)
+				under.add_child(pile)
+		deck.add_child(under)
 		return
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D

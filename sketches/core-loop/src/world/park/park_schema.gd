@@ -171,7 +171,7 @@ const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n
 const HEAT_KINDS := ["fire", "pool", "melt", "gate", "draught", "lamp", "fuse", "bottle"]
 const HEAT_FIELDS := {"id": "s", "kind": HEAT_KINDS, "y": "n?"}
 const HEAT_PLACE := {"at": "v2", "size": "v3", "yaw_deg": "n"}
-const HEAT_KIND_FIELDS := {"melt": {"back_s": "n"}, "draught": {"push": "n", "pitch_deg": "n?"}, "fuse": {"points": "a", "opens": "s"}, "bottle": {"shots": "n"}}
+const HEAT_KIND_FIELDS := {"melt": {"back_s": "n"}, "draught": {"push": "n", "pitch_deg": "n?", "speed": "n?"}, "fuse": {"points": "a", "opens": "s"}, "bottle": {"shots": "n"}}
 
 const FALL_KINDS := ["ore_cart", "rail_cart", "drop_deck", "ore_bin", "shored_brow", "log_rick"]
 const FALL_FIELDS := {"id": "s", "kind": FALL_KINDS, "at": "v2", "yaw_deg": "n"}

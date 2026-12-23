@@ -24,6 +24,9 @@ var _on: Node3D
 var _views := {}
 var _lights: Array[OmniLight3D] = []
 var _wait := 0.0
+var _burnt := {}
+var _brick: StandardMaterial3D
+var _brick_inside: StandardMaterial3D
 var _lamp: OmniLight3D
 var _shell: MeshInstance3D
 var _shell_look: ShaderMaterial
@@ -51,6 +54,7 @@ func show_works(ball_ref, from: HeatWorks) -> void:
 	works = from
 	_wait = 0.0
 	_views = {}
+	_burnt = {}
 	_on = Node3D.new()
 	works.add_child(_on)
 	for r in works.rows:
@@ -65,18 +69,7 @@ func show_works(ball_ref, from: HeatWorks) -> void:
 
 func _view(r: Dictionary) -> Node3D:
 	if r.kind == "fuse":
-		var holder := Node3D.new()
-		_on.add_child(holder)
-		for i in range(1, r.line.size()):
-			var bit := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(0.35, 0.35, r.line[i - 1].distance_to(r.line[i]))
-			bit.mesh = box
-			bit.material_override = paint(WAX, 0.3)
-			holder.add_child(bit)
-			bit.top_level = true
-			bit.look_at_from_position((r.line[i - 1] + r.line[i]) * 0.5, r.line[i])
-		return holder
+		return _fuse(r)
 	var view := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = r.size
@@ -116,8 +109,60 @@ func _view(r: Dictionary) -> Node3D:
 	return view
 
 
+# One bit of rope per piece of its line. What has burnt is black, and sparks fly where it burns.
+func _fuse(r: Dictionary) -> Node3D:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = BoxMesh.new()
+	many.instance_count = r.line.size() - 1
+	for i in many.instance_count:
+		var from: Vector3 = r.line[i]
+		var way: Vector3 = r.line[i + 1] - from
+		var side := way.cross(Vector3.UP).normalized() * 0.5
+		many.set_instance_transform(i, Transform3D(Basis(side, way.cross(side).normalized() * -0.5, way * 1.02), from + way * 0.5))
+		many.set_instance_color(i, WAX)
+	var rope := MultiMeshInstance3D.new()
+	rope.multimesh = many
+	rope.top_level = true
+	var look := paint(Color.WHITE, 0.0)
+	look.vertex_color_use_as_albedo = true
+	rope.material_override = look
+	var spark := _cloud(60, 0.5, Vector2(0.5, 0.5), Color(1.0, 0.85, 0.5, 1.0), Color(1.0, 0.3, 0.05, 0.0))
+	var fly: ParticleProcessMaterial = spark.process_material
+	fly.direction = Vector3.UP
+	fly.spread = 70.0
+	fly.initial_velocity_min = 4.0
+	fly.initial_velocity_max = 10.0
+	fly.gravity = Vector3(0, -14, 0)
+	spark.local_coords = false
+	spark.emitting = false
+	spark.top_level = true
+	rope.add_child(spark)
+	_on.add_child(rope)
+	return rope
+
+
+func _burn(r: Dictionary) -> void:
+	var at := HeatWorks.spark(r)
+	var spark: GPUParticles3D = _views[r].get_child(0)
+	spark.emitting = at.is_finite()
+	if spark.emitting:
+		spark.global_position = at
+	var many: MultiMesh = _views[r].multimesh
+	var gone := 0.0
+	for i in many.instance_count:
+		many.set_instance_color(i, SOOT if gone < r.burnt else WAX)
+		gone += r.line[i].distance_to(r.line[i + 1])
+
+
 # Child 0 is the part that bursts, child 1 the stump that stays.
 func _bottle(r: Dictionary) -> Node3D:
+	if _brick == null:
+		_brick = paint(CLAY, 0.0)
+		_brick.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# Drawn only from within: the wall between the camera and the ball is not there.
+		_brick_inside = paint(CLAY, 0.0)
 	var holder := Node3D.new()
 	holder.top_level = true
 	_on.add_child(holder)
@@ -130,9 +175,7 @@ func _bottle(r: Dictionary) -> Node3D:
 		skin.generate_normals()
 		var wall := MeshInstance3D.new()
 		wall.mesh = skin.commit()
-		var look := paint(CLAY, 0.0)
-		look.cull_mode = BaseMaterial3D.CULL_DISABLED
-		wall.material_override = look
+		wall.material_override = _brick
 		holder.add_child(wall)
 	return holder
 
@@ -241,7 +284,7 @@ static func _embers(size: Vector3) -> GPUParticles3D:
 
 
 func _puff(at: Vector3, heat: float) -> void:
-	var out := _cloud(70, 1.6, Vector2(5, 5), Color(0.95, 0.97, 1.0, 0.55), Color(0.8, 0.86, 0.95, 0.0))
+	var out := _cloud(70, 1.6, Vector2(5, 5), Color(0.95, 0.97, 1.0, 0.3), Color(0.8, 0.86, 0.95, 0.0))
 	out.one_shot = true
 	out.explosiveness = 0.94
 	var way: ParticleProcessMaterial = out.process_material
@@ -326,3 +369,9 @@ func _process(delta: float) -> void:
 			_views[r].visible = not r.open
 		elif r.kind == "bottle":
 			_views[r].get_child(0).visible = not r.open
+			# Whoever is inside sees out.
+			for wall: MeshInstance3D in _views[r].get_children():
+				wall.material_override = _brick_inside if HeatWorks.within(r, at) else _brick
+		elif r.kind == "fuse" and r.burnt != _burnt.get(r.id, -1.0):
+			_burnt[r.id] = r.burnt
+			_burn(r)

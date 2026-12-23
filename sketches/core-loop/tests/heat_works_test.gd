@@ -15,6 +15,10 @@ class Ball extends RefCounted:
 	var at := Vector3.ZERO
 	var state := {"velocity": Vector3.ZERO}
 	var kit = null
+	var pushed := Vector3.ZERO
+
+	func add_external_accel(by: Vector3) -> void:
+		pushed += by
 
 	func ball_position() -> Vector3:
 		return at
@@ -24,6 +28,7 @@ func _initialize() -> void:
 	var t := T.new("heat_works_test")
 	for rate: int in [60, 90, 120]:
 		_bottle(t, rate)
+		_flue(t, rate)
 	_door(t)
 	_fuse(t)
 	quit(t.verdict())
@@ -62,6 +67,36 @@ func _bottle(t, rate: int) -> void:
 	works.reset()
 	t.check("%d Hz: a retry finds it whole" % rate, not bottle.open and bottle.shots == 0)
 	works.free()
+
+
+# A ball that only crosses the hearth at the foot of a flue is lifted out all the same, the way the flue leans.
+func _flue(t, rate: int) -> void:
+	var row := {"kind": "draught", "at": [0, 0], "y": 9, "size": [20, 20, 17], "yaw_deg": 0, "pitch_deg": 70, "push": 130, "speed": 40}
+	for way: Vector3 in [Vector3(15, 0, 0), Vector3(0, 0, 15), Vector3(0, 0, -15), Vector3.ZERO]:
+		var ball := Ball.new()
+		var works := Works.new()
+		works.setup(ball, [Works.on_ground(row, func(_x, _z): return 9.0)])
+		ball.at = Vector3(0, 10, 0) - way.normalized() * 6.0
+		ball.state.velocity = way
+		var fast := 0.0
+		var high := 0.0
+		var land := Vector3.ZERO
+		for i in 5 * rate:
+			works.step(1.0 / rate)
+			ball.state.velocity += (ball.pushed + Vector3.DOWN * GRAVITY) / rate
+			ball.pushed = Vector3.ZERO
+			ball.at += ball.state.velocity / rate
+			if ball.at.y < 10.0:
+				ball.at.y = 10.0
+				ball.state.velocity.y = maxf(0.0, ball.state.velocity.y)
+			fast = maxf(fast, ball.state.velocity.length())
+			high = maxf(high, ball.at.y)
+			if high > 35.0 and ball.at.y < 35.0:
+				land = ball.at
+				break
+		t.check("%d Hz: the flue lifts a ball going %s" % [rate, way], high > 38.0 and fast < 46.0, "%.1f m high, %.1f m/s" % [high, fast])
+		t.check("%d Hz: and leans its way" % rate, land.z > way.z * 2.5 + 20.0, "down at %s" % land)
+		works.free()
 
 
 # The door is on +z, wide and high enough for a ball, and nowhere else is there a way in.

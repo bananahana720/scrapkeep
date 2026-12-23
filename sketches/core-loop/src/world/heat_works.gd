@@ -8,7 +8,7 @@ extends Node3D
 #   melt   solid for a cold ball, gone for a hot one, and set again after "back_s" (0: never)
 #   gate   solid until the fuse that names it has burnt down
 #   draught  air drawn along its +z with "push" metres a second squared, the pull of a kiln. In a park "pitch_deg" tips it
-#            up from its foot, so 90 is a flue
+#            up from its foot, so 90 is a flue. With "speed" it stops pushing a ball that is that fast along it
 #   lamp   lights when a glowing ball passes
 #   bottle a brick kiln with a door toward its +z, a neck and a pool in its foot. Steam sends a ball up the neck. After
 #          "shots" of those it bursts, and a stump stays
@@ -33,10 +33,12 @@ const STEAM_REST_S := 0.35
 # A slam that lands just short of the water still counts when the ball rolls in.
 const SLAM_KEPT_S := 0.35
 const FUSE_SPEED := 30.0
-const FUSE_REACH_M := 3.5
+const FUSE_REACH_M := 4.5
 const LAMP_REACH_M := 7.0
 const CLEAR_M := 14.0
 const FUSE_UP_M := 0.3
+# A fuse in a park lies on the ground, bent at least this often.
+const FUSE_BIT_M := 5.0
 # A bottle's wall from its foot to its neck, as [how far out, how high] in shares of its half width and its height.
 const BOTTLE := [[1.0, 0.0], [1.0, 0.19], [1.0, 0.27], [0.9, 0.42], [0.66, 0.64], [0.41, 0.82], [0.32, 1.0]]
 const BOTTLE_SIDES := 40
@@ -67,11 +69,18 @@ func setup(ball_ref, from: Array) -> void:
 static func on_ground(row: Dictionary, ground: Callable) -> Dictionary:
 	var out := row.duplicate()
 	if row.kind == "fuse":
-		out["points"] = row.points.map(func(p: Array) -> Array: return [p[0], ground.call(p[0], p[1]) + FUSE_UP_M, p[1]])
+		out["points"] = []
+		for i in row.points.size():
+			var to := Vector2(row.points[i][0], row.points[i][1])
+			var from := Vector2(row.points[maxi(0, i - 1)][0], row.points[maxi(0, i - 1)][1])
+			var bits := maxi(1, ceili(from.distance_to(to) / FUSE_BIT_M))
+			for k in range(1, bits + 1):
+				var p := from.lerp(to, float(k) / bits)
+				out["points"].append([p.x, ground.call(p.x, p.y) + FUSE_UP_M, p.y])
 		return out
 	var up := Vector3.UP
 	var foot: float = row.y if row.get("y") != null else ground.call(row.at[0], row.at[1])
-	if row.has("pitch_deg"):
+	if row.get("pitch_deg") != null:
 		var frame := Basis(Vector3.UP, deg_to_rad(row.yaw_deg)) * Basis(Vector3.RIGHT, -deg_to_rad(row.pitch_deg))
 		var middle: Vector3 = Vector3(row.at[0], foot, row.at[1]) + frame.z * row.size[2] * 0.5
 		out["up"] = frame.y
@@ -186,7 +195,7 @@ func step(delta: float) -> void:
 				if _rest <= 0.0 and glow.value > 0.0 and _inside(r, at, Tuning.RADIUS):
 					_quench(at, velocity)
 			"draught":
-				if _inside(r, at, 0.0):
+				if _inside(r, at, 0.0) and (r.row.get("speed") == null or velocity.dot(r.frame.basis.z) < r.row.speed):
 					ball.add_external_accel(r.frame.basis.z * float(r.row.push))
 			"melt":
 				_step_melt(r, delta, at, velocity)
@@ -239,6 +248,10 @@ func _step_bottle(r: Dictionary, delta: float, at: Vector3, velocity: Vector3) -
 	if r.wait <= 0.0:
 		_open(r, true)
 		burst.emit(r.frame.origin)
+
+
+static func within(r: Dictionary, at: Vector3) -> bool:
+	return _inside(r, at, 0.0)
 
 
 static func _inside(r: Dictionary, at: Vector3, margin: float) -> bool:
