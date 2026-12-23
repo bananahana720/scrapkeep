@@ -137,9 +137,9 @@ func _tracks() -> void:
 	var s := Swing.new()
 	for phase in 3:
 		t.eq("floor, bank, mouth", s.minimum_radius(), [0.0, 15.0, 23.0][phase])
-		for i in 3:
+		for i in 4:
 			var beat := s.step(0.1, Vector2.RIGHT * 24, Vector2.LEFT * 14, false, 0, false, false, true)
-			t.eq("ram %d" % i, beat, Swing.Beat.RAM if i < 2 else Swing.Beat.OPEN)
+			t.eq("ram %d" % i, beat, Swing.Beat.RAM if i < 3 else Swing.Beat.OPEN)
 			t.eq("one blow, one notch", s.step(0.1, Vector2.RIGHT * 23, Vector2.LEFT * 14, false, 0, false), Swing.Beat.NONE)
 		if phase < 2:
 			s.advance()
@@ -293,6 +293,18 @@ func _clear_water(hz: int) -> void:
 	t.eq("%d Hz shallow hop resets contact" % hz, burns.size(), 1)
 	if not burns.is_empty():
 		t.near("%d Hz burn follows landing" % hz, burns[0], 2.7, 1.01 / hz)
+
+	# The water lies against the bank. Outside it, where the way out is as low as the floor, nobody burns.
+	for place: Vector2 in [Vector2(33.0, 1.0), Vector2(37.0, 0.0)]:
+		var shore := Pressure.new()
+		var again := Activities.new()
+		shore.change(again.pump_loop(Vector3.ZERO))
+		again.free()
+		var burnt := 0
+		for tick in roundi(3.2 * hz):
+			if shore.step_surge(1.0 / hz, Vector3(place.x, 1.0, 0), Vector3.ZERO) == Pressure.Wash.LOW:
+				burnt += 1
+		t.eq("%d Hz burns %.0f m from the middle" % [hz, place.x], burnt, int(place.y))
 
 	var quiet := 0
 	for tick in 12 * hz:

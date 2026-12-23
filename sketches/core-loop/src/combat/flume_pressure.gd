@@ -16,6 +16,8 @@ const LEAD_SPEED := 30.0
 # The bank starts here. Whoever rides it stays above the water.
 const WALL := 28.0
 const RIM := 40.0
+# The flood ends here: against the bank at its own height, and at the way out where the floor stays level.
+const SHORE := 36.0
 const RISE := 1.5
 # One burn for whoever stays in it from the first drop to the last, never a second.
 const FLOOD := 1.6
@@ -128,7 +130,7 @@ func step_surge(dt: float, ball: Vector3, v: Vector3) -> Wash:
 	var touching := ball.y - Tuning.RADIUS <= origin.y + WATER_TOP
 	# A small jump can clear the water without qualifying for a crest ride.
 	var high := ball.y > origin.y + 2.8 or (radius >= WALL and not touching)
-	if _floor.step(dt, flooded() and touching):
+	if _floor.step(dt, flooded() and touching and radius < SHORE):
 		return Wash.LOW
 	if _met or surge.front < 0.0 or surge.front > surge.route.total or radius > RIM or not high:
 		return Wash.CLEAR
