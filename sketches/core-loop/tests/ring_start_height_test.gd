@@ -107,7 +107,7 @@ func _falls(what: String, stage: int) -> void:
 	await _enter(stage)
 	var ring = g.flow.beacon
 	# The Dam's Warden waits longer than the ring does: for a ball down on its yard.
-	var low_m := minf(high_m, Dam.YARD_LOW) if g.flow.warden.has_method("in_sight_of") else high_m
+	var low_m := minf(high_m, Dam.YARD_LOW) if g.flow.warden.get_meta("head", "") == "dam" else high_m
 	var from: Vector3 = g.world.terrain.drop_point(ring.global_position.x, ring.global_position.z - ring.radius * 0.5, 1.0)
 	from.y = maxf(from.y, ring.global_position.y) + high_m + 12.0
 	g.player.reset_to(from)
