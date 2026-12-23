@@ -181,6 +181,8 @@ func _step_leap(delta: float) -> void:
 				# Nowhere to go that the player would see: it lets the hook hang, then throws from where it stands.
 				_looked = 0
 				_gave_up = float(FISH.gave_up_beats) * beat()
+				# It has just looked: no second search before the throw.
+				_went = true
 				_arrive()
 				_begin(Act.AIM)
 				return

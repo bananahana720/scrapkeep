@@ -527,7 +527,7 @@ func _finds_nowhere(hz: int) -> void:
 		rogue.step_sim(1.0 / hz)
 		warned += 1.0 / hz
 	View.plant = ""
-	_check(hung >= 0.5 and warned >= LEAST_WARNING, "%d Hz: its hook hangs for %.2f s first, then the throw warns %.2f s" % [hz, hung, warned])
+	_check(hung >= 0.5 and hung < 0.8 and warned >= LEAST_WARNING, "%d Hz: its hook hangs for %.2f s first, then the throw warns %.2f s" % [hz, hung, warned])
 	_check(seconds < 6.0, "%d Hz: with no place in sight it throws from where it is after %.1f s" % [hz, seconds])
 	rogue.free()
 
