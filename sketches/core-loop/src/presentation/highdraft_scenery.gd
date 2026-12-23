@@ -1447,6 +1447,15 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	cmat.albedo_color = Color(0.68, 0.58, 0.40)
 	cmat.roughness = 0.94
 	_add_mm(holder, "LedgeCables", cm, cmat, cables)
+	var eyes: Array[Transform3D] = [
+		Transform3D(Basis.IDENTITY, Vector3(-3.8, 11.45, 8.8)),
+		Transform3D(Basis.IDENTITY, Vector3(3.8, 11.45, 8.8)),
+	]
+	var eye_scene := (load(HD_DIR + "secret_under_edge_rim_eye.glb") as PackedScene).instantiate() as Node3D
+	var eye_node := eye_scene.find_child("Base", true, false) as MeshInstance3D
+	if eye_node != null and eye_node.mesh != null:
+		_add_mm(holder, "LedgeRimEyes", eye_node.mesh, ledge_mat, eyes)
+	eye_scene.free()
 	if state != null and "secret_lamp_mat" in state:
 		state.secret_lamp_mat = lmat
 
@@ -1483,15 +1492,6 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 			var orig := part.mesh.surface_get_material(s)
 			part.set_surface_override_material(s, lamp_mat if orig != null and orig.resource_name == "lamp" else hut_mat)
 	holder.add_child(hut)
-	# Warm steady amber spill right inside the hut at the hanging oil lamp (no shadows).
-	var oil_light := OmniLight3D.new()
-	oil_light.name = "ShelterOilLampLight"
-	oil_light.position = Vector3(0.58, 3.18, -1.22)
-	oil_light.light_color = Color("ffc258")
-	oil_light.light_energy = 3.4
-	oil_light.omni_range = 8.5
-	oil_light.shadow_enabled = false
-	holder.add_child(oil_light)
 	# Hinged planked ash-and-iron door pivoting cleanly along the left jamb.
 	var hinge := Node3D.new()
 	hinge.name = "ShelterDoorHinge"

@@ -38,8 +38,8 @@ import common  # noqa: E402
 C_ASH_A = (0.46, 0.42, 0.36)        # weathered warm-grey ash board
 C_ASH_B = (0.38, 0.35, 0.30)        # damp shaded ash board
 C_ASH_C = (0.52, 0.47, 0.40)        # sun-bleached edge board
-C_ASH_INT = (0.14, 0.12, 0.10)      # dark soot-smoked interior lining
-C_ASH_WARM = (0.34, 0.24, 0.13)     # warm lamp-kissed patch directly behind oil lamp
+C_ASH_INT = (0.36, 0.31, 0.24)      # warm weathered ash interior lining
+C_ASH_WARM = (0.46, 0.40, 0.30)     # subtle ochre-cream glow tone (no red/orange!)
 C_GRAN_A = (0.58, 0.57, 0.54)       # pale World 3 granite footing stone
 C_GRAN_B = (0.50, 0.49, 0.47)       # shaded granite stone
 C_IRON = (0.14, 0.15, 0.17)         # dark forged iron roof/straps/hinges
@@ -84,10 +84,8 @@ def _build_stone_sill(p):
 
 def _build_walls_and_interior(p):
     """Battered ash-board walls with recessed dark interior, lean-to windward brace, and corner iron."""
-    # Back solid interior + planked exterior (slight wind lean).
+    # Back solid interior + planked exterior (slight wind lean); keep clean planked tone, no red patch.
     cbox(p, "hut", (4.44, 4.92, 0.26), (_lean(2.7), 2.86, -3.02), C_ASH_INT, ch=0.015, rot=(0.0, LEAN_X, 0.0))
-    # Subtle warm lamp-lit backing patch directly around the interior lamp (low subtle bounce, not a plate!).
-    cbox(p, "hut", (1.65, 2.05, 0.08), (_lean(2.8) + 0.45, 2.95, -2.86), C_ASH_WARM, ch=0.01, rot=(0.0, LEAN_X, 0.0))
     for i in range(9):
         x = -2.02 + i * 0.505
         col = (C_ASH_A, C_ASH_B, C_ASH_C)[i % 3]
@@ -173,7 +171,7 @@ def _build_interior_props_and_lamp(p):
         a = k * math.pi * 0.5 + 0.4
         wx, wz = lx + math.cos(a) * 0.27, lz + math.sin(a) * 0.27
         gbeam(p, "hut", (wx, ly - 0.24, wz), (wx, ly + 0.36, wz), 0.025, C_BRASS)
-    # Warm steady amber lamp glass (separate emissive slot; real OmniLight3D lights the interior & door gap).
+    # Warm steady amber lamp glass (separate emissive slot; interior bounce baked in vertex colors, zero Light3D).
     gcyl(p, "lamp", 0.23, 0.23, 0.56, segs=12, at=(lx, ly + 0.06, lz), color=(1.0, 0.80, 0.40))
 
 

@@ -95,8 +95,8 @@ def _build_deck(p):
         rx, rz = sx * 3.8, 2.8
         cbox(p, "mat", (0.58, 0.14, 0.58), (rx, 0.49, rz), C_IRON, ch=0.016)
         ring_g(p, "mat", 0.14, 0.24, 0.08, segs=12, at=(rx, 0.66, rz), color=C_IRON_EDGE)
-        # Tarred rope whipping collar wrapping the eye base.
-        gcyl(p, "mat", 0.15, 0.14, 0.26, segs=10, at=(rx, 0.80, rz), color=C_TAR)
+        # Tarred rope whipping collar wrapping the eye base (seated firmly into shackle pad & ring).
+        gcyl(p, "mat", 0.15, 0.14, 0.34, segs=10, at=(rx, 0.68, rz), color=C_TAR)
 
 
 def _build_field_radio(p):
@@ -198,18 +198,16 @@ def _build_listening_props(p):
         cbox(p, "mat", (0.28, 0.60, 0.18), (wx, 0.74, wz), C_TAR, ch=0.02, rot=(0.0, 0.0, wa))
 
 
-def _build_rim_eyebolts(p):
-    """Two forged iron anchor plates & eyebolts seated on the Yard rim (local z=+8.8, y=+12.2)."""
-    for sx in (-1.0, 1.0):
-        ax, ay, az = sx * 3.8, 11.45, 8.8
-        # Heavy bolted iron anchor plate gripping the lip.
-        cbox(p, "mat", (0.95, 0.26, 0.95), (ax, ay + 0.04, az), C_IRON, ch=0.02)
-        for bx in (-0.32, 0.32):
-            for bz in (-0.32, 0.32):
-                cbox(p, "mat", (0.12, 0.16, 0.12), (ax + bx, ay + 0.20, az + bz), C_IRON_EDGE)
-        # Forged eye loop meeting rope end (3.8, 12.2, 8.8).
-        ring_g(p, "mat", 0.20, 0.34, 0.10, segs=12, at=(ax, ay + 0.42, az), color=C_IRON_EDGE, rot=(math.pi * 0.5, 0.0, 0.0))
-        gcyl(p, "mat", 0.18, 0.16, 0.34, segs=10, at=(ax, ay - 0.16, az - 0.18), color=C_TAR)
+def _build_rim_eyebolt():
+    """Single forged iron anchor plate & eyebolt seated flat on the Yard rim (origin y = 0.0)."""
+    p = Part("Base")
+    cbox(p, "mat", (0.95, 0.26, 0.95), (0.0, 0.13, 0.0), C_IRON, ch=0.02)
+    for bx in (-0.32, 0.32):
+        for bz in (-0.32, 0.32):
+            cbox(p, "mat", (0.12, 0.16, 0.12), (bx, 0.28, bz), C_IRON_EDGE)
+    ring_g(p, "mat", 0.20, 0.34, 0.10, segs=12, at=(0.0, 0.44, 0.0), color=C_IRON_EDGE, rot=(math.pi * 0.5, 0.0, 0.0))
+    gcyl(p, "mat", 0.18, 0.16, 0.34, segs=10, at=(0.0, 0.08, -0.18), color=C_TAR)
+    return p
 
 
 def main():
@@ -221,9 +219,15 @@ def main():
     _build_field_radio(p)
     _build_aerial_mast(p)
     _build_listening_props(p)
-    _build_rim_eyebolts(p)
     w3.finish_pivot(p, (0.0, 0.0, 0.0), parent=root)
     w3.export_w3(root, "secret_under_edge_ledge", max_tris=12000, max_draws=2)
+
+    w3.setup_w3_slots()
+    common.SLOTS["mat"] = {"vc": True, "rough": 0.78, "metal": 0.14}
+    eroot = common.empty("secret_under_edge_rim_eye")
+    ep = _build_rim_eyebolt()
+    w3.finish_pivot(ep, (0.0, 0.0, 0.0), parent=eroot)
+    w3.export_w3(eroot, "secret_under_edge_rim_eye", max_tris=1200, max_draws=1)
 
 
 if __name__ == "__main__":
