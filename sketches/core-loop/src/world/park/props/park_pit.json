@@ -2623,11 +2623,10 @@
  },
  "high_ground": {"above_y": -5, "kinds": ["bursage", "cholla", "prickly_pear", "saguaro_bones", "timber_lagging"]},
  "spots": [
-  {"id": "step_1_truck", "template": "parked_truck", "at": [40, -209], "yaw_deg": 112, "near": "fall_ore_1"},
-  {"id": "step_2_hut", "template": "bench_hut", "at": [30, -121], "yaw_deg": 188, "near": "fall_ore_2"},
-  {"id": "step_3_truck", "template": "parked_truck", "at": [-38, -38], "yaw_deg": 75, "near": "fall_ore_3"},
-  {"id": "step_4_hut", "template": "bench_hut", "at": [-44, 46], "yaw_deg": 171, "near": "fall_ore_4"},
-  {"id": "step_5_truck", "template": "parked_truck", "at": [-36, 118], "yaw_deg": 205, "near": "fall_ore_5"},
+  {"id": "step_1_truck", "template": "parked_truck", "at": [-80, -209], "yaw_deg": 112, "near": "fall_ore_1"},
+  {"id": "step_2_hut", "template": "bench_hut", "at": [-66, -129], "yaw_deg": 188, "near": "fall_ore_2"},
+  {"id": "step_3_truck", "template": "parked_truck", "at": [-82, -42], "yaw_deg": 75, "near": "fall_ore_3"},
+  {"id": "step_5_truck", "template": "parked_truck", "at": [64, 154], "yaw_deg": 205, "near": "fall_ore_5"},
   {
    "id": "pit_011",
    "template": "low_scrub",
@@ -2892,8 +2891,8 @@
    "id": "pit_534",
    "template": "low_marker",
    "at": [
-    -113,
-    77
+    -90,
+    86
    ],
    "yaw_deg": 104.4,
    "near": "bench4_ore_bin: Bench marker knocked flat, the old bell on its side, lagging"
