@@ -217,7 +217,7 @@ var part_name
 var danger_mark
 var hurt_mark
 var way_picture
-var _strike_ring := StrikeRing.new()
+var _strike_ring: StrikeRing
 var launch_card
 var _title_stage := 0
 var _cursed := false
@@ -636,6 +636,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	way_picture = WayPicture.new()
 	add_child(way_picture)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
+	_strike_ring = StrikeRing.new()
 	add_child(_strike_ring)
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
 
@@ -2250,6 +2251,8 @@ func _process(delta: float) -> void:
 		_hud_slow_accum = 0.0
 		_hud_last_state = ""
 		_hud_last_armor_share = -1.0
+		# The fight is over, whatever its last frame showed. A win can run in slow motion, the mark goes in real time.
+		boss_spot.step(delta / maxf(Engine.time_scale, 0.01), null, null, 0.0, 0.0)
 		pickup_lines.step(delta)
 		_step_lore(delta)
 		_step_ach(delta)
@@ -2479,8 +2482,12 @@ func _physics_process(delta: float) -> void:
 		_struggle.step(delta)
 	if game.flow != null:
 		var boss = game.ctx.boss
-		var lost: bool = is_instance_valid(boss) and boss.has_method("plate_reading") and boss.plate_reading().get("stuck", false)
-		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or lost), get_tree().get_node_count_in_group(Threat.GROUP) > 0)
+		var in_fight: bool = is_instance_valid(boss) and boss.has_method("plate_reading")
+		var read: Dictionary = boss.plate_reading() if in_fight else {}
+		var row: Dictionary = game.flow.boss_row(game.ctx.stages.world_of(game.run.stage)) if in_fight else {}
+		var marked: bool = Threat.warning_up(get_tree()) if row.get("help_beside_fire", false) else get_tree().get_node_count_in_group(Threat.GROUP) > 0
+		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or read.get("stuck", false)),
+			marked, str(read.get("phase", "")), row.get("help_lines", 1))
 	_hud_phys_tick += 1
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0

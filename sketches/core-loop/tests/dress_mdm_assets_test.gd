@@ -3,7 +3,7 @@ extends SceneTree
 const DIR := "res://assets/models/dig_mechanical/"
 const PROP := [270, 610, 1]
 const SCENERY := [120, 110, 2]
-const SCENERY_EXPORTS := ["timber_rock_strut.glb", "dig_lamp_stilt.glb"]
+const SCENERY_EXPORTS := ["dig_lamp_stilt.glb"]
 const REQUIRED := {
 	"impeller_rim_sector": ["RimSector", "socket_join_a", "socket_join_b"],
 	"impeller_hub": ["Hub", "socket_vane_0", "socket_vane_1", "socket_vane_2", "socket_vane_3", "socket_vane_4"],
