@@ -18,7 +18,7 @@ const RING_DIES := 0.8
 const SWAY_M := 9.0
 # A knock that does not part it runs up to the mountain in about a second. It is only drawn, and so small that the rope
 # is still where it looks.
-const SHIVER_M := 0.5
+const SHIVER_M := 1.5
 const SHIVER_MPS := 95.0
 const SHIVER_S := 1.1
 
