@@ -224,24 +224,25 @@ func _line_starts() -> void:
 	bolts.free()
 
 
-# Held fire: at most three lights a second at full strength, whichever gun and rate; the ones between are weaker.
+# Held fire: at most three lights a second at the mouth and three off the plates, whichever gun and rate.
 func _held_light() -> void:
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	for every in [0.1, 0.2, 0.3]:
 		var bolts := Bolts.new()
 		root.add_child(bolts)
 		bolts.setup()
-		var full := 0
+		var lit := 0
 		var all := 0
 		var wait := 0.0
 		for i in 2 * Engine.physics_ticks_per_second:
 			wait -= tick
 			if wait <= 0.0:
 				wait += every
+				var stood := bolts.lights().size()
 				bolts.fire({"weapon_id": "rapid_laser", "origin": Vector3.ZERO, "fired_from": Vector3.ZERO, "dir": Vector3.FORWARD, "speed": 190.0,
 					"max_dist": 60.0, "radius": 0.2, "damage": 1.0, "color": Color.WHITE, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0})
 				all += 1
-				full += 1 if bolts.lights()[-1]["strength"] == 1.0 else 0
+				lit += bolts.lights().size() - stood
 			bolts._process(tick)
-		_t.check("a shot every %.1f s flashes at full strength at most three times a second" % every, full <= 6 and full >= 3 and all > full, "%d of %d in 2 s" % [full, all])
+		_t.check("a shot every %.1f s lights up at most three times a second" % every, lit <= 6 and lit >= 3 and all > lit, "%d of %d in 2 s" % [lit, all])
 		bolts.free()

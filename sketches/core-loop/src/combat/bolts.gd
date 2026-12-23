@@ -66,9 +66,9 @@ const MOUTH_S := 0.034
 const HIT_LIGHT_S := 0.1
 const MOUTH_SIZE := Vector2(0.34, 0.034)
 const HIT_SIZE := Vector2(1.7, 0.1)
-# Lights after the first within this time are this much weaker, so held fire never flickers at full strength.
-const FULL_EVERY_S := 0.34
-const AGAIN := 0.55
+# A light that comes sooner than this after the last of its sort is left out, so held fire never flickers faster than
+# three times a second. The bits that fly off the plates still show every hit.
+const LIGHT_EVERY_S := 0.34
 const LIGHT_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
@@ -154,7 +154,7 @@ var _spent: Array = []
 var _lines: MultiMesh
 var _lights: Array = []
 var _light_view: MultiMesh
-var _full_in := {}
+var _dark_for := {}
 var _wall_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
 var _multimesh: MultiMesh
 var _rivet_muzzle_shot := 0
@@ -299,15 +299,13 @@ func lights() -> Array:
 
 
 func _light(bolt: Dictionary, hit: bool, at: Vector3, behind := 0.0) -> void:
-	if not _look(bolt).has("light"):
+	if not _look(bolt).has("light") or float(_dark_for.get(hit, 0.0)) > 0.0:
 		return
+	_dark_for[hit] = LIGHT_EVERY_S
 	if _lights.size() >= LIGHTS:
 		_lights.pop_front()
-	var full: bool = float(_full_in.get(hit, 0.0)) <= 0.0
-	if full:
-		_full_in[hit] = FULL_EVERY_S
 	_lights.append({"at": at, "hit": hit, "behind": behind, "tone": _light_tone(bolt), "life": HIT_LIGHT_S if hit else MOUTH_S,
-		"left": HIT_LIGHT_S if hit else MOUTH_S, "strength": 1.0 if full else AGAIN, "turn": 0.16 * sin(float(fired) * 2.4)})
+		"left": HIT_LIGHT_S if hit else MOUTH_S, "turn": 0.16 * sin(float(fired) * 2.4)})
 
 
 # What the bits in a bolt make of its colour wins; without any, the gun's own light.
@@ -330,7 +328,7 @@ func clear() -> void:
 	_bolts.clear()
 	_spent.clear()
 	_lights.clear()
-	_full_in.clear()
+	_dark_for.clear()
 	_rivet_muzzle_shot = 0
 	if _multimesh != null:
 		_multimesh.visible_instance_count = 0
@@ -806,8 +804,8 @@ func _process(delta: float) -> void:
 		_lights[i]["left"] -= delta
 		if _lights[i]["left"] <= 0.001:
 			_lights.remove_at(i)
-	for hit in _full_in:
-		_full_in[hit] -= delta
+	for hit in _dark_for:
+		_dark_for[hit] -= delta
 
 
 func _draw_lines() -> void:
@@ -827,7 +825,7 @@ func _draw_lights() -> void:
 		var light: Dictionary = _lights[i]
 		var size := HIT_SIZE if light["hit"] else MOUTH_SIZE
 		_light_view.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), light["at"]))
-		_light_view.set_instance_color(i, Color((light["tone"] as Color).srgb_to_linear(), float(light["strength"]) * (0.5 if reduce_flashes else 1.0)))
+		_light_view.set_instance_color(i, Color((light["tone"] as Color).srgb_to_linear(), 0.5 if reduce_flashes else 1.0))
 		_light_view.set_instance_custom_data(i, Color(float(light["left"]) / float(light["life"]), 1.0 if light["hit"] else 0.0, light["behind"], light["turn"]))
 
 
