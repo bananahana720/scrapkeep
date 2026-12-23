@@ -87,7 +87,7 @@ def build_mine_lift_dismantled():
         bx = c_x + bi * 0.34
         b.cyl("cast_iron", (bx, c_y0 + 0.08, c_z - cd * 0.46), (bx, c_y0 + 0.92, c_z - cd * 0.46), 0.018, 0.018, segs=6, caps=False)
     # 1. Cut mine cage frame — leaning crosshead bar resting solidly flat on front sleepers (y=0.14)
-    b.box("cast_iron", (2.15, 0.14, 0.12), (c_x + 0.15, c_y0 + 0.07, c_z + 1.25), rot_g=(0.0, 0.12, 0.0), ch=0.008)
+    b.box("cast_iron", (2.15, 0.14, 0.12), (c_x + 0.15, c_y0 + 0.07, c_z + 1.25), rot_g=(0.0, 0.12, 0.0))
     b.box("torch_cut", (0.025, 0.135, 0.115), (c_x + 1.23, c_y0 + 0.07, c_z + 1.12), rot_g=(0.0, 0.12, 0.0))
 
     # 2. Stacked guide rails (front center-left, 3 bottom + 2 top I-beams, bright torch-cut ends!)
@@ -110,14 +110,14 @@ def build_mine_lift_dismantled():
         cx_w, cy_w, cz_w = wx + ox, 0.225, wz + oz
         segs = 12
         rim_pts = []
-        for s in range(segs + 1):
-            a = a_start + (s / segs) * math.pi
+        # A short piece at each end shows the bright cut.
+        for t in (0.0, 0.008, *(s / segs for s in range(1, segs)), 0.992, 1.0):
+            a = a_start + t * math.pi
             px = cx_w + math.cos(a) * wr
             pz = cz_w + math.sin(a) * wr * 0.96
             rim_pts.append((px, cy_w, pz))
         rim = b.swept_tube("cast_iron", rim_pts, radius=0.085, segs=6)
-        # Bright torch-cut rim ends
-        b._paint(rim[-2:], "torch_cut")
+        b._paint(rim[:6] + rim[-8:], "torch_cut")
         # Spokes radiating from cut half-hub
         for si in range(4):
             a = a_start + (si + 0.5) * (math.pi / 4.0)
@@ -129,8 +129,8 @@ def build_mine_lift_dismantled():
 
     # 4. Coiled hoist rope seated FLUSH on timber sleepers (y = 0.14 + 0.048 = 0.188!)
     ropx, ropz = 2.55, 1.35
-    for turn, (rr, ry) in enumerate(((0.46, 0.188), (0.58, 0.188), (0.70, 0.188), (0.52, 0.276), (0.64, 0.276))):
-        pts = [(ropx + math.cos(k * math.tau / 16.0) * rr, ry, ropz + math.sin(k * math.tau / 16.0) * rr) for k in range(16)]
+    for turn, (rr, ry, n) in enumerate(((0.46, 0.188, 12), (0.58, 0.188, 14), (0.70, 0.188, 20), (0.52, 0.276, 14), (0.64, 0.276, 18))):
+        pts = [(ropx + math.cos(k * math.tau / n) * rr, ry, ropz + math.sin(k * math.tau / n) * rr) for k in range(n)]
         b.swept_tube("tin_bare" if turn % 2 == 0 else "cast_iron", pts, radius=0.048, segs=5, closed=True)
     # Clean torch-cut rope end resting solidly on sleeper
     end = b.swept_tube("tin_bare", [(ropx - 0.62, 0.22, ropz + 0.18), (ropx - 0.90, 0.188, ropz + 0.44)], radius=0.048, segs=6)

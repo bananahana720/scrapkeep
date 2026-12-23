@@ -201,7 +201,7 @@ def build_card_wall(out_dir=None):
     hy = -1.13 + (5 + 0.5) * rh
     hr = 0.175  # EXACT 0.35 m wide round through-hole visible from a rolling ball!
     b.plate_with_round_hole("oak_dark", W, H, 0.06, hole_r=hr, hole_xy=(hx, hy),
-                            segs=36, rim_slot="brass_aged", uv_scale=0.55)
+                            segs=36, rim_slot="brass_aged", flat_wave_normals=True, uv_scale=0.55)
     # Heavy outer timber frame (non-overlapping corners — zero Z-fighting!)
     for sy in (-H * 0.5, H * 0.5):
         b.box("oak_wood", (W + 0.14, 0.10, 0.16), (0.0, sy, 0.03), ch=0.01)

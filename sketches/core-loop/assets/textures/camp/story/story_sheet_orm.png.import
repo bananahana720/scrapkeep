@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bh7eanke1725s"
+path.bptc="res://.godot/imported/story_sheet_orm.png-33c0cdd8dbfc5f50f7a39256c08152ac.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/camp/story/story_sheet_orm.png"
+dest_files=["res://.godot/imported/story_sheet_orm.png-33c0cdd8dbfc5f50f7a39256c08152ac.bptc.ctex"]
 
 [params]
 
