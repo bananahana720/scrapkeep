@@ -1,6 +1,6 @@
 extends Node
 
-# Shots do not count on this Warden, and neither does the hook. Where a shot meets the drawn drum it glances off:
+# Shots do not count on this Warden, and neither does the hook. Where one meets the drawn drum it glances off:
 # a grey spark and a dull tick. The drum hangs still, because it only swings from a blow.
 
 signal ticked(at: Vector3)
@@ -41,6 +41,15 @@ func pose(dt: float) -> void:
 	for shot in _coming.filter(func(shot): return shot.left <= 0.0):
 		_tick(_drum.global_position + shot.at)
 	_coming.assign(_coming.filter(func(shot): return shot.left > 0.0))
+
+
+# The rope flies to `at` and drops. On the drum's shell it finds nothing to hold and glances off as well.
+func hook(at: Vector3, seconds: float) -> void:
+	var ctx = _w.fleet.ctx
+	var ball: Vector3 = ctx.player.shown_position()
+	if ctx.root.get("presentation") != null:
+		ctx.root.presentation.line_view.throw_to(at, seconds)
+	_meets(ball, at + ball.direction_to(at) * 0.2, ball.distance_to(at) / seconds)
 
 
 func _meets(from: Vector3, to: Vector3, speed: float) -> void:

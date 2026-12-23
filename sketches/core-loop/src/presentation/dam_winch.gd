@@ -2,6 +2,7 @@ extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Count := preload("res://src/combat/dam_count.gd")
+const Dam := preload("res://src/combat/warden_dam.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Water := preload("res://src/world/park/dam_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
@@ -31,6 +32,10 @@ const EYE_WIDE := 1.75
 const SHRUG := 1.5
 const SWING := Vector3(0.0, 2.6, 8.0)
 const NOSE_UP := 0.9
+# Against a gate it flies in this time, and is home again before the lamps are out.
+const TO_GATE := 0.38
+const FROM_GATE := 1.4
+const GATE_SHAKES := 1.2
 const GREY := Color("9a9d9e")
 # Two headlamps on its shoulders, dark until the fight begins.
 const SHOULDER := Vector3(3.9, 4.6, 0.0)
@@ -73,6 +78,11 @@ var _cables: Array[MeshInstance3D] = []
 var _slats: Array[Node3D] = []
 var _split := 0.0
 var _shrugged := SHRUG
+# The gate the drum flies against and the one that shook last, by lane.
+var _aim := Dam.NO_GATE
+var _shaken := Dam.NO_GATE
+var _shaking := GATE_SHAKES
+var _trickle := 0.0
 var _split_angle := 0.0
 var _runaway := false
 var _ratchet := 0.0
@@ -283,7 +293,12 @@ func pose(w, driver) -> void:
 	_shrugged = minf(SHRUG, _shrugged + get_physics_process_delta_time())
 	# A rider meets the drum where it really is.
 	var sway := 0.0 if driver.riding else _swing(_shrugged / SHRUG)
-	_core.position += SWING * sway
+	if _aim == Dam.NO_GATE:
+		_core.position += SWING * sway
+	elif not driver.riding:
+		sway = _flight(_shrugged)
+		_core.position = _core.position.lerp(Vector3(_aim * Count.PITCH, 9.0, 15.5), sway)
+	_shake(c, get_physics_process_delta_time())
 	_look_for(w, get_physics_process_delta_time())
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
@@ -415,14 +430,56 @@ static func _swing(u: float) -> float:
 	return exp(-2.4 * u) * sin(TAU * u) * 1.7 if u < 1.0 else 0.0
 
 
-# A blow that does not count: dull iron and dust, no light and no sparks.
-func shrug(ball: Vector3) -> void:
+# How far it is on its way to the gate and back.
+static func _flight(seconds: float) -> float:
+	return pow(seconds / TO_GATE, 2.0) if seconds < TO_GATE else 1.0 - smoothstep(TO_GATE + 0.06, FROM_GATE, seconds)
+
+
+# It bumps the gate, the gate shakes, and water trickles out below until it opens.
+func _shake(c: Count, dt: float) -> void:
+	if _aim != Dam.NO_GATE and _shrugged >= TO_GATE and _shaken == Dam.NO_GATE:
+		_shaken = _aim
+		_shaking = 0.0
+		var at := _gates[_aim + 1].global_position + Vector3(0.0, 9.0, -2.0)
+		_play("clank", at, 0.45)
+		Fx.burst(self, "slam_dust", at, 24, GREY, Vector3.FORWARD, true)
+	if _shaken == Dam.NO_GATE:
+		return
+	_shaking += dt
+	var gate := _gates[_shaken + 1]
+	var rattle := 0.0 if MotionPrefs.reduced_motion else exp(-3.0 * _shaking) * sin(TAU * 9.0 * _shaking)
+	gate.position.x = _shaken * Count.PITCH + 0.5 * rattle
+	gate.rotation.z = 0.03 * rattle
+	_trickle -= dt
+	if not c.live() and _trickle <= 0.0:
+		_trickle = 0.12
+		_splash(gate.global_position + Vector3(6.0 * sin(_shaking * 31.0), 0.6, -1.5), int(signf(sin(_shaking * 31.0))))
+	if c.live() or _shaking > 3.0:
+		gate.position.x = _shaken * Count.PITCH
+		gate.rotation.z = 0.0
+		_shaken = Dam.NO_GATE
+		_aim = Dam.NO_GATE
+
+
+# What does not count: dull iron and dust from a blow, a jerk away from a miss, no light and no sparks.
+# With a gate it flies back against that one.
+func recoil(ball: Vector3, struck: bool, gate: int) -> void:
 	_shrugged = 0.0
+	_aim = gate
+	_shaken = Dam.NO_GATE
 	var at := _core.global_position
+	if not struck:
+		_play("ride_cable_clink", at, 0.6)
+		return
 	_play("clank", at, 0.42)
 	_play("land_thud", at, 0.7)
 	var out := at.direction_to(ball)
 	Fx.burst(self, "slam_dust", at + out * 4.6, 24, GREY, out, true)
+
+
+# A hook on its way to the drum: the rope shows how far it gets.
+func throw_hook(at: Vector3, seconds: float) -> void:
+	_glance.hook(at, seconds)
 
 
 func whistle(at: Vector3) -> void:

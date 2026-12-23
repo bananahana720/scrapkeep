@@ -294,7 +294,7 @@ func _dial(w) -> void:
 	t.eq("the dial is shut without water and free with it", [seen.size(), wrong], [2, 0])
 
 
-# Shots glance off the drum where it is drawn.
+# Shots and the hook glance off the drum where it is drawn.
 func _glances(w) -> void:
 	var view = _winch(w)
 	var glance = view.find_children("*", "Node", false, false).filter(func(node): return node.has_signal("ticked"))[0]
@@ -341,6 +341,27 @@ func _glances(w) -> void:
 		await physics_frame
 	p.source.hold = {}
 	t.check("the pilot's own gun is answered too", ticks.size() > 1 and w.hp == health and w.chunks_left() == 3, str(ticks.size()))
+	p.reset_to(game.ctx.terrain.drop_point(w.home.x, w.home.z - 44.0, 1.05))
+	for i in hz:
+		w.mount_driver.count.time = -2.0
+		_look_at_drum(view)
+		await physics_frame
+	ticks.clear()
+	p.source.press = {"harpoon_pressed": true}
+	var arrives := 0
+	for i in hz:
+		_look_at_drum(view)
+		await physics_frame
+		arrives += int(ticks.is_empty())
+	t.check("the rope is seen on its way before that", arrives > 0.2 * hz and arrives < 0.6 * hz, "%d ticks" % arrives)
+	t.eq("the hook slides off with the same tick", ticks.size(), 1)
+	game.camera.snap(Vector3.LEFT)
+	for i in 2 * hz:
+		await physics_frame
+	p.source.press = {"harpoon_pressed": true}
+	for i in hz:
+		await physics_frame
+	t.eq("and not when it was thrown elsewhere", ticks.size(), 1)
 
 
 # The drum rises with a camera that looks up, so the look closes in on it.

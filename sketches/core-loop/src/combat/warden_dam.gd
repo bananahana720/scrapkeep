@@ -8,6 +8,7 @@ const CORE_RADIUS := 4.6
 const TIMBER_TIME := 1.2
 # Blows in quick succession get one answer.
 const SHRUG := 0.9
+const NO_GATE := 9
 # The yard before the gates, and how low a ball has to be to have rolled into it.
 const YARD_WIDE := 48.0
 const YARD_LOW := 4.0
@@ -15,6 +16,17 @@ const YARD_LOW := 4.0
 const CLEARS := 70.0
 const CLEAR_FORCE := 46.0
 const CLEAR_SECONDS := 4.0
+# A ball in the air or a hook that misses the drum by no more than this was meant for it.
+const NEAR_MISS := 4.0
+const HOOK_MISS := 2.0
+# From farther away nobody throws a hook at it in earnest. The rope is shorter: such a throw falls short and still counts.
+const HOOK_FAR := 60.0
+const HOOK_SPEED := 112.0
+# Lower than this over the ground the ball rolls or lands past the drum.
+const LEAP := 3.0
+# So fast and so straight a leap heads for the drum.
+const LEAP_SPEED := 6.0
+const LEAP_AIM := 0.5
 
 # The winch yields to the rider. Use the combat door for the hit, but
 # don't leave a solid kinematic body across the takeoff or the runout.
@@ -59,6 +71,9 @@ var _recoil := 0.0
 var _reach := 0.0
 var _shrugged := SHRUG
 var _touching := false
+var _leaping := false
+# Seconds until a hook on its way to the drum is there or at the end of its rope.
+var _hook_flies := INF
 var _returning := false
 var _clock := 0.0
 var _view
@@ -162,13 +177,19 @@ func step(w, delta: float) -> void:
 	var pouring := sheet_live()
 	var before := count.lamps()
 	var asleep: bool = not ctx.flow.engaged()
-	if not asleep or _in_picture(w):
-		count.approach(crest(w).z - Count.RUN - ball.z, ball.x - w.home.x, v)
-	else:
+	if asleep and not _in_picture(w):
 		count.rest()
+	elif ball.y - w.terrain.height(ball.x, ball.z) <= YARD_LOW:
+		# A ball in the air goes for the drum, not for the ramp.
+		count.approach(crest(w).z - Count.RUN - ball.z, ball.x - w.home.x, v)
 	if asleep and w.hp > 0.0 and ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS:
 		w.fleet.combat.strike(w, "ram", v.length() * player.heft(), w.family_point())
 	_answer(w, delta, ball)
+	_leap(w, ball, v)
+	_hook_flies -= delta
+	if _hook_flies <= 0.0:
+		_hook_flies = INF
+		_just_missed(w)
 	if asleep or w.hp <= 0.0:
 		if _view != null:
 			_view.pose(w, self)
@@ -177,6 +198,8 @@ func step(w, delta: float) -> void:
 		return
 	if not _running:
 		_running = true
+		w.fleet.events().grapple_fired.connect(_on_hook.bind(w))
+		w.fleet.events().verb_failed.connect(_on_refused.bind(w))
 		_log(w, "start")
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
@@ -269,10 +292,75 @@ func _answer(w, delta: float, ball: Vector3) -> void:
 	# While it still swings from a blow that did count, nothing else is answered.
 	if not asked or w.hp <= 0.0 or _recoil > 0.0 or _shrugged < SHRUG:
 		return
+	_leaping = false
+	_ask(w, true)
+
+
+# Whoever goes for the drum where no water stands is shown the way: it flies back against the gate nearest to them,
+# and that gate opens next. A blow knocks it there. What only just misses it makes it flinch, with the same end.
+func _ask(w, struck: bool) -> void:
 	_shrugged = 0.0
+	var ctx = w.fleet.ctx
+	var ball: Vector3 = ctx.player.shown_position()
+	var across: float = ball.x - w.home.x
+	var cycle := count.turns
+	var opens: bool = ctx.flow.engaged() and count.ask(across)
+	if cycle != count.turns:
+		_reset_sheet(w)
+	if _view != null and (struck or opens):
+		_view.recoil(ball, struck, Count.nearest(across) if opens else NO_GATE)
+	_log(w, ("shrug" if struck else "flinch") + (" opens" if opens else ""))
+
+
+func _just_missed(w) -> void:
+	if w.hp > 0.0 and w.fleet.ctx.flow.engaged() and not riding and not sheet_live() and _recoil <= 0.0 and _shrugged >= SHRUG:
+		_ask(w, false)
+
+
+# A leap counts at its nearest point, once it can no longer become a touch.
+func _leap(w, ball: Vector3, v: Vector3) -> void:
+	if w.fleet.ctx.player.state.grounded or riding:
+		_leaping = false
+		return
+	var to: Vector3 = w.family_point_at() - ball
+	var closing := v.dot(to.normalized())
+	if closing >= LEAP_SPEED and closing >= LEAP_AIM * v.length():
+		_leaping = true
+	elif _leaping and closing <= 0.0:
+		_leaping = false
+		if to.length() <= CORE_RADIUS + Tuning.RADIUS + NEAR_MISS and ball.y - w.terrain.height(ball.x, ball.z) >= LEAP:
+			_just_missed(w)
+
+
+func _drum(w) -> Vector3:
+	return _view.wreck_at() if _view != null else w.family_point_at()
+
+
+func _on_hook(at: Vector3, w) -> void:
+	if not is_instance_valid(w) or w.hp <= 0.0:
+		return
+	var drum := _drum(w)
+	if Geometry3D.get_closest_point_to_segment(drum, w.fleet.ctx.player.shown_position(), at).distance_to(drum) <= CORE_RADIUS + HOOK_MISS:
+		_just_missed(w)
+
+
+# A hook that finds nothing to hold. With the crosshair on the drum it was meant for the drum: it flies there, or as
+# far as the rope goes, and the drum answers when it arrives.
+func _on_refused(verb: String, reason: String, _at: Vector3, w) -> void:
+	if not is_instance_valid(w) or w.hp <= 0.0 or verb != "harpoon" or reason != "no_aim":
+		return
+	var ctx = w.fleet.ctx
+	var ball: Vector3 = ctx.player.shown_position()
+	var from: Vector3 = ctx.aim_origin()
+	var drum := _drum(w)
+	var near := Geometry3D.get_closest_point_to_segment(drum, from, from + ctx.aim_forward() * from.distance_to(drum) * 2.0)
+	if near.distance_to(drum) > CORE_RADIUS + HOOK_MISS or ball.distance_to(drum) > HOOK_FAR:
+		return
+	var on_shell := sqrt(maxf(0.0, CORE_RADIUS * CORE_RADIUS - near.distance_squared_to(drum)))
+	var flight := minf(ball.distance_to(near) - on_shell, ctx.player.tuning.f("rope_range"))
+	_hook_flies = flight / HOOK_SPEED
 	if _view != null:
-		_view.shrug(ball)
-	_log(w, "shrug")
+		_view.throw_hook(ball + ball.direction_to(near) * flight, _hook_flies)
 
 
 func in_backwash() -> bool:

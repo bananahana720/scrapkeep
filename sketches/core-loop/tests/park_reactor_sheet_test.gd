@@ -18,6 +18,8 @@ class Yard extends Node:
 	var shoves: Array[Vector3] = []
 	var lift := 0.0
 	var facts := Events.new()
+	var state := {"grounded": true}
+	var posture := Dam.GatePosture.new()
 	var fleet: Yard:
 		get: return self
 	var ctx: Yard:
@@ -39,6 +41,7 @@ class Yard extends Node:
 	func f(_key: String) -> float: return 26.0
 	func events(): return facts
 	func family_point_at() -> Vector3: return home
+	func posture_model(): return posture
 	func add_external_accel(a: Vector3) -> void: lift += a.y
 	# The game turns every marked blow's push by the ball's own roll before it lands.
 	func deal_big_hit(push: Vector3) -> bool:
