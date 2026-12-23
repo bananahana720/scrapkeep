@@ -1165,18 +1165,16 @@ func job() -> String:
 
 
 func weight_ready():
-	var best = null
-	for weight in room.weights:
-		if weight.hookable() and (best == null or weight.global_position.distance_squared_to(ctx.player.ball_position()) < best.global_position.distance_squared_to(ctx.player.ball_position())):
-			best = weight
-	return best
+	var ball: Vector3 = ctx.player.ball_position()
+	var lens := get_viewport().get_camera_3d()
+	return room.weight_to_hook(ball, lens.global_position if lens != null else ball, warden.global_position)
 
 
 func plate_targets(_warden = null) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	match job():
 		"mind_weight":
-			out.append({"at": weight_ready().global_position, "what": "latch"})
+			out.append({"at": weight_ready().global_position, "what": "latch", "show_tag": false})
 		"mind_strike", "mind_side":
 			out.append({"at": warden.global_position + Vector3.UP * 1.6, "what": "", "show_tag": false})
 		"mind_over":

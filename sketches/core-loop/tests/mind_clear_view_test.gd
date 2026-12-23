@@ -6,7 +6,8 @@ const T := preload("res://tests/support/t.gd")
 
 # The Mind's room never covers the ball. A cabinet's cards, burst by a ball at three speeds from eight sides, stay out of
 # the line from the camera to the ball for as long as they live, and end by themselves. The cards, the arrows on the
-# kick ramps and the whole of the clock's hand thin out before they reach the lens.
+# kick ramps and the whole of the clock's hand thin out before they reach the lens. The weight the player is sent to is
+# never the one behind the machine, from anywhere on the floor, and the mark on it does not flicker.
 #
 # Evidence limit: the camera is a point behind and above the ball, which rolls straight on. Nothing is drawn.
 
@@ -14,6 +15,9 @@ const TICK := 1.0 / 90.0
 const EYE_BACK := 9.0
 const EYE_UP := 3.5
 const COVER := 0.8
+# The machine's body, seen from above.
+const MACHINE_R := 2.6
+const LAP := 360
 
 var _t := T.new("mind_clear_view_test")
 
@@ -64,7 +68,50 @@ func _run() -> void:
 	var views := hand.find_children("*", "MeshInstance3D", true, false)
 	_t.check("the clock's hand and its arrows thin out near the lens", views.size() >= 2 and views.all(_thins_out), "%d parts" % views.size())
 	hand.free()
+	_weights()
 	quit(_t.verdict())
+
+
+func _weights() -> void:
+	var room := MindRoom.new()
+	root.add_child(room)
+	room.build()
+	_t.check("no weight to hook before they hang", room.weight_to_hook(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO) == null)
+	room.hang_weights(true)
+	for i in 180:
+		room.step(TICK, Vector3.RIGHT * 30.0, null)
+	for r: float in [12.0, 20.0, 30.0]:
+		var behind := 0
+		var alone := 0
+		var turns := 0
+		var last = null
+		for k in LAP:
+			var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / LAP)
+			# The ball weaves a little on its way round, so a mark without hold would jump to and fro.
+			out = out.rotated(Vector3.UP, deg_to_rad(2.0) * sin(k * 1.7))
+			var ball := out * r + Vector3.UP
+			var eye := out * (r + EYE_BACK) + Vector3.UP * (EYE_UP + 1.0)
+			var at = room.weight_to_hook(ball, eye, Vector3.ZERO)
+			behind += int(_behind_machine(eye, at.global_position))
+			alone += int(_behind_machine(eye, room.weights[0].global_position))
+			turns += int(last != null and at != last)
+			last = at
+		_t.eq("the weight to hook is never behind the machine, %d m out" % r, behind, 0)
+		_t.check("planted: a single weight would be", alone > 0, "%d of %d places" % [alone, LAP])
+		_t.check("and changes once on each side of a lap, %d m out" % r, turns <= 2, "%d changes" % turns)
+	var held: Node3D = room.weights[0]
+	for i in 90:
+		room.step(TICK, Vector3.RIGHT * 30.0, held)
+	_t.check("one weight pulled down draws the other up", held.down() and room.weight_to_hook(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO) == null)
+	for i in int((MindRoom.WEIGHT_REST + 1.0) / TICK):
+		room.step(TICK, Vector3.RIGHT * 30.0, null)
+	_t.check("after a rest both hang again", room.weights.all(func(weight): return weight.hookable()))
+	room.free()
+
+
+static func _behind_machine(eye: Vector3, at: Vector3) -> bool:
+	var near := Geometry3D.get_closest_points_between_segments(eye, at, Vector3.DOWN * 20.0, Vector3.UP * 20.0)
+	return near[0].distance_to(near[1]) < MACHINE_R
 
 
 static func _thins_out(view) -> bool:

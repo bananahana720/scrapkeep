@@ -38,6 +38,12 @@ const KICK_HALF := 3.2
 const KICK_SECONDS := 1.6
 const WEIGHT_R := 17.0
 const WEIGHT_REST := 9.0
+# Within this much of the machine's middle the line of sight to a weight is blocked.
+const HIDES_R := 4.0
+const HIDDEN_COST := 200.0
+# The weight already pointed at keeps the mark until another is this much nearer or clearer, so the mark does not jump.
+const KEEPS_NEAR := 5.0
+const KEEPS_CLEAR := 1.0
 
 const AXLE_R := 2.5
 const AXLE_UP := 9.0
@@ -47,7 +53,8 @@ signal weight_fell(at)
 
 var weights: Array[Weight] = []
 
-var _next_weight := -1
+var _fallen: Weight
+var _pointed: Weight
 var _weight_rest := 0.0
 var _rings: Array[MeshInstance3D] = []
 var _ring_mats: Array[StandardMaterial3D] = []
@@ -426,18 +433,45 @@ func hang_weights(up: bool) -> void:
 			weight.hang(global_position + Vector3.RIGHT.rotated(Vector3.UP, PI * k + PI * 0.25) * WEIGHT_R + Vector3.UP * Weight.HANG_UP)
 			weight.fell.connect(_on_weight_fell)
 			weights.append(weight)
-		weights[0].come_down()
+			weight.come_down()
 	elif not up:
-		_next_weight = -1
+		_fallen = null
 		for weight in weights:
 			weight.let_go()
 
 
-# The two hang on one chain: when one is down, the other is let out after a rest.
+# The two hang on one chain: when one falls it draws the other up, and after a rest both hang again.
 func _on_weight_fell(which) -> void:
-	_next_weight = 1 - weights.find(which)
+	for weight in weights:
+		if weight != which:
+			weight.wind_up()
+	_fallen = which
 	_weight_rest = WEIGHT_REST
 	weight_fell.emit(which.global_position)
+
+
+# The weight to hook: the nearest one that a player at `eye` sees past the machine at `hub`. Null while none hangs.
+func weight_to_hook(ball: Vector3, eye: Vector3, hub: Vector3) -> Weight:
+	var best: Weight = null
+	var best_far := INF
+	for weight in weights:
+		if not weight.hookable():
+			continue
+		var kept := weight == _pointed
+		var far := weight.global_position.distance_to(ball) - (KEEPS_NEAR if kept else 0.0)
+		if _sight_gap(eye, weight.global_position, hub) < HIDES_R - (KEEPS_CLEAR if kept else 0.0):
+			far += HIDDEN_COST
+		if far < best_far:
+			best = weight
+			best_far = far
+	_pointed = best
+	return best
+
+
+# How far the line from `eye` to `at` passes from the upright at `hub`, seen from above.
+static func _sight_gap(eye: Vector3, at: Vector3, hub: Vector3) -> float:
+	var post := Vector2(hub.x, hub.z)
+	return Geometry2D.get_closest_point_to_segment(post, Vector2(eye.x, eye.z), Vector2(at.x, at.z)).distance_to(post)
 
 
 # Height of the ground above the floor, with whatever is standing on it.
@@ -466,10 +500,10 @@ func step(delta: float, ball: Vector3, held_body) -> void:
 		elif clear:
 			body.collision_layer = 1
 	_weight_rest -= delta
-	if _next_weight >= 0 and _weight_rest <= 0.0:
-		weights[1 - _next_weight].wind_up()
-		weights[_next_weight].come_down()
-		_next_weight = -1
+	if _fallen != null and _weight_rest <= 0.0:
+		_fallen = null
+		for weight in weights:
+			weight.come_down()
 	for weight in weights:
 		weight.step(delta, held_body == weight, global_position.y)
 	for card in _cards.duplicate():
