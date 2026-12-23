@@ -150,8 +150,9 @@ var _crush_left := {}
 # Bodies a solid contact has just rammed. The bow, which looks again a moment later, leaves each
 # be for the seconds left and for as long as it is still in the bow: one contact is one ram.
 var _rammed := {}
-# The velocity the ball brought to the contact being worked out, where one is.
-var _meeting := Vector3.INF
+# The body the ball's own ram is being worked out on, where one is, and the velocity it came with.
+var _meeting_body: Node3D = null
+var _meeting := Vector3.ZERO
 var exceptions
 var _destructibles: Node = null
 var _destructibles_class := Callable()
@@ -1525,7 +1526,9 @@ func _try_crush(body: Node3D) -> void:
 		return
 	var speed := planar_velocity().length()
 	var bowl := should_bowl_swarm(body, speed)
+	_meet(body, state.velocity)
 	if not bowl and (state.tier < SpeedTier.CRUISE or not crush_check.is_valid() or not crush_check.call(body, RAM, speed)):
+		_meet(null)
 		return
 	_crushing[id] = true
 	_crush_left[id] = CRUSH_PASS
@@ -1546,6 +1549,7 @@ func _try_crush(body: Node3D) -> void:
 		if body.has_method("flash"):
 			body.flash()
 	struck.emit(body, RAM, _landing_force(RAM, speed))
+	_meet(null)
 	_bowl_if_killed(body, planar_velocity(), Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), _landing_mult))
 	if landing:
 		_finish_landing(body, closing)
@@ -2177,7 +2181,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		smash_landing = enemy
 	var to_enemy := enemy.global_position - ball_position()
 	var before := pre_contact_velocity()
-	_meeting = before
+	_meet(enemy, before)
 	var planar := Vector2(before.x, before.z).length()
 	var away := Vector3(to_enemy.x, 0.0, to_enemy.z)
 	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
@@ -2221,7 +2225,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if landing:
 		_finish_landing(enemy, closing)
 	smash_landing = null
-	_meeting = Vector3.INF
+	_meet(null)
 
 
 # A rolling ball is never stopped by a light machine, one that survives included.
@@ -2229,12 +2233,17 @@ func _gives_way(enemy: Node3D, speed: float) -> bool:
 	return _at_ram_speed(speed) and enemy.has_method("give_way") and Grip.light(enemy)
 
 
-# True where the ball meets `enemy` fast and straight, by the velocity it came to the meeting with.
+func _meet(body: Node3D, velocity := Vector3.ZERO) -> void:
+	_meeting_body = body
+	_meeting = velocity
+
+
+# True while the ball's own ram on `enemy` is worked out, where it meets it fast and straight. A
+# special that hits as a ram from elsewhere is not one.
 func fast_straight_ram(enemy: Node3D) -> bool:
-	var velocity := _meeting if _meeting.is_finite() else state.velocity
-	var way := Vector3(velocity.x, 0.0, velocity.z)
+	var way := Vector3(_meeting.x, 0.0, _meeting.z)
 	# A ball on the ground keeps the speed a slope gives it; in the air only its way across counts.
-	if (velocity.length() if state.grounded else way.length()) < BREAK_SPEED or way.is_zero_approx():
+	if enemy != _meeting_body or (_meeting.length() if state.grounded else way.length()) < BREAK_SPEED or way.is_zero_approx():
 		return false
 	var to := enemy.global_position - ball_position()
 	to.y = 0.0

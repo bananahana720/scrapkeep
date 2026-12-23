@@ -36,6 +36,7 @@ func _run() -> void:
 	await _breaking("deflector", 23.0, 0.0, false)
 	await _breaking("splitter", 23.0, 0.0, true)
 	await _breaking("plated_brute", 30.0, 0.0, false)
+	await _from_afar()
 	quit(_t.verdict())
 
 
@@ -148,3 +149,27 @@ func _breaking(kind: String, speed: float, aside: float, breaks: bool) -> void:
 		dead == breaks, "dead %s, health %s of %.0f" % [dead, "0" if dead else "%.0f" % enemy.hp, full])
 	if is_instance_valid(enemy):
 		enemy.free()
+
+
+# A hit counted as a ram that the ball's own body does not deal takes only its own damage.
+func _from_afar() -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	var player = _game.player
+	player.reset_to(_spot)
+	for i in 90:
+		await physics_frame
+	var at: Vector3 = player.shown_position()
+	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 14.0, 3.5))
+	enemy.live = func(): return false
+	for i in 90:
+		player.reset_to(at)
+		await physics_frame
+	var toward: Vector3 = enemy.global_position - at
+	player.reset_to(at, Vector3(toward.x, 0.0, toward.z).normalized() * 30.0)
+	var full: float = enemy.hp
+	_game.combat.strike(enemy, "ram", 10.0, "", "special")
+	_t.check("a special ram on a machine the ball has not reached takes its own damage only",
+		is_instance_valid(enemy) and not enemy.is_dead() and enemy.hp < full and enemy.hp > full * 0.5,
+		"health %.0f of %.0f" % [enemy.hp, full])
+	enemy.free()
