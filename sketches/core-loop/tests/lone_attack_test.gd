@@ -1,0 +1,111 @@
+# smoke: solo timeout=400s fixed-fps=360
+extends SceneTree
+
+# Whoever meets a single enemy is attacked by it within a few seconds, from whichever side it comes and whether
+# the ball lies still, creeps or rolls its rounds. The first warning counts, not the blow.
+# --only=chaser or --only=splitter_pod runs one kind.
+# PLANT --plant-stands-about -> [chaser, ball still: every one of them attacks soon]
+
+const Game := preload("res://src/game.gd")
+const Yard := preload("res://src/dev/yard.gd")
+const YardMap := preload("res://src/dev/yard_map.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const T := preload("res://tests/support/t.gd")
+
+const KINDS := ["chaser", "splitter_pod"]
+const SIDES := 8
+const FROM_M := 14.0
+const SOON_S := 5.0
+const WATCH_S := 10.0
+const STARTS := ["gather", "windup", "warn"]
+# How the ball moves: its pace and the round it rolls.
+const WAYS := {"still": [0.0, 1.0], "creeps": [3.0, 6.0], "rolls": [14.0, 16.0]}
+
+var _t := T.new("lone_attack_test")
+var _game
+var _yard
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	while _game.flow == null or _game.camera == null or _game.presentation == null:
+		await physics_frame
+	_yard = Yard.hook(_game, "one_chaser")
+	_game.player.source = Intent.Scripted.new()
+	while _yard.pack.is_empty():
+		await physics_frame
+	_game.run.set_max_hp(99999.0)
+	for kind in KINDS:
+		if not _asked(kind):
+			continue
+		for way in WAYS:
+			var waits: Array[float] = []
+			for side in SIDES:
+				waits.append(await _meet(kind, way, TAU * side / SIDES))
+			print("lone_attack %s, ball %s: seconds to the first warning %s" % [kind, way, waits.map(func(s): return "%.1f" % s)])
+			_t.check("%s, ball %s: every one of them attacks soon" % [kind, way], waits.max() <= SOON_S,
+				"longest %.1f s" % waits.max())
+	quit(_t.verdict())
+
+
+func _asked(kind: String) -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			return arg.trim_prefix("--only=") == kind
+	return true
+
+
+func _meet(kind: String, way: String, bearing: float) -> float:
+	for group in ["enemy", "enemy_shot", "telegraph"]:
+		for node in get_nodes_in_group(group):
+			node.free()
+	var hz := float(Engine.physics_ticks_per_second)
+	var pace: float = WAYS[way][0]
+	var rounds: float = WAYS[way][1]
+	var player = _game.player
+	var mid := Vector3(YardMap.MIDDLE.x, 0.0, YardMap.MIDDLE.y)
+	player.reset_to(_game.ctx.terrain.drop_point(mid.x, mid.z, 1.0))
+	var heading := Vector3.BACK
+	# The ball does what it does for a while before anybody comes.
+	for i in roundi(1.5 * hz):
+		heading = _drive(player, heading, pace, rounds, hz)
+		await physics_frame
+	var ball: Vector3 = player.ball_position()
+	var at := ball + Vector3(sin(bearing), 0.0, cos(bearing)) * FROM_M
+	var enemy: Node3D = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
+	enemy.hp = 1.0e6
+	for i in roundi(WATCH_S * hz):
+		heading = _drive(player, heading, pace, rounds, hz)
+		if T.plant_active("--plant-stands-about"):
+			enemy.set_meta(AttackBudget.CLOCKED_OUT_META, Engine.get_physics_frames() + 10)
+		await physics_frame
+		if not is_instance_valid(enemy) or enemy.is_dead():
+			print("  %s from %.0f deg, ball %s: gone after %.1f s" % [kind, rad_to_deg(bearing), way, i / hz])
+			return WATCH_S
+		if enemy.state_name() in STARTS:
+			return i / hz
+		if i % roundi(2.0 * hz) == roundi(2.0 * hz) - 1:
+			var here := enemy.global_position
+			ball = player.ball_position()
+			print("  %s from %.0f deg, ball %s at %.1f s: %s, %.1f m off and %.1f m above, floor %s, moves %.1f m/s, knocked %s, slow %s, stopped %s, in the way out %s, booked %s, waits in line %s" % [
+				kind, rad_to_deg(bearing), way, (i + 1) / hz, enemy.state_name(), Vector2(here.x - ball.x, here.z - ball.z).length(), here.y - ball.y,
+				enemy.is_on_floor(), enemy.velocity.length(), enemy.is_knocked(), LandingBook.slow(), LandingBook.stopped(), LandingBook.in_exit(here),
+				LandingBook.entry_of(enemy).get("tick", INF) - LandingBook.now(), enemy.is_in_group(AttackBudget.WAITING)])
+	return WATCH_S
+
+
+# A round at one pace. Standing still it is left alone, so blows may push it.
+func _drive(player, heading: Vector3, pace: float, rounds: float, hz: float) -> Vector3:
+	if pace <= 0.0:
+		return heading
+	var on := heading.rotated(Vector3.UP, pace / rounds / hz)
+	player.set_velocity_now(on * pace + Vector3.UP * player.state.velocity.y)
+	return on
