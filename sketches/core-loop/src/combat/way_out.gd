@@ -36,7 +36,8 @@ static func nearest(d: Dictionary, at: Vector3) -> Dictionary:
 	return NONE if best.is_empty() else _way(d, at, best)
 
 
-# `seconds` until the blow lands. `open` takes a direction and the metres to the edge along it.
+# `seconds` until the blow lands. `open` takes the spot just past the edge where the ball would come
+# out, reckoned from where the blow meets it: that spot stays put while the ball rolls towards it.
 func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: float, open := Callable()) -> Dictionary:
 	var meets := _local(d, meeting(d, at, velocity, seconds))
 	var sides := _sides(d, meets, _held.get("bearing", Vector3.ZERO))
@@ -50,10 +51,9 @@ func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: 
 		if choice.is_empty():
 			_held = {}
 			return NONE
-		var way := _way(d, at, choice)
-		if not open.is_valid() or open.call(way["dir"], way["metres"]):
+		if not open.is_valid() or open.call(_past(d, at, meets, choice)):
 			_held = choice
-			return way
+			return _way(d, at, choice)
 		_shut[_key(choice)] = clock + SHUT_S
 	return NONE
 
@@ -204,6 +204,15 @@ static func _way(d: Dictionary, at: Vector3, side: Dictionary) -> Dictionary:
 		elif side["edge"] == "r_in":
 			dir = -dir
 	return {"dir": dir, "metres": _run_out(d, p, dir)}
+
+
+# Where the ball, met at `p`, stands clear of the edge.
+static func _past(d: Dictionary, at: Vector3, p: Vector3, side: Dictionary) -> Vector3:
+	var bearing: Vector3 = side["bearing"]
+	var spot: Vector3 = p + bearing * (side["cost"] + Tuning.RADIUS)
+	if side.has("round"):
+		spot = bearing * maxf(side["round"] + (Tuning.RADIUS if side["edge"] == "r_out" else -Tuning.RADIUS), 0.0)
+	return at - _local(d, at) + spot
 
 
 # Other spots of a whole ring's edge, for when the nearest is refused.

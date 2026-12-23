@@ -159,8 +159,7 @@ func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
 
 
 # The way ends on ground the ball can roll to, outside every other warning.
-func _is_open(dir: Vector3, metres: float, own: Node, at: Vector3) -> bool:
-	var spot := at + dir * (metres + Tuning.RADIUS)
+func _is_open(spot: Vector3, own: Node, at: Vector3) -> bool:
 	if floor_to.is_valid():
 		var floor_y: float = floor_to.call(at, spot)
 		if floor_y == INF:

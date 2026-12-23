@@ -143,6 +143,7 @@ func _ground() -> void:
 	var ramp := _box(Vector3(0.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0), 0.45)
 	_t.eq("a slope the ball can roll up is no wall", await _side_at(1.0), "right")
 	ramp.free()
+	await _past_a_corner()
 	floor_box = _box(Vector3(0.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0))
 	var second := Hazard.new()
 	second.commit_annulus("slam", Threat.Type.INSTANT, Vector3(HALF + 3.0, 0.0, -20.0), Vector2(0.0, 4.0), 4.0, WARN, 1.0)
@@ -150,6 +151,30 @@ func _ground() -> void:
 	_t.eq("another warning past the nearer side: the other side", await _side_at(1.0), "left")
 	second.free()
 	floor_box.free()
+
+
+# A block stands beside the lane where the ball is now, not where it will roll out.
+func _past_a_corner() -> void:
+	var floor_box := _box(Vector3(0.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0))
+	var block := _box(Vector3(HALF + 1.5, 2.0, -21.0), Vector3(3.0, 4.0, 5.0))
+	var lane := _lane()
+	var watch := _watch(true)
+	_speed = Vector3(3.0, 0.0, 6.0)
+	_ball.position = Vector3(-2.0, 1.0, -20.0)
+	await _settle()
+	var seen := []
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	for tick in int(1.5 / dt):
+		lane.age = tick * dt
+		watch.step(dt)
+		var side := signf(watch.escape()["dir"].x)
+		if seen.is_empty() or seen[-1] != side:
+			seen.append(side)
+		_ball.position += _speed * dt
+	_t.check("rolling clear of a block beside the lane: the side it rolls to, from the start", seen == [1.0], str(seen))
+	_speed = Vector3.ZERO
+	for thing in [watch, lane, block, floor_box]:
+		thing.free()
 
 
 func _side_at(x: float) -> String:
