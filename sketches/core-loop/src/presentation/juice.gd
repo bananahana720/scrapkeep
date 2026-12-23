@@ -19,6 +19,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -1024,9 +1025,15 @@ func _on_player_hit(blow: Dictionary) -> void:
 	var from = blow["from"] if (blow["from"] as Vector3).is_finite() else null
 	var ball: Vector3 = player.shown_position()
 	var by = blow["by"]
-	if (blow["side"] as Vector3).is_finite() and vfx.hit_scrape(blow["side"] - ball, amount, big) \
+	var cost := DamageRule.blow_cost(blow)
+	var run = ctx.get("run") if ctx != null else null
+	var full: float = run.full_blow(blow.has("hull")) if run != null and run.has_method("full_blow") else 0.0
+	var size := DamageRule.shown_size(blow, full)
+	# Turned away whole: no red.
+	if float(blow.get("lost", amount)) > 0.0 and (blow["side"] as Vector3).is_finite() \
+			and vfx.hit_scrape(blow["side"] - ball, cost, big, size) \
 			and is_instance_valid(by) and by.has_method("hold_strike_light"):
-		by.hold_strike_light(HitScrape.SECONDS)
+		by.hold_strike_light(HitScrape.SECONDS * size.y)
 	if not big:
 		return
 	var side := Vector3.ZERO if from == null else Vector3(from.x - ball.x, 0.0, from.z - ball.z).normalized()

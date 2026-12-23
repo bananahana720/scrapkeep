@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A blow that cost something shows for 0.6 s on the ball's own rim, on the side it came from, also
@@ -67,6 +68,12 @@ func _heaviest() -> void:
 	scrape.step(0.01, cam, Vector3.ZERO)
 	_t.check("and shows where none does", scrape.visible)
 	scrape.step(1.0, cam, Vector3.ZERO)
+	scrape.strike(Vector3.LEFT, 2.5, false, DamageRule.SHOWN_LEAST)
+	_t.check("a small blow's scrape is shorter", is_equal_approx(scrape.span(), HitScrape.SPAN * 0.55), str(scrape.span()))
+	scrape.step(HitScrape.SECONDS * 0.6 - 0.02, cam, Vector3.ZERO)
+	_t.check("and stays for 60 % of the time", scrape.shown())
+	scrape.step(0.04, cam, Vector3.ZERO)
+	_t.check("and no longer", not scrape.shown())
 	_sizes(scrape, cam)
 	scrape.free()
 	cam.free()
@@ -122,6 +129,10 @@ func _run() -> void:
 	_t.check("a blow from off the picture still shows its side", scrape.shown() and scrape.toward().x < -0.7, "%s %s" % [scrape.shown(), scrape.toward()])
 	_t.check("the red arc shows it, so the rim stays whole", _game.hud.hurt_mark.shown() and not scrape.visible)
 	_t.check("the attacker keeps its red light", foe.strike_flashing())
+	var mark = _game.hud.hurt_mark
+	_t.check("a full ordinary hit keeps the arc and the scrape as large as ever",
+		is_equal_approx(mark.shape().half, mark.HALF.x) and is_equal_approx(scrape.span(), HitScrape.SPAN),
+		"%.2f %.2f" % [mark.shape().half, scrape.span()])
 	foe.global_position = _spot + left * 55.0
 	foe.set_physics_process(true)
 	for i in ceili(HitScrape.SECONDS * Engine.physics_ticks_per_second) + 20:

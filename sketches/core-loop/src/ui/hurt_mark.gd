@@ -1,11 +1,12 @@
 extends Control
 
 # What just took health or armour, and from where: a red arc round the ball on the side of whoever
-# dealt it, with their shape in the middle. A blow from all sides closes the ring. One at a time,
-# the heaviest stays. What hits from ahead in plain sight needs no mark.
+# dealt it, with their shape in the middle. A blow from all sides closes the ring. The more it cost, the wider it
+# is and the longer it stays. One at a time, the heaviest stays. What hits from ahead in plain sight needs no mark.
 
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const Palette := preload("res://src/core/palette.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -41,6 +42,8 @@ var heavy := false
 var weight := 0.0
 # Where it came from, or INF for all sides.
 var from := Vector3.INF
+# The share of a full mark's width (x) and time (y) the standing one gets.
+var _size := Vector2.ONE
 var _age := SECONDS
 
 
@@ -54,7 +57,12 @@ func setup(game_ref) -> void:
 
 
 func shown() -> bool:
-	return _age < SECONDS
+	return _age < seconds()
+
+
+## How long the standing mark stays.
+func seconds() -> float:
+	return SECONDS * _size.y
 
 
 func clear() -> void:
@@ -64,9 +72,9 @@ func clear() -> void:
 
 
 func take(blow: Dictionary) -> void:
-	var lost := float(blow.get("lost", blow["amount"]))
-	if lost <= 0.0 or not game.flow.in_play():
+	if float(blow.get("lost", blow["amount"])) <= 0.0 or not game.flow.in_play():
 		return
+	var cost := DamageRule.blow_cost(blow)
 	var place: Vector3 = blow["side"]
 	var ball: Vector3 = game.player.shown_position()
 	if place.is_finite() and Vector2(place.x - ball.x, place.z - ball.z).length() < UNDER_BALL_M:
@@ -76,9 +84,11 @@ func take(blow: Dictionary) -> void:
 	var by = blow.get("by")
 	var next := FoeShapes.id_of(String(blow["source"]), by if is_instance_valid(by) else null)
 	var again := shown() and next == id
-	if shown() and not again and lost < weight:
+	if shown() and not again and cost < weight:
 		return
-	weight = maxf(weight, lost) if again else lost
+	if not again or cost >= weight:
+		_size = DamageRule.shown_size(blow, game.run.full_blow(blow.has("hull")))
+	weight = maxf(weight, cost) if again else cost
 	heavy = bool(blow.get("marked", false)) or (again and heavy)
 	id = next
 	from = place
@@ -113,7 +123,7 @@ func shape() -> Dictionary:
 		return {}
 	var centre := cam.unproject_position(ball)
 	var ball_px := centre.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS))
-	var picture := PICTURE.y if heavy else PICTURE.x
+	var picture := (PICTURE.y if heavy else PICTURE.x) * _size.x
 	var disc := picture * (FoeShapes.REACH + CLEAR) + STROKE * 0.5
 	var way := StopRing.ground_dir(cam, ball, from) if from.is_finite() else Vector2.DOWN
 	var radius := maxf(ball_px * RING + RING_PAD, RING_MIN)
@@ -124,7 +134,7 @@ func shape() -> Dictionary:
 			radius = minf(radius, (room.end.y - centre.y) / way.y)
 		if absf(way.x) > 0.0:
 			radius = minf(radius, ((room.end.x - centre.x) if way.x > 0.0 else (centre.x - room.position.x)) / absf(way.x))
-	return {"centre": centre, "radius": radius, "way": way, "half": PI if not from.is_finite() else (HALF.y if heavy else HALF.x), "disc": disc, "picture": picture}
+	return {"centre": centre, "radius": radius, "way": way, "half": PI if not from.is_finite() else (HALF.y if heavy else HALF.x) * _size.x, "disc": disc, "picture": picture}
 
 
 func rect() -> Rect2:
@@ -139,7 +149,7 @@ func _draw() -> void:
 	var at := shape()
 	if at.is_empty():
 		return
-	var there := smoothstep(0.0, IN_S, _age) * (1.0 - smoothstep(SECONDS - OUT_S, SECONDS, _age))
+	var there := smoothstep(0.0, IN_S, _age) * (1.0 - smoothstep(seconds() - OUT_S, seconds(), _age))
 	var grow := 1.0 if UiTokens.reduced_motion else lerpf(FROM_SCALE, 1.0, smoothstep(0.0, IN_S, _age))
 	var radius: float = at.radius * grow
 	var turn: float = at.way.angle()

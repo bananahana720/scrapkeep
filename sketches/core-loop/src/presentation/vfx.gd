@@ -2302,8 +2302,8 @@ func _draw_pips(delta: float) -> void:
 
 
 # On the ball, toward where a blow came from. True when this blow is the one shown.
-func hit_scrape(way: Vector3, amount: float, big: bool) -> bool:
-	if scrape == null or not scrape.strike(way, amount, big):
+func hit_scrape(way: Vector3, amount: float, big: bool, size := Vector2.ONE) -> bool:
+	if scrape == null or not scrape.strike(way, amount, big, size):
 		return false
 	spawned["hit_scrape"] = spawned.get("hit_scrape", 0) + 1
 	return true

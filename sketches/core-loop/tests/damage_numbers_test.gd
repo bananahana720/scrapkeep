@@ -187,7 +187,7 @@ class Recorder:
 	func play_fx(_kind: String, _at: Vector3, tint := Color.TRANSPARENT, _variant := "", _toward := Vector3.ZERO) -> void:
 		fx_tint.append(tint)
 
-	func hit_scrape(_way: Vector3, _amount: float, _big: bool) -> bool:
+	func hit_scrape(_way: Vector3, _amount: float, _big: bool, _size := Vector2.ONE) -> bool:
 		scrapes += 1
 		return false
 

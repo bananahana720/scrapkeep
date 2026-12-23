@@ -1,7 +1,7 @@
 extends Control
 
 # A blow that cost something, on the ball itself: a short torn scrape in the rim on the side it came
-# from, glowing and gone again. It hugs the ball after the hit. A warning lies on the ground, or
+# from, glowing and gone again, longer and wider the more it cost. It hugs the ball after the hit. A warning lies on the ground, or
 # points at the ball from outside, before it.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -30,6 +30,8 @@ var gives_way := Callable()
 var _way := Vector3.ZERO
 var _weight := 0.0
 var _big := false
+# The share of a full scrape's width (x) and time (y) this one gets.
+var _size := Vector2.ONE
 var _age := SECONDS
 # Since it last lit up: a heavier blow turns a fresh scrape round without lighting it again.
 var _lit := INF
@@ -57,14 +59,15 @@ func _process(delta: float) -> void:
 		step(delta, _rig.cam if _rig != null else null, _player.shown_position())
 
 
-# `way` points from the ball to where the blow came from. While one shows, only a heavier one takes
-# its place. True when this one shows: from the next step on, which knows where the ball is.
-func strike(way: Vector3, weight: float, big := false) -> bool:
+# `way` points from the ball to where the blow came from, `weight` is what it cost. While one shows, only a
+# heavier one takes its place. True when this one shows: from the next step on, which knows where the ball is.
+func strike(way: Vector3, weight: float, big := false, size := Vector2.ONE) -> bool:
 	if way.length_squared() < 0.0001 or (shown() and weight <= _weight):
 		return false
 	_way = way.normalized()
 	_weight = weight
 	_big = big
+	_size = size
 	if _lit >= FlashGuard.MIN_PERIOD:
 		_lit = 0.0
 	_age = 0.0
@@ -72,11 +75,16 @@ func strike(way: Vector3, weight: float, big := false) -> bool:
 
 
 func shown() -> bool:
-	return _age < SECONDS
+	return _age < seconds()
+
+
+## How long this one stays.
+func seconds() -> float:
+	return SECONDS * _size.y
 
 
 func span() -> float:
-	return BIG_SPAN if _big else SPAN
+	return (BIG_SPAN if _big else SPAN) * _size.x
 
 
 # Its middle, as a direction from the ball on the screen.
@@ -126,8 +134,8 @@ func shape(depth: float, half: float, grow := 0.0) -> PackedVector2Array:
 
 
 func _draw() -> void:
-	var strength := FlashGuard.info(1.0) * clampf((SECONDS - _age) / FADE_S, 0.0, 1.0)
-	var depth := maxf(_px * (BIG_DEPTH if _big else DEPTH), MIN_PX) * lerpf(1.0, 0.6, _age / SECONDS)
+	var strength := FlashGuard.info(1.0) * clampf((seconds() - _age) / FADE_S, 0.0, 1.0)
+	var depth := maxf(_px * (BIG_DEPTH if _big else DEPTH), MIN_PX) * lerpf(1.0, 0.6, _age / seconds())
 	var half := span() * 0.5
 	draw_colored_polygon(shape(depth, half, EDGE), Color(Palette.CHARCOAL, 0.9 * strength))
 	draw_colored_polygon(shape(depth, half), Color(Palette.HAZARD, strength))
@@ -136,6 +144,6 @@ func _draw() -> void:
 	# Two scratches run on over the shell, the way the blow went.
 	for side: float in [-0.45, 0.3]:
 		var from := _at + Vector2.from_angle(_dir.angle() + half * side) * _px * 0.9
-		var to := from - _dir * _px * (0.34 if side < 0.0 else 0.22)
+		var to := from - _dir * _px * (0.34 if side < 0.0 else 0.22) * _size.x
 		draw_line(from, to, Color(Palette.CHARCOAL, 0.8 * strength), 7.0, true)
 		draw_line(from, to, Color(Palette.HAZARD, strength), 3.5, true)
