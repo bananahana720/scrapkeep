@@ -98,7 +98,7 @@ func _bake_rock(ground: CliffShape.Ground, pack: Resource, row: Dictionary) -> V
 	var kind: Dictionary = CliffShape.ROCKS[row["rock"]]
 	var job := WorkerThreadPool.add_group_task(func(at: int) -> void:
 		var tile := tiles[at]
-		var mesher := CliffMesher.new(ground, kind, CraterLand.SEED)
+		var mesher := CliffMesher.new(CliffShape.new(ground, kind, CraterLand.SEED))
 		var mixed := tiles.any(func(other: Vector3i) -> bool:
 			return other.z != tile.z and absi(other.x - tile.x) + absi(other.y - tile.y) == 1)
 		if mesher.build(tile.x, tile.y, tile.z, mixed):
