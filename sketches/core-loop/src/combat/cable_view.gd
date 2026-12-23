@@ -1,7 +1,7 @@
 extends Node3D
 
-# The steel line between a crew and the ball: straight while it pulls, hanging while it is loose. When it
-# breaks its end flies back to the machine.
+# The steel line between a crew and the ball: taut from one to the other while it pulls. When it breaks it
+# goes slack and its end flies back to the machine.
 
 const Palette := preload("res://src/core/palette.gd")
 
@@ -13,7 +13,6 @@ const FLY_BACK_S := 0.25
 var _unit
 var _player
 var _pieces: MultiMesh
-var _length := 0.0
 var _end := Vector3.ZERO
 var _broken := -1.0
 
@@ -38,16 +37,11 @@ func _init(unit) -> void:
 	set_process(false)
 
 
-func tie(player, length: float) -> void:
+func tie(player) -> void:
 	_player = player
-	_length = length
 	_broken = -1.0
 	visible = true
 	set_process(true)
-
-
-func reel(length: float) -> void:
-	_length = length
 
 
 func snap() -> void:
@@ -72,7 +66,7 @@ func _process(delta: float) -> void:
 	var to := _end.lerp(from, maxf(0.0, _broken))
 	global_transform = Transform3D(Basis.IDENTITY, from)
 	var span := to - from
-	var sag := clampf((_length - span.length()) * 0.5, 0.0, SAG_MAX)
+	var sag := SAG_MAX * maxf(0.0, _broken)
 	var at := Vector3.ZERO
 	for i in PIECES:
 		var t := float(i + 1) / PIECES

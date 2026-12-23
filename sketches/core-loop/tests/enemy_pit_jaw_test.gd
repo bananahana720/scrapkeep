@@ -145,6 +145,10 @@ func _keeps_its_way() -> void:
 		await _frames(30)
 
 
+func _heard(cue: String) -> int:
+	return game.presentation.audio.cue_log.filter(func(entry): return entry[0] == cue).size()
+
+
 static func _flat(way: Vector3) -> float:
 	return Vector2(way.x, way.z).length()
 
@@ -166,6 +170,7 @@ func _rolled_over() -> void:
 	while unit.phase == unit.Phase.WARN:
 		await physics_frame
 	var fast: Vector3 = game.player.planar_velocity()
+	game.presentation.audio.cue_log.clear()
 	t.check("%d Hz a rolling ball keeps its speed and line over the jaw" % rate, fast.x > 11.0 and absf(fast.z) < 0.2, str(fast))
 	t.eq("%d Hz and is not bitten" % rate, unit.bitten, 0)
 	await _frames(roundi(rate * 0.3))
@@ -185,6 +190,10 @@ func _rolled_over() -> void:
 		await physics_frame
 		stuck_for += 1.0 / rate
 	t.check("%d Hz for about two seconds" % rate, absf(stuck_for - 2.2) < 0.15, "%.2f s" % stuck_for)
+	var knocks := _heard("jaw_rattle")
+	t.check("%d Hz and rattles all that time" % rate, knocks >= 9, str(knocks))
+	await _frames(rate)
+	t.eq("%d Hz and no longer" % rate, _heard("jaw_rattle"), knocks)
 	unit.free()
 	game.player.reset_to(ball)
 	await _frames(30)

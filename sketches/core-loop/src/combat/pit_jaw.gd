@@ -12,6 +12,7 @@ const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PitJawRig := preload("res://src/combat/pit_jaw_rig.gd")
 const Spoil := preload("res://src/combat/burrower_spoil.gd")
+const MachineDin := preload("res://src/combat/machine_din.gd")
 
 const JAW_RADIUS := 2.4
 const LEAD := 0.7
@@ -33,6 +34,8 @@ const SHUT_S := 0.2
 const STUCK_S := 2.0
 const STUCK_TILT := 0.2
 const DUST_EVERY := 0.6
+# A fast ball is forty metres on before the jaw is free: loud enough to be heard there.
+const RATTLE_DB := 5.0
 # The machine is solid again once the ball is this far from its middle.
 const CLEAR := 4.4
 const HP := 40.0
@@ -73,6 +76,7 @@ var _jaw_set := Vector3.ZERO
 var _jaw_rig: PropMotionRig
 var _pose_clock := 0.0
 var _hardware: PitJawRig
+var _din := MachineDin.new(self)
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
@@ -295,6 +299,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_shut = false
 		_spoil.hide()
 		_rest_jaw()
+	if _shut:
+		_din.rattle("jaw_rattle", delta, RATTLE_DB)
 
 
 func is_stuck() -> bool:
@@ -309,6 +315,7 @@ func comes_loose() -> bool:
 func _go_live() -> void:
 	if not _spring_spit:
 		_dig(telegraph().center, 1.0)
+		_din.clank("jaw_snap")
 		_snap()
 		return
 	spits += 1

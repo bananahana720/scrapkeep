@@ -3,7 +3,8 @@ extends SceneTree
 
 # The three crews that shoot a line. A standing ball is jerked once and never held. A ball at speed tears
 # the machine off and tows it: the ball rolls exactly as it does alone, the machine stays on its line,
-# bowls over what it meets and is let go after three to four seconds.
+# bowls over what it meets and is let go after three to four seconds. It clanks once and rattles as long as
+# it hangs there, and its lamp flickers.
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -107,6 +108,10 @@ func _standing(kind: String) -> void:
 	t.eq("%s holds nothing" % kind, game.combat.fleet.holds.catches, 0)
 
 
+func _heard(cue: String) -> int:
+	return game.presentation.audio.cue_log.filter(func(entry): return entry[0] == cue).size()
+
+
 # Where the ball is and how fast, tick by tick, on a straight roll.
 func _roll(unit, watch_s: float) -> Array:
 	game.player.reset_to(_ground(START.x, START.y), Vector3(SPEED, 0.0, 0.0))
@@ -127,6 +132,7 @@ func _towed(kind: String) -> void:
 	var alone := await _roll(null, 2.0)
 	await _clear()
 	var unit = await _spawn(kind, START.x - 6.0, START.y + 6.0)
+	game.presentation.audio.cue_log.clear()
 	var with := await _roll(unit, 2.0)
 	var off := 0.0
 	var slower := 0.0
@@ -139,12 +145,23 @@ func _towed(kind: String) -> void:
 	t.check("%s in tow leaves the ball's speed and line alone" % kind, off < 0.05 and slower < 0.05, "%.3f m and %.3f m/s off" % [off, slower])
 	t.check("%s stays on its line" % kind, with[-1][3] and longest < Crew.TOW_LENGTH + 2.5, "at most %.1f m behind" % longest)
 	var ticks := with.size()
+	var lamp := unit.find_child("CrewLamp", true, false) as Node3D
+	var blinks := 0
+	var red := 0.0
+	var was: float = lamp.energy()
 	while unit.towing() and ticks < hz * 6:
 		await physics_frame
 		ticks += 1
+		blinks += 1 if absf(lamp.energy() - was) > 0.5 else 0
+		was = lamp.energy()
+		red = maxf(red, lamp.danger() if unit.towing() else 0.0)
+	t.check("%s flickers with its lamp, not in red" % kind, blinks >= 8 and red == 0.0, "%d changes, red %.2f" % [blinks, red])
+	var knocks := _heard("tow_rattle")
+	t.check("%s clanks once and rattles behind the ball" % kind, _heard("tow_clank") == 1 and knocks >= 12, "%d and %d" % [_heard("tow_clank"), knocks])
 	t.check("%s is let go after three to four seconds" % kind, ticks >= hz * 3 and ticks <= hz * 4, "%.2f s" % (float(ticks) / hz))
 	t.check("%s and lies open" % kind, unit.recovering() and unit.torn_off() and unit.get_collision_layer_value(3), "")
 	await _frames(roundi(hz * (Crew.GET_UP_S + 0.2)))
+	t.eq("%s is silent once the line is broken" % kind, _heard("tow_rattle"), knocks)
 	t.check("%s stands up again" % kind, not unit.torn_off() and unit.global_basis.y.normalized().dot(Vector3.UP) > 0.99, "up %.2f" % unit.global_basis.y.normalized().dot(Vector3.UP))
 	t.check("%s is a discovery" % kind, game.combat.discovered.has(KINDS[kind]), "")
 

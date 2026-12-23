@@ -8,6 +8,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Flail := preload("res://src/combat/flail.gd")
 const CableView := preload("res://src/combat/cable_view.gd")
+const MachineDin := preload("res://src/combat/machine_din.gd")
 
 const BITE_S := 0.4
 const JERK_DAMAGE := 8.0
@@ -49,6 +50,7 @@ var _bitten := false
 var _hit_at := {}
 var _tow_clock := 0.0
 var _line: CableView
+var _din := MachineDin.new(self)
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -117,7 +119,7 @@ func _bite() -> bool:
 
 func _jerk(player) -> void:
 	jerked += 1
-	_line.tie(player, 0.0)
+	_line.tie(player)
 	_line.snap()
 	hit_player.emit(JERK_DAMAGE, Vector3.ZERO)
 	var way := _flat_way(_jerk_to() - _real_ball()).normalized()
@@ -142,7 +144,8 @@ func _tear_off(player) -> void:
 	_tow_v = player.state.velocity * 0.5 + Vector3.UP * TEAR_UP
 	_ran = 0.0
 	_hit_at.clear()
-	_line.tie(player, _length)
+	_line.tie(player)
+	_din.clank("tow_clank")
 	open_ring_out()
 	_on_torn_off()
 
@@ -167,6 +170,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	_knock = Vector3.ZERO
 	if towing():
 		_tow_left -= delta
+		_din.rattle("tow_rattle", delta)
 		_pull_along(delta)
 	else:
 		_down_left -= delta
@@ -180,12 +184,17 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		_rescue()
 
 
+func _step_counter(delta: float, tick_dt: float) -> void:
+	super(delta, tick_dt)
+	if towing() and _eye != null:
+		_eye.panic(delta, _creature_motion())
+
+
 func _pull_along(delta: float) -> void:
 	var player = _player()
 	var out: Vector3 = global_position - player.ball_position()
 	var far := maxf(out.length(), 0.01)
 	_length = move_toward(_length, TOW_LENGTH, WIND_IN * delta)
-	_line.reel(_length)
 	if not towing() or far > _length + STRETCH:
 		_break_line()
 		return
