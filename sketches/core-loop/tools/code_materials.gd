@@ -10,6 +10,8 @@ const LOOK_S := 1.0
 const UNREAD := ["render_priority", "resource_local_to_scene", "resource_name", "resource_path", "script"]
 
 var _found := {}
+var _shipped := 0
+var _wearer: Object
 var _seen := {}
 var _wait := 0.0
 
@@ -19,6 +21,7 @@ func _ready() -> void:
 	if ResourceLoader.exists(OUT):
 		for mat: Material in load(OUT).materials:
 			_keep(mat)
+	_shipped = _found.size()
 	get_tree().node_added.connect(func(node: Node): _look.call_deferred(weakref(node)))
 
 
@@ -27,11 +30,18 @@ func _process(delta: float) -> void:
 	if _wait > 0.0:
 		return
 	_wait = LOOK_S
+	_look_around()
+
+
+func _look_around() -> void:
 	for node in get_tree().root.find_children("*", "", true, false):
 		_look(weakref(node))
 
 
 func save() -> void:
+	# Switches may have changed since a material was first seen.
+	_seen.clear()
+	_look_around()
 	var file := CodeMaterials.new()
 	var keys := _found.keys()
 	keys.sort()
@@ -44,6 +54,7 @@ func save() -> void:
 
 func _look(ref: WeakRef) -> void:
 	var node: Object = ref.get_ref()
+	_wearer = node
 	if node is CanvasItem:
 		_take(node.material)
 	elif node is WorldEnvironment:
@@ -84,13 +95,19 @@ func _take(mat: Material) -> void:
 		return
 	_seen[mat.get_instance_id()] = true
 	_take(mat.next_pass)
-	# A material that comes from a file is found by the export already.
-	if mat.resource_path == "":
+	# The export finds a file's own materials, but not what code switched on in one after loading it.
+	if mat.resource_path == "" or mat is BaseMaterial3D:
 		_keep(_bare(mat))
 
 
+# In an export the file is fixed, so what counts there is the line that says what it lacks.
 func _keep(mat: Material) -> void:
-	_found.get_or_add(_kind(mat), mat)
+	var kind := _kind(mat)
+	if _found.has(kind):
+		return
+	_found[kind] = mat
+	if _shipped > 0:
+		print("CODE_MATERIAL_NEW %s: %s" % [_wearer.get_path() if _wearer is Node and _wearer.is_inside_tree() else _wearer, kind.left(300).c_escape()])
 
 
 # Only what decides the shader's code: switches and modes. Colours, numbers and pictures do not.
