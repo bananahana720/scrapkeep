@@ -28,10 +28,14 @@ const RIM_SEARCH := 28.0
 const RIM_DROP := 4.0
 # A ring that has landed out there is lost. The crew bolts on the next one this much later.
 const NEW_RING_S := 1.2
-# A ball without a line that has been slow for this long gets the boomerang.
+# A ball without a line that has been slow for this long gets the ring dropped on it.
 const IDLE_BALL_S := 2.0
+# From the middle of the drawn ring to the tips of its teeth.
+const DISC_RADIUS := 1.4
 
+# Throws at a line. They take turns with the boomerang; those at an idle ball do not count.
 var throws := 0
+var idle_throws := 0
 var cuts := 0
 var dodged := 0
 var grazed := 0
@@ -53,6 +57,8 @@ var _boomerang := false
 var _boom_dir := Vector3.FORWARD
 var _boom_apex := Vector3.ZERO
 var _boom_cut_done := false
+var _boom_out := 0.0
+var _at_idle_ball := false
 var _boom_batted := false
 var _body: MeshInstance3D
 var _throw_arm: MeshInstance3D
@@ -234,7 +240,7 @@ func _use_boomerang() -> bool:
 		return true
 	if next_attack == "line":
 		return false
-	return (throws > boomerangs or _ball_idles()) and not RosterHighdraft.grown(self)
+	return throws > boomerangs and not _ball_idles() and not RosterHighdraft.grown(self)
 
 
 func attack_lead(_to_ball: Vector3) -> float:
@@ -244,6 +250,7 @@ func attack_lead(_to_ball: Vector3) -> float:
 func _commit(to_ball: Vector3) -> Node3D:
 	var is_boom := _use_boomerang()
 	_boomerang = is_boom
+	_at_idle_ball = next_attack == "" and _ball_idles()
 	next_attack = ""
 	if is_boom:
 		aim = "boomerang"
@@ -260,8 +267,10 @@ func _commit(to_ball: Vector3) -> Node3D:
 		return _commit_lane(Threat.Type.LANE, global_position, _boom_dir, BOOMERANG_LENGTH, BOOMERANG_WIDTH, RING_REACH)
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
-	var landing: Vector3 = _ball() + target.planar_velocity() * (FLIGHT + warn_seconds)
-	aim = "landing" if RosterHighdraft.grown(self) and throws % 2 == 1 else "line"
+	var landing: Vector3 = _ball()
+	if not _at_idle_ball:
+		landing += target.planar_velocity() * (FLIGHT + warn_seconds)
+	aim = "landing" if _at_idle_ball or RosterHighdraft.grown(self) and throws % 2 == 1 else "line"
 	_target = landing
 	if aim == "landing" and terrain != null:
 		_target.y = terrain.height(landing.x, landing.z)
@@ -283,6 +292,7 @@ func _warn_progress() -> float:
 func _go_live() -> void:
 	_landed = false
 	_boom_cut_done = false
+	_boom_out = 0.0
 	_boom_batted = false
 	returning_disc = false
 	if _boomerang:
@@ -310,7 +320,10 @@ func _live(_delta: float) -> bool:
 	if machine != null:
 		_bare_left = NEW_RING_S
 		machine.show_load(0.0)
-	throws += 1
+	if _at_idle_ball:
+		idle_throws += 1
+	else:
+		throws += 1
 	var player = _player()
 	var ball := _real_ball()
 	if player == null or not ring.contains(ball):
@@ -353,7 +366,8 @@ func _live_boomerang(lane: Node3D) -> bool:
 		var frac := clampf(_t / BOOMERANG_OUT, 0.0, 1.0)
 		var side := _boom_dir.cross(Vector3.UP).normalized()
 		_disc.global_position = _launch.lerp(_boom_apex, frac) + side * sin(frac * PI) * 1.6
-		if not _boom_cut_done and player != null and lane.contains(ball):
+		var passes := _disc_passes(ball)
+		if passes and not _boom_cut_done and player != null and lane.contains(ball):
 			if player.kit.hooked and not player.kit.gliding and _over_gap(ball):
 				_boom_cut_done = true
 				player.cut_line("line_cutter")
@@ -374,6 +388,16 @@ func _live_boomerang(lane: Node3D) -> bool:
 		bat_return_disc()
 		return false
 	return true
+
+
+# Whether the ring on its way out went by the ball in this tick, measured along the lane: the lane is as
+# wide and as tall as its mark says, wherever in it the ring is drawn.
+func _disc_passes(ball: Vector3) -> bool:
+	var before := _boom_out
+	_boom_out = (_disc.global_position - _launch).dot(_boom_dir)
+	var along := (ball - _launch).dot(_boom_dir)
+	var margin := DISC_RADIUS * body_size
+	return along >= before - margin and along <= _boom_out + margin
 
 
 func bat_return_disc() -> bool:
