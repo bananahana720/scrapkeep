@@ -1,6 +1,7 @@
 extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
+const Audio := preload("res://src/presentation/audio.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -588,12 +589,34 @@ func _floor_under(at: Vector3) -> float:
 	return to_local(Vector3(at.x, _terrain.height(at.x, at.z), at.z)).y
 
 
+# A gate that opens is heard across the whole yard, because the ball often looks the other way. This gives back what
+# the way to the lens takes, all but a little, and nothing beyond the yard.
+const ROAR_NEAR_M := 12.0
+const ROAR_FAR_M := 70.0
+const ROAR_GONE_M := 100.0
+const ROAR_LOSS_DB := 2.0
+
+
+static func roar_carry_db(far: float) -> float:
+	if far <= ROAR_NEAR_M or far >= ROAR_GONE_M:
+		return 0.0
+	var lost := _faded_db(ROAR_NEAR_M) - _faded_db(far)
+	return maxf(0.0, lost - ROAR_LOSS_DB * inverse_lerp(ROAR_NEAR_M, ROAR_FAR_M, far)) * (1.0 - smoothstep(ROAR_FAR_M, ROAR_GONE_M, far))
+
+
+static func _faded_db(far: float) -> float:
+	return linear_to_db(Audio.SPATIAL_UNIT_M / far * (1.0 - far / Audio.SPATIAL_MAX_M))
+
+
 func clunk(driver, w) -> void:
 	var sound = preload("res://src/presentation/world_fx/world_fx_anchor.gd").WorldSound.audio
 	if is_instance_valid(sound):
 		sound.play_at("warden_gate_refused", driver.crest(w), 5.0, 0.78 + 0.14 * driver.count.lamps(), "SFX", "warden_gate_clunk")
 		if driver.count.live():
-			sound.play_at("ride_sheet", driver.foot(w), 4.0, 1.0, "SFX", "sluice_gush_roar")
+			var foot: Vector3 = driver.foot(w)
+			var camera := get_viewport().get_camera_3d()
+			var carry := roar_carry_db(camera.global_position.distance_to(foot)) if camera != null else 0.0
+			sound.play_at("ride_sheet", foot, 4.0 + carry, 1.0, "SFX", "sluice_gush_roar")
 
 
 func _clearance(driver, w) -> void:
