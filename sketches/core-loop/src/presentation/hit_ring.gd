@@ -1,9 +1,9 @@
 extends Node3D
 # The burst a machine wears when it is hit: a ring around it, open in the middle, so the machine is
 # seen while it breaks or flies. Its strength is its width and thickness (ImpactLook.CONTACT). A gun
-# round's ring is a small one at the point of impact. Two thin rings, one inside the other, mean the
-# ball's own blow landed on the beat (in brass: the third machine of a pin streak): the shape says it,
-# not the light.
+# round's ring is a small one at the point of impact. A thin ring running out ahead of the blow's own
+# means the ball's blow landed on the beat (in brass: the third machine of a pin streak): the shape
+# says it, not the light.
 # There is one ring. While it lives only a harder hit takes it over, so a flurry never piles up.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -17,10 +17,12 @@ const DEFAULT_RADIUS_M := 0.7
 ## A tall machine widens its ring by this share of its half height, so the ring clears its head.
 const TALL_SHARE := 0.8
 const PRIORITY := 0
-## Doubled: the second ring follows this long after the first, this share of its width.
-const ECHO_S := 0.08
-const ECHO_SHARE := 0.8
-const BEAT_BAND := 0.07
+## The beat's thin ring: it starts this share of the blow ring's width, outside it, opens to the
+## second share, fast at first, and is gone before the blow ring is.
+const RUNNER_FROM := 1.15
+const RUNNER_TO := 1.5
+const RUNNER_GONE_S := 0.25
+const RUNNER_BAND := 0.07
 
 const _SHADER := """
 shader_type spatial;
@@ -62,8 +64,8 @@ var reduced_motion := false
 
 var _node: MeshInstance3D
 var _mat: ShaderMaterial
-var _echo: MeshInstance3D
-var _echo_mat: ShaderMaterial
+var _runner: MeshInstance3D
+var _runner_mat: ShaderMaterial
 var _doubled := false
 var _age := GONE_S
 var _rank := -1
@@ -125,8 +127,9 @@ func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_mat = _make_material()
 	_node = _make_ring(_mat)
-	_echo_mat = _make_material()
-	_echo = _make_ring(_echo_mat)
+	_runner_mat = _make_material()
+	_runner_mat.set_shader_parameter("band", RUNNER_BAND)
+	_runner = _make_ring(_runner_mat)
 
 
 func _make_ring(mat: ShaderMaterial) -> MeshInstance3D:
@@ -166,20 +169,21 @@ func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.
 	return true
 
 
-## Two thin rings round `target`, the second a moment later. Its own ring turns double in place;
-## otherwise they take the ring, unless a harder hit elsewhere still has it.
+## The blow's ring round `target` and a thin one running ahead of it. A ring `target` already wears
+## stays as wide and thick as it is; otherwise `beat`'s takes the ring, unless a harder hit elsewhere
+## still has it.
 func double(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.0) -> bool:
-	var its_own: bool = live() and _follow.get_ref() == target and _offset == Vector3.ZERO and _rank >= int(beat.rank)
+	var its_own: bool = live() and _follow.get_ref() == target and _offset == Vector3.ZERO
 	if not its_own:
 		if live() and _rank > int(beat.rank):
 			return false
 		clear()
 		show_on(target, beat, tint, governed_alpha)
+	_rank = maxi(_rank, int(beat.rank))
 	_doubled = true
 	_age = 0.0
-	for mat: ShaderMaterial in [_mat, _echo_mat]:
+	for mat: ShaderMaterial in [_mat, _runner_mat]:
 		mat.set_shader_parameter("tint", Color(tint, 1.0))
-		mat.set_shader_parameter("band", BEAT_BAND)
 		mat.set_shader_parameter("pull", _mat.get_shader_parameter("pull"))
 	_draw()
 	return true
@@ -196,7 +200,7 @@ func clear() -> void:
 	_rank = -1
 	_doubled = false
 	_node.visible = false
-	_echo.visible = false
+	_runner.visible = false
 	set_process(false)
 
 
@@ -208,14 +212,18 @@ func outer_m() -> float:
 	return _outer_m if live() else 0.0
 
 
-## The second ring's width while it shows.
-func inner_m() -> float:
-	return _outer_m * ECHO_SHARE if live() and _echo.visible else 0.0
+## The thin ring's width as drawn, while it shows.
+func runner_m() -> float:
+	return _runner.basis.x.length() if live() and _runner.visible else 0.0
 
 
 ## How much of its radius the ring paints.
 func band() -> float:
 	return float(_mat.get_shader_parameter("band"))
+
+
+func runner_band() -> float:
+	return RUNNER_BAND
 
 
 func colour() -> Color:
@@ -248,15 +256,21 @@ func step(delta: float) -> void:
 
 
 func _draw() -> void:
-	var alpha_now := _peak * (1.0 - clampf((_age - BRIGHT_S) / (GONE_S - BRIGHT_S), 0.0, 1.0))
+	var alpha_now := _fading(GONE_S)
 	_size(_node, _outer_m, _age)
 	_mat.set_shader_parameter("alpha", alpha_now)
 	_mat.set_shader_parameter("heat", FlashGuard.whiten(0.7) if _age < BRIGHT_S * 0.5 else 0.0)
-	_echo.visible = _doubled and _age >= ECHO_S
-	if _echo.visible:
-		_echo.global_position = _node.global_position
-		_size(_echo, _outer_m * ECHO_SHARE, _age - ECHO_S)
-		_echo_mat.set_shader_parameter("alpha", alpha_now)
+	_runner.visible = _doubled and _age < RUNNER_GONE_S
+	if _runner.visible:
+		_runner.global_position = _node.global_position
+		var left := 1.0 - _age / RUNNER_GONE_S
+		var share := RUNNER_FROM if reduced_motion else lerpf(RUNNER_FROM, RUNNER_TO, 1.0 - left * left)
+		_runner.basis = Basis.IDENTITY.scaled(Vector3.ONE * _outer_m * share)
+		_runner_mat.set_shader_parameter("alpha", _fading(RUNNER_GONE_S))
+
+
+func _fading(gone_s: float) -> float:
+	return _peak * (1.0 - clampf((_age - BRIGHT_S) / (gone_s - BRIGHT_S), 0.0, 1.0))
 
 
 func _size(node: MeshInstance3D, metres: float, since: float) -> void:

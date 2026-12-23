@@ -88,18 +88,40 @@ func _run() -> void:
 	ring.clear()
 	ring.show_on(machine, ImpactLook.CONTACT.heavy, Palette.ARC)
 	var thick := ring.band()
-	t.check("the beat turns the blow's own ring double, one at first",
-		ring.double(machine, ImpactLook.CONTACT.heavy, cream) and is_zero_approx(ring.inner_m()))
-	ring.step(HitRing.ECHO_S + 0.01)
-	t.check("then a second inside it, both thin and cream, the machine clear of both",
-		ring.inner_m() > 0.0 and ring.inner_m() < ring.outer_m() * (1.0 - ring.band()) and ring.inner_m() * (1.0 - ring.band()) >= wide
-		and ring.band() < thick * 0.5 and ring.colour().is_equal_approx(Color(cream, 1.0)),
-		"%.2f in %.2f, band %.2f, machine %.2f" % [ring.inner_m(), ring.outer_m(), ring.band(), wide])
+	var blow_m := ring.outer_m()
+	t.check("the beat keeps the blow's own ring and sends a thin one out just past it",
+		ring.double(machine, ImpactLook.CONTACT.heavy, cream) and is_equal_approx(ring.outer_m(), blow_m)
+		and is_equal_approx(ring.band(), thick) and is_equal_approx(ring.runner_m(), blow_m * HitRing.RUNNER_FROM)
+		and ring.colour().is_equal_approx(Color(cream, 1.0)), "%.2f round %.2f" % [ring.runner_m(), blow_m])
+	ring.step(0.1)
+	var run_m := ring.runner_m()
+	t.check("the thin one opens ahead, thinner than the blow's ring", run_m > blow_m * 1.3
+		and run_m * ring.runner_band() < blow_m * thick, "%.2f, band %.2f" % [run_m, ring.runner_band()])
+	ring.step(HitRing.RUNNER_GONE_S - 0.1 + 0.005)
+	t.check("and is gone first", ring.live() and is_zero_approx(ring.runner_m()))
 	ring.step(HitRing.GONE_S)
-	t.check("both are gone together", not ring.live() and is_zero_approx(ring.inner_m()))
+	t.check("then the blow's ring", not ring.live())
+	var thinner := []
+	for off_beat: Dictionary in beats:
+		ring.clear()
+		ring.show_on(machine, off_beat, cream, 1.0, struck)
+		var off_m := ring.outer_m() * ring.band()
+		ring.double(machine, ImpactLook.CONTACT.heavy, cream)
+		var on_m := ring.outer_m() * ring.band()
+		if on_m < off_m or ring.runner_m() <= ring.outer_m():
+			thinner.append("rank %d: %.3f off, %.3f on" % [off_beat.rank, off_m, on_m])
+	t.check("on the beat is never thinner than off the beat", thinner.is_empty(), str(thinner))
+	ring.clear()
+	ring.reduced_motion = true
+	ring.double(machine, ImpactLook.CONTACT.heavy, cream)
+	ring.step(0.1)
+	t.check("with reduced motion the thin ring stands just past the other",
+		is_equal_approx(ring.runner_m(), ring.outer_m() * HitRing.RUNNER_FROM))
+	ring.reduced_motion = false
+	ring.clear()
 	ring.show_on(machine, ImpactLook.CONTACT.heavy, Palette.ARC)
-	ring.step(HitRing.ECHO_S + 0.01)
-	t.check("the next ram off the beat is one thick ring again", is_zero_approx(ring.inner_m()) and is_equal_approx(ring.band(), thick))
+	ring.step(0.02)
+	t.check("the next ram off the beat has no thin ring", is_zero_approx(ring.runner_m()) and is_equal_approx(ring.band(), thick))
 	t.check("two rings take over from an equal ring on another machine",
 		ring.double(other, ImpactLook.CONTACT.heavy, Palette.BRASS) and ring.centre().is_equal_approx(other.global_position)
 		and ring.colour().is_equal_approx(Color(Palette.BRASS, 1.0)))

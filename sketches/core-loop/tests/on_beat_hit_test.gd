@@ -126,7 +126,7 @@ func _who_gets_two_rings(audio, fx) -> void:
 		var counted: int = fx.spawned.get("beat_burst", 0)
 		fx.on_beat_hit(enemy, row[0])
 		await _wait(0.12)
-		var doubled: bool = vfx.hit_ring.inner_m() > 0.0
+		var doubled: bool = vfx.hit_ring.runner_m() > 0.0
 		t.check("%s on the beat: %s" % [row[0], "two rings" if row[1] else "no extra picture"],
 			doubled == row[1] and fx.spawned.get("beat_burst", 0) - counted == int(row[1]), "rings %s" % doubled)
 		enemy.queue_free()
@@ -141,12 +141,12 @@ func _who_gets_two_rings(audio, fx) -> void:
 		_game.ctx.events.enemy_pinned.emit(pinned[i], 1.0)
 		if i == 1:
 			await _wait(0.12)
-			t.check("two pins are no streak yet", is_zero_approx(vfx.hit_ring.inner_m()))
+			t.check("two pins are no streak yet", is_zero_approx(vfx.hit_ring.runner_m()))
 	await _wait(0.12)
-	t.check("the third machine of a pin streak: two rings in brass, round it", vfx.hit_ring.inner_m() > 0.0
+	t.check("the third machine of a pin streak: two rings in brass, round it", vfx.hit_ring.runner_m() > 0.0
 		and vfx.hit_ring.colour().is_equal_approx(Color(Palette.BRASS, 1.0))
 		and vfx.hit_ring.centre().is_equal_approx(pinned[2].global_position),
-		"%s, %.2f m wide inside, %.3f m off its machine" % [vfx.hit_ring.colour(), vfx.hit_ring.inner_m(),
+		"%s, a %.2f m runner, %.3f m off its machine" % [vfx.hit_ring.colour(), vfx.hit_ring.runner_m(),
 			vfx.hit_ring.centre().distance_to(pinned[2].global_position)])
 	for enemy in pinned:
 		enemy.queue_free()
@@ -157,7 +157,14 @@ func _who_gets_two_rings(audio, fx) -> void:
 	_game.combat.strike(doomed, "ram", 500.0)
 	fx.on_beat_hit(doomed, "ram")
 	await _wait(0.12)
-	t.check("a kill on the beat shows its stamp and no rings", is_zero_approx(vfx.hit_ring.inner_m()))
+	t.check("a kill on the beat shows its stamp and no rings", is_zero_approx(vfx.hit_ring.runner_m()))
+	# The stamp takes the dead machine's spot either way; the next hit shows whether the kill counted.
+	var next := _target()
+	_game.combat.strike(next, "ram", 20.0)
+	fx.on_beat_hit(next, "ram")
+	await _wait(0.12)
+	t.check("and leaves the next hit on the beat its two rings", vfx.hit_ring.runner_m() > 0.0)
+	next.queue_free()
 
 	# Ten rammed in one frame in a horde, then ten more every tenth of a second.
 	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
