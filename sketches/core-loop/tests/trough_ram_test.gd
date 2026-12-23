@@ -31,6 +31,7 @@ const BLOW_S := 0.1
 const ROLLS_OVER := 0.9
 const DUST_M := 6.0
 const AWAY := Vector3(230.0, 1.05, 480.0)
+const AWAY_TICKS := 12
 
 var _game
 var _course
@@ -91,7 +92,17 @@ func _build() -> void:
 		await physics_frame
 
 
+# The ball out of the way, and the lens with it: a half does not stay whole over either.
+func _go_away() -> void:
+	_game.player.reset_to(AWAY, Vector3.ZERO)
+	_game.camera.snap(Vector3.FORWARD)
+	for tick in AWAY_TICKS:
+		_game.player.reset_to(AWAY, Vector3.ZERO)
+		await physics_frame
+
+
 func _bring_down(i: int, half: int) -> void:
+	await _go_away()
 	_course.bring_down(i)
 	for tick in int(FALL_S * Engine.physics_ticks_per_second):
 		_game.player.reset_to(AWAY, Vector3.ZERO)
@@ -125,13 +136,14 @@ func _hit(i: int, half: int, speed: float) -> void:
 	var from: Vector3 = _half(i, half).global_position - way * (mid.y + RUN_UP_M)
 	from.y = _game.ctx.terrain.height(from.x, from.z) + 1.05
 	_game.player.reset_to(from, way * speed)
+	var puffs := _puffs()
 	# It is this fast when it gets there, whatever the slope takes on the way.
 	while _solid(i, half) and _beside(_game.player.ball_position(), LETS_GO_M, true).is_empty() \
 			and (_half(i, half).global_position - _game.player.ball_position()).dot(way) > -mid.y:
 		var v: Vector3 = _game.player.state.velocity
 		_game.player.set_velocity_now((v if v.length() > 1.0 else way).normalized() * speed)
 		await physics_frame
-	var kept := await _least_kept(int(HIT_S * Engine.physics_ticks_per_second))
+	var kept := await _least_kept(int(HIT_S * Engine.physics_ticks_per_second), puffs)
 	var gone: bool = not _half(i, half).visible and not _solid(i, half)
 	if speed < BREAKS_MPS:
 		_t.check("(b) " + name + "it stays a body", _half(i, half).visible and _solid(i, half), "kept %.0f %% %s" % [kept * 100.0, _blow])
@@ -147,14 +159,14 @@ func _fall_with(i: int, half: int) -> void:
 	_game.player.reset_to(line.at(mid.x) + Vector3.UP * 1.05, line.tangent(mid.x) * 25.0)
 	await physics_frame
 	_course.bring_down(i)
-	var kept := await _least_kept(int(FALL_S * Engine.physics_ticks_per_second))
+	var kept := await _least_kept(int(FALL_S * Engine.physics_ticks_per_second), _puffs())
 	_t.check("(c) %d Hz, span %d half %d: falling with its span the ball keeps its speed" % [Engine.physics_ticks_per_second, i, half], kept >= KEEPS, "%.0f %% %s" % [kept * 100.0, _blow])
 
 
 # The smallest share of its speed over ground the ball kept through any BLOW_S of these ticks in which it was beside a
 # piece of the trough. What it hits elsewhere on the map is not asked here, nor the legs of a span that still stands:
 # they end the look.
-func _least_kept(ticks: int) -> float:
+func _least_kept(ticks: int, puffs: Array) -> float:
 	var back := int(ceil(BLOW_S * Engine.physics_ticks_per_second))
 	var speeds := PackedFloat32Array([_speed()])
 	var least := 1.0
@@ -164,7 +176,7 @@ func _least_kept(ticks: int) -> float:
 	for tick in range(1, ticks + 1):
 		await physics_frame
 		speeds.append(_speed())
-		_see_dust()
+		_see_dust(puffs)
 		var beside := _beside(_game.player.ball_position(), LETS_GO_M, true)
 		if beside.any(func(name: String) -> bool: return name.ends_with("/Legs")):
 			_blow = "%s; then at the legs of the next span" % _blow
@@ -181,11 +193,18 @@ func _least_kept(ticks: int) -> float:
 	return least
 
 
-func _see_dust() -> void:
+# Where each cloud of dust went up last.
+func _puffs() -> Array:
+	return _course.get_node("Burst").find_children("*", "GPUParticles3D", true, false).map(func(puff: Node3D) -> Vector3: return puff.global_position)
+
+
+func _see_dust(before: Array) -> void:
 	var way: Vector3 = _game.player.state.velocity.slide(Vector3.UP).normalized()
-	for puff: GPUParticles3D in _course.get_node("Burst").find_children("*", "GPUParticles3D", true, false):
-		if puff.emitting:
-			_dust = minf(_dust, absf((puff.global_position - _game.player.ball_position()).dot(way.cross(Vector3.UP))))
+	var now := _puffs()
+	for i in now.size():
+		if now[i] != before[i]:
+			_dust = minf(_dust, absf((now[i] - _game.player.ball_position()).dot(way.cross(Vector3.UP))))
+			before[i] = now[i]
 
 
 func _speed() -> float:

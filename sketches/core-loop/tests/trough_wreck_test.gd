@@ -31,6 +31,7 @@ const ALONE_S := 6.0
 const CLEAR_M := 1.4
 # Out of the way of everything that falls.
 const AWAY := Vector3(230.0, 1.05, 480.0)
+const AWAY_TICKS := 12
 
 var _game
 var _course
@@ -240,8 +241,17 @@ func _on_piece(i: int, half: int, node: Node3D, place: Vector3) -> Vector3:
 	return _course.trough.line.locate(_course.trough.line.at(stands) + node.transform.affine_inverse() * place)
 
 
-func _alone() -> void:
+# The ball out of the way, and the lens with it: a half does not stay whole over either.
+func _go_away() -> void:
 	_game.player.reset_to(AWAY, Vector3.ZERO)
+	_game.camera.snap(Vector3.FORWARD)
+	for tick in AWAY_TICKS:
+		_game.player.reset_to(AWAY, Vector3.ZERO)
+		await physics_frame
+
+
+func _alone() -> void:
+	await _go_away()
 	for i in _course.trough.spans.size() - _course.trough.held_spans:
 		_drop(i)
 	for tick in int(ALONE_S * Engine.physics_ticks_per_second):
