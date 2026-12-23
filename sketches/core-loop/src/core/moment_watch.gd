@@ -55,6 +55,8 @@ const WARDEN_DRY_S := 40.0
 const ROLLING_MPS := 3.0
 const LOW_HULL := 0.3
 const PACK_M := 30.0
+# The rest after the crew's hello while the pilot's first words are owed, in a player's first run.
+const FIRST_RUN_REST := 12.0
 
 var director: Director
 var memory := LineMemory.blank()
@@ -528,11 +530,19 @@ func _watch_opening() -> void:
 		notice("opening")
 
 
-# A pilot's first words leave a full rest after the crew's hello: it starts when the hello has been
+# A pilot's first words leave a rest after the crew's hello: it starts when the hello has been
 # read, not when it went up.
 func _watch_greeting() -> void:
 	if _drawer.greeting() and director.first_call_due({"pilot": _pilot(), "facts": _facts()}):
-		director.spoke(_game.ctx.stages.world_of(_run().stage))
+		director.spoke(_game.ctx.stages.world_of(_run().stage), _hello_rest())
+
+
+# What the crew's hello leaves before the pilot's first words: 0 is a full rest. In a player's very
+# first run it is short, so that they are heard before the first Warden.
+func _hello_rest() -> float:
+	var facts := _facts()
+	var soon: bool = facts.runs == 0 and director.first_call_due({"pilot": _pilot(), "facts": facts})
+	return FIRST_RUN_REST if soon else 0.0
 
 
 func _pair(trigger: String) -> void:
@@ -543,7 +553,7 @@ func _pair(trigger: String) -> void:
 
 
 func _on_said(mood: String) -> void:
-	director.spoke(_game.ctx.stages.world_of(_run().stage))
+	director.spoke(_game.ctx.stages.world_of(_run().stage), _hello_rest() if mood == "exchange" else 0.0)
 	# The crew's hello is the first words of a morning when it plays.
 	if mood == "exchange":
 		director.forget("first_words")

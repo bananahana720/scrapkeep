@@ -19,6 +19,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 #   --plant-no-farewell     a fallen boss is left without a last word
 #   --plant-fresh-clock    the Warden's dry spell starts over whenever the ball leaves
 #   --plant-no-hello-rest  a pilot's first words are timed from when the hello went up
+#   --plant-full-first-rest  a first run's opening sits out a full rest after the hello
 
 const DIR := "user://moment_watch_test"
 const HZ := [60.0, 90.0, 120.0]
@@ -140,6 +141,11 @@ class NoHelloRest extends Watch:
 		pass
 
 
+class FullFirstRest extends Watch:
+	func _hello_rest() -> float:
+		return 0.0
+
+
 class NoFarewell extends Watch:
 	func _farewell(_boss: String) -> void:
 		pass
@@ -221,7 +227,8 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 		else (CutIsSaid if T.plant_active("--plant-cut-is-said")
 		else (FreshClock if T.plant_active("--plant-fresh-clock")
 		else (NoHelloRest if T.plant_active("--plant-no-hello-rest")
-		else (NoFarewell if T.plant_active("--plant-no-farewell") else Watch))))).new()
+		else (FullFirstRest if T.plant_active("--plant-full-first-rest")
+		else (NoFarewell if T.plant_active("--plant-no-farewell") else Watch)))))).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
 	watch.setup(game, drawer, _rows(unasked))
@@ -532,14 +539,24 @@ func _opening() -> void:
 	_play(second, 120.0, 0.1)
 	_t.eq("a later run has none of it", second[2].lines.filter(func(l): return l.begins_with("open.")), [])
 
-	# The crew's hello is slow to be read: the pilot's first words leave their rest after it.
+	# The crew's hello is slow to be read: the pilot's first words leave their rest after it. In the
+	# player's very first run that rest is short.
 	var met := _game(_profile("hello_first"), null, "pylon_engineer", ["opening"])
 	met[2].hello = 20.0
 	met[2].said.emit("exchange")
-	_play(met, 49.0, 0.1)
-	_t.eq("a pilot's first words wait a full rest after the hello is read", met[2].lines, [])
 	_play(met, 30.0, 0.1)
-	_t.eq("and are then said", met[2].lines.slice(0, 1), ["open.0"])
+	_t.eq("a first run's opening still waits after the hello is read", met[2].lines, [])
+	_play(met, 6.0, 0.1)
+	_t.eq("and follows it soon", met[2].lines.slice(0, 1), ["open.0"])
+	var lost := _profile("hello_later")
+	lost.add_stat("deaths", 1)
+	var later := _game(lost, null, "runner_gunner", ["opening"])
+	later[2].hello = 20.0
+	later[2].said.emit("exchange")
+	_play(later, 49.0, 0.1)
+	_t.eq("in a later run a pilot's first words wait a full rest", later[2].lines, [])
+	_play(later, 30.0, 0.1)
+	_t.eq("and are then said too", later[2].lines.slice(0, 1), ["their.0"])
 
 	# Another pilot's runs from the first quiet stretch to the last without a launch.
 	var other := _game(_profile("other_opening"), null, "runner_gunner", ["opening"])

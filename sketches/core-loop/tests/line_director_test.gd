@@ -197,6 +197,7 @@ func _initialize() -> void:
 	_after_a_scene()
 	_gates()
 	_turns()
+	_why_dropped()
 	_jokes_and_things()
 	_marks()
 	_turn()
@@ -735,6 +736,30 @@ func _turns() -> void:
 	_play(director, 90.0)
 	director.notice("flight_long")
 	_t.eq("and after it an answer may come again", _play(director, 0.1), ["b"])
+
+
+# A moment that was not looked at because another had the turn says why, not that it was never tried.
+func _why_dropped() -> void:
+	var let_go: Array = []
+	var note := func(moment: String, why: String): let_go.append("%s: %s" % [moment, why])
+	# The crew's word needs a shorter quiet than the rest, so past it the crew alone is tried.
+	var director := _director([_row("a", "flight_long"), _row("crew", "crew_rolled_past"), _row("n", "near_miss")])
+	director.dropped.connect(note)
+	director.notice("flight_long")
+	var said := _play(director, 0.1)
+	_play(director, 9.0)
+	director.notice("crew_rolled_past")
+	director.notice("near_miss")
+	said.append_array(_play(director, 3.0, _scene({"free": false})))
+	_t.eq("a moment passed over for the crew's turn is dropped for the rest", [said, let_go], [["a"], ["near_miss: resting"]])
+	# A line owed as it happens has the turn even with no rest to sit out.
+	let_go.clear()
+	director = _director([_row("c", "cage_thanks"), _row("n", "near_miss")])
+	director.dropped.connect(note)
+	director.notice("cage_thanks")
+	director.notice("near_miss")
+	_play(director, 3.0, _scene({"free": false}))
+	_t.eq("and one passed over for an owed line says it stood behind", let_go, ["near_miss: behind"])
 
 
 func _jokes_and_things() -> void:
