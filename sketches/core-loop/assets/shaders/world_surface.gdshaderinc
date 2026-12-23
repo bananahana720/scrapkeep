@@ -11,6 +11,8 @@ global uniform sampler2D world_deposits : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D world_cover : filter_linear, repeat_disable;
 global uniform sampler2D world_lava : filter_linear, repeat_disable;
 global uniform sampler2D world_bedding : filter_linear, repeat_enable;
+global uniform sampler2DArray world_works : filter_linear_mipmap, repeat_disable;
+global uniform vec4 world_works_rect;
 global uniform vec2 world_dip;
 global uniform vec3 world_excavation;
 global uniform float world_column_m;
@@ -352,5 +354,7 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 	s.ah.rgb *= 0.84 + 0.36 * wash;
 	return world_finish(s, p, n, max(length(dx), length(dy)), wet);
 }
+
+#include "res://assets/shaders/mine_ground.gdshaderinc"
 
 #endif

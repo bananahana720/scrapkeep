@@ -9,7 +9,7 @@ import { isMain } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
-const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6|--camp [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--travel=4] [--hud] [--size=2560x1440] [--stay=600] [--tour="home 7; snap"]
+const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6|--camp [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--travel=4] [--hud] [--size=2560x1440] [--stay=600] [--tour="home 7; snap"] [--pilot=pylon_engineer] [--ball-look=forged]
 node scripts/look-walk.mjs <same folder> --do="reload res://a.gdshaderinc; snap 0 3"
 Draws the park through the chase camera at stops along the road to its Warden. --at names the places instead. --jitter=4 draws fractional shifts every fourth stop. --travel=4 adds millimetre probes and a 30 m pass every fourth stop. Use scripts/flicker.py to measure.
 --tour gives the orders up front, for a machine that cannot be talked to: outside Camp they run after the stops. A ride must not run on --fixed-fps: the ball and the lens stand still there.
@@ -29,6 +29,8 @@ export function toolArgs(argv) {
       hud: { type: "boolean" },
       size: { type: "string", default: "2560x1440" },
       stay: { type: "string" },
+      pilot: { type: "string" },
+      "ball-look": { type: "string" },
       do: { type: "string" },
       camp: { type: "boolean" },
       tour: { type: "string" },

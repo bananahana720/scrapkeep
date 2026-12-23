@@ -19,7 +19,7 @@ const EventDirector := preload("res://src/world/event_director.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 # Every kind the HUD toasts (ruling cx: a Warden break, a rout and a core toast no longer all fire).
-const EXPECTED_TOASTS: Array[String] = ["run_ended", "player_died", "milestone_won", "scrap_lost", "core_gained", "event_announced", "event_ended", "boss_phase_changed"]
+const EXPECTED_TOASTS: Array[String] = ["run_ended", "player_died", "milestone_won", "event_announced", "boss_phase_changed"]
 
 # The v2 W1 contract holds together:
 #   - CONTRACTS.md's Icons section lists exactly the registry's ids, every id resolves
@@ -155,11 +155,17 @@ func _check_toast_contrast() -> void:
 
 func _check_objective_contrast() -> void:
 	var low_rows := []
+	var line := ObjectiveView.new()
 	for id in Objectives.ROWS:
-		var ratio := UiTokens.contrast(Hud.row_color(id), UiTokens.INK)
+		line.set_objective("", String(id), Hud.row_color(id))
+		var inks := line.word_colors()
+		var ratio := INF if not inks.is_empty() else 0.0
+		for ink in inks:
+			ratio = minf(ratio, UiTokens.contrast(ink, UiTokens.INK))
 		if ratio < 4.5:
 			low_rows.append("%s:%.2f" % [id, ratio])
-	_report("objective contrast", low_rows.is_empty(), "low objective rows %s" % [low_rows])
+	line.free()
+	_report("objective contrast", low_rows.is_empty(), "the goal line's ink over the dark edge: low rows %s" % [low_rows])
 
 
 func _check_prompt_parse() -> void:

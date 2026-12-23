@@ -20,6 +20,7 @@ var jitter := 0
 var travel := 0
 var rays := {}
 var hud := false
+var pilot := ""
 var stay := 0.0
 var later := PackedStringArray()
 var take := 1
@@ -45,6 +46,7 @@ func _initialize() -> void:
 			"--jitter": jitter = value.to_int()
 			"--travel": travel = value.to_int()
 			"--hud": hud = true
+			"--pilot": pilot = value
 			"--stay": stay = value.to_float()
 			"--tour": later = arg.trim_prefix("--tour=").split(";", false)
 			"--size": size = Vector2i(value.get_slice("x", 0).to_int(), value.get_slice("x", 1).to_int())
@@ -72,7 +74,7 @@ func _run() -> void:
 	game.ctx.rng.seed = 1
 	game.run.run_seed_override = 1
 	game.flow.press_start()
-	game.flow.choose_class(0)
+	game.flow.choose_class(maxi(0, game.flow.classes.find_custom(func(row): return row.id == pilot)))
 	if stage != 1:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 	var terrain = game.ctx.terrain
