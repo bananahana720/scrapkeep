@@ -2314,6 +2314,9 @@ func _process(delta: float) -> void:
 			signs.append_array(flourish.keep_clear_rects())
 		if way_picture.shown():
 			signs.append(way_picture.rect())
+		var crew = game.get_node_or_null("Workshop")
+		if crew != null:
+			signs.append_array(crew.bubble.card_rects())
 		edge_markers.sign_rects = signs
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)
