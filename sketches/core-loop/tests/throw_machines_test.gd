@@ -19,7 +19,8 @@ const ThrowPlayer := preload("res://tests/support/throw_player.gd")
 
 # What a ball has when it leaves the road.
 const GOAL_MPS := 17.0
-const GOAL := {"two": 14, "none": 6, "forward": 4, "look": 3, "steer": 6, "timed": 12}
+# "two_forward": who only holds W still meets two machines. 12, not 14: above cruise W now turns the ball back to the view.
+const GOAL := {"two": 14, "two_forward": 12, "none": 6, "forward": 4, "look": 3, "steer": 6, "timed": 12}
 # The truck ramp points straight down the pit. What a ball has at this point was measured on the ramp's own shape.
 const RAMP := Vector2(130.0, 100.0)
 const RAMP_MPS := [25.0, 29.0, 34.0]
@@ -94,7 +95,7 @@ func _run() -> void:
 		got["none"] = await _table(90, "game", "none", [GOAL_MPS], wide)
 		for who in ["forward", "look", "steer", "timed"]:
 			got[who] = await _table(90, "game", who, [GOAL_MPS], wide)
-			_t.check("two hits for %s" % who, got[who][2] >= GOAL["two"], "%d of 15" % got[who][2])
+			_t.check("two hits for %s" % who, got[who][2] >= GOAL["two_forward" if who == "forward" else "two"], "%d of 15" % got[who][2])
 		_t.check("no keys seldom finish", got["none"][4] <= GOAL["none"], "%d of 15" % got["none"][4])
 		_t.check("holding W seldom finishes", got["forward"][4] <= GOAL["forward"], "%d of 15" % got["forward"][4])
 		_t.check("turning only the view finishes some", got["look"][4] >= GOAL["look"] and got["look"][4] > got["forward"][4], "%d of 15" % got["look"][4])
