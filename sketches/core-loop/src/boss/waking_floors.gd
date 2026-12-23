@@ -58,7 +58,6 @@ const HELP_FIRST := 10.0
 const SEATS := 12
 const ENTRY_RADIUS := 42.0
 const SEAT_AWAY := 35.0
-const ROLLING := 3.0
 const RISE_SECONDS := 1.2
 const SEAT_DROP := 26.0
 const FIRST_AFTER := 5.5
@@ -497,16 +496,17 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 	return "loose"
 
 
-# It comes up ahead of the ball's own way, or ahead of the view if the ball hardly rolls. The seat
-# is taken once, the moment the ball comes in, and nothing about the ball or the view changes.
+# It comes up ahead of the view: a ball let in from a kept run may fly one way and look another.
+# The seat is taken once, the moment the ball comes in, and nothing about the ball or the view changes.
+# It keeps its distance from where the ball rolls while it comes up, too.
 func arrive(ball: Vector3, travel: Vector3, gaze: Vector3) -> void:
-	var way := travel if Vector2(travel.x, travel.z).length() >= ROLLING else gaze
-	way = (way * Vector3(1, 0, 1)).normalized()
+	var way := (gaze * Vector3(1, 0, 1)).normalized()
+	var there := ball + travel * Vector3(1, 0, 1) * RISE_SECONDS * 1.15
 	var least := INF
 	for i in SEATS:
 		var place := seat_at(i)
 		var to := (place - ball) * Vector3(1, 0, 1)
-		if to.length() < SEAT_AWAY:
+		if place.distance_to(Geometry3D.get_closest_point_to_segment(place, ball, there)) < SEAT_AWAY:
 			continue
 		var off := absf(to.signed_angle_to(way, Vector3.UP))
 		if off < least:
