@@ -5,7 +5,8 @@ extends SceneTree
 #   --kinds=a,b   chaser, lobber, ramp_flipper, plated_brute, hooker, mag_trapper (all)
 #   --paces=14,20 metres per second (10, 14, 20, 28)
 #   --paths=past,at,turn,hand   beside them, over them, round a circle through them, steered as by hand (all four)
-#   --answers     the ball reads each warning instead and turns by 45 degrees, or changes its speed by a third
+#   --answers     the ball reads each warning instead and answers it with a player's keys (Rig.ANSWERS)
+#   --rolls=3     this many rolls for each row (1)
 #   --hz=60       physics ticks a second (90)
 #   --blows       one line for each blow as well
 #
@@ -21,7 +22,6 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 
 const PATHS := ["past", "at", "turn", "hand"]
 const PACES := [10.0, 14.0, 20.0, 28.0]
-const ANSWERS := ["turns 45", "speed by a third"]
 
 
 func _initialize() -> void:
@@ -47,14 +47,21 @@ func _run(game) -> void:
 	print("hits | machine | ball | m/s | marks | broken | sent back | landed | lands % | misses: m outside (median) | s off (median) | early/late | in/out (left/right) | hurt")
 	for kind in kinds:
 		if "--answers" in OS.get_cmdline_user_args():
-			for answer in ANSWERS:
+			for answer in Rig.ANSWERS:
 				for pace in paces:
-					_say(kind, answer, pace, await rig.roll(kind, "past", pace, answer))
+					_say(kind, answer, pace, await _rolls(rig, kind, "past", pace, answer))
 		else:
 			for path in _list("paths", PATHS):
 				for pace in paces:
-					_say(kind, path, pace, await rig.roll(kind, path, pace))
+					_say(kind, path, pace, await _rolls(rig, kind, path, pace))
 	quit(0)
+
+
+func _rolls(rig, kind: String, path: String, pace: float, answer := "") -> Array:
+	var blows := []
+	for i in int(_list("rolls", [1])[0]):
+		blows.append_array(await rig.roll(kind, path, pace, answer))
+	return blows
 
 
 func _list(name: String, all: Array) -> Array:
