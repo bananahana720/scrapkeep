@@ -1069,7 +1069,9 @@ func _live_sfx_voices() -> int:
 
 
 func _is_telegraph(kind: String, sound: String) -> bool:
-	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind)
+	# The caisson answer must carry across the bowl. Keep the music
+	# stinger that uses the same anvil on its ordinary mix.
+	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind) or (kind == "world_fact" and sound == "fleet_anvil")
 
 
 func _focus() -> void:
@@ -2099,16 +2101,18 @@ func _stage_theme(stage: int) -> int:
 	return MusicRows.stage_theme(stages.of(stage), stages)
 
 
-func _boss_track() -> String:
-	var track := "brindle"
+func _boss_row() -> Dictionary:
 	var stages = ctx.get("stages") if ctx != null else null
 	var run = ctx.get("run") if ctx != null else null
 	if stages == null or run == null:
-		return track
+		return {}
 	var world: int = stages.world_of(int(run.stage))
 	var flow = ctx.get("flow")
-	var row: Dictionary = flow.boss_row(world) if flow != null and flow.has_method("boss_row") else Worlds.boss_of(world)
-	track = str(row.get("music", "brindle"))
+	return flow.boss_row(world) if flow != null and flow.has_method("boss_row") else Worlds.boss_of(world)
+
+
+func _boss_track() -> String:
+	var track := str(_boss_row().get("music", "brindle"))
 	if not track in MusicEngine.BOSS_TRACKS:
 		_warn_music_once("boss_track_" + track, "music: boss track '%s' has no music yet; playing brindle" % track)
 		return "brindle"
@@ -3659,6 +3663,10 @@ func wire_optional() -> void:
 			_warden_charging = false
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
+	_listen_optional(events, "caisson_roof", func(at: Vector3):
+		play_at("world_fact", at, 0.0, 1.0, "SFX", "cave_in_rumble", 2))
+	_listen_optional(events, "caisson_knock", func(at: Vector3, speed: float):
+		play_at("world_fact", at, lerpf(-9.0, 4.0, clampf(speed / 35.0, 0.0, 1.0)), 1.0, "SFX", "fleet_anvil", 2))
 	_listen_optional(events, "rail_fell", _on_rail_fell)
 	_listen_optional(events, "hung_machine_ended", _on_hung_machine_ended)
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
@@ -5085,6 +5093,9 @@ func _run_modifiers() -> Array:
 
 
 func _boss_entry(music: String) -> String:
+	var own := String(_boss_row().get("pack", ""))
+	if own != "" and pack_available.call(own):
+		return own
 	return TuneMoments.remixed(music, PhaseMusic.entry_track(music, pack_available), _remixes, tune_available)
 
 
@@ -5261,7 +5272,7 @@ func _on_boss_defeated() -> void:
 	_boss_arena_track = ""
 	_boss_phase = 1
 	_phase_music_done = 0
-	if _played_off:
+	if _played_off or bool(_boss_row().get("quiet_end", false)):
 		_played_off = false
 		return
 	on_beat("boss_defeated", 0.0, true)
@@ -5970,14 +5981,15 @@ var _played_off := false
 
 
 # The band leaves a bar at a time: the drums, then the bass, then the rest over two bars. Nothing is cut short.
-func band_walks_out() -> void:
+# `leaves` is who goes first, second and last.
+func band_walks_out(leaves: Array[String] = ["drums", "bass", "other"]) -> void:
 	if not ace_playing():
 		return
 	var bar := _bar_len()
 	var at := engine.next_bar()
-	ace.trim_at(at, {"drums": 0.0}, bar / 8)
-	ace.trim_at(at + bar, {"drums": 0.0, "bass": 0.0}, bar / 2)
-	ace.trim_at(at + 2 * bar, {"drums": 0.0, "bass": 0.0, "other": 0.0}, 2 * bar)
+	ace.trim_at(at, {leaves[0]: 0.0}, bar / 8)
+	ace.trim_at(at + bar, {leaves[0]: 0.0, leaves[1]: 0.0}, bar / 2)
+	ace.trim_at(at + 2 * bar, {leaves[0]: 0.0, leaves[1]: 0.0, leaves[2]: 0.0}, 2 * bar)
 	_log_cue(["boss_phase_music", "walks_out", "bar", at, 1.0])
 
 

@@ -889,8 +889,9 @@ FLUME_DRUM = (230.0, 480.0)
 FLUME_FLOOR = -14.0
 FLUME_WALL = (40.0, 42.0)
 FLUME_TOWER = (345.0, 600.0)
-FLUME_ANCHOR = (230.0, -2.0, 470.0)
-FLUME_PARAPET = (("W", 462.0, 504.0), ("N", 212.0, 268.0), ("S", 220.0, 238.0))
+FLUME_ANCHOR = (230.0, -2.0, 480.0)
+# Open on the sides a ball arrives from.
+FLUME_PARAPET = (("N", 212.0, 268.0),)
 FLUME_LINE_CROSSINGS = ((188.0, 445.0), (189.0, 441.0), (253.0, 438.0))
 
 
@@ -1007,25 +1008,15 @@ def build_penstock_tower():
             slab(e, [(p[0], p[2]) for p in pc], plo[1], phi[1], col("concrete_lt"))
     # Drum kept open to the sky (steel roof trusses and tall perimeter posts removed for fight sightlines).
     ring_pts = [(cx - 43.0, cz - 43.0), (cx + 43.0, cz - 43.0), (cx + 43.0, cz + 43.0), (cx - 43.0, cz + 43.0)]
+    # Covers of the old inlets, flat in the leaning wall: the ball rolls along it on the bank.
+    skin = cz - (d0 + (d1w - d0) * 8.0 / 14.0 - inset)
     for dx in (-16.0, 0.0, 16.0):
-        x = cx + dx
-        wall = cz - (d0 + (d1w - d0) * 8.0 / 14.0)
-        a, b = L(x, -6.0, wall - 0.5), L(x, -6.0, wall + 2.6)
-        tube(st, a, b, 2.3, 16, col("copper"))
-        tube(st, vadd(b, sky.norm(vsub(b, a)), -0.4), vadd(b, sky.norm(vsub(b, a)), 0.2), 2.9, 16, col("copper_dk"))
-        hub = vadd(b, sky.norm(vsub(b, a)), 1.2)
-        tube(st, vadd(b, sky.norm(vsub(b, a)), 0.2), hub, 0.25, 6, col("iron"))
-        wheel(st, hub, sky.norm(vsub(b, a)), 1.6, 0.18, 6, 12, col("copper"), col("iron"))
+        face = L(cx + dx, -6.0, skin)
+        out = sky.norm(vsub(L(cx + dx, -6.0 + (d1w - d0) / 14.0, skin + 1.0), face))
+        for radius, proud, tint in ((2.9, 0.04, "copper_dk"), (2.3, 0.09, "copper")):
+            tube(st, vadd(face, out, -0.5), vadd(face, out, proud), radius, 16, col(tint))
     ax, ay, az = FLUME_ANCHOR
     hp = {"hp_0": (ax, ay + 1.6, az), "hp_1": (ax - 3.1, ay + 4.0, az + 3.9), "hp_2": (ax + 3.1, ay + 4.0, az - 3.9)}
-    for key in ("hp_1", "hp_2"):
-        c = L(*hp[key])
-        out = sky.norm(vsub(c, L(ax, ay + 4.0, az)))
-        u, v = frame(out)
-        for k in range(8):
-            a0, a1 = TAU * k / 8, TAU * (k + 1) / 8
-            p = lambda r, a: vadd(vadd(c, u, r * math.cos(a)), v, r * math.sin(a))
-            exempt["ancient_lens"].poly([p(0.5, a0), p(0.85, a0), p(0.85, a1), p(0.5, a1)], col("lens"), up=out)
 
     me, ms = mid["enamel"], mid["steel"]
     for k, (y0, y1) in enumerate(((FLUME_FLOOR, 30.0), (30.0, 60.0), (60.0, 80.0), (80.0, 87.0), (87.0, 90.0))):
@@ -1139,9 +1130,9 @@ def build_penstock_tower():
             "shells": (s1, s2), "shell_slot": "enamel", "clear": CLEAR}
 
 
-PIT_FEET = ((12.0, 10.0), (-12.0, 10.0), (-12.0, -10.0), (12.0, -10.0))
+PIT_FEET = ((11.63, 9.69), (-11.63, 9.69), (-11.63, -9.69), (11.63, -9.69))
 PIT_TOPS = ((6.0, 5.0), (-6.0, 5.0), (-6.0, -5.0), (6.0, -5.0))
-PIT_FOOT_Y, PIT_DECK_Y = -12.0, 104.5
+PIT_FOOT_Y, PIT_DECK_Y = -4.8, 104.5
 PIT_ROPE = (0.882, 0.0, 0.470)
 PIT_PERP = (-0.470, 0.0, 0.882)
 PIT_WHEEL_Y, PIT_WHEEL_R = 113.0, 7.0
@@ -1233,7 +1224,8 @@ def pit_back():
 def pit_footings(drawn, solid):
     """A poured pedestal under each leg and back strut, the same block drawn and solid."""
     flat = ((1.0, 0.0, 0.0), UP, (0.0, 0.0, 1.0))
-    blocks = [(pit_leg(i, -7.0), 1.65, 1.65, flat, -9.8, -6.4) for i in range(4)]
+    # The dish is 3.2 m deep where the legs stand in it.
+    blocks = [(pit_leg(i, -3.2), 1.65, 1.65, flat, -6.0, -2.6) for i in range(4)]
     for f, t in pit_back():
         along = sky.norm((t[0] - f[0], 0.0, t[2] - f[2]))
         c = vlerp(f, t, (0.6 - f[1]) / (t[1] - f[1]))

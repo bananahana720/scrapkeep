@@ -94,6 +94,14 @@ func _init() -> void:
 	visible = false
 
 
+# Both forms at once, for whoever compiles them before the first aim.
+static func warm_view() -> Node3D:
+	var mark := new()
+	mark._piece("Fine", mark._fine, mark._bright)
+	mark.show()
+	return mark
+
+
 # A mark on a machine: larger, seen through whatever it wears, and without the spot lamp.
 func on_machine() -> void:
 	share = Vector2(0.045, 0.085)

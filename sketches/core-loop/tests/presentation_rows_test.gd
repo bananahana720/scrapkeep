@@ -149,14 +149,17 @@ func _process(_delta: float) -> bool:
 			var banner = _game.presentation.banner
 			# The banner waits for whoever holds the card; put them away and it takes its turn.
 			ClearScreen.now(_game)
+			# A find waits for a ball in the air as well, and the step below would count as one long flight.
+			_game.player.state.grounded = true
+			_game.player.state.velocity = Vector3.ZERO
 			_game.ctx.screen_busy.step(ScreenBusy.FIND_HOLD)
 			banner._process(0.0)
 			_check("discovery moment", fanfare.size() == 1 and banner.shown == 1 and _game.presentation.vfx.ring_count() == 1,
 				"the fanfare on the beat, the banner '%s', and one ring on the ball" % banner.last_title)
 			var unseal: Array = _audio.cue_log.filter(func(c: Array): return c[0] == "beacon_unsealed" and c[1] == "stinger_unseal" and c[2] == "beat")
 			var stop: Array = _game.presentation.juice.hit_stop_log.filter(func(e: Array): return e[2] == "beacon_unsealed")
-			_check("unseal", unseal.size() == 1 and stop.size() == 1 and _game.presentation.vfx.spawned.get("beacon_unsealed", 0) >= 2,
-				"the unseal stinger on the beat, a hit-stop request and a flash over the beacon")
+			_check("unseal", unseal.size() == 1 and stop.size() == 1 and _game.presentation.vfx.spawned.get("beacon_unsealed", 0) == 0,
+				"the unseal stinger on the beat, a hit-stop request and no mark over the falling Warden")
 			# The shell is read at rest. The ball is live: the scrap lost above kicked the shell's
 			# spring (-0.22, still 1.02x 600 ms on, this check's old limit) and every piece of scrap
 			# it rolls over kicks it again (0.05 and up), so the value passed or failed on the frame it

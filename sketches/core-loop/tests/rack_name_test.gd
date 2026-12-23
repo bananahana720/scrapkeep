@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60
 extends SceneTree
 
 # A rack names the one piece the ball is heading for before the hit, and the ball says what it got right after it.

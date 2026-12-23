@@ -4,6 +4,7 @@ render_mode cull_back;
 // The granite pillars of World 3, baked by tools/park_cliff_bake.gd and carved by tools/park_crags.py.
 #include "res://assets/park/cliff_lens.gdshaderinc"
 #include "res://assets/park/highdraft_surface.gdshaderinc"
+#include "res://assets/shaders/sun_floor.gdshaderinc"
 
 // The brightest of TONES in tools/park_crags.py, and STREAK_MOST of tools/cliff_mesher.gd.
 const float TONE_MOST = 1.2;
@@ -13,6 +14,11 @@ varying vec3 v_world;
 
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (IN_SHADOW_PASS) {
+		// The rim and the ledges are floor. The walls stay where they stand.
+		float level = smoothstep(0.6, 0.85, normalize(mat3(MODEL_MATRIX) * NORMAL).y);
+		VERTEX -= inverse(mat3(MODEL_MATRIX)) * INV_VIEW_MATRIX[2].xyz * sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX) * level;
+	}
 }
 
 void fragment() {
