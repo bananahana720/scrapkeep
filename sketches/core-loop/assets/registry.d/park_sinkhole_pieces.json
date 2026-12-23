@@ -477,7 +477,7 @@
    "loader": "src/presentation/dig_scenery.gd (BASALT_CLIFFS via _place_basalt_cliffs)",
    "provenance": {
     "recipe": "tools/blender/park/basalt_cliff.py",
-    "notes": "Cliff of about 190 single basalt columns (22 m x 17 m, 7.1k triangles near, 2.5k far), each with its own height, break and cross joints, a stair of stumps at the foot and thin broken pieces on the tops. Convex solids of the rolling line. Procedural, no texture of its own."
+    "notes": "Cliff of about 185 single basalt columns (22 m x 17 m, 6.9k triangles near, 2.2k far), each with its own height, break and cross joints, a stair of stumps at the foot and thin broken pieces on the tops. Convex solids of the rolling line. Procedural, no texture of its own."
    }
   },
   {
