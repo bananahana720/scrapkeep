@@ -1756,7 +1756,7 @@ func _build_augment_visuals() -> void:
 
 
 static func _add_aug_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	var n := (b - a).cross(c - a)
+	var n := (c - a).cross(b - a)
 	if n.length_squared() < 1e-10:
 		return
 	n = n.normalized()
@@ -1778,20 +1778,17 @@ static func _add_oct_band(st: SurfaceTool, y0: float, y1: float, r0: float, r1: 
 		var p10 := Vector3(cos(a1) * r0, y0, sin(a1) * r0)
 		var p11 := Vector3(cos(a1) * r1, y1, sin(a1) * r1)
 		var p01 := Vector3(cos(a0) * r1, y1, sin(a0) * r1)
-		_add_aug_quad(st, p00, p01, p11, p10)
+		_add_aug_quad(st, p00, p10, p11, p01)
 
 
-static func _add_oct_cap(st: SurfaceTool, y: float, r: float, up: bool, segs := 8) -> void:
+static func _add_oct_cap(st: SurfaceTool, y: float, r: float, segs := 8) -> void:
 	var center := Vector3(0.0, y, 0.0)
 	for i in segs:
 		var a0 := TAU * float(i) / float(segs)
 		var a1 := TAU * float(i + 1) / float(segs)
 		var p0 := Vector3(cos(a0) * r, y, sin(a0) * r)
 		var p1 := Vector3(cos(a1) * r, y, sin(a1) * r)
-		if up:
-			_add_aug_tri(st, center, p1, p0)
-		else:
-			_add_aug_tri(st, center, p0, p1)
+		_add_aug_tri(st, center, p0, p1)
 
 
 static func _build_coiled_mast_mesh(height: float) -> ArrayMesh:
@@ -1799,8 +1796,7 @@ static func _build_coiled_mast_mesh(height: float) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_add_oct_band(st, 0.04, height - 0.06, 0.25, 0.15, 8)
 	_add_oct_band(st, height - 0.06, height, 0.15, 0.21, 8)
-	_add_oct_cap(st, height, 0.21, true, 8)
-	_add_oct_cap(st, 0.04, 0.25, false, 8)
+	_add_oct_cap(st, height, 0.21, 8)
 	for k in 3:
 		var a := TAU * float(k) / 3.0
 		var dir := Vector3(cos(a), 0.0, sin(a))
@@ -1811,7 +1807,7 @@ static func _build_coiled_mast_mesh(height: float) -> ArrayMesh:
 		var t1 := dir * 0.20
 		var y_lo := 0.08
 		var y_hi := height - 0.10
-		_add_aug_quad(st, b1 - tan_v + Vector3.UP * y_lo, t1 - tan_v + Vector3.UP * y_hi, t1 + tan_v + Vector3.UP * y_hi, b1 + tan_v + Vector3.UP * y_lo)
+		_add_aug_quad(st, b1 - tan_v + Vector3.UP * y_lo, b1 + tan_v + Vector3.UP * y_lo, t1 + tan_v + Vector3.UP * y_hi, t1 - tan_v + Vector3.UP * y_hi)
 		_add_aug_quad(st, b0 + tan_v + Vector3.UP * y_lo, t0 + tan_v + Vector3.UP * y_hi, t1 + tan_v + Vector3.UP * y_hi, b1 + tan_v + Vector3.UP * y_lo)
 		_add_aug_quad(st, b1 - tan_v + Vector3.UP * y_lo, t1 - tan_v + Vector3.UP * y_hi, t0 - tan_v + Vector3.UP * y_hi, b0 - tan_v + Vector3.UP * y_lo)
 	return st.commit()
@@ -1835,13 +1831,11 @@ static func _build_insulator_coils_mesh(height: float) -> ArrayMesh:
 static func _build_pylon_plate_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_oct_band(st, -0.06, -0.02, 0.66, 0.72, 8)
 	_add_oct_band(st, -0.02, 0.04, 0.72, 0.72, 8)
 	_add_oct_band(st, 0.04, 0.08, 0.72, 0.62, 8)
-	_add_oct_cap(st, 0.08, 0.62, true, 8)
-	_add_oct_cap(st, -0.06, 0.66, false, 8)
+	_add_oct_cap(st, 0.08, 0.62, 8)
 	_add_oct_band(st, 0.08, 0.14, 0.36, 0.30, 8)
-	_add_oct_cap(st, 0.14, 0.30, true, 8)
+	_add_oct_cap(st, 0.14, 0.30, 8)
 	return st.commit()
 
 
