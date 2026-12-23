@@ -83,6 +83,13 @@ const WATER_SURFACES := {
 const HIDDEN_DRAPE_MESHES := {
 	"dam_the_eye": ["dam_the_eye", "dam_the_eye_detail1", "dam_the_eye_detail2"],
 }
+# Draped concrete decks lifted slightly (<= 0.3 m) to clear Terrain3D's finer grid, with ragged sand over edges.
+const SANDED_DRAPE_LIFT_M := 0.16
+const SANDED_DRAPE_RECIPES := ["dam_spillway_tunnel"]
+# Poured slabs whose flush front edge meets flat sand: Vector4(local_z_edge, inward_sign, reach_m, 1.0).
+const FRONT_SAND_EDGES := {
+	"dam_east_abutment": Vector4(30.0, -1.0, 2.0, 1.0),
+}
 # Detail shells that keep their authored vertex colours (e.g. timber ties and concrete rail bed on a sandstone ridge).
 const KEEP_DETAIL_PAINT := ["dam_incline_spine_detail1"]
 # The general enamel slot covers everything from canyon fins to ceramic flumes.
@@ -122,6 +129,9 @@ const EXPOSED_FACES := {
 	"liner_wasteway_chute": LINER,
 	"half_pipe_concrete": LINER,
 	"weir_apron": preload("res://assets/park/weir_apron.tres"),
+	"dam_spillway_tunnel": preload("res://assets/park/weir_apron.tres"),
+	"dam_east_abutment": preload("res://assets/park/weir_apron.tres"),
+	"dam_cliff_rooms_west": SANDSTONE,
 	"flume_intake_16": CONDUIT,
 	"flume_reach_120": CONDUIT,
 	"flume_siphon_span": CONDUIT,
@@ -750,6 +760,7 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			# Match the parent drape's skin_lift so ties, rails and concrete edge stay above the rock skin.
 			view.position.y += 0.075
 			continue
+		var row_face: Material = null if String(view.name) == "dam_spillway_tunnel_arch" else face
 		var view_lower := String(view.name).to_lower()
 		for i in view.mesh.get_surface_count():
 			var active := view.get_surface_override_material(i)
@@ -758,23 +769,30 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			if active == null:
 				continue
 			var slot := String(active.resource_name).to_lower()
-			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or ((face == FOUNDRY or face == PAINTED_DECK) and slot == "steel"):
-				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else face
+			if active == SANDSTONE or active == row_face or slot == "slickrock" or (row_face != null and slot == "enamel") or ((row_face == FOUNDRY or row_face == PAINTED_DECK) and slot == "steel"):
+				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else row_face
 				view.set_surface_override_material(i, finish)
 				if finish == POURED and recipe in FOOTED:
 					view.set_instance_shader_parameter(&"foot_y", (row_node as Node3D).position.y)
-				if face == SANDSTONE and slot == "enamel":
+				if row_face == SANDSTONE and slot == "enamel":
 					# Leave room for the terrain's finer triangles between baked samples.
 					view.set_instance_shader_parameter(&"skin_lift", 0.065)
+				if FRONT_SAND_EDGES.has(recipe):
+					view.set_instance_shader_parameter(&"front_sand_edge", FRONT_SAND_EDGES[recipe])
+				if recipe in SANDED_DRAPE_RECIPES and String(view.name) in [recipe, recipe + "_detail1", recipe + "_detail2"]:
+					var ext := view.mesh.get_aabb().size * 0.5
+					view.set_instance_shader_parameter(&"skin_lift", SANDED_DRAPE_LIFT_M)
+					view.set_instance_shader_parameter(&"slab_half_m", Vector2(maxf(4.0, ext.x), maxf(4.0, ext.z)))
+					view.set_instance_shader_parameter(&"slope_drift", 1.0)
 				if pool != null and (finish == DECK or finish == SANDSTONE):
 					pool.reflect_on(view, finish == DECK)
 				if WATER_SURFACES.has(recipe):
 					view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				elif face == DECK:
+				elif row_face == DECK:
 					view.set_instance_shader_parameter(&"half_m", maxf(1.0, view.mesh.get_aabb().size.x * 0.5))
 					if recipe in MARKED_LIP:
 						view.set_instance_shader_parameter(&"lip_m", view.mesh.get_aabb().end.z)
-				elif face == CHANNEL or face == LINER:
+				elif row_face == CHANNEL or row_face == LINER:
 					view.set_instance_shader_parameter(&"bank_m", maxf(3.0, view.mesh.get_aabb().size.x * 0.5 - 2.5))
 				continue
 			if _dress_w1_slot(view, i, slot):
