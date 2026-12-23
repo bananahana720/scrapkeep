@@ -568,6 +568,9 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 				var rim := smoothstep(-course.mouth_m - course.apron_m, -course.mouth_m, s)
 				var bank := 4.4 * shoulder * rim * smoothstep(seam, course.throat(), s)
 				point.y = minf(course.start.y - course.bore.y * 0.55, point.y + bank)
+			# The dry sheet under the water starts below it: flush, its edge catches a ball on the floor.
+			if absi(i) < TROUGH_SIDE and s >= seam - 0.01:
+				point.y -= APRON_SINK
 			row.append(point)
 		out.append(row)
 	return out
