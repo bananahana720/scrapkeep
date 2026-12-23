@@ -11,7 +11,7 @@ const View := preload("res://src/combat/rival_view.gd")
 const Aim := preload("res://src/combat/rival_aim.gd")
 
 const FISH := {
-	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "leap_longest": 3.6,
+	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "comes_in_low": 0.6, "leap_longest": 3.6,
 	"view_metres": [18.0, 26.0, 36.0], "view_degrees": [35.0, 48.0, 24.0], "stays_off": 32.0, "shortest": 8.0,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
@@ -520,13 +520,14 @@ func seconds_over(to: Vector3, least := 0.0) -> float:
 
 # Where a flight to this place really ends: a slab, a deck or a slope can meet its body a few metres before.
 # The ground's own height does not know them, and a line down its middle passes beside an edge its body lands on.
+# Flown tick by tick it comes in lower than on paper, so an edge it would only just clear counts as met.
 func touches_down(to: Vector3, seconds: float) -> Vector3:
 	var t := 0.9
-	var high := global_position.lerp(to, t) + Vector3.UP * GRAVITY * seconds * seconds * 0.5 * t * (1.0 - t)
+	var high := global_position.lerp(to, t) + Vector3.UP * (GRAVITY * seconds * seconds * 0.5 * t * (1.0 - t) - float(FISH.comes_in_low))
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _shape.shape
 	query.transform = Transform3D(_shape.global_basis, high + _shape.global_position - global_position)
-	query.motion = to + Vector3.UP * 0.3 - high
+	query.motion = to - high
 	query.collision_mask = Hitscan.WORLD
 	var share := get_world_3d().direct_space_state.cast_motion(query)[0]
 	return to if share >= 1.0 else high + query.motion * share
