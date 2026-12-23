@@ -16,7 +16,7 @@ import { lastPushed } from "./commit-identity.mjs";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 import { godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
-import { CORES, enterQueue } from "./lib/queue.mjs";
+import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
 import { defaultBase } from "./preflight.mjs";
 
@@ -336,6 +336,7 @@ export function loadCheck(
     all = false,
     base,
     push = false,
+    planned = () => {},
     sketch = DEFAULT_SKETCH,
     godot = resolveGodotBinary(),
     budget,
@@ -356,6 +357,7 @@ export function loadCheck(
   else if (!all && first.length <= LARGE_PUSH)
     must = first.length + atRisk(users, texts, earlier).length;
   if (!list.length) return { errors: [], already: [], planned: 0, loaded: 0, changed: 0 };
+  planned(list.length);
   const scratch = path.join(root, "artifacts", "local", "load-check");
   mkdirSync(scratch, { recursive: true });
   const work = mkdtempSync(path.join(scratch, "run-"));
@@ -436,6 +438,14 @@ function perFile(errors, sketch) {
   return [...Map.groupBy(errors, ({ file }) => file).values()].map(
     ([first, ...rest]) => `  ${at(first, sketch)}${rest.length ? `  (+${rest.length} more)` : ""}`,
   );
+}
+
+// quirk: a long direct run holds a place the queue counts as a game started around it.
+export function queueHint(count, base, options) {
+  if (count <= LARGE_PUSH) return null;
+  const job = { cores: CORES.headless, kind: "headless", label: "load" };
+  if (!queueTicket(job, options)) return null;
+  return `load check: ${count} scripts to load, which takes minutes; a run this size belongs in the queue: cpuq --cores ${job.cores} --name load -- npm run sketch:load -- --base ${base}`;
 }
 
 export const notReached = (count) =>
@@ -532,7 +542,12 @@ async function main() {
     return console.log("load check: NOT RUN, there is no Godot here (set GODOT_BIN)");
   }
   const push = positionals.length > 0;
-  const result = loadCheck(root, { changed, all: values.all, base, push, godot });
+  const planned = (count) => {
+    if (push || values.all) return;
+    const hint = queueHint(count, gitOptional(["rev-parse", "--short=10", base], { cwd: root }));
+    if (hint) console.log(hint);
+  };
+  const result = loadCheck(root, { changed, all: values.all, base, push, godot, planned });
   const list = result.errors.length ? writeErrors(root, result.errors) : undefined;
   console.log(render(result, (performance.now() - started) / 1000, { list }));
   process.exitCode = exitCode(result);

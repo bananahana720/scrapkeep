@@ -21,6 +21,7 @@ import {
   loadCheck,
   loadedAlone,
   passed,
+  queueHint,
   readErrors,
   readLoaded,
   render,
@@ -158,6 +159,23 @@ test("a full load that ran out of time is not a pass", () => {
   assert.equal(exitCode({ ...scoped, loaded: 900, notAlone: 2 }), NOT_COMPLETE);
 });
 
+test("a load of more than 100 scripts outside the queue is told to go in, and nothing else", () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "load-check-home-"));
+  try {
+    const cpuq = path.join(home, ".local", "bin", "cpuq");
+    mkdirSync(path.dirname(cpuq), { recursive: true });
+    writeFileSync(cpuq, "#!/bin/sh\n");
+    chmodSync(cpuq, 0o755);
+    const outside = { home, env: {} };
+    assert.match(queueHint(101, "abc123", outside), /101 scripts.*cpuq --cores 2 .*--base abc123$/);
+    assert.equal(queueHint(100, "abc123", outside), null);
+    assert.equal(queueHint(500, "abc123", { home, env: { CPUQ_HELD: "1" } }), null);
+    assert.equal(queueHint(500, "abc123", { home: path.join(home, "none"), env: {} }), null);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test("a signature over several lines, a table and an enum count; a local name does not", () => {
   const before =
     'const TABLE := {\n\t"a": 1,\n}\nenum Mode { SLOW }\nfunc pull(\n\tkit,\n) -> void:\n\tvar step := 1\n';
@@ -221,6 +239,13 @@ test("the time limit does not cut a script that asks for what changed, nor any u
     assert.equal(pushed.planned, 42);
     assert.equal(pushed.loaded, 26, "the group that holds the caller is read, the rest is not");
     assert.equal(exitCode(pushed), NOT_COMPLETE);
+    let told = 0;
+    loadCheck(root, {
+      changed: ["src/core.gd"],
+      godot: path.join(root, "godot"),
+      planned: (count) => (told = count),
+    });
+    assert.equal(told, 42);
     const merged = run(false);
     assert.equal(merged.loaded, 42);
     assert.equal(exitCode(merged), 0);
