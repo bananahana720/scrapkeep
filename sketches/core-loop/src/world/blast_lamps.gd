@@ -54,7 +54,7 @@ static func dress(row: Node3D, places: PackedVector3Array, up: float) -> void:
 	bulbs.mesh = glass.commit()
 	bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The emission is on from the start at no strength, so lighting a row compiles nothing in play.
-	var paint := StandardMaterial3D.new()
+	var paint := Palette.solid(DARK_GLASS)
 	paint.roughness = 0.2
 	paint.emission_enabled = true
 	paint.emission = WHITE

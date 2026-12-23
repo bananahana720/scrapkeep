@@ -7,6 +7,7 @@ extends Node3D
 ## through the slope, which then carries the ball. Nothing here writes the ball's velocity. Every pose is
 ## a function of the time since the siren was last wound up, so a blast is the same at any physics rate.
 
+const Palette := preload("res://src/core/palette.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const BlastLamps := preload("res://src/world/blast_lamps.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
@@ -526,9 +527,11 @@ func _lid(f: Face, on: bool) -> void:
 # --- grey picture ---
 
 static func _paint(colour: Color) -> StandardMaterial3D:
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = colour
+	var paint := Palette.solid(colour)
 	paint.roughness = 0.95
+	# The strips fall and turn, their grain goes with them.
+	paint.uv1_world_triplanar = false
+	paint.uv2_world_triplanar = false
 	return paint
 
 
