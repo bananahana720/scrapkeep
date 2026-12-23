@@ -47,12 +47,12 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-# The sounds and levels a blow makes. `extra` is what the event says beside the full hit.
+# The sounds and levels a blow makes. `extra` is what the event says beside the full hit. Health pays what no armour did.
 func _blow(amount: float, extra: Dictionary, after_s := 20.0) -> Array:
 	_audio.clock += after_s
 	_audio.clear_sound_gap()
 	_audio.cue_log.clear()
-	_game.ctx.events.player_blow.emit({"amount": amount, "lost": amount, "source": "test", "from": Vector3.INF, "side": Vector3.INF, "by": null,
+	_game.ctx.events.player_blow.emit({"amount": amount, "lost": amount, "hull": extra.get("lost", amount), "armoured": 0.0, "source": "test", "from": Vector3.INF, "side": Vector3.INF, "by": null,
 		"attack": "", "marked": false, "shove": Vector3.ZERO, "frame": Engine.get_physics_frames()}.merged(extra, true))
 	_game.ctx.events.player_hit.emit(amount, "test")
 	return _audio.cue_log.filter(func(c): return c[2] == "now" and c[1] in STEPS + ["armor_deflect"])
@@ -78,16 +78,15 @@ func _steps() -> void:
 	_t.eq("a blow that slides off costs nothing and is a touch", _names(_audio.cue_log.filter(func(c): return c[2] == "now")), ["blow_slid"])
 
 
-# `amount` is the hit before armour, `lost` what armour and health paid, `hull` health alone. The newest form wins.
+# `amount` is the hit before armour, `lost` what armour and health paid, `hull` health alone.
 func _armour() -> void:
 	var full: float = DamageRule.ordinary(LandingBook.hit_share(1))
 	_t.eq("a big hit of which little arrived costs a little", _names(_blow(full, {"lost": full * 0.3})), ["hurt_little"])
-	_t.eq("health counts where the event names it", _names(_blow(full, {"lost": full, "hull": full * 0.3})), ["hurt_little"])
+	_t.eq("health counts, not what the armour paid", _names(_blow(full, {"hull": full * 0.3, "armoured": full * 0.7})), ["hurt_little"])
 	_t.eq("an ordinary hit behind armour still costs a lot", _names(_blow(full, {"lost": full, "hull": full * DamageRule.ARMOUR_SHARE})), ["hurt"])
 	_run.armor_mode = true
-	for form: Dictionary in [{"lost": full}, {"lost": full, "hull": 0.0}]:
-		_run.armor_hit.emit(50.0, 0, "test")
-		_t.eq("a blow the armour takes whole is only its plates, with %s" % [form], _names(_blow(full, form)), [])
+	_run.armor_hit.emit(50.0, 0, "test")
+	_t.eq("a blow the armour takes whole is only its plates", _names(_blow(full, {"hull": 0.0, "armoured": full})), [])
 	_run.metrics["hull_damage"] = float(_run.metrics.get("hull_damage", 0.0)) + full * 0.5
 	_t.eq("the next one through it is heard", _names(_blow(full, {})), ["hurt"])
 	_run.armor_mode = false

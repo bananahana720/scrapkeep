@@ -557,7 +557,7 @@ func _blow_taken(audio) -> void:
 	audio.cue_log.clear()
 	for i in 3:
 		audio.clear_sound_gap()
-		_game.ctx.events.player_blow.emit({"amount": 20.0, "lost": 20.0, "source": "test", "from": Vector3.INF, "side": Vector3.INF, "by": null,
+		_game.ctx.events.player_blow.emit({"amount": 20.0, "lost": 20.0, "hull": 20.0, "armoured": 0.0, "source": "test", "from": Vector3.INF, "side": Vector3.INF, "by": null,
 			"attack": "", "marked": i < 2, "shove": Vector3.ZERO, "frame": Engine.get_physics_frames()})
 	var takes: Array = audio.cue_log.filter(func(c): return c[0] == "player_blow" and c[2] == "now").map(func(c): return c[1])
 	_check("a marked blow sounds, never twice the same, and another one does not", takes == audio.BLOWS_TAKEN, str(takes))

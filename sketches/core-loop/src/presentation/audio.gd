@@ -5062,7 +5062,7 @@ var _hurt_kick_at := -100.0
 func _on_player_blow(blow: Dictionary) -> void:
 	# One the armour took whole has no side to show, but it is still heard from somewhere.
 	_blow_from = blow["side"] if blow["side"].is_finite() else blow["from"]
-	_blow_cost = float(blow.get("hull", blow.get("lost", blow["amount"])))
+	_blow_cost = float(blow["hull"])
 	if blow["marked"]:
 		_side_play("player_blow", 0.0, 1.0, "SFX", _next_take(BLOWS_TAKEN))
 
