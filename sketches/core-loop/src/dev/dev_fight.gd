@@ -143,7 +143,7 @@ func line_up(metres: float, line: Array[String]) -> String:
 			old.queue_free()
 	_line.clear()
 	for i in line.size():
-		if not (line[i] in Combat.KINDS or Rogue.ROWS.has(line[i]) or c.spawner.fleet.makes(line[i])):
+		if not line[i] in kinds():
 			return "!no enemy '%s'" % line[i]
 		var at := ball - view.z * metres + view.x * LINE_GAP * (i - (line.size() - 1) * 0.5)
 		_line.append(c.spawner.spawn_enemy(line[i], c.terrain.drop_point(at.x, at.z, MOB_CLEARANCE), ""))
@@ -159,9 +159,16 @@ func answer_line(pose_name: String, left: bool) -> String:
 	return "%d of %d answer with %s" % [done, _line.size(), pose_name if pose_name != "" else "nothing"]
 
 
+# Killed enemies wait in a pool with the body they were made with, so the field and the pool start empty.
 func set_machines(on: bool) -> String:
 	MachineBody.enabled = on
-	return "enemies made from now on wear %s" % ("the built machines" if on else "the old look")
+	var c = ctx()
+	if c != null and c.spawner != null:
+		for enemy in living():
+			enemy.queue_free()
+		c.spawner.horde_pool.clear()
+		c.spawner.horde_pool.setup(c.root)
+	return "the field is empty; enemies made from now on wear %s" % ("the built machines" if on else "the old look")
 
 
 func living() -> Array:

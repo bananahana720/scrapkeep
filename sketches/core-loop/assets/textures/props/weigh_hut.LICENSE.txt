@@ -1,0 +1,7 @@
+weigh_hut_c.webp, weigh_hut_n.webp and weigh_hut_m.webp
+Baked by tools/blender/weigh_hut.py from our own model, with grain taken from:
+Poly Haven texture "large_red_bricks", https://polyhaven.com/a/large_red_bricks
+Poly Haven texture "rough_concrete", https://polyhaven.com/a/rough_concrete
+Poly Haven texture "rusty_metal_02", https://polyhaven.com/a/rusty_metal_02
+Poly Haven texture "weathered_planks", https://polyhaven.com/a/weathered_planks
+Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license

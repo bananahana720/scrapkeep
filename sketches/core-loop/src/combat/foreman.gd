@@ -2,6 +2,7 @@ extends "res://src/combat/enemy.gd"
 
 const SPECIAL_CUES := "res://src/combat/special_cues.gd"
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftGeo := preload("res://src/combat/elite_affixes.gd")
@@ -387,6 +388,12 @@ func _physics_process(delta: float) -> void:
 				return
 		else:
 			AttackBudget.withdraw(self)
+	if OnTheHook.holds(self):
+		_clock = 0.0
+		_horned = false
+		_show_signal(0.0)
+		_draw_tethers()
+		return
 	_clock += delta
 	if not _horned and _clock >= WIPE_EVERY - HORN_LEAD:
 		_horned = true

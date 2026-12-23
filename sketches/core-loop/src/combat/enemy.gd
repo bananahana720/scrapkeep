@@ -1424,6 +1424,13 @@ func shoved_off(from: Vector3) -> void:
 	var away := global_position - from
 	away.y = 0.0
 	knock(away.normalized() if away.length() > 0.1 else Vector3.FORWARD, LAUNCH_SHOVE)
+	drop_everything()
+
+
+# Whatever it was about to do ends now, and its warning goes out with it.
+func drop_everything() -> void:
+	if _dead:
+		return
 	break_attack()
 	_clear_elite_warning()
 	_AttackBudget.forget(self)
@@ -2232,6 +2239,10 @@ func _affix_progress() -> float:
 	return _elite_warn.progress if is_instance_valid(_elite_warn) else 0.0
 
 
+func elite_warning() -> bool:
+	return is_instance_valid(_elite_warn)
+
+
 func _clear_elite_warning() -> void:
 	if is_instance_valid(_elite_warn):
 		_elite_warn.queue_free()
@@ -2437,8 +2448,7 @@ func _sync_step_rate(resume := false) -> void:
 	var attacking := is_telegraphing()
 	var near := lod_tier == LodTier.NEAR
 	var animate := attacking or _is_priority or (near and (not _lod_horde_active or _lod_horde_rank < 3))
-	if is_instance_valid(_clips) and _clips.is_physics_processing() != animate:
-		_clips.set_physics_process(animate)
+	_animate_clips(animate)
 	if attacking and is_proxy_rendered():
 		set_proxy_rendered(false)
 	if _hitstop_frozen:
@@ -2454,6 +2464,13 @@ func _sync_step_rate(resume := false) -> void:
 			soa_dirty = true
 			set_notify_local_transform(true)
 			set_physics_process(false)
+
+
+# A crew machine that is drawn whole never stands frozen among others that move.
+func _animate_clips(wanted: bool) -> void:
+	var animate := wanted or (machine != null and lod_tier == LodTier.NEAR and not is_proxy_rendered())
+	if is_instance_valid(_clips) and _clips.is_physics_processing() != animate:
+		_clips.set_physics_process(animate)
 
 
 func _resume_lod_physics() -> void:
@@ -2974,6 +2991,8 @@ func set_proxy_rendered(proxied: bool) -> void:
 		proxy_slot = -1
 		if _flash > 0.0:
 			_paint_flash()
+	if machine != null and not _dead:
+		_animate_clips(is_telegraphing())
 	var want_vis := not proxied
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
 		if reaction_pivot.visible != want_vis:
