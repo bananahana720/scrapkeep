@@ -11,6 +11,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Interact := preload("res://src/world/interact.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Run := preload("res://src/core/run_state.gd")
 
 # The view looks along -Z. The keys are turned a quarter round, so onwards is -X.
 const VIEW := Basis.IDENTITY
@@ -35,6 +37,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		for own_view in [true, false]:
 			await _actions(hz, own_view)
+		await _air_steer(hz)
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
 
@@ -126,5 +129,32 @@ func _actions(hz: int, own_view: bool) -> void:
 		await physics_frame
 	var rolled := ball.shown_position() - from
 	t.check("%d Hz: W rolls the way the keys say" % hz, rolled.x < -0.3 and absf(rolled.z) < absf(rolled.x) * 0.1, str(rolled))
+	ball.queue_free()
+	await physics_frame
+
+
+# Long Spool's surge after a released grapple pushes a ball in the air the way the held key means,
+# wherever the view looks.
+func _air_steer(hz: int) -> void:
+	var ball := _ball(Vector3(0, 80, 40), "tally", false)
+	ball.source.hold.move = Vector2(0, 1)
+	await physics_frame
+	await physics_frame
+	var run := Run.new(ball.events)
+	run.add_part("long_spool", "test")
+	var camera := Camera3D.new()
+	var combat := Combat.new()
+	combat.ctx = {"player": ball, "camera": camera, "run": run, "build": null}
+	for turn: float in [0.0, PI / 2.0, PI]:
+		ball.drive_basis = Basis(Vector3.UP, turn)
+		ball._rigid.external_accel = Vector3.ZERO
+		combat._air_steer_surge_left = 1.0
+		combat._step_micro_mutations(1.0 / hz)
+		var push: Vector3 = ball._rigid.external_accel
+		var want := Vector3.FORWARD.rotated(Vector3.UP, turn)
+		t.check("%d Hz: in the air W steers the way the view turned %d degrees looks" % [hz, int(rad_to_deg(turn))],
+			push.length() > 0.5 and push.normalized().dot(want) > 0.95, str(push))
+	combat.free()
+	camera.free()
 	ball.queue_free()
 	await physics_frame
