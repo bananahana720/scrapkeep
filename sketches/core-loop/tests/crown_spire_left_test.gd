@@ -8,7 +8,7 @@ extends "res://tests/warden_fall_clear_test.gd"
 const Continued := preload("res://tests/support/continued_run.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const PARTS := ["cups", "leg", "fast", "again"]
+const PARTS := ["cups", "rim", "left", "leg", "fast", "again"]
 # A ball at rest that nothing pushes stays this near to where it was put.
 const STILL_M := 0.3
 # Where the west leg comes up, near its corner.
@@ -19,6 +19,10 @@ const KICK := 6.0
 const HOOK_M := 24.0
 # His palm without the fingers.
 const PALM_M := 4.0
+# A ball that flies at a cup from outside, and where it meets the ribs: so far from the cup's middle and above its foot.
+const FLIGHT := 25.0
+const FLIGHT_FROM_M := 11.0
+const RIM_AT := Vector2(5.6, 2.6)
 # So high the road lifts a ball that comes to it at 26 m/s.
 const LIFT_M := 2.0
 
@@ -138,14 +142,66 @@ func _cups() -> void:
 			Augments.WORLD_MASK | Augments.ENEMY_MASK)
 		hooked += int(aim.get("body") == warden)
 	_t.eq("a hook from the ground takes him from every side", hooked, 8)
-	for i in 5:
-		_game.player.reset_to(cups[1].global_position + Vector3.UP * 2.0)
-		await physics_frame
-	_t.check("a cup never closes round a ball", not waist.call(cups[1]))
 	var paint: Array = cups.map(func(cup): return cup.get_surface_override_material(0))
 	_game.ctx.calm = false
 	await _begin()
 	_t.check("the fight leaves the cups as they are painted", not null in paint and cups.map(func(cup): return cup.get_surface_override_material(0)) == paint)
+
+
+# A ball flies at an empty cup from eight sides. It may bounce or drop, but it never comes through.
+func _rim() -> void:
+	await _park()
+	_alone()
+	var normal := Engine.physics_ticks_per_second
+	var post: Array = _game.flow.warden.spec.path[1]
+	var cup: Node3D = root.find_children("Cage", "MeshInstance3D", true, false).filter(func(cage):
+		return cage.is_visible_in_tree() and Vector2(cage.global_position.x - post[0], cage.global_position.z - post[2]).length() < 1.0)[0]
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		var through := []
+		var met := 0
+		for k in 8:
+			var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0 + 0.2)
+			var seconds := (FLIGHT_FROM_M - RIM_AT.x) / FLIGHT
+			var g: float = _game.ctx.tuning.f("gravity")
+			var from := cup.global_position - way * FLIGHT_FROM_M + Vector3.UP * RIM_AT.y
+			_game.player.reset_to(from, way * FLIGHT + Vector3.UP * g * seconds * 0.5)
+			var far := -INF
+			var slowest := INF
+			for i in roundi(hz * 0.7):
+				await physics_frame
+				far = maxf(far, (_game.player.shown_position() - cup.global_position).dot(way))
+				slowest = minf(slowest, _game.player.state.velocity.dot(way))
+			met += int(slowest < FLIGHT * 0.5)
+			if far > 0.0:
+				through.append("%d deg came %.1f m past the middle" % [k * 45, far])
+		_t.check("an empty cup throws a flying ball off, %d Hz" % hz, met == 8 and through.is_empty(), "%d of 8 stopped; %s" % [met, "; ".join(through)])
+	Engine.physics_ticks_per_second = normal
+
+
+# The hand flies off while a ball is in his cup. The ball goes on as it was, and only then the cup closes.
+func _left() -> void:
+	await _park()
+	await _begin()
+	var warden = _game.flow.warden
+	var post: Vector3 = warden.global_position
+	var cup: Node3D = root.find_children("Cage", "MeshInstance3D", true, false).filter(func(cage):
+		return cage.is_visible_in_tree() and _flat(cage.global_position).distance_to(_flat(post)) < 1.0)[0]
+	var inside := cup.global_position + Vector3(0, 2.6, 0)
+	for i in 90 * 12:
+		if warden.global_position.distance_to(post) > 25.0:
+			break
+		_game.player.reset_to(inside)
+		await physics_frame
+	_t.check("(premise) he has flown off", warden.global_position.distance_to(post) > 25.0)
+	_game.player.reset_to(inside, Vector3.BACK * 14.0)
+	var slowest := INF
+	for i in 60:
+		await physics_frame
+		slowest = minf(slowest, _flat(_game.player.state.velocity).length())
+	var out := _flat(_game.player.shown_position()).distance_to(_flat(post))
+	_t.check("a ball in the cup he has left is not caught", slowest > 10.0 and out > 8.0, "slowest %.1f, %.1f m out" % [slowest, out])
+	_t.check("then the cup is solid", _touches(cup.global_position + Vector3(0, 0.6, 0), 2.6).any(func(body): return cup.owner.is_ancestor_of(body)))
 
 
 func _leg() -> void:

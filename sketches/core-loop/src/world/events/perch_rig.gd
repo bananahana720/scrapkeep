@@ -45,7 +45,7 @@ const NECK_M := 3.4
 const NECK_TIP_M := 0.6
 const NECK_TOP_M := 2.3
 const NECK_BRONZE := Color(0.74, 0.68, 0.6)
-# While the hand is this near, or a ball this near its middle, a cup lets everything through.
+# A hand this near opens a cup. An open cup waits until no ball is this near its middle before it closes.
 const CUP_HAND_M := 10.0
 const CUP_ROOM_M := 7.5
 const CUP_MIDDLE_M := 2.0
@@ -126,12 +126,16 @@ func let_go(foot: Vector3) -> Node3D:
 	return null
 
 
-# An empty cup is solid. Under the hand it lets the ball and its hook through to him, and no ball is ever shut in.
+# An empty cup is solid, whatever a ball does. Under the hand it lets the ball and its hook through to him, and once he
+# has left it closes only when no ball is in it.
 func hold(hand: Vector3, ball: Vector3) -> void:
 	for cup in _cups:
 		var middle := cup.to_global(Vector3.UP * CUP_MIDDLE_M)
-		var free := middle.distance_to(hand) > CUP_HAND_M and middle.distance_to(ball) > CUP_ROOM_M
-		(cup.get_node("Solid") as StaticBody3D).collision_layer = 1 if free else 0
+		var body := cup.get_node("Solid") as StaticBody3D
+		if middle.distance_to(hand) <= CUP_HAND_M:
+			body.collision_layer = 0
+		elif middle.distance_to(ball) > CUP_ROOM_M:
+			body.collision_layer = 1
 
 
 # The lightning that jumps from post to post.
