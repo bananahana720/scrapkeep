@@ -630,7 +630,8 @@ keep(gear, band, GOG, HEADBAND)
 BAND = line
 buckle((0.0, -0.224, 0.235), (0, -1, 0.05), 0.056, 0.056, GOG, 0.0055)
 
-# He finds his way by sound: a brass listening rod runs from the frame of the ball to his right ear, a leather pad lies on the left one.
+# He finds his way by sound: a brass listening rod runs from the frame of the ball to his right ear, and an ear trumpet stands up
+# from the left one, higher than his head. From behind it is what tells him from everybody else.
 EARS = {1: v3((0.160, -0.030, 0.205)), -1: v3((-0.160, -0.030, 0.205))}
 for s in (1, -1):
     at, n = on_head(EARS[s])
@@ -647,6 +648,16 @@ for s in (1, -1):
         rod = (line + np.outer(held * grown, neck_)) / (1 + held * grown)[:, None]
         keep(gear, body.tube("rod", rod, 0.0092 / (1 + held * grown), 8), {"head": np.repeat(held, 8), "root": 1 - np.repeat(held, 8)}, BRASS)
         keep(gear, body.lathe("foot", rail_at, rail_at - line[-3], [(0.0, -0.050), (0.015, -0.048), (0.018, -0.018), (0.036, -0.003), (0.039, 0.009), (0.0, 0.010)], 16), {"root": 1.0}, STEEL)
+
+    else:
+        pipe = body.curve([at + n * 0.012, (-0.222, -0.042, 0.226), (-0.240, -0.056, 0.280), (-0.246, -0.068, 0.330)], 6)
+        keep(gear, body.tube("pipe", pipe, np.linspace(0.0135, 0.0165, len(pipe)), 12), {"head": 1.0}, BRASS)
+        keep(gear, body.lathe("sleeve", pipe[-1] - (pipe[-1] - pipe[-3]) * 0.8, pipe[-1] - pipe[-3], [(0.0, 0.0), (0.0215, 0.0), (0.0225, 0.004), (0.0225, 0.016), (0.0215, 0.020), (0.0, 0.020)], 16), {"head": 1.0}, STRAP)
+        bell_at, bell_way = pipe[-1], v3((-0.33, -0.50, 0.80))
+        bell = [(0.0, -0.004), (0.0165, 0.0), (0.0190, 0.022), (0.0265, 0.044), (0.0420, 0.064), (0.0640, 0.078), (0.0760, 0.083), (0.0785, 0.087), (0.0760, 0.091),
+                (0.0630, 0.085), (0.0400, 0.071), (0.0240, 0.050), (0.0150, 0.030), (0.0, 0.028)]
+        keep(gear, body.lathe("bell", bell_at, bell_way, bell, 28), {"head": 1.0}, BRASS)
+        keep(gear, body.lathe("bell_dark", bell_at, bell_way, [(0.0415, 0.0735), (0.0250, 0.0525), (0.0150, 0.034), (0.0005, 0.033)], 22), {"head": 1.0}, PIT)
 
 # nose, lids, mouth, whiskers
 snout = SNOUT.mesh("snout", (-0.05, 0.28, 0.10), (0.05, 0.43, 0.20), 0.0018, 900)
@@ -714,7 +725,7 @@ say("light")
 
 # Velvet of a mole: dark and warm, silver where it turns away. From behind the coat hangs in the shade: BACK is a step lighter.
 BACK = srgb("876d59")
-COAT, DEEP, SOOT, SILVER, PALE, CREAM, OLD = [srgb(h) for h in ("745c4b", "523f34", "1d1716", "a89684", "a58c78", "eadbbc", "d6c4a4")]
+COAT, DEEP, SOOT, SILVER, PALE, CREAM, OLD = [srgb(h) for h in ("745c4b", "523f34", "1d1716", "a89684", "a58c78", "eadbbc", "e4d5b6")]
 sheet = bake.Sheet(FUR, SIZE, "part")
 p, n = sheet.p, sheet.n
 ao = sheet.vertex(fur_ao)
@@ -735,7 +746,7 @@ mix = lay(mix, BACK, ramp(-p[:, 1] + rough_edge, -0.04, 0.10) * 0.90)
 rough_edge = rough_edge * 0.45
 white = np.maximum(ramp(p[:, 2] + rough_edge, 0.150, 0.115) * ramp(p[:, 1], 0.06, 0.14), near(q, (0, 0.320, 0.150), 0.080, 0.7) * 0.8)
 mix = lay(mix, PALE, white * 0.85)
-mix = lay(mix, OLD, ramp(np.abs(p[:, 0] - 0.012) + (noise(p, 0.030) - 0.5) * 0.050 + rough_edge * 2.0, 0.018 + 0.040 * ramp(p[:, 2], 0.14, 0.33), 0.0) * ramp(-p[:, 1], -0.090, 0.000) * 1.2)  # old fur: broad on the crown, running out in strands down the back
+mix = lay(mix, OLD, ramp(np.abs(p[:, 0] - 0.012) + (noise(p, 0.030) - 0.5) * 0.050 + rough_edge * 2.0, 0.040 + 0.076 * ramp(p[:, 2], 0.10, 0.33), 0.012) * ramp(-p[:, 1], -0.090, 0.000) * 1.2)  # old fur: broad on the crown, running out in strands down the back
 on_muzzle = ramp(p[:, 1], 0.150, 0.180)
 skin = mix.copy()
 rim = near(q, EYE, EYE_R + 0.006, 0.20)

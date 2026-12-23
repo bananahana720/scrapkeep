@@ -12,7 +12,7 @@ vec4 roll_marks(vec3 position_on_shell) {
 	float seam = roll_seam(n);
 	float aa = max(fwidth(seam), 0.006);
 	float broad = 1.0 - smoothstep(0.20 - aa, 0.20 + aa, abs(seam - 0.44));
-	float narrow = 1.0 - smoothstep(0.09 - aa, 0.09 + aa, abs(seam + 0.58));
+	float narrow = 1.0 - smoothstep(0.12 - aa, 0.12 + aa, abs(seam + 0.58));
 	// The plate: a rounded square, laid flat on the shell round this direction.
 	const vec3 PLATE = vec3(0.2357, 0.4714, 0.8498);
 	const vec3 PLATE_X = vec3(0.9636, 0.0, -0.2673);
@@ -43,4 +43,26 @@ vec3 roll_marked(vec3 paint, vec4 marks) {
 	paint = mix(paint, OCHRE, marks.y);
 	paint = mix(paint, PLUM, marks.z);
 	return mix(paint, marks.w < 0.0 ? DARK : CREAM, abs(marks.w));
+}
+
+// The whole paint of a hand-built ball: a warm half and a dark half, two wide stripes from pole to pole, one stripe in the
+// pilot's colour, and the marks. The resting coat and the rolling coat both draw this, so nothing changes as the ball starts.
+vec3 roll_paint(vec3 position_on_shell, vec3 stripe) {
+	const vec3 WARM = vec3(0.90, 0.36, 0.05);
+	const vec3 NIGHT = vec3(0.008, 0.020, 0.030);
+	const vec3 EDGE = vec3(0.90, 0.80, 0.55);
+	vec3 n = normalize(position_on_shell);
+	float seam = roll_seam(n);
+	float aa = max(fwidth(seam), 0.006);
+	const vec3 AXIS = vec3(-0.3203, 0.9209, -0.2202);
+	vec3 side = normalize(cross(AXIS, vec3(0.0, 0.0, 1.0)));
+	float across = abs(dot(n, cross(AXIS, side)));
+	float wide = 1.0 - smoothstep(0.17 - aa, 0.17 + aa, across);
+	float wide_edge = 1.0 - smoothstep(0.21 - aa, 0.21 + aa, across);
+	float warm_side = smoothstep(-aa, aa, seam);
+	vec3 paint = mix(NIGHT, WARM, warm_side);
+	paint = mix(paint, EDGE, wide_edge);
+	paint = mix(paint, mix(WARM, NIGHT, warm_side), wide);
+	paint = mix(paint, stripe, 1.0 - smoothstep(0.075 - aa, 0.075 + aa, abs(seam + 0.21)));
+	return roll_marked(paint, roll_marks(n));
 }

@@ -30,10 +30,10 @@ const EYES := {
 }
 # The far wall behind every pilot, in the colours of actor_ball_cutaway.gdshader: dark, cool and quiet, so that the pilot's
 # outline is the strongest thing in the ball. No rolling paint crosses it at any speed; the rim keeps all its colours.
-const WALL := {"lining": Color(0.095, 0.180, 0.200), "lining_frame": Color(0.170, 0.290, 0.310), "wall_mark": Color(0.165, 0.275, 0.290)}
+const WALL := {"lining": Color(0.095, 0.180, 0.200), "lining_frame": Color(0.170, 0.290, 0.310), "wall_mark": Color(0.205, 0.335, 0.350)}
 # What a pilot wants otherwise, by the same short name.
 const WALLS := {
-	"cannon": {"lining": Color(0.055, 0.095, 0.17), "lining_frame": Color(0.17, 0.27, 0.36), "wall_mark": Color(0.15, 0.24, 0.35)},
+	"cannon": {"lining": Color(0.055, 0.095, 0.17), "lining_frame": Color(0.17, 0.27, 0.36), "wall_mark": Color(0.20, 0.31, 0.44)},
 }
 const BALL := "res://assets/models/ball_%s.glb"
 const PILOT := "res://assets/models/pilot_%s_craft.glb"
@@ -59,6 +59,8 @@ const BARE := Color(0.42, 0.38, 0.33)
 const FITTED := "craft_fitted"
 const RARITY_PLATE := "Foot_"
 const RING_Y := -0.165
+# Speeds between which the crisp rolling coat fades in over the same paint on the plating.
+const COAT_SHOWS := Vector2(0.3, 2.5)
 
 # Set while the line holds something; the arm then points at it.
 var held_at := Vector3.INF
@@ -330,9 +332,12 @@ func _quiet_latecomers() -> void:
 			if child is RollGlass:
 				child.coat.set_shader_parameter("far_paint", 0.0)
 				child.coat.set_shader_parameter("marked", 1.0)
+				child.shows_between = COAT_SHOWS
 			# On the choice card the seat hangs on the same node as the rolling shell.
 			if child != _rolling and child != _pod and not child.is_ancestor_of(_pod):
 				_carry(child)
+	if is_instance_valid(_parts):
+		BallLooks.cut_clean(_parts.get_parent())
 	for view in _pod.find_children("*", "MeshInstance3D", true, false):
 		if view.layers != 0 and not _kept(view, _pod):
 			_retire(view)

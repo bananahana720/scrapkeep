@@ -7,12 +7,14 @@ const Accretion := preload("res://src/build/accretion.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const Parts := preload("res://src/build/parts.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HELD := 9
 const SETTLE_S := 1.2
 const MASS := 60.0
 const HEFT := 3
+const SLOW_MPS := 3.0
 
 var checks := T.new("craft_ball_parts_test")
 
@@ -32,6 +34,8 @@ func _run() -> void:
 	var pod := Node3D.new()
 	pod.name = "HeroPod"
 	mount.add_child(pod)
+	var glass := RollGlass.new()
+	mount.add_child(glass)
 	var held := Accretion.new()
 	shell.add_child(held)
 	held.setup()
@@ -43,6 +47,7 @@ func _run() -> void:
 	await _roll(shell, core)
 	_look(held, "one more picked up on the way")
 	_look_at_scrap(held, shell)
+	_look_at_paint(glass)
 	checks.check("the last part counts too", held.piece_count() == HELD + 1, str(held.piece_count()))
 	mount.free()
 	quit(checks.verdict())
@@ -102,13 +107,27 @@ func _look_at_scrap(held: Node3D, shell: Node3D) -> void:
 	var low := INF
 	var high := 0.0
 	var inked := 0
+	var edged := 0
 	for i in scrap.size():
 		var at := scrap[i].global_position
 		adrift = maxf(adrift, at.distance_to(shell.global_transform * held.chunk_point(i)))
 		low = minf(low, at.length())
 		high = maxf(high, at.length())
 		inked += int(scrap[i].material_override == null or scrap[i].material_override.next_pass != null)
+	for cut in scrap.map(func(piece): return piece.material_override as ShaderMaterial):
+		edged += int(cut == null or cut.get_shader_parameter("ink_width") != 0.0)
+	checks.check("the scrap is cut at the window without a black edge", edged == 0, "%d pieces edged" % edged)
 	checks.check("the shell is turned while the scrap is measured", shell.basis.get_rotation_quaternion().get_angle() > 0.2)
 	checks.check("the scrap rolls with the paint", scrap.size() > 5 and adrift < 0.01, "%d pieces, %.3f m off" % [scrap.size(), adrift])
 	checks.check("the scrap lies on the paint", low > 1.07 and high < 1.10, "%.3f to %.3f m from the middle" % [low, high])
 	checks.check("the scrap has no ink", inked == 0, "%d pieces inked" % inked)
+
+
+# Slow rolling has to show too, so the whole paint is there long before the old ball's 10 m/s.
+func _look_at_paint(glass: MeshInstance3D) -> void:
+	glass.show_speed(0.0, false)
+	checks.check("the rolling coat rests with the ball", not glass.visible)
+	glass.show_speed(SLOW_MPS, false)
+	var strength: float = glass.get_instance_shader_parameter("strength")
+	checks.check("the whole paint shows at a slow roll", glass.visible and strength > 0.99, "%.2f of it at %.1f m/s" % [strength, SLOW_MPS])
+	checks.check("the rolling coat carries the marks", glass.coat.get_shader_parameter("marked") == 1.0)

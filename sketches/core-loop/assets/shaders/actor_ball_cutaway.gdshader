@@ -37,7 +37,7 @@ uniform vec3 enamel = vec3(1.0);
 uniform float enamel_take = 0.0;
 // Only the rolling shell's paint carries contrasting panels.
 uniform vec4 roll_panel : source_color = vec4(0.0);
-// 1 on a hand-built ball: two unequal belts, a foreign plate and a scratch (roll_marks), at rest too.
+// 1 on a hand-built ball: its own big, dark and warm paint (roll_paint), at rest too, and no pale sky light on the edge.
 uniform float marked = 0.0;
 // The level part keeps what sits inside the ball (seat, controls): only what stands farther
 // from the centre than this, in the model's own units, is cut.
@@ -147,7 +147,9 @@ void fragment() {
 			vec3 striped = mix(vec3(0.74, 0.70, 0.63), roll_panel.rgb, smoothstep(0.08 - softness, 0.08 + softness, seam));
 			base = mix(mix(base, coat, 0.56), striped, panel * 0.40);
 			if (marked > 0.0) {
-				base = mix(base, roll_marked(base, roll_marks(seat_pos)), marked);
+				// Dents and rubbed ridges of the plating stay in sight under the paint.
+				float worn = mix(0.72, 1.12, clamp(dot(base, vec3(0.299, 0.587, 0.114)) * 1.4, 0.0, 1.0));
+				base = mix(base, roll_paint(seat_pos, coat) * worn, marked);
 			}
 			emit += base * mix(0.06, 0.14, panel);
 			rough_out = mix(rough_out, 0.54, panel);
@@ -177,7 +179,7 @@ void fragment() {
 			// hemisphere off shadowed canyon floors.
 			float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 			float crescent = clamp(1.0 - ndv / 0.48, 0.0, 1.0);
-			float fresnel = crescent * crescent;
+			float fresnel = crescent * crescent * (1.0 - 0.85 * marked);
 			float sky_facing = clamp(world_up * 0.18 + 0.90, 0.78, 1.0);
 			base = mix(base, rim_bone, fresnel * 0.28);
 			emit += rim_sky * (fresnel * 0.46 * sky_facing);
@@ -213,7 +215,7 @@ void fragment() {
 		if (marked > 0.0) {
 			// Behind the pilot the marks are only a darker wall, never pale: a white pilot must stay the brightest thing there.
 			vec4 marks = roll_marks(n);
-			wall = mix(wall, wall_mark, marked * max(max(marks.x, marks.y) * 0.75, max(marks.z, abs(marks.w))));
+			wall = mix(wall, wall_mark, marked * max(max(marks.x, marks.y), max(marks.z, abs(marks.w))));
 		}
 		wall *= 1.0 - 0.30 * shoulder;
 		ALBEDO = facing > edge ? ink : wall;
