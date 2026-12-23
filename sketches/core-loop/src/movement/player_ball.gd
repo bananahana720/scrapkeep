@@ -2197,7 +2197,8 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		redline.spend(STOMP, ball_position(), _landing_force(STOMP, -before.y))
 	elif not gives and _rebounding(enemy, before, normal):
 		_rebound(enemy, normal, before, planar, away)
-	elif _at_ram_speed(planar):
+	# A ball moving off from a machine that ran into it is not ramming it.
+	elif _at_ram_speed(planar) and before.dot(away) > 0.0:
 		if gives or _can_bowl(enemy):
 			var eid := enemy.get_instance_id()
 			_crushing[eid] = true

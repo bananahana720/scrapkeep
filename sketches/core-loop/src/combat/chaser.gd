@@ -31,6 +31,9 @@ const LUNGE_LENGTH := 11.0
 const LUNGE_PAST := 1.0
 # What a lunge leaves between itself and a stopped ball: a hand's breadth.
 const LUNGE_CLEAR := 0.1
+# A lunge that landed on a stopped ball springs back this far off it, out of the way the next push sends it.
+const RECOIL_CLEAR := 1.6
+const RECOIL_SPEED := 8.0
 const LUNGE_WIDTH := 2.8
 const RECOVER := TelegraphRecord.RECOVERY
 const REST := 0.8
@@ -469,7 +472,7 @@ func _physics_process(delta: float) -> void:
 				if _clock >= LUNGE_TIME or along >= tele.length or (_halts and _landed):
 					_end_attack(State.RECOVER)
 		State.RECOVER:
-			_move(step_dt, Vector3.ZERO)
+			_move(step_dt, _recoil())
 			if _clock >= RECOVER:
 				state = State.CHASE
 				_clock = 0.0
@@ -762,6 +765,16 @@ func _gathers(for_vault: bool) -> bool:
 	_vaulting = for_vault
 	_clock = 0.0
 	return true
+
+
+func _recoil() -> Vector3:
+	if not (_halts and _landed) or is_knocked_down() or _knocked_speed() >= 1.0:
+		return Vector3.ZERO
+	var to_ball := _real_ball() - global_position
+	to_ball.y = 0.0
+	if to_ball.length() >= radius + Tuning.RADIUS + RECOIL_CLEAR:
+		return Vector3.ZERO
+	return -to_ball.normalized() * RECOIL_SPEED
 
 
 func _begin_windup(to_ball: Vector3) -> void:
