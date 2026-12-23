@@ -50,6 +50,10 @@ def head_clay():
     c.add(path([(0.024, 0.160, 0.274), (0.070, 0.146, 0.284), (0.112, 0.112, 0.276)], [0.010, 0.010, 0.005]), 0.020)
     c.add(path([(0.028, 0.172, 0.204), (0.070, 0.166, 0.194), (0.114, 0.128, 0.204)], [0.010, 0.012, 0.010]), 0.016)
     c.add(limb((0, -0.050, 0.12), (0, -0.03, -0.05), 0.138, 0.140), 0.08, "neck")
+    # Soft clumps of fur in the skull itself, so that its edge is not a smooth egg.
+    for a, b, r_ in (((0.128, 0.030, 0.140), (0.208, -0.045, 0.108), 0.050), ((0.110, 0.040, 0.095), (0.168, -0.020, 0.044), 0.044),
+                     ((0.010, -0.050, 0.318), (0.014, -0.165, 0.350), 0.046), ((0.112, -0.080, 0.262), (0.158, -0.178, 0.262), 0.044)):
+        c.add(limb(a, b, r_, 0.013), 0.045)
     c.cut(egg(EYE, (0.0442, 0.0442, 0.0442)), 0.003)
     return c
 
@@ -200,8 +204,8 @@ def lash(side):
 BROWS = {"rest": ((0.2840, 0.2930, 0.2760), (0.2900, 0.3050, 0.2880)),
          "blink": ((0.2820, 0.2900, 0.2730), (0.2880, 0.3020, 0.2850)),
          "wince_squint": ((0.2720, 0.2770, 0.2660), (0.2740, 0.2800, 0.2690)),
-         "cheer_grin": ((0.2920, 0.3040, 0.2870), (0.2960, 0.3120, 0.2950)),
-         "brace_grimace": ((0.2680, 0.2770, 0.2800), (0.2680, 0.2770, 0.2800)),
+         "cheer_grin": ((0.2880, 0.3000, 0.2840), (0.3000, 0.3180, 0.2980)),
+         "brace_grimace": ((0.2610, 0.2730, 0.2800), (0.2610, 0.2730, 0.2800)),
          "shout_open": ((0.2940, 0.3060, 0.2890), (0.2980, 0.3140, 0.2970)),
          "species_quirk": ((0.2810, 0.2890, 0.2720), (0.2940, 0.3110, 0.2950))}
 
@@ -214,14 +218,15 @@ def brow_strip(side, heights):
     half = 0.0105 * (1 - 0.72 * t ** 2.4) * np.sqrt(np.clip(t / 0.09 + 0.25, 0, 1))
     across = np.stack([-slope, np.ones(cols)], 1) / np.sqrt(1 + slope ** 2)[:, None]
     rows, deep = [], np.arange(0.24, -0.06, -0.001)
-    for a, h in ((-1.0, -0.0010), (-0.72, 0.0056), (0.0, 0.0076), (0.72, 0.0056), (1.0, -0.0010)):
-        px, pz = x + across[:, 0] * a * half, z + across[:, 1] * a * half
+    for a, h in ((-1.0, -0.0060), (-0.72, 0.0022), (0.0, 0.0048), (0.72, 0.0022), (1.0, -0.0060)):
+        frayed = half * (1 + (0.05 + 0.20 * t ** 2) * np.sin(t * 31 + a * 2.2))
+        px, pz = x + across[:, 0] * a * frayed, z + across[:, 1] * a * frayed
         ask = np.stack([np.repeat(px, len(deep)), np.tile(deep, cols), np.repeat(pz, len(deep))], 1).astype(F)
         solid = HEAD.dist(ask).reshape(cols, -1) < 0
         y, met = deep[np.argmax(solid, 1)], solid.any(1)  # a high brow may run past the edge of the skull: there it follows its own line
         soft = np.polyval(np.polyfit(t[met], y[met], 3 if met.all() else 2), t)  # it bridges the hollow over the eye and never dips into it
         y = np.where(met, y, soft)
-        at = np.stack([px, np.maximum(y, soft), pz], 1).astype(F)
+        at = np.stack([px, np.maximum(y, soft - 0.005), pz], 1).astype(F)
         rows.append(at + HEAD.grad(at, 0.006)[0] * h)
     pts = np.stack(rows, 1).reshape(-1, 3)
     pts[:, 0] *= side
@@ -392,11 +397,20 @@ def smirk(p, up):
     return out
 
 
+def whisk(p, up):
+    """The moustache speaks for the hidden mouth: its tips swing up and out in a grin, down when he braces."""
+    q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
+    k = near(q, (0.120, 0.215, 0.085), 0.110, 0.8) * (0.25 + 0.75 * ramp(q[:, 0], 0.045, 0.140))
+    out = np.zeros_like(p)
+    out[:, 0], out[:, 2] = np.sign(p[:, 0]) * k * max(up, 0) * 0.35, k * up
+    return out
+
+
 FACE = {
     "blink": lambda p: np.zeros_like(p),
     "wince_squint": lambda p: cheeks(p, 0.012),
-    "cheer_grin": lambda p: lips(p, 0.005, 0.010) + smirk(p, 0.014) + cheeks(p, 0.010),
-    "brace_grimace": lambda p: lips(p, 0.010, 0.012),
+    "cheer_grin": lambda p: lips(p, 0.008, 0.016) + smirk(p, 0.008) + cheeks(p, 0.018) + whisk(p, 0.055),
+    "brace_grimace": lambda p: lips(p, 0.010, 0.012) + whisk(p, -0.032),
     "shout_open": lambda p: lips(p, 0.004, 0.008),
     "species_quirk": lambda p: smirk(p, 0.008),
 }
@@ -406,10 +420,10 @@ def jaw_move(deg):
     return lambda p: body.turn_about(p, J_PIVOT, (1, 0, 0), -deg, ramp(p[:, 1], 0.03, 0.11))
 
 
-JAWS = {"shout_open": jaw_move(24), "cheer_grin": jaw_move(2.5), "brace_grimace": jaw_move(3)}
+JAWS = {"shout_open": jaw_move(24), "cheer_grin": jaw_move(9), "brace_grimace": jaw_move(3)}
 
 say("solids")
-head = HEAD.mesh("head", (-0.24, -0.23, -0.10), (0.24, 0.40, 0.42), 0.0045, 2300)
+head = HEAD.mesh("head", (-0.24, -0.23, -0.10), (0.24, 0.40, 0.42), 0.0045, 2700)
 keep(fur, head, head_weights(clay.points(head.data)), 1, FACE)
 jaw = JAW.mesh("jaw", (-0.09, -0.03, 0.03), (0.09, 0.33, 0.16), 0.004, 260)
 keep(fur, jaw, {"head": 0.0, "jaw": 1.0}, 2, JAWS)
@@ -637,7 +651,7 @@ for s in (1, -1):
     line, line_shut, line_squint = lash(s)
     for kind, part, ob, shut, sq in (*((fur, LID, *row) for row in zip(obs, shuts, squints)), (gear, LINER, line, line_shut, line_squint)):
         keep(kind, ob, {"head": 1.0}, part, {"blink": lambda p, d=shut: d, "wince_squint": lambda p, d=sq: d,
-                                             "cheer_grin": lambda p, d=sq: d * 0.45, "brace_grimace": lambda p, d=sq: d * 0.6,
+                                             "cheer_grin": lambda p, d=sq: d * 0.70, "brace_grimace": lambda p, d=sq: d * 0.6,
                                              "species_quirk": lambda p, d=sq, k=s: d * (-0.15 if k < 0 else 0.55)}, lid=True)
     # Halfway down a lid takes the straight way and would cut through the eyeball: the ball draws in under it.
     draw_in = lambda by, m=v3((EYE[0] * s, EYE[1], EYE[2])): lambda p: (m - p) * (by / EYE_R)
@@ -649,9 +663,9 @@ for s in (1, -1):
         root = v3((s * (0.036 + 0.004 * (i % 2)), 0.276 - 0.012 * i, 0.128 + 0.007 * (i % 3)))
         way = v3((s * 1.0, 0.35 - 0.14 * i, 0.32 - 0.16 * (i % 3)))
         way /= np.linalg.norm(way)
-        ln = 0.150 + 0.014 * i
+        ln = 0.088 + 0.008 * i
         root = root + smile_at(root[None])[0]  # the smile below bends skin; a whisker only moves with its root
-        keep(gear, body.tube("whisker", [root + way * ln * t + v3((0, -0.02, -0.022)) * t * t for t in np.linspace(0, 1, 12)], np.linspace(0.0008, 0.0002, 12), 3, cap=False),
+        keep(gear, body.tube("whisker", [root + way * ln * t + v3((0, -0.02, -0.022)) * t * t for t in np.linspace(0, 1, 12)], np.linspace(0.0014, 0.0008, 12), 3, cap=False),
              {"snout": 1.0}, PATCH, lid=True)
 tongue = Clay().add(limb((0, 0.08, 0.108), (0, 0.215, 0.104), 0.030, 0.018, flat=0.35))
 keep(gear, tongue.mesh("tongue", (-0.05, 0.03, 0.07), (0.05, 0.29, 0.14), 0.004, 120), {"jaw": 1.0}, TONGUE, JAWS)
@@ -741,7 +755,7 @@ for a in BAND:
 L *= 0.15 + 0.85 * ramp(from_band, 0.018, 0.034)  # the strap presses the fur down
 ln[is_head] = L[is_head]
 col[is_brow] = lay(np.tile(CREAM, (len(p), 1)).astype(F), SILVER, noise(p, 0.008) * 0.6)[is_brow]
-ln[is_brow] = 0.016
+ln[is_brow] = 0.027
 
 jawc = lay(np.tile(PALE, (len(p), 1)).astype(F), SOOT, ramp(HEAD.dist(p), 0.0045, 0.0015) * on_muzzle)
 ln[is_jaw] = (0.012 * ramp(HEAD.dist(p), 0.0, 0.010) * (1 - 0.5 * ramp(p[:, 1], 0.12, 0.24)))[is_jaw]
