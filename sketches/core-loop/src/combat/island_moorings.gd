@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Rope := preload("res://src/combat/island_rope.gd")
 const Lash := preload("res://src/combat/island_lash.gd")
 const Ballast := preload("res://src/combat/island_ballast.gd")
+const Winch := preload("res://src/combat/island_winch.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 
 const JERK_M := 13.0
@@ -28,8 +29,7 @@ var _ropes: Array[Node3D] = []
 var _lines: Array[MeshInstance3D] = []
 var _strands: Array[Rope] = []
 var _tail: Array[MeshInstance3D] = []
-var _winches: Array[Node3D] = []
-var _runs := PackedFloat32Array()
+var _winches: Array[Winch] = []
 var _debris := {}
 # Particles that stand where they are needed and are thrown in so many ticks.
 var _placed := {}
@@ -50,8 +50,7 @@ static func _dye(color: Color) -> ShaderMaterial:
 	return mat
 
 
-# Single-mesh pieces share their geometry. The jointed winch
-# keeps its authored hierarchy, including the two separate teeth.
+# Single-mesh pieces share their geometry.
 func _shape(key: String) -> Mesh:
 	if not _shapes.has(key):
 		var scene := load(MODEL % key) as PackedScene
@@ -60,14 +59,6 @@ func _shape(key: String) -> Mesh:
 		_shapes[key] = pieces[0].mesh
 		model.free()
 	return _shapes[key]
-
-
-func _hardware(key: String) -> Node3D:
-	var scene := load(MODEL % key) as PackedScene
-	var model := scene.instantiate() as Node3D
-	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		view.material_override = _iron
-	return model
 
 
 func build(terrain, feet: Array, tops: Array) -> void:
@@ -91,14 +82,13 @@ func build(terrain, feet: Array, tops: Array) -> void:
 		cords.build(foot, tops[i])
 		_strands.append(cords)
 		_lines.append(_mesh(rope, _shape("tie"), _iron, "Tie"))
-		var drum := _hardware("winch")
-		drum.name = "Winch"
-		rope.add_child(drum)
-		drum.position = foot + Vector3.UP * 2.0
+		var winch := Winch.new()
+		winch.build(_iron)
+		rope.add_child(winch)
+		winch.position = foot + Vector3.UP * Winch.MIDDLE_M
 		# A rope that comes up out of the cloud is tied somewhere below it.
-		drum.visible = on_deck
-		_winches.append(drum)
-		_runs.append(0.0)
+		winch.set_there(on_deck)
+		_winches.append(winch)
 	for lash in _lashes:
 		add_child(lash)
 	add_child(_ballast)
@@ -145,10 +135,7 @@ func advance(delta: float) -> void:
 	_ballast.advance(delta)
 	for i in _strands.size():
 		_strands[i].advance(delta)
-		# A drum whose rope is gone runs free and slows down.
-		if _runs[i] > 0.01:
-			_runs[i] *= exp(-0.7 * delta)
-			_winches[i].rotate_object_local(Vector3.RIGHT, _runs[i] * delta)
+		_winches[i].advance(delta)
 
 
 func updraft(ball: Vector3, active: bool, clock: float) -> void:
@@ -169,7 +156,7 @@ func pluck(index: int, direction: Vector3, progress: float) -> void:
 # The rope parts where the ball went through, and the jerk goes through the ones that still hold.
 func part_braid(index: int, at: Vector3, across: Vector3) -> void:
 	_strands[index].part(at)
-	_runs[index] = 14.0
+	_winches[index].run_free(14.0)
 	for i in _strands.size():
 		if not _strands[i].parted:
 			_strands[i].jerk(across * JERK_M)
@@ -179,6 +166,8 @@ func break_chain(at: Vector3) -> void:
 	_wind.visible = false
 	for rope in _ropes:
 		rope.visible = false
+	for winch in _winches:
+		winch.set_there(false)
 	for i in 15:
 		var link := _ring(self, 1.65, 1.05, _gold if i % 4 == 0 else _dark, "LooseLink")
 		link.position = at
