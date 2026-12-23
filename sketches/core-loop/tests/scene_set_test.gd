@@ -10,15 +10,21 @@ extends SceneTree
 # (e) two posts gone bring down the roof over them with its clothes, and no other roof;
 # (f) a second scene, a shelter against flying rock: its flag comes down with its pole, a ball through the open side takes
 #     bench and board and stops at nothing, and the roof stays up as long as three of its posts do;
-# (g) what flew lies on the ground, in the same place at 60, 90 and 120 Hz.
+# (g) what flew lies on the ground, in the same place at 60, 90 and 120 Hz;
+# (h) a third scene, a rack of empty hooks: a ball through the middle takes boards, hooks and shelf, both posts and the roof
+#     stay up; and a row that asks for clear ground around it gets it from the scattered scenery, while the others ask nothing.
 # PLANT --plant-solid -> (b) a solid stands in it
 # PLANT --plant-rate  -> (g) one run is thrown a little harder
+# PLANT --plant-clear -> (h) the clear ground is looked for beside the place it was asked for
 
 const T := preload("res://tests/support/t.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
+const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const PROPS := "res://src/world/park/props"
 const ROW := {"id": "shed", "model": "world_two/pit_change_house", "at": [30, -362], "yaw_deg": -136.3}
 const SHELTER := {"id": "face_shelter", "model": "world_two/pit_face_shelter", "at": [-250, 52], "yaw_deg": 180}
+const RACK := {"id": "hook_rack", "model": "world_two/sink_hook_rack", "at": [-228, -579.5], "yaw_deg": 200, "raise": 0.5}
 const GROUND_Y := 3.0
 const WALL_Z := -2.2
 const GRAVITY := 20.0
@@ -90,6 +96,8 @@ func _run() -> void:
 			most = maxf(most, places[0][id].distance_to(places[k].get(id, Vector3.INF)))
 		t.check("and lie in the same places", most < 0.35, "%.3f m apart" % most)
 	_shelter()
+	_rack()
+	_clear_ground()
 	quit(t.verdict())
 
 
@@ -125,6 +133,46 @@ func _shelter() -> void:
 	t.eq("two of its posts bring the roof down", _gone(struck, "roof"), ["roof_0"])
 	_on_the_ground(struck)
 	struck.free()
+
+
+func _rack() -> void:
+	var passed := _stand(RACK)
+	_roll(passed, Vector3(-9, 1, 3.4), Vector3(9, 1, 3.4), 30.0)
+	t.check("a ball passing in front of the rack leaves it whole", not passed.broken and _gone(passed, "").is_empty(), str(_gone(passed, "")))
+	passed.free()
+	for speed: float in [14.0, 30.0]:
+		var through := _stand(RACK)
+		_roll(through, Vector3(0.3, 1, 7), Vector3(0.3, 1, -7), speed)
+		var what := "a ball at %d m/s through the rack" % int(speed)
+		t.check(what + " takes some of its nine boards", _gone(through, "bit_wall").size() in range(2, 8), str(_gone(through, "bit_wall")))
+		t.check(what + " takes hooks", not _gone(through, "bit_rail").is_empty(), str(_gone(through, "bit_rail")))
+		t.check(what + " takes the shelf", not _gone(through, "bit_bench").is_empty())
+		t.eq(what + " leaves both posts", _gone(through, "post").size(), 0)
+		t.eq(what + " leaves the roof", _gone(through, "roof").size(), 0)
+		_on_the_ground(through)
+		through.free()
+
+
+func _clear_ground() -> void:
+	var asked := 0
+	for file in DirAccess.get_files_at(PROPS):
+		if file.get_extension() != "json":
+			continue
+		var places := SceneSet.rows_of(file.get_basename())
+		if places.is_empty():
+			continue
+		var map := ParkMap.new("res://src/world/park/" + file)
+		var kept := SetDressing.keepouts(map, 1).filter(func(row: Dictionary) -> bool: return row["what"] == "little scene")
+		var asking := places.filter(func(row: Dictionary) -> bool: return row.has("clear_m"))
+		asked += asking.size()
+		t.eq("%s keeps clear only what asks for it" % file, kept.size(), asking.size())
+		for row: Dictionary in asking:
+			var at := Vector2(row["at"][0], row["at"][1])
+			var reach := float(row["clear_m"])
+			var off := reach * 2.0 if T.plant_active("--plant-clear") else 0.0
+			t.eq("nothing is scattered around %s" % row["id"], SetDressing.blocked(kept, at + Vector2(reach - 0.5 + off, 0.0), 0.0), "little scene")
+			t.eq("and scenery goes on beyond it", SetDressing.blocked(kept, at + Vector2(reach + 0.5, 0.0), 0.0), "")
+	t.check("a place asks for clear ground", asked > 0)
 
 
 func _stand(row := ROW) -> SceneSet:

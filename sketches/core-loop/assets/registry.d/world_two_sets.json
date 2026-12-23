@@ -33,6 +33,23 @@
     "draws": 125
    },
    "exception_why": "Holds the shelter twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 6,900 triangles and one flag."
+  },
+  {
+   "id": "sink_hook_rack",
+   "path": "res://assets/models/world_two/sink_hook_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/scene_set.gd (set_rows in src/world/park/props/park_sinkhole.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_hook_rack.py",
+    "note": "Board under a small roof with two rails of empty hooks, 6 x 4 m, on two timber stacks for a slope. Whole as one mesh, and again in the parts it comes apart into."
+   },
+   "exception": {
+    "tris": 50000,
+    "verts": 45000,
+    "draws": 65
+   },
+   "exception_why": "Holds the rack twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 16,500 triangles."
   }
  ]
 }
