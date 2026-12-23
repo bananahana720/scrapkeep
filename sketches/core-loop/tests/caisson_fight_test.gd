@@ -50,6 +50,7 @@ func _run() -> void:
 	fight = warden.mount_driver.caisson
 	game.events.caisson_knock.connect(func(at: Vector3, speed: float): knocks.append([clock, at, speed]))
 	var rate := Engine.physics_ticks_per_second
+	t.eq("he lies until his last clip is over and half a second more", warden.lies_seconds(), 4.5)
 	if t.check("the park uses the caisson", fight != null):
 		var drawn: Dictionary = game.ctx.terrain.map().park["park_rows"].filter(func(row): return row["id"] == "caisson_pit")[0]
 		t.eq("the machine's bowl is the one the layout draws", fight.bowl, Vector2(drawn["size"][0] * 0.5, drawn["size"][1]))
