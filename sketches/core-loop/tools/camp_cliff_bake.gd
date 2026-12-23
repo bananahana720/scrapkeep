@@ -83,7 +83,8 @@ func _initialize() -> void:
 		if built[at] != null:
 			triangles += built[at].faces.size() / 3
 			# Camp's rock has no use for how bare a wall is. That place tells camp_rock.gdshader where sand has blown over it.
-			for p in built[at].points.size():
+			# The strips that close a tile's border come after the rock's own points and have no such place.
+			for p in built[at].bare.size():
 				built[at].bare[p] = _drift_at(drift, built[at].points[p])
 			blocks.get_or_add(Vector2i(tiles[at].x, tiles[at].y) / ParkBake.JOINED, []).append(built[at])
 	for block: Vector2i in blocks:
@@ -101,6 +102,7 @@ func _initialize() -> void:
 		func(stone: PackedFloat32Array) -> bool: return Vector2(stone[0], stone[2]).length() < 230.0)
 	_strew(ground, stones)
 	_push_aside(stones)
+	stones = _resting(stones, seam)
 	_break_seam(stones, seam)
 	var brush := _sow()
 	DirAccess.remove_absolute(DIR + "/graph.bin")
@@ -291,6 +293,15 @@ static func _mask_at(mask: PackedByteArray, x: float, z: float) -> float:
 	u -= int(u)
 	v -= int(v)
 	return lerpf(lerpf(mask[k], mask[k + 1], u), lerpf(mask[k + CliffShape.SIDE], mask[k + CliffShape.SIDE + 1], u), v)
+
+
+# Without the stones that hang in the air: they were laid on the plain ground, and the drawn wall steps back from it in places.
+static func _resting(stones: Array[PackedFloat32Array], seam: Dictionary) -> Array[PackedFloat32Array]:
+	var reach := SEAM_CELLS * SEAM_CELL_M * 0.5
+	var out := stones.filter(func(stone: PackedFloat32Array) -> bool:
+		return maxf(absf(stone[0]), absf(stone[2])) >= reach or stone[1] - stone[3] * 0.3 < seam.top[_cell(stone[0], stone[2])] + 0.4)
+	print("camp_cliff_bake: %d stones hung in the air and are left out" % (stones.size() - out.size()))
+	return out
 
 
 # Heaps of broken stone on the line itself where it lies flat, and loose ones thinning out over the sand and the rock beside it.
