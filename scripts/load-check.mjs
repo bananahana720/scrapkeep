@@ -10,6 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { unknownConstants } from "./asked-names.mjs";
 import { lastPushed } from "./commit-identity.mjs";
@@ -42,8 +43,11 @@ const BASE_BUDGET_S = 10;
 const STARTUP_S = 9;
 const ALONE_BUDGET_S = 45;
 const LARGE_PUSH = 100;
-// quirk: the slowest rate a busy computer may read at before a load that must finish is taken for hung.
+// quirk: the slowest rate a busy computer may read at before a load that must finish is taken for hung,
+// quirk: and how long a few scripts that must be read may take.
 const SLOWEST_PER_S = 4;
+const HUNG_S = 120;
+const SLOWEST = 4;
 export const NOT_COMPLETE = 3;
 const LOADER = "tools/load_check.gd";
 const GROUPS = ["src", "tools", "tests"];
@@ -258,8 +262,28 @@ export function readLoaded(out) {
   return Number([...out.matchAll(/^LOADED (\d+)\s*$/gm)].at(-1)?.[1] ?? 0);
 }
 
+// quirk: a busy computer is slower by about its load for each thread; more than four times is not waited for.
+export const slowdown = (load, threads) => Math.min(SLOWEST, Math.max(1, load / threads));
+
+// quirk: when the whole Godot is stopped. With scripts that must be read it only catches a hang.
+export function hangGuard(seconds, needed, slower) {
+  const reading = needed ? Math.max(seconds, HUNG_S * slower, needed / SLOWEST_PER_S) : seconds;
+  return reading + STARTUP_S * slower;
+}
+
 // quirk: `must` scripts are read however long it takes; the time limit cuts only what comes after them.
-function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, seconds, must = 0 }) {
+function loadScripts({
+  work,
+  name,
+  sketchDir,
+  texts,
+  earlier,
+  plan,
+  godot,
+  seconds,
+  must = 0,
+  slower = 1,
+}) {
   const shadow = path.join(work, name);
   if (!existsSync(shadow)) {
     buildShadow(sketchDir, shadow, texts);
@@ -292,7 +316,7 @@ function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, secon
     {
       encoding: "utf8",
       env: godotStateEnv(path.join(work, "state"), { baseEnv: process.env }),
-      timeout: (Math.max(seconds, needed / SLOWEST_PER_S) + STARTUP_S) * 1000,
+      timeout: Math.ceil(hangGuard(seconds, needed, slower) * 1000),
       maxBuffer: 256 * 1024 * 1024,
     },
   );
@@ -339,8 +363,11 @@ export function loadCheck(
     sketch = DEFAULT_SKETCH,
     godot = resolveGodotBinary(),
     budget,
+    load = os.loadavg()[0],
+    threads = os.availableParallelism(),
   },
 ) {
+  const slower = slowdown(load, threads);
   const sketchDir = path.join(root, sketch);
   const { first, users, all: every, texts } = scriptsToLoad(sketchDir, changed);
   // quirk: the loader stays as it is now; its old self would read other arguments.
@@ -349,12 +376,11 @@ export function loadCheck(
   const list = all
     ? [...first, ...every.filter((rel) => !first.includes(rel) && rel !== LOADER)]
     : [...first, ...atRiskFirst(users, texts, earlier)];
-  // quirk: what the time limit may not cut. After a merge that is every script that uses a changed one;
-  // quirk: a push of a few scripts waits only for those that name something the change declares.
-  let must = 0;
+  // quirk: what the time limit may not cut: the changed scripts, always. After a merge also every script
+  // quirk: that uses one; a push of a few scripts, those that name something the change declares.
+  let must = first.length;
   if (!all && !push) must = list.length;
-  else if (!all && first.length <= LARGE_PUSH)
-    must = first.length + atRisk(users, texts, earlier).length;
+  else if (!all && first.length <= LARGE_PUSH) must += atRisk(users, texts, earlier).length;
   if (!list.length) return { errors: [], already: [], planned: 0, loaded: 0, changed: 0 };
   const scratch = path.join(root, "artifacts", "local", "load-check");
   mkdirSync(scratch, { recursive: true });
@@ -376,21 +402,26 @@ export function loadCheck(
       }
       return steps;
     };
-    const seconds = budget ?? (all ? ALL_BUDGET_S : BUDGET_S + Math.ceil(first.length / 4));
+    const seconds =
+      budget ?? (all ? ALL_BUDGET_S : (BUDGET_S + Math.ceil(first.length / 4)) * slower);
     const run = (name, more) =>
-      loadScripts({ work, sketchDir, texts, godot, seconds, name, ...more });
+      loadScripts({ work, sketchDir, texts, godot, seconds, slower, name, ...more });
     const now = run("project", { plan: grouped, must });
     const alone = loadedAlone(texts, changed);
-    const until =
-      performance.now() + (budget ?? (all || !push ? ALL_BUDGET_S : ALONE_BUDGET_S)) * 1000;
+    const limit = budget ?? (all || !push ? ALL_BUDGET_S : ALONE_BUDGET_S * slower);
+    const until = performance.now() + limit * 1000;
     let notAlone = 0;
     for (const rel of alone) {
-      if (performance.now() > until) {
+      if (performance.now() > until && !changed.includes(rel)) {
         notAlone += 1;
         continue;
       }
-      const errors = run("project", { plan: () => [each(rel)], seconds: BASE_BUDGET_S }).errors;
-      now.errors.push(...errors.filter((error) => !now.errors.some((seen) => same(seen, error))));
+      const plan = () => [each(rel)];
+      const one = run("project", { plan, seconds: BASE_BUDGET_S * slower, must: 1 });
+      if (!one.loaded) notAlone += 1;
+      now.errors.push(
+        ...one.errors.filter((error) => !now.errors.some((seen) => same(seen, error))),
+      );
     }
     const sorted =
       base && !all
@@ -398,15 +429,13 @@ export function loadCheck(
             now.errors,
             new Set(changed),
             // quirk: a file this second look does not reach counts as newly broken.
-            (others) => {
-              const whole = push ? 0 : others.length;
-              return run("base", {
+            (others) =>
+              run("base", {
                 earlier,
                 plan: () => others.map(each),
-                seconds: BASE_BUDGET_S,
-                must: whole,
-              }).errors;
-            },
+                seconds: BASE_BUDGET_S * slower,
+                must: others.length,
+              }).errors,
           )
         : { errors: now.errors, already: [] };
     return {
@@ -417,6 +446,8 @@ export function loadCheck(
       changed: first.length,
       all,
       notAlone,
+      load,
+      slower,
     };
   } finally {
     rmSync(work, { recursive: true, force: true });
@@ -442,12 +473,14 @@ export const notReached = (count) =>
   `load check: ${count} scripts NOT reached in the time there is; npm run sketch:load -- --all reads them all`;
 
 export function render(
-  { errors, already = [], planned, loaded, changed, all, notAlone = 0 },
+  { errors, already = [], planned, loaded, changed, all, notAlone = 0, load, slower = 1 },
   seconds,
   { sketch = DEFAULT_SKETCH, list } = {},
 ) {
   const lines = perFile(errors, sketch);
-  const took = `(${seconds.toFixed(1)} s)`;
+  const busy =
+    slower > 1 ? ` at load ${load.toFixed(0)}, time limits ${slower.toFixed(1)} times as long` : "";
+  const took = `(${seconds.toFixed(1)} s${busy})`;
   const unread = all && loaded < planned ? planned - loaded : 0;
   if (errors.length) {
     lines.unshift("load check: a game with these scripts does not start or breaks on the way:");
@@ -458,6 +491,8 @@ export function render(
     lines.push(
       `load check: time ran out after ${loaded} of ${changed} changed scripts; run npm run sketch:load -- --all ${took}`,
     );
+  } else if (!loaded && planned) {
+    lines.push(`load check: time ran out before any of ${planned} scripts was read ${took}`);
   } else if (unread) {
     lines.push(`load check: time ran out with ${unread} scripts not read ${took}`);
   } else {
@@ -488,7 +523,7 @@ export function render(
 }
 
 export function exitCode({ errors, planned, loaded, changed, all, notAlone }) {
-  if (errors.length || loaded < (all ? planned : changed)) return 1;
+  if (errors.length || loaded < (all ? planned : changed) || (planned && !loaded)) return 1;
   return planned > loaded || notAlone ? NOT_COMPLETE : 0;
 }
 
