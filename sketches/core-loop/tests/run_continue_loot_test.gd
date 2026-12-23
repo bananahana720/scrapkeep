@@ -4,7 +4,7 @@ const Continued := preload("res://tests/support/continued_run.gd")
 const Panels := preload("res://src/build/panels.gd")
 const T := preload("res://tests/support/t.gd")
 
-# What lies about in a park, stands to be smashed or is sold in a ring: after Continue none of it pays twice, and the
+# What lies about in a park, stands to be smashed or hangs on a rack: after Continue none of it pays twice, and the
 # luck of the next drop is the one that was coming.
 
 var _t := T.new("run_continue_loot_test")
@@ -76,16 +76,14 @@ func _run() -> void:
 	_t.check("something smashed paid", smashed != "", smashed)
 	var paid: Dictionary = pieces.loot()
 
-	# One ring sells.
-	var ring: Dictionary = {}
-	for fab in game.build.fabricators.records():
-		if fab.kind == "line":
-			ring = fab
-			break
-	if not ring.is_empty():
-		game.build.fabricators.sold(ring)
-	var price: int = game.build.fabricators.price_of(ring, game.run.parts) if not ring.is_empty() else 0
-	var ring_at: Vector3 = ring.get("at", Vector3.ZERO)
+	# The rack sells one part.
+	var rack = await _c.selling()
+	var first: int = rack.price(rack.hooks[1].row)
+	await _c.ram(rack.hooks[0])
+	_t.check("the next piece is dearer", rack.price(rack.hooks[1].row) > first, "%d, was %d" % [rack.price(rack.hooks[1].row), first])
+	var shelves: Dictionary = _c.shelves()
+	game.player.reset_to(game.ctx.terrain.spawn_point(1) + Vector3.UP * 2.0)
+	await _c.ticks(20)
 
 	game.world.activities.pay_find("a_find", Vector3.ZERO, ["common"])
 	game.world.rogue_plan = {}
@@ -115,10 +113,7 @@ func _run() -> void:
 	now.sort()
 	gone.sort()
 	_t.eq("the scrap that was picked up is gone", now, gone)
-	if not ring.is_empty():
-		for fab in game.build.fabricators.records():
-			if fab.at.is_equal_approx(ring_at):
-				_t.eq("the ring asks its new price", game.build.fabricators.price_of(fab, game.run.parts), price)
+	_t.eq("the rack asks its new price for the same pieces", _c.shelves(), shelves)
 	_t.eq("what lay about lies there", _lying(game), lying)
 	await _c.built()
 	pieces = game.ctx.destructibles

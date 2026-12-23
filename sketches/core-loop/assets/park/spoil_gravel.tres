@@ -1,0 +1,6 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/park/spoil_gravel.gdshader" id="1_gravel"]
+
+[resource]
+shader = ExtResource("1_gravel")

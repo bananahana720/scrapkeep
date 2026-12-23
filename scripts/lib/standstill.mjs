@@ -72,10 +72,16 @@ export function explain({ from, to }, { looks, samples, lines, mainTid, hz }) {
   };
 }
 
+function placeOf({ from, to }, phases) {
+  const inside = phases.map(
+    ({ at }, i) => Math.min(to, phases[i + 1]?.at ?? Infinity) - Math.max(from, at),
+  );
+  return inside.indexOf(Math.max(...inside));
+}
+
 export const FIRST_START = { stillMs: 1000, firstPictureMs: 5000, freeGb: 12 };
 
 export function firstStartVerdict({ changes, phases, goal, errors, machines, threads }) {
-  const place = (at) => phases.findLast((phase) => phase.at <= at)?.name ?? phases[0].name;
   const reasons = [];
   if (!phases.some(({ name }) => name === goal)) reasons.push(`never reached ${goal}`);
   if (errors) reasons.push(`${errors} errors in the log`);
@@ -83,8 +89,57 @@ export function firstStartVerdict({ changes, phases, goal, errors, machines, thr
   else if (changes[0] > FIRST_START.firstPictureMs)
     reasons.push(`first picture after ${changes[0]} ms`);
   for (const { from, to } of standstills(changes, FIRST_START.stillMs))
-    reasons.push(`${place(from)}: picture stood still ${to - from} ms at ${from} ms`);
+    reasons.push(
+      `${phases[placeOf({ from, to }, phases)].name}: picture stood still ${to - from} ms at ${from} ms`,
+    );
   const full = machines.some(({ load, freeGb }) => load > threads || freeGb < FIRST_START.freeGb);
   if (!reasons.length) return { verdict: "PASS", reasons };
   return { verdict: full ? "NOT MEASURABLE NOW" : "FAIL", reasons };
+}
+
+export function longFrames(log) {
+  return [
+    ...log.matchAll(
+      /LIVE_FRAME t=(\d+) gap=(\d+)|SCRAPKEEP_BOOT menu frame gap=(\d+)[^\n]*? ms=(\d+)/g,
+    ),
+  ].map((m) => {
+    const to = m[1] === undefined ? +m[4] : +m[1] / 1000;
+    return { from: to - +(m[2] ?? m[3]) / 1000, to };
+  });
+}
+
+// quirk: The picture recording can die while the game goes on, so the rest counts by the game's frames.
+export function mendRecording(changes, frames) {
+  const end = changes.at(-1);
+  const lost = changes.at(-2);
+  const rest = frames.filter(({ to }) => to > lost).sort((a, b) => a.from - b.from);
+  const longest = Math.max(0, ...rest.map(({ from, to }) => to - from));
+  if (!(end - lost > 5000) || !rest.length || longest > (end - lost) / 2) return { changes };
+  const mended = changes.slice(0, -1);
+  const fill = (until) => {
+    while (mended.at(-1) + 100 < until) mended.push(mended.at(-1) + 100);
+  };
+  for (const { from, to } of rest) {
+    if (to <= mended.at(-1) || to >= end) continue;
+    fill(from);
+    if (from > mended.at(-1)) mended.push(Math.round(from));
+    mended.push(Math.round(to));
+  }
+  fill(end);
+  return { changes: [...mended, end], lostAt: lost };
+}
+
+export function standstillTable(changes, phases, end) {
+  const rows = phases.filter(({ at }) => at < end);
+  const stops = standstills(changes, 300).filter(({ from }) => from < end);
+  return rows.map(({ name, at }, i) => {
+    const lengths = stops.filter((s) => placeOf(s, rows) === i).map(({ from, to }) => to - from);
+    return {
+      place: name,
+      seconds: ((rows[i + 1]?.at ?? end) - at) / 1000,
+      still: lengths.reduce((sum, ms) => sum + ms, 0) / 1000,
+      longest: Math.max(0, ...lengths) / 1000,
+      overSecond: lengths.filter((ms) => ms > FIRST_START.stillMs).length,
+    };
+  });
 }

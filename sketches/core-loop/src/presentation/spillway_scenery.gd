@@ -43,6 +43,8 @@ const W1_PBR_SETS := {
 	# The canal kit's hewn timber: the timber maps lifted to dry weathered wood. Vertex colour is a shade
 	# multiplier (dry, wet, fresh split), so each piece paints its own water line.
 	"canal_timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86)},
+	# The same planks for timbers that lie, the grain along them.
+	"canal_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86), "grain": "horizontal"},
 }
 # The sets whose pieces are masonry or curb: they take the poured concrete, whose vertex colour keeps their paint.
 const W1_POURED_KINDS := ["dam_concrete", "dam_landmark", "concrete", "canyon_curb"]
@@ -56,6 +58,7 @@ const LINER := preload("res://assets/park/spillway_chute_liner.tres")
 const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
 const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
+const PAINTED_DECK := preload("res://assets/park/spillway_painted_deck.tres")
 const DECK := preload("res://assets/park/spillway_deck.tres")
 # Deck ramps whose take-off the paint marks (spillway_deck.gdshader lip_m).
 const MARKED_LIP := ["dam_apron_kicker"]
@@ -138,10 +141,10 @@ const EXPOSED_FACES := {
 	"plate_kicker_18x4x10": DECK,
 	"plate_kicker_16x6x24": DECK,
 	"plate_kicker_8x3x20": DECK,
-	"dam_survey_gate_red": FOUNDRY,
-	"dam_survey_gate_blue": FOUNDRY,
-	"dam_pipeline_bridge": FOUNDRY,
-	"dam_crest_rail": FOUNDRY,
+	"dam_survey_gate_red": PAINTED_DECK,
+	"dam_survey_gate_blue": PAINTED_DECK,
+	"dam_pipeline_bridge": PAINTED_DECK,
+	"dam_crest_rail": PAINTED_DECK,
 	"gap_work_deck": CONDUIT,
 	"surge_pylon_28": POURED,
 	"surge_pylon_48": POURED,
@@ -182,10 +185,8 @@ const CROSSINGS := {
 const RELIEF := {
 	"landmark_dam": [
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(60, 18, 530)],
-			"roof_feet": [Vector4(101.7, 21.4, 532, 19.9)], "range_m": 237.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(60, 18, 530)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true, "bank_surface": "Cutbank", "dry": "Outlet"},
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true, "bank": true},
@@ -196,7 +197,6 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_penstock.glb", "range_m": 568.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_weir_reach.glb", "range_m": 370.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_penstock_banks.glb", "range_m": 295.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_canal_banks.glb", "range_m": 315.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_cascade.glb", "range_m": 413.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_weir_cliff.glb", "range_m": 320.0, "shadow": true, "bank_surface": "Spring"},
@@ -208,7 +208,6 @@ const RELIEF_SURFACES := {
 	"Spring": preload("res://assets/park/spillway_spring.tres"),
 	"PondBank": preload("res://assets/park/spillway_pond_bank.tres"),
 	"Cutbank": SANDSTONE,
-	"ShaleFan": preload("res://assets/park/spillway_scree.tres"),
 	"Foundry": FOUNDRY,
 	"Spindrift": preload("res://assets/park/spillway_chute.tres"),
 	"Outlet": preload("res://assets/park/spillway_jet.tres"),
@@ -755,7 +754,7 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			if active == null:
 				continue
 			var slot := String(active.resource_name).to_lower()
-			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or (face == FOUNDRY and slot == "steel"):
+			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or ((face == FOUNDRY or face == PAINTED_DECK) and slot == "steel"):
 				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else face
 				view.set_surface_override_material(i, finish)
 				if finish == POURED and recipe in FOOTED:
