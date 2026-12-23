@@ -94,6 +94,11 @@ void vertex() {
 void fragment() {
 	// The ring of faces that would join the two ends.
 	if (open > 0.0 && abs(along - cut_m) < 1.05) { discard; }
+	// The loose end opens round the ball it falls on, so the ball never vanishes in it and there is rope on both sides.
+	if (whole_m > 0.0 && horde_sight_ball.w > 0.0) {
+		vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		if (distance(here, horde_sight_ball.xyz) < 1.7 * horde_sight_ball.w) { discard; }
+	}
 	if (!IN_SHADOW_PASS) {
 		float coverage = smoothstep(lens.x, lens.y, length(VERTEX));
 		if (coverage <= fract(dot(FRAGCOORD.xy, vec2(0.75487767, 0.5698403))) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {

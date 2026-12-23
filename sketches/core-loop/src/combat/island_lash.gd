@@ -1,11 +1,11 @@
 extends "res://src/combat/island_rope.gd"
 
-# The loose end that a plucked rope throws across the bowl: the same hemp, a sixth as thick. It runs out from the drum
+# The loose end that a plucked rope throws across the bowl: the same hemp, an eighth as thick. It runs out from the drum
 # through the air while the lane warns, slaps down flat along it with the blow, whips up once more and is drawn back in.
 # It is only drawn. No ball ever touches it.
 
 const LONG_M := 300.0
-const GIRTH := 0.17
+const GIRTH := 0.13
 const LINKS := 32
 # How high it hangs over the lane before it falls, and how far from the drum it has reached half of that.
 const AIR_M := 13.0
