@@ -108,10 +108,11 @@ const DROP_LOOK := 0.07
 # Share of the climb that lets the lens in, and that keeps it there.
 const DROP_SHAPE := Vector2(0.5, 0.25)
 const DROP_PACE := 7.0
-# On ground a ball rides the lens stays over the ground while a tenth of the ball at most is under the picture's lower edge from
-# there. That is this share of the angle the ball fills: 0.155 of the angle is a tenth of the face. The first lets the lens
-# into the ground, and the second takes it out.
-const DROP_OUT := Vector2(0.155, 0.11)
+# On ground a ball rides the lens stays over the ground while a quarter of the ball at most is under the picture's lower edge
+# from there. A lens in the ground would have a band of dark stone along that edge for as long. This is the share of the
+# angle the ball fills: 0.3 of the angle is a quarter of the face. The first lets the lens into the ground, and the second
+# takes it out.
+const DROP_OUT := Vector2(0.3, 0.25)
 # So long it has to be so from one picture on, and never for one alone: on a slow machine the ball goes a metre from one
 # picture to the next, and one of them can be wrong. The first picture after a cut decides at once.
 const DROP_SURE_S := 0.03
