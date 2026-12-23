@@ -10,6 +10,7 @@ const Intent := preload("res://src/movement/intent.gd")
 
 var _t := T.new("futile_hit_marks_test")
 var _game
+var _boss
 
 
 func _initialize() -> void:
@@ -31,11 +32,9 @@ func _run() -> void:
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	for i in 3:
 		await physics_frame
-	# Ahead of the camera: a comic frame is drawn only round what it can see.
-	var ahead: Vector3 = -_game.camera.cam.global_basis.z
-	var boss = _game.ctx.spawner.spawn_enemy("miniboss",
-		_game.player.shown_position() + Vector3(ahead.x, 0.0, ahead.z).normalized() * 6.0)
+	var boss = _game.ctx.spawner.spawn_enemy("miniboss", _game.player.shown_position())
 	boss.set_physics_process(false)
+	_boss = boss
 	# Every blow is strong enough to count.
 	boss.plating = 0.0
 	var raised := {
@@ -88,6 +87,12 @@ func _answers(blow: Callable) -> Dictionary:
 		"words": presentation.armour_marks.stamped.size() - words}
 
 
+# A comic frame is drawn only round what the camera can see, and the camera turns while a test waits.
+func _stand_ahead() -> void:
+	var ahead: Vector3 = -_game.camera.cam.global_basis.z
+	_boss.global_position = _game.player.shown_position() + Vector3(ahead.x, 0.0, ahead.z).normalized() * 6.0
+
+
 # What one blow put up, once it has had a frame to arrive.
 func _shows(blow: Callable) -> Dictionary:
 	var vfx = _game.presentation.vfx
@@ -98,6 +103,7 @@ func _shows(blow: Callable) -> Dictionary:
 		await process_frame
 		left -= root.get_process_delta_time()
 	await process_frame
+	_stand_ahead()
 	vfx.hit_ring.clear()
 	var vanes: Node = _game.presentation.panel_fx.find_child("InductionVanes", true, false)
 	for leap in vanes.get_children().filter(func(child): return child.has_method("busy")):
