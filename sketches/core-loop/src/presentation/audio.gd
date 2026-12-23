@@ -3555,6 +3555,7 @@ func _connect_all(events) -> void:
 	events.part_gained.connect(func(_part: String, _source: String): play("part_gained"))
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
+	events.blow_glanced.connect(_on_blow_glanced)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
 	events.milestone_won.connect(func(_event_id: String): _flow_queue.append(["milestone"]))
@@ -4583,10 +4584,35 @@ func _on_beacon(fraction: float) -> void:
 	play("beacon_charge_changed", 2.0 if rung == 10 else 0.0, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
+const BESIDE_M := 5.0
+var _blow_from := Vector3.INF
+
+
 # A marked blow cracks on top of whatever the hit sounds like.
 func _on_player_blow(blow: Dictionary) -> void:
+	_blow_from = blow["from"]
 	if blow["marked"]:
-		play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
+		_side_play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
+
+
+# Where to put a sound so that it comes from the side of `from`, close by and whole: beside the
+# ear, not out at the dealer. INF when the blow has no side.
+func beside(from: Vector3) -> Vector3:
+	var ball = ctx.get("player") if ctx != null else null
+	var ear := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if not from.is_finite() or ball == null or ear == null:
+		return Vector3.INF
+	var side: Vector3 = (from - ball.shown_position()) * Vector3(1, 0, 1)
+	return ear.global_position + side.normalized() * BESIDE_M if side.length() > 0.01 else Vector3.INF
+
+
+# From the side of whoever dealt the last blow.
+func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := "") -> void:
+	var at := beside(_blow_from)
+	if at.is_finite():
+		play_at(kind, at, db, pitch, bus, sound)
+	else:
+		play(kind, db, pitch, bus, sound)
 
 
 const WRONG_WAY_FROM_MPS := 12.0
@@ -4601,6 +4627,11 @@ func wrong_way(at: Vector3, speed_mps: float) -> bool:
 	return play_at("warden_wrong_way", at, lerpf(-8.0, 1.0, force), lerpf(1.08, 0.92, force), "SFX", "warden_wrong_way")
 
 
+func _on_blow_glanced(from: Vector3) -> void:
+	_blow_from = from
+	_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
+
+
 func _on_player_hit(amount: float, _source: String) -> void:
 	var run = ctx.get("run")
 	if _armor_on():
@@ -4611,10 +4642,10 @@ func _on_player_hit(amount: float, _source: String) -> void:
 		_shed_heard = false
 		if took <= 0.0001:
 			if not shed:
-				play("armor_deflect")
+				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
 		amount = took
-	play("player_hit", clampf(amount / 10.0, 0.0, 1.0) * 4.0 - 4.0)
+	_side_play("player_hit", clampf(amount / 10.0, 0.0, 1.0) * 4.0 - 4.0)
 
 
 func _armor_on() -> bool:

@@ -55,6 +55,7 @@ func _physics_process(_delta: float) -> bool:
 	_test_room_ducking_on_spatial(audio)
 	_test_five_chasers_keep_all_main_warnings(audio)
 	_test_danger_cap_and_planted_fault(audio)
+	_test_blow_from_its_side(audio)
 	_test_wrong_way(audio)
 	_test_weather_beds_and_variants()
 	audio.allow_spatial_without_live_output = false
@@ -213,6 +214,36 @@ func _test_weather_beds_and_variants() -> void:
 			repeated = true
 		last = nxt
 	_check("weather variants never repeat back-to-back", not repeated)
+
+
+# A blow is heard from whoever dealt it, wherever the camera looks. One that costs nothing ticks from there.
+func _test_blow_from_its_side(audio) -> void:
+	var run = _game.ctx.run
+	var armour: bool = run.armor_mode
+	run.armor_mode = false
+	var ball: Vector3 = _game.player.shown_position()
+	_cam.make_current()
+	for yaw in [0.0, 2.0]:
+		_cam.global_transform = Transform3D(Basis(Vector3.UP, yaw), ball + Vector3(0, 5, 9))
+		for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+			for case: Array in [[4.0, "hurt"], [0.0, "armor_deflect"]]:
+				_reset_pool(audio)
+				run.hp = run.max_hp
+				var from: Vector3 = ball + _cam.global_basis * side * 0.8
+				if case[0] > 0.0:
+					run.damage(case[0], "test", {"from": from})
+				else:
+					_game.ctx.events.blow_glanced.emit(from)
+				var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] in ["hurt", "armor_deflect"])
+				var heard: Vector3 = _cam.to_local(placed[0]["player"].global_position) if placed.size() == 1 else Vector3.ZERO
+				_check("%s at yaw %.0f: a blow of %.0f is heard there, as %s" % [side, yaw, case[0], case[1]], placed.size() == 1 and placed[0]["sound"] == case[1]
+					and heard.normalized().dot(side) > 0.99 and heard.length() < 6.0, "%d sounds, heard at %s" % [placed.size(), heard])
+	_reset_pool(audio)
+	run.hp = run.max_hp
+	run.damage(4.0, "test")
+	_check("a blow without a side still sounds, in the middle", audio.cue_log.any(func(c): return c[1] == "hurt" and c[2] == "now")
+		and audio.spatial_slots().all(func(s): return not s["playing"] or s["sound"] != "hurt"), str(audio.cue_log))
+	run.armor_mode = armour
 
 
 # Ramming what will not give is heard where it happens: faster is louder and lower, and a slow touch is nothing.

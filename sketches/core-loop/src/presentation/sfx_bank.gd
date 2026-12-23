@@ -12,7 +12,7 @@ const EVENT_DIR := "res://assets/audio/event_set/"
 const FILE_RATE := 48000
 const EVENT_CUES := [
 	"achievement_chime", "armor_shed", "boost_whoosh", "boss_arena_in", "boss_phase", "boss_weak_hit",
-	"callout_chime", "crit_ping", "dash_whoosh", "death", "found_chime", "hit_thwack", "hop", "hurt",
+	"callout_chime", "crit_ping", "dash_whoosh", "death", "found_chime", "hit_thwack", "hop",
 	"kill_chain_tier_1", "kill_chain_tier_2", "kill_chain_tier_3", "kill_chain_tier_4", "kill_chain_tier_5",
 	"kill_pop", "land_thud", "lore_found", "near_whoosh", "part_get", "pickup_fountain", "pilot_unlocked",
 	"rarity_bell_common", "rarity_bell_epic", "rarity_bell_rare", "rescue_fanfare", "scrap_tick_1",
@@ -674,7 +674,7 @@ const FILE_SOUNDS := {
 	"prop_crew_strain": "foley/prop_crew_strain.wav", "prop_crew_collapse": "foley/prop_crew_collapse.wav",
 	"ballast_brace_tell": "foley/ballast_brace_tell.wav", "ballast_brace_slam": "foley/ballast_brace_slam.wav",
 	"gap_net_charge_tell": "foley/gap_net_charge_tell.wav", "gap_net_charge_live": "foley/gap_net_charge_live.wav",
-	"ring_out_fall": "foley/ring_out_fall.wav", "warden_wrong_way": "foley/warden_wrong_way.wav",
+	"ring_out_fall": "foley/ring_out_fall.wav", "hurt": "foley/hurt.wav", "warden_wrong_way": "foley/warden_wrong_way.wav",
 	"deep_beat": "beat/deep_beat.wav", "beat_shake_w1_1": "beat/beat_shake_w1_1.wav", "beat_shake_w1_2": "beat/beat_shake_w1_2.wav",
 	"beat_shake_w2_1": "beat/beat_shake_w2_1.wav", "beat_shake_w2_2": "beat/beat_shake_w2_2.wav",
 	"beat_shake_w3_1": "beat/beat_shake_w3_1.wav", "beat_shake_w3_2": "beat/beat_shake_w3_2.wav",
@@ -1130,10 +1130,6 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _special()
 		"kill_pop":
 			return _mix([[_tone(0.05, 500.0, 1300.0, "sine", 50.0), 0, 0.6], [_n("bell", 81), 0, 0.8]])
-		"hurt":
-			return _mix([[_tone(0.13, _hz(53), _hz(53), "square_dark", 8.0), 0, 1.0],
-				[_tone(0.2, _hz(50), _hz(48), "square_dark", 9.0), Synth.seconds(0.11), 1.0],
-				[_noise(0.1, 900.0, 300.0, 30.0), 0, 0.5]], true)
 		"armor_shed_small":
 			return _shed(2)
 		"armor_shed":
