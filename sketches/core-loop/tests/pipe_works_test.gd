@@ -46,6 +46,10 @@ const ON_ROOF := Vector3(146.0, 21.0, 498.0)
 const IN_YARD := Vector3(146.0, 1.4, 498.0)
 ## How much higher the high road leaves the building than the roof way does.
 const HIGHER_M := 4.0
+## Along this stretch the high road runs above the roof way. A ball on the road is above ON_ROAD_Y there, one on the
+## roof far below it. Past it the roof's bend throws a fast ball as high as the road, so the way out does not tell them apart.
+const ROAD_Z := Vector2(520.0, 550.0)
+const ON_ROAD_Y := 28.0
 ## The most of its speed a ball may lose to the shape of a way.
 const MAY_LOSE := 0.25
 ## A ball through the grate leaves at least this fast.
@@ -220,11 +224,22 @@ func _high_road(over: Dictionary) -> void:
 		"y %.0f against %.0f" % [high.exit_y, over.exit_y])
 	_t.check("the high road pays over holding forward", high.exit_mps >= over.exit_mps + PAYS_MPS,
 		"%.0f against %.0f" % [high.exit_mps, over.exit_mps])
+	_t.check("the kick puts the ball on the high road", _lowest_beside_road(high) >= ON_ROAD_Y, "y %.0f at its lowest" % _lowest_beside_road(high))
 	var rows: Array = _park["pipe_rows"]
 	_park["pipe_rows"] = rows.filter(func(r): return r["id"] != "high_kick")
 	var low: Dictionary = await _drive("skill high")
 	_park["pipe_rows"] = rows
-	_t.check("planted: without its kick the same keys stay low", low.exit_y < over.exit_y + HIGHER_M, "y %.0f" % low.exit_y)
+	_t.check("planted: without its kick the same keys stay low", _lowest_beside_road(low) > 0.0 and _lowest_beside_road(low) < ON_ROAD_Y, "y %.0f" % _lowest_beside_road(low))
+
+
+## The lowest a drive gets on the high road's stretch; -INF for one that never comes by.
+func _lowest_beside_road(d: Dictionary) -> float:
+	var lowest := INF
+	for at: Array in d.trace:
+		var place: Vector3 = at[1]
+		if place.x > 99.0 and place.z > ROAD_Z.x and place.z < ROAD_Z.y:
+			lowest = minf(lowest, place.y)
+	return lowest if lowest < INF else -INF
 
 
 func _skill_pays(over: Dictionary) -> void:
