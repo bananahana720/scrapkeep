@@ -172,7 +172,9 @@ func _physics_process(_delta: float) -> bool:
 			_t.check("arena entry twice in a run shows nothing", _silent(), _bubble.text)
 			# The arena's own beat would hold the Warden's line. Arena, then a sighting, is this
 			# test's order and not a run's.
+			# And that arena's fight is over: a Warden's line waits for a fight before it.
 			_game.presentation.flourish.stop_all()
+			_game.ctx.screen_busy.fight_over()
 			_clear()
 			_sight()
 			_t.check("Reach Warden line shows at the sighting", _showing(reach_warden), _bubble.text)

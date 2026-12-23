@@ -91,8 +91,10 @@ func _new_run() -> void:
 
 
 # The line on screen is read and gone, the gap since the last call has passed, and so has the
-# screen's own second after a hit.
+# screen's own second after a hit. The ball is at rest: nothing new comes up for one in the air.
 func _quiet() -> void:
+	_game.player.state.grounded = true
+	_game.player.state.velocity = Vector3.ZERO
 	_game.ctx.screen_busy.step(_game.ctx.screen_busy.HIT_S + 0.1)
 	_bubble.hush()
 	_bubble._clear_line()
@@ -195,8 +197,11 @@ func _check() -> void:
 	_t.check("with the boss up a cause calls nobody", not _bubble.visible and _bubble._call.is_empty(), "bubble '%s'" % _bubble.text)
 	_game.flow.boss_active = false
 	_game.flow.state = state
-	_trestle()
-	_t.check("the same cause outside the fight brings the line", _said(TRESTLE), "bubble '%s'" % _bubble.text)
+	# The cause heard during the fight is kept: it speaks once the fight is behind, on a beat, which
+	# takes a second step.
+	_quiet()
+	_bubble._process(0.5)
+	_t.check("the cause kept through the fight speaks once it is over", _said(TRESTLE), "bubble '%s'" % _bubble.text)
 	_game.flow.state = _game.flow.BOSS
 	_game.flow.boss_active = true
 	_bubble._process(0.1)
