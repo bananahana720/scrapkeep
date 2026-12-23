@@ -408,7 +408,8 @@ func _build() -> void:
 		inked = _weaken(base_marks + Threat.driven_marks(d))
 		_painter.paint(inked, Threat.ALL_BUILD_LAYERS)
 	else:
-		_painter.paint(Threat.marks(d, false), Threat.STATIC_LAYERS)
+		inked = _weaken(Threat.marks(d, false))
+		_painter.paint(inked, Threat.STATIC_LAYERS)
 	_repaint()
 	_cut_bound()
 	# The first paint finds out whether the ground is one plane; there the weaker layers lie on the plane itself.

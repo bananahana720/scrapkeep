@@ -19,6 +19,7 @@ const SPOTS := 40
 const LIFT := 0.035
 
 var _t := T.new("strike_mark_test")
+var _plant := T.plant_active("--plant-wrong-mark")
 var _world := Node3D.new()
 var _bent := 0
 var _flat := 0
@@ -185,7 +186,7 @@ func _misfits(ground, at: Vector3, rng: RandomNumberGenerator) -> Array:
 		var want := []
 		for m in marks:
 			want.append(m.tris if m.abs or m.has("height") or m.has("c0") or m.tris.is_empty() else plain.mesh(m.tris))
-		var got := GroundMark.new().fit(marks, one, many, LIFT)
+		var got := GroundMark.new().fit(marks, one, many, LIFT - (0.2 if _plant else 0.0))
 		for i in marks.size():
 			if want[i] == marks[i].tris:
 				_flat += 1
@@ -212,7 +213,7 @@ func _strikes(label: String, ground, spots: Array[Vector3]) -> void:
 		var want := _drawn(twice)
 		var box: AABB = twice.screen_bound_box()
 		twice.free()
-		var once := Telegraph.ring(_world, ground, Threat.Type.INSTANT, at, 5.0, 2.0, Palette.HAZARD, true, Creature.STRIKE_INK)
+		var once := Telegraph.ring(_world, ground, Threat.Type.INSTANT, at, 5.0, 2.0, Palette.HAZARD, true, {} if _plant else Creature.STRIKE_INK)
 		var got := _drawn(once)
 		if once.screen_bound_box() != box:
 			apart.append([at, "box", once.screen_bound_box(), box])
