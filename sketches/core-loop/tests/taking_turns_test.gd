@@ -222,6 +222,9 @@ func _order(row: String) -> void:
 	_t.check(row + ": somebody runs at a ball that rolls through its middle", met >= MET, "in %d of %d rolls" % [met, orders.size()])
 	_t.eq(row + ": the same try gets the same order", orders[0], orders[1])
 	_t.check(row + ": another try gets another order", orders.slice(2).any(func(order): return order != orders[0]), str(orders))
+	if row == "run_down":
+		var openers := orders.slice(1).map(func(order): return order.filter(func(who): return not who.begins_with("lobber")).slice(0, 1))
+		_t.check(row + ": no try begins with the opener of the one before", range(1, openers.size()).all(func(i): return openers[i] != openers[i - 1]), str(openers))
 	_begun -= 1
 
 

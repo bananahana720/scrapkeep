@@ -44,21 +44,26 @@ const CUT_AHEAD_S := 1.5
 static var sends_one := true
 static var _packs := {}
 static var _rng := RandomNumberGenerator.new()
+# Who of a pack opens at its first meeting with the ball: one further on with every try at the stage.
+static var _turn := 0
 
 
 static func reset_for_tests() -> void:
 	sends_one = true
 	_packs = {}
 	_rng = RandomNumberGenerator.new()
+	_turn = 0
 
 
 static func forget_all() -> void:
 	_packs = {}
 
 
+# Another try at a stage gets another opener. Drawing lots could give the same one five times running.
 static func begin_stage(run_seed: int, stage: int, retries := 0) -> void:
 	_packs = {}
 	_rng.seed = hash([run_seed, stage, retries, "pack_mind"])
+	_turn = hash([run_seed, stage, "opener"]) + retries
 
 
 # Whether this one may start its blow now. Asking is bidding: ask every step while it wants to.
@@ -302,9 +307,13 @@ static func _pick_opener(mind: Dictionary, unit: Node3D, pack: int, target) -> i
 	for other in unit.get_tree().get_nodes_in_group("enemy"):
 		if int(other.get_meta("pack_seq", -1)) == pack and other.has_method("strike_point") and not other.is_dead() and _can_open(other, target):
 			able.append(other.get_instance_id())
+	if able.is_empty():
+		return 0
+	if mind.first == 0:
+		return able[posmod(_turn + pack, able.size())]
 	if able.size() > 1:
 		able.erase(mind.first)
-	return able[_rng.randi_range(0, able.size() - 1)] if not able.is_empty() else 0
+	return able[_rng.randi_range(0, able.size() - 1)]
 
 
 # The ball is on its way past, and near enough to be reached when it is.
