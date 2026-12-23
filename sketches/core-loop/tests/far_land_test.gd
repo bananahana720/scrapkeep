@@ -128,6 +128,7 @@ func _park(park: String) -> void:
 	stage.free()
 
 
+
 # How far a point lies outside an outline, 0 inside.
 static func _off(outline: PackedVector2Array, at: Vector2) -> float:
 	if Geometry2D.is_point_in_polygon(at, outline):
@@ -196,6 +197,7 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 			worst = maxi(worst, drawn)
 	camera.free()
 	t.check(park + " keeps its distance in budget whichever way one looks", worst > 0 and worst <= MOST_HIGH_TRIANGLES, "%d triangles" % worst)
+
 
 
 # A park the ball has left is freed piece by piece over many frames, and its land is still in the tree meanwhile.
