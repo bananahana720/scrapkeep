@@ -9,10 +9,10 @@
 			{"scan": "marble_cliff_03", "metres": 5.75, "use": "hard beds and big blocks"},
 			{"scan": "rock_face", "metres": 2.38, "use": "dark varnished face"},
 			{"scan": "sandstone_cracks", "metres": 2.0, "use": "bare slab in the floor"},
-			{"scan": "red_dirt_mud_01", "metres": 1.5, "use": "red gravelly soil"},
+			{"scan": "red_dirt_mud_01", "metres": 1.5, "flatten": 0.047, "use": "red gravelly soil"},
 			{"scan": "sandy_gravel_02", "metres": 2.53, "use": "packed sand road"},
 			{"scan": "mud_cracked_dry_riverbed_002", "metres": 2.0, "use": "dry river mud"},
-			{"scan": "dry_river_pebbles", "metres": 2.0, "use": "river gravel"}
+			{"scan": "dry_river_pebbles", "metres": 2.0, "flatten": 0.047, "use": "river gravel"}
 		],
 		"world_two": [
 			{"scan": "marble_cliff_06", "metres": 8.14, "use": "ochre bench rock"},

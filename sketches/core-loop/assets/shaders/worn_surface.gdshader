@@ -20,10 +20,12 @@ uniform float wet : hint_range(0.0, 1.0) = 0.0;
 // In a crowd the lamp is part of the one mesh. It burns there too.
 uniform vec3 lamp_warm : source_color = vec3(1.0, 0.88, 0.62);
 
-instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
+// The lamp of the same mesh (machine_lamp.gdshader) has place 3. Without a number of its own each
+// material counts from 0, and what one writes is read by the other.
+instance uniform vec4 inst_flash_albedo : instance_index(0) = vec4(1.0, 1.0, 0.85, 0.0);
 // 0 is the top coat as issued, 1 is all of it gone.
-instance uniform float inst_chip : hint_range(0.0, 1.0) = 0.0;
-instance uniform int inst_number = 31;
+instance uniform float inst_chip : hint_range(0.0, 1.0), instance_index(1) = 0.0;
+instance uniform int inst_number : instance_index(2) = 31;
 
 // Rows of MATERIALS in kit.py.
 const int PAINTED = 0;

@@ -6,8 +6,8 @@ render_mode unshaded, cull_back;
 
 uniform vec3 warm : source_color = vec3(1.0, 0.88, 0.62);
 uniform vec3 warning : source_color = vec3(1.0, 0.204, 0.125);
-// 0 is warm, 1 is red, below 0 it is out.
-instance uniform float inst_lamp = 0.0;
+// 0 is warm, 1 is red, below 0 it is out. Places 0 to 2 belong to worn_surface.gdshader.
+instance uniform float inst_lamp : instance_index(3) = 0.0;
 
 varying flat vec3 ball_view;
 

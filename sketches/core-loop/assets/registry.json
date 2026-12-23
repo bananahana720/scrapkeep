@@ -5021,19 +5021,6 @@
    "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
   },
   {
-   "id": "ticket_desk",
-   "path": "res://assets/models/camp/story/ticket_desk.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "Islands ticket desk prop",
-   "desk_height_m": 0.7,
-   "seat_height_m": 0.36,
-   "provenance": {
-    "recipe": "tools/blender/camp/story/trace_props.py",
-    "note": "Folding ticket desk (desk height 0.70 m, leg room to 0.62 m, stool seat height 0.36 m, free leg/stool room behind desk). Separate nodes: Stool, Stamp, TicketPile (0.08x0.12x0.04 m), CashTin (child CashTinLid on -Z hinge), PriceBoard (child price_board_face)."
-   }
-  },
-  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -5086,6 +5073,22 @@
    "class": "chunk",
    "ships": true,
    "loader": "src/presentation/hero_assets.gd:43"
+  },
+  {
+   "id": "coal_bucket",
+   "path": "res://assets/models/coal_bucket.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/coal_bucket.gd",
+   "provenance": {
+    "recipe": "tools/blender/coal_bucket.py",
+    "note": "Brindle's bucket with live coals in it, and the heap with the shovel. Moving node: Bucket, with LampFlame, the live coals, and the empty Lamp."
+   },
+   "exception": {
+    "tris": 4500,
+    "draws": 3
+   },
+   "exception_why": "One in the game, passed at a few metres; the live coals burn and the bucket moves, so both are surfaces of their own."
   },
   {
    "id": "escape_rail__primer_coil",
@@ -6314,17 +6317,6 @@
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/strut_tall.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
-   }
-  },
-  {
-   "id": "dig_timber_rock_strut",
-   "path": "res://assets/models/dig_mechanical/timber_rock_strut.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "src/presentation/dig_scenery.gd",
-   "provenance": {
-    "recipe": "tools/blender/dig_w2_kit.py",
-    "source": "authored Moab unstable timber-framed rock support strut per g14 (W48-MAPS)"
    }
   },
   {
@@ -9199,6 +9191,330 @@
    }
   },
   {
+   "id": "machine_boom_tender.glb",
+   "path": "res://assets/models/machines/boom_tender.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in boom_tender.json"
+   }
+  },
+  {
+   "id": "machine_boom_tender_far.glb",
+   "path": "res://assets/models/machines/boom_tender_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_boom_tender_parts.glb",
+   "path": "res://assets/models/machines/boom_tender_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_chaser.glb",
+   "path": "res://assets/models/machines/chaser.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in chaser.json"
+   }
+  },
+  {
+   "id": "machine_chaser_far.glb",
+   "path": "res://assets/models/machines/chaser_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_chaser_parts.glb",
+   "path": "res://assets/models/machines/chaser_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_dispatcher.glb",
+   "path": "res://assets/models/machines/dispatcher.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in dispatcher.json"
+   }
+  },
+  {
+   "id": "machine_dispatcher_far.glb",
+   "path": "res://assets/models/machines/dispatcher_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_dispatcher_parts.glb",
+   "path": "res://assets/models/machines/dispatcher_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_foreman.glb",
+   "path": "res://assets/models/machines/foreman.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in foreman.json"
+   }
+  },
+  {
+   "id": "machine_foreman_far.glb",
+   "path": "res://assets/models/machines/foreman_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_foreman_parts.glb",
+   "path": "res://assets/models/machines/foreman_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_hooker.glb",
+   "path": "res://assets/models/machines/hooker.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in hooker.json"
+   }
+  },
+  {
+   "id": "machine_hooker_far.glb",
+   "path": "res://assets/models/machines/hooker_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_hooker_parts.glb",
+   "path": "res://assets/models/machines/hooker_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_lobber.glb",
+   "path": "res://assets/models/machines/lobber.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in lobber.json"
+   }
+  },
+  {
+   "id": "machine_lobber_far.glb",
+   "path": "res://assets/models/machines/lobber_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_lobber_parts.glb",
+   "path": "res://assets/models/machines/lobber_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_mag_trapper.glb",
+   "path": "res://assets/models/machines/mag_trapper.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in mag_trapper.json"
+   }
+  },
+  {
+   "id": "machine_mag_trapper_far.glb",
+   "path": "res://assets/models/machines/mag_trapper_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_mag_trapper_parts.glb",
+   "path": "res://assets/models/machines/mag_trapper_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_plated_brute.glb",
+   "path": "res://assets/models/machines/plated_brute.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in plated_brute.json"
+   }
+  },
+  {
+   "id": "machine_plated_brute_far.glb",
+   "path": "res://assets/models/machines/plated_brute_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_plated_brute_parts.glb",
+   "path": "res://assets/models/machines/plated_brute_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_ramp_flipper.glb",
+   "path": "res://assets/models/machines/ramp_flipper.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in ramp_flipper.json"
+   }
+  },
+  {
+   "id": "machine_ramp_flipper_far.glb",
+   "path": "res://assets/models/machines/ramp_flipper_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_ramp_flipper_parts.glb",
+   "path": "res://assets/models/machines/ramp_flipper_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "moss_hover_barge",
    "path": "res://assets/models/moss_hover_barge.glb",
    "class": "landmark",
@@ -10994,18 +11310,18 @@
    },
    "bounds": {
     "min": [
-     -11,
-     -1.8689,
+     -10.625,
+     -1.8052,
      -9
     ],
     "max": [
-     11,
-     1.9662,
+     10.625,
+     1.9612,
      9.3
     ],
     "size": [
-     22,
-     3.8351,
+     21.25,
+     3.7664,
      18.3
     ]
    }
@@ -11022,19 +11338,19 @@
    },
    "bounds": {
     "min": [
-     -10.8384,
-     -1.9788,
-     -9.9699
+     -10.02,
+     -1.7259,
+     -8.5039
     ],
     "max": [
-     10.2423,
-     1.9665,
-     9.4057
+     10.02,
+     1.5421,
+     7.1039
     ],
     "size": [
-     21.0807,
-     3.9453,
-     19.3756
+     20.04,
+     3.268,
+     15.6078
     ]
    }
   },
@@ -16279,6 +16595,9 @@
    "path": "res://assets/models/park/landmark_spire.glb",
    "class": "hero_landmark",
    "ships": true,
+   "exception": {
+    "draws": 7
+   },
    "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
    "provenance": {
     "recipe": "tools/blender/park/landmarks.py",
@@ -48197,6 +48516,23 @@
    }
   },
   {
+   "id": "ticket_stand",
+   "path": "res://assets/models/ticket_stand.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Desk, stool, price board, lantern and the five metre parasol behind them. Moving node: Stamp. LampGlass burns, the empty Lamp says where."
+   },
+   "exception": {
+    "tris": 8500,
+    "verts": 9500,
+    "draws": 4
+   },
+   "exception_why": "One in the game, passed at a few metres."
+  },
+  {
    "id": "trebuchet_launcher_arm",
    "path": "res://assets/models/trebuchet_launcher_arm.glb",
    "class": "landmark",
@@ -48560,12 +48896,12 @@
    "loader": "src/presentation/weigh_hut.gd",
    "provenance": {
     "recipe": "tools/blender/weigh_hut.py",
-    "note": "The hut, its road plate and the beam scale. Moving nodes: Plate, Arm, Counter, Rider, Pebble1 to Pebble3. Empties: SlateNow, SlateLast, Stand, PlateMiddle."
+    "note": "The hut, its road plate and the beam scale. Moving nodes: Plate, Arm, Counter, Rider, Pebble1, Ink. Empties: SlateNow, SlateLast, Stand, PlateMiddle."
    },
    "exception": {
-    "tris": 27000,
-    "verts": 31500,
-    "draws": 10
+    "tris": 28500,
+    "verts": 33500,
+    "draws": 9
    },
    "exception_why": "One in the game, passed at a few metres; the moving parts are surfaces of their own."
   },
@@ -49494,7 +49830,7 @@
    "path": "res://assets/models/world_one/canal_intake_board.glb",
    "pivot": "floor, middle; painted face towards -z (upstream)",
    "provenance": {
-    "note": "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads with rust under them",
+    "note": "Five upright planks on three rails; a cream triangle warning and a band of slashes, worn; nail heads with rust under them",
     "recipe": "tools/blender/world_one/canal_intake_board.py"
    },
    "ships": true,
@@ -54468,7 +54804,7 @@
     {
      "center": [
       0.0,
-      0.13,
+      0.145,
       -0.036
      ],
      "name": "sill",
@@ -54476,22 +54812,22 @@
      "shape": "box",
      "size": [
       8.9,
-      0.33,
+      0.293,
       0.752
      ]
     },
     {
      "center": [
-      0.0,
-      3.955,
+      -0.003,
+      3.999,
       -0.092
      ],
      "name": "plate",
      "node": "Bulkhead",
      "shape": "box",
      "size": [
-      9.0,
-      7.67,
+      9.047,
+      7.548,
       0.585
      ]
     }
@@ -54505,21 +54841,21 @@
    "path": "res://assets/models/world_one/slot_bulkhead.glb",
    "pivot": "floor, middle; face towards -z (the slot's approach)",
    "provenance": {
-    "note": "Riveted iron plate on five beams between two posts, sill with hazard paint, a rusted split with two branches where it will give",
+    "note": "Six mismatched patched, rusted iron panels held by bolted jambs and hazard sill, with jagged open daylight cracks and bright torn edges so it reads as breakable from 100 m",
     "recipe": "tools/blender/world_one/canal_bulkhead.py"
    },
    "ships": true,
    "size_m": [
     10.0,
-    8.03,
+    8.0,
     1.05
    ],
-   "tris": 2983
+   "tris": 5739
   },
   {
    "class": "chunk",
    "collision_boxes": [],
-   "draws": 9,
+   "draws": 13,
    "id": "slot_bulkhead_broken",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -54534,16 +54870,16 @@
    "path": "res://assets/models/world_one/slot_bulkhead_broken.glb",
    "pivot": "model origin as the whole bulkhead; each panel's node sits at its own middle",
    "provenance": {
-    "note": "Posts and sill (they stay) and six torn panels that fit together in place; panels are visual chunks",
+    "note": "Posts and sill (they stay) and six torn patched panels that match the whole gate; panels are visual chunks",
     "recipe": "tools/blender/world_one/canal_bulkhead.py"
    },
    "ships": true,
    "size_m": [
     10.0,
-    8.03,
+    8.0,
     1.05
    ],
-   "tris": 2660
+   "tris": 5739
   },
   {
    "class": "prop",
@@ -56163,13 +56499,13 @@
    "ships": true,
    "loader": "Crown Warden fight (wired separately)",
    "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "recipe": "tools/far_spire_halves.py",
     "solid_box": [
      8.0,
      40.0,
      15.0
     ],
-    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on +X, flat -Z road hidden inside flanks with flush ladder."
+    "note": "Pivot at centre (0,0,0). Blocks of the same granite as landmark_spire, torn open on +X with one strike_glass crack, flat -Z road with flush ladder and cable. Vertex colour: red how fresh the break, green water, blue hollows."
    }
   },
   {
@@ -56190,13 +56526,13 @@
    "ships": true,
    "loader": "Crown Warden fight (wired separately)",
    "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "recipe": "tools/far_spire_halves.py",
     "solid_box": [
      8.0,
      40.0,
      15.0
     ],
-    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on -X, flat -Z road hidden inside flanks with flush ladder."
+    "note": "Pivot at centre (0,0,0). Blocks of the same granite as landmark_spire, torn open on -X with one strike_glass crack, flat -Z road with flush ladder and cable. Vertex colour: red how fresh the break, green water, blue hollows."
    }
   },
   {
@@ -57700,6 +58036,50 @@
    "exception_why": "Base shoes (cast_bronze) + hinged Foot (ash_spar, ash_beam, canvas, cast_bronze, tarred_rope) = 6 draws."
   },
   {
+   "id": "secret_storm_shelter",
+   "path": "res://assets/models/world_three/secret_storm_shelter.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown storm shelter)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/secret_storm_shelter.py",
+    "note": "Leaning ash-and-iron hut on a granite sill, 5.3 x 6.7 x 3.9 m, with the lamp's light baked into its lining."
+   }
+  },
+  {
+   "id": "secret_storm_shelter_door",
+   "path": "res://assets/models/world_three/secret_storm_shelter_door.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown storm shelter)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/secret_storm_shelter.py",
+    "note": "The hut's planked door, a file of its own because it swings on its hinge."
+   }
+  },
+  {
+   "id": "secret_under_edge_ledge",
+   "path": "res://assets/models/world_three/secret_under_edge_ledge.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown ledge under the rim)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/secret_under_edge_ledge.py",
+    "note": "Ash-plank listening post that hangs below the Yard's rim, 9.1 x 9.7 x 6.5 m, with radio, aerial mast and rope."
+   }
+  },
+  {
+   "id": "secret_under_edge_rim_eye",
+   "path": "res://assets/models/world_three/secret_under_edge_rim_eye.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown ledge under the rim)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/secret_under_edge_ledge.py",
+    "note": "Iron eyebolt in the rim that one of the ledge's cables hangs from."
+   }
+  },
+  {
    "id": "w3_glove_bench",
    "path": "res://assets/models/world_three/w3_glove_bench.glb",
    "class": "park_large",
@@ -58428,6 +58808,23 @@
    }
   },
   {
+   "id": "pit_change_house",
+   "path": "res://assets/models/world_two/pit_change_house.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/scene_set.gd (set_rows in src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_change_house.py",
+    "note": "Open shed of 14 x 4.2 m with clothes on chains and boots on a bench. Whole as one mesh, and again in the parts it comes apart into."
+   },
+   "exception": {
+    "tris": 165000,
+    "verts": 145000,
+    "draws": 300
+   },
+   "exception_why": "Holds the shed twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 57,000 triangles, ten sets of clothes and five hooks."
+  },
+  {
    "id": "pit_deck_prop",
    "path": "res://assets/models/world_two/pit_deck_prop.glb",
    "class": "prop",
@@ -58471,6 +58868,23 @@
     "recipe": "tools/blender/world_two/pit_drop_deck.py",
     "note": "16 x 24 m plank deck with 0.24 m light gaps, cross-braced stringers, and origin at uphill hinge edge (0,0,0), axis +X (2 draws)."
    }
+  },
+  {
+   "id": "pit_face_shelter",
+   "path": "res://assets/models/world_two/pit_face_shelter.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/scene_set.gd (set_rows in src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_face_shelter.py",
+    "note": "Shelter of squared timber and stone, 6 x 5 m, with a bench, a board of chalk strokes and a bleached flag. Whole as one mesh, and again in the parts it comes apart into."
+   },
+   "exception": {
+    "tris": 23000,
+    "verts": 41000,
+    "draws": 125
+   },
+   "exception_why": "Holds the shelter twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 6,900 triangles and one flag."
   },
   {
    "id": "pit_hoist_house",
@@ -59252,6 +59666,19 @@
    }
   },
   {
+   "id": "crown_spire_marks.webp",
+   "path": "res://assets/park/crown_spire_marks.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/highdraft_finishes.gd",
+   "provenance": {
+    "recipe": "tools/far_spire.py",
+    "source": "written by the recipe",
+    "licence": "CC0 1.0 Universal",
+    "note": "slices of a volume round landmark_spire: red how fresh the break, green water under ledges, blue hollows"
+   }
+  },
+  {
    "id": "spillway_cloud.png",
    "path": "res://assets/park/spillway_cloud.png",
    "class": "texture",
@@ -59704,17 +60131,6 @@
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "Procedural 1K aged cream enamel gauge face with plain ticks and red last-sixth zone (no text)."
-   }
-  },
-  {
-   "id": "ticket_price_board",
-   "path": "res://assets/textures/camp/story/ticket_price_board.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "ticket_desk.glb price board face",
-   "provenance": {
-    "recipe": "tools/blender/camp/story/trace_props.py",
-    "note": "Hand-painted fare board graphic (no text)."
    }
   },
   {
@@ -61170,6 +61586,28 @@
    }
   },
   {
+   "id": "works_steel_dents.webp",
+   "path": "res://assets/textures/pbr/works_steel_dents.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "normal map of rolled plate: waves, dents and pits, made from noise"
+   }
+  },
+  {
+   "id": "works_steel_wear.webp",
+   "path": "res://assets/textures/pbr/works_steel_wear.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "rust blooms, paint flakes, scratches and runs, one per channel, made from noise"
+   }
+  },
+  {
    "id": "pilot-illustrated-fabric.webp",
    "path": "res://assets/textures/pilot-illustrated-fabric.webp",
    "class": "texture",
@@ -61178,6 +61616,72 @@
    "provenance": {
     "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
     "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "coal_bucket_c",
+   "path": "res://assets/textures/props/coal_bucket_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/coal_bucket.gd",
+   "provenance": {
+    "recipe": "tools/blender/coal_bucket.py",
+    "note": "Colour of bucket and heap."
+   }
+  },
+  {
+   "id": "coal_bucket_m",
+   "path": "res://assets/textures/props/coal_bucket_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/coal_bucket.gd",
+   "provenance": {
+    "recipe": "tools/blender/coal_bucket.py",
+    "note": "Occlusion, roughness and metal of bucket and heap."
+   }
+  },
+  {
+   "id": "coal_bucket_n",
+   "path": "res://assets/textures/props/coal_bucket_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/coal_bucket.gd",
+   "provenance": {
+    "recipe": "tools/blender/coal_bucket.py",
+    "note": "Normals of bucket and heap."
+   }
+  },
+  {
+   "id": "ticket_stand_c",
+   "path": "res://assets/textures/props/ticket_stand_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Colour of the whole stand."
+   }
+  },
+  {
+   "id": "ticket_stand_m",
+   "path": "res://assets/textures/props/ticket_stand_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Occlusion, roughness and metal of the whole stand."
+   }
+  },
+  {
+   "id": "ticket_stand_n",
+   "path": "res://assets/textures/props/ticket_stand_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Normals of the whole stand."
    }
   },
   {
@@ -61487,6 +61991,42 @@
    }
   },
   {
+   "id": "worn_ah.webp",
+   "path": "res://assets/textures/surfaces/worn_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/worn_paint.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/worn.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scans under everything the crews wore out"
+   }
+  },
+  {
+   "id": "worn_digits.webp",
+   "path": "res://assets/textures/surfaces/worn_digits.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/worn_paint.gd",
+   "provenance": {
+    "recipe": "tools/pack_digits.py",
+    "source": "assets/fonts/ArchivoBlack-Regular.ttf (SIL OFL)",
+    "note": "stencil of the crew numbers"
+   }
+  },
+  {
+   "id": "worn_nr.webp",
+   "path": "res://assets/textures/surfaces/worn_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/worn_paint.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/worn.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scans under everything the crews wore out"
+   }
+  },
+  {
    "id": "nb3_plate_fleet.png",
    "path": "res://assets/textures/ui/nb3_plate_fleet.png",
    "class": "texture",
@@ -61524,6 +62064,30 @@
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
     "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
+   }
+  },
+  {
+   "id": "water_foam.png",
+   "path": "res://assets/textures/water/water_foam.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "project.godot, global shader value water_foam",
+   "provenance": {
+    "recipe": "tools/water_maps.py",
+    "source": "authored procedural",
+    "note": "Tiles every 4 m. Each channel holds the order in which foam goes: torn pieces, froth, drawn-out strings."
+   }
+  },
+  {
+   "id": "water_waves.png",
+   "path": "res://assets/textures/water/water_waves.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "project.godot, global shader value water_waves",
+   "provenance": {
+    "recipe": "tools/water_maps.py",
+    "source": "authored procedural",
+    "note": "Tiles every 8 m. Red and green the slope of short, sharp-crested waves, blue their height."
    }
   },
   {
@@ -61625,6 +62189,776 @@
     "recipe": "tools/bake_pilot_portraits.gd",
     "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
     "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "sign_foe_anchor_crew.png",
+   "path": "res://assets/ui/signs/foes/anchor_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_ballast_heavy.png",
+   "path": "res://assets/ui/signs/foes/ballast_heavy.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_bola_thrower.png",
+   "path": "res://assets/ui/signs/foes/bola_thrower.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_catch_trap.png",
+   "path": "res://assets/ui/signs/foes/catch_trap.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_chaser.png",
+   "path": "res://assets/ui/signs/foes/chaser.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_deflector.png",
+   "path": "res://assets/ui/signs/foes/deflector.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_drill_crew.png",
+   "path": "res://assets/ui/signs/foes/drill_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_foreman.png",
+   "path": "res://assets/ui/signs/foes/foreman.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_gap_net.png",
+   "path": "res://assets/ui/signs/foes/gap_net.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_gyro_jammer.png",
+   "path": "res://assets/ui/signs/foes/gyro_jammer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_hooker.png",
+   "path": "res://assets/ui/signs/foes/hooker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_jolt_layer.png",
+   "path": "res://assets/ui/signs/foes/jolt_layer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_kite_drone.png",
+   "path": "res://assets/ui/signs/foes/kite_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_lamp_swarm.png",
+   "path": "res://assets/ui/signs/foes/lamp_swarm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_line_cutter.png",
+   "path": "res://assets/ui/signs/foes/line_cutter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_linker.png",
+   "path": "res://assets/ui/signs/foes/linker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_lobber.png",
+   "path": "res://assets/ui/signs/foes/lobber.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_mag_trapper.png",
+   "path": "res://assets/ui/signs/foes/mag_trapper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_mind_hand.png",
+   "path": "res://assets/ui/signs/foes/mind_hand.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_miniboss.png",
+   "path": "res://assets/ui/signs/foes/miniboss.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_netcaster.png",
+   "path": "res://assets/ui/signs/foes/netcaster.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_pit_jaw.png",
+   "path": "res://assets/ui/signs/foes/pit_jaw.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_plated_brute.png",
+   "path": "res://assets/ui/signs/foes/plated_brute.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_prop_crew.png",
+   "path": "res://assets/ui/signs/foes/prop_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_ramp_flipper.png",
+   "path": "res://assets/ui/signs/foes/ramp_flipper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_reactor_relic.png",
+   "path": "res://assets/ui/signs/foes/reactor_relic.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_rogue_crane.png",
+   "path": "res://assets/ui/signs/foes/rogue_crane.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_rogue_skip.png",
+   "path": "res://assets/ui/signs/foes/rogue_skip.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_rogue_tender.png",
+   "path": "res://assets/ui/signs/foes/rogue_tender.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_small_anchor_crew.png",
+   "path": "res://assets/ui/signs/foes/small/anchor_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_ballast_heavy.png",
+   "path": "res://assets/ui/signs/foes/small/ballast_heavy.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_bola_thrower.png",
+   "path": "res://assets/ui/signs/foes/small/bola_thrower.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_catch_trap.png",
+   "path": "res://assets/ui/signs/foes/small/catch_trap.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_chaser.png",
+   "path": "res://assets/ui/signs/foes/small/chaser.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_deflector.png",
+   "path": "res://assets/ui/signs/foes/small/deflector.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_drill_crew.png",
+   "path": "res://assets/ui/signs/foes/small/drill_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_foreman.png",
+   "path": "res://assets/ui/signs/foes/small/foreman.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_gap_net.png",
+   "path": "res://assets/ui/signs/foes/small/gap_net.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_gyro_jammer.png",
+   "path": "res://assets/ui/signs/foes/small/gyro_jammer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_hooker.png",
+   "path": "res://assets/ui/signs/foes/small/hooker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_jolt_layer.png",
+   "path": "res://assets/ui/signs/foes/small/jolt_layer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_kite_drone.png",
+   "path": "res://assets/ui/signs/foes/small/kite_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_lamp_swarm.png",
+   "path": "res://assets/ui/signs/foes/small/lamp_swarm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_line_cutter.png",
+   "path": "res://assets/ui/signs/foes/small/line_cutter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_linker.png",
+   "path": "res://assets/ui/signs/foes/small/linker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_lobber.png",
+   "path": "res://assets/ui/signs/foes/small/lobber.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_mag_trapper.png",
+   "path": "res://assets/ui/signs/foes/small/mag_trapper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_mind_hand.png",
+   "path": "res://assets/ui/signs/foes/small/mind_hand.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_miniboss.png",
+   "path": "res://assets/ui/signs/foes/small/miniboss.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_netcaster.png",
+   "path": "res://assets/ui/signs/foes/small/netcaster.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_pit_jaw.png",
+   "path": "res://assets/ui/signs/foes/small/pit_jaw.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_plated_brute.png",
+   "path": "res://assets/ui/signs/foes/small/plated_brute.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_prop_crew.png",
+   "path": "res://assets/ui/signs/foes/small/prop_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_ramp_flipper.png",
+   "path": "res://assets/ui/signs/foes/small/ramp_flipper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_reactor_relic.png",
+   "path": "res://assets/ui/signs/foes/small/reactor_relic.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_rogue_crane.png",
+   "path": "res://assets/ui/signs/foes/small/rogue_crane.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_rogue_skip.png",
+   "path": "res://assets/ui/signs/foes/small/rogue_skip.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_rogue_tender.png",
+   "path": "res://assets/ui/signs/foes/small/rogue_tender.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_splitter.png",
+   "path": "res://assets/ui/signs/foes/small/splitter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_splitter_pod.png",
+   "path": "res://assets/ui/signs/foes/small/splitter_pod.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_swarm_remnant.png",
+   "path": "res://assets/ui/signs/foes/small/swarm_remnant.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_swatter.png",
+   "path": "res://assets/ui/signs/foes/small/swatter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_vault.png",
+   "path": "res://assets/ui/signs/foes/small/vault.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_winch_drone.png",
+   "path": "res://assets/ui/signs/foes/small/winch_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_splitter.png",
+   "path": "res://assets/ui/signs/foes/splitter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_splitter_pod.png",
+   "path": "res://assets/ui/signs/foes/splitter_pod.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_swarm_remnant.png",
+   "path": "res://assets/ui/signs/foes/swarm_remnant.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_swatter.png",
+   "path": "res://assets/ui/signs/foes/swatter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_vault.png",
+   "path": "res://assets/ui/signs/foes/vault.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_winch_drone.png",
+   "path": "res://assets/ui/signs/foes/winch_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
    }
   }
  ],
@@ -61913,6 +63247,10 @@
   "cliff_dwelling_row",
   "cliff_dwelling_row_detail1",
   "cliff_dwelling_row_detail2",
+  "coal_bucket",
+  "coal_bucket_c",
+  "coal_bucket_m",
+  "coal_bucket_n",
   "combat_floor_apron_detail.png",
   "companion_skin_till_bell",
   "compressor_cart_a_lod1_tripo",
@@ -61987,6 +63325,7 @@
   "crown_scorch_tile",
   "crown_spire_left",
   "crown_spire_left_detail1",
+  "crown_spire_marks.webp",
   "crown_spire_right",
   "crown_spire_right_detail1",
   "crown_storm_kite",
@@ -62144,7 +63483,6 @@
   "dig_copper_vein_face",
   "dig_lamp_stilt",
   "dig_moab_arch",
-  "dig_timber_rock_strut",
   "dispatcher_clips",
   "domino_num_1",
   "domino_num_2",
@@ -63845,6 +65183,33 @@
   "lockers_turntable",
   "lockers_turntable_lod1",
   "lockers_turntable_lod2",
+  "machine_boom_tender.glb",
+  "machine_boom_tender_far.glb",
+  "machine_boom_tender_parts.glb",
+  "machine_chaser.glb",
+  "machine_chaser_far.glb",
+  "machine_chaser_parts.glb",
+  "machine_dispatcher.glb",
+  "machine_dispatcher_far.glb",
+  "machine_dispatcher_parts.glb",
+  "machine_foreman.glb",
+  "machine_foreman_far.glb",
+  "machine_foreman_parts.glb",
+  "machine_hooker.glb",
+  "machine_hooker_far.glb",
+  "machine_hooker_parts.glb",
+  "machine_lobber.glb",
+  "machine_lobber_far.glb",
+  "machine_lobber_parts.glb",
+  "machine_mag_trapper.glb",
+  "machine_mag_trapper_far.glb",
+  "machine_mag_trapper_parts.glb",
+  "machine_plated_brute.glb",
+  "machine_plated_brute_far.glb",
+  "machine_plated_brute_parts.glb",
+  "machine_ramp_flipper.glb",
+  "machine_ramp_flipper_far.glb",
+  "machine_ramp_flipper_parts.glb",
   "mag_trapper_clips",
   "mend_ward_post",
   "mesa_lip_kicker",
@@ -64164,9 +65529,11 @@
   "pipeline_rail",
   "pipeline_rail_detail1",
   "pipeline_rail_detail2",
+  "pit_change_house",
   "pit_deck_prop",
   "pit_deck_prop_snapped",
   "pit_drop_deck",
+  "pit_face_shelter",
   "pit_haul_lane",
   "pit_haul_lane_detail1",
   "pit_haul_lane_detail2",
@@ -64378,6 +65745,10 @@
   "scrap_crate",
   "scrap_pickups",
   "scrapkeep_splash.png",
+  "secret_storm_shelter",
+  "secret_storm_shelter_door",
+  "secret_under_edge_ledge",
+  "secret_under_edge_rim_eye",
   "shaft_drop",
   "shaft_drop_detail1",
   "shaft_drop_detail2",
@@ -64418,6 +65789,76 @@
   "shell_tarn_c4",
   "shell_tarn_c5",
   "shell_tarn_redjaw_teeth",
+  "sign_foe_anchor_crew.png",
+  "sign_foe_ballast_heavy.png",
+  "sign_foe_bola_thrower.png",
+  "sign_foe_catch_trap.png",
+  "sign_foe_chaser.png",
+  "sign_foe_deflector.png",
+  "sign_foe_drill_crew.png",
+  "sign_foe_foreman.png",
+  "sign_foe_gap_net.png",
+  "sign_foe_gyro_jammer.png",
+  "sign_foe_hooker.png",
+  "sign_foe_jolt_layer.png",
+  "sign_foe_kite_drone.png",
+  "sign_foe_lamp_swarm.png",
+  "sign_foe_line_cutter.png",
+  "sign_foe_linker.png",
+  "sign_foe_lobber.png",
+  "sign_foe_mag_trapper.png",
+  "sign_foe_mind_hand.png",
+  "sign_foe_miniboss.png",
+  "sign_foe_netcaster.png",
+  "sign_foe_pit_jaw.png",
+  "sign_foe_plated_brute.png",
+  "sign_foe_prop_crew.png",
+  "sign_foe_ramp_flipper.png",
+  "sign_foe_reactor_relic.png",
+  "sign_foe_rogue_crane.png",
+  "sign_foe_rogue_skip.png",
+  "sign_foe_rogue_tender.png",
+  "sign_foe_small_anchor_crew.png",
+  "sign_foe_small_ballast_heavy.png",
+  "sign_foe_small_bola_thrower.png",
+  "sign_foe_small_catch_trap.png",
+  "sign_foe_small_chaser.png",
+  "sign_foe_small_deflector.png",
+  "sign_foe_small_drill_crew.png",
+  "sign_foe_small_foreman.png",
+  "sign_foe_small_gap_net.png",
+  "sign_foe_small_gyro_jammer.png",
+  "sign_foe_small_hooker.png",
+  "sign_foe_small_jolt_layer.png",
+  "sign_foe_small_kite_drone.png",
+  "sign_foe_small_lamp_swarm.png",
+  "sign_foe_small_line_cutter.png",
+  "sign_foe_small_linker.png",
+  "sign_foe_small_lobber.png",
+  "sign_foe_small_mag_trapper.png",
+  "sign_foe_small_mind_hand.png",
+  "sign_foe_small_miniboss.png",
+  "sign_foe_small_netcaster.png",
+  "sign_foe_small_pit_jaw.png",
+  "sign_foe_small_plated_brute.png",
+  "sign_foe_small_prop_crew.png",
+  "sign_foe_small_ramp_flipper.png",
+  "sign_foe_small_reactor_relic.png",
+  "sign_foe_small_rogue_crane.png",
+  "sign_foe_small_rogue_skip.png",
+  "sign_foe_small_rogue_tender.png",
+  "sign_foe_small_splitter.png",
+  "sign_foe_small_splitter_pod.png",
+  "sign_foe_small_swarm_remnant.png",
+  "sign_foe_small_swatter.png",
+  "sign_foe_small_vault.png",
+  "sign_foe_small_winch_drone.png",
+  "sign_foe_splitter.png",
+  "sign_foe_splitter_pod.png",
+  "sign_foe_swarm_remnant.png",
+  "sign_foe_swatter.png",
+  "sign_foe_vault.png",
+  "sign_foe_winch_drone.png",
   "sink_caisson_plate",
   "sink_caisson_plate_dented",
   "sink_caisson_plate_torn",
@@ -64548,8 +65989,10 @@
   "tailwater_window",
   "thermal_air",
   "thermal_vent",
-  "ticket_desk",
-  "ticket_price_board",
+  "ticket_stand",
+  "ticket_stand_c",
+  "ticket_stand_m",
+  "ticket_stand_n",
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",
@@ -64874,6 +66317,8 @@
   "wash_dropin_lip_detail1",
   "wash_dropin_lip_detail2",
   "wasteway_log",
+  "water_foam.png",
+  "water_waves.png",
   "weigh_hut",
   "weigh_hut_c",
   "weigh_hut_m",
@@ -64894,6 +66339,8 @@
   "works_derrick",
   "works_nr.webp",
   "works_sluice",
+  "works_steel_dents.webp",
+  "works_steel_wear.webp",
   "workshop-enamel-painted.webp",
   "world_one_ah.webp",
   "world_one_nr.webp",
@@ -64901,6 +66348,9 @@
   "world_three_nr.webp",
   "world_two_ah.webp",
   "world_two_nr.webp",
+  "worn_ah.webp",
+  "worn_digits.webp",
+  "worn_nr.webp",
   "yard_bank_rib",
   "yard_bank_rib_detail1",
   "yard_barge_lit",

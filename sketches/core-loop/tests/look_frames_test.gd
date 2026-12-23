@@ -108,7 +108,7 @@ func _game_checks() -> void:
 	_t.check("the anchor is hooked at the offset", player.kit.hooked and player.kit.anchor.is_equal_approx(at + Vector3(0, 6, -8)), str(player.kit.anchor))
 	_t.check("the lattice (core) turns between frames", _varies(live["gyro"]), str(live["gyro"]))
 
-	# Frame 0 matches its row (review finding 1): the rope is drawn and the speed stretch is on.
+	# Frame 0 matches its row (review finding 1): the rope is drawn and the ball is round.
 	var cable: MeshInstance3D = rig["line_view"].cable
 	_t.check("frame 0 of an anchor strip has a drawn cable", cable.visible and (cable.mesh as ImmediateMesh).get_surface_count() > 0)
 	var fresh := Subjects.frame_options(["--frames=2", "--fps=60", "--speed=40", "--anchor-rel=0,6,-8"])
@@ -121,7 +121,7 @@ func _game_checks() -> void:
 	var rest_basis: Basis = player.juice_node().basis
 	Harness.strip_frame(rig, fresh, 0, at)
 	var jb: Basis = player.juice_node().basis
-	_t.check("frame 0 has the speed stretch applied", not jb.is_equal_approx(rest_basis), "%s vs %s" % [jb, rest_basis])
+	_t.check("frame 0 at 40 m/s keeps the ball round", jb.is_equal_approx(rest_basis), "%s vs %s" % [jb, rest_basis])
 	_t.check("frame 0 hooks and draws the cable from the begin pass alone", cable.visible and player.kit.hooked)
 	# Planted control: without the begin pass the same checks fail (begin without its present step).
 	player.kit.hooked = false
@@ -136,7 +136,6 @@ func _game_checks() -> void:
 	rig["juice"]._process(0.0)
 	Harness.strip_begin(no_present, fresh, at)
 	_t.check("PLANTED: with the present pass off, frame 0 has no cable", not cable.visible)
-	_t.check("PLANTED: with the present pass off, frame 0 has no stretch", player.juice_node().basis.is_equal_approx(rest_basis))
 	# The gyro solves against the overridden yaw (finding 2).
 	var pod := rig["pod"] as Node3D
 	var gyro := pod.get_node_or_null("Gyro") as Node3D

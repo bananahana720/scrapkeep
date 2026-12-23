@@ -14,3 +14,10 @@ export function stallWatch(fps) {
     return since !== undefined && nowSeconds - since >= STALL_SECONDS;
   };
 }
+
+export function botFinished(log, game) {
+  const goal = game.includes("--self-play-until=title")
+    ? "back at the title|ending stalled"
+    : "run won";
+  return new RegExp(`self-play: (${goal}|run ended|stalled|menus stalled)`).test(log);
+}

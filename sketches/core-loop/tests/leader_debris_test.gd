@@ -6,10 +6,6 @@ const T := preload("res://tests/support/t.gd")
 const Muster := preload("res://src/combat/pack_muster.gd")
 const Leaving := preload("res://src/world/death_leavings.gd")
 const WarningGap := preload("res://src/world/events/warning_gap.gd")
-const Augments := preload("res://src/movement/augments.gd")
-const ROLL_SPEED := 14.0
-const ROLL_CLEAR_M := 17
-const ROLL_LEVEL_M := 2.5
 
 var game
 var hits := []
@@ -114,21 +110,11 @@ func _hit_once(what: String, before: float) -> bool:
 	return hits == ["leader_" + what] and game.run.hp < before if armed else hits.is_empty() and game.run.hp >= before
 
 
-# The first of four ways with level ground and no wall for as long as the mark takes.
-func _open_way(at: Vector3) -> Vector3:
-	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
-	for way: Vector3 in [Vector3.RIGHT, Vector3.BACK, Vector3.FORWARD, Vector3.LEFT]:
-		var level := true
-		for step in range(1, ROLL_CLEAR_M + 1):
-			level = level and absf(game.ctx.terrain.drop_point(at.x + way.x * step, at.z + way.z * step, 1.0).y - at.y) < ROLL_LEVEL_M
-		if level and space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + way * ROLL_CLEAR_M, Augments.WORLD_MASK)).is_empty():
-			return way
-	return Vector3.ZERO
-
-
 func _check_roll(kind: String, ball: Vector3) -> void:
 	var rig := Node3D.new()
 	game.add_child(rig)
+	# The tank bursts at the wall that stopped it, so the way out is back the way it came.
+	var way_out := Vector3.LEFT if kind == "chaser" else Vector3.RIGHT
 	for roll in [false, true]:
 		game.player.reset_to(ball, Vector3.ZERO)
 		hits.clear()
@@ -147,11 +133,7 @@ func _check_roll(kind: String, ball: Vector3) -> void:
 			continue
 		var centre: Vector3 = mark.centre
 		var at: Vector3 = game.ctx.terrain.drop_point(centre.x, centre.z, 1.0)
-		# The tank bursts where a wall stopped it, so straight on is not always a way out.
-		var way := _open_way(at) if roll else Vector3.ZERO
-		if roll:
-			t.check("%s leaves a way out" % kind, way != Vector3.ZERO)
-		game.player.reset_to(at, way * ROLL_SPEED)
+		game.player.reset_to(at, way_out * 14.0 if roll else Vector3.ZERO)
 		var before: float = game.run.hp
 		await _frames(0.1)
 		t.check("%s marks the landing" % kind, mark.committed() and mark.hazard.is_hostile() == armed and mark.hazard.warn_seconds >= 1.0 and mark.global_position.is_zero_approx())

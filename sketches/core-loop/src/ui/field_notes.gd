@@ -20,7 +20,7 @@ const OBJECTIVE := "A machine runs your world \"perfectly\". Take it back. Get h
 
 const TESTING := [
 	"A run goes from the title and a pilot through two stages in each of three worlds, each sealed by a Warden at its beacon. Grow, crack its guard, smash its open core, then roll through a reward gate and launch into the next stage. Each world's last stage launches you into its boss arena, where you rout Admiral Brindle, still the Waking and quiet the Mind. Quieting the Mind ends the run.",
-	"Scrap you roll up becomes heft, parts add more, and heft multiplies your punch. The plate at the top of the screen is the Warden's guard. Hits fill its bar, a full bar staggers the Warden and opens its core, and a hit on the open core shatters one of its chunks. A light ball fills the bar slowly, so grow and come back.",
+	"Scrap you roll up becomes heft, parts add more, and heft multiplies your punch. The plate at the top of the screen is the Warden's guard. Every Warden opens its own way. Watch what it does, find the way in, then hit the open core before it seals. Each good hit breaks off one of its chunks.",
 	"Outweigh fodder and you roll straight through it with no speed lost. Events and vaults drop bonus cores (the diamonds beside the objective) that raise the gate tiers.",
 	"Sable's pylon banks the speed you plant with. While mounted, jump slingshots you off along the face with a boost added, and use drops you off where you are. The camera goes to the shoulder while mounted.",
 	"Death ends the run, and the next one starts from world 1 as the same pilot. The one second chance is a part you earn, the Spare Frame, which leaves you at 20% health once a run. Hold restart in play to abandon the run and start a new one.",
@@ -40,7 +40,7 @@ const TRY_FIRST := [
 	"Break the Warden. The line at the top of the screen says what it wants next. At the dam, ride the water sheet up the face into its core. At the flume, hook your line onto it and fire. Its gates open when it breaks, and rolling through one takes its part.",
 	"As Sable, hit a steep face at speed, plant a pylon, fire, then hold and release jump to slingshot off.",
 	"Get scrapped on purpose, then hold restart for a new run as the same pilot from world 1.",
-	"Against Brindle, read the line at the top of the screen. Shoot the crane magnets in phase 1 and slam the vent caps in phase 2. In phase 3, bait his charge into the rim wall and hit the open cockpit. Then ram or stomp the scooter when he runs.",
+	"Against Brindle, hook a load off his crane and swing it into his furnace in phase 1, and roll over the valves on the rim in phase 2. In phase 3, lure his charge into the wall. Then ram or stomp the scooter when he runs.",
 ]
 
 const VERB_ROWS := ControlsDiagram.VERB_ROWS
