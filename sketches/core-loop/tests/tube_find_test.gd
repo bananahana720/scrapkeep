@@ -2,12 +2,14 @@ extends SceneTree
 # smoke: fixed-fps=90
 
 # The tray high on the wall of the Sinkhole's corkscrew (src/world/tube_find.gd). Rules:
-# - a ball that only rolls through never has what lies in it in its picture, and never takes it
+# - a ball that only rolls through never has what lies in it in its picture, and never takes it,
+#   even while its lens passes through the tray
 # - a ball that holds W and A from the mouth on carves up the wall. Without ever aiming half of
 #   them reach it, all who do have seen it before, and nobody takes it twice
 # - it slows nobody, and it is back for the next visit
 # - the park pays one rare part for it
-# Plants: without its rims the thing in the tray is in the picture of a ball that only rolls through. Without
+# Plants: without its rims the thing in the tray is in the picture of a ball that only rolls through, and
+# drawn for a lens inside the tray it is in the picture of one too. Without
 # the tube's help in steering, holding W and A takes a fast ball nowhere near it.
 
 const T := preload("res://tests/support/t.gd")
@@ -38,6 +40,7 @@ class Rider extends Node:
 	var helped := true
 	var seen_s := 0.0
 	var bare_s := 0.0
+	var drawn_s := 0.0
 	var seen_first := false
 	var takes := 0
 	var slowest := INF
@@ -47,10 +50,15 @@ class Rider extends Node:
 		lens.cam.current = true
 		lens.set_room(tube if tube.has_lens(at) else null)
 		lens.frame_pod()
+		# Each rider has its own lens, so it says what its own tray draws.
+		if find.has_method("veil"):
+			find.veil(lens.cam.global_position)
 		if takes == 0 and tube.contains(lens.cam.global_position) and _framed():
 			bare_s += delta
 			if not _covered():
-				seen_s += delta
+				drawn_s += delta
+				if not find.has_method("shows") or find.shows():
+					seen_s += delta
 
 	func roll(delta: float) -> void:
 		var at: Vector3 = ball.ball_position()
@@ -105,10 +113,12 @@ func _run() -> void:
 		await physics_frame
 	tube.build()
 
-	var rolls := await _ride(tube, [[-6.0, 16.0], [6.0, 16.0], [-6.0, 36.0], [0.0, 36.0], [6.0, 36.0]], false)
+	var rolls := await _ride(tube, [[-6.0, 16.0], [6.0, 16.0], [-6.0, 36.0], [0.0, 36.0], [6.0, 36.0],
+		[-9.0, 24.0], [-7.5, 16.0], [-4.5, 28.0], [-3.0, 24.0], [-1.5, 28.0], [0.0, 24.0], [1.5, 28.0], [3.0, 16.0], [4.5, 16.0], [9.0, 16.0]], false)
 	t.check("a ball that only rolls through never sees it", rolls.all(func(r): return r.seen_s == 0.0), str(rolls.map(_line)))
 	t.check("and never takes it", rolls.all(func(r): return r.takes == 0), str(rolls.map(_line)))
 	t.check("plant: with no rims it would be in the picture", rolls.any(func(r): return r.bare_s > SEEN_S), str(rolls.map(_line)))
+	t.check("plant: drawn for a lens in the tray it would be in the picture", rolls.any(func(r): return r.drawn_s > 0.0), str(rolls.map(_line)))
 	var climbs := await _ride(tube, [[-9.0, 28.0], [-3.0, 28.0], [0.0, 28.0], [3.0, 28.0], [9.0, 28.0], [-9.0, 36.0], [-3.0, 36.0], [0.0, 36.0], [3.0, 36.0], [9.0, 36.0]], true)
 	var took := climbs.filter(func(r): return r.takes > 0)
 	t.check("half the balls that only hold two keys reach it", took.size() * 2 >= climbs.size(), str(climbs.map(_line)))
@@ -118,11 +128,28 @@ func _run() -> void:
 	var alone := await _ride(tube, [[-3.0, 28.0], [3.0, 28.0], [0.0, 36.0]], true, false)
 	t.check("plant: with no help in steering nobody gets there", alone.all(func(r): return r.takes == 0), str(alone.map(_line)))
 	var find: TubeFind = tube.get_node("Find")
+	await _lens(find)
 	find.step(find.place(), Vector3.ZERO, 0.0)
 	t.check("nothing is left where it was", tube.takes(find.place(), Vector3.ZERO, 0.0).is_empty())
 	tube.reset()
 	t.eq("it is back for the next visit, and is a rare part", tube.takes(find.place(), Vector3.ZERO, 0.0).get("rarities"), ["rare"])
 	quit(t.verdict())
+
+
+# The game's own camera, not one the test hands over.
+func _lens(find: TubeFind) -> void:
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	camera.current = true
+	camera.global_position = find.place()
+	await process_frame
+	await process_frame
+	var inside := not find.has_method("shows") or find.shows()
+	camera.global_position = find.place() + Vector3.UP * 4.0
+	await process_frame
+	await process_frame
+	t.check("not drawn for a lens inside the tray, drawn again outside", not inside and find.has_method("shows") and find.shows())
+	camera.queue_free()
 
 
 # Every ball has its own tray, so one never takes another's.
@@ -170,4 +197,4 @@ func _ride(tube: WaterTube, starts: Array, climbs: bool, helped := true) -> Arra
 
 
 func _line(r: Rider) -> String:
-	return "seen %.2f s (%.2f bare), taken %d, slowest %.0f" % [r.seen_s, r.bare_s, r.takes, r.slowest]
+	return "seen %.3f s (%.2f drawn, %.2f bare), taken %d, slowest %.0f" % [r.seen_s, r.drawn_s, r.bare_s, r.takes, r.slowest]

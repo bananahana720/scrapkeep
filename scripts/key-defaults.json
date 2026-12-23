@@ -127,12 +127,6 @@
         "why": "first record"
       }
     ],
-    "cl_retry": [
-      {
-        "keys": "keys: [R], pad: RIGHT_SHOULDER",
-        "why": "first record"
-      }
-    ],
     "cl_pause": [
       {
         "keys": "keys: [P, ESCAPE], pad: START",

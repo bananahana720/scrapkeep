@@ -261,7 +261,7 @@
       "name": "World 2 The Waking, World 3 The Mind and Wardens",
       "judge": "colossal bosses (The Waking, The Mind) and stage Wardens in action: silhouette and monumental scale, readable multi-phase telegraphs and arena hazards, floor feedback, stagger/break drama and arena atmosphere",
       "bar": "Returnal; Armored Core VI; Ratchet & Clank: Rift Apart",
-      "areas": "src/boss waking, waking_attacks, waking_dress, waking_floors, mind, mind_attacks, mind_dress; src/presentation arena_waking_dress, arena_mind_dress, warden_ring; src/combat warden, warden_kit, warden_look, warden_mind, warden_reactor, warden_swarm, miniboss, nemesis",
+      "areas": "src/boss waking, waking_attacks, waking_dress, waking_floors, mind, mind_attacks, mind_dress; src/presentation arena_waking_dress, arena_mind_dress; src/combat warden, warden_kit, warden_look, warden_mind, warden_reactor, warden_swarm, miniboss, nemesis",
       "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; stage sinkhole; wait 60; boss; wait 40; hud on; mark bosses; highlight bosses 270; mark end; quit",
       "seeds": [
         7,

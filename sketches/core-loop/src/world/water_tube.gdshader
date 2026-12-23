@@ -58,7 +58,7 @@ void fragment() {
 	}
 	vec2 pane;
 	float edge = window_edge(world, pane);
-	if (edge < 1.0 && !window_bar(pane)) {
+	if (edge < 1.0) {
 		discard;
 	}
 	// The axes of the drawing on the wall: along the tube and round it.
@@ -123,9 +123,17 @@ void fragment() {
 			metal *= 1.0 - open;
 		}
 	}
-	// Iron frame round a window.
-	float frame = smoothstep(1.22, 1.18, edge);
-	colour = mix(colour, vec3(0.16, 0.13, 0.10), frame);
+	// The flange a window is bolted to.
+	if (edge < 2.5 && collar < 0.5) {
+		vec2 rim = window_rim(world, pane, edge);
+		float flange = 1.0 - smoothstep(0.50, 0.53, rim.x);
+		colour = mix(colour * mix(1.0, 0.55, smoothstep(0.80, 0.50, rim.x)), texture(iron_colour, vec2(rim.y / 5.0, 0.42)).rgb * vec3(0.40, 0.37, 0.34), flange);
+		bump = mix(bump, vec3(0.0, 0.0, 1.0), flange);
+		vec2 bolt = vec2(rim.x - 0.27, (fract(rim.y / 0.62) - 0.5) * 0.62);
+		float head = 1.0 - smoothstep(0.075, 0.09, length(bolt));
+		colour *= 1.0 - 0.55 * flange * (smoothstep(0.15, 0.08, length(bolt)) - head);
+		colour = mix(colour, colour * 1.45, head * flange);
+	}
 
 	// The stream runs along the side that starts at the bottom, with thin threads all round.
 	float run = UV.x - TIME * water_ms * 0.6 * water_flow_scale;

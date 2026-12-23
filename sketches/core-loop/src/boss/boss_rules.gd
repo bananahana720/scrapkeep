@@ -89,11 +89,16 @@ const DRONE_SIDE := 9.0
 const DRONE_CLEAR := 8.0
 const DRONE_WAIT := 3.0
 
-const CHARGE_WARN := 1.4
+# The head of every warning: he aims, and the empty mark slides. What is left of it is the player's.
+const AIM_SECONDS := 0.5
+# A ball at full speed sees the finished mark for this long. A shorter warning comes off the aim.
+const FAST_SEES := 0.9
+
+const CHARGE_WARN := 1.6
 const CHARGE_SPEED := 30.0
 const CHARGE_OVERSHOOT := 10.0
 const CHARGE_RECOVER := 1.0
-const CHARGE_REST := 1.0
+const CHARGE_REST := 1.4
 const CHARGE_SHOVE_SIDE := 12.0
 const CHARGE_SHOVE_UP := 9.0
 const CHARGE_GRACE := 1.0
@@ -111,6 +116,8 @@ const SCOOTER_SLOW := 0.75
 const SCOOTER_SLOW_SECONDS := 1.5
 const SCOOTER_MIN_SPEED := 5.0
 const SCOOTER_RING := 52.0
+# He sees a blocked way this far ahead and spins about.
+const SCOOTER_STOP := 5.0
 # A ball slower than RUSH_SLOW for RUSH_AFTER seconds is charged on the scooter.
 const RUSH_SLOW := 6.0
 const RUSH_AFTER := 4.0
@@ -130,3 +137,7 @@ const CREST_PART := "admirals_crest"
 const BREAK_SPILL := 80
 const BREAK_PICKUPS := 16
 const BREAK_RADIUS := 10.0
+
+
+static func aim_of(warn: float) -> float:
+	return clampf(warn - FAST_SEES, 0.0, AIM_SECONDS)

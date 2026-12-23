@@ -2,6 +2,7 @@ extends Node
 
 const SimClock := preload("res://src/core/sim_clock.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const BUTTONS := {"LMB": MOUSE_BUTTON_LEFT, "RMB": MOUSE_BUTTON_RIGHT, "MMB": MOUSE_BUTTON_MIDDLE}
 
 var inbox: String
@@ -12,6 +13,8 @@ var _frame := -1
 var _reply := ""
 var _debug := false
 var _point := Vector2.ZERO
+var _trace := PackedStringArray(["frame,x,y,z,vx,vy,vz,speed,grounded,hooked,on_body,line_state,rewind,anchor_gap,target"])
+var _events
 
 
 func _ready() -> void:
@@ -30,7 +33,8 @@ func _exit_tree() -> void:
 # Block the main loop before the first physics tick of the next movie frame.
 # The movie mixer advances only when the engine writes a frame.
 func _physics_process(_delta: float) -> void:
-	if get_parent().has_meta(&"intro_hold") or Engine.get_process_frames() == _frame:
+	_note_ball()
+	if get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait") or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()
 	var game = get_parent()
@@ -54,16 +58,48 @@ func _physics_process(_delta: float) -> void:
 			_motion(Vector2.ZERO)
 		_keys(next.keys)
 	var step: Dictionary = _steps.front()
+	_left -= 1
+	if step.has("aim") and get_parent().camera != null:
+		step["look"] = _turn_to(Vector2(step.aim[0], step.aim[1]))
+		step.erase("aim")
 	if step.has("look") and get_parent().camera != null:
 		var count := float(step.frames)
-		var portion := smoothstep(0, count, count - _left + 1) - smoothstep(0, count, count - _left)
+		var portion := smoothstep(0, count, count - _left) - smoothstep(0, count, count - _left - 1)
 		var angle := Vector2(step.look[0], step.look[1]) * (PI / 180.0)
 		var pixels: Vector2 = angle * portion / get_parent().camera.mouse_sensitivity
 		_motion(get_viewport().get_screen_transform().basis_xform(pixels))
-	_left -= 1
+
+
+func _note_ball() -> void:
+	var player = get_parent().player
+	if player == null or not is_instance_valid(player):
+		return
+	if _events != player.events:
+		_events = player.events
+		_events.line_state_changed.connect(func(state: String, target: Node3D, _at: Vector3, cause: String):
+			_trace.append("# %d line %s %s %s" % [Engine.get_process_frames(), state, target.name if target != null else "", cause]))
+		_events.harpoon_smashed.connect(func(enemy: Node3D, _at: Vector3, speed: float):
+			_trace.append("# %d smashed %s %.1f" % [Engine.get_process_frames(), enemy.name if enemy != null else "gone", speed]))
+	var kit = player.kit
+	var at: Vector3 = player.ball_position()
+	var v: Vector3 = player.state.velocity
+	var target: String = String(kit.anchor_body.name) if kit.hooked and is_instance_valid(kit.anchor_body) else ""
+	_trace.append("%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%.2f,%.2f,%s" % [Engine.get_process_frames(),
+		at.x, at.y, at.z, v.x, v.y, v.z, v.length(), int(player.state.grounded), int(kit.hooked), int(kit.on_body),
+		kit.line_state, kit.rewind_left, at.distance_to(kit.anchor) if kit.hooked else 0.0, target])
+
+
+# Degrees right and down that bring a pixel of the film to the middle of the view.
+func _turn_to(pixel: Vector2) -> Array:
+	var camera := get_viewport().get_camera_3d()
+	var to := camera.project_ray_normal(get_viewport().get_screen_transform().affine_inverse() * pixel)
+	var from: Vector3 = -ChaseCamera.sight_view(camera).global_basis.z
+	var yaw := wrapf(atan2(to.x, -to.z) - atan2(from.x, -from.z), -PI, PI)
+	return [rad_to_deg(yaw), rad_to_deg(asin(clampf(from.y, -1.0, 1.0)) - asin(clampf(to.y, -1.0, 1.0)))]
 
 
 func _receive() -> bool:
+	SafeStore.write_atomic(inbox.path_join("trace.csv"), "\n".join(_trace) + "\n")
 	var response := {"ready": true, "pid": OS.get_process_id()}
 	if _debug and get_parent().player != null:
 		response["ball"] = str(get_parent().player.shown_position())

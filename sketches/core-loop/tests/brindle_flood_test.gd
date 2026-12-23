@@ -63,11 +63,11 @@ func _pour(start: float, speed: float) -> Flood:
 func _shape() -> void:
 	var good := Works.BANK_GAP >= 3.0
 	var meets := true
-	for v: float in [-28.0, -14.0, 14.0, 28.0]:
+	for v: float in [-30.0, -14.0, 14.0, 30.0]:
 		var origin := signf(v) * 3.08
 		var h := _pour(origin, v)
 		var ball := _bowl.point_at(origin, MID)
-		var aim := Works.intercept(_bowl, ball, Arena.tangent(origin) * v, Vector3.ZERO, Rules.CHARGE_WARN, 8.5, ball)
+		var aim := Works.cut_off(_bowl, ball, Arena.tangent(origin) * v, Vector3.ZERO, Rules.CHARGE_WARN, 8.5, 8.0)
 		if T.plant_active("--plant-late-bow"):
 			aim = ball
 		var arrival := Rules.CHARGE_WARN + (MID - 8.5) / Rules.CHARGE_SPEED
