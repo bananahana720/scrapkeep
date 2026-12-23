@@ -131,7 +131,6 @@ const TOAST_HOLD := {3: 2.4, 2: 1.6}
 const TOAST_MIN_CONTRAST := 6.5
 const TOAST_FONT := {3: UiTokens.LABEL, 2: UiTokens.BODY}
 const TOAST_WORDS := 4
-const CORE_WORDS := ["", "Gates may offer rares", "Gates offer rares, relics", "Gates at their best"]
 const ACH_LAYER := 8
 const ACH_TOTAL := 3.0
 const ACH_TOP := 14.0
@@ -217,7 +216,7 @@ var part_name
 var danger_mark
 var hurt_mark
 var way_picture
-var _strike_ring := StrikeRing.new()
+var _strike_ring: StrikeRing
 var launch_card
 var _title_stage := 0
 var _cursed := false
@@ -636,6 +635,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	way_picture = WayPicture.new()
 	add_child(way_picture)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
+	_strike_ring = StrikeRing.new()
 	add_child(_strike_ring)
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
 
@@ -1189,9 +1189,6 @@ func _connect_toasts(events) -> void:
 	for kind in toast_kinds():
 		if kind in ["boss_phase_changed", "event_ended", "event_announced"]:
 			continue
-		if kind == "core_gained":
-			events.connect(kind, _on_core_gained)
-			continue
 		var argc: int = SignalWire.arg_count(events, kind)
 		if FIELD_ARGS.has(kind):
 			events.connect(kind, _drop_args(_on_field_fact.bind(kind), argc - 1))
@@ -1212,16 +1209,6 @@ func _on_field_fact(value, kind: String, hold := -1.0, tint := Color(0, 0, 0, 0)
 
 func _on_fact(kind: String) -> void:
 	toast_kind(kind)
-
-
-func _on_core_gained(source: String, _at: Vector3, count: int) -> void:
-	if source == StartPicks.SOURCE:
-		return
-	toast(core_words(count), EventKinds.color("core_gained"), EventKinds.row("core_gained").get("shape", "none"), mini(EventKinds.priority("core_gained"), 3))
-
-
-static func core_words(count: int) -> String:
-	return CORE_WORDS[clampi(count, 0, CORE_WORDS.size() - 1)]
 
 
 func _begin_engagement(engaged: bool) -> void:
@@ -1321,14 +1308,28 @@ func begin_kit_confirmation(mark: Texture2D) -> void:
 
 func confirm_kit(text: String, mark: Texture2D, ink: Color, slot := "") -> void:
 	_kit_arriving = null
-	if ability_bar != null and ability_bar.confirm_fit(slot, ink):
-		ability_bar.update_slots(_slots.slots(game), ability_bar.tint, ability_bar.motif)
-		_sync_objective()
-		return
+	if ability_bar != null:
+		# A tool the player never had joins the row now, before its place there can light up.
+		ability_bar.update_slots(_tools(), ability_bar.tint, ability_bar.motif)
+		if ability_bar.confirm_fit(slot, ink):
+			_sync_objective()
+			return
 	# One tool the player just chose needs no receipt. A pair or a deal does.
 	if slot != "":
 		return
 	_offer_toast(text, ink, "diamond", 3, 0.72, mark)
+
+
+# The tools the row shows: the ones this player has met, and the big one last.
+func _tools() -> Array:
+	var slots: Array = _slots.slots(game, _kit_arriving)
+	if not slots.is_empty():
+		slots.append(AbilitySlots.ultimate_slot(game))
+	return _met.known(slots)
+
+
+func tool_sign(slot: String) -> Texture2D:
+	return AbilitySlots.sign_in(game, slot)
 
 
 func kit_confirming() -> bool:
@@ -2250,6 +2251,8 @@ func _process(delta: float) -> void:
 		_hud_slow_accum = 0.0
 		_hud_last_state = ""
 		_hud_last_armor_share = -1.0
+		# The fight is over, whatever its last frame showed. A win can run in slow motion, the mark goes in real time.
+		boss_spot.step(delta / maxf(Engine.time_scale, 0.01), null, null, 0.0, 0.0)
 		pickup_lines.step(delta)
 		_step_lore(delta)
 		_step_ach(delta)
@@ -2329,11 +2332,7 @@ func _process(delta: float) -> void:
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	if hud_mid:
 		_step_rest(mid_delta)
-		var slots: Array = _slots.slots(game, _kit_arriving)
-		if not slots.is_empty():
-			slots.append(AbilitySlots.ultimate_slot(game))
-		slots = _met.known(slots)
-		ability_bar.update_slots(slots, tint, shape)
+		ability_bar.update_slots(_tools(), tint, shape)
 		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
@@ -2479,8 +2478,12 @@ func _physics_process(delta: float) -> void:
 		_struggle.step(delta)
 	if game.flow != null:
 		var boss = game.ctx.boss
-		var lost: bool = is_instance_valid(boss) and boss.has_method("plate_reading") and boss.plate_reading().get("stuck", false)
-		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or lost), get_tree().get_node_count_in_group(Threat.GROUP) > 0)
+		var in_fight: bool = is_instance_valid(boss) and boss.has_method("plate_reading")
+		var read: Dictionary = boss.plate_reading() if in_fight else {}
+		var row: Dictionary = game.flow.boss_row(game.ctx.stages.world_of(game.run.stage)) if in_fight else {}
+		var marked: bool = Threat.warning_up(get_tree()) if row.get("help_beside_fire", false) else get_tree().get_node_count_in_group(Threat.GROUP) > 0
+		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or read.get("stuck", false)),
+			marked, str(read.get("phase", "")), row.get("help_lines", 1))
 	_hud_phys_tick += 1
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0
@@ -2542,6 +2545,10 @@ func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
 
 func quiet(on: bool) -> void:
 	_quiet = on
+	var stage = game.get("presentation") if game != null else null
+	var banner = stage.get("banner") if stage != null else null
+	if banner != null:
+		banner.quiet(on)
 	# Leave the socket geometry available for a transfer on the very first frame.
 	for piece in [_instruments, edge_markers, boss_spot, danger_mark, hurt_mark, way_picture, pickup_lines, _corner_chip]:
 		if piece != null:

@@ -10,7 +10,6 @@ const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Scatter := preload("res://src/world/scatter.gd")
 const Terrain := preload("res://src/world/terrain.gd")
-const Director := preload("res://src/world/director.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
@@ -42,6 +41,8 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
+const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -60,8 +61,11 @@ const Effects := preload("res://src/combat/effects.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
+const Rogue := preload("res://src/combat/rogue.gd")
+const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
+const HitRing := preload("res://src/presentation/hit_ring.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
 const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
@@ -239,6 +243,8 @@ var _preparing := false
 var _spawn_materials := {}
 var _shown_frame := -1
 var _shown_covered := false
+# Asked for behind the cover of a first start. They stand until the driver is done.
+var _parked: Array[Node3D] = []
 var _piece_mat: StandardMaterial3D
 
 
@@ -332,14 +338,14 @@ func _queue_stage(stage: int) -> void:
 			var live_pacing: bool = not AppShell.headless() and not SimClock.ticks
 			# The horde pool drops its distant models between fights.
 			var pool := HordePool.for_root(ctx.root) as HordePool if live_pacing else null
-			var kinds := _stage_kinds(row)
-			_to_stand = kinds.filter(func(kind) -> bool:
-				return kind not in _standing and (not _stood.has(kind) or (pool != null and not pool.has_dressing(kind))))
 			var boss := ""
 			if live_pacing and ctx != null and ctx.flow != null and ctx.stages.BOSS != "" and ctx.stages.is_world_last(stage):
 				var boss_row: Dictionary = ctx.flow.boss_row(world)
 				if boss_row.get("built", false):
 					boss = String(boss_row.kind)
+			var kinds := _stage_kinds(row, boss)
+			_to_stand = kinds.filter(func(kind) -> bool:
+				return kind not in _standing and (not _stood.has(kind) or (pool != null and not pool.has_dressing(kind))))
 			var draws: Array = BOSS_DRAWS.get(boss, [])
 			for item in WORLD_KITS.get(world, []) + (WORLD_RIGS.get(world, []) if EnemyMotion.active() else []):
 				if live_pacing and item is Script and kind_of(item) not in kinds:
@@ -349,7 +355,7 @@ func _queue_stage(stage: int) -> void:
 						continue
 					if item in MIND_RIGS and "mind_shaders" not in draws:
 						continue
-				var owed: bool = not _warm.has(item) or (item is Script and kind_of(item) in _to_stand)
+				var owed: bool = not _warm.has(item) or (item is Script and _owed_kind(item) != "")
 				if owed and not _queue.has(item):
 					_queue.append(item)
 			if not _firsts_done and _first_queue.is_empty():
@@ -360,11 +366,9 @@ func _queue_stage(stage: int) -> void:
 				if not _first_queue.has(world_shader) and not _warm.has(world_shader):
 					_first_queue.push_front(world_shader)
 			for kind_name in _to_stand:
-				var sp := "res://src/combat/%s.gd" % String(kind_name)
-				if ResourceLoader.exists(sp):
-					var kit = load(sp)
-					if kit is Script and not _queue.has(kit):
-						_queue.append(kit)
+				var kit := kit_of(String(kind_name))
+				if kit != null and not _queue.has(kit):
+					_queue.append(kit)
 			if live_pacing:
 				_queue_stage_extras(world, String(row.get("warden_family", "")), boss, String(row.get("map", "")))
 			if not is_warmed():
@@ -372,8 +376,16 @@ func _queue_stage(stage: int) -> void:
 			return
 
 
-func _stage_kinds(row: Dictionary) -> Array:
-	var kinds := Director.kinds_sent(row, ctx.stages)
+# The kind this script still has to stand for, or nothing.
+func _owed_kind(kit: Script) -> String:
+	for kind: String in _to_stand:
+		if kit_of(kind) == kit:
+			return kind
+	return ""
+
+
+func _stage_kinds(row: Dictionary, boss := "") -> Array:
+	var kinds := ParkMachines.kinds(row, ctx.stages, boss)
 	if not ctx.terrain is Terrain:
 		return kinds
 	var park = ctx.terrain.map_for(row.stage).get("park")
@@ -472,7 +484,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 				_extra_queue.append({"kind": "w50_prop", "path": wpath})
 		for group_id in [
 			"fx_element_0", "fx_element_1", "fx_element_2", "fx_element_3",
-			"fx_effects", "fx_horde", "fx_line",
+			"fx_effects", "fx_horde", "fx_steam", "fx_line",
 			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
 			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
 			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
@@ -607,8 +619,8 @@ func _step_extra(step: Dictionary) -> Node3D:
 			Natural.EventGround.mesh_surface(surface, PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP]))
 			var water := MeshInstance3D.new()
 			water.mesh = surface.mesh
-			water.material_override = Palette.water(Palette.water_tone())
-			# Keep the StandardMaterial shader alive between this draw and
+			water.material_override = Natural.FloodWater.material(Vector2.ZERO, Vector2.ONE, 0.0, 1.0)
+			# Keep the water's shader alive between this draw and
 			# the first flood, just as for the other temporary combat views.
 			_add_warm_views(holder, [water])
 			var ink := ShaderMaterial.new()
@@ -814,7 +826,12 @@ func _step_combat_group(group_id: String) -> Node3D:
 			holder.add_child(roll_warm)
 			for pview in PanelShell.warm_multimesh_views():
 				roll_warm.add_child(pview)
+			# Scrap that sticks to the ball wears its window and its ink.
+			var stuck := Accretion.warm_views()
+			for view in stuck:
+				roll_warm.add_child(view)
 			BallLooks.ride("cutaway", roll_warm)
+			Accretion.ink(stuck)
 		"roll_warm_chunks_0", "roll_warm_chunks_1", "roll_warm_chunks_2":
 			var band_idx := int(group_id.trim_prefix("roll_warm_chunks_"))
 			if ResourceLoader.exists(HeroAssets.CHUNKS_PATH):
@@ -840,8 +857,11 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, Effects.warm_views())
 		"fx_horde":
 			_add_warm_views(holder, HordePool.warm_views())
+		"fx_steam":
+			_add_warm_views(holder, [Contraptions.steam_view()])
 		"fx_line":
-			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views())
+			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views() + HitRing.warm_views())
+			holder.add_child(GrappleMark.warm_view())
 		"fx_armour":
 			_add_warm_views(holder, ArmourMarks.warm_views())
 		"fx_consumables":
@@ -1120,6 +1140,8 @@ func _process(_delta: float) -> void:
 	_advance_shown(live, Engine.get_frames_drawn())
 	if not _shown.is_empty():
 		return
+	if not _parked.is_empty() and not _asking():
+		_drop_parked()
 	if is_warmed():
 		set_process(false)
 		return
@@ -1129,7 +1151,8 @@ func _process(_delta: float) -> void:
 	# CPU work can share a slice. Limit draws separately because creating
 	# a mesh can be cheap even when its first driver compilation is costly.
 	var step_t0 := Time.get_ticks_usec()
-	var batch: bool = live and not _preparing and not ctx.root.first_start() and (get_viewport().disable_3d or (ctx.root.launch_take != null and ctx.root.launch_take.busy()))
+	var asking := _asking()
+	var batch: bool = asking or (live and not _preparing and (get_viewport().disable_3d or (ctx.root.launch_take != null and ctx.root.launch_take.busy())))
 	while not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
 		var holder: Node3D
 		if not _queue.is_empty():
@@ -1137,12 +1160,13 @@ func _process(_delta: float) -> void:
 				break
 			var item = _queue.pop_front()
 			warm(item)
-			if item is Script and kind_of(item) in _to_stand:
-				_standing.append(kind_of(item))
-				_to_stand.erase(kind_of(item))
-				holder = spawn_view(item, self, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null)
+			var owed := _owed_kind(item) if item is Script else ""
+			if owed != "":
+				_standing.append(owed)
+				_to_stand.erase(owed)
+				holder = spawn_view(item, self, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null, owed)
 				if live and ctx.spawner is Combat:
-					ctx.spawner.cache_enemy_dressing(kind_of(item), holder.get_child(0))
+					ctx.spawner.cache_enemy_dressing(owed, holder.get_child(0))
 		elif not _first_queue.is_empty():
 			if _first_queue[0] == "hero_chunks" and _loading.has(HeroAssets.CHUNKS_PATH):
 				break
@@ -1157,7 +1181,7 @@ func _process(_delta: float) -> void:
 				_position_extra_holder(holder)
 		if holder != null:
 			_show_holder(holder, live, Engine.get_frames_drawn())
-		if not batch or _shown.size() >= PREFETCH_AHEAD or Time.get_ticks_usec() - step_t0 >= 2000:
+		if not batch or (_shown.size() >= PREFETCH_AHEAD and not asking) or Time.get_ticks_usec() - step_t0 >= 2000:
 			break
 	if live:
 		BuildBudget.record(Time.get_ticks_usec() - step_t0)
@@ -1169,14 +1193,14 @@ func _show_holder(holder: Node3D, live: bool, frame: int) -> void:
 	_hide_ui_labels(holder)
 	_shown.append(holder)
 	_shown_frame = frame
-	_shown_covered = live and get_viewport().disable_3d
+	_shown_covered = live and get_viewport().disable_3d and not _asking()
 
 
 func _advance_shown(live: bool, frame: int) -> void:
 	if _shown.is_empty():
 		return
 	if live:
-		var covered := get_viewport().disable_3d
+		var covered := get_viewport().disable_3d and not _asking()
 		if covered or _shown_covered:
 			_shown_covered = covered
 			_shown_frame = frame
@@ -1187,7 +1211,7 @@ func _advance_shown(live: bool, frame: int) -> void:
 	var debris: Array[Node3D] = []
 	for holder in _shown:
 		if holder.has_meta("spawn_warm"):
-			var kind := kind_of(holder.get_child(0).get_script())
+			var kind := String(holder.get_meta("kind", kind_of(holder.get_child(0).get_script())))
 			if not holder.has_meta("debris_warm") and not _stood.has(kind):
 				holder.set_meta("debris_warm", true)
 				glow_warm(holder)
@@ -1198,21 +1222,48 @@ func _advance_shown(live: bool, frame: int) -> void:
 						view.layers = 0
 				debris.append(holder)
 				continue
-			if live and ctx.root.first_start():
-				# Dropping the last user of a material waits for its shader's
-				# outstanding pipeline jobs. Keep one sample of each variant.
-				for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
-					if view.mesh == null:
-						continue
-					for i in view.mesh.get_surface_count():
-						var mat := view.get_active_material(i)
-						if mat != null:
-							_spawn_materials[mat] = true
 			_stood[kind] = true
 			_standing.erase(kind)
-		holder.queue_free()
+		if _asking():
+			_parked.append(holder)
+		else:
+			holder.queue_free()
 	_shown = debris
 	_shown_frame = frame
+
+
+func _asking() -> bool:
+	return ctx != null and ctx.root != null and ctx.root.get("first_draws") != null
+
+
+# A pipeline lives as long as its shader has a user, and a draw here would only start the
+# driver on the tuned second version of each. So keep the materials and drop the views undrawn.
+func _drop_parked() -> void:
+	for holder in _parked:
+		for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
+			for mat in _materials_of(view):
+				_spawn_materials[mat] = true
+		holder.queue_free()
+	_parked = []
+
+
+static func _materials_of(view: GeometryInstance3D) -> Array[Material]:
+	var found: Array[Material] = [view.material_override, view.material_overlay]
+	var meshes_drawn: Array[Mesh] = []
+	if view is MeshInstance3D and view.mesh != null:
+		for i in view.mesh.get_surface_count():
+			found.append(view.get_active_material(i))
+	elif view is MultiMeshInstance3D and view.multimesh != null:
+		meshes_drawn.append(view.multimesh.mesh)
+	elif view is GPUParticles3D:
+		found.append(view.process_material)
+		for i in view.draw_passes:
+			meshes_drawn.append(view.get_draw_pass_mesh(i))
+	for mesh in meshes_drawn:
+		if mesh != null:
+			for i in mesh.get_surface_count():
+				found.append(mesh.surface_get_material(i))
+	return found.filter(func(mat): return mat != null)
 
 
 func _hide_ui_labels(holder: Node3D) -> void:
@@ -1316,8 +1367,9 @@ static func _uncull(root: Node) -> void:
 		(geo as GeometryInstance3D).extra_cull_margin = 16384.0
 
 
-static func spawn_view(kit: Script, parent: Node, target, ground) -> Node3D:
+static func spawn_view(kit: Script, parent: Node, target, ground, kind := "") -> Node3D:
 	var holder := spawn_holder(parent)
+	holder.set_meta("kind", kind if kind != "" else kind_of(kit))
 	spawn_into(kit, holder, target, ground)
 	return holder
 
@@ -1335,7 +1387,7 @@ static func spawn_holder(parent: Node) -> Node3D:
 static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 	var enemy: Node3D = kit.new()
 	holder.add_child(enemy)
-	enemy.setup(target, ground, holder, func() -> bool: return false, 1.0, {"kind": kind_of(kit)})
+	enemy.setup(target, ground, holder, func() -> bool: return false, 1.0, {"kind": holder.get_meta("kind", kind_of(kit))})
 	enemy.position = Vector3.ZERO
 	enemy.remove_from_group("enemy")
 	var bodies: Array = enemy.find_children("*", "CollisionObject3D", true, false)
@@ -1402,6 +1454,14 @@ static func glow_warm(holder: Node3D) -> int:
 	return copies
 
 
+# The big site machines share one script.
+static func kit_of(kind: String) -> Script:
+	var path := "res://src/combat/%s.gd" % kind
+	if ResourceLoader.exists(path):
+		return load(path)
+	return Rogue if Rogue.ROWS.has(kind) else null
+
+
 static func kind_of(kit: Script) -> String:
 	return kit.resource_path.get_file().get_basename()
 
@@ -1415,6 +1475,11 @@ func queue_items() -> Array:
 
 
 func is_warmed() -> bool:
+	return is_asked() and _parked.is_empty()
+
+
+# Every view has stood in the world for a frame, so its pipelines are queued.
+func is_asked() -> bool:
 	return _pending_stage == 0 and _queue.is_empty() and _first_queue.is_empty() and _extra_queue.is_empty() and _standing.is_empty() and _loading.is_empty() and _shown.is_empty()
 
 
