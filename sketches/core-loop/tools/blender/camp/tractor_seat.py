@@ -120,8 +120,8 @@ def build():
     round_it = [2.0 * math.pi * k / SEGS for k in range(SEGS)]
     _tube(p, "camp_iron", [Vector((_edge(a) * math.cos(a), _edge(a) * math.sin(a), _height(a, 1.0))) for a in round_it], 0.024, True, (0.0, 0.0, 0.2))
     # The spring between two plates, and the bolt through it all.
-    p.cyl("camp_plate", 0.125, 0.125, 0.024, segs=12, loc=(0, 0, 0.012))
-    p.cyl("camp_plate", 0.105, 0.125, 0.024, segs=12, loc=(0, 0, SIT - 0.030))
+    p.cyl("camp_iron", 0.125, 0.125, 0.024, segs=12, loc=(0, 0, 0.012))
+    p.cyl("camp_iron", 0.105, 0.125, 0.024, segs=12, loc=(0, 0, SIT - 0.030))
     turns = [2.0 * math.pi * k / 9.0 for k in range(28)]
     _tube(p, "camp_iron", [Vector((0.095 * math.cos(a), 0.095 * math.sin(a), 0.034 + 0.186 * a / turns[-1])) for a in turns], 0.019, False, (0.0, 0.1, 0.1))
     p.rod("camp_iron", (0, 0, 0.02), (0, 0, SIT + 0.004), 0.020, segs=6)
