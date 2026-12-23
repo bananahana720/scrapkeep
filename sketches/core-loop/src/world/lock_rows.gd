@@ -15,13 +15,13 @@ const ROWS := {
 	"park_dam": {
 		# One job on purpose: the Dam's first minutes belong to the ride.
 		"jobs": [CAMP, {}], "single_job": true,
-		"conduits": 5,
+		"conduits": 5, "solid_edge_kits": true,
 		"lock": {"id": "apron_crew", "within_m": 200.0, "sentry": {"kind": "lobber", "within_m": 330.0, "ahead_m": 60.0, "side_m": 20.0}, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["chaser", "chaser", "lobber"], ["lobber", "lobber", "chaser"], ["chaser", "chaser", "chaser", "lobber"], ["lobber", "lobber", "chaser", "chaser"], ["chaser", "chaser", "lobber", "lobber", "ramp_flipper"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
 	},
 	"park_flume": {
-		"jobs": [SURGE, CAMP],
+		"jobs": [SURGE, CAMP], "solid_edge_kits": true,
 		"lock": {"id": "forecourt_crew", "within_m": 210.0, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["chaser", "chaser", "lobber"], ["chaser", "lobber", "lobber"], ["chaser", "chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser"], ["chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser", "lobber"], ["chaser", "chaser", "chaser", "lobber", "ramp_flipper"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
