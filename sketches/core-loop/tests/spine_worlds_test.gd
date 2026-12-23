@@ -185,6 +185,8 @@ func _fight(module) -> void:
 	if module == _game.boss:
 		module._defeat("ram", _game.ctx.player.ball_position())
 		return
+	# The stand-in ball never dodges; this test pins the order of the run, not the ball's survival.
+	_game.run.hp = _game.run.max_hp
 	var warden = module.warden
 	if not is_instance_valid(warden) or warden.is_dead():
 		return

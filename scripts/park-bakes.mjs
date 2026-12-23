@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { buildGodotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const HELP = `Keeps every park's baked maps in step with its layout file.
 
@@ -43,6 +44,7 @@ const STAGES = [
 const PLACE_TESTS = [
   "park_schema_test",
   "park_sites_reachable_test",
+  "park_ground_traps_test",
   "park_risk_sites_test",
   "ring_spots_test",
 ];
@@ -204,6 +206,7 @@ async function main() {
   for (const id of ids)
     if (!known.includes(id)) throw new Error(`no park called ${id}; have ${known.join(", ")}`);
   if (values.write && staleMaps(sketchDir, ids).length > 0) {
+    await enterQueue({ cores: CORES.headless, kind: "headless", label: "bake" });
     if (!(await rebuild(sketchDir, ids)) || !(await checkPlaces(sketchDir))) process.exit(1);
   }
   const stale = staleMaps(sketchDir, ids);

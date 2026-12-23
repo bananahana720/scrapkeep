@@ -12,6 +12,8 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
+const TramCar := preload("res://src/world/tram_car.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 const CatchWall := preload("res://src/world/catch_wall.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -30,6 +32,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SteelRope := preload("res://src/world/steel_rope.gd")
 
 
 class ContraptionBiteBody extends StaticBody3D:
@@ -116,11 +119,13 @@ static var _landmark_mats := {}
 static var _skin_scenes := {}
 static var _loading_glbs: Array[String] = []
 static var _grapple_mats := {}
+static var _clear_paints := {}
 static var _zip_mast_scene: PackedScene
 static var _zip_ring_scene: PackedScene
 
 
 static func reset_for_tests() -> void:
+	_clear_paints.clear()
 	settle_loads()
 	_loading_glbs.clear()
 	_landmark_scenes.clear()
@@ -573,6 +578,10 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 	match spec.kind:
 		"cable":
 			at = ground.call(spec.from.x, spec.from.z, 0)
+			if map.has_method("sky_below") and at.y < map.sky_below():
+				# A rope that hangs over the cloud has no ground for its machine.
+				RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from)
+				return
 			width = 1.45
 			height = 1.8
 		"thermal":
@@ -786,6 +795,8 @@ func reset() -> void:
 	for c in cables:
 		c["rest"] = 0.0
 		c["bite_was_hooked"] = false
+		if c.get("car") != null:
+			c["car"].reset()
 		_set_bite_enabled(c.get("bite_body"), true)
 	for v in valves:
 		v["open"] = false
@@ -1025,6 +1036,10 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var grapple_auto := hooked_cable and dist_from <= maxf(base_r * CABLE_SNAP_SCALE, 8.5)
 		var grapple_release := was_hooked and not hooked_cable and dist_from <= maxf(base_r * CABLE_RELEASE_SNAP_SCALE, 12.0)
 		var touch_ride := dist_from <= base_r
+		var car: TramCar = c.get("car")
+		if car != null:
+			car.listen(_ctx_field("deep_beat"))
+			car.step(delta, ball, velocity, hooked_cable or (touch_ride and not riding))
 		if riding or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
@@ -1034,7 +1049,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var end: Vector3 = c["to"]
 		var hang := cable_hang(end.y, (ground.call(end.x, end.z, 0.0) as Vector3).y)
 		var zip_in := planar * (CABLE_GRAPPLE_BOOST if (grapple_auto or grapple_release) else 1.0)
-		var ride = RideRail.line("grapple_line", ball, end - Vector3.UP * hang, zip_in, c["spec"]["floor"])
+		var ride = RideRail.line("grapple_line", ball, end - Vector3.UP * hang, zip_in, maxf(c["spec"]["floor"], car.pull() if car != null else 0.0))
 		ride.cable_from = c["from"]
 		ride.cable_to = c["to"]
 		facts.append({"kind": "ride", "ride": ride})
@@ -1093,6 +1108,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var push: Vector3 = t["tube"].push(ball, velocity) + t["tube"].steer(ball, velocity, held)
 		if push != Vector3.ZERO:
 			facts.append({"kind": "water", "accel": push})
+		if t["tube"].steers(ball):
+			facts.append({"kind": "steered"})
 		if t["tube"].has_lens(ball):
 			lens = t["tube"]
 			break
@@ -1961,12 +1978,16 @@ func _launcher_pose(l: Dictionary) -> void:
 func _build_cable(spec: Dictionary) -> Dictionary:
 	var from: Vector3 = spec["from"]
 	var to: Vector3 = spec["to"]
-	var cable := MeshInstance3D.new()
-	cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
-	cable.material_override = _needle_mat
-	cable.position = (from + to) * 0.5
-	cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
-	add_child(cable)
+	var roped: bool = spec.has("sag_m")
+	if roped:
+		add_child(SteelRope.build(from, to, float(spec["sag_m"])))
+	else:
+		var cable := MeshInstance3D.new()
+		cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
+		cable.material_override = ClearViewProps.material(_needle_mat)
+		cable.position = (from + to) * 0.5
+		cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
+		add_child(cable)
 	var from_dir := to - from
 	var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
 	if _zip_ring_scene == null and ResourceLoader.exists(ZIP_RING_MODEL):
@@ -1975,6 +1996,7 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		var ring_node := _zip_ring_scene.instantiate() as Node3D
 		ring_node.name = String(spec["id"]) + "_ShackleRing"
 		_dress_grapple_glb(ring_node)
+		ClearViewProps.mark(ring_node, _clear_paints)
 		var ring_scale := float(spec["radius"]) / ZIP_RING_OUTER_REF_R
 		ring_node.position = from
 		if flat_from_dir.length_squared() > 0.001:
@@ -2004,10 +2026,16 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
 	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
 	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
-	if guide_marks != null and is_instance_valid(guide_marks):
+	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.cable(String(spec["id"]), from, to, spec)
+	var car: TramCar = null
+	if spec.has("car"):
+		car = TramCar.new()
+		car.name = String(spec["id"]) + "_Car"
+		car.setup(from, to, spec["car"])
+		add_child(car)
 	return {"spec": spec, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
-		"bite_was_hooked": false}
+		"bite_was_hooked": false, "car": car}
 
 
 func _build_valve(spec: Dictionary) -> Dictionary:
@@ -2921,6 +2949,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		var mast_node := _zip_mast_scene.instantiate() as Node3D
 		mast_node.name = mast_name
 		_dress_grapple_glb(mast_node)
+		ClearViewProps.mark(mast_node, _clear_paints)
 		HordeCover.register_hull(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)

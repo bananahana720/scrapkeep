@@ -929,11 +929,12 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	return pulled
 
 
-# Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go.
+# Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go. A rib
+# cache is tied to its lamp post and stays.
 func carry(drift: Callable, ground: Callable, delta: float) -> int:
 	var moved := 0
 	for item in _items:
-		if not is_instance_valid(item) or _caught.has(item) or (item is PickupItem and (item as PickupItem).is_caught):
+		if not is_instance_valid(item) or _caught.has(item) or _caches.has(item) or (item is PickupItem and (item as PickupItem).is_caught):
 			continue
 		var from: Vector3 = item.global_position
 		var by: Vector3 = drift.call(from) * delta
@@ -1070,14 +1071,23 @@ func caches() -> Array:
 	return out
 
 
+# Cache lamps the field still holds, standing or on their way out.
+func lamps_held() -> int:
+	return _cache_lamps.size()
+
+
 # Takes back every rib cache still waiting (a retry places the stage's caches again).
 func clear_caches() -> void:
+	# Every lamp goes with them, a lamp whose cache is already gone too.
+	for lamp in _cache_lamps.values():
+		(lamp as Node).queue_free()
+	_cache_lamps.clear()
 	for item in _caches.keys():
 		if is_instance_valid(item):
 			_items_remove(item)
 			_moving_remove(item)
 			_forget(item)
-			item.queue_free()
+			_recycle(item)
 	_caches.clear()
 
 

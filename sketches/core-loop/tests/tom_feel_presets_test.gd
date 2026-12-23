@@ -46,7 +46,6 @@ func _reset_motion() -> void:
 	if _juice.vfx != null and _juice.vfx.edge != null:
 		_juice.vfx.edge.alpha = 0.0
 		_juice.vfx.edge._left = 0.0
-		_juice.vfx.edge._notch_left = 0.0
 
 
 func _check_comfort_zero_gate(cam, juice) -> bool:
@@ -174,7 +173,6 @@ func _run() -> void:
 		var heavy_zoom: float = absf(_cam.fov_punch())
 		var rim_alpha: float = _juice.vfx.edge.alpha if _juice.vfx != null and _juice.vfx.edge != null else 0.0
 		var rim_band: float = _juice.vfx.edge.band_fraction() if _juice.vfx != null and _juice.vfx.edge != null else 1.0
-		var rim_notch: bool = _juice.vfx.edge.notch_shown() if _juice.vfx != null and _juice.vfx.edge != null else true
 		_juice.squash(0.35, Vector3.UP)
 		var min_squash := 0.35
 		for _step in 40:
@@ -203,7 +201,7 @@ func _run() -> void:
 		var redline_rim: float = _juice.vfx.edge.alpha if _juice.vfx != null and _juice.vfx.edge != null else 0.0
 		metrics[mode] = {
 			"heavy_stop": heavy_stop, "shatter_stop": shatter_stop, "heavy_zoom": heavy_zoom,
-			"rim_alpha": rim_alpha, "rim_band": rim_band, "rim_notch": rim_notch,
+			"rim_alpha": rim_alpha, "rim_band": rim_band,
 			"overshoot": -min_squash, "boost_slow": boost_fov_slow, "boost_fast": boost_fov_fast,
 			"shot_kick": shot_kick, "redline_zoom": redline_zoom, "redline_rim": redline_rim,
 		}
@@ -225,8 +223,8 @@ func _run() -> void:
 		metrics["overdrive"]["boost_fast"] > metrics["overdrive"]["boost_slow"] + 1.0
 		and absf(metrics["snap"]["boost_fast"] - metrics["snap"]["boost_slow"]) < 0.05,
 		"overdrive %.2f->%.2f; snap %.2f->%.2f" % [metrics["overdrive"]["boost_slow"], metrics["overdrive"]["boost_fast"], metrics["snap"]["boost_slow"], metrics["snap"]["boost_fast"]])
-	_t.check("peripheral rim flash keeps center ScreenRegions clear and shows no damage notch",
-		metrics["comic"]["rim_alpha"] > 0.1 and metrics["comic"]["rim_band"] <= 0.11 and not metrics["comic"]["rim_notch"]
+	_t.check("peripheral rim flash keeps center ScreenRegions clear",
+		metrics["comic"]["rim_alpha"] > 0.1 and metrics["comic"]["rim_band"] <= 0.11
 		and metrics["comic"]["redline_rim"] > 0.1 and metrics["comic"]["redline_zoom"] > 3.0)
 	if _juice.vfx != null and _juice.vfx.edge != null:
 		var edge = _juice.vfx.edge

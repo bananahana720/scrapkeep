@@ -512,6 +512,11 @@ func _hook(method: String, args: Array) -> void:
 		mount_driver.callv(method, args)
 
 
+# A Warden whose fight waits until the player has it before them says so here. Every other one is always ready.
+func in_sight_of(ball: Vector3) -> bool:
+	return mount_driver == null or not mount_driver.has_method("in_sight_of") or mount_driver.in_sight_of(self, ball)
+
+
 func _charge_allowed() -> bool:
 	var gate = spec.get("charge_allowed")
 	if gate is Callable and gate.is_valid() and not gate.call():
@@ -730,7 +735,7 @@ func _step_pulse(delta: float, inside: bool) -> void:
 		_charge_len = pulse_telegraph(stage)
 		_flaring = lined_hardpoint()
 		_flare_picked = _flaring >= 0
-		if spec.get("strike_relay", false):
+		if _strikes_relay():
 			_charge_len = mount_driver.MARK_S
 			_commit_ring(Threat.Type.INSTANT, mount_driver.aim(self), mount_driver.MARK_M, 3.0, Palette.HAZARD)
 			var crossing: Vector3 = mount_driver.crossing(self)
@@ -855,10 +860,15 @@ static func pulse_telegraph(at_stage := 0) -> float:
 	return minf(base, pulse_cycle(at_stage))
 
 
+# The bolt is aimed by the mount driver. A Warden without one keeps the ordinary pulse.
+func _strikes_relay() -> bool:
+	return bool(spec.get("strike_relay", false)) and mount_driver != null
+
+
 func _pulse() -> void:
 	var ball := _ball()
 	var ring := telegraph()
-	var lightning: bool = spec.get("strike_relay", false)
+	var lightning := _strikes_relay()
 	if lightning and is_instance_valid(ring):
 		_strike_frames = STRIKE_FRAMES
 		mount_driver.strike_ground(self, ring, _core_ring)

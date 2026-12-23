@@ -160,15 +160,29 @@ func _check_parks() -> void:
 			sockets.step(0.4, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			stub.kit.aim = Augments.no_aim()
 			sockets.step(0.1, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
-			t.check("%s stays open across range and aim jitter" % park, field.visible and jaw.position.x > 1.0)
+			t.check("%s stays open across range and aim jitter" % park, field.visible and jaw.position.x > 0.1)
 			sockets.step(0.3, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			t.check("%s retires a lost lock" % park, not field.visible)
+			stub.kit.aim = Augments.no_aim().merged({"beyond": {"far": 0.4, "point": aim.point, "normal": aim.normal}})
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.check("%s a post past the rope wears the broken ring" % park, field.visible and field.far)
+			stub.kit.aim = aim
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.check("%s in reach it closes again" % park, field.visible and not field.far)
 			stub.pos = centre + Vector3.BACK * 12.0
 			Augments.attach(stub.kit, stub.pos, aim.point, aim.normal)
 			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
-			t.check("%s reopens in flight" % park, jaw.position.x > 1.0)
+			t.check("%s reopens in flight" % park, jaw.position.x > 0.1)
 			sockets.step(0.11, stub.grapple_rig_state(), stub.grapple_range(), aim.point, false)
 			t.check("%s closes on contact" % park, field.visible and is_zero_approx(jaw.position.x))
+		# A dropped stage is freed piece by piece, so a post batch can go before its mount does.
+		if signals != null:
+			stub.pos = peak + Vector3.UP * 67.0
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			var shown := signals.multimesh.visible_instance_count
+			posts.free()
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.eq("%s a freed post batch drops its signals" % park, [shown, signals.multimesh.visible_instance_count], [1, 0])
 		events.stage_content_cleared.emit("test")
 		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 		t.eq("%s unload retires sockets despite stale aim" % park, sockets.get_child_count(), 0)
@@ -370,9 +384,24 @@ func _check_socket_target() -> void:
 		var aim := Harpoon.target(stub.kit, tuning, space, [], ball, ball.direction_to(contact), ball)
 		t.check("rotated eye %s keeps the original physics hit" % side, contact.distance_to(aim.point) < 0.001, str(aim))
 		t.check("rotated eye %s points to the raised centre" % side, socket.is_equal_approx(aim.get("socket", Vector3.ZERO)), str(aim))
-	var outside := mount.to_global(Vector3(1.96, 19.33, 30.0))
-	var rim := Harpoon.target(stub.kit, tuning, space, [], outside, -mount.global_basis.z, outside)
-	t.check("outside the eye retains free aim", rim.state == Augments.AIM_REACH and not rim.has("socket"), str(rim))
+	# A plain wall round the eye, so that a look beside it still ends on something.
+	var wall := StaticBody3D.new()
+	var plate := CollisionShape3D.new()
+	plate.shape = BoxShape3D.new()
+	plate.shape.size = Vector3(20.0, 6.0, 1.0)
+	wall.add_child(plate)
+	root.add_child(wall)
+	wall.global_transform = mount.global_transform.translated_local(Vector3(0.0, 19.33, 2.0))
+	await physics_frame
+	var eye: Dictionary = Harpoon.CABLE_EYES["intake_headworks"]
+	for past: bool in [false, true]:
+		var beside := deg_to_rad(Harpoon.POINT_DEG + (0.2 if past else -0.2))
+		var from := mount.to_global(Vector3(eye.radius + tan(beside) * (30.0 - eye.barrel), eye.centre.y, 30.0))
+		var rim := Harpoon.target(stub.kit, tuning, space, [], from, -mount.global_basis.z, from)
+		t.check("%.1f degrees beside the eye %s" % [rad_to_deg(beside), "retains free aim" if past else "still hooks it"],
+			rim.state == Augments.AIM_REACH and rim.has("socket") != past, str(rim))
+	wall.free()
+	await physics_frame
 	var blocker := CollisionShape3D.new()
 	blocker.shape = BoxShape3D.new()
 	blocker.position = Vector3(0.35, 19.17, 9.25)
@@ -545,7 +574,7 @@ func _check_cast(rate: int) -> void:
 	t.check("%d Hz body bite interrupts a cast immediately" % rate, view.collar.visible and view.bite_spark.visible \
 		and not view.brackets.visible and view.cable_tip == target.position and rig.head_node.global_position == target.position)
 	rows.remove_child(mount)
-	t.eq("%d Hz unloading mount removes both faces" % rate, sockets.get_child_count(), 0)
+	t.eq("%d Hz unloading mount removes both faces" % rate, sockets.find_children("Lens", "", true, false).size(), 0)
 	rows.add_child(mount)
 	var old_face := sockets.get_child(1)
 	rig.step(0.5)

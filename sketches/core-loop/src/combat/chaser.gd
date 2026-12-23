@@ -898,6 +898,16 @@ func _vault_tilt() -> float:
 	return lerpf(deg_to_rad(24.0), deg_to_rad(-28.0), clampf(_clock / VAULT_FLIGHT, 0.0, 1.0))
 
 
+func _dangle(delta: float) -> void:
+	if _mesh == null:
+		return
+	var face := global_basis.transposed() * _flat_to_ball()
+	if face.length_squared() > 0.0001:
+		_mesh.rotation.y = lerp_angle(_mesh.rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-6.0 * delta))
+	if _boots != null:
+		_boots.kick(delta, EnemyMotion.motion_scale)
+
+
 func cue_state() -> String:
 	if not body_cue_enabled or _dead:
 		return ""

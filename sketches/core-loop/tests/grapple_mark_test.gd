@@ -39,6 +39,7 @@ func _run() -> void:
 		_check_states(rate)
 	_check_lamp()
 	_check_which_aims()
+	_check_too_far()
 	OwnFx.reset_for_tests()
 	quit(checks.verdict())
 
@@ -150,10 +151,10 @@ func _check_states(rate: int) -> void:
 	var other := mark.get_node("Port") as MeshInstance3D
 	for frame in rate / 2:
 		mark.step(delta, true, false, ball, false)
-	checks.check("%d Hz aiming, the halves stand apart" % rate, half.position.x > 1.0 and other.position.x < -1.0, str(half.position.x))
-	for frame in roundi(rate * 0.05):
-		mark.step(delta, true, true, ball, false)
-	checks.check("%d Hz the bite is a snap, not a jump" % rate, half.position.x > 0.2 and half.position.x < 1.0, str(half.position.x))
+	var aiming := half.position.x
+	checks.check("%d Hz in reach, a seam stands between the halves" % rate, aiming > 0.15 and aiming < 0.4 and other.position.x < -0.15, str(aiming))
+	mark.step(delta, true, true, ball, false)
+	checks.check("%d Hz the bite is a snap, not a jump" % rate, half.position.x > 0.02 and half.position.x < aiming, str(half.position.x))
 	for frame in roundi(rate * 0.25):
 		mark.step(delta, true, true, ball, false)
 	checks.check("%d Hz holding, they meet as one ring" % rate, absf(half.position.x) < 0.01 and mark.visible, str(half.position.x))
@@ -196,3 +197,46 @@ func _check_which_aims() -> void:
 	wall["socket"] = Vector3.ONE
 	checks.check("a cable eye wears its own jaws", not Harpoon.marks_surface(wall))
 	checks.check("no aim wears none", not Harpoon.marks_surface(Augments.no_aim()))
+
+
+# How much of the circle is painted, in 72 steps, seen straight on.
+func _painted(mark: Node3D) -> Array[bool]:
+	var out: Array[bool] = []
+	out.resize(72)
+	for part: MeshInstance3D in [mark.get_node("Starboard"), mark.get_node("Port")]:
+		var faces: PackedVector3Array = ScreenInk.faces(part.mesh)
+		for i in range(0, faces.size(), 3):
+			var turns := []
+			for corner in 3:
+				var spot: Vector3 = part.transform * faces[i + corner]
+				if Vector2(spot.x, spot.y).length() > GrappleMark.RING * 0.8:
+					var turn := atan2(spot.y, spot.x)
+					turns.append(turn if turns.is_empty() else turns[0] + angle_difference(turns[0], turn))
+			if turns.is_empty():
+				continue
+			for step in range(int(floor(turns.min() / TAU * 72.0)), int(floor(turns.max() / TAU * 72.0)) + 1):
+				out[posmod(step, 72)] = true
+	return out
+
+
+func _pieces(painted: Array[bool]) -> int:
+	var out := 0
+	for i in painted.size():
+		if painted[i] and not painted[i - 1] and not painted[i - 2] and not painted[i - 3]:
+			out += 1
+	return out
+
+
+# Too far away is another shape, not a paler ring: four short pieces with more gap than paint.
+func _check_too_far() -> void:
+	var away := Vector3(0, 0, 20)
+	var mark := _mark(Vector3(2, 0, -12), away)
+	var whole := _pieces(_painted(mark))
+	mark.far = true
+	mark.step(1.0 / 60.0, true, false, away, true)
+	var broken := _pieces(_painted(mark))
+	checks.eq("too far away the ring is four pieces", broken, 4)
+	checks.check("in reach it is not", whole <= 2, str(whole))
+	mark.step(1.0 / 60.0, true, true, away, true)
+	checks.check("a hook that holds makes it whole whatever was said before", _pieces(_painted(mark)) <= 2)
+	mark.free()
