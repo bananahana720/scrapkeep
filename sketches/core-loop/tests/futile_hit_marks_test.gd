@@ -29,7 +29,10 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	for i in 3:
 		await physics_frame
-	var boss = _game.ctx.spawner.spawn_enemy("miniboss", _game.player.shown_position() + Vector3.FORWARD * 6.0)
+	# Ahead of the camera: a comic frame is drawn only round what it can see.
+	var ahead: Vector3 = -_game.camera.cam.global_basis.z
+	var boss = _game.ctx.spawner.spawn_enemy("miniboss",
+		_game.player.shown_position() + Vector3(ahead.x, 0.0, ahead.z).normalized() * 6.0)
 	boss.set_physics_process(false)
 	# Every blow is strong enough to count.
 	boss.plating = 0.0
@@ -47,6 +50,8 @@ func _run() -> void:
 		_t.check("%s that counts is marked" % how, shown.rings > 0 or shown.frames > 0, str(shown))
 		if how == "a gun hit":
 			_t.check("a gun hit that counts starts the vanes", shown.vanes, str(shown))
+		elif how in ["a ram", "a slam", "a harpoon smash"]:
+			_t.check("%s that counts draws the comic frame" % how, shown.frames == 1, str(shown))
 	boss.enter_phase(2)
 	for how in raised:
 		var shown := await _shows(raised[how])
@@ -71,7 +76,8 @@ func _shows(blow: Callable) -> Dictionary:
 	var marks: int = vfx.spawned.get("enemy_struck", 0)
 	var frames: int = player_fx.spawned.get("impact_frame", 0)
 	blow.call()
-	await process_frame
+	# The vanes are told at once; with nothing fitted to leap from they are put away again on the next frame.
 	var leaping := vanes.get_children().any(func(child): return child.has_method("busy") and child.busy())
+	await process_frame
 	return {"vanes": leaping, "rings": vfx.hit_ring.count(), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks,
 		"frames": int(player_fx.spawned.get("impact_frame", 0)) - frames}
