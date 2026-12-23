@@ -4,46 +4,27 @@ const Wordmark := preload("res://src/ui/wordmark.gd")
 const STRIKE_S := 1.22
 const OPEN_S := STRIKE_S + 0.91
 const BURST_S := 1.36
+# The title's own view, photographed by tools/title_view_bake.gd, so the live one takes over unseen.
+const VIEW := "res://assets/ui/title/card.webp"
 const POSTER := """shader_type canvas_item;
 render_mode unshaded;
-uniform sampler2D yard : source_color, filter_linear, repeat_disable;
-uniform sampler2D pilot : source_color, filter_linear, repeat_disable;
+uniform sampler2D view : source_color, filter_linear, repeat_disable;
 uniform float draw_back = 0.0;
 uniform float aperture = 0.0;
 uniform vec2 hub;
 uniform float heat = 0.0;
 uniform float daylight = 0.0;
+// How much of the picture's width and height the screen shows.
+uniform vec2 share = vec2(1.0);
 
 void fragment() {
-	vec2 centre = vec2(0.65, 0.56);
-	vec2 offset = UV - centre;
-	vec2 sky = centre + offset * mix(0.93, 1.0, draw_back);
-	vec2 face = centre + offset * mix(0.84, 1.0, draw_back);
-	face.x -= 0.045 * (1.0 - draw_back);
-	float perk = (1.0 - smoothstep(0.0, 0.26, face.y)) * (1.0 - smoothstep(0.83, 0.91, face.x));
-	float ear = smoothstep(0.56, 0.72, face.x);
-	face.x += perk * mix(-0.026, 0.019, ear) * (1.0 - smoothstep(0.0, 0.19, abs(draw_back - 0.23 - 0.1 * ear)));
-	vec2 eyes = face * vec2(1600.0, 900.0);
-	float gaze = 1.0 - smoothstep(0.49, 0.62, draw_back);
-	face.x -= gaze * (0.006 * (1.0 - smoothstep(18.0, 44.0, distance(eyes, vec2(991.0, 427.0))))
-		+ 0.003 * (1.0 - smoothstep(8.0, 24.0, distance(eyes, vec2(874.0, 429.0)))));
-	vec4 portrait = texture(pilot, vec2((face.x - 0.375) * 1.6, face.y));
-	vec3 ink = mix(texture(yard, sky).rgb, portrait.rgb, portrait.a * smoothstep(0.375, 0.38, face.x));
-	vec2 paper = UV * vec2(1600.0, 900.0);
-	vec2 cell = fract(vec2(paper.x + paper.y, paper.x - paper.y) / 9.0) - 0.5;
-	float shade = smoothstep(0.0, 0.32, ink.g) * (1.0 - smoothstep(0.32, 0.8, ink.g));
-	ink *= 1.0 - shade * 0.31 * (1.0 - smoothstep(0.035, 0.095, dot(cell, cell)));
-	ink *= mix(vec3(0.31, 0.43, 0.52), vec3(1.0), daylight);
+	vec3 ink = texture(view, (UV - 0.5) * share * mix(0.965, 1.0, draw_back) + 0.5).rgb;
+	// Before the strike only what glows by itself is seen.
+	float glow = max(ink.r, max(ink.g, ink.b));
+	ink *= mix(mix(vec3(0.20, 0.26, 0.40), vec3(1.0), smoothstep(0.55, 0.95, glow)), vec3(1.0), daylight);
 	vec2 flare = (UV - hub) * vec2(1.1, 1.7);
 	ink += heat * vec3(1.0, 0.56, 0.14) * max(0.0, 1.0 - length(flare) * 3.0);
-	float edge = length((UV - vec2(0.59, 0.46)) * vec2(1.77778, 1.0)) - mix(-0.09, 1.33, aperture);
-	float rim = 1.0 - smoothstep(0.0, 0.022, abs(edge - 0.010));
-	float bloom = smoothstep(0.01, 0.18, aperture) * (1.0 - smoothstep(0.75, 1.0, aperture));
-	ink = mix(ink, vec3(0.08, 0.25, 0.26), rim * 0.78);
-	ink += vec3(1.0, 0.76, 0.36) * (1.0 - smoothstep(0.0, 0.012, abs(edge))) * (0.65 + 0.55 * bloom);
-	ink += vec3(0.42, 0.76, 0.68) * (1.0 - smoothstep(0.0, 0.030, abs(edge - 0.008))) * (0.45 + 0.40 * bloom);
-	ink += vec3(0.32, 0.21, 0.09) * (1.0 - smoothstep(0.0, 0.075, abs(edge))) * (0.75 + 0.45 * bloom);
-	COLOR *= vec4(ink, smoothstep(-0.024, 0.006, edge));
+	COLOR *= vec4(ink, 1.0 - aperture);
 }
 """
 
@@ -70,8 +51,7 @@ func dress(title: TextureRect, column: VBoxContainer) -> void:
 	art.mouse_filter = MOUSE_FILTER_IGNORE
 	art.show_behind_parent = true
 	_print = _ink(POSTER)
-	_print.set_shader_parameter("yard", load("res://assets/ui/yard_dawn.svg"))
-	_print.set_shader_parameter("pilot", load("res://assets/ui/rivet_dawn.svg"))
+	_print.set_shader_parameter("view", load(VIEW))
 	art.material = _print
 	add_child(art)
 	add_child(_sparks)
@@ -121,6 +101,8 @@ func _pose() -> void:
 	_shine.set_shader_parameter("crown", land)
 	if size.x > 0.0 and size.y > 0.0:
 		_print.set_shader_parameter("hub", _hub() / size)
+		var wider := size.aspect() / (_print.get_shader_parameter("view") as Texture2D).get_size().aspect()
+		_print.set_shader_parameter("share", Vector2(minf(1.0, wider), minf(1.0, 1.0 / wider)))
 
 
 func _hub() -> Vector2:
