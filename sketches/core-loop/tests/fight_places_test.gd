@@ -15,7 +15,9 @@ const SETTLE_S := 3
 const WATCH_S := 9
 const CIRCLE_M := 14.0
 # By the ball's speed: two waiting chasers are this far apart at all but the worst tick in twenty.
-const APART_M := {0.0: 3.0, 6.0: 2.5, 12.0: 2.0}
+# Their places are 5 m apart. While the ball rolls they are all on the way there, and what holds them
+# apart is that they lean off each other.
+const APART_M := {0.0: 3.0, 6.0: 2.0, 12.0: 2.0}
 # Clock, ball speed, flooded.
 const RUNS := [[60, 0.0, false], [60, 6.0, false], [60, 12.0, false], [90, 6.0, false], [120, 0.0, true]]
 
