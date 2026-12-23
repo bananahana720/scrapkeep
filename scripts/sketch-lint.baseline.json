@@ -662,7 +662,7 @@
     "sketches/core-loop/tests/hero_assets_missing_glb_test.gd": 4,
     "sketches/core-loop/tests/hero_assets_test.gd": 1,
     "sketches/core-loop/tests/hero_warden_assets_test.gd": 47,
-    "sketches/core-loop/tests/highdraft_combat_test.gd": 38,
+    "sketches/core-loop/tests/highdraft_combat_test.gd": 35,
     "sketches/core-loop/tests/highdraft_fx_test.gd": 4,
     "sketches/core-loop/tests/highdraft_gate_bot_test.gd": 1,
     "sketches/core-loop/tests/highdraft_roster_test.gd": 31,
