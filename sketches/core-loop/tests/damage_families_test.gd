@@ -17,7 +17,7 @@ const T := preload("res://tests/support/t.gd")
 #   above the interrupted star and far off the ground telegraphs, on a crew spawned later too.
 
 const PUNCH := 30.0
-const EXPECTED_CHECKS := 21
+const EXPECTED_CHECKS := 22
 
 var _t := T.new("damage_families_test")
 var _game
