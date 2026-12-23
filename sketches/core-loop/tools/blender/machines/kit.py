@@ -533,6 +533,8 @@ class Machine:
         self.look = []
         # The part that stands on springs, if it has one.
         self.sprung = ""
+        # How far it rocks on them, and how many seconds it stays spent after a blow.
+        self.sway, self.spent = 1.0, 0.6
 
     def part(self, name, pivot=(0, 0, 0), parent=None):
         self.parts[name] = Part(self, name, pivot, parent)
@@ -551,9 +553,12 @@ class Machine:
         """This part is a wheel: it turns with the ground it covers."""
         self.rolls[part] = radius
 
-    def lamp(self, part, loc, aim, size=1.0, stalk=None):
+    def lamp(self, part, loc, aim, size=1.0, stalk=None, bends=False):
         """The head: the one warning lamp on a joint, so that it can look at things. A cream barrel with
-        a tail vane behind, a hood in front. The game burns it: warm, and red for a blow."""
+        a tail vane behind, a hood in front. The game burns it: warm, and red for a blow. bends: its stalk turns at the foot, as part Mast."""
+        if bends:
+            self.part("Mast", stalk, part)
+            part = "Mast"
         base = self.parts[part]
         loc, aim = Vector(loc), Vector(aim).normalized()
         foot = loc - Vector((0, 0, 0.24 * size))
@@ -712,7 +717,7 @@ class Machine:
             poses[name] = rows
         sockets = {name: [part, *turn(loc - self.parts[part].pivot), *turn(aim)] for name, (part, loc, aim) in self.sockets.items()}
         return {"parts": {p.name: [p.parent or "", *turn(p.pivot)] for p in self.parts.values()},
-                "poses": poses, "rolls": self.rolls, "load": self.load, "sprung": self.sprung, "breaks": self.pieces(), "sockets": sockets}
+                "poses": poses, "rolls": self.rolls, "load": self.load, "sprung": self.sprung, "sway": self.sway, "spent": self.spent, "breaks": self.pieces(), "sockets": sockets}
 
     def joined(self, pose=None):
         """All parts in one mesh, with a vertex group for each."""

@@ -19,10 +19,11 @@ const DRAWS := 2
 const ANSWERS := {
 	"chaser": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 	"lobber": ["wave", "hang"],
+	"boom_tender": ["brace", "hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "boom_tender": 8.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0

@@ -51,7 +51,7 @@ def chaser():
     spots = {"WheelRL": (-0.86, -0.96, 0.34), "WheelRR": (0.86, -0.96, 0.34), "WheelFL": (-1.0, 0.10, 0.34), "WheelFR": (1.0, 0.10, 0.34)}
     for name, at in spots.items():
         wheels(m, {name: at}, "ChaserLeg" + name[-2:], 0.34, 0.17, spokes=5, tyre="rubber", hub=0.08, rim=0.10, segs=14)
-    m.lamp("ChaserBody", (0, 0.05, 2.48), (0, 1, -0.05), 1.9, (0, -0.28, 1.36))
+    m.lamp("ChaserBody", (0, 0.05, 2.48), (0, 1, -0.05), 1.9, (0, -0.28, 1.36), bends=True)
     for s in (-1, 1):
         b.box((0.05, 0.50, 0.38), (s * 0.36, -0.42, 1.12), mat="painted", paint="petrol", ch=0.012)
         b.number((s * 0.387, -0.42, 1.12), (s, 0, 0), 0.32)
@@ -107,8 +107,9 @@ def chaser():
     # Its turn next: flat on all four springs, nose and head down towards the ball. The wind-up rears up out of this.
     m.pose("gather", ChaserBody=((0, -0.12, -0.20), (-19, 0, 0)), ChaserRam=((0, -0.34, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-40, 0, 0)),
            ChaserLegFR=((0, 0, 0), (0, -40, 0)), ChaserLegFL=((0, 0, 0), (0, 40, 0)), ChaserLegRR=((0, 0, 0), (0, -12, 0)), ChaserLegRL=((0, 0, 0), (0, 12, 0)))
-    # On a hook. The game goes to and fro between this and its mirror, so opposite legs kick.
-    m.pose("hang", ChaserBody=((0, 0, 0), (0, 0, -9)), ChaserRam=((0, 0.35, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-58, 0, 12)),
+    # On a hook. The game goes to and fro between this and its mirror, so opposite legs kick. The cable comes down through
+    # the middle: the mast bends back from it, and the lamp looks past it at whoever comes.
+    m.pose("hang", ChaserBody=((0, 0, 0), (0, 0, -9)), ChaserRam=((0, 0.35, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-58, 0, 12)), Mast=((0, 0, 0), (50, 0, 0)), Look=((0, 0, 0), (-65, 0, 0)),
            ChaserLegFR=((0, 0, 0), (0, -42, 0)), ChaserLegRL=((0, 0, 0), (0, 42, 0)), ChaserLegFL=((0, 0, 0), (0, -20, 0)), ChaserLegRR=((0, 0, 0), (0, 20, 0)))
     return m
 
@@ -268,6 +269,19 @@ def mag_trapper():
     return m
 
 
+def _heap(slope, hull):
+    """The string on the ground: its first length comes down by slope from a hull tipped by hull, the others lie flat, turned to and fro."""
+    down = Matrix.Rotation(math.radians(slope), 3, "X")
+    moves, was = {"Boom": ((0, 0, 0), (hull - slope, 0, 0))}, 0
+    for name, way, slip in (("Link2", 36, 0), ("Link3", -42, 0.1), ("Link4", -88, 0), ("Link5", -130, 0)):
+        turn = Matrix.Rotation(math.radians(way - was), 3, "Z")
+        turn = down @ turn if name == "Link2" else turn
+        # Where two of them fold sharply the rope between them is drawn out, or they would stick in each other.
+        moves[name] = ((0, slip, 0), tuple(math.degrees(a) for a in turn.to_euler()))
+        was = way
+    return moves
+
+
 def boom_tender():
     """The river boom: five barrel floats on a spar. Stands it up and drops it into the lane in front."""
     m = Machine("boom_tender")
@@ -310,34 +324,45 @@ def boom_tender():
         h.plate([(-0.26, 0), (0.30, 0), (0.18, 0.34), (-0.12, 0.34)], 0.08, Matrix(((0, 0, 1, s * 0.22), (1, 0, 0, 1.45), (0, 1, 0, 0.98), (0, 0, 0, 1))), "painted", "red_lead", edge=0.02)
     a = m.part("Boom", (0, TENDER_HINGE[0], TENDER_HINGE[1]), "TenderHull")
     hy, hz = TENDER_HINGE
-    a.rod((0, hy - 0.45, hz), (0, 7.75, hz), 0.085, 10, "timber")
+    # Pulled tight by the reel it stands like a mast. Let go it is a chain of floats and lies as it falls.
+    a.rod((0, hy - 0.45, hz), (0, TENDER_JOINTS[0], hz), 0.085, 10, "timber")
+    links = [a]
+    for i, (y, far) in enumerate(zip(TENDER_JOINTS, TENDER_JOINTS[1:] + (7.75,))):
+        link = m.part("Link%d" % (i + 2), (0, y, hz), links[-1].name)
+        link.disc((0, y, hz), (1, 0, 0), 0.13, 0.14, 12, "cast")
+        link.rod((0, y, hz), (0, far, hz), 0.085, 10, "timber")
+        links.append(link)
     a.disc((0, hy, hz), (1, 0, 0), 0.17, 0.34, 14, "cast")
     a.box((0.36, 0.34, 0.36), (0, hy - 0.42, hz), mat="cast", ch=0.04)
-    a.disc((0, 7.72, hz), (0, 1, 0), 0.13, 0.12, 12, "cast")
+    links[-1].disc((0, 7.72, hz), (0, 1, 0), 0.13, 0.12, 12, "cast")
     # The floats lie where the game counts them, measured from the middle of the machine.
     for i, y in enumerate((2.07, 3.37, 4.67, 5.97, 7.27)):
-        f = m.part("Float%d" % (i + 1), (0, y, hz), "Boom")
+        f = m.part("Float%d" % (i + 1), (0, y, hz), links[i].name)
         f.lathe([(-0.50, 0.10), (-0.50, 0.26), (-0.44, 0.36), (-0.24, 0.43), (0.24, 0.43), (0.44, 0.36), (0.50, 0.26), (0.50, 0.10)], (0, y, hz), (0, y + 1, hz), 18, "painted", "ochre" if i % 2 else "cream")
         for q in (-0.27, 0.27):
             f.lathe([(q - 0.035, 0.42), (q - 0.035, 0.455), (q + 0.035, 0.455), (q + 0.035, 0.42)], (0, y, hz), (0, y + 1, hz), 18, "rust")
     # The buoy at the tip, which it throws once two floats are gone.
-    k = m.part("Buoy", (0, 8.12, hz), "Boom")
+    k = m.part("Buoy", (0, 8.12, hz), links[-1].name)
     k.lathe([(-0.36, 0.0), (-0.34, 0.16), (-0.20, 0.34), (0.0, 0.40), (0.20, 0.34), (0.34, 0.16), (0.36, 0.0)], (0, 8.12, hz), (0, 9.12, hz), 16, "painted", "red_lead", smooth=60)
     k.lathe([(-0.06, 0.38), (-0.06, 0.425), (0.06, 0.425), (0.06, 0.38)], (0, 8.12, hz), (0, 9.12, hz), 16, "painted", "cream")
-    m.load, m.sprung = "Buoy", "TenderHull"
+    m.load, m.sprung, m.sway, m.spent = "Buoy", "TenderHull", 0.4, 3.0
     m.look.append(["load", "Buoy", 0.3])
     m.breaks = [["Part_Hull", "TenderTracks", 1.6], ["Part_Spar", "Boom", 0.8], ["Part_Reel", "TenderReel", 0.6]] + [["Part_Float%d" % (i + 1), "Float%d" % (i + 1), 0.3] for i in range(5)]
     m.rolling, m.tools = ["Part_Reel"] + ["Part_Float%d" % (i + 1) for i in range(5)], ["Part_Spar"]
-    # Down in the lane the last float lies on the ground.
-    down = -4.4
+    # Down in the lane: the first length slopes from the bow to the ground, the other floats lie on it.
+    slope = math.degrees(math.asin((hz - 0.45) / (TENDER_JOINTS[0] - hy)))
+    lying = {"Link2": ((0, 0, 0), (slope, 0, 0))}
     m.pose("rest", Boom=((0, 0, 0), (36, 0, 0)))
     m.pose("notice", Boom=((0, 0, 0), (46, 0, 0)), TenderHull=((0, 0, 0.02), (2, 0, 0)))
     m.pose("windup", TenderHull=((0, -0.06, 0.02), (6, 0, 0)), Boom=((0, 0, 0), (80, 0, 0)), TenderReel=((0, 0, 0), (-150, 0, 0)))
     for name in ("release", "strike"):
-        m.pose(name, TenderHull=((0, 0.05, -0.02), (-3, 0, 0)), Boom=((0, 0, 0), (down + 3, 0, 0)))
-    m.pose("spent", TenderHull=((0, 0.02, -0.02), (-2, 0, 0)), Boom=((0, 0, 0), (down + 2, 0, 0)))
+        m.pose(name, TenderHull=((0, 0.05, -0.02), (-3, 0, 0)), Boom=((0, 0, 0), (3 - slope, 0, 0)), **lying)
+    # Nothing left in it: hull and lamp hang over the bow, and the floats lie in a heap as they fell, the last two
+    # curled round to the side, so that the line is broken from everywhere, until the reel drags them all up again.
+    pin = 0.48 + (hz - 0.5) * math.cos(math.radians(9)) - hy * math.sin(math.radians(9))
+    m.pose("spent", TenderHull=((0, 0, -0.02), (-9, 0, 0)), Look=((0, 0, 0), (-28, 0, 12)), **_heap(math.degrees(math.asin((pin - 0.45) / (TENDER_JOINTS[0] - hy))), 9))
+    m.pose("off", TenderHull=((0, 0, -0.05), (-2, 4, 0)), **_heap(slope, 2))
     m.pose("work", Boom=((0, 0, 0), (14, 0, 0)), TenderReel=((0, 0, 0), (120, 0, 0)))
-    m.pose("off", TenderHull=((0, 0, -0.05), (-2, 4, 0)), Boom=((0, 0, 0), (down + 2, 0, 0)))
     # A ball comes at it: down on its springs, the spar low in front like a barrier.
     m.pose("brace", TenderHull=((0, -0.10, -0.10), (-5, 0, 0)), Boom=((0, 0, 0), (13, 0, 0)))
     return m
@@ -345,6 +370,8 @@ def boom_tender():
 
 # Forward and up, of the pin its spar turns on.
 TENDER_HINGE = (1.45, 1.18)
+# Where the string of floats bends, halfway between one float and the next.
+TENDER_JOINTS = (2.72, 4.02, 5.32, 6.62)
 
 
 # How far out in front of the winch its hook hangs.

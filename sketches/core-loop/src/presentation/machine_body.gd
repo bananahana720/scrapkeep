@@ -7,7 +7,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber"]
+const BUILT := ["chaser", "lobber", "boom_tender"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -481,7 +481,7 @@ func _choose(delta: float) -> String:
 			return "strike"
 		if _pose == "strike":
 			_strike_age = STRIKE_HOLD
-		if _strike_age < STRIKE_HOLD + SPENT_HOLD:
+		if _strike_age < STRIKE_HOLD + float(_row.table.get("spent", SPENT_HOLD)):
 			return "spent"
 		_strike_age = -1.0
 	if _answer != "":
@@ -574,7 +574,8 @@ func _write() -> void:
 			rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
 			off.y += absf(jolt) * 1.5
 		elif i == _sprung_bone:
-			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
+			var give: float = SPRUNG * float(_row.table.get("sway", 1.0))
+			rot = Quaternion(Vector3.RIGHT, _lean.x * give) * Quaternion(Vector3.BACK, _lean.y * give) * rot
 		elif i == _head_bone:
 			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
 		if _wheels[i] != 0.0:
