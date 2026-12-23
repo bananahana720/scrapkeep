@@ -53,6 +53,7 @@ func _run() -> void:
 	await _one_ram(25.0)
 	await _swung_gate()
 	await _calm_hit()
+	await _centred_shell()
 	var hz := Engine.physics_ticks_per_second
 	for rate in [60, 90, 120]:
 		Engine.physics_ticks_per_second = rate
@@ -327,6 +328,36 @@ func _calm_hit() -> void:
 	_t.check("calm: a hit still pushes the standing ball", player.state.velocity.x >= PUSHED_MIN,
 		"%.1f m/s" % player.state.velocity.x)
 	_game.ctx.calm = false
+	enemy.free()
+
+
+# A lobbed shell that lands square on a standing ball pushes it too, not only up.
+func _centred_shell() -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	var player = _game.player
+	player.reset_to(_spot)
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+	var at: Vector3 = player.shown_position()
+	var enemy = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(at.x + 14.0, at.z, 2.5))
+	enemy.hp = 100000.0
+	_game.ctx.calm = false
+	for i in 30 * Engine.physics_ticks_per_second:
+		if not get_nodes_in_group("enemy_shot").is_empty():
+			break
+		player.reset_to(at)
+		await physics_frame
+	_hits = 0
+	for i in 5 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if _hits > 0:
+			break
+	for i in Engine.physics_ticks_per_second / 10:
+		await physics_frame
+	var speed := _planar(player.state.velocity).length()
+	_t.check("a shell square on a standing ball pushes it along the ground", _hits > 0 and speed >= PUSHED_MIN,
+		"%d hits, %.1f m/s" % [_hits, speed])
 	enemy.free()
 
 
