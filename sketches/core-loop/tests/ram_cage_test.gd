@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
+const Profile := preload("res://src/core/profile.gd")
 
 # A hit opens what E opens. On the launch table, at 60, 90 and 120 Hz, a ball set coasting at the
 # Dam's cage:
@@ -18,7 +19,9 @@ const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 # Whoever is freed walks out to the ball, so nobody is left standing in the wreck; and a neighbour
 # who sits in the cage once the pilot is free comes out by a hit the same way.
 # Planted faults, each must fail: "plant_deaf" raises the cage's own hit speed out of reach,
-# "plant_stop" leaves a second wall where the bars are, "plant_stays" leaves a body in the cage.
+# "plant_stop" leaves a second wall where the bars are, "plant_stays" leaves a body in the cage,
+# "plant_lens" keeps the loose pieces out of the group the camera clears from the lens, "plant_under" sends
+# the one freed over the drop to stand out over it.
 # Every wait is counted in physics frames; none reads the wall clock.
 
 const RATES := [60, 90, 120]
@@ -34,6 +37,9 @@ const DOWN_M := 1.0
 var _t := preload("res://tests/support/t.gd").new("ram_cage_test")
 var _game
 var _rescued: Array = []
+var _newcomers := 0
+# A script error drops the rest of its part and nothing else: each part says it reached its end.
+var _ran: Array = []
 
 
 func _initialize() -> void:
@@ -50,8 +56,18 @@ func _planar() -> float:
 	return Vector2(v.x, v.z).length()
 
 
-# A fresh Dam with its cage locked.
-func _fresh():
+# Whoever is let out in one pass is at home in the next and sits in no cage, so every pass has a
+# profile that has freed nobody.
+func _newcomer() -> void:
+	_newcomers += 1
+	_game.ctx.profile = Profile.new(_game.storage_dir.path_join("newcomer_%d.json" % _newcomers))
+
+
+# A fresh Dam with its cage locked, for a player who has `free` as a pilot already, if anyone.
+func _fresh(free := ""):
+	_newcomer()
+	if free != "":
+		_game.ctx.profile.unlock_pilot(free)
 	_game.world.rescue.forget()
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(Engine.physics_ticks_per_second)
@@ -152,12 +168,15 @@ func _run() -> void:
 		var open_ground: float = maxf(0.0, hit.speeds[maxi(c - 2 - span, 0)] - before)
 		_t.check("a hit at %d Hz costs the ball no speed" % rate, before - after <= open_ground + LOSS_MPS,
 			"%.2f to %.2f m/s, open ground takes %.2f" % [before, after, open_ground])
+		_ran.append("%d Hz" % rate)
 
 	Engine.physics_ticks_per_second = 90
 	await _after()
 	await _before_the_machine(true)
 	await _before_the_machine(false)
 	await _guest()
+	_t.eq("every part ran to its end", _ran,
+		["60 Hz", "90 Hz", "120 Hz", "after", "a hit before the machine", "E before the machine", "a guest"])
 	_game.free()
 	quit(_t.verdict())
 
@@ -222,6 +241,7 @@ func _before_the_machine(by_hit: bool) -> void:
 	_t.check("%s: nothing to press and no prompt beside it" % how,
 		_game.world.interact.target != cage and cage.prompt.is_empty())
 	_game.events.hung_machine_ended.disconnect(hear)
+	_ran.append("%s before the machine" % how)
 
 
 func _card_words() -> String:
@@ -257,6 +277,7 @@ func _after() -> void:
 	_t.eq("without a second rescue", _rescued, ["rivet"])
 
 	_rescued.clear()
+	_newcomer()
 	_game.world.rescue.forget()
 	_game.flow.enter_stage(5, Vector3.ZERO, false)
 	await _frames(180)
@@ -269,21 +290,40 @@ func _after() -> void:
 	var at: Vector3 = bars.global_position - into * 6.0 + Vector3.UP * 0.4
 	_game.player.reset_to(at, into * HIT_MPS)
 	_game.player.body().global_position = at
-	await _frames(Engine.physics_ticks_per_second)
+	var under: bool = _t.plant_active("plant_under")
+	for tick in Engine.physics_ticks_per_second:
+		await physics_frame
+		var out_now = _game.presentation.neighbours.freed()
+		# Sent to stand out over the drop instead.
+		if under and out_now != null:
+			under = false
+			out_now.run.stand_back(cage.global_position + into * 40.0)
 	_t.check("a hit opens the hanging cage", cage.spent and cage.find_child("Wreck", true, false) != null)
 	_t.eq("and frees the bookkeeper once", _rescued, ["isles"])
 	var frame := cage.find_child("CageFrame", true, false) as MeshInstance3D
 	_t.check("its frame stays on the rope", frame != null and frame.is_visible_in_tree())
+	var loose: Array = [] if cage.find_child("Wreck", true, false) == null else cage.find_child("Wreck", true, false).get_children()
+	if _t.plant_active("plant_lens"):
+		for part: Node in loose:
+			part.remove_from_group(&"lens_stand")
+	_t.check("what flew off and what still hangs leaves the picture close to the lens", not loose.is_empty()
+		and loose.all(func(part: Node): return part.is_in_group(&"lens_stand")) and frame != null and frame.is_in_group(&"lens_stand"),
+		"%d loose, %d of them in the group" % [loose.size(), loose.filter(func(part: Node): return part.is_in_group(&"lens_stand")).size()])
 	_t.check("the card says the lock was broken", _card_words().contains("Lock broken before the latch cooled."), _card_words())
 	_t.check("and the bookkeeper walks out of it", _walked_out("tally") and _standing(cage) == 0,
 		"%s out, %d still in the cage" % [_who_is_out(), _standing(cage)])
+	await _frames(Engine.physics_ticks_per_second)
+	var freed = _game.presentation.neighbours.freed()
+	_t.check("and is back on the ground the cage hung from, not under the net", freed != null
+		and absf(freed.run.pos.y - cage.global_position.y) < 3.0, "nobody out" if freed == null
+		else "%.1f m from its height" % (freed.run.pos.y - cage.global_position.y))
+	_ran.append("after")
 
 
 # A pilot who is free already is not in their cage: a neighbour is, and a hit frees them too.
 func _guest() -> void:
-	_game.ctx.profile.unlock_pilot("runner_gunner")
 	_game.world.rescue.guests = func(_map: String) -> Dictionary: return {"kind": "weir_keeper", "who": "dam_judge"}
-	var cage = await _fresh()
+	var cage = await _fresh("runner_gunner")
 	_rescued.clear()
 	_t.check("a neighbour sits in the cage of a pilot who is free", _game.world.rescue.guest_in("rivet") == "weir_keeper"
 		and cage.find_child("CageGuest", true, false) != null)
@@ -303,6 +343,7 @@ func _guest() -> void:
 	cage = _game.world.rescue.cage("rivet")
 	_t.eq("nor when the broken cage is built again", _standing(cage), 0)
 	_game.world.rescue.guests = AmbientKinds.cage_guest
+	_ran.append("a guest")
 
 
 func _who_is_out() -> String:

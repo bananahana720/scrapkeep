@@ -3,6 +3,7 @@ extends RefCounted
 # The seconds after a cage breaks open. Whoever sat in it is flung out in a high arc ahead of the ball, runs half
 # ahead of it on the side with more room, does the one thing people remember, then turns off and goes home. A fast ball
 # overtakes them, so the arc is longer then. They are never on the ball's line and have no body: the ball is not touched.
+# From a cage that hangs over a drop they are flung back instead, to the ground it hangs from, and wait there.
 
 const GRAVITY := 18.0
 const AHEAD_M := 4.5
@@ -23,6 +24,11 @@ const STEP_UP := 0.9
 # Ground that falls or rises more than this within one stride of STRIDE_M ends there: an edge or a wall.
 const EDGE_M := 2.0
 const STRIDE_M := 2.0
+# Flung back from over a drop: how far in from the edge they stand, how long the flight is, and how far under them the
+# ball may still be when they do their one thing.
+const EDGE_ROOM_M := 1.5
+const BACK_AIR_S := 1.0
+const BALL_BELOW_M := 4.0
 
 enum { FLUNG, RUN, GO, GONE }
 
@@ -41,6 +47,8 @@ var _way := Vector3.BACK
 var _pace := 0.0
 var _air_s := 1.0
 var _act_t := -1.0
+# Where they wait after being flung back. Vector3.INF while they run with the ball.
+var _spot := Vector3.INF
 
 
 # floor_at: how high the ground is at x, z. velocity: the ball's, as the cage breaks.
@@ -57,6 +65,22 @@ func setup(at: Vector3, ball: Vector3, velocity: Vector3, floor_at: Callable) ->
 	_air_s = clampf(0.6 + level.length() * 0.034, 0.7, 1.45)
 	var land := _place(ball + level * _air_s)
 	vel = _flat(land - at) / _air_s + Vector3.UP * ((_ground(land) - at.y) / _air_s + GRAVITY * _air_s * 0.5)
+	yaw = atan2(_way.x, _way.z)
+
+
+# After setup, for a cage that was hanging out over a drop. home: the ring on the ground it hangs from. They land as near
+# the edge there as they can stand, beside the way the cage was flung at.
+func stand_back(home: Vector3) -> void:
+	var out := _flat(pos - home)
+	if out.length() < 0.5:
+		return
+	_way = out.normalized()
+	var back := _firm(_firm(home, _way, out.length()), -_way, EDGE_ROOM_M)
+	if _firm(back, _across() * side, OUT_M).distance_to(back) < OUT_M - 0.5:
+		side = -side
+	_spot = _firm(back, _across() * side, OUT_M)
+	_air_s = BACK_AIR_S
+	vel = _flat(_spot - pos) / _air_s + Vector3.UP * ((_spot.y - pos.y) / _air_s + GRAVITY * _air_s * 0.5)
 	yaw = atan2(_way.x, _way.z)
 
 
@@ -86,13 +110,16 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 	t += dt
 	var level := _flat(velocity)
 	_pace = level.length()
-	if level.length() > 1.5:
+	if level.length() > 1.5 and not _spot.is_finite():
 		_way = _way.rotated(Vector3.UP, _way.signed_angle_to(level, Vector3.UP) * (1.0 - exp(-TURN_RATE * dt))).normalized()
 	match state:
 		FLUNG:
 			_flung(dt, ball, level)
 		RUN:
-			_run(dt, ball, level)
+			if _spot.is_finite():
+				_wait(dt, ball)
+			else:
+				_run(dt, ball, level)
 		GO:
 			_go(dt, ball)
 	if _act_t >= 0.0:
@@ -135,6 +162,16 @@ func _run(dt: float, ball: Vector3, level: Vector3) -> void:
 		state = GO
 
 
+# Where they landed. The ball is below the drop or far off: they do their one thing when it is up again, towards it.
+func _wait(dt: float, ball: Vector3) -> void:
+	if _act_t < 0.0 and (ball.y > pos.y - BALL_BELOW_M or t > SHOW_S):
+		_act_t = minf(_act_t + dt, 0.0)
+	_walk(dt, (_flat(_spot - pos) * 3.0).limit_length(RUN_MPS), 70.0)
+	_face(ball - pos, 14.0, dt)
+	if t > SHOW_S + GONE_S:
+		state = GONE
+
+
 func _go(dt: float, ball: Vector3) -> void:
 	_walk(dt, (_across() * side - _way * 0.35).normalized() * GO_MPS, 30.0)
 	_face(_flat(vel), 6.0, dt)
@@ -155,6 +192,8 @@ func _walk(dt: float, want: Vector3, pull: float) -> void:
 
 # Where they want to be: beside the ball's line and ahead of it, as far as the ground carries them there.
 func _place(ball: Vector3) -> Vector3:
+	if _spot.is_finite():
+		return _spot
 	var out := _firm(ball, _across() * side, OUT_M)
 	return _firm(out, _way, AHEAD_M + maxf(0.0, _pace - RUN_MPS) * LEAD_S)
 

@@ -3,6 +3,7 @@ extends Node3D
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
@@ -67,6 +68,8 @@ const DOOR_PACE := 1.25
 const DOOR_LEAST_MPS := 11.0
 const DOOR_LIFT_MPS := 9.0
 const PATH_HALF_M := 1.3
+# The camera does not draw a member of this group while it is at the lens and hides the ball.
+const LENS_GROUP := &"lens_stand"
 const RUNG_SOUND := "clank"
 const BURST_SOUND := "destructible_steel"
 
@@ -217,13 +220,20 @@ class Cage extends "res://src/world/device.gd":
 		var yaw := atan2(out.x, out.z)
 		var side := Vector3.UP.cross(out.normalized()) * GALLOWS_WIDE_M
 		for s in [-1.0, 1.0]:
-			_add_part(self, PropMeshes.bevel_prop_box(Vector3(0.7, top + 1.0, 0.7)), out * 0.3 + side * s + Vector3.UP * (top - 1.0) * 0.5, wood)
+			var post := _add_part(self, PropMeshes.bevel_prop_box(Vector3(0.7, top + 1.0, 0.7)), out * 0.3 + side * s + Vector3.UP * (top - 1.0) * 0.5, wood)
 			var arm := _add_part(self, PropMeshes.bevel_prop_box(Vector3(0.55, 0.7, out.length() * 1.25)), out * 0.55 + side * s * 0.6 + Vector3.UP * top, wood)
 			arm.rotation.y = yaw + s * -0.12
+			post.add_to_group(LENS_GROUP)
+			arm.add_to_group(LENS_GROUP)
 		if _seal != null:
 			_seal.position += out * 0.3 + side * 1.6
 		var beam := _add_part(self, PropMeshes.bevel_prop_box(Vector3(GALLOWS_WIDE_M * 1.6, 0.6, 0.6)), out + Vector3.UP * (top + 0.4), wood)
 		beam.rotation.y = yaw
+		beam.add_to_group(LENS_GROUP)
+		# What stays hanging when a hit knocks its bars out.
+		var frame := _shell.find_child("CageFrame", true, false)
+		if frame != null:
+			frame.add_to_group(LENS_GROUP)
 		if not spent:
 			_rope = _add_part(self, PropMeshes.rescue_cage_bar(0.16, GALLOWS_OVER_M - 3.0), Vector3.ZERO, PropMeshes.weathered_material(ROPE_COLOUR, 0.95, 0.0, 0.0, "cage_rope"))
 		_place_sling()
@@ -467,7 +477,7 @@ class Cage extends "res://src/world/device.gd":
 		var pres = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
 		var people = pres.get("neighbours") if pres != null else null
 		if _freed_now and is_inside_tree() and people != null:
-			people.let_out(body, _animator, owner_site.who_in(quest))
+			people.let_out(body, _animator, owner_site.who_in(quest), global_position if _aloft else Vector3.INF)
 		else:
 			body.queue_free()
 		_animator = null
@@ -655,6 +665,8 @@ class Cage extends "res://src/world/device.gd":
 			if _scarf != null and key == Vector2(1.0, 1.0):
 				_scarf.reparent(post)
 			_wreck.tip(post, foot, (out + along * 0.35).normalized())
+		for part in _wreck.get_children():
+			part.add_to_group(LENS_GROUP)
 		if speed <= 0.0:
 			_wreck.settle()
 
@@ -764,6 +776,9 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		var quest := String(spec.get("quest", ""))
 		if given != null and given.taken("cage/" + quest):
 			_done[quest] = true
+			# A save from before cages were rammed has no such note: its cage stands whole, door open.
+			if given.taken("wreck/" + quest):
+				_wrecks[quest] = ParkGiven.at_spot(given.left_of("wreck/" + quest), Vector3.BACK)
 		_spawn_cage(spec)
 
 
@@ -936,6 +951,8 @@ func wreck_of(quest: String) -> Variant:
 
 func note_wreck(quest: String, along: Vector3) -> void:
 	_wrecks[quest] = along
+	if ctx.get("given") != null:
+		ctx.given.take("wreck/" + quest, ParkGiven.spot(along))
 
 
 func complete(quest: String) -> void:

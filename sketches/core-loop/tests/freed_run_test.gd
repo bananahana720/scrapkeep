@@ -24,6 +24,7 @@ func _initialize() -> void:
 	_takes_the_side_with_room()
 	_stays_on_firm_ground()
 	_goes_home()
+	_comes_back_from_a_hanging_cage()
 	quit(_t.verdict())
 
 
@@ -123,3 +124,44 @@ func _goes_home() -> void:
 			away = maxf(away, absf(run.pos.x))
 	_t.check("then they turn off to the side", away > 12.0, "%.1f m" % away)
 	_t.eq("and are gone", run.state, FreedRun.GONE)
+
+
+# A cage hangs out over a drop: flung at it, the ball goes down and comes up again. Whoever was in it is flung back, stands
+# near the edge within two seconds, does their thing when the ball is up again, and is still there four seconds on.
+# Planted fault: "plant_nohome" leaves them to run with the ball.
+func _comes_back_from_a_hanging_cage() -> void:
+	var edge := func(_x: float, z: float) -> float: return -40.0 if z > 3.0 else 0.0
+	for hz: int in [60, 90, 120]:
+		var dt := 1.0 / hz
+		var run := FreedRun.new()
+		var ball := Vector3(0.0, 1.0, 12.0)
+		var v := Vector3(0.0, 0.0, 14.0)
+		run.setup(Vector3(0.0, 1.0, 14.0), ball, v, edge)
+		if not _t.plant_active("plant_nohome"):
+			run.stand_back(Vector3.ZERO)
+		var lowest := INF
+		var landed := INF
+		var act_from := INF
+		var moved := 0.0
+		var there := run.pos
+		for i in 4 * hz:
+			var t := (i + 1) * dt
+			# Down for a second and a half, then thrown back up over the ground it came from.
+			v = Vector3(0.0, -36.0 if t < 1.5 else 36.0, 2.0 if t < 1.5 else -12.0)
+			ball += v * dt
+			run.step(dt, ball, v)
+			lowest = minf(lowest, run.pos.y)
+			if landed == INF and run.state == FreedRun.RUN:
+				landed = t
+			if act_from == INF and run.act > 0.0:
+				act_from = t
+			if t > 2.0:
+				moved = maxf(moved, run.pos.distance_to(there))
+			else:
+				there = run.pos
+		var what := "a hanging cage at %d Hz" % hz
+		_t.check(what + ": they come down on the ground, not under it", lowest > -0.5 and landed < 1.5, "lowest %.1f m, landed at %.2f s" % [lowest, landed])
+		_t.check(what + ": and stand near its edge", run.pos.z > -3.0 and run.pos.z < 3.0 and absf(run.pos.y) < 0.2 and absf(run.pos.x) > 1.7 and moved < 0.5,
+			"at %s, moving %.1f m after 2 s" % [run.pos, moved])
+		_t.check(what + ": and keep their one thing for when the ball is up again", act_from > 2.0 and act_from < 4.0, "from %.2f s" % act_from)
+		_t.check(what + ": and are still there", run.state == FreedRun.RUN, "state %d" % run.state)
