@@ -728,7 +728,6 @@ const WORLD_TWO_COLD_OPEN := {
 	"headframe": {
 		"id": "lore.dig.cold_open",
 		"zone": "2-1",
-		"title": "THE DIG: RED RIM",
 		"speaker": "Moss",
 		"line": "Five steps down to the headframe. Mind the last one.",
 		"skippable": true,
@@ -737,7 +736,6 @@ const WORLD_TWO_COLD_OPEN := {
 	"sinkhole": {
 		"id": "lore.sinkhole.cold_open",
 		"zone": "2-2",
-		"title": "THE SINKHOLE: MALPAIS",
 		"speaker": "Moss",
 		"line": "Skylight's behind you now. Follow the crew lamps down to the water.",
 		"skippable": true,
@@ -764,6 +762,9 @@ const KEST_RESCUE_BANTER := [
 	},
 ]
 
+# By the quest whose rescue is done.
+const RESCUE_TALK := {"dig": KEST_RESCUE_BANTER}
+
 const WAKING_INTRO_CARD := {
 	"id": "lore.dig_depths.waking_card",
 	"zone": "2-2",
@@ -779,15 +780,20 @@ static func world_two_cold_open(landmark_kind: String) -> Dictionary:
 	return WORLD_TWO_COLD_OPEN.get(landmark_kind, {})
 
 
-static func kest_rescue_banter() -> Array:
-	return KEST_RESCUE_BANTER
+# What Moss says first in a park with this landmark, after everybody's hello. Empty: nothing.
+static func arrival_line(landmark_kind: String) -> Dictionary:
+	return WORLD_TWO_COLD_OPEN.get(landmark_kind, WORLD_THREE_COLD_OPEN.get(landmark_kind, {}))
+
+
+# What is said over the radio when this rescue is done, line by line.
+static func rescue_talk(quest: String) -> Array:
+	return RESCUE_TALK.get(quest, [])
 
 
 const WORLD_THREE_COLD_OPEN := {
 	"sky_island": {
 		"id": "lore.isle.cold_open",
 		"zone": "3-1",
-		"title": "THE HANGING ISLE",
 		"speaker": "Moss",
 		"line": "There's a cage past the nets. It's humming.",
 		"skippable": true,
@@ -796,7 +802,6 @@ const WORLD_THREE_COLD_OPEN := {
 	"spire": {
 		"id": "lore.crown.cold_open",
 		"zone": "3-2",
-		"title": "CROWN WORKS",
 		"speaker": "Moss",
 		"line": "Storm's in. The lightning has started keeping time.",
 		"skippable": true,

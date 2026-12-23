@@ -6,8 +6,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
-const StageCard := preload("res://src/presentation/stage_card.gd")
-const LoreRows := preload("res://src/core/lore_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
@@ -78,7 +76,6 @@ var _game
 var _faults := {"two": "", "cut": "", "cover": "", "stop": ""}
 var _seen := {}
 var _frames := 0
-var _crew: StageCard
 var _last := LastInFrame.new()
 
 
@@ -167,9 +164,6 @@ func _cards() -> Array:
 		_put(out, "crew line", _screen_rect(shop.bubble), shop.bubble)
 	if shop != null and shop.station_prompt.visible and _alpha(shop.station_prompt) > SEEN_ALPHA:
 		_put(out, "forge panel", _screen_rect(shop.station_prompt), shop.station_prompt)
-	if _crew != null:
-		for rect in _crew.card_rects():
-			_put(out, "world crew card", rect)
 	for name in ["unlock note", "note pill"]:
 		var box: Control = boxes[name]
 		if box.visible and _alpha(box) > SEEN_ALPHA:
@@ -447,16 +441,12 @@ func _check_empty_boxes() -> void:
 	hud.pickup_lines.lines.clear()
 	shop.bubble.stand_down()
 	shop.armed = false
-	_crew.queue_free()
-	_crew = StageCard.new()
-	_game.add_child(_crew)
 	await _settle()
 	var message: Control = hud.card_nodes()["message"]
 	var banner = _game.presentation.banner
 	var raises := {
 		"message": [func(): hud.toast("  "), func(): return message.is_visible_in_tree() and hud.toast_on_screen().strip_edges() == ""],
 		"crew line": [func(): shop.bubble.bark({"text": ""}, "shop_bought"), func(): return shop.bubble.is_visible_in_tree() and shop.bubble.text.strip_edges() == ""],
-		"world crew card": [func(): _crew.enqueue({"speaker": "Moss", "line": " ", "duration_s": 2.0}), func(): return not _crew.card_rects().is_empty()],
 		"find banner": [func(): banner.show_discovery("", "part", "", "Found", "blank"), func(): return banner.has_queued("blank")],
 		"pickup names": [func(): hud.pickup_lines.show_line(" ", Color.WHITE, 0, 2.0), func(): return hud.pickup_lines.lines.any(func(entry: Array): return String(entry[0]).strip_edges() == "")],
 	}
@@ -601,8 +591,6 @@ func _watch(moment: String, seconds := WATCH_S) -> void:
 		await _last.ran
 		left -= maxf(_game.get_process_delta_time(), 1.0 / 240.0)
 		frame += 1
-		if _crew != null:
-			_crew.step(_game.get_process_delta_time())
 		if T.plant_active("--plant-stop") and frame == 20:
 			paused = true
 		_look(moment)
@@ -694,16 +682,14 @@ func _run() -> void:
 	_everything()
 	await _watch("everything lands on an open radio card")
 
-	# A crew card a world raises on arrival, then a forge within reach: each takes its turn.
+	# A freed pilot's lines over the radio, then a forge within reach: each takes its turn.
 	flourish.stop_all()
 	_game.radio_deck.dial.fold()
 	ClearScreen.now(_game)
 	await _settle()
-	_crew = StageCard.new()
-	_game.add_child(_crew)
-	_crew.enqueue(LoreRows.world_two_cold_open("headframe"))
-	_game.hud.toast("A message raised over the crew card")
-	await _watch("a crew card on arrival")
+	_game.events.rescue_completed.emit("dig")
+	_game.hud.toast("A message raised over the radio line")
+	await _watch("a freed pilot on the radio")
 	# A test game leaves the forge panel off.
 	_game.get_node("Workshop").armed = true
 	_game.run.add_cogs(500)
@@ -733,7 +719,7 @@ func _run() -> void:
 	await _check_job_line_waits()
 	await _check_introductions()
 
-	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel", "trophy words"]:
+	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "forge panel", "trophy words"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])
 	_t.check("one card at a time", _faults["two"] == "", _faults["two"])
 	_t.check("nothing is cut off", _faults["cut"] == "", _faults["cut"])
