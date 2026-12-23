@@ -151,13 +151,6 @@ const ANCHOR_STAND_MIN_M := 60.0
 const ANCHOR_STAND_GAP_M := 12.0
 const ANCHOR_KITS := ["anchor_hoodoo", "anchor_basalt", "anchor_timber", "anchor_saguaro", "anchor_cairn"]
 const ANCHOR_VARIANTS := ["a", "b", "c"]
-const ANCHOR_VISUAL_OVERRIDES := {
-	"anchor_hoodoo": [
-		"res://assets/models/rubble/w1_spire_a.glb",
-		"res://assets/models/rubble/w1_spire_b.glb",
-		"res://assets/models/rubble/w1_spire_c.glb",
-	],
-}
 const OVER_GREYBOX := ["isle_adit_portal", "isle_tram_head", "isle_keel_rib", "isle_ride_wash_west", "isle_ride_fin_chute"]
 const ANCHOR_AUTHORED_M := 10.0
 const DROP_IN := "drop_in"
@@ -1366,18 +1359,6 @@ static func anchor_paths(recipe: String) -> Array:
 	return ANCHOR_VARIANTS.map(func(v: String) -> String: return GLB_DIR + recipe + "_" + v + ".glb")
 
 
-static func has_anchor_visual_override(recipe: String) -> bool:
-	var paths_arr: Array = ANCHOR_VISUAL_OVERRIDES.get(recipe, [])
-	return not paths_arr.is_empty() and paths_arr.all(func(p: String) -> bool: return ResourceLoader.exists(p))
-
-
-static func _anchor_visual_path(recipe: String, variant: int) -> String:
-	if has_anchor_visual_override(recipe):
-		var paths_arr: Array = ANCHOR_VISUAL_OVERRIDES[recipe]
-		return String(paths_arr[variant % paths_arr.size()])
-	return anchor_paths(recipe)[variant]
-
-
 static func _add_shape(body: CollisionObject3D, shape: Shape3D, at: Transform3D) -> void:
 	var owner_id := body.create_shape_owner(body)
 	body.shape_owner_add_shape(owner_id, shape)
@@ -1486,7 +1467,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		var variant := (anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()
 		var fit := anchor_fit_boxes(row, variant) if kit else []
 		var hulls := anchor_hulls(row, fit, variant) if not fit.is_empty() else []
-		var post := _anchor_mesh(_anchor_visual_path(recipe, variant), recipe) if kit else []
+		var post := _anchor_mesh(anchor_paths(recipe)[variant], recipe) if kit else []
 		variants.append({"fit": fit, "hulls": hulls, "boxes": {}, "post": post})
 	for k in posts.size():
 		var p: Vector2 = posts[k]
