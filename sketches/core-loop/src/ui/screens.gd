@@ -1548,7 +1548,7 @@ func refresh_lab_row() -> void:
 
 
 func overlay_open() -> bool:
-	return _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node) or _page_visible(_camp_node) or _walking or _page_visible(_jukebox_node) or _page_visible(_radio_node) or ending_open()
+	return _page_visible(_help_node) or _page_visible(_settings_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node) or _page_visible(_camp_node) or _walking or _page_visible(_jukebox_node) or _page_visible(_radio_node) or ending_open()
 
 
 # A press already on its way when the page opened must not take it: keys wait as the buttons do.
@@ -1567,7 +1567,14 @@ func _ending_sequence_script() -> Script:
 	return script
 
 
-func start_ending_sequence() -> void:
+# What the supper shows of the run in hand: who ran, and who they got home.
+func supper_company() -> Dictionary:
+	var script := _ending_sequence_script()
+	return script.call("company", game) if script != null else {}
+
+
+# `owed` is the supper of a run that was left, as the profile kept it.
+func start_ending_sequence(owed := {}) -> void:
 	if is_instance_valid(ending_sequence):
 		return
 	var script := _ending_sequence_script()
@@ -1582,13 +1589,13 @@ func start_ending_sequence() -> void:
 	ending_sequence = script.new()
 	add_child(ending_sequence)
 	ending_sequence.finished.connect(_close_ending)
-	ending_sequence.start(game, game.flow.lap_stats)
+	ending_sequence.start(game, owed.get("lap", game.flow.lap_stats), false, owed)
 
 
 # The supper that closes a won run. When it ends the player is back at the title.
-func start_supper() -> void:
+func start_supper(owed := {}) -> void:
 	_home_after_ending = true
-	start_ending_sequence()
+	start_ending_sequence(owed)
 	if not is_instance_valid(ending_sequence):
 		_close_ending()
 
@@ -2298,6 +2305,8 @@ var _screens_play_accum := 0.0
 
 
 func _process(delta: float) -> void:
+	if _state == "title" and game.gameplay_ready() and not overlay_open():
+		game.flow.serve_owed_supper()
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
 	var horde_on := root != null and bool(root.get_meta("horde_active", false))
