@@ -5,12 +5,13 @@ extends SceneTree
 # One exception: rock over more than half of the picture is no fault while the whole ball and the crosshair are free. The
 # ball then rolls close along a wall that stands beside the view, and the player loses neither the ball nor the aim.
 # Here: such pictures never last, the lens never jumps on its way past, and the rib opens only where it has to.
-# The ball itself always has its window in rock and ground, see cliff_rock.gdshader.
+# The ball itself always has its window in rock and ground, see cliff_lens.gdshaderinc.
 # PLANT --plant-whole-rib -> [the Flume, 60 Hz: no bad picture lasts]
 # PLANT --plant-forgets -> [the Flume, 60 Hz: no bad picture lasts]
 # PLANT --plant-open-ground -> [a bank of 30 degrees never opens]
 # PLANT --plant-late-cut -> [the stone behind an open rib is there from its first picture]
 # PLANT --plant-all-open -> [only rock and steep ground open]
+# PLANT --plant-shut-rock -> [every kind of rock opens]
 # PLANT --plant-half-ball -> [a ball with a wall before one side of it is not free]
 const T := preload("res://tests/support/t.gd")
 const Walk := preload("res://tools/support/camera_walk.gd")
@@ -20,13 +21,15 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 # The Dam and the high parks have no such corner among their first places.
 const PARKS := {"park_flume": ["the Flume", [60, 120]], "park_pit": ["the Pit", [60, 90]], "park_sinkhole": ["the Sinkhole", [60]]}
+# Every kind of rock a wall is drawn in.
+const ROCKS := ["res://assets/park/cliff_rock.gdshader", "res://assets/park/crag_rock.gdshader"]
 const PLACES := 10
 const LOOKS := [0.0, 45.0, 315.0]
 const LASTS_S := 0.2
 const JUMP_M := 1.5
 # Metres a second between the lens and the ball: a jump of a metre and a half at 60 Hz has 90.
 const PACE := 45.0
-const OPENS := ["res://assets/park/cliff_rock.gdshader", "res://src/world/park/park_terrain.gd"]
+const OPENS := ["res://assets/park/cliff_lens.gdshaderinc", "res://src/world/park/park_terrain.gd"]
 
 
 class Eye extends "res://tools/support/camera_walk.gd":
@@ -241,3 +244,5 @@ func _only_rock_opens() -> void:
 			others.append(path.get_file())
 	var both := OPENS.all(func(path: String) -> bool: return FileAccess.get_file_as_string(path).contains("rib_open("))
 	t.check("only rock and steep ground open", others.is_empty() and both, ", ".join(others))
+	var shut := ROCKS.filter(func(path: String) -> bool: return T.plant_active("--plant-shut-rock") or not FileAccess.get_file_as_string(path).contains("rock_opens("))
+	t.check("every kind of rock opens", shut.is_empty(), ", ".join(PackedStringArray(shut)))

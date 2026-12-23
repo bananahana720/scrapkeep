@@ -31,7 +31,7 @@ const REACH := 900.0
 const OPEN := 3.0
 # From here on down, as the ray's y, the sky is painted as stone while the lens is in the rock: time_sky.gdshader.
 const PAINTED := 0.03
-const FADES := ["res://assets/park/cliff_rock.gdshader", "res://src/world/park/park_terrain.gd"]
+const FADES := ["res://assets/park/cliff_lens.gdshaderinc", "res://src/world/park/park_terrain.gd"]
 # The parks change, so a bank is looked for: degrees steep, from 3 m before the ball to 12 behind it.
 const BANKS := {"park_dam": {"the Dam's 30 degree bank": 30.0}}
 # Few parks have one as steep and even as this, so it is made up.

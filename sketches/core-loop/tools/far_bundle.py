@@ -49,6 +49,7 @@ def write(park, row, lake, sea):
         add("own_maps", pick(FAR / park, "own", ".webp"))
     if sea:
         add("sea_maps", [FAR / "sea.webp"])
+        add("inside_shader", [shaders / "far_inside.gdshader"], True)
         add("pillar_shader", [shaders / "far_pillar.gdshader"], True)
         if "towers" in row:
             add("tower_shader", [shaders / "far_tower.gdshader"], True)
