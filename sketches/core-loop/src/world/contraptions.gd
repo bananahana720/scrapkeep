@@ -1348,7 +1348,6 @@ func _step_glaze_job(deadline: int) -> void:
 						var side := Vector2(along.y, -along.x) * sign_v
 						var inner: float = float(ins[ri])
 						var outer: float = float(outs[ri])
-						var width := maxf(outer - inner, 0.001)
 						var arc_m: float = float(arcs[ri])
 						var end_m := minf(arc_m, total - arc_m)
 						var row_base := verts.size()
@@ -1359,8 +1358,9 @@ func _step_glaze_job(deadline: int) -> void:
 							verts.append(ground.call(wp.x, wp.y, SHEEN_LIFT) as Vector3)
 							normals.append(Vector3.UP)
 							uvs.append(Vector2(across, arc_m))
-							var side_m := minf(across * width, (1.0 - across) * width)
-							uv2s.append(Vector2(minf(side_m, end_m), total * 0.5))
+							# Two halves that meet on the middle line have no edge there.
+							var side_m := minf(v_dist - inner if inner > 0.0 else INF, outer - v_dist)
+							uv2s.append(Vector2(minf(side_m, end_m), sign_v * v_dist))
 						if ri > 0:
 							for c in cols:
 								var a := prev_base + c
