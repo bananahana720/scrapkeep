@@ -205,16 +205,6 @@ const WORLD_TWO_BEATS := [
 		"blocking": false,
 	},
 	{
-		"id": "kest_rescue_banter",
-		"landmark": "headframe",
-		"zone": "2-1",
-		"trigger": "rescue_completed",
-		"owner": "res://src/ui/moss_bubble.gd",
-		"lore_id": "lore.dig.kest_rescue.1",
-		"skippable": true,
-		"blocking": false,
-	},
-	{
 		"id": "sinkhole_cold_open",
 		"landmark": "sinkhole",
 		"zone": "2-2",

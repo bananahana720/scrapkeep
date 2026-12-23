@@ -145,7 +145,6 @@ func _ready() -> void:
 	_game.events.warden_sighted.connect(_on_warden_sighted)
 	_game.events.warden_engaged.connect(_on_warden_engaged)
 	_game.events.boss_arena_entered.connect(_on_boss_arena_entered)
-	_game.events.rescue_completed.connect(func(quest: String): _queue_talk(LoreRows.rescue_talk(quest)))
 	_connect_calls()
 	_game.events.shot_fired.connect(func(_w: String, _from: Vector3, _to: Vector3): _end_exchange())
 	_game.events.grapple_fired.connect(func(_anchor: Vector3): _end_exchange())
@@ -339,7 +338,8 @@ func _drop_line() -> void:
 		_end_exchange()
 	elif _intro_showing:
 		_end_intro()
-	else:
+	# Asked again while it fades, the fade would begin anew every frame and never end.
+	elif _hold > 0.0:
 		hush()
 
 

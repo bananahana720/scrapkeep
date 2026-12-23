@@ -440,7 +440,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_islands.note.lookout", "kind": "field_note", "zone": "3-1", "fragment": "dam_era_lookout_log",
-		"text": "Fire lookout log: isle's waterfall seen from the tower. Mist never reaches the net. Net is wet anyway.",
+		"text": "Lookout log: isle's waterfall. Mist never reaches the net. Net is wet anyway.",
 	},
 	{
 		"id": "lore.park_islands.note.balloon", "kind": "field_note", "zone": "3-1", "fragment": "fleet_cage_manifest",
@@ -743,28 +743,6 @@ const WORLD_TWO_COLD_OPEN := {
 	},
 }
 
-const KEST_RESCUE_BANTER := [
-	{
-		"id": "lore.dig.kest_rescue.1",
-		"zone": "2-1",
-		"speaker": "Kest",
-		"line": "Bolt jammed three shifts ago. Good thing you roll heavier than the Fleet.",
-		"skippable": true,
-		"duration_s": 2.8,
-	},
-	{
-		"id": "lore.dig.kest_rescue.2",
-		"zone": "2-1",
-		"speaker": "Moss",
-		"line": "Is that Kest? Tell her the tea's measured.",
-		"skippable": true,
-		"duration_s": 2.8,
-	},
-]
-
-# By the quest whose rescue is done.
-const RESCUE_TALK := {"dig": KEST_RESCUE_BANTER}
-
 const WAKING_INTRO_CARD := {
 	"id": "lore.dig_depths.waking_card",
 	"zone": "2-2",
@@ -783,11 +761,6 @@ static func world_two_cold_open(landmark_kind: String) -> Dictionary:
 # What Moss says first in a park with this landmark, after everybody's hello. Empty: nothing.
 static func arrival_line(landmark_kind: String) -> Dictionary:
 	return WORLD_TWO_COLD_OPEN.get(landmark_kind, WORLD_THREE_COLD_OPEN.get(landmark_kind, {}))
-
-
-# What is said over the radio when this rescue is done, line by line.
-static func rescue_talk(quest: String) -> Array:
-	return RESCUE_TALK.get(quest, [])
 
 
 const WORLD_THREE_COLD_OPEN := {

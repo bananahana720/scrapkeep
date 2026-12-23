@@ -137,18 +137,6 @@ func _park_lines(host: Workshop, bubble: Bubble) -> void:
 		t.check("a second try at the %s starts without it" % row[1], not bubble.visible, bubble.text)
 	host.terrain.park = {}
 	host.events.run_started.emit("")
-	host.events.rescue_completed.emit("rivet")
-	await _frames(2)
-	t.check("a rescue without its own lines says nothing here", not bubble.visible, bubble.text)
-	host.live = true
-	host.events.rescue_completed.emit("dig")
-	await _frames(2)
-	t.check("the freed pilot's lines wait their turn", not bubble.visible, bubble.text)
-	host.live = false
-	for line in LoreRows.rescue_talk("dig"):
-		await _frames(2)
-		t.eq("the freed pilot's line by %s" % line["speaker"], bubble.text, "%s: %s" % [line["speaker"], line["line"]])
-		await _spoken(bubble)
 	await _frames(2)
 	t.check("nothing is said twice", not bubble.visible, bubble.text)
 

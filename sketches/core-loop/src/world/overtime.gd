@@ -9,6 +9,7 @@ const WaveCross := preload("res://src/world/wave_cross.gd")
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SluiceWheel := preload("res://src/world/sluice_wheel.gd")
 
 const BELL_GLB := "res://assets/models/world_one/overtime_bell.glb"
 const POT_GLB := "res://assets/models/world_one/overtime_pot.glb"
@@ -484,8 +485,7 @@ func _build_props() -> void:
 	var wheel_glb := _try_glb(SLUICE_GLB)
 	if wheel_glb != null:
 		_wheel.add_child(wheel_glb)
-		var sub_wheel := wheel_glb.find_child("Wheel", true, false) as Node3D
-		_wheel_spin_node = sub_wheel if sub_wheel != null else wheel_glb
+		_wheel_spin_node = SluiceWheel.take_off(wheel_glb.find_child("Wheel", true, false) as MeshInstance3D)
 	else:
 		var w_stand := MeshInstance3D.new()
 		w_stand.mesh = _sluice_stand_mesh()

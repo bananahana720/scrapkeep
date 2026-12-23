@@ -8,6 +8,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const Activities := preload("res://src/world/activities.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
@@ -253,6 +254,10 @@ func targets() -> Array[Dictionary]:
 				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
+			elif game.world != null and game.world.warden_asleep():
+				var job: Vector3 = game.world.warden_release().open_job_at(game.player.shown_position())
+				if job.is_finite():
+					out.append({"at": job, "kind": "route_opened", "icon": Objectives.glyph("find_activity"), "mark": true})
 			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
 				pass
 			elif flow.sealed and is_instance_valid(flow.warden):
@@ -264,7 +269,7 @@ func targets() -> Array[Dictionary]:
 			for target in incoming_targets():
 				if worth_turning(target.at, _latch_key(target)):
 					out.append(target)
-			if not engaged:
+			if not engaged and not _thanking():
 				var gate = flow.get("gate")
 				var stop: Dictionary = gate.job_target() if gate != null and gate.has_method("job_target") else {}
 				if not stop.is_empty() and not worth_turning(stop.at, "job"):
@@ -274,7 +279,7 @@ func targets() -> Array[Dictionary]:
 						"icon": Objectives.glyph("find_activity"), "mark": true, "job_step": stop.step, "tag": Objectives.job_tag(stop)})
 				else:
 					for site in unfinished_sites():
-						out.append({"at": site.global_position, "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
+						out.append({"at": Activities.goal_of(site), "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
 				out.append_array(cage_targets())
 				out.append_array(_pocket_targets_now())
 		"gates":
@@ -359,7 +364,18 @@ func _mount_marks() -> Array[Dictionary]:
 func unfinished_sites() -> Array:
 	if game == null or game.world == null or game.world.activities == null:
 		return []
-	return game.world.activities.on_offer()
+	var sites: Array = game.world.activities.on_offer()
+	var release = game.world.warden_release()
+	if release == null:
+		return sites
+	var jobs: Array = release.activity_ids()
+	return sites.filter(func(site): return not jobs.has(String(site.id)))
+
+
+# While a freed one says thank you, no side place calls. What comes at the ball still does.
+func _thanking() -> bool:
+	var rescue = game.world.get("rescue") if game.world != null else null
+	return rescue != null and rescue.thanking()
 
 
 func cage_targets() -> Array[Dictionary]:
