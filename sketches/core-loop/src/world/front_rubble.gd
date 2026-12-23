@@ -307,7 +307,13 @@ static func step_stubs(job: Dictionary, deadline_usec: int) -> bool:
 			var inward := minf(box.get_center().x - left, right - box.get_center().x)
 			var stays := box.end.y <= FOOT_M
 			if not stays and box.end.y <= STUB_M - inward * STUB_SLOPE:
-				stays = box.position.y <= FOOT_M or kept.any(func(under: AABB) -> bool: return rests_on(box, under))
+				if box.position.y <= FOOT_M:
+					stays = true
+				else:
+					for under: AABB in kept:
+						if rests_on(box, under):
+							stays = true
+							break
 			if stays:
 				out[i] = true
 				kept.append(box)

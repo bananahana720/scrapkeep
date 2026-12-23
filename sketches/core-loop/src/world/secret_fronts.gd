@@ -834,6 +834,12 @@ static func _step_bricks_prep(site: Node3D, state: Dictionary, job: Dictionary, 
 	if phase == "stubs":
 		if not FrontRubble.step_stubs(job["stub_job"], deadline_usec):
 			return false
+		job["brick_stays"] = job["stub_job"]["stays"]
+		job["bricks_phase"] = "batch_init"
+		phase = "batch_init"
+		if Time.get_ticks_usec() >= deadline_usec:
+			return false
+	if phase == "batch_init":
 		var boxes: Array[AABB] = job["brick_boxes"]
 		var rubble := _ensure_rubble_node(site, state)
 		var batch := MultiMeshInstance3D.new()
@@ -851,7 +857,6 @@ static func _step_bricks_prep(site: Node3D, state: Dictionary, job: Dictionary, 
 		batch.material_override = paint
 		rubble.add_child(batch)
 		job["brick_batch"] = batch.multimesh
-		job["brick_stays"] = job["stub_job"]["stays"]
 		job["brick_i"] = 0
 		job["bricks_phase"] = "nodes"
 		phase = "nodes"
