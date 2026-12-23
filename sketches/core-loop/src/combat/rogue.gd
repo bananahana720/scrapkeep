@@ -21,11 +21,11 @@ const SCALE_MAX := 1.25
 
 const ROWS := {
 	"rogue_crane": {"world": 1, "name": "Gate Crane No. 14", "crew": "14", "anthem": "anthem-gate-crane", "anthem_heavy": "anthem-gate-crane-heavy", "bpm": 140.0,
-		"hp": 640.0, "radius": 2.4, "half_height": 3.6, "attacks": ["sweep", "drop"]},
+		"hp": 640.0, "radius": 2.4, "half_height": 3.6, "attacks": ["sweep", "drop"], "fact": "rival_1", "script": "res://src/combat/rogue_fisher.gd"},
 	"rogue_skip": {"world": 2, "name": "Haul Skip No. 31", "crew": "31", "anthem": "anthem-haul-skip", "anthem_heavy": "anthem-haul-skip-heavy", "bpm": 145.0,
-		"hp": 700.0, "radius": 2.6, "half_height": 2.4, "attacks": ["haul", "dump"]},
+		"hp": 700.0, "radius": 2.6, "half_height": 2.4, "attacks": ["haul", "dump"], "fact": "rival_2"},
 	"rogue_tender": {"world": 3, "name": "Cable Tender No. 7", "crew": "7", "anthem": "anthem-cable-tender", "anthem_heavy": "anthem-cable-tender-heavy", "bpm": 150.0,
-		"hp": 660.0, "radius": 2.3, "half_height": 3.0, "attacks": ["harpoon", "whip"]},
+		"hp": 660.0, "radius": 2.3, "half_height": 3.0, "attacks": ["harpoon", "whip"], "fact": "rival_3"},
 }
 
 const ATTACKS := {
@@ -60,6 +60,7 @@ const ATTACK_IDS := {"sweep": "E34", "drop": "E35", "haul": "E36", "dump": "E37"
 const CARVE_COLLAPSE_REACH := 12.0
 
 signal biome_synergy(rogue_kind: String, verb: String, at: Vector3)
+signal left(at: Vector3, wound: String)
 
 enum State { STALK, WIND, STRIKE, WEAK, TURN, CUE }
 
@@ -107,6 +108,26 @@ var wind_lane := 0.0
 var wind_ring := 0.0
 
 static var _model_warned := {}
+
+
+# The body for a kind: a row with a script of its own gets that one.
+static func make(rogue_kind: String) -> Node3D:
+	return load(String(ROWS[rogue_kind].get("script", "res://src/combat/rogue.gd"))).new()
+
+
+# Which meeting of the run this is, the first or the second.
+func meet(_which: int) -> void:
+	pass
+
+
+# The row of the place it is met at: when it may start and who keeps out.
+func take_place(_place: Dictionary) -> void:
+	pass
+
+
+# Something bigger begins: a rogue that can leave does.
+func break_off() -> void:
+	pass
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:

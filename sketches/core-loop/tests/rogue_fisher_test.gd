@@ -1,0 +1,208 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Rogue := preload("res://src/combat/rogue.gd")
+const Rival := preload("res://src/combat/rival.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
+
+# The gate crane's first meeting (combat/rogue_fisher.gd on combat/rival.gd), stepped by hand
+# at 60, 90 and 120 Hz: it waits for its place's line, warns at least 1.2 s, opens only for a
+# ball in reach and for one run-up of 3 s, loses a piece to every good ram and nothing to a
+# soft one, is dragged by a ball that rolls over its rope without costing that ball anything,
+# keeps the others from attacking, and leaves at half health.
+
+const LEAST_WARNING := 1.2
+
+var failures := 0
+var game
+var at := Vector3.ZERO
+
+
+func _initialize() -> void:
+	game = Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	_run.call_deferred()
+
+
+func _check(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+	print("%s %s" % ["PASS" if ok else "FAIL", label])
+
+
+func _run() -> void:
+	while game.flow == null:
+		await process_frame
+	game.ctx.calm = true
+	game.flow.press_start()
+	game.flow.choose_class(1)
+	await physics_frame
+	at = game.ctx.terrain.drop_point(0.0, 0.0, 4.8)
+	for hz in [60, 90, 120]:
+		_waits(hz)
+		_warns(hz)
+		_opens_in_reach(hz)
+		_rams(hz)
+		_drags(hz)
+		_holds_the_rest(hz)
+		_leaves(hz)
+	print("rogue_fisher_test: %s" % ("PASS" if failures == 0 else "FAIL"))
+	game.free()
+	quit(0 if failures == 0 else 1)
+
+
+func _crane(place := {}) -> Node3D:
+	var rogue = game.ctx.spawner.spawn_enemy("rogue_crane", at)
+	rogue.set_physics_process(false)
+	rogue.live = func(): return true
+	rogue.meet(1)
+	rogue.take_place(place)
+	return rogue
+
+
+func _ball_at(rogue: Node3D, metres: float, velocity := Vector3.ZERO) -> void:
+	var spot := rogue.global_position + Vector3(metres, 0.0, 0.0)
+	game.player.reset_to(Vector3(spot.x, rogue.global_position.y - rogue.half_height + 1.05, spot.z), velocity)
+
+
+func _waits(hz: int) -> void:
+	var rogue := _crane({"starts_past_z": at.z + 30.0})
+	_ball_at(rogue, 20.0)
+	for _i in hz * 3:
+		rogue._physics_process(1.0 / hz)
+	_check(rogue.act == rogue.Act.WAIT, "%d Hz: it stands while the ball is short of its place's line" % hz)
+	game.player.reset_to(game.player.ball_position() + Vector3(0.0, 0.0, 40.0))
+	rogue._physics_process(1.0 / hz)
+	_check(rogue.act == rogue.Act.LEAP, "%d Hz: it starts once the ball is past the line" % hz)
+	rogue.free()
+
+
+func _warns(hz: int) -> void:
+	for act in ["CAST", "LIFT"]:
+		var rogue := _crane()
+		_ball_at(rogue, 20.0)
+		rogue.started = true
+		rogue._begin(rogue.Act[act])
+		rogue._commit()
+		var shown := 0.0
+		while rogue.act == rogue.Act[act] and shown < 6.0:
+			rogue._physics_process(1.0 / hz)
+			shown += 1.0 / hz
+		_check(shown >= LEAST_WARNING - 0.001 and shown < 6.0, "%d Hz: %s warns %.2f s before anything flies" % [hz, act.to_lower(), shown])
+		rogue.free()
+
+
+func _opens_in_reach(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, Rival.REACH + 20.0)
+	rogue._open_or_follow(rogue.Act.OPEN)
+	_check(not rogue.is_weak() and rogue.act == rogue.Act.LEAP, "%d Hz: with the ball out of reach it follows and stays shut" % hz)
+	_ball_at(rogue, 20.0)
+	rogue._open_or_follow(rogue.Act.OPEN)
+	_check(rogue.is_weak(), "%d Hz: with the ball in reach it opens" % hz)
+	var open := 0.0
+	while rogue.is_weak() and open < 10.0:
+		rogue._physics_process(1.0 / hz)
+		open += 1.0 / hz
+	_check(open >= Rival.RUN_UP_S - 0.001 and open < 10.0, "%d Hz: it stays open %.2f s, one run-up" % [hz, open])
+	rogue._open_or_follow(rogue.Act.OPEN)
+	_ball_at(rogue, Rival.REACH + 20.0)
+	var alone := 0.0
+	while rogue.is_weak() and alone < 10.0:
+		rogue._physics_process(1.0 / hz)
+		alone += 1.0 / hz
+	_check(absf(alone - Rival.LOST_S) < 0.1, "%d Hz: it shuts %.2f s after the ball has gone" % [hz, alone])
+	rogue.free()
+
+
+# Hits as the ball deals them: at this speed, through the one door for damage.
+func _ram(rogue: Node3D, speed: float) -> float:
+	_ball_at(rogue, 5.0, Vector3(-speed, 0.0, 0.0))
+	rogue._rush = 0.0
+	rogue._since_ram = INF
+	rogue._watch(0.0)
+	var before: float = rogue.hp
+	game.ctx.spawner.strike(rogue, "ram", speed)
+	return before - rogue.hp
+
+
+func _rams(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	rogue._begin(rogue.Act.LEAP)
+	var pieces: int = rogue.pieces_left()
+	var soft := _ram(rogue, Rival.GOOD_RAM - 4.0)
+	_check(rogue.pieces_left() == pieces and rogue.good_rams == 0, "%d Hz: a soft ram takes %.0f and tears nothing off" % [hz, soft])
+	var shut := _ram(rogue, 22.0)
+	_check(rogue.pieces_left() == pieces - 1 and rogue.good_rams == 1, "%d Hz: a good ram on the armour tears one piece off" % hz)
+	rogue._begin(rogue.Act.OPEN)
+	var open := _ram(rogue, 22.0)
+	_check(shut > soft and open > shut * 1.5, "%d Hz: a good ram takes %.0f shut and %.0f open" % [hz, shut, open])
+	var half: float = rogue.max_hp * Rival.LEAVE_AT
+	_check(half / shut > 6.0 and half / shut < 13.0 and half / open > 3.0 and half / open < 7.0,
+		"%d Hz: the first meeting lasts %.1f good rams shut or %.1f open" % [hz, half / shut, half / open])
+	rogue._begin(rogue.Act.CAST)
+	rogue._commit()
+	_ram(rogue, 22.0)
+	_check(rogue.is_weak() and rogue.telegraph() == null, "%d Hz: a good ram into the wind-up spoils it" % hz)
+	rogue.free()
+
+
+func _drags(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, 24.0, Vector3(0.0, 0.0, 22.0))
+	rogue._hook_at = game.player.ball_position()
+	rogue._begin(rogue.Act.STUCK)
+	rogue._hook_at = game.player.ball_position() + Vector3(0.0, 0.0, 12.0)
+	rogue._physics_process(1.0 / hz)
+	_check(rogue.act == rogue.Act.STUCK, "%d Hz: beside the rope nothing happens" % hz)
+	rogue._hook_at = game.player.ball_position()
+	rogue._physics_process(1.0 / hz)
+	_check(rogue.act == rogue.Act.TOW and rogue.catches == 1, "%d Hz: rolling over the hook catches the ball" % hz)
+	var before: Vector3 = game.player.state.velocity
+	var start: Vector3 = rogue.global_position
+	for _i in hz:
+		rogue._physics_process(1.0 / hz)
+	_check(game.player.state.velocity == before, "%d Hz: the rope leaves the ball's speed alone" % hz)
+	_check(rogue.global_position.distance_to(start) > 3.0, "%d Hz: and drags the crane %.1f m in a second" % [hz, rogue.global_position.distance_to(start)])
+	_check(game.player.exceptions.holding(rogue), "%d Hz: the ball passes through what it drags" % hz)
+	rogue.free()
+
+
+func _holds_the_rest(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, 20.0)
+	var near = game.ctx.spawner.spawn_enemy("chaser", at + Vector3(0.0, 0.0, 30.0))
+	var far = game.ctx.spawner.spawn_enemy("chaser", at + Vector3(0.0, 0.0, Rival.STAGE + 40.0))
+	for one in [near, far]:
+		one.set_physics_process(false)
+		one.remove_meta(AttackBudget.CLOCKED_OUT_META)
+	rogue._hold_left = 0.0
+	rogue._physics_process(1.0 / hz)
+	_check(AttackBudget.clocked_out(near) and not AttackBudget.clocked_out(far), "%d Hz: whoever is near may not attack, whoever is far may" % hz)
+	for one in [near, far, rogue]:
+		one.free()
+
+
+func _leaves(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	var gone := []
+	rogue.left.connect(func(_where: Vector3, wound: String): gone.append(wound))
+	_ball_at(rogue, 20.0)
+	rogue._begin(rogue.Act.OPEN)
+	for _i in 12:
+		_ram(rogue, 24.0)
+	_check(rogue.leaving and is_equal_approx(rogue.hp, rogue.max_hp * Rival.LEAVE_AT), "%d Hz: at half health it leaves, never beaten" % hz)
+	_check(rogue.wound() == Rival.RAMMED, "%d Hz: it keeps how it was hurt: %s" % [hz, rogue.wound()])
+	var seconds := 0.0
+	while is_instance_valid(rogue) and not rogue.is_queued_for_deletion() and seconds < 30.0:
+		rogue._physics_process(1.0 / hz)
+		seconds += 1.0 / hz
+	_check(gone == [Rival.RAMMED], "%d Hz: it is gone after %.1f s" % [hz, seconds])
+	if is_instance_valid(rogue):
+		rogue.free()

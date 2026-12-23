@@ -1,0 +1,582 @@
+extends "res://src/combat/rival.gd"
+
+# It leaps along beside the ball on its own hook and fishes for it. A catch pulls the
+# fisher, not the ball: it is dragged behind, through its own side and into walls. A hook
+# that missed lies there on a tight rope, and rolling over either is a catch too. Between
+# casts it lifts whoever stands nearest, or its own boiler, and throws that.
+
+const Rope := preload("res://src/combat/rival_rope.gd")
+
+const FISH := {
+	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "leap_max": 62.0,
+	"cast_beats": 4.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "snag": 2.8,
+	"rope": 12.0, "tow_seconds": 7.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
+	"wall_speed": 7.0, "wall_damage": 7.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 18.0,
+	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "thrown_damage": 45.0,
+	"open_beats": 7.0, "off_balance_beats": 7.0,
+	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
+}
+const HOOK_REST := Vector3(0.0, 0.6, -6.9)
+const JIB_TIP := Vector3(0.0, 3.1, -6.9)
+const TILT := 1.15
+const REEL := 0.5
+
+# What it wears and loses, one piece to a good ram: size and place on its own body.
+const WEARS := [
+	{"size": Vector3(1.5, 1.1, 0.3), "at": Vector3(-1.9, -2.7, -1.9), "tint": Palette.BRASS},
+	{"size": Vector3(1.5, 1.1, 0.3), "at": Vector3(1.9, -2.7, -1.9), "tint": Palette.BRASS},
+	{"size": Vector3(1.5, 1.1, 0.3), "at": Vector3(-1.9, -2.7, 1.9), "tint": Palette.BRASS},
+	{"size": Vector3(1.5, 1.1, 0.3), "at": Vector3(1.9, -2.7, 1.9), "tint": Palette.BRASS},
+	{"size": Vector3(0.3, 1.8, 1.6), "at": Vector3(-1.3, -0.6, 0.0), "tint": Palette.SAND},
+	{"size": Vector3(0.3, 1.8, 1.6), "at": Vector3(1.3, -0.6, 0.0), "tint": Palette.SAND},
+	{"size": Vector3(1.6, 1.6, 0.3), "at": Vector3(0.0, 0.8, 1.4), "tint": Palette.SAND},
+	{"size": Vector3(0.7, 0.7, 0.5), "at": Vector3(-0.8, 2.6, -1.2), "tint": Palette.BRASS},
+	{"size": Vector3(0.7, 0.7, 0.5), "at": Vector3(0.8, 2.6, -1.2), "tint": Palette.BRASS},
+	{"size": Vector3(1.9, 0.3, 1.9), "at": Vector3(0.0, 4.0, 0.4), "tint": Palette.VERDIGRIS},
+]
+const BOILER := {"radius": 1.1, "length": 2.8}
+
+enum Act { WAIT, LEAP, CAST, FLY, STUCK, TOW, LIFT, THROW, OPEN, LEAVE }
+
+# What the rest of the game reads of each act: the same words every rogue answers with.
+const READS := {
+	Act.WAIT: State.STALK, Act.LEAP: State.STALK, Act.CAST: State.WIND, Act.FLY: State.STRIKE, Act.STUCK: State.WEAK, Act.TOW: State.WEAK,
+	Act.LIFT: State.WIND, Act.THROW: State.STRIKE, Act.OPEN: State.WEAK, Act.LEAVE: State.TURN,
+}
+
+var act := Act.WAIT
+var catches := 0
+var walls_hit := 0
+var friends_hit := 0
+
+var _beats_open := 6.0
+var _airborne := false
+var _leaps := 0
+var _side := 1.0
+var _mark := Vector3.ZERO
+var _hook_at := Vector3.INF
+var _hook_from := Vector3.ZERO
+var _drag := Vector3.ZERO
+var _slack := 0.0
+var _struck := {}
+var _load: Node3D
+var _load_layer := 0
+var _boiler: MeshInstance3D
+var _owed := false
+var _rope: Node3D
+var _tilt := 0.0
+var _tilt_way := Vector3.FORWARD
+
+
+func _begin(next: int) -> void:
+	act = next as Act
+	_enter(int(READS[next]))
+	weight = WEIGHT_OPEN if is_weak() else WEIGHT
+	if is_weak():
+		_open_up()
+
+
+func _physics_process(delta: float) -> void:
+	_update_flash(delta)
+	_pose(delta)
+	if not _in_play() or not is_instance_valid(target):
+		_move(delta, Vector3.ZERO)
+		return
+	_clock += delta
+	_watch(delta)
+	match act:
+		Act.WAIT: _step_wait(delta)
+		Act.LEAP: _step_leap(delta)
+		Act.CAST: _step_cast(delta)
+		Act.FLY: _step_fly(delta)
+		Act.STUCK: _step_stuck(delta)
+		Act.TOW: _step_tow(delta)
+		Act.LIFT: _step_lift(delta)
+		Act.THROW: _step_throw(delta)
+		Act.OPEN: _step_open(delta, _beats_open)
+		Act.LEAVE: _step_leave(delta)
+	_draw_rope()
+
+
+# It stands where it is met and swings its hook, to be seen from afar.
+func _step_wait(delta: float) -> void:
+	_move(delta, Vector3.ZERO)
+	var turn := _clock * 1.6
+	_hook_at = global_position + Vector3(cos(turn) * 4.0, half_height + 2.5, sin(turn) * 4.0) * site_scale
+	if started:
+		_hook_at = Vector3.INF
+		_begin(Act.LEAP)
+
+
+# --- getting about: every step is a leap on the hook, on the beat ---
+
+func _step_leap(delta: float) -> void:
+	if not _airborne:
+		_move(delta, Vector3.ZERO)
+		if is_on_floor() or _clock > beat():
+			_leap(_spot_beside(), FISH.leap_beats * beat())
+		return
+	if not _fly_body(delta, FISH.leap_beats * beat()):
+		return
+	if not ball_in_reach():
+		_begin(Act.LEAP)
+	elif _owed:
+		_owed = false
+		_beats_open = FISH.off_balance_beats
+		weak_windows += 1
+		_begin(Act.OPEN)
+	else:
+		_begin(Act.CAST if attacks % 2 == 0 else Act.LIFT)
+		attacks += 1
+		_commit()
+
+
+# Beside and a little ahead of where the ball will be, on the side it is already on.
+func _spot_beside() -> Vector3:
+	var seconds: float = FISH.leap_beats * beat()
+	var v: Vector3 = target.planar_velocity()
+	var ahead := PackPressure.predict(target, seconds)
+	if v.length() < 4.0:
+		var out := global_position - _ball()
+		out.y = 0.0
+		return _within(_ball() + (out.normalized() if out.length() > 0.5 else Vector3.BACK) * float(FISH.beside))
+	var way := v.normalized()
+	var right := way.cross(Vector3.UP)
+	var off := (global_position - _ball()).dot(right)
+	_side = signf(off) if absf(off) > 2.0 else _side
+	var best := Vector3.INF
+	for share in [1.0, 0.7, 0.4]:
+		for side in [_side, -_side]:
+			var spot := _within(ahead + way * float(FISH.ahead) + right * side * float(FISH.beside) * share)
+			if absf(spot.y - half_height - ahead.y) <= float(FISH.level):
+				return spot
+			if not best.is_finite() or absf(spot.y - ahead.y) < absf(best.y - ahead.y):
+				best = spot
+	return best
+
+
+func _within(spot: Vector3) -> Vector3:
+	var step := spot - global_position
+	step.y = 0.0
+	return _on_ground(global_position + step.limit_length(float(FISH.leap_max)))
+
+
+func _on_ground(spot: Vector3) -> Vector3:
+	var rect: Rect2 = terrain.map().play_rect if terrain.has_method("map") else Rect2(-1e6, -1e6, 2e6, 2e6)
+	var x := clampf(spot.x, rect.position.x, rect.end.x)
+	var z := clampf(spot.z, rect.position.y, rect.end.y)
+	return terrain.drop_point(x, z, half_height + 0.1)
+
+
+func _leap(to: Vector3, seconds: float) -> void:
+	var way := to - global_position
+	velocity = Vector3(way.x / seconds, way.y / seconds + GRAVITY * seconds * 0.5, way.z / seconds)
+	_hook_at = to + Vector3.UP * 1.0
+	_airborne = true
+	_clock = 0.0
+	_pass_through(true)
+
+
+# True on the tick it lands. The ball passes through a body in the air.
+func _fly_body(delta: float, seconds: float) -> bool:
+	velocity.y -= GRAVITY * delta
+	move_and_slide()
+	if (not is_on_floor() or _clock < seconds * 0.4) and _clock < seconds + 1.0:
+		return false
+	_airborne = false
+	_hook_at = Vector3.INF
+	velocity = Vector3.ZERO
+	_pass_through(false)
+	_rescue()
+	return true
+
+
+func _pass_through(on: bool) -> void:
+	for id in _feet:
+		shape_owner_set_disabled(id, on)
+	if target.get("exceptions") == null:
+		return
+	if on:
+		target.exceptions.hold(self)
+	else:
+		target.exceptions.release(self)
+
+
+# --- the cast ---
+
+func _commit() -> void:
+	var casting := act == Act.CAST
+	attack = String(row.attacks[0 if casting else 1])
+	var seconds := _wind_time(FISH.cast_beats if casting else FISH.lift_beats) + _beat_of(FISH.fly_beats if casting else FISH.throw_beats)
+	AttackBudget.claim(self, seconds)
+	var at := PackPressure.predict(target, seconds)
+	var ring := _commit_ring(Threat.Type.PROJECTILE, at, FISH.cast_radius if casting else FISH.throw_radius, 5.0,
+		Palette.BRASS if casting else Palette.HAZARD)
+	_mark = ring.center
+	_facts_manage(telegraph())
+	if not _atk.is_empty():
+		_atk["row"] = String(ATTACK_IDS.get(attack, _atk.get("row", "")))
+	if not casting:
+		_take_up()
+
+
+func _beat_of(beats: float) -> float:
+	return beats * beat()
+
+
+func _wind_time(beats: float) -> float:
+	return maxf(1.2, _beat_of(beats))
+
+
+func _step_cast(delta: float) -> void:
+	_move(delta, Vector3.ZERO)
+	_fill(_clock / (_wind_time(FISH.cast_beats) + _beat_of(FISH.fly_beats)))
+	_whirl()
+	if _clock >= _wind_time(FISH.cast_beats):
+		_hook_from = _hook_at
+		_begin(Act.FLY)
+		_facts_phase(PHASE_STRIKE)
+
+
+# The hook goes round over its head, faster and wider until it lets go.
+func _whirl() -> void:
+	var t := _clock / _wind_time(FISH.cast_beats)
+	var turn := t * t * TAU * 3.0
+	var wide := lerpf(1.5, 5.0, t) * site_scale
+	_hook_at = global_position + Vector3(cos(turn) * wide, half_height + 2.5, sin(turn) * wide)
+
+
+func _step_fly(delta: float) -> void:
+	_move(delta, Vector3.ZERO)
+	var t := clampf(_clock / _beat_of(FISH.fly_beats), 0.0, 1.0)
+	_fill((_wind_time(FISH.cast_beats) + _clock) / (_wind_time(FISH.cast_beats) + _beat_of(FISH.fly_beats)))
+	_hook_at = _hook_from.lerp(_mark, t) + Vector3.UP * sin(PI * t) * 5.0
+	if t < 1.0:
+		return
+	var shown := telegraph()
+	var caught: bool = shown != null and shown.contains(_ball())
+	_clear_telegraph()
+	if caught:
+		_catch()
+	else:
+		_hook_at = _mark
+		_open_or_follow(Act.STUCK)
+
+
+# --- it has caught something heavier than itself ---
+
+func _catch() -> void:
+	catches += 1
+	weak_windows += 1
+	_drag = Vector3.ZERO
+	_slack = 0.0
+	_struck.clear()
+	_pass_through(true)
+	_begin(Act.TOW)
+	_tell("rogue_towed")
+
+
+func _step_tow(delta: float) -> void:
+	var ball := _ball()
+	_hook_at = ball
+	_drag.y -= GRAVITY * delta
+	var flat := Vector3(_drag.x, 0.0, _drag.z)
+	if is_on_floor() or test_move(global_transform, Vector3.DOWN * 0.3):
+		flat = flat.move_toward(Vector3.ZERO, float(FISH.skid) * delta)
+	_drag = Vector3(flat.x, _drag.y, flat.z)
+	var line := ball - global_position
+	var over := line.length() - float(FISH.rope)
+	if over > 0.0:
+		var way := line.normalized()
+		var lag: float = (target.state.velocity as Vector3).dot(way) - _drag.dot(way)
+		_drag += way * (maxf(lag, 0.0) + minf(over * 4.0, 14.0))
+	velocity = _drag
+	var before := _drag
+	move_and_slide()
+	_drag = velocity
+	_tilt_way = line.normalized() if line.length() > 0.1 else _tilt_way
+	_hit_friends()
+	if act != Act.TOW:
+		return
+	if _hit_wall(before):
+		return
+	_slack = _slack + delta if target.planar_velocity().length() < float(FISH.slack_speed) else 0.0
+	if _clock >= float(FISH.tow_seconds) or _slack >= float(FISH.slack_seconds):
+		_let_go(FISH.off_balance_beats)
+
+
+# A wall takes what speed goes into it. A hard one ends the ride.
+func _hit_wall(before: Vector3) -> bool:
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		var n := hit.get_normal()
+		if n.y > 0.6:
+			continue
+		var into := -before.dot(n)
+		if into < float(FISH.wall_speed):
+			continue
+		walls_hit += 1
+		if _reaction_bus != null and _reaction_bus.has_signal("enemy_walled"):
+			_reaction_bus.enemy_walled.emit(self, hit.get_position(), n, into)
+		_drag = before.bounce(n) * 0.35
+		_hurt_itself(into * float(FISH.wall_damage))
+		if act == Act.TOW and into >= float(FISH.snap_speed):
+			_let_go(FISH.open_beats)
+		return true
+	return false
+
+
+func _hit_friends() -> void:
+	var speed := _drag.length()
+	if speed < float(FISH.wall_speed):
+		return
+	for other in get_tree().get_nodes_in_group("enemy"):
+		if other == self or _struck.has(other.get_instance_id()) or not _is_near(other):
+			continue
+		_struck[other.get_instance_id()] = true
+		friends_hit += 1
+		if other.has_method("knock"):
+			other.knock(_drag + Vector3.UP * speed * 0.3, speed)
+		_strike_body(other, speed * float(FISH.friend_damage))
+		_hurt_itself(float(FISH.own_share))
+		if act != Act.TOW:
+			return
+
+
+func _is_near(other: Node3D) -> bool:
+	var wide = other.get("radius")
+	return global_position.distance_to(other.global_position) <= radius + (float(wide) if wide != null else 1.0) + 0.8
+
+
+func _let_go(open: float) -> void:
+	_beats_open = open
+	_hook_at = Vector3.INF
+	_pass_through(false)
+	velocity = Vector3.ZERO
+	_knock = Vector3(_drag.x, 0.0, _drag.z) * 0.6
+	_begin(Act.OPEN)
+
+
+func _step_open(delta: float, beats: float) -> void:
+	_move(delta, Vector3.ZERO)
+	if _had_its_chance(delta, _beat_of(beats)):
+		_owed = _in_reach < 1.0
+		_hook_at = Vector3.INF
+		_begin(Act.LEAP)
+
+
+# It never opens behind the ball's back: out of reach, it catches up first.
+func _open_or_follow(next: int) -> void:
+	if ball_in_reach():
+		weak_windows += 1
+		_begin(next)
+		return
+	_owed = true
+	_hook_at = Vector3.INF
+	_begin(Act.LEAP)
+
+
+# The hook lies there on its rope: the ball over the hook or the low end of the rope is a catch.
+func _step_stuck(delta: float) -> void:
+	if _over_the_rope():
+		_catch()
+	else:
+		_step_open(delta, FISH.stuck_beats)
+
+
+func _over_the_rope() -> bool:
+	var ball := _ball()
+	if absf(ball.y - _hook_at.y) > 4.0:
+		return false
+	var line := _hook_at - global_position
+	var to := ball - global_position
+	line.y = 0.0
+	to.y = 0.0
+	var along := clampf(to.dot(line) / maxf(line.length_squared(), 0.01), 0.55, 1.0)
+	return (to - line * along).length() <= float(FISH.snag)
+
+
+# A good ram into the wind-up spoils it.
+func _rammed_well() -> void:
+	if act != Act.CAST and act != Act.LIFT:
+		return
+	_drop_load(false)
+	_clear_telegraph()
+	_facts_end(true)
+	_hook_at = Vector3.INF
+	_beats_open = FISH.off_balance_beats
+	_begin(Act.OPEN)
+
+
+# --- it lifts whoever is nearest ---
+
+func _take_up() -> void:
+	_load = null
+	var nearest := float(FISH.lift_reach)
+	for other in get_tree().get_nodes_in_group("enemy"):
+		if other == self or not other is CharacterBody3D or not is_ordinary_kind(String(other.get("kind"))) or other.is_dead():
+			continue
+		var gap := global_position.distance_to(other.global_position)
+		if gap < nearest:
+			nearest = gap
+			_load = other
+	if _load == null:
+		_boiler = MeshInstance3D.new()
+		_boiler.mesh = _cylinder_mesh(BOILER.radius, BOILER.length)
+		_boiler.material_override = _dress_painted(Palette.solid(Palette.RUST), 1.8)
+		_boiler.top_level = true
+		add_child(_boiler)
+		_boiler.global_position = global_position + Vector3.UP * half_height
+		return
+	_load.break_attack()
+	_load.set_physics_process(false)
+	_load_layer = _load.collision_layer
+	_load.collision_layer = 0
+
+
+func _step_lift(delta: float) -> void:
+	_move(delta, Vector3.ZERO)
+	_fill(_clock / (_wind_time(FISH.lift_beats) + _beat_of(FISH.throw_beats)))
+	_whirl()
+	_carry()
+	if _clock >= _wind_time(FISH.lift_beats):
+		_hook_from = _hook_at
+		_begin(Act.THROW)
+		_facts_phase(PHASE_STRIKE)
+
+
+func _step_throw(delta: float) -> void:
+	_move(delta, Vector3.ZERO)
+	var t := clampf(_clock / _beat_of(FISH.throw_beats), 0.0, 1.0)
+	_fill((_wind_time(FISH.lift_beats) + _clock) / (_wind_time(FISH.lift_beats) + _beat_of(FISH.throw_beats)))
+	_hook_at = _hook_from.lerp(_mark, t) + Vector3.UP * sin(PI * t) * 7.0
+	_carry()
+	if t < 1.0:
+		return
+	var shown := telegraph()
+	var away := _ball() - _mark
+	away.y = 0.0
+	if shown != null and shown.contains(_ball()):
+		_land(away.normalized() if away.length() > 0.1 else Vector3.ZERO)
+	_drop_load(true)
+	_clear_telegraph()
+	_beats_open = FISH.off_balance_beats
+	_open_or_follow(Act.OPEN)
+
+
+func _carry() -> void:
+	if _boiler != null:
+		_boiler.global_position = _boiler.global_position.lerp(_hook_at + Vector3.DOWN * BOILER.length * 0.5, 0.35)
+	if is_instance_valid(_load) and not _load.is_dead():
+		_load.global_position = _load.global_position.lerp(_hook_at + Vector3.DOWN, 0.35)
+	else:
+		_load = null
+
+
+func _drop_load(landed: bool) -> void:
+	if _boiler != null:
+		var way := (_mark - _hook_from) if landed else Vector3.ZERO
+		way.y = 0.0
+		Scrap.throw_off(world_root, terrain, _boiler.mesh, _boiler.material_override, _boiler.global_transform, way.limit_length(9.0) + Vector3.UP * 4.0)
+		_boiler.queue_free()
+		_boiler = null
+	var body := _load
+	_load = null
+	if not is_instance_valid(body) or body.is_dead():
+		return
+	body.set_physics_process(true)
+	body.collision_layer = _load_layer
+	if landed:
+		_strike_body(body, float(FISH.thrown_damage))
+
+
+# --- it gets away ---
+
+func _start_leaving() -> void:
+	_drop_load(false)
+	_clear_telegraph()
+	_facts_end(true)
+	_pass_through(false)
+	_airborne = false
+	_leaps = 0
+	_hook_at = Vector3.INF
+	_begin(Act.LEAVE)
+	_tell("rogue_left")
+
+
+func _step_leave(delta: float) -> void:
+	if _airborne:
+		if _fly_body(delta, FISH.leave_seconds):
+			_leaps += 1
+			_clock = _beat_of(FISH.leave_beats) - beat()
+			if _leaps >= int(FISH.leave_leaps) or _flat_to_ball().length() > float(FISH.gone_metres):
+				_gone()
+		return
+	_move(delta, Vector3.ZERO)
+	_whirl()
+	if _clock >= _beat_of(FISH.leave_beats):
+		var out := -_flat_to_ball()
+		out = out.normalized() if out.length() > 0.5 else global_basis.z
+		_leap(_on_ground(global_position + out * float(FISH.leave_metres)), FISH.leave_seconds)
+
+
+func _die() -> void:
+	_drop_load(false)
+	super._die()
+
+
+func _exit_tree() -> void:
+	_drop_load(false)
+	super._exit_tree()
+
+
+# --- hits it deals and takes go through the one door every hit uses ---
+
+func _strike_body(body: Node3D, amount: float) -> void:
+	var world = world_root.get_node_or_null("World") if world_root != null else null
+	if world != null and world.get("ctx") != null and world.ctx.spawner != null:
+		world.ctx.spawner.strike(body, "flail", amount, "", "flail")
+
+
+func _hurt_itself(amount: float) -> void:
+	_strike_body(self, amount)
+
+
+func _tell(moment: String) -> void:
+	if _reaction_bus != null and _reaction_bus.has_signal("moment_seen"):
+		_reaction_bus.emit_signal("moment_seen", moment, {"by": kind})
+
+
+# --- the look ---
+
+func _build_body() -> void:
+	super._build_body()
+	for wear in WEARS:
+		_loose.append(_box(wear.size, wear.at, _dress_painted(Palette.solid(wear.tint), 1.6)))
+
+
+func _pose_model(delta: float, blend: float) -> void:
+	super._pose_model(delta, blend)
+	if _hook_at.is_finite():
+		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
+	_tilt = lerpf(_tilt, TILT if act == Act.TOW else 0.0, blend)
+	var reel := REEL * sin(PI * _lean) if act != Act.TOW else 0.0
+	_body.basis = (_leaning(_tilt_way, -_tilt) * _leaning(_lean_way, reel)).scaled(Vector3.ONE * site_scale)
+
+
+func _leaning(way: Vector3, angle: float) -> Basis:
+	var axis := Vector3.UP.cross(way)
+	axis = global_basis.inverse() * (axis.normalized() if axis.length() > 0.01 else Vector3.RIGHT)
+	return Basis(axis.normalized(), angle)
+
+
+func _draw_rope() -> void:
+	if _rope == null:
+		_rope = Rope.new()
+		add_child(_rope)
+	if not _hook_at.is_finite() or _rig == null:
+		_rope.hide_rope()
+		return
+	var tip := _rig.global_transform * JIB_TIP
+	var slack := 0.0 if act in [Act.TOW, Act.CAST, Act.LIFT] else minf(2.0, tip.distance_to(_hook_at) * 0.06)
+	_rope.span(tip, _hook_at, slack)
