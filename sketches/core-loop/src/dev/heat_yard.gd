@@ -1,5 +1,5 @@
 extends Node3D
-# A grey yard high above the first park to try heat in the real game: `agent-play.mjs start --yard heat`.
+# A grey yard high above the first park to try heat in the real game: `agent-play.mjs start --ground heat`.
 # Key 0 puts the ball back at the start of the lane it is in, 9 changes the lane, 8 the ground where a yard has several.
 # Nothing here ships in a park.
 

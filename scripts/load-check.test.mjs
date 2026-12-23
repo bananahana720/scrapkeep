@@ -1,9 +1,28 @@
 import assert from "node:assert/strict";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { buildShadow, readErrors, render, scriptsToLoad } from "./load-check.mjs";
+import {
+  atRiskFirst,
+  buildShadow,
+  loadCheck,
+  passed,
+  readErrors,
+  readLoaded,
+  render,
+  scriptsToLoad,
+  writeErrors,
+} from "./load-check.mjs";
 
 function sketch(files, run) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
@@ -84,11 +103,118 @@ test("errors name the script at fault, not the ones that only follow from it", (
   ]);
 });
 
+test("what Godot prints at exit does not hide how far the loader came", () => {
+  assert.equal(readLoaded("Godot Engine\nLOADED 1\nLOADED 2\n"), 2);
+  assert.equal(
+    readLoaded("LOADED 1\nLOADED 2\nERROR: 19 RID allocations were leaked at exit.\n"),
+    2,
+  );
+  assert.equal(readLoaded("Godot Engine\nERROR: 3 RID allocations were leaked at exit.\n"), 0);
+});
+
 test("a result says what a player would suffer, and running out of time is not a pass", () => {
   const broken = { errors: [{ file: "src/a.gd", line: 2, message: "Unexpected indent." }] };
   const text = render({ ...broken, planned: 1, loaded: 1, changed: 1 }, 3);
   assert.match(text, /does not start/);
   assert.match(text, /src\/a\.gd:2 {2}Unexpected indent\./);
   assert.match(render({ errors: [], planned: 9, loaded: 0, changed: 2 }, 20), /time ran out/);
-  assert.match(render({ errors: [], planned: 9, loaded: 5, changed: 2 }, 20), /4 users .* reached/);
+  assert.match(
+    render({ errors: [], planned: 9, loaded: 5, changed: 2 }, 20),
+    /4 scripts NOT reached/,
+  );
+});
+
+test("every broken file is on the screen, and every error is in the list", () => {
+  const errors = Array.from({ length: 30 }, (_, i) => ({
+    file: `tests/${i % 15}_test.gd`,
+    line: i + 1,
+    message: `fault ${i}`,
+  }));
+  const text = render({ errors, planned: 15, loaded: 15, changed: 0 }, 3, { list: "errors.txt" });
+  for (let i = 0; i < 15; i++) assert.match(text, new RegExp(`tests/${i}_test\\.gd`));
+  assert.equal(text.match(/\(\+1 more\)/g).length, 15);
+  assert.match(text, /Every error: errors\.txt/);
+  sketch({}, (dir) => {
+    const listed = readFileSync(writeErrors(dir, errors), "utf8").trim().split("\n");
+    assert.equal(listed.length, 30);
+    assert.match(listed[29], /tests\/14_test\.gd:30 {2}fault 29$/);
+  });
+});
+
+test("a full load that ran out of time is not a pass", () => {
+  const short = { errors: [], planned: 900, loaded: 400, changed: 0, all: true };
+  assert.equal(passed(short), false);
+  assert.match(render(short, 900), /500 scripts not read/);
+  assert.equal(passed({ ...short, loaded: 900 }), true);
+  assert.equal(passed({ ...short, all: false }), true);
+});
+
+test("the users that ask for a changed name are loaded first", () => {
+  const texts = new Map([
+    ["src/core.gd", "const KEPT := 1\nfunc near(a, b):\n\tpass\n"],
+    ["tests/a.gd", "print(Core.KEPT)"],
+    ["tests/y.gd", "Core.DAMAGE"],
+    ["tests/z.gd", "core.near(1)"],
+  ]);
+  const earlier = [["src/core.gd", "const KEPT := 1\nconst DAMAGE := 2\nfunc near(a):\n\tpass\n"]];
+  const users = ["tests/a.gd", "tests/y.gd", "tests/z.gd"];
+  assert.deepEqual(atRiskFirst(users, texts, earlier), ["tests/y.gd", "tests/z.gd", "tests/a.gd"]);
+  assert.deepEqual(atRiskFirst(users, texts, []), users);
+});
+
+test("how many scripts were not reached is the last thing said, errors or not", () => {
+  const short = { errors: [], planned: 900, loaded: 400, changed: 1 };
+  assert.match(render(short, 20).split("\n").at(-1), /500 scripts NOT reached/);
+  const broken = { ...short, errors: [{ file: "src/a.gd", line: 1, message: "gone" }] };
+  assert.match(render(broken, 20).split("\n").at(-1), /500 scripts NOT reached/);
+});
+
+const FAKE_GODOT = `#!/usr/bin/env node
+const fs = require("node:fs");
+const [list, shadow] = [process.argv.at(-2), process.argv[process.argv.indexOf("--path") + 1]];
+const broken = fs.readFileSync(shadow + "/src/core.gd", "utf8").includes("BROKEN");
+const say = (file) => process.stderr.write("SCRIPT ERROR: Parse Error: gone\\n   at: f (res://" + file + ":3)\\n");
+say("tests/old_test.gd");
+if (broken) say("tests/new_test.gd");
+console.log("LOADED " + fs.readFileSync(list, "utf8").split("\\n").length);
+`;
+
+test("a push is stopped for what it breaks and not for what was broken before", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+  );
+  const git = (...args) => assert.equal(spawnSync("git", args, { cwd: root, env }).status, 0);
+  const put = (rel, text) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    writeFileSync(path.join(root, rel), text);
+  };
+  const user = 'const Core = preload("res://src/core.gd")\n';
+  try {
+    put("godot", FAKE_GODOT);
+    chmodSync(path.join(root, "godot"), 0o755);
+    put("sketches/core-loop/src/core.gd", "var fine\n");
+    put("sketches/core-loop/tests/old_test.gd", user);
+    put("sketches/core-loop/tests/new_test.gd", user);
+    git("init", "-q");
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "base");
+    put("sketches/core-loop/src/core.gd", "var BROKEN\n");
+    const run = (base) =>
+      loadCheck(root, { changed: ["src/core.gd"], base, godot: path.join(root, "godot") });
+    const result = run("HEAD");
+    assert.deepEqual(
+      result.errors.map(({ file }) => file),
+      ["tests/new_test.gd"],
+    );
+    assert.deepEqual(
+      result.already.map(({ file }) => file),
+      ["tests/old_test.gd"],
+    );
+    assert.match(render(result, 1), /1 other scripts were broken before/);
+    assert.equal(passed(result), false);
+    assert.equal(run(undefined).errors.length, 2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

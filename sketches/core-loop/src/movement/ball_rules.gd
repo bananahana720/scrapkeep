@@ -137,8 +137,13 @@ static func level_way(intent, drive_basis: Basis) -> Vector3:
 	return flat
 
 
+# A stick that is barely touched asks for nothing, on the ground and in the air.
+static func at_rest(move: Vector2) -> bool:
+	return move.length_squared() < 0.02
+
+
 static func wish_direction(intent, drive_basis: Basis, state) -> Vector3:
-	if intent.move.length_squared() < 0.02:
+	if at_rest(intent.move):
 		return Vector3.ZERO
 	var flat := level_way(intent, drive_basis)
 	if flat.length_squared() < 0.0001:
@@ -203,6 +208,19 @@ static func side_push(state, tuning, wish: Vector3, held: Vector3, move: Vector2
 # cruise_boost jumps when a sprint starts or ends. The part across follows it, so the turn does not.
 static func tick_steer(state, delta: float) -> void:
 	state.steer_boost = move_toward(state.steer_boost, state.cruise_boost, Tuning.STEER_FOLLOW * delta)
+
+
+# Under an open sail a hand on W flies where it looks. The push stands across the travel, so it bends
+# the line and never brakes it, and it lets go as the flight comes round. It belongs to W, alone or
+# with A or D: it fades with the forward part of the stick and is gone at A, D and S.
+static func sail_push(state, tuning, held: Vector3, move: Vector2) -> Vector3:
+	var travel := Vector3(state.velocity.x, 0.0, state.velocity.z)
+	if at_rest(move) or move.y <= 0.0 or held.length_squared() < 0.0001 or travel.length_squared() < 1.0:
+		return Vector3.ZERO
+	travel = travel.normalized()
+	var way := held.normalized()
+	var share := minf(1.0, move.y / (move.length() * Tuning.STEER_KEY))
+	return (way - travel * way.dot(travel)) * tuning.f("sail_turn") * share
 
 
 static func slope_gravity(state, tuning) -> Vector3:

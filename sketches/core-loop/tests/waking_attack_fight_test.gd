@@ -101,7 +101,7 @@ func _walk() -> void:
 	while not floor_ring["hazards"][0].is_done():
 		await physics_frame
 	_t.check("a ball on the floor is hit once", floor_ring["landed"] and _hits.size() == 1, str(_hits))
-	_t.check("for the family's damage", _hits.size() == 1 and _hits[0][0] == "waking_cave_in"
+	_t.check("for one marked blow", _hits.size() == 1 and _hits[0][0] == "waking_cave_in"
 			and is_equal_approx(float(_hits[0][1]), game.run.marked(ChallengeDials.damage("waking", 1.0, mod.phase))), str(_hits))
 	mod._clear_attacks()
 	mod._attack_clock = 0.0

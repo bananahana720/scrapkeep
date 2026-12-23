@@ -56,7 +56,7 @@ class ParkWins:
 		_watch_relay(relay, relay.relay.rule.T, relay.global_position)
 		var altar := _build("ambush_altar", Vector2(130, 100))
 		altar.started = true
-		_watch_ambush(altar, altar.global_position, 1.0 / Engine.physics_ticks_per_second)
+		_watch_ambush(altar, altar.global_position, 0.0)
 		return {"relay": relay.done or relay.pending_drop != Vector3.INF, "altar": altar.done}
 
 

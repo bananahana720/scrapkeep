@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-forget -> [tried again, it goes on at the phase it had come to]
 # PLANT --plant-loud -> [the screen is empty from over the top on]
+# PLANT --plant-told -> [after it nothing is told: no pictures and no lines of the other worlds]
 
 # The last fight inside the real run: the last stage's way out leads into it, it goes on where it was after a death, and it
 # ends the run once, through the hole. The fight's own rules are great_bout_test, great_climb_test and great_rest_test.
@@ -73,5 +74,9 @@ func _run() -> void:
 	boss.exit_arena()
 	t.check("afterwards nothing of the fight is left", boss.fight == null)
 	t.check("and so is the screen", game.hud.edge_markers.modulate.a == 1.0, str(game.hud.edge_markers.modulate.a))
+	if T.plant_active("--plant-told"):
+		game.run.stage = 6
+	game.screens.start_ending_prelude()
+	t.check("after it nothing is told: no pictures and no lines of the other worlds", game.screens.ending_sequence == null)
 	game.free()
 	quit(t.verdict())

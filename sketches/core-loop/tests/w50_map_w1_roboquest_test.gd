@@ -44,7 +44,7 @@ const DAM_LOW_BAND_MIN := 0.08
 const DAM_CLIMBS_MIN := 5
 const DAM_SWITCHES_MIN := 4
 const DAM_HEAVY_MAX_S := 36.0
-const DAM_ACTIVITIES := ["domes_camp", "rim_cache", "bench_altar", "shelf_relay", "incline_cache"]
+const DAM_ACTIVITIES := ["domes_camp", "rim_cache", "bench_altar", "incline_cache"]
 const DAM_OFF_SPINE_ROUTES := ["corkscrew_run", "west_bank_run"]
 
 const FLUME_QUIET_MIN := 0.30

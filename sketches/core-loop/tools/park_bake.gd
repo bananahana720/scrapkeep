@@ -51,7 +51,7 @@ const SLIT_EDGE_M := 0.4
 # Seeded, so a rebake is byte-identical.
 # lip_m and fall_m together stay inside the 224 m between the square and the region's edge, so the floor meets the
 # Terrain3D flat background at 0 m.
-# The Crown has no rim: its square ends under the net at 0 m, and buttes would grow up through the net.
+# The Islands and the Crown have no rim: their squares end under the net at 0 m, and buttes would grow up through it.
 const APRON_RIMS := {
 	"park_dam": {"seed": 1871, "lip_m": [6.0, 100.0], "fall_m": [55.0, 95.0], "warp_m": 34.0, "dune_m": 2.5,
 		"buttes": 11, "butte_r_m": [24.0, 48.0], "butte_h_m": [22.0, 70.0]},
@@ -59,8 +59,6 @@ const APRON_RIMS := {
 		"buttes": 12, "butte_r_m": [24.0, 50.0], "butte_h_m": [20.0, 68.0]},
 	"park_sinkhole": {"seed": 3107, "lip_m": [24.0, 80.0], "fall_m": [75.0, 130.0], "warp_m": 34.0, "dune_m": 2.5,
 		"buttes": 10, "butte_r_m": [22.0, 46.0], "butte_h_m": [18.0, 58.0]},
-	"park_islands": {"seed": 4127, "lip_m": [14.0, 58.0], "fall_m": [150.0, 230.0], "warp_m": 48.0, "dune_m": 3.0,
-		"buttes": 9, "butte_r_m": [28.0, 56.0], "butte_h_m": [40.0, 140.0]},
 	"park_track": {"seed": 5281, "lip_m": [10.0, 50.0], "fall_m": [90.0, 160.0], "warp_m": 30.0, "dune_m": 2.5,
 		"buttes": 0, "butte_r_m": [24.0, 48.0], "butte_h_m": [20.0, 60.0]},
 }

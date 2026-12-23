@@ -260,9 +260,9 @@ func _check_big_hit_reads_apart() -> void:
 			else:
 				mini.deal_big_hit(Miniboss.charge_push(dir))}
 		await _strike(row, Vector3.RIGHT * PACK_SPEED, Vector3.BACK)
-		seen[case] = {"band": juice.vfx.edge.band_fraction(), "shards": int(juice.vfx.spawned.get("burst_debris", 0)) - shards}
+		seen[case] = {"span": juice.vfx.scrape.span(), "shards": int(juice.vfx.spawned.get("burst_debris", 0)) - shards}
 	juice.set_reduced_motion(false)
-	_t.check("a big hit flashes a wider edge than a pack hit", seen["big"]["band"] > seen["pack"]["band"], str(seen))
+	_t.check("a big hit scrapes more of the rim than a pack hit", seen["big"]["span"] > seen["pack"]["span"], str(seen))
 	_t.check("a big hit throws armour shards and a pack hit none", seen["big"]["shards"] > 0 and seen["pack"]["shards"] == 0, str(seen))
 	_t.check("reduced motion keeps the shards still", seen["big, reduced motion"]["shards"] == 0, str(seen))
 

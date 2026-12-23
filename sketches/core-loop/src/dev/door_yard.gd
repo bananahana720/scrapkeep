@@ -1,5 +1,5 @@
 extends Node
-# The last door as a run goes through it: `agent-play.mjs start --beyond --yard door`. Goes to the last stage and through its
+# The last door as a run goes through it: `agent-play.mjs start --beyond --ground door`. Goes to the last stage and through its
 # way out into the fight. Key 7 goes on to the next phase, key 5 to the end of the climb, 0 to the start of the phase.
 
 const FightHand := preload("res://src/dev/fight_hand.gd")

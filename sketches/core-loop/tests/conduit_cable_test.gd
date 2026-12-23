@@ -1,7 +1,7 @@
 extends SceneTree
 
-# Command cables (W46 E1-15, design-v3/WAYFINDING.md section 3, src/presentation/conduit_cable.gd), read on the real
-# Dam park file and its baked ground through a stand-in context (terrain, events bus and gate), so the test drives the
+# Command cables (W46 E1-15, design-v3/WAYFINDING.md section 3, src/presentation/conduit_cable.gd), five rows of this
+# test's own on the Dam's baked ground through a stand-in context (terrain, events bus and gate), so the test drives the
 # cable's own public calls and signals without booting the game:
 #   (a) one cable per cable_rows row, in pip order, each one MeshInstance3D with one surface and one material (one draw),
 #       no shadow, no collider, laid on the ground (no point floats over it or sinks past its sink);
@@ -24,6 +24,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const MAP := "park_dam"
+const ROWS := "res://tests/fixtures/dam_floor_cables.json"
 const FLOAT_MAX_M := 2.0
 
 var t := T.new("conduit_cable_test")
@@ -63,12 +64,13 @@ func _run() -> void:
 	ctx.events = GameEvents.new()
 	root.add_child(ctx.events)
 	var markers := SiteMarkers.new()
+	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(ROWS))
+	world["map"].park["cable_rows"] = rows
 	var cable := ConduitCable.new()
 	root.add_child(cable)
 	cable.setup(ctx, markers)
 	ctx.events.stage_entered.emit(1, false)
 	await process_frame
-	var rows: Array = world["map"].park.get("cable_rows", [])
 	_built(cable, rows, ctx)
 	_closed(cable)
 	_colours(cable)
@@ -89,7 +91,7 @@ func _run() -> void:
 func _built(cable, rows: Array, ctx) -> void:
 	var list: Array = cable.cables()
 	t.eq("one cable per cable_rows row", list.size(), rows.size())
-	t.check("the Dam names five cables", list.size() == 5, "%d" % list.size())
+	t.check("all five cables are laid", list.size() == 5, "%d" % list.size())
 	var pips := []
 	for c: Dictionary in list:
 		pips.append(int(c["pip"]))

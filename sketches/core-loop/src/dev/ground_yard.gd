@@ -1,5 +1,5 @@
 extends "res://src/dev/heat_yard.gd"
-# Drives a park's ground before it is a park: `agent-play.mjs start --yard <name>` lays the heights (801 x 801, 2 m apart)
+# Drives a park's ground before it is a park: `agent-play.mjs start --ground <name>` lays the heights (801 x 801, 2 m apart)
 # and what stands on them (<name>.json) in the sky above the first park. "climb" is the last fight as the game has it and
 # "round" the great track; others may lie as plain floats in artifacts/local/grounds. Key 8 goes on to the next ground, key 7
 # to the next phase of a fight, key 5 to the end of the climb.

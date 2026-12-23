@@ -6,7 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
 # Retry puts the stage-start checkpoint back: scrap, health, parts, position and entry
-# speed, in one call well inside a second. It works from play (the hold-R path) and
+# speed, in one call well inside a second. It works from play and
 # from the death screen, and a later stage's checkpoint keeps what earlier stages won.
 
 const SECOND_USEC := 1_000_000
