@@ -31,6 +31,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const Counter := preload("res://src/combat/counter.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
+const PitJaw := preload("res://src/combat/pit_jaw.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
@@ -238,6 +239,8 @@ func _clear_field() -> void:
 		for node in get_nodes_in_group(group):
 			if is_instance_valid(node):
 				node.free()
+	# A jaw that has thrown the ball leaves it alone for four seconds; the next spawn is a new ball to it.
+	_game.player.remove_meta(PitJaw.TURN)
 
 
 func _spawn(kind: String):

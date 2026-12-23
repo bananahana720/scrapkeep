@@ -20,7 +20,6 @@ var _broken := -1.0
 func _init(unit) -> void:
 	_unit = unit
 	name = "CableView"
-	top_level = true
 	visible = false
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(THICK, THICK, 1.0)
@@ -40,6 +39,7 @@ func _init(unit) -> void:
 func tie(player) -> void:
 	_player = player
 	_broken = -1.0
+	top_level = true
 	visible = true
 	set_process(true)
 
@@ -49,8 +49,11 @@ func snap() -> void:
 		_broken = 0.0
 
 
+# Untied it lies with its machine, wherever that stands.
 func hide_line() -> void:
 	visible = false
+	top_level = false
+	transform = Transform3D.IDENTITY
 	set_process(false)
 
 
