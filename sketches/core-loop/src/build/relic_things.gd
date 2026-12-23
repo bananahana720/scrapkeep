@@ -72,7 +72,9 @@ static func add(piece: Node3D, id: String, brass: Material, cream: Material, dar
 			Kit.box(piece, Vector3(0.7, 2.6, 1.3), Vector3(1.3, -0.4, 0.0), dark)
 			Kit.rod(piece, Vector3(1.6, -0.5, 0.0), Vector3(2.25, -0.5, 0.0), 0.28, 0.28, brass)
 			Kit.box(piece, Vector3(0.2, 1.7, 0.2), Vector3(2.25, -0.5, 0.0), brass)
-			Kit.slab(piece, Kit.heart(0.07), 0.9, Vector3(-0.08, 0.35, 0.0), cream)
+			for side: float in [-1.0, 1.0]:
+				Kit.box(piece, Vector3(0.24, 2.2, 1.2), Vector3(side * 0.96 - 0.08, -0.2, 0.0), cream)
+			Kit.slab(piece, Kit.heart(0.075), 0.9, Vector3(-0.08, 0.4, 0.0), brass)
 		"gutter_heart":
 			# A drain grate.
 			Kit.ring(piece, 1.75, 0.34, Vector3.ZERO, brass)
@@ -151,8 +153,10 @@ static func add(piece: Node3D, id: String, brass: Material, cream: Material, dar
 			# A ball at full speed, and the streaks behind it.
 			Kit.ball(piece, 1.05, Vector3(1.2, 0.0, 0.0), brass)
 			for i in 3:
-				var y := 0.75 * (i - 1)
-				Kit.rod(piece, Vector3(0.9, y, 0.0), Vector3(-2.3 if i == 1 else -1.5, y, 0.0), 0.3, 0.05, cream if i != 1 else dark)
+				var y := 0.85 * (i - 1)
+				var far := -2.3 if i == 1 else -1.6
+				Kit.rod(piece, Vector3(0.9, y, 0.0), Vector3(far, y, 0.0), 0.4, 0.24, dark)
+			Kit.tin(piece, 1.12, 1.12, 0.3, Vector3(1.2, 0.0, 0.0), cream)
 		"return_wire":
 			# A wire between two posts, with a spark at both ends.
 			for side: float in [-1.0, 1.0]:

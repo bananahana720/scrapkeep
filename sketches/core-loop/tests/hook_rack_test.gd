@@ -345,8 +345,8 @@ func _judge_shapes() -> void:
 				if PartShapes.look_of(id) != id and PartShapes.look_of(id) != Parts.icon_of(id) or not ResourceLoader.exists(HookRacks.SYMBOLS % Parts.icon_of(id)):
 					strange[id] = Parts.icon_of(id)
 	_report("every other piece hangs as its kind, and its symbol says the same", strange.is_empty(), str(strange))
-	var first: Array = Relics.ROWS.keys().filter(func(id: String) -> bool: return int(Relics.ROWS[id]["world"]) == 1 and not id in RelicShapes.ids())
-	_report("every dear piece of the first two parks has a shape of its own", first.is_empty(), str(first))
+	var bare: Array = Relics.ROWS.keys().filter(func(id: String) -> bool: return RelicShapes.ids().count(id) != 1)
+	_report("every dear piece has a shape of its own, and one only", bare.is_empty(), str(bare))
 	# Danger alone is orange red. In the low sun a bright copper or apricot turns into it.
 	var hot: Array = PartShapes.looks().filter(func(id: String) -> bool:
 		var own: Color = PartShapes.colour(id)

@@ -5,6 +5,9 @@ extends RefCounted
 const SIDES := 20
 # Copper that has hung outdoors for years. Bright copper turns orange red in the low sun, and that is danger's colour.
 const OLD_COPPER := Color("7d6350")
+const FLAME := [Vector2(0.1, 2.2), Vector2(-0.45, 1.1), Vector2(-0.95, 1.45), Vector2(-1.45, 0.1), Vector2(-1.35, -1.1), Vector2(-0.7, -1.9),
+	Vector2(0.0, -2.1), Vector2(0.7, -1.9), Vector2(1.35, -1.1), Vector2(1.45, 0.0), Vector2(1.0, 0.95), Vector2(0.65, 0.6)]
+const BOLT := [Vector2(0.55, 2.1), Vector2(-1.25, -0.25), Vector2(-0.15, -0.25), Vector2(-0.65, -2.1), Vector2(1.25, 0.45), Vector2(0.15, 0.45)]
 
 
 static func tin(piece: Node3D, top: float, bottom: float, tall: float, at: Vector3, mat: Material, sides := SIDES) -> MeshInstance3D:
@@ -124,6 +127,82 @@ static func cord(piece: Node3D, way: Callable, steps: int, thick: float, mat: Ma
 		var to: Vector3 = way.call(float(i + 1) / steps)
 		var bit := tin(piece, thick, thick, from.distance_to(to) * 1.25, (from + to) * 0.5, mat, 12)
 		bit.basis = _along((to - from).normalized())
+
+
+# A short round bolt head or plug that faces the coming ball.
+static func stud(piece: Node3D, radius: float, deep: float, at: Vector3, mat: Material) -> MeshInstance3D:
+	return rod(piece, at + Vector3.BACK * deep * 0.5, at + Vector3.FORWARD * deep * 0.5, radius, radius, mat)
+
+
+# A plate with a rim of another colour round it: a pale one is lost against a pale wall without it.
+static func edged(piece: Node3D, outline: PackedVector2Array, deep: float, at: Vector3, mat: Material, rim: Material, wide: float) -> void:
+	slab(piece, outline, deep, at, mat)
+	for line: PackedVector2Array in Geometry2D.offset_polygon(outline, wide, Geometry2D.JOIN_MITER):
+		slab(piece, line, deep * 0.6, at, rim)
+
+
+# The outline of a bolt, about 4.2 tall at size 1.
+static func bolt(size: float) -> PackedVector2Array:
+	return Transform2D.IDENTITY.scaled(Vector2.ONE * size) * PackedVector2Array(BOLT)
+
+
+static func flame(size: float) -> PackedVector2Array:
+	return Transform2D.IDENTITY.scaled(Vector2.ONE * size) * PackedVector2Array(FLAME)
+
+
+# Warm air that stands over something hot.
+static func wave(piece: Node3D, at: Vector3, tall: float, wide: float, thick: float, mat: Material) -> void:
+	cord(piece, func(share: float) -> Vector3: return at + Vector3(sin(share * TAU) * wide, share * tall, 0.0), 14, thick, mat)
+
+
+# Links along `way`, one flat and one on edge in turn.
+static func chain(piece: Node3D, way: Callable, links: int, size: float, mat: Material) -> void:
+	for i in links:
+		var from: Vector3 = way.call(float(i) / links)
+		var to: Vector3 = way.call(float(i + 1) / links)
+		if i % 2 == 1:
+			rod(piece, from.lerp(to, -0.2), from.lerp(to, 1.2), size * 0.42, size * 0.42, mat, 8)
+			continue
+		var link := ring(piece, size, size * 0.36, (from + to) * 0.5, mat)
+		link.basis = _along((to - from).normalized()) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, 1.0, 1.35))
+
+
+# A place on the belt round two wheels that stand `apart` to each side, both `far` in radius.
+static func track(share: float, apart: float, far: float) -> Vector3:
+	var straight := apart * 2.0
+	var bend := PI * far
+	var on := share * 2.0 * (straight + bend)
+	var side := 1.0
+	if on >= straight + bend:
+		on -= straight + bend
+		side = -1.0
+	if on < straight:
+		return Vector3(side * (on - apart), side * far, 0.0)
+	var turn := PI * 0.5 - (on - straight) / far
+	return Vector3(side * (apart + cos(turn) * far), side * sin(turn) * far, 0.0)
+
+
+# A burst, long and short in turn.
+static func star(piece: Node3D, at: Vector3, far: float, points: int, mat: Material, core: Material) -> void:
+	ball(piece, far * 0.42, at, core)
+	for i in points:
+		var way := Vector3.UP.rotated(Vector3.BACK, TAU * i / points)
+		rod(piece, at + way * far * 0.3, at + way * far * (1.0 if i % 2 == 0 else 0.75), far * 0.26, 0.02, mat, 8)
+
+
+# An open jaw with teeth, its hinge at `at`; it bites towards `side`.
+static func jaw(piece: Node3D, at: Vector3, side: float, mat: Material, teeth: Material, pin: Material, size := 1.0, gape := 0.42) -> void:
+	for half: float in [-1.0, 1.0]:
+		var way := Vector3(side, half * gape, 0.0).normalized()
+		var up := Vector3(-way.y * side, way.x * side, 0.0) * half
+		var far := at + way * 3.5 * size
+		rod(piece, at, far, 0.42 * size, 0.3 * size, mat, 8)
+		rod(piece, far - way * 0.2 * size, far - up * 1.15 * size, 0.34 * size, 0.02, teeth, 8)
+		for i in 3:
+			var from := at + way * (1.3 + 0.62 * i) * size
+			rod(piece, from, from - up * 0.75 * size, 0.27 * size, 0.02, teeth, 8)
+	stud(piece, 0.62 * size, 1.0 * size, at, teeth)
+	stud(piece, 0.3 * size, 1.15 * size, at, pin)
 
 
 static func weld(piece: Node3D) -> MeshInstance3D:

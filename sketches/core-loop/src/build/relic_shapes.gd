@@ -8,7 +8,7 @@ const Kit := preload("res://src/build/shape_kit.gd")
 const FUSE := "fuse"
 const PAIR := "pair"
 const CROWN := "crown"
-const Things := preload("res://src/build/relic_things.gd")
+const THINGS := [preload("res://src/build/relic_things.gd"), preload("res://src/build/relic_things_2.gd"), preload("res://src/build/relic_things_3.gd")]
 const SHAPES := {"quick_fuse": FUSE, "spare_cell": PAIR, "crown_cell": CROWN}
 
 const CORD := [Vector3(0.0, -0.95, 0.0), Vector3(-0.8, -0.5, 0.1), Vector3(-0.45, 0.2, 0.0), Vector3(0.25, 0.1, -0.1), Vector3(0.7, 0.6, 0.0)]
@@ -22,7 +22,7 @@ const POINTS := 6
 
 
 static func ids() -> Array:
-	return SHAPES.keys() + Things.IDS
+	return THINGS.reduce(func(all: Array, things: GDScript) -> Array: return all + things.IDS, SHAPES.keys())
 
 
 # Null for a relic that has no shape of its own yet.
@@ -30,7 +30,8 @@ static func build(relic_id: String, brass: Material, cream: Material, dark: Mate
 	if not relic_id in ids():
 		return null
 	var piece := Node3D.new()
-	Things.add(piece, relic_id, brass, cream, dark)
+	for things: GDScript in THINGS:
+		things.add(piece, relic_id, brass, cream, dark)
 	match SHAPES.get(relic_id):
 		FUSE:
 			_fuse(piece, brass, cream, dark)

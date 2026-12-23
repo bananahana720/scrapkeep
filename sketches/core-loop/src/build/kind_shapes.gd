@@ -10,9 +10,6 @@ const OWN := {
 	"cat_damage": Palette.SLATE, "cat_mobility": Palette.SAND, "cat_defense": Palette.SANDSTONE, "cat_utility": Palette.OLD_VERDIGRIS,
 	"cat_charge": Palette.SLATE_INK, "cat_transform": Kit.OLD_COPPER, "el_frost": Palette.ICE, "el_arc": Palette.ARC, "el_heat": Kit.OLD_COPPER,
 }
-const BOLT := [Vector2(0.55, 2.1), Vector2(-1.25, -0.25), Vector2(-0.15, -0.25), Vector2(-0.65, -2.1), Vector2(1.25, 0.45), Vector2(0.15, 0.45)]
-const FLAME := [Vector2(0.1, 2.2), Vector2(-0.45, 1.1), Vector2(-0.95, 1.45), Vector2(-1.45, 0.1), Vector2(-1.35, -1.1), Vector2(-0.7, -1.9),
-	Vector2(0.0, -2.1), Vector2(0.7, -1.9), Vector2(1.35, -1.1), Vector2(1.45, 0.0), Vector2(1.0, 0.95), Vector2(0.65, 0.6)]
 
 
 static func add(piece: Node3D, key: String, own: Material, brass: Material, cream: Material, dark: Material) -> void:
@@ -72,10 +69,10 @@ static func add(piece: Node3D, key: String, own: Material, brass: Material, crea
 			Kit.box(piece, Vector3(4.3, 0.18, 1.1), Vector3(0.0, 1.9, 0.0), cream)
 		"el_arc":
 			# A bolt.
-			Kit.slab(piece, PackedVector2Array(BOLT), 0.7, Vector3.ZERO, own)
+			Kit.slab(piece, Kit.bolt(1.0), 0.7, Vector3.ZERO, own)
 			for at: Vector3 in [Vector3(-0.65, -2.0, 0.0), Vector3(0.55, 2.0, 0.0)]:
 				Kit.ball(piece, 0.42, at, brass)
 		"el_heat":
 			# A flame of plate.
-			Kit.slab(piece, PackedVector2Array(FLAME), 0.6, Vector3.ZERO, own)
+			Kit.slab(piece, Kit.flame(1.0), 0.6, Vector3.ZERO, own)
 			Kit.ball(piece, 0.75, Vector3(0.0, -1.05, 0.0), cream, Vector3(0.9, 1.15, 0.65))
