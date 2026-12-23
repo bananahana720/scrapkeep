@@ -80,7 +80,7 @@ func _seated_signs() -> Array:
 			"stake": prompt.set_stakes({"reward_kind": "maker", "cogs": 30})
 		prompt.attach(anchor, Vector3.ZERO, 200.0)
 		anchor.add_child(prompt)
-		_game.hud.place_prompts(_game.hud._screen_size(), true)
+		_game.hud.place_prompts(root.get_visible_rect().size, true)
 		if _game.hud.prompt_rects.has(prompt):
 			seated.append(kind)
 		_game.hud.prompt_rects.erase(prompt)
