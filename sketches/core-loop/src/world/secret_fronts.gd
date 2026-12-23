@@ -769,7 +769,7 @@ static func _step_prep(site: Node3D, state: Dictionary, deadline_usec: int) -> b
 
 
 static func _ensure_rubble_node(site: Node3D, state: Dictionary) -> Node3D:
-	var rubble: Node3D = state.get("rubble")
+	var rubble = state.get("rubble")
 	if rubble == null or not is_instance_valid(rubble):
 		var node := FrontRubble.new()
 		node.name = "FrontLoose"
@@ -1604,7 +1604,7 @@ class FrontPrepQueue extends Node:
 	func _process(_delta: float) -> void:
 		for i in range(_entries.size() - 1, -1, -1):
 			var e: Dictionary = _entries[i]
-			var s: Node3D = e["site"]
+			var s = e["site"]
 			var st: Dictionary = e["state"]
 			if s == null or not is_instance_valid(s) or bool(st.get("prep_done", false)) or bool(st.get("opened", false)):
 				_entries.remove_at(i)
@@ -1618,8 +1618,10 @@ class FrontPrepQueue extends Node:
 		if cam != null:
 			var eye := cam.global_position
 			_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-				var sa: Node3D = a["site"]
-				var sb: Node3D = b["site"]
+				var sa = a["site"]
+				var sb = b["site"]
+				if not is_instance_valid(sa) or not is_instance_valid(sb):
+					return false
 				if not sa.is_inside_tree() or not sb.is_inside_tree():
 					return false
 				return sa.global_position.distance_squared_to(eye) < sb.global_position.distance_squared_to(eye))
@@ -1627,10 +1629,11 @@ class FrontPrepQueue extends Node:
 		for e: Dictionary in _entries:
 			if Time.get_ticks_usec() >= deadline:
 				break
+			var s = e["site"]
 			var st: Dictionary = e["state"]
-			if bool(st.get("prep_done", false)):
+			if s == null or not is_instance_valid(s) or bool(st.get("prep_done", false)):
 				continue
-			step_fn.call(e["site"], st, deadline)
+			step_fn.call(s, st, deadline)
 		for i in range(_entries.size() - 1, -1, -1):
 			var st: Dictionary = _entries[i]["state"]
 			if bool(st.get("prep_done", false)):
