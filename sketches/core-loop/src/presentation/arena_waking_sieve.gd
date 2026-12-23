@@ -3,6 +3,7 @@ extends Node3D
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const Machine := preload("res://src/presentation/arena_waking_machine.gd")
 
@@ -47,10 +48,9 @@ const ROW := 16
 const LOOSE := 42
 const CURLS := 8
 const CURL_STEPS := 8
-const EYE_CLEAR := Vector2(10.0, 14.0)
 const DRUM_HEIGHT := 10.5
 var _curls: Array[MeshInstance3D] = []
-var _curl_mats: Array[StandardMaterial3D] = []
+var _curl_mat: StandardMaterial3D
 var _line_mat: StandardMaterial3D
 var _planks: StandardMaterial3D
 var _iron_vc: StandardMaterial3D
@@ -508,6 +508,8 @@ func build_tools() -> void:
 	_bolt = _put_waking_glb("waking_climb_bolt", _ramp, end + Vector3.UP * 1.8)
 
 
+	# High in the wall the eye hangs outside of it. Whatever of the climb is before the ball opens.
+	ClearViewProps.mark(_ramp)
 # The outer wall of the climb: one smooth face to roll on, in eight lengths that come
 # with their planks, and a worn cream line along the top.
 func _curl() -> PackedVector3Array:
@@ -529,11 +531,7 @@ func _curl() -> PackedVector3Array:
 		if faces.is_empty():
 			_curls.append(null)
 			continue
-		var wall := _mesh(_ramp, _foot_mesh(faces), Vector3.ZERO, _curl_wood(false))
-		var back := PackedVector3Array()
-		for k in range(0, faces.size(), 3):
-			back.append_array([faces[k], faces[k + 2], faces[k + 1]])
-		_mesh(wall, _foot_mesh(back), Vector3.ZERO, _curl_wood(true))
+		var wall := _mesh(_ramp, _foot_mesh(faces), Vector3.ZERO, _curl_wood())
 		_mesh(wall, _foot_mesh(line), Vector3.ZERO, _cream_line())
 		_curls.append(wall)
 	return all
@@ -550,21 +548,17 @@ static func _curl_at(angle: float, i: int) -> Vector3:
 		+ Vector3.UP * (1.0 - cos(turn)) * Floors.CURL_RADIUS * Floors.curl_share(angle)
 
 
-# The side to roll on is always solid. The outer side clears over the length of the boss arm,
-# like the lip of the rim: high in the wall the eye hangs outside and would see only planks.
-func _curl_wood(outer: bool) -> StandardMaterial3D:
-	if _curl_mats.is_empty():
-		for side in 2:
-			_curl_mats.append(_planks.duplicate())
-		Palette.fade_scenery(_curl_mats[1], EYE_CLEAR.x, EYE_CLEAR.y)
-	return _curl_mats[int(outer)]
+func _curl_wood() -> StandardMaterial3D:
+	if _curl_mat == null:
+		_curl_mat = _planks.duplicate()
+		_curl_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _curl_mat
 
 
 func _cream_line() -> StandardMaterial3D:
 	if _line_mat == null:
 		_line_mat = _paint_lit.duplicate()
 		_line_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		Palette.fade_scenery(_line_mat, EYE_CLEAR.x - 3.0, EYE_CLEAR.y - 3.0)
 	return _line_mat
 
 

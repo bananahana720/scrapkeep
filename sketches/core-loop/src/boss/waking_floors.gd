@@ -87,10 +87,10 @@ const PATCH_SECONDS := 12.0
 # Right after the first planks the outer side curls up into a wall and a little over.
 # A slow ball never meets it. A fast one lies in it and is carried round the bend.
 const CURL_IN := 0.15
-const CURL_FULL := 0.6
+const CURL_FULL := 0.5
 const CURL_FROM := 2.2
 const CURL_RADIUS := 4.2
-const CURL_TURN := 1.66
+const CURL_TURN := 2.2
 
 enum { WHOLE, CRACK, TORN, PATCH, OPEN }
 
