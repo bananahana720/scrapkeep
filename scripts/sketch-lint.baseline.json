@@ -1034,7 +1034,7 @@
     "sketches/core-loop/tests/tom4_player_beacons_test.gd": 6,
     "sketches/core-loop/tests/tom4_title_pilot_select_test.gd": 37,
     "sketches/core-loop/tests/tom4_w23_map_landmarks_test.gd": 12,
-    "sketches/core-loop/tests/tom4_world_events_craft_test.gd": 28,
+    "sketches/core-loop/tests/tom4_world_events_craft_test.gd": 26,
     "sketches/core-loop/tests/touch_body_test.gd": 2,
     "sketches/core-loop/tests/trace_readonly_test.gd": 6,
     "sketches/core-loop/tests/trade_pockets_test.gd": 15,
