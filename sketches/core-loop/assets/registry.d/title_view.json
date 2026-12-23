@@ -6,6 +6,10 @@
       "class": "texture",
       "ships": true,
       "loader": "res://src/presentation/title_view.gd",
+      "exception": {
+        "max_side": 3440
+      },
+      "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
       "provenance": {
         "recipe": "tools/title_view_bake.gd",
         "source": "tools/title_camp.gd (the game's own Camp)",
@@ -18,6 +22,10 @@
       "class": "texture",
       "ships": true,
       "loader": "res://src/boot/title_reveal.gd",
+      "exception": {
+        "max_side": 3440
+      },
+      "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
       "provenance": {
         "recipe": "tools/title_view_bake.gd --card",
         "source": "tools/title_camp.gd (the game's own Camp)",
@@ -30,6 +38,10 @@
       "class": "texture",
       "ships": true,
       "loader": "res://src/presentation/title_view.gd",
+      "exception": {
+        "max_side": 3440
+      },
+      "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
       "provenance": {
         "recipe": "tools/title_view_bake.gd",
         "source": "tools/title_camp.gd (the game's own Camp)",
@@ -42,6 +54,10 @@
       "class": "texture",
       "ships": true,
       "loader": "res://src/presentation/title_view.gd",
+      "exception": {
+        "max_side": 3440
+      },
+      "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
       "provenance": {
         "recipe": "tools/title_view_bake.gd",
         "source": "tools/title_camp.gd (the game's own Camp)",
@@ -66,6 +82,10 @@
       "class": "texture",
       "ships": true,
       "loader": "res://src/presentation/title_view.gd",
+      "exception": {
+        "max_side": 3440
+      },
+      "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
       "provenance": {
         "recipe": "tools/title_view_bake.gd",
         "source": "tools/title_camp.gd (the game's own Camp)",
