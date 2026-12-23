@@ -151,7 +151,7 @@ func _shares(by: Dictionary) -> void:
 	var failures := _failures(by)
 	for line in failures:
 		print("  ", line)
-	_t.check("share list: every share is on the list and no risk shares a reward", failures.is_empty(), "%d problems" % failures.size())
+	_t.check("share list: every share is on the list and no risk shares a reward", failures.is_empty(), "%d problems: %s" % [failures.size(), " | ".join(failures.map(func(line): return String(line).get_slice(": [", 0)))])
 	var listed := 0
 	for sound in SHARED:
 		listed += 1
@@ -160,20 +160,27 @@ func _shares(by: Dictionary) -> void:
 	_t.check("share list: the loop ran over every entry", listed == SHARED.size() and listed >= 30, str(listed))
 
 
+# The failures that these extra rows bring to the real table.
+func _added(extra: Dictionary) -> Array:
+	var before := _failures(_counted({}).by)
+	return _failures(_counted(extra).by).filter(func(line): return not line in before)
+
+
 # A test-only copy of a row joins a listed share, and a copy of a hazard row joins an amber row's sound.
+# Each is judged by what it adds, so a share the real table should not have cannot hide it.
 func _planted() -> void:
 	var land: Dictionary = EventKinds.ROWS["landed"].duplicate()
-	var planted := _failures(_counted({"PLANTED:landed_copy": land}).by)
+	var planted := _added({"PLANTED:landed_copy": land})
 	_t.check("planted: a copy of a row on a listed share fails the list", planted.size() == 1 and "land_thud" in planted[0], str(planted))
 	var risk: Dictionary = EventKinds.ROWS["landed"].duplicate()
 	risk["color"] = Palette.HAZARD
 	risk["sound"] = "found_chime"
-	var mixed := _failures(_counted({"PLANTED:risk_on_found": risk}).by)
+	var mixed := _added({"PLANTED:risk_on_found": risk})
 	_t.check("planted: a risk on a reward's sound fails as mixed", mixed.any(func(l): return "mixes a risk with a reward" in l), str(mixed))
 	var own: Dictionary = EventKinds.ROWS["landed"].duplicate()
 	own["sound"] = "ui_tick"
 	own["sound_next"] = "drop_thud"
-	var shared_new := _failures(_counted({"PLANTED:thud_twin": own}).by)
+	var shared_new := _added({"PLANTED:thud_twin": own})
 	_t.check("planted: a second row hearing a new sound is named", shared_new.size() == 1 and "drop_thud" in shared_new[0] and "PLANTED:thud_twin" in shared_new[0], str(shared_new))
 
 
