@@ -131,6 +131,7 @@ func _machine(kind: String) -> void:
 	if plant:
 		PaintKeep.reset_for_tests()
 	var loose := {}
+	var worn := _worn(unit)
 	_look(unit, "arrived", loose)
 	unit.take_damage(0.01)
 	_look(unit, "hit", loose)
@@ -140,7 +141,29 @@ func _machine(kind: String) -> void:
 	if is_instance_valid(unit):
 		_look(unit, "at rest", loose)
 		unit.free()
+	for frame in 3:
+		await process_frame
+	# What outlives the machine keeps its own shader. What went with it needs a kept one.
+	for part: String in worn:
+		if worn[part].any(func(paint: WeakRef) -> bool: return paint.get_ref() == null):
+			loose[part] = true
 	t.eq(kind + " wears only kept paint", loose.keys(), [])
+
+
+# Every paint on the machine that is not kept, by the part that wears it.
+func _worn(unit: Node3D) -> Dictionary:
+	var out := {}
+	for view: GeometryInstance3D in unit.find_children("*", "GeometryInstance3D", true, false):
+		var paints: Array = [view.material_override, view.material_overlay]
+		var mesh: Mesh = view.mesh if view is MeshInstance3D else (view.multimesh.mesh if view is MultiMeshInstance3D and view.multimesh != null else null)
+		for surface in mesh.get_surface_count() if mesh != null else 0:
+			paints.append(mesh.surface_get_material(surface))
+			if view is MeshInstance3D:
+				paints.append(view.get_surface_override_material(surface))
+		for paint: Material in paints:
+			if paint is StandardMaterial3D and not PaintKeep.holds(paint):
+				out.get_or_add(String(view.name), []).append(weakref(paint))
+	return out
 
 
 func _look(unit: Node3D, when: String, loose: Dictionary) -> void:

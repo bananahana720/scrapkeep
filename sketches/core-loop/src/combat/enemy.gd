@@ -1969,7 +1969,8 @@ func _add_capsule(capsule_radius: float, capsule_height: float, color: Color) ->
 	add_child(shape)
 	_base_color = color
 	_material = Palette.solid(color)
-	PaintKeep.hold(_material)
+	# Lit as well: the small parts of a plain crew glow, and most kinds throw that crew away at once.
+	PaintKeep.hold_lit_and_unlit(_material)
 	var mesh := MeshInstance3D.new()
 	var capsule_mesh := CapsuleMesh.new()
 	capsule_mesh.radius = capsule_radius
