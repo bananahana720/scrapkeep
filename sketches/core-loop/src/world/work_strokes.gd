@@ -100,6 +100,11 @@ static func pose(strokes: Array[Stroke], work: float) -> void:
 					s.line.scale.y = maxf(at * -s.by.y, 0.001)
 
 
+# Where an arm's blades are in the middle of their swing.
+static func blade_of(s: Stroke) -> Vector3:
+	return s.node.get_parent_node_3d().global_transform * (s.home.origin + Vector3.UP * (ARM_M.y - BLADE_M.y * 0.5))
+
+
 # Runs from 0 to 1 on one tick and back to 0 on the next, with a slow slip on after each blow.
 static func to_and_fro(work: float) -> float:
 	var turn := floori(work)

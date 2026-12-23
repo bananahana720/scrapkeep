@@ -13,6 +13,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const BeatRows := preload("res://src/world/beat_rows.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
 const WorkTick := preload("res://src/core/work_tick.gd")
+const LateSight := preload("res://src/world/late_sight.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HZ := 90.0
@@ -26,6 +27,12 @@ const PLACES := [
 
 var t := T.new("work_tick_places_test")
 var g
+
+
+# The player always sees the machine, so only the beat keeps a late tick away.
+class AllEyes extends LateSight:
+	func step(_delta: float, _ctx, _camera: Camera3D) -> bool:
+		return true
 
 
 func _initialize() -> void:
@@ -44,6 +51,7 @@ func _run() -> void:
 	g.flow.press_start()
 	g.flow.choose_class(0)
 	await physics_frame
+	g.world.tick_watch.sight = AllEyes.new()
 	for place: Dictionary in PLACES:
 		await _roll_to(place)
 	g.free()
