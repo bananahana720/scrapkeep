@@ -30,7 +30,8 @@ func _physics_process(delta: float) -> void:
 	_held.clear()
 	var at := _ball.global_position
 	for body in get_tree().get_nodes_in_group("enemy"):
-		if not (body is PhysicsBody3D):
+		# A pass-through someone else holds is theirs to end.
+		if not (body is PhysicsBody3D) or (_exceptions.holding(body) and not _exceptions.releasing(body)):
 			continue
 		var was: Transform3D = PhysicsServer3D.body_get_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
 		var to: Vector3 = body.global_position
