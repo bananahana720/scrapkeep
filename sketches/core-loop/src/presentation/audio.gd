@@ -4701,7 +4701,7 @@ func _on_armor_hit(removed: float, _spill: int, _source: String) -> void:
 
 
 func _on_wear_patch(_at: Vector3) -> void:
-	play("wear_sputter")
+	play("wear_patch", 0.0, 1.0, "SFX", "wear_sputter")
 
 
 func _on_spill_recovered(value: int) -> void:
