@@ -103,6 +103,15 @@ const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
 # Last light. The sun is behind the east rim, so what falls on Camp is the evening sky: `sun` is that
 # sky's bright side, broad and blue. `last_sun` still burns on the top of the wall, see camp_light.gdshaderinc.
 const CAMP := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
+	"ambient": Color("7688c2"), "energy": 0.58, "ground_fill": 0.12, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
+	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
+	"sun_color": Color("ffb07c"), "sun_energy": 1.4, "sun_rotation": Vector3(-17.0, 112.0, 0.0),
+	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"), "air": {},
+	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
+		"glow": Color("b55231"), "energy": 0.48},
+	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ffa06c"), "last_sun_energy": 0.8, "shade_y": 27.0}}
+# The title's picture was taken a little later the same evening: the sun has left the yard, only the wall's top burns.
+const CAMP_TITLE := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
 	"ambient": Color("7688c2"), "energy": 0.60, "ground_fill": 0.12, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
 	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
 	"sun_color": Color("aeb9dc"), "sun_energy": 0.30, "sun_rotation": Vector3(-52.0, 118.0, 0.0),
