@@ -1365,9 +1365,7 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/world/park/park_recipes.gd:_anchor_meshes",
   "src/world/park/park_recipes.gd:_budgets",
   "src/world/park/park_recipes.gd:_ends",
-  "src/world/park/park_recipes.gd:_origins",
   "src/world/park/park_recipes.gd:_origins_lock",
-  "src/world/park/park_recipes.gd:_origins_read",
   "src/world/park/park_recipes.gd:_tiles",
   "src/world/park/park_schema.gd:_registry_ids",
   "src/world/park/park_schema.gd:_registry_lock",
@@ -1561,8 +1559,6 @@ export const L15_HZ_BASELINE = {
   "tests/enemy_counters_test.gd": 1,
   "tests/enemy_gait_test.gd": 2,
   "tests/enemy_linker_test.gd": 1,
-  "tests/enemy_mag_trapper_repulse_test.gd": 5,
-  "tests/enemy_pit_jaw_test.gd": 1,
   "tests/enemy_tenacity_test.gd": 1,
   "tests/entrance_closeup_test.gd": 1,
   "tests/exp04_grapple_sling_test.gd": 1,
@@ -2657,6 +2653,25 @@ export function lintL32(sketchDir, prefix) {
   );
 }
 
+const RESOURCE_PATH = /^\[ext_resource\b.*\bpath="res:\/\/([^"]+)"/;
+
+export function lintL55(file, text, exists) {
+  return codeLines(text).flatMap(({ raw, number }) => {
+    const target = raw.match(RESOURCE_PATH)?.[1];
+    return target && !exists(target)
+      ? [
+          finding(
+            "L55",
+            file,
+            number,
+            `names res://${target}, which does not exist, so the whole file fails to load; take the entry out or name the new file`,
+            { unconditional: true },
+          ),
+        ]
+      : [];
+  });
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -2767,6 +2782,10 @@ export function lintSketch(sketch) {
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
       findings.push(...lintL31(file.path, file.text));
+    const inSketch = (rel) => existsSync(path.join(directory, rel));
+    for (const folder of ["assets", "src", "tests", "tools"])
+      for (const file of sources(path.join(directory, folder), new Set([".tres", ".tscn"])))
+        findings.push(...lintL55(file.path, file.text, inSketch));
     // quirk: The proof export and the self-play pack carry tools/, so it has to compile in an export too.
     for (const file of sources(path.join(directory, "tools"), new Set([".gd"])))
       findings.push(...lintL40(file.path, file.text));

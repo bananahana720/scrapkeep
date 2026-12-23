@@ -1069,7 +1069,9 @@ func _live_sfx_voices() -> int:
 
 
 func _is_telegraph(kind: String, sound: String) -> bool:
-	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind)
+	# The caisson answer must carry across the bowl. Keep the music
+	# stinger that uses the same anvil on its ordinary mix.
+	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind) or (kind == "world_fact" and sound == "fleet_anvil")
 
 
 func _focus() -> void:
@@ -2129,7 +2131,7 @@ func _ace_package_for(stage: int) -> String:
 
 
 # Starts the stage's band at at. Returns the written build the start played, as _start_build does.
-func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER) -> Dictionary:
+func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER, back_in_fight := false) -> Dictionary:
 	if radio_hold != "":
 		return {}
 	_moment_playing = "" if fight else TuneMoments.top(_moments, tune_available)
@@ -2147,7 +2149,7 @@ func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER) -> D
 		_ace_flight = false
 		_handover_at = -1
 		_prime_band_parameters()
-		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start, func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build))
+		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start, func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build, back_in_fight))
 		engine.grid = ace
 		_fit_engine_pivot()
 		return build
@@ -2597,7 +2599,7 @@ func _ace_return(stage: int, at: int) -> void:
 	var plan := MusicArbiter.resolve(_arbiter_state())
 	match plan["owner"]:
 		MusicArbiter.OWNER_WARDEN:
-			_ace_stage(stage, at, true)
+			_ace_stage(stage, at, true, _START_OTHER, true)
 		MusicArbiter.OWNER_CHAMPION:
 			if not _restore_champion_pack(at):
 				_ace_stage(stage, at, false)
@@ -3661,6 +3663,10 @@ func wire_optional() -> void:
 			_warden_charging = false
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
+	_listen_optional(events, "caisson_roof", func(at: Vector3):
+		play_at("world_fact", at, 0.0, 1.0, "SFX", "cave_in_rumble", 2))
+	_listen_optional(events, "caisson_knock", func(at: Vector3, speed: float):
+		play_at("world_fact", at, lerpf(-9.0, 4.0, clampf(speed / 35.0, 0.0, 1.0)), 1.0, "SFX", "fleet_anvil", 2))
 	_listen_optional(events, "rail_fell", _on_rail_fell)
 	_listen_optional(events, "hung_machine_ended", _on_hung_machine_ended)
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):

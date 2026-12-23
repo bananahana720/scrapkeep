@@ -37,6 +37,7 @@ const ROW_M := 1.5
 
 static func sheet_material() -> ShaderMaterial:
 	var out := _material(SHEET_LIP_M)
+	out.set_shader_parameter("flank_m", FLANK_M)
 	out.set_shader_parameter("falls_m", BREAKS_M)
 	out.set_shader_parameter("airy", 1.0)
 	return out
@@ -71,7 +72,7 @@ static func sheet(rise: float, width: float) -> ArrayMesh:
 		at.y = lerpf(-SUNK_M, at.y, _flank(at.x, width))
 		var falls := (_face(rise, run + 0.1) - _face(rise, run - 0.1)) / 0.2 * _flank(at.x, width)
 		var leans := (_flank(at.x + 0.1, width) - _flank(at.x - 0.1, width)) / 0.2 * (_face(rise, run) + SUNK_M)
-		return [at, Vector3(0.0, falls, -1.0).normalized(), Vector2(run, at.x), Vector2(SHEET_DEEP_M, 9.0),
+		return [at, Vector3(0.0, falls, -1.0).normalized(), Vector2(run, at.x), Vector2(SHEET_DEEP_M, wide * 0.5 - absf(at.x)),
 			Vector3(-leans, 1.0, falls).normalized()])
 
 
@@ -176,7 +177,8 @@ static func flow(water: ShaderMaterial, count: Count, now: Pour, foot: Vector3, 
 	water.set_shader_parameter("front", 1e4 if stands else out + past)
 	water.set_shader_parameter("hurts", hurts(count) if running else 0.0)
 	water.set_shader_parameter("tail", -1e4 if stands else (out + YARD_M) * now.dry / YARD_DRIES_S - 5.0)
-	# Where the sheet comes down on it, it boils.
+	# Where the sheet comes down on it, and along its sides, it boils.
+	water.set_shader_parameter("beside_m", 42.0 if count.jammed else Count.SPAN if count.phase > 1 else 12.0)
 	water.set_shader_parameter("lands", Vector3(out + 1.0, foot.x, 13.0) if count.live() else Vector3(-1e4, 0.0, 1.0))
 	water.set_shader_parameter("lane", Vector4(foot.x, 1e4, 0.0, 0.0) if stands else Vector4(foot.x, 12.0, 0.12, out))
 	return stands or running

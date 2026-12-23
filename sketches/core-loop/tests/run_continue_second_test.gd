@@ -26,6 +26,9 @@ func _run() -> void:
 
 func _twice(ending: String) -> void:
 	var game = _c.game
+	# A pilot let out in the first run never sits in the cage again, and the parks have no neighbour for it yet. This one
+	# takes the seat, so that the second run has a cage that must be shut.
+	game.world.rescue.guests = func(_map: String) -> Dictionary: return {"kind": "weir_keeper", "who": "dam_judge"}
 	await _c.built()
 	game.run.add_cogs(1756)
 	game.run.add_part("boost_coil", "test")

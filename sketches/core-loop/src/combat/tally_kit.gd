@@ -255,6 +255,13 @@ func _step_tag(delta: float) -> void:
 		gather_pull(plate["at"], Weapons.TAG_RADIUS)
 
 
+# The machine a press would tag now, or null.
+func tag_offered() -> Node3D:
+	var aim := card_aim()
+	var carrier: Node3D = _nearest_taggable(aim["point"], Weapons.TAG_REACH) if aim["valid"] else null
+	return carrier if carrier != null else _marked()
+
+
 func _run_tag(point: Vector3) -> bool:
 	var carrier := _nearest_taggable(point, Weapons.TAG_REACH)
 	return carrier != null and _put_tag(carrier)
@@ -262,9 +269,14 @@ func _run_tag(point: Vector3) -> bool:
 
 # An aim just past a machine tags the one the hook marks, so the press does what the screen shows.
 func _tag_marked() -> bool:
+	var marked := _marked()
+	return marked != null and _put_tag(marked)
+
+
+func _marked() -> Node3D:
 	var marked: Node3D = ctx.player.hook_marks()
-	return ctx.player.tree.knob("plate_ride") and marked != null and marked.is_in_group("enemy") and _taggable(marked) \
-		and ctx.player.ball_position().distance_to(marked.global_position) <= Weapons.CARD_REACH and _put_tag(marked)
+	return marked if ctx.player.tree.knob("plate_ride") and marked != null and marked.is_in_group("enemy") and _taggable(marked) \
+		and ctx.player.ball_position().distance_to(marked.global_position) <= Weapons.CARD_REACH else null
 
 
 func _put_tag(carrier: Node3D) -> bool:

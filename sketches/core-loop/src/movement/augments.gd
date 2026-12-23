@@ -44,6 +44,8 @@ const WORLD_MASK := 1
 # Aim volumes for contraptions must never turn into solid terrain under the ball.
 const GRAPPLE_HANDLE_MASK := 1 << 12
 const HANDLES := &"grapple_handles"
+# On a tall machine that is hooked at its own position: where its visible body below that place begins, in the world.
+const BODY_FROM := &"hook_body_from"
 const STAKE_MASK := 128
 const STAKE_GROUP := "sable_stake"
 
@@ -54,6 +56,9 @@ const REEL_GRACE := 0.25
 const SWING_APEX_IMPULSE := 0.25
 const SWING_APEX_MIN_SPEED := 6.0
 const SWING_TENSION_MARGIN := 0.65
+const SWING_TIGHT_M := 0.1
+# A line that must not turn the ball hangs through by this much, so it never goes tight.
+const SLACK_M := 1.0
 const LINE_IDLE := 0
 const LINE_LATCHED := 1
 const LINE_SMASH := 2
@@ -148,13 +153,14 @@ const SKID_KEEP := 0.6
 const SAIL_CLIMB_GRAVITY := 0.6
 
 
-static func apply(kit, state, tuning, intent, aim: Basis, body_state) -> void:
+# `aim` is where the player looks. `keys` is the frame the held keys are read in, where that differs.
+static func apply(kit, state, tuning, intent, aim: Basis, body_state, keys: Variant = null) -> void:
 	if kit == null:
 		return
 	var step: float = body_state.step
 	kit.tick_timers(step)
 	kit.vault_aim = {}
-	if _mount(kit, state, tuning, intent, aim, body_state, step):
+	if _mount(kit, state, tuning, intent, aim, body_state, step, keys):
 		if kit.on(SPRINT):
 			kit.abilities.slot(AbilityState.MOVEMENT).active = false
 			state.cruise_boost = 1.0
@@ -410,7 +416,7 @@ static func attach(kit, from: Vector3, point: Vector3, normal := Vector3.ZERO, b
 	if anchor_line(body):
 		kit.anchor = body.anchor_point(point, from)
 		floor_rope = Tuning.ANCHOR_MIN_ROPE
-	kit.rope = maxf(floor_rope, from.distance_to(kit.anchor))
+	kit.rope = maxf(floor_rope, from.distance_to(kit.anchor)) + (SLACK_M if keeps_line(body) else 0.0)
 	kit.line_state = LINE_LATCHED
 	kit.fresh_left = 0.0
 	kit.smash_left = 0.0
@@ -434,9 +440,9 @@ static func landing_body(kit):
 
 
 static func haul_open(kit) -> bool:
-	if kit.grip == "flail":
-		return false
 	var body = kit.anchor_body
+	if kit.grip == "flail" and not (is_instance_valid(body) and body.has_method("comes_loose")):
+		return false
 	return not (kit.on_body and anchor_line(body)) or (body.has_method("staggered") and body.staggered())
 
 
@@ -663,7 +669,7 @@ static func _hold_plant(kit, state, intent, body_state, step: float) -> bool:
 	return false
 
 
-static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: float) -> bool:
+static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: float, keys: Variant = null) -> bool:
 	if kit.mounted:
 		# The anchor already moved while we were pinned, including on the release tick.
 		_keep_body_line(kit, tuning, body_state)
@@ -695,7 +701,7 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			return false
 		var roll := Vector3.ZERO
 		if _rolls_off(kit, intent, gauge.charging, step):
-			roll = _roll_off(kit, tuning, intent, aim, body_state.get_space_state())
+			roll = _roll_off(kit, tuning, intent, aim, aim if keys == null else keys, body_state.get_space_state())
 			if kit.mount_keys == kit.mount_key_old and not _ground_ahead(kit, roll.normalized(), body_state.get_space_state()):
 				kit.mount_key_s = 0.0
 				roll = Vector3.ZERO
@@ -837,10 +843,10 @@ static func _ground_ahead(kit, way: Vector3, space: PhysicsDirectSpaceState3D) -
 	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * MOUNT_DROP_M, WORLD_MASK)).is_empty()
 
 
-# The way the keys ask for as the camera sees it, or along the wall if they point into it. Speed the ball
+# The way the keys ask for, or along the wall if they point into it. Speed the ball
 # already had that way stays whole. Speed it only had into the wall comes back up to cruise.
-static func _roll_off(kit, tuning, intent, aim: Basis, space: PhysicsDirectSpaceState3D) -> Vector3:
-	var way := Rules.level_way(intent, aim).normalized()
+static func _roll_off(kit, tuning, intent, aim: Basis, keys: Basis, space: PhysicsDirectSpaceState3D) -> Vector3:
+	var way := Rules.level_way(intent, keys).normalized()
 	var out := Vector3(kit.mount_normal.x, 0.0, kit.mount_normal.z).normalized()
 	var into := way.dot(out)
 	if kit.mount_normal.y < WALKABLE_Y and into < 0.0:
@@ -932,6 +938,8 @@ static func _grapple(kit, tuning, intent, aim: Basis, body_state, step: float) -
 			return
 		if kit.line_state == LINE_SMASH:
 			_haul(kit, tuning, intent, body_state, step)
+		elif keeps_line(kit.anchor_body):
+			_run_along(kit, tuning, intent, body_state, step)
 		elif kit.anchor_body.is_in_group(STAKE_GROUP) and kit.knob("throw_poles"):
 			_ride_sling(kit, tuning, intent.harpoon_held, aim, body_state, step)
 		elif anchor_line(kit.anchor_body):
@@ -944,6 +952,33 @@ static func _grapple(kit, tuning, intent, aim: Basis, body_state, step: float) -
 			kit.reel_left = REEL_GRACE
 		return
 	_ride(kit, tuning, kit.winching, body_state, step, Vector3.ZERO, MIN_ROPE)
+
+
+static func keeps_line(body) -> bool:
+	return is_instance_valid(body) and body.has_method("hook_keeps_line") and body.hook_keeps_line()
+
+
+# The pull goes along the ball's own way and never aside. The line ends where the ball has passed, or where the
+# Warden is no target any more.
+static func _run_along(kit, tuning, intent, body_state, step: float) -> void:
+	var v: Vector3 = body_state.linear_velocity
+	var to_anchor: Vector3 = kit.anchor - body_state.transform.origin
+	kit.rope = to_anchor.length() + SLACK_M
+	var speed := v.length()
+	if not kit.anchor_body.draws_hook() or (speed > 1.0 and to_anchor.dot(v) <= 0.0):
+		kit.drop_line("passed")
+	elif intent.harpoon_held and speed > 1.0:
+		body_state.linear_velocity = v + v / speed * clampf(tuning.f("reel_speed") - speed, 0.0, tuning.f("reel_force") * step)
+
+
+# The line is tight and sits on something that does not give: the world, a post or a Warden. A rope that already
+# swings the ball counts as tight until it hangs through by SWING_TENSION_MARGIN.
+static func swings(kit, origin: Vector3, already: bool) -> bool:
+	if kit == null or not kit.hooked or kit.mounted or kit.line_state != LINE_LATCHED:
+		return false
+	if kit.on_body and not (anchor_line(kit.anchor_body) or pole_line(kit)):
+		return false
+	return origin.distance_to(kit.anchor) >= kit.rope - (SWING_TENSION_MARGIN if already else SWING_TIGHT_M)
 
 
 static func anchor_line(body) -> bool:

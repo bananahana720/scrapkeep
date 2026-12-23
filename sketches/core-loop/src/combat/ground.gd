@@ -30,6 +30,12 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 	return ctx.terrain.heights(points)
 
 
+# Something new stands on the ground: whatever lies on it takes its seat again.
+func surface_moved() -> void:
+	if ctx.terrain.has_method("surface_moved"):
+		ctx.terrain.surface_moved()
+
+
 func drop_point(x: float, z: float, clearance := 1.8) -> Vector3:
 	return Vector3(x, height(x, z) + clearance, z)
 

@@ -2,12 +2,14 @@ extends RefCounted
 
 # What people tied to the high decks: landing curves of patched sailcloth (rows with a "catch" field), long cloths
 # that hang over the bare cliff below them, rope and shackles along every edge a row calls "roped", and a cloth runner
-# with flags at its end over every worn way a row gives a "runner". Also the traces that lead to a park's secrets.
+# with flags at its end over every worn way a row gives a "runner". Also the marks in cloth.
 # It follows the ground and carries no collision.
 
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const DeckSails := preload("res://src/presentation/deck_sails.gd")
+const GroundTraces := preload("res://src/presentation/ground_traces.gd")
 const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
 const RUNNER := preload("res://assets/materials/highdraft/runner_cloth.gdshader")
 const WEAVE := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
@@ -39,6 +41,8 @@ const LANDING_SHARE := 0.62
 # A curve that runs right round a deck is sewn from this many sheets.
 const RING_SHEETS := 8
 const MAST_OUT_M := 2.6
+const CREAM := Color(0.94, 0.87, 0.72)
+const SAIL_STRIP_M := 2.2
 const MAST_ROPE_M := 24.5
 const ROPE_M := 0.18
 const ROPE_COLOUR := Color("4a3b2e")
@@ -65,6 +69,8 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 	var root := Node3D.new()
 	root.name = "HighdraftCloth"
 	parent.add_child(root)
+	var sails := DeckSails.new()
+	root.add_child(sails)
 	var kit := {}
 	var ropes: Array[Transform3D] = []
 	var rows: Array = map.park.get("park_rows", [])
@@ -72,7 +78,7 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 		if String(row["stamp"]) == "butte" and row.has("catch"):
 			_ring(root, row, ground, kit)
 		elif row.has("catch"):
-			_apron(root, row, ground, _landing(row, map.park.get("wear_rows", [])), kit, ropes)
+			_apron(root, row, ground, _landing(row, map.park.get("wear_rows", [])), kit, ropes, sails)
 		if row.get("roped", false):
 			var edge := edge_pieces(row, ground)
 			for piece: String in edge:
@@ -81,7 +87,8 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 		if row.has("runner"):
 			_runner(root, row, ground, kit)
 	for row: Dictionary in map.park.get("trace_rows", []):
-		_trace(root, row, ground, kit)
+		if TRACE_M.has(row["kind"]):
+			_trace(root, row, ground, kit)
 	for piece: String in kit:
 		_place(root, piece, kit[piece])
 	_ropes(root, ropes)
@@ -106,7 +113,7 @@ static func _landing(row: Dictionary, tracks: Array) -> float:
 	return best
 
 
-static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, ropes: Array[Transform3D]) -> void:
+static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, ropes: Array[Transform3D], sails: DeckSails) -> void:
 	var f := ParkStamps.frame(row)
 	var along: Vector2 = f["along"]
 	var across: Vector2 = f["across"]
@@ -114,12 +121,17 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var foot: Vector2 = f["at"] - along * f["length"] * 0.5
 	var lie := func(u: float, v: float) -> Vector2: return foot + across * u + along * v
 	var at := _sheet(root, row, ground, landing, kit, f["length"], f["width"], lie, String(row["id"]))
+	var linen := _material(Vector4(0.0, 900.0, 1.0, 1.0), across, along)
+	linen.set_shader_parameter("strip_m", SAIL_STRIP_M)
+	for colour: String in ["canvas", "ochre"]:
+		linen.set_shader_parameter(colour, CREAM)
 	for side: float in [-1.0, 1.0]:
 		var beside: Vector2 = foot + along * (f["length"] + 4.0) + across * side * (half - 1.0)
 		var base := _y(ground, beside) - 1.0
 		beside += across * side * (1.0 + MAST_OUT_M)
 		var mast := Vector3(beside.x, base, beside.y)
 		_add(kit, "hd_mast", Transform3D(Basis.IDENTITY, mast))
+		sails.hang(mast, across * side, linen)
 		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * half, -1.0)))
 		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * (half - 20.0), -1.0)))
 
@@ -224,14 +236,7 @@ static func _out(lie: Callable, u: float) -> Vector2:
 
 # A cloth laid along the worn way, and two flags to roll out between where it ends.
 static func _runner(root: Node3D, row: Dictionary, ground: Callable, kit: Dictionary) -> void:
-	var curve := Curve2D.new()
-	var points: Array = row["points"]
-	for i in points.size():
-		var at := Vector2(float(points[i][0]), float(points[i][1]))
-		var before := Vector2(float(points[maxi(i - 1, 0)][0]), float(points[maxi(i - 1, 0)][1]))
-		var after := Vector2(float(points[mini(i + 1, points.size() - 1)][0]), float(points[mini(i + 1, points.size() - 1)][1]))
-		var bend := (after - before).normalized() * minf(at.distance_to(before), at.distance_to(after)) * 0.33
-		curve.add_point(at, -bend, bend)
+	var curve := GroundTraces.way(row["points"])
 	var half: float = (float(row["width_m"]) + RUNNER_SPARE_M) * 0.5
 	var material := ShaderMaterial.new()
 	material.shader = RUNNER
