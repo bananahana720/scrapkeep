@@ -5,6 +5,7 @@ extends SceneTree
 # lens and the ball while the player looked up, the plate stayed shut and the ball was lost for half a second.
 # PLANT --plant-swallows -> [the wall pushes the lens before it]
 # PLANT --plant-shut-plate -> [a plate before the lens opens to a ball higher up]
+# PLANT --plant-open-ramp -> [ground the ball climbs stays whole]
 # PLANT --plant-open-floor -> [level ground before the ball stays whole]
 const T := preload("res://tests/support/t.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -24,7 +25,9 @@ const OPEN := 0.1
 const SUMS := [
 	"float chase_aperture = mix(3.8, 1.18 * horde_sight_ball.w, chase_fraction);",
 	"float chase_deck = -0.95 + 0.6 * max(0.95 - dot(chase_ball, chase_view[1].xyz), 0.0) * (1.0 - chase_fraction);",
-	"chase_deck -= chase_under * (1.0 - chase_fraction) * smoothstep(0.7, 0.95, chase_under);",
+	"float chase_wall = (1.0 - smoothstep(0.35, 0.5, dot(chase_face, chase_view[1].xyz)))",
+	"* (1.0 - smoothstep(0.4, 0.6, dot(chase_ball - chase_eye, chase_face)));",
+	"chase_deck -= chase_under * (1.0 - chase_fraction) * smoothstep(0.7, 0.95, chase_under) * chase_wall;",
 	"smoothstep(chase_deck, chase_deck + 0.5, chase_height)",
 ]
 
@@ -120,7 +123,7 @@ func _plate() -> void:
 				var ball := Vector3(0.0, under, -far)
 				for side: Vector2 in [Vector2.ZERO, Vector2(0.8, 0.0), Vector2(-0.8, 0.0), Vector2(0.0, 0.8)]:
 					var spot := (ball + Vector3(side.x, side.y, 0.0)) * (before / far)
-					var kept := _kept(spot, ball, not T.plant_active("--plant-shut-plate"))
+					var kept := _kept(spot, ball, Vector3.BACK if not T.plant_active("--plant-shut-plate") else Vector3.UP)
 					if kept > most:
 						most = kept
 						where = "ball %.1f m over the lens, %.0f m off, plate at %.1f m" % [under, far, before]
@@ -133,19 +136,40 @@ func _plate() -> void:
 			for part in range(1, 10):
 				for side: float in [0.0, 1.0, 2.5]:
 					var spot := Vector3(side, -over, -far * part * 0.1)
-					var now := _kept(spot, ball, true) - (0.2 if T.plant_active("--plant-open-floor") else 0.0)
-					changed = maxf(changed, absf(now - _kept(spot, ball, false)))
-	t.check("level ground before the ball stays whole", changed < 0.001, "%.3f of it changed" % changed)
+					var now := _kept(spot, ball, Vector3.UP) - (0.2 if T.plant_active("--plant-open-floor") else 0.0)
+					changed = maxf(changed, 1.0 - now)
+	t.check("level ground before the ball stays whole", changed < 0.001, "%.3f of it is gone" % changed)
+	# Ground that climbs to the ball, even or with a crest so round, and the lens close over it. The steepest is a kicker's end.
+	var gone := 0.0
+	where = ""
+	for steep: float in [10.0, 30.0, 45.0, 60.0]:
+		for bulge: float in [0.0, 0.2]:
+			for over: float in [0.35, 0.6, 0.9, 1.2]:
+				for far: float in [5.0, 8.0]:
+					var out := Vector3(0.0, sin(deg_to_rad(steep)), -cos(deg_to_rad(steep)))
+					var up := Vector3(0.0, -out.z, out.y)
+					var ball := Vector3.DOWN * over + out * far + up * Tuning.RADIUS
+					for part in range(1, 10):
+						for side: float in [0.0, 1.0, 2.5]:
+							var share := part * 0.1
+							var spot := Vector3.DOWN * over + out * far * share + up * bulge * 4.0 * share * (1.0 - share) + Vector3.RIGHT * side
+							var face := (up - out * bulge * 4.0 * (1.0 - 2.0 * share) / far).normalized()
+							var kept := _kept(spot, ball, face if not T.plant_active("--plant-open-ramp") else Vector3.BACK)
+							if spot.z < 0.0 and spot.z > ball.z and face.dot(-spot) > 0.0 and 1.0 - kept > gone:
+								gone = 1.0 - kept
+								where = "%d degrees, crest %.1f m, lens %.2f m over it, ball %.0f m off, at %.1f of the way" % [steep, bulge, over, far, share]
+	t.check("ground the ball climbs stays whole", gone < 0.001, "%.2f of it is gone, %s" % [gone, where])
 
 
-# chase_coverage() for a lens that looks level: how much of a surface at `at` is drawn, seen from the lens.
-func _kept(at: Vector3, ball: Vector3, looks_up: bool) -> float:
+# chase_coverage() for a lens that looks level: how much of a surface at `at` is drawn, seen from the lens. `face` is the
+# way out of that surface.
+func _kept(at: Vector3, ball: Vector3, face: Vector3) -> float:
 	var fraction := at.z / ball.z
 	var radius := Vector2(at.x - ball.x * fraction, at.y - ball.y * fraction).length()
 	var aperture := lerpf(3.8, 1.18 * Tuning.RADIUS, fraction)
 	var edge := smoothstep(aperture, aperture + 1.35, radius)
 	var seen := smoothstep(0.85, 2.6, -at.z) * lerpf(edge, 1.0, smoothstep(0.88, 1.0, fraction))
 	var deck := -0.95 + 0.6 * maxf(0.95 - ball.y, 0.0) * (1.0 - fraction)
-	if looks_up:
-		deck -= ball.y * (1.0 - fraction) * smoothstep(0.7, 0.95, ball.y)
+	var wall := (1.0 - smoothstep(0.35, 0.5, face.y)) * (1.0 - smoothstep(0.4, 0.6, (ball - at).dot(face)))
+	deck -= ball.y * (1.0 - fraction) * smoothstep(0.7, 0.95, ball.y) * wall
 	return lerpf(1.0, seen, smoothstep(deck, deck + 0.5, at.y - ball.y))
