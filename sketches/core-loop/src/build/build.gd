@@ -1367,10 +1367,12 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_speed_tier = ctx.player.speed_tier()
 	scrap.lay_out(ctx.terrain, ctx.terrain.scrap_lines(stage), ctx.flow.stage_def()["scrap_density"], ctx.rng)
 	scrap.lay_trail(ctx.terrain, ctx.terrain.scrap_trail(stage))
+	racks.lay_out(ctx.terrain, stage)
+	for at in racks.on_the_road():
+		scrap.keep_clear(at, racks.CLEAR_M)
 	scrap.note_laid(_kept(LAID, []))
 	scrap.lay_again(_kept(LYING, []))
 	scrap.set_deferred_sync(true)
-	racks.lay_out(ctx.terrain, stage)
 	racks.stand_as_left(_kept(RACKS))
 	_loot_as_left(_kept(LOOT))
 	recompute(true)
