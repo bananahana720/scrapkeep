@@ -28,8 +28,9 @@ void fragment() {
 	// The ledge above throws a line along the top of the bed under it.
 	float under = smoothstep(0.82, 0.97, fract(bed)) * (1.0 - smoothstep(0.6, 0.9, lie.y));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(mix(rock.normal, lie, ease)));
-	ALBEDO = rock.albedo * tint * shade * (1.0 - 0.34 * under) * mix(0.6, 1.0, COLOR.r);
-	AO = rock.occlusion * COLOR.r;
+	vec4 paint = paint_in_range(COLOR);
+	ALBEDO = rock.albedo * tint * shade * (1.0 - 0.34 * under) * mix(0.6, 1.0, paint.r);
+	AO = rock.occlusion * paint.r;
 	AO_LIGHT_AFFECT = 0.38;
 	ROUGHNESS = rock.roughness;
 	SPECULAR = 0.22;

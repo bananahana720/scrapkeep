@@ -72,7 +72,7 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	game.camera.snap(Vector3(toward.x, 0.0, toward.y))
 	var rate := Engine.physics_ticks_per_second
 	var out := {"exit_mps": 0.0, "exit_y": 0.0, "landing": Vector3.INF, "warden_s": -1.0, "warden_mps": 0.0,
-		"roll_mps": -1.0, "broke": [], "top_y": 0.0, "max_mps": 0.0, "min_mps": INF, "trace": [], "end": Vector3.ZERO, "stuck_s": 0.0, "lost": {}}
+		"past_mps": 0.0, "roll_mps": -1.0, "broke": [], "top_y": 0.0, "max_mps": 0.0, "min_mps": INF, "trace": [], "end": Vector3.ZERO, "stuck_s": 0.0, "lost": {}}
 	var next := 0
 	var ticks := 0
 	var still := 0
@@ -144,6 +144,9 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 		if out.exit_mps == 0.0 and at.x < 99.0 and at.z > 484.0:
 			out.exit_mps = mps
 			out.exit_y = at.y
+		# Behind both bends, where nothing of the building can take speed any more. Level, so a fall adds nothing.
+		if out.exit_mps > 0.0 and out.past_mps == 0.0 and at.x <= PAST_X:
+			out.past_mps = Vector2(player.state.velocity.x, player.state.velocity.z).length()
 		if out.exit_mps > 0.0 and out.landing == Vector3.INF:
 			airborne = airborne + 1 if not player.state.grounded else 0
 			if airborne == 0 and out.has("flew"):
@@ -231,6 +234,6 @@ static func describe_loss(d: Dictionary) -> String:
 
 static func describe(name: String, d: Dictionary) -> String:
 	var land: String = "-" if d.landing == Vector3.INF else "(%.0f, %.0f, %.0f)" % [d.landing.x, d.landing.y, d.landing.z]
-	return "%-18s out %4.0f at y %4.0f | down %-16s roll %3.0f | Warden %5.1f s at %3.0f m/s | max %3.0f | end (%.0f, %.0f, %.0f) | broke %s" % [
-		name, d.exit_mps, d.exit_y, land, d.roll_mps, d.warden_s, d.warden_mps, d.max_mps, d.end.x, d.end.y, d.end.z,
+	return "%-18s out %4.0f at y %4.0f, past %2.0f | down %-16s roll %3.0f | Warden %5.1f s at %3.0f m/s | max %3.0f | end (%.0f, %.0f, %.0f) | broke %s" % [
+		name, d.exit_mps, d.exit_y, d.past_mps, land, d.roll_mps, d.warden_s, d.warden_mps, d.max_mps, d.end.x, d.end.y, d.end.z,
 		", ".join(d.broke)]

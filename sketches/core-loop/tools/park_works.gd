@@ -26,6 +26,8 @@ const GROUND_HALF := 800.0
 const TRACK_M := 8.0
 const LIP_M := 12.0
 const DAMP_M := 2.0
+# How much slower a strip dries from its two ends than from its sides: the last four metres fade.
+const DRY_END := 0.07
 const LIP_DROP_M := 5.0
 
 
@@ -164,7 +166,7 @@ static func _lane(marks: PackedByteArray, water: PackedByteArray, row: Dictionar
 				for strip in strips:
 					var low := minf(strip.z, strip.w)
 					var high := maxf(strip.z, strip.w)
-					damp = maxf(damp, minf(minf(across - low, high - across), 0.35 * minf(along - strip.x, strip.y - along)))
+					damp = maxf(damp, minf(minf(across - low, high - across), DRY_END * minf(along - strip.x, strip.y - along)))
 				water[k] = roundi(255.0 * clampf(0.5 + 0.5 * damp / DAMP_M, 0.0, 1.0))
 		before += span
 

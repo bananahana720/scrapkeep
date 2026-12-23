@@ -32,6 +32,11 @@ func ball_position() -> Vector3:
 	return player.ball_position() if sees() else combat.cloak_at
 
 
+# Where the ball is drawn this frame, for a head that follows it.
+func shown_position() -> Vector3:
+	return player.shown_position() if sees() else combat.cloak_at
+
+
 func planar_velocity() -> Vector3:
 	return player.planar_velocity() if sees() else Vector3.ZERO
 

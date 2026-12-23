@@ -215,12 +215,19 @@ class Ctx:
 	var terrain := Ground.new()
 
 
+# The game answers the watch out of the profile; here the stand-in does.
+func _remembers(watch: BeatWatch, ctx: Ctx) -> void:
+	watch.seen_before = ctx.profile.is_seen
+	watch.saw = ctx.profile.mark_seen
+
+
 # The road the game takes: a stage begins, the watch steps, and the opening beat falls by itself.
 func _stage() -> void:
 	var ctx := Ctx.new()
 	var watch := BeatWatch.new()
 	root.add_child(watch)
 	watch.setup(ctx)
+	_remembers(watch, ctx)
 	watch.set_physics_process(false)
 	var heard := []
 	ctx.deep_beat.struck.connect(func(blow: int, beat: Dictionary): heard.append([blow, beat["place"]]))
@@ -246,6 +253,7 @@ func _roll_ball(map_id: String, run_seed: int, seen: Array, from: Vector3, veloc
 	var watch := BeatWatch.new()
 	root.add_child(watch)
 	watch.setup(ctx)
+	_remembers(watch, ctx)
 	watch.set_physics_process(false)
 	ctx.run.run_seed = run_seed
 	ctx.terrain.park["map"] = map_id
@@ -334,6 +342,7 @@ func _owed() -> void:
 	var watch := BeatWatch.new()
 	var ctx := Ctx.new()
 	watch.ctx = ctx
+	_remembers(watch, ctx)
 	var place: Dictionary = BeatRows.of("park_dam").filter(func(row): return row["id"] == "stoplogs")[0]
 	var here := func(run_seed: int) -> bool: return BeatWatch.roll("park_dam", run_seed, 1, watch.owed).any(func(row): return row["id"] == "stoplogs")
 	t.check("the first place comes in every run, seen or not", range(100).all(here))
@@ -454,6 +463,7 @@ func _watch(ctx: Ctx) -> BeatWatch:
 	var watch := BeatWatch.new()
 	root.add_child(watch)
 	watch.setup(ctx)
+	_remembers(watch, ctx)
 	watch.set_physics_process(false)
 	ctx.events.stage_entered.emit(1, false)
 	watch.rows = []

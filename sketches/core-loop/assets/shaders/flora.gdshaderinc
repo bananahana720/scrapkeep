@@ -3,6 +3,7 @@
 // tools/blender/plants/models.py.
 #include "res://assets/shaders/plant_lens.gdshaderinc"
 #include "res://assets/shaders/wall_carries.gdshaderinc"
+#include "res://assets/shaders/painted.gdshaderinc"
 
 uniform vec4 ball = vec4(0.0);		// centre, radius; 0 radius = no ball
 uniform vec2 near_fade = vec2(-2.0, -1.0);	// this step appears across these metres

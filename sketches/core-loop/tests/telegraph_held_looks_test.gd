@@ -1,6 +1,7 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
@@ -65,20 +66,16 @@ func _run() -> void:
 		held_all = held_all and is_instance_valid(mat) and mat.get_reference_count() >= 2
 	_t.check("the batched line mark materials stay held after their marks are freed", held_all, str(first_layers.keys()))
 	_t.check("the shell rim look is held after its shells are freed", Projectile._held_rim != null and Projectile._held_rim == first_rim)
-	# Per-instance tint independence: two live rings sharing the pooled fill material keep distinct tints.
+	# Per-instance independence: two floor rings share the light's material and keep their own tones.
 	var ring_a: Node3D = Telegraph.ring(world, Flat.new(), Threat.Type.INSTANT, Vector3(0.0, 0.0, 0.0), 4.0)
-	var ring_b: Node3D = Telegraph.ring(world, Flat.new(), Threat.Type.INSTANT, Vector3(12.0, 0.0, 0.0), 4.0)
-	var col_a := Color(0.95, 0.25, 0.15, 0.8)
-	var col_b := Color(0.2, 0.8, 0.35, 0.45)
-	ring_a.painter().tint("fill", col_a)
-	ring_b.painter().tint("fill", col_b)
-	var a_fill: Dictionary = ring_a.painter().drawn_layers().get("fill", {})
-	var b_fill: Dictionary = ring_b.painter().drawn_layers().get("fill", {})
-	_t.check("concurrent pooled fills keep independent tints while sharing one material",
-		a_fill.get("material") != null and a_fill.get("material") == b_fill.get("material")
-		and (a_fill.get("tint", Color.BLACK) as Color).is_equal_approx(col_a)
-		and (b_fill.get("tint", Color.BLACK) as Color).is_equal_approx(col_b),
-		"a=%s b=%s" % [a_fill.get("tint"), b_fill.get("tint")])
+	var ring_b: Node3D = Telegraph.ring(world, Flat.new(), Threat.Type.INSTANT, Vector3(12.0, 0.0, 0.0), 4.0, 3.5, Palette.AMBER)
+	var a: MeshInstance3D = ring_a.light()
+	var b: MeshInstance3D = ring_b.light()
+	var tone_a: Color = a.get_instance_shader_parameter("tone")
+	var tone_b: Color = b.get_instance_shader_parameter("tone")
+	_t.check("concurrent floor marks keep their own tones while sharing one material",
+		a.material_override == b.material_override and tone_a.is_equal_approx(Palette.HAZARD) and tone_b.is_equal_approx(Palette.AMBER),
+		"a=%s b=%s" % [tone_a, tone_b])
 	ring_a.free()
 	ring_b.free()
 	world.free()

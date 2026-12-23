@@ -38,8 +38,8 @@ func _check_bosses(t) -> void:
 	for boss in ["brindle", "waking", "mind"]:
 		var selected := CodexEntries.for_boss(boss)
 		t.eq("%d rows for %s" % [counts[boss], boss], selected.size(), counts[boss])
-		var matching := rows.filter(func(row): return String(row.get("id", "")).begins_with(boss + "_"))
-		t.eq("all includes rows for " + boss, matching, selected)
+		var ids := func(list: Array) -> Array: return list.map(func(row): return String(row.get("id", "")))
+		t.eq("all includes rows for " + boss, ids.call(rows).filter(func(id): return id.begins_with(boss + "_")), ids.call(selected))
 		t.check("matching prefix for " + boss, selected.all(func(row): return String(row.get("id", "")).begins_with(boss + "_")))
 	t.eq("Brindle table preserved", CodexEntries.for_boss("brindle"), CodexEntries.ENTRIES)
 	t.eq("Waking table selected", CodexEntries.for_boss("waking"), CodexEntries.WAKING)

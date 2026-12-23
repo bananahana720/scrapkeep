@@ -1,6 +1,6 @@
 extends SceneTree
 
-# smoke: timeout=300s
+# smoke: timeout=420s
 # What somebody in Camp wishes for (camp_wishes.gd, wish_thing.gd, camp_wish.gd), in a real park:
 #   - it waits where its row says, only while its wish is open, and a ball that takes it keeps its speed;
 #   - the hook finds it, and hooking takes it too;
@@ -10,8 +10,13 @@ extends SceneTree
 #   - an old profile, a broken row in a profile or a row with a part missing breaks nothing;
 #   - with the game's own rows one thing waits, in its own park and nowhere else, and nobody else in Camp wishes;
 #   - each of them stands clear in its own place there, the hook finds it, and it costs no speed;
-#   - one that sits on a pole turns, and whirls when the ball rolls by.
-# The parks are run at 90 and at 120 Hz, with a thing that hangs from an arm and with one that sits on a pole.
+#   - one that sits on a pole turns, and whirls when the ball rolls by;
+#   - rubbed bright, a thing keeps its lamps;
+#   - its place in the yard is off the ways the ball takes from the start, and in sight from there;
+#   - a hook aimed at a machine beside it takes the machine, and takes the thing only where that covers the machine;
+#   - closing the game with it on the ball and going on with the run keeps it there, and after a crash it is in one
+#     place, on the ball or on its post.
+# The parks are run at 60, 90 and 120 Hz, with a thing that hangs from an arm and with one that sits on a pole.
 #
 #   --plant-wish-won-lost   the won run ends as a lost one
 #   --plant-wish-lost-won   the lost run ends as a won one
@@ -31,6 +36,9 @@ const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const WishThing := preload("res://src/world/wish_thing.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
+const Layout := preload("res://src/world/camp_layout.gd")
+const Kit := preload("res://src/world/camp_kit.gd")
+const Continued := preload("res://tests/support/continued_run.gd")
 
 const WHO := "runner_gunner"
 const AT := Vector2(-60.0, -560.0)
@@ -42,6 +50,12 @@ const PATH := "user://camp_wish_test/profile.json"
 const ROLL := 20.0
 const AHEAD_M := 45.0
 const CLEAR_M := 2.6
+# How far a post in the yard keeps from the straight ways out of the start, and how far off and aside it may stand.
+const WAY_M := 4.5
+const SIGHT_M := 45.0
+const SIGHT_DEG := 30.0
+# How far beside the thing, seen from the ball, a machine behind it has to be for the hook to take the machine.
+const COVER_M := 1.8
 
 var _t := T.new("camp_wish_test")
 var _game
@@ -66,7 +80,9 @@ func _run() -> void:
 		_plant(CampWish, "func _spin(_id: String) -> void:\n", "\treturn\n")
 	_table()
 	_view()
+	_lamps()
 	Wishes.use()
+	_yard()
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = Game.LAUNCH_TABLE
@@ -77,7 +93,7 @@ func _run() -> void:
 	_game.screens.prologue_enabled = false
 	_thing = _game.world.wish
 	await _own_rows()
-	for hz in [90, 120]:
+	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
 		for id: String in [WHO, ON_TOP]:
 			_who = id
@@ -144,6 +160,7 @@ func _own_place() -> void:
 		var close: Array = _game.get_world_3d().direct_space_state.intersect_shape(room).filter(func(hit): return hit.collider.name != "Bite")
 		_t.check("with open air round it", close.is_empty(), str(close.map(func(hit): return hit.collider.get_path())))
 		_reach(_thing.hook_at())
+		_beside_a_machine(_thing.hook_at())
 		var with: float = await _roll_into(waits)
 		_t.eq("rolling into it takes it", Wishes.carried(_game.run), _who)
 		_t.near("at no cost in speed", with, await _roll_into(waits), 0.3)
@@ -313,9 +330,122 @@ func _view() -> void:
 	thing.free()
 
 
+# A lamp has no metal to rub.
+func _lamps() -> void:
+	var source := Node3D.new()
+	for slot in ["camp_bulb", "camp_iron"]:
+		var mesh := MeshInstance3D.new()
+		mesh.name = slot
+		mesh.mesh = BoxMesh.new()
+		mesh.mesh.material = StandardMaterial3D.new()
+		mesh.mesh.material.resource_name = slot
+		source.add_child(mesh)
+		mesh.owner = source
+	var scene := PackedScene.new()
+	scene.pack(source)
+	source.free()
+	var path := PATH.get_base_dir().path_join("lamp.tscn")
+	_t.eq("a model with a lamp is written", ResourceSaver.save(scene, path), OK)
+	Wishes.use({"a": ROW.merged({"model": path}, true)})
+	for clean in [false, true]:
+		var thing := WishThing.view("a", Vector3.ONE, clean)
+		var wears := {}
+		for mesh: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+			wears[String(mesh.name)] = mesh.get_surface_override_material(0)
+		_t.eq("its lamp shines, rubbed bright or not", wears.get("camp_bulb"), Kit.material("bulb"))
+		_t.eq("and its iron is as it should be", wears.get("camp_iron"), Kit.polished("iron") if clean else Kit.material("iron"))
+		thing.free()
+
+
+func _yard() -> void:
+	for id: String in Wishes.ids():
+		var at: Vector2 = Wishes.row(id)["yard"]["at"]
+		var close := []
+		for place: String in Layout.PLACES:
+			var near := Geometry2D.get_closest_point_to_segment(at, Layout.START, Layout.spot(place))
+			if near.distance_to(at) < WAY_M:
+				close.append("%s %.1f m" % [place, near.distance_to(at)])
+		_t.eq("%s: its post stands off every way out of the start" % id, close, [])
+		var from := at - Layout.START
+		_t.check("and in sight from there", from.length() < SIGHT_M
+			and absf(rad_to_deg(from.angle_to(Layout.spot("gate") - Layout.START))) < SIGHT_DEG, str(from))
+
+
+# A ball goes for a machine with the thing near its line: aimed at the middle of the machine, first out of nothing and
+# then with the thing as the last look's choice, which is held on to a little.
+func _beside_a_machine(bite: Vector3) -> void:
+	var kit = _game.player.kit
+	var space: PhysicsDirectSpaceState3D = _game.get_world_3d().direct_space_state
+	var ball := bite + Vector3(0.0, 0.5, 18.0)
+	var eye := ball + Vector3(0.0, 1.0, 4.0)
+	var machine := StaticBody3D.new()
+	machine.collision_layer = Augments.ENEMY_MASK
+	machine.add_to_group("enemy")
+	_game.add_child(machine)
+	var took := func(off: Vector3, held: bool) -> bool:
+		kit.lock_body = null
+		kit.aim = Harpoon.target(kit, _game.tuning, space, [], eye, eye.direction_to(bite), ball) if held else {}
+		machine.global_position = bite + off
+		var aim: Dictionary = Harpoon.target(kit, _game.tuning, space, [machine], eye, eye.direction_to(machine.global_position), ball)
+		return aim.get("body") == machine
+	for held in [false, true]:
+		var how := "held on to before" if held else "at first look"
+		_t.check("a machine in front of it is hooked, %s" % how, took.call(Vector3(0.0, 0.0, 5.0), held))
+		for side: float in [-1.0, 1.0]:
+			_t.check("one beside it too", took.call(Vector3(2.0 * side, 0.0, 0.0), held))
+			var least := 0.0
+			while least < 6.0 and not took.call(Vector3(least * side, 0.0, -5.0) * Vector3(27.0 / 22.0, 1.0, 1.0), held):
+				least += 0.1
+			print("camp_wish_test: %s, a machine 5 m behind the thing is hooked from %.1f m beside it on" % [how, least])
+			_t.check("and one behind it, as soon as the thing no longer covers it", least <= COVER_M, "%.1f m" % least)
+	machine.free()
+
+
+func _closed_and_continued() -> void:
+	_who = WHO
+	var kept = Continued.new(self, "camp_wish_test_run")
+	for crash in [false, true]:
+		await kept.start(1)
+		_game = kept.game
+		_game.ctx.calm = true
+		_game.ctx.profile.unlock_pilot(WHO)
+		var from: Vector3 = _game.ctx.terrain.spawn_point(1) + _game.ctx.terrain.entry_heading(1) * AHEAD_M
+		Wishes.use({WHO: ROW.merged({"map": String(_game.ctx.terrain.map().park["map"]), "at": Vector2(from.x, from.z)}, true)})
+		_game.flow.enter_stage(1, Vector3.ZERO, false)
+		await kept.built()
+		var waits: Variant = _game.world.wish.waits_at()
+		if not _t.check("it waits before the game is closed", waits != null):
+			break
+		await _roll_into(waits)
+		_t.eq("and rides on the ball", Wishes.carried(_game.run), WHO)
+		if not crash:
+			_game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		kept.close()
+		_game = kept.boot()
+		await _frames(2)
+		# A test's game begins with an empty profile.
+		_game.ctx.profile.unlock_pilot(WHO)
+		_t.check("the run goes on after %s" % ("a crash" if crash else "the window was closed"), _game.flow.resume_run())
+		await kept.built()
+		await _frames(3)
+		var rides := Wishes.carried(_game.run) == WHO
+		_t.check("it is in one place", rides != (_game.world.wish.waits_at() != null), "on the ball: %s" % rides)
+		_t.eq("and the ball shows it when it is there", _hung(), WHO if rides else "")
+		if not crash:
+			_t.check("closed in good order, that is the ball", rides)
+			_game.flow.end_run_summary(true)
+			await _frames(3)
+			_t.check("and a won run still brings it home", Wishes.is_home(_game.ctx.profile, WHO))
+		kept.close()
+	_game = null
+
+
 func _end() -> void:
+	_game.free()
+	await _closed_and_continued()
 	Wishes.use()
-	_game.queue_free()
+	if _game != null:
+		_game.free()
 	await _frames(2)
 	quit(_t.verdict())
 
