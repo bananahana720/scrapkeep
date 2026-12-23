@@ -185,17 +185,16 @@ func _zone(label: String, map_script: GDScript) -> void:
 		fan_ok = fan_ok and SetDressing.blocked(rows, Vector2(fan.position.x, fan.position.z), 0.0) == "" \
 			and not players.is_empty() and (players[0] as AnimationPlayer).is_playing()
 	_t.check("%s %d yard fans spin, none in a keep-out" % [label, fans.size()], fan_ok)
-	# Sky: mesas and landmarks stand well past the play bounds.
+	# Sky: mesas and the cloud plane stand past the play bounds (the four ropeway machines were removed in afbb286bfa).
 	var sky := scenery.get_node("Sky")
-	var far_ok := true
 	var mesas := sky.get_node("DistantMesas") as MultiMeshInstance3D
-	for xf: Transform3D in mesas.get_meta("placements"):
+	var placements: Array = mesas.get_meta("placements")
+	var far_ok := placements.size() == 7
+	for xf: Transform3D in placements:
 		var o: Vector3 = xf.origin
 		far_ok = far_ok and Vector2(o.x, o.z).length() >= 400.0
-	for landmark in ["Loom", "Blades", "CradleA", "CradleB"]:
-		var view := sky.get_node(landmark) as Node3D
-		far_ok = far_ok and Vector2(view.position.x, view.position.z).length() >= 400.0
-	_t.check("%s mesas and landmarks stand 400 m out, past the 300 m play bounds" % label, far_ok)
+	var cloud_plane := sky.get_node_or_null("CloudPlane") as MeshInstance3D
+	_t.check("%s seven distant mesas stand 400 m out, past the 300 m play bounds, over CloudPlane" % label, far_ok and cloud_plane != null)
 	# Nothing here is a collider or a body.
 	_t.eq("%s the dress adds no collision object" % label, _count(scenery, "CollisionObject3D"), 0)
 	_t.eq("%s the dress adds no collision shape" % label, _count(scenery, "CollisionShape3D"), 0)
