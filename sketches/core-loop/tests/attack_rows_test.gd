@@ -1,5 +1,6 @@
 # 2026-10-12, W13 smoke triage: class c re-pin for 8bfcc13; earlier ROWS changes b50a7e8, d37f62c, 17c0b65.
 # ROWS hash 1435315606 -> 997489691; merged impact voice rows, not a design number.
+# PLANT --plant-unused-warden -> [voices by reference]
 extends SceneTree
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -8,6 +9,8 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+# The Wardens whose fights have blows of their own. Each names the rows it uses in ATTACK_IDS.
+const WARDEN_FIGHTS := [preload("res://src/combat/warden_islands.gd")]
 
 # The attack rows of ATTACK-READS.md (prerequisite A) are a frozen contract: one row per
 # attack ID the document names, all eight fields, an allegiance colour from the runtime
@@ -107,10 +110,17 @@ func _reserved(id: String) -> bool:
 	# (combat/rogue.gd), which sit outside the roster and the document.
 	if row["owner_kind"] == "rogue":
 		return Rogue.ROWS.has(String(row["owner"]))
-	# 2026-12-23: a Warden whose fight has blows of its own names them here, outside the document.
+	# 2026-12-23: a Warden whose fight has blows of its own names them itself, outside the document.
 	if row["owner_kind"] == "warden":
-		return true
+		return id in _warden_blows()
 	return row["owner_kind"] == "roster" and (owner.has("world") or owner.has("priority"))
+
+
+func _warden_blows() -> Array:
+	var out := []
+	for fight in WARDEN_FIGHTS:
+		out.append_array(fight.ATTACK_IDS.values())
+	return out
 
 
 func _check_fields() -> void:
@@ -167,8 +177,11 @@ func _check_palette() -> void:
 
 func _check_references() -> void:
 	var bad: Array[String] = []
-	for id in EventKinds.ATTACK_ROWS:
-		var row := EventKinds.attack_row(id)
+	var rows: Dictionary = EventKinds.ATTACK_ROWS.duplicate()
+	if "--plant-unused-warden" in OS.get_cmdline_user_args():
+		rows["W99"] = rows["W08"]
+	for id in rows:
+		var row: Dictionary = rows[id]
 		var owner := String(row["owner"])
 		match String(row["owner_kind"]):
 			"roster":
@@ -189,6 +202,8 @@ func _check_references() -> void:
 				# The source of a Warden's hits, whatever family it is of.
 				if owner != "warden":
 					bad.append("%s warden %s" % [id, owner])
+				if id not in _warden_blows():
+					bad.append("%s is no blow of any Warden's fight" % id)
 			"class":
 				var def := ClassDef.by_id(owner)
 				if def == null:
@@ -200,6 +215,9 @@ func _check_references() -> void:
 					bad.append("%s pilot_any %s" % [id, owner])
 			_:
 				bad.append("%s owner_kind %s" % [id, row["owner_kind"]])
+	for id in _warden_blows():
+		if rows.get(id, {}).get("owner_kind", "") != "warden":
+			bad.append("%s, a blow of a Warden's fight, has no row of a Warden" % id)
 	# enemy._facts_row tells a rogue's two rows apart by lane: each rogue has one lane attack,
 	# so it owns one lane row and one row for its ring.
 	for owner in Rogue.ROWS:

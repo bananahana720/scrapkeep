@@ -534,8 +534,10 @@ func anchor_velocity() -> Vector3:
 
 
 # The hook means this Warden before the small machines around it. One whose fight says when it lies open is no target
-# for the hook until then.
+# for the hook until then, and it may say that apart.
 func draws_hook() -> bool:
+	if mount_driver != null and mount_driver.has_method("draws_hook"):
+		return mount_driver.draws_hook()
 	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
 
 
@@ -1014,6 +1016,26 @@ func wear_solid(skeleton: Skeleton3D) -> void:
 	if WardenSolid.fits(mounting, skeleton):
 		_solid = WardenSolid.new(self, mounting, skeleton)
 		_drum.disabled = true
+
+
+# The point of him that is nearest to this one: of his picture, or of the plain drum when he wears none.
+func nearest_point(point: Vector3) -> Vector3:
+	if _solid != null:
+		return _solid.nearest(point)
+	var local := global_transform.affine_inverse() * point
+	var flat := Vector2(local.x, local.z).limit_length(RADIUS)
+	return global_transform * Vector3(flat.x, clampf(local.y, -HALF_HEIGHT, HALF_HEIGHT), flat.y)
+
+
+# Where a blow on his picture lights up, or INF when the plain drum says it.
+func struck_point(from: Vector3) -> Vector3:
+	return _solid.nearest(from) if _solid != null else Vector3.INF
+
+
+# His last part was broken a while ago and he has finished falling.
+func give_out() -> void:
+	_armed = hp
+	take_damage(hp)
 
 
 func _build_body() -> void:

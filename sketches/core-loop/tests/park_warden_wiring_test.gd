@@ -350,6 +350,8 @@ func _check_park(game, path: String, stage: int) -> void:
 				script = "dam"
 			elif variant == "meltdown":
 				script = "flume"
+			elif mounting == "under_island":
+				script = "islands"
 			t.eq(label + " driver script", w.mount_driver.get_script().resource_path, "res://src/combat/warden_%s.gd" % script)
 	else:
 		t.check(label + " no mount driver", w.mount_driver == null)
