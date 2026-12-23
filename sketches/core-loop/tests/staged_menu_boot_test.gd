@@ -36,6 +36,14 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+# A seat is empty if its portrait has left before the live cockpit under it is ready to be seen.
+func _seats_filled(screens) -> bool:
+	for card in screens.class_cards():
+		if card.portrait_texture() == null or (card.preview_visible() and not card.preview.prepared()):
+			return false
+	return true
+
+
 func _run() -> void:
 	# 1. Fresh-process static closure guard on main.tscn.
 	var scene := load("res://main.tscn") as PackedScene
@@ -125,10 +133,12 @@ func _run() -> void:
 	game.screen_key(KEY_2)
 	var got_shot := false
 	var looked := false
+	var seats_stayed := true
 	frames = 0
 	while not game.gameplay_ready() and frames < FRAMES_MAX:
 		await process_frame
 		frames += 1
+		seats_stayed = seats_stayed and _seats_filled(game.screens)
 		var shot = game.screens.find_child("Boarding", true, false)
 		if shot != null and shot.is_visible_in_tree() and shot.get_child_count() == 1:
 			got_shot = shot.get_child(0).prepared() and shot.get_child(0).def.id == game.flow.classes[0].id
@@ -141,6 +151,7 @@ func _run() -> void:
 	await process_frame
 	_t.check("right stick turns the cockpit before control", looked)
 	_t.check("one live cockpit takes over the waiting shot", got_shot)
+	_t.check("no seat goes empty while the park loads", seats_stayed)
 
 	_t.check("background gameplay loader finishes within frame limit", game.gameplay_ready(), "%d frames" % frames)
 	_t.check("every core gameplay module is wired after background load",

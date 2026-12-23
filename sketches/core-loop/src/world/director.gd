@@ -301,7 +301,9 @@ func _spot_supported(spot: Vector2, max_slope: float) -> bool:
 	return terrain == null or _support_slope(spot) <= max_slope
 
 
-func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "") -> int:
+# A caller that gives a tag can find its own machines again: here while they are on their way, and as "called_by" on
+# the machine once it stands.
+func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "", tag := "") -> int:
 	if dial_stage > 0:
 		kind_name = PackMuster.stand_in(kind_name, world, dial_stage)
 	count = mini(count, PackMuster.MAX_PACK)
@@ -373,6 +375,8 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 			"requested": true, "role": role, "vignette": vignette}
 		if affix != "":
 			arrival["affix"] = affix
+		if tag != "":
+			arrival["tag"] = tag
 		arrivals.append(arrival)
 		taken.append(chosen)
 		queued += 1
@@ -380,6 +384,30 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		_rank_last(queued, ball)
 		_pack_seq += 1
 	return queued
+
+
+func on_the_way(tag: String) -> int:
+	return arrivals.filter(func(a: Dictionary) -> bool: return a.get("tag", "") == tag).size()
+
+
+# Machines without a tag are the park's own, and nobody calls those off.
+func call_off(tag: String) -> void:
+	if tag == "":
+		return
+	arrivals.assign(arrivals.filter(func(a: Dictionary) -> bool: return a.get("tag", "") != tag))
+
+
+# The first of these kinds that still comes, or else the first of the stage's own packs. A broken camp stops its kind.
+# "" when nobody comes any more.
+func kind_that_comes(wanted: Array) -> String:
+	for kind: String in wanted:
+		if not _stopped_kinds.has(kind):
+			return kind
+	for pack in authored:
+		for kind: String in pack.kinds:
+			if not _stopped_kinds.has(kind):
+				return kind
+	return ""
 
 
 func _rank_last(count: int, ball: Vector2) -> void:
@@ -438,6 +466,8 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 					spawn["elite"] = true
 				if a.has("requested"):
 					spawn["requested"] = true
+				if a.has("tag"):
+					spawn["tag"] = a["tag"]
 				if a.has("home"):
 					spawn["home"] = a["home"]
 				if a.has("rank"):
@@ -551,6 +581,11 @@ func trigger_risk_beacon(count := 1) -> float:
 	credits_accrued += bonus
 	release_banked_credits("surge", true)
 	return bonus
+
+
+# The stakes end with the Warden. What is already on its way still lands.
+func clear_risk_beacons() -> void:
+	risk_beacons = 0
 
 
 func release_banked_credits(kind: String, force := false) -> float:

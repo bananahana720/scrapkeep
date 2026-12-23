@@ -10,10 +10,15 @@ render_mode cull_disabled;
 // the old water left.
 uniform float front_m = -10000.0;
 uniform float body_m = 300.0;
+// The bowl, and how deep the flood stands at its crest and behind it: trough_water.gdshader draws the same.
+uniform float radius_m = 7.0;
+uniform float flat_m = 2.0;
+uniform float crest_deep_m = 4.6;
+uniform float body_deep_m = 2.6;
 uniform sampler2DArray boards_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray boards_nr : filter_linear_mipmap_anisotropic, repeat_enable;
 
-const float LIT_AHEAD_M = 80.0;
+const float SPRAY_M = 26.0;
 const float STAVE_M = 0.2;
 const float BOARD_M = 2.0;
 const vec2 LENGTHS_M = vec2(3.2, 6.0);
@@ -33,10 +38,27 @@ instance uniform vec2 bow = vec2(0.0);
 // One leak at most in each stretch of LEAK_CELL_M: metres down the trough, negative on its left side, 0 for none.
 uniform float leaks[90];
 const float LEAK_CELL_M = 12.0;
+// How far up the outside wall the fast water leans, at the start of each of the same stretches.
+uniform float leans[90];
+// The sheet's edge meets the wall at this share of the depth in the middle.
+const float EDGE_SHARE = 0.75;
+// Boards stay wet this far over the water, and where the crest has just been until this far behind it.
+const float WET_OVER_M = 1.3;
+const vec2 DRIES_M = vec2(14.0, 80.0);
 
 varying float ahead_m;
 varying vec2 at_m;
 varying float over_line_m;
+
+// Metres the flood has left wet over this point of the wall, below 0 where it is dry. `behind` is metres behind the front.
+float wet_over(float arc, float along, float behind) {
+	float cell = clamp(along / LEAK_CELL_M, 0.0, 88.99);
+	float leaned = mix(leans[int(cell)], leans[int(cell) + 1], fract(cell)) * mix(1.0, 0.2, smoothstep(8.0, 40.0, behind));
+	float turned = sign(arc) * max(abs(arc) - flat_m * 0.5, 0.0) / radius_m - leaned;
+	float stands = EDGE_SHARE * mix(crest_deep_m * smoothstep(0.0, 5.0, behind), body_deep_m, smoothstep(5.0, 26.0, behind));
+	float was = mix(EDGE_SHARE * crest_deep_m + 0.6, 0.0, smoothstep(DRIES_M.x, DRIES_M.y, behind));
+	return max(stands + WET_OVER_M, was) - radius_m * (1.0 - cos(turned));
+}
 
 float dice(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -184,11 +206,14 @@ void fragment() {
 	iron_tint *= 1.0 - max(rim * 0.55, nail * 0.6);
 	bump = mix(bump, iron_bump, iron);
 
-	// Today's flood: light runs ahead of it, and what it has passed is wet.
-	float coming = (1.0 - smoothstep(0.0, LIT_AHEAD_M, ahead_m)) * (1.0 - smoothstep(body_m, body_m + 60.0, -ahead_m));
-	float wet = (1.0 - smoothstep(-4.0, 6.0, ahead_m)) * (1.0 - smoothstep(body_m, body_m + 200.0, -ahead_m));
-	float ripple = sin(at_m.y * 0.55 + at_m.x * 0.4 - TIME * 1.7) + sin(at_m.y * 0.31 - at_m.x * 0.55 - TIME * 1.1) + sin(at_m.y * 0.83 + at_m.x * 0.16 - TIME * 2.3);
-	float glint = pow(clamp(ripple / 3.0 * 0.5 + 0.5, 0.0, 1.0), 4.0);
+	// Today's flood: a dark wet strip over its edge, torn along the top, with runs hanging down out of it. Spray darkens the
+	// boards in drops before it arrives.
+	float reached = ahead_m - (cloud(at_m * vec2(1.7, 0.6)) - 0.5) * 9.0;
+	float drops = smoothstep(0.55, 0.62, cloud(at_m * vec2(11.0, 8.0)) + 0.35 * (1.0 - smoothstep(4.0, SPRAY_M, reached))) * (1.0 - smoothstep(SPRAY_M * 0.6, SPRAY_M, reached)) * smoothstep(-12.0, 0.0, reached);
+	float torn = (cloud(vec2(at_m.y * 0.55, 5.0)) - 0.5) * 1.3 + (cloud(vec2(at_m.y * 3.7, at_m.x * 0.8)) - 0.5) * 0.7;
+	float strip = smoothstep(-0.08, 0.08, wet_over(at_m.x, at_m.y, max(-ahead_m, 0.0)) + torn);
+	float wet = max((1.0 - smoothstep(-2.0, 4.0, reached)) * strip, drops * 0.8) * (1.0 - smoothstep(body_m, body_m + 200.0, -ahead_m));
+	wet *= FRONT_FACING ? 0.0 : 1.0;
 	vec3 colour = mix(wood, iron_tint, iron);
 	rough = mix(rough, 0.55 + iron_nr.a * 0.3, iron);
 
@@ -201,9 +226,8 @@ void fragment() {
 	float scale = inversesqrt(max(max(dot(across, across), dot(along, along)), 1e-12));
 	NORMAL = normalize(n + (across * bump.x + along * bump.y) * scale * close);
 
-	ALBEDO = colour * mix(1.0, 0.42, wet * (1.0 - soaked * 0.6));
-	EMISSION = vec3(0.50, 0.78, 0.74) * glint * coming * 0.16;
-	ROUGHNESS = mix(rough, 0.22, max(max(wet, leak_wet * 0.8), seep * 0.4) * (1.0 - iron * 0.5));
+	ALBEDO = colour * mix(1.0, 0.28, wet * (1.0 - soaked * 0.6));
+	ROUGHNESS = mix(rough, 0.16, max(max(wet, leak_wet * 0.8), seep * 0.4) * (1.0 - iron * 0.5));
 	METALLIC = iron * 0.35;
 	SPECULAR = 0.4;
 }

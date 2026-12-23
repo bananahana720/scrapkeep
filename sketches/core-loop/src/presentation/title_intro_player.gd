@@ -14,7 +14,10 @@ const Wordmark := preload("res://src/ui/wordmark.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const BrindleFigure := preload("res://src/presentation/brindle_figure.gd")
 
+const FACE_LAYER := 1 << 10
+const FACE_LIGHT := {"color": Color("ffdcb4"), "energy": 2.0, "rotation": Vector3(-30.0, 32.0, 0.0)}
 const SET_AT := Vector3(600.0, 0.0, 0.0)
 const LAYER := 6
 const INK := Color("17141a")
@@ -36,7 +39,10 @@ const BOSS_MODELS := {
 	"waking": "res://assets/models/bosses/boss_waking_base.glb",
 	"mind": "res://assets/models/warden_mind.glb",
 }
-const SCOOTER := "res://assets/models/bosses/boss_brindle_scooter.glb"
+const SCOOTER := "res://assets/models/world_one/fd_scooter.glb"
+# Where he stands on what he drives, and what he does there. The machine and the scooter are turned around, so ahead is -Z.
+const BRINDLE_ON_DECK := {"at": Vector3(0.0, 3.05, -3.6), "scale": 1.0, "move": "scale_watch"}
+const BRINDLE_ON_SCOOTER := {"at": Vector3(0.0, 0.7, 0.0), "scale": 0.8, "move": "desk_work"}
 const CHASER := "res://assets/models/world_one/enemy_chaser.glb"
 const BARGE := "res://assets/models/moss_hover_barge.glb"
 const DIG_PARTS := "res://assets/models/dig_mechanical/"
@@ -85,12 +91,26 @@ var _tweens: Array[Tween] = []
 static var _finishes := {}
 var _catcher: Node
 var _antics
+# The title's sun stands behind Brindle. This one is in front of him and lights nobody else.
+var _face_light: DirectionalLight3D
 
 
 func setup(stage_host: Node) -> void:
 	name = "TitleIntroPlayer"
 	host = stage_host
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_face_light = DirectionalLight3D.new()
+	_face_light.name = "BrindleFaceLight"
+	_face_light.light_color = FACE_LIGHT.color
+	_face_light.light_energy = FACE_LIGHT.energy
+	_face_light.rotation_degrees = FACE_LIGHT.rotation
+	_face_light.light_cull_mask = FACE_LAYER
+	_face_light.shadow_caster_mask = FACE_LAYER
+	_face_light.shadow_enabled = true
+	_face_light.directional_shadow_max_distance = 30.0
+	_face_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_face_light.visible = false
+	host.stage.add_child(_face_light)
 	set_process(false)
 
 
@@ -198,6 +218,7 @@ func _finish(skipped: bool) -> void:
 	_picture = null
 	_postcard = null
 	_postcard_env = null
+	_face_light.visible = false
 	_props.clear()
 	_antics = null
 	if is_instance_valid(_layer):
@@ -240,6 +261,8 @@ func _build_set() -> void:
 			_subject = _model(BOSS_MODELS[String(_row.boss)], "Subject", 9.0)
 			if _subject != null:
 				_subject.rotation.y = PI
+				if _row.boss == "brindle":
+					_seat_brindle(_subject, BRINDLE_ON_DECK)
 		"world":
 			_subject = _shell("pylon_engineer", "Subject")
 	if _subject == null:
@@ -265,10 +288,13 @@ func _build_set() -> void:
 		if machine != null:
 			machine.position = Vector3(0.0, 0.0, -160.0)
 			machine.rotation.y = PI + 0.4
-		var scooter := _model(SCOOTER, "Scooter", 1.4)
+			if _row.cameo == "brindle":
+				_seat_brindle(machine, BRINDLE_ON_DECK)
+		var scooter := _model(SCOOTER, "Scooter", 2.4)
 		if scooter != null:
-			scooter.position = Vector3(30.0, 0.7, -160.0)
+			scooter.position = Vector3(30.0, 0.0, -160.0)
 			scooter.rotation.y = PI
+			_seat_brindle(scooter, BRINDLE_ON_SCOOTER)
 		var span := float(ROLLCALL.size() - 1) * 0.5
 		for i in ROLLCALL.size():
 			var mate := _shell(String(ROLLCALL[i][0]), "Mate%d" % i)
@@ -351,6 +377,25 @@ func _postcard_piece(piece: Dictionary) -> void:
 	model.scale = piece.scale
 	model.rotation_degrees.y = float(piece.yaw_deg)
 	_postcard.add_child(model)
+
+
+func _seat_brindle(on: Node3D, place: Dictionary) -> void:
+	var stand_in := on.find_child("Admiral", true, false) as Node3D
+	if stand_in != null:
+		stand_in.hide()
+	var art := {}
+	for kind in BrindleFigure.ART_KINDS:
+		art[kind] = load(BrindleFigure.ART % kind)
+	var brindle := BrindleFigure.new()
+	on.add_child(brindle)
+	brindle.build(load(BrindleFigure.MODEL), art)
+	brindle.position = place.at
+	brindle.scale = Vector3.ONE * float(place.scale)
+	brindle.empty_handed()
+	brindle.play(place.move)
+	for view: VisualInstance3D in brindle.find_children("*", "VisualInstance3D", true, false):
+		view.layers |= FACE_LAYER
+	_face_light.visible = true
 
 
 func _shell(class_id: String, label: String) -> Node3D:
@@ -519,7 +564,7 @@ func _enter_shot(shot: Dictionary) -> void:
 			camera.fov = float(_row.postcard.camera.fov)
 	var card: Array = _row.card
 	var lines: Array = _row.lines
-	var sfx: Array = _row.sfx
+	var sfx: Array = _row.get("sfx", ["", "", ""])
 	match kind:
 		"postcard":
 			_caption(String(lines[0]), Vector2(0.03, 0.05))
@@ -614,6 +659,9 @@ func _frame_shot(kind: String, t: float) -> void:
 				at = Vector3(0.8, 0.25, 3.6) * s
 				look = Vector3(0.0, 1.7, 0.0) * s
 				roll = -8.0
+				if _row.kind == "boss" and _row.boss == "brindle":
+					at = Vector3(2.0, 1.4, 9.0)
+					look = Vector3(0.0, 3.7, 2.0)
 			at = at.lerp(look, 0.12 * push)
 		"card":
 			at = Vector3(1.0, 1.0, 3.1) * s
@@ -627,6 +675,10 @@ func _frame_shot(kind: String, t: float) -> void:
 				at = Vector3(0.7, 1.3, 1.9) * s
 				look = Vector3(0.0, 1.15, 0.0) * s
 				roll = -4.0
+				if _row.boss == "brindle":
+					# His face, left of the name card.
+					at = Vector3(0.52, 4.12, 5.5)
+					look = Vector3(0.38, 4.2, 3.6)
 		"antics":
 			at = Vector3(0.9, 1.5, 6.4) * s
 			look = Vector3(0.0, 0.9, 0.0) * s
@@ -638,6 +690,10 @@ func _frame_shot(kind: String, t: float) -> void:
 			at = Vector3(-4.0, 2.4, 9.0) * s
 			look = Vector3(0.4, 1.8, 0.0) * s
 			roll = -14.0
+			if _row.kind == "boss" and _row.boss == "brindle":
+				at = Vector3(4.2, 1.6, 9.0)
+				look = Vector3(0.0, 2.9, 0.0)
+				roll = -8.0
 			if _subject != null and _row.kind != "boss":
 				_subject.position.y = 1.04 + sin(t * PI) * 3.2
 		"rollcall":
@@ -868,6 +924,8 @@ func _name_card(card: Array, boss: bool, at: Vector2, tilt: float) -> void:
 
 
 func _sfx(text: String, at: Vector2, tilt: float, scale_by: float, fill := SFX_FILL) -> void:
+	if not _row.has("sfx"):
+		return
 	var label := _label(text, int(120 * scale_by), fill, 14)
 	label.name = "Sfx"
 	label.position = at * _screen()
@@ -892,7 +950,7 @@ func _logo() -> void:
 
 
 func _speed_lines() -> void:
-	if _lines != null:
+	if _lines != null and _row.has("sfx"):
 		_lines.mode = "speed"
 
 

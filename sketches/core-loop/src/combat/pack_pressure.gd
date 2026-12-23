@@ -25,6 +25,8 @@ const BOSS_MAX_LEAD_S := 4.0
 const LEAD_TELL_FULL := 1.0
 const LEAD_TELL_NONE := 0.6
 const LEAD_SOLVE_STEPS := 3
+# A ball that a run would have to chase for longer than this has got away. It is not led.
+const LEAD_CHASE_S := 1.5
 const STALL_PRESS_SPEED := 4.5
 const STALL_PRESS_RANGE := 26.0
 const STALL_PRESS_MAX_MULT := 1.16
@@ -160,11 +162,17 @@ static func lead_aim(target, from: Vector3, tell: float, travel_speed := 0.0, re
 		return at
 	var aim := at
 	for i in LEAD_SOLVE_STEPS:
-		var t := tell
-		if travel_speed > 0.0:
-			t += maxf(0.0, Vector2(aim.x - from.x, aim.z - from.z).length() - reach) / travel_speed
-		aim = _carry(at, v, clampf(t, 0.0, BOSS_MAX_LEAD_S))
+		aim = _carry(at, v, clampf(tell + _run_time(from, aim, travel_speed, reach), 0.0, BOSS_MAX_LEAD_S))
+	# Judged where they would meet, not on the way there: a ball rolling at him starts far off.
+	if _run_time(from, aim, travel_speed, reach) > LEAD_CHASE_S:
+		return at
 	return _stop_at_body(at.lerp(aim, share), from, at, body)
+
+
+static func _run_time(from: Vector3, to: Vector3, travel_speed: float, reach: float) -> float:
+	if travel_speed <= 0.0:
+		return 0.0
+	return maxf(0.0, Vector2(to.x - from.x, to.z - from.z).length() - reach) / travel_speed
 
 
 static func _stop_at_body(led: Vector3, from: Vector3, at: Vector3, body: float) -> Vector3:

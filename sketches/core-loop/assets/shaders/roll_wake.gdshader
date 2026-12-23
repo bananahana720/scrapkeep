@@ -5,6 +5,9 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
 uniform vec4 sand : source_color;
 uniform int finish;
+// What a drop of water shines with, and whether the water throws drops alone and no foam.
+uniform vec3 glint = vec3(0.74, 0.97, 1.0);
+uniform bool foamless = false;
 instance uniform float scrape;
 uniform sampler2D erosion : filter_linear_mipmap, repeat_enable;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
@@ -26,7 +29,7 @@ void vertex() {
 		grit = max(grit, step(hot ? 0.16 : 0.46, seed));
 		shape = grit > 0.5 ? vec2(0.11, 0.37) * (1.0 - age) : shape * 0.54;
 	} else if (spray) {
-		grit = max(grit, step(0.42, seed));
+		grit = max(grit, step(foamless ? 0.0 : 0.42, seed));
 		shape = grit > 0.5 ? vec2(0.13, 0.40) * (1.0 - age) : shape * vec2(1.07, 0.54);
 	} else if (finish == CLOUD) {
 		shape *= vec2(1.42, 0.45);
@@ -50,7 +53,7 @@ void vertex() {
 	tint = vec4(grain_col * mix(0.60, 1.18, seed), mix(mix(0.54, 0.78, seed), 1.0, grit) * fade * COLOR.a);
 	tint.a *= mix(1.0, mix(0.52, 0.86, billow), bank);
 	if ((hot || spray) && grit > 0.5) {
-		tint.rgb = mix(sand.rgb, spray ? vec3(0.74, 0.97, 1.0) : vec3(1.0, 0.76, 0.23), 1.0 - age);
+		tint.rgb = mix(sand.rgb, spray ? glint : vec3(1.0, 0.76, 0.23), 1.0 - age);
 	} else if (finish == CLOUD) {
 		tint.a *= 0.64;
 	}
