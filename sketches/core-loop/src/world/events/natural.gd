@@ -581,10 +581,14 @@ func _make_water(entry: Dictionary) -> WaterView:
 	var water := WaterView.new()
 	water.site = entry.site
 	water.geometry = entry.geometry
-	water.ground = func(at: Vector2) -> float: return EventGround.water_ground(world, at)
+	water.ground = _bed_y
 	water.setup(entry.water_surface)
 	add_child(water)
 	return water
+
+
+func _bed_y(at: Vector2) -> float:
+	return EventGround.water_ground(world, at)
 
 
 func prepare_water_views() -> bool:
