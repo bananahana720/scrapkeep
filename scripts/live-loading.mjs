@@ -431,7 +431,8 @@ if (goal) {
       change: "Crossing into the Flume",
       nextPark: "First seconds in the Flume",
     };
-    const rows = standstillTable(picture, phases, end).map((row) => [
+    const until = phases.find(({ name }) => name === "end")?.at ?? end;
+    const rows = standstillTable(picture, phases, until).map((row) => [
       names[row.place] ?? row.place,
       row.seconds.toFixed(1),
       row.still.toFixed(1),

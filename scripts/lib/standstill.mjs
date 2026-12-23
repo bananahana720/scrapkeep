@@ -72,10 +72,18 @@ export function explain({ from, to }, { looks, samples, lines, mainTid, hz }) {
   };
 }
 
+// A stop belongs to the place where most of it happens: it can begin a moment before the line
+// that names the place it stands in.
+function placeOf({ from, to }, phases) {
+  const inside = phases.map(
+    ({ at }, i) => Math.min(to, phases[i + 1]?.at ?? Infinity) - Math.max(from, at),
+  );
+  return inside.indexOf(Math.max(...inside));
+}
+
 export const FIRST_START = { stillMs: 1000, firstPictureMs: 5000, freeGb: 12 };
 
 export function firstStartVerdict({ changes, phases, goal, errors, machines, threads }) {
-  const place = (at) => phases.findLast((phase) => phase.at <= at)?.name ?? phases[0].name;
   const reasons = [];
   if (!phases.some(({ name }) => name === goal)) reasons.push(`never reached ${goal}`);
   if (errors) reasons.push(`${errors} errors in the log`);
@@ -83,7 +91,9 @@ export function firstStartVerdict({ changes, phases, goal, errors, machines, thr
   else if (changes[0] > FIRST_START.firstPictureMs)
     reasons.push(`first picture after ${changes[0]} ms`);
   for (const { from, to } of standstills(changes, FIRST_START.stillMs))
-    reasons.push(`${place(from)}: picture stood still ${to - from} ms at ${from} ms`);
+    reasons.push(
+      `${phases[placeOf({ from, to }, phases)].name}: picture stood still ${to - from} ms at ${from} ms`,
+    );
   const full = machines.some(({ load, freeGb }) => load > threads || freeGb < FIRST_START.freeGb);
   if (!reasons.length) return { verdict: "PASS", reasons };
   return { verdict: full ? "NOT MEASURABLE NOW" : "FAIL", reasons };
@@ -126,19 +136,16 @@ export function mendRecording(changes, frames) {
 // One row for each place on the way: how long it lasts, how long the picture stands there in all
 // (every stop over 0.3 s), its longest stop, and how many last over a second.
 export function standstillTable(changes, phases, end) {
-  const stops = standstills(changes, 300);
-  return phases
-    .filter(({ at }) => at < end)
-    .map(({ name, at }, i, rows) => {
-      const until = rows[i + 1]?.at ?? end;
-      const here = stops.filter(({ from }) => from >= at && from < until);
-      const lengths = here.map(({ from, to }) => to - from);
-      return {
-        place: name,
-        seconds: (until - at) / 1000,
-        still: lengths.reduce((sum, ms) => sum + ms, 0) / 1000,
-        longest: Math.max(0, ...lengths) / 1000,
-        overSecond: lengths.filter((ms) => ms > FIRST_START.stillMs).length,
-      };
-    });
+  const rows = phases.filter(({ at }) => at < end);
+  const stops = standstills(changes, 300).filter(({ from }) => from < end);
+  return rows.map(({ name, at }, i) => {
+    const lengths = stops.filter((s) => placeOf(s, rows) === i).map(({ from, to }) => to - from);
+    return {
+      place: name,
+      seconds: ((rows[i + 1]?.at ?? end) - at) / 1000,
+      still: lengths.reduce((sum, ms) => sum + ms, 0) / 1000,
+      longest: Math.max(0, ...lengths) / 1000,
+      overSecond: lengths.filter((ms) => ms > FIRST_START.stillMs).length,
+    };
+  });
 }

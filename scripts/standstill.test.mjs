@@ -148,3 +148,20 @@ test("a game that really stands still keeps its standstill", () => {
   });
   assert.deepEqual(mendRecording([500, 1000, 9000], []), { changes: [500, 1000, 9000] });
 });
+
+test("a stop that begins just before a place counts for that place", () => {
+  const phases = [
+    { name: "ride", at: 0 },
+    { name: "crossing", at: 1000 },
+  ];
+  const rows = standstillTable([500, 990, 9000], phases, 9000);
+  assert.deepEqual(
+    rows.map(({ still, longest }) => [still, longest]),
+    [
+      [0.49, 0.49],
+      [8.01, 8.01],
+    ],
+  );
+  const late = firstStartVerdict(run({ changes: [900, 1399, 3300] }));
+  assert.deepEqual(late.reasons, ["pilot: picture stood still 1901 ms at 1399 ms"]);
+});
