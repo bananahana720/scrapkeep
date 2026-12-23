@@ -36,6 +36,7 @@ const GRIP_PATH := "res://src/movement/grip.gd"
 const AUGMENTS_PATH := "res://src/movement/augments.gd"
 const HUD_PATH := "res://src/ui/hud.gd"
 const NEXT_MORNING_PATH := "res://src/ui/next_morning.gd"
+const DriverCache := preload("res://src/core/driver_cache.gd")
 const KeyGate := preload("res://src/ui/key_gate.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -459,8 +460,7 @@ func _ready() -> void:
 	if has_meta(&"intro_hold"):
 		cover_park(true)
 		if not AppShell.headless() and use_staged_boot() and RenderingServer.get_rendering_device() != null:
-			var adapter := RenderingServer.get_video_adapter_name().validate_filename().replace(" ", "_").to_lower()
-			var path := "user://vulkan/pipelines.%s.%s.cache" % [RenderingServer.get_current_rendering_method(), adapter]
+			var path := DriverCache.path()
 			# The driver can rewrite a warm cache before the menu is ready.
 			# Use its timestamp only for installations predating our marker.
 			_cache_marker = path + ".ready"
