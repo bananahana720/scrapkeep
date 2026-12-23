@@ -6,7 +6,8 @@ extends SceneTree
 # Whoever rams the one that is about to strike stops its blow, the others jolt, and nobody starts another until
 # that has been felt. A ball that turns out of a mark rolls by before anybody starts again. The order comes from the run's seed and differs from one try to the next.
 # A ball that rolls round the pack is not left alone: one of them cuts the corner.
-# --only=60, 90, 120, ram, round, answer or order runs one part, --row=run_down, shield_wall or trio one pack.
+# --only=60, 90, 120, ram, round, answer or order runs one part, --row=run_down, shield_wall or trio one pack,
+# --turn=0 to 5 one roll of the answer part.
 # Whoever means to jump out of a fast ball's way never opens, so a pack does not wait for a blow that will not come.
 # PLANT --plant-nobody-waits -> [60 Hz, trio: never more than two marks at once]
 # PLANT --plant-moving-mark -> [60 Hz, run_down: a mark stays where it appeared]
@@ -232,7 +233,8 @@ func _order(row: String) -> void:
 func _answer(row: String) -> void:
 	var answered := 0
 	var more: Array[String] = []
-	for turn in 6:
+	var turns := range(6).filter(func(turn): return _asked(str(turn), "--turn="))
+	for turn in turns:
 		var pack := await _again(turn)
 		var hz := Engine.physics_ticks_per_second
 		_game.player.reset_to(_game.ctx.terrain.drop_point(YardMap.MIDDLE.x + (turn % 3 - 1) * 4.0, YardMap.MIDDLE.y - RUN_UP, 1.0), Vector3.BACK * PACE)
@@ -275,7 +277,7 @@ func _answer(row: String) -> void:
 				elif starts and turns_at >= 0 and i > turns_at + roundi(NOTICES_S * hz):
 					more.append("%s %.2f s after the turn" % [enemy.kind, (i - turns_at) / float(hz)])
 	print("taking_turns %s, answered %d: %s" % [row, answered, more])
-	_t.eq(row + ": every roll had a mark to answer", answered, 6)
+	_t.eq(row + ": every roll had a mark to answer", answered, turns.size())
 	_t.check(row + ": whoever turns out of a mark gets by without another", more.is_empty(), str(more))
 	_begun -= 1
 
