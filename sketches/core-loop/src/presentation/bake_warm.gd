@@ -246,6 +246,9 @@ var _extra_queue: Array = []
 # The next park's samples: made only once everything above is warm, so no start or crossing waits for them.
 var _later: Array[Dictionary] = []
 var _samples := {}
+# The next park whose items are asked for now, and what keeps their pipelines until it is entered.
+var _ahead := 0
+var _ahead_materials := {}
 var _pending_stage := 0
 var _first_total := 0
 var _preparing := false
@@ -341,7 +344,14 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_queue_stage(stage)
 
 
-func _queue_stage(stage: int) -> void:
+# A new world comes behind a boss. Its park is not a ride away.
+func _same_world(stage: int, other: int) -> bool:
+	var worlds: Array = ctx.stages.DEFS.filter(func(row: Dictionary) -> bool: return row["stage"] in [stage, other]) \
+			.map(func(row: Dictionary) -> int: return int(row.get("world", 0)))
+	return worlds.size() == 2 and worlds[0] == worlds[1]
+
+
+func _queue_stage(stage: int, ahead := false) -> void:
 	for row in ctx.stages.DEFS:
 		if row["stage"] == stage:
 			var world := int(row.get("world", 0))
@@ -349,7 +359,7 @@ func _queue_stage(stage: int) -> void:
 			# The horde pool drops its distant models between fights.
 			var pool := HordePool.for_root(ctx.root) as HordePool if live_pacing else null
 			var boss := ""
-			if live_pacing and ctx != null and ctx.flow != null and ctx.stages.BOSS != "" and ctx.stages.is_world_last(stage):
+			if live_pacing and not ahead and ctx != null and ctx.flow != null and ctx.stages.BOSS != "" and ctx.stages.is_world_last(stage):
 				var boss_row: Dictionary = ctx.flow.boss_row(world)
 				if boss_row.get("built", false):
 					boss = String(boss_row.kind)
@@ -1153,8 +1163,11 @@ func _process(_delta: float) -> void:
 		_queue_stage(_pending_stage)
 		if first:
 			_first_total = _batch_count()
+		_ahead = 0
 		_drop_samples(_pending_stage)
 		queue_set_pieces(_pending_stage + 1)
+		if live and _same_world(_pending_stage, _pending_stage + 1):
+			_later.append({"stage": _pending_stage + 1, "ahead": true})
 		_pending_stage = 0
 	if live:
 		_prefetch_paths()
@@ -1263,6 +1276,10 @@ func _step_later(live: bool) -> void:
 	if live and (ctx.root.launch_take.busy() or BuildBudget.priority_active() or not BuildBudget.has_room(2000)):
 		return
 	var step: Dictionary = _later.pop_front()
+	if step.has("ahead"):
+		_ahead = step.stage
+		_queue_stage(_ahead, true)
+		return
 	var began := Time.get_ticks_usec()
 	var holder := _make_extra_holder("set_piece")
 	holder.set_meta("kept_until", step.stage)
@@ -1288,10 +1305,18 @@ func _drop_samples(entered: int) -> void:
 			for holder: Node3D in _samples[stage]:
 				holder.queue_free()
 			_samples.erase(stage)
+	# What was asked for its enemies stays until the park after it, since they come later.
+	for stage: int in _ahead_materials.keys():
+		if stage < entered:
+			_ahead_materials.erase(stage)
 
 
 func _show_holder(holder: Node3D, live: bool, frame: int) -> void:
 	_hide_ui_labels(holder)
+	# The ball is rolling. Ask for the pipelines without a draw that would wait for them.
+	if live and (_ahead > 0 or holder.has_meta("kept_until")):
+		for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
+			view.layers = 0
 	_shown.append(holder)
 	_shown_frame = frame
 	_shown_covered = live and get_viewport().disable_3d and not _asking()
@@ -1332,6 +1357,8 @@ func _advance_shown(live: bool, frame: int) -> void:
 		if _asking():
 			_parked.append(holder)
 		else:
+			if _ahead > 0:
+				_ahead_materials.get_or_add(_ahead, {}).merge(_materials_under(holder))
 			holder.queue_free()
 	_shown = debris
 	_shown_frame = frame
@@ -1345,11 +1372,17 @@ func _asking() -> bool:
 # driver on the tuned second version of each. So keep the materials and drop the views undrawn.
 func _drop_parked() -> void:
 	for holder in _parked:
-		for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
-			for mat in _materials_of(view):
-				_spawn_materials[mat] = true
+		_spawn_materials.merge(_materials_under(holder))
 		holder.queue_free()
 	_parked = []
+
+
+static func _materials_under(holder: Node3D) -> Dictionary:
+	var found := {}
+	for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
+		for mat in _materials_of(view):
+			found[mat] = true
+	return found
 
 
 static func _materials_of(view: GeometryInstance3D) -> Array[Material]:
