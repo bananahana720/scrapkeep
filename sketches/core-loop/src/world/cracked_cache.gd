@@ -16,6 +16,16 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
+const Struck := preload("res://src/world/struck.gd")
+const Broken := preload("res://src/world/broken.gd")
+# The chest as a rolling ball meets it, and the speed the cards wait under: what a hit opened offers
+# its parts to a ball slower than this and near it, and gives one only to a ball that slow.
+const CHEST_HALF := Vector3(1.05, 0.8, 0.75)
+const OFFER_STOP_MPS := 6.0
+const OFFER_NEAR_M := 10.0
+const LID_LIFT_MPS := 9.0
+const BURST_SOUND := "destructible_steel"
+const KNOCK_SOUND := "clank"
 const BREAK_SPEED := 18.0
 const SPRINT_SPEED := 8.0
 const WALL_REACH := 3.0
@@ -84,6 +94,12 @@ var _front_half_w := HALF_W
 var _front_h := HEIGHT
 var _front_z := HALF_D
 var flag: Node3D
+var _struck := Struck.new()
+var _rammed := false
+var _offered := false
+var _wreck: Broken
+# Faster than this nothing is offered to the ball that hit, and nothing picked by it.
+var offer_below := OFFER_STOP_MPS
 const MODEL := "res://assets/models/world_one/cracked_cache.glb"
 const REQUIRED := ["CacheShell", "CacheRoof", "CacheWall", "CacheChest", "CacheLid", "CachePedestal"]
 const FINISH := {"device_concrete": 0, "device_metal": 1}
@@ -139,6 +155,8 @@ func build() -> void:
 	_tray = Altar.Hopper.hardware(self, "CacheTray", _tray_mesh)
 	_tray.position = chest
 	_build_pedestals(kit)
+	if (_lid as MeshInstance3D) != null:
+		Broken.islands((_lid as MeshInstance3D).mesh)
 	ctx.events.world_fact.connect(_on_world_fact)
 	if ctx.events.has_signal("interact_fired"):
 		ctx.events.interact_fired.connect(_on_interact_fired)
@@ -251,6 +269,11 @@ func broken() -> bool:
 	return state != SEALED
 
 
+# The parts stand on their pedestals for the ball to choose from.
+func offered() -> bool:
+	return state == PICKING and _offered
+
+
 # The ball's speed into the wall's outer face, in m/s.
 func _approach() -> float:
 	var v: Vector3 = ctx.player.state.velocity
@@ -264,12 +287,74 @@ func tick(delta: float) -> void:
 		if _opening >= Altar.SWING:
 			_opening = -1.0
 			_release()
+	if _wreck != null:
+		_wreck.step(delta)
 	match state:
 		SEALED:
 			if _wall != null:
 				_watch_wall()
+			else:
+				_watch_chest(delta)
+		OPEN:
+			_watch_chest(delta)
 		PICKING:
-			_watch_pedestals()
+			if _offered:
+				_watch_pedestals()
+			else:
+				_watch_for_stop()
+
+
+# A hit on the chest opens it, as E would. A wall in front is another matter: what is left of the ball's
+# speed after the wall decides whether this same run opens the chest too.
+func _watch_chest(delta: float) -> void:
+	var frame := global_transform.translated_local(_chest + Vector3.UP * CHEST_HALF.y)
+	var blow := _struck.ask([{"frame": frame, "half": CHEST_HALF}], ctx.player.ball_position(), ctx.player.state.velocity, delta,
+		float(spec.get("hard", Struck.HARD_SPEED)))
+	if blow.is_empty():
+		return
+	if not blow["hard"]:
+		_play_at(KNOCK_SOUND, blow["at"], -6.0, 0.72)
+		return
+	_rammed = true
+	_play_at(BURST_SOUND, blow["at"], 0.0, 0.85)
+	_play_at(KNOCK_SOUND, blow["at"], 0.0, 0.55)
+	_throw_lid(blow["dir"])
+	system.fire(self)
+
+
+func _play_at(sound: String, at: Vector3, db: float, pitch: float) -> void:
+	if ctx.get("root") != null and ctx.root.get("presentation") != null:
+		ctx.root.presentation.audio.play_at("world_fact", at, db, pitch, "SFX", sound)
+
+
+# The lid leaves the chest the way the ball was going, in the solids it is made of.
+func _throw_lid(way: Vector3) -> void:
+	_wreck = Broken.new()
+	_wreck.name = "Wreck"
+	add_child(_wreck)
+	var along := (global_basis.inverse() * Vector3(way.x, 0.0, way.z)).normalized()
+	var floor_y := func(local: Vector3) -> float: return ground_y(local)
+	var view := _lid as MeshInstance3D
+	var solids: Array = Broken.islands(view.mesh) if view != null else []
+	var at := _lid.transform
+	for i in solids.size():
+		var piece := MeshInstance3D.new()
+		piece.mesh = solids[i]["mesh"]
+		piece.material_override = view.material_override
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_wreck.add_child(piece)
+		piece.transform = at * Transform3D(Basis.IDENTITY, solids[i]["centre"])
+		var side := along.cross(Vector3.UP) * (float(i % 5) - 2.0) * 1.5
+		_wreck.fling(piece, solids[i]["size"], along * (5.0 + i % 3) + side + Vector3.UP * (LID_LIFT_MPS - i % 4), along.cross(Vector3.UP), 1 + i % 2, floor_y)
+	_lid.visible = false
+	if EnemyMotion.motion_scale <= 0.0 or UiTokens.reduced_motion:
+		_wreck.settle()
+
+
+func _watch_for_stop() -> void:
+	var to: Vector3 = ctx.player.ball_position() - to_global(_chest)
+	if Vector2(to.x, to.z).length() <= OFFER_NEAR_M and ctx.player.planar_velocity().length() < offer_below:
+		_raise_offer()
 
 
 func _front_wall_body(parent: Node3D, size: Vector3, at: Vector3) -> StaticBody3D:
@@ -393,9 +478,12 @@ func fire() -> bool:
 		return false
 	state = PICKING
 	prompt.anchor.hide()
-	var animate := EnemyMotion.motion_scale > 0.0 and not UiTokens.reduced_motion and is_inside_tree()
-	_opening = 0.0 if animate else -1.0
-	_swing(0.0 if animate else Altar.SWING)
+	if _rammed:
+		_release()
+	else:
+		var animate := EnemyMotion.motion_scale > 0.0 and not UiTokens.reduced_motion and is_inside_tree()
+		_opening = 0.0 if animate else -1.0
+		_swing(0.0 if animate else Altar.SWING)
 	var relic := ""
 	if spec.has("risk"):
 		offers = Parts.roll_high_impact(system.luck(id), ["rare"], ctx.run.class_id(), ctx.run.parts, PICKS, [], {}, ctx.run.stage)
@@ -410,6 +498,14 @@ func fire() -> bool:
 		else:
 			offers[offers.size() - 1] = relic
 	offers = _same_offers(offers)
+	if not _rammed:
+		_raise_offer()
+	return true
+
+
+func _raise_offer() -> void:
+	_offered = true
+	var animate := EnemyMotion.motion_scale > 0.0 and not UiTokens.reduced_motion and is_inside_tree()
 	var ball: Vector3 = ctx.player.ball_position()
 	_inside.clear()
 	for i in _pedestals.size():
@@ -430,7 +526,6 @@ func fire() -> bool:
 		var rarity: String = d.rarity if d != null else "common"
 		_set_gem(p["gem"], rarity)
 		p["label"].set_parts(Parts.display_name(offers[i]), d.verb, Parts.icon_of(offers[i]))
-	return true
 
 
 # A chest opened before the run was closed holds the parts it showed then.
@@ -488,9 +583,11 @@ func _on(p: Dictionary, ball: Vector3) -> bool:
 # the chest opened, so opening never picks for you.
 func _watch_pedestals() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
+	# A ball still at speed from the hit passes over a pedestal without choosing it.
+	var hurried: bool = _rammed and ctx.player.planar_velocity().length() >= offer_below
 	for i in offers.size():
 		var now := _on(_pedestals[i], ball)
-		if now and not _inside[i]:
+		if now and not _inside[i] and not hurried:
 			take(i)
 			return
 		_inside[i] = now
