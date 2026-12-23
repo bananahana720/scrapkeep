@@ -111,6 +111,11 @@ static func at_the_ball(tree: SceneTree) -> Dictionary:
 		out[node.get_instance_id()] = true
 	for id in LandingBook.coming_from():
 		out[id] = true
+	# A shell can land a tick or two after the time booked for it: it counts until it is down.
+	for shot in tree.get_nodes_in_group("enemy_shot"):
+		var by = shot.get("lobber")
+		if is_instance_valid(by) and not shot.returned:
+			out[by.get_instance_id()] = true
 	return out
 
 

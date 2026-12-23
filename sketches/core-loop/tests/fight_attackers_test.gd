@@ -57,7 +57,7 @@ func _beside_the_warden(hz: int) -> void:
 		before = now
 		if now.size() > most:
 			most = now.size()
-			who = now.values()
+			who = now.keys().map(_yard.why)
 	_t.eq("%d Hz: the Warden is awake all along" % hz, awake, ticks)
 	_t.check("%d Hz: never more than three at once beside the Warden" % hz, most <= 3, "%d: %s" % [most, who])
 	_t.check("%d Hz: but one after another they keep coming" % hz, attacks >= 6, "%d attacks in %.0f s" % [attacks, WATCH_S])

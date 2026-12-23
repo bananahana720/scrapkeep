@@ -91,6 +91,24 @@ func attackers() -> Dictionary:
 	return out
 
 
+# What makes a machine count as attacking, for a failing check.
+func why(id: int) -> String:
+	var enemy = instance_from_id(id)
+	if not is_instance_valid(enemy):
+		return "gone"
+	var said := PackedStringArray()
+	if enemy.is_in_group(AttackBudget.ATTACKING):
+		said.append("turn")
+	if enemy.telegraph() != null:
+		said.append("mark")
+	if "charge" in enemy and float(enemy.charge) > 0.0:
+		said.append("charge")
+	for shot in _tree.get_nodes_in_group("enemy_shot"):
+		if shot.get("lobber") == enemy:
+			said.append("shell")
+	return "%s(%s)" % [enemy.kind, " ".join(said)]
+
+
 # Free to walk off: it can walk, is not attacking and not getting over an attack or a knock.
 func free_to_go(enemy: Node3D) -> bool:
 	if attacking(enemy) or enemy.kind == "lobber" or enemy.is_knocked():
