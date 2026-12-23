@@ -282,7 +282,10 @@ class Piece extends Control:
 		return PackedStringArray([label]) if label != "" else PackedStringArray()
 
 	func word_colors() -> Array[Color]:
-		return [UiTokens.STEEL_HAND.ink] if label != "" else []
+		var out: Array[Color] = []
+		if label != "":
+			out.append(UiTokens.STEEL_HAND.ink)
+		return out
 
 	func _draw() -> void:
 		# The mark wears the colour of what just happened in the world, everything else is cream.

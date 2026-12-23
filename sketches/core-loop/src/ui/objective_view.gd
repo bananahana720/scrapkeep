@@ -82,7 +82,10 @@ func drawn_words() -> PackedStringArray:
 
 
 func word_colors() -> Array[Color]:
-	return [Palette.LEDGER_CREAM] if words != "" else []
+	var out: Array[Color] = []
+	if words != "":
+		out.append(Palette.LEDGER_CREAM)
+	return out
 
 
 func _draw() -> void:
