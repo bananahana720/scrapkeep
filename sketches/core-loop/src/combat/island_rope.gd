@@ -3,6 +3,7 @@ extends MeshInstance3D
 # One of the ropes that hold the mountain: undyed hemp in three thick strands, with tarred bands. It parts in one place.
 # Then one end lashes aside and drops, and the other springs up and hangs from the mountain.
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Paint := preload("res://assets/shaders/island_rope.gdshader")
 const HEMP := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const STEP := 2.0
@@ -15,12 +16,14 @@ const DROP_S := 1.7
 const RING_HZ := 0.85
 const RING_DIES := 0.8
 const SWAY_M := 9.0
-# A knock that does not part it runs up to the mountain in about a second.
-const SHIVER_M := 5.0
+# A knock that does not part it runs up to the mountain in about a second. It is only drawn, and so small that the rope
+# is still where it looks.
+const SHIVER_M := 0.5
 const SHIVER_MPS := 95.0
 const SHIVER_S := 1.1
 
 var parted := false
+var shiver_m := SHIVER_M
 var _step := STEP
 var _paint := ShaderMaterial.new()
 var _length := 0.0
@@ -97,9 +100,12 @@ func jerk(displacement: Vector3) -> void:
 	_ringing = 0.0
 
 
-# Knocked at this height and not parted: a shiver runs up from there, to where it can be parted.
+# Knocked at this height and not parted: a shiver runs up from there, to where it can be parted. Not for a player who
+# wants less motion.
 func shiver(at: Vector3, way: Vector3) -> void:
-	_shiver = way * SHIVER_M
+	if MotionPrefs.reduced_motion:
+		return
+	_shiver = way * shiver_m
 	_shivers = 0.0
 	_knocked_m = clampf(inverse_lerp(_foot.y, _head.y, at.y), 0.0, 1.0) * _length
 
