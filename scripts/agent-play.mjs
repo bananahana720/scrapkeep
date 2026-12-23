@@ -34,6 +34,8 @@ Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug 
 Use "aim 900 400 over 0.3 while W" to turn the view until that screen pixel is in the middle.
 Start accepts --save <folder or reach name>, --size 1600x900 and --fps 60 for judging motion. Only a copy is used.
 trace.csv has one row per physics tick: film frame, ball place, speed, hook. Events of the line stand between the rows.
+Start with --yard <row> for a flat test ground with one pack on it, rolling at once. Hold R 0.6 s to start it
+again. Rows: sketches/core-loop/src/dev/yard_table.gd. --seed <n> plays another fight.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -56,6 +58,8 @@ async function main() {
       fps: { type: "string", default: String(fps) },
       save: { type: "string" },
       stage: { type: "string" },
+      yard: { type: "string" },
+      seed: { type: "string", default: "1" },
       debug: { type: "boolean", default: false },
       help: { type: "boolean" },
     },
@@ -82,7 +86,10 @@ async function main() {
     const child = launch(out, {
       size: values.size,
       engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", values.fps],
-      game: ["--agent-play=" + out],
+      game: [
+        "--agent-play=" + out,
+        ...(values.yard ? ["--yard=" + values.yard, "--yard-seed=" + values.seed] : []),
+      ],
     });
     child.unref();
     try {

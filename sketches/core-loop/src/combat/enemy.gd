@@ -1403,6 +1403,13 @@ func shoved_off(from: Vector3) -> void:
 	var away := global_position - from
 	away.y = 0.0
 	knock(away.normalized() if away.length() > 0.1 else Vector3.FORWARD, LAUNCH_SHOVE)
+	drop_everything()
+
+
+# Whatever it was about to do ends now, and its warning goes out with it.
+func drop_everything() -> void:
+	if _dead:
+		return
 	break_attack()
 	_clear_elite_warning()
 	_AttackBudget.forget(self)
@@ -2175,6 +2182,10 @@ func step_affix_rig(dt: float) -> void:
 
 func _affix_progress() -> float:
 	return _elite_warn.progress if is_instance_valid(_elite_warn) else 0.0
+
+
+func elite_warning() -> bool:
+	return is_instance_valid(_elite_warn)
 
 
 func _clear_elite_warning() -> void:

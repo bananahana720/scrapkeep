@@ -1,6 +1,9 @@
 # smoke: solo (checks fresh-process staged menu boot cache and lazy loading)
 extends SceneTree
 
+# PLANT --plant-no-portrait -> [every seat has its portrait]
+# PLANT --plant-stranger -> [in every seat stands its own pilot]
+
 # Verifies Question C: main.tscn loads only the minimal title+menu script graph before
 # SCRAPKEEP_MENU_READY, Settings/Help/Quit work immediately while gameplay scripts compile in
 # the background, early Play opens portraits and a pending pilot pick can be cancelled,
@@ -24,6 +27,7 @@ const DEFERRED_PATHS := [
 	"res://src/world/victory_lap.gd",
 ]
 const FRAMES_MAX := 6000
+const PORTRAIT := "res://assets/ui/pilots/%s.png"
 
 var _t := T.new("staged_menu_boot_test")
 
@@ -102,8 +106,16 @@ func _run() -> void:
 		await process_frame
 		frames += 1
 	_t.check("pilots appear before the run is wired", not game.gameplay_ready() and game.world == null)
-	_t.check("every seat has its portrait", game.screens.roster_ready() and game.screens.class_cards().all(
-		func(card): return card.preview is TextureRect and card.preview.texture != null))
+	var cards: Array = game.screens.class_cards()
+	if T.plant_active("--plant-no-portrait"):
+		cards[-1].preview.texture = null
+	if T.plant_active("--plant-stranger"):
+		cards[-1].preview.texture = cards[-2].preview.texture
+	_t.check("every seat has its portrait", game.screens.roster_ready() and cards.all(
+		func(card): return card.portrait_texture() != null))
+	# The live view takes the portrait's place as soon as its script has loaded.
+	_t.check("in every seat stands its own pilot", not cards.is_empty() and cards.all(_own_pilot),
+		str(cards.filter(func(card): return not _own_pilot(card)).map(func(card): return card.def.id)))
 	game.pick_pilot(0)
 	_t.check("confirm waits for the world", game.play_pending() and game.flow.state_name() == "class_select")
 	game.flow.show_title()
@@ -169,6 +181,12 @@ func _run() -> void:
 	await process_frame
 	_cleanup_dir(tmp_dir)
 	quit(_t.verdict())
+
+
+func _own_pilot(card: Control) -> bool:
+	if card.preview is TextureRect:
+		return card.preview.texture != null and card.preview.texture.resource_path == PORTRAIT % card.def.id
+	return card.preview is SubViewportContainer and card.preview.def == card.def
 
 
 func _cleanup_dir(path: String) -> void:

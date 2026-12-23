@@ -106,10 +106,10 @@ func _logo_arrival() -> void:
 					opened = time
 				reveal.unseal(minf(1.0, (time - opened) / Boot.FADE_S))
 		_t.check("the name punches forward on the flash at %d Hz" % hz, peak > start_scale * 1.24 and strike >= 1.20 and strike <= 1.24, str(strike))
-		_t.check("the strike clears both the edge and goggles at %d Hz" % hz, clear_space)
-		_t.check("the portrait lights after the landing at %d Hz" % hz, dim and afterglow)
+		_t.check("the strike clears both the edge and the ball at %d Hz" % hz, clear_space)
+		_t.check("the yard lights up after the landing at %d Hz" % hz, dim and afterglow)
 		_t.check("the completed name holds through the burst at %d Hz" % hz, lit and opened - strike >= 0.89 and opened - strike <= 0.94, str(opened - strike))
-		_t.check("the iris clears within three seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 3.0)
+		_t.check("the card clears within three seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 3.0)
 		var menu := TextureRect.new()
 		TitleReveal.Wordmark.thump(menu, 0.0, true)
 		_t.check("the enamel lands at the menu's larger angle and scale at %d Hz" % hz, logo.material != null
@@ -254,18 +254,18 @@ func _run() -> void:
 	while is_instance_valid(hold_boot) and frames < FRAMES_MAX:
 		if stamp.material.get_shader_parameter("crown") > 0.0:
 			single = single and stamp.is_visible_in_tree() != enamel.is_visible_in_tree()
-			invited = invited or (start.modulate.a == 1.0 and start.key == "key_space" and stage.camera.fov < stage.COCKPIT_FOV)
+			invited = invited or (start.modulate.a == 1.0 and start.key == "key_space" and stage.arriving())
 		await process_frame
 		frames += 1
-	_t.check("one wordmark owns every frame of the iris", single and enamel.is_visible_in_tree())
-	_t.check("keyed Play arrives during the pullback", invited)
+	_t.check("one wordmark owns every frame of the fade", single and enamel.is_visible_in_tree())
+	_t.check("keyed Play arrives before the ball is home", invited)
 	_t.check("the card is gone after its fade", not is_instance_valid(hold_boot), "%d frames" % frames)
 	_t.check("the fade's end lifts the hold", not stage.intro_hold)
 	menu._process(6.0)
 	var more := menu.find_child("MoreChoices", true, false) as Button
-	_t.check("the settled cockpit invites Play and names the disclosure", not stage.deck_opening() and start.visible and start.modulate.a == 1.0
+	_t.check("the settled title invites Play and names the disclosure", not stage.deck_opening() and start.visible and start.modulate.a == 1.0
 		and not menu.button_for("camp").visible and not story.visible and more.visible and not more.disabled and more.text == "More" and more.modulate.a == 1.0)
-	_t.check("the portrait reserves the screen from tune cards", hold_game.ctx.screen_busy.busy())
+	_t.check("the title reserves the screen from tune cards", hold_game.ctx.screen_busy.busy())
 	more.pressed.emit()
 	_t.check("more restores every choice and the story together", not more.visible and menu.button_for("camp").has_focus()
 		and menu.button_for("quit").visible and story.visible and story.modulate.a == 1.0)
