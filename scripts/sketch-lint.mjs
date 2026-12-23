@@ -15,6 +15,7 @@ import {
   stripGdLineComment,
 } from "./sketch-lint-arch.mjs";
 export { lintL25File, stripGdLineComment };
+import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
@@ -53,6 +54,7 @@ const COUNT_BASELINED_RULES = [
   "L46",
   "L47",
   "L49",
+  "L53",
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -2568,6 +2570,20 @@ export function lintL52(file, rel, text) {
   ];
 }
 
+export function lintL53(file, text, names) {
+  if (!text.includes("ctx")) return [];
+  return contextReads(maskGdStringsAndComments(text), text)
+    .filter(({ name }) => !names.has(name))
+    .map(({ line, name }) =>
+      finding(
+        "L53",
+        file,
+        line,
+        `the context has no "${name}" (${CONTEXT_FILE}), so this reads null, or writes nothing, without an error. Use the name it has (the scene root is ctx.root) or add it there`,
+      ),
+    );
+}
+
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
 
@@ -2658,6 +2674,14 @@ export function lintSketch(sketch) {
     findings.push(...lintL15Baseline(seenTestRels, relative));
     findings.push(...lintL28Baseline(seenTestRels, relative));
   }
+  const contextFile = path.join(directory, CONTEXT_FILE);
+  const declaredContext = existsSync(contextFile)
+    ? contextNames(readFileSync(contextFile, "utf8"))
+    : null;
+  if (declaredContext) {
+    for (const file of sources(path.join(directory, "tools"), new Set([".gd"])))
+      findings.push(...lintL53(file.path, file.text, declaredContext));
+  }
   const lit = new Set();
   const contacted = new Set();
   const seenSrcRels = new Set();
@@ -2674,6 +2698,7 @@ export function lintSketch(sketch) {
     if (file.path !== `${relative}/src/core/safe_store.gd`)
       findings.push(...lintL2(file.path, file.text));
     findings.push(...lintL7(file.path, file.text));
+    if (declaredContext) findings.push(...lintL53(file.path, file.text, declaredContext));
     if (sketch !== "core-loop") continue;
     const rel = file.path.slice(relative.length + 1);
     seenSrcRels.add(rel);

@@ -56,6 +56,7 @@ import {
   lintL39,
   lintL50,
   lintL52,
+  lintL53,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -87,6 +88,7 @@ import {
   readRows,
   readUi,
 } from "./sketch-lint-words.mjs";
+import { contextNames } from "./sketch-lint-context.mjs";
 
 test("L7 flags a game file that loads from tools/, and passes src paths and comments", () => {
   assert.equal(
@@ -741,6 +743,7 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L46: {},
     L47: {},
     L49: {},
+    L53: {},
   });
 });
 
@@ -2448,6 +2451,57 @@ test("L40: finds a script's .new behind every way of naming the script, and leav
       "\tvar c = Flood.new\\\n\t\t()",
       "\tvar d = [Flood.new\n\t\t(1)]",
       '\tprint("cls.new") # Flood.new',
+    ]),
+    [],
+  );
+});
+
+test("L53 a name the context does not have is named where the game reads it", () => {
+  const names = contextNames(
+    "var run: RunState\nvar root: Node3D\n@export var terrain: RefCounted\nfunc heading() -> Vector3:\n",
+  );
+  assert.deepEqual([...names], ["run", "root", "terrain", "heading"]);
+  const read = (lines) => lintL53("a.gd", lines.join("\n"), names).map(({ line }) => line);
+  assert.deepEqual(
+    read([
+      "var ctx",
+      "func build(fleet, ctx_ref) -> void:",
+      "\tctx = ctx_ref",
+      "\tctx.world.switch()",
+      '\tvar events = ctx.get("events")',
+      '\tif "cables" in ctx:',
+      "\t\tfleet.ctx.world.open()",
+      "\tvar host_ctx = _resolve_ctx()",
+      '\thost_ctx.set(&"lunch", 1)',
+      "\tgame.ctx.pages = []",
+      "\tself.ctx.boss_room = 1",
+    ]),
+    [4, 5, 6, 7, 9, 10, 11],
+  );
+  assert.deepEqual(
+    read([
+      "var _ctx := {}",
+      "func a(ctx: Dictionary) -> void:",
+      "\t_ctx = ctx",
+      '\tvar draw = ctx.get("draw", true) and ctx.has("ground") and _ctx.ground',
+      "\tvar copy := context.duplicate(false)",
+      "\tHits.strike(func(point: Vector3) -> Vector3: return point,",
+      "\t\tfunc(point: Vector3) -> Vector3:",
+      "\t\t\treturn point - ctx.ball)",
+      '\td.register("x", func(action, ctx): log.append(ctx.clock_s))',
+      "func b() -> void:",
+      "\tvar ctx := ParkSchema.stage_context(map)",
+      "\tvar at = ctx.spawn",
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    read([
+      "func c(ctx) -> void:",
+      "\tctx.run.add(ctx.heading())",
+      '\tif "solid" in ctx.terrain:',
+      '\t\tctx.call("heading")',
+      '\tprint("ctx.world is not there")  # ctx.world',
     ]),
     [],
   );
