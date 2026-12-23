@@ -106,6 +106,8 @@ func _check_bricks(id: String, site: Node3D, state: Dictionary, at_break: Array[
 		and paint.albedo_texture == wall_paint.albedo_texture and paint.albedo_color == wall_paint.albedo_color
 		and paint.roughness == wall_paint.roughness)
 	_t.check("%s starts as the whole wall" % id, _height(at_break) > sz.y - 1.0, str(_height(at_break)))
+	var slabs := at_break.filter(func(box: AABB) -> bool: return box.get_longest_axis_size() > 1.5)
+	_t.check("%s falls as bricks, not a backing slab" % id, slabs.is_empty(), "%d slabs, first %s" % [slabs.size(), str(slabs.slice(0, 1))])
 	var in_the_way := rest.filter(func(box: AABB) -> bool:
 		return box.end.y > 0.6 and absf(box.get_center().x) < sz.x * 0.5 - 1.6 and absf(box.get_center().z) < 0.5)
 	_t.check("%s leaves the mouth open in the middle" % id, in_the_way.is_empty(), str(in_the_way.slice(0, 2)))

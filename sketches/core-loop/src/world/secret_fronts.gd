@@ -15,6 +15,7 @@ const DEFAULT_BOARD_Y := 2.6
 const DEFAULT_BOARD_BACK := 3.2
 const RECESS_DEPTH_M := 3.4
 const RECESS_WALL_THICK := 0.55
+const MAX_BRICK_M := 1.5
 const SWING_OPEN_DEG := 78.0
 const SWING_S := 0.45
 const HOUSING_OUTER := Vector3(20.0, 11.0, 14.0)
@@ -675,7 +676,10 @@ static func _prepare_bricks(rubble: Node, sz: Vector3, sink: float, wall: Node3D
 	for view: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
 		var xf := stood * _rel_xf(wall, view)
 		for box in FrontRubble.boxes(view.mesh):
-			boxes.append(xf * box)
+			var placed_box := xf * box
+			# Skip backing slabs welded behind the individual bricks so no whole wall tilts over the ball.
+			if placed_box.get_longest_axis_size() <= MAX_BRICK_M:
+				boxes.append(placed_box)
 		if paint == null:
 			paint = view.get_active_material(0)
 	if boxes.is_empty():
