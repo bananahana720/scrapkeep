@@ -1099,6 +1099,10 @@ func _door_caps(hit: Dictionary) -> void:
 	if eb != null:
 		if eb.absorbs_hit(result):
 			result["absorbed"] = true
+		# A hit that changes nothing is announced like one that glances off.
+		if eb.hit_is_futile(result):
+			result["futile"] = true
+			result["full"] = false
 	elif enemy.has_method("absorbs_hit") and enemy.absorbs_hit(result):
 		result["absorbed"] = true
 	if hit["dunk"] > 0.0:
