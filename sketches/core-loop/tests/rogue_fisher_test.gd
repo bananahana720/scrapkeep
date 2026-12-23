@@ -4,6 +4,8 @@ const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Rival := preload("res://src/combat/rival.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const RogueDirector := preload("res://src/world/rogue_director.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const View := preload("res://src/combat/rival_view.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -62,6 +64,8 @@ func _run() -> void:
 		_check(is_equal_approx(root.get_physics_process_delta_time(), 1.0 / hz), "%d Hz: bodies move at the rate the test steps" % hz)
 		_waits(hz)
 		_warns(hz)
+		_keeps_its_paint(hz)
+		_goes_ahead(hz)
 		_opens_in_reach(hz)
 		_opens_where_a_ball_gets_to(hz)
 		_rams(hz)
@@ -114,6 +118,56 @@ func _waits(hz: int) -> void:
 	rogue.step_sim(1.0 / hz)
 	_check(rogue.act == rogue.Act.LEAP, "%d Hz: it starts once the ball is past the line" % hz)
 	rogue.free()
+
+
+# The light a blow leaves on whoever dealt it does not lie on a machine that opens: it opens in its own paint.
+# Shut, the same machine shows that the light would be seen here.
+func _keeps_its_paint(hz: int) -> void:
+	var rogue := _crane()
+	_ball_at(rogue, 20.0)
+	rogue.begin_act(rogue.Act.OPEN)
+	rogue.step_sim(1.0 / hz)
+	var before := _paint(rogue)
+	rogue.hold_strike_light(0.6)
+	var same := before.size() > 0
+	for _i in ceili(hz * 0.7):
+		rogue.step_sim(1.0 / hz)
+		same = same and _paint(rogue) == before
+	_check(same and rogue.is_weak(), "%d Hz: open after its blow, it keeps its own paint and texture" % hz)
+	rogue.begin_act(rogue.Act.AIM)
+	rogue.step_sim(1.0 / hz)
+	before = _paint(rogue)
+	rogue.hold_strike_light(0.6)
+	_check(_paint(rogue) != before, "%d Hz: (control) shut, the light is seen on it" % hz)
+	rogue.free()
+
+
+# Every part but the core, which is meant to light up.
+func _paint(body: Node3D) -> Array:
+	var out := []
+	for part in body.find_children("*", "MeshInstance3D", true, false):
+		var mat := part.material_override as StandardMaterial3D
+		if mat != null and not String(part.name).contains("Core"):
+			out.append([part.name, mat.albedo_color, mat.albedo_texture, mat.emission_enabled, mat.shading_mode])
+	return out
+
+
+# Down the canal of its own place: whatever the ball's speed, it leaves its rim in time to stand ahead of it.
+func _goes_ahead(hz: int) -> void:
+	var place: Dictionary = RogueDirector.read_sites("park_dam").rogue_places[0]
+	for speed in [22.0, 30.0, 38.0]:
+		var rogue := _crane(place)
+		rogue.global_position = game.ctx.terrain.drop_point(99.0, 0.0, rogue.half_height + 0.1)
+		var z := -98.0
+		while not rogue.in_flight() and z < 60.0:
+			game.player.reset_to(game.ctx.terrain.drop_point(128.0, z, 1.05), Vector3(0.0, 0.0, speed))
+			rogue.step_sim(1.0 / hz)
+			z += speed / hz
+		var spot: Vector3 = rogue.goes_to
+		var before: float = rogue.seconds_ahead(spot) if spot.is_finite() else -INF
+		_check(rogue.in_flight() and spot.z > z and before >= 1.2, "%d Hz: a ball at %.0f m/s, at z %.0f, sends it to z %.0f, %.1f s before the ball" % [hz, speed, z, spot.z, before])
+		_check(absf(spot.x - 128.0) - Tuning.RADIUS >= 8.0, "%d Hz: %.1f m beside the way of the ball's edge" % [hz, absf(spot.x - 128.0) - Tuning.RADIUS])
+		rogue.free()
 
 
 func _warns(hz: int) -> void:
