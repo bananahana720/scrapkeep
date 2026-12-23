@@ -24,9 +24,9 @@ const ROWS := {
 		{"kind": "tin", "at": Vector2(122, -420)},
 		{"kind": "tin", "at": Vector2(134, -398)},
 		{"kind": "tin", "at": Vector2(122, -383)},
-		{"kind": "rack", "at": Vector2(140, -384), "yaw_deg": 180},
+		{"kind": "rack", "at": Vector2(140, -384), "yaw_deg": 180, "lift": 2.0},
 		# Hard hats just before the second drop.
-		{"kind": "rack", "at": Vector2(108, -63), "yaw_deg": 90},
+		{"kind": "rack", "at": Vector2(108, -63), "yaw_deg": 90, "lift": 2.0},
 		{"kind": "tin", "at": Vector2(110, -54)},
 		{"kind": "tin", "at": Vector2(111, -72)},
 		# The Stoplogs, on the ledge and at its foot.

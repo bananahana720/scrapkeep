@@ -44,9 +44,14 @@ const WALL_SEAM_M := 5.0
 const DUST_POOL := 128
 # Puffs made each frame until the pool is full, so no one frame pays for all of them.
 const DUST_PER_FRAME := 16
-const DUST_STEP_M := 1.4
-const DUST_S := 1.7
-const DUST_FALL_MPS2 := 4.5
+# The grit a seam lets go: the wall's own sand, in thin streaks that run down its face and are soon
+# gone. One streak every GRIT_STEP_M of seam on the whole, never evenly.
+const GRIT_STEP_M := 1.3
+const GRIT_S := 0.6
+const GRIT_MPS := 2.5
+const GRIT_FALL_MPS2 := 9.0
+const GRIT_TINT := Color("b5946c")
+const GRIT_ALPHA := 0.8
 const DUST_TINT := Color("dfd6c4")
 const DUST_ALPHA := 0.85
 # The burst under a thing as it jumps, as shares of that thing's height, and its seconds.
@@ -62,7 +67,8 @@ var kicks := PropKicks.new()
 var blows := 0
 # The hoppable things, in the same order as the ids `kicks` gives them.
 var loose: Array[Dictionary] = []
-var _dust_lines: Array[PackedVector3Array] = []
+# Where grit comes out: a line of two ends and the way down the face under it.
+var _seams: Array[Dictionary] = []
 var _puffs: Array[MeshInstance3D] = []
 var _live: Array[Dictionary] = []
 var _next_puff := 0
@@ -86,7 +92,7 @@ func clear() -> void:
 		child.free()
 	kicks.clear()
 	loose.clear()
-	_dust_lines.clear()
+	_seams.clear()
 	_puffs.clear()
 	_live.clear()
 	_next_puff = 0
@@ -101,15 +107,13 @@ func _process(delta: float) -> void:
 	if not _built:
 		if not ctx.flow.in_stage() or not ctx.terrain.is_ready(ctx.terrain.stage):
 			return
-		# Three frames, so none pays for two of placing, reading the models and drawing.
+		# A frame each for placing, for every model read and for drawing, so none pays for two.
 		if _placed.is_empty():
 			_placed = _place()
-		elif not _placed.has("meshes"):
-			_placed["meshes"] = _meshes(_placed["props"].keys())
-		else:
+		elif not _read_next(_placed):
 			_draw(_placed)
 		return
-	if _puffs.size() < DUST_POOL and not (loose.is_empty() and _dust_lines.is_empty()):
+	if _puffs.size() < DUST_POOL and not (loose.is_empty() and _seams.is_empty()):
 		_grow_pool()
 	_step_dust(delta)
 	if loose.is_empty() or ctx.player.frozen():
@@ -154,20 +158,31 @@ func _place() -> Dictionary:
 				for place in HAT_PLACES:
 					hats.append(_thing(rack * place, rng.randf_range(-PI, PI), 1.0, 0.3, float(row.get("lift", 1.0))))
 			"dust":
-				_dust_lines.append(_line(park, row))
+				_seams.append({"line": _line(park, row), "down": Vector3.DOWN})
 			"wall":
-				var line := _wall(row["at"], float(row["side"]), float(row["height"]))
-				if not line.is_empty():
-					_dust_lines.append(line)
+				var seam := _wall(row["at"], float(row["side"]), float(row["height"]))
+				if not seam.is_empty():
+					_seams.append(seam)
 	return {"tins": tins, "hats": hats, "racks": racks, "props": props}
 
 
-func _meshes(models: Array) -> Dictionary:
-	var rack := _mesh(RACK)
-	var out := {"rack": rack, "tin": _mesh(TIN), "hat": _hat_mesh(rack.surface_get_material(0))}
-	for model: String in models:
-		out[model] = _mesh(PROPS[model][0])
-	return out
+# Reads one model that is still to be read. False once all are.
+func _read_next(placed: Dictionary) -> bool:
+	var meshes: Dictionary = placed.get_or_add("meshes", {})
+	for wanted: String in ["rack", "tin", "hat"] + (placed["props"] as Dictionary).keys():
+		if meshes.has(wanted):
+			continue
+		match wanted:
+			"rack":
+				meshes[wanted] = _mesh(RACK)
+			"tin":
+				meshes[wanted] = _mesh(TIN)
+			"hat":
+				meshes[wanted] = _hat_mesh((meshes["rack"] as Mesh).surface_get_material(0))
+			_:
+				meshes[wanted] = _mesh(PROPS[wanted][0])
+		return true
+	return false
 
 
 func _draw(placed: Dictionary) -> void:
@@ -210,21 +225,26 @@ func _surface(at: Vector2, top: float) -> float:
 
 
 # A stretch of seam on the first wall met going `side` (+1 is +x) from `at`, `height` above the
-# ground there. A sloped wall stands out farther low down, and the seam hangs clear of that too, so
-# what falls from it stays in sight. No wall within WALL_REACH_M, no seam.
-func _wall(at: Vector2, side: float, height: float) -> PackedVector3Array:
-	var from := Vector3.ZERO
-	var gap := INF
-	for up: float in [minf(2.5, height), height]:
-		from = ctx.terrain.ground_callable(ctx.terrain.stage).call(at.x, at.y, up)
-		var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.RIGHT * side * WALL_REACH_M)
-		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-		if not hit.is_empty():
-			gap = minf(gap, absf((hit["position"] as Vector3).x - at.x))
-	if gap == INF:
-		return PackedVector3Array()
-	var on := Vector3(at.x + side * (gap - 0.8), from.y, at.y)
-	return PackedVector3Array([on + Vector3.FORWARD * WALL_SEAM_M, on + Vector3.BACK * WALL_SEAM_M])
+# ground there, and the way down that face, which leans where the wall is sloped. No wall within
+# WALL_REACH_M, no seam.
+func _wall(at: Vector2, side: float, height: float) -> Dictionary:
+	var high: Variant = _face(at, side, height)
+	if high == null:
+		return {}
+	var low: Variant = _face(at, side, height * 0.5)
+	var down := Vector3.DOWN
+	# A thing standing before the wall would tip the way down level; only a real slope counts.
+	if low != null and (low - high).normalized().y < -0.5:
+		down = (low - high).normalized()
+	var on: Vector3 = high + Vector3.LEFT * side * 0.3
+	return {"line": PackedVector3Array([on + Vector3.FORWARD * WALL_SEAM_M, on + Vector3.BACK * WALL_SEAM_M]), "down": down}
+
+
+func _face(at: Vector2, side: float, up: float) -> Variant:
+	var from: Vector3 = ctx.terrain.ground_callable(ctx.terrain.stage).call(at.x, at.y, up)
+	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.RIGHT * side * WALL_REACH_M)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return null if hit.is_empty() else hit["position"]
 
 
 # A dust row's ends are in the metres of the park row it hangs `on`.
@@ -324,12 +344,12 @@ func _on_struck(blow: int, _beat: Dictionary) -> void:
 	for id in moved:
 		var tip := Vector3(rng.randf_range(-TURN_RAD, TURN_RAD), rng.randf_range(0.4, 1.0) * TIP_RAD, rng.randf_range(-PI, PI))
 		kicks.hop(id, height * float(loose[id]["lift"]), tip)
-	for line in _dust_lines:
-		_shed(line, ball, blow, rng)
+	for seam in _seams:
+		_shed(seam, ball, blow, rng)
 	# After the seams, so a full pool drops old grit and never these.
 	for id in moved:
 		var height_m := float(loose[id]["height"])
-		_puff(kicks.base_of(id).origin + Vector3.UP * FOOT_UP * height_m, FOOT_WIDE * height_m, FOOT_TALL * height_m, 0.0, FOOT_S, 0.0)
+		_puff(kicks.base_of(id).origin + Vector3.UP * FOOT_UP * height_m, FOOT_WIDE * height_m, FOOT_TALL * height_m, 0.0, FOOT_S)
 
 
 # The ids of the things one blow moves: at most MOST within REACH_M, the nearest ahead of the
@@ -370,24 +390,30 @@ func _grow_pool() -> void:
 		_puffs.append(puff)
 
 
-# Grit comes out of a seam all along it and falls in threads, more on the first blow than the second.
-func _shed(line: PackedVector3Array, ball: Vector3, blow: int, rng: RandomNumberGenerator) -> void:
+# Grit comes out of a seam here and there along it, more on the first blow than the second.
+func _shed(seam: Dictionary, ball: Vector3, blow: int, rng: RandomNumberGenerator) -> void:
+	var line: PackedVector3Array = seam["line"]
 	if line.size() < 2 or Geometry3D.get_closest_point_to_segment(ball, line[0], line[1]).distance_to(ball) > DUST_REACH_M:
 		return
-	var step := DUST_STEP_M * (1.0 if blow == 1 else 2.0) * (2.0 if MotionPrefs.reduced_motion else 1.0)
-	var count := maxi(1, int(line[0].distance_to(line[1]) / step))
-	for i in count:
-		var at := line[0].lerp(line[1], (i + rng.randf()) / count)
-		var late := rng.randf_range(0.0, 0.12)
-		var life := DUST_S * rng.randf_range(0.7, 1.15)
-		_puff(at, rng.randf_range(0.28, 0.6), rng.randf_range(1.0, 2.0), late, life, DUST_FALL_MPS2)
+	var step := GRIT_STEP_M * (1.0 if blow == 1 else 2.0) * (2.0 if MotionPrefs.reduced_motion else 1.0)
+	var down: Vector3 = seam["down"]
+	for i in maxi(1, int(line[0].distance_to(line[1]) / step)):
+		# Anywhere on the seam, so streaks bunch and leave gaps.
+		var at := line[0].lerp(line[1], rng.randf())
+		var wide := rng.randf_range(0.04, 0.14)
+		var tall := rng.randf_range(0.35, 1.1)
+		var late := rng.randf_range(0.0, 0.18)
+		_puff(at, wide, tall, late, GRIT_S * rng.randf_range(0.7, 1.0), down, GRIT_TINT, GRIT_ALPHA)
 
 
-func _puff(at: Vector3, wide: float, tall: float, late: float, life: float, fall: float) -> void:
+# A puff in place, or, given the way `down` a face, a streak of grit that runs that way.
+func _puff(at: Vector3, wide: float, tall: float, late: float, life: float, down := Vector3.ZERO, tint := DUST_TINT, alpha := DUST_ALPHA) -> void:
 	var puff := _puffs[_next_puff]
 	_next_puff = (_next_puff + 1) % _puffs.size()
 	_live = _live.filter(func(live: Dictionary) -> bool: return live["puff"] != puff)
-	_live.append({"puff": puff, "t": -late, "life": life, "at": at, "wide": wide, "tall": tall, "fall": fall})
+	puff.set_instance_shader_parameter("cloud_tint", tint)
+	puff.set_instance_shader_parameter("alpha_scale", alpha)
+	_live.append({"puff": puff, "t": -late, "life": life, "at": at, "wide": wide, "tall": tall, "down": down})
 
 
 func _step_dust(delta: float) -> void:
@@ -405,10 +431,10 @@ func _step_dust(delta: float) -> void:
 		var share := t / float(grit["life"])
 		var tall: float = float(grit["tall"]) * (0.5 + share)
 		var at: Vector3 = grit["at"]
-		# Falling grit hangs below where it came out; a burst sits where it was made.
-		var fall: float = grit["fall"]
-		var drop := 0.5 * fall * t * t + tall if fall > 0.0 else 0.0
-		puff.transform = Transform3D(Basis.from_scale(Vector3(float(grit["wide"]) * (1.0 + share), tall, float(grit["wide"]))),
-			at + Vector3.DOWN * drop)
+		# A streak hangs below where it came out and runs on down; a burst sits where it was made.
+		var down: Vector3 = grit["down"]
+		if down != Vector3.ZERO:
+			at += down * (GRIT_MPS * t + 0.5 * GRIT_FALL_MPS2 * t * t) + Vector3.DOWN * tall
+		puff.transform = Transform3D(Basis.from_scale(Vector3(float(grit["wide"]) * (1.0 + share), tall, float(grit["wide"]))), at)
 		puff.set_instance_shader_parameter("progress", share)
 		puff.visible = true

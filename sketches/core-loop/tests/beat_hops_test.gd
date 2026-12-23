@@ -129,9 +129,11 @@ func _puff_under(hops: BeatHops, at: Vector3) -> bool:
 	return false
 
 
-# The module places, reads its models and draws on a frame each.
+# The module places, reads each model and draws on a frame each.
 func _build(hops: BeatHops) -> void:
-	for i in 3:
+	for i in 20:
+		if hops.kicks.count() > 0:
+			return
 		hops._process(1.0 / 90.0)
 
 
