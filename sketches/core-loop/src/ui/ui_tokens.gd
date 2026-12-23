@@ -3,6 +3,7 @@ extends RefCounted
 const Palette := preload("res://src/core/palette.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
 
 const GAP_XS := 4
@@ -207,6 +208,8 @@ static func focus_ring(left := float(GAP_L)) -> StyleBoxFlat:
 
 static func theme() -> Theme:
 	var t := Theme.new()
+	# Every word without a font of its own takes this one, also the words that stand in the world.
+	t.default_font = UiFonts.bold()
 	t.default_font_size = BODY
 	t.set_color("font_color", "Label", TEXT)
 	t.set_color("font_outline_color", "Label", Color(INK, 0.85))
