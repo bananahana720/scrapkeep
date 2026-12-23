@@ -61,7 +61,7 @@ func _init(body: CharacterBody3D, mounting: String, skeleton: Skeleton3D) -> voi
 			turn = Basis(Vector3.RIGHT, PI * 0.5)
 		var shape := _shape(size)
 		_parts.append({"bone": bone, "at": Transform3D(turn, row[1]), "shape": shape, "radius": size if size is float else 0.0,
-			"owner": Footprint.mount(body, Vector3.ZERO, shape)})
+			"rings": size if size is Array else [], "owner": Footprint.mount(body, Vector3.ZERO, shape)})
 	follow()
 
 
@@ -101,10 +101,30 @@ func nearest(point: Vector3) -> Vector3:
 			on = Vector3(flat.x, clampf(local.y, -shape.height * 0.5, shape.height * 0.5), flat.y)
 		elif shape is SphereShape3D:
 			on = local.limit_length(shape.radius)
+		elif not part.rings.is_empty():
+			on = _on_rings(local, part.rings)
 		var spot := place * on
 		if spot.distance_squared_to(point) < best.distance_squared_to(point):
 			best = spot
 	return best
+
+
+# The same for a turned body: its outline is flat, a distance from the axis and a height.
+static func _on_rings(local: Vector3, rings: Array) -> Vector3:
+	var axis := Vector2(local.x, local.z)
+	var at := Vector2(axis.length(), local.y)
+	var outline := PackedVector2Array([Vector2(0.0, rings[0].y)])
+	outline.append_array(PackedVector2Array(rings))
+	outline.append(Vector2(0.0, rings[-1].y))
+	if Geometry2D.is_point_in_polygon(at, outline):
+		return local
+	var best := Vector2.INF
+	for i in outline.size() - 1:
+		var on := Geometry2D.get_closest_point_to_segment(at, outline[i], outline[i + 1])
+		if on.distance_squared_to(at) < best.distance_squared_to(at):
+			best = on
+	var out := axis.normalized() * best.x
+	return Vector3(out.x, best.y, out.y)
 
 
 static func _shape(size) -> Shape3D:

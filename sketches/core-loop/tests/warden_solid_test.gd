@@ -305,6 +305,7 @@ func _ram(case: Dictionary) -> void:
 	await _ticks(0.2)
 	if _drum:
 		warden.wear_solid(null)
+	await _check_spark(case, warden)
 	warden.weight = LIGHT
 	var hits := []
 	var count := func(enemy: Node3D, kind: String, _force: float) -> void:
@@ -335,6 +336,22 @@ func _ram(case: Dictionary) -> void:
 	_ended += int(is_instance_valid(warden))
 	warden.queue_free()
 	await _ticks(0.1)
+
+
+# A blow lights up on his picture, on the side it came from.
+func _check_spark(case: Dictionary, warden) -> void:
+	var picture := Picture.new(warden.get_node("HeroWarden"), _game.ctx.root)
+	await _ticks(0.1)
+	picture.follow()
+	var off := []
+	for k in 8:
+		for height: float in [case.low, 1.0, case.high]:
+			var from: Vector3 = warden.global_position + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0) * 6.0 + Vector3.UP * height
+			var spark: Vector3 = warden.struck_point(from)
+			if spark.is_equal_approx(from) or not picture.near(spark, SLACK):
+				off.append("%d deg, %.1f m high: %s" % [k * 45, height, (spark - warden.global_position).snappedf(0.1)])
+	_t.check(case.mounting + ": a blow lights up on his picture", off.is_empty(), "\n  ".join(off))
+	picture.free_all()
 
 
 # The lowest part hangs a hand above the ground. A slow ball rolls in, bounces off or passes, and wherever that leaves it
