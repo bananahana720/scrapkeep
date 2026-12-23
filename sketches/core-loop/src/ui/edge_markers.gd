@@ -749,9 +749,11 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if target.has("job_step"):
 			span = maxf(span, MARK_MIN)
 		var round_corner := tip != _on_edge(view, centre, dir)
-		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)), target.has("head"))
-		slid_now[at] = offset
+		var key := _latch_key(target)
+		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, held_slide(view, _slide.get(key, Vector2.INF), tip), target.has("head"))
 		tip += _edge_tangent(view, tip) * offset
+		if offset != 0.0:
+			slid_now[key] = tip
 		taken.append(edge_footprint(tip, dir, span, target.has("head")))
 		out.append({"at": tip, "dir": dir, "size": span,
 			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
@@ -901,6 +903,13 @@ static func _edge_tangent(view: Rect2, tip: Vector2) -> Vector2:
 	return Vector2.DOWN if on_side else Vector2.RIGHT
 
 
+# A mark that has made way for a sign stands where it is while its own place moves on: how far that is from `tip` now.
+static func held_slide(view: Rect2, spot: Vector2, tip: Vector2) -> float:
+	var tangent := _edge_tangent(view, tip)
+	var way := spot - tip
+	return way.dot(tangent) if spot.is_finite() and absf(way.dot(tangent.orthogonal())) < 0.5 else 0.0
+
+
 static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float, head := false) -> float:
 	if signs.is_empty():
 		return 0.0
@@ -911,7 +920,7 @@ static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, si
 	if held == 0.0:
 		if _edge_skip(foot, signs, tangent) == 0.0:
 			return 0.0
-	elif held >= low and held <= high and _edge_skip(edge_footprint(tip + tangent * held, dir, span, head), signs, tangent) == 0.0:
+	elif held >= low and held <= high and absf(held) <= ARROW_SLIDE_MAX and _edge_skip(edge_footprint(tip + tangent * held, dir, span, head), signs, tangent) == 0.0:
 		return 0.0 if _edge_skip(foot.grow(ARROW_HOLD), signs, tangent) == 0.0 else held
 	var first := -1.0 if held < 0.0 else 1.0
 	for gap in [ARROW_HOLD, 0.0]:

@@ -155,7 +155,7 @@ func _run() -> void:
 	var told := false
 	for i in 120:
 		await process_frame
-		told = told or _bubble.card_rects()[0] in _game.hud.edge_markers.sign_rects
+		told = told or _bubble.card_rects().any(func(card): return card in _game.hud.edge_markers.sign_rects)
 	_t.check("B13 the marks at the edge know where the bubble stands", told, "bubble %s, signs %s" % [_bubble.card_rects(), _game.hud.edge_markers.sign_rects])
 	for size: Vector2 in [Vector2(1600, 900), Vector2(1600, 1200), Vector2(3200, 900)]:
 		_down_the_edge(size, Rect2(Vector2(_bubble.position.x, size.y * 0.30), _bubble.size))
@@ -198,7 +198,7 @@ func _run() -> void:
 # A machine passes from ahead on the left to behind: its head goes down the whole left edge.
 func _down_the_edge(size: Vector2, card: Rect2) -> void:
 	var view := EdgeMarkers.view_rect(size)
-	var held := 0.0
+	var spot := Vector2.INF
 	var before := Vector2.INF
 	var on_card := 0
 	var hops := 0
@@ -209,10 +209,12 @@ func _down_the_edge(size: Vector2, card: Rect2) -> void:
 		if absf(tip.x - view.position.x) > 0.5:
 			continue
 		met += int(EdgeMarkers.edge_footprint(tip, dir, EdgeMarkers.MAX_SIZE, true).intersects(card))
-		held = EdgeMarkers.arrow_slide(view, tip, dir, EdgeMarkers.MAX_SIZE, [card] as Array[Rect2], held, true)
-		tip += Vector2.DOWN * held
+		var slide := EdgeMarkers.arrow_slide(view, tip, dir, EdgeMarkers.MAX_SIZE, [card] as Array[Rect2], EdgeMarkers.held_slide(view, spot, tip), true)
+		tip += Vector2.DOWN * slide
+		spot = tip if slide != 0.0 else Vector2.INF
 		on_card += int(EdgeMarkers.edge_footprint(tip, dir, EdgeMarkers.MAX_SIZE, true).intersects(card))
-		hops += int(before.is_finite() and before.distance_to(tip) > 12.0)
+		# The one small step back as it meets the bubble is no hop.
+		hops += int(before.is_finite() and before.distance_to(tip) > EdgeMarkers.ARROW_HOLD + 3.0)
 		before = tip
 	_t.check("B13 %d by %d: the head makes way for the bubble and hops over it once" % [size.x, size.y], met > 100 and on_card == 0 and hops == 1,
 		"in the way %d times, on it %d times, %d hops" % [met, on_card, hops])
