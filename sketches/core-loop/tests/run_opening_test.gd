@@ -194,7 +194,9 @@ func _run() -> void:
 			and absf(banner.get_center().x - root.get_visible_rect().size.x * 0.5) < 1.0,
 		"stage %s, objective %s" % [banner, hud.objective_rect()])
 	var dial = _game.radio_deck.dial
-	_t.check("the radio enters quietly", dial.is_visible_in_tree() and not dial.says(), "size %s" % dial.target_size())
+	# The dial stays off the screen until it has something to show (radio_dial.wanted).
+	_t.check("the radio enters quietly", _game.radio_deck.is_live() and not dial.is_visible_in_tree() and not dial.says(),
+		"live %s, dial up %s, says %s" % [_game.radio_deck.is_live(), dial.is_visible_in_tree(), dial.says()])
 	_t.check("M1 Moss and the plate wait for a first run's cold open", opening.waits("moss") and not _moss_up() and not _plate_up(), "")
 
 	_t.check("M1b the ticket comes up once the lesson and the stage name have gone", await _until(_ticket_up) and not _moss_up(), "card '%s'" % _game.ctx.screen_busy.showing())
