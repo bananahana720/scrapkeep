@@ -1,24 +1,45 @@
-// Ground is not drawn from below, so a lens in a bank would see the sky and the land outside the park through it. Where
-// its line stays in the ground this far, they are dark stone. Where it comes out sooner, the player looks over the bank.
+// Ground is not drawn from below, so a lens in a bank would see the sky and the land outside the park through it. They
+// are dark stone where its line stays in the ground for WITHIN_M and a lens on top of the bank would see ground too.
+// Everywhere else the player looks over the bank. Nothing is looked up while the lens is free: cliff_bank.z is 0.
 // Lens XZ, distance down to the pod's contact plane, and cut strength.
 global uniform vec4 cliff_cut;
-global uniform float cliff_lens_y;
+// The lens's height, the height just over the ground there, and how far all this holds.
+global uniform vec3 cliff_bank;
 // The height of the ground every 2 m, the first one 800 m north-west of the middle.
 global uniform sampler2D cliff_heights : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D bank_strata : source_color, repeat_enable, filter_linear_mipmap;
 
 const float WITHIN_M = 9.0;
 const int WITHIN_STEPS = 6;
-const float WITHIN_EDGE_M = 0.2;
+const float WITHIN_EDGE_M = 0.05;
+const int TOP_STEPS = 20;
+const float TOP_FIRST_M = 0.3;
+const float TOP_GROWS = 1.3;
+const float TOP_ADDS_M = 0.15;
+const float TOP_EDGE_M = 0.15;
+
+float over_ground(vec3 at) {
+	return at.y - textureLod(cliff_heights, (at.xz + 801.0) / 1602.0, 0.0).r;
+}
 
 // 1 where the lens looks this way through its bank, 0 where it looks out of it.
 float bank_within(vec3 way) {
-	float within = cliff_cut.w;
+	float within = cliff_cut.w * cliff_bank.z;
+	float over = -WITHIN_EDGE_M;
 	for (int i = 1; i <= WITHIN_STEPS && within > 0.0; i++) {
-		vec3 on = vec3(cliff_cut.x, cliff_lens_y, cliff_cut.z) + way * (WITHIN_M / float(WITHIN_STEPS) * float(i));
-		within *= smoothstep(0.0, WITHIN_EDGE_M, textureLod(cliff_heights, (on.xz + 801.0) / 1602.0, 0.0).r - on.y);
+		over = max(over, over_ground(vec3(cliff_cut.x, cliff_bank.x, cliff_cut.z) + way * (WITHIN_M / float(WITHIN_STEPS) * float(i))));
+		within *= float(over < 0.0);
 	}
-	return within;
+	if (within <= 0.0) {
+		return 0.0;
+	}
+	float top = TOP_EDGE_M;
+	float far = TOP_FIRST_M;
+	for (int i = 0; i < TOP_STEPS && top > 0.0; i++) {
+		top = min(top, over_ground(vec3(cliff_cut.x, cliff_bank.y, cliff_cut.z) + way * far));
+		far = far * TOP_GROWS + TOP_ADDS_M;
+	}
+	return within * smoothstep(0.0, WITHIN_EDGE_M, -over) * (1.0 - smoothstep(0.0, TOP_EDGE_M, top));
 }
 
 // World-locked stone, shaded.

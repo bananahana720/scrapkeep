@@ -11,6 +11,8 @@ extends SceneTree
 # PLANT --plant-open-sky -> [a sheer wall: no sky under the horizon]
 # PLANT --plant-bare -> [a 45 degree bank: what shows through open ground is painted as stone]
 # PLANT --plant-seen-through -> [the foot of the Dam's north bank: the land outside the park is never seen through the ground for longer than 0.2 s]
+# PLANT --plant-dark-sky -> [the foot of the Dam's north bank: stone never covers sky or far land over the bank for longer than 0.1 s]
+# PLANT --plant-flickers -> [the foot of the Dam's north bank: no spot of the picture turns to stone and back more than once a second]
 # PLANT --plant-open-country -> [all that lies outside the park is stone behind a bank]
 # PLANT --plant-told-higher -> [a rise lower than the lens stays whole under a level view]
 # PLANT --plant-built-floor -> [off a kicker with the view 45 degrees up the ball is not lost]
@@ -32,6 +34,11 @@ const RETURN_S := 0.5
 const LOST_S := 0.2
 # So little of the picture nobody sees.
 const ABROAD := 0.005
+const DARK_S := 0.1
+# The bank is even for so far each way. Then a rock wall begins, and up a wall the lens stands in rock.
+const BANK_LONG_M := 21.0
+# Slower balls are watched for so long. Later the lens looks over the bank's low edge at the real sky.
+const BANK_LONG_S := 1.5
 const GRAVITY := 26.0
 # Rays far longer than any park is wide.
 const REACH := 900.0
@@ -60,10 +67,14 @@ class Look extends "res://tools/support/camera_walk.gd":
 	var blind := false
 	# A planted fault: nobody hears of the cut.
 	var deaf := false
-	# How often a second it is counted what lies outside the park and shows through the ground. 0 is never.
-	var looks_out := 0
-	# How far a line runs in the ground before what is behind it is stone.
-	var within_m := INF
+	# What the shader does with the sky and the far land, by its own numbers. Empty: it is not looked at.
+	var stone := {}
+	# Planted faults: no stone, the lens on top of the bank is not asked, and the stone comes and goes.
+	var no_stone := false
+	var no_top := false
+	var flickers := false
+	var _spots := PackedInt32Array()
+	var _turned := {}
 	var _painted := false
 	var _cut := 0.0
 	var _look := PhysicsRayQueryParameters3D.new()
@@ -87,14 +98,17 @@ class Look extends "res://tools/support/camera_walk.gd":
 		rows.append([rad_to_deg(rig.pitch), near / 240.0 * (1.0 - gone), 0.0 if blind and gone > 0.0 else lerpf(_share(eye, half), _framed(eye, half), gone)])
 		return super(eye)
 
-	# The share of the picture where a lens on top of the ground would see ground, and this one sees out of the park.
-	func _abroad(eye: Vector3) -> float:
-		var lies := float(floor_at.call(eye.x, eye.z))
-		if eye.y >= lies + rig.CAM_FLOOR_CLEARANCE:
-			return 0.0
-		var top := Vector3(eye.x, lies + rig.CAM_FLOOR_CLEARANCE, eye.z)
+	# x: the share of the picture where a lens on top of the ground would see ground, and this one sees out of the park.
+	# y: the share where that lens would see sky or far land too, and this one sees stone over the horizon.
+	func _abroad(eye: Vector3, tick: int, hz: int) -> Vector2:
+		if _cut <= 0.0:
+			_spots.fill(-1)
+			return Vector2.ZERO
+		var top := Vector3(eye.x, maxf(eye.y, float(floor_at.call(eye.x, eye.z)) + rig.CAM_FLOOR_CLEARANCE), eye.z)
 		var half := tan(deg_to_rad(rig.cam.fov) * 0.5)
-		var open := 0.0
+		var holds := 0.0 if no_stone else rig.stone_behind() * _cut * (float(tick / (hz / 12) % 2) if flickers else 1.0)
+		var out := Vector2.ZERO
+		_spots.resize(240)
 		_look.hit_back_faces = false
 		for j in 12:
 			for i in 20:
@@ -102,25 +116,55 @@ class Look extends "res://tools/support/camera_walk.gd":
 				_look.from = eye
 				_look.to = eye + way * REACH
 				if not space.intersect_ray(_look).is_empty():
+					_spots[j * 20 + i] = -1
 					continue
 				_look.from = top
 				_look.to = top + way * REACH
-				if space.intersect_ray(_look).is_empty():
-					continue
-				var stone := _cut * smoothstep(0.0, PAINTED, -way.y)
-				if stone < 1.0 and _stays_in(eye, way):
-					stone = _cut
-				open += 1.0 - stone
-		return open / 240.0
+				var dark := maxf(_cut * smoothstep(0.0, PAINTED, -way.y), holds * _within(eye, top, way) if holds > 0.0 else 0.0)
+				if not space.intersect_ray(_look).is_empty():
+					out.x += 1.0 - dark
+				elif way.y > 0.0:
+					out.y += dark
+				_turns(j * 20 + i, dark, float(tick) / hz)
+		return out / 240.0
 
-	func _stays_in(eye: Vector3, way: Vector3) -> bool:
-		if within_m == INF:
-			return false
-		for k in range(1, 7):
-			var on := eye + way * within_m * k / 6.0
-			if float(floor_at.call(on.x, on.z)) <= on.y:
-				return false
-		return true
+	# The same sum as bank_within() in the shader.
+	func _within(eye: Vector3, top: Vector3, way: Vector3) -> float:
+		var over := -INF
+		for k in range(1, int(stone.WITHIN_STEPS) + 1):
+			over = maxf(over, _over_ground(eye + way * (stone.WITHIN_M / stone.WITHIN_STEPS * k)))
+			if over >= 0.0:
+				return 0.0
+		var clear := INF
+		var far: float = stone.TOP_FIRST_M
+		for k in int(stone.TOP_STEPS):
+			if clear <= 0.0 or no_top:
+				break
+			clear = minf(clear, _over_ground(top + way * far))
+			far = far * stone.TOP_GROWS + stone.TOP_ADDS_M
+		return smoothstep(0.0, stone.WITHIN_EDGE_M, -over) * (1.0 if no_top else 1.0 - smoothstep(0.0, stone.TOP_EDGE_M, clear))
+
+	# The shader has the heights every 2 m and draws straight lines between them.
+	func _over_ground(at: Vector3) -> float:
+		var x := floorf(at.x * 0.5) * 2.0
+		var z := floorf(at.z * 0.5) * 2.0
+		var share := (at.x - x) * 0.5
+		var near := lerpf(floor_at.call(x, z), floor_at.call(x + 2.0, z), share)
+		return at.y - lerpf(near, lerpf(floor_at.call(x, z + 2.0), floor_at.call(x + 2.0, z + 2.0), share), (at.z - z) * 0.5)
+
+	# Counts how often a spot turned to stone or back within the last second.
+	func _turns(spot: int, dark: float, now: float) -> void:
+		var was := _spots[spot]
+		_spots[spot] = 1 if dark > 0.6 else (0 if dark < 0.4 else was)
+		if was < 0 or _spots[spot] == was:
+			return
+		var list: Array = _turned.get_or_add(spot, [])
+		list.append(now)
+		while now - float(list[0]) > 1.0:
+			list.pop_front()
+
+	func _most_turns() -> int:
+		return _turned.values().reduce(func(most: int, list: Array) -> int: return maxi(most, list.size()), 0)
 
 	# As _share, where nothing stands before the ball.
 	func _framed(eye: Vector3, half: float) -> float:
@@ -136,8 +180,8 @@ class Look extends "res://tools/support/camera_walk.gd":
 	# The ball rests or rolls while `turn` turns the view. Answers how often the lens goes through the ground, how often it
 	# is back within RETURN_S, and how high it stands at the end.
 	func hold(at: Vector3, way: Vector3, speed: float, lasts: float, look: Vector3, degrees: float, hz: int, turn := Callable()) -> Dictionary:
-		var out := {"through": 0, "back": 0, "bare": 0, "fickle": 0, "abroad": 0.0}
-		var abroad := 0.0
+		var out := {"through": 0, "back": 0, "bare": 0, "fickle": 0, "abroad": 0.0, "dark": 0.0, "turns": 0}
+		var abroad := Vector2.ZERO
 		var step := 1.0 / hz
 		_ball.at = rest_on(at)
 		_ball.state.velocity = way * speed
@@ -182,9 +226,13 @@ class Look extends "res://tools/support/camera_walk.gd":
 				out.back += int(since < RETURN_S)
 				since = 0.0
 			within = now_in
-			if looks_out > 0 and now > 0.0 and tick % (hz / looks_out) == 0:
-				abroad = abroad + 1.0 / looks_out if _abroad(eye) > ABROAD else 0.0
-				out.abroad = maxf(out.abroad, abroad)
+			if not stone.is_empty() and now > 0.0:
+				var share := _abroad(eye, tick, hz)
+				abroad.x = abroad.x + step if share.x > ABROAD else 0.0
+				abroad.y = abroad.y + step if share.y > ABROAD else 0.0
+				out.abroad = maxf(out.abroad, abroad.x)
+				out.dark = maxf(out.dark, abroad.y)
+				out.turns = maxi(out.turns, _most_turns())
 		return out
 
 	# The ball rolls from x -6 over the edge at 0 and falls. Answers how long less than half of it is in sight.
@@ -430,21 +478,28 @@ func _holds(label: String, ball: Vector3, height: Callable) -> void:
 # Ground is not drawn from below. Looking along its bank the lens would see the land outside the park through it.
 func _looks_home(label: String, ball: Vector3, height: Callable) -> void:
 	var up := _uphill(ball, height)
-	var within_m := INF if T.plant_active("--plant-seen-through") else _number(WITHIN, "WITHIN_M")
-	var longest := 0.0
-	var note := ""
+	var stone := {}
+	for called: String in ["WITHIN_M", "WITHIN_STEPS", "WITHIN_EDGE_M", "TOP_STEPS", "TOP_FIRST_M", "TOP_GROWS", "TOP_ADDS_M", "TOP_EDGE_M"]:
+		stone[called] = _number(WITHIN, called)
+	var most := {"abroad": 0.0, "dark": 0.0, "turns": 0}
+	var note := {"abroad": "", "dark": "", "turns": ""}
 	for case: Array in [[60, 8.0], [60, 14.0], [90, 14.0], [120, 14.0], [60, 22.0]]:
 		for turn: float in [-45.0, 45.0]:
 			for k in 8:
 				var walk := _look(height)
-				walk.looks_out = 30
-				walk.within_m = within_m
-				var got := walk.hold(ball, Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 8), case[1], 1.5, (-up).rotated(Vector3.UP, deg_to_rad(turn)), 30.0, case[0])
-				if got.abroad > longest:
-					longest = got.abroad
-					note = "%d m/s at %d degrees, view %d, %d Hz" % [case[1], k * 45, turn, case[0]]
+				walk.stone = stone
+				walk.no_stone = T.plant_active("--plant-seen-through")
+				walk.no_top = T.plant_active("--plant-dark-sky")
+				walk.flickers = T.plant_active("--plant-flickers")
+				var got := walk.hold(ball, Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 8), case[1], minf(BANK_LONG_M / case[1], BANK_LONG_S), (-up).rotated(Vector3.UP, deg_to_rad(turn)), 30.0, case[0])
+				for what: String in most:
+					if got[what] > most[what]:
+						most[what] = got[what]
+						note[what] = "%d m/s at %d degrees, view %d, %d Hz" % [case[1], k * 45, turn, case[0]]
 				walk.rig.free()
-	t.check("%s: the land outside the park is never seen through the ground for longer than 0.2 s" % label, longest <= LOST_S + 0.01, "%.2f s, %s" % [longest, note])
+	t.check("%s: the land outside the park is never seen through the ground for longer than 0.2 s" % label, most.abroad <= LOST_S + 0.01, "%.2f s, %s" % [most.abroad, note.abroad])
+	t.check("%s: stone never covers sky or far land over the bank for longer than 0.1 s" % label, most.dark <= DARK_S, "%.2f s, %s" % [most.dark, note.dark])
+	t.check("%s: no spot of the picture turns to stone and back more than once a second" % label, most.turns <= 2, "%d turns, %s" % [most.turns, note.turns])
 
 
 # A number the shader has too.

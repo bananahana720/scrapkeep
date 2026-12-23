@@ -113,6 +113,9 @@ const DROP_LENS_M := 3.4
 const DROP_KEEPS_M := 0.4
 # So long the lens stays in the ground or over it once it has changed, while the ball is in the picture from there.
 const DROP_HOLDS_S := 0.5
+# What lies behind a bank is stone within this time. A lens deeper than this stands in a wall and not in a bank.
+const STONE_S := 0.12
+const STONE_DEEP_M := 3.5
 # A built floor is at least so high over the ground.
 const SLAB_OVER_M := 0.1
 # A ball whose middle is higher over the ground than this flies, and its lens with it.
@@ -278,6 +281,7 @@ var _rib_seen: Array[bool] = [false, false, false, false, false, false]
 var _humped := false  # The ground between ball and lens is higher than under the lens.
 var _drop := false  # The bank or the edge of a drop behind the ball counts as a wall.
 var _drop_age := INF  # Seconds since that changed.
+var _stone := 0.0  # How far the sky and the far land behind that bank are stone.
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
@@ -437,6 +441,7 @@ func forget_lens() -> void:
 	_lens_low = false
 	_drop = false
 	_drop_age = INF
+	_stone = 0.0
 	_passes = 0.0
 	_rib = 0.0
 	_rib_rests = 0.0
@@ -1025,9 +1030,12 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	_rib_rests = RIB_LINGERS_S if _rib_before(ball, floor_at) else _rib_rests - _picture_step()
 	_rib = move_toward(_rib, 1.0 if _rib_rests > 0.0 else 0.0, RIB_RATE * _picture_step())
 	var open := _rib > 0.0 or _passes > 0.0
+	var deep := -_over(cam.global_position, floor_at)
+	var behind := (_drop or _stone > 0.0 and deep > -PROBE_RADIUS) and deep < STONE_DEEP_M
+	_stone = move_toward(_stone, 1.0 if behind else 0.0, _picture_step() / STONE_S)
 	if (_in_rock or _lens_low or open) and cut_rock.is_valid():
 		# Behind an open rib or open ground is nothing. The cut has to be whole in the first picture of it.
-		cut_rock.call(cam.global_position, ball, maxf(-_over(cam.global_position, floor_at), 0.0 if open else -INF))
+		cut_rock.call(cam.global_position, ball, maxf(deep, 0.0 if open else -INF))
 	_lens_roofed = ground.is_valid() and _under_roof(cam.global_position, ball, ground)
 	_room_eye = cam.global_basis.inverse() * (cam.global_position - ball)
 	_land_eye = yaw_basis().inverse() * (cam.global_position - ball)
@@ -1042,6 +1050,12 @@ func passes_ground() -> float:
 # Whether the lens is meant to stand in the ground of a bank or behind the edge of a drop, and not over it.
 func wants_bank() -> bool:
 	return _drop
+
+
+# Ground is not drawn from below, so a lens in a bank would see the sky and the far land through it. How far they are
+# stone there: 0 not at all, 1 fully. It stays until the lens is out of the ground, so nothing blinks.
+func stone_behind() -> float:
+	return _stone
 
 
 # At the end of a wall its last rib stands between the lens and the ball, and nothing the lens can do in time leads round

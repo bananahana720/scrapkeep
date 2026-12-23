@@ -55,10 +55,8 @@ const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 
-# Higher than any ground: no bank stands before this lens.
-const NO_GROUND_M := 1.0e5
-
 var _cliff_cut := Vector4.ZERO
+var _cliff_bank := Vector3.ZERO
 var _cliff_ground: Texture2D
 var _ground_pass := 0.0
 var _rib_pass := 0.0
@@ -326,6 +324,10 @@ func _process(_delta: float) -> void:
 		RenderingServer.global_shader_parameter_set(&"rib_pass", rib)
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
+	var bank := _bank_ahead() if _cliff_cut.w > 0.0 else Vector3.ZERO
+	if bank != _cliff_bank:
+		_cliff_bank = bank
+		RenderingServer.global_shader_parameter_set(&"cliff_bank", bank)
 
 
 # What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
@@ -338,12 +340,19 @@ func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
 	# is still clear. Fade in across the probe radius on blocked arcs.
 	if depth > -0.3:
 		_cliff_cut = Vector4(eye.x, maxf(eye.y - ball.y + Tuning.RADIUS, 0.5), eye.z, smoothstep(-0.3, -0.05, depth))
-		var park = ctx.terrain.park_ground(ctx.terrain.stage)
-		var ground: Texture2D = park.heights_picture if park != null else null
-		if ground != _cliff_ground:
-			_cliff_ground = ground
-			RenderingServer.global_shader_parameter_set(&"cliff_heights", ground)
-		RenderingServer.global_shader_parameter_set(&"cliff_lens_y", eye.y if ground != null else NO_GROUND_M)
+
+
+# The lens's height, the height just over the ground there, and how far what lies behind its bank is stone.
+func _bank_ahead() -> Vector3:
+	var stone: float = ctx.camera.stone_behind()
+	var park = ctx.terrain.park_ground(ctx.terrain.stage) if stone > 0.0 else null
+	if park == null:
+		return Vector3.ZERO
+	if park.heights_picture != _cliff_ground:
+		_cliff_ground = park.heights_picture
+		RenderingServer.global_shader_parameter_set(&"cliff_heights", _cliff_ground)
+	var eye: Vector3 = ctx.camera.cam.global_position
+	return Vector3(eye.y, maxf(eye.y, ctx.terrain.floor_height(eye.x, eye.z) + ctx.camera.CAM_FLOOR_CLEARANCE), stone)
 
 
 func _exit_tree() -> void:
@@ -354,6 +363,8 @@ func _exit_tree() -> void:
 		RenderingServer.global_shader_parameter_set(&"rib_pass", 0.0)
 	if _cliff_cut.w > 0.0:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", Vector4.ZERO)
+	if _cliff_bank.z > 0.0:
+		RenderingServer.global_shader_parameter_set(&"cliff_bank", Vector3.ZERO)
 	if _cliff_ground != null:
 		RenderingServer.global_shader_parameter_set(&"cliff_heights", null)
 	if get_tree().node_added.is_connected(_on_node_added):

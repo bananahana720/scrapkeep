@@ -64,9 +64,9 @@ cliff_heights={
 "type": "sampler2D",
 "value": ""
 }
-cliff_lens_y={
-"type": "float",
-"value": 0.0
+cliff_bank={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
 }
 
 horde_clear_effects={
