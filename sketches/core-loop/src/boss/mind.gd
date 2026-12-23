@@ -406,6 +406,11 @@ func _physics_process(delta: float) -> void:
 	if not active() or not is_instance_valid(warden) or _opening.holding(ctx, warden, clock, Rules.INTRO_SECONDS) \
 			or _in_transition():
 		return
+	# Scratch branch only: the fight starts at part MIND_FROM, or at part 3 when it is not set.
+	var start_at := clampi(int(OS.get_environment("MIND_FROM")), 1, LAST_PHASE) if OS.has_environment("MIND_FROM") else 3
+	if phase < start_at:
+		jump_to_phase(start_at)
+		return
 	_step_husk_takeover(delta)
 	_step_foot(delta)
 	_step_bend(delta)
