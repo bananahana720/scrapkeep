@@ -4,7 +4,8 @@ extends Node3D
 # stay_rows entry). Each step sends more machines, from a place you can see, and makes every job done after it leave a
 # find in the pot. The pot is paid at once when the Warden falls. The step shows as a big piece that moves into place,
 # so it can be counted from anywhere without a word. Leaving it alone is always fine.
-# The wheel you hit turns while a hit counts. When none will count any more it stops and a pale plate with a tick closes it.
+# The wheel you hit turns while a hit counts. It stands still while none does, as in a park with no room for the machines,
+# and turns again when one does. When none will count any more a pale plate with a tick closes it.
 # The machines are the price of a step. They come before the ordinary ones, which wait while the park is full; a wave
 # that finds no room to land is sent again; and a step nobody can come for is not raised. The park's own hard limit
 # holds for them too: what does not fit comes when there is room.
@@ -37,6 +38,8 @@ const LANDED_S := Director.ARRIVAL + 0.2
 const FROM_NEAR_M := 12.0
 const IDLE_TURN := 0.5
 const RAISE_TURN := 7.0
+# So often the wheel looks whether a hit would count.
+const LOOK_S := 0.2
 const FURLED := 0.07
 const DISC_TOP := 0.55
 # The plate that closes the wheel, in the model's own metres: over the spokes, inside the rim, in front of the hub.
@@ -62,7 +65,9 @@ var _company: Array[Dictionary] = []
 var _calls: Array[Dictionary] = []
 var _pieces: Array[Dictionary] = []
 var _wheel: Node3D
-var _spent := false
+var _warden_fell := false
+var _look := 0.0
+var _counts := false
 var _closed := 0.0
 var _plate: Node3D
 var _still := -1.0
@@ -119,15 +124,44 @@ func can_raise() -> bool:
 	if _over or step >= steps():
 		return false
 	if _row.has("event") and step == 0:
-		return _ctx.flow.in_stage()
+		return _ctx.flow.in_stage() and _finds_room()
 	return _standing() and not _ctx.flow.engaged() and not _ctx.flow.warden_held() and _ctx.player.tuning.option("overtime") == "on" \
-		and _kind_for({}) != ""
+		and _kind_for({}) != "" and _finds_room()
+
+
+# Whether no hit will ever count here again. An event's first step still may when the Warden has fallen.
+func _finished() -> bool:
+	return _over or step >= steps() or _warden_fell and not (_row.has("event") and step == 0)
+
+
+# The machines of a step, one group of them for each kind.
+func _coming(at_step: int) -> Array:
+	return _company.filter(func(group): return int(group.row.from_step) == at_step)
+
+
+# How many machines the park still takes, with those on their way.
+func _room() -> int:
+	var director = _world().director
+	return director.total_cap() - _world().director_held() - director.arrivals.size()
+
+
+# Whether each group of the next step finds room for one machine at least, after those before it.
+func _finds_room() -> bool:
+	var coming := _coming(step + 1)
+	if coming.is_empty():
+		return true
+	var room := _room()
+	for group in coming:
+		if room <= 0:
+			return false
+		room -= mini(int(group.row.count), room)
+	return true
 
 
 func raise() -> bool:
 	if not can_raise():
 		return false
-	var coming := _company.filter(func(group): return int(group.row.from_step) == step + 1)
+	var coming := _coming(step + 1)
 	for group in coming:
 		group.due = int(group.row.count)
 		group.tag = ""
@@ -137,7 +171,6 @@ func raise() -> bool:
 			_world().director.call_off(group.tag)
 		return false
 	step += 1
-	_spent = step >= steps()
 	if _row.steps[step - 1].find != "none":
 		_world().director.trigger_risk_beacon()
 		if _row.has("event"):
@@ -233,7 +266,7 @@ func _see_wave(group: Dictionary) -> void:
 func _call_wave(group: Dictionary) -> bool:
 	var director = _world().director
 	var kind := _kind_for(group.row)
-	var room: int = director.total_cap() - _world().director_held() - director.arrivals.size()
+	var room := _room()
 	if kind == "" or room <= 0:
 		return false
 	group.calls += 1
@@ -271,7 +304,7 @@ func _on_job_done(_id: String, _at: Vector3) -> void:
 
 
 func _on_warden_down(_stage: int) -> void:
-	_spent = true
+	_warden_fell = true
 	# A fight near by holds an event of its own back. If it has not begun by now, the stay is paid here and is over; the
 	# event still comes. One that has begun is paid when it lies still.
 	if step > 0 and not _over:
@@ -282,7 +315,6 @@ func _on_warden_down(_stage: int) -> void:
 func _on_event_started(id: String) -> void:
 	if _row.has("event") and id == String(_row.event.id) and step > 0 and not _over:
 		_over = true
-		_spent = true
 		_still = float(_row.event.still_s)
 
 
@@ -314,8 +346,8 @@ func _build() -> void:
 	thing.rotation.y = deg_to_rad(float(_hit.yaw_deg))
 	add_child(thing)
 	var model := thing.find_child("Wheel", true, false) as MeshInstance3D
-	if model != null:
-		_wheel = SluiceWheel.take_off(model)
+	_wheel = SluiceWheel.take_off(model)
+	if _wheel != null:
 		_plate = _build_plate(model)
 	for stand in _row.get("stands", []):
 		_box(stand.size, "steel").position = _ground(stand.at) + Vector3.UP * float(stand.size[1]) * 0.5
@@ -398,14 +430,18 @@ func _move_pieces(delta: float) -> void:
 			piece.t = minf(1.0, piece.t + delta / RAISE_S)
 			moving = true
 			_pose(piece)
-	if _spent and not moving and _closed < 1.0:
+	if not moving and _closed < 1.0 and _finished():
 		_closed = 1.0 if MotionPrefs.reduced_motion else minf(1.0, _closed + delta / CLOSE_S)
 		if _plate != null:
 			_plate.visible = true
 			_plate.scale = Vector3.ONE * smoothstep(0.0, 1.0, _closed)
 	if _wheel != null and _closed == 0.0 and not MotionPrefs.reduced_motion:
-		# It turns slowly while it still takes a hit, and stands still when it does not.
-		_wheel.rotate_z(delta * (RAISE_TURN if moving else IDLE_TURN if can_raise() else 0.0))
+		# It turns slowly while it takes a hit, and stands still when it does not.
+		_look -= delta
+		if _look <= 0.0:
+			_look = LOOK_S
+			_counts = can_raise()
+		_wheel.rotate_z(delta * (RAISE_TURN if moving else IDLE_TURN if _counts else 0.0))
 
 
 # "rise" lifts a piece until its foot is at "high". "unfurl" lifts a rolled cloth by its upper edge, then lets it fall open.

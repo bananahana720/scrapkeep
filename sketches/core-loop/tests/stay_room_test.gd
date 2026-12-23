@@ -2,7 +2,8 @@
 extends "res://tests/support/stay_company_rig.gd"
 
 # What a stay asks of a crowded park (src/world/stay_place.gd): never more machines than there is room for. Each one that
-# landed counts, also one broken at once, and a missing one is not forgotten when it could not be sent at first.
+# landed counts, also one broken at once, and a missing one is not forgotten when it could not be sent at first. The
+# wheel says it: it stands still, without its plate, for as long as a hit would be refused for want of room.
 
 
 func _initialize() -> void:
@@ -14,6 +15,7 @@ func _run() -> void:
 	await _broken_at_once()
 	await _refused_once()
 	await _one_free()
+	await _full_wheel()
 	g.free()
 	quit(t.verdict())
 
@@ -67,3 +69,23 @@ func _one_free() -> void:
 	g.world.director.arrivals.pop_back()
 	t.check("a step is raised when there is room for one machine", _place().raise())
 	t.eq("and asks for that one only", g.world.director.arrivals.filter(func(arrival): return arrival.has("tag")).size(), 1)
+
+
+func _full_wheel() -> void:
+	var at := await _fresh()
+	var axle := _place().find_child("Axle", true, false) as Node3D
+	t.check("the wheel turns while there is room", await _turned(axle, at) > 0.3 and _place().can_raise())
+	_leave_room(0, 2.5)
+	await _hold(at, _hz(), 0.5, func(): return false)
+	t.check("it stands still while the park is full", await _turned(axle, at) == 0.0 and not _place().can_raise())
+	t.eq("but no plate closes it: a hit will count again", _place().closed(), 0.0)
+	await _hold(at, _hz(), 2.0, func(): return _place().can_raise())
+	await _hold(at, _hz(), 0.5, func(): return false)
+	t.check("and it turns again when there is room", await _turned(axle, at) > 0.3 and _place().can_raise())
+
+
+# How far the wheel turns in a second.
+func _turned(axle: Node3D, at: Vector3) -> float:
+	var before := axle.rotation.z
+	await _hold(at, _hz(), 1.0, func(): return false)
+	return absf(angle_difference(before, axle.rotation.z))
