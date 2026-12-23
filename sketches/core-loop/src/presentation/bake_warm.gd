@@ -41,6 +41,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -1188,6 +1189,7 @@ func _advance_shown(live: bool, frame: int) -> void:
 			if not holder.has_meta("debris_warm") and not _stood.has(kind):
 				holder.set_meta("debris_warm", true)
 				glow_warm(holder)
+				open_warm(holder)
 				# A later park can introduce an enemy while the ball is
 				# moving. Submit its surfaces without forcing a visible draw.
 				if live and not ctx.root.launch_take.busy():
@@ -1395,6 +1397,17 @@ static func glow_warm(holder: Node3D) -> int:
 		copies += 1
 	_uncull(holder)
 	return copies
+
+
+# The same body once more with the paint that lets the ball show through it.
+static func open_warm(holder: Node3D) -> int:
+	var body := holder.get_child(0) as HordeCover.Enemy if holder.get_child_count() > 0 else null
+	if body == null:
+		return 0
+	var coats := HordeCover.stand_open(body)
+	_glows.append_array(coats)
+	_uncull(holder)
+	return coats.size()
 
 
 static func kind_of(kit: Script) -> String:

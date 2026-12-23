@@ -24,6 +24,41 @@ static func register_hull(host: Node3D) -> void:
 			mesh.add_to_group(HULL_GROUP)
 
 
+# Stands a copy of each part beside it, as it looks while the ball shows through. The warm-up draws
+# them at loading, so that nothing is compiled when a machine first opens in a fight.
+static func stand_open(body: Enemy) -> Array[Material]:
+	var cover := new()
+	for part: Variant in body.hull_parts():
+		if not is_instance_valid(part) or (part is MeshInstance3D and part.mesh == null):
+			continue
+		var copy: GeometryInstance3D = MultiMeshInstance3D.new() if part is MultiMeshInstance3D else MeshInstance3D.new()
+		copy.name = part.name + "Open"
+		copy.layers = part.layers
+		copy.transform = part.transform
+		copy.cast_shadow = part.cast_shadow
+		if part is MultiMeshInstance3D:
+			(copy as MultiMeshInstance3D).multimesh = part.multimesh
+		else:
+			(copy as MeshInstance3D).mesh = part.mesh
+			(copy as MeshInstance3D).skin = part.skin
+		part.get_parent().add_child(copy)
+		if part is MeshInstance3D:
+			(copy as MeshInstance3D).skeleton = part.skeleton
+		if part.material_override != null or part is MultiMeshInstance3D:
+			var source: Material = part.material_override
+			if source == null and part.multimesh != null and part.multimesh.mesh != null:
+				source = part.multimesh.mesh.surface_get_material(0)
+			if cover._coat(source).is_valid():
+				copy.material_override = cover._paints[cover._used - 1]
+			continue
+		for i in part.mesh.get_surface_count():
+			if cover._coat(part.get_active_material(i)).is_valid():
+				(copy as MeshInstance3D).set_surface_override_material(i, cover._paints[cover._used - 1])
+	var coats: Array[Material] = []
+	coats.assign(cover._paints)
+	return coats
+
+
 func covers(part: GeometryInstance3D) -> bool:
 	return _open.has(part.get_instance_id())
 
