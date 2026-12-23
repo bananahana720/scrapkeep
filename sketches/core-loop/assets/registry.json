@@ -22277,6 +22277,28 @@
    }
   },
   {
+   "id": "glove_bench_a_leather_glove.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "glove_bench_a_leather_glove_palm.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
    "id": "dprop_crown_glove_bench_a_lod1",
    "path": "res://assets/models/park/props/crown/glove_bench_a_lod1.glb",
    "class": "dress_prop",
@@ -22330,6 +22352,28 @@
      0.5336,
      0.4383
     ]
+   }
+  },
+  {
+   "id": "glove_bench_a_oak_end_grain.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "glove_bench_a_oak_wood.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
    }
   },
   {
@@ -69102,6 +69146,10 @@
   "geyser_launcher_drum",
   "geyser_launcher_fittings",
   "geyser_launcher_grate",
+  "glove_bench_a_leather_glove.png",
+  "glove_bench_a_leather_glove_palm.png",
+  "glove_bench_a_oak_end_grain.png",
+  "glove_bench_a_oak_wood.png",
   "granite_plain.webp",
   "granite_plain_n.webp",
   "granite_tops.webp",
