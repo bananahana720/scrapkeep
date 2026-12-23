@@ -72,10 +72,18 @@ var _victory_hold := 0.0
 var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
+# A way round is for a Warden behind rock. Whoever has a near one before their eyes for this long rolls straight at it.
+const SEEN_S := 0.5
+# From farther off the Warden can be in sight across a drop or over a bank that no ball rolls straight through.
+const SEEN_NEAR_M := 150.0
+# What stands this close to the Warden is part of its place and hides nothing.
+const SEEN_SLACK_M := 6.0
+const WORLD_LAYER := 1
 var _warden_at := Vector3.ZERO
 var _held := false
 var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
+var _seen_s := 0.0
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
 var _warned := {}
@@ -90,6 +98,8 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit_ride
+# The Warden is just falling, and the ride out of its park is not laid yet.
+var _falls := false
 var _launched := false
 var _flight := 0.0
 var _seam_take := false
@@ -971,7 +981,7 @@ func riding_exit() -> bool:
 
 
 func presenting_gates() -> bool:
-	return not riding_exit() or _exit_ride.reveal_in <= 0.0
+	return not _falls and (not riding_exit() or _exit_ride.reveal_in <= 0.0)
 
 
 # The water over the dam has the ball right now.
@@ -1359,6 +1369,7 @@ func _place_beacon() -> void:
 	if warden == null:
 		sealed = false
 	_stops = GoalStops.new(stops)
+	_seen_s = 0.0
 	_show_stop()
 
 
@@ -1454,8 +1465,12 @@ func physics_step(delta: float) -> void:
 			_finish_stage(crest)
 			return
 	var ball: Vector3 = ctx.player.ball_position()
-	if state == STAGE and _stops.pass_by(Vector2(ball.x, ball.z)):
-		_show_stop()
+	if state == STAGE and _stop_at.is_finite():
+		_seen_s = _seen_s + delta if _warden_before_the_eyes() else 0.0
+		if _seen_s >= SEEN_S:
+			_stops.finish()
+		if _stops.pass_by(Vector2(ball.x, ball.z)) or _seen_s >= SEEN_S:
+			_show_stop()
 	match state:
 		STAGE, BEACON:
 			if sealed and not is_instance_valid(warden):
@@ -1822,7 +1837,9 @@ func _unseal() -> void:
 	sealed = false
 	warden = null
 	beacon.open()
+	_falls = true
 	ctx.events.beacon_unsealed.emit(ctx.run.stage)
+	_falls = false
 	_set_state(GATES)
 	ctx.events.beacon_charge_changed.emit(1.0)
 
@@ -1836,9 +1853,62 @@ func _read_sighting(ball: Vector3) -> void:
 	if _sighted or _engaged:
 		return
 	var flat := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z)
-	if flat.length() <= beacon.radius * SIGHT_SHARE:
+	if flat.length() <= _sight_reach(ball) and _warden_in_view():
 		_sighted = true
 		ctx.events.warden_sighted.emit(ctx.run.stage)
+
+
+# May the Warden be announced? A kind that must be seen for it says so itself.
+func _warden_in_view() -> bool:
+	return not is_instance_valid(warden) or not warden.has_method("in_plain_view") or warden.in_plain_view()
+
+
+# Is a way round needed no more? The Warden is announced, near, in the picture, and nothing is in between.
+func _warden_before_the_eyes() -> bool:
+	var cam: Camera3D = ctx.camera.get("cam") if ctx.camera != null else null
+	if not _sighted or not is_instance_valid(warden) or cam == null or not cam.is_inside_tree():
+		return false
+	var ball: Vector3 = ctx.player.ball_position()
+	if Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() > SEEN_NEAR_M:
+		return false
+	var at: Vector3 = warden.family_point_at() if warden.has_method("family_point_at") else warden.global_position
+	if not cam.is_position_in_frustum(at):
+		return false
+	var hit := cam.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at, WORLD_LAYER))
+	return hit.is_empty() or hit["position"].distance_to(at) <= SEEN_SLACK_M
+
+
+func _sight_reach(ball: Vector3) -> float:
+	if not is_instance_valid(warden) or not warden.has_meta("sight_radius"):
+		return beacon.radius * SIGHT_SHARE
+	var lead: float = _closing_speed(ball) * float(warden.get_meta("sight_seconds"))
+	return clampf(float(warden.get_meta("engage_radius")) + lead, float(warden.get_meta("sight_radius")), float(warden.get_meta("sight_limit")))
+
+
+# How fast the ball comes nearer to the Warden over the ground.
+func _closing_speed(ball: Vector3) -> float:
+	var to := (_warden_at - ball) * Vector3(1.0, 0.0, 1.0)
+	return ctx.player.planar_velocity().dot(to.normalized())
+
+
+# Seconds until the ball, rolling on as it does, reaches the distance where the Warden's fight begins.
+# None are left inside it. Endless for a ball farther off that is not coming nearer, and for a Warden
+# without such a distance.
+func warden_fight_in() -> float:
+	if _engaged or not is_instance_valid(warden) or not warden.has_meta("engage_radius"):
+		return INF
+	var ball: Vector3 = ctx.player.ball_position()
+	var left := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() - float(warden.get_meta("engage_radius"))
+	if left <= 0.0:
+		return 0.0
+	var speed := _closing_speed(ball)
+	return left / speed if speed > 0.0 else INF
+
+
+# A fight can open without a blow on the Warden: its own machinery was struck against it.
+func open_warden_fight() -> void:
+	if sealed and not _held and state in [STAGE, BEACON] and is_instance_valid(warden):
+		_engage()
 
 
 func _engage() -> void:
@@ -1868,7 +1938,8 @@ func _on_player_died() -> void:
 	var death_cause_script := load(DEATH_CAUSE_PATH) as Script
 	var death_tips_script := load(DEATH_TIPS_PATH) as Script
 	death_cause = String(death_cause_script.call("line", _last_hit_source, _landed_attack(), String(death_cause_script.call("phase_note", _boss_module())) if state == BOSS else ""))
-	death_tip = String(death_tips_script.call("line", _last_hit_source, _landed_attack(), _fight_gap()))
+	var tip_row := String(warden.tip_row()) if big_fight_on() and is_instance_valid(warden) and warden.has_method("tip_row") else ""
+	death_tip = String(death_tips_script.call("line", _last_hit_source, _landed_attack(), _fight_gap(), tip_row))
 	ctx.player.set_frozen(true)
 	ctx.run.end_ride()
 	if store != null:

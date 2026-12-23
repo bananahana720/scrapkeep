@@ -59,6 +59,19 @@ func slots(game, arriving: Texture2D = null) -> Array:
 	return []
 
 
+# The picture a tool has in the display: the one source for whoever else shows it.
+static func sign_of(entry: Dictionary) -> Texture2D:
+	return Icons.shape(entry.get("shape", Icons.glyph_of(entry["icon"])))
+
+
+# The same for the tool in one of the player's slots, met or not.
+static func sign_in(game, slot: String) -> Texture2D:
+	for record in game.player.abilities.slots():
+		if record["slot"] == slot:
+			return sign_of(normalized(record, game.run.class_def))
+	return null
+
+
 static func normalized(record: Dictionary, def) -> Dictionary:
 	var out := record.duplicate()
 	var icon := String(out.get("icon", ""))

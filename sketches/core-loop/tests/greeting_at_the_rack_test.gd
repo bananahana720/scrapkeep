@@ -28,6 +28,8 @@ func _run() -> void:
 		await physics_frame
 	await process_frame
 	_game.ctx.calm = true
+	await _greeted()
+	_judge_ground()
 	for speed: float in [21.0, 0.0]:
 		await _greeted()
 		await _read_beside_the_rack(speed)
@@ -55,6 +57,14 @@ func _greeted() -> void:
 		await process_frame
 		waited += root.get_process_delta_time()
 	_t.check("the crew greets", shop.bubble.greeting(), "after %.1f s" % waited)
+
+
+# Loose scrap beside a rack on the road stands in front of a piece, seen from the ball.
+func _judge_ground() -> void:
+	var at := _rack_at()
+	var all: Array = _game.build.scrap.resting_places()
+	var near := all.filter(func(spot: Vector3) -> bool: return Vector2(spot.x - at.x, spot.z - at.z).length() < _game.build.racks.CLEAR_M)
+	_t.check("the park lays no scrap around the gift rack", all.size() > 50 and near.is_empty(), "%d pieces in the park, near: %s" % [all.size(), near])
 
 
 func _rack_at() -> Vector3:

@@ -88,6 +88,10 @@ func _planted_rows() -> void:
 	# A landing curve round a butte may name how far it reaches in, up to the middle.
 	_plant("landing curve longer than its butte", "deck", "catch", func(p): _row(p, "park_rows", "deck").merge(
 		{"stamp": "butte", "catch": {"side_m": 4000, "drop": 7, "foot_slope": 0.3, "edge_slope": 0.05}}, true))
+	# Only a ground row can keep loose stones off, and by a distance.
+	_plant("stones_off_m on a deck", "deck", "stones_off_m", func(p): _row(p, "park_rows", "deck")["stones_off_m"] = 4.5)
+	_plant("stones_off_m below zero", "bench", "stones_off_m", func(p): _row(p, "park_rows", "bench")["stones_off_m"] = -1)
+	_plant("stones_off_m as a word", "bench", "stones_off_m", func(p): _row(p, "park_rows", "bench")["stones_off_m"] = "wide")
 	_plant("water_falls not a flag", "deck", "type", func(p): _row(p, "park_rows", "deck")["water_falls"] = "yes")
 	# A machine on a magnet hangs out of a rolling ball's reach and clear of the beam. A quiet cage waits for one that exists.
 	var rake := {"id": "rake", "at": [0, 0], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 1, "crew": "c"}
@@ -105,6 +109,18 @@ func _planted_rows() -> void:
 	_plant("missing verb", "run_wash", "missing", func(p): _row(p, "park_rows", "run_wash").erase("verb"))
 	_plant("unknown element", "deck", "enum", func(p): _row(p, "park_rows", "deck")["element"] = "skate_ramp")
 	_plant("unknown weather kind", "test_clear", "enum", func(p): _row(p, "weather_rows", "test_clear")["kind"] = "snow")
+	# A trace is a line of points or a spot, and what lies beside it needs a place.
+	_plant("trace of an unknown kind", "mark", "enum", func(p): p["trace_rows"] = [{"id": "mark", "kind": "footprint", "at": [0, 0], "yaw_deg": 0}])
+	_plant("track without points", "mark", "missing", func(p): p["trace_rows"] = [{"id": "mark", "kind": "track", "at": [0, 0], "yaw_deg": 0}])
+	_plant("track of one point", "mark", "points", func(p): p["trace_rows"] = [{"id": "mark", "kind": "track", "points": [[0, 0]]}])
+	_plant("skid without a direction", "mark", "missing", func(p): p["trace_rows"] = [{"id": "mark", "kind": "skid", "at": [0, 0]}])
+	_plant("unknown thing beside a trace", "mark", "enum", func(p): p["trace_rows"] = [
+		{"id": "mark", "kind": "stop", "at": [0, 0], "yaw_deg": 0, "beside": "anvil", "beside_at": [2, 0]}])
+	_plant("a thing nobody draws beside a trace", "mark", "enum", func(p): p["trace_rows"] = [
+		{"id": "mark", "kind": "stop", "at": [0, 0], "yaw_deg": 0, "beside": "washer", "beside_at": [2, 0]}])
+	_plant("a mark on cloth in a park without any", "mark", "cloth", func(p): p["trace_rows"] = [{"id": "mark", "kind": "patch", "at": [0, 0], "yaw_deg": 0}])
+	_plant("thing beside a trace without a place", "mark", "missing", func(p): p["trace_rows"] = [
+		{"id": "mark", "kind": "stop", "at": [0, 0], "yaw_deg": 0, "beside": "glove"}])
 	# An id repeats, or a reference does not resolve.
 	_plant("repeated id", "lip", "duplicate", func(p): p["park_rows"].append(_row(p, "park_rows", "lip").duplicate(true)))
 	_plant("unknown home", "lip", "reference", func(p): _row(p, "park_rows", "lip")["home"] = "no_home")

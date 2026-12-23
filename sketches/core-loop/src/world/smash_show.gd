@@ -6,9 +6,9 @@ extends Node3D
 
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const LidNet := preload("res://src/world/lid_net.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
-const NET := preload("res://assets/materials/highdraft/sky_net.gdshader")
 const DYE := preload("res://assets/materials/highdraft/dye_run.gdshader")
 const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
 const WEAVE := preload("res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png")
@@ -825,8 +825,6 @@ func stain(at: Vector3, yaw: float, length: float, width: float) -> void:
 	_run(func(t: float) -> void: wet.set_shader_parameter("run", 1.0 - pow(1.0 - t, 2.4)), DYE_RUN_S)
 
 
-# ---- a lid that swings down ----
-
 # ---- crooked sailcloth wind screens at the Islands start ----
 
 func _screen_wood_mat() -> StandardMaterial3D:
@@ -1008,38 +1006,24 @@ func _wind_screen(index: int, half_height: float) -> Node3D:
 	return pivot
 
 
-func lay_lid(floor_id: String, faces: PackedVector3Array, hinge: Vector3) -> void:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for p in faces:
-		tool.add_vertex(p - hinge + Vector3.UP * 0.05)
-	tool.generate_normals()
-	var net := ShaderMaterial.new()
-	net.shader = NET
-	net.set_shader_parameter("cord", Color("f6e6bd"))
-	net.set_shader_parameter("carrier", Color("c8553a"))
-	net.set_shader_parameter("cord_step", 1.5)
-	net.set_shader_parameter("cord_width", 0.2)
-	net.set_shader_parameter("carrier_step", 6.0)
-	net.set_shader_parameter("carrier_width", 0.42)
-	var view := MeshInstance3D.new()
-	view.name = "Lid_" + floor_id
-	view.mesh = tool.commit()
-	view.material_override = net
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(view)
-	view.global_position = hinge
-	_lids[floor_id] = view
+# ---- a lid that swings down ----
+
+func lay_lid(floor_id: String, frame: Dictionary, height: Callable, hinge: Vector3) -> void:
+	var net := LidNet.new()
+	net.name = "Lid_" + floor_id
+	add_child(net)
+	net.setup(frame, height, hinge)
+	_lids[floor_id] = net
 
 
 # While the lid still carries a ball its picture turns with it.
 func tip_lid(floor_id: String, turned: Basis) -> void:
-	(_lids[floor_id] as Node3D).basis = turned
+	(_lids[floor_id] as LidNet).turn(turned)
 
 
 # Then it swings down the rest of the way, from where it had tipped to.
 func drop_lid(floor_id: String, axis: Vector3, from: float) -> void:
-	var view: Node3D = _lids[floor_id]
+	var net: LidNet = _lids[floor_id]
 	_run(func(t: float) -> void:
 		var swing := t * t if t < 0.6 else 1.0 - 0.64 * pow(1.0 - (t - 0.6) / 0.4, 2.0) + 0.05 * sin((t - 0.6) * 15.0) * (1.0 - t)
-		view.basis = Basis(axis, -lerpf(from, LID_HANG_RAD, swing)), LID_FALL_S)
+		net.turn(Basis(axis, -lerpf(from, LID_HANG_RAD, swing))), LID_FALL_S)

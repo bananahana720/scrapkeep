@@ -3,6 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Ground := preload("res://src/combat/ground.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -90,6 +91,8 @@ func _run() -> void:
 	var ctx := Ctx.new()
 	ctx.terrain = terrain
 	var ground = Ground.new(ctx)
+	# A floor mark is lit, not meshed: this reads the painter's, as for a mark it still draws.
+	GroundLight.floor_light = false
 	var world := Node3D.new()
 	root.add_child(world)
 	var ring = Telegraph.ring(world, ground, Threat.Type.INSTANT, at, 9.0)

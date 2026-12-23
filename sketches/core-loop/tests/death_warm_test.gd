@@ -24,13 +24,17 @@ func _run() -> void:
 	for kit in kits:
 		var kind := BakeWarm.kind_of(kit)
 		var warm := BakeWarm.spawn_view(kit, world, null, null)
+		# A crew machine breaks into its own parts, and all of them have to be warm.
+		var body: Node3D = warm.get_child(0)
+		var own: int = mini(EnemyMotion.MACHINE_PIECES, body.machine.parts().size()) if body.machine != null else 0
 		await process_frame
 		var census := LookCensus.new()
 		census.absorb(warm)
 		BakeWarm.glow_warm(warm)
 		census.absorb(warm)
 		var standins := warm.get_children().filter(func(child): return child is MeshInstance3D)
-		_t.check("%s: the preview draws only the body and its own break-up" % kind, standins.is_empty() and warm.has_node("DeathScatter"))
+		_t.check("%s: the preview draws only the body and its own break-up" % kind, standins.is_empty() and warm.has_node("LooseParts" if own > 0 else "DeathScatter"))
+		_t.check("%s: the preview draws every piece" % kind, own == 0 or warm.get_node("LooseParts").get_child_count() == own, str(own))
 		warm.free()
 		for flash in [false, true]:
 			var live := BakeWarm.spawn_view(kit, world, null, null)
@@ -42,7 +46,7 @@ func _run() -> void:
 				await physics_frame
 				await physics_frame
 				_t.check("%s: the hit flash actually advanced" % kind, enemy.flash_amount() > 0.0 and enemy.flash_amount() < 1.0)
-			var debris := EnemyMotion.scatter(enemy, kind, Vector3.FORWARD)
+			var debris := EnemyMotion.scatter_alone(enemy, kind, Vector3.FORWARD)
 			var missing: Array = census.scan(debris, 0) if debris != null else []
 			_t.check("%s: death surfaces warmed (flash %s)" % [kind, flash],
 				debris != null and debris.get_child_count() >= EnemyMotion.PARTS_MIN and missing.is_empty(), str(missing.slice(0, 3)))
