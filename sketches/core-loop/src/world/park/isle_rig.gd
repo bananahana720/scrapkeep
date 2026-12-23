@@ -323,8 +323,9 @@ static func find_hand(tree: SceneTree, pivot: Vector3) -> Node3D:
 	return best
 
 
-func tie_point(top: Vector3) -> Vector3:
-	return landmark.global_transform * ((top - rest.origin).slide(Vector3.UP) * 0.68 + Vector3.DOWN * 23.0)
+# Where a point of the mountain is now that was here while it hung upright.
+func carried(at: Vector3) -> Vector3:
+	return landmark.get_global_transform_interpolated() * (rest.affine_inverse() * at)
 
 
 # It hangs from its Warden again, throws its shade, and the ball passes through its tip.

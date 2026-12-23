@@ -127,6 +127,17 @@ static func beside(high: float, steep: float) -> float:
 	return steep * ((3.0 - 2.0 * t) * t * t * STRAIGHT_M + (t - 1.0) * t * t * span)
 
 
+# The mountain holds its upper end here.
+func hold_at(end: Vector3) -> void:
+	_paint.set_shader_parameter("carried", end - _head)
+
+
+# How the rope leaves an end that is held here: along its own curve, and once it has parted straight down.
+func way_up(end: Vector3) -> Vector3:
+	var held := ((_head - _foot) / _length + (end - _head) * 3.0 / _length).normalized()
+	return held.slerp(Vector3.UP, 1.0 - exp(-PART_RATE * _since)) if parted else held
+
+
 func bend(displacement: Vector3) -> void:
 	_pluck = displacement
 

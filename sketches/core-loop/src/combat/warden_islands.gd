@@ -10,6 +10,9 @@ const Tuning := preload("res://src/movement/tuning.gd")
 # The first one comes up out of the cloud before the bowl, on the line off the last deck.
 const FEET: Array[Vector3] = [Vector3(-16, 20, 228), Vector3(158, 46, 562), Vector3(-122, 46, 405)]
 const TOPS: Array[Vector3] = [Vector3(-26, 140, 441), Vector3(79, 140, 541), Vector3(-70, 140, 496)]
+# Where their eyes sit on the rock while the mountain hangs upright. The lines of the first two meet it there. The third
+# passes beside it, so its end is drawn over to the nearest rock.
+const HOLDS: Array[Vector3] = [Vector3(-28.94, 175.29, 503.65), Vector3(35.56, 191.68, 529.45), Vector3(-34.79, 190.32, 532.66)]
 const BRAID := 11.15
 const EYE := 13.0
 const RAM := 8.0
@@ -239,7 +242,7 @@ func install(w) -> void:
 	w.tree_exiting.connect(_leave_ball.bind(w))
 	_view = Moorings.new()
 	w.add_child(_view)
-	_view.build(w.terrain, FEET, TOPS)
+	_view.build(w.terrain, FEET, TOPS, HOLDS)
 
 
 # A body that is gone would stay in the ball's list of exceptions, and every reading of the list would be an error.

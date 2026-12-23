@@ -6,6 +6,8 @@ shader_type spatial;
 uniform vec3 foot;
 uniform vec3 head;
 uniform vec3 pluck;
+// How far the mountain has carried its upper end from `head`.
+uniform vec3 carried;
 // One shiver that runs along it: which way and how far it throws the rope, and how far up the rope it is.
 uniform vec4 shiver;
 // Where it parted, how far the two ends have whipped away, how far the upper one has settled, and how it sways.
@@ -52,6 +54,9 @@ const float WHOLE_M = 7.5;
 // The lower end lies free of the winch from here on.
 const float FREE_FROM_M = 20.0;
 const float FREE_M = 60.0;
+// At the mountain it draws together to the throat of its iron eye.
+const float THROAT = 0.38;
+const float THROAT_M = 18.0;
 // A torn end closes to a point over so many metres. The three strands are not equally long.
 const float POINT_M = 7.0;
 const float UNEVEN_M = 1.6;
@@ -87,7 +92,9 @@ float reeled() {
 
 // The rope as it stands between winch and mountain. Under the lid it hangs upright.
 vec3 line(float s, vec3 way) {
-	vec3 at = foot + way * s;
+	// The pull of the mountain fades out downwards: where a ball flies the rope stays where the fight has it.
+	float share = max(s / distance(foot, head), 0.0);
+	vec3 at = foot + way * s + carried * share * share * share;
 	float high = way.y * s;
 	if (neck.z <= 0.0 || high >= neck.z) { return at; }
 	float span = neck.z - neck.x;
@@ -99,10 +106,10 @@ vec3 line(float s, vec3 way) {
 // How thick the bundle and one strand of it are here, as a share of the whole. `lies` is the place on the line and `s` the
 // place on the rope: they differ while the winch winds.
 vec2 thick(float s, float lies, float strand) {
-	float bundle = 1.0;
+	float bundle = mix(THROAT, 1.0, smoothstep(0.0, THROAT_M, distance(foot, head) - s));
 	if (neck.z > 0.0) {
 		float high = lies * (head.y - foot.y) / distance(foot, head);
-		bundle = mix(neck.w, 1.0, pow(clamp((high - neck.x) / (neck.y - neck.x), 0.0, 1.0), 2.4));
+		bundle *= mix(neck.w, 1.0, pow(clamp((high - neck.x) / (neck.y - neck.x), 0.0, 1.0), 2.4));
 	}
 	if (open <= 0.0) { return vec2(bundle); }
 	float from_end = abs(s - cut_m) - 1.0;
@@ -125,7 +132,7 @@ vec3 middle(float s, bool upper) {
 		// It springs back up and hangs from the mountain.
 		float u = clamp((whole - s) / (whole - cut_m), 0.0, 1.0);
 		float left = whole - cut_m;
-		vec3 hang = head + vec3(0.0, -0.45, 0.0) * left * u + (sway - aside * 14.0 * (1.0 - fall)) * u * u;
+		vec3 hang = head + carried + vec3(0.0, -0.45, 0.0) * left * u + (sway - aside * 14.0 * (1.0 - fall)) * u * u;
 		return mix(at, hang, open);
 	}
 	// The other end lashes out to the side while the drum, which holds nothing any more, winds it in. Close to the winch it
