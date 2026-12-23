@@ -24,7 +24,7 @@ func _initialize() -> void:
 	var generated := ItemGen.roll_id(rng, "rare")
 	for id in ["slag_rounds", generated]:
 		banner.dismiss(true)
-		p._on_part(id, "gate")
+		p._on_part(id, "pickup")
 		var row := Parts.row(id)
 		var want_name := String(row.get("name", ""))
 		var want_text := String(row.get("text", ""))

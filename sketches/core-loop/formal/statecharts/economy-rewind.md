@@ -33,7 +33,7 @@ stateDiagram-v2
   TradePocket --> StagePlay: Return to park
   StagePlay --> StageClear: Clear beacon
   StageClear --> StageEntry: enter_stage(n+1)
-  StagePlay --> RetryRewind: Death / Hold R retry
+  StagePlay --> RetryRewind: Death / retry
   RetryRewind --> StageEntry: Replay stage deterministically
   StagePlay --> QuitContinue: Save & Quit
   QuitContinue --> StageEntry: Continue run
@@ -57,7 +57,7 @@ stateDiagram-v2
 | T7 | TradePocket | StagePlay | Return to park | contract/auction updated | Overtime pending until stage clear; auction locked for stage |
 | T8 | StagePlay | StageClear | Clear beacon | stage objective met | Auto-settle Double Shift once (win payout or HP floor + curse) |
 | T9 | StageClear | StageEntry | enter_stage(n+1) | next stage ready | Deliver carried_core, reset trade_contracts & shop stock |
-| T10 | StagePlay | RetryRewind | Death / Hold R retry | has_snapshot() | RunState.restore() + Shop.rewind_stage() exact rollback |
+| T10 | StagePlay | RetryRewind | Death / retry | has_snapshot() | RunState.restore() + Shop.rewind_stage() exact rollback |
 | T11 | RetryRewind | StageEntry | Replay stage deterministically | contracts & 4 RNGs restored | Re-sign contracts & replay press/audit/reroll identically |
 | T12 | StagePlay | QuitContinue | Save & Quit | validate_entrance_doc == '' | Serialize currencies, ingots & trade_contracts to JSON |
 | T13 | QuitContinue | StageEntry | Continue run | from_entrance_doc() == true | Restore exact contract state & re-anchor stage snapshot |

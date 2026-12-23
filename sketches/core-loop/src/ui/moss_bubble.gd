@@ -909,7 +909,8 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_gesture_clock += delta
 	_seat(delta)
-	if not _exchange.is_empty() and _rolled_off():
+	# A ball that rolls on ends the talk, but not before the line that is up could be read.
+	if not _exchange.is_empty() and _rolled_off() and _clock >= _hold:
 		_end_exchange()
 		return
 	if _exchange.is_empty() and not sticky and _hold > 0.0 and not get_tree().paused:
