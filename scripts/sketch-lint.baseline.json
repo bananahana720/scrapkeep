@@ -1214,7 +1214,6 @@
     "sketches/core-loop/assets/materials/highdraft/catch_floor.gdshader": 1,
     "sketches/core-loop/assets/park/spillway_channel.gdshader": 1,
     "sketches/core-loop/assets/park/spillway_deck.gdshader": 1,
-    "sketches/core-loop/assets/park/spillway_scree.gdshader": 1,
     "sketches/core-loop/src/presentation/rim_cut.gdshader": 1,
     "sketches/core-loop/src/presentation/sandstone.gdshader": 1
   },
