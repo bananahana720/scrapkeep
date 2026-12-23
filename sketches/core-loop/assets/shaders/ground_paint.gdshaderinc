@@ -22,6 +22,7 @@
 #define RING_FRONT 5
 #define SWEEP 6
 #define DASHED 7
+#define GATHER 8
 
 // Metres from one slanted bar to the next.
 uniform float bar_pitch = 1.19;
@@ -70,6 +71,15 @@ vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float 
 		float line = max(edge * ahead * edge_alpha, spoke * edge_alpha);
 		return vec2(max(line, veil), 0.0);
 	}
+	// A gathering area starts faint and is brightest as it strikes. A steady rise, no flashes.
+	float lit_alpha = bar_alpha;
+	float gap_lit = gap_alpha;
+	if (kind == GATHER) {
+		float heat = clamp(share, 0.0, 1.0);
+		heat *= heat;
+		lit_alpha = mix(0.4, 0.97, heat);
+		gap_lit = mix(gap_alpha, 0.34, heat);
+	}
 	float filled = 0.0;
 	if (share >= 1.0) {
 		filled = 1.0;
@@ -79,6 +89,6 @@ vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float 
 		// The advancing front reads the timing at a glance.
 		wash = max(wash, inside * (1.0 - smoothstep(0.12, 0.12 + 2.0 * px, abs(u - share) * span)) * edge_alpha);
 	}
-	wash = max(wash, inside * filled * mix(gap_alpha, bar_alpha, bar));
+	wash = max(wash, inside * filled * mix(gap_lit, lit_alpha, bar));
 	return vec2(max(edge * edge_alpha, wash), rim);
 }
