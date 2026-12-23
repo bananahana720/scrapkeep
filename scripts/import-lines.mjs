@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-// Turns the writers' line sheets into the game's line rows.
-//
-//   node scripts/import-lines.mjs <folder or .tsv> [...] [--without <id,id>] [--starred] [--check] [--out <file>]
-//
-// A sheet is tab separated with a header row. Columns: id, speaker, moment, line, and any of
-// act ("1" or "1,2,3"), needs ("fact", "fact>=3", "fact=value", joined with ";"), follows,
-// star ("*"), rests, place (a map id), pilot, thing (what the line points at, see
-// thing_rows.gd), family (one line of a family per run), special (one more fact the line needs,
-// such as what kind of fight it was), words (ignored, counted here).
-//   --without  leave these rows out
-//   --starred  take only the rows marked with a star
-//   --check    report problems and write nothing
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,11 +8,31 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CORE = path.join(ROOT, "sketches/core-loop/src/core");
 export const ROWS_FILE = path.join(CORE, "line_rows.gd");
 const WORD_CAP = 12;
-const BANNED = ["!", "\u2014", "\u2013", "...", "\u2026", "\u00b7", "\u2018", "\u2019", "\u201c", "\u201d"];
+const BANNED = [
+  "!",
+  "\u2014",
+  "\u2013",
+  "...",
+  "\u2026",
+  "\u00b7",
+  "\u2018",
+  "\u2019",
+  "\u201c",
+  "\u201d",
+];
 const MARK = /^((once|near|gap|before|after|lead|not\d+|max\d+|all\d+):)?[a-z0-9_]+$/;
 const NEED = /^[a-z][a-z0-9_]*((>=\d+)|(=[A-Za-z0-9_]+))?$/;
+const USAGE = `usage: node scripts/import-lines.mjs <folder or .tsv> [...] [--without <id,id>] [--starred] [--check] [--out <file>]
 
-// The keys of a `const NAME := {` table in a GDScript file.
+A sheet is tab separated with a header row. Columns: id, speaker, moment, line, and any of
+act ("1" or "1,2,3"), needs ("fact", "fact>=3", "fact=value", joined with ";"), follows,
+star ("*"), rests, place (a map id), pilot, thing (what the line points at, see thing_rows.gd),
+family (one line of a family per run), special (one more fact the line needs, such as what
+kind of fight it was), words (ignored, counted here).
+  --without  leave these rows out
+  --starred  take only the rows marked with a star
+  --check    report problems and write nothing`;
+
 function tableKeys(file, name) {
   const source = readFileSync(path.join(CORE, file), "utf8");
   const block = source.split(`const ${name} := {`)[1]?.split("\n}")[0];
@@ -46,32 +54,46 @@ const list = (cell, by) =>
     .map((part) => part.trim())
     .filter(Boolean);
 
-// thing -> the parks it stands in; a thing the moment itself shows has none to give.
 function things() {
   const source = readFileSync(path.join(CORE, "thing_rows.gd"), "utf8");
   const table = source.split("const THINGS := {")[1].split("\n}")[0];
   const shown = source.split("const SHOWN_BY_MOMENT := [")[1].split("]")[0];
   const out = new Map(
-    [...table.matchAll(/"([a-z_]+)": \{([^}]*)\}/g)].map((m) => [m[1], [...m[2].matchAll(/"(park_[a-z_]+)":/g)].map((p) => p[1])]),
+    [...table.matchAll(/"([a-z_]+)": \{([^}]*)\}/g)].map((m) => [
+      m[1],
+      [...m[2].matchAll(/"(park_[a-z_]+)":/g)].map((p) => p[1]),
+    ]),
   );
   for (const m of shown.matchAll(/"([a-z0-9_]+)"/g)) out.set(m[1], null);
   return out;
 }
 
-// The longest line each moment takes.
 function wordLimits() {
-  const table = readFileSync(path.join(CORE, "moment_rows.gd"), "utf8").split("const ROWS := {")[1].split("\n}")[0];
-  return new Map([...table.matchAll(/^\t"([a-z_]+)": \{[^}]*?"words": (\d+)/gm)].map((m) => [m[1], Number(m[2])]));
+  const table = readFileSync(path.join(CORE, "moment_rows.gd"), "utf8")
+    .split("const ROWS := {")[1]
+    .split("\n}")[0];
+  return new Map(
+    [...table.matchAll(/^\t"([a-z_]+)": \{[^}]*?"words": (\d+)/gm)].map((m) => [
+      m[1],
+      Number(m[2]),
+    ]),
+  );
 }
 
-// The facts and moment details a need may name.
 function factNames() {
-  const carried = readFileSync(path.join(CORE, "moment_rows.gd"), "utf8").split("const CARRIED := [")[1].split("]")[0];
-  return new Set([...tableKeys("run_facts.gd", "NAMES"), ...[...carried.matchAll(/"([a-z_]+)"/g)].map((m) => m[1])]);
+  const carried = readFileSync(path.join(CORE, "moment_rows.gd"), "utf8")
+    .split("const CARRIED := [")[1]
+    .split("]")[0];
+  return new Set([
+    ...tableKeys("run_facts.gd", "NAMES"),
+    ...[...carried.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]),
+  ]);
 }
 
-// -> { rows, problems, skipped }. `sheets` is [{ name, text }].
-export function readSheets(sheets, { speakers, moments, facts, stands, limits = new Map(), without = new Set(), starred = false }) {
+export function readSheets(
+  sheets,
+  { speakers, moments, facts, stands, limits = new Map(), without = new Set(), starred = false },
+) {
   const rows = [];
   const problems = [];
   const skipped = [];
@@ -116,7 +138,8 @@ export function readSheets(sheets, { speakers, moments, facts, stands, limits = 
       if (odd) bad.push(`need "${odd}" is not fact, fact>=3 or fact=value`);
       for (const need of needs) {
         const fact = need.split(/[>=]/)[0];
-        if (!facts.has(fact) && !facts.has(fact.replace(/^last_/, ""))) bad.push(`nothing sets "${fact}"`);
+        if (!facts.has(fact) && !facts.has(fact.replace(/^last_/, "")))
+          bad.push(`nothing sets "${fact}"`);
       }
       const mark = list(cell("family"), ";").find((m) => !MARK.test(m));
       if (mark) bad.push(`mark "${mark}" is not a kind of mark line_director.gd knows`);
@@ -133,7 +156,9 @@ export function readSheets(sheets, { speakers, moments, facts, stands, limits = 
       const parks = stands.get(thing);
       const place = cell("place");
       if (parks && (!parks.length || (place && !parks.includes(place)))) {
-        skipped.push(`${where} ${id}: no ${thing} ${parks.length ? `in ${place}` : "anywhere yet"}`);
+        skipped.push(
+          `${where} ${id}: no ${thing} ${parks.length ? `in ${place}` : "anywhere yet"}`,
+        );
         gone.add(id);
         return;
       }
@@ -142,12 +167,12 @@ export function readSheets(sheets, { speakers, moments, facts, stands, limits = 
       if (act.length) row.act = act;
       if (needs.length) row.needs = needs;
       if (rests) row.rests = Number(rests);
-      for (const column of ["follows", "place", "pilot", "thing", "family"]) if (cell(column)) row[column] = cell(column);
+      for (const column of ["follows", "place", "pilot", "thing", "family"])
+        if (cell(column)) row[column] = cell(column);
       rows.push(row);
     });
   }
-  // A line that follows one left out could never be heard, so it stays out too.
-  for (let left = 0; left < rows.length; ) {
+  for (let left = 0; left < rows.length;) {
     const row = rows[left];
     if (!gone.has(row.follows)) {
       left++;
@@ -159,7 +184,8 @@ export function readSheets(sheets, { speakers, moments, facts, stands, limits = 
     left = 0;
   }
   for (const row of rows)
-    if (row.follows && !seen.has(row.follows)) problems.push(`${row.id}: follows "${row.follows}", which no sheet has`);
+    if (row.follows && !seen.has(row.follows))
+      problems.push(`${row.id}: follows "${row.follows}", which no sheet has`);
   rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return { rows, problems, skipped };
 }
@@ -196,12 +222,17 @@ function main(argv) {
     else targets.push(argv[i]);
   }
   if (!targets.length) {
-    console.error("usage: node scripts/import-lines.mjs <folder or .tsv> [...] [--without <ids>] [--starred] [--check] [--out <file>]");
+    console.error(USAGE);
     return 2;
   }
-  const sheets = targets.flatMap(sheetsIn).map((file) => ({ name: path.basename(file), text: readFileSync(file, "utf8") }));
+  const sheets = targets
+    .flatMap(sheetsIn)
+    .map((file) => ({ name: path.basename(file), text: readFileSync(file, "utf8") }));
   const { rows, problems, skipped } = readSheets(sheets, {
-    speakers: new Set([...tableKeys("lore_rows.gd", "SPEAKERS"), ...tableKeys("moment_rows.gd", "VOICES")]),
+    speakers: new Set([
+      ...tableKeys("lore_rows.gd", "SPEAKERS"),
+      ...tableKeys("moment_rows.gd", "VOICES"),
+    ]),
     moments: tableKeys("moment_rows.gd", "ROWS"),
     facts: factNames(),
     stands: things(),
@@ -216,7 +247,9 @@ function main(argv) {
     return 1;
   }
   if (!flags.has("--check")) writeFileSync(out, render(rows));
-  console.log(`${rows.length} lines from ${sheets.length} sheet(s)${flags.has("--check") ? " (checked only)" : ""}`);
+  console.log(
+    `${rows.length} lines from ${sheets.length} sheet(s)${flags.has("--check") ? " (checked only)" : ""}`,
+  );
   return 0;
 }
 

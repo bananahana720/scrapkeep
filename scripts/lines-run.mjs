@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// A bot run that writes down every line: sketches/core-loop/tools/lines_run.gd, with its own
-// throwaway save folder, no window and no sound.
-//
-//   node scripts/lines-run.mjs --pilot=<class id> [--out=<file>] [--first=0] [--seed=<n>]
-//     [--minutes=<n>] [--turn=bot]
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -24,17 +19,30 @@ export function plan(argv, root = REPO_ROOT) {
 function main(argv) {
   const run = plan(argv);
   if (!run) {
-    console.error("usage: node scripts/lines-run.mjs --pilot=<class id> [--out=<file>] [--first=0] [--seed=<n>] [--minutes=<n>] [--turn=bot]");
+    console.error(
+      "usage: node scripts/lines-run.mjs --pilot=<class id> [--out=<file>] [--first=0] [--seed=<n>] [--minutes=<n>] [--turn=bot]",
+    );
     return 2;
   }
   mkdirSync(path.dirname(run.out), { recursive: true });
-  // Every run starts from an empty save, so the pilot is new to it.
   rmSync(run.state, { recursive: true, force: true });
   const env = godotStateEnv(run.state, { baseEnv: process.env });
   const godot = requireGodotBinary();
   const result = spawnSync(
     godot,
-    ["--headless", "--audio-driver", "Dummy", "--fixed-fps", "90", "--path", SKETCH, "--script", "res://tools/lines_run.gd", "--", ...run.user],
+    [
+      "--headless",
+      "--audio-driver",
+      "Dummy",
+      "--fixed-fps",
+      "90",
+      "--path",
+      SKETCH,
+      "--script",
+      "res://tools/lines_run.gd",
+      "--",
+      ...run.user,
+    ],
     { env, stdio: "inherit" },
   );
   rmSync(run.state, { recursive: true, force: true });
