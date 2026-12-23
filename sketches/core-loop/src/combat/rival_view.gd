@@ -15,7 +15,7 @@ const FOLLOWS := 40.0
 const USUAL_BACK := 12.0
 const USUAL_UP := 5.0
 
-# "blind" lets every place pass, so a test can show what the rule prevents.
+# "blind" lets every place pass, so a test can show what the rule prevents. "nowhere" lets none pass.
 static var plant := ""
 
 
@@ -39,6 +39,8 @@ static func eye(cam: Camera3D, ball_now: Vector3, ball: Vector3) -> Vector3:
 static func shows(cam: Camera3D, from: Vector3, ball: Vector3, spot: Vector3) -> bool:
 	if cam == null or plant == "blind":
 		return true
+	if plant == "nowhere":
+		return false
 	var way := ahead(cam)
 	var to := Vector2(spot.x - from.x, spot.z - from.z)
 	var size := cam.get_viewport().get_visible_rect().size

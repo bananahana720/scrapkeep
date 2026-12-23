@@ -77,6 +77,7 @@ func _run() -> void:
 		_leaps_over(hz)
 		_lands_in_view(hz)
 		_lands_ahead_of_a_roller(hz)
+		_finds_nowhere(hz)
 		_makes_room(hz)
 		_always_in_full(hz)
 		_holds_the_rest(hz)
@@ -456,6 +457,22 @@ func _lands_in_view(hz: int) -> void:
 	_check(blind.is_finite() and blind.dot(Vector3.FORWARD) < 0.0, "%d Hz: without the rule it would land %.0f m behind the ball" % [hz, blind.dot(Vector3.BACK)])
 
 
+# With no place in sight it does not whirl its hook for ever.
+func _finds_nowhere(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, 20.0)
+	View.plant = "nowhere"
+	rogue.begin_act(rogue.Act.LEAP)
+	var seconds := 0.0
+	while not rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and seconds < 8.0:
+		rogue.step_sim(1.0 / hz)
+		seconds += 1.0 / hz
+	View.plant = ""
+	_check(seconds < 6.0, "%d Hz: with no place in sight it throws from where it is after %.1f s" % [hz, seconds])
+	rogue.free()
+
+
 func _lands_ahead_of_a_roller(hz: int) -> void:
 	for look in [Vector3.FORWARD, Vector3.BACK]:
 		var landed := _lands(hz, look, -look * 30.0, look * 15.0)
@@ -481,6 +498,7 @@ func _makes_room(hz: int) -> void:
 	for _i in hz:
 		rogue.step_sim(1.0 / hz)
 	_check(not there.is_rallying(), "%d Hz: whoever stands 50 m off stays there" % hz)
+	game.camera.snap(Vector3.FORWARD)
 	rogue.begin_act(rogue.Act.LEAP)
 	var waited := 0
 	while not rogue.in_flight() and waited < hz * 3:
@@ -488,6 +506,10 @@ func _makes_room(hz: int) -> void:
 		waited += 1
 	var next: Vector3 = rogue.goes_to
 	_check(next.is_finite(), "%d Hz: in the air it knows where it comes down" % hz)
+	if not next.is_finite():
+		print("  after %d ticks: act %s, at %s, ball %s, camera %s looks %s, spot %s" % [waited, rogue.act, rogue.global_position, game.player.ball_position(),
+			game.camera.global_position, View.ahead(root.get_camera_3d()), rogue.landing_spot()])
+		next = rogue.global_position
 	there.global_position = game.ctx.terrain.drop_point(next.x, next.z + 9.0, 1.2)
 	_check(rogue.is_crowded(next), "%d Hz: somebody stands 9 m from there" % hz)
 	for _i in hz / 3:

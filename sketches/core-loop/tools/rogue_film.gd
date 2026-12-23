@@ -28,7 +28,9 @@ const JUMP := 40.0
 const PLACE_EVERY_S := 4.0
 const PACES := {"stand": 0.0, "stroll": 4.0, "cruise": 15.0}
 const AFTER_THROW_S := 1.0
+const JOLT := 4.0
 
+var _before := Vector3.ZERO
 var _args := {"stage": "1", "site": "0", "style": "ram", "seconds": "75", "dir": "", "log": "", "at": "", "alone": "0", "seed": "7", "meeting": "1", "radius": "", "way": "", "via": ""}
 var _game
 var _src := Intent.Scripted.new()
@@ -193,6 +195,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 		var gap := ball.distance_to(rogue.global_position)
 		near_s += dt if gap < 30.0 else 0.0
 		slowest = minf(slowest, _speed())
+		_note_jolt(ball)
 		if last_body.is_finite():
 			var step := rogue.global_position - last_body
 			fastest_body = maxf(fastest_body, step.length() / dt)
@@ -281,6 +284,21 @@ func _fight(rogue: Node3D, ball: Vector3, dt: float) -> void:
 		_src.hold["harpoon_held"] = true
 		_hook_age = 0.0
 		_hooks += 1
+
+
+# The ball's own speed changed at one blow: by how much, and who stood by.
+func _note_jolt(ball: Vector3) -> void:
+	var v: Vector3 = _game.player.planar_velocity()
+	var by := v - _before
+	_before = v
+	if by.length() < JOLT:
+		return
+	var near := ""
+	for other in get_nodes_in_group("enemy"):
+		var gap: float = other.global_position.distance_to(ball)
+		if gap < 9.0:
+			near += " %s %.1f m %s v %s" % [other.kind, gap, other.state_name() if other.has_method("state_name") else "", other.velocity.round()]
+	_note("JOLT %s to %.1f m/s, ball at %s, grounded %s:%s" % [by.round(), v.length(), ball.round(), _game.player.state.grounded, near if near != "" else " nobody near"])
 
 
 func _idle(heading: Vector3, dt: float) -> void:
