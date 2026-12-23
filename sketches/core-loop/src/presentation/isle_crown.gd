@@ -27,6 +27,7 @@ const LOOK_EVERY_S := 0.25
 const COLOURS := {
 	"canvas": Color("f1ddb2"), "ash_planks": Color("b98352"), "ash_beam": Color("7a4a2e"), "ash_spar": Color("94603a"),
 	"tarred_rope": Color("4a3b2e"), "cast_bronze": Color("c98b3f"), "lamp": Color("ffb04a"),
+	"worn_iron": Color("4b4d50"),
 }
 const LAMP_GLOW := 1.6
 # Water that falls this far breaks up white.
@@ -124,12 +125,12 @@ func _gallery(label: String, radius: float, foot_y: float) -> void:
 	_show(label, tool.commit(), _finish(GALLERY, {"tall_m": GALLERY_M}))
 
 
-# A ledge round the rock with lamps along its front, planks on top and beams under it.
+# A ledge round the rock with lamps along its front, planks on top and dark iron under it: orange means danger here.
 func _terrace() -> void:
 	_gallery("TerraceGallery", TERRACE_M, TERRACE_Y)
 	var top := TERRACE_Y + GALLERY_M
 	_band("TerracePlanks", Vector2(TERRACE_M + 1.0, top), Vector2(TERRACE_IN_M, top + 1.0), "ash_planks")
-	_band("TerraceBeams", TERRACE_FOOT, Vector2(TERRACE_M, TERRACE_Y), "ash_spar")
+	_band("TerraceBeams", TERRACE_FOOT, Vector2(TERRACE_M, TERRACE_Y), "worn_iron")
 
 
 # A ring of cloth or wood between two circles, each given as its radius and its height.
