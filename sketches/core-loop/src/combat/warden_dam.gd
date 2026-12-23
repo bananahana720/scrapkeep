@@ -108,6 +108,8 @@ func install(w) -> void:
 	w.set_meta("hides_beacon", true)
 	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
 	w.set_meta("starts_on_sight", true)
+	# Its line waits for the ball to be past the yard before its own floor.
+	w.set_meta("intro_within_m", 96.0)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
@@ -117,6 +119,10 @@ func install(w) -> void:
 
 func bind_winch(view) -> void:
 	_view = view
+
+
+func figure() -> Array:
+	return _view.figure() if is_instance_valid(_view) else []
 
 
 # The fight begins with a ball on the ground of the yard and the drum before its camera.

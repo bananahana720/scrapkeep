@@ -13,13 +13,14 @@ const Trough := preload("res://src/world/trough.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
+const TreeRoom := preload("res://src/presentation/tree_room.gd")
 
 const MAPS := ["park_dam", "park_flume"]
 const LAYOUT := "res://src/world/park/%s.json"
 const BESIDE_M := 5.0			# from a trough's wall to the nearest leaf
 const HANGS_UNDER_M := 12.0		# a trough higher than this passes over the plants
-const AHEAD_M := 60.0			# nothing at all stands this far in front of a start
-const AHEAD_HALF_M := 8.0
+const AHEAD_M := TreeRoom.AHEAD_M
+const AHEAD_HALF_M := TreeRoom.AHEAD_HALF_M
 # Rows of a park's layout that plants keep BESIDE_M away from.
 const BUILDINGS := {"park_dam": ["powerhouse", "pipeline_bridge"]}
 

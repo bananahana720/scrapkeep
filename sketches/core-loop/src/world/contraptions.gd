@@ -7,6 +7,7 @@ const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -454,6 +455,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _steam_material()
+	PaintKeep.hold(_steam_mat)
 	_bite_ring_mat = GuideMarks.make_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
@@ -1875,6 +1877,11 @@ func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 			l["aim"] = {} if heading == Vector3.ZERO else {"to": to, "heading": heading}
 			return (l["home"] as Vector3) + Vector3.UP * LIFT_REST_SINK
 	return Vector3.INF
+
+
+# A cloud of the machines' own steam, for a neighbour of theirs that blows.
+func steam_cloud(at: Vector3, size: float) -> void:
+	_puff(at, size)
 
 
 func lift_top(index: int) -> float:

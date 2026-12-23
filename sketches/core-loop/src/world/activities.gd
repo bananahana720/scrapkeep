@@ -2298,7 +2298,7 @@ func _watch_round_pickups(s: Site, ball: Vector3) -> void:
 		var now := _touches(ball, reward.pickup.global_position)
 		if now and not reward.inside:
 			for part in reward.parts:
-				ctx.run.add_part(part, String(s.rule.pay.source))
+				ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
 			_pay_scrap(s, reward.pickup.global_position)
 			reward.pickup.queue_free()
 			s.round_rewards.erase(reward)
@@ -3353,6 +3353,11 @@ func _roll_many(id: String, rarities: Array, count: int) -> Array:
 	return Parts.roll(rng, rarities, ctx.run.class_id(), ctx.run.parts, count)
 
 
+# A prize is dealt when its place wakes and stays unnamed until taken: a hunt opened since may withhold it.
+func _paid(s: Site, part_id: String) -> String:
+	return Parts.without_withheld([part_id], ctx.run.class_id(), ctx.run.parts, hash([ctx.run.run_seed, ctx.run.stage, _luck_id(s)]))[0]
+
+
 func _watch_pickup(s: Site, ball: Vector3) -> void:
 	if s.pickup == null or s.pickup_taken:
 		return
@@ -3364,9 +3369,9 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 		s.pickup = null
 		if s.rule.has("bundle") or not s.pickup_parts.is_empty():
 			for part in s.pickup_parts:
-				ctx.run.add_part(part, String(s.rule.pay.source))
+				ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
 		else:
-			ctx.run.add_part(s.pickup_part, String(s.rule["pay"]["source"]))
+			ctx.run.add_part(_paid(s, s.pickup_part), String(s.rule["pay"]["source"]))
 		_pay_scrap(s, at)
 		_remember(s, true, at)
 		if s.rule.has("bundle"):

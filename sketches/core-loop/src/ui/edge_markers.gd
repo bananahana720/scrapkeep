@@ -78,6 +78,8 @@ const LAMP_POINT := 46.0
 # Between the gauge or the tools and the point of a mark that goes round them. More than half a lamp,
 # which hangs lower than its point when the way is nearly level.
 const CORNER_AIR := 46.0
+# The air a mark's own body keeps from the gauge and the tools.
+const CORNER_ROOM := 12.0
 # A goal that passes behind the ball changes its side at once. The lamp goes there along the edge: half
 # way round in a quarter of a second.
 const GLIDE_RAD_S := PI / 0.25
@@ -122,6 +124,9 @@ var point_out := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
 var keep_clear: Array[Rect2] = []
+# The words of the finds at the gates: no mark lies on them.
+var find_words := Callable()
+var _off_words := false
 var sign_rects: Array[Rect2] = []
 # The gauge and the tools, which stand in the bottom left corner.
 var corner_rects: Array[Rect2] = []
@@ -680,9 +685,17 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			return a["seen"]
 		return a["box"].get_center().distance_to(centre) < b["box"].get_center().distance_to(centre))
 	var covered := avoid_rects()
+	var words: Array[Rect2] = []
+	if find_words.is_valid():
+		words = find_words.call()
+	var off_words := false
 	var taken: Array[Rect2] = covered.duplicate()
+	taken.append_array(words)
 	for group in groups:
 		var box := _slid(group["box"], room)
+		if group.get("here", false) and BossSpot.over_words(BossSpot.room_of(box.get_center(), box.size.x * 0.5), words, _off_words):
+			off_words = true
+			continue
 		if covered.any(func(panel: Rect2): return panel.intersects(mark_rect(box, ""))):
 			if group.targets[0].has("job_step"):
 				away.append_array(group.targets)
@@ -701,8 +714,12 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
 		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false)})
+	_off_words = off_words
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
+	# Making way for a sign must not push a mark onto the gauge or the tools.
+	for piece in corner_rects:
+		taken.append(piece.grow(CORNER_ROOM))
 	if fighting():
 		away.clear()
 		var head := _foe_mark(cam, screen, inner_screen)
@@ -789,9 +806,17 @@ static func head_of(body: Node) -> String:
 	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
 
 
+# Where a machine shows itself. A boss that moves about says so, and INF while it wants no mark.
+func _face_of(body: Node3D) -> Vector3:
+	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
+	if is_instance_valid(boss) and boss.has_method("whereabouts"):
+		return boss.whereabouts()
+	return body.global_position + Vector3.UP * HEAD_LIFT_M
+
+
 # What the machine's head points at: the part that has to be struck, if it names one.
 func _head_aim() -> Vector3:
-	return foe.family_point_at() if foe.has_method("family_point_at") else foe.global_position + Vector3.UP * HEAD_LIFT_M
+	return foe.family_point_at() if foe.has_method("family_point_at") else _face_of(foe)
 
 
 # Where to go in the fight, once that has left the picture and until it is well back in it: the water the fight
@@ -808,6 +833,9 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 		_to_water = to_water
 		_foe_away = false
 	var at: Vector3 = place + Vector3.UP * WHERE_LIFT_M if to_water else _head_aim()
+	if not at.is_finite():
+		_foe_away = false
+		return {}
 	var hands_over := point_out and not to_water
 	var back := screen if hands_over else inner
 	var out := screen.grow(EDGE_HIDE_INSET) if hands_over else screen
@@ -834,7 +862,7 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 	var at := _head_aim()
 	var held: Vector2 = _beside_side
 	_beside_side = Vector2.ZERO
-	if cam.is_position_behind(at):
+	if not at.is_finite() or cam.is_position_behind(at):
 		return {}
 	var middle := cam.unproject_position(at)
 	var off := maxf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX)
@@ -871,8 +899,8 @@ func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
 # Whether the machine can be seen now. A big one stands behind nothing for long.
 func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
 	var cam := _projection_camera()
-	var at := body.global_position + Vector3.UP * HEAD_LIFT_M
-	return not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
+	var at := _face_of(body)
+	return at.is_finite() and not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
 		and (not behind_rock or in_sight(cam, at))
 
 

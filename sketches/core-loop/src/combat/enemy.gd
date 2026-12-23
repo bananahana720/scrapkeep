@@ -20,6 +20,7 @@ const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
@@ -309,6 +310,11 @@ var has_combat_mark := false
 var is_swarm := false
 # True while something holds this machine in the air. It neither walks nor strikes, and a line on it bears a ball's weight.
 var hangs := false
+# True while it carries something the player must tell from afar: the crowd's stand-in never takes its place.
+var stands_out := false
+# Let go in the air and not down yet, and how hard it came down until that is told.
+var _falls := false
+var _fell_mps := 0.0
 var _is_priority := false
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
@@ -405,6 +411,11 @@ func _visual_parent() -> Node3D:
 
 func visual_root() -> Node3D:
 	return _visual_parent()
+
+
+# The nodes that hold what the player sees of it.
+func figure() -> Array:
+	return [visual_root()]
 
 
 func crowd_model_root() -> Node3D:
@@ -723,6 +734,9 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	live = live_ref
 	spec = spec_ref
 	hangs = false
+	stands_out = false
+	_falls = false
+	_fell_mps = 0.0
 	_clear_rank()
 	_spec_armour = String(spec_ref.get("armour", ""))
 	_refresh_priority()
@@ -1339,7 +1353,7 @@ func _leave_combat() -> void:
 
 func _die() -> void:
 	_leave_combat()
-	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
+	var horde := dies_in_crowd() and world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
 	if pool != null and (ringed_out or OffShift.manner_of(kind) == ""):
 		visible = false
@@ -1373,6 +1387,11 @@ func _wreck() -> Dictionary:
 	var elite := bool(get_meta("elite_pack", false)) or is_instance_valid(_elite_cue) or affix != ""
 	return {"finish": finish, "elite": elite, "weight": ImpactLook.death(kind, elite, _impact_look),
 		"crest": _EliteAffixes.crown_mesh(affix) if _EliteAffixes.ROWS.has(affix) else null}
+
+
+# With many machines about, a dead one leaves two shared splinters in place of its own wreck.
+func dies_in_crowd() -> bool:
+	return true
 
 
 # A falling roof keeps its crew node alive until the danger has passed.
@@ -1735,6 +1754,7 @@ func _move(delta: float, desired: Vector3) -> void:
 
 
 func _move_body(delta: float, desired: Vector3) -> void:
+	_tell_fall()
 	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
 		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
 		return
@@ -1766,7 +1786,10 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		return
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
+	var falling := -velocity.y
 	_slide_body()
+	if _falls and is_on_floor():
+		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = 0.0
 	_wall_slam()
@@ -1792,9 +1815,12 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 		next_velocity.y -= GRAVITY * delta
 		pos.y += next_velocity.y * delta
 		if pos.y <= floor_y:
+			if _falls:
+				_come_down(-next_velocity.y)
 			pos.y = floor_y
 			next_velocity.y = 0.0
 	else:
+		_falls = false
 		pos.y = floor_y
 		next_velocity.y = 0.0
 	velocity = next_velocity
@@ -2149,6 +2175,12 @@ func strike_flashing() -> bool:
 	return _flash <= 0.0 and (_strike_held > 0.0 or _strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
 
 
+# For a picture that stands still: drawn as itself and not in a crowd's batch, without the flash of a blow.
+func stand_clear() -> void:
+	set_proxy_rendered(false)
+	_settle_look()
+
+
 func _settle_look() -> void:
 	_flash = 0.0
 	_strike_held = 0.0
@@ -2173,6 +2205,8 @@ func _add_capsule(capsule_radius: float, capsule_height: float, color: Color) ->
 	add_child(shape)
 	_base_color = color
 	_material = Palette.solid(color)
+	# Lit as well: the small parts of a plain crew glow, and most kinds throw that crew away at once.
+	PaintKeep.hold_lit_and_unlit(_material)
 	var mesh := MeshInstance3D.new()
 	var capsule_mesh := CapsuleMesh.new()
 	capsule_mesh.radius = capsule_radius
@@ -2432,7 +2466,7 @@ func _lod_base_step(dt: float) -> void:
 
 func step_affix_rig(dt: float) -> void:
 	if _elite_cue != null:
-		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on)
+		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on, _reaction_ball())
 
 
 func _affix_progress() -> float:
@@ -2487,7 +2521,11 @@ func _dress_bake() -> void:
 		_dressed = true
 		sync_shader_instances(true)
 		var owned := owned_materials()
+		for paint in owned:
+			PaintKeep.hold(paint)
 		BakeLook.dress(self, owned)
+		for paint in owned:
+			PaintKeep.hold_lit_and_unlit(paint)
 		var role := "warden" if kind in ["warden", "miniboss"] else "enemy"
 		var use_single_pass := bool(_EnemyModelKit.single_pass_outline_enabled)
 		if role == "warden" or not use_single_pass:
@@ -2500,7 +2538,7 @@ func _dress_bake() -> void:
 func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = hangs or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
+	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
@@ -3123,6 +3161,14 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 			_sync_step_rate()
 
 
+func stand_out(on: bool) -> void:
+	stands_out = on
+	soa_dirty = true
+	_refresh_priority()
+	if on and lod_tier != LodTier.NEAR:
+		set_lod_tier(LodTier.NEAR)
+
+
 # Whoever holds it calls this every tick. `velocity` tells how fast it is carried.
 func hang(at: Vector3, lean: Basis, delta: float) -> void:
 	if _dead:
@@ -3143,9 +3189,24 @@ func unhang(thrown: Vector3) -> void:
 	if not hangs:
 		return
 	hangs = false
+	_falls = true
 	global_basis = Basis.IDENTITY
 	velocity = thrown
 	_refresh_priority()
+
+
+func _come_down(speed: float) -> void:
+	_falls = false
+	_fell_mps = speed
+
+
+# Told one step after the touch: a machine that dies on it takes no more steps, and only its end is heard.
+func _tell_fall() -> void:
+	if _fell_mps <= 0.0:
+		return
+	if _reaction_bus != null and _reaction_bus.has_signal("enemy_fell"):
+		_reaction_bus.enemy_fell.emit(global_position - Vector3.UP * half_height, _fell_mps)
+	_fell_mps = 0.0
 
 
 func _dangle(_delta: float) -> void:

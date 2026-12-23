@@ -18,10 +18,18 @@ const RINGS := [6.5, 13.5, 22.0, 30.0]
 const RING_WIDE := 0.62
 const CABINETS := 6
 const CABINET_R := 31.0
+# Dark wood: orange in this hall is only ever the lane that hurts.
+const CABINET_WOOD := Color("4b3629")
+# What is left of the wood and of the cards when the hall's light is gone.
+const CABINET_DARK := [0.45, 0.3]
 const CABINET_REACH := 2.3
 const CABINET_UP := 4.2
 const CABINET_TOP := 3.78
 const CABINET_SCRAP := 8
+const CARD_AHEAD := 1.3
+const CARD_DRAG := 0.25
+const CARD_SECONDS := 1.2
+const CARD_OUT := 8.0
 const KICKERS := 4
 const KICK_OUT := 21.0
 const KICK_IN := 13.0
@@ -30,6 +38,12 @@ const KICK_HALF := 3.2
 const KICK_SECONDS := 1.6
 const WEIGHT_R := 17.0
 const WEIGHT_REST := 9.0
+# Within this much of the machine's middle the line of sight to a weight is blocked.
+const HIDES_R := 4.0
+const HIDDEN_COST := 200.0
+# The weight already pointed at keeps the mark until another is this much nearer or clearer, so the mark does not jump.
+const KEEPS_NEAR := 5.0
+const KEEPS_CLEAR := 1.0
 
 const AXLE_R := 2.5
 const AXLE_UP := 9.0
@@ -39,7 +53,8 @@ signal weight_fell(at)
 
 var weights: Array[Weight] = []
 
-var _next_weight := -1
+var _fallen: Weight
+var _pointed: Weight
 var _weight_rest := 0.0
 var _rings: Array[MeshInstance3D] = []
 var _ring_mats: Array[StandardMaterial3D] = []
@@ -48,6 +63,8 @@ var _kickers: Array[StaticBody3D] = []
 var _kick := 0.0
 var _kick_want := 0.0
 var _cards: Array[Dictionary] = []
+var _loose_looks: Array[StandardMaterial3D] = [see_past(Palette.solid(Palette.LEDGER_CREAM)), see_past(Palette.solid(CABINET_WOOD))]
+var _box_looks: Array[StandardMaterial3D] = [see_past(PropMeshes.weathered_material(CABINET_WOOD, 0.85, 0.0, 0.0, "", false)), see_past(Palette.solid(Palette.LEDGER_CREAM))]
 var _axle: StaticBody3D
 var _wreck: StaticBody3D
 var _wrecked := false
@@ -235,7 +252,7 @@ func _cabinet(angle: float) -> Node3D:
 		PropMeshes.bevel_box(st, Vector3(0.0, 0.15, 0.0), Vector3(3.5, 0.3, 1.4), 0.06)
 		st.generate_normals()
 		return st.commit())
-	body.material_override = _see_past(PropMeshes.weathered_material(Palette.COPPER, 0.7, 0.25))
+	body.material_override = _box_looks[0]
 	box.add_child(body)
 	var cards := MeshInstance3D.new()
 	cards.mesh = PropMeshes.cached_mesh("mind_time_cards", func() -> ArrayMesh:
@@ -247,18 +264,32 @@ func _cabinet(angle: float) -> Node3D:
 					PropMeshes.bevel_box(st, Vector3(-1.2 + 0.6 * column, 0.75 + 0.68 * row, side * 0.63), Vector3(0.42, 0.5, 0.1), 0.02)
 		st.generate_normals()
 		return st.commit())
-	cards.material_override = _see_past(Palette.solid(Palette.LEDGER_CREAM))
+	cards.material_override = _box_looks[1]
 	box.add_child(cards)
 	add_child(box)
 	return box
 
 
-# A cabinet has no body, so the camera passes through it. It thins out before it can hide the ball.
-static func _see_past(look: StandardMaterial3D) -> StandardMaterial3D:
+# The cards are the brightest things in the room. When its light goes they and their cabinets go with it: `lit` 1 to 0.
+func dim(lit: float) -> void:
+	for looks in [_box_looks, [_loose_looks[1], _loose_looks[0]]]:
+		for k in 2:
+			looks[k].albedo_color = Color((CABINET_WOOD if k == 0 else Palette.LEDGER_CREAM) * lerpf(CABINET_DARK[k], 1.0, lit), 1.0)
+
+
+# How bright the cabinets are, against how they were in the fight.
+func lit() -> float:
+	return _box_looks[1].albedo_color.get_luminance() / Palette.LEDGER_CREAM.get_luminance()
+
+
+# For what the camera passes through or over. It thins out before it can hide the ball.
+static func see_past(look: StandardMaterial3D) -> StandardMaterial3D:
 	var mat := look.duplicate() as StandardMaterial3D
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 	mat.distance_fade_min_distance = 5.0
 	mat.distance_fade_max_distance = 10.0
+	if mat.next_pass is StandardMaterial3D:
+		mat.next_pass = see_past(mat.next_pass)
 	return mat
 
 
@@ -288,15 +319,24 @@ func _burst(box: Node3D, velocity: Vector3) -> void:
 		card.mesh = PropMeshes.cached_mesh("mind_loose_card", func() -> ArrayMesh:
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.7, 0.05, 1.0), 0.01)
+			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.42, 0.05, 0.6), 0.01)
 			st.generate_normals()
 			return st.commit())
-		card.material_override = Palette.solid(Palette.LEDGER_CREAM if k % 3 != 0 else Palette.COPPER)
+		card.material_override = _loose_looks[0 if k % 3 != 0 else 1]
 		add_child(card)
 		card.global_position = at + Vector3(sin(k * 2.4), 0.5 * cos(k * 1.7), cos(k * 2.4))
-		_cards.append({"node": card, "velocity": velocity * 0.55 + Vector3(sin(k * 2.4) * 6.0, 7.0 + k % 5, cos(k * 2.4) * 6.0), "left": 1.8})
+		_cards.append({"node": card, "velocity": _flung(k, velocity), "left": CARD_SECONDS})
 	box.queue_free()
 	cabinet_burst.emit(at)
+
+
+# Faster than the ball for as long as they live, and to its sides, so none hangs between it and the camera.
+static func _flung(k: int, velocity: Vector3) -> Vector3:
+	var ahead := Vector3(velocity.x, 0.0, velocity.z)
+	var out := Vector3(sin(k * 2.4), 0.0, cos(k * 2.4)) * CARD_OUT
+	if ahead.length() > 1.0:
+		out -= ahead.normalized() * minf(0.0, out.dot(ahead.normalized()))
+	return velocity * CARD_AHEAD + out + Vector3.UP * (7.0 + k % 5)
 
 
 # Where the cabinets still stand, from the middle of the room.
@@ -341,11 +381,11 @@ func _kicker(angle: float) -> StaticBody3D:
 	st.generate_tangents()
 	var view := MeshInstance3D.new()
 	view.mesh = st.commit()
-	view.material_override = PropMeshes.weathered_material(Palette.OLD_VERDIGRIS, 0.7, 0.2)
+	view.material_override = see_past(PropMeshes.weathered_material(Palette.OLD_VERDIGRIS, 0.7, 0.2))
 	body.add_child(view)
 	var arrows := MeshInstance3D.new()
 	arrows.mesh = PropMeshes.cached_mesh("mind_kicker_arrows", _arrows)
-	arrows.material_override = Palette.solid(Palette.SAND, 0.9, false)
+	arrows.material_override = see_past(Palette.solid(Palette.SAND, 0.9, false))
 	body.add_child(arrows)
 	var shape := CollisionShape3D.new()
 	var solid := ConcavePolygonShape3D.new()
@@ -395,18 +435,45 @@ func hang_weights(up: bool) -> void:
 			weight.hang(global_position + Vector3.RIGHT.rotated(Vector3.UP, PI * k + PI * 0.25) * WEIGHT_R + Vector3.UP * Weight.HANG_UP)
 			weight.fell.connect(_on_weight_fell)
 			weights.append(weight)
-		weights[0].come_down()
+			weight.come_down()
 	elif not up:
-		_next_weight = -1
+		_fallen = null
 		for weight in weights:
 			weight.let_go()
 
 
-# The two hang on one chain: when one is down, the other is let out after a rest.
+# The two hang on one chain: when one falls it draws the other up, and after a rest both hang again.
 func _on_weight_fell(which) -> void:
-	_next_weight = 1 - weights.find(which)
+	for weight in weights:
+		if weight != which:
+			weight.wind_up()
+	_fallen = which
 	_weight_rest = WEIGHT_REST
 	weight_fell.emit(which.global_position)
+
+
+# The weight to hook: the nearest one that a player at `eye` sees past the machine at `hub`. Null while none hangs.
+func weight_to_hook(ball: Vector3, eye: Vector3, hub: Vector3) -> Weight:
+	var best: Weight = null
+	var best_far := INF
+	for weight in weights:
+		if not weight.hookable():
+			continue
+		var kept := weight == _pointed
+		var far := weight.global_position.distance_to(ball) - (KEEPS_NEAR if kept else 0.0)
+		if _sight_gap(eye, weight.global_position, hub) < HIDES_R - (KEEPS_CLEAR if kept else 0.0):
+			far += HIDDEN_COST
+		if far < best_far:
+			best = weight
+			best_far = far
+	_pointed = best
+	return best
+
+
+# How far the line from `eye` to `at` passes from the upright at `hub`, seen from above.
+static func _sight_gap(eye: Vector3, at: Vector3, hub: Vector3) -> float:
+	var post := Vector2(hub.x, hub.z)
+	return Geometry2D.get_closest_point_to_segment(post, Vector2(eye.x, eye.z), Vector2(at.x, at.z)).distance_to(post)
 
 
 # Height of the ground above the floor, with whatever is standing on it.
@@ -435,16 +502,16 @@ func step(delta: float, ball: Vector3, held_body) -> void:
 		elif clear:
 			body.collision_layer = 1
 	_weight_rest -= delta
-	if _next_weight >= 0 and _weight_rest <= 0.0:
-		weights[1 - _next_weight].wind_up()
-		weights[_next_weight].come_down()
-		_next_weight = -1
+	if _fallen != null and _weight_rest <= 0.0:
+		_fallen = null
+		for weight in weights:
+			weight.come_down()
 	for weight in weights:
 		weight.step(delta, held_body == weight, global_position.y)
 	for card in _cards.duplicate():
 		card["left"] -= delta
 		card["velocity"] += Vector3.DOWN * 14.0 * delta
-		card["velocity"] *= 1.0 - 0.8 * delta
+		card["velocity"] *= 1.0 - CARD_DRAG * delta
 		card["node"].position += card["velocity"] * delta
 		card["node"].rotate_object_local(Vector3.RIGHT, 6.0 * delta)
 		if card["left"] <= 0.0:
