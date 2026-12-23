@@ -135,10 +135,13 @@ const ROWS := {
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "WHUMP", "anchor": "cage"},
+			{"kind": "panels", "at": 0.3, "for": 5.3,
+				"texts": ["The cage. Measured twice before opening.", ["She hovered over the latch. Then committed.", "Fuse lit. Dramatic pause. Clean exit."],
+					["Moss packed a longer fuse.", "Moss packed spare chalk for her.", "Moss knew she would wait for the count."]]},
 		],
 		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "WHUMP", "anchor": "cage"},
+			{"kind": "panels", "at": 0.2, "for": 1.4,
+				"texts": ["The cage. Measured twice before opening."]},
 		]},
 	"waking_handoff": {"priority": 1, "on": "handoff", "world_id": 2,
 		"full": [
