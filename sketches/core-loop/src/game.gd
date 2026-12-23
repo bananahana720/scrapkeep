@@ -218,6 +218,7 @@ var launch_take
 # Only on a first start, until the covered park has compiled.
 var first_draws
 var _park_asked := false
+var _arrivals: RefCounted
 var opening
 var _hands_on := false
 var _first_control_said := false
@@ -424,6 +425,9 @@ func use_staged_boot() -> bool:
 
 
 func _ready() -> void:
+	# Read before the workers read scripts: a script loaded beside another waits for it.
+	if _launch_flag("--boot-profile"):
+		_arrivals = load("res://src/dev/frame_arrivals.gd").new()
 	# With the card up, Boot drives the same setup over several frames.
 	if has_meta(&"intro_hold"):
 		cover_park(true)
@@ -1205,8 +1209,7 @@ func _profile_first_frames() -> void:
 		_boot("frame %d" % (frame + 1))
 	var last := Time.get_ticks_usec()
 	var compiled := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
-	var arrivals: RefCounted = load("res://src/dev/frame_arrivals.gd").new()
-	arrivals.watch(get_tree())
+	_arrivals.watch(get_tree())
 	while not _gameplay_ready and is_inside_tree():
 		await RenderingServer.frame_pre_draw
 		var start := Time.get_ticks_usec()
@@ -1216,8 +1219,8 @@ func _profile_first_frames() -> void:
 		if now - last > 50000:
 			_boot("menu frame gap=%d draw=%d surface=%d" % [now - last, now - start, count - compiled])
 		if now - last > 1000000:
-			_boot("long frame " + arrivals.told())
-		arrivals.begin()
+			_boot("long frame " + _arrivals.told())
+		_arrivals.begin()
 		last = now
 		compiled = count
 

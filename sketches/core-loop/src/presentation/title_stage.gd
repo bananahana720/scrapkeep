@@ -170,15 +170,20 @@ func setup(ctx, staged := false) -> void:
 		await get_tree().process_frame
 	cast_hero()
 	if draws != null:
-		draws.mark()
-		await RenderingServer.frame_post_draw
-		# The park's own views queue behind the deck the player is waiting for.
+		# Everything the first park shows stands before the driver is asked. A piece that came
+		# later with a shader of its own would wait behind all the others, and the picture with it.
 		var warm := ctx.root.get_node_or_null("BakeWarm") as Node
 		if warm != null:
 			warm.prepare_first_park()
+			while warm.is_processing() and not warm.is_asked():
+				await get_tree().process_frame
 		var assets := ctx.root.get_node_or_null("ParkAssets") as Node
 		if assets != null:
 			assets.ask_covered()
+			while assets.is_processing() and not assets.is_asked():
+				await get_tree().process_frame
+		draws.mark()
+		await RenderingServer.frame_post_draw
 		while is_instance_valid(draws) and not draws.settled():
 			await get_tree().process_frame
 		if is_instance_valid(draws):
