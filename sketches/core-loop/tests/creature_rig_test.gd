@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
 const Clips := preload("res://src/presentation/enemy_clips.gd")
 const Prefs := preload("res://src/core/motion_prefs.gd")
@@ -22,6 +23,8 @@ var at: Vector3
 
 
 func _initialize() -> void:
+	# These are the moving parts of the bodies without a machine.
+	MachineBody.enabled = false
 	_run.call_deferred()
 
 
