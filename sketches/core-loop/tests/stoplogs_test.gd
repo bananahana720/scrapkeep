@@ -9,7 +9,12 @@ extends SceneTree
 # (f) the Dam's wall closes the canal from bank to bank, leaves 14 m between the middle piers, and its pond has a floor;
 # (h) one ram through one bay takes the whole wall and the machine in front of it, once, at 60, 90 and 120 Hz, and the ball
 #     is never touched by timber;
-# (g) loose scrap in the water drifts along the ground, and scrap beside it stays.
+# (g) loose scrap in the water drifts along the ground, and scrap beside it stays. A hidden cache stays by its lamp, and the
+#     lamp goes when a retry takes the cache back;
+# (i) a flood with a carry catches a ball ahead of it on its stretch, brings it to the speed, throws it up at the lip, and never
+#     brakes it, whatever its pace and side, at 60, 90 and 120 Hz. A ball beside the water rolls on untouched;
+# (j) the second blow of the beat lifts the wall and says so once. For its free second a slow ball breaks the wall, before and
+#     after it does not, and the wall sinks back to where it stood. A beat meant for another place does nothing.
 
 const Flood := preload("res://src/world/stoplog_flood.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
@@ -20,6 +25,7 @@ const GraphTool := preload("res://tools/park_graph.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const Panels := preload("res://src/build/panels.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 
 const DAM := "res://src/world/park/park_dam.json"
@@ -37,9 +43,11 @@ func _initialize() -> void:
 	_shader()
 	_dam()
 	_scrap()
+	_carry()
 	await process_frame
 	for hz in [60, 90, 120]:
 		_breaks(hz)
+		_beaten(hz)
 	quit(t.verdict())
 
 
@@ -109,6 +117,46 @@ func _ends() -> void:
 	t.check("(c) gone in the same time at every rate", took.max() - took.min() < 0.15 and took.max() < 40.0, str(took))
 
 
+# A ball that slides on the made-up ground under gravity and the flood's push alone.
+func _slide(hz: int, pace: float, u: float) -> Dictionary:
+	var flood := _flood()
+	flood.set_carry(Vector2(0, 110), Vector2(0, 180), 34.0, 4.0)
+	flood.release()
+	var p := flood.spot(22.0 + 30.0, u)
+	var at := Vector3(p.x, 1.0, p.y)
+	var velocity := Vector3(0, 0, pace)
+	var out := {"lip": 0.0, "braked": 0, "top": 0.0}
+	for i in 14 * hz:
+		flood.step(1.0 / hz, at, velocity)
+		var push := EventDirector.never_brake(flood.push(at, velocity, CRUISE), velocity)
+		if push.dot(Vector3(velocity.x, 0, velocity.z)) < -0.01 or push.y < 0.0:
+			out.braked += 1
+		velocity += (push + Vector3.DOWN * 26.0) / hz
+		at += velocity / hz
+		var floor_y := _ground(at.x, at.z) + 1.0
+		if at.y <= floor_y:
+			at.y = floor_y
+			velocity.y = maxf(velocity.y, -0.4 * velocity.z if at.z > 100.0 and at.z < 200.0 else 0.0)
+		if at.z < 180.0:
+			out.lip = Vector2(velocity.x, velocity.z).length()
+		else:
+			out.top = maxf(out.top, at.y - floor_y)
+		if at.z > 230.0:
+			break
+	return out
+
+
+func _carry() -> void:
+	for hz: int in [60, 90, 120]:
+		for pace: float in [14.0, 20.0, 28.0]:
+			for u: float in [-0.5, 0.0, 0.5]:
+				var got := _slide(hz, pace, u)
+				t.check("(i) %d Hz, %.0f m/s, side %.1f: carried and thrown" % [hz, pace, u],
+					got.lip >= 30.0 and got.top > 3.0 and got.braked == 0, str(got))
+	var beside := _slide(90, 20.0, 1.2)
+	t.check("(i) beside the water nothing carries or throws it", beside.lip < 20.5 and beside.top < 0.1, str(beside))
+
+
 func _drift() -> void:
 	var flood := _flood()
 	flood.release()
@@ -172,6 +220,13 @@ func _scrap() -> void:
 	field.drop(Vector3(50, 0.6, 0), 1, rng)
 	var stream := func(at: Vector3) -> Vector3: return Vector3(0, 0, 10) if absf(at.x) < 20.0 else Vector3.ZERO
 	t.eq("(g) one of two moves", field.carry(stream, func(_x, z): return z * 0.1, 0.1), 1)
+	field.drop_panel(Vector3(5, 0, 0), Panels.ROWS.keys()[0], false, true)
+	var cache: Dictionary = field.caches()[0]
+	var stood: Vector3 = cache.at
+	field.carry(stream, func(_x, z): return z * 0.1, 0.5)
+	t.eq("(g) the cache stays by its lamp", field.caches()[0].at, stood)
+	field.clear_caches()
+	t.check("(g) the lamp goes with the cache on a retry", cache.lamp.is_queued_for_deletion() and field.cache_count() == 0)
 	field.queue_free()
 
 
@@ -200,6 +255,16 @@ class FakeTuning:
 		return CRUISE
 
 
+class FakeBeat:
+	signal struck(blow: int, beat: Dictionary)
+	var loose_s := 0.0
+	var freed := []
+	func is_loose() -> bool:
+		return loose_s > 0.0
+	func let_go(place: String, _at: Vector3) -> void:
+		freed.append(place)
+
+
 class FakeEvents:
 	signal world_fact(kind: String, at: Vector3)
 
@@ -211,7 +276,9 @@ class FakeCtx:
 	var events := FakeEvents.new()
 	var destructibles
 	var build = null
+	var root = null
 	var calm := false
+	var deep_beat := FakeBeat.new()
 
 
 func _breaks(hz: int) -> void:
@@ -253,3 +320,41 @@ func _breaks(hz: int) -> void:
 	wall.free()
 	t.eq("(h) the terrain forgets the pond", ctx.terrain.waters, [])
 	pieces.free()
+
+
+func _beaten(hz: int) -> void:
+	for hit_after_s: float in [0.4, 2.0]:
+		var ctx := FakeCtx.new()
+		var pieces := Destructibles.new()
+		root.add_child(pieces)
+		pieces.build([], {"no_visuals": true, "cruise": CRUISE})
+		ctx.destructibles = pieces
+		var wall := Stoplogs.new()
+		root.add_child(wall)
+		wall.setup(ctx, {"id": "wall", "at": [0, 100], "yaw_deg": 0, "bays": 3, "pond": [-23, 60, 46, 40], "level": 0.4,
+			"run": [[0, 84, 17], [0, 200, 18], [0, 300, 20]], "wrecks": [], "beat": "here"}, true)
+		var rest: Vector3 = pieces.bounds_of(wall.bay_id(1)).position
+		ctx.deep_beat.struck.emit(2, {"place": "elsewhere"})
+		t.check("(j) %d Hz: another place's beat leaves it" % hz, not wall.is_loose() and ctx.deep_beat.freed.is_empty())
+		ctx.deep_beat.struck.emit(1, {"place": "here"})
+		t.check("(j) %d Hz: the first blow only warns" % hz, not wall.is_loose())
+		ctx.deep_beat.struck.emit(2, {"place": "here"})
+		ctx.deep_beat.loose_s = 1.0
+		t.eq("(j) %d Hz: told once" % hz, ctx.deep_beat.freed, ["here"])
+		var highest := 0.0
+		for i in roundi(hit_after_s * hz):
+			ctx.deep_beat.loose_s -= 1.0 / hz
+			wall._physics_process(1.0 / hz)
+			highest = maxf(highest, pieces.bounds_of(wall.bay_id(1)).position.y - rest.y)
+		t.check("(j) %d Hz: it lifts, by less than a ball" % hz, highest > 1.0 and highest < 2.0, "%.2f" % highest)
+		var at := Vector3(1, 1, 97.5)
+		for i in hz / 4:
+			at.z += 3.0 / hz
+			pieces.on_ball(at, Vector3(0, 0, 3), 1, 1.0 / hz)
+		var stands: bool = pieces.state_of(wall.bay_id(1)) == "intact"
+		if hit_after_s < 1.0:
+			t.check("(j) %d Hz: loose, it goes at a walking pace" % hz, not stands)
+		else:
+			t.check("(j) %d Hz: then it is back in place and holds" % hz, stands and pieces.bounds_of(wall.bay_id(1)).position.distance_to(rest) < 0.01)
+		wall.free()
+		pieces.free()
