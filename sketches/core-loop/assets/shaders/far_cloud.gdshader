@@ -16,19 +16,6 @@ uniform float sky_energy = 0.4;
 
 varying vec3 place;
 
-// How far along the eye's way the solid behind stands, with the far land's squeezed depth undone (far_place).
-float behind_m(vec2 screen, vec3 view, mat4 lens, mat4 unlens) {
-	float depth = textureLod(scene_depth, screen, 0.0).r;
-	vec4 last = lens * vec4(0.0, 0.0, -DEPTH_KEEP_M, 1.0);
-	float edge = last.z / last.w;
-	float deep = DEPTH_KEEP_M * edge / max(depth, 1.0e-9);
-	if (depth > edge) {
-		vec4 at = unlens * vec4(screen * 2.0 - 1.0, depth, 1.0);
-		deep = -at.z / at.w;
-	}
-	return deep * length(view) / max(-view.z, 0.001);
-}
-
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	place.y = sea_level + sea_top(place.xz, TIME);
@@ -54,9 +41,9 @@ void fragment() {
 	float wrap = clamp((dot(n, sun_way) + 0.35) / 1.35, 0.0, 1.0);
 	float glow = pow(max(dot(toward, sun_way), 0.0), 5.0) * pow(1.0 - max(dot(n, -toward), 0.0), 2.0);
 	vec3 c = cloud_light(sun_colour * sun_energy, sky_colour * sky_energy * (0.45 + 0.65 * here.w),
-			(0.62 * wrap + 0.35 * glow) * lit + 0.10 * here.w);
+			(0.72 * wrap + 0.40 * glow) * lit + 0.10 * here.w);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
 	ALBEDO = under_park_fog(c * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
-	float through_m = behind_m(SCREEN_UV, (VIEW_MATRIX * vec4(place, 1.0)).xyz, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) - distance(CAMERA_POSITION_WORLD, place);
+	float through_m = far_behind(textureLod(scene_depth, SCREEN_UV, 0.0).r, SCREEN_UV, (VIEW_MATRIX * vec4(place, 1.0)).xyz, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) - distance(CAMERA_POSITION_WORLD, place);
 	ALPHA = 1.0 - exp(-max(through_m, 0.0) / CLOUD_THICK_M);
 }

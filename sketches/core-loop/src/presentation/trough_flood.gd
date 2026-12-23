@@ -7,6 +7,7 @@ const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
+const FloodDrift := preload("res://src/presentation/flood_drift.gd")
 const WATER := preload("res://src/world/trough_water.gdshader")
 const FALL := preload("res://src/world/trough_fall.gdshader")
 
@@ -20,15 +21,23 @@ const DRIP := 0.4
 const SPLASH_SLIP_MPS := 6.0
 const SPLASH_AGAIN_S := 4.0
 const LIFT_IDLE := 0.35
+# Behind its head the water runs this fast, as trough_water.gdshader draws it.
+const FLOW_MPS := 24.0
+# So far back that not even the foam ahead of the water is to be seen.
+const DRY_M := -1e4
 # Where the bridge's joints burst, as a share of the way over it, how long after the first leg, and for how long.
 const DUST_AT: Array[float] = [0.75, 0.92, 0.52]
 const DUST_S: Array[float] = [0.0, 0.35, 0.7]
 const DUST_FOR_S := 1.8
+# trough_shell.gdshader holds the lean of the fast water at the start of each of this many stretches of this length.
+const LEANS := 90
+const LEAN_CELL_M := 12.0
 
 var _trough: Trough
 var _shell: ShaderMaterial
 var _sheets: Array[MeshInstance3D] = []
 var _fall: MeshInstance3D
+var _drift: FloodDrift
 var _head: Node3D
 var _rims: Array[Node3D] = []
 var _lip: Node3D
@@ -36,6 +45,7 @@ var _splash: Node3D
 var _dust: Array[Node3D] = []
 var _way_back: Node3D
 var _flow := 0.0
+var _slip := 0.0
 var _was_caught := false
 var _splash_wait := 0.0
 
@@ -61,6 +71,15 @@ func setup(of: Trough, sheets: Array, fall: Mesh, shell: ShaderMaterial) -> void
 			water.set_shader_parameter("bow_span", of.bow_span())
 			water.set_shader_parameter("bow_m", Vector2(of.sag_m, of.lip_m))
 		_sheets.append(_view(["TroughWater", "GroundWater"][i], sheets[i], water))
+	var leans := PackedFloat32Array()
+	for i in LEANS:
+		leans.append(of.lean(minf(i * LEAN_CELL_M, of.line.total)))
+	shell.set_shader_parameter("leans", leans)
+	for row: Array in [["radius_m", of.radius], ["flat_m", of.flat], ["crest_deep_m", TroughRide.CREST_M], ["body_deep_m", TroughRide.BODY_DEEP_M]]:
+		shell.set_shader_parameter(row[0], row[1])
+	_drift = FloodDrift.new()
+	_drift.setup(of, shell.get_shader_parameter("boards_ah"))
+	add_child(_drift)
 	if fall != null:
 		var curtain := ShaderMaterial.new()
 		curtain.shader = FALL
@@ -107,12 +126,41 @@ static func _facing(along: Vector3) -> Basis:
 func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float) -> void:
 	var live := ride != null and ride.phase == TroughRide.RUNNING
 	for i in 2:
-		_sheets[i].material_override.set_shader_parameter("front_m", ride.front if live and (i == 1) == ride.on_ground_line else -1.0)
-	_shell.set_shader_parameter("front_m", ride.trough_front if live else -1e4)
+		_sheets[i].material_override.set_shader_parameter("front_m", _front_of(i, ride) if live else DRY_M)
+	_sheets[0].material_override.set_shader_parameter("gone_m", _gone(ride) if live else Vector2.ZERO)
+	_shell.set_shader_parameter("front_m", ride.trough_front if live else DRY_M)
+	if live:
+		var slip := velocity.dot(ride.line().tangent(ride.line().locate(ball).x)) - FLOW_MPS
+		_slip = lerpf(_slip, slip, 1.0 - exp(-4.0 * delta))
+		for sheet in _sheets:
+			sheet.material_override.set_shader_parameter("slip_mps", _slip)
+	if live:
+		_drift.show_ride(ride, ball, delta)
+	elif not still():
+		_drift.still()
 	_show_head(ride if live and ride.front < ride.line().total else null, ball)
 	_show_fall(ride, live, delta)
 	_show_dust(ride)
 	_show_splash(ride if live else null, ball, velocity, delta)
+
+
+# Where the water of a sheet starts. The flood in the trough runs on after the ball has gone on below, as long as any of it stands.
+func _front_of(sheet: int, ride: TroughRide) -> float:
+	if sheet == 1:
+		return ride.front if ride.on_ground_line else DRY_M
+	return ride.trough_front if not ride.on_ground_line or ride.standing() > 0 else DRY_M
+
+
+# The stretch of the trough that has come down, from its first span on. No water runs through the air there. The breaking
+# span is not one of them: over that gap the water falls. Below, the water at the mouth belongs to the other sheet.
+func _gone(ride: TroughRide) -> Vector2:
+	var from := _trough.spans[0].x
+	var to := from
+	for i in _trough.spans.size():
+		if ride.fallen[i] == 0:
+			break
+		to = _trough.spans[i].y
+	return Vector2(0.0 if ride.on_ground_line else from, to)
 
 
 func _show_head(ride: TroughRide, ball: Vector3) -> void:
@@ -137,7 +185,7 @@ func _show_fall(ride: TroughRide, live: bool, delta: float) -> void:
 	if _fall == null:
 		return
 	var want := 0.0
-	if live and ride.fallen[_trough.break_span] == 1:
+	if live and ride.fallen[_trough.break_span] == 1 and ride.fallen[_trough.break_span - 1] == 0:
 		var back := ride.trough_front - _trough.spans[_trough.break_span].x
 		want = maxf(DRIP, TroughRide.depth_behind(back) / TroughRide.BODY_DEEP_M) if back < TroughRide.BODY_M else 0.0
 	_flow = move_toward(_flow, minf(want, 1.0), delta * 1.5)

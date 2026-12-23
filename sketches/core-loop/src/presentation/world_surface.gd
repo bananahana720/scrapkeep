@@ -1,43 +1,16 @@
 extends RefCounted
 
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 const BED_PIXELS_PER_METRE := 20
 
-# Layer indices in assets/textures/surfaces/surfaces.json.
-# Beds hold period in metres, base rock, hard rock and varnish.
-# Floor holds soil, packed road, gravel and mud. Slab is layer 3 throughout.
-const CANYON := Vector4(RockBeds.PERIOD, 0, 1, 2)
-const SPILLWAY := Vector4(4, 5, 7, 6)
-const HIGHDRAFT := Vector4(6, 5, 7, 4)
-const GRANITE_TOPS := "res://assets/textures/surfaces/granite_tops.webp"
-const PARKS := {
-	"park_dam": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
-	"park_flume": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
-	"camp": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
-	"park_pit": {
-		"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 2),
-		"rock_shader": "res://assets/park/spillway_wall.gdshader",
-		"excavation": Vector3(-100, 50, 20), # Floor, rim and bench lift in metres.
-	},
-	"park_sinkhole": {
-		"stack": "world_two", "beds": Vector4(7, 6, 5, 1), "floor": Vector4(7, 4, 3, 5),
-		"rock_shader": "res://assets/park/basalt_wall.gdshader", "column_m": 1.43,
-	},
-	"park_islands": {
-		"stack": "world_three", "beds": Vector4(14, 0, 1, 2), "floor": HIGHDRAFT,
-		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
-		# Yards where people worked, laid with dry stone.
-		"paved": ["loom_yard", "loom_net_pad", "loom_bench", "mooring_pad", "quay_winch_pad", "kite_winch_pad", "lookout_shoulder", "rope_field"],
-	},
-	"park_crown": {
-		"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT,
-		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
-		"canvas": ["yard", "drum", "storm_raft_ramp", "drum_raft_ramp", "kite_raft_ramp"],
-	},
-	# The very old hole. It has no baked ground maps: its own shader says where the gravel lies.
-	"hole": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY, "deposits": false},
-}
+# Dry granite seen without the scans, on the title.
+const GRANITE_PLAIN := "res://assets/textures/surfaces/granite_plain%s.webp"
+const POST_FOOT_M := 5.0
 const DEPOSIT_SIDE := 801
+const WORKS_SIDE := 1024
+const WORKS_LAYERS := 2
+const WORKS_HEADER := 8
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const STACK := "res://assets/textures/surfaces/%s_%s.webp"
 
@@ -50,6 +23,8 @@ var _nr: TextureLayered
 var _bedding: Texture2D
 var _deposits: Texture2D
 var _lava: Texture2D
+var _works: TextureLayered
+var _works_rect := Vector4.ZERO
 var _tops: Texture2D
 var _cover: Texture2D
 
@@ -58,18 +33,18 @@ var _cover: Texture2D
 # instance, never the imported mesh shared with other scenes.
 static func dress(root: Node) -> void:
 	if root is GeometryInstance3D and root.material_override != null:
-		var whole := _rock_slot(root.material_override)
+		var whole := model_rock(root.material_override)
 		if whole != null:
 			root.material_override = whole
 	elif root is MeshInstance3D and root.mesh != null:
 		for i in root.mesh.get_surface_count():
-			var rock := _rock_slot(root.get_active_material(i))
+			var rock := model_rock(root.get_active_material(i))
 			if rock != null:
 				root.set_surface_override_material(i, rock)
 	elif root is MultiMeshInstance3D and root.multimesh != null:
 		var mesh: Mesh = root.multimesh.mesh
 		if mesh != null and mesh.get_surface_count() == 1:
-			var batch := _rock_slot(mesh.surface_get_material(0))
+			var batch := model_rock(mesh.surface_get_material(0))
 			if batch != null:
 				root.material_override = batch
 	for child in root.get_children():
@@ -81,7 +56,7 @@ static func dress_secret(root: Node) -> void:
 	load("res://src/presentation/camp_surfaces.gd").dress_secret_slots(root)
 
 
-static func _rock_slot(source: Material) -> ShaderMaterial:
+static func model_rock(source: Material) -> ShaderMaterial:
 	if source == null or source.resource_name not in ["world_rock", "world_rock_loose"]:
 		return null
 	var slot := source.resource_name
@@ -94,8 +69,64 @@ static func _rock_slot(source: Material) -> ShaderMaterial:
 	return _model_materials[slot]
 
 
+# Granite for a place where no park's scans are loaded. One tile of the scan from three sides, in metres of the model.
+static func plain_granite(source: BaseMaterial3D) -> BaseMaterial3D:
+	var material := source.duplicate() as BaseMaterial3D
+	# On rock the vertex colours are a mask for its shader.
+	material.vertex_color_use_as_albedo = false
+	material.albedo_color = Color(0.62, 0.60, 0.57)
+	material.albedo_texture = load(GRANITE_PLAIN % "")
+	material.normal_enabled = true
+	material.normal_texture = load(GRANITE_PLAIN % "_n")
+	material.normal_scale = 1.6
+	material.uv1_triplanar = true
+	material.uv1_triplanar_sharpness = 6.0
+	material.uv1_scale = Vector3.ONE / 20.0
+	material.roughness = 0.92
+	return material
+
+
+# The rock of the world the player is in, for a model that carries plain paint where others have a mask.
+# It follows the model through a tilt.
+static func unpainted_rock() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://assets/shaders/world_rock.gdshader")
+	material.set_shader_parameter("loose", true)
+	material.set_shader_parameter("painted", false)
+	return material
+
+
+# The rock of a standing post. In a granite world its painted varnish gives way to a dark foot.
+static func post_rock(source: Material) -> ShaderMaterial:
+	var rock := model_rock(source)
+	if rock == null:
+		return null
+	var slot := rock.resource_name + "_post"
+	if not _model_materials.has(slot):
+		var post := rock.duplicate() as ShaderMaterial
+		post.resource_name = slot
+		post.set_shader_parameter("foot_m", POST_FOOT_M)
+		_model_materials[slot] = post
+	return _model_materials[slot]
+
+
+static func is_granite(id: String) -> bool:
+	return ParkDefs.SURFACES.get(id, {}).has("tops")
+
+
+# Single-draw granite + north-side moss + mast + iron eye + cream hook band for Islands anchor cairns.
+static func cairn_granite() -> ShaderMaterial:
+	var slot := "anchor_cairn_granite"
+	if not _model_materials.has(slot):
+		var material := ShaderMaterial.new()
+		material.resource_name = slot
+		material.shader = load("res://assets/shaders/anchor_cairn.gdshader")
+		_model_materials[slot] = material
+	return _model_materials[slot]
+
+
 static func rock_material(id: String) -> ShaderMaterial:
-	var row: Dictionary = PARKS.get(id, {})
+	var row: Dictionary = ParkDefs.SURFACES.get(id, {})
 	if not row.has("rock_shader"):
 		return null
 	var rock := ShaderMaterial.new()
@@ -105,11 +136,11 @@ static func rock_material(id: String) -> ShaderMaterial:
 
 # What load_park reads, for whoever reads it in beforehand.
 static func files(id: String) -> Array[String]:
-	return [STACK % [PARKS[id].stack, "ah"], STACK % [PARKS[id].stack, "nr"]]
+	return [STACK % [ParkDefs.SURFACES[id].stack, "ah"], STACK % [ParkDefs.SURFACES[id].stack, "nr"]]
 
 
 func load_park(id: String, rows: Array) -> void:
-	_row = PARKS.get(id, {})
+	_row = ParkDefs.SURFACES.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
 		return
 	_ah = load(STACK % [_row.stack, "ah"])
@@ -118,6 +149,7 @@ func load_park(id: String, rows: Array) -> void:
 	_deposits = _read_deposits(id) if _row.get("deposits", true) else null
 	if _row.has("column_m"):
 		_lava = _lava_field(rows)
+	_read_works("res://assets/park/%s/works.bin" % id)
 	if _row.has("tops"):
 		_tops = load(_row.tops)
 		_cover = _cover_map(rows, _row)
@@ -182,6 +214,27 @@ static func _read_deposits(id: String) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+# Ruts, spill, brine and bench lips, see tools/park_works.gd.
+# A park that was never dug has no such map.
+func _read_works(path: String) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var bytes := WORKS_SIDE * WORKS_SIDE * 4
+	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if file == null or file.get_length() != WORKS_HEADER + bytes * WORKS_LAYERS:
+		push_error("Invalid park works map %s" % path)
+		return
+	_works_rect = Vector4(file.get_float(), file.get_float(), WORKS_SIDE, WORKS_SIDE)
+	var layers: Array[Image] = []
+	for i in WORKS_LAYERS:
+		var image := Image.create_from_data(WORKS_SIDE, WORKS_SIDE, false, Image.FORMAT_RGBA8, file.get_buffer(bytes))
+		image.generate_mipmaps()
+		layers.append(image)
+	var works := Texture2DArray.new()
+	works.create_from_images(layers)
+	_works = works
+
+
 # Five centimetres per texel keeps thin dark joints visible up close.
 # Row one records bed identity and distance below the last hard lip.
 # Walk down twice to carry over ledges from the previous period.
@@ -220,6 +273,8 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_nr", _nr)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", _deposits)
 	RenderingServer.global_shader_parameter_set(&"world_lava", _lava)
+	RenderingServer.global_shader_parameter_set(&"world_works", _works)
+	RenderingServer.global_shader_parameter_set(&"world_works_rect", _works_rect if _works != null else Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_tops", _tops)
 	RenderingServer.global_shader_parameter_set(&"world_cover", _cover)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", _bedding)
@@ -228,6 +283,7 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_column_m", _row.get("column_m", 0.0))
 	RenderingServer.global_shader_parameter_set(&"world_excavation", _row.get("excavation", Vector3.ZERO))
 	RenderingServer.global_shader_parameter_set(&"world_beds", _row.beds)
+	RenderingServer.global_shader_parameter_set(&"world_granite", 1.0 if _tops != null else 0.0)
 
 
 # Whether this row's scans are the ones on the card.
@@ -247,9 +303,12 @@ static func reset() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_column_m", 0.0)
 	RenderingServer.global_shader_parameter_set(&"world_excavation", Vector3.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_beds", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set(&"world_granite", 0.0)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", null)
 	RenderingServer.global_shader_parameter_set(&"world_lava", null)
+	RenderingServer.global_shader_parameter_set(&"world_works", null)
+	RenderingServer.global_shader_parameter_set(&"world_works_rect", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_tops", null)
 	RenderingServer.global_shader_parameter_set(&"world_cover", null)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", null)

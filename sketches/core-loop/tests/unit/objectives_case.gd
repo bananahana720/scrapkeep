@@ -9,6 +9,8 @@ const Hud := preload("res://src/ui/hud.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Activities := preload("res://src/world/activities.gd")
 const WardenReactor := preload("res://src/combat/warden_flume.gd")
+const T := preload("res://tests/support/t.gd")
+# PLANT --plant-line-comes-straight-back -> [cut off before it could be read, it comes back 3 s later]
 
 # The objective table (design-v3/LEGIBILITY.md, "A goal exists") and its chooser, walked on
 # bare readings with no scene: every row is reached by one reading, every row has a glyph
@@ -39,6 +41,13 @@ const CASES := {
 	"clear_skip": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "clear_skip"},
 	"ram_warden": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "staggered": true, "job": "ram_warden"},
 	"knock_prop": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "knock_prop"},
+	"mind_dodge": {"state": "boss", "job": "mind_dodge"},
+	"mind_strike": {"state": "boss", "job": "mind_strike"},
+	"mind_run_up": {"state": "boss", "job": "mind_run_up"},
+	"mind_over": {"state": "boss", "job": "mind_over"},
+	"mind_side": {"state": "boss", "job": "mind_side"},
+	"mind_weight": {"state": "boss", "job": "mind_weight"},
+	"mind_behind": {"state": "boss", "job": "mind_behind"},
 	"shoot_magnets": {"state": "boss", "phase": 1},
 	"slam_caps": {"state": "boss", "phase": 2},
 	"bait_charge": {"state": "boss", "phase": 3},
@@ -49,12 +58,15 @@ const CASES := {
 const MOUNTS := [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"mount": "plain"}]
 const PHASES := [{}, {"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 1, "open": true}, {"phase": 3, "open": true}, {"phase": 4}, {"phase": 9}, {"open": true}]
 const MOUNT_ROWS := ["ride_sheet", "line_fight"]
-const JOBS := [{"job": "slam_skip"}, {"job": "clear_skip"}, {"job": "ram_warden"}, {"job": "knock_prop"}]
+const JOBS := [{"job": "slam_skip"}, {"job": "clear_skip"}, {"job": "ram_warden"}, {"job": "knock_prop"},
+	{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"},
+	{"job": "mind_weight"}, {"job": "mind_behind"}]
 const PHASE_ROWS := ["shoot_magnets", "slam_caps", "bait_charge", "ram_scooter"]
 
 
 # Stand-ins for what the reactor's mounting reads off a Warden: its spec, family and
-# mounting, where it hangs, whether it is staggered, and through its target the ball's line.
+# mounting, where it hangs, whether it is staggered, and through its target the ball's line
+# and place.
 class FakeKit extends RefCounted:
 	var hooked := false
 	var on_body := false
@@ -63,6 +75,9 @@ class FakeKit extends RefCounted:
 
 class FakeBall extends RefCounted:
 	var kit := FakeKit.new()
+
+	func shown_position() -> Vector3:
+		return Vector3(10.0, 2.0, -80.0)
 
 
 class FakeWarden extends RefCounted:
@@ -86,7 +101,7 @@ func run(t) -> void:
 	_fights(t)
 	_mount_reading(t)
 	_struggle(t)
-	_detour(t)
+	_stuck_line(t)
 
 
 class FlatYard extends RefCounted:
@@ -346,8 +361,12 @@ func _phases(t) -> void:
 	t.eq("every loop row has one step for each part of its words", uneven, [])
 	t.eq("the live step is the one the fight asks for, and the first when it asks for nothing",
 		[Objectives.live_step("line_fight", "latch"), Objectives.live_step("line_fight", "shoot"), Objectives.live_step("line_fight", "core"),
-			Objectives.live_step("slam_caps", "cockpit"), Objectives.live_step("bait_charge", ""), Objectives.live_step("ride_sheet", "sheet")],
-		[0, 1, 2, 1, 0, 0])
+			Objectives.live_step("bait_charge", ""), Objectives.live_step("ride_sheet", "sheet")],
+		[0, 1, 2, 0, 0])
+	# Each of Brindle's lines names one thing to do. The open cockpit is no second step in any of them.
+	t.eq("Brindle's lines name one move each, and none of them the cockpit",
+		PHASE_ROWS.map(func(id): return [Objectives.STEPS.has(id), Objectives.live_step(id, "cockpit"), Objectives.words(id)]),
+		[[false, 0, "Swing loads into the furnace"], [false, 0, "Roll over the valves"], [false, 0, "Lure him into the wall"], [false, 0, "Ram the Admiral's scooter"]])
 	t.eq("the scooter and a fight with no phase have no cockpit row",
 		[Objectives.choose(CASES["ram_scooter"].merged({"open": true}, true)), Objectives.choose({"state": "boss", "open": true})], ["ram_scooter", "break_brindle"])
 
@@ -365,6 +384,66 @@ func _feed(tally, seconds: float, gap := 1.0) -> void:
 		tally.step(DT)
 		until_gain -= DT
 		elapsed += DT
+
+
+# The planted fault: a line that is back the moment the mark is gone.
+class HastyLine:
+	extends Objectives.StuckLine
+
+	func step(delta: float, stuck: bool, marked: bool, ask := "", lines := 1) -> void:
+		_away = 0.0
+		super.step(delta, stuck, marked, ask, lines)
+
+
+func _stuck_line(t) -> void:
+	for hz in [60, 90, 120]:
+		var line := Objectives.StuckLine.new()
+		var up := 0.0
+		for i in hz * 20:
+			line.step(1.0 / hz, true, false)
+			up += 1.0 / hz if line.saying else 0.0
+		t.near("the stuck line is up once, for its seconds, at %d Hz" % hz, up, Objectives.StuckLine.SECONDS, 1.5 / hz)
+	var line: Objectives.StuckLine = HastyLine.new() if T.plant_active("--plant-line-comes-straight-back") else Objectives.StuckLine.new()
+	line.step(DT, true, true)
+	t.eq("never while a mark on the ground holds it back", line.saying, false)
+	line.step(DT, true, false)
+	t.eq("it comes when none does", line.saying, true)
+	line.step(DT, true, true)
+	t.eq("and leaves with the next mark", line.saying, false)
+	var away := 0.0
+	while not line.saying and away < 10.0:
+		line.step(DT, true, false)
+		away += DT
+	t.near("cut off before it could be read, it comes back 3 s later", away, Objectives.StuckLine.AWAY_SECONDS, DT * 1.5)
+	for i in ceili(Objectives.StuckLine.READ_SECONDS / DT) + 1:
+		line.step(DT, true, false)
+	line.step(DT, true, true)
+	for i in ceili(Objectives.StuckLine.AWAY_SECONDS / DT) + 2:
+		line.step(DT, true, false)
+	t.eq("once read, not again in this fight", line.saying, false)
+	line.begin()
+	line.step(DT, true, false)
+	t.eq("a new fight may say it again", line.saying, true)
+	line.step(DT, false, false)
+	t.eq("a player who gets on has no line", line.saying, false)
+	# Four asks one after the other, each stuck for 20 s: how often each is written.
+	for lines in [1, 4]:
+		line = Objectives.StuckLine.new()
+		var said := {}
+		for ask in ["1", "2", "3", "4", "2"]:
+			for i in roundi(20.0 / DT):
+				var was := line.saying
+				line.step(DT, true, false, ask, lines)
+				if line.saying and (not was or i == 0):
+					said[ask] = said.get(ask, 0) + 1
+		t.eq("a fight that may write %d writes that many, each once" % lines, said, {"1": 1} if lines == 1 else {"1": 1, "2": 1, "3": 1, "4": 1})
+	line = Objectives.StuckLine.new()
+	line.step(DT, true, false, "1", 4)
+	t.eq("a line is up in the first phase", line.saying, true)
+	line.step(DT, false, false, "2", 4)
+	t.eq("and goes when that phase ends", line.saying, false)
+	line.step(DT, true, false, "1", 4)
+	t.eq("for good", line.saying, false)
 
 
 func _struggle(t) -> void:
@@ -423,33 +502,3 @@ func _struggle(t) -> void:
 	t.eq("seconds with no gain at all never count", [tally.struggling, tally.tally], [false, 0.0])
 	tally.begin()
 	t.eq("a retry clears a standing struggle", tally.struggling, false)
-
-
-# The detour row (Objectives.detour_shown): it stands under "Find the Warden" and nothing else, so
-# it is up on the road from the drop and gone once the Warden is engaged, a lock holds or a side
-# site has the row. The cage's row is its own prompt, capitalised, within the plate's word cap.
-func _detour(t) -> void:
-	var under := []
-	for id in CASES:
-		if Objectives.detour_shown(Objectives.choose(CASES[id])):
-			under.append(id)
-	t.eq("the detour row stands only under the road to the Warden", under, ["find_warden"])
-	var road: Dictionary = CASES["find_warden"]
-	for key in ["engaged", "yard_locked", "site_at_hand"]:
-		var reading := road.duplicate()
-		reading[key] = true
-		t.eq("the detour row goes once %s" % key, Objectives.detour_shown(Objectives.choose(reading)), false)
-	t.eq("the cage's row is its prompt, capitalised", Objectives.cage_words("free the runner"), "Free the runner")
-	t.eq("a cage with no prompt is the caged pilot", Objectives.cage_words(""), Objectives.CAGE_WORDS)
-	t.eq("a prompt over the word cap falls back", Objectives.cage_words("free the one runner in the cage"), Objectives.CAGE_WORDS)
-	t.eq("the fallback fits the plate", Objectives.CAGE_WORDS.split(" ").size() <= Objectives.MAX_WORDS, true)
-	var site_a := Node3D.new()
-	site_a.set_script(preload("res://src/world/activities.gd").Site)
-	site_a.id = "cracked_cache"
-	site_a.done = false
-	t.eq("uncracked named cache rejects another cache's done event", Objectives.detour_site_matches(site_a, "cracked_cache", true), false)
-	site_a.done = true
-	t.eq("cracked named cache matches its own done event", Objectives.detour_site_matches(site_a, "cracked_cache", true), true)
-	t.eq("already-ticked named cache rejects a duplicate done event", Objectives.detour_site_matches(site_a, "cracked_cache", true, site_a), false)
-	t.eq("different id never matches", Objectives.detour_site_matches(site_a, "enemy_camp", true), false)
-	site_a.free()

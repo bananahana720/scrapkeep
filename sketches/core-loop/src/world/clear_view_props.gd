@@ -4,12 +4,12 @@ const PAINT := preload("res://assets/shaders/clear_view_prop.gdshader")
 
 
 # Opt in only the dressed body. Shared GLBs and palette paints may also
-# appear as pickups, warning lights or distant silhouettes.
-static func mark(root: Node3D) -> void:
+# appear as pickups, warning lights or distant silhouettes. A caller with many
+# pieces of one kind passes the same paints each time, so they share them.
+static func mark(root: Node3D, paints := {}) -> void:
 	var meshes := root.find_children("*", "GeometryInstance3D", true, false)
 	if root is GeometryInstance3D:
 		meshes.append(root)
-	var paints := {}
 	for view: GeometryInstance3D in meshes:
 		if view.material_override != null:
 			view.material_override = _paint(view.material_override, paints)

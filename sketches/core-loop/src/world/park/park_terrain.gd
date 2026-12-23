@@ -23,6 +23,8 @@ const STEP := 2.0
 const CELLS := 800
 const SIDE := 801
 const REGION_SIZE := 1024
+# So deep that a deck's wall stays upright where the far-off ground is drawn in coarse cells.
+const SKY_FLOOR_Y := -600.0
 const VERTEX_SPACING := 1.0
 const REGIONS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]
 const APRON_HALF := 1024
@@ -104,6 +106,7 @@ var _apron_rows := PackedInt32Array()
 var _hole_cells := PackedInt32Array()
 var _tints: Image
 var _sunk := []
+var _open_sky := -INF
 var _surface_slots := PackedByteArray()
 var _deck: Dictionary
 var _regions: Array = []
@@ -147,6 +150,7 @@ class BuildState extends RefCounted:
 	var surface_slots := PackedByteArray()
 	var tints: Image
 	var sunk := []  # [Rect2i, metres] pairs, see sink_drawn
+	var open_sky := -INF  # see sink_under
 	var deck: Dictionary = {}
 	var bite_masked := 0
 	var bite_mask := PackedByteArray()
@@ -476,11 +480,13 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear, repeat_disable, hint_default_black;\n")
+	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\n")
 	var fragment := code.find("{", code.find("void fragment()"))
 	code = code.insert(fragment + 1, """
 	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
-	if (texture(cliff_mask, (v_vertex.xz + 801.0) / 1602.0).r * 255.0 > 220.0) { discard; }
+	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
+	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
+
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
@@ -618,6 +624,7 @@ func _adopt_load(state: BuildState) -> void:
 	_hole_cells = state.hole_cells
 	_tints = state.tints
 	_sunk = state.sunk
+	_open_sky = state.open_sky
 	_surface_slots = state.surface_slots
 	_deck = state.deck
 
@@ -889,6 +896,7 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 			state.deck = wear
 		for row: Dictionary in state.map.park.get("sunk_rows", []):
 			state.sunk.append([Rect2i(int(row.rect[0]), int(row.rect[1]), int(row.rect[2]) + 1, int(row.rect[3]) + 1), row.drop_m])
+		state.open_sky = state.map.sky_below()
 
 
 static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null, brighten := false) -> Dictionary:
@@ -1175,6 +1183,7 @@ func _build_region(location: Vector2i) -> Array:
 	state.hole_cells = _hole_cells
 	state.tints = _tints
 	state.sunk = _sunk
+	state.open_sky = _open_sky
 	state.deck = _deck
 	return _build_region_state(state, location)
 
@@ -1252,6 +1261,8 @@ static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
 			if v > high:
 				high = v
 	low = minf(low, sink_drawn(data, x0, z0, state.sunk))
+	if state.open_sky > -INF:
+		low = minf(low, sink_under(data, state.open_sky))
 	var control := PackedInt32Array()
 	control.resize(REGION_SIZE * REGION_SIZE)
 	if state.deck.is_empty():
@@ -1289,6 +1300,18 @@ static func sink_drawn(data: PackedFloat32Array, x0: int, z0: int, sunk: Array) 
 			for x in range(rect.position.x, rect.end.x):
 				data[z * REGION_SIZE + x] -= float(spot[1])
 				low = minf(low, data[z * REGION_SIZE + x])
+	return low
+
+
+# Land under a park's net is sky (stage_map.gd sky_below()), so no plain is drawn there: from the net on down, the walls of
+# the decks go on into the cloud, and land at 0 m lies at SKY_FLOOR_Y, below all of it.
+static func sink_under(data: PackedFloat32Array, net: float) -> float:
+	var low := INF
+	var steep := (net - SKY_FLOOR_Y) / net
+	for i in data.size():
+		if data[i] < net:
+			data[i] = net - (net - data[i]) * steep
+			low = minf(low, data[i])
 	return low
 
 

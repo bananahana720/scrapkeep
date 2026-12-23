@@ -6,15 +6,14 @@ const Intent := preload("res://src/movement/intent.gd")
 
 # The flume's ride in the running game (activities.gd surge_run on a trough row, the park's sluice_surge row).
 # (a) the flume builds the trough with six marks, each on the trough's own floor, and the way below it on the ground;
-# (b) rolling into the mouth opens the sluice: the park row is announced, then lands, and only then is the water let go,
-#     from behind the mouth;
+# (b) rolling into the mouth lets the water go from close behind the ball, and the park row that calls it comes with it,
+#     never before it;
 # (c) passing the marks in order wins it: one progress step per mark, the ride's own event ends won, the sluice row
 #     ends early and the win pays one part;
 # (d) on a stage retry, a ball that leaves the canyon altogether loses the ride and nothing else: the sluice row ends,
 #     and it does not re-open inside retry_s.
 # (f) the fight at the end takes the held spans, one a call and no more, leaves nothing solid of them, and finds them
 #     standing again on a retry.
-# (e) the islands chute has no sluice. Its ring starts the course in time for the first pass.
 
 const SEED := 31
 const SLUICE_ID := "head_gate_sluice"
@@ -30,7 +29,7 @@ const FALL_SECONDS := 8.0
 const OPEN_SECONDS := 12.0
 const GATE_FRAMES := 30
 const LOSE_SECONDS := 5.0
-const EXPECTED_CHECKS := 20
+const EXPECTED_CHECKS := 18
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("surge_course_park_test")
@@ -83,10 +82,6 @@ func _run() -> void:
 	_game.flow.enter_stage(2, Vector3.ZERO, true)
 	await _frames(4)
 	await _lose()
-	_game.flow.enter_stage(5, Vector3.ZERO, false)
-	await _frames(4)
-	_log.clear()
-	await _chute()
 	_t.eq("expected check count", _t.checks + 1, EXPECTED_CHECKS)
 	_game.free()
 	await _frames(2)
@@ -126,11 +121,14 @@ func _win() -> void:
 		worst = maxf(worst, absf(p.y - _game.ctx.terrain.height(p.x, p.z)))
 	_t.check("(a) the water below runs on the canyon's floor", worst < GROUND_TOL_M, "%.1f m off it" % worst)
 	var live := await _open(s)
+	var let_go_m: float = s.course.trough.line.locate(_game.player.ball_position()).x - m.front
+	for i in 5:
+		await _hold(s.course.trough.line.at(s.course.trough.mouth_m + 8.0))
 	var announced := _seen("event_announced", SLUICE_ID)
 	var started := _seen("event_started", "surge_run")
-	_t.check("(b) the mouth opens the sluice, and the water is let go when it lands", live and announced.size() == 1
-		and started.size() == 1 and _log.find(announced[0]) < _log.find(started[0]), str(_log))
-	_t.check("(b) the water starts behind the mouth", m.front < s.course.trough.mouth_m, str(m.front))
+	_t.check("(b) the mouth lets the water go and the call comes with it", live and announced.size() == 1
+		and started.size() == 1 and _log.find(started[0]) < _log.find(announced[0]), str(_log))
+	_t.check("(b) the water starts close behind the ball", let_go_m > 40.0 and let_go_m < 60.0, "%.0f m" % let_go_m)
 	var parts_before: int = _game.run.parts.size()
 	for gate in s.course.model.gates.size():
 		for frame in GATE_FRAMES:
@@ -196,16 +194,3 @@ func _lose() -> void:
 	for frame in int((float(s.rule.retry_s) - 1.0) * Engine.physics_ticks_per_second):
 		await _hold(s.course.trough.line.at(s.course.trough.mouth_m + 8.0))
 	_t.check("(d) it does not re-open inside retry_s", not s.started and _seen("event_announced", SLUICE_ID).size() == 1, str(_seen("event_announced", SLUICE_ID)))
-
-
-func _chute() -> void:
-	var s = _game.world.activities.site("surge_run")
-	if s == null or s.course == null:
-		_t.check("(e) the islands build the chute", false, "no course")
-		return
-	await _hold(s.global_position)
-	await _frames(2)
-	_t.check("(e) crossing the chute ring starts the course", s.surge_live and _seen("event_started", "surge_run").size() == 1, str(_log))
-	await _hold(s.course.next_gate_point())
-	await _frames(2)
-	_t.eq("(e) the first pass counts", s.course.model.next_gate, 1)

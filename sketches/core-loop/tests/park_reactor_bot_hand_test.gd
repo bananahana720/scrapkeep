@@ -2,6 +2,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Count := preload("res://src/combat/dam_count.gd")
 const Bot := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 var t := T.new("park_reactor_bot_hand_test")
@@ -26,16 +27,21 @@ func _run() -> void:
 	var foot: Vector3 = w.mount_driver.foot(w)
 	game.player.reset_to(foot + Vector3(0, 1, -16))
 	var hz := Engine.physics_ticks_per_second
-	var waited := false
+	var waited := 0
+	var early := 0
 	var rode := false
 	for tick in hz * 15:
 		bot.tick(1.0 / hz)
 		await physics_frame
 		if w.chunks_left() < 3:
 			break
-		waited = waited or not w.mount_driver.sheet_live()
+		if not rode and w.mount_driver.count.time < Count.COUNT - 1.0:
+			waited += 1
+			early += int(game.player.shown_position().z > w.mount_driver.foot(w).z - 4.0)
 		rode = rode or w.mount_driver.riding
-	t.check("hand sees the dry foot and takes a live ride", waited and rode)
+	t.check("the pilot stands at the dry gate for a second or more", waited >= hz, "%d ticks" % waited)
+	t.eq("and does not roll into it before the last lamp", early, 0)
+	t.check("then it rides the water", rode)
 	t.eq("a real ride lands one hit", w.chunks_left(), 2)
 	game.free()
 	quit(t.verdict())

@@ -4,6 +4,7 @@ extends RefCounted
 # wall where the trough's wall is low. Models are read on the main thread, bake() runs on the course's worker, view() is
 # the main thread's again. Every piece of the trestle is one mesh, so a span that falls takes its timber along.
 
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const BEAM := preload("res://src/presentation/trough_beam.gdshader")
 const CRADLE := preload("res://assets/models/world_one/trough_cradle.glb")
 const BOARDS_AH := preload("res://assets/textures/surfaces/trough_staves_ah.webp")
@@ -28,6 +29,8 @@ const END := 0.7
 const WELD_M := 0.004
 # A leg snaps along a slant this steep, so its ends are long splinters and not sawn faces.
 const SLANT := 1.5
+const TORN := 0.7
+const STAVE_M := Vector3(0.55, 5.0, 0.14)
 const SPLINTER_M := Vector3(0.09, 1.0, 0.03)
 # The cradle's own outrigger holds the walkway, right of the trough. This is how high its rail stands on a full wall, and
 # how far down a low wall takes it.
@@ -116,6 +119,31 @@ func bake_splinter() -> ArrayMesh:
 				splinter.grains.append(Vector2(corner.y, corner.x + corner.z))
 				splinter.lucks.append(Vector2(0.4, 0.0))
 	return mesh_of({"timber": splinter})
+
+
+# One stave of the trough, its length along Y and its width along X.
+func bake_stave() -> ArrayMesh:
+	var stave := empty()
+	board(stave, Transform3D(Basis.IDENTITY, Vector3.DOWN * STAVE_M.y * 0.5), Transform3D(Basis.IDENTITY, Vector3.UP * STAVE_M.y * 0.5),
+		Vector2(STAVE_M.x, STAVE_M.z) * 0.5, Vector2(STAVE_M.x, STAVE_M.z) * 0.5, 0.35, true)
+	return mesh_of({"timber": stave})
+
+
+# A post or a beam that has broken off, its length along Y. Both its ends are torn on a slant.
+func bake_beam(size: Vector3) -> ArrayMesh:
+	var beam := empty()
+	var half := Vector2(size.x, size.z) * 0.5
+	board(beam, Transform3D(Basis(Vector3.RIGHT, TORN), Vector3.DOWN * size.y * 0.5), Transform3D(Basis(Vector3.BACK, TORN), Vector3.UP * size.y * 0.5), half, half * 0.8, 0.6, true)
+	return mesh_of({"timber_beam": beam})
+
+
+# The dust of a piece that goes: a node to add once, and blow() for each time.
+func puff() -> GPUParticles3D:
+	return FxLibrary.build("timber_dust")
+
+
+func blow(puff_node: GPUParticles3D, at: Vector3) -> void:
+	FxLibrary.fire(puff_node, "timber_dust", "trestle_wrecked", puff_node.amount, at)
 
 
 func _cradle_into(by_slot: Dictionary, bent: Dictionary) -> void:

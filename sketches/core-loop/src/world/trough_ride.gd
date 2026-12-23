@@ -17,10 +17,13 @@ const ENTER_M := Vector2(6.0, 60.0)
 const MARKS := 6
 const MARK_REACH_M := 0.5
 
+# Faster than a ball that takes its time, slower than one that boosts.
 const FRONT_MPS := 27.0
 const CHASE_MPS := 50.0
-# It chases until it has run this far under the ball once, and lifts it. After that it is only as fast as a good rider.
-const CHASE_PAST_M := 2.0
+# A ride's water starts this far behind the ball, near enough to be seen and heard at once.
+const STARTS_BEHIND_M := 50.0
+# Behind a ball that is faster it hurries, the more the further ahead that is, and so it stays between these two.
+const HURRIES_M := Vector2(40.0, 60.0)
 const SURF_AHEAD_M := 14.0
 const SURF_BEHIND_M := 8.0
 # Off the fast line the front leaves you behind: a ball that nobody steers must not keep up with it.
@@ -33,6 +36,17 @@ const FAST_LINE_DEG := 18.0
 const CREST_M := 4.6
 const BODY_DEEP_M := 2.6
 const RIDE_HEADROOM_M := 13.0
+# How the water is drawn, as trough_water.gdshader has it: over how many metres it goes from as wide as the ground to as
+# wide as the trough, how much of its lean stays and between which distances behind the front it loses the rest, and how
+# much lower it stands at its edges.
+const WIDE_ENDS_M := 12.0
+const LEAN_STAYS := 0.2
+const LEAN_SINKS_M := Vector2(8.0, 40.0)
+const WATER_ROUNDS := 0.35
+# Shallower than this it wets nobody. The ground lies up to so far under the line the water runs on.
+const WET_DEEP_M := 0.5
+const GROUND_ROUGH_M := 3.0
+const BALL_M := 1.0
 
 const SPAN_CLEAR_M := 20.0
 const SPAN_LAG_M := 6.0
@@ -83,7 +97,8 @@ var breaking_s := -1.0
 var sag := 0.0
 var tip := 0.0
 
-var _met := false
+# Where the water of the next ride starts.
+var _from := 0.0
 var _out_s := 0.0
 var _since_span := 0.0
 var _ended := false
@@ -121,16 +136,19 @@ func line() -> Trough.Line:
 	return trough.ground_line if on_ground_line else trough.line
 
 
+func comes_behind(ball: Vector3) -> void:
+	_from = maxf(trough.line.locate(ball).x - STARTS_BEHIND_M, 0.0)
+
+
 # The trestle decides the line: while it stands you ride the trough, afterwards you ride where it stood.
 func begin() -> void:
 	_take_line(standing() == 0)
 	next_gate = 0
 	phase = RUNNING
-	front = 0.0
-	trough_front = 0.0
+	front = _from
+	trough_front = _from
 	elapsed = 0.0
 	caught = false
-	_met = false
 	_ended = false
 	_out_s = 0.0
 
@@ -229,13 +247,11 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> String:
 		_back_up(ball)
 	var over := line()
 	_at = over.locate(ball)
-	var gap := _at.x - front
-	_met = _met or gap <= -CHASE_PAST_M or _ended
 	_bend(delta)
 	var ran := _front_mps() * delta
 	front += ran
 	trough_front += ran
-	caught = not _ended and depth_at(_at.x) > _at.z - 1.0 and depth_at(_at.x) > 0.5
+	caught = not _ended and _in_water(_at)
 	if front - BODY_M > over.total and trough_front - BODY_M > trough.line.total:
 		phase = DRAINED
 	if _ended:
@@ -259,7 +275,7 @@ func _front_mps() -> float:
 		var edge := trough.spans[trough.break_span].x
 		var left := (edge - _at.x) / maxf(_speed, 1.0) - WATER_FIRST_S
 		return clampf((edge - trough_front) / maxf(left, 0.1), FRONT_MPS, CHASE_MPS)
-	return FRONT_MPS if _met else CHASE_MPS
+	return FRONT_MPS if _ended else lerpf(FRONT_MPS, CHASE_MPS, smoothstep(HURRIES_M.x, HURRIES_M.y, _at.x - front))
 
 
 func _bend(delta: float) -> void:
@@ -338,6 +354,27 @@ func depth_at(d: float) -> float:
 	if phase != RUNNING:
 		return 0.0
 	return depth_behind(front - d)
+
+
+# Whether a ball here is in the water as trough_water.gdshader draws it: between the walls, as wide as it stands there and
+# tilted up the outside wall behind its front, or spread out on the ground.
+func _in_water(at: Vector3) -> bool:
+	var deep := depth_at(at.x)
+	if deep <= WET_DEEP_M:
+		return false
+	var closed_m := trough.mouth_m + trough.mouth_len_m
+	var wide := 1.0 if on_ground_line else 1.0 - smoothstep(closed_m - WIDE_ENDS_M, closed_m, at.x)
+	var z := at.z if on_ground_line else at.z - trough.bow(at.x, sag, tip)
+	if on_ground_line or at.x < trough.mouth_m + Trough.APRON_M:
+		if z < -GROUND_ROUGH_M:
+			return false
+	elif z < trough.radius and Vector2(maxf(absf(at.y) - trough.half_width(at.x) + trough.radius, 0.0), z - trough.radius).length() > trough.radius:
+		return false
+	var lean := 0.0 if on_ground_line else trough.lean(at.x) * (1.0 - wide) * lerpf(1.0, LEAN_STAYS, smoothstep(LEAN_SINKS_M.x, LEAN_SINKS_M.y, front - at.x))
+	var off := Vector2(at.y - sin(lean) * trough.flat * 0.5, z - trough.radius).rotated(-lean)
+	var held := sqrt(maxf(pow(trough.radius, 2.0) - pow(trough.radius - minf(deep, trough.radius), 2.0), 0.0)) + trough.flat * 0.5
+	var share := off.x / maxf(held, GROUND_HALF_M * wide)
+	return absf(share) <= 1.0 and off.y + trough.radius - BALL_M < deep * (1.0 - share * share * WATER_ROUNDS)
 
 
 # How deep the water stands this far behind its front. The shader draws the same curve.

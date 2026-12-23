@@ -6,6 +6,9 @@ extends RefCounted
 # game freezes for good. So loads start here, and only as many run at once as leave a place free
 # (lanes_for). Main thread only.
 
+const AppShell := preload("res://src/core/app_shell.gd")
+
+
 class Ask:
 	var type_hint: String
 	var cache_mode: ResourceLoader.CacheMode
@@ -37,8 +40,12 @@ static func lanes_for(threads: int, share: float) -> int:
 	return maxi(1, (places - 1) / 3)
 
 
+# 0 in a headless run: its renderer loses meshes that a load makes while the main thread makes
+# others, so there _step loads the files itself.
 static func lanes() -> int:
 	if _lanes == 0:
+		if AppShell.headless():
+			return 0
 		var threads := int(ProjectSettings.get_setting_with_override("threading/worker_pool/max_threads"))
 		if threads <= 0:
 			threads = OS.get_processor_count()
@@ -48,10 +55,15 @@ static func lanes() -> int:
 
 
 static func request(path: String, type_hint := "", cache_mode := ResourceLoader.CACHE_MODE_REUSE) -> void:
-	if _asks.has(path):
-		_asks[path].askers += 1
-		return
-	_asks[path] = Ask.new(type_hint, cache_mode)
+	var ask: Ask = _asks.get(path)
+	if ask == null:
+		_asks[path] = Ask.new(type_hint, cache_mode)
+	else:
+		ask.askers += 1
+		# A failed load is tried again: an asker that never releases it would block the path for good.
+		if ask.status != ResourceLoader.THREAD_LOAD_FAILED:
+			return
+		ask.status = ResourceLoader.THREAD_LOAD_IN_PROGRESS
 	_waiting.append(path)
 	_watch()
 	_start_next()
@@ -91,6 +103,24 @@ static func drop(path: String) -> void:
 		else:
 			_waiting.erase(path)
 	_leave(path)
+
+
+# take and drop release one ask, whoever calls them. An owner that may not be the only one to ask
+# for a path keeps its asks in claims, so it never releases another's.
+static func claim(claims: Dictionary, path: String) -> void:
+	if not claims.has(path):
+		claims[path] = true
+		request(path)
+
+
+static func take_claimed(claims: Dictionary, path: String) -> Resource:
+	return take(path) if claims.erase(path) else null
+
+
+static func drop_claims(claims: Dictionary) -> void:
+	for path: String in claims:
+		drop(path)
+	claims.clear()
 
 
 # Ends the running loads and forgets the waiting ones: the engine aborts when it quits mid-load.
@@ -142,6 +172,10 @@ static func _step() -> void:
 	for path in _running.duplicate():
 		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_receive(path)
+	if lanes() == 0 and not _waiting.is_empty():
+		var path: String = _waiting.pop_front()
+		var ask: Ask = _asks[path]
+		ask.arrived(ResourceLoader.load(path, ask.type_hint, ask.cache_mode))
 	_start_next()
 
 
@@ -153,7 +187,7 @@ static func _watch() -> void:
 	tree.root.tree_exiting.connect(settle)
 
 
-# 0 lanes: as many as this computer allows.
+# 0 lanes: as many as this run allows.
 static func reset_for_tests(lane_count := 0) -> void:
 	_reset()
 	_lanes = lane_count

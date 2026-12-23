@@ -31,7 +31,7 @@ const KEPT := 0.7
 const HARD := 0.25
 const OLD_WALL := {"from": [14, -20], "heading_deg": -8, "radius": 90, "turn_deg": -58, "lead": [30, 14], "rise_m": 0, "grip": -1}
 
-var t := T.new()
+var t := T.new("great_room_catch_test")
 var world: Node3D
 var terrain
 

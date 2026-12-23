@@ -40,6 +40,9 @@ func _run() -> void:
 	await process_frame
 	await physics_frame
 	var display = game.presentation.title_stage
+	for freed in display.PILOTS:
+		game.ctx.profile.unlock_pilot(freed.id)
+	display.cast_hero()
 	var bodies := _bodies(root)
 	await _openings(display)
 	await _deck(game, display)
@@ -92,6 +95,12 @@ func _shells() -> void:
 		for entry in PilotAntics.MOVES[id].clips:
 			_t.check("%s clip %s plays or falls back" % [id, entry[1]], PilotAntics.clip_for(fitted.animator, String(entry[1])) != "")
 		var antic := PilotAntics.new({"holder": holder, "core": core, "pod": pod, "pilot": pilot, "animator": fitted.animator}, id)
+		var uneven := 0.0
+		for i in range(1, 100):
+			antic.apply(i / 100.0)
+			var sides := [core.basis.x.length(), core.basis.y.length(), core.basis.z.length()]
+			uneven = maxf(uneven, sides.max() / sides.min() - 1.0)
+		_t.check(id + " never bends the steel shell", uneven < 0.001, "one axis at most %.4f longer than another" % uneven)
 		antic.apply(0.5)
 		await process_frame
 		_t.check(id + " climbs out of the pod", antic.out and pilot.get_parent() == holder)
@@ -364,7 +373,7 @@ func _deck(game, display) -> void:
 	# Whoever the gate pilot is, the bow's hero holds the pose on their turn and the crew take theirs.
 	for bow in ["pylon_engineer", "runner_gunner"]:
 		display.cast_hero(bow)
-		var hero: int = antics.find_custom(func(a): return a != null and a.holder == display._hero)
+		var hero: int = antics.find_custom(func(a): return a != null and a.holder == display.cradled())
 		_t.check("%s stands at the bow" % bow, hero >= 0 and String(display.PILOTS[hero].id) == bow)
 		turn = 1 if hero != 1 else 2
 		display._clock = display.ANTIC_PERIOD * turn + display.ANTIC_DELAY + PilotAntics.LENGTH * 0.5
@@ -392,16 +401,19 @@ func _deck(game, display) -> void:
 	_t.check("reduced motion keeps the deck pilots seated", antics.all(func(a): return not a.out))
 	HighdraftFx.preferred = false
 	display.cast_hero("pylon_engineer")
-	var deck_at: Vector3 = display.camera.global_position
+	var target: Vector3 = display.stage.get_node(String(display.PILOTS[2].name)).position
+	var far_off := _shown(display, target)
+	var turned: float = display.stage.get_node(String(display.PILOTS[2].name)).rotation.y
 	display.look_begin()
 	display.look_target = 2
 	display.look_drag(Vector2(40.0, 10.0))
 	for i in 30:
 		display._step_look(1.0 / 30.0)
+	display._turn_crew()
 	display.frame()
-	var target: Vector3 = display.stage.get_node(String(display.PILOTS[2].name)).position
-	_t.check("look closer moves the camera to the pilot", display.camera.global_position.distance_to(target)
-		< deck_at.distance_to(target) * 0.5)
+	_t.check("look closer brings the pilot close, into the middle", _shown(display, target) > far_off * 2.0
+		and (display.camera.unproject_position(target) / Vector2(display.viewport.size)).distance_to(Vector2(0.5, 0.5)) < 0.05)
+	_t.check("dragging turns the ball round", absf(angle_difference(turned, display.stage.get_node(String(display.PILOTS[2].name)).rotation.y)) > 0.2)
 	display.look_zoom(3.0)
 	_t.check("the wheel zooms in", float(display._look.dist) < display.LOOK_DIST)
 	if _capture != "":
@@ -410,23 +422,21 @@ func _deck(game, display) -> void:
 	for i in 120:
 		display._step_look(1.0 / 30.0)
 	display.frame()
-	_t.check("letting go drifts back to the deck", display.look_weight < 0.01
-		and display.camera.global_position.distance_to(deck_at) < 1.5)
-	# A gate pilot from off the deck stands at the bow as HeroShell, and look closer orbits them too.
+	_t.check("letting go drifts back to the whole yard", display.look_weight < 0.01 and absf(_shown(display, target) / far_off - 1.0) < 0.02)
+	# A gate pilot who is not one of the three stands on the cradle as HeroShell, and look closer finds them too.
 	display.cast_hero("tally")
 	var bow: Node3D = display.stage.get_node_or_null("HeroShell")
-	_t.check("an off-deck gate pilot stands at the bow", bow != null and bow == display._hero)
+	_t.check("any other gate pilot stands on the cradle", bow != null and bow == display.cradled())
 	if bow != null:
 		display.frame()
-		var away: Vector3 = display.camera.global_position
+		var away := _shown(display, bow.position)
 		display.look_begin(display.camera.unproject_position(bow.position) / (Vector2(display.viewport.size) / display.get_viewport().get_visible_rect().size))
-		_t.eq("pointing at the bow picks its pilot", display.look_target, display.PILOTS.size())
+		_t.eq("pointing at the cradle picks its pilot", display.look_target, display.PILOTS.size())
 		display.look_drag(Vector2(40.0, 10.0))
 		for i in 30:
 			display._step_look(1.0 / 30.0)
 		display.frame()
-		_t.check("look closer orbits the bow's pilot", display.camera.global_position.distance_to(bow.position)
-			< away.distance_to(bow.position) * 0.6, "%.2f from %.2f" % [display.camera.global_position.distance_to(bow.position), away.distance_to(bow.position)])
+		_t.check("look closer brings the cradle's pilot close", _shown(display, bow.position) > away * 1.5, "%.2f from %.2f" % [_shown(display, bow.position), away])
 		for i in 120:
 			display._step_look(1.0 / 30.0)
 	display.cast_hero("pylon_engineer")
@@ -501,3 +511,8 @@ func _bodies(node: Node) -> int:
 	for child in node.get_children():
 		count += _bodies(child)
 	return count
+
+
+# How large one metre at `at` is in the picture, as a share of its height.
+func _shown(display: Node, at: Vector3) -> float:
+	return 0.5 / (display.camera.global_position.distance_to(at) * tan(deg_to_rad(display.camera.fov) * 0.5))

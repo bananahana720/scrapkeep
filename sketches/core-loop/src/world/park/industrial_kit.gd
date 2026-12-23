@@ -2,20 +2,24 @@ extends RefCounted
 
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("9c907b"), "brass": Color("d39a50")}
+# Finishes whose pier footings use weathered concrete with a dirty ground edge instead of paint.
+const FOOTING_COLORS := {"sluice": Color("5e554a")}
 const LINES := {
 	"sluice_trestle": ["flume_bent_32", 0.14],
 	"sluice_conduit": ["flume_pour_spout", 0.28],
 	"bore_rail": ["ore_bin", 0.26],
 	"bore_portal": ["timber_portal", 0.65],
-	"wind_mooring": ["survey_mast_40", 0.2],
+	"wind_mooring": ["hd_sheerlegs_40", 0.2],
 }
 
 var steel := SurfaceTool.new()
 var paint := SurfaceTool.new()
+var footing := SurfaceTool.new()
+var _footings: Array[Dictionary] = []
 
 
 func _init() -> void:
-	for surface in [steel, paint]:
+	for surface in [steel, paint, footing]:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 
@@ -30,10 +34,23 @@ static func beam(surface: SurfaceTool, a: Vector3, b: Vector3, width: float) -> 
 func mount(parent: Node3D, label: String, finish: String, at := Vector3.ZERO) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	var mesh := ArrayMesh.new()
+	var concrete_foot: bool = FOOTING_COLORS.has(finish)
+	for entry: Dictionary in _footings:
+		var base: Vector3 = entry["base"]
+		var width: float = float(entry["width"])
+		if concrete_foot:
+			Props.bevel_box(steel, base + Vector3.UP * 0.48, Vector3(width * 1.56, 1.15, width * 1.56), 0.1)
+			Props.bevel_box(footing, base + Vector3.UP * 0.92, Vector3(width * 1.78, 0.42, width * 1.78), 0.1)
+		else:
+			Props.bevel_box(paint, base + Vector3.UP * 0.45, Vector3(width * 1.7, 1.25, width * 1.7), 0.1)
 	steel.set_material(Props.weathered_material(Color("6e6357"), 0.78, 0.34))
 	paint.set_material(Props.weathered_material(FINISHES[finish], 0.64, 0.38))
 	steel.commit(mesh)
 	paint.commit(mesh)
+	if concrete_foot and not _footings.is_empty():
+		footing.set_material(Props.weathered_material(FOOTING_COLORS[finish], 0.94, 0.06))
+		footing.commit(mesh)
+	_footings.clear()
 	view.mesh = mesh
 	view.name = label
 	view.position = at
@@ -85,7 +102,7 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
 func pier(top: Vector3, bottom: float, width: float) -> void:
 	var base := Vector3(top.x, minf(bottom, top.y - 0.6), top.z)
 	beam(steel, base, top, width)
-	Props.bevel_box(paint, base + Vector3.UP * 0.45, Vector3(width * 1.7, 1.25, width * 1.7), 0.1)
+	_footings.append({"base": base, "width": width})
 	Props.bevel_box(paint, top, Vector3(width * 1.5, 0.55, width * 1.5))
 
 
@@ -113,14 +130,15 @@ func net_bollards(parent: Node3D, span: Rect2, height: float) -> void:
 		for z in [span.position.y, span.end.y]:
 			var foot := Vector3(x, height, z)
 			var inward := Vector3(span.get_center().x - x, 0, span.get_center().y - z).sign()
-			Props.bevel_cyl(steel, foot + Vector3.UP * 1.55, 1.1, 0.78, 3.6, 10, 0.1)
-			for y in [0.3, 2.5, 3.25]:
-				Props.bevel_cyl(paint, foot + Vector3.UP * y, 1.22, 1.22, 0.35, 10, 0.08)
+			# Weathered timber mooring post bound with dark wrought-iron collars (no candy stripes).
+			Props.bevel_cyl(steel, foot + Vector3.UP * 1.55, 0.92, 0.68, 3.4, 8, 0.08)
+			for y in [0.35, 2.85]:
+				Props.bevel_cyl(paint, foot + Vector3.UP * y, 0.98, 0.98, 0.22, 8, 0.04)
 			for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
 				var cleat := foot + axis * inward * 7.0
-				beam(steel, foot + Vector3.UP * 2.9, cleat, 0.16)
-				Props.bevel_box(paint, cleat, Vector3(0.7, 0.6, 0.7))
-	mount(parent, "GuyBollards", "brass")
+				beam(steel, foot + Vector3.UP * 2.55, cleat, 0.16)
+				Props.bevel_box(paint, cleat, Vector3(0.66, 0.54, 0.66))
+	mount(parent, "GuyBollards", "wind")
 
 
 static func impact_rim(bowl: MeshInstance3D, faces: PackedVector3Array) -> void:

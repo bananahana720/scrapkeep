@@ -29,6 +29,9 @@ func _run() -> void:
 	events.stage_entered.emit(1, true)
 	t.check("retry does not schedule duplicate work", prep.ready_for_use())
 	t.check("unknown parks have nothing to prepare", Assets.paths("missing").is_empty())
+	for map_id in ["park_dam", "park_flume"]:
+		t.eq(map_id + " has every model of its breakables ready", _unlisted(map_id, Assets.paths(map_id)), [])
+	t.check("planted: an empty list leaves the Dam's breakables out", not _unlisted("park_dam", []).is_empty())
 	prep.free()
 	await _behind_the_cover(events)
 	events.free()
@@ -66,3 +69,15 @@ func _drain(prep: Assets) -> void:
 		frames += 1
 		await process_frame
 	t.check("asset preparation drains", prep.ready_for_use())
+
+
+# Models a park's breakables stand, break and lie in that its lists do not name.
+func _unlisted(map_id: String, listed: Array) -> Array:
+	var out := []
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+	for row: Dictionary in park.destructible_rows:
+		for key in ["model", "parts", "wreck"]:
+			var path := "res://assets/models/%s.glb" % row.get(key, "")
+			if row.has(key) and path not in listed and path not in out:
+				out.append(path)
+	return out

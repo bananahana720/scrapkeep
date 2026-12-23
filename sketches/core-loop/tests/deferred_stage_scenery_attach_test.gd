@@ -25,6 +25,10 @@ class DeferredRows extends Node3D:
 
 class MockIsleRig extends Node3D:
 	var carried: Array[Node] = []
+	var landmark := Node3D.new()
+
+	func _init() -> void:
+		add_child(landmark)
 
 	func carry_at_tip(view: Node) -> void:
 		carried.append(view)
@@ -107,7 +111,7 @@ func _run() -> void:
 	pass_.drop_loads()
 	mock_stage.free()
 
-	# 4. HighdraftScenery: keel_banks mist attaches to IsleRig when ParkRows finishes after stage_entered.
+	# 4. HighdraftScenery: IsleCrown attaches to IsleRig when ParkRows finishes after stage_entered.
 	var hd_stage := Node3D.new()
 	hd_stage.name = "MockHighdraftStage"
 	root.add_child(hd_stage)
@@ -121,9 +125,9 @@ func _run() -> void:
 	hd_rows.add_child(rig)
 	hd_rows._ready_now = true
 	hd_rows.built.emit()
-	_t.check("HighdraftScenery attaches keel_mist when ParkRows builds IsleRig after stage_entered",
-		not rig.carried.is_empty(),
-		"carried=%d" % rig.carried.size())
+	_t.check("HighdraftScenery attaches IsleCrown when ParkRows builds IsleRig after stage_entered",
+		rig.landmark.get_node_or_null("IsleCrown") != null,
+		"crown=%s" % [rig.landmark.get_node_or_null("IsleCrown") != null])
 	hd_stage.free()
 
 	game.queue_free()
