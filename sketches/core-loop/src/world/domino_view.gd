@@ -9,6 +9,8 @@ const SetPieceModels := preload("res://src/world/set_piece_models.gd")
 # The slabs move while they still wear their standing shape, so both shapes take the slot whose grain travels with the
 # block; the standing stone's grain is fixed to the world and would slide across them as they fall.
 const ROCK_SLOT := "world_rock_loose"
+# A number plate's paint is in its vertex colours, which the model's own material leaves unread.
+const PAINT_SLOT := "flat_paint"
 const VIEW_END_M := 900.0
 const STAY_M := 0.7
 # How close the ball comes before the first slab starts to shed grit.
@@ -346,7 +348,7 @@ func _meshes(model: String) -> Array:
 		if kind == "concrete" and model.begins_with("domino_slab"):
 			out.append(_rock(node.mesh))
 		else:
-			out.append([node.mesh, _material.call(kind)])
+			out.append([node.mesh, _material.call(PAINT_SLOT if kind == "warning_paint" else kind)])
 	scene.free()
 	return out
 
