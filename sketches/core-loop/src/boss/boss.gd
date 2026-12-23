@@ -371,7 +371,7 @@ func _physics_process(delta: float) -> void:
 		if _cobalt_gates == null and not brindle_cobalt_offers.is_empty() and not get_tree().has_group("brindle_rout_focus"):
 			_open_cobalt_gates()
 		if is_instance_valid(_cobalt_gates) and _cobalt_gates.is_open():
-			_cobalt_gates.step(ctx.player.shown_position(), _reward_heading())
+			_cobalt_gates.step(ctx.player.shown_position())
 
 
 func advance(delta: float) -> void:
@@ -2260,6 +2260,7 @@ func _open_cobalt_gates() -> void:
 	arena.add_child(_cobalt_gates)
 	_cobalt_gates.setup(arena.ground_query())
 	_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
+	_cobalt_gates.unbarred.connect(func(_index: int, at: Vector3) -> void: ctx.events.world_fact.emit("gate_unbarred", at))
 	_cobalt_gates.open(brindle_cobalt_offers, ctx.player.shown_position(), _reward_heading(), ctx.run.parts)
 
 

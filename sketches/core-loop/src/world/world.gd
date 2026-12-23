@@ -69,6 +69,7 @@ const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
+const PartGuard := preload("res://src/world/part_guard.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
 const WorkCrew := preload("res://src/world/work_crew.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
@@ -773,7 +774,7 @@ func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			var work: Node3D = kind.new()
@@ -1851,6 +1852,7 @@ func _step_director(delta: float) -> void:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
 			if spawn.has("tag"):
 				enemy.set_meta("called_by", spawn["tag"])
+				director.note_landed(spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)

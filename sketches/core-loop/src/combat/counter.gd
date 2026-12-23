@@ -730,6 +730,9 @@ func reset_for_pool() -> void:
 	recover_left = 0.0
 	broken_by = ""
 	caught_live = 0
+	bounty_home = Vector3.INF
+	bounty_woken = false
+	bounty_met = false
 	_stride = Vector3.ZERO
 	_stride_goal = Vector3.ZERO
 	rotation = Vector3.ZERO

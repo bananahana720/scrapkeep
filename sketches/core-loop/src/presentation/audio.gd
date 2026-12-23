@@ -5,6 +5,7 @@ const Activities := preload("res://src/world/activities.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -3588,7 +3589,8 @@ func _connect_all(events) -> void:
 			_story_until_ms = SimClock.display_msec() + STORY_HOLD_MS
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
-	events.part_gained.connect(func(_part: String, _source: String): play("part_gained"))
+	events.part_gained.connect(_on_part_gained)
+	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.blow_glanced.connect(_on_blow_glanced)
@@ -6418,7 +6420,15 @@ func _on_core(_source: String, _at: Vector3, count: int) -> void:
 	engine.set_overcharge(count)
 
 
-func _on_synergy(_id: String, _category: String, first_time: bool) -> void:
+# The half that closes a hunted pair is heard once: when it locks.
+func _on_part_gained(part_id: String, _source: String) -> void:
+	if ctx.get("run") == null or not Hunts.closes(part_id, ctx.run.parts):
+		play("part_gained")
+
+
+func _on_synergy(id: String, _category: String, first_time: bool) -> void:
+	if Hunts.has(id):
+		return
 	on_beat("synergy_discovered", 0.0 if first_time else -6.0)
 
 

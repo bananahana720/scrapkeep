@@ -525,7 +525,7 @@ static func describe(held: Array, extra := {}) -> Dictionary:
 		})
 	var active_synergies: Array = []
 	var synergy_ids: Array = []
-	for tid in Synergies.active(maker_counts):
+	for tid in Synergies.active(maker_counts, held):
 		var srow := Synergies.row(String(tid))
 		var sname := String(srow.get("name", tid))
 		if sname != "" and not sname in active_synergies:

@@ -4,6 +4,13 @@ const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const T := preload("res://tests/support/t.gd")
 
+
+# What the lesson asks of the screen: where the other keys stand.
+class OtherKeys:
+	func last_rects() -> Array[Rect2]:
+		return []
+
+
 var _t := T.new("ui_equipment_redraw_test")
 var _drive_draws := 0
 var _rack_draws := 0
@@ -24,13 +31,13 @@ func _check() -> void:
 	root.add_child(cam)
 	cam.make_current()
 	var drive := FirstSteps.new()
-	drive.game = {"camera": {"cam": cam}}
+	drive.game = {"camera": {"cam": cam}, "hud": {"key_glyphs": OtherKeys.new()}}
 	root.add_child(drive)
 	drive.set_physics_process(false)
 	drive.draw.connect(func(): _drive_draws += 1)
 	var button := {"key": "key_w", "down": false, "at": Vector2(18, 0)}
 	var label := {"word": "DRIVE", "cluster": Vector2(36, 36)}
-	drive.shown = [{"align": "end", "world": Vector3(0, 0, -10), "offset": Vector2.ZERO, "parts": [button, label]}]
+	drive.shown = [{"id": "roll", "align": "end", "world": Vector3(0, 0, -10), "offset": Vector2.ZERO, "parts": [button, label]}]
 	var bar := AbilityBar.new()
 	root.add_child(bar)
 	bar.draw.connect(func(): _rack_draws += 1)

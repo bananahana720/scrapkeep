@@ -1537,7 +1537,7 @@ static func pick_run_call(
 	var pilot_rows: Array = []
 	for row in LoreRows.WORLD_CALLS:
 		var cid := String(row["id"])
-		if played_ids.has(cid):
+		if not row.get("spoken", false) or played_ids.has(cid):
 			continue
 		if int(row.get("world", 0)) != world:
 			continue
@@ -1558,13 +1558,16 @@ static func pick_run_call(
 			else:
 				pilot_rows.append(row)
 			continue
-		return {
+		var call := {
 			"kind": "world_call",
 			"id": cid,
 			"speaker": String(row["speaker"]),
 			"text": LoreRows.call_text(row, run_seed),
 			"consumes_pair_budget": false,
 		}
+		if row.has("through_fight"):
+			call["through_fight"] = true
+		return call
 	var pool: Array = chapter_pilots if not chapter_pilots.is_empty() else pilot_rows
 	if not pool.is_empty():
 		var chosen: Dictionary = pool[posmod(absi(hash([run_seed, world, event])), pool.size())]

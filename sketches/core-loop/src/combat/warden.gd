@@ -227,6 +227,12 @@ func hide_placeholder_body() -> void:
 		_kit.visible = false
 
 
+# A Warden that is part of its place is drawn there. Any other wears its body under itself.
+func figure() -> Array:
+	var drawn: Array = mount_driver.figure() if mount_driver != null and mount_driver.has_method("figure") else []
+	return drawn if not drawn.is_empty() else [self]
+
+
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
 
@@ -1125,6 +1131,14 @@ func _dress_hero_materials() -> void:
 				mi.set_surface_override_material(s, dressed)
 
 
+# How far what you see of it reaches under its middle.
+func foot_drop() -> float:
+	var shell := get_node_or_null("CameraShell")
+	if shell == null:
+		return half_height
+	return ((shell.get_child(0) as CollisionShape3D).shape as CylinderShape3D).height * 0.5 - shell.position.y
+
+
 func fit_camera_shell() -> void:
 	_hero_dress_dirty = true
 	_dress_hero_materials()
@@ -1159,6 +1173,10 @@ func fit_camera_shell() -> void:
 		shell.name = "CameraShell"
 		shell.add_child(CollisionShape3D.new())
 		add_child(shell)
+		if has_meta("aside_layers"):
+			# It is set aside (combat.gd), so its new body is too, and comes back with it.
+			(get_meta("aside_layers") as Array).append([shell, shell.collision_layer, shell.collision_mask])
+			shell.collision_layer = 0
 	var drum := CylinderShape3D.new()
 	drum.radius = radius
 	drum.height = box.size.y

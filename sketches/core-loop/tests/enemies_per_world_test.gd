@@ -7,6 +7,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const PartGuard := preload("res://src/world/part_guard.gd")
 const Director := preload("res://src/world/director.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
@@ -42,11 +43,10 @@ const DIRECTOR_S := 240
 # bosses, wardens, vaults, site rogues, pieces of another machine, and the two doors
 # the muster itself uses. And the Crown's posts: two workers at a machine who defend
 # it are not a pack and have no leader, so _crown_posts() holds each home to a kind
-# that lives there and each post to two bodies. And two places whose machine is named by the park's own rows: whoever is
-# held at the start (hung_machine.gd) and the false lamps that get up (in world.gd). _placed() reads every such row.
+# that lives there and each post to two bodies. And three places whose machine is named by the park's own rows: whoever is
+# held at the start (hung_machine.gd), who guards a part (part_guard.gd) and the false lamps that get up (in world.gd). _placed() reads every such row.
 const RAW_SPAWNS := {
 	"res://src/boss/boss.gd": 1,
-	"res://src/boss/waking.gd": 1,
 	"res://src/combat/combat.gd": 1,
 	"res://src/combat/fleet.gd": 3,
 	"res://src/combat/pack_muster.gd": 1,
@@ -57,6 +57,7 @@ const RAW_SPAWNS := {
 	"res://src/world/activities.gd": 2,
 	"res://src/world/crown_crews.gd": 1,
 	"res://src/world/hung_machine.gd": 1,
+	"res://src/world/part_guard.gd": 1,
 	"res://src/world/world.gd": 7,
 }
 
@@ -130,6 +131,8 @@ func _placed(stage: int, row: Dictionary) -> void:
 	for post: Dictionary in park.get("pig_rows", []):
 		if post.has("perch"):
 			held[post.id] = post.perch.kind
+	for post: Dictionary in PartGuard.rows_in(park):
+		held[post.id] = post.enemy
 	if T.plant_active("--plant-stranger-held") and not held.is_empty():
 		held[held.keys()[0]] = "kite_drone"
 	for id: String in held:

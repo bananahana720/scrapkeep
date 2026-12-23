@@ -309,6 +309,8 @@ var has_combat_mark := false
 var is_swarm := false
 # True while something holds this machine in the air. It neither walks nor strikes, and a line on it bears a ball's weight.
 var hangs := false
+# True while it carries something the player must tell from afar: the crowd's stand-in never takes its place.
+var stands_out := false
 # Let go in the air and not down yet, and how hard it came down until that is told.
 var _falls := false
 var _fell_mps := 0.0
@@ -408,6 +410,11 @@ func _visual_parent() -> Node3D:
 
 func visual_root() -> Node3D:
 	return _visual_parent()
+
+
+# The nodes that hold what the player sees of it.
+func figure() -> Array:
+	return [visual_root()]
 
 
 func crowd_model_root() -> Node3D:
@@ -726,6 +733,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	live = live_ref
 	spec = spec_ref
 	hangs = false
+	stands_out = false
 	_falls = false
 	_fell_mps = 0.0
 	_clear_rank()
@@ -2161,6 +2169,12 @@ func strike_flashing() -> bool:
 	return _flash <= 0.0 and (_strike_held > 0.0 or _strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
 
 
+# For a picture that stands still: drawn as itself and not in a crowd's batch, without the flash of a blow.
+func stand_clear() -> void:
+	set_proxy_rendered(false)
+	_settle_look()
+
+
 func _settle_look() -> void:
 	_flash = 0.0
 	_strike_held = 0.0
@@ -2444,7 +2458,7 @@ func _lod_base_step(dt: float) -> void:
 
 func step_affix_rig(dt: float) -> void:
 	if _elite_cue != null:
-		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on)
+		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on, _reaction_ball())
 
 
 func _affix_progress() -> float:
@@ -2512,7 +2526,7 @@ func _dress_bake() -> void:
 func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = hangs or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
+	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
@@ -3133,6 +3147,14 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 			_lod_mode = prev_mode
 		if is_telegraphing():
 			_sync_step_rate()
+
+
+func stand_out(on: bool) -> void:
+	stands_out = on
+	soa_dirty = true
+	_refresh_priority()
+	if on and lod_tier != LodTier.NEAR:
+		set_lod_tier(LodTier.NEAR)
 
 
 # Whoever holds it calls this every tick. `velocity` tells how fast it is carried.
