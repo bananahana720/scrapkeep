@@ -9,9 +9,9 @@ const Count := preload("res://src/combat/dam_count.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
-# Seconds the front takes down the sheet, and the sheet takes to run dry behind a shut gate.
+# Seconds the front takes down the sheet, and the wave takes to sag away behind a shut gate.
 const RUNS_S := 0.7
-const DRIES_S := 0.45
+const DRIES_S := 1.2
 # After the last blow the wave takes this long to sink.
 const SINKS_S := 0.8
 const HURTS_S := 0.5
@@ -21,8 +21,8 @@ const SLOWS_S := 1.9
 const YARD_DRIES_S := 1.6
 const SHEET_LIP_M := 1.1
 const YARD_LIP_M := 0.45
-# Behind its crest the wave comes down over this much ground, beside its face over this much, and a little way under it.
-const BACK_M := 14.0
+# Behind its crest the wave is a wall of foam that comes down over this much ground, beside its face over this much, and a little way under it.
+const BACK_M := 8.0
 const FLANK_M := 3.5
 const SUNK_M := 1.5
 const BREAKS_M := 9.0
@@ -163,9 +163,15 @@ class Pour:
 static func pour(water: ShaderMaterial, count: Count, now: Pour) -> bool:
 	water.set_shader_parameter("front", front_m(now.ran))
 	water.set_shader_parameter("hurts", hurts(count))
-	water.set_shader_parameter("spares", float(not count.live() and now.dry == 0.0))
-	sink(water, now.dry / DRIES_S)
+	# Before it carries and while it sags away it holds nobody, so it leaves the ball dry.
+	water.set_shader_parameter("spares", float(not count.live()))
+	sink(water, sags(now.dry))
 	return now.dry < DRIES_S
+
+
+# How far the wave has sagged `dry` seconds after the gate shut, 0 to 1. It hangs for a moment, then drops.
+static func sags(dry: float) -> float:
+	return pow(clampf(dry / DRIES_S, 0.0, 1.0), 1.6)
 
 
 # Lets the wave down into its bed, `u` from 0 to 1.

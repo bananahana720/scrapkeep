@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-late-front -> [the front is at the foot when the sheet starts to carry]
 # PLANT --plant-brown-ride -> [the first opening is never brown]
 # PLANT --plant-dry-outlet -> [the water begins in the outlet]
+# PLANT --plant-snap-shut -> [the wave still stands a third of the way through its fall]
 
 # The water out of the first Warden's gate is drawn as it plays: it reaches the foot with the moment it carries, is brown
 # only while the breakout hurts, and its face is the slope the ball rides on.
@@ -46,9 +47,29 @@ func _initialize() -> void:
 	t.near("a breakout that hurts is brown", Water.hurts(hurting), 1.0, 0.01)
 	hurting.time = Count.COUNT + Water.HURTS_S
 	t.near("and clear again when it no longer does", Water.hurts(hurting), 0.0, 0.01)
+	_sags(t, 0.4 if "--plant-snap-shut" in args else 1.0)
 	_face(t)
 	_outlet(t, 8.0 if "--plant-dry-outlet" in args else 0.0)
 	quit(t.verdict())
+
+
+# When the gate shuts, the wave hangs and then drops. It holds nobody then, so it is drawn round the ball the whole time.
+func _sags(t, lasts: float) -> void:
+	var water := Water.sheet_material()
+	var count := Count.new()
+	count.time = Count.COUNT + count.duration - 0.01
+	var now := Water.Pour.new()
+	now.step(count.time, true, 0.0)
+	Water.pour(water, count, now)
+	t.eq("a wave that carries is drawn whole", water.get_shader_parameter("spares"), 0.0)
+	var stood: float = water.get_shader_parameter("upright")
+	count.time += 0.02
+	now.step(count.time, false, Water.DRIES_S / 3.0 / lasts)
+	t.check("it is still drawn a third of the way through its fall", Water.pour(water, count, now))
+	t.check("the wave still stands a third of the way through its fall", water.get_shader_parameter("upright") > stood * 0.8, str(water.get_shader_parameter("upright")))
+	t.eq("a falling wave leaves the ball dry", water.get_shader_parameter("spares"), 1.0)
+	now.step(count.time, false, Water.DRIES_S)
+	t.check("then it is gone", not Water.pour(water, count, now) and water.get_shader_parameter("upright") <= 0.0)
 
 
 # The rider is held on `top * u * u`. Only the last metres, where the yard's water lies over it, go lower.
