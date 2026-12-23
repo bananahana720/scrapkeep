@@ -1,0 +1,301 @@
+extends RefCounted
+# Near the lens it is all or nothing. A machine this near is gone, with its flash, and of several that stand in line
+# before the ball only the last one is drawn: half open they are one fog of dots. The two that strike first keep their
+# outline; lamps and rings are drawn apart from the machine. Its shadow stays, so the player knows that something stands
+# there. Only the drawing changes: it moves, strikes and is hit as ever.
+
+const Enemy := preload("res://src/combat/enemy.gd")
+const Roster := preload("res://src/combat/roster.gd")
+const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
+# It goes inside the first figure and comes back outside the second, in metres.
+# The paint thins by itself from 4.5 m on (EnemyModelKit.LENS_FADE). It must be gone by then.
+const NEAR := Vector2(4.5, 5.5)
+# How far the line from the ball to the lens may pass from it:
+const BESIDE := Vector2(1.6, 2.2)
+# This near, the lens is as good as inside a Warden, wherever it looks.
+const TOUCHES := 1.0
+# How much nearer to the ball another one must be, to be the last in line instead:
+const TURN := 0.6
+const HOLD_S := 0.15
+const FADE_S := 0.1
+# The outline comes at once and goes slowly: danger wins.
+const EDGE_IN_S := 0.05
+const EDGE_OUT_S := 0.3
+# More outlines than this are a tangle.
+const EDGES := 2
+const VALUE := &"near_kept"
+# What stands in the park by itself, such as a post, a mast or a wagon: each host in this group goes as a whole.
+const STANDS := &"lens_stand"
+# A part with this mark set to true has a rule of its own near the lens, such as what the player has to hit on a Warden.
+const OWN_RULE := &"own_lens_rule"
+# Something longer than this is a building, and its ground may be the ball's.
+const STAND_LONGEST := 14.0
+
+
+class State:
+	var hold := 0.0
+	var edge := 0.0
+	# Since when it is about to strike, counted in strikes. 0: it is not.
+	var strikes := 0
+	var shown := Vector2(1.0, 0.0)
+	var given := Vector2(1.0, 0.0)
+	# What it has laid down away from itself. That stays.
+	var apart: Node3D
+	# What the scene asked of each part when it was hidden, by its id.
+	var hidden: Dictionary[int, Vector2i] = {}
+	# The parts of a standing thing. A machine keeps its own list.
+	var parts: Array = []
+
+
+var near_at := NEAR
+var beside := BESIDE
+var hold_s := HOLD_S
+# By instance id: a machine may be gone in the next picture.
+var _states: Dictionary[int, State] = {}
+var _last := 0
+var _strikes := 0
+
+
+# A post, a mast, a wagon: gone while it stands between the lens and the ball this near.
+static func stand(host: Node3D) -> void:
+	host.add_to_group(STANDS)
+
+
+func step(bodies: Array, view: Camera3D, ball: Vector3, delta: float, stands: Array = []) -> void:
+	var eye := view.global_position
+	var ahead := -view.global_basis.z.normalized()
+	var toward := eye - ball
+	var far := toward.length()
+	var close: Array[Enemy] = []
+	var out := {}
+	# Those in line: how far each is from the ball on the way to the lens.
+	var line := {}
+	for candidate: Variant in bodies:
+		var body := candidate as Enemy if is_instance_valid(candidate) else null
+		if body == null or body.is_proxy_rendered() or body.is_dead():
+			continue
+		var reach := body.hull_reach() + near_at.y
+		var along := clampf((body.global_position - ball).dot(toward) / maxf(far * far, 0.01), 0.0, 1.0)
+		if not _states.has(body.get_instance_id()) and body.global_position.distance_squared_to(ball + toward * along) > reach * reach:
+			continue
+		close.append(body)
+		_look(body, eye, ahead, ball, far, out, line)
+	_queue_up(line, out)
+	var first := _first_to_strike(close, out)
+	for body in close:
+		_carry(body, out.has(body), first.has(body), delta)
+	for host: Node3D in stands:
+		_step_stand(host, eye, ahead, ball, far, delta)
+	# One that died or went to the far crowd is let go: its body comes back for another machine.
+	for id: int in _states.keys():
+		var host: Object = instance_from_id(id) if is_instance_id_valid(id) else null
+		if host == null or (host is Enemy and not close.has(host)):
+			_let_go(id)
+
+
+# How much of it stays, and how much of its outline.
+func kept(body: Node3D) -> Vector2:
+	var state: State = _states.get(body.get_instance_id())
+	return state.shown if state != null else Vector2(1.0, 0.0)
+
+
+# While it goes, comes back or shows its outline, all of it wears the paint that can do that.
+func thins(body: Enemy) -> bool:
+	var state: State = _states.get(body.get_instance_id())
+	return state != null and state.shown != Vector2.ZERO
+
+
+# Whether this part is hidden just now, but for its shadow.
+func hides(part: GeometryInstance3D) -> bool:
+	return _states.values().any(func(state: State) -> bool: return state.hidden.has(part.get_instance_id()))
+
+
+# Whether this part belongs to what the machine has laid down away from itself.
+static func lies_apart(part: Node, apart: Node3D) -> bool:
+	return apart != null and (part == apart or apart.is_ancestor_of(part))
+
+
+# Nothing of it is drawn but its shadow.
+func gone(body: Node3D) -> bool:
+	return kept(body) == Vector2.ZERO
+
+
+func clear() -> void:
+	for id: int in _states.keys():
+		_let_go(id)
+	_last = 0
+
+
+func _let_go(id: int) -> void:
+	if is_instance_id_valid(id):
+		var state := _states[id]
+		state.shown = Vector2(1.0, 0.0)
+		var host := instance_from_id(id) as Node3D
+		_show(host, state)
+		if host is Enemy:
+			host.gone_at_lens = false
+	_states.erase(id)
+
+
+func _look(body: Enemy, eye: Vector3, ahead: Vector3, ball: Vector3, far: float, out: Dictionary, line: Dictionary) -> void:
+	var state: State = _states.get(body.get_instance_id())
+	var was := state != null and state.hold > 0.0
+	# A Warden or a boss goes only while it is in the way, and never because another one stands behind it.
+	var big := body.kind == "warden" or Roster.is_boss_piece(body.kind)
+	var seen := _measure(body.whole_body(), eye, ahead * far if big else Vector3.ZERO, ball, beside.y if was else beside.x, body.part_apart())
+	var hides := seen.y > 0.0
+	if seen.x < (near_at.y if was else near_at.x) and (hides or not big or seen.x < minf(TOUCHES, near_at.x)):
+		out[body] = true
+	var along := (body.global_position - ball).dot(eye - ball) / maxf(far, 0.01)
+	if hides and not big and along > 0.0:
+		line[body] = along
+
+
+# How near its nearest part is to the lens, then 1 when it is in the way. `ahead`: the middle of the picture counts too.
+static func _measure(parts: Array, eye: Vector3, ahead: Vector3, ball: Vector3, margin: float,
+		apart: Node3D = null) -> Vector2:
+	var near := INF
+	var hides := false
+	for part: Variant in parts:
+		# What it laid down at the ball has a rule of its own.
+		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or part.get_meta(OWN_RULE, false) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
+			continue
+		var box: AABB = part.global_transform * part.get_aabb()
+		# A line to a mate far off is not its body.
+		if box.size.length() > 30.0:
+			continue
+		near = minf(near, eye.clamp(box.position, box.end).distance_to(eye))
+		if not hides:
+			var wide := box.grow(margin)
+			hides = wide.intersects_segment(ball, eye) != null or (ahead != Vector3.ZERO and wide.intersects_segment(eye, eye + ahead) != null)
+	return Vector2(near, float(hides))
+
+
+# It has no paint that could fade, so it goes and comes in one picture.
+func _step_stand(host: Node3D, eye: Vector3, ahead: Vector3, ball: Vector3, far: float, delta: float) -> void:
+	var state: State = _states.get(host.get_instance_id())
+	if state == null and host.global_position.distance_squared_to(eye) > STAND_LONGEST * STAND_LONGEST:
+		return
+	var was := state != null
+	var parts: Array = state.parts if was else host.find_children("*", "GeometryInstance3D", true, false) + ([host] if host is GeometryInstance3D else [])
+	var seen := _measure(parts, eye, ahead * far, ball, beside.y if was else beside.x)
+	var goes := seen.y > 0.0 and seen.x < (near_at.y if was else near_at.x) and not _carries(parts, ball)
+	if not was:
+		if not goes:
+			return
+		state = State.new()
+		state.parts = parts
+		_states[host.get_instance_id()] = state
+	state.hold = hold_s if goes else maxf(0.0, state.hold - delta)
+	state.shown = Vector2.ZERO if state.hold > 0.0 else Vector2(1.0, 0.0)
+	_show(host, state)
+	if state.hold <= 0.0:
+		_states.erase(host.get_instance_id())
+
+
+# What the ball rides on is ground, and a building is no post.
+static func _carries(parts: Array, ball: Vector3) -> bool:
+	var box := AABB()
+	for part: Variant in parts:
+		if is_instance_valid(part) and part.is_visible_in_tree():
+			var own: AABB = part.global_transform * part.get_aabb()
+			box = own if not box.has_surface() else box.merge(own)
+	var under := ball.y > box.get_center().y and ball.x > box.position.x and ball.x < box.end.x and ball.z > box.position.z and ball.z < box.end.z
+	return under or box.size.length() > STAND_LONGEST
+
+
+# All in line go but the last one before the ball. That one opens round the ball as before.
+func _queue_up(line: Dictionary, out: Dictionary) -> void:
+	var last: Enemy = null
+	for body: Enemy in line:
+		if last == null or _place(body, line) < _place(last, line):
+			last = body
+	_last = last.get_instance_id() if last != null else 0
+	for body: Enemy in line:
+		if body != last:
+			out[body] = true
+
+
+func _place(body: Enemy, line: Dictionary) -> float:
+	return line[body] - (TURN if body.get_instance_id() == _last else 0.0)
+
+
+# Of those that go, the ones that began to wind up first.
+func _first_to_strike(close: Array[Enemy], out: Dictionary) -> Array[Enemy]:
+	var warn: Array[Enemy] = []
+	for body in close:
+		var state: State = _states.get(body.get_instance_id())
+		if state == null:
+			continue
+		if not (out.has(body) or state.hold > 0.0) or not body.winding_up():
+			state.strikes = 0
+			continue
+		if state.strikes == 0:
+			_strikes += 1
+			state.strikes = _strikes
+		warn.append(body)
+	warn.sort_custom(func(a: Enemy, b: Enemy) -> bool: return _states[a.get_instance_id()].strikes < _states[b.get_instance_id()].strikes)
+	return warn.slice(0, EDGES)
+
+
+func _carry(body: Enemy, goes: bool, warns: bool, delta: float) -> void:
+	var id := body.get_instance_id()
+	var state: State = _states.get(id)
+	if state == null:
+		if not goes:
+			return
+		state = State.new()
+		_states[id] = state
+	state.hold = hold_s if goes else maxf(0.0, state.hold - delta)
+	state.shown.x = move_toward(state.shown.x, 0.0 if state.hold > 0.0 else 1.0, delta / FADE_S)
+	state.edge = move_toward(state.edge, 1.0 if warns else 0.0, delta / (EDGE_IN_S if warns else EDGE_OUT_S))
+	state.shown.y = state.edge
+	_show(body, state)
+	body.gone_at_lens = state.shown == Vector2.ZERO
+	if state.hold <= 0.0 and state.shown == Vector2(1.0, 0.0):
+		_states.erase(id)
+
+
+func _show(host: Node3D, state: State) -> void:
+	var body := host as Enemy
+	var apart := body.part_apart() if body != null else null
+	var gives := state.shown != state.given or apart != state.apart
+	var goes := state.shown.x <= 0.0
+	if not gives and not goes and state.hidden.is_empty():
+		return
+	state.given = state.shown
+	state.apart = apart
+	var mark := body.telegraph() if goes and body != null else null
+	for part: Variant in (body.drawn_parts() if body != null else state.parts):
+		if not is_instance_valid(part) or part.get_meta(OWN_RULE, false):
+			continue
+		if gives and body != null:
+			part.set_instance_shader_parameter(VALUE, Vector2(1.0, 0.0) if lies_apart(part, apart) else state.shown)
+		var id: int = part.get_instance_id()
+		var hide: bool = goes and not part.top_level and not lies_apart(part, apart) and not (mark != null and (part == mark or mark.is_ancestor_of(part)))
+		# The outline is drawn by paints that know the ball. Any other part is a loose lump.
+		if hide and state.shown.y > 0.0 and _knows(part):
+			hide = false
+		if not hide:
+			if state.hidden.erase(id):
+				RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), part.cast_shadow as int)
+				RenderingServer.instance_set_layer_mask(part.get_instance(), part.layers)
+			continue
+		# The scene may write its own wish again while the part is hidden.
+		var wish := Vector2i(part.cast_shadow, part.layers)
+		if state.hidden.get(id) == wish:
+			continue
+		state.hidden[id] = wish
+		if wish.x == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			RenderingServer.instance_set_layer_mask(part.get_instance(), 0)
+		else:
+			RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+
+
+static func _knows(part: GeometryInstance3D) -> bool:
+	var paint := part.material_override
+	if paint == null and part is MeshInstance3D and part.mesh != null and part.mesh.get_surface_count() > 0:
+		paint = (part as MeshInstance3D).get_active_material(0)
+	elif paint == null and part is MultiMeshInstance3D and part.multimesh != null and part.multimesh.mesh != null:
+		paint = part.multimesh.mesh.surface_get_material(0)
+	return paint is BaseMaterial3D or (paint is ShaderMaterial and paint.shader != null and (paint.shader == Weathered or paint.shader.code.contains(VALUE)))

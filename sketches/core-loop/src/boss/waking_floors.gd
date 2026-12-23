@@ -2,10 +2,185 @@ extends RefCounted
 
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const ID_PREFIX := "waking_floor_"
-const SPACING := 4.0
+const SPACING := 9.0
 const ANTHEM_BPM_DELTA := [0, 10, 20, 20]
+
+
+const THICKNESS := 0.8
+const LEAVES := 6
+const RING := 18.0
+const ARC := TAU / LEAVES
+# A ball rolling on the stick alone settles at 13.5 m/s and must be able to
+# work a leaf. Opening the floor asks for more, or for a slam.
+const RAM_SPEED := 12.0
+const OPEN_SPEED := 14.0
+# How long each mark stands. A player who sees it, needs 0.45 s and then only steers is out of it in
+# time, from rest and from any roll, with a tenth of a second to spare. The slowest is a ball that
+# just rolls: one at rest starts with a burst. waking_way_out_test measures it.
+const SPARE := 0.1
+const BITE_WARN := 1.28
+const TEETH_WARN := 1.1
+const SLAB_WARN := 1.28
+const CLIMB_WARN := 1.15
+const WARNS := {"bite": BITE_WARN, "teeth": TEETH_WARN, "slab": SLAB_WARN, "climb": CLIMB_WARN}
+const BROOM_RATE := 14.0 / RING
+const BROOM_IN := 5.0
+const BROOM_OUT := 27.0
+const BROOM_HALF := 1.65
+# Its blow ends where its strip ends: a ball that only touches the edge from outside is safe.
+const BROOM_ROUND := BROOM_HALF - Tuning.RADIUS
+# Its first strip is marked BROOM_LEAD earlier: after the floor has opened, not while it does.
+const BROOM_START := 3.25
+# The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
+const BROOM_LEAD := 1.2
+const BITE_INTERVAL := 6.0
+# Once a leaf is cracked the drum has something to guard.
+const BITE_CRACKED := 4.5
+const BITE_REACH := 5.0
+# Every mark lies where the ball will be when the blow lands if the player does
+# nothing. Whoever just rolls on is hit. A turn, a jump or a boost gets out.
+const LEAD_SPEED := 30.0
+# On the second floor the drum rolls round the wall behind the rail. It strikes
+# across the deck with a row of teeth and never comes near the ball itself.
+const DRUM_RAIL := 40.0
+const DRUM_SIZE := 8.2
+const DRUM_CLEAR := 6.0
+const DRUM_PACE := 0.35
+const DRUM_FLEE := 1.25
+const DRUM_SHY := 1.0
+const LANE_FROM := 30.0
+const LANE_PAST := 9.0
+const LANE_HALF := 3.0
+# One slab for each third of the climb, over the side the ball rides on.
+# The last one still lands on the planks for a ball at 30 m/s.
+const CLIMB_SLABS := [0.14, 0.38, 0.6]
+const CLIMB_REACH := 3.4
+# Two big blows never land closer together than this.
+const BLOW_GAP := 0.8
+# The game takes one big hit in 0.8 s, and a mark is lit for 0.14 s. Blows land further apart
+# than both together, so none ever falls that could not hurt.
+const LANDING_GAP := 1.0
+# How long nothing may be struck before the arrow comes: sooner for whoever has struck nothing yet.
+const HELP_FIRST := 10.0
+# The entry. It comes up out of the shaft on one of these seats, past the rim and well short of
+# the wall, where no leaf, no plank and no ball ever is.
+const SEATS := 12
+const ENTRY_RADIUS := 42.0
+const SEAT_AWAY := 35.0
+const RISE_SECONDS := 1.2
+const SEAT_DROP := 26.0
+const FIRST_AFTER := 5.5
+const FIRST_LATEST := 9.0
+# Coming in is no blow. Until then a ball rolling over a bolt of the first floor cracks nothing.
+const COMING_IN := 3.0
+const HELP_AFTER := 20.0
+const CALL_SECONDS := 8.0
+const BEND := 1.18
+const SEAT_RADIUS := 12.0
+const STRIKE_ARC := 0.115
+const REVERSE_TIME := 1.5
+const TEARS := 5
+const FIRST_PASS := 3
+const THROWN := 5
+const RAMP_WIDTH := 13.0
+const RAMP_ARC := TAU * 5.0 / 6.0
+const RAMP_HEIGHT := 10.0
+const ENTRY := 21.5
+const RAMP_STEPS := 48
+# How far ahead of the ride its planks already lie. Whoever lands on one of them rides on from there.
+const LAID_AHEAD := 1.35
+# A jump, even a double one, stays part of the climb.
+const RIDE_HEADROOM := 9.0
+# Below this angle a ball does not fit under the planks, so the foot is solid.
+# Its prow points up the lane and turns a ball aside before the roof closes.
+const FOOT_ARC := 1.2
+const PROW_ARC := 0.7
+const PATCH_SECONDS := 12.0
+# The first leaf of a fight is mended in this part of the time, so that every player sees once what
+# the crew does. From then on it needs its full time.
+const FIRST_PATCH := 0.5
+# The crew's carts stand round the leaf they mend and close in on it as the time runs.
+const CREW_FAR := 10.0
+const CREW_NEAR := 2.4
+# A right blow shakes them off for this long.
+const SHAKEN := 0.7
+# The outer side curls up into a wall and a little over. A slow ball never meets it.
+# A fast one lies in it and is carried round the bend. At the foot it already has its full
+# height but stands outside of the way in, and closes on it over the first planks: whoever comes
+# in at a slant is led round and not let over.
+const CURL_IN := 0.0
+const CURL_FULL := 0.1
+const CURL_WIDE := 6.5
+const CURL_CLOSED := 0.55
+const CURL_FROM := 2.2
+const CURL_RADIUS := 4.2
+const CURL_TURN := 2.2
+
+enum { WHOLE, CRACK, TORN, PATCH, OPEN }
+
+var leaves := [WHOLE, WHOLE, WHOLE, WHOLE, WHOLE, WHOLE]
+var strikes := {}
+var hump := Vector3.FORWARD * 22.0
+var brood: Array[Vector3] = []
+var repairs: Array[int] = []
+var fitted := 0.0
+var shaken := 0.0
+var broom := 0.0
+var swept := 0
+var strip_from := 0.0
+var reversing := 0.0
+var direction := 1.0
+var ride_angle := 0.0
+var ramp_line := Vector3.BACK
+var riding := false
+var opening := -1
+var guided := false
+# A cracked leaf the ball struck again before the machine was there. The machine comes to it.
+var called := -1
+var called_left := 0.0
+var guide_leaf := -1
+var idle := 0.0
+var bite_left := 0.0
+var debris := Vector3.ZERO
+var debris_left := 0.0
+var next_attack := 5.0
+var landed := -INF
+# Where it came up, and since when the player has had it in the picture.
+var seat := Vector3.INF
+var met_at := -1.0
+var glimpsed := false
+var at_work := true
+var age := 0.0
+var ball_at := Vector3.ZERO
+var bite_rise := 0.0
+var repaired := 0
+# The crew has mended a leaf in this fight. It outlasts the floor, not the fight.
+var crew_shown := false
+var bites := 0
+var lane_from := Vector3.ZERO
+var lane_dir := Vector3.FORWARD
+var lane_length := 0.0
+var slab_due := false
+var climb_slabs := 0
+# The difficulty's hand on this fight. The boss sets them on entry and on each floor.
+var pace := 1.0
+var warns := WARNS.duplicate()
+# How long the mark that was made last stands.
+var warn := BITE_WARN
+var chain := 0
+var patch_time := PATCH_SECONDS
+var patch_holds := false
+var _chained := 0
+# What else happened on the tick a blow landed. It is told on the next one.
+var _owed := ""
+var _moved := Vector3.ZERO
+var _broom_was := 0.0
+var built_angle := 0.0
+var last_struck := -1
+var lockout := 0.0
 
 var names: Array
 var chunks: int
@@ -88,17 +263,532 @@ func phase_name() -> String:
 	var k := current_floor()
 	if k > 0 and k <= names.size():
 		return String(names[k - 1])
-	return "Pit"
+	return "Tidy"
 
 
 func anthem_bpm_delta() -> int:
 	return ANTHEM_BPM_DELTA[music_phase() - 1]
 
 
-func objective() -> String:
-	if defeated():
-		return "The Waking is down"
+static func sector(at: Vector3) -> int:
+	return posmod(roundi(atan2(at.x, at.z) / ARC), LEAVES)
+
+
+static func spoke(i: int) -> Vector3:
+	return Vector3(sin(i * ARC), 0.0, cos(i * ARC))
+
+
+func descend(k: int) -> void:
+	chunks_shattered(k)
+	age = 0.0
+	leaves.fill(WHOLE)
+	strikes.clear()
+	repairs.clear()
+	brood.clear()
+	fitted = 0.0
+	shaken = 0.0
+	bite_left = 0.0
+	debris_left = 0.0
+	next_attack = 5.0
+	landed = -INF
+	bite_rise = 0.0
+	bites = 0
+	slab_due = false
+	climb_slabs = 0
+	strip_from = broom
+	_chained = 0
+	_owed = ""
+	repaired = 0
+	opening = -1
+	last_struck = -1
+	lockout = 0.0
+	_progress()
+	if k == 1:
+		for i in 3:
+			brood.append(Vector3(-3.0 * i, 0, -24))
+	elif k == 2:
+		hump = _on_rail(Vector3.BACK.signed_angle_to(-ball_at, Vector3.UP) if not ball_at.is_zero_approx() else PI)
+		for i in LEAVES:
+			brood.append(spoke(i) * RING)
+
+
+# A right blow too early. True when the machine will come and make it count.
+func call_machine(at: Vector3) -> bool:
+	var i := sector(at)
+	if current_floor() != 1 or opening >= 0 or at.length() > 29.5 or at.length() < 2.0 or leaves[i] != CRACK or ready(i):
+		return false
+	called = i
+	called_left = CALL_SECONDS
+	return true
+
+
+# How far the work on this floor has come, 0..1.
+func floor_share() -> float:
+	if opening >= 0:
+		return 1.0
+	match current_floor():
+		1:
+			return 0.5 if leaves.has(CRACK) else 0.0
+		2:
+			return minf(repairs.size() + (0.5 if leaves.has(CRACK) else 0.0), TEARS) / TEARS
+		3:
+			return float(mini(swept, THROWN)) / THROWN
+	return clampf(snappedf(ride_angle / RAMP_ARC, 0.1), 0.0, 1.0) if riding else 0.0
+
+
+func _progress() -> void:
+	idle = 0.0
+	called = -1
+	guided = false
+	guide_leaf = -1
+
+
+static func _on_rail(angle: float) -> Vector3:
+	return Vector3(sin(angle), 0.0, cos(angle)) * DRUM_RAIL
+
+
+# What the five lamps on the machine count: open leaves, then fitters thrown out.
+func lamps() -> int:
+	match current_floor():
+		2:
+			return mini(repairs.size(), TEARS)
+		3:
+			return mini(swept, THROWN)
+	return 0
+
+
+func target(i: int) -> Vector3:
+	return strikes.get(i, spoke(i) * RING)
+
+
+func ready(i: int) -> bool:
+	match current_floor():
+		1:
+			# It has bitten once before its own floor can go, so nobody leaves here unwarned.
+			return landed >= 0.0 and leaves[i] == CRACK and hump.distance_to(target(i)) <= 8.0
+		2:
+			return leaves[i] == TORN and repairs.size() >= TEARS
+		3:
+			return swept >= THROWN and leaves[i] == TORN
+	return false
+
+
+# The whole floor is ready to go: one right blow opens it.
+func open_now() -> bool:
+	return opening < 0 and range(LEAVES).any(ready)
+
+
+# The leaf whose middle the ball is on, or -1.
+func over(at: Vector3) -> int:
+	return sector(at) if current_floor() > 0 and at.length() > 2.0 and at.distance_to(target(sector(at))) < 4.0 else -1
+
+
+# How fast a roll has to be there to count. 0: there is nothing to do there. INF: only a slam counts,
+# as on a cracked leaf of the first floor, so a roll of any speed is told no.
+func asks_speed(i: int) -> float:
+	if opening >= 0 or not _wanted(i) or last_struck == i:
+		return 0.0
+	if current_floor() == 1 and leaves[i] != WHOLE:
+		return INF
+	if ready(i):
+		return OPEN_SPEED
+	return 8.0 if leaves[i] == PATCH and not patch_holds else RAM_SPEED
+
+
+# A ram crosses a rivet. A slam can land anywhere on a leaf.
+func strike(at: Vector3, slam: bool, speed: float) -> bool:
+	if opening >= 0 or current_floor() == 0 or at.length() > 29.5 or at.length() < 2.0:
+		return false
+	var i := sector(at)
+	var old: int = leaves[i]
+	var ram := speed >= (8.0 if old == PATCH and not patch_holds else RAM_SPEED) and at.distance_to(target(i)) < 4.0
+	ram = ram and (current_floor() != 1 or age >= COMING_IN)
+	if not slam and (not ram or last_struck == i or lockout > 0.0):
+		return false
+	if ready(i) and (slam or (current_floor() != 1 and speed >= OPEN_SPEED)) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
+		leaves[i] = OPEN
+		opening = i
+		ramp_line = spoke(i)
+	elif old == WHOLE or old == PATCH:
+		leaves[i] = TORN if old == PATCH and not patch_holds else CRACK
+		strikes[i] = at
+	elif old == CRACK and current_floor() == 2:
+		leaves[i] = TORN
+	else:
+		return false
+	if leaves[i] == TORN:
+		repairs.append(i)
+	last_struck = i
+	lockout = 0.6
+	if current_floor() == 2:
+		# The crew drops everything and starts over. Whoever keeps striking loses no leaf.
+		fitted = 0.0
+		shaken = SHAKEN
+	_progress()
+	return true
+
+
+# How long the crew needs for the leaf in its hands.
+func mend_time() -> float:
+	return patch_time * (1.0 if crew_shown else FIRST_PATCH)
+
+
+# How much of that leaf is mended already, 0 to 1.
+func patched() -> float:
+	return fitted / mend_time()
+
+
+# The last scene does no work any more, but it still looks for the ball.
+func follow(ball: Vector3) -> void:
+	ball_at = ball
+
+
+# Advance mechanical work only. Time cannot open a leaf or finish the ride.
+func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
+	_moved = ball - ball_at
+	ball_at = ball
+	_broom_was = broom
+	bite_rise = maxf(0.0, bite_rise - dt)
+	age += dt
+	idle += dt
+	shaken = maxf(0.0, shaken - dt)
+	lockout -= dt
+	if last_struck >= 0 and ball.distance_to(target(last_struck)) > 6.0:
+		last_struck = -1
+	if opening >= 0:
+		return ""
+	var cue := _owed
+	_owed = ""
+	called_left -= dt
+	if called_left <= 0.0:
+		called = -1
+	if idle + 0.00001 >= (HELP_FIRST if current_floor() == 1 and strikes.is_empty() else HELP_AFTER) and not guided and (current_floor() != 1 or age + dt < next_attack):
+		guided = true
+		cue = "guide"
 	var k := current_floor()
+	if k == 2 and not repairs.is_empty():
+		fitted += dt
+		for j in brood.size():
+			var out := Vector3.BACK.rotated(Vector3.UP, (j + 0.5) * TAU / brood.size())
+			var goal := target(repairs.front()) + out * lerpf(CREW_FAR, CREW_NEAR, patched())
+			brood[j] = brood[j].move_toward(goal.limit_length(BROOM_OUT), dt * (16.0 if shaken > 0.0 else 8.0))
+		if fitted + 0.00001 >= mend_time():
+			leaves[repairs.pop_front()] = PATCH
+			fitted = 0.0
+			repaired += 1
+			crew_shown = true
+			slab_due = true
+			cue = "patch"
+	if k == 3 and age >= BROOM_START:
+		if reversing > 0.0:
+			reversing = maxf(0.0, reversing - dt)
+			return cue
+		broom += dt * broom_rate()
+		for i in LEAVES:
+			if leaves[i] == CRACK and absf(angle_difference(broom, i * ARC)) < 0.055:
+				leaves[i] = TORN
+				brood[i] = Vector3.ZERO
+				swept += 1
+				_progress()
+				cue = "sweep"
+				if swept == FIRST_PASS:
+					direction = -1.0
+					strip_from = broom
+					reversing = REVERSE_TIME
+					cue = "reverse"
 	if k == 0:
-		return "In the pit: shatter the last chunk"
-	return "%s floor: shatter a chunk to drop it" % names[k - 1]
+		return _climb(dt, ball, travel)
+	if k == 3:
+		return cue
+	if k == 2:
+		_roll_drum(dt, ball)
+	if bite_left > 0.0:
+		bite_left -= dt
+		if bite_left < 0.00001:
+			bite_left = 0.0
+			landed = age
+			bite_rise = 1.0
+			_owed = cue
+			return "bite"
+		return cue
+	if debris_left > 0.0:
+		debris_left -= dt
+		if debris_left < 0.00001:
+			debris_left = 0.0
+			landed = age
+			_owed = cue
+			return "fall"
+		return cue
+	# A cue of this tick is still on its way out. Strike on the next one.
+	if cue != "":
+		return cue
+	var strike_time: float = warns["teeth" if k == 2 else "bite"]
+	var going := travel.limit_length(LEAD_SPEED)
+	var ahead := ball + going * strike_time
+	if k == 1:
+		_stalk(dt, ahead.limit_length(26.0))
+	if age + minf(strike_time, warns.slab) < landed + LANDING_GAP:
+		return cue
+	if slab_due and age + warns.slab + BLOW_GAP < next_attack:
+		slab_due = false
+		warn = warns.slab
+		debris = (ball + going * warn).limit_length(28.0)
+		debris_left = warn
+		return "loose"
+	if age + 0.00001 >= next_attack:
+		warn = strike_time
+		if _chained < chain:
+			_chained += 1
+			next_attack = age + warn + BLOW_GAP + 0.4
+		else:
+			_chained = 0
+			next_attack = age + (BITE_CRACKED if k == 1 and leaves.has(CRACK) else BITE_INTERVAL) * pace
+		bites += 1
+		bite_left = warn
+		if k == 2:
+			_aim_lane(ahead.limit_length(28.0))
+		return "rattle"
+	return cue
+
+
+# Loose slabs come down where the ride is going. Each covers one side of the planks
+# and leaves the other open.
+func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
+	if debris_left > 0.0:
+		debris_left -= dt
+		if debris_left < 0.00001:
+			debris_left = 0.0
+			landed = age
+			return "fall"
+		return ""
+	if not riding or climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or age + warns.climb < landed + LANDING_GAP:
+		return ""
+	warn = warns.climb
+	climb_slabs += 1
+	var speed := Vector2(travel.x, travel.z).length()
+	var there := minf(ride_angle + minf(speed, LEAD_SPEED) * warn / radius_at(ride_angle), RAMP_ARC - 0.5)
+	var side := signf(Vector2(ball.x, ball.z).length() - radius_at(ride_angle))
+	debris = ramp_at(there) + ramp_line.rotated(Vector3.UP, there) * (3.1 if side == 0.0 else side * 3.1)
+	debris_left = warn
+	return "loose"
+
+
+# It comes up ahead of the view: a ball let in from a kept run may fly one way and look another.
+# The seat is taken once, the moment the ball comes in, and nothing about the ball or the view changes.
+# It keeps its distance from where the ball rolls while it comes up, too.
+func arrive(ball: Vector3, travel: Vector3, gaze: Vector3) -> void:
+	var way := (gaze * Vector3(1, 0, 1)).normalized()
+	var there := ball + travel * Vector3(1, 0, 1) * RISE_SECONDS * 1.15
+	var least := INF
+	for i in SEATS:
+		var place := seat_at(i)
+		var to := (place - ball) * Vector3(1, 0, 1)
+		if place.distance_to(Geometry3D.get_closest_point_to_segment(place, ball, there)) < SEAT_AWAY:
+			continue
+		var off := absf(to.signed_angle_to(way, Vector3.UP))
+		if off < least:
+			least = off
+			seat = place
+	hump = seat.normalized() * 22.0
+	next_attack = FIRST_LATEST
+	met_at = -1.0
+	glimpsed = false
+	at_work = false
+
+
+static func seat_at(i: int) -> Vector3:
+	return Vector3(sin(i * TAU / SEATS), 0.0, cos(i * TAU / SEATS)) * ENTRY_RADIUS
+
+
+# How far it has come up, 0..1.
+func risen() -> float:
+	return smoothstep(0.0, RISE_SECONDS, age)
+
+
+# The player has it in the picture. Its first bite follows a while after that, never at once.
+# Whoever saw it come up has met it, though a fast ball may have rolled past before it stood.
+func meet() -> void:
+	glimpsed = glimpsed or risen() > 0.5
+	if met_at < 0.0 and glimpsed and age >= RISE_SECONDS:
+		met_at = age
+		next_attack = minf(FIRST_LATEST, age + FIRST_AFTER)
+
+
+# It leaves its seat for its first bite, or earlier for whoever cracks its floor. A ball that only
+# rolls over a leaf does not call it, and it always comes up whole first.
+func _to_work() -> void:
+	at_work = at_work or age >= RISE_SECONDS and (age > next_attack - 1.0 or leaves.has(CRACK))
+
+
+# The drum under the first floor. It locks its jaws a full second ahead.
+func _stalk(dt: float, aim: Vector3) -> void:
+	_to_work()
+	if called >= 0:
+		aim = target(called)
+	elif leaves.has(CRACK) and age < next_attack - 1.0:
+		if leaves[sector(ball_at)] == CRACK:
+			aim = target(sector(ball_at))
+		elif guided:
+			aim = target(leaves.find(CRACK))
+	if bite_rise < 0.6:
+		hump = hump.move_toward(aim, dt * (34.0 if age > next_attack - 1.0 else (13.0 if guided or called >= 0 else 4.4)))
+
+
+# It keeps to the far side of the shaft, where the ball looks at it across the
+# deck. When the ball comes round the rim it gives way faster than a ball rolls.
+func _roll_drum(dt: float, ball: Vector3) -> void:
+	if ball.length() < 4.0:
+		return
+	var here := atan2(hump.x, hump.z)
+	var gap := angle_difference(atan2(ball.x, ball.z), here)
+	var pace := 0.0 if bite_left > 0.0 else DRUM_PACE
+	if absf(gap) < DRUM_SHY and ball.length() > 18.0:
+		pace = DRUM_FLEE
+	hump = _on_rail(here + signf(gap) * minf(pace * dt, PI - absf(gap)))
+
+
+func _aim_lane(at: Vector3) -> void:
+	lane_from = hump.normalized() * LANE_FROM
+	lane_dir = (at - lane_from).normalized() if at.distance_to(lane_from) > 1.0 else -hump.normalized()
+	# As far as the ball and a little past it, but not up the opposite bank.
+	var across := -2.0 * lane_from.dot(lane_dir)
+	lane_length = clampf(at.distance_to(lane_from) + LANE_PAST, 12.0, maxf(12.0, across))
+
+
+# The arm sweeps a strip between two ticks and the ball rolls through it in the same
+# time. Both are laid into the arm's own frame, so nothing slips through between.
+func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
+	if age < BROOM_START or reversing > 0.0 or clearance >= 2.0:
+		return false
+	var along := Vector3(sin(broom), 0, cos(broom))
+	# Whoever rolls ahead of it as fast as it sweeps there is never caught. Whoever it catches is hit.
+	if travel.dot(along.rotated(Vector3.UP, direction * PI * 0.5)) >= absf(broom_rate()) * flat.length():
+		return false
+	var to := _by_arm(flat, broom)
+	var from := _by_arm(flat - _moved, _broom_was) if _moved.length() < 2.0 else to
+	var near := Geometry2D.get_closest_points_between_segments(from, to, Vector2(0, BROOM_IN + BROOM_ROUND), Vector2(0, BROOM_OUT - BROOM_ROUND))
+	return near[0].distance_to(near[1]) < BROOM_HALF
+
+
+# The next strip the arm is about to sweep, once, when it is due to be marked. Else empty.
+func next_strip() -> Dictionary:
+	if current_floor() != 3 or opening >= 0:
+		return {}
+	var rate := absf(broom_rate())
+	var wait := maxf(0.0, BROOM_START - age) + reversing + absf(strip_from - broom) / rate
+	if wait > BROOM_LEAD:
+		return {}
+	var from := strip_from
+	strip_from += direction * ARC
+	return {"from": from, "to": strip_from, "warn": wait, "live": ARC / rate}
+
+
+# Across the arm and along it.
+static func _by_arm(at: Vector3, angle: float) -> Vector2:
+	return Vector2(at.rotated(Vector3.UP, -angle).x, at.rotated(Vector3.UP, -angle).z)
+
+
+# A leaf the player should hit next. The drum follows the ball, so an arrow
+# above the drum would only point at the player.
+func _wanted(i: int) -> bool:
+	match current_floor():
+		1:
+			return leaves[i] == CRACK or not leaves.has(CRACK)
+		2:
+			return (leaves[i] == TORN) == (repairs.size() >= TEARS)
+		3:
+			return leaves[i] == (TORN if swept >= THROWN else WHOLE)
+	return false
+
+
+# Keeps its leaf until that one is done, so the arrow never flits about.
+func guide_at() -> Vector3:
+	if guide_leaf < 0 or not _wanted(guide_leaf):
+		guide_leaf = next_leaf()
+	return target(guide_leaf) if guide_leaf >= 0 else work_at()
+
+
+# The leaf nearest to the ball that is worth a hit now, or -1.
+func next_leaf() -> int:
+	var best := -1
+	for i in LEAVES:
+		if _wanted(i) and (best < 0 or ball_at.distance_to(target(i)) < ball_at.distance_to(target(best))):
+			best = i
+	return best
+
+
+func work_at() -> Vector3:
+	if current_floor() == 0:
+		return ramp_line * ENTRY
+	if current_floor() == 2 and not repairs.is_empty():
+		return target(repairs.front())
+	if current_floor() == 3:
+		return Vector3.BACK.rotated(Vector3.UP, broom) * RING
+	return hump
+
+
+func broom_rate() -> float:
+	return BROOM_RATE / pace if direction > 0.0 else -BROOM_RATE * 1.15 / pace
+
+
+# The far end bends away from the rim so the run-out faces the pit.
+static func radius_at(angle: float) -> float:
+	var turn := clampf((angle - RAMP_ARC + BEND) / BEND, 0.0, 1.0)
+	return lerpf(ENTRY, SEAT_RADIUS, turn * turn)
+
+
+func ramp_at(angle: float) -> Vector3:
+	return ramp_line.rotated(Vector3.UP, angle) * radius_at(angle) + Vector3.UP * RAMP_HEIGHT * angle / RAMP_ARC
+
+
+func ramp_angle(p: Vector3) -> float:
+	return fposmod(atan2(p.x, p.z) - atan2(ramp_line.x, ramp_line.z), TAU)
+
+
+func ramp_height(p: Vector3) -> float:
+	var a := ramp_angle(p)
+	if absf(Vector2(p.x, p.z).length() - radius_at(a)) > RAMP_WIDTH * 0.5 or a > RAMP_ARC:
+		return 0.0
+	return RAMP_HEIGHT * a / RAMP_ARC
+
+
+# How high the ball's floor really is there, with the wall the planks curl up into.
+func ramp_surface(p: Vector3) -> float:
+	var h := ramp_height(p)
+	if h <= 0.0:
+		return 0.0
+	var a := ramp_angle(p)
+	var x := clampf(Vector2(p.x, p.z).length() - radius_at(a) - curl_from(a), 0.0, CURL_RADIUS * 0.985)
+	return h + (CURL_RADIUS - sqrt(CURL_RADIUS * CURL_RADIUS - x * x)) * curl_share(a)
+
+
+static func curl_share(angle: float) -> float:
+	return smoothstep(CURL_IN, CURL_FULL, angle)
+
+
+# How far outside of the middle of the planks the wall begins to rise.
+static func curl_from(angle: float) -> float:
+	return lerpf(CURL_WIDE, CURL_FROM, smoothstep(0.0, CURL_CLOSED, angle))
+
+
+# The press slides across the last plank so even a rider on the outer
+# rail hits the bolt. Only the seat is fixed. The ride freezes at impact.
+func bolt_at(t := 0.0) -> Vector3:
+	var seat := ramp_at(RAMP_ARC)
+	var line := smoothstep(RAMP_ARC - 0.82, RAMP_ARC - STRIKE_ARC, ride_angle) if riding else 0.0
+	var across := lerpf(SEAT_RADIUS, ball_at.length(), line)
+	var held := ramp_line.rotated(Vector3.UP, RAMP_ARC - line * STRIKE_ARC * 0.5) * across
+	held.y = RAMP_HEIGHT + 1.8
+	return held.lerp(seat, smoothstep(0.0, 0.24, t))
+
+
+func ride(p: Vector3, grounded: bool) -> bool:
+	var h := ramp_height(p)
+	if h <= 0.0 or p.y < h - 0.2 or p.y > h + RIDE_HEADROOM:
+		riding = false
+	elif grounded and (h < 2.0 or ramp_angle(p) <= built_angle + LAID_AHEAD * 0.8):
+		riding = true
+	if riding:
+		ride_angle = ramp_angle(p)
+		built_angle = maxf(built_angle, ride_angle)
+	return riding and ride_angle > RAMP_ARC - STRIKE_ARC

@@ -208,7 +208,7 @@ func _run() -> void:
 	_check(glb != null and glb.name == "Glb_warden_kit_mind" and glb.global_position.is_equal_approx(Vector3(1, 2, 3))
 		and is_equal_approx(glb.rotation_degrees.y, 90.0) and glb.find_child("WeakPoint", true, false) != null, "place_glb instances the model at the point and yaw")
 	_check(Cap.place_glb(root_node, "res://assets/models/no_such_model.glb@0,0,0") == null, "place_glb refuses a missing scene")
-	var kit := Cap.place_glb(root_node, "res://assets/models/park/anchor_hoodoo_a.glb@0,0,0")
+	var kit := Cap.place_glb(root_node, "res://assets/models/park/anchor_basalt_a.glb@0,0,0")
 	var views: Array = kit.find_children("*", "MeshInstance3D", true, false) if kit != null else []
 	_check(views.size() == 1 and not String(views[0].name).ends_with("-col")
 		and kit.find_children("*", "StaticBody3D", true, false).is_empty(), "place_glb draws a park recipe's body without its -col mesh or collider")

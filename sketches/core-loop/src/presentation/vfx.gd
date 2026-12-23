@@ -18,6 +18,7 @@ const Density := preload("res://src/presentation/density.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
@@ -285,8 +286,8 @@ func setup(ctx_ref, staged := false) -> void:
 	SignalWire.listen(events, "enemy_killed", _on_wreck)
 	events.scrap_collected.connect(_on_scrap)
 	SignalWire.listen(events, "cogs_collected", _on_cogs)
-	events.part_gained.connect(func(_id: String, source: String):
-		if source != StartPicks.SOURCE:
+	events.part_gained.connect(func(id: String, source: String):
+		if source != StartPicks.SOURCE and not (ctx.get("run") != null and Hunts.closes(id, ctx.run.parts)):
 			glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5))
 	events.milestone_won.connect(func(_id: String): glyph("milestone_won", player.shown_position() + Vector3.UP * 2.5, 0.5, 1.6, 0.7))
 	events.launched.connect(func(v: Vector3):
@@ -312,6 +313,7 @@ func wire_optional() -> void:
 	SignalWire.listen(events, "core_gained", _on_core)
 	SignalWire.listen(events, "synergy_discovered", _on_synergy)
 	SignalWire.listen(events, "cause_armed", _on_cause_armed)
+	SignalWire.listen(events, "hunt_closed", _on_hunt_closed)
 	SignalWire.listen(events, "cause_fired", _on_cause_fired)
 	SignalWire.listen(events, "element_resolved", _on_element)
 	SignalWire.listen(events, "interact_armed", _on_interact_armed)
@@ -393,7 +395,13 @@ func _on_core(_source: String, at: Vector3, _count: int) -> void:
 	glyph("core_gained", at + Vector3.UP * 0.2, 0.6, 3.0, 0.45, Vector3.UP, "ring")
 
 
+func _on_hunt_closed(pair_id: String) -> void:
+	burst("fountain", ctx.build.arrival_point(Hunts.halves(pair_id)[1]), EventKinds.color("hunt_closed"), HUNT_SPARKS)
+
+
 func _on_synergy(id: String, category: String, _first_time: bool) -> void:
+	if Hunts.has(id):
+		return
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
 	if Engine.is_in_physics_frame() and ((_root_cached != null and bool(_root_cached.get_meta("horde_active", false))) or (ctx != null and ctx.flow != null and ctx.flow.in_play())):
@@ -403,6 +411,7 @@ func _on_synergy(id: String, category: String, _first_time: bool) -> void:
 
 
 const ARMED_SECONDS := 0.6
+const HUNT_SPARKS := 24
 
 
 func _on_cause_armed(id: String) -> void:

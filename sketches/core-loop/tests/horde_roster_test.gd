@@ -240,6 +240,8 @@ func _burrow() -> void:
 	var marker := unit.find_child("BurrowMarker", true, false) as MeshInstance3D
 	var claws := unit.find_child("BreachClaws", true, false) as MultiMeshInstance3D
 	var crew := unit.find_child("BurrowBody", true, false) as MeshInstance3D
+	if crew == null and unit.machine != null:
+		crew = unit.machine.skin
 	var batch := _game.find_child("HordeFarProxy_burrower", true, false) as MultiMeshInstance3D
 	if not _t.check("The underground crew has a distant warning", marker != null and claws != null and crew != null and batch != null):
 		return
