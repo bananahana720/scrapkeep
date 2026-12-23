@@ -57,6 +57,8 @@ const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
 const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
 const DECK := preload("res://assets/park/spillway_deck.tres")
+# Deck ramps whose take-off the paint marks (spillway_deck.gdshader lip_m).
+const MARKED_LIP := ["dam_apron_kicker"]
 const CANAL := preload("res://assets/park/canal_lining.tres")
 const POURED := preload("res://assets/park/poured_concrete.tres")
 # Recipes whose origin is the level ground they stand on, so their concrete gets a dirty, sanded foot.
@@ -747,6 +749,8 @@ static func _dress_park_row_node(row_node: Node) -> void:
 					view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				elif face == DECK:
 					view.set_instance_shader_parameter(&"half_m", maxf(1.0, view.mesh.get_aabb().size.x * 0.5))
+					if recipe in MARKED_LIP:
+						view.set_instance_shader_parameter(&"lip_m", view.mesh.get_aabb().end.z)
 				elif face == CHANNEL or face == LINER:
 					view.set_instance_shader_parameter(&"bank_m", maxf(3.0, view.mesh.get_aabb().size.x * 0.5 - 2.5))
 				continue
