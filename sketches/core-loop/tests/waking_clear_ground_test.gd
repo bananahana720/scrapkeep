@@ -4,12 +4,15 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Two rules for the whole fight of the Waking, from floor one to the top of the ramp, floor changes
 # in the middle of a blow included. Two different dangers never lie on the same ground at the same
 # time. And no machine of the fight stands where the ball cannot get to it.
+# The broom's strip alone wears the broad bars, for it must read without colour. Only a falling slab is tall.
+# --plant-plain-strip takes the bars off it.
 # --plant-second-danger lays a ring under the ball while another mark is lit.
 # --plant-far-fitter puts a fitter eighty metres out.
 
@@ -28,6 +31,7 @@ var crossed: Array[String] = []
 var far: Array[String] = []
 var kinds := {}
 var together := 0
+var odd := {}
 var carts := 0
 var _planted: Node3D
 
@@ -56,6 +60,7 @@ func _run() -> void:
 		await _play(phase)
 	t.check("every danger of the fight was seen", ["waking_bite", "waking_fall", "waking_broom"].all(func(id): return kinds.has(id)), str(kinds))
 	t.check("two different dangers never lie on the same ground", crossed.is_empty(), "%d times: %s" % [crossed.size(), crossed.slice(0, 3)])
+	t.check("each danger wears its own shape, and only a slab comes from above", odd.is_empty(), str(odd))
 	t.check("the carts of the crew were on their way", carts > 100, "%d looks" % carts)
 	t.check("no machine of the fight stands outside of the rim", far.is_empty(), "%d looks: %s" % [far.size(), far.slice(0, 3)])
 	t.check("nothing has to be beaten but the floors", _others().is_empty(), str(_others()))
@@ -98,6 +103,12 @@ func _look(tick: int) -> void:
 	var lit := _marks()
 	for mark in lit:
 		kinds[String(mark.attack_id)] = kinds.get(String(mark.attack_id), 0) + 1
+		var broom: bool = mark.attack_id == "waking_broom"
+		if broom and T.plant_active("--plant-plain-strip"):
+			mark.hatched = false
+		var broad := GroundLight.kind_of(mark.descriptor()) == GroundLight.HATCH
+		if broad != broom or mark.tall != (mark.attack_id == "waking_fall"):
+			odd[String(mark.attack_id)] = "bars %s, tall %s" % [broad, mark.tall]
 	if T.plant_active("--plant-second-danger") and tick % 60 == 0 and lit.size() > 0:
 		var second := Hazard.new()
 		second.ground = Callable(boss, "ground_height_at")

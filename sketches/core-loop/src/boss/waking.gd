@@ -500,6 +500,7 @@ func _step_strips(delta: float) -> void:
 	var mark := Hazard.new()
 	mark.warn_floor = 0.0
 	mark.fine_lines = true
+	mark.hatched = true
 	mark.commit_sector("waking_broom", Hazard.Threat.Type.WAVE, _deck(), Vector2(WakingFloors.BROOM_IN, WakingFloors.BROOM_OUT),
 		PI * 0.5 - strip["from"], PI * 0.5 - strip["to"], 0.0, strip["warn"], strip["live"])
 	# Heard from the strip itself, so whoever looks elsewhere knows the side it comes from.

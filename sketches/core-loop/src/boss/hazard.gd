@@ -48,6 +48,8 @@ var ground_many := Callable()
 var excluded := Callable()
 var color := Palette.HAZARD
 var fine_lines := false
+# A sweep that must read by shape alone: broad dark and lit bars over the ground it has yet to cross.
+var hatched := false
 # Where its warning sounds from. Not given, that is its centre.
 var heard_at := Vector3.INF
 # What the mark is painted on where that is not the ground it is measured from, such as raised bars.
@@ -407,6 +409,8 @@ func descriptor() -> Dictionary:
 		d["gathers"] = true
 	if fine_lines:
 		d["fine_lines"] = true
+		if hatched:
+			d["hatched"] = true
 		if state == WARN and is_instance_valid(_preceding_sweep) and not _preceding_sweep.is_done():
 			d["outline_only"] = true
 	if state == LIVE:

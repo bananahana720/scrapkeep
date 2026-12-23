@@ -11,7 +11,7 @@
 //   share     0..1 filled; above 1.5 the zone is live and stays
 //   d         signed metres to the zone's outline, negative inside, measured level
 //   px        metres one screen pixel covers here
-//   front     metres to a moving front, negative on it (RING_FRONT, SWEEP)
+//   front     metres to a moving front, negative on it (RING_FRONT, SWEEP, HATCH)
 //   ahead     1 where a sweep has still to pass
 // Returns the colour's share of the tone and of the dark rim: x light, y rim.
 
@@ -23,6 +23,7 @@
 #define SWEEP 6
 #define DASHED 7
 #define GATHER 8
+#define HATCH 9
 
 // Metres from one slanted bar to the next.
 uniform float bar_pitch = 1.19;
@@ -70,6 +71,13 @@ vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float 
 		float veil = inside * ahead * mix(gap_alpha, 0.2, bar);
 		float line = max(edge * ahead * edge_alpha, spoke * edge_alpha);
 		return vec2(max(line, veil), 0.0);
+	}
+	if (kind == HATCH) {
+		// Lit and dark bars twice as broad as elsewhere: the dangerous side shows without colour.
+		float broad = paint_bars(kind, spot * 0.5, 0.0, 0.0, 0.0, px * 0.5);
+		float still = inside * ahead;
+		float line = max(edge * ahead, inside * (1.0 - smoothstep(-px, px, front))) * edge_alpha;
+		return vec2(max(line, still * broad * bar_alpha), still * (1.0 - broad) * 0.6 * (1.0 - line));
 	}
 	// A gathering area starts faint and is brightest as it strikes. A steady rise, no flashes.
 	float lit_alpha = bar_alpha;
