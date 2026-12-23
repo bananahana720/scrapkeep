@@ -125,6 +125,7 @@ func _run() -> void:
 # Before the event nothing gives the lid away, and when it sinks the ground round it stays closed.
 # PLANT --plant-look -> the lid wears the shared sandstone again
 # PLANT --plant-rim  -> the ring round it sinks with it
+# PLANT --plant-step -> the whole ring lies low and leaves a step beside the lid
 func _check_look() -> void:
 	var body: Node3D = w.terrain.cave_roof(row.id).body
 	var lid := body.get_child(0) as MeshInstance3D
@@ -133,6 +134,8 @@ func _check_look() -> void:
 		lid.material_override = Palette.ground_material()
 	if "--plant-rim" in OS.get_cmdline_user_args():
 		rim.position = lid.position
+	if "--plant-step" in OS.get_cmdline_user_args() and lid.position.y == 0.0:
+		rim.position = Vector3.DOWN * 0.03
 	var look := ParkTerrain.loose_ground_material("park_sinkhole")
 	t.check("the lid and its ring wear the ground of their park", look != Palette.ground_material() and lid.material_override == look and rim.material_override == look)
 	var code: String = look.shader.code
@@ -149,6 +152,21 @@ func _check_look() -> void:
 				if absf(_mesh_height(rim, at) - w.terrain.height(at.x, at.y)) > 0.05:
 					open += 1
 	t.eq("the ring closes the ground right up to the lid", open, 0)
+	if lid.position.y == 0.0:
+		var edge := {}
+		for corner: Vector3 in lid.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var at := lid.global_transform * corner
+			edge[Vector2(at.x, at.z).snappedf(0.01)] = at.y
+		var met := 0
+		var steps := 0
+		for corner: Vector3 in rim.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var at := rim.global_transform * corner
+			var key := Vector2(at.x, at.z).snappedf(0.01)
+			if edge.has(key):
+				met += 1
+				if absf(at.y - float(edge[key])) > 0.001:
+					steps += 1
+		t.check("the ring meets the lid without a step", met > 0 and steps == 0, "%d of %d shared corners step" % [steps, met])
 
 
 func _hold(label: String, ball: Vector3, velocity: Vector3, elapsed: float, ctx: Dictionary) -> void:

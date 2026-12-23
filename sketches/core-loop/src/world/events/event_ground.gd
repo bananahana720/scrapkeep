@@ -465,16 +465,22 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 		collider.set_meta("retained", true)
 		roof.body.add_child(collider)
 		rim.append_array([a, b, c, b, d, c])
-	roof.body.add_child(_roof_rim(heights, rim, look))
+	roof.body.add_child(_roof_rim(heights, rim, surface.vertices, look))
 	return roof
 
 
 # The drawn ground ends up to two metres short of a hole, wherever one corner of its mesh lies in it. The ring round the
-# lid closes that gap. It stays when the lid goes down, and lies a hair low so that it never fights the ground over it.
-static func _roof_rim(heights: PackedFloat32Array, corners: PackedVector3Array, look: Material) -> MeshInstance3D:
+# lid closes that gap. It stays when the lid goes down. It meets the lid corner to corner, since a step there shows as a
+# thin line into the hole, and lies a hair low everywhere else so that it does not fight the ground over it.
+static func _roof_rim(heights: PackedFloat32Array, corners: PackedVector3Array, lid: PackedVector3Array, look: Material) -> MeshInstance3D:
+	var shared := {}
+	for corner in lid:
+		shared[corner] = true
 	var normals := PackedVector3Array()
-	for corner in corners:
-		normals.append(_grid_normal(heights, corner))
+	for k in corners.size():
+		normals.append(_grid_normal(heights, corners[k]))
+		if not shared.has(corners[k]):
+			corners[k] += Vector3.DOWN * RIM_UNDER_M
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = corners
@@ -485,7 +491,6 @@ static func _roof_rim(heights: PackedFloat32Array, corners: PackedVector3Array, 
 	view.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	view.material_override = look
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	view.position = Vector3.DOWN * RIM_UNDER_M
 	return view
 
 
