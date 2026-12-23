@@ -120,6 +120,9 @@ func _roll(retries: int, side := 0.0) -> Dictionary:
 	var marks := {}
 	var low := {}
 	var warned := {}
+	for enemy in pack:
+		if enemy.has_signal("fired"):
+			enemy.fired.connect(func(_origin, _landing, _flight): out.order.append("%s %d" % [enemy.kind, pack.find(enemy)]))
 	for i in roundi(6.5 * hz):
 		if _game.player.ball_position().z < YardMap.MIDDLE.y + 20.0:
 			_game.player.set_velocity_now(Vector3(0.0, _game.player.state.velocity.y, PACE))
@@ -198,6 +201,11 @@ func _answer(row: String) -> void:
 		var turned := way
 		var seen := {}
 		var turns_at := -1
+		# A shell on its way is a mark as well.
+		var shells := [0]
+		for enemy in pack:
+			if enemy.has_signal("fired"):
+				enemy.fired.connect(func(_origin, _landing, _flight): shells[0] += 1)
 		for i in 8 * hz:
 			var ball: Vector3 = _game.player.ball_position()
 			var living := pack.filter(func(enemy): return is_instance_valid(enemy) and not enemy.is_dead())
@@ -211,7 +219,12 @@ func _answer(row: String) -> void:
 			_game.player.set_velocity_now(way * PACE + Vector3.UP * _game.player.state.velocity.y)
 			await physics_frame
 			for enemy in living:
-				if not is_instance_valid(enemy) or not _state(enemy) in WARNS + ["gather"]:
+				if not is_instance_valid(enemy):
+					continue
+				if turns_at < 0 and shells[0] > 0 and enemy.has_signal("fired"):
+					turns_at = i + roundi(SEES_S * hz)
+					turned = way.rotated(Vector3.UP, signf(way.cross(Vector3.UP).dot(enemy.global_position - ball) + 0.001) * deg_to_rad(TURN_DEG))
+				if not _state(enemy) in WARNS + ["gather"]:
 					continue
 				var starts := not seen.has(enemy)
 				seen[enemy] = true

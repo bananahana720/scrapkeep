@@ -2,7 +2,8 @@
 extends SceneTree
 
 # Whoever meets a single enemy is attacked by it within a few seconds, from whichever side it comes and whether
-# the ball lies still, creeps or rolls its rounds. The first warning counts, not the blow.
+# the ball lies still, creeps in rounds or rolls by. The first warning counts, not the blow, and for a ball that
+# rolls by a jump out of its way counts as well: it goes past again every few seconds.
 # "walled" is a still ball with a block between the two: whoever stands pressed against it goes round it.
 # --only=chaser or --only=splitter_pod runs one kind, --ball=still, creeps, rolls or walled one way they meet.
 # --half=1 or 2 runs four of the eight sides.
@@ -22,9 +23,15 @@ const SIDES := 8
 const FROM_M := 14.0
 const SOON_S := 5.0
 const WATCH_S := 10.0
+const BEFORE_S := 1.5
 const STARTS := ["gather", "windup", "warn"]
-# How the ball moves: its pace and the round it rolls.
-const WAYS := {"still": [0.0, 1.0], "creeps": [3.0, 6.0], "rolls": [14.0, 16.0], "walled": [0.0, 1.0]}
+# How the ball moves: its pace and the round it rolls, or straight on.
+const WAYS := {"still": [0.0, 1.0], "creeps": [3.0, 6.0], "rolls": [14.0, INF], "walled": [0.0, 1.0]}
+# It rolls by this far beside the enemy, comes from this far and turns back after this long.
+const BY_M := 4.0
+const ROLLS_FROM_M := 28.0
+const BACK_S := 4.0
+const SECOND_PASS_S := 7.0
 # It stands this far from the ball, a little askew, once turned to the left and once to the right.
 const BLOCK := Vector3(6.0, 3.0, 1.5)
 const BLOCK_M := 10.4
@@ -65,7 +72,7 @@ func _run() -> void:
 					continue
 				waits.append(await _meet(kind, way, TAU * floorf(i * 0.5) / SIDES, BLOCK_ASKEW if i % 4 < 2 else -BLOCK_ASKEW))
 			print("lone_attack %s, ball %s: seconds to the first warning %s" % [kind, way, waits.map(func(s): return "%.1f" % s)])
-			_t.check("%s, ball %s: every one of them attacks soon" % [kind, way], waits.max() <= SOON_S,
+			_t.check("%s, ball %s: every one of them attacks soon" % [kind, way], waits.max() <= (SECOND_PASS_S if way == "rolls" else SOON_S),
 				"longest %.1f s" % waits.max())
 	quit(_t.verdict())
 
@@ -88,20 +95,26 @@ func _meet(kind: String, way: String, bearing: float, askew: float) -> float:
 	var rounds: float = WAYS[way][1]
 	var player = _game.player
 	var mid := Vector3(YardMap.MIDDLE.x, 0.0, YardMap.MIDDLE.y)
-	player.reset_to(_game.ctx.terrain.drop_point(mid.x, mid.z, 1.0))
-	var heading := Vector3.BACK
+	var out := Vector3(sin(bearing), 0.0, cos(bearing))
+	var heading := out if way == "rolls" else Vector3.BACK
+	var starts := mid - out * pace * BEFORE_S if way == "rolls" else mid
+	player.reset_to(_game.ctx.terrain.drop_point(starts.x, starts.z, 1.0))
 	# The ball does what it does for a while before anybody comes.
-	for i in roundi(1.5 * hz):
+	for i in roundi(BEFORE_S * hz):
 		heading = _drive(player, heading, pace, rounds, hz)
 		await physics_frame
 	var ball: Vector3 = player.ball_position()
-	var at := ball + Vector3(sin(bearing), 0.0, cos(bearing)) * FROM_M
+	var at := ball + out * FROM_M
+	if way == "rolls":
+		at = ball + out * ROLLS_FROM_M + out.cross(Vector3.UP) * BY_M * signf(askew)
 	if way == "walled":
 		_block = _put_block(ball + (at - ball).normalized() * BLOCK_M, bearing + askew)
 		await physics_frame
 	var enemy: Node3D = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
 	enemy.hp = 1.0e6
 	for i in roundi(WATCH_S * hz):
+		if way == "rolls" and i > 0 and i % roundi(BACK_S * hz) == 0:
+			heading = -heading
 		heading = _drive(player, heading, pace, rounds, hz)
 		if T.plant_active("--plant-stands-about"):
 			enemy.set_meta(AttackBudget.CLOCKED_OUT_META, Engine.get_physics_frames() + 10)
@@ -111,7 +124,7 @@ func _meet(kind: String, way: String, bearing: float, askew: float) -> float:
 		if not is_instance_valid(enemy) or enemy.is_dead():
 			print("  %s from %.0f deg, ball %s: gone after %.1f s" % [kind, rad_to_deg(bearing), way, i / hz])
 			return WATCH_S
-		if enemy.state_name() in STARTS:
+		if enemy.state_name() in STARTS or way == "rolls" and enemy.state_name() == "aside":
 			return i / hz
 		if i % roundi(2.0 * hz) == roundi(2.0 * hz) - 1:
 			var here := enemy.global_position

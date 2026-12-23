@@ -18,9 +18,17 @@ var _touched := Vector3.ZERO
 var _from := Vector3.INF
 var _tried := 0.0
 var _past := 0.0
+# Caught again on the same errand, it tries the other way round.
+var _other_way := false
 
 
+# The errand is over: it attacks, or it starts anew.
 func stop() -> void:
+	_let_go()
+	_other_way = false
+
+
+func _let_go() -> void:
 	_along = Vector3.ZERO
 	_wall = Vector3.ZERO
 	_touched = Vector3.ZERO
@@ -29,10 +37,11 @@ func stop() -> void:
 	_past = 0.0
 
 
-# Where to walk instead of `wanted`. `side`, 1 or -1, says which way round it goes.
+# Where to walk instead of `wanted`. `side`, 1 or -1, says which way round it goes first, in the same sense as
+# LandingBook.around.
 func steer(body: CharacterBody3D, wanted: Vector3, side: float, delta: float) -> Vector3:
 	if wanted == Vector3.ZERO:
-		stop()
+		_let_go()
 		return wanted
 	var wall := _wall_at(body)
 	var pace := wanted.length()
@@ -45,14 +54,15 @@ func steer(body: CharacterBody3D, wanted: Vector3, side: float, delta: float) ->
 		var got := Vector2(body.global_position.x - _from.x, body.global_position.z - _from.z).length()
 		if _touched != Vector3.ZERO and got < pace * _tried * STUCK_SHARE:
 			_wall = _touched
-			_along = _wall.cross(Vector3.UP) * side
+			_along = Vector3.UP.cross(_wall) * (-side if _other_way else side)
+			_other_way = not _other_way
 			_past = 0.0
 		_begin_try(body)
 	if _along == Vector3.ZERO:
 		return wanted
 	_past = _past + delta if wall == Vector3.ZERO else 0.0
 	if _past >= PAST_S:
-		stop()
+		_let_go()
 		return wanted
 	return (_along - _wall * LEAN if _past == 0.0 else _along).normalized() * pace
 

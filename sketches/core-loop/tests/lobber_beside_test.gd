@@ -5,7 +5,7 @@ extends SceneTree
 # shell back, turning the other way is free, and the next throw falls where throws always fell. The side is the one
 # the ball turns to when it gets out of the pack's way.
 # PLANT --plant-on-the-line -> [20 m/s, left: a ball that rolls on meets the blast]
-# PLANT --plant-wrong-side -> [past them at 8: the shell comes down on the side away from them]
+# PLANT --plant-wrong-side -> [-6 m beside, mates right: the shell comes down on the side away from them]
 # PLANT --plant-every-throw -> [10 m/s, left: the next throw is an ordinary one]
 
 const Game := preload("res://src/game.gd")
@@ -16,6 +16,7 @@ const T := preload("res://tests/support/t.gd")
 
 const FROM_M := 85.0
 const PAST_M := 60.0
+const MATES_M := 10.0
 const ANSWER_S := 0.5
 const ANSWER_DEG := 25.0
 
@@ -38,9 +39,10 @@ func _run() -> void:
 	_game.free()
 	await process_frame
 	await _open("run_down")
-	for x in [-4.0, 2.0, 8.0]:
-		await _past_mates(x)
-	_t.eq("every roll ran to its end", _ended, 15)
+	for x in [-6.0, 6.0]:
+		for side in [-1.0, 1.0]:
+			await _past_mates(x, side)
+	_t.eq("every roll ran to its end", _ended, 16)
 	quit(_t.verdict())
 
 
@@ -73,10 +75,10 @@ func _alone(side: float, pace: float) -> void:
 	_t.check(label + "turning the other way is free", not away.is_empty() and not away[0].met, "%s" % [away])
 
 
-# Three mates stand still beside the ball's line, which is x metres from the lobber. The nearest one decides.
-func _past_mates(x: float) -> void:
-	var shells := await _roll(x, 20.0, false)
-	var label := "past them at %.0f: " % x
+# Three mates stand still on one side of the ball's line, out of its way. The line is x metres from the lobber.
+func _past_mates(x: float, side: float) -> void:
+	var shells := await _roll(x, 20.0, false, side)
+	var label := "%.0f m beside, mates %s: " % [x, "left" if side < 0.0 else "right"]
 	_t.check(label + "it fires", not shells.is_empty(), "")
 	if shells.is_empty():
 		return
@@ -85,7 +87,7 @@ func _past_mates(x: float) -> void:
 
 
 # Along z past the pack. Hands back each shell: how far from the ball it came down, on which side, and what came of it.
-func _roll(beside: float, pace: float, answers: bool) -> Array:
+func _roll(beside: float, pace: float, answers: bool, mates := 0.0) -> Array:
 	_yard.pack.clear()
 	_game.flow.retry_stage()
 	while _yard.pack.is_empty():
@@ -101,6 +103,7 @@ func _roll(beside: float, pace: float, answers: bool) -> Array:
 	var others: Array = _yard.pack.filter(func(enemy): return enemy != lobber)
 	for enemy in others:
 		enemy.set_physics_process(false)
+		enemy.global_position.x = lobber.global_position.x + beside + mates * MATES_M
 	var mid := Vector2(lobber.global_position.x, lobber.global_position.z)
 	if T.plant_active("--plant-on-the-line"):
 		lobber.beside = 0.0

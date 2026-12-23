@@ -469,7 +469,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				if OnTheHook.holds(self):
 					roam = Vector3.ZERO
 				if lod_tier == LodTier.NEAR:
-					roam = way_round.steer(self, roam, _strafe, delta)
+					roam = way_round.steer(self, roam, LandingBook.side_from(global_position, _strafe), delta)
 				if _lod_horde_active and lod_tier == LodTier.MID:
 					_stride_goal = roam
 				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))

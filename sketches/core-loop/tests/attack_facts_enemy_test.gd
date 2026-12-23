@@ -23,7 +23,8 @@ const Chaser := preload("res://src/combat/chaser.gd")
 #   chaser at Chaser.SPEED for its first ENTRY_GRACE_S alive (the pocket entry stays safe), so in its 13 chase
 #   ticks the stage 0 chaser runs at base pace again and the timeline equals base's.
 
-const TICK_LIMIT := 480
+# A trapper books its blow on a still ball 1.5 s ahead and then holds for 3 s.
+const TICK_LIMIT := 600
 const OFFSET := Vector3(8.0, 0.0, 0.0)
 const FRACTIONS := [0.25, 0.5, 0.95]
 const TIMELINE_STAGES := [0, 1, 2, 3, 4, 5, 6]

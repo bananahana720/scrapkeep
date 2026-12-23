@@ -332,10 +332,18 @@ static func around(point: Vector3, spin: float) -> Vector3:
 		var off := angle_difference(_exit_yaw, yaw_to(point))
 		var clear := absf(off) - exit_half()
 		if clear < 0.25:
-			return side * (signf(off) if off != 0.0 else spin)
+			return side * side_from(point, spin)
 		if clear < 0.5 and spin * off < 0.0:
 			return Vector3.ZERO
 	return side * spin * 0.45
+
+
+# Which way round leads away from the way out, or `spin` while there is none.
+static func side_from(point: Vector3, spin: float) -> float:
+	if not exit_open():
+		return spin
+	var off := angle_difference(_exit_yaw, yaw_to(point))
+	return signf(off) if off != 0.0 else spin
 
 
 # On a mount the way out is where the launch goes. On the ground it is the open

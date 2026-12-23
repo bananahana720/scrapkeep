@@ -407,7 +407,7 @@ func _physics_process(delta: float) -> void:
 					desired = to_ball.normalized() * _pace()
 				desired = _pack_approach(desired)
 				if lod_tier == LodTier.NEAR:
-					desired = way_round.steer(self, desired, _spin(), step_dt)
+					desired = way_round.steer(self, desired, LandingBook.side_from(global_position, _spin()), step_dt)
 				_move(step_dt, desired)
 				# A stopped ball's hits are paced by their bookings, so the rest after
 				# an attack runs inside the next one's warning.
