@@ -74,6 +74,8 @@ const ROLL_REST := 2.4
 const ROLL_DRAG := 0.85
 const ROLL_FALLS := 1.6
 static var _live: Array = []
+# The ticks in which the last crew machines broke.
+static var _broke: Array[int] = []
 static var _enemy_script: GDScript
 
 
@@ -85,6 +87,7 @@ static func reset_for_tests() -> void:
 	_scatter_materials.clear()
 	_live_tags.clear()
 	_live.clear()
+	_broke.clear()
 
 
 class ShiftOverTag extends Node3D:
@@ -406,6 +409,14 @@ static func pose_basis(spec: Dictionary) -> Basis:
 
 
 const REPEAT_SCALE := 0.6
+# How many of its own parts a crew machine leaves, and one of a crowd.
+const MACHINE_PIECES := 6
+const CROWD_PIECES := 2
+const LOW_MACHINE_PIECES := 3
+# When several break within this time the first keeps all its pieces, the next
+# ones show fewer: nobody can follow a dozen, and they cost.
+const TOGETHER_S := 0.3
+const TOGETHER_PIECES := [6, 3, 3, 3, 2]
 
 
 static func part_count(death: Dictionary) -> int:
@@ -418,6 +429,55 @@ static func split_time(kind: String) -> float:
 	return float(death.get("shell", {}).get("split", INF)) if motion_scale > 0.0 else INF
 
 
+# What a crew machine is made of, taken off where it stands now, in the world:
+# {node, weight, rolls}, biggest first. What hung on another part leaves on its
+# own. With `tools` only what it hit with comes off, and what hangs on that stays.
+static func machine_pieces(machine, most: int, tools := false) -> Array:
+	if not is_instance_valid(machine):
+		return []
+	if GraphicsPreset.current == "low":
+		most = mini(most, LOW_MACHINE_PIECES)
+	var rows := {}
+	for row in machine.parts():
+		rows[String(row.name)] = row
+	var pieces := []
+	for part_name in rows:
+		if tools and not rows[part_name].get("tool", false):
+			continue
+		var open := [machine.take_off(part_name)]
+		while not open.is_empty():
+			var part: Node3D = open.pop_back()
+			if part == null:
+				continue
+			if not tools:
+				for hung in part.get_children():
+					var at: Transform3D = part.transform * hung.transform
+					part.remove_child(hung)
+					hung.transform = at
+					open.append(hung)
+			var row: Dictionary = rows.get(String(part.name), rows[part_name])
+			pieces.append({"node": part, "weight": row.weight, "rolls": row.rolls, "bulk": _bulk(part)})
+	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.bulk > b.bulk)
+	for spare in pieces.slice(most):
+		spare.node.free()
+	return pieces.slice(0, most)
+
+
+# An elite's crest flies with the parts it stood on.
+static func _with_crest(pieces: Array, kind: String, wreck: Dictionary) -> Array:
+	var shell: Dictionary = WindupRows.ROWS.get(kind, {}).get("death", {}).get("shell", {})
+	if pieces.is_empty() or shell.is_empty() or wreck.get("crest") == null:
+		return pieces
+	var view := MeshInstance3D.new()
+	ShellBreak.mount(view, 0, shell, Vector3.FORWARD, 0.0, 1.0, wreck.crest)
+	view.position += pieces[0].node.transform.origin
+	return pieces + [{"node": view, "weight": 0.4, "rolls": false}]
+
+
+static func _bulk(part: Node3D) -> float:
+	return part.mesh.get_aabb().get_volume() if part is MeshInstance3D and part.mesh != null else 0.0
+
+
 # Two parts per crowded kill share one draw. One reserved pair carries
 # an elite's actual machinery and crest, even after its body is recycled.
 static func scatter_crowd(pool, body: Node3D, kind: String, direction: Vector3, land: Callable, tint: Color, wreck: Dictionary) -> void:
@@ -426,6 +486,10 @@ static func scatter_crowd(pool, body: Node3D, kind: String, direction: Vector3, 
 	var size := float(shell.get("size", 1.0))
 	var on_land := Callable()
 	var at := body.global_position
+	# A crew machine shows two of its own as long as there is room for them.
+	if motion_scale > 0.0 and active() and live_parts() + CROWD_PIECES <= LIVE_PARTS:
+		if break_machine(body.get("machine"), kind, pool.scatter_space(), direction, land, 0.0, wreck.merged({"limit": CROWD_PIECES})) != null:
+			return
 	if motion_scale > 0.0 and active():
 		if land.is_valid():
 			at.y = maxf(at.y, float(land.call(at.x, at.z)) + size * 0.5)
@@ -457,11 +521,30 @@ static func _crowd_burst(at: Vector3, velocity: Vector3, stage: Node3D, power: f
 		burst.fire(at, power, false, finish)
 
 
+# A crew machine breaks into what it is made of. Null when it has no such parts.
+static func break_machine(machine, kind: String, parent: Node, direction: Vector3, land := Callable(), speed := 0.0, wreck := {}, tools := false) -> Node3D:
+	var most := mini(_pieces_now(), int(wreck.get("limit", MACHINE_PIECES)))
+	var flown := fling_parts(_with_crest(machine_pieces(machine, most, tools), kind, wreck), parent, direction, land, speed, wreck)
+	if flown != null:
+		_broke.append(Engine.get_physics_frames())
+	return flown
+
+
+static func _pieces_now() -> int:
+	var since := Engine.get_physics_frames() - ceili(TOGETHER_S * Engine.physics_ticks_per_second)
+	_broke.assign(_broke.filter(func(tick: int) -> bool: return tick > since))
+	return TOGETHER_PIECES[mini(_broke.size(), TOGETHER_PIECES.size() - 1)]
+
+
 static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Callable(), speed := 0.0, wreck := {}) -> Node3D:
 	var death: Dictionary = WindupRows.ROWS.get(kind, {}).get("death", {})
 	var parent: Node = wreck.get("parent", enemy.get_parent())
 	if death.is_empty() or parent == null:
 		return null
+	if not wreck.has("shed"):
+		var flown := break_machine(enemy.get("machine"), kind, parent, direction, land, speed, wreck)
+		if flown != null:
+			return flown
 	var shell: Dictionary = death.get("shell", {})
 	var shed: Dictionary = wreck.get("shed", {})
 	if not shed.is_empty():

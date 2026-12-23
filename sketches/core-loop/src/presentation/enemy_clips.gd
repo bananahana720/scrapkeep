@@ -566,19 +566,9 @@ func _go_off_shift(speed: float) -> bool:
 	return _off_shift != null
 
 
-# The listed parts, smallest first, so that none leaves hanging on another.
-func _fall_into_parts(speed: float) -> bool:
-	if _machine == null:
-		return false
-	var loose := []
-	var rows: Array = _machine.parts()
-	rows.reverse()
-	for row in rows:
-		var part: Node3D = _machine.take_off(row.name)
-		if part != null:
-			loose.append({"node": part, "weight": row.weight, "rolls": row.rolls})
-	loose.reverse()
-	return EnemyMotion.fling_parts(loose, _holder.get_parent(), _death_direction, _land, speed, _wreck) != null
+# Its own parts. One that stays only loses what it hit with.
+func _fall_into_parts(speed: float, tools := false) -> bool:
+	return EnemyMotion.break_machine(_machine, kind, _holder.get_parent(), _death_direction, _land, speed, _wreck, tools) != null
 
 
 const PAINT_OFF_S := 0.22
@@ -709,7 +699,8 @@ func _physics_process(delta: float) -> void:
 				_holder.hide()
 			else:
 				_resting = 0.0
-				EnemyMotion.scatter(_holder, kind, _death_direction, _land, 0.0, _wreck.merged({"shed": OffShift.shed(kind)}))
+				if not _fall_into_parts(0.0, true):
+					EnemyMotion.scatter(_holder, kind, _death_direction, _land, 0.0, _wreck.merged({"shed": OffShift.shed(kind)}))
 		if _split and not _stay.is_empty():
 			_rest(delta)
 		# A body that stays leaves the bowling line with its shell: off shift takes it aside.
