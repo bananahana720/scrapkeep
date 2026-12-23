@@ -10,6 +10,7 @@ import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { REPO_ROOT, isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
+import { NOT_COMPLETE } from "../load-check.mjs";
 
 const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
@@ -123,7 +124,7 @@ function runStep(label, cmd, args, { cwd = root, spawn = spawnSync, stdio = "inh
     console.error(`pre-push[${label}]: failed to start ${cmd}: ${ran.error.message}`);
     return { ok: false, ms };
   }
-  return { ok: ran.status === 0, ms, stdout: String(ran.stdout ?? "") };
+  return { ok: ran.status === 0, status: ran.status, ms, stdout: String(ran.stdout ?? "") };
 }
 
 function binPath(name, cwd = root) {
@@ -256,11 +257,11 @@ export function executeHookPlan(
       { cwd, spawn, stdio: ["inherit", "pipe", "inherit"] },
     );
     const unread = /(\d+) scripts NOT reached/.exec(r.stdout)?.[1];
-    ranLabels.push(
-      `load(${plan.scripts.length}${unread ? `, ${unread} scripts NOT reached` : ""})`,
-    );
+    const left = unread ? `, ${unread} scripts NOT reached: npm run sketch:load -- --all` : "";
+    ranLabels.push(`load(${plan.scripts.length}${left})`);
     loadMs = r.ms;
-    if (!r.ok) ok = false;
+    // quirk: a load check that could not read everything does not hold the push back; it is named instead.
+    if (!r.ok && r.status !== NOT_COMPLETE) ok = false;
   }
 
   return { ok, ranLabels, loadMs };

@@ -23,8 +23,13 @@ import { defaultBase } from "./preflight.mjs";
 const HELP = `Usage: npm run sketch:load [-- --base <ref>] [--all] [file.gd ...]
 
 Loads every script you changed, then the scripts that use them, and names each one Godot cannot
-compile. It needs no import cache and takes under 30 seconds. Run it after a merge or a join with
---base ORIG_HEAD. The push check runs it on the scripts you push.
+compile. It needs no import cache. Run it after a merge or a join with --base ORIG_HEAD: it reads
+every script that uses a changed one, which takes seconds for a few scripts and minutes after a big
+join. The push check runs it on the scripts you push, and there the time limit leaves out only
+scripts that name nothing you changed (above 100 changed scripts, any that use one).
+
+Ends with 0 when all is read and loads, 1 when a script does not load, 3 when nothing read is broken
+but a script that uses a changed one was not read.
 
   --base <ref>   check what differs from this commit (default: where your branch left its base)
   --all          load every script, and look for constants no script declares any more; this
@@ -36,6 +41,10 @@ const ALL_BUDGET_S = 900;
 const BASE_BUDGET_S = 10;
 const STARTUP_S = 9;
 const ALONE_BUDGET_S = 45;
+const LARGE_PUSH = 100;
+// quirk: the slowest rate a busy computer may read at before a load that must finish is taken for hung.
+const SLOWEST_PER_S = 4;
+export const NOT_COMPLETE = 3;
 const LOADER = "tools/load_check.gd";
 const GROUPS = ["src", "tools", "tests"];
 const STAND_INS = [
@@ -190,24 +199,57 @@ export function readErrors(log) {
 }
 
 const DECLARED =
-  /^[ \t]*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:static\s+)?(?:const|var|func|signal|class_name)\s+(\w+).*$/gm;
-const declarations = (text) =>
-  new Map([...text.matchAll(DECLARED)].map((match) => [match[1], match[0].trim()]));
+  /^([ \t]*)(?:@\w+(?:\([^)\n]*\))?\s+)*(?:static\s+)?(const|var|func|signal|class_name|class|enum|extends)\b[ \t]*([\w."/:]*)/;
 
-// quirk: time can run out before the last user, so the users that can break are loaded first: those
-// quirk: that ask for a name this change took out or declares differently.
-export function atRiskFirst(users, texts, earlier) {
-  const names = earlier.flatMap(([rel, text]) => {
+const depthOf = (line) =>
+  [...line.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#.*$/g, "")].reduce(
+    (sum, char) => sum + ("([{".includes(char) ? 1 : ")]}".includes(char) ? -1 : 0),
+    0,
+  );
+
+// quirk: a signature, an enum or a table may run over many lines; an indented const or var is a local.
+function declarations(text) {
+  const lines = text.split("\n");
+  const found = new Map();
+  for (let at = 0; at < lines.length; at += 1) {
+    const [, indent, kind, name] = DECLARED.exec(lines[at]) ?? [];
+    if (!kind || (indent && (kind === "const" || kind === "var"))) continue;
+    const whole = [lines[at].trim()];
+    for (let depth = depthOf(lines[at]); depth > 0 && at + 1 < lines.length;) {
+      at += 1;
+      whole.push(lines[at].trim());
+      depth += depthOf(lines[at]);
+    }
+    const key = kind === "extends" || kind === "class_name" ? `${kind} ${name}` : name;
+    found.set(key, `${found.get(key) ?? ""}${whole.join(" ")}\n`);
+  }
+  return found;
+}
+
+// quirk: the names a user can break on: what this change took out or declares differently. A script
+// quirk: that is gone, or stands on another base or name, is asked for by its file and class name.
+function changedNames(texts, earlier) {
+  return earlier.flatMap(([rel, text]) => {
     const now = declarations(texts.get(rel) ?? "");
-    const gone = texts.has(rel) ? [] : [path.posix.basename(rel, ".gd")];
-    return [...declarations(text)]
-      .filter(([name, line]) => now.get(name) !== line)
+    const changed = [...declarations(text)].filter(([name, whole]) => now.get(name) !== whole);
+    const itself = !texts.has(rel) || changed.some(([name]) => name.includes(" "));
+    const own = itself ? [path.posix.basename(rel, ".gd"), className(text) ?? []].flat() : [];
+    return changed
       .map(([name]) => name)
-      .concat(gone);
+      .filter((name) => /^\w+$/.test(name))
+      .concat(own);
   });
-  if (!names.length) return users;
+}
+
+export function atRisk(users, texts, earlier) {
+  const names = changedNames(texts, earlier);
+  if (!names.length) return [];
   const asks = new RegExp(`\\b(?:${[...new Set(names)].join("|")})\\b`);
-  const risky = new Set(users.filter((rel) => asks.test(texts.get(rel))));
+  return users.filter((rel) => asks.test(texts.get(rel)));
+}
+
+export function atRiskFirst(users, texts, earlier) {
+  const risky = new Set(atRisk(users, texts, earlier));
   return [...risky, ...users.filter((rel) => !risky.has(rel))];
 }
 
@@ -216,7 +258,8 @@ export function readLoaded(out) {
   return Number([...out.matchAll(/^LOADED (\d+)\s*$/gm)].at(-1)?.[1] ?? 0);
 }
 
-function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, seconds }) {
+// quirk: `must` scripts are read however long it takes; the time limit cuts only what comes after them.
+function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, seconds, must = 0 }) {
   const shadow = path.join(work, name);
   if (!existsSync(shadow)) {
     buildShadow(sketchDir, shadow, texts);
@@ -235,17 +278,21 @@ function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, secon
     return `res://_stand_in/${group}.gd`;
   });
   writeFileSync(list, steps.map((step) => step.load).join("\n"));
+  let held = 0;
+  let needed = 0;
+  for (; needed < must && held < steps.length; held += 1) needed += steps[held].scripts;
   const ran = spawnSync(
     godot,
     ["--headless", "--audio-driver", "Dummy", "--path", shadow, "-s", `res://${LOADER}`].concat([
       "--",
+      String(held),
       list,
       String(seconds),
     ]),
     {
       encoding: "utf8",
       env: godotStateEnv(path.join(work, "state"), { baseEnv: process.env }),
-      timeout: (seconds + STARTUP_S) * 1000,
+      timeout: (Math.max(seconds, needed / SLOWEST_PER_S) + STARTUP_S) * 1000,
       maxBuffer: 256 * 1024 * 1024,
     },
   );
@@ -284,21 +331,38 @@ function sortOut(errors, touched, reload) {
 
 export function loadCheck(
   root,
-  { changed, all = false, base, sketch = DEFAULT_SKETCH, godot = resolveGodotBinary(), budget },
+  {
+    changed,
+    all = false,
+    base,
+    push = false,
+    sketch = DEFAULT_SKETCH,
+    godot = resolveGodotBinary(),
+    budget,
+  },
 ) {
   const sketchDir = path.join(root, sketch);
   const { first, users, all: every, texts } = scriptsToLoad(sketchDir, changed);
-  const earlier = base && !all ? textsAt(root, base, changed, sketch) : [];
+  // quirk: the loader stays as it is now; its old self would read other arguments.
+  const old = changed.filter((rel) => rel !== LOADER);
+  const earlier = base && !all ? textsAt(root, base, old, sketch) : [];
   const list = all
     ? [...first, ...every.filter((rel) => !first.includes(rel) && rel !== LOADER)]
     : [...first, ...atRiskFirst(users, texts, earlier)];
+  // quirk: what the time limit may not cut. After a merge that is every script that uses a changed one;
+  // quirk: a push of a few scripts waits only for those that name something the change declares.
+  let must = 0;
+  if (!all && !push) must = list.length;
+  else if (!all && first.length <= LARGE_PUSH)
+    must = first.length + atRisk(users, texts, earlier).length;
   if (!list.length) return { errors: [], already: [], planned: 0, loaded: 0, changed: 0 };
   const scratch = path.join(root, "artifacts", "local", "load-check");
   mkdirSync(scratch, { recursive: true });
   const work = mkdtempSync(path.join(scratch, "run-"));
   try {
     const rest = list.slice(first.length);
-    const size = all ? 100 : 25;
+    // quirk: small groups lose less when time runs out, large ones are read about twice as fast.
+    const size = all || !push ? 100 : 25;
     // quirk: each separate load re-reads the tree behind it, so scripts are loaded in groups.
     // quirk: a script that fails as a preload prints no error of its own; loading it again does.
     const each = (rel) => ({ load: `res://${rel}`, scripts: 1 });
@@ -315,9 +379,10 @@ export function loadCheck(
     const seconds = budget ?? (all ? ALL_BUDGET_S : BUDGET_S + Math.ceil(first.length / 4));
     const run = (name, more) =>
       loadScripts({ work, sketchDir, texts, godot, seconds, name, ...more });
-    const now = run("project", { plan: grouped });
+    const now = run("project", { plan: grouped, must });
     const alone = loadedAlone(texts, changed);
-    const until = performance.now() + (budget ?? (all ? ALL_BUDGET_S : ALONE_BUDGET_S)) * 1000;
+    const until =
+      performance.now() + (budget ?? (all || !push ? ALL_BUDGET_S : ALONE_BUDGET_S)) * 1000;
     let notAlone = 0;
     for (const rel of alone) {
       if (performance.now() > until) {
@@ -333,8 +398,15 @@ export function loadCheck(
             now.errors,
             new Set(changed),
             // quirk: a file this second look does not reach counts as newly broken.
-            (others) =>
-              run("base", { earlier, plan: () => others.map(each), seconds: BASE_BUDGET_S }).errors,
+            (others) => {
+              const whole = push ? 0 : others.length;
+              return run("base", {
+                earlier,
+                plan: () => others.map(each),
+                seconds: BASE_BUDGET_S,
+                must: whole,
+              }).errors;
+            },
           )
         : { errors: now.errors, already: [] };
     return {
@@ -389,6 +461,12 @@ export function render(
   } else if (unread) {
     lines.push(`load check: time ran out with ${unread} scripts not read ${took}`);
   } else {
+    if (planned > loaded || notAlone) {
+      const count = planned - loaded || notAlone;
+      lines.push(
+        `load check: NOT COMPLETE, ${count} scripts NOT reached that use a changed one; run npm run sketch:load -- --all`,
+      );
+    }
     lines.push(
       `load check: ${changed} changed and ${Math.max(loaded - changed, 0)} using them load ${took}`,
     );
@@ -409,8 +487,12 @@ export function render(
   return lines.join("\n");
 }
 
-export const passed = ({ errors, planned, loaded, changed, all }) =>
-  !errors.length && loaded >= (all ? planned : changed);
+export function exitCode({ errors, planned, loaded, changed, all, notAlone }) {
+  if (errors.length || loaded < (all ? planned : changed)) return 1;
+  return planned > loaded || notAlone ? NOT_COMPLETE : 0;
+}
+
+export const passed = (result) => exitCode(result) === 0;
 
 export function changedSince(root, base, sketch = DEFAULT_SKETCH) {
   return [
@@ -449,10 +531,11 @@ async function main() {
   if (path.isAbsolute(godot) && !existsSync(godot)) {
     return console.log("load check: NOT RUN, there is no Godot here (set GODOT_BIN)");
   }
-  const result = loadCheck(root, { changed, all: values.all, base, godot });
+  const push = positionals.length > 0;
+  const result = loadCheck(root, { changed, all: values.all, base, push, godot });
   const list = result.errors.length ? writeErrors(root, result.errors) : undefined;
   console.log(render(result, (performance.now() - started) / 1000, { list }));
-  process.exitCode = passed(result) ? 0 : 1;
+  process.exitCode = exitCode(result);
 }
 
 if (isMain(import.meta.url)) await main();
