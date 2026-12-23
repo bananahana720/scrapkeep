@@ -1999,18 +1999,17 @@ def add_perimeter_skirt(d, out, depth=1.2, tone="concrete_dk"):
         out.add("enamel", [p0, p3, p2, p1], col, up=False)
 
 
-def add_outlet_bucket_wall(d, wall, col, lz_start=5.6, lz_crest=7.8, lz_wall=10.3, foot_y=-1.25):
+def add_outlet_bucket_wall(d, wall, col, lz_start=5.6, lz_crest=7.64, lz_wall=10.3, foot_y=-1.25):
     """Straight concrete south abutment wall + seamless level deck extension replacing the zigzag drape past lz=6.0.
-    Starts tucked 4 cm under ground at lz=5.6 (zero curb/snag for N2S rolls), climbs smoothly past lz=6.0 (y=3.50) to
-    lz=7.8 (y=3.95, clearing the 3.88 m terrain peak at lz=7.5), runs level to the straight face at lz=10.3 (0.2 m past
-    the 10.1 m terrain toe), and drops vertically to foot_y (-1.25 m) with closed cheek walls on both sides. Identical
-    vertices go into `wall` and `col`."""
+    Continues the exact 0.2500 m/m ramp slope from lz=5.6 (y=3.40) through lz=6.0 (y=3.50) to lz=7.64 (y=3.91,
+    clearing the 3.88 m terrain peak at lz=7.5), runs level to the straight face at lz=10.3 (0.2 m past the 10.1 m
+    terrain toe), and drops vertically to foot_y (-1.25 m) with closed cheek walls on both sides. Identical vertices
+    go into `wall` and `col`."""
     hw = d.wid / 2.0
     y0 = d.fr.y0
-    # Tucked 1 cm below the ramp surface (3.40 m) at lz=5.6, flush at lz=6.0 (3.497 m vs 3.500 m),
-    # clearing the 3.88 m peak at lz=7.5 (3.90 m) — zero curb/snag for N2S rolls.
-    y_start = 3.39
-    y_top = 3.98
+    # Exact 0.2500 m/m continuation of outlet_bucket_ramp: 0.000 deg bend at lz=5.6..6.0.
+    y_start = 3.40
+    y_top = 3.91
     y_band = 0.65
     y_bot = foot_y
 
