@@ -287,6 +287,8 @@ const SET_CHIME_DONE_VOICE := "beep"
 const SET_CHIME_LEAD_S := 0.12
 const SET_CHIME_DUCK := 0.6
 const PILOT_QUOTE_BARS := 8
+# Above this a line is said short: the ear belongs to the ball.
+const CALL_ROLL_MPS := 6.0
 const CALL_LEAD_S := 0.3
 const CALL_DUCK := 0.6
 var _calling := ""
@@ -3214,10 +3216,11 @@ func call_in(kind: String, speaker: String, text: String) -> float:
 	var at := engine.clock + int(CALL_LEAD_S * Harmony.RATE)
 	if SfxBank.caller_on_grid(speaker):
 		at = next_grid(4, at)
-	var id := SfxBank.say_id(speaker, text)
+	var rolling: bool = ctx != null and ctx.player != null and not ctx.player.frozen() and ctx.player.state.velocity.length() > CALL_ROLL_MPS
+	var id := SfxBank.say_id(speaker, text, rolling)
 	SfxBank.keep_said(id)
 	engine.schedule_stinger_at(id, at, 0.0, false, step)
-	var seconds := float(at - engine.clock) / Harmony.RATE + SfxBank.say_seconds(speaker, text, step)
+	var seconds := float(at - engine.clock) / Harmony.RATE + SfxBank.say_seconds(speaker, text, step, rolling)
 	_gates["call_in"] = clock + seconds
 	_calling = id
 	_duck(CALL_DUCK, seconds)

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Harmony := preload("res://src/presentation/harmony.gd")
+const VoiceBank := preload("res://src/presentation/voice_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const SetDirector := preload("res://src/presentation/set_director.gd")
@@ -261,6 +262,8 @@ const BABBLE_LEVEL := 0
 const BABBLE_RELENT := -1
 const VOWELS := ["a", "e", "i", "o", "u"]
 const SAY := "say|"
+# Marks a caller who talks to a rolling ball and keeps it short.
+const ROLLING := "~r"
 const MOSS := "moss"
 const PURE := "pure"
 const CALLERS := {
@@ -426,9 +429,9 @@ static func _own_trim_db(id: String) -> float:
 	if id.begins_with(SET_ANSWER):
 		return SET_ANSWER_DB
 	if id.begins_with(SAY):
-		return TRIM_DB["babble"] + float(_caller(_said(id)[0]).get("db", 0.0))
+		return TRIM_DB["babble"] + _voice_db(_said(id)[0])
 	if id == "babble":
-		return TRIM_DB["babble"] + float(CALLERS[MOSS].get("db", 0.0))
+		return TRIM_DB["babble"] + _voice_db(MOSS)
 	if id.begins_with(ASSIST_STING):
 		return ASSIST_STING_DB
 	var motif_cue := _motif_cue_parts(id)
@@ -3320,12 +3323,12 @@ static func _grumble(midi: int) -> PackedFloat32Array:
 	return _tone(0.2, Harmony.hz(midi), Harmony.hz(midi - 1), "saw_dark", 6.0)
 
 
-static func say_id(speaker: String, text: String) -> String:
+static func say_id(speaker: String, text: String, rolling := false) -> String:
 	var key := _pilot_key(speaker)
 	if not CALLERS.has(key) and not unknown_callers.has(speaker):
 		unknown_callers[speaker] = true
 		push_warning("sfx_bank: no caller row for '%s'; the line uses Moss's voice" % speaker)
-	return "%s%s|%s" % [SAY, key, text]
+	return "%s%s%s|%s" % [SAY, key, ROLLING if rolling else "", text]
 
 
 static func _said(id: String) -> Array:
@@ -3342,7 +3345,21 @@ static func keep_said(id: String) -> void:
 
 
 static func _caller(speaker: String) -> Dictionary:
-	return CALLERS.get(_pilot_key(speaker), CALLERS[MOSS])
+	return CALLERS.get(_caller_key(speaker), CALLERS[MOSS])
+
+
+static func _caller_key(speaker: String) -> String:
+	var key := _pilot_key(speaker.trim_suffix(ROLLING))
+	return key if CALLERS.has(key) else MOSS
+
+
+static func _voice_db(speaker: String) -> float:
+	var key := _caller_key(speaker)
+	return VoiceBank.db(key) if VoiceBank.has(key) else float(CALLERS[key].get("db", 0.0))
+
+
+static func _say_limit(speaker: String) -> float:
+	return VoiceBank.ROLL_LIMIT_S if speaker.ends_with(ROLLING) else VoiceBank.REST_LIMIT_S
 
 
 static func caller_on_grid(speaker: String) -> bool:
@@ -3373,12 +3390,15 @@ static func _caller_voice(speaker: String) -> String:
 	return row.get("voice", fallback)
 
 
-static func say_seconds(speaker: String, text: String, step := Harmony.STEP) -> float:
+static func say_seconds(speaker: String, text: String, step := Harmony.STEP, rolling := false) -> float:
 	var clip := voice_clip_path(speaker, text)
 	if clip != "":
 		var info := _read_wav_info(clip)
 		if not info.is_empty():
 			return float(info["data"].size()) / (2.0 * Harmony.RATE)
+	var key := _caller_key(speaker)
+	if VoiceBank.has(key):
+		return VoiceBank.seconds(key, text, VoiceBank.ROLL_LIMIT_S if rolling else VoiceBank.REST_LIMIT_S)
 	return float(_say_plan(speaker, text, step)[1]) + 0.3
 
 
@@ -3511,11 +3531,14 @@ static func _moss_call(text: String) -> Array:
 
 
 static func _say(speaker: String, text: String) -> PackedFloat32Array:
-	var clip := voice_clip_path(speaker, text)
+	var clip := voice_clip_path(speaker.trim_suffix(ROLLING), text)
 	if clip != "":
 		var loaded := load_voice_wav(clip)
 		if not loaded.is_empty():
 			return loaded
+	var key := _caller_key(speaker)
+	if VoiceBank.has(key):
+		return VoiceBank.say(key, text, _ctx_shift(), _say_limit(speaker))
 	var plan := _say_plan(speaker, text, _ctx_step())
 	var row := _caller(speaker)
 	var buf := Synth.buffer(roundi((float(plan[1]) + 0.3) * Harmony.RATE))
