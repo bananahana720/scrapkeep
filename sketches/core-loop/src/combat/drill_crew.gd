@@ -79,8 +79,6 @@ func _build_tool() -> void:
 		Palette.surface_grain(_material)
 		var body: MeshInstance3D
 		for part in parts:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh

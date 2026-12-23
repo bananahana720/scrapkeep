@@ -11,6 +11,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
 
 # The ring's radius and bar, then its outer radius closed and with the halves apart.
 const RING := 1.7
@@ -92,6 +93,15 @@ func _init() -> void:
 	_bead = _piece("Light", bead, lit)
 	_glow = _piece("Glow", _glow_mesh(), _glow_material())
 	visible = false
+
+
+# Every finish the mark changes between, made ready before the first aim.
+func hold_paints() -> void:
+	for paint in [_steel, _bright, _glow.material_override, _bead.material_override]:
+		PaintKeep.hold(paint)
+	var over_ball := _bead.material_override.duplicate() as StandardMaterial3D
+	over_ball.no_depth_test = true
+	PaintKeep.hold(over_ball)
 
 
 # Both forms at once, for whoever compiles them before the first aim.
