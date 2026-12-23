@@ -70,6 +70,7 @@ var _views: Array[Node3D] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 var _look_wait := 0.0
 var _sound_wait := 0.0
+var _pitch := RandomNumberGenerator.new()
 var _enemies := PackedVector3Array()
 var _marks: Array[Node] = []
 var _freed: FreedShow
@@ -366,7 +367,7 @@ func _tell(what: String, at: Vector3, force: float) -> void:
 		var row: Array = SOUNDS[what]
 		voice.stream = load(row[0])
 		voice.volume_db = row[1] + linear_to_db(clampf(force, 0.1, 1.0))
-		voice.pitch_scale = row[2] * randf_range(0.9, 1.12)
+		voice.pitch_scale = row[2] * _pitch.randf_range(0.9, 1.12)
 		voice.position = at
 		voice.play()
 		_sound_wait = SOUND_GAP_S
