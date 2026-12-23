@@ -13,6 +13,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const DustDevil := preload("res://src/world/dust_devil.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Lean := preload("res://src/core/lean.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const TramCar := preload("res://src/world/tram_car.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
@@ -341,6 +342,9 @@ const LAUNCHER_BITE_LIFT := 2.4
 const LAUNCHER_SNAP_SCALE := 2.0
 const VALVE_BITE_R := 1.35
 const VALVE_YANK_MIN_SPEED := 7.0
+const VALVE_TOUCH_M := 1.6
+const VALVE_HIGH_M := 3.0
+const VALVE_LEANS := 0.38
 const WALL_BITE_R := 1.4
 const WALL_BITE_UP_M := 3.2
 const KIT_MODEL_PATH := "res://assets/models/%s.glb"
@@ -824,6 +828,7 @@ func reset() -> void:
 		v["spin"] = 0.0
 		v["door"].position = v["door_home"]
 		v["wheel"].rotation.z = 0.0
+		(v["lean"] as Lean).rest()
 		var bmat: StandardMaterial3D = v.get("beacon_mat")
 		if bmat != null:
 			bmat.albedo_color = Palette.AMBER
@@ -1081,7 +1086,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			facts.append({"kind": "fact", "fact": "cable_grapple_chained", "at": c["from"]})
 		riding = true
 	for v in valves:
+		var opened: bool = v["open"]
 		_step_valve(v, delta, ball, planar, kit, facts)
+		_knock_valve(v, delta, ball, velocity, v["open"] and not opened, facts)
 	if not sluice_valves.is_empty():
 		var motion := {"pos": ball, "vel": velocity, "planar": planar, "riding": riding}
 		for s in sluice_valves:
@@ -2073,17 +2080,22 @@ func valve_open(id: String) -> bool:
 func _build_valve(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var foot: Vector3 = ground.call(at.x, at.y, 0.0)
+	# Post, wheel and lamp lean together about the foot.
+	var stand := Node3D.new()
+	stand.name = String(spec["id"]) + "_stand"
+	stand.position = foot
+	add_child(stand)
 	var wheel := Node3D.new()
 	wheel.name = String(spec["id"]) + "_wheel"
-	wheel.position = foot + Vector3.UP * 1.6
+	wheel.position = Vector3.UP * 1.6
 	wheel.rotation.x = PI * 0.5
-	add_child(wheel)
+	stand.add_child(wheel)
 	for v in RecipeProps.base("valve_wheel", wheel, Transform3D.IDENTITY):
 		_range_part(v)
 	RecipeProps.shells("valve_wheel", wheel, Transform3D.IDENTITY)
-	for v in RecipeProps.base("valve_wheel_mount", self, Transform3D(Basis.IDENTITY, foot)):
+	for v in RecipeProps.base("valve_wheel_mount", stand, Transform3D.IDENTITY):
 		_range_part(v)
-	RecipeProps.shells("valve_wheel_mount", self, Transform3D(Basis.IDENTITY, foot))
+	RecipeProps.shells("valve_wheel_mount", stand, Transform3D.IDENTITY)
 	var d: Dictionary = spec["door"]
 	var dat: Vector2 = d["at"]
 	var door_foot: Vector3 = ground.call(dat.x, dat.y, 0.0)
@@ -2124,14 +2136,26 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 	lamp.name = String(spec["id"]) + "_beacon"
 	lamp.mesh = PropMeshes.beacon_cap_dome(0.26, 0.22, 0.34)
 	lamp.material_override = beacon_mat
-	lamp.position = foot + Vector3.UP * 2.55
+	lamp.position = Vector3.UP * 2.55
 	_range_part(lamp, DIAL_VIEW_END_M)
-	add_child(lamp)
+	stand.add_child(lamp)
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", foot + Vector3.UP * 1.8, VALVE_BITE_R, self)
 	var collar := _attach_bite_collar(bite_body, 1.15)
 	return {"spec": spec, "wheel": wheel, "door": door, "door_home": door.position, "plume": plume, "open": false,
-		"sink": 0.0, "spin": 0.0, "at": wheel.position, "beacon_mat": beacon_mat, "bite_body": bite_body,
+		"sink": 0.0, "spin": 0.0, "at": foot + Vector3.UP * 1.6, "lean": Lean.new(stand, VALVE_LEANS), "beacon_mat": beacon_mat, "bite_body": bite_body,
 		"bite_collar": collar}
+
+
+# Post and wheel lean from every touch, open or shut. The one that opens it has its own sound.
+func _knock_valve(v: Dictionary, delta: float, ball: Vector3, velocity: Vector3, opens: bool, facts: Array) -> void:
+	var lean: Lean = v["lean"]
+	lean.step(delta)
+	var share := lean.touched(ball - (v["at"] as Vector3), velocity, RAM_REACH if opens else VALVE_TOUCH_M, VALVE_HIGH_M)
+	if share <= 0.0:
+		return
+	lean.knock(velocity, share)
+	if not opens:
+		facts.append({"kind": "fact", "fact": "wheel_knocked", "at": ball})
 
 
 func _step_valve(v: Dictionary, delta: float, ball: Vector3, planar: float, kit, facts: Array) -> void:
