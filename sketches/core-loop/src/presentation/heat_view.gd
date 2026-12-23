@@ -14,6 +14,8 @@ const CLAY := Color(0.95, 0.68, 0.52)
 const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
 const BELTS := 7
+# The ones below it would bar the door.
+const FIRST_BELT := 2
 # Lights outlive a stage, so there are always the same few, and they go to what burns nearest to the ball.
 const LIGHTS := 6
 const LIGHTS_EVERY_S := 0.2
@@ -230,8 +232,6 @@ func _bottle(r: Dictionary) -> Node3D:
 		belt.mesh = ring
 		belt.position.y = (up - 0.5) * r.size.y
 		belt.material_override = _iron
-		# The lowest would bar the door.
-		belt.visible = up > HeatWorks.BOTTLE[HeatWorks.DOOR_RINGS][1]
 		holder.get_child(0).add_child(belt)
 	return holder
 
@@ -439,6 +439,9 @@ func _process(delta: float) -> void:
 			"bottle":
 				view.get_child(0).visible = not r.open
 				# Whoever is inside sees out.
+				var inside := HeatWorks.within(r, at)
 				for wall: MeshInstance3D in view.get_children():
-					wall.material_override = _brick_inside if HeatWorks.within(r, at) else _brick
+					wall.material_override = _brick_inside if inside else _brick
+				for belt: MeshInstance3D in view.get_child(0).get_children():
+					belt.visible = not inside and belt.get_index() >= FIRST_BELT
 		_show_share(r, view)
