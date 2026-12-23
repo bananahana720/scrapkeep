@@ -21,11 +21,11 @@ const ROWS := {
 	},
 	"park_kilns": {
 		"job": "coal",
-		# Beside the first run, behind its first fire. The roads part to the left before him and to the right after him, so
-		# nobody cuts a bend here.
-		"at": Vector2(15.5, -431.0),
-		"walks_to": Vector2(15.5, -426.0),
-		"looks_at": Vector2(3.0, -470.0),
+		# So far behind the first fire that the ball has him in plain sight for two seconds at 20 m/s. Both roads bend away
+		# from this side: the salt road has left before him, the glass road turns right after him, and nobody cuts a bend here.
+		"at": Vector2(-15.5, -411.0),
+		"walks_to": Vector2(-15.5, -406.0),
+		"looks_at": Vector2(0.0, -446.0),
 	},
 }
 
@@ -34,6 +34,7 @@ const ROWS := {
 # Only at the scales: look: the plate felt you. book: he writes it down. awed: you are much heavier than last time.
 # Only with the bucket, where he goes to and fro between the row's "at" and "walks_to": free_paws: he has nothing to sell.
 # back_s: so long after you left his paws are still free, and he goes on waving when you come back.
+# sees_s: he notices you so long before you are there, SEES_S without it. A bucket takes its time to put down.
 const JOBS := {
 	"desk": {
 		# How far in front of him the middle of the desk stands: src/presentation/ticket_stand.gd.
@@ -55,8 +56,8 @@ const JOBS := {
 		"free_paws": true,
 		"lamp": {"energy": 1.4, "range_m": 3.0},
 		"held": {"Bucket": "bucket"},
-		"hooked": {"work": "coal_walk", "rise": "coal_down", "hold": "coal_wave", "greet": "", "after": "coal_up", "back_s": 1.3},
-		"singed": {"work": "coal_walk", "rise": "coal_down", "hold": "coal_wave", "greet": "", "after": "coal_up", "back_s": 1.3},
+		"hooked": {"work": "coal_walk", "rise": "coal_down", "hold": "coal_wave", "greet": "", "after": "coal_up", "back_s": 1.3, "sees_s": 3.6},
+		"singed": {"work": "coal_walk", "rise": "coal_down", "hold": "coal_wave", "greet": "", "after": "coal_up", "back_s": 1.3, "sees_s": 3.6},
 	},
 }
 
@@ -86,6 +87,7 @@ class Mind:
 	var moves: Dictionary
 	var state := "work"
 	var left := 0.0
+	var sees_s := SEES_S
 	var _away := 0.0
 	var _greeted := false
 	var _lengths: Dictionary
@@ -94,13 +96,14 @@ class Mind:
 	# lengths: seconds of every move that is played once.
 	func _init(own_moves: Dictionary, lengths: Dictionary) -> void:
 		moves = own_moves
+		sees_s = float(own_moves.get("sees_s", SEES_S))
 		_lengths = lengths
 
 	# seconds: until the ball is nearest, 0 when it is going away. past: metres it will miss him by. metres: how far it is now.
 	# Returns the move that starts now, or "".
 	func step(dt: float, seconds: float, past: float, metres: float) -> String:
 		left = maxf(0.0, left - dt)
-		var coming := seconds > 0.0 and seconds < SEES_S and past < SEES_PAST_M
+		var coming := seconds > 0.0 and seconds < sees_s and past < SEES_PAST_M
 		_away = 0.0 if metres < LEFT_M or coming else _away + dt
 		match state:
 			"work":

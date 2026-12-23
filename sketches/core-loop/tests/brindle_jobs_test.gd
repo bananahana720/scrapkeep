@@ -27,6 +27,8 @@ func _init() -> void:
 		_weighs(hz, "much_heavier", "scale_impressed")
 		_weighs(hz, "", "scale_missed")
 		_carries_coal(hz)
+		for speed in [20.0, 33.0, 44.0]:
+			_waves_ahead(hz, speed)
 	_puts_nothing_down_twice()
 	quit(_t.verdict())
 
@@ -108,9 +110,9 @@ func _weighs(hz: int, found: String, last_move: String) -> void:
 
 # He walks to and fro, stops for whoever comes, and goes on where he was.
 func _carries_coal(hz: int) -> void:
-	var a := Vector2(15.5, -431.0)
-	var b := Vector2(15.5, -426.0)
-	var walk := Jobs.Walk.new(a, b, Vector2(3.0, -470.0))
+	var kilns := Jobs.row("park_kilns")
+	var a: Vector2 = kilns.at
+	var walk := Jobs.Walk.new(a, kilns.walks_to, kilns.looks_at)
 	var dt := 1.0 / hz
 	var far := 0.0
 	var fastest := 0.0
@@ -128,7 +130,7 @@ func _carries_coal(hz: int) -> void:
 	_t.near("he goes the whole way and no further, %d Hz" % hz, far, 5.0, 0.01)
 	_t.check("never faster than his feet, %d Hz" % hz, fastest <= Jobs.Walk.MPS + 0.005, "%.3f m/s" % fastest)
 	_t.eq("two rounds and a half in a minute, %d Hz" % hz, home, 2)
-	var greets := Jobs.Walk.toward(Vector2(3.0, -470.0) - a)
+	var greets := Jobs.Walk.toward(kilns.looks_at - a)
 	walk.yaw = greets + PI * 0.98
 	var stood := walk.at
 	for i in int(0.45 * hz):
@@ -138,6 +140,21 @@ func _carries_coal(hz: int) -> void:
 		for i in hz:
 			walk.step(dt, state)
 	_t.check("and stays where the bucket stands, %d Hz" % hz, walk.at == stood and is_zero_approx(angle_difference(walk.yaw, greets)))
+
+
+# The bucket is down and he waves while the ball still has him in front of it, not beside it.
+func _waves_ahead(hz: int, speed: float) -> void:
+	var mind := Jobs.Mind.new(Jobs.JOBS.coal.hooked, {"coal_down": 1.5, "coal_up": 2.6})
+	var kilns := Jobs.row("park_kilns")
+	var place := Vector3(kilns.at.x, 0.0, kilns.at.y)
+	var waves := 0.0
+	for i in 8 * hz:
+		var before := 6.0 - float(i) / hz
+		var at := Vector3(0.0, 1.0, place.z - speed * before)
+		var near := BallSense.sense(at, Vector3(0, 0, speed), 0.0, place, 0.0, mind.sees_s)
+		if mind.step(1.0 / hz, near.seconds, near.gap, Vector2(at.x - place.x, at.z - place.z).length()) == "coal_wave":
+			waves = before
+	_t.check("he waves two seconds before you are there, %d Hz, %.0f m/s" % [hz, speed], waves >= 2.0, "%.2f s" % waves)
 
 
 # Whoever comes back while the bucket stands on the ground is waved at again. Once he has it in his paws he finishes lifting it.

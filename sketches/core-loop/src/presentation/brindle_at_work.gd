@@ -109,7 +109,7 @@ func _process(delta: float) -> void:
 	visible = ctx.flow.in_play()
 	var place := figure.global_position
 	var at: Vector3 = ctx.player.shown_position()
-	var near := BallSense.sense(at, ctx.player.planar_velocity(), 0.0, place, 0.0, Jobs.SEES_S)
+	var near := BallSense.sense(at, ctx.player.planar_velocity(), 0.0, place, 0.0, mind.sees_s)
 	var metres := Vector2(at.x - place.x, at.z - place.z).length()
 	var move := mind.step(delta, near.seconds, near.gap, metres)
 	if hut != null and hut.step(delta, at - Vector3(0.0, Tuning.RADIUS, 0.0)):
