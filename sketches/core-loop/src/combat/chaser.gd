@@ -714,11 +714,10 @@ func strike_point() -> Vector3:
 
 
 # Where to lunge at if the wind-up begins `before` seconds from now. One of a pack aims at where
-# the ball will be, so rolling straight on is not a way out.
+# the ball will be, so rolling straight on is not a way out. Nor is crawling, whoever comes.
 func _strike_aim(before: float) -> Vector3:
-	if LandingBook.slow():
-		return _flat_to_ball()
-	return _led_aim(1.0 if _in_pack() else PackPressure.lead_now(pressure, target), before)
+	var crawls: bool = LandingBook.slow() or target.planar_velocity().length() < LandingBook.SLOW_SPEED
+	return _led_aim(1.0 if crawls or _in_pack() else PackPressure.lead_now(pressure, target), before)
 
 
 func _in_pack() -> bool:
