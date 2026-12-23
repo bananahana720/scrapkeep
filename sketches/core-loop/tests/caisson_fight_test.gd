@@ -269,6 +269,7 @@ func _quiet_ride(plant: bool) -> void:
 	var markers = game.hud.edge_markers
 	var lines := []
 	var behind := 0
+	var written := ""
 	var first_ask := -1
 	var out := -1
 	for tick in 24 * hz:
@@ -289,16 +290,19 @@ func _quiet_ride(plant: bool) -> void:
 				continue
 			if travel.dot(mark["at"] - ball) < 0.0:
 				behind += 1
-		if said["words"] != "" and first_ask < 0:
+		if said["id"] == "ram_warden" and first_ask < 0:
 			first_ask = tick
-		if lines.is_empty() or lines.back() != said["words"]:
-			lines.append(said["words"])
+		if lines.is_empty() or lines.back() != said["id"]:
+			lines.append(said["id"])
+		written += String(said["words"])
 	if plant:
 		t.check("plant: asked for from the mouth on, the arrow points back", behind > 0, str(behind))
 		fight.lose(4)
 		return
 	t.check("the ride comes out", out >= 0)
-	t.eq("in the tube no line, then the Warden", lines, ["", "Ram the Warden"])
+	t.eq("in the tube no line, then the Warden", lines, ["in_tube", "ram_warden"])
+	# A fight writes no goal line: the lamp and the mark on the machine say it.
+	t.eq("and the ride writes no words", written, "")
 	t.eq("the arrow never points back along the ride", behind, 0)
 	var lead := float(out - first_ask) / hz
 	t.check("the Warden is asked for just before the way out", first_ask >= 0 and lead >= 0.15 and lead <= 0.45, str(lead))
@@ -310,7 +314,7 @@ func _quiet_ride(plant: bool) -> void:
 		player.reset_to(away, Vector3.ZERO)
 		await physics_frame
 	t.check("a miss is called again from the mouth", fight.flying == -1 and knocks.size() == 2 and knocks[0][1] == fight.mouth(fight.lit), str(knocks))
-	t.eq("and asks for the tube again", game.hud.objective_reading()["words"], "Ride the lit tube")
+	t.eq("and asks for the tube again", game.hud.objective_reading()["id"], "ride_tube")
 
 
 func _last_guards() -> void:
