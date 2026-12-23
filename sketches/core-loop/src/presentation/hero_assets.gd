@@ -608,6 +608,8 @@ func poll_pilot_scene(pilot_id: String) -> bool:
 	_pilot_loading.erase(path)
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
 		_scenes[path] = BackgroundLoads.take(path) as PackedScene
+	elif status == ResourceLoader.THREAD_LOAD_FAILED:
+		BackgroundLoads.drop(path)
 	return true
 
 
@@ -3218,6 +3220,7 @@ func _dress_warden_body(warden) -> void:
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
 	_update_warden(rec)
+	warden.wear_solid(rec.skeleton)
 	if warden.fight() == "posture" and warden.fleet != null:
 		var bus = warden.fleet.events()
 		if not bus.posture_changed.is_connected(_warden_posture_changed):
@@ -3791,6 +3794,8 @@ func _step_prewarm() -> void:
 		_warden_loading = false
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_scenes[WARDEN_BASE] = BackgroundLoads.take(WARDEN_BASE) as PackedScene
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(WARDEN_BASE)
 		_begin_warden_stroke_prewarm()
 		return
 	if not _warden_stroke_state.is_empty():

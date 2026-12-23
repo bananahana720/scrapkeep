@@ -13,7 +13,7 @@
                            a: four timbers, three straps; b: one solid timber, two straps, knee braces under a wide cap;
                            c: two timbers, four straps, a tall cap turned along z.
                            (adit, flume, penstock, dam_face, cliff_dwelling)
-  anchor_saguaro_a/_b/_c   saguaro cactus, ribbed, on a sand mound, with an iron collar and anchor ring under its crown.
+  anchor_saguaro_a/_b/_c   saguaro cactus, ribbed, with a woody foot and arms that turn up (the planted saguaro's skeleton).
                            a: two arms opposite; b: one arm and a slight lean; c: two arms, one low and one high.
                            (saguaro_stand)
   anchor_cairn_a/_b/_c     stacked flat-stone cairn with an iron pin and cable ring on the top stone.
@@ -23,7 +23,7 @@
 Soft toy (Andrew, 18 Oct): polish.enable below opts the kit into tools/blender/POLISH.md. Each convex piece is bevelled on its
 hard edges (a few cm to 0.2 m, never more than a quarter of the piece's thinnest side) and smooth shaded; edges past a
 per-piece crease angle stay hard (hex basalt corners, timber and strap corners keep a crisp bevelled edge). Round profiles
-carry 8 to 24 sides (hoodoo 12 to 14, cairn 12 to 16, saguaro 24 sides with 12 ribs, the small rings 12 segments of 4), and the AO and edge-wear bake
+carry 8 to 24 sides (hoodoo 12 to 14, cairn 12 to 16, saguaro 22 sides with 11 ribs, the small rings 12 segments of 4), and the AO and edge-wear bake
 multiplies the `enamel` vertex colour. The bake runs on the render mesh before the `-col` box is attached, so the box
 casts no occlusion and gets no UV. The render mesh carries a zeroed TEXCOORD_0 and the `Bake` UV map (TEXCOORD_1); the
 loader ignores UVs. Whether normals stay right under the loader's Y stretch is NOT verified here: it depends on how the
@@ -55,7 +55,7 @@ Files per recipe id (assets/asset_budgets.json class detail: 4,000 triangles, 8,
 
 Colour: Southwest palette as vertex colour: sandstone c6a274, cream e6d9b8, iron-oxide red 9b513a, desert varnish 3a3027,
 sage 7d8b6a, juniper 3f5a3e, basalt charcoal 242a28. The timber post is industrial, so iron, copper b77843 and brass
-d9b44a appear there (and iron on the saguaro collar and the cairn ring). The basalt glow is a warm vertex colour, not an
+d9b44a appear there (and iron on the cairn ring). The basalt glow is a warm vertex colour, not an
 emission. No texture, no light.
 
   prlimit -v12884901888 blender --background --threads 2 --python-exit-code 1 --python \\
@@ -72,11 +72,14 @@ import sys
 
 import bmesh
 import bpy
+from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent / "plants"))
 import common
 import polish
+import saguaro_form
 
 polish.enable(bevel=0.06, bevel_angle=50.0, sharp_angle=50.0, ao_rays=24, ao_reach=0.18, ao_strength=0.5, edge=0.12,
               bake_slots=("enamel",))
@@ -109,8 +112,11 @@ FOOTING = ("b2a68e", "9c907a", "6e6454")
 IRON = ("5a5853", "4a4844", "33312e")
 COPPER = ("c48a52", "b77843", "7a4e2a")
 BRASS = ("e0c060", "d9b44a", "9a7e30")
-SAGUARO = ("7d8b6a", "5f7552", "3f5a3e")
-SAGUARO_RIB = ("8a9876", "6b7f5c", "4c6a4b")
+SAGUARO = ("66744c", "56663f", "3c4a2e")
+SAGUARO_RIB = ("7c8a5e", "6c7a50", "4c5a3a")
+WOOD = ("80705c", "6e604e", "463c30")
+WOOD_DARK = ("685a4a", "58493b", "382f26")
+BONE = ("b4a48a", "a2927a", "6e624f")
 SAND = ("d8c39a", "c9ad80", "8a7050")
 STONES = [SANDTOP, CREAM, RED, ("c8b494", "b3a07e", "7a6a50"), ("b78a62", "a8794f", "6e4e34")]
 WARM_STONES = [RED, ("b78a62", "a8794f", "6e4e34")]
@@ -616,57 +622,72 @@ def timber(base, variant):
         base.ring((face + .78, ey, 0.0), .42, .09, BRASS, segments=12, sides=4)
 
 
-SAGUARO_V = {
-    "a": {"r": 1.45, "lean": (0.0, 0.0), "arms": [(0.15, 3.9, 2.75, 6.6, .72), (math.pi + .1, 4.7, 2.6, 7.1, .68)]},
-    "b": {"r": 1.55, "lean": (.45, -.3), "arms": [(2.3, 4.4, 2.7, 7.0, .78)]},
-    "c": {"r": 1.35, "lean": (-.2, .25), "arms": [(-.5, 3.0, 2.7, 5.4, .66), (2.2, 5.3, 2.5, 7.4, .62)]},
-}
-
-
 def saguaro(base, variant):
-    p = SAGUARO_V[variant]
-    r = base.rng
-    rad = p["r"]
-    lean = p["lean"]
-    ribs = 24
-    rib = [1.0 if k % 2 == 0 else .88 for k in range(ribs)]
+    """The planted saguaro's skeleton (../plants/saguaro_form.py), cut to a post's triangle cap."""
+    form = saguaro_form.FORMS[variant]
+    base.look = {"bevel": 0.0, "sharp": 60.0}
+    foot, skin_to = 1.2, form.get("skin_to", TOP)
 
-    def at(y):
-        f = max(0.0, y) / TOP
-        return (lean[0] * f * f, lean[1] * f * f)
+    def column(pts, radii, ribs, tone, edge):
+        """Rings square to the path, every second corner sunk into a furrow. The two
+        flanks of a rib take different greens, so it reads at a distance."""
+        sides = ribs * 2
+        rings, side = [], None
+        for i, p in enumerate(pts):
+            ahead = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            if side is None:
+                side = ahead.cross(Vector((0, 0, 1)) if abs(ahead.z) < 0.9 else Vector((1, 0, 0))).normalized()
+            else:
+                side = (side - ahead * side.dot(ahead)).normalized()
+            other = ahead.cross(side)
+            ring = []
+            for k in range(sides):
+                a = math.tau * k / sides
+                out = side * math.cos(a) + other * math.sin(a)
+                q = p + out * (radii[i] * (1.0 if k % 2 == 0 else 1.0 - edge))
+                # A ring square to a leaning path dips at one side: the post ends stay level.
+                y = p.y if p.y <= -SINK + 1e-4 or p.y >= TOP - 1e-4 else min(TOP, max(-SINK, q.y))
+                ring.append((q.x, y, q.z))
+            rings.append(ring)
+        for i, (lo, hi) in enumerate(zip(rings, rings[1:])):
+            centre = tuple((pts[i] + pts[i + 1]) / 2)
+            for odd in (0, 1):
+                faces = [(k, (k + 1) % sides, sides + (k + 1) % sides, sides + k) for k in range(odd, sides, 2)]
+                base.add(lo + hi, faces, tone[odd], 0.05, centre=centre)
 
-    base.look = {"bevel": .1, "sharp": 75.0}
-    base.frustum(-SINK, .35, 2.9, 2.0, 12, SAND, phase=r.uniform(0, 1), radii=jitter(r, 12, .08), caps=(False, True))
-    base.look = {"bevel": 0.0, "sharp": 75.0}
-    collar0, collar1 = 7.25, 7.75
-    ys = [.2, 2.6, 5.0, collar0, 8.35, 8.8]
-    rs = [rad * 1.02, rad, rad * .98, rad * .95, rad * .86, rad * .55]
-    for k in range(len(ys) - 1):
-        tone = SAGUARO if k % 2 == 0 else SAGUARO_RIB
-        base.frustum(ys[k], ys[k + 1], rs[k], rs[k + 1], ribs, tone, at(ys[k]), at(ys[k + 1]), radii=rib, caps=(False, False), mottle=.06)
-    base.frustum(ys[-1], TOP, rs[-1], 0.0, ribs, SAGUARO_RIB, at(ys[-1]), at(TOP), radii=rib, caps=(False, False), mottle=.04)
-    for ang, ye, reach, tip, ar in p["arms"]:
-        c = at(ye)
-        d = (math.cos(ang), math.sin(ang))
-        start = (c[0] + d[0] * rad * .5, ye - .35, c[1] + d[1] * rad * .5)
-        elbow = (c[0] + d[0] * reach, ye + .35, c[1] + d[1] * reach)
-        arm = [1.0 if k % 2 == 0 else .88 for k in range(16)]
-        base.rod(start, elbow, ar, SAGUARO, sides=16, caps=(False, False))
-        base.frustum(ye - ar * .6, tip - .45, ar * 1.02, ar * .95, 16, SAGUARO_RIB, (elbow[0], elbow[2]), (elbow[0], elbow[2]),
-                     radii=arm, caps=(True, False), mottle=.06)
-        base.frustum(tip - .45, tip, ar * .95, 0.0, 16, SAGUARO, (elbow[0], elbow[2]), (elbow[0], elbow[2]),
-                     radii=arm, caps=(False, False), mottle=.04)
-    cc = at((collar0 + collar1) / 2)
-    base.look = {"bevel": .06}
-    base.frustum(collar0, collar1, rad * 1.06, rad * 1.05, 24, IRON, at(collar0), at(collar1), mottle=.05)
-    base.look = {"bevel": 0.0}
-    ang = p["arms"][0][0] + math.pi / 2
-    d = (math.cos(ang), math.sin(ang))
-    lug0 = rad * 1.0
-    lug1 = rad * 1.05 + .55
-    ym = (collar0 + collar1) / 2
-    base.rod((cc[0] + d[0] * lug0, ym, cc[1] + d[1] * lug0), (cc[0] + d[0] * lug1, ym, cc[1] + d[1] * lug1), .13, IRON, sides=4)
-    base.ring((cc[0] + d[0] * (lug1 + .3), ym, cc[1] + d[1] * (lug1 + .3)), .38, .08, IRON, segments=12, sides=4)
+    def between(lo, hi, every):
+        count = max(1, round((hi - lo) / every))
+        return [lo + (hi - lo) * i / count for i in range(count + 1)]
+
+    def stem(ys, k=1.0):
+        return ([saguaro_form.axis(form, y) for y in ys],
+                [form["girth"] * k * (0.84 if y < 0.5 else 1.0 - 0.14 * max(0.0, y / TOP - 0.6)) for y in ys])
+
+    column(*stem([-SINK, 0.0, 0.45], 1.12), 11, (WOOD, WOOD_DARK), 0.08)
+    column(*stem([0.45, foot]), 11, (WOOD, WOOD_DARK), 0.08)
+    live = (SAGUARO, SAGUARO_RIB)
+    if "skin_to" in form:
+        column(*stem(between(foot, skin_to, 1.8)), 11, live, 0.17)
+        for k in range(7):
+            a = math.tau * k / 7
+            out = Vector((math.cos(a), 0.0, math.sin(a)))
+            high = TOP if k == 2 else skin_to + 1.0 + (k * 5 % 7) * 0.22
+            low = saguaro_form.axis(form, skin_to - 0.5) + out * (form["girth"] * 0.82)
+            tip = saguaro_form.axis(form, high) + out * (form["girth"] * (0.72 + 0.03 * k))
+            base.frustum(low.y, tip.y, 0.06, 0.03, 4, BONE, (low.x, low.z), (tip.x, tip.z), caps=(False, True), mottle=.08)
+    else:
+        neck = TOP - form["girth"] * 0.9
+        pts, radii = stem(between(foot, neck, 1.7))
+        saguaro_form.domed(pts, radii, (0.6, 1.0))
+        pts[-1].y = TOP
+        radii[-1] = 0.02
+        column(pts, radii, 11, live, 0.17)
+
+    for specs, path, tone in ((form["arms"], saguaro_form.arm, live), (form.get("dead", []), saguaro_form.dead_arm, (WOOD_DARK, WOOD))):
+        for spec in specs:
+            pts, radii = path(form, spec, 0.85)
+            saguaro_form.domed(pts, radii, (0.6, 1.0))
+            column(pts, radii, 5, tone, 0.17)
 
 
 # World 3 pale granite cairn palette (encoded cleanly for anchor_cairn.gdshader:
@@ -781,71 +802,72 @@ def _hanging_ribbon(base, anchor, side_dir, drop_len, w_top, w_end, thick, tone,
 
 
 # Three distinct hand-piled dry-stone cairn stacks (5..8 angular blocks each,
-# 4..6 flat sides, 0.3..0.6 m horizontal shifts, one thin wedge stone, one clear
-# overhanging block, broad base filling +/-4 m solid box in y = 0..3 m).
+# 4..6 flat sides, subtle hand-piled horizontal shifts with honest dry-stone
+# batter so no course overhangs empty air, broad base filling +/-4 m solid box
+# in y = 0..3 m).
 # Block tuple: (y_lo, y_hi, rad_lo, rad_hi, sides, cx, cz, yaw_deg, tilt_x_deg, tilt_z_deg, sx, sz)
 CAIRN_V = {
     "a": {
         "blocks": [
-            (-1.00, 1.15, 3.65, 3.45, 5,  0.10, -0.08,  14,  2.5, -2.0, 1.06, 1.04),
-            ( 0.85, 2.38, 3.35, 3.05, 6, -0.35,  0.22,  48, -4.5,  3.5, 1.04, 1.02),
-            ( 2.10, 3.45, 2.75, 2.55, 4,  0.18, -0.18,  22,  5.0, -4.0, 1.08, 0.96),
-            # Thin wedge stone tucked beneath block 4 on the +X side
-            ( 3.22, 3.62, 1.45, 1.25, 4,  0.88,  0.12,   8, -6.5,  5.0, 1.22, 0.72),
-            # Clearly overhanging slab cantilevering +X
-            ( 3.38, 4.72, 2.85, 2.70, 5,  0.62,  0.18,  72, -3.5,  6.0, 1.12, 0.92),
-            ( 4.46, 5.75, 2.25, 1.98, 6,  0.12, -0.22, 118,  5.5, -4.5, 1.00, 1.08),
-            ( 5.52, 6.82, 1.82, 1.56, 5,  0.48,  0.14,  34, -4.0,  3.5, 1.02, 0.95),
+            (-1.00, 1.15, 3.68, 3.45, 5,  0.08, -0.06,  14,  1.8, -1.5, 1.04, 1.03),
+            ( 0.85, 2.38, 3.22, 2.96, 6, -0.14,  0.10,  48, -2.5,  2.0, 1.03, 1.02),
+            ( 2.10, 3.45, 2.74, 2.52, 4,  0.10, -0.10,  22,  2.8, -2.2, 1.04, 0.98),
+            # Interlocking dressing stone seated cleanly inside block 2's footprint
+            ( 3.12, 3.66, 2.28, 2.12, 5,  0.22,  0.06,   8, -2.5,  2.2, 1.04, 0.94),
+            # Slightly proud shoulder slab kept within the supporting course footprint
+            ( 3.38, 4.72, 2.22, 2.08, 5,  0.20,  0.08,  72, -2.0,  2.5, 1.03, 0.96),
+            ( 4.46, 5.75, 1.98, 1.78, 6,  0.06, -0.10, 118,  2.5, -2.2, 1.00, 1.04),
+            ( 5.52, 6.82, 1.72, 1.50, 5,  0.24,  0.08,  34, -2.0,  2.0, 1.02, 0.96),
         ],
         # Low angular foot stones filling the 0..3 m solid box edges cleanly
         "buttresses": [
-            (-1.00, 1.65, 1.65, 1.35, 4, -2.42,  2.15,  32, -4.0,  4.0, 1.02, 1.04),
-            (-1.00, 1.50, 1.55, 1.25, 4,  2.38, -2.20,  64,  3.0, -5.0, 1.04, 0.98),
-            (-1.00, 2.25, 1.60, 1.20, 5, -2.35, -2.25,  18,  5.0,  3.0, 1.00, 1.02),
-            (-1.00, 1.95, 1.55, 1.25, 4,  2.42,  2.22,  45, -3.5, -4.0, 1.00, 1.00),
+            (-1.00, 1.65, 1.65, 1.35, 4, -2.42,  2.15,  32, -2.5,  2.5, 1.02, 1.04),
+            (-1.00, 1.50, 1.55, 1.25, 4,  2.38, -2.20,  64,  2.0, -3.0, 1.04, 0.98),
+            (-1.00, 2.25, 1.60, 1.20, 5, -2.35, -2.25,  18,  3.0,  2.0, 1.00, 1.02),
+            (-1.00, 1.95, 1.55, 1.25, 4,  2.42,  2.22,  45, -2.2, -2.5, 1.00, 1.00),
         ],
-        "mast": (0.48, 0.14, 6.62, 0.31),
+        "mast": (0.24, 0.08, 6.62, 0.31),
         "tail": ((0.88, 0.45), 1.85, 0.62, 0.38, 0.14, 0.25),
     },
     "b": {
         "blocks": [
-            (-1.00, 0.95, 3.60, 3.40, 6, -0.10,  0.12,   6, -2.0,  3.0, 1.05, 1.06),
-            ( 0.72, 1.92, 3.25, 3.00, 4,  0.38, -0.22,  38,  4.0, -5.0, 1.08, 0.98),
-            ( 1.68, 2.86, 2.88, 2.68, 5, -0.18,  0.24,  76, -5.5,  3.5, 1.02, 1.06),
-            ( 2.62, 3.66, 2.48, 2.25, 6,  0.36, -0.14,  18,  6.0, -4.0, 1.06, 0.96),
-            # Thin wedge stone tucked on the -X face
-            ( 3.46, 3.84, 1.38, 1.18, 4, -0.82, -0.18,  28,  5.5, -6.5, 1.18, 0.72),
-            # Broad overhanging shelf cantilevering strongly toward -X
-            ( 3.62, 4.68, 2.95, 2.75, 5, -0.64, -0.24, 108,  3.0, -6.5, 1.14, 0.92),
-            ( 4.46, 5.64, 2.15, 1.92, 4, -0.14,  0.24,  52, -5.0,  4.5, 1.04, 1.02),
-            ( 5.42, 6.80, 1.74, 1.48, 6, -0.52, -0.10,  14,  4.5, -3.5, 0.96, 1.08),
+            (-1.00, 0.95, 3.62, 3.40, 6, -0.08,  0.08,   6, -1.5,  2.0, 1.04, 1.04),
+            ( 0.72, 1.92, 3.18, 2.94, 4,  0.16, -0.10,  38,  2.2, -2.8, 1.04, 0.98),
+            ( 1.68, 2.86, 2.80, 2.58, 5, -0.10,  0.12,  76, -2.8,  2.0, 1.02, 1.04),
+            ( 2.62, 3.66, 2.42, 2.22, 6,  0.14, -0.08,  18,  2.8, -2.2, 1.03, 0.98),
+            # Interlocking dressing stone tucked on the -X face inside block 3
+            ( 3.36, 3.92, 2.12, 1.96, 4, -0.16, -0.08,  28,  2.5, -2.8, 1.04, 0.96),
+            # Stepped shoulder course kept squarely over block 4
+            ( 3.62, 4.68, 2.02, 1.86, 5, -0.18, -0.10, 108,  2.0, -2.5, 1.04, 0.96),
+            ( 4.46, 5.64, 1.80, 1.62, 4, -0.06,  0.10,  52, -2.5,  2.2, 1.02, 1.02),
+            ( 5.42, 6.80, 1.60, 1.38, 6, -0.22, -0.06,  14,  2.2, -2.0, 0.98, 1.04),
         ],
         "buttresses": [
-            (-1.00, 1.80, 1.62, 1.30, 5,  2.42,  2.22,  24, -4.0, -4.5, 1.02, 1.02),
-            (-1.00, 1.55, 1.60, 1.28, 4, -2.42, -2.20,  58,  4.5,  3.5, 1.00, 1.02),
-            (-1.00, 2.35, 1.58, 1.22, 4,  2.40, -2.18,  12,  3.5, -5.0, 1.02, 1.00),
-            (-1.00, 1.90, 1.58, 1.26, 5, -2.38,  2.24,  42, -5.0,  3.5, 1.00, 1.00),
+            (-1.00, 1.80, 1.62, 1.30, 5,  2.42,  2.22,  24, -2.5, -2.8, 1.02, 1.02),
+            (-1.00, 1.55, 1.60, 1.28, 4, -2.42, -2.20,  58,  2.8,  2.2, 1.00, 1.02),
+            (-1.00, 2.35, 1.58, 1.22, 4,  2.40, -2.18,  12,  2.2, -3.0, 1.02, 1.00),
+            (-1.00, 1.90, 1.58, 1.26, 5, -2.38,  2.24,  42, -2.8,  2.2, 1.00, 1.00),
         ],
-        "mast": (-0.52, -0.10, 6.60, 0.32),
+        "mast": (-0.22, -0.06, 6.60, 0.32),
         "tail": ((-0.92, 0.38), 1.92, 0.62, 0.38, 0.14, -0.28),
     },
     "c": {
         "blocks": [
-            (-1.00, 1.45, 3.68, 3.42, 4,  0.00,  0.05,  42,  2.0, -2.5, 1.08, 1.06),
-            ( 1.20, 2.95, 2.85, 2.60, 5, -0.44, -0.16,  14, -5.5,  4.5, 1.04, 1.04),
-            # Thin wedge stone jammed beneath wide tabletop overhang on +X
-            ( 2.74, 3.14, 1.48, 1.28, 4,  0.76,  0.22,  22, -6.0,  6.5, 1.24, 0.70),
-            # Chunky wide overhanging tabletop block shifted +X
-            ( 2.92, 4.78, 3.12, 2.90, 6,  0.46,  0.18,  68,  3.5, -4.5, 1.08, 0.96),
-            ( 4.54, 6.84, 2.18, 1.88, 5, -0.04, -0.20, 102, -4.5,  4.0, 1.02, 1.06),
+            (-1.00, 1.45, 3.68, 3.42, 4,  0.00,  0.04,  42,  1.5, -1.8, 1.05, 1.04),
+            ( 1.20, 2.95, 2.92, 2.66, 5, -0.14, -0.08,  14, -2.8,  2.4, 1.03, 1.02),
+            # Interlocking dressing stone seated firmly over block 1
+            ( 2.66, 3.30, 2.48, 2.32, 4,  0.10,  0.08,  22, -2.5,  2.8, 1.04, 0.96),
+            # Broad chunky tabletop stone staying within block 2's bearing footprint
+            ( 2.92, 4.78, 2.32, 2.12, 6,  0.12,  0.06,  68,  2.0, -2.2, 1.03, 0.98),
+            ( 4.54, 6.84, 1.94, 1.68, 5, -0.04, -0.10, 102, -2.4,  2.0, 1.02, 1.04),
         ],
         "buttresses": [
-            (-1.00, 2.10, 1.66, 1.34, 4, -2.42,  2.20,  16, -3.5,  4.5, 1.02, 1.00),
-            (-1.00, 1.95, 1.62, 1.30, 5,  2.42, -2.18,  52,  4.0, -4.0, 1.02, 1.02),
-            (-1.00, 2.40, 1.60, 1.24, 4,  2.38,  2.22,  28, -4.5, -3.5, 1.00, 1.02),
-            (-1.00, 1.75, 1.60, 1.28, 4, -2.40, -2.22,  66,  5.0,  3.0, 1.00, 1.00),
+            (-1.00, 2.10, 1.66, 1.34, 4, -2.42,  2.20,  16, -2.2,  2.8, 1.02, 1.00),
+            (-1.00, 1.95, 1.62, 1.30, 5,  2.42, -2.18,  52,  2.5, -2.5, 1.02, 1.02),
+            (-1.00, 2.40, 1.60, 1.24, 4,  2.38,  2.22,  28, -2.8, -2.2, 1.00, 1.02),
+            (-1.00, 1.75, 1.60, 1.28, 4, -2.40, -2.22,  66,  3.0,  2.0, 1.00, 1.00),
         ],
-        "mast": (-0.04, -0.20, 6.64, 0.34),
+        "mast": (-0.04, -0.10, 6.64, 0.34),
         "tail": ((0.62, -0.78), 1.78, 0.64, 0.40, 0.14, 0.22),
     },
 }
@@ -861,9 +883,11 @@ def cairn(base, variant):
 
     for k, (ylo, yhi, rlo, rhi, sides, cx, cz, yaw_d, tx_d, tz_d, sx, sz) in enumerate(p["blocks"]):
         tone = GRANITE_STONES[(k + (0 if variant == "a" else 1 if variant == "b" else 2)) % len(GRANITE_STONES)]
-        _stone_slab(base, ylo, yhi, rlo, rhi, sides, (cx, cz),
-                    math.radians(yaw_d), math.radians(tx_d), math.radians(tz_d),
-                    tone, r, rad_scale_x=sx, rad_scale_z=sz, asym=0.14)
+        # Seat every upper course deeply enough that tilted edges never open an air slice.
+        seated_lo = ylo if k == 0 else ylo - 0.45
+        _stone_slab(base, seated_lo, yhi, rlo, rhi, sides, (cx, cz),
+                    math.radians(yaw_d), math.radians(tx_d * 0.45), math.radians(tz_d * 0.45),
+                    tone, r, rad_scale_x=sx, rad_scale_z=sz, asym=0.08)
 
     for k, (ylo, yhi, rlo, rhi, sides, cx, cz, yaw_d, tx_d, tz_d, sx, sz) in enumerate(p["buttresses"]):
         tone = GRANITE_STONES[(k + 1) % len(GRANITE_STONES)]

@@ -14,6 +14,9 @@ const COARSER_M: Array[float] = [0.4, 1.4]
 # How far past its border a tile looks for what holds a piece of rock up. More than any overhang is wide.
 const HOLD_M := 12.0
 const SKIRT := Color(0.3, 0.0, 1.0, 1.0)
+const PLAIN_TONE := 0.83
+# Full blue is a skirt, so a streak stays well below it. crag_rock.gdshader has the same number.
+const STREAK_MOST := 0.45
 
 var CELLS := 50
 var LATTICE_M := 0.8
@@ -24,8 +27,13 @@ var _hold := 0
 
 var shape: CliffShape
 var points := PackedVector3Array()
+# Only of rock that was carved elsewhere. Built rock takes them from its faces.
+var normals := PackedVector3Array()
 var shade := PackedFloat32Array()
 var bare := PackedFloat32Array()
+# Only the bodies of a carved deck have these: how bright each is against the brightest, and water that ran down it.
+var tone := PackedFloat32Array()
+var streak := PackedFloat32Array()
 var faces := PackedInt32Array()
 var corner := Vector3.ZERO
 
@@ -40,8 +48,8 @@ var _planes: Array[PackedFloat32Array] = []
 var _cell_keys := PackedInt64Array()
 
 
-func _init(on: CliffShape.Ground, kind: Dictionary, salt: int) -> void:
-	shape = CliffShape.new(on, kind, salt)
+func _init(of: CliffShape) -> void:
+	shape = of
 
 
 func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
@@ -63,6 +71,7 @@ func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
 	_place_points()
 	_hold_behind_ground()
 	_hold_near_ground()
+	_hold_behind_ground()
 	_make_faces(quads, skirt)
 	return not faces.is_empty()
 
@@ -91,6 +100,17 @@ func _sample() -> bool:
 			_start[at] = _signs.size()
 			for level in range(low, high + 1):
 				_signs.append(1 if shape.solid(level * LATTICE_M) < 0.0 else 0)
+			# Near the world border the terrain stops and cannot back a carved hole; keep every rim block supported down to the ground while preserving the broken crest above it.
+			var wx := (_tx + a) * LATTICE_M
+			var wz := (_tz + c) * LATTICE_M
+			if maxf(absf(wx), absf(wz)) >= CliffShape.HALF - 8.0:
+				var saw_rock := false
+				for level in range(high, low - 1, -1):
+					var idx := _start[at] + level - low
+					if _signs[idx] == 1:
+						saw_rock = true
+					elif saw_rock:
+						_signs[idx] = 1
 	if any:
 		_drop_strays(1)
 		_drop_strays(0)
@@ -108,7 +128,10 @@ func _drop_strays(kind: int) -> void:
 	for at in SIDE * SIDE:
 		if _start[at] < 0:
 			continue
-		var side := at % SIDE == 0 or at % SIDE == SIDE - 1 or at < SIDE or at >= SIDE * (SIDE - 1)
+		var wx := (_tx + at % SIDE) * LATTICE_M
+		var wz := (_tz + at / SIDE) * LATTICE_M
+		var out_of_world := absf(wx) >= CliffShape.HALF or absf(wz) >= CliffShape.HALF
+		var side := not (kind == 1 and out_of_world) and (at % SIDE == 0 or at % SIDE == SIDE - 1 or at < SIDE or at >= SIDE * (SIDE - 1))
 		var base := 0 if kind == 1 else _high[at] - _low[at]
 		# Below its samples a column is all rock, above them all air, and what lies beside that hangs on to it.
 		var lowest := _high[at]
@@ -394,10 +417,21 @@ func _add_skirt() -> void:
 	var normal := _outward()
 	var inner := {}
 	for edge: Vector2i in open:
+		if not (shape.is_seam_open(points[edge.x]) or shape.is_seam_open(points[edge.y])):
+			continue
 		for p: int in [edge.x, edge.y]:
 			if not inner.has(p):
 				inner[p] = points.size()
-				points.append(points[p] - normal[p] * SKIRT_M)
+				var at := points[p]
+				var pushed := at - normal[p] * SKIRT_M
+				shape.stand_at(pushed.x, pushed.z)
+				if (pushed.y - shape.h) / shape.steepness - shape.most_out() > 0.0:
+					shape.stand_at(at.x, at.z)
+					pushed = at - Vector3(-shape.dhx, 1.0, -shape.dhz).normalized() * SKIRT_M
+					shape.stand_at(pushed.x, pushed.z)
+					if (pushed.y - shape.h) / shape.steepness - shape.most_out() > 0.0:
+						pushed = at
+				points.append(pushed)
 				shade.append(-1.0)
 		faces.append_array([edge.y, edge.x, inner[edge.x], edge.y, inner[edge.x], inner[edge.y]])
 
@@ -453,10 +487,15 @@ static func mesh_of(tiles: Array, from: Vector3) -> ArrayMesh:
 		var mine := PackedVector3Array()
 		for p in tile.points.size():
 			mine.append(tile.points[p] - from)
-			colors.append(Color(tile.shade[p], tile.bare[p], 0.0) if tile.shade[p] >= 0.0 else SKIRT)
+			if tile.shade[p] < 0.0:
+				colors.append(SKIRT)
+			elif tile.tone.is_empty():
+				colors.append(Color(tile.shade[p], tile.bare[p], 0.0, PLAIN_TONE))
+			else:
+				colors.append(Color(tile.shade[p], tile.bare[p], tile.streak[p] * STREAK_MOST, tile.tone[p]))
 		local.append_array(mine)
 		# The compact format needs normals. These are the mean over the faces around a point.
-		normals.append_array(tile._outward())
+		normals.append_array(tile._outward() if tile.normals.is_empty() else tile.normals)
 		var list: PackedInt32Array = tile.faces
 		for level in lists.size():
 			if level > 0:

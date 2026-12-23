@@ -7,7 +7,7 @@ const PlatformPin := preload("res://tests/support/platform_pin.gd")
 # while keeping Mac seed 21 and ALLOWANCE_S untouched (ruling ai).
 const SEED_LINUX := 14
 const SEED_MAC := 21
-# The fight's own allowance: 1.5 times posture_bands_reactor_test's grown median as pinned
+# The fight's own allowance: 1.5 times the grown median of the old alpha reactor sweep as pinned
 # before the 2026-10-18 stage re-pin (35.8 s). That re-pin measured grown at 31.23 s on
 # 102324cd and the stage, where seed 1's fight (52.95 s) was byte-identical, so tying the
 # allowance to the live pin turned this check red with no change to the fight.

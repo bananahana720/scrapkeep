@@ -71,13 +71,6 @@
       "reason": "reward tier pause policy is never read, so rare/ceremony drops ignore pause == calm"
     },
     {
-      "id": "core:src/core/lore_rows.gd:KEST_RESCUE_BANTER.skippable",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/core/lore_rows.gd",
-      "key": "KEST_RESCUE_BANTER.skippable",
-      "reason": "per-line skippable flag is never read at runtime (validated only by content_registry.gd)"
-    },
-    {
       "id": "core:src/core/lore_rows.gd:ROWS.skippable",
       "kind": "unread-key",
       "path": "sketches/core-loop/src/core/lore_rows.gd",
@@ -239,6 +232,27 @@
       "reason": "cracked wall has no cache; breaking it only grants the sprint_through codex note (no scrap or reward)"
     },
     {
+      "id": "park:destructible_rows[].group",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "destructible_rows[].group",
+      "reason": "read only by tests/destructibles_world1_test.gd, which counts the pieces of one wall as one; the game needs no group"
+    },
+    {
+      "id": "park:destructible_rows[].on_line",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "destructible_rows[].on_line",
+      "reason": "read only by tests/destructibles_world1_test.gd: a piece that stands on the line on purpose answers to the gates' rules"
+    },
+    {
+      "id": "park:destructible_rows[].spans",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "destructible_rows[].spans",
+      "reason": "read only by tests/destructibles_world1_test.gd: a gate that bridges a channel is seated by its two ends"
+    },
+    {
       "id": "park:destructible_rows[].shortcut",
       "kind": "unread-key",
       "path": "sketches/core-loop/src/world/park/park_*.json",
@@ -328,13 +342,6 @@
       "path": "sketches/core-loop/src/world/park/park_*.json",
       "key": "weather_rows[].handling",
       "reason": "weather handling modifier is never read, so storms and squalls do not change ball grip or feel"
-    },
-    {
-      "id": "park:works.rows",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "works.rows",
-      "reason": "read when the maps are baked (tools/park_works.gd draws the rows into works.bin), and the game reads that map"
     }
   ]
 }

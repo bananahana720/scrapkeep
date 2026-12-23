@@ -1,13 +1,40 @@
 extends RefCounted
 
-const WARN := 1.05
+# Long enough, for a ring this small, that a brake pulled half a second late still stops short of it.
+const WARN := 1.2
 const SPRAY := 0.32
-const LENGTH := 16.0
-const WIDTH := 12.0
-const STAMP_RADIUS := 7.0
-const WALL := 30.0
+# From one mark to the next.
+const EVERY := 2.5
+# In the first round, for a ball that only rolls: time to look at the pump and find the wheel.
+const ROLLS_EVERY := 7.5
+# A lost piece buys the player this long to look at it before the next mark is laid.
+const REST := 1.5
+const RADIUS := 5.0
+const HEIGHT := 2.5
+# Whoever swings round on the line must not be asked to brake just when it is time to let go. The next mark waits until the
+# ball has been off the line this long, so a good throw is in the mouth by then. But a line is no shelter: once a mark is
+# due, one full circle, or this many seconds for a ball that hardly goes round, is the longest it waits. Only once the lid
+# is up does it wait for the throw itself: the line parts soon after, so nobody hangs there for long.
+const OFF_LINE := 0.7
+const LONGEST := 6.0
+# The drum's floor is flat for 40 m around the pump. A mark ends where the wall begins.
+const FLOOR := 40.0 - RADIUS
+# Past this speed a mark no longer runs further ahead.
+const LEAD_SPEED := 30.0
+# The line draws the ball in this near and then round.
+const DRAWN := 12.0
+# How much of the way a rolling ball bends is seen, in radians a second, and how fast it is noticed.
+const BEND := 1.0
+const NOTICE := 0.15
+const STEPS := 12
+# The bank starts here. Whoever rides it stays above the water.
+const WALL := 28.0
+const RIM := 40.0
+# The flood ends here: against the bank at its own height, and at the way out where the floor stays level.
+const SHORE := 36.0
 const RISE := 1.5
-const FLOOD := 3.0
+# One burn for whoever stays in it from the first drop to the last, never a second.
+const FLOOD := 1.6
 const WATER_TOP := 1.11
 const DRY := 3.5
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -17,16 +44,23 @@ enum Wash { CLEAR, LOW, HIGH }
 
 var origin := Vector3.ZERO
 var strike := Vector3.ZERO
-var stamp := false
-var heading := Vector3.ZERO
 var warning := 0.0
 var spray := 0.0
 var surge
 var _cool := 0.40
-var _count := 0
+var _rest := 0.0
 var _met := false
+var _laid := false
+var _due := false
+var _off_line := INF
+var _circled := 0.0
+var _throws := false
+var _waited := 0.0
+var _last_at := Vector2.ZERO
 var _floor := HotFloor.new()
 var _opening := Vector3.ZERO
+var _way := Vector3.ZERO
+var _bend := 0.0
 
 
 # Vent to the far side of the incoming line. A rider can keep rolling
@@ -48,49 +82,102 @@ func change(next_surge) -> void:
 	spray = 0.0
 	if _opening.is_zero_approx():
 		_cool = 0.40
+	_rest = REST
 	surge = next_surge
+	_wait_anew()
 
 
-func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool) -> bool:
+# Water bursts up through one round piece of floor. The mark is laid once and never moves again. The next one waits
+# until the player can see the ball: `seen` is false while something hides it. `circling` says that the ball is on the line
+# and goes round the way that winds; then the next one waits too. `open` says that the lid is up while it does.
+func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool, seen := true, circling := false, open := false) -> bool:
 	spray = maxf(0.0, spray - dt)
+	_rest -= dt
+	_follow(dt, v)
+	var held := _holds_back(dt, ball, circling, open)
 	if warning > 0.0:
 		warning = maxf(0.0, warning - dt)
 		if warning > 0.0:
 			return false
 		spray = SPRAY
 		var offset := ball - strike
-		if stamp:
-			return Vector2(offset.x, offset.z).length() <= STAMP_RADIUS and absf(offset.y) < 2.5
-		return absf(offset.dot(heading)) <= LENGTH * 0.5 and absf(offset.cross(heading).y) <= WIDTH * 0.5 \
-				and absf(offset.y) < 2.5
+		return Vector2(offset.x, offset.z).length() <= RADIUS and absf(offset.y) < HEIGHT
 	# Once the pipe breaks the surge owns the wet floor. Give the
-	# returning jet a full warning on dry ground.
+	# next burst a full warning on dry ground.
 	if surge != null and (surge.elapsed < RISE + FLOOD or surge.front > surge.route.total):
 		return false
 	_cool -= dt
-	if _cool <= 0.0:
-		_count += 1
-		# The broken pipe vents through the floor. Mark the predicted
-		# landing once, then leave it there for the rider to dodge.
-		stamp = _opening.is_zero_approx() and _count % 4 != 1
+	var longer := ROLLS_EVERY - EVERY if phase == 1 and not swinging and _laid else 0.0
+	_due = _due or _cool <= -longer
+	if _due and held:
+		# The place meant for the entrance is past by the time the swing is over.
+		_opening = Vector3.ZERO
+	elif _due and _rest <= 0.0 and seen:
 		var aim := ball - origin
 		if not _opening.is_zero_approx():
 			aim = _opening
 			_opening = Vector3.ZERO
-		elif stamp or phase >= 2:
-			if swinging:
-				aim.y = 0.0
-				var radius := maxf(aim.length(), 6.0)
-				var spin := aim.cross(v).y / (radius * radius)
-				aim = aim.rotated(Vector3.UP, spin * WARN).limit_length(16.0)
-			else:
-				aim += v * WARN
+		elif phase > 1 or not swinging:
+			# Only the first ride on the line gets its marks behind it. Whoever just drives about has them on the way.
+			aim = ahead(ball, v, swinging) - origin
 		aim.y = 0.0
-		heading = aim.normalized() if aim.length() > 0.1 else Vector3.RIGHT
-		strike = origin + (aim.limit_length(33.0) if stamp else heading * clampf(aim.length(), 8.0, 30.0))
+		strike = origin + aim.limit_length(FLOOR)
 		warning = WARN
-		_cool = 1.4 if phase != 2 else 1.05
+		_cool = EVERY - WARN
+		_laid = true
+		_wait_anew()
 	return false
+
+
+func _wait_anew() -> void:
+	_due = false
+	_circled = 0.0
+	_waited = 0.0
+
+
+# Whether the swing holds the next mark back.
+func _holds_back(dt: float, ball: Vector3, circling: bool, open: bool) -> bool:
+	var at := Vector2(ball.x - origin.x, ball.z - origin.z)
+	_off_line = 0.0 if circling else _off_line + dt
+	if _due:
+		_circled += absf(_last_at.angle_to(at))
+		_waited += dt
+	_last_at = at
+	_throws = _off_line < OFF_LINE and (_throws or open)
+	return _throws or (_off_line < OFF_LINE and _circled < TAU and _waited < LONGEST)
+
+
+# How the ball's way over the floor bends, as a yaw.
+func _follow(dt: float, v: Vector3) -> void:
+	var way := Vector3(v.x, 0.0, v.z)
+	var rate := 0.0
+	if _way.length() > 1.0 and way.length() > 1.0:
+		rate = clampf(_way.signed_angle_to(way, Vector3.UP) / dt, -BEND, BEND)
+	_bend = lerpf(_bend, rate, 1.0 - exp(-dt / NOTICE))
+	_way = way
+
+
+# Where the ball will be when the water comes, if the player changes nothing. Rolling, it goes on in the same bend. On the
+# line it is drawn in and goes round faster the nearer it gets, as a skater does who pulls the arms in.
+func ahead(ball: Vector3, v: Vector3, swinging: bool) -> Vector3:
+	var motion := Vector3(v.x, 0.0, v.z).limit_length(LEAD_SPEED)
+	var dt := WARN / STEPS
+	if not swinging:
+		for step in STEPS:
+			motion = motion.rotated(Vector3.UP, _bend * dt)
+			ball += motion * dt
+		return ball
+	var arm := ball - origin
+	arm.y = 0.0
+	var reach := maxf(arm.length(), RADIUS)
+	var round_it := arm.cross(motion).y
+	var closing := minf(0.0, arm.dot(motion) / reach)
+	var near := reach
+	var turned := 0.0
+	for step in STEPS:
+		turned += round_it / (near * near) * dt
+		near = maxf(minf(near, DRAWN), near + closing * dt)
+	return origin + arm.rotated(Vector3.UP, turned) * (near / reach)
 
 
 func flood_level() -> float:
@@ -114,12 +201,12 @@ func step_surge(dt: float, ball: Vector3, v: Vector3) -> Wash:
 		surge.begin()
 		_met = false
 	var radius := Vector2(ball.x - origin.x, ball.z - origin.z).length()
-	var high := radius >= WALL or ball.y > origin.y + 2.8
+	var touching := ball.y - Tuning.RADIUS <= origin.y + WATER_TOP
 	# A small jump can clear the water without qualifying for a crest ride.
-	var touching := radius < WALL and ball.y - Tuning.RADIUS <= origin.y + WATER_TOP
-	if _floor.step(dt, flooded() and touching):
+	var high := ball.y > origin.y + 2.8 or (radius >= WALL and not touching)
+	if _floor.step(dt, flooded() and touching and radius < SHORE):
 		return Wash.LOW
-	if _met or surge.front < 0.0 or surge.front > surge.route.total or radius > 37.0 or not high:
+	if _met or surge.front < 0.0 or surge.front > surge.route.total or radius > RIM or not high:
 		return Wash.CLEAR
 	if not surge.push(ball, v).is_zero_approx():
 		_met = true

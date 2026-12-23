@@ -11,6 +11,7 @@ const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
+const DustDevil := preload("res://src/world/dust_devil.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const TramCar := preload("res://src/world/tram_car.gd")
@@ -106,6 +107,7 @@ const DOOR_SECONDS := 0.6
 const DOOR_MODEL := "res://assets/models/world_one/valve_door.glb"
 const DOOR_MODEL_SIZE := Vector3(12.0, 6.0, 1.0)
 const ZIP_MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
+const RingBeckon := preload("res://assets/shaders/ring_beckon.gdshader")
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
 const ZIP_MAST_SOCKET_Y := 10.0
 const ZIP_RING_OUTER_REF_R := 3.9
@@ -164,6 +166,8 @@ static func _poll_glbs() -> void:
 			var loaded := BackgroundLoads.take(path) as PackedScene
 			if loaded != null:
 				_store_loaded_glb(path, loaded)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(path)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(path)
 
@@ -232,6 +236,18 @@ static func _painted_unshaded(color: Color, tile_m := 1.6) -> StandardMaterial3D
 		mat.distance_fade_min_distance = 4.0
 		mat.distance_fade_max_distance = 8.0
 	return mat
+
+
+static func _steam_material() -> StandardMaterial3D:
+	return _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
+
+
+static func steam_view(mat: Material = null) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = PropMeshes.steam_puff_cloud()
+	view.material_override = mat if mat != null else _steam_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
 
 
 static func instantiate_landmark(landmark_id: String) -> Node3D:
@@ -339,6 +355,7 @@ var _strike
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
+var _beckon: ShaderMaterial
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
 var walls: Array[Dictionary] = []
@@ -435,7 +452,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_copper_mat = GuideMarks.make_world_pbr_material(world_num, Palette.COPPER, 0.62, 0.50, 2.4)
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
-	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
+	_steam_mat = _steam_material()
 	_bite_ring_mat = GuideMarks.make_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
@@ -563,7 +580,7 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 			item = {"spec": spec, "wall": CatchWall.new()}
 			add_child(item["wall"])
 			item["wall"].build(spec, ground)
-	if spec.has("finish"):
+	if spec.has("finish") and not spec.has("model"):
 		_machine_frame(spec, item)
 	return item
 
@@ -794,6 +811,8 @@ func reset() -> void:
 		l["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, l["spec"]["charge"], 0.0)
 		_set_bite_enabled(l.get("bite_body"), true)
 	for c in cables:
+		stand_still(c["spec"]["id"], false)
+		beckon(c["spec"]["id"], false)
 		c["rest"] = 0.0
 		c["bite_was_hooked"] = false
 		if c.get("car") != null:
@@ -1044,7 +1063,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if car != null:
 			car.listen(_ctx_field("deep_beat"))
 			car.step(delta, ball, velocity, hooked_cable or (touch_ride and not riding))
-		if riding or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
+		if riding or c["still"] or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
 			kit.drop_line("ride")
@@ -1996,8 +2015,10 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
 	if _zip_ring_scene == null and ResourceLoader.exists(ZIP_RING_MODEL):
 		_zip_ring_scene = load(ZIP_RING_MODEL) as PackedScene
+	var ring: Node3D
 	if _zip_ring_scene != null:
 		var ring_node := _zip_ring_scene.instantiate() as Node3D
+		ring = ring_node
 		ring_node.name = String(spec["id"]) + "_ShackleRing"
 		_dress_grapple_glb(ring_node)
 		ClearViewProps.mark(ring_node, _clear_paints)
@@ -2028,18 +2049,25 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var bite_r := maxf(CABLE_BITE_MIN_R, minf(float(spec["radius"]) * 0.55, clearance))
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
-	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
+	# A `hung` ring is held by what is built above it.
+	if not spec.get("hung", false):
+		_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
 	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
+	var lamps: Node3D
 	if not roped and guide_marks != null and is_instance_valid(guide_marks):
-		guide_marks.cable(String(spec["id"]), from, to, spec)
+		lamps = guide_marks.cable(String(spec["id"]), from, to, spec)
 	var car: TramCar = null
 	if spec.has("car"):
 		car = TramCar.new()
 		car.name = String(spec["id"]) + "_Car"
 		car.setup(from, to, spec["car"])
 		add_child(car)
-	return {"spec": spec, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
+	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false, "car": car}
+
+
+func valve_open(id: String) -> bool:
+	return valves.any(func(v): return v["spec"]["id"] == id and v["open"])
 
 
 func _build_valve(spec: Dictionary) -> Dictionary:
@@ -2726,6 +2754,13 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 func _build_thermal(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var base: Vector3 = ground.call(at.x, at.y, 0.0)
+	if _recipe_of(spec) == "dust_devil":
+		var devil := DustDevil.new()
+		devil.name = "DustDevil"
+		devil.position = base
+		devil.build(float(spec["radius"]), float(spec["height"]), FxLibrary.erosion_atlas())
+		add_child(devil)
+		return {"spec": spec, "base": base}
 	var column := MeshInstance3D.new()
 	var th := float(spec["height"])
 	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, th)
@@ -2813,11 +2848,8 @@ static func _needle(needle: MeshInstance3D, g: float) -> void:
 
 
 func _puff(at: Vector3, size: float) -> void:
-	var node := MeshInstance3D.new()
-	node.mesh = PropMeshes.steam_puff_cloud()
 	var puff_mat: StandardMaterial3D = (_steam_mat as StandardMaterial3D).duplicate() as StandardMaterial3D if _steam_mat is StandardMaterial3D else null
-	node.material_override = puff_mat if puff_mat != null else _steam_mat
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var node := steam_view(puff_mat if puff_mat != null else _steam_mat)
 	node.position = to_local(at) if is_inside_tree() else at
 	add_child(node)
 	_puffs.append({"node": node, "mat": puff_mat, "alpha": puff_mat.albedo_color.a if puff_mat != null else 0.55, "left": PUFF_SECONDS, "size": size})
@@ -2846,6 +2878,35 @@ func bite_bodies() -> Array[Node3D]:
 			if b != null and is_instance_valid(b):
 				out.append(b)
 	return out
+
+
+# A cable that stands still takes nobody, by touch or by hook, and its lamps are out.
+func stand_still(id: String, still: bool) -> void:
+	for c in cables:
+		if String(c["spec"]["id"]) == id and bool(c["still"]) != still:
+			c["still"] = still
+			_set_bite_enabled(c["bite_body"], not still)
+			if guide_marks != null and is_instance_valid(guide_marks):
+				guide_marks.stand_still(c["lamps"], still)
+
+
+# A slow bright pulse on the ring where this cable takes the ball, for whoever looks for a way up.
+func beckon(id: String, on: bool) -> void:
+	for c in cables:
+		if String(c["spec"]["id"]) != id or c["ring"] == null:
+			continue
+		if on and _beckon == null:
+			_beckon = ShaderMaterial.new()
+			_beckon.shader = RingBeckon
+		if on:
+			_beckon.set_shader_parameter("beat", 0.0 if MotionPrefs.reduced_motion else 1.0)
+			_beckon.set_shader_parameter("strength", FlashGuard.info(1.6) if FlashGuard.on else 1.6)
+		for view: MeshInstance3D in c["ring"].find_children("*", "MeshInstance3D", true, false):
+			view.material_overlay = _beckon if on else null
+
+
+func has_cable(id: String) -> bool:
+	return cables.any(func(c: Dictionary) -> bool: return String(c["spec"]["id"]) == id)
 
 
 func grapple_targets() -> Array[Dictionary]:

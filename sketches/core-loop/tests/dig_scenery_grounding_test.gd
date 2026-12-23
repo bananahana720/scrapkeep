@@ -3,6 +3,7 @@ extends SceneTree
 # Lasting grounding guard for hand-placed and batched scenery pieces on the Pit (stage 3)
 # and the Sinkhole (stage 4). Every arch, cut face, rubble/strut/shell/timber piece, swing frame,
 # lamp post, and rail base must sit on or in the ground at its feet with <= 0.5 m of air below.
+# A heap of rubble has a flat underside, so it lies in the ground over its whole footprint.
 # Includes a planted fault using the old floating arch near the Pit adit (-385, 185).
 
 const T := preload("res://tests/support/t.gd")
@@ -57,6 +58,7 @@ func _check_stage(stage: int) -> void:
 	await process_frame
 
 	var checked := 0
+	var heaps := 0
 	var bad: Array[String] = []
 
 	for mmi: MultiMeshInstance3D in scenery.find_children("*", "MultiMeshInstance3D", true, false):
@@ -73,7 +75,15 @@ func _check_stage(stage: int) -> void:
 				var air := _box_foot_max_air(xf, mmi.multimesh.mesh.get_aabb(), ground_h, true)
 				if air > MAX_AIR_M:
 					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
-		elif nm.begins_with("w2_block_") or nm.begins_with("w2_scree_") or nm.begins_with("ml_"):
+		elif nm.begins_with("w2_block_") or nm.begins_with("w2_scree_"):
+			var heap := mmi.multimesh.mesh.get_aabb()
+			for xf: Transform3D in _placements(mmi):
+				checked += 1
+				heaps += 1
+				var air := DigScenery.rubble_air(xf, heap, sites.height)
+				if air > 0.0:
+					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
+		elif nm.begins_with("ml_"):
 			var kit_aabb := mmi.multimesh.mesh.get_aabb()
 			for xf: Transform3D in _placements(mmi):
 				checked += 1
@@ -81,7 +91,7 @@ func _check_stage(stage: int) -> void:
 				if air > MAX_AIR_M:
 					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
 		elif nm.begins_with("cut_face_") or nm.begins_with("copper_vein_face_") or nm.begins_with("rubble_cluster_") \
-				or nm.begins_with("strut_") or nm.begins_with("shell_") or nm.begins_with("timber_rock_strut_"):
+				or nm.begins_with("strut_") or nm.begins_with("shell_"):
 			var mesh_aabb := mmi.multimesh.mesh.get_aabb()
 			for xf: Transform3D in _placements(mmi):
 				checked += 1
@@ -168,7 +178,17 @@ func _check_stage(stage: int) -> void:
 	_t.check("%s every hand-placed piece stands on or in ground (<= %.1fm air)" % [map_id, MAX_AIR_M],
 		bad.is_empty(), "%d floating of %d: %s" % [bad.size(), checked, str(bad.slice(0, 6))])
 
+	_t.check("%s still has rubble round its walls" % map_id, heaps >= 10, "%d heaps" % heaps)
+
 	if map_id == "park_pit":
+		# Planted fault: a heap 5.3 m wide standing level on a slope of 23 degrees, and one half over a lip.
+		var heap := AABB(Vector3(-2.64, -0.55, -1.94), Vector3(5.28, 1.3, 3.94))
+		_t.check("planted: a heap level on a steep slope hangs", DigScenery.rubble_air(Transform3D.IDENTITY, heap,
+			func(at: Vector2) -> float: return at.x * tan(deg_to_rad(23.0))) > 0.0, "")
+		_t.check("planted: a heap half over a lip hangs", DigScenery.rubble_air(Transform3D.IDENTITY, heap,
+			func(at: Vector2) -> float: return 0.0 if at.y < 1.0 else -20.0) > 15.0, "")
+		_t.check("planted: the same heap on level ground lies in it", DigScenery.rubble_air(Transform3D.IDENTITY, heap,
+			func(_at: Vector2) -> float: return 0.0) < 0.0, "")
 		# Planted fault: old floating arch near the adit (-385, 185) using old min(hc, hl, hr) seating.
 		var old_at := Vector2(-385.0, 185.0)
 		var old_yaw := deg_to_rad(108.0)

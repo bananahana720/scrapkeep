@@ -107,6 +107,9 @@ func _reserved(id: String) -> bool:
 	# (combat/rogue.gd), which sit outside the roster and the document.
 	if row["owner_kind"] == "rogue":
 		return Rogue.ROWS.has(String(row["owner"]))
+	# 2026-12-23: a Warden whose fight has blows of its own names them here, outside the document.
+	if row["owner_kind"] == "warden":
+		return true
 	return row["owner_kind"] == "roster" and (owner.has("world") or owner.has("priority"))
 
 
@@ -182,6 +185,10 @@ func _check_references() -> void:
 			"boss":
 				if owner != "brindle":
 					bad.append("%s boss %s" % [id, owner])
+			"warden":
+				# The source of a Warden's hits, whatever family it is of.
+				if owner != "warden":
+					bad.append("%s warden %s" % [id, owner])
 			"class":
 				var def := ClassDef.by_id(owner)
 				if def == null:

@@ -58,31 +58,32 @@ func _cage_check(cage, pilot_file: String) -> void:
 				and arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size(),
 				part_name + " draws its exported vertex colours")
-	_check(cage.find_children("*", "CollisionObject3D", true, false).is_empty(), "rescue has no new physics bodies")
+	# The bars are solid since a hit opens the cage: one body, their box, and nothing else.
+	var bodies: Array = cage.find_children("*", "CollisionObject3D", true, false)
+	_check(bodies.size() == 1 and bodies[0] is StaticBody3D and bodies[0].name == &"CageBars", "the cage's only physics body is its bars")
 	var pilot := cage.find_child("AnimatedPilot", true, false) as Node3D
 	_check(pilot != null and pilot.scene_file_path.ends_with(pilot_file), "correct existing pilot is seated")
 	if pilot != null:
 		_check(_coloured(pilot) > 0, "pilot consumes vertex-colour materials")
 		_check(is_equal_approx(cage._pilot.rotation.y, PI), "pilot faces the gate opening")
 	_check(cage.family == "ally" and cage._signal.emission.is_equal_approx(Interactables.color("ally")), "ally role is retained")
-	var latch := cage._latch.transform as Transform3D
-	var locked_energy: float = cage._signal.emission_energy_multiplier
 	_check(not cage.spent and not cage.breaking and cage._bars.visible, "locked gate is visible")
 	_check(cage.ready_now() and is_equal_approx(cage.gauge(), -1.0) and cage.terms() != "", "locked cage ready with -1 gauge and prompt terms")
 	_check(cage._animator != null and cage._animator.assigned_animation == "slump", "locked pilot is slumped")
 	cage.fire()
 	_check(not cage.ready_now() and is_equal_approx(cage.gauge(), 0.0), "breaking cage leaves ready_now and starts gauge at 0")
-	_check(cage.breaking and cage._signal.emission_energy_multiplier != locked_energy, "freeing immediately changes latch light")
+	_check(cage.breaking and not cage._bars.visible and cage._open_walls.visible, "the door flies on the hit itself")
 	cage.tick(Site.BREAK_SECONDS * 0.5)
 	_check(is_equal_approx(cage.gauge(), 0.5), "halfway break gauge reaches 0.5")
-	_check(not cage._latch.transform.is_equal_approx(latch) and cage._bars.visible and not cage.spent, "freeing moves latch before completion")
+	_check(not cage.spent and cage._pilot != null, "the pilot is still getting up")
 	_check(cage._animator != null and cage._animator.assigned_animation == "heave", "freeing pilot braces against the lock")
 	cage.tick(Site.BREAK_SECONDS * 0.5)
 	var freed_gate := cage.find_child("CageGate", true, false) as MeshInstance3D
 	_check(cage.spent and not cage._bars.visible and freed_gate != null
-		and absf(cage._freed_wall.rotation.x) > deg_to_rad(60.0)
-		and cage._animator != null and cage._animator.assigned_animation == "unlock",
-		"freed folds the exit wall and pilot cheers")
+		and absf(cage._freed_wall.rotation.x) > deg_to_rad(60.0), "freed folds the exit wall")
+	var out = game.presentation.neighbours.freed()
+	_check(cage._pilot == null and out != null and out.find_child("AnimatedPilot", true, false) == pilot,
+		"the same pilot is out of the cage, with the neighbours")
 	_check(rescued.count(cage.quest) == 1, "rescue event emitted once")
 	_check(game.world.rescue.is_done(cage.quest), "completed rescue recorded on site: " + cage.quest)
 	cage.fire()
@@ -122,7 +123,7 @@ func _run() -> void:
 		tris += arrays[Mesh.ARRAY_INDEX].size() / 3
 	print("rescue cage budget: %d T / %d V / %d D" % [tris, verts, parts.size()])
 	_check(tris > 0 and tris <= 1100 and verts <= 2100 and parts.size() == 4, "cage asset budget")
-	_check(Site.BREAK_SECONDS == 2.0 and Site.RING_RADIUS == 4.0, "rescue constants unchanged")
+	_check(Site.BREAK_SECONDS == 0.25 and Site.RING_RADIUS == 4.0, "the cage opens while the ball is still there")
 	_finish()
 
 

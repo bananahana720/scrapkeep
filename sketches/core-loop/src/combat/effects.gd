@@ -28,13 +28,27 @@ const QUAKE_SEGMENTS := 32
 const PRESS_POP := 0.4
 const STATUS_ARC_CAP := 18
 const STATUS_ARC_LIFE := 0.14
+const BOLT_LIFE := 0.4
+const BOLT_CAP := 16
+const BOLT_ALPHA := 0.9
+# The thick lines are the ball's own. None is drawn as a surface close to the lens, or wider than this share of the
+# picture, so one that passes the camera cannot cover what is ahead.
+const LENS_GONE_M := 3.0
+const LENS_WHOLE_M := 5.0
+const LENS_CUT_M := 1.5
+const LENS_SHARE := 1.0 / 30.0
 
 var _arcs: Array = []
 var _rings: Array = []
 var _sparks: Array = []
 var _beams: Array = []
+var _bolts: Array = []
 var _flair: Array = []
 var _mesh: ImmediateMesh
+# The thick lines' surface is opened by the first piece drawn: one with no point in it cannot be closed.
+var _thick_open := false
+var _thin: StandardMaterial3D
+var _thick: StandardMaterial3D
 var _weight: BlastWeight
 var _chips: ShotChips
 var _arc_rng := RandomNumberGenerator.new()
@@ -51,13 +65,8 @@ func setup() -> void:
 	var view := MeshInstance3D.new()
 	view.mesh = _mesh
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.render_priority = PRIORITY
-	view.material_override = mat
+	_thin = _material()
+	_thick = _material(true)
 	view.top_level = true
 	add_child(view)
 	_weight = BlastWeight.new()
@@ -71,24 +80,37 @@ func setup() -> void:
 	set_process(false)
 
 
-static func warm_views() -> Array[Node3D]:
-	var view := MeshInstance3D.new()
-	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_LINES)
-	im.surface_set_color(Color.WHITE)
-	im.surface_add_vertex(Vector3.ZERO)
-	im.surface_set_color(Color.WHITE)
-	im.surface_add_vertex(Vector3.UP * 0.5)
-	im.surface_end()
-	view.mesh = im
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+static func _material(fades_at_lens := false) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = PRIORITY
-	view.material_override = mat
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if fades_at_lens:
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		mat.distance_fade_min_distance = LENS_GONE_M
+		mat.distance_fade_max_distance = LENS_WHOLE_M
+	return mat
+
+
+static func warm_views() -> Array[Node3D]:
+	var view := MeshInstance3D.new()
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES, _material())
+	im.surface_set_color(Color.WHITE)
+	im.surface_add_vertex(Vector3.ZERO)
+	im.surface_set_color(Color.WHITE)
+	im.surface_add_vertex(Vector3.UP * 0.5)
+	im.surface_end()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material(true))
+	for corner in [Vector3.ZERO, Vector3.UP * 0.5, Vector3.RIGHT * 0.5]:
+		im.surface_set_color(Color.WHITE)
+		im.surface_add_vertex(corner)
+	im.surface_end()
+	view.mesh = im
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var out: Array[Node3D] = [view]
 	var weight := BlastWeight.new()
 	out.append_array(weight.warm_views())
@@ -135,6 +157,36 @@ func spark(at: Vector3, color: Color) -> void:
 func beam(from: Vector3, to: Vector3, color: Color, life: float) -> void:
 	_beams.append({"from": from, "to": to, "color": color, "life": life, "span": life})
 	set_process(true)
+
+
+# A thick bolt of lightning. It keeps one shape and fades, so it is seen at speed and does not flicker.
+func bolt(from: Vector3, to: Vector3, color: Color, width: float) -> void:
+	var points := PackedVector3Array([from])
+	var jitter := minf(1.6, from.distance_to(to) * 0.08)
+	for i in range(1, ARC_SEGMENTS):
+		points.append(from.lerp(to, float(i) / ARC_SEGMENTS)
+			+ Vector3(_arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0)) * jitter)
+	points.append(to)
+	ribbon(points, color, width)
+
+
+# A thick line through these points, seen from every side, that fades.
+func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
+	if _bolts.size() >= BOLT_CAP:
+		_bolts.pop_front()
+	_bolts.append({"points": points, "color": color, "width": width, "life": BOLT_LIFE})
+	set_process(true)
+
+
+# A ram through a machine: a bow wave thrown to both sides and a crest over it.
+func bow_wave(at: Vector3, way: Vector3, reach: float, color: Color, crest: Color) -> void:
+	var side := Vector3(-way.z, 0.0, way.x)
+	for row in [[side, 0.12, color, 0.55], [-side, 0.12, color, 0.55], [side * 0.55, 0.85, crest, 0.32], [-side * 0.55, 0.85, crest, 0.32]]:
+		var points := PackedVector3Array()
+		for i in 6:
+			var t := float(i) / 5.0
+			points.append(at + way * (1.4 - 2.2 * t * t) + (row[0] as Vector3) * reach * t + Vector3.UP * (reach * float(row[1]) * sin(t * PI * 0.6) + 0.2))
+		ribbon(points, row[2], row[3])
 
 
 func bit_hit(bit_name: String, point: Vector3, dir: Vector3, aim := Vector3.ZERO, fork_deg := Bolts.SPLIT_ANGLE_DEG) -> void:
@@ -201,6 +253,7 @@ func clear() -> void:
 	if _chips != null:
 		_chips.clear()
 	_beams.clear()
+	_bolts.clear()
 	_flair.clear()
 	_arcs.clear()
 	_rings.clear()
@@ -210,7 +263,7 @@ func clear() -> void:
 
 
 func live_mark_count() -> int:
-	return _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _flair.size()
+	return _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _bolts.size() + _flair.size()
 
 
 func _process(delta: float) -> void:
@@ -222,14 +275,16 @@ func _process(delta: float) -> void:
 		_sparks = _age(_sparks, delta)
 	if not _beams.is_empty():
 		_beams = _age(_beams, delta)
+	if not _bolts.is_empty():
+		_bolts = _age(_bolts, delta)
 	if not _flair.is_empty():
 		_flair = _age(_flair, delta)
-	if _arcs.is_empty() and _rings.is_empty() and _sparks.is_empty() and _beams.is_empty() and _flair.is_empty():
+	if _arcs.is_empty() and _rings.is_empty() and _sparks.is_empty() and _beams.is_empty() and _bolts.is_empty() and _flair.is_empty():
 		_mesh.clear_surfaces()
 		_mesh_accum = 0.0
 		set_process(false)
 		return
-	var total := _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _flair.size()
+	var total := _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _bolts.size() + _flair.size()
 	if total > 0:
 		_mesh_accum += delta
 		if _mesh_accum < 0.022 and _mesh.get_surface_count() > 0:
@@ -238,7 +293,14 @@ func _process(delta: float) -> void:
 	else:
 		_mesh_accum = 0.0
 	_mesh.clear_surfaces()
-	_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	for entry in _bolts:
+		_draw_bolt(entry)
+	if _thick_open:
+		_mesh.surface_end()
+		_thick_open = false
+	if total == _bolts.size():
+		return
+	_mesh.surface_begin(Mesh.PRIMITIVE_LINES, _thin)
 	for entry in _arcs:
 		_draw_arc(entry)
 	for entry in _rings:
@@ -270,6 +332,10 @@ static func beam_alpha(entry: Dictionary) -> float:
 	return entry["color"].a * clampf(entry["life"] / entry["span"], 0.0, 1.0)
 
 
+static func bolt_alpha(entry: Dictionary) -> float:
+	return FlashGuard.info(entry["color"].a * BOLT_ALPHA * clampf(entry["life"] / BOLT_LIFE, 0.0, 1.0))
+
+
 static func flair_alpha(entry: Dictionary) -> float:
 	return FlashGuard.info(entry["color"].a * float(entry["shade"]) * clampf(entry["life"] / entry["span"], 0.0, 1.0))
 
@@ -284,6 +350,8 @@ func brightest() -> float:
 		best = maxf(best, spark_alpha(entry))
 	for entry in _beams:
 		best = maxf(best, beam_alpha(entry))
+	for entry in _bolts:
+		best = maxf(best, bolt_alpha(entry))
 	for entry in _flair:
 		best = maxf(best, flair_alpha(entry))
 	return best
@@ -319,6 +387,54 @@ func _draw_arc(entry: Dictionary) -> void:
 			point += Vector3(_arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0)) * jitter
 		_line(previous, point, color)
 		previous = point
+
+
+# Two crossed ribbons, so it has the same width from every side.
+func _draw_bolt(entry: Dictionary) -> void:
+	var points: PackedVector3Array = entry["points"]
+	var color := Color(entry["color"], bolt_alpha(entry))
+	var half := float(entry["width"]) * 0.5
+	var lens := get_viewport().get_camera_3d()
+	var eye := Vector3.ZERO
+	var way := Vector3.ZERO
+	# Half of the widest a line may be, for each metre it is in front of the lens.
+	var per_metre := 0.0
+	if lens != null:
+		eye = lens.global_position
+		way = -lens.global_basis.z
+		var frame := lens.get_viewport().get_visible_rect().size
+		var wide := frame.x / frame.y if lens.keep_aspect == Camera3D.KEEP_HEIGHT else 1.0
+		per_metre = tan(deg_to_rad(lens.fov) * 0.5) * wide * LENS_SHARE
+	for i in points.size() - 1:
+		var a := points[i]
+		var b := points[i + 1]
+		if a.is_equal_approx(b):
+			continue
+		var along := (b - a).normalized()
+		var across := along.cross(Vector3.RIGHT if absf(along.y) > 0.9 else Vector3.UP).normalized()
+		var half_a := half
+		var half_b := half
+		if lens != null:
+			var deep_a := (a - eye).dot(way)
+			var deep_b := (b - eye).dot(way)
+			if maxf(deep_a, deep_b) <= LENS_CUT_M:
+				continue
+			# Cut where it comes up to the lens, so the widths between the two ends stay under the limit too.
+			if deep_a < LENS_CUT_M:
+				a = a.lerp(b, (LENS_CUT_M - deep_a) / (deep_b - deep_a))
+			elif deep_b < LENS_CUT_M:
+				b = b.lerp(a, (LENS_CUT_M - deep_b) / (deep_a - deep_b))
+			half_a = minf(half, maxf(deep_a, LENS_CUT_M) * per_metre)
+			half_b = minf(half, maxf(deep_b, LENS_CUT_M) * per_metre)
+		if not _thick_open:
+			_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _thick)
+			_thick_open = true
+		for side in [across, along.cross(across)]:
+			var from: Vector3 = side * half_a
+			var to: Vector3 = side * half_b
+			for corner in [a - from, a + from, b + to, a - from, b + to, b - to]:
+				_mesh.surface_set_color(color)
+				_mesh.surface_add_vertex(corner)
 
 
 func _draw_ring(entry: Dictionary) -> void:

@@ -33,6 +33,7 @@ common/physics_interpolation=true
 
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
+textures/decals/filter=5
 
 [shader_globals]
 
@@ -51,6 +52,11 @@ bowl_rise={
 cliff_cut={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+
+tick_crack={
+"type": "vec2",
+"value": Vector2(0, 0)
 }
 
 horde_clear_effects={
@@ -132,6 +138,14 @@ threat_fill_scale={
 water_flow_scale={
 "type": "float",
 "value": 1.0
+}
+water_waves={
+"type": "sampler2D",
+"value": "res://assets/textures/water/water_waves.png"
+}
+water_foam={
+"type": "sampler2D",
+"value": "res://assets/textures/water/water_foam.png"
 }
 water_basin={
 "type": "vec4",

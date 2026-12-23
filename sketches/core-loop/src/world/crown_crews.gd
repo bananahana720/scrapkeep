@@ -3,6 +3,8 @@ extends RefCounted
 # The same enemies work the machine and defend it. Spawn on approach,
 # outside the throw corridor. A released worker never returns to the post.
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const WAKE_M := 108.0
 const NOTICE_M := 17.0
 
@@ -118,14 +120,14 @@ func _dress(s: Station, parent: Node3D) -> void:
 
 
 func _animate(s: Station) -> void:
-	var stroke := sin(_time * 2.8)
+	var stroke := WorkStrokes.to_and_fro(_world.ctx.work_tick.work()) * 2.0 - 1.0
 	if s.home.enemy in ["ballast_heavy", "gap_net"]:
 		s.moving.position.y = stroke * 0.84
 	else:
 		s.moving.position.x = stroke
 
 
-func _bar(parent: Node3D, at: Vector3, size: Vector3, color := Color("efd79c")) -> void:
+func _bar(parent: Node3D, at: Vector3, size: Vector3, color := Color("a9824f")) -> void:
 	var part := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -133,7 +135,7 @@ func _bar(parent: Node3D, at: Vector3, size: Vector3, color := Color("efd79c")) 
 	mat.albedo_color = color
 	mat.emission_enabled = true
 	mat.emission = color * 0.27
-	mesh.material = mat
+	mesh.material = ClearViewProps.material(mat)
 	part.mesh = mesh
 	parent.add_child(part)
 	part.position = at

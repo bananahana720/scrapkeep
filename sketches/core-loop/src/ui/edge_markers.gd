@@ -3,10 +3,12 @@ extends Control
 # Marks read the picture after every camera correction of the frame, or they trail their target.
 const AFTER_LENS := 120
 const SimClock := preload("res://src/core/sim_clock.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const Activities := preload("res://src/world/activities.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
@@ -15,7 +17,6 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
-const Roster := preload("res://src/combat/roster.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -74,24 +75,31 @@ const BEHIND := 0.1
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
+# Between the gauge or the tools and the point of a mark that goes round them. More than half a lamp,
+# which hangs lower than its point when the way is nearly level.
+const CORNER_AIR := 46.0
+# A goal that passes behind the ball changes its side at once. The lamp goes there along the edge: half
+# way round in a quarter of a second.
+const GLIDE_RAD_S := PI / 0.25
+const GLIDE_LANDS := 0.35
+const CREW_GAIN_M := 4.0
 # In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
 # own head stands at the edge.
-const HEADS := {
-	"dam": preload("res://assets/ui/signs/heads/dam.svg"),
-	"reactor": preload("res://assets/ui/signs/heads/reactor.svg"),
-	"hive": preload("res://assets/ui/signs/heads/hive.svg"),
-	"hand": preload("res://assets/ui/signs/heads/hand.svg"),
-	"brindle": preload("res://assets/ui/signs/heads/brindle.svg"),
-	"waking": preload("res://assets/ui/signs/heads/waking.svg"),
-	"mind": preload("res://assets/ui/signs/heads/mind.svg"),
-}
 const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
+const HEAD_POINT := 14.0
 const HEAD_LIFT_M := 2.0
+# How far from the machine's middle that points at it, in metres, and in pixels at least and at most.
+const BESIDE_M := 5.0
+const BESIDE_PX := Vector2(40.0, 150.0)
+# Metres above the lens for each metre behind it: from here on a machine out of the picture is over
+# the player and its head stands at the top, and below here it is behind them.
+const OVER_FROM := 1.2
+const OVER_UNTIL := 0.8
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
-const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+const MOUNT_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 
 var game
 var objective_id := ""
@@ -101,10 +109,14 @@ var engaged := false
 var foe: Node3D
 # The open boss carries the "hit this now" mark itself.
 var foe_open := false
+# While a picture explains the machine, its head stands beside it even in plain sight.
+var point_out := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
 var keep_clear: Array[Rect2] = []
 var sign_rects: Array[Rect2] = []
+# The gauge and the tools, which stand in the bottom left corner.
+var corner_rects: Array[Rect2] = []
 var discovered := {}
 var _doors_cache: Array[Dictionary] = []
 var _doors_map_id := 0
@@ -130,12 +142,15 @@ var _targets_overlays: Array = []
 var _targets_cache: Array[Dictionary] = []
 var _shown: Array[Dictionary] = []
 var _slide := {}
+var _lamp_way := Vector2.ZERO
+var _crew_led: Node3D
 var _incoming := {}
 var _here_close := false
 var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
+var _foe_over := false
 var _by_warden := false
 var _left_behind := {}
 var _lead_at := Vector3.INF
@@ -160,15 +175,18 @@ func setup(game_ref) -> void:
 		discovered.clear()
 		_incoming.clear()
 		_edge_latched.clear()
+		_lamp_way = Vector2.ZERO
 		_reset_pocket_caches())
 	game.events.event_announced.connect(note_incoming)
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool):
 		_incoming.clear()
 		_edge_latched.clear()
+		_lamp_way = Vector2.ZERO
 		_reset_pocket_caches())
 	game.events.stage_content_cleared.connect(func(_reason: String):
 		_incoming.clear()
-		_edge_latched.clear())
+		_edge_latched.clear()
+		_lamp_way = Vector2.ZERO)
 	game.events.event_started.connect(func(id: String): _incoming.erase(id))
 	game.events.event_ended.connect(func(id: String, _outcome: String): _incoming.erase(id))
 
@@ -233,10 +251,21 @@ func targets() -> Array[Dictionary]:
 				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
+			elif objective_id == Objectives.IN_TUBE:
+				pass
+			elif game.world != null and game.world.warden_asleep():
+				var job: Vector3 = game.world.warden_release().open_job_at(game.player.shown_position())
+				if job.is_finite():
+					out.append({"at": job, "kind": "route_opened", "icon": Objectives.glyph("find_activity"), "mark": true})
 			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
 				pass
 			elif flow.sealed and is_instance_valid(flow.warden):
-				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				# A fight that sends the ball from place to place: the arrow goes where the goal line does, or nowhere.
+				var to = flow.warden.where_now() if flow.warden.has_method("where_now") else null
+				if to == null:
+					out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				elif to.is_finite():
+					out.append({"at": to, "kind": "warden_engaged", "icon": _row_icon()})
 			elif game.beacon != null:
 				out.append({"at": game.beacon.global_position, "kind": "beacon_charge_changed", "state": game.beacon.state_id(), "icon": _glyph("obj_beacon")})
 			if near_warden():
@@ -244,7 +273,7 @@ func targets() -> Array[Dictionary]:
 			for target in incoming_targets():
 				if worth_turning(target.at, _latch_key(target)):
 					out.append(target)
-			if not engaged:
+			if not engaged and not _thanking():
 				var gate = flow.get("gate")
 				var stop: Dictionary = gate.job_target() if gate != null and gate.has_method("job_target") else {}
 				if not stop.is_empty() and not worth_turning(stop.at, "job"):
@@ -254,7 +283,7 @@ func targets() -> Array[Dictionary]:
 						"icon": Objectives.glyph("find_activity"), "mark": true, "job_step": stop.step, "tag": Objectives.job_tag(stop)})
 				else:
 					for site in unfinished_sites():
-						out.append({"at": site.global_position, "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
+						out.append({"at": Activities.goal_of(site), "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
 				out.append_array(cage_targets())
 				out.append_array(_pocket_targets_now())
 		"gates":
@@ -333,13 +362,27 @@ func _mount_marks() -> Array[Dictionary]:
 	for target in driver.plate_targets(warden):
 		out.append({"at": target["at"], "kind": "warden_engaged", "icon": _row_icon(), "mark": true,
 			"tag": Objectives.tag(target["what"])})
+		# A way to take, not a thing to hit.
+		if target.get("go", false):
+			out.back()["go"] = true
 	return out
 
 
 func unfinished_sites() -> Array:
 	if game == null or game.world == null or game.world.activities == null:
 		return []
-	return game.world.activities.on_offer()
+	var sites: Array = game.world.activities.on_offer()
+	var release = game.world.warden_release()
+	if release == null:
+		return sites
+	var jobs: Array = release.activity_ids()
+	return sites.filter(func(site): return not jobs.has(String(site.id)))
+
+
+# While a freed one says thank you, no side place calls. What comes at the ball still does.
+func _thanking() -> bool:
+	var rescue = game.world.get("rescue") if game.world != null else null
+	return rescue != null and rescue.thanking()
 
 
 func cage_targets() -> Array[Dictionary]:
@@ -543,11 +586,17 @@ func _glyph(fallback: String) -> String:
 	return Objectives.glyph(objective_id) if objective_id not in ["", "find_activity"] else fallback
 
 
+# The crew's nearest machine. The lamp leaves one only for another that is clearly nearer.
 func _yard_crew() -> Node3D:
 	var gate = game.flow.get("gate")
 	if gate == null or not gate.has_method("yard_crew") or game.player == null:
 		return null
-	return gate.yard_crew(game.player.shown_position())
+	var ball: Vector3 = game.player.shown_position()
+	var nearest: Node3D = gate.yard_crew(ball)
+	if nearest == null or not is_instance_valid(_crew_led) or _crew_led not in gate.crew_alive() \
+			or _crew_led.global_position.distance_to(ball) > nearest.global_position.distance_to(ball) + CREW_GAIN_M:
+		_crew_led = nearest
+	return _crew_led
 
 
 static func view_rect(size: Vector2) -> Rect2:
@@ -647,6 +696,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var head := _foe_mark(cam, screen, inner_screen)
 		if not head.is_empty():
 			away.append(head)
+		elif point_out and is_instance_valid(foe):
+			out.append(_head_beside(cam, view, taken, ball_at))
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
@@ -668,18 +719,19 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			dir = Vector2(local.x, -local.y)
 			# Straight behind, a hair to either side must not throw the mark across the picture.
 			if target.has("head"):
-				dir.y = maxf(dir.y, 0.0) + absf(local.z) * 0.5
+				dir = _way_behind(cam, at, dir)
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
 			dir = cam.unproject_position(at) - centre
 		dir = dir.normalized()
 		var near := clampf((ball.distance_to(at) - NEAR) / (FAR - NEAR), 0.0, 1.0)
-		var tip := _on_edge(view, centre, dir)
+		var tip := edge_point(view, centre, dir, corner_rects)
 		var span := lerpf(MAX_SIZE, MIN_SIZE, near)
 		if target.has("job_step"):
 			span = maxf(span, MARK_MIN)
-		var offset := arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)))
+		var round_corner := tip != _on_edge(view, centre, dir)
+		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)))
 		slid_now[at] = offset
 		tip += _edge_tangent(view, tip) * offset
 		taken.append(edge_footprint(tip, dir, span))
@@ -716,12 +768,6 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
-# Which head a machine carries: its own, or its family's.
-static func head_of(body: Node) -> String:
-	var own := String(body.get_meta("head", ""))
-	return own if own in HEADS else String(Roster.WARDEN_HEADS.get(body.get("family"), "reactor"))
-
-
 # The machine itself, once it has left the picture and until it is well back in it.
 func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	if not is_instance_valid(foe):
@@ -730,7 +776,36 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
 	var seen := not cam.is_position_behind(at) and (inner if _foe_away else screen).has_point(cam.unproject_position(at))
 	_foe_away = not seen
-	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe)}
+	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": FoeShapes.head_of(foe)}
+
+
+# The machine's head next to it in the picture, pointing at it: on the first side with room.
+func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> Dictionary:
+	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
+	var middle := cam.unproject_position(at)
+	var off := clampf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX.x, BESIDE_PX.y)
+	var clear: Array[Rect2] = taken.duplicate()
+	clear.append_array(keep_clear)
+	var first := {}
+	for side: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]:
+		var tip := (middle + side * off).round()
+		var disc := tip + side * (HEAD_DISC + HEAD_POINT)
+		var mark := {"at": tip, "dir": -side, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": FoeShapes.head_of(foe)}
+		if first.is_empty():
+			first = mark
+		if _free(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC), view, clear) and _off_ball(disc, HEAD_DISC, cam, ball) == disc:
+			return mark
+	return first
+
+
+# The way to a machine the lens has passed. Hanging over the player it stays up, whatever way the lens
+# is tilted; else it is behind, and there it is always down.
+func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
+	var off := at - cam.global_position
+	var back := cam.global_basis.z.slide(Vector3.UP).normalized()
+	var behind := maxf(0.0, off.dot(back))
+	_foe_over = off.y > behind * (OVER_UNTIL if _foe_over else OVER_FROM)
+	return Vector2(seen.x, -off.y if _foe_over else maxf(seen.y, 0.0) + cam.global_basis.z.dot(off) * 0.5)
 
 
 # Whether the machine can be seen now. A big one stands behind nothing for long.
@@ -961,6 +1036,46 @@ static func marker_color(target: Dictionary) -> Color:
 	return EventKinds.state_color(target["state"]) if target.has("state") else EventKinds.color(target["kind"])
 
 
+# The marks with the goal's lamp on its way along the edge. A lamp that was not at the edge before stands
+# where it belongs from the start.
+func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dictionary]:
+	var way := Vector2.ZERO
+	for mark in marks:
+		if not mark.has("at") or mark.has("head"):
+			continue
+		way = mark.dir
+		var left := absf(_lamp_way.angle_to(way)) - GLIDE_RAD_S * delta
+		if _lamp_way == Vector2.ZERO or left <= 0.0:
+			continue
+		way = Vector2.from_angle(rotate_toward(_lamp_way.angle(), way.angle(), GLIDE_RAD_S * delta))
+		var view := view_rect(size)
+		# What it stands aside for at the end comes in softly.
+		var aside: Vector2 = mark.at - edge_point(view, size * 0.5, mark.dir, corner_rects)
+		mark.at = edge_point(view, size * 0.5, way, corner_rects) + aside * maxf(0.0, 1.0 - left / GLIDE_LANDS)
+		mark.dir = way
+	_lamp_way = way
+	return marks
+
+
+# Where the way from the middle meets the edge, or the gauge and the tools before it. `corner` stands in
+# the bottom left, so a turning way slides round it and never jumps.
+static func edge_point(view: Rect2, centre: Vector2, dir: Vector2, corner: Array[Rect2]) -> Vector2:
+	var tip := _on_edge(view, centre, dir)
+	for piece in corner:
+		var right := piece.end.x + CORNER_AIR
+		var top := piece.position.y - CORNER_AIR
+		if tip.x >= right or tip.y <= top:
+			continue
+		var way := tip - centre
+		var share := 0.0
+		if centre.x > right:
+			share = (right - centre.x) / way.x
+		if centre.y < top:
+			share = maxf(share, (top - centre.y) / way.y)
+		tip = centre + way * share
+	return tip
+
+
 static func _on_edge(view: Rect2, centre: Vector2, dir: Vector2) -> Vector2:
 	var reach := INF
 	if dir.x > 0.0001:
@@ -1002,7 +1117,8 @@ func _job_place() -> Vector3:
 	if next.is_finite():
 		return next
 	if flow.sealed and is_instance_valid(flow.warden):
-		return flow.warden.global_position
+		# Where a mast would be taken for a part of the fight, only the lamp on the screen shows the way.
+		return Vector3.INF if flow.warden.get_meta("hides_goal_mast", false) else flow.warden.global_position
 	return game.beacon.global_position if game.beacon != null else Vector3.INF
 
 
@@ -1022,9 +1138,10 @@ func _process(delta: float) -> void:
 		_markers_accum += delta
 		if _markers_accum < 0.064:
 			return
+		delta = _markers_accum
 	_markers_accum = 0.0
 	note_pockets(get_viewport_rect().size)
-	var now := markers(get_viewport_rect().size)
+	var now := glided(markers(get_viewport_rect().size), get_viewport_rect().size, delta)
 	var breathing := false
 	for marker in now:
 		if marker.has("box"):
@@ -1084,11 +1201,11 @@ func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 
 # Cream on steel, one plate cut to a point: a place is amber, a blow is red, a machine is neither.
 func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2) -> void:
-	var middle := at - dir * (HEAD_DISC + 14.0)
+	var middle := at - dir * (HEAD_DISC + HEAD_POINT)
 	var point := PackedVector2Array([at, middle + dir * HEAD_DISC * 0.5 + side * HEAD_DISC * 0.8, middle + dir * HEAD_DISC * 0.5 - side * HEAD_DISC * 0.8])
 	draw_colored_polygon(point, Palette.LEDGER_CREAM)
 	draw_circle(middle, HEAD_DISC, UiTokens.STEEL_FILL, true, -1.0, true)
-	draw_texture_rect(HEADS[head], Rect2(middle - Vector2.ONE * HEAD_PX * 0.5, Vector2.ONE * HEAD_PX), false)
+	FoeShapes.draw_on(self, head, middle, HEAD_PX)
 
 
 # Two cream arrowheads pointing down at a place to go to. What to hit now has the ring as well.

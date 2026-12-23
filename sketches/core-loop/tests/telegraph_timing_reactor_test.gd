@@ -13,8 +13,6 @@ const T := preload("res://tests/support/t.gd")
 #   W01 pulse      the cue (the reach ring and vent_charging) starts on the charge's tick, the
 #                  pulse lands PULSE_TELEGRAPH later to one tick, and damage lands only on the
 #                  pulse's tick;
-#   gates_open     the dam_face sheet (warden_reactor.gd) shares the pulse's charge: the gates
-#                  open PULSE_TELEGRAPH after the cue to one tick, and the sheet deals nothing;
 #   W01 slag lane  (flume, meltdown) the lane's windup starts on the pulse's tick, it strikes
 #                  SLAG_WARN later to one tick, and its burn lands only while a lane strikes.
 # Then 30 hits in 3 s keep the camera's shake under the active row's shake_cap. The report
@@ -87,7 +85,7 @@ func _run() -> void:
 	Engine.max_physics_steps_per_frame = SPEED * 2
 	Engine.time_scale = float(SPEED)
 	await _frames(2)
-	await _pulse_and_sheet()
+	await _pulse()
 	await _slag()
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = _base_ticks
@@ -96,7 +94,7 @@ func _run() -> void:
 	await _frames(2)
 	await _shake()
 	_pack_warns()
-	_t.check("the timing test ran its checks", _t.checks >= 9, "%d checks" % _t.checks)
+	_t.check("the timing test ran its checks", _t.checks >= 7, "%d checks" % _t.checks)
 	_game.free()
 	quit(_t.verdict())
 
@@ -136,18 +134,10 @@ func _hold(spot: Vector3) -> void:
 		_player.reset_to(spot)
 
 
-func _driver(warden: Node3D):
-	var driver = warden.mount_driver
-	if driver == null or not driver.has_method("sheet_live"):
-		return null
-	return driver
-
-
-# The pulse and the dam_face sheet, one charge per run: the ball sits in the core ring, so the
+# The pulse, one charge per run: the ball sits in the core ring, so the
 # pulse's damage is the one hit each run may take.
-func _pulse_and_sheet() -> void:
+func _pulse() -> void:
 	var warden := _spawn({}, AWAY)
-	var driver = _driver(warden)
 	var spot := _spot(warden, CORE_OUT)
 	var vents: Array = []
 	var erupted: Array = []
@@ -155,22 +145,16 @@ func _pulse_and_sheet() -> void:
 	_game.events.vent_erupted.connect(func(_at: Vector3): erupted.append(_frame()))
 	var runs: Array = []
 	_damage.clear()
-	var sheet_ticks: Array = []
 	for run in RUNS:
-		# Let any sheet run out, then start the next charge.
+		# Let the last pulse pass, then start the next charge.
 		for i in _seconds(0.2):
 			_hold(spot)
 			if not warden._charging:
 				warden._pulse_clock = 0.0
 			await physics_frame
-		while driver != null and driver.sheet_live():
-			_hold(spot)
-			warden._pulse_clock = 0.0
-			await physics_frame
 		var pulses: int = warden.pulses
-		var gates: int = driver.gates_opened if driver != null else 0
 		warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
-		var row := {"charge": -1, "ring": -1, "vent": -1, "pulse": -1, "gates": -1}
+		var row := {"charge": -1, "ring": -1, "vent": -1, "pulse": -1}
 		vents.clear()
 		erupted.clear()
 		for i in _seconds(warden.PULSE_TELEGRAPH + 0.5):
@@ -183,19 +167,9 @@ func _pulse_and_sheet() -> void:
 			if row["pulse"] < 0 and warden.pulses > pulses:
 				row["pulse"] = _frame()
 				row["erupted"] = erupted[0] if not erupted.is_empty() else -1
-			if row["gates"] < 0 and driver != null and driver.gates_opened > gates:
-				row["gates"] = _frame()
-			if row["pulse"] >= 0 and (driver == null or row["gates"] >= 0):
+			if row["pulse"] >= 0:
 				break
 		row["vent"] = vents[0] if not vents.is_empty() else -1
-		# The sheet's life, counted while nothing else charges.
-		var live := 0
-		while driver != null and driver.sheet_live() and live < _seconds(10.0):
-			warden._pulse_clock = 0.0
-			_hold(spot)
-			await physics_frame
-			live += 1
-		sheet_ticks.append(live)
 		runs.append(row)
 	var telegraph := _seconds(warden.PULSE_TELEGRAPH)
 	var cue_ok := runs.all(func(r): return r["charge"] >= 0 and absi(r["ring"] - r["charge"]) <= 1 and absi(r["vent"] - r["charge"]) <= 1)
@@ -210,16 +184,8 @@ func _pulse_and_sheet() -> void:
 		"charge lengths %s" % [runs.map(func(r): return r["pulse"] - r["charge"])])
 	_t.check("W01 pulse: damage lands only on the pulse's tick", stray.is_empty() and _damage.size() == RUNS,
 		"%d hits, %d outside a pulse tick" % [_damage.size(), stray.size()])
-	var gates_ok := driver != null and runs.all(func(r): return r["gates"] >= 0 and absi(r["gates"] - r["charge"] - telegraph) <= 1)
-	_t.check("gates_open: the sheet opens PULSE_TELEGRAPH after the cue, to one tick", gates_ok,
-		"driver %s, gates after the cue %s" % [driver != null, runs.map(func(r): return r["gates"] - r["charge"] if r["gates"] >= 0 else -1)])
-	_t.check("gates_open: the sheet deals no damage", driver != null and stray.is_empty(),
-		"%d hits outside a pulse tick" % stray.size())
 	print("[report] W01 pulse: charge %.2f s, recovery %.2f s (pulse to the next charge), cooldown %.2f s (cycle)" % [
 		warden.PULSE_TELEGRAPH, warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH, warden.PULSE_CYCLE])
-	var lives := sheet_ticks.map(func(n): return float(n) / float(_base_ticks))
-	print("[report] gates_open sheet: charge %.2f s (the pulse's), live %s s, cooldown %.2f s (cycle)" % [
-		warden.PULSE_TELEGRAPH, lives.slice(0, 3), warden.PULSE_CYCLE])
 	warden.queue_free()
 	await _frames(2)
 

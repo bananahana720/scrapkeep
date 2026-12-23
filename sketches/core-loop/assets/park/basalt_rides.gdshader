@@ -43,11 +43,12 @@ void fragment() {
 	vec3 n = normalize(v_nrm);
 	if (!FRONT_FACING) { n = -n; }
 
-	float glass_w = smoothstep(0.08, 0.65, COLOR.g);
+	vec4 paint = paint_in_range(COLOR);
+	float glass_w = smoothstep(0.08, 0.65, paint.g);
 	// On meshes without bank color mask (e.g. slabs/lips arriving white from glTF), fall back to plain world basalt.
 	bool is_white = all(greaterThan(COLOR.rgb, vec3(0.995)));
-	float dust = is_white ? 0.25 : COLOR.r;
-	float varnish = is_white ? 0.0 : COLOR.b;
+	float dust = is_white ? 0.25 : paint.r;
+	float varnish = is_white ? 0.0 : paint.b;
 	if (is_white) {
 		glass_w = 0.0;
 	}
