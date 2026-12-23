@@ -9,15 +9,17 @@ extends SceneTree
 # PLANT --plant-open-floor -> [level ground before the ball stays whole]
 const T := preload("res://tests/support/t.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
-const ParkDefs := preload("res://src/core/park_defs.gd")
-const Terrain := preload("res://src/world/terrain.gd")
 const CLEARS := "res://assets/shaders/chase_clearance.gdshaderinc"
 # Where the ball starts, where it meets the wall, how fast it is, and the views in degrees to the left of its way.
-const RUNS := {"park_flume": [
+# The pit is the one these runs come from: a level floor, and its walls 14 m high within 2 m. The Flume's has been filled since.
+const FLOOR_Y := -14.0
+const WALL := Vector2(272.0, 522.0)
+const MIDDLE := Vector2(240.0, 490.0)
+const WIDE := 65
+const RUNS := [
 	[Vector3(265.9, -13.0, 513.0), Vector3(269.1, -13.0, 512.2), 21.7, [60.0, 75.0, 90.0]],
 	[Vector3(216.3, -13.0, 513.6), Vector3(219.9, -13.0, 519.1), 20.7, [60.0, 75.0, 90.0]],
-]}
+]
 const JUMP_M := 1.5
 const SHOWS := 0.95
 const OPEN := 0.1
@@ -67,27 +69,22 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.add_child(world)
-	ParkTerrain.draw_regions = false
-	for row: Dictionary in ParkDefs.DEFS:
-		if RUNS.has(row.map):
-			await _pit(row)
+	await _pit()
 	_plate()
 	quit(t.verdict())
 
 
-func _pit(row: Dictionary) -> void:
-	var ground := ParkTerrain.new()
-	root.add_child(ground)
-	ground.start(row.map, Terrain.map_named(row.map, row.stage), false)
+func _pit() -> void:
+	var ground := _solid()
 	await physics_frame
 	await physics_frame
-	var height := func(x: float, z: float) -> float: return Terrain.grid_height(ground.heights, x, z, ground.holes, ground.under)
+	var height := _height
 	var low := INF
 	var least := 1.0
 	var jump := 0.0
 	var where := ""
 	var lost := ""
-	for run: Array in RUNS[row.map]:
+	for run: Array in RUNS:
 		var way := ((run[1] as Vector3) - (run[0] as Vector3)).normalized()
 		for turn: float in run[3]:
 			for up: float in [0.0, 20.0]:
@@ -109,6 +106,42 @@ func _pit(row: Dictionary) -> void:
 	t.check("the whole ball stays in sight on the way to the wall", least >= SHOWS, "%.0f%%, %s" % [least * 100.0, lost])
 	t.check("the lens never jumps before the wall", jump <= JUMP_M, "%.2f m from one picture to the next" % jump)
 	ground.free()
+
+
+func _corner(x: float, z: float) -> float:
+	return 0.0 if x >= WALL.x or z >= WALL.y else FLOOR_Y
+
+
+# As a park answers: corners every 2 m and two triangles between them.
+func _height(x: float, z: float) -> float:
+	var at := Vector2(floorf(x * 0.5), floorf(z * 0.5)) * 2.0
+	var part := (Vector2(x, z) - at) * 0.5
+	var b := _corner(at.x + 2.0, at.y)
+	var c := _corner(at.x, at.y + 2.0)
+	if part.x + part.y <= 1.0:
+		var a := _corner(at.x, at.y)
+		return a + (b - a) * part.x + (c - a) * part.y
+	var d := _corner(at.x + 2.0, at.y + 2.0)
+	return d + (c - d) * (1.0 - part.x) + (b - d) * (1.0 - part.y)
+
+
+func _solid() -> StaticBody3D:
+	var data := PackedFloat32Array()
+	for j in WIDE:
+		for i in WIDE:
+			data.append(_corner(MIDDLE.x + i * 2.0 - (WIDE - 1), MIDDLE.y + j * 2.0 - (WIDE - 1)))
+	var map := HeightMapShape3D.new()
+	map.map_width = WIDE
+	map.map_depth = WIDE
+	map.map_data = data
+	var part := CollisionShape3D.new()
+	part.shape = map
+	part.scale = Vector3(2, 1, 2)
+	var body := StaticBody3D.new()
+	body.add_child(part)
+	body.position = Vector3(MIDDLE.x, 0.0, MIDDLE.y)
+	world.add_child(body)
+	return body
 
 
 func _plate() -> void:

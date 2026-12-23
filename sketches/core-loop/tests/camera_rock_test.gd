@@ -11,6 +11,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const BANKS := "res://tests/fixtures/sinkhole_banks.json"
 const Terrain := preload("res://src/world/terrain.gd")
 const Sites := preload("res://tools/support/cliff_sites.gd")
 const Chase := preload("res://src/movement/chase_camera.gd")
@@ -269,21 +270,36 @@ func _banks() -> void:
 		var bank := func(x: float, _z: float) -> float: return x * grade
 		var centre := Vector3(0, Tuning.RADIUS / cos(deg_to_rad(degrees)), 0)
 		await _bank(str(degrees), bank, centre, 0.0)
-	# The three Sinkhole bank reports. Use --bank-grid=/path/to/ground.bin
-	# to repeat a report against a bake from another branch.
-	var path := ParkTerrain.bake_dir("park_sinkhole") + "/ground.bin"
+	# The three Sinkhole bank reports, on the ground they came from: the park has been built over there since. Use
+	# --bank-grid=/path/to/ground.bin to repeat them on a park's whole ground.
+	var spots: Array = JSON.parse_string(FileAccess.get_file_as_string(BANKS))
+	var whole := PackedFloat32Array()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--bank-grid="):
-			path = arg.trim_prefix("--bank-grid=")
-	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	var data := file.get_buffer(ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
-	var bowl := func(x: float, z: float) -> float: return Terrain.grid_height(data, x, z)
-	for mark: Vector4 in [Vector4(9.180, -114.903, 364.287, -174.94), Vector4(14.079, -104.360, 323.270, 129.79), Vector4(-26.201, -98.909, 322.970, 176.47)]:
+			var file := FileAccess.open_compressed(arg.trim_prefix("--bank-grid="), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+			whole = file.get_buffer(ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
+	var marks := [Vector4(9.180, -114.903, 364.287, -174.94), Vector4(14.079, -104.360, 323.270, 129.79), Vector4(-26.201, -98.909, 322.970, 176.47)]
+	for k in marks.size():
+		var mark: Vector4 = marks[k]
+		var data := _spread(spots[k]) if whole.is_empty() else whole
+		var bowl := func(x: float, z: float) -> float: return Terrain.grid_height(data, x, z)
 		var at := Vector3(mark.x, mark.y, mark.z)
 		var floor_y: float = bowl.call(at.x, at.z)
 		if absf(at.y - floor_y) > 4.0:
 			at.y = floor_y + Tuning.RADIUS
 		await _bank("bowl %.1f" % mark.x, bowl, at, deg_to_rad(mark.w))
+
+
+# A piece of ground at its place in a park's grid. Round it its edge goes on.
+func _spread(spot: Dictionary) -> PackedFloat32Array:
+	var rows: Array = spot.rows
+	var data := PackedFloat32Array()
+	data.resize(ParkTerrain.SIDE * ParkTerrain.SIDE)
+	for z in ParkTerrain.SIDE:
+		var row: Array = rows[clampi(z - int(spot.corner[1]), 0, rows.size() - 1)]
+		for x in ParkTerrain.SIDE:
+			data[z * ParkTerrain.SIDE + x] = row[clampi(x - int(spot.corner[0]), 0, row.size() - 1)]
+	return data
 
 
 func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
