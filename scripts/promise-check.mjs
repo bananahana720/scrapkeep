@@ -192,6 +192,15 @@ const PARK_TABLE_ALIASES = {
   chute_rows: ["chute_rows", "flume_chute", "trough"],
   domino_rows: ["domino_rows", "domino_fall", "domino_run", "domino_view"],
   district_rows: ["district_rows", "DistrictGrade"],
+  pipe_rows: [
+    "pipe_rows",
+    "PipeWorks",
+    "PipeSweep",
+    "GantryCrane",
+    "pipe_works",
+    "gantry_crane",
+    "pipe_sweep",
+  ],
   approach: ["approach", "far_card"],
 };
 const CORE_ROW_TABLES = {

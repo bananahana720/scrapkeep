@@ -303,6 +303,10 @@ export const LIGHT_OWNERS = {
     owner:
       "daylight lamps under the session-lived Presentation node, hidden when the stage's roof goes",
   },
+  "src/presentation/window_lamps.gd": {
+    sites: 1,
+    owner: "presentation's WindowLamps, session-lived; a room only aims them and lets go",
+  },
   "src/presentation/title_stage.gd": {
     sites: 2,
     owner: "presentation's title stage, session-lived",

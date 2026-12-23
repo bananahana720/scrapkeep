@@ -70,6 +70,10 @@ const WATER_SURFACES := {
 	"dam_tailwater_bar": preload("res://assets/park/spillway_tailwater.tres"),
 	"liner_weir_pond": preload("res://assets/park/spillway_weir.tres"),
 }
+# Floor-only drape meshes hidden while keeping their arch and collider intact.
+const HIDDEN_DRAPE_MESHES := {
+	"dam_the_eye": ["dam_the_eye", "dam_the_eye_detail1", "dam_the_eye_detail2"],
+}
 # The general enamel slot covers everything from canyon fins to ceramic flumes.
 const EXPOSED_FACES := {
 	"dam_domes_fin_east": SANDSTONE,
@@ -173,7 +177,8 @@ const CROSSINGS := {
 const RELIEF := {
 	"landmark_dam": [
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(60, 18, 530), Vector3(101.7, 21.4, 532)], "range_m": 237.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(60, 18, 530)],
+			"roof_feet": [Vector4(101.7, 21.4, 532, 19.9)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
@@ -692,12 +697,16 @@ static func _reflect_park_row(row_node: Node, pool: Node) -> void:
 	if not (row_node is Node3D) or pool == null or not row_node.get_meta("w1_pbr_dressed", false):
 		return
 	var recipe: String = row_node.get_meta("park_recipe", "")
+	var hidden_meshes: Array = HIDDEN_DRAPE_MESHES.get(recipe, [])
 	if FIELD_MATERIALS.has(recipe):
 		return
 	for view: MeshInstance3D in row_node.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh == null or view.name == "Greybox" or view.name == "Footings":
 			continue
 		if view.get_parent() is CollisionObject3D:
+			continue
+		if String(view.name) in hidden_meshes:
+			view.visible = false
 			continue
 		for i in view.mesh.get_surface_count():
 			var active := view.get_surface_override_material(i)
@@ -713,6 +722,7 @@ static func _dress_park_row_node(row_node: Node) -> void:
 	row_node.set_meta("w1_pbr_dressed", true)
 	var row_lower := String(row_node.name).to_lower()
 	var recipe: String = row_node.get_meta("park_recipe", "")
+	var hidden_meshes: Array = HIDDEN_DRAPE_MESHES.get(recipe, [])
 	if FIELD_MATERIALS.has(recipe) and not ParkRecipes.has_anchor_visual_override(recipe):
 		for view in row_node.get_children():
 			if view is MultiMeshInstance3D:
@@ -724,6 +734,9 @@ static func _dress_park_row_node(row_node: Node) -> void:
 		if view.mesh == null or view.name == "Greybox" or view.name == "Footings":
 			continue
 		if view.get_parent() is CollisionObject3D:
+			continue
+		if String(view.name) in hidden_meshes:
+			view.visible = false
 			continue
 		var view_lower := String(view.name).to_lower()
 		for i in view.mesh.get_surface_count():
@@ -1247,6 +1260,8 @@ class ParkPass extends RefCounted:
 			var status := BackgroundLoads.status(path)
 			if status == ResourceLoader.THREAD_LOAD_LOADED:
 				_relief_scenes[path] = BackgroundLoads.take(path) as PackedScene
+			elif status == ResourceLoader.THREAD_LOAD_FAILED:
+				BackgroundLoads.drop(path)
 			if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				_relief_loading.erase(path)
 
@@ -1434,6 +1449,9 @@ static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictiona
 		var kit := IndustrialKit.new()
 		for foot: Vector3 in relief.feet:
 			kit.pier(foot, sites.height(Vector2(foot.x, foot.z)) - 1.0, 1.3)
+		# These stand on a roof, whose height is the fourth number, and not on the ground under it.
+		for foot: Vector4 in relief.get("roof_feet", []):
+			kit.pier(Vector3(foot.x, foot.y, foot.z), foot.w - 0.2, 1.3)
 		var piers := kit.mount(works, "Piers", "sluice")
 		piers.visibility_range_end = relief.range_m
 
