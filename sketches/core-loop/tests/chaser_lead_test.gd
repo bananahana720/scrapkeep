@@ -9,9 +9,10 @@ const T := preload("res://tests/support/t.gd")
 
 # Ruling cu, call 4: chasers lead your line. World 1 ships pack.lead_by_stage at 0.5 on the dam and the
 # flume (ChallengeDials.LEAD_W1). What that means on the ground, on the real chaser:
-#   - a ball that crawls across a chaser's front (SLOW, a quarter of walking a chaser down) is lunged: the lane
-#     is laid halfway to where the roll will be, and that is close enough to a slow ball;
-#   - the same crawl with the lead off (the planted case, the game before this unit) is missed;
+#   - a ball that rolls slowly across a chaser's front (SLOW) is lunged: the lane is laid most of the way to
+#     where the roll will be, and that is close enough to a slow ball;
+#   - the same roll with the lead off (the planted case, the game before this unit) is missed;
+#   - a ball that only crawls (CRAWL, under LandingBook.SLOW_SPEED) is led whole whatever the row says;
 #   - a ball crossing at cruise is missed with the lead on: rolling past a pack stays free;
 #   - the wind-up is as long as it was: the lane stands WINDUP seconds before the lunge, never under 0.6 s;
 #   - the lead fades out as the ball reaches cruise (pack.lead_cruise_by_stage, 0 on world 1): a ball rolling
@@ -22,7 +23,8 @@ const T := preload("res://tests/support/t.gd")
 # metres off its nose. One lunge is read per pass; a chaser running a slow ball down from behind is not the lead.
 
 const GAP := 7.0
-const SLOW := 2.6
+const SLOW := 5.0
+const CRAWL := 2.6
 const CRUISE := 14.0
 const LEAD_OFF := {"pack.lead_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
 const FAST := 20.0
@@ -150,13 +152,15 @@ func _run() -> void:
 	var tick := 1.0 / float(Engine.physics_ticks_per_second)
 	var slow: Dictionary = await _pass(SLOW, {})
 	_t.near("06 a chaser spawned on the dam carries the 0.7 lead", slow.lead, 0.7)
-	_t.check("07 a ball crawling across its front is lunged", slow.hit, "%.1f m/s at %.0f m: hit %s" % [SLOW, GAP, slow.hit])
+	_t.check("07 a ball rolling slowly across its front is lunged", slow.hit, "%.1f m/s at %.0f m: hit %s" % [SLOW, GAP, slow.hit])
 	_t.check("08 the lane stood the whole wind-up first", slow.tell >= Chaser.WINDUP - tick - 0.0001, "lane to lunge %.3f s, WINDUP %.2f s" % [slow.tell, Chaser.WINDUP])
 	# The planted case: the same pass with the lead off is the game before this unit, and it must miss, or
 	# check 07 says nothing about the lead.
 	var planted: Dictionary = await _pass(SLOW, LEAD_OFF)
 	_t.near("09 planted: with the dial off the chaser carries no lead", planted.lead, 0.0)
-	_t.check("10 planted: the same crawl is missed without the lead", planted.tell > 0.0 and not planted.hit, "lunged after %.3f s, hit %s" % [planted.tell, planted.hit])
+	_t.check("10 planted: the same roll is missed without the lead", planted.tell > 0.0 and not planted.hit, "lunged after %.3f s, hit %s" % [planted.tell, planted.hit])
+	var crawl: Dictionary = await _pass(CRAWL, LEAD_OFF)
+	_t.check("10b a ball that crawls is hit with the dial off too", crawl.hit, "%.1f m/s at %.0f m: hit %s" % [CRAWL, GAP, crawl.hit])
 	var fast: Dictionary = await _pass(CRUISE, {})
 	# At cruise the led aim is out of lunge range before the chaser can wind up, so no lane is laid at all.
 	_t.check("11 a ball crossing at cruise is not hit with the lead on", not fast.hit, "%.0f m/s at %.0f m: hit %s, lane to lunge %.3f s (-1 is no lunge)" % [CRUISE, GAP, fast.hit, fast.tell])
