@@ -13,6 +13,7 @@ const KeyRoom := preload("res://src/ui/key_room.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 # Done once, the boost key is not said again at the next hump.
 const BOOST_REST := 20.0
@@ -307,9 +308,20 @@ static func view_of(player) -> Dictionary:
 		"airborne": not player.state.grounded,
 		"winching": kit.winching,
 		"swing_gain": player.swing_gain() if kit.winching else 0.0,
-		"points": {"harpoon": kit.aim.get("point", Vector3.INF), "winch": kit.anchor if kit.on_body else player.shown_position(), "boost": player.shown_position(),
+		"points": {"harpoon": hook_mark(kit.aim), "winch": _ring_on(kit.anchor_body, kit.anchor) if kit.on_body else player.shown_position(), "boost": player.shown_position(),
 			"interact": player.shown_position(), "jump": player.shown_position()},
 	}
+
+
+# Where the hook's own mark stands: on a machine its middle, not the spot the aim happens to touch.
+static func hook_mark(aim: Dictionary) -> Vector3:
+	return _ring_on(aim.get("body"), aim.get("socket", aim.get("point", Vector3.INF)))
+
+
+static func _ring_on(body, else_at: Vector3) -> Vector3:
+	if not is_instance_valid(body) or not body is Node3D or Augments.anchor_line(body):
+		return else_at
+	return body.get_global_transform_interpolated().origin
 
 
 func _state_of(verb: String, view: Dictionary) -> String:
@@ -728,12 +740,12 @@ func _never(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
 
 func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 	var area := cam.get_viewport().get_visible_rect().grow(-UiTokens.GAP_M)
-	var sight := Rect2(area.get_center(), Vector2.ZERO).grow(AimReticle.meter_radius() + AimReticle.METER_WIDTH)
+	var clear: Array[Rect2] = [Rect2(area.get_center(), Vector2.ZERO).grow(AimReticle.meter_radius() + AimReticle.METER_WIDTH + UiTokens.GAP_L)]
 	if not cam.is_position_behind(ball):
 		var centre := cam.unproject_position(ball)
 		var rim := cam.unproject_position(ball + cam.global_basis.x * CAGE_RADIUS)
-		sight = sight.merge(Rect2(centre, Vector2.ZERO).grow(centre.distance_to(rim)))
-	sight = sight.grow(UiTokens.GAP_L)
+		clear.append(Rect2(centre, Vector2.ZERO).grow(centre.distance_to(rim) + UiTokens.GAP_L))
+	var sight: Rect2 = clear[0].merge(clear[-1])
 	var previous := Rect2()
 	var taken := _machines(cam, ball)
 	for item in placed:
@@ -746,15 +758,26 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 		var left_side: bool = _left_of_anchor.get(verb, false)
 		var right := rect.position.x
 		var left: float = item.anchor_x - (wanted.end.x - item.anchor_x)
-		if rect.position.y < sight.end.y and rect.end.y > sight.position.y:
+		var beside := _on_machine(verb)
+		var nearer := 0.0
+		if beside:
+			# It belongs to its mark, so it goes round the ball and the aim one by one, on the shorter way.
+			var free_right := _past(rect, right, clear, 1.0)
+			var free_left := _past(rect, left, clear, -1.0)
+			nearer = (free_right - right) - (left - free_left)
+			right = free_right
+			left = free_left
+		elif rect.position.y < sight.end.y and rect.end.y > sight.position.y:
 			if rect.intersects(sight):
 				right = sight.end.x
 			if left + rect.size.x > sight.position.x and left < sight.end.x:
 				left = sight.position.x - rect.size.x
 		if right + rect.size.x > area.end.x and left >= area.position.x:
 			left_side = true
-		elif left < area.position.x or right + rect.size.x <= area.end.x - STACK:
+		elif left < area.position.x or (nearer < -STACK if beside else right + rect.size.x <= area.end.x - STACK):
 			left_side = false
+		elif beside and nearer > STACK:
+			left_side = true
 		_left_of_anchor[verb] = left_side
 		rect.position.x = clampf(left if left_side else right, area.position.x, area.end.x - rect.size.x)
 		if previous.has_area() and rect.grow(UiTokens.GAP_XS).intersects(previous):
@@ -764,6 +787,15 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 		item["off"] = not _off_machines(item, cam, ball, area, sight, left_side, left, right, taken)
 		item.at += item.rect.position - wanted.position
 		previous = item.rect
+
+
+# How far to the side a key goes until it lies on none of these.
+static func _past(rect: Rect2, x: float, boxes: Array[Rect2], way: float) -> float:
+	for i in boxes.size():
+		for box in boxes:
+			if Rect2(Vector2(x, rect.position.y), rect.size).intersects(box):
+				x = box.end.x if way > 0.0 else box.position.x - rect.size.x
+	return x
 
 
 # The verb a closing hit makes urgent: its key is drawn double size.
