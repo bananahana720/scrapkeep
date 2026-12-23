@@ -355,6 +355,8 @@ func _foot() -> void:
 
 # Onto the climb at a slant with a boost: the outer wall leads the ball round. It neither goes
 # over nor stops, though it slows for a moment while it swings up the wall.
+# Up a slope a ball nobody drives slows down by itself, so this one is driven: forward is held and the
+# look follows the bend.
 func _slant() -> void:
 	for speed: float in [16.0, 26.0, 36.0]:
 		for slant: float in [20.0, 45.0]:
@@ -362,15 +364,21 @@ func _slant() -> void:
 			var on := ((f.ramp_at(0.02) - f.ramp_at(0.0)) * Vector3(1, 0, 1)).normalized()
 			var way := on.rotated(Vector3.UP, 0.0) * cos(deg_to_rad(slant)) + f.ramp_line * sin(deg_to_rad(slant))
 			ball.reset_to(_deck(f.ramp_line * (Floors.ENTRY + 4.0) - way * 4.0), way * speed)
+			game.ctx.camera.snap(way)
+			source.hold = {"move": Vector2(0, 1)}
 			var over := false
 			var least := INF
 			for tick in roundi(1.2 * Engine.physics_ticks_per_second):
+				var angle: float = f.ramp_angle(_rel())
+				var on_round := f.ramp_line.rotated(Vector3.UP, (angle if angle < 5.0 else 0.0) + 0.35 + PI * 0.5)
+				game.ctx.camera.yaw = lerp_angle(game.ctx.camera.yaw, atan2(-on_round.x, -on_round.z), 1.0 - exp(-3.0 / Engine.physics_ticks_per_second))
 				await physics_frame
 				var here := _rel()
 				if tick == 20:
 					_stop("slant")
 				least = minf(least, ball.state.velocity.length())
 				over = over or f.ramp_angle(here) < 3.0 and Vector2(here.x, here.z).length() > f.radius_at(f.ramp_angle(here)) + 10.5
+			source.hold = {}
 			t.check("the outer wall leads a ball round at %.0f m/s, %.0f degrees aslant" % [speed, slant], not over and least > speed * 0.2, "over %s, slowest %.1f" % [over, least])
 
 
