@@ -2,6 +2,7 @@ extends "res://src/combat/enemy.gd"
 
 const Roster := preload("res://src/combat/roster.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
@@ -226,8 +227,13 @@ func _spread() -> Vector3:
 	return push
 
 
+func break_attack() -> void:
+	if swarm != null and swarm.lead() == self:
+		swarm.break_off()
+
+
 func _dive_check(ball: Vector3) -> void:
-	if swarm.stung:
+	if swarm.stung or OnTheHook.holds(self):
 		return
 	var lane = swarm.lane()
 	if lane == null or not lane.contains(ball) or global_position.distance_to(ball) > DIVE_REACH + radius:

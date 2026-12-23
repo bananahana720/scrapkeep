@@ -18,6 +18,7 @@ import {
   loadCheck,
   passed,
   readErrors,
+  readLoaded,
   render,
   scriptsToLoad,
   writeErrors,
@@ -100,6 +101,15 @@ test("errors name the script at fault, not the ones that only follow from it", (
       message: 'Function "tick" has the same name as a previously declared function.',
     },
   ]);
+});
+
+test("what Godot prints at exit does not hide how far the loader came", () => {
+  assert.equal(readLoaded("Godot Engine\nLOADED 1\nLOADED 2\n"), 2);
+  assert.equal(
+    readLoaded("LOADED 1\nLOADED 2\nERROR: 19 RID allocations were leaked at exit.\n"),
+    2,
+  );
+  assert.equal(readLoaded("Godot Engine\nERROR: 3 RID allocations were leaked at exit.\n"), 0);
 });
 
 test("a result says what a player would suffer, and running out of time is not a pass", () => {
