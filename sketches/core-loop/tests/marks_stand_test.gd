@@ -101,7 +101,6 @@ func _gap(mark: Node3D) -> float:
 	return low - ground
 
 
-# Metres between the middle of a patch of paint and what is under it.
 # The corner of the paint that hangs highest over what lies under it. Paint follows the ground, so its middle says
 # nothing about a mark that lies across a kerb.
 func _paint_gap(paint: MeshInstance3D) -> float:
