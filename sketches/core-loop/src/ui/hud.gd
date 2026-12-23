@@ -215,7 +215,7 @@ var edge_markers
 var part_name
 var danger_mark
 var way_picture
-var _strike_ring := StrikeRing.new()
+var _strike_ring: StrikeRing
 var launch_card
 var _title_stage := 0
 var _cursed := false
@@ -630,6 +630,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	way_picture = WayPicture.new()
 	add_child(way_picture)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
+	_strike_ring = StrikeRing.new()
 	add_child(_strike_ring)
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
 
