@@ -74,11 +74,12 @@ var deck: StaticBody3D
 var cage: Node3D
 var props: Array[MeshInstance3D] = []
 var ground: Ground
-# The dish the deck sits in. The layout's own bowl row sets it, so iron and ground cannot disagree.
-var dish_depth := 10.0
+# The dish the deck sits in. Only the layout's own bowl row sets the depth, so iron and ground cannot disagree.
+# Unread, it stays flat: there is no depth to guess.
+var dish_depth := 0.0
 var dish_radius := 35.0
 
-var _lip_up := -4.4
+var _lip_up := 0.0
 var _chute := CHUTE
 
 var _hoist: Hoist
@@ -153,13 +154,14 @@ func normal_at(r: float, bearing: Vector3) -> Vector3:
 	return (Vector3.UP - bearing * slope).normalized()
 
 
-# `at` is the middle of the deck, on its surface.
-func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist) -> void:
+# `at` is the middle of the deck, on its surface. `terrain` answers for heights; `park` holds the layout, which the
+# stand-in combat hands its bodies does not.
+func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park) -> void:
 	name = "PitHoist"
 	global_position = at
 	_hoist = hoist
 	ground = Ground.new(terrain, self)
-	_read_dish(terrain, at)
+	_read_dish(park, at)
 	_lip_up = land(LIP) + LIP_CLEAR
 	_chute = minf(CHUTE, (CREST_UP - _lip_up) / (CREST - LIP))
 	for deg in bearings_deg:
@@ -171,8 +173,8 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist) -> void:
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
 # Iron built on a guessed dish misses the ground by metres, so a layout with no such row is said aloud.
-func _read_dish(terrain, at: Vector3) -> void:
-	var map = terrain.map() if terrain.has_method("map") else null
+func _read_dish(park, at: Vector3) -> void:
+	var map = park.map() if park != null and park.has_method("map") else null
 	var rows: Array = map.park["park_rows"] if map != null and map.has_method("warden_spec") and map.ok else []
 	var narrowest := INF
 	for row: Dictionary in rows:
@@ -182,7 +184,7 @@ func _read_dish(terrain, at: Vector3) -> void:
 			dish_radius = wide
 			dish_depth = float(row["size"][1])
 	if narrowest == INF:
-		push_error("pit hoist: no bowl row under the headframe at %s; the iron stands on a guessed %.1f m dish" % [at, dish_depth])
+		push_error("pit hoist: no bowl row of the layout covers the headframe at %s; the dish is unread and the iron is built on a flat floor" % at)
 
 
 # A ramp is a shell, and a lens inside it touches nothing that would push it out. The camera's own

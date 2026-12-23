@@ -60,7 +60,7 @@ func open(warden) -> void:
 	rig = Rig.new()
 	_world(warden).add_child(rig)
 	var deck: Vector3 = warden.home + Vector3.UP * (Hoist.LEVEL - warden.HALF_HEIGHT)
-	rig.build(deck, bearings, warden.terrain, hoist)
+	rig.build(deck, bearings, warden.terrain, hoist, warden.fleet.ctx.terrain if warden.fleet != null else null)
 	ore = OreFall.new(rig, warden)
 	warden.weight = BALL_WEIGHT_UNDER
 	if warden.fleet != null:
