@@ -32,6 +32,7 @@ func _run() -> void:
 			await _quit_then_boot(moment, quit_way)
 	await _eaten_from_the_numbers()
 	await _play_waits_for_supper()
+	await _play_after_a_closed_ending()
 	quit(_t.verdict())
 
 
@@ -77,6 +78,29 @@ func _play_waits_for_supper() -> void:
 	await WonRun.frames(_game, 10)
 	_supper_is_served("asked to play")
 	await _finish_supper("after asking to play")
+
+
+# Won, closed at the ending, started again, Play pressed on the menu: the supper comes first and once, and
+# only then the pilot choice.
+func _play_after_a_closed_ending() -> void:
+	await _win_until("during the pictures")
+	_quit("by closing the window")
+	_game = await _boot()
+	await WonRun.frames(_game, 10)
+	_game.screen_key(KEY_ENTER)
+	await WonRun.frames(_game, 10)
+	_supper_is_served("Play pressed on the menu")
+	await WonRun.skip_pictures(_game)
+	_t.eq("the supper gives way to the menu", _game.flow.state_name(), "title")
+	_game.screen_key(KEY_ENTER)
+	await WonRun.frames(_game, 10)
+	_t.eq("then Play leads to the pilot choice", _game.flow.state_name(), "class_select")
+	_t.check("with no second supper", not _game.screens.ending_open())
+	_shut()
+	_game = await _boot()
+	await WonRun.frames(_game, 10)
+	_t.check("nor one at the next start", not _game.screens.ending_open())
+	_game.free()
 
 
 func _win_until(moment: String) -> void:
