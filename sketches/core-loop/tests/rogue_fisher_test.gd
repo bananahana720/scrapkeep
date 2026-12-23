@@ -27,6 +27,8 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 # edge of the picture points at it while it fights, and its winch is heard from where it is.
 
 const LEAST_WARNING := 1.2
+# Open, even floor down the canal, for whatever rolls straight and has to be seen: nothing stands on it for 60 m.
+const CANAL := Vector3(128.0, 0.0, 34.0)
 
 var failures := 0
 var game
@@ -600,8 +602,10 @@ func _lets_a_ball_go(hz: int) -> void:
 	_check(not began and hits.is_empty(), "%d Hz: for 5 s it begins nothing against a ball that drives away" % hz)
 	var seconds := 0.0
 	var warned := 0.0
+	rogue.global_position = game.ctx.terrain.drop_point(CANAL.x, CANAL.z, rogue.half_height + 0.1)
 	while not rogue.act in [rogue.Act.THROW, rogue.Act.FLY] and seconds < 12.0:
-		_ball_at(rogue, 30.0, Vector3(-8.0, 0.0, 0.0))
+		game.player.reset_to(game.ctx.terrain.drop_point(CANAL.x, rogue.global_position.z + 30.0, 1.05), Vector3(0.0, 0.0, -8.0))
+		game.camera.snap(Vector3(0.0, 0.0, -1.0))
 		rogue.step_sim(1.0 / hz)
 		seconds += 1.0 / hz
 		warned += 1.0 / hz if rogue.act in [rogue.Act.LIFT, rogue.Act.CAST] else 0.0
@@ -624,32 +628,21 @@ func _lets_a_ball_go(hz: int) -> void:
 # A closed gate across the ball's way: the mark lies on the near side of it, and is shown for 0.9 s at the
 # least. Too close to the gate for that, it does not throw. Without the rule the mark lies behind it.
 func _aims_in_sight(hz: int) -> void:
-	var wall := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(60.0, 24.0, 2.0)
-	wall.add_child(shape)
-	root.add_child(wall)
-	for row in [[44.0, "", true], [44.0, "blind", true], [16.0, "", false]]:
+	var wall := _gate()
+	for row in [[44.0, "", true], [28.0, "", true], [44.0, "blind", true], [16.0, "", false]]:
 		var rogue := _crane()
 		rogue.started = true
-		game.player.reset_to(game.ctx.terrain.drop_point(at.x + 14.0, at.z - 10.0, 1.05), Vector3(0.0, 0.0, 26.0))
-		game.camera.snap(Vector3(0.0, 0.0, 1.0))
-		var gate: float = at.z - 10.0 + float(row[0])
-		wall.global_position = Vector3(at.x + 14.0, at.y, gate)
-		await physics_frame
-		await physics_frame
-		game.player.reset_to(game.ctx.terrain.drop_point(at.x + 14.0, at.z - 10.0, 1.05), Vector3(0.0, 0.0, 26.0))
+		await _rolls_at_a_gate(rogue, wall, row[0])
 		View.plant = row[1]
 		rogue.begin_act(rogue.Act.AIM)
 		var seconds := 0.0
 		while rogue.act == rogue.Act.AIM and seconds < 2.0:
-			game.player.reset_to(game.ctx.terrain.drop_point(at.x + 14.0, at.z - 10.0, 1.05), Vector3(0.0, 0.0, 26.0))
+			_rolls()
 			rogue.step_sim(1.0 / hz)
 			seconds += 1.0 / hz
 		_check((rogue.act == rogue.Act.LIFT) == row[2], "%d Hz: %.0f m before a gate it %s" % [hz, row[0], "throws" if row[2] else "does not throw"])
 		if rogue.act == rogue.Act.LIFT:
-			var off: float = gate - 1.0 - rogue.telegraph().center.z
+			var off: float = wall.global_position.z - 1.0 - rogue.telegraph().center.z
 			var warned := 0.0
 			while rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and warned < 6.0:
 				rogue.step_sim(1.0 / hz)
@@ -660,8 +653,63 @@ func _aims_in_sight(hz: int) -> void:
 				_check(off < 0.0, "%d Hz: (control) without the rule it lies %.1f m behind it" % [hz, -off])
 		View.plant = ""
 		rogue.free()
+	await _waits_for_the_gate(hz, wall)
 	wall.free()
 	await physics_frame
+
+
+# Not seen from where it stands, and the gate is shut: it jumps once, then waits there and throws when the gate is open.
+func _waits_for_the_gate(hz: int, wall: StaticBody3D) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	await _rolls_at_a_gate(rogue, wall, 16.0)
+	View.plant = "nowhere"
+	rogue.begin_act(rogue.Act.LEAP)
+	var seconds := 0.0
+	while rogue.act == rogue.Act.LEAP and seconds < 8.0:
+		_rolls()
+		rogue.step_sim(1.0 / hz)
+		seconds += 1.0 / hz
+	var stayed: bool = rogue.act == rogue.Act.AIM
+	for _i in int(hz * 2.9):
+		_rolls()
+		rogue.step_sim(1.0 / hz)
+		stayed = stayed and rogue.act == rogue.Act.AIM
+	_check(stayed, "%d Hz: with the gate shut it stays and aims, it does not jump again and again" % hz)
+	await _rolls_at_a_gate(null, wall, 200.0)
+	for _i in hz / 2:
+		_rolls()
+		if rogue.act == rogue.Act.AIM:
+			rogue.step_sim(1.0 / hz)
+	_check(rogue.act == rogue.Act.LIFT, "%d Hz: and throws once the gate is open" % hz)
+	View.plant = ""
+	rogue.free()
+
+
+func _gate() -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(60.0, 24.0, 2.0)
+	wall.add_child(shape)
+	root.add_child(wall)
+	return wall
+
+
+func _rolls() -> void:
+	game.player.reset_to(game.ctx.terrain.drop_point(CANAL.x, CANAL.z, 1.05), Vector3(0.0, 0.0, 26.0))
+
+
+# The ball rolls down the canal at 26 m/s, the gate stands `metres` ahead of it, the machine beside its way.
+func _rolls_at_a_gate(rogue: Node3D, wall: StaticBody3D, metres: float) -> void:
+	_rolls()
+	game.camera.snap(Vector3(0.0, 0.0, 1.0))
+	wall.global_position = game.ctx.terrain.drop_point(CANAL.x, CANAL.z, 0.0) + Vector3(0.0, 0.0, metres)
+	await physics_frame
+	await physics_frame
+	_rolls()
+	if rogue != null:
+		rogue.global_position = game.ctx.terrain.drop_point(CANAL.x - 14.0, CANAL.z + 10.0, rogue.half_height + 0.1)
 
 
 # Whichever side the ball sees it from: while it warns, its lamp burns above everything else on it.

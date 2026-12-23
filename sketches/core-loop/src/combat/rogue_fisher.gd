@@ -108,6 +108,8 @@ var _tilt_way := Vector3.FORWARD
 
 func _begin(next: int) -> void:
 	act = next as Act
+	if next in [Act.CAST, Act.LIFT, Act.OPEN, Act.SLUMP]:
+		_went = false
 	_enter(int(READS[next]))
 	weight = WEIGHT_OPEN if is_weak() else WEIGHT
 	if is_weak():
@@ -350,6 +352,7 @@ func _step_aim(delta: float) -> void:
 			begin_act(Act.LIFT)
 		elif _clock >= float(FISH.tires):
 			_look_in = 0.0
+			_went = false
 			_hook_at = Vector3.INF
 			_begin(Act.LEAP)
 
@@ -478,7 +481,6 @@ func _unseen() -> bool:
 # Once before each act it goes where it is seen.
 func _goes_in_front() -> bool:
 	if _went or not _unseen():
-		_went = false
 		return false
 	_went = true
 	_hook_at = Vector3.INF

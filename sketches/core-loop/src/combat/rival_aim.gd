@@ -23,11 +23,14 @@ const LOOKS_FROM := [0.0, 0.5]
 # {"at", "seconds"}, or empty while nothing the player would see is there to aim at.
 static func find(cam: Camera3D, space: PhysicsDirectSpaceState3D, terrain, target, seconds: float, radius: float) -> Dictionary:
 	var left := seconds
-	while left >= LEAST_S - 0.001:
+	while true:
 		var at := _on_ground(terrain, PackPressure.predict(target, left))
 		if in_sight(cam, space, terrain, target, at, left, radius):
 			return {"at": at, "seconds": left}
-		left -= STEP_S
+		if left <= LEAST_S:
+			return {}
+		# The last look is at the least warning itself, wherever the steps fall.
+		left = maxf(left - STEP_S, LEAST_S)
 	return {}
 
 
