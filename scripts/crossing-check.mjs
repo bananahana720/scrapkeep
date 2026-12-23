@@ -18,7 +18,11 @@ mkdirSync(parent, { recursive: true });
 const out = mkdtempSync(path.join(parent, "run-"));
 const child = launch(out, {
   size: "1600x900",
-  game: ["--self-play", "--self-play-script=res://tools/crossing_check.gd", ...process.argv.slice(2)],
+  game: [
+    "--self-play",
+    "--self-play-script=res://tools/crossing_check.gd",
+    ...process.argv.slice(2),
+  ],
 });
 const stop = setTimeout(() => process.kill(-child.pid, "SIGKILL"), WALL_MS);
 await once(child, "exit");
