@@ -55,7 +55,7 @@ SKETCH = HERE.parents[2]
 MODELS = SKETCH / "assets/models/park"
 CLASSES = json.loads((SKETCH / "assets/asset_budgets.json").read_text())["classes"]
 HERO, DETAIL = CLASSES["hero_landmark"], CLASSES["detail"]
-SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water", "strike_glass", "poured")
+SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water", "strike_glass", "poured", "hole_rock")
 TAU = math.tau
 UP = (0.0, 1.0, 0.0)
 FLUSH = 0.12
@@ -1888,6 +1888,282 @@ def sink_alcove_rim(s, step, color_fn):
         slab(s, [(xa, za), (xb, zb), (xb - n[0] * w, zb - n[2] * w), (xa - n[0] * w, za - n[2] * w)], -0.6, 0.08, color_fn(k))
 
 
+# The hole's wall is layered lava rock: thick flows broken into blocks, each face broken and turned its own way,
+# some flows standing as columns, with thin rubbly beds lying back between them. It is built unpolished, so
+# the edges stay sharp. All of it stands just before the three wall planes; the floor shader draws the height
+# map's steps back behind them (assets/park/sinkhole_hole.gdshaderinc holds the same planes).
+# The ball rides past the foot of the wall: below SINK_RIDE_M no rock stands more than SINK_PROUD before the
+# solid ground, which is the height map's.
+SINK_RIDE_M = 8.0
+SINK_FULL_M = 17.0  # from this height over the floor the blocks stand out as far as they will
+SINK_NEST = (19.0, -84.0)  # half width and top of the alcove's cell nest, which the rock must not cover
+SINK_RIM_Y = -0.6
+SINK_PROUD = 0.3
+# South wall, |x| ranges where the height map's 1 m steps stand behind the slanted plane: how far behind.
+SINK_SOLID = ((11.0, 42.0, 0.67), (42.0, 46.5, 1.34))
+SINK_DEEP = -1.35  # the backing and the backs of the blocks, behind the deepest of them
+# Where the park hangs its own timber on a wall, the rock lies flat behind it: (wall, run from, to, height from, to,
+# furthest before the plane). The east wall's bore and timber portals stand 0.4 m out.
+SINK_KEEP = (("E", -93.0, 21.0, -19.0, -12.0, 0.05),)
+# Cold greys: the park's low warm light browns them.
+SINK_ROCK = ("34353a", "3f4044", "4b4a4a", "57534f", "45423f")
+SINK_CINDER = ("47403b", "51433a", "423d3c", "564238")
+SINK_COLUMNS = (6, 20, 34)  # the flows that stand as columns, counted from the floor
+
+
+def sink_sides():
+    """The three walls: name, the block widths, the rubble width, the run along it and a place for (run, y, depth)."""
+    out = []
+    for sx in (-1, 1):
+        out.append(("E" if sx > 0 else "W", (28.0, 44.0), 32.0, -100.0, sink_wall_z(SINK_FLOOR),
+                    lambda a, y, d, sx=sx: (sx * (sink_wall_x(y) - d), y, a), lambda a, sx=sx: (-sx, 0.0, 0.0)))
+    edge = sink_wall_x(SINK_FLOOR)
+
+    def south(a, y, d):
+        return (a, y, sink_wall_z(y, a) - d)
+
+    def south_normal(a):
+        return sink_south_normal(a - 0.5, a + 0.5)
+
+    out.append(("S", (10.0, 22.0), 16.0, -edge, edge, south, south_normal))
+    return out
+
+
+def sink_near(name, ua, ub):
+    """The furthest before the plane that rock may stand at the foot of the wall, over the run ua to ub."""
+    back = 0.0
+    if name == "S":
+        for x0, x1, behind in SINK_SOLID:
+            for lo, hi in ((x0, x1), (-x1, -x0)):
+                if ub > lo and ua < hi:
+                    back = max(back, behind)
+    return SINK_PROUD - back
+
+
+def sink_cap(name, ua, ub, y0, y1):
+    """The furthest before the plane that rock may stand there for the park's timber on the wall."""
+    return min([cap for wall, a, b, lo, hi, cap in SINK_KEEP if wall == name and ub > a and ua < b and y1 > lo and y0 < hi],
+               default=99.0)
+
+
+def sink_cuts(a0, a1, lo, hi, seed):
+    cuts = [a0]
+    k = 0
+    while cuts[-1] < a1 - hi:
+        cuts.append(cuts[-1] + lo + (hi - lo) * rnd(seed, k, 1))
+        k += 1
+    cuts.append(a1)
+    return cuts
+
+
+def sink_beds():
+    """(low, high, is a flow, nr) from the floor to the rim."""
+    out = []
+    y, k = SINK_FLOOR, 0
+    while y < SINK_RIM_Y - 0.1:
+        flow = k % 2 == 0
+        thick = 1.6 + 1.4 * rnd(k, 90) if flow else 0.5 + 0.8 * rnd(k, 91) ** 2
+        top = min(SINK_RIM_Y, y + thick)
+        out.append((y, top, flow, k))
+        y, k = top, k + 1
+    return out
+
+
+def sink_heave(a, k):
+    """How far the floor of bed k lies from level at run a, so no bed is ruled straight."""
+    if k == 0:
+        return 0.0
+    return 0.9 * math.sin(a / 23.0 + k * 0.37) + 0.45 * math.sin(a / 8.3 + k * 2.3)
+
+
+SINK_WHOLE = (10.0, 10.0)  # a face with no edge to tear
+
+
+def sink_face(s, points, colour, up, edge=None):
+    """One face of the wall's rock. edge holds, for each point, its distance in metres to the two edges the
+    paint tears ragged; it goes into the mesh's UVs."""
+    start = len(s.v)
+    s.poly(points, colour, up=up)
+    for k in range(start, len(s.v)):
+        j = next(j for j, p in enumerate(points) if tuple(p) == s.v[k])
+        s.uv[k] = SINK_WHOLE if edge is None else edge[j]
+
+
+def sink_backing(s):
+    """One dark face just before each wall's plane: what shows in a bite or between two beds."""
+    colour = col("2b2a2e")
+    for name, widths, rubble_m, a0, a1, place, facing in sink_sides():
+        runs = [a0 - 2.0, a1 + 2.0]  # past the corners, which open as the walls lean out
+        if name == "S":
+            runs += [sx * x for x, _z in SINK_ALCOVE for sx in (-1, 1)]
+        runs = sorted(set(runs))
+        for ua, ub in zip(runs, runs[1:]):
+            y0, y1 = SINK_FLOOR - 0.5, SINK_RIM_Y - 0.5
+            sink_face(s, [place(ua, y0, SINK_DEEP), place(ub, y0, SINK_DEEP), place(ub, y1, SINK_DEEP), place(ua, y1, SINK_DEEP)],
+                      colour, facing((ua + ub) / 2))
+    # The alcove's cell nest grows out of rock: a flat face a finger behind the cells, across the straight
+    # middle where the solid ground stands on the plane.
+    flat = SINK_SOLID[0][0]
+    y0, y1 = SINK_FLOOR - 0.5, SINK_NEST[1]
+    sink_face(s, [(x, y, sink_wall_z(y, x) - 0.04) for x, y in ((-flat, y0), (flat, y0), (flat, y1), (-flat, y1))],
+              col(SINK_CINDER[2]), sink_south_normal(-0.5, 0.5))
+
+
+def sink_rock(s):
+    sink_backing(s)
+    beds = sink_beds()
+    for w, (name, widths, rubble_m, a0, a1, place, facing) in enumerate(sink_sides()):
+        for low, high, flow, k in beds:
+            def level(a, edge, k=k, low=low, high=high):
+                if edge:
+                    return SINK_RIM_Y if high >= SINK_RIM_Y else high + sink_heave(a, k + 1)
+                return low + sink_heave(a, k)
+
+            if not flow:
+                cuts = sink_cuts(a0, a1, 0.4 * rubble_m, 1.2 * rubble_m, 300 + 40 * w + k)
+                for i, (ua, ub) in enumerate(zip(cuts, cuts[1:])):
+                    depth = 0.4 + 1.1 * rnd(w, k, i, 92) ** 2  # here and there it stands out with the flows
+                    colour = col(SINK_CINDER[int(rnd(w, k, i, 93) * len(SINK_CINDER)) % len(SINK_CINDER)])
+                    # At the foot a dark seam behind every block. The strip reaches 1.1 m under its bed.
+                    if min(level(ua, False), level(ub, False)) - 1.1 < SINK_FLOOR + SINK_RIDE_M:
+                        depth, colour = sink_near(name, ua, ub) - 0.27, tuple(c * 0.85 for c in colour)
+                    depth = min(depth, sink_cap(name, ua, ub, level(ua, False) - 1.1, level(ub, True) + 1.1) - 0.02)
+                    # Runs in under the flows above and below, so no gap opens between them.
+                    ta, tb = min(SINK_RIM_Y, level(ua, True) + 1.1), min(SINK_RIM_Y, level(ub, True) + 1.1)
+                    sink_face(s, [place(ua, level(ua, False) - 1.1, depth), place(ub, level(ub, False) - 1.1, depth),
+                                  place(ub, tb, depth), place(ua, ta, depth)], colour, facing((ua + ub) / 2))
+                continue
+            columns = name == "S" and k // 2 in SINK_COLUMNS
+            # At the foot the wall is seen from close by: shorter blocks there.
+            lo, hi = (2.4, 3.6) if columns else (widths if low >= SINK_FLOOR + SINK_RIDE_M else (8.0, 18.0))
+            cuts = sink_cuts(a0, a1, lo, hi, 100 + 40 * w + k)
+            lean = 0.12 * lo if columns else 0.3 * lo
+            # One slanted joint between two blocks: where it meets the floor and the top of the bed.
+            joints = [(u, u) if i in (0, len(cuts) - 1) else
+                      (u + lean * (2.0 * rnd(w, k, i, 108) - 1.0), u + lean * (2.0 * rnd(w, k, i, 109) - 1.0))
+                      for i, u in enumerate(cuts)]
+            before = (0.05, 0.05)  # the right edge of the block before: depth low and high
+            for i, ((ua, va), (ub, vb)) in enumerate(zip(joints, joints[1:])):
+                middle = (ua + ub) / 2
+                # A block's underside dips up to half a metre below its bed.
+                foot = min(level(ua, False), level(ub, False)) - 0.6 < SINK_FLOOR + SINK_RIDE_M
+                nest = name == "S" and abs(middle) < SINK_NEST[0] and low < SINK_NEST[1]
+                base = 0.8 + 1.5 * rnd(w, k, i, 94)
+                rough = 0.55
+                if columns:
+                    base, rough = 1.0 + 0.9 * rnd(w, k, i, 94), 0.15
+                out_far = min(1.0, max(0.0, (level(middle, False) - SINK_FLOOR - SINK_RIDE_M) / (SINK_FULL_M - SINK_RIDE_M)))
+                base, rough = 0.5 + (base - 0.5) * out_far, rough * out_far
+                if nest:
+                    base, rough = 0.1 + 0.15 * rnd(w, k, i, 95), 0.02
+                # The depths a corner of this block may take.
+                near = sink_near(name, min(ua, va), max(ub, vb)) if foot else 99.0
+                near = min(near, sink_cap(name, min(ua, va), max(ub, vb), level(ua, False) - 0.6, level(vb, True) + 0.2))
+                far = 0.1
+                if near < 99.0:
+                    base, rough, far = near - 0.12, 0.12, near - 0.24
+                d = [min(near, max(far, base + rough * (2.0 * rnd(w, k, i, 96 + c) - 1.0))) for c in range(4)]
+                if foot:  # a dark slot parts the blocks, so no course runs on as one long strip
+                    ua, va, ub, vb = ua + 0.25, va + 0.25, ub - 0.25, vb - 0.25
+                rags = 0.35 if foot else 1.0  # at the foot the blocks keep nearly their bed's full height
+                y00, y10 = level(ua, False) + 0.9 * rags * (rnd(w, k, i, 101) - 0.5), level(ub, False) + 0.9 * rags * (rnd(w, k, i, 102) - 0.5)
+                y01, y11 = level(va, True) - 0.8 * rags * rnd(w, k, i, 103), level(vb, True) - 0.8 * rags * rnd(w, k, i, 104)
+                if high >= SINK_RIM_Y:
+                    y01 = y11 = SINK_RIM_Y
+                colour = col(SINK_ROCK[int(rnd(w, k, i, 105) * len(SINK_ROCK)) % len(SINK_ROCK)])
+                if rnd(k, 106) < 0.14:
+                    colour = lerp(colour, col("rust"), 0.4)
+                colour = tuple(c * (0.85 + 0.35 * rnd(w, k, i, 107)) * (0.75 if foot else 1.0) for c in colour)
+                out = facing(middle)
+                p00, p10 = place(ua, y00, d[0]), place(ub, y10, d[1])
+                p11, p01 = place(vb, y11, d[2]), place(va, y01, d[3])
+                torn = high < SINK_RIM_Y  # the rim keeps its edges whole
+                h0, h1 = max(0.3, y01 - y00), max(0.3, y11 - y10)
+                e00, e10, e11, e01 = ((0.0, h0), (0.0, h1), (h1, 0.0), (h0, 0.0)) if torn else (SINK_WHOLE,) * 4
+                lip0, lip1 = ((0.0, 10.0), (0.0, 10.0)) if torn else (SINK_WHOLE,) * 2
+                back0, back1 = ((d[0] - SINK_DEEP, 10.0), (d[1] - SINK_DEEP, 10.0)) if torn else (SINK_WHOLE,) * 2
+                under = [place(ua, y00, SINK_DEEP), place(ub, y10, SINK_DEEP)]
+                if columns:
+                    sink_face(s, [p00, p10, p11, p01], colour, out, [e00, e10, e11, e01])
+                    sink_face(s, under + [p10, p00], colour, (0.0, -1.0, 0.0), [back0, back1, lip1, lip0])
+                else:
+                    # A broken face: a ridge or a hollow part way along turns its two halves apart.
+                    t = 0.3 + 0.4 * rnd(w, k, i, 110)
+                    push = 0.0 if nest else (rnd(w, k, i, 111) - 0.45) * (0.3 if foot else 1.4 * out_far)
+                    dip = 0.0 if nest else 1.3 * rags * (rnd(w, k, i, 112) - 0.5)
+                    bottom = y00 + t * (y10 - y00) + dip
+                    top = y01 + t * (y11 - y01) - (0.0 if high >= SINK_RIM_Y else 0.6 * dip)
+                    bottom = min(bottom, top - 0.8)
+                    m0 = place(ua + t * (ub - ua), bottom, min(near, max(far, d[0] + t * (d[1] - d[0]) + push)))
+                    m1 = place(va + t * (vb - va), top, min(near, max(far, d[3] + t * (d[2] - d[3]) + push * 0.6)))
+                    hm = top - bottom
+                    em0, em1 = ((0.0, hm), (hm, 0.0)) if torn else (SINK_WHOLE,) * 2
+                    sink_face(s, [p00, m0, m1, p01], colour, out, [e00, em0, em1, e01])
+                    sink_face(s, [m0, p10, p11, m1], colour, out, [em0, e10, e11, em1])
+                    sink_face(s, under + [p10, m0, p00], colour, (0.0, -1.0, 0.0), [back0, back1, lip1, lip0, lip0])
+                along = vsub(place(ua + 0.5, y00, 0.0), place(ua - 0.5, y00, 0.0))
+                if foot:  # both ends of a block with a slot beside it
+                    before = (SINK_DEEP, SINK_DEEP)
+                    sink_face(s, [p10, place(ub, y10, SINK_DEEP), place(vb, y11, SINK_DEEP), p11], colour, along)
+                # The step to the block before, seen from the side that lies further back.
+                if d[0] + d[3] >= before[0] + before[1]:
+                    along = vscale(along, -1.0)
+                sink_face(s, [place(ua, y00, before[0]), p00, p01, place(va, y01, before[1])], colour, along)
+                before = (d[1], d[2])
+
+
+def sink_agree(s):
+    """Wind the two triangles of every shared edge alike. The paint draws both sides, so nothing shows it."""
+    at = [tuple(round(c, 4) for c in v) for v in s.v]
+
+    def edges(t):
+        return [(at[t[i]], at[t[(i + 1) % 3]]) for i in range(3)]
+
+    shared = {}
+    for f, t in enumerate(s.t):
+        for a, b in edges(t):
+            shared.setdefault(frozenset((a, b)), []).append(f)
+    seen = [False] * len(s.t)
+    for start in range(len(s.t)):
+        if seen[start]:
+            continue
+        seen[start] = True
+        todo = [start]
+        while todo:
+            f = todo.pop()
+            for a, b in edges(s.t[f]):
+                pair = shared[frozenset((a, b))]
+                if len(pair) != 2:
+                    continue
+                g = pair[0] + pair[1] - f
+                if seen[g]:
+                    continue
+                if (a, b) in edges(s.t[g]):  # it runs along the edge the same way: turn it over
+                    s.t[g] = (s.t[g][0], s.t[g][2], s.t[g][1])
+                seen[g] = True
+                todo.append(g)
+
+
+def sink_rim_rocks(s):
+    """Broken blocks over the rim: they hide the height map's lip and leave no ruled edge against the sky."""
+    for w, (name, widths, rubble_m, a0, a1, place, facing) in enumerate(sink_sides()):
+        cuts = sink_cuts(a0, a1, 6.0, 12.0, 500 + w)
+        for i, (ua, ub) in enumerate(zip(cuts, cuts[1:])):
+            d0, d1 = 0.8 + 1.4 * rnd(w, i, 110), 0.8 + 1.4 * rnd(w, i, 111)
+            back = -1.6 - 1.4 * rnd(w, i, 112)
+            y0, y1 = SINK_RIM_Y - 0.3 - 1.3 * rnd(w, i, 113), SINK_RIM_Y - 0.3 - 1.3 * rnd(w, i, 114)
+            top = 0.1
+            colour = tuple(c * (0.85 + 0.35 * rnd(w, i, 115)) for c in col("basalt"))
+            out = facing((ua + ub) / 2)
+            a, b = ua - 0.25, ub + 0.25  # they overlap, so no nick of sky shows between two
+            sink_face(s, [place(a, y0, d0 - 0.45), place(b, y1, d1 - 0.45), place(b, top, d1), place(a, top, d0)], colour, out)
+            sink_face(s, [place(a, y0, 0.05), place(b, y1, 0.05), place(b, y1, d1 - 0.45), place(a, y0, d0 - 0.45)], colour, (0.0, -1.0, 0.0))
+            sink_face(s, [place(a, top, d0), place(b, top, d1), place(b, top, back), place(a, top, back)], colour, UP)
+            for end, y, d, turn in ((a, y0, d0, -1.0), (b, y1, d1, 1.0)):
+                along = vscale(vsub(place(end + 0.5, 0.0, 0.0), place(end - 0.5, 0.0, 0.0)), turn)
+                sink_face(s, [place(end, y, 0.05), place(end, y, d - 0.45), place(end, top, d), place(end, top, 0.05)], colour, along)
+
+
 TRESTLE_N = 30
 TRESTLE_PLANK = 0.14
 TRESTLE_STRINGERS = (47.2, 51.4, 55.6, 59.8)
@@ -1949,42 +2225,11 @@ def build_sinkhole():
     colm = sky.Surf("landmark_sinkhole-col-col")
     sto, e, st, ln = base["stone"], base["enamel"], base["steel"], base["ancient_lens"]
     wall_colour = lambda name, i, j, y: shade(sink_band(y), 1.0, (i, j, ord(name)), 0.05)
-    sink_walls(sto, 20, 16, 0.08, wall_colour, y_top=-0.6)
-    stains = ("oxide", "ochre", "calcite", "mangan", "verdigris", "rust")
-    for k in range(70):
-        wall = ("E", "W", "S")[k % 3]
-        w = 0.8 + 2.4 * rnd(k, 1)
-        top = -1.5 - 18.0 * rnd(k, 2)
-        bot = top - 20.0 - 70.0 * rnd(k, 3)
-        bot = max(bot, -97.0)
-        c = lerp(col(stains[int(rnd(k, 4) * len(stains)) % len(stains)]), col("lime_dk"), 0.55)
-        if wall == "S":
-            a = -100.0 + 200.0 * rnd(k, 5)
-            pts = [(a - w, bot, sink_wall_z(bot, a - w) - 0.14), (a + w, bot, sink_wall_z(bot, a + w) - 0.14),
-                   (a + w * 0.4, top, sink_wall_z(top, a + w * 0.4) - 0.14), (a - w * 0.4, top, sink_wall_z(top, a - w * 0.4) - 0.14)]
-            card(sto, pts, c, sink_south_normal(a - w, a + w))
-        else:
-            sx = 1 if wall == "E" else -1
-            a = -95.0 + 140.0 * rnd(k, 5)
-            pts = [(sx * (sink_wall_x(bot) - 0.14), bot, a - w), (sx * (sink_wall_x(bot) - 0.14), bot, a + w),
-                   (sx * (sink_wall_x(top) - 0.14), top, a + w * 0.4), (sx * (sink_wall_x(top) - 0.14), top, a - w * 0.4)]
-            card(sto, pts, c, (-sx, 0.0, 0.0))
-    def coping(s, a0, a1, step, place, seed):
-        k = 0
-        a = a0
-        while a < a1 - 0.5:
-            ln = min(step * (0.7 + 0.6 * rnd(seed, k, 1)), a1 - a)
-            w = 2.4 + 1.6 * rnd(seed, k, 2)
-            jit = [(rnd(seed, k, 3 + m) - 0.5) * 0.6 for m in range(4)]
-            quad = [place(a + jit[0], 0.0 + 0.0 * jit[1]), place(a + ln + jit[2], 0.0), place(a + ln + jit[3], w), place(a + jit[1], w)]
-            slab(s, quad, -0.6, 0.08, shade("basalt", 1.0, (seed, k, 9), 0.1))
-            a += ln + 0.25
-            k += 1
-    for sx in (-1, 1):
-        coping(sto, -50.0, 48.0, 5.0, lambda a, w, sx=sx: (sx * (126.1 + w), a), 10 + sx)
-    for sx in (-1, 1):
-        coping(sto, SINK_ALCOVE[-1][0] + 0.6, 104.0, 5.0, lambda a, w, sx=sx: (sx * a, 50.1 + w), 20 + sx)
-    sink_alcove_rim(sto, 3.0, lambda k: shade("basalt", 1.0, (k, 23), 0.1))
+    rough = View("landmark_sinkhole_rock")
+    rough["hole_rock"].uv = {}
+    sink_rock(rough["hole_rock"])
+    sink_rim_rocks(rough["hole_rock"])
+    sink_agree(rough["hole_rock"])
     fe = exempt["enamel"]
     deck_arc = (SINK_WASH[1], SINK_WASH[0] + TAU)
     annulus(fe, (0.0, 0.0), SINK_RING[0], SINK_RING[1], SINK_FLOOR, SINK_FLOOR + 0.1, 106, arc=deck_arc, color_fn=
@@ -2112,8 +2357,8 @@ def build_sinkhole():
     ax, ay, az = SINK_ANCHOR
     empties = {"sight_top": (0.0, 140.0, 38.0), "beam_root": SINK_ANCHOR, "warden_anchor": SINK_ANCHOR,
                "hp_0": (ax, ay + 1.6, az), "hp_1": (ax + 20.0, ay + 3.0, az + 5.0), "hp_2": (ax - 20.0, ay + 3.0, az + 5.0)}
-    return {"base": base, "exempt": exempt, "col": colm, "nodes": [], "empties": empties, "mid": mid, "far": far,
-            "shells": (s1, s2), "shell_slot": "stone", "clear": CLEAR}
+    return {"base": base, "exempt": exempt, "col": colm, "nodes": [(rough, (0.0, 0.0, 0.0))], "sharp": ("landmark_sinkhole_rock",),
+            "empties": empties, "mid": mid, "far": far, "shells": (s1, s2), "shell_slot": "stone", "clear": CLEAR}
 
 
 ISLE_SHIFT = (0.0, 200.0, -sky.I_R)
@@ -3092,6 +3337,11 @@ def make_mesh(name, parts, parent, origin=(0.0, 0.0, 0.0), soft=None):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], tris)
     mesh.update()
+    if any(hasattr(surf, "uv") for surf, _ in parts):
+        uvs = [getattr(surf, "uv", {}).get(k, (0.0, 0.0)) for surf, _ in parts if surf.t for k in range(len(surf.v))]
+        layer = mesh.uv_layers.new(name="UVMap")
+        for loop in mesh.loops:
+            layer.data[loop.index].uv = uvs[loop.vertex_index]
     attr = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
     uv_layer = mesh.uv_layers.new(name="UVMap") if "strike_glass" in slots else None
     sg_idx = slots.index("strike_glass") if "strike_glass" in slots else -1
@@ -3115,21 +3365,22 @@ def make_mesh(name, parts, parent, origin=(0.0, 0.0, 0.0), soft=None):
     return obj
 
 
-def export_glb(path, nodes, empties, soft=False):
-    """nodes: [(name, parts, origin)]; empties: {name: local point}. Returns the measured row read back from the file."""
+def export_glb(path, nodes, empties, soft=False, sharp=()):
+    """nodes: [(name, parts, origin)]; empties: {name: local point}. Nodes named in sharp keep their edges.
+    Returns the measured row read back from the file."""
     common.reset()
     root = common.empty(Path(path).stem + "_root")
-    drawn_nodes = [n for n in nodes if soft and n[1] and all(slot is not None for _, slot in n[1])]
+    drawn_nodes = [n for n in nodes if soft and n[0] not in sharp and n[1] and all(slot is not None for _, slot in n[1])]
     o = soft_options(drawn_nodes) if drawn_nodes else None
     base_options = dict(o, **soft) if o is not None and isinstance(soft, dict) else o  # the named node alone
     for name, parts, origin in nodes:
-        if soft and parts and all(slot is not None for _, slot in parts):
+        if soft and name not in sharp and parts and all(slot is not None for _, slot in parts):
             make_mesh(name, parts, root, origin, soft=base_options if name == Path(path).stem else o)
     if o is not None:
         bpy.context.view_layer.update()
         polish.bake(root, o)
     for name, parts, origin in nodes:
-        if not (soft and parts and all(slot is not None for _, slot in parts)):
+        if not (soft and name not in sharp and parts and all(slot is not None for _, slot in parts)):
             make_mesh(name, parts, root, origin)
     for name, loc in empties.items():
         common.empty(name, sky.xyz(loc), root)
@@ -3160,7 +3411,7 @@ def build(rid, out_dir, count_only=False):
             nodes.append((view.name, view.surfs(), origin))
     nodes.append((rid + "-col-col", [(spec["col"], None)], (0.0, 0.0, 0.0)))
     glb = {}
-    glb[rid] = export_glb(out / (rid + ".glb"), nodes, spec["empties"], soft=spec.get("soft", True))
+    glb[rid] = export_glb(out / (rid + ".glb"), nodes, spec["empties"], soft=spec.get("soft", True), sharp=spec.get("sharp", ()))
     for k, sh in enumerate(spec["shells"], start=1):
         name = "%s_detail%d" % (rid, k)
         glb[name] = export_glb(out / (name + ".glb"), [(name, [(sh, spec["shell_slot"])], (0.0, 0.0, 0.0))], {}, soft=spec.get("soft", True))

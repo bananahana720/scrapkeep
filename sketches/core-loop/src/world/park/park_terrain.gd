@@ -501,6 +501,13 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 		}
 	}
 """)
+	# A park whose wall a model draws names on the first line the include that draws its floor back behind it.
+	if banks.code.begins_with("// Behind: "):
+		var behind := banks.code.get_slice("\n", 0).trim_prefix("// Behind: ")
+		var at_line := code.find("VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;")
+		assert(at_line >= 0, "the floor shader no longer places its points as it did")
+		code = code.insert(at_line, "v_vertex = behind_walls(v_vertex);\n\t")
+		code = code.insert(code.find("void vertex()"), '#include "%s"\n' % behind)
 	# A park with a stone of its own brings its functions in a second include, named on the first line.
 	var paint := WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
 	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % paint)
