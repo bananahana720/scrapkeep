@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKETCH = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 MATERIALS = ["painted", "steel", "cast", "rust", "rubber", "canvas", "timber", "brass", "glass", "rope", "enamel", "number", "stone"]
 PAINTS = ["petrol", "red_lead", "graphite", "cream", "ochre", "slate"]
-POSES = ["rest", "notice", "windup", "strike", "spent", "work", "off", "crouch", "stumble", "wave", "brace", "hang", "gather", "release", "lean", "hop", "open"]
+POSES = ["rest", "notice", "windup", "strike", "spent", "work", "off", "crouch", "stumble", "wave", "brace", "hang", "gather", "release", "lean", "hop", "open", "charge", "rush", "hurl", "hurled"]
 # Dust reaches this high, in metres.
 LOW = 1.3
 # Close-up only.
@@ -548,6 +548,19 @@ class Machine:
     def socket(self, name, loc, part, aim=(0, 1, 0)):
         """An empty node in the game. Its -Z looks along aim."""
         self.sockets[name] = (part, Vector(loc), Vector(aim).normalized())
+
+    def fit(self, size, ahead=0.0):
+        """Everything so far at another size, on the same ground, and moved ahead by so many metres."""
+        def moved(v):
+            return Vector(v) * size + Vector((0, ahead, 0))
+        for p in self.parts.values():
+            p.pivot = moved(p.pivot)
+            p.verts, p.heart = [moved(v) for v in p.verts], [moved(v) for v in p.heart]
+            p.uvs = [(u * size, v * size) for u, v in p.uvs]
+        self.poses = {name: {part: (Vector(loc) * size, rot) for part, (loc, rot) in moves.items()} for name, moves in self.poses.items()}
+        self.greased = [(name, moved(c), r * size) for name, c, r in self.greased]
+        self.sockets = {name: (part, moved(loc), aim) for name, (part, loc, aim) in self.sockets.items()}
+        self.rolls = {part: r * size for part, r in self.rolls.items()}
 
     def roll(self, part, radius):
         """This part is a wheel: it turns with the ground it covers."""

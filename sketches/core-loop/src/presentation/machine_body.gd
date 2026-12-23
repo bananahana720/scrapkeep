@@ -7,11 +7,15 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "boom_tender"]
+const BUILT := ["chaser", "lobber", "boom_tender", "plated_brute"]
 const REST := "rest"
+# Each wind-up and the blow it ends in. The enemy says which one it is: windup_name().
+const BLOWS := {"windup": "strike", "charge": "rush", "hurl": "hurled"}
+const LANDED := ["strike", "rush", "hurled"]
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
-	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16, "lean": 0.16, "hop": 0.08, "open": 0.1, "gather": 0.15}
+	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16, "lean": 0.16, "hop": 0.08, "open": 0.1, "gather": 0.15,
+	"charge": 0.10, "rush": 0.08, "hurl": 0.10, "hurled": 0.06}
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
 const NOTICE_HOLD := 0.7
@@ -35,11 +39,11 @@ const REEL_S := 0.8
 const REELS := 2.0
 const REEL := 0.24
 # While it answers a ball like this its head stays on that ball.
-const WATCHING := ["notice", "windup", "strike", "crouch", "lean", "hop", "open", "stumble", "gather"]
+const WATCHING := ["notice", "windup", "strike", "charge", "rush", "hurl", "hurled", "crouch", "lean", "hop", "open", "stumble", "gather"]
 # It looks a little over the ball, at whoever sits behind it.
 const LOOK_OVER := 1.6
 # Its lamp burns red in these, and this fast it gets there and back, in parts per second.
-const RED := ["gather", "windup", "strike"]
+const RED := ["gather", "windup", "strike", "charge", "rush", "hurl", "hurled"]
 const LAMP_RATE := Vector2(14.0, 5.0)
 # A kind that throws has a pose "release". So far along the wind-up its arm starts up from behind,
 # and it gets there in the tick in which the shot leaves.
@@ -93,6 +97,7 @@ var _was_working := false
 var _answer := ""
 # The pose the wind-up starts climbing from.
 var _risen_from := "notice"
+var _rising := "windup"
 var _answer_left := false
 # Where it has been told to look, or INF when it looks about by itself.
 var _look_point := Vector3.INF
@@ -110,6 +115,8 @@ var _lamp := 0.0
 var number := 0
 # Names of the parts that are off.
 var _gone := {}
+# Parts drawn on their own, in a finish the enemy lights.
+var _apart := {}
 var _feet := 0.0
 var _yaw := 0.0
 # The ground's normal as it stands on it now, and what of the enemy touches the ground.
@@ -300,6 +307,7 @@ func settle() -> void:
 	_was_working = false
 	_answer = ""
 	_risen_from = "notice"
+	_rising = "windup"
 	_look_point = Vector3.INF
 	_head = Vector2.ZERO
 	_last_at = Vector3.INF
@@ -405,7 +413,7 @@ func _physics_process(delta: float) -> void:
 	if next != _pose:
 		_from_off = _off.duplicate()
 		_from_rot = _rot.duplicate()
-		if next == "windup":
+		if next in BLOWS:
 			_risen_from = "gather" if _pose == "gather" else "notice"
 		_pose = next
 		_reach = 0.0
@@ -474,12 +482,13 @@ func _choose(delta: float) -> String:
 	var phase: String = enemy.attack_phase_now()
 	if phase == TelegraphRecord.PHASE_STARTUP:
 		_strike_age = -1.0
-		return "windup"
+		_rising = enemy.windup_name()
+		return _rising
 	if _strike_age >= 0.0:
 		_strike_age += delta
 		if phase != "" or _strike_age < STRIKE_HOLD:
-			return "strike"
-		if _pose == "strike":
+			return BLOWS[_rising]
+		if _pose in LANDED:
 			_strike_age = STRIKE_HOLD
 		if _strike_age < STRIKE_HOLD + float(_row.table.get("spent", SPENT_HOLD)):
 			return "spent"
@@ -501,7 +510,7 @@ func _choose(delta: float) -> String:
 
 # How far along the wind-up is, as the ratchet shows it.
 func _pull() -> float:
-	if _pose != "windup":
+	if not _pose in BLOWS:
 		return 1.0
 	var cocked := COCKED * (SWING_AT if _row.poses.has("release") else 1.0)
 	var teeth := clampf(float(enemy.attack_progress()) / cocked, 0.0, 1.0) * TEETH
@@ -517,7 +526,7 @@ func _aim(pull: float) -> void:
 		swing = clampf((float(enemy.attack_progress()) - SWING_AT) / (1.0 - SWING_AT), 0.0, 1.0)
 		swing *= swing
 		top = _row.poses["release"]
-	var mix := _reach * _reach if _pose == "strike" else smoothstep(0.0, 1.0, _reach)
+	var mix := _reach * _reach if _pose in LANDED else smoothstep(0.0, 1.0, _reach)
 	for i in _off.size():
 		var off: Vector3 = goal[0][i]
 		var rot: Quaternion = goal[1][i]
@@ -566,7 +575,7 @@ func _write() -> void:
 		var rot := _rot[i]
 		if i == root:
 			var shake := 0.0
-			if _pose == "windup":
+			if _pose in BLOWS:
 				shake = TREMBLE * _reach * sin(_clock * 70.0) * sway
 			if _answer == "open" and clip_time < REEL_S:
 				shake += REEL * sin(clip_time / REEL_S * REELS * TAU) * (1.0 - clip_time / REEL_S) * sway
@@ -584,9 +593,30 @@ func _write() -> void:
 		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
 
 
+# Draws one part by itself in this finish until it comes off. Loose, it wears the machine's paint again.
+func show_apart(part_name: String, finish: Material) -> MeshInstance3D:
+	var piece: Dictionary = _row.pieces[part_name]
+	var bone := skeleton.find_bone(piece.bone)
+	var turn: Quaternion = _row.own[bone].inverse()
+	var holder := BoneAttachment3D.new()
+	holder.name = "On" + part_name
+	skeleton.add_child(holder)
+	holder.bone_idx = skeleton.get_bone_parent(bone)
+	var view := MeshInstance3D.new()
+	view.mesh = piece.mesh
+	view.material_override = finish
+	view.transform = skeleton.get_bone_rest(bone) * Transform3D(Basis(turn), turn * (piece.heart as Vector3))
+	holder.add_child(view)
+	_apart[part_name] = view
+	_write_sizes()
+	return view
+
+
 func _write_sizes() -> void:
 	for part_name in _row.pieces:
-		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) else 1.0)
+		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) or _apart.has(part_name) else 1.0)
+	for part_name in _apart:
+		_apart[part_name].visible = not _gone.has(part_name)
 	_shrink(String(_row.table.load), 0.0 if _gone.has(LOAD) else _load)
 
 
@@ -637,8 +667,11 @@ func _part(part_name: String) -> Dictionary:
 	var piece: Dictionary = _row.pieces[part_name]
 	var bone := skeleton.find_bone(piece.bone)
 	var turn: Quaternion = _row.own[bone].inverse()
+	var at := skeleton.get_bone_global_pose(bone) * Transform3D(Basis(turn), turn * (piece.heart as Vector3))
+	if _apart.has(part_name):
+		at = skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone)) * (_apart[part_name] as Node3D).transform
 	return {"name": part_name, "mesh": piece.mesh, "weight": piece.weight, "rolls": piece.rolls, "tool": piece.tool,
-		"at": skeleton.global_transform * skeleton.get_bone_global_pose(bone) * Transform3D(Basis(turn), turn * (piece.heart as Vector3))}
+		"at": skeleton.global_transform * at}
 
 
 func _hangs_on(bone_name: String, on: String) -> bool:
@@ -658,7 +691,7 @@ func hit() -> void:
 
 # Only what is drawn waits where it was struck. The body is already on its way, and a wind-up is never held.
 func hold_contact(seconds: float) -> void:
-	if seconds <= 0.0 or _pose in ["windup", "strike"] or EnemyMotion.motion_scale <= 0.0:
+	if seconds <= 0.0 or _pose in BLOWS or _pose in LANDED or EnemyMotion.motion_scale <= 0.0:
 		return
 	_hold = seconds
 	_held_age = 0.0
@@ -668,7 +701,7 @@ func hold_contact(seconds: float) -> void:
 func _hold_still(delta: float) -> void:
 	if _held_age < 0.0:
 		return
-	var caught_up := 1.0 if _pose in ["windup", "strike"] else smoothstep(_hold, CATCH_UP, _held_age)
+	var caught_up := 1.0 if _pose in BLOWS or _pose in LANDED else smoothstep(_hold, CATCH_UP, _held_age)
 	(enemy.reaction_pivot as Node3D).global_position = _struck_at.lerp(enemy.global_position, caught_up)
 	_held_age = -1.0 if caught_up >= 1.0 else _held_age + delta
 
