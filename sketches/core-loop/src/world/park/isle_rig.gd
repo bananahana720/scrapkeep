@@ -400,6 +400,9 @@ func _raise(delta: float) -> void:
 		var from := rest.origin.z + _crest - ROAD_RUN_M - 2.0
 		if absf(p.x - rest.origin.x) < ASIDE_M + HEAP_REACH.y + 2.0 and p.z > from and p.z < rest.origin.z + GATES_AT + 2.0:
 			return
+		# Nor does the rock close round a ball that is flying where it stands.
+		if (p - tip_point()).slide(Vector3.UP).length() < (p.y - tip_point().y) * 0.45 + 4.0:
+			return
 		var crest := Vector3(rest.origin.x, 0.0, rest.origin.z + _crest)
 		crest.y = _ground.height(crest.x, crest.z) + ROAD_RISE_M
 		_road = build_road(crest, _foot(), _ground, GATES_AT - _crest)
