@@ -17,24 +17,29 @@ if (v_vertex_xz_dist > 150.0 && textureLod(cliff_mask, on_mask, 4.0).r > 0.0) {
 	if (max(max(corner.x, corner.y), max(corner.z, corner.w)) - foot > 2.5) { solid = foot; }
 	float over = v_vertex.y - solid;
 	if (over > 1.0) {
+		if (IN_SHADOW_PASS) { discard; }
+		// Follow the look to the true ground, in long steps and then in halves. It goes no farther than an apron can
+		// hang before its wall: a look that is almost level would otherwise step right over the edge of a bench.
 		vec3 look = v_vertex - CAMERA_POSITION_WORLD;
-		if (IN_SHADOW_PASS || look.y > -0.001) { discard; }
-		// Follow the look down to the true ground, in long steps and then in halves.
-		vec3 way = look * (over / -look.y);
+		float run = length(look.xz);
+		float reach = look.y < -0.001 ? min(over / -look.y * run + 4.0, 72.0) : 72.0;
+		vec3 way = look * (reach / run);
 		float clear_to = 0.0;
 		float hit = 1.0;
+		bool met = false;
 		for (int i = 1; i <= 16; i++) {
 			float t = i <= 12 ? float(i) / 12.0 : 0.5 * (clear_to + hit);
 			ivec3 there = get_index_coord(floor(UV + 0.5 + way.xz * _vertex_density * t), FRAGMENT_PASS);
 			if (there.z < 0) { discard; }
 			if (texelFetch(_height_maps, there, 0).r >= v_vertex.y + way.y * t) {
 				hit = t;
+				met = true;
 				i = max(i, 12);
 			} else {
 				clear_to = t;
 			}
 		}
-		if (textureLod(cliff_mask, on_mask + way.xz * hit / 1602.0, 0.0).r * 255.0 > 220.0) { discard; }
+		if (!met || textureLod(cliff_mask, on_mask + way.xz * hit / 1602.0, 0.0).r * 255.0 > 220.0) { discard; }
 	}
 }
 #endif
