@@ -13,19 +13,19 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 # when warden_engaged fires; the boss's row plays when boss_arena_entered fires. Each is written
 # once per run and zone, waits out an exchange and a pause, and the registry keeps the rows on
 # real zones with the boss their world owns. Every boss has one threat line per pilot at its
-# arena zone, and the pilot's line wins there. A name card comes first. Under it the crew's line on
-# a Warden is only spoken, and the retry, which brings no card, writes it. A boss's line is written
-# when its card has gone and no attack is announced; if no such moment comes it is dropped, and the
-# retry writes it.
+# arena zone, and the pilot's line wins there. A name card comes first, and the line is written when
+# it has gone; a boss's line also waits out an announced attack. A line that finds no such moment is
+# dropped, and one on a Warden goes when the fight starts. Either way the retry writes it.
 #
-# PLANT --plant-cards-stay -> [Warden line shows at the sighting], [Reach exchange is playing]
+# PLANT --plant-cards-stay -> [Warden line shows at the sighting], [Reach exchange is playing], [the Warden's line is written when the card has gone]
+# PLANT --plant-line-read -> [a Warden line the fight cut off is written on the retry]
 # PLANT --plant-card-cut -> [nothing is written under the boss's name card], [nothing is written under the Warden's name card]
 # PLANT --plant-no-warning -> [nor while an attack is announced]
 # PLANT --plant-warning-stays -> [boss line shows after the exchange and the card]
-# PLANT --plant-short-wait -> [a boss's line that finds no gap is dropped]
+# PLANT --plant-short-wait -> [a boss's line that finds no gap is dropped], [a Warden's line that finds no gap is dropped]
 # PLANT --plant-no-danger -> [a low hull is called while the boss's line waits]
 # PLANT --plant-line-cut -> [the retry writes the boss's line when its title has gone]
-# PLANT --plant-no-retry -> [Reach Warden line shows on the retry], [intro plays once the pause lifts]
+# PLANT --plant-no-retry -> [Reach Warden line shows on the retry], [the next sighting writes the dropped line], [intro plays once the pause lifts]
 
 const ARENA_ZONES := {"brindle": "1-2", "waking": "2-2", "mind": "3-2"}
 
@@ -55,6 +55,14 @@ func _without_card(heard: Signal, happens: Callable) -> void:
 		if heard.is_connected(c["callable"]):
 			heard.disconnect(c["callable"])
 		heard.connect(c["callable"], c["flags"])
+
+
+func _fight_starts() -> void:
+	_game.flow._engage()
+
+
+func _sight_again() -> void:
+	_without_card(_game.events.warden_sighted, func(): _game.events.warden_sighted.emit(_game.run.stage))
 
 
 func _arrive() -> void:
@@ -162,6 +170,7 @@ func _physics_process(_delta: float) -> bool:
 	var pilot: String = _game.run.class_id()
 	var reach_boss := _intro("1-2", "brindle", pilot)
 	var dig_boss := _intro("2-2", "waking", pilot)
+	var named := false
 	match _phase:
 		"boot":
 			_game.ctx.calm = true
@@ -178,7 +187,9 @@ func _physics_process(_delta: float) -> bool:
 			_without_card(_game.events.warden_sighted, _sight)
 			_t.check("Warden line shows at the sighting", _showing(spillway_warden), _bubble.text)
 			_t.near("intro holds about four seconds", _bubble._hold, 4.0, 0.01)
-			_game.flow._engage()
+			if T.plant_active("--plant-line-read"):
+				_press("cl_interact")
+			_fight_starts()
 			_t.check("engagement clears the Warden line", _silent(), _bubble.text)
 			_game.flow.enter_stage(1, Vector3.ZERO, true)
 			_next("again")
@@ -187,7 +198,10 @@ func _physics_process(_delta: float) -> bool:
 			_bubble._process(0.016)
 			_bubble.dismiss_exchange()
 			_without_card(_game.events.warden_sighted, _sight)
-			_t.check("a second sighting in the same run shows nothing", _silent(), _bubble.text)
+			_t.check("a Warden line the fight cut off is written on the retry", _showing(spillway_warden), _bubble.text)
+			_press("cl_interact")
+			_sight_again()
+			_t.check("once read, another sighting in the same run shows nothing", _silent(), _bubble.text)
 			# A calm test game places no Warden; the name card reads the real one's kind.
 			_game.flow.force_warden = true
 			_game.flow.enter_stage(2, Vector3.ZERO, false)
@@ -197,7 +211,7 @@ func _physics_process(_delta: float) -> bool:
 			_bubble._process(0.016)
 			_t.check("Reach exchange is playing", _bubble.visible and not _showing(reach_boss), _bubble.text)
 			_arrive()
-			var named: bool = _game.presentation.introducing(false)
+			named = _game.presentation.introducing(false)
 			if T.plant_active("--plant-card-cut"):
 				_cards_read()
 			_bubble._process(0.016)
@@ -232,12 +246,15 @@ func _physics_process(_delta: float) -> bool:
 			# Arena, then a sighting, is this test's order and not a run's.
 			_sight()
 			named = _game.presentation.introducing(true)
-			var spoken := _silent()
-			_cards_read()
 			if T.plant_active("--plant-card-cut"):
-				_without_card(_game.events.warden_sighted, func(): _game.events.warden_sighted.emit(_game.run.stage))
+				_cards_read()
 			_bubble._process(0.016)
-			_t.check("nothing is written under the Warden's name card", named and spoken and _silent(), "card %s, bubble '%s'" % [named, _bubble.text])
+			_t.check("nothing is written under the Warden's name card", named and _silent(), "card %s, bubble '%s'" % [named, _bubble.text])
+			_cards_read()
+			_bubble._process(0.016)
+			_t.check("the Warden's line is written when the card has gone", _showing(reach_warden), _bubble.text)
+			_fight_starts()
+			_t.check("the fight takes it down", _silent(), _bubble.text)
 			_game.flow.enter_stage(2, Vector3.ZERO, true)
 			_next("exchange again")
 		"exchange again":
@@ -245,7 +262,7 @@ func _physics_process(_delta: float) -> bool:
 			if not T.plant_active("--plant-no-retry"):
 				_without_card(_game.events.warden_sighted, _sight)
 			_t.check("Reach Warden line shows on the retry", _showing(reach_warden), _bubble.text)
-			_game.flow._engage()
+			_fight_starts()
 			_t.check("Reach engagement clears it", _silent(), _bubble.text)
 			_game.flow.enter_stage(4, Vector3.ZERO, false)
 			_next("paused")
@@ -253,6 +270,16 @@ func _physics_process(_delta: float) -> bool:
 			_cards_read()
 			_bubble._process(0.016)
 			_bubble.dismiss_exchange()
+			_sight()
+			named = _game.presentation.introducing(true)
+			_bubble._process(1.0 if T.plant_active("--plant-short-wait") else _bubble.INTRO_FRESH_S + 0.1)
+			_cards_read()
+			_bubble._process(0.016)
+			_t.check("a Warden's line that finds no gap is dropped", named and _silent(), "card %s, bubble '%s'" % [named, _bubble.text])
+			if not T.plant_active("--plant-no-retry"):
+				_sight_again()
+			_t.check("the next sighting writes the dropped line", _showing(_intro("2-2", "warden")), _bubble.text)
+			_press("cl_interact")
 			_arrive()
 			_announce_attack(_bubble.INTRO_FRESH_S)
 			_cards_read()
