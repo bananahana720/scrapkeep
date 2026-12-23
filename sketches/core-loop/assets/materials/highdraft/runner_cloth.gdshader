@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/materials/highdraft/tick_whip.gdshaderinc"
+
 // A long cloth that shows a way on, and the flags at its end. UV is metres across (0 is the middle) and along the way.
 // Every way has its own mark as well as its own colour. COLOR.r is how far a point hangs free, as on the sailcloth.
 uniform sampler2D weave : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
@@ -26,7 +28,7 @@ float soft(vec2 p) {
 void vertex() {
 	loose = COLOR.r;
 	float sway = sin(TIME * 1.3 + UV.y * 0.6 + VERTEX.z * 0.1) + 0.5 * sin(TIME * 2.7 + UV.y * 1.1);
-	VERTEX += NORMAL * loose * loose * sway * 0.6;
+	VERTEX += NORMAL * loose * loose * sway * 0.6 + tick_whip(NORMAL, loose);
 }
 
 void fragment() {
