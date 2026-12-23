@@ -11,6 +11,8 @@ const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
+const StillLake := preload("res://src/presentation/still_lake.gd")
+const LakeRows := preload("res://src/core/lake_rows.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
 const LAMP_STRINGS := [
@@ -140,6 +142,9 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 					build(root, map, row["map"])
 			var fx := root.get_node("DigScenery/DigFx")
 			fx.bind_context(ctx, stage)
+			var lake := root.get_node_or_null("DigScenery/StillLake") as StillLake
+			if lake != null:
+				lake.bind(ctx.player)
 			# The rescue sites stand on the same signal: dress theirs once they are all in.
 			CounterweightDress.dress.call_deferred(ctx)
 		return
@@ -267,7 +272,18 @@ func _park_step() -> bool:
 				if _vault != null:
 					_vault.sun(WorldLook.sun_way(ParkDefs.LIGHT[_sites.map.title]))
 				_phase = 7
-	return _phase < 7
+		7:
+			var lake: Dictionary = LakeRows.of(_sites.map.title)
+			if not lake.is_empty():
+				var view := StillLake.new()
+				_scenery.add_child(view)
+				# The lake asks for its ground as long as it lives, and `_sites` goes with this builder.
+				var ground := _sites.ground
+				view.setup(lake, func(at: Vector2) -> float: return (ground.call(at.x, at.y, 0.0) as Vector3).y, _vault.ceiling)
+				view.mirror_cave(_scenery)
+				_fx.lamp_centres.append_array(view.shore_lamps)
+			_phase = 8
+	return _phase < 8
 
 
 const PARK_RIM_ROWS := {"bank": ["open_pit", "tailings_bench"], "terrace": ["open_pit", "tailings_bench"],
@@ -2082,6 +2098,10 @@ func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> v
 				var t1 := float(s + 1) / float(steps)
 				var p0_2 := a2.lerp(b2, t0)
 				var p1_2 := a2.lerp(b2, t1)
+				# Through a lake the cable runs out of sight.
+				var mid_2 := (p0_2 + p1_2) * 0.5
+				if LakeRows.wet(sites.map.title, mid_2, sites.height(mid_2)):
+					continue
 				var p0 := Vector3(p0_2.x, sites.height(p0_2) + 0.22, p0_2.y)
 				var p1 := Vector3(p1_2.x, sites.height(p1_2) + 0.22, p1_2.y)
 				var seg := p1 - p0
