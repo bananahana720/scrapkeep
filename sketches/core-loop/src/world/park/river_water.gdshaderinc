@@ -105,6 +105,9 @@ void vertex() {
 	if (falls_m > 0.0) {
 		float lump = textureLod(water_foam, vec2((at_m.x - TIME * motion * 9.0) / 44.0, at_m.y / 17.0), 5.6).g;
 		VERTEX += NORMAL * (smoothstep(0.25, 0.75, lump) - 0.35) * 1.5 * torn_rim() * upright;
+		// The two ends of its crest hang lower and ragged. The slope that carries keeps its height.
+		float ends = (1.0 - smoothstep(flank_m, flank_m + 4.0, bank.y)) * (1.0 - smoothstep(-2.0, 4.0, at_m.x));
+		VERTEX.y -= max(VERTEX.y, 0.0) * ends * (0.08 + 0.34 * lump);
 	}
 	if (lip_m > 0.0) {
 		VERTEX += NORMAL * wave_high(at_m, TIME * motion, 6.5);
@@ -201,16 +204,18 @@ void fragment() {
 		}
 		float past = lip_m > 0.0 ? surge_past(wave_m() - at_m.x, at_m.y, t) : -1.0;
 		if (past > 0.0 && past < 60.0) {
+			// Over water that already stands here its foam frays out ahead. A front on dry ground ends where the water ends.
+			float frays = wave > -9e3 ? smoothstep(0.0, 3.2, past + (texture(water_foam, run / vec2(6.4, 3.1) + 0.43).g - 0.55) * 4.5) : 1.0;
 			w.stirred = hurts * (1.0 - smoothstep(6.0, 18.0, past));
-			w.cover = max(w.cover, surge_cover(past, run, w.stirred) * mix(1.0, froths, smoothstep(1.0, 6.0, past)));
+			w.cover = max(w.cover, surge_cover(past, run, w.stirred) * mix(1.0, froths, smoothstep(1.0, 6.0, past)) * frays);
 			// Air in the water throws green light back.
-			w.silt = mix(w.silt, AIRED, 1.0 - 0.7 * smoothstep(8.0, 60.0, past));
+			w.silt = mix(w.silt, AIRED, (1.0 - 0.7 * smoothstep(8.0, 60.0, past)) * frays);
 			if (past < 14.0) {
 				float high = wave_high(at_m, t, 4.5);
 				w.lean += (vec2(wave_high(at_m + vec2(0.4, 0.0), t, 4.5), wave_high(at_m + vec2(0.0, 0.4), t, 4.5)) - high) / 0.4;
 				float lumps = surge_lumps(past, at_m.y, t, 3.0);
 				w.crest = mix(w.crest, lumps, w.stirred);
-				shade *= mix(1.0, mix(0.62, 1.12, lumps), 1.0 - smoothstep(6.0, 14.0, past));
+				shade *= mix(1.0, mix(0.62, 1.12, lumps), frays * (1.0 - smoothstep(6.0, 14.0, past)));
 			}
 		}
 		w.silt = mix(w.silt, MILKY, milky * 0.75 * (1.0 - w.stirred));
