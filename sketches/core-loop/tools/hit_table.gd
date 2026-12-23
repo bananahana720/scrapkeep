@@ -1,0 +1,73 @@
+extends SceneTree
+
+# How often each machine's blow finds a ball that rolls on, and by how much it misses: metres, seconds, side.
+# Use: godot --headless --fixed-fps 90 --path sketches/core-loop -s res://tools/hit_table.gd -- --yard=one_chaser --kinds=chaser
+#   --kinds=a,b   chaser, lobber, ramp_flipper, plated_brute, hooker, mag_trapper (all)
+#   --paces=14,20 metres per second (10, 14, 20, 28)
+#   --paths=past,at,turn   beside them, over them, round a circle through them, weave: swinging past them (all four)
+#   --answers     the ball reads each warning instead and turns by 45 degrees, or changes its speed by a third
+#   --hz=60       physics ticks a second (90)
+#   --blows       one line for each blow as well
+#
+# A row counts blows whose mark appeared. "broken" never fell: the ball rammed its owner, or it was knocked off.
+# A miss is measured where blow and ball came nearest: metres outside the mark, and how that place lay to the ball.
+# "early" the blow fell ahead of the ball, "late" behind it. "in" and "out" are the sides of the turn.
+
+const Game := preload("res://src/game.gd")
+const Yard := preload("res://src/dev/yard.gd")
+const Rig := preload("res://tests/support/hit_rig.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+
+const PATHS := ["past", "at", "turn", "weave"]
+const PACES := [10.0, 14.0, 20.0, 28.0]
+const ANSWERS := ["turns 45", "speed by a third"]
+
+
+func _initialize() -> void:
+	SimClock.ticks = true
+	var game := Game.new()
+	game.test_mode = true
+	game.table = Game.YARD_TABLE
+	root.add_child(game)
+	_run(game)
+
+
+func _run(game) -> void:
+	while game.flow == null or game.camera == null or game.presentation == null:
+		await physics_frame
+	var yard = Yard.hook(game, "one_chaser")
+	game.player.source = Intent.Scripted.new()
+	while yard.pack.is_empty():
+		await physics_frame
+	Engine.physics_ticks_per_second = int(_list("--hz=", [90])[0])
+	var rig := Rig.new(game)
+	var kinds: Array = _list("--kinds=", Rig.KINDS.keys())
+	var paces: Array = _list("--paces=", PACES).map(func(p): return float(p))
+	print("hits | machine | ball | m/s | marks | broken | sent back | landed | lands % | misses: m outside (median) | s off (median) | early/late | in/out (left/right) | hurt")
+	for kind in kinds:
+		if "--answers" in OS.get_cmdline_user_args():
+			for answer in ANSWERS:
+				for pace in paces:
+					_say(kind, answer, pace, await rig.roll(kind, "past", pace, answer))
+		else:
+			for path in _list("--paths=", PATHS):
+				for pace in paces:
+					_say(kind, path, pace, await rig.roll(kind, path, pace))
+	quit(0)
+
+
+func _list(flag: String, all: Array) -> Array:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with(flag):
+			return Array(arg.trim_prefix(flag).split(",", false))
+	return all
+
+
+func _say(kind: String, path: String, pace: float, blows: Array) -> void:
+	var sum := Rig.count(blows)
+	print("hits | %s | %s | %.0f | %d | %d | %d | %d | %s | %.1f | %+.2f | %d/%d | %d/%d | %d" % [kind, path, pace, sum.marks, sum.broken,
+		sum.back, sum.landed, "%.0f" % sum.share if sum.fell > 0 else "-", sum.outside, sum.seconds, sum.early, sum.late, sum.inner, sum.outer, sum.hurt])
+	if "--blows" in OS.get_cmdline_user_args():
+		for blow in blows:
+			print("blow | %s | %s | %.0f | %s" % [kind, path, pace, Rig.line(blow)])
