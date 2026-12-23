@@ -37,6 +37,8 @@ const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
+const FenderRows := preload("res://src/world/fender_rows.gd")
+const FenderRun := preload("res://src/world/fender_run.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
@@ -115,6 +117,7 @@ var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
+var fender_run: FenderRun
 var _set_pieces: Array[Node3D] = []
 var falls: PitProps
 var _fallen := {}
@@ -836,6 +839,12 @@ func _host_set_pieces(stage: int, map) -> void:
 			presentation.dress_world_rock(run)
 		domino_runs.append(run)
 		_set_pieces.append(run)
+	var fenders := FenderRows.of(String(park.get("map", "")))
+	if not fenders.is_empty():
+		fender_run = FenderRun.new()
+		ctx.root.add_child(fender_run)
+		fender_run.setup(ctx, fenders, ground, dress)
+		_set_pieces.append(fender_run)
 
 
 func _release_set_pieces() -> void:
@@ -845,6 +854,7 @@ func _release_set_pieces() -> void:
 			piece.queue_free()
 	_set_pieces.clear()
 	domino_runs.clear()
+	fender_run = null
 
 
 # The stage's falling loads. What a ball has knocked out stays out until the stage is left for good.

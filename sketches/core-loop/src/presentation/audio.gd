@@ -6033,6 +6033,17 @@ func _follow_synth_form(posture: float, staggered: bool, landed: bool) -> int:
 	return -1
 
 
+# A fender drum: dull rubber and its spring, one step up the music's own scale for each flag, the chord under the last.
+func fender_struck(rung: int, at: Vector3, whole: bool) -> void:
+	var key := Harmony.ratio(live_key())
+	var pitch := key * Harmony.ratio(Harmony.pentatonic_step(rung))
+	play_at("drop_landed", at, 6.0, pitch, "SFX", "drop_thud")
+	play_at("shell_air_shift", at, 3.0, pitch, "SFX", "shell_spring")
+	if whole:
+		for midi in SfxBank.break_midis(POSTURE_PHRASE):
+			play("posture_changed", 4.0, key, "SFX", SfxBank.cause_note_id(midi))
+
+
 func _stagger_chord() -> void:
 	var key := Harmony.ratio(live_key())
 	for midi in SfxBank.break_midis(POSTURE_PHRASE):
