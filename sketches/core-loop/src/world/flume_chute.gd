@@ -32,8 +32,6 @@ const PLANKS := [Color(0.62, 0.60, 0.57), Color(0.55, 0.53, 0.51)]
 const HOOP := Color(0.40, 0.38, 0.37)
 const FLOOR := Color(0.47, 0.47, 0.48)
 const SAMPLE_M := 24.0
-const SAMPLE_MODELS := ["trough_cradle", "trough_band", "trough_legs_12", "trough_legs_24", "trough_legs_48",
-	"head_gate_frame", "head_gate_board", "rail_run", "boom_log"]
 
 
 # Takes what a sample would hand to a park's destructibles, and only shows it.
@@ -50,10 +48,6 @@ var _ground := Callable()
 var _flying: Array[Dictionary] = []
 var _water: StandardMaterial3D
 var _material := Callable()
-
-
-static func sample_files() -> Array:
-	return SAMPLE_MODELS.map(func(model: String) -> String: return MODELS + model + ".glb")
 
 
 # A short length at the origin with one of everything the whole trough draws, and no body: drawing it builds
