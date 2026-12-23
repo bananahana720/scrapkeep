@@ -26,6 +26,8 @@ const FACE := "ffe6a6"
 # The open part is its eye: a dark slot while a blow would only bounce off, wide and lit while one counts.
 const EYE_SHUT := 0.6
 const EYE_WIDE := 1.75
+# How long the drum swings away and back from a blow that does not count.
+const SHRUG := 0.8
 # Two headlamps on its shoulders, dark until the fight begins.
 const SHOULDER := Vector3(3.9, 4.6, 0.0)
 const LAMP_WIDE := 1.25
@@ -64,6 +66,7 @@ var _drums: Array[Node3D] = []
 var _cables: Array[MeshInstance3D] = []
 var _slats: Array[Node3D] = []
 var _split := 0.0
+var _shrugged := SHRUG
 var _split_angle := 0.0
 var _runaway := false
 var _ratchet := 0.0
@@ -268,6 +271,10 @@ func pose(w, driver) -> void:
 	if camera != null and w.fleet != null:
 		var ball: Vector3 = w.fleet.ctx.player.shown_position()
 		_core.global_position = framed_eye(camera, ball, _core.global_position)
+	_shrugged = minf(SHRUG, _shrugged + get_physics_process_delta_time())
+	# A rider meets the drum where it really is.
+	var sway := 0.0 if driver.riding else sin(PI * _shrugged / SHRUG)
+	_core.position += Vector3(0.0, 1.2, 3.6) * sway
 	_look_for(w, get_physics_process_delta_time())
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
@@ -297,7 +304,7 @@ func pose(w, driver) -> void:
 	# Turn before the carriage finishes travelling, then face the approach.
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
 	_core.rotation.y = -0.72 * lead
-	_core.rotation.x = -0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0
+	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - 0.4 * sway
 	if beat > 0 and beat != _beat:
 		var source := global_position + Vector3(base.x, 11, 20)
 		# Keep the bearing of the door, even past the mixer's 140 m cutoff.
@@ -389,6 +396,15 @@ func break_timber(at: Vector3) -> void:
 	_split_angle = _wood.rotation.x
 	_play("destructible_timber", at)
 	Fx.burst(self, "brass_spark", at, 12, Color("ffc078"), Vector3.UP, true)
+
+
+# A blow that does not count: dull iron and dust, no light and no sparks.
+func shrug() -> void:
+	_shrugged = 0.0
+	var at := _core.global_position
+	_play("clank", at, 0.42)
+	_play("land_thud", at, 0.7)
+	Fx.burst(self, "slam_dust", at + Vector3(0.0, -2.0, -4.0), 16, Color("b9a68c"), Vector3.FORWARD, true)
 
 
 func whistle(at: Vector3) -> void:
