@@ -3056,6 +3056,17 @@
    }
   },
   {
+   "id": "ball_sable",
+   "path": "res://assets/models/ball_sable.glb",
+   "class": "shell",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "62600 triangles, 60582 vertices and 3 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
+   }
+  },
+  {
    "id": "barge",
    "path": "res://assets/models/barge.glb",
    "class": "landmark",
@@ -3408,6 +3419,23 @@
     "recipe": "tools/blender/dig_w2_kit.py",
     "source": "authored static shaft rim coping in AMBER/bone/charcoal with zero 45-deg HAZARD stripes (W48-MAPS)"
    }
+  },
+  {
+   "id": "brindle",
+   "path": "res://assets/models/brindle.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "The badger after his boss fight, own skeleton, clips from tools/blender/pilots/brindle_moves.py baked at 30 per second. Things he holds are nodes of their own: Tickets, TicketRoll, Bill, BillRoll, Pen, Slip, Specs, Cap, TramBag."
+   },
+   "exception": {
+    "tris": 45000,
+    "verts": 36500,
+    "draws": 13
+   },
+   "exception_why": "One figure per place, seen from two metres; built like the rebuilt pilots, with fur, cloth and held things as separate surfaces."
   },
   {
    "id": "board_frame",
@@ -4991,6 +5019,19 @@
     "draws": 4
    },
    "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
+  },
+  {
+   "id": "ticket_desk",
+   "path": "res://assets/models/camp/story/ticket_desk.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands ticket desk prop",
+   "desk_height_m": 0.7,
+   "seat_height_m": 0.36,
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Folding ticket desk (desk height 0.70 m, leg room to 0.62 m, stool seat height 0.36 m, free leg/stool room behind desk). Separate nodes: Stool, Stamp, TicketPile (0.08x0.12x0.04 m), CashTin (child CashTinLid on -Z hinge), PriceBoard (child price_board_face)."
+   }
   },
   {
    "id": "cannon_launcher_body",
@@ -46148,6 +46189,17 @@
    "accepted": true
   },
   {
+   "id": "pilot_sable_craft",
+   "path": "res://assets/models/pilot_sable_craft.glb",
+   "class": "pilot",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "note": "35054 triangles, 28258 vertices and 4 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
+   }
+  },
+  {
    "id": "pilot_tally_anim",
    "path": "res://assets/models/pilot_tally_anim.glb",
    "class": "pilot",
@@ -48499,6 +48551,23 @@
     "recipe": "tools/blender/warden_swarm.py",
     "build_spec": "sketches/core-loop/design-v3/wardens/swarm.md sections 1.1, 5 and 8 (KF6)"
    }
+  },
+  {
+   "id": "weigh_hut",
+   "path": "res://assets/models/weigh_hut.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/weigh_hut.gd",
+   "provenance": {
+    "recipe": "tools/blender/weigh_hut.py",
+    "note": "The hut, its road plate and the beam scale. Moving nodes: Plate, Arm, Counter, Rider, Pebble1 to Pebble3. Empties: SlateNow, SlateLast, Stand, PlateMiddle."
+   },
+   "exception": {
+    "tris": 27000,
+    "verts": 31500,
+    "draws": 10
+   },
+   "exception_why": "One in the game, passed at a few metres; the moving parts are surfaces of their own."
   },
   {
    "id": "ambush_altar",
@@ -59651,6 +59720,145 @@
    }
   },
   {
+   "id": "ticket_price_board",
+   "path": "res://assets/textures/camp/story/ticket_price_board.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "ticket_desk.glb price board face",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Hand-painted fare board graphic (no text)."
+   }
+  },
+  {
+   "id": "brindle_fur_c",
+   "path": "res://assets/textures/characters/brindle_fur_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Colour of his coat of fur."
+   }
+  },
+  {
+   "id": "brindle_fur_f",
+   "path": "res://assets/textures/characters/brindle_fur_f.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Fur length and direction of his coat of fur."
+   }
+  },
+  {
+   "id": "brindle_gear_c",
+   "path": "res://assets/textures/characters/brindle_gear_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Colour of his clothes and things."
+   }
+  },
+  {
+   "id": "brindle_gear_m",
+   "path": "res://assets/textures/characters/brindle_gear_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Occlusion, roughness and metal of his clothes and things."
+   }
+  },
+  {
+   "id": "brindle_gear_n",
+   "path": "res://assets/textures/characters/brindle_gear_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Normals of his clothes and things."
+   }
+  },
+  {
+   "id": "craft_metal_d.webp",
+   "path": "res://assets/textures/characters/craft_metal_d.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd DETAIL",
+   "provenance": {
+    "source": "assets/textures/characters/characters.LICENSE.txt (Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "craft_metal_n.webp",
+   "path": "res://assets/textures/characters/craft_metal_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd DETAIL_NORMAL",
+   "provenance": {
+    "source": "assets/textures/characters/characters.LICENSE.txt (Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "sable_fur_c.webp",
+   "path": "res://assets/textures/characters/sable_fur_c.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py"
+   }
+  },
+  {
+   "id": "sable_fur_f.webp",
+   "path": "res://assets/textures/characters/sable_fur_f.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py"
+   }
+  },
+  {
+   "id": "sable_gear_c.webp",
+   "path": "res://assets/textures/characters/sable_gear_c.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "sable_gear_m.webp",
+   "path": "res://assets/textures/characters/sable_gear_m.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "sable_gear_n.webp",
+   "path": "res://assets/textures/characters/sable_gear_n.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
    "id": "combat_floor_apron_detail.png",
    "path": "res://assets/textures/craft/combat_floor_apron_detail.png",
    "class": "texture",
@@ -60986,6 +61194,39 @@
    }
   },
   {
+   "id": "weigh_hut_c",
+   "path": "res://assets/textures/props/weigh_hut_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/weigh_hut.gd",
+   "provenance": {
+    "recipe": "tools/blender/weigh_hut.py",
+    "note": "Colour of the whole hut."
+   }
+  },
+  {
+   "id": "weigh_hut_m",
+   "path": "res://assets/textures/props/weigh_hut_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/weigh_hut.gd",
+   "provenance": {
+    "recipe": "tools/blender/weigh_hut.py",
+    "note": "Occlusion, roughness and metal of the whole hut."
+   }
+  },
+  {
+   "id": "weigh_hut_n",
+   "path": "res://assets/textures/props/weigh_hut_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/weigh_hut.gd",
+   "provenance": {
+    "recipe": "tools/blender/weigh_hut.py",
+    "note": "Normals of the whole hut."
+   }
+  },
+  {
    "path": "res://assets/textures/riveted-gyro-metal.webp",
    "class": "texture",
    "ships": true,
@@ -61469,6 +61710,7 @@
   "ball_look_cutaway_c5",
   "ball_look_cutaway_cockpit",
   "ball_look_gyro",
+  "ball_sable",
   "ballast_heavy_clips",
   "barge",
   "barge_detail1",
@@ -61551,6 +61793,12 @@
   "bridge_lean_right_lod2",
   "bridge_skin",
   "bridge_skin_rusted-salvaged-plate.webp",
+  "brindle",
+  "brindle_fur_c",
+  "brindle_fur_f",
+  "brindle_gear_c",
+  "brindle_gear_m",
+  "brindle_gear_n",
   "burrower_clips",
   "camp_anchor_crew",
   "camp_anchor_crew_remains",
@@ -61701,6 +61949,8 @@
   "cracked_cache",
   "cracked_plate",
   "cracked_plate_broken",
+  "craft_metal_d.webp",
+  "craft_metal_n.webp",
   "crate_icon_sheet",
   "crater_ending",
   "crater_ending_detail1",
@@ -63918,6 +64168,7 @@
   "pilot_ratchet_wheel",
   "pilot_rivet_anim_tripo",
   "pilot_sable_anim_tripo",
+  "pilot_sable_craft",
   "pilot_semaphore_flag",
   "pilot_spool_drum",
   "pilot_tally_anim",
@@ -64109,6 +64360,11 @@
   "rogue_gate_crane",
   "rogue_haul_skip",
   "rubble_cluster",
+  "sable_fur_c.webp",
+  "sable_fur_f.webp",
+  "sable_gear_c.webp",
+  "sable_gear_m.webp",
+  "sable_gear_n.webp",
   "sable_stake",
   "salvage_corrosive_brine_mask.png",
   "salvage_heroes_sheet.jpg",
@@ -64306,6 +64562,8 @@
   "tailwater_window",
   "thermal_air",
   "thermal_vent",
+  "ticket_desk",
+  "ticket_price_board",
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",
@@ -64630,6 +64888,10 @@
   "wash_dropin_lip_detail1",
   "wash_dropin_lip_detail2",
   "wasteway_log",
+  "weigh_hut",
+  "weigh_hut_c",
+  "weigh_hut_m",
+  "weigh_hut_n",
   "weir_apron",
   "weir_apron_detail1",
   "weir_apron_detail2",
