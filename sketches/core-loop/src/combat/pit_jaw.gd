@@ -161,7 +161,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	live_seconds = PRIMARY_LIVE
 	clenched = false
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
-	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(JAW_RADIUS), 2.0, Palette.HAZARD, true))
+	var ring := _strike_ring(aim, grown(JAW_RADIUS), 2.0)
 	_jaw.top_level = true
 	_jaw.global_position = Vector3(ring.center.x, Telegraph.ground_under(terrain, ring.center) + 0.06, ring.center.z)
 	_jaw_set = _jaw.global_position

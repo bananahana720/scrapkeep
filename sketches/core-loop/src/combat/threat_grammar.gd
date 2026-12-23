@@ -1930,6 +1930,9 @@ class Painter:
 		_ground_planar = false
 		_plane_fit_done = false
 
+	func on_plane() -> bool:
+		return _ground_planar
+
 	func _fit_ground_plane() -> void:
 		if _plane_fit_done:
 			return

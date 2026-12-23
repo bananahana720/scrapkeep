@@ -45,6 +45,8 @@ var _body_reach := -1.0
 var _driven := false
 var _fine_lines := false
 var _ground_strike := false
+## Layers drawn weaker than their full strength, and how strong.
+var _ink := {}
 var _crowd_warning := false
 var _fill_tint := Color(-1.0, -1.0, -1.0, -1.0)
 var _bound := AABB()
@@ -56,9 +58,10 @@ var _last_painted_age := -1.0
 
 
 static func ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_radius: float, reach := 3.5,
-		tint := Palette.HAZARD, ground_strike := false) -> Node3D:
+		tint := Palette.HAZARD, ground_strike := false, ink := {}) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
 	node._ground_strike = ground_strike
+	node._ink = ink
 	node.type = threat_type
 	node.color = tint
 	node.shape = Shape.RING
@@ -397,15 +400,27 @@ func _build() -> void:
 	_painter.motion_class = {Threat.Type.WAVE: "swept", Threat.Type.LANE: "run"}.get(type, "fill")
 	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
+	var inked := []
 	if _crowd_warning:
 		_painter.paint_crowd(Threat.crowd_marks(d), half_angle)
 	elif _driven:
 		var base_marks := Threat.marks(d, false) if type == Threat.Type.INSTANT else Threat.static_marks(d)
-		_painter.paint(base_marks + Threat.driven_marks(d), Threat.ALL_BUILD_LAYERS)
+		inked = _weaken(base_marks + Threat.driven_marks(d))
+		_painter.paint(inked, Threat.ALL_BUILD_LAYERS)
 	else:
 		_painter.paint(Threat.marks(d, false), Threat.STATIC_LAYERS)
 	_repaint()
 	_cut_bound()
+	# The first paint finds out whether the ground is one plane; there the weaker layers lie on the plane itself.
+	if not _ink.is_empty() and _painter.on_plane():
+		_painter.paint(inked, _ink.keys())
+
+
+func _weaken(marks: Array) -> Array:
+	for mark in marks:
+		if _ink.has(mark.layer):
+			mark.tone.a *= _ink[mark.layer]
+	return marks
 
 
 func _paint_motion() -> void:

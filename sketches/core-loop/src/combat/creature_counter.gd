@@ -47,14 +47,9 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_fittings.step(delta, global_position - previous, _fitting_charge(), _t if phase == Phase.LIVE else -1.0, _creature_motion())
 
 
-func _seat_strike(ring: Node3D) -> Node3D:
+func _strike_ring(at: Vector3, strike_radius: float, reach: float) -> Node3D:
+	var ring := Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, at, strike_radius, reach, Palette.HAZARD, true, STRIKE_INK)
 	_clear_telegraph()
 	_telegraph = ring
-	var zone: Dictionary = ring.descriptor()
-	var marks := Threat.marks(zone, false) + Threat.driven_marks(zone)
-	for mark in marks:
-		if STRIKE_INK.has(mark.layer):
-			mark.tone.a *= STRIKE_INK[mark.layer]
-	ring.painter().paint(marks, STRIKE_INK.keys())
 	_facts_begin(ring)
 	return ring
