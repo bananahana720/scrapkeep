@@ -1580,7 +1580,8 @@ class FrontPrepTicket extends Node:
 		var host := site.get_parent() if site != null else null
 		if host == null:
 			return
-		var queue: FrontPrepQueue = host.get_meta("secret_front_prep", null) as FrontPrepQueue
+		var raw = host.get_meta("secret_front_prep") if host.has_meta("secret_front_prep") else null
+		var queue: FrontPrepQueue = raw as FrontPrepQueue if raw != null and is_instance_valid(raw) else null
 		if queue == null or not is_instance_valid(queue):
 			queue = FrontPrepQueue.new()
 			queue.name = "SecretFrontPrep"
