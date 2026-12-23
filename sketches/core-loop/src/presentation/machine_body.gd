@@ -661,17 +661,15 @@ func hold_contact(seconds: float) -> void:
 		return
 	_hold = seconds
 	_held_age = 0.0
-	_struck_at = enemy.global_position
+	_struck_at = (enemy.reaction_pivot as Node3D).global_position
 
 
 func _hold_still(delta: float) -> void:
 	if _held_age < 0.0:
 		return
-	_held_age += delta
 	var caught_up := 1.0 if _pose in ["windup", "strike"] else smoothstep(_hold, CATCH_UP, _held_age)
 	(enemy.reaction_pivot as Node3D).global_position = _struck_at.lerp(enemy.global_position, caught_up)
-	if caught_up >= 1.0:
-		_held_age = -1.0
+	_held_age = -1.0 if caught_up >= 1.0 else _held_age + delta
 
 
 # What it leaves behind is not its own business.

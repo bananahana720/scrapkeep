@@ -191,14 +191,18 @@ func _held_where_struck(kind: String) -> void:
 	var seat: Transform3D = pivot.global_transform.affine_inverse() * enemy.machine.get_parent().global_transform
 	enemy.set_physics_process(false)
 	enemy.machine.set_physics_process(false)
+	# At rest it bobs, so it is drawn a little off its body's middle. A blow must not pull it there.
+	pivot.position = Vector3.UP * 0.03
 	var from := enemy.global_position
+	var drawn := pivot.global_position
 	enemy.machine.hold_contact(0.08)
 	enemy.global_position = from + Vector3.RIGHT
-	enemy.machine._physics_process(0.05)
-	var held := pivot.global_position.distance_to(from)
+	enemy.machine._physics_process(0.07)
+	enemy.machine._physics_process(0.07)
+	var held := pivot.global_position.distance_to(drawn)
 	_t.check("%s is drawn where it was struck while its body flies on" % kind,
 		held < 0.001 and is_equal_approx(enemy.global_position.x, from.x + 1.0), "%.3f m off" % held)
-	enemy.machine._physics_process(0.1)
+	enemy.machine._physics_process(0.01)
 	var seat_now: Transform3D = pivot.global_transform.affine_inverse() * enemy.machine.get_parent().global_transform
 	_t.check("%s has caught up with its body and sits in it as before" % kind,
 		pivot.position.length() < 0.001 and seat_now.origin.distance_to(seat.origin) < 0.001,
