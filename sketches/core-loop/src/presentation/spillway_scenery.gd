@@ -70,6 +70,10 @@ const WATER_SURFACES := {
 	"dam_tailwater_bar": preload("res://assets/park/spillway_tailwater.tres"),
 	"liner_weir_pond": preload("res://assets/park/spillway_weir.tres"),
 }
+# Floor-only drape meshes hidden while keeping their arch and collider intact.
+const HIDDEN_DRAPE_MESHES := {
+	"dam_the_eye": ["dam_the_eye", "dam_the_eye_detail1", "dam_the_eye_detail2"],
+}
 # The general enamel slot covers everything from canyon fins to ceramic flumes.
 const EXPOSED_FACES := {
 	"dam_domes_fin_east": SANDSTONE,
@@ -692,12 +696,16 @@ static func _reflect_park_row(row_node: Node, pool: Node) -> void:
 	if not (row_node is Node3D) or pool == null or not row_node.get_meta("w1_pbr_dressed", false):
 		return
 	var recipe: String = row_node.get_meta("park_recipe", "")
+	var hidden_meshes: Array = HIDDEN_DRAPE_MESHES.get(recipe, [])
 	if FIELD_MATERIALS.has(recipe):
 		return
 	for view: MeshInstance3D in row_node.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh == null or view.name == "Greybox" or view.name == "Footings":
 			continue
 		if view.get_parent() is CollisionObject3D:
+			continue
+		if String(view.name) in hidden_meshes:
+			view.visible = false
 			continue
 		for i in view.mesh.get_surface_count():
 			var active := view.get_surface_override_material(i)
@@ -713,6 +721,7 @@ static func _dress_park_row_node(row_node: Node) -> void:
 	row_node.set_meta("w1_pbr_dressed", true)
 	var row_lower := String(row_node.name).to_lower()
 	var recipe: String = row_node.get_meta("park_recipe", "")
+	var hidden_meshes: Array = HIDDEN_DRAPE_MESHES.get(recipe, [])
 	if FIELD_MATERIALS.has(recipe) and not ParkRecipes.has_anchor_visual_override(recipe):
 		for view in row_node.get_children():
 			if view is MultiMeshInstance3D:
@@ -724,6 +733,9 @@ static func _dress_park_row_node(row_node: Node) -> void:
 		if view.mesh == null or view.name == "Greybox" or view.name == "Footings":
 			continue
 		if view.get_parent() is CollisionObject3D:
+			continue
+		if String(view.name) in hidden_meshes:
+			view.visible = false
 			continue
 		var view_lower := String(view.name).to_lower()
 		for i in view.mesh.get_surface_count():
