@@ -211,6 +211,14 @@ static func _park_map(id: String, stage_number: int) -> RefCounted:
 	return map_named(old, stage_number)
 
 
+func return_courses() -> Array:
+	var courses := []
+	for row in map().contraptions:
+		if row.kind == WaterTube.KIND and row.has("return_m"):
+			courses.append(WaterTube.Course.new(row))
+	return courses
+
+
 func map() -> RefCounted:
 	return maps[stage - 1]
 

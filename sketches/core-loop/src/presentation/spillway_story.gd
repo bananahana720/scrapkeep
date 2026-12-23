@@ -14,7 +14,8 @@ const STINGS := {"cold_open": "sting_cold_open", "rivet_freed": "sting_rivet_cag
 	"bowl_handoff": "sting_bowl_handoff", "spillway_clear": "sting_spillway_clear"}
 const WORLD_STINGS := {"dig_cold_open": "sting_cold_open", "kest_freed": "sting_rivet_cage", "swarm_warden_reveal": "sting_warden_reveal",
 	"waking_handoff": "sting_bowl_handoff", "highdraft_cold_open": "sting_cold_open", "tally_freed": "sting_rivet_cage",
-	"hand_warden_reveal": "sting_warden_reveal", "crown_handoff": "sting_bowl_handoff"}
+	"hand_warden_reveal": "sting_warden_reveal", "crown_handoff": "sting_bowl_handoff",
+	"brood_warden_reveal": "sting_warden_reveal"}
 const ROWS := ["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_handoff", "spillway_clear"]
 
 var ctx

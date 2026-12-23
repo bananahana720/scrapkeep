@@ -121,12 +121,19 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "BENCH OPEN"},
 		]},
-	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
+	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "mounting": "headframe",
 		"full": [
 			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
 		],
 		"short": [
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
+		]},
+	"brood_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "mounting": "sinkhole",
+		"full": [
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["LAMP WARDEN"]},
+		],
+		"short": [
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["LAMP WARDEN"]},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [

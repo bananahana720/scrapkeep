@@ -214,7 +214,7 @@ func _read_names(table: Dictionary) -> Dictionary:
 
 
 func _name_errors(table: Dictionary) -> Array:
-	var want := {"reactor:": "Reactor Warden", "reactor:meltdown": "Meltdown Warden", "swarm:": "Hive Warden", "swarm:brood": "Brood Warden", "mind:": "Mind Warden", "mind:choir": "Crown Warden"}
+	var want := {"reactor:": "Reactor Warden", "reactor:meltdown": "Meltdown Warden", "swarm:": "Hive Warden", "swarm:brood": "Lamp Warden", "mind:": "Mind Warden", "mind:choir": "Crown Warden"}
 	var bad: Array = []
 	for key in want:
 		var parts: PackedStringArray = key.split(":")
@@ -241,7 +241,7 @@ func _variant_name_gaps() -> Array:
 
 func _names() -> void:
 	_t.eq("25 every Warden variant has its own name row or shares on purpose", _variant_name_gaps(), [])
-	_t.eq("26 the lore's names: brood is the Brood Warden, choir the Crown Warden", [Roster.warden_name("swarm", "brood"), Roster.warden_name("mind", "choir")], ["Brood Warden", "Crown Warden"])
+	_t.eq("26 the lore's names: brood is the Lamp Warden, choir the Crown Warden", [Roster.warden_name("swarm", "brood"), Roster.warden_name("mind", "choir")], ["Lamp Warden", "Crown Warden"])
 	var card: String = String(Rows.pieces("flume_warden_reveal", false)[0].card[0])
 	var read := _read_names(Roster.WARDEN_NAMES)
 	_t.eq("20 the flume Warden's plate and summary read its card's name", [read.flume.plate.to_upper(), read.flume.summary], [card, "The Meltdown Warden"])

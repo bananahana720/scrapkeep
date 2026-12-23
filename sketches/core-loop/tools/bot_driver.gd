@@ -2566,7 +2566,12 @@ func _fight(target: Node3D, delta: float) -> void:
 	if short:
 		_count("punch_short_s", delta)
 	_note_shred(target, delta)
-	if _hoist_warden(target):
+	if target.get("mount_driver") != null and target.mount_driver.get("caisson") != null:
+		var fight = target.mount_driver.caisson
+		if fight.job() != "":
+			_caisson_fight(fight, target, delta)
+			return
+	elif _hoist_warden(target):
 		_hoist_fight(target, delta)
 		return
 	if (_anchor_warden(target) or _is_flume_warden(target)) and (_kit("harpoon") or _sheet_warden(target)):
@@ -2583,6 +2588,47 @@ func _ground_fight(target: Node3D, short: bool, delta: float) -> void:
 		return
 	_goal = "fight %s %s%s" % [target.get("kind"), _fight_phase, " short" if short else ""]
 	_ram_laps(target, _aim_node(target, short), delta)
+
+
+func _caisson_fight(fight, target: Node3D, delta: float) -> void:
+	var ball: Vector3 = game.player.shown_position()
+	_goal = fight.job()
+	# This approach bypasses _drive. Keep its usual escape when a slow
+	# climb ends with the ball pressed against the edge of the flare.
+	if fight.lit >= 0 and fight.riding < 0 and fight.flying < 0 and game.player.planar_velocity().length() < STUCK_SPEED:
+		_slow_time += delta
+		if _slow_time >= STUCK_SECONDS and game.player.state.grounded and game.player.verb_ready("jump"):
+			source.press["jump_pressed"] = true
+			_slow_time = 0.0
+	else:
+		_slow_time = 0.0
+	if fight.riding >= 0 or (fight.flying >= 0 and not game.player.state.grounded):
+		var look := target.global_position
+		source.hold = {}
+		if fight.riding >= 0:
+			var way = fight.ways[fight.riding]
+			var station: float = way.locate(ball).x
+			look = way.frame(station + 12.0).origin
+		_look(ball, look, true, delta)
+		return
+	if _goal == "hear_tube":
+		source.hold = {}
+		_look(ball, target.global_position, true, delta)
+		return
+	var at: Vector3 = fight.approach(fight.lit, ball) if fight.lit >= 0 else fight.centre
+	if fight.waiting_for_plate():
+		at += fight.ways[0].first.z * 17.0
+	var wish: Vector3 = at - ball
+	wish.y = 0.0
+	if fight.flying >= 0:
+		at = target.global_position
+		wish = (at - ball) * Vector3(1, 0, 1)
+	elif fight.lit >= 0:
+		wish += fight.ways[fight.lit].first.z * 4.0
+	wish -= game.player.planar_velocity() * 0.34
+	var watch: bool = fight.warning() or fight.lit < 0
+	_look(ball, target.global_position if watch else at, true, delta)
+	source.hold = {"move": _world_to_stick(wish.normalized()), "shift_held": wish.length() > 15.0}
 
 
 func _hoist_warden(target) -> bool:

@@ -38,6 +38,14 @@ func _physics_process(_delta: float) -> void:
 	if get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait") or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()
+	var game = get_parent()
+	if game.player != null and game.camera != null and game.run != null:
+		print("DRIVE ",_frame," ",game.run.stage_time," ",game.player.shown_position()," ",game.player.state.velocity," ",game.player.state.velocity.length()," ",rad_to_deg(game.camera.yaw)," ",rad_to_deg(game.camera.pitch)," ",game.run.hp)
+		if game.flow != null and is_instance_valid(game.flow.warden):
+			var tender = game.flow.warden
+			if tender.mount_driver != null and tender.mount_driver.get("caisson") != null:
+				var machine = tender.mount_driver.caisson
+				print("BYHAND ",game.run.stage_time," ",tender.chunks_left()," ",machine.job()," ",machine.riding," ",machine.flying," ",machine.lit," ",machine.alternate)
 	var events = get_parent().events
 	if events != null and not events.line_state_changed.is_connected(_note_line):
 		events.line_state_changed.connect(_note_line)

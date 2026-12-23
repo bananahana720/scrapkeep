@@ -147,6 +147,15 @@ static func matching_world(on: String, world: int) -> Array[String]:
 	return out
 
 
+# The reveal for this world's Warden: the row that names its mounting, else the world's first.
+static func warden_card(world: int, mounting: String) -> String:
+	var rows := matching_world("warden_reveal", world)
+	for id in rows:
+		if mounting != "" and String(FlourishRows.row(id).get("mounting", "")) == mounting:
+			return id
+	return "" if rows.is_empty() else rows[0]
+
+
 static func world_beats(id: String, short: bool) -> Array:
 	var world = FlourishRows.row(id).get("world", {})
 	return world.get("short" if short else "full", []) if world is Dictionary else []
@@ -274,13 +283,13 @@ func _on_warden_sighted(stage: int) -> void:
 	var world: int = ctx.stages.world_of(stage)
 	if _revealed_worlds.has(world):
 		return
-	var rows := matching_world("warden_reveal", world)
-	if rows.is_empty():
+	var warden = ctx.flow.warden
+	var mounting = warden.get("mounting") if is_instance_valid(warden) else null
+	var id := warden_card(world, String(mounting) if mounting != null else "")
+	if id == "":
 		return
-	var id := rows[0]
 	if player != null and player.has(id):
 		return
-	var warden = ctx.flow.warden
 	var extra := {"warden": warden} if is_instance_valid(warden) and warden is Node3D else {}
 	_asked_reveals[id] = world
 	_play(id, 0.0, extra)

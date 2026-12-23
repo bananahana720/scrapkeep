@@ -99,8 +99,8 @@ const GOLDEN_HASHES := {
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "122ef2a9415cc9372547e696959bbbc723e0c3bf84d01fe1a9b0a97191d39991",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "0b22993034491787f84a82cdf2c8d7472078b259e71729436a72f53213ee5510",
-	"lore_rows.ROWS": "922514367fbbb5326f2fe5386571b9d2c47baf9621739e5ac8fc33b9cbcf0728",
+	"objectives.ROWS": "e221ea6e8482ad119ac8f19c1a7764c6e142bdd46c7f4d9cf957835522aa68d8",
+	"lore_rows.ROWS": "c80fa2b1c472b3ce540707cb0bfffe1e396537cd67f7a6ee171aec7d4248a939",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
 	"upgrade_tree.TREES": "c65015964594faa547f6f4d8b26da21ec2e2d270ea9d19d07f718fb0897a13c6",
@@ -611,7 +611,7 @@ static func _objective_ids() -> Array:
 			for mask in 128:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
 					for extra in [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"job": "slam_skip"}, {"job": "clear_skip"},
-							{"job": "ram_warden"}, {"job": "knock_prop"},
+							{"job": "ram_warden"}, {"job": "knock_prop"}, {"job": "knock_caisson"}, {"job": "hear_tube"}, {"job": "ride_tube"},
 							{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"}, {"job": "mind_weight"}, {"job": "mind_behind"},
 							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),
