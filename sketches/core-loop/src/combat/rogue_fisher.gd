@@ -257,6 +257,8 @@ func landing_spot() -> Vector3:
 		tried += 1
 		if absf(spot.y - half_height - ball.y) > float(FISH.level):
 			faults += 2.0
+		if is_crowded(spot):
+			faults += 1.0
 		if faults < least:
 			least = faults
 			best = spot
@@ -348,6 +350,9 @@ func _leap(to: Vector3, seconds: float) -> void:
 	var way := to - global_position
 	velocity = Vector3(way.x / seconds, way.y / seconds + GRAVITY * seconds * 0.5, way.z / seconds)
 	_hook_at = to + Vector3.UP * 1.0
+	goes_to = to
+	if not leaving:
+		_make_room(to)
 	_airborne = true
 	_leap_s = seconds
 	_clock = 0.0
@@ -361,6 +366,7 @@ func _fly_body(delta: float, seconds: float) -> bool:
 	if (not is_on_floor() or _clock < seconds * 0.4) and _clock < seconds + 1.0:
 		return false
 	_airborne = false
+	goes_to = Vector3.INF
 	_hook_at = Vector3.INF
 	velocity = Vector3.ZERO
 	_pass_through(false)

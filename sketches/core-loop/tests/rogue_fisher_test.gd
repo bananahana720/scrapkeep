@@ -461,10 +461,17 @@ func _makes_room(hz: int) -> void:
 	rogue.begin_act(rogue.Act.OPEN)
 	for _i in hz:
 		rogue.step_sim(1.0 / hz)
-	var spot: Vector3 = rogue.way_out(close.global_position)
+	var spot: Vector3 = rogue.way_out(close.global_position, rogue.global_position)
 	_check(close.is_rallying() and Vector2(spot.x - rogue.global_position.x, spot.z - rogue.global_position.z).length() >= Rival.ELBOW_ROOM,
 		"%d Hz: whoever stands close is sent off to %.0f m" % [hz, Vector2(spot.x - rogue.global_position.x, spot.z - rogue.global_position.z).length()])
 	close.free()
+	var next := at + Vector3(50.0, 0.0, 0.0)
+	var there = game.ctx.spawner.spawn_enemy("chaser", next + Vector3(0.0, 0.0, 9.0))
+	there.set_physics_process(false)
+	_check(rogue.is_crowded(next) and not there.is_rallying(), "%d Hz: whoever stands 50 m off stays there" % hz)
+	rogue._leap(next, 1.7)
+	_check(there.is_rallying(), "%d Hz: and goes once it comes down there next" % hz)
+	there.free()
 	rogue.free()
 
 
