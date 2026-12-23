@@ -2,7 +2,7 @@ extends RefCounted
 
 # How one machine jumps out of a charging ball's way. It leans first, and the
 # lean shows which way it will go. Then it hops, turning once round to keep the
-# ball in sight, and lands off balance. It stays open until the ball has come at
+# ball in sight, and lands off balance. It stays open until a fast ball has come at
 # it once more: whoever turns round gets it for free.
 # A slow ball is never dodged. This only decides, the machine moves itself.
 const BallSense := preload("res://src/combat/ball_sense.gd")
@@ -38,6 +38,8 @@ const DROP_M := 2.0
 const WATCH_S := 2.2
 # Air it wants between itself and a ball that rolls straight on.
 const CLEAR_M := 0.25
+# A ball aimed this near its middle leaves the side to chance. Further out it takes the short way.
+const EITHER_WAY_M := 0.5
 # Seconds it is out of the way before the ball would touch it, and the metres it
 # hops. Early leaves the player time to follow, short lands close and stumbles.
 const WAYS := [
@@ -46,6 +48,9 @@ const WAYS := [
 	{"spare": 0.12, "metres": 4.0},
 	{"spare": 0.12, "metres": 2.7},
 ]
+
+# What it hops when a short one would not get it clear on the side it picked.
+const FAR_M := 4.2
 
 static var _rng := RandomNumberGenerator.new()
 # Per pack: when it may dodge again, in physics ticks.
@@ -60,6 +65,8 @@ var nearest := INF
 var _left := 0.0
 var _rest := 0.0
 var _next := -1
+# Where chance sends it, as the ball sees it: 1 right, -1 left.
+var _luck := 1.0
 var _last := -1
 var _gone := false
 var _came := false
@@ -98,23 +105,34 @@ func watches(unit: Node3D, target, radius: float) -> bool:
 	if not ball.coming() or ball.gap > GRAZE_M or ball.above > OVERHEAD_M or ball.seconds > WATCH_S:
 		return false
 	if _next < 0:
-		_next = next_way()
+		plan(next_way(), 1.0 if _rng.randf() < 0.5 else -1.0)
+	var beside := ball.gap + radius + BallSense.Tuning.RADIUS
+	var out := _side(unit, ball, beside)
+	var need := CLEAR_M - ball.gap + (0.0 if out.dot(ball.away) > 0.0 else 2.0 * beside)
 	var way_out: Dictionary = WAYS[_next]
+	var far: float = way_out.metres if need < float(way_out.metres) else FAR_M
 	var arrives := ball.touch if ball.hits() else ball.seconds
-	var clear := LEAN_S + HOP_S * clampf((CLEAR_M - ball.gap) / float(way_out.metres), 0.0, 1.0)
+	var clear := LEAN_S + HOP_S * clampf(need / far, 0.0, 1.0)
 	# Too late to get out of the way: a ball from round the corner simply hits.
 	if arrives < clear:
 		return false
 	if arrives <= clear + float(way_out.spare):
-		_start(unit, ball)
+		_start(unit, out, far)
 	return true
 
 
-func _start(unit: Node3D, ball: BallSense.Pass) -> void:
-	way = ball.away if ball.side != 0 else ball.away * (1.0 if _rng.randf() < 0.5 else -1.0)
-	metres = WAYS[_next].metres
-	if _falls_off(unit, way * metres) and not _falls_off(unit, -way * metres):
-		way = -way
+func _side(unit: Node3D, ball: BallSense.Pass, beside: float) -> Vector3:
+	var out := ball.away
+	if beside < EITHER_WAY_M:
+		out *= _luck * (1.0 if ball.side >= 0 else -1.0)
+	if _falls_off(unit, out * FAR_M) and not _falls_off(unit, -out * FAR_M):
+		return -out
+	return out
+
+
+func _start(unit: Node3D, out: Vector3, far: float) -> void:
+	way = out
+	metres = far
 	spin = 1.0 if _rng.randf() < 0.5 else -1.0
 	take(_next)
 	nearest = INF
@@ -147,7 +165,8 @@ func step(unit: Node3D, target, radius: float, delta: float) -> bool:
 func _stands_open(target, ball: BallSense.Pass) -> bool:
 	var coming: bool = ball.coming() and target.planar_velocity().length() > BallSense.STILL
 	_gone = _gone or not coming
-	_came = _came or (_gone and coming and ball.gap < CAME_M and ball.seconds < CAME_S)
+	var fast: bool = target.planar_velocity().length() >= FAST_MPS
+	_came = _came or (_gone and coming and fast and ball.gap < CAME_M and ball.seconds < CAME_S)
 	var over: bool = _left <= 0.0 and not (_came and coming and _left > -OPEN_MORE_S)
 	if not over and not (_came and not coming):
 		return false
@@ -214,8 +233,9 @@ func next_way() -> int:
 	return pick + 1 if _last >= 0 and pick >= _last else pick
 
 
-func plan(pick: int) -> void:
+func plan(pick: int, luck := 1.0) -> void:
 	_next = pick
+	_luck = luck
 
 
 func take(pick: int) -> void:

@@ -173,12 +173,13 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 # Later reservations keep their distance from it.
 static func claim(unit: Node3D, lead: float, slot := MAIN) -> void:
 	var t := now()
-	_write(unit, slot, t + ticks(lead), t)
+	_write(unit, slot, t + ticks(lead), t, true)
 
 
-static func _write(unit: Node3D, slot: int, at: float, booked: float) -> void:
+static func _write(unit: Node3D, slot: int, at: float, booked: float, started := false) -> void:
 	var key := _key(unit, slot)
-	_entries[key] = {"id": key, "unit": unit, "tick": at, "booked": booked, "from": unit.global_position, "loose": false}
+	_entries[key] = {"id": key, "unit": unit, "tick": at, "booked": booked, "from": unit.global_position, "loose": false,
+		"by": unit.get_instance_id(), "pack": int(unit.get_meta("pack_seq", -1)), "started": started}
 
 
 static func due(unit: Object, lead: float, slot := MAIN) -> bool:
@@ -226,6 +227,7 @@ static func loose(unit: Object, slot := MAIN) -> void:
 	_loose += 1
 	entry.id = -_loose
 	entry.loose = true
+	entry.started = true
 	_entries[entry.id] = entry
 
 
@@ -246,6 +248,16 @@ static func pending() -> int:
 		if entry.tick > t:
 			count += 1
 	return count
+
+
+# Who in this pack has a blow on its way that has not landed, a shell in the air included.
+static func on_their_way(pack: int) -> Array:
+	var t := now()
+	var out: Array = []
+	for entry in _entries.values():
+		if entry.pack == pack and entry.started and entry.tick > t:
+			out.append(entry.by)
+	return out
 
 
 # A hit is booked, or one landed a moment ago.
@@ -323,10 +335,18 @@ static func around(point: Vector3, spin: float) -> Vector3:
 		var off := angle_difference(_exit_yaw, yaw_to(point))
 		var clear := absf(off) - exit_half()
 		if clear < 0.25:
-			return side * (signf(off) if off != 0.0 else spin)
+			return side * side_from(point, spin)
 		if clear < 0.5 and spin * off < 0.0:
 			return Vector3.ZERO
 	return side * spin * 0.45
+
+
+# Which way round leads away from the way out, or `spin` while there is none.
+static func side_from(point: Vector3, spin: float) -> float:
+	if not exit_open():
+		return spin
+	var off := angle_difference(_exit_yaw, yaw_to(point))
+	return signf(off) if off != 0.0 else spin
 
 
 # On a mount the way out is where the launch goes. On the ground it is the open
