@@ -806,6 +806,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 			at = at.lerp(ship.magnet_rest(i), smoothstep(3.0, 4.0, elapsed))
 		if works.loads[i].step(delta, at, works.mouth(), ball, ctx.player.planar_velocity(), ctx.player.kit):
 			c["dropped"] = clock
+			_discover(CodexEntries.CRANE_DROP, works.mouth())
 			works.score(phase, works.mouth(), ship.magnets[i].point_id)
 			if clock < _braked_until:
 				return
@@ -1255,6 +1256,7 @@ func _commit_slag(turn: int, cued: bool, live_override := -1.0) -> float:
 		h.cued = true
 	h.commit_annulus(id, Hazard.Threat.Type.INSTANT, arena.global_position, band, Rules.SLAG_REACH, slag_warn, live)
 	h.excluded = works.cooled
+	h.gathers = true
 	# His deck already showed him the first ring of the phase, and the ones he cues.
 	if not cued and _slag_turn > 0:
 		h.take_aim(Rules.aim_of(h.warn_seconds), _slide_ring.bind(band))
@@ -2150,8 +2152,8 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 		elif h.shape == Hazard.Shape.ANNULUS and h.attack_id.begins_with("slag_ring_") and not h.is_done() and is_instance_valid(_wave) and is_instance_valid(ship):
 			_wave.pulse_at(h, ship.global_position, calm)
 			pulsed = true
-			if h.is_live() and not calm and not h.has_meta("slag_wall_sparks"):
-				h.set_meta("slag_wall_sparks", true)
+			if h.is_live() and not calm and not h.has_meta("slag_sparks"):
+				h.set_meta("slag_sparks", true)
 				for k in 8:
 					var ang := TAU * float(k) / 8.0
 					var rim_pt: Vector3 = h.centre + Vector3(cos(ang), 0.0, sin(ang)) * h.r_out

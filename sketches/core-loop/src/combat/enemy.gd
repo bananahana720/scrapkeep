@@ -176,6 +176,10 @@ var _walled_knock := -1
 var _knock := Vector3.ZERO
 var _knockdown_left := 0.0
 var _rally_left := 0.0
+# A spot a fight wants nobody standing by, how near is too near, and the pace of walking out of it.
+const WALK_OFF := 9.0
+var _shunned := Vector3.INF
+var _shun_reach := 0.0
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
 # contact. A sweep rolls the highlights along the line without delaying damage.
@@ -1292,7 +1296,21 @@ func _shed_floor() -> Callable:
 	return _terrain_height_cb if terrain != null else Callable()
 
 
-func _die() -> void:
+# A recalled machine leaves without a kill, wreck, split or scrap award.
+func withdraw() -> void:
+	if _dead:
+		return
+	_leave_combat()
+	_AttackBudget.forget(self)
+	if _movement_index != null:
+		_movement_index.remove(self)
+		track_movement(null)
+	visible = false
+	set_physics_process(false)
+	queue_free()
+
+
+func _leave_combat() -> void:
 	_leave_work()
 	_clear_elite_warning()
 	_dead = true
@@ -1309,6 +1327,10 @@ func _die() -> void:
 	remove_from_group("enemy")
 	if kind == "warden" or kind == "swarm_remnant":
 		remove_from_group("windup_subject")
+
+
+func _die() -> void:
+	_leave_combat()
 	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
 	if pool != null and (ringed_out or OffShift.manner_of(kind) == ""):
@@ -1402,6 +1424,7 @@ func reset_for_pool() -> void:
 	basis = Basis.IDENTITY
 	_clear_rank()
 	_knockdown_left = 0.0
+	_shunned = Vector3.INF
 	_lod_shadow_state = -1
 	_status_dense = false
 	_far_yaw_cached = INF
@@ -1671,7 +1694,26 @@ func _turn_body(yaw: float, half_turn_seconds: float) -> void:
 	rotation.y = rotate_toward(rotation.y, yaw, PI * step / half_turn_seconds)
 
 
+# Stand no nearer than `reach` to a spot; Vector3.INF for none. A walker goes straight out.
+func keep_off(spot: Vector3, reach: float) -> void:
+	_shunned = spot
+	_shun_reach = reach
+
+
+func _clear_of(desired: Vector3) -> Vector3:
+	var out := (global_position - _shunned) * Vector3(1, 0, 1)
+	var far := out.length()
+	if far >= _shun_reach + 1.0:
+		return desired
+	var away := out / far if far > 0.1 else Vector3.BACK
+	if far < _shun_reach:
+		return away * WALK_OFF
+	return desired - away * minf(0.0, desired.dot(away))
+
+
 func _move(delta: float, desired: Vector3) -> void:
+	if _shunned.is_finite():
+		desired = _clear_of(desired)
 	if lod_tier != LodTier.FAR:
 		_lod_steer = desired
 		if _lod_horde_active and lod_tier == LodTier.MID and desired == Vector3.ZERO:
@@ -2466,6 +2508,11 @@ func _cache_lod_nodes() -> void:
 
 func hull_reach() -> float:
 	return maxf(radius, half_height) + 5.0
+
+
+# A large part it has laid down away from its body, such as a ramp plate. Null while it carries everything.
+func part_apart() -> Node3D:
+	return null
 
 
 func hull_parts() -> Array[GeometryInstance3D]:

@@ -1549,6 +1549,30 @@
    }
   },
   {
+   "id": "far_park_islands_signs_0",
+   "path": "res://assets/far/park_islands/signs_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original mine headframe and falling water made in tools/far_signs.py",
+    "recipe": "python tools/far_signs.py, then tools/far_bundle.py."
+   }
+  },
+  {
+   "id": "far_park_islands_signs_1",
+   "path": "res://assets/far/park_islands/signs_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original mine headframe and falling water made in tools/far_signs.py",
+    "recipe": "python tools/far_signs.py, then tools/far_bundle.py."
+   }
+  },
+  {
    "id": "far_park_pit_collar_0",
    "path": "res://assets/far/park_pit/collar_0.glb",
    "class": "landform",
@@ -6009,6 +6033,17 @@
    "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
   },
   {
+   "id": "steam_whistle",
+   "path": "res://assets/models/camp/steam_whistle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/wish_thing.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/steam_whistle.py",
+    "note": "Built from plain geometry by the script: a small brass steam whistle with three mouths, a valve, a lever and a pull ring."
+   }
+  },
+  {
    "id": "hole_board",
    "path": "res://assets/models/camp/story/hole_board.glb",
    "class": "prop",
@@ -6031,6 +6066,39 @@
    }
   },
   {
+   "id": "hole_cage_floor",
+   "path": "res://assets/models/camp/story/hole_cage_floor.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Mine cage plank floor (2.6 x 2.6 m) with one clean 0.50 m round through-hole."
+   }
+  },
+  {
+   "id": "hole_cage_floor_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/hole_cage_floor_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_cage_floor.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "hole_cage_floor_oak_wood.png",
+   "path": "res://assets/models/camp/story/hole_cage_floor_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_cage_floor.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
    "id": "hole_canvas",
    "path": "res://assets/models/camp/story/hole_canvas.glb",
    "class": "prop",
@@ -6039,6 +6107,72 @@
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
     "note": "Stitched canvas swatch with brass grommets and a bore."
+   }
+  },
+  {
+   "id": "hole_card_wall",
+   "path": "res://assets/models/camp/story/hole_card_wall.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Time-card rack wall (4 x 2.5 m, 200 cards) with one card mostly round through-hole."
+   }
+  },
+  {
+   "id": "hole_card_wall_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/hole_card_wall_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_card_wall.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "hole_card_wall_oak_wood.png",
+   "path": "res://assets/models/camp/story/hole_card_wall_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_card_wall.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "hole_card_wall_punch_card.png",
+   "path": "res://assets/models/camp/story/hole_card_wall_punch_card.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_card_wall.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "hole_sailcloth",
+   "path": "res://assets/models/camp/story/hole_sailcloth.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Stitched sailcloth sheet (12 x 8 m) with turned hem and clean 1.20 m round hole."
+   }
+  },
+  {
+   "id": "hole_sailcloth_story_canvas.png",
+   "path": "res://assets/models/camp/story/hole_sailcloth_story_canvas.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_sailcloth.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
    }
   },
   {
@@ -6251,6 +6385,39 @@
    }
   },
   {
+   "id": "mine_lift_dismantled",
+   "path": "res://assets/models/camp/story/mine_lift_dismantled.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Dismantled mine lift (8 x 5 m): torch-cut cage, rails, halved sheave wheel, coiled rope on sleepers."
+   }
+  },
+  {
+   "id": "mine_lift_dismantled_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/mine_lift_dismantled_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/mine_lift_dismantled.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "mine_lift_dismantled_oak_wood.png",
+   "path": "res://assets/models/camp/story/mine_lift_dismantled_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/mine_lift_dismantled.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
    "id": "rota_board",
    "path": "res://assets/models/camp/story/rota_board.glb",
    "class": "prop",
@@ -6259,6 +6426,17 @@
    "provenance": {
     "recipe": "tools/blender/camp/story/rota_board.py",
     "note": "Framed chalk-ruled slate board with hooks and brass tags."
+   }
+  },
+  {
+   "id": "signal_horns",
+   "path": "res://assets/models/camp/story/signal_horns.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 3 mast attachment",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Two-size brass signal horns on a forged cast-iron mast clamp."
    }
   },
   {
@@ -6281,6 +6459,567 @@
    "provenance": {
     "recipe": "tools/blender/camp/story/time_clock.py",
     "note": "Oak-case wall time clock with bell, card rack, tick dial, movable nodes Lever/HandHour/HandMinute/Punch."
+   }
+  },
+  {
+   "id": "trace_board",
+   "path": "res://assets/models/camp/story/trace_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Weathered oak board (0.60 x 0.40 m) with one clean 6 cm round through-hole, origin on ground."
+   }
+  },
+  {
+   "id": "trace_board_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_board_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_board.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_board_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_board_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_board.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_button",
+   "path": "res://assets/models/camp/story/trace_button.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Brass coat button with four thread holes and dark thread stub, origin on ground."
+   }
+  },
+  {
+   "id": "trace_crumbs",
+   "path": "res://assets/models/camp/story/trace_crumbs.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Dandelion heads and bread crumbs on butcher paper square, origin on ground."
+   }
+  },
+  {
+   "id": "trace_crumbs_dandelion_head.png",
+   "path": "res://assets/models/camp/story/trace_crumbs_dandelion_head.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_crumbs.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove",
+   "path": "res://assets/models/camp/story/trace_glove.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Single small sculpted collapsed left leather work glove, real size, origin on ground."
+   }
+  },
+  {
+   "id": "trace_glove_big",
+   "path": "res://assets/models/camp/story/trace_glove_big.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track (1.6x scale variant)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "1.6x scale variant of trace_glove for visibility beside track, origin on ground."
+   }
+  },
+  {
+   "id": "trace_glove_big_leather_glove.png",
+   "path": "res://assets/models/camp/story/trace_glove_big_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_big.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_big_leather_glove_palm.png",
+   "path": "res://assets/models/camp/story/trace_glove_big_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_big.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_leather_glove.png",
+   "path": "res://assets/models/camp/story/trace_glove_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_leather_glove_palm.png",
+   "path": "res://assets/models/camp/story/trace_glove_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post",
+   "path": "res://assets/models/camp/story/trace_glove_post.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Roadside elevated trace",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "1.6x worn leather left glove pulled fingers-up over a leaning ~1.5 m weathered stave, index finger bent."
+   }
+  },
+  {
+   "id": "trace_glove_post_leather_glove.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_leather_glove_palm.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod1",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "trace_glove_post LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "LOD1 for trace_glove_post."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod1_leather_glove.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod1_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod1_leather_glove_palm.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod1_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod1_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod1_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod1_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod1_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod2",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "trace_glove_post LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "LOD2 for trace_glove_post."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod2_leather_glove.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod2_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod2_leather_glove_palm.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod2_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod2_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod2_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod2_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod2_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate",
+   "path": "res://assets/models/camp/story/trace_lunch_crate.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Roadside elevated trace",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Upturned weathered wooden crate (~0.80 m high) with pale draped butcher paper, crumbs, dandelion cushions, and 4-hole brass button on thread."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_dandelion_head.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_dandelion_head.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod1",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "trace_lunch_crate LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "LOD1 for trace_lunch_crate."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod1_dandelion_head.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod1_dandelion_head.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod1_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod1_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod1_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod1_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod1_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod1_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod2",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "trace_lunch_crate LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "LOD2 for trace_lunch_crate."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod2_dandelion_head.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod2_dandelion_head.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod2_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod2_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod2_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod2_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod2_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod2_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_pencil",
+   "path": "res://assets/models/camp/story/trace_pencil.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Stub of flat red carpenter's pencil with whittled pine tip, origin on ground."
+   }
+  },
+  {
+   "id": "trace_pencil_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_pencil_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_pencil.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_pencil_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_pencil_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_pencil.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_planks",
+   "path": "res://assets/models/camp/story/trace_planks.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace across path",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Eight separate 2.5 m weathered oak planks across a path with chalk numbers 53 to 60 in order."
+   }
+  },
+  {
+   "id": "trace_planks_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_planks_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_planks.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_planks_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_planks_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_planks.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_planks_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_planks_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_planks.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_planks_plank_numbers_atlas.png",
+   "path": "res://assets/models/camp/story/trace_planks_plank_numbers_atlas.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_planks.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_washer",
+   "path": "res://assets/models/camp/story/trace_washer.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Aged brass flat washer, real size, origin on ground."
    }
   },
   {
@@ -16925,6 +17664,114 @@
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_tubes.py",
     "notes": "Miners' drift wash variant: pick-marked basalt bank with timber sets and low rock shoulder. Seeded variant 3; -col is two blocks buried 6 m under the floor ends. Procedural, no external mesh or texture."
+   }
+  },
+  {
+   "id": "drum_flap_leaf",
+   "path": "res://assets/models/park/drum_flap_leaf.glb",
+   "class": "landform",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "One 8.5 m x 3.2 m curved steel fish-belly flap gate leaf for the second Warden drum east exit. Pivot on outer hinge line (X along gate). Flat at rotation.x=0 deg (<=1.6 cm above floor, rubber edge seals filling +-4.25 m); closed at +68 deg leaning outward (-Z) so the concave steel slope faces +Z (drum). 2 draws, 1596 tris, shared WebP textures via material_slots.gd, smooth slab collider drum_flap_leaf-col."
+   }
+  },
+  {
+   "id": "drum_flap_leaf_lod1",
+   "path": "res://assets/models/park/drum_flap_leaf_lod1.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD1 (798 tris) of drum_flap_leaf sharing the same WebP textures via material_slots.gd."
+   }
+  },
+  {
+   "id": "drum_flap_leaf_lod2",
+   "path": "res://assets/models/park/drum_flap_leaf_lod2.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD2 (446 tris) plain-color far copy of drum_flap_leaf (zero texture bindings)."
+   }
+  },
+  {
+   "id": "drum_flap_leaf_torn",
+   "path": "res://assets/models/park/drum_flap_leaf_torn.glb",
+   "class": "landform",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "Bent and water-torn end-state copy of drum_flap_leaf (same pivot, 2 draws, 832 tris, shared WebP textures, torn slab collider drum_flap_leaf_torn-col)."
+   }
+  },
+  {
+   "id": "drum_flap_leaf_torn_lod1",
+   "path": "res://assets/models/park/drum_flap_leaf_torn_lod1.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD1 (456 tris) of drum_flap_leaf_torn sharing the same WebP textures via material_slots.gd."
+   }
+  },
+  {
+   "id": "drum_flap_leaf_torn_lod2",
+   "path": "res://assets/models/park/drum_flap_leaf_torn_lod2.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD2 (242 tris) plain-color far copy of drum_flap_leaf_torn (zero texture bindings)."
+   }
+  },
+  {
+   "id": "drum_flap_sill",
+   "path": "res://assets/models/park/drum_flap_sill.glb",
+   "class": "landform",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 2 draws, 440 tris, shared WebP textures."
+   }
+  },
+  {
+   "id": "drum_flap_sill_lod1",
+   "path": "res://assets/models/park/drum_flap_sill_lod1.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD1 (328 tris) of drum_flap_sill sharing the same WebP textures via material_slots.gd."
+   }
+  },
+  {
+   "id": "drum_flap_sill_lod2",
+   "path": "res://assets/models/park/drum_flap_sill_lod2.glb",
+   "class": "detail",
+   "origin": "hinge_line_center",
+   "ships": true,
+   "loader": "src/presentation/flume_gate_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill (zero texture bindings)."
    }
   },
   {
@@ -53859,11 +54706,11 @@
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_arm.py",
     "solid_box": [
-     9.52,
-     3.16,
+     9.71,
+     5.85,
      3.05
     ],
-    "note": "Yawing boom arm at root pin (0, 0, 0) (placed at Y=8.5). ArmExt lengthened +0.60 m at rest so hanger/handle rest reach is 5.40 m (clears shut bell waist by ~0.39 m); slides +1.60 m more to reach 7.0 m on offer. Beefed 1.6x-thick curved Hanger yoke (0.20 m cheek straps) pivoted at (5.40, 0, 0) with protruding hinge pin and hex nuts/washers on both sides. No yellow anywhere on arm or hanger. Three draws sharing hot_steel."
+    "note": "Yawing boom arm at root pin (0, 0, 0) (placed at Y=8.5). ArmExt lengthened +0.60 m at rest so hanger/handle rest reach is 5.40 m (clears shut bell waist by ~0.39 m); slides +1.60 m more to reach 7.0 m on offer. Beefed 1.6x-thick curved Hanger yoke (0.20 m cheek straps) pivoted at (5.40, 0, 0) with protruding hinge pin and hex nuts/washers on both sides. A dark round shield, Ø5.5, hangs behind the yellow ring. No yellow anywhere on arm or hanger. Three draws sharing hot_steel."
    }
   },
   {
@@ -53875,8 +54722,8 @@
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
-     9.52,
-     3.16,
+     9.71,
+     5.85,
      3.05
     ],
     "note": "60 m LOD of flume_pump_arm.glb preserving Arm, ArmExt, and Hanger pivots/materials."
@@ -53895,7 +54742,7 @@
      5.8,
      10.48
     ],
-    "note": "Hollow cast-iron pressure bell, Ø10.4 skirt, Ø5.4 crown, 5.2 m high, Ø3.0 bore, no crown hooks. Darker worn blue-grey iron, bare metal lip and teeth working faces, carved 0.088 m deep x 0.12 m wide V-groove crack bridged by 7 forged staples, unlettered dark bronze foundry plate, bolted waist patch, 12 separate chamfered antique-bronze teeth at R=4.85, bore rail rub marks, and ribbed heat-bright interior with soot around both vault openings. Pivot at centre of bottom lip. Reused as spent bell. Single draw (hot_steel)."
+    "note": "Hollow cast-iron pressure bell, Ø10.4 skirt, Ø5.4 crown, 5.2 m high, Ø3.0 bore, no crown hooks. Cream enamel between dark cast rings, bare metal lip and teeth working faces, carved 0.088 m deep x 0.12 m wide V-groove crack bridged by 7 forged staples, unlettered dark bronze foundry plate, bolted waist patch, 12 separate chamfered antique-bronze teeth at R=4.85, bore rail rub marks, and ribbed heat-bright interior with soot around both vault openings. Pivot at centre of bottom lip. Reused as spent bell. Single draw (hot_steel)."
    }
   },
   {
@@ -53912,6 +54759,28 @@
      10.48
     ],
     "note": "60 m LOD of flume_pump_bell.glb preserving Bell pivot and materials."
+   }
+  },
+  {
+   "id": "flume_pump_boom",
+   "path": "res://assets/models/world_one/flume_pump_boom.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_boom.py",
+    "note": "One of three pump boom pipes turning 120 deg apart around the column. Cream enamel with chipped dark iron edges, 6 bolted flanges, 1/3 collar (r_in=1.30, r_out=1.78, h=0.84), two slim stays, exact tip at (16.0, -1.80, 0). 2216 tris, 1 draw (hot_steel)."
+   }
+  },
+  {
+   "id": "flume_pump_boom_lod60",
+   "path": "res://assets/models/world_one/flume_pump_boom_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_boom.py",
+    "note": "60 m LOD of flume_pump_boom.glb preserving Boom node/pivot (328 tris <= 438, 1 draw)."
    }
   },
   {
@@ -54008,6 +54877,28 @@
      0.82
     ],
     "note": "60 m LOD of flume_pump_handle.glb preserving Handle pivot and materials."
+   }
+  },
+  {
+   "id": "flume_pump_horn",
+   "path": "res://assets/models/world_one/flume_pump_horn.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_horn.py",
+    "note": "Flared cream enamel cast-iron pump horn (rim r=2.8 at x=-1.1, elbow exact to (0, 4.3, 0)), deep dark interior & dark Throat (glass slot replaced by game gold target), hinged Cap at exact (-1.15, 2.92, 0) axis Z opening via negative rotation.z (-38/-118 deg). 4060 tris, 3 draws."
+   }
+  },
+  {
+   "id": "flume_pump_horn_lod60",
+   "path": "res://assets/models/world_one/flume_pump_horn_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_horn.py",
+    "note": "60 m LOD of flume_pump_horn.glb preserving Horn, Throat, and Cap nodes/pivots (588 tris <= 724, 3 draws)."
    }
   },
   {
@@ -58178,6 +59069,28 @@
    "exception_why": "Separate Base (6 mats: ash_spar/ash_beam/ash_planks/canvas/cast_bronze/tarred_rope), moving Arm (1 mat cast_bronze), and Lamp (1 mat lamp) = 8 draws."
   },
   {
+   "id": "hd_deck_back",
+   "path": "res://assets/models/world_three/hd_deck_back.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_cloth.gd (World 3 boards behind the planks along a hole in a deck)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_deck_back.py",
+    "note": "Two rows of ash boards behind an hd_deck_edge, in line with the backs of two hd_deck_corner pieces."
+   }
+  },
+  {
+   "id": "hd_deck_corner",
+   "path": "res://assets/models/world_three/hd_deck_corner.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_cloth.gd (World 3 boards over the corners of a hole in a deck)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_deck_corner.py",
+    "note": "Mitred ash boards along the slant of a hole's corner, held by two iron straps. Fits between two hd_deck_edge pieces."
+   }
+  },
+  {
    "id": "hd_deck_edge",
    "path": "res://assets/models/world_three/hd_deck_edge.glb",
    "class": "park_large",
@@ -58431,6 +59344,17 @@
     "draws": 5
    },
    "exception_why": "Separate Base (ash_beam+cast_bronze), hinged Bend (cast_bronze), soot-switchable upper Collar (cast_bronze), and switchable Lamp (lightning) = 5 draws."
+  },
+  {
+   "id": "hd_net_ring",
+   "path": "res://assets/models/world_three/hd_net_ring.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/lid_net.gd (World 3 rings a net over a hole is tied to)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_net_ring.py",
+    "note": "Forged eye on a small bolted plate."
+   }
   },
   {
    "id": "hd_ropeway_bale",
@@ -59389,6 +60313,256 @@
    "exception_why": "Base shoes (cast_bronze) + hinged Foot (ash_spar, ash_beam, canvas, cast_bronze, tarred_rope) = 6 draws."
   },
   {
+   "id": "iw_ballast",
+   "path": "res://assets/models/world_three/iw_ballast.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden netted stone & scrap ballast)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Ø7 x 5 m netted stone/scrap ballast sack with separate mid-height Band node. Centre pivot."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 4500,
+    "draws": 4
+   },
+   "exception_why": "Separate Ballast (3) and Band (1) nodes for independent burst animation."
+  },
+  {
+   "id": "iw_ballast_burst",
+   "path": "res://assets/models/world_three/iw_ballast_burst.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden burst ballast sack)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Burst net sack with spilled boulders and snapped waist Band node. Centre pivot."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 4500,
+    "draws": 4
+   },
+   "exception_why": "Separate Ballast (3) and Band (1) nodes."
+  },
+  {
+   "id": "iw_eye_ring_18",
+   "path": "res://assets/models/world_three/iw_eye_ring_18.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden forged tether eye Ø18 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Forged Ø18 m outer eye ring (1.5 m thick, normal +Z), bright worn inner groove."
+   }
+  },
+  {
+   "id": "iw_eye_ring_22",
+   "path": "res://assets/models/world_three/iw_eye_ring_22.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden forged tether eye Ø22 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Forged Ø22 m outer eye ring (1.5 m thick, normal +Z), bright worn inner groove."
+   }
+  },
+  {
+   "id": "iw_eye_ring_26",
+   "path": "res://assets/models/world_three/iw_eye_ring_26.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden forged tether eye Ø26 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Forged Ø26 m outer eye ring (1.5 m thick, normal +Z), bright worn inner groove."
+   }
+  },
+  {
+   "id": "iw_strand_a",
+   "path": "res://assets/models/world_three/iw_strand_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant A)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "24 m x Ø10.7 m straight strand segment (37 twisted ropes, 24 Y-rings <=1.0 m), spiral plank walkway + hand line, ladder rungs, cage lamp. Origin bottom center."
+   }
+  },
+  {
+   "id": "iw_strand_a_lod1",
+   "path": "res://assets/models/world_three/iw_strand_a_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant A LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD1 of iw_strand_a (4,086 T / 3 D)."
+   }
+  },
+  {
+   "id": "iw_strand_a_lod2",
+   "path": "res://assets/models/world_three/iw_strand_a_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant A LOD2)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD2 of iw_strand_a (932 T / 2 D)."
+   }
+  },
+  {
+   "id": "iw_strand_b",
+   "path": "res://assets/models/world_three/iw_strand_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant B)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "24 m x Ø10.7 m straight strand segment variant B: bleached manila + steel mix, mended splice patch, bosun's chair, ladder rungs, cage lamp. Origin bottom center."
+   }
+  },
+  {
+   "id": "iw_strand_b_lod1",
+   "path": "res://assets/models/world_three/iw_strand_b_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant B LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD1 of iw_strand_b (4,424 T / 3 D)."
+   }
+  },
+  {
+   "id": "iw_strand_b_lod2",
+   "path": "res://assets/models/world_three/iw_strand_b_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant B LOD2)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD2 of iw_strand_b (932 T / 2 D)."
+   }
+  },
+  {
+   "id": "iw_strand_c",
+   "path": "res://assets/models/world_three/iw_strand_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant C)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "24 m x Ø10.7 m straight strand segment variant C: oxblood/charcoal/steel mix, triangular pennant flag, lashed folded sail bundle, ladder rungs. Origin bottom center."
+   }
+  },
+  {
+   "id": "iw_strand_c_lod1",
+   "path": "res://assets/models/world_three/iw_strand_c_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant C LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD1 of iw_strand_c (3,780 T / 3 D)."
+   }
+  },
+  {
+   "id": "iw_strand_c_lod2",
+   "path": "res://assets/models/world_three/iw_strand_c_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant C LOD2)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD2 of iw_strand_c (932 T / 2 D)."
+   }
+  },
+  {
+   "id": "iw_strand_torn",
+   "path": "res://assets/models/world_three/iw_strand_torn.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden severed strand end)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "24 m parted mooring strand bursting open like a flower: intact lower end matching iw_strand, splayed ropes & fibre tufts, second snapped open steel band. Origin bottom center."
+   }
+  },
+  {
+   "id": "iw_tie",
+   "path": "res://assets/models/world_three/iw_tie.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden upper rock-eye splice)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Ø9 m upper rope throat wrapped around forged iron eye & rock anchor pin. Origin mid-Y."
+   }
+  },
+  {
+   "id": "iw_whip",
+   "path": "res://assets/models/world_three/iw_whip.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden 165 m falling whip strand)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "165 m x Ø5.6 m fast-moving parted bundle, hinge at foot (0,0,0), 2,070 T / 2 D."
+   }
+  },
+  {
+   "id": "iw_winch",
+   "path": "res://assets/models/world_three/iw_winch.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring winch drum whole)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_winch.py",
+    "note": "Ø22.3 x 5 m flanged winch drum (center Y=0, deck Y=-2.0 m), timber & iron bed, brake band, pawl, bull-gear, stacked rope wraps, separate Tooth (Y=-1.25) and Tooth2 (Y=+1.75) weak-point bands."
+   },
+   "exception": {
+    "tris": 10500,
+    "verts": 31500,
+    "draws": 6
+   },
+   "exception_why": "Separate Bed (2), Drum (2), Tooth (1), and Tooth2 (1) nodes for independent tipping/breaking."
+  },
+  {
+   "id": "iw_winch_both_broken",
+   "path": "res://assets/models/world_three/iw_winch_both_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring winch both bands broken)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_winch.py",
+    "note": "Both weak-point bands snapped open, Drum tipped 20 deg."
+   },
+   "exception": {
+    "tris": 10500,
+    "verts": 31500,
+    "draws": 6
+   },
+   "exception_why": "Separate Bed (2), Drum (2), Tooth (1), and Tooth2 (1) nodes."
+  },
+  {
+   "id": "iw_winch_one_broken",
+   "path": "res://assets/models/world_three/iw_winch_one_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring winch one band broken)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_winch.py",
+    "note": "One weak-point band (Tooth) snapped & sprung open, Drum tipped 20 deg."
+   },
+   "exception": {
+    "tris": 10500,
+    "verts": 31500,
+    "draws": 6
+   },
+   "exception_why": "Separate Bed (2), Drum (2), Tooth (1), and Tooth2 (1) nodes."
+  },
+  {
    "id": "secret_storm_shelter",
    "path": "res://assets/models/world_three/secret_storm_shelter.glb",
    "class": "park_large",
@@ -60158,6 +61332,28 @@
    "provenance": {
     "recipe": "tools/blender/world_two/enemy_prop_crew.py",
     "build_spec": "sketches/core-loop/design-v3/WORLD-ROSTERS.md, the Dig and Highdraft rosters"
+   }
+  },
+  {
+   "id": "pit_barricade",
+   "path": "res://assets/models/world_two/pit_barricade.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/destructibles.gd (the Pit's destructible_rows)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_barricade.py",
+    "note": "Eight upright slabs of grey mine timber with daylight between them, on two rails and four raking struts; one snapped, one split (712 tris, 2 draws)."
+   }
+  },
+  {
+   "id": "pit_barricade_broken",
+   "path": "res://assets/models/world_two/pit_barricade_broken.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "src/world/destructibles.gd (the Pit's destructible_rows)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_barricade.py",
+    "note": "The same barricade in the ten pieces it flies apart into, in place, and three stumps that stay (1312 tris, 19 draws)."
    }
   },
   {
@@ -61631,6 +62827,50 @@
    }
   },
   {
+   "id": "dandelion_head",
+   "path": "res://assets/textures/camp/story/dandelion_head.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_crumbs & lunch_tin_open_full dandelions",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_glove_mesh.py",
+    "note": "Procedural 512px RGBA dense layered dandelion cushion texture."
+   }
+  },
+  {
+   "id": "leather_glove",
+   "path": "res://assets/textures/camp/story/leather_glove.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_glove & glove_bench_a worn leather",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_glove_mesh.py",
+    "note": "Procedural 512px worn cowhide glove leather with knuckle & fingertip darkening."
+   }
+  },
+  {
+   "id": "leather_glove_palm",
+   "path": "res://assets/textures/camp/story/leather_glove_palm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_glove & glove_bench_a dark palm/interior",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_glove_mesh.py",
+    "note": "Darkened worn palm and open cuff interior leather."
+   }
+  },
+  {
+   "id": "oak_end_grain",
+   "path": "res://assets/textures/camp/story/oak_end_grain.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop cut wood end faces",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_story_common.py",
+    "note": "Procedural 256px end-grain growth rings for cut plank and beam ends."
+   }
+  },
+  {
    "id": "oak_wood",
    "path": "res://assets/textures/camp/story/oak_wood.png",
    "class": "texture",
@@ -61639,6 +62879,28 @@
    "provenance": {
     "recipe": "tools/blender/camp/story/time_clock.py",
     "note": "Procedural 512px aged oak wood grain."
+   }
+  },
+  {
+   "id": "pine_wood",
+   "path": "res://assets/textures/camp/story/pine_wood.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop structural wood surfaces",
+   "provenance": {
+    "recipe": "assets/textures/pbr/w1_timber_beam_albedo.png",
+    "note": "Downsampled 512px straight-grain weathered pine/oak beam (CC0 Poly Haven, see wood.LICENSE.txt)."
+   }
+  },
+  {
+   "id": "plank_numbers_atlas",
+   "path": "res://assets/textures/camp/story/plank_numbers_atlas.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_planks.glb chalk numbers",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Chalk number atlas 53 to 60 (digits only, no words)."
    }
   },
   {
@@ -63384,6 +64646,28 @@
    "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
   },
   {
+   "id": "flap_concrete_map.webp",
+   "path": "res://assets/textures/scenes/drum_flap/flap_concrete_map.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/park/flap_concrete.tres",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "Shared colour map of the sill of the drum's outlet gate."
+   }
+  },
+  {
+   "id": "flap_steel_map.webp",
+   "path": "res://assets/textures/scenes/drum_flap/flap_steel_map.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/park/flap_steel.tres",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "Shared colour map of the leaves, the torn leaf and the arm of the drum's outlet gate."
+   }
+  },
+  {
    "id": "foundry_ah.webp",
    "path": "res://assets/textures/surfaces/foundry_ah.webp",
    "class": "texture",
@@ -63598,6 +64882,688 @@
     "recipe": "tools/pack_surfaces.py",
     "source": "assets/textures/surfaces/worn.LICENSE.txt (Poly Haven, CC0)",
     "note": "2D array, normal and roughness of the scans under everything the crews wore out"
+   }
+  },
+  {
+   "id": "trace_dust_boot_print_colour.png",
+   "path": "res://assets/textures/traces/dust_boot_print_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_boot_print_normal.png",
+   "path": "res://assets/textures/traces/dust_boot_print_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_boot_print_surface.png",
+   "path": "res://assets/textures/traces/dust_boot_print_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_dent_colour.png",
+   "path": "res://assets/textures/traces/dust_dent_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_dent_normal.png",
+   "path": "res://assets/textures/traces/dust_dent_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_dent_surface.png",
+   "path": "res://assets/textures/traces/dust_dent_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_grease_colour.png",
+   "path": "res://assets/textures/traces/dust_grease_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_grease_surface.png",
+   "path": "res://assets/textures/traces/dust_grease_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_a_colour.png",
+   "path": "res://assets/textures/traces/dust_run_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_a_normal.png",
+   "path": "res://assets/textures/traces/dust_run_a_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_a_surface.png",
+   "path": "res://assets/textures/traces/dust_run_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_b_colour.png",
+   "path": "res://assets/textures/traces/dust_run_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_b_normal.png",
+   "path": "res://assets/textures/traces/dust_run_b_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_b_surface.png",
+   "path": "res://assets/textures/traces/dust_run_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_scratch_colour.png",
+   "path": "res://assets/textures/traces/dust_scratch_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_scratch_normal.png",
+   "path": "res://assets/textures/traces/dust_scratch_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_scratch_surface.png",
+   "path": "res://assets/textures/traces/dust_scratch_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_a_colour.png",
+   "path": "res://assets/textures/traces/dust_skid_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_a_normal.png",
+   "path": "res://assets/textures/traces/dust_skid_a_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_a_surface.png",
+   "path": "res://assets/textures/traces/dust_skid_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_b_colour.png",
+   "path": "res://assets/textures/traces/dust_skid_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_b_normal.png",
+   "path": "res://assets/textures/traces/dust_skid_b_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_b_surface.png",
+   "path": "res://assets/textures/traces/dust_skid_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_start_colour.png",
+   "path": "res://assets/textures/traces/dust_start_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_start_normal.png",
+   "path": "res://assets/textures/traces/dust_start_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_start_surface.png",
+   "path": "res://assets/textures/traces/dust_start_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_stop_colour.png",
+   "path": "res://assets/textures/traces/dust_stop_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_stop_normal.png",
+   "path": "res://assets/textures/traces/dust_stop_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_stop_surface.png",
+   "path": "res://assets/textures/traces/dust_stop_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_far_run_left_colour.png",
+   "path": "res://assets/textures/traces/far_run_left_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_far_run_right_colour.png",
+   "path": "res://assets/textures/traces/far_run_right_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_far_start_left_colour.png",
+   "path": "res://assets/textures/traces/far_start_left_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_far_start_right_colour.png",
+   "path": "res://assets/textures/traces/far_start_right_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_grease_colour.png",
+   "path": "res://assets/textures/traces/hard_grease_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_grease_surface.png",
+   "path": "res://assets/textures/traces/hard_grease_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_run_a_colour.png",
+   "path": "res://assets/textures/traces/hard_run_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_run_a_surface.png",
+   "path": "res://assets/textures/traces/hard_run_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_run_b_colour.png",
+   "path": "res://assets/textures/traces/hard_run_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_run_b_surface.png",
+   "path": "res://assets/textures/traces/hard_run_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_scratch_colour.png",
+   "path": "res://assets/textures/traces/hard_scratch_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_scratch_surface.png",
+   "path": "res://assets/textures/traces/hard_scratch_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_skid_a_colour.png",
+   "path": "res://assets/textures/traces/hard_skid_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_skid_a_surface.png",
+   "path": "res://assets/textures/traces/hard_skid_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_skid_b_colour.png",
+   "path": "res://assets/textures/traces/hard_skid_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_skid_b_surface.png",
+   "path": "res://assets/textures/traces/hard_skid_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_start_colour.png",
+   "path": "res://assets/textures/traces/hard_start_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_start_surface.png",
+   "path": "res://assets/textures/traces/hard_start_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_stop_colour.png",
+   "path": "res://assets/textures/traces/hard_stop_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_stop_surface.png",
+   "path": "res://assets/textures/traces/hard_stop_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_arrow_colour.png",
+   "path": "res://assets/textures/traces/wall_arrow_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_arrow_surface.png",
+   "path": "res://assets/textures/traces/wall_arrow_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_hello_colour.png",
+   "path": "res://assets/textures/traces/wall_hello_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_hello_surface.png",
+   "path": "res://assets/textures/traces/wall_hello_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_knock_a_colour.png",
+   "path": "res://assets/textures/traces/wall_knock_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_knock_a_normal.png",
+   "path": "res://assets/textures/traces/wall_knock_a_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_knock_a_surface.png",
+   "path": "res://assets/textures/traces/wall_knock_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_knock_b_colour.png",
+   "path": "res://assets/textures/traces/wall_knock_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_knock_b_normal.png",
+   "path": "res://assets/textures/traces/wall_knock_b_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_knock_b_surface.png",
+   "path": "res://assets/textures/traces/wall_knock_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_knock_c_colour.png",
+   "path": "res://assets/textures/traces/wall_knock_c_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_knock_c_normal.png",
+   "path": "res://assets/textures/traces/wall_knock_c_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_knock_c_surface.png",
+   "path": "res://assets/textures/traces/wall_knock_c_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
    }
   },
   {
@@ -64540,10 +66506,15 @@
    "path": "res://assets/ui/title/base.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/presentation/title_view.gd",
+   "loader": "res://src/presentation/title_view.gd",
+   "exception": {
+    "max_side": 3440
+   },
+   "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
    "provenance": {
-    "source": "All the light in the corner of Camp the title shows",
-    "recipe": "tools/title_view_bake.gd"
+    "recipe": "tools/title_view_bake.gd",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "The corner of Camp behind the title, with everything but the lamp over the ball and the fire"
    }
   },
   {
@@ -64551,10 +66522,15 @@
    "path": "res://assets/ui/title/card.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/presentation/title_view.gd",
+   "loader": "res://src/boot/title_reveal.gd",
+   "exception": {
+    "max_side": 3440
+   },
+   "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
    "provenance": {
-    "source": "The finished title, photographed for the boot card",
-    "recipe": "tools/title_view_bake.gd"
+    "recipe": "tools/title_view_bake.gd --card",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "The finished title photographed for the card shown while the game starts"
    }
   },
   {
@@ -64562,10 +66538,15 @@
    "path": "res://assets/ui/title/fire.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/presentation/title_view.gd",
+   "loader": "res://src/presentation/title_view.gd",
+   "exception": {
+    "max_side": 3440
+   },
+   "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
    "provenance": {
-    "source": "The light of the fire alone",
-    "recipe": "tools/title_view_bake.gd"
+    "recipe": "tools/title_view_bake.gd",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "The light of the fire alone, on the same view"
    }
   },
   {
@@ -64573,10 +66554,15 @@
    "path": "res://assets/ui/title/lamp.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/presentation/title_view.gd",
+   "loader": "res://src/presentation/title_view.gd",
+   "exception": {
+    "max_side": 3440
+   },
+   "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
    "provenance": {
-    "source": "The light of the lamp over the ball alone",
-    "recipe": "tools/title_view_bake.gd"
+    "recipe": "tools/title_view_bake.gd",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "The light of the lamp over the ball alone, on the same view"
    }
   },
   {
@@ -64584,10 +66570,11 @@
    "path": "res://assets/ui/title/near.png",
    "class": "texture",
    "ships": true,
-   "loader": "src/presentation/title_view.gd",
+   "loader": "res://src/presentation/title_view.gd",
    "provenance": {
-    "source": "How near things are, without edges, for the picture to shift by",
-    "recipe": "tools/title_view_bake.gd"
+    "recipe": "tools/title_view_bake.gd",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "How near things are, smoothed: the view shifts by this as the lens sways, so nothing thin tears"
    }
   },
   {
@@ -64595,10 +66582,15 @@
    "path": "res://assets/ui/title/reach.png",
    "class": "texture",
    "ships": true,
-   "loader": "src/presentation/title_view.gd",
+   "loader": "res://src/presentation/title_view.gd",
+   "exception": {
+    "max_side": 3440
+   },
+   "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
    "provenance": {
-    "source": "How far off each point is",
-    "recipe": "tools/title_view_bake.gd"
+    "recipe": "tools/title_view_bake.gd",
+    "source": "tools/title_camp.gd (the game's own Camp)",
+    "note": "How far off each point of the view is"
    }
   }
  ],
@@ -65137,6 +67129,7 @@
   "dam_west_lane_fin",
   "dam_west_lane_fin_detail1",
   "dam_west_lane_fin_detail2",
+  "dandelion_head",
   "decal_atlas.png",
   "decal_curtain_call_mask.png",
   "decal_fern_mask.png",
@@ -66106,6 +68099,15 @@
   "drift_wash_v2",
   "drift_wash_v3",
   "drill_crew_clips",
+  "drum_flap_leaf",
+  "drum_flap_leaf_lod1",
+  "drum_flap_leaf_lod2",
+  "drum_flap_leaf_torn",
+  "drum_flap_leaf_torn_lod1",
+  "drum_flap_leaf_torn_lod2",
+  "drum_flap_sill",
+  "drum_flap_sill_lod1",
+  "drum_flap_sill_lod2",
   "dry_wash_1500x4x60",
   "dry_wash_1500x4x60_detail1",
   "dry_wash_1500x4x60_detail2",
@@ -66279,6 +68281,8 @@
   "far_park_islands_collar_4",
   "far_park_islands_own_0.webp",
   "far_park_islands_own_1.webp",
+  "far_park_islands_signs_0",
+  "far_park_islands_signs_1",
   "far_park_pit_collar_0",
   "far_park_pit_collar_1",
   "far_park_pit_collar_2",
@@ -66448,6 +68452,8 @@
   "fire_boiler",
   "fire_boiler_lod1",
   "fire_boiler_lod2",
+  "flap_concrete_map.webp",
+  "flap_steel_map.webp",
   "floating_island",
   "floating_island_detail1",
   "floating_island_detail2",
@@ -66470,12 +68476,16 @@
   "flume_pump_arm_lod60",
   "flume_pump_bell",
   "flume_pump_bell_lod60",
+  "flume_pump_boom",
+  "flume_pump_boom_lod60",
   "flume_pump_column",
   "flume_pump_column_lod60",
   "flume_pump_core",
   "flume_pump_core_lod60",
   "flume_pump_handle",
   "flume_pump_handle_lod60",
+  "flume_pump_horn",
+  "flume_pump_horn_lod60",
   "flume_pump_lamp",
   "flume_pump_lamp_lod60",
   "flume_pump_outlet",
@@ -66588,6 +68598,8 @@
   "hd_canvas_end_lod1",
   "hd_cradle",
   "hd_cradle_lod1",
+  "hd_deck_back",
+  "hd_deck_corner",
   "hd_deck_edge",
   "hd_deck_edge_lod1",
   "hd_mast",
@@ -66603,6 +68615,7 @@
   "hd_mooring_windlass_lod2",
   "hd_needle",
   "hd_needle_lod1",
+  "hd_net_ring",
   "hd_ropeway_bale",
   "hd_ropeway_bale_lod1",
   "hd_ropeway_bale_lod2",
@@ -66664,7 +68677,16 @@
   "highdraft_wind_mesas",
   "hole_board",
   "hole_brick",
+  "hole_cage_floor",
+  "hole_cage_floor_oak_end_grain.png",
+  "hole_cage_floor_oak_wood.png",
   "hole_canvas",
+  "hole_card_wall",
+  "hole_card_wall_oak_end_grain.png",
+  "hole_card_wall_oak_wood.png",
+  "hole_card_wall_punch_card.png",
+  "hole_sailcloth",
+  "hole_sailcloth_story_canvas.png",
   "hole_tin",
   "hooker_clips",
   "hr_ledge_bush",
@@ -66708,6 +68730,26 @@
   "isle_stone_basket_empty",
   "isle_tram_head",
   "isle_wind_screen",
+  "iw_ballast",
+  "iw_ballast_burst",
+  "iw_eye_ring_18",
+  "iw_eye_ring_22",
+  "iw_eye_ring_26",
+  "iw_strand_a",
+  "iw_strand_a_lod1",
+  "iw_strand_a_lod2",
+  "iw_strand_b",
+  "iw_strand_b_lod1",
+  "iw_strand_b_lod2",
+  "iw_strand_c",
+  "iw_strand_c_lod1",
+  "iw_strand_c_lod2",
+  "iw_strand_torn",
+  "iw_tie",
+  "iw_whip",
+  "iw_winch",
+  "iw_winch_both_broken",
+  "iw_winch_one_broken",
   "jar_a",
   "jar_a_lod1",
   "jar_a_lod2",
@@ -66817,6 +68859,8 @@
   "lava_wash_v1",
   "lava_wash_v2",
   "lava_wash_v3",
+  "leather_glove",
+  "leather_glove_palm",
   "leeward_mesa",
   "leeward_mesa_detail1",
   "leeward_mesa_detail2",
@@ -66964,6 +69008,9 @@
   "mind_hand",
   "mind_hand_M1_M2_cast_atlas.png",
   "mind_hand_M4_signal_atlas.png",
+  "mine_lift_dismantled",
+  "mine_lift_dismantled_oak_end_grain.png",
+  "mine_lift_dismantled_oak_wood.png",
   "miners_cap",
   "miners_cap_detail1",
   "miners_cap_detail2",
@@ -67073,6 +69120,7 @@
   "net_shoe",
   "net_tile",
   "netcaster_clips",
+  "oak_end_grain",
   "oak_wood",
   "old_workings",
   "orbital_flywheel_sat",
@@ -67252,9 +69300,12 @@
   "pilot_tally_anim_tripo",
   "pilot_tarn_anim",
   "pilot_tarn_anim_tripo",
+  "pine_wood",
   "pipeline_rail",
   "pipeline_rail_detail1",
   "pipeline_rail_detail2",
+  "pit_barricade",
+  "pit_barricade_broken",
   "pit_change_house",
   "pit_deck_prop",
   "pit_deck_prop_snapped",
@@ -67288,6 +69339,7 @@
   "pit_pump_housing_broken",
   "pit_shored_brow",
   "pit_shored_brow_fallen",
+  "plank_numbers_atlas",
   "plant_w1_bark_grey_n_png",
   "plant_w1_bark_grey_png",
   "plant_w1_bark_n_png",
@@ -67601,6 +69653,7 @@
   "sign_foe_swatter.png",
   "sign_foe_vault.png",
   "sign_foe_winch_drone.png",
+  "signal_horns",
   "sink_caisson_plate",
   "sink_caisson_plate_dented",
   "sink_caisson_plate_torn",
@@ -67706,6 +69759,7 @@
   "station_part_press",
   "station_scrapper",
   "station_tri_terminal",
+  "steam_whistle",
   "story_brick",
   "story_canvas",
   "story_cup",
@@ -67760,6 +69814,119 @@
   "title_view_lamp.webp",
   "title_view_near.png",
   "title_view_reach.png",
+  "trace_board",
+  "trace_board_oak_end_grain.png",
+  "trace_board_oak_wood.png",
+  "trace_button",
+  "trace_crumbs",
+  "trace_crumbs_dandelion_head.png",
+  "trace_dust_boot_print_colour.png",
+  "trace_dust_boot_print_normal.png",
+  "trace_dust_boot_print_surface.png",
+  "trace_dust_dent_colour.png",
+  "trace_dust_dent_normal.png",
+  "trace_dust_dent_surface.png",
+  "trace_dust_grease_colour.png",
+  "trace_dust_grease_surface.png",
+  "trace_dust_run_a_colour.png",
+  "trace_dust_run_a_normal.png",
+  "trace_dust_run_a_surface.png",
+  "trace_dust_run_b_colour.png",
+  "trace_dust_run_b_normal.png",
+  "trace_dust_run_b_surface.png",
+  "trace_dust_scratch_colour.png",
+  "trace_dust_scratch_normal.png",
+  "trace_dust_scratch_surface.png",
+  "trace_dust_skid_a_colour.png",
+  "trace_dust_skid_a_normal.png",
+  "trace_dust_skid_a_surface.png",
+  "trace_dust_skid_b_colour.png",
+  "trace_dust_skid_b_normal.png",
+  "trace_dust_skid_b_surface.png",
+  "trace_dust_start_colour.png",
+  "trace_dust_start_normal.png",
+  "trace_dust_start_surface.png",
+  "trace_dust_stop_colour.png",
+  "trace_dust_stop_normal.png",
+  "trace_dust_stop_surface.png",
+  "trace_far_run_left_colour.png",
+  "trace_far_run_right_colour.png",
+  "trace_far_start_left_colour.png",
+  "trace_far_start_right_colour.png",
+  "trace_glove",
+  "trace_glove_big",
+  "trace_glove_big_leather_glove.png",
+  "trace_glove_big_leather_glove_palm.png",
+  "trace_glove_leather_glove.png",
+  "trace_glove_leather_glove_palm.png",
+  "trace_glove_post",
+  "trace_glove_post_leather_glove.png",
+  "trace_glove_post_leather_glove_palm.png",
+  "trace_glove_post_lod1",
+  "trace_glove_post_lod1_leather_glove.png",
+  "trace_glove_post_lod1_leather_glove_palm.png",
+  "trace_glove_post_lod1_oak_end_grain.png",
+  "trace_glove_post_lod1_pine_wood.png",
+  "trace_glove_post_lod2",
+  "trace_glove_post_lod2_leather_glove.png",
+  "trace_glove_post_lod2_leather_glove_palm.png",
+  "trace_glove_post_lod2_oak_end_grain.png",
+  "trace_glove_post_lod2_pine_wood.png",
+  "trace_glove_post_oak_end_grain.png",
+  "trace_glove_post_pine_wood.png",
+  "trace_hard_grease_colour.png",
+  "trace_hard_grease_surface.png",
+  "trace_hard_run_a_colour.png",
+  "trace_hard_run_a_surface.png",
+  "trace_hard_run_b_colour.png",
+  "trace_hard_run_b_surface.png",
+  "trace_hard_scratch_colour.png",
+  "trace_hard_scratch_surface.png",
+  "trace_hard_skid_a_colour.png",
+  "trace_hard_skid_a_surface.png",
+  "trace_hard_skid_b_colour.png",
+  "trace_hard_skid_b_surface.png",
+  "trace_hard_start_colour.png",
+  "trace_hard_start_surface.png",
+  "trace_hard_stop_colour.png",
+  "trace_hard_stop_surface.png",
+  "trace_lunch_crate",
+  "trace_lunch_crate_dandelion_head.png",
+  "trace_lunch_crate_lod1",
+  "trace_lunch_crate_lod1_dandelion_head.png",
+  "trace_lunch_crate_lod1_oak_end_grain.png",
+  "trace_lunch_crate_lod1_oak_wood.png",
+  "trace_lunch_crate_lod1_pine_wood.png",
+  "trace_lunch_crate_lod2",
+  "trace_lunch_crate_lod2_dandelion_head.png",
+  "trace_lunch_crate_lod2_oak_end_grain.png",
+  "trace_lunch_crate_lod2_oak_wood.png",
+  "trace_lunch_crate_lod2_pine_wood.png",
+  "trace_lunch_crate_oak_end_grain.png",
+  "trace_lunch_crate_oak_wood.png",
+  "trace_lunch_crate_pine_wood.png",
+  "trace_pencil",
+  "trace_pencil_oak_end_grain.png",
+  "trace_pencil_oak_wood.png",
+  "trace_planks",
+  "trace_planks_oak_end_grain.png",
+  "trace_planks_oak_wood.png",
+  "trace_planks_pine_wood.png",
+  "trace_planks_plank_numbers_atlas.png",
+  "trace_wall_arrow_colour.png",
+  "trace_wall_arrow_surface.png",
+  "trace_wall_hello_colour.png",
+  "trace_wall_hello_surface.png",
+  "trace_wall_knock_a_colour.png",
+  "trace_wall_knock_a_normal.png",
+  "trace_wall_knock_a_surface.png",
+  "trace_wall_knock_b_colour.png",
+  "trace_wall_knock_b_normal.png",
+  "trace_wall_knock_b_surface.png",
+  "trace_wall_knock_c_colour.png",
+  "trace_wall_knock_c_normal.png",
+  "trace_wall_knock_c_surface.png",
+  "trace_washer",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",

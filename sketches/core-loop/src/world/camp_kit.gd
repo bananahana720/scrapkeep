@@ -59,14 +59,14 @@ static func polished(key: String) -> Material:
 
 
 # Gives a model its surfaces: a slot named camp_iron gets "iron", and so on. Other slots keep their own. `clean`: the
-# metals among them are rubbed bright.
+# metals among them are rubbed bright, a lamp shines as ever.
 static func dress(model: Node, clean := false) -> void:
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in view.mesh.get_surface_count():
 			var own := view.mesh.surface_get_material(i)
 			var key := String(own.resource_name).trim_prefix("camp_") if own != null else ""
 			if own != null and own.resource_name.begins_with("camp_") and (MATERIALS.has(key) or GLOW.has(key)):
-				view.set_surface_override_material(i, polished(key) if clean else material(key))
+				view.set_surface_override_material(i, polished(key) if clean and MATERIALS.has(key) else material(key))
 
 
 static func _glowing(row: Array) -> Material:

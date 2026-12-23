@@ -13,7 +13,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const Context := preload("res://src/core/context.gd")
 
 const PARK := "res://src/world/park/park_flume.json"
-const PUMP_SHADERS := ["flume_danger", "flume_spill", "flume_pool", "flume_bore"]
+const PUMP_SHADERS := ["flume_pool", "flume_bore"]
 
 
 class Ground:

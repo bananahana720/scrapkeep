@@ -26,6 +26,7 @@ var _asked := {}
 var _after_fight: Array = []
 var _open_due := false
 var _clear_due := false
+var _handoff_due := false
 
 
 func setup(ctx_ref, flourish_player) -> void:
@@ -50,6 +51,7 @@ func setup(ctx_ref, flourish_player) -> void:
 		if state in STOP_SCREENS:
 			_drop_clear()
 			_after_fight.clear()
+			_handoff_due = false
 			player.stop_all())
 
 
@@ -59,6 +61,7 @@ func _on_run_started(_class_id: String) -> void:
 	_asked.clear()
 	_after_fight.clear()
 	_open_due = false
+	_handoff_due = false
 	_drop_clear()
 
 
@@ -78,6 +81,7 @@ func _in_world_one(stage: int) -> bool:
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	_after_fight.clear()
 	_open_due = false
+	_handoff_due = false
 	if retry:
 		_drop_clear()
 		player.stop_all()
@@ -133,8 +137,8 @@ func _on_beacon_unsealed(stage: int) -> void:
 		player.play(held[0], -1, held[1])
 	_after_fight.clear()
 	if not _handed_off and not _pending("bowl_handoff") and _in_world_one(stage) and _stages().is_world_last(stage) and _boss_built():
-		_asked["bowl_handoff"] = true
-		player.play("bowl_handoff")
+		_handoff_due = true
+		set_process(true)
 
 
 func _on_world_entered(world: int) -> void:
@@ -149,10 +153,14 @@ func _on_world_entered(world: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	# The Warden falls first. Then the way on is named.
+	if _handoff_due and ctx.flow.presenting_gates():
+		_handoff_due = false
+		_asked["bowl_handoff"] = true
+		player.play("bowl_handoff")
 	if _clear_due:
 		_ask_clear()
-	else:
-		set_process(false)
+	set_process(_clear_due or _handoff_due)
 
 
 func _ask_clear() -> void:

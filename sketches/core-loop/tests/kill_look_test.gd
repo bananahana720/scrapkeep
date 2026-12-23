@@ -16,6 +16,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Density := preload("res://src/presentation/density.gd")
+const Game := preload("res://src/game.gd")
 
 var t := T.new("kill_look_test")
 
@@ -98,7 +99,34 @@ func _run() -> void:
 	t.check("the shards are their own matter", FxLibrary.look("kill_shards") == "chunk" and FxLibrary.spec("kill_shards")["colour"] == "row")
 	t.check("the shards are the kill row's own effect", FxLibrary.effects("enemy_killed").has("kill_shards")
 		and not FxLibrary.effects("enemy_struck").has("kill_shards"))
+	vfx.root.free()
+	vfx.free()
+	await _great_deaths()
 	quit(t.verdict())
+
+
+# A Warden or a boss comes down: that is the sight, and nothing is stamped over it.
+func _great_deaths() -> void:
+	var game = Game.new()
+	game.test_mode = true
+	game.table = "slice"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	for i in 30:
+		await physics_frame
+	var marks: Dictionary = game.presentation.vfx.kill_mark.spawned
+	var at: Vector3 = game.player.shown_position() + Vector3(0.0, 0.0, -10.0)
+	for kind in ["warden", "brindle", "chaser"]:
+		var before: int = marks["burst"]
+		game.run.record_kill(kind, at, 0)
+		for i in 72:
+			await physics_frame
+		var marked: int = marks["burst"] - before
+		t.check("a %s's death stamps %s" % [kind, "a mark" if kind == "chaser" else "no mark"], marked == (1 if kind == "chaser" else 0),
+			"%d marks" % marked)
 
 
 func _live_glyphs(vfx: Vfx) -> int:

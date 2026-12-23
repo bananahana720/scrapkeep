@@ -51,6 +51,7 @@ func _physics_process(_delta: float) -> bool:
 	audio.sound_ready = true
 	audio.allow_spatial_without_live_output = true
 	_test_real_lunge_vs_twenty_crates(audio)
+	_test_caisson_answer(audio)
 	_test_hum_stops_on_live_and_death(audio)
 	_test_room_ducking_on_spatial(audio)
 	_test_five_chasers_keep_all_main_warnings(audio)
@@ -100,6 +101,21 @@ func _test_real_lunge_vs_twenty_crates(audio) -> void:
 		audio.play_at("destructible_shatter", Vector3(-15.0, 0.0, float(i)), 0.0, 1.0, "SFX", mats[i % mats.size()])
 	var kept: bool = warn_idx >= 0 and String(audio.spatial_slots()[warn_idx]["kind"]) == "threat_lane" and int(audio.spatial_slots()[warn_idx]["seq"]) == warn_seq
 	_check("real lunge warning survives 20 real destructible_shatter calls", kept)
+
+
+func _test_caisson_answer(audio) -> void:
+	_reset_pool(audio)
+	var mouth := Vector3(-65, 0, 8)
+	_game.events.caisson_knock.emit(mouth, 35.0)
+	for i in 20:
+		audio.clear_sound_gap()
+		audio.play_at("destructible_shatter", Vector3.RIGHT * i, 0.0, 1.0, "SFX", "destructible_rock")
+	var heard := false
+	for slot in audio.spatial_slots():
+		if slot.sound == "fleet_anvil" and slot.playing:
+			heard = slot.player.global_position.is_equal_approx(mouth)
+			_check("the knock uses warning range", slot.player.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED)
+	_check("the answering knock stays at the mouth through breaking rock", heard)
 
 
 func _test_hum_stops_on_live_and_death(audio) -> void:

@@ -144,8 +144,10 @@ func _run() -> void:
 	await _c.ticks(30)
 	_t.eq("nothing pays twice", _c.difference(before, _c.held()), "")
 	var parts: int = run.parts.size()
+	var gained := []
+	game.ctx.events.part_gained.connect(func(part: String, source: String) -> void: gained.append("%s from %s" % [part, source]))
 	await _c.roll_to(lies + Vector3(40, 10, 0))
 	await _c.roll_to(lies)
-	_t.eq("the part that was left pays once", run.parts.size(), parts + 1)
+	_t.check("the part that was left pays once", run.parts.size() == parts + 1, "%d, was %d, gained %s" % [run.parts.size(), parts, gained])
 	_c.close()
 	quit(_t.verdict())

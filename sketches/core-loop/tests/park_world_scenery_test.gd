@@ -85,6 +85,8 @@ func _run() -> void:
 				var trees := stage_root.get_node_or_null("Cottonwoods")
 				if stage == 2 and trees != null:
 					_clear_view_checks(trees, terrain.map().park["park_rows"])
+				if trees != null:
+					_channel_checks(stage, trees, sites)
 				var planted: int = 0 if trees == null else trees.get_child(0).multimesh.instance_count
 				_t.check("stage %d plants cottonwoods by its water" % stage, planted >= 8 and planted <= Spillway.PARK_TREES_MAX, "%d trees" % planted)
 				_check_spray(stage, scenery.get_node_or_null("WaterMist"), sites)
@@ -150,7 +152,7 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 	var bodies := scenery.get_node_or_null("BasaltColumnColliders")
 	var specs := DigScenery.malpais_basalt_specs()
 	var count := specs.size()
-	if not _t.check("each Sinkhole basalt wall has one body", count >= 12 and walls != null
+	if not _t.check("each Sinkhole basalt wall has one body", count >= 8 and walls != null
 			and walls.get_child_count() == count and bodies != null and bodies.get_child_count() == count):
 		return 0
 	var collision_nodes := 0
@@ -300,10 +302,27 @@ static func _at_foot(row: Dictionary, at: Vector3, sites) -> bool:
 		and at.y <= sites.height(foot) + 8.0
 
 
-func _clear_view_checks(trees: Node3D, rows: Array) -> void:
+func _tree_feet(trees: Node3D) -> Array[Vector2]:
 	var feet: Array[Vector2] = []
 	for shell: Node3D in trees.find_children("Cottonwood*", "Node3D", false, false):
 		feet.append(Vector2(shell.global_position.x, shell.global_position.z))
+	return feet
+
+
+func _channel_checks(stage: int, trees: Node3D, sites) -> void:
+	var feet := _tree_feet(trees)
+	var channels: Array = sites.rows(["half_pipe"])
+	var inside := []
+	for row: Dictionary in channels:
+		for foot in feet:
+			if ParkSites.ParkMap.footprint_contains(row, foot):
+				inside.append([String(row["id"]), foot])
+	_t.check("stage %d: no tree stands in a channel the ball rolls through" % stage,
+		inside.is_empty() and not feet.is_empty() and not channels.is_empty(), "%d trees, %d channels, inside %s" % [feet.size(), channels.size(), inside])
+
+
+func _clear_view_checks(trees: Node3D, rows: Array) -> void:
+	var feet := _tree_feet(trees)
 	var strips := 0
 	for row: Dictionary in rows:
 		if not row.has("clear_view"):

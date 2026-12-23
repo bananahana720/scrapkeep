@@ -382,7 +382,7 @@ func post(row: Dictionary) -> void:
 func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var path := _from_wall(PipeSweep.frames(row))
-	var lanes := PipeSweep.lanes(path)
+	var lanes := PipeSweep.lanes(path, row.get("sheet", false))
 	var courses := (path.size() - 1) / COURSE
 	var skin := Iron.new(_dice)
 	var iron := Iron.new(_dice)
@@ -402,6 +402,7 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 		var last := path.size() - 1 if c == courses - 1 else first + COURSE
 		for pile: Iron in [skin, iron, bed]:
 			pile.daylight = _daylight(path[first].at + Vector3.UP)
+		skin.sheet = float(row.get("sheet", false))
 		_course(skin, iron, path, lanes, c, first, last, gone, ground)
 		_rib(iron, path[first], gone)
 		if c == courses - 1:

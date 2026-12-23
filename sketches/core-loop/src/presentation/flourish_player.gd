@@ -23,15 +23,14 @@ const QUEUE_WAIT := 6.0
 const PLAY_ACTIONS := ["cl_forward", "cl_back", "cl_left", "cl_right", "cl_jump", "cl_boost", "cl_haul", "cl_fire", "cl_harpoon"]
 const AVOID_GROUP := "flourish_avoid"
 const AVOID_GAP := 12.0
-const FACT_KINDS := ["card", "caption", "panels", "stamp", "inset"]
-const WRITTEN := ["card", "caption", "panels"]
-const HOLDS_VOICES := ["card", "caption", "panels", "stamp"]
+const FACT_KINDS := ["card", "caption", "stamp", "inset"]
+const WRITTEN := ["card", "caption"]
+const HOLDS_VOICES := ["card", "caption", "stamp"]
 const SLOT := "flourish"
 # A win's beats move on at any key, driving keys included.
 const WIN_BEATS := ["rout", "sign_on"]
 const INK := Color("17141a")
 const PAPER := Color("f3ecdc")
-const CAPTION_FILL := Color("fff6c9")
 const SFX_FILL := Color("ffd23f")
 const COLUMN_X := 0.03
 const COLUMN_WIDTH := 0.30
@@ -68,6 +67,7 @@ var _live: Array = []
 var _anchors := {}
 var _queue: Array = []
 var _seen_key := ""
+var _wait := 0.0
 var _layer: CanvasLayer
 var _overlay: Control
 var _lines: Control
@@ -202,6 +202,7 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	_anchors = anchors
 	clock = 0.0
 	_wall = 0.0
+	_wait = Rows.wait(row_id)
 	_waited = 0.0
 	_free_card()
 	playing = true
@@ -341,6 +342,13 @@ func advance(delta: float) -> void:
 
 
 func _advance(delta: float) -> void:
+	# What is queued behind a row that holds back does not grow old meanwhile.
+	if _wait > 0.0:
+		_wait -= delta
+		if _wait > 0.0:
+			return
+		delta = -_wait
+		_wait = 0.0
 	clock += delta
 	_wall += delta / maxf(Engine.time_scale, 0.01)
 	for entry in _queue:
@@ -373,8 +381,6 @@ func _advance(delta: float) -> void:
 			if entry.node.position != at:
 				entry.node.position = at
 				_yield_words(entry.node)
-		elif String(entry.piece.kind) == "panels":
-			_reveal_panels(entry)
 	if not reading():
 		_free_card()
 	if _lines != null and String(_lines.get("mode")) != "":
@@ -496,8 +502,6 @@ func _build(piece: Dictionary) -> Node:
 			return _stamp(piece)
 		"caption":
 			return _caption(String(piece.text), String(piece.get("slot", "left_top")))
-		"panels":
-			return _panels(piece.texts)
 		"sfx_word":
 			var label := _label(String(piece.text), int(72 * _scale()), SFX_FILL, int(10 * _scale()))
 			label.name = "FlourishWord"
@@ -649,25 +653,6 @@ func _caption(text: String, slot: String) -> Control:
 	return line
 
 
-func _panels(texts: Array) -> Control:
-	var s := _scale()
-	var strip := VBoxContainer.new()
-	strip.name = "FlourishPanels"
-	strip.add_theme_constant_override("separation", int(10 * s))
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_overlay.add_child(strip)
-	for i in texts.size():
-		var panel := _panel(PAPER if i < texts.size() - 1 else CAPTION_FILL, 4)
-		panel.name = "Panel%d" % i
-		panel.add_child(_wrapped(String(texts[i]), int(22 * s)))
-		panel.rotation_degrees = [-1.5, 1.0, -0.5][i % 3]
-		strip.add_child(panel)
-		if i > 0 and not reduced_motion:
-			panel.modulate.a = 0.0
-	_seat(strip, _column_at("left_top"))
-	return strip
-
-
 func _anchor(name: String) -> Node3D:
 	var node = _anchors.get(name)
 	return node if is_instance_valid(node) and node is Node3D and node.is_inside_tree() else null
@@ -775,13 +760,6 @@ func _crew_badge(pilot: String, caption: String, colour: Color) -> Control:
 	_seat(badge, _stamp_at(badge))
 	_pop(badge, 1.2)
 	return badge
-
-
-func _reveal_panels(entry: Dictionary) -> void:
-	var strip: Control = entry.node
-	for i in strip.get_child_count():
-		if clock >= float(entry.piece.at) + Rows.PANEL_STEP * i:
-			strip.get_child(i).modulate.a = 1.0
 
 
 func _avoid_rects() -> Array:
