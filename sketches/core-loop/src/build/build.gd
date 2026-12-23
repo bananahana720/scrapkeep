@@ -2108,27 +2108,46 @@ func _open_dear_ring(offers: Array, stage: int) -> void:
 	var rng := _offer_rng("dear_ring")
 	var relic_id := String(pool[rng.randi_range(0, pool.size() - 1)])
 	var facing: Vector3 = offers[0]["facing"]
+	fabricators.add_dear_ring(_dear_ring_spot(offers, ctx.player.ball_position(), ctx.player.planar_velocity()), facing, relic_id, stage, true)
+
+
+# Beside the outermost free gate on the flatter side. A side the ball is about to roll into, a drop or a prop gives
+# way to the other side, then to a step farther out. When no spot is clear of the ball, the farthest off its course.
+func _dear_ring_spot(offers: Array, ball: Vector3, velocity: Vector3) -> Vector3:
+	var facing: Vector3 = offers[0]["facing"]
 	var side: Vector3 = facing.cross(Vector3.UP).normalized()
-	var right_offer: Dictionary = offers[0]
-	var left_offer: Dictionary = offers[0]
-	var max_proj := -INF
-	var min_proj := INF
+	var ends := [offers[0]["at"], offers[0]["at"]]
 	for o in offers:
-		var proj := (o["at"] as Vector3).dot(side)
-		if proj > max_proj:
-			max_proj = proj
-			right_offer = o
-		if proj < min_proj:
-			min_proj = proj
-			left_offer = o
-	var right_spot: Vector3 = (right_offer["at"] as Vector3) + side * RingRows.DEAR_SIDE_OFFSET
-	var left_spot: Vector3 = (left_offer["at"] as Vector3) - side * RingRows.DEAR_SIDE_OFFSET
-	var right_at: Vector3 = ctx.terrain.drop_point(right_spot.x, right_spot.z, 0.0)
-	var left_at: Vector3 = ctx.terrain.drop_point(left_spot.x, left_spot.z, 0.0)
-	var right_drop := absf(right_at.y - (right_offer["at"] as Vector3).y)
-	var left_drop := absf(left_at.y - (left_offer["at"] as Vector3).y)
-	var at: Vector3 = left_at if left_drop + 0.5 < right_drop else right_at
-	fabricators.add_dear_ring(at, facing, relic_id, stage)
+		if (o["at"] as Vector3).dot(side) > (ends[0] as Vector3).dot(side):
+			ends[0] = o["at"]
+		if (o["at"] as Vector3).dot(side) < (ends[1] as Vector3).dot(side):
+			ends[1] = o["at"]
+	var first := 1 if _dear_drop(ends[1], side, -1.0) + 0.5 < _dear_drop(ends[0], side, 1.0) else 0
+	var best: Vector3 = _beside(ends[first], side, 1.0 - 2.0 * first, 1)
+	var best_score := -INF
+	for step in range(1, RingRows.DEAR_SIDE_STEPS + 1):
+		for k in [first, 1 - first]:
+			var foot: Vector3 = ends[k]
+			var at := _beside(foot, side, 1.0 - 2.0 * k, step)
+			if absf(at.y - foot.y) > RingRows.DEAR_DROP_M or not gates.path_clear(foot, at) \
+					or not gates.path_clear(at - facing * RewardGates.RUN_OUT, at + facing * RewardGates.RUN_OUT):
+				continue
+			if Fabricators.clear_of_ball(at, ball, velocity):
+				return at
+			var score := Vector2(at.x - ball.x, at.z - ball.z).length() + (0.0 if Fabricators.on_course(at, ball, velocity) else 1000.0)
+			if score > best_score:
+				best_score = score
+				best = at
+	return best
+
+
+func _beside(foot: Vector3, side: Vector3, sign_: float, step: int) -> Vector3:
+	var spot := foot + side * sign_ * RingRows.DEAR_SIDE_OFFSET * float(step)
+	return ctx.terrain.drop_point(spot.x, spot.z, 0.0)
+
+
+func _dear_drop(foot: Vector3, side: Vector3, sign_: float) -> float:
+	return absf(_beside(foot, side, sign_, 1).y - foot.y)
 
 
 func _step_elements(ball: Vector3, delta: float) -> void:

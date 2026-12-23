@@ -10,6 +10,15 @@ const PART_TIER_MULT := {1: 1.0, 2: 1.6, 3: 2.6}
 const RECAST_CREDIT_SHARE := 0.5
 const DEAR_SIDE_OFFSET := 13.0
 const DEAR_NONE_PRICE := 0
+# The relic ring rises beside the free gates, one offset out per step, where a ball that has just won does
+# not roll into it: off its present course and this many seconds of its rolling away.
+const DEAR_SIDE_STEPS := 3
+const DEAR_CLEAR_S := 1.5
+const DEAR_COURSE_M := 8.0
+const DEAR_DROP_M := 3.0
+# A risen relic ring sells only once the ball has been this far from it: past the distance where the ring's
+# sign drops the part's name, so the way back shows price and name together.
+const DEAR_READY_M := 26.0
 
 const STAGE_PRICES := {
 	1: {"line": 300, "repair": 150, "dear": 600},

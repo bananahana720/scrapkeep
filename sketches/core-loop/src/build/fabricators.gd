@@ -171,14 +171,21 @@ func lay_out(terrain, stage: int, class_id: String, rng: RandomNumberGenerator, 
 		_add(at, facing, held, "", KIND_LINE, stage)
 
 
-func add_dear_ring(at: Vector3, facing: Vector3, relic_id: String, stage := -1) -> Dictionary:
+# `risen`: it came up during play, so its shutter stays shut until the ball has once been DEAR_READY_M away.
+func add_dear_ring(at: Vector3, facing: Vector3, relic_id: String, stage := -1, risen := false) -> Dictionary:
 	if relic_id == "":
 		return {}
 	var st := _stage if stage < 0 else stage
 	if RingRows.dear_price(st) <= 0:
 		return {}
 	var norm := facing.normalized() if facing.length_squared() > 0.001 else Vector3.FORWARD
-	return _add(at, norm, [], Relics.part_of(relic_id), KIND_DEAR, st)
+	var fab := _add(at, norm, [], Relics.part_of(relic_id), KIND_DEAR, st)
+	if risen:
+		fab["unseen"] = true
+		fab["shutter_target"] = 1.0
+		fab["shutter_pos"] = 1.0
+		_refresh_glyph(fab)
+	return fab
 
 
 func add_repair_ring(at: Vector3, facing: Vector3, stage := -1) -> Dictionary:
@@ -207,12 +214,34 @@ func price_of(fab: Dictionary, _held: Array = []) -> int:
 
 
 func can_buy(fab: Dictionary, cogs: int, hp := 1.0, max_hp := 1.0) -> bool:
-	if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
+	if shut(fab):
 		return false
 	var kind := String(fab.get("kind", KIND_LINE))
 	if kind == KIND_REPAIR and hp >= max_hp - 0.01:
 		return false
 	return cogs >= price_of(fab)
+
+
+# Sold out, restocking, or risen next to the ball and not yet seen from a distance.
+static func shut(fab: Dictionary) -> bool:
+	return bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0 or bool(fab.get("unseen", false))
+
+
+# Whether a ball rolling on in a straight line passes through a ring standing at `at`.
+static func on_course(at: Vector3, ball: Vector3, velocity: Vector3) -> bool:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	if flat.length() < 0.5:
+		return false
+	var dir := flat.normalized()
+	var rel := Vector3(at.x - ball.x, 0.0, at.z - ball.z)
+	var ahead := rel.dot(dir)
+	return ahead > 0.0 and (rel - dir * ahead).length() < RingRows.DEAR_COURSE_M
+
+
+# Whether a ring rising at `at` stands off the ball's course and more than DEAR_CLEAR_S of its rolling away.
+static func clear_of_ball(at: Vector3, ball: Vector3, velocity: Vector3) -> bool:
+	var reach := maxf(RingRows.DEAR_READY_M, Vector2(velocity.x, velocity.z).length() * RingRows.DEAR_CLEAR_S)
+	return not on_course(at, ball, velocity) and _flat(at, ball) >= reach
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
@@ -485,7 +514,11 @@ func step(ball: Vector3, delta: float, cogs: int, held: Array, hp := 1.0, max_hp
 		fab["fresh"] = false
 		fab["last"] = along
 		var crossed: bool = signf(was) != signf(along) and was != 0.0 and absf(was - along) <= 8.0
-		var active: bool = float(fab["restock"]) <= 0.0 and not bool(fab.get("closed", false))
+		if bool(fab.get("unseen", false)) and ball.distance_to(fab["at"]) >= RingRows.DEAR_READY_M:
+			fab["unseen"] = false
+			fab["shutter_target"] = 0.0
+			_refresh_glyph(fab)
+		var active := not shut(fab)
 		if crossed and side <= WIDTH * 0.5 + 0.5 and rel.y > -1.5 and rel.y < RING * 2.0 - SINK and active:
 			crossings.append(fab)
 		_refresh_label(fab, cogs, held, hp, max_hp)
@@ -503,7 +536,7 @@ func sales() -> Dictionary:
 	var out := {}
 	for fab in _fabs:
 		out[_sale_key(fab)] = {"purchases": fab["purchases"], "closed": fab["closed"], "restock": fab["restock"], "part_id": fab["part_id"],
-			"at": ParkGiven.spot(fab["at"]), "facing": ParkGiven.spot(fab["facing"])}
+			"at": ParkGiven.spot(fab["at"]), "facing": ParkGiven.spot(fab["facing"]), "unseen": bool(fab.get("unseen", false))}
 	return out
 
 
@@ -524,9 +557,10 @@ func _stand_as_left(fab: Dictionary, left: Variant) -> void:
 	fab["purchases"] = int(left.get("purchases", 0))
 	fab["closed"] = bool(left.get("closed", false))
 	fab["restock"] = float(left.get("restock", 0.0))
+	fab["unseen"] = bool(left.get("unseen", false))
 	if fab["part_id"] != "" and Parts.def(String(left.get("part_id", ""))) != null:
 		fab["part_id"] = String(left.part_id)
-	fab["shutter_target"] = 1.0 if fab["closed"] or fab["restock"] > 0.0 else 0.0
+	fab["shutter_target"] = 1.0 if shut(fab) else 0.0
 	_refresh_glyph(fab)
 
 
@@ -721,7 +755,7 @@ func _refresh_glyph(fab: Dictionary) -> void:
 		var d: Resource = Parts.def(String(fab["part_id"]))
 		if d != null:
 			accent = _rarity_color(String(d.rarity))
-	var closed := bool(fab.get("closed", false)) or float(fab["restock"]) > 0.0
+	var closed := shut(fab)
 	var topper: Node3D = fab["glyph"]
 	topper.visible = not closed
 	fab["accent"] = accent
@@ -754,7 +788,7 @@ func sign_drawn_words() -> PackedStringArray:
 
 func sign_words(fab: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
-	if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
+	if shut(fab):
 		return out
 	out.append(str(price_of(fab)))
 	var detail := short_item_label(fab)
@@ -766,7 +800,7 @@ func sign_words(fab: Dictionary) -> PackedStringArray:
 func _apply_affordance_look(fab: Dictionary, ready: bool) -> void:
 	var kind := String(fab.get("kind", KIND_LINE))
 	var accent: Color = fab.get("accent", kind_color(kind))
-	var closed := bool(fab.get("closed", false)) or float(fab["restock"]) > 0.0
+	var closed := shut(fab)
 	var lit := ready and not closed
 	var sig := [lit, closed, accent]
 	if fab.get("look_sig", []) == sig:
@@ -811,7 +845,7 @@ func _refresh_label(fab: Dictionary, cogs: int, held: Array, hp := 1.0, max_hp :
 	var closed := bool(fab.get("closed", false))
 	var full_hull := kind == KIND_REPAIR and hp >= max_hp - 0.01
 	var cost := price_of(fab, held)
-	var ready := (not closed) and (not restocking) and (not full_hull) and cogs >= cost
+	var ready := not shut(fab) and not full_hull and cogs >= cost
 	if int(fab.get("seen_cogs", -1)) == cogs and int(fab.get("seen_purchases", -1)) == int(fab.get("purchases", 0)) \
 			and bool(fab.get("seen_restock", false)) == restocking and bool(fab.get("seen_closed", false)) == closed \
 			and bool(fab.get("full_hull", false)) == full_hull and bool(fab.get("affordable", false)) == ready:
@@ -955,7 +989,7 @@ class _RingSigns:
 		var from := ball if ball.is_finite() else cam.global_position
 		var cards := ScreenCards.rects(get_tree())
 		for fab in _owner_node._fabs:
-			if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
+			if _owner_node.shut(fab):
 				fab["sign_shown"] = false
 				fab["detail_shown"] = false
 				fab["sign_rect"] = Rect2()

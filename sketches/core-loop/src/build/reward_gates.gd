@@ -325,6 +325,11 @@ func _candidate(ball: Vector3, ground: float, facing: Vector3, distance: float, 
 	return result
 
 
+# Whether a ball can roll from `from` to `to` without a prop or wall in the way, by the probe the gates place by.
+func path_clear(from: Vector3, to: Vector3) -> bool:
+	return not _segment_blocked(from, to, _prop_probe_exclude())
+
+
 func _prop_probe_exclude() -> Array:
 	if _terrain == null or not _terrain.has_method("geometry_root"):
 		return []
