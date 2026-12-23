@@ -1174,7 +1174,8 @@ func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int) -
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
 		var spot := at + flat * length * t + side
-		_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), at, spot)
+		# A Warden's line reaches far: each piece drops onto its own place in it.
+		_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), spot, spot)
 	_fold_gears()
 	_batch_depth -= 1
 	_sync_multimeshes()
@@ -1432,7 +1433,7 @@ func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: R
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
 		var spot := at + flat * length * t + Vector3(rng.randf_range(-1.5, 1.5), FALL_FROM, rng.randf_range(-1.5, 1.5))
-		_burst(_add(spot), at, spot)
+		_burst(_add(spot), Vector3(spot.x, at.y, spot.z), spot)
 	_fold_pieces()
 	_batch_depth -= 1
 	_sync_multimeshes()
