@@ -166,10 +166,10 @@ func _init(events_ref = null, session_seed = null) -> void:
 		events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int): _tallies["kills"] += 1)
 		events.player_died.connect(func(): _tallies["deaths"] += 1)
 		events.warden_engaged.connect(_on_warden_engaged)
-		events.rescue_completed.connect(_on_rescue_completed)
+		events.rescue_completed.connect(bring_home)
 
 
-# Who this run got out of a cage, by quest, in the order they got out. It rides in the run save.
+# Who is home from a cage in this run, by quest, in the order they got there. It rides in the run save.
 func freed() -> Array:
 	return Array(extra.get(FREED_KEY, []))
 
@@ -179,7 +179,8 @@ func records_freed() -> bool:
 	return extra.has(FREED_KEY)
 
 
-func _on_rescue_completed(quest: String) -> void:
+# Out of the cage, now or in an earlier run after which no cage stands for them any more.
+func bring_home(quest: String) -> void:
 	var held := freed()
 	if not quest in held:
 		held.append(quest)

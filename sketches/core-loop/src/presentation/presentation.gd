@@ -28,6 +28,7 @@ const PipeLook := preload("res://src/presentation/pipe_look.gd")
 const WindowLamps := preload("res://src/presentation/window_lamps.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
+const Neighbours := preload("res://src/presentation/neighbours.gd")
 const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -77,6 +78,7 @@ var flourish_cues
 var set_dressing: Node3D
 var park_props: Node3D
 var ambient_life: Node3D
+var neighbours: Node3D
 var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
@@ -593,6 +595,10 @@ func _sync_dressing() -> void:
 		work_machines = WorkMachines.new()
 		add_child(work_machines)
 		work_machines.setup(ctx)
+	if not is_instance_valid(neighbours):
+		neighbours = Neighbours.new()
+		add_child(neighbours)
+		neighbours.setup(ctx)
 	if not is_instance_valid(brindle_at_work):
 		brindle_at_work = BrindleAtWork.new()
 		add_child(brindle_at_work)

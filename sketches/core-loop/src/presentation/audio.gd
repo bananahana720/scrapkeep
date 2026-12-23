@@ -3548,7 +3548,10 @@ func _connect_all(events) -> void:
 	events.cogs_collected.connect(_on_cogs)
 	events.achievement_earned.connect(func(_id: String): play("achievement_earned"))
 	events.rescue_completed.connect(func(quest: String):
-		if SpillwayStory.rescue_has_sting(quest):
+		var world = ctx.root.get("world") if ctx.get("root") != null else null
+		var rescue = world.get("rescue") if world != null else null
+		var guest: bool = rescue != null and rescue.has_method("guest_in") and rescue.guest_in(quest) != ""
+		if not guest and SpillwayStory.rescue_has_sting(quest):
 			_story_until_ms = SimClock.display_msec() + STORY_HOLD_MS
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
