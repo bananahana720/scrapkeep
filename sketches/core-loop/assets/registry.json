@@ -3441,8 +3441,8 @@
    "id": "ball_cradle",
    "path": "res://assets/models/camp/ball_cradle.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
     "note": "Two Vignoles rails on split sleepers with curved boiler-ring saddles, tie plates, wedges, and mooring chain."
@@ -3456,8 +3456,8 @@
    "id": "ball_cradle_lod1",
    "path": "res://assets/models/camp/ball_cradle_lod1.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
     "note": "Two Vignoles rails on split sleepers with curved boiler-ring saddles, tie plates, wedges, and mooring chain. LOD1."
@@ -3471,8 +3471,8 @@
    "id": "ball_cradle_lod2",
    "path": "res://assets/models/camp/ball_cradle_lod2.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
     "note": "Two Vignoles rails on split sleepers with curved boiler-ring saddles, tie plates, wedges, and mooring chain. LOD2."
@@ -3485,9 +3485,9 @@
   {
    "id": "bean_a",
    "path": "res://assets/models/camp/bean_a.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter on a brick with soil and bent sprout."
@@ -3500,9 +3500,9 @@
   {
    "id": "bean_a_lod1",
    "path": "res://assets/models/camp/bean_a_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter on a brick with soil and bent sprout. LOD1."
@@ -3515,9 +3515,9 @@
   {
    "id": "bean_a_lod2",
    "path": "res://assets/models/camp/bean_a_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter on a brick with soil and bent sprout. LOD2."
@@ -3530,9 +3530,9 @@
   {
    "id": "bean_b",
    "path": "res://assets/models/camp/bean_b.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter with 0.70 m climbing bean on a stick and four large leaves."
@@ -3545,9 +3545,9 @@
   {
    "id": "bean_b_lod1",
    "path": "res://assets/models/camp/bean_b_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter with 0.70 m climbing bean on a stick and four large leaves. LOD1."
@@ -3560,9 +3560,9 @@
   {
    "id": "bean_b_lod2",
    "path": "res://assets/models/camp/bean_b_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter with 0.70 m climbing bean on a stick and four large leaves. LOD2."
@@ -3575,9 +3575,9 @@
   {
    "id": "bean_c",
    "path": "res://assets/models/camp/bean_c.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter with bean vine climbing 2.0 m up a string with large leaves."
@@ -3590,9 +3590,9 @@
   {
    "id": "bean_c_lod1",
    "path": "res://assets/models/camp/bean_c_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter with bean vine climbing 2.0 m up a string with large leaves. LOD1."
@@ -3605,9 +3605,9 @@
   {
    "id": "bean_c_lod2",
    "path": "res://assets/models/camp/bean_c_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter with bean vine climbing 2.0 m up a string with large leaves. LOD2."
@@ -3620,9 +3620,9 @@
   {
    "id": "bean_d",
    "path": "res://assets/models/camp/bean_d.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter with bean vine climbing 2.6 m up and 1.6 m left over a door frame with pods."
@@ -3635,9 +3635,9 @@
   {
    "id": "bean_d_lod1",
    "path": "res://assets/models/camp/bean_d_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter with bean vine climbing 2.6 m up and 1.6 m left over a door frame with pods. LOD1."
@@ -3650,9 +3650,9 @@
   {
    "id": "bean_d_lod2",
    "path": "res://assets/models/camp/bean_d_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_bean.py",
     "note": "Inverted hard-hat planter with bean vine climbing 2.6 m up and 1.6 m left over a door frame with pods. LOD2."
@@ -3710,9 +3710,9 @@
   {
    "id": "boot_a",
    "path": "res://assets/models/camp/boot_a.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Empty rubber work boot with straw tufts."
@@ -3725,9 +3725,9 @@
   {
    "id": "boot_a_lod1",
    "path": "res://assets/models/camp/boot_a_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Empty rubber work boot with straw tufts. LOD1."
@@ -3740,9 +3740,9 @@
   {
    "id": "boot_a_lod2",
    "path": "res://assets/models/camp/boot_a_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Empty rubber work boot with straw tufts. LOD2."
@@ -3755,9 +3755,9 @@
   {
    "id": "boot_b",
    "path": "res://assets/models/camp/boot_b.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Rubber work boot with nesting hen and separate HenHead node."
@@ -3770,9 +3770,9 @@
   {
    "id": "boot_b_lod1",
    "path": "res://assets/models/camp/boot_b_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Rubber work boot with nesting hen and separate HenHead node. LOD1."
@@ -3785,9 +3785,9 @@
   {
    "id": "boot_b_lod2",
    "path": "res://assets/models/camp/boot_b_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Rubber work boot with nesting hen and separate HenHead node. LOD2."
@@ -3800,9 +3800,9 @@
   {
    "id": "boot_c",
    "path": "res://assets/models/camp/boot_c.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Rubber work boot with nesting hen, HenHead, and two chicks (Chick1, Chick2)."
@@ -3815,9 +3815,9 @@
   {
    "id": "boot_c_lod1",
    "path": "res://assets/models/camp/boot_c_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Rubber work boot with nesting hen, HenHead, and two chicks (Chick1, Chick2). LOD1."
@@ -3830,9 +3830,9 @@
   {
    "id": "boot_c_lod2",
    "path": "res://assets/models/camp/boot_c_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Rubber work boot with nesting hen, HenHead, and two chicks (Chick1, Chick2). LOD2."
@@ -3845,9 +3845,9 @@
   {
    "id": "boot_crate",
    "path": "res://assets/models/camp/boot_crate.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "0.70 x 0.50 x 0.35 m slatted wooden crate with corner cleats and iron straps."
@@ -3860,9 +3860,9 @@
   {
    "id": "boot_crate_lod1",
    "path": "res://assets/models/camp/boot_crate_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "0.70 x 0.50 x 0.35 m slatted wooden crate with corner cleats and iron straps. LOD1."
@@ -3875,9 +3875,9 @@
   {
    "id": "boot_crate_lod2",
    "path": "res://assets/models/camp/boot_crate_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "0.70 x 0.50 x 0.35 m slatted wooden crate with corner cleats and iron straps. LOD2."
@@ -3890,9 +3890,9 @@
   {
    "id": "boot_d",
    "path": "res://assets/models/camp/boot_d.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Rubber work boot with hen on the toe (HenHead) and five chicks (Chick1..Chick5)."
@@ -3905,9 +3905,9 @@
   {
    "id": "boot_d_lod1",
    "path": "res://assets/models/camp/boot_d_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Rubber work boot with hen on the toe (HenHead) and five chicks (Chick1..Chick5). LOD1."
@@ -3920,9 +3920,9 @@
   {
    "id": "boot_d_lod2",
    "path": "res://assets/models/camp/boot_d_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_boot.py",
     "note": "Rubber work boot with hen on the toe (HenHead) and five chicks (Chick1..Chick5). LOD2."
@@ -4985,8 +4985,8 @@
    "id": "gate_cradle",
    "path": "res://assets/models/camp/gate_cradle.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "Camp launch cradle (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_cradle.py",
     "note": "Penstock launch cradle (9.0x6.4x7.0 m), bed, hinged arm_left/arm_right at (+-3.1, 0.5, 0), pistons, rods, breech, empties launch/steam_a/steam_b/steam_c/light, colonly, COLOR_0 wear mask (R=dust, G=oil, B=rust)."
@@ -4996,8 +4996,8 @@
    "id": "gate_cradle_lod1",
    "path": "res://assets/models/camp/gate_cradle_lod1.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "Camp launch cradle LOD1 (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_cradle.py",
     "note": "LOD1 (~33% tris) for gate_cradle."
@@ -5007,8 +5007,8 @@
    "id": "gate_cradle_lod2",
    "path": "res://assets/models/camp/gate_cradle_lod2.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "Camp launch cradle LOD2 (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_cradle.py",
     "note": "LOD2 (~8% tris) for gate_cradle."
@@ -5018,41 +5018,74 @@
    "id": "gate_gauge",
    "path": "res://assets/models/camp/gate_gauge.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp pylon pressure gauge (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "Brass-rimmed 1.1x0.3 m pressure gauge, hinged needle node at pin (270 deg cw sweep), 1K textless dial face with red last sixth."
    }
   },
   {
+   "id": "gate_gauge_face_beside",
+   "path": "res://assets/models/camp/gate_gauge_gate_gauge_face.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "The dial inside gate_gauge.glb as Godot writes it out beside the model."
+   }
+  },
+  {
    "id": "gate_gauge_lod1",
    "path": "res://assets/models/camp/gate_gauge_lod1.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp pylon pressure gauge LOD1 (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "LOD1 (~38% tris) for gate_gauge."
    }
   },
   {
+   "id": "gate_gauge_lod1_face_beside",
+   "path": "res://assets/models/camp/gate_gauge_lod1_gate_gauge_face.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "The dial inside gate_gauge_lod1.glb as Godot writes it out beside the model."
+   }
+  },
+  {
    "id": "gate_gauge_lod2",
    "path": "res://assets/models/camp/gate_gauge_lod2.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp pylon pressure gauge LOD2 (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "LOD2 (~13% tris) for gate_gauge."
    }
   },
   {
+   "id": "gate_gauge_lod2_face_beside",
+   "path": "res://assets/models/camp/gate_gauge_lod2_gate_gauge_face.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "The dial inside gate_gauge_lod2.glb as Godot writes it out beside the model."
+   }
+  },
+  {
    "id": "gate_pylon",
    "path": "res://assets/models/camp/gate_pylon.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "Camp launch gate pylon (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "Reclaimed power pylon bay (3.4x11.5x3.4 m), concrete foot buried -0.3 m, L-section angle iron, gussets, splice plates, flanged boiler pipe, lamp_shade node, empties lamp/cable_a/cable_b/gauge/steam, colonly."
@@ -5062,8 +5095,8 @@
    "id": "gate_pylon_bent",
    "path": "res://assets/models/camp/gate_pylon_bent.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "Camp broken pylon before Sable returns (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "Damaged pylon with top bay leaning 12 deg on two braces."
@@ -5073,8 +5106,8 @@
    "id": "gate_pylon_bent_lod1",
    "path": "res://assets/models/camp/gate_pylon_bent_lod1.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "Camp broken pylon LOD1 (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "LOD1 (~35% tris) for gate_pylon_bent."
@@ -5084,8 +5117,8 @@
    "id": "gate_pylon_bent_lod2",
    "path": "res://assets/models/camp/gate_pylon_bent_lod2.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "Camp broken pylon LOD2 (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "LOD2 (~8% tris) for gate_pylon_bent."
@@ -5095,8 +5128,8 @@
    "id": "gate_pylon_lod1",
    "path": "res://assets/models/camp/gate_pylon_lod1.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "Camp launch gate pylon LOD1 (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "LOD1 (~33% tris) for gate_pylon."
@@ -5106,8 +5139,8 @@
    "id": "gate_pylon_lod2",
    "path": "res://assets/models/camp/gate_pylon_lod2.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "Camp launch gate pylon LOD2 (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "LOD2 (~6% tris) for gate_pylon."
@@ -5116,9 +5149,9 @@
   {
    "id": "jar_a",
    "path": "res://assets/models/camp/jar_a.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with wire clip, tied cloth, clear Brew vertex gradient, separate Glass, and cucumbers."
@@ -5131,9 +5164,9 @@
   {
    "id": "jar_a_lod1",
    "path": "res://assets/models/camp/jar_a_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with wire clip, tied cloth, clear Brew vertex gradient, separate Glass, and cucumbers. LOD1."
@@ -5146,9 +5179,9 @@
   {
    "id": "jar_a_lod2",
    "path": "res://assets/models/camp/jar_a_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with wire clip, tied cloth, clear Brew vertex gradient, separate Glass, and cucumbers. LOD2."
@@ -5161,9 +5194,9 @@
   {
    "id": "jar_b",
    "path": "res://assets/models/camp/jar_b.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with milky-bottom Brew vertex gradient, separate Glass, and cucumbers."
@@ -5176,9 +5209,9 @@
   {
    "id": "jar_b_lod1",
    "path": "res://assets/models/camp/jar_b_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with milky-bottom Brew vertex gradient, separate Glass, and cucumbers. LOD1."
@@ -5191,9 +5224,9 @@
   {
    "id": "jar_b_lod2",
    "path": "res://assets/models/camp/jar_b_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with milky-bottom Brew vertex gradient, separate Glass, and cucumbers. LOD2."
@@ -5206,9 +5239,9 @@
   {
    "id": "jar_c",
    "path": "res://assets/models/camp/jar_c.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with cloudy Brew vertex gradient, two glass bubbles, and domed tied cloth."
@@ -5221,9 +5254,9 @@
   {
    "id": "jar_c_lod1",
    "path": "res://assets/models/camp/jar_c_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with cloudy Brew vertex gradient, two glass bubbles, and domed tied cloth. LOD1."
@@ -5236,9 +5269,9 @@
   {
    "id": "jar_c_lod2",
    "path": "res://assets/models/camp/jar_c_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with cloudy Brew vertex gradient, two glass bubbles, and domed tied cloth. LOD2."
@@ -5251,9 +5284,9 @@
   {
    "id": "jar_d",
    "path": "res://assets/models/camp/jar_d.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with opaque Brew vertex gradient, pushed-up cloth, dried glass dribble, and wood ring."
@@ -5266,9 +5299,9 @@
   {
    "id": "jar_d_lod1",
    "path": "res://assets/models/camp/jar_d_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with opaque Brew vertex gradient, pushed-up cloth, dried glass dribble, and wood ring. LOD1."
@@ -5281,9 +5314,9 @@
   {
    "id": "jar_d_lod2",
    "path": "res://assets/models/camp/jar_d_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_jar.py",
     "note": "Preserving jar with opaque Brew vertex gradient, pushed-up cloth, dried glass dribble, and wood ring. LOD2."
@@ -5296,9 +5329,9 @@
   {
    "id": "lamp_shade",
    "path": "res://assets/models/camp/lamp_shade.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
     "note": "0.84 m flared tin enamel lamp shade with chipped rim, brass socket, wire guard cage, pear bulb, and drop cable."
@@ -5311,9 +5344,9 @@
   {
    "id": "lamp_shade_lod1",
    "path": "res://assets/models/camp/lamp_shade_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
     "note": "0.84 m flared tin enamel lamp shade with chipped rim, brass socket, wire guard cage, pear bulb, and drop cable. LOD1."
@@ -5326,9 +5359,9 @@
   {
    "id": "lamp_shade_lod2",
    "path": "res://assets/models/camp/lamp_shade_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
     "note": "0.84 m flared tin enamel lamp shade with chipped rim, brass socket, wire guard cage, pear bulb, and drop cable. LOD2."
@@ -5699,8 +5732,8 @@
    "id": "people_gauge_board",
    "path": "res://assets/models/camp/people/gauge_board.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_trophy.py",
     "note": "Upright gauge board with seven brass tags on nails, tag_1..tag_7 empties, and three blank brass dials."
@@ -5714,8 +5747,8 @@
    "id": "people_low_stool",
    "path": "res://assets/models/camp/people/low_stool.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_stool.py",
     "note": "Low wide tortoise-shaped stool (0.30 m high) worn smooth on four stubby flared pegged legs."
@@ -5726,7 +5759,7 @@
    "path": "res://assets/models/camp/people/moss_place.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "loader": "src/world/camp_yard.gd",
    "provenance": {
     "recipe": "tools/blender/camp/people_moss.py",
     "note": "The iron stove beside the road, with its Door on a hinge, the pipe, logs and coals inside, and the bench beside it."
@@ -5740,8 +5773,8 @@
    "id": "people_pen_small",
    "path": "res://assets/models/camp/people/pen_small.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_trophy.py",
     "note": "Small corrugated shelter pen with wooden slat wings, blanket nest, wire coil, and collected nuts."
@@ -5755,8 +5788,8 @@
    "id": "people_seat_cannon",
    "path": "res://assets/models/camp/people/seat_cannon.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_seats_rest.py",
     "note": "Cannon corner: bolted steel seat block, woven mat stitched with please, and knitted scarf on an iron hook."
@@ -5770,8 +5803,8 @@
    "id": "people_seat_kest",
    "path": "res://assets/models/camp/people/seat_kest.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_seats_rest.py",
     "note": "Kest corner: angled timber and iron perch with white chalk tally marks, hanging brass plumb line, and stopwatch."
@@ -5785,8 +5818,8 @@
    "id": "people_seat_patch",
    "path": "res://assets/models/camp/people/seat_patch.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_seats_rest.py",
     "note": "Patch corner: dented kettle beside a rumpled blanket nest under a low timber table frame."
@@ -5800,8 +5833,8 @@
    "id": "people_seat_rivet",
    "path": "res://assets/models/camp/people/seat_rivet.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_rivet.py",
     "note": "Rivet seat: bent iron cage door on timber chocks, brass listening rod, and five steel bearings in size order."
@@ -5815,8 +5848,8 @@
    "id": "people_seat_sable",
    "path": "res://assets/models/camp/people/seat_sable.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_seats_rest.py",
     "note": "Sable corner: bolted timber drop-off ledge with worn steel lip, scuffed landing pad, and oil rag."
@@ -5830,8 +5863,8 @@
    "id": "people_seat_tally",
    "path": "res://assets/models/camp/people/seat_tally.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_seats_rest.py",
     "note": "Tally corner: dispatch stool beside a tilted twelve-lamp switchboard with eleven lit lamps and one dark polished lamp."
@@ -5845,8 +5878,8 @@
    "id": "people_seat_tarn",
    "path": "res://assets/models/camp/people/seat_tarn.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_tarn.py",
     "note": "Tarn seat: small heavy stool mended with brass collar and rim, riveted cup-ring, and cracked teacup mended with brass staples."
@@ -5868,11 +5901,33 @@
    }
   },
   {
+   "id": "stove_things_stove_things",
+   "path": "res://assets/models/camp/people/stove_things_stove_things.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/stove_things.py",
+    "note": "A picture inside stove_things.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "stove_things_stove_things_orm",
+   "path": "res://assets/models/camp/people/stove_things_stove_things_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/stove_things.py",
+    "note": "A picture inside stove_things.glb as Godot writes it out beside the model."
+   }
+  },
+  {
    "id": "people_trophy_plates",
    "path": "res://assets/models/camp/people/trophy_plates.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_trophy.py",
     "note": "Six stamped machine number plates wired crooked onto a weathered timber rail."
@@ -5886,8 +5941,8 @@
    "id": "people_washing_line",
    "path": "res://assets/models/camp/people/washing_line.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_trophy.py",
     "note": "Two steel pipes, sagging wire cable, blanket, two crew shirts, and one lone glove with wind vertex colour."
@@ -5900,9 +5955,9 @@
   {
    "id": "pole_foot",
    "path": "res://assets/models/camp/pole_foot.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
     "note": "0.84 m riveted steel drum filled with concrete, rolled chime rims, dents, anchor bolts, and wedged base stones."
@@ -5915,9 +5970,9 @@
   {
    "id": "pole_foot_lod1",
    "path": "res://assets/models/camp/pole_foot_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
     "note": "0.84 m riveted steel drum filled with concrete, rolled chime rims, dents, anchor bolts, and wedged base stones. LOD1."
@@ -5930,9 +5985,9 @@
   {
    "id": "pole_foot_lod2",
    "path": "res://assets/models/camp/pole_foot_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
     "note": "0.84 m riveted steel drum filled with concrete, rolled chime rims, dents, anchor bolts, and wedged base stones. LOD2."
@@ -5946,8 +6001,8 @@
    "id": "hole_board",
    "path": "res://assets/models/camp/story/hole_board.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
     "note": "Weathered timber board with one clean 6 cm round through-hole."
@@ -5957,8 +6012,8 @@
    "id": "hole_brick",
    "path": "res://assets/models/camp/story/hole_brick.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
     "note": "Kiln brick with one clean 6 cm round through-hole."
@@ -5968,8 +6023,8 @@
    "id": "hole_canvas",
    "path": "res://assets/models/camp/story/hole_canvas.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
     "note": "Stitched canvas swatch with brass grommets and one clean 6 cm round through-hole."
@@ -5979,8 +6034,8 @@
    "id": "hole_tin",
    "path": "res://assets/models/camp/story/hole_tin.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
     "note": "Corrugated tin sheet with one clean 6 cm round through-hole."
@@ -5991,7 +6046,7 @@
    "path": "res://assets/models/camp/story/lunch_tin_closed.glb",
    "class": "prop",
    "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "loader": "src/world/camp_yard.gd",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "Closed dented enamel lunch tin (24x16x10 cm), bottom-center origin, wire catches, wooden handle grip."
@@ -6001,8 +6056,8 @@
    "id": "lunch_tin_closed_lod1",
    "path": "res://assets/models/camp/story/lunch_tin_closed_lod1.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "lunch_tin_closed LOD1",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "LOD1 for lunch_tin_closed."
@@ -6012,19 +6067,52 @@
    "id": "lunch_tin_closed_lod2",
    "path": "res://assets/models/camp/story/lunch_tin_closed_lod2.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "lunch_tin_closed LOD2",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "LOD2 for lunch_tin_closed."
    }
   },
   {
+   "id": "lunch_tin_closed_palette",
+   "path": "res://assets/models/camp/story/lunch_tin_closed_palette.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "A picture inside lunch_tin_closed.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "lunch_tin_closed_palette_orm",
+   "path": "res://assets/models/camp/story/lunch_tin_closed_palette_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "A picture inside lunch_tin_closed.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "lunch_tin_closed_tin_enamel",
+   "path": "res://assets/models/camp/story/lunch_tin_closed_tin_enamel.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "A picture inside lunch_tin_closed.glb as Godot writes it out beside the model."
+   }
+  },
+  {
    "id": "lunch_tin_open_empty",
    "path": "res://assets/models/camp/story/lunch_tin_open_empty.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "Open clean empty lunch tin, lid swung back 112 deg, loose catches."
@@ -6034,8 +6122,8 @@
    "id": "lunch_tin_open_empty_lod1",
    "path": "res://assets/models/camp/story/lunch_tin_open_empty_lod1.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "lunch_tin_open_empty LOD1",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "LOD1 for lunch_tin_open_empty."
@@ -6045,8 +6133,8 @@
    "id": "lunch_tin_open_empty_lod2",
    "path": "res://assets/models/camp/story/lunch_tin_open_empty_lod2.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "lunch_tin_open_empty LOD2",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "LOD2 for lunch_tin_open_empty."
@@ -6056,8 +6144,8 @@
    "id": "lunch_tin_open_full",
    "path": "res://assets/models/camp/story/lunch_tin_open_full.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "Open lunch tin with bread loaf in wax paper, green leaves, and yellow dandelions."
@@ -6067,8 +6155,8 @@
    "id": "lunch_tin_open_full_lod1",
    "path": "res://assets/models/camp/story/lunch_tin_open_full_lod1.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "lunch_tin_open_full LOD1",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "LOD1 for lunch_tin_open_full."
@@ -6078,8 +6166,8 @@
    "id": "lunch_tin_open_full_lod2",
    "path": "res://assets/models/camp/story/lunch_tin_open_full_lod2.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "lunch_tin_open_full LOD2",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "LOD2 for lunch_tin_open_full."
@@ -6090,7 +6178,7 @@
    "path": "res://assets/models/camp/story/lunch_tin_string.glb",
    "class": "prop",
    "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "loader": "src/world/camp_yard.gd",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "Closed lunch tin wrapped in butcher paper and twine string with bow."
@@ -6100,8 +6188,8 @@
    "id": "lunch_tin_string_lod1",
    "path": "res://assets/models/camp/story/lunch_tin_string_lod1.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "lunch_tin_string LOD1",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "LOD1 for lunch_tin_string."
@@ -6111,19 +6199,52 @@
    "id": "lunch_tin_string_lod2",
    "path": "res://assets/models/camp/story/lunch_tin_string_lod2.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "lunch_tin_string LOD2",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "LOD2 for lunch_tin_string."
    }
   },
   {
+   "id": "lunch_tin_string_palette",
+   "path": "res://assets/models/camp/story/lunch_tin_string_palette.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "A picture inside lunch_tin_string.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "lunch_tin_string_palette_orm",
+   "path": "res://assets/models/camp/story/lunch_tin_string_palette_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "A picture inside lunch_tin_string.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "lunch_tin_string_tin_enamel",
+   "path": "res://assets/models/camp/story/lunch_tin_string_tin_enamel.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "A picture inside lunch_tin_string.glb as Godot writes it out beside the model."
+   }
+  },
+  {
    "id": "rota_board",
    "path": "res://assets/models/camp/story/rota_board.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/rota_board.py",
     "note": "Framed chalk-ruled slate board with 10 hooks and 9 brass crew tags."
@@ -6133,8 +6254,8 @@
    "id": "story_cup",
    "path": "res://assets/models/camp/story/story_cup.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/story_cup.py",
     "note": "Enamel mug (~10x11 cm) with chipped dark rolled rim, D-handle, separate tea node surface."
@@ -6154,11 +6275,55 @@
    }
   },
   {
+   "id": "ticket_desk_oak_wood",
+   "path": "res://assets/models/camp/story/ticket_desk_oak_wood.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Islands ticket desk prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "A picture inside ticket_desk.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ticket_desk_punch_card",
+   "path": "res://assets/models/camp/story/ticket_desk_punch_card.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Islands ticket desk prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "A picture inside ticket_desk.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ticket_desk_ticket_price_board",
+   "path": "res://assets/models/camp/story/ticket_desk_ticket_price_board.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Islands ticket desk prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "A picture inside ticket_desk.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ticket_desk_tin_enamel",
+   "path": "res://assets/models/camp/story/ticket_desk_tin_enamel.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Islands ticket desk prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "A picture inside ticket_desk.glb as Godot writes it out beside the model."
+   }
+  },
+  {
    "id": "time_clock",
    "path": "res://assets/models/camp/story/time_clock.glb",
    "class": "prop",
-   "ships": true,
-   "loader": "Camp story prop (wired on t3/look-camp)",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/time_clock.py",
     "note": "Oak-case wall time clock with bell, 12-card rack, tick dial, movable nodes Lever/HandHour/HandMinute/Punch."
@@ -6167,9 +6332,9 @@
   {
    "id": "table_bench",
    "path": "res://assets/models/camp/table_bench.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
     "note": "Two weathered 4.0 m bench planks resting on an axle stand, cut sleeper stub, and stacked wooden crates."
@@ -6182,9 +6347,9 @@
   {
    "id": "table_bench_lod1",
    "path": "res://assets/models/camp/table_bench_lod1.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
     "note": "Two weathered 4.0 m bench planks resting on an axle stand, cut sleeper stub, and stacked wooden crates. LOD1."
@@ -6197,9 +6362,9 @@
   {
    "id": "table_bench_lod2",
    "path": "res://assets/models/camp/table_bench_lod2.glb",
-   "class": "park_prop",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
     "note": "Two weathered 4.0 m bench planks resting on an axle stand, cut sleeper stub, and stacked wooden crates. LOD2."
@@ -6213,8 +6378,8 @@
    "id": "table_trestle",
    "path": "res://assets/models/camp/table_trestle.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
     "note": "8.27 m sluice-gate table deck with riveted edge channels, under-ribs, end guide wheel, and braced timber trestles."
@@ -6228,8 +6393,8 @@
    "id": "table_trestle_lod1",
    "path": "res://assets/models/camp/table_trestle_lod1.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
     "note": "8.27 m sluice-gate table deck with riveted edge channels, under-ribs, end guide wheel, and braced timber trestles. LOD1."
@@ -6243,8 +6408,8 @@
    "id": "table_trestle_lod2",
    "path": "res://assets/models/camp/table_trestle_lod2.glb",
    "class": "park_large",
-   "ships": true,
-   "loader": "src/world/camp_kit.gd",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
     "note": "8.27 m sluice-gate table deck with riveted edge channels, under-ribs, end guide wheel, and braced timber trestles. LOD2."
@@ -62468,6 +62633,28 @@
    }
   },
   {
+   "id": "works_steel_dents.webp",
+   "path": "res://assets/textures/pbr/works_steel_dents.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "normal map of rolled plate: waves, dents and pits, made from noise"
+   }
+  },
+  {
+   "id": "works_steel_wear.webp",
+   "path": "res://assets/textures/pbr/works_steel_wear.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "rust blooms, paint flakes, scratches and runs, one per channel, made from noise"
+   }
+  },
+  {
    "id": "pilot-illustrated-fabric.webp",
    "path": "res://assets/textures/pilot-illustrated-fabric.webp",
    "class": "texture",
@@ -62923,6 +63110,72 @@
     "recipe": "tools/bake_pilot_portraits.gd",
     "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
     "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "title_view_base.webp",
+   "path": "res://assets/ui/title/base.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/title_view.gd",
+   "provenance": {
+    "source": "All the light in the corner of Camp the title shows",
+    "recipe": "tools/title_view_bake.gd"
+   }
+  },
+  {
+   "id": "title_view_card.webp",
+   "path": "res://assets/ui/title/card.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/title_view.gd",
+   "provenance": {
+    "source": "The finished title, photographed for the boot card",
+    "recipe": "tools/title_view_bake.gd"
+   }
+  },
+  {
+   "id": "title_view_fire.webp",
+   "path": "res://assets/ui/title/fire.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/title_view.gd",
+   "provenance": {
+    "source": "The light of the fire alone",
+    "recipe": "tools/title_view_bake.gd"
+   }
+  },
+  {
+   "id": "title_view_lamp.webp",
+   "path": "res://assets/ui/title/lamp.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/title_view.gd",
+   "provenance": {
+    "source": "The light of the lamp over the ball alone",
+    "recipe": "tools/title_view_bake.gd"
+   }
+  },
+  {
+   "id": "title_view_near.png",
+   "path": "res://assets/ui/title/near.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/title_view.gd",
+   "provenance": {
+    "source": "How near things are, without edges, for the picture to shift by",
+    "recipe": "tools/title_view_bake.gd"
+   }
+  },
+  {
+   "id": "title_view_reach.png",
+   "path": "res://assets/ui/title/reach.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/title_view.gd",
+   "provenance": {
+    "source": "How far off each point is",
+    "recipe": "tools/title_view_bake.gd"
    }
   }
  ],
@@ -64833,8 +65086,11 @@
   "gate_cradle_lod2",
   "gate_gauge",
   "gate_gauge_face",
+  "gate_gauge_face_beside",
   "gate_gauge_lod1",
+  "gate_gauge_lod1_face_beside",
   "gate_gauge_lod2",
+  "gate_gauge_lod2_face_beside",
   "gate_pylon",
   "gate_pylon_bent",
   "gate_pylon_bent_lod1",
@@ -65195,6 +65451,9 @@
   "lunch_tin_closed",
   "lunch_tin_closed_lod1",
   "lunch_tin_closed_lod2",
+  "lunch_tin_closed_palette",
+  "lunch_tin_closed_palette_orm",
+  "lunch_tin_closed_tin_enamel",
   "lunch_tin_open_empty",
   "lunch_tin_open_empty_lod1",
   "lunch_tin_open_empty_lod2",
@@ -65204,6 +65463,9 @@
   "lunch_tin_string",
   "lunch_tin_string_lod1",
   "lunch_tin_string_lod2",
+  "lunch_tin_string_palette",
+  "lunch_tin_string_palette_orm",
+  "lunch_tin_string_tin_enamel",
   "mag_trapper_clips",
   "mend_ward_post",
   "mesa_lip_kicker",
@@ -65904,6 +66166,8 @@
   "story_brick",
   "story_canvas",
   "story_cup",
+  "stove_things_stove_things",
+  "stove_things_stove_things_orm",
   "strut_bent",
   "strut_tall",
   "sunwheel_bend",
@@ -65938,6 +66202,10 @@
   "thermal_air",
   "thermal_vent",
   "ticket_desk",
+  "ticket_desk_oak_wood",
+  "ticket_desk_punch_card",
+  "ticket_desk_ticket_price_board",
+  "ticket_desk_tin_enamel",
   "ticket_price_board",
   "timber_portal",
   "timber_portal_detail1",
@@ -65945,6 +66213,12 @@
   "time_clock",
   "time_clock_dial",
   "tin_enamel",
+  "title_view_base.webp",
+  "title_view_card.webp",
+  "title_view_fire.webp",
+  "title_view_lamp.webp",
+  "title_view_near.png",
+  "title_view_reach.png",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",
@@ -66286,6 +66560,8 @@
   "works_derrick",
   "works_nr.webp",
   "works_sluice",
+  "works_steel_dents.webp",
+  "works_steel_wear.webp",
   "workshop-enamel-painted.webp",
   "world_one_ah.webp",
   "world_one_nr.webp",
