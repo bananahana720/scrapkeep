@@ -428,15 +428,19 @@ func _park_chunks() -> void:
 # uses, a stamped plain slope (ParkMap.plain_slope, the placeholder gate's isPlainSlope) or mesa edge (ParkMap.mesa_edge)
 # is not in keep_out and gets scatter inside its footprint, while every other built footprint but the ground stays
 # clear; a plain slope left bare has a built piece over it. Placed on flat ground, so each row's whole footprint is in
-# reach; on the real stamp the slope rule still keeps pieces off the steep faces.
+# reach; on the real stamp the slope rule still keeps pieces off the steep faces. That ground lies no lower than the open
+# sky of a park starts (_land_m), for the game lays nothing below it. In every park a slope that is really bare, and one
+# below the open sky, must be named.
 func _plain_slopes() -> void:
-	var flat := func(x: float, z: float, _r: float) -> Vector3: return Vector3(x, 0.0, z)
 	var maps := {}
 	for def: Dictionary in ParkDefs.DEFS:
 		maps[String(def["map"])] = true
 	var plain_total := 0
 	var edges := 0
 	var problems := []
+	var missed := []
+	var planted := 0
+	var planted_sky := 0
 	for map_id: String in maps:
 		var map = ParkMap.new("res://src/world/park/%s.json" % map_id)
 		if not map.ok:
@@ -463,50 +467,112 @@ func _plain_slopes() -> void:
 		plain_total += plain.size()
 		if plain.is_empty():
 			continue
-		# The chunks under the plain slopes' intersection with play_rect (a mesa_edge's centre may sit outside it).
-		var cells := {}
-		for row: Dictionary in plain:
-			var box := ParkStamps.bounds(ParkStamps.frame(row))
-			var clip := Rect2(box[0], box[1], box[2] - box[0], box[3] - box[1]).intersection(map.play_rect)
-			if clip.size.x <= 0.0 or clip.size.y <= 0.0:
-				continue
-			var c0 := Vector2i(floori((clip.position.x + ParkTerrain.HALF) / ParkTerrain.TILE_M), floori((clip.position.y + ParkTerrain.HALF) / ParkTerrain.TILE_M))
-			var c1 := Vector2i(floori((clip.end.x + ParkTerrain.HALF) / ParkTerrain.TILE_M), floori((clip.end.y + ParkTerrain.HALF) / ParkTerrain.TILE_M))
-			for cx in range(maxi(0, c0.x), mini(9, c1.x) + 1):
-				for cz in range(maxi(0, c0.y), mini(9, c1.y) + 1):
-					cells[Vector2i(cx, cz)] = true
-		var on_plain := {}
+		var points := _pieces_near(map, plain, _land_m(map))
+		var on_plain := _dressed(plain, points)
 		var on_built := 0
-		for row: Dictionary in ScatterRows.PARK_KIT:
-			var aabb: AABB = Scatter._source(row["mesh"])["aabb"]
-			for cell: Vector2i in cells:
-				for xf: Transform3D in Scatter.chunk_transforms(row, map, flat, aabb, cell.x, cell.y, []):
-					var p := Vector2(xf.origin.x, xf.origin.z)
-					for slope: Dictionary in plain:
-						if ParkMap.footprint_contains(slope, p):
-							on_plain[slope["id"]] = true
-					for b: Dictionary in built:
-						if Scatter._kept_out([kept[b["id"]]], p):
-							on_built += 1
+		for p in points:
+			for b: Dictionary in built:
+				if Scatter._kept_out([kept[b["id"]]], p):
+					on_built += 1
 		print("scatter_rows_test: %s has scatter on %d of %d stamped plain slopes and mesa edges" % [map_id, on_plain.size(), plain.size()])
-		# A plain slope with no scatter is one a built piece stands on (a half-pipe in a drop, an anchor field on a
-		# bank), so its centre is kept out by that piece.
-		for row: Dictionary in plain:
-			# The scatter dresses the play rect only, so a mesa edge standing wholly outside it (the dam's canyon walls
-			# east, west and south) carries none.
-			var box := ParkStamps.bounds(ParkStamps.frame(row))
-			if not Rect2(box[0], box[1], box[2] - box[0], box[3] - box[1]).intersects(map.play_rect):
-				continue
-			if not on_plain.has(row["id"]) and not Scatter._kept_out(map.scatter["keep_out"], ParkMap._v2(row["at"])):
-				problems.append("%s/%s has no scatter and nothing built on it" % [map_id, row["id"]])
+		for id: String in _bare(map, plain, on_plain):
+			problems.append("%s/%s has no scatter and nothing built on it" % [map_id, id])
 		if on_built > 0:
 			problems.append("%s %d pieces inside built footprints" % [map_id, on_built])
+		# Planted faults, on the smallest slope that has scatter.
+		var small := {}
+		for row: Dictionary in plain:
+			if on_plain.has(row["id"]) and (small.is_empty() or _area(row) < _area(small)):
+				small = row
+		if small.is_empty():
+			missed.append("%s has no slope with scatter" % map_id)
+			continue
+		if map.sky_below() > -INF:
+			planted_sky += 1
+			if _bare(map, [small], _dressed([small], _pieces_near(map, [small], map.sky_below() - 1.0))).is_empty():
+				missed.append("%s/%s below the open sky" % [map_id, small["id"]])
+		planted += 1
+		map.scatter["keep_out"].append_array(_two_halves(small))
+		if _bare(map, [small], _dressed([small], _pieces_near(map, [small], _land_m(map)))).is_empty():
+			missed.append("%s/%s swept bare" % [map_id, small["id"]])
 	print("scatter_rows_test: %d stamped plain slopes and mesa edges over the stage table's parks" % plain_total)
 	t.check("scatter lands on the stamped plain slopes and stays out of every other built footprint", plain_total > 0 and problems.is_empty(), ", ".join(problems.slice(0, 8)))
+	t.check("a plain slope that is really bare is named, in every park that has one", planted > 0 and planted_sky > 0 and missed.is_empty(),
+		"%d swept bare, %d below the open sky; missed: %s" % [planted, planted_sky, ", ".join(missed)])
 	var fixture = ParkMap.new()
 	var lip: Array = fixture.park["park_rows"].filter(func(r: Dictionary) -> bool: return r["element"] == "kicker")
 	t.check("the Highdraft carries mesa edges and an ordinary kicker is not one", edges > 0 and not lip.is_empty()
 		and not lip.any(func(r: Dictionary) -> bool: return ParkMap.mesa_edge(r, fixture.play_rect)), "%d edges" % edges)
+
+
+# The lowest flat ground the game lays scatter on in this park.
+func _land_m(map) -> float:
+	return maxf(0.0, map.sky_below())
+
+
+# Where the park kit's pieces lie in the chunks under these rows, on flat ground at this height.
+func _pieces_near(map, rows: Array, ground_m: float) -> PackedVector2Array:
+	var flat := func(x: float, z: float, _r: float) -> Vector3: return Vector3(x, ground_m, z)
+	# The chunks under the rows' intersection with play_rect (a mesa_edge's centre may sit outside it).
+	var cells := {}
+	for row: Dictionary in rows:
+		var box := ParkStamps.bounds(ParkStamps.frame(row))
+		var clip := Rect2(box[0], box[1], box[2] - box[0], box[3] - box[1]).intersection(map.play_rect)
+		if clip.size.x <= 0.0 or clip.size.y <= 0.0:
+			continue
+		var c0 := Vector2i(floori((clip.position.x + ParkTerrain.HALF) / ParkTerrain.TILE_M), floori((clip.position.y + ParkTerrain.HALF) / ParkTerrain.TILE_M))
+		var c1 := Vector2i(floori((clip.end.x + ParkTerrain.HALF) / ParkTerrain.TILE_M), floori((clip.end.y + ParkTerrain.HALF) / ParkTerrain.TILE_M))
+		for cx in range(maxi(0, c0.x), mini(9, c1.x) + 1):
+			for cz in range(maxi(0, c0.y), mini(9, c1.y) + 1):
+				cells[Vector2i(cx, cz)] = true
+	var out := PackedVector2Array()
+	for row: Dictionary in ScatterRows.PARK_KIT:
+		var aabb: AABB = Scatter._source(row["mesh"])["aabb"]
+		for cell: Vector2i in cells:
+			for xf: Transform3D in Scatter.chunk_transforms(row, map, flat, aabb, cell.x, cell.y, []):
+				out.append(Vector2(xf.origin.x, xf.origin.z))
+	return out
+
+
+# The ids of the rows with a piece on them.
+func _dressed(rows: Array, points: PackedVector2Array) -> Dictionary:
+	var out := {}
+	for p in points:
+		for row: Dictionary in rows:
+			if ParkMap.footprint_contains(row, p):
+				out[row["id"]] = true
+	return out
+
+
+# The ids of the plain slopes with no scatter and nothing built on them. A plain slope with no scatter is one a built
+# piece stands on (a half-pipe in a drop, an anchor field on a bank), so its centre is kept out by that piece.
+func _bare(map, plain: Array, on_plain: Dictionary) -> Array:
+	var out := []
+	for row: Dictionary in plain:
+		# The scatter dresses the play rect only, so a mesa edge standing wholly outside it (the dam's canyon walls
+		# east, west and south) carries none.
+		var box := ParkStamps.bounds(ParkStamps.frame(row))
+		if not Rect2(box[0], box[1], box[2] - box[0], box[3] - box[1]).intersects(map.play_rect):
+			continue
+		if not on_plain.has(row["id"]) and not Scatter._kept_out(map.scatter["keep_out"], ParkMap._v2(row["at"])):
+			out.append(row["id"])
+	return out
+
+
+func _area(row: Dictionary) -> float:
+	return absf(float(row["size"][0]) * float(row["size"][2]))
+
+
+# Two footprints that sweep a row bare but for a slit of two centimetres across its middle, so nothing stands on its centre.
+func _two_halves(row: Dictionary) -> Array:
+	var yaw := deg_to_rad(float(row["yaw_deg"]))
+	var middle := Vector2(float(row["at"][0]), float(row["at"][1]))
+	var length := float(row["size"][0]) * 0.5
+	var out := []
+	for side: float in [-1.0, 1.0]:
+		out.append({"id": "swept", "at": middle + Vector2(sin(yaw), cos(yaw)) * side * (length * 0.5 + 0.01),
+			"size": Vector2(length, float(row["size"][2])), "yaw": yaw})
+	return out
 
 
 # Ruling 5, 2026-10-19 (issue #149) and the #241 ruling, option (c): a kit row that can stand more than
