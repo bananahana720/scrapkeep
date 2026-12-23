@@ -14,6 +14,7 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 
 
 const FAMILY := {Roster.FLEET: "fleet", Roster.REACTOR: "ancient", Roster.SWARM: "ancient", Roster.MIND: "ancient"}
@@ -602,7 +603,7 @@ func _on_phase(facts: Dictionary, enemy: Node3D, family: String) -> void:
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or kind == "synergy":
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or kind == "synergy" or DullHit.futile(ctx, enemy):
 		return
 	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
 	if horde_on and (kind == "arc" or kind == "pin" or kind == "fusion" or kind == "item_proc"):
