@@ -25,3 +25,14 @@ float friendly_coverage(vec3 eye_pos, vec3 centre) {
 	}
 	return smoothstep(2.5, 5.0, -eye_pos.z) * rim_coverage(eye_pos, centre, horde_sight_ball.w * 1.18);
 }
+
+// The player's own shots. Nothing over the pilot, a faint trace through the outer glass, all of it past the ball's edge:
+// the wider rim above would swallow a shot's whole way in the player's own view, where it flies straight from the eye.
+float shot_coverage(vec3 eye_pos, vec3 centre) {
+	if (horde_sight_ball.w <= 0.0 || centre.z >= 0.0) {
+		return 1.0;
+	}
+	vec3 across = centre - eye_pos * (dot(centre, eye_pos) / max(dot(eye_pos, eye_pos), 0.0001));
+	float off = dot(across, across) / (horde_sight_ball.w * horde_sight_ball.w);
+	return 0.4 * smoothstep(0.4, 0.6, off) + 0.6 * smoothstep(0.85, 1.15, off);
+}

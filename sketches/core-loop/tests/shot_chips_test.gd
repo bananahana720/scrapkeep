@@ -159,10 +159,16 @@ func _bolt_arrives() -> void:
 			var lined := 0
 			var ribbon: MultiMesh = bolts.get_child(1).multimesh
 			var ends := [Vector3.INF, Vector3.INF]
+			var lamps: MultiMesh = bolts.get_child(2).multimesh
+			var lit := [0, 0]
+			var lamp_at := [Vector3.INF, Vector3.INF]
 			for i in hz:
 				bolts.step(1.0 / hz, root.world_3d.direct_space_state, [dummy])
 				bolts._process(1.0 / hz)
 				lined += ribbon.visible_instance_count
+				lit[1 if landed[0] else 0] += lamps.visible_instance_count
+				for lamp in bolts.lights():
+					lamp_at[1 if lamp["hit"] else 0] = lamp["at"]
 				for line in bolts.lines():
 					ends = [line["from"], line["to"]]
 				if drawn.visible_instance_count > 0:
@@ -176,16 +182,17 @@ func _bolt_arrives() -> void:
 			_t.check("a %.0f m/s bolt is seen to its contact at %d Hz" % [speed, hz], landed[0] == 1 and flying + arrived >= 4 and arrived >= 2, said)
 			_t.check("its head stops on the near side of the plates", head.z > dummy.global_position.z and gap >= dummy.radius and gap < dummy.radius + 0.5, said)
 			_t.check("and it is gone after a moment", drawn.visible_instance_count == 0 and arrived <= ceili(Bolts.SPENT_S * hz) + 1, said)
-			if gun == "arc_caster":
-				var mouth: Vector3 = bolt["origin"] + Vector3.UP * float(Bolts.LOOKS[gun]["line"])
-				_t.check("Sable's shot leaves a line from muzzle to plates for a twentieth of a second at %d Hz" % hz,
-					lined == ceili(Bolts.SPENT_S * hz - 0.05) and ends[0].distance_to(mouth) < 0.01 and ends[1].distance_to(head) < 0.01,
-					"%d frames, %s" % [lined, ends])
-			else:
-				_t.eq("Rivet's leaves none at %d Hz" % hz, lined, 0)
+			var mouth: Vector3 = Bolts.drawn_position(bolt.merged({"travelled": 0.0, "shown": bolt["origin"]}, true)) + Vector3.UP * float(Bolts.LOOKS[gun]["mouth"])
+			_t.check("%s leaves a line from its mouth to the plates for a twentieth of a second at %d Hz" % [gun, hz],
+				lined == ceili(Bolts.SPENT_S * hz - 0.05) and ends[0].distance_to(mouth) < 0.01 and ends[1].distance_to(head) < 0.01,
+				"%d frames, %s" % [lined, ends])
+			_t.check("a light stands at its mouth, then one off the plates, and both go out at %d Hz" % hz, lamp_at[0].distance_to(mouth) < 0.01
+				and lamp_at[1].distance_to(head) < 0.01 and lit[1] >= floori(Bolts.HIT_LIGHT_S * hz) and lamps.visible_instance_count == 0,
+				"%s, %s frames" % [lamp_at, lit])
 			bolts.free()
 	dummy.free()
 	_line_starts()
+	_held_light()
 	var look := {}
 	for id in ["arc_caster", "rapid_laser"]:
 		var bolt := {"weapon_id": id, "dir": Vector3.FORWARD, "shown": Vector3.FORWARD * 20.0, "travelled": 20.0,
@@ -198,7 +205,7 @@ func _bolt_arrives() -> void:
 
 # The line leaves the prongs the player sees, clear over the ball. What splits off a bolt starts where it split.
 func _line_starts() -> void:
-	var over := float(Bolts.LOOKS["arc_caster"]["line"])
+	var over := float(Bolts.LOOKS["arc_caster"]["mouth"])
 	var shell: Node3D = load("res://assets/models/world_one/shell_sable.glb").instantiate()
 	root.add_child(shell)
 	var prong := shell.find_child("Emitter_L", true, false) as Node3D
@@ -215,3 +222,26 @@ func _line_starts() -> void:
 	bolts.fire(kid)
 	_t.check("a split bolt's line starts at the split", kid["line_from"] == kid["origin"] and bolt["line_from"] == Vector3.UP * over, str(kid["line_from"]))
 	bolts.free()
+
+
+# Held fire: at most three lights a second at full strength, whichever gun and rate; the ones between are weaker.
+func _held_light() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for every in [0.1, 0.2, 0.3]:
+		var bolts := Bolts.new()
+		root.add_child(bolts)
+		bolts.setup()
+		var full := 0
+		var all := 0
+		var wait := 0.0
+		for i in 2 * Engine.physics_ticks_per_second:
+			wait -= tick
+			if wait <= 0.0:
+				wait += every
+				bolts.fire({"weapon_id": "rapid_laser", "origin": Vector3.ZERO, "fired_from": Vector3.ZERO, "dir": Vector3.FORWARD, "speed": 190.0,
+					"max_dist": 60.0, "radius": 0.2, "damage": 1.0, "color": Color.WHITE, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0})
+				all += 1
+				full += 1 if bolts.lights()[-1]["strength"] == 1.0 else 0
+			bolts._process(tick)
+		_t.check("a shot every %.1f s flashes at full strength at most three times a second" % every, full <= 6 and full >= 3 and all > full, "%d of %d in 2 s" % [full, all])
+		bolts.free()

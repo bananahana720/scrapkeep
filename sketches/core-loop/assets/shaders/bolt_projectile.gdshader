@@ -75,5 +75,5 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = body_col;
-	ALPHA = alpha * friendly_coverage(VERTEX, horde_ball_view);
+	ALPHA = alpha * shot_coverage(VERTEX, horde_ball_view);
 }

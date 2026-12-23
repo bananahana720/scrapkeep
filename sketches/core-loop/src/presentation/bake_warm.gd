@@ -838,7 +838,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, ElementField.extra_warm_views_part(epart))
 		"fx_effects":
 			_add_warm_views(holder, Effects.warm_views())
-			_add_warm_views(holder, [Bolts.warm_view()])
+			_add_warm_views(holder, Bolts.warm_views())
 		"fx_horde":
 			_add_warm_views(holder, HordePool.warm_views())
 		"fx_line":

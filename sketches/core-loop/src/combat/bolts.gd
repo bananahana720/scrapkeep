@@ -18,16 +18,21 @@ const MAX_STREAK := 7.0
 # the eye gets the whole way from muzzle to contact however fast it flew.
 const SPENT_S := 0.05
 const MIN_STREAK := 0.8
-# A gun whose shot does not look like the others': times as wide, share as long, its own tone, and whether it leaves a
-# line to the contact, given as how high over the ball the gun's visible mouth sits. Rivet's is a slug; Sable's is too
-# quick and thin for the eye to follow without the line, which leaves her prongs and so runs past the ball, not behind it.
-const LOOKS := {"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND}, "arc_caster": {"line": 1.4}}
+# How a gun's shot looks where it differs: times as wide, share as long, its own tone. "mouth" is how high over the ball
+# the gun's visible mouth sits; a gun that has one shows a light there, leaves a "trail" that many metres wide from
+# there to the contact, and throws light off a machine it hits, both in the tone "light". Rivet's is a slug from the
+# two side guns, Sable's a thin line from her prongs.
+const LOOKS := {
+	"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND, "mouth": 0.0, "trail": 0.16, "light": Palette.LEDGER_CREAM},
+	"arc_caster": {"mouth": 1.4, "trail": 0.07, "light": Palette.ARC},
+}
 const LINES := 8
-const LINE_WIDTH := 0.07
+# At its thinnest a trail is this many pixels per metre of its width.
+const LINE_PIXELS := 28.0
 const LINE_ALPHA := 0.8
 # A ribbon that turns its flat side to the eye. INSTANCE_CUSTOM.x is how much of its time is left: it goes from the
 # muzzle on, so its last picture lies at the point of contact. No brighter than its tone, so it never glows. Only the
-# ball itself is kept clear of it: the wide clear rim other effects keep would swallow nearly all of its way.
+# pilot and the ball's edge are kept clear of it.
 const LINE_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
@@ -42,15 +47,71 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz + way * (UV.y - 0.5);
 	vec3 across = normalize(cross(way, INV_VIEW_MATRIX[3].xyz - at));
 	float pixel = 2.0 * max(-(VIEW_MATRIX * vec4(at, 1.0)).z, 0.05) / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]));
-	at += across * (UV.x - 0.5) * max(length(MODEL_MATRIX[0].xyz), 2.0 * pixel);
+	at += across * (UV.x - 0.5) * max(length(MODEL_MATRIX[0].xyz), INSTANCE_CUSTOM.y * pixel);
 	MODELVIEW_MATRIX = VIEW_MATRIX;
 	VERTEX = at;
 }
 void fragment() {
 	float gone = (1.0 - left) * 0.9;
 	ALBEDO = COLOR.rgb;
-	float clear = horde_sight_ball.w <= 0.0 || horde_ball_view.z >= 0.0 ? 1.0 : rim_coverage(VERTEX, horde_ball_view, horde_sight_ball.w * 0.86);
-	ALPHA = COLOR.a * smoothstep(gone - 0.35, gone + 0.25, along) * clear;
+	ALPHA = COLOR.a * smoothstep(gone - 0.35, gone + 0.25, along) * shot_coverage(VERTEX, horde_ball_view);
+}
+"""
+# The light of a shot: at the gun's mouth when it goes off, and off the plates it meets. Both have a smallest size on
+# the screen, a share of its height, so they read at any distance; neither is brighter than its tone, so nothing glows.
+# INSTANCE_CUSTOM: time left, which of the two, how far behind the point it stands. A hit's light stands behind the
+# machine: its face stays free, and what the player sees is the rays past its edge, thrown up and to both sides.
+const LIGHTS := 12
+const MOUTH_S := 0.034
+const HIT_LIGHT_S := 0.1
+const MOUTH_SIZE := Vector2(0.34, 0.034)
+const HIT_SIZE := Vector2(1.7, 0.1)
+# Lights after the first within this time are this much weaker, so held fire never flickers at full strength.
+const FULL_EVERY_S := 0.34
+const AGAIN := 0.55
+const LIGHT_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+varying float left;
+varying float hit;
+varying float turn;
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	left = INSTANCE_CUSTOM.x;
+	hit = INSTANCE_CUSTOM.y;
+	turn = INSTANCE_CUSTOM.w;
+	vec3 at = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+	at += normalize(at) * INSTANCE_CUSTOM.z;
+	float tall = 2.0 * max(-at.z, 0.05) / abs(PROJECTION_MATRIX[1][1]);
+	float half_size = max(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz) * tall);
+	vec2 flat_size = mix(vec2(1.0, 0.36), vec2(1.0), hit) * half_size;
+	// The gun's light leans away from the ball, so the ball does not cut it in half.
+	vec2 away = at.xy - horde_ball_view.xy * (at.z / min(horde_ball_view.z, -0.05));
+	at.xy += (1.0 - hit) * (length(away) > 0.001 ? normalize(away) : vec2(0.0)) * flat_size * 0.6;
+	MODELVIEW_MATRIX = mat4(1.0);
+	VERTEX = at + vec3((UV.x - 0.5) * 2.0 * flat_size.x, (0.5 - UV.y) * 2.0 * flat_size.y, 0.0);
+}
+float ray(vec2 p, float angle, float reach, float gone) {
+	vec2 way = vec2(cos(angle), sin(angle));
+	float far = dot(p, way);
+	float from = mix(0.12, 0.62, gone) * reach;
+	float t = clamp((far - from) / (reach - from), 0.0, 1.0);
+	float wide = 0.085 * sin(3.14159 * pow(t, 0.6)) * (1.0 - 0.4 * gone);
+	return step(from, far) * step(far, reach) * step(abs(p.x * way.y - p.y * way.x), wide);
+}
+void fragment() {
+	vec2 p = vec2(UV.x - 0.5, 0.5 - UV.y) * 2.0;
+	float shape;
+	if (hit < 0.5) {
+		shape = step(sqrt(abs(p.x)) * 0.35 + abs(p.x) * 0.65 + abs(p.y), 1.0);
+	} else {
+		float gone = 1.0 - left;
+		shape = ray(p, 0.10 + turn, 0.95, gone) + ray(p, 0.62 - turn, 0.78, gone) + ray(p, 1.12 + turn, 0.98, gone) + ray(p, 1.72 - turn, 0.72, gone)
+			+ ray(p, 2.14 + turn, 0.96, gone) + ray(p, 2.62 - turn, 0.80, gone) + ray(p, 3.06 + turn, 0.92, gone);
+	}
+	ALBEDO = mix(COLOR.rgb, vec3(1.0), 0.45 * (1.0 - smoothstep(0.0, 0.7, length(p))));
+	ALPHA = COLOR.a * min(shape, 1.0) * shot_coverage(VERTEX, horde_ball_view);
 }
 """
 const ALPHA_FULL := 0.9
@@ -90,6 +151,9 @@ var fired := 0
 var _bolts: Array = []
 var _spent: Array = []
 var _lines: MultiMesh
+var _lights: Array = []
+var _light_view: MultiMesh
+var _full_in := {}
 var _wall_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
 var _multimesh: MultiMesh
 var _rivet_muzzle_shot := 0
@@ -134,7 +198,7 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = ink.rgb;
-	ALPHA = alpha * friendly_coverage(VERTEX, horde_ball_view);
+	ALPHA = alpha * shot_coverage(VERTEX, horde_ball_view);
 }
 """
 	var out := ShaderMaterial.new()
@@ -177,12 +241,15 @@ func setup() -> void:
 		view.material_override = fallback_material()
 	view.top_level = true
 	add_child(view)
-	var line_view := _line_view(LINES)
+	var line_view := _flat_view(LINES, LINE_SHADER)
 	_lines = line_view.multimesh
 	add_child(line_view)
+	var light_view := _flat_view(LIGHTS, LIGHT_SHADER)
+	_light_view = light_view.multimesh
+	add_child(light_view)
 
 
-static func _line_view(count: int) -> MultiMeshInstance3D:
+static func _flat_view(count: int, code: String) -> MultiMeshInstance3D:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_colors = true
@@ -191,7 +258,7 @@ static func _line_view(count: int) -> MultiMeshInstance3D:
 	many.instance_count = count
 	many.visible_instance_count = 0
 	var shader := Shader.new()
-	shader.code = LINE_SHADER
+	shader.code = code
 	var look := ShaderMaterial.new()
 	look.shader = shader
 	look.render_priority = PRIORITY - 1
@@ -205,19 +272,45 @@ static func _line_view(count: int) -> MultiMeshInstance3D:
 	return view
 
 
-# The line's material on one instance, for the warm-up behind the loading cover.
-static func warm_view() -> Node3D:
-	var view := _line_view(1)
-	view.multimesh.visible_instance_count = 1
-	view.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
-	view.top_level = false
-	return view
+# Each flat material on one instance, for the warm-up behind the loading cover.
+static func warm_views() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for code: String in [LINE_SHADER, LIGHT_SHADER]:
+		var view := _flat_view(1, code)
+		view.multimesh.visible_instance_count = 1
+		view.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+		view.top_level = false
+		out.append(view)
+	return out
 
 
 # The lines standing right now, each from muzzle to contact with what is left of its time.
 func lines() -> Array:
-	return _spent.filter(func(bolt): return _look(bolt).has("line")).slice(-LINES).map(func(bolt):
-		return {"from": bolt["line_from"], "to": bolt["shown"], "left": clampf(float(bolt["spent_left"]) / SPENT_S, 0.0, 1.0), "tone": tint(bolt)})
+	return _spent.filter(func(bolt): return _look(bolt).has("trail")).slice(-LINES).map(func(bolt):
+		return {"from": bolt["line_from"], "to": bolt["shown"], "left": clampf(float(bolt["spent_left"]) / SPENT_S, 0.0, 1.0),
+			"tone": _light_tone(bolt), "wide": float(_look(bolt)["trail"])})
+
+
+# The lights standing right now: "hit" off the plates of a machine, otherwise at the gun's mouth.
+func lights() -> Array:
+	return _lights
+
+
+func _light(bolt: Dictionary, hit: bool, at: Vector3, behind := 0.0) -> void:
+	if not _look(bolt).has("light"):
+		return
+	if _lights.size() >= LIGHTS:
+		_lights.pop_front()
+	var full: bool = float(_full_in.get(hit, 0.0)) <= 0.0
+	if full:
+		_full_in[hit] = FULL_EVERY_S
+	_lights.append({"at": at, "hit": hit, "behind": behind, "tone": _light_tone(bolt), "life": HIT_LIGHT_S if hit else MOUTH_S,
+		"left": HIT_LIGHT_S if hit else MOUTH_S, "strength": 1.0 if full else AGAIN, "turn": 0.16 * sin(float(fired) * 2.4)})
+
+
+# What the bits in a bolt make of its colour wins; without any, the gun's own light.
+static func _light_tone(bolt: Dictionary) -> Color:
+	return _look(bolt)["light"] if ShotBits.count(int(bolt.get("bits", 0))) == 0 else tint(bolt)
 
 
 static func crowd_alpha(live_count: int) -> float:
@@ -234,10 +327,13 @@ func live() -> int:
 func clear() -> void:
 	_bolts.clear()
 	_spent.clear()
+	_lights.clear()
+	_full_in.clear()
 	_rivet_muzzle_shot = 0
 	if _multimesh != null:
 		_multimesh.visible_instance_count = 0
 		_lines.visible_instance_count = 0
+		_light_view.visible_instance_count = 0
 
 
 func fire(bolt: Dictionary) -> void:
@@ -266,6 +362,8 @@ func fire(bolt: Dictionary) -> void:
 	bolt["draw_slot"] = -1
 	_bolts.append(bolt)
 	fired += 1
+	if _from_gun(bolt):
+		_light(bolt, false, bolt["line_from"])
 	peak_live = maxi(peak_live, _bolts.size())
 
 
@@ -286,7 +384,11 @@ func _initial_draw_offset(bolt: Dictionary) -> Vector3:
 # A bolt straight from the gun draws its line from the gun's mouth; what splits off or glances starts where it did so.
 static func _line_from(bolt: Dictionary) -> Vector3:
 	var from: Vector3 = bolt["origin"]
-	return from + Vector3.UP * float(_look(bolt).get("line", 0.0)) if from == bolt.get("fired_from") else from
+	return from + _draw_offset(bolt) + Vector3.UP * float(_look(bolt).get("mouth", 0.0)) if _from_gun(bolt) else from
+
+
+static func _from_gun(bolt: Dictionary) -> bool:
+	return bolt["origin"] == bolt.get("fired_from")
 
 
 static func child(parent: Dictionary, overrides: Dictionary) -> Dictionary:
@@ -421,6 +523,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			if on_hit.is_valid():
 				on_hit.call(bolt, target["enemy"], target["point"], target["part"])
 			bolt["acts"] = 0
+			_light(bolt, true, _plates(target["enemy"], target["point"], bolt["dir"]), 2.0 * float(target["enemy"].radius))
 			if ShotBits.has(acts, ShotBits.bit("split")):
 				spawned.append_array(split_children(bolt, target["point"], hit_id, hit_used))
 				bolt["spent"] = ShotBits.union(int(bolt["spent"]), ShotBits.bit("split"))
@@ -431,7 +534,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			else:
 				stopped = true
 				flown = target["point"]
-				_spend(bolt, target["enemy"].armour_at(flown, bolt["dir"]) if target["enemy"].has_method("armour_at") else flown, before + from.distance_to(flown))
+				_spend(bolt, _plates(target["enemy"], flown, bolt["dir"]), before + from.distance_to(flown))
 				break
 			(bolt["exclude"] as Array).append(hit_id)
 			if index != null:
@@ -462,6 +565,11 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 	_bolts = survivors
 	for kid in spawned:
 		fire(kid)
+
+
+# The outside of a machine where a shot met it: the hit test answers with a point in its middle.
+static func _plates(enemy: Node3D, point: Vector3, dir: Vector3) -> Vector3:
+	return enemy.armour_at(point, dir) if enemy.has_method("armour_at") else point
 
 
 func _spend(bolt: Dictionary, at: Vector3, flown: float) -> void:
@@ -692,6 +800,12 @@ func _process(delta: float) -> void:
 		_spent[i]["spent_left"] -= delta
 		if _spent[i]["spent_left"] <= 0.001:
 			_spent.remove_at(i)
+	for i in range(_lights.size() - 1, -1, -1):
+		_lights[i]["left"] -= delta
+		if _lights[i]["left"] <= 0.001:
+			_lights.remove_at(i)
+	for hit in _full_in:
+		_full_in[hit] -= delta
 
 
 func _draw_lines() -> void:
@@ -700,13 +814,24 @@ func _draw_lines() -> void:
 	for i in standing.size():
 		var line: Dictionary = standing[i]
 		var way: Vector3 = line["to"] - line["from"]
-		_lines.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT * LINE_WIDTH, Vector3.UP, way), line["from"] + way * 0.5))
+		_lines.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT * float(line["wide"]), Vector3.UP, way), line["from"] + way * 0.5))
 		_lines.set_instance_color(i, Color((line["tone"] as Color).srgb_to_linear(), LINE_ALPHA * (0.5 if reduce_flashes else 1.0)))
-		_lines.set_instance_custom_data(i, Color(line["left"], 0.0, 0.0, 0.0))
+		_lines.set_instance_custom_data(i, Color(line["left"], maxf(2.0, LINE_PIXELS * float(line["wide"])), 0.0, 0.0))
+
+
+func _draw_lights() -> void:
+	_light_view.visible_instance_count = _lights.size()
+	for i in _lights.size():
+		var light: Dictionary = _lights[i]
+		var size := HIT_SIZE if light["hit"] else MOUTH_SIZE
+		_light_view.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), light["at"]))
+		_light_view.set_instance_color(i, Color((light["tone"] as Color).srgb_to_linear(), float(light["strength"]) * (0.5 if reduce_flashes else 1.0)))
+		_light_view.set_instance_custom_data(i, Color(float(light["left"]) / float(light["life"]), 1.0 if light["hit"] else 0.0, light["behind"], light["turn"]))
 
 
 func _draw_bolts() -> void:
 	_draw_lines()
+	_draw_lights()
 	var live_count := _bolts.size()
 	var count := mini(live_count + _spent.size(), MAX_LIVE)
 	_multimesh.visible_instance_count = count
