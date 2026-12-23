@@ -244,7 +244,7 @@ func _watch(warden, picture: Picture, seconds: float) -> Dictionary:
 				while gap < 5.0 and not picture.near(ball, _player.tuning.RADIUS + gap):
 					gap += 0.1
 				got.merge({"gap": gap, "ball": (ball - warden.global_position).snappedf(0.1), "speed": warden.mount_velocity.length(),
-					"phase": warden.mount_driver.phase, "tick": i})
+					"phase": warden.mount_driver.get("phase"), "tick": i})
 			return got
 		was_near = is_near
 		got.deep = got.deep or picture.near(ball, _player.tuning.RADIUS - SLACK)
@@ -275,7 +275,7 @@ func _roll(case: Dictionary) -> void:
 			went = maxf(went, ball.distance_to(at))
 			touched += int(_player.body().touching(warden))
 			if i % (Engine.physics_ticks_per_second / 5) == 0:
-				track.append([(ball - warden.global_position).snappedf(0.1), snappedf(_player.body().linear_mount_velocity.length(), 0.1)])
+				track.append([(ball - warden.global_position).snappedf(0.1), snappedf(_player.body().linear_velocity.length(), 0.1)])
 		if went < 2.0:
 			stuck.append("%d deg went %.2f m, %d ticks in contact, %s" % [k * 45, went, touched, track])
 	_player.source.hold = {}
