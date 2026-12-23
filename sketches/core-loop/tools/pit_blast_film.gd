@@ -19,6 +19,7 @@ const LIMIT_S := 45.0
 ## How fast the hand turns the view, in degrees a second.
 const TURN_DPS := 210.0
 const WAIT_AT := Vector3(-292.0, 0.0, 108.0)
+const STOP_M := 8.0
 ## Seconds before the first shot at which the rider sets off for the edge.
 const GO_S := 3.2
 const FAR_OUT := Vector3(-60.0, 0.0, 108.0)
@@ -63,6 +64,7 @@ func _run() -> void:
 		await physics_frame
 	blasts = game.world.blasts
 	blasts.moment.connect(_on_moment)
+	game.events.player_hit.connect(func(amount: float, source: String) -> void: _say("* hurt for %.1f by %s" % [amount, source]))
 	var from := START
 	from.y = game.ctx.terrain.height(from.x, from.z) + 1.05
 	player.reset_to(from, Vector3(0.0, 0.0, START_MPS))
@@ -70,15 +72,11 @@ func _run() -> void:
 	print("| take %s starts at film second %.2f" % [take, _now()])
 	print("| film s    x      y      z     m/s   health   lamps lit   what")
 	var step := "rail"
-	var hp: float = game.run.hp
 	var peak := 0.0
 	for i in roundi(LIMIT_S / dt):
 		step = _hands(step)
 		if i % 45 == 0:
 			_say(step)
-		if game.run.hp < hp - 0.5:
-			_say("hurt for %.1f" % (hp - game.run.hp))
-		hp = game.run.hp
 		if slid_at >= 0.0:
 			peak = maxf(peak, player.body().linear_velocity.length())
 			if _now() > slid_at + AFTER_S:
@@ -127,8 +125,10 @@ func _hands(step: String) -> String:
 			if blasts.phase_of(FACE) != PitBlast.Phase.WHOLE:
 				return "away from it" if take == "ride" else "over the block"
 		"away from it":
-			_roll(WAIT_AT, _flat(WAIT_AT - ball) < speed * 0.9)
-			return "waits and looks" if _flat(WAIT_AT - ball) < 5.0 and speed < 4.0 or blasts.fuse_left(FACE) < GO_S else step
+			if _flat(WAIT_AT - ball) > STOP_M:
+				_roll(WAIT_AT)
+				return step
+			return "waits and looks"
 		"waits and looks":
 			_look(FAR_OUT)
 			_keys(Vector2.ZERO, true)
@@ -143,7 +143,8 @@ func _hands(step: String) -> String:
 			_roll(FACE_EYE if ball.x < FACE_EYE.x - 8.0 else FAR_OUT)
 			return "stands below" if ball.x > -199.0 else step
 		"stands below":
-			var off := BELOW.x - ball.x
+			# Whoever is hit stays where it threw them.
+			var off := BELOW.x - ball.x if slid_at < 0.0 else 0.0
 			if absf(off) > 4.0 and speed < 9.0 and player.state.grounded:
 				_look(FACE_EYE)
 				_keys(Vector2(0.0, -signf(off)), false)
