@@ -1213,6 +1213,7 @@ func _seat_boss_plate() -> void:
 	if is_instance_valid(body):
 		if boss_plate == null:
 			boss_plate = BossPlate.new()
+		boss_plate.leaves = game.flow.bar_rule() if posture else {}
 		boss_plate.bind(body, _arena_phases() if posture and not _engaged else null)
 		mount_plate(boss_plate)
 	elif boss_plate != null:
@@ -2245,7 +2246,9 @@ func _process(delta: float) -> void:
 		chain_counter.step(mid_delta, game.player.chain.combo)
 		var machine: Node3D = boss_plate.body() if boss_plate != null else null
 		if machine != null:
-			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta)
+			var home = machine.get("home")
+			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta,
+				game.player.shown_position().distance_to(home if home is Vector3 else machine.global_position))
 	var run = game.run
 	if hud_slow:
 		# Read at rest. A rolling ball has no use for a row of tubes.

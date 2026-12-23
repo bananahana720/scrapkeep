@@ -112,7 +112,7 @@ const GOLDEN_HASHES := {
 	"parts.rows": "ac6173aab242389180dd8c6bf6f6ae5278c8772ce56e83472ea79e8d8520d934",
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
 	"worlds.ROWS": "4c55aed111cedaf6eba8eef1e702c3bf8b9be0c2dc71a7d2cec392a1dca0f553",
-	"worlds.BOSSES": "ed53b24cd57bfe590624cc2d4bf7c80f4ffa474d5c1130f9aeb9cea4c536900f",
+	"worlds.BOSSES": "733e3a61a87864d1ff3ad235ffb58b840b8c15316f0508b8345469dc45ab0f3d",
 	"alpha_defs.DEFS": "81a554aef0ad105782a14c48c053de4faf85c84d4eb09e3947ee67a2dddb58d2",
 	"park_defs.DEFS": "78b5ae442709499da2382da2733af8dd0eeb8ab5f4ef0a5971e2be0b46402533",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
