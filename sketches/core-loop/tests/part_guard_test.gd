@@ -87,6 +87,7 @@ class FakeGuard extends Node3D:
 	var charging := false
 	var out := false
 	var dead := false
+	var looks_on := 0.0
 	var pivot := Node3D.new()
 
 	func _init() -> void:
@@ -106,6 +107,9 @@ class FakeGuard extends Node3D:
 
 	func stand_out(on: bool) -> void:
 		out = on
+
+	func look_on_after_miss(seconds: float) -> void:
+		looks_on = seconds
 
 	func fall() -> void:
 		dead = true
@@ -226,6 +230,7 @@ func _wears() -> void:
 	_roll(made, 200.0, 24.0, HZ[0])
 	t.eq("(a) it wears the missing half", made[0].part_id, _second)
 	t.eq("(a) one guard", made[1].spawner.made.size(), 1)
+	t.eq("(a) wearing it, it shows its back after a miss", made[1].spawner.made[0].looks_on, PartGuard.OPEN_BACK_S)
 	_drop(made)
 	made = _stand([_second])
 	_roll(made, 200.0, 24.0, HZ[0])
@@ -267,6 +272,7 @@ func _comes_off() -> void:
 			var worn: Array = guard.get_meta(Augments.WORN)
 			t.check(label + "it offers one part to the hook", worn.size() == 1 and Augments.is_worn(worn[0]))
 			made[1].events.harpoon_bit.emit(worn[0], Vector3.ZERO)
+			t.eq(label + "hooked off, it looks round at once again", guard.looks_on, 0.0)
 			t.check(label + "hooked off, the guard offers no more", not guard.has_meta(Augments.WORN) and not Augments.is_worn(worn[0]))
 			_after(label + "hooked", made, pace, hz)
 	var front := _stand([_first])

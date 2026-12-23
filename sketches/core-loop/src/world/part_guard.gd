@@ -33,6 +33,8 @@ const FAR_RISE := 0.5
 const LOOSE_SIZE := 1.8
 const SHRINK := 8.0
 const BEHIND := -0.25
+# After a charge that missed it shows its back this long, as after one into rock.
+const OPEN_BACK_S := 1.25
 const NEAR_M := 60.0
 const PASSED_M := 90.0
 const REACH_M := 26.0
@@ -132,6 +134,7 @@ func _dress() -> void:
 		_view.queue_free()
 	_view = PairSeat.loose_view(part_id)
 	guard.stand_out(true)
+	guard.look_on_after_miss(OPEN_BACK_S)
 	guard.crowd_model_root().add_child(_view)
 	guard.carry_bounty(_post, _view)
 	guard.bounty_wake = POST_WAKE_M
@@ -236,6 +239,7 @@ func _come_off() -> void:
 	if is_instance_valid(guard):
 		guard.remove_meta(Augments.WORN)
 		guard.stand_out(false)
+		guard.look_on_after_miss(0.0)
 	_view.visible = _draw
 	_view.global_transform = _last
 
