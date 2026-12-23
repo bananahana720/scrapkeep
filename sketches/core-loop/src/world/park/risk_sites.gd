@@ -289,6 +289,15 @@ static func _payload_error(payload, park: Dictionary) -> String:
 	return ""
 
 
+# Where each risk row puts its payload, read without the park's own checks.
+static func payload_spots(map_id: String) -> Array:
+	var out := []
+	for row in read(map_id).get("data", {}).get("risk_rows", []):
+		if row is Dictionary and row.get("payload") is Dictionary and row.payload.has("at"):
+			out.append(_at(row.payload))
+	return out
+
+
 static func risk_payloads(map_id: String, park: Dictionary) -> Array:
 	var data: Dictionary = read(map_id).get("data", {})
 	var out := []

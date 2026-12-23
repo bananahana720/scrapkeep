@@ -17,7 +17,7 @@ const T := preload("res://tests/support/t.gd")
 # own event in a real game and the word carriers it puts up are counted: toasts, stamps, captions,
 # cards, world words (a flourish's sound word or a machine's) and the boss plate's name.
 #   warden break   no toast; the plate tick and the next objective stay
-#   phase change   Brindle: one caption, no stamp and no world word (PF-26); never two of a kind at once
+#   phase change   Brindle: nothing written over the fight (PF-26)
 #   arrival        one card, one world word at a time, and the plate keeps its name off meanwhile
 #   rout           just the named stamp in the two seconds after the catch
 #   colour         every celebration stamp is amber
@@ -35,11 +35,10 @@ const ROUT_CARRIERS := 1
 # A phase's name is internal: the HUD shows none, so check 52 wants no toast at all over a phase's window.
 # A celebration is a stamp for something won or begun: a crew clocked in (one ticket a world), a shift
 # finished, a boss beaten. Each is listed with the number of pieces that stamp it. News is not a
-# celebration and keeps its own colour: who comes next, who can be picked again. A stamp in neither
-# list fails check 10 until somebody says which it is.
+# celebration and keeps its own colour: who can be picked again. No stamp names what comes next. A
+# stamp in neither list fails check 10 until somebody says which it is.
 const CELEBRATIONS := {"CLOCKED IN": 2, "BENCH OPEN": 2, "LINES RIGGED": 2, "SHIFT COMPLETE": 6, "BRINDLE ROUTED": 2, "STILLED": 2}
 const NEWS := ["BACK IN SERVICE", "ON THE WIRE"]
-const POINTS_AHEAD := "NEXT: "
 const BREAK_KINDS := ["beacon_unsealed", "reward_offered"]
 const PLANTED_TOASTS := {"beacon_unsealed": "Warden broken: gates open", "reward_offered": "Reward gates ahead", "boss_defeated": "Brindle routed"}
 const PLANTED_SHOUTS := {"kind": "sfx_word", "at": 0.5, "for": 1.6, "text": "WOOO!", "at_share": Vector2(0.40, 0.33)}
@@ -119,7 +118,7 @@ func _celebrations(rows: Dictionary) -> Dictionary:
 					counts[stamp] = int(counts.get(stamp, 0)) + 1
 					if piece.get("colour") != "AMBER":
 						bad.append("%s %s %s" % [id, form, stamp])
-				elif not (stamp in NEWS or stamp.begins_with(POINTS_AHEAD)):
+				elif not stamp in NEWS:
 					unnamed.append("%s %s %s" % [id, form, stamp])
 	return {"counts": counts, "bad": bad, "unnamed": unnamed}
 
@@ -313,9 +312,7 @@ func _phases() -> void:
 		player.stop_all()
 		var before: int = fx.moments.filter(func(m): return m[1] == "word").size()
 		_game.boss.jump_to_phase(phase)
-		var row_id := "brindle_phase_%d" % phase
-		_t.check("50 phase %d plays its row" % phase, player.playing and player.id == row_id, player.id)
-		var kinds := _by_kind(Rows.resolve(row_id, player.short, 7))
+		_t.check("50 phase %d starts no row of words" % phase, not player.playing, player.id)
 		var toasts: Array = []
 		var worst := {}
 		var t := 0.0
@@ -332,10 +329,8 @@ func _phases() -> void:
 				worst[kind] = maxi(int(worst.get(kind, 0)), int(live[kind]))
 			t += DT
 		var machine: int = fx.moments.filter(func(m): return m[1] == "word").size() - before
-		# PF-26: the boss's own change carries a phase turn, so Brindle's turns draw no stamp and no machine word over the fight.
-		_t.check("51 phase %d: one caption and no word over the fight, nothing else on its own" % phase,
-			kinds.get("caption", 0) == 1 and not kinds.has("stamp") and not kinds.has("sfx_word") and not kinds.has("card") and machine == 0 and _worst(worst) <= 1,
-			"row %s, machine words %d, live %s" % [kinds, machine, worst])
+		# PF-26: the boss's own change carries a phase turn.
+		_t.check("51 phase %d: no word over the fight" % phase, machine == 0 and worst.is_empty(), "machine words %d, live %s" % [machine, worst])
 		_t.check("52 phase %d: no toast over the window" % phase, toasts.is_empty(), "toasts %s" % [toasts])
 		# Planted: the phase's name toasted again is seen by the same collection, then taken down so that the next
 		# phase is measured on its own.

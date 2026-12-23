@@ -263,14 +263,14 @@ def mag_trapper():
         d.beam((0.60 * math.cos(g), 1.94 + 0.60 * math.sin(g), 1.55), (1.10 * math.cos(g), 1.94 + 1.10 * math.sin(g), 1.47), 0.05, 0.05, "painted", "graphite", ch=0.0)
     b.grease((0, 1.78, 3.4), 0.5)
     m.load = "MagTopDisc"
-    m.breaks = [["Part_Jib", "MagStack", 0.8], ["Part_Frame", "MagTrapperBody", 1.0], ["Part_WheelL", "WheelL", 0.4], ["Part_WheelR", "WheelR", 0.4]]
+    m.breaks = [["Part_Frame", "MagTrapperBody", 1.0], ["Part_Jib", "MagStack", 0.8], ["Part_WheelL", "WheelL", 0.4], ["Part_WheelR", "WheelR", 0.4]]
     m.look.append(["load", "MagTopDisc", 0.3])
     m.rolling, m.tools = ["Part_WheelL", "Part_WheelR"], ["Part_Jib"]
     m.pose("rest")
     m.pose("notice", MagTrapperBody=((0, 0, 0), (4, 0, 0)), MagStack=((0, 0, 0.10), (8, 0, 0)))
     m.pose("windup", MagTrapperBody=((0, -0.15, 0), (13, 0, 0)), MagStack=((0, -0.05, 0.42), (-13, 0, 0)), MagTopDisc=((0, 0, 0.45), (0, 0, 60)))
     m.pose("strike", MagTrapperBody=((0, 0.12, -0.03), (-8, 0, 0)), MagStack=((0, 0, -0.85), (8, 0, 0)), MagTopDisc=((0, 0, 0), (0, 0, 60)))
-    m.pose("spent", MagTrapperBody=((0, 0.06, -0.02), (-9, 0, 0)), MagStack=((0, 0, -0.78), (9, 0, 0)), MagTopDisc=((0, 0, 0), (0, 0, 60)))
+    m.pose("spent", MagTrapperBody=((0, 0.14, -0.05), (-18, 0, 0)), MagStack=((0, 0.10, -0.42), (18, 0, 0)), MagTopDisc=((0, 0, 0), (0, 0, 60)))
     m.pose("work", MagStack=((0, 0, -0.35), (0, 6, 0)))
     m.pose("off", MagTrapperBody=((0, 0, -0.03), (-9, 0, 0)), MagStack=((0, 0, -0.80), (9, 0, 0)))
     m.pose("wave", MagTrapperBody=((0, 0, 0.03), (5, 8, -8)), MagStack=((0, 0, 0.25), (0, -28, 0)), MagTopDisc=((0, 0, 0), (0, 0, 45)))
@@ -595,10 +595,20 @@ def ramp_flipper():
         # Beveled steel approach apron collinear with the plate, kissing z=0.0 at rest with zero kink.
         p.plate([(-1.36, -0.78), (1.36, -0.78), (1.36, 0.14), (-1.36, 0.14)], 0.06,
                 mat4((0, -0.02, 0.0), (0, 0, 0)), "steel", 0, 0.012, edge=0.012)
-        # Cream warning lip round the outer edge of the tool so it pops at 30 m from front and back.
-        p.box((2.58, 0.16, 0.14), (0, 2.98, 0.0), mat="painted", paint="cream", ch=0.02)
+        # Wide cream border all round the plate (~20 cm) + low apron lip, standing proud of the dark cast deck.
+        p.box((2.64, 0.24, 0.16), (0, 2.94, 0.02), mat="painted", paint="cream", ch=0.012)
+        p.box((2.72, 0.22, 0.035), (0, -0.64, 0.034), mat="painted", paint="cream", ch=0.008)
         for s in (-1, 1):
-            p.box((0.14, 1.88, 0.14), (s * 1.74, 1.50, 0.0), mat="painted", paint="cream", ch=0.015)
+            p.box((0.22, 1.96, 0.16), (s * 1.69, 1.50, 0.02), mat="painted", paint="cream", ch=0.012)
+            p.beam((s * 1.26, -0.72, 0.034), (s * 1.26, 0.06, 0.034), 0.20, 0.034, "painted", "cream", ch=0.006)
+            p.beam((s * 1.26, 0.02, 0.082), (s * 1.69, 0.56, 0.088), 0.22, 0.036, "painted", "cream", ch=0.006)
+            p.beam((s * 1.69, 2.44, 0.088), (s * 1.24, 2.96, 0.088), 0.22, 0.036, "painted", "cream", ch=0.006)
+        p.beam((-1.26, 0.06, 0.088), (1.26, 0.06, 0.088), 0.20, 0.036, "painted", "cream", ch=0.006)
+        # Two broad cream chevrons pointing up the slope (+Y), bright against the dark cast iron deck.
+        for cy in (1.42, 2.42):
+            for s in (-1, 1):
+                p.beam((s * 1.12, cy - 0.72, 0.092), (0.0, cy, 0.092), 0.38, 0.038, "painted", "cream", ch=0.008)
+            p.box((0.30, 0.30, 0.038), (0.0, cy + 0.01, 0.092), (0, 0, 45), "painted", "cream", ch=0.008)
         for x in (-1.15, -0.4, 0.4, 1.15):
             p.box((0.10, 2.72, 0.10), (x, 1.52, -0.09), mat="cast", ch=0.015)
         for y in (0.45, 1.35, 2.3):
@@ -607,7 +617,7 @@ def ramp_flipper():
         p.rod((-1.52, 0, 0), (1.52, 0, 0), 0.10, 10, "steel")
         p.spring((-0.55, 0, 0), (0.55, 0, 0), 0.14, 0.026, 5, 5, 8)
         p.tube([(-0.22, 2.70, 0.08), (-0.22, 2.86, 0.24), (0.22, 2.86, 0.24), (0.22, 2.70, 0.08)], 0.036, 6, "painted", "red_lead", steps=2)
-        p.plate([(-1.62, 0.62), (1.62, 0.62), (1.62, 2.38), (1.18, 2.88), (-1.18, 2.88), (-1.62, 2.38)], 0.03, Matrix.Translation((0, 0, 0.065)), "steel", 0, 0.01)
+        p.plate([(-1.62, 0.62), (1.62, 0.62), (1.62, 2.38), (1.18, 2.88), (-1.18, 2.88), (-1.62, 2.38)], 0.03, Matrix.Translation((0, 0, 0.065)), "cast", 0, 0.01)
         p.number((0, 1.52, -0.16), (0, 0, -1), 0.62, (0, 1, 0))
         for i in range(9):
             p.rivets([(-1.5 + 0.375 * i, 0.30, 0.05), (-1.2 + 0.3 * i, 2.97, 0.05)], (0, 0, 1), 0.032, "cast")
@@ -738,7 +748,7 @@ def foreman():
     m.socket("HornMouth", (0, 0.1, 6.0), "ForemanHorn")
     m.socket("Exhaust", (0, -0.1, 6.1), "ForemanHorn", (0, 0, 1))
     m.socket("SteamValve", (0.62, 0, 5.78), "ForemanHorn")
-    m.breaks = [["Part_Clock", "ForemanClock", 1.0], ["Part_Case", "ForemanBody", 1.3], ["Part_Whistle", "ForemanHorn", 0.6], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
+    m.breaks = [["Part_Case", "ForemanBody", 1.3], ["Part_Clock", "ForemanClock", 1.0], ["Part_Whistle", "ForemanHorn", 0.6], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
     m.rolling, m.tools = ["Part_Clock", "Part_WheelL", "Part_WheelR"], ["Part_Whistle"]
     m.pose("rest")
     m.pose("notice", ForemanClock=((0, 0, 0.08), (0, 0, 12)), ForemanHand=((0, 0, 0), (0, 30, 0)))
@@ -800,13 +810,13 @@ def dispatcher():
     r.plate([(0, -0.12), (0.95, -0.16), (0.82, 0.0), (0.95, 0.16), (0, 0.12)], 0.03, Matrix(((1, 0, 0, 0.85), (0, 0, 1, -0.55), (0, 1, 0, 2.9), (0, 0, 0, 1))), "enamel", "ochre", 0.008)
     m.socket("drop_mouth", (0, 2.58, 2.28), "DispatcherMouth")
     m.socket("Beacon", (0, 0.52, 2.48), "DispatcherBody")
-    m.breaks = [["Part_Neck", "DispatcherNeck", 1.0], ["Part_Cabin", "DispatcherBody", 1.6], ["Part_Signal", "DispatcherRadar", 0.4]]
+    m.breaks = [["Part_Cabin", "DispatcherBody", 1.6], ["Part_Neck", "DispatcherNeck", 1.0], ["Part_Signal", "DispatcherRadar", 0.4]]
     m.rolling, m.tools = [], ["Part_Neck"]
     m.pose("rest")
     m.pose("notice", DispatcherNeck=((0, 0, 0), (0, 0, 14)), DispatcherRadar=((0, 0, 0), (0, -40, 0)))
     m.pose("windup", DispatcherNeck=((0, 0, 0.1), (17, 0, 0)), DispatcherMouth=((0, 0, 0), (34, 0, 0)), DispatcherRadar=((0, 0, 0), (0, -48, 0)))
     m.pose("strike", DispatcherNeck=((0, 0, -0.12), (-13, 0, 0)), DispatcherMouth=((0, 0, -0.1), (-22, 0, 0)))
-    m.pose("spent", DispatcherNeck=((0, 0, -0.05), (-9, 0, 0)), DispatcherMouth=((0, 0, 0), (-8, 0, 0)), DispatcherRadar=((0, 0, 0), (0, 42, 0)))
+    m.pose("spent", DispatcherNeck=((0, 0.08, -0.16), (-28, 0, 0)), DispatcherMouth=((0, 0, -0.14), (-38, 0, 0)), DispatcherRadar=((0, 0, 0), (0, 56, 0)))
     m.pose("work", DispatcherNeck=((0, 0, 0), (0, 0, -24)))
     m.pose("off", DispatcherNeck=((0, 0, 0), (-6, 0, 30)), DispatcherMouth=((0, 0, -0.1), (-10, 0, 0)), DispatcherRadar=((0, 0, 0), (0, 50, 0)))
     return m

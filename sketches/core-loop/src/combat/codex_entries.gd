@@ -56,8 +56,8 @@ const ENTRIES := [
 	{
 		"id": "plate_drop", "name": "Maintenance Crew",
 		"hint": "Someone is patching the machine behind your back.",
-		"clue": "a fitter at a hatch + a reel impact",
-		"text": "Those drones are the Waking's maintenance crew, still patching the Mind's excavator. Knock one off its plate and the seam stays open.",
+		"clue": "a cracked leaf + the broom coming past",
+		"text": "The Waking's crew patches every leaf you crack. On its third floor, crack one and let the machine's own broom throw the fitter out.",
 	},
 	{
 		"id": "what_it_learned", "name": "What It Learned",

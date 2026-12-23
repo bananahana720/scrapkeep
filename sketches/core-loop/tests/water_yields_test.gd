@@ -6,10 +6,14 @@ extends SceneTree
 #  - once the key is let go the swing comes back evenly within TAKES_BACK_S, at 60, 90 and 120 steps a second;
 #  - a `wet_only` channel pushes where its water is drawn and nowhere on the dry plate beside it;
 #  - a `sheet` pushes across the whole plate and up its wall, and leaves the dry rim alone.
-# Planted: water that does not look at the driver's hand fights it; a channel without `wet_only` pushes on dry plate.
+#  - the box round a channel never changes where a ball is in it: every channel of every park, asked with its box and
+#    without, on a grid finer than the ball and at the places a ball at 80 m/s passes.
+# Planted: water that does not look at the driver's hand fights it; a channel without `wet_only` pushes on dry plate; a
+# box without room for the walls loses balls on them.
 
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
+const Parks := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES: Array[int] = [60, 90, 120]
@@ -69,6 +73,7 @@ func _run() -> void:
 	stubborn.free()
 	_rider.free()
 	await _dry_plate(path)
+	_boxes()
 	await _whole_plate()
 	quit(_t.verdict())
 
@@ -176,3 +181,53 @@ func _step() -> void:
 ## The water's pull toward the inside of the bend.
 func _aside() -> float:
 	return _rider.felt.dot(_spot.right if _spot.right.x < 0.0 else -_spot.right)
+
+
+func _boxes() -> void:
+	var rows := [ROW]
+	for park: Dictionary in Parks.DEFS:
+		var at := "res://src/world/park/%s.json" % park.map
+		if FileAccess.file_exists(at):
+			rows.append_array(JSON.parse_string(FileAccess.get_file_as_string(at)).get("pipe_rows", []).filter(
+				func(row: Dictionary) -> bool: return row.kind == "channel"))
+	_t.check("there are parks with channels", rows.size() > 1, "%d channels" % rows.size())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1223
+	var lost := 0
+	for row: Dictionary in rows:
+		var boxed := PipeWorks.Way.new(PipeSweep.frames(row))
+		var open := PipeWorks.Way.new(boxed.path)
+		open.bounds = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
+		var tight := PipeWorks.Way.new(boxed.path)
+		tight.bounds = AABB(boxed.path[0].at, Vector3.ZERO)
+		for f: PipeSweep.Frame in boxed.path:
+			tight.bounds = tight.bounds.expand(f.at)
+		var apart := []
+		var inside := 0
+		for ball in _places(boxed.path, rng):
+			var want := open.place(ball)
+			inside += int(want >= 0)
+			lost += int(tight.place(ball) != want)
+			if boxed.place(ball) != want:
+				apart.append([ball, boxed.place(ball), want])
+		_t.check("%s: its box changes nothing" % row.id, apart.is_empty() and inside > 100,
+			"%d places in the channel, %s" % [inside, apart.slice(0, 3)])
+	_t.check("planted: a box round the middle line alone loses balls", lost > 0, "%d" % lost)
+
+
+## Places about each frame, up to past the lips and over the water, and straight flights through the whole channel.
+func _places(path: Array, rng: RandomNumberGenerator) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for f: PipeSweep.Frame in path:
+		var wide := f.half + 1.5
+		var high := PipeSweep.rise(f, wide) + 2.5
+		for i in 13:
+			for k in 9:
+				out.append(f.at + f.forward * rng.randf_range(-3.0, 3.0) + f.right * wide * (i / 6.0 - 1.0) + f.up * lerpf(-1.0, high, k / 8.0))
+	for i in 40:
+		var from: Vector3 = path[rng.randi() % path.size()].at + Vector3(rng.randf_range(-9.0, 9.0), rng.randf_range(0.0, 9.0), rng.randf_range(-9.0, 9.0))
+		var to: Vector3 = path[rng.randi() % path.size()].at
+		var way := from.direction_to(to) * 80.0 / 60.0
+		for step in range(-20, 60):
+			out.append(from + way * step)
+	return out

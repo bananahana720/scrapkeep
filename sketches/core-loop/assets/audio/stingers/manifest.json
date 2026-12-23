@@ -73,12 +73,6 @@
     "lufs": -16.0,
     "samples": 82048
    },
-   "sting_bowl_handoff": {
-    "dbtp": -4.28,
-    "kind": "designed",
-    "lufs": -16.0,
-    "samples": 88200
-   },
    "sting_cold_open": {
     "dbtp": -2.62,
     "kind": "designed",
@@ -283,12 +277,6 @@
     "lufs": -16.0,
     "samples": 82048
    },
-   "sting_bowl_handoff": {
-    "dbtp": -5.27,
-    "kind": "designed",
-    "lufs": -16.0,
-    "samples": 88200
-   },
    "sting_cold_open": {
     "dbtp": -2.72,
     "kind": "designed",
@@ -463,12 +451,6 @@
     "kind": "riser",
     "lufs": -16.0,
     "samples": 82048
-   },
-   "sting_bowl_handoff": {
-    "dbtp": -4.76,
-    "kind": "designed",
-    "lufs": -16.0,
-    "samples": 88200
    },
    "sting_cold_open": {
     "dbtp": -2.09,

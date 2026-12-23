@@ -203,6 +203,7 @@ func _build_crew() -> void:
 func _build_tool() -> void:
 	if EnemyClips.has_machine(kind):
 		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, 0.0)
+		_mouth = _sockets.get("drop_mouth", _mouth)
 		return
 	var parts := _parts()
 	if parts.is_empty():
@@ -394,10 +395,6 @@ func _commit(to_ball: Vector3) -> Node3D:
 	var flight_s := FLUSH_FLIGHT if _flush_active else FLIGHT
 	var ring := _commit_ring(Threat.Type.PROJECTILE, landing, ring_radius, 3.5)
 	_pod_from = to_global(_mouth)
-	if machine != null and machine.skeleton != null:
-		var mouth_node := machine.skeleton.find_child("drop_mouth", true, false) as Node3D
-		if mouth_node != null:
-			_pod_from = mouth_node.global_position
 	ring.set_flight(_pod_from, Threat.lob_bump(GRAVITY, flight_s))
 	if _flush_active and world_root != null and is_inside_tree():
 		FxLibrary.burst(world_root, "steam_puff", _pod_from, 10)
@@ -468,10 +465,6 @@ func _return_cargo_pod() -> void:
 	ret.dispatcher_ref = weakref(self)
 	ret.from_pos = pod_pos
 	ret.to_pos = to_global(_mouth)
-	if machine != null and machine.skeleton != null:
-		var mouth_node := machine.skeleton.find_child("drop_mouth", true, false) as Node3D
-		if mouth_node != null:
-			ret.to_pos = mouth_node.global_position
 	ret.flight = CARGO_RETURN_FLIGHT
 	world_root.add_child(ret)
 	ret.global_position = pod_pos

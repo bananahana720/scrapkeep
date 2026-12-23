@@ -68,6 +68,11 @@ func clear() -> void:
 	active_pressed = false
 
 
+# True on the tick the player starts anything that moves the ball, the stick apart. Shooting does not.
+func starts_a_move() -> bool:
+	return jump_pressed or boost_pressed or line_pressed or movement_pressed or shift_pressed or harpoon_pressed
+
+
 class Source:
 	extends RefCounted
 
