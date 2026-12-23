@@ -22,8 +22,8 @@ const LEAN_S := 2.0
 # A ball this near a leg of the broken spire has not left the room the leg stands in.
 const LEG_ROOM_M := 2.0
 # The beaten hand comes down this far beyond the spire's middle, beside the lane. A ball at full speed covers half of it
-# before he is down, and he still has to be in its picture after that.
-const CRASH_M := 66.0
+# before he is down, and he still has to be in its picture after that. Further off he is too small for a slow ball.
+const CRASH_M := 58.0
 # The road to the gates rises no nearer to the spire's middle than this.
 const ROAD_FROM_M := 30.0
 const STAND_M := 9.0
