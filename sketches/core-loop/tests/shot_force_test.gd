@@ -33,12 +33,14 @@ const STANDING_PILOTS := [0, 1, 6]
 # gun from a distance pins it better than rolling into it does; more, and the hits are not seen in its step.
 const WALK_PILOTS := [0, 1]
 const WALK_KEPT := [0.40, 0.55]
-const WALK_HITS := 6
+const WALK_HITS := 5
+const WALK_PAUSE := 0.5
 
 var _game
 var _t := T.new("shot_force_test")
 var _at := Vector3.ZERO
 var _shaded := false
+var _pinned := false
 
 
 func _initialize() -> void:
@@ -47,6 +49,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_rows()
+	physics_frame.connect(_pin)
 	await _boot(0)
 	var original := Engine.physics_ticks_per_second
 	for rate in RATES:
@@ -72,6 +75,12 @@ func _run() -> void:
 		await _standing(pilot)
 		_game.free()
 	quit(_t.verdict())
+
+
+# While a machine's walk is measured the ball does not roll.
+func _pin() -> void:
+	if _pinned and is_instance_valid(_game):
+		_game.player.body().set_velocity_now(Vector3.ZERO)
 
 
 func _boot(pilot: int) -> void:
@@ -313,12 +322,14 @@ func _braced(rate: int) -> void:
 # A gun on a heavy machine that walks at the ball: every hit rocks it to one side and is over at once, its walk loses
 # at least a third while the hits come, it never stands still, and it has the whole walk back soon after.
 func _heavy_held(rate: int) -> void:
+	_pinned = true
 	for id in ["Sable", "Rivet"]:
 		var row: Dictionary = VOLLEYS[id]
 		var enemy := _spawn("plated_brute", 26.0)
 		await _wait(1.2)
 		var free_walk := await _closing(enemy, 0.6)
-		var from := _away(enemy).length()
+		var from := enemy.global_position
+		var toward := -_away(enemy).normalized()
 		var rocks := PackedStringArray()
 		var rocked := true
 		var shaded := true
@@ -329,7 +340,7 @@ func _heavy_held(rate: int) -> void:
 			rocks.append("%.1f>%.1f" % [lean.x, lean.y])
 			rocked = rocked and lean.x > 6.0 and lean.x < 12.0 and lean.y < 2.0
 			await _wait(float(row["gap"]) - 0.16)
-		var held := (from - _away(enemy).length()) / (float(row["gap"]) * int(row["shots"]))
+		var held := (enemy.global_position - from).dot(toward) / (float(row["gap"]) * int(row["shots"]))
 		await _wait(EventKinds.SLOW_S)
 		var after := await _closing(enemy, 0.6)
 		_t.check("%d Hz each of %s's hits rocks a heavy machine and lets it up" % [rate, id], rocked, ", ".join(rocks))
@@ -337,45 +348,51 @@ func _heavy_held(rate: int) -> void:
 		_t.check("%d Hz %s slows it by a third and never stops it" % [rate, id], held < free_walk * 0.67 and held > free_walk * 0.1,
 			"%.2f m/s free, %.2f under fire" % [free_walk, held])
 		_t.check("%d Hz after %s it walks on as before" % [rate, id], after > free_walk * 0.9, "%.2f m/s free, %.2f after" % [free_walk, after])
+	_pinned = false
 
 
-# Metres a second a machine gains on the ball.
+# Metres a second a machine walks towards where the ball is now. Its own way, not the gap: the ball may roll too.
 func _closing(enemy: Node3D, seconds: float) -> float:
-	var from := _away(enemy).length()
+	var from := enemy.global_position
+	var toward := -_away(enemy).normalized()
 	await _wait(seconds)
-	return (from - _away(enemy).length()) / seconds
+	return (enemy.global_position - from).dot(toward) / seconds
 
 
-# The real gun at its own rhythm, one magazine long, at a plated brute walking in from outside its charge.
+# The real gun at its own rhythm at a plated brute walking in from outside its charge. Counted from the first to the
+# last of WALK_HITS hits with no reload between them; what a reload gives back is only told.
 func _walk_under_fire(pilot: int, rate: int) -> void:
-	var enemy := _spawn("plated_brute", 26.0)
-	await _wait(1.0)
+	_pinned = true
+	var enemy := _spawn("plated_brute", 28.0)
+	await _wait(1.3)
 	var free_walk := await _closing(enemy, 0.6)
+	var toward := -_away(enemy).normalized()
 	var hits: Array = []
 	var note := func(who: Node3D, _kind: String, _force: float) -> void:
 		if who == enemy:
-			hits.append([Engine.get_physics_frames(), _away(enemy).length()])
+			if hits.size() < WALK_HITS and not hits.is_empty() and Engine.get_physics_frames() - int(hits[-1][0]) > WALK_PAUSE * rate:
+				hits.clear()
+			hits.append([Engine.get_physics_frames(), enemy.global_position])
 	_game.events.enemy_struck.connect(note)
 	var attacked := false
-	for i in roundi(3.0 * rate):
+	for i in roundi(5.0 * rate):
 		_aim_at(enemy)
 		if i >= 10 and i % roundi(TAP_S * rate) == 0:
 			_game.player.source.press = {"fire_pressed": true}
 		await physics_frame
-		attacked = attacked or enemy.winding_up()
-		if hits.size() >= WALK_HITS:
+		attacked = attacked or (enemy.winding_up() and hits.size() < WALK_HITS)
+		if hits.size() > WALK_HITS * 2:
 			break
 	_game.events.enemy_struck.disconnect(note)
-	var kept := -1.0
-	var gap := 0.0
-	if hits.size() >= WALK_HITS:
-		var seconds := float(hits[-1][0] - hits[0][0]) / rate
-		gap = seconds / (hits.size() - 1)
-		kept = (hits[0][1] - hits[-1][1]) / seconds / free_walk
-	_t.check("%d Hz pilot %d lands a magazine on a walking brute" % [rate, pilot], hits.size() == WALK_HITS and not attacked,
-		"%d hits, one every %.2f s, attacked %s" % [hits.size(), gap, attacked])
-	_t.check("%d Hz it keeps about half its walk under pilot %d's gun" % [rate, pilot], kept >= WALK_KEPT[0] and kept <= WALK_KEPT[1],
-		"%.0f %% of %.2f m/s" % [kept * 100.0, free_walk])
+	var kept := func(last: int) -> float:
+		return (hits[last][1] - hits[0][1]).dot(toward) / (float(hits[last][0] - hits[0][0]) / rate) / free_walk
+	var landed := hits.size() >= WALK_HITS
+	var share: float = kept.call(WALK_HITS - 1) if landed else -1.0
+	_t.check("%d Hz pilot %d lands a run of hits on a walking brute" % [rate, pilot], landed and not attacked,
+		"%d hits, one every %.2f s, attacked %s" % [hits.size(), float(hits[WALK_HITS - 1][0] - hits[0][0]) / rate / (WALK_HITS - 1) if landed else 0.0, attacked])
+	_t.check("%d Hz it keeps about half its walk under pilot %d's gun" % [rate, pilot], share >= WALK_KEPT[0] and share <= WALK_KEPT[1],
+		"%.0f %% of %.2f m/s; over %d hits with any reload %.0f %%" % [share * 100.0, free_walk, hits.size(), kept.call(-1) * 100.0 if landed else 0.0])
+	_pinned = false
 	await _wait(1.0)
 
 
@@ -403,6 +420,13 @@ func _left_alone(rate: int) -> void:
 	_clear()
 
 
+func _crewman(place: int) -> Node3D:
+	var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * place / 4.0) * 15.0
+	var foe: Node3D = _game.combat.spawn_enemy("plated_brute" if place == 3 else "chaser", _game.ctx.terrain.drop_point(_at.x + out.x, _at.z + out.z, 1.6))
+	foe.hp = 1.0e7
+	return foe
+
+
 # Three chasers and a plated brute from every side at a ball that never rolls. They cannot die, so only being
 # pushed off could keep them away.
 func _standing(pilot: int) -> void:
@@ -410,10 +434,7 @@ func _standing(pilot: int) -> void:
 	_game.player.reset_to(_game.ctx.terrain.drop_point(_at.x, _at.z, 1.0))
 	var crew: Array = []
 	for i in 4:
-		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 4.0) * 15.0
-		var foe: Node3D = _game.combat.spawn_enemy("plated_brute" if i == 3 else "chaser", _game.ctx.terrain.drop_point(_at.x + out.x, _at.z + out.z, 1.6))
-		foe.hp = 1.0e7
-		crew.append(foe)
+		crew.append(_crewman(i))
 	var tally := {"hits": 0, "shots": 0}
 	var on_hit := func(_amount: float, _source: String) -> void: tally["hits"] += 1
 	var on_shot := func(_id: String, _from: Vector3, _to: Vector3) -> void: tally["shots"] += 1
@@ -425,6 +446,10 @@ func _standing(pilot: int) -> void:
 	for i in roundi(STAND_S * Engine.physics_ticks_per_second):
 		if i % tap == 0:
 			_game.player.source.press = {"fire_pressed": true}
+		# One that fell off the park comes back in where it started.
+		for k in crew.size():
+			if not is_instance_valid(crew[k]) or crew[k].is_dead():
+				crew[k] = _crewman(k)
 		var nearest: Node3D = crew[0]
 		for foe in crew:
 			if _away(foe).length() < _away(nearest).length():

@@ -17,7 +17,7 @@ class Dummy extends Node3D:
 	var half_height := 1.6
 
 	func armour_at(point: Vector3, dir: Vector3) -> Vector3:
-		return point - dir * 1.7
+		return point - dir * (point.z - global_position.z - 1.7) / dir.z
 
 	func is_dead() -> bool:
 		return false
