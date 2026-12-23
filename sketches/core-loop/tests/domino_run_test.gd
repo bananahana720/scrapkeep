@@ -15,7 +15,8 @@ extends SceneTree
 # (i) a ball climbs the fallen ramp to the ledge from a 40 m flat run-up, at cruise and slow.
 # (j) the real stage builds the run and the breakables on its own ground;
 # (k) what the run and the trough draw builds, the slabs in the shared rock slot;
-# (l) on the real stage no moving piece wears a finish whose pattern is fixed in the world.
+# (l) on the real stage no moving piece wears a finish whose pattern is fixed in the world;
+# (m) the number plates show their paint and lie on the slabs' faces, so a fallen slab carries nothing in the air.
 # PLANT --plant-stop  -> (b) a slab stands in the trough, and (e) the ball runs into it
 # PLANT --plant-late  -> (c) the run takes longer than 9 s
 # PLANT --plant-short -> (d) the last slab falls short of the ledge
@@ -44,6 +45,9 @@ const EYE_UP_M := 4.0
 const EYE_STEP_M := 20.0
 const SEEN_RAYS := 3
 const SCREEN_M := 60.0
+const PLATE_PROUD_M := 0.3
+# The top third of a slab breaks off as it lands (domino_slab_fallen).
+const PLATE_TOP_M := 34.0
 
 
 # Holds the stick toward a point on the ground.
@@ -659,6 +663,30 @@ func _finishes_ride(run: Node) -> void:
 	t.check("(l) and the pieces that move carry their own finish", riding > 0, "%d of %d parts" % [riding, moving.size()])
 
 
+# A plate moves with its slab's own pose, so where it sits on the standing slab is where it sits on the lying one.
+func _plates_lie_flat(run: Node) -> void:
+	var wrong := []
+	var plates: Array[Node] = run.view.find_children("Number*", "", false, false)
+	for plate: Node3D in plates:
+		var meshes := plate.find_children("*", "MeshInstance3D", true, false)
+		if meshes.is_empty():
+			wrong.append("%s draws nothing" % plate.name)
+		for view: MeshInstance3D in meshes:
+			var box := view.get_aabb()
+			var proud := maxf(-box.position.z, box.end.z - DominoFall.THICK_M)
+			if proud > PLATE_PROUD_M:
+				wrong.append("%s stands %.2f m off the face" % [plate.name, proud])
+			if box.position.x < -DominoFall.WIDTH_M * 0.5 or box.end.x > DominoFall.WIDTH_M * 0.5:
+				wrong.append("%s reaches past the slab's edge" % plate.name)
+			if box.position.y < 0.0 or box.end.y > PLATE_TOP_M:
+				wrong.append("%s runs onto the part that breaks off (%.1f m up)" % [plate.name, box.end.y])
+			var worn := view.material_override
+			if worn == null or worn.resource_name != "w1_flat_paint":
+				wrong.append("%s does not show its paint" % plate.name)
+	t.eq("(m) every slab's number plate", plates.size(), run.count())
+	t.eq("(m) lies flat on its slab, in its paint", wrong, [])
+
+
 # Every check above hands the set pieces their ground itself. This one boots the game, so the world's own ground and
 # breakables are the ones they are built on.
 func _stage() -> void:
@@ -691,6 +719,7 @@ func _stage() -> void:
 		t.check("(j) standing on the stage's ground", astray.is_empty(), str(astray))
 	if runs.size() == 1:
 		_finishes_ride(runs[0])
+		_plates_lie_flat(runs[0])
 	var pieces = game.ctx.destructibles
 	for id in ["chute_board_1", "chute_rail_1", "chute_log_1", "window_strongbox_1", "camp_weir_lobbers"]:
 		t.check("(j) %s stands to be broken" % id, pieces.has_piece(id))
