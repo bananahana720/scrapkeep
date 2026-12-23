@@ -336,8 +336,13 @@ func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable, cages: in
 			and bins.multimesh.instance_count == wheels.multimesh.instance_count
 			and bins.multimesh.instance_count + cages == pools.volumes.size()):
 		return
+	var line := rail.global_transform * rail.mesh.get_faces()
+	var beyond := room.find_child("RailBeyond", true, false) as MeshInstance3D
+	if beyond != null:
+		line.append_array(beyond.global_transform * beyond.mesh.get_faces())
 	var track := TriangleMesh.new()
-	track.create_from_faces(rail.global_transform * rail.mesh.get_faces())
+	track.create_from_faces(line)
+	_check_carts(id, room, fx, track, cages == 0)
 	var area := AABB(pools.volumes[0].origin, Vector3.ZERO)
 	var misses := 0
 	var clearance := INF
@@ -352,6 +357,31 @@ func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable, cages: in
 	t.check(id + " the ore stays under the rail through the return bends", misses == 0, str(misses))
 	t.check(id + " the swinging loads stay above the player", clearance > 15.0, str(clearance))
 	t.check(id + " ore travels from the high district to the lower mine", area.size.x > 500 and area.size.z > 800 and area.size.y > 16, str(area.size))
+
+
+# In the cave the rail has gaps where nobody sees it, and no cart may hang in one.
+func _check_carts(id: String, room: Node3D, fx: Node, track: TriangleMesh, gaps: bool) -> void:
+	var bins: MultiMesh = room.get_node("Carriers").multimesh
+	var pools = room.get_node("BucketLight")
+	var all: int = ParkDefs.BASALT_GALLERY.cars
+	var fewest := all
+	var most := 0
+	var loose := 0
+	var torn := 0
+	for s in 60:
+		fx.drive_advanced.emit(s * 2.9)
+		var drawn := bins.visible_instance_count if bins.visible_instance_count >= 0 else all
+		fewest = mini(fewest, drawn)
+		most = maxi(most, drawn)
+		torn += int(room.get_node("Wheelsets").multimesh.visible_instance_count != bins.visible_instance_count
+				or pools.multimesh.visible_instance_count != bins.visible_instance_count)
+		for i in mini(drawn, all):
+			var base: Vector3 = pools.volumes[i].origin
+			loose += int(track.intersect_segment(base + Vector3.UP * 5.8, base + Vector3.UP * 9.0).is_empty())
+	t.check(id + " no cart hangs where the rail has a gap", loose == 0, str(loose))
+	t.check(id + " wheels, bins and lamps come and go together", torn == 0, str(torn))
+	t.check(id + (" carts are always in sight, never all of them" if gaps else " every cart is on the line"),
+			(fewest > 0 and most < all) if gaps else fewest == all, "%d to %d of %d" % [fewest, most, all])
 
 
 func _check_spurs(id: String, room: Node3D, fx: Node, ground: Callable) -> void:

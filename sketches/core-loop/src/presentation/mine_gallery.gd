@@ -36,11 +36,16 @@ var _speed := 0.0
 var _lift := 0.0
 var _ground := Callable()
 var _roofed := false
+# From where to where along the rail, in metres, carts are drawn. Empty: everywhere.
+var _in_sight: Array = []
 
 # The gallery's own roof and all that hangs from it or shines through it. In a place with a rock roof of its own it would
 # close every opening of that roof from above, or hang there from nothing.
-const OF_THE_ARCH := ["BrokenArch", "PendantStone", "RailHangers", "WindingBridge", "HoistCage", "HoistLow_*", "HoistHigh_*",
+const OF_THE_ARCH := ["BrokenArch", "PendantStone", "RailHangers", "RailBeyond", "WindingBridge", "HoistCage", "HoistLow_*", "HoistHigh_*",
 	"Gantry_Stop*", "Spur?_*", "Gantry_Spur*", "OreLode_Spur*", "Rift_*"]
+
+# From where to where along the rail, in metres, anybody under such a roof sees it. RailBeyond is the rest.
+const IN_SIGHT_M := {"sinkhole": [Vector2(63, 506), Vector2(959, 1412), Vector2(1523, 1679)]}
 
 
 # All three exports use the park's axes. The smaller tiered arenas have their own frame. `roofed` says that the place has a
@@ -87,7 +92,7 @@ func _dress(plan: Dictionary) -> void:
 			&"BrokenArch", &"PendantStone":
 				view.position.y += _lift
 				view.material_override = stone
-			&"GantryRail", &"RailHangers", &"WindingBridge":
+			&"GantryRail", &"RailHangers", &"RailBeyond", &"WindingBridge":
 				# Both batches span the mine, including the outer shuttles.
 				view.position.y += _lift
 				view.material_override = steel
@@ -104,6 +109,8 @@ func _dress(plan: Dictionary) -> void:
 	_rail = RimCut.rail_loop(pins, _lift)
 	_speed = plan.speed
 	_loop_cars = plan.cars
+	if _roofed:
+		_in_sight = IN_SIGHT_M.get(plan.model, [])
 	for start: Node3D in find_children("Spur0_*", "Node3D", true, false):
 		var stop := start.get_parent().get_node(String(start.name).replace("Spur0_", "Spur1_")) as Node3D
 		_spurs.append(Spur.new(start.position + Vector3.UP * _lift, stop.position + Vector3.UP * _lift))
@@ -132,22 +139,29 @@ func _view(label: String, batch: MultiMesh, finish: Material) -> void:
 
 func _move(seconds: float) -> void:
 	var loop := _rail.get_baked_length()
+	var drawn := 0
 	for i in _cars.instance_count:
 		var trolley: Transform3D
 		if i < _loop_cars:
 			var travel := fposmod(seconds * _speed + i * loop / _loop_cars, loop)
+			if not _in_sight.is_empty() and not _in_sight.any(func(part: Vector2) -> bool: return travel > part.x and travel < part.y):
+				continue
 			trolley = _rail.sample_baked_with_rotation(travel, true)
 		else:
 			var spur := i - _loop_cars
 			trolley = _spurs[spur].carriage(seconds * _speed + spur * 127.0)
 		var forward := -trolley.basis.z
 		trolley.basis = Basis.looking_at(forward, Vector3.UP)
-		_trolleys.set_instance_transform(i, trolley)
+		_trolleys.set_instance_transform(drawn, trolley)
 		# The wheels follow the incline. Gravity keeps each bin plumb under its pivot.
 		var plumb := Basis.looking_at(forward * Vector3(1, 0, 1), Vector3.UP)
 		var bin := Transform3D(plumb, trolley * HINGE - plumb * HINGE)
-		_cars.set_instance_transform(i, bin)
-		_spill.move_pool(i, bin.origin + Vector3.DOWN * 7.5)
+		_cars.set_instance_transform(drawn, bin)
+		_spill.move_pool(drawn, bin.origin + Vector3.DOWN * 7.5)
+		drawn += 1
+	if not _in_sight.is_empty():
+		for batch: MultiMesh in [_trolleys, _cars, _spill.multimesh]:
+			batch.visible_instance_count = drawn
 	# Paired cages counterbalance each other and slow into their stops.
 	var lift := .5 - .5 * cos(seconds * .22)
 	for i in _cages.instance_count:
