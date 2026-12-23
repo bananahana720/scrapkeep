@@ -69,8 +69,6 @@ func _build_tool() -> void:
 			_tab_axes.append(Vector3(0.0, cos(angle), sin(angle)))
 		_visual_parent().add_child(_windup_rig)
 		for part in parts.meshes:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh

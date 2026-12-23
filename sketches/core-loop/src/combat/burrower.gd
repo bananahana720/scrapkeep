@@ -101,8 +101,6 @@ func _configure(threat: float) -> void:
 func _build_marker() -> void:
 	for part in _parts():
 		if part.name == "BurrowMarker":
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			_marker = MeshInstance3D.new()
 			_marker.name = part.name
 			_marker.mesh = part.mesh
@@ -128,8 +126,6 @@ func _build_marker() -> void:
 func _build_tool() -> void:
 	for part in _parts():
 		if part.name == "BurrowHull":
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			_crew.free()
 			_crew = MeshInstance3D.new()
 			_crew.name = "BurrowBody"

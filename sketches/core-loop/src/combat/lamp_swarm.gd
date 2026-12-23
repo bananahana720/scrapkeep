@@ -81,8 +81,6 @@ func _build_tool() -> void:
 		Palette.surface_grain(_material)
 		for node in model.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
-			if mi.mesh != null and mi.mesh.has_meta("bake_safe"):
-				mi.mesh.remove_meta("bake_safe")
 			for surface in mi.mesh.get_surface_count():
 				var surface_material := mi.mesh.surface_get_material(surface)
 				if surface_material == null and not _warned_asset:
