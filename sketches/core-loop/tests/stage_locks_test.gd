@@ -10,6 +10,8 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
+const ProbeUtil := preload("res://tools/alpha_gate/probe_util.gd")
 const T := preload("res://tests/support/t.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
@@ -30,7 +32,7 @@ func _run() -> void:
 	await _sentry()
 	await _breakaway()
 	await _skipped_when_engaged()
-	await _vent_card()
+	await _mended_before_the_warden()
 	await _off()
 	quit(_t.verdict())
 
@@ -46,6 +48,8 @@ func _game():
 	game.events.world_fact.connect(func(kind: String, at: Vector3): _facts.append({"kind": kind, "at": at}))
 	game.flow.press_start()
 	game.flow.choose_class(0)
+	# Where a rack stands the gift hangs on it and no card asks for it. The card is for a map without one.
+	game.build.racks.clear()
 	for i in 8:
 		await physics_frame
 	return game
@@ -123,10 +127,10 @@ func _stops(game) -> void:
 	game.world.ride = RefCounted.new()
 	_t.check("a stalled ride never counts", not locks.crew_stop(apron))
 	game.world.ride = null
-	var relay = game.world.activities.site("hold_the_relay")
-	relay.started = true
-	_t.check("a live relay takes priority", not locks.crew_stop(apron))
-	relay.started = false
+	var camp = game.world.activities.site("enemy_camp")
+	camp.started = true
+	_t.check("a live job takes priority", not locks.crew_stop(apron))
+	camp.started = false
 	_t.check("back on the apron the crew may land", locks.crew_stop(apron))
 
 
@@ -401,68 +405,43 @@ func _skipped_when_engaged() -> void:
 	await process_frame
 
 
-# The vent's card never opens over a Warden, and once per visit rather than on every pass at speed.
-func _vent_card() -> void:
+# A ball with 30 of 100 health is mended on the Dam's road before the Warden, even if it rolled past the gift.
+func _mended_before_the_warden() -> void:
 	var game = await _game()
-	game.bot_driven = false
-	var shop = game.workshop()
-	shop.armed = true
-	var panel = shop.station_prompt
-	var beacon: Vector3 = game.flow.beacon.global_position
-	var by_vent := func(speed: float):
-		game.player.reset_to(beacon + Vector3.UP, Vector3(speed, 0.0, 0.0))
-	var away: Vector3 = beacon + Vector3(game.flow.beacon.radius + 40.0, 6.0, 0.0)
-	var look := func(speed: float) -> bool:
-		by_vent.call(speed)
-		game.ctx.screen_busy.drop_all()
-		for i in 3:
-			await physics_frame
-		await process_frame
-		return panel.visible
-	ClearScreen.now(game)
-	game.run.hp = game.run.max_hp * 0.5
-	game.ctx.spawner.strike(game.flow.warden, "ram", 400.0)
-	var fought: bool = await look.call(0.0)
-	_t.check("the vent sells nothing and shows no card while the Warden is awake", game.flow.engaged() and not game.build.economy.can_repair() and not fought,
-		"engaged %s, can repair %s, card %s" % [game.flow.engaged(), game.build.economy.can_repair(), fought])
-	game.flow.unseal()
-	# The exit gates stand by this beacon; without them the card at the vent is the vent's own.
-	game.build.gates.close()
-	# The pick that waited for the fight opens now; take it, so nothing else holds the screen.
-	for i in 30:
-		if game.flow.start_pick_open():
+	var racks = game.build.racks
+	var run = game.run
+	racks.lay_out(game.ctx.terrain, 1)
+	var road: Array = racks.wares().filter(func(ware) -> bool: return ware["at"].z > 300.0)
+	_t.eq("one rack stands on the road to the Warden", road.size(), 1)
+	var at: Vector3 = road[0]["at"]
+	var warden: Vector3 = game.flow.beacon.global_position
+	_t.check("the ball reaches it before the Warden", at.z < warden.z - 40.0, "rack %s, Warden %s" % [at, warden])
+	run.hp = run.max_hp * 0.3
+	run.cogs = 150
+	racks.step(at + Vector3(0.0, 1.0, -60.0), Vector3.ZERO, 0.0)
+	var rack = racks.racks.back()
+	_t.check("a skipped gift hangs here first", rack.kind == HookRacks.GIFT and run.start_pick_pending())
+	ProbeUtil.ram_hook(game, rack.hooks[0])
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var waited := 0.0
+	while racks.racks.back().kind == HookRacks.GIFT and waited < 10.0:
+		waited += tick
+		racks.step(at + Vector3(0.0, 1.0, 30.0), Vector3.ZERO, tick)
+	rack = racks.racks.back()
+	var last = rack.hooks[-1]
+	_t.check("then the repair comes down in its place", rack.kind != HookRacks.GIFT and last.row["kind"] == HookRacks.REPAIR, "%s after %.1f s" % [last.row["kind"], waited])
+	while not last.open or last.hoist > 0.0:
+		waited += tick
+		if waited > 10.0:
 			break
-		await physics_frame
-	game.flow.take_start_pick(0)
-	_t.check("the waiting pick was taken", not paused and not game.flow.start_pick_open())
-	var first: bool = await look.call(12.0)
-	var stays: bool = await look.call(12.0)
-	game.player.reset_to(away)
-	# Frames, not physics steps: a slow machine runs several steps in one, and the workshop must see
-	# the ball gone.
-	for i in 3:
-		await process_frame
-		game.player.reset_to(away)
-	var passing: bool = await look.call(12.0)
-	var stopped: bool = await look.call(0.0)
-	_t.check("after it, the vent card opens once, stays while there, and returns only to a ball that stops",
-		first and stays and not passing and stopped, "first %s, still there %s, passing again %s, stopped %s" % [first, stays, passing, stopped])
-	# The same as a player has it: nothing is cleared off the screen by hand, and the ball stays at the vent.
-	var hz := Engine.physics_ticks_per_second
-	var rode := 0
-	var held := 0
-	var shut := 0
-	for i in 4 * hz:
-		by_vent.call(0.0)
-		await physics_frame
-		if i >= 2 * hz:
-			rode += int(game.flow.ride_carrying())
-			held += int(game.ctx.screen_busy.held_back())
-			shut += int(not panel.visible)
-	_t.check("a ball at the vent is no ride and nothing big is still falling, so its card stays up",
-		rode == 0 and held == 0 and shut == 0, "of %d ticks: riding %d, held back %d, card down %d" % [2 * hz, rode, held, shut])
+		racks.step(at + Vector3(0.0, 1.0, 30.0), Vector3.ZERO, tick)
+	var before: float = run.hp / run.max_hp
+	var purse: int = run.cogs
+	ProbeUtil.ram_hook(game, last)
+	_t.check("one hit mends a third of the hull", run.hp / run.max_hp > before + 0.3 and last.part == null,
+		"%.2f to %.2f for %d cogs, %.1f s after the gift" % [before, run.hp / run.max_hp, purse - run.cogs, waited])
 	game.free()
-	paused = false
+	await process_frame
 
 
 func _off() -> void:
