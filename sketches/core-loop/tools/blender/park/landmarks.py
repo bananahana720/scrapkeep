@@ -1967,6 +1967,12 @@ def sink_backing(s):
             y0, y1 = SINK_FLOOR - 0.5, SINK_RIM_Y - 0.5
             sink_face(s, [place(ua, y0, SINK_DEEP), place(ub, y0, SINK_DEEP), place(ub, y1, SINK_DEEP), place(ua, y1, SINK_DEEP)],
                       colour, facing((ua + ub) / 2))
+    # The alcove's cell nest grows out of rock: a flat face a finger behind the cells, across the straight
+    # middle where the solid ground stands on the plane.
+    flat = SINK_SOLID[0][0]
+    y0, y1 = SINK_FLOOR - 0.5, SINK_NEST[1]
+    sink_face(s, [(x, y, sink_wall_z(y, x) - 0.04) for x, y in ((-flat, y0), (flat, y0), (flat, y1), (-flat, y1))],
+              col(SINK_CINDER[2]), sink_south_normal(-0.5, 0.5))
 
 
 def sink_rock(s):
