@@ -61614,28 +61614,6 @@
    }
   },
   {
-   "id": "water_foam",
-   "path": "res://assets/textures/water/water_foam.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "foam coverage map of every drawn water",
-   "provenance": {
-    "recipe": "tools/water_maps.py",
-    "note": "Made by the recipe from a fixed seed, no outside source. 1024 px, tiles every 4 m."
-   }
-  },
-  {
-   "id": "water_waves",
-   "path": "res://assets/textures/water/water_waves.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "wave slope and height map of every drawn water",
-   "provenance": {
-    "recipe": "tools/water_maps.py",
-    "note": "Made by the recipe from a fixed seed, no outside source. 1024 px, tiles every 8 m."
-   }
-  },
-  {
    "path": "res://assets/textures/wet-spill-stone.webp",
    "class": "texture",
    "ships": true,
@@ -65827,8 +65805,6 @@
   "wash_dropin_lip_detail1",
   "wash_dropin_lip_detail2",
   "wasteway_log",
-  "water_foam",
-  "water_waves",
   "weigh_hut",
   "weigh_hut_c",
   "weigh_hut_m",
