@@ -194,6 +194,9 @@ func _run() -> void:
 			continue
 		var path := "res://src/world/park/" + file
 		var row: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		# A park no run reaches yet is wired to no stage of a run.
+		if ParkDefs.ALL.any(func(def: Dictionary) -> bool: return def["map"] == row["map"] and not def.get("in_run", true)):
+			continue
 		var stage := 0
 		for def in ParkDefs.DEFS:
 			if def["map"] == row["map"]:

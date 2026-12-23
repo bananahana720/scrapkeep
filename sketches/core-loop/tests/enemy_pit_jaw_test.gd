@@ -14,8 +14,9 @@ const MIDDLE := Vector2(0.0, -40.0)
 const BESIDE := 2.2
 
 # The pit jaw digs its way under a ball on the floor. It hurts a standing ball once and throws it
-# up and on, leaves it alone for four seconds after that, shuts on nothing behind a rolling one and is stuck, comes out of the floor on a hook
-# and dies to a slam on its open jaw. It plays on the yard's flat ground: on a
+# up without touching its speed over the ground, leaves it alone for four seconds after that, shuts on
+# nothing behind a rolling one and is stuck, comes out of the floor on a hook, dies to a slam on its open
+# jaw and strikes nobody on ground kept clear of it. It plays on the yard's flat ground: on a
 # slope a resting ball rolls out of the mark before the snap.
 
 
@@ -111,7 +112,8 @@ func _bite() -> void:
 		await physics_frame
 		top = maxf(top, game.player.ball_position().y - from.y)
 	t.check("the ball is thrown 5 to 6 m up", top >= 5.0 and top <= 6.0, "%.2f m" % top)
-	t.check("and on", _flat(game.player.ball_position() - from) > 9.0, "%.1f m" % _flat(game.player.ball_position() - from))
+	t.check("straight up", _flat(game.player.ball_position() - from) < 1.0, "%.1f m aside" % _flat(game.player.ball_position() - from))
+	t.check("and the jaw stays level with the floor below it", not unit.get_collision_layer_value(3), "")
 	t.eq("nothing held it", game.combat.fleet.holds.catches, 0)
 	t.check("a jaw that bit is not stuck", not unit.is_stuck() and unit.stuck == 0, "")
 	unit.free()
@@ -119,8 +121,8 @@ func _bite() -> void:
 	await _frames(30)
 
 
-# The throw only adds: whatever speed the ball had over the ground it still has. A ball at 20 m/s is past the
-# jaw and is left alone altogether.
+# The throw only adds lift: whatever speed the ball had over the ground it still has, and no more. A ball at
+# 20 m/s is past the jaw and is left alone altogether.
 func _keeps_its_way() -> void:
 	for speed in [3.0, 6.5, 20.0]:
 		var unit = await _spawn(Vector3(12.0, 0.0, 6.0))
@@ -137,7 +139,7 @@ func _keeps_its_way() -> void:
 		var after: Vector3 = game.player.body().linear_velocity
 		var seen := "before %.1f across %.1f up, after %.1f across %.1f up" % [_flat(before), before.y, _flat(after), after.y]
 		if speed < 7.0:
-			t.check("%.1f m/s: thrown up, no slower over the ground, straight on" % speed, unit.bitten == 1 and after.y > 14.0 and _flat(after) >= _flat(before) and after.x > 0.98 * _flat(after), seen)
+			t.check("%.1f m/s: thrown up, as fast over the ground as before, straight on" % speed, unit.bitten == 1 and after.y > 14.0 and absf(_flat(after) - _flat(before)) < 0.3 and after.x > 0.98 * _flat(after), seen)
 		else:
 			t.check("%.1f m/s: past the jaw, neither lifted nor slowed" % speed, unit.bitten == 0 and absf(after.y) < 0.5 and _flat(after) > _flat(before) - 0.2, seen)
 		unit.free()
@@ -153,9 +155,10 @@ static func _flat(way: Vector3) -> float:
 	return Vector2(way.x, way.z).length()
 
 
-# A ball at cruise rolls over it. Speed and line stay as they are, the jaw is stuck for two seconds.
-func _rolled_over() -> void:
+# A ball at cruise or faster rolls over it. Speed and line stay as they are, the jaw is stuck for two seconds.
+func _rolled_over(speed: float) -> void:
 	var rate := Engine.physics_ticks_per_second
+	var at := "%d Hz, %d m/s:" % [rate, int(speed)]
 	var unit = await _spawn(Vector3(8.0, 0.0, 2.0))
 	unit.hp = 100000.0
 	unit.prime_attack()
@@ -166,37 +169,43 @@ func _rolled_over() -> void:
 	while unit.phase == unit.Phase.WARN and unit.windup_run() < 0.7:
 		await physics_frame
 	var mark: Vector3 = unit.telegraph().center
-	game.player.reset_to(Vector3(mark.x - 3.6, ball.y, mark.z), Vector3(12.0, 0.0, 0.0))
+	game.player.reset_to(Vector3(mark.x - speed * 0.3, ball.y, mark.z), Vector3(speed, 0.0, 0.0))
 	while unit.phase == unit.Phase.WARN:
 		await physics_frame
 	var fast: Vector3 = game.player.planar_velocity()
 	game.presentation.audio.cue_log.clear()
-	t.check("%d Hz a rolling ball keeps its speed and line over the jaw" % rate, fast.x > 11.0 and absf(fast.z) < 0.2, str(fast))
-	t.eq("%d Hz and is not bitten" % rate, unit.bitten, 0)
+	t.check("%s a rolling ball keeps its speed and line over the jaw" % at, fast.x > speed * 0.92 and absf(fast.z) < 0.2, str(fast))
+	t.eq("%s and is not bitten" % at, unit.bitten, 0)
 	await _frames(roundi(rate * 0.3))
-	t.check("%d Hz the jaw is stuck" % rate, unit.is_stuck() and unit.stuck == 1, "")
+	t.check("%s the jaw is stuck" % at, unit.is_stuck() and unit.stuck == 1, "")
 	var pivot := unit.find_child("PitJawPivot", true, false) as Node3D
 	var front := pivot.get_node("PitJawA") as Node3D
 	var rear := pivot.get_node("PitJawB") as Node3D
-	t.check("%d Hz with its lips crossed" % rate, front.rotation.x < -1.2 and rear.rotation.x > 0.9 and absf(front.rotation.x) - rear.rotation.x > 0.1, "%.2f and %.2f" % [front.rotation.x, rear.rotation.x])
+	t.check("%s with its lips crossed" % at, front.rotation.x < -1.2 and rear.rotation.x > 0.9 and absf(front.rotation.x) - rear.rotation.x > 0.1, "%.2f and %.2f" % [front.rotation.x, rear.rotation.x])
 	var stuck_for := 0.3
 	while _flat(game.player.ball_position() - unit.global_position) < PitJaw.CLEAR + 0.5 and stuck_for < 1.0:
 		await physics_frame
 		stuck_for += 1.0 / rate
 	await _frames(2)
 	stuck_for += 2.0 / rate
-	t.check("%d Hz and solid once the ball is clear of it" % rate, unit.is_stuck() and unit.get_collision_layer_value(3), "%.2f s after the snap" % stuck_for)
-	while unit.is_stuck() and stuck_for < 4.0:
-		await physics_frame
-		stuck_for += 1.0 / rate
-	t.check("%d Hz for about two seconds" % rate, absf(stuck_for - 2.2) < 0.15, "%.2f s" % stuck_for)
-	var knocks := _heard("jaw_rattle")
-	t.check("%d Hz and rattles all that time" % rate, knocks >= 9, str(knocks))
-	await _frames(rate)
-	t.eq("%d Hz and no longer" % rate, _heard("jaw_rattle"), knocks)
+	t.check("%s and solid once the ball is clear of it" % at, unit.is_stuck() and unit.get_collision_layer_value(3), "%.2f s after the snap" % stuck_for)
+	if speed <= 12.0:
+		await _shakes_free(unit, at, stuck_for)
 	unit.free()
 	game.player.reset_to(ball)
 	await _frames(30)
+
+
+func _shakes_free(unit, at: String, stuck_for: float) -> void:
+	var rate := Engine.physics_ticks_per_second
+	while unit.is_stuck() and stuck_for < 4.0:
+		await physics_frame
+		stuck_for += 1.0 / rate
+	t.check("%s for about two seconds" % at, absf(stuck_for - 2.2) < 0.15, "%.2f s" % stuck_for)
+	var knocks := _heard("jaw_rattle")
+	t.check("%s and rattles all that time" % at, knocks >= 9, str(knocks))
+	await _frames(rate)
+	t.eq("%s and no longer" % at, _heard("jaw_rattle"), knocks)
 
 
 # Stuck, it comes out on a hook that is held, hangs behind the ball and strikes what it meets.
@@ -255,7 +264,6 @@ func _bystander(at: Vector3):
 
 
 # Two jaws at one ball: never two warnings at once, and four seconds of peace after a throw.
-# The ball is thrown the way it steers.
 func _one_at_a_time() -> void:
 	var rate := Engine.physics_ticks_per_second
 	var pair := [await _spawn(Vector3(9.0, 0.0, 3.0)), await _spawn(Vector3(-9.0, 0.0, 3.0))]
@@ -264,9 +272,6 @@ func _one_at_a_time() -> void:
 	var both := 0
 	var thrown_at := -1
 	var next_at := -1
-	var way := Vector3.ZERO
-	# It rolls slowly: from a standstill the first touch of the stick sends it off at more than cruise.
-	game.player.reset_to(ball, -game.camera.yaw_basis().z * 5.0)
 	for tick in rate * 12:
 		for jaw in pair:
 			jaw.prime_attack()
@@ -274,24 +279,14 @@ func _one_at_a_time() -> void:
 		var busy := pair.filter(func(jaw): return jaw.phase != jaw.Phase.ROAM)
 		both += 1 if busy.size() > 1 else 0
 		if thrown_at < 0:
-			if busy.size() == 1 and busy[0].windup_run() > 0.95:
-				game.player.source.hold = {"move": Vector2(1.0, 0.0)}
 			if pair[0].bitten + pair[1].bitten > 0:
 				thrown_at = tick
-		elif tick == thrown_at + 10:
-			way = game.player.planar_velocity()
-			game.player.source.hold = {}
 		elif tick > thrown_at + rate * 2:
-			# Not back onto the jaw that threw it: a ball on its lid is not on the floor.
-			if tick == thrown_at + rate * 2 + 1:
-				game.player.reset_to(ball + Vector3(0.0, 0.0, -9.0))
 			if not busy.is_empty():
 				next_at = tick
 				break
-	game.player.source.hold = {}
-	var right: Vector3 = game.camera.yaw_basis().x
 	t.eq("never two jaws at once", both, 0)
-	t.check("a ball that steers right is thrown right", thrown_at >= 0 and way.length() > 8.0 and way.normalized().dot(right) > 0.9, str(way))
+	t.check("one of them throws it", thrown_at >= 0, "")
 	t.check("no jaw warns for four seconds after a throw", next_at < 0 or next_at - thrown_at >= rate * 4 - 1, "%.2f s" % (float(next_at - thrown_at) / rate))
 	t.check("and then they do again", next_at > 0, "ball %s, on the floor %s, phases %s" % [game.player.ball_position() - ball, game.player.state.grounded, pair.map(func(jaw): return jaw.phase)])
 	for jaw in pair:
@@ -369,6 +364,23 @@ func _jumped() -> void:
 	await _frames(30)
 
 
+func _kept_clear() -> void:
+	game.player.reset_to(ball)
+	await _frames(20)
+	var unit = await _spawn(Vector3(8.0, 0.0, 2.0))
+	unit.spec["clear_ground"] = {"centre": Vector3(ball.x + 80.0, 0.0, ball.z), "radius": 90.0, "instead": "burrower"}
+	unit.prime_attack()
+	await _frames(45)
+	t.check("strikes nobody on kept-clear ground", unit.telegraph() == null, "")
+	unit.spec["clear_ground"]["centre"].x = ball.x + 100.0
+	for tick in 180:
+		if unit.telegraph() != null:
+			break
+		await physics_frame
+	t.check("and strikes again beyond it", unit.telegraph() != null, "")
+	unit.free()
+
+
 func _slam() -> void:
 	var unit = await _spawn(Vector3(8.0, 0.0, -2.0))
 	unit.set_physics_process(false)
@@ -431,12 +443,14 @@ func _run() -> void:
 	await _jumped()
 	await _pulled_out()
 	await _slam()
+	await _kept_clear()
 	var original_rate := Engine.physics_ticks_per_second
 	var old_idle := Motion.headless_idle
 	Motion.headless_idle = true
 	for rate in [60, 90, 120]:
 		await _snap(rate)
-		await _rolled_over()
+		for speed in [12.0, 14.0, 26.0]:
+			await _rolled_over(speed)
 	Engine.physics_ticks_per_second = original_rate
 	Motion.headless_idle = old_idle
 	game.free()

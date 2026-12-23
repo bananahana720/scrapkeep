@@ -153,6 +153,8 @@ const SPECIAL_WINDOWS := {
 	"W04": {"kind": "warden", "startup": 2.0, "active": 0.0, "recovery": 0.0, "cooldown": 6.0},
 	"W06": {"kind": "warden", "startup": 0.0, "active": 8.0, "recovery": 0.0, "cooldown": 8.0},
 	"W07": {"kind": "warden", "startup": 0.0, "active": 0.0, "recovery": 0.0, "cooldown": 0.0},
+	"W08": {"kind": "warden", "startup": 0.9, "active": 0.0, "recovery": 0.0, "cooldown": 2.5},
+	"W09": {"kind": "warden", "startup": 1.15, "active": 0.0, "recovery": 0.0, "cooldown": 2.5},
 }
 
 const PLAYER_STARTED := {
@@ -166,6 +168,8 @@ const WARDEN_EXCEPTIONS := {
 	"W04": "Mind Warden pulse: the posture chassis' own cycle (telegraph_timing_mind_test).",
 	"W06": "Mind Warden adaptation: a neutral field, no hit (telegraph_timing_mind_test).",
 	"W07": "Caught-pulse crater: the reactor pulse's own aftermath (telegraph_timing_reactor_test).",
+	"W08": "Whipping rope: the Islands' Warden's own rhythm, measured by island_moorings_test.",
+	"W09": "Ballast stone: the Islands' Warden's own rhythm, measured by island_moorings_test.",
 	"reactor:slag_lane": "Reactor slag lane: burns for its fill, reported by telegraph_timing_reactor_test.",
 	"swarm:hoist_drop": "Hive hoist drop: one per stagger, reported by telegraph_timing_swarm_test.",
 	"swarm:pool_swell": "Sinkhole pool swell: one per chunk lost, reported by telegraph_timing_swarm_test.",

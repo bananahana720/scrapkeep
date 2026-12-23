@@ -1384,7 +1384,7 @@ func warden_held() -> bool:
 
 
 func _spawn_warden() -> Node3D:
-	if not ctx.can_spawn():
+	if not ctx.can_spawn() or String(stage_def().get("warden_family", "-")).is_empty():
 		return null
 	var spawned = ctx.spawner.spawn_enemy("warden", ctx.terrain.beacon_point(ctx.run.stage))
 	return spawned if spawned is Node3D else null
@@ -1870,6 +1870,12 @@ func warden_fight_in() -> float:
 		return 0.0
 	var speed := _closing_speed(ball)
 	return left / speed if speed > 0.0 else INF
+
+
+# A fight can open without a blow on the Warden: its own machinery was struck against it.
+func open_warden_fight() -> void:
+	if sealed and not _held and state in [STAGE, BEACON] and is_instance_valid(warden):
+		_engage()
 
 
 func _engage() -> void:

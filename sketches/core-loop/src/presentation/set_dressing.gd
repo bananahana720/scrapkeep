@@ -75,6 +75,9 @@ class Plan:
 	var stop: Array = []
 	# Land lower than this lies under a catch net, where nobody rolls.
 	var sky := -INF
+	# A ball's track leads the eye: a piece that would lie on one is left out. Its place stays taken, so that no other
+	# piece of the park moves.
+	var tracks: Array = []
 
 	func stopped() -> bool:
 		return not stop.is_empty() and stop[0]
@@ -302,7 +305,11 @@ func _flags(park := "") -> Dictionary:
 static func map_rows(map) -> Dictionary:
 	var work: Array[Vector2] = []
 	var lane_mask := {}
+	var tracks := []
 	if "park" in map and map.park is Dictionary:
+		for mark in map.park.get("trace_rows", []):
+			if mark.has("points"):
+				tracks.append(_row("ball track", mark["points"].map(func(at: Array) -> Vector2: return Vector2(at[0], at[1])), 1.5))
 		var worked_ids := {}
 		for key in ["home_rows", "contraption_rows", "activity_rows"]:
 			for entry in map.park.get(key, []):
@@ -318,7 +325,7 @@ static func map_rows(map) -> Dictionary:
 			var rid := String(row.get("id", ""))
 			var recipe := String(row.get("recipe", ""))
 			var element := String(row.get("element", ""))
-			var authored := recipe != "" and recipe != "scatter" and recipe != "ground" and not recipe.begins_with("greybox") and element not in ["ground", "anchor_field", "bank", "drop", "sky_island"]
+			var authored := recipe != "" and recipe != "scatter" and recipe != "ground" and not recipe.begins_with("greybox") and element not in ["ground", "anchor_field", "bank", "drop", "sky_island", "half_pipe"]
 			if not worked_ids.has(rid) and not authored:
 				continue
 			var at_arr = row.get("at", [])
@@ -327,7 +334,7 @@ static func map_rows(map) -> Dictionary:
 		if "path" in map and not String(map.path).is_empty():
 			lane_mask = ParkMap.lane_mask_for(map.path, map.park)
 	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map),
-		"work_sites": work, "lane_mask": lane_mask, "sky_below": map.sky_below()}
+		"work_sites": work, "lane_mask": lane_mask, "sky_below": map.sky_below(), "tracks": tracks}
 
 
 static func _add_work_site(work: Array[Vector2], at: Vector2) -> void:
@@ -400,6 +407,7 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 	p.ground = ground
 	p.stop = stop
 	p.sky = float(map.get("sky_below", -INF))
+	p.tracks = map.get("tracks", [])
 	var out := {}
 	if p.stopped():
 		return out
@@ -817,7 +825,8 @@ static func _place_world_piece(p: Plan, id: String, at: Vector2, rect: Rect2, ro
 		var spot: Vector2 = at + Vector2.from_angle(k * TAU / 4.0) * footprint * 0.65
 		low = minf(low, (p.ground.call(spot.x, spot.y, 0.0) as Vector3).y)
 	var sink_m: float = float(spec[3]) * height_m
-	_append_cell_xf(cells, id, Transform3D(basis, Vector3(at.x, low - sink_m, at.y)))
+	if blocked(p.tracks, at, footprint) == "":
+		_append_cell_xf(cells, id, Transform3D(basis, Vector3(at.x, low - sink_m, at.y)))
 	placed.append(Vector3(at.x, at.y, footprint))
 	return true
 
@@ -886,6 +895,11 @@ static func keepouts(map, stage: int) -> Array:
 		# A cut beside a routed slope looks like a cliff foot to the clutter planner.
 		# Reserve the riding line down the ramp, leaving its shoulders open to scatter.
 		for row in map.park.get("park_rows", []):
+			if row.get("element", "") == "half_pipe" and String(row.get("recipe", "")).begins_with("liner_"):
+				var pipe := Stamps.frame(row)
+				var half_pipe_run: Vector2 = pipe.along * pipe.length * 0.5
+				rows.append(_row("half pipe", [pipe.at - half_pipe_run, pipe.at + half_pipe_run], pipe.width * 0.5 + 1.5, true))
+				continue
 			if row.get("stamp") != "talus_ramp" or row.get("routes", []).is_empty():
 				continue
 			var ramp := Stamps.frame(row)

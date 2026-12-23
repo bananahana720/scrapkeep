@@ -149,6 +149,9 @@ func _process(_delta: float) -> bool:
 			var banner = _game.presentation.banner
 			# The banner waits for whoever holds the card; put them away and it takes its turn.
 			ClearScreen.now(_game)
+			# A find waits for a ball in the air as well, and the step below would count as one long flight.
+			_game.player.state.grounded = true
+			_game.player.state.velocity = Vector3.ZERO
 			_game.ctx.screen_busy.step(ScreenBusy.FIND_HOLD)
 			banner._process(0.0)
 			_check("discovery moment", fanfare.size() == 1 and banner.shown == 1 and _game.presentation.vfx.ring_count() == 1,

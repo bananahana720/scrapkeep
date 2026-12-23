@@ -1,8 +1,10 @@
 extends Node
 
 const SimClock := preload("res://src/core/sim_clock.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const FightHand := preload("res://src/dev/fight_hand.gd")
 const BUTTONS := {"LMB": MOUSE_BUTTON_LEFT, "RMB": MOUSE_BUTTON_RIGHT, "MMB": MOUSE_BUTTON_MIDDLE}
 
 var inbox: String
@@ -14,8 +16,11 @@ var _reply := ""
 var _debug := false
 var _point := Vector2.ZERO
 var _heard: Array[String] = []
+var _begin_stage := 0
 var _trace := PackedStringArray(["frame,x,y,z,vx,vy,vz,speed,grounded,hooked,on_body,line_state,rewind,anchor_gap,target"])
 var _events
+var _fight: FightHand
+var _ground := ""
 
 
 func _ready() -> void:
@@ -25,6 +30,14 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("in"))
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("out"))
 	_reply = inbox.path_join("ready.json")
+	_begin_stage = AppShell.flag_value("--begin-stage=", "", true).to_int()
+	_ground = AppShell.flag_value("--ground=", "", true)
+	if _ground != "":
+		var own := "res://src/dev/%s_yard.gd" % _ground.get_file()
+		var node = load(own if ResourceLoader.exists(own) else "res://src/dev/ground_yard.gd").new()
+		node.name = _ground.get_file()
+		node.game = get_parent()
+		get_parent().add_child.call_deferred(node)
 
 
 func _exit_tree() -> void:
@@ -35,6 +48,11 @@ func _exit_tree() -> void:
 # The movie mixer advances only when the engine writes a frame.
 func _physics_process(_delta: float) -> void:
 	_note_ball()
+	var flow = get_parent().flow
+	if _begin_stage > 0 and flow != null and flow.in_play():
+		flow.enter_stage(_begin_stage, Vector3.ZERO, false)
+		_begin_stage = 0
+	_watch_fight()
 	if get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait") or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()
@@ -64,6 +82,15 @@ func _physics_process(_delta: float) -> void:
 		var angle := Vector2(step.look[0], step.look[1]) * (PI / 180.0)
 		var pixels: Vector2 = angle * portion / get_parent().camera.mouse_sensitivity
 		_motion(get_viewport().get_screen_transform().basis_xform(pixels))
+
+
+# The great ball's fight in a run of its own: the log says where both balls are, and no key does anything to them.
+func _watch_fight() -> void:
+	var boss = get_parent().ctx.get("boss") if _ground == "" and get_parent().ctx != null else null
+	if _fight != null and is_instance_valid(_fight.fight):
+		_fight.tell_where()
+	elif is_instance_valid(boss) and is_instance_valid(boss.get("fight")):
+		_fight = FightHand.new(get_parent(), boss.fight)
 
 
 func _note_ball() -> void:
@@ -129,6 +156,15 @@ func _receive() -> bool:
 		response["near"] = _near()
 		if get_parent().camera != null:
 			response["heading"] = rad_to_deg(get_parent().camera.yaw)
+			response["pitch"] = rad_to_deg(get_parent().camera.pitch)
+		var flow = get_parent().flow
+		response["state"] = "stage %d %s" % [get_parent().run.stage, flow.state_name()]
+		if is_instance_valid(flow.warden):
+			response["state"] += ", Warden %s%s" % [flow.warden.global_position.round(), " open" if flow.warden.staggered() else ""]
+		var world = get_parent().world
+		var stone = world.great_ball if world != null else null
+		if is_instance_valid(stone):
+			response["state"] += ", great ball %s %.0f m/s%s" % [stone.centre().round(), stone.now.speed, " waits" if stone.waiting() else ""]
 		response["play"] = _read()
 	_heard.clear()
 	SafeStore.write_atomic(_reply, JSON.stringify(response))

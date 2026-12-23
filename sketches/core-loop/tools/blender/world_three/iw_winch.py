@@ -1,0 +1,323 @@
+"""World 3 Highdraft Islands Warden piece #3: iw_winch.glb, _one_broken.glb, _both_broken.glb.
+
+Massive mooring winch drum that holds a Ø22.3 m rope bundle:
+  - Drum: Ø22.3 m (barrel r ~10.0 m, rope layers out to r ~11.15 m), 5.0 m tall, center at (0,0,0)
+    so ground deck sits at Y = -2.0 m (drum center 2 m above deck per parts.md!).
+  - Separate nodes: `Bed` (timber & iron bed + brake band + pawl + giant side bull-gear),
+    `Drum` (flanged drum + stacked twisted rope turns), `Tooth` (Y = -1.25 m), `Tooth2` (Y = +1.75 m).
+  - Weak-point bands (`Tooth`, `Tooth2`): rust-red worn steel under strain, bright stretched metal
+    near split tension lugs, visibly pulled hex bolts so players read "RAM HERE" from 150 m.
+
+Variants:
+  - iw_winch.glb             : whole, ready to break (nodes Bed, Drum, Tooth, Tooth2)
+  - iw_winch_one_broken.glb  : Tooth snapped & sprung open, Drum tipped 20 deg!
+  - iw_winch_both_broken.glb : both bands snapped open, Drum tipped 20 deg & slumped!
+
+Budget: <= 16,000 tris, 3 materials (tarred_rope, cast_bronze, ash_beam).
+
+Run:
+  nice -n 10 blender -b --threads 2 --python-exit-code 1 \
+      -P sketches/core-loop/tools/blender/world_three/iw_winch.py
+"""
+import math
+import os
+import sys
+
+import bmesh
+from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _camp_w3_common as w3  # noqa: E402
+from _camp_w3_common import Part, hn, mix3, mul3, g  # noqa: E402
+import common  # noqa: E402
+
+C_TIMBER = (0.90, 0.84, 0.72)
+C_TIMBER_DK = (0.68, 0.62, 0.52)
+C_IRON = (0.56, 0.63, 0.72)          # cool slate iron offsets bronze texture warmth
+C_IRON_LT = (0.76, 0.82, 0.88)
+C_RUST_STRAIN = (0.94, 0.28, 0.18)   # unmistakable rust-red weak-point band
+C_STRETCH = (0.96, 0.97, 1.00)       # bright stretched steel lips & pulled bolts
+C_ROPE_A = (0.64, 0.60, 0.56)
+C_ROPE_B = (0.94, 0.88, 0.76)
+C_CABLE = (0.78, 0.86, 0.96)
+
+
+def _setup_slots():
+    w3.setup_w3_slots()
+    common.SLOTS["tarred_rope"] = {"vc": True, "rough": 0.90, "metal": 0.02}
+    common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.64, "metal": 0.44}
+    common.SLOTS["ash_beam"] = {"vc": True, "rough": 0.84, "metal": 0.02}
+
+
+def _ring_band(part, slot, r_in, r_out, y_c, h, segs, col, open_gap=0.0, stretch_col=None,
+               bolt_count=0, pulled=False, xf=None, flare_ends=False):
+    """Closed manifold cylindrical ring (or open arc; only broken bands flare outward at tips)."""
+    hh = h * 0.5
+    a0 = open_gap * 0.5
+    a1 = math.tau - open_gap * 0.5
+    closed = open_gap <= 1e-4
+    steps = segs if closed else segs + 1
+    m = xf if xf is not None else Matrix.Identity(4)
+
+    ib, ob, it, ot = [], [], [], []
+    for s in range(steps):
+        frac = s / float(segs)
+        a = a0 + (a1 - a0) * frac
+        flare = 0.0
+        if (not closed) and flare_ends:
+            edge_d = min(frac, 1.0 - frac)
+            if edge_d < 0.22:
+                flare = 1.15 * ((1.0 - edge_d / 0.22) ** 1.35)
+        ca, sa = math.cos(a), math.sin(a)
+        ri, ro = r_in + flare, r_out + flare
+        ib.append(part.bm.verts.new(m @ Vector((ca * ri, sa * ri, y_c - hh))))
+        ob.append(part.bm.verts.new(m @ Vector((ca * ro, sa * ro, y_c - hh))))
+        it.append(part.bm.verts.new(m @ Vector((ca * ri, sa * ri, y_c + hh))))
+        ot.append(part.bm.verts.new(m @ Vector((ca * ro, sa * ro, y_c + hh))))
+    for s in range(segs):
+        ns = (s + 1) % segs if closed else s + 1
+        frac = s / float(segs)
+        c_use = col
+        if stretch_col is not None and (frac < 0.08 or frac > 0.92 or (closed and abs(frac - 0.5) < 0.06)):
+            c_use = stretch_col
+        f_bot = part.bm.faces.new((ib[ns], ib[s], ob[s], ob[ns]))
+        f_top = part.bm.faces.new((it[s], ot[s], ot[ns], it[ns]))
+        f_in = part.bm.faces.new((ib[s], ib[ns], it[ns], it[s]))
+        f_out = part.bm.faces.new((ob[ns], ob[s], ot[s], ot[ns]))
+        part.paint([f_bot, f_top, f_in, f_out], slot, c_use)
+        f_in.smooth = True
+        f_out.smooth = True
+    if not closed:
+        part.paint([
+            part.bm.faces.new((ib[0], it[0], ot[0], ob[0])),
+            part.bm.faces.new((ob[-1], ot[-1], it[-1], ib[-1])),
+        ], slot, C_STRETCH)
+    if bolt_count > 0:
+        for bi in range(bolt_count):
+            frac = (bi + 0.5) / float(bolt_count)
+            a = a0 + (a1 - a0) * frac
+            ca, sa = math.cos(a), math.sin(a)
+            ext = 0.48 if pulled else 0.24
+            p0 = m @ Vector((ca * (r_out - 0.08), sa * (r_out - 0.08), y_c))
+            p1 = m @ Vector((ca * (r_out + ext), sa * (r_out + ext), y_c))
+            part.rod(slot, p0, p1, 0.14, segs=6, color=C_STRETCH if pulled else C_IRON_LT)
+
+
+def _rope_turn(part, y_c, r_major, r_tube, segs=36, col=C_ROPE_A):
+    """One closed manifold helical rope wrap lying snugly around the winch drum."""
+    uv_layer = part.bm.loops.layers.uv.verify()
+    tube_segs = 5
+    rings = []
+    for i in range(segs):
+        a = i * (math.tau / segs)
+        ca, sa = math.cos(a), math.sin(a)
+        rad = Vector((ca, sa, 0.0))
+        c = Vector((ca * r_major, sa * r_major, y_c + math.sin(a * 2.0) * 0.04))
+        row = []
+        for k in range(tube_segs):
+            b = k * (math.tau / tube_segs)
+            row.append(part.bm.verts.new(c + (rad * math.cos(b) + Vector((0, 0, math.sin(b)))) * r_tube))
+        rings.append(row)
+    s_idx = part._slot("tarred_rope")
+    col_layer = part.col
+    for i in range(segs):
+        ni = (i + 1) % segs
+        u0, u1 = i * 0.5, (i + 1) * 0.5
+        for k in range(tube_segs):
+            nk = (k + 1) % tube_segs
+            f = part.bm.faces.new((rings[i][k], rings[i][nk], rings[ni][nk], rings[ni][k]))
+            f.material_index = s_idx
+            f.smooth = True
+            f.loops[0][uv_layer].uv = (k / float(tube_segs), u0)
+            f.loops[1][uv_layer].uv = ((k + 1) / float(tube_segs), u0)
+            f.loops[2][uv_layer].uv = ((k + 1) / float(tube_segs), u1)
+            f.loops[3][uv_layer].uv = (k / float(tube_segs), u1)
+            c_use = mix3(col, C_STRETCH, 0.16 if k in (1, 2) else 0.0)
+            for lp in f.loops:
+                lp[col_layer] = common.rgba(c_use)
+
+
+def _build_bed(part):
+    """Heavy timber & iron winch bed (Y = -2.0 .. -0.35), brake band, pawl, and giant side bull-gear."""
+    # Twin massive parallel ash timber skids resting flush on deck Y = -2.0
+    for sx in (-10.8, -5.2, 5.2, 10.8):
+        sub = bmesh.new()
+        bmesh.ops.create_cube(sub, size=1.0, matrix=Matrix.Diagonal((1.45, 24.4, 0.92, 1.0)))
+        xf = Matrix.Translation(g(sx, -1.54, 0.0))
+        vmap = {v: part.bm.verts.new(xf @ v.co) for v in sub.verts}
+        part.paint([part.bm.faces.new([vmap[v] for v in f.verts]) for f in sub.faces], "ash_beam", C_TIMBER)
+        sub.free()
+    # Cross-sills tying skids into one rigid iron-bolted base
+    for sz in (-10.6, -4.5, 4.5, 10.6):
+        sub = bmesh.new()
+        bmesh.ops.create_cube(sub, size=1.0, matrix=Matrix.Diagonal((23.8, 1.35, 0.85, 1.0)))
+        xf = Matrix.Translation(g(0.0, -1.32, sz))
+        vmap = {v: part.bm.verts.new(xf @ v.co) for v in sub.verts}
+        part.paint([part.bm.faces.new([vmap[v] for v in f.verts]) for f in sub.faces], "ash_beam", C_TIMBER_DK)
+        sub.free()
+    # Heavy circular iron bearing curb ring seated UNDER drum barrel so lower Tooth band stays 100% visible!
+    _ring_band(part, "cast_bronze", 8.2, 10.65, -1.35, 0.72, 28, C_IRON, bolt_count=0, pulled=False)
+    # Four iron tie-down corner shoes bolted to deck
+    for sx in (-10.8, 10.8):
+        for sz in (-10.6, 10.6):
+            part.box("cast_bronze", (2.1, 2.1, 1.15), loc=g(sx, -1.42, sz), color=C_IRON_LT)
+            part.cyl("cast_bronze", 0.28, 0.28, 0.42, segs=6, loc=g(sx, -0.78, sz), color=C_STRETCH)
+
+    # Brake band + tension lever anchored solidly into -X skid (-10.8)
+    _ring_band(part, "cast_bronze", 11.25, 11.65, -0.35, 0.56, 20, C_IRON_LT, open_gap=2.2, xf=Matrix.Rotation(math.pi, 4, "Z"))
+    part.box("cast_bronze", (1.6, 1.4, 0.72), loc=g(-11.15, -1.42, -3.5), color=C_IRON)
+    part.beam("cast_bronze", g(-11.35, -1.5, -3.5), g(-13.1, 2.1, -3.5), 0.34, h=0.42, color=C_IRON_LT)
+    part.beam("cast_bronze", g(-11.30, -0.35, -3.5), g(-12.4, 0.8, -3.5), 0.24, color=C_RUST_STRAIN)
+
+    # Giant bull-gear, ratchet & pawl on +X side
+    gear_x, gear_y, gear_z = 11.6, 0.9, 0.0
+    gear_xf = Matrix.Translation(g(gear_x, gear_y, gear_z)) @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
+    # Tapered cast-iron A-frame journal pedestal housing anchored down into bed Y = -1.9
+    part.box("cast_bronze", (2.0, 3.8, 0.55), loc=g(gear_x + 0.65, -1.72, gear_z), color=C_IRON_LT)
+    part.beam("cast_bronze", g(gear_x + 0.65, -1.6, -1.45), g(gear_x + 0.65, 0.9, -0.35), 0.72, h=0.68, color=C_IRON)
+    part.beam("cast_bronze", g(gear_x + 0.65, -1.6, 1.45), g(gear_x + 0.65, 0.9, 0.35), 0.72, h=0.68, color=C_IRON)
+    part.cyl("cast_bronze", 1.15, 1.15, 1.25, segs=12, loc=g(gear_x + 0.62, gear_y, gear_z),
+             rot=(0.0, math.pi * 0.5, 0.0), color=C_IRON_LT)
+    # Gear rim + 24 bold teeth
+    _ring_band(part, "cast_bronze", 2.05, 2.95, 0.0, 0.62, 24, C_RUST_STRAIN, xf=gear_xf)
+    for ti in range(24):
+        a = ti * (math.tau / 24.0)
+        tx, ty = math.cos(a) * 3.18, math.sin(a) * 3.18
+        sub = bmesh.new()
+        bmesh.ops.create_cube(sub, size=1.0, matrix=Matrix.Diagonal((0.52, 0.42, 0.56, 1.0)))
+        xf = gear_xf @ Matrix.Translation((tx, ty, 0.0)) @ Matrix.Rotation(a, 4, "Z")
+        vmap = {v: part.bm.verts.new(xf @ v.co) for v in sub.verts}
+        part.paint([part.bm.faces.new([vmap[v] for v in f.verts]) for f in sub.faces], "cast_bronze", C_STRETCH if ti % 4 == 0 else C_IRON_LT)
+        sub.free()
+    # Curved half-shroud steel guard hood over top of bull-gear (crisp circular arc, NO flared ends!)
+    _ring_band(part, "cast_bronze", 3.56, 3.80, 0.0, 0.96, 18, C_RUST_STRAIN, open_gap=math.pi * 1.05,
+               xf=gear_xf @ Matrix.Rotation(math.pi * 0.5, 4, "Z"), flare_ends=False)
+    # Ratchet pawl bar anchored to bed engaging gear teeth
+    part.beam("cast_bronze", g(gear_x + 0.2, -1.3, 3.8), g(gear_x + 0.0, 0.35, 3.15), 0.32, h=0.28, color=C_IRON_LT)
+    # Gear hub & spokes
+    part.cyl("cast_bronze", 0.85, 0.85, 0.95, segs=12, loc=g(gear_x, gear_y, gear_z), rot=(0.0, math.pi * 0.5, 0.0), color=C_IRON_LT)
+    for sk in range(6):
+        a = sk * (math.tau / 6.0)
+        part.beam("cast_bronze",
+                  gear_xf @ Vector((math.cos(a) * 0.52, math.sin(a) * 0.52, 0)),
+                  gear_xf @ Vector((math.cos(a) * 2.25, math.sin(a) * 2.25, 0)),
+                  0.32, h=0.38, color=C_IRON)
+
+
+def _build_drum(part, tip_deg=0.0):
+    """Flanged Ø22.3 m × 5 m drum with stacked layers of real twisted rope turns."""
+    tip_xf = Matrix.Rotation(math.radians(tip_deg), 4, "X")
+    # Heavy solid drum barrel core (r = 9.55, height 4.8 m)
+    _ring_band(part, "cast_bronze", 8.80, 9.65, 0.0, 4.85, 28, C_IRON, xf=tip_xf)
+    # Top and bottom wide steel flanges (Ø22.3 m -> r = 11.15 m!) + top gusset ribs & axle collar
+    _ring_band(part, "cast_bronze", 4.5, 11.15, -2.28, 0.44, 32, C_IRON_LT, bolt_count=16, pulled=False, xf=tip_xf)
+    _ring_band(part, "cast_bronze", 4.5, 11.15, 2.28, 0.44, 32, C_IRON_LT, bolt_count=16, pulled=False, xf=tip_xf)
+    _ring_band(part, "cast_bronze", 4.35, 5.25, 2.52, 0.34, 24, C_IRON, xf=tip_xf)
+    for gi in range(8):
+        a = gi * (math.tau / 8.0)
+        part.beam("cast_bronze",
+                  tip_xf @ Vector((math.cos(a) * 5.0, math.sin(a) * 5.0, 2.58)),
+                  tip_xf @ Vector((math.cos(a) * 10.65, math.sin(a) * 10.65, 2.52)),
+                  0.46, h=0.28, color=C_IRON if gi % 2 == 0 else C_IRON_LT)
+    # Heavy central vertical kingpin axle + spokes spanning inner drum well
+    part.cyl("cast_bronze", 1.85, 1.85, 5.2, segs=12, loc=tip_xf @ Vector((0, 0, 0)), color=C_IRON)
+    for sk in range(8):
+        a = sk * (math.tau / 8.0)
+        for dy in (-1.4, 1.4):
+            part.beam("cast_bronze",
+                      tip_xf @ Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, dy)),
+                      tip_xf @ Vector((math.cos(a) * 9.0, math.sin(a) * 9.0, dy)),
+                      0.48, h=0.52, color=C_IRON)
+    # Two dense layers of tightly coiled rope wraps (19 turns)
+    tmp = Part("_rope")
+    for li, (r_maj, r_tube, n_turns, y_lo, y_hi) in enumerate((
+        (9.92, 0.24, 12, -1.88, 1.88),
+        (10.34, 0.24, 7, -1.78, 0.58),
+    )):
+        for ti in range(n_turns):
+            yy = y_lo + (y_hi - y_lo) * ti / float(max(1, n_turns - 1))
+            col = C_CABLE if (li == 0 and ti % 4 == 1) else (C_ROPE_A if (ti + li) % 2 == 0 else C_ROPE_B)
+            _rope_turn(tmp, yy, r_maj, r_tube, segs=28, col=col)
+    # Copy tmp transformed by tip_xf into part
+    vmap = {v: part.bm.verts.new(tip_xf @ v.co) for v in tmp.bm.verts}
+    uv_src = tmp.bm.loops.layers.uv.verify()
+    uv_dst = part.bm.loops.layers.uv.verify()
+    s_idx = part._slot("tarred_rope")
+    for f in tmp.bm.faces:
+        nf = part.bm.faces.new([vmap[v] for v in f.verts])
+        nf.material_index = s_idx
+        nf.smooth = f.smooth
+        for lp_s, lp_d in zip(f.loops, nf.loops):
+            lp_d[part.col] = lp_s[tmp.col]
+            lp_d[uv_dst].uv = lp_s[uv_src].uv
+    tmp.bm.free()
+
+
+def _build_tooth_band(part, y_c, broken=False, tip_deg=0.0):
+    """Weak-point steel band at Y = -1.25 (Tooth) or +1.75 (Tooth2)."""
+    tip_xf = Matrix.Rotation(math.radians(tip_deg), 4, "X")
+    # Rotate broken open gap toward front (-Z) so snapped state reads instantly!
+    band_xf = tip_xf @ (Matrix.Rotation(math.pi * 0.5, 4, "Z") if broken else Matrix.Identity(4))
+    _ring_band(part, "cast_bronze", 11.02, 11.58, y_c, 0.58, 28, C_RUST_STRAIN,
+               open_gap=1.15 if broken else 0.0,
+               stretch_col=C_STRETCH,
+               bolt_count=12 if not broken else 8,
+               pulled=True, xf=band_xf, flare_ends=broken)
+    # Twin bold split-flange clamp lugs (weak point silhouette!)
+    if not broken:
+        for side in (-1.0, 1.0):
+            ang = 0.0 + side * 0.06
+            p_lug = tip_xf @ Vector((math.sin(ang) * 11.55, math.cos(ang) * 11.55, y_c))
+            part.box("cast_bronze", (0.72, 0.96, 0.88), loc=p_lug, color=C_STRETCH)
+        part.rod("cast_bronze",
+                 tip_xf @ Vector((-0.65, 11.65, y_c)),
+                 tip_xf @ Vector((0.65, 11.65, y_c)),
+                 0.18, segs=6, color=C_STRETCH)
+
+
+def build_winch(state="whole"):
+    _setup_slots()
+    suffix = "" if state == "whole" else ("_one_broken" if state == "one_broken" else "_both_broken")
+    name = f"iw_winch{suffix}"
+    tip = 0.0 if state == "whole" else 20.0
+    root = common.empty("IWWinch" + state.replace("_", " ").title().replace(" ", ""))
+
+    bed = Part("Bed")
+    _build_bed(bed)
+    bmesh.ops.recalc_face_normals(bed.bm, faces=bed.bm.faces[:])
+    bed.to_object(origin=g(0.0, 0.0, 0.0), parent=root)
+
+    drum = Part("Drum")
+    _build_drum(drum, tip_deg=tip)
+    bmesh.ops.recalc_face_normals(drum.bm, faces=drum.bm.faces[:])
+    drum.to_object(origin=g(0.0, 0.0, 0.0), parent=root)
+
+    t1 = Part("Tooth")
+    _build_tooth_band(t1, -1.25, broken=(state != "whole"), tip_deg=tip)
+    bmesh.ops.recalc_face_normals(t1.bm, faces=t1.bm.faces[:])
+    t1.to_object(origin=g(0.0, -1.25, 0.0), parent=root)
+
+    t2 = Part("Tooth2")
+    _build_tooth_band(t2, 1.75, broken=(state == "both_broken"), tip_deg=tip)
+    bmesh.ops.recalc_face_normals(t2.bm, faces=t2.bm.faces[:])
+    t2.to_object(origin=g(0.0, 1.75, 0.0), parent=root)
+
+    tris = common.tri_total(root)
+    mats = set()
+    for o in common.tree(root):
+        if o.type == "MESH":
+            for m in o.data.materials:
+                if m:
+                    mats.add(m.name)
+    print(f"IW_WINCH {name}: {tris} tris / {len(mats)} mats {sorted(mats)}")
+    if tris > 16000 or len(mats) > 3:
+        raise SystemExit(f"{name} exceeded budget: {tris} T / {len(mats)} mats")
+
+    dst = os.path.join(common.MODELS, "world_three", name + ".glb")
+    common.export(root, dst, recalc_closed=True)
+
+
+if __name__ == "__main__":
+    build_winch("whole")
+    build_winch("one_broken")
+    build_winch("both_broken")

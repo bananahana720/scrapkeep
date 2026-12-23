@@ -36,6 +36,8 @@ const ROWS := {
 	"pit_jaw": {"stays": true, "faction": "fleet", "role": "controller", "mechanic": "floor_jaw", "telegraph": Threat.Type.INSTANT, "holds": false,
 		"breaks": ["speed", "smash"], "tag": "", "hold": "", "tests": "steer", "script": "res://src/combat/pit_jaw.gd", "world": 2,
 		"secondary": "spring_spit", "secondary_counter": "slam_clenched_cannon",
+		# The ground round the Pit's headframe is its Warden's fight.
+		"clear_of_landmark": {"park_pit": 90.0}, "stand_in": "burrower",
 		"line": "Digs its way under you and spits a slow ball into the air. Roll on and it bites nothing and sticks: hook it out and swing it."},
 }
 

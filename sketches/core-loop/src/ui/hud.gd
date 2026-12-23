@@ -165,13 +165,13 @@ const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_enga
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
 	"break_yard_crew": "pack_arrived",
 	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
-	"slam_skip": "warden_engaged", "clear_skip": "warden_engaged", "ram_warden": "warden_engaged", "knock_prop": "warden_engaged",
+	"slam_skip": "warden_engaged", "clear_skip": "warden_engaged", "ram_warden": "warden_engaged", "knock_prop": "warden_engaged", "cut_rope": "warden_engaged",
 	"mind_dodge": "warden_engaged", "mind_strike": "boss_arena_entered", "mind_over": "boss_arena_entered", "mind_side": "boss_arena_entered",
 	"mind_weight": "boss_arena_entered", "mind_behind": "boss_arena_entered", "mind_run_up": "boss_arena_entered",
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
-	"ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+	"ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
 const TOAST_KEY := "hud:toast"
@@ -1946,7 +1946,8 @@ func objective_reading() -> Dictionary:
 		"asleep": game.world != null and game.world.warden_asleep(),
 		"engaged": _engaged,
 		"fight": warden.fight() if warden != null and warden.has_method("fight") else "plating",
-		"staggered": warden != null and warden.has_method("staggered") and warden.staggered(),
+		# A fight with words of its own opens the core with its machine, and the machine takes the piece.
+		"staggered": warden != null and warden.has_method("staggered") and warden.staggered() and not warden.get("guard_words"),
 		"struggling": _struggle.struggling,
 		"distance": distance,
 		"card": launch_card.showing(),
@@ -1964,11 +1965,16 @@ func objective_reading() -> Dictionary:
 		reading.merge(boss.plate_reading(), true)
 		asked.append_array(boss.plate_targets())
 	var id := Objectives.choose(reading)
+	# A fight that sends the ball from place to place asks for nothing while there is no such place.
+	if id == "break_guard" and warden != null and warden.has_method("where_now"):
+		var to = warden.where_now()
+		if to is Vector3 and not to.is_finite():
+			id = ""
 	if id == "":
 		return {"id": "", "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
 	var words := Objectives.words(id)
-	if id == "break_guard" and warden != null and warden.get("spec") is Dictionary:
-		words = warden.spec.get("guard_line", words)
+	if id == "break_guard" and warden != null and warden.get("guard_words"):
+		words = warden.guard_words
 	if id == "hold_line" and flow.riding_exit():
 		words = flow.objective_text()
 	var icon := Objectives.glyph(id)
@@ -2505,7 +2511,7 @@ func _physics_process(delta: float) -> void:
 		var read: Dictionary = boss.plate_reading() if in_fight else {}
 		var row: Dictionary = game.flow.boss_row(game.ctx.stages.world_of(game.run.stage)) if in_fight else {}
 		var marked: bool = Threat.warning_up(get_tree()) if row.get("help_beside_fire", false) else get_tree().get_node_count_in_group(Threat.GROUP) > 0
-		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or read.get("stuck", false)),
+		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or _fight_lost()),
 			marked, str(read.get("phase", "")), row.get("help_lines", 1))
 	_hud_phys_tick += 1
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
@@ -2521,6 +2527,16 @@ func _physics_process(delta: float) -> void:
 		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:
 		_step_fight_hint()
+
+
+# Whether the fight itself says that the player has found nothing to do in it for a while.
+func _fight_lost() -> bool:
+	var boss = game.ctx.boss
+	if is_instance_valid(boss) and boss.has_method("plate_reading") and boss.plate_reading().get("stuck", false):
+		return true
+	var warden = game.flow.warden
+	var driver = warden.get("mount_driver") if is_instance_valid(warden) else null
+	return driver != null and driver.has_method("plate_reading") and driver.plate_reading(warden).get("stuck", false)
 
 
 func _step_fight_hint() -> void:

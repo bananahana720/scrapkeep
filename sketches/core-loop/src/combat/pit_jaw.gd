@@ -1,7 +1,7 @@
 extends "res://src/combat/creature_counter.gd"
 
 # It digs its way under the ball and snaps shut on the second. A standing or slow ball is hurt and thrown
-# up and on, the way it steers or last rolled: a springboard for whoever knows it. A rolling ball is
+# up: the jaw adds lift and leaves the way the ball is going alone. A rolling ball is
 # already past, the jaw shuts on nothing right behind it and is stuck, and a hook pulls it out like a tooth.
 # All jaws share one turn at the ball: one warns at a time, and after a throw none does for a while.
 
@@ -19,7 +19,6 @@ const JAW_RADIUS := 2.4
 const LEAD := 0.7
 const BITE_DAMAGE := 6.0
 const THROW_UP_M := 5.8
-const THROW_ON := 10.0
 const TURN := &"jaw_turn"
 const ALONE_S := 4.0
 # How far behind a rolling ball the middle of the mark lies, on top of the jaw's own radius.
@@ -37,14 +36,15 @@ const STUCK_TILT := 0.2
 const DUST_EVERY := 0.6
 # A fast ball is forty metres on before the jaw is free: loud enough to be heard there.
 const RATTLE_DB := 5.0
-# The machine is solid again once the ball is this far from its middle.
+# The machine is solid again once the ball is this far from its middle over the ground: a ball it threw up
+# comes down on the floor, not on a lid.
 const CLEAR := 4.4
 const HP := 40.0
 const PRIMARY_WARN := 1.0
 const PRIMARY_LIVE := 0.5
 const JAW_SPREAD := 0.06
 const JAW_GAPE := 0.6
-const SPIT_WARN := 0.9
+const SPIT_WARN := 1.0
 const SPIT_LIVE := 0.70
 const SPIT_RADIUS := 3.2
 const SPIT_DAMAGE := 9.0
@@ -66,7 +66,6 @@ var _missed := false
 var _flush := false
 var _dug_from := Vector3.ZERO
 var _depth := 0.0
-var _last_way := Vector3.ZERO
 var _spoil: Spoil
 var _spring_spit := false
 var _spit_hit := false
@@ -173,10 +172,18 @@ func _wants_attack(to_ball: Vector3) -> bool:
 	if to_ball.length() > attack_range or not _has_turn():
 		return false
 	var mark := _mark()
+	if [_ball(), mark, _ball() + target.planar_velocity() * LEAD].any(_kept_off):
+		return false
 	var way := mark - global_position
 	way.y = 0.0
 	return way.length() <= attack_range and (terrain == null
 		or absf(Telegraph.ground_under(terrain, mark) - Telegraph.ground_under(terrain, _ball())) <= STEP)
+
+
+# The ground this park keeps clear of jaws (combat.gd clear_ground).
+func _kept_off(at: Vector3) -> bool:
+	var clear: Dictionary = spec.get("clear_ground", {})
+	return not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]
 
 
 func _has_turn() -> bool:
@@ -293,10 +300,8 @@ func set_lod_tier(next_tier: int) -> void:
 
 func _step_counter(delta: float, tick_dt: float) -> void:
 	super(delta, tick_dt)
-	var motion: Vector3 = target.planar_velocity() if target != null else Vector3.ZERO
-	if motion.length() > 1.0:
-		_last_way = motion.normalized()
-	if _flush and phase == Phase.ROAM and _real_ball().distance_to(global_position) > CLEAR * mark_size:
+	var off := _real_ball() - global_position
+	if _flush and phase == Phase.ROAM and Vector2(off.x, off.z).length() > CLEAR * mark_size:
 		_set_flush(false)
 	if _shut and not recovering():
 		_shut = false
@@ -343,18 +348,8 @@ func _snap() -> void:
 	bitten += 1
 	hit_player.emit(BITE_DAMAGE, Vector3.ZERO)
 	_take_turn(ALONE_S)
-	var step := maxf(get_physics_process_delta_time(), 0.001)
-	player.crowd_control("jaw_throw", (_throw(player) - player.state.velocity) / step, false)
-
-
-func _throw(player) -> Vector3:
-	var way: Vector3 = player.held_heading()
-	if way.length() < 0.2:
-		way = _last_way
-	if way == Vector3.ZERO:
-		way = fleet.ctx.heading()
-	way.y = 0.0
-	return way.normalized() * maxf(player.planar_velocity().length(), THROW_ON) + Vector3.UP * sqrt(2.0 * player.tuning.f("gravity") * THROW_UP_M)
+	var lift: float = sqrt(2.0 * player.tuning.f("gravity") * THROW_UP_M) - player.state.velocity.y
+	player.crowd_control("jaw_throw", Vector3.UP * maxf(0.0, lift) / maxf(get_physics_process_delta_time(), 0.001), false)
 
 
 func _live(_delta: float) -> bool:
@@ -369,11 +364,10 @@ func _fire_bench_skip_cannon(at: Vector3) -> void:
 	last_cannon_launch = {"at": launch_pos, "slam_at": at, "lift": BENCH_SKIP_LIFT, "frame": Engine.get_physics_frames()}
 	var player = _player()
 	if player != null:
-		if player.has_method("body") and player.body() != null and player.has_method("set_velocity_now"):
-			var v: Vector3 = player.body().linear_velocity
-			var launch := Vector3(v.x, maxf(v.y, BENCH_SKIP_LIFT), v.z)
-			player.set_velocity_now(launch, "bench_skip_cannon")
-			player.body().set_live_velocity(launch)
+		if player.has_method("body") and player.body() != null and player.has_method("add_velocity"):
+			# The jaw throws the ball up. It adds lift and takes nothing from the way the ball is going.
+			var rising: float = player.body().linear_velocity.y
+			player.add_velocity(Vector3.UP * maxf(0.0, BENCH_SKIP_LIFT - rising))
 		elif player.has_method("crowd_control"):
 			player.crowd_control("bench_skip_cannon", Vector3.UP * BENCH_SKIP_LIFT / maxf(get_physics_process_delta_time(), 0.001))
 	if fleet != null:

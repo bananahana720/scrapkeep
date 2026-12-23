@@ -800,8 +800,9 @@ static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
 	if state.surface != null:
-		var rows: Array = state.map.park.get("park_rows", []) if state.map != null and "park" in state.map else []
-		state.surface.load_park(state.map_id, rows)
+		var park: Dictionary = state.map.park if state.map != null and "park" in state.map else {}
+		var tracks: Array = park.get("trace_rows", []).filter(func(row: Dictionary) -> bool: return row["kind"] == "track").map(func(row: Dictionary) -> Array: return row["points"])
+		state.surface.load_park(state.map_id, park.get("park_rows", []), tracks)
 	var dir := bake_dir(state.map_id)
 	if state.baked:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
@@ -855,7 +856,7 @@ static func _load_state(state: BuildState) -> void:
 
 # Presentation can read the baker's surface without changing gameplay materials.
 func finish_at(point: Vector3, fallback: String) -> String:
-	if not is_ready() or _surface_slots.is_empty():
+	if _surface_slots.is_empty():
 		return fallback
 	var x := floori((point.x + HALF) / STEP)
 	var z := floori((point.z + HALF) / STEP)
