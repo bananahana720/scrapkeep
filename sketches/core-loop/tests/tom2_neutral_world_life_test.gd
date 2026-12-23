@@ -181,7 +181,10 @@ func _test_reward_gates_and_scrap(t: T) -> void:
 	t.check("reward_gates: zero raw primitive meshes in crafted gates", not _has_primitive_mesh(gates))
 	t.check("reward_gates: geometry bounds invariant", is_equal_approx(RewardGates.WIDTH, 8.0) and is_equal_approx(RewardGates.HEIGHT, 7.0))
 
+	# With reduced motion the bar of a gate that opens is gone at once.
+	MotionPrefs.reduced_motion = true
 	gates.set_gate_state(0, "ready")
+	MotionPrefs.reduced_motion = false
 	gates.set_gate_state(1, "locked")
 	gates.set_gate_state(2, "taken")
 	t.eq("reward_gates: state 0 is ready", gates.gate_state(0), "ready")

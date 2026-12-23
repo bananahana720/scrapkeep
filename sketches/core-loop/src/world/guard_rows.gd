@@ -6,7 +6,7 @@ extends RefCounted
 # below, it charges off the edge and fights there.
 # A post keeps clear of the selling rack: guard_place_test measures from the hanging parts to the edge of the fight.
 const ROWS := {
-	"park_flume": [{"id": "bend_guard", "enemy": "plated_brute", "at": [-298.5, -215], "wears": "missing_half"}],
+	"park_flume": [{"id": "bend_guard", "enemy": "plated_brute", "at": [-301.4, -215], "wears": "missing_half"}],
 }
 
 

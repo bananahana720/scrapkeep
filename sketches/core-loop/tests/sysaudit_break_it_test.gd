@@ -194,7 +194,12 @@ func _test_sequence_double_claim() -> void:
 		var at: Vector3 = offer["at"]
 		var facing: Vector3 = offer["facing"]
 		# A gate takes only once it has stood drawn READY_S, from a ball that comes in from outside.
-		await _frames(ceili(RewardGates.READY_S * Engine.physics_ticks_per_second) + 1)
+		var hidden := 0
+		while not gates.visible and hidden < 10 * Engine.physics_ticks_per_second:
+			hidden += 1
+			await physics_frame
+		print("gates shown after %d frames" % hidden)
+		await _frames(ceili(RewardGates.READY_S * Engine.physics_ticks_per_second) + 2)
 		gates.step(at - facing * RewardGates.WIDTH * 2.0)
 		gates.step(at - facing * 2.0)
 		gates.step(at + facing * 2.0)

@@ -69,7 +69,6 @@ func _process(delta: float) -> bool:
 			_game.player.source = Intent.Scripted.new()
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
-			ClearScreen.hold_ball(_game)
 			_hud = _game.get_node("Hud")
 			_phase = "settle"
 			_wait = 0
@@ -78,6 +77,7 @@ func _process(delta: float) -> bool:
 			var down: bool = _game.player.state.grounded and not _game.ctx.screen_busy.settling()
 			if _wait >= 10 and (down or _wait > SETTLE_FRAMES):
 				_t.check("the ball has landed and signs may show", down)
+				ClearScreen.hold_ball(_game)
 				_words_before = int(_game.presentation.machine_fx.spawned.get("word", 0))
 				ClearScreen.now(_game)
 				var ids: Array = Panels.ids()

@@ -5,12 +5,12 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
-const LineDirector := preload("res://src/core/line_director.gd")
+const MomentWatch := preload("res://src/core/moment_watch.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The first minute of a new player, through the launch take, with a ball that never stops. Moss's
 # hello is the first thing said: the crew's ticket is left out. The pilot's own first line follows
-# after a full rest, however late that falls, and nothing else is said in between or in the first
+# after the first run's own rest, however late that falls, and nothing else is said in between or in the first
 # START_S. The next run has the ticket.
 
 const START_S := 30.0
@@ -117,8 +117,8 @@ func _run() -> void:
 	_t.check("no third line in the first %d seconds" % START_S, early.size() <= 2, "%s" % [early])
 	_t.check("the pilot's first line is said after the hello and is not lost", not opening.is_empty() and _said.size() >= 2
 		and absf(float(_said[1].at) - float(opening.at)) < 0.5, "opening %s, said %s" % [opening, _said])
-	_t.check("a full rest lies between the hello, read, and the pilot's line", not opening.is_empty() and _hello_read_at >= 0.0
-		and float(opening.at) - _hello_read_at >= LineDirector.REST_MIN - 0.5, "read at %.1f, opening at %.1f" % [_hello_read_at, float(opening.get("at", -1.0))])
+	_t.check("the first run's rest lies between the hello, read, and the pilot's line", not opening.is_empty() and _hello_read_at >= 0.0
+		and float(opening.at) - _hello_read_at >= MomentWatch.FIRST_RUN_REST - 0.5, "read at %.1f, opening at %.1f" % [_hello_read_at, float(opening.get("at", -1.0))])
 
 	_cold_open_ran = false
 	_ticket_words.clear()

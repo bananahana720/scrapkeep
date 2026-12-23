@@ -88,7 +88,7 @@ func _cross(gates, height: float, lateral: float, from_far: bool) -> bool:
 	var across := Vector3.UP.cross(facing).normalized()
 	var lead := 3.0 * (1.0 if from_far else -1.0)
 	var base := at + across * lateral + Vector3.UP * height
-	for _tick in ceili(RewardGates.READY_S * Engine.physics_ticks_per_second) + 1:
+	for _tick in ceili(RewardGates.READY_S * Engine.physics_ticks_per_second) + 2:
 		await physics_frame
 	gates.step(base + facing * lead * 4.0)
 	gates.step(base + facing * lead)

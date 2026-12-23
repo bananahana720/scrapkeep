@@ -88,6 +88,11 @@ func _run() -> void:
 		Push.pad(root, JOY_BUTTON_A)
 		await _frames(2)
 		_t.check("S5-3 A with %s open starts nothing" % page, flow.state_name() == "title" and _game.screens.overlay_open(), "state %s" % flow.state_name())
+		# The A above has turned the help to its second page: from there B goes back to the first.
+		if _game.screens.help_open() and _game.screens._help_node.page > 0:
+			Push.pad(root, JOY_BUTTON_B)
+			await _frames(2)
+			_t.check("S5-3 B turns the help back to its first page", _game.screens.help_open() and _game.screens._help_node.page == 0, "page %d" % _game.screens._help_node.page)
 		Push.pad(root, JOY_BUTTON_B)
 		await _frames(2)
 		_t.check("S5-3 B closes %s" % page, not _game.screens.overlay_open() and flow.state_name() == "title", "state %s" % flow.state_name())

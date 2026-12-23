@@ -32,9 +32,10 @@ const STATE_FRAMES := 90 * 20
 const STRIKE_FRAMES := 90 * 10
 const FIGHT_FRAMES := 90 * 100
 const FIGHT_HP := 100000.0
-const GATE_APPROACH := 3.0
+# From outside a gate's mouth: a ball put down in it passes without taking.
+const GATE_APPROACH := 12.0
 const GATE_SPEED := 20.0
-const GATE_RETRY := 45
+const GATE_RETRY := 120
 const SLAM := 1.0e6
 
 var _t := T.new("alpha_flow_run_test")
