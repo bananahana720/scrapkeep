@@ -12,6 +12,7 @@ const Profile := preload("res://src/core/profile.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
+const MachineNear := preload("res://tests/support/machine_near.gd")
 
 # Longer than a beat of any track (moss_bubble.gd _beat_release_ready).
 const A_BEAT_S := 0.5
@@ -101,6 +102,8 @@ func _run() -> void:
 	_bubble = _game.get_node("Workshop").bubble
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
+	# The pack fights below are the crowd score emitted by hand, which is one only with a machine near.
+	MachineNear.stand(_game)
 	for i in 4:
 		await physics_frame
 	# The stage card and the driving lesson hold the screen at a run's start, and lines wait for them.
