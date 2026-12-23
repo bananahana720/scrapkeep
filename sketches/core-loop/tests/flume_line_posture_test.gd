@@ -77,9 +77,11 @@ func _run() -> void:
 	w = game.flow.warden
 	t.check("death resets the line", w.mount_driver != prior and w.mount_driver.swing.lift == 0.0 and not w.mount_driver.swing.hooked)
 	w.mount_driver.swing.lift = 0.6
-	game.flow.enter_stage(1, Vector3.ZERO, false)
+	game.flow.enter_stage(3, Vector3.ZERO, false)
 	await _beside_the_ring()
 	t.check("the next park has its readiness ring", readiness.visible)
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await _frames(3)
 	t.check("no pump on the Dam", not game.flow.warden.mount_driver is Pump)
 	var all := ClassDef.all()
 	t.eq("pilot roster", all.size(), 7)
