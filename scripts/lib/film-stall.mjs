@@ -15,7 +15,6 @@ export function stallWatch(fps) {
   };
 }
 
-// Has the bot reached its goal, or given up? A run asked to play on to the title still has its ending to show after the win.
 export function botFinished(log, game) {
   const goal = game.includes("--self-play-until=title")
     ? "back at the title|ending stalled"
