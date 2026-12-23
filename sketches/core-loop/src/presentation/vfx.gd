@@ -301,7 +301,6 @@ func setup(ctx_ref, staged := false) -> void:
 func wire_optional() -> void:
 	var events = ctx.events
 	SignalWire.listen(events, "field_tool", _on_tool)
-	SignalWire.listen(events, "beacon_unsealed", _on_unsealed)
 	SignalWire.listen(events, "heft_class_changed", _on_heft_class)
 	SignalWire.listen(events, "world_fact", _on_world_fact_fx)
 	SignalWire.listen(events, "stage_entered", func(_stage: int, _retry: bool): stop_embers())
@@ -359,17 +358,6 @@ func _on_ambush_ended(_id: String, won: bool, at: Vector3) -> void:
 
 func _on_bet_resolved(_id: String, won: bool, _stake: int, at: Vector3) -> void:
 	glyph("bet_resolved", at + Vector3.UP * 5.0, 0.6, 2.6 if won else 1.0, 0.5, Vector3.ZERO, "star" if won else "cross", Palette.ARC if won else Palette.RUST)
-
-
-func _on_unsealed(stage: int) -> void:
-	var at := player.shown_position() as Vector3
-	var radius := 12.0
-	if ctx.terrain != null:
-		at = ctx.terrain.beacon_point(stage)
-	if ctx.flow != null and ctx.flow.has_method("stage_def"):
-		radius = float(ctx.flow.stage_def().get("beacon_radius", radius))
-	glyph("beacon_unsealed", at + Vector3.UP * 6.0, 1.0, 6.0, 0.6)
-	glyph("beacon_unsealed", at + Vector3.UP * 0.3, 2.0, radius, 0.7, Vector3.UP, "ring")
 
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:
