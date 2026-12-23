@@ -7,7 +7,7 @@ const Pump := preload("res://src/combat/warden_flume.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
-var t := T.new("park_reactor_contact_grace_test")
+var t := T.new("dam_contact_grace_test")
 var game
 
 

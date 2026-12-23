@@ -5,7 +5,7 @@ const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
-var t := T.new("park_reactor_jump_release_test")
+var t := T.new("dam_jump_release_test")
 var game
 
 
