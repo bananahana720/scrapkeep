@@ -188,7 +188,6 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true, "bank": true},
 		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
-		{"path": "res://assets/models/park/dam_incline_ledges.glb", "range_m": 420.0, "shadow": false},
 	],
 	"landmark_penstock_tower": [
 		{"path": "res://assets/models/park/spillway_penstock.glb", "range_m": 568.0, "shadow": true},
@@ -1452,8 +1451,14 @@ static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictiona
 				water.reflect_on(part)
 	if relief.has("feet"):
 		var kit := IndustrialKit.new()
+		var foot_width := 1.3
+		var foot_half := foot_width * 0.89 + 0.4
 		for foot: Vector3 in relief.feet:
-			kit.pier(foot, sites.height(Vector2(foot.x, foot.z)) - 1.0, 1.3)
+			var low := INF
+			for dx: float in [-foot_half, 0.0, foot_half]:
+				for dz: float in [-foot_half, 0.0, foot_half]:
+					low = minf(low, sites.height(Vector2(foot.x + dx, foot.z + dz)))
+			kit.pier(foot, low - 1.0, foot_width)
 		var piers := kit.mount(works, "Piers", "sluice")
 		piers.visibility_range_end = relief.range_m
 
