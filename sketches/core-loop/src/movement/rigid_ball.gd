@@ -263,6 +263,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	_launched = _launched or held or (kit != null and kit.line_state == Augments.LINE_SMASH)
 	if not body_state.linear_velocity.is_finite():
 		body_state.linear_velocity = Vector3.ZERO
+	state.swing_on_rope(Augments.swings(kit, origin, state.swing > 0.0), delta)
 	_publish_kit(body_state)
 
 	if Augments.holding(kit):

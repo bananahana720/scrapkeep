@@ -634,6 +634,8 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 		and (kit.hooked or kit.line_end == "let_go" or chain.grace_left > 0.0)
 	var previous: Vector3 = kit.anchor
 	Augments.attach(kit, ball_position(), point, normal, body)
+	if Augments.swings(kit, ball_position(), false):
+		state.swing_from_catch()
 	var hook: Vector3 = kit.anchor
 	kit.grip = Grip.of(body, heft(), tuning.pole_flail())
 	events.grapple_fired.emit(point)
