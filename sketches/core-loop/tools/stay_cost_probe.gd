@@ -196,6 +196,8 @@ func _stays(step: int) -> void:
 	var near := 0
 	var bolts := 0
 	var came := {}
+	var most := 0
+	var limit := 0
 	circled = 0
 	beside = 0
 	for number in range(1, seeds + 1):
@@ -219,6 +221,8 @@ func _stays(step: int) -> void:
 			var holds: bool = field != null and field.carry.seconds_left() > 0.0
 			bolts += int(holds and not held)
 			held = holds
+			most = maxi(most, get_nodes_in_group("enemy").size())
+			limit = maxi(limit, g.world.director.cap())
 			if i % HZ == 0:
 				near = maxi(near, g.world.get_tree().get_nodes_in_group("enemy").filter(func(e):
 					return e.global_position.distance_to(g.player.shown_position()) < NEAR_M).size())
@@ -233,5 +237,5 @@ func _stays(step: int) -> void:
 			by[source] = snappedf(float(by.get(source, 0.0)) + lost[source], 0.1)
 		costs.append(snappedf(total, 0.1))
 	var mean: float = costs.reduce(func(a, b): return a + b, 0.0) / costs.size()
-	print("STAY step=%d seconds=%d health lost to machines mean=%.1f of %.0f each=%s most near=%d bolts picked up=%d by=%s beside the place %d%% of the time, its own machines standing at the end, all seeds %s" % [
-		step, int(STAY_S), mean, g.run.max_hp, costs, near, bolts, by, roundi(100.0 * beside / maxi(1, circled)), came])
+	print("STAY step=%d seconds=%d health lost to machines mean=%.1f of %.0f each=%s most near=%d most alive at once=%d with a limit of %d for the ordinary ones, bolts picked up=%d by=%s beside the place %d%% of the time, its own machines standing at the end, all seeds %s" % [
+		step, int(STAY_S), mean, g.run.max_hp, costs, near, most, limit, bolts, by, roundi(100.0 * beside / maxi(1, circled)), came])

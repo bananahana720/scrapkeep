@@ -78,6 +78,7 @@ func _full_park(stage: int) -> void:
 	_fill(at)
 	t.check("stage %d: the park is full" % stage, g.world.director_held() >= g.world.director.cap(),
 		"%d of %d" % [g.world.director_held(), g.world.director.cap()])
+	var most := 0
 	for step in range(1, _place().steps() + 1):
 		var group := _of(step)
 		t.check("stage %d: step %d is raised in a full park" % [stage, step], _place().raise() and _place().step == step)
@@ -86,6 +87,9 @@ func _full_park(stage: int) -> void:
 		var kinds := _came(step).map(func(enemy): return enemy.kind)
 		t.eq("stage %d: step %d brings its machines to a full park" % [stage, step], kinds, range(int(group.count)).map(func(_i): return group.kind))
 		t.check("stage %d: and step %d brings them soon" % [stage, step], took >= 0.0, "%.2f s" % took)
+		most = maxi(most, get_nodes_in_group("enemy").size())
+	# The Warden is one of them. The ordinary ones are filled up to the limit again before every step lands.
+	print("MOST stage %d: %d machines alive at once with every step up, the limit for the ordinary ones is %d" % [stage, most, g.world.director.cap()])
 
 
 # The ball stands where the first of them would land until it is given up.
