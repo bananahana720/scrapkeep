@@ -41,7 +41,9 @@ uniform vec4 lane = vec4(0.0, 1e4, 0.0, 0.0);
 
 // Fast water full of air throws light back.
 const vec3 AIRED = vec3(0.105, 0.215, 0.140);
-const vec3 LEAFY = vec3(0.075, 0.140, 0.070);
+// Shallow water over red ground: its own green, and what it keeps of the red it mirrors.
+const vec3 LEAFY = vec3(0.055, 0.150, 0.075);
+const vec3 LEAFY_MIRROR = vec3(0.80, 1.0, 0.90);
 const vec3 MILKY = vec3(0.330, 0.450, 0.380);
 
 const float STANDING_M = 10.0;
@@ -140,7 +142,7 @@ void fragment() {
 		float aired = lip_m > 0.0 ? max(steep, airy) : 0.0;
 		w.silt = mix(mix(OLIVE, LEAFY, greens), AIRED, aired);
 		w.chop *= 1.0 - 0.6 * aired;
-		w.gloss = 1.0 - 0.15 * aired - 0.3 * greens;
+		w.gloss = 1.0 - 0.15 * aired - 0.4 * greens;
 		float milky = 0.0;
 		if (aired > 0.0) {
 			float strings = texture(water_foam, run / vec2(90.0, 9.0)).r * 0.65 + texture(water_foam, run / vec2(38.0, 4.0) + 0.37).b * 0.35;
@@ -164,14 +166,14 @@ void fragment() {
 			}
 		}
 		w.silt = mix(w.silt, MILKY, milky * 0.75 * (1.0 - w.stirred));
-		w.swallows = 1.3 + 1.3 * w.stirred + aired + 2.0 * greens * (1.0 - w.stirred);
+		w.swallows = 1.3 + 1.3 * w.stirred + aired + 3.5 * greens * (1.0 - w.stirred);
 		WaterFace f = water_face(w, frame, VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 		// Foam on a front that hurts is mud whipped up.
 		vec3 mud = mix(vec3(1.0), vec3(0.62, 0.44, 0.30), w.stirred * f.white) * shade * mix(vec3(1.0), vec3(1.02, 1.09, 1.10), airy * (1.0 - w.stirred));
 		ALBEDO = f.albedo * mud;
 		EMISSION = f.emission;
 		NORMAL = f.normal;
-		RADIANCE = f.mirror;
+		RADIANCE = f.mirror * vec4(mix(vec3(1.0), LEAFY_MIRROR, greens * (1.0 - w.stirred)), 1.0);
 		ROUGHNESS = f.rough;
 		SPECULAR = f.specular;
 		BACKLIGHT = f.back * mud;
