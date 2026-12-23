@@ -149,6 +149,8 @@ const RIB_LINGERS_S := 0.15
 const RIB_SPOTS: Array[Vector2] = [Vector2(-0.6, 0.55), Vector2(0.6, -0.1), Vector2(-0.3, 0.2), Vector2(0.6, 0.55), Vector2(-0.6, -0.1), Vector2(0.3, 0.2)]
 # So fast the lens goes through a rib that parts it from its next place.
 const RIB_PACE := 30.0
+# The most a sheer wall's face leans up, as the height of its normal.
+const SHEER := 0.3
 const SEAM_M := 0.1
 # Ground that asks for this much more lift than the picture allows stands before the ball.
 const COVERED_M := 0.3
@@ -271,6 +273,7 @@ var _lens_roofed := false
 var _opened := 0.0  # Degrees the picture is wider than it would be without the ground.
 var _lens_low := false  # Only a wall lets the lens this near the ground, and it keeps that right until it is clear.
 var _in_rock := false  # The lens stands in the rock of a wall, or is on its way out of it.
+var _sheer := false  # The wall the lens was last kept before is nearly upright.
 var _walled := false  # A wall that does not count as ground stands behind the ball.
 var _tilt := 0.0  # How far up the last picture looked.
 var _passes := 0.0  # How far the ground before the lens is gone while the lens goes through it.
@@ -1108,8 +1111,13 @@ func _ball_shown(ball: Vector3) -> bool:
 	if not _land_eye.is_finite():
 		return false
 	var eye := ball + yaw_basis() * _land_eye
+	return _whole_from(eye, ball) and (_passes > 0.5 or _sees(eye, ball))
+
+
+# Whether the picture is high enough for the whole ball from there.
+func _whole_from(eye: Vector3, ball: Vector3) -> bool:
 	var local := cam.global_basis.inverse() * (ball - eye)
-	return absf(local.y) + ROOM_BALL_R < -local.z * tan(deg_to_rad(cam.fov) * 0.5) and (_passes > 0.5 or _sees(eye, ball))
+	return absf(local.y) + ROOM_BALL_R < -local.z * tan(deg_to_rad(cam.fov) * 0.5)
 
 
 func _sees(at: Vector3, ball: Vector3) -> bool:
@@ -1184,7 +1192,13 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 		return
 	# A wall the ball rolls towards pushes the lens before it. The lens goes on to its place with the pace that leaves.
 	var stay := ball + frame * (last if last.is_finite() else goal)
+	var walled := _walled
+	# With a place before a sheer wall that wall pushes too, or the ball would take the lens along into the rock.
+	_walled = walled and not (way == LensWay.SIDE and _sheer)
 	var pushed := _out_of_ground(stay, ball, floor_at)
+	if walled and not _walled and not _whole_from(pushed, ball):
+		_walled = true
+		pushed = _out_of_ground(stay, ball, floor_at)
 	var spent := (pushed - stay) / _picture_step()
 	var on := spent.dot(pushed.direction_to(at))
 	var left := clampf(sqrt(maxf(on * on + PUSH_PACE * PUSH_PACE - spent.length_squared(), 0.0)) - on, 0.0, pace)
@@ -1673,6 +1687,7 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 	var opposite := near - across * 4.5
 	var first := near if oblique == 0.0 else edge
 	var second := edge if oblique == 0.0 else near
+	_sheer = normal.y < SHEER
 	for point: Vector3 in [first, second, opposite, near + across * 2.25, near - across * 2.25,
 			ball + (high + across) * 4.6, ball + (high - across) * 4.6, ball + high * 4.6,
 			ball + (back + across) * 4.5, ball + (back - across) * 4.5]:

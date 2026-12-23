@@ -63,6 +63,9 @@ float chase_coverage(vec3 chase_eye, mat4 chase_view) {
 	float chase_visible = chase_lens * mix(chase_edge, 1.0, smoothstep(0.88, 1.0, chase_fraction));
 	// Ground that climbs towards the eye still lies well under the line of sight, so what counts as deck climbs too.
 	float chase_deck = -0.95 + 0.6 * max(0.95 - dot(chase_ball, chase_view[1].xyz), 0.0) * (1.0 - chase_fraction);
+	// An eye well under the ball looks up at it. No floor the ball rides on lies on that line, but a wall does.
+	float chase_under = dot(chase_ball, chase_view[1].xyz);
+	chase_deck -= chase_under * (1.0 - chase_fraction) * smoothstep(0.7, 0.95, chase_under);
 	chase_visible = mix(1.0, chase_visible, smoothstep(chase_deck, chase_deck + 0.5, chase_height));
 	return min(chase_visible, chase_kept);
 }
