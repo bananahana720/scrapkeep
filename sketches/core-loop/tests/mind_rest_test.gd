@@ -52,6 +52,9 @@ func _win(then: Callable) -> void:
 	for i in 200:
 		await physics_frame
 	await Harness.fight(game, mod, 2000)
+	for i in 3:
+		await process_frame
+	_t.check("nothing is marked as the thing to hit any more", not game.flow.in_play() and not game.hud.boss_spot.is_visible_in_tree())
 	await then.call(game, mod)
 	game.free()
 

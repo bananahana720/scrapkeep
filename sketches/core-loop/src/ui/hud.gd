@@ -625,7 +625,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
-	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
+	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, boss_spot, why_callout, damage_numbers, pickup_lines])
 	add_child(_strike_ring)
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
 
