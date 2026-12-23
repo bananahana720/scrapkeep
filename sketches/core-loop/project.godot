@@ -61,6 +61,10 @@ horde_sight_ball={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+ground_tile={
+"type": "sampler2D",
+"value": "res://assets/textures/ground_tile.png"
+}
 ground_trail={
 "type": "sampler2DArray",
 "value": ""

@@ -1,0 +1,15 @@
+{
+ "assets": [
+  {
+   "id": "ground_tile",
+   "path": "res://assets/textures/ground_tile.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/shaders/ground_canyon.gdshaderinc",
+   "provenance": {
+    "recipe": "tools/bake_ground_tile.gd",
+    "source": "Original: two bent patch fields, loose stones and the tone of their faces, worked out from hashes; no scan"
+   }
+  }
+ ]
+}
