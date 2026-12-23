@@ -297,7 +297,7 @@ func step(w, delta: float) -> void:
 				_hurt(w, "timber")
 	if rel.z < 0.0:
 		return
-	if not Count.skims(speed) and not riding:
+	if not riding and not Count.takes(v, player.held_heading()):
 		return
 	if v.z <= 0.0:
 		_leave(w)
