@@ -12,6 +12,7 @@ extends SceneTree
 #   --seed=<n>           another bot run
 #   --minutes=<n>        stop after this much game time
 #   --turn=bot           do not place the knocked wall where the bot misses it
+#   --table=<name>       another stage table; refused, since its list would not be a player's
 
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
@@ -47,8 +48,7 @@ func _initialize() -> void:
 		return
 	_game = Game.new()
 	_game.test_mode = true
-	# The parks a player gets, not the test table.
-	_game.table = Game.LAUNCH_TABLE
+	_game.table = String(_args.get("table", Game.LAUNCH_TABLE))
 	root.add_child(_game)
 
 
@@ -70,6 +70,10 @@ func _row(moment: String, speaker: String, id: String, what: String) -> void:
 
 
 func _start() -> void:
+	if _game.ctx.stages != Game.TABLES[Game.LAUNCH_TABLE]:
+		printerr("lines_run: refused, this is a test map and a player never sees it")
+		quit(2)
+		return
 	_driver = BotDriver.new(_game, "skipper", int(_args.seed))
 	_driver.class_index = BotDriver.class_index_for(0, String(_args.pilot))
 	if _args.first == "0":
