@@ -10,6 +10,7 @@ const ParkEvents := preload("res://src/core/park_events.gd")
 const Director := preload("res://src/world/director.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkLand := preload("res://src/world/park/park_land.gd")
+const RisingAir := preload("res://src/world/rising_air.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 
 const SCHEMA := "scrapkeep-park/1"
@@ -590,6 +591,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_site(out, id, row, rows)
 		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
 			_add(out, id, "finish", "unknown machinery finish")
+		var wrong := carries_wrong(row)
+		if wrong != "":
+			_add(out, id, "carries_s", wrong)
 		if row.has("sag_m") and not (row["kind"] == "cable" and _is_num(row["sag_m"]) and float(row["sag_m"]) >= 0.0 and float(row["sag_m"]) <= ROPE_SAG_M):
 			_add(out, id, "sag", "sag_m draws a cable as a steel rope that hangs 0 to %s m" % ROPE_SAG_M)
 		for key in CONTRAPTION_KEYS[row["kind"]]:
@@ -630,6 +634,13 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		if pilot != "" and ClassDef.by_id(pilot) == null:
 			_add(out, id, "reference", "pilot %s is no class id" % pilot)
 	return out
+
+
+static func carries_wrong(row: Dictionary) -> String:
+	var least := RisingAir.UNTOUCHED_S + RisingAir.SIGN_S
+	if not row.has("carries_s") or (row["kind"] == "thermal" and _is_num(row["carries_s"]) and row["carries_s"] >= least):
+		return ""
+	return "only rising air has carries_s, a number of at least %.0f" % least
 
 
 # One rope over one wheel: the skip and the cage hang a wheel's width apart with the wheel between them.
@@ -713,6 +724,8 @@ static func _landmark(out: Array, landmark: Dictionary, ctx: Dictionary) -> void
 		if not MOUNTINGS.get(family, []).has(landmark["warden"]["mounting"]):
 			_add(out, id, "mounting", "%s is not a mounting of %s (%s)" % [landmark["warden"]["mounting"], family,
 				str(MOUNTINGS.get(family, []))])
+	if landmark.has("start_high_m") and not (_is_num(landmark["start_high_m"]) and float(landmark["start_high_m"]) > 0.0):
+		_add(out, id, "start_high_m", "how high a ball may be and still start the fight is a number of metres over 0")
 	if landmark.has("smoke"):
 		_fields(out, id, landmark["smoke"], LANDMARK_SMOKE_FIELDS)
 	_fields(out, id, landmark["bay_dock"], SLOT_FIELDS)

@@ -1346,14 +1346,17 @@ func _place_beacon() -> void:
 	var def := stage_def()
 	var seconds: float = beacon_seconds_override if beacon_seconds_override >= 0.0 else def["beacon_seconds"]
 	var radius: float = def["beacon_radius"]
+	var start_high := INF
 	var stops: Array = []
 	if ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		var park_map := load(PARK_MAP_PATH) as Script
 		if park_map != null and is_instance_of(map, park_map) and map.ok:
 			radius = map.reach_m
+			start_high = map.start_high_m
 			stops = map.goal_stops
 	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius, ctx.terrain if ctx.stages == ParkDefs else null)
+	beacon.start_high_m = start_high
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false
@@ -1479,7 +1482,8 @@ func physics_step(delta: float) -> void:
 			if _held:
 				_rescue_if_fallen(ball)
 				return
-			var done: bool = beacon.advance(delta, ball, sealed)
+			var low: bool = ctx.player.state.grounded or beacon.low_enough(ball, ctx.terrain.height(ball.x, ball.z))
+			var done: bool = beacon.advance(delta, ball, sealed, low)
 			if sealed:
 				var charge: float = 1.0 - warden_integrity()
 				beacon.show_progress(beacon.duration * minf(SEALED_CAP, charge))
@@ -1487,7 +1491,7 @@ func physics_step(delta: float) -> void:
 				var yard_waiting: bool = gate != null and gate.yard_ahead() and not bool(warden.get_meta("starts_on_sight", false))
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
 				var called: bool = on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
-				if called and (not warden.has_method("in_sight_of") or warden.in_sight_of(ball)):
+				if called and low and (not warden.has_method("in_sight_of") or warden.in_sight_of(ball)):
 					_engage()
 				else:
 					_read_sighting(ball)
