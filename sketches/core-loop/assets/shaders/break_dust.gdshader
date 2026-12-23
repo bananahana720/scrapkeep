@@ -21,8 +21,8 @@ float _noise(vec2 p) {
 	vec2 f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(
-		mix(_hash(i), _hash(i + vec2(1.0, 0.0)), u.x),
-		mix(_hash(i + vec2(0.0, 1.0)), _hash(i + vec2(1.0, 1.0)), u.x),
+		mix(_hash(i), _hash(floor(i + vec2(1.5, 0.5))), u.x),
+		mix(_hash(floor(i + vec2(0.5, 1.5))), _hash(floor(i + 1.5)), u.x),
 		u.y
 	);
 }
