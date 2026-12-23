@@ -82,6 +82,7 @@ func _run() -> void:
 		_deck(2, 1)
 		_lens()
 		_told()
+		await _over()
 		await _folds()
 	StageLocks.active = locks
 	quit(t.verdict())
@@ -223,6 +224,40 @@ func _told() -> void:
 		t.eq("plant: unseen, %s reads as untold" % source, BotFairness.classify(source, [], [], {}), "untelegraphed")
 		t.check("a ball off the mark is not covered", not rig.telegraphs(at + Vector3.RIGHT * 20.0)[0].covers)
 		rig.drain(0)
+
+
+# With the last break every mark of his fight goes out: the falling beam, and the dive of the rack he called.
+func _over() -> void:
+	var at: Vector3 = fight.centre + Vector3.UP
+	fight.lose(2)
+	player.reset_to(at + Vector3.RIGHT * 14.0, Vector3.ZERO)
+	var rack := []
+	for tick in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+		rack = _rack()
+		if not rack.is_empty():
+			break
+	if not t.check("a break calls a rack", not rack.is_empty()):
+		return
+	var lane = rack[0].commit_formation_lane(rack[0].global_position, Vector3.FORWARD, 20.0, 4.0)
+	if fight.rig.falls.is_empty():
+		fight.rig.loosen(warden.terrain, at)
+	var beam = fight.rig.falls[0].ring
+	t.check("before the win both threaten", lane.is_visible_in_tree() and beam.is_visible_in_tree())
+	var kills := []
+	for drone in rack:
+		drone.died.connect(func(_at, _scrap): kills.append(1))
+	fight.lose(0)
+	t.eq("the win calls the rack off", _rack().size(), 0)
+	t.eq("nothing is left to fall", fight.rig.falls.size(), 0)
+	t.eq("a rack called off gives no kills", kills.size(), 0)
+	await process_frame
+	await process_frame
+	t.check("both marks are gone from the ground", not is_instance_valid(lane) and not is_instance_valid(beam))
+
+
+func _rack() -> Array:
+	return get_nodes_in_group("enemy").filter(func(foe): return foe.kind == "swarm_remnant" and not foe.is_dead())
 
 
 # After the last break the torn lid falls shut, and a new fight's plate stands again.
