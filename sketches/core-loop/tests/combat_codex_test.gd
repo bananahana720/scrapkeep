@@ -388,11 +388,14 @@ func _spillway_tricks(home: Vector3) -> void:
 	var flap: Node3D = _w9_spawn("ramp_flipper", home + Vector3(-6.0, 0.0, 6.0))
 	flap.target = player
 	flap._warn(_w9_to(flap))
+	var moved: Vector3 = player.state.velocity
+	player.state.velocity = flap.up_way() * 16.0
 	player.state.tier = SpeedTier.FAST
 	flap.phase = flap.Phase.LIVE
 	flap._t = 0.0
 	flap._go_live()
 	player.state.tier = tier
+	player.state.velocity = moved
 	_report("flap_ride", _combat.discovered.has("flap_ride") and flap.rides == 1 and flap.flings == 0 and not fleet.holds.held(flap),
 		"a FAST ball rode a sluice flap, never held (rides %d)" % flap.rides)
 

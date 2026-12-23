@@ -136,7 +136,8 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	_side = heading.cross(Vector3.UP).normalized() if heading.length() > 1.0 else Vector3.RIGHT
 	if _strafe < 0.0:
 		_side = -_side
-	if int(_player().speed_tier()) >= RIDE_TIER:
+	var player = _player()
+	if player != null and player.speed_tier() >= RIDE_TIER:
 		_side = heading.normalized()
 	if heading.length() > 1.0:
 		_kicker_dir = heading.normalized()
@@ -194,6 +195,11 @@ func is_ramp() -> bool:
 	return _stands
 
 
+# Which way a ball has to roll to go up the plate.
+func up_way() -> Vector3:
+	return _kicker_dir if _steep else _side
+
+
 func _fling(player) -> void:
 	flings += 1
 	hit_player.emit(FLING_DAMAGE, Vector3.ZERO)
@@ -209,7 +215,7 @@ func _ride_up() -> bool:
 	if absf(off.y) > PLATE_HIGH or Vector2(off.x, off.z).length() > grown(PLATE_RADIUS):
 		return false
 	var way: Vector3 = player.planar_velocity().normalized()
-	if way.dot(_kicker_dir if _steep else _side) < RIDE_FROM:
+	if way.dot(up_way()) < RIDE_FROM:
 		return false
 	_rode = true
 	_ride(way * RIDE_KICK, DOUBLE_SNAP_RIDE_UP if _steep else RIDE_UP)

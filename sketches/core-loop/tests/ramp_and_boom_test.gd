@@ -121,7 +121,7 @@ func _plate_is_a_ramp() -> void:
 		var at: Vector3 = unit.telegraph().center
 		while unit.phase == unit.Phase.WARN and unit.windup_run() < 0.7:
 			await physics_frame
-		var row := await _roll(at, speed, 0.3, 0.7)
+		var row := await _roll(at, speed, 0.3, 0.7, unit.up_way())
 		t.check("%.0f m/s goes up the snapping plate with all its speed" % speed, unit.rides == 1 and hits.is_empty() and row["low"] > speed - 1.0 and row["turned"] < 1.0 and row["top"] > 1.0,
 			"rides %d, slowest %.1f m/s, %.1f m up, turned %.1f" % [unit.rides, row["low"], row["top"], row["turned"]])
 	var late = await _warning("ramp_flipper", 12.0)
@@ -131,9 +131,7 @@ func _plate_is_a_ramp() -> void:
 	while not late.is_ramp():
 		await physics_frame
 	t.check("the plate stands on after the attack without a red mark", late.phase == late.Phase.ROAM and late.telegraph() == null, "")
-	var row := await _roll(where, 14.0, 0.3, 0.7)
-	if late.rides == 0:
-		row = await _roll(where, 14.0, 0.3, 0.7, Vector3.LEFT)
+	var row := await _roll(where, 14.0, 0.3, 0.7, late.up_way())
 	t.check("and lifts a ball that rolls over it", late.rides == 1 and row["top"] > 1.0 and row["low"] > 13.0, "rides %d, %.1f m up" % [late.rides, row["top"]])
 	await _frames(roundi(hz * Flipper.STANDS_S))
 	t.check("then it folds", not late.is_ramp(), "")
@@ -145,6 +143,8 @@ func _boom_misses_and_sticks() -> void:
 		await physics_frame
 	var row := await _roll(_ground(START.x, START.y), 12.0, 0.35, 0.7)
 	t.check("the boom does a rolling ball no harm", hits.is_empty() and unit.struck == 0 and row["low"] > 11.0 and row["turned"] < 1.0, "slowest %.1f m/s, hits %s" % [row["low"], hits])
+	while unit.phase == unit.Phase.LIVE:
+		await physics_frame
 	t.check("and sticks in the ground", unit.is_stuck() and unit.telegraph() == null, "")
 	# From the tip towards the tug.
 	var tug: Vector3 = unit.global_position

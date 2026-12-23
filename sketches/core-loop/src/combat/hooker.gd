@@ -48,7 +48,8 @@ func _configure(threat: float) -> void:
 	attack_range = 22.0
 	lane_length = LANE_LENGTH
 	lane_width = LANE_WIDTH
-	anchor_at = Vector3(0.0, POST_HEIGHT - CREW_HALF, 0.0)
+	# Where the arm sits beside the post.
+	anchor_at = Vector3(0.9, POST_HEIGHT - CREW_HALF, 0.0)
 	keep_near = 12.0
 	rating = RATING_BASE + RATING_PER_THREAT * (threat - 1.0)
 	_bind_whip_bus()
