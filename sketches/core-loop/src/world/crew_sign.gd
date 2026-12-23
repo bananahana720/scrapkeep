@@ -1,7 +1,8 @@
 extends Node3D
 
-# A crew's sign: the activity's own shape, built the way its world's crews build. Steel: two cut
-# plates welded crosswise on a pipe, one caged lamp over them. Boards: a three-sided box of painted
+# A crew's sign: a picture of what waits here, built the way its world's crews build. Steel: the
+# picture in cream enamel on a dark plate that turns on its pipe to face the ball, one caged lamp
+# over it. Boards: a three-sided box of painted
 # planks on a square timber, the shape sawn out, oiled paper behind the cut and a lantern inside. Pennant: the shape sewn on a
 # streaming cloth from a stayed mast, a caged lamp on top. All read from any side.
 # Lamp on: something waits here. Lamp blinking: it is running. Lamp out and the sign hanging by a
@@ -19,8 +20,14 @@ const Pennant := preload("res://assets/shaders/crew_pennant.gdshader")
 
 enum {WAITING, RUNNING, DONE}
 
-const WIDTH_M := 2.1
-const CENTRE_M := 6.0
+# Wide enough that the picture is told apart from 90 m, before the road has gone past it.
+const WIDTH_M := 3.2
+const CENTRE_M := 6.6
+# Smaller than this it is a stake beside a pickup, seen from close by on every side.
+const FACING_M := 1.5
+const BACKING := 1.3
+const ENAMEL := Color("20272a")
+const TURN_SHARE := 0.06
 const BLINK_HZ := 0.8
 # Swung about its one remaining bolt until the shape's middle hangs under it.
 const HANG_RAD := 0.95
@@ -28,7 +35,7 @@ const BOLT := 0.36
 const FALL_SECONDS := 0.8
 const FALL_RAD := 1.5
 const KNOCK_M := Tuning.RADIUS + SignMeshes.PIPE_RADIUS_M + 0.1
-const LAMP_COLOR := Palette.AMBER
+const LAMP_COLOR := Palette.LEDGER_CREAM
 const LAMP_ENERGY := 2.2
 # The lit paper in the boards is far wider than a bulb, so it burns lower or the shape blooms away.
 const LANTERN_ENERGY := 0.7
@@ -109,7 +116,7 @@ func _build(tint: Color) -> void:
 			_plates = _pennant(tint)
 			_rig_mast()
 		_:
-			_plates = _plate_pair("Plate", shape, tint, _width)
+			_plates = _enamel(tint) if _width > FACING_M else _plate_pair("Plate", shape, tint, _width)
 			_weld()
 	_plates.position = -_hinge.position
 	_hinge.add_child(_plates)
@@ -127,11 +134,29 @@ func _ready() -> void:
 func _cage_lamp() -> void:
 	var lamp_size := _width * 0.13
 	var cage := _part("Cage", SignMeshes.cage(lamp_size), _iron())
-	cage.position.y = _width * 0.5 + lamp_size * 1.4
+	cage.position.y = _width * 0.5 * (BACKING if _turns() else 1.0) + lamp_size * 1.4
 	_head.add_child(cage)
 	_lamp = _part("Lamp", SignMeshes.bulb(lamp_size), _bulb)
 	_lamp.position.y = cage.position.y
 	_head.add_child(_lamp)
+
+
+# The picture on both faces of one dark plate with a cream edge.
+func _enamel(tint: Color) -> Node3D:
+	var plate := Node3D.new()
+	plate.name = "Plate"
+	var paint := _cut_away(PropMeshes.weathered_material(tint, 0.6, 0.0))
+	var mesh := face(shape, _width, style)
+	for turn in 2:
+		var view := _part("Sheet%d" % turn, mesh, paint)
+		view.basis = Basis(Vector3.UP, turn * PI)
+		view.position.z = 0.045 - turn * 0.09
+		plate.add_child(view)
+	var side := _width * BACKING
+	plate.add_child(_part("Edge", PropMeshes.cached_mesh("crew_sign_edge:%.2f" % side, _backing_mesh.bind(side + 0.2, 0.05)), paint))
+	plate.add_child(_part("Backing", PropMeshes.cached_mesh("crew_sign_backing:%.2f" % side, _backing_mesh.bind(side, 0.09)),
+			_cut_away(PropMeshes.weathered_material(ENAMEL, 0.5, 0.1))))
+	return plate
 
 
 # Rust bleeds where the plates are welded to the pipe, and at the pipe's foot.
@@ -140,7 +165,7 @@ func _weld() -> void:
 	var mesh := PropMeshes.cached_mesh("crew_sign_collar", _collar_mesh)
 	_collar = _part("Collar", mesh, rust)
 	_head.add_child(_collar)
-	_collar.position.y = -_width * 0.5
+	_collar.position.y = -_width * 0.5 * (BACKING if _turns() else 1.0)
 	_lean.add_child(_part("Foot", mesh, rust))
 
 
@@ -151,7 +176,7 @@ func _lantern_box(tint: Color) -> Node3D:
 	var side := _width * SignMeshes.BOARD_MARGIN
 	var inset := side / (2.0 * sqrt(3.0))
 	# Old paint, dark enough that the lit cut stands out of it.
-	var paint := _cut_away(PropMeshes.weathered_material(tint.darkened(0.4), 0.85, 0.0, 0.0, "", false))
+	var paint := _cut_away(PropMeshes.weathered_material(ENAMEL, 0.85, 0.0, 0.0, "", false))
 	var mesh := face(shape, _width, style)
 	for turn in 3:
 		var view := _part("Sheet%d" % turn, mesh, paint)
@@ -238,7 +263,7 @@ func set_height(centre: float) -> void:
 
 
 func top_height() -> float:
-	return _centre + _width * 0.5 + _width * 0.3
+	return _centre + _width * 0.5 * (BACKING if _turns() else 1.0) + _width * 0.3
 
 
 func set_state(next: int) -> void:
@@ -265,6 +290,20 @@ func flag(glyph: String, tint := Color.WHITE) -> void:
 
 func lamp_lit() -> bool:
 	return state != DONE
+
+
+func _turns() -> bool:
+	return style == "steel" and _width > FACING_M
+
+
+# The plate comes round to whoever is rolling up, and stops turning when the place is done.
+func turn_to(ball: Vector3) -> void:
+	if not _turns() or fallen or state == DONE or not is_inside_tree():
+		return
+	var way := ball - global_position
+	if Vector2(way.x, way.z).length_squared() < 16.0:
+		return
+	_head.global_rotation.y = lerp_angle(_head.global_rotation.y, atan2(way.x, way.z), TURN_SHARE)
 
 
 # The ball lays the post down, away from itself. No body, so nothing slows it.
@@ -367,6 +406,13 @@ static func _screens_mesh(glyph: String, width: float) -> ArrayMesh:
 	for turn in 3:
 		var facing := Basis(Vector3.UP, turn * TAU / 3.0)
 		st.append_from(paper, 0, Transform3D(facing, facing.z * (side / (2.0 * sqrt(3.0)) - SignMeshes.BOARD_M)))
+	return st.commit()
+
+
+static func _backing_mesh(side: float, thick: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(side, side, thick), 0.02)
 	return st.commit()
 
 

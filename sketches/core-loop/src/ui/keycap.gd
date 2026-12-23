@@ -103,6 +103,10 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 	var font := UiFonts.bold()
 	var baseline := at.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5 - 1.0
 	canvas.draw_string(font, Vector2(at.x - UiFonts.width(text, fs) * 0.5, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+	# The typeface's own Q reads as a zero at this size.
+	if text == "Q":
+		var tail := Vector2(at.x, baseline)
+		canvas.draw_line(tail + Vector2(0.04, -0.22) * fs, tail + Vector2(0.34, 0.12) * fs, color, maxf(2.0, fs * 0.13), true)
 	return rect
 
 

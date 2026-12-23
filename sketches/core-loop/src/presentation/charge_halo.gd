@@ -26,15 +26,9 @@ const COLLAPSE_S := 0.1
 const SPARKS := 12
 const SPARK_LIFE := 0.25
 const SPARK_RATE := 24.0
-const RINGS := 2
-const RING_LIFE := 0.22
-const RING_FROM := 0.2
-const RING_TO := 1.4
-const RING_TRAVEL := 3.0
-const TAP_FLOOR := 0.25
 const ARC_LENGTH := 0.6
 const ARC_LIFE := 0.08
-const DRAWS := 2
+const DRAWS := 1
 const RENDER_PRIORITY := -4
 
 const HALO_SHADER := """
@@ -101,22 +95,6 @@ void fragment() {
 }
 """
 
-const RING_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
-#include "res://assets/shaders/horde_effects.gdshaderinc"
-uniform vec4 tint : source_color = vec4(1.0);
-varying float v_alpha;
-void vertex() {
-	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	v_alpha = INSTANCE_CUSTOM.r;
-}
-void fragment() {
-	ALBEDO = tint.rgb * 1.4;
-	ALPHA = v_alpha * friendly_coverage(VERTEX, horde_ball_view);
-}
-"""
-
 var reduced_motion := false
 var fill := 0.0
 var _state := "idle"
@@ -130,19 +108,12 @@ var _glow := 1.0
 var _halo: Node3D
 var _mesh: MeshInstance3D
 var _sparks: GPUParticles3D
-var _rings: MultiMeshInstance3D
-var _ring_age: Array[float] = []
-var _ring_from: Array[Vector3] = []
-var _ring_aim: Array[Vector3] = []
-var _ring_next := 0
 var _mount_xf := Transform3D.IDENTITY
 var spawned := {}
 
 
 func _init() -> void:
 	name = "ChargeHalo"
-	_rings = _build_rings()
-	add_child(_rings)
 	_build_halo()
 
 
@@ -156,29 +127,11 @@ func charge(value: float) -> void:
 		_pulse_t = -1.0
 		_pulsed = false
 		_close = 0.0
-		if rings_alive() >= RINGS:
-			_end_ring(_oldest_ring())
 
 
-func release(aim: Vector3) -> void:
+func release() -> void:
 	_end_halo()
-	var dir := aim
-	dir.y = 0.0
-	if dir.length_squared() < 0.0001:
-		dir = forward()
-	var i := _ring_next
-	_ring_next = (_ring_next + 1) % RINGS
-	_ring_age[i] = 0.0
-	_ring_from[i] = tip()
-	_ring_aim[i] = dir.normalized()
-	_draw_ring(i)
-	_rings.multimesh.reset_instance_physics_interpolation(i)
 	spawned["release"] = spawned.get("release", 0) + 1
-
-
-func tap() -> void:
-	_end_halo()
-	spawned["tap"] = spawned.get("tap", 0) + 1
 
 
 func cancel() -> void:
@@ -191,9 +144,6 @@ func cancel() -> void:
 
 func stop() -> void:
 	_end_halo()
-	for i in RINGS:
-		_end_ring(i)
-	_rings.visible = false
 
 
 func charging() -> bool:
@@ -269,18 +219,6 @@ func closed() -> float:
 	return _close
 
 
-func rings_alive() -> int:
-	var n := 0
-	for age in _ring_age:
-		if age >= 0.0:
-			n += 1
-	return n
-
-
-func ring_radius(i: int) -> float:
-	return _ring_size(_ring_age[i]) if _ring_age[i] >= 0.0 else 0.0
-
-
 func sparks_cap() -> int:
 	return _sparks.amount if halo_ready() else 0
 
@@ -289,24 +227,7 @@ func spark_ratio() -> float:
 	return _sparks.amount_ratio if halo_ready() and _sparks.emitting else 0.0
 
 
-func draws_alive() -> int:
-	return (1 if halo_shown() else 0) + (1 if rings_alive() > 0 else 0)
-
-
 func step(delta: float) -> void:
-	_step_halo(delta)
-	for i in RINGS:
-		if _ring_age[i] < 0.0:
-			continue
-		_ring_age[i] += delta
-		if _ring_age[i] >= RING_LIFE:
-			_end_ring(i)
-		else:
-			_draw_ring(i)
-	_rings.visible = rings_alive() > 0
-
-
-func _step_halo(delta: float) -> void:
 	if not halo_ready():
 		return
 	match _state:
@@ -362,36 +283,6 @@ func _end_halo() -> void:
 	if halo_ready():
 		_mesh.visible = false
 		_sparks.emitting = false
-
-
-static func _ring_size(age: float) -> float:
-	var u := clampf(age / RING_LIFE, 0.0, 1.0)
-	return lerpf(RING_FROM, RING_TO, 1.0 - (1.0 - u) * (1.0 - u))
-
-
-func _draw_ring(i: int) -> void:
-	var u := clampf(_ring_age[i] / RING_LIFE, 0.0, 1.0)
-	var travel := 0.0 if reduced_motion else RING_TRAVEL * (1.0 - (1.0 - u) * (1.0 - u))
-	var aim: Vector3 = _ring_aim[i]
-	var at: Vector3 = _ring_from[i] + aim * travel
-	var basis := Basis.looking_at(aim, Vector3.UP).scaled(Vector3.ONE * _ring_size(_ring_age[i]))
-	_rings.multimesh.set_instance_transform(i, Transform3D(basis, at))
-	_rings.multimesh.set_instance_custom_data(i, Color(FlashGuard.info(1.0 - u), 0.0, 0.0, 0.0))
-
-
-func _end_ring(i: int) -> void:
-	_ring_age[i] = -1.0
-	_rings.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-	_rings.multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
-	_rings.multimesh.reset_instance_physics_interpolation(i)
-
-
-func _oldest_ring() -> int:
-	var oldest := 0
-	for i in RINGS:
-		if _ring_age[i] > _ring_age[oldest]:
-			oldest = i
-	return oldest
 
 
 func _build_halo() -> void:
@@ -489,41 +380,3 @@ func _build_sparks() -> GPUParticles3D:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.set_instance_shader_parameter("tint", Color.WHITE)
 	return p
-
-
-func _build_rings() -> MultiMeshInstance3D:
-	const SEGMENTS := 40
-	const INNER := 0.9
-	var verts := PackedVector3Array()
-	for s in SEGMENTS:
-		var a0 := TAU * float(s) / SEGMENTS
-		var a1 := TAU * float(s + 1) / SEGMENTS
-		var o0 := Vector3(cos(a0), sin(a0), 0.0)
-		var o1 := Vector3(cos(a1), sin(a1), 0.0)
-		for v in [o0, o1, o1 * INNER, o0, o1 * INNER, o0 * INNER]:
-			verts.append(v)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.mesh = mesh
-	mm.instance_count = RINGS
-	var node := MultiMeshInstance3D.new()
-	node.name = "ReleaseRings"
-	node.multimesh = mm
-	node.material_override = _material(RING_SHADER)
-	node.top_level = true
-	node.visible = false
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ring_age.resize(RINGS)
-	_ring_from.resize(RINGS)
-	_ring_aim.resize(RINGS)
-	for i in RINGS:
-		_ring_age[i] = -1.0
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-		mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
-	return node
