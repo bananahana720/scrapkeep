@@ -197,10 +197,10 @@ const ENTRIES := [
 		"text": "The paddle never hurts. It bats you along its sweep. Boost inside the knock and the knock becomes your speed, or jump the low paddle.",
 	},
 	{
-		"id": "heavy_roll", "name": "Too Heavy to Hold",
-		"hint": "A pit sized for a pebble cannot hold a boulder.",
-		"clue": "a mag trapper's pit + heft past its rating, or a jump",
-		"text": "Grow past the disc's rating and roll straight through its pit; a jump or a smash shatters the disc.",
+		"id": "heavy_roll", "name": "Take the Pile",
+		"hint": "Somebody has stacked your targets for you.",
+		"clue": "a mag trapper's pile + a ball rolling into it",
+		"text": "The magnet drags scrap and small machines under its disc and then throws them outwards. Roll in first and they fly the way you roll.",
 	},
 	{
 		"id": "plate_peel", "name": "Second Coat",

@@ -580,7 +580,6 @@
     "sketches/core-loop/tests/enemy_lobber_asset_test.gd": 13,
     "sketches/core-loop/tests/enemy_lobber_windup_test.gd": 34,
     "sketches/core-loop/tests/enemy_mag_trapper_asset_test.gd": 8,
-    "sketches/core-loop/tests/enemy_mag_trapper_repulse_test.gd": 18,
     "sketches/core-loop/tests/enemy_mag_trapper_windup_test.gd": 22,
     "sketches/core-loop/tests/enemy_mind_test.gd": 2,
     "sketches/core-loop/tests/enemy_miniboss_asset_test.gd": 45,

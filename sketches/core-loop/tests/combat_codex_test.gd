@@ -310,11 +310,14 @@ func _w10_pack_tricks(home: Vector3) -> void:
 	var trap: Node3D = _w9_spawn("mag_trapper", home + Vector3(6.0, 0.0, -6.0))
 	trap._warn(_w9_to(trap))
 	trap.phase = trap.Phase.LIVE
-	_combat.heft_override = trap.rating + 0.5
+	var roll := Vector3(14.0, 0.0, 0.0)
+	_game.player.reset_to(trap.telegraph().center + Vector3.UP * 1.05, roll)
+	_game.player.state.velocity = roll
+	_game.player.state.tier = SpeedTier.CRUISE
 	trap._live(0.0)
-	_combat.heft_override = 1.0
-	_report("heavy_roll", _combat.discovered.has("heavy_roll") and not fleet.holds.held(trap),
-		"a ball past the disc's rating %.1f rolled through its pit unheld" % trap.rating)
+	_report("heavy_roll", _combat.discovered.has("heavy_roll") and trap.piles_taken == 1 and not fleet.holds.held(trap),
+		"a ball rolling at %.0f m/s took the magnet's pile along" % roll.length())
+	_game.player.reset_to(home)
 
 	var brute: Node3D = _w9_spawn("plated_brute", home + Vector3(-8.0, 0.0, -6.0))
 	_combat.strike(brute, "slam", 80.0)

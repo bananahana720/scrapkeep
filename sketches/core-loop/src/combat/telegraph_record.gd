@@ -48,7 +48,7 @@ const ROWS := {
 	"E02": {"kind": "lobber", "pre_shoot": 1.9, "cooldown": 2.3, "radius": 3.6, "length": 0.0, "marker": "circle", "band": "projectile",
 		"recovery_before": 0.0, "reason": "A mortar shell: the floor ring stands for the whole 1.9 s arc, after a 1.3 s charge on the body."},
 	"E05": {"kind": "mag_trapper", "pre_shoot": 1.1, "cooldown": 2.75, "radius": 4.5, "length": 0.0, "marker": "circle", "band": "area_burst",
-		"recovery_before": 0.0, "reason": HOLD_REASON},
+		"recovery_before": 0.0, "reason": "The disc flies for 1.1 s and gathers a pile for 1.9 s. Only the reversal hurts, after a warning of its own of 0.9 s."},
 	"E06": {"kind": "hooker", "pre_shoot": 1.0, "cooldown": 3.25, "radius": 1.2, "length": 24.0, "marker": "line", "band": "ray",
 		"recovery_before": 0.0, "reason": ""},
 	"E07": {"kind": "netcaster", "pre_shoot": 1.2, "cooldown": 2.75, "radius": 5.5, "length": 0.0, "marker": "circle", "band": "area_burst",

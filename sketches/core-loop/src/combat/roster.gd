@@ -54,10 +54,10 @@ const BASE_ROWS := {
 		"breaks": [], "tag": "", "tests": "contact",
 		"line": "Seals the beacon: break it anywhere with enough punch, or through its family's weak point."},
 
-	"mag_trapper": {"faction": FLEET, "role": "controller", "mechanic": "mag_pit", "telegraph": T_INSTANT, "world": 1, "holds": true,
-		"breaks": ["jump", "smash", "hook"], "tag": "hold_pit", "tag_next": "tag_mag_pit", "hold": "hold_pit", "tests": "heft",
+	"mag_trapper": {"faction": FLEET, "role": "controller", "mechanic": "mag_pit", "telegraph": T_INSTANT, "world": 1, "holds": false,
+		"breaks": ["speed", "smash"], "tag": "hold_pit", "tag_next": "tag_mag_pit", "hold": "hold_pit", "tests": "heft",
 		"job": "Was the rack magnet that lifted scrap off the intake.",
-		"line": "Throws a magnetic pit disc that drags a ball lighter than its rating; heft rolls through it."},
+		"line": "Drags scrap and small machines under a magnet disc, then throws the pile outwards. Roll into the pile first and it flies your way."},
 	"hooker": {"faction": FLEET, "role": "controller", "mechanic": "anchor_tether", "telegraph": T_LANE, "holds": false,
 		"breaks": ["speed"], "tag": "hold_tether", "tag_next": "tag_tether_crack", "hold": "hold_tether", "tests": "speed",
 		"world": 1,

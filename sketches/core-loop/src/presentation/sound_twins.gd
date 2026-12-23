@@ -178,7 +178,7 @@ const ACT := [
 		"script": "res://src/ui/boss_spot.gd", "fn": "step", "token": "_open = left"},
 	{"facts": ["sig:weak_point_opened@colossal_boss.gd:_open_weak"], "traced": true, "what": "the opened part is redrawn on the same call",
 		"script": "res://src/boss/colossal_boss.gd", "fn": "_open_weak", "token": "_sync_part(id)"},
-	{"facts": ["roster:hooker.hold", "roster:mag_trapper.hold", "roster:netcaster.hold", "roster:bola_thrower.hold", "roster:winch_drone.hold", "roster:gyro_jammer.hold", "roster:catch_trap.hold"], "traced": true, "what": "holds.gd draws the striped binding line from the holder to the ball and a bracket on the ball for as long as the hold lasts",
+	{"facts": ["roster:netcaster.hold", "roster:bola_thrower.hold", "roster:gyro_jammer.hold", "roster:catch_trap.hold"], "traced": true, "what": "holds.gd draws the striped binding line from the holder to the ball and a bracket on the ball for as long as the hold lasts",
 		"script": "res://src/combat/holds.gd", "fn": "_process", "token": "_stripes(mesh, from, ball)",
 		"also": [{"what": "the bracket on the held ball", "script": "res://src/combat/holds.gd", "fn": "_process", "token": "_draw_bracket(ball)"}]},
 	{"facts": ["WORLD_ROWS:quick_sync"], "traced": true, "what": "the Foreman's brass sync ring pulses on the ground while its chasers snap into formation",
