@@ -1,8 +1,9 @@
 extends SceneTree
 
-# No comic words while the ball rolls: a splash, a burst or a companion's assist says itself
-# with shape, motion and sound. Every world effect and every assist is played in a real run,
-# and none may put drawn text over the world. A word it draws itself proves the search finds one.
+# No comic words in a run: a splash, a burst, a companion's assist or a hit on armour says
+# itself with shape, motion and sound. Every world effect, every assist and both armour reads
+# are played in a real run, and none may put drawn text over the world. A word the test draws
+# itself proves the search finds one.
 
 const Game := preload("res://src/game.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -12,6 +13,7 @@ const Word := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RAM := 20.0
+const PUNCH := 30.0
 
 var _t := T.new("no_comic_words_test")
 var _game
@@ -35,6 +37,7 @@ func _physics_process(_delta: float) -> bool:
 	if _ticks < 12:
 		return false
 	_check_effects()
+	_check_armour()
 	_check_assists()
 	quit(_t.verdict())
 	return true
@@ -74,6 +77,23 @@ func _check_effects() -> void:
 			words.append("%s: %s" % [hook, word])
 	_t.check("guard: there are effects to play", Specs.HOOKS.size() >= 10, str(Specs.HOOKS.size()))
 	_t.eq("no effect draws a word", words, [])
+
+
+# A plated machine ahead of the ball takes a blow its armour resists and one it gives way to.
+func _check_armour() -> void:
+	var terrain = _game.ctx.terrain
+	var ahead: Vector3 = terrain.spawn_point(1) + terrain.entry_heading(1) * 14.0
+	var side: Vector3 = Vector3.UP.cross(terrain.entry_heading(1)).normalized() * 6.0
+	for blow: Array in [["test_bolt", "weapon", "resisted", -1.0], ["electrify", "", "weak", 1.0]]:
+		var at: Vector3 = ahead + side * float(blow[3])
+		var crew: Node3D = _game.ctx.spawner.spawn_enemy("drill_crew", terrain.drop_point(at.x, at.z, 1.5))
+		crew.set_process(false)
+		crew.set_physics_process(false)
+		crew.plates = 0
+		var said := _drawn_by(func(): _game.combat.strike(crew, blow[0], PUNCH, "", blow[1]))
+		_t.eq("guard: the armour read the blow as %s" % blow[2], String(crew.get_meta("armour_read", "")), blow[2])
+		_t.eq("a %s blow draws no word" % blow[2], said, [])
+		_t.check("guard: the badge says it instead", crew.has_node("ArmourIcon"))
 
 
 func _check_assists() -> void:

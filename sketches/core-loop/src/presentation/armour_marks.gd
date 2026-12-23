@@ -3,20 +3,15 @@ extends Node3D
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const DamageFamilies := preload("res://src/combat/damage_families.gd")
 const Palette := preload("res://src/core/palette.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 
 
 const ICON_HEIGHT := 3.1
 const ICON_SIZE := 0.52
-const READ_STATES := {"resisted": "dented", "weak": "zzapped"}
 const CODEX_OF := {"plated": "armour_plated", "wet": "armour_wet"}
 const BADGE_SHADER := preload("res://assets/shaders/actor_armour_badge.gdshader")
 
 var ctx
-var fx
-var stamped: Array[String] = []
 
-var _shown := {}
 var _icon_mesh: Mesh
 var _icon_material: Material
 var _badge_queue: Array = []
@@ -27,19 +22,16 @@ static func reset_for_tests() -> void:
 		BADGE_SHADER.remove_meta("icon_mesh")
 
 
-func setup(ctx_ref, fx_ref = null) -> void:
+func setup(ctx_ref) -> void:
 	ctx = ctx_ref
-	fx = fx_ref
 	name = "ArmourMarks"
 	_icon_mesh = icon_mesh()
 	_icon_material = icon_material()
 	ctx.events.enemy_spawned.connect(_on_spawned)
 	ctx.events.enemy_struck.connect(_on_struck)
 	ctx.events.run_started.connect(func(_class_id: String):
-		_shown = {}
 		_badged_armours = {}
 		_badge_queue.clear()
-		stamped.clear()
 		set_process(false))
 	set_process(false)
 
@@ -78,10 +70,6 @@ func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	var armour := DamageFamilies.armour_of(enemy)
 	if read == "" or armour == "":
 		return
-	var key := armour + ":" + read
-	# No word over a machine a gun is shooting; a heavier blow says it.
-	if not _shown.has(key) and not EventKinds.is_light_hit(kind) and _stamp(enemy, String(READ_STATES.get(read, ""))):
-		_shown[key] = true
 	if known(armour) and not _badged_armours.has(armour):
 		_badged_armours[armour] = true
 		_badge(enemy)
@@ -90,14 +78,6 @@ func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 				_badge_queue.append(other)
 		if not _badge_queue.is_empty():
 			set_process(true)
-
-
-func _stamp(enemy: Node3D, state: String) -> bool:
-	var text := word_text(state)
-	if text == "" or fx == null or not fx.read_word(text, enemy, EventKinds.state_color(state)):
-		return false
-	stamped.append(text)
-	return true
 
 
 func _badge(enemy: Node3D) -> void:
@@ -201,14 +181,5 @@ static func icon_view(mesh: Mesh, material: Material) -> MeshInstance3D:
 	return icon
 
 
-static func word_text(state: String) -> String:
-	return String(EventKinds.state_row(state).get("word", ""))
-
-
 static func warm_views() -> Array[Node3D]:
-	var views: Array[Node3D] = [icon_view(icon_mesh(), icon_material())]
-	for state in READ_STATES.values():
-		var label := PlayerFx.word_label(PlayerFx.word_font())
-		label.text = word_text(state)
-		views.append(label)
-	return views
+	return [icon_view(icon_mesh(), icon_material())]
