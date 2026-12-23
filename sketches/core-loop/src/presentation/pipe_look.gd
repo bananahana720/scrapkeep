@@ -3,6 +3,7 @@ extends Node3D
 ## built along the same path the ball rolls on, so a row that bends or moves takes its plates, ribs and legs along.
 ## The ridden face lies exactly on the solid one; all other iron keeps outside it.
 
+const AppShell := preload("res://src/core/app_shell.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
@@ -157,8 +158,10 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 			parts.append(pipes)
 			jobs.append(BoilerHouse.plumb.bind(pipes, boilers, rows.filter(func(row: Dictionary) -> bool: return row.get("chimney", false)),
 				hall.end.y + WALL_IN_M, HALL_DAYLIGHT, pipes._dice))
+	# The stand-in renderer of a game without a screen loses meshes when two threads make them at once.
+	var side_by_side := 1 if AppShell.headless() else -1
 	WorkerThreadPool.wait_for_group_task_completion(
-		WorkerThreadPool.add_group_task(_work.bind(jobs), jobs.size(), -1, true, "dress the pipe works"))
+		WorkerThreadPool.add_group_task(_work.bind(jobs), jobs.size(), side_by_side, true, "dress the pipe works"))
 	var shafts := SunShafts.new()
 	shafts.floor_y = hall.position.y
 	shafts.day = HALL_DAY.normalized()
