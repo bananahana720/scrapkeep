@@ -231,6 +231,7 @@ var _slots := AbilitySlots.new()
 var _heading: CenterContainer
 var _objective: Control
 var _status: Control
+var _scene_tween: Tween
 var _toasts: VBoxContainer
 var _toast_row: HBoxContainer
 var _toast_plate: PanelContainer
@@ -732,8 +733,23 @@ func setup(game_ref, menu_profile = null) -> void:
 		_hud_last_armor_share = -1.0
 		part_name.clear()
 		_health.clear())
+	game.events.quiet_scene.connect(_clear_for_scene)
 	_hud_setup = true
 	layout(_screen_size())
+
+
+# A scene that wants the whole picture. Every readout steps back together and returns
+# together. The caller's bubble is not the display's and may still speak.
+func _clear_for_scene(on: bool) -> void:
+	if _scene_tween != null:
+		_scene_tween.kill()
+	_scene_tween = create_tween().set_parallel(true)
+	_scene_on = on
+	for part in get_children():
+		if part is CanvasItem:
+			_scene_tween.tween_property(part, "modulate:a", 0.0 if on else 1.0, 0.0 if UiTokens.reduced_motion else 0.35)
+		elif part is CanvasLayer:
+			part.visible = not on
 
 
 func _build_ach_toast() -> void:
@@ -2168,6 +2184,7 @@ var _hud_phys_tick := 0
 var _hud_done_words := ""
 var _hud_last_playing := -1
 var _hud_last_quiet := false
+var _scene_on := false
 var _hud_last_kit := false
 var _hud_last_lead := false
 
@@ -2259,6 +2276,12 @@ func _process(delta: float) -> void:
 	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis
+	if _scene_on:
+		# In a quiet scene only a boss that waits to be looked at keeps its arrow.
+		var boss = game.ctx.boss
+		var calls: bool = is_instance_valid(boss) and boss.has_method("waits_for_eyes") and boss.waits_for_eyes()
+		if calls or edge_markers.modulate.a > 0.0 and _scene_tween != null and not _scene_tween.is_running():
+			edge_markers.modulate.a = move_toward(edge_markers.modulate.a, float(calls), get_process_delta_time() * 4.0)
 	if _quiet and not _hud_last_quiet:
 		_hud_last_quiet = true
 		for piece in _quiet_pieces:

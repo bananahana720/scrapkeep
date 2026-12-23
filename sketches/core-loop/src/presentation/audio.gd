@@ -362,6 +362,7 @@ var _spin_replaced := false
 var radio_hold := ""
 var radio_pinned := false
 var radio_silenced := false
+var stillness := false
 var _radio_args := []
 var _radio_respin_due := false
 var radio_finale := false
@@ -2428,6 +2429,14 @@ func set_radio_silenced(on: bool) -> void:
 	_apply_volumes()
 
 
+# Holds music and room tone at nothing, whatever the radio plans, until it is let go.
+func set_stillness(on: bool) -> void:
+	if stillness == on:
+		return
+	stillness = on
+	_apply_volumes()
+
+
 func score_tune_wanted() -> String:
 	var top := TuneMoments.top(_moments, tune_available)
 	if top != "":
@@ -3770,6 +3779,7 @@ func wire_optional() -> void:
 	else:
 		_listen_optional(events, "boss_phase_changed", _on_boss_phase, true)
 	_listen_optional(events, "boss_defeated", func(): _on_boss_defeated(), true)
+	_listen_optional(events, "quiet_scene", set_stillness)
 	_listen_optional(events, "boss_attack_telegraphed", _on_boss_telegraph)
 	_listen_optional(events, "attack_cued", _on_attack_cued)
 	_listen_optional(events, "fight_phase_changed", _on_fight_phase)
@@ -4354,6 +4364,9 @@ func _on_flow_changed(state: String) -> void:
 		title_theme("A")
 		set_weather("")
 	_flow_state = state
+	if state != "boss":
+		# A silent scene ends with the fight it belongs to, however the player left it.
+		set_stillness(false)
 	if engine != null:
 		engine.landmark_hum_held = state in ["boss", "victory"]
 	if state != "title" and radio_hold == "":
@@ -6720,7 +6733,7 @@ func _apply_volumes() -> void:
 			continue
 		var level := float(volumes.get(bus, volumes["SFX"]))
 		AudioServer.set_bus_volume_linear(index, level * db_to_linear(BUSES[bus] + float(mix_db.get(bus, 0.0))))
-		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music"))
+		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music") or (stillness and bus in ["Music", "Ambient"]))
 
 
 func set_muted(on: bool) -> void:

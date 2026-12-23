@@ -1220,7 +1220,10 @@ func _rescue_in_arena(ball: Vector3) -> void:
 		warn_once("arena_rescue", "flow: boss module has no floor_y()/rescue_point(); rescuing to the arena entry")
 		landing = entry
 	var v: Vector3 = ctx.player.state.velocity
-	ctx.player.reset_to(landing, Vector3(v.x, 0.0, v.z))
+	v.y = 0.0
+	if boss != null and boss.has_method("rescue_velocity"):
+		v = boss.rescue_velocity(landing, v)
+	ctx.player.reset_to(landing, v)
 
 
 const BURST_PER_STAGE := 20
@@ -1961,7 +1964,7 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 		if ball.y < deck - NET_DECK_SLACK:
 			ctx.player.reset_to(Vector3(ball.x, deck + Tuning.RADIUS, ball.z), Vector3(v.x, 0.0, v.z) * NET_DAMP)
 			return
-	if ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:
+	if not ctx.terrain.strayed() and ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:
 		return
 	var back: Dictionary = ctx.terrain.way_back(ball, v)
 	ctx.player.reset_to(back["at"], back["velocity"])

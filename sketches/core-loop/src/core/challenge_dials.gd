@@ -34,7 +34,7 @@ const DEFAULTS := {
 	"brindle.follow_ups_by_phase": [0.0, 1.0, 1.0, 0.0],
 	"brindle.transition_mult": 1.0,
 	"waking.damage_mult": 1.0, "waking.damage_by_phase": ONES4,
-	"waking.period_mult": 1.0, "waking.period_by_phase": [0.85, 0.75, 0.7, 0.7],
+	"waking.period_mult": 1.0, "waking.period_by_phase": ONES4,
 	"waking.tell_mult": 1.0, "waking.punish_mult": 1.0, "waking.combo": 0.0,
 	"waking.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0],
 	"waking.transition_mult": 1.0,

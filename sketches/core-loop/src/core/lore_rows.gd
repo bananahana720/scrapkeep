@@ -750,8 +750,8 @@ const WAKING_INTRO_CARD := {
 	"id": "lore.dig_depths.waking_card",
 	"zone": "2-2",
 	"title": "THE WAKING",
-	"subtitle": "COLLAPSING SHAFT EXCAVATOR",
-	"fallback_line": "Three floors down. Stay on the rim.",
+	"subtitle": "ORE SORTER",
+	"fallback_line": "Small bolts first. Then the washers.",
 	"skippable": true,
 	"duration_s": 2.4,
 }
@@ -780,6 +780,11 @@ const WORLD_THREE_COLD_OPEN := {
 		"skippable": true,
 		"duration_s": 3.4,
 	},
+}
+
+# Said by the boss itself in the middle of its own scene, never queued and never rolled.
+const BOSS_LINES := {
+	"waking.downstairs": {"speaker": "waking", "text": "Oh. It was downstairs."},
 }
 
 const HIRED_CEREMONY := {
