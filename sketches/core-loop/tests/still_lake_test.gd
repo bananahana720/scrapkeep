@@ -131,17 +131,13 @@ func _far_away() -> void:
 			and twins[0].get_active_material(0) != null and twins[0].get_active_material(0).next_pass == null and part.material_override.next_pass != null)
 	t.check("where the ball is", twins.size() == 1 and twins[0].global_position.is_equal_approx(Vector3(2, 0, 0)))
 	t.check("the mirror's eye has a small world of its own to search", mirror.find_world_3d() != lake.get_world_3d() and twins[0].get_world_3d() == mirror.find_world_3d())
-	# With a still ball the mirror is drawn for every second picture, so two steps bring a new one.
-	var step := func(seconds: float) -> void:
-		for i in 2:
-			lake._process(seconds)
 	ball.position.x = 6.0
-	step.call(0.02)
+	lake._process(0.02)
 	t.check("the ball rolls there as it does here", twins[0].global_position.is_equal_approx(Vector3(8, 0, 0)))
 	part.free()
-	step.call(0.02)
+	lake._process(0.02)
 	t.check("a part that has come off is gone there too", not twins[0].visible)
-	step.call(2.0)
+	lake._process(2.0)
 	await process_frame
 	t.check("and is cleared away", lake.get_node("Mirror/Ball").get_child_count() == 0)
 	# On the shore with the lake at one's back.
@@ -155,36 +151,7 @@ func _far_away() -> void:
 	await process_frame
 	lake._process(0.02)
 	t.check("it is drawn again as soon as the water is", mirror.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
-	var drawn := func(speed: float, hz: int) -> int:
-		var count := 0
-		for i in hz:
-			ball.shown.x += speed / hz
-			lake._process(1.0 / hz)
-			count += int(mirror.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
-		return count
-	eye.position.z = 110.0
-	for hz: int in [60, 90, 120]:
-		t.check("a rolling ball has its mirror in every picture at %d Hz" % hz, drawn.call(10.0, hz) >= hz - 1)
-		t.check("a still one in every second at %d Hz" % hz, absi(drawn.call(0.0, hz) * 2 - hz) <= 2)
-	eye.position.z = 60.0
-	t.check("and so has an eye far from the water", absi(drawn.call(10.0, 60) * 2 - 60) <= 2)
-	# The picture is one frame old and the eye has turned: the water must look each lamp up where it was then.
-	ball.shown = Vector3(0, level + 0.9, 165)
-	step.call(0.02)
-	if mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED:
-		lake._process(0.02)
-	var then := eye.global_transform
-	eye.rotation.y += 0.05
-	eye.position.x += 0.4
-	lake._process(0.02)
-	var turn: Projection = _told(lake, "mirror_turn")
-	var lamp := Vector3(12, level + 8.0, 170)
-	var here := eye.global_transform.affine_inverse() * lamp
-	var turned := turn * Vector4(here.x, here.y, here.z, 1.0)
-	var old := Vector3(turned.x, turned.y, turned.z)
-	t.check("a picture one frame old is looked up from where it was seen", mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED and old.distance_to(then.affine_inverse() * lamp) < 0.001, "%s" % old)
-	lake._process(0.02)
-	t.check("and a new one as it is", _told(lake, "mirror_turn") == Projection())
+	await _sweep(lake, eye)
 	ball.shown = Vector3(0, level + 0.9, -200)
 	lake._process(0.02)
 	t.check("it costs nothing far from it", mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED)
@@ -192,6 +159,37 @@ func _far_away() -> void:
 	t.check("no light dies with the stage", lake.find_children("*", "Light3D", true, false).is_empty())
 	eye.free()
 	_drop(lake, ball)
+
+
+# The rough check may draw the mirror for nothing, but it must never rest while any water is in sight.
+func _sweep(lake: StillLake, eye: Camera3D) -> void:
+	var box: Rect2 = row["box"]
+	var middle := Vector3(box.get_center().x, level, box.get_center().y)
+	var water: Array[Vector3] = []
+	for i in 12:
+		for k in 8:
+			var at := box.position + box.size * Vector2(i / 11.0, k / 7.0)
+			water.append(Vector3(at.x, level + 0.05, at.y))
+	var size := root.get_visible_rect().size
+	var in_sight := 0
+	var rested := 0
+	var missed := 0
+	var middle_missed := 0
+	for place: Vector3 in [Vector3(0, 5, 172), Vector3(-90, 3, 100), Vector3(130, 9, 220), Vector3(20, 14, 60)]:
+		for turn in 16:
+			for pitch: float in [-0.9, -0.2, 0.5]:
+				eye.transform = Transform3D(Basis.from_euler(Vector3(pitch, turn * TAU / 16.0, 0)), place + Vector3.UP * level)
+				await process_frame
+				lake._process(0.02)
+				var awake: bool = lake.get_node("Mirror").render_target_update_mode == SubViewport.UPDATE_ALWAYS
+				var sees := water.any(func(point: Vector3) -> bool: return not eye.is_position_behind(point) and Rect2(Vector2.ZERO, size).has_point(eye.unproject_position(point)))
+				in_sight += int(sees)
+				rested += int(not awake)
+				missed += int(sees and not awake)
+				middle_missed += int(sees and not eye.is_position_in_frustum(middle))
+	t.check("the mirror never rests while any of the water is in the picture", in_sight > 40 and missed == 0, "%d of %d" % [missed, in_sight])
+	t.check("yet it rests often", rested > 40, str(rested))
+	t.check("a check that looks at the middle of the water alone is caught", middle_missed > 5, str(middle_missed))
 
 
 func _shore() -> void:
@@ -294,8 +292,7 @@ func _cave() -> void:
 	eye.position.x = 60
 	await process_frame
 	await process_frame
-	for i in 2:
-		lake._process(0.01)
+	lake._process(0.01)
 	ask.call()
 	t.check("and the room goes to the others when the eye goes there", stand.call("Far").has(cave.get_node("Far29")) and stand.call("Close").size() < close.size(), "%d close, %d far" % [stand.call("Close").size(), stand.call("Far").size()])
 	for label: String in ["Dome", "Paint"]:

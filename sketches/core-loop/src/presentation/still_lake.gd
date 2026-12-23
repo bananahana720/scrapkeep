@@ -29,10 +29,8 @@ const ROOF := {"BrokenArch": true, "PendantStone": true, "Vault*": false}
 const GLOOM := Color(0.022, 0.0185, 0.018)
 const BALL_ASKED_S := 1.8
 const BALL_PART_M := 1.0
-# The mirror is drawn for every second picture while the ball hardly moves or the eye is this far from the water, and the
-# ball itself stands in it only this close to the water.
-const SLOW_MPS := 2.0
-const FAR_M := 25.0
+# The ball stands in the mirror only this close to the water.
+const BALL_FAR_M := 25.0
 const STANDING_TALL_M := 0.8
 const STANDING_WIDE_M := 14.0
 # Marks painted on the ground are flatter than this share of their width.
@@ -91,10 +89,6 @@ var _rise := {}
 var _least_px := STANDING_PX
 var _told_quiet := false
 var _skins: Array[ShaderMaterial] = []
-var _speed := 0.0
-var _fresh := false
-var _seen_from := Transform3D()
-var _turned := false
 var _told_rings := false
 var _sheet: MeshInstance3D
 var _shore_task := -1
@@ -207,43 +201,24 @@ func _process(delta: float) -> void:
 	var near := _near()
 	var lens := get_viewport().get_camera_3d()
 	var seen := near and lens != null and _in_picture(lens)
-	if near:
-		_clock += delta
-		_follow_ball(delta)
-	_fresh = seen and not (_fresh and _may_wait(lens))
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _fresh else SubViewport.UPDATE_DISABLED
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if seen else SubViewport.UPDATE_DISABLED
 	if not near:
 		return
+	_clock += delta
+	_follow_ball(delta)
 	if seen:
-		_turn_old_picture(lens)
-	if _fresh:
 		_follow_eye(lens)
 		_ball_wait -= delta
 		if _ball_wait <= 0.0:
 			_ball_wait = BALL_ASKED_S
 			_ball.keep(_ball_parts())
 			_still.follow()
-		_ball.visible = _box.grow(FAR_M).has_point(Vector2(_last.x, _last.z))
+		_ball.visible = _box.grow(BALL_FAR_M).has_point(Vector2(_last.x, _last.z))
 		if _ball.visible:
 			_ball.follow()
 		_show_standing()
 		_standing.follow()
 	_tell()
-
-
-func _may_wait(lens: Camera3D) -> bool:
-	return _speed < SLOW_MPS or not _box.grow(FAR_M).has_point(Vector2(lens.global_position.x, lens.global_position.z))
-
-
-# A picture that is one frame old was seen from where the eye was then. The water looks it up from there, so the lamps
-# in it stay where they are while the eye turns.
-func _turn_old_picture(lens: Camera3D) -> void:
-	var now := lens.get_global_transform_interpolated()
-	if _fresh:
-		_seen_from = now
-	if _turned or not _fresh:
-		_sheet.material_override.set_shader_parameter("mirror_turn", Projection() if _fresh else Projection(_seen_from.affine_inverse() * now))
-	_turned = not _fresh
 
 
 # The mirror costs nothing while none of the water is in the picture. Like the engine's own test this one may say yes for a
@@ -270,7 +245,6 @@ func _follow_ball(delta: float) -> void:
 		moved = Vector3.ZERO
 		_way.clear()
 	_last = at
-	_speed = moved.length()
 	var speed := Vector2(moved.x, moved.z).length()
 	var wet := _box.has_point(flat) and at.y - _level < BALL_R + 0.3 and float(_height.call(flat)) < _level
 	if wet and not _wet:
