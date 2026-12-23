@@ -46,7 +46,8 @@ size[1]; each box is {"h": [lo, hi], "x": [min, max], "z": [min, max]}. h is wor
 (h -1 is the bottom the loader uses today); x and z are in the GLB's authored frame, before the post's quarter turn. The
 loader turns a box with the same Basis it gives the drawn post (anchor_draws), in the row node's space, so a box centre c
 becomes turn * c and its x and z sizes swap on an odd quarter turn. "glbs" holds each GLB's sha256 for the loader or a
-test to compare; this script does not check a consumer.
+test to compare; "measured" lists the row sizes each kit was measured at, so a size without a fit row is one that needs
+none and not one the table has never seen (sketch:lint L56 reads both). This script does not check a consumer.
 
 Self-checks (exit 1, `ANCHOR_FIT ERROR`): anchor_gap.py's planted height mapping; per GLB, the -col box spans 8 x 10 x 8,
 the render mesh is inside x, z [-4, 4], and the -col box measured against the 8 m box gives gap 0 on every face; planted
@@ -328,6 +329,7 @@ def main():
                "frame": "h: world metres above the post's ground sample; x, z: the GLB's authored frame before the post's "
                         "quarter turn. Variants or sizes not listed keep the 8 m box.",
                "glbs": {k: v["sha256"] for k, v in table.items()},
+               "measured": {"anchor_%s" % fam: sorted(sizes[fam]) for fam in gap.FAMILIES},
                "fits": {k: v["fits"] for k, v in table.items() if v["fits"]}}
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         with open(out, "w") as f:
