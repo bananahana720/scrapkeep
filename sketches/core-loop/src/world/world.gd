@@ -889,7 +889,7 @@ func _host_set_pieces(stage: int, map) -> void:
 	for row in park.get("domino_rows", []):
 		var run := DominoRun.new()
 		ctx.root.add_child(run)
-		run.setup(ctx, row, ground, dress)
+		run.setup(ctx, row, ground, presentation.w1_riding if dress.is_valid() else dress)
 		if dress.is_valid():
 			presentation.dress_world_rock(run)
 		domino_runs.append(run)

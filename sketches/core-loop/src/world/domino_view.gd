@@ -4,8 +4,8 @@ extends Node3D
 # the ground where each slab is about to come down. Everything is built once; a frame only moves it.
 
 const DominoFall := preload("res://src/world/domino_fall.gd")
+const SetPieceModels := preload("res://src/world/set_piece_models.gd")
 
-const MODELS := "res://assets/models/world_one/"
 # The slabs move while they still wear their standing shape, so both shapes take the slot whose grain travels with the
 # block; the standing stone's grain is fixed to the world and would slide across them as they fall.
 const ROCK_SLOT := "world_rock_loose"
@@ -339,7 +339,7 @@ func _dust(amount: int, life: float, one_shot: bool, size: float) -> CPUParticle
 # [mesh, material] for every surface of a world-one model, finished by the material's name in the model.
 func _meshes(model: String) -> Array:
 	var out := []
-	var scene := (load(MODELS + model + ".glb") as PackedScene).instantiate()
+	var scene := SetPieceModels.scene(model).instantiate()
 	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var authored := node.mesh.surface_get_material(0)
 		var kind := authored.resource_name if authored != null else "dam_concrete"
