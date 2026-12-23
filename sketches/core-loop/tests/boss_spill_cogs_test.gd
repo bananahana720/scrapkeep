@@ -5,15 +5,15 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 
-# Brindle's arena pickups and the wallet: a phase-break spill and a drone kill pay one cog
-# per scrap unit on top of the mass, while the crane's returned trail (the ball's own stolen
-# mass rolling back) pays mass only. Each source is forced through its own spawner: the spill
-# through _spill_break, the kill through the bus's enemy_killed (a "lobber" in the arena),
-# the returned trail through _drip on a crane holding a one-pickup trail. The ball is then put
-# on the pickup and the fight advanced one step, so _step_trail collects it.
+# Brindle's arena pickups and the wallet: a phase-break spill pays one cog per scrap unit on
+# top of the mass, while the ball's own stolen mass pays mass only. Each source is forced
+# through its own spawner: the spill through _spill_break, the stolen scrap through _rain_back,
+# which throws it down when he falls. The ball is then put on the pickup and the fight advanced
+# one step, so _step_trail collects it.
+# PLANT --plant-minted -> [stolen scrap pays mass only]
 #
-# Evidence limit: the spawners are called directly; this does not break a phase, kill a
-# drone or get caught by a crane in play.
+# Evidence limit: the spawners are called directly; this does not break a phase or
+# lose scrap to a crane in play.
 
 const DT := 1.0 / 90.0
 
@@ -69,29 +69,33 @@ func _run() -> void:
 	_report("spill pays mass and cogs", spill[3] == 1 and spill[1] == spill[0] and spill[2] == spill[0],
 		"value %d: scrap +%d, cogs +%d, %d taken" % spill)
 
-	# Kill: a lobber dies in the arena and drops its scrap where it died, across the bowl from the ship, so the
-	# spill ring the ship just dropped is out of the ball's reach wherever the entry puts the ship.
-	var spot: Vector3 = Harness.ground_spot(_boss, _boss._ship_angle + PI, 14.0)
-	_game.events.enemy_killed.emit("lobber", spot, 5)
-	var kill: Array = _roll_over_last()
-	_report("kill pays mass and cogs", kill[3] == 1 and kill[0] == 5 and kill[1] == 5 and kill[2] == 5,
-		"value %d: scrap +%d, cogs +%d, %d taken" % kill)
-
-	# Returned: a crane drips the scrap it stole back onto the ground as a trail.
-	_boss._cranes[0] = {"hazard": null, "caught": true, "held": 6, "trail": [Harness.ground_spot(_boss, 2.5, 14.0)],
-		"values": [6], "dripped": 0, "drip": 0.0}
-	_boss._drip(_boss._cranes[0])
+	# Returned: when he falls, the scrap his cranes stole from the ball rains back onto the floor.
+	_boss.works.loads[0].stolen = 6
+	var held: int = _boss.pickups_left().size()
+	_boss._rain_back(Harness.ground_spot(_boss, 2.5, 14.0))
+	var fell: Array = _boss.pickups_left().slice(held)
+	var rained := 0
+	for p in fell:
+		rained += int(p["value"])
 	var heard_before: int = _cogs_heard.size()
-	var returned: Array = _roll_over_last()
-	_report("trail pays mass only", returned[3] == 1 and returned[0] == 6 and returned[1] == 6 and returned[2] == 0
-			and _cogs_heard.size() == heard_before,
-		"value %d: scrap +%d, cogs +%d, %d taken; cogs_collected heard %d time(s)" % (returned + [_cogs_heard.size() - heard_before]))
+	var scrap_before: int = _game.run.scrap
+	var cogs_before: int = _game.run.cogs
+	if "--plant-minted" in OS.get_cmdline_user_args():
+		_game.run.add_cogs(6)
+	for p in fell:
+		Harness.put_ball(_game, p["at"])
+		_boss.advance(DT)
+	var paid: int = _game.run.scrap - scrap_before
+	var minted: int = _game.run.cogs - cogs_before
+	_report("stolen scrap pays mass only", rained == 6 and fell.all(func(p): return p["source"] == "returned") and paid == 6 and minted == 0
+			and _boss.pickups_left().size() == held and _cogs_heard.size() == heard_before,
+		"6 stolen, %d rained back in %d pieces: scrap +%d, cogs +%d; cogs_collected heard %d time(s)" % [rained, fell.size(), paid, minted, _cogs_heard.size() - heard_before])
 
 	# The wallet the HUD and the summary read is run.cogs, and the bus announced each payment.
 	var cogs: int = _game.run.cogs
 	var summary: Dictionary = _game.run.summary()
-	var announced: bool = _cogs_heard.size() == 2 and _cogs_heard[0][0] == spill[0] and _cogs_heard[1] == [5, cogs]
-	_report("wallet is run.cogs", summary["cogs"] == cogs and cogs >= spill[2] + kill[2] and announced,
+	var announced: bool = _cogs_heard == [[spill[0], cogs]]
+	_report("wallet is run.cogs", summary["cogs"] == cogs and cogs >= spill[2] and announced,
 		"run.cogs %d, summary cogs %d, cogs_collected %s" % [cogs, summary["cogs"], _cogs_heard])
 
 	print("boss_spill_cogs_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))

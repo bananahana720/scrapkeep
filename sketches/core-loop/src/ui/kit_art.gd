@@ -16,6 +16,11 @@ const PICTURE := Rect2(14.0, 14.0, 420.0, 274.0)
 const SOCKET := Rect2(30.0, 265.0, 76.0, 76.0)
 const GLOW := preload("res://assets/ui/kit_glow.svg")
 const GLINT_PERIOD := 2.1
+const TOOL_AT := Vector2(116.0, 229.0)
+const TOOL_SIDE := 54.0
+const TOOL_EDGE := 7.0
+# Between a quantity and its words.
+const NUMBER_GAP := 9.0
 const FLUTTER := {
 	"picture": preload("res://assets/ui/kit_flutter.svg"),
 	"mark": preload("res://assets/ui/kit_flutter_mark.svg"),
@@ -99,7 +104,7 @@ static func focus_transform(lit: bool, lift: float) -> Transform2D:
 	return Transform2D(0.0, Vector2.ONE * s, 0.0, pivot + Vector2(0.0, dy) - pivot * s)
 
 
-static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: Array, key: String, lit: bool, lift: float, breath := 0.5) -> void:
+static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: Array, key: String, lit: bool, lift: float, breath := 0.5, sign: Texture2D = null) -> void:
 	var frame := Rect2(Vector2.ZERO, SIZE)
 	var edge := Palette.SODIUM if lit else Palette.COPPER.darkened(0.28)
 	var xform := focus_transform(lit, lift)
@@ -143,6 +148,7 @@ static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: 
 	canvas.draw_texture_rect(GLOW, SOCKET.grow(20.0 if lit else 12.0), false, Color(art.ink, 0.55 if lit else 0.28))
 	UiDraw.pill(canvas, SOCKET, Palette.CHARCOAL, Palette.LEDGER_CREAM if lit else edge)
 	canvas.draw_texture_rect(art.mark, SOCKET.grow(-2.0), false)
+	draw_tool(canvas, sign)
 	var font := UiFonts.face(UiTokens.Hand.KEEPER)
 	var title_size := fit(font, node.name, 300.0, UiTokens.HEADING)
 	canvas.draw_string(font, Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.LEDGER_CREAM)
@@ -150,6 +156,16 @@ static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: 
 		_draw_comparison(canvas, rows[i], art.ink, 374.0 + i * 54.0, i, node)
 	draw_pick_key(canvas, Vector2(SIZE.x * 0.5, SIZE.y - 41.0), 184.0, pick_key(key, lit), lit, lift)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# The tool a craft turn changes, with the picture it has in the display. The only key on a card is the one that
+# picks it, so this says no key: the hint in play does.
+static func draw_tool(canvas: Control, sign: Texture2D) -> void:
+	if sign == null:
+		return
+	UiDraw.steel_plate(canvas, Rect2(TOOL_AT, Vector2.ONE * TOOL_SIDE))
+	# Light on dark: a key cap is dark on light.
+	canvas.draw_texture_rect(sign, Rect2(TOOL_AT, Vector2.ONE * TOOL_SIDE).grow(-TOOL_EDGE), false, Palette.LEDGER_CREAM)
 
 
 static func fit(font: Font, text: String, width: float, preferred: int) -> int:
@@ -225,20 +241,20 @@ static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float, 
 			canvas.draw_rect(Rect2(rx - 2.4, y - 7.0, 4.8, 14.0), Color(ink, 0.92))
 
 
+# One line in the middle of the strip. A leading quantity stands right before its words.
 static func draw_effect(canvas: Control, strip: Rect2, row: Array, ink: Color) -> void:
 	var y := strip.get_center().y
 	var words: String = row.back()
-	var x := strip.position.x + 12.0
-	if row.size() == 2:
-		var font := UiFonts.face(UiTokens.Hand.KEEPER)
-		var size := fit(font, row[0], 91.0, 32)
-		var base := y + (font.get_ascent(size) - font.get_descent(size)) * 0.5
-		canvas.draw_string(font, Vector2(x, base), row[0], HORIZONTAL_ALIGNMENT_CENTER, 91.0, size, ink)
-		x += 100.0
-	var px := fit(UiFonts.bold(), words, strip.end.x - x - 12.0, UiTokens.LABEL)
-	if row.size() == 1:
-		x = strip.get_center().x - UiFonts.width(words, px) * 0.5
-	UiDraw.text(canvas, x, y, words, px, Palette.LEDGER_CREAM)
+	var room := strip.size.x - 24.0
+	var font := UiFonts.face(UiTokens.Hand.KEEPER)
+	var number: String = row[0] if row.size() == 2 else ""
+	var size := fit(font, number, 91.0, 32)
+	var lead := 0.0 if number == "" else font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + NUMBER_GAP
+	var px := fit(UiFonts.bold(), words, room - lead, UiTokens.LABEL)
+	var x := strip.get_center().x - (lead + UiFonts.width(words, px)) * 0.5
+	if number != "":
+		canvas.draw_string(font, Vector2(x, y + (font.get_ascent(size) - font.get_descent(size)) * 0.5), number, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+	UiDraw.text(canvas, x + lead, y, words, px, Palette.LEDGER_CREAM)
 
 
 static func draw_corners(canvas: Control, rect: Rect2) -> void:
