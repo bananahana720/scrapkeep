@@ -3,12 +3,14 @@ extends SceneTree
 # How often do the two blows of the Islands' Warden meet a ball that does nothing, one that weaves, and one that
 # brakes, jumps, boosts or turns away? Real balls on the real bowl, the fight's own marks.
 #   godot --headless --audio-driver Dummy --fixed-fps 90 --path sketches/core-loop --script res://tools/isle_attack_dodges.gd
-# DODGE lines: hit / tried for each blow, speed and answer.
+# DODGE lines: hit / tried for each blow, speed and answer. BLOW lines (alone with -- --blows): what a
+# blow does to a rolling ball.
 const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Terrain := preload("res://src/world/terrain.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
 
 const HZ := 90
@@ -49,6 +51,10 @@ func _run() -> void:
 	while not terrain.is_ready(1) or not terrain.rows_ready(1):
 		await physics_frame
 	terrain.finish_scatter(1)
+	await _blows()
+	if "--blows" in OS.get_cmdline_user_args():
+		quit()
+		return
 	for blow in ["whip1", "whip2", "whip3", "ballast"]:
 		for speed: float in SPEEDS:
 			for answer: String in ANSWERS:
@@ -79,6 +85,53 @@ func _run() -> void:
 	for key: String in tally:
 		print("DODGE %s: %d / %d" % [key, tally[key][0], tally[key][1]])
 	quit()
+
+
+# What a blow does to a ball that rolls: the same roll with and without it, half a second later. Once with W held, once
+# in a hard turn. "limit" is what may be lost: 5 % of the ground speed, 3 degrees.
+func _blows() -> void:
+	var player := PlayerBall.new()
+	var events := GameEvents.new()
+	_world.add_child(events)
+	_world.add_child(player)
+	player.source = Intent.Scripted.new()
+	player.setup(Tuning.new(), events, terrain.spawn_point(1))
+	player.set_process(false)
+	for turning: bool in [false, true]:
+		for speed: float in SPEEDS:
+			var free := await _roll(player, speed, turning, -1.0)
+			var again := await _roll(player, speed, turning, -1.0)
+			_tell("%s at %d, no blow twice" % ["turn" if turning else "straight", speed], free, again)
+			for lift: float in [Islands.BLOW.y, 3.0, 2.0, 1.0]:
+				_tell("%s at %d, lift %.0f" % ["turn" if turning else "straight", speed, lift], free, await _roll(player, speed, turning, lift))
+	player.set_frozen(true)
+
+
+# Ground speed and place 0.5 s after the blow. A lift under 0 is no blow.
+func _roll(player, speed: float, turning: bool, lift: float) -> Dictionary:
+	var from := CENTRE + Vector3.FORWARD * RING_M
+	from.y = terrain.height(from.x, from.z) + Tuning.RADIUS * 1.05
+	player.source.hold = {"move": Vector2(0, 1)}
+	player.drive_basis = Basis.looking_at(Vector3.BACK)
+	player.reset_to(from, Vector3.BACK * speed)
+	var air := 0
+	for tick in 30 + HZ / 2:
+		var flat: Vector3 = player.state.velocity.slide(Vector3.UP)
+		# The turn is well under way when the blow comes, and goes on after it.
+		if turning and tick >= 12 and flat.length() > 1.0:
+			player.drive_basis = Basis.looking_at(flat.normalized().rotated(Vector3.UP, PI * 0.5))
+		if tick == 30 and lift >= 0.0:
+			player.crowd_control("knock", DamageRule.shove(player.state.velocity, Vector3.UP * lift) * HZ)
+		await physics_frame
+		air += int(tick >= 30 and not player.state.grounded)
+	return {"flat": player.state.velocity.slide(Vector3.UP), "at": player.shown_position(), "air": air}
+
+
+func _tell(what: String, free: Dictionary, hit: Dictionary) -> void:
+	var kept: float = hit.flat.length() / free.flat.length()
+	var turned := rad_to_deg(free.flat.angle_to(hit.flat))
+	print("BLOW %s: %.1f of %.1f m/s = %.0f %%, %.1f degrees off, %.2f m beside, %.2f s in the air, %s" % [what, hit.flat.length(),
+		free.flat.length(), kept * 100.0, turned, free.at.distance_to(hit.at), float(hit.air) / HZ, "ok" if kept >= 0.95 and turned < 3.0 else "OVER THE LIMIT"])
 
 
 # Twelve places round the bowl, each ball a little to the side of the middle and so on another line past every rope's foot.

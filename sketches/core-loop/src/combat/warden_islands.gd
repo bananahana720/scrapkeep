@@ -36,6 +36,8 @@ const BEATS := [1.6, 1.1]
 # The floor stays quiet from a cut until the Warden was hit or missed, and so long after that.
 const QUIET_S := 1.2
 const BALLAST_WARN := 1.15
+# A blow only lifts the ball. It never pushes against its way or to the side.
+const BLOW := Vector3.UP * 4.0
 
 # The ways up out of the bowl: where the first cable takes the ball, and the ropes its last one can point at. Where the
 # west wheel forks, one branch runs and the other stands still.
@@ -499,7 +501,7 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 			continue
 		if mark.contains(at):
 			struck[row.kind] += 1
-		if not mark.contains(at) or w.deal_big_hit(Vector3.UP * 4.0):
+		if not mark.contains(at) or w.deal_big_hit(BLOW):
 			_sound(w, "womp", mark.center, 0.85)
 		_erase(i)
 
