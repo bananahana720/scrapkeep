@@ -9,9 +9,11 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
-const DECK := Vector3(0.0, -109.95, 255.0)
+const DECK := Vector3(0.0, -103.95, 255.0)
+# Its radius and its depth.
+const DISH := Vector2(35.0, 4.0)
 const WIDE := 121
-# Seconds, the ball's place and its speed.
+# Seconds, the ball's place and its speed. Where that is lower than the iron or the ground, the ball lies on top.
 const LANDING := [[0.0, Vector3(60.6, -96.5, 243.8), Vector3(-10.6, 3.0, 9.9)], [1.1, Vector3(48.5, -94.2, 255.8), Vector3(-11.1, 13.0, 11.8)], [1.65, Vector3(42.4, -90.3, 262.3), Vector3(-11.3, 0.0, 11.5)],
 	[2.41, Vector3(33.5, -97.6, 271.1), Vector3(-11.5, -19.3, 10.6)], [2.47, Vector3(32.9, -98.9, 271.7), Vector3.ZERO], [2.67, Vector3(32.9, -98.9, 271.7), Vector3.ZERO], [3.3, Vector3(25.6, -98.9, 282.6), Vector3(-11.6, 0.0, 17.5)]]
 const SLAM := [[0.0, Vector3(16.4, -106.6, 258.3), Vector3(19.0, 6.5, 0.2)], [0.42, Vector3(24.5, -103.9, 258.3), Vector3(1.1, 11.8, -1.2)], [1.0, Vector3(26.8, -97.6, 257.3), Vector3(1.0, -25.0, -1.0)],
@@ -28,9 +30,22 @@ class Hollow extends "res://src/movement/chase_camera.gd":
 		return -INF
 
 
+# The Pit's own bowl round the headframe, as its layout has it, for the hoist reads its dish from there.
+class Layout:
+	var ok := true
+	var park := {"park_rows": [{"element": "bowl", "at": [DECK.x, DECK.z], "size": [DISH.x * 2.0, DISH.y]}]}
+
+	func warden_spec() -> Dictionary:
+		return {}
+
+
 class Dish:
+	func map() -> Layout:
+		return Layout.new()
+
 	func height(x: float, z: float) -> float:
-		return DECK.y + minf(Rig.dished(Vector2(x - DECK.x, z - DECK.z).length()), Rig.DISH_DEPTH)
+		var out := Vector2(x - DECK.x, z - DECK.z).length() / DISH.x
+		return DECK.y + DISH.y * minf(out * out, 1.0)
 
 
 class Roll extends "res://tools/support/camera_walk.gd":
@@ -63,6 +78,7 @@ class Roll extends "res://tools/support/camera_walk.gd":
 				k += 1
 			var share: float = (now - path[k][0]) / (path[k + 1][0] - path[k][0])
 			_ball.at = (path[k][1] as Vector3).lerp(path[k + 1][1], share)
+			_ball.at.y = maxf(_ball.at.y, maxf(hoist.surface(_ball.at.x, _ball.at.z), float(floor_at.call(_ball.at.x, _ball.at.z))) + 1.0)
 			_ball.state.velocity = (path[k][2] as Vector3).lerp(path[k + 1][2], share)
 			physics += step * PHYSICS_HZ
 			if physics >= 1.0:
