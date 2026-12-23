@@ -45,6 +45,13 @@ const GLIDE_GAIN := 2.0
 const GLIDE_ABOVE := 6.0
 const GLIDE_NEAR := 40.0
 const TURN_RATE := 5.0
+# The Islands' Warden: the cables on the way to it, and the ends high enough to sail from.
+const ROPE_TRAM := Vector3(0, 80, -400)
+const ROPE_LONG_TRAM := Vector3(-67, 79, 45)
+const ROPE_END_Y := 85.0
+const ROPE_END_Z := 150.0
+const ROPE_HOME_M := 34.0
+const ROPE_TURN_BACK_M := 150.0
 const SENSITIVITY := 0.0022
 const STAGE_LIMIT := 240.0
 const PARK_MIND_LIMIT := 480.0
@@ -275,6 +282,10 @@ var _gate_run := ""
 var _gate_run_clock := 0.0
 var _gate_on_top := false
 var _island_gates := false
+var _rope_hand: RopeHand
+var _rope_cuts := -1
+var _rope_air := 0.0
+var _rope_sails := false
 var _gate_falls := 0
 var _stage := 0
 var _fight_phase := "charge"
@@ -817,6 +828,7 @@ func _end(why: String) -> void:
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
+	_rope_hand = null
 	_hold_started_s = -1.0
 	_at_brake = {}
 	_plate_hand = {}
@@ -1330,6 +1342,9 @@ func _roam(delta: float) -> void:
 		_settle_warden_damage(float(warden.get("hp")))
 	if warden != null:
 		_note["magnet_stuns"] = maxi(int(_note.get("magnet_stuns", 0)), int(warden.get("magnet_stuns") if warden.get("magnet_stuns") != null else 0))
+	if policy in ["skipper", "completionist"] and _moored_warden(warden):
+		_rope_fight(warden, delta)
+		return
 	var crew := _gate_foe()
 	if crew != null:
 		_goal = "gate crew"
@@ -2588,6 +2603,99 @@ func _ground_fight(target: Node3D, short: bool, delta: float) -> void:
 func _hoist_warden(target) -> bool:
 	return target != null and is_instance_valid(target) and target.get("mount_driver") != null \
 			and target.mount_driver.has_method("machine_runs") and target.mount_driver.machine_runs()
+
+
+func _moored_warden(target) -> bool:
+	return target != null and is_instance_valid(target) and target.get("mounting") == "under_island" \
+			and target.spec.get("park_landmark", false) and target.mount_driver != null and target.mount_driver.has_method("marks")
+
+
+# How well this run's pilot leaves a cable's end for one rope: early or late, a little beside it, or without the sail.
+class RopeHand:
+	var late: float
+	var aside: float
+	var forgets: bool
+
+	func _init(run_seed: int, cuts: int) -> void:
+		var draw := RandomNumberGenerator.new()
+		draw.seed = hash(["mooring", run_seed, cuts])
+		forgets = draw.randi_range(0, 4) == 0
+		late = draw.randf_range(0.0, 0.5)
+		aside = deg_to_rad(draw.randf_range(-6.0, 6.0))
+
+
+# The Islands: ride up a cable that runs, sail from its end through the rope, then let the ball roll into the Warden.
+func _rope_fight(target: Node3D, delta: float) -> void:
+	var driver = target.mount_driver
+	var player = game.player
+	var ball: Vector3 = player.shown_position()
+	var v: Vector3 = player.planar_velocity()
+	var ride = game.world.ride
+	if _rope_hand == null or _rope_cuts != driver.cuts():
+		_rope_cuts = driver.cuts()
+		_rope_hand = RopeHand.new(seed_value, _rope_cuts)
+	if ride != null:
+		_goal = "ride to a rope"
+		var end: Vector3 = ride.cable_to
+		_rope_air = 0.0
+		_rope_sails = end.y > ROPE_END_Y and end.z > ROPE_END_Z
+		if end.z < 0.0 and ride.flight - ride.time <= 0.13:
+			source.press["jump_pressed"] = true
+		_look(ball, end + ride.heading * 30.0, true, delta)
+		source.hold = {"jump_held": end.z < 0.0}
+		return
+	if player.state.grounded:
+		_rope_sails = false
+	var asked: Array = driver.plate_targets(target)
+	if asked.is_empty():
+		_rope_approach(target, ball, delta)
+		return
+	var at: Vector3 = asked[0].at
+	var to := (at - ball).slide(Vector3.UP)
+	match String(asked[0].what):
+		"ram":
+			_goal = "roll into the Warden"
+			# It comes down on the ball's own line, so the ball keeps its way until it is there.
+			var way := v if v.length() > 12.0 and to.length() > ROPE_HOME_M else to
+			if (ball - target.home).slide(Vector3.UP).length() > ROPE_TURN_BACK_M and way.dot(ball - target.home) > 0.0:
+				way = target.home - ball
+			_look(ball, at, true, delta)
+			source.hold = {"move": _world_to_stick(way.slide(Vector3.UP).normalized())} if way != v else {}
+		"rope" when not player.state.grounded:
+			_goal = "sail through a rope"
+			_rope_air += delta
+			var sail: bool = _rope_sails and not _rope_hand.forgets and _rope_air >= _rope_hand.late
+			_look(ball, at, true, delta)
+			source.hold = {"move": _world_to_stick(to.normalized().rotated(Vector3.UP, _rope_hand.aside)), "jump_held": sail}
+			if sail and player.state.air_actions > 0 and player.state.velocity.y < 1.0 and player.verb_ready("jump"):
+				source.press["jump_pressed"] = true
+		_:
+			_goal = "roll to a wheel"
+			_act(at, null, delta)
+
+
+# From the drop to the first rope: the tram, the fins, the long tram.
+func _rope_approach(target: Node3D, ball: Vector3, delta: float) -> void:
+	_goal = "ride to the bowl"
+	var grounded: bool = game.player.state.grounded
+	var at: Vector3 = target.home
+	var sail := false
+	if ball.z < ROPE_TRAM.z:
+		at = ROPE_TRAM
+		sail = not grounded and ball.z < -470.0
+	elif ball.z < ROPE_LONG_TRAM.z + 95.0:
+		at = ROPE_LONG_TRAM
+		sail = not grounded and ball.z < -105.0
+	elif ball.z > target.home.z:
+		at = target.home + Vector3.BACK * 120.0
+	if not sail:
+		_act(at, null, delta)
+		return
+	var to := (at - ball).slide(Vector3.UP)
+	_look(ball, at, true, delta)
+	source.hold = {"move": _world_to_stick(to.normalized()), "jump_held": true}
+	if game.player.state.air_actions > 0 and game.player.state.velocity.y < 1.0 and game.player.verb_ready("jump"):
+		source.press["jump_pressed"] = true
 
 
 # The Pit: line up on a free skip's ramp, hop off its crest, slam the plate, and roll on through the middle.
@@ -4582,6 +4690,8 @@ func _hazards() -> Array:
 		if hide_pack_telegraphs and pack_telegraphs.has(child):
 			continue
 		out.append(child)
+	if _moored_warden(game.flow.warden):
+		out.append_array(game.flow.warden.mount_driver.marks())
 	var boss = _boss() if game.flow.state_name() == "boss" else null
 	if boss != null and boss.has_method("active_hazards"):
 		for h in boss.active_hazards():

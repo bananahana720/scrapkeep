@@ -500,6 +500,11 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 		_erase(i)
 
 
+# What lies on the ground just now and will fall.
+func marks() -> Array:
+	return _hazards.map(func(row: Dictionary) -> Node3D: return row.mark)
+
+
 func _erase(i: int) -> void:
 	var row := _hazards[i]
 	if row.kind == "pluck":
