@@ -29,6 +29,9 @@ func _initialize() -> void:
 		_lands_on_its_end(hz)
 		_creeps(hz)
 		_fight(hz)
+		for pace: float in [9.0, 22.0, 34.0]:
+			for lane: float in [0.0, 10.5, 14.0]:
+				_asks_for_quiet(hz, pace, lane)
 	_scores()
 	_again()
 	_comes_back_from_the_other_side()
@@ -158,8 +161,31 @@ func _fight(hz: int) -> void:
 		ball.z += 22.0 / hz
 		crew.step(1.0 / hz, ball, Vector3.BACK * 22.0, false)
 		if i > hz:
-			outside += 1 if crew.inside < 1.0 or crew.out > 0.0 else 0
+			outside += 1 if crew.inside < 1.0 or crew.out > 0.0 or crew.showing else 0
 	_t.eq("%d Hz: during a fight they stay in the pipe" % hz, [outside, crew.trick], [0, ""])
+
+
+# Whoever chooses the spoken lines waits while this is true.
+func _asks_for_quiet(hz: int, pace: float, lane: float) -> void:
+	var crew := _crew()
+	var seen := {"covered": 0, "past": 0, "far": 0, "ahead": 0.0}
+	_roll(crew, hz, pace, lane, func(ball: Vector3) -> void:
+		var to_go := crew.pos.z - ball.z
+		if crew.out > 0.0 and to_go > 0.0 and crew.state != PipeCrew.BACK and not crew.showing:
+			seen["covered"] += 1
+		if crew.showing and crew.out <= 0.0 and crew.trick == "":
+			seen["ahead"] += 1.0 / hz
+		if crew.showing and to_go < 0.0:
+			seen["past"] += 1
+		if crew.showing and to_go > pace * 2.6:
+			seen["far"] += 1)
+	var what := "%d m/s at x %.1f, %d Hz" % [pace, lane, hz]
+	_t.eq(what + ": quiet for as long as the numbers face the ball, and not before or after", [seen["covered"], seen["past"], seen["far"]], [0, 0, 0])
+	_t.check(what + ": and a moment before they come out", seen["ahead"] > 0.4, "%.2f s" % seen["ahead"])
+	var other := _crew()
+	var asked := [0]
+	_roll(other, hz, pace, -12.0, func(_ball: Vector3) -> void: asked[0] += 1 if other.showing else 0)
+	_t.eq(what + ": a ball that goes by out of their reach may be spoken to", asked[0], 0)
 
 
 func _scores() -> void:

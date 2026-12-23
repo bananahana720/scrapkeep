@@ -60,6 +60,8 @@ const HOME_FROM_M := 26.0
 const PEEK_S := 0.5
 # Whoever has jumped over them and comes down on the far end of the pipe within this time keeps their numbers.
 const LANDS_S := 1.4
+# A ball slower than this is not on its way anywhere.
+const LEAVES_MPS := 1.0
 
 enum { SIT, IN, OUT, TELL, BACK, ROLL, DIZZY, HOME }
 
@@ -77,6 +79,8 @@ var end := -1.0
 # Their heads out of the pipe, 0 to 1, and whom they look at.
 var peek := 0.0
 var guest := Vector3.INF
+# The ball should be able to read their numbers now: from when it comes within their reach until it is past them.
+var showing := false
 var marks: Array[int] = [1, 1, 1]
 var trick := ""
 # How much of their gift the ball has had so far, 0 to 1, and how much of it came with the last "gift".
@@ -202,6 +206,24 @@ func step(dt: float, ball: Vector3, velocity: Vector3, calm := true, other := Ve
 				_turn_to(HOME)
 		HOME:
 			_go_home(dt, far)
+	showing = calm and _is_read(ball, velocity, level)
+
+
+# Already before they dive: whatever starts to cover the picture then still covers it when the numbers are out.
+func _is_read(ball: Vector3, velocity: Vector3, level: Vector3) -> bool:
+	if level.length() > LEAVES_MPS and _flat(pos - ball).dot(level) <= 0.0:
+		return false
+	match state:
+		IN, OUT, TELL, ROLL:
+			return true
+		DIZZY:
+			return t < HOLD_S
+		SIT:
+			if not _armed or level.length() < SLOW_MPS:
+				return false
+			var passing := BallSense.sense(ball, velocity, 0.0, pos, RADIUS_M)
+			return passing.coming() and passing.seconds < BallSense.HORIZON_S and passing.gap <= _near
+	return false
 
 
 func _turn_to(next: int) -> void:

@@ -84,6 +84,7 @@ var _crew_gave := {}
 
 func setup(context) -> void:
 	ctx = context
+	ctx.neighbours = self
 	name = "Neighbours"
 	ctx.events.run_started.connect(func(_who: String) -> void: _crew_gave.clear())
 	ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void: _people(stage))
@@ -104,6 +105,12 @@ func setup(context) -> void:
 		_voices.append(voice)
 	if ctx.terrain.is_ready(ctx.terrain.stage):
 		_people(ctx.terrain.stage)
+
+
+# True while somebody holds up something the ball should read, until it is past them. Nothing else should cover the
+# picture then. The judges on the lake are not in it: they are only there during a ride, which is quiet anyway.
+func showing() -> bool:
+	return visible and _crew != null and _crew.visible and _crew.crew.showing
 
 
 # One of the park's own animals to stand somewhere, such as in a cage. Null when its model is not there.
