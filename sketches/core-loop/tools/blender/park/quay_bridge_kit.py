@@ -5,10 +5,12 @@ Parts exported (no placement, no layout file; uses the same neutral matte `raft_
                           head beam underside 10.45 m (>= 9.6 m), twin cable saddles at x=+-0.20, y=9.98
                           aligned directly inside quay_raft's hanging ring hole.
                           Collider `quay_bridge_frame-col`: two simple boxes for the posts ONLY.
-  quay_chock.glb          whole ball-high timber wedge chock holding one loose rope, with cream mark
-                          node `quay_chock_mark` ("yours to use") as its own separate part.
-                          Collider `quay_chock-col`: one simple box.
-  quay_chock_broken.glb   knocked-away split chock lying splayed flat (no mark, no collider).
+  quay_chock.glb          whole ball-high timber wedge chock holding one loose rope tied up to a ~4 m
+                          mooring post beside it (60 m landmark), with cream mark node `quay_chock_mark`
+                          ("yours to use") as its own separate part.
+                          Collider `quay_chock-col`: simple boxes for wedge chock and mooring post.
+  quay_chock_broken.glb   knocked-away split chock with footplate <= 0.10 m and halves pushed clear
+                          (>= 1.5 m from lane center) on both sides (no mark, no collider).
   quay_rope_span.glb      1.0 m thick tarred rope length along +Z (z = 0..1) meant to be scaled along Z.
 
   /Applications/Blender.app/Contents/MacOS/Blender --background --threads 2 --python-exit-code 1 \\
@@ -244,7 +246,7 @@ def build_end_frame(base, col):
 
 
 def build_chock_whole(base, mark, col):
-    """Ball-high (~1.95 m) timber wedge chock holding one loose rope, with separate cream mark."""
+    """Ball-high (~1.95 m) timber wedge chock holding a rope tied up to a ~4 m post beside it."""
     # Ground anchor footplate.
     base.box((-0.92, -0.18, -1.18), (0.92, 0.28, 1.18), G_STONE)
     # Heavy triangular wedge timber body (front slopes up facing -Z toward incoming ram).
@@ -253,6 +255,17 @@ def build_chock_whole(base, mark, col):
     # Dark rope-holding yoke/pin on top notch.
     base.box((-0.82, 1.48, 0.45), (0.82, 1.98, 0.96), G_DARK)
     base.rod((-0.88, 1.72, 0.70), (0.88, 1.72, 0.70), 0.14, G_ROPE, sides=8)
+    # Tall ~4.1 m timber mooring post beside the chock so it reads from 60 m ("this holds that").
+    px, pz = 1.85, 0.70
+    base.tapered_box(px, pz, -0.18, 0.58, 0.50, 0.50, 0.34, 0.34, G_STONE)
+    base.box((px - 0.26, 0.54, pz - 0.26), (px + 0.26, 4.10, pz + 0.26), G_TIMBER)
+    base.box((px - 0.30, 3.45, pz - 0.30), (px + 0.30, 3.72, pz + 0.30), G_DARK)
+    base.box((px - 0.28, 4.02, pz - 0.28), (px + 0.28, 4.22, pz + 0.28), G_DARK)
+    # Small cross-cleat near top so the silhouette reads as a mooring post from 60 m.
+    base.box((px - 0.62, 3.52, pz - 0.11), (px + 0.62, 3.66, pz + 0.11), G_TIMBER)
+    # Taut held tarred rope running from the chock yoke up to the post's upper tie collar (+ short tail).
+    base.rod((0.72, 1.72, 0.70), (px - 0.22, 3.56, pz), CABLE_R, G_ROPE, sides=8, mottle=0.04)
+    base.rod((px + 0.22, 3.56, pz), (px + 0.95, 3.30, pz + 0.85), CABLE_R, G_ROPE, sides=8, mottle=0.04)
     # Separate cream "yours to use" mark (own node: quay_chock_mark), flush chevron-and-band on sloping face.
     dz, dy = 0.40 - (-1.05), 1.92 - 0.85
     ln = math.sqrt(dz * dz + dy * dy)
@@ -277,21 +290,22 @@ def build_chock_whole(base, mark, col):
     _slope_quad([(-0.50, 0.24), (0.50, 0.24), (0.50, 0.56), (-0.50, 0.56)])
     _slope_quad([(-0.46, 0.78), (-0.46, 1.06), (0.0, 1.66), (0.0, 1.38)])
     _slope_quad([(0.0, 1.38), (0.0, 1.66), (0.46, 1.06), (0.46, 0.78)])
-    # Single simple box collider (ball-high).
+    # Simple box colliders: ball-high chock wedge + mooring post beside it.
     col.box((-0.92, 0.0, -1.18), (0.92, 1.95, 1.18))
+    col.box((px - 0.28, 0.0, pz - 0.28), (px + 0.28, 4.10, pz + 0.28))
 
 
 def build_chock_broken(base):
-    """Knocked-away split chock lying splayed flat on the stone footplate (no mark, no collider)."""
-    # Anchor stone foot stays cracked/chipped in place.
-    base.box((-0.92, -0.18, -1.18), (0.92, 0.28, 1.18), G_STONE)
-    # Two split wedge halves knocked outward and lying flat on top of the footplate (zero floating cant).
-    left_zy = [(-0.92, 0.24), (0.68, 0.24), (0.68, 0.72), (-0.40, 0.62), (-0.92, 0.42)]
-    base.prism_x(left_zy, -1.32, -0.26, G_TIMBER)
-    right_zy = [(-0.42, 0.24), (1.08, 0.24), (1.08, 0.92), (0.18, 0.80), (-0.42, 0.46)]
-    base.prism_x(right_zy, 0.24, 1.28, G_TIMBER)
-    # Snapped yoke bar resting flat across the top of the stone footplate between the halves.
-    base.rod((-0.82, 0.34, 0.58), (0.78, 0.34, 0.88), 0.13, G_DARK, sides=6)
+    """Knocked-away split chock: low footplate (<= 0.10 m) and halves pushed >= 1.5 m clear of lane center."""
+    # Low cracked footplate flush to the deck (top exact y = 0.09 m <= 0.10 m so balls roll cleanly over).
+    base.box((-0.92, -0.18, -1.18), (0.92, 0.09, 1.18), G_STONE)
+    # Two split wedge halves knocked wide outward to |x| >= 1.58 m (3.16 m free center lane, no collider).
+    left_zy = [(-0.88, -0.18), (0.72, -0.18), (0.72, 0.36), (-0.36, 0.28), (-0.88, 0.08)]
+    base.prism_x(left_zy, -2.62, -1.58, G_TIMBER)
+    right_zy = [(-0.44, -0.18), (1.06, -0.18), (1.06, 0.44), (0.16, 0.34), (-0.44, 0.10)]
+    base.prism_x(right_zy, 1.58, 2.64, G_TIMBER)
+    # Snapped yoke stub resting flush on the low footplate (top 0.099 m <= 0.10 m, avoids coplanar z-fight at 0.09).
+    base.box((-0.78, -0.02, 0.48), (0.74, 0.099, 0.72), G_DARK)
 
 
 def build_rope_span(base):
