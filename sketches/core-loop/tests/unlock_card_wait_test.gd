@@ -98,7 +98,8 @@ func _lost_run() -> void:
 	_t.eq("the next morning tells it no more", morning.card.freed, [] as Array[String])
 	await _go_on(game)
 	game.flow.show_title()
-	seen = await _watch(game, CAMP_FRAMES)
+	# A lost run earns a card or two of its own, so there are more than three.
+	seen = await _watch(game, CAMP_FRAMES * 2)
 	_t.eq("at the camp the unlock card comes once", seen.came.count(Achievements.toast_text("isles_rescued")), 1)
 	_t.eq("and nothing is owed after the lost runs", game.ctx.profile.owed_cards(), [] as Array[String])
 	await _close_game(game)
