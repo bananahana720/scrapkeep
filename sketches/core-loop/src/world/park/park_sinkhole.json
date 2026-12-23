@@ -328,7 +328,7 @@
   {"id": "east_drift_haul_ruts", "points": [[36, -361], [83, -361], [128, -345], [166, -321], [199, -287], [220, -243], [227, -194], [220, -145], [200, -106], [166, -72], [125, -48], [82, -30], [40, -13]], "width_m": 5.5}
  ],
  "ring_rows": [
-  {"id": "ring_line", "kind": "line", "at": [14, -346], "heading_deg": 0, "side": -1}
+  {"id": "ring_line", "kind": "line", "at": [14, -349], "heading_deg": 0, "side": -1}
  ],
  "survival_rows": [
   {"id": "cenote_great_room_yard", "form": "yard", "at": [18, -16]},
