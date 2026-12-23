@@ -10,7 +10,7 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const T := preload("res://tests/support/t.gd")
 const BREATH := 1.5
-const WATCH_S := 24.0
+const WATCH_S := 70.0
 
 var _t := T.new("brindle_crane_breath_test")
 var _game
