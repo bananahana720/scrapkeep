@@ -83,9 +83,15 @@ func _kind(kind: String) -> void:
 func _beaten_beside(kind: String, fresh: Array) -> void:
 	var neighbour: Node3D = await _spawn(kind, 5.0)
 	neighbour.process_mode = Node.PROCESS_MODE_DISABLED
+	# The one before may have pushed the ball away as it fell.
+	game.player.reset_to(game.ctx.terrain.spawn_point(1))
+	for frame in SETTLE_FRAMES:
+		await physics_frame
 	var victim: Node3D = await _spawn_at(kind, game.player.shown_position() + Vector3(BESIDE_BALL, 0.0, 0.0))
 	await _wind_up(victim)
-	t.check(kind + " stands in its warning", victim.telegraph() != null and victim.windup_run() > 0.5, victim.state_name())
+	t.check(kind + " stands in its warning", victim.telegraph() != null and victim.windup_run() > 0.5,
+		"%s, %.1f m from a ball at %.1f m/s" % [victim.state_name(), victim.global_position.distance_to(game.player.shown_position()),
+			game.player.planar_velocity().length()])
 	t.check(kind + " warning leaves the one beside it alone", _look(neighbour) == fresh)
 	victim.take_damage(1.0)
 	t.check(kind + " lights up when hit", victim.flash_amount() > 0.0 and not victim.is_dead())

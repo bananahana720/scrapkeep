@@ -12,6 +12,8 @@ const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const T := preload("res://tests/support/t.gd")
 
+const WARM_FRAMES := 6000
+
 var t := T.new("paint_keep_test")
 var plant := T.plant_active("--plant-forgotten-paint")
 var game
@@ -43,6 +45,13 @@ func _run() -> void:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	_puffs()
+	# The warm-up keeps paint too, and must not be taken for a machine's.
+	var warmer: Node = game.get_node_or_null("BakeWarm")
+	for frame in WARM_FRAMES:
+		if warmer == null or warmer.is_warmed():
+			break
+		await process_frame
+	t.check("the warm-up is over", warmer == null or warmer.is_warmed())
 	var kinds := {}
 	for world: int in BakeWarm.WORLD_KITS:
 		for kit: Script in BakeWarm.WORLD_KITS[world]:
