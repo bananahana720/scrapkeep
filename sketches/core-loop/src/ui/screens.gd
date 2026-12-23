@@ -1541,7 +1541,7 @@ func refresh_lab_row() -> void:
 
 
 func overlay_open() -> bool:
-	return _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node) or _page_visible(_camp_node) or _walking or _page_visible(_jukebox_node) or _page_visible(_radio_node) or ending_open()
+	return _page_visible(_help_node) or _page_visible(_settings_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node) or _page_visible(_camp_node) or _walking or _page_visible(_jukebox_node) or _page_visible(_radio_node) or ending_open()
 
 
 # A press already on its way when the page opened must not take it: keys wait as the buttons do.

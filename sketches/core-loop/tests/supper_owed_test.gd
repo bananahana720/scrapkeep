@@ -33,6 +33,7 @@ func _run() -> void:
 	await _eaten_from_the_numbers()
 	await _play_waits_for_supper()
 	await _play_after_a_closed_ending()
+	await _play_while_the_park_loads()
 	quit(_t.verdict())
 
 
@@ -100,6 +101,35 @@ func _play_after_a_closed_ending() -> void:
 	_game = await _boot()
 	await WonRun.frames(_game, 10)
 	_t.check("nor one at the next start", not _game.screens.ending_open())
+	_game.free()
+
+
+# Play asked while the park still loads shows the wait, and a Settings page left open keeps the supper back.
+func _play_while_the_park_loads() -> void:
+	await _win_until("during the ride")
+	_quit("by the game being killed")
+	_game = Game.new()
+	_game.test_mode = true
+	_game.run_store_path = PATH
+	_game.staged_boot_override = true
+	root.add_child(_game)
+	_t.check("the park is still loading", not _game.gameplay_ready())
+	_game.screen_key(KEY_ENTER)
+	var play: Button = _game.screens.button_for("start")
+	_t.check("Play pressed meanwhile shows that something is coming", play.disabled and play.text == "Starting",
+		"%s, disabled %s" % [play.text, play.disabled])
+	_game.screens.toggle_settings()
+	_t.check("the park finishes loading", await WonRun.until(_game, func(): return _game.gameplay_ready()))
+	await WonRun.frames(_game, 10)
+	_t.check("no supper starts over an open Settings page", not _game.screens.ending_open())
+	_game.screens.toggle_settings()
+	await WonRun.frames(_game, 10)
+	_supper_is_served("Settings closed again")
+	await WonRun.skip_pictures(_game)
+	await WonRun.frames(_game, 60)
+	play = _game.screens.button_for("start")
+	_t.check("then the button says Play again", not play.disabled and play.text == "Play",
+		"%s, disabled %s" % [play.text, play.disabled])
 	_game.free()
 
 
