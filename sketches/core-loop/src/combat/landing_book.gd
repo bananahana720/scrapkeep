@@ -49,12 +49,15 @@ static var _anchor := Vector3.ZERO
 static var _ball_at := Vector3.ZERO
 static var _exit_yaw := INF
 static var _loose := 0
+# A booking's number for one attacker and slot, in the order first asked for.
+static var _serials := {}
 
 
 static func _reset() -> void:
 	_clock = 0.0
 	_seen_frame = -1
 	_entries = {}
+	_serials = {}
 	_last_hit = -INF
 	_stage = 1
 	_slow_since = -INF
@@ -137,7 +140,7 @@ static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int) -> v
 
 
 static func _key(unit: Object, slot: int) -> int:
-	return unit.get_instance_id() * 4 + slot
+	return _serials.get_or_add([unit.get_instance_id(), slot], _serials.size() + 1)
 
 
 static func entry_of(unit: Object, slot := MAIN) -> Dictionary:
