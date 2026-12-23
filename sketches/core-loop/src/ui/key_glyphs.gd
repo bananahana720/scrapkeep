@@ -21,7 +21,11 @@ const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimat
 const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
 const RETICLE_VERBS := ["ultimate", "recall", "bail"]
 # These have one place only, and wait while a find is to be read there. A way out never waits.
-const LEAVES_FINDS := ["ultimate", "harpoon", "winch", SHOOT]
+const LEAVES_FINDS := ["ultimate", SHOOT]
+# The line's keys go above or below a find's words, as far as this from what they name. With no room there
+# they stay on the words: the hook is never without its key.
+const LINE_KEYS := ["harpoon", "winch"]
+const LINE_REACH := 96.0
 const ULTIMATE_EXITS := {
 	"windup": {"verb": "recall", "word": "CANCEL"},
 	"flight": {"verb": "bail", "word": "BAIL OUT"},
@@ -609,6 +613,8 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 	var verb: String = item.verb
 	var waited := _covered.erase(verb)
 	if _on_machine(verb) or verb in RETICLE_VERBS:
+		if verb in LINE_KEYS:
+			item.rect = _beside_finds(verb, item.rect, area, sight)
 		if verb in LEAVES_FINDS and KeyRoom.blocked(item.rect.grow(KeyRoom.ROOM if waited else 0.0), _find_words()):
 			_covered[verb] = true
 			return false
@@ -640,6 +646,20 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 	_place[verb] = names[spot]
 	item.rect = places[spot]
 	return true
+
+
+func _beside_finds(verb: String, rect: Rect2, area: Rect2, sight: Rect2) -> Rect2:
+	var words := _find_words()
+	var places: Array[Rect2] = [rect]
+	var names := ["own"]
+	for way: String in ["below", "above"]:
+		var place := KeyRoom.past(rect, words, way == "below")
+		if area.encloses(place) and not place.intersects(sight) and absf(place.position.y - rect.position.y) <= LINE_REACH:
+			places.append(place)
+			names.append(way)
+	var spot := maxi(KeyRoom.pick(places, names.find(_place.get(verb, "")), words), 0)
+	_place[verb] = names[spot]
+	return places[spot]
 
 
 # The escape key keeps its place through an attack. Only the ball, the red mark or the machine about to
