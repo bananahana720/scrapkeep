@@ -448,8 +448,15 @@ func _from_behind(rate: int) -> void:
 			break
 		player.reset_to(at, Vector3(12.0, 0.0, 0.0) if i % (rate * 4 / 5) < 2 else roll)
 		await physics_frame
-	player.reset_to(at, roll)
 	var lunged: bool = enemy.state == Chaser.State.LUNGE
+	# The machine walked while it chose its moment, and may have led a stir of the ball: the ball is
+	# set on the lunge's own line, ahead of the machine.
+	if lunged:
+		lane = enemy.telegraph().dir
+		roll = lane * 5.0
+		var ahead: Vector3 = enemy.global_position + lane * 3.0
+		at = _game.ctx.terrain.drop_point(ahead.x, ahead.z, at.y - _game.ctx.terrain.height(ahead.x, ahead.z))
+	player.reset_to(at, roll)
 	var others: Array = []
 	var side := lane.cross(Vector3.UP)
 	for off in [lane * -2.5 + side * 2.2, lane * 7.0]:
