@@ -126,7 +126,7 @@ func _run() -> void:
 	screens._input(down)
 	_t.check("opening the drawer clears the moving yard", not yard.visible)
 	_t.check("navigation shows all choices without pulling away", screens.button_for("quit").visible and not stage.deck_opening()
-		and start.modulate.a == 1.0 and screens.button_for("camp").has_focus() and is_equal_approx(stage.camera.fov, stage.COCKPIT_FOV))
+		and start.modulate.a == 1.0 and screens.button_for("camp").has_focus() and is_equal_approx(stage.camera.fov, stage.camp.fov))
 	game.flow.show_title()
 	screens.button_for("start").grab_focus()
 	var pad := InputEventJoypadButton.new()

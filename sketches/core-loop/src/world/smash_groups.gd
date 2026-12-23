@@ -22,6 +22,9 @@ const PIECES := {
 	"deck_kite": {"size": Vector3(5.0, 1.8, 3.5), "tier": 1, "family": "wood"},
 	"wheel_cover": {"size": Vector3(6.6, 2.4, 6.6), "tier": 1, "family": "wood"},
 	"cage_rope": {"size": Vector3(1.2, 8.0, 1.2), "tier": 1, "family": "wood"},
+	"capstan": {"size": Vector3(3.7, 1.62, 1.84), "tier": 1, "family": "wood"},
+	"bitts": {"size": Vector3(2.35, 1.44, 0.92), "tier": 1, "family": "wood"},
+	"windlass": {"size": Vector3(2.49, 1.58, 1.12), "tier": 1, "family": "wood"},
 	"saggar_stack": {"size": Vector3(2.4, 8.0, 2.4), "tier": 1, "family": "masonry"},
 }
 # These snap, tear or spill with a sound of their own on top of the wood.

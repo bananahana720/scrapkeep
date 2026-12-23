@@ -28,6 +28,9 @@ const LOOKS := {
 	"deck_kite": {"model": "isle_deck_kite", "broken": "isle_deck_kite_broken"},
 	"cage_rope": {"model": "isle_cage_rope", "part": "Taut", "left": "Cut"},
 	"wheel_cover": {"model": WHEEL, "part": "Part_%d", "blows": "Part_%d"},
+	"capstan": {"model": "hd_mooring_capstan", "blows": "Capstan"},
+	"bitts": {"model": "hd_mooring_bitts", "blows": "Bitts"},
+	"windlass": {"model": "hd_mooring_windlass", "blows": "WindlassPost"},
 	"saggar_stack": {"boxes": 8},
 }
 const FRAME_SCALE := 1.4
@@ -60,8 +63,8 @@ const DYE_RUN_S := 1.5
 const LID_FALL_S := 0.9
 const LID_HANG_RAD := 1.48
 const THREAD_COLOUR := Color("f7e9c8")
-const YARN_COLOURS := [Color("f8e8c0"), Color("e2603c"), Color("5f93cf"), Color("f0b44c")]
-const CLOTH_COLOURS := [Color("f3d9a6"), Color("a93e27"), Color("cc8f3a"), Color("38608a")]
+const YARN_COLOURS := [Color("e8dcc2"), Color("c8b08a"), Color("a8987e"), Color("d4ba88")]
+const CLOTH_COLOURS := [Color("e6dac0"), Color("c4ab80"), Color("9c8b70"), Color("b8a88c")]
 const CLOTH_M := Vector2(8.6, 10.5)
 const CLOTH_GAP_M := 10.6
 const LINE_HALF_M := 29.0

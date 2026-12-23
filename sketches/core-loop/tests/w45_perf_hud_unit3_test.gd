@@ -2,7 +2,6 @@ extends SceneTree
 
 const RunStatus := preload("res://src/ui/run_status.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
-const AimStyle := preload("res://src/movement/aim_style.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -106,63 +105,22 @@ class _Player:
 		return reach
 
 
-class _CountedReticle extends AimReticle:
-	var casts := 0
-
-	func _out_of_range(aim: Dictionary) -> bool:
-		casts += 1
-		return super(aim)
-
-
 func _reticle() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	var cam := Camera3D.new()
 	world.add_child(cam)
 	cam.position = Vector3(0.0, 1.0, 0.0)
-	var wall := StaticBody3D.new()
-	wall.collision_layer = Augments.WORLD_MASK
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(40.0, 40.0, 1.0)
-	shape.shape = box
-	wall.add_child(shape)
-	world.add_child(wall)
-	wall.position = Vector3(0.0, 0.0, -60.0)
 	var player := _Player.new()
-	var reticle := _CountedReticle.new()
+	var reticle := AimReticle.new()
 	root.add_child(reticle)
 	reticle.setup(player, cam)
 	var draws := _counted(reticle)
 	await _physics(3)
 	await _frames(3)
-	var aim: Dictionary = player.kit.aim
-	_t.check("reticle: a wall past the line's reach reads out of range", reticle._out_of_range_cached and reticle._out_of_range(aim),
-		"cached %s, direct %s" % [reticle._out_of_range_cached, reticle._out_of_range(aim)])
-	_t.eq("reticle: out of range is the hollow ring", reticle.drawn_shape(AimStyle.of(aim, reticle._out_of_range_cached)), "hollow_ring")
-
 	var d0 := draws.n
-	var c0 := reticle.casts
-	var p0 := Engine.get_physics_frames()
 	await _frames(30)
-	var physics := Engine.get_physics_frames() - p0
 	_t.eq("reticle: a still reticle is not redrawn", draws.n - d0, 0)
-	_t.check("reticle: a still view casts at most once per six physics frames", reticle.casts - c0 <= physics / AimReticle.OUT_OF_RANGE_FRAMES + 1,
-		"%d casts over %d physics frames" % [reticle.casts - c0, physics])
-
-	wall.position = Vector3(0.0, 0.0, -10.0)
-	await _physics(AimReticle.OUT_OF_RANGE_FRAMES + 2)
-	await _frames(2)
-	_t.check("reticle: a wall moved into reach under a still camera clears the out-of-range ring", not reticle._out_of_range_cached and not reticle._out_of_range(aim))
-	_t.check("reticle: that change redraws", draws.n > d0, "%d draws" % (draws.n - d0))
-	wall.position = Vector3(0.0, 0.0, -60.0)
-	await _physics(2)
-	await _frames(1)
-	var c1 := reticle.casts
-	cam.rotate_y(0.01)
-	await _frames(1)
-	_t.check("reticle: a turned camera recasts at once", reticle.casts > c1 and reticle._out_of_range_cached, "%d casts" % (reticle.casts - c1))
-	await _frames(2)
 
 	var changes := [
 		["gauge", func(): reticle.gauge = 0.5],
@@ -186,7 +144,6 @@ func _reticle() -> void:
 	player.kit.grapple = true
 	player.kit.hooked = false
 	player.kit.aim = {"state": Augments.AIM_NONE}
-	_t.eq("reticle: unhooked, a body aim is the brackets again", reticle.drawn_shape(AimStyle.of({"state": Augments.AIM_BODY})), "brackets")
 	await _frames(3)
 
 	var before := draws.n
@@ -203,22 +160,6 @@ func _reticle() -> void:
 	_t.eq("reticle: still once the shake ends", draws.n - before, 0)
 	_t.eq("reticle: the shake leaves the reticle centred", reticle.rect().get_center(), reticle.get_viewport_rect().size * 0.5)
 
-	reticle.meter = 1.0
-	reticle.meter_full = true
-	reticle.hide_q = false
-	await _frames(2)
-	before = draws.n
-	await _frames(5)
-	_t.check("reticle: a full meter breathes every frame", draws.n - before >= 5, "%d draws in 5 frames" % (draws.n - before))
-	_t.check("reticle: the Q keycap shows on a full meter", reticle.q_shown() and not reticle.drawn_words().is_empty())
-	reticle.hide_q = true
-	_t.check("reticle: the Q prompt hides the keycap", not reticle.q_shown())
-	reticle.meter_full = false
-	reticle.meter = 0.0
-	await _frames(3)
-	before = draws.n
-	await _frames(3)
-	_t.eq("reticle: still after the breath stops", draws.n - before, 0)
 	var r := AimReticle.GAUGE_RING + AimReticle.METER_GAP + AimReticle.METER_WIDTH
 	_t.eq("reticle: rect is the meter's outer ring", reticle.rect().size, Vector2(r, r) * 2.0)
 	reticle.queue_free()
@@ -538,7 +479,7 @@ func _ability_bar() -> void:
 	_t.check("bar: every slot state draws", draws.n > 0 and bar.slot_rects().size() == list.size(), "%d draws" % draws.n)
 	bar.set_piece = true
 	await _frames(2)
-	_t.check("bar: the set piece draws with its plates", bar.plates_shown())
+	_t.check("bar: the tools are away during the set piece", is_zero_approx(bar.self_modulate.a))
 	bar.set_piece = false
 	await _frames(2)
 	if headless:

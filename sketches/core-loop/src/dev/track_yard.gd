@@ -1,5 +1,5 @@
 extends "res://src/dev/ground_yard.gd"
-# The great track as the park it is, not laid in the sky: `agent-play.mjs start --beyond --yard track`. Goes to its stage,
+# The great track as the park it is, not laid in the sky: `agent-play.mjs start --beyond --ground track`. Goes to its stage,
 # puts the ball on its round and the fires and pools on the ground. Keys as in every yard, and 6 tries the next light in
 # artifacts/local/lights.json: a list of rows laid over the park's own look, colours as hex, read again at every press.
 
