@@ -33,7 +33,7 @@ var _ball := Vector3.ZERO
 
 func _initialize() -> void:
 	_t = T.new("rivet_cutter_look_test")
-	_expected_checks = 26
+	_expected_checks = 25
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

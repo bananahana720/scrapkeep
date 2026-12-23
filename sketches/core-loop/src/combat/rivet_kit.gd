@@ -241,7 +241,7 @@ func setup(owner) -> void:
 	volume_indicator = VolumeIndicator.new()
 	add_child(volume_indicator)
 	blade = CutterBlade.new()
-	blade.ball_at = ctx.player.shown_position
+	blade.ball_at = func() -> Vector3: return ctx.player.shown_position()
 	add_child(blade)
 	process_physics_priority = 10
 	ctx.events.run_started.connect(func(_pilot: String):
