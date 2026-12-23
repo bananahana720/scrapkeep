@@ -85,6 +85,16 @@ func _initialize() -> void:
 	_t.check("and for a moment after", plate.in_mind())
 	plate.watch(false, 0.2)
 	_t.check("then no longer", not plate.in_mind())
+
+	plate.watch(true, 0.1)
+	machine.left = 0
+	plate.watch(true, BossPlate.EMPTY_SECONDS - 0.1)
+	_t.check("the last blow is seen on the empty bar", plate.in_mind() and plate.health() == 0.0)
+	plate.watch(true, 0.2)
+	_t.check("then the bar goes, though the beaten machine is still in the picture", not plate.in_mind())
+	plate.bind(machine, FightPhases.mini("machine", "machine"))
+	plate.watch(true, BossPlate.EMPTY_SECONDS * 2.0)
+	_t.check("a boss with phases keeps its plate between two of them", plate.in_mind())
 	quit(_t.verdict())
 
 
