@@ -300,7 +300,9 @@ jobs:
       - name: Name this week's repository file cache
         id: git-files-key
         shell: bash
-        run: printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
       # The files of an earlier checkout, as git packs: git then downloads only files that are new since.
       - name: Restore repository file cache
@@ -414,16 +416,26 @@ jobs:
           fi
 
   completeness-live:
-    name: Completeness gate on the imported game
+    name: Completeness gate on the imported game (${{ matrix.proof.name }})
     needs: changes
     if: needs.changes.outputs.node == 'true'
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        proof:
+          - name: behaviour
+            run: node --test scripts/alpha-completeness-behavioral.live.test.mjs
+          - name: spaces and Moss
+            run: node --test scripts/alpha-completeness-gate.live.test.mjs
     steps:
       - name: Name this week's repository file cache
         id: git-files-key
         shell: bash
-        run: printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
       - name: Restore repository file cache
         id: git-files
@@ -477,7 +489,7 @@ jobs:
       - name: Run the planted-fault proofs of the completeness gate
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
-        run: node --test scripts/alpha-completeness-gate.live.test.mjs
+        run: ${{ matrix.proof.run }}
 
   godot-full:
     name: Godot full suite (${{ matrix.shard }}/16, duration-balanced)

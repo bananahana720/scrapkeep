@@ -20,6 +20,8 @@ function expandToken(token, baseDir = root) {
 }
 
 export const EXCLUDED_TESTS = Object.freeze({
+  "scripts/alpha-completeness-behavioral.live.test.mjs":
+    "starts the real Godot on the imported project, and the node-tests job has neither; the completeness-live job in .github/workflows/ci.yml runs it",
   "scripts/alpha-completeness-gate.live.test.mjs":
     "starts the real Godot on the imported project, and the node-tests job has neither; the completeness-live job in .github/workflows/ci.yml runs it",
   "scripts/budget-audit.test.mjs":
@@ -27,7 +29,10 @@ export const EXCLUDED_TESTS = Object.freeze({
   "scripts/far-faults.test.mjs":
     "scans the park prop models under sketches/core-loop/assets/models/park/props/, which the node-tests partial checkout leaves out; scripts/sketch-fast.mjs runs it on a full checkout through NODE_PATH_RULES",
 });
-export const OWN_JOB_TESTS = Object.freeze(["scripts/alpha-completeness-gate.live.test.mjs"]);
+export const OWN_JOB_TESTS = Object.freeze([
+  "scripts/alpha-completeness-behavioral.live.test.mjs",
+  "scripts/alpha-completeness-gate.live.test.mjs",
+]);
 const EXCLUDED_TEST_SET = new Set(Object.keys(EXCLUDED_TESTS));
 
 export function resolveTestFiles(testScript, baseDir = root) {

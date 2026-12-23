@@ -1844,9 +1844,7 @@ async function main() {
       nodeTests.length > 0
         ? spawnText(process.execPath, ["--test", "--test-reporter=tap", ...nodeTests], {
             cwd: root,
-            timeoutMs: nodeTests.includes("scripts/alpha-completeness-gate.live.test.mjs")
-              ? 660_000
-              : 300_000,
+            timeoutMs: nodeTests.some((file) => OWN_JOB_TESTS.includes(file)) ? 660_000 : 300_000,
           })
         : Promise.resolve(null),
     ]);

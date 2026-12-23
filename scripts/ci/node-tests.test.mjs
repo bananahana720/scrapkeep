@@ -320,7 +320,10 @@ function ownJobFaults(workflow, file) {
   const gate = block("ci-gate");
   const condition = (text) => /\n    if: (.*)\n/.exec(text)?.[1];
   return [
-    [job.includes(`node --test ${file}`), "the job does not run the file"],
+    [
+      job.includes(`run: node --test ${file}\n`) && job.includes("run: ${{ matrix.proof.run }}\n"),
+      "the job does not run the file",
+    ],
     [
       condition(job) === condition(block("node-tests")),
       "the job starts on other changes than node-tests",
@@ -345,6 +348,7 @@ test("a test with its own job starts whenever node-tests does, and the gate requ
     assert.deepEqual(ownJobFaults(workflow, file), []);
     for (const planted of [
       workflow.replace(`node --test ${file}`, "true"),
+      workflow.replace("run: ${{ matrix.proof.run }}", "run: true"),
       workflow.replace(", completeness-live]", "]"),
       workflow.replace('"completeness-live:$LIVE_RESULT"', '"lint:$LINT_RESULT"'),
       workflow.replace(
