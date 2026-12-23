@@ -219,7 +219,7 @@ const WORLD_TWO_BEATS := [
 		"landmark": "sinkhole",
 		"zone": "2-2",
 		"trigger": "boss_intro",
-		"owner": "res://src/boss/waking_dress.gd",
+		"owner": "res://src/boss/waking.gd",
 		"lore_id": "lore.dig_depths.waking_card",
 		"skippable": true,
 		"blocking": false,

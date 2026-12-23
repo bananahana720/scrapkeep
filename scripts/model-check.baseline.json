@@ -279,20 +279,17 @@
     "sketches/core-loop/assets/models/park/landmark_dam_mid.glb": {
       "L35": 2
     },
-    "sketches/core-loop/assets/models/park/landmark_headframe.glb": {
-      "L35": 1
-    },
     "sketches/core-loop/assets/models/park/landmark_headframe_far.glb": {
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/landmark_penstock_tower.glb": {
-      "L35": 4
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/landmark_penstock_tower_mid.glb": {
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/landmark_sinkhole.glb": {
-      "L35": 132
+      "L35": 64
     },
     "sketches/core-loop/assets/models/park/landmark_sinkhole_far.glb": {
       "L35": 3
@@ -1924,7 +1921,7 @@
     },
     "sketches/core-loop/assets/models/park/spillway_penstock_banks.glb": {
       "L33": 22,
-      "L35": 85
+      "L35": 57
     },
     "sketches/core-loop/assets/models/park/spillway_seep.glb": {
       "L33": 31,

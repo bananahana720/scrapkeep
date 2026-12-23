@@ -2,6 +2,7 @@ extends SceneTree
 
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
@@ -120,13 +121,30 @@ func _initialize() -> void:
 	var islands := ParkMap.new("res://src/world/park/park_islands.json")
 	_t.check("park_islands loads", islands.ok)
 	if islands.ok:
-		# Was 0 while the full-width bands cleared every islands post (park_recipes.gd spans_park); the returned hoodoo
-		# posts in the perch band (rise 6 to 10 m) were 120 tops, 81 after the clip audit, and are 80 since spawn moved
-		# from [0, -720] to [0, -708] in park_islands.json (shifting the drop_in -> saddle lane by 12 m south).
-		_t.eq("park_islands: the returned posts in the perch band give perch tops", PerchPoints.derive(islands.park, _flat).size(), 80)
+		# Its posts are single rows to hook, most of them taller than a perch may be. So: a standing post is a perch
+		# exactly when its row is 6 to 10 m tall, and with every row planted at 8 m each standing post is one.
+		var standing := _standing(islands.park)
+		var in_band := standing.filter(func(row: Dictionary) -> bool: return float(row["size"][1]) >= PerchPoints.PERCH_MIN and float(row["size"][1]) <= PerchPoints.PERCH_MAX)
+		_t.eq("park_islands: every standing post 6 to 10 m tall is a perch, no other", PerchPoints.derive(islands.park, _flat).size(), in_band.size())
+		var low: Dictionary = islands.park.duplicate(true)
+		for row: Dictionary in low["park_rows"]:
+			if ParkRecipes.is_anchor_field(row):
+				row["size"][1] = 8.0
+		_t.check("park_islands planted: at 8 m each of its %d standing posts is a perch" % standing.size(), standing.size() > 0 and PerchPoints.derive(low, _flat).size() == standing.size(), str(PerchPoints.derive(low, _flat).size()))
 	_landform_tops()
 	_park_coverage()
 	quit(_t.verdict())
+
+
+# The rows of single posts that really stand: no route, footprint or neighbour clears them away.
+func _standing(park: Dictionary) -> Array:
+	var rows := ParkRecipes.placed_rows(park)
+	var kept := ParkRecipes.field_posts(rows, ParkRecipes.clear_zones(park))
+	var out := []
+	for i: int in kept:
+		for post in kept[i]:
+			out.append(rows[i])
+	return out
 
 
 func _row(id: String, element: String, at: Array, size: Array, stamp := "") -> Dictionary:

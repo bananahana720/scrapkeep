@@ -23,15 +23,21 @@ class Motion:
 	var family := ""
 	var target := Vector3.ZERO
 
-	func sample(warden, attacks: Array) -> void:
+	# An open Warden winds nothing. With `strikes_when_open` a mark that goes live still kicks: the
+	# Mind's guard opens on the very tick its own hand lands.
+	func sample(warden, attacks: Array, strikes_when_open := false) -> void:
 		wind = 0.0
 		recoil = 0.0
 		family = ""
 		target = Vector3.ZERO
-		if not is_instance_valid(warden) or warden.staggered():
+		if not is_instance_valid(warden):
 			return
-		wind = warden.charge_fraction()
-		recoil = 1.0 - smoothstep(0.0, 0.46, warden.seconds_since_pulse())
+		var open: bool = warden.staggered()
+		if open and not strikes_when_open:
+			return
+		if not open:
+			wind = warden.charge_fraction()
+			recoil = 1.0 - smoothstep(0.0, 0.46, warden.seconds_since_pulse())
 		var lead: Hazard
 		for attack in attacks:
 			for hazard in attack["hazards"]:
@@ -42,6 +48,8 @@ class Motion:
 					if strike <= recoil:
 						continue
 					recoil = strike
+				elif open:
+					continue
 				else:
 					if hazard.warn_fraction() <= wind:
 						continue

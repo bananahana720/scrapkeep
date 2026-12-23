@@ -99,7 +99,7 @@ const OVER_UNTIL := 0.8
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
-const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+const MOUNT_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 
 var game
 var objective_id := ""
@@ -251,6 +251,8 @@ func targets() -> Array[Dictionary]:
 				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
+			elif objective_id == Objectives.IN_TUBE:
+				pass
 			elif game.world != null and game.world.warden_asleep():
 				var job: Vector3 = game.world.warden_release().open_job_at(game.player.shown_position())
 				if job.is_finite():
@@ -258,7 +260,12 @@ func targets() -> Array[Dictionary]:
 			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
 				pass
 			elif flow.sealed and is_instance_valid(flow.warden):
-				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				# A fight that sends the ball from place to place: the arrow goes where the goal line does, or nowhere.
+				var to = flow.warden.where_now() if flow.warden.has_method("where_now") else null
+				if to == null:
+					out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				elif to.is_finite():
+					out.append({"at": to, "kind": "warden_engaged", "icon": _row_icon()})
 			elif game.beacon != null:
 				out.append({"at": game.beacon.global_position, "kind": "beacon_charge_changed", "state": game.beacon.state_id(), "icon": _glyph("obj_beacon")})
 			if near_warden():
@@ -355,6 +362,9 @@ func _mount_marks() -> Array[Dictionary]:
 	for target in driver.plate_targets(warden):
 		out.append({"at": target["at"], "kind": "warden_engaged", "icon": _row_icon(), "mark": true,
 			"tag": Objectives.tag(target["what"])})
+		# A way to take, not a thing to hit.
+		if target.get("go", false):
+			out.back()["go"] = true
 	return out
 
 
@@ -687,7 +697,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if not head.is_empty():
 			away.append(head)
 		elif point_out and is_instance_valid(foe):
-			out.append(_head_beside(cam, view, taken, ball_at))
+			var beside := _head_beside(cam, view, taken, ball_at)
+			if not beside.is_empty():
+				out.append(beside)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
@@ -758,12 +770,23 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
+# Where a machine shows itself. A boss that moves about says so, and INF while it wants no mark.
+func _face_of(body: Node3D) -> Vector3:
+	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
+	if is_instance_valid(boss) and boss.has_method("whereabouts"):
+		return boss.whereabouts()
+	return body.global_position + Vector3.UP * HEAD_LIFT_M
+
+
 # The machine itself, once it has left the picture and until it is well back in it.
 func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	if not is_instance_valid(foe):
 		_foe_away = false
 		return {}
-	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
+	var at := _face_of(foe)
+	if not at.is_finite():
+		_foe_away = false
+		return {}
 	var seen := not cam.is_position_behind(at) and (inner if _foe_away else screen).has_point(cam.unproject_position(at))
 	_foe_away = not seen
 	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": FoeShapes.head_of(foe)}
@@ -771,7 +794,9 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 
 # The machine's head next to it in the picture, pointing at it: on the first side with room.
 func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> Dictionary:
-	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
+	var at := _face_of(foe)
+	if not at.is_finite():
+		return {}
 	var middle := cam.unproject_position(at)
 	var off := clampf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX.x, BESIDE_PX.y)
 	var clear: Array[Rect2] = taken.duplicate()
@@ -801,8 +826,8 @@ func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
 # Whether the machine can be seen now. A big one stands behind nothing for long.
 func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
 	var cam := _projection_camera()
-	var at := body.global_position + Vector3.UP * HEAD_LIFT_M
-	return not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
+	var at := _face_of(body)
+	return at.is_finite() and not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
 		and (not behind_rock or in_sight(cam, at))
 
 
@@ -1107,7 +1132,8 @@ func _job_place() -> Vector3:
 	if next.is_finite():
 		return next
 	if flow.sealed and is_instance_valid(flow.warden):
-		return flow.warden.global_position
+		# Where a mast would be taken for a part of the fight, only the lamp on the screen shows the way.
+		return Vector3.INF if flow.warden.get_meta("hides_goal_mast", false) else flow.warden.global_position
 	return game.beacon.global_position if game.beacon != null else Vector3.INF
 
 

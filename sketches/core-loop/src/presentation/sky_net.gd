@@ -3,7 +3,7 @@ extends MeshInstance3D
 # The visible net of a park with open sky. It dents under the ball and springs back; the push
 # itself belongs to world/catch_net.gd.
 
-const NET := preload("res://assets/materials/highdraft/sky_net.gdshader")
+const NET := preload("res://assets/materials/highdraft/rope_net.gdshader")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 
 const CELL_M := 16.0
