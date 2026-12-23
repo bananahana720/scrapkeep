@@ -186,7 +186,7 @@ const ROOM_TALLY_AT := Vector3(3.6, 1.3, 0.52)
 const ROOM_TALLY_STROKE := Vector2(0.14, 1.1)
 const ROOM_GLOVE_AT := Vector3(2.3, 2.3, 0.5)
 const ROOM_GLOVE_SCALE := 1.6
-const CACHE_FIRED_GLOW := {"energy": 0.8}
+const CACHE_FIRED_GLOW := {"energy": 0.45, "fade_s": 1.1}
 const FIND_SEEP_STREAKS := [Vector3(-2.6, 0.4, 0.5), Vector3(-1.9, 0.1, 0.3), Vector3(2.2, 0.6, 0.4)]
 const FIND_AERIAL_M := 3.2
 const DOOR_CLOCK_M := 1.6
@@ -3124,8 +3124,13 @@ func _break_wall(s: Site) -> void:
 		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"), ball_v, ball_at)
 	if s.fired_glow != null:
 		s.fired_glow.emission_enabled = true
-		s.fired_glow.emission = Palette.SAND
+		s.fired_glow.emission = Palette.COPPER.lerp(Palette.SAND, 0.25)
 		s.fired_glow.emission_energy_multiplier = FlashGuard.emit(CACHE_FIRED_GLOW.energy)
+		var glow := s.fired_glow
+		var pulse := s.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		pulse.tween_property(glow, "emission_energy_multiplier", 0.0, float(CACHE_FIRED_GLOW.fade_s)) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		pulse.tween_callback(func() -> void: glow.emission_enabled = false)
 	ctx.events.world_fact.emit("wall_crumbled", s.global_position)
 	if s.has_meta("find"):
 		_found(s)
