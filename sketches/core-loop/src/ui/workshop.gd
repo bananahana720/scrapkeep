@@ -6,6 +6,7 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
+const MomentWatch := preload("res://src/core/moment_watch.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
@@ -55,6 +56,10 @@ func setup(game_ref) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	bubble = MossBubble.new()
 	add_child(bubble)
+	var lines := MomentWatch.new()
+	add_child(lines)
+	lines.setup(game, bubble)
+	game.ctx.lines = lines
 	if game.ctx.get("screen_busy") != null:
 		game.ctx.screen_busy.add_source(pausing)
 	brief = ColorRect.new()

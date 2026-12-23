@@ -120,6 +120,10 @@ static func resolve(world_num: int, mat_name: String, unique := false, error_sin
 	return null
 
 
+static func w1_extra_material(slot: String) -> StandardMaterial3D:
+	return _w1_extra_material(slot)
+
+
 static func _w1_extra_material(slot: String) -> StandardMaterial3D:
 	if _w1_extra_cache.has(slot):
 		return _w1_extra_cache[slot] as StandardMaterial3D

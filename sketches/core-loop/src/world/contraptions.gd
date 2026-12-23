@@ -7,6 +7,7 @@ const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -313,6 +314,16 @@ const PLATE_SPEED := 56.0
 const LIFT_SIDES := 32
 const LIFT_PLATE_FLOOR := -0.5
 const LIFT_REST_SINK := 0.45
+# A lift stays down until a ball has rested on its plate: rest_s on it, slower than slow_mps over the ground. A ball
+# that rolls across never raises it. A row with "waits" is thrown by a ride instead, and a "clocked" row rises by itself.
+const WEIGHED_LIFT := {"slow_mps": 4.0, "rest_s": 0.6}
+# The plate drawn this much lower under a ball; its collider stays put.
+const LIFT_GIVE := 0.04
+const LIFT_GIVE_MPS := 0.4
+# Where a ball's centre counts as on the plate, over the plate's top.
+const LIFT_ON_M := 1.6
+# A raised plate stays up while a ball is within this of its rim at any height: it throws its rider high over itself.
+const LIFT_BESIDE_M := 2.0
 const LIFT_CATCH_M := 3.0
 const LIFT_THROW_MPS := 18.0
 const LIFT_MIN_FLIGHT_S := 2.2
@@ -339,6 +350,7 @@ const BALL_CLEARANCE := 2.0 * Tuning.RADIUS + 0.1
 const LAUNCHER_BITE_R := 1.5
 const LAUNCHER_BITE_LIFT := 2.4
 const LAUNCHER_SNAP_SCALE := 2.0
+const LID_M := 0.5
 const VALVE_BITE_R := 1.35
 const VALVE_YANK_MIN_SPEED := 7.0
 const WALL_BITE_R := 1.4
@@ -453,6 +465,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _steam_material()
+	PaintKeep.hold(_steam_mat)
 	_bite_ring_mat = GuideMarks.make_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
@@ -640,11 +653,17 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 # A lift eases out quadratically and returns linearly. Scale both
 # strokes to the shaft to keep the peak below 56 m/s.
 static func _lift_cycle(spec: Dictionary) -> SteamCycle:
-	var cycle := SteamCycle.new(SteamCycle.WAITING if spec.get("waits", false) else SteamCycle.PERIODIC, spec.charge, spec.offset)
+	var waits: bool = spec.get("waits", false)
+	var weighed := not _weighing(spec).is_empty()
+	var cycle := SteamCycle.new(SteamCycle.WAITING if waits or weighed else SteamCycle.PERIODIC, 0.0 if weighed else float(spec.charge), spec.offset)
 	var travel := float(spec.rise) / PLATE_SPEED
 	cycle.rise = maxf(spec.get("rise_seconds", 0.85), 2.0 * travel)
 	cycle.sink = maxf(cycle.sink, travel)
 	return cycle
+
+
+static func _weighing(spec: Dictionary) -> Dictionary:
+	return {} if spec.get("waits", false) or spec.get("clocked", false) else WEIGHED_LIFT
 
 
 func _reset_built_item(kind: String, d: Dictionary) -> void:
@@ -809,6 +828,7 @@ func reset() -> void:
 		if l.cradle != null:
 			l.cradle.reset()
 		l["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, l["spec"]["charge"], 0.0)
+		shut_launcher(l.spec.id, false)
 		_set_bite_enabled(l.get("bite_body"), true)
 	for c in cables:
 		stand_still(c["spec"]["id"], false)
@@ -994,6 +1014,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			var keep := Vector3.ZERO if steering else (v - velocity) * KEEP_STATION
 			facts.append({"kind": "carry", "accel": a + keep})
 	for l in lifts:
+		if not l["weigh"].is_empty():
+			_step_weighed(l, delta, ball, velocity, riding, facts)
+			continue
 		var what: String = l["cycle"].step(delta)
 		_place_lift(l)
 		if what == "fired":
@@ -1017,6 +1040,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			facts.append({"kind": "fact", "fact": "launcher_charging", "at": l["mouth"]})
 		var wants := String(l.spec.get("wants", ""))
 		var powered: bool = wants.is_empty() or (_strike != null and _strike.powered(l.spec.id))
+		if _is_shut(l):
+			_needle(l["needle"], 0.0)
+			continue
 		_needle(l["needle"], l["cycle"].gauge() if powered else 0.0)
 		if not wants.is_empty():
 			l.ring.visible = powered
@@ -1623,6 +1649,7 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			# Tall launcher gauges sit right beside the rolling line.
 			if recipe == "gauge":
 				view.add_to_group(HordeCover.HULL_GROUP)
+				HordeCover.NearLens.stand(view)
 			view.set_meta(SKIN_META, recipe)
 			view.set_meta(SKIN_ID_META, String(spec.get("id", "")))
 			view.set_meta(RecipeProps.META_FADE, true)
@@ -1742,6 +1769,31 @@ func barge_position(index: int) -> Vector3:
 	return barges[index]["body"].global_position
 
 
+func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3, riding: bool, facts: Array) -> void:
+	var cycle: SteamCycle = l["cycle"]
+	var weigh: Dictionary = l["weigh"]
+	var radius := float(l["spec"]["radius"])
+	var top: float = l["body"].global_position.y + LIFT_PROFILE[0].y
+	var out := Vector2(ball.x - l["home"].x, ball.z - l["home"].z).length()
+	var held := out <= radius + LIFT_BESIDE_M
+	if not (held and cycle.phase in [SteamCycle.HOLDING, SteamCycle.RETURNING]):
+		cycle.step(delta)
+	var on := not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
+	if on and not l["laden"]:
+		facts.append({"kind": "fact", "fact": "lift_weighed", "at": ball})
+	l["laden"] = on
+	var slow := Vector2(velocity.x, velocity.z).length() < float(weigh["slow_mps"])
+	l["rested"] = l["rested"] + delta if on and slow else 0.0
+	if l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 and cycle.trigger():
+		facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
+		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
+	_place_lift(l)
+	var plate: Node3D = l["plate"]
+	plate.position.y = move_toward(plate.position.y, -LIFT_GIVE if on else 0.0, LIFT_GIVE_MPS * delta)
+	var resting := cycle.phase in [SteamCycle.CHARGING, SteamCycle.READY]
+	_needle(l["needle"], l["rested"] / float(weigh["rest_s"]) if resting else cycle.gauge())
+
+
 func _build_lift(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var foot: Vector3 = ground.call(at.x, at.y, 0.0)
@@ -1775,7 +1827,10 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 	drum.shape = cyl
 	drum.position = Vector3.UP * (drum_top - drum_len * 0.5)
 	body.add_child(drum)
-	var skinned := _recipe_of(spec) == "lift_platform" and not _skin_views(spec, "lift_platform", body,
+	var plate_view := Node3D.new()
+	plate_view.name = "PlateView"
+	body.add_child(plate_view)
+	var skinned := _recipe_of(spec) == "lift_platform" and not _skin_views(spec, "lift_platform", plate_view,
 		Transform3D(Basis.from_scale(Vector3(skin_scale, 1.0, skin_scale)), Vector3.ZERO)).is_empty()
 	if not skinned:
 		var plate := MeshInstance3D.new()
@@ -1784,12 +1839,13 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 		_lathe(st, outline)
 		plate.mesh = st.commit()
 		plate.material_override = Palette.striped(Palette.COPPER, Palette.CHARCOAL)
-		body.add_child(plate)
+		plate_view.add_child(plate)
 	body.add_child(_drum_view(drum_r, drum_top, drum_len))
 	add_child(body)
 	var home := foot + Vector3.DOWN * LIFT_REST_SINK
 	var needle := _dial(foot + Vector3(float(spec["radius"]) + 1.6, 0.0, 0.0), spec)
-	return {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null}
+	return {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null,
+		"plate": plate_view, "layer": body.collision_layer, "weigh": _weighing(spec).duplicate(), "rested": 0.0, "laden": false}
 
 
 func _drum_view(r: float, top: float, length: float) -> Node3D:
@@ -1852,12 +1908,18 @@ static func _lathe(st: SurfaceTool, outline: Array, shade_bottom := INF, shade_t
 func _rest_lift(l: Dictionary) -> void:
 	l["cycle"] = _lift_cycle(l["spec"])
 	l["aim"] = {}
+	l["rested"] = 0.0
+	l["laden"] = false
+	l["plate"].position = Vector3.ZERO
 	_place_lift(l)
 
 
 func _place_lift(l: Dictionary) -> void:
 	var ext: float = l["cycle"].extension() if l["cycle"] != null else 0.0
 	var body: AnimatableBody3D = l["body"]
+	# A weighed lift at rest is solid to nothing: a ball rolls on the ground it lies in, not on a lip over it.
+	if not l["weigh"].is_empty():
+		body.collision_layer = l["layer"] if ext > 0.0 else 0
 	body.transform = Transform3D(Basis.IDENTITY, (l["home"] as Vector3) + Vector3.UP * float(l["spec"]["rise"]) * ext)
 
 
@@ -1982,10 +2044,46 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", mouth + Vector3.UP * LAUNCHER_BITE_LIFT, LAUNCHER_BITE_R, self)
 	var collar := _attach_bite_collar(bite_body, 1.35)
 	var ride = RideRail.arc(String(spec["style"]), mouth, target, float(spec["floor"]), float(spec["floor"]), float(spec["min_flight"]), gravity)
+	var guide: Node3D
 	if guide_marks != null and is_instance_valid(guide_marks):
-		guide_marks.flight(String(spec["id"]), mouth, ride, target, float(spec["radius"]), spec)
-	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "cradle": cradle, "ring": ring, "needle": needle, "arm": arm, "cycle": null,
+		guide = guide_marks.flight(String(spec["id"]), mouth, ride, target, float(spec["radius"]), spec)
+	return {"spec": spec, "guide": guide, "lid": null, "root": root, "mouth": mouth, "aim": aim, "cradle": cradle, "ring": ring, "needle": needle, "arm": arm, "cycle": null,
 		"bite_body": bite_body, "bite_collar": collar}
+
+
+# A shut launcher wears a lid and throws nobody. Its steam, its ring and its painted landing are gone meanwhile.
+func shut_launcher(id: String, shut: bool) -> void:
+	for l in launchers:
+		if l.spec.id != id or _is_shut(l) == shut:
+			continue
+		if l.lid == null:
+			l.lid = _build_lid(l)
+		l.lid.visible = shut
+		l.ring.visible = not shut
+		if l.arm != null:
+			l.arm.visible = not shut
+		if is_instance_valid(l.guide):
+			l.guide.visible = not shut
+		_set_bite_enabled(l.get("bite_body"), not shut)
+
+
+func _is_shut(l: Dictionary) -> bool:
+	return l.lid != null and l.lid.visible
+
+
+# Only a launcher that is shut at some time has a lid.
+func _build_lid(l: Dictionary) -> MeshInstance3D:
+	var radius := float(l.spec.radius)
+	var plate := CylinderMesh.new()
+	plate.top_radius = radius * 0.8
+	plate.bottom_radius = radius
+	plate.height = LID_M
+	var lid := MeshInstance3D.new()
+	lid.mesh = plate
+	lid.material_override = _rust_mat
+	lid.position = l.mouth + Vector3.DOWN * (1.0 - LID_M * 0.5)
+	l.root.add_child(lid)
+	return lid
 
 
 func _launcher_pose(l: Dictionary) -> void:
@@ -3039,6 +3137,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		_dress_grapple_glb(mast_node)
 		ClearViewProps.mark(mast_node, _clear_paints)
 		HordeCover.register_hull(mast_node)
+		HordeCover.NearLens.stand(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)
 		mast_node.position = Vector3(anchor.x, base_y, anchor.z)
@@ -3059,6 +3158,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		mast.basis = Basis.looking_at(flat_dir.normalized(), Vector3.UP)
 	_range_part(mast, PART_VIEW_END_M)
 	mast.add_to_group(HordeCover.HULL_GROUP)
+	HordeCover.NearLens.stand(mast)
 	add_child(mast)
 
 

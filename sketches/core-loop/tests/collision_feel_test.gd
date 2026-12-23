@@ -12,6 +12,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 # into the wall lands one enemy_walled (no damage) and keeps its knock, so the run is unchanged, while a
 # weak knock, a knock away from the wall and a knock up a ramp publish none. Evidence limit: rules in a headless run,
 # not the feel, which needs Andrew's PC.
+# PLANT --plant-silent-fall -> [let go 9.0 m up it is heard], nobody listens to a machine that comes down
 
 const BASE := Vector3(0, 400, 0)
 const WALL_X := 12.0
@@ -121,6 +122,44 @@ func _chaser(at: Vector3) -> Node3D:
 	return enemy
 
 
+# A machine let go in the air is heard where it comes down: once, louder the farther it fell, and not at all when it only
+# sets down or dies on the touch.
+func _falls(enemy) -> void:
+	var fell := []
+	game.events.enemy_fell.connect(func(at: Vector3, speed: float): fell.append([at, speed]))
+	if T.plant_active("--plant-silent-fall"):
+		for heard: Dictionary in game.events.enemy_fell.get_connections():
+			if heard.callable.get_object() == game.presentation.juice:
+				game.events.enemy_fell.disconnect(heard.callable)
+	var audio = game.presentation.audio
+	var loud := []
+	for up: float in [0.2, 3.0, 9.0]:
+		fell.clear()
+		var from := BASE + Vector3(-10, enemy.half_height + up, -20)
+		for i in 3:
+			enemy.hang(from, Basis.IDENTITY, 1.0 / Engine.physics_ticks_per_second)
+			await physics_frame
+		var mark: int = audio.cue_log_total
+		enemy.unhang(Vector3.ZERO)
+		await _ticks(1.6)
+		var heard: Array = audio.cues_since(mark).filter(func(cue: Array): return cue[0] == "enemy_fell")
+		t.check("let go %.1f m up it comes down once, at its feet" % up,
+				fell.size() == 1 and absf(fell[0][0].y - BASE.y) < 0.3 and absf(fell[0][1] - sqrt(2.0 * enemy.GRAVITY * up)) < 1.5, str(fell))
+		t.eq("let go %.1f m up it is heard" % up, heard.size(), 0 if up < 1.0 else 1)
+		loud.append(-INF if heard.is_empty() else float(heard[0][5]))
+	t.check("the longer fall is the louder one", loud[2] > loud[1] + 2.0, str(loud))
+	fell.clear()
+	enemy.hang(BASE + Vector3(-10, enemy.half_height + 3.0, -20), Basis.IDENTITY, 1.0 / Engine.physics_ticks_per_second)
+	enemy.unhang(Vector3.ZERO)
+	for i in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if enemy.is_on_floor():
+			break
+	enemy.take_damage(1e6)
+	await _ticks(0.3)
+	t.check("one that dies on the touch is not heard landing", fell.is_empty(), str(fell))
+
+
 func _enemy_cases() -> void:
 	var enemy := await _chaser(BASE + Vector3(WALL_X - 4.0, 1.5, 0))
 	walls.clear()
@@ -167,4 +206,5 @@ func _enemy_cases() -> void:
 	await _ticks(0.8)
 	t.check("a knock up a ramp is not a slam and carries up it", walls.is_empty() and enemy.global_position.x - before_x > 3.0,
 		"%d slams, %.1f m up" % [walls.size(), enemy.global_position.x - before_x])
+	await _falls(enemy)
 	t.check("enemy_walled has an event row with a sound", EventKinds.has("enemy_walled") and String(EventKinds.row("enemy_walled")["sound"]) != "", "row")

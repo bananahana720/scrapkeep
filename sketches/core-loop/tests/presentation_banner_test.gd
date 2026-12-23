@@ -35,7 +35,7 @@ func _process(_delta: float) -> bool:
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
 			ClearScreen.now(_game)
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_step = 1
 		1:
 			var up: bool = _banner.showing() and _banner.visible
@@ -47,21 +47,21 @@ func _process(_delta: float) -> bool:
 			# A frame later, with the tree paused (as on the death and summary screens).
 			_check("gone after 4 s", not _banner.visible and not _banner.showing(), "4 s after it appeared the banner is gone, with the tree paused")
 			paused = false
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_game.events.flow_changed.emit("gates")
 			var flow_gone: bool = not _banner.visible
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_game.events.stage_content_cleared.emit("arena")
 			var arena_gone: bool = not _banner.visible
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_game.events.player_died.emit()
 			var death_gone: bool = not _banner.visible
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_game.events.run_ended.emit(true)
 			var end_gone: bool = not _banner.visible and _banner.queued() == 0
 			_check("gone on a flow change", flow_gone and arena_gone and death_gone and end_gone, "cleared at once by flow_changed (%s), stage_content_cleared (%s), player_died (%s) and run_ended (%s)" % [flow_gone, arena_gone, death_gone, end_gone])
 			# Two quick discoveries: one at a time.
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_discover("boarding_party")
 			var first: String = _banner.last_title
 			var one_at_a_time: bool = _banner.queued() == 1

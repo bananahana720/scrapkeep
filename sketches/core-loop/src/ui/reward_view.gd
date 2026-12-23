@@ -282,7 +282,7 @@ static func partner_wire(card_data: Dictionary) -> Dictionary:
 	if trick != "":
 		var row := Synergies.row(trick)
 		var maker := String(row.get("maker", ""))
-		var partner := _first_maker_partner(part_id, maker, before)
+		var partner := Synergies.other_half(trick, part_id) if Synergies.pair_only(trick) else _first_maker_partner(part_id, maker, before)
 		return {
 			"link": "lit",
 			"partner_icon": Parts.icon_of(partner) if partner != "" else "",

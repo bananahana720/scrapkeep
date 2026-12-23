@@ -4,6 +4,7 @@ extends SceneTree
 
 const Palette := preload("res://src/core/palette.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const GLB := "res://assets/models/world_one/enemy_ramp_flipper.glb"
 const BASE_CONSTS := {"PLATE_RADIUS": 3.6, "LEAD": .9, "TILT": .35, "FLING_UP": 12.0,
 	"FLING_SIDE": 11.0, "RIDE_UP": 9.0, "HP": 45.0}
@@ -30,6 +31,8 @@ class Target extends Node3D:
 
 
 func _initialize() -> void:
+	# The body from the GLB, which stands behind the machine body and lends it the plate it lays down.
+	MachineBody.enabled = false
 	arena = Node3D.new()
 	root.add_child(arena)
 	target = Target.new()
