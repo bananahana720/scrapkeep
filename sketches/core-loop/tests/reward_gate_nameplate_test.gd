@@ -567,6 +567,16 @@ func _game_part() -> void:
 	var bubble = workshop.bubble
 	var base_y := view.y * 0.30
 
+	# The dear piece beside the gates has its name in the bubble's column: away with it for the seat, back again below.
+	var racks = game.ctx.build.racks
+	var dear: Array = racks.racks.filter(func(rack): return rack.kind == racks.DEAR)
+	_t.check("G. a dear piece hangs beside the gates", dear.size() == 1, "%d" % dear.size())
+	var dear_at: Vector3 = dear[0].global_position
+	var dear_facing: Vector3 = -dear[0].global_basis.z
+	var dear_id: String = dear[0].hooks[0].row["id"]
+	racks.clear()
+	for _i in 4:
+		await process_frame
 	# The stage card holds the screen at a stage's start, and a crew line waits its turn behind it.
 	ClearScreen.now(game)
 	bubble.bark({"text": "Pump crew: mind the gates"}, "moss_beat")
@@ -601,6 +611,12 @@ func _game_part() -> void:
 	_t.check("G. a rect only in the sound words' group does not move the bubble", is_equal_approx(bubble.position.y, base_y), "y %.1f seat %.1f" % [bubble.position.y, base_y])
 	other.queue_free()
 	await process_frame
+	var without: int = gates.keep_clear_rects().size()
+	racks.hang_dear(dear_at, dear_facing, dear_id, 1)
+	for _i in 20:
+		await process_frame
+	_t.check("G. the dear piece's name is one more to keep clear of", gates.keep_clear_rects().size() == without + 1, "%d names, %d without it" % [gates.keep_clear_rects().size(), without])
+	_t.check("G. the bubble makes way for the dear piece's name", bubble.position.y > base_y, "y %.1f seat %.1f" % [bubble.position.y, base_y])
 	# Gates open: the bubble is clear of the shown names.
 	var names: Array[Rect2] = gates.keep_clear_rects()
 	var box := Rect2(bubble.position, bubble.size)
