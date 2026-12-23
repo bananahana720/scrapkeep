@@ -197,6 +197,11 @@ func plate_reading(_w) -> Dictionary:
 	return {"mount": "dam_face", "open": sheet_live()}
 
 
+# From the first lamp that counts until the water has stopped.
+func where_clears(w) -> bool:
+	return w.hp > 0.0 and count.time >= 0.0
+
+
 # Only a rider on the falling water reaches the drum. The water stands still once the last piece is off.
 func plate_targets(w) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []

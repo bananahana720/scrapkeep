@@ -299,6 +299,12 @@ func strike_point_at() -> Vector3:
 	return mount_driver.strike_point() if _machine_runs() and mount_driver.has_method("strike_point") else family_point_at()
 
 
+# Whether the way to that place should be kept clear: from the first sign that it will open until it has shut.
+# Null: this Warden gives no such sign.
+func where_clears():
+	return mount_driver.where_clears(self) if mount_driver != null and mount_driver.has_method("where_clears") else null
+
+
 func family_open() -> bool:
 	return _posture.staggered
 

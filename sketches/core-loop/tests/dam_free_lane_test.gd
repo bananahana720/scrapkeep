@@ -3,7 +3,10 @@ extends SceneTree
 
 # While the water stands before the Dam's Warden, the way from the ball to its foot and up the ramp is free: whoever
 # waits for a turn waits beside it. Nine machines begin in a ring round the ball, some of them in the way.
-# Plant, must turn this red: --plant-no-lane (the Warden's row does not ask for a free lane).
+# The way is called free from the first lamp until the water has stopped, also when a ball that comes in fast or a
+# jammed gate brings the water early.
+# Plants, each must turn this red: --plant-no-lane (the Warden's row does not ask for a free lane), --plant-late-call
+# (the way is called free only once the water stands).
 
 const HandsOff := preload("res://tests/support/hands_off.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -28,6 +31,12 @@ func _run() -> void:
 	await _yard.boot(self)
 	for hz in [60, 90, 120]:
 		await _stands(hz)
+		await _called(hz, "a ball that comes in fast", func(w):
+			var foot: Vector3 = w.where_now()
+			_yard.game.player.reset_to(_yard.game.ctx.terrain.drop_point(foot.x, foot.z - BEGINS_M - 20.0, 1.05), Vector3.BACK * 28.0))
+		await _called(hz, "a jammed gate", func(w):
+			w.mount_driver.count.time = -3.0
+			w.mount_driver.jam_gates(3.0))
 	_yard.game.free()
 	quit(_t.verdict())
 
@@ -79,3 +88,29 @@ func _in_the_way(enemy, ball: Vector3, foot: Vector3, crest_z: float) -> bool:
 	var at := Vector2(enemy.global_position.x, enemy.global_position.z)
 	var near := Geometry2D.get_closest_point_to_segment(at, Vector2(ball.x, ball.z), Vector2(foot.x, foot.z))
 	return at.distance_to(near) < BESIDE_M or (at.y > foot.z and at.y < crest_z and absf(at.x - foot.x) < Count.SPAN)
+
+
+func _called(hz: int, what: String, starts: Callable) -> void:
+	await _yard.begin(hz, true)
+	var w = _yard.game.flow.warden
+	starts.call(w)
+	var called := 0
+	var stood := 0
+	var uncalled := 0
+	var late := 0
+	var stopped := false
+	for tick in 12 * hz:
+		await _yard.tick()
+		var count: Count = w.mount_driver.count
+		var calls: bool = w.where_open() if T.plant_active("--plant-late-call") else w.where_clears()
+		if w.mount_driver.sheet_live():
+			stood += 1
+			uncalled += int(not calls)
+		elif stood > 0:
+			stopped = true
+			late += int(calls and count.time < 0.0)
+			break
+		elif calls:
+			called += 1
+	_t.check("%d Hz: %s: the way is called free before the water stands" % [hz, what], called > 0, "%.2f s before" % (float(called) / hz))
+	_t.check("%d Hz: %s: all the time it stands, and no longer" % [hz, what], stopped and uncalled == 0 and late == 0, str([stopped, uncalled, late]))
