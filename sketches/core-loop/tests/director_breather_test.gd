@@ -84,6 +84,9 @@ func _scales_hut_is_quiet() -> void:
 			continue
 		huts += 1
 		t.check("%s: no pack is placed within %.0f m of the hut" % [map_id, HUT_M], covers(BreatherRows.rows(map_id), job["at"]))
+		var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
+		for b in BreatherRows.rows(map_id).filter(func(b: Dictionary) -> bool: return b.get("hut", false)):
+			t.check("%s %s reaches into no fight site" % [map_id, b["id"]], map.ok and clearance(map.fight_sites(), b) > 0.0, "%.1f m" % clearance(map.fight_sites(), b))
 		t.check("planted: a hut a metre off its row is not covered", not covers(BreatherRows.rows(map_id), job["at"] + Vector2.RIGHT))
 	t.check("there is a hut with scales to look at", huts > 0)
 
