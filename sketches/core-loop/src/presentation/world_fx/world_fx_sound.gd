@@ -69,13 +69,18 @@ static func one_shot(key: String, parent: Node, at: Vector3, extra_db := 0.0) ->
 	var anchor := Node3D.new()
 	anchor.name = "WorldSound_" + key
 	parent.add_child(anchor)
-	anchor.global_position = at
 	var p := voice(key, anchor)
-	tend(p, float(row(key)["db"]) + extra_db)
 	p.finished.connect(anchor.queue_free)
+	strike(p, key, at, extra_db)
+	return p
+
+
+# Plays a voice that stands ready, from `at`.
+static func strike(p: AudioStreamPlayer3D, key: String, at: Vector3, extra_db := 0.0) -> void:
+	(p.get_parent() as Node3D).global_position = at
+	tend(p, float(row(key)["db"]) + extra_db)
 	p.play()
 	heard(key, p)
-	return p
 
 
 static func heard(key: String, p: AudioStreamPlayer3D) -> void:
