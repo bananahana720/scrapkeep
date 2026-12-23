@@ -12,6 +12,7 @@ extends SceneTree
 #   - each of them stands clear in its own place there, the hook finds it, and it costs no speed;
 #   - one that sits on a pole turns, and whirls when the ball rolls by;
 #   - rubbed bright, a thing keeps its lamps;
+#   - its place in the yard is off the ways the ball takes from the start, and in sight from there;
 #   - closing the game with it on the ball and going on with the run keeps it there, and after a crash it is in one
 #     place, on the ball or on its post.
 # The parks are run at 90 and at 120 Hz, with a thing that hangs from an arm and with one that sits on a pole.
@@ -34,6 +35,7 @@ const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const WishThing := preload("res://src/world/wish_thing.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
+const Layout := preload("res://src/world/camp_layout.gd")
 const Kit := preload("res://src/world/camp_kit.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
 
@@ -47,6 +49,10 @@ const PATH := "user://camp_wish_test/profile.json"
 const ROLL := 20.0
 const AHEAD_M := 45.0
 const CLEAR_M := 2.6
+# How far a post in the yard keeps from the straight ways out of the start, and how far off and aside it may stand.
+const WAY_M := 4.5
+const SIGHT_M := 45.0
+const SIGHT_DEG := 30.0
 
 var _t := T.new("camp_wish_test")
 var _game
@@ -73,6 +79,7 @@ func _run() -> void:
 	_view()
 	_lamps()
 	Wishes.use()
+	_yard()
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = Game.LAUNCH_TABLE
@@ -344,6 +351,20 @@ func _lamps() -> void:
 		_t.eq("its lamp shines, rubbed bright or not", wears.get("camp_bulb"), Kit.material("bulb"))
 		_t.eq("and its iron is as it should be", wears.get("camp_iron"), Kit.polished("iron") if clean else Kit.material("iron"))
 		thing.free()
+
+
+func _yard() -> void:
+	for id: String in Wishes.ids():
+		var at: Vector2 = Wishes.row(id)["yard"]["at"]
+		var close := []
+		for place: String in Layout.PLACES:
+			var near := Geometry2D.get_closest_point_to_segment(at, Layout.START, Layout.spot(place))
+			if near.distance_to(at) < WAY_M:
+				close.append("%s %.1f m" % [place, near.distance_to(at)])
+		_t.eq("%s: its post stands off every way out of the start" % id, close, [])
+		var from := at - Layout.START
+		_t.check("and in sight from there", from.length() < SIGHT_M
+			and absf(rad_to_deg(from.angle_to(Layout.spot("gate") - Layout.START))) < SIGHT_DEG, str(from))
 
 
 func _closed_and_continued() -> void:
