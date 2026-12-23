@@ -1,6 +1,7 @@
 extends Node3D
 
 const Augments := preload("res://src/movement/augments.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -904,6 +905,9 @@ func step(delta: float) -> void:
 		if head_node != null and head_node.is_inside_tree():
 			head_node.global_transform = dock_xform
 
+	var built_in := CraftBall.worn_in(ctx)
+	rig_root.visible = not built_in
+	head_node.visible = line_active or not built_in
 	if _sockets != null:
 		var seated := hooked and not casting
 		_sockets.step(delta, state, player.grapple_range(), head_pos if seated else Vector3.INF, hooked and line_view != null and line_view.has_fixed_eye())

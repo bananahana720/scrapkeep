@@ -1,0 +1,77 @@
+{
+ "assets": [
+  {
+   "id": "ball_rivet",
+   "path": "res://assets/models/ball_rivet.glb",
+   "class": "shell",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py"
+   }
+  },
+  {
+   "id": "pilot_rivet_craft",
+   "path": "res://assets/models/pilot_rivet_craft.glb",
+   "class": "pilot",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/rivet.py"
+   }
+  },
+  {
+   "id": "rivet_fur_c.webp",
+   "path": "res://assets/textures/characters/rivet_fur_c.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/rivet.py"
+   }
+  },
+  {
+   "id": "rivet_fur_f.webp",
+   "path": "res://assets/textures/characters/rivet_fur_f.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/rivet.py"
+   }
+  },
+  {
+   "id": "rivet_gear_c.webp",
+   "path": "res://assets/textures/characters/rivet_gear_c.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/rivet.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "rivet_gear_m.webp",
+   "path": "res://assets/textures/characters/rivet_gear_m.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/rivet.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "rivet_gear_n.webp",
+   "path": "res://assets/textures/characters/rivet_gear_n.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/rivet.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  }
+ ]
+}

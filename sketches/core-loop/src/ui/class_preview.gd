@@ -440,7 +440,7 @@ func _fit_pilot() -> void:
 	if ball == null:
 		seat_pilot()
 		return
-	if PilotCrests.FITTINGS.has(shell_id) and PilotCrests.FITTINGS[shell_id].has("kit"):
+	if PilotCrests.FITTINGS.has(shell_id) and PilotCrests.FITTINGS[shell_id].has("kit") and not PilotCrests.hand_built(_pilot):
 		_outriggers = PilotOutriggers.new(_pod, PilotCrests.FITTINGS[shell_id].kit, null, null, true)
 		_outriggers.step(0.0, Vector2.ZERO, 0.0, 0.0, false, _is_reduced_motion(), null)
 	HeroAssets.bind_cockpit(_liveliness, _pod)
