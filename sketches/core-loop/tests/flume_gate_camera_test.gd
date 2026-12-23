@@ -54,6 +54,8 @@ func _run() -> void:
 	pump.build(game.flow.warden)
 	game.flow.warden.mount_driver.bind_pump(pump)
 	game.ctx.spawner.strike(game.flow.warden, "ram", 400.0)
+	driver = game.flow.warden.mount_driver
+	physics_frame.connect(_dry)
 	var usual := Engine.physics_ticks_per_second
 	for hz: int in ([90] if "--one-rate" in OS.get_cmdline_user_args() else [60, 90, 120]):
 		Engine.physics_ticks_per_second = hz
@@ -77,9 +79,16 @@ func _run() -> void:
 				for jump: bool in [false, true]:
 					await _against(hz, centre, speed, aside, jump)
 	Engine.physics_ticks_per_second = usual
+	physics_frame.disconnect(_dry)
 	game.free()
 	await physics_frame
 	quit(t.verdict())
+
+
+# This is about the picture. The marks lie ahead of a rolling ball and nothing here gives health back: after a few of them the
+# player is dead and the ball stands still, with every leaf still up.
+func _dry() -> void:
+	driver.pressure.warning = 0.0
 
 
 # Along the leaves, looking ahead, at the pump and at the steel. With --plant-closed-leaf the steel does not open round the
