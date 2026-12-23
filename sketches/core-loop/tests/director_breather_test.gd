@@ -27,6 +27,8 @@ const WANT := {"park_dam": 1, "park_flume": 0}
 const FREE_MIN := 10
 const LINE_MIN := 10
 const CLEAR_M := 25.0
+# A ball that comes out of a rest pays the groups it held back within seconds. That must not happen in a beacon's yard.
+const BEACON_M := 100.0
 # No pack is placed this near the hut with the scales.
 const HUT_M := 60.0
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -36,6 +38,7 @@ var t := T.new("director_breather_test")
 
 func _initialize() -> void:
 	_data()
+	_far_from_beacons()
 	_scales_hut_is_quiet()
 	_refuses_spots()
 	_live_wiring()
@@ -70,6 +73,16 @@ func _data() -> void:
 		if map_id == "park_dam":
 			var planted := {"id": "planted", "at": map.beacon, "radius_m": 60.0}
 			t.check("planted: a breather on the Warden's beacon fails the clearance line", clearance(sites, planted) < CLEAR_M)
+
+
+func _far_from_beacons() -> void:
+	for map_id: String in BreatherRows.ROWS:
+		var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
+		for b in map.breathers():
+			var gap: float = map.beacon.distance_to(b["at"]) - float(b["radius_m"])
+			t.check("%s %s ends far from the beacon" % [map_id, b["id"]], map.ok and gap >= BEACON_M, "%.0f m" % gap)
+	var yard := ParkMap.new("res://src/world/park/park_kilns.json")
+	t.check("planted: a rest at a yard's mouth is too near", yard.beacon.distance_to(Vector2(66.0, 386.0)) - 40.0 < BEACON_M)
 
 
 static func covers(rows: Array, at: Vector2) -> bool:
