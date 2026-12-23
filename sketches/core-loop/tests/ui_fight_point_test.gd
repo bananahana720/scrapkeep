@@ -1,3 +1,4 @@
+# PLANT --plant-no-place -> [out of the picture the place has the lamp at the edge toward it, and the machine no head]
 extends SceneTree
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -6,14 +7,32 @@ const WardenDam := preload("res://src/combat/warden_dam.gd")
 
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
 # points at it. Once it has left the picture its own head stands at the edge, and stays until the
-# machine is well back inside. A fight may hand over one place, "where now", and marks it.
+# machine is well back inside. A fight may hand over one place, "where now": it is marked in the picture
+# and has the lamp at the edge outside it. The machine's head stays away until the fight names none,
+# or the machine lies open.
 # Near the Warden nothing else is offered either, nor a side place far behind the ball.
 
 const SIZE := Vector2(1280.0, 720.0)
 
 var _t := preload("res://tests/support/t.gd").new("ui_fight_point_test")
 var _cam := Camera3D.new()
-var _marks = EdgeMarkers.new()
+var _marks := Marks.new()
+
+
+class Marks:
+	extends EdgeMarkers
+	var covered: Array[Rect2] = []
+	var lose_place := "--plant-no-place" in OS.get_cmdline_user_args()
+
+	func avoid_rects() -> Array[Rect2]:
+		return covered
+
+	func targets() -> Array[Dictionary]:
+		var out := super.targets()
+		if lose_place:
+			for target in out:
+				target.erase("go")
+		return out
 
 
 class Plain:
@@ -105,7 +124,35 @@ func _run() -> void:
 
 	warden.place = Vector3(60.0, 0.0, 0.0)
 	shown = _shown(warden)
-	_t.check("a place out of the picture gets no mark, only the machine does", shown.size() == 1 and shown[0].get("head", "") == "reactor" and shown[0].dir.x < 0.0, str(shown))
+	_t.check("out of the picture the place has the lamp at the edge toward it, and the machine no head", shown.size() == 1 and _lamps(shown)
+		and shown[0].dir.x > 0.5 and shown[0].at.x > SIZE.x * 0.8, str(shown))
+	_marks.point_out = true
+	shown = _shown(warden)
+	_t.check("nor a head beside it while a picture explains it", shown.size() == 1 and _lamps(shown), str(shown))
+	warden.global_position = Vector3(3.0, 1.0, -20.0)
+	shown = _shown(warden)
+	_t.check("nor beside a machine in the picture while the place is out of it", shown.size() == 1 and _lamps(shown), str(shown))
+	warden.global_position = away
+	_marks.point_out = false
+	_marks.foe_open = true
+	shown = _shown(warden)
+	_t.check("a machine that lies open out of the picture has its head at the edge, and no lamp", shown.size() == 1 and shown[0].get("head", "") == "reactor", str(shown))
+	_marks.foe_open = false
+	_t.check("and once it is shut again the lamp is back", _lamps(_shown(warden)))
+	var lift := Vector3.UP * EdgeMarkers.WHERE_LIFT_M
+	var border := _cam.project_position(Vector2(SIZE.x - EdgeMarkers.EDGE_HIDE_INSET * 0.5, SIZE.y * 0.5), 40.0) - lift
+	warden.place = border
+	_t.check("at the border the lamp that is there stays", _lamps(_shown(warden)))
+	warden.place = Vector3(6.0, 0.0, -20.0)
+	_t.check("well inside it is the mark again", not _lamps(_shown(warden)))
+	_marks.covered = [Rect2(over, Vector2.ZERO).grow(120.0)]
+	_t.eq("a place in the picture under a plate has no lamp at the edge", _shown(warden), [])
+	_marks.covered = []
+	warden.place = border
+	_t.check("at the border the mark that is there stays", not _lamps(_shown(warden)))
+	warden.place = Vector3.INF
+	shown = _shown(warden)
+	_t.check("while the fight names no place the head is back", shown.size() == 1 and shown[0].get("head", "") == "reactor" and shown[0].dir.x < 0.0, str(shown))
 
 	warden.place = null
 	var plain := Plain.new()
