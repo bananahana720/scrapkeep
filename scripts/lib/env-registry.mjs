@@ -33,6 +33,7 @@ export const TOOLING_ENV_KEYS = Object.freeze([
   "SMOKE_FULL",
   "SMOKE_JOBS",
   "SMOKE_LOG_DIR",
+  "SMOKE_LONG_LIMITS",
   "SMOKE_SLOTS",
   "SMOKE_TIME_SCALE",
   "TLA2TOOLS",

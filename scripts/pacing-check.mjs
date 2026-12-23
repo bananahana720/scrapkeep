@@ -5,6 +5,7 @@ import path from "node:path";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { CLOUD_LINUX_GODOT, godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
+import { claimState, hasTrouble, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
 
 const root = REPO_ROOT;
 const sketch = path.join(root, "sketches/core-loop");
@@ -25,6 +26,7 @@ export function parseArgs(argv) {
     out: null,
   };
   for (const arg of argv) {
+    if (arg === KEEP_SWITCH) continue;
     const [key, value] = arg.includes("=")
       ? [arg.slice(0, arg.indexOf("=")), arg.slice(arg.indexOf("=") + 1)]
       : [arg, null];
@@ -341,17 +343,22 @@ export function buildJobs(budget, args, outDir) {
 
 function runJob(binary, job) {
   mkdirSync(job.out, { recursive: true });
-  const env = godotStateEnv(path.join(job.out, "state"), { baseEnv: process.env });
+  const state = path.join(job.out, "state");
+  claimState(state);
+  const env = godotStateEnv(state, { baseEnv: process.env });
   return new Promise((resolve) => {
     const started = Date.now();
     const child = spawn(binary, job.args, { env, stdio: ["ignore", "ignore", "pipe"] });
     let tail = "";
+    let broken = false;
     child.stderr.on("data", (chunk) => {
+      broken ||= hasTrouble(tail + chunk);
       tail = (tail + chunk).slice(-4000);
     });
     const timer = setTimeout(() => child.kill("SIGKILL"), RUN_TIMEOUT_MS);
     child.on("close", (code) => {
       clearTimeout(timer);
+      settleState(state, { ok: code === 0 && !broken });
       resolve({
         label: job.label,
         code,

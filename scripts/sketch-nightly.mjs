@@ -14,6 +14,7 @@ import {
   median,
   summarizeRun,
 } from "./checkpoint.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
 
 export const MAX_WALL_MS = 60 * 60_000;
 export const MAX_FLAKE_RATE = 0.01;
@@ -34,6 +35,7 @@ export const EXPORT_SCRIPT = path.join(root, "scripts", "sketch-export.mjs");
 export function parseArgs(argv) {
   const options = { dryRun: false, runs: DEFAULT_RUNS, export: false };
   for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === KEEP_SWITCH) continue;
     if (argv[i] === "--dry-run") options.dryRun = true;
     else if (argv[i] === "--export") options.export = true;
     else if (argv[i] === "--runs") {
@@ -275,6 +277,7 @@ export function runProcess(step, timeoutMs, platform = process.platform) {
   return new Promise((resolve) => {
     const launch = commandFor(step);
     const state = path.join(step.state_dir, "state");
+    claimState(state);
     const baseEnv = withGodotBin(configuredGodotBin(process.env) ?? smoke.binary, process.env);
     const env = godotStateEnv(state, {
       baseEnv,
@@ -468,6 +471,7 @@ export async function runNightly(
         reason: result.timed_out ? "process time limit exceeded" : verdict.reason,
         skips: verdict.skips,
       };
+      settleState(path.join(dir, "state"), { ok: data.ok, text: result.output });
       if (data.ok) Object.assign(data, readArtifacts(step, result.output ?? ""));
     } catch (error) {
       data = { ok: false, reason: error.message };

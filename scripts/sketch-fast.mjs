@@ -23,6 +23,10 @@ import {
   spawnCollect,
   scriptErrorCount,
   stopOnScriptError,
+  plantedScriptErrors,
+  settleScriptErrors,
+  leakedAtExit,
+  leakLine,
   finishBatch,
   isBot,
   isSolo,
@@ -39,6 +43,7 @@ import {
   takeBatchPacked,
   testFixedFps,
   testTimeoutMs,
+  batchTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { readLedger } from "./known-failing.mjs";
@@ -139,6 +144,17 @@ export const PATH_RULES = [
       "tests/dress_mds_assets_test.gd",
       "tests/dress_mdm_assets_test.gd",
     ],
+  },
+  {
+    // quirk: an anchor's solid boxes were measured from its model and live in a table of their own.
+    name: "anchor solids",
+    match: /^assets\/models\/park\/anchor_[^/]+\.glb$|^src\/world\/park\/anchors\//,
+    tests: ["tests/park_anchors_test.gd"],
+  },
+  {
+    name: "isle tip solid",
+    match: /^assets\/models\/park\/landmark_sky_island(?:_tip)?\.glb$/,
+    tests: ["tests/isle_tip_solid_test.gd"],
   },
   {
     name: "map standard",
@@ -963,6 +979,14 @@ export function signalReason(signal) {
 
 const running = new Set();
 
+function plantedFor(sketchDir, test) {
+  try {
+    return plantedScriptErrors(sourceOf(sketchDir, test));
+  } catch {
+    return 0;
+  }
+}
+
 function fixedFpsFor(sketchDir, test) {
   try {
     return testFixedFps(sourceOf(sketchDir, test));
@@ -1183,7 +1207,8 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
     );
     running.add(child);
     onChild(child);
-    const scriptFailed = stopOnScriptError(child);
+    const planted = plantedFor(sketchDir, test);
+    const scriptFailed = stopOnScriptError(child, planted);
     const collector = createOutputCollector();
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -1198,7 +1223,7 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
       clearTimeout(timer);
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
-      const output = collector.finish();
+      const output = settleScriptErrors(collector.finish(), planted, timedOut);
       const exit = scriptFailed() ? 1 : code;
       const verdict = judge({ test: "res://" + test, status: exit, output });
       const reason =
@@ -1218,6 +1243,7 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
         scriptErrors: scriptErrorCount(output),
         killed: child.killedByLane === true,
         timedOut,
+        leaked: leakedAtExit(output),
         output,
       });
     });
@@ -1246,7 +1272,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
       clearTimeout(timer);
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
-      const { done, cut, rest } = collector.finish();
+      const { done, cut, rest, outside } = collector.finish();
       const runs = done.map((row) => {
         const verdict = judge({ test: "res://" + row.test, status: row.exit, output: row.output });
         return {
@@ -1260,6 +1286,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
           passes: countChecks(row.output).passes,
           tail: row.output.split("\n").slice(-30).join("\n"),
           scriptErrors: scriptErrorCount(row.output),
+          leaked: leakedAtExit(row.output),
           killed: false,
           timedOut: false,
           output: row.output,
@@ -1269,6 +1296,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
       resolve({
         runs,
         unfinished: cut ? [cut, ...rest] : rest,
+        leaked: leakedAtExit(outside),
         killed: child.killedByLane === true,
       });
     });
@@ -1602,7 +1630,11 @@ async function main() {
   if (options.ciGodotOnly) receipt.ci_godot_only = true;
   if (options.shard) receipt.shard = options.shard;
   if (namedMode) receipt.named_tests = options.tests;
+  const leaking = new Set();
+  let leakyBatches = 0;
   const finish = (code) => {
+    const leaks = leakLine([...leaking].sort(), leakyBatches);
+    if (leaks) log(leaks);
     receipt.wall_ms = Date.now() - started;
     if (baseTree) gitRun(["worktree", "remove", "--force", baseTree]);
     const file = path.join(receiptDirectory, `${receiptName}.json`);
@@ -2076,6 +2108,7 @@ async function main() {
       receipt.failed_runs.push(kept);
       return run;
     };
+  const limitFor = (test) => testTimeoutMs(sourceOf(sketchDir, test), 1, timings[test]);
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
       shouldStop() || skip()
@@ -2148,7 +2181,7 @@ async function main() {
 
   async function confirm(first) {
     const source = sourceOf(sketchDir, first.test);
-    const timeoutMs = testTimeoutMs(source);
+    const timeoutMs = limitFor(first.test);
     let rerun;
     let baseRun = null;
     if (isSolo(source)) {
@@ -2199,6 +2232,7 @@ async function main() {
   const notesByTest = new Map();
 
   async function handle(result) {
+    if (result.leaked) leaking.add(result.test);
     const quarantined = quarantine.has(path.posix.basename(result.test, ".gd"));
     if (result.output && (changedTests.has(result.test) || result.output.includes("XPASS ["))) {
       notesByTest.set(result.test, parseSkipsAndXfails(result.output));
@@ -2271,9 +2305,8 @@ async function main() {
     batchable(sourceOf(sketchDir, row.test));
   async function runBatched(rows, fixedFps = null) {
     const tests = rows.map((row) => row.test);
-    const timeoutMs = rows.reduce(
-      (sum, row) => sum + testTimeoutMs(sourceOf(sketchDir, row.test)),
-      0,
+    const timeoutMs = batchTimeoutMs(
+      rows.map((row) => ({ timeoutMs: limitFor(row.test), timedMs: timings[row.test] })),
     );
     const batch = await inLane(() =>
       shouldStop()
@@ -2282,6 +2315,7 @@ async function main() {
     );
     receipt.batch.batches++;
     receipt.batch.tests += batch.runs.length;
+    if (batch.leaked) leakyBatches++;
     for (const run of batch.runs) {
       if (shouldStop()) return;
       if (run.ok || run.scriptErrors) {
@@ -2291,7 +2325,7 @@ async function main() {
       }
       keepRed("batch")(run);
       log(`  ${run.test} red in a warm batch (${run.reason}); rerunning it alone`);
-      const alone = await godot(sketchDir, run.test, testTimeoutMs(sourceOf(sketchDir, run.test)));
+      const alone = await godot(sketchDir, run.test, limitFor(run.test));
       receipt.batch.reruns.push({ test: run.test, batch_reason: run.reason, alone_ok: alone.ok });
       await handle(alone);
     }
@@ -2311,7 +2345,7 @@ async function main() {
         continue;
       }
       const row = rows[0] ?? queue.shift();
-      const result = await godot(sketchDir, row.test, testTimeoutMs(sourceOf(sketchDir, row.test)));
+      const result = await godot(sketchDir, row.test, limitFor(row.test));
       await handle(result);
     }
   }
@@ -2335,11 +2369,7 @@ async function main() {
   if (bootFailed) finish();
   for (const row of lanePlan.solo) {
     if (shouldStop()) break;
-    await handle(
-      await runGodot(sketchDir, row.test, testTimeoutMs(sourceOf(sketchDir, row.test))).then(
-        keepRed("head"),
-      ),
-    );
+    await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
   receipt.results = results;
   receipt.quarantined = results
@@ -2408,14 +2438,9 @@ async function main() {
       const plantResults = await Promise.all(
         plantJobs.map((job) =>
           inLane(async () => {
-            const run = await runGodot(
-              sketchDir,
-              job.test,
-              testTimeoutMs(sourceOf(sketchDir, job.test)),
-              () => {},
-              null,
-              [job.flag],
-            );
+            const run = await runGodot(sketchDir, job.test, limitFor(job.test), () => {}, null, [
+              job.flag,
+            ]);
             const judged = judgePlantRun(run, job.check);
             const head = noVerdictRun(run)
               ? noVerdictLine(`plant ${job.test} ${job.flag}`, run.ms)
