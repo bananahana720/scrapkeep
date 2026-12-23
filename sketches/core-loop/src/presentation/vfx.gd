@@ -55,6 +55,7 @@ const BURSTS := {
 	"dust": {"pool": 4, "max": 14, "life": 0.5, "speed": [2.0, 5.0], "spread": 85.0, "gravity": 1.5, "size": Vector3.ONE * 0.4, "soft": true},
 	"fountain": {"pool": 3, "max": 24, "life": 0.9, "speed": [6.0, 10.0], "spread": 22.0, "gravity": -18.0, "size": Vector3.ONE * 0.18},
 }
+const BACK_SPREAD := 30.0
 const BURST_LOOKS := {"debris": "chunk", "dust": "puff", "fountain": "bead"}
 const PIPS := 8
 const PIP_RADIUS := 0.9
@@ -391,7 +392,8 @@ func _on_scrap_lost(_amount: int, at: Vector3, _total: int, _cause: String) -> v
 
 
 func _on_deflected(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
-	if is_instance_valid(enemy) and enemy.is_inside_tree():
+	# A hit that changes nothing has its one answer at the place struck; see DullHit.
+	if is_instance_valid(enemy) and enemy.is_inside_tree() and not DullHit.futile(ctx, enemy):
 		var row := EventKinds.state_row("glancing")
 		glyph("strike_deflected", enemy.global_position + Vector3.UP * 0.6, 0.35, 0.7, 0.15, Vector3.ZERO,
 			String(row["shape"]), EventKinds.state_color("glancing"))
@@ -1783,7 +1785,12 @@ func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	_burst(kind, at, color, count, null)
 
 
-func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Material) -> void:
+## A burst thrown one way, for a hit that comes off, in place of the kind's own upward fan.
+func burst_back(kind: String, at: Vector3, way: Vector3, color: Color, count: int) -> void:
+	_burst(kind, at, color, count, null, way)
+
+
+func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Material, way := Vector3.ZERO) -> void:
 	if not _bursts.has(kind) or count <= 0 or root == null or not root.is_inside_tree():
 		return
 	if not is_instance_valid(_root_cached):
@@ -1808,6 +1815,8 @@ func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Materi
 		p.amount = amount
 	p.lifetime = maxf(0.12, float(BURSTS[kind]["life"]) * governed.z)
 	p.global_position = at
+	p.direction = Vector3.UP if way == Vector3.ZERO else way
+	p.spread = BURSTS[kind]["spread"] if way == Vector3.ZERO else BACK_SPREAD
 	var tint := color
 	tint.a *= governed.x
 	p.color = tint

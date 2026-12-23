@@ -59,6 +59,7 @@ var _champion_hyped := false
 var _champion_euro := {}
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
 const WeatherAudio := preload("res://src/presentation/weather_audio.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 var tune_available: Callable = TuneMoments.available
 var title_available: Callable = func(row: String) -> bool: return MusicRows.pack_on_disk(MusicRows.resolve(row)["ace_manifest"])
 var _moments: Array = []
@@ -5844,6 +5845,9 @@ func _answer_armour(enemy: Node3D) -> void:
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
+	# A hit that changes nothing sounds only as the deflected one it is.
+	if DullHit.futile(ctx, enemy):
+		return
 	_answer_armour(enemy)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):

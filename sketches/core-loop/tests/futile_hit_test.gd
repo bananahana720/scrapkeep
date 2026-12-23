@@ -1,7 +1,7 @@
 extends SceneTree
 
-# A heavy blow that changes nothing at all: no spray, no stop, no shake, but grey dust where the ball met it and a
-# bump of at most a third. The same blow on the same machine, when it counts, is answered as ever.
+# A hit that changes nothing at all: no spray, no stop, no shake, but grey dust where it struck, and for a heavy blow
+# a bump of at most a third. The same blow on the same machine, when it counts, is answered as ever.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -48,7 +48,7 @@ func _run() -> void:
 		_t.check("%s while it turns: no health lost, announced as deflected" % kind, boss.hp == health
 			and boss.state == Miniboss.State.TURN and dull.deflected == 1, str(dull))
 		_t.eq("%s while it turns: no spray, stop or shake" % kind, dull.loud, [])
-		_t.check("%s while it turns: grey dust only where something heavy met it" % kind, (dull.dust > 0) == (kind != "cannon"), str(dull.dust))
+		_t.check("%s while it turns: grey dust where it met it" % kind, dull.dust > 0, str(dull.dust))
 		if kind != "cannon":
 			_t.check("%s while it turns: a bump, at most a third" % kind, dull.kick > 0.01 and dull.kick <= good[kind].kick / 3.0,
 				"%.3f of %.3f" % [dull.kick, good[kind].kick])

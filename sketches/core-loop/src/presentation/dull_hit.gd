@@ -1,7 +1,7 @@
 extends Node
 
-# A heavy blow that changes nothing at all: grey dust where the ball met it and one weak bump, because it did hit
-# something heavy. The dull sound and the mark belong to every deflected hit.
+# A hit that changes nothing at all answers "no", once: a little grey dust thrown back from where it struck, and the
+# dull sound of every deflected hit. A heavy blow adds one weak bump, because it did hit something heavy.
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
@@ -35,13 +35,14 @@ func setup(ctx, juice, vfx) -> void:
 
 
 func _on_deflected(enemy: Node3D, kind: String, _punch: float, _plating: float) -> void:
-	if not _ctx.spawner.pending_strike_result(enemy).get("futile", false) or EventKinds.impact(kind).stop != "heavy":
+	if not futile(_ctx, enemy):
 		return
 	var ball: Vector3 = _ctx.player.shown_position()
 	var at: Vector3 = ImpactLook.current(enemy).get("at", ImpactLook.contact_point(enemy, ball))
-	var aside := ball.direction_to(at).cross(Vector3.UP).normalized() * ASIDE
+	var back := at.direction_to(ball)
+	var aside := back.cross(Vector3.UP).normalized()
 	for side in [-1.0, 1.0]:
-		_vfx.burst("dust", at + aside * side, Palette.STEEL_RIM, DUST)
-	if _ctx.camera != null:
+		_vfx.burst_back("dust", at + aside * side * ASIDE, (back + aside * side).normalized(), Palette.STEEL_RIM, DUST)
+	if _ctx.camera != null and EventKinds.impact(kind).stop == "heavy":
 		var kick := float(EventKinds.weigh("enemy_struck", {"kind": kind, "strength": 1.0}).kick)
 		_ctx.camera.kick(ball.direction_to(at), kick * float(_juice.punch_preset().bump_kick) * BUMP)

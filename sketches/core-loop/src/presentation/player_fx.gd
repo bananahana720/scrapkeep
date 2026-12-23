@@ -434,11 +434,12 @@ static func rout_owns_hit(enemy: Node3D) -> bool:
 
 
 func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
+	if DullHit.futile(ctx, enemy):
+		return
 	_mote_flare = 1.0
-	var dull := DullHit.futile(ctx, enemy)
-	if not dull and kind in LAUNCH_KINDS and _tier() >= SpeedTier.BLAZING and is_instance_valid(enemy) and enemy.is_inside_tree():
+	if kind in LAUNCH_KINDS and _tier() >= SpeedTier.BLAZING and is_instance_valid(enemy) and enemy.is_inside_tree():
 		impact_frame(enemy.global_position, clampf(0.6 + 0.4 * might, 0.0, 1.0))
-	elif not dull and kind in CONTACT_KINDS and might_tier(might) >= 2 and is_instance_valid(enemy) and enemy.is_inside_tree():
+	elif kind in CONTACT_KINDS and might_tier(might) >= 2 and is_instance_valid(enemy) and enemy.is_inside_tree():
 		impact_frame(enemy.global_position, 0.4 + 0.4 * might)
 	if _mote_colors.is_empty() or might < 0.25 or _clock - _last_boon < 0.06:
 		return
