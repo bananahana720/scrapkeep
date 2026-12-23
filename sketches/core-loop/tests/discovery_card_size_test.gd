@@ -9,6 +9,7 @@ const BossCodex := preload("res://src/boss/codex_entries.gd")
 const CluePictures := preload("res://src/presentation/clue_pictures.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const WordBudget := preload("res://src/ui/word_budget.gd")
 
 # The first-discovery card says it in pictures, so it is the lower of the two and as wide as the banner.
 # Both stand in the middle of the strip of the notices, one at a time (screen_busy.gd), clear of the top,
@@ -114,7 +115,9 @@ func _process(_delta: float) -> bool:
 			var body: Label = _cards._body
 			var long_card: Rect2 = _cards._panel.get_global_rect()
 			var short_hold: float = Banner.card_hold(LINE)
-			_check("a long line shows whole", _cards.showing() and body.get_line_count() == FIT_LINES and body.get_visible_line_count() == body.get_line_count(), "showing %s, %d lines, %d shown" % [_cards.showing(), body.get_line_count(), body.get_visible_line_count()])
+			var size_px := body.get_theme_font_size("font_size")
+			_check("a long line shows whole", _cards.showing() and body.text == LONG_LINE and body.get_line_count() <= FIT_LINES and body.get_visible_line_count() == body.get_line_count() and size_px >= WordBudget.CAPTION_MIN_PX,
+				"showing %s, %d lines, %d shown, %d px, '%s'" % [_cards.showing(), body.get_line_count(), body.get_visible_line_count(), size_px, body.text])
 			_check("the long card grows down, inside the strip", long_card.position.is_equal_approx(_card.position) and is_equal_approx(long_card.size.x, _card.size.x) and long_card.size.y > _card.size.y and ScreenRegions.rect("toasts", SCREEN).encloses(long_card), "long %s vs %s" % [long_card, _card])
 			_check("a short line holds as before", is_equal_approx(short_hold, Banner.CARD_HOLD), "%.2f s vs %.2f" % [short_hold, Banner.CARD_HOLD])
 			_check("the long line holds longer, under the cap", _cards._hold > short_hold and _cards._hold <= Banner.CARD_HOLD_MAX and is_equal_approx(_cards._hold, Banner.card_hold(LONG_LINE)), "%.2f s (short %.2f, cap %.2f)" % [_cards._hold, short_hold, Banner.CARD_HOLD_MAX])

@@ -119,6 +119,8 @@ var _lamp := 0.0
 var number := 0
 # Names of the parts that are off.
 var _gone := {}
+# Parts it has laid down somewhere for a while: not on it, but not lost either.
+var _lent := {}
 var _feet := 0.0
 var _yaw := 0.0
 # The ground's normal as it stands on it now, and what of the enemy touches the ground.
@@ -319,6 +321,7 @@ func settle() -> void:
 	_load = 1.0
 	_burn(0.0)
 	_gone.clear()
+	_lent.clear()
 	_up = Vector3.UP
 	transform = _upright()
 	show_wear(0.0)
@@ -639,8 +642,19 @@ func _write() -> void:
 
 func _write_sizes() -> void:
 	for part_name in _row.pieces:
-		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) else 1.0)
+		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) or _lent.has(part_name) else 1.0)
 	_shrink(String(_row.table.load), 0.0 if _gone.has(LOAD) else _load)
+
+
+# While `away`, the part is not drawn on it, because its owner shows it somewhere else.
+func lend(part_name: String, away: bool) -> void:
+	if away == _lent.has(part_name):
+		return
+	if away:
+		_lent[part_name] = true
+	else:
+		_lent.erase(part_name)
+	_write_sizes()
 
 
 # A part that is not there is drawn too small to see.
