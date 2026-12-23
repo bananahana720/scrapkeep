@@ -343,6 +343,10 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_swing = -1.0
 	_meet = Vector3.INF
 	var way := v.slide(Vector3.UP).normalized()
+	if way == Vector3.ZERO:
+		# A ball that falls upright through the rope has no way: he comes from where he hangs.
+		var to_him: Vector3 = (w.global_position - at).slide(Vector3.UP)
+		way = to_him.normalized() if to_him.length() > 1.0 else Vector3.BACK
 	# He comes down this way when the ball has hardly any speed left to say it.
 	_meet_way = way
 	var across := way.cross(Vector3.UP)

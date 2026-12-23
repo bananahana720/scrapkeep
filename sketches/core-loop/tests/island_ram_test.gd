@@ -91,7 +91,8 @@ func _run() -> void:
 		await _folded(HIGH_BESIDE if hz == rate else [-1.0])
 		await _turns_away()
 		await _same_path()
-		await _slow_after_the_cut()
+		await _slow_after_the_cut(28.0)
+		await _slow_after_the_cut(0.0)
 		await _last_blow()
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
@@ -336,15 +337,21 @@ func _same_path() -> void:
 
 
 # The ball has cut a rope and hardly moves. He still comes down upright, his palm to where the cut came from.
-func _slow_after_the_cut() -> void:
+# At 0 m/s the ball falls upright through the rope, and there is only the way from the ball to him.
+func _slow_after_the_cut(speed: float) -> void:
 	_build(true)
 	var way := Vector3.BACK
-	_player.reset_to(Islands.slice_at(0, 84.0) - way * 30.0, way * 28.0 + Vector3.UP * 14.0)
+	if speed > 0.0:
+		_player.reset_to(Islands.slice_at(0, 84.0) - way * 30.0, way * speed + Vector3.UP * 14.0)
+	else:
+		_player.reset_to(Islands.slice_at(0, 84.0) + Vector3.UP * 4.0, Vector3.DOWN * 20.0)
 	for i in _hz * 3:
 		await physics_frame
 		if _driver.cuts() > 0:
 			break
 	var cut: Vector3 = _player.state.velocity.slide(Vector3.UP).normalized()
+	if speed == 0.0:
+		cut = (_hand.global_position - _player.shown_position()).slide(Vector3.UP).normalized()
 	_player.reset_to(Vector3(0, GROUND + 1.0, 480), cut * 3.0)
 	for i in _hz * 6:
 		await physics_frame
@@ -352,7 +359,7 @@ func _slow_after_the_cut() -> void:
 			break
 	var wait: Dictionary = _driver.meets()
 	var turn: Basis = _hand.global_basis
-	t.check("%d Hz: with a slow ball he stands upright and faces the way of the cut" % _hz,
+	t.check("%d Hz: cut at %.0f m/s, then a slow ball: he stands upright and faces the way of the cut" % [_hz, speed],
 			_driver.stands_ready() and wait.way.dot(cut) > 0.99 and absf(turn.determinant() - 1.0) < 0.01 and turn.y.dot(cut) > 0.99,
 			"way %s, turned %s" % [wait.way, turn])
 	_world.free()

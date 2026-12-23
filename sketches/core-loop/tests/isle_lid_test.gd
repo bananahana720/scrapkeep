@@ -98,6 +98,8 @@ func _pass(hz: int) -> void:
 	for tick in roundi(hz * 0.5):
 		await physics_frame
 	t.check("%d Hz: the lowest flight still cuts" % hz, driver.gone[2] and driver.cuts() == 1, str(driver.gone))
+	hand.fleet.ctx.flow.free()
+	hand.fleet.heard.free()
 	world.free()
 
 
