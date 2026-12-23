@@ -193,20 +193,36 @@ static func _rubble(stands: Array[Transform3D], look: Material) -> MultiMeshInst
 	return view
 
 
-# What lies on the lid: every instance over the hole, at the height of the ground, in a batch that lies on it.
+# What lies on the lid: every instance over the hole, at the height of the ground, in a batch that lies on it. It is read
+# from the copy each batch keeps, never from its MultiMesh, which would fetch every batch back from the graphics card in
+# the frame the lid starts down.
 static func loose(tree: SceneTree, lid) -> Array:
+	var low := Vector2.INF
+	var high := -Vector2.INF
+	for cell: Vector2i in lid.cells:
+		low = low.min(Vector2(cell) * ParkTerrain.STEP)
+		high = high.max(Vector2(cell + Vector2i.ONE) * ParkTerrain.STEP)
 	var found := []
 	for node: MultiMeshInstance3D in tree.get_nodes_in_group(Scatter.ON_GROUND):
 		if not node.is_visible_in_tree():
 			continue
-		for i in node.multimesh.instance_count:
-			var stands := node.multimesh.get_instance_transform(i)
-			var at := node.global_transform * stands.origin
-			var flat := Vector2(at.x, at.z)
-			if not lid.cells.has(Vector2i((flat / ParkTerrain.STEP).floor())):
+		var bounds := node.global_transform * node.get_aabb()
+		# Nothing drawn, as in a headless run, gives no bounds to go by.
+		if bounds.has_volume() and not Rect2(low, high - low).intersects(
+				Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)):
+			continue
+		var buffer: PackedFloat32Array = node.get_meta("instance_buffer")
+		var xf := node.global_transform
+		var lying := PackedInt32Array()
+		for k in range(0, buffer.size(), Scatter.FLOATS):
+			var at := xf * Vector3(buffer[k + 3], buffer[k + 7], buffer[k + 11])
+			if at.x < low.x or at.x > high.x or at.z < low.y or at.z > high.y:
 				continue
-			if absf(at.y - lid.height(flat)) < LIES_WITHIN_M:
-				found.append([node, i, stands])
+			var flat := Vector2(at.x, at.z)
+			if lid.cells.has(Vector2i((flat / ParkTerrain.STEP).floor())) and absf(at.y - lid.height(flat)) < LIES_WITHIN_M:
+				lying.append(k)
+		if not lying.is_empty():
+			found.append([node, lying, buffer])
 	return found
 
 
@@ -215,9 +231,14 @@ static func sink(found: Array, drop: float) -> void:
 		var node: MultiMeshInstance3D = item[0]
 		if not is_instance_valid(node):
 			continue
-		var stands: Transform3D = item[2]
-		stands.origin += node.global_basis.inverse() * (Vector3.DOWN * drop)
-		node.multimesh.set_instance_transform(item[1], stands)
+		var down := node.global_basis.inverse() * (Vector3.DOWN * drop)
+		var moved: PackedFloat32Array = (item[2] as PackedFloat32Array).duplicate()
+		for k: int in item[1]:
+			moved[k + 3] += down.x
+			moved[k + 7] += down.y
+			moved[k + 11] += down.z
+		node.multimesh.buffer = moved
+		node.set_meta("instance_buffer", moved)
 
 
 static func _chance(at: Vector2, salt: int) -> float:

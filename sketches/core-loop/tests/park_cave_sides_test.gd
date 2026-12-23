@@ -4,11 +4,13 @@ extends SceneTree
 # floor, at two speeds and on all four bearings, and is never under the ground and never stopped dead. It rolls out by
 # the long ramp without a jump.
 # PLANT --plant-open -> the hole has no sides
+# PLANT --plant-loose -> what lies on the lid does not know that it does
 # Headless draws nothing: look at the sides in a drawn run.
 
 const Terrain := preload("res://src/world/terrain.gd")
 const EventGround := preload("res://src/world/events/event_ground.gd")
 const CaveSides := preload("res://src/world/events/cave_sides.gd")
+const Scatter := preload("res://src/world/scatter.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -68,6 +70,8 @@ func _run() -> void:
 	t.check("once the lid starts down they are", not shape.disabled)
 	EventGround.lower_roof(roof, 0.0)
 
+	_loose_things()
+
 	var events := GameEvents.new()
 	w.add_child(events)
 	ball = PlayerBall.new()
@@ -94,6 +98,29 @@ func _run() -> void:
 	ball.free()
 	w.free()
 	quit(t.verdict())
+
+
+# What lies on the lid goes down with it and comes back with it; what lies beside the hole stays.
+func _loose_things() -> void:
+	var places: Array[Vector2] = [CENTRE, CENTRE + Vector2(HALF.x + 3.0, 0.0)]
+	var buffer := PackedFloat32Array()
+	for at in places:
+		buffer.append_array(PackedFloat32Array([1, 0, 0, at.x, 0, 1, 0, _ground(at), 0, 0, 1, at.y]))
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = MultiMesh.new()
+	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.multimesh.instance_count = places.size()
+	batch.multimesh.buffer = buffer
+	batch.set_meta("instance_buffer", buffer)
+	if "--plant-loose" not in OS.get_cmdline_user_args():
+		batch.add_to_group(Scatter.ON_GROUND)
+	w.add_child(batch)
+	for drop: float in [DEPTH_M, 0.0]:
+		EventGround.lower_roof(roof, drop)
+		var now: PackedFloat32Array = batch.get_meta("instance_buffer")
+		t.near("loose on the lid, lid down %.1f m" % drop, buffer[7] - now[7], drop, 0.001)
+		t.near("loose beside the hole, lid down %.1f m" % drop, buffer[19] - now[19], 0.0, 0.001)
+	batch.free()
 
 
 func _ground(at: Vector2) -> float:
