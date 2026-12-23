@@ -84,6 +84,8 @@ const BUSES := MixRows.BUS_DB
 const GEN_BUFFER := float(Harmony.BAR) / Harmony.RATE
 const PLAY_AHEAD := nearest_po2(int(Harmony.RATE * 0.1)) - 1
 const POLYPHONY := 32
+# A voice on a lane carries its lane above the id its own player gave it.
+const LANE_SHIFT := 48
 const VOICE_LIMIT := SfxBank.VOICE_LIMIT
 const MIN_GAP_MS := SfxBank.MIN_GAP_MS
 const PRIORITY_DB := [-6.0, -3.0, 0.0, 0.0]
@@ -198,6 +200,7 @@ var _babble_asked := {}
 var sound_ready := false
 var _pitch_rng := RandomNumberGenerator.new()
 var cue_log: Array = []
+var _sound_priority := {}
 var cue_log_total: int = 0
 var cue_log_cap: int = LOG_CAP
 var last_play_frame := -1
@@ -238,6 +241,9 @@ var _sfx: AudioStreamPlaybackPolyphonic
 var lane_hums := {}
 var _ui: AudioStreamPlaybackPolyphonic
 var _sfx_player: AudioStreamPlayer
+# By lane, in the order of MixRows.LANES: the players and what they play.
+var _lane_players: Array[AudioStreamPlayer] = []
+var _lanes: Array[AudioStreamPlaybackPolyphonic] = []
 var _spatial_pool: Array[AudioStreamPlayer3D] = []
 var _spatial_slots: Array[Dictionary] = []
 var _spatial_roomed := {}
@@ -420,6 +426,40 @@ func reset_cue_log() -> void:
 	cue_log_total = 0
 
 
+## The lane of a cue: "warn", "hits" or "rest" (mix_rows.gd LANES).
+func cue_lane(kind: String, sound: String) -> String:
+	var lane := _lane_of(kind, sound)
+	return "rest" if lane == "" else lane
+
+
+## The priority the sound was last started with; before any start, that of the event kind.
+func cue_priority(kind: String, sound: String) -> int:
+	return int(_sound_priority.get(sound, _effective_priority(kind)))
+
+
+func _lane_of(kind: String, sound: String) -> String:
+	return MixRows.lane_of(sound, _is_telegraph(kind, sound) or sound.ends_with("_tell"))
+
+
+func _voices_of(id: int) -> AudioStreamPlaybackPolyphonic:
+	var lane := id >> LANE_SHIFT
+	return _sfx if lane == 0 else _lanes[lane - 1]
+
+
+func _voice_live(id: int) -> bool:
+	if id < 0 or _sfx == null:
+		return false
+	return _voices_of(id).is_stream_playing(id & ((1 << LANE_SHIFT) - 1))
+
+
+func _voice_level(id: int, db: float) -> void:
+	_voices_of(id).set_stream_volume(id & ((1 << LANE_SHIFT) - 1), db)
+
+
+func _voice_halt(id: int) -> void:
+	_voices_of(id).stop_stream(id & ((1 << LANE_SHIFT) - 1))
+
+
 func _log_drop(entry: Array) -> void:
 	if drop_log.size() >= LOG_CAP:
 		drop_log.pop_front()
@@ -450,6 +490,10 @@ func setup(ctx_ref) -> void:
 	_stinger_player = _generator_player(MusicDsp.STINGER_BUS, "StingerStream")
 	_ace_shots_player = _poly_player("Music", "AceShots")
 	_sfx_player = _poly_player("SFX", "SfxVoices")
+	_lane_players.clear()
+	for lane in MixRows.LANES:
+		var bus: String = MixRows.LANES[lane]["bus"]
+		_lane_players.append(_poly_player(bus, bus + "Voices"))
 	_ui_player = _poly_player("UI", "UiVoices")
 	_make_overlay()
 	_configure_voice_from_args()
@@ -820,6 +864,7 @@ func _exit_tree() -> void:
 	_spatial_roomed.clear()
 	_last_spatial_handle.clear()
 	_sfx = null
+	_lanes.clear()
 	_sfx_budget.clear()
 	music_dsp.reset()
 	_voice_db.clear()
@@ -881,6 +926,9 @@ func _on_ready() -> void:
 	_sfx = _sfx_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
 	_ui = _ui_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
 	_ace_shots_pb = _ace_shots_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	for player in _lane_players:
+		player.play()
+		_lanes.append(player.get_stream_playback() as AudioStreamPlaybackPolyphonic)
 	_start_rings()
 	if ace_wanted():
 		print("ACE music: native bus mixer active (fallback generator ring %d frames)" % [_ring_capacity])
@@ -913,6 +961,14 @@ func _make_buses() -> void:
 		if bus == "SFX":
 			AudioServer.add_bus_effect(index, _compressor(MixRows.SFX_COMP))
 			AudioServer.add_bus_effect(index, _limiter(MixRows.SFX_CEILING_DB))
+	for lane in MixRows.LANES:
+		var lane_name: String = MixRows.LANES[lane]["bus"]
+		if AudioServer.get_bus_index(lane_name) >= 0:
+			continue
+		AudioServer.add_bus()
+		var index := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, lane_name)
+		AudioServer.set_bus_send(index, "SFX")
 	var master := AudioServer.get_bus_index("Master")
 	if AudioServer.get_bus_effect_count(master) == 0:
 		AudioServer.add_bus_effect(master, _compressor(MixRows.MASTER_COMP))
@@ -1050,7 +1106,7 @@ func _live_sfx_voices() -> int:
 				var w := 0
 				for i in ids.size():
 					var id: int = ids[i]
-					if _sfx.is_stream_playing(id):
+					if _voice_live(id):
 						ids[w] = id
 						w += 1
 				if w == 0:
@@ -2730,9 +2786,9 @@ func _make_room(kind: String, sound: String) -> void:
 					for id in _voice_db:
 						var vrow: Array = _voice_db[id]
 						var room := _room_offset(vrow[0])
-						if room != 0.0 and not _roomed.has(id) and _sfx.is_stream_playing(id):
+						if room != 0.0 and not _roomed.has(id) and _voice_live(id):
 							_roomed[id] = vrow[1]
-							_sfx.set_stream_volume(id, float(vrow[1]) + room)
+							_voice_level(id, float(vrow[1]) + room)
 							_log_gain(kind, vrow[0], "duck", vrow[2], room)
 					_duck_spatial_for_room(kind)
 				return
@@ -2750,9 +2806,9 @@ func _make_room(kind: String, sound: String) -> void:
 	for id in _voice_db:
 		var vrow: Array = _voice_db[id]
 		var room := _room_offset(vrow[0])
-		if room != 0.0 and not _roomed.has(id) and _sfx.is_stream_playing(id):
+		if room != 0.0 and not _roomed.has(id) and _voice_live(id):
 			_roomed[id] = vrow[1]
-			_sfx.set_stream_volume(id, float(vrow[1]) + room)
+			_voice_level(id, float(vrow[1]) + room)
 			_log_gain(kind, vrow[0], "duck", vrow[2], room)
 
 
@@ -2806,8 +2862,8 @@ func _log_gain(kind: String, sound: String, how: String, start: int, db: float) 
 func _restore_roomed() -> void:
 	if _sfx != null:
 		for id in _roomed:
-			if _sfx.is_stream_playing(id):
-				_sfx.set_stream_volume(id, float(_roomed[id]))
+			if _voice_live(id):
+				_voice_level(id, float(_roomed[id]))
 				var voice: Array = _voice_db.get(id, ["", 0.0, -1])
 				_log_gain(_room_for, voice[0], "restore", voice[2], 0.0)
 	_roomed.clear()
@@ -2868,7 +2924,7 @@ func _tend_room() -> void:
 	_restore_roomed()
 	if _voice_db.size() > 64:
 		for id in _voice_db.keys():
-			if not _sfx.is_stream_playing(id):
+			if not _voice_live(id):
 				_voice_db.erase(id)
 
 
@@ -2881,6 +2937,7 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 	var tier := SfxBank.resolve(sound, pitch)
 	db += story_duck_db(kind)
 	var priority := Rows.priority(kind) if priority_override < 0 else priority_override
+	_sound_priority[sound] = priority
 	var telegraph := _is_telegraph(kind, sound)
 	if not telegraph and priority < 2 and bus == "SFX" and sound in MixRows.CROWD_SOUNDS:
 		db += MixRows.crowd_db(_live_sfx_voices(), priority)
@@ -2995,6 +3052,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		return false
 	_sync_spatial_slots()
 	var priority := _effective_priority(kind, priority_override)
+	_sound_priority[sound] = priority
 	var telegraph := _is_telegraph(kind, sound)
 	var is_danger: bool = telegraph or sound in DANGER_SOUNDS
 	var limit := int(VOICE_LIMIT.get(sound, MixRows.VOICE_DEFAULT))
@@ -3051,6 +3109,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	else:
 		_spatial_roomed.erase(chosen_idx)
 	chosen.global_position = at
+	chosen.bus = MixRows.lane_bus(_lane_of(kind, sound))
 	chosen.stream = SfxBank.stream(tier["id"])
 	chosen.volume_db = base_volume + room
 	chosen.pitch_scale = use_pitch
@@ -3310,29 +3369,36 @@ func _admit(kind: String, sound: String, pitch: float) -> bool:
 
 func _start(kind: String, sound: String, stream: AudioStream, volume: float, pitch: float, bus: String) -> void:
 	_last_start_ok = true
-	var playback := _ui if bus == "UI" else _sfx
+	var ui := bus == "UI"
+	var playback := _ui if ui else _sfx
 	if playback != null:
+		var live_voice: Callable = _ui.is_stream_playing if ui else _voice_live
+		var halt: Callable = _ui.stop_stream if ui else _voice_halt
 		var cls := SfxBudget.voice_class(kind, _is_telegraph(kind, sound), bus)
-		for old_id in _sfx_budget.reserve(cls, playback.is_stream_playing):
-			playback.stop_stream(old_id)
+		for old_id in _sfx_budget.reserve(cls, live_voice):
+			halt.call(old_id)
 		var live: Array = _voices.get(sound, [])
 		var i := live.size() - 1
 		while i >= 0:
-			if not playback.is_stream_playing(int(live[i])):
+			if not live_voice.call(int(live[i])):
 				live.remove_at(i)
 			i -= 1
 		if live.size() >= int(VOICE_LIMIT.get(sound, MixRows.VOICE_DEFAULT)):
-			playback.stop_stream(live.pop_front())
-		var room := _room_offset(sound, false) if playback == _sfx else 0.0
+			halt.call(live.pop_front())
+		var lane := 0 if ui or _lanes.is_empty() else MixRows.LANES.keys().find(_lane_of(kind, sound)) + 1
+		if lane > 0:
+			playback = _lanes[lane - 1]
+		var room := 0.0 if ui else _room_offset(sound, false)
 		var id := playback.play_stream(stream, 0.0, volume + room, pitch, AudioServer.PLAYBACK_TYPE_DEFAULT, bus)
 		_voices[sound] = live
 		if id == AudioStreamPlaybackPolyphonic.INVALID_ID:
 			_log_cue([kind, sound, "skip", -1, pitch if _logged_pitch < 0.0 else _logged_pitch, volume])
 			_last_start_ok = false
 			return
+		id |= lane << LANE_SHIFT
 		live.append(id)
 		_sfx_budget.record(cls, id)
-		if playback == _sfx:
+		if not ui:
 			_voice_db[id] = [sound, volume, engine.clock]
 			if room != 0.0:
 				_roomed[id] = volume
@@ -3351,8 +3417,8 @@ func note_cue(kind: String, sound: String, volume: float, bus := "SFX") -> void:
 func stop(sound: String) -> void:
 	if _sfx != null:
 		for id in _voices.get(sound, []):
-			if _sfx.is_stream_playing(id):
-				_sfx.stop_stream(id)
+			if _voice_live(id):
+				_voice_halt(id)
 	_voices.erase(sound)
 
 
@@ -3478,8 +3544,8 @@ func _stop_held_voice(entry: Variant) -> void:
 					p.stop()
 				slot["playing"] = false
 				_spatial_roomed.erase(idx)
-	elif entry is int and int(entry) >= 0 and _sfx != null and _sfx.is_stream_playing(int(entry)):
-		_sfx.stop_stream(int(entry))
+	elif entry is int and _voice_live(int(entry)):
+		_voice_halt(int(entry))
 
 
 func _threat_distance_db(node: Node) -> float:
@@ -6269,7 +6335,7 @@ func _tend_kettle() -> void:
 	var redline = ctx.player.get("redline") if ctx != null and ctx.get("player") != null else null
 	var left: float = redline.fuse_left() if redline != null else -1.0
 	var due := left > 0.0 and left <= Redline.KETTLE_S
-	var sounding: bool = _kettle_on and _sfx != null and Array(_voices.get("heat_kettle", [])).any(func(id: int): return _sfx.is_stream_playing(id))
+	var sounding: bool = _kettle_on and _sfx != null and Array(_voices.get("heat_kettle", [])).any(_voice_live)
 	if due and not sounding:
 		_kettle_on = play("slammed", 0.0, 1.0, "SFX", "heat_kettle")
 	elif not due and _kettle_on and left <= 0.0:
