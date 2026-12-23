@@ -10,6 +10,8 @@ const T := preload("res://tests/support/t.gd")
 # health on that very tick, whoever rolls in while it is still lit does too, whoever stands beside
 # it does not, and each mark hits once. No mark outlives the blow it stands for.
 # --plant-close-blows lets the machine forget when its last blow fell.
+# --plant-deaf lets every strip of the broom sound from the middle of the hall.
+# --plant-solid gives the broom and the carts paint that never opens before the ball.
 # --plant-refused spends the player's big-hit slot on every tick, so no blow can land.
 #
 # Evidence limit: the ball is held in place, armour off. What the eye makes of a mark is for the film.
@@ -38,9 +40,10 @@ func _run() -> void:
 		await _roll_in_late(attack)
 		await _stand_beside(attack)
 	await _broom()
+	await _broom_heard_and_seen_past()
 	await _floor_goes_first()
 	_far_apart()
-	t.check("every check was reached", t.checks == 28, "%d of 28" % t.checks)
+	t.check("every check was reached", t.checks == 30, "%d of 30" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -164,6 +167,38 @@ func _broom() -> void:
 		t.check("the broom hits whoever stands %.2f into its strip, while a strip there is lit" % turn,
 			hits.size() == 1 and hits[0][0] == "waking_broom" and lit, "%s, lit %s" % [hits, lit])
 		t.check("and that place was marked for 0.9 s or more", marked > 0 and ticks - marked >= 0.9 * Engine.physics_ticks_per_second, "%d ticks" % (ticks - marked))
+
+
+# Whoever looks elsewhere hears the side the broom comes from. It may stop right before the eye,
+# and a cart may lie there: both open up to the ball.
+func _broom_heard_and_seen_past() -> void:
+	await _fresh(3)
+	var strips := {}
+	var wrong := 0
+	for i in 8 * Engine.physics_ticks_per_second:
+		await _hold(boss.arena_center() + Vector3.RIGHT * 28.5)
+		for mark in boss.active_hazards():
+			if strips.has(mark):
+				continue
+			strips[mark] = true
+			if T.plant_active("--plant-deaf"):
+				mark.heard_at = Vector3.INF
+			var from: Vector3 = mark.threat_at()
+			var away := Vector2(from.x - mark.centre.x, from.z - mark.centre.z).length()
+			wrong += int(away < mark.r_in or away > mark.r_out or not _covers(mark, from))
+	t.check("every strip of the broom sounds from where it lies", strips.size() >= 3 and wrong == 0, "%d of %d elsewhere" % [wrong, strips.size()])
+	var solid := []
+	var paints := 0
+	for part in ["Broom", "Cart_0", "Cart_1", "Cart_2", "Cart_3", "Cart_4", "Cart_5"]:
+		for view: MeshInstance3D in boss.find_child(part, true, false).find_children("*", "MeshInstance3D", true, false):
+			for i in view.mesh.get_surface_count():
+				if T.plant_active("--plant-solid"):
+					view.set_surface_override_material(i, StandardMaterial3D.new())
+				var paint := view.get_active_material(i) as ShaderMaterial
+				paints += 1
+				if paint == null or not paint.shader.code.contains("chase_cut"):
+					solid.append(view.name)
+	t.check("the broom and the carts open before the ball", paints > 6 and solid.is_empty(), "%d paints, solid %s" % [paints, solid])
 
 
 func _covers(mark, at: Vector3) -> bool:

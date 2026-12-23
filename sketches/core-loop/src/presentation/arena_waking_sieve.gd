@@ -243,6 +243,8 @@ func _tool_detail() -> void:
 		_ore.append(rock)
 	# Cast knuckle, telescoping spars, 18 m timber brush, and 24 spring tines from waking_broom.glb
 	var broom_glb := _put_waking_glb("waking_broom", _broom)
+	# It stops to turn, and may do so right between the eye and the ball.
+	ClearViewProps.mark(broom_glb)
 	var ck := broom_glb.find_child("Clutch", true, false) as Node3D
 	_clutch = ck if ck != null else Node3D.new()
 	_chute = _put_waking_glb("waking_chute", _tools, Vector3(0.0, 0.0, 32.6))
@@ -428,7 +430,9 @@ func _debris_finish(source: StandardMaterial3D) -> StandardMaterial3D:
 func _build_brood() -> void:
 	_ensure_vc_mats()
 	for i in Floors.LEAVES:
-		var bug := _put_waking_glb("waking_fitter", _tools, Vector3.ZERO, true)
+		var bug := _put_waking_glb("waking_fitter", _tools)
+		bug.name = "Cart_%d" % i
+		ClearViewProps.mark(bug)
 		for c_idx in 3:
 			var cap := bug.find_child("Cap_%d" % c_idx, true, false) as Node3D
 			if cap != null:
@@ -446,6 +450,7 @@ func build_tools() -> void:
 	_hump = Node3D.new()
 	_tools.add_child(_hump)
 	_broom = Node3D.new()
+	_broom.name = "Broom"
 	_tools.add_child(_broom)
 	_build_brood()
 	_tool_detail()

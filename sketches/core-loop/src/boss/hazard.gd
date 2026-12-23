@@ -39,6 +39,8 @@ var excluded := Callable()
 var color := Palette.HAZARD
 var fine_lines := false
 var hatched := false
+# Where its warning sounds from. Not given, that is its centre.
+var heard_at := Vector3.INF
 var warning_only := false
 var owner_voice := ""
 var mechanic_tag := ""
@@ -373,7 +375,7 @@ func is_hostile() -> bool:
 
 
 func threat_at() -> Vector3:
-	return centre
+	return heard_at if heard_at.is_finite() else centre
 
 
 func painter():

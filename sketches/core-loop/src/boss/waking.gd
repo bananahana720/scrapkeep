@@ -426,6 +426,8 @@ func _step_strips(delta: float) -> void:
 	mark.hatched = true
 	mark.commit_sector("waking_broom", Hazard.Threat.Type.WAVE, _deck(), Vector2(WakingFloors.BROOM_IN, WakingFloors.BROOM_OUT),
 		PI * 0.5 - strip["from"], PI * 0.5 - strip["to"], 0.0, strip["warn"], strip["live"])
+	# Heard from the strip itself, so whoever looks elsewhere knows the side it comes from.
+	mark.heard_at = _deck() + Vector3.BACK.rotated(Vector3.UP, (strip["from"] + strip["to"]) * 0.5) * WakingFloors.RING
 	if not _strips.is_empty():
 		mark.hold_fill_until_clear(_strips.back())
 	ctx.root.add_child(mark)
