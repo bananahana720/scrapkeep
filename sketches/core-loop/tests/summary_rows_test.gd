@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 #     the old pair "COGS LEFT" and "SCRAP HELD" is one row; a zero side-job row is left out;
 #   - the shift board line is a plain sentence with no bracketed stamp word;
 #   - the comic's captions draw at no less than the smallest bold type the project allows;
-#   - one Esc press on the summary leaves it (it goes to the camp, as K does).
+#   - one Esc leaves the summary for the camp, though the page does not show it.
 
 const DIR := "user://summary_rows_test/"
 const PATH := DIR + "run.json"
@@ -49,7 +49,7 @@ func _run() -> void:
 	await _frames(3)
 	_t.eq("the run is over", _game.flow.state_name(), "summary")
 	_shown()
-	await _esc()
+	await _leave()
 	_game.free()
 	DirAccess.remove_absolute(PATH)
 	quit(_t.verdict())
@@ -82,6 +82,8 @@ func _rows() -> void:
 	var heads: Array = blocks.map(func(block): return block[0])
 	_t.check("the blocks run kept, lost, then the save with no header", heads == ["Kept in your totals", "Lost with this run", ""], str(heads))
 	_t.check("a run that used no save has two blocks", SummaryRows.grouped(chips).size() == 2, "")
+	var after_win: Array = SummaryRows.grouped(chips, true).map(func(block): return block[0])
+	_t.check("after a win nothing is lost, the run carried it", after_win == ["Kept in your totals", SummaryRows.WON_HEADER], str(after_win))
 
 
 func _caption() -> void:
@@ -116,29 +118,33 @@ func _shown() -> void:
 	_t.check("no bracketed stamp word on the body", not screens.body_text().contains("(LOGGED)") and not screens.body_text().contains("(HIRED)"), screens.body_text())
 
 
-# One press of Esc, through the engine's input path, and the summary is gone: the title with the camp open.
-func _esc() -> void:
+# Through the engine's input path: the page shows no Esc, so it stays, and one press of the K it shows opens the camp.
+func _leave() -> void:
 	var screens = _game.screens
+	await _press(KEY_ESCAPE)
+	_t.check("one Esc leaves the summary for the camp, with no second press", _game.flow.state_name() != "summary" and screens.camp_open(),
+		"flow %s camp %s" % [_game.flow.state_name(), screens.camp_open()])
+
+
+func _press(code: Key) -> void:
 	# Game._input returns early in test_mode, so the press goes through the whole tree with it off.
 	_game.test_mode = false
 	for down in [true, false]:
 		var key := InputEventKey.new()
-		key.keycode = KEY_ESCAPE
-		key.physical_keycode = KEY_ESCAPE
+		key.keycode = code
+		key.physical_keycode = code
 		key.pressed = down
 		Input.parse_input_event(key)
 		Input.flush_buffered_events()
 	await _frames(3)
 	_game.test_mode = true
-	_t.check("one Esc leaves the summary for the camp, with no second press", _game.flow.state_name() != "summary" and screens.camp_open(),
-		"flow %s camp %s" % [_game.flow.state_name(), screens.camp_open()])
 
 
 # Every caption the run-end page can print, with the longest facts the run can feed it.
 func _all_captions() -> Dictionary:
 	var worlds: Array = Worlds.ROWS.map(func(row): return String(row["name"]))
 	var parts: Array = Parts.rows().values().map(func(row): return String(row.get("name", "")))
-	var bosses: Array = ["The Reactor Warden", "The Meltdown Warden", "The Hive Warden", "The Brood Warden", "The Mind Warden", "The Crown Warden"]
+	var bosses: Array = ["The Gate Warden", "The Pump Warden", "The Hoist Warden", "The Lamp Warden", "The Ballast Warden", "The Crown Warden"]
 	for row in Worlds.ROWS:
 		bosses.append(String(Worlds.boss_of(int(row["id"])).get("name", "")))
 	var facts := {"opening": worlds, "key_item": parts, "boss_stagger": bosses, "biggest_hit": ["99999"],

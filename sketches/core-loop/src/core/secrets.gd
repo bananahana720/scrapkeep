@@ -97,7 +97,7 @@ const FINDS := {
 	},
 	"flume_trestle_seep": {
 		"world": 1, "map": "park_flume", "kind": "crack", "front": "gate_boards", "housing": "w1_fin_cave",
-		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "east_butte", "at": [-192, -248], "face": [-5, 2], "front": "crust_wall"}],
+		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "east_butte", "at": [-160, -216], "face": [0, 1], "front": "crust_wall"}],
 		"name": "Spill Cellar",
 		"log": "Flume log: cellar under the spill flooded twice, sealed once. Crew kept the key. Lock was never fitted.",
 		"codex": {"id": "spillway_flume_seep", "category": "world", "name": "Spill Cellar",
@@ -107,12 +107,12 @@ const FINDS := {
 	},
 	"flume_crew_radio": {
 		"world": 1, "map": "park_flume", "kind": "radio", "front": "barred_window", "housing": "w1_pump_hut",
-		"spots": [{"site": "weir_mesa", "at": [-488, -608], "face": [1, 0]}, {"site": "bluff_outcrop_5", "at": [200, 384], "face": [-1, 0], "front": "gate_boards"}],
+		"spots": [{"site": "weir_mesa", "at": [-488, -608], "face": [1, 0]}, {"site": "bluff_outcrop_3", "at": [168, 350], "face": [0, 1], "front": "gate_boards"}],
 		"name": "Pond Shift Wireless",
 		"log": "Pond shift: the wireless stays tuned to the dance hour. Requests are taken. None played since the Mind clocked in.",
 		"codex": {"id": "spillway_crew_radio", "category": "world", "name": "Requests Taken",
 			"hint": "A dance tune from inside the rock, off the canal's lines.",
-			"clue": "A tune through a cracked wall by the weir pond or in the lone rock below the canal wash + a ram at speed",
+			"clue": "A tune through a cracked wall by the weir pond or in the rock beside the round hollow by the big flume + a ram at speed",
 			"text": "The flume crew listened while they worked. Their wireless is still behind the wall, still taking requests."},
 	},
 }
@@ -370,7 +370,7 @@ static func door_sites(map_id: String, profile) -> Array:
 	return [out]
 
 
-static func patch_wire_sites(map_id: String, run_seed: int, codex = null) -> Array:
+static func patch_wire_sites(map_id: String, run_seed: int, codex = null, run = null) -> Array:
 	var out := []
 	var known_fn := Callable(codex, "known") if codex != null and codex.has_method("known") else Callable()
 	for node_id in PilotStory.PATCH_TRAIL:
@@ -379,7 +379,7 @@ static func patch_wire_sites(map_id: String, run_seed: int, codex = null) -> Arr
 			continue
 		if not PilotStory.entry_visible(String(node_id), known_fn):
 			continue
-		var spot := PilotStory.patch_spot(node_id, run_seed, map_id)
+		var spot := PilotStory.patch_spot(node_id, run_seed, map_id, PilotStory.patch_past(run, node_id))
 		if spot.is_empty():
 			continue
 		out.append(_find_site(node_id, node.kind, spot, node))

@@ -39,6 +39,7 @@ const HAND := 0.15
 ## Past the edge of the water its push fades over this, about a ball's radius.
 const SHORE_M := 0.8
 const HOOK_R := 1.4
+const HOOK_SOLID_R := 1.3
 ## The friction of what stands upright. A ball that meets a wall at a slant slides on along it; at full friction it stops.
 const WALL_GRIP := 0.2
 
@@ -240,7 +241,7 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		flow.boost_speed = float(row.get("boost_mps", 0.0))
 		flow.boost_push = float(row.get("boost_push", 0.0))
 		if row.get("wet_only", false):
-			flow.wet = PipeSweep.lanes(path)
+			flow.wet = PipeSweep.lanes(path, row.get("sheet", false))
 		_flows.append(flow)
 	if not row.get("stilts", false):
 		return
@@ -341,16 +342,17 @@ func _build_post(row: Dictionary) -> void:
 	knob.add_to_group(Augments.WORLD_ANCHOR_GROUP)
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = HOOK_R
+	sphere.radius = HOOK_SOLID_R
 	shape.shape = sphere
 	knob.add_child(shape)
 	var view := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
-	mesh.radius = HOOK_R
-	mesh.height = HOOK_R * 2.0
+	mesh.radius = HOOK_SOLID_R
+	mesh.height = HOOK_SOLID_R * 2.0
 	view.mesh = mesh
 	view.material_override = _material("moves")
 	knob.add_child(view)
+	GantryCrane.attach_grab(knob, HOOK_R)
 	_box(knob, Vector3(0.0, (foot - at.y) * 0.5, 0.0), Vector3(0.6, at.y - foot, 0.6), "moves", false)
 	add_child(knob)
 	knob.position = at

@@ -3,7 +3,8 @@ extends RefCounted
 # A current, in metres relative to the foot of the spillway. Leave either
 # bank and gravity takes over. Only the idle pickup reaches beyond the banks.
 const APRON := -38.0
-var reveal_in := 0.8
+# The wreck comes down alone in the picture. Only then the next choice shows.
+var reveal_in := 1.5
 # Over a crest the yard first lies still: the wreck comes down, then the river. A channel fills at once.
 const STILL := 2.6
 var still := 0.0
@@ -158,8 +159,13 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	if _idle >= pickup:
 		_collecting = true
 	# The submerged apron starts on the yard side of the arches. Even a missed arch,
-	# a side entry or a dive under the bend is in the same current.
-	var wet: bool = profile != "channel" and pos.z >= APRON and absf(pos.x) <= width * 0.5 + player.tuning.RADIUS
+	# a side entry or a dive under the bend is in the same current, but a ball that has
+	# not chosen is carried only up to the arches: past them it rolls back for another go.
+	var over: bool = profile != "channel" and pos.z >= APRON and absf(pos.x) <= width * 0.5 + player.tuning.RADIUS
+	var wet: bool = over and (chosen or offers.is_empty() or pos.z < _arch_line(offers))
+	# Off the side before the crest and back on the dry yard: the water has let go of this ball.
+	if profile != "channel" and not _climbed and not over and pos.z < 0.0:
+		_entered = false
 	if not chosen and not wet and not _entered:
 		if _collecting and not offers.is_empty():
 			var gate: Dictionary = offers[offers.size() >> 1]
@@ -212,6 +218,13 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		force.x = -signf(pos.x) * clampf(signf(pos.x) * v.x * 12.0 + 6.0, 0.0, 120.0)
 	player.add_external_accel(force)
 	return false
+
+
+func _arch_line(offers: Array) -> float:
+	var line := -INF
+	for offer in offers:
+		line = maxf(line, (offer.at - foot).z)
+	return line
 
 
 func _trace(event: String, velocity: Vector3) -> void:

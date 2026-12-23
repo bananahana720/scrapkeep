@@ -164,8 +164,11 @@ func _learned(but := "") -> void:
 		_profile.glyph_uses[verb] = 0 if verb == but else 99
 
 
-# Whoever has the screen loses it for good, so a voice line ends instead of taking it back the next moment.
+# Whoever has the screen loses it for good. A greeting that only lost the screen would wait and come back.
 func _hush() -> void:
+	var bubble = _game.get_node("Workshop").bubble
+	if bubble.greeting():
+		bubble.hush()
 	var busy = _game.ctx.screen_busy
 	busy.claim("test", busy.Rank.VICTORY)
 	busy.done("test")

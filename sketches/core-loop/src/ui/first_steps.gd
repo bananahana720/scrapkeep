@@ -30,7 +30,6 @@ const DRIVE_GAP := 2.0
 const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
-const SKIP_LESSON_REACH := 45.0
 # A plate that only a slam breaks: its key stands at the far edge, for a ball in the air above it.
 const PLATE_REACH := 16.0
 const PLATE_EDGE := Vector3(0.0, 1.2, 0.0)
@@ -79,7 +78,8 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
 	if game.events.has_signal("tree_picked"):
-		game.events.tree_picked.connect(func(_c: String, _id: String, _d: int): _drive_done = true)
+		# The kit of last time is taken before the stage, when nobody has steered yet.
+		game.events.tree_picked.connect(func(_c: String, _id: String, _d: int): _drive_done = _drive_done or game.flow.in_stage())
 
 
 func new_run() -> void:
@@ -109,7 +109,13 @@ func _can_teach_drive() -> bool:
 
 func core_open() -> bool:
 	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
-	return warden != null and warden.has_method("staggered") and warden.staggered() and _machine() == null
+	return warden != null and warden.has_method("staggered") and warden.staggered() and _machine() == null and not _rolls_in(warden)
+
+
+# Whether the ball rolls into the open core by itself, so that nobody has to jump for it.
+func _rolls_in(warden) -> bool:
+	var driver = warden.get("mount_driver")
+	return driver != null and driver.has_method("rolls_in") and driver.rolls_in()
 
 
 # The Warden's driver, when the place's own machine is the fight and an open core asks for a ram.
@@ -182,6 +188,7 @@ func _teach_slam(player) -> void:
 	var parts: Array = [{"key": Glyphs.of("haul")}]
 	if player.state.grounded:
 		parts.push_front({"key": Glyphs.of("jump")})
+	# A skip that is the job carries its own tag; a second set of keys beside the ball reads as a second job.
 	if core_open():
 		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
 		return
@@ -190,10 +197,6 @@ func _teach_slam(player) -> void:
 	if plate.is_finite():
 		_plate_at = plate
 		_add("slam", plate, Vector2.ZERO, "centre", parts)
-		return
-	var hub: Vector3 = game.flow.warden.global_position if is_instance_valid(game.flow.warden) else ball
-	if _slam_spots().any(func(spot): return ball.distance_to(spot) <= SKIP_LESSON_REACH and hub.distance_to(ball) > hub.distance_to(spot)):
-		_add("slam", ball, BALL_OFFSET, "end", parts)
 
 
 func _teach_turn(delta: float) -> void:

@@ -59,7 +59,8 @@ func _fill(color: Color, heat: float) -> void:
 	_armour.emission_energy_multiplier = FlashGuard.spike(0.08, lerpf(0.08, 0.84, heat))
 
 
-func step(delta: float, charge: float, exposed: bool) -> void:
+# `left` is how much of a timed opening remains, 1 to 0, or below zero for one with no clock shown.
+func step(delta: float, charge: float, exposed: bool, left := -1.0) -> void:
 	_age += delta
 	var duration: float = DURATION.get(_beat, 0.0)
 	if _age + 0.000001 >= duration or (_beat == Beat.OPEN and not exposed):
@@ -70,7 +71,8 @@ func step(delta: float, charge: float, exposed: bool) -> void:
 		progress = _age / duration
 	elif exposed:
 		beat = Beat.OPEN
-		progress = 1.0
+		# A timed opening draws back into the head as it closes.
+		progress = 1.0 if left < 0.0 else 0.45 * left
 	elif charge > 0.0:
 		beat = Beat.WIND
 		progress = charge
@@ -82,7 +84,7 @@ func step(delta: float, charge: float, exposed: bool) -> void:
 		return
 	var color := Palette.ARC if beat == Beat.OPEN else (Palette.SODIUM if beat == Beat.BREAK else Palette.HAZARD)
 	if _armour != null:
-		var heat := 1.0 if beat == Beat.OPEN else (progress if beat == Beat.WIND else 1.0 - progress)
+		var heat := (1.0 if left < 0.0 else left) if beat == Beat.OPEN else (progress if beat == Beat.WIND else 1.0 - progress)
 		_fill(color, heat)
 	_mat.set_shader_parameter("beat", beat)
 	_mat.set_shader_parameter("progress", progress)
