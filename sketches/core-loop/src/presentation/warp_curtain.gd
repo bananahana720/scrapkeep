@@ -132,6 +132,9 @@ func reset() -> void:
 		_threads.position = Vector3(0.0, BAR_HEIGHT_M - BAR_SIZE_M.y * 0.45, 0.0)
 	if _mat != null:
 		_mat.set_shader_parameter("u_fall", 0.0)
+		_mat.set_shader_parameter("u_bar_y_left", 0.0)
+		_mat.set_shader_parameter("u_bar_y_right", 0.0)
+		_mat.set_shader_parameter("u_bar_half_span", POST_HALF_SPAN_M)
 		_mat.set_shader_parameter("u_pulse0", _pulses[0])
 		_mat.set_shader_parameter("u_pulse1", _pulses[1])
 		_mat.set_shader_parameter("u_ball_local", Vector3(0.0, -100.0, -100.0))
@@ -199,13 +202,17 @@ func step(delta: float, ball_pos: Vector3, ball_vel: Vector3, cam_pos: Vector3) 
 	if not _standing and _fall_t < 1.0:
 		_fall_t = minf(_fall_t + delta / FALL_S, 1.0)
 		var f := _fall_t * _fall_t
+		var y_left := BAR_HEIGHT_M if bool(_post_up[-1]) else lerpf(BAR_HEIGHT_M, 0.22, f)
+		var y_right := BAR_HEIGHT_M if bool(_post_up[1]) else lerpf(BAR_HEIGHT_M, 0.22, f)
 		if _bar_node != null:
-			_bar_node.position.y = lerpf(BAR_HEIGHT_M, 0.17, f)
-			_bar_node.rotation.z = lerpf(0.0, 0.03, f)
+			_bar_node.position.y = (y_left + y_right) * 0.5
+			_bar_node.rotation.z = atan2(y_right - y_left, POST_HALF_SPAN_M * 2.0)
 		if _threads != null:
-			_threads.position.y = lerpf(BAR_HEIGHT_M - BAR_SIZE_M.y * 0.45, 0.08, f)
+			_threads.position.y = BAR_HEIGHT_M - BAR_SIZE_M.y * 0.45
 		if _mat != null:
 			_mat.set_shader_parameter("u_fall", f)
+			_mat.set_shader_parameter("u_bar_y_left", y_left - BAR_HEIGHT_M)
+			_mat.set_shader_parameter("u_bar_y_right", y_right - BAR_HEIGHT_M)
 
 	_last_step_usec = Time.get_ticks_usec() - t0
 
