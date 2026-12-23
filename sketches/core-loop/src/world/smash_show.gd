@@ -67,6 +67,17 @@ const LINE_SAG_M := 2.4
 const LINE_FALL_S := 1.1
 const BLOW_S := 2.4
 const BLOW_M := 46.0
+# Per-screen [width, height, lean_l, lean_r, belly, torn] for the 6 lookout wind screens.
+# Center pair (indices 2, 3) stays narrower and lower so the road gap stays open.
+const SCREEN_SPECS := [
+	[4.75, 4.45, -0.22, 0.14, 0.72, false],
+	[4.45, 3.65, 0.16, -0.18, 0.58, false],
+	[3.90, 3.05, -0.15, -0.10, 0.64, false],
+	[4.00, 3.20, 0.12, 0.24, 0.78, true],
+	[4.65, 4.15, -0.14, 0.20, 0.68, false],
+	[4.40, 3.75, 0.18, -0.12, 0.60, false],
+]
+const SCREEN_COLOURS := [Color("dfd1b6"), Color("c8b494"), Color("d7c5a5"), Color("b7a588"), Color("e2d4ba"), Color("bfa988")]
 const VEIL_FALL_S := 1.7
 const LAMP_BACK_M := 10.0
 const BOARD_M := 1.1
@@ -87,6 +98,9 @@ var _warp_box: BoxMesh
 var _cloth: ArrayMesh
 var _half_line: ArrayMesh
 var _cloth_mats: Array[ShaderMaterial] = []
+var _screen_mats: Array[ShaderMaterial] = []
+var _screen_wood: StandardMaterial3D
+var _screen_rope: StandardMaterial3D
 
 
 func setup(colour: Color, height: Callable) -> void:
@@ -124,6 +138,11 @@ func dress(kind: String, half_height: float, id: String, index: int) -> Dictiona
 		var torn := _cloth_line(index)
 		_models[id] = {"kind": kind, "rest": torn}
 		return {"visual": line, "remains": torn}
+	if kind == "wind_screen":
+		var whole_s := _wind_screen(index, half_height)
+		var rest_s := _wind_screen(index, half_height)
+		_models[id] = {"kind": kind, "rest": rest_s}
+		return {"visual": whole_s, "remains": rest_s}
 	var whole := _picture(look, half_height, index)
 	var rest: Node3D
 	if look.has("lies"):
@@ -596,6 +615,187 @@ func stain(at: Vector3, yaw: float, length: float, width: float) -> void:
 
 
 # ---- a lid that swings down ----
+
+# ---- crooked sailcloth wind screens at the Islands start ----
+
+func _screen_wood_mat() -> StandardMaterial3D:
+	if _screen_wood == null:
+		_screen_wood = _rope_material()
+		_screen_wood.albedo_color = Color("bfa583")
+		_screen_wood.albedo_texture = PLANKS
+		_screen_wood.roughness = 0.88
+		_screen_wood.uv1_triplanar = true
+		_screen_wood.uv1_scale = Vector3.ONE * 0.65
+	return _screen_wood
+
+
+func _screen_rope_mat() -> StandardMaterial3D:
+	if _screen_rope == null:
+		_screen_rope = _rope_material()
+	return _screen_rope
+
+
+func _screen_cloth_mat(index: int) -> ShaderMaterial:
+	if _screen_mats.is_empty():
+		for i in SCREEN_COLOURS.size():
+			var m := _sail(SCREEN_COLOURS[i], 2.2 + 0.35 * float(i % 3))
+			_screen_mats.append(m)
+	return _screen_mats[index % _screen_mats.size()]
+
+
+func _add_taper_rod(tool: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, sides: int = 6) -> void:
+	var dir := (b - a).normalized()
+	var up := Vector3.RIGHT if absf(dir.dot(Vector3.UP)) > 0.9 else Vector3.UP
+	var u := dir.cross(up).normalized()
+	var v := dir.cross(u).normalized()
+	var base := []
+	var tip := []
+	for k in sides:
+		var ang := TAU * float(k) / float(sides)
+		var off := u * cos(ang) + v * sin(ang)
+		base.append(a + off * r0)
+		tip.append(b + off * r1)
+	for k in sides:
+		var kn := (k + 1) % sides
+		for p: Vector3 in [base[k], tip[k], tip[kn], base[k], tip[kn], base[kn]]:
+			tool.add_vertex(p)
+
+
+func _wind_screen(index: int, half_height: float) -> Node3D:
+	var s: Array = SCREEN_SPECS[index % SCREEN_SPECS.size()]
+	var w: float = s[0]
+	var h: float = s[1]
+	var lean_l: float = s[2]
+	var lean_r: float = s[3]
+	var belly: float = s[4]
+	var torn: bool = s[5]
+	# Part the middle pair slightly outward so the road sightline between them stays clear.
+	var shift_x := -0.35 if index == 2 else (0.35 if index == 3 else 0.0)
+	var hw := w * 0.5
+	var bot_l := Vector3(-hw + shift_x, 0.14, 0.0)
+	var bot_r := Vector3(hw + shift_x, 0.14, 0.0)
+	var top_l := Vector3(-hw + shift_x + lean_l, h, 0.12 * sin(float(index) * 1.7))
+	var top_r := Vector3(hw + shift_x + lean_r, h + 0.18 * cos(float(index) * 2.1), -0.10 * cos(float(index) * 1.3))
+	var spar_l := top_l.lerp(bot_l, 0.09)
+	var spar_r := top_r.lerp(bot_r, 0.10)
+
+	var pivot := Node3D.new()
+	var low := Node3D.new()
+	low.name = "isle_wind_screen"
+	low.position.y = -half_height
+	low.set_meta("half", half_height)
+	pivot.add_child(low)
+
+	# Fixed socket feet left behind when the screen blows away (`Base`).
+	var base := MeshInstance3D.new()
+	base.name = "Base"
+	var bt := SurfaceTool.new()
+	bt.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for bp: Vector3 in [bot_l, bot_r]:
+		_add_taper_rod(bt, Vector3(bp.x, 0.0, 0.0), Vector3(bp.x, 0.28, 0.0), 0.28, 0.21, 6)
+	bt.generate_normals()
+	base.mesh = bt.commit()
+	base.material_override = _screen_rope_mat()
+	base.visibility_range_end = SEEN_M
+	low.add_child(base)
+
+	# Whole hinged/detachable screen (`Foot`) — matches smash_show _blow_off contract.
+	var foot := Node3D.new()
+	foot.name = "Foot"
+	low.add_child(foot)
+
+	# Crooked poles + top cross-spar (single mesh).
+	var poles := SurfaceTool.new()
+	poles.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_taper_rod(poles, bot_l, top_l + Vector3(0.0, 0.28, 0.0), 0.135, 0.095, 6)
+	_add_taper_rod(poles, bot_r, top_r + Vector3(0.0, 0.24, 0.0), 0.13, 0.09, 6)
+	_add_taper_rod(poles, spar_l + (spar_l - spar_r).normalized() * 0.28, spar_r + (spar_r - spar_l).normalized() * 0.28, 0.085, 0.075, 6)
+	poles.generate_normals()
+	var poles_view := MeshInstance3D.new()
+	poles_view.name = "Poles"
+	poles_view.mesh = poles.commit()
+	poles_view.material_override = _screen_wood_mat()
+	poles_view.visibility_range_end = SEEN_M
+	foot.add_child(poles_view)
+
+	# Rope lacings along top spar and crooked sides + corner lashings (single mesh).
+	var lace := SurfaceTool.new()
+	lace.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner: Vector3 in [spar_l, spar_r]:
+		_add_taper_rod(lace, corner + Vector3(0.0, -0.14, 0.0), corner + Vector3(0.0, 0.14, 0.0), 0.17, 0.17, 6)
+	var cw_l := spar_l.lerp(spar_r, 0.07)
+	var cw_r := spar_l.lerp(spar_r, 0.93)
+	for k in 5:
+		var t0 := float(k) / 5.0
+		var t1 := t0 + 0.14
+		_add_taper_rod(lace, spar_l.lerp(spar_r, t0 + 0.05), cw_l.lerp(cw_r, t1) + Vector3(0.0, -0.18, 0.05), 0.028, 0.028, 4)
+		for side_data: Array in [[spar_l, bot_l, 0.07], [spar_r, bot_r, -0.07]]:
+			var pa: Vector3 = (side_data[0] as Vector3).lerp(side_data[1], 0.08 + t0 * 0.72)
+			var pb: Vector3 = (side_data[0] as Vector3).lerp(side_data[1], 0.16 + t0 * 0.72) + Vector3(float(side_data[2]) * w * 0.48, 0.0, 0.08)
+			_add_taper_rod(lace, pa, pb, 0.026, 0.026, 4)
+	lace.generate_normals()
+	var lace_view := MeshInstance3D.new()
+	lace_view.name = "Lacing"
+	lace_view.mesh = lace.commit()
+	lace_view.material_override = _screen_rope_mat()
+	lace_view.visibility_range_end = SEEN_M
+	foot.add_child(lace_view)
+
+	# Bellied, frayed, patched, backlit sailcloth (`sailcloth.gdshader`, wind motion in vertex shader).
+	var ct := SurfaceTool.new()
+	ct.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx := 8
+	var ny := 6
+	var bot_drop_l := 0.56 + 0.16 * sin(float(index) * 1.9)
+	var bot_drop_r := 0.62 + 0.18 * cos(float(index) * 2.3)
+	var tear_col := 4 # right-of-center vertical rip on index == 3
+	for j in ny + 1:
+		var v := float(j) / float(ny)
+		var l_edge := cw_l.lerp(Vector3(bot_l.x + 0.22, bot_drop_l, 0.0), v)
+		var r_edge := cw_r.lerp(Vector3(bot_r.x - 0.22, bot_drop_r, 0.0), v)
+		for i in nx + 1:
+			var u := float(i) / float(nx)
+			var p := l_edge.lerp(r_edge, u)
+			var arch_x := sin(u * PI)
+			var arch_y := sin(v * PI)
+			# Wind bellies the sailcloth outward (+Z) and whips the frayed lower hem.
+			var z_push := belly * arch_x * (0.35 + 0.65 * arch_y) + 0.14 * sin(u * 11.0 + float(index)) * v
+			var fray := 0.0
+			if j == ny:
+				fray = -0.22 - 0.26 * absf(sin(float(i) * 2.7 + float(index) * 1.3))
+			p.y += fray
+			p.z += z_push
+			var looseness := clampf(v * 0.85 * (0.45 + 0.55 * arch_x), 0.0, 1.0)
+			if torn and j >= 2 and absf(float(i - tear_col)) <= 1.0:
+				looseness = maxf(looseness, 0.92)
+			ct.set_uv(Vector2(u * w + float(index) * 3.1, -v * h))
+			ct.set_color(Color(looseness, 0.0, 0.0))
+			ct.add_vertex(p)
+	for j in ny:
+		for i in nx:
+			# Jagged V-shaped wind rip narrowing upward on screen index == 3 (light shines right through).
+			if torn and j >= 4 and (i == tear_col or i == tear_col - 1):
+				continue
+			if torn and j == 3 and i == tear_col:
+				continue
+			if torn and j == 2 and i == tear_col:
+				# Taper vertices inward to a sharp rip tip instead of a flat box cut.
+				var a_tip := j * (nx + 1) + i
+				for idx in [a_tip, a_tip + 1, a_tip + nx + 2]:
+					ct.add_index(idx)
+				continue
+			var a := j * (nx + 1) + i
+			for idx in [a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1]:
+				ct.add_index(idx)
+	ct.generate_normals()
+	var cloth_view := MeshInstance3D.new()
+	cloth_view.name = "Sail"
+	cloth_view.mesh = ct.commit()
+	cloth_view.material_override = _screen_cloth_mat(index)
+	cloth_view.visibility_range_end = SEEN_M
+	foot.add_child(cloth_view)
+	return pivot
+
 
 func lay_lid(floor_id: String, faces: PackedVector3Array, hinge: Vector3) -> void:
 	var tool := SurfaceTool.new()
