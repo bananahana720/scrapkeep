@@ -5808,7 +5808,7 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 		"by": body if is_instance_valid(body) else shooter, "side": side})
 	if not riding:
 		_charge_assist("hull")
-	if ctx.calm or riding:
+	if riding:
 		return
 	if amount > 0.0:
 		shove = DamageRule.shove(ctx.player.state.velocity, shove)

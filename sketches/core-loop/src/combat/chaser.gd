@@ -29,7 +29,7 @@ const WINDUP := 0.6
 const LUNGE_TIME := 0.34
 const LUNGE_LENGTH := 11.0
 const LUNGE_PAST := 1.0
-# What a lunge leaves between itself and a stopped ball: a hand's breadth.
+# What a lunge leaves between itself and the ball: a hand's breadth.
 const LUNGE_CLEAR := 0.1
 # A lunge that landed on a stopped ball springs back this far off it, out of the way the next push sends it.
 const RECOIL_CLEAR := 1.6
@@ -100,7 +100,7 @@ var _clock := 0.0
 var _rest := 0.0
 var _vault_cd := 0.0
 var _landed := false
-# This lunge was aimed at a stopped ball, and halts short of it.
+# This lunge was aimed at a stopped ball: a short lane, and it springs back off the ball after.
 var _halts := false
 var _vaulting := false
 var _vault_from := Vector3.ZERO
@@ -461,11 +461,7 @@ func _physics_process(delta: float) -> void:
 			if _vaulting:
 				_step_vault(step_dt, tele)
 			else:
-				var pace := LUNGE_LENGTH / LUNGE_TIME
-				if _halts:
-					var short := (_real_ball() - global_position).dot(tele.dir) - radius - Tuning.RADIUS - LUNGE_CLEAR
-					pace = clampf(short / step_dt, 0.0, pace)
-				_move(step_dt, tele.dir * pace)
+				_move(step_dt, tele.dir * _pace_short_of_ball(step_dt, tele.dir, LUNGE_LENGTH / LUNGE_TIME))
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
 				_check_hit(tele)
@@ -767,6 +763,24 @@ func _gathers(for_vault: bool) -> bool:
 	return true
 
 
+# The body does not see the ball, so a lunge that ran on into it would drag it along. It stops a
+# hand short of where the ball will be, and only the hit's push moves the ball.
+func _pace_short_of_ball(step_dt: float, way: Vector3, pace: float) -> float:
+	var player = _real_player()
+	var to := _real_ball() - global_position
+	if player != null and player.has_method("planar_velocity"):
+		to += player.planar_velocity() * step_dt
+	var reach := radius + Tuning.RADIUS + LUNGE_CLEAR
+	if absf(to.y) >= reach:
+		return pace
+	to.y = 0.0
+	var along := to.dot(way)
+	var aside := (to - way * along).length_squared()
+	if along <= 0.0 or aside >= reach * reach:
+		return pace
+	return clampf((along - sqrt(reach * reach - aside)) / step_dt, 0.0, pace)
+
+
 func _recoil() -> Vector3:
 	if not (_halts and _landed) or is_knocked_down() or _knocked_speed() >= 1.0:
 		return Vector3.ZERO
@@ -785,8 +799,8 @@ func _begin_windup(to_ball: Vector3) -> void:
 	_vault_parried = false
 	_clock = 0.0
 	_landed = false
-	# At a stopped ball the warning ends just past it and the body halts short of it, so it stays
-	# on its own side and out of the way the pack leaves open.
+	# At a stopped ball the warning ends just past it, so the body stays on its own side and out
+	# of the way the pack leaves open.
 	_halts = LandingBook.stopped()
 	var length := minf(to_ball.length() + LUNGE_PAST, LUNGE_LENGTH) if _halts else LUNGE_LENGTH
 	_commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, WINDUP).run_body(0.0, hit_reach())

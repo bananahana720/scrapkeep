@@ -27,6 +27,8 @@ const NEAREST := 4.0
 # What a counted lunge leaves a standing ball with, along its lane.
 const PUSHED_MIN := 3.0
 const PUSHED_MAX := 8.0
+# A step this far beyond the ball's own speed is something else moving it.
+const STEP_SLACK := 0.05
 # The hit is its own event: it can come before the bodies touch, on that step or after it.
 const ORDERS := ["before the touch", "on the touch", "a step after the touch"]
 
@@ -50,12 +52,15 @@ func _run() -> void:
 	await _one_ram(13.0)
 	await _one_ram(25.0)
 	await _swung_gate()
+	await _calm_hit()
 	var hz := Engine.physics_ticks_per_second
 	for rate in [60, 90, 120]:
 		Engine.physics_ticks_per_second = rate
 		for order in ORDERS:
 			await _ordered(order, rate)
 		await _in_turn(rate, false)
+		for speed in [1.0, 4.0, 8.0]:
+			await _rolling(speed, rate)
 	await _in_turn(90, true)
 	Engine.physics_ticks_per_second = hz
 	quit(_t.verdict())
@@ -305,6 +310,61 @@ func _in_turn(rate: int, immune: bool) -> void:
 		_t.check("%s: no attacker is left in the ball" % name, inside.is_empty(),
 			"%s" % [inside.map(func(u): return "%.2f m" % _planar(u.global_position - player.ball_position()).length())])
 	for enemy in units:
+		enemy.free()
+
+
+# A calm field, as in a dev yard, brings nobody new: a hit there still pushes.
+func _calm_hit() -> void:
+	var enemy := await _stage("chaser", Chaser.State.WINDUP, 8.0)
+	if enemy == null:
+		return
+	_game.ctx.calm = true
+	enemy.live = func(): return false
+	var player = _game.player
+	enemy.hit_player.emit(Chaser.DAMAGE, Vector3.RIGHT * Chaser.SHOVE)
+	for i in Engine.physics_ticks_per_second / 10:
+		await physics_frame
+	_t.check("calm: a hit still pushes the standing ball", player.state.velocity.x >= PUSHED_MIN,
+		"%.1f m/s" % player.state.velocity.x)
+	_game.ctx.calm = false
+	enemy.free()
+
+
+# A lunge begun at a ball that still rolls. Its body never carries the ball: no tick moves the ball
+# farther than the ball's own speed does.
+func _rolling(speed: float, rate: int) -> void:
+	var player = _game.player
+	for way in {"away": 0.0, "across": PI * 0.5, "toward": PI}.values():
+		for enemy in get_nodes_in_group("enemy"):
+			enemy.free()
+		player.reset_to(_spot)
+		var at: Vector3 = player.shown_position()
+		var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 2.5))
+		enemy.hp = 100000.0
+		var toward: Vector3 = at - enemy.global_position
+		toward.y = 0.0
+		var roll: Vector3 = toward.normalized().rotated(Vector3.UP, way) * speed
+		_game.ctx.calm = false
+		# Held where it is at its rolling speed, with a quick roll now and then so that it never
+		# counts as a stopped one, until the machine lunges of its own accord.
+		for i in rate * 30:
+			if enemy.state == Chaser.State.LUNGE:
+				break
+			player.reset_to(at, Vector3(12.0, 0.0, 0.0) if i % (rate * 4 / 5) < 2 else roll)
+			await physics_frame
+		player.reset_to(at, roll)
+		var lunged: bool = enemy.state == Chaser.State.LUNGE
+		var was: Vector3 = player.shown_position()
+		var before := speed
+		var worst := 0.0
+		for i in rate:
+			await physics_frame
+			var now := _planar(player.state.velocity).length()
+			worst = maxf(worst, _planar(player.shown_position() - was).length() - maxf(before, now) / rate)
+			was = player.shown_position()
+			before = now
+		_t.check("%d Hz, a lunge at a ball rolling %.0f m/s at %.0f deg: the body never carries it" % [rate, speed, rad_to_deg(way)],
+			lunged and worst <= STEP_SLACK, "lunged %s, worst step %.2f m beyond its speed" % [lunged, worst])
 		enemy.free()
 
 
