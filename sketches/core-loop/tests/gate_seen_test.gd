@@ -193,9 +193,10 @@ func _row(text: String) -> void:
 
 
 # Gates from before the take rule also wanted the tick's length.
+# Gates from before free gates stepped with the ball's heading as well.
 func _step(gates, ball: Vector3) -> void:
 	if gates.get_method_argument_count("step") > 1:
-		gates.step(ball, 1.0 / Engine.physics_ticks_per_second)
+		gates.step(ball, _game.player.planar_velocity().normalized())
 	else:
 		gates.step(ball)
 
