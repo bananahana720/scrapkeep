@@ -91,9 +91,11 @@ const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
 const HEAD_POINT := 14.0
 const HEAD_LIFT_M := 2.0
-# How far from the machine's middle that points at it, in metres, and in pixels at least and at most.
-const BESIDE_M := 5.0
-const BESIDE_PX := Vector2(40.0, 150.0)
+# How far from the middle of the part to strike the head's point stays, in metres, and in pixels at least.
+const BESIDE_M := 5.5
+const BESIDE_PX := 40.0
+# Air it asks for on a new side, and does not need on the side it is on.
+const BESIDE_ROOM := 24.0
 # Metres above the lens for each metre behind it: from here on a machine out of the picture is over
 # the player and its head stands at the top, and below here it is behind them.
 const OVER_FROM := 1.2
@@ -156,6 +158,7 @@ var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
 var _foe_over := false
+var _beside_side := Vector2.ZERO
 var _by_warden := false
 var _left_behind := {}
 var _lead_at := Vector3.INF
@@ -714,7 +717,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if not head.is_empty():
 			away.append(head)
 		elif point_out and is_instance_valid(foe):
-			out.append(_head_beside(cam, view, taken, ball_at))
+			var beside := _head_beside(cam, view, taken, ball_at)
+			if not beside.is_empty():
+				out.append(beside)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
@@ -748,10 +753,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if target.has("job_step"):
 			span = maxf(span, MARK_MIN)
 		var round_corner := tip != _on_edge(view, centre, dir)
-		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)))
+		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)), target.has("head"))
 		slid_now[at] = offset
 		tip += _edge_tangent(view, tip) * offset
-		taken.append(edge_footprint(tip, dir, span))
+		taken.append(edge_footprint(tip, dir, span, target.has("head")))
 		out.append({"at": tip, "dir": dir, "size": span,
 			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
 		if target.has("job_step"):
@@ -785,34 +790,53 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
-# The machine itself, once it has left the picture and until it is well back in it.
+# What the machine's head points at: the part that has to be struck, if it names one.
+func _head_aim() -> Vector3:
+	return foe.family_point_at() if foe.has_method("family_point_at") else foe.global_position + Vector3.UP * HEAD_LIFT_M
+
+
+# The machine itself, once it has left the picture and until it is well back in it. While its head is to stand
+# beside it that head takes over at the border, so that the one at the edge never lies on what comes in there.
 func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	if not is_instance_valid(foe):
 		_foe_away = false
 		return {}
-	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
-	var seen := not cam.is_position_behind(at) and (inner if _foe_away else screen).has_point(cam.unproject_position(at))
+	var at := _head_aim()
+	var back := screen if point_out else inner
+	var out := screen.grow(EDGE_HIDE_INSET) if point_out else screen
+	var seen := not cam.is_position_behind(at) and (back if _foe_away else out).has_point(cam.unproject_position(at))
 	_foe_away = not seen
 	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": FoeShapes.head_of(foe)}
 
 
-# The machine's head next to it in the picture, pointing at it: on the first side with room.
+# The machine's head next to it in the picture, pointing at the part that has to be struck and never on it: on the
+# first side with room, then on that side for as long as it has any. Nowhere any room: no head.
 func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> Dictionary:
-	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
+	var at := _head_aim()
+	var held: Vector2 = _beside_side
+	_beside_side = Vector2.ZERO
+	if cam.is_position_behind(at):
+		return {}
 	var middle := cam.unproject_position(at)
-	var off := clampf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX.x, BESIDE_PX.y)
+	var off := maxf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX)
+	var room := view.grow(-HEAD_DISC)
 	var clear: Array[Rect2] = taken.duplicate()
 	clear.append_array(keep_clear)
-	var first := {}
-	for side: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]:
-		var tip := (middle + side * off).round()
-		var disc := tip + side * (HEAD_DISC + HEAD_POINT)
-		var mark := {"at": tip, "dir": -side, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": FoeShapes.head_of(foe)}
-		if first.is_empty():
-			first = mark
-		if _free(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC), view, clear) and _off_ball(disc, HEAD_DISC, cam, ball) == disc:
-			return mark
-	return first
+	var sides: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]
+	if held != Vector2.ZERO:
+		sides.erase(held)
+		sides.push_front(held)
+	for side in sides:
+		# Slid into the picture, so that a machine at its upper edge has the head below the words there.
+		var disc := (middle + side * (off + HEAD_POINT + HEAD_DISC)).clamp(room.position, room.end).round()
+		var gap := 0.0 if side == held else BESIDE_ROOM
+		if disc.distance_to(middle) < off + HEAD_DISC or _off_ball(disc, HEAD_DISC + gap, cam, ball) != disc \
+				or clear.any(func(other: Rect2): return other.grow(gap).intersects(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC))):
+			continue
+		_beside_side = side
+		var dir := disc.direction_to(middle)
+		return {"at": disc + dir * (HEAD_DISC + HEAD_POINT), "dir": dir, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": FoeShapes.head_of(foe)}
+	return {}
 
 
 # The way to a machine the lens has passed. Hanging over the player it stays up, whatever way the lens
@@ -876,17 +900,17 @@ static func _edge_tangent(view: Rect2, tip: Vector2) -> Vector2:
 	return Vector2.DOWN if on_side else Vector2.RIGHT
 
 
-static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float) -> float:
+static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float, head := false) -> float:
 	if signs.is_empty():
 		return 0.0
 	var tangent := _edge_tangent(view, tip)
 	var low := (view.position - tip).dot(tangent)
 	var high := (view.end - tip).dot(tangent)
-	var foot := edge_footprint(tip, dir, span)
+	var foot := edge_footprint(tip, dir, span, head)
 	if held == 0.0:
 		if _edge_skip(foot, signs, tangent) == 0.0:
 			return 0.0
-	elif held >= low and held <= high and _edge_skip(edge_footprint(tip + tangent * held, dir, span), signs, tangent) == 0.0:
+	elif held >= low and held <= high and _edge_skip(edge_footprint(tip + tangent * held, dir, span, head), signs, tangent) == 0.0:
 		return 0.0 if _edge_skip(foot.grow(ARROW_HOLD), signs, tangent) == 0.0 else held
 	var first := -1.0 if held < 0.0 else 1.0
 	for gap in [ARROW_HOLD, 0.0]:
@@ -897,7 +921,7 @@ static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, si
 				var offset := step * way
 				if offset < low or offset > high:
 					break
-				var box := edge_footprint(tip + tangent * offset, dir, span).grow(gap)
+				var box := edge_footprint(tip + tangent * offset, dir, span, head).grow(gap)
 				var jump := _edge_skip(box, signs, tangent * way)
 				if jump == 0.0:
 					best = offset
@@ -917,7 +941,9 @@ static func _edge_skip(box: Rect2, signs: Array[Rect2], along: Vector2) -> float
 	return jump
 
 
-static func edge_footprint(tip: Vector2, dir: Vector2, span: float) -> Rect2:
+static func edge_footprint(tip: Vector2, dir: Vector2, span: float, head := false) -> Rect2:
+	if head:
+		return Rect2(tip - dir * (HEAD_DISC + HEAD_POINT), Vector2.ZERO).grow(HEAD_DISC).expand(tip)
 	var icon := tip - dir * span * ICON_BACK
 	var fin := Vector2(-dir.y, dir.x) * span * 0.8
 	var root := tip - dir * span

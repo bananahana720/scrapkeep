@@ -31,8 +31,8 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const FRAMES := 120
 # The project's canvas is 1600x900; a 1280x720 window draws it at 0.8.
 const WINDOW_SCALE := 720.0 / 900.0
-const TYPICAL_FROM := {3: 75.0, 4: 75.0}
-const LONGEST_FROM := {3: 45.0, 4: 45.0}
+const TYPICAL_FROM := {3: 120.0, 4: 120.0}
+const LONGEST_FROM := {3: 51.0, 4: 51.0}
 
 # Frames in which a line that may begin has begun: the Warden's own card is read first.
 const LINE_WAITS := 400
@@ -174,6 +174,43 @@ func _fit_part() -> void:
 	over["over"] = true
 	var stood: Dictionary = RewardGates.fit_names([over], space)[0]
 	_t.check("B. a name beside the gates stands on its beam", stood["shown"] and is_equal_approx((stood["rect"] as Rect2).end.y, 300.0 - RewardGates.NAME_DROP), str(stood))
+	_price_part(space)
+
+
+# What is for sale: the price shows only from where the ball can turn in, and nothing of it covers the ball.
+func _price_part(space: Rect2) -> void:
+	var sale := Dictionary(_entry(RewardGates.BESIDE, 400.0, 0.0, 140.0, false, 80.0, 160.0))
+	sale["over"] = true
+	var priced: Array = []
+	for d in [RewardGates.PRICE_M + 1.0, RewardGates.PRICE_M, RewardGates.PRICE_M + 1.0, RewardGates.PRICE_M + RewardGates.PRICE_BACK_M + 1.0, RewardGates.PRICE_M + 1.0]:
+		sale["dist"] = d
+		var got: Dictionary = RewardGates.fit_names([sale], space)[0]
+		sale["was_shown"] = got["shown"]
+		sale["was_detail"] = got["detail"]
+		priced.append([got["shown"], got["detail"]])
+	_t.eq("B. the price comes at PRICE_M and goes PRICE_BACK_M further out, the name stays", priced, [[true, false], [true, true], [true, true], [true, false], [true, false]])
+	sale["dist"] = 20.0
+	sale["was_detail"] = true
+	var full: Rect2 = RewardGates.fit_names([sale], space)[0]["rect"]
+	# The ball goes down the screen, one pixel at a time, through the whole sign and back up.
+	var steps: Array = range(0, int(full.size.y) + 200)
+	var covered := 0
+	var turns := 0
+	var last := [true, true]
+	var seen := {}
+	for dy in steps + steps.map(func(v): return steps.size() - 1 - v):
+		var ball := Rect2(400.0 - 60.0, full.position.y - 160.0 + dy, 120.0, 120.0)
+		var got: Dictionary = RewardGates.fit_names([sale], space, ball)[0]
+		sale["was_shown"] = got["shown"]
+		sale["was_detail"] = got["detail"]
+		covered += int(got["shown"] and (got["rect"] as Rect2).intersects(ball))
+		turns += int(last != [got["shown"], got["detail"]])
+		last = [got["shown"], got["detail"]]
+		seen[last] = true
+	_t.eq("B. what is for sale never covers the ball", covered, 0)
+	_t.check("B. it gives way once and comes back without a flicker", seen.has([false, false]) and last == [true, true] and turns <= 6, "%d changes, seen %s" % [turns, seen.keys()])
+	var gate := Dictionary(_entry(0, 400.0, 50.0))
+	_t.check("B. a gate's own name is not for sale and stays", RewardGates.fit_names([gate], space, Rect2(340.0, 290.0, 120.0, 120.0))[0]["shown"])
 
 
 func _focal() -> float:
