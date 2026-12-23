@@ -110,6 +110,7 @@ class FlatTerrain extends RefCounted:
 
 
 var _steer := 1.0
+var _charge_hits := 0
 var _game
 var _failures := 0
 var _rng := RandomNumberGenerator.new()
@@ -668,6 +669,7 @@ func _brindle() -> void:
 	_game.ctx.calm = false
 	_game.ctx.spawner = _game.combat
 	var boss = _game.boss
+	_game.events.player_hit.connect(func(_amount: float, source: String) -> void: _charge_hits += int(source == "brindle_charge"))
 	_game.player.source = Intent.Scripted.new()
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
@@ -750,6 +752,7 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 	var drawn := {}
 	var rest := {"stopped": false}
 	_settle(boss)
+	_charge_hits = 0
 	for k in range(-head, path.size() - pre):
 		var tick: Array = _meet_body(rest, path[pre + k], boss.ship.global_position, contact, Requisition.HULL.y) if k > 0 else path[pre + k]
 		path[pre + k] = tick
@@ -780,7 +783,8 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 			continue
 		if _geometry(lane.descriptor()) != _geometry(drawn):
 			out["moved"] = 1
-		if boss._charge.get("hit", false) and not out["hit"]:
+		# Counted from the blow itself: one struck in the tick he meets the wall ends the run with it.
+		if _charge_hits > 0 and not out["hit"]:
 			out["hit"] = true
 			if not _inside(drawn, _game.player.ball_position()):
 				out["outside"] = 1

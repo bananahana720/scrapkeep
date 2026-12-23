@@ -178,8 +178,10 @@ func _charge_check() -> void:
 	# He waits until the player has him in the picture, but never past the limit.
 	for i in int(CHARGE_LIMIT * 90):
 		# The ball rests at the rim until the charge reaches it, through the beat too.
+		# The bank burns there as well, and a charge just after a burn may not hurt again. It lives to see the next.
 		if hit_tick < 0:
 			Harness.put_ball(_game, spot)
+			_game.run.heal(1000.0)
 		await physics_frame
 		if hit_tick < 0 and _hits.any(func(h): return h["source"] == "brindle_charge"):
 			hit_tick = i
