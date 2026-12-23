@@ -1451,19 +1451,7 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 		state.secret_lamp_mat = lmat
 
 
-static func _shelter_panel(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
-	var panel := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	panel.mesh = mesh
-	panel.position = at
-	panel.material_override = mat
-	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(panel)
-	return panel
-
-
-# Secret 3: Storm Shelter — 4x5 m bolted shelter frame + wind-banging door + warm interior lamp.
+# Secret 3: Storm Shelter — wind-beaten ash-and-iron hut + swinging door + hanging amber oil lamp.
 static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	var room: Dictionary = Secrets.STAGE_ROOMS.highdraft_storm_bunker
 	var at := Vector2(room.at[0], room.at[1])
@@ -1477,40 +1465,43 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 	state.fronts[at] = holder
 	holder.rotation.y = atan2(facing.x, facing.y)
 	parent.add_child(holder)
-	var frame_mat := StandardMaterial3D.new()
-	frame_mat.albedo_color = Color(0.24, 0.27, 0.28)
-	frame_mat.roughness = 0.72
-	frame_mat.metallic = 0.45
-	_shelter_panel(holder, size, Vector3(0.0, size.y * 0.5, -size.z * 0.5), frame_mat)
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(1.0, 0.72, 0.32)
-	gmat.emission_enabled = true
-	gmat.emission = Color(1.0, 0.68, 0.22)
-	FlashGuard.set_emission(gmat, 1.0, 3.2)
-	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_shelter_panel(holder, Vector3(3.6, 4.6, 0.2), Vector3(0.0, 2.35, 0.02), gmat)
-	# Hinged door pivoting along the left jamb.
+	# Hut body: pitched roof, stone footing sill, slight wind lean, dark ash interior, crew items, hanging lamp.
+	var hut_mat := StandardMaterial3D.new()
+	hut_mat.vertex_color_use_as_albedo = true
+	hut_mat.roughness = 0.84
+	hut_mat.metallic = 0.16
+	var lamp_mat := StandardMaterial3D.new()
+	lamp_mat.albedo_color = Color("ffc258")
+	lamp_mat.emission_enabled = true
+	lamp_mat.emission = Color("e0a030")
+	FlashGuard.set_emission(lamp_mat, 0.95, 2.8)
+	lamp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var hut := (load(HD_DIR + "secret_storm_shelter.glb") as PackedScene).instantiate() as Node3D
+	for part: MeshInstance3D in hut.find_children("*", "MeshInstance3D", true, false):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for s in part.mesh.get_surface_count():
+			var orig := part.mesh.surface_get_material(s)
+			part.set_surface_override_material(s, lamp_mat if orig != null and orig.resource_name == "lamp" else hut_mat)
+	holder.add_child(hut)
+	# Warm steady amber spill right inside the hut at the hanging oil lamp (no shadows).
+	var oil_light := OmniLight3D.new()
+	oil_light.name = "ShelterOilLampLight"
+	oil_light.position = Vector3(0.58, 3.18, -1.22)
+	oil_light.light_color = Color("ffc258")
+	oil_light.light_energy = 3.4
+	oil_light.omni_range = 8.5
+	oil_light.shadow_enabled = false
+	holder.add_child(oil_light)
+	# Hinged planked ash-and-iron door pivoting cleanly along the left jamb.
 	var hinge := Node3D.new()
 	hinge.name = "ShelterDoorHinge"
 	hinge.position = Vector3(-1.95, 0.0, 0.14)
 	holder.add_child(hinge)
-	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = Color(0.56, 0.34, 0.20)
-	dmat.roughness = 0.78
-	var door := _shelter_panel(hinge, Vector3(3.9, 4.9, 0.28), Vector3(1.95, 2.45, 0.0), dmat)
-	# Keep a sliver of the warm interior visible when the wind shuts the door.
-	_shelter_panel(door, Vector3(2.45, 1.04, 0.18), Vector3(0, 1.26, 0.18), frame_mat)
-	_shelter_panel(door, Vector3(2.1, 0.72, 0.08), Vector3(0, 1.26, 0.29), gmat)
-	for x in [-0.36, 0.36]:
-		_shelter_panel(door, Vector3(0.1, 0.78, 0.12), Vector3(x, 1.26, 0.35), frame_mat)
-	var brass := StandardMaterial3D.new()
-	brass.albedo_color = Color("e9a750")
-	brass.roughness = 0.55
-	for y in [-1.49, 1.49]:
-		_shelter_panel(door, Vector3(0.33, 0.68, 0.35), Vector3(-1.94, y, 0.17), brass)
-		_shelter_panel(door, Vector3(0.93, 0.26, 0.14), Vector3(-1.39, y, 0.18), frame_mat)
-	_shelter_panel(door, Vector3(0.42, 1.0, 0.16), Vector3(1.42, -0.22, 0.18), frame_mat)
-	_shelter_panel(door, Vector3(1.0, 0.18, 0.23), Vector3(1.09, -0.1, 0.34), brass)
+	var door := (load(HD_DIR + "secret_storm_shelter_door.glb") as PackedScene).instantiate() as Node3D
+	for part: MeshInstance3D in door.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = hut_mat
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hinge.add_child(door)
 	ClearViewProps.mark(holder)
 	# Soft spatial clank sound when door bangs shut (reuse SfxBank synthesized stream).
 	var stream: AudioStreamWAV = SfxBank.stream("dock_click")
