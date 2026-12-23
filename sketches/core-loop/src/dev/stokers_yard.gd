@@ -21,6 +21,12 @@ const BRONZE := Color(0.62, 0.42, 0.18)
 const COAL := Color(1.0, 0.36, 0.08)
 const RED := Color("#ff3420")
 const RUMBLE_EVERY_S := 0.9
+# A column over the coals, higher than a ball that hides the cart from the camera behind it. It leans when they push, and
+# is torn back low, with sparks from the wheels, when the cart comes at somebody.
+const SMOKE := Color(0.66, 0.50, 0.40, 0.55)
+const SMOKE_UP := 8.0
+const TORN := 1.7
+const EMBER := Color(1.0, 0.72, 0.30)
 
 var crew: Stokers
 var seed_value := 1
@@ -33,6 +39,9 @@ var _shown_fires: Array = []
 var _rng := RandomNumberGenerator.new()
 var _rumble_in := 0.0
 var _was_heat := 0.0
+var _smoke: GPUParticles3D
+var _embers: GPUParticles3D
+var _wheels: GPUParticles3D
 
 
 func _lay() -> Array:
@@ -75,6 +84,9 @@ func _new_crew() -> void:
 		_hear(crew.to_global(at), 4.0, 1.2, "destructible_masonry")
 		_dust(crew.to_global(at), 14, 6.0, Vector3.UP, 70.0))
 	crew.tipped.connect(_on_tipped)
+	crew.ran_away.connect(func():
+		_tell("THE CART GETS AWAY")
+		_hear(crew.to_global(crew.cart_at), 4.0, 1.3, "guard_creak"))
 	crew.righted.connect(func(): _hear(crew.to_global(crew.cart_at), 3.0, 0.8, "clank"))
 	crew.shoved.connect(func(side): _tell("SHOVED %d" % side))
 	crew.knocked_over.connect(_on_over)
@@ -162,6 +174,47 @@ func _dress() -> void:
 		for z in [-1, 1]:
 			_cart.add_child(_box(Vector3(0.25, 0.9, 0.9), Vector3(x * size[0] * 0.5, 0.45, z * size[2] * 0.32), BRONZE, 0.12))
 	add_child(_cart)
+	if _smoke != null:
+		return
+	_smoke = _cloud(150, 2.6, Vector2(3.6, 3.6), SMOKE, Color(SMOKE.darkened(0.4), 0.0))
+	_embers = _bright(_cloud(90, 2.0, Vector2(0.34, 0.34), EMBER, Color(COAL, 0.0)))
+	_wheels = _bright(_cloud(60, 0.5, Vector2(0.22, 0.22), EMBER, Color(COAL, 0.0)))
+	for rising: GPUParticles3D in [_smoke, _embers, _wheels]:
+		rising.local_coords = false
+		rising.visibility_aabb = AABB(Vector3.ONE * -40.0, Vector3.ONE * 80.0)
+		var way: ParticleProcessMaterial = rising.process_material
+		way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		way.emission_sphere_radius = 0.7 if rising != _wheels else 1.2
+		way.spread = 7.0 if rising != _wheels else 22.0
+		way.gravity = Vector3(0, 0.6, 0) if rising != _wheels else Vector3(0, -9, 0)
+		add_child(rising)
+
+
+# Sparks stay seen from close by, they never cover the picture.
+static func _bright(sparks: GPUParticles3D) -> GPUParticles3D:
+	var look: StandardMaterial3D = sparks.draw_pass_1.surface_get_material(0)
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
+	look.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	return sparks
+
+
+func _step_smoke() -> void:
+	var torn := crew.state == Stokers.BRACE or crew.state == Stokers.RUNAWAY
+	var lean := TORN if torn else (0.22 if crew.state == Stokers.WORK and crew.pushers() > 0 else 0.0)
+	var over := crew.cart_at + Vector3.UP * 2.0
+	for rising: GPUParticles3D in [_smoke, _embers]:
+		rising.position = over
+		rising.emitting = crew.state != Stokers.TIPPED
+		var way: ParticleProcessMaterial = rising.process_material
+		way.direction = (Vector3.UP - crew.cart_way * lean).normalized()
+		way.initial_velocity_min = SMOKE_UP * (1.6 if torn else 0.85)
+		way.initial_velocity_max = SMOKE_UP * (2.2 if torn else 1.15)
+	_wheels.position = crew.cart_at + Vector3.UP * 0.3
+	_wheels.emitting = torn
+	var back: ParticleProcessMaterial = _wheels.process_material
+	back.direction = (Vector3.UP * 0.5 - crew.cart_way).normalized()
+	back.initial_velocity_min = 7.0
+	back.initial_velocity_max = 14.0
 
 
 func _process(delta: float) -> void:
@@ -173,12 +226,13 @@ func _process(delta: float) -> void:
 	_cart.transform = Transform3D(frame * Basis(Vector3.BACK, -PI * 0.5 * ease(crew.tip, 2.0)), crew.cart_at + Vector3.UP * 0.9 * crew.tip)
 	for i in _folk.size():
 		_step_one(_folk[i], crew.folk[i], delta)
+	_step_smoke()
 	_show_pots()
 	_show_fires()
 	_rumble_in -= delta
 	if _rumble_in <= 0.0 and crew.state != Stokers.TIPPED:
-		_rumble_in = RUMBLE_EVERY_S * (0.5 if crew.state == Stokers.BRACE else 1.0)
-		_hear(crew.to_global(crew.cart_at), -4.0 + (5.0 if crew.state == Stokers.BRACE else 0.0), 1.0, "ride_rolling_metal")
+		_rumble_in = RUMBLE_EVERY_S * (1.0 if crew.state == Stokers.WORK else 0.5)
+		_hear(crew.to_global(crew.cart_at), -4.0 + (0.0 if crew.state == Stokers.WORK else 5.0), 1.0, "ride_rolling_metal")
 
 
 func _step_one(view: Dictionary, one: Dictionary, delta: float) -> void:
@@ -246,7 +300,8 @@ func _on_tipped(at: Vector3, _way: Vector3, closing: float) -> void:
 	_tell("TIPPED, closing %.0f, ball %.0f" % [closing, game.player.state.velocity.length()])
 	_hear(crew.to_global(at), 6.0, 0.9, "pins_crash")
 	_dust(crew.to_global(at), 40, 9.0, Vector3.UP, 80.0)
-	game.camera.shake(0.3, 0.3)
+	if closing > 0.0:
+		game.camera.shake(0.3, 0.3)
 
 
 func _on_over(who: int, velocity: Vector3) -> void:

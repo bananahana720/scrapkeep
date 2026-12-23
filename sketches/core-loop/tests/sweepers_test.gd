@@ -25,6 +25,8 @@ const MET_AT := [200.0, 212.0, 229.0]
 # Down on the brush so near its middle, and so long on it.
 const NEAR_M := 1.2
 const RIDES_S := 2.0
+# The round falls no steeper than this anywhere on their stretch.
+const STEEPEST := 0.12
 
 
 # Goes on working in its own way while the ball is in the air.
@@ -103,7 +105,7 @@ func _check_catch(rate: int) -> void:
 		var off := 0.0
 		var least := INF
 		for met: float in MET_AT:
-			for from: Array in [[-13.0, 16.0, 0.0], [-20.0, 15.0, 0.0], [-20.0, 25.0, 0.0], [-13.0, 16.0, 0.15]]:
+			for from: Array in [[-13.0, 16.0, 0.0], [-20.0, 15.0, 0.0], [-20.0, 25.0, 0.0], [-13.0, 16.0, STEEPEST]]:
 				var told := _run(rate, from[0], from[1], 0.0, Vector3.ZERO, STONE_GONE_S, way, met, from[2])
 				off = maxf(off, told.off)
 				least = minf(least, told.ridden)

@@ -222,11 +222,14 @@ func _hop(here: Vector3, velocity: Vector3, off: Vector3, closing: float) -> voi
 	var on := maxf(0.0, row.skirt.on - closing)
 	var to_brush := _flat(brush_at() - here)
 	var takes := maxf(to_brush.dot(look) - row.skirt.short_m, 1.0) / maxf(closing + on, 1.0)
-	var up := clampf(ball.tuning.f("gravity") * 0.5 * takes + row.brush.tall / takes, row.skirt.least_up, row.skirt.up)
+	var falls: float = ball.tuning.f("gravity")
+	var up := clampf(falls * 0.5 * takes, row.skirt.onto_up if riding else row.skirt.least_up, row.skirt.up)
 	var change := way * on
 	if riding:
 		var right := look.cross(Vector3.UP)
-		var side := clampf(to_brush.dot(right) / takes - velocity.dot(right), -row.skirt.side, row.skirt.side)
+		# It is in the air this long, until it is down to the brush's height.
+		var flies := (up + sqrt(maxf(0.0, up * up - 2.0 * falls * row.brush.tall))) / falls
+		var side := clampf(to_brush.dot(right) / flies - velocity.dot(right), -row.skirt.side, row.skirt.side)
 		change += _costs_nothing(velocity, right * side)
 	_push(Vector3.UP * maxf(0.0, up - velocity.y) + change, row.skirt.over_s)
 
