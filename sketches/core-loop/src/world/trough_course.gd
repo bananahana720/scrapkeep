@@ -56,8 +56,6 @@ const CRUSH_TOSS := 14.0
 const NEAR_M := 60.0
 # So near under it, a camera has it coming down on itself.
 const LENS_UNDER_M := 0.5
-# The camera stands still between two pictures, and this is how long that may be.
-const LENS_LOOK_S := 1.0 / 30.0
 # What lies on the ground stays a body for a slow ball. From this speed on it goes to pieces before a blow that would
 # take more than this share of the speed.
 const RAMS_MPS := 11.5
@@ -647,7 +645,7 @@ func _drop_owed() -> void:
 	for late in FALL_LOOK_S:
 		places.append(_ctx.player.ball_position() + velocity * late)
 		if _ctx.camera != null:
-			places.append(_ctx.camera.global_position + velocity * late)
+			places.append(_ctx.camera.cam.global_position + velocity * late)
 	var i := model.drop_held(places)
 	if i >= 0:
 		_owed -= 1
@@ -720,9 +718,7 @@ func _bursts(reach: Vector2, stands: Transform3D, now: Transform3D, lands: bool)
 	var on_ball := (LAND_LOOK_S if lands else LAND_LOOK_S.slice(0, 1)).any(func(late: float) -> bool:
 		return TroughBurst.covers(trough, reach, stands, now, ball + Vector3(velocity.x, 0.0, velocity.z) * late))
 	# It never comes down through the picture. A lens that is still up in the trough is not under it.
-	on_ball = on_ball or _ctx.camera != null and TroughBurst.covers(trough, reach, stands, now, _ctx.camera.global_position, LENS_UNDER_M)
-	# Nor does the lens roll in at its open end while the ball is under it.
-	on_ball = on_ball or _ctx.camera != null and TroughBurst.hides(trough, reach, stands, now, _ctx.camera.global_position + velocity * LENS_LOOK_S, ball)
+	on_ball = on_ball or _ctx.camera != null and TroughBurst.covers(trough, reach, stands, now, _ctx.camera.cam.global_position, LENS_UNDER_M)
 	var under := _enemies_under(reach, stands, now)
 	if not on_ball and under.is_empty():
 		return false

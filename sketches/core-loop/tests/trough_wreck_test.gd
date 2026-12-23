@@ -228,7 +228,7 @@ func _along(i: int, half: int) -> void:
 # How far the camera is over the floor of this piece, negative under it. INF beside it.
 func _lens_over(i: int, half: int, node: Node3D) -> float:
 	var reach: Vector2 = _course.trough.spans[i]
-	var at := _on_piece(i, half, node, _game.ctx.camera.global_position)
+	var at := _on_piece(i, half, node, _game.ctx.camera.cam.global_position)
 	return at.z if absf(at.x - _middle(i, half)) < (reach.y - reach.x) * 0.2 and absf(at.y) < _course.trough.half_width(at.x) else INF
 
 

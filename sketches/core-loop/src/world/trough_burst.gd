@@ -130,16 +130,6 @@ static func covers(of: Trough, reach: Vector2, stands: Transform3D, now: Transfo
 		and at.z > -UNDER_M and at.z < minf(of.wall_height() + BESIDE_M, up_to)
 
 
-# Whether this stretch, so moved, is between the eye and the ball: the eye in it, the ball under its floor.
-static func hides(of: Trough, reach: Vector2, stands: Transform3D, now: Transform3D, eye: Vector3, ball: Vector3) -> bool:
-	var back := stands * now.affine_inverse()
-	var under := of.line.locate(back * ball)
-	if under.z >= 0.0 or under.x < reach.x or under.x > reach.y:
-		return false
-	var at := of.line.locate(back * eye)
-	return at.x > reach.x - BESIDE_M and at.x < reach.y + BESIDE_M and absf(at.y) < of.half_width(at.x) and at.z > 0.0 and at.z < of.wall_height()
-
-
 func burst(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3, velocity: Vector3) -> void:
 	var moved := now * stands.affine_inverse()
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
