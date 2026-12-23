@@ -20,6 +20,7 @@ const STAGE := 5
 const RATES := [60, 90, 120]
 const FRAMES := "loom_frames"
 const DYE := "loom_dye"
+const CURTAIN := "loom_curtain"
 const SLOT := "loom_slot"
 const NEST := "loom_nets"
 const SCREENS := "lookout_screens"
@@ -99,11 +100,12 @@ func _loom() -> void:
 	var solid := await _roll(Vector2(9, 24), Vector2(1, 0), 40.0, 64.0)
 	_t.check("the lid carries a ball across without a step", over["reached"] and over["kept"] > solid["kept"] - 0.01 and over["high"] < 0.12, "%s against %s" % [over, solid])
 
-	var beside := await _roll(Vector2(66, -74), Vector2(0, 1), 50.0, 110.0)
-	var through := await _roll(Vector2(0, -74), Vector2(0, 1), 50.0, 110.0)
+	var beside := await _roll(Vector2(66, -74), Vector2(0, 1), 50.0, 122.0)
+	var through := await _roll(Vector2(0, -74), Vector2(0, 1), 50.0, 122.0)
 	print("SMASH beside the frames ", beside, " through them ", through)
 	_t.check("a fast ball goes through all eight", groups.left_in(FRAMES) == 0, "%d left" % groups.left_in(FRAMES))
 	_t.check("and keeps its speed", through["reached"] and through["kept"] > beside["kept"] - 0.03, "%s against %s" % [through, beside])
+	_t.check("the curtain behind them parts for it and stays up", groups.left_in(CURTAIN) == 2)
 	_t.check("the net loom stands still", not _g.world.director.home_live(NEST))
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
@@ -113,6 +115,12 @@ func _loom() -> void:
 	print("SMASH out of the hole ", back)
 	_t.check("the net throws a ball back out of the hole onto the deck", back["out"] and back["seconds"] < 12.0, str(back))
 
+	var clear := await _roll(Vector2(20, 22), Vector2(0, 1), 30.0, 24.0)
+	var post := await _roll(Vector2(4.65, 22), Vector2(0, 1), 30.0, 24.0)
+	print("SMASH beside the curtain ", clear, " into its post ", post)
+	_t.check("a post of the curtain gives way", groups.left_in(CURTAIN) == 1)
+	_t.check("and takes nothing off the ball", post["reached"] and post["kept"] > clear["kept"] - 0.03, "%s against %s" % [post, clear])
+
 	var dry := await _roll(Vector2(-40, 36), Vector2(0, 1), 18.0, 36.0)
 	var wet := await _roll(Vector2(-7, 35), Vector2(0, 1), 18.0, 45.0)
 	print("SMASH dry ", dry, " wet ", wet)
@@ -121,7 +129,7 @@ func _loom() -> void:
 
 	await _enter(true)
 	groups = _g.world.smash_groups
-	_t.check("a retry finds everything whole", groups.left_in(FRAMES) == 8 and groups.left_in(DYE) == 5 and not groups.is_open(SLOT))
+	_t.check("a retry finds everything whole", groups.left_in(FRAMES) == 8 and groups.left_in(DYE) == 5 and groups.left_in(CURTAIN) == 2 and not groups.is_open(SLOT))
 	_t.check("and dry", _g.world.contraptions[STAGE].glazes.all(func(g: Dictionary) -> bool: return not g.has("spilt")))
 	for i in 3:
 		await _roll(Vector2(38, 30), Vector2(0, 1), 36.0, 44.0)
