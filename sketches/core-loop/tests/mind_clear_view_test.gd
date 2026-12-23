@@ -5,9 +5,9 @@ const MindClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Mind's room never covers the ball. A cabinet's cards, burst by a ball at three speeds from eight sides, stay out of
-# the line from the camera to the ball for as long as they live, and end by themselves. The cards, the arrows on the
-# kick ramps and the whole of the clock's hand thin out before they reach the lens. The weight the player is sent to is
-# never the one behind the machine, from anywhere on the floor, and the mark on it does not flicker.
+# the line from the camera to the ball for as long as they live, and end by themselves. All that stands or hangs in the
+# room and the whole of the clock's hand thin out before they reach the lens. The weight the player is sent to is never
+# the one behind the machine, from anywhere on the floor, and the mark on it does not flicker.
 #
 # Evidence limit: the camera is a point behind and above the ball, which rolls straight on. Nothing is drawn.
 
@@ -18,6 +18,8 @@ const COVER := 0.8
 # The machine's body, seen from above.
 const MACHINE_R := 2.6
 const LAP := 360
+# What lies flat on the floor cannot come between the camera and the ball.
+const FLAT := 0.2
 
 var _t := T.new("mind_clear_view_test")
 
@@ -62,7 +64,11 @@ func _run() -> void:
 	room.build()
 	var ramps := room.get_children().filter(func(node): return node.name.begins_with("Kicker"))
 	_t.eq("four ramps", ramps.size(), MindRoom.KICKERS)
-	_t.check("the arrows thin out near the lens", ramps.all(func(ramp): return _thins_out(ramp.get_child(1))))
+	_t.check("the ramps thin out before they hide the ball", ramps.all(func(ramp): return ramp.find_children("*", "MeshInstance3D", true, false).all(_thins_out)))
+	room.hang_weights(true)
+	var stands := room.find_children("*", "MeshInstance3D", true, false).filter(func(view): return view.mesh.get_aabb().size.y > FLAT)
+	var stays := stands.filter(func(view): return view.material_override.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED).map(func(view): return room.get_path_to(view))
+	_t.check("everything that stands or hangs in the room thins out near the lens", stands.size() > MindRoom.KICKERS + MindRoom.CABINETS and stays.is_empty(), "%d parts, not %s" % [stands.size(), stays])
 	room.free()
 	var hand := MindClockHand.new()
 	var views := hand.find_children("*", "MeshInstance3D", true, false)

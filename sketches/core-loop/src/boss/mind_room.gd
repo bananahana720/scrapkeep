@@ -379,7 +379,7 @@ func _kicker(angle: float) -> StaticBody3D:
 	st.generate_tangents()
 	var view := MeshInstance3D.new()
 	view.mesh = st.commit()
-	view.material_override = PropMeshes.weathered_material(Palette.OLD_VERDIGRIS, 0.7, 0.2)
+	view.material_override = _see_past(PropMeshes.weathered_material(Palette.OLD_VERDIGRIS, 0.7, 0.2))
 	body.add_child(view)
 	var arrows := MeshInstance3D.new()
 	arrows.mesh = PropMeshes.cached_mesh("mind_kicker_arrows", _arrows)
