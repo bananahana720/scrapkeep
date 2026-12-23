@@ -133,6 +133,10 @@ func _fight(speed: float, turn: int) -> bool:
 
 # A ball stands in one leg while the spire comes to rest. It rolls out as if nothing stood there, and then both legs stop it.
 func _legs(label: String, x: float) -> void:
+	# No machine may push the ball while the stone is measured.
+	_game.ctx.calm = true
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.queue_free()
 	var inside := _on_ground(SPIRE + Vector3.RIGHT * x)
 	for i in 90 * 3:
 		_game.player.reset_to(inside)
@@ -142,6 +146,7 @@ func _legs(label: String, x: float) -> void:
 	for side: float in [-x, x]:
 		var far := await _roll(_on_ground(Vector3(side, 0, LEG_FROM_Z)), 26.0, 90 * 3)
 		_t.check("the leg at x %d stops a ball, %s" % [side, label], far < LEG_PAST_Z, "reached z %.1f" % far)
+	_game.ctx.calm = false
 
 
 # How far a ball comes that rolls at the gates from here.
@@ -167,8 +172,11 @@ func _left_over(label: String, body: Node3D, plain: Array, meshes: Array) -> voi
 		if i % 3 != 0:
 			continue
 		for piece in _game.ctx.root.find_children("*", "MeshInstance3D", true, false):
+			# His crown is built from the same horns as the plain one.
+			if is_instance_valid(body) and body.is_ancestor_of(piece):
+				continue
 			if meshes.has(piece.mesh) and piece.layers != 0 and piece.is_visible_in_tree():
-				bare[piece.name] = true
+				bare["%s layers %d" % [piece.get_path(), piece.layers]] = true
 	_t.check("after the last hit his finished body lies there, " + label, there)
 	_t.check("and no plain part shows, " + label, not plain.is_empty() and bare.is_empty(), str(bare.keys()))
 
