@@ -22,12 +22,19 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 #          to the world, and comes back at the same line
 #   H7     cruise speed leaves a held hello behind, as it leaves one that is up
 #   H8-H9  the Warden's engagement and a shot end a held hello
+#   P1-P4  while a crew shows the ball its plates no line begins, a danger call excepted; the one
+#          that was due begins when the plates are past, and one already up is not taken down
 #   B1     a boss's name card introduces them: no written line beside it
 #   B2     an intro waits behind a hello that is waiting its own turn
 
 const SETTLE_FRAMES := 12
 const DT := 0.1
 const BEAT := "spillway_clear"
+
+class Plates extends Node:
+	var up := false
+	func showing() -> bool:
+		return up
 
 var _game
 var _bubble
@@ -96,6 +103,7 @@ func _physics_process(_delta: float) -> bool:
 			ClearScreen.now(_game)
 			_wardens_line()
 			_hellos()
+			_plates()
 			_boss_line()
 			print("bubble_gives_way_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 			quit(_t.verdict())
@@ -200,6 +208,34 @@ func _hellos() -> void:
 	_beat.stop_all()
 	_bubble._process(DT)
 	_t.check("H9 a shot ends a held hello", held and _bubble._exchange.is_empty() and not _bubble.visible, "held %s, bubble '%s'" % [held, _bubble.text])
+
+
+func _plates() -> void:
+	var crew := Plates.new()
+	_game.add_child(crew)
+	var was = _game.ctx.neighbours
+	_game.ctx.neighbours = crew
+	_bubble.stand_down()
+	_game.ctx.screen_busy.drop_all()
+	ClearScreen.now(_game)
+	var clear: bool = _bubble.open_for_line(false)
+	crew.up = true
+	_t.check("P1 no line may begin while the plates are up, a danger call excepted", clear and not _bubble.open_for_line(false)
+		and _bubble.open_for_line(true), "clear before %s, plain %s, danger %s" % [clear, _bubble.open_for_line(false), _bubble.open_for_line(true)])
+	_hello()
+	_bubble._process(DT)
+	_t.check("P2 a hello that is due waits", not _bubble.visible, "bubble '%s'" % _bubble.text)
+	crew.up = false
+	_bubble._process(DT)
+	_t.check("P3 and begins when the plates are past", _bubble.visible and _bubble.text != "", "bubble '%s'" % _bubble.text)
+	var line: String = _bubble.text
+	crew.up = true
+	_bubble._process(DT)
+	_t.check("P4 a line already up is not taken down", _bubble.visible and _bubble.text == line, "bubble '%s'" % _bubble.text)
+	_bubble.stand_down()
+	_game.ctx.screen_busy.drop_all()
+	_game.ctx.neighbours = was
+	crew.queue_free()
 
 
 func _boss_line() -> void:

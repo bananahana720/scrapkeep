@@ -318,6 +318,10 @@ func _waits(urgent := false) -> bool:
 	var hud = _game.get("hud")
 	if not urgent and hud != null and hud.has_method("arriving") and hud.arriving():
 		return true
+	# A crew holding something up for the ball to read has the picture: no line begins over it. A danger call does.
+	var people = _game.ctx.get("neighbours") if _game.ctx != null else null
+	if not urgent and people != null and people.showing():
+		return true
 	var opening = _game.get("opening")
 	return opening != null and opening.waits("moss")
 
