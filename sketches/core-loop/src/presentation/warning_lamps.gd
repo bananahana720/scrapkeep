@@ -71,7 +71,7 @@ static func warns(enemy) -> bool:
 	if not is_instance_valid(enemy) or not enemy.has_method("telegraph"):
 		return false
 	var mark = enemy.telegraph()
-	return is_instance_valid(mark) and mark.is_hostile() and mark.progress < 1.0
+	return is_instance_valid(mark) and mark.is_hostile() and mark.warn_fraction() < 1.0
 
 
 static func lamp_at(enemy) -> Vector3:
