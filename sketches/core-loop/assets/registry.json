@@ -6304,17 +6304,6 @@
    }
   },
   {
-   "id": "dig_timber_rock_strut",
-   "path": "res://assets/models/dig_mechanical/timber_rock_strut.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "src/presentation/dig_scenery.gd",
-   "provenance": {
-    "recipe": "tools/blender/dig_w2_kit.py",
-    "source": "authored Moab unstable timber-framed rock support strut per g14 (W48-MAPS)"
-   }
-  },
-  {
    "id": "dig_basalt_column_rib",
    "path": "res://assets/models/dig_stone/basalt_column_rib.glb",
    "class": "landform",
@@ -58435,6 +58424,23 @@
    }
   },
   {
+   "id": "pit_change_house",
+   "path": "res://assets/models/world_two/pit_change_house.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/scene_set.gd (set_rows in src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_change_house.py",
+    "note": "Open shed of 14 x 4.2 m with clothes on chains and boots on a bench. Whole as one mesh, and again in the parts it comes apart into."
+   },
+   "exception": {
+    "tris": 165000,
+    "verts": 145000,
+    "draws": 300
+   },
+   "exception_why": "Holds the shed twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 57,000 triangles, ten sets of clothes and five hooks."
+  },
+  {
    "id": "pit_deck_prop",
    "path": "res://assets/models/world_two/pit_deck_prop.glb",
    "class": "prop",
@@ -58478,6 +58484,23 @@
     "recipe": "tools/blender/world_two/pit_drop_deck.py",
     "note": "16 x 24 m plank deck with 0.24 m light gaps, cross-braced stringers, and origin at uphill hinge edge (0,0,0), axis +X (2 draws)."
    }
+  },
+  {
+   "id": "pit_face_shelter",
+   "path": "res://assets/models/world_two/pit_face_shelter.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/scene_set.gd (set_rows in src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_face_shelter.py",
+    "note": "Shelter of squared timber and stone, 6 x 5 m, with a bench, a board of chalk strokes and a bleached flag. Whole as one mesh, and again in the parts it comes apart into."
+   },
+   "exception": {
+    "tris": 23000,
+    "verts": 41000,
+    "draws": 125
+   },
+   "exception_why": "Holds the shelter twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 6,900 triangles and one flag."
   },
   {
    "id": "pit_hoist_house",
@@ -62979,7 +63002,6 @@
   "dig_copper_vein_face",
   "dig_lamp_stilt",
   "dig_moab_arch",
-  "dig_timber_rock_strut",
   "dispatcher_clips",
   "domino_num_1",
   "domino_num_2",
@@ -64999,9 +65021,11 @@
   "pipeline_rail",
   "pipeline_rail_detail1",
   "pipeline_rail_detail2",
+  "pit_change_house",
   "pit_deck_prop",
   "pit_deck_prop_snapped",
   "pit_drop_deck",
+  "pit_face_shelter",
   "pit_haul_lane",
   "pit_haul_lane_detail1",
   "pit_haul_lane_detail2",

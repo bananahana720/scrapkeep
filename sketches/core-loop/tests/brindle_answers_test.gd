@@ -10,6 +10,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Poured := preload("res://tests/support/poured.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
@@ -87,7 +88,8 @@ func _crust(hz: int) -> void:
 	for i in roundi(9.0 * hz):
 		mark.step(1.0 / hz)
 		var burns: bool = mark.is_live() and mark.contains(ball)
-		var glows: bool = mark.heat() > 0.0
+		# Glowing slag under the ball: the pour takes a moment to run down to it.
+		var glows: bool = mark.heat() > 0.0 and Poured.over(mark, ball)
 		if hz == 90 and T.plant_active("--plant-black-burn") and mark.age > mark.warn_seconds + 3.0:
 			glows = false
 		burnt += int(burns)

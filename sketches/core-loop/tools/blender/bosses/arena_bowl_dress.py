@@ -42,33 +42,58 @@ def ring(part, inner, outer, height, y, colour, slot=METAL, segs=36):
     part.ring(slot, inner, outer, height, segs=segs, loc=(0, 0, y), color=colour)
 
 
+def pool_outline(rng, sx, sz, seed, points=40):
+    """A poured edge: a few long tongues, ragged runs and smooth stretches, as wide and deep as the plate it
+    replaces and reaching no farther from the middle."""
+    def swell(a):
+        return 1.0 + 0.095 * math.sin(a * 3 + seed) + 0.05 * math.cos(a * 5)
+
+    tongues = [(at + rng.uniform(-0.5, 0.5), rng.uniform(0.22, 0.34), rng.uniform(0.32, 0.55))
+               for at in (rng.uniform(0, math.tau),) for at in (at, at + 1.9, at + 4.0)]
+    rough_at, rough_turn = rng.uniform(0, math.tau), rng.choice([2, 3])
+    ragged = []
+    for i in range(points):
+        a = (i + rng.uniform(-0.3, 0.3)) * math.tau / points
+        out = sum(length * math.exp(-((math.remainder(a - at, math.tau) / width) ** 2)) for at, width, length in tongues)
+        rough = max(0.0, math.sin((a + rough_at) * rough_turn))
+        r = swell(a) + out + rough * rng.uniform(-0.08, 0.05)
+        ragged.append((math.cos(a) * sx * r, math.sin(a) * sz * r))
+    # The footprint and the reach are those of the fourteen-sided plate.
+    plate = [(math.cos(a) * sx * swell(a), math.sin(a) * sz * swell(a)) for a in (i * math.tau / 14 for i in range(14))]
+    fit = []
+    for axis in (0, 1):
+        low, high = min(p[axis] for p in plate), max(p[axis] for p in plate)
+        from_low, from_high = min(p[axis] for p in ragged), max(p[axis] for p in ragged)
+        fit.append((low, (high - low) / (from_high - from_low), from_low))
+    reach = max(math.hypot(*p) for p in plate)
+    fitted = (tuple(low + (p[axis] - from_low) * scale for axis, (low, scale, from_low) in enumerate(fit)) for p in ragged)
+    return [tuple(v * min(1.0, reach / math.hypot(*p)) for v in p) for p in fitted]
+
+
 def pool(part, center, sx, sz, seed):
     """Closed 1.0000 watertight cooled-slag pour crust with broken cooling lip and fracture planes."""
     rng = random.Random(seed)
     cx, cy, cz = center
-    segs = 14
-    bot_ring, mid_ring, top_ring = [], [], []
-    for i in range(segs):
-        a = i * math.tau / segs
-        irregular = 1.0 + 0.095 * math.sin(a * 3 + seed) + 0.05 * math.cos(a * 5)
-        ox = math.cos(a) * sx * irregular
-        oz = math.sin(a) * sz * irregular
-        bot_ring.append(part.bm.verts.new(xyz((cx + ox * 0.99, cy - 0.016, cz + oz * 0.99))))
-        mid_ring.append(part.bm.verts.new(xyz((cx + ox * 1.00, cy + 0.008, cz + oz * 1.00))))
+    outline = pool_outline(rng, sx, sz, seed)
+    segs = len(outline)
+    # The dressing stands off the floor, so the lip reaches down past that gap.
+    lip_ring, top_ring = [], []
+    for ox, oz in outline:
+        lip_ring.append(part.bm.verts.new(xyz((cx + ox, cy - 0.034, cz + oz))))
         top_ring.append(part.bm.verts.new(xyz((cx + ox * 0.84, cy + 0.022, cz + oz * 0.84))))
-    bot_hub = part.bm.verts.new(xyz((cx, cy - 0.016, cz)))
-    top_hub = part.bm.verts.new(xyz((cx - 0.18 * sx, cy + 0.032, cz + 0.08 * sz)))
+    bot_hub = part.bm.verts.new(xyz((cx, cy - 0.034, cz)))
+    mid_x, mid_z = (sum(p[axis] for p in outline) / segs for axis in (0, 1))
+    top_hub = part.bm.verts.new(xyz((cx + mid_x - 0.08 * sx, cy + 0.032, cz + mid_z + 0.04 * sz)))
     faces_created = []
     for i in range(segs):
         j = (i + 1) % segs
-        f_skirt = part.bm.faces.new((bot_ring[i], bot_ring[j], mid_ring[j], mid_ring[i]))
-        f_bevel = part.bm.faces.new((mid_ring[i], mid_ring[j], top_ring[j], top_ring[i]))
+        f_bevel = part.bm.faces.new((lip_ring[i], lip_ring[j], top_ring[j], top_ring[i]))
         f_top = part.bm.faces.new((top_hub, top_ring[i], top_ring[j]))
-        f_bot = part.bm.faces.new((bot_hub, bot_ring[j], bot_ring[i]))
-        part.paint([f_skirt, f_bot], SLAG, "303532")
+        f_bot = part.bm.faces.new((bot_hub, lip_ring[j], lip_ring[i]))
+        part.paint([f_bot], SLAG, "303532")
         part.paint([f_bevel], SLAG, "454b45")
-        part.paint([f_top], SLAG, common.mix("2d3431", "57594f", rng.uniform(0.06, 0.26)))
-        faces_created.extend([f_skirt, f_bevel, f_top, f_bot])
+        part.paint([f_top], SLAG, common.mix("2d3431", "57594f", 0.16 + 0.1 * math.sin(i * math.tau / segs * 2 + seed)))
+        faces_created.extend([f_bevel, f_top, f_bot])
     bmesh.ops.recalc_face_normals(part.bm, faces=faces_created)
 
 
