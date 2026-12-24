@@ -961,11 +961,8 @@ func pulse_rest() -> float:
 
 func cycle_now() -> float:
 	var base := pulse_cycle(stage)
-	var rest := REST_FLOOR
-	if mount_driver != null and mount_driver.has_method("rest_floor"):
-		rest = maxf(rest, mount_driver.rest_floor(self))
 	var ratchet := ChallengeDials.by_stage_or("warden.pulse_ratchet_by_stage", stage, 1.0)
-	return maxf(minf(base, pulse_telegraph(stage) + rest), base * pow(ratchet, _cycle_lost))
+	return maxf(minf(base, pulse_telegraph(stage) + REST_FLOOR), base * pow(ratchet, _cycle_lost))
 
 
 static func pulse_telegraph(at_stage := 0) -> float:
