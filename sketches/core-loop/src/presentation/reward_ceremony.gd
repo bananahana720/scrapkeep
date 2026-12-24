@@ -399,12 +399,23 @@ func _take_slot(find: Dictionary) -> bool:
 	if _busy() == null:
 		return true
 	var key := "find:" + String(find["part"])
-	# A trophy from the place before comes ahead of the lesson and the crew, or the first fight would swallow it.
-	var ready: bool = not get_tree().paused and not _busy().fighting() and _busy().take(key, ScreenBusy.Rank.STAGE) if find.has("aside") else _busy().may_show(key, ScreenBusy.FIND_HOLD)
+	var ready: bool = _trophy_may_follow(key) if find.has("aside") else _busy().may_show(key, ScreenBusy.FIND_HOLD)
 	if not ready:
 		return false
 	_slot = key
 	return true
+
+
+# A trophy from the place before comes right after the name of this one, ahead of the lesson, the stamp and the
+# crew, or the first fight would swallow it. While it has to wait for a fight it keeps its place before them.
+func _trophy_may_follow(key: String) -> bool:
+	if get_tree().paused:
+		return false
+	var hud = ctx.root.get("hud") if ctx.root != null else null
+	if _busy().fighting() or hud != null and hud.launch_card.showing():
+		_busy().ready(key)
+		return false
+	return _busy().take(key, ScreenBusy.Rank.STAGE)
 
 
 func _release_slot() -> void:
@@ -551,7 +562,7 @@ func _step_aside() -> void:
 		find["aside"] = true
 		_cards.push_front(find)
 		if _busy() != null:
-			_busy().request("find:" + String(find["part"]), true)
+			_busy().give_back("find:" + String(find["part"]))
 
 
 # A fight or a warning may cut the small card short. The name of a trophy is never lost by that.

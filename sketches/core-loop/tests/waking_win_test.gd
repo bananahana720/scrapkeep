@@ -51,6 +51,7 @@ func _run() -> void:
 		await _miss(hz)
 		await _boot(hz)
 		await _early(hz)
+	Engine.physics_ticks_per_second = 60
 	await _boot(60)
 	await _fought(60)
 	game.free()
@@ -180,6 +181,8 @@ func _early(hz: int) -> void:
 	var gone := INF
 	var far := 0.0
 	var find := {}
+	var named := 0
+	var hasty := 0
 	while ticks < hz * 12 and not (gone < INF and read > hz * 2):
 		if ticks == hz / 2:
 			var way: Vector3 = ((boss.way_out_at() - center) * Vector3(1, 0, 1)).normalized()
@@ -198,12 +201,15 @@ func _early(hz: int) -> void:
 				show.present(show.find_of("admirals_crest", "boss"))
 		find = show.view.card.get("find", find)
 		if gone < INF:
+			var names: bool = game.hud.launch_card.showing()
+			named += int(names)
+			hasty += int(not show.view.card.is_empty() and (names or named == 0))
 			dark += int(show.active() or not show.view.ceremony.is_empty())
 			read += int(show.view.card.get("part", "") == "drill_crown" and not show.view.card.get("ceremony", false) and show.view.card_alpha() > 0.9)
 	t.check("a ball thrown out at once is taken on once the blow has been seen at %d Hz" % hz,
 		gone >= SEEN - 0.02 and gone < SEEN + 0.5 and far < boss.bound_r() and game.flow.state_name() == "stage", "%.2f s, %.1f m out, %s" % [gone, far, game.flow.state_name()])
-	t.check("the trophy never darkens the next stage and shows its name at the edge there at %d Hz" % hz, dark == 0 and read > hz * 2,
-		"dark for %.2f s, read for %.2f s, %.1f s after the blow" % [float(dark) / hz, float(read) / hz, float(ticks) / hz])
+	t.check("the trophy never darkens the next stage and shows its name at the edge there at %d Hz" % hz, dark == 0 and hasty == 0 and read > hz * 2,
+		"dark for %.2f s, before the place's name for %.2f s, read for %.2f s, %.1f s after the blow" % [float(dark) / hz, float(hasty) / hz, float(read) / hz, float(ticks) / hz])
 	var medal := Achievements.toast_text("waking_stilled")
 	t.check("the medal is earned and its note is kept for the end of the run at %d Hz" % hz,
 		game.ctx.profile.earned("waking_stilled") and medal in game.hud.ach_waiting(), str(game.hud.ach_waiting()))
@@ -229,6 +235,8 @@ func _fought(hz: int) -> void:
 	var find := {}
 	var fought := 0
 	var leads := 0
+	var up := 0
+	var shut := 0
 	var since := -1
 	for tick in hz * 26:
 		if tick == hz / 2:
@@ -247,6 +255,9 @@ func _fought(hz: int) -> void:
 		if since == hz * 6:
 			game.events.enemy_killed.emit("planted", Vector3.ZERO, 0)
 		var part: String = show.view.card.get("part", "")
+		up += int(part == "drill_crown")
+		# While a trophy has the whole screen no arch counts its second.
+		shut += int(game.ctx.screen_busy.trophy_up())
 		fought += int(part != "" and since < hz * 6)
 		leads += int(part not in ["", "drill_crown"] and game.hud.first_steps.drive_leads())
 		if part != "" and (seen.is_empty() or seen.back() != part):
@@ -258,6 +269,8 @@ func _fought(hz: int) -> void:
 	t.check("trophy, lesson and stamp are each seen once after a fight that comes first, the trophy before any find",
 		fought == 0 and leads == 0 and seen.count("drill_crown") == 1 and seen[0] == "drill_crown" and stamps[0] == 1 and lessons[0] == 1,
 		"cards %s, %d ticks in the fight, %d over the lesson, %d stamps, %d lessons" % [seen, fought, leads, stamps[0], lessons[0]])
+	t.check("a trophy that comes late goes by itself, and keeps no arch shut, waiting or up", up > hz * 2 and up < hz * 4 and shut == 0 and show.view.card.get("part", "") != "drill_crown",
+		"up for %.2f s, arches shut for %.2f s" % [float(up) / hz, float(shut) / hz])
 
 
 # Whoever rolls at the wall beside the way out again and again is held by the bank and goes with the hall.
