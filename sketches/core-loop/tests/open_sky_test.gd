@@ -372,3 +372,5 @@ func _pays_for_a_fall(how: String, at: Vector3, near: bool) -> void:
 		if _g.ctx.terrain.height(spot.x, spot.z) < sky or spot.y < sky or (near and spot.distance_to(_ball()) > 60.0):
 			lost.append(spot)
 	_t.check("and all of it lies where a player can roll", lost.is_empty(), str(lost))
+
+# PLANT --plant-poor-net

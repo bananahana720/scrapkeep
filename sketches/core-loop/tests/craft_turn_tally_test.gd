@@ -197,3 +197,5 @@ func _circuit(hz: int) -> void:
 	_t.check("no machine is pulled at %d Hz" % hz, by.global_position.distance_to(from) < 1.5, "%.2f" % by.global_position.distance_to(from))
 	var x: float = absf(_player.ball_position().x)
 	_t.check("not steered at %d Hz" % hz, x < 1.0, "%.2f" % x)
+
+# PLANT --plant-no-turn

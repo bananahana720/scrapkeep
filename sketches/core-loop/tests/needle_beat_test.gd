@@ -178,3 +178,6 @@ func _leaves_the_late_beat_alone() -> void:
 		tick.step(1.0 / 60.0)
 		carry.step(1.0 / 60.0, BALL * 10.0, Vector3.FORWARD)
 	t.eq("the late beat comes to a ball far from every needle", lates[0], 1)
+
+# PLANT --plant-count-on-late
+# PLANT --plant-never-wait

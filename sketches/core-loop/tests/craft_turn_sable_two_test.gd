@@ -178,3 +178,5 @@ func _near_the_camera() -> void:
 		seen.append(pole.visible)
 	_t.eq("a pole near the camera does not flicker", seen, [true, true, false, false, true])
 	_combat.poles.fold()
+
+# PLANT --plant-no-turn

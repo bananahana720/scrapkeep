@@ -398,3 +398,7 @@ func _continue_at_the_door() -> void:
 	shop.close_all()
 	shop.armed = false
 	_game.ctx.stages = stages
+
+# PLANT --plant-deaf
+# PLANT --plant-no-offer
+# PLANT --plant-press-twice

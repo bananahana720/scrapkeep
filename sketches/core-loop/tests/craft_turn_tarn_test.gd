@@ -309,3 +309,5 @@ func _ring_holds_high(hz: int) -> void:
 	target.global_position.y = _player.ball_position().y + limit * 1.4
 	await _wait(0.1)
 	_t.check("well past it is let go at %d Hz too" % hz, _player.leap_offered() == null)
+
+# PLANT --plant-no-turn

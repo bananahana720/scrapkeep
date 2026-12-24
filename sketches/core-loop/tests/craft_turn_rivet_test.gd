@@ -174,3 +174,5 @@ func _trigger() -> void:
 	target.queue_free()
 	await _wait(2.0)
 	_t.check("without hits it runs out", not _player.kit.sprinting)
+
+# PLANT --plant-no-turn

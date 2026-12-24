@@ -82,3 +82,5 @@ func _roar(audio, far: float) -> Dictionary:
 			var there := sent + linear_to_db(player.unit_size / far)
 			return {"sent": sent, "over": there - player.max_db if far >= YARD[0] else 0.0, "db": there + linear_to_db(1.0 - far / player.max_distance)}
 	return {}
+
+# PLANT --plant-faint-roar

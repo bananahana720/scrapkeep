@@ -208,3 +208,5 @@ func _pin(hz: int) -> void:
 	await _wait(Weapons.PIN_SECONDS)
 	_t.check("then it drops at %d Hz" % hz, _combat.patch.pinned().is_empty() and first.global_position.y < wall.y - 3.0,
 		"%.1f" % (first.global_position.y - START.y))
+
+# PLANT --plant-no-turn

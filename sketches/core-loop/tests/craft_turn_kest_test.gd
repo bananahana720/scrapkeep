@@ -226,3 +226,5 @@ func _called_is_no_snap() -> void:
 	_t.check("called, a charge gets no snap bonus", called > 0.0 and called < worth[0] * 1.05 and worth[1] > worth[0] * 1.2,
 		"called %.1f, plain %.1f, snapped %.1f" % [called, worth[0], worth[1]])
 	target.queue_free()
+
+# PLANT --plant-no-turn

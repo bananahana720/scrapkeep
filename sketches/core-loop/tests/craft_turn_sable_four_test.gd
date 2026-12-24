@@ -203,3 +203,6 @@ func _storm(hz: int, first: String) -> void:
 	await _roll(15.0)
 	await _wait(0.1)
 	_t.check("slow, it is over, %s" % named, not _player.storming())
+
+# PLANT --plant-no-turn
+# PLANT --plant-shut-door

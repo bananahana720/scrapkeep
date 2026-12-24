@@ -380,3 +380,8 @@ func _comes_down(solid: ConcavePolygonShape3D, hz: int, flying: bool) -> void:
 		t.check("%s: at %.0f m/s nobody gets into the mountain or stays at it" % [label, speed], near > 4.0 and left > 8.0,
 				"%.2f m from its middle, %.2f m after 6 s" % [near, left])
 	world.free()
+
+# PLANT --plant-cone
+# PLANT --plant-rib
+# PLANT --plant-bulge
+# PLANT --plant-orange

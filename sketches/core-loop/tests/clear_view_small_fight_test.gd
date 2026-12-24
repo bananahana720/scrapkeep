@@ -196,3 +196,7 @@ func _wait(pictures: int, in_the_way: bool) -> void:
 			_before.global_position = ball.lerp(eye, 0.5) if in_the_way else ball - to * 25.0
 			_before.reset_physics_interpolation()
 		await process_frame
+
+# PLANT --plant=crowd
+# PLANT --plant=apart
+# PLANT --plant=paint

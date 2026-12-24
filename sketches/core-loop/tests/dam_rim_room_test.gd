@@ -97,3 +97,5 @@ func _ride(room, stick) -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await physics_frame
+
+# PLANT --plant-canyon-face

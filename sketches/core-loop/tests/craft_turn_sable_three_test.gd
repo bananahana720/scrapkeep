@@ -185,3 +185,5 @@ func _home(hz: int, first: String) -> void:
 	_source.hold = {}
 	await _wait(0.2)
 	_t.eq("the next slam calls nothing, %s" % named, left.hp, before)
+
+# PLANT --plant-no-turn

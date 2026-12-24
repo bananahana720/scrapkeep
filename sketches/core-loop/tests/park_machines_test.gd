@@ -72,3 +72,5 @@ func _named(value: Variant) -> Array:
 		for each in value:
 			out += _named(each)
 	return out
+
+# PLANT --plant=missing

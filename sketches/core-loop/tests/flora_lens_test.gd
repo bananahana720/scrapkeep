@@ -205,3 +205,5 @@ func _shot() -> Image:
 
 func _is_sky(dot: Color) -> bool:
 	return dot.r > 0.9 and dot.g < 0.1 and dot.b > 0.9
+
+# PLANT --plant=bare

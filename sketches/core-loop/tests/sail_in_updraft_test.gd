@@ -141,3 +141,7 @@ func _fly(from: Vector3, speed: Vector3, seconds: float, kick := 0.0) -> Diction
 	events.queue_free()
 	await physics_frame
 	return seen
+
+# PLANT --plant-unheard
+# PLANT --plant-gone
+# PLANT --plant-breaks

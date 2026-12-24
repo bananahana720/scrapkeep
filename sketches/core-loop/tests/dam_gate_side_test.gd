@@ -179,3 +179,5 @@ func _way_back() -> void:
 	_ball(Vector3(20.0, 0.0, begins - w.home.z))
 	await physics_frame
 	t.check("%d Hz: where a run-up begins the foot is marked again" % hz, absf(_marked() - foot.z) < 0.1, str(_marked()))
+
+# PLANT --plant-both-ends

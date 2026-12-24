@@ -807,3 +807,6 @@ func _sight_lines() -> void:
 				visible = visible and lens.is_position_in_frustum(eye)
 		t.check("lane %d eye clear over 12–45 m" % lane, visible and low >= 0.5, str(low))
 	lens.free()
+
+# PLANT --plant-no-call
+# PLANT --plant-always-swollen

@@ -149,3 +149,6 @@ func _stay(id: String, at: Vector2, fell_s: float, comes_again: bool) -> void:
 	t.check("%s: long before the next beat could fall, a late tick may come to a ball that stays" % id, not g.world.tick_watch.beat_may_come())
 	beats.clock_s = fell_s + BeatWatch.REST_S - 1.0
 	t.check("%s: a second before that, %s" % [id, "none may" if comes_again else "one still may"], g.world.tick_watch.beat_may_come() == comes_again)
+
+# PLANT --plant-blind
+# PLANT --plant-wary

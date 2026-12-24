@@ -292,3 +292,6 @@ func _rolling() -> void:
 		changes.append(player.planar_velocity().length() - before)
 	_test.check("a hit changes a rolling ball's speed by no more than its shove", absf(changes[1] - changes[0]) <= CHASER_SHOVE and changes[1] > changes[0] - 1.0,
 		"%.2f m/s with the hit, %.2f without" % [changes[1], changes[0]])
+
+# PLANT --plant-gap
+# PLANT --plant-cancel

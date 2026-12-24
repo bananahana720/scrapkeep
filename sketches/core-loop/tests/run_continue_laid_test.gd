@@ -85,3 +85,5 @@ func _run() -> void:
 
 	_c.close()
 	quit(_t.verdict())
+
+# PLANT --plant-second-copy

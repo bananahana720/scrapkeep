@@ -163,3 +163,5 @@ func _load(hz: int) -> void:
 		var now := float(full.get(part[0], 0.0))
 		_t.check("full, the shot has %s times the %s at %d Hz" % [part[1], part[0], hz], now >= was * part[1], "%.1f from %.1f" % [now, was])
 	_t.check("then it is empty again at %d Hz" % hz, _combat.lane_load() < 0.1, "%.2f" % _combat.lane_load())
+
+# PLANT --plant-no-turn

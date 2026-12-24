@@ -159,3 +159,5 @@ func _other(shot: Image, without: Image) -> float:
 			var b := without.get_pixel(x, y)
 			other += int(absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.08)
 	return float(other) / all
+
+# PLANT --plant=off

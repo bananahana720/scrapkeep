@@ -163,3 +163,6 @@ func _rams(what: String, stage: int) -> void:
 		if g.flow.engaged():
 			break
 	t.check("%s: a ball that rams the Warden in the air starts the fight" % what, g.flow.engaged() and lowest > high_m, "%.0f m over the ground" % lowest)
+
+# PLANT --plant-tall
+# PLANT --plant-miss

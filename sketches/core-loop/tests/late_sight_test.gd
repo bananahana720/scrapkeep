@@ -316,3 +316,7 @@ func _overdue(tick: WorkTick, at: Vector3, velocity: Vector3, look: Vector3) -> 
 	g.player.reset_to(at, velocity)
 	g.camera.snap(look)
 	await physics_frame
+
+# PLANT --plant-hasty
+# PLANT --plant-careless
+# PLANT --plant-farsighted

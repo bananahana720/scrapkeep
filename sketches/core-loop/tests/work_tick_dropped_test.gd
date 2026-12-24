@@ -185,3 +185,6 @@ func _boss() -> void:
 	var gaps := range(1, ticks.size()).map(func(k): return ticks[k] - ticks[k - 1])
 	t.check("a boss fight: both blows fall, and the tick goes on steadily", said["blows"] == 2 and holds[0] == 0 and gaps.size() >= 3
 		and gaps.all(func(gap): return absf(gap - WorkTick.PERIOD_S) <= 1.5 / HZ), "%s %s" % [said, gaps])
+
+# PLANT --plant-booked
+# PLANT --plant-deaf

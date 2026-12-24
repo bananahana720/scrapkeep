@@ -180,3 +180,7 @@ func _stops() -> void:
 	cut.struck.connect(cutter)
 	t.eq("a listener may stop it", _run(cut, 5.0, 90)["ticks"].size(), 3)
 	cut.struck.disconnect(cutter)
+
+# PLANT --plant-fixed-step
+# PLANT --plant-deaf
+# PLANT --plant-own-dice

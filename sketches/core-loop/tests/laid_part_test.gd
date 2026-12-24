@@ -266,3 +266,7 @@ func _shot() -> Image:
 	for i in 3:
 		await process_frame
 	return root.get_texture().get_image()
+
+# PLANT --plant=solid
+# PLANT --plant=edge
+# PLANT --plant=rim

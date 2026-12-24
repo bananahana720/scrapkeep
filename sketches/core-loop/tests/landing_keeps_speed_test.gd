@@ -121,3 +121,5 @@ func _flat(velocity: Vector3) -> float:
 
 func _body() -> RigidBody3D:
 	return _player.find_children("*", "RigidBody3D", true, false)[0]
+
+# PLANT --plant=spin

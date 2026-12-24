@@ -495,3 +495,10 @@ func _shot() -> Image:
 			_shots += 1
 			shot.save_png(word.trim_prefix("--out=").path_join("n%02d.png" % _shots))
 	return shot
+
+# PLANT --plant=edge
+# PLANT --plant=strike
+# PLANT --plant=laid
+# PLANT --plant=dies
+# PLANT --plant=own
+# PLANT --plant=off

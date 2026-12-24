@@ -95,3 +95,6 @@ func _solid() -> void:
 	_t.check("every lamp has its glass lit", lamps.size() > 14 and lamps.all(
 			func(glass: MeshInstance3D) -> bool: return glass.material_override != null), "%d panes" % lamps.size())
 	hole.free()
+
+# PLANT --plant-wide-throat
+# PLANT --plant-proud-rubble

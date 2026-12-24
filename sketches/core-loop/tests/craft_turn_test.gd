@@ -496,3 +496,13 @@ func _poles() -> void:
 	_game.events.stage_content_cleared.emit("test")
 	_t.eq("they go with the park", poles.nodes.size(), 0)
 	await physics_frame
+
+# PLANT --plant-lid
+# PLANT --plant-stop
+# PLANT --plant-taken-pole
+# PLANT --plant-pressed
+# PLANT --plant-dropped-turn
+# PLANT --plant-lost-later
+# PLANT --plant-hang
+# PLANT --plant-second-card
+# PLANT --plant-lost-pole

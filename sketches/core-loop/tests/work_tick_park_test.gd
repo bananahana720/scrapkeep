@@ -341,3 +341,8 @@ func _needles() -> void:
 		t.check("needles strike on the tick at %d Hz" % hz, strikes.size() >= 7 and off <= 2.01 / hz, "%d strikes, %.3f s off" % [strikes.size(), off])
 		t.check("after a hum as long as ever", hums.all(func(hum): return absf(hum - Strike.HUM_S) <= 1.5 / hz), str(hums))
 	t.eq("the fuse is as long as ever", Strike.FUSE_S, 9.0)
+
+# PLANT --plant-own-clock
+# PLANT --plant-early-needle
+# PLANT --plant-deaf
+# PLANT --plant-blind
