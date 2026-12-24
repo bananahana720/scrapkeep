@@ -1,0 +1,55 @@
+extends SceneTree
+
+# Every plant, falling leaf and litter corner of every park, as sorted text in OUT/<park>.txt. With no
+# screen the renderer keeps no instance transform, so the run tags each MultiMesh with what it was given.
+# Parks ahead are left to plant themselves where the code can: the same script reads old and new code.
+
+const Parks := preload("res://src/core/park_defs.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+
+const FRAMES_MAX := 20000
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var out := OS.get_environment("OUT")
+	DirAccess.make_dir_recursive_absolute(out)
+	var world := Node3D.new()
+	root.add_child(world)
+	var terrain = Terrain.new(Parks)
+	terrain.build(world)
+	for stage in range(1, terrain.maps.size() + 1):
+		if stage > 1:
+			terrain.use(stage - 1)
+			terrain.prepare(stage)
+			while not terrain.is_ready(stage):
+				await process_frame
+		var plants: Node = terrain.geometry_root(stage).get_node_or_null("Flora")
+		var frames := 0
+		if plants != null and plants.has_method("planted"):
+			while not plants.planted() and frames < FRAMES_MAX:
+				await process_frame
+				frames += 1
+		for n in 2:
+			await process_frame
+		var lines := PackedStringArray()
+		if plants != null:
+			for view in plants.get_children():
+				if view is MultiMeshInstance3D:
+					var given: Array = view.multimesh.get_meta("given")
+					for i in (given[0] as Array).size():
+						var extra := var_to_str(given[1][i]) if given.size() > 1 else ""
+						lines.append("%s %s %s" % [view.name, var_to_str(given[0][i]).replace("\n", " "), extra])
+				elif view is MeshInstance3D:
+					var corners: PackedVector3Array = view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+					lines.append("%s %d %s" % [view.name, corners.size(), corners.to_byte_array().hex_encode().md5_text()])
+		lines.sort()
+		var title := String(terrain.maps[stage - 1].title)
+		var file := FileAccess.open(out.path_join(title + ".txt"), FileAccess.WRITE)
+		file.store_string("\n".join(lines) + "\n")
+		file.close()
+		print("plant_lists: %s %d lines, planted over %d frames" % [title, lines.size(), frames])
+	quit()
