@@ -36,6 +36,7 @@ import {
   resolveExportTemplate,
   tarArgs,
   trackedManifests,
+  winProofErrorLines,
   winProofFailures,
   winProofLine,
   WIN_PROOFS,
@@ -231,6 +232,30 @@ test("two rows fail", () => {
 
 test("an ERROR line fails beside a won row", () => {
   assert.equal(winProofFailures("ERROR: boom\n", 0, row("won")).length, 1);
+});
+
+const RESULT =
+  "bot_run: skipper seed 13 (line_splicer) -> won at stage 6, 56971 ticks (633.0 s game)\n";
+const LEAKS = [
+  "ERROR: Pages in use exist at exit in PagedAllocator: N20RasterizerSceneDummy21GeometryInstanceDummyE",
+  "ERROR: 8 resources still in use at exit (run with --verbose for details).",
+  "ERROR: 2 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.",
+];
+
+test("the engine's leak lines after the result are counted and do not fail a won run", () => {
+  const output = RESULT + LEAKS.join("\n") + "\n";
+  assert.deepEqual(winProofFailures(output, 0, row("won")), []);
+  assert.equal(winProofErrorLines(output).leaks, 3);
+});
+
+test("a leak line before the result, or without one, fails", () => {
+  assert.equal(winProofFailures(LEAKS[1] + "\n" + RESULT, 0, row("won")).length, 1);
+  assert.equal(winProofFailures(LEAKS[1] + "\n", 0, row("won")).length, 1);
+});
+
+test("any other error after the result still fails", () => {
+  for (const line of ["ERROR: boom", "SCRIPT ERROR: Invalid call", "ERROR: 8 resources were lost"])
+    assert.equal(winProofFailures(RESULT + line + "\n", 0, row("won")).length, 1, line);
 });
 
 test("status 1 fails beside a won row", () => {
