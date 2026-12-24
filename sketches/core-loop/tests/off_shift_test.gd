@@ -1,4 +1,6 @@
 extends SceneTree
+# PLANT --plant-company -> [nothing of the lamp_swarm hangs about the ball]
+# PLANT --plant-box-gap -> [the gap to a long part is the one to its metal]
 
 # A beaten heavy machine stays where it fell, harmless, and never costs the
 # ball any speed. A light one leaves parts that roll on, within a fixed number.
@@ -261,6 +263,7 @@ func _never_throws_a_resting_ball() -> void:
 
 # Rammed at full speed: half a second later nothing of it keeps the ball company.
 func _nothing_trails_the_ball() -> void:
+	_gap_is_to_the_metal()
 	for kind in ["boom_tender", "plated_brute", "chaser", "lamp_swarm"]:
 		OffShift.clear(self)
 		game.player.reset_to(ball)
@@ -272,14 +275,41 @@ func _nothing_trails_the_ball() -> void:
 		await _frames(0.6)
 		var near := 0
 		var longest := 0
+		var company := _long_part() if T.plant_active("--plant-company") else null
 		for i in ceili(1.6 * Engine.physics_ticks_per_second):
 			await physics_frame
+			if company != null:
+				company.global_position = game.player.shown_position() + Vector3(0.0, 0.0, 1.4)
 			near = near + 1 if _wreckage_gap(game.player.shown_position()) < 1.6 else 0
 			longest = maxi(longest, near)
 		t.check("nothing of the %s hangs about the ball" % kind, longest < 0.12 * Engine.physics_ticks_per_second, "longest %.2f s" % (float(longest) / Engine.physics_ticks_per_second))
+		if company != null:
+			company.free()
 		await _frames(1.5)
 	game.player.reset_to(ball)
 	OffShift.clear(self)
+
+
+# A thin bar, 6 m long, that leans over like a tripod's leg.
+func _long_part() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "LoosePartsBar"
+	var bar := MeshInstance3D.new()
+	bar.mesh = BoxMesh.new()
+	bar.mesh.size = Vector3(6.0, 0.1, 0.1)
+	bar.rotation.z = PI * 0.25
+	holder.add_child(bar)
+	game.add_child(holder)
+	return holder
+
+
+# The upright box round a leaning leg is mostly air, and a ball may stand in it with the leg metres away.
+func _gap_is_to_the_metal() -> void:
+	var part := _long_part()
+	part.global_position = ball + Vector3.UP * 40.0
+	var beside := part.global_position + Vector3(1.0, -1.0, 0.0).normalized() * 2.05
+	t.near("the gap to a long part is the one to its metal", _wreckage_gap(beside), 2.0, 0.01)
+	part.free()
 
 
 # A heavy one is a landmark: rammed at full speed it still stands near the place
@@ -344,7 +374,27 @@ func _wreckage_gap(at: Vector3) -> float:
 		for view in holder.find_children("*", "MeshInstance3D", true, false):
 			if view.mesh != null and view.is_visible_in_tree():
 				var box: AABB = view.global_transform * view.get_aabb()
-				gap = minf(gap, at.distance_to(at.clamp(box.position, box.end)))
+				var boxed := at.distance_to(at.clamp(box.position, box.end))
+				if boxed < gap:
+					# A body on bones is drawn somewhere else than its mesh says: there the box has to do.
+					var box_does: bool = view.skin != null or T.plant_active("--plant-box-gap")
+					gap = minf(gap, boxed if box_does else _metal_gap(view, at))
+	return gap
+
+
+func _metal_gap(view: MeshInstance3D, at: Vector3) -> float:
+	var gap := INF
+	var faces: PackedVector3Array = view.global_transform * view.mesh.get_faces()
+	for i in range(0, faces.size(), 3):
+		var a := faces[i]
+		var b := faces[i + 1]
+		var c := faces[i + 2]
+		for edge: Array in [[a, b], [b, c], [c, a]]:
+			gap = minf(gap, at.distance_to(Geometry3D.get_closest_point_to_segment(at, edge[0], edge[1])))
+		var normal := (b - a).cross(c - a).normalized()
+		var over := normal * normal.dot(at - a)
+		if absf(normal.dot(at - a)) < gap and Geometry3D.ray_intersects_triangle(at, -over, a, b, c) != null:
+			gap = over.length()
 	return gap
 
 
