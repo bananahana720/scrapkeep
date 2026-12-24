@@ -24,7 +24,6 @@ const ChainState := preload("res://src/combat/chain.gd")
 const Dunk := preload("res://src/combat/dunk.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const ExceptionHold := preload("res://src/movement/exception_hold.gd")
-const SnapGuard := preload("res://src/movement/snap_guard.gd")
 
 
 const STOMP := "stomp"
@@ -189,7 +188,6 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.name = "RigidBall"
 	add_child(_rigid)
 	exceptions = ExceptionHold.new(_rigid, Tuning.RADIUS)
-	add_child(SnapGuard.new(_rigid, exceptions))
 	_rigid.setup(tuning, state)
 	_rigid.intent = intent
 	_rigid.kit = kit
