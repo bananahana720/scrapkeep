@@ -38,9 +38,9 @@ void vertex() {
 }
 
 // Metres over the ground, on the floor of the bowl and up its bank alike. With no bowl it is the place it began at.
-float over_ground(vec3 point) {
+float over_ground(vec3 point, float began) {
 	if (bowl_ground.w <= 0.0) {
-		return point.y - floor_y;
+		return point.y - began;
 	}
 	float run = max(length(point.xz - bowl_ground.xz) - bowl_ground.w, 0.0);
 	return point.y - bowl_ground.y - bowl_rise * run * run;
@@ -57,5 +57,5 @@ void fragment() {
 	ALBEDO = tint * (0.8 + 0.4 * mass);
 	ROUGHNESS = 1.0;
 	ALPHA = (1.0 - smoothstep(0.55, 1.0, edge)) * opacity * chase_coverage(VERTEX, VIEW_MATRIX)
-			* smoothstep(LIFTS.x, LIFTS.y, over_ground(at)) * smoothstep(LENS.x, LENS.y, -VERTEX.z);
+			* smoothstep(LIFTS.x, LIFTS.y, over_ground(at, floor_y)) * smoothstep(LENS.x, LENS.y, -VERTEX.z);
 }
