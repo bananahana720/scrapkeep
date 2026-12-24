@@ -462,11 +462,20 @@ func launch_from_title(chosen: Resource, keep_kit := false) -> bool:
 	return true
 
 
+# The pilots a player can ever see in the choice. `classes` keeps everybody, for a start by id and for the story.
+func roster() -> Array:
+	return classes.filter(func(def): return def.body_ready)
+
+
 func new_run() -> void:
-	if ctx.run.class_def == null:
+	var next: Resource = ctx.run.class_def
+	# A run from an older save may end with a pilot nobody can choose now.
+	if next != null and not next.body_ready and not _is_bot():
+		next = ctx.root.gate_pilot()
+	if next == null:
 		_set_state(CLASS_SELECT)
 		return
-	_begin_run(ctx.run.class_def, true)
+	_begin_run(next, true)
 
 
 func show_start_card() -> void:
