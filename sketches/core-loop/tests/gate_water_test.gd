@@ -5,6 +5,8 @@ extends SceneTree
 # PLANT --plant-dry-outlet -> [the water begins in the outlet]
 # PLANT --plant-no-blow -> [after a blow the wave hangs for a moment]
 # PLANT --plant-long-shut -> [a gate that shuts on its own leaves no ramp]
+# PLANT --plant-straight -> [the yard's water ends in no straight line]
+# PLANT --plant-short-shore -> [where a breaking wave hurts there is water]
 
 # The water out of the first Warden's gate is drawn as it plays: it reaches the foot with the moment it carries, is brown
 # only while the breakout hurts, and its face is the slope the ball rides on.
@@ -51,6 +53,7 @@ func _initialize() -> void:
 	_shuts(t, "--plant-no-blow" in args, "--plant-long-shut" in args)
 	_face(t)
 	_outlet(t, 8.0 if "--plant-dry-outlet" in args else 0.0)
+	_shore(t, "--plant-straight" in args, "--plant-short-shore" in args)
 	quit(t.verdict())
 
 
@@ -124,3 +127,34 @@ func _outlet(t, short: float) -> void:
 			spilt += int(p.z > 18.5 and absf(p.x) > 16.5)
 	t.check("the water begins in the outlet", wet_from >= 22.0, str(wet_from))
 	t.eq("and not beside it", spilt, 0)
+
+
+# The yard's water ends in a wandering line inside its bed, round at the far end, and it lies wherever a breaking wave can hurt.
+func _shore(t, straight: bool, short: bool) -> void:
+	var bed: Array = Water.yard(Ground.YARD, func(at: Vector3) -> Vector3: return at).surface_get_arrays(0)
+	# The shader's fine noise moves the edge by up to 1.9 m more.
+	var ends := {}
+	var spills := 0
+	var dry := 0
+	var hurting := 0
+	for i in bed[Mesh.ARRAY_VERTEX].size():
+		var p: Vector3 = bed[Mesh.ARRAY_VERTEX][i]
+		var inside: float = (bed[Mesh.ARRAY_TEX_UV2][i] as Vector2).y - (6.0 if short else 0.0)
+		if straight:
+			inside = Ground.YARD.end.x - absf(p.x) - 2.0
+		if inside > 0.0 and p.x > 0.0 and p.z < 0.0:
+			ends[snappedf(p.z, 0.1)] = maxf(ends.get(snappedf(p.z, 0.1), 0.0), p.x + inside)
+		if (absf(p.x) > Ground.YARD.end.x - 0.1 or p.z < Ground.YARD.position.y + 0.1) and inside > -Water.WET_M - 1.9:
+			spills += 1
+		for phase in 2:
+			var foot := Vector3(0.0, 0.0, -Count.RUN - (12.0 if phase == 0 else 42.0))
+			for lane in [-1, 0, 1]:
+				if Count.in_splash(p - foot - Vector3.RIGHT * Count.PITCH * lane):
+					hurting += 1
+					dry += int(inside < 1.9)
+	var shore := Water.Shore.new(Ground.YARD, func(at: Vector3) -> Vector3: return at)
+	t.check("whoever asks hears the same edge", shore.wets(Vector3(20.0, 0.0, -50.0)) and not shore.wets(Vector3(41.0, 0.0, -20.0)) and not shore.wets(Vector3(41.0, 0.0, -112.0)))
+	var middle: Array = ends.keys().filter(func(z): return z > -90.0 and z < -10.0).map(func(z): return ends[z])
+	t.check("the yard's water ends in no straight line", middle.max() - middle.min() > 3.0, "%.1f to %.1f m" % [middle.min(), middle.max()])
+	t.eq("it ends before its bed does, wet sand and all", spills, 0)
+	t.check("where a breaking wave hurts there is water", hurting > 50 and dry == 0, "%d of %d dry" % [dry, hurting])

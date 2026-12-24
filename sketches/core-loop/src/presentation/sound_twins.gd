@@ -64,6 +64,8 @@ const ACT := [
 		"script": "res://src/world/stoplogs.gd", "fn": "_on_bay_broken", "token": "_sheet.visible = true"},
 	{"facts": ["bank:dam_leaf_clunk"], "traced": true, "what": "each spillway gate starts turning as its latch clunks",
 		"script": "res://src/world/park/dam_rig.gd", "fn": "_open_river", "token": "leaves[k].transform = rests[k]"},
+	{"facts": ["bank:dam_surge_rush"], "traced": true, "what": "the river falls down the dam as its rush is heard",
+		"script": "res://src/world/park/dam_rig.gd", "fn": "_open_river", "token": "falls.visible = true"},
 	{"facts": ["ROWS:event_announced"], "traced": true, "what": "the lamp or the mark at the place it comes to",
 		"script": "res://src/ui/edge_markers.gd", "fn": "note_incoming", "token": "_incoming[event_id] ="},
 	{"facts": ["ROWS:event_ended"], "traced": true, "what": "the goal line crossed out with what was lost",

@@ -172,8 +172,6 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	var pos: Vector3 = player.shown_position() - foot
 	var v: Vector3 = player.state.velocity
 	var gravity: float = player.tuning.f("gravity")
-	if is_instance_valid(_rig):
-		_rig.reflect_surge(foot + pos, v)
 	if player.intent.move.length_squared() >= 0.02 or player.intent.brake_held:
 		_idle = 0.0
 		_collecting = false
