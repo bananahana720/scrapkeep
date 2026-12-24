@@ -2,7 +2,7 @@ extends Node
 
 # Turns what happens in a run into moments for the line director, tells it what each instant is
 # like, and hands the line it picks to whoever shows lines. That "drawer" offers
-# open_for_line(urgent, in_fight, past_marks), say_line(speaker, words, urgent, through_fight), showing(), in_combat(), stand_down()
+# open_for_line(urgent, in_fight, past_marks), say_line(speaker, words, urgent, through_fight, to_end), showing(), in_combat(), stand_down()
 # and the signal said(mood). Other owners report what only they can know through notice().
 
 const Director := preload("res://src/core/line_director.gd")
@@ -201,7 +201,9 @@ func hushed() -> bool:
 
 
 func _on_hush() -> void:
-	# The line the scene takes down is not owed again.
+	# The line the scene takes down is not owed again, save a pilot's opening: that is asked for until it was heard.
+	if not _on_air.is_empty() and director.last_pick.moment == "opening":
+		director.cut()
 	_on_air = {}
 	director.drop_all("hush")
 	_drawer.stand_down()
@@ -269,7 +271,7 @@ func step(delta: float) -> void:
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
-	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false))
+	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false), rule.get("to_end", false))
 	_on_air = row if director.must_be_read(row, director.last_pick.moment) else {}
 	_up_for = 0.0
 	if Director.question(row) != "":
