@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const Director := preload("res://src/core/line_director.gd")
 const LineRows := preload("res://src/core/line_rows.gd")
@@ -24,6 +25,8 @@ const WAIT_S := 30.0
 const HELD_S := 6.0
 const PRESSED_S := 8.0
 const TURN_S := 1.0
+# Long enough to stand on the screen well past the first words' latest moment.
+const LONG_WORDS := "I have a great many things to say about the state of this floor, the weather, the pay and the soup."
 
 var _t := T.new("waking_first_words_test")
 
@@ -108,7 +111,6 @@ func _next_phase() -> void:
 	var game = await _at_the_arena()
 	var director = game.ctx.lines.director
 	var said := _needs_of_said(game)
-	game.ctx.lines.hush(HELD_S)
 	game.flow.enter_boss(Vector3.ZERO)
 	var mod = Harness.module(game, WORLD)
 	await _wait(game, 1.0)
@@ -126,8 +128,8 @@ func _next_phase() -> void:
 
 
 # Seconds until a boss's line starts, or -1, the ball hit twice a second all the while so that no
-# quiet instant comes. Counted from the first tick on which `from` is true.
-func _under_blows(game, from: Callable, longest: float) -> float:
+# quiet instant comes. Counted from the first tick on which `from` is true; `each` hears the seconds since.
+func _under_blows(game, from: Callable, longest: float, each := Callable()) -> float:
 	var picked := [false]
 	var heard := func(_id: String, moment: String):
 		if moment == "boss_beat":
@@ -143,6 +145,8 @@ func _under_blows(game, from: Callable, longest: float) -> float:
 		await physics_frame
 		if began < 0 and from.call():
 			began = tick
+		if began >= 0 and each.is_valid():
+			each.call(float(tick - began) / rate)
 		if picked[0]:
 			after = float(tick - began) / rate if began >= 0 else -1.0
 			break
@@ -153,9 +157,15 @@ func _under_blows(game, from: Callable, longest: float) -> float:
 func _never_quiet() -> void:
 	var game = await _at_the_arena()
 	game.flow.enter_boss(Vector3.ZERO)
-	var after := await _under_blows(game, func(): return game.player.state.grounded, WAIT_S)
-	_t.check("with no quiet instant the first words still come, %d s after the ball stood" % int(PRESSED_S),
-		after >= PRESSED_S - 0.5 and after <= PRESSED_S + 4.0, "%.1f s" % after)
+	var drawer = game.find_children("*", "", true, false).filter(func(node): return node.get_script() == MossBubble)[0]
+	var talking := [false]
+	var talk := func(since: float):
+		if since >= PRESSED_S - 1.0 and not talking[0]:
+			talking[0] = true
+			drawer.say_line("moss", LONG_WORDS, true)
+	var after := await _under_blows(game, func(): return game.player.state.grounded, WAIT_S, talk)
+	_t.check("with no quiet instant and somebody talking the first words still come, %d s after the ball stood" % int(PRESSED_S),
+		talking[0] and after >= PRESSED_S - 0.5 and after <= PRESSED_S + 0.5, "%.1f s" % after)
 	game.free()
 	await physics_frame
 
