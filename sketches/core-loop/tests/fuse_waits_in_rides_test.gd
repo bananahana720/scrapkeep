@@ -256,7 +256,7 @@ func _round(stage: int, hz: int, left: float) -> void:
 	if not _game.player.get("carried_by"):
 		return
 	_t.check(name + ": the screen speaks in the tube as before", not _game.ctx.carry.quiet())
-	_game.player.reset_to(_game.ctx.terrain.spawn_point(stage) + Vector3.UP * 60.0, Vector3(0.0, 0.0, FAST_MPS))
+	_game.player.reset_to(_game.ctx.terrain.spawn_point(stage) + Vector3.UP * 50.0, Vector3(0.0, 0.0, FAST_MPS))
 	for i in hz:
 		if red.fuse_left() >= 0.0:
 			break
