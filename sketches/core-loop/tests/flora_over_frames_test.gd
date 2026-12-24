@@ -32,7 +32,7 @@ func _run() -> void:
 		if not _t.check("%s has its plants' holder" % map.title, ahead != null):
 			continue
 		if stage % 2 == 0:
-			_t.check("%s: its plants come by themselves" % map.title, await _until(ahead.planted), "%d frames" % FRAMES_MAX)
+			_t.check("%s: its plants come by themselves" % map.title, await _until(ahead.planted), "within %d frames" % FRAMES_MAX)
 		else:
 			terrain.use(stage)
 			_t.check("%s: entered at once, all its plants stand" % map.title, ahead.planted())
