@@ -62,11 +62,9 @@ func _run() -> void:
 	for how in raised:
 		boss.hp = boss.max_hp
 		var shown := await _shows(raised[how])
-		_t.check("%s that counts is marked" % how, shown.lights > 0 or shown.frames > 0, str(shown))
+		_t.check("%s that counts is marked" % how, shown.lights > 0 or shown.marks > 0, str(shown))
 		if how == "a gun hit":
 			_t.check("a gun hit that counts starts the vanes", shown.vanes, str(shown))
-		elif how in ["a ram", "a slam", "a harpoon smash"]:
-			_t.check("%s that counts draws the comic frame" % how, shown.frames == 1, str(shown))
 	_stand_ahead()
 	var hull := boss.find_child("MinibossHull", true, false) as MeshInstance3D
 	var paint := hull.get_surface_override_material(0) as StandardMaterial3D
@@ -93,8 +91,8 @@ func _run() -> void:
 	boss.enter_phase(2)
 	for how in raised:
 		var shown := await _shows(raised[how])
-		_t.eq("%s while it turns: no light, mark, comic frame or vanes" % how, shown,
-			{"lights": 0, "marks": 0, "frames": 0, "vanes": false})
+		_t.eq("%s while it turns: no light, mark or vanes" % how, shown,
+			{"lights": 0, "marks": 0, "vanes": false})
 	# The one answer of a hit that changes nothing, against the same hit that counts.
 	for kind in ["ram", "slam", "cannon"]:
 		boss.enter_phase(2)
@@ -144,13 +142,11 @@ func _shows(blow: Callable) -> Dictionary:
 	var vanes: Node = _game.presentation.panel_fx.find_child("InductionVanes", true, false)
 	for leap in vanes.get_children().filter(func(child): return child.has_method("busy")):
 		leap.clear()
-	# A heavy ball, which is when a blow gets the comic frame.
+	# A heavy ball, which gets the most light.
 	player_fx.might = 1.0
 	var marks: int = vfx.spawned.get("enemy_struck", 0)
-	var frames: int = player_fx.spawned.get("impact_frame", 0)
 	blow.call()
 	# The vanes are told at once; with nothing fitted to leap from they are put away again on the next frame.
 	var leaping := vanes.get_children().any(func(child): return child.has_method("busy") and child.busy())
 	await process_frame
-	return {"vanes": leaping, "lights": int(vfx.hit_light.live()), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks,
-		"frames": int(player_fx.spawned.get("impact_frame", 0)) - frames}
+	return {"vanes": leaping, "lights": int(vfx.hit_light.live()), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks}

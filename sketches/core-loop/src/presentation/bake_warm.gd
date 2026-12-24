@@ -493,7 +493,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
 			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
 			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
-			"hero_chunks_hull", "misc_harpoon", "misc_word_ring", "misc_canvas",
+			"hero_chunks_hull", "misc_harpoon", "misc_word_ring",
 		]:
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
 
@@ -965,12 +965,6 @@ func _step_combat_group(group_id: String) -> Node3D:
 			pool_mi.mesh = EnemyBossCraft.swarm_pool_disc(WardenSwarm.POOL_RADIUS, WardenSwarm.POOL_THICKNESS)
 			pool_mi.material_override = EnemyBossCraft.swarm_pool_material()
 			holder.add_child(pool_mi)
-		"misc_canvas":
-			var pres: Node = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
-			if pres != null:
-				var pfx: Variant = pres.get("player_fx")
-				if pfx != null and pfx.has_method("warm_canvas"):
-					pfx.warm_canvas()
 	_uncull(holder)
 	return holder
 

@@ -10,7 +10,6 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -127,7 +126,6 @@ var _pip_mat: Material
 var _chain := 0
 var _chain_rung := 0
 var _pip_pop := 0.0
-var edge: Control
 var scrape: HitScrape
 var _root_cached: Node = null
 var might := 0.0
@@ -251,12 +249,10 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	_build_pips()
 	var layer := CanvasLayer.new()
-	layer.name = "EdgeFlashLayer"
+	layer.name = "HitScrapeLayer"
 	# Under the instruments: a hit must not hide how much health is left.
 	layer.layer = 0
 	add_child(layer)
-	edge = EdgeFlash.new()
-	layer.add_child(edge)
 	scrape = HitScrape.new()
 	scrape.setup(ctx.camera, player)
 	layer.add_child(scrape)

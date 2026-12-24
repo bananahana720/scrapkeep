@@ -4,7 +4,6 @@ const Game := preload("res://src/game.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -43,9 +42,6 @@ func _reset_motion() -> void:
 	_juice.rumble_log.clear()
 	_juice.hook_log.clear()
 	_stops.clear()
-	if _juice.vfx != null and _juice.vfx.edge != null:
-		_juice.vfx.edge.alpha = 0.0
-		_juice.vfx.edge._left = 0.0
 
 
 func _check_comfort_zero_gate(cam, juice) -> bool:
@@ -56,17 +52,13 @@ func _check_comfort_zero_gate(cam, juice) -> bool:
 	cam._bank_kick = 0.0
 	juice._last_shot_feel_ms = -10000
 	juice.rumble_log.clear()
-	if juice.vfx != null and juice.vfx.edge != null:
-		juice.vfx.edge.alpha = 0.0
-		juice.vfx.edge._left = 0.0
 	_game.events.shot_fired.emit("rapid_laser", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 	_game.events.carved.emit(Vector3.ZERO, 0.8, 22.0)
 	_game.events.slammed.emit(Vector3.ZERO, 1.2, 1.0)
-	var edge_alpha: float = juice.vfx.edge.alpha if juice.vfx != null and juice.vfx.edge != null else 0.0
 	var rumble_fired: bool = juice.rumble_log.any(func(r: Array): return bool(r[4]))
 	return cam.kick_offset().length() <= 0.0001 and absf(cam.fov_punch()) <= 0.0001 \
 		and cam.shake_amplitude() <= 0.0001 and absf(cam._bank_kick) <= 0.0001 \
-		and edge_alpha <= 0.0001 and not rumble_fired
+		and not rumble_fired
 
 
 func _run() -> void:
@@ -171,8 +163,6 @@ func _run() -> void:
 		_juice.flush()
 		var heavy_stop: float = float(_stops[0]) if not _stops.is_empty() else 0.0
 		var heavy_zoom: float = absf(_cam.fov_punch())
-		var rim_alpha: float = _juice.vfx.edge.alpha if _juice.vfx != null and _juice.vfx.edge != null else 0.0
-		var rim_band: float = _juice.vfx.edge.band_fraction() if _juice.vfx != null and _juice.vfx.edge != null else 1.0
 		_juice.squash(0.35, Vector3.UP)
 		var min_squash := 0.35
 		for _step in 40:
@@ -198,15 +188,13 @@ func _run() -> void:
 		_reset_motion()
 		_juice._on_redline_blast(_game.player.ball_position(), 25.0)
 		var redline_zoom: float = absf(_cam.fov_punch())
-		var redline_rim: float = _juice.vfx.edge.alpha if _juice.vfx != null and _juice.vfx.edge != null else 0.0
 		metrics[mode] = {
 			"heavy_stop": heavy_stop, "shatter_stop": shatter_stop, "heavy_zoom": heavy_zoom,
-			"rim_alpha": rim_alpha, "rim_band": rim_band,
 			"overshoot": -min_squash, "boost_slow": boost_fov_slow, "boost_fast": boost_fov_fast,
-			"shot_kick": shot_kick, "redline_zoom": redline_zoom, "redline_rim": redline_rim,
+			"shot_kick": shot_kick, "redline_zoom": redline_zoom,
 		}
-		print("TELEMETRY %s: heavy_stop=%.1fms shatter_stop=%.1fms zoom=%.2f rim=%.2f(band=%.2f) overshoot=%.3f boost=%.2f->%.2f shot_kick=%.3f redline_zoom=%.2f" % [
-			mode, heavy_stop, shatter_stop, heavy_zoom, rim_alpha, rim_band, -min_squash, boost_fov_slow, boost_fov_fast, shot_kick, redline_zoom])
+		print("TELEMETRY %s: heavy_stop=%.1fms shatter_stop=%.1fms zoom=%.2f overshoot=%.3f boost=%.2f->%.2f shot_kick=%.3f redline_zoom=%.2f" % [
+			mode, heavy_stop, shatter_stop, heavy_zoom, -min_squash, boost_fov_slow, boost_fov_fast, shot_kick, redline_zoom])
 
 	_t.check("all 3 presets sit in 45-58ms heavy hitstop band and are distinct (comic > snap > overdrive)",
 		metrics["comic"]["heavy_stop"] >= 45.0 and metrics["comic"]["heavy_stop"] <= 58.0
@@ -223,21 +211,11 @@ func _run() -> void:
 		metrics["overdrive"]["boost_fast"] > metrics["overdrive"]["boost_slow"] + 1.0
 		and absf(metrics["snap"]["boost_fast"] - metrics["snap"]["boost_slow"]) < 0.05,
 		"overdrive %.2f->%.2f; snap %.2f->%.2f" % [metrics["overdrive"]["boost_slow"], metrics["overdrive"]["boost_fast"], metrics["snap"]["boost_slow"], metrics["snap"]["boost_fast"]])
-	_t.check("peripheral rim flash keeps center ScreenRegions clear",
-		metrics["comic"]["rim_alpha"] > 0.1 and metrics["comic"]["rim_band"] <= 0.11
-		and metrics["comic"]["redline_rim"] > 0.1 and metrics["comic"]["redline_zoom"] > 3.0)
-	if _juice.vfx != null and _juice.vfx.edge != null:
-		var edge = _juice.vfx.edge
-		edge.size = Vector2(1280.0, 720.0)
-		var clear: Rect2 = edge.center_clear_rect()
-		var center_box := Rect2(Vector2(256.0, 144.0), Vector2(768.0, 432.0))
-		_t.check("edge_flash center_clear_rect encloses central 60% play region", clear.encloses(center_box),
-			"clear=%s center=%s" % [clear, center_box])
-
+	_t.check("a heat blast of the player's own zooms the lens", metrics["comic"]["redline_zoom"] > 3.0)
 	for lvl in [0.0, 0.5, 1.0]:
 		_juice.set_comfort("punch", lvl)
 		_juice.set_comfort("shake", 0.0)
-		_t.check("comfort(shake)==0 zeroes all motion/rumble/rim_flash in %s" % _juice.punch_mode(),
+		_t.check("comfort(shake)==0 zeroes all motion and rumble in %s" % _juice.punch_mode(),
 			_check_comfort_zero_gate(_cam, _juice))
 		_juice.set_comfort("shake", 1.0)
 		_juice.set_comfort("hitstop", 0.0)
@@ -251,22 +229,10 @@ func _run() -> void:
 		_game.events.shot_fired.emit("rapid_laser", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 		_game.events.carved.emit(Vector3.ZERO, 0.8, 22.0)
 		_game.events.slammed.emit(Vector3.ZERO, 1.2, 1.0)
-		var rm_edge: float = _juice.vfx.edge.alpha if _juice.vfx != null and _juice.vfx.edge != null else 0.0
-		_t.check("reduced_motion==true zeroes camera motion and kinetic rim_flash in %s" % _juice.punch_mode(),
+		_t.check("reduced_motion==true zeroes camera motion in %s" % _juice.punch_mode(),
 			_cam.reduced_motion and _cam.kick_offset().length() <= 0.0001
-			and absf(_cam.fov_punch()) <= 0.0001 and absf(_cam._bank_kick) <= 0.0001
-			and rm_edge <= 0.0001)
+			and absf(_cam.fov_punch()) <= 0.0001 and absf(_cam._bank_kick) <= 0.0001)
 		_juice.set_reduced_motion(false)
-
-	_juice.set_comfort("punch", 0.0)
-	_juice.set_comfort("shake", 1.0)
-	_reset_motion()
-	FlashGuard.on = true
-	_juice._rim_flash(Color.WHITE, 1.0)
-	var guarded_alpha: float = _juice.vfx.edge.alpha if _juice.vfx != null and _juice.vfx.edge != null else 0.0
-	FlashGuard.on = false
-	_t.check("FlashGuard caps peripheral rim flash alpha", guarded_alpha <= FlashGuard.info(1.0) + 0.0001 and guarded_alpha > 0.0,
-		"guarded_alpha=%.3f" % guarded_alpha)
 
 	# Planted comfort-override mutant: if camera.motion_scale ignores comfort("shake")==0, the gate MUST fail.
 	_juice.set_comfort("punch", 1.0)
