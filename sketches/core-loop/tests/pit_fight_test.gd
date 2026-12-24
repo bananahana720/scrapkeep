@@ -78,6 +78,9 @@ const LOOK_SECONDS := 15.0
 const BAR := [[14.0, 0.0, "slam"], [20.0, -4.0, "slam"], [24.0, 4.0, "slam"], [34.0, 0.0, "slam"], [24.0, 0.0, "high"]]
 const HEFT := 3.0
 const CREW_OUT := 85.0
+# A ball far out, and one that stands near the hoist and beside its ramps.
+const FAR := 160.0
+const NEAR := 30.0
 const KEPT := 0.9
 const SLOWEST_OUT := 15.0
 
@@ -124,7 +127,7 @@ func _initialize() -> void:
 	if t.check("the Pit's Warden rides the hoist", pit != null):
 		if _plays("seated"):
 			_seated()
-		# Before anything rolls in: a ball within CALL_REACH wakes the Warden for the rest of the run.
+		# Before anything rolls in: a ball on a ramp wakes the Warden for the rest of the run.
 		if _plays("wake"):
 			await _wakes()
 		if _plays("lid"):
@@ -366,27 +369,34 @@ func _say_dish(part: String) -> void:
 	print("%s: dish %.1f deep, %.1f out" % [part, pit.rig.dish_depth, pit.rig.dish_radius])
 
 
-# The Warden wakes when the ramps are first called, and a crew already on them walks away.
+# The Warden wakes when the ball is first on its way up a ramp, and a crew already on one walks away.
 func _wakes() -> void:
 	_say_dish("wake")
 	var rig = pit.rig
 	var locks = game.flow.gate
 	var out: Vector3 = rig.bearings[0]
-	var far: Vector3 = rig.global_position + out * (Fight.CALL_REACH + 30.0)
+	var far: Vector3 = rig.global_position + out * FAR
 	far.y = game.ctx.terrain.height(far.x, far.z) + 1.05
 	player.source.hold = {}
 	player.reset_to(far)
 	await physics_frame
 	var asleep: bool = not game.flow.engaged() and pit.job(warden) == ""
+	var near: Vector3 = rig.global_position - (out + rig.bearings[1]).normalized() * NEAR
+	near.y = game.ctx.terrain.height(near.x, near.z) + 1.05
+	player.reset_to(near)
+	for i in 4:
+		await physics_frame
+	asleep = asleep and not game.flow.engaged() and pit.job(warden) == ""
 	game.ctx.calm = false
 	locks.row = LockRows.row("park_pit")
 	locks.call_wave(0, rig.global_position + out * CREW_OUT)
 	locks.lock_state = "fighting"
 	var crew: Array = locks.crew_alive()
 	var before := crew.map(func(e): return Vector2(e.global_position.x - rig.global_position.x, e.global_position.z - rig.global_position.z).length())
-	var near: Vector3 = rig.global_position + out * (Fight.CALL_REACH - 5.0)
-	near.y = game.ctx.terrain.height(near.x, near.z) + 1.05
-	player.reset_to(near)
+	# Up the other ramp, clear of the crew.
+	var up: Vector3 = rig.global_position + rig.bearings[1] * Rig.FLARE_FROM
+	up.y = rig.ground.height(up.x, up.z) + 1.05
+	player.reset_to(up, -rig.bearings[1] * SPEEDS[0])
 	for i in 4:
 		await physics_frame
 	t.check("the Warden wakes when the job is first said",

@@ -15,6 +15,8 @@ const Fight := preload("res://src/combat/pit_fight.gd")
 const TOP := 10
 const NEAR := 70.0
 const CIRCLE := 48.0
+# Where the ball waits for the park's own packs.
+const OUTSIDE := 145.0
 const PHASE_SECONDS := 20.0
 # Crews that stood here when the Warden woke get this long to roll off.
 const LEAVE_SECONDS := 6.0
@@ -87,9 +89,9 @@ func _stand(r: float, speed := 0.0) -> void:
 	player.reset_to(at, out.cross(Vector3.UP) * speed)
 
 
-# The park sends its own packs before the ball has come near enough to wake anything.
+# The park sends its own packs before the ball has gone to the Warden.
 func _crews_first() -> int:
-	_stand(Fight.CALL_REACH + 15.0)
+	_stand(OUTSIDE)
 	for i in roundi(12.0 * Engine.physics_ticks_per_second):
 		await physics_frame
 	return _crews().size()
@@ -99,7 +101,15 @@ func _crews() -> Array:
 	return get_nodes_in_group("enemy").filter(func(e): return e.has_meta("pack_seq") and not e.is_dead())
 
 
+# The ball goes up a ramp, and then rounds the hoist.
 func _wake() -> void:
+	var asleep: bool = not game.flow.engaged()
+	var up: Vector3 = pit.rig.global_position + pit.rig.bearings[1] * CIRCLE
+	up.y = pit.rig.ground.height(up.x, up.z) + 1.05
+	player.reset_to(up, -pit.rig.bearings[1] * 12.0)
+	for i in 4:
+		await physics_frame
+	t.check("the ball on its way up a ramp wakes the Warden", asleep and game.flow.engaged())
 	_stand(CIRCLE, 12.0)
 	for i in roundi(LEAVE_SECONDS * Engine.physics_ticks_per_second):
 		await physics_frame
