@@ -91,20 +91,43 @@ no FAIL line
 no SCRIPT ERROR line
 ```
 
-Note: 6 of 6 logs say a native library could not be opened (slower script path).
+## caisson_hit_test, run 3
 
-## Table (6 of 8 runs finished)
+Exit code 1 (18:30:00 to 18:56:14 UTC)
+
+```
+caisson_hit_test: FAIL (3 of 123 checks)
+[mouth 1, 60 Hz: after a landing that hits nothing W never pushes back or sideways] 78 degrees off the travel, swung 0 from the landing -> FAIL
+[mouth 1, 90 Hz: after a landing that hits nothing W never pushes back or sideways] 47 degrees off the travel, swung 0 from the landing -> FAIL
+[mouth 2, 120 Hz: after a landing that hits nothing W never pushes back or sideways] 66 degrees off the travel, swung 0 from the landing -> FAIL
+no SCRIPT ERROR line
+LANDING mouth 0 at 60 Hz: landed true, push against travel at most 33 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 1 at 60 Hz: landed true, push against travel at most 78 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 2 at 60 Hz: landed true, push against travel at most 3 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 0 at 90 Hz: landed true, push against travel at most 6 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 1 at 90 Hz: landed true, push against travel at most 47 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 2 at 90 Hz: landed true, push against travel at most 1 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 0 at 120 Hz: landed true, push against travel at most 7 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 1 at 120 Hz: landed true, push against travel at most 4 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 2 at 120 Hz: landed true, push against travel at most 66 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 0 at 90 Hz: landed true, push against travel at most 166 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+```
+
+Note: 7 of 7 logs say a native library could not be opened (slower script path).
+
+## Table (7 of 8 runs finished)
 
 | check | runs red / runs made |
 |---|---|
-| caisson_hit_test, whole run (exit not 0 or SCRIPT ERROR) | 2 / 2 |
-| caisson_hit_test: mouth 1, 120 Hz: after a landing that hits nothing W never pushes back or sideways | 1 / 2 |
-| caisson_hit_test: mouth 1, 60 Hz: after a landing that hits nothing W never pushes back or sideways | 2 / 2 |
-| caisson_hit_test: mouth 1, 90 Hz: after a landing that hits nothing W never pushes back or sideways | 2 / 2 |
+| caisson_hit_test, whole run (exit not 0 or SCRIPT ERROR) | 3 / 3 |
+| caisson_hit_test: mouth 1, 120 Hz: after a landing that hits nothing W never pushes back or sideways | 1 / 3 |
+| caisson_hit_test: mouth 1, 60 Hz: after a landing that hits nothing W never pushes back or sideways | 3 / 3 |
+| caisson_hit_test: mouth 1, 90 Hz: after a landing that hits nothing W never pushes back or sideways | 3 / 3 |
+| caisson_hit_test: mouth 2, 120 Hz: after a landing that hits nothing W never pushes back or sideways | 1 / 3 |
 | tube_mouth_test, whole run (exit not 0 or SCRIPT ERROR) | 2 / 2 |
 | tube_mouth_test: at 90 a second a ball from anywhere in front comes in | 2 / 2 |
 | water_tube_test, whole run (exit not 0 or SCRIPT ERROR) | 0 / 2 |
 
 A check not named in the table was red in no finished run.
 
-Not finished yet: caisson_hit_test run 3, caisson_hit_test run 4.
+Not finished yet: caisson_hit_test run 4.
