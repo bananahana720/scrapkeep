@@ -60,6 +60,8 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 	"world/world.gd:_hold_ride", "world/world.gd:_contraption_fact",
 	# An arena fence is a wall: the ball bounces off it.
 	"world/stage_locks.gd:_ride_fence",
+	# `carry` there is the rising air's own clock; the lift goes to the ball as a contraption fact.
+	"world/contraptions.gd:step",
 	# `course.shove` is a force already held to `EventDirector.never_brake`.
 	"world/activities.gd:_watch_surge"]
 # A push that only adds speed along the ball's own way.
