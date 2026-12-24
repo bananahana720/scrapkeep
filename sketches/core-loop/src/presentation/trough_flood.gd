@@ -14,7 +14,8 @@ const FALL := preload("res://src/world/trough_fall.gdshader")
 # Water bursts over the rims this far in front of the head, so the rider sees it overtake before it arrives.
 const RIM_AHEAD_M := 26.0
 const HEARD_FROM_M := 170.0
-const HEAD_UP_M := 2.5
+# The spray leaves the crest this far over the boards, and leans up the outside wall with it.
+const HEAD_UP_M := 3.4
 # The broken edge drips from the moment it breaks, and pours while the flood goes over it.
 const DRIP := 0.4
 # How much faster than the ball the water has to run before it splashes past it.
@@ -130,10 +131,12 @@ func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float)
 	_sheets[0].material_override.set_shader_parameter("gone_m", _gone(ride) if live else Vector2.ZERO)
 	_shell.set_shader_parameter("front_m", ride.trough_front if live else DRY_M)
 	if live:
-		var slip := velocity.dot(ride.line().tangent(ride.line().locate(ball).x)) - FLOW_MPS
+		var at_m: float = ride.line().locate(ball).x
+		var slip := velocity.dot(ride.line().tangent(at_m)) - FLOW_MPS
 		_slip = lerpf(_slip, slip, 1.0 - exp(-4.0 * delta))
 		for sheet in _sheets:
 			sheet.material_override.set_shader_parameter("slip_mps", _slip)
+			sheet.material_override.set_shader_parameter("ball_back_m", ride.front - at_m)
 	if live:
 		_drift.show_ride(ride, ball, delta)
 	elif not still():
@@ -170,7 +173,11 @@ func _show_head(ride: TroughRide, ball: Vector3) -> void:
 		return
 	var over := ride.line()
 	var near := 1.0 - clampf(absf(over.locate(ball).x - ride.front) / HEARD_FROM_M, 0.0, 1.0)
-	_head.transform = Transform3D(_facing(over.tangent(ride.front)), over.at(ride.front) + Vector3.UP * HEAD_UP_M)
+	var facing := _facing(over.tangent(ride.front))
+	var lean := 0.0 if ride.on_ground_line else _trough.lean(ride.front)
+	var foot := over.at(ride.front) if ride.on_ground_line else _trough.on_wall(ride.front, lean)
+	var off_wall := Vector3.UP * cos(lean) - over.side(ride.front) * sin(lean)
+	_head.transform = Transform3D(facing.rotated(facing.z, lean * signf(over.side(ride.front).dot(facing.x))), foot + off_wall * HEAD_UP_M)
 	_head.set_level(near)
 	var d := minf(ride.front + RIM_AHEAD_M, over.total)
 	var arcs := _trough.arcs(d)

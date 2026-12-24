@@ -37,6 +37,8 @@ const float FRAYS_M = 7.0;
 uniform float tongue_m = 14.0;
 // Metres a second the ball runs faster than the water. Below 0 the water overtakes it and the V points ahead.
 uniform float slip_mps = 0.0;
+// Metres the ball is behind the front, below 0 while the flood has yet to reach it.
+uniform float ball_back_m = -1000.0;
 
 // The current, and the crest that outruns it and falls over itself.
 const float FLOW_MPS = 24.0;
@@ -95,6 +97,9 @@ void vertex() {
 	vec3 sight = CAMERA_POSITION_WORLD - horde_sight_ball.xyz;
 	float share = clamp(dot(at - horde_sight_ball.xyz, sight) / max(dot(sight, sight), 0.01), 0.0, 1.0);
 	float open = step(0.001, horde_sight_ball.w) * (1.0 - smoothstep(NEAR_M, NEAR_OUT_M, distance(at, horde_sight_ball.xyz + sight * share)));
+	// What lies beyond the ball, seen from the eye, hides nothing: a flood that still has to come stands at its full height.
+	float beyond = dot(at - horde_sight_ball.xyz, sight) / max(length(sight), 0.1);
+	open *= max(smoothstep(-5.0, -1.0, beyond), smoothstep(-2.0, 2.0, ball_back_m));
 	clear = open;
 	float half_m = max(max(held, wide_half_m * wide), FILM_HALF_M * film * smoothstep(-tongue_m, -tongue_m * 0.4, back_m));
 	float body = smoothstep(0.3, 1.2, deep_m);
@@ -145,6 +150,11 @@ void vertex() {
 	half_at = half_m;
 }
 
+float head_lumps(vec2 at) {
+	return smoothstep(0.36, 0.64, textureLod(water_waves, vec2((at.x + TIME * 5.0) / 23.0, at.y / 17.0), 2.0).b * 0.6
+			+ textureLod(water_waves, vec2((at.x + TIME * 7.0) / 9.0, at.y / 7.0) + 0.3, 2.0).b * 0.4);
+}
+
 void fragment() {
 	if (UV.x > gone_m.x && UV.x < gone_m.y) {
 		discard;
@@ -174,18 +184,20 @@ void fragment() {
 	// It gathers along the boards, and thickest where the breaker has just been.
 	float wake_m = max(back_m - LIP_AT_M.y, 0.0);
 	cover = max(cover, 0.80 * (1.0 - smoothstep(0.15, 1.3, to_edge + (strings - 0.5) * 1.6)) * body);
-	cover = max(cover, mix(0.96, 0.0, smoothstep(1.5, 24.0, wake_m + (strings - 0.5) * 16.0)));
+	cover = max(cover, mix(0.96, 0.0, smoothstep(1.5, 24.0, wake_m + (0.5 - strings) * 34.0)));
 	cover += (fine - 0.5) * 0.5 * smoothstep(0.02, 0.3, cover);
 
-	// The breaker: its lip is the whitest thing here. Under it the water stands dark and steep, with threads of foam that
+	// The breaker: its lip is one bright roll. Under it the water stands dark, smooth and steep, with threads of foam that
 	// fall down its face, and it beats white on the boards at its foot.
 	float face = (1.0 - smoothstep(LIP_AT_M.y - 1.0, LIP_AT_M.y - 0.2, back_m)) * (1.0 - clear);
-	float threads = texture(water_foam, vec2(at.x + TIME * 7.0, at.y) / vec2(7.0, 1.5) + 0.13).r * 0.6 + texture(water_foam, vec2(at.x + TIME * 9.0, at.y) / vec2(3.0, 0.8)).g * 0.4;
-	float hangs = smoothstep(0.25, 0.85, up_share + (threads - 0.5) * 0.7);
-	float beats = 1.0 - smoothstep(0.2, 0.8, back_m + (threads - 0.5) * 0.7);
-	cover = mix(cover, max(mix(0.72 * smoothstep(0.42, 0.75, threads), 0.98, hangs), 0.9 * beats), face);
-	float lip = smoothstep(LIP_AT_M.x, LIP_AT_M.y, back_m) * (1.0 - smoothstep(LIP_AT_M.y + 1.0, LIP_AT_M.z, back_m)) * (1.0 - clear);
-	float under = face * (1.0 - hangs) * smoothstep(0.3, 1.2, back_m);
+	float threads = texture(water_foam, vec2(at.x + TIME * 7.0, at.y) / vec2(31.0, 2.6) + 0.13).r * 0.6 + texture(water_foam, vec2(at.x + TIME * 9.0, at.y) / vec2(17.0, 1.2)).b * 0.4;
+	float hangs = smoothstep(0.62, 0.74, up_share + (threads - 0.5) * 0.8);
+	float beats = 1.0 - smoothstep(0.5, 1.1, back_m + (threads - 0.5) * 1.6);
+	cover = mix(cover, max(0.95 * smoothstep(0.54, 0.70, threads), max(hangs, beats)), face);
+	float lip = smoothstep(LIP_AT_M.x, LIP_AT_M.y, back_m) * (1.0 - smoothstep(LIP_AT_M.y + 1.5, LIP_AT_M.z, back_m + (strings - 0.5) * 7.0)) * (1.0 - clear);
+	cover = max(cover, lip * (1.0 - face));
+	float under = face * (1.0 - max(hangs, beats));
+	float roll = max(face * max(hangs, beats), lip * (1.0 - face));
 	cover += loose * 0.4;
 
 	vec3 ball = VERTEX - (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
@@ -197,23 +209,28 @@ void fragment() {
 	WaterRun w = water_run(at, TIME * FLOW_MPS, 3.4);
 	w.lean = (ridges.xy * vec2(0.22, 1.1) + vec2(stands.y, 0.0)) * body;
 	w.lean.y -= 0.7 * at_m.y / max(half_at * half_at, 1.0) * deep_at;
+	// Lumps of foam roll over in the lip and at its foot: light on their tops, dark in between.
+	vec2 rolling = vec2(back_m + extra_m, at_m.y);
+	float lumps = head_lumps(rolling);
+	if (roll > 0.01) {
+		w.lean += vec2(lumps - head_lumps(rolling + vec2(0.3, 0.0)), head_lumps(rolling + vec2(0.0, 0.3)) - lumps) / 0.3 * 0.9 * roll;
+	}
 	w.lean += wake.yz * vec2(way, 1.0);
 	// Along the boards it climbs a finger's breadth, and that wet rim catches the sky.
 	w.lean.y += sign(at_m.y) * 0.8 * (1.0 - smoothstep(0.05, 0.6, to_edge)) * body;
 	// Between the foam it is smooth, so at a flat angle the sky lies in it, also in the shade.
-	w.chop = mix(0.34, 0.9, max(lip, face));
+	w.chop = mix(0.34, 0.6, roll);
 	w.cover = cover * mix(1.0, 0.75, clear * (1.0 - min(wake.x, 1.0)));
 	w.stirred = 1.0;
 	// Silt is dark where it is deep, and lighter where it runs thin over the boards.
 	w.crest = mix(0.62, 0.10, smoothstep(0.0, 2.2, to_edge)) + ridges.z * 0.8;
-	w.coarse = 0.7 * max(lip, face);
-	w.airy = mix(0.55, 0.95, max(lip, face));
+	w.coarse = 0.7 * roll;
+	w.airy = mix(0.55, 1.0, max(roll, face));
 	w.gloss = 1.0;
 	w.swallows = mix(1.2, 2.6, smoothstep(0.0, 1.0, to_edge));
 	WaterFace f = water_face(w, mat3(way_along, way_side, way_up), VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-	// Lumps of foam roll over in the lip, and under it there is little light.
-	float lumps = surge_lumps(back_m + extra_m, at_m.y, TIME, 2.0);
-	ALBEDO = f.albedo * mix(1.0, mix(0.72, 1.08, lumps), max(lip, face)) * (1.0 - 0.45 * under);
+	// Under the lip there is little light.
+	ALBEDO = f.albedo * mix(1.0, mix(0.42, 1.12, lumps), roll) * (1.0 - 0.45 * under);
 	EMISSION = f.emission;
 	NORMAL = f.normal;
 	RADIANCE = f.mirror;
