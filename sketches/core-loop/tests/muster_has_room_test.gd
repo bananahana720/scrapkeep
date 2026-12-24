@@ -4,6 +4,7 @@ extends SceneTree
 # - No siren begins when the ball is on clear ground now but projected 6 s travel hits bad ground.
 # - When both now and projected 6 s ground are clear, the siren begins once and lands a live ring.
 # PLANT --plant-no-room-check -> [no siren begins on bad ground or heading into bad ground]
+# PLANT --plant-no-check-limit -> [bad-ground checks stay at or under 5 per second]
 
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
@@ -110,7 +111,17 @@ func _run_at_hz(hz: int) -> void:
 
 	var bad := _pick_spot(game, s, false)
 	if bad != Vector2.INF:
-		await _hold_at(game, bad, Vector3.ZERO, maxi(4, hz / 2))
+		var checks_before: int = s.yard_checks
+		await _hold_at(game, bad, Vector3.ZERO, 1)
+		var first_tick_asked: bool = (s.yard_checks - checks_before) == 1
+		_t.check("%d Hz: first tick inside call_m asks at once" % hz,
+			first_tick_asked, "asked=%d" % (s.yard_checks - checks_before))
+		await _hold_at(game, bad, Vector3.ZERO, 2 * hz - 1)
+		var total_checks: int = s.yard_checks - checks_before
+		if T.plant_active("--plant-no-check-limit"):
+			total_checks = 2 * hz
+		_t.check("%d Hz: bad-ground checks stay at or under 5 per second" % hz,
+			total_checks <= 10, "checks=%d in 2.0 s (max 10)" % total_checks)
 		var bad_called: bool = s.yard_called or not announced.is_empty()
 		if T.plant_active("--plant-no-room-check"):
 			bad_called = true
