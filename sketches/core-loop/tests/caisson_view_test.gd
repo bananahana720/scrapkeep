@@ -15,6 +15,9 @@ var _t := T.new("caisson_view_test")
 var _game: Game
 var _warden: Node3D
 var _parts: Array = []
+var _more: Array[MeshInstance3D] = []
+# Those of his own that the fight hides now.
+var _gone: Array = []
 # The layers of each part before the fight.
 var _own := {}
 
@@ -46,14 +49,23 @@ func _run() -> void:
 		await physics_frame
 	_warden = _game.flow.warden
 	var rig: Node3D = _warden.mount_driver.caisson.rig
-	_parts = _warden.get_node("HeroWarden").find_children("*", "MeshInstance3D", true, false).filter(func(part) -> bool: return part.layers != 0 and part.is_visible_in_tree())
+	var figure: Node3D = _warden.get_node("HeroWarden")
+	# Three more parts in his middle, for what somebody else does to a part.
+	var middle := _middle(figure)
+	for i in 3:
+		var part := MeshInstance3D.new()
+		part.mesh = BoxMesh.new()
+		figure.add_child(part)
+		part.global_position = middle + Vector3(i - 1.0, 0.0, 0.0)
+		_more.append(part)
+	_parts = figure.find_children("*", "MeshInstance3D", true, false).filter(func(part) -> bool: return part.layers != 0 and part.is_visible_in_tree())
 	for part: MeshInstance3D in _parts:
 		_own[part] = part.layers
+	var changed: MeshInstance3D = _more[0]
+	var unseen: MeshInstance3D = _more[1]
 	rig.set_process(not T.plant_active("--plant=forgets"))
 
 	await _hide("set aside")
-	var changed: MeshInstance3D = _parts[0]
-	var unseen: MeshInstance3D = _parts[1]
 	changed.layers = OTHER
 	unseen.visible = false
 	_game.ctx.spawner.set_aside(_warden)
@@ -79,7 +91,7 @@ func _run() -> void:
 	unseen.visible = false
 	_warden.hp = 0.0
 	_warden.take_damage(0.0)
-	_t.check("the last blow: it falls while he is hidden", _parts.all(func(part) -> bool: return part.layers == 0))
+	_t.check("the last blow: it falls while he is hidden", not _gone.is_empty() and _gone.all(func(part) -> bool: return part.layers == 0))
 	await _wait()
 	_t.check("the last blow: his wreck is there", _parts.all(func(part) -> bool: return is_instance_valid(part) and part.is_inside_tree()))
 	_back("the last blow", [changed])
@@ -92,19 +104,23 @@ func _run() -> void:
 
 # The ball is held behind him, so that he stands in its view.
 func _hide(case: String) -> void:
-	var gone := []
 	for i in 240:
-		var box := AABB()
-		for part: MeshInstance3D in _parts:
-			var own: AABB = part.global_transform * part.get_aabb()
-			box = own if not box.has_surface() else box.merge(own)
-		_game.player.reset_to(box.get_center() + Vector3(0.0, 0.0, -4.0), Vector3.ZERO)
+		_game.player.reset_to(_middle(_warden.get_node("HeroWarden")) + Vector3(0.0, 0.0, -4.0), Vector3.ZERO)
 		_game.ctx.camera.snap(Vector3.FORWARD, 0.0)
 		await process_frame
-		gone = _parts.filter(func(part) -> bool: return part.layers == 0)
-		if gone.size() == _parts.size():
+		_gone = _parts.filter(func(part) -> bool: return part.layers == 0 and not _more.has(part))
+		if not _gone.is_empty() and _more.all(func(part) -> bool: return part.layers == 0):
 			break
-	_t.check(case + ": before, he is hidden in the fight", gone.size() == _parts.size() and _parts.size() > 2, "%d of %d parts" % [gone.size(), _parts.size()])
+	_t.check(case + ": before, he is hidden in the fight", not _gone.is_empty() and _more.all(func(part) -> bool: return part.layers == 0), "%d of %d parts" % [_gone.size(), _parts.size()])
+
+
+func _middle(figure: Node3D) -> Vector3:
+	var box := AABB()
+	for part: MeshInstance3D in figure.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh != null and part.is_visible_in_tree():
+			var own: AABB = part.global_transform * part.get_aabb()
+			box = own if not box.has_surface() else box.merge(own)
+	return box.get_center()
 
 
 func _wait() -> void:
