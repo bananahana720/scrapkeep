@@ -560,7 +560,7 @@ func _wreck(w) -> Wreck:
 	wreck.global_position = pressure.origin
 	wreck.plan(pilot.shown_position() - pressure.origin, pilot.planar_velocity(), func(at: Vector3) -> float:
 		return w.terrain.height(pressure.origin.x + at.x, pressure.origin.z + at.z) - pressure.origin.y)
-	wreck.stand(pilot, w.fleet.events())
+	wreck.stand(pilot, w.fleet.events(), w.fleet.ctx.destructibles)
 	return wreck
 
 

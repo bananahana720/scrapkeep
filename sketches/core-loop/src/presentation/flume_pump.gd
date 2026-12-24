@@ -73,6 +73,20 @@ const SETTLES := 3.0
 # Worn cream paint says that the player can use it.
 const CREAM := Color("e8e2d5")
 const DROOP := SEATED + ARM_ABOVE_LIP - HANG * HANDLE_SIZE - Driver.REST_HEIGHT / SIZE
+# The lens has its last place only once the picture is posed. What is solid pulls it in before that.
+const AFTER_LENS := 92
+# The plate under the tower's foot and over its hollow, in the model's own size: how high, how wide.
+const SOLES: Array[Vector2] = [Vector2(-0.05, 4.4), Vector2(0.62, 2.35)]
+const SOLE := "5d6a68"
+const RIBS := "8a7a63"
+const RIB := 0.16
+const RIB_COUNT := 8
+# What the spent core flies apart into: plates round it, in two rows.
+const STAVES := 12
+const STAVE := Vector3(2.2, 2.4, 0.14)
+const STAVE_SPREAD := 7.0
+const STAVE_LIFT := 6.0
+const BracedPlate := preload("res://src/presentation/braced_plate.gd")
 const WaterBurst := preload("res://src/presentation/water_burst.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
 const GateView := preload("res://src/presentation/flume_gate_view.gd")
@@ -689,6 +703,7 @@ func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> voi
 	if phase != 3:
 		return
 	_ended = true
+	process_priority = AFTER_LENS
 	_spent.show()
 	# The wreck stands while the player rides out, and goes with the park whichever way they leave.
 	var events = get_parent().fleet.events()
@@ -719,6 +734,7 @@ func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> voi
 		_mark.hide()
 	if wreck == null:
 		return
+	wreck.core_broke.connect(_burst_core)
 	_topple(wreck)
 	var blow := _lid.create_tween()
 	var rests := _drawn(wreck.lid()).origin
@@ -739,12 +755,76 @@ func _topple(wreck: Wreck) -> void:
 	for part in _rig.get_children():
 		if part not in [foot, _lid, _frame, _arm, _spent, _steam]:
 			part.reparent(foot)
+	for at in SOLES:
+		var sole := _sole(at.y)
+		foot.add_child(sole)
+		# The foot node stands at the rim, the tower's own middle lies this far behind it.
+		sole.transform = Transform3D(Basis.IDENTITY, foot.transform.affine_inverse() * (Vector3.UP * at.x))
+		_veil(sole)
 	var tip := func(share: float) -> void: foot.transform = _drawn(wreck.tower(share))
 	var fall := foot.create_tween()
 	fall.tween_method(tip, 0.0, 1.0, wreck.fall_time)
 	fall.tween_callback(_crash.bind(wreck.tower(1.0)))
 	fall.tween_method(tip, 1.0, 0.97, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	fall.tween_method(tip, 0.97, 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+# A round iron plate with ribs and a hub.
+func _sole(radius: float) -> MeshInstance3D:
+	var tool := SurfaceTool.new()
+	var plate := CylinderMesh.new()
+	plate.top_radius = radius
+	plate.bottom_radius = radius
+	plate.height = 0.06
+	plate.radial_segments = 32
+	plate.rings = 0
+	tool.append_from(plate, 0, Transform3D.IDENTITY)
+	var mesh := tool.commit()
+	tool = SurfaceTool.new()
+	var rib := BoxMesh.new()
+	rib.size = Vector3(radius * 0.94, 0.16, RIB)
+	for i in RIB_COUNT:
+		tool.append_from(rib, 0, Transform3D(Basis(Vector3.UP, TAU * i / RIB_COUNT), Vector3.RIGHT.rotated(Vector3.UP, TAU * i / RIB_COUNT) * radius * 0.5))
+	for share: float in [0.22, 0.62, 0.97]:
+		var ring := TorusMesh.new()
+		ring.inner_radius = radius * share - RIB
+		ring.outer_radius = radius * share
+		ring.rings = 32
+		ring.ring_segments = 6
+		tool.append_from(ring, 0, Transform3D.IDENTITY)
+	tool.commit(mesh)
+	mesh.surface_set_material(0, _paint(SOLE))
+	mesh.surface_set_material(1, _paint(RIBS))
+	var sole := MeshInstance3D.new()
+	sole.name = "Sole"
+	sole.mesh = mesh
+	sole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return sole
+
+
+# A fast ball went through the core: its plates fly on with the ball and lie flat where they land.
+func _burst_core() -> void:
+	_spent.hide()
+	var carried: Vector3 = _ball.planar_velocity()
+	var plate := BoxMesh.new()
+	plate.size = STAVE
+	for i in STAVES * 2:
+		var yaw := TAU * (i % STAVES) / STAVES
+		var out := Vector3.BACK.rotated(Vector3.UP, yaw)
+		var row := i / STAVES
+		var stave := BracedPlate.Shard.new()
+		stave.name = "Stave"
+		stave.face = Vector3.BACK
+		stave.speed = carried * lerpf(0.35, 0.8, maxf(0.0, -out.dot(carried.normalized()))) + out * STAVE_SPREAD + Vector3.UP * (STAVE_LIFT + 3.0 * row)
+		stave.spin = Vector3(2.0 + i % 3, i % 5 - 2.0, 1.0 + i % 4)
+		var look := MeshInstance3D.new()
+		look.mesh = plate
+		look.material_override = _paint(RIBS if i % 3 == 0 else SOLE)
+		stave.add_child(look)
+		add_child(stave)
+		stave.transform = Transform3D(Basis(Vector3.UP, yaw), out * 4.3 + Vector3.UP * (1.3 + STAVE.y * row))
+	_play("warden_gate_clunk", global_position + Vector3.UP * 2.0, 0.7, 8.0)
+	FxLibrary.burst(self, "slam_dust", global_position + Vector3.UP, 16, Palette.SLATE)
 
 
 # A place in metres round the pump's middle, for the models drawn SIZE times as large.

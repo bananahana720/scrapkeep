@@ -6,6 +6,9 @@ extends SceneTree
 # `-- --from=0..3` runs one direction alone.
 # PLANT --plant-hollow-wreck -> [what is drawn is solid]
 # PLANT --plant-raised-pipe -> [the pipe that sank stays out of sight]
+# PLANT --plant-hung-tower -> [the tower rests on the floor at both ends]
+# PLANT --plant-early-rule -> [the fallen foot never hides the ball for long]
+# PLANT --plant-hard-core -> [a fast ball goes through the core]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
@@ -16,9 +19,18 @@ const T := preload("res://tests/support/t.gd")
 const RAYS := 120
 # A round piece is a hull with flat sides, and ribs stand out from the models.
 const APART := 1.3
+# Metres: a gap one sees under a piece that lies, and how deep it may be in the sand.
+const HANGS := 0.15
+const BURIED := 1.0
+# So long a part of the wreck may hide the ball, and from this share on it is see-through.
+const HIDES_S := 0.4
+const SEEN := 0.6
+const FAST := 20.0
+const SLOW := 5.0
 var t := T.new("flume_wreck_test")
 var game
 var hz := Engine.physics_ticks_per_second
+var _shapes: Dictionary[Mesh, TriangleMesh] = {}
 
 
 func _initialize() -> void:
@@ -120,6 +132,9 @@ func _win(speed: float, yaw: float) -> void:
 	var top := (pipe.global_transform * pipe.get_aabb()).end.y - middle.y
 	t.check(case + ": the pipe that sank stays out of sight", not pipe.is_visible_in_tree() or top < 0.0, "%.1f m up" % top)
 	_compare(case, view, wreck, middle)
+	_rests(case, view)
+	await _look_past_foot(case, view, wreck, middle)
+	await _meet_core(case, view, wreck, middle)
 	game.flow.retry_stage()
 	await _frames(3)
 	t.check(case + ": it goes with the park", not is_instance_valid(wreck))
@@ -166,3 +181,83 @@ func _compare(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> void
 			unlike.append("%d deg: drawn %.1f (%s), solid %.1f" % [i * 360 / RAYS, seen, what, solid])
 	t.check(case + ": there is a wreck to see", met > RAYS / 2, "%d of %d rays" % [met, RAYS])
 	t.check("what is drawn is solid", unlike.size() <= 2, "%s: %d of %d rays differ: %s" % [case, unlike.size(), RAYS, "; ".join(unlike.slice(0, 6))])
+
+
+# The foot's rim and the thin end both lie on the floor, or a little in it.
+func _rests(case: String, view: Node3D) -> void:
+	var fallen := view.find_child("Fallen", true, false) as Node3D
+	if T.plant_active("--plant-hung-tower"):
+		fallen.position.y += 0.8
+	var gaps := {}
+	for part: MeshInstance3D in fallen.find_children("*", "MeshInstance3D", true, false):
+		if part.name not in ["Column", "Whistle", "WhistleCap"]:
+			continue
+		var end := "foot" if part.name == "Column" else "thin end"
+		for v: Vector3 in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var at := part.global_transform * v
+			gaps[end] = minf(gaps.get(end, INF), at.y - game.ctx.terrain.height(at.x, at.z))
+	t.check("the tower rests on the floor at both ends", gaps.size() == 2 and gaps.values().all(func(gap: float) -> bool: return gap < HANGS and gap > -BURIED), "%s: %s" % [case, gaps])
+
+
+# The ball lies between the core and the fallen foot, and the player looks at the middle from the far side of the foot.
+func _look_past_foot(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> void:
+	if T.plant_active("--plant-early-rule"):
+		view.process_priority = 0
+	var side := wreck.way.cross(Vector3.UP)
+	game.player.source.hold = {}
+	var longest := 0
+	var covered := 0
+	for aside: float in [-3.0, 0.0, 3.0]:
+		var ball := middle + wreck.way * 8.2 + side * aside + Vector3.UP * 1.05
+		game.player.reset_to(ball)
+		game.camera.snap(-wreck.way)
+		var hidden := 0
+		for tick in roundi(hz * 1.5):
+			await _frames(1)
+			var hides := _hides(view)
+			covered += int(hides >= 0.0)
+			hidden = hidden + 1 if hides >= 0.0 and hides < SEEN else 0
+			longest = maxi(longest, hidden)
+	t.check(case + ": the foot does come between the lens and the ball", covered > hz / 2, "%d ticks" % covered)
+	t.check("the fallen foot never hides the ball for long", longest <= roundi(hz * HIDES_S), "%s: %.2f s" % [case, float(longest) / hz])
+
+
+# How see-through the least see-through part between the lens and the ball is, or -1 when nothing is there.
+func _hides(view: Node3D) -> float:
+	var lens: Vector3 = root.get_camera_3d().global_position
+	var ball: Vector3 = game.player.shown_position()
+	var least := -1.0
+	for part: MeshInstance3D in view.find_child("Fallen", true, false).find_children("*", "MeshInstance3D", true, false):
+		if not part.is_visible_in_tree() or part.mesh == null:
+			continue
+		var into := part.global_transform.affine_inverse()
+		if not part.get_aabb().intersects_segment(into * lens, into * ball):
+			continue
+		if not _shapes.has(part.mesh):
+			_shapes[part.mesh] = part.mesh.generate_triangle_mesh()
+		if not _shapes[part.mesh].intersect_segment(into * lens, into * ball).is_empty():
+			least = view.glass(part) if least < 0.0 else minf(least, view.glass(part))
+	return least
+
+
+# A slow ball is stopped by the core. A fast one goes through it with its speed, and then the core is gone, drawn and solid.
+func _meet_core(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> void:
+	var core := view.find_child("Core", true, false) as MeshInstance3D
+	var from := -wreck.way.rotated(Vector3.UP, 0.6)
+	t.check(case + ": the core stands until a ball meets it", core.is_visible_in_tree())
+	game.player.reset_to(middle + from * 8.0 + Vector3.UP * 1.05, -from * SLOW)
+	await _frames(hz * 2)
+	var stands := core.is_visible_in_tree() and wreck.find_children("*", "StaticBody3D", false, false).size() == 3
+	t.check(case + ": a slow ball leaves the core standing", stands)
+	var rel: Vector3 = (game.player.shown_position() - middle).slide(Vector3.UP)
+	t.check(case + ": and does not get into it", rel.length() > 5.0, "%.1f m from the middle" % rel.length())
+	if T.plant_active("--plant-hard-core"):
+		game.ctx.destructibles.settle_broken(Wreck.HEART_ID)
+	game.player.reset_to(middle + from * 16.0 + Vector3.UP * 1.05, -from * FAST)
+	var least := FAST
+	for tick in roundi(hz * 1.2):
+		await _frames(1)
+		least = minf(least, game.player.planar_velocity().length())
+	rel = (game.player.shown_position() - middle).slide(Vector3.UP)
+	t.check("a fast ball goes through the core", least > FAST * 0.85 and rel.dot(-from) > 3.0, "%s: slowest %.1f of %.0f m/s, %.1f m past the middle" % [case, least, FAST, rel.dot(-from)])
+	t.check(case + ": the broken core is gone", T.plant_active("--plant-hard-core") or (not core.is_visible_in_tree() and wreck.find_children("*", "StaticBody3D", false, false).size() == 2))
