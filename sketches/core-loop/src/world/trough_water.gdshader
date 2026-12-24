@@ -77,7 +77,7 @@ const vec2 EDGE_UNTIL_M = vec2(12.0, 26.0);
 // Foam is white where the light falls on it, takes the colour of the sky in the shade, and has brown water in its holes.
 const vec3 FROTH = vec3(0.83, 0.85, 0.83);
 // The sun over the canyon is so warm that white foam turns cream under it. Foam that lies in it is this much cooler.
-const vec3 COOLS = vec3(0.70, 0.84, 1.06);
+const vec3 COOLS = vec3(0.70, 0.88, 1.22);
 // At a flat angle this water mirrors the sky and the sun more than still water would, as its small waves turn to them.
 const float SKY = 1.25;
 
