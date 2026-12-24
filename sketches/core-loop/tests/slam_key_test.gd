@@ -7,6 +7,7 @@ extends SceneTree
 # three times gets it at once, beside the ball.
 
 const T := preload("res://tests/support/t.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
@@ -43,6 +44,7 @@ func _initialize() -> void:
 		await _passed_by()
 		await _three_hits()
 		await _pressed()
+		await _ridden()
 	quit(t.verdict())
 
 
@@ -127,6 +129,26 @@ func _keys() -> Dictionary:
 	for piece in [lessons, bar, game.hud.key_glyphs]:
 		out[piece] = Array(piece.drawn_words()) if piece.is_visible_in_tree() else []
 	return {"thing": out[lessons], "row": out[bar], "prompts": out[game.hud.key_glyphs]}
+
+
+# A ride that has the ball takes the slam's key with it, off the row and off the thing, and gives it back after.
+func _ridden() -> void:
+	_fresh()
+	profile.glyph_uses.erase("slam")
+	lessons.new_run()
+	var at := _skip_at(0) + Vector3.UP * UP
+	await _hover(at, 0, 0.8)
+	var before: bool = lessons.asking()
+	# The world's own cable ride, slow enough to stay over the skip while it is looked at.
+	game.world.ride = RideRail.line("grapple_line", player.shown_position(), at + pit.rig.bearings[0] * 20.0, 4.0, 4.0)
+	await _wait(0.3)
+	var keys := _keys()
+	t.check("carried over the skip: no sign, no slam key in the row",
+		before and game.world.carries_ball() and not player.state.grounded and not lessons.asking() and keys["thing"].is_empty()
+		and _row_keys()["smash"] == "" and not keys["row"].has("Ctrl"), "%s, asked before %s" % [keys, before])
+	game.world.ride = null
+	await _hover(at, 0, 0.8)
+	t.check("after the ride the key is back", lessons.asking() and _keys()["thing"] == ["Ctrl"], str(_keys()))
 
 
 func _ball_box() -> Rect2:
