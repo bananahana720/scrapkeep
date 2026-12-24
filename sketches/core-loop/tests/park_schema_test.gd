@@ -81,6 +81,7 @@ func _plant(label: String, id: String, rule: String, mutate: Callable) -> void:
 
 func _planted_rows() -> void:
 	_plant("mismatched ore terminal", "deck", "edge_kit", func(p): _row(p, "park_rows", "deck")["edge_kit"] = "bore_rail")
+	_plant("a hoop on something that is no cable", "deck_cannon", "hoop", func(p): _row(p, "contraption_rows", "deck_cannon")["hoop"] = "ash")
 	var unsolid_park: Dictionary = _fixture.duplicate(true)
 	_row(unsolid_park, "park_rows", "deck")["recipe"] = "flume_bent_32"
 	_row(unsolid_park, "park_rows", "deck")["edge_kit"] = "sluice_trestle"
@@ -101,6 +102,7 @@ func _planted_rows() -> void:
 	_plant("stones_off_m below zero", "bench", "stones_off_m", func(p): _row(p, "park_rows", "bench")["stones_off_m"] = -1)
 	_plant("stones_off_m as a word", "bench", "stones_off_m", func(p): _row(p, "park_rows", "bench")["stones_off_m"] = "wide")
 	_plant("water_falls not a flag", "deck", "type", func(p): _row(p, "park_rows", "deck")["water_falls"] = "yes")
+	_plant("wall_stands not a flag", "park", "type", func(p): p["wall_stands"] = "some")
 	# A machine on a magnet hangs out of a rolling ball's reach and clear of the beam. A quiet cage waits for one that exists.
 	var rake := {"id": "rake", "at": [0, 0], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 1, "crew": "c"}
 	for up: float in [3.0, 15.0]:

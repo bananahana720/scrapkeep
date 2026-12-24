@@ -10,6 +10,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Beacon := preload("res://src/core/beacon.gd")
+const Islands := preload("res://src/combat/warden_islands.gd")
+const Dam := preload("res://src/combat/warden_dam.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -104,6 +106,8 @@ func _over(what: String, stage: int) -> void:
 func _falls(what: String, stage: int) -> void:
 	await _enter(stage)
 	var ring = g.flow.beacon
+	# The Dam's Warden waits longer than the ring does: for a ball down on its yard.
+	var low_m := minf(high_m, Dam.YARD_LOW) if g.flow.warden.get_meta("head", "") == "dam" else high_m
 	var from: Vector3 = g.world.terrain.drop_point(ring.global_position.x, ring.global_position.z - ring.radius * 0.5, 1.0)
 	from.y = maxf(from.y, ring.global_position.y) + high_m + 12.0
 	g.player.reset_to(from)
@@ -116,7 +120,7 @@ func _falls(what: String, stage: int) -> void:
 			started_at = at.y - maxf(g.world.terrain.height(at.x, at.z), ring.global_position.y)
 		if g.flow.engaged():
 			break
-	t.check("%s: a falling ball arrives when it is low enough" % what, started_at <= high_m and started_at > high_m - 3.0, "%.1f of %.1f m" % [started_at, high_m])
+	t.check("%s: a falling ball arrives when it is low enough" % what, started_at <= low_m and started_at > low_m - 3.0, "%.1f of %.1f m" % [started_at, low_m])
 	t.check("%s: and the fight is on" % what, g.flow.engaged())
 
 
@@ -133,10 +137,18 @@ func _rolls(what: String, stage: int) -> void:
 	t.check("%s: a ball on the ground in the ring starts it as ever" % what, g.flow.engaged())
 
 
+# What a ball in the air can ram: the Warden, and in the Islands one of the ropes, for he hangs out of reach until they
+# are cut.
+func _rams_at() -> Vector3:
+	if g.flow.warden.mounting == "under_island":
+		return Islands.slice_at(1, g.world.terrain.height(Islands.FEET[1].x, Islands.FEET[1].z) + high_m + 8.0)
+	return g.flow.warden.global_position
+
+
 func _rams(what: String, stage: int) -> void:
 	await _enter(stage)
 	var ring = g.flow.beacon
-	var at: Vector3 = g.flow.warden.global_position
+	var at := _rams_at()
 	if at.y - maxf(g.world.terrain.height(at.x, at.z), ring.global_position.y) <= high_m + 2.0:
 		return
 	rammed += 1

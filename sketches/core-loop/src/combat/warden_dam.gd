@@ -552,7 +552,7 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 	at.y = w.terrain.height(at.x, at.z)
 	vent.arm(at)
 	if _view != null:
-		_view.whistle(at)
+		_view.whistle(at, vent.remaining)
 	_log(w, "vent")
 
 

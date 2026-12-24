@@ -54,9 +54,14 @@ const NAME_HOLD := 32.0
 const DETAIL_BACK := 16.0
 const ROWS_BACK := 16.0
 const NAME_TIE_M := 1.0
+# Air between a name with its effect and the left and right edge of the picture.
+const NAME_SIDE := 24.0
 const KEEP_CLEAR_GROUP := "word_keep_clear"
 const SPEECH_KEEP_CLEAR_GROUP := "speech_keep_clear"
 const BESIDE := -1
+# From here the ball can turn in and buy what hangs beside the gates: its price shows, and goes again PRICE_BACK_M further out.
+const PRICE_M := 40.0
+const PRICE_BACK_M := 6.0
 
 var offers: Array = []
 var mark_for: Callable
@@ -1000,8 +1005,7 @@ func _place_names() -> void:
 		entries.append(fit.merged({"index": i, "col": col, "dist": Vector2(from.x - point.x, from.z - point.z).length() if i == BESIDE else from.distance_to(_gates[i].global_position), "over": i == BESIDE, "low": cam.unproject_position(beside["low"]) if i == BESIDE else col,
 			"was_shown": _shown.get(i, false), "was_detail": _detail.get(i, false), "was_rows": _rows.get(i, 1), "was_above": _above.get(i, false)}))
 		live.append(prompt)
-	var band_end := ScreenRegions.rect("top", view.size).end.y
-	var out := fit_names(entries, Rect2(0.0, band_end, view.size.x, ScreenRegions.rect("bottom", view.size).position.y - band_end))
+	var out := fit_names(entries, name_space(view.size), ScreenRegions.ball_box(cam, _ball))
 	for k in live.size():
 		var prompt: Label = live[k]
 		var i: int = entries[k]["index"]
@@ -1022,7 +1026,14 @@ func _place_names() -> void:
 		_name_rects.append(got["rect"])
 
 
-static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF)) -> Array:
+# Where names may stand: between the HUD's top and bottom bands, off the sides.
+static func name_space(view: Vector2) -> Rect2:
+	var band_end := ScreenRegions.rect("top", view).end.y
+	return Rect2(NAME_SIDE, band_end, view.x - 2.0 * NAME_SIDE, ScreenRegions.rect("bottom", view).position.y - band_end)
+
+
+# `ball` is the box the ball fills on the screen. What is for sale never covers it: first its price gives way, then its name.
+static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF), ball := Rect2()) -> Array:
 	var bottom := space.end.y
 	var order: Array = range(entries.size())
 	order.sort_custom(func(a, b):
@@ -1048,7 +1059,8 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF))
 		var one_row := float(e["w1"]) + (ROWS_BACK if int(e.get("was_rows", 1)) == 2 else 0.0) <= room
 		if one_row:
 			var spare := 0.0 if e["was_detail"] else DETAIL_BACK
-			if float(e["dh"]) > 0.0 and float(e["dw"]) + spare <= room:
+			var in_reach: bool = not e.get("over", false) or float(e["dist"]) <= PRICE_M + (PRICE_BACK_M if e["was_detail"] else 0.0)
+			if in_reach and float(e["dh"]) > 0.0 and float(e["dw"]) + spare <= room:
 				forms.append({"rows": 1, "detail": true})
 			forms.append({"rows": 1, "detail": false})
 		else:
@@ -1076,6 +1088,9 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF))
 					y = (e["low"] as Vector2).y + NAME_DROP
 				y = clampf(y, space.position.y, bottom - height)
 			var rect := Rect2(Vector2(x, y), Vector2(width, height))
+			var stood: bool = e["was_detail"] if form["detail"] else e["was_shown"]
+			if e.get("over", false) and ball.has_area() and rect.intersects(ball.grow(0.0 if stood else NAME_HOLD)):
+				continue
 			if placed.all(func(r): return _overlap(rect, r) <= reach):
 				result = {"shown": true, "rows": form["rows"], "detail": form["detail"], "above": above, "rect": rect}
 				break
