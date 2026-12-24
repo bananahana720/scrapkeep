@@ -53,6 +53,7 @@ const ROWS := {
 	"grapple_fired": {"group": "movement", "color": ClassDef.SABLE_COLOR, "shape": "diamond", "sound": "grapple_clink", "hud": "", "objective": "", "priority": 1},
 	"grapple_released": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "grapple_release", "hud": "", "objective": "", "priority": 1},
 	"hook_thrown_empty": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "hook_throw", "hud": "", "objective": "", "priority": 1},
+	"hook_went_slack": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "hook_slack", "hud": "", "objective": "", "priority": 1},
 	"mounted": {"group": "movement", "color": Palette.AMBER, "shape": "square", "sound": "pylon_plant", "hud": "", "objective": "", "priority": 1},
 	"dismounted": {"group": "movement", "color": Palette.AMBER, "shape": "arrow", "sound": "pylon_eject", "hud": "", "objective": "", "priority": 1},
 	"enemy_spawned": {"group": "combat", "color": Palette.RUST, "shape": "chevron", "sound": "enemy_arrive", "hud": "", "objective": "", "priority": 1},
@@ -361,6 +362,7 @@ const WEIGHT_EXEMPT := {
 	"grapple_fired": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"grapple_released": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"hook_thrown_empty": "The hook flies out and has caught nothing; nothing lands.",
+	"hook_went_slack": "The hook came off with its work not done; nothing lands.",
 	"harpoon_bit": "Latch feedback owns its dedicated stop and glyph; damage is weighted through enemy_struck.",
 	"harpoon_smashed": "Harpoon contact owns its latch glyph; damage is weighted through enemy_struck.",
 	"heft_class_changed": "Reward and economy ladders own the cue; rewards never stop time.",
@@ -843,6 +845,11 @@ static func line_row(state: String) -> Dictionary:
 
 static func line_color(state: String) -> Color:
 	return role_color(String(line_row(state).get("color", "")))
+
+
+# A hook that came off with its work not done says so in place of the sound of this end of its line, by the reason that
+# hook_went_slack gives. A reason without a row leaves that sound as it is.
+const SLACK_ENDS := {"slipped": "broke", "early": "let_go"}
 
 
 static func line_sound(state: String) -> String:
