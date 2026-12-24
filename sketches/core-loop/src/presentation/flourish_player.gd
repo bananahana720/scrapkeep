@@ -63,6 +63,10 @@ var hold_intro := Callable()
 # Told the plate's rects and whether it is already waiting: true while play is behind them.
 var in_the_way := Callable()
 var _card_waiting := false
+# The plate gave the card slot up for the view and has not had it back; `_behind_card` says that
+# only another card stands in its way now.
+var _gave_way := false
+var _behind_card := false
 var _waited := 0.0
 
 var _pieces: Array = []
@@ -215,6 +219,8 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	_wall = 0.0
 	_wait = Rows.wait(row_id)
 	_waited = 0.0
+	_gave_way = false
+	_behind_card = false
 	_free_card()
 	playing = true
 	set_process(true)
@@ -238,7 +244,7 @@ func _process(delta: float) -> void:
 	if _sync_layer():
 		_waited = 0.0
 		_advance(delta)
-	elif _card_waiting:
+	elif _card_waiting and not _behind_card:
 		# Words held back this long are about a moment that has passed.
 		_waited += delta
 		if _waited > QUEUE_WAIT:
@@ -267,6 +273,11 @@ func _has_card() -> bool:
 	elif on in ["warden_reveal", "stage_clear", "world_clear"]:
 		rank = busy.Rank.STAGE
 	return busy.claim(SLOT, rank)
+
+
+func _slot_free() -> bool:
+	var busy = _busy()
+	return busy == null or busy.showing() in ["", SLOT]
 
 
 func _free_card() -> void:
@@ -317,7 +328,16 @@ func _covers_gates() -> bool:
 
 func _sync_layer() -> bool:
 	var paused := (is_inside_tree() and get_tree().paused) or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
-	_card_waiting = not paused and (not _has_card() or _covers_play() or _covers_gates())
+	# A plate nobody sees holds no card slot. Once the view is clear it waits for the slot to be free:
+	# taking it by rank would cut off the card that came up meanwhile.
+	var covering := not paused and (_covers_play() or _covers_gates())
+	if covering:
+		_free_card()
+		_gave_way = true
+	_behind_card = not paused and not covering and _gave_way and not _slot_free()
+	_card_waiting = covering or _behind_card or (not paused and not _has_card())
+	if not paused and not _card_waiting:
+		_gave_way = false
 	paused = paused or _card_waiting
 	if _layer.visible == paused:
 		_layer.visible = not paused
