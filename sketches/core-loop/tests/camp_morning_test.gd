@@ -98,6 +98,19 @@ func _run() -> void:
 	var hand_was := hand.rotation
 	var lamp: Light3D = _hub.lamps.of("moss")
 	var lamp_was := [lamp.position, lamp.light_energy, lamp.light_color, lamp.shadow_enabled]
+	# First of all: the profile keeps what it once saved as seen, also when a test takes it out again.
+	SimClock.movie_input = true
+	_begin(3)
+	while _day.shot() == "":
+		_day.step(1.0 / Engine.physics_ticks_per_second)
+	for i in int(SLOW_S) * Engine.physics_ticks_per_second:
+		await physics_frame
+	_day.step(0.05)
+	_t.check("a computer that stood still before the first picture came out of the dark goes on to the run", _calls == 1 and not _day.stands())
+	_t.check("and the save is still owed its day", not _day.seen() and _game.screens.ui_profile.seen(_game.DAY_OWED))
+	SimClock.reset_for_tests()
+	_day.leave()
+	await process_frame
 	var lamps := [0]
 	for hz: float in [60.0, 90.0, 120.0]:
 		var most := [0.0]
@@ -199,18 +212,6 @@ func _run() -> void:
 	_t.check("somebody covers it before Camp is lit", not _day.up() and _game.mouse_taken)
 	_day.leave()
 	_t.check("and the mouse is free again", not _day.playing() and not _game.mouse_taken)
-	await process_frame
-	SimClock.movie_input = true
-	_begin(3)
-	while _day.shot() == "":
-		_day.step(1.0 / Engine.physics_ticks_per_second)
-	for i in int(SLOW_S) * Engine.physics_ticks_per_second:
-		await physics_frame
-	_day.step(0.05)
-	_t.check("a computer that stood still before the first picture came out of the dark goes on to the run", _calls == 1 and not _day.stands())
-	_t.check("and the save has not had its day", not _day.seen())
-	SimClock.reset_for_tests()
-	_day.leave()
 	await process_frame
 
 	Wishes.bring_home(_game.ctx.profile, "pylon_engineer")
