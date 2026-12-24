@@ -40,6 +40,8 @@ const LENS_RIM := 0.25
 const THICK_M := 0.35
 # The bridge sags and its near end tips. Down to here a place still belongs to the floor, and the canyon lies far deeper.
 const UNDER_FLOOR_M := 4.0
+# How many points of the line one look takes together when a place is searched along the whole of it.
+const NEAR_POINTS := 8
 const HOOP_EVERY_M := 6.0
 # Where the slack water stood for years before today's flood: this far up each wall, and up the outside one in a bend.
 const OLD_WATER_ANGLE := 0.62
@@ -319,6 +321,45 @@ func room_inside(place: Vector3) -> float:
 	var at := line._locate(place, 0, line.points.size() - 1)
 	var past_end := (place - line.at(line.total)).dot(line.tangent(line.total))
 	return minf(minf(half_width(at.x) - absf(at.y), at.z + UNDER_FLOOR_M), minf(at.x - mouth_m, -past_end))
+
+
+# How many metres this place lies under the higher edge while it is between the walls, from the wood of the floor up.
+# 0 everywhere else: over that edge, under the floor, beside the trough, before its mouth and past its end. A low wall
+# still has the higher edge across from it. Spans marked in `fallen` (trough_ride.gd) are not there any more.
+func under_edge(place: Vector3, fallen := PackedByteArray()) -> float:
+	var at := _along(place)
+	if at.x <= mouth_m or at.x >= line.total or at.z < -THICK_M or at.z >= wall_height():
+		return 0.0
+	for i in fallen.size():
+		if fallen[i] == 1 and at.x >= spans[i].x and at.x <= spans[i].y:
+			return 0.0
+	var arc := arcs(at.x)
+	var out := maxf(absf(at.y) - half_width(at.x) + radius, 0.0)
+	var off := Vector2(out, radius - at.z).length() - radius
+	if off > THICK_M or off > 0.0 and at.z >= _edge_height(arc.x if at.y < 0.0 else arc.y):
+		return 0.0
+	return maxf(_edge_height(maxf(arc.x, arc.y)) - at.z, 0.0)
+
+
+func _edge_height(arc: float) -> float:
+	return radius * (1.0 - cos(arc))
+
+
+# Where on the line this place lies, as Line.locate says it, or INF when it is nowhere near. It asks only the stretches
+# that come close enough, so it is quick for the many places along a flight, and keeps no place of its own.
+func _along(place: Vector3) -> Vector3:
+	var out := Vector3.INF
+	var last := line.points.size() - 1
+	for i in range(0, last, NEAR_POINTS):
+		var to := mini(i + NEAR_POINTS, last)
+		var from := line.points[i]
+		var reach := line.runs[to] - line.runs[i] + half_width(line.runs[i]) + THICK_M
+		if Vector2(place.x - from.x, place.z - from.z).length_squared() > reach * reach:
+			continue
+		var at := line._locate(place, i, to)
+		if absf(at.y) < absf(out.y):
+			out = at
+	return out
 
 
 # Sinks the mouth's front edge into the real ground. `ground` is asked here and never again.
