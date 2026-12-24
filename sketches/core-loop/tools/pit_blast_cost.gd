@@ -6,6 +6,7 @@ extends SceneTree
 # and the rock are new in it, the second with dust, so the dust is new, the third with nothing new. For each one the
 # longest frame is printed, and how many pipelines the graphics card had to make while it was watched. That count does
 # not depend on what else the machine is doing. They begin when the park has prepared all it prepares ahead.
+# A line below them says when in the first fall each pipeline was made, and which nodes had come in shortly before.
 # At the end the fall is stopped at MOMENTS, and the same picture is drawn with the dust and without it in turns.
 # That number does not depend on what else the machine is doing.
 
@@ -52,6 +53,9 @@ class Edge extends Node:
 var game
 var eye := Camera3D.new()
 var tick := Edge.new()
+## Since the last frame that made a pipeline: what has come into the tree.
+var came := {}
+var makers := PackedStringArray()
 
 
 func _initialize() -> void:
@@ -78,6 +82,7 @@ func _run() -> void:
 	root.add_child(tick.first)
 	root.add_child(tick)
 	print("| the first falls, after %s: longest frame ms / pipelines made (mesh, surface, draw, specialization)" % await _prepared())
+	node_added.connect(_came)
 	for row: Array in FIRST_FALLS:
 		var got: Dictionary = await _fall(EYES.values()[0], row[1])
 		var line := "| %-18s usual %.1f" % [row[0], got.usual_frame]
@@ -85,6 +90,8 @@ func _run() -> void:
 			var seen: Dictionary = got.parts.get(part, {"frame": 0.0, "made": []})
 			line += "   %s %.1f / %s" % [part, seen.frame, seen.made]
 		print(line + "   longest tick at the lane %.1f (usual %.1f)" % [got.parts.get("lane", {"tick": 0.0}).tick, got.usual_tick])
+	node_added.disconnect(_came)
+	print("| made in these falls: " + ("nothing" if makers.is_empty() else "; ".join(makers)))
 	print("| eye                      dust   frames   usual ms   worst 1 % ms")
 	for eye_name: String in EYES:
 		var all := {true: [], false: []}
@@ -113,6 +120,13 @@ func _prepared() -> String:
 	if warm == null:
 		return "no preparing at all"
 	return "%.0f s of preparing%s" % [took, "" if warm.is_asked() else ", NOT finished"]
+
+
+func _came(node: Node) -> void:
+	if node is VisualInstance3D or node is CanvasItem:
+		var above := node.get_parent()
+		var name_of := "%s/%s" % [above.name if above != null else &"", node.name]
+		came[name_of] = int(came.get(name_of, 0)) + 1
 
 
 func _made() -> Array:
@@ -184,6 +198,7 @@ func _fall(look: Array, dusty: bool) -> Dictionary:
 	var last := Time.get_ticks_usec()
 	var slid := -1
 	var made := _made()
+	came.clear()
 	while slid < 0 or last - slid < FALL_S * 1000000.0:
 		await process_frame
 		var now := Time.get_ticks_usec()
@@ -195,6 +210,10 @@ func _fall(look: Array, dusty: bool) -> Dictionary:
 		var part := _part(PitBlast.MARK_S - blasts.fuse_left(FACE), (now - slid) / 1000000.0 if slid >= 0 else -1.0)
 		if not got.parts.has(part):
 			got.parts[part] = {"frame": 0.0, "tick": 0.0, "from": made}
+		var new := _since(made)
+		if new.any(func(count: int) -> bool: return count > 0):
+			makers.append("%s at %.2f s of the %s, frame %.0f ms, after %s" % [new, (now - slid) / 1000000.0 if slid >= 0 else blasts.fuse_left(FACE), part, frame_ms, came])
+			came.clear()
 		made = _made()
 		var row: Dictionary = got.parts[part]
 		row.made = _since(row.from)

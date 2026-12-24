@@ -6,7 +6,7 @@ import { launch } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import { brokeHere } from "./pit-blast-rides.mjs";
 
-const ROWS = 12;
+const ROWS = 13;
 const TIME_LIMIT_MS = 20 * 60 * 1000;
 const HELP = `Measures what the Pit's blast costs per frame at 1600x900, in real time and without vsync.
 
