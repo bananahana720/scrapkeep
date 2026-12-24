@@ -25,6 +25,8 @@ const WAIT_S := 30.0
 const HELD_S := 6.0
 const PRESSED_S := 8.0
 const TURN_S := 1.0
+# Long enough for any line to have left the screen.
+const QUIET_S := 10.0
 # Long enough to stand on the screen well past the first words' latest moment.
 const LONG_WORDS := "I have a great many things to say about the state of this floor, the weather, the pay and the soup."
 
@@ -196,6 +198,13 @@ func _turn() -> void:
 	after = await _under_blows(game, func(): return true, WAIT_S)
 	_t.check("a turn that comes while the last one is still speaking takes the voice", after >= 0.0 and after <= TURN_S
 		and not said.is_empty() and "phase=3" in said[0], "%.1f s: %s" % [after, said])
+	await _wait(game, QUIET_S)
+	said.clear()
+	_drawer_of(game).say_line("moss", LONG_WORDS, true)
+	mod.jump_to_phase(4)
+	after = await _under_blows(game, func(): return true, WAIT_S)
+	_t.check("a turn that comes the instant another line starts takes the voice", after >= 0.0 and after <= TURN_S
+		and not said.is_empty() and "phase=4" in said[0], "%.1f s: %s" % [after, said])
 	said.clear()
 	game.ctx.events.moment_seen.emit("boss_cue", {"who": "waking", "what": "hit_big"})
 	await _wait(game, 3.0)
