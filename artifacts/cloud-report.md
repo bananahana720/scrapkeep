@@ -14,11 +14,11 @@ PASS lines longer than 300 characters are cut in the middle; FAIL lines are whol
 | ring_tube_1 | 0 | as expected |
 | ring_tube_2 | 1 | not as expected |
 | water_tube | 1 | not as expected |
+| tube_lens | 0 | as expected |
 | tube_find | 0 | as expected |
-| tube_lens | - | not finished |
-| tube_mouth | - | not finished |
+| tube_mouth | 1 | as expected (only the known red line) |
+| park_sinkhole_hole_walls | 0 | as expected |
 | caisson_ride | - | not finished |
-| park_sinkhole_hole_walls | - | not finished |
 | red_ring_tube_3 | - | not finished |
 | red_ring_tube_1 | - | not finished |
 
@@ -180,6 +180,22 @@ tube_skirt_test: FAIL (1 of 5 checks)
 water_tube_test: FAIL (2 of 38 checks)
 ```
 
+## tube_lens
+
+2. must be green. Exit 0, 0 FAIL lines, 0 SCRIPT ERROR lines: as expected.
+
+```
+[every one of them changes hands] [{ "look": 0.0, "v": (0.0, 0.0, 14.0), "changes": 2, "step": 0.05, "where": "-21 m, 0 pictures after", "turned": 0.0, "most": 0.0, "some_s": 0.0, "opened": 0.0 }, { " ... -> PASS
+[the eye does not step when the lens changes hands] [{ "look": 0.0, "v": (0.0, 0.0, 14.0), "changes": 2, "step": 0.05, "where": "-21 m, 0 pictures after", "turned": 0.0, "most": 0.0, "some_s": 0.0, "o ... -> PASS
+[and the look stays the player's] [{ "look": 0.0, "v": (0.0, 0.0, 14.0), "changes": 2, "step": 0.05, "where": "-21 m, 0 pictures after", "turned": 0.0, "most": 0.0, "some_s": 0.0, "opened": 0.0 }, { " ... -> PASS
+[plant: without the easing it steps] [{ "look": 0.0, "v": (0.0, 0.0, 14.0), "changes": 2, "step": 1.21, "where": "-21 m, 0 pictures after", "turned": 0.0, "most": 0.0, "some_s": 0.0, "opened": 0.0 },  ... -> PASS
+[within 25 degrees the picture opens a little at most] [{ "look": -25.0, "v": (0.0, 0.0, 38.0), "changes": 2, "step": 0.04, "where": "182 m, 0 pictures after", "turned": 0.0, "most": 0.0, "some_s": 0. ... -> PASS
+[35 degrees to a side most of the ball is seen] [{ "look": -35.0, "v": (0.0, 0.0, 38.0), "changes": 2, "step": 0.02, "where": "183 m, 3 pictures after", "turned": 0.0, "most": 0.23, "some_s": 0.03, "o ... -> PASS
+[50 degrees to a side some of the ball is seen all the way] [{ "look": -50.0, "v": (0.0, 0.0, 38.0), "changes": 2, "step": 0.03, "where": "183 m, 3 pictures after", "turned": 0.0, "most": 0.31, "some_ ... -> PASS
+[plant: a picture that never opens loses all of it] [{ "look": 50.0, "v": (0.0, 0.0, 38.0), "changes": 2, "step": 0.04, "where": "183 m, 3 pictures after", "turned": 0.0, "most": 1.0, "some_s": 0.74,  ... -> PASS
+tube_lens_test: PASS (8 checks)
+```
+
 ## tube_find
 
 2. must be green. Exit 0, 0 FAIL lines, 0 SCRIPT ERROR lines: as expected.
@@ -198,4 +214,47 @@ water_tube_test: FAIL (2 of 38 checks)
 [nothing is left where it was]  -> PASS
 [it is back for the next visit, and is a rare part]  -> PASS
 tube_find_test: PASS (12 checks)
+```
+
+## tube_mouth
+
+2. must be green (one known red line). Exit 1, 1 FAIL lines, 0 SCRIPT ERROR lines: as expected (only the known red line).
+
+```
+[two walls stand at the mouth]  -> PASS
+[mouth_wing_east ends inside the opening] 13.0 of 20.0 -> PASS
+[mouth_wing_west ends inside the opening] 14.6 of 20.0 -> PASS
+[every ball finds the mouth] [] -> PASS
+[no ball that just rolls ahead is stopped by a wall] [] -> PASS
+[at 60 a second a ball from anywhere in front comes in] [] -> PASS
+[at 90 a second a ball from anywhere in front comes in] [{ "x": -25.0, "speed": 60.0, "stick": (0.7, 0.7), "in_s": -1.0, "slowest": 7.9799976348877, "where": (48.0, -80.0, -290.0) }] -> FAIL
+[at 120 a second a ball from anywhere in front comes in] [] -> PASS
+[plant: a wall that starts near and leans over traps balls] none rested -> PASS
+[plant: walls that end at the rim stop a ball] all came in -> PASS
+[plant: and slow one that just rolls ahead]  -> PASS
+tube_mouth_test: FAIL (1 of 11 checks)
+```
+
+## park_sinkhole_hole_walls
+
+2. must be green. Exit 0, 0 FAIL lines, 0 SCRIPT ERROR lines: as expected.
+
+```
+[the Warden's tubes are in the map] 3 -> PASS
+[the west wall is solid but for the tubes] 0 ways through, the first [] -> PASS
+[the west wall is open where a tube runs] 52 ways -> PASS
+[PLANTED: with the body away the west wall is found open]  -> PASS
+[the east wall is solid but for the tubes] 0 ways through, the first [] -> PASS
+[the east wall is open where a tube runs] 20 ways -> PASS
+[PLANTED: with the body away the east wall is found open]  -> PASS
+[tube 0: no body in the bore] 0 places, the first [] -> PASS
+[tube 0: no drawn rock in the bore] 0 places, the first [] -> PASS
+[PLANTED: tube 0, a slab across it is found]  -> PASS
+[tube 1: no body in the bore] 0 places, the first [] -> PASS
+[tube 1: no drawn rock in the bore] 0 places, the first [] -> PASS
+[PLANTED: tube 1, a slab across it is found]  -> PASS
+[tube 2: no body in the bore] 0 places, the first [] -> PASS
+[tube 2: no drawn rock in the bore] 0 places, the first [] -> PASS
+[PLANTED: tube 2, a slab across it is found]  -> PASS
+park_sinkhole_hole_walls_test: PASS (16 checks)
 ```
