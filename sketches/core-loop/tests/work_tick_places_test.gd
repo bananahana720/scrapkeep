@@ -7,7 +7,7 @@ extends SceneTree
 # a late tick is never held back there.
 # At the tram halt the ball may knock the car loose itself before the second blow. Then the beat has freed nothing
 # and falls there again after a rest. A ball that stays gets its late tick in that rest, but not right before the beat.
-# PLANT --plant-blind -> [tram_halt: the tick runs and none comes late on the way]: nobody puts the late tick off; it should turn the yard red too and does not
+# PLANT --plant-blind -> [tram_halt: the tick runs and none comes late on the way]: nobody puts the late tick off. OPEN: the Crown's yard (yard_thrower) has to turn red too and stays green
 # PLANT --plant-wary -> [tram_halt: long before the next beat could fall, a late tick may come to a ball that stays]: the rest is forgotten
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
