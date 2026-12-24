@@ -1,0 +1,564 @@
+extends SceneTree
+
+# What is loose, burst or thrown never fills the picture. Every way a piece comes loose is asked for a real one, and that
+# piece is thrown straight through the lens. A way that gives no piece is red.
+# `-- --plant=<way>` puts the old paints back on one way, which has to turn red: `-- --plant=all` does so for each in turn.
+
+const T := preload("res://tests/support/t.gd")
+const Cover := preload("res://tests/support/eye_cover.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
+const Palette := preload("res://src/core/palette.gd")
+const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
+const DeathLeavings := preload("res://src/world/death_leavings.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
+const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const BracedPlate := preload("res://src/presentation/braced_plate.gd")
+const BallBreak := preload("res://src/presentation/ball_break.gd")
+const BarrowShow := preload("res://src/presentation/barrow_show.gd")
+const DamBarrel := preload("res://src/presentation/dam_barrel.gd")
+const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
+const HordePool := preload("res://src/combat/horde_pool.gd")
+const RivalScrap := preload("res://src/combat/rival_scrap.gd")
+const Ballast := preload("res://src/combat/island_ballast.gd")
+const HoistRig := preload("res://src/combat/pit_hoist_rig.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
+const Breach := preload("res://src/boss/brindle_breach.gd")
+const CraneLoad := preload("res://src/boss/crane_load.gd")
+const CrateToss := preload("res://src/boss/crate_toss.gd")
+const PlateOff := preload("res://src/boss/mind_plate_off.gd")
+const Events := preload("res://src/core/game_events.gd")
+const Hoist := preload("res://src/combat/pit_hoist.gd")
+const Roster := preload("res://src/combat/roster.gd")
+const Broken := preload("res://src/world/broken.gd")
+const CampFence := preload("res://src/world/camp_fence.gd")
+const SceneSet := preload("res://src/world/scene_set.gd")
+const SmashShow := preload("res://src/world/smash_show.gd")
+const TroughBurst := preload("res://src/world/trough_burst.gd")
+const TroughTimber := preload("res://src/presentation/trough_timber.gd")
+const Trough := preload("res://src/world/trough.gd")
+const CaveIn := preload("res://src/world/events/cave_in_view.gd")
+
+# The chase arm at rest, one pulled in, and the nearest the lens comes on a slope.
+const ARMS := [8.1, 5.0, 1.9]
+const QUARTER := 0.25
+# A cloth of ten metres covers a little more where the rule about the ball already wants it whole.
+const BUILDING := 0.3
+const FROM_M := 9.0
+const STEP_M := 0.5
+const POSES := 3
+
+class Ground:
+	func height(_x: float, _z: float) -> float:
+		return -40.0
+	func ground_below(_at: Vector3) -> float:
+		return -40.0
+
+class Ball extends Node3D:
+	func ball_position() -> Vector3:
+		return Vector3(0.0, 0.0, -60.0)
+	func shown_position() -> Vector3:
+		return ball_position()
+	func roll_node() -> Node3D:
+		return get_child(0).get_child(0)
+	func pod_mount() -> Node3D:
+		return get_child(1)
+	func class_color() -> Color:
+		return Palette.BRASS
+
+class Fight:
+	var ctx := {"player": null, "run": RefCounted.new(), "events": null, "camera": null, "terrain": null}
+
+# The mark a crate has just come down on.
+class Mark:
+	var centre := Vector3.ZERO
+	var age := 1.0
+	var aim_seconds := 0.5
+	var warn_seconds := 1.0
+	func is_done() -> bool:
+		return false
+	func is_live() -> bool:
+		return true
+	func fill_fraction() -> float:
+		return 1.0
+
+class Deck extends Node3D:
+	func angle_of(_at: Vector3) -> float:
+		return 0.0
+	func ground(_at: Vector3) -> float:
+		return 0.0
+
+var _t := T.new("loose_paint_test")
+var _lens: Camera3D
+var _yard: Node3D
+var _ground := Ground.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	EnemyMotion.headless_idle = true
+	EnemyMotion.motion_scale = 1.0
+	_lens = Camera3D.new()
+	_lens.fov = 75.0
+	root.add_child(_lens)
+	_lens.current = true
+	_rule()
+	var plant := ""
+	for word in OS.get_cmdline_user_args():
+		plant = word.trim_prefix("--plant=") if word.begins_with("--plant=") else plant
+	var ways := _ways()
+	if plant != "" and plant != "all":
+		_t.check("the planted way is known", ways.has(plant), plant)
+	for way: String in ways:
+		var seen := _way(way, ways[way], plant == way)
+		_t.check("%s: it gives a piece" % way, seen.pieces > 0)
+		if plant == "all":
+			var bare := _way(way, ways[way], true)
+			_t.check("%s: planted, without its paint it is red" % way, bare.pieces == 0 or bare.near != "" or bare.most > QUARTER, "%s most %.2f" % [bare.near, bare.most])
+			continue
+		_t.check("%s: gone nearer than its own size, whole before the ball" % way, seen.near == "", seen.near)
+		_t.check("%s: never more than a quarter of the picture" % way, seen.most <= (QUARTER if seen.size <= LoosePaint.LARGEST_M else BUILDING), "%.0f %%, longest %.1f m" % [seen.most * 100.0, seen.size])
+	_t.check("planted: nothing thrown is no piece", _way("none", func() -> Array: return [], false).pieces == 0)
+	quit(_t.verdict())
+
+
+# The paint alone, for each size and place of the ball.
+func _rule() -> void:
+	var plain := StandardMaterial3D.new()
+	for size: float in [0.3, 2.0, 3.0, 5.5, 7.0, 12.0]:
+		var paint := LoosePaint.of(plain, LoosePaint.clearance(size)) as StandardMaterial3D
+		LoosePaint.look(INF)
+		_t.check("%.1f m: gone nearer than its own size" % size, paint.distance_fade_min_distance >= minf(size, LoosePaint.LARGEST_M), str(paint.distance_fade_min_distance))
+		for arm: float in ARMS:
+			LoosePaint.look(arm)
+			_t.check("%.1f m, ball at %.1f m: whole 1.5 m before it" % [size, arm], paint.distance_fade_max_distance <= arm - LoosePaint.BEFORE_BALL_M + 0.001 and paint.distance_fade_max_distance > paint.distance_fade_min_distance, str(paint.distance_fade_max_distance))
+	LoosePaint.look(INF)
+	_t.check("the paint it was copied from stays as it was", plain.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED)
+
+
+# Every way of coming loose, and what does it. Each gives back what flies.
+func _ways() -> Dictionary:
+	var out := {}
+	for kind: String in ["burrower", "chaser", "plated_brute", "winch_drone"]:
+		out["camp machine %s" % kind] = _camp.bind(kind)
+	out["shard of a broken thing"] = _shard
+	for world: int in DeathLeavings.LEAVES:
+		out["elite leaves %s" % DeathLeavings.LEAVES[world]] = _leaving.bind(world)
+	out["name tag"] = _tag
+	for kit: Script in [preload("res://src/combat/plated_brute.gd"), preload("res://src/combat/drill_crew.gd"), preload("res://src/combat/burrower.gd"),
+			preload("res://src/combat/foreman.gd"), preload("res://src/combat/lobber.gd"), preload("res://src/combat/miniboss.gd"), preload("res://src/combat/boom_tender.gd")]:
+		out["wreck of %s" % BakeWarm.kind_of(kit)] = _wreck.bind(kit)
+	out["crowd scrap"] = _crowd
+	out["plate of the brute"] = _brute_plate
+	out["roof of the prop crew"] = _crew_roof
+	out["steel door"] = _door
+	out["cage"] = _cage
+	out["camp fence"] = _fence
+	out["barrow load"] = _barrow
+	out["set piece"] = _scene_set
+	out["cloth and cover"] = _blown
+	out["trough"] = _trough
+	out["cave-in"] = _cave_in
+	out["the ball's own shell"] = _ball_shell
+	out["rogue's piece"] = _rogue
+	out["dam Warden: barrel"] = _barrel
+	out["hoist Warden: props and ore"] = _hoist
+	out["island Warden: stone"] = _stone.bind(false)
+	out["island Warden: its pieces"] = _stone.bind(true)
+	out["Brindle: sheets"] = _sheets
+	out["Brindle: glass"] = _glass
+	out["Brindle: crate"] = _crate.bind(false)
+	out["Brindle: broken crate"] = _crate.bind(true)
+	out["Brindle: stolen load"] = _load
+	out["Brindle: his fall"] = _brindle_fall
+	out["Mind: plate"] = _mind_plate
+	return out
+
+
+func _way(_name: String, throws: Callable, bare: bool) -> Dictionary:
+	_yard = Node3D.new()
+	root.add_child(_yard)
+	var out := {"pieces": 0, "near": "", "most": 0.0, "size": 0.0}
+	var loose: Array = throws.call()
+	for piece: Node3D in loose:
+		if piece == null:
+			continue
+		piece.visible = true
+		var views: Array = LoosePaint.views_of(piece).filter(func(view: Node) -> bool:
+			# The puff of dust and sparks is light and air. It has a clock of its own.
+			return view.name != &"ShellBurst" and ((view is MeshInstance3D and view.mesh != null) or view is MultiMeshInstance3D))
+		if views.is_empty():
+			continue
+		out.pieces += 1
+		if out.pieces > 6:
+			continue
+		if bare:
+			_strip(views)
+		_ask(piece, views, out)
+	_yard.free()
+	LoosePaint.look(INF)
+	return out
+
+
+func _ask(piece: Node3D, views: Array, out: Dictionary) -> void:
+	var size := LoosePaint.size_of(piece, views)
+	out.size = maxf(out.size, size)
+	var eye := Vector3(0.0, 500.0, 0.0)
+	for arm: float in ARMS:
+		LoosePaint.look(arm)
+		var whole := arm - LoosePaint.BEFORE_BALL_M
+		var gone := minf(minf(size, LoosePaint.LARGEST_M), whole - LoosePaint.BAND_M - LoosePaint.LENS_STEP_M)
+		for view: GeometryInstance3D in views:
+			for paint in _paints(view):
+				if gone > 0.0 and Cover.kept(view, paint, gone * 0.98, eye) > 0.0:
+					out.near = "%s drawn %.1f m from the lens, ball at %.1f m, it is %.1f m long" % [view.name, gone, arm, size]
+				if Cover.kept(view, paint, whole, eye) < 1.0:
+					out.near = "%s pale at %.1f m, ball at %.1f m" % [view.name, whole, arm]
+	LoosePaint.look(ARMS[0])
+	_lens.global_transform = Transform3D(Basis.IDENTITY, eye)
+	piece.top_level = true
+	var middle := _middle(piece, views)
+	var grown := piece.global_basis.get_scale()
+	for pose in POSES:
+		var turn := Basis(Vector3(1.0, 0.4, 0.2).normalized(), pose * PI / POSES).scaled_local(grown)
+		var far := FROM_M
+		while far > 0.0:
+			piece.global_transform = Transform3D(turn, eye + Vector3.FORWARD * far - turn * middle)
+			var share := 0.0
+			for id in (Cover.of(_lens, views) as Dictionary).values():
+				share += id
+			out.most = maxf(out.most, share)
+			far -= STEP_M
+
+
+func _middle(piece: Node3D, views: Array) -> Vector3:
+	var all := AABB()
+	var home := piece.global_transform.affine_inverse()
+	for view: GeometryInstance3D in views:
+		var box: AABB = home * view.global_transform * view.get_aabb()
+		all = all.merge(box) if all.has_surface() else box
+	return all.get_center()
+
+
+static func _paints(view: GeometryInstance3D) -> Array:
+	if view.material_override != null:
+		return [view.material_override]
+	if view is MeshInstance3D:
+		return range(view.mesh.get_surface_count()).map(func(i: int) -> Material: return view.get_active_material(i))
+	return [view.multimesh.mesh.surface_get_material(0)]
+
+
+# As it was before there was a rule: the same paint, whole at every distance.
+static func _strip(views: Array) -> void:
+	for view: GeometryInstance3D in views:
+		if view.material_override != null:
+			view.material_override = _whole(view.material_override)
+		elif view is MeshInstance3D:
+			for i in view.mesh.get_surface_count():
+				view.set_surface_override_material(i, _whole(view.get_active_material(i)))
+
+
+static func _whole(paint: Material) -> Material:
+	if paint == null:
+		return null
+	var out := paint.duplicate() as Material
+	if out is BaseMaterial3D:
+		out.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
+	else:
+		(out as ShaderMaterial).set_shader_parameter(LoosePaint.FIELD, LoosePaint.WHOLE)
+	return out
+
+
+# --- the ways ---
+
+# What wears the paint of a loose piece by now.
+func _worn() -> Array:
+	return get_nodes_in_group(LoosePaint.PIECES).filter(func(one: Node) -> bool: return _yard.is_ancestor_of(one))
+
+
+func _camp(kind: String) -> Array:
+	var things := Destructibles.new()
+	_yard.add_child(things)
+	things.build([Bodies.make_piece_row("camp", kind, Vector3.ZERO, 0.0, 10.0, "", 0, true)], {"root": _yard, "seed": 7})
+	things.finish_build()
+	var twins := things.find_children("LooseTwin*", "", true, false).size()
+	var had := LoosePaint.made()
+	things.hit_piece("camp", "ram", 9999.0, Vector3(0.0, 1.0, 3.0), Vector3.FORWARD, 20.0)
+	_t.check("%s camp: its paints were made with the stage, not at the blow" % kind, twins > 0 and LoosePaint.made() == had, "%d twins, %d new" % [twins, LoosePaint.made() - had])
+	return _worn()
+
+
+func _shard() -> Array:
+	var things := Destructibles.new()
+	_yard.add_child(things)
+	things.build([{"id": "box", "tier": 2, "at": [0.0, 1.0, 0.0], "size": [2.0, 2.0, 2.0]}], {"root": _yard, "seed": 7})
+	things.finish_build()
+	things.hit_piece("box", "ram", 9999.0, Vector3(0.0, 1.0, 1.0), Vector3.FORWARD, 20.0)
+	things.on_ball(Vector3(0.0, 1.0, 1.0), Vector3.FORWARD * 30.0, 4)
+	return things.pool_nodes().filter(func(one: MeshInstance3D) -> bool: return one.visible)
+
+
+func _fight() -> Fight:
+	var fight := Fight.new()
+	var ball := Ball.new()
+	for i in 2:
+		ball.add_child(Node3D.new())
+	ball.get_child(0).add_child(Node3D.new())
+	_yard.add_child(ball)
+	var events := Events.new()
+	_yard.add_child(events)
+	fight.ctx.player = ball
+	fight.ctx.events = events
+	fight.ctx.terrain = _ground
+	return fight
+
+
+func _leaving(world: int) -> Array:
+	var leader := Node3D.new()
+	_yard.add_child(leader)
+	var kinds := Roster.world_kinds(world).filter(func(kind: String) -> bool: return DeathLeavings.of(kind) == DeathLeavings.LEAVES[world])
+	DeathLeavings.leave(leader, kinds[0], Vector3.FORWARD, 1.0, _fight(), _ground)
+	return _worn()
+
+
+func _tag() -> Array:
+	var body := Node3D.new()
+	_yard.add_child(body)
+	return [EnemyMotion.pop_shift_tag(body, "chaser", Vector3.FORWARD)]
+
+
+func _spawn(kit: Script) -> Node3D:
+	return BakeWarm.spawn_view(kit, _yard, _fight().ctx.player, null).get_child(0)
+
+
+func _wreck(kit: Script) -> Array:
+	var body := _spawn(kit)
+	var node := EnemyMotion.scatter_alone(body, body.kind, Vector3.FORWARD)
+	return node.get_children().filter(func(one: Node) -> bool: return one is MeshInstance3D) if node != null else []
+
+
+func _crowd() -> Array:
+	var pool := HordePool.new()
+	pool.setup(_yard)
+	pool.spawn_death_scatter(Vector3.ZERO, Vector3.FORWARD, 6, 1.0, "pop", Callable())
+	pool.step_scatter(1.0 / 60.0)
+	return _yard.find_children("PooledDeathScatter", "", true, false)
+
+
+func _brute_plate() -> Array:
+	MachineBody.enabled = false
+	var brute := _spawn(preload("res://src/combat/plated_brute.gd"))
+	MachineBody.enabled = true
+	brute.world_root = _yard
+	brute.strip_plate()
+	return _worn()
+
+
+func _crew_roof() -> Array:
+	var crew := _spawn(preload("res://src/combat/prop_crew.gd"))
+	crew.world_root = _yard
+	crew.terrain = _ground
+	crew.knock_prop()
+	return _worn()
+
+
+func _door() -> Array:
+	BracedPlate.burst(_yard, Transform3D.IDENTITY, Vector3(6.0, 5.0, 0.4), Vector3.ZERO, Vector3.FORWARD * 20.0)
+	return _yard.get_children().filter(func(one: Node) -> bool: return one is BracedPlate.Shard)
+
+
+func _cage() -> Array:
+	var wreck := Broken.new()
+	_yard.add_child(wreck)
+	var door := _board(Vector3(2.46, 3.0, 0.2))
+	wreck.add_child(door)
+	wreck.fling(door, Vector3(2.46, 3.0, 0.2), Vector3(0.0, 4.0, -14.0), Vector3.RIGHT, 1, func(_at: Vector3) -> float: return -2.0)
+	return [door]
+
+
+func _board(size: Vector3) -> MeshInstance3D:
+	var out := MeshInstance3D.new()
+	out.mesh = BoxMesh.new()
+	out.mesh.size = size
+	out.material_override = Palette.solid(Palette.RUST)
+	return out
+
+
+func _fence() -> Array:
+	var fence := CampFence.new()
+	_yard.add_child(fence)
+	fence.setup(Transform3D.IDENTITY, _ground, null)
+	fence.step(1.0 / 60.0, fence.spot(0) + Vector3.BACK * 0.5, Vector3.FORWARD * 20.0)
+	return _worn()
+
+
+func _barrow() -> Array:
+	var show := BarrowShow.new()
+	show.open = func(_path: String) -> AudioStream: return AudioStreamGenerator.new()
+	_yard.add_child(show)
+	show.setup({"way": [[0.0, 0.0], [0.0, 100.0]], "wide_m": 8.0}, 3, func(_x: float, _z: float) -> float: return 0.0)
+	return show.load_out()
+
+
+func _scene_set() -> Array:
+	var rows := []
+	for file in DirAccess.get_files_at(SceneSet.FILE_DIR):
+		if file.ends_with(".json"):
+			rows.append_array(SceneSet.rows_of(file.get_basename()))
+	for row: Dictionary in rows:
+		var place := SceneSet.new()
+		_yard.add_child(place)
+		place.setup(row, {"ground": func(_x: float, _z: float) -> float: return 0.0, "gravity": 20.0})
+		place.set_physics_process(false)
+		# The ball rolls to and fro over it until all of it is down.
+		for x in range(-12, 13, 2):
+			for z in range(-14, 15):
+				place.step_ball(place.to_global(Vector3(x, 1.2, z)), place.global_basis * Vector3.BACK * 20.0, 0.05)
+	var out := _worn()
+	out.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return a.get_aabb().get_longest_axis_size() > b.get_aabb().get_longest_axis_size())
+	return out
+
+
+func _blown() -> Array:
+	var show := SmashShow.new()
+	_yard.add_child(show)
+	show.setup(Color.WHITE, _ground.height)
+	var line: Node3D = show.dress("cloth_line", 1.2, "line", 0)["remains"]
+	var wheel: Node3D = show.dress("wheel_cover", 1.2, "cover", 0)["remains"]
+	for torn in [line, wheel]:
+		_yard.add_child(torn)
+	show.broke("line", "", 0, Vector3.ZERO, Vector3.FORWARD * 20.0)
+	show.broke("cover", "", 0, Vector3.ZERO, Vector3.FORWARD * 20.0)
+	return _worn()
+
+
+func _trough() -> Array:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_flume.json"))
+	var trough := Trough.from_row(Trough.row_in(park, "trough_big"))
+	var timber := TroughTimber.new()
+	var burst := TroughBurst.new()
+	_yard.add_child(burst)
+	burst.setup(trough, TroughBurst.bake(trough, timber), timber, _ground.height)
+	burst.burst(Vector2(30.0, 50.0), Transform3D.IDENTITY, Transform3D.IDENTITY, trough.line.at(40.0) + Vector3.UP, trough.line.tangent(40.0) * 20.0)
+	return [TroughBurst.STAVE, TroughBurst.BEAM, TroughBurst.HOOP].map(func(kind: int) -> Node3D: return burst.pieces_of(kind)[0])
+
+
+func _cave_in() -> Array:
+	var view := CaveIn.new()
+	_yard.add_child(view)
+	view.begin(Vector3.ZERO, 5.0, 1.0, INF, func(_x: float, _z: float) -> float: return 0.0, Palette.SANDSTONE)
+	view.visible = true
+	return _worn()
+
+
+func _ball_shell() -> Array:
+	var shell := BallBreak.new()
+	_yard.add_child(shell)
+	var fight := _fight()
+	shell.setup(fight.ctx)
+	shell.burst(Vector3.INF)
+	return shell.plates()
+
+
+func _rogue() -> Array:
+	var from := _board(Vector3(2.2, 1.0, 0.2))
+	var out := RivalScrap.throw_off(_yard, _ground, from.mesh, from.material_override, Transform3D.IDENTITY, Vector3.UP * 5.0)
+	from.free()
+	return [out]
+
+
+func _barrel() -> Array:
+	var barrel := DamBarrel.new()
+	_yard.add_child(barrel)
+	barrel.wear(Palette.solid(Palette.RUST))
+	return _worn()
+
+
+func _hoist() -> Array:
+	var rig := HoistRig.new()
+	_yard.add_child(rig)
+	var rock := rig.make_rock(1.8)
+	rig.shatter_rock(rock)
+	var prop := _board(Vector3(0.6, 9.0, 0.6))
+	rig.add_child(prop)
+	rig.props = [prop] as Array[MeshInstance3D]
+	rig.show_event({"kind": Hoist.PROP_OUT})
+	var out := _worn()
+	out.reverse()
+	return out
+
+
+func _stone(broken: bool) -> Array:
+	var stone := Ballast.new()
+	_yard.add_child(stone)
+	stone.fall(Vector3.ZERO, Vector3.FORWARD, 1.0)
+	if broken:
+		stone.shatter(_ground)
+	return stone.get_children().filter(func(one: Node) -> bool: return one is Node3D and not one is Decal and one.visible)
+
+
+func _sheets() -> Array:
+	var works := Works.new()
+	_yard.add_child(works)
+	var had := works.get_child_count()
+	works.scatter_sheets(Vector3.ZERO, Vector3.FORWARD)
+	return works.get_children().slice(had)
+
+
+func _glass() -> Array:
+	var breach := Breach.new()
+	_yard.add_child(breach)
+	breach.build(Vector3.ZERO, func(_key: String, make: Callable) -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		make.call(st)
+		st.generate_normals()
+		return st.commit())
+	breach.step(true, false, 1.0, false, 0.1)
+	breach.shatter()
+	breach.step(true, false, 1.0, false, 0.1)
+	return breach.get_children().filter(func(one: Node) -> bool: return one is MultiMeshInstance3D and one.visible)
+
+
+func _crate(broken: bool) -> Array:
+	var toss := CrateToss.new()
+	_yard.add_child(toss)
+	toss.build(func(_a: Variant, _b: Variant, _c: Variant, _d: Variant) -> void: pass)
+	toss.throw(Mark.new(), toss, Vector3.UP * 4.0, 0.0)
+	var crate: Node3D = _worn()[0]
+	if not broken:
+		return [crate]
+	toss.step(1.0 / 60.0)
+	return _worn().filter(func(one: Node3D) -> bool: return one != crate)
+
+
+func _load() -> Array:
+	var events := Events.new()
+	_yard.add_child(events)
+	var bundle := CraneLoad.new()
+	_yard.add_child(bundle)
+	bundle.build(events)
+	bundle.show()
+	return _worn()
+
+
+func _brindle_fall() -> Array:
+	var deck := Deck.new()
+	_yard.add_child(deck)
+	var fall := BrindleFall.new()
+	deck.add_child(fall)
+	fall.stage(null, Vector3(0.0, 4.0, 8.0), 1.0, null)
+	return _worn()
+
+
+func _mind_plate() -> Array:
+	var from := _board(Vector3(3.4, 2.6, 0.3))
+	var off := PlateOff.new()
+	_yard.add_child(off)
+	off.throw(from, Vector3.ZERO, Vector3.FORWARD * 6.0)
+	from.free()
+	return [off]

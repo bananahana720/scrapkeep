@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const Interact := preload("res://src/world/interact.gd")
 const WorkStrokes := preload("res://src/world/work_strokes.gd")
@@ -1554,6 +1555,10 @@ func _register(row: Dictionary) -> Piece:
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
 	if row.has("parts") and p.visual != null:
 		p.fly_parts = _hang_parts(p.visual, row["parts"], _model_foot(row["model"]), row.get("stays", []))
+	for spec: Variant in p.fly_parts:
+		var part: Node = p.visual.find_child(String(spec.get("node", "")), true, false) if spec is Dictionary and is_instance_valid(p.visual) else null
+		if part is Node3D:
+			LoosePaint.prepare(part, self)
 	p.sets_off = row.get("sets_off", [])
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
@@ -1710,7 +1715,7 @@ func _make_pooled(list: Array, puff: bool) -> void:
 	s.node = MeshInstance3D.new()
 	s.node.name = ("Puff%d" if puff else "Shard%d") % list.size()
 	s.node.mesh = _puff_mesh if puff else _shard_meshes.get("scrap")
-	s.node.material_override = _material
+	s.node.material_override = LoosePaint.of(_material)
 	s.node.visible = false
 	s.node.scale = Vector3.ONE * SPECK
 	s.node.top_level = true
@@ -1900,6 +1905,7 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		part.top_level = true
 		part.global_transform = xf
 		part.visible = true
+		LoosePaint.wear(part)
 		var cd := CampDebris.new()
 		cd.node = part
 		cd.live = true

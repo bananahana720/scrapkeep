@@ -1,0 +1,179 @@
+extends RefCounted
+# Nothing loose, burst or thrown is drawn nearer to the lens than its own size: a plate that flies along before the lens
+# would be all there is in the picture. The paint thins by the distance, as it does on a machine (WornPaint.LENS_FADE),
+# only a large piece starts further off. The paint does it alone, so nothing is stepped and nothing pops.
+# It never reaches the ball: a piece beside or behind the ball is whole, however near the lens has come.
+# Only the drawing changes: what flies, hits and lies does so as ever.
+
+const WornPaint := preload("res://src/core/worn_paint.gd")
+# Gone nearer than the first figure, whole beyond the second, in metres.
+const LENS_FADE := WornPaint.LENS_FADE
+const BAND_M := 1.75
+# Whole at the latest this far on the lens side of the ball.
+const BEFORE_BALL_M := 1.5
+# Pieces of nearly one size share a paint, and the lens has to move this much before the paints follow it.
+const STEP_M := 0.5
+const LENS_STEP_M := 0.25
+# A larger one is a building.
+const LARGEST_M := 7.0
+const FIELD := &"lens_fade"
+# All that wears such a paint as a piece.
+const PIECES := &"loose_piece"
+# What a paint stands at that can thin, on all that is not loose.
+const WHOLE := Vector2(-1.0, 0.0)
+# Paints that are mixed at every break would pile up here. The oldest goes first.
+const KEPT := 128
+
+# By the paint and how much further off it thins: [the paint, its thinning copy].
+static var _copies: Dictionary[Vector2i, Array] = {}
+# Every paint that thins here, by its id: [the paint, where it would be whole if the ball were far off].
+static var _thins: Dictionary[int, Array] = {}
+static var _most := INF
+
+
+static func reset_for_tests() -> void:
+	_copies.clear()
+	_thins.clear()
+	_most = INF
+
+
+# Once a picture: how far the ball is from the lens. INF when there is none in it.
+static func look(ball_m: float) -> void:
+	var most := maxf(floorf((ball_m - BEFORE_BALL_M) / LENS_STEP_M) * LENS_STEP_M, LENS_STEP_M) if is_finite(ball_m) else INF
+	if most == _most:
+		return
+	var was := _most
+	_most = most
+	for row: Array in _thins.values():
+		if minf(row[1], most) != minf(row[1], was):
+			_thin(row[0], minf(row[1], most))
+
+
+# How many paints were copied so far.
+static func made() -> int:
+	return _copies.size()
+
+
+# How much further off than a machine's a piece of this size starts to thin.
+static func clearance(size: float) -> float:
+	return ceilf(clampf(size - LENS_FADE.x, 0.0, LARGEST_M - LENS_FADE.x) / STEP_M) * STEP_M
+
+
+# For all that flies as one piece.
+static func wear(piece: Node3D, size := 0.0) -> void:
+	_dress(piece, size)
+	piece.add_to_group(PIECES)
+
+
+static func _dress(piece: Node3D, size: float) -> void:
+	var views := views_of(piece)
+	var more := clearance(size if size > 0.0 else size_of(piece, views))
+	for view: GeometryInstance3D in views:
+		wear_view(view, more + LENS_FADE.x)
+
+
+# For one view alone, without what hangs on it.
+static func wear_view(view: GeometryInstance3D, size: float) -> void:
+	var more := clearance(size)
+	if view.material_override != null:
+		view.material_override = of(view.material_override, more)
+	elif view is MeshInstance3D and view.mesh != null:
+		for i in view.mesh.get_surface_count():
+			view.set_surface_override_material(i, of(view.get_active_material(i), more))
+	elif view is MultiMeshInstance3D and view.multimesh != null and view.multimesh.mesh != null and view.multimesh.mesh.get_surface_count() == 1:
+		view.material_override = of(view.multimesh.mesh.surface_get_material(0), more)
+
+
+# While a stage is built: the paint this piece will wear once it is loose. A hidden twin stands in `parent`, so that the
+# engine makes the paint ready now and not in the middle of a fight.
+static func prepare(piece: Node3D, parent: Node3D) -> void:
+	var views := views_of(piece)
+	var size := size_of(piece, views)
+	for view: GeometryInstance3D in views:
+		if not view is MeshInstance3D or view.mesh == null:
+			continue
+		var had := _copies.size()
+		var twin := MeshInstance3D.new()
+		twin.mesh = view.mesh
+		twin.material_override = view.material_override
+		for i in view.get_surface_override_material_count():
+			twin.set_surface_override_material(i, view.get_surface_override_material(i))
+		_dress(twin, size)
+		if _copies.size() == had:
+			twin.free()
+			continue
+		twin.name = "LooseTwin"
+		twin.visible = false
+		parent.add_child(twin)
+
+
+# The longest side of all of it together, as it is drawn. Of many of one kind it is one of them.
+static func size_of(piece: Node3D, views: Array) -> float:
+	var all := AABB()
+	for view: GeometryInstance3D in views:
+		var mesh: Mesh = null
+		if view is MeshInstance3D:
+			mesh = view.mesh
+		elif view is MultiMeshInstance3D and view.multimesh != null:
+			mesh = view.multimesh.mesh
+		if mesh != null:
+			var at := Transform3D.IDENTITY
+			var up: Node = view
+			while up != piece and up is Node3D:
+				at = up.transform * at
+				up = up.get_parent()
+			var box: AABB = at * mesh.get_aabb()
+			all = all.merge(box) if all.has_surface() else box
+	var grown := piece.global_basis.get_scale() if piece.is_inside_tree() else piece.basis.get_scale()
+	var sides := (all.size * grown).abs()
+	return sides[sides.max_axis_index()]
+
+
+# This paint, thinning that much further off. One that cannot thin comes back as it is.
+static func of(paint: Material, more := 0.0) -> Material:
+	if paint == null or _thins.has(paint.get_instance_id()) or not _can(paint):
+		return paint
+	var key := Vector2i(paint.get_instance_id(), roundi(more / STEP_M))
+	if not _copies.has(key) or _copies[key][0] != paint:
+		var copy := paint.duplicate() as Material
+		copy.next_pass = of(paint.next_pass, more)
+		if _copies.size() >= KEPT:
+			_copies.erase(_copies.keys()[0])
+		_copies[key] = [paint, copy]
+		own(copy, more)
+	var made: Material = _copies[key][1]
+	# The ground the machines stand on changes with the stage.
+	if paint == WornPaint.material():
+		WornPaint.share_ground(made)
+	return made
+
+
+# A paint that nothing but loose pieces wears: it thins itself, no copy is made.
+static func own(paint: Material, more := 0.0) -> void:
+	if paint is BaseMaterial3D:
+		paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER if paint.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	if _thins.size() >= KEPT * 2:
+		_thins.erase(_thins.keys()[0])
+	_thins[paint.get_instance_id()] = [paint, LENS_FADE.y + more]
+	_thin(paint, minf(LENS_FADE.y + more, _most))
+
+
+static func _thin(paint: Material, whole: float) -> void:
+	var gone := maxf(whole - BAND_M, 0.0)
+	if paint is BaseMaterial3D:
+		paint.distance_fade_min_distance = gone
+		paint.distance_fade_max_distance = whole
+	else:
+		(paint as ShaderMaterial).set_shader_parameter(FIELD, Vector2(gone, whole))
+
+
+static func _can(paint: Material) -> bool:
+	return paint is BaseMaterial3D or (paint is ShaderMaterial and paint.get_shader_parameter(FIELD) is Vector2)
+
+
+# All that is drawn of it.
+static func views_of(piece: Node3D) -> Array:
+	var views := piece.find_children("*", "GeometryInstance3D", true, false)
+	if piece is GeometryInstance3D:
+		views.append(piece)
+	return views

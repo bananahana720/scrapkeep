@@ -4,6 +4,7 @@ extends RefCounted
 # world-specific destructible fronts drawn at natural scale (1, 1, 1), or
 # "own" when a park builds the place itself. Rows without "front" are untouched.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -786,6 +787,7 @@ static func brick_batch_material(paint: Material) -> Material:
 		var mat := paint.duplicate() as BaseMaterial3D
 		# The pieces are one unit box stretched to size: the texture has to lie by the world, not the box.
 		mat.uv1_world_triplanar = mat.uv1_triplanar
+		LoosePaint.own(mat)
 		return mat
 	return paint
 

@@ -1,5 +1,6 @@
 extends Node
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -10,6 +11,7 @@ const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Scatter := preload("res://src/world/scatter.gd")
 const Terrain := preload("res://src/world/terrain.gd")
+const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
@@ -846,6 +848,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 				BallLooks.ride("cutaway", roll_warm)
 		"enemy_motion_core":
 			EnemyMotion.warm_views(holder)
+			DeathLeavings.warm_views(holder)
 			var arc_mark := Combat.arc_mark_view()
 			arc_mark.set_instance_shader_parameter("left", 1.0)
 			holder.add_child(arc_mark)
