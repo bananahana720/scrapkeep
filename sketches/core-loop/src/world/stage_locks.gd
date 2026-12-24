@@ -231,6 +231,14 @@ func _walk_off(from: Vector3) -> void:
 		_leaving.append(sentry)
 
 
+# Every pack machine within `within` metres of `from` stands down and leaves, in view, on foot.
+func send_off(from: Vector3, within: float) -> void:
+	_leave_from = from
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy.has_meta("pack_seq") and _alive(enemy) and not enemy in _leaving and _flat(enemy.global_position, from) <= within:
+			_leaving.append(enemy)
+
+
 func _step_leaving(ball: Vector3) -> void:
 	var camera = ctx.get("camera")
 	for i in range(_leaving.size() - 1, -1, -1):
@@ -249,9 +257,7 @@ func _step_leaving(ball: Vector3) -> void:
 		var unseen: bool = camera == null or not camera.shows(enemy.global_position)
 		if _flat(enemy.global_position, _leave_from) > GONE_M or (unseen and _flat(enemy.global_position, ball) > UNSEEN_M):
 			_leaving.remove_at(i)
-			enemy.remove_from_group("enemy")
-			enemy.remove_from_group("enemy_shot")
-			enemy.queue_free()
+			ctx.root.world.dismiss(enemy)
 
 
 func _on_flow_changed(state: String) -> void:

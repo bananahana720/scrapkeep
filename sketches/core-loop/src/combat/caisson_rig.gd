@@ -10,6 +10,7 @@ const BEAM := preload("res://assets/models/world_two/bc_warning_beam.glb")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 # Each mouth's hood is wide and nearly flat on top, and a ball that came down there stayed. A
 # pitched roof this steep lies over it, so a ball rolls off.
 const ROOF_DEG := 35.0
@@ -29,6 +30,18 @@ const LAMP_OUT_S := 0.4
 # names the way before any lamp does: round goes in, pointed goes high.
 const ROUND_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(13.9, 12.4), Vector2(10.6, 15.4), Vector2(5.7, 17.3), Vector2(0, 18)]
 const POINTED_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(11.25, 13.5), Vector2(7.5, 18), Vector2(3.75, 22.5), Vector2(0, 27)]
+# Metres of water over the bowl's middle. The ball rolls on the floor, and a player who looks up at
+# the Warden brings the lens down to it: deeper water would stand over the lens and tint the whole cave.
+const POOL_DEEP := 0.9
+
+# A row of dark iron bars lies in the floor from the plate to each mouth, a glass arrow on every one. A
+# blow on the plate runs along it: bar after bar jumps and its arrow lights, up to the mouth.
+const SEAM_FROM := 10.5
+const SEAM_STEP := 2.7
+const TRAVEL_S := 0.6
+const HOP_S := 0.24
+const HOP_M := 1.3
+const SWELL_S := 0.4
 
 var water: MeshInstance3D
 var lamps := []
@@ -41,12 +54,16 @@ var spills := []
 var roofs: Array[StaticBody3D] = []
 var puffs := []
 var kicks := []
+# Per tube: the bars, their arrows, where each rests, and the seconds since the blow set out (below
+# zero while none has).
+var seams := []
 var _dust := QuadMesh.new()
 var _spray := QuadMesh.new()
 var deck := Deck.new()
 var flash := 0.0
 var level := 0.0
 var full := 0.0
+var _seen_through := {}
 var dark := -1.0
 var falls := []
 var _box := BoxMesh.new()
@@ -66,6 +83,11 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	Palette.fade_scenery(_iron)
 	_globe.radius = 0.6
 	_globe.height = 1.2
+	add_to_group("world_telegraphs")
+	var bar := BoxMesh.new()
+	bar.size = Vector3(4.4, 0.24, SEAM_STEP - 0.35)
+	bar.material = _iron
+	var arrow := _arrow()
 	_make_dust()
 	deck.name = "CaissonDeck"
 	get_parent().add_child(deck)
@@ -74,7 +96,7 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	wet.albedo_color.a = 0.29
 	water = _disc(bowl.x - 0.5, 0.06, wet)
 	water.name = "Pool"
-	full = bowl.y - 0.4
+	full = minf(bowl.y - 0.4, POOL_DEEP)
 	water.position.y = full
 	level = full
 	for i in 7:
@@ -93,6 +115,7 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 		spills.append(_spill(lip, terrain))
 		arches.append(_arch(way, terrain, arches.size() == 2))
 		roofs.append(_roof(way))
+		seams.append(_seam(lip.origin, terrain, bar, arrow))
 		kicks.append(1.0)
 		var puff := []
 		for k in 18:
@@ -121,6 +144,83 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 		if strings.size() == 2:
 			chain.append_array(_climb(way, terrain))
 		strings.append(chain)
+
+
+# Two glass bars that meet at the front, so the way on is told by shape.
+func _arrow() -> Mesh:
+	var glass := _glow.duplicate() as StandardMaterial3D
+	Palette.fade_scenery(glass)
+	var limb := BoxMesh.new()
+	limb.size = Vector3(0.62, 0.36, 2.4)
+	var st := SurfaceTool.new()
+	for side: float in [-1.0, 1.0]:
+		var turn := Basis(Vector3.UP, side * PI / 4.0)
+		st.append_from(limb, 0, Transform3D(turn, Vector3(side * 0.75, 0.0, 0.0)))
+	st.set_material(glass)
+	return st.commit()
+
+
+func _seam(lip: Vector3, terrain, bar: Mesh, arrow: Mesh) -> Dictionary:
+	var line := (lip - global_position) * Vector3(1, 0, 1)
+	var on := line.normalized()
+	var count := int((line.length() - SEAM_FROM) / SEAM_STEP)
+	var rests: Array[Transform3D] = []
+	for k in count:
+		var ends := []
+		for shift: float in [-0.5, 0.5]:
+			var p := global_position + on * (SEAM_FROM + (k + 0.5 + shift) * SEAM_STEP)
+			p.y = maxf(terrain.height(p.x, p.z), global_position.y)
+			ends.append(p)
+		# Forward is -Z, and the arrow's point with it.
+		rests.append(Transform3D(Basis.looking_at(ends[1] - ends[0], Vector3.UP), (ends[0] + ends[1]) * 0.5))
+	var seam := {"rests": rests, "age": -1.0, "bars": _row(bar, count), "arrows": _row(arrow, count)}
+	_lay(seam, false)
+	return seam
+
+
+func _row(mesh: Mesh, count: int) -> MultiMesh:
+	var row := MultiMesh.new()
+	row.transform_format = MultiMesh.TRANSFORM_3D
+	row.mesh = mesh
+	row.instance_count = count
+	var node := MultiMeshInstance3D.new()
+	node.name = "FloorSeam"
+	node.multimesh = row
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node, true)
+	return row
+
+
+# The blow sets out from the plate for this mouth.
+func send(index: int) -> void:
+	seams[index].age = 0.0
+
+
+# How far the blow has come along the seam: 0 at the plate, 1 at the mouth, below 0 while none runs.
+func travelled(index: int) -> float:
+	return minf(1.0, seams[index].age / TRAVEL_S) if seams[index].age >= 0.0 else -1.0
+
+
+func on_seam(index: int, share: float) -> Vector3:
+	var rests: Array = seams[index].rests
+	return rests[roundi(share * (rests.size() - 1))].origin
+
+
+func _lay(seam: Dictionary, lit: bool) -> void:
+	var count: int = seam.rests.size()
+	for k in count:
+		var rest: Transform3D = seam.rests[k]
+		var since: float = seam.age - TRAVEL_S * k / count if seam.age >= 0.0 else -1.0
+		var hop := 0.0
+		if since > 0.0 and since < HOP_S and not MotionPrefs.reduced_motion:
+			hop = HOP_M * sin(PI * since / HOP_S)
+		var up := rest.basis.y
+		seam.bars.set_instance_transform(k, global_transform.affine_inverse() * rest.translated(up * hop))
+		var swell := 0.0
+		if lit and since >= 0.0:
+			swell = 1.0 + 0.7 * (1.0 - minf(1.0, since / SWELL_S))
+		var arrow := Transform3D(rest.basis.scaled_local(Vector3.ONE * maxf(swell, 0.0001)), rest.origin + up * (hop + 0.12))
+		seam.arrows.set_instance_transform(k, global_transform.affine_inverse() * arrow)
 
 
 # The seventh lamp stays at the foot of a turning diamond cage. Two
@@ -339,11 +439,24 @@ func _lamp(at: Vector3, tall: bool, label: String) -> MeshInstance3D:
 	post.name = label + str(get_child_count())
 	add_child(post)
 	Paint.apply_paint(post)
+	_fade_at_lens(post.find_child("Base", true, false) as MeshInstance3D)
 	var glass := post.find_child("Lamp", true, false) as MeshInstance3D
 	post.global_position = at - glass.position
 	glass.material_override = _glow
 	glass.scale *= 2.8
 	return glass
+
+
+# The lens passes close by the posts, and a hat there would hide the ball.
+func _fade_at_lens(view: MeshInstance3D) -> void:
+	for i in view.mesh.get_surface_count():
+		var paint := view.get_active_material(i) as BaseMaterial3D
+		if paint == null:
+			continue
+		if not _seen_through.has(paint):
+			_seen_through[paint] = paint.duplicate()
+			Palette.fade_scenery(_seen_through[paint])
+		view.set_surface_override_material(i, _seen_through[paint])
 
 
 func drain(left: int) -> void:
@@ -367,6 +480,9 @@ func _process(delta: float) -> void:
 	if dark < 0.0:
 		return
 	dark += delta
+	deck.fold(dark)
+	for seam in seams:
+		_lay(seam, dark < TUBE_OUT_S)
 	lantern.rotate_y(delta * 0.85)
 	for i in strings.size():
 		var on := dark < TUBE_OUT_S * (i + 1)
@@ -432,6 +548,14 @@ func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
 		var on := i == lit or i == alternate
 		var pulse := minf(1.0, kicks[i] + delta / 0.65)
 		kicks[i] = pulse
+		var seam: Dictionary = seams[i]
+		# Once it is through and the last arrow has settled, an answered seam only stays lit.
+		if seam.age >= 0.0 and not (on and seam.age > TRAVEL_S + SWELL_S):
+			seam.age += delta
+			# A blow that is not answered goes out once it is through.
+			if not on and seam.age > TRAVEL_S + SWELL_S:
+				seam.age = -1.0
+			_lay(seam, true)
 		spills[i].visible = on
 		for bulb in arches[i]:
 			bulb.visible = on
@@ -443,7 +567,14 @@ func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
 				dust[0].global_position.y = dust[1] + (2.0 + k % 3) * sin(pulse * PI)
 		for j in strings[i].size():
 			for bulb in strings[i][j]:
-				bulb.visible = on and age >= j * 0.065
+				# The posts beside the seam light as the blow passes them.
+				bulb.visible = (on and age >= j * 0.065) or (j < 5 and travelled(i) * 5.0 >= j + 0.5)
+
+
+# The marks on the floor, for whoever asks what the player was warned of.
+func telegraphs(ball: Vector3) -> Array:
+	return falls.map(func(fall): return {"id": fall.ring.get_instance_id(),
+		"cause": "caisson_jet" if fall.stone == null else "warden", "covers": fall.ring.contains(ball)})
 
 
 func loosen(terrain, at: Vector3, vent := false) -> bool:
@@ -461,6 +592,7 @@ func loosen(terrain, at: Vector3, vent := false) -> bool:
 		stone = BEAM.instantiate() as Node3D
 		holder.add_child(stone)
 		Paint.apply_paint(stone)
+		Deck.fade_at_lens(stone)
 		stone.global_position = ring.center + Vector3.UP * 22.0
 	var dust := []
 	for i in 18:

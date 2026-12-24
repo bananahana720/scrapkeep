@@ -1,0 +1,7 @@
+{
+ "schema": "scrapkeep-blasts/1",
+ "map": "park_pit",
+ "blast_rows": [
+  {"id": "west_face", "at": [-257, 108], "yaw_deg": 90, "size": [57, 20, 62], "post": [-262, 74], "siren_s": 9, "ground": "tailings"}
+ ]
+}

@@ -27,7 +27,7 @@ static func build(from: Vector3, to: Vector3, sag_m: float) -> MeshInstance3D:
 		if r > 0:
 			along += here.distance_to(at(from, to, sag_m, (r - 1) / float(rings - 1)))
 		var way := (at(from, to, sag_m, u + 0.01) - at(from, to, sag_m, u - 0.01)).normalized()
-		var side := way.cross(Vector3.UP).normalized()
+		var side := (way.cross(Vector3.UP) if absf(way.y) < 0.999 else Vector3.RIGHT).normalized()
 		var up := side.cross(way)
 		for s in SIDES + 1:
 			var turn := s / float(SIDES)

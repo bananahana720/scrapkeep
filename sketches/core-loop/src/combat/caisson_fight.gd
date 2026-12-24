@@ -16,6 +16,10 @@ const DISH := Vector2(40.0, 20.0)
 const KNOCK_REACH := 9.5
 const ANSWER := 0.65
 const ECHO := 0.36
+# The blow is heard on its way to the mouth: how far along the seam, and how loud.
+const STEPS := [[0.15, 13.0], [0.45, 19.0], [0.75, 26.0]]
+# So long after the answer the Warden still hangs by the mouth that gave it.
+const BY_MOUTH_S := 1.1
 const RELAY := 0.12
 const WAIT_FOR_LINE := 0.62
 const ANSWER_GAP := 0.94
@@ -40,12 +44,15 @@ var rig: Rig
 var centre: Vector3
 var lit := -1
 var riding := -1
+# The mouth a blow on the plate is running to.
+var answering := -1
 var flying := -1
 var way_out := false
 var alternate := -1
 var _age := 0.0
 var _reply := -1.0
 var _echo := -1.0
+var _steps := 0
 var _echo_below := Vector3.INF
 var _below_delay := 0.0
 var _left := 4
@@ -215,6 +222,10 @@ func offset(warden, delta: float) -> Vector3:
 		var side: Vector3 = ways[lit].first.x if lit >= 0 else Vector3.RIGHT
 		var stride := ((p - centre) * Vector3(1, 0, 1) + side * 6.0).limit_length(bowl.x - 7.0)
 		look = centre + stride + Vector3.UP * (11.0 + stride.length_squared() * curve_of(bowl))
+	if answering >= 0 and flying < 0 and riding < 0 and (_reply >= 0.0 or _age < BY_MOUTH_S):
+		# He goes to the mouth that answers, beside the way in.
+		var by: Vector3 = ways[answering].first.z * (bowl.x - 14.0) + ways[answering].first.x * 9.0
+		look = centre + by + Vector3.UP * (11.0 + by.length_squared() * curve_of(bowl))
 	return warden.global_position.move_toward(look, delta * STEP_SPEED) - warden.home
 
 
@@ -260,6 +271,9 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 	if not _inside and contact and speed > 2.0 and lit < 0 and _reply < 0.0 and _left in [4, 1]:
 		_echo = -1.0
 		_reply = ANSWER
+		answering = LONG if _left == 1 else ahead(ball, warden.target.planar_velocity())
+		_steps = 0
+		rig.send(answering)
 		rig.flash = 0.18
 		_sound(warden, centre, speed)
 		if rig.falls.is_empty() and (_left == 4 or _age > 1.5):
@@ -267,6 +281,9 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 	_inside = contact or (_inside and distance < KNOCK_REACH + 2.5)
 	if _reply >= 0.0:
 		_reply -= delta
+		if answering >= 0 and _steps < STEPS.size() and rig.travelled(answering) >= STEPS[_steps][0]:
+			_sound(warden, rig.on_seam(answering, STEPS[_steps][0]), STEPS[_steps][1])
+			_steps += 1
 		if _reply <= 0.0:
 			if _left in [2, 3] and _age < WAIT_FOR_LINE and not _on_line(ball, warden.target.planar_velocity()):
 				_reply = 0.0
@@ -344,7 +361,7 @@ func _mark(warden, ball: Vector3) -> void:
 func _answer(warden, ball: Vector3) -> void:
 	_reply = -1.0
 	_age = 0.0
-	lit = ahead(ball, warden.target.planar_velocity())
+	lit = answering if answering >= 0 else ahead(ball, warden.target.planar_velocity())
 	if _left == 4:
 		_vent = true
 		_next_mark = 0.80
@@ -360,6 +377,8 @@ func _answer(warden, ball: Vector3) -> void:
 			_brood = warden.fleet.spawn_guard(home, home)
 		else:
 			_brood.home = home
+		rig.send(lit)
+		rig.send(alternate)
 	_knock(warden, lit)
 	_echo = ECHO
 
@@ -531,11 +550,17 @@ func lose(left: int) -> void:
 	_left = left
 	if left == 1:
 		_clear_bank()
+	# The guards he called are part of his fight: they and their marks go with him.
+	if left == 0 and _brood != null:
+		for drone in _brood.alive():
+			drone.withdraw()
+		_brood = null
 	rig.drain(left)
 	lit = -1
 	alternate = -1
 	riding = -1
 	flying = -1
+	answering = -1
 	way_out = false
 	_age = 0.0
 	_echo = -1.0

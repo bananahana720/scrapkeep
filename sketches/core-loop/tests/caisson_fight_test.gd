@@ -4,6 +4,8 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
+const BotFairness := preload("res://tools/bot_fairness.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
@@ -14,6 +16,8 @@ var player
 var warden
 var fight
 var knocks := []
+# The blow on its way along the floor, apart from the knocks at either end.
+var steps := []
 var clock := 0.0
 
 
@@ -48,7 +52,8 @@ func _run() -> void:
 			break
 		await physics_frame
 	fight = warden.mount_driver.caisson
-	game.events.caisson_knock.connect(func(at: Vector3, speed: float): knocks.append([clock, at, speed]))
+	var heard: Array = Fight.STEPS.map(func(step): return step[1])
+	game.events.caisson_knock.connect(func(at: Vector3, speed: float): (steps if speed in heard else knocks).append([clock, at, speed]))
 	var rate := Engine.physics_ticks_per_second
 	t.eq("he lies until his last clip is over and half a second more", warden.lies_seconds(), 4.5)
 	if t.check("the park uses the caisson", fight != null):
@@ -75,6 +80,10 @@ func _run() -> void:
 		await _quiet_ride(true)
 		_roof_limits()
 		_deck(2, 1)
+		_lens()
+		_told()
+		await _over()
+		await _folds()
 	StageLocks.active = locks
 	quit(t.verdict())
 
@@ -87,6 +96,7 @@ func _knock(hz: int) -> void:
 	player.reset_to(centre + Vector3(0, 4, -30), Vector3.ZERO)
 	await physics_frame
 	t.check("%d Hz: the plate's lamps ask for the knock" % hz, fight.rig.beckons.all(func(b): return b.visible))
+	steps.clear()
 	player.reset_to(centre + Vector3(0, 4, -13), Vector3.BACK * 16)
 	for tick in 2 * hz:
 		clock = float(tick) / hz
@@ -100,7 +110,14 @@ func _knock(hz: int) -> void:
 	var mouth: Vector3 = fight.mouth(fight.lit)
 	t.check("%d Hz: the echo comes from the lit mouth" % hz,
 		knocks[0][1] == centre and knocks[1][1] == mouth and knocks[2][1] == mouth)
-	t.near("silence before the answer", knocks[1][0] - knocks[0][0], Fight.ANSWER, 2.0 / hz)
+	t.check("%d Hz: the blow is heard on its way, each step nearer the mouth" % hz, steps.size() == 3
+		and steps[0][1].distance_to(mouth) > steps[1][1].distance_to(mouth) and steps[1][1].distance_to(mouth) > steps[2][1].distance_to(mouth)
+		and knocks[0][0] <= steps[0][0] and steps[2][0] <= knocks[1][0], str(steps))
+	t.near("%d Hz: it is at the mouth when the mouth lights" % hz, fight.rig.travelled(fight.lit), 1.0, 0.01)
+	t.eq("%d Hz: no other seam runs" % hz, fight.rig.travelled(1 - fight.lit), -1.0)
+	var flat := Vector3(1, 0, 1)
+	t.check("%d Hz: the Warden hangs by that mouth" % hz, (warden.global_position * flat).distance_to(mouth * flat) < 24.0)
+	t.near("time from the blow to the answer", knocks[1][0] - knocks[0][0], Fight.ANSWER, 2.0 / hz)
 	t.near("one extra knock", knocks[2][0] - knocks[1][0], Fight.ECHO, 2.0 / hz)
 	t.check("the dust lasts until the slab lands", not fight.rig.falls.is_empty())
 	for tick in hz / 2:
@@ -184,6 +201,77 @@ func _fall(plant: bool) -> void:
 	if t.check("the falling slab hit once", speeds.size() == 1, str(speeds)):
 		t.eq("planted stop detected" if plant else "slab preserves the roll", speeds[0] < 6.0, plant)
 	t.check("cruise carries a ball beyond the mark", 14.0 * Rig.WARN > Rig.DANGER + 1.0)
+
+
+# The plate stands 1.4 m over the floor and its torn lid 8 m, both between a low lens and the ball.
+func _lens() -> void:
+	for plate in fight.rig.deck.find_children("KnockPlate", "MeshInstance3D", true, false):
+		t.check("the plate is on the see-through list", plate.is_in_group(HordeCover.HULL_GROUP))
+		for i in plate.mesh.get_surface_count():
+			t.check("the plate fades at the lens", plate.get_active_material(i).distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED)
+
+
+# The bots' record reads a marked jet as told, one it cannot see and a fresh one as untold.
+func _told() -> void:
+	var rig: Rig = fight.rig
+	rig.drain(0)
+	for vent in [true, false]:
+		var source := "caisson_jet" if vent else "warden"
+		var at: Vector3 = fight.centre + Vector3.UP
+		rig.loosen(warden.terrain, at, vent)
+		var rows := rig.telegraphs(at).map(func(row): return {"id": row.id, "owner": "world", "attack": row.cause, "covers": row.covers, "age_s": Rig.WARN})
+		t.eq("a marked %s reads as told" % source, BotFairness.classify(source, rows, [], {}), "telegraphed")
+		t.eq("plant: unseen, %s reads as untold" % source, BotFairness.classify(source, [], [], {}), "untelegraphed")
+		t.check("a ball off the mark is not covered", not rig.telegraphs(at + Vector3.RIGHT * 20.0)[0].covers)
+		rig.drain(0)
+
+
+# With the last break every mark of his fight goes out: the falling beam, and the dive of the rack he called.
+func _over() -> void:
+	var at: Vector3 = fight.centre + Vector3.UP
+	fight.lose(2)
+	player.reset_to(at + Vector3.RIGHT * 14.0, Vector3.ZERO)
+	var rack := []
+	for tick in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+		rack = _rack()
+		if not rack.is_empty():
+			break
+	if not t.check("a break calls a rack", not rack.is_empty()):
+		return
+	var lane = rack[0].commit_formation_lane(rack[0].global_position, Vector3.FORWARD, 20.0, 4.0)
+	if fight.rig.falls.is_empty():
+		fight.rig.loosen(warden.terrain, at)
+	var beam = fight.rig.falls[0].ring
+	t.check("before the win both threaten", lane.is_visible_in_tree() and beam.is_visible_in_tree())
+	var kills := []
+	for drone in rack:
+		drone.died.connect(func(_at, _scrap): kills.append(1))
+	fight.lose(0)
+	t.eq("the win calls the rack off", _rack().size(), 0)
+	t.eq("nothing is left to fall", fight.rig.falls.size(), 0)
+	t.eq("a rack called off gives no kills", kills.size(), 0)
+	await process_frame
+	await process_frame
+	t.check("both marks are gone from the ground", not is_instance_valid(lane) and not is_instance_valid(beam))
+
+
+func _rack() -> Array:
+	return get_nodes_in_group("enemy").filter(func(foe): return foe.kind == "swarm_remnant" and not foe.is_dead())
+
+
+# After the last break the torn lid falls shut, and a new fight's plate stands again.
+func _folds() -> void:
+	var rig: Rig = fight.rig
+	rig.drain(1)
+	var lid: MeshInstance3D = rig.deck.find_children("KnockPlate", "MeshInstance3D", true, false)[2]
+	var tall := (lid.global_transform * lid.get_aabb()).size.y
+	rig.drain(0)
+	for tick in Engine.physics_ticks_per_second:
+		await physics_frame
+	t.check("the torn lid is down a second after the win", tall > 6.0 and (lid.global_transform * lid.get_aabb()).size.y < 1.0)
+	rig.drain(1)
+	t.eq("and up again in a new fight", lid.scale.y, 1.0)
 
 
 func _still_hit() -> void:
