@@ -2,7 +2,7 @@ import not clean (second import pass ended in SIGABRT in both trees; the importe
 
 # Ball gap measurement
 
-Games complete (54 of 54; gap.sh itself exits 2 only because its last summary line looks for control yard logs, which do not exist). Tests complete at the 600 s limit; the timed-out ones are running again with a longer limit. No game file changed. Control: ddf34cd3. The native horde_stepper library did not load, so the slower script path ran.
+Games complete (54 of 54; gap.sh exits 2 only because its last summary line looks for control yard logs, which do not exist). Tests complete at the 600 s limit; the timed-out ones are running again with a longer limit. No game file changed. Control: ddf34cd3. The native horde_stepper library did not load, so the slower script path ran.
 
 ## Games (gap.sh)
 ```
@@ -219,4 +219,20 @@ same failing lines, 0
 > [line_cutter lead matches the record] lead 0.911..0.911 s, record pre_shoot 0.75 s, within one tick -> FAIL
 ```
 
-Note: a second session ran this same job and already held claude/ball-gap, so this copy is on claude/ball-gap-2. Neither branch was overwritten.
+## Failing lines of reds that are not listed above
+attack_sheet (same on control): `[map reads every constant it names] got ["missing constant boss/waking.gd:ATTACK_PERIOD", "missing constant boss/waking.gd:PIT_PERIOD", ...`
+challenge_dials_brindle (same on control): `[next slag is scheduled on the hazard's own warn] got -50.0, want 8.025`, `[wall stun enters] recover`, `[wall stun is WALL_STUN x2] got 1.0, want 7.2`
+pack_telegraph_record (all 5 also on control): mag_trapper recovery measured 0.000 s, mag_trapper drift in recovery, ramp_flipper recovery 1.211 s, boom_tender recovery 2.011 s, pit_jaw drift 5.400 m
+landing_shockwave: red once by a script error at line 166 (a freed machine passed to `_kinds`), while printing PASS
+
+## Plain reading of the games
+- Rolling ball: 0.6 and 2.4 gave identical lines in all six cases, so the number did nothing there.
+- Standing at the start, mean of six places, first hit to death: about 13 s at 0.6, 27 s at 2.0, 35 s at 2.4. Control has a much later first hit and was alive at 240 s twice.
+- Standing beside a yard pack, mean death: 14 s at 0.6, 26 s at 2.0, 28 s at 2.4. No control games here.
+
+## Not proven, open
+- Red only in this checkout: three brute lines, and the three stop_threat lines (ball not dead after 8 hits). This checkout differs from control by more than the gap, so the cause is not isolated.
+- lone_attack and taking_turns do not exist on control.
+- No picture, frame time or sound was judged.
+
+Note: a second session ran this same job and holds claude/ball-gap, so this copy is on claude/ball-gap-2. Neither branch was overwritten.
