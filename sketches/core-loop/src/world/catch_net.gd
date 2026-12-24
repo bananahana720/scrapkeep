@@ -61,7 +61,8 @@ const LANDS_SLOW := 15.0
 const ROOM_FOR_ARC := 60.0
 # The longest flight, less the time the ball already hung in the net.
 const FLIGHT_MOST_S := 7.0
-# So long after it left the ground the ball should be back on it: after a deep fall the flight gets shorter, if it can.
+# So long after it left the ground the ball should be back on it, the throw itself included: after a deep fall the flight gets
+# shorter, if it can.
 const BACK_S := 9.6
 const SLOPE_M := 4.0
 const SOLVE_ROUNDS := 8
@@ -663,7 +664,7 @@ func _times(rise: float, far: float) -> Vector2:
 	if least > most:
 		return Vector2(1.0, 0.0)
 	var shortest := maxf(_flight(least, rise), far / ALONG_MOST)
-	return Vector2(shortest, minf(_longest(rise, far), maxf(shortest, BACK_S - _aloft)))
+	return Vector2(shortest, minf(_longest(rise, far), maxf(shortest, BACK_S - THROW_LONG_S - _aloft)))
 
 
 func _longest(rise: float, far: float) -> float:
