@@ -19,7 +19,7 @@ const ROWS := {
 	"line_fight": {"glyph": "cat_defense", "words": "Swing, release, shoot core"},
 	"knock_caisson": {"glyph": "cat_damage", "words": "Roll over the round plate"},
 	"hear_tube": {"glyph": "obj_warden", "words": "Listen for the knock"},
-	"ride_tube": {"glyph": "obj_warden", "words": "Ride the lit tube"},
+	"ride_tube": {"glyph": "obj_gate", "words": "Ride the lit tube"},
 	"slam_skip": {"glyph": "cat_damage", "words": "Slam the empty skip"},
 	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
 	"ram_warden": {"glyph": "obj_warden", "words": "Ram the Warden"},
