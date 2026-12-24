@@ -36,6 +36,7 @@ func _run() -> void:
 	await _cluster()
 	await _broken("knocked down", func(lobber): lobber.knockdown(1.0))
 	await _broken("told to stop", func(lobber): lobber.break_attack())
+	await _broken("knocked out", func(lobber): lobber.take_damage(99999.0))
 	await _late()
 	await _run_out()
 	await _one_voice_for_two()
