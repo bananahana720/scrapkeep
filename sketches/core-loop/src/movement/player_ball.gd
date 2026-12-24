@@ -1818,7 +1818,9 @@ func _try_crush(body: Node3D) -> void:
 			body.knock(radial + Vector3.UP * 0.35, shove)
 		if body.has_method("flash"):
 			body.flash()
+	_meet(body, state.velocity)
 	struck.emit(body, RAM, _landing_force(RAM, speed))
+	_meet(null)
 	_bowl_if_killed(body, planar_velocity(), Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), _landing_mult))
 	if landing:
 		_finish_landing(body, closing)
@@ -2329,7 +2331,8 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	elif not gives and _rebounding(enemy, before, normal):
 		_rebound(enemy, normal, before, planar, away)
 	# A ball moving off from a machine that ran into it is not ramming it.
-	elif _at_ram_speed(planar) and before.dot(away) > 0.0 and not _spares(enemy):
+	# A smash the line hauls up steeply is a ram too, however little of its speed goes across.
+	elif (_at_ram_speed(planar) and before.dot(away) > 0.0 and not _spares(enemy)) or (landing and _smash_breaks(enemy, before)):
 		if gives or _can_bowl(enemy):
 			var eid := enemy.get_instance_id()
 			_crushing[eid] = true
@@ -2362,6 +2365,10 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 # A rolling ball is never stopped by a light machine, one that survives included.
 func _gives_way(enemy: Node3D, speed: float) -> bool:
 	return _at_ram_speed(speed) and enemy.has_method("give_way") and Grip.light(enemy)
+
+
+func _smash_breaks(enemy: Node3D, before: Vector3) -> bool:
+	return before.length() >= BREAK_SPEED and Grip.light(enemy)
 
 
 func _meet(body: Node3D, velocity := Vector3.ZERO) -> void:

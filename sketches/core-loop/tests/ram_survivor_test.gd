@@ -13,6 +13,8 @@ const KEPT := 0.8
 # Far enough off the ball's line that the ball has rolled clear.
 const ASIDE_M := 1.5
 const RUN_UP_M := 6.0
+# More than any ram's own damage.
+const TOUGH := 1.0e6
 
 var _t := T.new("ram_survivor_test")
 var _game
@@ -37,6 +39,10 @@ func _run() -> void:
 	await _breaking("lobber", 23.0, 0.0, true)
 	await _breaking("splitter", 23.0, 0.0, true)
 	await _breaking("plated_brute", 30.0, 0.0, false)
+	# So light that the ball's bow meets them before its body does.
+	for kind in ["splitter_pod", "pit_jaw"]:
+		await _breaking(kind, 23.0, 0.0, true, TOUGH)
+		await _breaking(kind, 21.0, 0.0, false, TOUGH)
 	await _from_afar()
 	quit(_t.verdict())
 
@@ -169,7 +175,7 @@ func _pair(speed: float) -> void:
 
 
 # A machine at full health, and one ram from `speed` that passes its middle `aside` metres off.
-func _breaking(kind: String, speed: float, aside: float, breaks: bool) -> void:
+func _breaking(kind: String, speed: float, aside: float, breaks: bool, health := 0.0) -> void:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	var player = _game.player
@@ -186,6 +192,8 @@ func _breaking(kind: String, speed: float, aside: float, breaks: bool) -> void:
 	var line := Vector3(toward.x, 0.0, toward.z).normalized()
 	var from: Vector3 = enemy.global_position - line * RUN_UP_M + line.cross(Vector3.UP) * aside
 	from.y = _game.ctx.terrain.drop_point(from.x, from.z, 1.05).y
+	if health > 0.0:
+		enemy.hp = health
 	var full: float = enemy.hp
 	player.reset_to(from, line * speed)
 	for i in Engine.physics_ticks_per_second / 2:
