@@ -14,7 +14,7 @@ const DETAIL_RANGE := 12.0
 const TITLE_WORDS := 3
 const TITLE_SIZE := UiTokens.BODY
 const DETAIL_SIZE := UiTokens.CAPTION
-const SIGN_NAME_SIZE := 25
+const SIGN_NAME_SIZE := 26
 const SIGN_DETAIL_SIZE := UiTokens.BODY
 const SIGN_PAD := 4.0
 const SIGN_MARK := 28.0
@@ -116,6 +116,12 @@ func set_trade(offer: Dictionary, counter: String) -> void:
 
 func _trading() -> bool:
 	return keycap != "" and not _trade.is_empty()
+
+
+# It names a price, or what a stake pays.
+func sells() -> bool:
+	var p := parts()
+	return not _trade.is_empty() or route_preview or p["icon"] == "obj_fabricator" or (String(p["title"]) + String(p["detail"])).contains(PRICE_WORD)
 
 
 func trade_grade() -> int:

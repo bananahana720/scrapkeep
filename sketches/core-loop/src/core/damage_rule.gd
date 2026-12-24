@@ -20,6 +20,19 @@ static func ordinary(share: float) -> float:
 	return STANDARD_HULL * share
 
 
+# What a blow shows and sounds like, in three steps: nothing, a little, a lot.
+enum Hurt { NONE, LITTLE, LOT }
+# A lot starts at this share of what an ordinary hit costs at the stage.
+const HURT_LOT_FROM := 0.45
+
+
+# `hull` is the health that went, `ordinary_hit` what an ordinary hit costs now, `last` whether the blow took the
+# last health. A blow that took no health is nothing, whatever armour paid.
+static func hurt(hull: float, ordinary_hit: float, last: bool) -> Hurt:
+	if hull <= 0.0:
+		return Hurt.NONE
+	return Hurt.LOT if last or hull >= HURT_LOT_FROM * ordinary_hit else Hurt.LITTLE
+
 # How much of an ordinary hit a ball at this pace still pays, `pace` counted in cruising speeds. Speed is armour: at
 # cruise and above only `share` of the hit is left. A share of 0 means hits glance off for nothing.
 const ARMOUR_FROM := 0.85

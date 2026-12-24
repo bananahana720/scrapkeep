@@ -2,13 +2,15 @@ extends SceneTree
 # smoke: fixed-fps=60
 # The ramp plate and the pit jaw go thin while they stand between the lens and the ball: ball and danger ring can be
 # read through them. Whole again when they are out of the way, without a flicker at the edge. Drawn, it also counts dots.
-# Plant: -- --plant=solid (the part never thins) or --plant=edge (one threshold instead of two).
+# Plant: -- --plant=solid (the part never thins), --plant=edge (one threshold instead of two) or --plant=rim (the rim
+# stays over the ball too).
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
+const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const PLATE := "res://assets/models/world_one/enemy_ramp_flipper.glb"
 const JAW := "res://assets/models/world_two/enemy_pit_jaw.glb"
 const BALL := Vector3(0.0, 1.05, -3.4)
@@ -221,6 +223,32 @@ func _dots(laid: LaidPart, plate: MeshInstance3D) -> void:
 	_t.check("the solid plate hides the ball and a part of the ring here", seen[0] < all[0] * 0.5 and behind > 5000, said)
 	_t.check("through the thin one most of the ball and of the hidden ring is seen", seen[2] > all[0] * 0.6 and seen[3] - seen[1] > behind * 0.6, said)
 	_t.check("the plate still reads as a plate", drawn > 300, said)
+	await _rim_over_ball(plate)
+
+
+# From one of these heights the rim lies right across the ball.
+func _rim_over_ball(plate: MeshInstance3D) -> void:
+	var least := {false: 1.0, true: 1.0}
+	for step in 12:
+		_look(Vector3(0.0, 1.0 + 0.4 * step, 5.6))
+		plate.visible = false
+		var bare := await _shot()
+		plate.visible = true
+		for knows: bool in least:
+			ModelKit.set_ball_silhouette(BALL, 1.05 if knows and not T.plant_active("--plant=rim") else 0.0)
+			var shot := await _shot()
+			var all := 0
+			var seen := 0
+			for y in bare.get_height():
+				for x in bare.get_width():
+					var dot := bare.get_pixel(x, y)
+					if dot.r > 0.9 and dot.g > 0.9:
+						all += 1
+						seen += int(shot.get_pixel(x, y).is_equal_approx(dot))
+			least[knows] = minf(least[knows], seen / maxf(all, 1.0))
+	ModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
+	_t.check("where the rim crosses the ball it goes thin too", least[true] > 0.72 and least[true] > least[false] + 0.05,
+		"of the ball at least %.2f is seen, with a whole rim %.2f" % [least[true], least[false]])
 
 
 func _mark(mesh: Mesh, at: Vector3, tone: Color) -> void:

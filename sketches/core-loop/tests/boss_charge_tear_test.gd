@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
+const Arena := preload("res://src/boss/arena.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -18,7 +19,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 # Driven tick by tick in phase 3, one frame per tick so the deferred warning runs.
 
 const DT := 1.0 / 90.0
-const SECONDS := 40.0
+const SECONDS := 60.0
 
 var _game
 var _boss
@@ -79,7 +80,8 @@ func _drive() -> void:
 		for h in _boss.active_hazards():
 			before[h.get_instance_id()] = h.state
 			held[h.get_instance_id()] = _audio.lane_hums.has(h.get_instance_id())
-		Harness.put_ball(_game, _boss.arena.point_at(0.0, 30.0, 1.0))
+		# Right behind a mast: no lane to the wall reaches the ball there, and only then does he turn on his hook.
+		Harness.put_ball(_game, _boss.arena.point_at(deg_to_rad(Arena.MAST_ANGLES[0]), Arena.MAST_R + 3.0, 1.0))
 		_boss.advance(DT)
 		_game.run.heal(1000.0)
 		if _game.run.mass < 200.0:

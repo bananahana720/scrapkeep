@@ -25,7 +25,7 @@ HEX = {
     "petrol": "365754",
     "amber": "e5a044",
     "mint": "8bf0d3",
-    "hazard": "ff5a3c",
+    "hazard": "ff3420",
     "brass": "d9b44a",
     "ice": "c8f0ff",
     "ancient": "9dff3c",
@@ -532,6 +532,60 @@ def canonical_indices(path, vertices=False):
     if vertices:
         data = _repack(gltf, data, bin_start)
     open(path, "wb").write(data)
+
+
+def weld_vertices(path, normals_deg=0.1):
+    """Makes one vertex of those that differ only in the last digits of their normals: the exporter
+    writes each corner's normal on its own, so a flat face can keep a copy of a corner for each of
+    its triangles. Position, colour and every other attribute must be the same to the bit."""
+    data = bytearray(open(path, "rb").read())
+    json_len = struct.unpack("<I", data[12:16])[0]
+    gltf = json.loads(data[20:20 + json_len])
+    bin_start = 20 + json_len + 8
+    sizes = {5121: 1, 5123: 2, 5125: 4, 5126: 4}
+    widths = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+    codes = {5121: "B", 5123: "H", 5125: "I"}
+    data = _unshare_accessors(gltf, data, bin_start)
+    alike = math.cos(math.radians(normals_deg))
+
+    def span(acc):
+        view = gltf["bufferViews"][acc["bufferView"]]
+        size = sizes[acc["componentType"]] * widths[acc["type"]]
+        base = bin_start + view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        return base, size, view.get("byteStride", size)
+
+    for mesh in gltf["meshes"]:
+        for prim in mesh["primitives"]:
+            names = sorted(prim["attributes"])
+            columns = []
+            for name in names:
+                acc = gltf["accessors"][prim["attributes"][name]]
+                base, size, stride = span(acc)
+                columns.append([bytes(data[base + k * stride:base + k * stride + size]) for k in range(acc["count"])])
+            normals = [struct.unpack("<3f", b) for b in columns[names.index("NORMAL")]]
+            kept, where, groups = [], [], {}
+            for k, normal in enumerate(normals):
+                others = tuple(column[k] for name, column in zip(names, columns) if name != "NORMAL")
+                same = groups.setdefault(others, [])
+                new = next((n for n in same if sum(a * b for a, b in zip(normals[kept[n]], normal)) >= alike), None)
+                if new is None:
+                    new = len(kept)
+                    kept.append(k)
+                    same.append(new)
+                where.append(new)
+            for name, column in zip(names, columns):
+                acc = gltf["accessors"][prim["attributes"][name]]
+                base, size, stride = span(acc)
+                for new, k in enumerate(kept):
+                    data[base + new * stride:base + new * stride + size] = column[k]
+                acc["count"] = len(kept)
+            acc = gltf["accessors"][prim["indices"]]
+            base, size, _ = span(acc)
+            code = codes[acc["componentType"]]
+            idx = [where[i] for i in array.array(code, bytes(data[base:base + acc["count"] * size]))]
+            data[base:base + acc["count"] * size] = array.array(code, idx).tobytes()
+    open(path, "wb").write(_repack(gltf, data, bin_start))
+    canonical_indices(path)
 
 
 def _unshare_accessors(gltf, data, bin_start):

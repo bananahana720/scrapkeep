@@ -190,6 +190,14 @@ func _physics_process(delta: float) -> void:
 	queue_free()
 
 
+# It bursts where it flies and hurts nobody. One the pilot has sent back flies on.
+func call_off() -> void:
+	if returned or is_queued_for_deletion():
+		return
+	exploded.emit(position, BLAST_RADIUS, false)
+	queue_free()
+
+
 # The ball can hold a machine up as a shield.
 func _burst_on_hooked(from: Vector3) -> bool:
 	var friend := OnTheHook.caught(target)
@@ -292,7 +300,7 @@ func _ping() -> void:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = SfxBank.stream(RIM_PING)
 	player.volume_db = SfxBank.trim_db(RIM_PING) + RIM_PING_DB
-	player.bus = "SFX"
+	player.bus = "SfxWarn" if AudioServer.get_bus_index("SfxWarn") >= 0 else "SFX"
 	add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()

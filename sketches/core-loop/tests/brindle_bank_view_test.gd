@@ -21,10 +21,7 @@ const T := preload("res://tests/support/t.gd")
 const Polar := preload("res://src/presentation/brindle_polar.gd")
 const Dress := preload("res://src/presentation/arena_bowl_dress.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
-const SHARED := "res://assets/shaders/chase_clearance.gdshaderinc"
-const ASK := "#define CHASE_LIP_INSET "
-# The text of chase_beyond_lip that _kept() copies. When it changes, bring _kept() up to date and then this.
-const FORMULA := "b7ac8a3ed16aab94d889b4f29c825c36"
+const ClearSight := preload("res://tests/support/clear_sight.gd")
 
 var _t := T.new("brindle_bank_view_test")
 var _game
@@ -200,7 +197,7 @@ func _standing(boss) -> Array:
 				continue
 			tris = mesh.generate_triangle_mesh() if tris == null else tris
 			if tris != null:
-				out.append({"part": part, "tris": tris, "to": pose.affine_inverse(), "opens": _opens(part, mesh), "inset": _inset(part, mesh), "box": pose * mesh.get_aabb()})
+				out.append({"part": part, "tris": tris, "to": pose.affine_inverse(), "opens": ClearSight.opens(part, mesh), "inset": _inset(part, mesh), "box": pose * mesh.get_aabb()})
 	return out
 
 
@@ -263,7 +260,7 @@ func _columns(boss) -> void:
 						was.erase(spot)
 						since.erase(spot)
 						continue
-					var kept := _kept(arena, lens, ball, post, _asked(ClearViewProps.PAINT.code))
+					var kept := _kept(arena, lens, ball, post, ClearSight.asked(ClearViewProps.PAINT.code))
 					var now: bool = was.get(spot, kept > 0.5)
 					now = true if kept > 0.7 else (false if kept < 0.3 else now)
 					if was.has(spot) and now != was[spot]:
@@ -280,14 +277,13 @@ func _columns(boss) -> void:
 func _inside(boss) -> void:
 	var arena = boss.arena
 	var code := ClearViewProps.PAINT.code
-	var shared := (load(SHARED) as ShaderInclude).code
-	var wide := _asked(code)
-	var usual := _asked(shared)
-	var from := shared.find("float chase_beyond_lip(")
-	var formula := shared.substr(from, shared.find("\n}\n", from) + 3 - from)
+	var wide := ClearSight.asked(code)
+	var usual := ClearSight.asked((load(ClearSight.SHARED) as ShaderInclude).code)
+	var formula := ClearSight.formula("chase_beyond_lip")
 	if T.plant_active("--plant-changed-formula"):
 		formula = formula.replace("0.88", "0.80")
-	_t.eq("the formula copied here is the shader's own", formula.md5_text(), FORMULA)
+	_t.eq("the formula copied here is the shader's own", formula.md5_text(), ClearSight.LIP_FORMULA)
+	_t.eq("and so is the hole round the ball", ClearSight.formula("chase_coverage").md5_text(), ClearSight.HOLE_FORMULA)
 	if T.plant_active("--plant-inset-back"):
 		wide = 0.4
 	if T.plant_active("--plant-wide-default"):
@@ -310,7 +306,7 @@ func _inside(boss) -> void:
 			least_deep = minf(least_deep, _kept(arena, lens, ball, post - arena.dir(angle) * 0.5, wide))
 	lens.free()
 	_t.check("a column 1.5 m inside the lip opens for a lens outside it", wide == 1.8 and most_wide < 0.05 and least_deep > 0.95
-		and code.find(ASK) >= 0 and code.find(ASK) < code.find("#include"),
+		and code.find(ClearSight.ASK) >= 0 and code.find(ClearSight.ASK) < code.find("#include"),
 		"%.1f m asked, %.2f of it stays, 2 m inside %.2f" % [wide, most_wide, least_deep])
 	_t.check("a paint that asks for nothing opens 0.4 m inside the lip, as before", usual == 0.4 and least_usual > 0.95,
 		"%.1f m, %.2f of the same column stays" % [usual, least_usual])
@@ -336,7 +332,7 @@ func _wearers(boss) -> void:
 			var mesh: Mesh = part.mesh if part is MeshInstance3D else (part.multimesh.mesh if part is MultiMeshInstance3D and part.multimesh != null else null)
 			if mesh == null or mesh.get_surface_count() == 0:
 				continue
-			var paint := _paint(part, mesh, 0)
+			var paint := ClearSight.paint(part, mesh, 0)
 			if paint == null or paint.shader != ClearViewProps.PAINT:
 				continue
 			var owner: Node = part
@@ -398,56 +394,14 @@ func _shut(arena, lens: Camera3D, ball: Vector3, posts: Array) -> Dictionary:
 	return {"share": float(shut) / rays, "by": by}
 
 
-# What chase_clearance.gdshaderinc leaves standing at a point: 0 is open, 1 is whole.
+# What stays drawn at a point: 0 is open, 1 is whole.
 func _kept(arena, lens: Camera3D, ball: Vector3, point: Vector3, inset: float) -> float:
-	if T.plant_active("--plant-narrow-lip"):
-		inset = 0.4
-	var eyes := lens.global_transform.affine_inverse()
-	var eye := eyes * point
-	var goal := eyes * ball
-	var up := eyes.basis * Vector3.UP
-	var share := eye.z / goal.z
 	var lip: Vector3 = arena.global_position + Vector3.UP * arena.surface_height(arena.BANK_R)
-	var eye_out := (lens.global_position - lip) * Vector3(1, 0, 1)
-	var at := point - lip
-	var flat := at * Vector3(1, 0, 1)
-	var beyond := smoothstep(arena.BANK_R - 0.3, arena.BANK_R + 0.7, eye_out.length())
-	if T.plant_active("--plant-jumpy-lip"):
-		beyond = roundf(beyond)
-	if at.y < 0.1 or flat.length() < arena.BANK_R - inset:
-		beyond = 0.0
-	var over := (eye - goal * share).dot(up)
-	var outer := smoothstep(-0.6, 0.6, flat.normalized().dot(eye_out - flat))
-	var kept := 1.0 - beyond * smoothstep(-1.4, -0.8, over) * maxf(1.0 - smoothstep(0.88, 1.0, share), outer)
-	if eye.z <= goal.z:
-		return kept
-	var aperture := lerpf(3.8, 1.18, share)
-	var off := Vector2(eye.x - goal.x * share, eye.y - goal.y * share).length()
-	var seen := smoothstep(0.85, 2.6, -eye.z) * lerpf(smoothstep(aperture, aperture + 1.35, off), 1.0, smoothstep(0.88, 1.0, share))
-	var deck := -0.95 + 0.6 * maxf(0.95 - goal.dot(up), 0.0) * (1.0 - share)
-	return minf(lerpf(1.0, seen, smoothstep(deck, deck + 0.5, (eye - goal).dot(up))), kept)
+	return ClearSight.kept(lens, ball, point, Vector4(lip.x, lip.y, lip.z, arena.BANK_R),
+		0.4 if T.plant_active("--plant-narrow-lip") else inset, T.plant_active("--plant-jumpy-lip"))
 
 
-func _paint(part: GeometryInstance3D, mesh: Mesh, surface: int) -> ShaderMaterial:
-	if part.material_override != null:
-		return part.material_override as ShaderMaterial
-	return (part.get_active_material(surface) if part is MeshInstance3D else mesh.surface_get_material(surface)) as ShaderMaterial
-
-
-func _opens(part: GeometryInstance3D, mesh: Mesh) -> bool:
-	for i in mesh.get_surface_count():
-		var paint := _paint(part, mesh, i)
-		if paint == null or not "chase_clearance" in paint.shader.code:
-			return false
-	return true
-
-
-# How far inside the lip this paint already opens. The include says 0.4 m unless the shader asks for more.
+# How far inside the lip this paint already opens.
 func _inset(part: GeometryInstance3D, mesh: Mesh) -> float:
-	var paint := _paint(part, mesh, 0)
-	return _asked(paint.shader.code if paint != null else "")
-
-
-func _asked(code: String) -> float:
-	var at := code.find(ASK)
-	return code.substr(at + ASK.length()).get_slice("\n", 0).to_float() if at >= 0 else 0.4
+	var paint := ClearSight.paint(part, mesh, 0)
+	return ClearSight.asked(paint.shader.code if paint != null else "")

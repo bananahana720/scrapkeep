@@ -3,23 +3,28 @@ extends Node3D
 # Something under the clock goes on beating: one long blow, one short. Everything small on the floor hops to it, dust
 # jumps, and a warm light comes up through the floor's dial from the middle outward. It never touches the ball.
 
+const MindRoom := preload("res://src/boss/mind_room.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const DeepBeat := preload("res://src/core/deep_beat.gd")
 
+# The name this floor asks for the game's one double beat by.
+const PLACE := "mind_hall"
 const LONG := "below_long"
 const SHORT := "below_short"
-const SHORT_AFTER := 0.5
 const PRIORITY := 3
 const TIN := "res://assets/models/camp/story/lunch_tin_closed.glb"
 # The hall is built for machines, and a tin has to be seen hopping from across it.
 const TIN_SCALE := 4.0
+# Bare tin: paler than the dark walls behind it, darker than the ball, and never the cream of what a player can use.
+const TIN_GREY := Color("959ea5")
 const SHAFT := preload("res://src/boss/mind_below.gdshader")
 
 # While the machine still fights: a pair every so often. The first blow stops the machine, and for a second after the other
 # it stands loose.
 const EVERY := 4.0
-const LISTENS := SHORT_AFTER + 1.0
+const LISTENS := DeepBeat.GAP_S + DeepBeat.LOOSE_S
 
 const PULL := 22.0
 const HOP_LONG := 5.4
@@ -54,11 +59,15 @@ var _sound
 var _parts: Array[Dictionary] = []
 var _swarms: Array[MultiMeshInstance3D] = []
 var _tins: Array[Dictionary] = []
-var _queue: Array[Dictionary] = []
+var _deep: DeepBeat
+var _strength := 1.0
+var _asks := false
 var _glow_age := INF
 var _glow_most := 0.0
 var _shaft: MeshInstance3D
 var _shaft_mat: ShaderMaterial
+# Every tin shares these: {the metal: the same, thinning out near the camera}.
+var _tin_looks := {}
 var _wait := INF
 var _listens := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -68,8 +77,11 @@ func _init() -> void:
 	name = "MindBelow"
 
 
-func build(sound, tops: Array) -> void:
+func build(sound, tops: Array, deep: DeepBeat) -> void:
 	_sound = sound
+	_deep = deep
+	_deep.struck.connect(_on_struck)
+	_deep.dropped.connect(_on_dropped)
 	_rng.seed = 41
 	_shaft_mat = ShaderMaterial.new()
 	_shaft_mat.shader = SHAFT
@@ -103,10 +115,24 @@ func _add_tin(k: int, top: Dictionary) -> void:
 		return
 	var tin := (load(TIN) as PackedScene).instantiate() as Node3D
 	tin.scale = Vector3.ONE * TIN_SCALE
+	_bare(tin)
 	add_child(tin)
 	var at: Vector3 = top["box"].position + Vector3.UP * float(top["up"])
 	_tins.append({"node": tin, "at": at, "hop": Vector3.ZERO, "box": top["box"], "up": float(top["up"]), "turn": 1.3 * k})
 	_pose_tin(_tins.back())
+
+
+# The enamel is worn off all of it. The edges and the clasp keep their own darker metal. Near the camera it thins out
+# together with the cabinet, so it never hangs in the air above one that is gone.
+func _bare(tin: Node3D) -> void:
+	for view: MeshInstance3D in tin.find_children("*", "MeshInstance3D", true, false):
+		for surface in view.mesh.get_surface_count():
+			if view.mesh.surface_get_material(surface).resource_name == "tin_enamel":
+				view.set_surface_override_material(surface, PropMeshes.weathered_material(TIN_GREY, 0.6, 0.1, 0.0, "", false))
+			var look := view.get_active_material(surface)
+			if not _tin_looks.has(look):
+				_tin_looks[look] = MindRoom.see_past(look)
+			view.set_surface_override_material(surface, _tin_looks[look])
 
 
 # The machine breaks: its loose parts fly out over the floor, more than half of them to where the player looks.
@@ -129,10 +155,23 @@ func spill(from: Vector3, ball: Vector3, looking: Vector3) -> void:
 		swarm.multimesh.visible_instance_count = PARTS / 2
 
 
-# One pair of blows, `strength` 1 for a whole one.
+# One pair of blows as soon as no other falls, `strength` 1 for a whole one.
 func beat(strength := 1.0) -> void:
-	_queue.append({"left": 0.0, "strong": true, "strength": strength})
-	_queue.append({"left": SHORT_AFTER, "strong": false, "strength": strength})
+	_strength = strength
+	_asks = true
+
+
+func _on_struck(blow_number: int, falling: Dictionary) -> void:
+	if falling["place"] != PLACE:
+		return
+	if blow_number == 1:
+		_listens = LISTENS
+	_strike(blow_number == 1, falling["strength"])
+
+
+func _on_dropped(falling: Dictionary) -> void:
+	if falling["place"] == PLACE:
+		_listens = 0.0
 
 
 # The pairs that come while the machine fights without its clock, the first one `after` seconds from now.
@@ -143,7 +182,7 @@ func keep_beating(after: float) -> void:
 func fall_silent() -> void:
 	_wait = INF
 	_listens = 0.0
-	_queue.clear()
+	_asks = false
 
 
 # The machine stands still and hears it.
@@ -163,14 +202,11 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> void:
 	_listens = maxf(0.0, _listens - delta)
 	_wait -= delta
 	if _wait <= 0.0:
-		_wait += EVERY
-		_listens = LISTENS
 		beat()
-	for due in _queue.duplicate():
-		due["left"] -= delta
-		if due["left"] <= 0.0:
-			_queue.erase(due)
-			_strike(due["strong"], due["strength"])
+	if _asks and _deep.fall(PLACE, global_position, _strength):
+		_asks = false
+		if _wait <= 0.0:
+			_wait = EVERY
 	_glow_age += delta
 	_show_glow()
 	_step_parts(delta, to_local(ball), velocity)

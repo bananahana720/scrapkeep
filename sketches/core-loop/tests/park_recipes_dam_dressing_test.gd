@@ -37,11 +37,15 @@ const FLUSH_SLACK := 0.0005
 const BASE_CAP := {"landform": 8000, "park_large": 16000}
 const SHELL_CAP := 1000
 const DETAIL_CAP := 1500
-const COL_RECIPES := ["dam_the_eye", "dam_spillway_tunnel"]
+const COL_RECIPES := ["dam_the_eye", "dam_spillway_tunnel", "dam_outlet_bucket"]
+const OUTLET_WALL := "dam_outlet_bucket_wall"
+const OUTLET_WALL_COL := "dam_outlet_bucket_wall-col"
+const WALL_MATCH_M := 0.3
+const WALL_TOP_SPREAD_M := 0.05
 const GATES := ["dam_survey_gate_red", "dam_survey_gate_blue", "dam_survey_benchmark"]
 const GATE_ROWS := 0
 const BENCHMARK := "dam_survey_benchmark"
-const DRESSED_COUNT := 38
+const DRESSED_COUNT := 39
 const HAUNCH := "dam_intake_deck_haunch"
 # The run leaves the deck towards +z along x = 128: the haunch keeps this far east of that line and behind this z.
 const HAUNCH_WEST_X := 138.0
@@ -106,6 +110,7 @@ func _run() -> void:
 	_check_portal(rows, ground)
 	_check_overlaps(dressed, ground)
 	_check_haunch(rows["intake_deck"], ground)
+	_check_outlet_wall(rows["outlet_bucket"], ground)
 	# Planted stale cases.
 	var plant: Dictionary = (rows["the_eye"] as Dictionary).duplicate(true)
 	plant.erase("fit")
@@ -153,8 +158,12 @@ func _check_files(id: String, budget: String, row_recipe: bool) -> void:
 	var want_col := COL_RECIPES.has(id)
 	_t.check("(a) %s %s a -col mesh" % [id, "carries" if want_col else "has no"], (cols > 0) == want_col, "%d -col nodes" % cols)
 	if want_col:
-		_t.check("(a) %s's -col mesh is named %s-col" % [id, id], base.find_child(id + "-col", true, false) != null)
-		_t.check("(a) %s's arch is its own drawn node" % id, base.find_child(id + "_arch", true, false) != null)
+		if id == "dam_outlet_bucket":
+			_t.check("(a) %s's -col mesh is named %s" % [id, OUTLET_WALL_COL], base.find_child(OUTLET_WALL_COL, true, false) != null)
+			_t.check("(a) %s's wall is its own drawn node" % id, base.find_child(OUTLET_WALL, true, false) != null)
+		else:
+			_t.check("(a) %s's -col mesh is named %s-col" % [id, id], base.find_child(id + "-col", true, false) != null)
+			_t.check("(a) %s's arch is its own drawn node" % id, base.find_child(id + "_arch", true, false) != null)
 	var shells: Array = ParkRecipes.paths(id, budget)["shells"]
 	for k in shells.size():
 		var shell := _scene(shells[k])
@@ -235,7 +244,7 @@ func row_misses(row: Dictionary, ground: Callable, lift: float) -> Dictionary:
 			misses.append("place: a dressed row keeps its greybox")
 		for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 			var vname := String(view.name)
-			if view.mesh == null or vname.ends_with(ParkRecipes.COL_SUFFIX) or vname.ends_with("_arch") or vname == HAUNCH:
+			if view.mesh == null or vname.ends_with(ParkRecipes.COL_SUFFIX) or vname.ends_with("_arch") or vname.ends_with("_skirt") or vname == OUTLET_WALL or vname == HAUNCH:
 				continue
 			for s in view.mesh.get_surface_count():
 				var arrays := view.mesh.surface_get_arrays(s)
@@ -426,3 +435,97 @@ func _check_gate(id: String) -> void:
 	else:
 		_t.check("(e) %s rises a 6 m pole over a 1.2 m cairn (top %.2f m over the foot)" % [id, hi - GATE_FOOT_Y], hi - GATE_FOOT_Y > 7.0 and hi - GATE_FOOT_Y < 7.6)
 	scene.free()
+
+
+func _mesh_world_verts(node: Node3D, view: MeshInstance3D) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for s in view.mesh.get_surface_count():
+		var verts: PackedVector3Array = view.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+		for p in verts:
+			out.append(node.transform * (view.transform * p))
+	return out
+
+
+func _wall_match_err(drawn: Array[Vector3], solid: Array[Vector3]) -> float:
+	var worst := 0.0
+	for p in drawn:
+		var best := INF
+		for q in solid:
+			best = minf(best, p.distance_to(q))
+		worst = maxf(worst, best)
+	for q in solid:
+		var best := INF
+		for p in drawn:
+			best = minf(best, q.distance_to(p))
+		worst = maxf(worst, best)
+	return worst
+
+
+func _wall_foot_max_over(drawn: Array[Vector3], local_z: Array[float], max_z: float, min_y: float, ground: Callable) -> float:
+	var worst := -INF
+	for k in drawn.size():
+		if local_z[k] >= max_z - 0.05 and drawn[k].y <= min_y + 0.05:
+			worst = maxf(worst, drawn[k].y - float(ground.call(drawn[k].x, drawn[k].z)))
+	return worst
+
+
+func _wall_top_spread(drawn: Array[Vector3], local_z: Array[float], max_z: float, max_y: float) -> float:
+	var lo := INF
+	var hi := -INF
+	for k in drawn.size():
+		if local_z[k] >= max_z - 0.05 and drawn[k].y >= max_y - 0.1:
+			lo = minf(lo, drawn[k].y)
+			hi = maxf(hi, drawn[k].y)
+	return hi - lo
+
+
+# (h) Only dam_outlet_bucket_wall is excluded from the drape flush rule; check its own geometry instead.
+func _check_outlet_wall(row: Dictionary, ground: Callable) -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var node := ParkRecipes.place_row(row, holder, ground, func(_kind: String, _at: Vector3) -> void: pass)
+	var drawn_view := node.find_child(OUTLET_WALL, true, false) as MeshInstance3D
+	var glb := _scene(DIR + "dam_outlet_bucket.glb")
+	var col_view := glb.find_child(OUTLET_WALL_COL, true, false) as MeshInstance3D if glb != null else null
+	var placed_faces := _faces(node)
+	if _t.check("(h) outlet_bucket ships %s and %s" % [OUTLET_WALL, OUTLET_WALL_COL],
+			drawn_view != null and drawn_view.mesh != null and col_view != null and col_view.mesh != null and placed_faces.size() > 0):
+		var drawn := _mesh_world_verts(node, drawn_view)
+		var solid: Array[Vector3] = []
+		for p in placed_faces:
+			solid.append(p)
+		var local_z: Array[float] = []
+		var max_z := -INF
+		var min_y := INF
+		var max_y := -INF
+		for s in drawn_view.mesh.get_surface_count():
+			for p: Vector3 in drawn_view.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				local_z.append(p.z)
+				max_z = maxf(max_z, p.z)
+		for p in drawn:
+			min_y = minf(min_y, p.y)
+			max_y = maxf(max_y, p.y)
+		var match_err := _wall_match_err(drawn, solid)
+		_t.check("(h) %s drawn and solid agree within %.2f m (worst %.4f m)" % [OUTLET_WALL, WALL_MATCH_M, match_err], match_err <= WALL_MATCH_M)
+		var foot_over := _wall_foot_max_over(drawn, local_z, max_z, min_y, ground)
+		_t.check("(h) %s foot lies under ground along its whole length (highest %.3f m over)" % [OUTLET_WALL, foot_over], foot_over < 0.0)
+		var spread := _wall_top_spread(drawn, local_z, max_z, max_y)
+		_t.check("(h) %s top edge is straight (spread %.4f m < %.2f m)" % [OUTLET_WALL, spread, WALL_TOP_SPREAD_M], spread < WALL_TOP_SPREAD_M)
+		# Planted faults proving each of the three wall checks turns red.
+		var shifted_solid: Array[Vector3] = []
+		for q in solid:
+			shifted_solid.append(q + Vector3(0.5, 0.0, 0.0))
+		_t.check("planted: %s with solid shifted 0.5 m fails the agreement check" % OUTLET_WALL, _wall_match_err(drawn, shifted_solid) > WALL_MATCH_M)
+		var lifted_drawn: Array[Vector3] = []
+		for p in drawn:
+			lifted_drawn.append(p + Vector3(0.0, 2.0, 0.0))
+		_t.check("planted: %s foot lifted 2.0 m fails the foot-under-ground check" % OUTLET_WALL, _wall_foot_max_over(lifted_drawn, local_z, max_z, min_y + 2.0, ground) >= 0.0)
+		var bumpy_drawn := drawn.duplicate()
+		for k in bumpy_drawn.size():
+			if local_z[k] >= max_z - 0.05 and bumpy_drawn[k].y >= max_y - 0.1:
+				bumpy_drawn[k] += Vector3(0.0, 0.2, 0.0)
+				break
+		_t.check("planted: %s with one top vertex raised 0.2 m fails the straight-top check" % OUTLET_WALL, _wall_top_spread(bumpy_drawn, local_z, max_z, max_y) >= WALL_TOP_SPREAD_M)
+	if glb != null:
+		glb.free()
+	holder.free()

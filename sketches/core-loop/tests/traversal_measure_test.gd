@@ -474,7 +474,7 @@ func _check_anchor_contacts() -> void:
 	_t.check("anchor contacts: --anchor-contacts=0 and =false leave the flag off, a bare flag turns it on",
 		not TraversalLine.contacts_on({"anchor-contacts": "0"}) and not TraversalLine.contacts_on({"anchor-contacts": "false"}) and not TraversalLine.contacts_on({}) and TraversalLine.contacts_on({"anchor-contacts": "1"}))
 	# The recorder on a real fitted row placed by place_row: one record per BoxShape3D, all fitted, and a ball planted 0.9 m from a corner.
-	var row := {"id": "corner_t", "element": "anchor_field", "at": [0, 0], "y": null, "size": [60, 10, 60], "yaw_deg": 30, "ride_fact": "",
+	var row := {"id": "corner_t", "element": "anchor_field", "at": [0, 0], "y": null, "size": [60, 9, 60], "yaw_deg": 30, "ride_fact": "",
 		"recipe": "anchor_hoodoo", "stamp": "", "budget": "detail"}
 	var parent := Node3D.new()
 	root.add_child(parent)
@@ -504,8 +504,8 @@ var _fake
 var _ball: RigidBody3D
 var _rec
 var _contact_ticks := 0
-var _contact_row := {"id": "contact_t", "element": "anchor_field", "at": [0, 0], "y": null, "size": [20, 10, 20], "yaw_deg": 0, "ride_fact": "",
-	"recipe": "anchor_hoodoo", "stamp": "", "budget": "detail"}
+var _contact_row := {"id": "contact_t", "element": "anchor_field", "at": [0, 0], "y": null, "size": [20, 8, 20], "yaw_deg": 0, "ride_fact": "",
+	"recipe": "anchor_timber", "stamp": "", "budget": "detail"}
 
 
 func _start_contact() -> void:

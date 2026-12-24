@@ -20,6 +20,8 @@ const CLIP_SPECIAL_WINDOWS := {
 	"splitter": {"startup": 0.4, "active": 0.0, "recovery": 0.0},
 	"vault": {"startup": 0.6, "active": 0.0, "recovery": 0.0},
 }
+# Clips whose length is not the attack's own. A longer attack clip is follow-through: the body still swings out when
+# the mark is gone and nothing hurts any more.
 const CLIP_TIMING_OVERRIDES := {
 	"lobber": {"windup": 1.3, "attack": 0.45},
 	"line_cutter": {"windup": 0.75},
@@ -30,6 +32,11 @@ const CLIP_TIMING_OVERRIDES := {
 	"dispatcher": {"attack": CLIP_ATTACK_CAP},
 	"splitter_pod": {"attack": 0.35},
 	"warden": {"attack": CLIP_ATTACK_CAP},
+	"winch_drone": {"attack": CLIP_ATTACK_CAP},
+	"hooker": {"attack": CLIP_ATTACK_CAP},
+	"boom_tender": {"attack": CLIP_ATTACK_CAP},
+	"pit_jaw": {"attack": CLIP_ATTACK_CAP},
+	"anchor_crew": {"attack": CLIP_ATTACK_CAP},
 }
 
 # The shortest warning a park machine gives: a ball at cruise covers 12 m in it.

@@ -200,10 +200,10 @@ func _check_nav_and_title_space(game) -> void:
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 	_t.check("ESC from Shift Board returns to Title with Play focused", not ach.visible and check_title_space_focus(screens).is_empty())
-	# Title Space starts class select after Help/Settings close.
+	# Title Space starts the run after Help/Settings close.
 	Push.key(root, KEY_SPACE)
 	await _frames(2)
-	_t.eq("Space on Title after closing submenus plays", game.flow.state_name(), "class_select")
+	_t.eq("Space on Title after closing submenus plays", game.flow.state_name(), "stage")
 	# Planted fault: focus moved to Help button fails title focus check.
 	game.flow.show_title()
 	await _frames(2)

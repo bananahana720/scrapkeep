@@ -16,7 +16,10 @@ const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const LensIndoors := preload("res://src/presentation/lens_indoors.gd")
+const LunchTin := preload("res://src/presentation/lunch_tin.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
+const BallBreak := preload("res://src/presentation/ball_break.gd")
 const TitleStage := preload("res://src/presentation/title_stage.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
@@ -36,11 +39,13 @@ const Neighbours := preload("res://src/presentation/neighbours.gd")
 const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const GroundTraces := preload("res://src/presentation/ground_traces.gd")
+const StoneMarks := preload("res://src/presentation/stone_marks.gd")
 const TraceSight := preload("res://src/presentation/trace_sight.gd")
 const TraceThings := preload("res://src/presentation/trace_things.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Daylight := preload("res://src/presentation/daylight.gd")
@@ -64,6 +69,11 @@ const BeatShake := preload("res://src/presentation/beat_shake.gd")
 
 
 var _cliff_cut := Vector4.ZERO
+var _cliff_bank := Vector3.ZERO
+var _cliff_ground: Texture2D
+var _ground_pass := 0.0
+var _rib_pass := 0.0
+var _indoors := LensIndoors.new()
 var _last_eye := Vector3.INF
 var ctx
 var audio
@@ -73,6 +83,7 @@ var machine_fx
 var player_fx
 var line_view
 var grapple_rig
+var ball_break: BallBreak
 var status_marks
 var armour_marks
 var warning_lamps
@@ -87,6 +98,7 @@ var set_dressing: Node3D
 var park_props: Node3D
 var ambient_life: Node3D
 var neighbours: Node3D
+var stone_marks: StoneMarks
 var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
@@ -211,6 +223,8 @@ func setup(ctx_ref, staged := false) -> void:
 	hero_assets = HeroAssets.new()
 	add_child(hero_assets)
 	hero_assets.setup(ctx)
+	if ctx.lunch != null:
+		LunchTin.new().setup(ctx.lunch, ctx.player.pod_mount())
 	if staged:
 		await get_tree().process_frame
 	grapple_rig = GrappleRig.new()
@@ -219,6 +233,9 @@ func setup(ctx_ref, staged := false) -> void:
 	var companion_body := CompanionBody.new()
 	add_child(companion_body)
 	companion_body.setup(ctx)
+	ball_break = BallBreak.new()
+	add_child(ball_break)
+	ball_break.setup(ctx)
 	if staged:
 		await get_tree().process_frame
 	# A quick player may have left the deck before its models even loaded.
@@ -323,6 +340,11 @@ func reading() -> bool:
 	return flourish != null and flourish.reading()
 
 
+# A clear's stamp is due, waiting for the card or playing.
+func clear_pending() -> bool:
+	return flourish_cues != null and flourish_cues.clear_pending()
+
+
 func close_up() -> bool:
 	return flourish != null and flourish.close_up()
 
@@ -341,8 +363,24 @@ func _process(_delta: float) -> void:
 		_last_eye = ctx.camera.cam.global_position - ctx.player.shown_position() if stage and ctx.camera.cam.current else Vector3.INF
 	else:
 		_last_eye = Vector3.INF
+	if _last_eye.is_finite():
+		_indoors.update(ctx.camera.get_world_3d().direct_space_state, ctx.camera.cam.global_position, ctx.player.shown_position(), _delta)
+	else:
+		_indoors.show_all()
+	var passes: float = ctx.camera.passes_ground() if ctx != null and ctx.camera != null and _last_eye.is_finite() else 0.0
+	if passes != _ground_pass:
+		_ground_pass = passes
+		RenderingServer.global_shader_parameter_set(&"chase_pass", passes)
+	var rib: float = ctx.camera.passes_rib() if ctx != null and ctx.camera != null and _last_eye.is_finite() else 0.0
+	if rib != _rib_pass:
+		_rib_pass = rib
+		RenderingServer.global_shader_parameter_set(&"rib_pass", rib)
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
+	var bank := _bank_ahead() if _cliff_cut.w > 0.0 else Vector3.ZERO
+	if bank != _cliff_bank:
+		_cliff_bank = bank
+		RenderingServer.global_shader_parameter_set(&"cliff_bank", bank)
 
 
 # What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
@@ -357,9 +395,33 @@ func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
 		_cliff_cut = Vector4(eye.x, maxf(eye.y - ball.y + Tuning.RADIUS, 0.5), eye.z, smoothstep(-0.3, -0.05, depth))
 
 
+# The lens's height, the height just over the ground there (deep in a wall any lower one), and how far what lies behind its
+# bank is stone.
+func _bank_ahead() -> Vector3:
+	var stone: float = ctx.camera.stone_behind()
+	var park = ctx.terrain.park_ground(ctx.terrain.stage) if stone > 0.0 else null
+	if park == null:
+		return Vector3.ZERO
+	if park.heights_picture != _cliff_ground:
+		_cliff_ground = park.heights_picture
+		RenderingServer.global_shader_parameter_set(&"cliff_heights", _cliff_ground)
+	var eye: Vector3 = ctx.camera.cam.global_position
+	var ground: float = ctx.terrain.floor_height(eye.x, eye.z)
+	return Vector3(eye.y, eye.y - 1.0 if ctx.camera.stands_in_wall() else maxf(eye.y, ground + ctx.camera.CAM_FLOOR_CLEARANCE), stone)
+
+
 func _exit_tree() -> void:
+	_indoors.show_all()
+	if _ground_pass > 0.0:
+		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
+	if _rib_pass > 0.0:
+		RenderingServer.global_shader_parameter_set(&"rib_pass", 0.0)
 	if _cliff_cut.w > 0.0:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", Vector4.ZERO)
+	if _cliff_bank.z > 0.0:
+		RenderingServer.global_shader_parameter_set(&"cliff_bank", Vector3.ZERO)
+	if _cliff_ground != null:
+		RenderingServer.global_shader_parameter_set(&"cliff_heights", null)
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
 
@@ -433,7 +495,8 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 	vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
 		cue.shape, EventKinds.role_color(cue.color_role), "P1")
 	if cue.sound != EventKinds.NONE:
-		audio.play("threat_projectile", 0.0, 1.0, "SFX", cue.sound)
+		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
+		audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null)
 
 
 func _physics_process(_delta: float) -> void:
@@ -512,6 +575,9 @@ func _on_flow_changed(state: String) -> void:
 
 
 func _on_synergy(id: String, category: String, first_time: bool) -> void:
+	# A hunted pair has shown itself on the ball; no card interrupts that.
+	if Hunts.has(id):
+		return
 	if not auto_banner or (not first_time and not banner.cards):
 		return
 	var root_node = ctx.get("root") if ctx != null else null
@@ -532,6 +598,8 @@ func _show_synergy_banner(id: String, category: String, first_time: bool) -> voi
 
 
 func _on_part(part_id: String, source: String) -> void:
+	if Hunts.pair_of(part_id) != "":
+		return
 	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES \
 			or ceremony != null and (ceremony.has_card(part_id) or ceremony.full()):
 		return
@@ -614,6 +682,13 @@ func dress_world_rock(root: Node) -> void:
 	WorldSurface.dress(root)
 
 
+# While the world stands still behind a picture, sparks and splinters burn out instead of hanging in it.
+func play_out(on: bool) -> void:
+	for layer: Node in [vfx, player_fx, ctx.spawner.get("effects") if ctx.spawner != null else null]:
+		if layer != null:
+			layer.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
+
+
 func hide_ui() -> void:
 	ui_hidden = true
 	var scope: Node = ctx.root if ctx != null and ctx.root != null else self
@@ -637,6 +712,7 @@ func _sync_dressing() -> void:
 	add_child(park_props)
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
+	park_props.prop_heaved.connect(juice.on_prop_heaved)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)
@@ -645,6 +721,10 @@ func _sync_dressing() -> void:
 		neighbours = Neighbours.new()
 		add_child(neighbours)
 		neighbours.setup(ctx)
+	if not is_instance_valid(stone_marks):
+		stone_marks = StoneMarks.new()
+		add_child(stone_marks)
+		stone_marks.setup(ctx, vfx, audio)
 	if not is_instance_valid(brindle_at_work):
 		brindle_at_work = BrindleAtWork.new()
 		add_child(brindle_at_work)

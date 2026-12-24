@@ -60,6 +60,8 @@ const AIM_CONE_HALF := 0.3
 const AIM_CONE_CLEAR := 1.3
 const DRY_FIRE_HOLD := 0.25
 const LET_GO_HOLD := 0.15
+# How long after a worn part tears off a press of Ctrl still belongs to the line that let go.
+const TORN_S := 0.35
 const BROKE_HOLD := 0.3
 const LANDS_HOLD := 0.1
 const REFUSE_REST := 0.5
@@ -142,6 +144,7 @@ var _was_hooked := false
 var _brake_was_held := false
 var _winch_was_held := false
 var _ctrl_claimed := false
+var _torn_left := 0.0
 var _line_state := ""
 var _line_target = null
 var _line_anchor := Vector3.ZERO
@@ -380,6 +383,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_brake_was_held = false
 	_winch_was_held = false
 	_ctrl_claimed = false
+	_torn_left = 0.0
 	_line_state = ""
 	_line_target = null
 	_line_hold = 0.0
@@ -793,6 +797,12 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 	if not kit.on(Augments.GRAPPLE):
 		return
 	_clear_speed_bank()
+	if Augments.is_worn(body):
+		_tear_off(body, point)
+		return
+	# A worn part that came loose since the aim was taken: nothing is left there to hold a line.
+	if body != null and not body is CollisionObject3D:
+		return
 	var join: bool = class_def != null and class_def.splices_hooks and chain.active() \
 		and (kit.hooked or kit.line_end == "let_go" or chain.grace_left > 0.0)
 	var previous: Vector3 = kit.anchor
@@ -816,6 +826,31 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 		line_tied.emit(body, hook)
 	elif join and previous.distance_squared_to(hook) >= Augments.MIN_ROPE * Augments.MIN_ROPE:
 		line_spliced.emit(previous, hook)
+
+
+# A hit like any other: it links the chain and says so, but the part comes loose in the hook's jaws,
+# so there is no line to ride and the ball rolls on as it was.
+func _tear_off(part: Node3D, point: Vector3) -> void:
+	kit.drop_line()
+	events.grapple_fired.emit(point)
+	events.harpoon_bit.emit(part, point)
+	_publish_chain(chain.link(true, state.grounded), part, point)
+	chain.let_go()
+	_emit_line("latched_body", part, point)
+	_emit_line("let_go", part, point, "", LET_GO_HOLD)
+	_torn_left = TORN_S
+	if _spare_the_brake():
+		intent.brake_held = false
+
+
+# Ctrl meant for the line that just let go must not brake the ball. The next press is a new one.
+func _spare_the_brake() -> bool:
+	if _torn_left <= 0.0 or not (intent.brake_held or intent.winch_held):
+		return false
+	_torn_left = 0.0
+	_ctrl_claimed = true
+	kit.slam_buffer = 0.0
+	return true
 
 
 func link_chain(body: Node3D) -> void:
@@ -1156,8 +1191,7 @@ func _read_grammar(delta := 0.0) -> void:
 	if intent.harpoon_pressed and _charging():
 		intent.harpoon_pressed = false
 		intent.cancel_pressed = true
-		kit.harpoon_buffer = 0.0
-		kit.harpoon_buffer_reason = ""
+		kit.forget_press()
 		snap_slots("cancel")
 	if not _frozen and kit.on(Augments.GRAPPLE) and intent.harpoon_released and kit.hooked:
 		_fling()
@@ -1165,10 +1199,10 @@ func _read_grammar(delta := 0.0) -> void:
 		release_grapple()
 	_read_ctrl(delta)
 	if _frozen or not kit.on(Augments.GRAPPLE):
-		kit.harpoon_buffer = 0.0
-		kit.harpoon_buffer_reason = ""
+		kit.forget_press()
 		return
 	_step_harpoon_buffer(delta)
+	step_empty_throw(delta)
 	if intent.harpoon_pressed and not kit.hooked:
 		_press_harpoon()
 	if tree.knob("winch_mount") and kit.hooked and kit.winching and not kit.mounted \
@@ -1221,7 +1255,7 @@ func verb_ready(verb: String) -> bool:
 	match verb:
 		"harpoon":
 			return not _frozen and kit.on(Augments.GRAPPLE) and not kit.hooked and not _charging() \
-					and not kit.mounted and _harpoon_refusal() == "" and chain.miss_left <= 0.0
+					and not kit.mounted and _harpoon_refusal() == ""
 		"interact":
 			if _frozen or kit.mounted:
 				return false
@@ -1265,15 +1299,16 @@ func _harpoon_refusal() -> String:
 func _harpoon_wait() -> float:
 	if kit.mounted:
 		return INF
-	return maxf(kit.rewind_left, chain.miss_left)
+	return kit.rewind_left
 
 
-func _emit_harpoon_refusal() -> void:
-	if chain.miss_left > 0.0:
-		_fail("harpoon", "cooldown")
-		return
+func _refuse_harpoon() -> void:
 	var reason := _harpoon_refusal()
 	if reason == "":
+		return
+	if reason == "no_aim" and not kit.hooked and not kit.mounted and not storming():
+		Harpoon.throw_empty(kit, tuning, get_world_3d().direct_space_state, ball_position(), intent.harpoon_held)
+		events.hook_thrown_empty.emit()
 		return
 	if not kit.hooked:
 		_emit_line("dry_fire", null, ball_position(), "", DRY_FIRE_HOLD)
@@ -1282,31 +1317,49 @@ func _emit_harpoon_refusal() -> void:
 	_fail("harpoon", reason)
 
 
+func _hook_aimed() -> void:
+	kit.forget_press()
+	grapple_to(kit.aim["point"], kit.aim["normal"], kit.aim.get("body"))
+
+
 func _try_buffered_harpoon() -> bool:
 	if kit.harpoon_buffer <= 0.0 or _frozen or kit.hooked or not kit.on(Augments.GRAPPLE) or _charging():
 		return false
-	if chain.miss_left > 0.0 or _harpoon_refusal() != "":
+	if _harpoon_refusal() != "":
 		return false
-	kit.harpoon_buffer = 0.0
-	kit.harpoon_buffer_reason = ""
-	grapple_to(kit.aim["point"], kit.aim["normal"], kit.aim.get("body"))
+	_hook_aimed()
 	return true
 
 
 func _step_harpoon_buffer(delta: float) -> void:
 	if intent.harpoon_released or intent.cancel_pressed or kit.hooked or _charging():
 		kit.harpoon_buffer = 0.0
-		kit.harpoon_buffer_reason = ""
 		return
 	if kit.harpoon_buffer <= 0.0:
 		return
 	if _try_buffered_harpoon():
 		return
 	kit.harpoon_buffer = maxf(0.0, kit.harpoon_buffer - delta)
-	if kit.harpoon_buffer <= 0.0:
-		kit.harpoon_buffer_reason = ""
-		if not intent.harpoon_pressed:
-			_emit_harpoon_refusal()
+	if kit.harpoon_buffer <= 0.0 and not intent.harpoon_pressed:
+		_refuse_harpoon()
+
+
+# An empty throw flies out and comes home. Only once it is home it counts as empty and is heard.
+func step_empty_throw(delta: float) -> void:
+	if kit.empty_age < 0.0:
+		return
+	if intent.cancel_pressed or kit.hooked or kit.mounted or _charging():
+		kit.forget_press()
+		return
+	kit.empty_held = kit.empty_held and intent.harpoon_held and not intent.harpoon_released
+	kit.empty_age += delta
+	if kit.empty_age >= Tuning.HOOK_TAP_S and _harpoon_refusal() == "" and Harpoon.empty_takes(kit, ball_position()):
+		_hook_aimed()
+	elif kit.empty_age >= Tuning.EMPTY_THROW_S - 0.0001:
+		kit.forget_press()
+		_emit_line("dry_fire", null, ball_position(), "home", DRY_FIRE_HOLD)
+		_publish_chain(chain.dry_fire(), null, ball_position())
+		_fail("harpoon", "no_aim")
 
 
 # A quick turn can pass another target between the last picture and the press. The player meant the one they saw.
@@ -1318,17 +1371,14 @@ func _aim_as_shown() -> void:
 
 func _press_harpoon() -> void:
 	_aim_as_shown()
-	if chain.miss_left <= 0.0 and _harpoon_refusal() == "":
-		kit.harpoon_buffer = 0.0
-		kit.harpoon_buffer_reason = ""
-		grapple_to(kit.aim["point"], kit.aim["normal"], kit.aim.get("body"))
+	if _harpoon_refusal() == "":
+		_hook_aimed()
 		return
 	var wait := _harpoon_wait()
 	if wait > 0.0 and wait <= Tuning.ACTION_BUFFER_S + 0.0001:
 		kit.harpoon_buffer = Tuning.ACTION_BUFFER_S
-		kit.harpoon_buffer_reason = "cooldown" if chain.miss_left > 0.0 else "rewinding"
 		return
-	_emit_harpoon_refusal()
+	_refuse_harpoon()
 
 
 func _haul_refusal() -> String:
@@ -1376,6 +1426,10 @@ func _read_ctrl(delta := 0.0) -> void:
 	_brake_was_held = intent.brake_held
 	var winch_edge: bool = intent.winch_held and not _winch_was_held
 	_winch_was_held = intent.winch_held
+	if _spare_the_brake():
+		brake_edge = false
+		winch_edge = false
+	_torn_left = maxf(0.0, _torn_left - delta)
 	var on_body: bool = kit.hooked and kit.on_body
 	kit.winching = kit.hooked and not on_body and not kit.mounted and intent.winch_held
 	if winch_edge and not _frozen:
@@ -2207,12 +2261,15 @@ func touches(other: Node3D) -> bool:
 	return _rigid.touching(other) or (is_instance_valid(other) and _strike_target == other)
 
 
-# A body that gives way costs the ball nothing: it rolls on through at the speed it came in with.
-func roll_through(body: PhysicsBody3D) -> void:
+# A body that gives way costs the ball nothing: it rolls on through at the speed it came in with. A `way`
+# bends the line it leaves on, and that speed stays.
+func roll_through(body: PhysicsBody3D, way := Vector3.ZERO) -> void:
 	var before := pre_contact_velocity()
 	exceptions.hold(body)
 	exceptions.release(body)
-	if before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
+	if way != Vector3.ZERO:
+		before = way.normalized() * before.length()
+	if way != Vector3.ZERO or before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
 		set_velocity_now(before)
 
 

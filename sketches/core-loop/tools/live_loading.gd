@@ -118,7 +118,7 @@ func _route() -> void:
 	while game.has_meta(&"intro_hold"):
 		await get_tree().process_frame
 	print("LIVE_PRESS ms=%d pending_load=%d" % [Time.get_ticks_msec(), int(not game.gameplay_ready())])
-	await _press(KEY_SPACE)
+	await _press(KEY_P)
 	if game.play_pending() or game.flow.state_name() == "class_select":
 		print("LIVE_ACCEPTED ms=%d" % Time.get_ticks_msec())
 	while game.flow.state_name() != "class_select":

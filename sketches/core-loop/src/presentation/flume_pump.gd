@@ -22,6 +22,9 @@ const NEAR_LENS_LEFT := 4.0
 # The wheel holds the line, so it stays in the picture until the lens is as good as in it.
 const NEAR_WHEEL := 1.0
 const NEAR_WHEEL_LEFT := 1.5
+# This near, a part beside the way to the ball goes too.
+const TOUCHES := 1.0
+const TOUCHES_LEFT := 1.5
 const HORN_ROOM := AABB(Vector3(-2.3, -3.6, -3.6), Vector3(7.0, 8.7, 7.2))
 # While a horn is as good as gone, thin lines still say where it hangs: rings along the bell, X how far in and Y how wide,
 # and four ribs from one to the next.
@@ -61,6 +64,7 @@ const KICK := deg_to_rad(56.0)
 const KICK_TIME := 0.62
 const WHISTLES := 2
 const DROOP := SEATED + ARM_ABOVE_LIP - HANG * HANDLE_SIZE - Driver.REST_HEIGHT / SIZE
+const NearLens := preload("res://src/combat/near_lens.gd")
 const GateView := preload("res://src/presentation/flume_gate_view.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const PUMP := "res://assets/models/world_one/flume_pump_"
@@ -92,6 +96,7 @@ var _handle := Node3D.new()
 var _arm := Node3D.new()
 var _extension: Node3D
 var _hanger: Node3D
+var _column: Node3D
 var _heat_ring: MeshInstance3D
 var _lamps: Array[Node3D] = []
 var _lenses: Array[MeshInstance3D] = []
@@ -117,6 +122,7 @@ var _gate: GateView
 var _flood := Flood.new()
 var _ring: MeshInstance3D
 var _veils: Dictionary[MeshInstance3D, Array] = {}
+var _coats: Dictionary[MeshInstance3D, Dictionary] = {}
 var _glass: Dictionary[MeshInstance3D, float] = {}
 var _horn_of: Dictionary[MeshInstance3D, int] = {}
 var _clear_for: Dictionary[MeshInstance3D, float] = {}
@@ -189,14 +195,14 @@ func _detail(distance: float) -> void:
 
 
 func _tower() -> void:
-	var column := _mount(_rig, COLUMN)
-	_heat_ring = column.find_child("HeatRing", true, false)
-	_heat_ring.material_override = _hot
+	_column = _mount(_rig, COLUMN)
+	_heat_ring = _column.find_child("HeatRing", true, false)
+	_wear(_heat_ring, _hot)
 	_mount(_lid, BELL)
 	# Dark and spent under the bell. It shows only once the bell has flown off: a camera close to the bell hides it, and a
 	# player on the line has to see past the pump then, not another wall.
 	_spent = _mount(_rig, CORE, Vector3.UP * 2.4)
-	(_spent.find_child("CoreGlass", true, false) as MeshInstance3D).material_override = _iron
+	_wear(_spent.find_child("CoreGlass", true, false), _iron)
 	_spent.hide()
 	for i in Booms.COUNT:
 		_booms.append(_mount(_frame, BOOM, Vector3.UP * BOOM_HEIGHT))
@@ -213,9 +219,6 @@ func _tower() -> void:
 		for part in _veils:
 			if _horns[i].is_ancestor_of(part):
 				_horn_of[part] = i
-		# A horn is what the player aims at. It thins out and leaves its outline by itself when the lens is near.
-		for part: MeshInstance3D in _horns[i].find_children("*", "MeshInstance3D", true, false):
-			part.set_meta("own_lens_rule", true)
 	var arm := _mount(_arm, ARM)
 	_extension = arm.find_child("ArmExt", true, false)
 	_hanger = arm.find_child("Hanger", true, false)
@@ -284,6 +287,7 @@ func _outline(horn: Node3D) -> MeshInstance3D:
 	lines.mesh = tool.commit()
 	lines.material_override = _iron
 	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lines.set_meta(NearLens.OWN_RULE, true)
 	lines.hide()
 	horn.add_child(lines)
 	return lines
@@ -303,6 +307,11 @@ func build(w) -> void:
 	_low_meshes.clear()
 	_ball = w.fleet.ctx.player
 	pose(w, w.mount_driver)
+
+
+# The Warden itself, without its pool, steam and water.
+func figure() -> Array:
+	return [_column, _lid, _frame, _arm]
 
 
 func pose(w, driver) -> void:
@@ -334,11 +343,11 @@ func pose(w, driver) -> void:
 		var n := i % 10
 		var lit := n < _heat * 10
 		_lenses[i].material_override = (_hot if n >= 5 else _grip) if lit else _iron
-	_cap.material_override = _hot if swing.ready() else null
+	_wear(_cap, _hot if swing.ready() else null)
 	# The wheel goes dark while it is swung the way that winds nothing, while no hook can take it, and while a mouth stands
 	# open: then the mouth is the place to go.
 	var dead: bool = swing.jammed or _kick < KICK_TIME or not w.harpoon_anchor or w.staggered()
-	_ring.material_override = _danger if swing.parting() > 0.0 else (_hot if swing.ready() else (_iron if dead else null))
+	_wear(_ring, _danger if swing.parting() > 0.0 else (_hot if swing.ready() else (_iron if dead else null)))
 	_ring_in(driver)
 	_part(driver)
 	_pose_mark(w, pressure)
@@ -425,9 +434,14 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 	for horn in _horns:
 		round_lens.append(HORN_ROOM.has_point(horn.to_local(lens)))
 		wholes.append(THIN if round_lens[-1] else 0.0)
+	var before: Array[Vector3] = [-camera.global_basis.z]
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+		before.append((camera.global_basis * Vector3(corner.x, corner.y, -1.0)).normalized())
 	for part in _veils:
 		var index: int = _horn_of.get(part, -1)
 		wanted[part] = _wanted_glass(part, lens, points if index < 0 else with_shadow)
+		if index < 0 and wanted[part] < THIN and _touches(part, lens, before):
+			wanted[part] = THIN
 		if index >= 0 and wanted[part] > 0.0:
 			wholes[index] = THIN
 	for part in _veils:
@@ -450,7 +464,9 @@ func glass(part: MeshInstance3D) -> float:
 	return _glass.get(part, 0.0)
 
 
+# What turns to glass here is left alone by the rule for whole machines near the lens.
 func _veil(piece: MeshInstance3D) -> void:
+	piece.set_meta(NearLens.OWN_RULE, true)
 	var paints := []
 	for i in piece.mesh.get_surface_count():
 		var paint := piece.get_active_material(i).duplicate() as BaseMaterial3D
@@ -465,10 +481,26 @@ func _set_glass(piece: MeshInstance3D, amount: float) -> void:
 	if _glass.get(piece, -1.0) == amount:
 		return
 	_glass[piece] = amount
-	for paint: BaseMaterial3D in _veils[piece]:
-		paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-		paint.distance_fade_min_distance = -DITHER_SPAN * (1.0 - amount)
-		paint.distance_fade_max_distance = DITHER_SPAN * amount
+	for paint: BaseMaterial3D in _veils[piece] + _coats.get(piece, {}).values():
+		_thin(paint, amount)
+
+
+static func _thin(paint: BaseMaterial3D, amount: float) -> void:
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	paint.distance_fade_min_distance = -DITHER_SPAN * (1.0 - amount)
+	paint.distance_fade_max_distance = DITHER_SPAN * amount
+
+
+# One paint over all of a part, such as its glow. Each part wears a copy of its own, so it turns to glass with the part.
+func _wear(piece: MeshInstance3D, paint: BaseMaterial3D) -> void:
+	if paint == null:
+		piece.material_override = null
+		return
+	var coats: Dictionary = _coats.get_or_add(piece, {})
+	if not coats.has(paint):
+		coats[paint] = paint.duplicate()
+		_thin(coats[paint], _glass[piece])
+	piece.material_override = coats[paint]
 
 
 # How much of a part must turn to glass: none unless it hides the middle of the ball, or two sides of it. A part that is
@@ -497,6 +529,20 @@ func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) 
 	return THIN if nearest < (NEAR_LENS_LEFT if thin else NEAR_LENS) else GLASS
 
 
+# Whether a part is right before the lens, also beside the way to the ball: there it would fill the picture.
+func _touches(part: MeshInstance3D, lens: Vector3, before: Array[Vector3]) -> bool:
+	if not part.is_visible_in_tree():
+		return false
+	var into := part.global_transform.affine_inverse()
+	var from := into * lens
+	var reach := TOUCHES_LEFT if _glass[part] > GLASS else TOUCHES
+	for way in before:
+		var to := into * (lens + way * reach)
+		if part.get_aabb().intersects_segment(from, to) and not _shape(part).intersect_segment(from, to).is_empty():
+			return true
+	return false
+
+
 func _shape(part: MeshInstance3D) -> TriangleMesh:
 	if not _shapes.has(part):
 		_shapes[part] = _far.get(part, part.mesh).generate_triangle_mesh()
@@ -511,7 +557,9 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0, volume_db := 3.0) -> voi
 
 func cue(event: String, driver) -> void:
 	match event:
-		"warn": _play("sluice_valve_warning", driver.pressure.strike, 0.7)
+		"warn":
+			if is_instance_valid(Anchor.WorldSound.audio):
+				Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", driver.pressure.strike, Pressure.WARN, null, 0.7, -3.0)
 		"burst": _play("boiler_burst", driver.pressure.strike)
 		"vent":
 			_play("boiler_burst", _cap.global_position)

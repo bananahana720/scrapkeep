@@ -4,7 +4,10 @@ extends SceneTree
 # outside and below each of the six parks it is brought back once and not again within ten seconds, with nobody steering.
 # Then the running game: a ball that rolls off the back of the Islands' first deck is on a deck again, by the net or by one
 # rescue, and is not brought back a second time.
+# Behind the Dam's edge walls a ball that rests, turns back or rolls on is back in the park after five seconds, and
+# nothing a park offers lies on ground that counts as behind.
 # Planted: a keeper that remembers the edge of the park.
+# PLANT --plant-whole-map -> [behind the wall], a play area as large as the map, so that nothing lies behind anything
 # The lip of a drop is no such place, a ball falls from it or stops at its edge: LIPS names one.
 # Where a road between rock and a drop has named places (BackPlaces), a ball that went over the edge comes back to the one
 # it rolled past: ten balls from each roll along the road, fall nowhere and touch no rock in the first second.
@@ -31,6 +34,12 @@ const BALLS := 60
 const ROLL_S := 1.6
 const STAYS_S := 10.0
 const SLOWEST := 12.0
+
+const OFFERS := ["home_rows", "activity_rows", "rescue_rows", "contraption_rows", "event_rows", "survival_rows"]
+# In the Dam: beyond the east wall, at the outer foot of the east and of the west wall; then the crest where the trebuchet
+# lets a ball down, the crest over the hall, the rim road and the yard.
+const BEHIND := [Vector3(352, 101, 660), Vector3(326, 101, 660), Vector3(-321, 101, 420)]
+const PARK := [Vector3(55, 102, 644), Vector3(0, 133, 740), Vector3(40, 101, 700), Vector3(110, 54, 300), Vector3(0, 1, 545)]
 # On the land above, two metres from the round shaft, a hundred metres deep.
 const LIPS := {"park_sinkhole": Vector2(-16.0, 416.0)}
 const NAMED_BALLS := 10
@@ -52,6 +61,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
+		if arg == "--behind":
+			_five_seconds()
+			await _behind_the_wall()
+			quit(_t.verdict())
+			return
 		if arg.begins_with("--parks="):
 			for id in arg.trim_prefix("--parks=").split(","):
 				await _park(id)
@@ -68,7 +82,9 @@ func _run() -> void:
 		_t.check("%s: sixty lost balls each come back once, onto ground, moving" % " and ".join(PARKS[i]), result["code"] == 0 and not result["timed_out"])
 		i += 1
 	ChildRuns.remove_tree(base)
+	_five_seconds()
 	await _off_the_back()
+	await _behind_the_wall()
 	quit(_t.verdict())
 
 
@@ -98,6 +114,14 @@ func _park(id: String) -> void:
 	var named := BackPlaces.of(id)
 	if not named.is_empty():
 		await _named_places(id, terrain, graph, named)
+	var astray := []
+	for key: String in OFFERS:
+		for row: Dictionary in terrain.map().park.get(key, []):
+			for field: String in ["at", "target", "to"]:
+				var at = row.get(field)
+				if at is Array and at.size() >= 2 and SafeGround.beyond(graph, terrain.map().play_rect, Vector3(at[0], 0.0, at[-1])):
+					astray.append("%s %s" % [row.id, field])
+	_t.eq("%s: nothing it offers lies where a ball counts as lost" % id, astray, [])
 	var tuning := Tuning.new()
 	var balls := []
 	for i in BALLS:
@@ -394,3 +418,70 @@ func _off_the_back() -> void:
 		before = ball
 	_t.check("off the back of the first deck, the ball stands on a deck again and was brought back once at most", stood and backs <= 1, "%d times" % backs)
 	_t.check("and onto that deck", deck)
+
+
+func _dam_rect(park: Dictionary) -> Rect2:
+	if T.plant_active("--plant-whole-map"):
+		return Rect2(-800.0, -800.0, 1600.0, 1600.0)
+	var r: Array = park["play_rect"]
+	return Rect2(r[0], r[1], r[2], r[3])
+
+
+func _five_seconds() -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_dam.json"))
+	var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/park_dam/graph.bin")
+	for hz: int in [60, 90, 120]:
+		var after := []
+		for at: Vector3 in BEHIND + PARK:
+			var keeper := SafeGround.new(graph, _dam_rect(park), Vector2.ZERO, Vector3.BACK, func(_at: Vector2, _way: Vector3) -> bool: return true)
+			var ticks := 0
+			while not keeper.strayed() and ticks < 12 * hz:
+				keeper.roll(1.0 / hz, at, Vector3.ZERO, true)
+				ticks += 1
+			after.append(roundi(10.0 * ticks / hz) / 10.0)
+		_t.eq("%d Hz: behind the wall a ball is lost after five seconds, in the park never" % hz, after, [5.0, 5.0, 5.0, 12.0, 12.0, 12.0, 12.0, 12.0])
+
+
+func _behind_the_wall() -> void:
+	var game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.ctx.calm = true
+	var hz := Engine.physics_ticks_per_second
+	for i in 2 * hz:
+		await physics_frame
+	var rect: Rect2 = game.ctx.terrain.map().play_rect
+	for case: Array in [["rests", BEHIND[1], Vector3.ZERO], ["turns back", BEHIND[0], Vector3.LEFT], ["rolls on", BEHIND[0], Vector3.RIGHT]]:
+		var way: Vector3 = case[2]
+		game.player.reset_to(Vector3(case[1].x, game.ctx.terrain.height(case[1].x, case[1].z) + 1.1, case[1].z), way * 14.0)
+		if way != Vector3.ZERO:
+			game.camera.snap(way)
+		game.player.source.hold = {"move": Vector2(0, 1) if way != Vector3.ZERO else Vector2.ZERO}
+		var back := -1.0
+		var backs := 0
+		var before: Vector3 = game.player.ball_position()
+		for i in 9 * hz:
+			await physics_frame
+			var ball: Vector3 = game.player.ball_position()
+			if ball.distance_to(before) > 8.0:
+				backs += 1
+				if back < 0.0:
+					back = float(i) / hz
+					game.player.source.hold = {}
+			before = ball
+		_t.check("behind the wall, a ball that %s is back in the park once, after five seconds" % case[0], back > 4.5 and back < 6.0 and backs == 1 and rect.has_point(Vector2(before.x, before.z)),
+			"%.1f s, %d times, now at %s" % [back, backs, before.round()])
+	var rest: Vector3 = PARK[0]
+	game.player.reset_to(Vector3(rest.x, game.ctx.terrain.height(rest.x, rest.z) + 1.1, rest.z), Vector3.ZERO)
+	var moved := 0.0
+	for i in 8 * hz:
+		var before: Vector3 = game.player.ball_position()
+		await physics_frame
+		moved = maxf(moved, game.player.ball_position().distance_to(before))
+	_t.check("and one that rests where the trebuchet lets it down stays", moved < 2.0, "%.1f m in one step" % moved)

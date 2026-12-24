@@ -120,6 +120,6 @@ func _crowded(stage: int) -> void:
 	_fill(at, director.total_cap())
 	t.check("stage %d: the park holds all it can" % stage, asked > 0 and g.world.director_held() >= director.total_cap(),
 		"%d of %d, %d on their way" % [g.world.director_held(), director.total_cap(), asked])
-	t.check("stage %d: and the place still asks for its machines" % stage, _place().can_raise())
-	t.check("stage %d: a hit in a park that holds all it can raises nothing" % stage, not _place().raise() and _place().step == 0)
+	t.eq("stage %d: and its machines would still come" % stage, director.kind_that_comes([_of(1).kind]), _of(1).kind)
+	t.check("stage %d: a hit in a park that holds all it can raises nothing" % stage, not _place().can_raise() and not _place().raise() and _place().step == 0)
 	t.eq("stage %d: and the ordinary machines on their way still come" % stage, director.arrivals.size(), asked)

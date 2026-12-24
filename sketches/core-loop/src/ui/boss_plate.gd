@@ -18,8 +18,10 @@ const SHARD_DROP := 3.0
 const MARGIN := float(UiTokens.GAP_L)
 const CRACK_SECONDS := 0.9
 const NO_HAND := -1
-# How long the plate outstays a machine that left the picture.
+# How long the plate of a rogue, which has no fight to begin, outstays it once it left the picture.
 const SEEN_SECONDS := 3.0
+# How long the empty bar of a beaten Warden stands. He may take longer to fall.
+const EMPTY_SECONDS := 0.9
 static var reduced_motion := false
 
 var _warden: Node3D
@@ -38,6 +40,12 @@ var _sig_bank := -1.0
 var _sig_chunks := -1.0
 var _sig_wear := -1.0
 var _seen_left := 0.0
+# How a begun fight's bar leaves (core/worlds.gd FIGHT_BAR). Empty: it goes with the machine.
+var leaves := {}
+var _begun := false
+var _far := false
+var _far_for := 0.0
+var _empty_for := 0.0
 
 
 func _init() -> void:
@@ -51,6 +59,10 @@ func bind(warden: Node3D, phases = null) -> void:
 	_warden = warden
 	_glance_left = 0.0
 	_seen_left = 0.0
+	_begun = false
+	_far = false
+	_far_for = 0.0
+	_empty_for = 0.0
 	_phases = phases
 	_seen_phase = phase()
 	_turn_age = -1.0
@@ -87,17 +99,31 @@ func active() -> bool:
 	return fights and not _warden.is_dead()
 
 
-# `here`: the machine is in the picture this frame.
-func watch(here: bool, delta: float) -> void:
+# `here`: the machine is in the picture this frame. `away_m`: how far the ball is from its home. A fight's
+# bar comes with the first sight of the machine, and then stays until it is won or the ball has left.
+func watch(here: bool, delta: float, away_m := 0.0) -> void:
 	var was := in_mind()
 	_seen_left = SEEN_SECONDS if here else maxf(0.0, _seen_left - delta)
+	if not leaves.is_empty():
+		_far = not leaves.closed and away_m > (leaves.back_m if _far else leaves.leave_m)
+		_far_for = _far_for + delta if _far else 0.0
+		if _far_for >= leaves.leave_s:
+			_begun = false
+		elif here and not _far:
+			_begun = true
+	_empty_for = _empty_for + delta if _beaten() else 0.0
 	if was != in_mind():
 		queue_redraw()
 
 
-# In the picture, or a moment ago.
+# Shown, and not beaten for longer than it takes to see the bar go empty.
 func in_mind() -> bool:
-	return _seen_left > 0.0
+	return (_seen_left > 0.0 if leaves.is_empty() else _begun) and _empty_for < EMPTY_SECONDS
+
+
+# All its parts are broken. A boss with phases may stand so between two of them.
+func _beaten() -> bool:
+	return _phases == null and active() and not rogue() and _warden.chunks_left() <= 0
 
 
 func hand() -> int:
@@ -405,12 +431,22 @@ func health() -> float:
 	return clampf(float(_warden.chunks_left()) / _parts(), 0.0, 1.0)
 
 
+# A machine that counts blows says how many this piece wants and has had: {"of", "done"}. Empty for any other.
+func guard_fields() -> Dictionary:
+	return _warden.guard_fields() if active() and _warden.has_method("guard_fields") else {}
+
+
 # How far the piece now being worked on is broken.
 func wear() -> float:
 	if not active() or rogue() or _warden.chunks_left() <= 0:
 		return 0.0
+	var fields := guard_fields()
+	if not fields.is_empty():
+		return clampf(float(fields["done"]) / fields["of"], 0.0, 1.0)
 	var asks := _asks()
 	var done := 1.0 - float(asks.left) / maxf(asks.of, 1.0) if not asks.is_empty() else 0.0
+	if _warden.has_method("work"):
+		done = maxf(done, _warden.work())
 	return maxf(done, 0.01 if _warden.chunk_cracked() else 0.0)
 
 
@@ -419,8 +455,9 @@ func _parts() -> int:
 
 
 # How far its guard is broken, 0 while it is open. And the share of its open time still to run.
+# Where blows are counted they wear the piece, and the guard opens by itself: there is nothing to say about it.
 func guard() -> float:
-	return bar_fraction() if active() and not rogue() and shows_guard() and not _open() else 0.0
+	return bar_fraction() if active() and not rogue() and shows_guard() and not _open() and guard_fields().is_empty() else 0.0
 
 
 func open_left() -> float:
@@ -434,6 +471,11 @@ func open_left() -> float:
 
 func body() -> Node3D:
 	return _warden if active() else null
+
+
+# What the edge of the picture points at: a rogue only while it fights.
+func foe() -> Node3D:
+	return null if rogue() and _warden.has_method("in_the_fight") and not _warden.in_the_fight() else body()
 
 
 static func phase_color() -> Color:

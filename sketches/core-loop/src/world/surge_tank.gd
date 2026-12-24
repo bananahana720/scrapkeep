@@ -18,6 +18,12 @@ const EASE := 0.6
 const DAMAGE := 120.0
 const TOSS := 22.0
 const NEAR_M := 9.0
+# A ball that overtook it would drag the camera through the inside of the tank. So a fast ball sets it off this much
+# earlier, and while the ball is near behind or beside it, it outruns the ball by OUTRUN.
+const HEADSTART_S := 0.3
+const CHASED_M := 24.0
+const OUTRUN := 4.0
+const CHASED_EASE := 2.5
 const SLACK_M := 0.15
 
 var tank := Roller.new()
@@ -76,8 +82,10 @@ func _seat(at: Vector2, along: Vector2) -> float:
 	return y + SLACK_M
 
 
-func _freed(ball: Vector3) -> bool:
-	if ball.distance_to(tank.at) < NEAR_M or _ctx.terrain.material_at(tank.at + Vector3.DOWN * RADIUS_M).get("material", "") == "water":
+func _freed(ball: Vector3, ball_velocity: Vector3) -> bool:
+	var along := _channel.line.tangent(0.0)
+	var coming := maxf(0.0, Vector2(ball_velocity.x, ball_velocity.z).dot(along))
+	if ball.distance_to(tank.at) < NEAR_M + coming * HEADSTART_S or _ctx.terrain.material_at(tank.at + Vector3.DOWN * RADIUS_M).get("material", "") == "water":
 		return true
 	for i in CHOCKS:
 		if _ctx.destructibles.state_of(chock_id(i)) != "intact":
@@ -95,14 +103,24 @@ func _let_go() -> void:
 	_ctx.events.world_fact.emit("surge_loose", tank.at)
 
 
+func _keep_ahead(ball: Vector3, ball_velocity: Vector3) -> void:
+	var here := Vector2(tank.at.x, tank.at.z)
+	var along := _channel.line.tangent(_channel.line.project(here).x)
+	var lead := (here - Vector2(ball.x, ball.z)).dot(along)
+	var chased := ball.distance_to(tank.at) < CHASED_M and lead > -RADIUS_M
+	tank.pace = clampf(Vector2(ball_velocity.x, ball_velocity.z).dot(along) + OUTRUN, PACE, FASTEST) if chased else PACE
+	tank.ease_in = CHASED_EASE if chased else EASE
+
+
 func _physics_process(delta: float) -> void:
 	if tank.phase == Roller.SPENT:
 		return
 	var ball: Vector3 = _ctx.player.ball_position()
 	if tank.phase == Roller.RESTING:
-		if _freed(ball):
+		if _freed(ball, _ctx.player.state.velocity):
 			_let_go()
 		return
+	_keep_ahead(ball, _ctx.player.state.velocity)
 	tank.step(_channel, _ctx.terrain, delta)
 	if tank.phase == Roller.SINKING:
 		tank.phase = Roller.SPENT

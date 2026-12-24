@@ -7,8 +7,7 @@ const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
-const StageCard := preload("res://src/presentation/stage_card.gd")
-const LoreRows := preload("res://src/core/lore_rows.gd")
+const DuskTint := preload("res://src/presentation/dusk_tint.gd")
 const StageBeats := preload("res://src/core/stage_beats.gd")
 const SHADER_DIR := "res://assets/materials/highdraft/"
 const CATCH_SECONDS := 0.4
@@ -82,7 +81,7 @@ var _beats := 0
 var _strike_wait := 0.0
 var _strike_next := 0
 var _bolt_material: Material
-var _story: StageCard
+var _dusk: DuskTint
 var _events
 static var _shear_shader: Shader
 static var _thermal_shader: Shader
@@ -107,8 +106,8 @@ func bind_events(events) -> void:
 	if _events == events or events == null:
 		return
 	_events = events
-	if events.has_signal("boss_arena_entered") and not events.boss_arena_entered.is_connected(_dismiss_cards):
-		events.boss_arena_entered.connect(_dismiss_cards)
+	if events.has_signal("boss_arena_entered") and not events.boss_arena_entered.is_connected(_drop_dusk):
+		events.boss_arena_entered.connect(_drop_dusk)
 	if events.has_signal("stage_content_cleared") and not events.stage_content_cleared.is_connected(_on_content_cleared):
 		events.stage_content_cleared.connect(_on_content_cleared)
 	if events.has_signal("flow_changed") and not events.flow_changed.is_connected(_on_flow_changed):
@@ -116,17 +115,17 @@ func bind_events(events) -> void:
 
 
 func _on_content_cleared(_reason: String) -> void:
-	_dismiss_cards()
+	_drop_dusk()
 
 
 func _on_flow_changed(flow_state: String) -> void:
 	if flow_state not in ["stage", "beacon", "gates"]:
-		_dismiss_cards()
+		_drop_dusk()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
-		_dismiss_cards()
+		_drop_dusk()
 
 
 static func install(scenery: Node3D, presence: Node, map) -> Node3D:
@@ -321,6 +320,7 @@ uniform float fx_time = 0.0;
 uniform float column_height = 40.0;
 uniform float column_radius = 5.0;
 uniform float occupied = 0.0;
+uniform float shown = 1.0;
 uniform vec4 lift_tint : source_color;
 uniform vec4 edge_tint : source_color;
 uniform float idle_opacity = 0.72;
@@ -367,7 +367,7 @@ void vertex() {
 		VERTEX = round_ * (over * VERTEX) + vec3(c * radius, y, s * radius);
 	}
 
-	fade = smoothstep(0.0, 0.06, rise) * (1.0 - smoothstep(0.84, 1.0, rise));
+	fade = smoothstep(0.0, 0.06, rise) * (1.0 - smoothstep(0.84, 1.0, rise)) * shown;
 	rise_t = rise;
 	mesh_uv = UV;
 	float lane = floor(INSTANCE_CUSTOM.y * 4.0) * 0.24 + 0.03;
@@ -572,7 +572,8 @@ func step(delta: float, ball: Vector3) -> void:
 			row.occupied = occupied
 			row.material.set_shader_parameter("occupied", 1.0 if occupied else 0.0)
 			_density(row)
-		row.material.set_shader_parameter("fx_time", clock)
+		row.material.set_shader_parameter("fx_time", clock - row.presence.air.lag_s)
+		row.material.set_shader_parameter("shown", row.presence.air.shown)
 	_step_catches(delta)
 	_step_valley(delta)
 	_step_wake(delta, ball)
@@ -747,8 +748,6 @@ func _step_valley(delta: float) -> void:
 			gypsum.multimesh.set_instance_transform(i, xf)
 	_step_strikes(delta)
 	_step_bolts(delta)
-	if _story != null:
-		_story.step(delta)
 
 
 func _step_strikes(delta: float) -> void:
@@ -846,36 +845,29 @@ func _step_bolts(delta: float) -> void:
 
 
 func on_stage_entered(kind: String, retry: bool) -> void:
-	_dismiss_cards()
-	if retry or kind.is_empty():
-		return
-	var card: Dictionary = LoreRows.world_three_cold_open(kind)
+	_drop_dusk()
 	var fade: Dictionary = StageBeats.LAUNCH_CROSSFADE
-	var launch := kind == String(fade["to_landmark"])
-	if card.is_empty() and not launch:
+	if retry or kind != String(fade["to_landmark"]):
 		return
-	_story = StageCard.new()
-	_story.name = "HighdraftStoryCard"
-	add_child(_story)
-	if not card.is_empty():
-		_story.enqueue(card)
-	if launch:
-		_story.crossfade(fade)
+	_dusk = DuskTint.new()
+	_dusk.name = "GoldenDusk"
+	add_child(_dusk)
+	_dusk.run(fade)
 
 
-func _dismiss_cards() -> void:
-	if _story != null:
-		_story.free()
-		_story = null
+func _drop_dusk() -> void:
+	if _dusk != null:
+		_dusk.free()
+		_dusk = null
 
 
 func _exit_tree() -> void:
 	if _events != null and is_instance_valid(_events):
-		if _events.has_signal("boss_arena_entered") and _events.boss_arena_entered.is_connected(_dismiss_cards):
-			_events.boss_arena_entered.disconnect(_dismiss_cards)
+		if _events.has_signal("boss_arena_entered") and _events.boss_arena_entered.is_connected(_drop_dusk):
+			_events.boss_arena_entered.disconnect(_drop_dusk)
 		if _events.has_signal("stage_content_cleared") and _events.stage_content_cleared.is_connected(_on_content_cleared):
 			_events.stage_content_cleared.disconnect(_on_content_cleared)
 		if _events.has_signal("flow_changed") and _events.flow_changed.is_connected(_on_flow_changed):
 			_events.flow_changed.disconnect(_on_flow_changed)
 	_events = null
-	_dismiss_cards()
+	_drop_dusk()

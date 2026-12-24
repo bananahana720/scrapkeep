@@ -181,7 +181,7 @@
    "bounds": {
     "min": [
      -11,
-     -8.2729,
+     -8.1192,
      -165.8
     ],
     "max": [
@@ -191,7 +191,7 @@
     ],
     "size": [
      22,
-     41.6409,
+     41.4872,
      331.6
     ]
    }
@@ -236,19 +236,19 @@
    },
    "bounds": {
     "min": [
-     -10.2602,
-     -7.8386,
+     -10.6113,
+     -7.8064,
      -165.7542
     ],
     "max": [
-     10.9747,
-     33.058,
-     165.663
+     10.9384,
+     33.099,
+     165.5897
     ],
     "size": [
-     21.2349,
-     40.8966,
-     331.4172
+     21.5497,
+     40.9054,
+     331.3439
     ]
    }
   },
@@ -270,12 +270,12 @@
     ],
     "max": [
      11,
-     33.4114,
+     34.686,
      170
     ],
     "size": [
      22,
-     40.4552,
+     41.7298,
      340
     ]
    }
@@ -293,18 +293,18 @@
    "bounds": {
     "min": [
      -11,
-     -3.6839,
+     -3.8131,
      -166.3299
     ],
     "max": [
      11,
-     31.7037,
-     159.6266
+     34.4378,
+     168.5462
     ],
     "size": [
      22,
-     35.3876,
-     325.9565
+     38.2509,
+     334.8761
     ]
    }
   },
@@ -320,19 +320,19 @@
    },
    "bounds": {
     "min": [
-     -10.7935,
-     -6.7389,
-     -169.6273
+     -10.9942,
+     -6.7655,
+     -155.5883
     ],
     "max": [
-     9.5018,
-     33.2929,
-     169.3598
+     10.9267,
+     33.6369,
+     169.4004
     ],
     "size": [
-     20.2953,
-     40.0318,
-     338.9871
+     21.9209,
+     40.4024,
+     324.9887
     ]
    }
   },
@@ -601,17 +601,17 @@
    "bounds": {
     "min": [
      -12,
-     -0.523,
+     -0.7496,
      -118
     ],
     "max": [
      12,
-     20.2332,
+     70.7392,
      118
     ],
     "size": [
      24,
-     20.7562,
+     71.4888,
      236
     ]
    }
@@ -629,17 +629,17 @@
    "bounds": {
     "min": [
      -12,
-     -0.4872,
+     -0.4892,
      -106.9919
     ],
     "max": [
      12,
-     19.7028,
+     65.9934,
      113.0485
     ],
     "size": [
      24,
-     20.19,
+     66.4826,
      220.0404
     ]
    }
@@ -656,19 +656,19 @@
    },
    "bounds": {
     "min": [
-     -11.6494,
-     -0.2949,
-     -117.768
+     -11.7954,
+     -0.6396,
+     -117.52
     ],
     "max": [
-     11.7186,
-     20.1884,
-     117.7989
+     11.9838,
+     70.751,
+     117.6934
     ],
     "size": [
-     23.368,
-     20.4833,
-     235.5669
+     23.7792,
+     71.3906,
+     235.2134
     ]
    }
   },
@@ -685,18 +685,18 @@
    "bounds": {
     "min": [
      -12,
-     -0.523,
-     -118
+     -16.443,
+     -40
     ],
     "max": [
      12,
-     20.2332,
-     118
+     20.0646,
+     40
     ],
     "size": [
      24,
-     20.7562,
-     236
+     36.5076,
+     80
     ]
    }
   },
@@ -713,18 +713,18 @@
    "bounds": {
     "min": [
      -12,
-     -0.4869,
-     -112.5497
+     -16.3435,
+     -36.9056
     ],
     "max": [
      12,
-     19.6852,
-     114.8744
+     20.0322,
+     37.1774
     ],
     "size": [
      24,
-     20.1721,
-     227.4241
+     36.3757,
+     74.083
     ]
    }
   },
@@ -740,19 +740,19 @@
    },
    "bounds": {
     "min": [
-     -10.6169,
-     -0.2779,
-     -117.6432
+     -11.9139,
+     -16.327,
+     -39.908
     ],
     "max": [
-     11.3265,
-     20.1841,
-     117.6854
+     11.8689,
+     20.0507,
+     39.9622
     ],
     "size": [
-     21.9434,
-     20.462,
-     235.3286
+     23.7828,
+     36.3777,
+     79.8702
     ]
    }
   },
@@ -1609,17 +1609,17 @@
    "bounds": {
     "min": [
      -4,
-     -0.4263,
+     -0.1813,
      -22.5
     ],
     "max": [
      4,
-     8.2191,
+     14.8304,
      22.5
     ],
     "size": [
      8,
-     8.6454,
+     15.0117,
      45.0
     ]
    }
@@ -1637,18 +1637,18 @@
    "bounds": {
     "min": [
      -4,
-     -0.3482,
-     -20.7627
+     -0.1663,
+     -20.636
     ],
     "max": [
      4,
-     8.226,
-     20.53
+     14.7763,
+     22.5
     ],
     "size": [
      8,
-     8.5742,
-     41.2927
+     14.9426,
+     43.136
     ]
    }
   },
@@ -1664,19 +1664,19 @@
    },
    "bounds": {
     "min": [
-     -3.8772,
+     -3.8747,
      0.0382,
-     -22.3571
+     -22.3291
     ],
     "max": [
-     3.9074,
+     3.986,
      8.1902,
-     21.4317
+     11.3637
     ],
     "size": [
-     7.7846,
+     7.8607,
      8.152,
-     43.7888
+     33.6928
     ]
    }
   },
@@ -2194,21 +2194,25 @@
     "recipe": "tools/blender/park/dam_dressing.py",
     "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
    },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The drape, its perimeter skirt on the north/side edges, the straight concrete south abutment wall with its deck extension, and the wall's -col trimesh are four primitives; the landform class allows one draw.",
    "bounds": {
     "min": [
      -12,
-     -1.9573,
+     -3.25,
      -8
     ],
     "max": [
      12,
-     2.0239,
-     8
+     1.91,
+     10.3
     ],
     "size": [
      24,
-     3.9812,
-     16
+     5.16,
+     18.3
     ]
    }
   },
@@ -2225,18 +2229,18 @@
    "bounds": {
     "min": [
      -12,
-     -1.9013,
+     -1.9063,
      -8
     ],
     "max": [
      12,
-     1.9551,
-     8
+     1.555,
+     6
     ],
     "size": [
      24,
-     3.8564,
-     16
+     3.4613,
+     14
     ]
    }
   },
@@ -2252,19 +2256,19 @@
    },
    "bounds": {
     "min": [
-     -10.8425,
-     -1.8555,
-     -7.921
+     -11.3117,
+     -1.9515,
+     -7.9759
     ],
     "max": [
-     11.3171,
-     1.9255,
-     7.5421
+     11.7942,
+     1.5357,
+     5.914
     ],
     "size": [
-     22.1596,
-     3.781,
-     15.4631
+     23.1059,
+     3.4872,
+     13.8899
     ]
    }
   },
@@ -2538,12 +2542,12 @@
     ],
     "max": [
      25,
-     15.7733,
+     16.5067,
      30
     ],
     "size": [
      50,
-     15.7333,
+     16.4667,
      60
     ]
    }
@@ -2561,12 +2565,12 @@
    "bounds": {
     "min": [
      -25,
-     5.2467,
+     5.2417,
      -27.05
     ],
     "max": [
      25,
-     15.2733,
+     15.2683,
      -8.95
     ],
     "size": [
@@ -2588,19 +2592,19 @@
    },
    "bounds": {
     "min": [
-     -23.9613,
+     -24.7932,
      0.1835,
-     -28.2349
+     -29.9838
     ],
     "max": [
-     23.6761,
-     15.5905,
+     23.2578,
+     15.8333,
      29.924
     ],
     "size": [
-     47.6374,
-     15.407,
-     58.1589
+     48.051,
+     15.6498,
+     59.9078
     ]
    }
   },
@@ -2866,20 +2870,24 @@
     "recipe": "tools/blender/park/dam_dressing.py",
     "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
    },
+   "exception": {
+    "draws": 2
+   },
+   "exception_why": "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw.",
    "bounds": {
     "min": [
      -3,
-     -17.1725,
+     -18.4125,
      -40
     ],
     "max": [
      3,
-     30.1497,
+     19.5256,
      40
     ],
     "size": [
      6,
-     47.3222,
+     37.9381,
      80
     ]
    }
@@ -2896,19 +2904,19 @@
    },
    "bounds": {
     "min": [
-     -1.5,
-     -12.7469,
-     -37.04
+     1,
+     11.0511,
+     -28
     ],
     "max": [
      2,
-     28.0273,
-     35.54
+     15.2098,
+     -20.4
     ],
     "size": [
-     3.5,
-     40.7742,
-     72.58
+     1,
+     4.1587,
+     7.6
     ]
    }
   },
@@ -2924,19 +2932,19 @@
    },
    "bounds": {
     "min": [
-     -2.9606,
-     -16.957,
-     -39.1265
+     -2.908,
+     -16.9952,
+     -39.8707
     ],
     "max": [
-     2.9813,
-     29.8189,
-     39.8493
+     2.9529,
+     17.4322,
+     39.588
     ],
     "size": [
-     5.9419,
-     46.7759,
-     78.9758
+     5.8609,
+     34.4274,
+     79.4587
     ]
    }
   },
@@ -3302,13 +3310,13 @@
     ],
     "max": [
      54,
-     35.9999,
-     28.4118
+     36.8605,
+     26.75
     ],
     "size": [
      108,
-     38.9594,
-     53.4118
+     39.82,
+     51.75
     ]
    }
   },
@@ -3805,6 +3813,270 @@
      4.56,
      0.18,
      4.56
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_north_lip",
+   "path": "res://assets/models/park/dam_pipeline_bridge_north_lip.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row pipeline_bridge_north_lip, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "exception": {
+    "draws": 2
+   },
+   "exception_why": "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw.",
+   "bounds": {
+    "min": [
+     -1,
+     -2.4949,
+     -3
+    ],
+    "max": [
+     1,
+     1.3265,
+     3
+    ],
+    "size": [
+     2,
+     3.8214,
+     6
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_north_lip_detail1",
+   "path": "res://assets/models/park/dam_pipeline_bridge_north_lip_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0.0293,
+     -0.05
+    ],
+    "max": [
+     1,
+     0.8131,
+     0.05
+    ],
+    "size": [
+     2,
+     0.7838,
+     0.1
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_north_lip_detail2",
+   "path": "res://assets/models/park/dam_pipeline_bridge_north_lip_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -0.9025,
+     -0.9704,
+     -2.7855
+    ],
+    "max": [
+     0.8797,
+     1.263,
+     2.7242
+    ],
+    "size": [
+     1.7822,
+     2.2334,
+     5.5097
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_lip",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_lip.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row pipeline_bridge_south_lip, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "exception": {
+    "draws": 2
+   },
+   "exception_why": "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw.",
+   "bounds": {
+    "min": [
+     -1,
+     -2.9229,
+     -4
+    ],
+    "max": [
+     1,
+     2.8701,
+     4
+    ],
+    "size": [
+     2,
+     5.793,
+     8
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_lip_detail1",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_lip_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0.0315,
+     -0.05
+    ],
+    "max": [
+     1,
+     0.8153,
+     0.05
+    ],
+    "size": [
+     2,
+     0.7838,
+     0.1
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_lip_detail2",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_lip_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -0.9398,
+     -1.186,
+     -2.8281
+    ],
+    "max": [
+     0.9008,
+     1.9243,
+     2.8449
+    ],
+    "size": [
+     1.8406,
+     3.1103,
+     5.673
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_end",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_end.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row pipeline_bridge_south_end, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "exception": {
+    "draws": 2
+   },
+   "exception_why": "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw.",
+   "bounds": {
+    "min": [
+     -3,
+     -1.6329,
+     -1
+    ],
+    "max": [
+     3,
+     0.4675,
+     1
+    ],
+    "size": [
+     6,
+     2.1004,
+     2
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_end_detail1",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_end_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -3,
+     0.0308,
+     -0.05
+    ],
+    "max": [
+     3,
+     0.0738,
+     0.05
+    ],
+    "size": [
+     6,
+     0.043,
+     0.1
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_end_detail2",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_end_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -2.518,
+     -0.3116,
+     -0.8784
+    ],
+    "max": [
+     2.8276,
+     0.4354,
+     0.8109
+    ],
+    "size": [
+     5.3456,
+     0.747,
+     1.6893
     ]
    }
   }

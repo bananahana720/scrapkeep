@@ -238,6 +238,10 @@ func crushable() -> bool:
 	return state != State.TURN
 
 
+func _is_open() -> bool:
+	return is_weak()
+
+
 func is_weak() -> bool:
 	return state == State.WEAK
 

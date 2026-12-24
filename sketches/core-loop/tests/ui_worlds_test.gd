@@ -7,6 +7,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Cues := preload("res://src/presentation/flourish_cues.gd")
+const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 
 # A world opens with a single sign, world first and stage second. Pips and the death
@@ -37,8 +38,9 @@ var _checked_victory := false
 var _victory_seen := false
 var _three_i := 0
 var _three_entered := false
-var _three_world := 2
+var _three_world := 1
 var _three_boss_done := false
+var _film_over := false
 
 # Stages 3 to 6 on the default table, pinned against the terrain's map titles.
 const THREE_TITLES := ["Upper Bench", "Deep Works", "Hanging Isles", "The Crown"]
@@ -250,34 +252,39 @@ func _three_step() -> bool:
 		_three_entered = false
 		return false
 	var flow = _game.flow
-	var boss_key := "waking" if _three_world == 2 else "mind"
-	var row: Dictionary = Worlds.BOSSES[boss_key]
+	var row: Dictionary = Worlds.BOSSES[String(Worlds.row(_three_world)["boss"])]
 	if not _three_boss_done:
 		Harness.enter_world(_game, _three_world)
 		flow._on_boss_defeated()
 		_three_boss_done = true
+		_film_over = false
+		_wait = 0
 		_t.eq("three: world %d victory heading" % _three_world, _game.screens._title.text, String(row["title"]))
 		_t.eq("three: world %d victory body" % _three_world, _game.screens._body.text, String(row["victory"]))
+		_t.check("three: world %d's win is being told as the boss falls" % _three_world, flow.win_still_telling())
 		return false
-	if _three_world == 2:
-		_three_world = 3
+	if flow.state_name() == "victory":
+		# Read before the flow's own step: a stage the cap moves on is still telling on its last tick here.
+		_film_over = _film_over or not flow.win_still_telling()
+		_wait += 1
+		var rout: String = Cues.matching("rout", String(row["kind"]))[0]
+		var held := float(FlourishRows.row(rout).get("hold_cap", Cues.HOLD_CAP))
+		if _wait > ceili((flow.VICTORY_SECONDS + flow.victory_veil + held + flow.WIN_TELL_CAP + 1.0) * Engine.physics_ticks_per_second):
+			_t.check("three: world %d's win moves on" % _three_world, false, "stuck in victory")
+			return _finish()
+		return false
+	_t.check("three: world %d's win moves on because its film is over, not at the cap" % _three_world, _film_over)
+	if _three_world < 3:
+		_three_world += 1
 		_three_boss_done = false
-		_wait = 0
 		return false
-	if flow.state_name() == "summary":
-		_t.check("three: the won summary reads RUN COMPLETE", _game.screens._title.text.contains("RUN COMPLETE"), _game.screens._title.text)
-		_t.check("three: the summary body holds the Mind's epitaph", _game.screens._body.text.contains(String(row["epitaph"])), _game.screens._body.text)
-		_game.free()
-		_phase = "slice"
-		var g = GameScript.new()
-		g.table = "slice"
-		_boot(g)
-		return false
-	_wait += 1
-	# A win is told to its end before the numbers come, for WIN_TELL_CAP seconds at most.
-	if _wait > ceili((flow.VICTORY_SECONDS + Cues.HOLD_CAP + flow.WIN_TELL_CAP + 1.0) * Engine.physics_ticks_per_second):
-		_t.check("three: summary reached", false, "stuck in %s" % flow.state_name())
-		return _finish()
+	_t.check("three: the won summary reads RUN COMPLETE", flow.state_name() == "summary" and _game.screens._title.text.contains("RUN COMPLETE"), "%s, %s" % [flow.state_name(), _game.screens._title.text])
+	_t.check("three: the summary body holds the Mind's epitaph", _game.screens._body.text.contains(String(row["epitaph"])), _game.screens._body.text)
+	_game.free()
+	_phase = "slice"
+	var g = GameScript.new()
+	g.table = "slice"
+	_boot(g)
 	return false
 
 

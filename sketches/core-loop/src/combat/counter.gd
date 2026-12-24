@@ -146,6 +146,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_crew_built = true
 		_build_crew()
 		_build_tool()
+		PaintKeep.hold(_material)
 		var parts := preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
 		if kind in ["ballast_heavy", "gap_net"]:
 			_rim_parts = parts
@@ -776,6 +777,9 @@ func reset_for_pool() -> void:
 	recover_left = 0.0
 	broken_by = ""
 	caught_live = 0
+	bounty_home = Vector3.INF
+	bounty_woken = false
+	bounty_met = false
 	_stride = Vector3.ZERO
 	_stride_goal = Vector3.ZERO
 	rotation = Vector3.ZERO

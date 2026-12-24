@@ -370,7 +370,7 @@ static func door_sites(map_id: String, profile) -> Array:
 	return [out]
 
 
-static func patch_wire_sites(map_id: String, run_seed: int, codex = null) -> Array:
+static func patch_wire_sites(map_id: String, run_seed: int, codex = null, run = null) -> Array:
 	var out := []
 	var known_fn := Callable(codex, "known") if codex != null and codex.has_method("known") else Callable()
 	for node_id in PilotStory.PATCH_TRAIL:
@@ -379,7 +379,7 @@ static func patch_wire_sites(map_id: String, run_seed: int, codex = null) -> Arr
 			continue
 		if not PilotStory.entry_visible(String(node_id), known_fn):
 			continue
-		var spot := PilotStory.patch_spot(node_id, run_seed, map_id)
+		var spot := PilotStory.patch_spot(node_id, run_seed, map_id, PilotStory.patch_past(run, node_id))
 		if spot.is_empty():
 			continue
 		out.append(_find_site(node_id, node.kind, spot, node))

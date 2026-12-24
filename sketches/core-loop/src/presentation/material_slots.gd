@@ -24,6 +24,8 @@ const SLOTS := {
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1, 2, 3]},
 	"stone": {"kind": "resource", "path": "res://assets/materials/dig_stone/stone.tres", "params": {},
 		"triplanar_scale": 11.0, "textures": {}, "worlds": [2]},
+	"hole_rock": {"kind": "resource", "path": "res://assets/materials/dig_stone/hole_rock.tres", "params": {},
+		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
 	"steel": {"kind": "resource", "path": "res://assets/materials/dig_mechanical/steel.tres", "params": {},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
 	"enamel": {"kind": "resource", "path": "res://assets/materials/dig_mechanical/enamel.tres", "params": {},

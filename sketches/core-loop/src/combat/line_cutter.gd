@@ -145,8 +145,6 @@ func _build_tool() -> void:
 		_material.vertex_color_use_as_albedo = true
 		Palette.surface_grain(_material)
 		for part in parts:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh

@@ -33,6 +33,7 @@ const SINGLES := {
 	"scratch": Vector2(2.4, 5.0), "dent": Vector2(4.0, 4.0), "boot_print": Vector2(1.0, 1.6), "grease": Vector2(2.4, 2.4),
 	"knock_a": Vector2(2.2, 2.2), "knock_b": Vector2(2.2, 2.2), "knock_c": Vector2(2.2, 2.2),
 	"arrow": Vector2(1.0, 2.0), "hello": Vector2(1.0, 1.0),
+	"crack_a": Vector2(2.4, 2.4), "crack_b": Vector2(2.4, 2.4), "split": Vector2(4.2, 4.2),
 }
 const SCRATCHES := 9
 const SCRATCH_APART_M := 1.9
@@ -365,6 +366,11 @@ static func _lay(root: Node3D, tile: Dictionary, ground: Callable, surface: Call
 		size = SINGLES[tile["tile"]]
 	# Halfway between the chord and the ground under it, so a hump or a dip stays inside the box.
 	return _project(root, kind, tile["tile"], world, Transform3D(Basis(up.cross(along), up, along), (centre + (back + front) * 0.5) * 0.5), size)
+
+
+# One mark for a wall that comes only while the game runs (stone_marks.gd). Whoever asks for it places it.
+static func wall_mark(root: Node3D, tile: String) -> Decal:
+	return _project(root, WALL, tile, 1, Transform3D.IDENTITY, SINGLES[tile])
 
 
 static func _project(root: Node3D, kind: String, tile: String, world: int, place: Transform3D, size: Vector2) -> Decal:

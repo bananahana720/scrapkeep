@@ -7,7 +7,7 @@ const WordBudget := preload("res://src/ui/word_budget.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# --discovery=cards: the first time an id is discovered a picture card shows (a larger
+# --discovery=cards: the first time an id is discovered a picture card shows (a
 # panel, a looping glyph in the EventKinds shape and colour, name and one line) and
 # the id is recorded in the profile's discoveries_seen; the same id again shows nothing. The record survives a save and reload. Any input
 # dismisses a card at once; Engine.time_scale and the pause state never change while
@@ -68,10 +68,10 @@ func _process(_delta: float) -> bool:
 			var card: Rect2 = _cards._panel.get_global_rect()
 			var banner_rect: Rect2 = _off._panel.get_global_rect()
 			var band := ScreenRegions.rect("toasts", _cards.get_viewport_rect().size)
-			_check("card larger than banner", card.size.y > banner_rect.size.y and card.size.x >= banner_rect.size.x and _cards._glyph.size.x > _off._icon.size.x * 2.0 and _cards._glyph.visible and not _cards._icon.visible, "card %s (glyph %s) vs banner %s (icon %s); the toast band caps width at 360 and height at 126" % [card.size, _cards._glyph.size, banner_rect.size, _off._icon.size])
+			_check("card lower than the banner, its picture larger", card.size.y < banner_rect.size.y and card.size.x >= banner_rect.size.x and _cards._glyph.size.x > _off._icon.size.x and _cards._glyph.visible and not _cards._icon.visible, "card %s (glyph %s) vs banner %s (icon %s); the toast band caps width at 360 and height at 126" % [card.size, _cards._glyph.size, banner_rect.size, _off._icon.size])
 			var centre := Rect2(400.0, band.end.y, 800.0, ScreenRegions.rect("prompts", _cards.get_viewport_rect().size).position.y - band.end.y)
-			var clear := not card.intersects(centre) and not card.intersects(band) and not card.intersects(ScreenRegions.rect("top", _cards.get_viewport_rect().size)) and not card.intersects(ScreenRegions.rect("prompts", _cards.get_viewport_rect().size)) and Rect2(Vector2.ZERO, _cards.get_viewport_rect().size).encloses(card)
-			_check("card clear of play area and bands", clear, "card %s clear of toasts %s and centre %s (full clearances in discovery_card_size_test)" % [card, band, centre])
+			var clear := not card.intersects(centre) and band.encloses(card) and not card.intersects(ScreenRegions.rect("top", _cards.get_viewport_rect().size)) and not card.intersects(ScreenRegions.rect("prompts", _cards.get_viewport_rect().size)) and Rect2(Vector2.ZERO, _cards.get_viewport_rect().size).encloses(card)
+			_check("card in the strip of the notices, clear of the play area and the other bands", clear, "card %s in %s, clear of centre %s (full clearances in discovery_card_size_test)" % [card, band, centre])
 			var words: int = WordBudget.count(_cards)["hud"]
 			_check("card inside word budget", words > 0 and words <= 40, "%d words on the card (budget 40)" % words)
 			var row := EventKinds.row("synergy_discovered")

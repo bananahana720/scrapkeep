@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const ParkEvents := preload("res://src/core/park_events.gd")
 const GrappleSolids := preload("res://tests/support/grapple_solids.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -80,6 +81,7 @@ const UNCHANGED := [
       "hp": 1100.0,
       "plating": 150.0,
       "hit_scale": 1.0,
+      "lies_s": 4.5,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -148,6 +150,8 @@ const UNCHANGED_PLACEMENTS := [Vector3(-46, 16.6, -12), Vector3(0, -6.4, 118),
 const MOUNTINGS := {"reactor:": "dam_face", "reactor:meltdown": "flume", "swarm:": "headframe",
 	"swarm:brood": "sinkhole", "mind:": "under_island", "mind:choir": "spires"}
 var t := T.new("park_warden_wiring_test")
+# The parks whose clock was expected to call again.
+var returners := []
 
 
 class PulseTarget extends RefCounted:
@@ -225,6 +229,15 @@ func _run() -> void:
 			rings.append(stage)
 			if first_path.is_empty():
 				first_path = path
+	# A made-up park with every row switched on keeps that expectation alive, whatever the real parks switch off.
+	var real = game.ctx.terrain.maps[0]
+	game.ctx.terrain.maps[0] = ParkMap.new(ParkMap.FIXTURE)
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	await _check_alone(game, "made-up park")
+	game.ctx.terrain.maps[0] = real
+	t.check("the made-up park has a clock to check", "made-up park" in returners, str(returners))
 	rings.sort()
 	t.eq("checked the readiness ring on every park", rings, range(1, ParkDefs.COUNT + 1))
 	t.check("park JSON files present", present > 0, "%d files" % present)
@@ -349,6 +362,8 @@ func _check_park(game, path: String, stage: int) -> void:
 				script = "dam"
 			elif variant == "meltdown":
 				script = "flume"
+			elif mounting == "under_island":
+				script = "islands"
 			t.eq(label + " driver script", w.mount_driver.get_script().resource_path, "res://src/combat/warden_%s.gd" % script)
 	else:
 		t.check(label + " no mount driver", w.mount_driver == null)
@@ -358,12 +373,17 @@ func _check_park(game, path: String, stage: int) -> void:
 	_check_pulse(w, label, 30.0, float(mark["reach_m"]))
 
 
-# The park's clock stands still beside an awake Warden, and only there.
+# The park's clock stands still beside an awake Warden, and only there. A park with every clock row
+# switched off stays quiet wherever the ball goes.
 func _check_alone(game, label: String) -> void:
+	var map_id: String = game.ctx.terrain.map().park["map"]
 	var clocked := []
+	var running := []
 	for row in game.ctx.terrain.map().park.event_rows + game.ctx.terrain.map().park.weather_rows:
 		if row.trigger.on == "clock_tier":
 			clocked.append(row.id)
+			if not (ParkEvents.OFF.get(map_id, []).has(row.id) or ParkEvents.AFTER_WARDEN.get(map_id, []).has(row.id)):
+				running.append(row.id)
 	var called := []
 	var note := func(id: String, _seconds: float, _at: Vector3):
 		if id in clocked:
@@ -375,6 +395,8 @@ func _check_alone(game, label: String) -> void:
 	# A Warden may hang in a shaft, and a ball put into the rock is sent back to the start.
 	game.player.reset_to(_on_ground(game, w.global_position + Vector3(0, 0, 40)))
 	game.world.events.stage_time += 300.0
+	# A row also waits for its clock tier, which is the world director's.
+	game.world.director.stage_time += 300.0
 	for tick in 4:
 		await physics_frame
 	t.check(label + " leaves the ball beside its Warden", game.player.ball_position().distance_to(w.global_position) < 150.0,
@@ -386,7 +408,11 @@ func _check_alone(game, label: String) -> void:
 		if not called.is_empty():
 			break
 		await physics_frame
-	t.check(label + " calls again for a ball that ran off", not called.is_empty())
+	if running.is_empty():
+		t.eq(label + " has nothing on its clock and stays quiet", called, [])
+	else:
+		returners.append(label)
+		t.check(label + " calls again for a ball that ran off", not called.is_empty(), str(running))
 	game.ctx.events.event_announced.disconnect(note)
 
 
@@ -398,6 +424,13 @@ func _check_pulse(w, label: String, radius: float, engage: float) -> void:
 	var target = w.target
 	var driver = w.mount_driver
 	var fleet = w.fleet
+	# A Warden that is worked by the park's own machine never pulses, so its ground owes the pulse nothing.
+	# The machine takes over with the first step of its mount.
+	if driver != null and driver.has_method("machine_runs"):
+		driver.mount_offset(w, 0.0)
+	if driver != null and driver.has_method("machine_runs") and driver.machine_runs():
+		t.check(label + " machine fight lays no pulse", not driver.charge_allowed(w))
+		return
 	var probe := PulseTarget.new()
 	w.target = probe
 	w.mount_driver = null

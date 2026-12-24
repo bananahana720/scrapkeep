@@ -20,7 +20,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 # ball was at the commit, so a ball that kept rolling was never where the attack landed.
 #
 # Each attack runs on its real code with a scripted ball at cruise: Brindle's charge and his hook turn's
-# cued charge, the gate crane's sweep and drop in phases 1 and 2, and the miniboss's slam and charge in
+# cued charge, a rogue's sweep and drop in phases 1 and 2, and the miniboss's slam and charge in
 # phases 1 and 2 and its cued charge. Tells are read from the enemy at the commit. Each trial picks a
 # landing point inside the attack's reach and runs a ball through it. Cases:
 #   straight: the ball holds its line for PRE_ROLL before the commit and through the attack. With a tell
@@ -84,8 +84,8 @@ const STAGE_HALF := 200.0
 # miniboss's phase 2 slam: its 1.27 s tell takes the full lead and leaves too little time for 30 degrees
 # to clear a 7 m ring (45 degrees clears every one). That is an open call for the coordinator, pinned as read.
 const SWERVE_30_MAX := {
-	"the gate crane's sweep": 0.15,
-	"the gate crane's sweep, phase 2": 0.25,
+	"a rogue's sweep": 0.15,
+	"a rogue's sweep, phase 2": 0.25,
 	"the miniboss's charge": 0.25,
 	"the miniboss's charge, phase 2": 0.0,
 	"the miniboss's cued charge": 0.0,
@@ -109,6 +109,8 @@ class FlatTerrain extends RefCounted:
 		return STAGE_Y
 
 
+var _steer := 1.0
+var _charge_hits := 0
 var _game
 var _failures := 0
 var _rng := RandomNumberGenerator.new()
@@ -445,14 +447,14 @@ func _top_speed() -> float:
 	return SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE + 1.0
 
 
-# --- The rogue crane and the miniboss ----------------------------------------------------
+# --- The shared rogue body and the miniboss ----------------------------------------------------
 
 func _enemy_variants() -> Array:
 	return [
-		{"name": "the gate crane's sweep", "kind": "rogue_crane", "attack": 0, "lane": true, "phase": 1},
-		{"name": "the gate crane's sweep, phase 2", "kind": "rogue_crane", "attack": 0, "lane": true, "phase": 2},
-		{"name": "the gate crane's drop", "kind": "rogue_crane", "attack": 1, "lane": false, "phase": 1},
-		{"name": "the gate crane's drop, phase 2", "kind": "rogue_crane", "attack": 1, "lane": false, "phase": 2},
+		{"name": "a rogue's sweep", "kind": "rogue_crane", "attack": 0, "lane": true, "phase": 1},
+		{"name": "a rogue's sweep, phase 2", "kind": "rogue_crane", "attack": 0, "lane": true, "phase": 2},
+		{"name": "a rogue's drop", "kind": "rogue_crane", "attack": 1, "lane": false, "phase": 1},
+		{"name": "a rogue's drop, phase 2", "kind": "rogue_crane", "attack": 1, "lane": false, "phase": 2},
 		{"name": "the miniboss's slam", "kind": "miniboss", "attack": 0, "lane": false, "phase": 1},
 		{"name": "the miniboss's slam, phase 2", "kind": "miniboss", "attack": 0, "lane": false, "phase": 2},
 		{"name": "the miniboss's charge", "kind": "miniboss", "attack": 1, "lane": true, "phase": 1},
@@ -463,7 +465,7 @@ func _enemy_variants() -> Array:
 
 func _spawn(v: Dictionary):
 	var from := _origin(v)
-	var enemy = _game.ctx.spawner.spawn_enemy(v["kind"], from)
+	var enemy = _rogue_body(from) if v["kind"] == "rogue_crane" else _game.ctx.spawner.spawn_enemy(v["kind"], from)
 	enemy.set_physics_process(false)
 	enemy.terrain = FlatTerrain.new()
 	enemy.target = _roller
@@ -472,6 +474,16 @@ func _spawn(v: Dictionary):
 	if v["phase"] >= 2:
 		enemy.enter_phase(2)
 	return enemy
+
+
+# The body all rogues share, with the crane's row. The crane in play has throws of its own
+# (rogue_fisher_test.gd judges their lead); the code tried here is what the others attack with.
+func _rogue_body(from: Vector3) -> Node3D:
+	var body := Rogue.new()
+	body.position = from
+	_game.ctx.root.add_child(body)
+	body.setup(_roller, FlatTerrain.new(), _game.ctx.root, func(): return true, 1.0, {"kind": "rogue_crane"})
+	return body
 
 
 func _origin(v: Dictionary) -> Vector3:
@@ -667,6 +679,7 @@ func _brindle() -> void:
 	_game.ctx.calm = false
 	_game.ctx.spawner = _game.combat
 	var boss = _game.boss
+	_game.events.player_hit.connect(func(_amount: float, source: String) -> void: _charge_hits += int(source == "brindle_charge"))
 	_game.player.source = Intent.Scripted.new()
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
@@ -743,12 +756,13 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 	var pre := int(round(PRE_ROLL / DT))
 	var head := int(round(Rules.aim_of(Rules.CHARGE_WARN) / DT)) if hold == boss.CHARGE_REST else 0
 	_feed(path, 0, pre - head)
-	boss._charge = {"state": hold, "timer": 0.5 * DT}
+	boss.ready_charge(hold, 0.5 * DT)
 	var out := {"hit": false, "moved": 0, "outside": 0, "tell": 0.0, "unled": false, "swung": 0.0, "reach": 0.0}
 	var lane = null
 	var drawn := {}
 	var rest := {"stopped": false}
 	_settle(boss)
+	_charge_hits = 0
 	for k in range(-head, path.size() - pre):
 		var tick: Array = _meet_body(rest, path[pre + k], boss.ship.global_position, contact, Requisition.HULL.y) if k > 0 else path[pre + k]
 		path[pre + k] = tick
@@ -779,7 +793,8 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 			continue
 		if _geometry(lane.descriptor()) != _geometry(drawn):
 			out["moved"] = 1
-		if boss._charge.get("hit", false) and not out["hit"]:
+		# Counted from the blow itself: one struck in the tick he meets the wall ends the run with it.
+		if _charge_hits > 0 and not out["hit"]:
 			out["hit"] = true
 			if not _inside(drawn, _game.player.ball_position()):
 				out["outside"] = 1
@@ -792,7 +807,15 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 func _settle(boss) -> void:
 	_game.run.advance(2.0)
 	boss.clock += 2.0
+	# A lane still open from the last trial, or a bank already lit, would answer for this one.
+	for h in boss.active_hazards():
+		h.finish()
+	# The bank stays cold through a trial. A charge waits for one that is about to burn.
+	boss.phase_clock = 0.0
 	boss.works.hits = 0
+	# The player steers anew. A ball that only his last blow sent rolling would end the run short of the wall.
+	_steer = -_steer
+	_game.player.intent.move = Vector2.RIGHT * _steer
 
 
 # A ball circling the bowl's bank (radius FLOOR_R to BANK_R) at cruise is doing nothing: the bank carries
@@ -970,16 +993,18 @@ func _bank_stun_check(boss, centre: Vector3) -> void:
 			var line := {"at0": start, "heading": heading, "turn_sign": 1.0, "deg": ARC_DEG, "land": start, "pre_speed": CRUISE, "speed": CRUISE}
 			var path := _path("straight", line, 0.0, func(p: Vector3) -> float: return arena.ground(p) + 1.0)
 			var stuns_before: int = boss.stuns
-			_brindle_run(boss, boss.CHARGE_REST, path)
+			var got: bool = _brindle_run(boss, boss.CHARGE_REST, path)["hit"]
 			var gap: float = Rules.CHARGE_STOP_R - Vector2(boss.ship.global_position.x - centre.x, boss.ship.global_position.z - centre.z).length()
 			if boss.stuns > stuns_before:
 				rams += 1
 				ram_gap = maxf(ram_gap, absf(gap))
-				if absf(gap) > 0.05:
+				# A run that got the ball is no crash, wherever it ends.
+				if absf(gap) > 0.05 or got:
 					stray += 1
 			else:
 				rest_min = minf(rest_min, gap)
-				if gap < 0.5:
+				# Only one that got the ball at the wall may come to rest there without the stun.
+				if gap < 0.5 and not got:
 					stray += 1
 		_report("Brindle takes the bank stun only with the hull at the rim, " + scene[0], stray == 0,
 			"%d of 40 charges ended in the stun, the farthest %.2f m from the rim; the others ended at least %.2f m short of it; %d stray" % [rams, ram_gap, rest_min if rest_min != INF else -1.0, stray])
@@ -1008,7 +1033,7 @@ func _rest_at_bank_check(boss, centre: Vector3) -> void:
 		var pre := int(round(PRE_ROLL / DT))
 		_feed(path, 0, pre)
 		_settle(boss)
-		boss._charge = {"state": boss.CHARGE_REST, "timer": 0.5 * DT}
+		boss.ready_charge(boss.CHARGE_REST, 0.5 * DT)
 		var length := -1.0
 		for k in range(0, 400):
 			_place(path[pre + k][0], path[pre + k][1])

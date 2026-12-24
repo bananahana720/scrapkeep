@@ -8,7 +8,7 @@ const FOOTING_COLORS := {"sluice": Color("5e554a")}
 const LINES := {
 	"sluice_trestle": ["flume_bent_32", 0.14],
 	# A third field: the line runs along a concrete road, so its rail is bare galvanised steel.
-	"sluice_conduit": ["flume_pour_spout", 0.28, "road"],
+	"sluice_conduit": ["flume_pour_spout", 0.28, "road", "solid"],
 	"bore_rail": ["ore_bin", 0.26],
 	"bore_portal": ["timber_portal", 0.65],
 	"wind_mooring": ["hd_sheerlegs_40", 0.2],
@@ -80,6 +80,17 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
 	elif recipe == "bore_portal":
 		height = 2.8
 	var paved: bool = (LINES[recipe] as Array).has("road")
+	var solid: bool = (LINES[recipe] as Array).has("solid")
+	var body: StaticBody3D = null
+	if solid:
+		body = StaticBody3D.new()
+		body.name = recipe + "_solid"
+		body.collision_layer = 1
+		body.collision_mask = 0
+		var slide := PhysicsMaterial.new()
+		slide.friction = 0.0
+		body.physics_material_override = slide
+		parent.add_child(body)
 	if paved:
 		road(parent, row, ground)
 	var terminal := Transform3D.IDENTITY
@@ -101,14 +112,31 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
 				beam(steel, last, sag, 0.16)
 				beam(steel, sag, head, 0.16)
 			else:
-				beam(paint, last, head, 0.5 if recipe == "sluice_conduit" else 0.23)
+				var thick := 0.5 if recipe == "sluice_conduit" else 0.23
+				beam(paint, last, head, thick)
 				if recipe in ["sluice_trestle", "bore_portal"]:
 					beam(steel, last, foot, 0.18)
 				else:
 					beam(steel, last - Vector3.UP * 0.6, head - Vector3.UP * 0.6, 0.16)
+				if body != null:
+					_solid_bay(body, last, head, height, thick)
 		last = head
 	mount(parent, recipe, "galvanised" if paved else recipe.get_slice("_", 0))
 	return terminal
+
+
+static func _solid_bay(body: StaticBody3D, last: Vector3, head: Vector3, height: float, thick: float) -> void:
+	var span := head - last
+	if span.length_squared() < 0.0001:
+		return
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	var bay_h := height + 0.21
+	box.size = Vector3(thick, bay_h, span.length())
+	shape.shape = box
+	var mid := (last + head) * 0.5 - Vector3.UP * (height * 0.5 - 0.105)
+	shape.transform = Transform3D(Basis.looking_at(span.normalized(), Vector3.UP), mid)
+	body.add_child(shape)
 
 
 ## Cast slabs laid on the ground the row covers: joints every SLAB_M, two darker wheel tracks and

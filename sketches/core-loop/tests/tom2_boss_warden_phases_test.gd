@@ -8,7 +8,6 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
-const WakingDress := preload("res://src/boss/waking_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const ArenaBowlDress := preload("res://src/presentation/arena_bowl_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
@@ -52,7 +51,6 @@ func _cleanup_static() -> void:
 	WardenLook.reset_for_tests()
 	WardenKit.reset_for_tests()
 	Requisition.reset_for_tests()
-	WakingDress.reset_for_tests()
 	MindDress.reset_for_tests()
 	ArenaBowlDress.reset_for_tests()
 	ArenaWakingDress.reset_for_tests()
@@ -200,34 +198,14 @@ func _check_live_bosses_and_wardens() -> void:
 	Harness.enter_world(game, 2)
 	var wmod = Harness.module(game, 2)
 	await physics_frame
-	var wdress = wmod._dress
 	var wad = wmod._arena_dress
-	if _t.check("Waking boss & arena dress attach cleanly", wdress != null and wad != null):
-		_t.check("WakingPhaseShroud uses 0 PrimitiveMesh", _primitive_meshes(wdress.kit).is_empty())
-		wmod.phase = 1
-		wdress._open = false
-		wdress._step_phase_visuals(wmod.warden, 0.05)
-		wad._step_phase_escalation(0.05)
-		var w1: Dictionary = wdress.phase_visual_state()
-		var wa1: Dictionary = wad.phase_visual_state()
-		wmod.phase = 2
-		wdress._step_phase_visuals(wmod.warden, 0.05)
-		wad._step_phase_escalation(0.05)
-		var w2: Dictionary = wdress.phase_visual_state()
-		var wa2: Dictionary = wad.phase_visual_state()
-		wmod.phase = 3
-		wdress._step_phase_visuals(wmod.warden, 0.05)
-		wad._step_phase_escalation(0.05)
-		var w3: Dictionary = wdress.phase_visual_state()
-		var wa3: Dictionary = wad.phase_visual_state()
-		wdress._open = true
-		wdress._step_phase_visuals(wmod.warden, 0.05)
-		var ws: Dictionary = wdress.phase_visual_state()
-		_t.check("Waking boss escalates shutter angle and crown spin across Phase 1->2->3->Staggered",
-			_has_phase_escalation(w1, w2, w3, ws, "shutter_deg") and _has_phase_escalation(w1, w2, w3, ws, "crown_spin_rate")
-			and float(ws["crown_spin_rate"]) < float(w1["crown_spin_rate"]))
-		_t.check("Waking arena rim heat escalates across Phase 1->2->3",
-			float(wa2["rim_heat"]) > float(wa1["rim_heat"]) + 0.1 and float(wa3["rim_heat"]) > float(wa2["rim_heat"]) + 0.1)
+	if _t.check("Waking arena dress attaches cleanly", wad != null):
+		var heat: Array[float] = []
+		for next in [1, 2, 3]:
+			wmod.phase = next
+			wad._step_phase_escalation(0.05)
+			heat.append(float(wad.phase_visual_state()["rim_heat"]))
+		_t.check("Waking arena rim heat escalates across Phase 1->2->3", heat[1] > heat[0] + 0.1 and heat[2] > heat[1] + 0.1, str(heat))
 	wmod.exit_arena()
 	await physics_frame
 

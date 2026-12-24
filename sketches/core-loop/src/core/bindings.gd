@@ -144,6 +144,14 @@ static func step_consumable_pad_state(l3_down: bool, r3_down: bool) -> bool:
 	return fired
 
 
+# The pocket key right now, keyboard or pad. The pad half reads what consumable_just_pressed
+# last saw, so call that first in the same tick.
+static func consumable_down() -> bool:
+	if InputMap.has_action(CONSUMABLE_ACTION) and Input.is_action_pressed(CONSUMABLE_ACTION):
+		return true
+	return _consumable_pad_down and not _consumable_pad_chord_used
+
+
 static func consumable_just_pressed() -> bool:
 	if InputMap.has_action(CONSUMABLE_ACTION) and Input.is_action_just_pressed(CONSUMABLE_ACTION):
 		return true
