@@ -1,0 +1,59 @@
+{
+ "assets": [
+  {
+   "id": "w4_stoker",
+   "path": "res://assets/models/world_four/w4_stoker.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/stoker_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_world4_crews.py",
+    "note": "World 4 stoker crew body: clay kiln-skittle, bronze joints/neck collar, ash sleeves, arched crown lantern rod, dark brown belly hopper."
+   }
+  },
+  {
+   "id": "w4_stoker_shovel",
+   "path": "res://assets/models/world_four/w4_stoker_shovel.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/stoker_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_world4_crews.py",
+    "note": "World 4 stoker crew body carrying a coal shovel low at the side."
+   }
+  },
+  {
+   "id": "w4_coal_cart",
+   "path": "res://assets/models/world_four/w4_coal_cart.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/stoker_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_world4_crews.py",
+    "note": "World 4 stokers coal cart: 2x2x3 m bronze hopper, 4 spoked wheels, rear push bar, irregular non-emissive dark brown/soot coal heap."
+   }
+  },
+  {
+   "id": "w4_sweeper",
+   "path": "res://assets/models/world_four/w4_sweeper.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/sweeper_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_world4_crews.py",
+    "note": "World 4 groove sweeper body: 1.9 m wide flared bristle skirt, clay torso, ash mantle, bronze hoop, brow lamp +4 cm forward, soft tail lamp."
+   }
+  },
+  {
+   "id": "w4_brush",
+   "path": "res://assets/models/world_four/w4_brush.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/sweeper_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_world4_crews.py",
+    "note": "World 4 sweepers 6 m rotating round brush: smooth bronze hub, 36 uneven tapered bristle tufts reaching ground, twin-arm push yoke with rear casters."
+   }
+  }
+ ]
+}

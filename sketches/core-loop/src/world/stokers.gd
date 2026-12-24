@@ -16,7 +16,7 @@ signal wound_up(who: int, to: Vector3)
 signal thrown(who: int, from: Vector3, to: Vector3, seconds: float)
 signal landed(at: Vector3)
 signal braced
-# Machines fight near by: the shovel goes down.
+# Machines fight near by: the cart stops.
 signal startled
 signal tipped(at: Vector3, way: Vector3, closing: float)
 signal righted

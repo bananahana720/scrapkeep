@@ -113,8 +113,8 @@ const STOKERS := {
 	# So fast the ball itself has to run into the cart. Slower than that the cart moves you aside.
 	"tips_at": 6.0,
 	"shove": {"side": 9.0, "up": 2.5, "over_s": 0.12, "rest_s": 0.5},
-	# Who carries the shovel and how often it goes up.
-	"shovel": {"who": 2, "every_s": 2.1},
+	# Who carries the shovel.
+	"shovel": {"who": 2},
 	"down_s": 1.7,
 	"up_s": 0.6,
 }
