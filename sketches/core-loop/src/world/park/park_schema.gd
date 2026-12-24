@@ -581,6 +581,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 				or not hand.get("harpoon_anchor", false) or not path is Array or path.size() != 3 \
 				or not path.all(func(point): return _is_vec(point, 3)) or path[0] != hand.get("anchor"))):
 			_add(out, "landmark", "strike_relay", "a lightning relay needs needles and three perches starting at the anchor")
+	if landmark.get("warden") is Dictionary and landmark.warden.has("falls") \
+			and (not landmark.warden.falls is bool or landmark.warden.get("mounting") != "spires"):
+		_add(out, "landmark", "falls", "falls is true or false, and only a hand on spires has posts to fall from")
 	for id in homes:
 		_home_row(out, id, homes[id], rows, ctx)
 	for id in contraptions:

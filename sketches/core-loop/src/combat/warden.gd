@@ -151,6 +151,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 	pulse_radius = DEFAULT_REACH if spec.get("park_landmark", false) else reach
 	family = spec.get("family", Roster.warden_family(stage))
 	variant = _read_variant(String(spec.get("variant", "")))
+	# A place may call its Warden by a name of its own, not by that of its family.
+	if spec.has("plate_name"):
+		set_meta("plate_name", String(spec["plate_name"]))
 	mounting = String(spec.get("mounting", MOUNTINGS.get(family + ":" + variant, "")))
 	hardpoints = hardpoints_for(spec)
 	shrug_delay = float(spec.get("shrug_delay", SHRUG_DELAYS.get(mounting, 0.0)))

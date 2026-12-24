@@ -96,16 +96,19 @@ const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
 const NUMBER_FONT := UiTokens.HEADING
 const HEAD_POINT := 14.0
+# While the machine stands open its head has a ring and two arrowheads, as the "hit this now" mark on it does.
+const OPEN_POINT := 26.0
+const OPEN_ARROWS := 11.0
 const HEAD_LIFT_M := 2.0
 # How far from the middle of the part to strike the head's point stays, in metres, and in pixels at least.
 const BESIDE_M := 5.5
 const BESIDE_PX := 40.0
 # Air it asks for on a new side, and does not need on the side it is on.
 const BESIDE_ROOM := 24.0
-# Metres above the lens for each metre behind it: from here on a machine out of the picture is over
-# the player and its head stands at the top, and below here it is behind them.
-const OVER_FROM := 1.2
-const OVER_UNTIL := 0.8
+# Metres above the lens for each metre behind it over the ground: from here on a thing out of the picture
+# hangs over the player and its mark stands at the top, and below here it is behind them.
+const OVER_FROM := 3.0
+const OVER_UNTIL := 2.0
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
@@ -119,6 +122,8 @@ var engaged := false
 var foe: Node3D
 # The open boss carries the "hit this now" mark itself.
 var foe_open := false
+# Whether the machine stands open now, in the picture or not.
+var foe_stands_open := false
 # While a picture explains the machine, its head stands beside it even in plain sight.
 var point_out := false
 var yard_locked := false
@@ -166,7 +171,8 @@ var _foe_away := false
 var _to_water := false
 var _water_runs := false
 var _called_at := -INF
-var _foe_over := false
+var _foe_covered := false
+var _hangs_over := false
 var _beside_side := Vector2.ZERO
 var _by_warden := false
 var _left_behind := {}
@@ -723,9 +729,12 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	if fighting():
 		away.clear()
 		var head := _foe_mark(cam, screen, inner_screen)
+		_foe_covered = is_instance_valid(foe) and head.is_empty() and not _to_water and not foe_open and _behind_ball(cam, ball_at)
 		if not head.is_empty():
 			away.append(head)
-		elif point_out and is_instance_valid(foe) and (not _to_water or in_picture(foe, size, false)):
+			if head.head != WAVE:
+				taken.append(ScreenRegions.ball_box(cam, ball_at))
+		elif _foe_covered or point_out and is_instance_valid(foe) and (not _to_water or in_picture(foe, size, false)):
 			var beside := _head_beside(cam, view, taken, ball_at)
 			if not beside.is_empty():
 				out.append(beside)
@@ -745,12 +754,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	for target in away:
 		var at: Vector3 = target["at"]
 		var dir: Vector2
-		if cam.is_position_behind(at):
-			var local := cam.global_transform.affine_inverse() * at
-			dir = Vector2(local.x, -local.y)
-			# Straight behind, a hair to either side must not throw the mark across the picture.
-			if target.has("head"):
-				dir = _way_behind(cam, at, dir)
+		if cam.is_position_behind(at) or _metres_behind(cam, at) > 0.0:
+			dir = _way_behind(cam, at)
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
@@ -762,10 +767,13 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if target.has("job_step"):
 			span = maxf(span, MARK_MIN)
 		var round_corner := tip != _on_edge(view, centre, dir)
-		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)))
-		slid_now[at] = offset
+		var key := _latch_key(target)
+		var point := _point_of(target.get("open", false))
+		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, held_slide(view, _slide.get(key, Vector2.INF), tip), target.has("head"), point)
 		tip += _edge_tangent(view, tip) * offset
-		taken.append(edge_footprint(tip, dir, span))
+		if offset != 0.0:
+			slid_now[key] = tip
+		taken.append(edge_footprint(tip, dir, span, target.has("head"), point))
 		out.append({"at": tip, "dir": dir, "size": span,
 			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
 		if target.has("job_step"):
@@ -773,6 +781,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if target.has("head"):
 			out.back()["head"] = target.head
 			out.back()["swell"] = target.swell
+			out.back()["open"] = target.open
 	_slide = slid_now
 	return out
 
@@ -792,11 +801,15 @@ func _one_aim(all: Array[Dictionary], cam: Camera3D, screen: Rect2, ball: Vector
 	return seen
 
 
+static func _radius_px(cam: Camera3D, at: Vector3, metres: float) -> float:
+	return cam.unproject_position(at).distance_to(cam.unproject_position(at + cam.global_basis.x * metres))
+
+
 func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vector2:
 	if cam.is_position_behind(ball):
 		return at
 	var middle := cam.unproject_position(ball)
-	var room := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS)) + reach
+	var room := _radius_px(cam, ball, Tuning.RADIUS) + reach
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
@@ -847,7 +860,21 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 		_called_at = now
 	_water_runs = runs
 	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": WAVE if to_water else head_of(foe),
-		"swell": _swell(now - _called_at) if to_water else 1.0}
+		"open": foe_stands_open and not to_water, "swell": _swell(now - _called_at) if to_water else 1.0}
+
+
+# Whether the ball hides the part to strike. It has to be well behind the ball for that, and then quite clear of it.
+func _behind_ball(cam: Camera3D, ball: Vector3) -> bool:
+	var at := _head_aim()
+	if not at.is_finite() or cam.is_position_behind(at) or cam.is_position_behind(ball) \
+			or cam.global_position.distance_to(at) < cam.global_position.distance_to(ball):
+		return false
+	var part := _radius_px(cam, at, BossSpot.RADIUS_M)
+	return cam.unproject_position(at).distance_to(cam.unproject_position(ball)) < _radius_px(cam, ball, Tuning.RADIUS) + (part if _foe_covered else -part * 0.5)
+
+
+static func _point_of(open: bool) -> float:
+	return OPEN_POINT if open else HEAD_POINT
 
 
 static func _swell(since: float) -> float:
@@ -866,6 +893,10 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 		return {}
 	var middle := cam.unproject_position(at)
 	var off := maxf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX)
+	if _foe_covered:
+		# The whole of it outside the ball, on any side.
+		off = maxf(off, middle.distance_to(cam.unproject_position(ball)) + _radius_px(cam, ball, Tuning.RADIUS) + BESIDE_ROOM)
+	var point := _point_of(foe_stands_open)
 	var room := view.grow(-HEAD_DISC)
 	var clear: Array[Rect2] = taken.duplicate()
 	clear.append_array(keep_clear)
@@ -875,25 +906,30 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 		sides.push_front(held)
 	for side in sides:
 		# Slid into the picture, so that a machine at its upper edge has the head below the words there.
-		var disc := (middle + side * (off + HEAD_POINT + HEAD_DISC)).clamp(room.position, room.end).round()
+		var disc := (middle + side * (off + point + HEAD_DISC)).clamp(room.position, room.end).round()
 		var gap := 0.0 if side == held else BESIDE_ROOM
 		if disc.distance_to(middle) < off + HEAD_DISC or _off_ball(disc, HEAD_DISC + gap, cam, ball) != disc \
 				or clear.any(func(other: Rect2): return other.grow(gap).intersects(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC))):
 			continue
 		_beside_side = side
 		var dir := disc.direction_to(middle)
-		return {"at": disc + dir * (HEAD_DISC + HEAD_POINT), "dir": dir, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": head_of(foe)}
+		return {"at": disc + dir * (HEAD_DISC + point), "dir": dir, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": head_of(foe), "open": foe_stands_open}
 	return {}
 
 
-# The way to a machine the lens has passed. Hanging over the player it stays up, whatever way the lens
-# is tilted; else it is behind, and there it is always down.
-func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
-	var off := at - cam.global_position
-	var back := cam.global_basis.z.slide(Vector3.UP).normalized()
-	var behind := maxf(0.0, off.dot(back))
-	_foe_over = off.y > behind * (OVER_UNTIL if _foe_over else OVER_FROM)
-	return Vector2(seen.x, -off.y if _foe_over else maxf(seen.y, 0.0) + cam.global_basis.z.dot(off) * 0.5)
+# How far behind the lens a place is over the ground, whatever way the lens is tilted.
+static func _metres_behind(cam: Camera3D, at: Vector3) -> float:
+	return maxf(0.0, (at - cam.global_position).dot(cam.global_basis.z.slide(Vector3.UP).normalized()))
+
+
+# The way to a place the lens has passed. Hanging right over the player it stays up; else it is behind,
+# and there it is always down, however high it stands.
+func _way_behind(cam: Camera3D, at: Vector3) -> Vector2:
+	var seen := cam.global_transform.affine_inverse() * at
+	var up := at.y - cam.global_position.y
+	var behind := _metres_behind(cam, at)
+	_hangs_over = up > behind * (OVER_UNTIL if _hangs_over else OVER_FROM)
+	return Vector2(seen.x, -up if _hangs_over else maxf(-seen.y, 0.0) + behind)
 
 
 # Whether the machine can be seen now. A big one stands behind nothing for long.
@@ -947,17 +983,24 @@ static func _edge_tangent(view: Rect2, tip: Vector2) -> Vector2:
 	return Vector2.DOWN if on_side else Vector2.RIGHT
 
 
-static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float) -> float:
+# A mark that has made way for a sign stands where it is while its own place moves on: how far that is from `tip` now.
+static func held_slide(view: Rect2, spot: Vector2, tip: Vector2) -> float:
+	var tangent := _edge_tangent(view, tip)
+	var way := spot - tip
+	return way.dot(tangent) if spot.is_finite() and absf(way.dot(tangent.orthogonal())) < 0.5 else 0.0
+
+
+static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float, head := false, point := HEAD_POINT) -> float:
 	if signs.is_empty():
 		return 0.0
 	var tangent := _edge_tangent(view, tip)
 	var low := (view.position - tip).dot(tangent)
 	var high := (view.end - tip).dot(tangent)
-	var foot := edge_footprint(tip, dir, span)
+	var foot := edge_footprint(tip, dir, span, head, point)
 	if held == 0.0:
 		if _edge_skip(foot, signs, tangent) == 0.0:
 			return 0.0
-	elif held >= low and held <= high and _edge_skip(edge_footprint(tip + tangent * held, dir, span), signs, tangent) == 0.0:
+	elif held >= low and held <= high and absf(held) <= ARROW_SLIDE_MAX and _edge_skip(edge_footprint(tip + tangent * held, dir, span, head, point), signs, tangent) == 0.0:
 		return 0.0 if _edge_skip(foot.grow(ARROW_HOLD), signs, tangent) == 0.0 else held
 	var first := -1.0 if held < 0.0 else 1.0
 	for gap in [ARROW_HOLD, 0.0]:
@@ -968,7 +1011,7 @@ static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, si
 				var offset := step * way
 				if offset < low or offset > high:
 					break
-				var box := edge_footprint(tip + tangent * offset, dir, span).grow(gap)
+				var box := edge_footprint(tip + tangent * offset, dir, span, head, point).grow(gap)
 				var jump := _edge_skip(box, signs, tangent * way)
 				if jump == 0.0:
 					best = offset
@@ -988,7 +1031,9 @@ static func _edge_skip(box: Rect2, signs: Array[Rect2], along: Vector2) -> float
 	return jump
 
 
-static func edge_footprint(tip: Vector2, dir: Vector2, span: float) -> Rect2:
+static func edge_footprint(tip: Vector2, dir: Vector2, span: float, head := false, point := HEAD_POINT) -> Rect2:
+	if head:
+		return Rect2(tip - dir * (HEAD_DISC + point), Vector2.ZERO).grow(HEAD_DISC).expand(tip)
 	var icon := tip - dir * span * ICON_BACK
 	var fin := Vector2(-dir.y, dir.x) * span * 0.8
 	var root := tip - dir * span
@@ -1263,7 +1308,7 @@ func _draw() -> void:
 		var dir: Vector2 = marker["dir"]
 		var side := Vector2(-dir.y, dir.x)
 		if marker.has("head"):
-			_draw_head(marker.head, at, dir, side, marker.get("swell", 1.0))
+			_draw_head(marker.head, at, dir, side, marker.get("swell", 1.0), marker.get("open", false))
 			continue
 		var body: Vector2 = at - dir * LAMP_POINT * marker.scale
 		var point := PackedVector2Array([at, at - dir * 20.0 + side * 11.0, at - dir * 20.0 - side * 11.0])
@@ -1288,12 +1333,21 @@ func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 
 
 # Cream on steel, one plate cut to a point: a place is amber, a blow is red, a machine is neither.
-func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: float) -> void:
+func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: float, open: bool) -> void:
 	var disc := HEAD_DISC * swell
-	var middle := at - dir * (disc + HEAD_POINT * swell)
-	var point := PackedVector2Array([at, middle + dir * disc * 0.5 + side * disc * 0.8, middle + dir * disc * 0.5 - side * disc * 0.8])
-	draw_colored_polygon(point, Palette.LEDGER_CREAM)
+	var middle := at - dir * (disc + _point_of(open) * swell)
+	if open:
+		for i in 2:
+			var tip := at - dir * OPEN_ARROWS * i
+			var arrow := PackedVector2Array([tip - dir * 9.0 + side * 15.0, tip, tip - dir * 9.0 - side * 15.0])
+			draw_polyline(arrow, UiDraw.OUTLINE, 9.0, true)
+			draw_polyline(arrow, Palette.LEDGER_CREAM, 5.0, true)
+	else:
+		var point := PackedVector2Array([at, middle + dir * disc * 0.5 + side * disc * 0.8, middle + dir * disc * 0.5 - side * disc * 0.8])
+		draw_colored_polygon(point, Palette.LEDGER_CREAM)
 	draw_circle(middle, disc, UiTokens.STEEL_FILL, true, -1.0, true)
+	if open:
+		draw_arc(middle, disc - 3.0, 0.0, TAU, 48, Palette.LEDGER_CREAM, 5.0, true)
 	var across := HEAD_PX * swell
 	if head == WAVE:
 		draw_texture_rect(WAVE_SIGN, Rect2(middle - Vector2.ONE * across * 0.5, Vector2.ONE * across), false)

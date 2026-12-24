@@ -5,6 +5,7 @@ const WardenScript := preload("res://src/combat/warden.gd")
 const Habits := preload("res://src/combat/habits.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const PARK_WITH_FALLS := "res://src/world/park/park_track.json"
 
 # KF4, the Mind's mechanisms (design-v3/wardens/mind.md sections 3, 4 and 8). A park Warden of
 # the mind kind ("harpoon_anchor": true, no "mount_driver") loads src/combat/warden_mind.gd
@@ -96,6 +97,8 @@ func _run() -> void:
 	_flight()
 	_perch_stagger()
 	_knock_down()
+	_falls_from_post()
+	_ways_clear_the_tower()
 	await _frames(2)
 	_game.free()
 	quit(t.verdict())
@@ -540,3 +543,64 @@ func _knock_down() -> void:
 			and driver.phase == "perched",
 		"perched %d ticks after the stagger closed (2 s is %d), phase %s" % [perched, _ticks(CLIMB_S), driver.phase])
 	warden.queue_free()
+
+
+func _hung_row() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(PARK_WITH_FALLS))["landmark"]
+
+
+# The top yard has nothing to climb: a hand broken on its post comes down to the ball, stays down while
+# it is open, and goes back up. Every hand without the row's field keeps its post (_perch_stagger).
+func _falls_from_post() -> void:
+	var row: Dictionary = _hung_row()["warden"]
+	var extra := {"path": row["path"], "falls": row.get("falls", false)}
+	if T.plant_active("--plant-stays-up"):
+		extra.erase("falls")
+	var warden := _spawn(6, "choir", Vector3(-300.0, 0.0, 0.0), extra)
+	if not _driver_ok(warden, "falls: the drop"):
+		warden.queue_free()
+		return
+	var drop: float = float(row["path"][0][1]) - float(row["bowl_floor"])
+	warden.home += Vector3.UP * drop
+	var driver = warden.mount_driver
+	var far := func(): return warden.home + Vector3(0.0, 0.0, 200.0)
+	_step(warden, _ticks(0.5), far)
+	var on_post: bool = driver.phase == "perched"
+	var ground: float = _game.ctx.terrain.height(warden.global_position.x, warden.global_position.z)
+	var staggered := _stagger(warden)
+	var from := _tick
+	var down := -1
+	var rose := false
+	while warden.staggered() and _tick - from < _ticks(8.0):
+		_step(warden, 1, far)
+		var low: bool = warden.global_position.y - ground <= WardenScript.HALF_HEIGHT + 0.05
+		if down < 0 and low:
+			down = _tick - from
+		elif down >= 0 and not low:
+			rose = true
+	t.check("falls: a hand broken on its post is on the ground within 1 s and stays", on_post and staggered and down >= 0
+			and down <= _ticks(KNOCK_S) + 1 and not rose,
+		"on its post %s, staggered %s, down after %d ticks (limit %d), rose early %s, now %.1f m over the ground" % [on_post,
+			staggered, down, _ticks(KNOCK_S) + 1, rose, warden.global_position.y - ground])
+	_step(warden, _ticks(CLIMB_S) + 2, far)
+	t.check("falls: it is back on its post 2 s after it closes", driver.phase == "perched"
+			and warden.global_position.distance_to(warden.home) < 0.05,
+		"phase %s, %.2f m from the post" % [driver.phase, warden.global_position.distance_to(warden.home)])
+	warden.queue_free()
+
+
+# The way from each post to the next stays outside the tower, with room for the hand itself.
+func _ways_clear_the_tower() -> void:
+	var mark := _hung_row()
+	var posts: Array = mark["warden"]["path"].map(func(p): return Vector2(p[0], p[2]))
+	if T.plant_active("--plant-behind-tower"):
+		posts[2] = Vector2(-30.0, 508.0)
+	var half := Vector2(mark["size"][0], mark["size"][2]) * 0.5
+	var tower := Rect2(Vector2(mark["at"][0], mark["at"][1]) - half, half * 2.0)
+	var least := INF
+	for i in posts.size():
+		for step in 101:
+			var at: Vector2 = posts[i].lerp(posts[(i + 1) % posts.size()], step / 100.0)
+			least = minf(least, at.distance_to(at.clamp(tower.position, tower.end)))
+	t.check("falls: no flight between the posts touches the tower", posts.size() == 3 and least >= WardenScript.RADIUS + 5.0,
+		"nearest %.1f m, wanted %.1f" % [least, WardenScript.RADIUS + 5.0])

@@ -69,6 +69,8 @@ var _waiting := false
 # The relay sets this while the ball carries the bolt or comes for it: the hand stays on its post.
 var waits := false
 var _relay := false
+# The row's "falls": a hand broken on its post drops as well, for a yard with nothing to climb to it.
+var _falls := false
 var _departed := -1
 var _hub := Vector3.ZERO
 # With one piece left the hand flees to its last stand, behind the posts in perch_offsets. It never hops on from there.
@@ -195,7 +197,7 @@ func on_stagger(warden, open: bool) -> void:
 	if _mounting == "under_island":
 		_falter_target = 1.0 if open else 0.0
 	elif _mounting == "spires":
-		if open and (phase == "flight" or phase == "climb" or (_pull.is_finite() and phase == "perched")):
+		if open and (phase == "flight" or phase == "climb" or (phase == "perched" and (_falls or _pull.is_finite()))):
 			var under := _pull if _pull.is_finite() else _offset
 			_pull = Vector3.INF
 			under.y = maxf(floor_offset, _ground_offset(warden, under))
@@ -216,6 +218,7 @@ func _read(warden) -> void:
 	var spec: Dictionary = warden.spec if warden.spec is Dictionary else {}
 	_relay = spec.get("strike_relay", false)
 	_waiting = _relay
+	_falls = spec.get("falls", false)
 	var path = spec.get("path", [])
 	var first = null
 	if path is Array and path.size() >= 2:

@@ -518,6 +518,8 @@ func _title(world: int, won: bool) -> String:
 func _stagger_name(enemy: Node3D, boss: bool) -> String:
 	if boss:
 		return _boss_name()
+	if enemy.has_meta("plate_name"):
+		return "The %s" % enemy.get_meta("plate_name")
 	var family = enemy.get("family")
 	if family == null or String(family) == "":
 		return "The Warden"

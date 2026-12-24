@@ -11,7 +11,7 @@ const ROWS := {
 			"hearths": ["great_hearth_1", "great_hearth_2", "great_hearth_3", "great_hearth_4", "great_hearth_5", "great_hearth_6"]},
 	},
 	"park_track": {
-		"ball": {"way": "round", "meets": [0, -345], "from_m": 255.0, "in_s": 6.0,
+		"ball": {"way": "round", "meets": [0, -345], "in_s": 4.0, "crew_damage": 400.0, "crew_toss": 24.0,
 			"prize": {"id": "great_ball", "rings": 3, "knocks": 5, "rarities": ["rare"]}},
 		"heat": [
 			{"id": "fall_hearth", "kind": "fire", "at": [0, -512], "size": [50, 4, 26], "yaw_deg": 0},

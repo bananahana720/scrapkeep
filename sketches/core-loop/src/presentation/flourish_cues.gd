@@ -265,6 +265,9 @@ func _on_warden_sighted(_stage: int) -> void:
 	var warden = ctx.flow.warden if ctx.flow != null else null
 	if not is_instance_valid(warden) or not warden.get("family") is String or not warden.get("variant") is String:
 		return
+	# The cards belong to the families. One that goes by its own name has none.
+	if warden.has_meta("plate_name"):
+		return
 	var id := FlourishRows.reveal_of(warden.family, warden.variant)
 	if id == "" or _revealed.has(id) or (player != null and player.has(id)):
 		return

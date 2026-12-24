@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-clock-drift -> [60, 90 and 120 Hz end at the same place]
 # PLANT --plant-stiff-hook -> [hooked at the back, the line goes up with the skin and lets go near the top]
+# PLANT --plant-dead-stop -> [90 Hz: whoever is thrown goes on at least as fast as they came, along their own way]
 # PLANT --plant-no-wake -> [the wake takes a slower ball along, beside it and behind it]
 # PLANT --plant-pulls-after -> [after the one push nothing of it touches the ball again, 5 m beside]
 # PLANT --plant-caught-up -> [and it never catches up with whom it pushed, 0 m beside]
@@ -208,4 +209,23 @@ func _check_hook(t: T, rate: int) -> void:
 		stone.step(1.0 / rate)
 		t.check("%d Hz: in front of it, rolling %.0f, the line lets go" % [rate, run], hand.let_go == 1)
 	t.check("%d Hz: and only the one it runs down is thrown clear" % rate, thrown.size() == 1)
+	hand.kit = {"hooked": false, "anchor_body": null}
+	# Everything it is asked of whoever rolls in front of it, a moment before they touch.
+	var meet := func(came: Vector3) -> Vector3:
+		hand.at = Vector3(0, 500, 0)
+		stone.step(1.0)
+		thrown.clear()
+		hand.state.velocity = came
+		hand.at = stone.centre() + Vector3(1, -6, 6.5)
+		stone.step(0.0)
+		return Vector3.INF if thrown.is_empty() else Vector3(17, 15, 12) if T.plant_active("--plant-dead-stop") else thrown[0]
+	for came: Vector3 in [Vector3(30, 0, 0), Vector3(-40, 0, 0), Vector3(-5, 0, 10), Vector3(0, 0, -30), Vector3(20, 0, -20)]:
+		var goes: Vector3 = meet.call(came)
+		var flat := Vector3(goes.x, 0, goes.z)
+		# What did not go into the stone keeps its line as well.
+		var line := came if came.z >= 0.0 else Vector3(came.x, 0, 0)
+		t.check("%d Hz: whoever is thrown goes on at least as fast as they came, along their own way" % rate, goes.is_finite() and goes.y > 10.0
+			and flat.length() > came.length() - 0.01 and flat.dot(line.normalized()) > line.length() * 0.9 - 0.01, "%s to %s" % [came, goes])
+	stone.lands = func() -> bool: return false
+	t.check("%d Hz: a blow that does not count throws nobody" % rate, not meet.call(Vector3(30, 0, 0)).is_finite(), str(thrown))
 	stone.free()

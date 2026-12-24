@@ -42,10 +42,10 @@ const BOSSES := {
 const HELD_ROWS := [
 	{"id": 4, "name": "The Embers", "boss": "great", "final": true, "scenery": "", "world_one_rules": false, "ending_log": [], "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
 ]
-# Its script comes with the table that has the stages (game.gd). Nothing is written over its end and no band plays it off. "pack": the band that plays, instead of the one of "music".
+# Its script comes with the table that has the stages (game.gd). "quiet_end": no caption and no music after it. "pack": the band that plays, instead of the one of "music".
 const HELD_BOSSES := {
 	"great": {"name": "The Great Ball", "title": "", "big_hit": 1.6, "kind": "great",
-		"music": "mind", "pack": "2-2", "built": false, "bar": {"closed": true}, "quiet_end": true, "victory": "", "epitaph": "The great ball, up on the edge and at rest."},
+		"music": "mind", "pack": "2-2", "built": false, "bar": {"closed": true}, "quiet_end": true, "victory": "", "epitaph": "The great ball."},
 }
 
 # How the bar of a begun fight leaves the screen: the ball farther than `leave_m` from the machine's home
@@ -143,7 +143,7 @@ static func row(world: int) -> Dictionary:
 	return {}
 
 
-# A world whose log is there and empty: after its fight nothing is told, neither pictures nor lines.
+# An "ending_log" that is there and empty: no pictures and no lines after its fight.
 static func ends_untold(world: int) -> bool:
 	return row(world).get("ending_log") == []
 

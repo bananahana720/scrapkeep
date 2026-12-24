@@ -1,19 +1,71 @@
 extends SceneTree
 
 # PLANT --plant-open -> [90 Hz: whoever walks in stops at the edge]
+# PLANT --plant-through-walls -> [90 Hz: nobody is moved through a wall]
+# PLANT --plant-all -> [90 Hz: a Warden and a boss's pieces go where they like]
 # PLANT --plant-follows -> [the packs of the Kilns stay out of the foot of a bottle, with the ball in it]
+# PLANT --plant-safe -> [machines outside reach whoever stays in there]
+# PLANT --plant-no-door -> [90 Hz: from behind they find the door once it is open]
+# PLANT --plant-crowd -> [90 Hz: two are in and the others wait beside the door]
+# PLANT --plant-lost -> [behind the wall they come round and in at the door, and strike]
 
-# Round places no pack walks into (world/keep_out.gd), first with stand-ins, then with real chasers after a ball in a kiln.
+# Round places packs stay out of (world/keep_out.gd), first with stand-ins, then with real machines after a ball in a kiln.
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const KeepOut := preload("res://src/world/keep_out.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
-const PLACE := {"id": "a", "at": Vector2(10, 0), "radius_m": 13.0}
+const PLACE := {"id": "a", "at": Vector2(10, 0), "radius_m": 13.0, "y": [-2.0, 12.0]}
+const MIDDLE := Vector3(10, 0, 0)
 const STAGE := 7
 const FOOT := Vector3(58, 0, 40)
 const SECONDS := 6
+const ALONE_S := 20.0
+const IN_AND_AT_THEM_S := 20.0
+const WALL_M := 11.0
+const DOOR_HALF := PI / 10.0
 var t := T.new("keep_out_test")
+# While the ball is held: the most machines inside the wall at once, and the narrowest that its way out has been.
+var _most_in := 0
+var _least_free := INF
+
+
+class Unit:
+	extends CharacterBody3D
+	var kind := "chaser"
+
+
+# Runs at the ball as a chaser does, stopped by a round wall with a door in it, unless it is told where to go.
+class Runner:
+	extends Node3D
+	var kind := "chaser"
+	var told := Vector3.INF
+
+	func rally_to(spot: Vector3, _seconds: float) -> bool:
+		told = spot
+		return true
+
+	func move_and_collide(step: Vector3) -> KinematicCollision3D:
+		global_position += step
+		return null
+
+	func run(step: float, way: Vector2) -> void:
+		var middle := Vector2(MIDDLE.x, MIDDLE.z)
+		var from := Vector2(global_position.x, global_position.z) - middle
+		var to := Vector2(told.x, told.z) - middle if told.is_finite() else Vector2.ZERO
+		told = Vector3.INF
+		var next := from.move_toward(to, step)
+		if from.length() > WALL_M and next.length() < WALL_M + 1.0 and absf(next.angle_to(way)) > DOOR_HALF:
+			next = next.normalized() * (WALL_M + 1.0)
+		global_position = Vector3(middle.x + next.x, global_position.y, middle.y + next.y)
+
+
+class Hand:
+	var at := Vector3(0, 0, 200)
+
+	func ball_position() -> Vector3:
+		return at
 
 
 func _initialize() -> void:
@@ -22,40 +74,143 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for rate: int in [60, 90, 120]:
-		_edge(rate)
+		await _edge(rate)
+		_opens(rate)
+		_door(rate)
 	await _kilns()
 	quit(t.verdict())
 
 
-func _unit(at: Vector3) -> Node3D:
-	var unit := Node3D.new()
+func _unit(at: Vector3, kind := "chaser") -> Unit:
+	var unit := Unit.new()
+	unit.kind = kind
+	var shape := CollisionShape3D.new()
+	shape.shape = SphereShape3D.new()
+	unit.add_child(shape)
+	unit.collision_layer = 0
 	root.add_child(unit)
 	unit.global_position = at
 	unit.add_to_group("enemy")
 	return unit
 
 
-func _edge(rate: int) -> void:
+func _wall(at: Vector3, size: Vector3) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	wall.add_child(shape)
+	root.add_child(wall)
+	wall.global_position = at
+	return wall
+
+
+func _keeper(hand: Hand, places: Array) -> KeepOut:
 	var keeper := KeepOut.new()
 	root.add_child(keeper)
 	keeper.set_physics_process(false)
-	keeper.setup([] if T.plant_active("--plant-open") else [PLACE])
+	keeper.setup(places, hand)
+	return keeper
+
+
+func _edge(rate: int) -> void:
+	var keeper := _keeper(Hand.new(), [] if T.plant_active("--plant-open") else [PLACE])
 	var walker := _unit(Vector3(-10, 3, 0))
 	var outside := _unit(Vector3(10, 0, 14))
+	var above := _unit(Vector3(12, 20, 2))
 	var thrown := _unit(Vector3(12, 0, 0))
+	var walled := _unit(Vector3(10, 5, -4))
+	var wall := _wall(Vector3(10, 5, -7), Vector3(40, 6, 1))
+	var big: Array[Unit] = []
+	for kind: String in ["warden", "vault", "brindle_hand"]:
+		big.append(_unit(Vector3(11, 0, 3), "chaser" if T.plant_active("--plant-all") else kind))
+	await physics_frame
 	var nearest := INF
 	var fastest := 0.0
 	for i in 3 * rate:
 		walker.global_position.x += 12.0 / rate
 		var before := thrown.global_position
 		keeper._physics_process(1.0 / rate)
+		if T.plant_active("--plant-through-walls"):
+			walled.global_position.z = maxf(-13.0, walled.global_position.z - 20.0 / rate)
 		nearest = minf(nearest, 10.0 - walker.global_position.x)
 		fastest = maxf(fastest, before.distance_to(thrown.global_position) * rate)
 	t.check("%d Hz: whoever walks in stops at the edge" % rate, nearest > 12.9, "%.1f m from the middle" % nearest)
 	t.check("%d Hz: whoever was thrown in is brought out, not faster than a pack runs" % rate,
-		thrown.global_position.distance_to(Vector3(10, 0, 0)) > 12.9 and fastest < 21.0, "%.1f m/s" % fastest)
+		thrown.global_position.distance_to(MIDDLE) > 12.9 and fastest < 21.0, "%.1f m/s" % fastest)
 	t.check("%d Hz: whoever stands outside is left alone" % rate, outside.global_position == Vector3(10, 0, 14))
-	for node in [walker, outside, thrown, keeper]:
+	t.check("%d Hz: whoever stands on another floor over it is left alone" % rate, above.global_position == Vector3(12, 20, 2))
+	t.check("%d Hz: nobody is moved through a wall" % rate, walled.global_position.z > -6.1, str(walled.global_position))
+	t.check("%d Hz: a Warden and a boss's pieces go where they like" % rate, big.all(func(unit: Unit) -> bool: return unit.global_position == Vector3(11, 0, 3)), str(big.map(func(unit: Unit) -> Vector3: return unit.global_position)))
+	for node: Node in [walker, outside, above, thrown, walled, wall, keeper] + big:
+		node.free()
+
+
+func _opens(rate: int) -> void:
+	var hand := Hand.new()
+	var keeper := _keeper(hand, [PLACE])
+	var run := func(seconds: float) -> bool:
+		for i in roundi(seconds * rate):
+			keeper._physics_process(1.0 / rate)
+		return keeper.open("a")
+	hand.at = MIDDLE
+	var early: bool = run.call(KeepOut.OPENS_S - 0.5)
+	var late: bool = run.call(1.0)
+	hand.at = Vector3(10, 0, 60)
+	var stepped_out: bool = run.call(KeepOut.OPENS_S - 0.5)
+	var long_gone: bool = run.call(1.0)
+	t.check("%d Hz: it opens to the packs once the ball has stayed, and closes when it has been away as long" % rate,
+		not early and late and stepped_out and not long_gone, str([early, late, stepped_out, long_gone]))
+	keeper.free()
+
+
+func _door(rate: int) -> void:
+	var way := Vector2(0.0, -1.0)
+	var hand := Hand.new()
+	hand.at = MIDDLE
+	var keeper := KeepOut.new()
+	root.add_child(keeper)
+	keeper.set_physics_process(false)
+	keeper.setup([PLACE], hand, Callable() if T.plant_active("--plant-no-door") else func(_at: Vector2) -> Dictionary: return {"way": way, "wall_m": WALL_M})
+	if T.plant_active("--plant-crowd"):
+		keeper.most_in = 12
+	var runners: Array[Runner] = []
+	for i in 12:
+		var runner := Runner.new()
+		root.add_child(runner)
+		runner.global_position = MIDDLE + Vector3(0, 0, 24).rotated(Vector3.UP, PI * (i - 5.5) / 10.0)
+		runner.add_to_group("enemy")
+		runners.append(runner)
+	var post := Runner.new()
+	post.kind = "lobber"
+	root.add_child(post)
+	post.global_position = MIDDLE + Vector3(0, 0, 14)
+	post.add_to_group("enemy")
+	var off := func(runner: Runner) -> float: return runner.global_position.distance_to(MIDDLE)
+	var step := func(seconds: float) -> void:
+		for i in roundi(seconds * rate):
+			keeper._physics_process(1.0 / rate)
+			for runner in runners:
+				runner.run(10.0 / rate, way)
+	step.call(KeepOut.OPENS_S - 0.5)
+	var shut: bool = runners.all(func(runner: Runner) -> bool: return off.call(runner) > WALL_M)
+	var told: bool = post.told.is_finite()
+	step.call(8.0)
+	var led := runners.filter(func(runner: Runner) -> bool: return off.call(runner) < WALL_M - 2.0).size()
+	var beside := runners.filter(func(runner: Runner) -> bool:
+		var from := Vector2(runner.global_position.x - MIDDLE.x, runner.global_position.z - MIDDLE.z)
+		return from.length() > WALL_M and from.length() < WALL_M + 3.0 and absf(from.angle_to(way)) > DOOR_HALF * 1.8).size()
+	t.check("%d Hz: nobody is led in while it is closed" % rate, shut and not told)
+	t.check("%d Hz: from behind they find the door once it is open" % rate, led >= 2, "%d in" % led)
+	t.check("%d Hz: two are in and the others wait beside the door" % rate, led == 2 and beside == runners.size() - 2, "%d in, %d beside" % [led, beside])
+	t.check("%d Hz: what stands on its post stays there" % rate, not post.told.is_finite())
+	# Out of the door again, nobody is sent into an empty place.
+	hand.at = Vector3(10, 0, 60)
+	runners[0].global_position = MIDDLE + Vector3(0, 0, 14)
+	keeper._physics_process(1.0 / rate)
+	t.check("%d Hz: nobody is led in to a ball that has left" % rate, keeper.open("a") and not runners[0].told.is_finite())
+	for node: Node in [post, keeper] + runners:
 		node.free()
 
 
@@ -72,21 +227,105 @@ func _kilns() -> void:
 	var foot := Vector3(FOOT.x, game.world.terrain.height(FOOT.x, FOOT.z) + 1.5, FOOT.z)
 	var keepers: Array = game.world.heat_works.get_children().filter(func(n: Node) -> bool: return n is KeepOut)
 	t.check("the Kilns have three such places", keepers.size() == 1 and keepers[0].rows.size() == 3)
+	var floors: Array[String] = []
+	for r: Dictionary in game.world.heat_works.rows:
+		if r.kind != "bottle":
+			continue
+		var low: Vector3 = r.frame * Vector3(0.0, r.size.y * -0.5, 0.0)
+		for row: Dictionary in keepers[0].rows:
+			if row.at.distance_to(Vector2(low.x, low.z)) < 1.0 and row.y[0] < low.y - 1.0 and row.y[0] > low.y - 6.0 and row.y[1] > low.y + 8.0:
+				floors.append(row.id)
+		print("bottle %s stands at %.1f, the ground there %.1f" % [r.id, low.y, game.world.terrain.height(low.x, low.z)])
+	t.check("each on the floor its bottle stands on", floors.size() == 3, str(floors))
+	var doors: Array = keepers[0].rows.map(func(row: Dictionary) -> bool: return not game.world.heat_works.door(row.at).is_empty())
+	t.check("the first bottle's gate is shut, the others' doors stand open", doors == [false, true, true], str(doors))
 	if T.plant_active("--plant-follows"):
-		keepers[0].setup([])
+		keepers[0].setup([], game.player)
 	game.player.set_frozen(false)
 	var pack: Array[Node3D] = []
 	for i in 4:
 		pack.append(game.combat.spawn_enemy("chaser", foot + Vector3(-6.0 + 4.0 * i, 0.5, -24.0)))
+	var near := await _stand(game, foot, pack, SECONDS)
+	t.check("they do come for the ball", near < 22.0, "%.1f m" % near)
+	t.check("the packs of the Kilns stay out of the foot of a bottle, with the ball in it", near > 12.5, "%.1f m" % near)
+	for unit in pack:
+		if is_instance_valid(unit):
+			unit.queue_free()
+	await _in_at_the_door(game, foot, keepers[0])
+	# The machines of the place itself, with nobody sent for the test. Slingers within 28 m scatter low and hit the wall.
+	var hits: Array[String] = []
+	game.events.player_blow.connect(func(blow: Dictionary) -> void: hits.append(blow.source))
+	await _stand(game, foot + Vector3.UP * (70.0 if T.plant_active("--plant-safe") else 0.0), [], ALONE_S)
+	t.check("machines outside reach whoever stays in there", not hits.is_empty(), str(hits))
+	game.free()
+
+
+# Four behind the wall, on the side away from the door.
+func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
+	if T.plant_active("--plant-lost"):
+		keeper.door = Callable()
+	var pack: Array[Node3D] = []
+	for i in 4:
+		pack.append(game.combat.spawn_enemy("chaser", foot + Vector3(-6.0 + 4.0 * i, 0.5, 20.0)))
+	var struck := [0]
+	var count := func(_a = null, _b = null) -> void: struck[0] += 1
+	game.events.player_blow.connect(count)
+	game.events.near_miss.connect(count)
+	var before := INF
+	while not keeper.open("second bottle"):
+		before = minf(before, await _stand(game, foot, pack, 0.5))
+	struck[0] = 0
+	_most_in = 0
+	_least_free = INF
+	var after := INF
+	var waited := 0.0
+	while waited < IN_AND_AT_THEM_S and struck[0] == 0:
+		after = minf(after, await _stand(game, foot, pack, 0.5))
+		waited += 0.5
+	t.check("they wait outside until it opens", before > WALL_M + 0.5, "%.1f m" % before)
+	t.check("behind the wall they come round and in at the door, and strike", after < WALL_M and struck[0] > 0, "%.1f m, %.1f s" % [after, waited])
+	await _stand(game, foot, pack, 5.0)
+	t.check("never more than two are in", _most_in <= 2, "%d" % _most_in)
+	t.check("the ball always has a way out one and a half times as wide as it is", _least_free > Tuning.RADIUS * 3.0, "%.1f m" % _least_free)
+	game.events.player_blow.disconnect(count)
+	game.events.near_miss.disconnect(count)
+	for unit in pack:
+		if is_instance_valid(unit):
+			unit.queue_free()
+
+
+# Holds the ball there, unhurt, and gives how near one of them came to it.
+func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float) -> float:
 	var nearest := INF
-	for i in SECONDS * Engine.physics_ticks_per_second:
-		game.player.reset_to(foot, Vector3.ZERO)
+	for i in roundi(seconds * Engine.physics_ticks_per_second):
+		if game.player.ball_position().distance_to(foot) > 1.5:
+			game.player.reset_to(foot, Vector3.ZERO)
 		game.run.hp = game.run.max_hp
+		if i % Engine.physics_ticks_per_second == 0:
+			game.run.advance(1.0)
 		await physics_frame
+		_look(foot)
 		for unit in pack:
 			if is_instance_valid(unit):
-				var off := Vector2(unit.global_position.x - foot.x, unit.global_position.z - foot.z).length()
-				nearest = minf(nearest, off)
-	t.check("they do come for the ball", nearest < 22.0, "%.1f m" % nearest)
-	t.check("the packs of the Kilns stay out of the foot of a bottle, with the ball in it", nearest > 12.5, "%.1f m" % nearest)
-	game.free()
+				nearest = minf(nearest, Vector2(unit.global_position.x - foot.x, unit.global_position.z - foot.z).length())
+	return nearest
+
+
+# The door of this bottle looks along -z. A way out is a straight line from the ball through the door and five metres on.
+func _look(foot: Vector3) -> void:
+	var spots: Array[Vector3] = []
+	for unit: Node3D in get_nodes_in_group("enemy"):
+		var off := Vector3(unit.global_position.x - foot.x, 0.0, unit.global_position.z - foot.z)
+		if off.length() < WALL_M + 8.0 and absf(unit.global_position.y - foot.y) < 8.0:
+			spots.append(Vector3(off.x, float(unit.get("radius")), off.z))
+	_most_in = maxi(_most_in, spots.filter(func(spot: Vector3) -> bool: return Vector2(spot.x, spot.z).length() < WALL_M).size())
+	var widest := 0.0
+	var half := WALL_M * sin(DOOR_HALF)
+	for k in range(-8, 9):
+		var end := Vector2(half * k / 8.0, -WALL_M) * (WALL_M + 5.0) / WALL_M
+		var room := half - absf(half * k / 8.0)
+		for spot in spots:
+			var at := Vector2(spot.x, spot.z)
+			room = minf(room, at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2.ZERO, end)) - spot.y)
+		widest = maxf(widest, room * 2.0)
+	_least_free = minf(_least_free, widest)

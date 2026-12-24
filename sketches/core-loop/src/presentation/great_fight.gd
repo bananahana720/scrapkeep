@@ -1,7 +1,7 @@
 extends Node3D
-# The whole of the last fight on its own ground: the bowl, the climb out of it and the hole at the top. It holds the fires and
-# waters, the stone in all three parts and everything seen and heard of it. It moves the ball where the stone or the air throws
-# it. It knows no health and no run: whoever owns it hears `struck`, and `began` for the place to start again from.
+# The arena of the great ball: its ground, fires and pools, the three parts of the fight (great_bout.gd, great_climb.gd,
+# great_rest.gd) and their view and sound. It applies every throw to the player's ball. It knows no health and no run:
+# whoever owns it sets `bout.lands`, and hears `began` for the place to start again from.
 
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
@@ -15,15 +15,13 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 # A phase begins, GreatBout.GROOVE to GreatBout.THROWN, by itself or by `begin`. THROWN is the climb.
 signal began(phase: int)
-# The stone threw the ball. It has already been thrown.
-signal struck(hot: bool)
-# It has left its steady speed for good.
+# The climb is in its last part.
 signal slowed
-# It is over the top. From here on nothing can happen to anyone.
+# The climb is done. Nothing hurts from here on.
 signal home
-# It lies still, and light falls in.
+# The updraft has begun its count.
 signal daylight
-# The player's ball is through the hole.
+# The updraft has taken the ball through the opening.
 signal gone_up
 
 const POST := Color(0.62, 0.58, 0.52)
@@ -50,7 +48,7 @@ var _climb_skin: MeshInstance3D
 var _ring: MeshInstance3D
 var _mouths: Array[MeshInstance3D] = []
 var _posts: Array[StaticBody3D] = []
-# Seconds since the hole threw the second small ball up, or below 0.
+# Seconds since the updraft threw the second small ball, or below 0.
 var _mate_up := -1.0
 var _mate_v := Vector3.ZERO
 
@@ -61,8 +59,12 @@ func setup(player_ref, camera, audio, ground: GreatGround, plan: Dictionary) -> 
 	_ground = ground
 	_plan = plan
 	add_child(works)
-	works.setup(player, HeatWorks.rows_of(plan, global_position))
+	var at := global_position
+	var land := func(x: float, z: float) -> float: return at.y + _ground.height(x - at.x, z - at.z)
+	works.setup(player, HeatWorks.laid(HeatWorks.rows_of(plan, at), land))
 	works.thrown.connect(func(_at: Vector3, _heat: float, v: Vector3) -> void: _throw(v))
+	rest.gravity = player.tuning.f("gravity")
+	bout.gravity = rest.gravity
 	add_child(show)
 	show.setup(player, camera, audio)
 	_set_bowl(plan.bout)
@@ -75,9 +77,7 @@ func _set_bowl(plan: Dictionary) -> void:
 	bout.setup(player, plan, _ground.height)
 	bout.glow = works.glow
 	bout.knocked.connect(func(kind: String, at: Vector3) -> void: show.knock(kind, to_global(at)))
-	bout.struck.connect(func(v: Vector3) -> void:
-		_throw(v)
-		struck.emit(bout.hot))
+	bout.struck.connect(_throw)
 	bout.pushed.connect(func(strength: float, on_beat: bool, steamed: bool, v: Vector3) -> void:
 		_throw(v)
 		show.pushed_off(strength, on_beat, steamed, player.shown_position().direction_to(to_global(bout.centre()))))
@@ -126,7 +126,7 @@ func _set_climb(rows: Array, turns: int) -> void:
 	rest.gone_up.connect(gone_up.emit)
 
 
-# The start of a phase, for a fight that begins and for one that is tried again. With `turns` 0 the stone is just over the top.
+# The start of a phase, for a fight that begins and for one that is tried again. With `turns` 0 the climb is already done.
 func begin(which: int, turns := int(_plan.climb_turns)) -> void:
 	var fights := which < GreatBout.THROWN
 	phase = which
@@ -172,7 +172,7 @@ func stone_at() -> Vector3:
 	return to_global(climb.centre() if phase == GreatBout.THROWN else bout.centre())
 
 
-# From over the top until the hole has taken the ball.
+# From `home` until `gone_up`.
 func over() -> bool:
 	return climb.state == GreatClimb.HOME and phase == GreatBout.THROWN
 
@@ -201,7 +201,7 @@ func _process(_delta: float) -> void:
 		show.mate.global_position = to_global(climb.mate)
 
 
-# The one place the stone, the steam and the air of the hole throw the ball.
+# The one place the stone, the steam and the updraft throw the ball.
 func _throw(v: Vector3) -> void:
 	player.set_velocity_now(v, "steam")
 
@@ -229,7 +229,7 @@ func _lose_band(lost: int, at: Vector3) -> void:
 		began.emit(lost)
 
 
-# The second small ball goes up beside the first, a moment later, and is gone when it is through the hole.
+# The second small ball flies beside the first, a moment later, and is hidden when it is through.
 func _raise_mate(delta: float) -> void:
 	if _mate_up < 0.0 or not show.mate.visible:
 		return
@@ -238,7 +238,7 @@ func _raise_mate(delta: float) -> void:
 		return
 	var at := to_local(show.mate.global_position)
 	var beside := (climb.mate - climb.centre()).normalized() * MATE_BESIDE_M
-	_mate_v += (rest.rise(at - beside, _mate_v) + Vector3.DOWN * GreatRest.GRAVITY) * delta
+	_mate_v += (rest.rise(at - beside, _mate_v) + Vector3.DOWN * rest.gravity) * delta
 	show.mate.global_position += _mate_v * delta
 	show.mate.visible = not rest.through(at)
 

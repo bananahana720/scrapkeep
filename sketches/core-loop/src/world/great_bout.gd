@@ -14,7 +14,7 @@ const BallGlow := preload("res://src/movement/ball_glow.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 signal knocked(kind: String, at: Vector3)
-# The ball was in its way. Whoever owns the ball applies the throw and the damage.
+# The ball was in its way and `lands` let the blow count. Whoever owns the ball applies the throw.
 signal struck(velocity: Vector3)
 # `velocity` is what the pusher goes on with, as fast as they came.
 signal pushed(strength: float, on_beat: bool, steamed: bool, velocity: Vector3)
@@ -32,7 +32,7 @@ enum { GROOVE, FREE, HOT, THROWN, DONE }
 const RADIUS := GreatBall.RADIUS
 const STEP_S := 1.0 / 360.0
 # A ball that rolls gives five sevenths of the slope to its way.
-const PULL := 26.0 * 5.0 / 7.0
+const ROLLS := 5.0 / 7.0
 const SLOPE_M := 3.0
 
 # Slow enough to catch from inside the ring at an ordinary roll.
@@ -98,6 +98,10 @@ const TRAIL_M := 60.0
 const COME_ROUND := 4.0
 
 var state := GROOVE
+# The same for everything that rolls here. Whoever sets this up gives the ball's own.
+var gravity: float = Tuning.new().f("gravity")
+# Asked before it throws anybody. A blow that does not count throws nobody.
+var lands := func() -> bool: return true
 var at := Vector3.ZERO
 var speed := Vector3.ZERO
 var gone := 0.0
@@ -268,9 +272,9 @@ func _roll_ring() -> void:
 
 func _roll_free() -> void:
 	var slope := Vector3(_height(at.x + SLOPE_M, at.z) - _height(at.x - SLOPE_M, at.z), 0.0, _height(at.x, at.z + SLOPE_M) - _height(at.x, at.z - SLOPE_M)) / (2.0 * SLOPE_M)
-	speed -= slope * PULL / (1.0 + slope.length_squared()) * STEP_S
+	speed -= slope * gravity * ROLLS / (1.0 + slope.length_squared()) * STEP_S
 	var full := HOT_SPEED if hot else FREE_SPEED
-	var want := sqrt(maxf(0.0, full * full - 2.0 * PULL * (at.y - _height(0.0, float(_plan.ring)))))
+	var want := sqrt(maxf(0.0, full * full - 2.0 * gravity * ROLLS * (at.y - _height(0.0, float(_plan.ring)))))
 	var now := speed.length()
 	if now > 0.01:
 		if now < want:
@@ -401,9 +405,9 @@ func _step_ball(delta: float) -> void:
 			_rest = REST_S
 			_push(into, run)
 			return
-		if speed.dot(into) > GreatBall.THROW_FROM:
+		if speed.dot(into) > GreatBall.THROW_FROM and lands.call():
 			_rest = REST_S
-			struck.emit(global_basis * GreatBall.throw_off(way(), speed.length(), out))
+			struck.emit(global_basis * GreatBall.keep_going(GreatBall.throw_off(way(), speed.length(), out), velocity, out))
 			return
 	_wake(here, velocity)
 

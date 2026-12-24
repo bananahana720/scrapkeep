@@ -9,6 +9,8 @@ extends SceneTree
 # looks apart from a pack hit.
 # PLANT --plant-raw-shove -> [rogue sweep keeps 90% speed]
 # PLANT --plant-no-gap -> [90 Hz: a second big hit inside 0.8 s is refused]
+# PLANT --plant-stone-asks-nobody -> [the great ball on its round: a refused blow costs nothing and throws nobody]
+# PLANT --plant-stone-stops -> [the great ball on its round keeps 90% of a ball's speed]
 # PLANT --plant-own-scale -> [no fight passes its own scale]
 
 const Game := preload("res://src/game.gd")
@@ -45,9 +47,11 @@ const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # How this test drives each machine that pushes with a marked blow, and the ones
 # whose blows are damage alone. A machine in neither fails the test.
 const FIRED := ["boss/boss.gd", "combat/caisson_rig.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
-	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd"]
-# The great ball is solid and as big as a house: what moves the ball there is running into it (great_ball_test, great_bout_test).
-const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd", "combat/warden_islands.gd", "presentation/great_boss.gd", "world/great_round.gd"]
+	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd", "presentation/great_boss.gd", "world/great_round.gd"]
+const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd", "combat/warden_islands.gd"]
+# The great ball throws whoever is in front of it aside, so it turns them. What they rolled along their own way stays all the same.
+const STONE_SPEEDS := [8.0, 14.0, 24.0, 34.0]
+const STONE_STAGE := 8
 # Out in his charge's reach and still on the flat floor, where no slope takes speed.
 const CHARGE_SPOT_R := 36.0
 const PUSHES := ["crowd_control(", "set_velocity", "apply_central", "add_external_accel", "shove_ball("]
@@ -108,6 +112,8 @@ func _run() -> void:
 	await _check_caisson_jet()
 	await _check_brindle()
 	_check_a_warden_of_his_own()
+	_game.free()
+	await _check_great_ball()
 	_game.free()
 	quit(_t.verdict())
 
@@ -470,6 +476,84 @@ func _check_brindle() -> void:
 			_t.check("Brindle's %s keeps 90%% of %d m/s and turns at most 25 degrees" % [case[0], speed],
 				after.length() >= KEPT * speed and rad_to_deg(before.angle_to(after)) <= TURN_MAX_DEG,
 				"%.1f m/s, %.1f degrees" % [after.length(), rad_to_deg(before.angle_to(after))])
+
+
+# The great ball on its round and in its fight, each in the real run, with a ball put in front of it a moment before they touch.
+func _check_great_ball() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "beyond"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	Harness.start_run(_game)
+	_game.flow.enter_stage(STONE_STAGE, Vector3.ZERO, false)
+	_game.run.set_max_hp(100000.0)
+	_game.events.player_blow.connect(func(blow: Dictionary): _sources.append(blow["source"]))
+	_game.player.set_frozen(false)
+	var round_stone = _game.world.great_ball
+	round_stone.go()
+	for i in 120:
+		await physics_frame
+	await _check_stone("the great ball on its round", round_stone, func() -> Vector3: return round_stone.global_basis * round_stone.now.way)
+	_game.flow.enter_boss(Vector3(0, 0, 20))
+	var bout = _game.ctx.boss.fight.bout
+	for i in 30:
+		await physics_frame
+	await _check_stone("the great ball in its fight", bout, func() -> Vector3: return bout.global_basis * bout.way())
+
+
+func _check_stone(name: String, stone: Node3D, way: Callable) -> void:
+	if T.plant_active("--plant-stone-asks-nobody"):
+		stone.lands = func() -> bool:
+			_game.run.big_hit("great_ball")
+			return true
+	if T.plant_active("--plant-stone-stops"):
+		stone.struck.connect(func(_v: Vector3): _game.player.set_velocity_now(Vector3.UP * 15.0, "great_ball"))
+	var misses := 0
+	var worst_kept := INF
+	var worst_own := INF
+	var refused := 0.0
+	var paid := 0
+	for speed in STONE_SPEEDS:
+		for side in SIDES:
+			var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU * side / SIDES)
+			var row := await _meet_stone(stone, way, dir * speed, false)
+			misses += 0 if row.hit else 1
+			worst_kept = minf(worst_kept, _flat(row.after).length() / speed)
+			# Whoever runs into it cannot keep their line.
+			if dir.dot(way.call()) > -0.1:
+				worst_own = minf(worst_own, row.after.dot(dir) / speed)
+			row = await _meet_stone(stone, way, dir * speed, true)
+			paid += 1 if row.hit else 0
+			refused = maxf(refused, row.after.y)
+	_t.eq("%s lands every time" % name, misses, 0)
+	_t.check("%s keeps 90%% of a ball's speed" % name, worst_kept >= KEPT, "worst %.2f of it" % worst_kept)
+	_t.check("%s leaves a ball its speed along its own way" % name, worst_own >= KEPT, "worst %.2f of it" % worst_own)
+	_t.check("%s: a refused blow costs nothing and throws nobody" % name, paid == 0 and refused < 5.0, "%d paid, %.1f m/s up" % [paid, refused])
+
+
+# In front of its middle and just near enough for a blow, not yet touching. With `refused` another big hit has just landed.
+func _meet_stone(stone: Node3D, way: Callable, velocity: Vector3, refused: bool) -> Dictionary:
+	Harness.put_ball(_game, stone.body().global_position + Vector3.UP * 200.0)
+	_game.run.advance(1.0)
+	_game.run.hp = 100000.0
+	# On its round it is hit where it is fastest, so that nobody outruns it. A second is longer than its rest after a blow.
+	if "path" in stone:
+		var speeds := Array(stone.path.speeds)
+		stone.clock = stone.path.times[speeds.find(speeds.max())] - 1.2
+	else:
+		stone.begin(stone.GROOVE)
+	for i in 90:
+		_game.player.reset_to(stone.body().global_position + Vector3.UP * 200.0, Vector3.ZERO)
+		await physics_frame
+	if refused:
+		_game.run.claim_big_hit()
+	_sources.clear()
+	Harness.put_ball(_game, stone.body().global_position + way.call() * 9.6 + Vector3.UP * 0.5, velocity)
+	for i in MEASURE_TICKS:
+		await physics_frame
+	return {"hit": _sources.has("great_ball"), "after": _game.player.state.velocity}
 
 
 func _spawn(kind: String) -> Node3D:

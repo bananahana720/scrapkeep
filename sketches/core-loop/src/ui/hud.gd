@@ -1979,13 +1979,7 @@ func _place_boss_spot(delta: float) -> void:
 
 # Where the ball is drawn, in screen pixels; empty when it is behind the camera.
 func ball_rect() -> Rect2:
-	var cam: Camera3D = game.camera.cam
-	var at: Vector3 = game.player.shown_position()
-	if cam == null or cam.is_position_behind(at):
-		return Rect2()
-	var centre := cam.unproject_position(at)
-	var half := centre.distance_to(cam.unproject_position(at + cam.global_basis.x * Tuning.RADIUS))
-	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
+	return ScreenRegions.ball_box(game.camera.cam, game.player.shown_position())
 
 
 func objective_rect() -> Rect2:
@@ -2140,9 +2134,8 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 			continue
 		var screen_at := cam.unproject_position(entry[2])
 		var blocked := taken
-		# A stake's price sign is read on the way in, so it steps beside the ball and out from
-		# under a card.
-		if prompt is WorldPrompt and prompt.route_preview:
+		# A price is read on the way in, so it steps beside the ball and out from under a card.
+		if prompt is WorldPrompt and prompt.sells():
 			blocked = taken.duplicate()
 			blocked.append_array(ScreenCards.rects(get_tree()))
 			if ball_box.has_area():
@@ -2389,6 +2382,7 @@ func _process(delta: float) -> void:
 		edge_markers.engaged = _engaged
 		edge_markers.foe = boss_plate.foe() if boss_plate != null else null
 		edge_markers.foe_open = boss_spot.open()
+		edge_markers.foe_stands_open = boss_plate != null and boss_plate.open_left() > 0.0
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
 		edge_markers.corner_rects.assign([_rect_of(_health), _rect_of(ability_bar)])
@@ -2402,6 +2396,9 @@ func _process(delta: float) -> void:
 			signs.append_array(flourish.keep_clear_rects())
 		if way_picture.shown():
 			signs.append(way_picture.rect())
+		var crew = game.get_node_or_null("Workshop")
+		if crew != null:
+			signs.append_array(crew.bubble.card_rects())
 		edge_markers.sign_rects = signs
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)

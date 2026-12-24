@@ -1,0 +1,174 @@
+extends RefCounted
+# The ground of a fire and of a pool as they are drawn (heat_view.gd). What is drawn ends where a ball begins to take heat or
+# to be quenched, but its edge is soft and moves: flames all along a fire, a pale line of water along a pool.
+
+const HeatWorks := preload("res://src/world/heat_works.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+
+const BED := preload("res://assets/shaders/fire_bed.gdshader")
+const TONGUE := preload("res://assets/shaders/fire_tongue.gdshader")
+const POOL := preload("res://assets/shaders/quench_pool.gdshader")
+
+const FLAME_M := 3.2
+# Over a small hearth they are no higher than this part of its narrow side.
+const FLAME_SHARE := 0.3
+# As much again for a kiln that is being fired.
+const FIRED_MORE := 1.2
+# Flames along the edge are so far apart, and stand so far inside it. Within, there is one on so many metres each way.
+const EDGE_BIT_M := 1.0
+const EDGE_IN_M := Vector2(0.4, 1.5)
+const INNER_BIT_M := 3.0
+# When it goes out its flames lose this part of their height, and its coals go from HOT, as the shader has it, to EMBER.
+const OUT_LOW := 0.9
+const HOT := Vector3(1.6, 0.5, 0.07)
+const EMBER := Vector3(0.3, 0.05, 0.01)
+const BLUE_LOOK := {"hot": Vector3(0.1, 0.32, 1.7), "cool": Vector3(0.006, 0.02, 0.24), "low_fire": Vector3(0.25, 0.55, 1.8), "high_fire": Vector3(0.03, 0.08, 1.0)}
+
+
+# Coals on the ground. The flames are its child.
+static func fire(r: Dictionary) -> MeshInstance3D:
+	var bed := _bed(r, BED)
+	var flames := MultiMeshInstance3D.new()
+	flames.name = "Flames"
+	flames.multimesh = _stand(r)
+	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flames.material_override = _look(TONGUE)
+	flames.custom_aabb = bed.mesh.get_aabb().grow(FLAME_M * (1.0 + FIRED_MORE))
+	bed.add_child(flames)
+	if r.row.has("top"):
+		for shade: String in BLUE_LOOK:
+			(bed if shade in ["hot", "cool"] else flames).material_override.set_shader_parameter(shade, BLUE_LOOK[shade])
+	burn_high(bed, r, 0.0)
+	return bed
+
+
+static func pool(r: Dictionary) -> MeshInstance3D:
+	return _bed(r, POOL)
+
+
+# `more` is 0 at rest and 1 when the kiln it belongs to is fired.
+static func burn_high(bed: Node3D, r: Dictionary, more: float) -> void:
+	var high := minf(FLAME_M, minf(r.size.x, r.size.z) * FLAME_SHARE) * (1.0 + FIRED_MORE * more)
+	var look: ShaderMaterial = bed.get_node("Flames").material_override
+	if look.get_shader_parameter("high_m") != high:
+		look.set_shader_parameter("high_m", high)
+
+
+# A fire that lasts only a while goes down at its end: `left` is 1 as long as it burns in full, and 0 when it is out.
+static func go_down(bed: Node3D, r: Dictionary, left: float) -> void:
+	burn_high(bed, r, (left - 1.0) * OUT_LOW / FIRED_MORE)
+	if left < 1.0:
+		bed.material_override.set_shader_parameter("hot", EMBER.lerp(HOT, left))
+
+
+# Once round where it begins to burn, on the ground, in the bed's own metres, `inside` it.
+static func edge(r: Dictionary, bit_m: float, inside := Callable()) -> PackedVector3Array:
+	var ground := _points(r)
+	var half := Vector2(r.size.x, r.size.z) * 0.5
+	var out := PackedVector3Array()
+	for side: Array in [[Vector2(-1, -1), Vector2(1, -1)], [Vector2(1, -1), Vector2(1, 1)], [Vector2(1, 1), Vector2(-1, 1)], [Vector2(-1, 1), Vector2(-1, -1)]]:
+		var from: Vector2 = side[0] * half
+		var to: Vector2 = side[1] * half
+		var inward: Vector2 = -(side[0] + side[1]) * 0.5
+		var bits := maxi(1, roundi(from.distance_to(to) / bit_m))
+		for i in bits:
+			var p: Vector2 = from.lerp(to, (i + 0.5) / bits) + inward * (inside.call() if inside.is_valid() else 0.0)
+			out.append(_on_ground(r, ground, p))
+	return out
+
+
+# Where its flames stand.
+static func feet(r: Dictionary) -> PackedVector3Array:
+	var ground := _points(r)
+	var chance := RandomNumberGenerator.new()
+	chance.seed = hash(r.frame.origin)
+	var most := 0.4 * minf(r.size.x, r.size.z)
+	var out := edge(r, EDGE_BIT_M, func() -> float: return minf(chance.randf_range(EDGE_IN_M.x, EDGE_IN_M.y), most))
+	var half := Vector2(r.size.x, r.size.z) * 0.5 - Vector2.ONE * EDGE_IN_M.y
+	var x := -half.x
+	while x < half.x:
+		var z := -half.y
+		while z < half.y:
+			var p := Vector2(x, z) + Vector2(chance.randf(), chance.randf()) * INNER_BIT_M
+			if absf(p.x) < half.x and absf(p.y) < half.y:
+				out.append(_on_ground(r, ground, p))
+			z += INNER_BIT_M
+		x += INNER_BIT_M
+	return out
+
+
+static func _stand(r: Dictionary) -> MultiMesh:
+	var chance := RandomNumberGenerator.new()
+	chance.seed = hash(r.frame.origin)
+	var card := QuadMesh.new()
+	card.center_offset = Vector3(0.0, 0.5, 0.0)
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = card
+	var at := feet(r)
+	many.instance_count = at.size()
+	for i in at.size():
+		many.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i]))
+		many.set_instance_custom_data(i, Color(chance.randf(), chance.randf_range(0.7, 1.4), chance.randf_range(0.45, 1.25), 0.0))
+	return many
+
+
+static func _bits(r: Dictionary) -> Vector2i:
+	return r.row.sheet.bits if r.row.has("sheet") else Vector2i.ONE
+
+
+# The points of the ground it lies on, in its own metres, row by row.
+static func _points(r: Dictionary) -> PackedVector3Array:
+	if r.row.has("sheet"):
+		return r.inverse * r.row.sheet.points
+	var top: float = HeatWorks.SUNK_M[r.kind] - r.size.y * 0.5 + HeatWorks.SHEET_UP_M
+	var out := PackedVector3Array()
+	for z: float in [-0.5, 0.5]:
+		for x: float in [-0.5, 0.5]:
+			out.append(Vector3(x * r.size.x, top, z * r.size.z))
+	return out
+
+
+static func _on_ground(r: Dictionary, ground: PackedVector3Array, p: Vector2) -> Vector3:
+	var bits := _bits(r)
+	var i := clampf((p.x / r.size.x + 0.5) * bits.x, 0.0, bits.x - 0.001)
+	var j := clampf((p.y / r.size.z + 0.5) * bits.y, 0.0, bits.y - 0.001)
+	var at := int(j) * (bits.x + 1) + int(i)
+	var near := lerpf(ground[at].y, ground[at + 1].y, fposmod(i, 1.0))
+	var far := lerpf(ground[at + bits.x + 1].y, ground[at + bits.x + 2].y, fposmod(i, 1.0))
+	return Vector3(p.x, lerpf(near, far, fposmod(j, 1.0)), p.y)
+
+
+static func _bed(r: Dictionary, shader: Shader) -> MeshInstance3D:
+	var out := MeshInstance3D.new()
+	out.mesh = _skin(_points(r), _bits(r), r.row.sheet.over if r.row.has("sheet") else PackedFloat32Array())
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.material_override = _look(shader)
+	out.material_override.set_shader_parameter("half_m", Vector2(r.size.x, r.size.z) * 0.5)
+	# Under the flames and the steam that stand on it.
+	out.material_override.render_priority = -1
+	return out
+
+
+static func _look(shader: Shader) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = shader
+	out.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion else 1.0)
+	return out
+
+
+# The first UV is how far a place is over the ground.
+static func _skin(ground: PackedVector3Array, bits: Vector2i, over: PackedFloat32Array) -> ArrayMesh:
+	var skin := SurfaceTool.new()
+	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in ground.size():
+		skin.set_uv(Vector2(over[i] if not over.is_empty() else 1.0, 0.0))
+		skin.add_vertex(ground[i])
+	for j in bits.y:
+		for i in bits.x:
+			var at := j * (bits.x + 1) + i
+			for k in [at, at + 1, at + bits.x + 1, at + 1, at + bits.x + 2, at + bits.x + 1]:
+				skin.add_index(k)
+	skin.generate_normals()
+	return skin.commit()

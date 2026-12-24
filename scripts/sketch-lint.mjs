@@ -297,8 +297,7 @@ export const LIGHT_OWNERS = {
   },
   "src/presentation/great_show.gd": {
     sites: 2,
-    owner:
-      "the glow of the great ball and of the small one beside it, and the daylight over it, freed with the fight",
+    owner: "the lights of the great ball and its arena, freed with the fight",
   },
   "src/presentation/graphics_preset.gd": {
     sites: 2,
@@ -441,7 +440,7 @@ export function lintL6Owners(counts, relative, owners = LIGHT_OWNERS) {
 export const SIM_READS = {
   "src/presentation/great_fight.gd": {
     sites: 1,
-    why: "the air of the hole and the floor that lifts a pressed ball are rules of the fight, asked at the tick",
+    why: "the updraft and the floor that lifts a pressed ball are rules of the fight, asked at the tick",
   },
   "src/presentation/audio.gd": {
     sites: 1,
@@ -2463,7 +2462,7 @@ const velocitySites = new Map(
     "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
     "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
     "src/presentation/great_fight.gd:_throw": [
-      "The great ball, its steam and the air of the hole throw the ball",
+      "The great ball, its steam and the updraft throw the ball",
     ],
     "src/dev/heat_yard.gd:_throw": ["Steam or a heavy ball throws you on a grey yard"],
     "src/game.gd:_fire_gate": ["Gate launches the next stage"],

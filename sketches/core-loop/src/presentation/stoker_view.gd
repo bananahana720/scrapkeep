@@ -5,14 +5,17 @@ extends Node3D
 
 const Stokers := preload("res://src/world/stokers.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
+const HeatBeds := preload("res://src/presentation/heat_beds.gd")
+const HeatWorks := preload("res://src/world/heat_works.gd")
 
 const BRONZE := Color(0.62, 0.42, 0.18)
 const CLAY := Color(0.55, 0.32, 0.22)
 const COAL := Color(1.0, 0.36, 0.08)
-const FIRE := Color(1.0, 0.52, 0.16)
 const RED := Color("#ff3420")
 const DUST := Color(0.62, 0.52, 0.42, 0.34)
 const RUMBLE_EVERY_S := 0.9
+# Its fires go down over their last seconds.
+const GOES_DOWN_S := 2.0
 const SMOKE := Color(0.66, 0.50, 0.40, 0.55)
 const SMOKE_UP := 8.0
 const TORN := 1.7
@@ -316,11 +319,22 @@ func _show_fires() -> void:
 			_burning.remove_at(i)
 			_shown_fires.remove_at(i)
 	for fire in crew.fires:
-		if _shown_fires.any(func(known): return is_same(known, fire.built)):
-			continue
-		var bed := box(Vector3(fire.size.x, 0.14, fire.size.z), Vector3.ZERO, FIRE, 1.8)
-		bed.add_child(HeatView.flames(fire.size, false))
-		add_child(bed)
-		bed.transform = Transform3D(Basis.looking_at(-fire.way, Vector3.UP), fire.at + Vector3.UP * 0.08)
-		_burning.append(bed)
-		_shown_fires.append(fire.built)
+		if not _shown_fires.any(func(known): return is_same(known, fire.built)):
+			_burning.append(_bed(fire.built))
+			_shown_fires.append(fire.built)
+		for i in _shown_fires.size():
+			if is_same(_shown_fires[i], fire.built):
+				HeatBeds.go_down(_burning[i], fire.built, smoothstep(0.0, GOES_DOWN_S, fire.left))
+
+
+# It looks as every fire here does, on the ground as it lies.
+func _bed(built: Dictionary) -> Node3D:
+	var drawn := built.duplicate()
+	drawn.row = HeatWorks.laid([built.row], func(x: float, z: float) -> float:
+		var here: Vector3 = crew.to_local(Vector3(x, 0.0, z))
+		return crew.to_global(_grounded(here)).y)[0]
+	var bed := HeatBeds.fire(drawn)
+	bed.top_level = true
+	add_child(bed)
+	bed.global_transform = drawn.frame
+	return bed

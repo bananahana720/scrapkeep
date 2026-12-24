@@ -2,6 +2,7 @@ extends Node3D
 # What heat looks like: the fires, water, wax and lamps of one HeatWorks, and the glow on the ball that has been in them.
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
+const HeatBeds := preload("res://src/presentation/heat_beds.gd")
 const BallLamp := preload("res://src/presentation/ball_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
@@ -11,7 +12,6 @@ const GREY := Color(0.42, 0.42, 0.44)
 const FIRE := Color(1.0, 0.52, 0.16)
 const BLUE := Color(0.03, 0.14, 1.0)
 const GLAZE := Color(0.45, 0.72, 0.62, 0.55)
-const WATER := Color(0.35, 0.55, 0.8, 0.85)
 const WAX := Color(0.78, 0.66, 0.40)
 const CLAY := Color(0.95, 0.68, 0.52)
 const SOOT := Color(0.03, 0.028, 0.03)
@@ -85,6 +85,8 @@ func _view(r: Dictionary) -> Node3D:
 		return _fuse(r)
 	if r.kind == "firing":
 		return null
+	if r.kind in ["fire", "pool"]:
+		return _bed(r)
 	if r.kind == "bottle":
 		return _bottle(r)
 	var view := MeshInstance3D.new()
@@ -94,17 +96,6 @@ func _view(r: Dictionary) -> Node3D:
 	var glow := 0.0
 	var up := 0.0
 	match r.kind:
-		"fire":
-			mesh.size.y = 0.12
-			up = HeatWorks.SUNK_M.fire - r.size.y * 0.5 + 0.05
-			color = BLUE if r.row.has("top") else FIRE
-			glow = 0.8 if r.row.has("top") else 1.6
-			view.add_child(flames(r.size, r.row.has("top")))
-		"pool":
-			mesh.size.y = 0.1
-			up = 0.08
-			color = WATER
-			glow = 0.25
 		"melt":
 			color = GLAZE if r.row.get("form", "") == "glass" else WAX
 			glow = 0.12
@@ -163,11 +154,7 @@ func _view(r: Dictionary) -> Node3D:
 			up = 0.04 - r.size.y * 0.5
 			color = EYE_DEPTH
 			glow = 2.0
-	if r.row.has("sheet"):
-		up = 0.0
-		view.mesh = _sheet(r)
-		_burn_on(view, r)
-	elif r.kind != "draught" and view.mesh == null:
+	if r.kind != "draught" and view.mesh == null:
 		view.mesh = mesh
 	view.material_override = paint(color, glow)
 	if r.kind == "gate":
@@ -179,35 +166,12 @@ func _view(r: Dictionary) -> Node3D:
 	return view
 
 
-# The top of a fire bed or of water, as the ground it lies on makes it.
-static func _sheet(r: Dictionary) -> ArrayMesh:
-	var bits: Vector2i = r.row.sheet.bits
-	var skin := SurfaceTool.new()
-	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for p: Vector3 in r.row.sheet.points:
-		skin.add_vertex(r.inverse * p)
-	for j in bits.y:
-		for i in bits.x:
-			var at := j * (bits.x + 1) + i
-			for k in [at, at + 1, at + bits.x + 1, at + 1, at + bits.x + 2, at + bits.x + 1]:
-				skin.add_index(k)
-	skin.generate_normals()
-	return skin.commit()
-
-
-# Flames stand on the bed wherever it goes.
-static func _burn_on(view: Node3D, r: Dictionary) -> void:
-	if r.kind != "fire":
-		return
-	var points: PackedVector3Array = r.row.sheet.points
-	var places := Image.create(points.size(), 1, false, Image.FORMAT_RGBF)
-	for i in points.size():
-		var p: Vector3 = r.inverse * points[i]
-		places.set_pixel(i, 0, Color(p.x, p.y, p.z))
-	var way: ParticleProcessMaterial = view.get_child(0).process_material
-	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINTS
-	way.emission_point_texture = ImageTexture.create_from_image(places)
-	way.emission_point_count = points.size()
+func _bed(r: Dictionary) -> Node3D:
+	var view := HeatBeds.pool(r) if r.kind == "pool" else HeatBeds.fire(r)
+	view.top_level = true
+	_on.add_child(view)
+	view.global_transform = r.frame
+	return view
 
 
 # Somebody walled this up from outside: a brick arch, and the fire behind it shows in the cracks and the peep holes.
@@ -277,10 +241,7 @@ func _fuse(r: Dictionary) -> Node3D:
 func _show_share(r: Dictionary, view: Node3D) -> void:
 	match r.kind:
 		"fire":
-			var way: ParticleProcessMaterial = view.get_child(0).process_material
-			var high: float = FLAME_MPS * (1.0 + 2.0 * HeatWorks.height(r))
-			if way.initial_velocity_max != high:
-				way.initial_velocity_max = high
+			HeatBeds.burn_high(view, r, HeatWorks.height(r))
 		"eye":
 			FlashGuard.set_emission(view.material_override, EYE_REST, EYE_REST + 3.0 * r.share)
 		"draught":
@@ -401,7 +362,7 @@ func _share_lights(at: Vector3) -> void:
 static func paint(color: Color, glow: float) -> StandardMaterial3D:
 	var look := FiredClay.surface(color)
 	if color.a < 1.0:
-		# Water and glass: smooth, with only a breath of the brick's unevenness.
+		# Glass: smooth, with only a breath of the brick's unevenness.
 		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		look.albedo_texture = null
 		look.roughness_texture = null
