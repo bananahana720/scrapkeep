@@ -113,6 +113,11 @@ const MODEL_BONES := ["MinibossBody", "MinibossFootLeft", "MinibossFootRight",
 	"MinibossFistLeft", "MinibossFistRight", "MinibossPlateLeft", "MinibossPlateRight", "MinibossHalo"]
 
 
+# Its blows go where their marks lie, walls or not.
+func stops_at_walls() -> bool:
+	return false
+
+
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	_setup_common(target_ref, terrain_ref, root_ref, live_ref, spec_ref)
 	kind = "miniboss"

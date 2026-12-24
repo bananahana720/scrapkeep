@@ -28,6 +28,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const ViewSeeker := preload("res://src/combat/view_seeker.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
@@ -184,6 +185,7 @@ var _rally_left := 0.0
 # A spot a fight wants nobody standing by, how near is too near, and the pace of walking out of it.
 const WALK_OFF := 9.0
 var _shunned := Vector3.INF
+var view_seeker = ViewSeeker.new()
 var _shun_reach := 0.0
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
@@ -1569,6 +1571,12 @@ func _disconnect_dynamic_signals() -> void:
 			disconnect(&"tree_exiting", cb)
 
 
+# Whether its blows stop at pillars and built walls. Those of a Warden, a small boss and a Rogue go where
+# their marks lie.
+func stops_at_walls() -> bool:
+	return true
+
+
 func _clear_telegraph() -> void:
 	_flush_soa_clocks()
 	_facts_end(false)
@@ -1750,7 +1758,15 @@ func _clear_of(desired: Vector3) -> Vector3:
 	return desired - away * minf(0.0, desired.dot(away))
 
 
+# How fast it goes round what hides the ball from it, 0 while it stays where it is.
+func _round_pace() -> float:
+	return 0.0
+
+
 func _move(delta: float, desired: Vector3) -> void:
+	var round_pace := _round_pace() if lod_tier == LodTier.NEAR else 0.0
+	if round_pace > 0.0:
+		desired = view_seeker.steer(self, _ball(), desired, round_pace)
 	if _shunned.is_finite():
 		desired = _clear_of(desired)
 	if lod_tier != LodTier.FAR:
@@ -2533,6 +2549,7 @@ func _step_elite_attack(dt: float) -> void:
 		elif row.has("offset"):
 			at -= heading * float(row.offset)
 		_elite_warn = Telegraph.ring(world_root, terrain, row.telegraph, at, row.radius, row.reach)
+	_elite_warn.walled = stops_at_walls()
 	_elite_warn.mechanic_tag = row.mechanic_tag
 	_elite_warn.warn_seconds = row.warn_seconds
 
@@ -3412,6 +3429,7 @@ func _facts_row(is_lane: bool) -> String:
 
 func _facts_begin(tele: Node3D, managed := false) -> void:
 	_facts_end(false)
+	tele.walled = stops_at_walls()
 	var row := _facts_row(tele.shape == Telegraph.Shape.LANE)
 	if row == "":
 		return

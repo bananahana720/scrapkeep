@@ -139,6 +139,11 @@ func break_off() -> void:
 	pass
 
 
+# Its blows go where their marks lie, walls or not.
+func stops_at_walls() -> bool:
+	return false
+
+
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	_setup_common(target_ref, terrain_ref, root_ref, live_ref, spec_ref)
 	kind = String(spec.get("kind", "rogue_crane"))
