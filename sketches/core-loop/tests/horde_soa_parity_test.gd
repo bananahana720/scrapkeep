@@ -63,7 +63,7 @@ func _test_freed_tail(ball: Vector3) -> void:
 	var cands: Array[EnemyBase] = []
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
 	soa.step_combat(_game.combat, 1.0 / Engine.physics_ticks_per_second, roster, preset, _game.combat.HORDE_NEAR_CAP, _game.combat.HORDE_MID_CAP, _game.player, ball,
-		Callable(_game.flow, "in_play"), true, true, _game.ctx.terrain, _game.combat.horde_pool, hash_ref, cands, [], [])
+		Callable(_game.combat, "blows_live"), true, true, _game.ctx.terrain, _game.combat.horde_pool, hash_ref, cands, [], [])
 	var original := soa.count
 	var reused := soa.nodes[0]
 	var survivor := soa.nodes[original - 3]
@@ -172,7 +172,7 @@ func _run_parity_pass(ball: Vector3, use_native: bool) -> Dictionary:
 	var soa := HordeSoA.new()
 	soa.native_disabled = not use_native
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var flow_cb := Callable(_game.combat, "blows_live")
 	var cands: Array[EnemyBase] = []
 	var mids: Array = []
 	var plated: Array = []
@@ -317,7 +317,7 @@ func _test_clocks_60_90_120_hz(ball: Vector3) -> void:
 			var ser := e.lod_slot_id()
 			var soa := HordeSoA.new()
 			soa.native_disabled = not use_native
-			var flow_cb := Callable(_game.flow, "in_play")
+			var flow_cb := Callable(_game.combat, "blows_live")
 			var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
 			var cands: Array[EnemyBase] = []
 			var mids: Array = []
