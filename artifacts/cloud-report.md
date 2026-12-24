@@ -58,3 +58,31 @@ All FAIL and foot lines, the same text in runs 1, 2 and 3:
 [the foot turns a ball aside at 36 m/s, +1 m off the middle] free true, slowest 22.17, at (13.395, 1.006065, 4.605576) -> PASS
 [the foot turns a ball aside at 36 m/s, +4 m off the middle] free true, slowest 22.48, at (28.88564, 1.0, -1.090363) -> PASS
 ```
+
+## 3. sketches/core-loop as a8ba5745 (origin/t3/safe-return)
+
+- run 1: exit 1, 178 s, `waking_contacts_test: FAIL (1 of 65 checks)`, SCRIPT ERROR lines: 0
+- run 2: exit 1, 184 s, `waking_contacts_test: FAIL (1 of 65 checks)`, SCRIPT ERROR lines: 0
+- run 3: exit 1, 185 s, `waking_contacts_test: FAIL (1 of 65 checks)`, SCRIPT ERROR lines: 0
+
+All FAIL and foot lines, the same text in runs 1, 2 and 3:
+
+```
+[the foot turns a ball aside at 6 m/s, -4 m off the middle] free true, slowest 1.62, at (13.62111, 1.0, 3.985382) -> PASS
+[the foot turns a ball aside at 6 m/s, -1 m off the middle] free false, slowest 1.69, at (14.88436, 1.0, -3.048676) -> FAIL
+[the foot turns a ball aside at 6 m/s, +1 m off the middle] free true, slowest 1.39, at (13.43785, 1.0, 4.584824) -> PASS
+[the foot turns a ball aside at 6 m/s, +4 m off the middle] free true, slowest 5.09, at (28.86545, 1.0, -0.412033) -> PASS
+[the foot turns a ball aside at 14 m/s, -4 m off the middle] free true, slowest 6.06, at (13.72234, 1.0, 3.600937) -> PASS
+[the foot turns a ball aside at 14 m/s, -1 m off the middle] free true, slowest 7.03, at (13.40304, 0.999893, 4.616089) -> PASS
+[the foot turns a ball aside at 14 m/s, +1 m off the middle] free true, slowest 7.72, at (13.43729, 1.0, 4.588348) -> PASS
+[the foot turns a ball aside at 14 m/s, +4 m off the middle] free true, slowest 8.28, at (28.82908, 1.0, 0.151535) -> PASS
+[the foot turns a ball aside at 24 m/s, -4 m off the middle] free true, slowest 11.12, at (13.78421, 1.454018, 3.049973) -> PASS
+[the foot turns a ball aside at 24 m/s, -1 m off the middle] free true, slowest 13.16, at (13.35859, 1.010956, 4.573303) -> PASS
+[the foot turns a ball aside at 24 m/s, +1 m off the middle] free true, slowest 14.62, at (13.32037, 1.0, 4.672943) -> PASS
+[the foot turns a ball aside at 24 m/s, +4 m off the middle] free true, slowest 14.65, at (28.86526, 1.0, -0.041931) -> PASS
+[the foot turns a ball aside at 36 m/s, -4 m off the middle] free true, slowest 12.66, at (13.86303, 1.531647, 2.992203) -> PASS
+[the foot turns a ball aside at 36 m/s, -1 m off the middle] free true, slowest 17.46, at (13.44673, 1.133377, 4.529327) -> PASS
+[the foot turns a ball aside at 36 m/s, +1 m off the middle] free true, slowest 22.17, at (13.395, 1.006065, 4.605576) -> PASS
+[the foot turns a ball aside at 36 m/s, +4 m off the middle] free true, slowest 22.48, at (28.88564, 1.0, -1.090363) -> PASS
+waking_contacts_test: FAIL (1 of 65 checks)
+```
