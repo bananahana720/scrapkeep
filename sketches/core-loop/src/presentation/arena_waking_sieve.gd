@@ -12,7 +12,7 @@ const Machine := preload("res://src/presentation/arena_waking_machine.gd")
 var _machine := Machine.new()
 var _boards: Array[Node3D] = []
 var _board_frames: Array[Transform3D] = []
-var _crown := Node3D.new()
+var _crown: Node3D
 var leaves := {}
 var _tools: Node3D
 var _hump: Node3D

@@ -342,7 +342,9 @@ func on_struck(kind_hit: String, _part: String, result: Dictionary) -> void:
 		if _plate != null:
 			_plate.visible = false
 		elif machine != null:
-			machine.take_off("Part_Shield")
+			var loose: Node3D = machine.take_off("Part_Shield")
+			if loose != null:
+				loose.queue_free()
 	if kind_hit == "slam" and phase == Phase.WARN:
 		stopped += 1
 		if fleet != null:
