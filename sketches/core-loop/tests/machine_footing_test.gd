@@ -11,6 +11,7 @@ const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const T := preload("res://tests/support/t.gd")
 
 const OFF_GROUND_M := 0.06
@@ -158,6 +159,8 @@ func _on_a_slope() -> void:
 		t.check("%s has both sides down on it" % kind, maxf(low.x, low.z) <= OFF_SLOPE_M, "left %.2f m, right %.2f m" % [low.x, low.z])
 	# The flap it lays down no longer carries it, and what is left stands on the ground without it.
 	var flipper = units.ramp_flipper
+	# Its turn to attack is not what this measures.
+	game.set_meta(AttackBudget.OFF_META, true)
 	flipper.prime_attack()
 	for i in 600:
 		if flipper.part_apart() != null:
