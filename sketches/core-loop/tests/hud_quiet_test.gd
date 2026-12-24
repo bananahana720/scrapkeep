@@ -20,8 +20,8 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 #   - when the fight ends the synergy and the find come one at a time, oldest first, with the rest between two small
 #     gifts between them, not before the screen has been quiet for two seconds; the five unlock notes stay waiting;
 #   - a death is not a run end: after a death and a retry the notes are still kept;
-#   - when the run ends the notes come up, one at a time, and a banner card or a crate still
-#     waiting is dropped;
+#   - when the run ends a banner card or a crate still waiting is dropped; the ended run's page keeps the notes back,
+#     and once it is closed they come up, one at a time;
 #   - planted control: with no fight a synergy card shows, so the "none shows" check can see a card.
 
 const SETTLE_S := ScreenBusy.SETTLE
@@ -203,6 +203,8 @@ func _run() -> void:
 	var crate_waits: Array = _crate_state()
 	_game.flow._end_run(false)
 	_game.events.pressure_changed.emit(0.0)
+	_t.eq("the ended run's page is not covered by a note", await _collect(SETTLE_S + SLACK_S), [])
+	_game.flow.show_title()
 	var late: Array = []
 	var two := false
 	var waiting: int = _game.hud.tune_waiting().size() + _game.hud.ach_waiting().size()
