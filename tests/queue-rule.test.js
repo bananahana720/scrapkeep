@@ -109,7 +109,7 @@ test("a run script the gate lets through takes its own place in the queue", () =
   try {
     mkdirSync(path.join(home, ".local/bin"), { recursive: true });
     const cpuq = path.join(home, ".local/bin/cpuq");
-    // Starts what it is given the way the queue does, with an exit 7 in place of the script behind the start mark.
+    // quirk: starts what it is given the way the queue does, with an exit 7 in place of the script behind the start mark.
     writeFileSync(
       cpuq,
       `#!/bin/sh
