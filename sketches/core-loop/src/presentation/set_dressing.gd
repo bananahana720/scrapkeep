@@ -308,7 +308,7 @@ func _flags(park := "") -> Dictionary:
 
 static func map_rows(map) -> Dictionary:
 	var work: Array[Vector2] = []
-	var lane_mask := {}
+	var lanes := {}
 	var tracks := []
 	if map.get("park") is Dictionary:
 		for mark in map.park.get("trace_rows", []):
@@ -336,9 +336,9 @@ static func map_rows(map) -> Dictionary:
 			if at_arr is Array and at_arr.size() >= 2:
 				_add_work_site(work, Vector2(float(at_arr[0]), float(at_arr[1])))
 		if "path" in map and not String(map.path).is_empty():
-			lane_mask = ParkMap.lane_mask_for(map.path, map.park)
+			lanes = {"path": String(map.path), "park": map.park}
 	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map),
-		"work_sites": work, "lane_mask": lane_mask, "sky_below": map.sky_below(), "tracks": tracks, "covers": covers(map)}
+		"work_sites": work, "lanes": lanes, "sky_below": map.sky_below(), "tracks": tracks, "covers": covers(map)}
 
 
 static func _add_work_site(work: Array[Vector2], at: Vector2) -> void:
@@ -420,7 +420,9 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 		var rect: Rect2 = map.play_rect
 		if wid > 0:
 			var wkit := LitterKits.kit_for(wid)
-			var lane_mask: Dictionary = map.get("lane_mask", {})
+			# Reading the park's graph for the mask takes about 100 ms, so it belongs here on the worker, not in map_rows().
+			var lanes: Dictionary = map.get("lanes", {})
+			var lane_mask: Dictionary = {} if lanes.is_empty() else ParkMap.lane_mask_for(String(lanes["path"]), lanes["park"])
 			var cells := {}
 			var fans := _cliff_fans(p, rect, rows)
 			for fan: Dictionary in fans:
