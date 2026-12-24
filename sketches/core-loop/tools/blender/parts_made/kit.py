@@ -36,8 +36,8 @@ RUST = "7a4a2a"
 RUSTY = ("iron", "green", "steel", "cream", "blue", "violet", "gunmetal")
 # Enamel chips along its edges: the band next to one is drawn from a strip of its own in the atlas.
 ENAMEL = ("green", "cream", "blue", "violet")
-# How a face is worn: 1 is a broken edge, RIM the band beside it, GLARE white heat or a spark.
-RIM, GLARE = 2, 3
+# How a face is worn: 1 is a broken edge, RIM the band beside it, GLARE a spark, CLEAN paint that nothing has touched.
+RIM, GLARE, CLEAN = 2, 3, 4
 RIM_WIDE = 1.5
 SHADE_ANGLE = math.radians(38)
 
@@ -91,6 +91,9 @@ class Body:
         self.uv = self.bm.loops.layers.uv.new("UVMap")
         self.fine = fine
         self.edge = self.bm.verts.layers.int.new("edge")
+        self.tint = self.bm.verts.layers.int.new("tint")
+        self.marked = self.bm.faces.layers.int.new("marked")
+        self.tints, self.marks = [None], []
         self.of_node = self.bm.faces.layers.int.new("node")
         self.nodes, self.current = {"Body": Vector((0, 0, 0))}, 0
 
@@ -115,9 +118,12 @@ class Body:
         faces = list(self.bm.faces)[start:]
         bmesh.ops.recalc_face_normals(self.bm, faces=faces)
 
-    def lathe(self, m, profile, metal, segs, phase=0.0):
+    def lathe(self, m, profile, metal, segs, phase=0.0, tints=None):
         """profile: (radius, height[, metal[, worn]]) from the bottom up; the extras belong to the band above the point."""
         profile, rims = _rims(profile, metal)
+        first = len(self.tints)
+        assert not any(_danger(t) for t in tints or []), tints
+        self.tints += tints or []
         self.bm.faces.ensure_lookup_table()
         start, rings = len(self.bm.faces), []
         for point in profile:
@@ -137,10 +143,27 @@ class Body:
             for v in rings[k]:
                 if v.is_valid:
                     v[self.edge] = 1
+        for k in range(len(tints or [])):
+            for v in rings[k]:
+                v[self.tint] = first + k
         for ring, point in ((rings[0], profile[0]), (rings[-1], profile[-1])):
             if point[0] >= 1e-5:
-                self._face(ring, point[2] if len(point) > 2 and point[2] else metal)
+                self._cap(m, ring, point, point[2] if len(point) > 2 and point[2] else metal)
         self._solid(start)
+
+    def _cap(self, m, ring, point, metal):
+        """The flat end of a turned piece. Paint wears round its rim, not in the middle of its face."""
+        if metal not in ENAMEL or point[0] < 2.0:
+            self._face(ring, metal)
+            return
+        r = point[0] - min(RIM_WIDE, point[0] * 0.4)
+        inner = [self.bm.verts.new(m @ Vector((*((m.inverted() @ v.co).xy * (r / point[0])), point[1]))) for v in ring]
+        for v in ring:
+            v[self.edge] = 1
+        for i in range(len(ring)):
+            j = (i + 1) % len(ring)
+            self._face([ring[i], ring[j], inner[j], inner[i]], metal, RIM)
+        self._face(inner, metal, CLEAN)
 
     def turned(self, m, r, low, high, metal, segs, edge=0.15):
         """A plain turned disc or pin with both edges broken."""
@@ -243,16 +266,47 @@ class Body:
 
     def number(self, m, wide, which):
         """A stencilled works number on an enamel plate, one of eight, twice as wide as high."""
-        self.box(m @ at(0, 0, 0.08), (wide, wide * 0.5, 0.24), "gunmetal", 0.06)
         x, y = wide * 0.46, wide * 0.21
         corners = ((-x, -y), (x, -y), (x, y), (-x, y))
-        self._face([self.bm.verts.new(m @ Vector((*c, 0.24))) for c in corners], "number")
-        self.bm.faces.ensure_lookup_table()
-        face = self.bm.faces[-1]
-        face[self.set_uv] = 1
-        tile = list(METALS).index("number")
-        for loop, (u, v) in zip(face.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-            loop[self.uv].uv = ((tile % TILES + (which % 2 + 0.03 + 0.94 * u) / 2) / TILES, (tile // TILES + (which // 2 + 0.03 + 0.94 * v) / 4) / TILES)
+
+        def draw():
+            self.box(m @ at(0, 0, 0.08), (wide, wide * 0.5, 0.24), "gunmetal", 0.06)
+            self._face([self.bm.verts.new(m @ Vector((*c, 0.24))) for c in corners], "number")
+            self.bm.faces.ensure_lookup_table()
+            face = self.bm.faces[-1]
+            face[self.set_uv] = 1
+            tile = list(METALS).index("number")
+            for loop, (u, v) in zip(face.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                loop[self.uv].uv = ((tile % TILES + (which % 2 + 0.03 + 0.94 * u) / 2) / TILES, (tile // TILES + (which // 2 + 0.03 + 0.94 * v) / 4) / TILES)
+
+        self.mark("number", m, corners, 0.24, draw)
+
+    def mark(self, what, m, outline, height, draw):
+        """Draws a number or a stripe that must lie whole on one face, its top `height` above the plane of `m`."""
+        before = set(self.bm.faces)
+        draw()
+        for face in self.bm.faces:
+            if face not in before:
+                face[self.marked] = 1
+        self.marks.append((what, m.copy(), outline, height))
+
+    def broken_marks(self):
+        """The marks that something hides or cuts through, or that reach past the face they lie on."""
+        always = {i for i, n in enumerate(self.nodes) if not later(n)}
+        tree, bad = _bvh(f for f in self.bm.faces if f[self.of_node] in always and not f[self.marked]), []
+        for what, m, outline, height in self.marks:
+            out = (m.to_3x3() @ Vector((0, 0, 1))).normalized()
+            middle = sum((Vector(p) for p in outline), Vector((0, 0))) / len(outline)
+            for spot in [Vector(p).lerp(middle, s) for p in outline for s in (0.02, 0.4, 0.7)] + [middle]:
+                p = m @ Vector((*spot, height + 0.03))
+                over, under = tree.ray_cast(p, out, 1.5), tree.ray_cast(p, -out, height + 0.35)
+                if over[0] is not None:
+                    bad.append(what + " cut")
+                    break
+                if under[0] is None or under[1].dot(out) < 0.9:
+                    bad.append(what + " past its face")
+                    break
+        return bad
 
     def screw(self, m, inner, outer, high, turns, metal, segs, thick=0.7):
         """An auger's blade about local Z, from 0 to `high`."""
@@ -293,12 +347,7 @@ class Body:
 
     def _tree(self, names):
         wanted = {i for i, n in enumerate(self.nodes) if n in names}
-        verts, faces = [], []
-        for f in self.bm.faces:
-            if f[self.of_node] in wanted:
-                faces.append(range(len(verts), len(verts) + len(f.verts)))
-                verts += [v.co.copy() for v in f.verts]
-        return BVHTree.FromPolygons(verts, faces)
+        return _bvh(f for f in self.bm.faces if f[self.of_node] in wanted)
 
     def finish(self, size, shaded=True, one_piece=False):
         """One object per node, in metres, with vertex colour and a UV per metal for the shared atlas.
@@ -353,11 +402,20 @@ class Body:
                         colour = colour.lerp(Vector(linear(RUST)), max(0.0, min(0.85, 0.5 + some * 1.2)))
                 rust = max(0.0, 0.7 - open_sky) * (0.45 if kind in ("iron", "green", "steel") else 0.15)
                 colour = colour.lerp(Vector(linear("4a2a1a")) * 0.6, rust)
+                if face[self.worn] == CLEAN and loop.vert[self.edge]:
+                    some = noise.noise(p * 0.9 + Vector((2, 5, 8)))
+                    colour = colour.lerp(Vector(linear("9aa3a8")), max(0.0, min(0.9, 0.78 + some * 0.6)))
+                if loop.vert[self.tint]:
+                    colour = Vector(linear(self.tints[loop.vert[self.tint]])) * (1.0 + noise.noise(p * 1.1) * 0.12)
                 if face[self.worn] == GLARE:
                     colour = Vector(linear("dff6ff" if kind == "glass" else "ffeec8"))
                 loop[self.colour] = (*(max(0.0, min(1.0, c)) for c in colour), 1.0)
                 if face[self.worn] == RIM and kind in ENAMEL:
                     loop[self.uv].uv = self._along_edge(face, loop.vert)
+                elif face[self.worn] == CLEAN and kind in ENAMEL:
+                    # The part of the strip that no chip reaches.
+                    u, v = (0.5 + max(-0.45, min(0.45, p[i] / TILE_UNITS)) for i in range(3) if i != axis)
+                    loop[self.uv].uv = ((face[self.metal] % TILES + u) / TILES, (face[self.metal] // TILES + STRIP * (0.93 + 0.05 * v)) / TILES)
                 elif not face[self.set_uv]:
                     loop[self.uv].uv = _tile(face[self.metal], [p[i] for i in range(3) if i != axis])
 
@@ -394,6 +452,14 @@ class Body:
 # The atlas is four by four tiles, one per metal; a tile shows 34 units, more than any part is long.
 # Its lowest part is the strip for the band beside an edge.
 TILES, TILE_UNITS, STRIP = 4, 34.0, 0.2
+
+
+def _bvh(some):
+    verts, faces = [], []
+    for f in some:
+        faces.append(range(len(verts), len(verts) + len(f.verts)))
+        verts += [v.co.copy() for v in f.verts]
+    return BVHTree.FromPolygons(verts, faces)
 
 
 def _tile(metal, flat):
