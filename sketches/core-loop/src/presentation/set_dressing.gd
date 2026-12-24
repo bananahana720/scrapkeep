@@ -310,7 +310,7 @@ static func map_rows(map) -> Dictionary:
 	var work: Array[Vector2] = []
 	var lane_mask := {}
 	var tracks := []
-	if "park" in map and map.park is Dictionary:
+	if map.get("park") is Dictionary:
 		for mark in map.park.get("trace_rows", []):
 			if mark.has("points"):
 				tracks.append(_row("ball track", mark["points"].map(func(at: Array) -> Vector2: return Vector2(at[0], at[1])), 1.5))
@@ -594,7 +594,7 @@ static func _cluster_centres(p: Plan, map: Dictionary, rect: Rect2, rows: Array)
 	for point in map.structures:
 		_try_centre(p, centres, point, rect, rows, 4.0)
 	for row in rows:
-		if not row.ride or row.get("no_edge", false):
+		if not bool(row.ride) or row.get("no_edge", false):
 			continue
 		var points: PackedVector2Array = row.points
 		for i in points.size() - 1:
@@ -717,8 +717,8 @@ static func _cell_pick(pool: Array, foot: Vector2, seed_offset: int) -> String:
 	var cz := floori(foot.y / LitterKits.CELL_M)
 	var h := absi(cx * 73856093 ^ cz * 19349663 ^ seed_offset * 83492791)
 	if pool.size() <= 2:
-		return String(pool[h % pool.size()])
-	return String(pool[(h + (seed_offset % 2)) % pool.size()])
+		return String(pool[posmod(h, pool.size())])
+	return String(pool[posmod(h + (seed_offset & 1), pool.size())])
 
 
 static func _place_world_fan(p: Plan, fan: Dictionary, rect: Rect2, rows: Array, kit: Dictionary, cells: Dictionary, lane_mask := {}) -> void:
@@ -739,14 +739,14 @@ static func _place_world_fan(p: Plan, fan: Dictionary, rect: Rect2, rows: Array,
 	# 1. Fine stuff / scree right beyond the cliffs skirt (5..11 m out), dense.
 	for _i in p.rng.randi_range(5, 8):
 		var pool: Array = tufts if (not tufts.is_empty() and p.rng.randf() < 0.25) else c_smalls
-		var sm_id: String = pool[p.rng.randi() % pool.size()]
+		var sm_id: String = pool[posmod(p.rng.randi(), pool.size())]
 		for _a in 4:
 			var at := foot + Vector2.from_angle(base_ang + p.rng.randf_range(-0.68, 0.68)) * p.rng.randf_range(5.0, 11.5)
 			if _place_world_piece(p, sm_id, at, rect, rows, cells, placed, _near_ride_line(rows, at, 14.0, lane_mask), 0.65):
 				break
 	# 2. Middle stones fanning further out (10..17 m), thinning.
 	for _i in p.rng.randi_range(3, 5):
-		var mid_id: String = c_mids[p.rng.randi() % c_mids.size()]
+		var mid_id: String = c_mids[posmod(p.rng.randi(), c_mids.size())]
 		for _a in 4:
 			var at := foot + Vector2.from_angle(base_ang + p.rng.randf_range(-0.62, 0.62)) * p.rng.randf_range(10.0, 17.5)
 			if _place_world_piece(p, mid_id, at, rect, rows, cells, placed, _near_ride_line(rows, at, 14.0, lane_mask), 0.68):
@@ -756,12 +756,12 @@ static func _place_world_fan(p: Plan, fan: Dictionary, rect: Rect2, rows: Array,
 		var block_at := foot + Vector2.from_angle(base_ang + p.rng.randf_range(-0.55, 0.55)) * p.rng.randf_range(15.0, 25.0)
 		var near_line := _near_ride_line(rows, block_at, 14.0, lane_mask)
 		var pool: Array = c_mids if near_line else c_anchors
-		var bid: String = pool[p.rng.randi() % pool.size()]
+		var bid: String = pool[posmod(p.rng.randi(), pool.size())]
 		if not _place_world_piece(p, bid, block_at, rect, rows, cells, placed, near_line, 0.72):
 			continue
 		var reach: float = placed[-1].z
 		for _s in p.rng.randi_range(2, 4):
-			var sid: String = c_smalls[p.rng.randi() % c_smalls.size()]
+			var sid: String = c_smalls[posmod(p.rng.randi(), c_smalls.size())]
 			for _a in 3:
 				var sat := block_at + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * (reach + p.rng.randf_range(0.2, 2.2))
 				if _place_world_piece(p, sid, sat, rect, rows, cells, placed, _near_ride_line(rows, sat, 14.0, lane_mask), 0.60):
@@ -783,15 +783,15 @@ static func _place_scrap_pile(p: Plan, site: Vector2, rect: Rect2, rows: Array, 
 		return false
 	var placed: Array = []
 	var pile_cells := {}
-	var big_id: String = big_pool[p.rng.randi() % big_pool.size()]
+	var big_id: String = big_pool[posmod(p.rng.randi(), big_pool.size())]
 	if not _place_world_piece(p, big_id, anchor, rect, rows, pile_cells, placed, false, 0.22):
 		return false
 	# Pack 4..14 more pieces right up against the big piece so they touch in a single pile (5..15 total).
 	var extras := p.rng.randi_range(4, 14)
 	for _i in extras:
-		var sid: String = scrap_pool[p.rng.randi() % scrap_pool.size()]
+		var sid: String = scrap_pool[posmod(p.rng.randi(), scrap_pool.size())]
 		for _a in 6:
-			var ref: Vector3 = placed[p.rng.randi() % placed.size()]
+			var ref: Vector3 = placed[posmod(p.rng.randi(), placed.size())]
 			var ref_pos := Vector2(ref.x, ref.y)
 			var at := ref_pos + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * p.rng.randf_range(0.35, ref.z * 0.95 + 0.55)
 			if _place_world_piece(p, sid, at, rect, rows, pile_cells, placed, false, 0.22):
@@ -839,13 +839,13 @@ static func _place_world_piece(p: Plan, id: String, at: Vector2, rect: Rect2, ro
 
 static func _place_cluster(p: Plan, centre: Vector2, rect: Rect2, rows: Array, lists: Dictionary) -> void:
 	var placed: Array = []
-	var anchor: String = ANCHORS[p.rng.randi() % ANCHORS.size()]
+	var anchor: String = ANCHORS[posmod(p.rng.randi(), ANCHORS.size())]
 	_place_piece(p, anchor, centre, ANCHOR_SCALE[anchor], rect, rows, lists, placed)
 	if placed.is_empty():
 		return
 	var reach: float = placed[0].z
 	for i in p.rng.randi_range(CLUSTER_SMALL.x, CLUSTER_SMALL.y):
-		var kit_name: String = SMALL[p.rng.randi() % SMALL.size()]
+		var kit_name: String = SMALL[posmod(p.rng.randi(), SMALL.size())]
 		for attempt in 4:
 			var at := centre + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * (reach + p.rng.randf_range(0.2, 3.2))
 			if _place_piece(p, kit_name, at, SMALL_SCALE[kit_name], rect, rows, lists, placed):
@@ -854,7 +854,7 @@ static func _place_cluster(p: Plan, centre: Vector2, rect: Rect2, rows: Array, l
 static func _place_piece(p: Plan, kit_name: String, at: Vector2, span: Vector2, rect: Rect2, rows: Array, lists: Dictionary, placed: Array) -> bool:
 	var size := p.rng.randf_range(span.x, span.y)
 	var stretch := Vector3(p.rng.randf_range(0.9, 1.15), p.rng.randf_range(0.9, 1.15), p.rng.randf_range(0.9, 1.15)) * size
-	var footprint: float = KIT_FOOTPRINT[kit_name] * size * 0.5
+	var footprint: float = float(KIT_FOOTPRINT[kit_name]) * size * 0.5
 	if not rect.grow(-4.0).has_point(at) or _normal(p, at.x, at.y).y < 0.85 or blocked(rows, at, footprint) != "" or p.over_sky(at.x, at.y):
 		return false
 	for other: Vector3 in placed:
@@ -886,38 +886,38 @@ static func keepouts(map, stage: int) -> Array:
 		if width > 40.0:
 			# Full-width step lips run transversely; a radius = width/2 circle would wipe the whole map.
 			var perp := Vector2(-dir.y, dir.x)
-			var lip := _row("kicker ramp", [kicker.at - perp * width * 0.5, kicker.at + perp * width * 0.5], klen * 0.5 + 4.0, true)
+			var lip := _row("kicker ramp", [(kicker.at as Vector2) - perp * width * 0.5, (kicker.at as Vector2) + perp * width * 0.5], klen * 0.5 + 4.0, true)
 			lip["no_edge"] = true
 			rows.append(lip)
 		else:
-			rows.append(_row("kicker ramp", [kicker.at - dir * klen, kicker.at + dir * 5.0], width * 0.5 + 3.0, true))
+			rows.append(_row("kicker ramp", [(kicker.at as Vector2) - dir * klen, (kicker.at as Vector2) + dir * 5.0], width * 0.5 + 3.0, true))
 	for slot in map.gate_slots:
 		rows.append(_row("reward gate slot", [slot.at], 6.0))
 	for site in map.activity_sites:
 		rows.append(_row("activity site", [site.at], 11.0))
 	for row in Interactables.PLACEMENTS.get(stage, []):
 		rows.append(_row("device", [row.at], 7.0))
-	if "park" in map and map.park is Dictionary:
+	if map.get("park") is Dictionary:
 		# A cut beside a routed slope looks like a cliff foot to the clutter planner.
 		# Reserve the riding line down the ramp, leaving its shoulders open to scatter.
 		for row in map.park.get("park_rows", []):
-			if row.get("element", "") == "half_pipe" and String(row.get("recipe", "")).begins_with("liner_"):
+			if String(row.get("element", "")) == "half_pipe" and String(row.get("recipe", "")).begins_with("liner_"):
 				var pipe := Stamps.frame(row)
-				var half_pipe_run: Vector2 = pipe.along * pipe.length * 0.5
-				rows.append(_row("half pipe", [pipe.at - half_pipe_run, pipe.at + half_pipe_run], pipe.width * 0.5 + 1.5, true))
+				var half_pipe_run: Vector2 = (pipe.along as Vector2) * float(pipe.length) * 0.5
+				rows.append(_row("half pipe", [(pipe.at as Vector2) - half_pipe_run, (pipe.at as Vector2) + half_pipe_run], float(pipe.width) * 0.5 + 1.5, true))
 				continue
-			if row.get("stamp") != "talus_ramp" or row.get("routes", []).is_empty():
+			if String(row.get("stamp", "")) != "talus_ramp" or row.get("routes", []).is_empty():
 				continue
 			var ramp := Stamps.frame(row)
-			var half_run: Vector2 = ramp.along * ramp.length * 0.5
-			rows.append(_row("talus ramp", [ramp.at - half_run, ramp.at + half_run], ParkMap.LANE_REACH_M))
+			var half_run: Vector2 = (ramp.along as Vector2) * float(ramp.length) * 0.5
+			rows.append(_row("talus ramp", [(ramp.at as Vector2) - half_run, (ramp.at as Vector2) + half_run], ParkMap.LANE_REACH_M))
 		var crew := AmbientKinds.pipe_crew(String(map.park.get("map", "")))
 		if not crew.is_empty():
 			rows.append(_row("workers on their pipe", [Vector2(crew["at"][0], crew["at"][1])], float(crew["keep_m"])))
 		for group in map.park.get("smash_rows", []):
 			for spot in group["at"]:
 				rows.append(_row("thing to smash", [Vector2(float(spot[0]), float(spot[1]))], 6.0))
-	if map.get_script() == Reach:
+	if is_same(map.get_script(), Reach):
 		rows.append_array(pilot_rows(load_routes()))
 		rows.append(_arc_row("sweeper ramp", Reach.SWEEP_CENTRE, Reach.SWEEP_ARC, Reach.SWEEP_WIDTH + Reach.SWEEP_BANK, Reach.SWEEP_FROM, Reach.SWEEP_TO))
 		rows.append(_arc_row("berm ramp", Reach.BERM_CENTRE, Reach.BERM_RADIUS, Reach.BERM_WIDTH + Reach.BERM_BANK, Reach.BERM_FROM, Reach.BERM_TO))
@@ -964,7 +964,7 @@ static func _row(what: String, points: Array, radius: float, ride := false) -> D
 
 static func covers(map) -> Array:
 	var rows := []
-	if "park" in map and map.park is Dictionary:
+	if map.get("park") is Dictionary:
 		for row in map.park.get("park_rows", []):
 			if ParkRecipes.lines_ground(row):
 				var margin := 1.5 if row.get("element", "") == "half_pipe" else 0.5

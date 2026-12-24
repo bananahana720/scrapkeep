@@ -44,9 +44,19 @@ func ore() -> StandardMaterial3D:
 	return mat
 
 
-# The planks and logs, at the value the park's shared material table gives strut timber.
+# The planks and logs: weathered, and well under the cream, so nothing on a ramp is as bright as what there is to hit.
 func sleeper() -> StandardMaterial3D:
-	return _surface("w2_timber_shoring", Color(1.12, 1.08, 1.04), 2.4, false)
+	return _surface("w2_timber_shoring", Color(0.56, 0.51, 0.47), 2.4, false)
+
+
+# The skip's riveted sides. The mesh lays the picture itself, so its rust runs down the slope.
+func skip_iron() -> StandardMaterial3D:
+	var mat := _surface("w2_quarry_iron", Color(0.5, 0.43, 0.39), 1.0, false)
+	mat.uv1_triplanar = false
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.metallic = 0.35
+	return mat
 
 
 # Worn cream paint: what the player can use.
@@ -323,6 +333,107 @@ static func beam(faces: PackedVector3Array, spine: Array, wide: float, thick: fl
 			faces.append_array([rings[k][i], rings[k][j], rings[k + 1][j], rings[k][i], rings[k + 1][j], rings[k + 1][i]])
 	for ring: Array in [rings[0], rings[-1]]:
 		faces.append_array([ring[0], ring[1], ring[2], ring[0], ring[2], ring[3]])
+
+
+const IRON_TILE := 6.0
+const IRON_ROWS := 6
+const RIB_EVERY := 2.8
+const RIB_WIDE := 0.5
+const RIB_THICK := 0.36
+const RIVET_GAP := 0.85
+const RIVET := 0.13
+const BARE_IRON := Vector2(0.3, 0.45)
+const RIB_TONE := Color(0.74, 0.7, 0.68)
+const WORN_TONE := Color(1.6, 1.55, 1.5)
+const RUST_TONE := Color(0.95, 0.52, 0.3)
+const FOOT_TONE := Color(0.5, 0.44, 0.4)
+
+
+# One riveted side of a skip. `edge` and `foot` are the points along its top and along the ground: plates between
+# them, ribs down it, a rail along the top with its edge worn bright, and rust where water runs off the rail.
+static func skip_side(edge: Array, foot: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var long := 0.0
+	var next_rib := 0.4
+	var up := _off_side(edge, foot)
+	for k in edge.size() - 1:
+		var step: float = edge[k].distance_to(edge[k + 1])
+		for j in IRON_ROWS:
+			var corners := []
+			for at: Array in [[k, j], [k + 1, j], [k + 1, j + 1], [k, j + 1]]:
+				var share := float(at[1]) / IRON_ROWS
+				var top: Vector3 = edge[at[0]]
+				var low: Vector3 = foot[at[0]]
+				var uv := Vector2(long + (step if at[0] > k else 0.0), top.distance_to(low) * share) / IRON_TILE
+				corners.append([top.lerp(low, share), uv, _rusted(at[0], share)])
+			for i in [0, 1, 2, 0, 2, 3]:
+				_corner(st, corners[i][0], corners[i][1], corners[i][2])
+		if long + step >= next_rib:
+			var share := (next_rib - long) / step
+			_rib(st, edge[k].lerp(edge[k + 1], share), foot[k].lerp(foot[k + 1], share), (edge[k + 1] - edge[k]).normalized(), up)
+			next_rib += RIB_EVERY
+		long += step
+	_iron_beam(st, edge, 0.5, 0.3, up, RIB_TONE)
+	_iron_beam(st, edge.map(func(at: Vector3) -> Vector3: return at + up * 0.14), 0.16, 0.06, up, WORN_TONE)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+# The upright plates that close a skip's ends.
+static func skip_end(faces: PackedVector3Array, side: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for at in faces:
+		_corner(st, at, Vector2(at.dot(side), -at.y) / IRON_TILE, Color.WHITE)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _corner(st: SurfaceTool, at: Vector3, uv: Vector2, tone: Color) -> void:
+	st.set_uv(uv)
+	st.set_color(tone)
+	st.add_vertex(at)
+
+
+# The way a side faces, away from the ground under it.
+static func _off_side(edge: Array, foot: Array) -> Vector3:
+	var middle := edge.size() / 2
+	var up: Vector3 = (edge[-1] - edge[0]).cross(foot[middle] - edge[middle]).normalized()
+	return up if up.y > 0.0 else -up
+
+
+# Rust starts at the rail and runs down, further in some places than in others. The foot is dark with dirt.
+static func _rusted(k: int, share: float) -> Color:
+	var runs := 0.2 + 0.75 * absf(sin(k * 2.7 + 0.6))
+	var rust := clampf(1.0 - share / runs, 0.0, 1.0) * (0.45 + 0.55 * absf(sin(k * 1.9)))
+	return Color.WHITE.lerp(RUST_TONE, rust).lerp(FOOT_TONE, smoothstep(0.65, 1.0, share))
+
+
+static func _rib(st: SurfaceTool, top: Vector3, low: Vector3, along: Vector3, up: Vector3) -> void:
+	_iron_beam(st, [top, low], RIB_WIDE, RIB_THICK, up, RIB_TONE)
+	_iron_beam(st, [top + up * RIB_THICK * 0.5, low + up * RIB_THICK * 0.5], 0.1, 0.05, up, WORN_TONE)
+	var count := int(top.distance_to(low) / RIVET_GAP)
+	for k in count:
+		for hand in [-1.0, 1.0]:
+			var at: Vector3 = top.lerp(low, (k + 0.5) / count) + along * RIB_WIDE * 0.95 * hand
+			for i in 6:
+				var a := along.rotated(up, TAU * i / 6.0) * RIVET
+				var b := along.rotated(up, TAU * (i + 1) / 6.0) * RIVET
+				for point: Vector3 in [at + a, at + b, at + up * RIVET * 0.8]:
+					_corner(st, point, BARE_IRON, RIB_TONE)
+
+
+static func _iron_beam(st: SurfaceTool, spine: Array, wide: float, thick: float, up: Vector3, tone: Color) -> void:
+	var faces := PackedVector3Array()
+	beam(faces, spine, wide, thick, up)
+	for k in faces.size():
+		# A sliver of the bare plate, so the paint has a direction to lie in.
+		_corner(st, faces[k], BARE_IRON + Vector2(0.02 * (k % 3), 0.02 * (k % 2)), tone)
 
 
 # The top of a hoist cage: a pitched iron roof on a hoop, bars below it and four corner rods down to the floor.
