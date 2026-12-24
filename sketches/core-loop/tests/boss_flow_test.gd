@@ -297,9 +297,15 @@ func _chase() -> void:
 			continue
 		if _boss.phase_clock > WINDED_SECONDS:
 			fastest = maxf(fastest, _boss.scooter_speed())
+			# advance() moved him a long way inside one step, and a body set down like that passes through the ball
+			# until the step after.
+			await physics_frame
+			await physics_frame
 			Harness.put_ball(_game, _boss.scooter.global_position + Vector3.UP * 1.8)
-			await physics_frame
-			await physics_frame
+			for wait in 6:
+				await physics_frame
+				if _game.player.touches(_boss.scooter):
+					break
 			_flee_until = _boss.clock + Works.FLEE_S + 0.2
 		_boss.advance(DT)
 	if T.plant_active("--plant-fast-scooter"):
