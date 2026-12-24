@@ -318,7 +318,7 @@ func _dead_hands_leave() -> void:
 # Only somebody who comes from work is turned back. What turns or leans a machine
 # in a fight or on a hook is left alone.
 func _who_never_worked_keeps_its_turn() -> void:
-	_start_over()
+	await _start_over()
 	var way := Vector3(0.2, 1.2, 0.3)
 	var at: Vector3 = game.ctx.terrain.drop_point(ball.x + 30.0, ball.z, 1.5)
 	var enemy = game.combat.spawn_enemy("chaser", at)
