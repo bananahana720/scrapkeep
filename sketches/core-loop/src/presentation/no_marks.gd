@@ -5,21 +5,23 @@ extends Node3D
 
 # Metres, for a ball's blow. The dust in it is about as wide as the ball's glass, the room round it is for what falls.
 const PUFF_M := Vector2(2.6, 2.0)
-const PUFF_S := 0.7
+const PUFF_S := 0.8
 const PUFF_OPEN_S := 0.12
-const PUFF_FADE_S := 0.3
+const PUFF_FADE_S := 0.45
 const SCRAPE_M := Vector2(1.5, 0.6)
 const SCRAPE_HOLD_S := 0.8
 const SCRAPE_S := 1.1
-# Metres above the point struck, where the ball does not cover it.
-const LIFT_M := 1.9
+# Metres above the point struck, where the ball does not cover it. The scrape stands this much higher still,
+# clear of the dust that falls from under it.
+const LIFT_M := 1.5
+const SCRAPE_ABOVE_M := 0.55
 # A shot's marks do not come lower or grow smaller on the plate than this share of a ball's.
 const LEAST_SHARE := 0.65
 # Metres the puff comes back off the plate as it opens.
 const OFF_M := 0.35
 const DUST := Color("cdc3ae")
 const SHADE := Color("564c43")
-# The scratch is pale metal in a dark groove, so it stands out from a dark plate and from a light one.
+# A dark gouge with a lip of pale metal under it, so one of the two stands out from any plate.
 const SCRATCH := Color("cbc8bd")
 const GROOVE := Color("1d1916")
 const KEPT := 3
@@ -54,21 +56,26 @@ void fragment() {
 	// Metres from the middle of the quad, mirrored so one puff leans left and the next right.
 	vec2 p = vec2((UV.x - 0.5) * size.x * side, (0.5 - UV.y) * size.y);
 	float spread = mix(0.5, 1.0, open) + 0.2 * age;
-	vec2 q = vec2(p.x / spread, (p.y - 0.5 + 0.5 * age) * (1.0 + 0.5 * age));
+	vec2 q = vec2(p.x / spread, (p.y - 0.5 + 0.7 * age) * (1.0 + 0.6 * age));
 	float d = min(blot(q, vec2(-0.3, 0.02), vec2(0.6, 0.38)), blot(q, vec2(0.3, -0.05), vec2(0.64, 0.27)));
 	d = min(d, blot(q, vec2(0.86, -0.13), vec2(0.27, 0.15)));
-	d += 0.09 * sin(q.x * 14.0 + 1.3) * sin(q.y * 17.0) + 0.07 * sin(q.x * 7.0 - q.y * 9.0);
+	// Ragged and grainy, so it is dry dirt and no cloud.
+	d += 0.17 * sin(q.x * 17.0 + 1.3) * sin(q.y * 21.0) + 0.1 * sin(q.x * 9.0 - q.y * 13.0);
+	float grain = smoothstep(0.0, 0.6, sin(q.x * 23.0 + 2.0 * sin(q.y * 17.0)) * sin(q.y * 29.0 + 2.0 * sin(q.x * 13.0)));
 	float a = alpha * (1.0 - smoothstep(0.75, 1.05, d));
 	// Heavy underneath.
-	vec3 colour = mix(dust.rgb, shade.rgb, (1.0 - smoothstep(-0.22, 0.1, q.y)) * 0.7);
-	for (int i = 0; i < 6; i++) {
+	vec3 colour = mix(dust.rgb, shade.rgb, (1.0 - smoothstep(-0.22, 0.1, q.y)) * 0.7 + 0.25 * grain);
+	// Dark crumbs of many sizes leave the underside one after another.
+	for (int i = 0; i < 8; i++) {
 		float n = float(i);
-		float t = max(0.0, age - 0.035 * mod(n * 3.0, 5.0));
-		vec2 at = vec2((-0.68 + 0.28 * n + 0.09 * sin(n * 7.3)) * spread, 0.28 - 0.3 * t - 2.6 * t * t);
-		float r = 0.085 + 0.025 * sin(n * 5.1 + 2.0);
-		float away = distance(p * vec2(1.0, 0.75), at * vec2(1.0, 0.75));
-		float crumb = (1.0 - smoothstep(r * 0.85, r, away)) * smoothstep(-0.8, -0.55, at.y) * step(0.001, t);
-		colour = mix(colour, mix(dust.rgb, shade.rgb, smoothstep(r * 0.45, r * 0.65, away)), crumb);
+		float t = max(0.0, age - 0.03 * mod(n * 5.0, 8.0));
+		vec2 at = vec2((-0.72 + 0.2 * n + 0.11 * sin(n * 7.3)) * spread, 0.3 - 0.18 * sin(n * 4.1) - 0.6 * t - 2.2 * t * t);
+		float r = 0.075 + 0.05 * fract(n * 0.618);
+		// Lopsided bits, each turned its own way.
+		vec2 off = p - at;
+		float away = max(length(off), 1.25 * abs(dot(off, vec2(cos(n * 2.3), sin(n * 2.3)))));
+		float crumb = (1.0 - smoothstep(r * 0.8, r, away)) * smoothstep(-0.85, -0.6, at.y) * step(0.001, t);
+		colour = mix(colour, mix(shade.rgb, dust.rgb, mod(n, 3.0) * 0.2), crumb);
 		a = max(a, crumb);
 	}
 	ALBEDO = colour;
@@ -88,16 +95,15 @@ void fragment() {
 	float dark = 0.0;
 	// Three strokes side by side, each its own length.
 	for (int i = 0; i < 3; i++) {
-		float n = float(i);
-		vec3 stroke = i == 0 ? vec3(-0.12, 0.17, 0.5) : (i == 1 ? vec3(0.04, 0.0, 0.68) : vec3(-0.02, -0.17, 0.42));
+		vec3 stroke = i == 0 ? vec3(-0.12, 0.18, 0.5) : (i == 1 ? vec3(0.04, 0.0, 0.68) : vec3(-0.02, -0.17, 0.42));
 		float along = (p.x - stroke.x) / stroke.z;
 		float taper = max(0.0, 1.0 - along * along);
-		float off = abs(p.y - stroke.y + 0.012 * sin(p.x * 23.0 + n * 2.0));
-		float wide = 0.045 * sqrt(taper);
-		pale = max(pale, (1.0 - smoothstep(wide * 0.6, wide + 0.0001, off)) * step(0.001, taper));
-		dark = max(dark, (1.0 - smoothstep(wide * 1.7, wide * 2.1 + 0.0001, off)) * step(0.001, taper));
+		float wide = 0.052 * sqrt(taper);
+		float here = step(0.001, taper);
+		dark = max(dark, (1.0 - smoothstep(wide * 0.7, wide + 0.0001, abs(p.y - stroke.y))) * here);
+		pale = max(pale, (1.0 - smoothstep(wide * 0.3, wide * 0.5 + 0.0001, abs(p.y - stroke.y + wide * 1.3))) * here);
 	}
-	ALBEDO = mix(groove.rgb, scratch.rgb, pale);
+	ALBEDO = mix(scratch.rgb, groove.rgb, dark);
 	ALPHA = alpha * max(dark, pale);
 }
 """
@@ -172,7 +178,7 @@ func stamp(target: Node3D, at: Vector3, back: Vector3, share := 1.0) -> void:
 	# It goes where the machine goes, and is drawn the puff's way: a decal does not take on a machine's plates.
 	var scrape := _make_scrape()
 	target.add_child(scrape)
-	scrape.global_position = spot
+	scrape.global_position = spot + Vector3.UP * SCRAPE_ABOVE_M * on_plate
 	scrape.scale = Vector3.ONE * on_plate
 	_scrapes.append({"node": scrape, "age": 0.0})
 	while _puffs.size() > KEPT:
