@@ -339,6 +339,11 @@ func seat_ground_line(ground: Callable) -> void:
 	ground_line.lie_on(ground, spans[0].x)
 
 
+# A place on the left of the mouth's front edge, this far outside its wing. Its height is the floor's.
+func beside_mouth(off: float) -> Vector3:
+	return line.at(mouth_m) - line.side(mouth_m) * (half_width(mouth_m) + off)
+
+
 func wall_height() -> float:
 	return radius * (1.0 - cos(deg_to_rad(arc_deg)))
 

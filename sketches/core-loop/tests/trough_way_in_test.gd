@@ -76,6 +76,9 @@ func _ride(plan: Array, whole: bool) -> void:
 	while not _course.ready_to_ride():
 		await physics_frame
 	var line = _course.trough.line
+	var sign_at: Vector3 = _site.view.sign_post.global_position
+	var sign_on: Vector3 = line.locate(sign_at)
+	_t.check("(c) the sign stands on the ground beside the mouth, not in the way", absf(sign_on.y) > _course.trough.half_width(sign_on.x) + 1.0 and absf(sign_at.y - _game.ctx.terrain.height(sign_at.x, sign_at.z)) < 0.1, str(sign_on))
 	var name := "%.0f m/s, %.0f m off the middle: " % [plan[0], plan[1]]
 	var from: float = _course.trough.mouth_m - ROLL_IN_M
 	var at: Vector3 = line.at(from) + line.side(from) * float(plan[1])
