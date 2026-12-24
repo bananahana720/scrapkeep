@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -1035,5 +1035,99 @@ test("lets GitHub reads through and asks for every GitHub call that can change s
     "gh repo",
   ]) {
     assert.equal(decide(cmd), "ask", `Expected ask for: ${cmd}`);
+  }
+});
+
+test("lets other linked worktrees of the same repository be edited, not the main folder, other repositories or whole worktrees", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-sibling-hook-"));
+  const git = (dir, ...args) => {
+    const run = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+  };
+  try {
+    const [main, other, mine, sibling, foreign, forged] = [
+      "main",
+      "other",
+      "mine",
+      "sibling",
+      "foreign",
+      "forged",
+    ].map((name) => path.join(tmp, name));
+    for (const repo of [main, other]) {
+      mkdirSync(path.join(repo, "src"), { recursive: true });
+      writeFileSync(path.join(repo, "src/app.js"), "export const x = 1;\n");
+      git(repo, "init", "-q");
+      git(repo, "add", "-A");
+      git(
+        repo,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-qm",
+        "start",
+        "--no-verify",
+      );
+    }
+    git(main, "worktree", "add", "-q", "--detach", mine);
+    git(main, "worktree", "add", "-q", "--detach", sibling);
+    git(other, "worktree", "add", "-q", "--detach", foreign);
+    symlinkSync(path.join(main, "src"), path.join(sibling, "out"));
+    mkdirSync(forged);
+    writeFileSync(path.join(forged, ".git"), readFileSync(path.join(sibling, ".git")));
+
+    const shell = (cmd, cwd = mine) =>
+      evaluateHook({ toolCall: { name: "run_command", args: { CommandLine: cmd } }, cwd }).decision;
+    const edit = (file) =>
+      evaluateHook({ toolCall: { name: "write_file", args: { Path: file } }, cwd: mine }).decision;
+
+    for (const cmd of [
+      `cp a.gd ${sibling}/src/a.gd`,
+      `sed -i 's/1/2/' ${sibling}/src/app.js`,
+      `rm ${sibling}/src/app.js`,
+      `mkdir -p ${sibling}/src/new/deep`,
+      `echo x > ${sibling}/src/new.js`,
+      `git -C ${sibling} commit -m fix`,
+      `git -C ${sibling} add src/app.js`,
+    ]) {
+      assert.equal(shell(cmd), "allow", `Expected allow for: ${cmd}`);
+      assert.equal(shell(cmd, main), "allow", `Expected allow from the main folder for: ${cmd}`);
+    }
+    assert.equal(edit(path.join(sibling, "src/app.js")), "allow");
+
+    for (const cmd of [
+      `cp a.gd ${main}/src/a.gd`,
+      `rm ${main}/src/app.js`,
+      `git -C ${main} commit -m fix`,
+      `cp a.gd ${foreign}/src/a.gd`,
+      `git -C ${foreign} commit -m fix`,
+      `rm -r ${sibling}`,
+      `rm -r ${sibling}/*`,
+      `mv ${sibling} /tmp/gone`,
+      `rm ${sibling}/.git`,
+      `echo x > ${sibling}/out/app.js`,
+      `echo x > ${forged}/a.js`,
+      `git -C ${sibling} checkout .`,
+      `git -C ${sibling} restore .`,
+      `git -C ${sibling} reset -q`,
+      `git -C ${sibling} clean -d`,
+      `git -C ${sibling} stash`,
+      `git -C ${sibling} switch x`,
+      `git -C ${sibling} rm src/app.js`,
+      `git -C ${sibling} config user.name x`,
+    ]) {
+      assert.equal(shell(cmd), "ask", `Expected ask for: ${cmd}`);
+    }
+    for (const file of [
+      path.join(main, "src/app.js"),
+      path.join(foreign, "src/app.js"),
+      path.join(sibling, "out/app.js"),
+      path.join(sibling, ".git"),
+    ]) {
+      assert.equal(edit(file), "ask", `Expected ask for editing ${file}`);
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });

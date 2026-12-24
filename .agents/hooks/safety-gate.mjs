@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mayChangeGitHub } from "./github-reads.mjs";
+import { isSiblingCheckout } from "./sibling-checkout.mjs";
 import { queueRefusal, shellWords } from "./queue-rule.mjs";
 
 // quirk: The pattern also covers the folders above the saves; engine builds and export templates in there stay open for tools.
@@ -44,6 +45,18 @@ const GIT_MUTATING_SUBCOMMANDS = new Set([
   "switch",
   "tag",
 ]);
+const GIT_WORK_KEEPING_SUBCOMMANDS = new Set([
+  "add",
+  "am",
+  "apply",
+  "cherry-pick",
+  "commit",
+  "merge",
+  "mv",
+  "pull",
+  "revert",
+]);
+const REMOVE_CMDS = new Set(["rm", "rmdir", "mv"]);
 const DIRECT_MUTATE_CMDS = new Set(["rm", "mkdir", "rmdir", "touch", "truncate", "tee"]);
 const MODE_MUTATE_CMDS = new Set(["chmod", "chown", "chgrp"]);
 const DEST_MUTATE_CMDS = new Set(["cp", "mv", "ln", "rsync", "install"]);
@@ -391,7 +404,7 @@ function isInsideTmp(absPath) {
   );
 }
 
-function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
+function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot, how = {}) {
   const text = String(rawPath ?? "").trim();
   if (!text) return null;
   if (text === "/dev/null" || text.startsWith("/dev/") || /^&\d+$/.test(text)) return null;
@@ -436,6 +449,7 @@ function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
 
   const targetRepo = findRepoRootForPath(absPath);
   if (targetRepo && repoRoot && path.resolve(targetRepo) !== path.resolve(repoRoot)) {
+    if (!how.discards && isSiblingCheckout(absPath, targetRepo, repoRoot, how)) return null;
     return "Modifying another git repository outside this repo root requires explicit user approval.";
   }
 
@@ -1080,7 +1094,10 @@ export function evaluateHook(
 
       const git = parseGitInvocation(parsed);
       for (const target of extractShellMutationTargets(seg, parsed, git)) {
-        const externalReason = classifyExternalWriteTarget(target, baseCwd, repoRoot);
+        const externalReason = classifyExternalWriteTarget(target, baseCwd, repoRoot, {
+          discards: Boolean(git) && !GIT_WORK_KEEPING_SUBCOMMANDS.has(git.subcommand),
+          removes: REMOVE_CMDS.has(parsed.cmdName),
+        });
         if (externalReason) {
           askReason ??= externalReason;
         }
