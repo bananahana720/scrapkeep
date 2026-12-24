@@ -9,9 +9,9 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 
-const FLAP_SIZE := Vector3(3.60, 0.18, 3.80)
-const FLAP_CENTER_Y := 1.20
-const FLAP_CENTER_Z := 0.23
+const FLAP_SIZE := Vector3(3.60, 0.34, 3.80)
+const FLAP_CENTER_Y := 1.08
+const FLAP_CENTER_Z := 0.18
 const FLAP_PITCH := 0.650
 
 const PLATE_RADIUS := 3.6

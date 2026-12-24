@@ -5,6 +5,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Attack facts, packet 1 (DESIGN-NOTES, "Attack facts, enemies"): a mapped enemy's attack
@@ -62,6 +63,7 @@ var _lobber_arm_bone := -1
 
 
 func _initialize() -> void:
+	EnemyClips.headless = true
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -275,7 +277,7 @@ func _observe_charge(lobber) -> void:
 		if _lobber_arm_bone < 0 and skel != null:
 			_lobber_arm_bone = skel.find_bone("LobberArm")
 			if _lobber_arm_bone >= 0:
-				_lobber_arm_rest = skel.get_bone_rest(_lobber_arm_bone).basis.get_rotation_quaternion()
+				_lobber_arm_rest = skel.get_bone_pose_rotation(_lobber_arm_bone)
 		if _lobber_arm_bone >= 0 and skel != null:
 			var angle := _lobber_arm_rest.angle_to(skel.get_bone_pose_rotation(_lobber_arm_bone))
 			_lobber_arm_peak_rad = maxf(_lobber_arm_peak_rad, angle)

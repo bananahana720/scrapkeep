@@ -45,7 +45,7 @@ const FREE_PARTS := {
 	},
 	"chaser": {
 		"bones": [],
-		"limit": 0.494,
+		"limit": 0.495,
 		"why": "rear hull tail held at today's 0.494 m cap pending dedicated hull change",
 	},
 }

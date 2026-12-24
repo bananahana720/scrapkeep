@@ -553,6 +553,8 @@ func _machine_pad_y(enemy, index: int) -> float:
 
 
 func _machine_windup(rate: int) -> void:
+	var prev_clips := EnemyClips.headless
+	EnemyClips.headless = true
 	MachineBody.enabled = true
 	var enemy = _spawn()
 	enemy.set_physics_process(false)
@@ -561,11 +563,12 @@ func _machine_windup(rate: int) -> void:
 	if not has_machine:
 		enemy.free()
 		MachineBody.enabled = false
+		EnemyClips.headless = prev_clips
 		return
 	enemy.machine.set_physics_process(false)
+	_warn(enemy)
 	if T.plant_active("--plant-brute-windup"):
 		enemy.warn_seconds += 0.25
-	_warn(enemy)
 	var ring = enemy.telegraph()
 	var center: Vector3 = ring.center
 	var want_r: float = enemy.grown(enemy.SLAM_RADIUS)
@@ -609,6 +612,7 @@ func _machine_windup(rate: int) -> void:
 			_machine_pad_y(enemy, 0), _machine_pad_y(enemy, 1)])
 	enemy.free()
 	MachineBody.enabled = false
+	EnemyClips.headless = prev_clips
 
 
 func _run() -> void:
