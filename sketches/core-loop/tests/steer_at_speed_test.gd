@@ -1,8 +1,11 @@
 extends SceneTree
 
-# A hand on W+D or W+A still turns the ball above cruise, and below cruise nothing changed.
+# A hand on W+D or W+A still turns the ball from about 10 m/s on, ever less as it gets faster. Below that nothing
+# changed, and W, A and D alone are the old ones up to cruise.
 # PLANT --plant-faded-steer -> [a push half across turns the ball at speed]
-# PLANT --plant-kick-at-cruise -> [the push has no step at cruise]
+# PLANT --plant-kick-at-cruise -> [the push has no step at 10 m/s or at cruise]
+# PLANT --plant-open-alone -> [W, A and D alone push as before up to cruise, bit for bit]
+# PLANT --plant-shut-at-cruise -> [W+D never turns harder at 20 than at 14]
 # PLANT --plant-sprint-snap -> [a rolling ball's turn has no jump when a sprint ends]
 
 const T := preload("res://tests/support/t.gd")
@@ -27,6 +30,9 @@ const BANK_AT := Vector3(0.0, 500.0, 0.0)
 const SPRINT_S := 0.4
 const MOST_JUMP := 25.0
 const FAST := [20, 25, 30, 40]
+const MID := [10, 12, 14, 17]
+# Slower than this no key changed.
+const SLOW := 10.0
 # W+D turned the ball 0 degrees from 25 m/s up while D alone turned it 28.
 const SHARE_OF_D := 0.75
 
@@ -38,7 +44,8 @@ var _done := {}
 
 
 func _initialize() -> void:
-	_rules_below_cruise()
+	_rules_when_slow()
+	_alone()
 	_rules_above_cruise()
 	_no_step()
 	_other_pushes()
@@ -101,25 +108,49 @@ func _old_push(state, tuning, deg: float, brake := false) -> Vector3:
 	return wish * tuning.f("drive_accel") * head * scale
 
 
-func _rules_below_cruise() -> void:
+func _rules_when_slow() -> void:
 	var tuning = _tuning()
 	var off_by := 0
 	var checked := 0
 	for sprint in [1.0, 1.25]:
 		for grounded in [true, false]:
 			for brake in [true, false]:
-				for step in 141:
-					var state = _state(0.1 * step * sprint, grounded, sprint)
+				for step in 101:
+					var state = _state(SLOW * 0.01 * step * sprint, grounded, sprint)
 					for deg in range(-180, 181, 5):
 						checked += 1
 						if _push(state, tuning, deg, brake) != _old_push(state, tuning, deg, brake):
 							off_by += 1
-	t.check("up to cruise every push is the old one, bit for bit", off_by == 0, "%d of %d differ" % [off_by, checked])
+	t.check("up to 10 m/s every push is the old one, bit for bit", off_by == 0, "%d of %d differ" % [off_by, checked])
+
+
+# One key, whatever way the player looks.
+func _alone() -> void:
+	var tuning = _tuning()
+	var off_by := 0
+	var checked := 0
+	for step in 141:
+		var state = _state(0.1 * step)
+		for look in range(-180, 181, 5):
+			var basis := Basis(Vector3.UP, deg_to_rad(look))
+			for key: Vector2 in [W, D, -D]:
+				var intent := Intent.new()
+				intent.move = key + (D * 0.3 if key == W and T.plant_active("--plant-open-alone") else Vector2.ZERO)
+				var wish := Rules.wish_direction(intent, basis, state)
+				checked += 1
+				off_by += int(Rules.side_push(state, tuning, wish, Rules.level_way(intent, basis), intent.move) != Vector3.ZERO)
+	t.check("W, A and D alone push as before up to cruise, bit for bit", off_by == 0, "%d of %d differ" % [off_by, checked])
 
 
 func _rules_above_cruise() -> void:
 	var tuning = _tuning()
 	var full: float = tuning.f("drive_accel")
+	var brakes := 0.0
+	for speed in [10.5, 12.0, 14.0, 17.0, 25.0]:
+		var state = _state(speed)
+		for deg in range(5, 76, 5):
+			brakes = maxf(brakes, absf((_push(state, tuning, deg) - _old_push(state, tuning, deg)).z))
+	t.check("what is given back stands square to the travel, so it cannot brake", brakes < 0.001, "%.5f m/s2 along it" % brakes)
 	var least := INF
 	var most := 0.0
 	var ahead := 0.0
@@ -145,12 +176,12 @@ func _no_step() -> void:
 	var by_angle := 0.0
 	for sprint in [1.0, 1.25]:
 		for deg in range(-180, 181, 3):
-			var before := _push(_state(12.0, true, sprint), tuning, deg)
-			for step in range(1, 1400):
-				var push := _push(_state(12.0 + step * 0.01, true, sprint), tuning, deg)
+			var before := _push(_state(9.0, true, sprint), tuning, deg)
+			for step in range(1, 1700):
+				var push := _push(_state(9.0 + step * 0.01, true, sprint), tuning, deg)
 				by_speed = maxf(by_speed, before.distance_to(push))
 				before = push
-		for speed in [13.99, 14.01, 15.0, 17.0, 19.6, 25.0, 40.0]:
+		for speed in [10.2, 10.8, 12.0, 13.99, 14.01, 15.0, 17.0, 19.6, 25.0, 40.0]:
 			var before := _push(_state(speed, true, sprint), tuning, -180.0)
 			for step in range(1, 3601):
 				var push := _push(_state(speed, true, sprint), tuning, -180.0 + step * 0.1)
@@ -169,7 +200,7 @@ func _no_step() -> void:
 				ends = maxf(ends, before.distance_to(push))
 				before = push
 	t.check("the turn has no step when a sprint ends", ends < full * 0.05, "largest change in a tick: %.3f m/s2" % ends)
-	t.check("the push has no step at cruise", by_speed < full * 0.02, "largest change over 0.01 m/s: %.3f m/s2" % by_speed)
+	t.check("the push has no step at 10 m/s or at cruise", by_speed < full * 0.02, "largest change over 0.01 m/s: %.3f m/s2" % by_speed)
 	t.check("the push has no step in the key angle", by_angle < full * 0.01, "largest change over 0.1 degree: %.3f m/s2" % by_angle)
 
 
@@ -204,7 +235,7 @@ func _ball(name: String, keys: Vector2, speed: float, more := {}) -> void:
 	player.source = source
 	if more.get("sprint", false):
 		player.fit_class(ClassDef.by_id("runner_gunner"))
-	var from := Vector3(SPACING * (more.get("lane", _balls.size()) - 16), 1.02, 0)
+	var from := Vector3(SPACING * (more.get("lane", _balls.size()) - 16), 1.02, 150.0 * int(more.has("mid")))
 	var velocity := Vector3(0, 0, -speed)
 	if more.get("bank", false):
 		var slope := Basis(Vector3.BACK, deg_to_rad(BANK_DEG))
@@ -234,13 +265,18 @@ func _physics_process(_delta: float) -> bool:
 			_ball("D%d" % speed, D, speed)
 			_ball("off%d" % speed, WD, speed, {"way": "off"})
 			_ball("D_old%d" % speed, D, speed, {"way": "off", "lane": _balls.size() - 2})
+		for i in MID.size():
+			var speed: int = MID[i]
+			_ball("W+D%d" % speed, WD, speed, {"mid": true, "lane": 4 * i, "way": "off" if speed == 14 and T.plant_active("--plant-shut-at-cruise") else "on"})
+			_ball("W+A%d" % speed, WA, speed, {"mid": true, "lane": 4 * i + 1})
+			_ball("W%d" % speed, W, speed, {"mid": true, "lane": 4 * i + 2})
 		# The same place for both, so that they roll through the same numbers.
-		_ball("slow_on", WD, 8.0)
-		_ball("slow_off", WD, 8.0, {"way": "off", "lane": _balls.size() - 1})
-		_ball("tube", WD, 25.0, {"ground_steers": true})
+		_ball("slow_on", WD, 3.0, {"lane": 4 * FAST.size() + 8})
+		_ball("slow_off", WD, 3.0, {"way": "off", "lane": 4 * FAST.size() + 8})
+		_ball("tube", WD, 25.0, {"lane": 4 * FAST.size() + 9, "ground_steers": true})
 		_ball("climb_on", W, 25.0, {"bank": true})
 		_ball("climb_off", W, 25.0, {"bank": true, "way": "off"})
-		_ball("sprint", WD, 17.0, {"sprint": true})
+		_ball("sprint", WD, 17.0, {"lane": 4 * FAST.size() + 10, "sprint": true})
 		return false
 	_tick += 1
 	var hz: int = RATES[_rate]
@@ -308,8 +344,30 @@ func _rolled() -> void:
 			_near("D alone is the old one", at, across["deg"], seen["D_old%d" % speed]["deg"], 0.01)
 			_near("the switch brings the old way back", at, seen["off%d" % speed]["deg"], 0.0, 2.0)
 		var rate := "%d Hz: " % hz
-		t.check("a roll below cruise is the old one, bit for bit",
-			seen["slow_on"]["path"] == seen["slow_off"]["path"] and seen["slow_on"]["top"] < 14.0, rate + "top %.2f m/s" % seen["slow_on"]["top"])
+		var slow := 0
+		while slow < seen["slow_on"]["path"].size() and seen["slow_on"]["path"][slow].length() < SLOW:
+			slow += 1
+		t.check("a roll below 10 m/s is the old one, bit for bit",
+			slow > hz / 6 and seen["slow_on"]["path"].slice(0, slow) == seen["slow_off"]["path"].slice(0, slow), rate + "%d ticks" % slow)
+		var last := INF
+		var turns := []
+		var falls := true
+		for speed in MID + FAST:
+			var both: Dictionary = seen["W+D%d" % speed]
+			turns.append("%d: %.1f" % [speed, both["deg"]])
+			falls = falls and both["deg"] <= last + 0.5
+			last = both["deg"]
+		t.check("the turn falls evenly from 10 m/s on", falls, rate + ", ".join(turns))
+		t.check("W+D never turns harder at 20 than at 14", seen["W+D20"]["deg"] <= seen["W+D14"]["deg"],
+			rate + "%.1f at 20, %.1f at 14" % [seen["W+D20"]["deg"], seen["W+D14"]["deg"]])
+		for speed in MID:
+			var at := "%d m/s, %d Hz: " % [speed, hz]
+			var both: Dictionary = seen["W+D%d" % speed]
+			_near("W+A mirrors W+D", at, seen["W+A%d" % speed]["deg"], -both["deg"], 0.5)
+			_near("the same turn at every rate", at, both["deg"], _done[90]["W+D%d" % speed]["deg"], 1.0)
+			var ahead: Dictionary = seen["W%d" % speed]
+			t.check("the turn takes no speed", both["speed"] >= ahead["speed"] - 0.05, at + "W %.2f, W+D %.2f m/s" % [ahead["speed"], both["speed"]])
+			_near("W alone rolls straight on", at, ahead["deg"], 0.0, 0.01)
 		_near("ground that steers by itself gets no second push", rate, seen["tube"]["deg"], 0.0, 0.1)
 		_near("a look along the path up a bank costs no height", rate, seen["climb_on"]["rise"], seen["climb_off"]["rise"], 0.1)
 		t.check("the bank was climbed", seen["climb_off"]["rise"] > 5.0, rate + "%.1f m" % seen["climb_off"]["rise"])
