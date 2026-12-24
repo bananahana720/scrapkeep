@@ -8,7 +8,9 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Billows := preload("res://src/presentation/smoke_column.gdshader")
+const Plume := preload("res://src/presentation/smoke_plume.gdshader")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
+const FlareStack := preload("res://src/presentation/flare_stack.gd")
 
 enum Phase { SLEEPING, AWAKE, CLEARING }
 
@@ -23,9 +25,18 @@ const PLUMES := {
 	4: {"wind": Vector3(60, 0, 40), "width": 0.6, "shade": Color("1a1c2c"), "light_side": Color("6c7488"), "foot": Color("ff8a3c"), "heat": 0.6, "storm": 0.0},
 }
 # What a landmark with a thin top changes: the smoke starts small at the tip itself and is drawn back over the axis as it climbs.
+# `look` is a shader of its own, `billows` how many cards it gets. `night` holds what is different under a night sky. `flare` puts a FlareStack under it: from where, seen from the smoke's home, and how high. `tip` then counts from the pipe's foot.
 const TIPS := {
 	"spire": {"tip": Vector3(2.7, 2.0, 2.3), "width": 0.6, "neck": 3.5, "crowd": 2.0, "shown": 0.008},
+	# Dark smoke off the flame of a flare pipe, which stands on the hoist house between the Dam's two towers.
+	"dam": {"look": Plume, "tip": Vector3(-5.0, 38.0, -1.0), "rise": Vector3(-564, 1020, 60), "wind": Vector3(-534, 0, -36), "width": 3.24, "neck": 1.6, "crowd": 1.6, "shown": 0.012, "billows": 48,
+		"shade": Color("1c191b"), "light_side": Color("5e4a42"), "foot": Color("1c1614"), "pale": Color("737378"), "lit": 0.05,
+		# At night only the flame lights it, so only near its foot. Above it is a shape against the sky.
+		"night": {"shade": Color("0a0e18"), "light_side": Color("121a2e"), "foot": Color("7a4c24"), "pale": Color("2a3858"), "lit": 0.055},
+		"flare": {"from": Vector3(0, 15, 1.9), "high": 18.0}},
 }
+# A sky darker than this right overhead is a night sky. The Dam's nights stay under 0.15, its days over 0.33.
+const NIGHT_SKY := 0.25
 const BILLOWS := 18
 const CLEAR_S := 6.0
 const RISE := Vector3(0, 330, 0)
@@ -65,6 +76,7 @@ var home := Vector3.ZERO
 var radius := 0.0
 var view: MeshInstance3D
 var card: MeshInstance3D
+var flare: FlareStack
 var card_home := Transform3D.IDENTITY
 var card_radius := 0.0
 var _material: ShaderMaterial
@@ -76,6 +88,7 @@ var _release := 0.0
 var _storm := 0.0
 var _rise := RISE
 var _wind := Vector3.ZERO
+var _billows := BILLOWS
 
 
 static func enter_stage(ctx, stage: int) -> void:
@@ -99,15 +112,19 @@ static func enter_stage(ctx, stage: int) -> void:
 		column.home = Vector3(top[0], top[1] - 16.0, top[2]) if stack.is_empty() else _vec(stack.at)
 		column._build()
 		root.add_child(column)
+	# A run that goes on after its Warden fell finds the sky clear.
+	var won: bool = ctx.get("given") != null and ctx.given.taken(ctx.flow.WARDEN_BEATEN)
 	var look := WorldLook.stage_look(stage, world, map.park.map, map.park, ctx.flow.stage_look_id())
 	var angles: Vector3 = look.sun_rotation
 	var sun := Basis.from_euler(angles * (PI / 180.0)).z
 	if column != null:
 		var plume: Dictionary = PLUMES[world].merged(TIPS.get(map.park.landmark.kind, {}), true)
-		column.start(ctx.events, stage, _plume_of(plume, map.park.landmark.get("smoke", {})), sun)
+		if (look.get("grade", {}).get("top", Color.WHITE) as Color).get_luminance() < NIGHT_SKY:
+			plume.merge(plume.get("night", {}), true)
+		column.start(ctx.events, stage, _plume_of(plume, map.park.landmark.get("smoke", {})), sun, won)
 	var approach = root.get_node_or_null("SpillwayScenery/SmokeColumn")
 	if approach != null:
-		approach.start(ctx.events, stage, APPROACH, sun)
+		approach.start(ctx.events, stage, APPROACH, sun, won)
 
 
 # A landmark whose row names a chimney smokes from there, as high and as wide as that chimney draws.
@@ -122,7 +139,7 @@ static func _vec(from: Array) -> Vector3:
 	return Vector3(from[0], from[1], from[2])
 
 
-func start(events, stage: int, plume: Dictionary, sun: Vector3) -> void:
+func start(events, stage: int, plume: Dictionary, sun: Vector3, won := false) -> void:
 	_stage = stage
 	_phase = Phase.SLEEPING
 	_pressure = 0.0
@@ -133,12 +150,18 @@ func start(events, stage: int, plume: Dictionary, sun: Vector3) -> void:
 	_wind = plume.wind
 	var width: float = plume.get("width", 1.0)
 	var surge: float = plume.get("surge", 0.23)
+	_material.shader = plume.get("look", Billows)
+	var billows: int = plume.get("billows", BILLOWS)
+	if billows != _billows:
+		_billows = billows
+		view.mesh = column_mesh(billows)
+	_material.set_shader_parameter("cards", float(billows))
 	_material.set_shader_parameter("rise", _rise)
 	_material.set_shader_parameter("width", width)
 	_material.set_shader_parameter("surge", surge)
 	_material.set_shader_parameter("heat", plume.get("heat", 0.0))
 	_material.set_shader_parameter("wind", _wind)
-	_material.set_shader_parameter("tip", plume.get("tip", Vector3.ZERO))
+	_material.set_shader_parameter("tip", plume.get("tip", Vector3.ZERO) + plume.get("flare", {}).get("from", Vector3.ZERO))
 	_material.set_shader_parameter("neck", plume.get("neck", 14.0))
 	_material.set_shader_parameter("crowd", plume.get("crowd", 1.0))
 	_material.set_shader_parameter("shown", plume.get("shown", 0.05))
@@ -150,10 +173,25 @@ func start(events, stage: int, plume: Dictionary, sun: Vector3) -> void:
 	view.show()
 	for key in ["shade", "light_side", "foot"]:
 		_material.set_shader_parameter(key, plume[key])
+	for key in ["pale", "lit"]:
+		_material.set_shader_parameter(key, plume.get(key))
 	_material.set_shader_parameter("to_sun", sun)
+	if plume.has("flare"):
+		if flare == null:
+			flare = FlareStack.new()
+			flare.build(plume.flare.high)
+			flare.top_level = true
+			add_child(flare)
+		flare.transform = Transform3D(Basis.IDENTITY, home + plume.flare.from)
+		flare.start(won)
 	if not events.warden_engaged.is_connected(_engage):
 		events.warden_engaged.connect(_engage)
 		events.beacon_unsealed.connect(_clear)
+	if won:
+		_phase = Phase.CLEARING
+		_release = 1.0
+		view.hide()
+		return
 	advance(0.0)
 
 
@@ -179,6 +217,8 @@ func advance(delta: float) -> void:
 			_release = 1.0
 			view.hide()
 	_travel = fmod(_travel + delta * motion * lerpf(0.017, 0.045, _pressure), 1.0)
+	if flare != null:
+		flare.burn(delta, _pressure, _release * CLEAR_S)
 	var glow := maxf(0.0, 1.0 - absf(fmod(_travel * 5.0, 1.0) - 0.5) * 14.0)
 	_material.set_shader_parameter("lightning", FlashGuard.spike(0.0, _storm * glow * glow * motion))
 	_material.set_shader_parameter("motion", motion)
@@ -322,11 +362,11 @@ static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 		st.add_vertex(v)
 
 
-static func column_mesh() -> ArrayMesh:
+static func column_mesh(billows := BILLOWS) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in BILLOWS:
-		var h := float(i) / BILLOWS
+	for i in billows:
+		var h := float(i) / billows
 		var seed := Vector2(fmod(i * 2.4, TAU), fmod(i * 0.618, 1.0))
 		for uv: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
 			st.set_uv(uv)

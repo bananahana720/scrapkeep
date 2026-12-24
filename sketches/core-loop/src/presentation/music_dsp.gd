@@ -1,5 +1,7 @@
 extends RefCounted
 
+const MixRows := preload("res://src/presentation/mix_rows.gd")
+
 const MUSIC_BUS := "Music"
 const STINGER_BUS := "StingerMusic"
 const SFX_BUS := "SFX"
@@ -11,7 +13,6 @@ const EQ_3K2_WARNING_DB := -4.0
 
 const LPF_REST_HZ := 20500.0
 const LPF_SLOW_HZ := 2500.0
-const LPF_LOW_HULL_HZ := 700.0
 const LPF_CLOSED_HZ := 2800.0
 
 const HPF_REST_HZ := 20.0
@@ -35,6 +36,10 @@ var _hpf: AudioEffectHighPassFilter
 var _kick: AudioEffectLowShelfFilter
 var _kick_row := {}
 var _kick_age := INF
+var _dip_age := INF
+var _open_hz := LPF_REST_HZ
+var _was_low := false
+var _low_age := INF
 
 var _stinger_idx := -1
 var _reverb: AudioEffectReverb
@@ -92,12 +97,16 @@ func reset() -> void:
 	hpf_hz = HPF_REST_HZ
 	_kick_age = INF
 	_kick_level(0.0)
+	_dip_age = INF
+	_open_hz = LPF_REST_HZ
+	_was_low = false
+	_low_age = INF
 	_dirty = true
 	_apply()
 
 
 # Opens a hole in the music's lows for a hit (mix_rows.gd FIGHT_MIXES, `kick`). It opens at once, with the hit's
-# first sample; step_kick() closes it. A hit within gap_s of the last one gets none, so a flurry never holds it open.
+# first sample; step_moments() closes it. A hit within gap_s of the last one gets none, so a flurry never holds it open.
 func kick(row: Dictionary) -> bool:
 	if _kick == null or _kick_age < float(row["gap_s"]):
 		return false
@@ -108,7 +117,13 @@ func kick(row: Dictionary) -> bool:
 	return true
 
 
-func step_kick(delta: float) -> void:
+# Every frame, in real time: step() comes too seldom in a crowded fight for what must sit on a blow.
+func step_moments(delta: float) -> void:
+	_step_kick(delta)
+	_step_dip(delta)
+
+
+func _step_kick(delta: float) -> void:
 	if is_inf(_kick_age):
 		return
 	_kick_age += delta
@@ -129,6 +144,34 @@ static func shelf_gain(db: float) -> float:
 	return db_to_linear(db * 0.5)
 
 
+func _step_dip(delta: float) -> void:
+	if is_inf(_dip_age):
+		return
+	_dip_age += delta
+	var row: Dictionary = MixRows.LOW_HEALTH["moment"]
+	var back := (_dip_age - float(row["hold_s"])) / float(row["back_s"])
+	var deep := minf(float(row["hz"]), _open_hz)
+	_glide_lpf(deep * pow(_open_hz / deep, clampf(back, 0.0, 1.0)), delta)
+	_apply()
+	if back >= 1.0:
+		_dip_age = INF
+
+
+func _glide_lpf(want: float, dt: float) -> void:
+	lpf_hz = _glide_hz(lpf_hz, want, dt, GLIDE_DOWN_S if want < lpf_hz else GLIDE_UP_S)
+
+
+# Falling to low health closes the music for a moment; health back above the line opens it at once.
+func _tend_low_health(low: bool, dt: float) -> void:
+	_low_age += dt
+	if low and not _was_low and _low_age >= float(MixRows.LOW_HEALTH["gap_s"]):
+		_dip_age = 0.0
+		_low_age = 0.0
+	elif not low:
+		_dip_age = INF
+	_was_low = low
+
+
 func step(delta: float, state: Dictionary) -> void:
 	if _music_idx < 0 or _eq == null or _lpf == null or _hpf == null:
 		return
@@ -141,15 +184,15 @@ func step(delta: float, state: Dictionary) -> void:
 	var eq_rate := (1.0 / GLIDE_DOWN_S) if want_eq > eq_amount else (1.0 / GLIDE_UP_S)
 	eq_amount = move_toward(eq_amount, want_eq, dt * eq_rate)
 
+	_tend_low_health(bool(state.get("low_hull", false)), dt)
 	var want_lpf := LPF_REST_HZ
-	if bool(state.get("low_hull", false)):
-		want_lpf = minf(want_lpf, LPF_LOW_HULL_HZ)
 	if bool(state.get("slowed", false)):
 		want_lpf = minf(want_lpf, LPF_SLOW_HZ)
 	var closed := clampf(float(state.get("closed", 0.0)), 0.0, 1.0)
 	want_lpf = minf(want_lpf, LPF_REST_HZ * pow(LPF_CLOSED_HZ / LPF_REST_HZ, closed))
-	var lpf_time := GLIDE_DOWN_S if want_lpf < lpf_hz else GLIDE_UP_S
-	lpf_hz = _glide_hz(lpf_hz, want_lpf, dt, lpf_time)
+	_open_hz = want_lpf
+	if is_inf(_dip_age):
+		_glide_lpf(want_lpf, dt)
 
 	var tension := clampf(float(state.get("build_tension", 0.0)), 0.0, 1.0)
 	var want_hpf := lerpf(HPF_REST_HZ, HPF_BUILD_MAX_HZ, tension)

@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
   HIGH_LOAD_RATIO,
   HOOK_BUDGET_S,
+  quietFile,
+  quietUntil,
   changedFilesForRange,
   evaluateHookOutcome,
   executeHookPlan,
@@ -16,6 +18,8 @@ import {
   writtenFiles,
   planHookChecks,
 } from "./pre-push.mjs";
+
+const HOOK = path.join(import.meta.dirname, "pre-push.mjs");
 
 test("parsePushStdin skips branch deletions and keeps updates and new branches", () => {
   const input = [
@@ -311,4 +315,41 @@ test("a merged trunk is not loaded again, but what the merge itself changed is",
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+test("a push is refused while the computer is measuring, and only then", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "quiet-"));
+  try {
+    const file = path.join(dir, "quiet-until");
+    assert.equal(quietUntil(file, 1_000_000), null);
+    writeFileSync(file, "2000\n");
+    assert.equal(quietUntil(file, 1_000_000)?.getTime(), 2_000_000);
+    assert.equal(quietUntil(file, 2_000_000), null);
+    writeFileSync(file, "not a time\n");
+    assert.equal(quietUntil(file, 1_000_000), null);
+
+    const push = (until) => {
+      writeFileSync(file, `${until}\n`);
+      return spawnSync(process.execPath, [HOOK], {
+        input: "",
+        encoding: "utf8",
+        env: { ...process.env, SCRAPKEEP_QUIET_FILE: file },
+      });
+    };
+    const now = Math.floor(Date.now() / 1000);
+    const refused = push(now + 600);
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /REFUSED, this computer is measuring until \d\d:\d\d/);
+    assert.equal(push(now - 1).status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the quiet file does not follow a redirected cache folder", () => {
+  assert.equal(
+    quietFile({ XDG_CACHE_HOME: "/elsewhere" }, "/home/somebody"),
+    path.join("/home/somebody", ".cache", "scrapkeep-engine", "quiet-until"),
+  );
+  assert.equal(quietFile({ SCRAPKEEP_QUIET_FILE: "/a/b" }, "/home/somebody"), "/a/b");
 });

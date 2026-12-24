@@ -173,7 +173,14 @@ func _check_beams() -> void:
 	var parent := Node3D.new()
 	root.add_child(parent)
 	var viga := _row("viga_pivot")
-	ParkRecipes.place(viga, parent)
+	var harvester := ParkRecipes.place(viga, parent)
+	var sails: Array = harvester.find_children("harvester_sails_*", "MeshInstance3D", true, false)
+	_t.eq("(c) viga_pivot carries its three sailwheels", sails.size(), 3)
+	var stood: Array = sails.map(func(view: Node3D) -> Basis: return view.basis)
+	for i in 30:
+		await process_frame
+	for i in sails.size():
+		_t.check("(c) sailwheel %d turns in the wind" % i, not (sails[i].basis as Basis).is_equal_approx(stood[i]))
 	var dwelling := _row("cliff_dwelling_row", 200.0)
 	ParkRecipes.place(dwelling, parent)
 	await physics_frame
