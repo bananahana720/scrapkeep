@@ -153,12 +153,28 @@ func _check_end(ends: Array[Vector3], landmark: Dictionary) -> void:
 	_t.check("that is short of the Warden's ground", room > 20.0, "%.0f m" % room)
 
 
-# Each piece of rail as it is laid: its line against the ground under it.
+# Every rail track of the stage as it is laid: the middle of its two rails against the ground under it, and for this
+# cart's own track each rail by itself.
 func _check_rails() -> void:
 	var laid := _game.world.falls.get_node("Load_" + CART) as Node3D
 	var solid: Array = laid.find_children("*", "CollisionObject3D", true, false).filter(func(body: Node) -> bool: return body.collision_layer != 0)
 	_t.check("nothing of the track or the wreck is solid", solid.is_empty(), str(solid))
-	var pieces: Array[Transform3D] = laid.get_node("Rails").get_meta("placements")
+	var tracks := 0
+	for row: Dictionary in _game.ctx.terrain.map_for(STAGE).park.fall_rows:
+		if row.kind != "rail_cart":
+			continue
+		tracks += 1
+		var pieces: Array[Transform3D] = _game.world.falls.get_node("Load_%s/Rails" % row.id).get_meta("placements")
+		var middle: Array[Transform3D] = []
+		for i in range(0, pieces.size(), 2):
+			middle.append(Transform3D(pieces[i].basis, (pieces[i].origin + pieces[i + 1].origin) * 0.5))
+		_check_laid(row.id + ", the middle", middle)
+		if row.id == CART:
+			_check_laid(row.id + ", each rail", pieces)
+	_t.eq("the stage has three rail tracks", tracks, 3)
+
+
+func _check_laid(tag: String, pieces: Array[Transform3D]) -> void:
 	var over := -INF
 	var under := INF
 	var where := Vector2.ZERO
@@ -172,8 +188,8 @@ func _check_rails() -> void:
 			if gap < under:
 				under = gap
 				where.y = at.z
-	print("MEASURE %d pieces of rail: %.2f m over the ground at z %.0f, %.2f m under it at z %.0f" % [pieces.size(), over, where.x, -under, where.y])
-	_t.check("no rail hangs over the ground or is lost in it", maxf(over, -under) < HANG_M, "%.2f over, %.2f under" % [over, -under])
+	print("MEASURE %s: %d pieces, %.2f m over the ground at z %.0f, %.2f m under it at z %.0f" % [tag, pieces.size(), over, where.x, -under, where.y])
+	_t.check("%s: no rail hangs over the ground or is lost in it" % tag, maxf(over, -under) < HANG_M, "%.2f over, %.2f under" % [over, -under])
 
 
 # The stage as it is without the cart and its track.
