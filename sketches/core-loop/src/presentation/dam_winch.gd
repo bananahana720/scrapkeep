@@ -425,7 +425,7 @@ func pose(w, driver) -> void:
 		var p = w.fleet.ctx.player
 		var ball: Vector3 = p.shown_position()
 		var velocity: Vector3 = p.planar_velocity()
-		if velocity.length() > 8.0 and ball.y < 1.25 and absf(ball.x) < 42.0 and ball.z > 512.0:
+		if velocity.length() > 8.0 and ball.y < 1.25 and ball.z > 512.0 and _ground.wets(ball - w.home):
 			_spray += velocity.length() * dt
 			if _spray > 4.0:
 				_spray = 0.0
