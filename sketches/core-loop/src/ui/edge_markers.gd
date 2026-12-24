@@ -109,6 +109,10 @@ const BESIDE_M := 5.5
 const BESIDE_PX := 40.0
 # Air it asks for on a new side, and does not need on the side it is on.
 const BESIDE_ROOM := 24.0
+# A crew machine in sight and this near leads to itself. Else its number leads to it, through rock too, and stays
+# until the machine has been in plain view for LEAD_STAY_S. The goal's lamp stays as long where it stood in for it.
+const PLAIN_M := Vector2(40.0, 48.0)
+const LEAD_STAY_S := 0.5
 # Metres above the lens for each metre behind it over the ground: from here on a thing out of the picture
 # hangs over the player and its mark stands at the top, and below here it is behind them.
 const OVER_FROM := 3.0
@@ -124,6 +128,8 @@ var objective_icon := ""
 var engaged := false
 # The boss or Warden being fought, null outside a fight.
 var foe: Node3D
+# Its bar stands at the top of the screen.
+var foe_barred := false
 # The open boss carries the "hit this now" mark itself.
 var foe_open := false
 # Whether the machine stands open now, in the picture or not.
@@ -172,6 +178,12 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
+var _clock_s := 0.0
+var _plain := false
+var _plain_of := 0
+var _hidden_s := -INF
+var _no_badge_s := -INF
+var _lamp_leads := false
 var _water_runs := false
 var _called_at := -INF
 var _foe_covered := false
@@ -752,15 +764,27 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		away = away.filter(func(target): return target.has("go") and next_latched.has(_latch_key(target)))
 		var water = foe.where_open() if sent and is_instance_valid(foe) and foe.has_method("where_open") else null
 		_sign_water(away, water)
+		var badge := not sent and _wants_badge(cam, ball_at)
 		if sent:
 			_foe_away = false
+			_foe_covered = false
 		else:
-			var head := _foe_mark(cam, screen, inner_screen)
+			var head := _foe_mark(cam, screen, inner_screen, point_out or badge)
 			if not head.is_empty():
 				away.append(head)
 				taken.append(ScreenRegions.ball_box(cam, ball_at))
-		_foe_covered = not sent and is_instance_valid(foe) and away.is_empty() and not foe_open and _behind_ball(cam, ball_at)
-		if _foe_covered or away.is_empty() and point_out and is_instance_valid(foe) and (not sent or (water != null and in_picture(foe, size, false))):
+			_foe_covered = not badge and is_instance_valid(foe) and away.is_empty() and not foe_open and _behind_ball(cam, ball_at)
+			if badge:
+				var beside := _head_beside(cam, view, taken, ball_at, true) if head.is_empty() and foe_barred else {}
+				if head.is_empty() and beside.is_empty():
+					_no_badge_s = _clock_s
+				if _clock_s - _no_badge_s < LEAD_STAY_S:
+					return _lamp_instead(size)
+				# One direction: what else is marked waits.
+				out.clear()
+				if not beside.is_empty():
+					out.append(beside)
+		if _foe_covered or away.is_empty() and point_out and not badge and is_instance_valid(foe) and (not sent or (water != null and in_picture(foe, size, false))):
 			var beside := _head_beside(cam, view, taken, ball_at)
 			if not beside.is_empty():
 				out.append(beside)
@@ -821,7 +845,32 @@ func markers(size: Vector2) -> Array[Dictionary]:
 
 
 func fighting() -> bool:
-	return engaged or is_instance_valid(foe)
+	return (engaged or is_instance_valid(foe)) and not _lamp_leads
+
+
+# Whether the way to a fighting crew machine has to be shown: something hides it, or it is far off.
+func _wants_badge(cam: Camera3D, ball: Vector3) -> bool:
+	if foe_open or not is_instance_valid(foe) or not _is_crew(foe):
+		_plain_of = 0
+		return false
+	var at := _face_of(foe)
+	var near := at.distance_to(ball) < (PLAIN_M.y if _plain and _plain_of == foe.get_instance_id() else PLAIN_M.x)
+	var plain := near and in_sight(cam, at)
+	if not plain:
+		_plain = false
+		_hidden_s = _clock_s
+	elif _plain_of != foe.get_instance_id() or _clock_s - _hidden_s >= LEAD_STAY_S:
+		_plain = true
+	_plain_of = foe.get_instance_id()
+	return not _plain
+
+
+# What the edge shows where no machine fights: the way to the goal.
+func _lamp_instead(size: Vector2) -> Array[Dictionary]:
+	_lamp_leads = true
+	var out := markers(size)
+	_lamp_leads = false
+	return out
 
 
 # The one thing a fight wants struck or hooked now, as long as it is in the picture, or the place it sends to.
@@ -851,8 +900,12 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 
 # Which head a machine carries. A rogue goes by the number painted on it.
 static func head_of(body: Node) -> String:
+	return String(body.row.crew) if _is_crew(body) else FoeShapes.head_of(body)
+
+
+static func _is_crew(body: Node) -> bool:
 	var row = body.get("row")
-	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
+	return row is Dictionary and row.has("crew")
 
 
 # Where a machine shows itself. A boss that moves about says so, and INF while it wants no mark.
@@ -870,13 +923,13 @@ func _head_aim() -> Vector3:
 
 # The machine's head, once the machine has left the picture and until it is well back in it. While the head is to
 # stand beside it that one takes over at the border, so that the one at the edge never lies on what comes in there.
-func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
+func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2, beside: bool) -> Dictionary:
 	var at := _head_aim() if is_instance_valid(foe) else Vector3.INF
 	if not at.is_finite():
 		_foe_away = false
 		return {}
-	var back := screen if point_out else inner
-	var out := screen.grow(EDGE_HIDE_INSET) if point_out else screen
+	var back := screen if beside else inner
+	var out := screen.grow(EDGE_HIDE_INSET) if beside else screen
 	_foe_away = cam.is_position_behind(at) or not (back if _foe_away else out).has_point(cam.unproject_position(at))
 	return {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe),
 		"open": foe_stands_open, "swell": 1.0} if _foe_away else {}
@@ -918,7 +971,9 @@ static func _swell(since: float) -> float:
 
 # The machine's head next to it in the picture, pointing at the part that has to be struck and never on it: on the
 # first side with room, then on that side for as long as it has any. Nowhere any room: no head.
-func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> Dictionary:
+# `pin`: it leads to a machine that is hard to see, so it stands over it and points down: beside it, it would say
+# "turn". A machine behind the ball has it just outside the ball.
+func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3, pin := false) -> Dictionary:
 	var at := _head_aim()
 	var held: Vector2 = _beside_side
 	_beside_side = Vector2.ZERO
@@ -934,6 +989,8 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 	var clear: Array[Rect2] = taken.duplicate()
 	clear.append_array(keep_clear)
 	var sides: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]
+	if pin:
+		sides.push_front(sides.pop_back())
 	if held != Vector2.ZERO:
 		sides.erase(held)
 		sides.push_front(held)
@@ -941,7 +998,9 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 		# Slid into the picture, so that a machine at its upper edge has the head below the words there.
 		var disc := (middle + side * (off + point + HEAD_DISC)).clamp(room.position, room.end).round()
 		var gap := 0.0 if side == held else BESIDE_ROOM
-		if disc.distance_to(middle) < off + HEAD_DISC or _off_ball(disc, HEAD_DISC + gap, cam, ball) != disc \
+		if pin:
+			disc = _off_ball(disc, HEAD_DISC + BESIDE_ROOM + 1.0, cam, ball).round()
+		if not room.has_point(disc) or disc.distance_to(middle) < off + HEAD_DISC or _off_ball(disc, HEAD_DISC + gap, cam, ball) != disc \
 				or clear.any(func(other: Rect2): return other.grow(gap).intersects(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC))):
 			continue
 		_beside_side = side
@@ -1331,6 +1390,7 @@ func _process(delta: float) -> void:
 	if game == null:
 		return
 	step_incoming(delta)
+	_clock_s += delta
 	_step_mast(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
