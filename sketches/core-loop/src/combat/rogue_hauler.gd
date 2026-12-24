@@ -27,13 +27,15 @@ const HAUL := {
 	"slow_ball": 5.0, "slow_for": 1.0, "rolls_again": 8.0, "show_round": 14.0, "show_mps": 17.0,
 	# Round a ball that stands: it tips no sooner than this, and looks no longer for a good side to come from.
 	"first_look": 0.5, "lines_up": 0.8, "lined_up": 0.4, "comes_from": 30.0, "goes_past": 16.0, "by_the_ball": 25.0, "thinks_every": 0.15,
+	# With no way at the ball for so long, it goes and gets a piece it has lying about, and lies open there.
+	"fetches_after": 1.5,
 	# A piece this near to it, and this far from the ball, it takes along before it comes in, if that takes no longer.
 	"handy": 14.0, "off_the_ball": 6.0, "handy_for": 1.5, "scoops": 5.0,
 	# So far back over the edge of its floor it goes for a ball that hardly rolls there.
 	"strays": 20.0, "edge_near": 1.5, "sees_edge": 24.0,
 	"lane_clear": 9.0, "hop_near": 1.9, "hop_apart": 0.5,
 	# Held by the ground for so long, it is lifted out of it this fast, and for so long at most.
-	"held_for": 0.3, "held_moves": 0.1, "lifts_mps": 4.0, "lifts_for": 1.2,
+	"held_for": 0.3, "held_moves": 0.1, "held_deep": 0.3, "lifts_mps": 4.0, "lifts_for": 1.2,
 	"leave_mps": 24.0, "leave_seconds": 5.0, "gone_metres": 120.0,
 }
 
@@ -296,7 +298,7 @@ func _drive(delta: float, way: Vector3, speed: float, looks := float(HAUL.looks_
 # Its hull stands upright. On a steep slope a corner of it can get under the ground, and that holds it from below.
 func _feel_the_ground(delta: float, from: Vector3) -> void:
 	var gone := Vector2(global_position.x - from.x, global_position.z - from.z).length()
-	var held := _speed > float(HAUL.stood) and gone < _speed * delta * float(HAUL.held_moves) and _is_under_ground()
+	var held := _speed > float(HAUL.stood) and gone < _speed * delta * float(HAUL.held_moves) and _deepest_corner() > float(HAUL.held_deep)
 	_held_by_ground = _held_by_ground + delta if held else 0.0
 	if _held_by_ground >= float(HAUL.held_for):
 		_held_by_ground = 0.0
@@ -323,13 +325,6 @@ func _deepest_corner() -> float:
 				var at := global_transform.orthonormalized() * (corner * site_scale - Vector3.UP * half_height)
 				deepest = maxf(deepest, terrain.height(at.x, at.z) - at.y)
 	return deepest
-
-
-func _is_under_ground() -> bool:
-	for i in get_slide_collision_count():
-		if get_slide_collision(i).get_normal().y < -0.3:
-			return true
-	return false
 
 
 # How much of its floor lies before it the way it heads. Off its floor nothing holds it.
@@ -560,6 +555,7 @@ func _step_show(delta: float) -> void:
 		return
 	var lined_up := absf(_bearing().signed_angle_to(_good_side(), Vector3.UP)) <= float(HAUL.lined_up)
 	_halts = (lined_up or _clock >= float(HAUL.lines_up)) and (_handy() == null or _clock >= float(HAUL.handy_for)) and _has_a_way_in()
+	_halts = _halts or (in_reach and _clock >= float(HAUL.fetches_after) and _nearest_lying() != null and _lane_is_clear() and not _way_through().is_finite())
 
 
 func _has_a_way_in() -> bool:
@@ -600,10 +596,10 @@ func _wait_at_the_edge(delta: float) -> void:
 func _come_in() -> void:
 	_halts = false
 	_goal = _way_through() if _lane_is_clear() else Vector3.INF
-	if not _goal.is_finite():
+	_wants = _lying_by_the_ball() if _goal.is_finite() else _nearest_lying()
+	if not _goal.is_finite() and (_wants == null or not _on_floor(_ball()) or not _lane_is_clear()):
 		return
 	attacks += 1
-	_wants = _lying_by_the_ball()
 	begin_act(Act.SEES)
 
 

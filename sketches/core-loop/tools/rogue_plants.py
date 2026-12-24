@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Runs the haul skip's checks, then takes out one rule at a time and says whether the check went red.
 
-    python3 sketches/core-loop/tools/rogue_plants.py hoist [floor] [stand] [--clean-only]
+    python3 sketches/core-loop/tools/rogue_plants.py hoist [floor] [stand] [hill] [--clean-only]
 
 hoist  the Pit's hoist and a rogue, one after the other   tests/pit_fight_test.gd -- rogue
 floor  the haul skip keeps to its floor in the Pit        tests/rogue_pit_floor_test.gd
 stand  a ball that stands gets no peace, and the rest     tests/rogue_hauler_test.gd -- 60 / 90 / 120
                                                           tests/rogue_pit_stand_test.gd -- 60 / 90 / 120
+hill   a ball it has no way to, up on a hill             tests/combat_rogue_test.gd
 
 The engine is $GODOT_BIN, or `godot` on the PATH. The tree has to be clean and imported. Every fault is put back,
 also after Ctrl-C. Logs and the game's own folders are under artifacts/local/rogue-plants. It ends with 1 when a
@@ -24,7 +25,8 @@ OUT = os.path.join(ROOT, "artifacts/local/rogue-plants")
 SKIP, RIVAL, PIT, WORLD = (f"src/{name}.gd" for name in ("combat/rogue_hauler", "combat/rival", "combat/pit_fight", "world/world"))
 HOIST, FLOOR = [("pit_fight_test", "rogue")], [("rogue_pit_floor_test", "")]
 STAND = [("rogue_hauler_test", "90"), ("rogue_pit_stand_test", "90")]
-CLEAN = {"hoist": HOIST, "floor": FLOOR, "stand": [(test, rate) for test, _ in STAND for rate in ("60", "90", "120")]}
+HILL = [("combat_rogue_test", "")]
+CLEAN = {"hoist": HOIST, "floor": FLOOR, "hill": HILL, "stand": [(test, rate) for test, _ in STAND for rate in ("60", "90", "120")]}
 LIMIT_S = 420
 
 # group: (name, file, what stands there, what is put there instead)
@@ -46,6 +48,9 @@ FAULTS = {
         ("it rushes a ball off its floor", SKIP, "		if _on_floor(spot) and ball_can_come(spot, _ball()):", "		if ball_can_come(spot, _ball()):"),
         ("a ball off its floor has not left it", SKIP, "	return super._ball_is_with_it() and _on_floor(_ball())", "	return super._ball_is_with_it()"),
         ("its lane runs off its floor", SKIP, "global_position.distance_to(_kept(end)),", "to.length() + 6.0,"),
+    ],
+    "hill": [
+        ("with no way to the ball it only circles", SKIP, "if _goal.is_finite() else _nearest_lying()", "if _goal.is_finite() else null"),
     ],
     "stand": [
         ("caught on the way it does not start", SKIP, "		started = true\n		_arrive()\n	_clear_telegraph", "		_arrive()\n	_clear_telegraph"),
@@ -109,7 +114,7 @@ def main():
             print(f"{group}: {test} {part} without a fault: {'RED' if red else 'green'}, {time.time() - began:.0f} s", *red[:12], sep="\n    ", flush=True)
         if "--clean-only" in sys.argv:
             continue
-        runs = {"hoist": HOIST, "floor": FLOOR, "stand": STAND}[group]
+        runs = {"hoist": HOIST, "floor": FLOOR, "hill": HILL, "stand": STAND}[group]
         for number, (name, file, there, instead) in enumerate(FAULTS[group], 1):
             path = os.path.join(GAME, file)
             with open(path, "rb") as source:
