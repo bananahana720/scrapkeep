@@ -5,7 +5,7 @@ extends "res://tests/pit_reads_test.gd"
 # props. While the Warden is open he says "come", so nothing on the way to him may say "leave". The real ball slams, goes
 # straight for him and rams, OPENINGS times for each piece, and EARLY times it is there before he opens. No red mark
 # lies on the last stretch of its way or where he is struck, and nothing hurts it. Rocks go on falling beside it.
-# `60`, `90` or `120` after `--` asks at that rate alone, `piece4`, `piece3`, `piece2` or `piece1` for that piece alone.
+# By itself it plays a FEW of each at 90 steps a second. `60`, `90` or `120` after `--` plays all of them at that rate, `piece4`, `piece3`, `piece2` or `piece1` for that piece alone.
 # At the last piece a ball that stands about is aimed at again, and the rocks never pause for longer than QUIET_MOST.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -13,6 +13,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const OPENINGS := 24
 const EARLY := 8
+const FEW := 6
 const EARLY_SECONDS := 0.5
 const LAST_STRETCH := 15.0
 const RUSH := 20.0
@@ -37,27 +38,27 @@ func _initialize() -> void:
 	if t.check("the Pit's Warden rides the hoist", pit != null):
 		var rate := Engine.physics_ticks_per_second
 		var parts := OS.get_cmdline_user_args()
-		var one_rate := RATES.any(func(hz: int) -> bool: return str(hz) in parts)
+		var whole := RATES.any(func(hz: int) -> bool: return str(hz) in parts)
 		var one_piece := range(1, 5).any(func(left: int) -> bool: return "piece%d" % left in parts)
 		for hz: int in RATES:
-			if one_rate and not str(hz) in parts:
+			if not (str(hz) in parts if whole else hz == 90):
 				continue
 			Engine.physics_ticks_per_second = hz
 			print("physics steps a second: %d" % Engine.physics_ticks_per_second)
 			for left: int in [4, 3, 2]:
 				if one_piece and not "piece%d" % left in parts:
 					continue
-				await _set(hz, left, OPENINGS, false)
-				await _set(hz, left, EARLY, true)
+				await _openings(hz, left, OPENINGS if whole else FEW, false)
+				await _openings(hz, left, EARLY if whole else FEW / 2, true)
 			if not one_piece or "piece1" in parts:
-				await _hole(hz)
+				await _hole(hz, RUNS if whole else FEW)
 			if not one_piece or "piece4" in parts:
 				await _quiet_while_open(hz)
 		Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
 
 
-func _set(hz: int, left: int, count: int, early: bool) -> void:
+func _openings(hz: int, left: int, count: int, early: bool) -> void:
 	hurt = 0
 	red = {}
 	opened = 0
@@ -140,7 +141,7 @@ class Silence:
 
 
 # The last piece: straight at the props from all round, again and again, and then a ball that only stands there.
-func _hole(hz: int) -> void:
+func _hole(hz: int, runs: int) -> void:
 	await _hang(hz)
 	pit.wake(warden)
 	hurt = 0
@@ -148,9 +149,9 @@ func _hole(hz: int) -> void:
 	var hp: float = game.run.hp
 	var silence := Silence.new()
 	var before: int = pit.ore.landed
-	for k in RUNS:
+	for k in runs:
 		_hang_again()
-		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * (k + 0.5) / RUNS)
+		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * (k + 0.5) / runs)
 		_put(out, HOLE_FROM, 0.0, RUSH)
 		for i in roundi(3.0 * hz):
 			player.source.hold = {"move": Vector2(0, 1)} if (player.shown_position() - pit.rig.global_position).dot(out) > 0.0 else {}
@@ -162,7 +163,7 @@ func _hole(hz: int) -> void:
 				_look_for_red(pit.rig.hole())
 			else:
 				break
-	print("HOLE at %d Hz: %d runs, %d rocks, longest silence %.1f s" % [hz, RUNS, pit.ore.landed - before, silence.longest])
+	print("HOLE at %d Hz: %d runs, %d rocks, longest silence %.1f s" % [hz, runs, pit.ore.landed - before, silence.longest])
 	t.eq("nothing hurts a ball that goes straight for the props, at %d Hz" % hz, hurt, 0)
 	t.eq("no red on its way or round the hole, at %d Hz" % hz, red, {})
 	_hang_again()
