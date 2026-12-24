@@ -48,7 +48,7 @@ def leave_spot(rng):
     x = np.tanh(x / loudest / 1.6)
     x *= 0.9 / np.max(np.abs(x))
     x[:32] *= np.linspace(0, 1, 32)
-    x[-secs(0.004):] *= np.linspace(1, 0, secs(0.004))
+    x[-secs(0.004):] *= np.linspace(1, 0, secs(0.004)) ** 2
     return x
 
 
