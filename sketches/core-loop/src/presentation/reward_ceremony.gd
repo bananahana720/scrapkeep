@@ -366,7 +366,9 @@ func _flare(find: Dictionary) -> void:
 		vfx.glyph("reward_rare", ball + Vector3.UP * 0.3, 1.0, float(row["ring_m"]), float(row["flare_s"]), Vector3.ZERO, "ring", tint)
 		# The star of a part that flew here stands where it landed, no wider than the ball.
 		var flew := find.has("landed_at")
-		vfx.glyph("reward_rare", ball + (find["landed_at"] if flew else Vector3.UP * 2.4), 0.4, 0.9 if flew else 1.8, float(row["flare_s"]), Vector3.ZERO, "star", tint)
+		var star: Dictionary = vfx.glyph("reward_rare", ball + (find["landed_at"] if flew else Vector3.UP * 2.4), 0.4, 0.9 if flew else 1.8, float(row["flare_s"]), Vector3.ZERO, "star", tint)
+		if flew:
+			vfx.ride_ball(star, find["landed_at"])
 
 
 func _demote(find: Dictionary) -> void:

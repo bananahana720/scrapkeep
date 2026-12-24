@@ -47,6 +47,7 @@ const TAG_COLORS := {
 var _chunks: Array[MeshInstance3D] = []
 var _pieces: Array[Node3D] = []
 var _shown_parts: Array = []
+var _held_back := {}
 var _shown_synergies: Array = []
 var _halos := {}
 var _bearing: Node3D
@@ -473,6 +474,31 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 		stood_on_ring.emit(piece)
 	add_child(piece)
 	_pieces.append(piece)
+	piece.visible = not _held_back.has(part_id)
+
+
+# Keeps the newest piece of a part off the ball while the part still flies to it, then puts it on with a pop.
+func wear(part_id: String, on: bool) -> void:
+	if on:
+		_held_back.erase(part_id)
+	else:
+		_held_back[part_id] = true
+	for i in range(_pieces.size() - 1, -1, -1):
+		if String(_shown_parts[i]) != part_id or not is_instance_valid(_pieces[i]):
+			continue
+		if on and not _pieces[i].visible:
+			_pieces[i].visible = true
+			_pieces[i].scale = Vector3.ONE * POP_SCALE
+			set_process(true)
+		return
+
+
+# Whether the newest piece of a part is on the ball for all to see.
+func worn(part_id: String) -> bool:
+	for i in range(_pieces.size() - 1, -1, -1):
+		if String(_shown_parts[i]) == part_id and is_instance_valid(_pieces[i]):
+			return _pieces[i].visible
+	return false
 
 
 static func _clear_piece_dir(index: int, chunk_dirs: Array[Vector3], piece_dirs: Array[Vector3]) -> Vector3:

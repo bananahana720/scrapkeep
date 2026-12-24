@@ -2,7 +2,7 @@ extends Node3D
 # A part on its way to the ball, taken in passing (an open cache, world/activities.gd). It is the player's already;
 # this is its picture: the piece the ball will wear, seen from its long side, with dashes along the way it came.
 # All of it is measured from the ball, so it keeps up at any speed and nothing is left behind to rush past the camera.
-# What answers at the ball waits for it (SignalWire.listen_part_shown).
+# What answers at the ball waits for it (SignalWire.listen_part_shown), and so does the piece the ball wears.
 
 const Accretion := preload("res://src/build/accretion.gd")
 const Hunts := preload("res://src/build/hunts.gd")
@@ -13,14 +13,14 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-const FLY_S := 0.3
+const FLY_S := 0.22
 const DASH_FADE_S := 0.15
 const RISE := 1.8
 # Where it lands, in ball radii from the ball's middle: on the upper side it comes from, clear of the aim dot.
 const LAND_ASIDE := 0.75
 const LAND_UP := 0.85
-const SIZE_FROM := 2.0
-const SIZE_TO := 2.6
+const SIZE_FROM := 1.0
+const SIZE_TO := 1.25
 # Leaned toward the camera, so that its side and the ring round its foot are both seen, and rolled upright on the way.
 const LEAN := 0.6
 const ROLL := -PI * 0.5
@@ -107,11 +107,17 @@ func _leave(at: Vector3, ctx) -> void:
 		aside.y = 0.0
 		_seat = (aside.limit_length(1.0) * LAND_ASIDE + Vector3.UP * LAND_UP) * Tuning.RADIUS
 	_away = at - _target()
+	_ctx.build.accretion.wear(_part_id, false)
 	_show(0.0)
 	var whole := FLY_S + DASH_FADE_S
 	var fly := create_tween()
 	fly.tween_method(_show, 0.0, whole, whole)
 	fly.tween_callback(queue_free)
+
+
+func _exit_tree() -> void:
+	if _ctx != null and not landed:
+		_ctx.build.accretion.wear(_part_id, true)
 
 
 func _target() -> Vector3:
@@ -129,6 +135,8 @@ func _show(seconds: float) -> void:
 		_path.append(_away * (1.0 - near) + Vector3.UP * sin(t * PI) * RISE)
 		landed = t == 1.0
 		_piece.visible = not landed
+		if landed:
+			_ctx.build.accretion.wear(_part_id, true)
 		var back := eye - ball
 		back.y = 0.0
 		var facing := Basis.looking_at(-back if back.length() > 0.1 else Vector3.FORWARD, Vector3.UP)

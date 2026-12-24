@@ -85,6 +85,7 @@ func _rides(hz: int) -> void:
 			_t.check("%d Hz: dashes behind it show where it comes from" % hz, got.dashes >= 3, "%d dashes" % got.dashes)
 			_t.check("%d Hz: the part is held at once, its show waits for the arrival" % hz,
 				got.held_s >= 0.0 and absf(got.shown_s - got.held_s - PartFlight.FLY_S) < 0.06, "held at %.2f s, shown at %.2f s" % [got.held_s, got.shown_s])
+			_t.check("%d Hz: the ball wears the piece only once it has landed" % hz, not got.worn_early and got.worn, "early %s, after %s" % [got.worn_early, got.worn])
 	var quick := await _roll(await _cache(true), Vector3(-5.0, 0.0, 9.0), -FAST * 2.0, 0.6)
 	_t.check("%d Hz: the part lands on a ball twice as fast, and is shown once" % hz,
 		quick.parts == 1 and quick.shows == 1 and quick.nearest < 1.5 and quick.shown_s - quick.held_s < PartFlight.FLY_S + 0.06,
@@ -175,7 +176,7 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 	_gained = 0
 	_shown = 0
 	await _put(from, speed)
-	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0, "flew": false, "fly_s": 0.0, "nearest": INF, "dashes": 0, "held_s": -1.0, "shown_s": -1.0, "shows": 0}
+	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0, "flew": false, "fly_s": 0.0, "nearest": INF, "dashes": 0, "held_s": -1.0, "shown_s": -1.0, "shows": 0, "worn_early": false, "worn": false}
 	var hz := Engine.physics_ticks_per_second
 	var side := 0.0
 	var turned := false
@@ -197,6 +198,8 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 			out.dashes = maxi(out.dashes, part.dashes_shown())
 			if not part.landed:
 				out.nearest = part.metres_to_go()
+				if _gained > 0:
+					out.worn_early = out.worn_early or _game.ctx.build.accretion.worn(_game.run.parts.back())
 		if out.held_s < 0.0 and _gained > 0:
 			out.held_s = float(tick) / hz
 		if out.shown_s < 0.0 and _shown > 0:
@@ -204,6 +207,7 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 		out.z = ball.z
 	out.parts = _gained
 	out.shows = _shown
+	out.worn = not _game.run.parts.is_empty() and _game.ctx.build.accretion.worn(_game.run.parts.back())
 	out.speed = _game.player.planar_velocity().length()
 	_src.hold = {}
 	return out

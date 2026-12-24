@@ -289,7 +289,9 @@ func setup(ctx_ref, staged := false) -> void:
 	SignalWire.listen_part_shown(events, func(id: String, source: String, gain: Dictionary):
 		if source != StartPicks.SOURCE and not Hunts.closes(id, gain.held):
 			# A part that flew here is answered where it landed, no wider than the ball.
-			glyph("part_gained", player.shown_position() + (gain.at if gain.flew else Vector3.UP * 2.2), 0.4, 0.8 if gain.flew else 1.1, 0.5),
+			var star := glyph("part_gained", player.shown_position() + (gain.at if gain.flew else Vector3.UP * 2.2), 0.4, 0.8 if gain.flew else 1.1, 0.5)
+			if gain.flew:
+				ride_ball(star, gain.at),
 		func() -> Dictionary: return {"held": ctx.run.parts.duplicate() if ctx.get("run") != null else [],
 			"flew": events.part_on_its_way_s > 0.0, "at": events.part_lands_at})
 	events.milestone_won.connect(func(_id: String): glyph("milestone_won", player.shown_position() + Vector3.UP * 2.5, 0.5, 1.6, 0.7))
@@ -1051,6 +1053,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	slot["color"] = color
 	slot["t"] = 0.0
 	slot["life"] = maxf(0.05, governed.z)
+	slot.erase("rides")
 	slot["from"] = size_from
 	slot["to"] = size_to
 	slot["rank"] = own.get("rank", 0)
@@ -1099,6 +1102,12 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	return slot
 
 
+# Keeps a glyph on the ball, `at` from its middle, however fast it rolls.
+func ride_ball(slot: Dictionary, at: Vector3) -> void:
+	if not slot.is_empty():
+		slot["rides"] = at
+
+
 func end_glyph(slot: Dictionary, at: Vector3) -> void:
 	if slot.is_empty() or slot["t"] >= 1.0 or not slot["node"].global_position.is_equal_approx(at):
 		return
@@ -1136,6 +1145,8 @@ func _draw_glyph(slot: Dictionary) -> void:
 			return
 		base = _facing_basis("", Vector3.ZERO)
 		node.global_position = player.shown_position() - base.y * 1.42
+	if slot.has("rides"):
+		node.global_position = player.shown_position() + slot["rides"]
 	if slot.get("spin", 0.0) > 0.0:
 		base = base * Basis(Vector3.BACK, slot["spin"] * t)
 	node.basis = base.scaled(Vector3.ONE * size)
