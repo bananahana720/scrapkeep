@@ -23,48 +23,8 @@ env:
   GODOT_BIN_SHA256: '8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e'
 
 jobs:
-  prepare:
-    name: Import the game once
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: '${{ inputs.sha }}', filter: 'blob:none', fetch-depth: 1, persist-credentials: false }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: '${{ env.NODE_VERSION }}' }
-      - name: Look for this import
-        id: seen
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: sketches/core-loop/.godot
-          lookup-only: true
-          key: &import-key ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
-      - name: Start from the nearest import
-        if: steps.seen.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: sketches/core-loop/.godot
-          key: *import-key
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
-      - name: Import
-        if: steps.seen.outputs.cache-hit != 'true'
-        uses: ./.github/actions/setup-godot
-        with:
-          godot-version: ${{ env.GODOT_VERSION }}
-          godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
-          godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
-      - name: Keep the import
-        if: steps.seen.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: sketches/core-loop/.godot
-          # The import writes more .import files, so a key counted here would be one nobody looks for.
-          key: ${{ steps.seen.outputs.cache-primary-key }}
-
   run:
     name: ${{ matrix.job.name }}
-    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(inputs.minutes) }}
     strategy:
@@ -76,13 +36,16 @@ jobs:
         with: { ref: '${{ inputs.sha }}', filter: 'blob:none', fetch-depth: 1, persist-credentials: false }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: '${{ env.NODE_VERSION }}' }
-      - name: Restore the import
+      # Each machine brings the nearest kept import up to date itself. One import weighs 1 GB and GitHub keeps 10 GB, so
+      # a copy per commit is thrown out before its tests start.
+      - name: Start from the nearest import
         id: import-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
-          fail-on-cache-miss: true
-          key: *import-key
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
       - name: Restore node_modules
         id: nm
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -91,6 +54,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
       - if: steps.nm.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund --prefer-offline
+      - run: echo "IMPORT_START=$(date +%s)" >> "$GITHUB_ENV"
       - id: godot
         uses: ./.github/actions/setup-godot
         with:
@@ -98,6 +62,16 @@ jobs:
           godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
           godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
           import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
+      - name: Was the nearest import far away
+        id: far
+        run: '[ $(($(date +%s) - IMPORT_START)) -lt 420 ] || echo "keep=true" >> "$GITHUB_OUTPUT"'
+      - name: Keep this import for the next runs
+        if: steps.far.outputs.keep == 'true' && strategy.job-index == 0
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sketches/core-loop/.godot
+          key: ${{ steps.import-cache.outputs.cache-primary-key }}
       - name: Run
         shell: bash
         env:
