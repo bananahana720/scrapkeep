@@ -47,14 +47,14 @@ D. Liners (section "D. liners" below; ids liner_<row>, one GLB each now that eve
    `at`, y = ground(at), turned by yaw_deg, never scaled, so every vertex is conformed to ground.bin (the bake): its local y is
    ground(world x, z) - ground(at) + an offset (0.05 m base, raised features at most 0.25 m, the middle 40 % of the width flush) outside
    any ride footprint; inside one the surface stands 0.03 to 0.12 m over the game's ground mesh (see FLUSH_MIN, FLUSH_LANE).
-   Rebuild after a re-bake. --check re-reads ground.bin and reports the vertical gap between the base mesh and the ground.
+   Rebuild after a re-bake (--liners, then --cover); scripts/lib/linings.mjs turns the lint red until that is done. --check re-reads ground.bin and reports the vertical gap between the base mesh and the ground.
 
 Conventions as grind.py: +Y up, one "enamel" vertex-colour slot, Southwest palette only (copper b77843, never brass),
 deterministic (no randomness, rebuilds are byte-identical), the collision mesh is the object "<id>-col-col" (the importer
 strips one "-col"), budgets from asset_budgets.json (landform 8000 tris, detail 1500 tris, one draw per mesh).
 
   prlimit (12 GiB address space) -- blender --background --threads 2 --python-exit-code 1 --python \
-      sketches/core-loop/tools/blender/park/flume_works.py -- [--out-dir DIR] [--only ID] [--liners] [--count-only] [--check] [--registry]
+      sketches/core-loop/tools/blender/park/flume_works.py -- [--out-dir DIR] [--only ID] [--liners] [--count-only] [--check] [--cover] [--registry]
   --check     rebuild nothing: verify the GLBs already in --out-dir (collider boxes / wedges, hugging, flume section, rails)
   --registry  print the registry.d fragment (assets/registry.d/park_flume_works.json) for these ids
   --isles     act on the islands liners (liner_run_turn_wash, liner_lookout_stair, liner_east_ribs, liner_net_post_run, liner_cloud_wash_east,
@@ -1677,19 +1677,20 @@ GRIT_MAX = 60
 CHECK_MIN, CHECK_MAX = -0.05, 0.30
 
 LINERS = {
-    "liner_trestle_hollow": {"style": "sandstone", "at": (-185.0, 10.0), "size": (289.0, 8.0, 40.0), "yaw": 14.0, "flush_lane": True},
-    "liner_gap_wash": {"style": "sandstone", "at": (-255.0, -335.0), "size": (180.0, 4.0, 40.0), "yaw": -16.0, "flush_lane": True},
-    "liner_mesa_spill": {"style": "sandstone", "at": (-570.0, -520.0), "size": (120.0, 4.0, 30.0), "yaw": 90.0, "flush_lane": True},
-    "liner_bend_return_wash": {"style": "sandstone", "at": (75.0, 35.0), "size": (147.6, 4.0, 50.0), "yaw": -28.3, "flush_lane": True},
-    "liner_bench_run_wash": {"style": "sandstone", "at": (-80.0, 305.0), "size": (190.0, 4.0, 30.0), "yaw": -15.0, "flush_lane": True},
-    "liner_wasteway_chute": {"style": "concrete", "at": (85.0, 335.0), "size": (214.0, 10.0, 30.0), "yaw": 37.4, "gauge": True, "flush_lane": True, "above_all_diags": True, "min_lift": 0.15},
+    "liner_trestle_hollow": {"style": "sandstone", "at": (-185.0, 10.0), "size": (289.0, 8.0, 40.0), "yaw": 14.0, "flush_lane": True, "open_end": -1},
+    "liner_gap_wash": {"style": "sandstone", "at": (-255.0, -335.0), "size": (180.0, 4.0, 40.0), "yaw": -16.0, "flush_lane": True, "drawn": False},
+    "liner_mesa_spill": {"style": "sandstone", "at": (-570.0, -520.0), "size": (120.0, 4.0, 30.0), "yaw": 90.0, "flush_lane": True, "drawn": False},
+    "liner_bend_return_wash": {"style": "sandstone", "at": (75.0, 35.0), "size": (147.6, 4.0, 50.0), "yaw": -28.3, "flush_lane": True, "drawn": False},
+    "liner_bench_run_wash": {"style": "sandstone", "at": (-80.0, 305.0), "size": (190.0, 4.0, 30.0), "yaw": -15.0, "flush_lane": True, "drawn": False},
+    "liner_wasteway_chute": {"style": "concrete", "at": (85.0, 335.0), "size": (214.0, 10.0, 30.0), "yaw": 37.4, "gauge": True, "flush_lane": True},
     "liner_weir_chute": {"style": "concrete", "at": (-299.0, -595.0), "size": (140.0, 40.0, 30.0), "yaw": 90.0, "flush_lane": True},
-    "liner_weir_pond": {"style": "pond", "at": (-650.0, -690.0), "size": (140.0, 3.0, 160.0), "yaw": 0.0, "flush_lane": True},
-    "liner_main_canal": {"style": "canal", "at": (-385.0, -275.0), "size": (177.2, 3.0, 40.0), "yaw": 73.6, "flush_lane": True},
+    "liner_weir_pond": {"style": "pond", "at": (-650.0, -690.0), "size": (140.0, 3.0, 160.0), "yaw": 0.0, "flush_lane": True, "open_end": 0},
+    "liner_main_canal": {"style": "canal", "at": (-385.0, -275.0), "size": (177.2, 3.0, 40.0), "yaw": 73.6, "flush_lane": True, "open_end": 1},
     "liner_butte_gap": {"style": "canal", "at": (-280.0, -230.0), "size": (80.0, 3.0, 24.0), "yaw": 30.0, "flush_lane": True},
-    "liner_lateral_canal": {"style": "canal", "at": (-270.0, 15.0), "size": (286.5, 3.0, 40.0), "yaw": 29.2, "flush_lane": True},
+    "liner_lateral_canal": {"style": "canal", "at": (-270.0, 15.0), "size": (286.5, 3.0, 40.0), "yaw": 29.2, "flush_lane": True, "drawn": False},
 }
-LINER_IDS = list(LINERS)
+# A row whose park row draws no lining any more ("drawn": False) keeps its shape here, and takes no ground from another.
+LINER_IDS = [rid for rid, spec in LINERS.items() if spec.get("drawn", True)]
 PIT_LINERS = {
     "liner_dump_wash_1": {"park": "park_pit", "style": "sandstone", "at": (-465.7, -531.2), "size": (67.8, 10.0, 36.0), "yaw": 74.8, "flush_lane": True},
     "liner_dump_wash_2": {"park": "park_pit", "style": "sandstone", "at": (-402.3, -519.4), "size": (61.7, 10.0, 36.0), "yaw": 84.6, "flush_lane": True},
@@ -1842,6 +1843,8 @@ def box_touches_footprint(row, x0, x1, z0, z1):
 
 
 FLUSH_MIN = 0.03
+# Outside the ride footprints a chord over a hollow may not stand higher than this.
+TOP_MAX = 0.28
 MINV = FLUSH_MIN + 5e-5
 SLIVER = 1e-6
 CAPV = FLUSH_LANE - 5e-5
@@ -2028,9 +2031,11 @@ def tri_extremes_at(row, t):
             ps = [q for f in ps for q in split_poly(f, line)]
         return [p for f in ps for p in f]
     pts = points(poly)
-    plo = min(pts, key=clearance)
+    plo, top = min(pts, key=clearance), max(pts, key=clearance)
     lo = clearance(plo)
     hi = phi = None
+    if clearance(top) > TOP_MAX:
+        hi, phi = clearance(top), top
     for fp in _fp_near(park, bx0, bx1, bz0, bz1):
         cp = clip_to_footprint(poly, fp)
         if cp:
@@ -2081,10 +2086,6 @@ class FlushCell:
         inside a footprint."""
         row = self.row
         lx, lz = row.local(x, z)
-        if row.above_all_diags:
-            # Avoid Terrain3D vs ground_db diagonal flip z-fighting along steep curved lips.
-            off = max(self.off_at(lx, lz), row.min_lift)
-            return x, z, ground_at(x, z, row.park)[1] + off - row.g0
         off = max(self.off_at(lx, lz), MINV)
         if fp_inside(row.park, x, z):
             off = min(off, CAPV)
@@ -2255,6 +2256,7 @@ def emit_flush(row, V, cells):
         return out
 
     cuts = flush_cuts(row)
+    field = burial(row)
     out = []
     for ci, c in enumerate(cells):
         if mode[ci] == "plain":
@@ -2263,10 +2265,125 @@ def emit_flush(row, V, cells):
             tris = []
             for f in fragments(ci):
                 tris += _fan([c.point(x, z) for x, z in f])
-        for t in tris:
+        for t in (k for whole in tris for k in (field.cut(whole) if field else (whole,))):
             for q in (flush_cut(row, t, cuts) if cuts else (t,)):
                 out.append(([(row.local(p[0], p[1])[0], p[2], row.local(p[0], p[1])[1]) for p in q], c.colour))
+    if field:
+        out = without_scraps(out)
     return {"tris": out, "overlay": sum(1 for m in mode if m == "overlay")}
+
+
+SCRAP_M2 = 6.0
+
+
+def without_scraps(tris):
+    """The triangles (points, colour) without the pieces smaller than SCRAP_M2 that the broken edge tore off."""
+    home = {}
+
+    def find(k):
+        while home.setdefault(k, k) != k:
+            home[k] = home[home[k]]
+            k = home[k]
+        return k
+    keys = [[(round(p[0], 3), round(p[2], 3)) for p in points] for points, _ in tris]
+    for a, b, c in keys:
+        home[find(a)] = find(c)
+        home[find(b)] = find(c)
+    area = {}
+    for (points, _), k in zip(tris, keys):
+        area[find(k[0])] = area.get(find(k[0]), 0.0) + abs(poly_area([(p[0], p[2]) for p in points]))
+    return [t for t, k in zip(tris, keys) if area[find(k[0])] >= SCRAP_M2]
+
+
+# No bank of a lining is steeper than 1.2; the canyon rock that slid over two of them is 1.4 and more.
+ROCK_SLOPE = 1.35
+# The stone breaks off somewhere between these distances from the foot of the rock.
+BROKEN_M = (0.8, 6.5)
+_BURIED = {}
+
+
+def burial(row):
+    """The Burial of a row with an "open_end" (the end of its lane along local z that no rock covers: -1 or 1, or 0 for its middle), else None."""
+    if LINERS[row.rid].get("open_end") is None:
+        return None
+    if row.rid not in _BURIED:
+        _BURIED[row.rid] = Burial(row, LINERS[row.rid]["open_end"])
+    return _BURIED[row.rid]
+
+
+class Burial:
+    """Where the canyon rock lies over a lining. Read from the ground on a 1 m grid: rock is steeper than ROCK_SLOPE, and what the
+    open end cannot reach without crossing rock is behind it. over(x, z) is above zero where no stone is drawn."""
+
+    def __init__(self, row, open_end):
+        self.row = row
+        self.nx, self.nz = int(math.ceil(row.ex)), int(math.ceil(row.ez))
+        w, h = 2 * self.nx + 1, 2 * self.nz + 1
+        self.w, self.h = w, h
+        rock = [[self._slope(i - self.nx, j - self.nz) > ROCK_SLOPE for i in range(w)] for j in range(h)]
+        free = [[False] * w for _ in range(h)]
+        j0 = {1: h - 1, 0: self.nz, -1: 0}[open_end]
+        todo = [(i, j0) for i in range(w) if not rock[j0][i]]
+        assert todo, row.rid + ": its open end is rock"
+        for i, j in todo:
+            free[j][i] = True
+        while todo:
+            i, j = todo.pop()
+            for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                if 0 <= a < w and 0 <= b < h and not rock[b][a] and not free[b][a]:
+                    free[b][a] = True
+                    todo.append((a, b))
+        covered = [(i, j) for j in range(h) for i in range(w) if not free[j][i]]
+        edge = [(i, j) for i, j in covered if any(0 <= a < w and 0 <= b < h and free[b][a] for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)))]
+        reach = int(BROKEN_M[1]) + 3
+        self.far = [[float(reach) if free[j][i] else 0.0 for i in range(w)] for j in range(h)]
+        for i, j in edge:
+            for b in range(max(0, j - reach), min(h, j + reach + 1)):
+                for a in range(max(0, i - reach), min(w, i + reach + 1)):
+                    if free[b][a]:
+                        self.far[b][a] = min(self.far[b][a], math.hypot(a - i, b - j))
+
+    def _slope(self, lx, lz):
+        db = self.row.db
+        return math.hypot(db(lx + 1.0, lz) - db(lx - 1.0, lz), db(lx, lz + 1.0) - db(lx, lz - 1.0)) / 2.0
+
+    def distance(self, lx, lz):
+        """Metres from the foot of the rock, zero in or behind it, counted no further than a little past BROKEN_M."""
+        u = min(max(lx + self.nx, 0.0), self.w - 1.001)
+        v = min(max(lz + self.nz, 0.0), self.h - 1.001)
+        i, j = int(u), int(v)
+        u, v = u - i, v - j
+        f = self.far
+        return (f[j][i] * (1 - u) + f[j][i + 1] * u) * (1 - v) + (f[j + 1][i] * (1 - u) + f[j + 1][i + 1] * u) * v
+
+    def over(self, x, z):
+        lx, lz = self.row.local(x, z)
+        torn = 0.6 * patches(lx / 4.3, lz / 4.3, 1) + 0.4 * patches(lx / 1.7, lz / 1.7, 2)
+        return BROKEN_M[0] + (BROKEN_M[1] - BROKEN_M[0]) * torn - self.distance(lx, lz)
+
+    def cut(self, t):
+        """The part of a drawn triangle (three (world x, world z, y)) that is not under rock. A shared edge is cut at one point,
+        because the cut reads only the edge's two ends."""
+        d = [self.over(q[0], q[1]) for q in t]
+        if max(d) <= 0.0:
+            return [t]
+        poly = []
+        for k in range(3):
+            a, b, da, db = t[k], t[(k + 1) % 3], d[k], d[(k + 1) % 3]
+            if da <= 0.0:
+                poly.append(a)
+            if (da <= 0.0) != (db <= 0.0):
+                (a, da), (b, db) = sorted(((a, da), (b, db)))
+                s = da / (da - db)
+                poly.append(tuple(p + (q - p) * s for p, q in zip(a, b)))
+        return _fan(poly) if len(poly) >= 3 and abs(poly_area([(p[0], p[1]) for p in poly])) >= SLIVER else []
+
+
+def patches(x, z, k):
+    """Smooth noise in [0, 1): hh at whole numbers, eased between them."""
+    i, j = math.floor(x), math.floor(z)
+    u, v = ss(x - i), ss(z - j)
+    return (hh(i, j, k) * (1 - u) + hh(i + 1, j, k) * u) * (1 - v) + (hh(i, j + 1, k) * (1 - u) + hh(i + 1, j + 1, k) * u) * v
 
 
 _MESH = {}
@@ -2386,7 +2503,7 @@ def flush_peers(rid):
     order = list(LINERS)
     out = []
     for oid, o in LINERS.items():
-        if oid == rid or not o.get("flush_lane") or o.get("park") != spec.get("park"):
+        if oid == rid or not o.get("flush_lane") or o.get("park") != spec.get("park") or not o.get("drawn", True):
             continue
         if spec["yaw"] == 0.0 and o["yaw"] == 0.0:
             continue
@@ -2579,8 +2696,6 @@ class Row:
         self.gap = spec.get("gap")
         self.gauge = spec.get("gauge", False)
         self.flush = spec.get("flush_lane", False)
-        self.above_all_diags = spec.get("above_all_diags", False)
-        self.min_lift = float(spec.get("min_lift", 0.0))
         self.ax, self.az = spec["at"]
         self.L, self.H, self.W = spec["size"]
         yaw = math.radians(spec["yaw"])
@@ -3067,6 +3182,30 @@ def liner_build(rid, out_dir):
     return rows
 
 
+def cover_points(park):
+    """Indices (row * GROUND_N + column) of the ground points under stone that no broken edge comes near: park_terrain.gd does not
+    draw the floor there. The drawn floor halves its cells the other way than the solid one, so on a steep bank it would come
+    through a lining that lies on the solid ground."""
+    reach = 0.4
+    out = set()
+    for rid, spec in LINERS.items():
+        if spec.get("park", "park_flume") != park or not spec.get("drawn", True) or not spec.get("flush_lane") or spec["style"] == "pond" or "gap" in spec:
+            continue
+        row = plan_row(rid)
+        field = burial(row)
+        far = math.hypot(row.ex, row.ez)
+        for j in range(GROUND_N):
+            z = j * GROUND_STEP - GROUND_HALF
+            if abs(z - row.az) > far:
+                continue
+            for i in range(GROUND_N):
+                x = i * GROUND_STEP - GROUND_HALF
+                lx, lz = row.local(x, z)
+                if -row.exl + reach <= lx <= row.exr - reach and abs(lz) <= row.ez - reach and (not field or field.distance(lx, lz) > BROKEN_M[1] + 1.0):
+                    out.add(j * GROUND_N + i)
+    return sorted(out)
+
+
 def surface_extremes(row, pts, tris):
     """Exact (lowest clearance anywhere, highest clearance inside a ride footprint) of a mesh's surface over the game's ground mesh."""
     world = [row.world(p[0], p[2]) + (p[1],) for p in pts]
@@ -3159,6 +3298,7 @@ def lane_coverage(row, pts, tris):
             if min(u, v, 1 - u - v) >= -1e-4:
                 return True
         return False
+    field = burial(row)
     total = missing = 0
     nx, nz = int(row.hw / 0.5), int(row.hl / 0.5)
     for i in range(-nx, nx):
@@ -3169,6 +3309,8 @@ def lane_coverage(row, pts, tris):
             if row.peers and flush_covered(row, x, z):
                 continue
             if row.gap is not None and gap_dropped(row.rid, x, z):
+                continue
+            if field and field.distance(x, z) < BROKEN_M[1] + 1.0:
                 continue
             total += 1
             if not covered(x, z):
@@ -3632,12 +3774,19 @@ def main():
     parser.add_argument("--count-only", action="store_true", help="build into a scratch directory and print counts; ship nothing")
     parser.add_argument("--check", action="store_true", help="verify the GLBs in --out-dir instead of building")
     parser.add_argument("--liners", action="store_true", help="act on the liner ids only (default: the original pieces)")
+    parser.add_argument("--cover", action="store_true", help="write only lining_cover.bin of the park beside its ground.bin")
     parser.add_argument("--registry", action="store_true", help="print the registry.d fragment")
     parser.add_argument("--isles", action="store_true", help="the islands liners (assets/registry.d/park_islands_liners.json)")
     parser.add_argument("--pit", action="store_true", help="the pit liners (assets/registry.d/park_pit_liners.json) instead of the flume's")
     args = parser.parse_args(argv)
     if args.registry:
         print(json.dumps(registry_doc(args.pit, args.isles), indent=1))
+        return
+    if args.cover:
+        park = "park_islands" if args.isles else "park_pit" if args.pit else "park_flume"
+        points = cover_points(park)
+        GROUND_BINS[park].with_name("lining_cover.bin").write_bytes(struct.pack("<%di" % len(points), *points))
+        print("FLUME_WORKS_COVER", park, len(points), "ground points")
         return
     ids = [rid for rid in (ISLES_LINER_IDS if args.isles else PIT_LINER_IDS if args.pit else LINER_IDS if args.liners else IDS) + ([args.only] if args.only else []) if not args.only or rid == args.only]
     ids = list(dict.fromkeys(ids))

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { buildGodotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
+import { measureLinings, offGround } from "./lib/linings.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const HELP = `Keeps every park's baked maps in step with its layout file.
@@ -27,7 +28,11 @@ const STAGES = [
   {
     tool: "park_graph",
     meta: "graph.json",
-    hashes: { park_sha256: "layout", bake_sha256: "bake.json", graph_sha256: "graph.bin" },
+    hashes: {
+      park_sha256: "layout",
+      bake_sha256: "bake.json",
+      graph_sha256: "graph.bin",
+    },
   },
   {
     tool: "park_region_bake",
@@ -231,7 +236,11 @@ async function main() {
   for (const id of ids)
     if (!known.includes(id)) throw new Error(`no park called ${id}; have ${known.join(", ")}`);
   if (values.write && staleMaps(sketchDir, ids).length > 0) {
-    await enterQueue({ cores: CORES.headless, kind: "headless", label: "bake" });
+    await enterQueue({
+      cores: CORES.headless,
+      kind: "headless",
+      label: "bake",
+    });
     if (!(await rebuild(sketchDir, ids)) || !(await checkPlaces(sketchDir))) process.exit(1);
   }
   const stale = staleMaps(sketchDir, ids);
@@ -241,7 +250,12 @@ async function main() {
       ? `park maps are up to date (${ids.length} parks)`
       : `${stale.length} park maps are out of date; run npm run park:bake`,
   );
-  process.exit(stale.length === 0 ? 0 : 1);
+  const hung = offGround(measureLinings(sketchDir, ids));
+  for (const { park, id, high, low } of hung)
+    console.log(
+      `${park} lining ${id}: ${high.toFixed(1)} m over to ${(-low).toFixed(1)} m under the new ground; build it again (lint L58)`,
+    );
+  process.exit(stale.length + hung.length === 0 ? 0 : 1);
 }
 
 if (isMain(import.meta.url)) await main();
