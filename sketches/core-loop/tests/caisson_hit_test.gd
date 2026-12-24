@@ -178,6 +178,9 @@ func _empty_landing(mouth: int) -> float:
 	var at_landing := Vector3.ZERO
 	var settled := 0.0
 	var turned_from := 0.0
+	var wide := false
+	var before := 0.0
+	var touched: Array[String] = []
 	for tick in int(RIDE_S * hz):
 		await physics_frame
 		game.run.hp = 100000.0
@@ -199,6 +202,14 @@ func _empty_landing(mouth: int) -> float:
 		if landed < 0 and player.state.grounded:
 			landed = tick
 			at_landing = push
+		var touches := _touches()
+		if not wide and worst > 45.0:
+			wide = true
+			print("WIDE mouth %d at %d Hz: %s, level speed %.1f then %.1f, at %s, touching this tick %s, the tick before %s" % [
+				mouth, hz, "%d ticks after the landing" % (tick - landed) if landed >= 0 else "in the air",
+				before, travel.length(), player.shown_position(), touches, touched])
+		before = travel.length()
+		touched = touches
 		if landed >= 0 and push.length() > 0.5:
 			settled = maxf(settled, rad_to_deg(push.angle_to(at_landing)))
 		if landed >= 0 and tick - landed >= int(1.5 * hz):
@@ -210,6 +221,17 @@ func _empty_landing(mouth: int) -> float:
 		t.check("mouth %d, %d Hz: after a landing that hits nothing W never pushes back or sideways" % [mouth, hz],
 			out and landed >= 0 and worst < 45.0 and settled < 10.0, "%.0f degrees off the travel, swung %.0f from the landing" % [worst, settled])
 	return worst
+
+
+# What the ball touches: the normal towards the ball, and whose it is.
+func _touches() -> Array[String]:
+	var state := PhysicsServer3D.body_get_direct_state(player.body().get_rid())
+	var found: Array[String] = []
+	for i in state.get_contact_count():
+		var other := state.get_contact_collider_object(i) as Node
+		found.append("%s %s" % [state.get_contact_local_normal(i).snappedf(0.01),
+			"?" if other == null else "%s/%s" % [other.get_parent().name, other.name]])
+	return found
 
 
 # Two seconds of every way of holding the keys, the view turning, and every frame the keys are
