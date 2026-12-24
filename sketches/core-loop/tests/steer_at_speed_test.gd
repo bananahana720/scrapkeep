@@ -6,6 +6,7 @@ extends SceneTree
 # PLANT --plant-kick-at-cruise -> [the push has no step at 10 m/s or at cruise]
 # PLANT --plant-open-alone -> [W, A and D alone push as before up to cruise, bit for bit]
 # PLANT --plant-shut-at-cruise -> [W+D never turns harder at 20 than at 14]
+# PLANT --plant-level-push -> [on a slope the push across lies in the surface]
 # PLANT --plant-sprint-snap -> [a rolling ball's turn has no jump when a sprint ends]
 
 const T := preload("res://tests/support/t.gd")
@@ -34,6 +35,8 @@ const FAST := [20, 25, 30, 40]
 const MID := [10, 12, 14, 17]
 # Slower than this no key changed.
 const SLOW := 10.0
+# Degrees in the first second from 10, 12 and 14 m/s.
+const TURNS := Vector2(35.0, 46.0)
 # W+D turned the ball 0 degrees from 25 m/s up while D alone turned it 28.
 const SHARE_OF_D := 0.75
 
@@ -48,6 +51,7 @@ func _initialize() -> void:
 	_rules_when_slow()
 	_alone()
 	_rules_above_cruise()
+	_on_a_slope()
 	_no_step()
 	_other_pushes()
 	var floor_body := StaticBody3D.new()
@@ -168,6 +172,38 @@ func _rules_above_cruise() -> void:
 	t.check("nor is it ever more than D alone pushes", most < 1.001, "at most %.2f of D" % most)
 	t.check("left mirrors right", mirror < 0.001, "off by %.5f m/s2" % mirror)
 	t.check("the part ahead fades as it did", ahead < 0.001, "off by %.5f m/s2" % ahead)
+
+
+# On a bank, a steep wall and past upright, whichever way the ball goes there.
+func _on_a_slope() -> void:
+	var tuning = _tuning()
+	var along := 0.0
+	var off := 0.0
+	var pushes := 0
+	for lean: float in [25.0, 45.0, 60.0, 80.0, 100.0]:
+		var n := Basis(Vector3.BACK, deg_to_rad(lean)) * Vector3.UP
+		for speed: float in [10.5, 12.0, 14.0, 17.0, 25.0]:
+			for heading in range(0, 360, 15):
+				var state = _state(speed)
+				state.contact_normal = n
+				state.velocity = Vector3.BACK.rotated(n, deg_to_rad(heading)) * speed
+				var travel: Vector3 = state.velocity / speed
+				if Vector2(travel.x, travel.z).length() < 0.1:
+					continue
+				var basis := Basis.looking_at(Vector3(travel.x, 0.0, travel.z))
+				for keys: Vector2 in [WD, WA]:
+					var intent := Intent.new()
+					intent.move = keys
+					var push: Vector3 = Rules.side_push(state, tuning, Rules.wish_direction(intent, basis, state), Rules.level_way(intent, basis), keys)
+					if push.length() < 0.01:
+						continue
+					if T.plant_active("--plant-level-push"):
+						push = Vector3.UP.cross(Vector3(travel.x, 0.0, travel.z)).normalized() * push.length()
+					pushes += 1
+					along = maxf(along, absf(push.dot(travel)) / push.length())
+					off = maxf(off, absf(push.dot(n)) / push.length())
+	t.check("on a slope the push across is square to the travel", along <= 0.001 and pushes > 500, "at most %.4f %% of it along the travel, %d pushes" % [along * 100.0, pushes])
+	t.check("on a slope the push across lies in the surface", off <= 0.001, "at most %.4f %% of it out of the surface" % (off * 100.0))
 
 
 func _no_step() -> void:
@@ -366,6 +402,8 @@ func _rolled() -> void:
 		for speed in MID:
 			var at := "%d m/s, %d Hz: " % [speed, hz]
 			var both: Dictionary = seen["W+D%d" % speed]
+			if speed <= 14:
+				t.check("W+D turns well from 10, 12 and 14 m/s", both["deg"] >= TURNS.x and both["deg"] <= TURNS.y, at + "%.1f degrees in a second" % both["deg"])
 			_near("W+A mirrors W+D", at, seen["W+A%d" % speed]["deg"], -both["deg"], 0.5)
 			_near("the same turn at every rate", at, both["deg"], _done[90]["W+D%d" % speed]["deg"], 1.0)
 			var ahead: Dictionary = seen["W%d" % speed]
