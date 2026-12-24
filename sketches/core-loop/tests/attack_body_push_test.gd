@@ -393,6 +393,14 @@ func _centred_shell() -> void:
 	enemy.free()
 
 
+# The pace of a held ball on tick `i`: `roll`, with a quicker stir now and then. Only the first, before any
+# warning, is fast enough to end a stop. The later ones stay below what calls a lunge off.
+func _stirred(i: int, rate: int, roll: Vector3) -> Vector3:
+	if i < 2:
+		return Vector3(12.0, 0.0, 0.0)
+	return Vector3(roll.length() + Chaser.QUICKER - 1.0, 0.0, 0.0) if i % (rate * 4 / 5) < 2 else roll
+
+
 # A lunge begun at a ball that still rolls. Its body never carries the ball: no tick moves the ball
 # farther than the ball's own speed does.
 func _rolling(speed: float, rate: int) -> void:
@@ -413,7 +421,7 @@ func _rolling(speed: float, rate: int) -> void:
 		for i in rate * 30:
 			if enemy.state == Chaser.State.LUNGE:
 				break
-			player.reset_to(at, Vector3(12.0, 0.0, 0.0) if i % (rate * 4 / 5) < 2 else roll)
+			player.reset_to(at, _stirred(i, rate, roll))
 			await physics_frame
 		player.reset_to(at, roll)
 		_hits = 0
@@ -454,7 +462,7 @@ func _from_behind(rate: int) -> void:
 	for i in rate * 30:
 		if enemy.state == Chaser.State.LUNGE:
 			break
-		player.reset_to(at, Vector3(12.0, 0.0, 0.0) if i % (rate * 4 / 5) < 2 else roll)
+		player.reset_to(at, _stirred(i, rate, roll))
 		await physics_frame
 	var lunged: bool = enemy.state == Chaser.State.LUNGE
 	# The machine walked while it chose its moment, and may have led a stir of the ball: the ball is
@@ -599,6 +607,8 @@ func _crossing() -> void:
 	var lane := Vector3(toward.x, 0.0, toward.z).normalized()
 	var heading := lane.cross(Vector3.UP).normalized()
 	var meet: float = Vector2(toward.x, toward.z).length() - enemy.hit_reach()
+	# The ball stood through the warning. The chaser takes it for one that crossed at this pace all along.
+	enemy.read_pace = 14.0
 	player.reset_to(at - heading * 14.0 * (meet / Chaser.LUNGE_SPEED))
 	player.set_velocity_now(heading * 14.0)
 	var slowest := 14.0
