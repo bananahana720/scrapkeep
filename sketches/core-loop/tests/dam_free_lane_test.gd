@@ -2,11 +2,14 @@
 extends SceneTree
 
 # While the water stands before the Dam's Warden, the way from the ball to its foot and up the ramp is free: whoever
-# waits for a turn waits beside it. Nine machines begin in a ring round the ball, some of them in the way.
+# waits for a turn waits beside it. Nine machines begin in a ring round the ball, some of them in the way. Only one that
+# strikes may be there, one at a time, and it is gone soon after it is up again.
+# A lobber never walks, so the director places none in the run-up, on the ramps or on the crest.
 # The way is called free from the first lamp until the water has stopped, also when a ball that comes in fast or a
 # jammed gate brings the water early. A ball between the water and the gates is sent back first: no way is kept for it.
 # Plants, each must turn this red: --plant-no-lane (the Warden's row does not ask for a free lane), --plant-late-call
-# (the way is called free only once the water stands), --plant-behind (it is called free for a ball behind the water too).
+# (the way is called free only once the water stands), --plant-behind (it is called free for a ball behind the water too),
+# --plant-no-post (the row lets a lobber stand anywhere), --plant-lingers (a chaser stays 2 s where it got up).
 
 const HandsOff := preload("res://tests/support/hands_off.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -18,6 +21,10 @@ const BEGINS_M := 26.0
 # Machines in the way get this long to walk off.
 const LEAVE_S := 2.5
 const STANDS_S := 10.0
+# One that has struck is off the way this soon after it can walk again, and all of them together lie there no longer.
+const UP_S := 1.0
+const LIES_S := 3.0
+const LINGERS_S := 2.0
 
 var _t := T.new("dam_free_lane_test")
 var _yard := HandsOff.new()
@@ -29,6 +36,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _yard.boot(self)
+	await _posts()
 	for hz in [60, 90, 120]:
 		await _stands(hz)
 		await _called(hz, "a ball that comes in fast", func(w):
@@ -53,6 +61,8 @@ func _stands(hz: int) -> void:
 	game.world.director.near_warden(w.spec, 0.0)
 	if T.plant_active("--plant-no-lane"):
 		game.world.director.crowd = rule.merged({"lane": false}, true)
+	if T.plant_active("--plant-no-post"):
+		game.world.director.crowd = rule.merged({"no_post": {}}, true)
 	var count: Count = w.mount_driver.count
 	count.time = Count.COUNT
 	count.duration = LEAVE_S + STANDS_S + 1.0
@@ -62,24 +72,113 @@ func _stands(hz: int) -> void:
 	await physics_frame
 	for enemy in _yard.pack:
 		_yard.put_off(enemy, HandsOff.ARRIVE_M)
+	var lobber: Node3D = _yard.pack[HandsOff.PACK.find("lobber")]
+	var post: Vector2 = game.world.director.post_for("lobber", _flat(lobber.global_position), _flat(ball), [] as Array[Vector2])
+	_yard.put_at(lobber, Vector3(post.x, 0.0, post.y))
 	var began := 0
 	var worst := 0
-	var ticks_blocked := 0
-	var who := {}
+	var blocked := 0
 	var open := true
+	# Seconds since each could walk again. One that has not struck yet has no business in the way.
+	var up := {}
+	var got_up_at := {}
+	var wrong := {}
+	var stretch := {}
 	for tick in roundi((LEAVE_S + STANDS_S) * hz):
 		game.player.reset_to(ball)
 		await _yard.tick()
 		open = open and w.where_open()
 		var there: Array = _yard.pack.filter(func(enemy): return _in_the_way(enemy, ball, w.where_now(), w.mount_driver.crest(w).z))
-		began = maxi(began, there.size()) if tick < LEAVE_S * hz else began
-		if tick >= LEAVE_S * hz and not there.is_empty():
-			ticks_blocked += 1
-			worst = maxi(worst, there.size())
-			for enemy in there:
-				who[enemy.kind] = who.get(enemy.kind, 0) + 1
+		for i in _yard.pack.size():
+			var enemy = _yard.pack[i]
+			if not is_instance_valid(enemy) or enemy.kind == "lobber":
+				continue
+			if not _yard.free_to_go(enemy):
+				up[i] = 0.0
+				got_up_at[i] = enemy.global_position
+			elif up.has(i):
+				up[i] += 1.0 / hz
+				if T.plant_active("--plant-lingers") and enemy.kind == "chaser" and up[i] < LINGERS_S:
+					_yard.put_at(enemy, got_up_at[i])
+		if tick < LEAVE_S * hz:
+			began = maxi(began, there.size())
+			continue
+		blocked += int(not there.is_empty())
+		worst = maxi(worst, there.size())
+		for i in _yard.pack.size():
+			if not there.has(_yard.pack[i]):
+				_tell(hz, stretch, i)
+				continue
+			var enemy = _yard.pack[i]
+			if not stretch.has(i):
+				stretch[i] = {"from": float(tick) / hz - LEAVE_S, "ticks": 0, "free": 0, "near": INF, "does": {}, "who": "%s %d" % [enemy.kind, i]}
+			stretch[i].ticks += 1
+			stretch[i].free += int(_yard.free_to_go(enemy))
+			stretch[i].near = minf(stretch[i].near, _yard.metres_off(enemy))
+			stretch[i].does[_yard.why(enemy.get_instance_id())] = true
+			if up.get(i, INF) > UP_S:
+				wrong[stretch[i].who] = "%.1f s up, %s, %.1f m from the ball" % [up.get(i, INF), _yard.why(enemy.get_instance_id()), _yard.metres_off(enemy)]
+	for i in _yard.pack.size():
+		_tell(hz, stretch, i)
 	_t.check("%d Hz: the water stands all along, and some machine stood in the way at first" % hz, open and began > 0, str([open, began]))
-	_t.check("%d Hz: after that nobody does" % hz, ticks_blocked == 0, "%d at once, %.1f s in all: %s" % [worst, float(ticks_blocked) / hz, who])
+	_t.check("%d Hz: after that nobody does, but for one that has struck and is not up for %.0f s yet" % [hz, UP_S], wrong.is_empty(), str(wrong))
+	_t.check("%d Hz: never two of them at once" % hz, worst <= 1, "%d at once" % worst)
+	_t.check("%d Hz: together for %.0f s of the %.0f at most" % [hz, LIES_S, STANDS_S], blocked <= LIES_S * hz, "%.1f s" % (float(blocked) / hz))
+
+
+# One line for each stay in the way, once it is over.
+func _tell(hz: int, stretch: Dictionary, i: int) -> void:
+	if stretch.has(i):
+		var s: Dictionary = stretch[i]
+		print("LANE %d Hz %s from %.2f s for %.2f s, free to go %.2f s of it, nearest %.1f m, %s" % [hz, s.who, s.from, float(s.ticks) / hz, float(s.free) / hz, s.near, s.does.keys()])
+		stretch.erase(i)
+
+
+# The director's own ways to place a machine, for a ball at each gate: as it is and with a row that forbids nothing.
+func _posts() -> void:
+	await _yard.begin(60, true)
+	var w = _yard.game.flow.warden
+	var d = _yard.game.world.director
+	d.near_warden(w.spec, 0.0)
+	var rule: Dictionary = d.crowd
+	var anywhere := rule.merged({"no_post": {}}, true)
+	var area := Rect2(w.home.x - Count.PITCH - Count.SPAN, w.home.z - 42.0 - Count.RUN - Count.LAMP_RUN,
+		(Count.PITCH + Count.SPAN) * 2.0, 30.0 + Count.RUN + Count.LAMP_RUN)
+	var free_row := _place(d, anywhere, area)
+	var kept := _place(d, anywhere if T.plant_active("--plant-no-post") else rule, area)
+	print("POSTS without the row %s, with it %s" % [free_row, kept])
+	_t.check("without the row lobbers land in the run-up, on the ramps or the crest", free_row.inside > 0, str(free_row))
+	_t.check("the director places none there", kept.inside == 0, str(kept))
+	_t.check("and as many beside it as would have come", kept.placed >= free_row.placed, "%d of %d" % [kept.placed, free_row.placed])
+	d.crowd = rule
+
+
+func _place(d, rule: Dictionary, area: Rect2) -> Dictionary:
+	var out := {"placed": 0, "inside": 0}
+	d.crowd = rule
+	for lane in [-1, 0, 1]:
+		for z in [area.position.y - 30.0, area.position.y + 20.0, area.end.y - Count.RUN - 26.0]:
+			var ball := Vector2(area.get_center().x + lane * Count.PITCH, z)
+			for turn in 8:
+				var ahead := Vector2.DOWN.rotated(TAU * turn / 8.0)
+				for pack in [false, true]:
+					d.arrivals.clear()
+					d._pack_seq = turn
+					d._forward_homes = []
+					if pack:
+						d._place_pack(ball + ahead * 34.0, ["lobber", "chaser", "chaser", "chaser"], ball)
+					else:
+						d.request_arrivals("lobber", 3, ball, ahead)
+					for arrival in d.arrivals:
+						if d.KIND_NAMES[arrival.kind] == "lobber":
+							out.placed += 1
+							out.inside += int(area.has_point(arrival.at))
+	d.arrivals.clear()
+	return out
+
+
+func _flat(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
 
 
 # On the straight way from the ball to the foot, or on the ramp behind it.

@@ -62,6 +62,8 @@ const HEFT_CAP_STEP := 2
 const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 const HOLD_M := 150.0
 const CROWD_M := 300.0
+# From ground where a kind has no post to the middle of a machine that is placed beside it.
+const BESIDE_POST_M := 2.0
 const LEAVE_M := 260.0
 const NEVER_HOLDS := ["warden"]
 # How far a beacon's yard reaches. If nobody within STRIKE_M of the ball has struck for LULL_S while it charges, one more
@@ -124,7 +126,8 @@ var terrain = null
 var paused := false
 var arrivals: Array[Dictionary] = []
 # A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
-# may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
+# may be near the ball at once, "attackers" how many machines may strike at once, "no_post" the "kinds" never placed in
+# its "area" [x, z, x, z]: one that cannot walk would stand in the way for good. Empty: no limit of its own.
 var crowd := {}
 # Big machines near the ball now, counted by the world.
 var large_near := 0
@@ -398,6 +401,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 					break
 				if chosen != Vector2.INF:
 					break
+		chosen = post_for(kind_name, chosen, ball, taken)
 		if chosen == Vector2.INF:
 			continue
 		var arrival := {"kind": kind, "at": chosen, "left": ARRIVAL, "pack": _pack_seq,
@@ -796,6 +800,7 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 				continue
 			if not _forward_homes.is_empty():
 				spot = home_spots.get(i, Vector2.INF)
+			spot = post_for(kinds[i], spot, ball, assigned)
 			if spot == Vector2.INF or not _park_safe(spot) or spot.distance_to(ball) < MIN_GAP or not _pack_gap(spot, assigned):
 				continue
 		var arrival := {"kind": kind, "at": spot, "left": ARRIVAL, "pack": _pack_seq,
@@ -1373,6 +1378,27 @@ func near_warden(spec: Dictionary, off_m: float) -> void:
 
 func is_large(kind_name: String) -> bool:
 	return kind_name in crowd.get("large", [])
+
+
+# Where a machine meant for `spot` is placed: there, or if the fight's crowd forbids it, beside the forbidden ground on the
+# nearer side that has a place. INF when neither has.
+func post_for(kind_name: String, spot: Vector2, ball: Vector2, taken: Array[Vector2]) -> Vector2:
+	var no_post: Dictionary = crowd.get("no_post", {})
+	if spot == Vector2.INF or not kind_name in no_post.get("kinds", []):
+		return spot
+	var area: Array = no_post["area"]
+	var ground := Rect2(area[0], area[1], area[2] - area[0], area[3] - area[1])
+	if not ground.has_point(spot):
+		return spot
+	var left := spot.x < ground.get_center().x
+	for step in TRIES:
+		for on_left: bool in [left, not left]:
+			var out := BESIDE_POST_M + step * PACK_SPREAD
+			var at := Vector2(ground.position.x - out if on_left else ground.end.x + out, spot.y)
+			if play_rect.has_point(at) and at.distance_to(ball) >= MIN_GAP and _pack_gap(at, taken) \
+					and (_park_map == null or _park_safe(at)) and _spot_supported(at, MAX_GROUND_SLOPE_M):
+				return at
+	return Vector2.INF
 
 
 func _too_large(kind_name: String) -> bool:
