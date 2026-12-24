@@ -235,7 +235,9 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 				.map(func(row: Dictionary) -> Dictionary:
 					var at := Vector2(row["at"][0], row["at"][1])
 					return {"at": at, "foot": _sites.height(at), "high": float(row.get("top_m", PitProps.ROOF_H))})
-		_vault = CaveVault.new(cave, map.park["park_rows"], _sites.height, slabs)
+		# A Callable keeps no hold on its object, and this builder can be freed while the roof is still planned.
+		var sites := _sites
+		_vault = CaveVault.new(cave, map.park["park_rows"], func(at: Vector2) -> float: return sites.height(at), slabs)
 		_vault.start()
 		_fx.vault = _vault
 	return _scenery
