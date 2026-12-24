@@ -73,7 +73,7 @@ const HEAD_RATE := 7.0
 const IDLE_LOOK_S := 2.3
 const IDLE_LOOK := 0.85
 # It stands on the slope under it, up to this steep, and gets there in about 0.15 s.
-const TILT_MAX := deg_to_rad(20.0)
+const TILT_MAX := 0.6
 const TILT_RATE := 16.0
 
 static var enabled := true
@@ -123,9 +123,8 @@ var _gone := {}
 var _lent := {}
 var _feet := 0.0
 var _yaw := 0.0
-# The ground's normal as it stands on it now, and what of the enemy touches the ground.
+# The ground's normal as it stands on it now.
 var _up := Vector3.UP
-var _hull: Shape3D
 # Seconds since a blow pinned what is drawn to `_struck_at`, or -1.
 var _held_age := -1.0
 var _hold := 0.0
@@ -333,7 +332,6 @@ func settle() -> void:
 func seat(body: Node3D) -> void:
 	enemy = body
 	_clock = float(absi(hash(Vector3i(body.global_position.round()))) % 97) * 0.07
-	_hull = (body.find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D).shape
 	if body.has_signal("attack_phase"):
 		body.connect("attack_phase", _on_attack_phase)
 	set_physics_process(true)
@@ -439,8 +437,9 @@ func _upright() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, _yaw), Vector3(0.0, _feet, 0.0))
 
 
-# Only what is drawn tilts. The collision body stays upright, rests on a slope with its uphill edge
-# and hangs over the ground in the middle, so the machine goes down by that gap too.
+# Only what is drawn tilts, and only here: the enemy's walk leaves the slope alone for a machine. The collision body stays
+# upright, rests on a slope with its uphill edge and hangs over the ground in the middle, so the machine goes down by that
+# gap too.
 func _stand_on_ground(delta: float) -> void:
 	var want := Vector3.UP
 	if enemy.is_on_floor() and not enemy.hangs:
@@ -459,11 +458,29 @@ func _stand_on_ground(delta: float) -> void:
 	transform = Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, _yaw), Vector3(0.0, _feet - _gap(), 0.0))
 
 
+# How much deeper its hull reaches down to this slope than to level ground, measured under its middle.
 func _gap() -> float:
-	if _hull is BoxShape3D:
-		var across := enemy.global_basis.orthonormalized().inverse() * _up
-		return (absf(across.x) * _hull.size.x + absf(across.z) * _hull.size.z) * 0.5 / _up.y
-	return _hull.radius * (1.0 / _up.y - 1.0) if _hull is CapsuleShape3D else 0.0
+	return _hull_reach(enemy.global_basis.orthonormalized().inverse() * _up) / _up.y - _hull_reach(Vector3.UP)
+
+
+# From the middle of the enemy down to the plane its hull rests on, for a plane with this normal. A wide part high over
+# the wheels touches a steep slope before they do.
+func _hull_reach(normal: Vector3) -> float:
+	var deep := 0.0
+	for part in enemy.get_shape_owners():
+		var at: Transform3D = enemy.shape_owner_get_transform(part)
+		var down := -(at.basis.inverse() * normal)
+		for i in enemy.shape_owner_get_shape_count(part):
+			var shape: Shape3D = enemy.shape_owner_get_shape(part, i)
+			var reach := -at.origin.dot(normal)
+			if shape is BoxShape3D:
+				reach += down.abs().dot(shape.size) * 0.5
+			elif shape is CapsuleShape3D:
+				reach += shape.radius + absf(down.y) * (shape.height * 0.5 - shape.radius)
+			elif shape is CylinderShape3D:
+				reach += absf(down.y) * shape.height * 0.5 + Vector2(down.x, down.z).length() * shape.radius
+			deep = maxf(deep, reach)
+	return deep
 
 
 func _turn_head(delta: float) -> void:

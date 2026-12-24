@@ -577,7 +577,8 @@ func _update_reaction(delta: float) -> void:
 	var turn := Transform3D.IDENTITY
 	if _gait != null and reaction_pivot != null and not _dead:
 		var walking := is_on_floor() and _knocked_speed() < 1.0
-		_gait.step(delta, self, velocity, half_height / body_size, walking, get_floor_normal() if walking else Vector3.UP, radius / body_size)
+		# A crew machine lays itself on the slope.
+		_gait.step(delta, self, velocity, half_height / body_size, walking, get_floor_normal() if walking and machine == null else Vector3.UP, radius / body_size)
 		tilt = _gait.tilt
 		turn = _gait.turn
 	if reaction_pivot != null and not _dead:
