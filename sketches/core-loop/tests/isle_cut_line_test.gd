@@ -13,6 +13,18 @@ const BESIDE_M := 14.0
 const HIGH_CUT_Y := 118.0
 
 
+# The first rope comes up out of the gap before the bowl. On flat ground its foot would be lifted onto it.
+class Gap extends Bowl:
+	func height(_x: float, z: float) -> float:
+		return 46.0 if z > 300.0 else -60.0
+
+	func heights(points: PackedVector2Array) -> PackedFloat64Array:
+		var out := PackedFloat64Array()
+		for point in points:
+			out.append(height(point.x, point.y))
+		return out
+
+
 # Asks the fight in every tick, after everything has moved.
 class Asker extends Node:
 	var driver
@@ -106,7 +118,7 @@ func _order(order: Array) -> void:
 	player.kit.open_sky = true
 	var hand := Warden.new()
 	world.add_child(hand)
-	hand.setup(player, Bowl.new(), world, Callable(), 1.0, {"stage": 5, "family": "mind",
+	hand.setup(player, Gap.new(), world, Callable(), 1.0, {"stage": 5, "family": "mind",
 			"park_landmark": true, "harpoon_anchor": true, "mounting": "under_island", "anchor": [0, 66, 520]})
 	hand.fleet = Fleet.new()
 	hand.fleet.ctx.flow = Flow.new()
@@ -117,7 +129,7 @@ func _order(order: Array) -> void:
 	await physics_frame
 	var asker := Asker.new()
 	asker.driver = hand.mount_driver
-	asker.bowl = Bowl.new()
+	asker.bowl = Gap.new()
 	world.add_child(asker)
 	for n in 3:
 		await _flies_beside(order[n], n, player, hand.mount_driver)
