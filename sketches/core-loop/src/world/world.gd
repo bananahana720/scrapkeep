@@ -714,6 +714,8 @@ func _host_destructibles(map) -> void:
 		rows.append(r)
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
+	var look: Dictionary = preload("res://src/world/guide_marks.gd").WORLD_LOOKS.get(ctx.stages.world_of(ctx.run.stage), {})
+	pieces.plain_iron_tint = look.get("plain_iron", null)
 	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
 	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
