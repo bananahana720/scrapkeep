@@ -91,6 +91,8 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 			_ring(root, row, deck, kit, ropes)
 		elif row.has("catch"):
 			_apron(root, row, deck, _landing(row, map.park.get("wear_rows", [])), kit, ropes, sails)
+		if row.get("hem", false):
+			_bare_end(root, row, deck, ropes)
 		if row.get("roped", false):
 			var edge := edge_pieces(row, deck)
 			for piece: String in edge:
@@ -197,6 +199,27 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	_weld(sheet, wide_cells, long_cells)
 	_show(root, "Sheet_" + label, sheet, material)
 
+	_hang(root, at, lie, width, end, label, material, ropes)
+
+	var tiles := _tiles(width)
+	# As long as its share of the edge, so that the last one does not stand out past the side.
+	var stretch := Vector3(width / tiles.size() / TILE_M, 1.0, 1.0)
+	for u in tiles:
+		# Round a deck the ends of a straight spar would stand out over the curve.
+		var bow: float = maxf(0.0, ((lie.call(u, 0.0) - lie.call(u + SPAR_HALF_M, 0.0)) as Vector2).dot(_out(lie, u)))
+		var low: Vector3 = at.call(u, end + SPAR_OUT_M + bow)
+		var high: Vector3 = at.call(u, length - 1.0)
+		var out := _out(lie, u)
+		var edge: Vector2 = (lie.call(u + 1.0, 0.0) - lie.call(u - 1.0, 0.0)).normalized()
+		_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, end + bow), _slant(at, u, end + bow)).scaled_local(stretch))
+		_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0), _slant(at, u, length - 1.0)).scaled_local(stretch))
+	return {"at": at, "end": end}
+
+
+# The cloths of uneven length that hang down before an edge, each on its own ropes. `at` and `lie` as for a sheet, `end` is the
+# `v` their ropes are tied at.
+static func _hang(root: Node3D, at: Callable, lie: Callable, width: float, end: float, label: String, material: ShaderMaterial, ropes: Array[Transform3D]) -> void:
+	var half := width * 0.5
 	var hung := SurfaceTool.new()
 	hung.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var first := 0
@@ -237,19 +260,18 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		next += wide
 	_show(root, "Hung_" + label, hung, material)
 
-	var tiles := _tiles(width)
-	# As long as its share of the edge, so that the last one does not stand out past the side.
-	var stretch := Vector3(width / tiles.size() / TILE_M, 1.0, 1.0)
-	for u in tiles:
-		# Round a deck the ends of a straight spar would stand out over the curve.
-		var bow: float = maxf(0.0, ((lie.call(u, 0.0) - lie.call(u + SPAR_HALF_M, 0.0)) as Vector2).dot(_out(lie, u)))
-		var low: Vector3 = at.call(u, end + SPAR_OUT_M + bow)
-		var high: Vector3 = at.call(u, length - 1.0)
-		var out := _out(lie, u)
-		var edge: Vector2 = (lie.call(u + 1.0, 0.0) - lie.call(u - 1.0, 0.0)).normalized()
-		_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, end + bow), _slant(at, u, end + bow)).scaled_local(stretch))
-		_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0), _slant(at, u, length - 1.0)).scaled_local(stretch))
-	return {"at": at, "end": end}
+
+# The low end of a deck with no landing curve before it.
+static func _bare_end(root: Node3D, row: Dictionary, ground: Callable, ropes: Array[Transform3D]) -> void:
+	var f := ParkStamps.frame(row)
+	var along: Vector2 = f["along"]
+	var across: Vector2 = f["across"]
+	var rim: Vector2 = f["at"] - along * f["length"] * 0.5
+	var lie := func(u: float, v: float) -> Vector2: return rim + across * u + along * v
+	var at := func(u: float, v: float) -> Vector3:
+		var p: Vector2 = lie.call(u, v)
+		return Vector3(p.x, _y(ground, lie.call(u, maxf(v, CELL_M))) + LIFT_M, p.y)
+	_hang(root, at, lie, f["width"], 0.0, String(row["id"]), _material(Vector4(0.0, 0.0, 7.0, 1.0), across, along), ropes)
 
 
 # The least `v` from which on the ground lies under the whole width of a sheet.

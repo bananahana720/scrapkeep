@@ -15,7 +15,8 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
-const SHEETS := 12
+# Sheets of each park: one for each landing curve, and eight round the Islands' bowl.
+const SHEETS := {"park_islands": 12, "park_crown": 2}
 # The part of a sheet beside its foot that is felt for ground, and how far under the cloth that may lie.
 const FELT_M := 10.0
 const SINKS_M := 0.4
@@ -38,7 +39,11 @@ const ROLL_S := 6.0
 const ACROSS := [0.15, 0.5, 0.85]
 
 class Park:
-	var DEFS := [{"map": "park_islands", "stage": 1, "world": 3}]
+	var DEFS: Array
+
+	func _init(map: String) -> void:
+		DEFS = [{"map": map, "stage": 1, "world": 3}]
+
 
 var t := T.new("highdraft_cloth_holds_test")
 var _world: Node3D
@@ -52,7 +57,13 @@ func _initialize() -> void:
 
 func _run() -> void:
 	physics_interpolation = false
-	_land = Terrain.new(Park.new())
+	for map: String in SHEETS:
+		await _park(map)
+	quit(t.verdict())
+
+
+func _park(map: String) -> void:
+	_land = Terrain.new(Park.new(map))
 	_world = Node3D.new()
 	root.add_child(_world)
 	_world.add_child(Camera3D.new())
@@ -71,7 +82,7 @@ func _run() -> void:
 	_player.set_process(false)
 	await physics_frame
 	var sheets := cloth.find_children("Sheet_*", "MeshInstance3D", true, false)
-	t.eq("a sheet for each landing curve and eight round the bowl", sheets.size(), SHEETS)
+	t.eq("%s: the sheets" % map, sheets.size(), SHEETS[map])
 	for sheet: MeshInstance3D in sheets:
 		var points := _points(sheet.mesh)
 		var bare := points.filter(func(p: Vector3) -> bool: return not _held(p))
@@ -88,7 +99,6 @@ func _run() -> void:
 			await _roll_out(sheet, hz)
 	Engine.physics_ticks_per_second = rate
 	_world.free()
-	quit(t.verdict())
 
 
 # There is something solid close under this drawn point.

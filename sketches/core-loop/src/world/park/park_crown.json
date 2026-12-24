@@ -260,6 +260,7 @@
     "gap_outer": 34,
     "curve": 1.3
    },
+   "hem": true,
    "hole": false,
    "budget": "landform",
    "routes": [
@@ -349,6 +350,68 @@
     "last_drum"
    ],
    "fragment": "fleet_gauntlet_winch"
+  },
+  {
+   "id": "yard_apron",
+   "element": "ground",
+   "landform": "sky_island",
+   "society": "none",
+   "at": [
+    0,
+    -349.5
+   ],
+   "y": null,
+   "size": [
+    37,
+    74,
+    180
+   ],
+   "yaw_deg": 0,
+   "verb": "roll",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "",
+   "stamp": "catch",
+   "hole": false,
+   "budget": "landform",
+   "routes": [],
+   "fragment": "",
+   "catch": {
+    "drop": 7,
+    "foot_slope": 0.3,
+    "edge_slope": 0.05
+   }
+  },
+  {
+   "id": "drum_apron",
+   "element": "ground",
+   "landform": "sky_island",
+   "society": "none",
+   "at": [
+    0,
+    10.5
+   ],
+   "y": null,
+   "size": [
+    37,
+    106,
+    180
+   ],
+   "yaw_deg": 0,
+   "verb": "roll",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "",
+   "stamp": "catch",
+   "hole": false,
+   "budget": "landform",
+   "routes": [],
+   "fragment": "",
+   "catch": {
+    "drop": 7,
+    "foot_slope": 0.3,
+    "edge_slope": 0.05
+   }
   },
   {
    "id": "storm_raft",

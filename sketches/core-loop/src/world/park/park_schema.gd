@@ -1167,6 +1167,9 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "wall", "wall needs a radius over its curl and an arc that runs forward")
 	if row.has("roped") and not row["roped"] is bool:
 		_add(out, id, "type", "roped %s is no bool" % str(row["roped"]))
+	# A canopy's low end with nothing in front of it to land on: torn cloths hang down there.
+	if row.has("hem") and (not row["hem"] is bool or row["stamp"] != "canopy"):
+		_add(out, id, "hem", "hem is a bool and belongs to a canopy")
 	if row.has("stones_off_m"):
 		if row["element"] != "ground":
 			_add(out, id, "stones_off_m", "stones_off_m belongs on a ground row; loose stones already keep off a %s" % row["element"])
