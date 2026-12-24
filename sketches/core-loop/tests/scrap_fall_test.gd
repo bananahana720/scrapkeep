@@ -3,7 +3,7 @@ extends SceneTree
 # What a beaten machine drops bursts away from the ball, falls and lies on the ground within half
 # a second, the same at every physics rate, and every unit is still there to pick up.
 # A ram's pieces and gears wait a quarter of a second before they fly to the ball, and none is lost by it.
-# What lies can be counted: it lies apart, off the beaten machines, and smaller than what is laid.
+# What lies can be counted: it lies apart, off the machines beaten by then, and smaller than what is laid.
 # Planted faults: `-- plant_never_lands` takes the ground looks away, `-- plant_no_wait` the wait,
 # `-- plant_heap` the room the pieces leave each other.
 const Field := preload("res://src/build/scrap_field.gd")
@@ -183,13 +183,14 @@ func _counted() -> void:
 	var deepest := 0.0
 	var nearest := INF
 	for i in pieces.size():
-		for machine in machines:
+		# The pieces come in the order dropped. A machine still standing cannot be kept clear of.
+		for machine in machines.slice(0, 1 + i / (CHASER_DROP * 2)):
 			nearest = minf(nearest, _level(pieces[i].rest, machine))
 		for j in i:
 			var wide := maxf(pieces[i].wide, pieces[j].wide)
 			deepest = maxf(deepest, (wide - _level(pieces[i].rest, pieces[j].rest)) / wide)
 	t.check("none lies inside another by more than a third", deepest <= 1.0 / 3.0, "the deepest by %.2f of its width" % deepest)
-	t.check("none lies on a beaten machine", nearest >= Field.WRECK_CLEAR_M - 0.001, "the nearest %.2f m from a middle" % nearest)
+	t.check("none lies on its own machine or one beaten before it", nearest >= Field.WRECK_CLEAR_M - 0.001, "the nearest %.2f m from a middle" % nearest)
 	field.free()
 
 
