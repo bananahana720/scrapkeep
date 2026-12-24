@@ -45,6 +45,8 @@ class State:
 	var apart: Node3D
 	# What the scene asked of each part when it was hidden, by its id.
 	var hidden: Dictionary[int, Vector2i] = {}
+	# The parts whose paint was told how much of it stays.
+	var told: Dictionary[int, bool] = {}
 	# The parts of a standing thing. A machine keeps its own list.
 	var parts: Array = []
 
@@ -139,15 +141,26 @@ func clear() -> void:
 	_last = 0
 
 
+# Each part is given back by itself: the model of a dead Warden lives on as his wreck when the machine no longer lists it, or
+# is no longer there.
 func _let_go(id: int) -> void:
-	if is_instance_id_valid(id):
-		var state := _states[id]
-		state.shown = Vector2(1.0, 0.0)
-		var host := instance_from_id(id) as Node3D
-		_show(host, state)
-		if host is Enemy:
-			host.gone_at_lens = false
+	var state := _states[id]
+	for part_id: int in state.hidden:
+		if is_instance_id_valid(part_id):
+			_draw(instance_from_id(part_id) as GeometryInstance3D)
+	for part_id: int in state.told:
+		if is_instance_id_valid(part_id):
+			(instance_from_id(part_id) as GeometryInstance3D).set_instance_shader_parameter(VALUE, Vector2(1.0, 0.0))
+	var host := instance_from_id(id) as Enemy if is_instance_id_valid(id) else null
+	if host != null:
+		host.gone_at_lens = false
 	_states.erase(id)
+
+
+# As the scene wants it.
+static func _draw(part: GeometryInstance3D) -> void:
+	RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), part.cast_shadow as int)
+	RenderingServer.instance_set_layer_mask(part.get_instance(), part.layers)
 
 
 func _look(body: Enemy, eye: Vector3, ahead: Vector3, ball: Vector3, far: float, out: Dictionary, line: Dictionary) -> void:
@@ -286,14 +299,14 @@ func _show(host: Node3D, state: State) -> void:
 		var left := left_to_itself(part)
 		if body != null and (gives or left and state.hidden.has(id)):
 			part.set_instance_shader_parameter(VALUE, Vector2(1.0, 0.0) if left or lies_apart(part, apart) else state.shown)
+			state.told[id] = true
 		var hide: bool = goes and not left and not part.top_level and not lies_apart(part, apart) and not (mark != null and (part == mark or mark.is_ancestor_of(part)))
 		# The outline is drawn by paints that know the ball. Any other part is a loose lump.
 		if hide and state.shown.y > 0.0 and _knows(part):
 			hide = false
 		if not hide:
 			if state.hidden.erase(id):
-				RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), part.cast_shadow as int)
-				RenderingServer.instance_set_layer_mask(part.get_instance(), part.layers)
+				_draw(part)
 			continue
 		# The scene may write its own wish again while the part is hidden.
 		var wish := Vector2i(part.cast_shadow, part.layers)
