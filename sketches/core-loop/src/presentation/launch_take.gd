@@ -29,6 +29,8 @@ const QUIET_DRAWS := 4
 # A view that never settles must not keep the player out of the game for good. Only time in which `driver_busy` says no
 # counts: letting go while shaders compile turns the moving cover into one frame that stands for all of them.
 const SETTLE_MAX_S := 120.0
+# Nothing can get ready in a frame that stands still, so a long one counts as a short one.
+const LONGEST_FRAME_S := 0.1
 var settling := false
 var driver_busy := Callable()
 var _patience := 0.0
@@ -297,7 +299,7 @@ func advance(delta: float) -> void:
 		return
 	_t += delta
 	if not (driver_busy.is_valid() and bool(driver_busy.call())):
-		_patience += delta
+		_patience += minf(delta, LONGEST_FRAME_S)
 	var vp_size := _layer.get_viewport().get_visible_rect().size if _layer.is_inside_tree() else Vector2(16.0, 9.0)
 	_material.set_shader_parameter("aspect", vp_size.x / maxf(1.0, vp_size.y))
 	if not reduced_motion:

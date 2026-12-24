@@ -29,6 +29,13 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+# In frames short enough to count in full, until the cover lets go.
+func _wait(seconds: float) -> void:
+	for i in ceili(seconds / LaunchTake.LONGEST_FRAME_S):
+		if _take.covering():
+			_take.advance(LaunchTake.LONGEST_FRAME_S)
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
@@ -131,13 +138,15 @@ func _run() -> void:
 	_take.advance(1.0)
 	_take.advance(1.0)
 	_take.observe_draw(3, LaunchTake.COLD_DRAW_US + 1)
-	_take.advance(LaunchTake.SETTLE_MAX_S * 0.5)
+	_wait(LaunchTake.SETTLE_MAX_S * 0.5)
 	_t.check("a cold cover still waits for a slow scene", _take.covering() and paused)
 	_take.driver_busy = func(): return true
 	_take.advance(LaunchTake.SETTLE_MAX_S * 3.0)
 	_t.check("it never lets go while shaders compile", _take.covering() and paused)
 	_take.driver_busy = Callable()
-	_take.advance(LaunchTake.SETTLE_MAX_S)
+	_take.advance(LaunchTake.SETTLE_MAX_S + 10.0)
+	_t.check("one frame that stands for long does not use up the patience", _take.covering() and paused)
+	_wait(LaunchTake.SETTLE_MAX_S)
 	_t.check("a scene that never gets ready cannot hold the player for good", _take.phase == LaunchTake.REVEAL and not paused)
 	_take.advance(1.0)
 
