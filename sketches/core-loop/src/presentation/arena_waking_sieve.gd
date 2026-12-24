@@ -18,7 +18,7 @@ var _rings_on := 0
 var _dial := -1
 var _boards: Array[Node3D] = []
 var _board_frames: Array[Transform3D] = []
-var _crown := Node3D.new()
+var _crown: Node3D
 var leaves := {}
 var _tools: Node3D
 var _hump: Node3D
