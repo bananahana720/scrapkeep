@@ -230,6 +230,50 @@
     "recipe": "tools/blender/instruments/parts.py",
     "note": "Rendered in Blender for the display instruments (tube glass). Four lights in one sheet: sun left, sun right, sky, own lamp."
    }
+  },
+  {
+   "id": "instrument_pipe_mid",
+   "path": "res://assets/ui/instruments/pipe_mid.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (pipe mid). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_pipe_socket",
+   "path": "res://assets/ui/instruments/pipe_socket.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (pipe socket). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_pipe_end",
+   "path": "res://assets/ui/instruments/pipe_end.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (pipe end). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_flag",
+   "path": "res://assets/ui/instruments/flag.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (flag). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
   }
  ]
 }

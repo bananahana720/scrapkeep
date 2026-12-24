@@ -393,13 +393,13 @@ func _register() -> void:
 		hud.visible = DevCommands.flag(args, 0, hud.visible)
 		overlay.hud_shown(hud.visible)
 		return "HUD %s" % ("shown" if hud.visible else "hidden"))
-	commands.add("instruments", "[today|dash|ball|mast|refit]", "swap the display for one of the instrument looks", func(args: Array[String]):
+	commands.add("instruments", "[today|dash|ball|both|mast|refit]", "swap the display for one of the instrument looks", func(args: Array[String]):
 		var look := DevCommands.word(args, 0, "today")
 		if look == "refit":
 			return "bolting on: %s" % game.hud.instrument_display.refit()
 		look = "" if look == "today" else look
 		if not look in InstrumentKit.LOOKS:
-			return "!looks: today dash ball mast"
+			return "!looks: today dash ball both mast"
 		game.hud.instrument_display.wear(look)
 		return "display: %s" % DevCommands.word(args, 0, "today"))
 	commands.add("spawn", "<kind> [count] [affix] [arrive]", "summon enemies ahead, or use arrive for a warned wave around the ball", func(args: Array[String]):

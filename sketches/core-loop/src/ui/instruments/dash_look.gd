@@ -1,141 +1,186 @@
 extends Control
 
-# Look A, the bolted dash: the gauge at the lower left, a riveted rail beside it, and on the rail one
-# instrument for every tool the run has given.
+# Look A, the dash: the gauge at the lower left, and from its own pipe hangs one instrument for every tool the
+# run has given. The next socket stays empty until something is found that fits it.
 
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const GaugeFace := preload("res://src/ui/instruments/gauge_face.gd")
 const ToolFace := preload("res://src/ui/instruments/tool_face.gd")
+const Needle := preload("res://src/ui/instruments/needle.gd")
 
-const RIM := 78.0
-const EDGE := Vector2(14.0, 12.0)
-const RAIL_H := 40.0
-const TUBE := Vector2(62.0, 117.8)
-const EYE := 74.0
-const STEP := {"tube": 66.0, "eye": 78.0}
-const DROP := 46.0
-const GROW := 0.42
+const RIM := 63.0
+const EDGE := Vector2(10.0, 10.0)
+# The pipe over the lower edge, and one of its sockets.
+const PIPE_UP := 136.0
+const PIPE := 40.0
+const SOCKET := Vector2(40.0, 36.8)
+const MOUTH := 15.5
+const TUBE := Vector2(44.0, 83.6)
+const EYE := 58.0
+const STEP := {"tube": 46.0, "eye": 53.0}
+const SOCKETS := 6
+const RISE := 70.0
+const GROW := 0.55
+
+
+# One instrument on its socket. It swings as a whole, so a ride redraws nothing.
+class Hanger extends Node2D:
+	var tool: Reading.Tool
+	var _back := ToolFace.Layer.new(_draw_body)
+	var _eye := ToolFace.Layer.new(_draw_eye)
+	var _fire := ToolFace.Layer.new(_draw_fire)
+	var _glass := ToolFace.Layer.new(_draw_glass)
+	var _print := ToolFace.Layer.new(_draw_print)
+	var _sig := []
+
+	func _init() -> void:
+		_back.material = Kit.lit()
+		_eye.material = Kit.eye()
+		_fire.material = ToolFace.additive()
+		_glass.material = Kit.sheen()
+		for layer: Node in [_back, _eye, _fire, _glass, _print]:
+			add_child(layer)
+
+	func follow(of: Reading.Tool) -> void:
+		tool = of
+		var sig := ToolFace.mark(tool)
+		if sig != _sig:
+			_sig = sig
+			for layer: CanvasItem in [_back, _eye, _fire, _glass, _print]:
+				layer.queue_redraw()
+
+	func is_eye() -> bool:
+		return ToolFace.kind(tool) == "eye"
+
+	# It hangs under the origin. The one the world asks for grows, and grows upward, over the pipe.
+	func box() -> Rect2:
+		var plain := Vector2.ONE * EYE if is_eye() else TUBE
+		var side := plain * (1.0 + GROW * tool.called)
+		side.x *= ToolFace.turned(tool)
+		return Rect2(-side.x * 0.5, plain.y - side.y + ToolFace.rise(tool) * RISE, side.x, side.y)
+
+	func there() -> float:
+		return minf(1.0, tool.fit * 6.0)
+
+	func _draw_body(on: CanvasItem) -> void:
+		if tool.fit > 0.0:
+			Kit.part(on, "eye_body" if is_eye() else "tube_body", box(), tool.glow * Reading.filament(tool.warm), ToolFace.standing(tool), there())
+
+	func _draw_eye(on: CanvasItem) -> void:
+		if tool.fit > 0.0 and is_eye():
+			ToolFace.eye_light(on, tool, box().get_center(), box().size.y, there())
+
+	func _draw_fire(on: CanvasItem) -> void:
+		if tool.fit < Reading.SEATED:
+			return
+		if not is_eye():
+			ToolFace.tube_light(on, tool, box(), there())
+		if tool.called > 0.02:
+			ToolFace.call_light(on, tool, box())
+
+	func _draw_glass(on: CanvasItem) -> void:
+		if tool.fit > 0.0:
+			Kit.glass(on, "eye_glass" if is_eye() else "tube_glass", box(), ToolFace.standing(tool), there(), not is_eye())
+
+	func _draw_print(on: CanvasItem) -> void:
+		if tool.fit < Reading.SEATED:
+			return
+		var at := box()
+		if is_eye():
+			ToolFace.cap_sign(on, tool, at.get_center(), at.size.y, there())
+		ToolFace.pointer(on, tool, Vector2(0.0, at.end.y + 5.0))
+		ToolFace.key_plate(on, tool, Vector2(0.0, at.end.y + 15.0))
+
 
 var gauge := GaugeFace.new(RIM)
-var _rail := ToolFace.Layer.new(_draw_rail)
-var _back := ToolFace.Layer.new(_draw_parts)
-var _fire := ToolFace.Layer.new(_draw_light)
-var _eyes := ToolFace.Layer.new(_draw_eyes)
-var _glass := ToolFace.Layer.new(_draw_glass)
-var _print := ToolFace.Layer.new(_draw_print)
+var _board := Control.new()
+var _pipe := ToolFace.Layer.new(_draw_pipe)
+var _hangers := {}
+var _long := Needle.new(2.4, 0.8)
 var _reading: Reading
 var _sig := []
+var _fresh := true
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_rail.material = Kit.lit()
-	_back.material = Kit.lit()
-	_fire.material = ToolFace.additive()
-	_eyes.material = Kit.eye()
-	_glass.material = Kit.sheen()
-	for layer: Node in [_rail, gauge, _back, _eyes, _fire, _glass, _print]:
-		add_child(layer)
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pipe.material = Kit.lit()
+	add_child(_board)
+	_board.add_child(_pipe)
+	_board.add_child(gauge)
 
 
 func rects() -> Array[Rect2]:
 	var out: Array[Rect2] = [Rect2(gauge.position, gauge.size)]
-	if _reading != null and not _reading.tools.is_empty():
-		out.append(Rect2(_foot().x, _foot().y - TUBE.y, _rail_length(), TUBE.y + RAIL_H))
+	if _reading != null:
+		out.append(Rect2(_first(), size.y - PIPE_UP - 12.0, _long.at, PIPE_UP + 12.0))
 	return out
 
 
-func show_reading(reading: Reading, _delta: float) -> void:
+func show_reading(reading: Reading, delta: float) -> void:
 	_reading = reading
-	gauge.position = Vector2(EDGE.x - RIM * (GaugeFace.REACH - 1.0) * 0.4, size.y - EDGE.y - gauge.size.y + RIM * (GaugeFace.REACH - 1.0) * 0.4)
-	gauge.rotation = 0.0 if reading.reduced else sin(reading.clock * 61.0) * 0.035 * reading.shake
+	gauge.position = Vector2(EDGE.x, size.y - EDGE.y - gauge.size.y)
 	gauge.show_reading(reading)
-	var sig := ToolFace.signature(reading, size)
+	# After a blow the whole board rattles on its screws.
+	_board.pivot_offset = gauge.position + gauge.size * 0.5
+	_board.position = Vector2(reading.rattle.at * 2.4, -absf(reading.rattle.at) * 1.6)
+	_board.rotation = reading.rattle.at * 0.012
+	var seen := {}
+	var x := _first()
+	for tool in reading.tools:
+		seen[tool.slot] = true
+		var hanger: Hanger = _hangers.get(tool.slot)
+		if hanger == null:
+			hanger = Hanger.new()
+			_hangers[tool.slot] = hanger
+			_board.add_child(hanger)
+		var wide: float = STEP[ToolFace.kind(tool)]
+		hanger.position = Vector2(x + wide * 0.5, size.y - PIPE_UP + MOUTH) + ToolFace.jolt(tool)
+		hanger.rotation = reading.sway.at + reading.rattle.at * (0.05 + 0.012 * (int(x) % 5))
+		hanger.z_index = 1 if tool.called > 0.05 else 0
+		hanger.follow(tool)
+		x += wide
+	for slot: String in _hangers.keys():
+		if not seen.has(slot):
+			_hangers[slot].queue_free()
+			_hangers.erase(slot)
+	var want := x - _first() + (STEP["tube"] if reading.tools.size() < SOCKETS else 0.0)
+	if _fresh or reading.reduced:
+		_fresh = false
+		_long.jump(want)
+	else:
+		_long.step(want, delta)
+	var sig := [size, snappedf(_long.at, 0.25), reading.tools.map(func(t: Reading.Tool) -> String: return t.slot), snappedf(reading.wake, 0.02)]
 	if sig != _sig:
 		_sig = sig
-		for layer in [_rail, _back, _fire, _eyes, _glass, _print]:
-			layer.queue_redraw()
+		_pipe.queue_redraw()
 
 
-# Where the first tool stands on the rail.
-func _foot() -> Vector2:
-	return Vector2(gauge.position.x + gauge.size.x * 0.5 + RIM * 0.92, size.y - EDGE.y - RAIL_H - 22.0)
+func _first() -> float:
+	return EDGE.x + gauge.size.x + 2.0
 
 
-func _rail_length() -> float:
-	var out := 26.0
-	for tool in _reading.tools:
-		out += _wide(tool)
-	return out
-
-
-func _wide(tool: Reading.Tool) -> float:
-	return STEP[ToolFace.kind(tool)] * smoothstep(0.0, 0.35, tool.fit) * (1.0 + GROW * tool.called)
-
-
-func _each(call: Callable) -> void:
+func _draw_pipe(on: CanvasItem) -> void:
 	if _reading == null:
 		return
-	var x := _foot().x + 22.0
+	var y := size.y - PIPE_UP
+	var from := gauge.position.x + gauge.size.x * 0.5
+	var to := _first() + _long.at
+	var bright := _reading.wake
+	Kit.part(on, "pipe_mid", Rect2(from, y - PIPE * 0.25, to - from, PIPE * 0.5), 0.0, bright)
+	Kit.part(on, "pipe_end", Rect2(to - PIPE * 0.3, y - PIPE * 0.25, PIPE * 0.6, PIPE * 0.5), 0.0, bright)
+	var x := _first()
 	for tool in _reading.tools:
-		var wide := _wide(tool)
-		if tool.fit > 0.0:
-			call.call(tool, Vector2(x + wide * 0.5, _foot().y - ToolFace.drop(tool) * DROP) + ToolFace.jolt(tool), minf(1.0, tool.fit * 5.0))
+		var wide: float = STEP[ToolFace.kind(tool)]
+		_draw_socket(on, x + wide * 0.5, y, to, bright)
 		x += wide
+	if _reading.tools.size() < SOCKETS:
+		_draw_socket(on, x + STEP["tube"] * 0.5, y, to, bright)
 
 
-func _draw_rail(on: CanvasItem) -> void:
-	if _reading == null or _reading.bolted() <= 0.0:
-		return
-	var at := Vector2(gauge.position.x + gauge.size.x * 0.5, _foot().y - 6.0)
-	var bay := RAIL_H / 0.6
-	var length := _foot().x + _rail_length() - at.x
-	# The rail runs out from behind the gauge: the last length is cut where it ends.
-	var x := length
-	Kit.part(on, "rail_end", Rect2(at + Vector2(x - bay * 0.4, 0.0), Vector2(bay * 0.8, RAIL_H)))
-	x -= bay * 0.4
-	while x > 0.0:
-		x -= bay
-		Kit.part(on, "rail_mid", Rect2(at + Vector2(x, 0.0), Vector2(bay + 0.5, RAIL_H)))
-
-
-# The tool the world asks for steps forward: larger, and off the rail a little.
-func _box_of(tool: Reading.Tool, foot: Vector2) -> Rect2:
-	var side := (TUBE if ToolFace.kind(tool) == "tube" else Vector2.ONE * EYE) * (1.0 + GROW * tool.called)
-	return Rect2(foot - Vector2(side.x * 0.5, side.y), side)
-
-
-func _draw_parts(on: CanvasItem) -> void:
-	_each(func(tool: Reading.Tool, foot: Vector2, there: float) -> void:
-		Kit.part(on, ToolFace.kind(tool) + "_body", _box_of(tool, foot), tool.glow, ToolFace.standing(tool), there))
-
-
-func _draw_light(on: CanvasItem) -> void:
-	_each(func(tool: Reading.Tool, foot: Vector2, there: float) -> void:
-		if ToolFace.kind(tool) == "tube":
-			ToolFace.tube_light(on, tool, _box_of(tool, foot), there)
-		elif tool.called > 0.02:
-			ToolFace.call_light(on, tool, _box_of(tool, foot)))
-
-
-func _draw_eyes(on: CanvasItem) -> void:
-	_each(func(tool: Reading.Tool, foot: Vector2, there: float) -> void:
-		if ToolFace.kind(tool) == "eye":
-			var box := _box_of(tool, foot)
-			ToolFace.eye_light(on, tool, box.get_center(), box.size.x, there))
-
-
-func _draw_glass(on: CanvasItem) -> void:
-	_each(func(tool: Reading.Tool, foot: Vector2, there: float) -> void:
-		Kit.part(on, ToolFace.kind(tool) + "_glass", _box_of(tool, foot), 0.0, ToolFace.standing(tool), there))
-
-
-func _draw_print(on: CanvasItem) -> void:
-	_each(func(tool: Reading.Tool, foot: Vector2, there: float) -> void:
-		if ToolFace.kind(tool) == "eye":
-			var box := _box_of(tool, foot)
-			ToolFace.cap_sign(on, tool, box.get_center(), box.size.x, there)
-		ToolFace.key_plate(on, tool, foot + Vector2(0.0, RAIL_H * 0.5 - 5.0))
-		ToolFace.pointer(on, tool, foot + Vector2(0.0, RAIL_H - 8.0)))
+func _draw_socket(on: CanvasItem, x: float, y: float, to: float, bright: float) -> void:
+	if x + SOCKET.x * 0.4 <= to:
+		Kit.part(on, "pipe_socket", Rect2(Vector2(x - SOCKET.x * 0.5, y - 8.0), SOCKET), 0.0, bright)

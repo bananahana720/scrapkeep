@@ -15,7 +15,8 @@ const TODAY := ""
 const DASH := "dash"
 const BALL := "ball"
 const MAST := "mast"
-const LOOKS := [TODAY, DASH, BALL, MAST]
+const BOTH := "both"
+const LOOKS := [TODAY, DASH, BALL, BOTH, MAST]
 const ARG := "--instruments="
 
 # Who made it says what it is made of. The four makers of drawing 09 share the metals.
@@ -40,6 +41,8 @@ const SPEAKER_W := 108.0
 # Before the first look at the sun.
 const LIGHT := {"sun_left": Vector3.ONE * 0.8, "sun_right": Vector3.ONE * 0.1, "open_sky": Vector3.ONE * 0.6, "own_lamp": Vector3.ONE * 0.5}
 
+const VIEW := {"up_view": Vector3.UP, "sun_view": Vector3(0.3, 0.6, 0.7)}
+
 static var look := TODAY
 static var _parts := {}
 static var _materials: Array[ShaderMaterial] = []
@@ -49,6 +52,7 @@ static var _eye: ShaderMaterial
 static var _halo: GradientTexture2D
 static var _light := LIGHT.duplicate()
 static var _tint := Color.WHITE
+static var _view := VIEW.duplicate()
 
 
 static func on() -> bool:
@@ -149,6 +153,8 @@ static func follow_light(mat: ShaderMaterial) -> void:
 	_materials.append(mat)
 	for key: String in _light:
 		mat.set_shader_parameter(key, _light[key])
+	for key: String in _view:
+		mat.set_shader_parameter(key, _view[key])
 
 
 static func forget(mat: ShaderMaterial) -> void:
@@ -175,6 +181,24 @@ static func set_light(sun: Color, side: float, reach: float, sky: Color) -> void
 			mat.set_shader_parameter(key, _light[key])
 
 
+# What the glass mirrors: which way is up and where the sun stands, as the camera sees it.
+static func set_view(up: Vector3, sun: Vector3) -> void:
+	var next := {"up_view": up.snappedf(0.01), "sun_view": sun.snappedf(0.01)}
+	if next == _view:
+		return
+	_view = next
+	for mat in _materials:
+		for key: String in _view:
+			mat.set_shader_parameter(key, _view[key])
+
+
+# Glass over an instrument, on a canvas with sheen(): a dome or an upright tube, `wide` is its radius in its picture.
+static func glass(canvas: CanvasItem, name: String, rect: Rect2, bright: float, alpha: float, upright: bool) -> void:
+	var tex := texture(name)
+	var half := tex.get_size() * 0.5
+	canvas.draw_texture_rect_region(tex, rect, Rect2(Vector2.ONE * 0.5, half - Vector2.ONE), Color(0.0, bright, 1.0 if upright else 0.5, alpha))
+
+
 static func _made(shader: Shader) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
@@ -185,6 +209,7 @@ static func _made(shader: Shader) -> ShaderMaterial:
 static func reset_for_tests() -> void:
 	look = TODAY
 	_light = LIGHT.duplicate()
+	_view = VIEW.duplicate()
 	_tint = Color.WHITE
 	_parts.clear()
 	_materials.clear()

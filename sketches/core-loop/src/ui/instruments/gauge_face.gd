@@ -4,12 +4,18 @@ extends Control
 
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
+const ToolFace := preload("res://src/ui/instruments/tool_face.gd")
 const SHADER := preload("res://assets/shaders/instrument_gauge.gdshader")
 # The picture reaches past the rim, to where the armour is bolted on.
 const REACH := 1.32
+# The flag, in rims: how large it is and how far out its hinge sits.
+const FLAG := Vector2(1.16, 1.20)
+const FLAG_AT := 0.80
+const FOLDED := 2.5
 
 var radius := 84.0
 var _mat := ShaderMaterial.new()
+var _flag := ToolFace.Layer.new(_draw_flag)
 
 
 func _init(rim := 84.0) -> void:
@@ -22,6 +28,11 @@ func _init(rim := 84.0) -> void:
 	_mat.shader = SHADER
 	material = _mat
 	fit_textures(_mat)
+	_flag.material = Kit.lit()
+	_flag.show_behind_parent = true
+	_flag.visible = false
+	_flag.position = size * 0.5 - Vector2(-0.10, FLAG_AT) * radius
+	add_child(_flag)
 
 
 func _enter_tree() -> void:
@@ -40,7 +51,7 @@ static func fit_textures(mat: ShaderMaterial) -> void:
 
 static func tell(mat: ShaderMaterial, reading: Reading) -> void:
 	mat.set_shader_parameter("shutter", clampf(reading.shutter.at, 0.0, 1.0))
-	mat.set_shader_parameter("needle", clampf(reading.needle.at, -0.03, 1.03))
+	mat.set_shader_parameter("needle", clampf(reading.hand(), -0.03, 1.03))
 	mat.set_shader_parameter("held", reading.cap)
 	mat.set_shader_parameter("lost", reading.lost)
 	mat.set_shader_parameter("gift", reading.gift)
@@ -48,7 +59,8 @@ static func tell(mat: ShaderMaterial, reading: Reading) -> void:
 	mat.set_shader_parameter("crack", reading.crack)
 	mat.set_shader_parameter("beds", float(reading.beds))
 	mat.set_shader_parameter("plates_on", float(reading.plates))
-	mat.set_shader_parameter("lamp", lamp_of(reading))
+	mat.set_shader_parameter("lamp", lamp_of(reading) * lerpf(0.4, 1.0, reading.wake))
+	mat.set_shader_parameter("wake", reading.wake)
 
 
 # With little left the gauge's own lamps give out: two dips and a rest.
@@ -61,6 +73,13 @@ static func lamp_of(reading: Reading) -> float:
 
 func show_reading(reading: Reading) -> void:
 	tell(_mat, reading)
+	_flag.visible = reading.flag.at > 0.02
+	_flag.rotation = lerpf(FOLDED, 0.0, reading.flag.at)
+
+
+func _draw_flag(on: CanvasItem) -> void:
+	var full := FLAG * radius
+	Kit.part(on, "flag", Rect2(Vector2(-full.x * 0.167, -full.y), full), 0.8)
 
 
 func _draw() -> void:

@@ -5,6 +5,19 @@ uniform vec3 sun_right = vec3(0.1);
 uniform vec3 open_sky = vec3(0.6);
 uniform vec3 own_lamp = vec3(0.6);
 
+// Up and the sun as the camera sees them: the glass faces the player, so it mirrors what is behind them.
+uniform vec3 up_view = vec3(0.0, 1.0, 0.0);
+uniform vec3 sun_view = vec3(0.3, 0.6, 0.7);
+
+vec3 mirror(vec3 n) {
+	vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
+	float high = dot(r, up_view);
+	vec3 sky = open_sky * mix(0.75, 0.42, clamp(high, 0.0, 1.0));
+	vec3 seen = mix(open_sky * 0.10, sky, smoothstep(-0.02, 0.05, high));
+	float thin = 0.05 + 0.55 * pow(1.0 - clamp(n.z, 0.0, 1.0), 2.5);
+	return seen * thin + (sun_left + sun_right) * 0.9 * pow(max(dot(r, sun_view), 0.0), 160.0);
+}
+
 vec3 to_light(vec3 c) {
 	return pow(c, vec3(2.2));
 }

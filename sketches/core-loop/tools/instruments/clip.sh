@@ -1,17 +1,31 @@
 #!/usr/bin/env bash
-# The same ten seconds of one ride under one display look, silent, as mp4.
-#   clip.sh OUT_DIR LOOK [SIZE]      LOOK: today dash ball mast. Run it through lookq. The raw film is deleted.
+# The same two silent clips of one ride under each display look, as mp4: `ride` (10 s: rolling, a tool spent, two
+# blows, little left) and `slam` (5 s: in the air over the plate that only a slam breaks; no key is pressed).
+#   clip.sh OUT_DIR SIZE [look ...]      Looks: today dash ball both. Run it through cpuq --kind drawn.
+# The raw film is deleted at once.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
-out=$(realpath -m "$1"); look=$2; size=${3:-1600x900}
-steps=$out/clip-$look.txt; mkdir -p "$out"
-{
-  printf 'seed 7\ncalm on\nrun 1\nwait 60\npick 1\nwait 60\ninstruments %s\nkit take 1\nwait 30\npress forward\nwait 60\n' "$look"
-  printf 'speed 24\nwait 40\npress boost\nwait 4\nrelease boost\nwait 40\nspawn chaser 3\nwait 30\ndamage 40\nwait 60\npress jump\nwait 6\nrelease jump\nwait 40\ndamage 45\nwait 20\ndamage 20\nwait 90\nheal\nwait 60\nrelease all\nquit\n'
-} > "$steps"
-cd "$root"
+out=$(realpath -m "$1"); size=$2; shift 2
+want=("$@"); [ $# -gt 0 ] || want=(today dash ball both)
+ride=(60 "press active" 4 "release active" 80 "damage 38" 70 "press active" 4 "release active" 90 "damage 40" 80 "damage 16" 212)
+slam=(300)
+frames() { local n=0 s; for s in "$@"; do [[ $s =~ ^[0-9]+$ ]] && n=$((n + s)); done; echo "$n"; }
+say() { local s; for s in "$@"; do if [[ $s =~ ^[0-9]+$ ]]; then echo "wait $s"; else echo "$s"; fi; done; }
+gap=(  "release all" "god on" heal "warp 122 190" 60 "vel 0 15 -9" )
+mkdir -p "$out"; cd "$root"
 export XDG_DATA_HOME=$out/xdg
-node scripts/dev-console.mjs run "@$steps" --drawn --size "$size" --fps 60 --movie "$out/clip-$look.avi" --out "$out/clip-$look" --home "$out/home-$look" --timeout 1500000
-length=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$out/clip-$look.avi")
-ffmpeg -v error -y -ss "$(awk -v l="$length" 'BEGIN { print (l > 11) ? l - 11 : 0 }')" -t 10 -i "$out/clip-$look.avi" -an -c:v libx264 -crf 20 -pix_fmt yuv420p "$out/clip-$look.mp4"
-rm -f "$out/clip-$look.avi"
+for look in "${want[@]}"; do
+  {
+    say "seed 7" "calm on" "run 1" 60 "pick 1" 60 "kit auto on" "kit take 1" "instruments $look" "god off" 120 "press forward" "speed 20" 60
+    say "${ride[@]}"; say "${gap[@]}"; say "${slam[@]}" quit
+  } > "$out/clip-$look.txt"
+  node scripts/dev-console.mjs run "@$out/clip-$look.txt" --drawn --size "$size" --fps 60 --movie "$out/$look.avi" --out "$out/clip-$look" --home "$out/home-$look" --timeout 1500000 | tail -4 || true
+  [ -f "$out/$look.avi" ] || { echo "clip: no film of $look" >&2; exit 1; }
+  long=$(ffprobe -v error -select_streams v -show_entries stream=nb_frames -of csv=p=0 "$out/$look.avi" | tr -dc 0-9)
+  tail_s=$(frames "${slam[@]}"); gap_s=$(frames "${gap[@]}"); ride_s=$(frames "${ride[@]}")
+  cut() { ffmpeg -v error -y -i "$out/$look.avi" -vf "trim=start_frame=$1:end_frame=$(($1 + $2)),setpts=PTS-STARTPTS" -an -c:v libx264 -crf 19 -pix_fmt yuv420p "$out/$3-$look.mp4"; }
+  cut $((long - tail_s)) "$tail_s" slam
+  cut $((long - tail_s - gap_s - ride_s)) "$ride_s" ride
+  rm -f "$out/$look.avi"
+  echo "$look: $long frames"
+done

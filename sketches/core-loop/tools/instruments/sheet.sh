@@ -3,9 +3,9 @@
 #   sheet.sh SHOTS_DIR SIZE OUT.jpg [column width] [moment ...]
 set -euo pipefail
 in=$1; size=$2; out=$3; wide=${4:-800}; shift $(( $# < 4 ? $# : 4 ))
-want=("$@"); [ $# -gt 0 ] || want=(quiet crowd warden low dark slam)
+want=("$@"); [ $# -gt 0 ] || want=(quiet low slam crowd sand dark night warden)
 cells=()
-for m in "${want[@]}"; do for l in today dash ball mast; do
+for m in "${want[@]}"; do for l in ${LOOKS:-today dash ball both}; do
   f=$in/$m-$l-$size.png; [ -f "$f" ] && cells+=(-label "$m · $l" "$f")
 done; done
 [ ${#cells[@]} -gt 0 ] || { echo "sheet: no pictures of ${want[*]} at $size in $in" >&2; exit 1; }

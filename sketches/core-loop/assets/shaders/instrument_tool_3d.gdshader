@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_test_disabled;
 // One tool on the ball: a lit tube whose column of light says how much of it is there.
 #include "res://assets/shaders/instrument_light.gdshaderinc"
 uniform sampler2D body : filter_linear_mipmap;
@@ -9,21 +9,20 @@ uniform vec3 phosphor = vec3(0.10, 1.0, 0.66);
 uniform float fill = 1.0;
 uniform float glow = 1.0;
 uniform float pulse = 0.0;
-uniform float standing = 1.0;
+uniform float there = 1.0;
 
 void fragment() {
 	vec4 c = lit(body, UV * 0.5, glow);
 	vec2 p = vec2((UV.x - 0.5), (0.5 - UV.y) * 1.9);
-	vec2 at = (p - vec2(0.0, 0.26)) / 0.44 + 0.5;
+	vec2 at = (p - vec2(0.0, 0.26)) / 0.60 + 0.5;
 	vec4 mark = at == clamp(at, 0.0, 1.0) ? texture(sign, vec2(at.x, 1.0 - at.y)) : vec4(0.0);
 	float wire = mark.a * mix(0.12, 1.0, max(mark.r, max(mark.g, mark.b)));
 	float up = (p.y + 0.52) / 0.50;
 	float bar = step(abs(p.x), 0.22) * step(0.0, up) * step(up, 1.0);
 	float full = bar * step(up, fill);
-	vec3 burn = phosphor * (wire * mix(0.05, 2.2, glow) + bar * 0.05 * standing + full * mix(0.7, 1.8, glow) * standing);
+	vec3 burn = phosphor * (wire * mix(0.05, 2.2, glow) + bar * 0.05 + full * mix(0.7, 1.8, glow));
 	burn += phosphor * glow * (0.12 + pulse) * exp(-dot(p, p) * 5.0);
 	vec3 screen = to_screen(c.rgb + lit(glass, UV * 0.5, 0.0).rgb);
-	ALBEDO = to_light(screen * standing) + burn;
-	ALPHA = c.a;
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALBEDO = to_light(screen) + burn;
+	ALPHA = c.a * there;
 }

@@ -1,12 +1,13 @@
 extends Control
 
-# The display as instruments, behind the switch `--instruments=dash|ball|mast`. It reads what the gauge and
+# The display as instruments, behind the switch `--instruments=dash|ball|both|mast`. It reads what the gauge and
 # the row of tools already know, feeds the light of the place to every part and hands both to one look.
 
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const DashLook := preload("res://src/ui/instruments/dash_look.gd")
 const BallLook := preload("res://src/ui/instruments/ball_look.gd")
+const BothLook := preload("res://src/ui/instruments/both_look.gd")
 const MastLook := preload("res://src/ui/instruments/mast_look.gd")
 const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
@@ -19,6 +20,10 @@ const LIGHT_S := 0.35
 const SHADE_TICKS := 9
 const ASK_TICKS := 3
 const SUN_FAR := 90.0
+const G := 9.8
+# Metres a second: a ride at full tilt, and the change of speed in one frame that is felt as a knock.
+const FAST := 40.0
+const KNOCK := 7.0
 
 # A tool has just been bolted on.
 signal bolted(slot: String)
@@ -33,6 +38,8 @@ var _reach_to := 1.0
 var _tick := 0
 var _meaning := ToolMeaning.new()
 var _slam_mark := false
+var _was_v := Vector3.ZERO
+var _push := 0.0
 
 
 func setup(game_ref, gauge: BallGauge, bar: AbilityBar) -> void:
@@ -50,7 +57,7 @@ func setup(game_ref, gauge: BallGauge, bar: AbilityBar) -> void:
 func wear(look: String) -> void:
 	Kit.look = look
 	if _look != null:
-		if _look is BallLook:
+		if _look.has_method("take_off"):
 			_look.take_off()
 		remove_child(_look)
 		_look.queue_free()
@@ -58,10 +65,12 @@ func wear(look: String) -> void:
 	match look:
 		Kit.DASH: _look = DashLook.new()
 		Kit.BALL: _look = BallLook.new()
+		Kit.BOTH: _look = BothLook.new()
 		Kit.MAST: _look = MastLook.new()
-	if _look is BallLook:
-		_look.ring = _weapon_ring
-		_look.ball_box = _game.hud.ball_rect
+	reading.dims = look == Kit.BOTH
+	reading.settle()
+	if _look != null and _look.has_method("seat"):
+		_look.seat(_weapon_ring, _game.hud.ball_rect)
 	if _look != null:
 		add_child(_look)
 		_look.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -124,6 +133,7 @@ func _show(delta: float) -> void:
 		# One key at a time: the one the world waits for.
 		if asked != "":
 			tool.key = 1.0 if tool.slot == asked else 0.0
+	_feel_the_ride(delta)
 	reading.step(delta, not _game.ctx.screen_busy.settling())
 	if reading.clunked != "":
 		bolted.emit(reading.clunked)
@@ -152,12 +162,26 @@ func _physics_process(_delta: float) -> void:
 	_reach_to = 0.0 if _game.player.get_world_3d().direct_space_state.intersect_ray(ray) else 1.0
 
 
+# The ball's own speed, its push to the side, and the knock when it is stopped short.
+func _feel_the_ride(delta: float) -> void:
+	var v: Vector3 = _game.player.state.velocity
+	var cam := get_viewport().get_camera_3d()
+	if delta <= 0.0 or cam == null:
+		return
+	var jump := v - _was_v
+	_was_v = v
+	_push = lerpf(_push, jump.dot(cam.global_basis.x) / delta / G, 1.0 - exp(-delta * 10.0))
+	reading.ride(clampf(v.length() / FAST, 0.0, 1.0), _push, clampf((jump.length() - KNOCK) / KNOCK, 0.0, 1.0))
+
+
 func _feed_light() -> void:
 	var sun := GraphicsPreset.sun_of(get_viewport())
 	var cam := get_viewport().get_camera_3d()
 	if sun == null or cam == null:
 		return
 	var env := cam.get_world_3d().environment
+	var into := cam.global_basis.inverse()
+	Kit.set_view(into * Vector3.UP, (into * sun.global_basis.z) * minf(1.0, 0.75 + 0.25 * _reach))
 	var side := cam.global_basis.x.dot(sun.global_basis.z)
 	var power := clampf(sun.light_energy / 1.6, 0.0, 1.0)
 	var warm := sun.light_color.srgb_to_linear()

@@ -15,9 +15,10 @@ uniform float lamp = 0.5;
 uniform float beds = 0.0;
 uniform float plates_on = 0.0;
 uniform float glow = 0.0;
+uniform float wake = 1.0;
 
 const float SWEEP = 2.35619449;
-const vec2 SLOT = vec2(0.545, 0.745);
+const vec2 SLOT = vec2(0.27, 0.775);
 
 float hash1(float n) {
 	return fract(sin(n * 127.1) * 43758.5453);
@@ -47,14 +48,15 @@ vec2 cracks(vec2 p, vec2 hit, float reach, float seed) {
 	return vec2(best, fract(shard) * step(r, reach));
 }
 
-float needle_mask(vec2 p, float turn, float soft) {
+float needle_mask(vec2 p, float turn, float soft, float grow) {
 	vec2 way = vec2(sin(turn), cos(turn));
 	float along = dot(p, way);
 	float across = abs(dot(p, vec2(way.y, -way.x)));
 	float wide = mix(0.052, 0.014, clamp((along + 0.05) / 0.80, 0.0, 1.0));
 	wide = along < 0.0 ? 0.036 + 0.05 * smoothstep(-0.12, -0.2, along) : wide;
+	wide += grow;
 	float m = smoothstep(wide + soft, wide - soft, across);
-	return m * smoothstep(-0.27, -0.25, along) * smoothstep(0.80, 0.77, along);
+	return m * smoothstep(-0.27 - grow, -0.25 - grow, along) * smoothstep(0.80 + grow, 0.77 + grow, along);
 }
 
 vec4 gauge(vec2 p) {
@@ -86,6 +88,9 @@ vec4 gauge(vec2 p) {
 		float torn = step(lost.x, share) * step(share, lost.y) * step(0.0001, lost.y - lost.x);
 		paint = mix(paint, vec3(0.42, 0.35, 0.25) * step(0.5, fract((p.x + p.y) * 11.0)), torn);
 		paint = mix(paint, vec3(0.05) + 0.12 * step(0.5, fract((p.x - p.y) * 9.0)), step(held + 0.004, share));
+		// Quarters are marked, so that half is half at a glance.
+		float quarter = abs(fract(share * 4.0 + 0.5) - 0.5) / 4.0;
+		paint = mix(paint, vec3(0.02), smoothstep(cut * 2.6, cut * 1.2, quarter) * step(0.60, r) * step(share, shutter));
 		// The dial's edge throws its shadow on the disc behind it.
 		float rim = min(r - SLOT.x, SLOT.y - r);
 		float side = min(share, 1.0 - share) * 2.0 * SWEEP * r;
@@ -99,18 +104,22 @@ vec4 gauge(vec2 p) {
 		b.rgb = mix(b.rgb, lit_paint, in_slot);
 	}
 	float at = mix(-SWEEP, SWEEP, needle);
-	float shade = needle_mask(p - vec2(0.025, -0.045), at, 0.03);
+	float shade = needle_mask(p - vec2(0.025, -0.045), at, 0.03, 0.01);
 	b.rgb *= 1.0 - 0.6 * shade * step(r, 0.84);
-	float n = needle_mask(p, at, soft);
+	float n = needle_mask(p, at, soft, 0.012);
+	float edge = needle_mask(p, at, soft, 0.040);
 	vec2 way = vec2(cos(at), -sin(at));
 	float ridge = 0.72 + 0.28 * sign(dot(p, way));
-	b.rgb = mix(b.rgb, vec3(0.93, 0.88, 0.76) * max(white, vec3(0.42)) * ridge + 0.05, n);
+	// Black steel with a light edge: to be seen on the cream disc and on the empty dial.
+	b.rgb = mix(b.rgb, vec3(0.93, 0.88, 0.76) * max(white, vec3(0.42)), edge);
+	b.rgb = mix(b.rgb, vec3(0.016, 0.018, 0.02) + 0.05 * white * ridge, n);
 	float hub = smoothstep(0.125 + soft, 0.125 - soft, r);
 	float dome = clamp(0.55 + dot(p / 0.125, vec2(-0.35, 0.55)), 0.05, 1.3);
 	b.rgb = mix(b.rgb, vec3(0.62, 0.36, 0.13) * white * dome, hub);
 	if (r < 0.84) {
 		vec4 g = lit(glass, (flat_uv / 2.2 + 0.5) * 0.5, 0.0);
-		vec3 shine = g.rgb;
+		vec2 q = p / 1.15;
+		vec3 shine = g.rgb * 0.6 + mirror(vec3(q, sqrt(1.0 - dot(q, q))));
 		if (crack > 0.01) {
 			vec2 c = cracks(p, vec2(0.30, 0.34), 0.25 + 1.15 * crack, 3.0);
 			if (crack > 0.55) {
@@ -127,5 +136,7 @@ vec4 gauge(vec2 p) {
 		}
 		b.rgb += shine;
 	}
+	b.rgb *= mix(0.55, 1.0, wake);
+	out_c.rgb *= mix(0.55, 1.0, wake);
 	return vec4(to_screen(mix(out_c.rgb * out_c.a, b.rgb, b.a) / max(0.001, max(out_c.a, b.a))), max(out_c.a, b.a));
 }

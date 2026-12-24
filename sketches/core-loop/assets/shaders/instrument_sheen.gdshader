@@ -10,5 +10,10 @@ void vertex() {
 
 void fragment() {
 	vec4 c = lit(TEXTURE, UV, 0.0);
+	if (ink.b > 0.2 && c.a > 0.02) {
+		vec2 p = (UV * 2.0 - 0.5) * vec2(2.0, -2.0);
+		vec2 q = ink.b > 0.8 ? vec2(p.x / 0.65, p.y * 0.12) : p / 0.63;
+		c.rgb += mirror(vec3(q, sqrt(max(0.02, 1.0 - dot(q, q))))) * c.a;
+	}
 	COLOR = vec4(pow(c.rgb * ink.g, vec3(1.0 / 2.2)), c.a * ink.a);
 }

@@ -21,6 +21,8 @@ func _init() -> void:
 	_glass_cracks_and_is_replaced()
 	_tool_states()
 	_one_tool_answers()
+	_the_tool_of_the_moment()
+	_tubes_warm_up()
 	_light_of_the_place()
 	print("instrument_reading_test: ", "PASS" if _failed == 0 else "FAIL %d" % _failed)
 	quit(0 if _failed == 0 else 1)
@@ -72,7 +74,7 @@ func _new_tool_waits_for_quiet() -> void:
 				clunk_at = float(i + 1) / hz
 		check(began >= 1.0, "nothing is bolted on in the first second after a blow (%.2f s at %d Hz)" % [began, hz])
 		check(clunks == 1, "one clunk, not %d" % clunks)
-		check(absf(clunk_at - began - 0.3) < 0.03, "the clunk comes in the middle of 0.6 s: %.3f" % (clunk_at - began))
+		check(absf(clunk_at - began - Reading.FIT_S * Reading.SEATED) < 0.03, "the clunk comes when it is screwed home: %.3f" % (clunk_at - began))
 		check(reading.tools[0].fit == 1.0, "the tool sits")
 	var held := Reading.new()
 	held.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
@@ -94,8 +96,45 @@ func _glass_cracks_and_is_replaced() -> void:
 	check(worst > 0.6, "little health, broken glass")
 	reading.set_health(0.4, 1.0, false, Vector2.ZERO, 0.0)
 	check(reading.crack == worst, "slow mending does not mend glass")
-	reading.set_health(0.7, 1.0, false, Vector2.ZERO, 0.8)
-	check(reading.crack < 0.1, "a gift brings new glass")
+	reading.set_health(1.0, 1.0, false, Vector2.ZERO, 0.8)
+	check(is_equal_approx(reading.crack, Reading.SCAR), "a whole hull keeps a scar in the glass")
+	reading.reset()
+	reading.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
+	check(reading.crack == 0.0, "a new start brings new glass")
+
+
+func _the_tool_of_the_moment() -> void:
+	for hz: int in [60, 90, 120]:
+		var reading := Reading.new()
+		reading.dims = true
+		reading.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
+		_tell(reading, [_entry("weapon"), _entry("line"), _entry("special")])
+		for i in hz * 8:
+			reading.step(1.0 / hz, true)
+		check(reading.focus_there < 0.02 and reading.wake < 0.5, "with nothing to say the ball is bare and the dash sleeps at %d Hz" % hz)
+		_tell(reading, [_entry("weapon"), _entry("line", "cooling", 1.0), _entry("special")])
+		for i in hz / 2:
+			reading.step(1.0 / hz, true)
+		check(reading.focus != null and reading.focus.slot == "line" and reading.focus_there > 0.9, "the tool that has just run out is the one shown at %d Hz" % hz)
+		check(reading.wake > 0.9, "and the dash wakes at %d Hz" % hz)
+		reading.ask("special")
+		reading.step(1.0 / hz, true)
+		check(reading.focus.slot == "special", "what the world asks for goes first")
+		reading.ask("")
+		for i in hz * 8:
+			reading.step(1.0 / hz, true)
+		check(reading.focus_there < 0.02 and reading.wake < 0.5, "then it is quiet again at %d Hz" % hz)
+
+
+func _tubes_warm_up() -> void:
+	var reading := Reading.new()
+	_tell(reading, [_entry("weapon"), _entry("line"), _entry("special")])
+	reading.step(0.1, true)
+	check(Reading.filament(reading.tools[0].warm) < 0.1, "a tube starts dark")
+	for i in 20:
+		reading.step(0.1, true)
+	check(Reading.filament(reading.tools[0].warm) == 1.0, "and burns steadily after a while")
+	check(reading.tools[0].said > 1.0, "warming up is not news")
 
 
 func _tool_states() -> void:

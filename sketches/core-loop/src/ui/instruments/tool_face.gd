@@ -37,7 +37,7 @@ static func additive() -> CanvasItemMaterial:
 
 # How bright a tool stands there: all but one step back while the world waits for that one.
 static func standing(tool: Reading.Tool) -> float:
-	return 1.0 - 0.62 * tool.back
+	return (1.0 - 0.62 * tool.back) * tool.wake
 
 
 static func kind(tool: Reading.Tool) -> String:
@@ -51,14 +51,26 @@ static func sign_of(tool: Reading.Tool) -> Texture2D:
 
 
 # 1 held over its place, 0 standing in it: it falls, lands at half time and is screwed down.
+# How far under its socket a hanging tool still is (1 to 0), and how it is turned: it rises, then it is screwed in.
+static func rise(tool: Reading.Tool) -> float:
+	var t := clampf(tool.fit / 0.3, 0.0, 1.0)
+	return lerpf(1.0, 0.16, t * (2.0 - t)) if t < 1.0 else 0.16 * clampf((Reading.SEATED - tool.fit) / (Reading.SEATED - 0.3), 0.0, 1.0)
+
+
+static func turned(tool: Reading.Tool) -> float:
+	if tool.fit <= 0.3 or tool.fit >= Reading.SEATED:
+		return 1.0
+	return maxf(0.22, absf(cos((tool.fit - 0.3) / (Reading.SEATED - 0.3) * PI * 3.0)))
+
+
 static func drop(tool: Reading.Tool) -> float:
 	var t := clampf(tool.fit / 0.5, 0.0, 1.0)
 	return 1.0 - t * t
 
 
 static func jolt(tool: Reading.Tool) -> Vector2:
-	if tool.fit >= 0.5 and tool.fit < 1.0:
-		var t := (tool.fit - 0.5) * 2.0
+	if tool.fit >= Reading.SEATED and tool.fit < 1.0:
+		var t := (tool.fit - Reading.SEATED) / (1.0 - Reading.SEATED)
 		return Vector2(0.0, sin(t * TAU * 1.5) * 4.0 * (1.0 - t))
 	return Vector2(sin(tool.no * 60.0) * 3.0 * tool.no, 0.0)
 
@@ -67,20 +79,25 @@ static func jolt(tool: Reading.Tool) -> Vector2:
 static func signature(reading: Reading, room: Vector2) -> Array:
 	var out := [room]
 	for tool in reading.tools:
-		out.append_array([tool.slot, tool.state, snappedf(tool.fill, 0.01), snappedf(tool.glow, 0.01), snappedf(tool.fit, 0.001), snappedf(tool.key, 0.05),
-			tool.picked, tool.picture, snappedf(tool.called, 0.01), snappedf(tool.back, 0.01), snappedf(tool.no, 0.02), snappedf(tool.pulse, 0.02), tool.sections.map(func(v: float) -> float: return snappedf(v, 0.02)), tool.plate])
+		out.append_array(mark(tool))
 	return out
 
 
+# The same for one tool.
+static func mark(tool: Reading.Tool) -> Array:
+	return [tool.slot, tool.state, snappedf(tool.fill, 0.01), snappedf(tool.glow, 0.01), snappedf(tool.fit, 0.001), snappedf(tool.key, 0.05),
+			tool.picked, tool.picture, snappedf(tool.called, 0.01), snappedf(tool.back, 0.01), snappedf(tool.no, 0.02), snappedf(tool.pulse, 0.02), snappedf(tool.warm, 0.02), snappedf(tool.wake, 0.02), tool.sections.map(func(v: float) -> float: return snappedf(v, 0.02)), tool.plate]
+
+
 static func tube_light(on: CanvasItem, tool: Reading.Tool, rect: Rect2, there: float) -> void:
-	var g := tool.glow * there * standing(tool)
+	var g := tool.glow * there * standing(tool) * Reading.filament(tool.warm)
 	var unit := rect.size.x
 	var mid := rect.position + Vector2(unit * 0.5, unit * 0.70)
 	var ink := Kit.PHOSPHOR
 	if g > 0.02:
 		var wide := unit * (1.25 + 0.5 * tool.pulse)
 		on.draw_texture_rect(Kit.halo(), Rect2(mid - Vector2.ONE * wide * 0.5, Vector2.ONE * wide), false, Color(ink, 0.55 * g * g))
-	var side := unit * 0.44
+	var side := unit * 0.60
 	var face := Rect2(mid - Vector2.ONE * side * 0.5, Vector2.ONE * side)
 	# A cold sign is still to be made out: the wire is there, it does not burn.
 	on.draw_texture_rect(sign_of(tool), face, false, Color(ink.lerp(Color.WHITE, 0.45 * g), maxf(0.16 * there, g)))
@@ -90,22 +107,23 @@ static func tube_light(on: CanvasItem, tool: Reading.Tool, rect: Rect2, there: f
 		for i in BARS:
 			var lit := clampf(tool.fill * BARS - i, 0.0, 1.0) if tool.state != Reading.EMPTY else 0.0
 			var bar := Rect2(foot + Vector2(-unit * 0.21, -step * i - step * 0.55), Vector2(unit * 0.42, step * 0.62))
-			on.draw_rect(bar, Color(ink, (0.10 + 0.80 * lit * maxf(g, 0.75)) * there))
+			on.draw_rect(bar, Color(ink, (0.10 + 0.80 * lit * maxf(tool.glow, 0.75) * standing(tool) * Reading.filament(tool.warm)) * there))
 	else:
 		var n := tool.sections.size()
 		var pip := unit * 0.44 / n
 		for i in n:
 			var bar := Rect2(foot + Vector2(-unit * 0.22 + pip * i + 1.0, -unit * 0.36), Vector2(pip - 2.0, unit * 0.34))
 			on.draw_rect(bar, Color(ink, 0.10 * there))
+			var heat := there * standing(tool) * Reading.filament(tool.warm)
 			var full := tool.sections[i]
 			bar.position.y += bar.size.y * (1.0 - full)
 			bar.size.y *= full
-			on.draw_rect(bar, Color(ink, (0.9 if full >= 1.0 else 0.45) * there))
+			on.draw_rect(bar, Color(ink, (0.9 if full >= 1.0 else 0.45) * heat))
 
 
 static func eye_light(on: CanvasItem, tool: Reading.Tool, mid: Vector2, across: float, there: float) -> void:
 	var side := across * 0.60
-	var heat := maxf(tool.glow, 0.55 if tool.state == Reading.FILLING and tool.fit > 0.6 else 0.0) * (1.0 + 0.4 * tool.pulse + 0.5 * tool.called) * 0.8 * standing(tool)
+	var heat := maxf(tool.glow, 0.55 if tool.state == Reading.FILLING and tool.fit > 0.6 else 0.0) * (1.0 + 0.4 * tool.pulse + 0.5 * tool.called) * 0.8 * standing(tool) * Reading.filament(tool.warm)
 	on.draw_texture_rect(Kit.halo(), Rect2(mid - Vector2.ONE * side * 0.5, Vector2.ONE * side), false,
 		Color(tool.fill, minf(1.0, heat), 1.0 if tool.state == Reading.WORKING else 0.0, there))
 

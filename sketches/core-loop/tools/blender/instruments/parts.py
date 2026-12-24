@@ -17,7 +17,7 @@ BLACK = (0.022, 0.024, 0.024)
 OXIDE = (0.26, 0.062, 0.030)
 TEAL = (0.045, 0.21, 0.20)
 # The dial's slot, shared with gauge.gdshader.
-SLOT = (0.545, 0.745)
+SLOT = (0.27, 0.775)
 SWEEP = 135.0
 
 
@@ -135,6 +135,43 @@ def rail_end(m):
     return 0.8, 0.6, 192, None
 
 
+def pipe_mid(m):
+    # The gauge's own pipework. Runs past both edges of the picture.
+    lathe([(0.15, -3.0), (0.15, 3.0)], m["copper"], (0, 0, 0), 64, "X")
+    return 1.0, 0.5, 96, None
+
+
+def pipe_socket(m):
+    # A tee in the pipe with the socket an instrument is screwed into: two contacts wait in it.
+    lathe([(0.15, -3.0), (0.15, 3.0)], m["copper"], (0, 0.26, 0), 64, "X")
+    for x in (-0.30, 0.30):
+        lathe([(0.15, -0.05), (0.205, -0.05), (0.205, 0.05), (0.15, 0.05)], m["brass"], (x, 0.26, 0), 64, "X")
+    lathe([(0.205, -0.30), (0.205, 0.30)], m["brass"], (0, 0.26, 0), 64, "X")
+    lathe([(0.25, 0.0), (0.33, 0.0), (0.33, 0.10), (0.27, 0.16), (0.20, 0.20), (0.18, 0.34)], m["brass"], (0, -0.14, 0), 64, "Y")
+    for y in (-0.10, -0.05):
+        lathe([(0.335, -0.008), (0.345, 0.0), (0.335, 0.008)], m["dark"], (0, y, 0), 64, "Y")
+    for x in (-0.10, 0.10):
+        lathe([(0.0001, -0.03), (0.035, -0.02), (0.04, 0.16)], m["steel"], (x, -0.26, 0), 24, "Y")
+    return 1.0, 0.92, 128, None
+
+
+def pipe_end(m):
+    # The blind end: a hexagon plug.
+    lathe([(0.15, -3.0), (0.15, 0.0)], m["copper"], (0, 0, 0), 64, "X")
+    lathe([(0.15, -0.06), (0.21, -0.06), (0.21, 0.08), (0.18, 0.11), (0.0001, 0.11)], m["brass"], (0, 0, 0), 6, "X")
+    return 0.6, 0.5, 96, None
+
+
+def flag(m):
+    # As on a parking meter: it springs up over the rim when little is left. A shape, not only a colour.
+    red = paint("alarm", (0.62, 0.030, 0.012), chips=0.35, rough=0.28, seed=9.0)
+    box((0.07, 1.10, 0.05), (-0.40, -0.05, 0.0), m["steel"], 0.015)
+    plate([(-0.38, 0.52), (0.52, 0.27), (-0.38, 0.0)], 0.05, (0, 0, 0.03), red, 0.02)
+    for y in (0.12, 0.40):
+        rivet((-0.33, y, 0.06), 0.035, m["steel"])
+    return 1.2, 1.24, 128, lambda: [point((0.0, 0.25, 0.6), 7.0, 0.2, (1.0, 0.35, 0.2))]
+
+
 def key_cap(m):
     # A typewriter's key: a turned rim round a black card under glass. Its letter is set by the game.
     w, h = 1.36, 1.0
@@ -239,8 +276,8 @@ def cage(m):
     return 1.2, 1.5, 128, lambda: [point((0, 0.25, 0.3), 4.0, 0.1, (1.0, 0.80, 0.52))]
 
 
-PARTS = {f.__name__: f for f in (gauge_body, gauge_plates, gauge_glass, tube_body, tube_glass, eye_body, eye_glass, rail_mid, rail_end, key_cap,
-                                 key_glass, goal_lamp, speech_plate, mast_mid, mast_head, arm, spectacle, cage)}
+# Every function of this file that makes a part: it takes the materials, `m`.
+PARTS = {name: f for name, f in list(globals().items()) if getattr(f, "__module__", "") == __name__ and f.__code__.co_varnames[:f.__code__.co_argcount] == ("m",)}
 
 
 def main(argv):

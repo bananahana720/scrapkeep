@@ -5,7 +5,7 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 out=$(realpath -m "$1"); size=$2; rounds=${3:-5}
 steps=$out/cost-$size.txt; mkdir -p "$out"
-pairs() { for _ in $(seq "$rounds"); do for l in dash ball mast; do for w in today "$l"; do printf 'instruments %s\nwait 4\ninspect perf 60\n' "$w"; done; done; done; }
+pairs() { for _ in $(seq "$rounds"); do for l in dash ball both; do for w in today "$l"; do printf 'instruments %s\nwait 4\ninspect perf 60\n' "$w"; done; done; done; }
 {
   printf 'seed 7\ncalm on\nrun 1\nwait 60\npick 1\nwait 200\ngod on\nfreeze\nwait 30\n'; pairs
   printf 'freeze\nwait 30\n'; pairs; printf 'quit\n'
@@ -18,7 +18,7 @@ const fs = require("fs");
 const [, , file, rounds] = process.argv;
 const rows = fs.readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((r) => /^inspect perf/.test(r.cmd));
 const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
-const looks = ["dash", "ball", "mast"];
+const looks = ["dash", "ball", "both"];
 [["graphics", "gpu_ms", 0], ["script", "process_ms", 1]].forEach(([name, key, half]) => {
   const part = rows.slice(half * rounds * 6, (half + 1) * rounds * 6);
   looks.forEach((look, i) => {
