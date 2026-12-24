@@ -338,8 +338,15 @@ export function parseBoundKeys(text) {
 const W1_WORDS = ["epic", "powerful", "unleash", "unleashes", "master", "legendary"];
 const W2_FILLER = /(?:^|[.!?]\s+)(?:welcome|get ready|good luck|are you sure)\b/i;
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const wordRe = (word) =>
-  new RegExp(`(?<![\\w'-])${escape(word).replace(/\\? /g, "\\s+")}(?![\\w'-])`, "i");
+const wordRes = new Map();
+const wordRe = (word) => {
+  let re = wordRes.get(word);
+  if (!re) {
+    re = new RegExp(`(?<![\\w'-])${escape(word).replace(/\\? /g, "\\s+")}(?![\\w'-])`, "i");
+    wordRes.set(word, re);
+  }
+  return re;
+};
 
 const plain = (value) =>
   value
