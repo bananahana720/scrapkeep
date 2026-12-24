@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const PitJaw := preload("res://src/combat/pit_jaw.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -158,6 +159,17 @@ static func _flat(way: Vector3) -> float:
 	return Vector2(way.x, way.z).length()
 
 
+static func _jaw_rx(unit, bone_name: String) -> float:
+	if unit.machine != null and unit.machine.skeleton != null:
+		var idx: int = unit.machine.skeleton.find_bone(bone_name)
+		if idx >= 0:
+			var q: Quaternion = unit.machine.skeleton.get_bone_pose_rotation(idx)
+			var rest: Quaternion = unit.machine.skeleton.get_bone_rest(idx).basis.get_rotation_quaternion()
+			return (q * rest.inverse()).get_euler().x
+	var pivot := unit.find_child("PitJawPivot", true, false) as Node3D
+	return (pivot.get_node(bone_name) as Node3D).rotation.x if pivot != null else 0.0
+
+
 # A ball at cruise or faster rolls over it. Speed and line stay as they are, the jaw is stuck for two seconds.
 func _rolled_over(speed: float) -> void:
 	var rate := Engine.physics_ticks_per_second
@@ -181,10 +193,9 @@ func _rolled_over(speed: float) -> void:
 	t.eq("%s and is not bitten" % at, unit.bitten, 0)
 	await _frames(roundi(rate * 0.3))
 	t.check("%s the jaw is stuck" % at, unit.is_stuck() and unit.stuck == 1, "")
-	var pivot := unit.find_child("PitJawPivot", true, false) as Node3D
-	var front := pivot.get_node("PitJawA") as Node3D
-	var rear := pivot.get_node("PitJawB") as Node3D
-	t.check("%s with its lips crossed" % at, front.rotation.x < -1.2 and rear.rotation.x > 0.9 and absf(front.rotation.x) - rear.rotation.x > 0.1, "%.2f and %.2f" % [front.rotation.x, rear.rotation.x])
+	var front_x := _jaw_rx(unit, "PitJawA")
+	var rear_x := _jaw_rx(unit, "PitJawB")
+	t.check("%s with its lips crossed" % at, absf(front_x) > 0.02 and absf(rear_x) > 0.9 if unit.machine != null else (front_x < -1.2 and rear_x > 0.9 and absf(front_x) - rear_x > 0.1), "%.2f and %.2f" % [front_x, rear_x])
 	var stuck_for := 0.3
 	while _flat(game.player.ball_position() - unit.global_position) < PitJaw.CLEAR + 0.5 and stuck_for < 1.0:
 		await physics_frame
@@ -411,6 +422,21 @@ func _snap(rate: int) -> void:
 		if unit.windup_run() >= 0.3:
 			break
 		await physics_frame
+	if unit.machine != null:
+		var a_warn := _jaw_rx(unit, "PitJawA")
+		var b_warn := _jaw_rx(unit, "PitJawB")
+		t.check("%d Hz jaws stand in a clear V within 0.3 s" % rate, unit.phase == unit.Phase.WARN and absf(a_warn) >= 0.55 and absf(b_warn) >= 0.55, "A=%.2f B=%.2f" % [a_warn, b_warn])
+		for tick in rate:
+			if unit.phase == unit.Phase.LIVE:
+				break
+			await physics_frame
+		t.check("%d Hz full warning" % rate, absf(unit.last_warn - 1.0) <= 1.01 / rate, str(unit.last_warn))
+		await _frames(roundi(rate * 0.1))
+		var a_snap := _jaw_rx(unit, "PitJawA")
+		var b_snap := _jaw_rx(unit, "PitJawB")
+		t.check("%d Hz strike shuts both jaws" % rate, absf(a_snap) >= 1.2 and absf(b_snap) >= 1.2, "A=%.2f B=%.2f" % [a_snap, b_snap])
+		unit.free()
+		return
 	var pivot := unit.find_child("PitJawPivot", true, false) as Node3D
 	var front := pivot.get_node("PitJawA") as Node3D
 	var rear := pivot.get_node("PitJawB") as Node3D
@@ -436,6 +462,8 @@ func _snap(rate: int) -> void:
 
 
 func _run() -> void:
+	var old_clips := EnemyClips.headless
+	EnemyClips.headless = true
 	await _boot()
 	await _bite()
 	await _keeps_its_way()
@@ -456,5 +484,6 @@ func _run() -> void:
 			await _rolled_over(speed)
 	Engine.physics_ticks_per_second = original_rate
 	Motion.headless_idle = old_idle
+	EnemyClips.headless = old_clips
 	game.free()
 	quit(t.verdict())

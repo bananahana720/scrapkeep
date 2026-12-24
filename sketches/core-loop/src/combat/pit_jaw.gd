@@ -25,10 +25,14 @@ const ALONE_S := 4.0
 const BEHIND := 1.2
 # The mark has to lie about as high as the ball, or the jaw would bite over an edge.
 const STEP := 1.5
-# Shares of the warning: under the floor, on the way, up again.
+# Shares of the warning: under the floor, on the way, up again. Legacy keeps its original timing;
+# the new machine surfaces into its trembling V by ~0.3 s.
 const DIVE := Vector2(0.0, 0.12)
 const TRAVEL := Vector2(0.06, 0.56)
 const RISE := Vector2(0.52, 0.68)
+const DIVE_MACHINE := Vector2(0.0, 0.06)
+const TRAVEL_MACHINE := Vector2(0.02, 0.22)
+const RISE_MACHINE := Vector2(0.14, 0.28)
 const SINK := 1.35
 const SHUT_S := 0.2
 const STUCK_S := 2.0
@@ -108,13 +112,24 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	_jaw = Node3D.new()
+	_jaw.name = "PitJawPivot"
+	_visual_parent().add_child(_jaw)
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _jaw, 0.0, PI)
+		_jaw_rest = Vector3(0.0, -half_height + 0.06, 0.0)
+		_jaw.position = _jaw_rest
+		return
 	var parts := _parts()
 	if parts.is_empty():
-		_jaw = MeshInstance3D.new()
-		_jaw.name = "PitJaw"
-		_jaw.mesh = EnemyBossCraft.pit_jaw_fallback_mesh(1.5, 0.12)
-		_jaw.material_override = EnemyBossCraft.craft_shader_material("pit_jaw_fallback", "oil_slicked_iron", Palette.CHARCOAL, Palette.RUST, 0.64, 0.42, Palette.HAZARD, 0.85)
-		_visual_parent().add_child(_jaw)
+		_jaw.name = "PitJawPivotFallback"
+		var fallback := MeshInstance3D.new()
+		fallback.name = "PitJaw"
+		fallback.mesh = EnemyBossCraft.pit_jaw_fallback_mesh(1.5, 0.12)
+		fallback.material_override = EnemyBossCraft.craft_shader_material("pit_jaw_fallback", "oil_slicked_iron", Palette.CHARCOAL, Palette.RUST, 0.64, 0.42, Palette.HAZARD, 0.85)
+		_jaw.add_child(fallback)
 	else:
 		_crew.free()
 		_crew = null
@@ -122,9 +137,6 @@ func _build_tool() -> void:
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
 		Palette.surface_grain(_material)
-		_jaw = Node3D.new()
-		_jaw.name = "PitJawPivot"
-		_visual_parent().add_child(_jaw)
 		for part in parts:
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
@@ -320,9 +332,12 @@ func _surface() -> void:
 
 func _dig(to: Vector3, progress: float) -> void:
 	var way := Vector3(to.x - _dug_from.x, 0.0, to.z - _dug_from.z)
-	var under := smoothstep(DIVE.x, DIVE.y, progress) * (1.0 - smoothstep(RISE.x, RISE.y, progress))
+	var dive := DIVE_MACHINE if machine != null else DIVE
+	var travel := TRAVEL_MACHINE if machine != null else TRAVEL
+	var rise := RISE_MACHINE if machine != null else RISE
+	var under := smoothstep(dive.x, dive.y, progress) * (1.0 - smoothstep(rise.x, rise.y, progress))
 	_depth = SINK * mark_size * under * clampf(way.length() / JAW_RADIUS, 0.0, 1.0)
-	var at := _floor_point(_dug_from.lerp(to, smoothstep(TRAVEL.x, TRAVEL.y, progress)))
+	var at := _floor_point(_dug_from.lerp(to, smoothstep(travel.x, travel.y, progress)))
 	global_position = at + Vector3.UP * (half_height - _depth)
 	_seat_jaw()
 	if _depth > 0.05 and not is_proxy_rendered():
@@ -477,13 +492,17 @@ func _on_end() -> void:
 
 func _rest_jaw() -> void:
 	if _jaw != null:
-		_hardware.set_load(0.0)
+		if _hardware != null:
+			_hardware.set_load(0.0)
 		_close_lips(0.0)
 		_jaw.top_level = false
-		_hardware.plant(-1.0)
+		if _hardware != null:
+			_hardware.plant(-1.0)
 		_jaw.position = _jaw_rest
 		_jaw.rotation = Vector3.ZERO
 		_jaw.scale = Vector3.ONE
+		if machine != null:
+			machine.answer("")
 
 
 func _close_lips(closed: float, trailing := 0.0) -> void:
@@ -495,9 +514,30 @@ func _pose() -> void:
 	if _jaw == null:
 		return
 	var dt := get_physics_process_delta_time()
-	_laid.step(_jaw.top_level, _real_ball(), dt)
 	var motion := _creature_motion()
 	_pose_clock += dt
+	if machine != null:
+		if _shut:
+			machine.answer("spent")
+			_jaw.position = _jaw_rest
+			_jaw.rotation = Vector3.ZERO
+			_jaw.scale = Vector3.ONE
+			if motion > 0.0 and lod_tier == LodTier.NEAR:
+				_spoil.pose(_floor_point(global_position), _pose_clock, 0.0, -1.0, fmod(STUCK_S - recover_left, DUST_EVERY), motion)
+			else:
+				_spoil.hide()
+			return
+		if not _jaw.top_level:
+			machine.answer("")
+			_jaw.position = _jaw_rest
+			_jaw.rotation = Vector3.ZERO
+			_jaw.scale = Vector3.ONE
+			return
+		_jaw.global_position = _jaw_set
+		_jaw.rotation.y = global_rotation.y
+		_jaw.scale = Vector3.ONE * mark_size
+		return
+	_laid.step(_jaw.top_level, _real_ball(), dt)
 	if _shut:
 		_pose_stuck(motion)
 		return

@@ -7,7 +7,11 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw"]
+# Kinds that jump quickly into their warning pose and hold there trembling until the snap.
+const FAST_RISE := {"pit_jaw": 0.26}
+const JAW_V_EXTRA_LIFT := 0.24
+const JAW_V_TREMOR_DEG := 3.5
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -516,6 +520,8 @@ func _choose(delta: float) -> String:
 func _pull() -> float:
 	if _pose != "windup":
 		return 1.0
+	if FAST_RISE.has(kind):
+		return smoothstep(0.0, float(FAST_RISE[kind]), clampf(float(enemy.attack_progress()), 0.0, 1.0))
 	var cocked := COCKED * (SWING_AT if _row.poses.has("release") else 1.0)
 	var teeth := clampf(float(enemy.attack_progress()) / cocked, 0.0, 1.0) * TEETH
 	return (floorf(teeth) + smoothstep(0.0, PULL, fposmod(teeth, 1.0))) / TEETH
@@ -628,6 +634,15 @@ func _write() -> void:
 			var idx := bone_name.right(1).to_int()
 			var phase := lamp_cycle + float(idx) * TAU / 3.0 - 0.55
 			rot = Quaternion(Vector3.RIGHT, sin(phase) * deg_to_rad(10.0) * flat_gait) * rot
+		elif kind == "pit_jaw" and _pose == "windup":
+			var rise_k := smoothstep(0.0, float(FAST_RISE["pit_jaw"]), clampf(float(enemy.attack_progress()), 0.0, 1.0))
+			if bone_name == "PitJawFrame":
+				off.y += JAW_V_EXTRA_LIFT * rise_k
+				rot = Quaternion(Vector3.BACK, TREMBLE * 2.2 * rise_k * sin(_clock * 54.0) * sway) * rot
+			elif bone_name in ["PitJawA", "PitJawB"]:
+				var sign_j := -1.0 if bone_name == "PitJawA" else 1.0
+				var tremble_j := deg_to_rad(JAW_V_TREMOR_DEG) * sin(_clock * 48.0) * sway if rise_k >= 0.85 else 0.0
+				rot = Quaternion(Vector3.RIGHT, sign_j * tremble_j) * rot
 		elif i == _sway_bone and gait > 0.0:
 			rot = Quaternion(Vector3.BACK, -lag_side * SHUFFLE_LAG_ROLL * gait) * Quaternion(Vector3.RIGHT, sin(beat * 2.0 - 0.7) * SHUFFLE_LAG_PITCH * gait) * rot
 		elif i == _sprung_bone:
