@@ -3,7 +3,8 @@ extends SceneTree
 # The player's own marks (movement/indicator.gd) in a real game: thin lines on the ground, no fill, and the ball spared.
 # The cut round the ball is done by the shader from two numbers, so the test holds those numbers to the ball as it
 # rolls; that the pixels stay the same is checked on a drawn picture. `--plant-blind-marks` takes the ball away from
-# the painter, `--plant-flat-lane` takes the ground away: each must turn its check red.
+# the painter, `--plant-flat-lane` takes the ground away, `--plant-no-head` draws the kick as a plain cone: each must turn its
+# check red.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -51,6 +52,7 @@ func _run() -> void:
 	_material()
 	await _lane_held()
 	_far_shapes()
+	_arrow_head()
 	_game.free()
 	quit(_t.verdict())
 
@@ -127,3 +129,31 @@ func _far_shapes() -> void:
 	for v in _mesh().get_faces():
 		low = minf(low, v.y)
 	_t.check("a line high in the air is not pulled to the ground", low > high.y - 0.2, "%.2f m under it" % (high.y - low))
+
+
+# The way a kick or a slingshot goes ends in an arrow head that reads from above and from the side, and starts clear of
+# the ball.
+func _arrow_head() -> void:
+	var ind = _player.indicator
+	for dir in [Vector3(1.0, 0.0, 0.0), Vector3(0.6, 0.8, 0.0)]:
+		ind.clear_all()
+		var ball: Vector3 = _player.ball_position()
+		var side: Vector3 = dir.cross(Vector3.UP).normalized()
+		ind.set_shape("kick", {"kind": "cone", "apex": ball, "dir": dir, "length": 5.0, "half_angle": 0.25, "clear": 1.0,
+			"aim": not T.plant_active("--plant-no-head"), "color": Color.WHITE})
+		ind._process(0.0)
+		var near := INF
+		var far := 0.0
+		var wide := [Vector2.ZERO, Vector2.ZERO]
+		for v in _mesh().get_faces():
+			var off: Vector3 = v - ball - Vector3.UP * Indicator.LIFT
+			var along := off.dot(dir)
+			near = minf(near, along)
+			far = maxf(far, along)
+			var at_head := int(along > 5.0 - Indicator.HEAD.x - 0.05)
+			wide[at_head] = (wide[at_head] as Vector2).max(Vector2(absf(off.dot(side)), absf(off.dot(side.cross(dir)))))
+		var line: Vector2 = wide[0]
+		var head: Vector2 = wide[1]
+		_t.check("the arrow's head is wider than its line from above and from the side", minf(head.x, head.y) > maxf(line.x, line.y) * 3.0,
+			"line %s, head %s m" % [line, head])
+		_t.check("the arrow starts outside the ball and ends at its tip", near >= Indicator.HULL - 0.01 and absf(far - 5.0) < 0.01, "%.2f to %.2f m" % [near, far])

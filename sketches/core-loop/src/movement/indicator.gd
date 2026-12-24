@@ -22,6 +22,8 @@ const DRAPE_STEP := 1.5
 const DRAPE := Vector2(1.3, 2.6)
 # The ticks that name the pilot stand on the last metres of a lane, not all along it.
 const TICKS_END := 3.0
+# The arrow head at the end of an aim mark: its length and half its width.
+const HEAD := Vector2(0.9, 0.38)
 const KEYLINE := 0.08
 const DASH := 0.9
 const GAP := 0.6
@@ -277,9 +279,12 @@ func _draw(shape: Dictionary, now: float) -> void:
 			var apex: Vector3 = shape["apex"]
 			var dir: Vector3 = (shape["dir"] as Vector3).normalized()
 			var length: float = shape["length"]
-			var start := minf(1.0, float(shape.get("clear", 0.0)) / maxf(length, 0.01))
+			var clear_of := float(shape.get("clear", 0.0))
+			if is_aim(shape):
+				_arrow(apex + dir * maxf(clear_of, HULL), apex + dir * length, edge)
+				return
 			for tip in cone_tips(shape):
-				_dashed(apex.lerp(tip, start), tip, EDGE, edge)
+				_dashed(apex.lerp(tip, minf(1.0, clear_of / maxf(length, 0.01))), tip, EDGE, edge)
 		"marks":
 			for point in shape["points"]:
 				_anchor = point
@@ -330,6 +335,17 @@ func _cap(at: Vector3, radius: float, color: Color) -> void:
 		var a := TAU * float(i) / 8.0
 		var b := TAU * float(i + 1) / 8.0
 		_triangle(at, at + _around(a) * radius, at + _around(b) * radius, color)
+
+
+# A dashed line with a head on it. The dashes are laid from the head back, so one always touches it, and the head
+# stands in two planes, so it reads from the side as well as from above.
+func _arrow(from: Vector3, tip: Vector3, color: Color) -> void:
+	var dir := from.direction_to(tip)
+	var neck := tip - dir * minf(HEAD.x, from.distance_to(tip))
+	_dashed(neck, from, EDGE, color)
+	var side := _cone_side(dir)
+	for out in [side, side.cross(dir)]:
+		_triangle(tip, neck + out * HEAD.y, neck - out * HEAD.y, color)
 
 
 func _dashed(a: Vector3, b: Vector3, width: float, color: Color) -> void:
