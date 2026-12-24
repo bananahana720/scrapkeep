@@ -6,6 +6,7 @@ extends SceneTree
 # PLANT --plant-mute -> [a ball that runs into the drum has hit it]
 # PLANT --plant-touchy -> [a ball that rolls by has not hit it]
 # PLANT --plant-kept -> [each wheel has a hoop for each rope it leads to]
+# PLANT --plant-open -> [only a wheel that runs shows its middle]
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
 # PLANT --plant-dumb -> [the rope that is to be cut lights up]
 # PLANT --plant-aside -> [the hoops hang on the park's own rings]
@@ -88,6 +89,13 @@ func _drum(hz: int) -> void:
 	winch.free()
 
 
+func _middle_of(ropes: Node, mouth: Vector3) -> MeshInstance3D:
+	for view: MeshInstance3D in ropes.find_children("RingMiddle*", "MeshInstance3D", true, false):
+		if view.global_position.distance_to(mouth) < 0.01:
+			return view
+	return null
+
+
 # Light runs up the one rope that is to be cut, from the first second, and never up another or up one that is gone.
 func _calls() -> void:
 	var ropes := Moorings.new()
@@ -142,6 +150,10 @@ func _wheels() -> void:
 			if T.plant_active("--plant-kept"):
 				seen = wheel.ropes.size()
 			t.eq("each wheel has a hoop for each rope it leads to (%s, %s gone)" % [wheel.first, driver.gone], seen, left)
+			var middle: MeshInstance3D = _middle_of(ropes, wheel.mouth)
+			t.check("only a wheel that runs shows its middle (%s, %s gone)" % [wheel.first, driver.gone],
+					middle.visible == (left > 0 or T.plant_active("--plant-open")))
+			t.check("it faces the side a ball comes from (%s)" % wheel.first, middle.global_basis.z.dot(wheel.way) < 0.0)
 			var ring := machines.find_child(wheel.first + "_ShackleRing", true, false) as Node3D
 			var over: Material = (ring.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_overlay
 			var laid: String = over.shader.resource_path.get_file() if over is ShaderMaterial else ""

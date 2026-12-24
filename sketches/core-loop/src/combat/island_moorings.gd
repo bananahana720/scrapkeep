@@ -7,12 +7,15 @@ const Lash := preload("res://src/combat/island_lash.gd")
 const Ballast := preload("res://src/combat/island_ballast.gd")
 const Winch := preload("res://src/combat/island_winch.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
+const Middle := preload("res://assets/shaders/ring_middle.gdshader")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const JERK_M := 13.0
 # Round the outside of a wheel's ring, which is 7 m to its rim, so the way through it stays free.
 const HOOP_R := 8.0
 const HOOP_THICK_M := 0.6
+const RING_R := 7.0
 const HOOP_APART_M := 2.2
 const HOOP_BANDS := 6
 const HOOP_TURN := 0.5
@@ -49,6 +52,8 @@ var _tail: Array[MeshInstance3D] = []
 var _winches: Array[Winch] = []
 # One hemp hoop for each rope, on the ring of the wheel that leads to it. It turns while its rope holds.
 var _hoops := {}
+# For each wheel the sign in the middle of its ring, and the ropes it leads to.
+var _middles: Array[Dictionary] = []
 var _debris := {}
 # Particles that stand where they are needed and are thrown in so many ticks.
 var _placed := {}
@@ -226,6 +231,7 @@ func knock(index: int, at: Vector3, way: Vector3, terrain) -> void:
 # So a glance at a wheel says how many ropes it still leads to. One without a hoop leads nowhere.
 func hang_hoops(wheels: Array) -> void:
 	for wheel: Dictionary in wheels:
+		_middles.append({"sign": _middle(wheel), "ropes": wheel.ropes})
 		for k in wheel.ropes.size():
 			var hoop := Node3D.new()
 			hoop.name = "Hoop%d" % (wheel.ropes[k] + 1)
@@ -249,6 +255,22 @@ func hang_hoops(wheels: Array) -> void:
 func call_rope(index: int) -> void:
 	for i in _strands.size():
 		_strands[i].beckon(i == index)
+
+
+# A pilot aims through a ring, not at its rim. Its face is turned to where a ball comes from.
+func _middle(wheel: Dictionary) -> MeshInstance3D:
+	var look := ShaderMaterial.new()
+	look.shader = Middle
+	look.set_shader_parameter("light", Palette.LEDGER_CREAM)
+	look.set_shader_parameter("hem", Palette.CHARCOAL)
+	look.set_shader_parameter("beat", 0.0 if MotionPrefs.reduced_motion else 1.0)
+	look.set_shader_parameter("strength", FlashGuard.info(1.0) if FlashGuard.on else 1.0)
+	var card := QuadMesh.new()
+	card.size = Vector2.ONE * RING_R * 2.0
+	var shown := _mesh(self, card, look, "RingMiddle")
+	shown.transform = Transform3D(Basis.looking_at(wheel.way.normalized()), wheel.mouth)
+	shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return shown
 
 
 # Whether the hoop of this rope still hangs at its wheel.
@@ -296,6 +318,8 @@ func part_braid(index: int, at: Vector3, across: Vector3) -> void:
 	_winches[index].run_free(14.0)
 	if _hoops.has(index):
 		_hoops[index].falls = 0.0
+	for row in _middles:
+		row.sign.visible = row.ropes.any(func(i: int) -> bool: return not _strands[i].parted)
 	for i in _strands.size():
 		if not _strands[i].parted:
 			_strands[i].jerk(across * JERK_M)
