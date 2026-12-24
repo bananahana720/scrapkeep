@@ -2,7 +2,7 @@ import not clean (second import pass ended in SIGABRT in both trees; the importe
 
 # Ball gap measurement
 
-Games complete (54 of 54; gap.sh itself exits 2 only because its last summary line looks for control yard logs, which do not exist). Tests running. No game file changed. Control: ddf34cd3. The native horde_stepper library did not load, so the slower script path ran.
+Games complete (54 of 54; gap.sh itself exits 2 only because its last summary line looks for control yard logs, which do not exist). Tests complete at the 600 s limit; the timed-out ones are running again with a longer limit. No game file changed. Control: ddf34cd3. The native horde_stepper library did not load, so the slower script path ran.
 
 ## Games (gap.sh)
 ```
@@ -158,7 +158,65 @@ control warden idle: longest 240.00 s, warning shown 0% of the time
 ```
 ## Tests (tests.sh)
 ```
-not started yet
+mine GREEN attack_hold exit 0, script errors 0, 17 s: attack_hold_test: PASS (17 checks)
+mine RED attack_sheet exit 1, script errors 0, 25 s: attack_sheet_test: FAIL (1 of 18 checks)
+mine GREEN challenge_dials_stage exit 0, script errors 0, 41 s: challenge_dials_stage_test: PASS (47 checks)
+mine GREEN on_the_hook exit 0, script errors 0, 134 s: on_the_hook_test: PASS (79 checks)
+mine GREEN key_room exit 0, script errors 0, 5 s: key_room_test: PASS (110 checks)
+mine GREEN run_tier_dials exit 0, script errors 0, 63 s: run_tier_dials_test: PASS (283 checks)
+mine RED chaser_lobber_plated_brute_hooker_secondary exit 1, script errors 0, 49 s: chaser_lobber_plated_brute_hooker_secondary_test: FAIL (3 of 21 checks)
+mine RED stop_threat exit 1, script errors 0, 269 s: stop_threat_test: FAIL (3 of 48 checks)
+mine GREEN fight_attackers exit 0, script errors 0, 299 s: fight_attackers_test: PASS (16 checks)
+mine GREEN attack_budget exit 0, script errors 0, 184 s: attack_budget_test: PASS (25 checks)
+mine GREEN attack_budget_late exit 0, script errors 0, 150 s: attack_budget_late_test: PASS (21 checks)
+mine GREEN waiting_places exit 0, script errors 0, 14 s: waiting_places_test: PASS (14 checks)
+mine GREEN hurt_steps exit 0, script errors 0, 32 s: hurt_steps_test: PASS (43 checks)
+mine GREEN fight_places exit 0, script errors 0, 189 s: fight_places_test: PASS (15 checks)
+mine RED challenge_dials_brindle exit 1, script errors 0, 35 s: challenge_dials_brindle_test: FAIL (3 of 20 checks)
+mine GREEN hit_scrape exit 0, script errors 0, 40 s: hit_scrape_test: PASS (34 checks)
+mine GREEN blow_fields exit 0, script errors 0, 5 s: blow_fields_test: PASS (37 checks)
+mine TIMEOUT lone_attack exit 124, script errors 0, 600 s: 
+mine GREEN big_hit exit 0, script errors 0, 269 s: big_hit_test: PASS (170 checks)
+mine RED pack_telegraph_record exit 1, script errors 0, 66 s: pack_telegraph_record_test: FAIL (5 of 276 checks)
+mine GREEN horde_correctness_regression exit 0, script errors 0, 39 s: horde_correctness_regression_test: PASS (77 checks)
+mine RED landing_shockwave exit 0, script errors 1, 41 s: landing_shockwave_test: PASS
+mine GREEN chaser_circled exit 0, script errors 0, 167 s: chaser_circled_test: PASS (24 checks)
+mine TIMEOUT taking_turns exit 124, script errors 0, 600 s: 
+mine TIMEOUT telegraph_timing_pack exit 124, script errors 0, 600 s: 
+control RED attack_sheet exit 1, script errors 0, 19 s: attack_sheet_test: FAIL (1 of 18 checks)
+control ABSENT lone_attack
+control RED challenge_dials_brindle exit 1, script errors 0, 36 s: challenge_dials_brindle_test: FAIL (3 of 20 checks)
+control GREEN chaser_lobber_plated_brute_hooker_secondary exit 0, script errors 0, 51 s: chaser_lobber_plated_brute_hooker_secondary_test: PASS (21 checks)
+control ABSENT taking_turns
+control GREEN landing_shockwave exit 0, script errors 0, 42 s: landing_shockwave_test: PASS
+control RED pack_telegraph_record exit 1, script errors 0, 72 s: pack_telegraph_record_test: FAIL (8 of 274 checks)
+control GREEN stop_threat exit 0, script errors 0, 195 s: stop_threat_test: PASS (48 checks)
+control TIMEOUT telegraph_timing_pack exit 124, script errors 0, 600 s: 
+== attack_sheet: < only mine, > only control
+same failing lines, 1
+== chaser_lobber_plated_brute_hooker_secondary: < only mine, > only control
+< [13 brute primary slam primes shield-charge]  -> FAIL
+< [14 brute after slam commits 0.85 s 16 m HAZARD shield-charge lane] tell -1.000 s (min 0.90), lane_ok false -> FAIL
+< [15 baiting charge into Tier 5 destructible breaks it at Heft 1 & strips outer plate] wall intact, plates 1, popped 0, cause , stunned false -> FAIL
+== stop_threat: < only mine, > only control
+< [120 Hz: death comes 7 to 9 s after the first hit] -1.00 s, 8 hits -> FAIL
+< [60 Hz: death comes 7 to 9 s after the first hit] -1.00 s, 8 hits -> FAIL
+< [90 Hz: death comes 7 to 9 s after the first hit] -1.00 s, 8 hits -> FAIL
+== challenge_dials_brindle: < only mine, > only control
+same failing lines, 3
+== lone_attack: < only mine, > only control
+same failing lines, 0
+== pack_telegraph_record: < only mine, > only control
+> [kite_drone pre-shoot is its warn] record 0.80, warn_seconds 0.90 -> FAIL
+> [line_cutter pre-shoot is its warn] record 0.75, warn_seconds 0.90 -> FAIL
+> [splitter_pod recovery measured] no recover in 1500 frames -> FAIL
+== landing_shockwave: < only mine, > only control
+< SCRIPT ERROR: Invalid type in function '_kinds' in base 'SceneTree (landing_shockwave_test.gd)'. The Object-derived class of argument 1 (previously freed) is not a subclass of the expected argument class.
+== taking_turns: < only mine, > only control
+same failing lines, 0
+== telegraph_timing_pack: < only mine, > only control
+> [chaser 50 solo spawns attacked] 25 of 50 attacked; skips ["no attack in 600 frames", "no attack in 600 frames"] -> FAIL
+> [line_cutter lead matches the record] lead 0.911..0.911 s, record pre_shoot 0.75 s, within one tick -> FAIL
 ```
 
 Note: a second session ran this same job and already held claude/ball-gap, so this copy is on claude/ball-gap-2. Neither branch was overwritten.
