@@ -18,6 +18,7 @@ const Redline := preload("res://src/combat/redline.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
 
 # "beside": metres between the ball's way and the machine when it rolls past. "body": the speed at which the blow
 # runs along its lane, 0 where the whole mark strikes at once.
@@ -74,11 +75,12 @@ const THROWN_S := 1.0
 const HEALTH := 9000.0
 
 # Planted faults for the test: nobody sees the ball turn, a mark that has appeared goes on aiming at the ball, a
-# lunge takes no notice of a ball that has sped up, or it lets every fast ball off.
+# lunge takes no notice of a ball that has sped up, it lets every fast ball off, or its mark stays when it is called off.
 var blind_to_turns := false
 var marks_follow := false
 var blind_to_speed := false
 var lets_fast_off := false
+var marks_stay := false
 # One of the crew instead of a leader, which is bigger and draws a bigger mark.
 var crew := false
 # Which stage's rules the machines and the hits follow.
@@ -205,6 +207,7 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 			took.refused = int(took.get("refused", 0)) + 1
 		for unit in units:
 			_watch(unit, spec, spin if path == "turn" else 0.0, pace)
+			_watch_red(unit)
 		if lets_fly and _flying.is_empty():
 			for blow in _blows:
 				if (blow.landed or blow.rode) and not blow.thrown and not blow.mixed:
@@ -228,6 +231,29 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	if not _blows.is_empty():
 		_blows[0].hurt = _hurt
 	return _blows.filter(func(blow): return blow.answered) if answer != "" else _blows
+
+
+# A chaser's mark and whether it tells the truth. `called_off`: lunges that a ball which sped up has escaped for certain.
+# `red_after_s`: the longest that red was still to be seen after that. `unseen`: ticks in which a lunge could hit and
+# showed nothing.
+func _watch_red(unit: Dictionary) -> void:
+	if not is_instance_valid(unit.body) or not unit.body is Chaser or unit.body.is_vaulting() or unit.body.telegraph() == null:
+		return
+	var mark: Node3D = unit.body.telegraph()
+	var pace: float = game.player.planar_velocity().length()
+	if unit.get("mark", 0) != mark.get_instance_id():
+		unit.merge({"mark": mark.get_instance_id(), "read": pace, "most": pace, "off": false, "red": 0}, true)
+	unit.most = maxf(unit.most, pace)
+	if not unit.off and pace >= unit.read + Chaser.QUICKER:
+		unit.off = true
+		took.called_off = int(took.get("called_off", 0)) + 1
+	if marks_stay and unit.off:
+		mark.visible = true
+	if unit.most < unit.read + Chaser.QUICKER - 0.5:
+		took.unseen = int(took.get("unseen", 0)) + int(not mark.shows())
+	elif unit.off and mark.shows():
+		unit.red += 1
+		took.red_after_s = maxf(took.get("red_after_s", 0.0), unit.red / float(_hz))
 
 
 # Scrap from beaten machines would pay half of the later blows. AWAY is where the yard's beacon stands: a ball that waits

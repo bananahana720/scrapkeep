@@ -459,8 +459,9 @@ func _physics_process(delta: float) -> void:
 			_step_gather(step_dt)
 		State.WINDUP:
 			_move(step_dt, Vector3.ZERO)
-			_quickened = _quickened or _ball_pace() >= read_pace + QUICKER
 			var tele := telegraph()
+			if not _vaulting:
+				_heed_pace(tele)
 			var dur := VAULT_WINDUP if _vaulting else WINDUP
 			if tele != null:
 				tele.set_progress(_clock / dur)
@@ -485,7 +486,7 @@ func _physics_process(delta: float) -> void:
 			if _vaulting:
 				_step_vault(step_dt, tele)
 			else:
-				_quickened = _quickened or _ball_pace() >= read_pace + QUICKER
+				_heed_pace(tele)
 				_move(step_dt, tele.dir * _pace_short_of_ball(step_dt, tele.dir, LUNGE_LENGTH / LUNGE_TIME))
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
@@ -954,6 +955,15 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 			var dir := away.normalized() if away.length() > 0.1 else Vector3.FORWARD
 			hit_player.emit(VAULT_DAMAGE, dir * VAULT_SHOVE + Vector3.UP * 2.5)
 		_end_attack(State.RECOVER)
+
+
+# A ball that has sped up since the warning is through before the lunge. The red goes at once: it cannot hurt any more.
+func _heed_pace(mark: Node3D) -> void:
+	if _quickened or _ball_pace() < read_pace + QUICKER:
+		return
+	_quickened = true
+	if mark != null:
+		mark.call_off()
 
 
 func _ball_pace() -> float:

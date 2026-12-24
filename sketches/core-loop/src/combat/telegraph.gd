@@ -50,6 +50,8 @@ var _painter
 # The mark on the floor. Null for one that hangs in the air.
 var _light
 var _flashed := false
+# What flares up on the ground when it lands.
+var _flare: Node3D
 var lands_on_live := true
 var _body_m := 0.0
 var _body_reach := -1.0
@@ -312,6 +314,7 @@ func land() -> void:
 		# instant is the only type it would fill as well.
 		d["type"] = Threat.Type.PROJECTILE
 	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
+	_flare = flash
 	if lit and flash != null:
 		GroundLight.strike(flash, zone, _ground, _light)
 
@@ -413,6 +416,19 @@ func set_lamplit() -> void:
 func put_out() -> void:
 	_dark = true
 	_shine()
+
+
+# The blow will miss for certain: nothing of its mark is left to see, and nothing flares up when it lands.
+func call_off() -> void:
+	visible = false
+	lands_on_live = false
+	if is_instance_valid(_flare):
+		_flare.queue_free()
+
+
+# Whether anything of the mark is to be seen.
+func shows() -> bool:
+	return (is_visible_in_tree() and not _dark) or (is_instance_valid(_flare) and not _flare.is_queued_for_deletion())
 
 
 # A lesser blow shows a lesser light.

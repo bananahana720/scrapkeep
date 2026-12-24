@@ -15,6 +15,7 @@ extends SceneTree
 # PLANT --plant-marks-follow -> [chaser: a ball that turns away is safe]
 # PLANT --plant-blind-to-speed -> [chaser: a ball that boosts is safe]
 # PLANT --plant-lets-fast-off -> [chaser: as fast as a boosted ball, but all the time, is no way out]
+# PLANT --plant-mark-stays -> [chaser: no red lies where a lunge cannot hit any more]
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -28,6 +29,8 @@ const STEADY := 75.0
 const HAND := Vector2(40.0, 100.0)
 const LOBBER := Vector2(0.0, 15.0)
 const ANSWERED := 15.0
+# How long red may stay once a lunge can only miss.
+const RED_AFTER_S := 0.15
 const HAND_ROLLS := 2
 const ANSWER_ROLLS := 2
 # What a boost makes of 14 m/s by the time the blow falls.
@@ -57,6 +60,7 @@ func _run(game) -> void:
 	rig.marks_follow = T.plant_active("--plant-marks-follow")
 	rig.blind_to_speed = T.plant_active("--plant-blind-to-speed")
 	rig.lets_fast_off = T.plant_active("--plant-lets-fast-off")
+	rig.marks_stay = T.plant_active("--plant-mark-stays")
 	var ended := 0
 	for kind in Rig.KINDS:
 		if not _asked("--only=", kind):
@@ -116,6 +120,12 @@ func _answered(rig, kind: String) -> void:
 		var sum := Rig.count(blows)
 		_t.check("%s: a ball that %s is safe" % [kind, "turns away" if answer == "turns" else answer],
 			sum.marks >= 4 and 100.0 * sum.landed / sum.marks <= ANSWERED, _told(sum))
+		if kind == "chaser" and answer == "boosts":
+			_t.check("chaser: no red lies where a lunge cannot hit any more",
+				rig.took.get("called_off", 0) >= 4 and rig.took.get("red_after_s", 0.0) <= RED_AFTER_S,
+				"%d lunges called off, red seen for %.2f s at most after that" % [rig.took.get("called_off", 0), rig.took.get("red_after_s", 0.0)])
+	if kind == "chaser":
+		_t.check("chaser: a lunge that can hit shows its red", rig.took.get("unseen", 0) == 0, "%d ticks without it" % rig.took.get("unseen", 0))
 
 
 func _rolling(rig, kind: String) -> void:
