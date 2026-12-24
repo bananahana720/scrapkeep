@@ -239,8 +239,11 @@ func _process(delta: float) -> void:
 		_waited = 0.0
 		_advance(delta)
 	elif _card_waiting:
-		# Words held back this long are about a moment that has passed.
-		_waited += delta
+		# Words held back this long are about a moment that has passed. Behind words that keep the card
+		# they do not grow old: they come after them.
+		var busy = _busy()
+		if busy == null or not busy.kept():
+			_waited += delta
 		if _waited > QUEUE_WAIT:
 			_finish("expired")
 

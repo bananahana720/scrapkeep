@@ -840,7 +840,7 @@ const ROWS: Array = [
 	{"id": "rivet.trace_seen.5", "speaker": "rivet", "moment": "trace_seen", "text": "You're close. Don't stop rattling.", "words": 5, "act": [4], "pilot": "rivet"},
 	{"id": "rivet.trace_seen.9", "speaker": "rivet", "moment": "trace_seen", "text": "Grease. Same as mine.", "words": 4, "act": [1, 2], "pilot": "rivet", "thing": "grease", "family": "gap:self"},
 	{"id": "rivet.turn.1", "speaker": "rivet", "moment": "turn", "text": "Wall. I knocked back. Twice.", "words": 5, "act": [2], "rests": 0, "place": "park_sinkhole", "pilot": "rivet"},
-	{"id": "rivet.turn.2", "speaker": "rivet", "moment": "turn", "text": "I answer now. Every time.", "words": 5, "act": [2, 3], "rests": 0, "pilot": "rivet"},
+	{"id": "rivet.turn.2", "speaker": "rivet", "moment": "turn", "text": "I answer now. I'm coming.", "words": 5, "act": [2, 3], "rests": 0, "pilot": "rivet"},
 	{"id": "roost_crew.back_again.1", "speaker": "roost_crew", "moment": "back_again", "text": "Town's tied level again, is it? That'll be Len.", "words": 9, "act": [3], "place": "park_islands"},
 	{"id": "roost_crew.back_again.2", "speaker": "roost_crew", "moment": "back_again", "text": "You're back, are you? We saved your bit of rope.", "words": 10, "act": [3], "place": "park_islands"},
 	{"id": "roost_crew.back_again.3", "speaker": "roost_crew", "moment": "back_again", "text": "We woke up straight as a shelf. Nobody got a wink.", "words": 11, "act": [3], "place": "park_islands"},

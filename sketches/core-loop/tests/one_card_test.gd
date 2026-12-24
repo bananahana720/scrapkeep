@@ -518,6 +518,33 @@ func _blank(words) -> bool:
 	return String(words).strip_edges() == ""
 
 
+# A Warden's name behind a card is given up in time, but not behind words that keep the card to their end.
+func _check_kept_words() -> void:
+	var flourish = _game.presentation.flourish
+	var covered: Callable = flourish.in_the_way
+	flourish.in_the_way = Callable()
+	_game.world.set_physics_process(false)
+	var left := {}
+	for keeps in [false, true]:
+		flourish.stop_all()
+		ClearScreen.now(_game)
+		await _settle()
+		_busy().claim("words", ScreenBusy.Rank.VICTORY)
+		_busy().keep("words", keeps)
+		flourish.play("flume_warden_reveal")
+		for i in ceili(flourish.QUEUE_WAIT) + 2:
+			flourish._process(1.0)
+		left[keeps] = [flourish.playing, flourish.clock > 0.1]
+		_busy().done("words")
+	for i in 5:
+		await process_frame
+	_t.eq("a Warden's name waits out the words that keep the card, and gives up behind any other", left, {false: [false, false], true: [true, false]})
+	_t.check("and it is up as soon as they are gone", flourish.playing and flourish.clock > 0.0, "clock %.2f" % flourish.clock)
+	flourish.stop_all()
+	flourish.in_the_way = covered
+	_game.world.set_physics_process(true)
+
+
 # Thrown or just hit, nothing new comes up but danger; at speed no sign stands ahead of the ball.
 func _check_settling() -> void:
 	var busy = _busy()
@@ -725,6 +752,7 @@ func _run() -> void:
 	_check_open_core()
 	await _check_job_line_waits()
 	await _check_introductions()
+	await _check_kept_words()
 
 	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "trophy words", "health", "count", "tools"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])
