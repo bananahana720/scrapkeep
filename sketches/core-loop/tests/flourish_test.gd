@@ -247,22 +247,19 @@ func _caption_arrow(player, size: Vector2, stop: bool) -> void:
 	var home := Vector2(view.position.x, caption.get_center().y)
 	var cam: Camera3D = _game.camera.cam
 	var target := cam.project_position(centre + (home - centre) * 1.5, 20.0)
-	# One lamp stands at the edge, and it is the goal's: so the goal itself is put there. A stop cannot be
-	# moved, so for that the camera turns.
+	# One lamp stands at the edge, and it is the goal's: a stop, or the place the Warden sends the player to.
+	# Neither can be moved, so the camera turns.
 	var warden: Node3D = _game.flow.warden
-	var stood := warden.global_position
+	var place = warden.where_now() if warden.has_method("where_now") else null
+	var goal: Vector3 = _game.flow.goal_stop() if stop else (place if place != null else warden.global_position)
 	var looked := cam.global_basis
 	var smooth := cam.physics_interpolation_mode
-	if stop:
-		cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		var eye := cam.global_position
-		cam.global_basis = Basis(Quaternion(eye.direction_to(target), eye.direction_to(_game.flow.goal_stop()))) * looked
-	else:
-		warden.global_position = target
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var eye := cam.global_position
+	cam.global_basis = Basis(Quaternion(eye.direction_to(target), eye.direction_to(goal))) * looked
 	var heading := (home - centre).normalized()
 	var arrows: Array = marks.markers(size).filter(func(row):
 		return row.has("dir") and row.dir.dot(heading) > 0.999999)
-	warden.global_position = stood
 	cam.global_basis = looked
 	cam.physics_interpolation_mode = smooth
 	if not _t.eq("The lamp for the %s, aimed through a shift note, remains on the edge" % what, arrows.size(), 1):

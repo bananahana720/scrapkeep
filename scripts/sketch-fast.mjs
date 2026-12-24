@@ -18,6 +18,7 @@ import {
   countChecks,
   acquireMachine,
   binary,
+  testEngine,
   IMPORT_TRIES,
   importWithRetry,
   spawnCollect,
@@ -1199,10 +1200,10 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
     const fpsArgs = fps ? ["--fixed-fps", String(fps)] : [];
     const extra = userArgs.length > 0 ? ["--", ...userArgs] : [];
     const child = spawn(
-      binary,
+      testEngine.binary,
       ["--headless", ...fpsArgs, "--path", sketchDir, "--script", "res://" + test, ...extra],
       {
-        env: { ...process.env, ...userDataEnv(dataHome) },
+        env: { ...process.env, ...testEngine.env, ...userDataEnv(dataHome) },
       },
     );
     running.add(child);
@@ -1255,9 +1256,16 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
     const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-"));
     const fpsArgs = fixedFps ? ["--fixed-fps", String(fixedFps)] : [];
     const child = spawn(
-      binary,
+      testEngine.binary,
       ["--headless", ...fpsArgs, "--path", sketchDir, "--script", "res://tools/test_batch.gd"],
-      { env: { ...process.env, ...userDataEnv(dataHome), SCRAPKEEP_TEST_BATCH: tests.join(",") } },
+      {
+        env: {
+          ...process.env,
+          ...testEngine.env,
+          ...userDataEnv(dataHome),
+          SCRAPKEEP_TEST_BATCH: tests.join(","),
+        },
+      },
     );
     running.add(child);
     onChild(child);
@@ -2124,8 +2132,9 @@ async function main() {
     "sketch-fast",
     `base-runs-v2-${baseTreeId}.json`,
   );
-  const binaryStat = existsSync(binary) ? statSync(binary) : null;
-  const binaryId = `${binary} ${binaryStat?.size ?? 0} ${binaryStat?.mtimeMs ?? 0}`;
+  const runner = testEngine.binary;
+  const binaryStat = existsSync(runner) ? statSync(runner) : null;
+  const binaryId = `${runner} ${binaryStat?.size ?? 0} ${binaryStat?.mtimeMs ?? 0}`;
   const readBaseCache = () => {
     try {
       const stored = JSON.parse(readFileSync(baseCacheFile, "utf8"));

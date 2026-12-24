@@ -10,6 +10,7 @@ render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_fro
 
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 ink : source_color = vec3(0.09, 0.07, 0.07);
+uniform vec3 lamp_warm : source_color = vec3(1.0, 0.72, 0.3);
 global uniform vec4 horde_sight_ball;
 // Up a wall (src/combat/reach.gd): metres above the floor the light reaches, how upright a wall
 // is, and metres it is filled.
@@ -140,6 +141,8 @@ void fragment() {
 	} else if (kind == LANE) {
 		span = max(extent.z, 0.01);
 		u = abs(across) / span;
+	} else if (kind == LAMPLIT) {
+		span = max(extent.z, 0.01);
 	} else if (kind == SHOVE) {
 		span = max(extent.x + extent.y, 0.01);
 		u = (along + extent.x) / span;
@@ -153,9 +156,11 @@ void fragment() {
 		ahead = step(max(band.z, 0.0), a) * step(a, abs(extent.w));
 		front = r * abs(sin(min(abs(a - max(band.z, 0.0)), 1.5707))) - fill.z;
 		d = max(d, r * sin(clamp(a - abs(extent.w), -1.5707, 1.5707)));
+	} else if (kind == LAMPLIT) {
+		front = band.z;
 	}
 
-	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w);
+	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z);
 	float a = max(light.x, light.y);
 	float line_w = max(band.w, 1.6 * px);
 	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);
@@ -175,6 +180,11 @@ void fragment() {
 			inky = 0.0;
 		}
 	}
-	ALBEDO = mix(tone.rgb, ink, inky);
+	vec3 lit = tone.rgb;
+	if (kind == LAMPLIT) {
+		// The outline keeps the danger's colour; inside it the light is the lamps'.
+		lit = mix(lit, lamp_warm, 1.0 - smoothstep(-line_w - 2.0 * px, -line_w, d));
+	}
+	ALBEDO = mix(lit, ink, inky);
 	ALPHA = a * lie * tone.a * fill.w;
 }

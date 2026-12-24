@@ -20,13 +20,19 @@ import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stam
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp as compileGlob, parseTsv } from "./lib/fs-walk.mjs";
 import { gitOptional } from "./lib/git.mjs";
-import { resolveGodotBinary, scratchHomeEnv, userDataEnv } from "./lib/godot-runtime.mjs";
+import {
+  resolveGodotBinary,
+  scratchHomeEnv,
+  testGodot,
+  userDataEnv,
+} from "./lib/godot-runtime.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const root = REPO_ROOT;
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
 export const binary = resolveGodotBinary();
+export const testEngine = testGodot(binary);
 const errorLine = /^(SCRIPT ERROR|ERROR|FAIL)\b/m;
 // quirk: headless Godot on macOS logs dummy-renderer RID/resource teardown noise at exit.
 const TEARDOWN_NOISE =
@@ -757,7 +763,11 @@ function gitState() {
 
 function godotState() {
   const result = spawnSync(binary, ["--version"], { encoding: "utf8", timeout: 20_000 });
-  return { binary, version: result.status === 0 ? result.stdout.trim() : null };
+  return {
+    binary,
+    version: result.status === 0 ? result.stdout.trim() : null,
+    ...(testEngine.binary === binary ? {} : { test_binary: testEngine.binary }),
+  };
 }
 
 function countStems(directory) {
@@ -1115,12 +1125,11 @@ export function spawnCollect(command, args, { env = process.env, timeoutMs = TIM
 
 async function runImport(job) {
   const started = Date.now();
+  const scratch = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
   const result = await spawnCollect(binary, job.args, {
-    env: {
-      ...process.env,
-      ...scratchHomeEnv(() => mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"))),
-    },
+    env: { ...process.env, ...scratchHomeEnv(() => scratch) },
   });
+  rmSync(scratch, { recursive: true, force: true });
   return {
     ...report(
       job,
@@ -1180,7 +1189,9 @@ function runAsync(job) {
   return new Promise((resolve) => {
     const started = Date.now();
     const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
-    const child = spawn(binary, job.args, { env: { ...process.env, ...userDataEnv(dataHome) } });
+    const child = spawn(testEngine.binary, job.args, {
+      env: { ...process.env, ...testEngine.env, ...userDataEnv(dataHome) },
+    });
     const scriptFailed = stopOnScriptError(child, job.planted);
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
@@ -1220,11 +1231,12 @@ async function runBatchJobs(batchJobs) {
   const started = Date.now();
   const result = await new Promise((resolve) => {
     const child = spawn(
-      binary,
+      testEngine.binary,
       ["--headless", ...fixedFpsArgs, "--path", directory, "--script", "res://tools/test_batch.gd"],
       {
         env: {
           ...process.env,
+          ...testEngine.env,
           ...userDataEnv(dataHome),
           SCRAPKEEP_TEST_BATCH: rels.join(","),
         },

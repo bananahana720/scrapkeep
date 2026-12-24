@@ -1,15 +1,21 @@
 extends Control
 
 # A blow that cost something, on the ball itself: a short torn scrape in the rim on the side it came
-# from, glowing and gone again. It hugs the ball after the hit. A warning lies on the ground, or
+# from, glowing and gone again. A little one is shorter, thinner and sooner gone than a lot (DamageRule.hurt); one the
+# armour paid alone is the smallest and dull, because red means health. It hugs the ball after the hit. A warning lies on the ground, or
 # points at the ball from outside, before it.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 const AFTER_LENS := 121
 const SECONDS := 0.6
+# What less than a lot keeps of the length, the depth and the time.
+const LITTLE_SPAN := 0.55
+const LITTLE_DEPTH := 0.55
+const LITTLE_SECONDS := 0.6
 # How much of the rim it takes: a pack's blow, and a marked one.
 const SPAN := deg_to_rad(52.0)
 const BIG_SPAN := deg_to_rad(88.0)
@@ -30,6 +36,7 @@ var gives_way := Callable()
 var _way := Vector3.ZERO
 var _weight := 0.0
 var _big := false
+var _level := DamageRule.Hurt.LOT
 var _age := SECONDS
 # Since it last lit up: a heavier blow turns a fresh scrape round without lighting it again.
 var _lit := INF
@@ -57,26 +64,37 @@ func _process(delta: float) -> void:
 		step(delta, _rig.cam if _rig != null else null, _player.shown_position())
 
 
-# `way` points from the ball to where the blow came from. While one shows, only a heavier one takes
-# its place. True when this one shows: from the next step on, which knows where the ball is.
-func strike(way: Vector3, weight: float, big := false) -> bool:
-	if way.length_squared() < 0.0001 or (shown() and weight <= _weight):
+# `way` points from the ball to where the blow came from, `weight` is what it cost. While one shows, only a
+# greater step or a dearer one of the same step takes its place. True when this one shows: from the next step on, which
+# knows where the ball is.
+func strike(way: Vector3, weight: float, big := false, level := DamageRule.Hurt.LOT) -> bool:
+	if way.length_squared() < 0.0001 or (shown() and (level < _level or (level == _level and weight <= _weight))):
 		return false
 	_way = way.normalized()
 	_weight = weight
 	_big = big
-	if _lit >= FlashGuard.MIN_PERIOD:
+	_level = level
+	if level != DamageRule.Hurt.NONE and _lit >= FlashGuard.MIN_PERIOD:
 		_lit = 0.0
 	_age = 0.0
 	return true
 
 
 func shown() -> bool:
-	return _age < SECONDS
+	return _age < seconds()
+
+
+static func seconds_of(level: int) -> float:
+	return SECONDS * (1.0 if level == DamageRule.Hurt.LOT else LITTLE_SECONDS)
+
+
+## How long this one stays.
+func seconds() -> float:
+	return seconds_of(_level)
 
 
 func span() -> float:
-	return BIG_SPAN if _big else SPAN
+	return (BIG_SPAN if _big else SPAN) * (1.0 if _level == DamageRule.Hurt.LOT else LITTLE_SPAN)
 
 
 # Its middle, as a direction from the ball on the screen.
@@ -126,16 +144,19 @@ func shape(depth: float, half: float, grow := 0.0) -> PackedVector2Array:
 
 
 func _draw() -> void:
-	var strength := FlashGuard.info(1.0) * clampf((SECONDS - _age) / FADE_S, 0.0, 1.0)
-	var depth := maxf(_px * (BIG_DEPTH if _big else DEPTH), MIN_PX) * lerpf(1.0, 0.6, _age / SECONDS)
+	var strength := FlashGuard.info(1.0) * clampf((seconds() - _age) / FADE_S, 0.0, 1.0)
+	var lot := _level == DamageRule.Hurt.LOT
+	var thick := 1.0 if lot else LITTLE_DEPTH
+	var colour := Palette.SLATE if _level == DamageRule.Hurt.NONE else Palette.HAZARD
+	var depth := maxf(_px * (BIG_DEPTH if _big else DEPTH), MIN_PX) * thick * lerpf(1.0, 0.6, _age / seconds())
 	var half := span() * 0.5
 	draw_colored_polygon(shape(depth, half, EDGE), Color(Palette.CHARCOAL, 0.9 * strength))
-	draw_colored_polygon(shape(depth, half), Color(Palette.HAZARD, strength))
-	if _lit < HOT_S and not FlashGuard.on:
+	draw_colored_polygon(shape(depth, half), Color(colour, strength))
+	if _level != DamageRule.Hurt.NONE and _lit < HOT_S and not FlashGuard.on:
 		draw_colored_polygon(shape(depth * 0.45, half * 0.6), Color(Palette.LEDGER_CREAM, strength * (1.0 - _lit / HOT_S)))
 	# Two scratches run on over the shell, the way the blow went.
 	for side: float in [-0.45, 0.3]:
 		var from := _at + Vector2.from_angle(_dir.angle() + half * side) * _px * 0.9
-		var to := from - _dir * _px * (0.34 if side < 0.0 else 0.22)
-		draw_line(from, to, Color(Palette.CHARCOAL, 0.8 * strength), 7.0, true)
-		draw_line(from, to, Color(Palette.HAZARD, strength), 3.5, true)
+		var to := from - _dir * _px * (0.34 if side < 0.0 else 0.22) * (1.0 if lot else LITTLE_SPAN)
+		draw_line(from, to, Color(Palette.CHARCOAL, 0.8 * strength), 7.0 * thick, true)
+		draw_line(from, to, Color(colour, strength), 3.5 * thick, true)
