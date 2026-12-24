@@ -727,6 +727,7 @@ func resume_run() -> bool:
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
 		ctx.build.sync_relics()
 	_take_up_tool()
+	_take_up_charge(doc)
 	_apply_tree_picks()
 	var p: Array = doc["entry_velocity"]
 	if ctx.run.cleared:
@@ -820,6 +821,7 @@ func _take_up(held: Dictionary) -> void:
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
 		ctx.build.sync_relics()
 	_take_up_tool()
+	_take_up_charge(held.now.run)
 	_apply_tree_picks()
 	if ctx.build != null:
 		ctx.build.recompute(true)
@@ -854,6 +856,8 @@ func _add_run_marks(doc: Dictionary) -> void:
 		doc["lamps"] = ctx.lamps.kept()
 	if _active_rack() != null:
 		doc[HELD_TOOL] = _active_rack().now()
+	if _charge() != null:
+		doc["ultimate_charge"] = _charge().value
 
 
 # The rack holds it from here on; the run's own page must not go on saying what was held once.
@@ -861,6 +865,17 @@ func _take_up_tool() -> void:
 	if _active_rack() != null:
 		_active_rack().take_up(ctx.run.extra.get(HELD_TOOL))
 	ctx.run.extra.erase(HELD_TOOL)
+
+
+func _take_up_charge(doc: Dictionary) -> void:
+	if _charge() != null:
+		_charge().take_up(float(doc.get("ultimate_charge", 0.0)))
+
+
+# The meter of the pilot's big move, null where nothing has fitted one.
+func _charge():
+	var abilities = ctx.player.get("abilities") if ctx.player != null else null
+	return abilities.meter if abilities != null else null
 
 
 func _active_rack():
