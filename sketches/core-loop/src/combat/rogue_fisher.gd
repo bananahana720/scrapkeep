@@ -97,6 +97,8 @@ var catches := 0
 var off_by := INF
 var walls_hit := 0
 var friends_hit := 0
+# Times it stood in a tight place with no way out, and went on from there.
+var stayed_tight := 0
 
 var _leaf := Leaf.new()
 var _passes := false
@@ -274,17 +276,23 @@ func _watch_shut(delta: float) -> void:
 	if _shut_wait > 0.0 or leaving or not started or _airborne or _gets_out or act in [Act.CAST, Act.FLY, Act.TOW, Act.LIFT, Act.THROW, Act.LEAVE]:
 		return
 	_shut_wait = float(FISH.shut_look_s)
-	if not shut_out(global_position):
-		return
-	_get_out()
+	if shut_out(global_position):
+		_breaks_off()
 
 
-func _get_out() -> void:
+# Only where there is a way out does it drop what it does. With none it goes on from where it stands, hanging on
+# its crane included, and looks again after a while.
+func _breaks_off() -> bool:
+	if not way_out_of_shut().is_finite():
+		stayed_tight += 1
+		_shut_wait = _beat_of(FISH.slump_beats)
+		return false
 	_drop_load(false)
 	_hook_at = Vector3.INF
 	_begin(Act.LEAP)
 	_gets_out = true
 	_look_in = beat()
+	return true
 
 
 # A beat of the swinging hook, as a leap's warning, and it is off.
@@ -299,10 +307,6 @@ func _step_out() -> void:
 		_is_ahead = false
 		_flight_s = 0.0
 		leap_to(spot, seconds_over(spot), float(FISH.lands_from))
-	else:
-		# Nowhere free: it works from where it stands, and looks again after a while.
-		_shut_wait = _beat_of(FISH.slump_beats)
-		_begin(Act.AIM)
 
 
 # The nearest ring with a free place, and on it the one furthest from the ball.
@@ -467,10 +471,9 @@ func _step_leap(delta: float) -> void:
 		return
 	if not started:
 		_begin(Act.STAND)
-	elif shut_out(global_position):
+	elif shut_out(global_position) and _breaks_off():
 		# Down where it takes no place after all: nothing is wound up there.
 		_arrive()
-		_get_out()
 	elif is_perched():
 		# Up there no ball gets to it: it winds nothing up and is off again.
 		_begin(Act.LEAP)

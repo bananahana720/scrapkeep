@@ -23,6 +23,8 @@ const CRANE_AT := [Vector2(150.0, 70.0), Vector2(106.0, 118.0), Vector2(128.0, 6
 
 var _game
 var _gate := {}
+# Times a crane stood in the trough with no way out, over every case run here.
+var _stayed := 0
 var _t := preload("res://tests/support/t.gd").new("crane_shut_places_test")
 
 
@@ -177,6 +179,8 @@ func _run_it(trough, crane, seconds: float) -> Dictionary:
 		flew = crane.in_flight()
 		if not flew and trough.room_inside(crane.global_position) + crane.reach_m() > 0.0:
 			seen.stood += 1
+	if is_instance_valid(crane):
+		_stayed += crane.stayed_tight
 	return seen
 
 
@@ -256,4 +260,5 @@ func _out_of_the_trough() -> void:
 	_t.check("knock: out again after %.2f s standing there, at most a beat and a second (%.2f s)" % [seen.stood / 90.0, most], seen.leaps > 0 and seen.stood / 90.0 <= most)
 	_t.check("knock: its way out passes %.1f m from the ball" % seen.clear, seen.clear >= crane.radius + 1.0)
 	crane.free()
+	_t.check("everywhere here a way out was found: what a crane does without one was not reached (%d times)" % _stayed, _stayed == 0)
 	Engine.physics_ticks_per_second = usual
