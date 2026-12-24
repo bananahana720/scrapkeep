@@ -3,11 +3,13 @@ extends Node3D
 # sideways and sinks while crumbs fall from it, and a short wide scrape that stays about a second on the plate. Falling
 # says no, brightness says yes: nothing here rises, glows or wears a counting colour. No ring, no star, no word.
 
+const Tuning := preload("res://src/movement/tuning.gd")
+
 # Metres, for a ball's blow. The dust in it is about as wide as the ball's glass, the room round it is for what falls.
 const PUFF_M := Vector2(2.6, 2.0)
-const PUFF_S := 0.8
+const PUFF_S := 0.55
 const PUFF_OPEN_S := 0.12
-const PUFF_FADE_S := 0.45
+const PUFF_FADE_S := 0.3
 const SCRAPE_M := Vector2(1.5, 0.6)
 const SCRAPE_HOLD_S := 0.8
 const SCRAPE_S := 1.1
@@ -25,18 +27,33 @@ const SHADE := Color("564c43")
 const SCRATCH := Color("cbc8bd")
 const GROOVE := Color("1d1916")
 const KEPT := 3
+# No part of a mark is drawn over the ball: this far round its middle, cage and all, seen from the lens.
+const BALL_CLEAR_M := Tuning.RADIUS * 1.32
 
 const _VERTEX := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
 uniform float alpha = 1.0;
 uniform float pull = 1.4;
+uniform vec3 ball_world = vec3(0.0, -10000.0, 0.0);
+uniform float ball_m = 1.32;
+varying vec3 view_at;
+varying vec3 view_ball;
 
 void vertex() {
 	vec3 centre = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
 	// Drawn toward the eye along its own ray, same size on screen, so the plate it struck does not cut it.
 	float near = 1.0 - min(0.5, pull / max(0.01, -centre.z));
-	POSITION = PROJECTION_MATRIX * vec4((centre + vec3(VERTEX.xy * length(MODEL_MATRIX[0].xyz), 0.0)) * near, 1.0);
+	view_at = (centre + vec3(VERTEX.xy * length(MODEL_MATRIX[0].xyz), 0.0)) * near;
+	view_ball = (VIEW_MATRIX * vec4(ball_world, 1.0)).xyz;
+	POSITION = PROJECTION_MATRIX * vec4(view_at, 1.0);
+}
+
+// 0 where the line from the eye to this pixel passes through the ball.
+float clear_of_ball() {
+	vec3 line = normalize(view_at);
+	float along = dot(view_ball, line);
+	return along > 0.0 ? smoothstep(ball_m, ball_m * 1.1, length(view_ball - line * along)) : 1.0;
 }
 """
 
@@ -55,13 +72,16 @@ float blot(vec2 p, vec2 middle, vec2 radii) {
 void fragment() {
 	// Metres from the middle of the quad, mirrored so one puff leans left and the next right.
 	vec2 p = vec2((UV.x - 0.5) * size.x * side, (0.5 - UV.y) * size.y);
-	float spread = mix(0.5, 1.0, open) + 0.2 * age;
-	vec2 q = vec2(p.x / spread, (p.y - 0.5 + 0.7 * age) * (1.0 + 0.6 * age));
+	float spread = mix(0.5, 1.0, open) + 0.7 * age;
+	// It hangs for a blink, then goes down ever faster, wider and thinner.
+	vec2 q = vec2(p.x / spread, (p.y - 0.5 + 4.0 * age * age) * (1.0 + 1.6 * age));
 	float d = min(blot(q, vec2(-0.3, 0.02), vec2(0.6, 0.38)), blot(q, vec2(0.3, -0.05), vec2(0.64, 0.27)));
 	d = min(d, blot(q, vec2(0.86, -0.13), vec2(0.27, 0.15)));
 	// Ragged and grainy, so it is dry dirt and no cloud.
 	d += 0.17 * sin(q.x * 17.0 + 1.3) * sin(q.y * 21.0) + 0.1 * sin(q.x * 9.0 - q.y * 13.0);
 	float grain = smoothstep(0.0, 0.6, sin(q.x * 23.0 + 2.0 * sin(q.y * 17.0)) * sin(q.y * 29.0 + 2.0 * sin(q.x * 13.0)));
+	// The underside comes apart first.
+	d += age * 2.2 * (1.0 - smoothstep(-0.25, 0.15, q.y)) * step(0.0, sin(q.x * 19.0) * sin(q.x * 7.0 + 1.0));
 	float a = alpha * (1.0 - smoothstep(0.75, 1.05, d));
 	// Heavy underneath.
 	vec3 colour = mix(dust.rgb, shade.rgb, (1.0 - smoothstep(-0.22, 0.1, q.y)) * 0.7 + 0.25 * grain);
@@ -79,7 +99,7 @@ void fragment() {
 		a = max(a, crumb);
 	}
 	ALBEDO = colour;
-	ALPHA = a;
+	ALPHA = a * clear_of_ball();
 }
 """
 
@@ -104,7 +124,7 @@ void fragment() {
 		pale = max(pale, (1.0 - smoothstep(wide * 0.3, wide * 0.5 + 0.0001, abs(p.y - stroke.y + wide * 1.3))) * here);
 	}
 	ALBEDO = mix(scratch.rgb, groove.rgb, dark);
-	ALPHA = alpha * max(dark, pale);
+	ALPHA = alpha * max(dark, pale) * clear_of_ball();
 }
 """
 
@@ -113,6 +133,8 @@ static var _shaders := {}
 var _puffs: Array[Dictionary] = []
 var _scrapes: Array[Dictionary] = []
 var _stamped := 0
+# Where the ball is drawn now, as the owner of these marks knows it.
+var ball_at := Callable()
 
 
 static func reset_for_tests() -> void:
@@ -128,6 +150,7 @@ static func _make(body: String, size: Vector2, colours: Dictionary, priority: in
 	mat.shader = _shaders[body]
 	mat.render_priority = priority
 	mat.set_shader_parameter("size", size)
+	mat.set_shader_parameter("ball_m", BALL_CLEAR_M)
 	for key in colours:
 		mat.set_shader_parameter(key, colours[key])
 	var quad := QuadMesh.new()
@@ -228,6 +251,11 @@ func step(delta: float) -> void:
 		set_process(false)
 
 
+func _clear_of(node: MeshInstance3D) -> void:
+	if ball_at.is_valid():
+		(node.material_override as ShaderMaterial).set_shader_parameter("ball_world", ball_at.call())
+
+
 func _draw() -> void:
 	for row: Dictionary in _puffs:
 		var open := 1.0 - pow(1.0 - minf(row.age / PUFF_OPEN_S, 1.0), 2.0)
@@ -235,10 +263,12 @@ func _draw() -> void:
 		node.global_position = row.from + row.back * OFF_M * open
 		node.basis = Basis.IDENTITY.scaled(Vector3.ONE * row.share)
 		var mat := node.material_override as ShaderMaterial
+		_clear_of(node)
 		mat.set_shader_parameter("open", open)
 		mat.set_shader_parameter("age", row.age)
 		mat.set_shader_parameter("alpha", 1.0 - smoothstep(PUFF_FADE_S, PUFF_S, row.age))
 	for row: Dictionary in _scrapes:
 		if is_instance_valid(row.node):
+			_clear_of(row.node)
 			(row.node.material_override as ShaderMaterial).set_shader_parameter("alpha",
 				1.0 - smoothstep(SCRAPE_HOLD_S, SCRAPE_S, row.age))

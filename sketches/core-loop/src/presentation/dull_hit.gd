@@ -29,6 +29,7 @@ static func futile(ctx, enemy) -> bool:
 func setup(ctx, juice) -> void:
 	_ctx = ctx
 	_juice = juice
+	marks.ball_at = func() -> Vector3: return ctx.player.shown_position()
 	add_child(marks)
 	ctx.events.strike_deflected.connect(_on_deflected)
 
