@@ -221,6 +221,11 @@ func build(w) -> void:
 	pose(w, w.mount_driver)
 
 
+# The Warden itself, without its gates, cables and water.
+func figure() -> Array:
+	return [_core, _heads]
+
+
 func _headlamps() -> void:
 	var shell := CylinderMesh.new()
 	shell.top_radius = LAMP_WIDE * 0.75
@@ -505,8 +510,9 @@ func release(root: Node3D, player, events) -> void:
 	events.run_ended.connect(queue_free.unbind(1))
 	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for gone: Node3D in _chutes + _cables + [_ground, _rack, _lesson]:
+	for gone: Node3D in _cables + [_rack, _lesson]:
 		gone.visible = false
+	create_tween().tween_method(_run_off, 0.0, GateWater.YARD_DRIES_S, GateWater.YARD_DRIES_S)
 	# Whoever rolls up to the wreck looks through it.
 	for piece: MeshInstance3D in _core.find_children("*", "MeshInstance3D", true, false):
 		piece.visibility_range_begin = WRECK_NEAR
@@ -542,6 +548,20 @@ func release(root: Node3D, player, events) -> void:
 	swept.tween_interval(LIES)
 	swept.tween_property(self, "position:y", position.y - 40.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	swept.tween_callback(queue_free)
+
+
+# The last wave is only a picture now: it sinks under the ball and holds nothing.
+func _run_off(since: float) -> void:
+	var wave := _chutes[_poured]
+	GateWater.sink(wave.material_override, since / GateWater.SINKS_S)
+	wave.visible = wave.visible and since < GateWater.SINKS_S
+	_ground.run_off(since / GateWater.YARD_DRIES_S)
+
+
+# How high the drawn wave stands over its bed.
+func wave_high() -> float:
+	var wave := _chutes[_poured]
+	return maxf(0.0, wave.material_override.get_shader_parameter("upright")) * wave.scale.y * (Count.RISE - 1.0) if wave.visible else 0.0
 
 
 func wreck_at() -> Vector3:

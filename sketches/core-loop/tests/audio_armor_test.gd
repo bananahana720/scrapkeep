@@ -107,12 +107,12 @@ func _bank() -> void:
 
 
 func _shed_and_hurt() -> void:
-	# Armour takes its half: 100 scrap, a 5 HP hit takes 25 of it and 2.5 HP of hull.
+	# Armour takes its half: 100 scrap, a 5 HP hit takes 25 of it and 2.5 HP of hull, which is a little.
 	var rig := _rig(true)
 	var run: RunState = rig["run"]
 	run.grant_start_mass(100.0)
 	var soft := _played(rig["audio"], func(): run.damage(5.0, "t"))
-	var hurts := soft.filter(func(c): return c[1] == "hurt")
+	var hurts := soft.filter(func(c): return c[1] == "hurt_little")
 	var sheds := soft.filter(func(c): return String(c[1]).begins_with("armor_shed"))
 	_check("armoured hit sheds plates and hurts", sheds.size() == 1 and hurts.size() == 1 and is_equal_approx(run.hp, run.max_hp - 2.5),
 		"a 5 HP hit on 100 scrap played %s, hull at %.1f" % [soft, run.hp])

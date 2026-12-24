@@ -9,6 +9,8 @@ project=$(cd "$here/../.." && pwd)
 repo=$(cd "$project/../.." && pwd)
 out=$(realpath -m "$1")
 state=${PERF_MATRIX_STATE:-$out/state}
+made=""
+[ -n "${PERF_MATRIX_STATE:-}" ] || [ -e "$state" ] || made=1
 mkdir -p "$out" "$state"
 queue() {
 	local name=$1; shift
@@ -30,5 +32,7 @@ queue horde-audio -- env XDG_DATA_HOME="$out/audio-state" PULSE_SINK=claude_sile
 	--path "$project" --script res://tools/horde_audio_probe.gd >"$out/horde_audio_probe.log" 2>&1
 echo "horde_audio_probe rc=$?" >>"$out/horde_audio_probe.log"
 
-windowed "$out/draw_probe.log" --script res://tools/draw_probe.gd
-windowed "$out/self_play.log" -- --self-play --self-play-until=2 --self-play-probe="$out/frame_probe.tsv"
+ran=0
+windowed "$out/draw_probe.log" --script res://tools/draw_probe.gd || ran=1
+windowed "$out/self_play.log" -- --self-play --self-play-until=2 --self-play-probe="$out/frame_probe.tsv" || ran=1
+if [ "$ran" = 0 ] && [ -n "$made" ] && ! grep -qE 'SCRIPT ERROR|SHADER ERROR' "$out/draw_probe.log" "$out/self_play.log"; then rm -rf "$state"; fi

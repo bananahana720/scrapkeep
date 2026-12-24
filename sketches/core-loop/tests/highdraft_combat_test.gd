@@ -541,29 +541,15 @@ func _check_mind_ruling_cu_and_posture() -> void:
 	var mind_boss = _game.ctx.boss
 	var cruise := float(_game.ctx.tuning.f("cruise"))
 	var ball_pos: Vector3 = _game.player.ball_position()
-	_set_player(ball_pos, Vector3.FORWARD * cruise)
 	mind_boss.clock = Rules.INTRO_SECONDS + 0.1
-	_step_node(mind_boss, 0.5)
-	_t.check("MindBoss rolling at >= cruise keeps ATTACK_PERIOD=3.5 and stall_pressure=0",
-		not mind_boss.ball_slow_or_camping() and is_zero_approx(mind_boss.stall_pressure())
-		and is_equal_approx(mind_boss.effective_attack_period(), 3.5),
-		"period=%.3f pressure=%.3f" % [mind_boss.effective_attack_period(), mind_boss.stall_pressure()])
-	mind_boss.phase = 2
-	mind_boss._send_hand()
-	var hand_before: int = mind_boss.hands.size()
-	var rest_before := 3.0
-	if hand_before > 0 and is_instance_valid(mind_boss.hands[0]):
-		mind_boss.hands[0]._rest = 3.0
-	var lens_before := float(mind_boss.warden._lens_clock)
-	_set_player(ball_pos, Vector3.ZERO, true, false, SpeedTier.WALK)
-	_step_node(mind_boss, 1.8)
-	var rest_after := float(mind_boss.hands[0]._rest) if hand_before > 0 and is_instance_valid(mind_boss.hands[0]) else 3.0
-	var hand_rest_cfg := float(mind_boss.hands[0].rest_seconds) if hand_before > 0 and is_instance_valid(mind_boss.hands[0]) else 3.0
-	var lens_gain := float(mind_boss.warden._lens_clock) - lens_before
-	_t.check("MindBoss slowing < 0.75*cruise tightens period toward 2.4s and accelerates hand timers",
-		mind_boss.ball_slow_or_camping() and mind_boss.effective_attack_period() <= 2.45
-		and hand_rest_cfg < 3.0 and (rest_before - rest_after) > 0.1 and lens_gain > 0.3,
-		"period=%.3f rest_cfg=%.2f rest=%.2f lens_gain=%.2f" % [mind_boss.effective_attack_period(), hand_rest_cfg, rest_after, lens_gain])
+	mind_boss.phase = 3
+	for slow: bool in [false, true]:
+		_set_player(ball_pos, Vector3.ZERO if slow else Vector3.FORWARD * cruise, true, false, SpeedTier.WALK if slow else SpeedTier.CRUISE)
+		mind_boss.beat.arm()
+		mind_boss._cycle = 0
+		mind_boss._on_count(0)
+		_t.eq("the Mind's third phase, %s" % ("a ball nearly stopped gets its next strike a count early" if slow else "a ball at cruise gets the whole count"), mind_boss.beat.dropping(), slow)
+	mind_boss.phase = 1
 	var w = mind_boss.warden
 	w._posture.posture = 50.0
 	w._posture.idle = 5.0

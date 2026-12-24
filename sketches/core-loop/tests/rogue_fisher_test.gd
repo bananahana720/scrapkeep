@@ -84,6 +84,7 @@ func _run() -> void:
 		_throws_the_ball_off(hz)
 		_never_stops_the_ball(hz)
 		_throws_nothing_solid(hz)
+		_leaves_who_stands_out(hz)
 		_slings(hz)
 		_walls_have_a_limit(hz)
 		_hull_stays_slow(hz)
@@ -433,6 +434,23 @@ func _throws_nothing_solid(hz: int) -> void:
 			_check(not thrown.is_dead() and thrown.collision_layer == layer, "%d Hz: one that misses it stays whole and solid" % hz)
 		thrown.free()
 		rogue.free()
+
+
+# A machine that stands out wears a part the player hunts for. The next one is taken in its place.
+func _leaves_who_stands_out(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, 24.0)
+	var wearer = game.ctx.spawner.spawn_enemy("chaser", at + Vector3(0.0, 0.0, -10.0))
+	var plain = game.ctx.spawner.spawn_enemy("chaser", at + Vector3(0.0, 0.0, -14.0))
+	for machine in [wearer, plain]:
+		machine.set_physics_process(false)
+	wearer.stand_out(true)
+	rogue.begin_act(rogue.Act.LIFT)
+	_check(rogue.carries() == plain, "%d Hz: it leaves a machine that stands out where it is" % hz)
+	rogue.free()
+	wearer.free()
+	plain.free()
 
 
 # Nothing is thrown after a ball that drives away. One that hardly rolls gets a throw from as far as

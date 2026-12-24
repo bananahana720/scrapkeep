@@ -788,12 +788,12 @@ static func _pcm16(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
 const LOOPED := ["line_hum", "panel_cache", "find_drip", "find_radio", "find_patch",
 	"foreman_presence", "dispatcher_presence", "splitter_presence", "linker_presence"]
 
-static func _baked_name(id: String) -> String:
+static func baked_name(id: String) -> String:
 	return id.replace(":", "__").replace("/", "__")
 
 
 static func _baked_path(id: String, step := Harmony.STEP, shift := 0, theme := 0) -> String:
-	var safe := _baked_name(id)
+	var safe := baked_name(id)
 	if _plain(id, step, shift, theme):
 		return BAKED_DIR + safe + ".wav"
 	if file_backed(id) and shift == 0:
@@ -879,12 +879,7 @@ static func samples(id: String) -> PackedFloat32Array:
 		var shared := "%s@file@0" % id
 		if _cache_has(_samples, shared) and _event_wave(id) != null:
 			return _cache_put(_samples, id, _cache_get(_samples, shared))
-	var prev_sfx: Variant = _push_bake_ctx(Harmony.STEP, 0, 0)
-	var prev_synth: Variant = Synth.push_score_ctx(Harmony.STEP, 0)
-	var buf := Synth.normalize(_bake(id), 0.9)
-	Synth.pop_score_ctx(prev_synth)
-	_pop_bake_ctx(prev_sfx)
-	return _cache_put(_samples, id, buf)
+	return _cache_put(_samples, id, from_source(id))
 
 
 static func samples_at(id: String, step: int, shift := 0, theme := 0) -> PackedFloat32Array:
@@ -911,13 +906,18 @@ static func samples_at(id: String, step: int, shift := 0, theme := 0) -> PackedF
 				_cache_put(_samples, shared, Synth.normalize(recorded, 0.9))
 		if _cache_has(_samples, shared):
 			return _cache_put(_samples, key, _cache_get(_samples, shared))
+	return _cache_put(_samples, key, from_source(id, step, shift, theme))
+
+
+# What the recording or the recipe gives today, whatever lies baked or cached. The game loads the baked copy.
+static func from_source(id: String, step := Harmony.STEP, shift := 0, theme := 0) -> PackedFloat32Array:
 	var step_now := step if _gridded(id) else Harmony.STEP
 	var prev_sfx: Variant = _push_bake_ctx(step_now, shift, theme)
 	var prev_synth: Variant = Synth.push_score_ctx(step_now, shift)
-	var baked := Synth.normalize(_bake(id), 0.9)
+	var buf := Synth.normalize(_bake(id), 0.9)
 	Synth.pop_score_ctx(prev_synth)
 	_pop_bake_ctx(prev_sfx)
-	return _cache_put(_samples, key, baked)
+	return buf
 
 
 static func baked_at(id: String, step: int, shift := 0, theme := 0) -> bool:

@@ -1,9 +1,13 @@
+# smoke: timeout=360s
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # KF8a (wave 13): a park Warden of each kind (spec "harpoon_anchor": true) wears its recipe body
@@ -27,6 +31,7 @@ const T := preload("res://tests/support/t.gd")
 # A non-anchor Warden keeps the clamp (hero_warden_assets_test covers that path in full).
 
 const AWAY := Vector3(70.0, 0.0, 70.0)
+const HIGH_M := 12.0
 const BALL_OUT := Vector3(10.0, 1.2, 0.0)
 const CASES := [
 	{"family": "reactor", "stage": 1, "mounting": "dam_face", "point": 5.2, "body_point": 6.8, "fight": true},
@@ -44,6 +49,8 @@ const GLBS := {
 const CLASS_DRAWS := {"warden_base": 32, "warden_kit": 18}
 const PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
 const STAGGER_CLIP := {"swarm": "stagger_open", "mind": "grip_falter"}
+# How many shapes stop the ball while he lives: a hand has one on each bone, the others a plain drum.
+const SHAPES := {"reactor": 1, "swarm": 1, "mind": 21}
 const FINAL_CLIP := {"reactor": "final_quiet", "swarm": "break", "mind": "final_quiet"}
 
 var _t := T.new("warden_bodies_test")
@@ -95,9 +102,22 @@ func _run() -> void:
 		return
 	for case in CASES:
 		await _case(case)
+		if case.get("fight", false):
+			await _death(case, false)
+			await _death(case, true)
+		if case.mounting == "spires":
+			await _death(case, true)
+		if case.family == "swarm" and case.get("fight", false):
+			await _death(case, true, float(ParkDefs.of(4)["warden_lies_s"]))
+			await _death(case, true, 8.0, false)
+			await _leaves_nothing(case)
 	await _clamp_stays()
 	await _clamp_stays(true)
 	await _moving_lens()
+	await _clamp_dies("reactor", 1, "dam_face")
+	await _clamp_dies("swarm", 3, "headframe")
+	await _clamp_dies("mind", 5, "under_island")
+	await _own_pictures()
 	_finish()
 
 
@@ -446,6 +466,305 @@ func _check_unlost(label: String, rec: Dictionary, lost: int) -> void:
 		ok = ok and bone >= 0 and s.distance_to(Vector3.ONE) <= 0.05 and drift <= 0.25
 		detail += "%s scale %s drift %.3f " % [rings[i], s, drift]
 	_t.check(label, ok, detail)
+
+
+# After the killing blow the finished body stays in the picture and plays its last clip. The plain parts it covers never
+# show, not on him, not in the death clip and not as flying pieces. Nothing of him is solid. He goes unseen when nobody
+# looks, and after eight seconds behind dust when somebody does. His own row can ask for another time.
+func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> void:
+	var label := "%s dead, %s" % [_label(case), "watched for %.1f s" % lies_s if watched else "not watched"]
+	if not clips:
+		label += ", without a death clip"
+	EnemyClips.headless = clips
+	EnemyMotion.headless_idle = true
+	var warden := _spawn(case)
+	await _frames(4)
+	var rec: Dictionary = _hook.warden_of(warden)
+	var body := warden.get_node_or_null("HeroWarden") as Node3D
+	if not _t.check(label + ": it was dressed", body != null and not rec.is_empty() and not rec.hidden.is_empty()):
+		return
+	var plain: Array = rec.hidden.map(func(item): return item.mesh)
+	var meshes: Array = plain.map(func(part): return part.mesh)
+	warden.global_position.y += HIGH_M
+	if lies_s != 8.0:
+		warden.spec["lies_s"] = lies_s
+	var own: Array = body.find_children("*", "MeshInstance3D", true, false).map(func(part): return part.mesh)
+	var at := body.global_position
+	var before := root.get_camera_3d()
+	var eye := Camera3D.new()
+	_game.ctx.root.add_child(eye)
+	eye.look_at_from_position(at + Vector3(40.0, 0.0, 0.0), at + (Vector3.ZERO if watched else Vector3(80.0, 0.0, 0.0)))
+	eye.make_current()
+	var from := _seen.size()
+	for p in rec.players:
+		(p as AnimationPlayer).animation_started.connect(_record.bind(p))
+	await _frames(2)
+	var place := warden.get_parent()
+	var old := place.get_children()
+	var walls := _walls(warden)
+	var stopping: int = walls.filter(func(wall): return _stops_ball(wall, warden, place, old)).size()
+	_t.eq(label + ": every shape of him stops the ball while he lives", [walls.size(), stopping], [SHAPES[case.family], SHAPES[case.family]])
+	for blow in 4:
+		_stagger(warden)
+		_shatter(warden)
+	_kill(warden, watched)
+	stopping = walls.filter(func(wall): return _stops_ball(wall, warden, place, old)).size()
+	_t.eq(label + ": no shape of him stops the ball in the tick of the last hit", stopping, 0)
+	var stopped := 0
+	var hz := Engine.physics_ticks_per_second
+	var lain := 0
+	var aside := 0.0
+	var air := INF
+	var solid := {}
+	var bare := {}
+	var flown := {}
+	var dust := false
+	for i in 12 * hz:
+		await physics_frame
+		if not is_instance_valid(body) or not body.is_inside_tree() or not body.is_visible_in_tree():
+			break
+		lain += 1
+		aside = maxf(aside, Vector2(body.global_position.x - at.x, body.global_position.z - at.z).length())
+		var box: AABB = _box(body)
+		air = box.position.y - _game.ctx.terrain.height(box.get_center().x, box.get_center().z)
+		var whole := BoxShape3D.new()
+		whole.size = box.size
+		var left = warden if is_instance_valid(warden) else null
+		if (walls + [{"shape": whole, "at": Transform3D(Basis.IDENTITY, box.get_center())}]).any(
+				func(wall): return _stops_ball(wall, left, place, old)):
+			stopped += 1
+		for part in plain:
+			if is_instance_valid(part) and part.is_inside_tree() and (part.layers & eye.cull_mask) != 0 and part.is_visible_in_tree():
+				bare[part.name] = true
+		for child in place.get_children():
+			if old.has(child) and child != warden:
+				continue
+			dust = dust or child.name == "FallenWardenDust"
+			for thing in child.find_children("*", "CollisionObject3D", true, false) + [child]:
+				if thing is CollisionObject3D and thing.collision_layer != 0:
+					solid[thing.name] = true
+		for piece in _flying(place, old):
+			flown[piece.get_instance_id()] = "plain" if meshes.has(piece.mesh) else "own" if own.has(piece.mesh) else "shard"
+			if meshes.has(piece.mesh) and (piece.layers & eye.cull_mask) != 0 and piece.is_visible_in_tree():
+				bare["a flying piece"] = true
+	EnemyClips.headless = false
+	EnemyMotion.headless_idle = false
+	var seconds := float(lain) / hz
+	var clip_s: float = {"reactor": 2.0, "swarm": 3.0, "mind": 2.0}[case.family]
+	_t.check(label + ": the finished body comes straight down", lain > 0 and aside < 0.05, "%.2f m aside" % aside)
+	_t.check(label + ": it does not end in the air", lain > 0 and air < 0.3, "%.2f m above the ground" % air)
+	_t.check(label + ": no plain part shows", lain > 0 and bare.is_empty(), str(bare.keys()))
+	_pieces(label, flown)
+	_t.check(label + ": nothing of him is solid", lain > 0 and solid.is_empty(), str(solid.keys()))
+	_t.eq(label + ": the ball passes where he was and where he lies", stopped, 0)
+	_t.check(label + ": it plays its last clip", _names(from).has(FINAL_CLIP[case.family]), str(_names(from)))
+	if watched:
+		_t.check(label + ": he lies as long as he should", absf(seconds - lies_s) < 0.2, "%.2f s" % seconds)
+		_t.check(label + ": he goes behind dust", dust)
+		_t.check(label + ": his last clip is over before he goes", rec.get("over", false))
+	else:
+		_t.check(label + ": he goes after his last clip, before the eight seconds", seconds >= clip_s and seconds < 7.0, "%.2f s" % seconds)
+		_t.check(label + ": no dust without a watcher", not dust)
+	eye.queue_free()
+	if is_instance_valid(before):
+		before.make_current()
+	await _frames(2)
+
+
+# The shapes a ball meets on him, where they stand now.
+static func _walls(warden: CollisionObject3D) -> Array:
+	var out: Array = []
+	for id in warden.get_shape_owners():
+		if warden.is_shape_owner_disabled(id):
+			continue
+		for i in warden.shape_owner_get_shape_count(id):
+			out.append({"shape": warden.shape_owner_get_shape(id, i), "at": warden.global_transform * warden.shape_owner_get_transform(id)})
+	return out
+
+
+# Asks the physics with the ball's own mask. The ground and whatever stood here before do not count, only he and what came after him.
+func _stops_ball(wall: Dictionary, warden, place: Node, old: Array) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = wall.shape
+	query.transform = wall.at
+	query.collision_mask = _player.body().collision_mask
+	for hit in place.get_world_3d().direct_space_state.intersect_shape(query, 32):
+		var top: Node = hit.collider
+		if is_instance_valid(warden) and top == warden:
+			return true
+		while top != null and top.get_parent() != place:
+			top = top.get_parent()
+		if top != null and not old.has(top):
+			return true
+	return false
+
+
+# A row that lets him lie for no time: no body, no pieces, no dust.
+func _leaves_nothing(case: Dictionary) -> void:
+	EnemyClips.headless = true
+	EnemyMotion.headless_idle = true
+	var warden := _spawn(case)
+	await _frames(4)
+	warden.spec["lies_s"] = 0.0
+	var place := warden.get_parent()
+	var old := place.get_children()
+	_t.check("the Warden that leaves nothing was dressed", warden.has_node("HeroWarden"))
+	_kill(warden, true)
+	var left := {}
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		for child in place.get_children():
+			if not old.has(child) and (child is Node3D):
+				if child.get_script() == EnemyMotion or child.name == "CrowdWreckage":
+					left["pieces"] = true
+				for word in ["HeroWarden", "DeathClip", "FallenWardenDust"]:
+					if String(child.name).begins_with(word):
+						left[word] = true
+	EnemyClips.headless = false
+	EnemyMotion.headless_idle = false
+	_t.check("a Warden with no time to lie leaves nothing", left.is_empty() and not is_instance_valid(warden), str(left.keys()))
+
+
+# Beside the islands there is no ground. His body falls on and goes, it never hangs in the air.
+func _open_sky() -> void:
+	_game.flow.enter_stage(5, Vector3.ZERO, false)
+	await _frames(6)
+	var ground = _game.ctx.terrain
+	var sky: float = ground.map().sky_below()
+	var off := Vector3.INF
+	for step in range(0, 700, 10):
+		if ground.height(float(step), 0.0) < sky:
+			off = Vector3(step + 10.0, sky + 80.0, 0.0)
+			break
+	if not _t.check("there is open sky beside the islands", off.is_finite()):
+		return
+	var warden := _spawn({"family": "mind", "stage": 5, "mounting": "under_island"})
+	await _frames(4)
+	var body := warden.get_node_or_null("HeroWarden") as Node3D
+	if not _t.check("a Warden over the open sky was dressed", body != null):
+		return
+	warden.global_position = off
+	_kill(warden)
+	var last := body.global_position.y
+	var hung := 0
+	var ticks := 0
+	for i in 12 * Engine.physics_ticks_per_second:
+		await physics_frame
+		await process_frame
+		if not is_instance_valid(body) or body.is_queued_for_deletion():
+			break
+		ticks += 1
+		if ticks > 10 and body.global_position.y > last - 0.001:
+			hung += 1
+		last = body.global_position.y
+	_t.check("over the open sky he falls on and goes", ticks > 10 and hung == 0 and not is_instance_valid(body), "%d of %d ticks hanging" % [hung, ticks])
+
+
+# The Dam's winch and the Flume's pump bring their own picture and their own end. The dress keeps nothing of them.
+func _own_pictures() -> void:
+	_game.free()
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.ctx.calm = true
+	_player = _game.player
+	_combat = _game.ctx.spawner
+	_game.flow.force_warden = true
+	_game.player.source = _source
+	_game.flow.press_start()
+	_game.flow.choose_class(1)
+	await _frames(4)
+	_hook = _game.presentation.hero_assets
+	for row in [[1, "GateWinch"], [2, "FlumePump"]]:
+		if row[0] != 1:
+			_game.flow.enter_stage(row[0], Vector3.ZERO, false)
+			await _frames(6)
+		var warden = _game.flow.warden
+		_t.check("%s brings its own picture" % row[1], is_instance_valid(warden) and warden.has_node(row[1])
+			and not warden.has_node("HeroWarden") and _hook.warden_of(warden).is_empty())
+		var listeners: Array = warden.died.get_connections().filter(func(link): return link.callable.get_object() == _hook)
+		_t.eq("the dress does not listen for the death of %s" % row[1], listeners.size(), 0)
+		var place: Node = warden.get_parent()
+		var plain: Array = []
+		for look in [warden.look_node(), warden.kit_node()]:
+			plain.append_array(look.find_children("*", "MeshInstance3D", true, false).map(func(part): return part.mesh))
+		var old := place.get_children()
+		EnemyClips.headless = true
+		EnemyMotion.headless_idle = true
+		_kill(warden)
+		var flown := {}
+		for i in Engine.physics_ticks_per_second:
+			await physics_frame
+			for piece in _flying(place, old):
+				flown[piece.get_instance_id()] = "plain" if plain.has(piece.mesh) else "shard"
+		EnemyClips.headless = false
+		EnemyMotion.headless_idle = false
+		_pieces(row[1], flown)
+		_t.check("%s leaves no body of the dress" % row[1], not is_instance_valid(warden)
+			and place.find_children("HeroWarden*", "", true, false).is_empty() and place.get_node_or_null("FallenWardenDust") == null)
+	await _open_sky()
+
+
+# `crowded`: more machines about than the game draws wrecks for.
+func _kill(warden: Node3D, crowded := false) -> void:
+	_game.ctx.root.set_meta("horde_active", crowded)
+	warden.hp = 0.0
+	warden.take_damage(0.0)
+
+
+static func _box(body: Node3D) -> AABB:
+	var box := AABB(body.global_position, Vector3.ZERO)
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree():
+			box = box.merge(part.global_transform * part.get_aabb())
+	return box
+
+
+# Printed for the table of what flies. No machine breaks without a piece, and no piece is a plain part.
+func _pieces(label: String, flown: Dictionary) -> void:
+	var of := {"plain": 0, "own": 0, "shard": 0}
+	for id in flown:
+		of[flown[id]] += 1
+	print("pieces | %s | %d plain | %d own | %d shards" % [label, of.plain, of.own, of.shard])
+	_t.check(label + ": pieces fly and none is a plain part", not flown.is_empty() and of.plain == 0, str(of))
+
+
+# A clamp has no last clip. Its own parts fly apart.
+func _clamp_dies(family: String, stage: int, mounting: String) -> void:
+	EnemyClips.headless = true
+	EnemyMotion.headless_idle = true
+	var warden := _spawn({"family": family, "stage": stage, "mounting": mounting}, false)
+	await _frames(4)
+	var rec: Dictionary = _hook.warden_of(warden)
+	var label := "%s clamp dead" % family
+	if not _t.check(label + ": it was dressed", not rec.is_empty() and rec.get("body") == null and is_instance_valid(rec.base)):
+		return
+	var plain: Array = rec.hidden.map(func(item): return item.mesh.mesh)
+	var own: Array = rec.base.find_children("*", "MeshInstance3D", true, false).map(func(part): return part.mesh)
+	var base: Node3D = rec.base
+	var place := warden.get_parent()
+	var old := place.get_children()
+	_kill(warden)
+	var flown := {}
+	for i in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
+		for piece in _flying(place, old):
+			flown[piece.get_instance_id()] = "plain" if plain.has(piece.mesh) else "own" if own.has(piece.mesh) else "shard"
+	EnemyClips.headless = false
+	EnemyMotion.headless_idle = false
+	_pieces(label, flown)
+	_t.check(label + ": nothing of it stays", not is_instance_valid(base))
+
+
+func _flying(place: Node, old: Array) -> Array:
+	var out: Array = []
+	for child in place.get_children():
+		if not old.has(child) and child.get_script() == EnemyMotion:
+			out.append_array(child.find_children("*", "MeshInstance3D", true, false))
+	return out
 
 
 # A Warden that is no harpoon anchor keeps the clamp base and kit.

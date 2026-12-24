@@ -82,6 +82,15 @@ static func lowered(place: Rect2, never: Array[Rect2], floor_y: float) -> Rect2:
 	return place
 
 
+# The same place, moved down or up until it has room beside every one of `words`.
+static func past(place: Rect2, words: Array[Rect2], down: bool) -> Rect2:
+	for _pass in words.size():
+		for rect in words:
+			if place.grow(ROOM).intersects(rect):
+				place.position.y = rect.end.y + ROOM + 1.0 if down else rect.position.y - ROOM - 1.0 - place.size.y
+	return place
+
+
 static func _free(place: Rect2, taken: Array[Rect2], room: float) -> bool:
 	var wide := place.grow(room)
 	return not taken.any(func(rect: Rect2): return wide.intersects(rect))

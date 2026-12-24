@@ -100,6 +100,9 @@ const GUARDED_SOCIETIES := ["hohokam", "ancestral_puebloan"]
 
 const FAMILY_BY_TIER := Kit.FAMILY_BY_TIER
 const STUFF := {"wood": "wood", "timber": "wood", "masonry": "rock", "brick": "rock", "rock": "rock", "glass": "rock"}
+# What flies off by stuff: the numbers of ImpactLook.Form. Only metal throws riveted plates and sparks.
+const SPRAY_FORM := {"metal": 1, "wood": 6, "rock": 7}
+const SPARK_COLOUR := Color("ffd27a")
 const SHARD_SIZE := 0.35
 const VIEW_END_M := 320.0
 const VIEW_MARGIN_M := 30.0
@@ -598,6 +601,17 @@ func on_damage(at: Vector3, radius: float, amount: float, source := "damage", di
 
 # What the whole piece standing closest within reach is made of, for what flies off it: wood, rock or metal.
 func stuff_near(at: Vector3, reach: float) -> String:
+	var best := _closest_piece(at, reach)
+	return _stuff(best) if best != null else ""
+
+
+# And the colour of its crumbs.
+func colour_near(at: Vector3, reach: float) -> Color:
+	var best := _closest_piece(at, reach)
+	return _stuff_colour(best) if best != null else SPARK_COLOUR
+
+
+func _closest_piece(at: Vector3, reach: float) -> Piece:
 	var best: Piece = null
 	var closest := reach
 	for p in _near(at, at, reach):
@@ -605,11 +619,24 @@ func stuff_near(at: Vector3, reach: float) -> String:
 		if away <= closest:
 			closest = away
 			best = p
-	return _stuff(best) if best != null else ""
+	return best
 
 
 static func _stuff(piece: Piece) -> String:
 	return String(STUFF.get(Kit.sfx_id_for(piece.tier, piece.family).trim_prefix(Kit.SFX_PREFIX), "metal"))
+
+
+static func _shard_family(piece: Piece) -> String:
+	return {"wood": "wood", "rock": "masonry"}.get(_stuff(piece), FAMILY_BY_TIER.get(piece.tier, "scrap"))
+
+
+static func _stuff_colour(piece: Piece) -> Color:
+	match _stuff(piece):
+		"wood":
+			return DUST_TINTS["timber"]
+		"rock":
+			return DUST_TINTS.get(piece.dust_kind if piece.dust_kind != "iron" else "rock", DUST_TINTS["concrete"])
+	return SPARK_COLOUR
 
 
 func tier_of(id: String) -> int:
@@ -828,13 +855,13 @@ func break_surface_gap(id: String) -> float:
 	return float(_break_gaps.get(id, INF))
 
 
-func spawn_sparks(at: Vector3, _count := 8, dir := Vector3.UP, speed := 14.0, secondary := true, spread := 1.0) -> void:
+func spawn_sparks(at: Vector3, _count := 8, dir := Vector3.UP, speed := 14.0, secondary := true, spread := 1.0, stuff := "metal", colour := SPARK_COLOUR) -> void:
 	if _no_visuals or MotionPrefs.reduced_motion:
 		return
 	_spray_calls += 1
 	if _spray.is_valid():
 		var power := clampf(speed / 16.0, 0.75, 1.4) * spread
-		_spray.call(at, dir, power, {"form": 1, "color": Color("ffd27a"), "idle_only": secondary})
+		_spray.call(at, dir, power, {"form": SPRAY_FORM[stuff], "color": colour, "idle_only": secondary})
 
 
 func pool_nodes() -> Array[MeshInstance3D]:
@@ -1184,14 +1211,14 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 			if p.spark_scale >= 1.0:
 				_spawn_camp_dust(p.centre.y - p.half.y, p.half, _dust_kind_of(p), at, dir, speed)
 			var flash := p.centre if p.spark_scale < 1.0 else at + Vector3.UP * 0.9
-			spawn_sparks(flash, 12, dir, speed, false, p.spark_scale)
+			spawn_sparks(flash, 12, dir, speed, false, p.spark_scale, _stuff(p), _stuff_colour(p))
 		var n := SHARDS_LIGHT if p.tier <= 2 else SHARDS_HEAVY
 		if p.tint != "":
 			var place := Transform3D(p.basis, p.centre)
 			Kit.braced_burst(self, place, p.half * 2.0, place.affine_inverse() * at, dir * speed)
 			n = 0
 		for i in n:
-			_throw(_shards, p, at, dir, speed, FAMILY_BY_TIER.get(p.tier, "scrap"))
+			_throw(_shards, p, at, dir, speed, _shard_family(p))
 		_throw(_puffs, p, at, Vector3.UP, 0.0, "puff")
 		if _sfx.is_valid():
 			var hit_power := clampf((speed / maxf(_live_cruise(), 1.0)) * 0.7 + float(p.tier + maxi(resolved_heft, 1)) * 0.12, 0.25, 1.5)
@@ -1241,7 +1268,7 @@ func _refuse(p: Piece, at: Vector3, dir: Vector3) -> void:
 	if not _no_visuals:
 		var n := CHIPS_MIN + int(_fx.randi() % (CHIPS_MAX - CHIPS_MIN + 1))
 		for i in n:
-			_throw(_shards, p, at, dir, 0.0, FAMILY_BY_TIER.get(p.tier, "scrap"), true)
+			_throw(_shards, p, at, dir, 0.0, _shard_family(p), true)
 	if _cue.is_valid():
 		_cue.call(at)
 

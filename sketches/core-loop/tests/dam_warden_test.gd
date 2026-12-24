@@ -10,6 +10,8 @@ const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
+# How long the last wave is watched after the win.
+const SINK_LOOK := 1.0
 var t := T.new("dam_warden_test")
 var game
 var writes := 0
@@ -109,13 +111,15 @@ func _run() -> void:
 	for i in 2:
 		await _roll(w, d, i)
 	var helper = game.ctx.spawner.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(9, 556, 1.2))
+	var view = _winch(w)
 	await _roll(w, d, 2)
+	var watched: int = await _sinks(view)
 	t.check("the last blow throws the helpers down", is_instance_valid(helper) and helper.knockdown_left() > DamRide.STILL)
 	t.eq("boiler after second chunk", phases, [[1, 3], [2, 3], [3, 3]])
 	t.check("no draft on the last impact", not game.build.gates.visible and not game.flow.presenting_gates())
 	var dry := true
 	var asked := ""
-	for i in int((DamRide.STILL - 0.1) * Engine.physics_ticks_per_second):
+	for i in int((DamRide.STILL - 0.1) * Engine.physics_ticks_per_second) - watched:
 		await physics_frame
 		dry = dry and not game.flow.ride_carrying()
 		asked += game.flow.objective_text()
@@ -206,6 +210,17 @@ func _passes(hz: int) -> void:
 		t.check("%d Hz, while a ball on the ground inside still starts it" % hz, game.flow.engaged())
 
 
+# Waits for the next picture, until everything that moves with it has moved. Returns the physics steps before it:
+# several on a slow computer, so whoever waits for game time counts these and not the pictures.
+func _picture() -> int:
+	var before := Engine.get_physics_frames()
+	await process_frame
+	var last := create_tween()
+	last.tween_interval(0.0)
+	await last.finished
+	return Engine.get_physics_frames() - before
+
+
 func _place(above: float, look: Vector3, speed := Vector3.ZERO) -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(0, 530, above), speed)
 	game.camera.snap(look)
@@ -275,21 +290,21 @@ func _behind(w) -> void:
 		return marks.shown().filter(func(mark): return mark.has("head")).map(func(mark): return mark.head)
 	for look in [Vector3.FORWARD, Vector3.LEFT]:
 		_place(1.05, look)
-		for i in hz:
+		var ran := 0
+		while ran < hz:
 			d.count.time = -1.0
 			game.camera.snap(look)
-			await physics_frame
-			await process_frame
+			ran += await _picture()
 		d.count.time = Count.COUNT
+		ran = 0
 		var came := -1
 		var swelled := false
 		var kept := true
-		for i in hz:
+		while ran < hz:
 			game.camera.snap(look)
-			await physics_frame
-			await process_frame
+			ran += await _picture()
 			var there: bool = at_edge.call() == [marks.WAVE]
-			came = i + 1 if there and came < 0 else came
+			came = ran if there and came < 0 else came
 			kept = kept and (there or came < 0)
 			swelled = swelled or marks.shown().any(func(mark): return mark.get("swell", 1.0) > 1.2)
 		t.check("water that starts out of the picture has its wave at the edge within 0.2 s", d.sheet_live() and came > 0 and came <= 0.2 * hz, "%d ticks, %s" % [came, at_edge.call()])
@@ -300,17 +315,25 @@ func _behind(w) -> void:
 	p.reset_to(game.ctx.terrain.drop_point(foot.x, foot.z + 1.0, 1.05), Vector3.BACK * 30.0)
 	var heads := []
 	var right := true
-	for i in hz:
+	var rode := 0
+	var led := 0
+	while rode < hz:
 		game.camera.snap(Vector3.FORWARD)
-		await physics_frame
-		await process_frame
+		var steps: int = await _picture()
+		rode += steps
+		if steps == 0:
+			continue
 		if not d.riding:
 			break
 		heads.append(at_edge.call())
-		# High on the water the ball passes the drum, and a lens that looks out then has it in the picture.
-		var needs_none: bool = marks.in_picture(w, root.get_viewport().get_visible_rect().size, false)
-		right = right and (i < 2 or heads[-1] == ["dam"] or (needs_none and heads[-1].is_empty()))
-	t.check("once the ball is on the water the pin leads to the drum", heads.count(["dam"]) > 10 and right, str(heads))
+		led += steps if heads[-1] == ["dam"] else 0
+		# High on the water the ball passes the drum, and a lens that looks out then has the part to strike in the picture.
+		var cam := root.get_viewport().get_camera_3d()
+		var strike: Vector3 = w.family_point_at()
+		var picture := root.get_viewport().get_visible_rect().grow(marks.EDGE_HIDE_INSET)
+		var needs_none := not cam.is_position_behind(strike) and picture.has_point(cam.unproject_position(strike))
+		right = right and (heads.size() <= 2 or heads[-1] == ["dam"] or (needs_none and heads[-1].is_empty()))
+	t.check("once the ball is on the water the pin leads to the drum", led > 10 and right, "%d steps, %s" % [led, heads])
 
 
 # Its drum has no guard to break, so it wears no cross and the hook neither offers nor bites it.
@@ -578,15 +601,48 @@ func _floor_lamps(w) -> void:
 		game.camera.snap(Vector3.BACK)
 		var ahead := 0
 		var behind := 0
-		for i in Engine.physics_ticks_per_second / 2:
-			await physics_frame
-			await process_frame
+		var waited := 0
+		while waited < Engine.physics_ticks_per_second / 2:
+			waited += await _picture()
 		var ball: Vector3 = p.shown_position()
 		for lamp in lamps:
 			if lamp.is_visible_in_tree():
 				ahead += int(lamp.global_position.z > ball.z)
 				behind += int(lamp.global_position.z < ball.z - 0.5)
 		t.eq("ball at z %d: the lamps before it lie there, those it has passed do not" % z, [ahead, behind], [ceili((540.5 - z) / 7.0) if z > 526.0 else 3, 0])
+
+
+# The winner is on the last wave. It sinks away under them as a picture, and the ball flies on as if there were none.
+# Returns how many physics steps that took.
+func _sinks(view) -> int:
+	var hz := Engine.physics_ticks_per_second
+	var body = game.player.body()
+	var from: Vector3 = body.linear_velocity
+	var full: float = view.wave_high()
+	var began := Engine.get_physics_frames()
+	var later := [from]
+	var note := func() -> void:
+		if Engine.get_physics_frames() - began <= int(0.3 * hz) + 1:
+			later[0] = body.linear_velocity
+	physics_frame.connect(note)
+	var ran := 0
+	var stood_for := 0
+	var high := full
+	var evenly := true
+	while ran < int(SINK_LOOK * hz):
+		var steps: int = await _picture()
+		ran += steps
+		var was := high
+		high = view.wave_high()
+		stood_for += steps if high > 0.0 else 0
+		evenly = evenly and high <= was and was - high < full * 0.1 * maxi(steps, 1)
+	physics_frame.disconnect(note)
+	var stood := stood_for / float(hz)
+	var slowed := Vector2(from.x, from.z).distance_to(Vector2(later[0].x, later[0].z))
+	var fell: float = from.y - later[0].y
+	t.check("the last wave sinks for more than half a second", full > 3.0 and stood > 0.5 and evenly and high == 0.0, str([full, stood, evenly]))
+	t.check("and neither carries nor slows the ball", slowed < 0.5 and fell > 0.3 * 20.0, str([from, slowed, fell]))
+	return ran
 
 
 # The torn-off drum may not come down on the ball or fill the picture.

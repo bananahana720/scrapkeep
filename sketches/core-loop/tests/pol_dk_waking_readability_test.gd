@@ -38,7 +38,7 @@ func _run() -> void:
 		_t.check("DK core bounce reaches 3.0", bounce.light_energy >= 3.0)
 		var key := dress.get_node_or_null("CoreKey") as SpotLight3D
 		_t.check("DK warm core key exists", key != null and key.light_energy >= 2.5)
-		var top: StaticBody3D = mod._floor_bodies[1]
+		var top: StaticBody3D = mod.floor_bodies()[1]
 		var pools := top.find_children("RimPool*", "OmniLight3D", true, false)
 		_t.eq("DK top floor has four rim pools", pools.size(), 4)
 		for light: OmniLight3D in pools:
@@ -58,8 +58,7 @@ func _run() -> void:
 		for preset in ["low", "high", "target"]:
 			Preset.apply(preset)
 			_t.check("DK pit lift survives " + preset, is_equal_approx(game.ctx.terrain.environment.ambient_light_energy, 0.16) and bounce.light_energy >= 3.0)
-		mod._dropping = 1
-		mod._drop_left = 0.0
+		mod.jump_to_phase(2)
 		await physics_frame
 		await process_frame
 		for light in pools:

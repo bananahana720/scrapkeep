@@ -108,6 +108,8 @@ func install(w) -> void:
 	w.set_meta("hides_beacon", true)
 	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
 	w.set_meta("starts_on_sight", true)
+	# Its line waits for the ball to be past the yard before its own floor.
+	w.set_meta("intro_within_m", 96.0)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
@@ -117,6 +119,10 @@ func install(w) -> void:
 
 func bind_winch(view) -> void:
 	_view = view
+
+
+func figure() -> Array:
+	return _view.figure() if is_instance_valid(_view) else []
 
 
 # The fight begins with a ball on the ground of the yard and the drum before its camera.
@@ -239,7 +245,7 @@ func step(w, delta: float) -> void:
 	if not _running:
 		_running = true
 		w.fleet.events().grapple_fired.connect(_on_hook.bind(w))
-		w.fleet.events().verb_failed.connect(_on_refused.bind(w))
+		w.fleet.events().hook_thrown_empty.connect(_on_thrown.bind(w))
 		_log(w, "start")
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
@@ -395,8 +401,8 @@ func _on_hook(at: Vector3, w) -> void:
 
 # A hook that finds nothing to hold. With the crosshair on the drum it was meant for the drum: it flies there, or as
 # far as the rope goes, and the drum answers when it arrives. Thrown from too far it falls short, and nothing answers.
-func _on_refused(verb: String, reason: String, _at: Vector3, w) -> void:
-	if not is_instance_valid(w) or w.hp <= 0.0 or verb != "harpoon" or reason != "no_aim":
+func _on_thrown(w) -> void:
+	if not is_instance_valid(w) or w.hp <= 0.0:
 		return
 	var ctx = w.fleet.ctx
 	var ball: Vector3 = ctx.player.shown_position()

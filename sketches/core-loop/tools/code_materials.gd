@@ -16,6 +16,7 @@ const UNREAD := ["render_priority", "resource_local_to_scene", "resource_name", 
 
 var _found := {}
 var _shipped := 0
+var _unread := false
 var _wearer: Object
 var _seen := {}
 var _wait := 0.0
@@ -24,7 +25,12 @@ var _wait := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if ResourceLoader.exists(OUT):
-		for mat: Material in load(OUT).materials:
+		var file := load(OUT)
+		_unread = file == null
+		if _unread:
+			push_error("%s does not load, most likely because it names a shader that is gone. Nothing is saved over it." % OUT)
+			return
+		for mat: Material in file.materials:
 			_keep(bare(mat))
 	_shipped = _found.size()
 	_wearer = self
@@ -50,6 +56,8 @@ func count() -> int:
 
 
 func save() -> void:
+	if _unread:
+		return
 	# Switches may have changed since a material was first seen.
 	_seen.clear()
 	_look_around()

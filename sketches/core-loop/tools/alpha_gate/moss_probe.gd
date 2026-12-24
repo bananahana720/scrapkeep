@@ -146,8 +146,9 @@ static func _probe_moss_bubble(tree: SceneTree, game: Node, plant: String) -> Di
 		game.flow.start_card.visible = false
 	if ws != null and ws.has_method("sync_briefing"):
 		ws.sync_briefing()
-	for _w in 120:
-		if game.hud == null or not game.hud.has_method("holding_dialogue") or not bool(game.hud.holding_dialogue()):
+	var busy = game.ctx.screen_busy
+	for _w in 900:
+		if not game.hud.holding_dialogue() and not game.hud.arriving() and busy.open_to(bubble.SLOT, busy.Rank.LINE):
 			break
 		await tree.process_frame
 	await Util.step_frames(tree, 2, 2)
@@ -365,12 +366,12 @@ static func _camp(tree: SceneTree, game: Node) -> Dictionary:
 		for mesh: MeshInstance3D in bench.find_children("*", "MeshInstance3D", true, false):
 			bottom = minf(bottom, (mesh.global_transform * mesh.get_aabb()).position.y)
 		var at := bench.global_position
+		var station: Vector3 = hub.zone_position("spil9")
 		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2, at - Vector3.UP * 2)
 		query.exclude = [bench.get_node("Collider").get_rid()]
 		var hit := bench.get_world_3d().direct_space_state.intersect_ray(query)
-		checks.camp_grounded = not hit.is_empty() and absf(hit.position.y - bottom) < 0.02
-		var approach: Vector3 = at.direction_to(hub.root.global_position)
-		game.player.reset_to(at + approach * 1.5 + Vector3.UP * 1.3)
+		checks.camp_grounded = not hit.is_empty() and bottom - hit.position.y < 0.02 and hit.position.y - bottom < 0.1
+		game.player.reset_to(station + Vector3.UP * 0.3)
 		await Util.step_frames(tree, 6, 3)
 		var panel = game.workshop().companion_panel
 		checks.camp_seating = hub.press_station("spil9") and panel.is_open()

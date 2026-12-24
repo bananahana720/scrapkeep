@@ -259,6 +259,17 @@ export function executeHookPlan(
     if (!r.ok) ok = false;
   }
 
+  if (plan.goneSince) {
+    ranLabels.push("gone-names");
+    const r = runStep(
+      "gone-names",
+      process.execPath,
+      [path.join(cwd, "scripts/gone-names.mjs"), "--base", plan.goneSince],
+      { cwd, spawn },
+    );
+    if (!r.ok) ok = false;
+  }
+
   if (plan.scripts?.length > 0) {
     const r = runStep(
       "load",
@@ -361,6 +372,11 @@ if (isMain(import.meta.url)) {
     const plan = planHookChecks(files);
     // quirk: a merge of the trunk changes hundreds of scripts that were loaded when they were
     // quirk: pushed there, so only what these commits wrote themselves is loaded again.
+    // quirk: a merge can take a name away or bring a use of one, with no script of its own written.
+    if (plan.scripts.length) {
+      const tip = unpublished[0]?.split("..").at(-1);
+      plan.goneSince = opts.base ?? (tip ? lastPushed(tip, { cwd: root }) : null);
+    }
     const written = writtenFiles(unpublished);
     plan.scripts = plan.scripts.filter((file) => written.has(file));
     const named = checkPushedIdentity(unpublished);

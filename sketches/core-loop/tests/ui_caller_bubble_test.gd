@@ -25,6 +25,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 #   B9  a hushed call's plate stops babbling at once, and nobody is on the line once it is down.
 #   B11 the plate names the speaker, so no line in the game repeats that name or gives another one,
 #       and neither does the voice.
+#   B12 sent away anew every frame, as while a fight is on, a line still fades out once and gives the card back.
 #
 # PLANT --plant-other-name -> [B11 no line names its speaker beside the plate]
 # smoke: timeout=120s
@@ -168,5 +169,16 @@ func _run() -> void:
 	_bubble._tween.custom_step(1.0)
 	_t.check("B9 a hushed call's plate stops babbling at once and the line is free once it is down", babbling and still and not _bubble.visible
 			and _bubble.caller() == "", "babbling %s, still %s, bubble up %s, caller '%s'" % [babbling, still, _bubble.visible, _bubble.caller()])
+
+	ClearScreen.now(_game)
+	_bubble.bark({"text": "Mind the sluice."}, "moss_beat")
+	var held: bool = _game.ctx.screen_busy.showing() == MossBubble.SLOT
+	var asked := 0.0
+	while asked < 1.0:
+		_bubble.hush()
+		await process_frame
+		asked += root.get_process_delta_time()
+	_t.check("B12 a line sent away again every frame is gone in a second and gives the card back", held and not _bubble.visible
+			and _game.ctx.screen_busy.showing() != MossBubble.SLOT, "held %s, bubble up %s, card '%s'" % [held, _bubble.visible, _game.ctx.screen_busy.showing()])
 	_game.free()
 	quit(_t.verdict())

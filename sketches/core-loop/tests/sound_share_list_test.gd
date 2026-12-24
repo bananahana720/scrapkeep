@@ -27,7 +27,7 @@ const SHARED := {
 	"part_get": {"count": 2, "why": "a part taken: gained from a drop or picked from a tree"},
 	"boost_whoosh": {"count": 9, "why": "the ball being carried faster: a boost, a sprint and each ride's lift; all one 'you are moving faster' whoosh"},
 	"dash_whoosh": {"count": 3, "why": "a short burst sideways: a dash, a blink and a glide drop"},
-	"land_thud": {"count": 4, "why": "the ball or an enemy meeting ground or a wall, and a heavy round pig set down"},
+	"land_thud": {"count": 5, "why": "a heavy body meeting ground or a wall: the ball, an enemy, one that was hanging, and a pipe pig coming out of its machine"},
 	"pylon_plant": {"count": 2, "why": "a mount and entering the shop: both plant the ball in place"},
 	"pylon_eject": {"count": 3, "why": "the ball leaving a mount or the shop: one 'popped out' spring (a shield vault has the rebound's snap since wave 44)"},
 	"hit_thwack": {"count": 2, "why": "a hit that lands: a strike and a guard step (a pin has its double thwack since wave 44)"},

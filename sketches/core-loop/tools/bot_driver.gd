@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BossHazard := preload("res://src/boss/hazard.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const TelegraphScript := preload("res://src/combat/telegraph.gd")
@@ -20,6 +21,7 @@ const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotFightLog := preload("res://tools/bot_fight_log.gd")
 const BotThrowerLog := preload("res://tools/bot_thrower_log.gd")
 const BotLoops := preload("res://tools/bot_loops.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "hold_fire", "tap_fire", "traversal", "orbit", "terrain"]
@@ -144,10 +146,6 @@ const PREDICT := 0.35
 const FIELD_RADIUS := 20.0
 const ESCAPE_DIRECTIONS := 16
 const ESCAPE_REACH := [5.0, 9.0, 13.0, 18.0]
-const CAP_JUMP := 4.6
-const CAP_INSIDE := 3.3
-const CAP_BESIDE := 3.8
-const PULSE_HP_SHARE := 0.45
 const PUNCH_FADE := 4.0
 const KNOCK_S := 1.5
 const RING_OUT_PAST := 6.0
@@ -359,12 +357,12 @@ var _blow_attack := ""
 var _warden_mind = null
 var _boss_attacks_before := {}
 var _evaded := {}
+var _framed := {}
 var _read := {}
 var _charge_read := {}
 var _charge_stepped := {}
 var _clash_tried := {}
 var _clash_latched := {}
-var _welcome_ring_at := Vector3.INF
 var _plant_state := "idle"
 var _plant_clock := 0.0
 var _plant_cool := 0.0
@@ -922,6 +920,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_planned = false
 	_seen = {}
 	_evaded = {}
+	_framed = {}
 	_plant_state = "idle"
 	_plant_cool = 0.0
 	_warden_hp_at = -1.0
@@ -1311,11 +1310,13 @@ func _close_note() -> void:
 
 
 func _on_boss_entered() -> void:
+	_sieve_phase = 0
 	_close_note()
 	_boss_clock = 0.0
 	_window_hits = []
 	_seen = {}
 	_evaded = {}
+	_framed = {}
 	_charge_read = {}
 	_charge_stepped = {}
 	_clash_tried = {}
@@ -1407,7 +1408,6 @@ func _roam(delta: float) -> void:
 		return
 	if not _planned:
 		_plan()
-	_welcome_ring_at = Vector3.INF
 	var warden: Node3D = game.flow.warden if is_instance_valid(game.flow.warden) else null
 	if warden != null and _warden_hp_at >= 0.0:
 		_settle_warden_damage(float(warden.get("hp")))
@@ -1471,7 +1471,6 @@ func _gate_foe() -> Node3D:
 
 
 func _traverse(delta: float) -> void:
-	_welcome_ring_at = Vector3.INF
 	var lag := int(ceil(TRAVERSE_REACTION * Engine.physics_ticks_per_second))
 	var ball: Vector3 = game.player.ball_position()
 	while _leg < route.size():
@@ -1659,7 +1658,6 @@ func _hold_fire(target: Node3D, delta: float) -> void:
 
 
 func _camper(target: Node3D, delta: float) -> void:
-	_welcome_ring_at = Vector3.INF
 	if target == null or not is_instance_valid(target):
 		_goal = "beacon"
 		_act(game.flow.beacon.global_position, _nearest_enemy(), delta)
@@ -2634,7 +2632,6 @@ func _plating(target: Node3D) -> float:
 
 
 func _fight(target: Node3D, delta: float) -> void:
-	_welcome_ring_at = Vector3.INF
 	if target == null or not is_instance_valid(target):
 		_goal = "beacon"
 		_act(game.flow.beacon.global_position, _nearest_enemy(), delta)
@@ -2667,11 +2664,6 @@ func _fight(target: Node3D, delta: float) -> void:
 
 
 func _ground_fight(target: Node3D, short: bool, delta: float) -> void:
-	var caps: bool = target.has_method("cap_points") and not (target.cap_points() as Array).is_empty()
-	if caps and short and _kit("weak_points"):
-		_goal = "caps %s" % target.get("kind")
-		_cap_loop(target, delta)
-		return
 	_goal = "fight %s %s%s" % [target.get("kind"), _fight_phase, " short" if short else ""]
 	_ram_laps(target, _aim_node(target, short), delta)
 
@@ -3673,29 +3665,6 @@ func _runup_on_shelf(at: Vector3, away: Vector3, run: float) -> bool:
 	return true
 
 
-func _cap_loop(target: Node3D, delta: float) -> void:
-	var ball: Vector3 = game.player.ball_position()
-	var at: Vector3 = target.global_position
-	_welcome_ring_at = at if game.run.hp > PULSE_HP_SHARE * game.run.max_hp else Vector3.INF
-	var from_ball := Vector3(ball.x - at.x, 0.0, ball.z - at.z).normalized()
-	var line := from_ball
-	var best := -INF
-	for cap in target.cap_points():
-		var dir := Vector3(cap.x - at.x, 0.0, cap.z - at.z).normalized()
-		if dir.dot(from_ball) > best:
-			best = dir.dot(from_ball)
-			line = dir
-	var d := _flat(ball, at)
-	var steer: Vector3 = at + line * CAP_BESIDE if d > CAP_JUMP + 2.0 else at
-	_act(steer, target, delta, target)
-	var v: Vector3 = game.player.state.velocity
-	if game.player.state.grounded:
-		if d < CAP_JUMP:
-			source.press["jump_pressed"] = true
-	elif d > CAP_INSIDE and d < CAP_JUMP + 1.0 and v.y < 2.0:
-		source.hold["brake_held"] = true
-
-
 func _aim_node(target: Node3D, short: bool):
 	if short and _kit("weak_points") and target.has_method("weak_points") and not (target.weak_points() as Array).is_empty():
 		return {"at": target.weak_points()[0]["at"]}
@@ -3728,25 +3697,145 @@ func trace_snapshot() -> Dictionary:
 	}
 
 
+var _sorter_mark = null
+var _sorter_seen := false
+var _sorter_coming := false
+var _sorter_dice: RandomNumberGenerator
+var _sieve_phase := 0
+var _sieve_leaf := 0
+var _sieve_approach := false
+
+
+func _fight_sorter(boss, delta: float) -> void:
+	var f = boss.floors
+	var player = game.player
+	var flat: Vector3 = player.shown_position() - boss.arena_center()
+	flat.y = 0.0
+	if _sieve_phase != boss.phase:
+		_sieve_phase = boss.phase
+		var turn := int(seed_value / pow(3, boss.phase - 1)) % 3
+		_sieve_leaf = posmod(f.sector(flat) + turn - 1, f.LEAVES)
+		_sieve_approach = false
+	var target: Vector3
+	var slam := false
+	if boss.phase == 4:
+		var angle: float = f.ramp_angle(flat)
+		if f.riding or (angle < 0.45 and absf(flat.length() - f.ENTRY) < 4.0):
+			_sieve_approach = true
+		if not f.riding and angle > 0.9 and angle < TAU - 0.45:
+			_sieve_approach = false
+		if _sieve_approach:
+			# A retry starts just before zero, across the angle wrap.
+			# Aim through the entrance until the ball actually climbs.
+			if not f.riding and angle > PI:
+				angle -= TAU
+			target = f.ramp_at(minf(angle + 0.49, f.RAMP_ARC))
+			if angle >= f.RAMP_ARC - 0.25:
+				target = f.ramp_at(f.RAMP_ARC + 0.16) * 0.68
+		else:
+			target = f.ramp_at(-0.22)
+			if flat.distance_to(target) < 4.0:
+				_sieve_approach = true
+		_goal = "ride wreckage" if _sieve_approach else "line up ramp"
+	else:
+		if boss.phase == 1 and f.leaves.has(f.CRACK):
+			_sieve_leaf = f.leaves.find(f.CRACK)
+		elif boss.phase == 2:
+			if f.repairs.size() >= f.TEARS:
+				_sieve_leaf = f.repairs.back()
+			elif f.leaves[_sieve_leaf] == f.TORN:
+				_sieve_leaf = posmod(_sieve_leaf + 2, f.LEAVES)
+				if f.leaves[_sieve_leaf] == f.TORN:
+					_sieve_leaf = f.leaves.find(f.WHOLE)
+					if _sieve_leaf < 0:
+						_sieve_leaf = f.leaves.find(f.PATCH)
+		elif boss.phase == 3:
+			if f.swept >= f.THROWN:
+				_sieve_leaf = f.leaves.find(f.TORN)
+			elif f.leaves[_sieve_leaf] != f.WHOLE and f.leaves.has(f.WHOLE):
+				_sieve_leaf = f.leaves.find(f.WHOLE)
+		target = f.target(_sieve_leaf)
+		slam = f.ready(_sieve_leaf) or (boss.phase == 2 and f.leaves[_sieve_leaf] == f.CRACK)
+		if boss.phase == 1 and not slam and f.leaves[_sieve_leaf] == f.CRACK:
+			target += f.spoke(_sieve_leaf).cross(Vector3.UP) * (8.0 if fmod(f.age, 4.0) < 2.0 else -8.0)
+		elif not slam and flat.distance_to(target) < 6.0:
+			if f.leaves[_sieve_leaf] in [f.WHOLE, f.PATCH] and player.planar_velocity().length() < 14.0:
+				slam = true
+			else:
+				target = -target
+		_goal = "slam leaf" if slam else "ram rivet"
+	var away := _sorter_dodge(boss, flat)
+	if away != Vector3.INF:
+		target = flat + away
+		slam = false
+		_goal = "leave mark"
+	_drive(boss.arena_center() + target, null, delta)
+	# A new target can be directly below a hole. Finish the descent
+	# before pressing slam again on the next deck.
+	if slam and flat.distance_to(target) < 8.0 and f.opening < 0 and f.age >= 1.0:
+		if player.state.grounded:
+			source.press["jump_pressed"] = true
+		elif player.state.velocity.y < 3.0:
+			source.hold["brake_held"] = true
+
+
+# What a person does about a mark: sees it or not, once for each, then needs a moment, then
+# turns out of it by the nearer side. The broom is jumped when it is nearly there.
+const SORTER_SEES := {"skipper": 0.6, "completionist": 0.8}
+const SORTER_REACTS := 0.45
+
+
+func _sorter_dodge(boss, flat: Vector3) -> Vector3:
+	var f = boss.floors
+	var player = game.player
+	var going: Vector3 = player.planar_velocity()
+	if boss.phase == 3 and f.age >= f.BROOM_START and f.reversing <= 0.0:
+		var ahead: float = angle_difference(f.broom, atan2(flat.x, flat.z)) * f.direction
+		var turning: float = f.broom_rate() * f.direction - going.dot(Vector3(flat.z, 0, -flat.x).normalized()) * f.direction / maxf(flat.length(), 1.0)
+		var coming: bool = ahead > 0.0 and ahead < 1.2 and turning > 0.1
+		if coming and not _sorter_coming:
+			_sorter_seen = _sorter_rng().randf() < float(SORTER_SEES.get(policy, 0.6))
+		_sorter_coming = coming
+		if coming and _sorter_seen and ahead / turning < 0.32 and player.state.grounded:
+			source.press["jump_pressed"] = true
+		return Vector3.INF
+	var mark = boss.blow()
+	if mark == null or mark.is_live():
+		return Vector3.INF
+	if mark != _sorter_mark:
+		_sorter_mark = mark
+		_sorter_seen = _sorter_rng().randf() < float(SORTER_SEES.get(policy, 0.6))
+	if not _sorter_seen or mark.age < SORTER_REACTS:
+		return Vector3.INF
+	var there: Vector3 = player.shown_position() + going * mark.seconds_until_live()
+	if not mark.contains(Vector3(there.x, mark.ground_at(there) + 1.0, there.z)):
+		return Vector3.INF
+	var off: Vector3 = (there - mark.centre) * Vector3(1, 0, 1)
+	if mark.length > 0.0:
+		off -= mark.heading * off.dot(mark.heading)
+	elif going.length() > 1.0:
+		off -= going.normalized() * off.dot(going.normalized())
+	if off.length() < 0.3:
+		off = going.cross(Vector3.UP) if going.length() > 1.0 else Vector3.RIGHT
+	return off.normalized() * 14.0 + going * 0.15
+
+
+func _sorter_rng() -> RandomNumberGenerator:
+	if _sorter_dice == null:
+		_sorter_dice = RandomNumberGenerator.new()
+		_sorter_dice.seed = hash("sorter:%d" % seed_value)
+	return _sorter_dice
+
+
 func _fight_posture_boss(boss, delta: float) -> void:
+	if String(boss.name) == "WakingBoss" and boss.active():
+		_fight_sorter(boss, delta)
+		return
 	_read_weak_points(boss, delta)
 	var target = boss.get("warden")
 	if not boss.has_method("active") or not boss.active() or not is_instance_valid(target) or not target is Node3D:
 		_goal = "boss wait"
 		_act(game.player.ball_position() + game.player.planar_velocity(), null, delta)
-		return
-	if boss.get("weak") != null and boss.weak.active() and _kit("weak_points") \
-			and boss.has_method("hold_capped") and boss.hold_capped() and boss.hold_left() > 1.2 and is_instance_valid(boss.get("pad")):
-		var pad_c: Vector3 = boss.pad.global_position
-		var ball_p: Vector3 = game.player.ball_position()
-		var rel := Vector2(ball_p.x - pad_c.x, ball_p.z - pad_c.z)
-		var ang := (atan2(rel.y, rel.x) if rel.length() > 0.5 else 0.0) + 0.65
-		var rad := 12.0 if String(boss.name) == "WakingBoss" else 22.0
-		var ox := pad_c.x + cos(ang) * rad
-		var oz := pad_c.z + sin(ang) * rad
-		var orbit := Vector3(ox, boss.ground_height_at(Vector3(ox, 0.0, oz)) + 1.0, oz)
-		_goal = "hold orbit"
-		_act(orbit, target, delta, target)
 		return
 	if boss.has_method("job"):
 		_fight_mind(boss, target, delta)
@@ -3879,7 +3968,7 @@ func _fight_boss(delta: float) -> void:
 		var scooter: Node3D = boss.scooter
 		_goal = "boss scooter"
 		var lead := minf(1.45, _flat(ball, scooter.global_position) / maxf(16.0, game.player.planar_velocity().length()))
-		_drive(scooter.global_position - scooter.global_basis.z * boss.scooter_speed() * lead, scooter, delta)
+		_drive_clear(scooter.global_position - scooter.global_basis.z * boss.scooter_speed() * lead, scooter, delta)
 		return
 	if phase == 3:
 		_goal = "boss bait"
@@ -3908,11 +3997,11 @@ func _fight_boss(delta: float) -> void:
 		_harpoon_held = false
 	if phase == 1 and boss.works.returning():
 		_goal = "boss furnace"
-		_drive(_orbit_point(arena, ball, 32.0), {"at": boss.works.mouth()}, delta)
+		_drive_clear(_orbit_point(arena, ball, 32.0), {"at": boss.works.mouth()}, delta)
 		return
 	if target == null:
 		_goal = "boss circle"
-		_drive(_orbit_point(arena, ball, 32.0), hull, delta)
+		_drive_clear(_orbit_point(arena, ball, 32.0), hull, delta)
 		return
 	if phase == 1 and kit.on(Augments.GRAPPLE) and kit.aim.get("body") == target:
 		source.press["harpoon_pressed"] = true
@@ -3924,7 +4013,44 @@ func _fight_boss(delta: float) -> void:
 	if path.length() > 6.0 and Geometry3D.get_closest_point_to_segment(centre, ball, ball + path).distance_to(centre) < 8.5:
 		var side := path.normalized().cross(Vector3.UP)
 		goal = centre + side * (12.0 if (ball - centre).dot(side) >= 0.0 else -12.0)
-	_drive(goal, {"at": target.global_position}, delta)
+	_drive_clear(goal, {"at": target.global_position}, delta)
+
+
+# On his way to the work he still leaves a mark he has seen, and waits beside it.
+# His time to react runs from the moment the mark is in his picture.
+func _drive_clear(goal: Vector3, aim, delta: float) -> void:
+	for h in _hazards():
+		if not _framed.has(h.get_instance_id()) and _in_picture(h):
+			_framed[h.get_instance_id()] = ticks
+	var threats := _threats().filter(func(h):
+		var since: int = _framed.get(h.get_instance_id(), ticks)
+		return float(ticks - since) / float(Engine.physics_ticks_per_second) >= _reaction())
+	for h in threats:
+		if not _evaded.has(h.get_instance_id()):
+			_evaded[h.get_instance_id()] = true
+			_count("evasions")
+	_drive(goal if threats.is_empty() else _escape(threats, goal), aim, delta)
+
+
+# Does the camera show any of the ground this mark lies on?
+func _in_picture(h) -> bool:
+	var view = game.get("camera")
+	if view == null or h.get("r_out") == null:
+		return true
+	var spots: Array[Vector3] = []
+	if h.shape == BossHazard.Shape.LANE:
+		for part: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+			spots.append(h.centre + h.heading * h.length * part)
+	else:
+		var whole: bool = h.shape != BossHazard.Shape.SECTOR
+		for i in 9:
+			var turn := i * TAU / 8.0 if whole else lerpf(h.a_from, h.a_to, i / 8.0)
+			for out: float in [h.r_in, (h.r_in + h.r_out) * 0.5, h.r_out]:
+				spots.append(h.centre + Vector3(cos(turn), 0.0, sin(turn)) * out)
+	for at in spots:
+		if view.cam.is_position_in_frustum(at):
+			return true
+	return false
 
 
 func _charge_lane(boss):
@@ -4319,6 +4445,11 @@ func _to_gate(delta: float) -> void:
 	var rel: Vector3 = game.player.ball_position() - at
 	var along := rel.dot(facing)
 	var side := (rel - facing * along).length()
+	if _gate_shut() and RewardGates.in_mouth(rel, facing):
+		# The ball stood in this gate when it rose: out of its mouth to the front, then in again.
+		_goal += " out"
+		_act(at - facing * (RewardGates.WIDTH + 3.0), null, delta)
+		return
 	var target := at - facing * 9.0
 	if side < 2.5 and along < 1.0:
 		target = at + facing * 10.0
@@ -4434,6 +4565,14 @@ func _drive_through_ring(fab: Dictionary, ball: Vector3, delta: float) -> void:
 	if _climbing(ball, at):
 		target = _fight_way_up(ball, target, delta)
 	_act(target, null, delta)
+
+
+# The picked gate stands shut: it rose less than RewardGates.READY_S ago, or with the ball in its mouth.
+func _gate_shut() -> bool:
+	var gates = game.ctx.build.gates if game.ctx.build != null else null
+	if gates == null or not is_instance_valid(gates) or not gates.is_open():
+		return false
+	return not gates.armed(mini(_gate_pick, _offers.size() - 1))
 
 
 func _switch_gate() -> void:
@@ -4728,8 +4867,6 @@ func _threats() -> Array:
 		if float(ticks - int(_seen[id])) / float(Engine.physics_ticks_per_second) < _reaction():
 			continue
 		if band != null and not band.reads(id):
-			continue
-		if _welcome_ring_at != Vector3.INF and h.get("center") != null and _flat(h.center, _welcome_ring_at) < 1.0:
 			continue
 		if not _read.has(id):
 			_read[id] = true
@@ -5775,10 +5912,6 @@ func note() -> Dictionary:
 
 func set_goal(name: String) -> void:
 	_goal = name
-
-
-func clear_welcome_ring() -> void:
-	_welcome_ring_at = Vector3.INF
 
 
 func hold_cruise() -> void:

@@ -6,7 +6,8 @@ extends SceneTree
 # 48 m/s rolls through the yard exactly as it does with no Warden there. Any two jobs wake it, in any order, each by
 # any of its ways; each sets its own outlet running and pays. Awake it lights up and turns to the ball, and hangs for
 # as long as the ball stays out of the yard. Then it comes down, at the same pace at 60, 90 and 120 Hz and never onto a
-# ball. The third job still counts after the fight, a stage entered again starts dry, and a park without the row has
+# ball: it stops close above one that rests there, shows its place on the ground, gives way to one that comes back, and
+# lands when the ball has gone. The third job still counts after the fight, a stage entered again starts dry, and a park without the row has
 # its Warden as ever.
 # Evidence limit: the rules and the wiring, on grey stand-ins. How it reads from far off is for a drawn run.
 
@@ -48,6 +49,8 @@ func _run() -> void:
 	g.events.player_hit.connect(func(_amount: float, _source: String): hurt += 1)
 	await physics_frame
 	await _enter(1)
+	# Every script is loaded now: tools/stay_faults.mjs takes a planted fault out again at this line.
+	print("READY")
 	t.check("a park without the row has its Warden in the fight", _work() == null and not g.flow.warden_held() and not g.world.warden_asleep()
 		and g.flow.warden.is_in_group("enemy") and g.flow.warden.collision_layer != 0)
 	await _early()
@@ -164,6 +167,13 @@ func _shell(warden: Node3D) -> void:
 	t.eq("a waking one does again", shell.collision_layer, ChaseCamera.CAMERA_BODY_BIT)
 	g.ctx.spawner.set_aside(warden)
 	shell.free()
+	warden.get_node("CameraShell").free()
+	warden.fit_camera_shell()
+	var late: CollisionObject3D = warden.get_node("CameraShell")
+	t.eq("nor does one it is given while it sleeps", late.collision_layer, 0)
+	g.ctx.spawner.bring_back(warden)
+	t.eq("and that one comes back with it", late.collision_layer, ChaseCamera.CAMERA_BODY_BIT)
+	g.ctx.spawner.set_aside(warden)
 
 
 func _smash(piece: String) -> void:
@@ -349,44 +359,159 @@ func _down() -> void:
 
 
 func _under() -> void:
-	await _enter(STAGE)
-	await _do("drums")
-	await _do("wheel")
-	var spot: Vector3 = g.flow.warden.home
-	for i in _ticks(5.0):
-		g.player.reset_to(Vector3(spot.x, g.ctx.terrain.height(spot.x, spot.z) + 1.2, spot.z), Vector3.ZERO)
-		await physics_frame
-	var over: float = g.flow.warden.global_position.y - g.ctx.terrain.height(spot.x, spot.z)
-	t.check("it does not come down on a ball", g.flow.warden_held() and over > g.flow.warden.half_height + 4.0,
-		"%.1f m over the ground there, its stand at %.1f" % [over, spot.y])
-	await _far_off()
-	await _wait(3.5)
-	t.check("and lands when the ball has gone", not g.flow.warden_held())
 	var hz := Engine.physics_ticks_per_second
+	var lands := []
 	for rate in [60, 90, 120]:
 		Engine.physics_ticks_per_second = rate
-		for case in [["half way down, level with it", 0.5], ["over it", 1.2]]:
-			await _in_the_air(rate, case[0], case[1])
+		lands.append(await _rests(rate))
+		await _comes_back(rate)
+		await _back_to_stay(rate)
+		await _in_the_air(rate)
+		await _over(rate)
 	Engine.physics_ticks_per_second = hz
+	t.check("the rest of the way down is the same at every rate", lands.max() - lands.min() <= 3.0 / 60.0, str(lands))
 
 
-# A ball held in the air on the Warden's way down, for longer than the whole way takes.
-func _in_the_air(rate: int, label: String, share: float) -> void:
+# Two jobs done and the Warden's stand on the ground of the yard, as in a real park: here the layout has it far below.
+func _awake() -> Node3D:
 	await _enter(STAGE)
 	await _do("drums")
 	await _do("wheel")
-	var warden = g.flow.warden
-	var at: Vector3 = warden.home.lerp(warden.global_position, share)
-	var gap := INF
-	for i in 5 * rate:
-		g.player.reset_to(at, Vector3.ZERO)
-		await physics_frame
-		gap = minf(gap, absf(warden.global_position.y - at.y))
-	t.check("it waits for a ball %s at %d Hz" % [label, rate], g.flow.warden_held() and gap > warden.half_height + 2.0,
-		"%.1f m between them, Warden at %.1f" % [gap, warden.global_position.y])
+	var warden: Node3D = g.flow.warden
+	warden.home.y = g.ctx.terrain.height(warden.home.x, warden.home.z) + warden.half_height
+	return warden
+
+
+func _spot(warden: Node3D) -> Vector3:
+	return Vector3(warden.home.x, g.ctx.terrain.height(warden.home.x, warden.home.z) + 1.2, warden.home.z)
+
+
+# The open air between the top of the ball and the lowest thing you see of the Warden.
+func _gap(warden: Node3D) -> float:
+	return warden.global_position.y - warden.foot_drop() - g.player.shown_position().y - 1.0
+
+
+# From the hang to where it lets the ball come under it once more: half a metre above its stand.
+func _nearly_down(warden: Node3D, rate: int) -> bool:
 	_to_corner()
+	for i in 5 * rate:
+		if warden.global_position.y < warden.home.y + 0.5:
+			break
+		await physics_frame
+	return g.flow.warden_held() and warden.global_position.y < warden.home.y + 0.5
+
+
+# Ticks until it stands in the fight, in seconds.
+func _until_down(rate: int) -> float:
 	var ticks := 0
 	while g.flow.warden_held() and ticks < 5 * rate:
 		await physics_frame
 		ticks += 1
+	return float(ticks) / rate
+
+
+# A ball that rests under it for longer than the whole way takes, and then rolls out.
+func _rests(rate: int) -> float:
+	var warden := await _awake()
+	var spot := _spot(warden)
+	hurt = 0
+	var nearest := INF
+	for i in 5 * rate:
+		g.player.reset_to(spot, Vector3.ZERO)
+		await physics_frame
+		nearest = minf(nearest, _gap(warden))
+	t.check("it does not come down on a ball at %d Hz" % rate, g.flow.warden_held() and nearest > 1.0 and hurt == 0, "%.2f m between them" % nearest)
+	t.check("it stops close above the ball, in plain sight, at %d Hz" % rate, _gap(warden) < 2.2, "%.2f m between them" % _gap(warden))
+	t.check("the ground shows its place while it waits at %d Hz" % rate, _work().mark() == 1.0 and _marked_ground(warden),
+		"%.2f, %s" % [_work().mark(), _work().find_children("Footprint*", "MeshInstance3D", true, false)])
+	_to_corner()
+	var took := await _until_down(rate)
+	t.check("and lands as soon as the ball has gone at %d Hz" % rate, not g.flow.warden_held() and took < 1.5, "%.2f s" % took)
+	for i in rate:
+		await physics_frame
+	t.eq("then the mark is gone at %d Hz" % rate, _work().mark(), 0.0)
+	return took
+
+
+# The mark is drawn, lies on the ground all round and is wider than the Warden.
+func _marked_ground(warden: Node3D) -> bool:
+	var views := _work().find_children("Footprint*", "MeshInstance3D", true, false)
+	for view in views:
+		if not view.is_visible_in_tree() or view.get_aabb().size.x < warden.radius * 2.0:
+			return false
+		for point in view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var at: Vector3 = view.global_transform * point
+			if absf(at.y - g.ctx.terrain.height(at.x, at.z)) > 0.5:
+				return false
+	return views.size() == 2
+
+
+# A ball at 48 m/s that comes back through the place in the last moment of the landing.
+func _comes_back(rate: int) -> void:
+	var ticks := int(0.45 * rate)
+	await _enter(STAGE, false)
+	var hang: Array = g.ctx.terrain.map().park.release.hang
+	var from := Vector3(hang[0], 0.0, hang[2] - 16.0)
+	from.y = g.ctx.terrain.height(from.x, from.z) + 1.2
+	g.player.reset_to(from, Vector3(0, 0, EARLY_MPS))
+	var open := []
+	for i in ticks:
+		await physics_frame
+		open.append(g.player.ball_position())
+	var warden := await _awake()
+	var down := await _nearly_down(warden, rate)
+	hurt = 0
+	g.player.reset_to(from, Vector3(0, 0, EARLY_MPS))
+	var off := 0.0
+	var gap := INF
+	var crossed := false
+	for i in ticks:
+		await physics_frame
+		var ball: Vector3 = g.player.ball_position()
+		off = maxf(off, ball.distance_to(open[i]))
+		if Vector2(ball.x - warden.home.x, ball.z - warden.home.z).length() < warden.radius + 1.0:
+			crossed = true
+			gap = minf(gap, _gap(warden))
+	t.check("a ball back at 48 m/s as it lands rolls through as if it were not there at %d Hz" % rate, down and crossed and off < 0.02 and hurt == 0,
+		"%.3f m off, down %s, crossed %s" % [off, down, crossed])
+	t.check("and it has made room before the ball is there at %d Hz" % rate, g.flow.warden_held() and gap > 0.0, "%.2f m between them" % gap)
+	_to_corner()
+	await _until_down(rate)
+	t.check("then it lands at %d Hz" % rate, not g.flow.warden_held())
+
+
+# The same with a ball that stays there.
+func _back_to_stay(rate: int) -> void:
+	var warden := await _awake()
+	var down := await _nearly_down(warden, rate)
+	var spot := _spot(warden)
+	for i in int(1.5 * rate):
+		g.player.reset_to(spot, Vector3.ZERO)
+		await physics_frame
+	t.check("a ball back to stay lifts it off again at %d Hz" % rate, down and g.flow.warden_held() and _gap(warden) > 1.0 and _gap(warden) < 2.2,
+		"%.2f m between them, down %s" % [_gap(warden), down])
+
+
+# A ball held in the air on the Warden's way down.
+func _in_the_air(rate: int) -> void:
+	var warden := await _awake()
+	var at: Vector3 = warden.home.lerp(warden.global_position, 0.5)
+	var gap := INF
+	for i in 5 * rate:
+		g.player.reset_to(at, Vector3.ZERO)
+		await physics_frame
+		gap = minf(gap, _gap(warden))
+	t.check("it waits over a ball half way down at %d Hz" % rate, g.flow.warden_held() and gap > 1.0, "%.2f m between them" % gap)
+	_to_corner()
+	await _until_down(rate)
 	t.check("and comes down once that ball is clear at %d Hz" % rate, not g.flow.warden_held())
+
+
+# A ball high over it is not in its way.
+func _over(rate: int) -> void:
+	var warden := await _awake()
+	var at: Vector3 = warden.home.lerp(warden.global_position, 1.3)
+	for i in 4 * rate:
+		g.player.reset_to(at, Vector3.ZERO)
+		await physics_frame
+	t.check("a ball over it does not hold it up at %d Hz" % rate, not g.flow.warden_held(), str(warden.global_position))

@@ -11,23 +11,31 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MindSurfaces := preload("res://src/presentation/mind_surfaces.gd")
 const DIR := "res://assets/models/highdraft/"
+const BELL_GLB := "res://assets/models/world_three/mn_bell.glb"
 const NODE_NAME := "MindArenaDress"
 const PARTS := {
 	"Island": ["island_large.glb", "IslandStone"],
-	"Rim": ["island_rim.glb", "HardwareSkin"],
-	"Rib": ["island_rib.glb", "HardwareSkin"],
-	"Post": ["w3_deck_post.glb", "DeckPost"],
 }
 const DISTANCE_MAP := "park_crown"
 const FLOOR_LIFT := 0.02
 const ISLAND_SINK := 0.4
 const FLOOR_SIDES := 72
-const POST_COUNT := 32
-const POST_OUT := 1.05
+const BELL_COUNT := 12
+const BELL_OUT := 45.3
+const BELL_UP := 11.0
+const GALLERY_IN := 44.15
+const GALLERY_OUT := 46.40
+const RAIL_H := 1.10
+const RIB_HALF_W := 0.45
+const BANK_R := 36.0
+const BANK_TURN_R := 8.0
 const DECK_ROUGHNESS := 0.46
 const SKY_LIGHT := Color("fff3df")
 const SKY_SHARE := 0.75
+# The day that comes back is seen in the sky. In the room it stays darker than the fight was.
+const DAY_SHARE := 0.55
 const DIMMED := ["ambient_light_energy", "background_energy_multiplier", "fog_light_energy"]
 
 static var dir := DIR
@@ -42,6 +50,7 @@ var _env: Environment
 var _values := {}
 var _lamps := []
 var _full := {}
+var _far_dark := false
 var _rest_shown := Vector3.INF
 var _distance: Node3D
 var _stage_root: WeakRef
@@ -127,6 +136,11 @@ static func attach(module):
 		if child is MeshInstance3D and child.name == "PadDeckMesh":
 			dress._greybox.append({"view": child, "visible": child.visible})
 			child.visible = false
+	var room = module.get("room")
+	var bank := room.get_node_or_null("Bank") as MeshInstance3D if room is Node else null
+	if bank != null:
+		dress._greybox.append({"view": bank, "visible": bank.visible, "material_override": bank.material_override})
+		bank.material_override = MindSurfaces.material_for("hall_ashlar_bank")
 	dress._apply_environment(module.ctx.terrain, module.ctx.root)
 	module.gloves.landed.connect(func(at: Vector3): FxLibrary.burst(module.pad, "slam_dust", at))
 	module.below.dust.connect(func(at: Vector3, motes: int): FxLibrary.burst(module.pad, "slam_dust", at, motes, Color.TRANSPARENT, Vector3.ZERO, true))
@@ -268,35 +282,323 @@ func _build(meshes: Dictionary, radius: float, rim: Vector2) -> void:
 	island.position.y = FLOOR_LIFT - ISLAND_SINK
 	add_child(island)
 	_deck(radius)
-	var fascia: Array[Transform3D] = []
-	var count := 64
-	var reach := rim.x - 0.2
-	var pitch := TAU * reach / count
-	for k in count:
-		var angle := TAU * k / count
-		var basis := Basis(Vector3.UP, PI * 0.5 - angle).scaled(Vector3(pitch / 4.0, 1.0, 1.0))
-		fascia.append(Transform3D(basis, Vector3(cos(angle) * reach, rim.y, sin(angle) * reach)))
-	_multi("EdgeFascia", meshes["Rim"], fascia)
-	var ribs: Array[Transform3D] = []
-	for k in 16:
-		var angle := TAU * k / 16.0
-		var basis := Basis(Vector3.UP, -angle).scaled(Vector3(1.65, 1.85, 1.65))
-		ribs.append(Transform3D(basis, Vector3(cos(angle) * (radius - 6.0), -2.5, sin(angle) * (radius - 6.0))))
-	_multi("UndersideRibs", meshes["Rib"], ribs)
-	_ribs = get_node_or_null("UndersideRibs") as MultiMeshInstance3D
-	_rib_base_xfs = ribs.duplicate()
 	_wet_deck(island)
 	_inlays()
-	var posts: Array[Transform3D] = []
-	for k in POST_COUNT:
-		var angle := TAU * (k + 0.5) / POST_COUNT
-		var at := rim.x + POST_OUT
-		var pylon := k % 4 == 0
-		var scale_post := Vector3(1.18, 1.55, 1.18) if pylon else Vector3(0.95, 1.0, 0.95)
-		posts.append(Transform3D(Basis(Vector3.UP, PI * 0.5 - angle).scaled(scale_post), Vector3(cos(angle) * at, rim.y - 0.55, sin(angle) * at)))
-	_multi("EdgePosts", meshes["Post"], posts)
-	_edge_posts = get_node_or_null("EdgePosts") as MultiMeshInstance3D
-	_post_base_xfs = posts.duplicate()
+	_build_hour_ribs()
+	_build_outer_case(rim)
+	_build_gallery(rim)
+	_build_underside_ribs(radius, rim)
+	_build_rock_collar(rim)
+	_build_bells(rim)
+	_build_hall_lamps(rim)
+	_build_keeper_props(rim)
+
+
+# Outward-facing (cull_back) curved ashlar clock case wrapping the one-sided Bank so flights in from outside/below
+# see a solid walled tower, never a floating rim; invisible from inside the bowl so it never blocks the chase camera.
+func _build_outer_case(rim: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 72
+	var r_top := rim.x + 0.18
+	var r_bot := rim.x + 0.55
+	var y_bot := -16.0
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		_add_quad(st, d0 * r_bot + Vector3.UP * y_bot, d1 * r_bot + Vector3.UP * y_bot,
+			d1 * r_top + Vector3.UP * rim.y, d0 * r_top + Vector3.UP * rim.y, (d0 + d1).normalized())
+	var view := MeshInstance3D.new()
+	view.name = "OuterCase"
+	view.mesh = st.commit()
+	view.material_override = MindSurfaces.material_for("hall_ashlar_bank")
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+
+
+# Twelve 3D riveted grey-brown iron buttress ribs (0.36 m proud, casting shadows) curving up the ashlar bank,
+# with raised rivet rows and bolted iron foot shoes seated cleanly on the dry floor at every hour.
+func _build_hour_ribs() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := 12
+	var proud := 0.36
+	for hour in BELL_COUNT:
+		var ang := TAU * hour / float(BELL_COUNT)
+		var out := Vector3(-sin(ang), 0.0, cos(ang))
+		var tan_v := Vector3(cos(ang), 0.0, sin(ang))
+		# Bolted iron foot shoe resting on the dry dial floor at r=35.55..36.25
+		var foot_c := out * (BANK_R - 0.12) + Vector3.UP * 0.16
+		_add_box(st, foot_c, tan_v, out, Vector3(1.26, 0.28, 0.90))
+		for sgn_x: float in [-0.46, 0.46]:
+			for sgn_z: float in [-0.28, 0.28]:
+				_add_box(st, foot_c + tan_v * sgn_x + out * sgn_z + Vector3.UP * 0.16, tan_v, out, Vector3(0.11, 0.08, 0.11))
+		for j in steps:
+			var t0 := PI * 0.5 * float(j) / float(steps)
+			var t1 := PI * 0.5 * float(j + 1) / float(steps)
+			var r0 := BANK_R + BANK_TURN_R * sin(t0)
+			var y0 := BANK_TURN_R * (1.0 - cos(t0))
+			var n0 := (-out * sin(t0) + Vector3.UP * cos(t0)).normalized()
+			var r1 := BANK_R + BANK_TURN_R * sin(t1)
+			var y1 := BANK_TURN_R * (1.0 - cos(t1))
+			var n1 := (-out * sin(t1) + Vector3.UP * cos(t1)).normalized()
+			var back0 := out * r0 + Vector3.UP * y0
+			var back1 := out * r1 + Vector3.UP * y1
+			var front0 := back0 + n0 * proud
+			var front1 := back1 + n1 * proud
+			var hw := RIB_HALF_W
+			var f00 := front0 - tan_v * hw
+			var f01 := front0 + tan_v * hw
+			var f10 := front1 - tan_v * hw
+			var f11 := front1 + tan_v * hw
+			var b00 := back0 - tan_v * hw
+			var b01 := back0 + tan_v * hw
+			var b10 := back1 - tan_v * hw
+			var b11 := back1 + tan_v * hw
+			var n_front := (n0 + n1).normalized()
+			# Front face (inward toward clock) + both side cheeks (throw & catch real shadows!)
+			_add_quad(st, f00, f01, f11, f10, n_front)
+			_add_quad(st, f00, f10, b10, b00, -tan_v)
+			_add_quad(st, b01, b11, f11, f01, tan_v)
+			# Pair of raised rivet heads on each segment near the front face edges
+			var rm := (front0 + front1) * 0.5
+			for sgn: float in [-0.30, 0.30]:
+				_add_box(st, rm + tan_v * sgn + n_front * 0.03, tan_v, n_front, Vector3(0.08, 0.08, 0.06))
+	var view := MeshInstance3D.new()
+	view.name = "HourRibs"
+	view.mesh = st.commit()
+	view.material_override = MindSurfaces.material_for("hall_rib_iron")
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(view)
+
+
+# Riveted iron gallery around the top of the clock case (replaces floating dashed EdgeFascia B6_01).
+func _build_gallery(rim: Vector2) -> void:
+	var st_deck := SurfaceTool.new()
+	st_deck.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_rail := SurfaceTool.new()
+	st_rail.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 72
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		# Top deck (+Y UP, visible from above), underside soffit (-Y DOWN, visible from below), outer & inner edge beams.
+		_add_quad(st_deck, d0 * GALLERY_OUT + Vector3.UP * rim.y, d1 * GALLERY_OUT + Vector3.UP * rim.y,
+			d1 * GALLERY_IN + Vector3.UP * rim.y, d0 * GALLERY_IN + Vector3.UP * rim.y, Vector3.UP)
+		_add_quad(st_deck, d0 * (GALLERY_IN - 0.12) + Vector3.UP * (rim.y - 0.45), d1 * (GALLERY_IN - 0.12) + Vector3.UP * (rim.y - 0.45),
+			d1 * GALLERY_OUT + Vector3.UP * (rim.y - 0.45), d0 * GALLERY_OUT + Vector3.UP * (rim.y - 0.45), -Vector3.UP)
+		_add_quad(st_deck, d0 * GALLERY_OUT + Vector3.UP * (rim.y - 0.45), d1 * GALLERY_OUT + Vector3.UP * (rim.y - 0.45),
+			d1 * GALLERY_OUT + Vector3.UP * rim.y, d0 * GALLERY_OUT + Vector3.UP * rim.y, d0)
+		_add_quad(st_deck, d0 * (GALLERY_IN - 0.12) + Vector3.UP * (rim.y - 0.35), d0 * (GALLERY_IN - 0.12) + Vector3.UP * rim.y,
+			d1 * (GALLERY_IN - 0.12) + Vector3.UP * rim.y, d1 * (GALLERY_IN - 0.12) + Vector3.UP * (rim.y - 0.35), -d0)
+		# Outer handrail (top & mid bars at 1.1 m and 0.55 m height; outer side ONLY!)
+		for rh: float in [RAIL_H, RAIL_H * 0.5]:
+			_add_bar(st_rail, d0 * (GALLERY_OUT - 0.10) + Vector3.UP * (rim.y + rh),
+				d1 * (GALLERY_OUT - 0.10) + Vector3.UP * (rim.y + rh), 0.055)
+		if i % 2 == 0:
+			var sp := d0 * (GALLERY_OUT - 0.10)
+			_add_bar(st_rail, sp + Vector3.UP * rim.y, sp + Vector3.UP * (rim.y + RAIL_H), 0.05)
+	# 12 heavy brackets beneath gallery aligned directly with the 12 hour ribs (seated cleanly OUTSIDE the bank wall!).
+	for hour in BELL_COUNT:
+		var ang := TAU * hour / float(BELL_COUNT)
+		var out := Vector3(-sin(ang), 0.0, cos(ang))
+		var tan_v := Vector3(cos(ang), 0.0, sin(ang))
+		_add_box(st_deck, out * 45.65 + Vector3.UP * (rim.y - 0.90), tan_v, out, Vector3(0.45, 1.55, 1.60))
+	var deck_view := MeshInstance3D.new()
+	deck_view.name = "GalleryDeck"
+	deck_view.mesh = st_deck.commit()
+	deck_view.material_override = MindSurfaces.material_for("mn_iron")
+	add_child(deck_view)
+	var rail_view := MeshInstance3D.new()
+	rail_view.name = "GalleryRailing"
+	rail_view.mesh = st_rail.commit()
+	rail_view.material_override = MindSurfaces.material_for("mn_oiled_iron")
+	rail_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rail_view)
+
+
+func _build_underside_ribs(radius: float, rim: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for hour in BELL_COUNT:
+		var ang := TAU * hour / float(BELL_COUNT)
+		var out := Vector3(-sin(ang), 0.0, cos(ang))
+		var tan_v := Vector3(cos(ang), 0.0, sin(ang))
+		_add_box(st, out * (rim.x + 0.55) + Vector3.UP * (rim.y - 6.0), tan_v, out, Vector3(0.65, 11.2, 1.4))
+		# Diagonal tie rod anchoring back to rock collar
+		_add_bar(st, out * (radius + 6.0) + Vector3.UP * (rim.y - 7.8), out * (rim.x + 1.2) + Vector3.UP * (rim.y - 1.2), 0.14)
+	var view := MeshInstance3D.new()
+	view.name = "UndersideRibs"
+	view.mesh = st.commit()
+	view.material_override = MindSurfaces.material_for("mn_oiled_iron")
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+	_ribs = null
+	_rib_base_xfs.clear()
+
+
+# Watertight broken pale limestone rock collar wrapping the outside of the clock case below the gallery.
+func _build_rock_collar(rim: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 301222
+	var segs := 36
+	var r_vals := PackedFloat32Array()
+	var y_vals := PackedFloat32Array()
+	for i in segs:
+		r_vals.append(48.5 + rng.randf_range(0.0, 5.5))
+		y_vals.append(rim.y - rng.randf_range(3.0, 5.8))
+	var y_bot := -16.0
+	for i in segs:
+		var j := (i + 1) % segs
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(j) / float(segs)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		_add_quad(st, d0 * r_vals[i] + Vector3.UP * (y_vals[i] - 1.2), d1 * r_vals[j] + Vector3.UP * (y_vals[j] - 1.2),
+			d1 * (rim.x + 0.12) + Vector3.UP * y_vals[j], d0 * (rim.x + 0.12) + Vector3.UP * y_vals[i], Vector3.UP)
+		_add_quad(st, d0 * r_vals[i] + Vector3.UP * y_bot, d1 * r_vals[j] + Vector3.UP * y_bot,
+			d1 * r_vals[j] + Vector3.UP * (y_vals[j] - 1.2), d0 * r_vals[i] + Vector3.UP * (y_vals[i] - 1.2), (d0 + d1).normalized())
+	var view := MeshInstance3D.new()
+	view.name = "RockCollar"
+	view.mesh = st.commit()
+	view.material_override = MindSurfaces.material_for("hall_ashlar_bank")
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+
+
+# Twelve separate hour bells (Bells/Bell_1..Bell_12) matching mind_bells.gd & READY.md exactly!
+func _build_bells(rim: Vector2) -> void:
+	var packed := load(BELL_GLB) as PackedScene if ResourceLoader.exists(BELL_GLB) else null
+	var bells_root := Node3D.new()
+	bells_root.name = "Bells"
+	add_child(bells_root)
+	var st_frame := SurfaceTool.new()
+	st_frame.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for hour in range(1, BELL_COUNT + 1):
+		var turn := TAU * float(hour) / float(BELL_COUNT)
+		var way := Vector3(-sin(turn), 0.0, cos(turn))
+		var tan_v := Vector3(cos(turn), 0.0, sin(turn))
+		var pos := way * BELL_OUT + Vector3.UP * BELL_UP
+		# Riveted steel gallows arch supporting the yoke from the gallery deck
+		for sgn: float in [-1.0, 1.0]:
+			_add_bar(st_frame, pos - Vector3.UP * (BELL_UP - rim.y) + tan_v * (sgn * 1.15),
+				pos + Vector3.UP * 0.72 + tan_v * (sgn * 1.15), 0.16)
+		_add_bar(st_frame, pos + Vector3.UP * 0.72 - tan_v * 1.25, pos + Vector3.UP * 0.72 + tan_v * 1.25, 0.18)
+		if packed != null:
+			var bell := packed.instantiate() as Node3D
+			bell.name = "Bell_%d" % hour
+			bell.transform = Transform3D(Basis.looking_at(-way, Vector3.UP), pos)
+			bells_root.add_child(bell)
+			MindSurfaces.dress(bell)
+	var frames := MeshInstance3D.new()
+	frames.name = "BellFrames"
+	frames.mesh = st_frame.commit()
+	frames.material_override = MindSurfaces.material_for("mn_oiled_iron")
+	frames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(frames)
+
+
+# Warm dimmable enamel work lamps on every second rib (3 m above gallery, zero new shadow casters).
+func _build_hall_lamps(rim: Vector2) -> void:
+	var st_pole := SurfaceTool.new()
+	st_pole.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_shade := SurfaceTool.new()
+	st_shade.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_bulb := SurfaceTool.new()
+	st_bulb.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for hour in [2, 4, 6, 8, 10, 12]:
+		var turn := TAU * float(hour) / float(BELL_COUNT)
+		var way := Vector3(-sin(turn), 0.0, cos(turn))
+		var tan_v := Vector3(cos(turn), 0.0, sin(turn))
+		var base := way * (GALLERY_OUT - 0.18) + Vector3.UP * rim.y
+		var top := base + Vector3.UP * 3.10
+		var head := top - way * 2.15 - Vector3.UP * 0.30
+		_add_bar(st_pole, base, top, 0.09)
+		_add_bar(st_pole, top, head + Vector3.UP * 0.14, 0.07)
+		_add_box(st_shade, head + Vector3.UP * 0.08, tan_v, way, Vector3(0.58, 0.14, 0.58))
+		_add_box(st_bulb, head - Vector3.UP * 0.12, tan_v, way, Vector3(0.26, 0.24, 0.26))
+	for spec in [["HallLampPoles", st_pole, "mn_oiled_iron"], ["HallLampShades", st_shade, "mn_enamel"], ["HallLampBulbs", st_bulb, "mn_lamp_lit"]]:
+		var view := MeshInstance3D.new()
+		view.name = spec[0]
+		view.mesh = spec[1].commit()
+		view.material_override = MindSurfaces.material_for(spec[2])
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(view)
+
+
+# Small clock-keeper's iron door, coal box & short access stair on the gallery (between hours 6 and 7).
+func _build_keeper_props(rim: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ang := TAU * 6.5 / 12.0
+	var way := Vector3(-sin(ang), 0.0, cos(ang))
+	var tan_v := Vector3(cos(ang), 0.0, sin(ang))
+	var base := way * 45.6 + Vector3.UP * rim.y
+	# Coal box + iron service locker
+	_add_box(st, base + tan_v * 1.4 + Vector3.UP * 0.55, tan_v, way, Vector3(1.4, 1.1, 0.9))
+	_add_box(st, base - tan_v * 1.2 + Vector3.UP * 1.15, tan_v, way, Vector3(1.1, 2.3, 0.8))
+	for s_i in 4:
+		_add_box(st, base + way * (0.9 + s_i * 0.35) + Vector3.UP * (0.25 * (s_i + 1)), tan_v, way, Vector3(1.1, 0.22, 0.36))
+	var view := MeshInstance3D.new()
+	view.name = "KeeperProps"
+	view.mesh = st.commit()
+	view.material_override = MindSurfaces.material_for("mn_iron")
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+
+
+static func _add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
+	for p: Vector3 in [a, b, c, a, c, d]:
+		st.set_normal(n)
+		st.set_uv(Vector2(p.x + p.z, p.y) * 0.4)
+		st.add_vertex(p)
+
+
+static func _add_box(st: SurfaceTool, center: Vector3, ax: Vector3, az: Vector3, size: Vector3) -> void:
+	var ay := Vector3.UP
+	var hx := ax * size.x * 0.5
+	var hy := ay * size.y * 0.5
+	var hz := az * size.z * 0.5
+	var c000 := center - hx - hy - hz
+	var c100 := center + hx - hy - hz
+	var c110 := center + hx + hy - hz
+	var c010 := center - hx + hy - hz
+	var c001 := center - hx - hy + hz
+	var c101 := center + hx - hy + hz
+	var c111 := center + hx + hy + hz
+	var c011 := center - hx + hy + hz
+	_add_quad(st, c010, c110, c111, c011, ay)
+	_add_quad(st, c001, c101, c100, c000, -ay)
+	_add_quad(st, c001, c011, c111, c101, az)
+	_add_quad(st, c100, c110, c010, c000, -az)
+	_add_quad(st, c101, c111, c110, c100, ax)
+	_add_quad(st, c000, c010, c011, c001, -ax)
+
+
+static func _add_bar(st: SurfaceTool, a: Vector3, b: Vector3, thick: float) -> void:
+	var d := b - a
+	var l := d.length()
+	if l < 0.001:
+		return
+	var dir := d / l
+	var side := dir.cross(Vector3.UP)
+	if side.length_squared() < 0.01:
+		side = Vector3.RIGHT
+	side = side.normalized() * thick * 0.5
+	var up := dir.cross(side).normalized() * thick * 0.5
+	for face in [
+		[a - side + up, b - side + up, b + side + up, a + side + up, up.normalized()],
+		[a + side - up, b + side - up, b - side - up, a - side - up, -up.normalized()],
+		[a + side + up, b + side + up, b + side - up, a + side - up, side.normalized()],
+		[a - side - up, b - side - up, b - side + up, a - side + up, -side.normalized()],
+	]:
+		_add_quad(st, face[0], face[1], face[2], face[3], face[4])
 
 
 func phase_visual_state() -> Dictionary:
@@ -458,7 +760,8 @@ func _apply_environment(terrain, root: Node) -> void:
 	_saved = GraphicsPreset.set_lighting(self, env, values, _lamps, "arena", look)
 
 
-# The fight is over: its light goes down to `left` of itself, then comes up from there by `back`, paler, as the sky's own.
+# The fight is over: its light goes down to `left` of itself. By `back` the sky is as bright as it was, and the room gets a
+# paler share of that.
 func show_rest(left: float, back: float, notch := 1.0) -> void:
 	if _env == null or _rest_shown == Vector3(left, back, notch):
 		return
@@ -466,10 +769,12 @@ func show_rest(left: float, back: float, notch := 1.0) -> void:
 	if _full.is_empty():
 		for key in DIMMED:
 			_full[key] = _env.get(key)
-	var share := lerpf(left, 1.0, back) * notch
+	var share := lerpf(left, DAY_SHARE, back) * notch
+	MindSurfaces.set_dim(self, share)
 	var values := _values.duplicate()
 	for key in DIMMED:
 		values[key] = float(_full[key]) * share
+	values["background_energy_multiplier"] = float(_full["background_energy_multiplier"]) * lerpf(left, 1.0, back) * notch
 	var lamps := []
 	for lamp in _lamps:
 		var dimmed: Dictionary = lamp["values"].duplicate()
@@ -486,9 +791,10 @@ func take_distance(stage_root: Node3D, environment: Environment) -> void:
 	_distance = FarLand.lend(stage_root, self, DISTANCE_MAP, environment)
 
 
-# The fight is won: all lights out there go down one notch.
+# The fight is won: all lights out there go down one notch. Asked again it does nothing: a fade that starts over never ends.
 func lights_down() -> void:
-	if is_instance_valid(_distance):
+	if is_instance_valid(_distance) and not _far_dark:
+		_far_dark = true
 		_distance.lights_down()
 
 
@@ -504,7 +810,10 @@ func release() -> void:
 	restore_environment()
 	for row in _greybox:
 		if is_instance_valid(row["view"]):
-			row["view"].visible = row["visible"]
+			if row.has("material_override"):
+				row["view"].material_override = row["material_override"]
+			else:
+				row["view"].visible = row["visible"]
 	_greybox.clear()
 
 
