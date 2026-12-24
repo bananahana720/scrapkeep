@@ -1,7 +1,8 @@
 extends SceneTree
 
-# Two moments of the Sinkhole Warden's fight, drawn from the player's camera: "knock" is a blow on the
-# plate from two sides and the answer, "win" the last break and the way to the gates.
+# Three moments of the Sinkhole Warden's fight, drawn from the player's camera: "knock" is a blow on the
+# plate from two sides and the answer, "win" the last break and the way to the gates, "beaten" the last
+# break from the far side of the bowl.
 # scripts/caisson-moments.mjs starts it.
 # Evidence limit: the ball is placed, the forward key held and the view never turned. It shows what
 # a moment looks like, not how often a player meets it.
@@ -26,8 +27,8 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--moment="):
 			moment = arg.trim_prefix("--moment=")
-	if DisplayServer.get_name() == "headless" or moment not in ["knock", "win"]:
-		printerr("caisson_moments: needs a drawn run and --moment=knock or win")
+	if DisplayServer.get_name() == "headless" or moment not in ["knock", "win", "beaten"]:
+		printerr("caisson_moments: needs a drawn run and --moment=knock, win or beaten")
 		quit(2)
 		return
 	StageLocks.active = false
@@ -57,8 +58,10 @@ func _run() -> void:
 	if moment == "knock":
 		await _knock("north", Vector3.BACK)
 		await _knock("east", Vector3.LEFT)
-	else:
+	elif moment == "win":
 		await _win()
+	else:
+		await _beaten()
 	print("caisson_moments: %s done" % moment)
 	game.free()
 	quit(0)
@@ -104,3 +107,26 @@ func _win() -> void:
 	await _seconds(2.0)
 	hands.hold = {"move": Vector2(0, 1)}
 	await _seconds(4.0)
+
+
+# The Warden back in the middle, the ball at rest across the bowl, then the last blow.
+func _beaten() -> void:
+	hands.hold = {}
+	for i in 30:
+		if warden.chunks_left() == 1:
+			break
+		warden.open_guard(4.0)
+		warden.fleet.combat.strike(warden, "ram", 60.0)
+		await _seconds(0.3)
+	await _seconds(2.0)
+	_place(fight.centre + Vector3(4, 0, 32), Vector3.FORWARD, 0.0)
+	hands.hold = {}
+	await _seconds(0.3)
+	_tell("shot beaten")
+	await _seconds(0.3)
+	warden.open_guard(4.0)
+	while is_instance_valid(warden) and not warden.is_dead():
+		warden.fleet.combat.strike(warden, "ram", 60.0)
+		await physics_frame
+	_tell("beaten")
+	await _seconds(5.0)
