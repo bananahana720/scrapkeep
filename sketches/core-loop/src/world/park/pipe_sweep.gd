@@ -9,6 +9,9 @@ extends RefCounted
 
 const STEP_M := 1.0
 const ARC := 6
+## The two triangles of a plate meet at no more than this. On a floor that twists or turns downhill a plate is not flat,
+## and a fold across the travel throws a fast ball: 7 degrees at 50 m/s is a kick of 6 m/s.
+const FOLD_DEG := 1.0
 ## The wall never leans past this. The ball keeps its travel on faces up to about 63 degrees and takes a
 ## full impact on anything steeper, so a 60 degree bank turns it without costing speed.
 const BANK := PI / 3.0
@@ -83,14 +86,46 @@ static func frames(row: Dictionary) -> Array[Frame]:
 
 static func surface(path: Array[Frame]) -> Array:
 	var out := []
+	var lines: Array[PackedVector3Array] = []
+	for f in path:
+		lines.append(section(f))
+	var cuts := _cuts(lines)
 	for i in path.size() - 1:
-		var near := section(path[i])
-		var far := section(path[i + 1])
-		for k in near.size() - 1:
-			var run := path[i].run
-			out.append([near[k], far[k], far[k + 1], run])
-			out.append([near[k], far[k + 1], near[k + 1], run])
+		var near := lines[i]
+		var far := lines[i + 1]
+		var run := path[i].run
+		for k in cuts.size():
+			var a := near[k]
+			var b := far[k]
+			for j in range(1, cuts[k] + 1):
+				var last := j == cuts[k]
+				var c := far[k + 1] if last else far[k].lerp(far[k + 1], float(j) / cuts[k])
+				var d := near[k + 1] if last else near[k].lerp(near[k + 1], float(j) / cuts[k])
+				out.append([a, b, c, run])
+				out.append([a, c, d, run])
+				a = d
+				b = c
 	return out.filter(func(t): return (t[1] - t[0]).cross(t[2] - t[0]).length_squared() > 0.000001)
+
+
+## How many strips each piece of the section is cut into, so that no plate folds by more than FOLD_DEG. A fold is as
+## steep as its strip is wide; shorter steps along the path would not flatten it. One count along the whole path, so
+## that neighbouring plates share their corners.
+static func _cuts(lines: Array[PackedVector3Array]) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for k in lines[0].size() - 1:
+		var most := 0.0
+		for i in lines.size() - 1:
+			most = maxf(most, fold(lines[i][k], lines[i + 1][k], lines[i + 1][k + 1], lines[i][k + 1]))
+		out.append(1 if most <= deg_to_rad(FOLD_DEG) else ceili(2.0 * tan(most * 0.5) / deg_to_rad(FOLD_DEG)))
+	return out
+
+
+## The angle between the triangles a-b-c and a-c-d. A sliver folds nothing.
+static func fold(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> float:
+	var one := (c - a).cross(b - a)
+	var two := (d - a).cross(c - a)
+	return one.angle_to(two) if one.length_squared() > 0.000001 and two.length_squared() > 0.000001 else 0.0
 
 
 ## Across the channel, left lip to right lip: a straight 60 degree lip `wall` metres long on a rounded
