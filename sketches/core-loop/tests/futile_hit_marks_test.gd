@@ -51,12 +51,12 @@ func _run() -> void:
 	_boss = boss
 	# Every blow is strong enough to count.
 	boss.plating = 0.0
+	# A harpoon smash is not here: it hurts through its slam, and on its own it only throws up the ground's dust.
 	var raised := {
 		"a ram": func(): _game.ctx.spawner.strike(boss, "ram", 40.0),
 		"a slam": func(): _game.ctx.spawner.strike(boss, "slam", 40.0),
 		"a gun hit": func(): _game.ctx.spawner.strike(boss, "cannon", 40.0),
 		"a blow on the beat": func(): _game.presentation.player_fx.on_beat_hit(boss, "ram"),
-		"a harpoon smash": func(): _game.events.harpoon_smashed.emit(boss, boss.global_position, 40.0),
 		"a leap arriving": func(): _game.presentation.vfx.landing_light(boss),
 	}
 	for how in raised:
