@@ -91,9 +91,9 @@ var ctx
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const PropHeaves := preload("res://src/presentation/prop_heaves.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-signal prop_kicked(at: Vector3, mode: String, speed: float, tags: Array)
+signal prop_kicked(at: Vector3, mode: String, speed: float, stuff: String)
 # A big thing went "up" under the ball or came "down" again. `speed` is the ball's, or that of the edge that lands.
-signal prop_heaved(at: Vector3, what: String, speed: float, tags: Array)
+signal prop_heaved(at: Vector3, what: String, speed: float, stuff: String)
 var kicks := PropKicks.new()
 var heaves := PropHeaves.new()
 var _ground := Callable()
@@ -1653,11 +1653,11 @@ func _kick(delta: float) -> void:
 		kicks.index(instances, kickable, views.filter(func(v): return v is MultiMeshInstance3D))
 	var height := func(x: float, z: float) -> float: return (_ground.call(x, z, 0.0) as Vector3).y
 	for kick: Dictionary in kicks.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS, height):
-		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])
+		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["stuff"])
 	if not heaves.indexed:
 		heaves.index(instances, heavable, views)
 	for heave: Dictionary in heaves.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS):
-		prop_heaved.emit(heave["at"], heave["what"], heave["speed"], heave["tags"])
+		prop_heaved.emit(heave["at"], heave["what"], heave["speed"], heave["stuff"])
 
 
 # Throws the nearest small things straight up and says where they stand, nearest first.

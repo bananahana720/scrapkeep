@@ -2,10 +2,11 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
+const Finale := preload("res://src/boss/waking_finale.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The last scene of the Waking is silent: music and room tone are off while it plays, and they
-# come back when it is over, when the player dies in it and when the player leaves it.
+# The quiet scene after the win over the Waking is silent: music and room tone are off while it plays, and they
+# come back when it is over, when the player goes out in the middle of it.
 #
 # Evidence limit: the mute of the two buses, not what a speaker gives.
 
@@ -30,16 +31,16 @@ func _run() -> void:
 	game.events.quiet_scene.emit(false)
 	t.check("quiet_scene(false) brings them back", not _silent() and not _muted("Music") and not _muted("Ambient"))
 	for way: Array in [["goes to the title", func(): game.flow.show_title()],
-			["starts another run", func(): game.events.run_started.emit("")], ["dies", func(): game.events.player_died.emit()]]:
+			["starts another run", func(): game.events.run_started.emit("")], ["leaves by the way out", func(): game.flow.end_play_out(true)]]:
 		await _scene()
 		Harness.module(game, 2).seat_bolt()
-		for i in 30:
+		while Harness.module(game, 2).seating() < Finale.PLACE + 0.3:
 			await physics_frame
 		var quiet := _silent() and _muted("Music")
 		way[1].call()
 		for i in 3:
 			await physics_frame
-		t.check("the last bolt silences the music, and it is back when the player %s" % way[0], quiet and not _silent() and not _muted("Music") and not _muted("Ambient"),
+		t.check("the quiet scene silences the music, and it is back when the player %s" % way[0], quiet and not _silent() and not _muted("Music") and not _muted("Ambient"),
 			"silent in the scene %s, after it %s" % [quiet, _silent()])
 	t.check("every check was reached", t.checks == 6, "%d of 6" % t.checks)
 	game.free()

@@ -39,7 +39,7 @@ func _run() -> void:
 	for i in 20:
 		Harness.hit(boss)
 	t.eq("body spam cannot drop a sieve", boss.warden.chunks_left(), 4)
-	t.eq("no stale posture instruction", boss.objective_text(), "Slam a leaf")
+	t.eq("no stale posture instruction", boss.objective_text(), "Crack a floor plate")
 	var ball = game.player
 	var deck_at := center + Vector3.UP * 27
 	for speed in [8.0, 14.0, 24.0, 32.0, 38.0]:
@@ -48,6 +48,7 @@ func _run() -> void:
 			boss.enter_arena(Vector3.ZERO)
 		var f: Floors = boss.floors
 		var at := Vector3.BACK * 18
+		f.leaves[3] = Floors.TORN
 		f.strike(at, true, 0.0)
 		for i in Engine.physics_ticks_per_second * 16:
 			f.tick(1.0 / Engine.physics_ticks_per_second, at)
@@ -72,6 +73,7 @@ func _run() -> void:
 		boss.exit_arena()
 		boss.enter_arena(Vector3.ZERO)
 		f = boss.floors
+		f.leaves[3] = Floors.TORN
 		f.strike(at, true, 0.0)
 		for i in Engine.physics_ticks_per_second * 16:
 			f.tick(1.0 / Engine.physics_ticks_per_second, at)
