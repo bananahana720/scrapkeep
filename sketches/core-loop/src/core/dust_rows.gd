@@ -10,9 +10,10 @@ const ROWS := {
 	"park_islands": {"sand": Color("858b93"), "sandstone": Color("979286")},
 	"park_crown": {"sand": Color("6d727d"), "sandstone": Color("8d887a")},
 }
-## Decks and roads that stand on ground of another kind: the area and what it is paved with.
+## Places that look like another kind of ground than they count as, a road on rock or a river bed
+## under a crust of earth: the area and the ground it looks like.
 const PAVED := {
-	"park_dam": [[Rect2(-150, 640, 300, 23), "concrete"]],
+	"park_dam": [[Rect2(-150, 640, 300, 23), "concrete"], [Rect2(-130, 440, 190, 165), "sandstone"]],
 }
 ## Wood, steel and every floor no row knows.
 const PLAIN := Color("8f877c")
