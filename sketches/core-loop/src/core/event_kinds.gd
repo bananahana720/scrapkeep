@@ -84,6 +84,8 @@ const ROWS := {
 	"enemy_pinned": {"group": "combat", "color": Palette.COPPER, "shape": "burst", "sound": "hit_thwack", "sound_next": "pin_double_thwack", "hud": "", "objective": "", "priority": 1},
 	"enemy_walled": {"group": "combat", "color": Palette.SANDSTONE, "shape": "burst", "sound": "land_thud", "hud": "", "objective": "", "priority": 1},
 	"pack_offshift": {"group": "combat", "color": Palette.SANDSTONE, "shape": "ring", "sound": "offshift_sit", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"pack_idle": {"group": "combat", "color": Palette.SANDSTONE, "shape": "ring", "sound": "scrap_tick", "sound_next": "", "hud": "", "objective": "", "priority": 0},
+	"pack_work": {"group": "combat", "color": Palette.SANDSTONE, "shape": "ring", "sound": "ui_tick", "sound_next": "", "hud": "", "objective": "", "priority": 0},
 	"rail_fell": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "destructible_steel", "hud": "", "objective": "", "priority": 1},
 	"caisson_knock": {"group": "combat", "color": Palette.HAZARD, "shape": "ring", "sound": "fleet_anvil", "hud": "", "objective": "", "priority": 1},
 	"caisson_roof": {"group": "combat", "color": Palette.HAZARD, "shape": "ring", "sound": "cave_in_rumble", "hud": "", "objective": "", "priority": 1},

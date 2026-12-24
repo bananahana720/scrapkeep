@@ -19,6 +19,7 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const GlideSail := preload("res://src/movement/glide_sail.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
@@ -1447,6 +1448,8 @@ static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
 		EnemyMotion.scatter_alone(body, body.kind, Vector3.FORWARD)
+		if OffShift.manner_of(body.kind) != "":
+			OffShift.learn(body)
 	_uncull(holder)
 
 

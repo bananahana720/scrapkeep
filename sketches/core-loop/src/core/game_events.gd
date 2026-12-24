@@ -94,6 +94,9 @@ signal enemy_pinned(enemy: Node3D, damage: float)
 signal enemy_ringed_out(kind: String, at: Vector3)
 # A beaten heavy machine has just gone off shift.
 signal pack_offshift(kind: String, at: Vector3)
+# A pack at its nest has come into earshot, and each time its little scene lands.
+signal pack_idle(kind: String, at: Vector3)
+signal pack_work(kind: String, at: Vector3)
 signal enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float)
 # The first touch of the ground after it hung in the air, at its feet.
 signal enemy_fell(at: Vector3, speed: float)
