@@ -83,8 +83,8 @@ static func missing(names: Array, others: Array) -> Array:
 
 
 func _same_cables(park: String, listed: Array, found: Array) -> void:
-	t.eq("%s has lost no cable" % park, missing(listed, found), [])
-	t.eq("%s has no cable that is not listed" % park, missing(found, listed), [])
+	t.eq("%s has lost no cable (removed on purpose? then change CABLES and say why in the commit)" % park, missing(listed, found), [])
+	t.eq("%s has no cable that is not listed (new? then add it to CABLES)" % park, missing(found, listed), [])
 
 
 func _run() -> void:
