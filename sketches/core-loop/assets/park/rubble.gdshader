@@ -1,6 +1,4 @@
 shader_type spatial;
-// No mark is lit on this: it is not ground a ball rides (ground_light.gdshader).
-stencil_mode write, 128;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://assets/shaders/wall_carries.gdshaderinc"

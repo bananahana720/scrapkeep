@@ -1,7 +1,5 @@
 shader_type spatial;
 render_mode cull_back;
-// No mark is lit on this: it is not ground a ball rides (ground_light.gdshader).
-stencil_mode write, 128;
 
 // The granite pillars of World 3, baked by tools/park_cliff_bake.gd and carved by tools/park_crags.py.
 #include "res://assets/park/cliff_lens.gdshaderinc"
