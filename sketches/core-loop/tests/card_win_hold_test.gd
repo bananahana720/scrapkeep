@@ -1,6 +1,8 @@
 # After the blow that breaks a Warden or a world's boss the fall is there to be seen (screen_busy.gd WIN_S): for
 # four seconds of game time no pick of an upgrade, no award card and no banner comes up, whether the pick fell due
 # before the blow, with it or after it. A pause, a death or a save inside those seconds loses nothing.
+# After a Warden the ball rides out to the gates, and the game keeps a pick for the next park; so a
+# pick is checked twice: nothing may open one for the four seconds, and it comes in the next park.
 # A live game whose Warden is engaged and broken, with no body that reports falling.
 # smoke: fixed-fps=60
 extends SceneTree
@@ -8,6 +10,7 @@ extends SceneTree
 const ContinuedRun := preload("res://tests/support/continued_run.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const Parts := preload("res://src/build/parts.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A pick waits for the ball to be down as well, so it may open a little after the hold.
@@ -148,29 +151,55 @@ func _pick_due(due: float) -> void:
 			await _wait_s(due)
 			waited = due
 		_owe()
-	var at := await _pick_after(COMES_WITHIN_S)
-	var after := waited + at
-	_t.check("%s: the pick waits four seconds and then comes" % name, at >= 0.0 and after >= BEFORE_S and after <= 4.0 + LATE_S, "%.2f s after the blow" % after)
+	var free := await _free_after(COMES_WITHIN_S)
+	var after := waited + free
+	_t.check("%s: nothing may open the pick for four seconds" % name, free >= 0.0 and after >= BEFORE_S and after <= 4.0 + LATE_S,
+		"free %.2f s after the blow" % after)
+	await _comes_in_next_park(name)
 
+
+# Seconds from now until a choice may open again, or -1. A pick that opens before counts as free.
+func _free_after(seconds: float) -> float:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for i in roundi(seconds / tick):
+		if _shop().pick.is_open() or not _game.flow.choice_blocked():
+			return i * tick
+		await physics_frame
+	return -1.0
+
+
+func _comes_in_next_park(name: String) -> void:
+	if not _shop().pick.is_open():
+		_game.ctx.calm = true
+		_game.flow.enter_stage(_game.run.stage + 1, Vector3.ZERO, false)
+	var at := await _pick_after(COMES_WITHIN_S)
+	_t.check("%s: the pick is not lost" % name, at >= 0.0, "%.2f s in the next park" % at)
 
 func _banner_and_award() -> void:
 	await _stand_fight()
 	await _break_warden()
 	_game.events.synergy_discovered.emit("shrapnel_bloom", "build", true)
+	_game.run.add_part(_rare_part(), "pickup")
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	var banner_at := -1.0
 	var award_at := -1.0
-	for i in roundi(COMES_WITHIN_S * 2.0 / tick):
+	for i in roundi(COMES_WITHIN_S * 4.0 / tick):
 		if banner_at < 0.0 and _game.presentation.banner.showing():
 			banner_at = i * tick
-		if award_at < 0.0 and _game.hud.card_nodes()["unlock note"].visible:
+		if award_at < 0.0 and not _game.presentation.ceremony.view.card.is_empty():
 			award_at = i * tick
 		if banner_at >= 0.0 and award_at >= 0.0:
 			break
 		await physics_frame
 	_t.check("the banner waits four seconds and then comes", banner_at >= BEFORE_S, "%.2f s after the blow" % banner_at)
-	_t.check("the award card waits four seconds and then comes", award_at >= BEFORE_S, "%.2f s after the blow" % award_at)
+	_t.check("the reward card waits four seconds and then comes", award_at >= BEFORE_S, "%.2f s after the blow" % award_at)
 
+
+func _rare_part() -> String:
+	for id in Parts.ids():
+		if String(Parts.def(id).rarity) == "rare":
+			return id
+	return ""
 
 func _paused() -> void:
 	await _stand_fight()
@@ -181,9 +210,9 @@ func _paused() -> void:
 	await _wait_s(6.0)
 	_t.check("paused inside the hold: no pick", not _shop().pick.is_open(), "")
 	paused = false
-	var at := await _pick_after(COMES_WITHIN_S)
-	_t.check("after the pause the rest of the hold runs, then the pick comes", at >= 2.9 and at <= 3.0 + LATE_S, "%.2f s after the pause" % at)
-
+	var free := await _free_after(COMES_WITHIN_S)
+	_t.check("after the pause the rest of the hold runs", free >= 2.9 and free <= 3.0 + LATE_S, "free %.2f s after the pause" % free)
+	await _comes_in_next_park("after a pause")
 
 func _died() -> void:
 	await _stand_fight()
@@ -207,5 +236,4 @@ func _saved() -> void:
 	_shop().armed = true
 	await _run.frames(2)
 	_t.check("planted control: the saved run goes on", _game.flow.resume_run(), "")
-	var at := await _pick_after(COMES_WITHIN_S)
-	_t.check("a save inside the hold loses no pick", at >= 0.0, "%.2f s after going on" % at)
+	await _comes_in_next_park("a save inside the hold")
