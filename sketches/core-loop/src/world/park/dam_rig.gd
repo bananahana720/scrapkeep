@@ -13,7 +13,7 @@ const Augments := preload("res://src/movement/augments.gd")
 
 const REACTOR := "res://src/combat/warden_reactor.gd"
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const DamWater := preload("res://src/world/park/dam_water.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const RIVER := preload("res://src/world/park/river.gdshader")
 const POUR := preload("res://src/world/trough_fall.gdshader")
@@ -108,7 +108,7 @@ func release_gates(ride, heading: Vector3) -> void:
 		_swell.volume_db = -55.0
 		AudioServer.add_bus_effect(music, _swell)
 	if not _channel_mode:
-		_surface = preload("res://src/world/park/dam_water.gd").river_material()
+		_surface = DamWater.river_material()
 		_surface.set_shader_parameter("breadth", ride.width)
 	_surface.set_shader_parameter("roll_over", ride.run + 40.0 if _channel_mode else ride.bend + 30.0)
 	_surface.set_shader_parameter("keep_center", 1.0 if _channel_mode else 0.0)
@@ -284,6 +284,14 @@ func _open_river(delta: float) -> void:
 		_spans.visible = true
 	if _elapsed > surge + 4.0:
 		set_physics_process(false)
+
+
+# Here and not in the physics step: an opened river stops stepping and goes on being drawn.
+func _process(_delta: float) -> void:
+	var lake: Material = _lake.material_override if is_instance_valid(_lake) else null
+	for sheet in [_surface, _edge, lake]:
+		if sheet != null:
+			sheet.set_shader_parameter("motion", DamWater.motion())
 
 
 func _physics_process(delta: float) -> void:
@@ -510,7 +518,7 @@ func _path_y(path: PackedVector2Array, s: float) -> float:
 func _water_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = RIVER
-	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
+	mat.set_shader_parameter("motion", DamWater.motion())
 	return mat
 
 
@@ -540,7 +548,7 @@ void fragment() {
 	ROUGHNESS = 0.31;
 	ALPHA = (1.0 - smoothstep(0.38, 0.5, abs(UV.x - 0.5))) * smoothstep(0.0, 0.09, UV.y) * smoothstep(0.0, 0.09, 1.0 - UV.y);
 }"""
-	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
+	mat.set_shader_parameter("motion", DamWater.motion())
 	lake.material_override = mat
 	_lake = lake
 	_spans = Node3D.new()

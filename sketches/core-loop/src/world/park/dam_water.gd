@@ -4,6 +4,11 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
+# The share of its own movement a sheet of water keeps under the player's settings.
+static func motion() -> float:
+	return 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0
+
+
 static func river_material(length_m := 0.0, breadth := 84.0, flooded := false) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
@@ -54,5 +59,5 @@ void fragment() {
 		mat.set_shader_parameter("front", length_m + 10.0)
 		mat.set_shader_parameter("roll_over", length_m)
 		mat.set_shader_parameter("flooded", flooded)
-	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
+	mat.set_shader_parameter("motion", motion())
 	return mat
