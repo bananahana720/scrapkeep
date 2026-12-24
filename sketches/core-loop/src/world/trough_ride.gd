@@ -165,7 +165,7 @@ func _floods() -> int:
 # Drops the first held span that is clear of every one of these places, and says which, or -1.
 func drop_held(places: Array[Vector3]) -> int:
 	for i in range(_floods(), trough.spans.size()):
-		if fallen[i] == 0 and places.all(func(p: Vector3) -> bool: return span_distance(i, p) >= SPAN_CLEAR_M):
+		if fallen[i] == 0 and _is_clear(i, places):
 			fallen[i] = 1
 			return i
 	return -1
@@ -309,7 +309,9 @@ func groans(ball: Vector3) -> bool:
 
 
 # Drops at most one span, and says which, or -1. `finished` lets the rest go once nobody is riding.
-func drop_span(delta: float, ball: Vector3) -> int:
+# `soon` is where the ball and the lens are and will be while a span comes down. It counts for a rider who is down in
+# the canyon; over one in the trough only the ball does.
+func drop_span(delta: float, ball: Vector3, soon: Array[Vector3] = []) -> int:
 	_since_span += delta
 	if phase == DRY or standing() == 0:
 		return -1
@@ -320,6 +322,11 @@ func drop_span(delta: float, ball: Vector3) -> int:
 	if breaking_s >= SNAP_S and fallen[trough.break_span] == 0:
 		fallen[trough.break_span] = 1
 		return trough.break_span
+	var places: Array = [ball] if riding or soon.is_empty() else soon
+	if _near_half_goes(at, places):
+		_since_span = 0.0
+		fallen[trough.break_span - 1] = 1
+		return trough.break_span - 1
 	if _since_span < SPAN_GAP_S:
 		return -1
 	for i in _floods():
@@ -331,12 +338,27 @@ func drop_span(delta: float, ball: Vector3) -> int:
 		# A ball below may still be thrown back up, so what lies ahead of it stands.
 		if (riding or on_ground_line and not _ended) and at.x < span.y + SPAN_CLEAR_M:
 			return -1
-		if span_distance(i, ball) < SPAN_CLEAR_M:
+		if not _is_clear(i, places):
 			continue
 		fallen[i] = 1
 		_since_span = 0.0
 		return i
 	return -1
+
+
+# The far half has torn off and the rider is down in the canyon: the near half, whose legs are gone, does not wait for
+# the water, only until nobody is near.
+func _near_half_goes(at: Vector3, soon: Array) -> bool:
+	var i := trough.break_span
+	if i < 1 or fallen[i] == 0 or fallen[i - 1] == 1 or breaking_s < SNAP_S + SPAN_GAP_S:
+		return false
+	if not (on_ground_line or _ended) or in_trough(at):
+		return false
+	return _is_clear(i - 1, soon)
+
+
+func _is_clear(i: int, places: Array) -> bool:
+	return places.all(func(p: Vector3) -> bool: return span_distance(i, p) >= SPAN_CLEAR_M)
 
 
 # Metres, on the flat, from the ball to the nearest edge of a span.
@@ -361,9 +383,16 @@ func gone_until() -> float:
 	return to
 
 
-# Whether a ball on the trough's line is over that stretch here, where there is no water to wet or push it.
+# Both halves of the bridge, once both are down: no water falls over that gap any more. Else nothing.
+func bridge_gone() -> Vector2:
+	var i := trough.break_span
+	return Vector2(trough.spans[i - 1].x, trough.spans[i].y) if i > 0 and fallen[i] == 1 and fallen[i - 1] == 1 else Vector2.ZERO
+
+
+# Whether a ball on the trough's line is over a stretch that is gone, where there is no water to wet or push it.
 func over_a_hole(d: float) -> bool:
-	return not on_ground_line and d > trough.spans[0].x and d < gone_until()
+	var bridge := bridge_gone()
+	return not on_ground_line and (d > trough.spans[0].x and d < gone_until() or d > bridge.x and d < bridge.y)
 
 
 func depth_at(d: float) -> float:

@@ -592,7 +592,7 @@ func _physics_process(delta: float) -> void:
 		_ctx.events.world_fact.emit("trestle_groan", trough.line.at(trough.spans[trough.break_span].x))
 	_groaned = groans
 	if model.phase != TroughRide.DRY:
-		var dropped := model.drop_span(delta, ball)
+		var dropped := model.drop_span(delta, ball, _soon())
 		if dropped >= 0:
 			_drop(dropped)
 	if _owed > 0:
@@ -652,14 +652,19 @@ func bring_down(i: int) -> void:
 	_drop(i)
 
 
-func _drop_owed() -> void:
+# Where the ball and the lens are, and where they will be while a span comes down.
+func _soon() -> Array[Vector3]:
 	var velocity: Vector3 = _ctx.player.state.velocity
 	var places: Array[Vector3] = []
 	for late in FALL_LOOK_S:
 		places.append(_ctx.player.ball_position() + velocity * late)
 		if _ctx.camera != null:
 			places.append(_ctx.camera.cam.global_position + velocity * late)
-	var i := model.drop_held(places)
+	return places
+
+
+func _drop_owed() -> void:
+	var i := model.drop_held(_soon())
 	if i >= 0:
 		_owed -= 1
 		_drop(i)

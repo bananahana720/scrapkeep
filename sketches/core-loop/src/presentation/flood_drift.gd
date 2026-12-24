@@ -67,7 +67,7 @@ func show_ride(ride: TroughRide, ball: Vector3, delta: float) -> void:
 		var left := lerpf(LEFT_BEHIND_MPS.x, LEFT_BEHIND_MPS.y, luck.z)
 		var back := fposmod(luck.x * (AHEAD_M + BEHIND_M) + _clock * left, AHEAD_M + BEHIND_M) - AHEAD_M
 		var d := ride.front - back
-		if d < 1.0 or d > over.total - 1.0 or not on_ground and _trough.break_span >= 0 and ride.fallen[_trough.break_span] == 1 and d > _trough.spans[_trough.break_span].x:
+		if d < 1.0 or d > over.total - 1.0 or not on_ground and _trough.break_span >= 0 and ride.fallen[_trough.break_span] == 1 and d > _trough.spans[_trough.break_span].x or ride.over_a_hole(d):
 			_write(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			continue
 		var side := over.side(d)

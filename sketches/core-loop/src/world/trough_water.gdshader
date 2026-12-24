@@ -27,6 +27,7 @@ uniform float wide_until_m = 0.0;
 uniform vec2 gap_m = vec2(-1.0, -1.0);
 // Between these two the trough has come down, and there is no water.
 uniform vec2 gone_m = vec2(0.0);
+uniform vec2 bridge_gone_m = vec2(0.0);
 // The floor bends while the bridge breaks, and the water lies on it.
 uniform vec2 bow = vec2(0.0);
 const float FILM_HALF_M = 3.2;
@@ -121,7 +122,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (UV.x > gone_m.x && UV.x < gone_m.y) {
+	if ((UV.x > gone_m.x && UV.x < gone_m.y) || (UV.x > bridge_gone_m.x && UV.x < bridge_gone_m.y)) {
 		discard;
 	}
 	// Torn along its front, so the head arrives in tongues and not as an edge.

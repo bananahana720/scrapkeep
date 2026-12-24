@@ -21,6 +21,9 @@ extends SceneTree
 # (k) the bridge breaks in time to be seen, at 60, 90 and 120 Hz and from 14 to 34 m/s: its first leg goes over two seconds
 #     before the ball is at the edge and while the bend still shows it, the deck sags two metres before the ball is on it, the water is over the edge first,
 #     the far half is out of the way, and the near half tips up under the ball without a jolt and without a step;
+# (n) once the bridge has broken under a rider who fell into the canyon, its near half comes down within four seconds of
+#     his being 20 m clear of it, no water falls or hangs there any more, and it waits for a ball or a lens under it; over a rider still in the
+#     trough it stands until he is past it and the water has gone by;
 # (l) the lens behind a ball on the outside wall of a bend stays between the walls, riding, sagging and tipping, and
 #     moves smoothly; looking across the trough, over the rim, or from the canyon floor it is left alone;
 # (r) the flood soaks a ball where water is drawn and nowhere else: not on the rock beside it, not under the trough, not
@@ -74,6 +77,7 @@ func _initialize() -> void:
 	for hz in [60, 90, 120]:
 		for speed: float in [14.0, 17.0, 24.0, 34.0]:
 			_bridge(hz, speed)
+		_near_half(hz)
 	quit(t.verdict())
 
 
@@ -228,6 +232,71 @@ func _spans(hz: int) -> void:
 			t.eq("(d) fall at %d Hz: nothing ahead of a ball below comes down" % hz, fell_ahead, 0)
 		else:
 			t.check("(d) %s at %d Hz: one span drops in front, 30 to 60 m ahead" % [plan, hz], fell_ahead == 1 and seen_ahead >= 30.0 and seen_ahead <= 60.0, "%d, %.1f m" % [fell_ahead, seen_ahead])
+
+
+# Rides to the bridge at 24 m/s. All but "rides" fall off there. "back" and "aside" then roll away up the canyon or across it and
+# stay, "waits" does so after ten seconds under the near half, and with "lens" only the lens stays there that long.
+func _near_half(hz: int) -> void:
+	for plan: String in ["back", "aside", "waits", "lens", "rides"]:
+		var ride := _ride()
+		var trough := ride.trough
+		var half := trough.break_span - 1
+		var near := trough.spans[half]
+		var under := trough.ground_line.locate(trough.line.at(near.y)).x
+		var foot := trough.ground_line.at(under) + Vector3.UP
+		var way := trough.line.side(near.y)
+		if ride.span_distance(half, foot + way * 45.0) < ride.span_distance(half, foot - way * 45.0):
+			way = -way
+		var d := near.x - 160.0
+		ride.comes_behind(_at(ride, d))
+		ride.begin()
+		var time := 0.0
+		var broke := INF
+		var out_s := INF
+		var clear_s := INF
+		var fell_s := INF
+		var least := INF
+		var went_by := false
+		var rolled := 0.0
+		while time < 40.0 and fell_s == INF:
+			time += 1.0 / hz
+			if plan != "rides" and out_s == INF and broke != INF and d > near.y - 1.0:
+				out_s = time
+			var held := out_s != INF and time < out_s + 10.0
+			var ball := foot
+			if out_s == INF:
+				d = minf(d + 24.0 / hz, trough.line.total)
+				ball = trough.line.at(d) + Vector3.UP
+			elif plan != "waits" or not held:
+				rolled += 12.0 / hz
+				ball = foot + way * minf(rolled, 45.0) if plan == "aside" else trough.ground_line.at(under - minf(rolled, 90.0)) + Vector3.UP
+			var lens := foot + Vector3.UP * 3.0 if plan == "lens" and held else ball
+			var soon: Array[Vector3] = [ball, lens]
+			ride.step(1.0 / hz, ball, trough.line.tangent(d) * 24.0)
+			var nearest := minf(ride.span_distance(half, ball), ride.span_distance(half, lens))
+			if nearest < TroughRide.SPAN_CLEAR_M:
+				clear_s = INF
+			elif clear_s == INF:
+				clear_s = time
+			var dropped := ride.drop_span(1.0 / hz, ball, soon)
+			if dropped == trough.break_span:
+				broke = time
+			elif dropped == half:
+				fell_s = time
+				least = nearest
+				went_by = ride.trough_front > near.y
+		var name := "(n) %s at %d Hz: " % [plan, hz]
+		t.check(name + "the far half breaks and the near half comes down", broke < INF and fell_s < INF, "%.1f and %.1f s" % [broke, fell_s])
+		t.check(name + "never within 20 m of the ball or the lens", fell_s < INF and least >= TroughRide.SPAN_CLEAR_M, "%.1f m" % least)
+		if plan == "rides":
+			t.check(name + "only behind the rider, with the water gone by", went_by and d - near.y >= TroughRide.SPAN_CLEAR_M, "%.1f m past, water %s" % [d - near.y, went_by])
+			continue
+		t.check(name + "within four seconds of being clear", fell_s - clear_s <= 4.0, "%.2f s" % (fell_s - clear_s))
+		t.check(name + "and no water falls through the gap", ride.bridge_gone() == Vector2(near.x, trough.spans[trough.break_span].y), str(ride.bridge_gone()))
+		if plan in ["waits", "lens"]:
+			t.check(name + "not while it is under it", fell_s < INF and fell_s >= out_s + 10.0, "%.1f s after it fell" % (fell_s - out_s))
+	var fresh := _ride()
+	t.check("(n) at %d Hz: a new ride has its whole bridge again" % hz, fresh.fallen.count(1) == 0 and fresh.bridge_gone() == Vector2.ZERO)
 
 
 # On the ground under this place on the trough.
@@ -502,6 +571,12 @@ func _no_ghost_water() -> void:
 		ride.step(0.01, _below(ride, edge + 30.0), Vector3.ZERO)
 	show.call(2.0)
 	t.check("(s) under a ball below the water still runs to the edge it pours from", _water_at(flood, 0).has(edge - 5.0) and flood.pour() > 0.5, "%s, %.2f" % [_water_at(flood, 0), flood.pour()])
+	ride.fallen[trough.break_span - 1] = 1
+	show.call(2.0)
+	var bridge := ride.bridge_gone()
+	var left := _water_at(flood, 0)
+	t.check("(s) with both halves of the bridge down nothing pours, and no water hangs between their ends", flood.pour() == 0.0 and left.has(bridge.x - 5.0 + fposmod(edge - bridge.x, 5.0))
+		and not left.any(func(d: float) -> bool: return d > bridge.x and d < bridge.y), "%s, %.2f" % [left, flood.pour()])
 	for i in trough.break_span + 1:
 		ride.fallen[i] = 1
 	show.call(2.0)
@@ -513,7 +588,7 @@ func _no_ghost_water() -> void:
 	t.check("(s) nor on a second ride, along the hollow", _water_at(flood, 0).is_empty() and flood.pour() == 0.0 and not _water_at(flood, 1).is_empty(), "%s, %.2f" % [_water_at(flood, 0), flood.pour()])
 	flood.free()
 	var code: String = TroughFlood.WATER.code
-	for line in ["torn < -tongue_m || back_m > body_m", "UV.x > gone_m.x && UV.x < gone_m.y"]:
+	for line in ["torn < -tongue_m || back_m > body_m", "UV.x > gone_m.x && UV.x < gone_m.y", "UV.x > bridge_gone_m.x && UV.x < bridge_gone_m.y"]:
 		t.check("(s) the shader leaves out %s" % line, code.contains(line))
 
 
@@ -522,12 +597,13 @@ func _water_at(flood: TroughFlood, sheet: int) -> Array:
 	var look: ShaderMaterial = (flood.get_node(["TroughWater", "GroundWater"][sheet]) as MeshInstance3D).material_override
 	var front := float(look.get_shader_parameter("front_m"))
 	var gone: Vector2 = look.get_shader_parameter("gone_m") if look.get_shader_parameter("gone_m") != null else Vector2.ZERO
+	var bridge: Vector2 = look.get_shader_parameter("bridge_gone_m") if look.get_shader_parameter("bridge_gone_m") != null else Vector2.ZERO
 	var trough := Trough.from_row(row)
 	var out := []
 	var d := fmod(trough.spans[trough.break_span].x, 5.0)
 	while d < trough.line.total:
 		# The foam is torn by up to 2.5 m either way.
-		if front - d + 2.5 >= -TroughRide.SURF_AHEAD_M and front - d <= TroughRide.BODY_M and not (d > gone.x and d < gone.y):
+		if front - d + 2.5 >= -TroughRide.SURF_AHEAD_M and front - d <= TroughRide.BODY_M and not (d > gone.x and d < gone.y) and not (d > bridge.x and d < bridge.y):
 			out.append(d)
 		d += 5.0
 	return out

@@ -128,6 +128,7 @@ func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float)
 	for i in 2:
 		_sheets[i].material_override.set_shader_parameter("front_m", _front_of(i, ride) if live else DRY_M)
 	_sheets[0].material_override.set_shader_parameter("gone_m", _gone(ride) if live else Vector2.ZERO)
+	_sheets[0].material_override.set_shader_parameter("bridge_gone_m", ride.bridge_gone() if live else Vector2.ZERO)
 	_shell.set_shader_parameter("front_m", ride.trough_front if live else DRY_M)
 	if live:
 		var slip := velocity.dot(ride.line().tangent(ride.line().locate(ball).x)) - FLOW_MPS
