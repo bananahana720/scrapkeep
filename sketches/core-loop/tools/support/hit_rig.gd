@@ -66,6 +66,8 @@ const CRAWL_FROM_M := 24.0
 const CRAWL_S := 20.0
 # After a blow has landed the ball is let go for this long, to see where it throws it.
 const THROWN_S := 1.0
+# Health at the start of a roll: no pack takes it all, and a tenth of it, which the ball's own heat costs, is no scripted kill.
+const HEALTH := 9000.0
 
 # Planted faults for the test: nobody sees the ball turn, or a mark that has appeared slides along with the ball.
 var blind_to_turns := false
@@ -75,7 +77,8 @@ var crew := false
 # Which stage's rules the machines and the hits follow.
 var stage := 1
 # What all rolls since the last clear() of it came to: packs met, seconds rolled, blows that cost something, health
-# lost, and how many ordinary blows on a ball at speed took no health, little or a lot.
+# lost, how many ordinary blows on a ball at speed took no health, little or a lot, and `refused`: ticks in which the
+# run let no blow count, which makes the health worthless.
 var took := {}
 # Lets the ball fly after each blow that lands and writes down where it went. Only for a ball that rolls straight.
 var lets_fly := false
@@ -133,7 +136,7 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	var beside: float = 0.0 if path == "at" else float(spec.beside)
 	var units := await _stand(tree, spec, stations, way, beside, path, TAU * ring)
 	game.run.stage = stage
-	game.run.set_max_hp(99999.0)
+	_bare_ball_in_an_unfinished_stage()
 	PackPressure.reset_for_tests()
 	PackMind.begin_stage(7, 1, _tries)
 	SideStep.begin_stage(7, 1, _tries)
@@ -187,6 +190,8 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 					unit.body.queue_free()
 		await tree.physics_frame
 		_tick += 1
+		if game.run.shielded():
+			took.refused = int(took.get("refused", 0)) + 1
 		for unit in units:
 			_watch(unit, spec, spin if path == "turn" else 0.0, pace)
 		if lets_fly and _flying.is_empty():
@@ -212,6 +217,15 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	if not _blows.is_empty():
 		_blows[0].hurt = _hurt
 	return _blows.filter(func(blow): return blow.answered) if answer != "" else _blows
+
+
+# Scrap from beaten machines would pay half of the later blows. AWAY is where the yard's beacon stands: a ball that waits
+# there between the rolls charges it, and once the gates are open no blow costs anything.
+func _bare_ball_in_an_unfinished_stage() -> void:
+	game.flow.beacon.duration = INF
+	game.run.armor_mode = false
+	game.run.set_max_hp(HEALTH)
+	game.run.hp = HEALTH
 
 
 # Nobody steers. How far it is then from where it would have rolled, how high it went and what speed it has left.

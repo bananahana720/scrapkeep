@@ -30,6 +30,9 @@ const PATHS := ["past", "at", "turn", "hand"]
 const PACES := [10.0, 14.0, 20.0, 28.0]
 
 
+var _refused := 0
+
+
 func _initialize() -> void:
 	SimClock.ticks = true
 	var game := Game.new()
@@ -65,7 +68,9 @@ func _run(game) -> void:
 				for pace in paces:
 					_say(kind, path, pace, await _rolls(rig, kind, path, pace))
 					_cost(kind, path, pace, rig)
-	quit(0)
+	if _refused > 0:
+		print("cost | WORTHLESS: in %d ticks no blow could cost anything" % _refused)
+	quit(1 if _refused > 0 else 0)
 
 
 func _rolls(rig, kind: String, path: String, pace: float, answer := "") -> Array:
@@ -74,6 +79,7 @@ func _rolls(rig, kind: String, path: String, pace: float, answer := "") -> Array
 	rig.throws.clear()
 	for i in int(_list("rolls", [1])[0]):
 		blows.append_array(await rig.roll(kind, path, pace, answer))
+	_refused += int(rig.took.get("refused", 0))
 	return blows
 
 
