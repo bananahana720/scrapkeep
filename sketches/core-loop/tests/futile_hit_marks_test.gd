@@ -171,7 +171,11 @@ func _keeps_its_paint() -> void:
 	await physics_frame
 	var rest := _paint_of(warden)
 	warden.flash()
-	_t.check("a Warden's own paint stays while a hit shows on it", not rest.is_empty() and _paint_of(warden) == rest)
+	# Its painted body follows the flash a frame later.
+	for i in 3:
+		await process_frame
+	_t.check("a Warden's own paint stays while a hit shows on it", not rest.is_empty() and _paint_of(warden) == rest
+		and warden.flash_amount() > 0.0)
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
 	_t.check("and it has that paint once the hit is over", _paint_of(warden) == rest)

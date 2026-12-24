@@ -3449,7 +3449,7 @@ func _update_warden_body(rec: Dictionary) -> void:
 				(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else FlashGuard.emit(seam)
 	var enamel := rec.materials.get("ancient_enamel") as StandardMaterial3D
 	if enamel != null:
-		var flash: float = float(warden.flash_amount())
+		var flash: float = float(warden.whole_flash_amount())
 		var body_col: Color = look_node.body_material.albedo_color
 		if absf(flash - float(rec.get("last_body_flash", -1.0))) > 0.002 or rec.get("last_body_albedo") != body_col:
 			rec["last_body_flash"] = flash
@@ -4069,7 +4069,7 @@ func _update_warden(rec: Dictionary) -> void:
 	var warden = rec.warden
 	var look_node = warden.look_node()
 	var kit_node = warden.kit_node()
-	var flash: float = warden.flash_amount()
+	var flash: float = warden.whole_flash_amount()
 	rec.base.rotation.y = look_node.jaws_node().rotation.y
 	rec.weak.scale = kit_node.open_node().scale
 	if rec.queen_hatch != null:

@@ -28,6 +28,18 @@ class FakeSpecial extends Node3D:
 		return [global_position, global_position + Vector3(6, 3, 0)]
 
 
+# A Warden as the posture listeners ask after it.
+class FakeWarden extends FakeSpecial:
+	func chunks_left() -> int:
+		return 4
+
+	func glances() -> int:
+		return 0
+
+	func posture() -> float:
+		return 100.0
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -168,7 +180,7 @@ func _run() -> void:
 	stunned.queue_free()
 	await _frames(2)
 	stars = fx.spawned.get("daze_halo", 0)
-	var warden := FakeSpecial.new()
+	var warden := FakeWarden.new()
 	warden.kind = "warden"
 	game.ctx.root.add_child(warden)
 	var follows: int = fx.alive_follows()

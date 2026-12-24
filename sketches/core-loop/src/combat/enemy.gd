@@ -2202,6 +2202,11 @@ func flash_amount() -> float:
 	return _flash
 
 
+# The flash a whole body may be washed with: none on one that takes its cream on the struck part only.
+func whole_flash_amount() -> float:
+	return 0.0 if _too_big_to_repaint() else _flash
+
+
 func strike_flashing() -> bool:
 	return _flash <= 0.0 and (_strike_held > 0.0 or _strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
 
