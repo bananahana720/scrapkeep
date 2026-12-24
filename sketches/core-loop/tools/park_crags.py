@@ -50,6 +50,7 @@ SAIL_HEM_M = 4.6  # so far down the cloth hangs before the stone
 FLOOR_M = 3.4  # rock less deep than this under a rim looks like floor
 HELD_M = 0.1  # so far past the last ground at full height the edge still holds a ball
 BALL_M = 1.0
+LEAN = 0.4  # metres out for a metre down under a flush rim, too steep to look like floor
 # Decks whose drawn rim ends where the ground holds a ball, each named by a place on it.
 FLUSH = {
     "park_islands": (
@@ -70,8 +71,10 @@ COARSER = (1, 2, 4, 8)  # further away the ground is drawn on every second, four
 
 def most_out(deep, under, flush=0.0):
     """How far stone may stand outside the rim, `deep` below it and `under` the net, where no ball flies. A `flush` rim
-    has none outside it for that many metres down."""
-    near = np.minimum(9.0, (0.05 if flush else 0.3) + 1.9 * np.sqrt(np.maximum(deep - flush, 0.0)))
+    has none outside it for that many metres down, and from there on no ledge that a ball could be meant to lie on."""
+    down = np.maximum(deep - flush, 0.0)
+    out = 1.9 * np.sqrt(down)
+    near = np.minimum(9.0, 0.05 + np.minimum(out, LEAN * down) if flush else 0.3 + out)
     return near + np.clip(under * 0.5, 0.0, 9.0)
 
 
@@ -184,7 +187,9 @@ def _add(field, owner, mine, xs, ys, zs, top, off, net_y, b, wide, soft, cuts, f
                         flat = abs(nu) * a + abs(nv) * c - gone - nu * u - nv * v + tilt_m * (d - 0.5 * (d0 + d1))
                         side = min(side, flat + 1.5 * past)
                 net = max(below - ys[j] + 0.2 * u, 0.0)
-                near = min(8.0, (0.05 if flush > 0.0 else 0.3) + 1.9 * np.sqrt(max(d - flush, 0.0))) * cap + 7.0 * net * net / (net * net + 900.0) + u * turn_cap - off[i, k]
+                out = 1.9 * np.sqrt(max(d - flush, 0.0))
+                out = 0.05 + min(out, LEAN * max(d - flush, 0.0)) if flush > 0.0 else 0.3 + out
+                near = min(8.0, out) * cap + 7.0 * net * net / (net * net + 900.0) + u * turn_cap - off[i, k]
                 h = max(1.6 - abs(side - near), 0.0) / 1.6
                 side = min(side, near) - h * h * 0.4
                 if head > 0.0:
