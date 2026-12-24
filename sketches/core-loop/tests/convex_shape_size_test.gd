@@ -11,7 +11,7 @@ const Winch := preload("res://src/combat/island_winch.gd")
 const Pump := preload("res://src/combat/warden_flume.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
-const MOST_CORNERS := 200
+const MOST_CORNERS := 150
 const ARENA_STAGES := [2, 4, 6]
 
 var _game
