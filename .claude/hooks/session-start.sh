@@ -1,5 +1,7 @@
 #!/bin/bash
-# Cloud sessions only: install the pinned native toolchain so headless Godot tests,
+# On a machine where scripts/engine-starter stands in front of the engine, GODOT_BIN names that starter, so a bare
+# start in a session cannot reach the player's saves.
+# Everything below that is for cloud sessions only: install the pinned native toolchain so headless Godot tests,
 # bot runs, Linux exports and Blender recipes run in the container.
 # tools/cloud/setup.sh owns the toolchain (Godot 4.7.2, templates, Blender 5.2.2 via bpy) and
 # is a no-op when the environment's setup script already cached it; scripts/cloud/blender
@@ -7,6 +9,12 @@
 set -euo pipefail
 
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
+  starter=$(command -v godot || true)
+  # macOS finds the file under both spellings. Import stamps there know the engine as Godot.
+  if [ -n "$starter" ] && [ -e "${starter%/*}/Godot" ]; then starter=${starter%/*}/Godot; fi
+  if [ -n "${CLAUDE_ENV_FILE:-}" ] && [ -n "$starter" ] && head -c 4096 "$starter" | tr -d '\0' | sed -n 2p | grep -q "^engine='"; then
+    printf 'export GODOT_BIN=%q\n' "$starter" >> "$CLAUDE_ENV_FILE"
+  fi
   exit 0
 fi
 
