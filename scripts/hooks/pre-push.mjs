@@ -15,8 +15,18 @@ import { lostAssets } from "../merge-lost-assets.mjs";
 
 const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
-export const HOOK_BUDGET_S = 9;
+export const HOOK_BUDGET_S = 60;
 export const HIGH_LOAD_RATIO = 0.5;
+
+export function quietFile(env = process.env, home = os.userInfo().homedir) {
+  return env.SCRAPKEEP_QUIET_FILE || path.join(home, ".cache", "scrapkeep-engine", "quiet-until");
+}
+
+export function quietUntil(file, now = Date.now()) {
+  if (!existsSync(file)) return null;
+  const until = Number(readFileSync(file, "utf8").trim()) * 1000;
+  return until > now ? new Date(until) : null;
+}
 
 export function isHighLoad({ loadStart, loadEnd, cpus }) {
   if (!Number.isFinite(cpus) || cpus <= 0) return false;
@@ -353,6 +363,15 @@ if (isMain(import.meta.url)) {
   const started = performance.now();
   const loadStart = os.loadavg()[0];
   const cpus = os.cpus().length;
+  const quiet = quietUntil(quietFile());
+  if (quiet) {
+    const time = quiet.toTimeString().slice(0, 5);
+    console.error(
+      `pre-push: REFUSED, this computer is measuring until ${time}. Nothing was checked`,
+    );
+    console.error("or sent. Push again after that time.");
+    process.exit(1);
+  }
   try {
     const opts = parseHookArgs(process.argv.slice(2));
     let files = [];

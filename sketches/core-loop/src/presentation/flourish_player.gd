@@ -270,8 +270,8 @@ func _has_card() -> bool:
 		return true
 	var row := Rows.row(id)
 	var on := String(row.get("on", ""))
-	# A card already up stays when a fight begins; one not yet up waits it out.
-	if not busy.holds(SLOT) and busy.fighting() and not (on in WIN_BEATS or on in FIGHT_BEATS):
+	# A card already up stays when a named fight begins; one not yet up waits it out.
+	if not busy.holds(SLOT) and busy.named_fight() and not (on in WIN_BEATS or on in FIGHT_BEATS):
 		return false
 	# STAGE, STORY, BOSS and VICTORY in ScreenBusy.Rank; a crew line or a phase line is a LINE.
 	var rank: int = busy.Rank.LINE
