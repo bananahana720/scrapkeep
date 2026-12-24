@@ -520,8 +520,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_loose_chunk = false
 	cinder_heat.reset()
 	cinder_heat.bind_field(_element_field())
-	if retry:
-		_class_picks_owed = 0
 	owe_picks(ctx.given.kept(PICKS))
 	Threat.follow_row(ctx.tuning)
 	Threat.Painter.warm_up(ctx.root)
