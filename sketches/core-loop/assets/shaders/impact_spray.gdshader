@@ -24,6 +24,12 @@ void vertex() {
 	seed = INSTANCE_CUSTOM.w;
 	float chip = 1.0 - step(0.5, family);
 	float flare = 1.0 - step(0.5, abs(family - 1.0));
+	// Wood and rock throw only pieces of themselves: no sparks, and half as many.
+	bool matter = form >= SPLINTER;
+	if (matter) {
+		chip = family < 0.5 || family > 2.5 ? 1.0 : 0.0;
+		flare = 0.0;
+	}
 	float duration = mix(mix(0.34, 0.68, seed), mix(0.13, 0.24, seed), flare);
 	duration = mix(duration, mix(0.51, 0.78, seed), chip);
 	progress = clamp(age / duration, 0.0, 1.0);
@@ -71,6 +77,11 @@ void vertex() {
 		vec3 n = cross(right, up);
 		light = abs(dot(n, normalize(eye + vec3(0.5, 0.85, -0.25))));
 		vec2 plate = vec2(0.44 + 0.30 * seed, 0.28 + 0.22 * fract(seed * 7.9));
+		if (form == SPLINTER) {
+			plate = vec2(0.09 + 0.10 * fract(seed * 7.9), 0.45 + 0.75 * seed);
+		} else if (form == RUBBLE) {
+			plate = vec2(0.20 + 0.26 * seed, 0.18 + 0.22 * fract(seed * 7.9));
+		}
 		pos += (right * q.x * plate.x + up * q.y * plate.y) * size * end;
 	} else {
 		vec3 along = normalize(velocity + gravity * t);
@@ -98,6 +109,10 @@ void vertex() {
 		pos += (side * q.x * width + along * (q.y - 0.30) * span) * size * end;
 		light = 1.0;
 	}
+	if (matter && chip < 0.5) {
+		fade = 0.0;
+		pos = MODEL_MATRIX[3].xyz;
+	}
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	particle_view = (VIEW_MATRIX * vec4(pos, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(particle_view, 1.0);
@@ -108,7 +123,16 @@ void fragment() {
 	vec3 hot = mix(vec3(0.45, 1.85, 2.95), vec3(4.8, 5.2, 5.6), heat);
 	vec3 col;
 	float alpha = fade;
-	if (form != 0 && (brief || family == 1.0)) {
+	if (form >= SPLINTER) {
+		// Dull, in the colour of the thing itself. A splinter breaks off slanted at both ends, a stone has cut corners.
+		float edge = form == SPLINTER
+			? max(abs(p.x), abs(p.y) + 0.22 * abs(p.x + 0.5 - seed) + 0.10 * sin(p.x * 9.0 + seed * 20.0))
+			: max(max(abs(p.x), abs(p.y)), max(0.72 * p.x - 0.70 * p.y, dot(p, vec2(-0.74, 0.62))));
+		if (edge > 0.96) { discard; }
+		float grain = form == SPLINTER ? step(0.62, fract(p.x * 1.7 + seed * 5.0)) : step(0.25, p.x * 0.5 + p.y);
+		col = accent.rgb * (0.50 + 0.42 * fract(seed * 13.7)) * (0.62 + 0.5 * light) * (1.0 - 0.24 * grain);
+		col = mix(col, accent.rgb * 0.16, step(form == SPLINTER ? 0.80 : 0.86, edge));
+	} else if (form != 0 && (brief || family == 1.0)) {
 		vec4 cut = cut_fragment(p, progress, seed, heat);
 		col = cut.rgb;
 		alpha *= cut.a;

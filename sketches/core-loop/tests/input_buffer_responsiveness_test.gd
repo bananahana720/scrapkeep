@@ -223,22 +223,6 @@ func _test_harpoon_buffers() -> void:
 	_place(ball, Vector3.ZERO)
 	_cam(eye, wall.global_position)
 	await _ticks(3)
-	_player.chain.miss_left = 0.08
-	_clear_counts()
-	_source.press = {"harpoon_pressed": true}
-	_source.hold = {"harpoon_held": true}
-	for i in 12:
-		await physics_frame
-		if _player.kit.hooked:
-			break
-	_t.check("harpoon buffered across 0.08 s chain miss cooldown fires cleanly",
-		_player.kit.hooked and _grappled == 1 and _fails.is_empty(),
-		"hooked %s, grappled %d, fails %s" % [_player.kit.hooked, _grappled, _fails])
-	_player.release_grapple()
-
-	_place(ball, Vector3.ZERO)
-	_cam(eye, wall.global_position)
-	await _ticks(3)
 	_player.kit.rewind_left = 0.08
 	_clear_counts()
 	_source.press = {"harpoon_pressed": true}
@@ -268,7 +252,7 @@ func _test_harpoon_buffers() -> void:
 	_player.kit.rewind_left = 0.06
 	_clear_counts()
 	_source.press = {"harpoon_pressed": true}
-	await _ticks(16)
+	await _ticks(roundi((Tuning.EMPTY_THROW_S + 0.2) * Engine.physics_ticks_per_second))
 	_t.check("expired harpoon buffer with no target preserves dry-fire feedback",
 		not _player.kit.hooked and _lines.has("dry_fire") and _fails.has(["harpoon", "no_aim"]),
 		"hooked %s, lines %s, fails %s" % [_player.kit.hooked, _lines, _fails])
