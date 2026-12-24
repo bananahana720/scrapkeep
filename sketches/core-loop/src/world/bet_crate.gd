@@ -6,6 +6,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const LensRoom := preload("res://src/world/lens_room.gd")
 const Lean := preload("res://src/core/lean.gd")
 const Shoved := preload("res://src/world/shoved.gd")
 const ODDS := 0.5
@@ -28,8 +29,6 @@ const RATTLES := 0.34
 const NEEDLE_SHAKES := 0.5
 const NEEDLE_RATE := 34.0
 const NEEDLE_REST := 4.5
-# The whole of it is gone when any of it is this near to the lens, and whole again from the second distance on.
-const LENS_M := Vector2(4.5, 6.5)
 
 var _hopper: Altar.Hopper
 var _signal: SalvageSignal
@@ -45,8 +44,6 @@ var _landed := false
 var _needle_rest := 0.0
 var _needle_kick := 0.0
 var _needle_s := 0.0
-var _views: Array[MeshInstance3D] = []
-var _faded := 0.0
 var _lamp: MeshInstance3D
 var _lamp_paint: ShaderMaterial
 var _body: Node3D
@@ -93,7 +90,9 @@ func build() -> void:
 	for rider: Node3D in [_hopper, _signal]:
 		_riders[rider] = rider.transform
 	_leans = [Lean.new(_body, ROCKS), Lean.new(_dial, RATTLES)]
-	_views.assign(find_children("*", "MeshInstance3D", true, false))
+	var views: Array[MeshInstance3D] = []
+	views.assign(find_children("*", "MeshInstance3D", true, false))
+	LensRoom.mount(self, BLOCKS, views)
 	_sync_state_visuals()
 
 
@@ -201,7 +200,6 @@ func _roll(cores: int) -> bool:
 func tick(delta: float) -> void:
 	_idle_clock += delta
 	_feel_ball(delta)
-	_make_way_for_lens()
 	if not rolling:
 		_shake_needle(delta)
 		_sync_state_visuals()
@@ -255,24 +253,6 @@ func _answer(ball: Vector3, velocity: Vector3, share: float) -> void:
 		lean.knock(push, share)
 	_needle_kick = NEEDLE_SHAKES * share
 	_needle_s = 0.0
-
-
-func _make_way_for_lens() -> void:
-	var lens := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if not is_instance_valid(lens):
-		return
-	var seen := to_local(lens.global_position)
-	var near := INF
-	for block in BLOCKS:
-		var half: Vector2 = block["half"]
-		near = minf(near, seen.distance_to(seen.clamp(Vector3(-half.x, block["low"], -half.y), Vector3(half.x, block["high"], half.y))))
-	var fade := snappedf(1.0 - smoothstep(LENS_M.x, LENS_M.y, near), 0.02)
-	if fade == _faded:
-		return
-	_faded = fade
-	for view in _views:
-		if is_instance_valid(view):
-			view.set_instance_shader_parameter("rout_fade", fade)
 
 
 func _shake_needle(delta: float) -> void:
