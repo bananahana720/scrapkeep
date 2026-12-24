@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled;
 
 // Dead clock towers far out in the cloud behind the last boss. A few windows and the clocks' faces still shine.
+#include "res://assets/shaders/bank_within.gdshaderinc"
 #include "res://assets/park/highdraft_surface.gdshaderinc"
 #include "res://assets/shaders/far_pillar.gdshaderinc"
 
@@ -34,4 +35,5 @@ void fragment() {
 	vec3 seen = mix(base * light, base * light * 0.35, clamp(shines * 2.0, 0.0, 1.0));
 	seen += lights * (window * window_colour * 4.5 + clock * clock_colour * 1.6);
 	ALBEDO = seen_from_afar(seen, place, CAMERA_POSITION_WORLD, TIME);
+	ALBEDO = behind_bank(ALBEDO, VERTEX, INV_VIEW_MATRIX);
 }

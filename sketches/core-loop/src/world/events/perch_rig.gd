@@ -38,6 +38,17 @@ const FLARE_TO_Y := 17.0
 const FLARE_IN_X := -12.0
 const FLARE_OUT_X := 3.0
 const FLARE_Z := 1.95
+# The cup of a post stands this far below the middle of the hand that sits in it: his palm lies in its rim, and his
+# fingers hang over it. A neck carries it from the tip of the stone, above the place where a hook takes the post.
+const CUP_DOWN_M := 4.0
+const NECK_M := 3.4
+const NECK_TIP_M := 0.6
+const NECK_TOP_M := 2.3
+const NECK_BRONZE := Color(0.74, 0.68, 0.6)
+# A hand this near opens a cup. An open cup waits until no ball is this near its middle before it closes.
+const CUP_HAND_M := 10.0
+const CUP_ROOM_M := 7.5
+const CUP_MIDDLE_M := 2.0
 const CAGE := preload("res://assets/models/world_three/crown_perch_cage.glb")
 const ARROW := preload("res://assets/models/world_three/crown_post_arrow.glb")
 const LEFT := preload("res://assets/models/world_three/crown_spire_left.glb")
@@ -51,17 +62,84 @@ var _climbing := false
 var _crack: ShaderMaterial
 var _glass: MeshInstance3D
 var _lamps: Array[MeshInstance3D] = []
+var _cups: Array[Node3D] = []
 # The bolts of glass in the two feet, down where the ball sees them.
 var _foot_glass: Array[BaseMaterial3D] = []
 var _lit := paint(ION)
 var _dark := paint(Color("334558"))
 
 
-func setup(posts: Array[Vector3], top: Vector3) -> void:
+# The cups stand on their posts from the start of the park. `hand_y` is the height of the hand's middle on a post.
+func raise_posts(posts: Array[Vector3], hand_y: float) -> void:
 	for foot in posts:
-		var cage := _part(CAGE, self)
-		cage.global_position = Vector3(foot.x, top.y - 6.0, foot.z)
-		_lamps.append(cage.find_child("Lamp", true, false))
+		var cup := _part(CAGE, self)
+		cup.global_position = Vector3(foot.x, hand_y - CUP_DOWN_M, foot.z)
+		_lamps.append(cup.find_child("Lamp", true, false))
+		var body := StaticBody3D.new()
+		body.name = "Solid"
+		body.collision_layer = 0
+		var ribs := CollisionShape3D.new()
+		ribs.shape = (cup.find_child("Cage", true, false) as MeshInstance3D).mesh.create_trimesh_shape()
+		body.add_child(ribs)
+		var neck := _neck(cup)
+		var stem := CollisionShape3D.new()
+		stem.shape = neck.mesh.create_convex_shape()
+		stem.position = neck.position
+		body.add_child(stem)
+		cup.add_child(neck)
+		cup.add_child(body)
+		_cups.append(cup)
+	light_post(-1)
+
+
+static func _neck(cup: Node3D) -> MeshInstance3D:
+	var neck := MeshInstance3D.new()
+	neck.name = "Neck"
+	var horn := CylinderMesh.new()
+	horn.top_radius = NECK_TOP_M
+	horn.bottom_radius = NECK_TIP_M
+	horn.height = NECK_M
+	horn.radial_segments = 12
+	horn.rings = 0
+	neck.mesh = horn
+	neck.position.y = 0.2 - NECK_M * 0.5
+	# The cup's own bronze, darker, laid on without a seam.
+	var bronze := (cup.find_child("Cage", true, false) as MeshInstance3D).get_surface_override_material(0).duplicate() as BaseMaterial3D
+	bronze.albedo_color = NECK_BRONZE
+	bronze.uv1_triplanar = true
+	bronze.uv1_scale = Vector3.ONE * 0.5
+	neck.material_override = bronze
+	return neck
+
+
+func has_posts() -> bool:
+	return not _cups.is_empty()
+
+
+# The cup of the post that goes over here, or null. It falls as the post does and never turns solid again.
+func let_go(foot: Vector3) -> Node3D:
+	for cup in _cups:
+		if Vector2(cup.global_position.x - foot.x, cup.global_position.z - foot.z).length() < 1.0:
+			(cup.get_node("Solid") as StaticBody3D).collision_layer = 0
+			_cups.erase(cup)
+			return cup
+	return null
+
+
+# An empty cup is solid, whatever a ball does. Under the hand it lets the ball and its hook through to him, and once he
+# has left it closes only when no ball is in it.
+func hold(hand: Vector3, ball: Vector3) -> void:
+	for cup in _cups:
+		var middle := cup.to_global(Vector3.UP * CUP_MIDDLE_M)
+		var body := cup.get_node("Solid") as StaticBody3D
+		if middle.distance_to(hand) <= CUP_HAND_M:
+			body.collision_layer = 0
+		elif middle.distance_to(ball) > CUP_ROOM_M:
+			body.collision_layer = 1
+
+
+# The lightning that jumps from post to post.
+func string_links() -> void:
 	light_post(0)
 	var mesh := BoxMesh.new()
 	var white := paint(BOLT)
@@ -258,6 +336,18 @@ static func _part(scene: PackedScene, parent: Node3D) -> Node3D:
 			_fade(mat)
 			part.set_surface_override_material(i, mat)
 	return piece
+
+
+# Detach the lenses and their surface overrides before their RIDs retire.
+static func strip(owner: Node3D) -> void:
+	for mesh: MeshInstance3D in owner.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = null
+		for i in mesh.get_surface_override_material_count():
+			mesh.set_surface_override_material(i, null)
+
+
+func _exit_tree() -> void:
+	strip(self)
 
 
 static func paint(tint: Color) -> StandardMaterial3D:

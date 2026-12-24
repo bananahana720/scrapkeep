@@ -11,6 +11,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const BeatRows := preload("res://src/world/beat_rows.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const WorkTick := preload("res://src/core/work_tick.gd")
+const LateSight := preload("res://src/world/late_sight.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HZ := 90.0
@@ -20,6 +21,12 @@ const CROWN := 6
 var t := T.new("work_tick_park_test")
 var g
 var eye := Camera3D.new()
+
+
+# The player always sees the machine, so only the beat keeps a late tick away.
+class AllEyes extends LateSight:
+	func step(_delta: float, _ctx, _camera: Camera3D) -> bool:
+		return true
 
 
 func _initialize() -> void:
@@ -39,6 +46,7 @@ func _run() -> void:
 	g.flow.press_start()
 	g.flow.choose_class(0)
 	await physics_frame
+	g.world.tick_watch.sight = AllEyes.new()
 	await _enter(1)
 	t.check("the first park has no tick", not g.ctx.work_tick.kept() and not g.ctx.work_tick.going())
 	await _enter(ISLANDS)

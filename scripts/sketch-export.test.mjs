@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -832,6 +832,26 @@ test("isolatedXdgEnv and withIsolatedXdg isolate XDG dirs and clean up on return
   } finally {
     rmSync(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test("withIsolatedXdg has the export templates in place before the first engine start", async () => {
+  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), "sketch-export-test-"));
+  try {
+    const templates = path.join(tmpRoot, "templates");
+    mkdirSync(templates);
+    await withIsolatedXdg(
+      async (env) => {
+        const linked = path.join(env.XDG_DATA_HOME, "godot", "export_templates");
+        assert.equal(realpathSync(linked), realpathSync(templates));
+      },
+      { baseEnv: {}, tmpRoot, templates },
+    );
+    assert.ok(existsSync(templates));
+  } finally {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  }
+  const source = readFileSync(new URL("./sketch-export.mjs", import.meta.url), "utf8");
+  assert.match(source, /\{ templates \},?\s*\);/);
 });
 
 test("winProofEnv passes SCRAPKEEP_REPO_ROOT beside isolated XDG dirs and playWinProof uses it", () => {
