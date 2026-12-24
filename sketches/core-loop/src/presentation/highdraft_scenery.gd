@@ -1656,7 +1656,6 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 	var wheels: Array[Transform3D] = []
 	var frames: Array[Transform3D] = []
 	var ropes: Array[Transform3D] = []
-	var wall_skirts: Array[Transform3D] = []
 	var fallback_masts: Array[Transform3D] = []
 	var has_mast_glb := ResourceLoader.exists(HD_DIR + "hd_mast.glb")
 
@@ -1685,17 +1684,12 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 			var out_v: Vector2 = across * side
 			for i in edge_count:
 				var u := -half_l + (float(i) + 0.5) * edge_step
-				if gap_side != 0.0 and signf(side) == signf(gap_side) and absf(u - gap_at) < (gap_outer - 8.0):
+				if gap_side != 0.0 and signf(side) == signf(gap_side) and absf(u - gap_at) < gap_outer + edge_step * 0.5 - 2.0:
 					continue
 				if is_raft and side > 0.0:
 					continue
 				var p2: Vector2 = at + along * u + out_v * (half_w - 0.6)
-				var py := _height(ground, map, p2.x, p2.y)
-				var xf := _oriented_xf(Vector3(p2.x, py + 0.12, p2.y), Vector3(along.x, 0.0, along.y), Vector3(out_v.x, 0.0, out_v.y))
-				if is_raft:
-					deck_edges.append(xf)
-				else:
-					edges.append(xf)
+				(deck_edges if is_raft else edges).append(_rim_xf(ground, map, p2, along * edge_step, out_v))
 
 		if is_raft:
 			# Front/back timber deck edges on the side rafts.
@@ -1732,17 +1726,11 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				end_xf.basis = end_xf.basis.scaled_local(Vector3(1.12, 1.0, 1.0))
 				ends.append(end_xf)
 
-			# Weathered canvas skirt covering the sheer south drop-off face down into the clouds.
-			var skirt_tiles := maxi(1, int(floor(float(sz[2]) / 24.0)))
-			var skirt_step := float(sz[2]) / float(skirt_tiles)
-			for sj in skirt_tiles:
-				var sw := -half_w + (float(sj) + 0.5) * skirt_step
-				var sp2: Vector2 = at - along * (half_l + 1.15) + across * sw
-				var top_y := _height(ground, map, sp2.x, sp2.y) + 0.55
-				var drop_h := maxf(top_y - 2.0, 24.0)
-				var sk_xf := _oriented_xf(Vector3(sp2.x, top_y - drop_h * 0.5, sp2.y), Vector3(across.x, 0.0, across.y), Vector3(-along.x, 0.0, -along.y))
-				sk_xf.basis = sk_xf.basis.scaled_local(Vector3(skirt_step * 1.1, drop_h, 1.8))
-				wall_skirts.append(sk_xf)
+			# The bolt rope along the near end, where the cloth hangs over the stone.
+			for sj in w_tiles:
+				var sw := -half_w + (float(sj) + 0.5) * w_step
+				var sp2: Vector2 = at - along * (half_l - 0.6) + across * sw
+				edges.append(_rim_xf(ground, map, sp2, across * w_step, -along))
 
 			# Landing aprons sloping down off the south drop-off shoulders (hides sheer heightfield cliff).
 			for w_off in [-68.0, -48.0, -28.0, 28.0, 48.0, 68.0]:
@@ -1827,10 +1815,15 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 		cord_mat.albedo_color = Color(0.42, 0.36, 0.30)
 		cord_mat.roughness = 0.92
 		_add_mm(parent, "CanopyRopes", cord, cord_mat, ropes)
-	if not wall_skirts.is_empty():
-		var skirt_mesh := BoxMesh.new()
-		skirt_mesh.size = Vector3.ONE
-		_add_mm(parent, "CanopyWallSkirts", skirt_mesh, Finishes.hung_sailcloth(), wall_skirts)
+
+
+# A tile of the rim, tilted the way the rim runs between its two ends.
+static func _rim_xf(ground: Callable, map, at: Vector2, run: Vector2, out: Vector2) -> Transform3D:
+	var a := at - run * 0.5
+	var b := at + run * 0.5
+	var low := _height(ground, map, a.x, a.y)
+	var high := _height(ground, map, b.x, b.y)
+	return _oriented_xf(Vector3(at.x, (low + high) * 0.5 + 0.12, at.y), Vector3(run.x, high - low, run.y).normalized(), Vector3(out.x, 0.0, out.y))
 
 
 static func _oriented_xf(origin: Vector3, x_axis: Vector3, z_axis: Vector3) -> Transform3D:
