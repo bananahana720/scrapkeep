@@ -40,9 +40,16 @@ const WINCH_HELD_S := 0.5
 const LETGO_WORD := "LET GO"
 # The hook's key on a thing that only a held pull opens (Warden.held_pull). The ring round it is that pull: it fills while the
 # key is down, runs empty when the hook came off too soon and closes when it is done. Before the hook is in there is the key
-# alone. After two pulls it stays away.
+# alone. After two pulls it stays away. While a pull would do nothing the ring is empty and grey and the key is dim, and the
+# word asks to wait only where waiting helps.
 const PULL := "pull"
 const PULL_WORD := "HOLD"
+const PULL_WAIT := "WAIT"
+const PULL_DIM := 0.4
+# A dark wheel cannot be aimed at, so there the mark comes with the look this near to its edge, in degrees, and goes beyond the
+# second one.
+const PULL_LOOK_IN := 7.0
+const PULL_LOOK_OUT := 10.0
 const PULL_LEARNED := 2
 const PULL_R := 39.0
 const PULL_RING := 9.0
@@ -571,20 +578,30 @@ func _read_pull(delta: float) -> Dictionary:
 		_pull_lost = PULL_LOST_S
 	if _pull["on"]:
 		_pull_lost = 0.0
-	_pull_ring = 1.0 if _pull_done > 0.0 else (_pull["share"] if _pull["on"] else move_toward(_pull_ring, 0.0, delta / PULL_EMPTIES_S))
+	var works: bool = _pull["on"] and not _pull["dark"]
+	_pull_ring = 1.0 if _pull_done > 0.0 else (_pull["share"] if works else move_toward(_pull_ring, 0.0, delta / PULL_EMPTIES_S))
 	if _pull["there"]:
 		_pull_at = _ring_on(warden, warden.global_position)
 	var cam: Camera3D = game.camera.cam
 	var room := cam.get_viewport().get_visible_rect().grow(-(PULL_LEAVES if _pull_seen else PULL_ENTERS))
 	_pull_seen = _pull_at.is_finite() and not cam.is_position_behind(_pull_at) and room.has_point(cam.unproject_position(_pull_at))
-	# Before the hook is in, the key stands there only while a press would take that place.
-	_pull_near = _pull["there"] and is_same(game.player.kit.aim.get("body"), warden)
+	# Before the hook is in, the key stands there only while a press would take that place, or while it is dark and looked at.
+	_pull_near = _pull["there"] and (is_same(game.player.kit.aim.get("body"), warden) or (_pull["dark"] and _looked_at(warden)))
 	if _pull_done <= 0.0 and (_pull["times"] >= PULL_LEARNED or not (_pull["on"] or _pull_lost > 0.0 or (_pull_near and _pull_seen))):
 		return {}
 	var word := ""
 	if _pull_done <= 0.0 and _pull["times"] == 0:
 		word = LETGO_WORD if _pull["let_go"] else PULL_WORD
+		if _pull["dark"]:
+			word = PULL_WAIT if _pull["comes_back"] else ""
 	return {"on": _pull["on"], "at": _pull_at, "word": word}
+
+
+func _looked_at(warden: Node3D) -> bool:
+	var kit = game.player.kit
+	var to: Vector3 = warden.global_position - kit.look_from
+	var beside: float = kit.look.angle_to(to) - atan(warden.radius / maxf(to.length(), 0.1))
+	return beside < deg_to_rad(PULL_LOOK_OUT if _pull_near else PULL_LOOK_IN)
 
 
 func _hump_ahead() -> Vector3:
@@ -597,13 +614,13 @@ func _hump_ahead() -> Vector3:
 	return Vector3.INF
 
 
-# The mark of a held pull as it stands on the screen: how full its ring is, and whether it is grey, closed or asks for the
-# release. Empty: there is none.
+# The mark of a held pull as it stands on the screen: how full its ring is, and whether it is grey, closed, asks for the
+# release or says that a pull does nothing now. Empty: there is none.
 func pull_mark() -> Dictionary:
 	if not visible or not shown.any(func(prompt): return prompt["verb"] == PULL and _seen(prompt)):
 		return {}
 	return {"ring": _pull_ring, "done": _pull_done > 0.0, "lost": _pull_done <= 0.0 and not _pull.get("on", false),
-			"let_go": _pull_done <= 0.0 and _pull.get("let_go", false)}
+			"let_go": _pull_done <= 0.0 and _pull.get("let_go", false), "dark": _pull_done <= 0.0 and _pull.get("dark", false)}
 
 
 func prompt_point(verb: String) -> Vector3:
@@ -1109,12 +1126,15 @@ func _draw_pull(canvas: Node2D, placed: Dictionary) -> void:
 	UiDraw.steel_plate(canvas, bounds.grow_individual(PLATE_PAD * 0.7, PLATE_PAD * 0.7, PLATE_PAD if placed.word == "" else PLATE_PAD + 3.0, PLATE_PAD * 0.7))
 	var mark := pull_mark()
 	var step_a := TAU / PULL_DASHES
-	# Before the hook is in, the wheel wears the only ring.
-	for i in PULL_DASHES if _pull.get("on", false) or _pull_ring > 0.0 else 0:
-		canvas.draw_arc(Vector2.ZERO, PULL_R, i * step_a - PI * 0.5 + step_a * 0.25, i * step_a - PI * 0.5 + step_a * 0.75, 4, Color(cream, 0.6), 3.0, true)
+	var dark: bool = mark.get("dark", false)
+	# Before the hook is in, the wheel wears the only ring, and a dark wheel has none.
+	for i in PULL_DASHES if _pull.get("on", false) or _pull_ring > 0.0 or dark else 0:
+		canvas.draw_arc(Vector2.ZERO, PULL_R, i * step_a - PI * 0.5 + step_a * 0.25, i * step_a - PI * 0.5 + step_a * 0.75, 4,
+				EventKinds.line_color("dry_fire") if dark else Color(cream, 0.6), 3.0, true)
+	var key_color := Color(cream, PULL_DIM) if dark else cream
 	if _pull_ring > 0.0:
 		canvas.draw_arc(Vector2.ZERO, PULL_R, -PI * 0.5, -PI * 0.5 + TAU * _pull_ring, 48,
-				EventKinds.line_color("dry_fire") if mark.get("lost", false) else EventKinds.role_color("amber"), PULL_RING, true)
+				EventKinds.line_color("dry_fire") if dark or mark.get("lost", false) else EventKinds.role_color("amber"), PULL_RING, true)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * PULL_ZOOM)
 	if mark.get("done", false):
 		canvas.draw_polyline(PackedVector2Array([Vector2(-12.0, 1.0), Vector2(-4.0, 9.0), Vector2(12.0, -9.0)]), cream, 5.0, true)
@@ -1122,12 +1142,12 @@ func _draw_pull(canvas: Node2D, placed: Dictionary) -> void:
 		var up: bool = mark.get("let_go", false)
 		var fit := minf(1.0, 34.0 / Keycap.size_of(placed.glyph, PULL_KEY_H).x)
 		canvas.draw_set_transform(Vector2(0.0, 1.0 if up else 5.0) * PULL_ZOOM, 0.0, Vector2.ONE * fit * PULL_ZOOM)
-		Keycap.draw(canvas, Vector2.ZERO, placed.glyph, cream if Keycap.is_mouse(placed.glyph) else UiTokens.INK, PULL_KEY_H, cream, cream.darkened(0.35))
+		Keycap.draw(canvas, Vector2.ZERO, placed.glyph, key_color if Keycap.is_mouse(placed.glyph) else UiTokens.INK, PULL_KEY_H, key_color, Color(cream.darkened(0.35), key_color.a))
 		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * PULL_ZOOM)
-		canvas.draw_line(Vector2(-11.0, 19.0), Vector2(11.0, 19.0), cream, 3.0)
+		canvas.draw_line(Vector2(-11.0, 19.0), Vector2(11.0, 19.0), key_color, 3.0)
 		var root := -13.0 if up else -20.0
 		var point := -20.0 if up else -10.0
-		canvas.draw_colored_polygon(PackedVector2Array([Vector2(-7.0, root), Vector2(7.0, root), Vector2(0.0, point)]), cream)
+		canvas.draw_colored_polygon(PackedVector2Array([Vector2(-7.0, root), Vector2(7.0, root), Vector2(0.0, point)]), key_color)
 	canvas.draw_set_transform(Vector2.ZERO)
 	if placed.word != "":
 		UiDraw.text(canvas, PULL_R + PULL_RING * 0.5 + 5.0, 0.0, placed.word, WORD_SIZE, cream)

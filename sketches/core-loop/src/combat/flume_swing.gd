@@ -127,6 +127,11 @@ func catch_crest() -> void:
 	_wait_for_ride = false
 
 
+# The wheel is up and comes down without the ball doing anything for it.
+func comes_down() -> bool:
+	return return_left > 0.0 and not _wait_for_ride
+
+
 # Whether going round this way winds the pump. `spin` is offset x motion.
 func winds(spin: float) -> bool:
 	return turn == 0.0 or signf(spin) == turn

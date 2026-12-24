@@ -96,6 +96,13 @@ var _bank_reach := true
 const KEEPS_S := 0.4
 var _keeps := 0.0
 var _takes_line := true
+# The ball on the line goes round the way that winds nothing. It counts after this long, from the speed on that a pull needs,
+# and is over after so long below the lower speed or the right way round.
+const WRONG_SHOWS := 0.3
+const WRONG_GOES := 0.2
+const WRONG_STAYS := 5.0
+var _wrong := false
+var _wrong_for := 0.0
 var _turning := false
 var _wound_from := 0.0
 var _on_line := false
@@ -347,6 +354,7 @@ func step(w, dt: float) -> void:
 			_log(w, "roll")
 		while not _after.is_empty() and clock >= _after[0].at:
 			_log(w, _after.pop_front().event)
+	_watch_way(dt, offset, v)
 	_hold_helpers(w, swing.hooked or swing.unproven() or swing.phase == 3 or w.staggered())
 	_water(w, dt, ball, v)
 	_touch_skirt(w, offset, v)
@@ -426,6 +434,17 @@ func step(w, dt: float) -> void:
 			_hurt(w, "vent", rel.normalized())
 	if not swing.hooked and _offer_changed(w):
 		_offer(w)
+
+
+func _watch_way(dt: float, offset: Vector2, v: Vector3) -> void:
+	var spin := offset.normalized().cross(Vector2(v.x, v.z))
+	var against := swing.hooked and not swing.ready() and not swing.winds(spin) and absf(spin) >= (WRONG_STAYS if _wrong else Swing.MIN_ACROSS)
+	_wrong_for = _wrong_for + dt if against != _wrong else 0.0
+	if not swing.hooked:
+		_wrong = false
+	elif _wrong_for >= (WRONG_GOES if _wrong else WRONG_SHOWS) - 0.0001:
+		_wrong = not _wrong
+		_wrong_for = 0.0
 
 
 func _offer_changed(w) -> bool:
@@ -649,10 +668,10 @@ func plate_targets(warden) -> Array[Dictionary]:
 
 # See Warden.held_pull(). In the last round whoever holds on is swung in, so there nothing asks for the release.
 func held_pull(w) -> Dictionary:
-	if not swing.hooked and (w.staggered() or not w.harpoon_anchor or w.hp <= 0.0):
-		return {"on": false, "there": false, "share": 0.0, "let_go": false, "times": pulls_done}
-	return {"on": swing.hooked, "there": true, "share": swing.pull_share(), "let_go": swing.ready() and swing.phase < 3,
-			"times": pulls_done}
+	var there: bool = swing.hooked or (w.hp > 0.0 and not w.staggered())
+	var dark: bool = there and (_wrong if swing.hooked else not w.harpoon_anchor)
+	return {"on": swing.hooked, "there": there, "share": swing.pull_share(), "let_go": swing.ready() and swing.phase < 3,
+			"times": pulls_done, "dark": dark, "comes_back": dark and swing.comes_down()}
 
 
 # The wheel, or the mouth while it stands open: wherever plate_targets() has its mark and a line would hold.

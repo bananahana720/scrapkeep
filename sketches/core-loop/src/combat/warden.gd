@@ -580,9 +580,9 @@ func hook_keeps_line() -> bool:
 	return mount_driver != null and mount_driver.has_method("laid_open")
 
 
-# What only a held pull opens. Empty: this one asks for none. "there": there is something to pull now. "on": the hook is
+# What only a held pull opens. Empty: this one asks for none. "there": there is something to pull, lit or dark. "on": the hook is
 # in it. "share": how far this pull has come, 1 when it is done. "let_go": it is done and waits for the release.
-# "times": pulls done in this fight.
+# "times": pulls done in this fight. "dark": a pull does nothing now, whatever the key does. "comes_back": and that ends by itself.
 func held_pull() -> Dictionary:
 	return mount_driver.held_pull(self) if mount_driver != null and mount_driver.has_method("held_pull") else {}
 
