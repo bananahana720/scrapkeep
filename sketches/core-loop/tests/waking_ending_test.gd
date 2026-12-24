@@ -1,4 +1,5 @@
 # smoke: timeout=600s
+# PLANT --plant-hang -> [whoever never looks waits a second at most for the bolt, and the knock is no later for it]
 # PLANT --plant-late-answer -> [the first sound comes within a second of the last blow, the first light comes within a second of the last blow, the machine gives way within a second of the last blow]
 # PLANT --plant-still-fights -> [nothing in the hall looks like a target after the win]
 extends SceneTree
@@ -25,6 +26,7 @@ var game
 var boss
 var waited_out := {"pick": 0, "knock": 0}
 var seen_at := {"pick": 0, "knock": 0}
+var longest := {"wait": 0.0, "knock": 0.0}
 
 
 func _initialize() -> void:
@@ -44,7 +46,8 @@ func _run() -> void:
 	# The ball rolls away over the whole hall and nobody turns the view after the machine.
 	t.check("the machine is seen picking up its bolt in a third of the rides", seen_at.pick >= 4, "%d of 12" % seen_at.pick)
 	t.check("the hop of the bolts is seen, or comes after a second", seen_at.knock >= 8 and seen_at.knock + waited_out.knock == 12, "seen %d, waited out %d" % [seen_at.knock, waited_out.knock])
-	t.check("every check was reached", t.checks == 55, "%d of 55" % t.checks)
+	t.check("whoever never looks waits a second at most for the bolt, and the knock is no later for it", longest.wait < Finale.HELD_PICK + 0.05 and longest.knock < Finale.KNOCK + Finale.HELD + 0.1, str(longest))
+	t.check("every check was reached", t.checks == 56, "%d of 56" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -118,6 +121,9 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	var stood := Vector3.INF
 	var strayed := 0.0
 	var held := 0.0
+	var pick_held := 0.0
+	var watched := 0.0
+	var rolled := ""
 	var rock := 0.0
 	var turned := 0.0
 	var stirred := 0.0
@@ -126,18 +132,27 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 		var before: float = boss.seating()
 		if T.plant_active("--plant-old-place"):
 			boss.stage_at = (game.player.shown_position() - boss.arena_center()) * Vector3(1, 0, 1) + way * 20.0
+		if T.plant_active("--plant-hang") and clock > 2.4:
+			boss.set_physics_process(clock > 4.4)
 		await physics_frame
 		clock += 1.0 / Engine.physics_ticks_per_second
 		turned = maxf(turned, absf(angle_difference(yaw, game.ctx.camera.yaw)))
 		var now: float = boss.seating()
-		if now == before and before < Finale.KNOCK:
+		if now == before and before < Finale.SPRING:
+			pick_held += 1.0 / Engine.physics_ticks_per_second
+		elif now == before and before < boss.knock_due():
 			held += 1.0 / Engine.physics_ticks_per_second
+		watched += float(now >= Finale.SPRING and now < Finale.PLACE and _shown(eye, "pick")) / Engine.physics_ticks_per_second
+		for at: float in [2.6, 3.6, 5.1]:
+			if clock >= at and clock - 1.0 / Engine.physics_ticks_per_second < at:
+				rolled += ", ball at %.1f s %s" % [at, _polar(game.player.shown_position())]
 		if now >= Finale.SPRING and now < Finale.PLACE and not passed.has("pick") and _shown(eye, "pick"):
 			passed["pick"] = true
 			seen_at.pick += 1
-		for beat: Array in [["knock", Finale.KNOCK]]:
+		for beat: Array in [["knock", boss.knock_due()]]:
 			if before < beat[1] and now >= beat[1]:
 				passed[beat[0]] = _shown(eye, beat[0])
+				longest.knock = maxf(longest.knock, clock)
 				seen_at[beat[0]] += int(passed[beat[0]])
 				waited_out[beat[0]] += int(not passed[beat[0]] and held >= Finale.HELD - 0.05)
 		if now < Finale.GO:
@@ -154,7 +169,14 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	t.check("the blow finds it where it stood, and it does not stir: %s" % name, stirred < 0.05, "%.2f m" % stirred)
 	t.check("once aside it stands still: %s" % name, strayed < 0.05, "%.2f m" % strayed)
 	t.check("the view is left alone: %s" % name, turned < 0.02, "%.3f rad" % turned)
-	print("RIDE %s: pick %s, knock %s after %.1f s, whole %.1f s, place %.0f m out" % [name, passed.get("pick"), passed.get("knock"), held, clock, Vector2(stood.x - boss.arena_center().x, stood.z - boss.arena_center().z).length()])
+	longest.wait = maxf(longest.wait, pick_held)
+	print("RIDE %s: pick %s after a wait of %.2f s, watched %.1f s, knock %s after %.1f s, whole %.1f s, place %s%s" % [name, passed.get("pick"), pick_held, watched, passed.get("knock"), held, clock, _polar(stood), rolled])
+
+
+# How far out and at which angle round the hall, to set two rides side by side.
+func _polar(at: Vector3) -> String:
+	var off: Vector3 = at - boss.arena_center()
+	return "%.0f m out at %.0f deg" % [Vector2(off.x, off.z).length(), rad_to_deg(atan2(off.x, off.z))]
 
 
 # Asked of the camera itself, not of the rule the scene goes by.

@@ -771,6 +771,11 @@ func scene_running() -> bool:
 	return _finale.running() and not _finale.over()
 
 
+# When the knock from below is asked for, on the scene's own clock (seating()).
+func knock_due() -> float:
+	return _finale.knock_at()
+
+
 # Where the player may leave once the fight is won, INF before.
 func way_out_at() -> Vector3:
 	return _sieve.way_out_at() if is_instance_valid(_sieve) else Vector3.INF
