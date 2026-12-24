@@ -61,7 +61,8 @@ void fragment() {
 	float inked = mix(1.0, worn_ink, worn);
 	float direct_ink = clamp(edge_ink * ink_strength * 0.94, 0.0, 0.94) * inked;
 	vec3 cool_tint = mix(vec3(1.0), vec3(0.84, 0.90, 0.96), clamp(metal_boost, 0.0, 1.0));
-	vec3 base_col = ALBEDO * body_tone * cool_tint * mix(0.40, 1.04, hemi);
+	// The body tone is for the glow look; bare metal has no glow to make up for it.
+	vec3 base_col = ALBEDO * mix(body_tone, 1.0, worn) * cool_tint * mix(0.40, 1.04, hemi);
 	float pale = min(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) * 1.5, 1.0);
 	base_col = mix(base_col, clean_color.rgb * mix(clean_dark, 1.0, pale) * mix(0.75, 1.0, hemi), clean);
 	ALBEDO = mix(base_col, vec3(0.045, 0.055, 0.052), direct_ink);
