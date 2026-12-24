@@ -10,8 +10,9 @@ const MIXTAPE := RadioTakes.MIXTAPE
 # The station changes at the first end of a song after this long: one of two minutes or more plays once, a shorter one
 # comes round whole.
 const AIRTIME := 110.0
-# How long before a song's last note the next one is chosen, so that it can start on that note's end.
-const CHANGE_AHEAD := 0.5
+# How long before a song's last note the next one is chosen, so that it can start on that note's end. A picture that
+# hangs for less than this cannot carry the song past its end.
+const CHANGE_AHEAD := 1.0
 const MAX_MIXTAPES := 6
 const MAX_TRACKS := 20
 const MIXTAPE_NAMES := ["Night Shift", "Overtime", "Ballast", "Long Haul", "Spare Parts", "Last Call"]
