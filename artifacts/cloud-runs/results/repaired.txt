@@ -1,0 +1,5 @@
+# repaired, 500 s in all
+## repaired | exit 0 | 500 s | 0 script errors
+      1 attack_body_push_test: PASS (139 checks)
+## mind-repaired | exit 0 | 43 s | 0 script errors
+      1 enemy_mind_test: PASS
