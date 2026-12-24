@@ -3,9 +3,10 @@ extends SceneTree
 # - For each through cache (incline_cache, rim_cache):
 #   * Front and back walls both drop in the exact same tick, and CacheShell's "Open" blend shape matches.
 #   * Side walls remain solid as a short lane.
-#   * A blazing ball rolling straight through collects the prize, exits behind, and keeps >= 85% of the
-#     same-line already-open control speed 1.0 s after breaking (on incline_cache the terrain itself drops
-#     28.08 -> 22.48 m/s, ratio 0.800, and the cache costs 0.00%).
+#   * A blazing ball rolling straight through (middle, and +/-2 m off-centre starting 22 m before the front,
+#     passing the entrance posts at 12 m) collects the prize, exits behind, and keeps >= 85% of the same-line
+#     already-open control speed 1.0 s after breaking (on incline_cache the terrain itself drops 28.08 -> 22.48 m/s).
+#   * +/-4 m off-centre rides are measured and printed (not judged).
 # - Plain example (b): on a freshly built stage (ctx.given reset), rim_cache with "through" erased from its
 #   rule keeps its back wall solid and drawn after a real blazing break.
 # - A restored done site (via ctx.given + stage reload) stands open at both ends.
@@ -64,13 +65,30 @@ func _world_to_stick(wish: Vector3) -> Vector2:
 	return Vector2(wish.dot(rgt), wish.dot(fwd)).normalized()
 
 
-func _ram_cache(site, speed: float, watch_after_s := 0.0, trigger_tick := -1) -> Dictionary:
+func _post_positions(site) -> Dictionary:
+	var posts: Array[Vector3] = []
+	var solid := false
+	for child: Node in site.find_children("*", "Node3D", true, false):
+		var nm := String(child.name)
+		if nm.contains("PocketPost") or nm.contains("Gatepost"):
+			posts.append((child as Node3D).global_position)
+			if not child.find_children("*", "StaticBody3D", true, false).is_empty():
+				solid = true
+	return {"posts": posts, "solid": solid}
+
+
+func _ram_cache(site, speed: float, watch_after_s := 0.0, trigger_tick := -1, lane_offset := 0.0) -> Dictionary:
 	var terrain = _game.ctx.terrain
 	var hz := Engine.physics_ticks_per_second
 	var into: Vector3 = -site.global_basis.z
 	into.y = 0.0
 	into = into.normalized()
-	var start_xz: Vector3 = site.global_position - into * 22.0
+	var side: Vector3 = site.global_basis.x
+	side.y = 0.0
+	side = side.normalized()
+	var post_info := _post_positions(site)
+	var posts: Array = post_info["posts"]
+	var start_xz: Vector3 = site.global_position - into * 22.0 + side * lane_offset
 	var start := Vector3(start_xz.x, terrain.height(start_xz.x, start_xz.z) + Tuning.RADIUS + 0.1, start_xz.z)
 	_game.player.reset_to(start, into * speed)
 	_game.camera.snap(into)
@@ -79,16 +97,21 @@ func _ram_cache(site, speed: float, watch_after_s := 0.0, trigger_tick := -1) ->
 	var v_after := -1.0
 	var end_pos := Vector3.ZERO
 	var same_tick_state := {}
+	var touched_post := false
 	var after_ticks := int(watch_after_s * hz)
 	for tick in int(4.0 * hz):
 		_src.hold = {"move": _world_to_stick(into), "shift_held": true}
 		await physics_frame
+		var pos: Vector3 = _game.player.ball_position()
+		for pp in posts:
+			if Vector2(pos.x - pp.x, pos.z - pp.z).length() <= Tuning.RADIUS + 0.32 and absf(pos.y - pp.y) <= 2.5:
+				touched_post = true
 		var spd: float = _game.player.planar_velocity().length()
 		var hit_now: bool = (trigger_tick < 0 and break_tick < 0 and site.done) or (trigger_tick >= 0 and tick == trigger_tick)
 		if hit_now:
 			break_tick = tick
 			v_break = spd
-			end_pos = _game.player.ball_position()
+			end_pos = pos
 			same_tick_state = {
 				"wall_vis": site.wall.visible,
 				"wall_y": site.wall.position.y,
@@ -101,10 +124,49 @@ func _ram_cache(site, speed: float, watch_after_s := 0.0, trigger_tick := -1) ->
 				break
 		elif break_tick >= 0 and tick == break_tick + after_ticks:
 			v_after = spd
-			end_pos = _game.player.ball_position()
+			end_pos = pos
 			break
 	_src.hold = {}
-	return {"break_tick": break_tick, "v_break": v_break, "v_after": v_after, "end_pos": end_pos, "into": into, "same": same_tick_state}
+	return {
+		"break_tick": break_tick, "v_break": v_break, "v_after": v_after, "end_pos": end_pos,
+		"into": into, "same": same_tick_state, "touched_post": touched_post,
+		"posts_solid": bool(post_info["solid"]), "post_count": posts.size(),
+	}
+
+
+func _check_offset_lanes(row_id: String, blaze: float) -> void:
+	for offset in [-2.0, 2.0, -4.0, 4.0]:
+		_game.ctx.given.begin()
+		await _reset_stage()
+		var site = _find_site(row_id)
+		if site == null:
+			if absf(offset) <= 2.5:
+				_t.check("%s lane %+.0f m: site exists" % [row_id, offset], false)
+			continue
+		var run_res := await _ram_cache(site, blaze, 1.0, -1, offset)
+		var ctrl_tick := int(run_res["break_tick"]) if int(run_res["break_tick"]) >= 0 else int(0.8 * Engine.physics_ticks_per_second)
+		var ctrl_res := await _ram_cache(site, blaze, 1.0, ctrl_tick, offset)
+		var st: Dictionary = run_res["same"]
+		var front_broke: bool = int(run_res["break_tick"]) >= 0 and not bool(st.get("wall_vis", true)) and float(st.get("wall_y", 0.0)) < -100.0
+		var back_broke: bool = int(run_res["break_tick"]) >= 0 and not bool(st.get("back_vis", true)) and float(st.get("back_y", 0.0)) < -100.0 and int(st.get("back_layer", 1)) == 0
+		var v_with: float = float(run_res["v_after"])
+		var v_ctrl: float = float(ctrl_res["v_after"])
+		var ratio: float = (v_with / v_ctrl) if v_ctrl > 0.0 else 0.0
+		var back_pos: Vector3 = site.to_global(Vector3(0.0, 0.0, -8.5))
+		var into: Vector3 = run_res["into"]
+		var past_back: float = ((run_res["end_pos"] as Vector3) - back_pos).dot(into)
+		var detail := "post_touched=%s posts_solid=%s(%d) front_broke=%s back_broke=%s v_with=%.2f v_ctrl=%.2f ratio=%.3f past_back=%.1f" % [
+			"yes" if bool(run_res["touched_post"]) else "no",
+			"yes" if bool(run_res["posts_solid"]) else "no",
+			int(run_res["post_count"]),
+			"yes" if front_broke else "no",
+			"yes" if back_broke else "no",
+			v_with, v_ctrl, ratio, past_back]
+		if absf(offset) <= 2.5:
+			_t.check("%s lane %+.0f m passes posts and goes through" % [row_id, offset],
+				front_broke and back_broke and past_back > 10.0 and ratio >= 0.85, detail)
+		else:
+			print("INFO %s lane %+.0f m: %s" % [row_id, offset, detail])
 
 
 func _check_through_cache(row_id: String, blaze: float) -> void:
@@ -142,7 +204,10 @@ func _check_through_cache(row_id: String, blaze: float) -> void:
 	var past_back: float = ((run_res["end_pos"] as Vector3) - back_pos).dot(into)
 	_t.check("blazing roll breaks %s and keeps >= 85%% of open-lane control speed 1.0 s later" % row_id,
 		run_res["break_tick"] >= 0 and ratio >= 0.85 and past_back > 10.0,
-		"v_break=%.2f v_after=%.2f v_ctrl=%.2f ratio_vs_ctrl=%.3f past_back=%.1f" % [
+		"post_touched=%s posts_solid=%s(%d) v_break=%.2f v_after=%.2f v_ctrl=%.2f ratio_vs_ctrl=%.3f past_back=%.1f" % [
+			"yes" if bool(run_res["touched_post"]) else "no",
+			"yes" if bool(run_res["posts_solid"]) else "no",
+			int(run_res["post_count"]),
 			v_break, v_after, v_ctrl, ratio, past_back])
 	_t.check("blazing roll collects the %s prize while rolling through" % row_id,
 		site.pickup_taken, "pickup_taken=%s" % site.pickup_taken)
@@ -164,9 +229,11 @@ func _run() -> void:
 
 	# (a) Both incline_cache and rim_cache stand with "through": true on park_dam.
 	await _check_through_cache("incline_cache", blaze)
+	await _check_offset_lanes("incline_cache", blaze)
 	_game.ctx.given.begin()
 	await _reset_stage()
 	await _check_through_cache("rim_cache", blaze)
+	await _check_offset_lanes("rim_cache", blaze)
 
 	# (b) Plain example: on a freshly built stage (ctx.given reset), strip "through" and verify
 	#     the back wall stays solid and drawn after a real blazing break.
