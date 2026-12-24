@@ -6,6 +6,8 @@ instance uniform float stroke = 0.;
 instance uniform float lit = 1.;
 instance uniform float motion = 1.;
 instance uniform float follow = 0.;
+// A post before the lens opens down to its foot. The hole itself keeps what lies under the ball, for it may be deck.
+instance uniform float post = 0.;
 
 void vertex() {
 	// A seal stays readable from a side path. The lock itself is fixed to the pipe.
@@ -21,6 +23,8 @@ void vertex() {
 	}
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.11369, 0.13787));
 	q += dot(q, q.yzx + 19.19);
@@ -28,6 +32,12 @@ float hash(vec2 p) {
 }
 
 void fragment() {
+	vec3 sight_at = VERTEX;
+	if (post > .5) {
+		vec3 ball = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.)).xyz;
+		sight_at += VIEW_MATRIX[1].xyz * max(dot(ball - VERTEX, VIEW_MATRIX[1].xyz), 0.);
+	}
+	if (!IN_SHADOW_PASS && chase_cut(sight_at, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec2 p = UV * 18.;
 	float speckle = (hash(floor(p)) - 0.5) * (1. - smoothstep(0.4, 2., length(fwidth(p))));
 	vec3 paint = COLOR.rgb * (1. + speckle * .16);
