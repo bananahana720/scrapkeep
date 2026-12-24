@@ -86,7 +86,8 @@ const GLIDE_RAD_S := PI / 0.25
 const GLIDE_LANDS := 0.35
 const CREW_GAIN_M := 4.0
 # In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
-# own head stands at the edge. A fight that sends the player to its water first has a wave there instead.
+# own head stands at the edge. While a fight names a place, that place has the one sign there instead: a wave
+# where the fight sends the player to its water, else the lamp.
 const WAVE := "wave"
 const WAVE_SIGN := preload("res://assets/ui/signs/ways/wave.svg")
 # Water that starts to run out of the picture calls once: its sign swells and is itself again.
@@ -102,10 +103,10 @@ const BESIDE_M := 5.5
 const BESIDE_PX := 40.0
 # Air it asks for on a new side, and does not need on the side it is on.
 const BESIDE_ROOM := 24.0
-# Metres above the lens for each metre behind it: from here on a machine out of the picture is over
-# the player and its head stands at the top, and below here it is behind them.
-const OVER_FROM := 1.2
-const OVER_UNTIL := 0.8
+# Metres above the lens for each metre behind it over the ground: from here on a thing out of the picture
+# hangs over the player and its mark stands at the top, and below here it is behind them.
+const OVER_FROM := 3.0
+const OVER_UNTIL := 2.0
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
@@ -163,10 +164,9 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
-var _to_water := false
 var _water_runs := false
 var _called_at := -INF
-var _foe_over := false
+var _hangs_over := false
 var _beside_side := Vector2.ZERO
 var _by_warden := false
 var _left_behind := {}
@@ -657,7 +657,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var bounds := job_view(size, target.tag) if job else screen
 		var inner := bounds.grow(-EDGE_HIDE_INSET) if job else inner_screen
 		var offscreen := projected == Vector2.INF or not bounds.has_point(projected)
-		var latch := not is_mark or job
+		var latch := not is_mark or job or target.has("go")
 		var hold_edge := latch and _edge_latched.has(key) and not inner.has_point(projected)
 		if offscreen or hold_edge:
 			if latch:
@@ -721,11 +721,18 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	for piece in corner_rects:
 		taken.append(piece.grow(CORNER_ROOM))
 	if fighting():
-		away.clear()
-		var head := _foe_mark(cam, screen, inner_screen)
-		if not head.is_empty():
-			away.append(head)
-		elif point_out and is_instance_valid(foe) and (not _to_water or in_picture(foe, size, false)):
+		# `all` holds what the fight wants now: no place while it names none, or while the machine lies open.
+		var sent := all.any(func(target): return target.has("go"))
+		away = away.filter(func(target): return target.has("go") and next_latched.has(_latch_key(target)))
+		var water = foe.where_open() if sent and is_instance_valid(foe) and foe.has_method("where_open") else null
+		_sign_water(away, water)
+		if sent:
+			_foe_away = false
+		else:
+			var head := _foe_mark(cam, screen, inner_screen)
+			if not head.is_empty():
+				away.append(head)
+		if away.is_empty() and point_out and is_instance_valid(foe) and (not sent or (water != null and in_picture(foe, size, false))):
 			var beside := _head_beside(cam, view, taken, ball_at)
 			if not beside.is_empty():
 				out.append(beside)
@@ -745,12 +752,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	for target in away:
 		var at: Vector3 = target["at"]
 		var dir: Vector2
-		if cam.is_position_behind(at):
-			var local := cam.global_transform.affine_inverse() * at
-			dir = Vector2(local.x, -local.y)
-			# Straight behind, a hair to either side must not throw the mark across the picture.
-			if target.has("head"):
-				dir = _way_behind(cam, at, dir)
+		if cam.is_position_behind(at) or _metres_behind(cam, at) > 0.0:
+			dir = _way_behind(cam, at)
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
@@ -762,10 +765,12 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if target.has("job_step"):
 			span = maxf(span, MARK_MIN)
 		var round_corner := tip != _on_edge(view, centre, dir)
-		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)))
-		slid_now[at] = offset
+		var key := _latch_key(target)
+		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, held_slide(view, _slide.get(key, Vector2.INF), tip), target.has("head"))
 		tip += _edge_tangent(view, tip) * offset
-		taken.append(edge_footprint(tip, dir, span))
+		if offset != 0.0:
+			slid_now[key] = tip
+		taken.append(edge_footprint(tip, dir, span, target.has("head")))
 		out.append({"at": tip, "dir": dir, "size": span,
 			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
 		if target.has("job_step"):
@@ -781,11 +786,13 @@ func fighting() -> bool:
 	return engaged or is_instance_valid(foe)
 
 
-# The one thing a fight wants struck or hooked now, as long as it is in the picture.
+# The one thing a fight wants struck or hooked now, as long as it is in the picture, or the place it sends to.
 func _one_aim(all: Array[Dictionary], cam: Camera3D, screen: Rect2, ball: Vector3) -> Array[Dictionary]:
 	var seen: Array[Dictionary] = []
 	for target in all:
-		if not foe_open and not cam.is_position_behind(target.at) and screen.has_point(cam.unproject_position(target.at)):
+		if foe_open:
+			continue
+		if target.has("go") or (not cam.is_position_behind(target.at) and screen.has_point(cam.unproject_position(target.at))):
 			seen.append(target)
 	if seen.size() > 1:
 		seen = [_one_lead(seen, ball)]
@@ -819,35 +826,31 @@ func _head_aim() -> Vector3:
 	return foe.family_point_at() if foe.has_method("family_point_at") else _face_of(foe)
 
 
-# Where to go in the fight, once that has left the picture and until it is well back in it: the water the fight
-# sends the player to, else the machine itself. While the machine's head is to stand beside it that head takes over
-# at the border, so that the one at the edge never lies on what comes in there.
+# The machine's head, once the machine has left the picture and until it is well back in it. While the head is to
+# stand beside it that one takes over at the border, so that the one at the edge never lies on what comes in there.
 func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
-	if not is_instance_valid(foe):
-		_foe_away = false
-		return {}
-	var place = where_now()
-	var running = foe.where_open() if foe.has_method("where_open") else null
-	var to_water: bool = running != null and place != null and place.is_finite()
-	if to_water != _to_water:
-		_to_water = to_water
-		_foe_away = false
-	var at: Vector3 = place + Vector3.UP * WHERE_LIFT_M if to_water else _head_aim()
+	var at := _head_aim() if is_instance_valid(foe) else Vector3.INF
 	if not at.is_finite():
 		_foe_away = false
 		return {}
-	var hands_over := point_out and not to_water
-	var back := screen if hands_over else inner
-	var out := screen.grow(EDGE_HIDE_INSET) if hands_over else screen
-	var seen := not cam.is_position_behind(at) and (back if _foe_away else out).has_point(cam.unproject_position(at))
-	_foe_away = not seen
+	var back := screen if point_out else inner
+	var out := screen.grow(EDGE_HIDE_INSET) if point_out else screen
+	_foe_away = cam.is_position_behind(at) or not (back if _foe_away else out).has_point(cam.unproject_position(at))
+	return {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe), "swell": 1.0} if _foe_away else {}
+
+
+# Gives the place in `away` the wave for its sign when the fight sends the player to water. `water` is whether that
+# runs now, or null in a fight without water.
+func _sign_water(away: Array[Dictionary], water) -> void:
 	var now := SimClock.display_msec() * 0.001
-	var runs: bool = to_water and running
-	if runs and not _water_runs and not seen:
+	var runs: bool = water != null and water
+	if runs and not _water_runs and not away.is_empty():
 		_called_at = now
 	_water_runs = runs
-	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": WAVE if to_water else head_of(foe),
-		"swell": _swell(now - _called_at) if to_water else 1.0}
+	if water != null:
+		for place in away:
+			place["head"] = WAVE
+			place["swell"] = _swell(now - _called_at)
 
 
 static func _swell(since: float) -> float:
@@ -886,14 +889,19 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 	return {}
 
 
-# The way to a machine the lens has passed. Hanging over the player it stays up, whatever way the lens
-# is tilted; else it is behind, and there it is always down.
-func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
-	var off := at - cam.global_position
-	var back := cam.global_basis.z.slide(Vector3.UP).normalized()
-	var behind := maxf(0.0, off.dot(back))
-	_foe_over = off.y > behind * (OVER_UNTIL if _foe_over else OVER_FROM)
-	return Vector2(seen.x, -off.y if _foe_over else maxf(seen.y, 0.0) + cam.global_basis.z.dot(off) * 0.5)
+# How far behind the lens a place is over the ground, whatever way the lens is tilted.
+static func _metres_behind(cam: Camera3D, at: Vector3) -> float:
+	return maxf(0.0, (at - cam.global_position).dot(cam.global_basis.z.slide(Vector3.UP).normalized()))
+
+
+# The way to a place the lens has passed. Hanging right over the player it stays up; else it is behind,
+# and there it is always down, however high it stands.
+func _way_behind(cam: Camera3D, at: Vector3) -> Vector2:
+	var seen := cam.global_transform.affine_inverse() * at
+	var up := at.y - cam.global_position.y
+	var behind := _metres_behind(cam, at)
+	_hangs_over = up > behind * (OVER_UNTIL if _hangs_over else OVER_FROM)
+	return Vector2(seen.x, -up if _hangs_over else maxf(-seen.y, 0.0) + behind)
 
 
 # Whether the machine can be seen now. A big one stands behind nothing for long.
@@ -947,17 +955,24 @@ static func _edge_tangent(view: Rect2, tip: Vector2) -> Vector2:
 	return Vector2.DOWN if on_side else Vector2.RIGHT
 
 
-static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float) -> float:
+# A mark that has made way for a sign stands where it is while its own place moves on: how far that is from `tip` now.
+static func held_slide(view: Rect2, spot: Vector2, tip: Vector2) -> float:
+	var tangent := _edge_tangent(view, tip)
+	var way := spot - tip
+	return way.dot(tangent) if spot.is_finite() and absf(way.dot(tangent.orthogonal())) < 0.5 else 0.0
+
+
+static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float, head := false) -> float:
 	if signs.is_empty():
 		return 0.0
 	var tangent := _edge_tangent(view, tip)
 	var low := (view.position - tip).dot(tangent)
 	var high := (view.end - tip).dot(tangent)
-	var foot := edge_footprint(tip, dir, span)
+	var foot := edge_footprint(tip, dir, span, head)
 	if held == 0.0:
 		if _edge_skip(foot, signs, tangent) == 0.0:
 			return 0.0
-	elif held >= low and held <= high and _edge_skip(edge_footprint(tip + tangent * held, dir, span), signs, tangent) == 0.0:
+	elif held >= low and held <= high and absf(held) <= ARROW_SLIDE_MAX and _edge_skip(edge_footprint(tip + tangent * held, dir, span, head), signs, tangent) == 0.0:
 		return 0.0 if _edge_skip(foot.grow(ARROW_HOLD), signs, tangent) == 0.0 else held
 	var first := -1.0 if held < 0.0 else 1.0
 	for gap in [ARROW_HOLD, 0.0]:
@@ -968,7 +983,7 @@ static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, si
 				var offset := step * way
 				if offset < low or offset > high:
 					break
-				var box := edge_footprint(tip + tangent * offset, dir, span).grow(gap)
+				var box := edge_footprint(tip + tangent * offset, dir, span, head).grow(gap)
 				var jump := _edge_skip(box, signs, tangent * way)
 				if jump == 0.0:
 					best = offset
@@ -988,7 +1003,9 @@ static func _edge_skip(box: Rect2, signs: Array[Rect2], along: Vector2) -> float
 	return jump
 
 
-static func edge_footprint(tip: Vector2, dir: Vector2, span: float) -> Rect2:
+static func edge_footprint(tip: Vector2, dir: Vector2, span: float, head := false) -> Rect2:
+	if head:
+		return Rect2(tip - dir * (HEAD_DISC + HEAD_POINT), Vector2.ZERO).grow(HEAD_DISC).expand(tip)
 	var icon := tip - dir * span * ICON_BACK
 	var fin := Vector2(-dir.y, dir.x) * span * 0.8
 	var root := tip - dir * span

@@ -54,6 +54,8 @@ var phase := IDLE
 var progress := 0.0
 var duration := 25.0
 var radius := 30.0
+# How high over the ground a ball may be and still count as arrived while the Warden stands.
+var start_high_m := INF
 var sealed := true
 var authored := true
 
@@ -410,6 +412,11 @@ func tint_color() -> Color:
 
 func in_ring(ball: Vector3) -> bool:
 	return Vector2(ball.x - global_position.x, ball.z - global_position.z).length() <= radius
+
+
+# Over whichever is higher, the ground under the ball or the beacon's own foot.
+func low_enough(ball: Vector3, ground_y: float) -> bool:
+	return ball.y - maxf(ground_y, global_position.y) <= start_high_m
 
 
 func fraction() -> float:
