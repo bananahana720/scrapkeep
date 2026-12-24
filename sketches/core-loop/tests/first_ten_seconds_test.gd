@@ -7,7 +7,8 @@ extends SceneTree
 #   - The radio's card (ui/radio_dial.gd) comes by itself after a song somebody found, or when a song has had its time. Then
 #     it takes no other card's place, waits while one is up or a named fight is on, and shows what is on the air when it
 #     opens. One waits at most.
-#     One that another card takes down before it can have been read waits again.
+#     One that another card takes down before it can have been read waits again, for some seconds at least. One the player
+#     opened does not come back.
 #   - A press opens it at once, over a gift's card too, and clears the one that waits. A press that can open nothing (a
 #     bigger card is up) leaves it waiting. The radio turned off, a new stage, a new run and leaving the run clear it, and
 #     none comes along from one place into the next.
@@ -22,6 +23,8 @@ extends SceneTree
 # PLANT --plant-asked -> [a song that has had its time takes no card's place]
 # PLANT --plant-lost -> [the radio's card comes once the place is free]
 # PLANT --plant-folded -> [tried again: the radio's card comes after the gift that took its place]
+# PLANT --plant-no-rest -> [a card cut short does not come back at once]
+# PLANT --plant-pressed -> [a card the player opened does not come back]
 # PLANT --plant-refused -> [a press that opens nothing leaves the card waiting]
 # PLANT --plant-off -> [the radio turned off clears the card that waits]
 # PLANT --plant-kept -> [a press clears the card that waits]
@@ -66,7 +69,11 @@ func _initialize() -> void:
 	if T.plant_active("--plant-lost"):
 		_plant(RadioDial, "_owed = _owed or not asked", "pass")
 	if T.plant_active("--plant-folded"):
-		_plant(RadioDial, "_owed = _owed or _by_itself and _swell > SWELL - READ_S", "pass")
+		_plant(RadioDial, "if _by_itself and _swell > SWELL - READ_S:", "if false:")
+	if T.plant_active("--plant-no-rest"):
+		_plant(RadioDial, "_rest = REST_S", "_rest = 0.0")
+	if T.plant_active("--plant-pressed"):
+		_plant(RadioDial, "_by_itself = not asked", "_by_itself = true")
 	if T.plant_active("--plant-refused"):
 		_plant(RadioDial, "_owed = _owed or not asked", "_owed = not asked")
 	if T.plant_active("--plant-off"):
@@ -285,6 +292,16 @@ func _songs() -> void:
 	_t.check("a press opens the radio's card over it", _card_up() and _busy.holds(_game.hud.RADIO_KEY), _busy.showing())
 	await _step(RadioDial.SWELL + 1.0)
 	_t.check("a press clears the card that waits", not _card_up() and not _dial.waits())
+	_deck.turn(1)
+	await _step(0.1)
+	_cut_short()
+	_t.check("a card the player opened does not come back", not _card_up() and not _dial.waits(), _busy.showing())
+
+
+# Another card takes the place and is gone again.
+func _cut_short() -> void:
+	_t.check("a card is up and another takes its place", _card_up() and _busy.claim(OTHER, ScreenBusy.Rank.VICTORY), _busy.showing())
+	_busy.done(OTHER)
 
 
 func _waiting() -> void:
@@ -302,6 +319,15 @@ func _waiting() -> void:
 	_t.check("the card shows what is on the air when it opens", call_sign in drawn, "%s, on the air %s" % [drawn, call_sign])
 	await _step(RadioDial.SWELL + 0.5)
 	_t.check("two songs found bring one card", not _card_up() and not _dial.waits())
+
+	_find_song()
+	await _step(0.3)
+	_cut_short()
+	await _step(1.0)
+	_t.check("a card cut short does not come back at once", not _card_up() and _dial.waits(), _busy.showing())
+	await _step(RadioDial.REST_S)
+	_t.check("but comes back", _card_up(), _busy.showing())
+	_dial.drop()
 
 	_game.events.fight_phase_changed.emit(FIGHT, 2, 3)
 	_find_song()
