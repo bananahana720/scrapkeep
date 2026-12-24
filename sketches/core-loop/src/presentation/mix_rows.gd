@@ -129,6 +129,15 @@ const STATES := {
 	"victory": {"Music": 0.0, "Ambient": -6.0},
 	"run_over": {"Music": -7.0, "Ambient": -16.0},
 }
+# A boss whose phases climb in their own steps, on top of the shared rows: each phase of the Waking is
+# 1.5 to 2 dB above the one before, the last one full.
+const BOSS_STEPS := {
+	"waking": {"boss_1": 1.3, "boss_2": -0.3, "boss_3": -2.0, "boss_4": 0.0},
+}
+# The music draws breath as the boss's core opens, in its late phases. The next warning ends it.
+const BOSS_BREATH := {
+	"waking": {"from_phase": 3, "Music": -5.0, "hold_s": 3.8, "apart_s": 20.0},
+}
 const FIGHT_STATES := ["combat", "miniboss", "boss_1", "boss_2", "boss_3", "boss_4"]
 const COMBAT_ON := 0.4
 const COMBAT_OFF := 0.25
@@ -361,8 +370,19 @@ static func resolve(flow: String, camp_open: bool, track: String, boss_phase: in
 	return "combat" if combat else "roam"
 
 
-static func state_db(state: String, bus: String) -> float:
-	return float(STATES.get(state, {}).get(bus, 0.0))
+static func state_db(state: String, bus: String, boss := "") -> float:
+	var step := float((BOSS_STEPS.get(boss, {}) as Dictionary).get(state, 0.0)) if bus == "Music" else 0.0
+	return float(STATES.get(state, {}).get(bus, 0.0)) + step
+
+
+static func boss_breath(boss: String, phase: int) -> Dictionary:
+	var row: Dictionary = BOSS_BREATH.get(boss, {})
+	return row if not row.is_empty() and phase >= int(row["from_phase"]) else {}
+
+
+# What a park's band gets back from its row while it comes down from a landing: arrival 1 is full, 0 the row.
+static func arrival_db(state: String, bus: String, arrival: float) -> float:
+	return -state_db(state, bus) * arrival if bus == "Music" and state in ["roam", "combat"] else 0.0
 
 
 # `above` counts the sounding voices of a higher rank, `beside` those of the same rank.
