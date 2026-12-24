@@ -2586,10 +2586,18 @@ func release_cockpit() -> Control:
 	return shot
 
 
+# Where a pilot's card lies in the deck. A card that is still to come is dealt now; -1 is a pilot with no card.
+func _seat_of(def: Resource) -> int:
+	var here := func(card): return card.def == def
+	var seat := _deck.find_custom(here)
+	while seat < 0 and _deal_card():
+		seat = _deck.find_custom(here)
+	return seat
+
+
 func wait_for_park(index: int) -> void:
-	var def: Resource = game.flow.classes[index]
-	var seat := _deck.find_custom(func(card): return card.def == def)
-	if _shot != null and _boarding == seat:
+	var seat := _seat_of(game.flow.classes[index])
+	if seat < 0 or _boarding == seat:
 		return
 	_boarding = seat
 	end_prologue()
@@ -2598,8 +2606,7 @@ func wait_for_park(index: int) -> void:
 	_shot.name = "Boarding"
 	_shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	if _boarding >= 0:
-		_shot.texture = _deck[_boarding].portrait_texture()
+	_shot.texture = _deck[seat].portrait_texture()
 	_shot.custom_minimum_size = Vector2(760, 500)
 	_shot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
