@@ -50,12 +50,11 @@ func _physics_process(delta: float) -> void:
 		ctx.flow.lead_to(Vector3.INF)
 		return
 	var ball: Vector3 = ctx.player.shown_position()
-	var from: float = _graph.d_spawn(_ground(ball))
 	var left: float = _graph.d_landmark(_ground(ball))
 	if is_finite(left):
 		var warden: Vector3 = ctx.flow.warden.global_position
 		_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "left": left,
-			"warden_m": ball.distance_to(warden), "fight": _fight_on()}, _offers(ball, from, left, warden))
+			"warden_m": ball.distance_to(warden), "fight": _fight_on()}, offers())
 	ctx.flow.lead_to(_aim())
 
 
@@ -80,8 +79,13 @@ func _aim() -> Vector3:
 	return Vector3.INF if stop.is_finite() and _graph.d_landmark(_ground(stop)) > lead.left else lead.at
 
 
-func _offers(ball: Vector3, from: float, left: float, warden: Vector3) -> Array:
+# Everything here that the lamp may show, as core/park_first.gd wants it told.
+func offers() -> Array:
 	var world = ctx.root.world
+	var ball: Vector3 = ctx.player.shown_position()
+	var from: float = _graph.d_spawn(_ground(ball))
+	var left: float = _graph.d_landmark(_ground(ball))
+	var warden: Vector3 = ctx.flow.warden.global_position
 	var out := []
 	for site in world.activities.on_offer():
 		if site.id not in SITES or site.failed or site.has_meta("room") or site.has_meta("door"):

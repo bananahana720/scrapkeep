@@ -1,0 +1,113 @@
+# smoke: fixed-fps=60 timeout=300s
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
+const Objectives := preload("res://src/core/objectives.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const T := preload("res://tests/support/t.gd")
+
+# The goal lamp in the six parks as they are built (src/world/park_lead.gd; the choice itself is unit/park_first_case).
+# From the arrival it stands on something of the park, or on the stop that leads round the rock to it, never on the
+# Warden, and the goal line names the same thing. A finished thing hands over to the next, a Warden near by takes the
+# lamp, and his fight ends it. `--seed=N` begins another run: what a park has to offer is drawn anew.
+#
+# PLANT --plant-no-lead -> [park_pit: the lamp shows the park first]
+# PLANT --plant-back-wall -> [park_flume: no cache shows the road its back]
+
+const ARRIVES_S := 2.0
+
+var _t := T.new("park_lead_test")
+var _game
+
+
+func _initialize() -> void:
+	if not _t.refused:
+		_go.call_deferred()
+
+
+func _go() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.player.source = Intent.Scripted.new()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--seed="):
+			_game.ctx.run.run_seed_override = int(arg.trim_prefix("--seed="))
+			_game.ctx.rng.seed = int(arg.trim_prefix("--seed="))
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	if T.plant_active("--plant-no-lead"):
+		_game.world.park_lead.set_physics_process(false)
+	var handed_over := false
+	for stage in range(1, ParkDefs.COUNT + 1):
+		var map_id := String(ParkDefs.of(stage).get("map", ""))
+		if LockRows.park_first(map_id).is_empty():
+			continue
+		_game.flow.enter_stage(stage, Vector3.ZERO, false)
+		await _arrival(map_id)
+		if not handed_over and _game.world.park_lead.leading().get("site") != null and not _game.flow.way_stop().is_finite():
+			handed_over = true
+			await _handing_over()
+	_t.check("one park begins with a site on an open road", handed_over)
+	_game.queue_free()
+	quit(_t.verdict())
+
+
+func _hold(at: Vector3, seconds: float) -> void:
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
+		_game.player.reset_to(at)
+		await physics_frame
+
+
+# Where the lamp on the screen stands: the one mark of the goal.
+func _lamp() -> Vector3:
+	var goals: Array = _game.hud.edge_markers.targets().filter(func(target): return target.kind == "warden_engaged")
+	return goals[0].at if goals.size() == 1 else Vector3.INF
+
+
+func _arrival(map_id: String) -> void:
+	await _hold(_game.player.shown_position(), ARRIVES_S)
+	var lead: Dictionary = _game.world.park_lead.leading()
+	if not _t.check(map_id + ": the lamp shows the park first", not lead.is_empty()):
+		return
+	print("%s: %s at %s, %.0f m along the road" % [map_id, lead.kind, lead.at.round(), lead.road])
+	var stop: Vector3 = _game.flow.way_stop()
+	var lamp := _lamp()
+	_t.check(map_id + ": the lamp stands there, or on the stop before it", lamp.is_equal_approx(lead.at) or lamp.is_equal_approx(stop), str(lamp))
+	var reading: Dictionary = _game.hud.objective_reading()
+	_t.eq(map_id + ": the goal line names it", [reading.id, String(reading.words).is_empty()], ["park_first", false])
+	var backward := []
+	for site in _game.world.activities.on_offer():
+		if site.wall != null and T.plant_active("--plant-back-wall"):
+			site.rotate_y(PI)
+	for offer in _game.world.park_lead.offers():
+		if offer.kind == "cracked_cache":
+			var way: Vector3 = _game.ctx.terrain.spawn_point(_game.run.stage) - offer.at
+			if way.slide(Vector3.UP).normalized().dot(offer.site.global_basis.z) < -0.5:
+				backward.append(offer.key)
+	_t.eq(map_id + ": no cache shows the road its back", backward, [])
+
+
+func _handing_over() -> void:
+	var park_lead = _game.world.park_lead
+	var first: Dictionary = park_lead.leading()
+	await _hold(first.at + Vector3(0.0, 30.0, -40.0), 0.3)
+	_t.eq("rolling up to it changes nothing", park_lead.leading().get("key", ""), first.key)
+	first.site.done = true
+	await _hold(first.at + Vector3(0.0, 30.0, 0.0), 0.3)
+	_t.check("once it is done the lamp leaves it", park_lead.leading().get("key", "") != first.key)
+	var warden: Vector3 = _game.flow.warden.global_position
+	await _hold(warden + Vector3(0.0, 40.0, -180.0), 0.3)
+	_t.check("near the Warden the lamp is his", park_lead.leading().is_empty() and not _game.flow.goal_stop().is_finite())
+	_t.eq("and so is the goal line", _game.hud.objective_reading().id, "find_warden")
+	_game.flow.retry_stage()
+	await _hold(_game.player.shown_position(), ARRIVES_S)
+	_t.check("a park tried again shows itself first again", not park_lead.leading().is_empty())
+	_game.events.enemy_struck.emit(_game.flow.warden, "ram", 1.0)
+	await _hold(_game.player.shown_position(), 0.3)
+	_t.check("once his fight has begun nothing else is shown", not _game.flow.goal_stop().is_finite() and _game.hud.objective_reading().id != "park_first")
