@@ -164,9 +164,11 @@ func _spot(from: Array, along: float, aside: float) -> Vector3:
 	return game.ctx.terrain.drop_point(at.x, at.z, game.player.tuning.RADIUS + 0.05)
 
 
-# The last place with deck under it and around it, from `at` back toward the arches' line.
+# `at` itself where it has deck under it, or else the last place before it with deck under it and around it.
 func _on_deck(at: Vector3, way: Vector3, line_y: float) -> Vector3:
 	var side := way.cross(Vector3.UP)
+	if game.ctx.terrain.height(at.x, at.z) > line_y - DECK_BELOW_M:
+		return at
 	for back in 40:
 		var spot := at - way * float(back)
 		var deck := true
@@ -512,6 +514,8 @@ func _stands(park: String, along: float, aside: float, stick: String, lay: bool)
 	var word := ""
 	var still_s := 0.0
 	var ticks := 0
+	# Where the ball last rolled. One that falls off the deck behind the arches may drift over their line in the air.
+	var past := along
 	while word == "" and ticks < RIDE_S * hz:
 		player.source.hold = _stick(pushes) if pushes != Vector3.ZERO else {}
 		await physics_frame
@@ -519,9 +523,12 @@ func _stands(park: String, along: float, aside: float, stick: String, lay: bool)
 		if game.run.stage != PARKS[park].stage or game.flow.state == game.flow.BOSS:
 			word = "out"
 		elif cards.is_empty():
-			var past: float = (player.ball_position() - offers[0].at).dot(way)
+			if player.state.grounded and throws == 0:
+				past = (player.ball_position() - offers[0].at).dot(way)
 			still_s = still_s + 1.0 / hz if player.state.velocity.length() < STILL_MPS else 0.0
-			if past < -1.0 and throws == 0:
+			if throws > 0:
+				word = "back" if past < 0.0 else "LOST"
+			elif past < -1.0:
 				word = "over the line again"
 			elif still_s >= STILL_S:
 				word = "rests" if stick == "nothing" else "STUCK"
@@ -530,7 +537,7 @@ func _stands(park: String, along: float, aside: float, stick: String, lay: bool)
 	word = "NEVER OUT" if word == "" else word
 	var steered := INF
 	print("PASSED %s: %s after %.1f s, thrown back %d, card %s, at %.0v" % [label, word, seconds, throws, cards, player.shown_position()])
-	var before: bool = word != "out" and throws == 0 and (player.ball_position() - offers[0].at).dot(way) < 0.0
+	var before: bool = word != "out" and past < 0.0
 	if word == "out":
 		t.check(label + " is not thrown back", throws == 0, "%d throws" % throws)
 	elif before and stick != "forward":
