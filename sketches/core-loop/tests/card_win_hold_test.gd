@@ -113,7 +113,7 @@ func _owe() -> void:
 
 
 func _break_warden() -> void:
-	_game.flow.warden.take_damage(1.0e9)
+	_game.flow.warden.give_out()
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.queue_free()
 	for i in 30:

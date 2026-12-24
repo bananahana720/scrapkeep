@@ -34,7 +34,7 @@ func _frames(n: int) -> void:
 func _last_blow(id: String, boss) -> void:
 	match id:
 		"waking", "mind":
-			boss.warden.take_damage(1.0e9)
+			boss.warden.give_out()
 		"great":
 			boss.fight.gone_up.emit()
 		"brindle":
@@ -85,7 +85,9 @@ func _run() -> void:
 # Returns 1 for a park that has a Warden.
 func _warden_of(stage: int) -> int:
 	var flow = _game.flow
+	# A calm walk, but with the park's Warden in it.
 	_game.ctx.calm = true
+	flow.force_warden = true
 	flow.enter_stage(stage, Vector3.ZERO, false)
 	await _frames(30)
 	if not flow.sealed or not is_instance_valid(flow.warden):
@@ -96,7 +98,7 @@ func _warden_of(stage: int) -> int:
 	_game.events.enemy_struck.emit(flow.warden, "arc", 1.0)
 	await _frames(5)
 	_t.check("stage %d: a Warden only engaged holds nothing back" % stage, not busy.win_held(), "")
-	flow.warden.take_damage(1.0e9)
+	flow.warden.give_out()
 	await _frames(30)
 	_t.check("stage %d: its Warden's last blow starts the hold" % stage, busy.win_held() and not flow.sealed, "sealed %s" % flow.sealed)
 	return 1
