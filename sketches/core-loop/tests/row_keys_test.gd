@@ -22,8 +22,10 @@ const PILOTS := ["pylon_engineer", "tarn", "line_splicer"]
 const PLATE := "headrace_slam_plate"
 const SELECTS := ["weapon", "special", "line"]
 const HIGH := 14.0
-# Low enough over the plate to be clear of what spans the dam above it.
-const OVER_PLATE := 8.0
+# A hop over the plate: low enough to be clear of what spans the dam, thrown up so that it is
+# still in the air when the key is pressed.
+const OVER_PLATE := 5.0
+const HOP := 7.0
 
 var t := T.new("row_keys_test")
 var game
@@ -198,7 +200,7 @@ func _state(state: String) -> void:
 			player.reset_to(_ground + Vector3.UP * HIGH, Vector3.ZERO)
 		"plate":
 			player.body().gravity_scale = 0.0
-			player.reset_to(_plate + Vector3.UP * OVER_PLATE, Vector3.ZERO)
+			player.reset_to(_plate + Vector3.UP * OVER_PLATE, Vector3.UP * HOP)
 		"line":
 			player.reset_to(_ground + Vector3.UP * HIGH, Vector3.ZERO)
 			await _wait(0.1)

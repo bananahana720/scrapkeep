@@ -172,6 +172,8 @@ func _check_layout() -> void:
 	var source: Callable = bar.hidden_source
 	bar.hidden_source = Callable()
 	bar.hide_keys(none)
+	# The slam's key is written once the ball has been in the air for a moment.
+	bar._physics_process(AbilityBar.SLAM_WRITE_S)
 	var bare: PackedStringArray = bar.drawn_words()
 	bar.hidden_source = func() -> Array[String]:
 		var ctrl: Array[String] = ["key_ctrl"]
