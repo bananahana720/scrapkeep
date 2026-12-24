@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Customize := preload("res://src/ui/customize_page.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
@@ -320,8 +321,10 @@ func _page_checks(page, profile, screens) -> void:
 	for key in ["core", "pod"]:
 		if rec.get(key) == null:
 			continue
+		# A hand-built ball wears one worn metal that no bought paint may replace.
+		var built: Array = rec[key].find_children(CraftBall.NODE_NAME, "", true, false)
 		for node in rec[key].find_children("*", "GeometryInstance3D", true, false):
-			if node.material_override != null:
+			if node.material_override != null and not built.any(func(ball): return ball.is_ancestor_of(node)):
 				overrides += 1
 	_t.eq("no material_override under the preview shell", overrides, 0)
 	# Close saves the seen marks once; a second open and close with nothing new saves nothing.

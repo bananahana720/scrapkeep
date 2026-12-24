@@ -9,6 +9,7 @@ extends SceneTree
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
 const T := preload("res://tests/support/t.gd")
@@ -199,11 +200,13 @@ func _no_lights_or_overrides(label: String, roots: Array) -> void:
 	for root in roots:
 		var nodes: Array = [root]
 		nodes.append_array(root.find_children("*", "", true, false))
+		# A hand-built ball wears one worn metal that no bought paint may replace.
+		var built: Array = root.find_children(CraftBall.NODE_NAME, "", true, false)
 		for node in nodes:
 			checked += 1
 			if node is Light3D:
 				lights += 1
-			if node is GeometryInstance3D and node.material_override != null:
+			if node is GeometryInstance3D and node.material_override != null and not built.any(func(ball): return ball.is_ancestor_of(node)):
 				overrides += 1
 	_t.check("%s: no Light3D" % label, lights == 0 and checked > 0, "%d lights over %d nodes" % [lights, checked])
 	_t.eq("%s: no material_override" % label, overrides, 0)

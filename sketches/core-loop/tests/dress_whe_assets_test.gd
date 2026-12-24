@@ -15,6 +15,8 @@ const NEW := {
 	"tally": ["pilot_tally_anim.glb", "world_one/shell_tally.glb"],
 	"remembered_cannon": ["pilot_cannon_anim.glb", "world_one/shell_cannon.glb"],
 }
+# Who sits in a hand-built ball is a hand-built figure there.
+const SEATED := {"remembered_cannon": "res://assets/models/pilot_cannon_craft.glb"}
 const MANTLES := {
 	2: ["reactor", "MeltRearShell", "Body"],
 	4: ["swarm", "BroodRibs", "Body"],
@@ -46,7 +48,7 @@ func _run() -> void:
 		var pod := Node3D.new()
 		var fitted: Dictionary = game.presentation.hero_assets.fit_pilot_into(pod, id, Color.WHITE)
 		var pilot = fitted.get("pilot")
-		_t.check(id + " builds the real pilot", pilot != null and pilot.scene_file_path == Hero.PILOTS[id], "scene %s" % (pilot.scene_file_path if pilot != null else "none"))
+		_t.check(id + " builds the real pilot", pilot != null and pilot.scene_file_path == SEATED.get(id, Hero.PILOTS[id]), "scene %s" % (pilot.scene_file_path if pilot != null else "none"))
 		pod.free()
 		var shell = game.presentation.hero_assets._scene(Hero.SHELLS[id])
 		_t.check(id + " shell loads with Core/Pod", shell != null and shell.find_child("Core", true, false) != null and shell.find_child("Pod", true, false) != null, Hero.SHELLS[id])
