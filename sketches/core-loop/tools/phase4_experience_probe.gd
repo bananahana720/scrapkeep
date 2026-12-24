@@ -534,11 +534,7 @@ func _routes(game) -> void:
 		game.world.interact.fire(device)
 		costs.append(hp - run.hp)
 		run.stage_time = end
-		var result: Dictionary
-		if trade.has_method("settle_contract"):
-			result = trade.call("settle_contract", run, Trade.OVERTIME_CONTRACT, end)
-		else:
-			result = trade.call("settle_overtime_contract", run, end)
+		var result: Dictionary = trade.call("settle_overtime_contract", run, end)
 		if result.get("ok", false):
 			outcomes.append(result.get("won"))
 	_record("SYS-07", "contracts_single_debit", {"single_debit": charges == [40, 90, 160],

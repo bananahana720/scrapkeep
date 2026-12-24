@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -16,7 +16,8 @@ import { unknownConstants } from "./asked-names.mjs";
 import { lastPushed } from "./commit-identity.mjs";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
-import { godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
+import { goneNames, renderGone } from "./gone-names.mjs";
+import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
 import { defaultBase } from "./preflight.mjs";
@@ -28,6 +29,9 @@ compile. It needs no import cache. Run it after a merge or a join with --base OR
 every script that uses a changed one, which takes seconds for a few scripts and minutes after a big
 join. The push check runs it on the scripts you push, and there the time limit leaves out only
 scripts that name nothing you changed (above 100 changed scripts, any that use one).
+
+An untyped use of a name that was removed loads without a word. So it also names each line that still
+uses one, see scripts/gone-names.mjs; the push check runs that for itself.
 
 Ends with 0 when all is read and loads, 1 when a script does not load, 3 when nothing read is broken
 but a script that uses a changed one was not read.
@@ -42,6 +46,7 @@ const ALL_BUDGET_S = 900;
 const BASE_BUDGET_S = 10;
 const STARTUP_S = 9;
 const ALONE_BUDGET_S = 45;
+const ALONE_AT_ONCE = 3;
 const LARGE_PUSH = 100;
 // quirk: the slowest rate a busy computer may read at before a load that must finish is taken for hung,
 // quirk: and how long a few scripts that must be read may take.
@@ -271,10 +276,16 @@ export function hangGuard(seconds, needed, slower) {
   return reading + STARTUP_S * slower;
 }
 
+const godotRun = (binary, args, options) =>
+  new Promise((resolve) => {
+    execFile(binary, args, options, (error, stdout, stderr) => resolve({ error, stdout, stderr }));
+  });
+
 // quirk: `must` scripts are read however long it takes; the time limit cuts only what comes after them.
-function loadScripts({
+async function loadScripts({
   work,
   name,
+  job = name,
   sketchDir,
   texts,
   earlier,
@@ -293,7 +304,7 @@ function loadScripts({
       writeFileSync(path.join(shadow, rel), text);
     }
   }
-  const list = path.join(work, `${name}.txt`);
+  const list = path.join(work, `${job}.txt`);
   const steps = plan((scripts, group) => {
     writeFileSync(
       path.join(shadow, "_stand_in", `${group}.gd`),
@@ -305,8 +316,9 @@ function loadScripts({
   let held = 0;
   let needed = 0;
   for (; needed < must && held < steps.length; held += 1) needed += steps[held].scripts;
-  const ran = spawnSync(
-    godot,
+  const engine = testGodot(godot);
+  const ran = await godotRun(
+    engine.binary,
     ["--headless", "--audio-driver", "Dummy", "--path", shadow, "-s", `res://${LOADER}`].concat([
       "--",
       String(held),
@@ -315,20 +327,24 @@ function loadScripts({
     ]),
     {
       encoding: "utf8",
-      env: godotStateEnv(path.join(work, "state"), { baseEnv: process.env }),
+      env: godotStateEnv(path.join(work, `state-${job}`), {
+        baseEnv: { ...process.env, ...engine.env },
+      }),
       timeout: Math.ceil(hangGuard(seconds, needed, slower) * 1000),
       maxBuffer: 256 * 1024 * 1024,
     },
   );
-  const done = readLoaded(ran.stdout ?? "");
-  const stopped = ran.error?.code === "ETIMEDOUT";
-  if (ran.error && !stopped) throw new Error(`Godot did not start: ${ran.error.message}`);
-  if (!stopped && ran.status !== 0) {
-    const tail = String(ran.stderr).trim().split("\n").slice(-5).join("\n");
-    throw new Error(`Godot ended with ${ran.status ?? ran.signal} while loading:\n${tail}`);
+  const done = readLoaded(ran.stdout);
+  if (typeof ran.error?.code === "string")
+    throw new Error(`Godot did not start: ${ran.error.message}`);
+  if (ran.error && !ran.error.killed) {
+    const tail = ran.stderr.trim().split("\n").slice(-5).join("\n");
+    throw new Error(
+      `Godot ended with ${ran.error.code ?? ran.error.signal} while loading:\n${tail}`,
+    );
   }
   return {
-    errors: readErrors(ran.stderr ?? ""),
+    errors: readErrors(ran.stderr),
     loaded: steps.slice(0, done).reduce((sum, step) => sum + step.scripts, 0),
   };
 }
@@ -345,15 +361,15 @@ const same = (a, b) => key(a) === key(b);
 
 // quirk: a script nobody here touched may have been broken already; it is loaded once more with
 // quirk: the touched files as they were at the base, and only what is new stops the run.
-function sortOut(errors, touched, reload) {
+async function sortOut(errors, touched, reload) {
   const others = [...new Set(errors.map(({ file }) => file))].filter((file) => !touched.has(file));
   if (!others.length) return { errors, already: [] };
-  const before = new Set(reload(others).map(key));
+  const before = new Set((await reload(others)).map(key));
   const old = (error) => !touched.has(error.file) && before.has(key(error));
   return { errors: errors.filter((error) => !old(error)), already: errors.filter(old) };
 }
 
-export function loadCheck(
+export async function loadCheck(
   root,
   {
     changed,
@@ -408,36 +424,43 @@ export function loadCheck(
       budget ?? (all ? ALL_BUDGET_S : (BUDGET_S + Math.ceil(first.length / 4)) * slower);
     const run = (name, more) =>
       loadScripts({ work, sketchDir, texts, godot, seconds, slower, name, ...more });
-    const now = run("project", { plan: grouped, must });
+    const now = await run("project", { plan: grouped, must });
     const alone = loadedAlone(texts, changed);
     const limit = budget ?? (all || !push ? ALL_BUDGET_S : ALONE_BUDGET_S * slower);
     const until = performance.now() + limit * 1000;
-    let notAlone = 0;
-    for (const rel of alone) {
-      if (performance.now() > until && !changed.includes(rel)) {
-        notAlone += 1;
-        continue;
+    const waiting = [...alone.entries()];
+    const found = [];
+    const startNext = async () => {
+      for (let next = waiting.shift(); next; next = waiting.shift()) {
+        const [at, rel] = next;
+        if (performance.now() > until && !changed.includes(rel)) continue;
+        found[at] = await run("project", {
+          job: `alone-${at}`,
+          plan: () => [each(rel)],
+          seconds: BASE_BUDGET_S * slower,
+          must: 1,
+        });
       }
-      const plan = () => [each(rel)];
-      const one = run("project", { plan, seconds: BASE_BUDGET_S * slower, must: 1 });
-      if (!one.loaded) notAlone += 1;
-      now.errors.push(
-        ...one.errors.filter((error) => !now.errors.some((seen) => same(seen, error))),
-      );
-    }
+    };
+    await Promise.all(Array.from({ length: ALONE_AT_ONCE }, startNext));
+    const notAlone = alone.filter((_, at) => !found[at]?.loaded).length;
+    for (const error of found.flatMap((one) => one?.errors ?? []))
+      if (!now.errors.some((seen) => same(seen, error))) now.errors.push(error);
     const sorted =
       base && !all
-        ? sortOut(
+        ? await sortOut(
             now.errors,
             new Set(changed),
             // quirk: a file this second look does not reach counts as newly broken.
-            (others) =>
-              run("base", {
-                earlier,
-                plan: () => others.map(each),
-                seconds: BASE_BUDGET_S * slower,
-                must: others.length,
-              }).errors,
+            async (others) =>
+              (
+                await run("base", {
+                  earlier,
+                  plan: () => others.map(each),
+                  seconds: BASE_BUDGET_S * slower,
+                  must: others.length,
+                })
+              ).errors,
           )
         : { errors: now.errors, already: [] };
     return {
@@ -567,6 +590,12 @@ async function main() {
     if (!base) throw new Error("no common commit with a base; name one with --base <ref>");
     files = changedSince(root, base);
   }
+  // quirk: the push hook names files and runs this check for itself, a merge without a script of its own too.
+  const gone = !positionals.length && !values.all && base ? goneNames(root, { base }) : [];
+  if (gone.length) {
+    console.log(renderGone(gone));
+    process.exitCode = 1;
+  }
   const prefix = `${DEFAULT_SKETCH}/`;
   const changed = [...new Set(files)]
     .filter((file) => file.startsWith(prefix) && file.endsWith(".gd"))
@@ -582,10 +611,10 @@ async function main() {
     const hint = queueHint(count, gitOptional(["rev-parse", "--short=10", base], { cwd: root }));
     if (hint) console.log(hint);
   };
-  const result = loadCheck(root, { changed, all: values.all, base, push, godot, planned });
+  const result = await loadCheck(root, { changed, all: values.all, base, push, godot, planned });
   const list = result.errors.length ? writeErrors(root, result.errors) : undefined;
   console.log(render(result, (performance.now() - started) / 1000, { list }));
-  process.exitCode = exitCode(result);
+  process.exitCode = exitCode(result) || (gone.length ? 1 : 0);
 }
 
 if (isMain(import.meta.url)) await main();

@@ -50,6 +50,8 @@ import {
   macAppGodot,
   requireGodotBinary,
   resolveGodotBinary,
+  scratchHomeEnv,
+  testGodot,
   withGodotBin,
   withoutGodotBin,
   xdgDataHome,
@@ -155,6 +157,31 @@ test("git helpers execute bounded commands and return null on optional misses", 
   }
 });
 
+test("tests take the fast engine where it is installed, and a stand-in or a wish for stock keeps it out", () => {
+  const home = "/home/u";
+  const engine = (stock, env, exists = () => true) => testGodot(stock, { env, exists, home });
+  const fast = (binary) => ({ binary, env: { SCRAPKEEP_KEEP_PARSERS: "2" } });
+  const plain = (binary) => ({ binary, env: {} });
+  const installed = "/home/u/.cache/scrapkeep-engine/godot-tests";
+  assert.deepEqual(engine("/usr/bin/godot", {}), fast(installed));
+  assert.deepEqual(engine(macAppGodot(home), {}), fast(installed));
+  assert.deepEqual(engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "/other" }), fast("/other"));
+  assert.deepEqual(
+    engine("/usr/bin/godot", {}, () => false),
+    plain("/usr/bin/godot"),
+  );
+  assert.deepEqual(engine("/tmp/stand-in", {}), plain("/tmp/stand-in"));
+  assert.deepEqual(
+    engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "stock" }),
+    plain("/usr/bin/godot"),
+  );
+  assert.deepEqual(
+    engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "/gone" }, () => false),
+    fast("/gone"),
+    "a named engine that is missing fails at the start and does not turn into the stock one",
+  );
+});
+
 test("godot-runtime resolves binaries across platforms and builds isolated Linux/macOS scratch envs", () => {
   assert.equal(configuredGodotBin({ GODOT_BIN: "/custom/godot" }), "/custom/godot");
   assert.equal(configuredGodotBin({}), null);
@@ -202,12 +229,21 @@ test("godot-runtime resolves binaries across platforms and builds isolated Linux
     HOME: "/h",
     XDG_DATA_HOME: "/h",
   });
-  assert.deepEqual(isolatedXdgStateEnv({ A: "1" }, "/s"), {
-    A: "1",
+  const real = { A: "1", HOME: "/home/u", XDG_DATA_HOME: "/home/u/.local/share" };
+  const folders = { XDG_CONFIG_HOME: "/s/config", XDG_CACHE_HOME: "/s/cache" };
+  assert.deepEqual(isolatedXdgStateEnv(real, "/s", "linux"), {
+    ...real,
+    ...folders,
     XDG_DATA_HOME: "/s/data",
-    XDG_CONFIG_HOME: "/s/config",
-    XDG_CACHE_HOME: "/s/cache",
+    MALLOC_ARENA_MAX: "4",
   });
+  assert.deepEqual(
+    isolatedXdgStateEnv(real, "/s", "darwin"),
+    { ...real, ...folders, XDG_DATA_HOME: "/s/data", HOME: "/s/data" },
+    "macOS reads HOME alone",
+  );
+  assert.equal(scratchHomeEnv(() => "/t", "linux").XDG_DATA_HOME, "/t", "an import on Linux too");
+  assert.equal(scratchHomeEnv(() => "/t", "darwin").HOME, "/t");
 
   const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-godot-state-"));
   try {
