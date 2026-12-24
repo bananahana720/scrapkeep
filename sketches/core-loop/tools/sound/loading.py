@@ -2,7 +2,8 @@
 
 One coil spring drawn tight: its turns scrape by quicker and a little higher, it only ever gets louder, and it is cut at
 its peak, which is the throw. lob_draw is as long as Lobber.TELEGRAPH.
-More scrape than tone, and no two turns alike: a clean glide would be taken for the band's.
+Every turn is a click of its own and no two are alike: a clean glide would be taken for the band's, and a rush of air for
+what lands on a spot (leave_spot.py).
 Its strength lies at 1.4 to 2.6 kHz, where the blows of a pack fight leave room. It has no low end: low is near."""
 import os
 import sys
@@ -11,7 +12,7 @@ from dsp import RATE, band, noise, save, secs, soft
 
 SECONDS = 1.3
 CLIMB = 5       # semitones
-TONE = 0.35     # share of ringing metal, the rest is scrape
+TONE = 0.9      # share of ringing metal, the rest is scrape
 FOLD = 14.0     # dB from the first moment to the peak
 
 
@@ -25,10 +26,10 @@ def lob_draw(rng):
     hz = 1300 * 2 ** (p * CLIMB / 12) * rng.uniform(0.94, 1.06, turn.max() + 1)[turn]
     metal = sum(g * np.sin(2 * np.pi * np.cumsum(hz * k) / RATE) for k, g in ((1, 1.0), (0.61, 0.6), (1.23, 0.6), (0.79, 0.5)))
     grit = noise(SECONDS, rng)
-    low, high = band(grit, 900, 1700), band(grit, 1400, 2500)
-    scrape = low / low.std() * (1 - p) + high / high.std() * p
+    scrape = band(grit, 900, 1700)
+    scrape /= scrape.std()
     x = TONE * metal / metal.std() + (1 - TONE) * scrape
-    x *= rng.uniform(0.75, 1.0, turn.max() + 1)[turn] * (0.3 + 0.7 * np.exp(-4 * (turns % 1.0))) * 10 ** (-FOLD * (1 - p) / 20)
+    x *= rng.uniform(0.75, 1.0, turn.max() + 1)[turn] * (0.06 + 0.94 * np.exp(-6 * (turns % 1.0))) * 10 ** (-FOLD * (1 - p) / 20)
     x = band(soft(x / np.max(np.abs(x)), 5.0), 500, 2500, 3)
     x *= 0.9 / np.max(np.abs(x))
     x[:32] *= np.linspace(0, 1, 32)
