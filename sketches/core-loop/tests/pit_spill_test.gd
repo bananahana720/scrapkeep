@@ -11,7 +11,12 @@ const T := preload("res://tests/support/t.gd")
 # A ball stands 0.95 m over its foot. What is thrown up higher than this would hide its lower half.
 const HIGHEST := 0.4
 
+# So many points of the ground may be asked for between two pictures. One costs about 5 microseconds.
+const MOST_AT_ONCE := 260
+
 var checks := T.new("pit_spill_test")
+var _asked := {}
+var _after := -1
 
 
 func _initialize() -> void:
@@ -20,7 +25,16 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var bearings: Array[Vector3] = [Vector3.FORWARD, Vector3.RIGHT]
-	var parts := Spill.lay(bearings, _edge, _ground, Look.new())
+	var parts: Array[GeometryInstance3D] = await Spill.lay(bearings, _edge, _ground, Look.new(), process_frame)
+	checks.check("no picture waits for more than a small piece of the work (%d of %d points)" % [_most(), _all()], _most() <= MOST_AT_ONCE and _all() > MOST_AT_ONCE * 10)
+	var gone := Node3D.new()
+	gone.set_script(_script_of("extends Node3D\nfunc ground(at: Vector3) -> Vector3:\n\treturn at"))
+	_dropped(bearings, gone)
+	await process_frame
+	gone.free()
+	for i in 3:
+		await process_frame
+	checks.check("a hoist that goes away takes its unfinished road with it", _after == 0, str(_after))
 	checks.check("it is one mesh and three heaps of stones", parts.size() == 4, str(parts.size()))
 	var holder := Node3D.new()
 	root.add_child(holder)
@@ -54,9 +68,29 @@ func _run() -> void:
 
 # Sloping ground, so a part laid at a fixed height shows.
 func _ground(at: Vector3) -> Vector3:
+	_asked[Engine.get_process_frames()] = _asked.get(Engine.get_process_frames(), 0) + 1
 	return Vector3(at.x, 0.05 * at.x - 0.03 * at.z, at.z)
 
 
 func _edge(out: Vector3, parts: int) -> Array:
 	var side := out.cross(Vector3.UP)
 	return range(parts + 1).map(func(k: int) -> Array: return [out * Rig.FOOT + side * lerpf(-Rig.MOUTH, Rig.MOUTH, float(k) / parts), out])
+
+
+func _most() -> int:
+	return _asked.values().max()
+
+
+func _all() -> int:
+	return _asked.values().reduce(func(sum: int, n: int) -> int: return sum + n, 0)
+
+
+func _dropped(bearings: Array[Vector3], owner: Node3D) -> void:
+	_after = (await Spill.lay(bearings, _edge, Callable(owner, "ground"), Look.new(), process_frame)).size()
+
+
+func _script_of(source: String) -> GDScript:
+	var script := GDScript.new()
+	script.source_code = source
+	script.reload()
+	return script

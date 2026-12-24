@@ -202,13 +202,12 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	_chute = minf(CHUTE, (CREST_UP - _lip_up) / (CREST - LIP))
 	for deg in bearings_deg:
 		_build_lane(float(deg))
-	for part in Spill.lay(bearings, _heap_edge, _on_ground, _look):
-		add_child(part)
 	_build_deck()
 	_build_cage()
 	_build_answer()
 	pose()
 	add_to_group(COVERS)
+	_lay_spill()
 
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
@@ -917,6 +916,11 @@ func _curtain(faces: PackedVector3Array, a: Vector3, b: Vector3, outward: Vector
 	if (quad[1] - quad[0]).cross(quad[2] - quad[0]).dot(outward) > 0.0:
 		quad = [quad[1], quad[0], quad[3], quad[2]]
 	faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+
+
+func _lay_spill() -> void:
+	for part in await Spill.lay(bearings, _heap_edge, _on_ground, _look, get_tree().process_frame):
+		add_child(part)
 
 
 func _on_ground(at: Vector3) -> Vector3:
