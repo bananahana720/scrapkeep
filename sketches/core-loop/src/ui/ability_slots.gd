@@ -8,11 +8,17 @@ const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 
 
 const FIELDS := ["id", "icon", "key", "cooldown_frac", "charges", "max_charges", "state"]
 const STATES := ["ready", "cooling", "active", "unavailable"]
 
+# A bounce shorter than this does not put the blow's light out and on again.
+const BLINK_MS := 120
+
+var _smash := ""
+var _smash_until := 0
 var _warned := false
 var _rack_id := ""
 var _rack_mark: Texture2D
@@ -35,9 +41,8 @@ func slots(game, arriving: Texture2D = null) -> Array:
 	var tree = game.player.get("tree")
 	if tree is UpgradeTree:
 		_fit_marks(tree, by_slot, arriving)
-	var kit = game.player.get("kit")
-	if by_slot.has(AbilityState.SMASH) and kit != null and kit.hooked and not kit.on_body:
-		by_slot[AbilityState.SMASH]["hold"] = 1.0 if kit.winching else 0.0
+	if by_slot.has(AbilityState.SMASH) and game.player is Object and game.player.has_method("smash_move"):
+		_fit_smash(by_slot[AbilityState.SMASH], game.player)
 	var out := []
 	for name in AbilityState.BAR + AbilityState.CHIPS:
 		if by_slot.has(name):
@@ -60,6 +65,29 @@ func slots(game, arriving: Texture2D = null) -> Array:
 		_warned = true
 		push_warning("ability_slots: the published slots are malformed; the bar stays empty")
 	return []
+
+
+# The blow's place in the row is always there. Dark and without a key it does nothing now; lit it has the key that does
+# it: the slam in the air, the winch on a line. A move that is over for less than BLINK_MS stays lit.
+func _fit_smash(entry: Dictionary, player) -> void:
+	var now := SimClock.display_msec()
+	var move: String = player.smash_move()
+	if move != "":
+		_smash = move
+		_smash_until = now + BLINK_MS
+	elif now >= _smash_until or now < _smash_until - BLINK_MS:
+		_smash = ""
+	entry["key"] = "" if _smash == "" else Glyphs.of("haul" if _smash == "slam" else "winch")
+	if _smash == "":
+		entry["state"] = AbilityState.UNAVAILABLE
+		return
+	if entry["state"] == AbilityState.UNAVAILABLE:
+		entry["state"] = AbilityState.READY
+	if _smash != "slam":
+		entry["icon"] = Icons.REEL
+		entry["shape"] = Icons.glyph_of(Icons.REEL)
+	if _smash == "winch":
+		entry["hold"] = 1.0 if player.kit.winching else 0.0
 
 
 # The picture a tool has in the display: the one source for whoever else shows it.

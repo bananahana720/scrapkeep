@@ -27,9 +27,9 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 
 const PILOTS := ["sable", "rivet", "kest"]
 # Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR sections 1 and 5): the bar is slots 1, 2
-# and 3 on the number keys, then the Shift and Z chips; the movement chip reads Shift for
+# and 3 on the number keys, then the Shift and Ctrl chips (the ball falls, so the blow is the slam); the movement chip reads Shift for
 # every pilot, Sable included (her chip is her boost). Was LMB, RMB or Shift, F, Ctrl.
-const KEYS := ["key_1", "key_2", "key_3", "key_shift", "key_z"]
+const KEYS := ["key_1", "key_2", "key_3", "key_shift", "key_ctrl"]
 # Re-pinned 2026-10-24 (#445, actives on by default): a run opens with the starter active racked,
 # so its F chip follows the five class slots (active_rack.gd slot_record).
 const ACTIVE_CHIP := {"id": "active_scrap_rocket", "icon": "cat_damage", "key": "key_f"}

@@ -1258,6 +1258,18 @@ func verb_ready(verb: String) -> bool:
 	return false
 
 
+# What the blow's slot does now: "slam" in the air, "haul" into a machine on the line, "winch" along a line to the
+# world, or nothing. A line rules the slam out: it starts from a free fall only.
+func smash_move() -> String:
+	if kit.slamming:
+		return "slam"
+	if kit.line_state == Augments.LINE_SMASH or (kit.hooked and kit.on_body and verb_ready("winch")):
+		return "haul"
+	if kit.hooked:
+		return "winch" if verb_ready("winch") else ""
+	return "slam" if kit.on(Augments.SLAM) and not state.grounded and verb_ready("haul") else ""
+
+
 func mount_ready() -> bool:
 	return not _frozen and not kit.mounted and kit.on(Augments.PYLON) and kit.mount_block <= 0.0 and face_in_reach() \
 			and (mobility_started() and not _free_use() or not thing_in_front())

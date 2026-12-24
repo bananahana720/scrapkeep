@@ -872,6 +872,9 @@ func _physics_process(delta: float) -> void:
 	var prey := _far_machine(delta)
 	if prey.is_finite():
 		view["prey"] = prey
+	# A machine that stands open to be rammed: a hook's key beside that mark would say the opposite.
+	if view["ready"]["harpoon"] and game.hud.edge_markers.asks_ram(game.player.kit.aim.get("body")):
+		view["ready"]["harpoon"] = false
 	view["hump"] = _hump_ahead()
 	if view["ready"]["interact"]:
 		view["face"] = _wall()

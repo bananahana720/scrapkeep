@@ -14,6 +14,7 @@ var game
 var w
 var driver
 var seen := {}
+var aimed_at_mouth := 0
 var _shut_for := INF
 
 
@@ -31,6 +32,7 @@ func _run() -> void:
 		driver = null
 		game.free()
 		await physics_frame
+	t.check("(premise) an open mouth was aimed at with the hook", aimed_at_mouth > 5, "%d frames" % aimed_at_mouth)
 	quit(t.verdict())
 
 
@@ -73,6 +75,9 @@ func _look() -> void:
 			_count("head " + (mark.call if mark.open else "plain"))
 			_count("ram on a shut pump", int(mark.open and mark.call == "ram" and not open))
 	_count("ram on a shut pump", int(game.hud.boss_spot.ringed() and not open))
+	var aimed: bool = game.player.verb_ready("harpoon") and marks.asks_ram(game.player.kit.aim.get("body"))
+	_count("aimed at what is to be rammed", int(aimed))
+	_count("hook key on it", int(aimed and "harpoon" in game.hud.key_glyphs.shown_prompts()))
 
 
 func _count(what: String, by := 1) -> void:
@@ -132,6 +137,8 @@ func _round(round_no: int) -> void:
 	w.posture_model().stagger_seconds = 1.0
 	w.apply_posture_hit({"gain": 100.0, "lift": true})
 	await _frames(hz)
+	t.check(label + ", a mouth stands open: no hook key beside the ram mark", seen.get("hook key on it", 0) <= 2, str(seen))
+	aimed_at_mouth += seen.get("aimed at what is to be rammed", 0)
 	_all(label + ", a mouth stands open")
 
 

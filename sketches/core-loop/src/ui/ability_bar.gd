@@ -43,6 +43,11 @@ const FRONT := 4
 const FRONT_SCALE := 0.94
 const BACK_SCALE := 0.5
 const STEP_S := 0.18
+const PLACE_GAP := SLOT * (CALL_SCALE - FRONT_SCALE) + 1.0
+# The blow comes and goes with every jump: only its light changes, never its size.
+const STEADY := "smash"
+# A key that stood on a thing out there is gone this long before the row shows one of its own.
+const ELSEWHERE_S := 0.4
 const FACE := 0.94
 const FACE_IN_RIM := 0.76
 const PICTURE := 0.58
@@ -86,9 +91,10 @@ var _keys := 1.0
 var key_elsewhere := false
 var _key_of := ""
 var _was_elsewhere := false
+var _elsewhere_left := 0.0
 var _there := {}
 var _stay := {}
-# Where a calling tool stands while the row is away: next to the gauge, in the row's own order.
+# Where each tool stands while the ball rolls: next to the gauge, in the row's own order.
 var _called_x := {}
 var _was_picked := {}
 # 1 while a tool stands at full size, 0 while it stands back; and when each was last used.
@@ -113,6 +119,8 @@ func presence(slot: String) -> float:
 
 # How large a tool is drawn: by its rank in the row, larger when it calls, plain size beside its key.
 func tool_scale(slot: String) -> float:
+	if slot == STEADY:
+		return lerpf(FRONT_SCALE, 1.0, _keys)
 	return lerpf(lerpf(lerpf(BACK_SCALE, FRONT_SCALE, float(_forward.get(slot, 0.0))), CALL_SCALE, presence(slot)), 1.0, _keys)
 
 
@@ -123,7 +131,7 @@ static func usable(entry: Dictionary) -> bool:
 
 # The tools that stand at full size: ready, at most four, the picked one and the last used first.
 func front() -> Array[String]:
-	var ready: Array = slots.filter(usable)
+	var ready: Array = slots.filter(func(entry): return usable(entry) and slot_name(entry) != STEADY)
 	var order := {}
 	for i in ready.size():
 		var name := slot_name(ready[i])
@@ -137,7 +145,7 @@ func front() -> Array[String]:
 
 # The key of a tool: with the whole row while the ball rests, else one, with the last tool to call.
 func key_presence(slot: String) -> float:
-	return maxf(_keys, presence(slot) if slot == _key_of and not key_elsewhere else 0.0)
+	return maxf(_keys, presence(slot) if slot == _key_of and _elsewhere_left <= 0.0 and not key_elsewhere else 0.0)
 
 
 func _any_key() -> bool:
@@ -146,12 +154,14 @@ func _any_key() -> bool:
 
 func _speaks(entry: Dictionary) -> bool:
 	var name := slot_name(entry)
-	return entry["state"] == "active" or pulse_left(entry["id"]) > 0.0 or _refusals.has(name) \
+	return entry["state"] == "active" or (name == STEADY and entry["state"] == "ready") or pulse_left(entry["id"]) > 0.0 or _refusals.has(name) \
 		or _refund_flashes.has(name) or name == _fitted or float(entry.get("select_left", 0.0)) > 0.0
 
 
 func _step_presence(delta: float) -> void:
-	var moved := false
+	var rested := _elsewhere_left > 0.0
+	_elsewhere_left = ELSEWHERE_S if key_elsewhere else maxf(0.0, _elsewhere_left - delta)
+	var moved := rested and _elsewhere_left == 0.0
 	var lead := front()
 	for entry in slots:
 		var name := slot_name(entry)
@@ -160,7 +170,9 @@ func _step_presence(delta: float) -> void:
 		_forward[name] = move_toward(at, goes, delta / STEP_S)
 		moved = moved or _forward[name] != at or not _called_x.has(name)
 		var picked: bool = entry.get("selected", false)
-		if _speaks(entry) or picked != bool(_was_picked.get(name, picked)):
+		if name == STEADY and not usable(entry):
+			_stay[name] = 0.0
+		elif _speaks(entry) or picked != bool(_was_picked.get(name, picked)):
 			_stay[name] = STAY_S
 		_was_picked[name] = picked
 		var left := float(_stay.get(name, 0.0))
@@ -189,18 +201,17 @@ func _last_caller() -> String:
 	return best
 
 
+# Every tool keeps its place, with room for it and its neighbour to call at once. Only its size changes.
 func _step_places() -> bool:
 	var moved := false
 	var x := 0.0
 	for entry in slots:
 		var name := slot_name(entry)
 		var side: float = SLOT * (CHIP_SCALE if is_chip(entry) else 1.0)
-		var width := side * tool_scale(name)
-		# The place follows the size at once: a disc that grew first would cover its neighbour.
-		var now := x + (width - side) * 0.5
+		var now := x - side * (1.0 - FRONT_SCALE) * 0.5
 		moved = moved or now != _called_x.get(name, INF)
 		_called_x[name] = now
-		x += width + GAP * 0.6
+		x += side * FRONT_SCALE + PLACE_GAP
 	return moved
 
 
@@ -386,6 +397,8 @@ var hidden_source := Callable()
 
 
 func key_hidden(entry: Dictionary) -> bool:
+	if entry["key"] == "":
+		return true
 	if hidden_source.is_valid():
 		return entry["key"] in hidden_source.call()
 	return entry["key"] in _hidden

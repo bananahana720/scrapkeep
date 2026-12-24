@@ -1406,6 +1406,11 @@ func shown() -> Array:
 	return _shown
 
 
+# Whether the fight's machine stands open and `body`, it or a part of it, is to be rammed now.
+func asks_ram(body) -> bool:
+	return foe_stands_open and not _foe_hooks and is_instance_valid(foe) and is_instance_valid(body) and (body == foe or foe.is_ancestor_of(body))
+
+
 # Whether the edge has this sign now, so that the place itself does not draw it too.
 func at_edge(sign: String) -> bool:
 	return _shown.any(func(mark): return mark.get("head", "") == sign)

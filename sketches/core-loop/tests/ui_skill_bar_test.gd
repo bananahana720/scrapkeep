@@ -178,8 +178,8 @@ func _check_layout() -> void:
 		return shift
 	var hidden: PackedStringArray = bar.drawn_words()
 	bar.hidden_source = source
-	_report("bar keys", keys == ["key_1", "key_2", "key_3", "key_shift", "key_z", "key_f"]
-			and bare == PackedStringArray(["1", "2", "3", "Shift", "Z", "F"]) and hidden == PackedStringArray(["1", "2", "3", "Z", "F"]),
+	_report("bar keys", keys == ["key_1", "key_2", "key_3", "key_shift", "key_ctrl", "key_f"]
+			and bare == PackedStringArray(["1", "2", "3", "Shift", "Ctrl", "F"]) and hidden == PackedStringArray(["1", "2", "3", "Ctrl", "F"]),
 		"keys %s, words %s, with a live Shift prompt %s" % [keys, bare, hidden])
 	var chain: Control = _game.hud.chain_counter
 	_report("chain right of chips", chain.position.x >= bar.position.x + f.end.x,
