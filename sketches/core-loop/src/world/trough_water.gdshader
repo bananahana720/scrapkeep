@@ -55,9 +55,11 @@ const float STANDING_HIGH_M = 0.13;
 const float RAGGED_M = 0.27;
 // Thin water runs this far up the boards over its edge.
 const float CLIMBS_M = 0.9;
-const vec3 HEAD_SILT = vec3(0.112, 0.112, 0.066);
-// Water beaten full of air behind the crest is milky, and clears as it runs on.
-const vec3 MILK = vec3(0.36, 0.33, 0.25);
+const vec3 HEAD_SILT = vec3(0.052, 0.066, 0.042);
+// Behind its crest it is dark and greener than wood or sand, also in full sun: that and the sky in it say that it is wet.
+// Where the crest has just beaten air into it, it is a little lighter.
+const vec3 RUNS = vec3(0.024, 0.036, 0.024);
+const vec3 AIRED = vec3(0.070, 0.094, 0.066);
 // Its patches of foam are larger than a river's.
 const float FOAM_SIZE = 0.55;
 // The breaker as the ball sees it come: deep brown-green water, and foam only where it breaks, brown with silt where it
@@ -74,6 +76,10 @@ const float RUNS_AHEAD_M = 4.5;
 const vec2 EDGE_UNTIL_M = vec2(12.0, 26.0);
 // Foam is white where the light falls on it, takes the colour of the sky in the shade, and has brown water in its holes.
 const vec3 FROTH = vec3(0.83, 0.85, 0.83);
+// The sun over the canyon is so warm that white foam turns cream under it. Foam that lies in it is this much cooler.
+const vec3 COOLS = vec3(0.70, 0.84, 1.06);
+// At a flat angle this water mirrors the sky and the sun more than still water would, as its small waves turn to them.
+const float SKY = 1.25;
 
 varying float back_m;
 varying vec2 at_m;
@@ -221,6 +227,13 @@ float strands(vec2 at) {
 	return clamp((textureLod(water_waves, at, 2.0).b - 0.5) * 2.6 + 0.5, 0.0, 1.0);
 }
 
+// Strings of foam, a hand to a foot wide and many metres long, in bundles: 1 in the middle of one.
+float strung(vec2 at) {
+	float string = texture(water_waves, at / vec2(61.0, 2.3), 1.0).b * 0.6 + texture(water_waves, at / vec2(37.0, 1.1) + 0.4, 1.0).b * 0.4;
+	float bundle = texture(water_waves, at / vec2(97.0, 11.0) + 0.2, 1.0).b;
+	return smoothstep(0.58, 0.70, string * 0.6 + bundle * 0.4);
+}
+
 float head_lumps(vec2 at) {
 	return smoothstep(0.36, 0.64, textureLod(water_waves, vec2((at.x + TIME * 5.0) / 23.0, at.y / 17.0), 2.0).b * 0.6
 			+ textureLod(water_waves, vec2((at.x + TIME * 7.0) / 9.0, at.y / 7.0) + 0.3, 2.0).b * 0.4);
@@ -247,17 +260,16 @@ void fragment() {
 	vec2 stands = water_standing(at_m, STANDING_M, STANDING_HIGH_M);
 	float drift = texture(water_waves, run / vec2(71.0, 23.0)).b;
 
-	// Behind the crest the foam lies in patches that tear open into nets, and only where the water runs smooth again are they
-	// drawn out into strings along the current, with dark water between.
+	// Right behind the crest the foam is almost closed. Within a few metres it tears open, and what is left is drawn out into
+	// long thin strings along the current, with dark water between.
 	float wake_m = max(back_m - LIP_AT_M.y, 0.0);
 	float patches = texture(water_foam, run / vec2(23.0, 11.0) + 0.37).r * 0.6 + texture(water_foam, run / vec2(6.1, 4.7) + 0.11).b * 0.4;
-	float strings = texture(water_foam, run / vec2(90.0, 8.0)).r * 0.55 + texture(water_foam, run / vec2(37.0, 4.6) + 0.37).b * 0.45;
 	float fine = texture(water_foam, run / vec2(6.4, 3.1) + 0.71).g;
-	float cover = 0.70 * smoothstep(0.50, 0.90, strings + (drift - 0.5) * 0.35) * smoothstep(8.0, 34.0, wake_m);
-	float nets = mix(0.74, 0.10, smoothstep(0.5, 11.0, wake_m)) + (patches - 0.5) * 1.9 * smoothstep(0.0, 3.0, wake_m);
-	cover = max(cover, clamp(nets, 0.0, 1.0) * (1.0 - smoothstep(12.0, 34.0, wake_m + (drift - 0.5) * 14.0)));
+	float strings = strung(run);
+	float nets = mix(0.80, 0.0, smoothstep(0.5, 7.0, wake_m)) + (patches - 0.5) * 1.6 * smoothstep(0.0, 2.0, wake_m) * (1.0 - smoothstep(6.0, 12.0, wake_m));
+	float cover = max(clamp(nets, 0.0, 1.0), strings * mix(0.85, 0.65, smoothstep(10.0, 60.0, wake_m)) * smoothstep(2.0, 8.0, wake_m));
 	// It gathers along the boards.
-	cover = max(cover, 0.75 * (1.0 - smoothstep(0.1, 1.3, to_edge + (patches - 0.5) * 3.2)) * body);
+	cover = max(cover, 0.75 * (1.0 - smoothstep(0.1, 0.8, to_edge + (patches - 0.5) * 2.0)) * body);
 	cover += (fine - 0.5) * 0.25 * smoothstep(0.02, 0.3, cover);
 
 	// The breaker: its lip is one bright roll. Under it the water stands dark, smooth and steep, with threads of foam that
@@ -300,11 +312,8 @@ void fragment() {
 	// Between the foam it is smooth, so at a flat angle the sky lies in it, also in the shade.
 	w.chop = mix(0.30, 0.6, roll);
 	w.cover = cover * mix(1.0, 0.75, clear * (1.0 - min(wake.x, 1.0)));
-	float beaten = head * (1.0 - face) * (1.0 - smoothstep(3.0, 22.0, wake_m + (patches - 0.5) * 22.0));
-	w.silt = mix(HEAD_SILT * (1.0 + 1.1 * thin), MILK, 0.8 * beaten);
-	w.stirred = 1.0 - max(0.8 * head, beaten);
-	// Silt is dark where it is deep, and lighter where it runs thin over the boards.
-	w.crest = mix(0.62, 0.10, smoothstep(0.0, 2.2, to_edge)) + ridges.z * 0.8;
+	float beaten = head * (1.0 - face) * (1.0 - smoothstep(1.0, 9.0, wake_m + (patches - 0.5) * 8.0));
+	w.silt = mix(mix(RUNS * (1.0 + clamp(ridges.z, -0.5, 0.8)), HEAD_SILT * (1.0 + 1.1 * thin), head), AIRED, 0.8 * beaten);
 	w.coarse = 0.7 * roll;
 	w.airy = mix(0.55, 0.9, max(roll, face));
 	w.gloss = 1.0;
@@ -312,6 +321,8 @@ void fragment() {
 	float comes = (1.0 - clear) * (1.0 - smoothstep(-2.0, 3.0, ball_back_m)) * (1.0 - smoothstep(16.0, 32.0, back_m + (drift - 0.5) * 12.0)) * (1.0 - is_wide);
 	float breaks = 0.0;
 	float froth = 0.0;
+	// Down the back of the breaker the strings of the current take over from the fibres.
+	float back = smoothstep(1.5, 5.0, off_tip);
 	vec2 hollows = vec2(0.0);
 	if (comes > 0.003) {
 		// Fibres of foam that the current draws up the face and over the lip, in bundles with dark water between.
@@ -337,23 +348,28 @@ void fragment() {
 		hollows = vec2(texture(water_foam, froths + vec2(0.03, 0.0)).r, texture(water_foam, froths + vec2(0.0, 0.03)).r) - texture(water_foam, froths).r;
 		grain = mix(grain, froth - 0.5, heaps);
 		breaks = clamp(breaks + grain * 1.8 * breaks * (1.05 - breaks), 0.0, 1.0);
+		breaks = mix(breaks, max(max(curl, foot), max(banks * 0.8, strings * 0.8)), back);
+		breaks = clamp(breaks + (froth - 0.5) * 0.5 * breaks * back, 0.0, 1.0);
 		w.cover = mix(w.cover, 0.0, comes);
-		w.silt = mix(w.silt, BREAKER, comes);
+		w.silt = mix(w.silt, mix(BREAKER, HEAD_SILT, back), comes);
 		w.stirred = mix(w.stirred, 0.0, comes);
 		w.chop = mix(w.chop, 0.12, comes);
 		vec2 swells = vec2(lumps - head_lumps(rolling + vec2(0.3, 0.0)), head_lumps(rolling + vec2(0.0, 0.3)) - lumps) / 0.3;
 		up = normalize(mix(up, normalize(way_up - (way_along * swells.x + way_side * swells.y) * mix(0.12, 0.8, max(foot, curl)) - (way_along * hollows.x + way_side * hollows.y) * 2.6 * heaps), comes));
 	}
-	w.swallows = mix(mix(mix(1.2, 2.6, smoothstep(0.0, 1.0, to_edge)), 0.8, thin), 6.0, comes);
+	w.swallows = mix(mix(mix(1.6, 6.0, smoothstep(0.0, 0.8, to_edge)), 0.8, thin), 6.0, comes);
 	WaterFace f = water_face(w, mat3(way_along, way_side, up), VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 	// Under the lip there is little light.
-	ALBEDO = f.albedo * mix(1.0, mix(0.42, 1.12, lumps), roll) * (1.0 - 0.4 * under * (1.0 - thin));
+	ALBEDO = f.albedo * mix(vec3(1.0), COOLS, f.white) * mix(1.0, mix(0.42, 1.12, lumps), roll) * (1.0 - 0.4 * under * (1.0 - thin));
 	EMISSION = f.emission;
 	NORMAL = f.normal;
 	RADIANCE = f.mirror;
 	ROUGHNESS = f.rough;
-	SPECULAR = f.specular;
-	BACKLIGHT = f.back;
+	// The sky lies in it at a flat angle, and little of the walls and the sand.
+	float flat_on = smoothstep(0.35, 0.85, 1.0 - abs(dot(VIEW, way_up))) * (1.0 - f.white);
+	SPECULAR = mix(f.specular, SKY, flat_on);
+	RADIANCE.a *= 1.0 - 0.6 * flat_on;
+	BACKLIGHT = f.back * COOLS;
 	if (comes > 0.003) {
 		// Under its tip the lip is thin, and the daylight behind it comes through, brown-green.
 		float shines = smoothstep(-2.4, -0.3, off_tip) * (1.0 - smoothstep(0.0, 1.2, off_tip)) * (1.0 - breaks);
@@ -361,12 +377,12 @@ void fragment() {
 		float thick = smoothstep(0.15, 0.65, breaks * (0.25 + froth));
 		// Its holes are small and lie in groups.
 		float holes = (1.0 - smoothstep(0.10, 0.30, froth + 0.22 * lumps)) * step(0.01, froth);
-		vec3 foam = mix(mix(GOLD_FOAM, FROTH, thick), GOLD_FOAM * 0.45, holes);
+		vec3 foam = mix(mix(GOLD_FOAM, FROTH, thick), GOLD_FOAM * 0.45, holes) * mix(vec3(1.0), COOLS, back);
 		ALBEDO = mix(ALBEDO, mix(f.albedo * (1.0 - 0.35 * face * (1.0 - shines)), foam, breaks), comes);
 		EMISSION = mix(EMISSION, (f.emission + day * SHINES * shines) * (1.0 - breaks), comes);
 		RADIANCE.a *= 1.0 - breaks * comes;
 		ROUGHNESS = mix(ROUGHNESS, mix(0.08, 0.7, breaks), comes);
-		SPECULAR = mix(SPECULAR, mix(0.7, 0.25, breaks), comes);
+		SPECULAR = mix(SPECULAR, mix(mix(0.7, SKY, flat_on * back), 0.25, breaks), comes);
 		BACKLIGHT = mix(BACKLIGHT, mix(SHINES * shines * 0.5, foam * 0.25, breaks), comes);
 	}
 
@@ -389,7 +405,7 @@ void fragment() {
 		float sheet = smoothstep(0.0, 0.2, left - (1.0 - lace) * 0.9);
 		float wet = 0.45 * smoothstep(0.0, 0.5, left);
 		float stands_here = 1.0 - smoothstep(-0.10, 0.12, ahead_m + (lace - 0.5) * 0.4);
-		ALBEDO = mix(ALBEDO, mix(BREAKER, mix(GOLD_FOAM, FROTH, sheet), sheet), edges * (1.0 - stands_here));
+		ALBEDO = mix(ALBEDO, mix(BREAKER, mix(GOLD_FOAM, FROTH, sheet) * mix(COOLS, vec3(1.0), comes), sheet), edges * (1.0 - stands_here));
 		EMISSION *= 1.0 - edges * (1.0 - stands_here);
 		ALPHA = mix(ALPHA, max(stands_here, max(sheet * 0.92, wet)) * shown * water_near(VERTEX), edges);
 	}
