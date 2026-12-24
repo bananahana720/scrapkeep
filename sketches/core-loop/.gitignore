@@ -5,6 +5,7 @@ assets/music_ace/**/*.ogg
 assets/music_ace/.gdignore
 !assets/textures/*.webp.import
 !assets/textures/pbr/*.png.import
+!assets/textures/made_parts/*.png.import
 !assets/textures/rubble/*.jpg.import
 !assets/textures/surfaces/*.webp.import
 !assets/textures/scenes/drum_flap/*.webp.import

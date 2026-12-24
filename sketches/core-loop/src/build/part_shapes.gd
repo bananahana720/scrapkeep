@@ -8,6 +8,7 @@ const Palette := preload("res://src/core/palette.gd")
 const ShopShapes := preload("res://src/build/shop_shapes.gd")
 const KindShapes := preload("res://src/build/kind_shapes.gd")
 const Parts := preload("res://src/build/parts.gd")
+const MadeParts := preload("res://src/build/made_parts.gd")
 
 # The piece's own colour. The shape alone must do without it.
 const OWN := {
@@ -21,7 +22,7 @@ const TEETH := 8
 
 # Which shape a piece hangs as: its own, or that of its kind.
 static func look_of(id: String) -> String:
-	if OWN.has(id) or ShopShapes.OWN.has(id):
+	if MadeParts.has(id) or OWN.has(id) or ShopShapes.OWN.has(id):
 		return id
 	var kind := Parts.icon_of(id)
 	return kind if KindShapes.OWN.has(kind) else "cat_utility"

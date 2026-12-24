@@ -639,6 +639,8 @@ func _twin_among(id: String, hung: Array) -> bool:
 
 
 func hung_mesh(id: String) -> Mesh:
+	if PartShapes.MadeParts.has(id):
+		return PartShapes.MadeParts.mesh(id, true)
 	var look := PartShapes.look_of(id) if Parts.has(id) else id
 	if not _hung.has(look):
 		var piece := PartShapes.build(look, Palette.solid(PartShapes.colour(look)), _metal(_gold), _worn, _metal(_dull))
