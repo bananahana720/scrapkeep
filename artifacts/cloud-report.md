@@ -17,8 +17,8 @@ PASS lines longer than 300 characters are cut in the middle; FAIL lines are whol
 | tube_lens | 0 | as expected |
 | tube_find | 0 | as expected |
 | tube_mouth | 1 | as expected (only the known red line) |
+| caisson_ride | 1 | not as expected |
 | park_sinkhole_hole_walls | 0 | as expected |
-| caisson_ride | - | not finished |
 | red_ring_tube_3 | - | not finished |
 | red_ring_tube_1 | - | not finished |
 
@@ -233,6 +233,190 @@ tube_find_test: PASS (12 checks)
 [plant: walls that end at the rim stop a ball] all came in -> PASS
 [plant: and slow one that just rolls ahead]  -> PASS
 tube_mouth_test: FAIL (1 of 11 checks)
+```
+
+## caisson_ride
+
+2. must be green. Exit 1, 7 FAIL lines, 0 SCRIPT ERROR lines: not as expected.
+
+```
+[the layout draws a bowl at the caisson] (40.0, 4.0) -> PASS
+[three mouths at the caisson]  -> PASS
+[ring_tube_1 rolls in from side -1] (-14.48282, -5.88373, -6.408063) -> PASS
+[ring_tube_1 rolls in from side 1] (-14.47097, 5.880662, -6.408649) -> PASS
+[clears ring_tube_1]  -> PASS
+[a ride through ring_tube_1 that stays low still hits] [[1.28, 0.8], [-1.1, 1.0], [1.28, 0.9], [-1.1, 1.0]] -> PASS
+[most flights intercept the tender]  -> PASS
+[a slipping ball is carried up the bore] (0.000004, 90.0, -0.000001) along (0.0, 1.0, -0.0) -> PASS
+[plant: a push across the bore is not that]  -> PASS
+[recovers from a fall inside ring_tube_1 within ten seconds] 1.21666666666667 -> PASS
+[rides the upper return hands off] 2.68333333333333 -> PASS
+[ring_tube_1, pushing on from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 4.7 s -> PASS
+[ring_tube_1, pushing on from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.8 s -> PASS
+[ring_tube_1, hands off from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 4.8 s -> PASS
+[ring_tube_1, hands off from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.7 s -> PASS
+[ring_tube_1, holding back from 9 m/s: through at 5 m/s or more] slowest 8.8 m/s at 1 m, out after 4.9 s -> PASS
+[ring_tube_1, holding back from 9 m/s: out within 12 s and can still hit] slowest 8.8 m/s at 1 m, out after 4.9 s, passed 0.6 m off -> PASS
+[ring_tube_1, holding back from 24 m/s: through at 5 m/s or more] slowest 23.8 m/s at 1 m, out after 4.8 s -> PASS
+[ring_tube_1, holding back from 24 m/s: out within 12 s and can still hit] slowest 23.8 m/s at 1 m, out after 4.8 s, passed 1.2 m off -> PASS
+[ring_tube_2 rolls in from side -1] (-5.973498, -27.42741, -9.00411) -> FAIL
+[ring_tube_2 rolls in from side 1] (-15.00354, 5.876082, -6.936008) -> PASS
+[clears ring_tube_2]  -> PASS
+[a ride through ring_tube_2 that stays low still hits] [[0.49, 0.4], [0.99, 0.5]] -> PASS
+[most flights intercept the tender]  -> PASS
+[a slipping ball is carried up the bore] (-0.000003, 89.99999, 0.0) along (-0.0, 1.0, 0.0) -> PASS
+[plant: a push across the bore is not that]  -> PASS
+[recovers from a fall inside ring_tube_2 within ten seconds] 1.21666666666667 -> PASS
+[rides the upper return hands off] 2.76666666666667 -> PASS
+[ring_tube_2, pushing on from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 1 m, out after 5.0 s -> PASS
+[ring_tube_2, pushing on from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.9 s -> PASS
+[ring_tube_2, hands off from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 1 m, out after 4.9 s -> PASS
+[ring_tube_2, hands off from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.7 s -> PASS
+[ring_tube_2, holding back from 9 m/s: through at 5 m/s or more] slowest 8.8 m/s at 1 m, out after 5.0 s -> PASS
+[ring_tube_2, holding back from 9 m/s: out within 12 s and can still hit] slowest 8.8 m/s at 1 m, out after 5.0 s, passed 1.5 m off -> PASS
+[ring_tube_2, holding back from 24 m/s: through at 5 m/s or more] slowest 23.8 m/s at 1 m, out after 4.8 s -> PASS
+[ring_tube_2, holding back from 24 m/s: out within 12 s and can still hit] slowest 23.8 m/s at 1 m, out after 4.8 s, passed 1.3 m off -> PASS
+[ring_tube_3 rolls in from side -1] (-14.70445, -5.8971, -6.30873) -> PASS
+[ring_tube_3 rolls in from side 1] (-14.63705, 5.949689, -6.25759) -> PASS
+[clears ring_tube_3]  -> PASS
+[a ride through ring_tube_3 that stays low still hits] [[1.8, 0.8], [-0.44, 0.5], [-0.44, 0.5]] -> PASS
+[most flights intercept the tender]  -> PASS
+[a slipping ball is carried up the bore] (-0.000003, 90.0, -0.000005) along (0.0, 1.0, 0.0) -> PASS
+[plant: a push across the bore is not that]  -> PASS
+[recovers from a fall inside ring_tube_3 within ten seconds] 1.33333333333333 -> PASS
+[rides the upper return hands off] 3.16666666666667 -> PASS
+[ring_tube_3, pushing on from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 5.8 s -> PASS
+[ring_tube_3, pushing on from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 5.6 s -> PASS
+[ring_tube_3, hands off from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 5.7 s -> PASS
+[ring_tube_3, hands off from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 5.6 s -> PASS
+[ring_tube_3, holding back from 9 m/s: through at 5 m/s or more] slowest 8.8 m/s at 1 m, out after 5.8 s -> PASS
+[ring_tube_3, holding back from 9 m/s: out within 13 s and can still hit] slowest 8.8 m/s at 1 m, out after 5.8 s, passed 1.0 m off -> PASS
+[ring_tube_3, holding back from 24 m/s: through at 5 m/s or more] slowest 23.8 m/s at 1 m, out after 5.7 s -> PASS
+[ring_tube_3, holding back from 24 m/s: out within 13 s and can still hit] slowest 23.8 m/s at 1 m, out after 5.7 s, passed 0.5 m off -> PASS
+[a jump wide of the east mouth lands inside the bore] (44.98428, 21.64386, -13.73695) -> FAIL
+[a roll that slides along the east edge lands inside the bore] (6.063047, 1.578404, -5.73322) -> PASS
+[a ball that skates across the east mouth lands inside the bore] (6.050517, 1.919019, -4.414391) -> PASS
+[a ball that skates across the high mouth lands inside the bore] (6.207318, 1.185001, -5.968169) -> PASS
+[a roll that skims the west apron enters the mouth] 1.03632164001465 -> PASS
+[a short roll climbs into west from (-28.63, -106.66, 355.48)] (-17.99481, -9.751294, -6.341017) -> PASS
+[a short roll climbs into west from (-29.84, -105.54, 352.34)] (-17.91645, -5.889803, -7.080986) -> PASS
+[ring_tube_1 rolls in from side -1] (-14.45383, -5.945737, -6.323966) -> PASS
+[ring_tube_1 rolls in from side 1] (-14.45955, 5.942453, -6.328046) -> PASS
+[clears ring_tube_1]  -> PASS
+[a ride through ring_tube_1 that stays low still hits] [] -> PASS
+[most flights intercept the tender]  -> PASS
+[a slipping ball is carried up the bore] (0.000004, 90.0, -0.000001) along (0.0, 1.0, -0.0) -> PASS
+[plant: a push across the bore is not that]  -> PASS
+[recovers from a fall inside ring_tube_1 within ten seconds] 1.21111111111111 -> PASS
+[rides the upper return hands off] 2.63333333333333 -> PASS
+[ring_tube_1, pushing on from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 4.5 s -> PASS
+[ring_tube_1, pushing on from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.3 s -> PASS
+[ring_tube_1, hands off from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 4.5 s -> PASS
+[ring_tube_1, hands off from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.2 s -> PASS
+[ring_tube_1, holding back from 9 m/s: through at 5 m/s or more] slowest 8.9 m/s at 1 m, out after 4.6 s -> PASS
+[ring_tube_1, holding back from 9 m/s: out within 12 s and can still hit] slowest 8.9 m/s at 1 m, out after 4.6 s, passed 1.3 m off -> PASS
+[ring_tube_1, holding back from 24 m/s: through at 5 m/s or more] slowest 23.9 m/s at 1 m, out after 4.4 s -> PASS
+[ring_tube_1, holding back from 24 m/s: out within 12 s and can still hit] slowest 23.9 m/s at 1 m, out after 4.4 s, passed 0.5 m off -> PASS
+[ring_tube_2 rolls in from side -1] (-5.940927, -27.53133, -9.006817) -> FAIL
+[ring_tube_2 rolls in from side 1] (-15.33527, 5.936806, -7.078316) -> PASS
+[clears ring_tube_2]  -> PASS
+[a ride through ring_tube_2 that stays low still hits] [] -> PASS
+[most flights intercept the tender]  -> PASS
+[a slipping ball is carried up the bore] (-0.000003, 89.99999, 0.0) along (-0.0, 1.0, 0.0) -> PASS
+[plant: a push across the bore is not that]  -> PASS
+[recovers from a fall inside ring_tube_2 within ten seconds] 1.21111111111111 -> PASS
+[rides the upper return hands off] 2.7 -> PASS
+[ring_tube_2, pushing on from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 1 m, out after 4.5 s -> PASS
+[ring_tube_2, pushing on from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.4 s -> PASS
+[ring_tube_2, hands off from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 1 m, out after 4.3 s -> PASS
+[ring_tube_2, hands off from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.2 s -> PASS
+[ring_tube_2, holding back from 9 m/s: through at 5 m/s or more] slowest 8.9 m/s at 1 m, out after 4.7 s -> PASS
+[ring_tube_2, holding back from 9 m/s: out within 12 s and can still hit] slowest 8.9 m/s at 1 m, out after 4.7 s, passed 0.7 m off -> PASS
+[ring_tube_2, holding back from 24 m/s: through at 5 m/s or more] slowest 23.9 m/s at 1 m, out after 4.6 s -> PASS
+[ring_tube_2, holding back from 24 m/s: out within 12 s and can still hit] slowest 23.9 m/s at 1 m, out after 4.6 s, passed 1.5 m off -> PASS
+[ring_tube_3 rolls in from side -1] (-14.64758, -5.921911, -6.233077) -> PASS
+[ring_tube_3 rolls in from side 1] (-14.59776, 5.945473, -6.209021) -> PASS
+[clears ring_tube_3]  -> PASS
+[a ride through ring_tube_3 that stays low still hits] [] -> PASS
+[most flights intercept the tender]  -> PASS
+[a slipping ball is carried up the bore] (-0.000003, 90.0, -0.000005) along (0.0, 1.0, 0.0) -> PASS
+[plant: a push across the bore is not that]  -> PASS
+[recovers from a fall inside ring_tube_3 within ten seconds] 1.31111111111111 -> PASS
+[rides the upper return hands off] 3.07777777777778 -> PASS
+[ring_tube_3, pushing on from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 5.1 s -> PASS
+[ring_tube_3, pushing on from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 5.2 s -> PASS
+[ring_tube_3, hands off from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 5.2 s -> PASS
+[ring_tube_3, hands off from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 5.1 s -> PASS
+[ring_tube_3, holding back from 9 m/s: through at 5 m/s or more] slowest 8.9 m/s at 1 m, out after 5.6 s -> PASS
+[ring_tube_3, holding back from 9 m/s: out within 13 s and can still hit] slowest 8.9 m/s at 1 m, out after 5.6 s, passed 1.0 m off -> PASS
+[ring_tube_3, holding back from 24 m/s: through at 5 m/s or more] slowest 23.9 m/s at 1 m, out after 5.4 s -> PASS
+[ring_tube_3, holding back from 24 m/s: out within 13 s and can still hit] slowest 23.9 m/s at 1 m, out after 5.4 s, passed 1.1 m off -> PASS
+[a jump wide of the east mouth lands inside the bore] (45.46825, 20.44673, -15.05358) -> FAIL
+[a roll that slides along the east edge lands inside the bore] (6.068907, 1.587885, -5.630684) -> PASS
+[a ball that skates across the east mouth lands inside the bore] (6.001151, 1.86911, -4.667984) -> PASS
+[a ball that skates across the high mouth lands inside the bore] (6.152987, 0.136912, -6.974146) -> PASS
+[a roll that skims the west apron enters the mouth] 1.00675392150879 -> PASS
+[a short roll climbs into west from (-28.63, -106.66, 355.48)] (62.18582, -22.65266, -14.7061) -> FAIL
+[a short roll climbs into west from (-29.84, -105.54, 352.34)] (-17.91626, -5.866252, -7.058075) -> PASS
+[ring_tube_1 rolls in from side -1] (-14.43715, -5.976075, -6.282673) -> PASS
+[ring_tube_1 rolls in from side 1] (-14.4413, 5.972511, -6.286503) -> PASS
+[clears ring_tube_1]  -> PASS
+[a ride through ring_tube_1 that stays low still hits] [[-0.81, 0.8], [-0.81, 0.8]] -> PASS
+[most flights intercept the tender]  -> PASS
+[a slipping ball is carried up the bore] (0.000004, 90.0, -0.000001) along (0.0, 1.0, -0.0) -> PASS
+[plant: a push across the bore is not that]  -> PASS
+[recovers from a fall inside ring_tube_1 within ten seconds] 1.2 -> PASS
+[rides the upper return hands off] 2.63333333333333 -> PASS
+[ring_tube_1, pushing on from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 4.5 s -> PASS
+[ring_tube_1, pushing on from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.1 s -> PASS
+[ring_tube_1, hands off from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 4.2 s -> PASS
+[ring_tube_1, hands off from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.0 s -> PASS
+[ring_tube_1, holding back from 9 m/s: through at 5 m/s or more] slowest 8.9 m/s at 1 m, out after 4.5 s -> PASS
+[ring_tube_1, holding back from 9 m/s: out within 12 s and can still hit] slowest 8.9 m/s at 1 m, out after 4.5 s, passed 0.8 m off -> PASS
+[ring_tube_1, holding back from 24 m/s: through at 5 m/s or more] slowest 23.9 m/s at 1 m, out after 4.5 s -> PASS
+[ring_tube_1, holding back from 24 m/s: out within 12 s and can still hit] slowest 23.9 m/s at 1 m, out after 4.5 s, passed 1.0 m off -> PASS
+[ring_tube_2 rolls in from side -1] (-5.909359, -27.5122, -9.009391) -> FAIL
+[ring_tube_2 rolls in from side 1] (-14.83956, 5.965402, -6.896313) -> PASS
+[clears ring_tube_2]  -> PASS
+[a ride through ring_tube_2 that stays low still hits] [[1.65, 1.0]] -> PASS
+[most flights intercept the tender]  -> PASS
+[a slipping ball is carried up the bore] (-0.000003, 89.99999, 0.0) along (-0.0, 1.0, 0.0) -> PASS
+[plant: a push across the bore is not that]  -> PASS
+[recovers from a fall inside ring_tube_2 within ten seconds] 1.2 -> PASS
+[rides the upper return hands off] 2.69166666666667 -> PASS
+[ring_tube_2, pushing on from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 1 m, out after 4.5 s -> PASS
+[ring_tube_2, pushing on from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.4 s -> PASS
+[ring_tube_2, hands off from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 1 m, out after 4.4 s -> PASS
+[ring_tube_2, hands off from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.4 s -> PASS
+[ring_tube_2, holding back from 9 m/s: through at 5 m/s or more] slowest 8.9 m/s at 1 m, out after 4.6 s -> PASS
+[ring_tube_2, holding back from 9 m/s: out within 12 s and can still hit] slowest 8.9 m/s at 1 m, out after 4.6 s, passed 0.8 m off -> PASS
+[ring_tube_2, holding back from 24 m/s: through at 5 m/s or more] slowest 23.9 m/s at 1 m, out after 4.7 s -> PASS
+[ring_tube_2, holding back from 24 m/s: out within 12 s and can still hit] slowest 23.9 m/s at 1 m, out after 4.7 s, passed 1.3 m off -> PASS
+[ring_tube_3 rolls in from side -1] (-14.69467, -5.933858, -6.332464) -> PASS
+[ring_tube_3 rolls in from side 1] (-14.70942, 5.951494, -6.322034) -> PASS
+[clears ring_tube_3]  -> PASS
+[a ride through ring_tube_3 that stays low still hits] [] -> PASS
+[most flights intercept the tender]  -> PASS
+[a slipping ball is carried up the bore] (-0.000003, 90.0, -0.000005) along (0.0, 1.0, 0.0) -> PASS
+[plant: a push across the bore is not that]  -> PASS
+[recovers from a fall inside ring_tube_3 within ten seconds] 1.3 -> PASS
+[rides the upper return hands off] 3.08333333333333 -> PASS
+[ring_tube_3, pushing on from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 5.1 s -> PASS
+[ring_tube_3, pushing on from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 4.9 s -> PASS
+[ring_tube_3, hands off from 9 m/s: through at 8 m/s or more] slowest 9.0 m/s at 0 m, out after 5.2 s -> PASS
+[ring_tube_3, hands off from 24 m/s: through at 8 m/s or more] slowest 24.0 m/s at 1 m, out after 5.1 s -> PASS
+[ring_tube_3, holding back from 9 m/s: through at 5 m/s or more] slowest 8.9 m/s at 1 m, out after 5.2 s -> PASS
+[ring_tube_3, holding back from 9 m/s: out within 13 s and can still hit] slowest 8.9 m/s at 1 m, out after 5.2 s, passed 0.7 m off -> PASS
+[ring_tube_3, holding back from 24 m/s: through at 5 m/s or more] slowest 23.9 m/s at 1 m, out after 5.3 s -> PASS
+[ring_tube_3, holding back from 24 m/s: out within 13 s and can still hit] slowest 23.9 m/s at 1 m, out after 5.3 s, passed 0.7 m off -> PASS
+[a jump wide of the east mouth lands inside the bore] (45.76176, 19.60558, -15.67988) -> FAIL
+[a roll that slides along the east edge lands inside the bore] (6.095076, 1.605877, -5.672401) -> PASS
+[a ball that skates across the east mouth lands inside the bore] (6.074713, 1.702381, -4.374724) -> PASS
+[a ball that skates across the high mouth lands inside the bore] (6.113257, -0.739956, -6.712609) -> PASS
+[a roll that skims the west apron enters the mouth] 1.06220054626465 -> PASS
+[a short roll climbs into west from (-28.63, -106.66, 355.48)] (-17.89388, -9.521794, -6.342658) -> PASS
+[a short roll climbs into west from (-29.84, -105.54, 352.34)] (-17.90996, -5.886054, -7.037445) -> PASS
+caisson_ride_test: FAIL (7 of 176 checks)
 ```
 
 ## park_sinkhole_hole_walls
