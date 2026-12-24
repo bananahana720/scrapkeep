@@ -165,6 +165,9 @@ func _job() -> Dictionary:
 # Torn off the line: `t` runs from 0 to 1 while the poster falls and the scraps stay in the clips.
 func tear(t: float) -> void:
 	_torn = t
+	# The scraps and the clips go with the line.
+	if _clips != null:
+		_clips.modulate.a = 1.0 - smoothstep(0.55, 1.0, t)
 	_hang_up()
 
 

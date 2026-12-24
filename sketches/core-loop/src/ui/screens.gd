@@ -1909,7 +1909,7 @@ func _action(id: String, key: String, words: String) -> void:
 	if _state == "title":
 		button.custom_minimum_size.x = Wordmark.BUTTON.x
 		button.title_row(primary)
-		if not primary:
+		if not primary and _sign == null:
 			button.draw.connect(Wordmark.draw_latch.bind(button))
 		if _sign != null:
 			if primary and _play_plate != null:

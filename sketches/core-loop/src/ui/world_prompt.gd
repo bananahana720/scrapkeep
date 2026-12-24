@@ -337,7 +337,7 @@ func _draw_owned(font: Font, color: Color, outline: Color, extent: Vector2) -> v
 	if _equipment != null:
 		var plate := Rect2(Vector2(-3, -3), extent + Vector2(6, 6))
 		if ledger:
-			Makers.draw(self, "ledger", plate.grow_individual(13.0, 8.0, 13.0, 8.0))
+			Makers.draw(self, "ledger", plate.grow_individual(20.0, 8.0, 20.0, 8.0))
 		else:
 			draw_colored_polygon(UiDraw.chamfer_poly(plate, 6.0), Color("07111de3"))
 		if not ledger:

@@ -26,6 +26,7 @@ const PAID_S := 0.85
 const STAMP_S := 0.09
 const TAG_H := 34.0
 const TAG_PAD := 14.0
+const STAMP_PX := 30
 
 var racks: Node3D:
 	set(value):
@@ -63,18 +64,20 @@ func _init() -> void:
 
 func _on_bought(row: Dictionary) -> void:
 	if _hung != null and plate.visible and _named == [row["kind"], row["id"]]:
+		# The ball itself says what it got; only the stamped tag stays.
 		_paid = 0.0
+		plate.self_modulate.a = 0.0
 		_hung.queue_redraw()
 
 
-# The price on a brass tag at the plate's end, clear of the price lights, and over the plate the stamp once it is paid.
+# The price on a brass tag at the plate's end, clear of the price lights, and over it the stamp once it is paid.
 func _draw_hung() -> void:
 	if _price > 0:
 		var digits := str(_price)
 		var font := Makers.poster_face()
 		var tag := _tag_box()
 		var left := tag.position.x + TAG_PAD
-		var shine := 1.05 if _covered else 0.62
+		var shine := 1.08 if _covered else 0.84
 		Makers.draw(_hung, "tag", tag, Color(shine, shine, shine))
 		_hung.draw_texture_rect(Icons.texture("res_scrap"), Rect2(left, tag.get_center().y - 10.0, 20.0, 20.0), false, Makers.PRINT)
 		Makers.print_words(_hung, font, Vector2(left + 26.0, Makers.baseline(font, Makers.WORDS, tag.get_center().y)), digits, Makers.WORDS, Makers.PRINT)
@@ -83,18 +86,18 @@ func _draw_hung() -> void:
 		var press := lerpf(1.8, 1.0, down * down)
 		var font := Makers.poster_face()
 		var ink := Color(Makers.STAMP_PAINT, 0.96 * down)
-		var wide := font.get_string_size(PAID, HORIZONTAL_ALIGNMENT_LEFT, -1, Makers.NAME).x
-		_hung.draw_set_transform(plate.size * 0.5, -0.12, Vector2.ONE * press)
-		var frame := Rect2(-wide * 0.5 - 14.0, -28.0, wide + 28.0, 56.0)
+		var wide := font.get_string_size(PAID, HORIZONTAL_ALIGNMENT_LEFT, -1, STAMP_PX).x
+		_hung.draw_set_transform(_tag_box().get_center(), -0.12, Vector2.ONE * press)
+		var frame := Rect2(-wide * 0.5 - 13.0, -23.0, wide + 26.0, 46.0)
 		_hung.draw_rect(frame, Color(Makers.PRINT, 0.82 * down))
 		_hung.draw_rect(frame.grow(-4.0), ink, false, 3.0)
-		_hung.draw_string(font, Vector2(-wide * 0.5, Makers.baseline(font, Makers.NAME, 0.0)), PAID, HORIZONTAL_ALIGNMENT_LEFT, -1, Makers.NAME, ink)
+		_hung.draw_string(font, Vector2(-wide * 0.5, Makers.baseline(font, STAMP_PX, 0.0)), PAID, HORIZONTAL_ALIGNMENT_LEFT, -1, STAMP_PX, ink)
 		_hung.draw_set_transform(Vector2.ZERO)
 
 
 func _tag_box() -> Rect2:
 	var wide := Makers.poster_face().get_string_size(str(_price), HORIZONTAL_ALIGNMENT_LEFT, -1, Makers.WORDS).x + 26.0 + TAG_PAD * 2.0
-	return Rect2(plate.size.x + 6.0, (plate.size.y - TAG_H) * 0.5, wide, TAG_H)
+	return Rect2(plate.size.x + 14.0, (plate.size.y - TAG_H) * 0.5, wide, TAG_H)
 
 
 func _process(delta: float) -> void:
@@ -104,6 +107,7 @@ func _process(delta: float) -> void:
 		if _paid < PAID_S:
 			plate.visible = (not playing.is_valid() or playing.call()) and not (ball_box.is_valid() and on_ball(rect_kept(), ball_box.call(), _off))
 			return
+		plate.self_modulate.a = 1.0
 	var what: Dictionary = racks.ahead() if racks != null and (not playing.is_valid() or playing.call()) else {}
 	var cam := get_viewport().get_camera_3d()
 	if what.is_empty() or cam == null or cam.is_position_behind(what["top"]):
