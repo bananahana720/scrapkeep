@@ -1,0 +1,241 @@
+diff --git a/sketches/core-loop/src/world/safe_ground.gd b/sketches/core-loop/src/world/safe_ground.gd
+index 78f066acef..cd31d76ab1 100644
+--- a/sketches/core-loop/src/world/safe_ground.gd
++++ b/sketches/core-loop/src/world/safe_ground.gd
+@@ -4,8 +4,6 @@ extends RefCounted
+ # is kept: where it stood while the park's graph was open there, led on to the landmark and had open nodes and no drop all
+ # round, and from where it was still rolling half a second later. On a road between rock and a drop, where no such ground
+ # is, it is the named place (BackPlaces) the ball rolled past.
+-# A few such places are kept. The ball goes to the newest where a ball has room now, for things rise in a park. When
+-# a machine stands on every one of them, it goes to the newest that nothing but a machine takes.
+ # The ball comes back to that very spot with the speed it had when it left the ground, heading along its road, from a named
+ # place along the way its row gives. Where a wall or a rock stands in that line it heads the way it rolled there.
+ # Before the first good place that is the stage's start.
+@@ -14,9 +12,6 @@ extends RefCounted
+ const ParkGraph := preload("res://src/world/park/park_graph.gd")
+ 
+ const LOOK_EVERY_S := 0.5
+-const KEPT := 8
+-# How far apart the places kept lie at least, all but the newest. So a ball that turns on one spot does not fill them.
+-const APART_M := 7.0
+ const ROOM_M := 16.0
+ # A ball further than this above or below a node does not stand on it.
+ const LEVEL_M := 3.0
+@@ -32,12 +27,15 @@ var _graph
+ var _start := Vector2.ZERO
+ var _start_way := Vector3.FORWARD
+ var _free := Callable()
+-var _lies := Callable()
+-var _room := Callable()
+-# The newest last. `way` is how the ball rolled there, `named_way` what a named place gives, zero at any other.
+-var _kept: Array[Dictionary] = []
++var _node := -1
++var _at := Vector2.ZERO
++var _way := Vector3.FORWARD
+ # A good place it has not yet rolled on from.
+-var _next := {}
++var _next := -1
++var _next_at := Vector2.ZERO
++# The way a named place gives, zero at any other.
++var _named_way := Vector3.ZERO
++var _next_way := Vector3.ZERO
+ var _named := []
+ var _inside := Rect2()
+ var _speed := 0.0
+@@ -46,15 +44,11 @@ var _beyond_s := 0.0
+ 
+ 
+ # `free` takes a place and a way, and says whether a ball can roll off along it. `named` are the park's BackPlaces.
+-# `lies` takes a ball and says whether it lies on the ground that a place's x and z lead back to, not on something above.
+-# `room` takes a place and whether machines count too, and says whether a ball fits there now.
+-func _init(graph, inside: Rect2, start: Vector2, start_way: Vector3, free: Callable, named := [], lies := _always, room := _always) -> void:
++func _init(graph, inside: Rect2, start: Vector2, start_way: Vector3, free: Callable, named := []) -> void:
+ 	_graph = graph
+ 	_inside = inside
+ 	_start = start
+ 	_free = free
+-	_lies = lies
+-	_room = room
+ 	_start_way = Vector3(start_way.x, 0.0, start_way.z).normalized()
+ 	_named = named.filter(func(row: Dictionary) -> bool:
+ 		return good_by_rock(graph, inside, row["at"]))
+@@ -70,55 +64,25 @@ func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> voi
+ 		return
+ 	_look_left = LOOK_EVERY_S
+ 	var rolling := _speed >= ROLLING
+-	if not _next.is_empty() and rolling:
+-		_next["way"] = Vector3(ball.x - _next["at"].x, 0.0, ball.z - _next["at"].y).normalized()
+-		_keep(_next)
+-	_next = {}
++	if _next >= 0 and rolling:
++		_node = _next
++		_at = _next_at
++		_way = Vector3(ball.x - _at.x, 0.0, ball.z - _at.y).normalized()
++		_named_way = _next_way
++	_next = -1
++	_next_way = Vector3.ZERO
+ 	var here := ParkGraph.lattice_index(ball.x, ball.z)
+ 	if not rolling or absf(_graph.py[here] - ball.y) > LEVEL_M:
+ 		return
+-	if good(_graph, _inside, here) and _lies.call(ball):
+-		_next = {"node": here, "at": Vector2(ball.x, ball.z), "named_way": Vector3.ZERO}
++	if good(_graph, _inside, here):
++		_next = here
++		_next_at = Vector2(ball.x, ball.z)
+ 		return
+ 	var row := _past(ball)
+ 	if not row.is_empty():
+-		_next = {"node": ParkGraph.lattice_index(row["at"].x, row["at"].y), "at": row["at"],
+-			"named_way": Vector3(row["way"].x, 0.0, row["way"].y).normalized()}
+-
+-
+-# The newest is always kept. The one before it stays only if it lies apart from the older ones, else the older one near it
+-# counts as rolled over again.
+-func _keep(place: Dictionary) -> void:
+-	if not _kept.is_empty():
+-		var before: Dictionary = _kept.pop_back()
+-		for i in _kept.size():
+-			if _kept[i]["at"].distance_to(before["at"]) < APART_M:
+-				before = _kept.pop_at(i)
+-				break
+-		_kept.append(before)
+-	_kept.append(place)
+-	if _kept.size() > KEPT:
+-		_kept.pop_front()
+-
+-
+-# The places kept, the newest first.
+-func places() -> Array:
+-	var out := _kept.map(func(place: Dictionary) -> Vector2: return place["at"])
+-	out.reverse()
+-	return out
+-
+-
+-static func _always(_what, _machines := false) -> bool:
+-	return true
+-
+-
+-# The newest place kept that has room, empty when there is none.
+-func _back() -> Dictionary:
+-	for machines: bool in [true, false]:
+-		for i in range(_kept.size() - 1, -1, -1):
+-			if _room.call(_kept[i]["at"], machines):
+-				return _kept[i]
+-	return {}
++		_next_at = row["at"]
++		_next = ParkGraph.lattice_index(_next_at.x, _next_at.y)
++		_next_way = Vector3(row["way"].x, 0.0, row["way"].y).normalized()
+ 
+ 
+ # The nearest named place the ball rolls past, empty when there is none.
+@@ -166,7 +130,7 @@ func came_back() -> void:
+ 
+ 
+ func place() -> Vector2:
+-	return _back().get("at", _start)
++	return _start if _node < 0 else _at
+ 
+ 
+ func velocity() -> Vector3:
+@@ -174,16 +138,15 @@ func velocity() -> Vector3:
+ 
+ 
+ func _heading() -> Vector3:
+-	var back := _back()
+-	if back.is_empty():
++	if _node < 0:
+ 		return _start_way
+-	if back["named_way"] != Vector3.ZERO:
+-		return back["named_way"]
++	if _named_way != Vector3.ZERO:
++		return _named_way
+ 	for hops in [ROAD_HOPS, 1]:
+-		var way := _road(back["node"], hops)
+-		if way != Vector3.ZERO and _free.call(back["at"], way):
++		var way := _road(_node, hops)
++		if way != Vector3.ZERO and _free.call(_at, way):
+ 			return way
+-	return back["way"]
++	return _way
+ 
+ 
+ # The way a road leaves a node, a few nodes on so that it does not follow the grid's own corners.
+diff --git a/sketches/core-loop/src/world/terrain.gd b/sketches/core-loop/src/world/terrain.gd
+index b7a8a69380..30db8b9792 100644
+--- a/sketches/core-loop/src/world/terrain.gd
++++ b/sketches/core-loop/src/world/terrain.gd
+@@ -24,19 +24,12 @@ const PerchPoints := preload("res://src/world/perch_points.gd")
+ const SimClock := preload("res://src/core/sim_clock.gd")
+ const Tuning := preload("res://src/movement/tuning.gd")
+ const BackPlaces := preload("res://src/world/back_places.gd")
+-const Augments := preload("res://src/movement/augments.gd")
+ const SafeGround := preload("res://src/world/safe_ground.gd")
+ 
+ const FREE_RUN_STEPS := 4
+ const FREE_RUN_STEP_M := 2.5
+ const FREE_RUN_SLOPE := 0.5
+ const FREE_RUN_LIFT_M := 1.6
+-# How far a ball's height may be off that of a ball on level ground: on a slope of 50 degrees it lies this much higher.
+-const ON_GROUND_M := 0.6
+-# The tallest body a lost ball could be set down inside of.
+-const SHELL_M := 12.0
+-# Where a ball asks for a shell over it: a single ray slips through the seam between two faces.
+-const SEAMS: Array[Vector3] = [Vector3.ZERO, Vector3(0.31, 0.0, 0.17), Vector3(-0.23, 0.0, 0.29)]
+ const PARK_FILES := ["res://src/world/park/%s.json", "res://assets/park/%s_stage1.json"]
+ const MAPS := {"spillway": Spillway, "gorge": Gorge, "reach": Reach, "dig": Dig, "highdraft": Highdraft, "dig_deep": DigDeep, "highdraft_crown": HighdraftCrown}
+ 
+@@ -1072,53 +1065,10 @@ func _safe_ground():
+ 		var m = map()
+ 		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])
+ 		if graph != null:
+-			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run, BackPlaces.of(m.park["map"]), on_ground, has_room)
++			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run, BackPlaces.of(m.park["map"]))
+ 	return _safe
+ 
+ 
+-# Whether a ball lies on the ground that `drop_point` gives for its x and z, and not on a body that stands there.
+-func on_ground(ball: Vector3) -> bool:
+-	return absf(ball.y - Tuning.RADIUS - height(ball.x, ball.z)) <= ON_GROUND_M
+-
+-
+-# The places the park would bring a lost ball back to, the newest first.
+-func kept_places() -> Array:
+-	return _safe.places() if _safe != null else []
+-
+-
+-# Whether a ball fits at the drop point there, beside everything solid that stands or moves in the park, and beside the
+-# machines too if asked. The ground itself takes no room away, a ball on a slope only touches it. A ball wholly inside a
+-# hollow body touches nothing. Then the first face over it is one seen from behind.
+-func has_room(at: Vector2, machines := false) -> bool:
+-	var from := drop_point(at.x, at.y)
+-	var ground: Array[RID] = []
+-	if _is_park[stage - 1]:
+-		for tile: CollisionObject3D in _grounds[stage - 1].tiles:
+-			ground.append(tile.get_rid())
+-	var query := PhysicsShapeQueryParameters3D.new()
+-	var ball := SphereShape3D.new()
+-	ball.radius = Tuning.RADIUS
+-	query.shape = ball
+-	query.collision_mask = Augments.WORLD_MASK | (Augments.ENEMY_MASK if machines else 0)
+-	query.exclude = ground
+-	query.transform = Transform3D(Basis.IDENTITY, from)
+-	if not _parent.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+-		return false
+-	return not SEAMS.any(func(aside: Vector3) -> bool: return _inside_shell(from + aside, ground))
+-
+-
+-# Whether the first face over a point is one seen from behind.
+-func _inside_shell(from: Vector3, ground: Array[RID]) -> bool:
+-	var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * SHELL_M, Augments.WORLD_MASK, ground)
+-	var space := _parent.get_world_3d().direct_space_state
+-	var first := space.intersect_ray(up)
+-	if first.is_empty():
+-		return false
+-	up.hit_back_faces = false
+-	var front := space.intersect_ray(up)
+-	return front.is_empty() or front["position"].y > first["position"].y + 0.01
+-
+-
+ # Whether a ball can roll off from here: no step, wall or rock in the first metres of that way.
+ func free_run(at: Vector2, way: Vector3) -> bool:
+ 	var points := PackedVector2Array()
