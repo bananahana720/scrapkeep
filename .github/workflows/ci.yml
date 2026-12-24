@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - 'stage/*'
+      - t3/trunk
   merge_group:
   workflow_dispatch:
     inputs:
@@ -390,8 +391,12 @@ jobs:
           import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
           clean-on-push-miss: ${{ github.event_name == 'push' }}
 
+      # A pull request into another branch than main may find no import near its own, so it keeps one for its next runs.
       - name: Save Godot import cache
-        if: github.event_name == 'push' && steps.import-cache.outputs.cache-hit != 'true'
+        if: >-
+          steps.import-cache.outputs.cache-hit != 'true'
+          && (github.event_name == 'push'
+          || (matrix.shard == 1 && github.event_name == 'pull_request' && github.base_ref != 'main'))
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
