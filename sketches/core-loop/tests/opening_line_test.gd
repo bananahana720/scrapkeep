@@ -155,7 +155,8 @@ func _launch(index: int) -> void:
 	_game.flow.press_start()
 	await process_frame
 	await process_frame
-	_game.screen_key(KEY_1 + index)
+	var def = _game.flow.classes[index]
+	_game.screen_key(KEY_1 + _game.flow.roster().find(def))
 	take.set_process(false)
 	while take.phase in [LaunchTake.WIND, LaunchTake.COVER]:
 		take.advance(STEP)
@@ -164,6 +165,8 @@ func _launch(index: int) -> void:
 	while take.busy():
 		take.advance(STEP)
 		await process_frame
+	if _game.run.class_def != def:
+		_t.check("%s is the pilot of this run" % def.display_name, false)
 	_clock = 0.0
 
 
