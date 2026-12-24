@@ -3,36 +3,50 @@ extends RefCounted
 # Local centre above ground and box size or cylinder (radius, height), in metres. Keep the fighting radius and
 # primary capsule independent of the low parts that the rolling ball can catch.
 # A leader scales about its feet. Keep the undersides in reach of a rolling
-# ball even when the rest of the tool rises above it.
+# ball even when the rest of the tool rises above it, and off the ground: the capsule carries the machine. A long box at
+# the ground rests on its two ends in a hollow and holds the wheels off it.
 const PARTS := {
 	"miniboss": [
 		[Vector3(-2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 		[Vector3(2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 	],
-	# Catch the suspended disc, leaving the wheels to carry the cart up slopes.
-	"mag_trapper": [[Vector3(0, 1.26, -1.94), Vector3(2.76, 0.96, 2.12)]],
-	"hooker": [[Vector3(0.94, 1.30, 0), Vector3(0.48, 0.85, 0.44)]],
+	# Catch the suspended disc on +Z and the rear cart body on -Z.
+	"mag_trapper": [
+		[Vector3(0, 1.29, 1.94), Vector3(2.64, 0.58, 2.64)],
+		[Vector3(0, 1.02, -0.64), Vector3(2.08, 1.57, 2.14)],
+	],
+	# Hull only; thin overhanging davit and harpoon stay free.
+	"hooker": [[Vector3(0.05, 1.15, -0.27), Vector3(2.24, 1.70, 2.81)]],
+	# Hull only; the tilted flap box is mounted and toggled by ramp_flipper via MachineBody.lend.
+	"ramp_flipper": [[Vector3(0, 0.785, -0.41), Vector3(2.38, 0.97, 3.14)]],
+	# Stand only; the three hanging lamps stay free.
+	"lamp_swarm": [[Vector3(0, 1.12, -0.24), Vector3(2.10, 1.65, 1.85)]],
 	"netcaster": [[Vector3(0, 1.55, -0.24), Vector3(2.72, 0.64, 0.54)]],
 	"plated_brute": [
 		[Vector3(0, 1.15, 0.28), Vector3(3.13, 1.85, 1.75)],
 		[Vector3(0, 1.03, 1.25), Vector3(1.8, 1.59, 0.48)],
 	],
 	"jolt_layer": [[Vector3(0, 1.53, -0.86), Vector3(0.38, 0.6, 0.44)]],
-	"boom_tender": [[Vector3(0, 0.76, 0), Vector3(2.27, 1.28, 3.02)]],
+	# The tracks, the hull that hangs out over both of their ends, and its bow. The cab stays free: a box that high on ground
+	# that slopes catches under roofs the machine has to pass. Swinging boom and floats are tracked/popped separately.
+	"boom_tender": [
+		[Vector3(0, 0.74, 0.02), Vector3(2.36, 0.88, 2.44)],
+		[Vector3(0, 1.07, 0.11), Vector3(1.92, 0.74, 3.02)],
+		[Vector3(0, 1.13, -1.52), Vector3(1.92, 0.37, 0.24)],
+	],
 	"linker": [
 		[Vector3(-0.8, 1.55, 0), Vector3(0.6, 0.44, 0.28)],
 		[Vector3(1.73, 1.42, 0.41), Vector3(1.81, 0.48, 0.52)],
 	],
+	# Hull + hub plus three tapering boxes inside the auger cone so the full drill bit is solid at ball height.
 	"drill_crew": [
-		[Vector3(0, 1.35, 0.22), Vector3(2.22, 1.22, 2.56)],
-		[Vector3(0, 0.94, 1.72), Vector3(0.8, 0.95, 0.80)],
-		[Vector3(0, 1.56, 2.29), Vector3(0.63, 0.63, 2.24)],
+		[Vector3(0, 1.15, 0.31), Vector3(2.32, 1.70, 3.34)],
+		[Vector3(0, 1.02, 2.44), Vector3(0.42, 0.42, 0.92)],
+		[Vector3(0, 1.02, 3.40), Vector3(0.24, 0.24, 1.00)],
+		[Vector3(0, 1.02, 4.08), Vector3(0.14, 0.14, 0.35)],
 	],
-	"prop_crew": [
-		[Vector3(0, 0.66, 0.41), Vector3(1.66, 1.08, 0.84)],
-		[Vector3(-2.22, 1.59, -2.94), Vector3(0.52, 3.0, 0.52)],
-		[Vector3(2.22, 1.59, -2.94), Vector3(0.52, 3.0, 0.52)],
-	],
+	# Hull + skids; overhead crib sits above rolling height and posts stay inside.
+	"prop_crew": [[Vector3(0, 0.98, 0.01), Vector3(2.46, 1.36, 2.18)]],
 	"pit_jaw": [
 		[Vector3(0, 0.38, 0.24), Vector2(1.83, 0.66)],
 		[Vector3(0, 0.51, -2.94), Vector3(0.95, 0.83, 1.47)],

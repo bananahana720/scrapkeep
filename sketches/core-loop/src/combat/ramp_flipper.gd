@@ -7,6 +7,15 @@ extends "res://src/combat/creature_counter.gd"
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
+
+# The flap's high half, tilted as it is drawn. Its low half is an upright box: the tilted plate in front of a ball is a
+# ramp that throws it into the air.
+const FLAP_SIZE := Vector3(3.60, 0.34, 1.72)
+const FLAP_CENTER := Vector3(0.0, 1.71, -0.65)
+const FLAP_PITCH := 0.650
+const FLAP_FRONT_SIZE := Vector3(3.50, 0.97, 1.18)
+const FLAP_FRONT_CENTER := Vector3(0.0, 0.785, 0.79)
 
 const PLATE_RADIUS := 3.6
 const LEAD := 0.9
@@ -44,6 +53,7 @@ var _plate: MeshInstance3D
 # Where the plate lies in this strike. A machine with a body of its own has no loose plate to ask.
 var _plate_at := Vector3.ZERO
 var _laid: LaidPart
+var _flap_owners: Array[int] = []
 var _side := Vector3.RIGHT
 var _kicker_dir := Vector3.FORWARD
 var _fold_t := 0.0
@@ -89,6 +99,9 @@ func _build_tool() -> void:
 		_crew.free()
 		_crew = null
 		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, 0.0)
+		var feet := Vector3.DOWN * half_height
+		_flap_owners = [Footprint.box(self, FLAP_CENTER + feet, FLAP_SIZE), Footprint.box(self, FLAP_FRONT_CENTER + feet, FLAP_FRONT_SIZE)]
+		shape_owner_set_transform(_flap_owners[0], Transform3D(Basis(Vector3.RIGHT, FLAP_PITCH), FLAP_CENTER + feet))
 	elif not parts.is_empty():
 		_crew.free()
 		_crew = null
@@ -118,6 +131,8 @@ func _show_plate() -> void:
 	var out := _plate.top_level or _fold_t > 0.0
 	_plate.visible = out
 	machine.lend("Part_Flap", out)
+	for part in _flap_owners:
+		shape_owner_set_disabled(part, out)
 
 
 static func _parts() -> Dictionary:
