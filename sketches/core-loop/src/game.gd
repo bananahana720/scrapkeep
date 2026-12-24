@@ -727,7 +727,7 @@ func _step_gameplay_bg_load() -> void:
 					_boot("loaded " + path.get_file())
 				_:
 					BackgroundLoads.drop(path)
-					var fallback := load(path)
+					var fallback: Resource = BackgroundLoads.scan(path) if BackgroundLoads.is_scan(path) else load(path)
 					if fallback != null:
 						_bg_loaded[path] = fallback
 		_gameplay_bg_queue.pop_front()

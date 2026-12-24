@@ -671,7 +671,7 @@ static func rested(render: Node3D, id: String) -> Node3D:
 	var label := String(render.name)
 	render.name = "SetAside"
 	LayeredTextures.hold(SetAside.new(render), MAPS_BYTES + looks_bytes(render.assets))
-	return make_render(render.get_parent(), label, "", id)
+	return make_render(render.get_parent(), label, id, id)
 
 
 static func clear_render(render: Node3D) -> void:
