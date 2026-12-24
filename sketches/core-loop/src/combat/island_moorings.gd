@@ -1,13 +1,22 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Rope := preload("res://src/combat/island_rope.gd")
 const Lash := preload("res://src/combat/island_lash.gd")
 const Ballast := preload("res://src/combat/island_ballast.gd")
 const Winch := preload("res://src/combat/island_winch.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const JERK_M := 13.0
+# Round the outside of a wheel's ring, which is 7 m to its rim, so the way through it stays free.
+const HOOP_R := 8.0
+const HOOP_THICK_M := 0.6
+const HOOP_APART_M := 2.2
+const HOOP_BANDS := 6
+const HOOP_TURN := 0.5
+const HOOP_FALLS_S := 0.9
 # The iron eye (iw_tie.glb): from its middle to the outside of its plate, and from the rope's end to there.
 const PLATE_M := 6.2
 const EYE_M := PLATE_M + 4.5
@@ -19,6 +28,8 @@ const DEBRIS := {
 	"cut": {"bits": 30, "puffs": 14, "piece": Vector3(0.09, 1.1, 0.09), "patch": Vector3(1.0, 2.4, 1.0), "skin": "w1_mooring_rope"},
 	"ballast": {"bits": 30, "puffs": 26, "piece": Vector3(0.55, 0.45, 0.5), "patch": Vector3(2.2, 0.2, 2.2), "skin": ""},
 	"knock": {"bits": 9, "puffs": 3, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(0.8, 0.8, 0.8), "skin": "w1_mooring_rope"},
+	# A drum gives nothing: a little dust that stays low, and no splinter flies.
+	"drum": {"bits": 0, "puffs": 12, "piece": Vector3.ONE, "patch": Vector3(1.6, 0.4, 0.4), "skin": "", "mps": Vector2(2, 5)},
 }
 # It all flies on the way the ball rolls and faster than most balls, so that it never comes between ball and lens.
 const BITS_MPS := Vector2(22, 34)
@@ -36,6 +47,8 @@ var _lines: Array[MeshInstance3D] = []
 var _strands: Array[Rope] = []
 var _tail: Array[MeshInstance3D] = []
 var _winches: Array[Winch] = []
+# One hemp hoop for each rope, on the ring of the wheel that leads to it. It turns while its rope holds.
+var _hoops := {}
 var _debris := {}
 # Particles that stand where they are needed and are thrown in so many ticks.
 var _placed := {}
@@ -107,7 +120,9 @@ func build(terrain, feet: Array, tops: Array, holds: Array = []) -> void:
 		add_child(lash)
 	add_child(_ballast)
 	for kind: String in DEBRIS:
-		_debris[kind] = [_bits(DEBRIS[kind]), _puffs(DEBRIS[kind])]
+		_debris[kind] = [_puffs(DEBRIS[kind])]
+		if DEBRIS[kind].bits > 0:
+			_debris[kind].append(_bits(DEBRIS[kind]))
 		for part: CPUParticles3D in _debris[kind]:
 			add_child(part)
 	_wind = Node3D.new()
@@ -181,6 +196,7 @@ func advance(delta: float) -> void:
 	for lash in _lashes:
 		lash.advance(delta)
 	_ballast.advance(delta)
+	_turn_hoops(delta)
 	for i in _strands.size():
 		_strands[i].advance(delta)
 		_winches[i].advance(delta)
@@ -207,6 +223,62 @@ func knock(index: int, at: Vector3, way: Vector3, terrain) -> void:
 	burst("knock", at, way, way, terrain)
 
 
+# So a glance at a wheel says how many ropes it still leads to. One without a hoop leads nowhere.
+func hang_hoops(wheels: Array) -> void:
+	for wheel: Dictionary in wheels:
+		for k in wheel.ropes.size():
+			var hoop := Node3D.new()
+			hoop.name = "Hoop%d" % (wheel.ropes[k] + 1)
+			add_child(hoop)
+			var way: Vector3 = wheel.way.normalized()
+			hoop.transform = Transform3D(Basis.looking_at(way), wheel.mouth - way * HOOP_APART_M * (k + 0.5))
+			var turning := Node3D.new()
+			hoop.add_child(turning)
+			var round_it := _ring(turning, HOOP_R + HOOP_THICK_M, HOOP_R - HOOP_THICK_M, Ballast.scanned("w1_mooring_rope", 0.0), "Hemp")
+			round_it.rotation.x = PI * 0.5
+			for i in HOOP_BANDS:
+				var a := TAU * i / HOOP_BANDS
+				var band := _mesh(turning, CylinderMesh.new(), _dark, "Tar")
+				band.position = Vector3(cos(a), sin(a), 0.0) * HOOP_R
+				band.rotation.z = a
+				band.scale = Vector3(HOOP_THICK_M * 1.25, 0.9, HOOP_THICK_M * 1.25)
+			_hoops[wheel.ropes[k]] = {"hoop": hoop, "turning": turning, "at": hoop.position, "falls": -1.0}
+
+
+# Whether the hoop of this rope still hangs at its wheel.
+func hoop_hangs(index: int) -> bool:
+	return _hoops.has(index) and _hoops[index].falls < 0.0
+
+
+func _turn_hoops(delta: float) -> void:
+	for row: Dictionary in _hoops.values():
+		if row.falls < 0.0:
+			if not MotionPrefs.reduced_motion:
+				row.turning.rotate_z(HOOP_TURN * delta)
+			continue
+		row.falls = minf(row.falls + delta, HOOP_FALLS_S)
+		var t: float = row.falls / HOOP_FALLS_S
+		row.hoop.position = row.at + Vector3.DOWN * HOOP_R * 2.4 * t * t
+		row.hoop.visible = t < 1.0
+
+
+# The winch a ball has just hit, or -1.
+func winch_hit(at: Vector3, before: Vector3, after: Vector3) -> int:
+	for i in _winches.size():
+		if _winches[i].was_hit(at, before, after):
+			return i
+	return -1
+
+
+# Dust where the ball met it: before the ball as the lens sees it, and it rises where it is.
+func knock_drum(at: Vector3, way: Vector3) -> void:
+	for part: CPUParticles3D in _debris["drum"]:
+		part.global_transform = Transform3D(Basis.looking_at(way), at + way * Tuning.RADIUS)
+		part.direction = Vector3.UP
+		part.reset_physics_interpolation()
+		_placed[part] = 2
+
+
 # How far up this rope a shiver is, or -1.
 func shiver_at(index: int) -> float:
 	return _strands[index].shiver_at()
@@ -216,6 +288,8 @@ func shiver_at(index: int) -> float:
 func part_braid(index: int, at: Vector3, across: Vector3) -> void:
 	_strands[index].part(at)
 	_winches[index].run_free(14.0)
+	if _hoops.has(index):
+		_hoops[index].falls = 0.0
 	for i in _strands.size():
 		if not _strands[i].parted:
 			_strands[i].jerk(across * JERK_M)
@@ -343,8 +417,9 @@ static func _puffs(row: Dictionary) -> CPUParticles3D:
 	puffs.lifetime = 0.9
 	puffs.spread = 34.0
 	puffs.gravity = Vector3.ZERO
-	puffs.initial_velocity_min = PUFFS_MPS.x
-	puffs.initial_velocity_max = PUFFS_MPS.y
+	var mps: Vector2 = row.get("mps", PUFFS_MPS)
+	puffs.initial_velocity_min = mps.x
+	puffs.initial_velocity_max = mps.y
 	puffs.damping_min = 8.0
 	puffs.damping_max = 14.0
 	puffs.scale_amount_min = 1.8

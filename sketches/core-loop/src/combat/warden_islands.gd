@@ -88,8 +88,8 @@ const HEARD_M := 24.0
 # The ways up out of the bowl: where the first cable takes the ball, and the ropes its last one can point at. Where the
 # west wheel forks, one branch runs and the other stands still.
 const WHEELS := [
-	{"first": "bullwheel_east_1", "mouth": Vector3(80, 50, 650), "ropes": [1]},
-	{"first": "bullwheel_west_1", "mouth": Vector3(-140, 50, 492), "ropes": [2, 0]},
+	{"first": "bullwheel_east_1", "mouth": Vector3(80, 50, 650), "way": Vector3(85, 0, 18), "ropes": [1]},
+	{"first": "bullwheel_west_1", "mouth": Vector3(-140, 50, 492), "way": Vector3(-85, 0, -17), "ropes": [2, 0]},
 ]
 const FORK := {0: "bullwheel_west_3", 2: "bullwheel_west_5"}
 # A rope is within reach of a ball so near, and so high above the bowl for every metre to it. Once it is, less will do.
@@ -149,6 +149,10 @@ var struck := {"pluck": 0, "ballast": 0}
 var knocks := 0
 var answer_every_s := ANSWER_EVERY_S
 var _knocked := PackedFloat32Array([INF, INF, INF])
+# The same for the drums. They never give.
+var thuds := 0
+var _thudded := INF
+var _speed_before := Vector3.ZERO
 var _view: Moorings
 var _rig
 var _lean := Vector3.ZERO
@@ -243,6 +247,7 @@ func install(w) -> void:
 	_view = Moorings.new()
 	w.add_child(_view)
 	_view.build(w.terrain, FEET, TOPS, HOLDS)
+	_view.hang_hoops(WHEELS)
 
 
 # A body that is gone would stay in the ball's list of exceptions, and every reading of the list would be an error.
@@ -260,6 +265,8 @@ func step(w, delta: float) -> void:
 	var p = w.target
 	var at: Vector3 = p.shown_position()
 	var v: Vector3 = p.state.velocity
+	var before := _speed_before
+	_speed_before = v
 	_rock(delta)
 	if _fall > 0.0:
 		_fall += delta
@@ -282,6 +289,9 @@ func step(w, delta: float) -> void:
 	if open() and _flung < 0.0 and rams(w, at, v):
 		_strike(w, v)
 		return
+	_thudded += delta
+	if _thudded >= answer_every_s and _view.winch_hit(at, before, v) >= 0:
+		_thud(w, at, before)
 	for k in _knocked.size():
 		_knocked[k] += delta
 	var i := rope_round(at)
@@ -353,6 +363,15 @@ func _hold(w, i: int, at: Vector3, v: Vector3) -> void:
 		way = (TOPS[i] - FEET[i]).slide(Vector3.UP).cross(Vector3.UP)
 	_view.knock(i, at, way.normalized(), w.terrain)
 	_sound(w, "guard_creak", at, 0.55)
+
+
+# The drum is not what has to be hit: a short dead thud and a little dust, and nothing of it moves.
+func _thud(w, at: Vector3, v: Vector3) -> void:
+	_thudded = 0.0
+	thuds += 1
+	var way := v.slide(Vector3.UP)
+	_view.knock_drum(at, way.normalized() if way.length() > 1.0 else Vector3.FORWARD)
+	_sound(w, "land_thud", at, 0.6)
 
 
 # The mountain falls over sideways in the picture of whoever cut the rope: away from the side the rope stood on.
@@ -657,7 +676,7 @@ func plate_targets(w) -> Array[Dictionary]:
 		var at: Vector3 = w.target.shown_position()
 		out.append({"at": rope_middle(_rope, at.y), "what": "rope"})
 	else:
-		out.append({"at": WHEELS[_wheel].mouth, "what": "wheel"})
+		out.append({"at": WHEELS[_wheel].mouth, "what": "wheel", "go": true})
 	return out
 
 
