@@ -118,6 +118,7 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	var stood := Vector3.INF
 	var strayed := 0.0
 	var held := 0.0
+	var rolled := ""
 	var rock := 0.0
 	var turned := 0.0
 	var stirred := 0.0
@@ -135,6 +136,9 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 		if now >= Finale.SPRING and now < Finale.PLACE and not passed.has("pick") and _shown(eye, "pick"):
 			passed["pick"] = true
 			seen_at.pick += 1
+		for at: float in [Finale.SPRING, Finale.PLACE]:
+			if before < at and now >= at:
+				rolled += ", ball at %.1f s %s" % [at, _polar(game.player.shown_position())]
 		for beat: Array in [["knock", Finale.KNOCK]]:
 			if before < beat[1] and now >= beat[1]:
 				passed[beat[0]] = _shown(eye, beat[0])
@@ -154,7 +158,13 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	t.check("the blow finds it where it stood, and it does not stir: %s" % name, stirred < 0.05, "%.2f m" % stirred)
 	t.check("once aside it stands still: %s" % name, strayed < 0.05, "%.2f m" % strayed)
 	t.check("the view is left alone: %s" % name, turned < 0.02, "%.3f rad" % turned)
-	print("RIDE %s: pick %s, knock %s after %.1f s, whole %.1f s, place %.0f m out" % [name, passed.get("pick"), passed.get("knock"), held, clock, Vector2(stood.x - boss.arena_center().x, stood.z - boss.arena_center().z).length()])
+	print("RIDE %s: pick %s, knock %s after %.1f s, whole %.1f s, place %s%s" % [name, passed.get("pick"), passed.get("knock"), held, clock, _polar(stood), rolled])
+
+
+# How far out and at which angle round the hall, to set two rides side by side.
+func _polar(at: Vector3) -> String:
+	var off: Vector3 = at - boss.arena_center()
+	return "%.0f m out at %.0f deg" % [Vector2(off.x, off.z).length(), rad_to_deg(atan2(off.x, off.z))]
 
 
 # Asked of the camera itself, not of the rule the scene goes by.

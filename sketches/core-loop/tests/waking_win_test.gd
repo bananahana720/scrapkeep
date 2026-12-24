@@ -1,6 +1,8 @@
 # smoke: timeout=900s
 # PLANT --plant-late-blow -> [the blow lands in the tick of the hit at 60 Hz, the blow lands in the tick of the hit at 90 Hz, the blow lands in the tick of the hit at 120 Hz]
 # PLANT --plant-hasty -> [a ball thrown out at once is taken on once the blow has been seen at 60 Hz, a ball thrown out at once is taken on once the blow has been seen at 90 Hz, a ball thrown out at once is taken on once the blow has been seen at 120 Hz]
+# PLANT --plant-dark-trophy -> [the trophy never darkens the next stage and shows its name at the edge there at 60 Hz, the trophy never darkens the next stage and shows its name at the edge there at 90 Hz, the trophy never darkens the next stage and shows its name at the edge there at 120 Hz]
+# PLANT --plant-last-in-line -> [the trophy never darkens the next stage and shows its name at the edge there at 60 Hz, the trophy never darkens the next stage and shows its name at the edge there at 90 Hz, the trophy never darkens the next stage and shows its name at the edge there at 120 Hz, trophy, lesson and stamp are each seen once after a fight that comes first, the trophy before any find]
 # PLANT --plant-kept -> [whoever does nothing is out within ten seconds of the way out opening at 60 Hz, whoever does nothing is out within ten seconds of the way out opening at 90 Hz, whoever does nothing is out within ten seconds of the way out opening at 120 Hz]
 # PLANT --plant-late-win -> [the word of the win stands within three seconds at 60 Hz, the word of the win stands within three seconds at 90 Hz, the word of the win stands within three seconds at 120 Hz, the trophy is up within four seconds at 60 Hz, the trophy is up within four seconds at 90 Hz, the trophy is up within four seconds at 120 Hz, the way out stands open with the word at 60 Hz, the way out stands open with the word at 90 Hz, the way out stands open with the word at 120 Hz]
 extends SceneTree
@@ -8,6 +10,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
+const Achievements := preload("res://src/core/achievements.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The end of the Waking as a player meets it, at three clock rates. The ball rolls up the last of the
@@ -44,9 +47,12 @@ func _run() -> void:
 		await _boot(hz)
 		await _whole(hz)
 		await _leave(hz)
+		await _boot(hz)
 		await _miss(hz)
 		await _boot(hz)
 		await _early(hz)
+	await _boot(60)
+	await _fought(60)
 	game.free()
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
@@ -159,11 +165,12 @@ func _whole(hz: int) -> void:
 
 
 # The last blow itself may throw the ball out. It rolls on behind the arch, and the hall lets go when what the
-# blow did has been seen. The trophy is shown to its end all the same.
+# blow did has been seen. The trophy comes after it as a small card, and the medal waits for the end of the run.
 func _early(hz: int) -> void:
 	game.presentation.ceremony.crest_armed = true
-	var shown := [false]
-	game.presentation.ceremony.closed.connect(func(part: String): shown[0] = shown[0] or part == "drill_crown")
+	var show = game.presentation.ceremony
+	var read := 0
+	var dark := 0
 	await _climb()
 	if boss.seating() == 0.0:
 		boss.set_physics_process(true)
@@ -172,7 +179,8 @@ func _early(hz: int) -> void:
 	var ticks := 0
 	var gone := INF
 	var far := 0.0
-	while ticks < hz * 14 and not (gone < INF and shown[0]):
+	var find := {}
+	while ticks < hz * 12 and not (gone < INF and read > hz * 2):
 		if ticks == hz / 2:
 			var way: Vector3 = ((boss.way_out_at() - center) * Vector3(1, 0, 1)).normalized()
 			ball.reset_to(center + way * 29.0 + Vector3.UP * 1.2, way * 28.0)
@@ -184,14 +192,82 @@ func _early(hz: int) -> void:
 			far = maxf(far, ((ball.shown_position() - center) * Vector3(1, 0, 1)).length())
 		elif gone == INF:
 			gone = float(ticks) / hz
+			if T.plant_active("--plant-last-in-line"):
+				find.erase("aside")
+			if T.plant_active("--plant-dark-trophy"):
+				show.present(show.find_of("admirals_crest", "boss"))
+		find = show.view.card.get("find", find)
+		if gone < INF:
+			dark += int(show.active() or not show.view.ceremony.is_empty())
+			read += int(show.view.card.get("part", "") == "drill_crown" and not show.view.card.get("ceremony", false) and show.view.card_alpha() > 0.9)
 	t.check("a ball thrown out at once is taken on once the blow has been seen at %d Hz" % hz,
 		gone >= SEEN - 0.02 and gone < SEEN + 0.5 and far < boss.bound_r() and game.flow.state_name() == "stage", "%.2f s, %.1f m out, %s" % [gone, far, game.flow.state_name()])
-	t.check("and it is shown the trophy to its end at %d Hz" % hz, shown[0], "after %.1f s" % (float(ticks) / hz))
+	t.check("the trophy never darkens the next stage and shows its name at the edge there at %d Hz" % hz, dark == 0 and read > hz * 2,
+		"dark for %.2f s, read for %.2f s, %.1f s after the blow" % [float(dark) / hz, float(read) / hz, float(ticks) / hz])
+	var medal := Achievements.toast_text("waking_stilled")
+	t.check("the medal is earned and its note is kept for the end of the run at %d Hz" % hz,
+		game.ctx.profile.earned("waking_stilled") and medal in game.hud.ach_waiting(), str(game.hud.ach_waiting()))
+
+
+# The next stage may begin with a fight. The trophy, the lesson and the stamp of the place before wait for its
+# end and lose nothing by it. A find of another kind keeps its place behind them.
+func _fought(hz: int) -> void:
+	var show = game.presentation.ceremony
+	show.crest_armed = true
+	await _climb()
+	if boss.seating() == 0.0:
+		boss.set_physics_process(true)
+		boss.seat_bolt()
+	var center: Vector3 = boss.arena_center()
+	var seen := []
+	var stamps := [0]
+	var lessons := [0]
+	var stamped := func(id: String): stamps[0] += int(id == "dig_clear")
+	var taught := func(id: String): lessons[0] += int(id == "roll")
+	game.presentation.flourish.started.connect(stamped)
+	game.events.prompt_shown.connect(taught)
+	var find := {}
+	var fought := 0
+	var leads := 0
+	var since := -1
+	for tick in hz * 26:
+		if tick == hz / 2:
+			var way: Vector3 = ((boss.way_out_at() - center) * Vector3(1, 0, 1)).normalized()
+			ball.reset_to(center + way * 29.0 + Vector3.UP * 1.2, way * 28.0)
+		await physics_frame
+		if since < 0:
+			find = show.view.card.get("find", find)
+			if game.flow.state_name() in ["boss", "victory"]:
+				continue
+			game.events.fight_phase_changed.emit("planted", 1, 1)
+			show.present(show.find_of("load_dividend", "vault"))
+			if T.plant_active("--plant-last-in-line"):
+				find.erase("aside")
+		since += 1
+		if since == hz * 6:
+			game.events.enemy_killed.emit("planted", Vector3.ZERO, 0)
+		var part: String = show.view.card.get("part", "")
+		fought += int(part != "" and since < hz * 6)
+		leads += int(part not in ["", "drill_crown"] and game.hud.first_steps.drive_leads())
+		if part != "" and (seen.is_empty() or seen.back() != part):
+			seen.append(part)
+		if stamps[0] > 0 and lessons[0] > 0 and not seen.is_empty() and since > hz * 14:
+			break
+	game.presentation.flourish.started.disconnect(stamped)
+	game.events.prompt_shown.disconnect(taught)
+	t.check("trophy, lesson and stamp are each seen once after a fight that comes first, the trophy before any find",
+		fought == 0 and leads == 0 and seen.count("drill_crown") == 1 and seen[0] == "drill_crown" and stamps[0] == 1 and lessons[0] == 1,
+		"cards %s, %d ticks in the fight, %d over the lesson, %d stamps, %d lessons" % [seen, fought, leads, stamps[0], lessons[0]])
 
 
 # Whoever rolls at the wall beside the way out again and again is held by the bank and goes with the hall.
+# A steering key pressed while the trophy can be read closes nothing.
 func _miss(hz: int) -> void:
-	game.presentation.ceremony.crest_armed = false
+	var show = game.presentation.ceremony
+	show.crest_armed = true
+	var read := 0
+	var after := ""
+	var light := false
 	await _climb()
 	if boss.seating() == 0.0:
 		boss.set_physics_process(true)
@@ -208,10 +284,24 @@ func _miss(hz: int) -> void:
 			ball.reset_to(center + beside * 24.0 + Vector3.UP * 1.0, beside * 26.0)
 		await physics_frame
 		ticks += 1
+		read += int(show.phase() == "reveal")
+		if read == roundi(hz * 1.55) and after == "":
+			light = show.view.card.get("rolls", false)
+			for down in [true, false]:
+				var press := InputEventKey.new()
+				press.keycode = KEY_W
+				press.physical_keycode = KEY_W
+				press.pressed = down
+				Input.parse_input_event(press)
+			for i in 3:
+				await physics_frame
+				ticks += 1
+			after = show.phase()
 		if game.flow.state_name() == "victory":
 			far = maxf(far, ((ball.shown_position() - center) * Vector3(1, 0, 1)).length())
 	t.check("a ball that misses the way out stays in the hall and is taken on all the same at %d Hz" % hz,
 		(ticks - opened) / hz < KEPT and ticks > hz * 5 and far < boss.bound_r(), "%.2f s, %.1f m out" % [(ticks - opened) / hz, far])
+	t.check("a steering key closes no trophy while the ball rolls, and the hall stays light at %d Hz" % hz, after == "reveal" and light, "phase '%s', light %s" % [after, light])
 
 
 # Whoever wants to go goes, in the middle of it all.

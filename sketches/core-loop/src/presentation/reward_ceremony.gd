@@ -121,7 +121,9 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	events.stage_entered.connect(func(_stage: int, retry: bool):
 		flush_pending()
 		if retry:
-			_reset(false))
+			_reset(false)
+		else:
+			_step_aside())
 	events.flow_changed.connect(func(state: String):
 		if state == "victory":
 			var trophy := victory_trophy(ctx)
@@ -379,7 +381,7 @@ func _hold_card(find: Dictionary) -> void:
 func _next_card() -> void:
 	_release_slot()
 	view.card = {}
-	if _cards.is_empty() or not may_show_card() or not _take_slot(_cards[0]):
+	if _cards.is_empty() or not _cards[0].has("aside") and not may_show_card() or not _take_slot(_cards[0]):
 		return
 	var find: Dictionary = _cards.pop_front()
 	_show_card(find, int(now_ms.call()), false)
@@ -397,7 +399,9 @@ func _take_slot(find: Dictionary) -> bool:
 	if _busy() == null:
 		return true
 	var key := "find:" + String(find["part"])
-	if not _busy().may_show(key, ScreenBusy.FIND_HOLD):
+	# A trophy from the place before comes ahead of the lesson and the crew, or the first fight would swallow it.
+	var ready: bool = not get_tree().paused and not _busy().fighting() and _busy().take(key, ScreenBusy.Rank.STAGE) if find.has("aside") else _busy().may_show(key, ScreenBusy.FIND_HOLD)
+	if not ready:
 		return false
 	_slot = key
 	return true
@@ -523,12 +527,44 @@ func phase() -> String:
 	return String(_active.get("phase", ""))
 
 
+# The ball already rolls in the next stage. A trophy still up or due leaves the middle of the screen and its
+# darkening, and comes as a small card at the edge as soon as the place has shown its name. One that has been
+# read is done.
+func _step_aside() -> void:
+	var due := _queue.filter(_is_crest)
+	_queue = _queue.filter(func(find: Dictionary): return not _is_crest(find))
+	if not _active.is_empty() and _is_crest(_active["find"]):
+		var find: Dictionary = _active["find"]
+		if phase() == "build" or phase() == "reveal" and int(now_ms.call()) < int(_active["burst"]) + CREST_SEEN_MS:
+			due.push_front(find)
+		if _embers != null:
+			_embers.hide()
+		_active = {}
+		_release_crate(find)
+		audio.stop(String(EventKinds.reward_row("ceremony")["sound"]))
+		view.set_ceremony({})
+		view.card = {}
+		closed.emit(find["part"])
+	for find: Dictionary in due:
+		_release_crate(find)
+		find["tier"] = "reveal"
+		find["aside"] = true
+		_cards.push_front(find)
+		if _busy() != null:
+			_busy().request("find:" + String(find["part"]), true)
+
+
+# A fight or a warning may cut the small card short. The name of a trophy is never lost by that.
+func _unread_trophy() -> bool:
+	return view.card.get("find", {}).has("aside") and int(now_ms.call()) < int(view.card["start_ms"]) + CREST_SEEN_MS
+
+
 # Something that matters more took the screen. The find has had its chime.
 func _on_card_lost(key: String) -> void:
 	# The trophy's own claim keeps the card it pushes aside, to show again after it (_begin).
 	if key == _slot and not _trophy_claiming:
 		# Taken down for a ride or a fall, it comes back afterwards.
-		if _busy().held_back() and view.card.has("find"):
+		if view.card.has("find") and (_busy().held_back() or _unread_trophy()):
 			_cards.push_front(view.card["find"])
 		_slot = ""
 		view.card = {}
@@ -556,6 +592,8 @@ func advance(delta: float) -> void:
 	if view.card.is_empty() and not _cards.is_empty() and _active.is_empty():
 		_next_card()
 	if not view.card.is_empty() and not view.card.get("ceremony", false) and WhyCallout.warden_fight_live(ctx.flow):
+		if _unread_trophy():
+			_cards.push_front(view.card["find"])
 		_release_slot()
 		view.card = {}
 	if not view.card.is_empty() and not view.card.get("ceremony", false):
@@ -613,6 +651,7 @@ func _begin(find: Dictionary) -> void:
 			_busy().give_back(_slot)
 		_slot = ""
 	_show_card(find, now, true)
+	view.card["rolls"] = _is_crest(find) and ctx.flow.roams()
 	if view.card.get("crest", false) and find.part == "admirals_crest" and is_inside_tree():
 		var badge := get_tree().get_first_node_in_group("brindle_anchor_badge") as Marker3D
 		if badge != null and badge.get_viewport() == view.get_viewport():
@@ -729,7 +768,7 @@ func skip() -> void:
 func _still_driving(event: InputEvent) -> bool:
 	if not _is_crest(_active["find"]) or not FlourishPlayer.play_verb(event):
 		return false
-	return String(_active["phase"]) == "build" or int(now_ms.call()) < int(_active["burst"]) + CREST_SEEN_MS
+	return view.card.get("rolls", false) or String(_active["phase"]) == "build" or int(now_ms.call()) < int(_active["burst"]) + CREST_SEEN_MS
 
 
 func _input(event: InputEvent) -> void:

@@ -4,6 +4,8 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const VEIL := 0.72
+# While the ball still rolls the way ahead of it must stay easy to read.
+const ROLLING_VEIL := 0.26
 const CROWN_SCALE := 0.44
 const CROWN_GAP := 22.0
 const CROWN_TOP_MARGIN := 24.0
@@ -40,15 +42,16 @@ static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: floa
 	var light := FlashGuard.alpha(maxf(float(state.charge) * (1.0 - float(state.lift)), strike))
 	var crown: bool = stage.has("victor") and not card.get("dock", false)
 	var crown_size := 1.0
+	var veil := ROLLING_VEIL if card.get("rolls", false) else VEIL
 	var layout := {}
 	if crown:
 		layout = crown_layout(screen, stage)
 		crown_size = float(layout.crown_size)
 		centre = layout.centre
-		_spotlight(canvas, screen, layout.victor, scale, VEIL * alpha)
+		_spotlight(canvas, screen, layout.victor, scale, veil * alpha)
 		_shaft(canvas, centre + Vector2.DOWN * 150.0 * CROWN_SCALE * scale, layout.top, scale, alpha * float(state.lift))
 	else:
-		canvas.draw_rect(Rect2(Vector2.ZERO, screen), Color(INK, VEIL * alpha))
+		canvas.draw_rect(Rect2(Vector2.ZERO, screen), Color(INK, veil * alpha))
 	canvas.draw_set_transform(centre, 0.0, Vector2.ONE * scale * crown_size)
 	glow(canvas, Vector2.ZERO, Vector2(760, 510), Color(Palette.ARC, 0.28 * alpha))
 	glow(canvas, Vector2.ZERO, Vector2(445, 375) * (1.0 + 0.5 * strike), Color(GOLD, (0.48 + 0.44 * light) * alpha))
@@ -164,6 +167,9 @@ static func _caption(canvas: Control, card: Dictionary, origin: Vector2, scale: 
 			canvas.draw_rect(pill, Color(GOLD, 0.55 * tally_a), false, 1.5)
 			canvas.draw_string(t_font, Vector2(pill.position.x, pill.position.y + t_h * 0.68), tally_text,
 				HORIZONTAL_ALIGNMENT_CENTER, t_w, t_size, Color(IVORY, tally_a))
+			# Whoever is still rolling has no key to spare, and none is asked for.
+			if card.get("rolls", false):
+				return
 			var next_a := tally_a * 0.78
 			canvas.draw_string(words, Vector2(left.x, pill_y + 66.0 * scale), "Any key continues",
 				HORIZONTAL_ALIGNMENT_CENTER, width, maxi(UiTokens.CAPTION, roundi(19 * scale)), Color(GOLD, next_a))

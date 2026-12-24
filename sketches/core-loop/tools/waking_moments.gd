@@ -363,8 +363,8 @@ func _leave() -> void:
 	_put_on_ramp(5.0, 22.0)
 	boss.seat_bolt()
 	var rate := Engine.physics_ticks_per_second
-	var due := [0.5, 0.75, 1.0, 1.5, 2.0, 2.9, 3.2, 3.6, 4.2, 5.0, 6.0, 7.0]
-	for tick in rate * 9:
+	var due := [0.5, 0.75, 1.0, 1.5, 2.0, 2.9, 3.2, 3.6, 4.2, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0, 15.0]
+	for tick in rate * 17:
 		if due.is_empty():
 			break
 		if tick == rate / 2:
@@ -374,8 +374,8 @@ func _leave() -> void:
 		await physics_frame
 		if float(tick) / rate >= due[0]:
 			var shot := _picture()
-			_keep(shot, "leave-%05.2f" % due.pop_front(), "state %s, stage %d, trophy %s, medal %s, %.0f %% of the ball is seen" % [game.flow.state_name(), game.run.stage,
-				game.presentation.ceremony.phase(), game.ctx.profile.earned("waking_stilled"), _ball_share(shot) * 100.0])
+			_keep(shot, "leave-%05.2f" % due.pop_front(), "state %s, stage %d, trophy %s, card %s, medal %s, %.0f %% of the ball is seen" % [game.flow.state_name(), game.run.stage,
+				game.presentation.ceremony.phase(), game.presentation.ceremony.view.drawn_words(), game.ctx.profile.earned("waking_stilled"), _ball_share(shot) * 100.0])
 
 
 # The ball rolls round high on the bank of the first floor. The view goes along, half inwards, square inwards
