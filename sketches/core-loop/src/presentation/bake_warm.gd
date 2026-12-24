@@ -34,6 +34,7 @@ const MindHand := preload("res://src/combat/mind_hand.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
 const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
 const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -176,7 +177,7 @@ const BOSS_DRAWS := {
 	"mind": ["vent", "mind_shaders"],
 }
 const WORLD_EFFECTS := {
-	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns]},
+	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns, SwingGantry]},
 	3: {"shader": CATCH_FLOOR_SHADER, "sources": [HighdraftFx], "net_deck": true, "chunks": true},
 }
 const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
