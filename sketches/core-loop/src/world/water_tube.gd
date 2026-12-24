@@ -55,6 +55,9 @@ const APRON_FLANK_M := 11.0
 const APRON_CATCH_M := 6.0
 const APRON_CATCH_RISE := 0.8
 const APRON_SINK := 0.3
+# Beside the rim the apron runs on this far into the rock behind it. Without it a ball that comes down
+# the rock drops between the two and ends under the tube.
+const APRON_LAP_M := 6.0
 # At a return mouth only the lowest eight strips carry water. The bank
 # continues across both sides of the opening, without a standing collar.
 const TROUGH_SIDE := 4
@@ -1055,6 +1058,23 @@ static func _lay_apron(way: Course, bed: Array[PackedVector3Array], rock: SweptR
 		elif not last.is_empty():
 			rock.join(last, row, Vector2(j - 1, j) * STEP_M, true, false)
 		last = row
+	if way.return_m <= 0.0 and not last.is_empty():
+		_lap(way, last, rock)
+
+
+# Level with the apron's crest at the back and sunk a little into the rock, so a ball rolls across it from
+# rock to apron, and one that is let go beside the rim rolls forward and into the mouth.
+static func _lap(way: Course, rim: PackedVector3Array, rock: SweptRock) -> void:
+	var edge := way.mouth.x - 1.0 + APRON_CATCH_M
+	var crest := way.apron(edge, 0.0, 1.0)
+	var back := PackedVector3Array()
+	for point in rim:
+		var y := crest if absf((point - way.start).dot(way.first.x)) < edge else point.y
+		back.append(Vector3(point.x, y - APRON_SINK, point.z) + way.first.z * APRON_LAP_M)
+	var beside := ceili(APRON_SPAN * APRON_FLANK_M / (2.0 * (way.mouth.x + APRON_FLANK_M)))
+	var run := Vector2(way.apron_m, way.apron_m + APRON_LAP_M)
+	rock.join(rim.slice(0, beside), back.slice(0, beside), run, true, false)
+	rock.join(rim.slice(-beside), back.slice(-beside), run, true, false)
 
 
 # The rock face under the way out, from the rim down to the ground it opens over. Without it a
