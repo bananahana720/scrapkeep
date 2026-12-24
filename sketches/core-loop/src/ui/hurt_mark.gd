@@ -192,23 +192,26 @@ func _turn_to(centre: Vector2, arm: Vector2, room: Rect2, side: float) -> float:
 
 func rect() -> Rect2:
 	var at := shape()
-	if at.is_empty():
-		return Rect2()
+	return _picture_box(at) if not at.is_empty() else Rect2()
+
+
+static func _picture_box(at: Dictionary) -> Rect2:
 	var middle: Vector2 = at.centre + at.seat * at.radius
 	return Rect2(middle - Vector2.ONE * at.disc, Vector2.ONE * at.disc * 2.0)
 
 
 # The picture with its whole arc, as one box.
 func whole_rect() -> Rect2:
-	var box := rect()
-	if not box.has_area():
-		return box
-	var at := shape()
+	var at := shape() if shown() else {}
+	if at.is_empty():
+		return Rect2()
+	var picture := _picture_box(at)
+	var arc := Rect2(at.centre + Vector2.from_angle(_span(at, at.radius, -1.0).x) * at.radius, Vector2.ZERO)
 	for side: float in [-1.0, 1.0]:
 		var ends := _span(at, at.radius, side)
 		for i in ARC_STEPS + 1:
-			box = box.merge(Rect2(at.centre + Vector2.from_angle(lerpf(ends.x, ends.y, float(i) / ARC_STEPS)) * at.radius, Vector2.ZERO).grow(at.stroke * 0.5 + UNDER))
-	return box
+			arc = arc.expand(at.centre + Vector2.from_angle(lerpf(ends.x, ends.y, float(i) / ARC_STEPS)) * at.radius)
+	return picture.merge(arc.grow(at.stroke * 0.5 + UNDER))
 
 
 # Where the arc on one side of the picture begins and ends, in radians.

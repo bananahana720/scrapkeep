@@ -672,7 +672,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var ball_at: Vector3 = game.player.shown_position()
 	if before_marks.is_valid():
 		var first: Dictionary = before_marks.call()
-		_over_marks.assign(first.over)
+		_over_marks.clear()
+		for box: Rect2 in first.over:
+			if box.has_area():
+				_over_marks.append(box)
 		corner_rects.assign(first.corner)
 	else:
 		_over_marks.assign([ScreenRegions.ball_box(cam, ball_at)])
@@ -757,7 +760,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var over_now := {}
 	for target in away:
 		if _is_behind(cam, target.at):
-			over_now[_latch_key(target)] = _hangs_over(cam, target)
+			var key := _latch_key(target)
+			over_now[key] = _hangs_over(cam, target, key)
 	if fighting():
 		# `all` holds what the fight wants now: no place while it names none, or while the machine lies open.
 		var sent := all.any(func(target): return target.has("go"))
@@ -804,11 +808,13 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var ball: Vector3 = game.player.shown_position()
 	for target in away:
 		var at: Vector3 = target["at"]
+		var key := _latch_key(target)
 		var dir: Vector2
 		if _is_behind(cam, at):
 			# The one that is drawn has the last word where several places share a mark.
-			over_now[_latch_key(target)] = _hangs_over(cam, target)
-			dir = _way_behind(cam, at, over_now[_latch_key(target)])
+			var over := _hangs_over(cam, target, key)
+			over_now[key] = over
+			dir = _way_behind(cam, at, over)
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
@@ -820,7 +826,6 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if target.has("job_step"):
 			span = maxf(span, MARK_MIN)
 		var round_corner := tip != _on_edge(view, centre, dir)
-		var key := _latch_key(target)
 		var point := _point_of(target.get("open", false))
 		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, held_slide(view, _slide.get(key, Vector2.INF), tip), target.has("head"), point)
 		tip += _edge_tangent(view, tip) * offset
@@ -1022,9 +1027,9 @@ static func _way_behind(cam: Camera3D, at: Vector3, over: bool) -> Vector2:
 
 
 # Every mark keeps its own side between the two borders, whatever the others do.
-func _hangs_over(cam: Camera3D, target: Dictionary) -> bool:
+func _hangs_over(cam: Camera3D, target: Dictionary, key: String) -> bool:
 	var up: float = target.at.y - cam.global_position.y
-	return up > _metres_behind(cam, target.at) * (OVER_UNTIL if _over.get(_latch_key(target), false) else OVER_FROM)
+	return up > _metres_behind(cam, target.at) * (OVER_UNTIL if _over.get(key, false) else OVER_FROM)
 
 
 static func _is_behind(cam: Camera3D, at: Vector3) -> bool:
@@ -1138,7 +1143,11 @@ static func lamp_box(middle: Vector2, scaled: float) -> Rect2:
 # it to the other.
 func _step_aside(view: Rect2, tip: Vector2, body: Rect2, taken: Array[Rect2], key: String) -> Vector2:
 	var axis := _edge_tangent(view, tip)
-	var way := ScreenRegions.make_way(body, _over_marks, axis, _aside_side.get(key, 0.0), func(there: Rect2) -> bool:
+	var held: float = _aside_side.get(key, 0.0)
+	if not ScreenRegions.in_way(body, _over_marks, axis, held):
+		_aside_side[key] = 0.0
+		return Vector2.ZERO
+	var way := ScreenRegions.make_way(body, _over_marks, axis, held, func(there: Rect2) -> bool:
 		return view.grow(1.0).has_point(tip + there.position - body.position) and not taken.any(func(other: Rect2): return other.intersects(there)))
 	_aside_side[key] = way.side
 	return axis * way.push
@@ -1295,12 +1304,16 @@ static func marker_color(target: Dictionary) -> Color:
 # where it belongs from the start.
 func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dictionary]:
 	var way := Vector2.ZERO
-	var stands := marks.filter(func(mark): return mark.has("aside"))
-	if stands.is_empty():
-		_aside = Vector2.INF
-	for mark in stands:
+	var stands := false
+	for mark in marks:
+		if not mark.has("aside"):
+			continue
+		stands = true
 		_aside = _aside.move_toward(mark.aside, ASIDE_PXS * delta) if _aside.is_finite() else mark.aside
-		mark["lamp" if mark.has("lamp") else "at"] += _aside - mark.aside
+		if _aside != mark.aside:
+			mark["lamp" if mark.has("lamp") else "at"] += _aside - mark.aside
+	if not stands:
+		_aside = Vector2.INF
 	for mark in marks:
 		if not mark.has("at") or mark.has("head"):
 			continue
@@ -1422,19 +1435,23 @@ func names_make_way(marks: Array[Dictionary]) -> void:
 	var rigs := get_tree().get_nodes_in_group(EliteAffixes.RIGS)
 	if rigs.is_empty():
 		return
-	var first := _over_marks + corner_rects
-	for mark in marks:
-		if mark.has("lamp") or mark.has("at"):
-			first.append(mark_body(mark))
-	var screen := get_viewport_rect()
 	var cam := _projection_camera()
+	var metre_px := EliteAffixes.metre_px_of(cam)
+	var first: Array[Rect2] = []
 	for rig in rigs:
-		var words := EliteAffixes.name_rect(rig, cam)
-		if not words.has_area():
+		var words := EliteAffixes.name_rect(rig, cam, metre_px)
+		var side := EliteAffixes.name_side(rig)
+		if words.has_area():
+			if first.is_empty():
+				first = _over_marks + corner_rects
+				for mark in marks:
+					if mark.has("lamp") or mark.has("at"):
+						first.append(mark_body(mark))
+			if ScreenRegions.in_way(words, first, Vector2.RIGHT, side):
+				EliteAffixes.shift_name(rig, ScreenRegions.make_way(words, first, Vector2.RIGHT, side, get_viewport_rect().encloses).push, cam)
+				continue
+		if side != 0.0:
 			EliteAffixes.shift_name(rig, 0.0, cam)
-			continue
-		var way := ScreenRegions.make_way(words, first, Vector2.RIGHT, signf(EliteAffixes.name_shift(rig, cam)), screen.encloses)
-		EliteAffixes.shift_name(rig, way.push, cam)
 
 
 # The marks of the last drawn frame.

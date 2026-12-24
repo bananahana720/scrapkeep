@@ -57,20 +57,29 @@ static func ball_box(cam: Camera3D, at: Vector3) -> Rect2:
 	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
 
 
+# The air a body asks for: beside it, and across its way once it has stepped aside.
+static func _way_air(axis: Vector2, held: float) -> Vector2:
+	return axis * WAY_AIR + (Vector2.ONE - axis) * (WAY_OUT if held != 0.0 else 0.0)
+
+
+# Whether make_way() would move `body` at all.
+static func in_way(body: Rect2, first: Array[Rect2], axis: Vector2, held: float) -> bool:
+	var air := _way_air(axis, held)
+	var near := body.grow_individual(air.x, air.y, air.x, air.y)
+	for box in first:
+		if box.intersects(near) and box.has_area():
+			return true
+	return false
+
+
 # How far `body` goes along `axis` (right or down) to lie on none of `first`: {side, push}, both 0 while it lies on none.
 # To the nearer side, and on the side `held` for as long as the other is not much nearer. `free` says of a place
 # whether anything else is in the way there; with neither side free it goes the shorter way.
 static func make_way(body: Rect2, first: Array[Rect2], axis: Vector2, held: float, free: Callable) -> Dictionary:
-	var air := axis * WAY_AIR + (Vector2.ONE - axis) * (WAY_OUT if held != 0.0 else 0.0)
 	# Nearly always nothing is in the way, so that is asked first.
-	var near := body.grow_individual(air.x, air.y, air.x, air.y)
-	var meets := false
-	for box in first:
-		if box.has_area() and box.intersects(near):
-			meets = true
-			break
-	if not meets:
+	if not in_way(body, first, axis, held):
 		return {"side": 0.0, "push": 0.0}
+	var air := _way_air(axis, held)
 	var rooms: Array[Rect2] = []
 	for box in first:
 		if box.has_area():

@@ -10,6 +10,7 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const FLASH_ALPHA_SHARE := 0.35
 const FLASH_SPIKE_SHARE := 0.30
 const RIGS := "affix_rig"
+const NAME := ^"ShapeCarrier"
 # The machine that says its name keeps it until another warning one is this much nearer to the ball.
 const NAME_KEEP_M := 3.0
 
@@ -361,6 +362,8 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	badge.modulate = Palette.LEDGER_CREAM
 	badge.outline_modulate = Palette.CHARCOAL
 	badge.outline_size = 14
+	# With its outline, in the letters' own pixels: name_rect() asks for it in every frame.
+	badge.set_meta(&"name_size", ThemeDB.fallback_font.get_string_size(badge.text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge.font_size) + Vector2.ONE * badge.outline_size)
 	badge.no_depth_test = true
 	badge.render_priority = 5
 	badge.outline_render_priority = 4
@@ -432,41 +435,40 @@ static func _name_gap(rig: Node3D, ball: Vector3) -> float:
 
 
 # Where a machine's name stands on the screen over the machine itself, empty while it says none.
-static func name_rect(rig: Node3D, cam: Camera3D) -> Rect2:
-	var badge := rig.get_node("ShapeCarrier") as Label3D
-	if not badge.is_visible_in_tree() or cam.is_position_behind(badge.global_position):
+# `metre_px`: metre_px_of() this camera, for one who asks for many names in a frame.
+static func name_rect(rig: Node3D, cam: Camera3D, metre_px := 0.0) -> Rect2:
+	var badge: Label3D = rig.get_node(NAME)
+	if not badge.is_visible_in_tree():
 		return Rect2()
-	var size := (_letters(badge) + Vector2.ONE * badge.outline_size) * _name_scale(badge, cam)
-	return Rect2(cam.unproject_position(badge.global_position) - size * 0.5, size)
-
-
-# How large the name is in its own letters' pixels. Measured once for each name, not in every frame.
-static func _letters(badge: Label3D) -> Vector2:
-	var known: Array = badge.get_meta("letters", [])
-	if known.is_empty() or known[0] != badge.text or known[1] != badge.font_size or known[2] != badge.font:
-		var font: Font = badge.font if badge.font != null else ThemeDB.fallback_font
-		known = [badge.text, badge.font_size, badge.font, font.get_string_size(badge.text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge.font_size)]
-		badge.set_meta("letters", known)
-	return known[3]
+	var at := badge.global_position
+	if cam.is_position_behind(at):
+		return Rect2()
+	var size: Vector2 = badge.get_meta(&"name_size") * (badge.pixel_size * (metre_px if metre_px > 0.0 else metre_px_of(cam)))
+	return Rect2(cam.unproject_position(at) - size * 0.5, size)
 
 
 # How far to the right of that place it is drawn now, in screen pixels.
 static func name_shift(rig: Node3D, cam: Camera3D) -> float:
-	var badge := rig.get_node("ShapeCarrier") as Label3D
-	return badge.offset.x * _name_scale(badge, cam)
+	var badge: Label3D = rig.get_node(NAME)
+	return badge.offset.x * (badge.pixel_size * metre_px_of(cam))
+
+
+# The side it went to: -1, 1, or 0 while it stands over its machine.
+static func name_side(rig: Node3D) -> float:
+	return signf((rig.get_node(NAME) as Label3D).offset.x)
 
 
 static func shift_name(rig: Node3D, pixels: float, cam: Camera3D) -> void:
-	var badge := rig.get_node("ShapeCarrier") as Label3D
-	var offset := pixels / _name_scale(badge, cam)
+	var badge: Label3D = rig.get_node(NAME)
+	var offset := pixels / (badge.pixel_size * metre_px_of(cam)) if pixels != 0.0 else 0.0
 	# A new place draws the letters anew.
 	if absf(offset - badge.offset.x) > 0.25 or offset == 0.0 and badge.offset.x != 0.0:
 		badge.offset.x = offset
 
 
-# Screen pixels for each pixel of the letters: the name is as large on the screen however far its machine is.
-static func _name_scale(badge: Label3D, cam: Camera3D) -> float:
-	return badge.pixel_size * cam.get_viewport().get_visible_rect().size.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5)
+# Screen pixels for each metre of the letters: the name is as large on the screen however far its machine is.
+static func metre_px_of(cam: Camera3D) -> float:
+	return cam.get_viewport().get_visible_rect().size.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5)
 
 
 static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm := false, flash_guarded := false, ball := Vector3.INF) -> void:

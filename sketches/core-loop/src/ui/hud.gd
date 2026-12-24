@@ -1918,8 +1918,13 @@ func _ball_readouts() -> Array[Rect2]:
 # What the marks at the edge make way for: over all the ball, then what hit it with its red arc, then the keys to press, the message and
 # the cards, then the gauge, the tools and the count while it is there. The marks come next, and the names over machines last (edge_markers.gd).
 func before_marks() -> Dictionary:
-	return {"over": [ball_rect(), hurt_mark.whole_rect()] + _key_rects() + _plate_rects(),
-		"corner": [_rect_of(_health), _rect_of(ability_bar)] + ([_rect_of(_cogs)] if _cogs.modulate.a > 0.0 else [])}
+	var over: Array[Rect2] = [ball_rect(), hurt_mark.whole_rect()]
+	over.append_array(_key_rects())
+	over.append_array(_plate_rects())
+	var corner: Array[Rect2] = [_rect_of(_health), _rect_of(ability_bar)]
+	if _cogs.modulate.a > 0.0:
+		corner.append(_rect_of(_cogs))
+	return {"over": over, "corner": corner}
 
 
 func keep_clear_rects() -> Array[Rect2]:
@@ -1971,7 +1976,10 @@ func open_core_rect() -> Rect2:
 # The gates' names stay under the hanging lamp, wherever it hangs, and go up and down at a pace the eye can follow.
 func _hang_names(delta: float) -> void:
 	var foot: float = edge_markers.lamp_foot()
-	game.build.gates.names_below = move_toward(game.build.gates.names_below, foot + UiTokens.GAP_S if foot > 0.0 else 0.0, NAMES_PXS * delta)
+	var gates = game.build.gates
+	var below: float = foot + UiTokens.GAP_S if foot > 0.0 else 0.0
+	if gates.names_below != below:
+		gates.names_below = move_toward(gates.names_below, below, NAMES_PXS * delta)
 
 
 # The keys the player is shown now, wherever each of them stands.
@@ -2435,7 +2443,7 @@ func _process(delta: float) -> void:
 		edge_markers.foe = boss_plate.foe() if boss_plate != null else null
 		edge_markers.foe_barred = _crew_bar_up()
 		edge_markers.foe_open = boss_spot.open()
-		edge_markers.foe_stands_open = boss_plate != null and boss_plate.open_left() > 0.0
+		edge_markers.foe_stands_open = edge_markers.foe != null and boss_plate.open_left() > 0.0
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
 		var signs: Array[Rect2] = []
