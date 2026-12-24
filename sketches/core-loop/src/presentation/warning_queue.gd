@@ -8,15 +8,18 @@ extends RefCounted
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 
 # One voice: {sound, started, from, attacks, under, beside, back, db, handle}. `under` is a held sound beneath the named warning of its
-# own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one. One attack: {node, id, at, reach, heard, until, named}.
+# own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one. One attack: {node, id, at, reach, heard, until, left, named}.
 var _voices: Array[Dictionary] = []
+
+# An attack whose mark goes with more than this left of its warning was called off. With less, it may have struck unseen.
+const CALLED_OFF_S := 0.15
 
 
 # `source` is the mark on the floor, or null for an attack that only has a time.
 static func attack(source: Node, at: Vector3, now: float, seconds: float) -> Dictionary:
 	return {"node": weakref(source) if source != null else null, "id": source.get_instance_id() if source != null else 0,
 		"at": at, "reach": source.threat_reach() if source != null and source.has_method("threat_reach") else 0.0,
-		"heard": now, "until": now + seconds}
+		"heard": now, "until": now + seconds, "left": seconds}
 
 
 # The voice a warning of this kind joins, or an empty one when it has to speak for itself.
@@ -72,6 +75,21 @@ func leave(one: Dictionary) -> Dictionary:
 	return {}
 
 
+# The attacks whose marks have gone before their blow since the last time this was asked. Each has to leave().
+func called_off(now: float) -> Array[Dictionary]:
+	var off: Array[Dictionary] = []
+	for voice in _voices:
+		for one in voice["attacks"]:
+			if one["node"] == null:
+				continue
+			var node: Node = one["node"].get_ref()
+			if node != null and node.is_inside_tree():
+				one["left"] = 0.0 if not _still_coming(one, now) else _left(one, now)
+			elif float(one["left"]) > CALLED_OFF_S:
+				off.append(one)
+	return off
+
+
 func close(voice: Dictionary) -> void:
 	_voices.erase(voice)
 
@@ -113,12 +131,16 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 # Seconds until this attack can touch the ball: what is left of its warning, and longer when the ball's way does not
 # lead through it.
 static func arrival(one: Dictionary, now: float, ball: Vector3, velocity: Vector3) -> float:
-	var node: Node = one["node"].get_ref() if one["node"] != null else null
-	var left: float = node.seconds_until_hit(now - float(one["heard"])) if node != null and node.has_method("seconds_until_hit") \
-		else maxf(0.0, float(one["until"]) - now)
+	var left := _left(one, now)
 	var way := Geometry3D.get_closest_point_to_segment(one["at"], ball, ball + velocity * float(MixRows.WARNINGS["ahead_s"]))
 	var gap := maxf(0.0, way.distance_to(one["at"]) - float(one["reach"]))
 	return left + gap / float(MixRows.WARNINGS["closing_mps"])
+
+
+static func _left(one: Dictionary, now: float) -> float:
+	var node: Node = one["node"].get_ref() if one["node"] != null else null
+	return node.seconds_until_hit(now - float(one["heard"])) if node != null and node.has_method("seconds_until_hit") \
+		else maxf(0.0, float(one["until"]) - now)
 
 
 static func _still_coming(one: Dictionary, now: float) -> bool:

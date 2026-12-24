@@ -263,6 +263,8 @@ var _warnings := WarningQueue.new()
 var _releasing: Array[Dictionary] = []
 const RELEASE_S := 0.06
 const RELEASE_DB_S := 700.0
+# An attack that is called off fades. One that strikes ends its warning at once, and that cut says so.
+const CALLED_OFF_S := 0.1
 var _spatial_seq := 0
 var allow_spatial_without_live_output := false
 var _weather_bed_player: AudioStreamPlayer
@@ -3721,14 +3723,15 @@ func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node
 	return one
 
 
-# Takes the attack that attack_warning() returned out of its voice. The voice stops with the last attack it speaks for.
-func end_attack_warning(one: Dictionary) -> void:
+# Takes an attack out of its voice. The voice stops with the last attack it speaks for: at the blow, or in a short fade
+# when the attack was `called_off`.
+func end_attack_warning(one: Dictionary, called_off := false) -> void:
 	var voice := _warnings.leave(one)
 	if voice.is_empty():
 		return
 	_warnings.close(voice)
 	if _spatial_voice(voice["handle"]) != null:
-		_stop_held_voice(voice["handle"])
+		_stop_held_voice(voice["handle"], CALLED_OFF_S if called_off else RELEASE_S)
 
 
 # A threat's own priority counts in full, where the table of kinds would lower it.
@@ -3780,10 +3783,12 @@ func _step_releases(delta: float) -> void:
 			speaker.stop()
 			_releasing.remove_at(i)
 		else:
-			speaker.volume_db -= RELEASE_DB_S * delta
+			speaker.volume_db -= float(one["db_s"]) * delta
 
 
 func _order_warnings() -> void:
+	for one in _warnings.called_off(clock):
+		end_attack_warning(one, true)
 	var ball = ctx.player if ctx != null else null
 	var here: bool = ball != null and is_instance_valid(ball) and ball.has_method("shown_position")
 	_warnings.order(clock, ball.shown_position() if here else Vector3.ZERO, ball.planar_velocity() if here else Vector3.ZERO,
@@ -3878,7 +3883,7 @@ func _end_hum(node_id: int) -> void:
 
 
 # A voice is held as its pool slot's handle, or as a stream id on the flat player.
-func _stop_held_voice(entry: Variant) -> void:
+func _stop_held_voice(entry: Variant, fade_s := RELEASE_S) -> void:
 	if entry is Dictionary:
 		var idx := int(entry.get("slot", -1))
 		if idx >= 0 and idx < _spatial_slots.size():
@@ -3891,7 +3896,7 @@ func _stop_held_voice(entry: Variant) -> void:
 					slot["seq"] = _spatial_seq
 					slot["priority"] = 0
 					slot["sound"] = ""
-					_releasing.append({"speaker": p, "slot": idx, "seq": _spatial_seq, "left": RELEASE_S})
+					_releasing.append({"speaker": p, "slot": idx, "seq": _spatial_seq, "left": fade_s, "db_s": RELEASE_DB_S * RELEASE_S / fade_s})
 				slot["playing"] = false
 				_spatial_roomed.erase(idx)
 	elif entry is int and _voice_live(int(entry)):
