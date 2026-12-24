@@ -3,7 +3,7 @@ extends RefCounted
 # Paint breaks where a thing gets hit: at its edges, corners and rims. This tells a scrap piece's paint
 # (scrap_paint.gdshaderinc) how far every point of a face is from the sharp edges round it. The piece keeps its shape: the
 # same triangles in the same places, each with its own three corners, and in CUSTOM0 the distance in metres to up to four
-# edges of its face. A blunt edge counts as farther away than it is.
+# edges of its face. A blunt edge counts as farther away than it is. UV2 says how high up the piece it is, 0 to 1.
 
 const NONE_M := 1.0
 const SAME_M := 0.0005
@@ -30,13 +30,17 @@ static func of(mesh: Mesh) -> ArrayMesh:
 	var new_normals := PackedVector3Array()
 	var new_colors := PackedColorArray()
 	var new_uvs := PackedVector2Array()
+	var heights := PackedVector2Array()
+	var box := mesh.get_aabb()
 	for i in order:
 		new_normals.append(normals[i])
 		new_colors.append(colors[i])
 		new_uvs.append(uvs[i])
+		heights.append(Vector2((points[i].y - box.position.y) / maxf(box.size.y, SAME_M), 0.0))
 	out[Mesh.ARRAY_NORMAL] = new_normals
 	out[Mesh.ARRAY_COLOR] = new_colors
 	out[Mesh.ARRAY_TEX_UV] = new_uvs
+	out[Mesh.ARRAY_TEX_UV2] = heights
 	var edged := ArrayMesh.new()
 	edged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	edged.surface_set_material(0, mesh.surface_get_material(0))

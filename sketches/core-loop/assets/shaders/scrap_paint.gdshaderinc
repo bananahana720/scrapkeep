@@ -10,8 +10,14 @@ uniform float flakes_gone = 0.14;
 // A painted piece is lifted out of the shade by its own colours, and the enamel of a laid one shines.
 uniform float painted_lift = 0.5;
 uniform float painted_shine = 1.1;
-// Metres to the sharp edges round this place (scrap_edges.gd).
+// A fallen piece stands on a dark foot and has dark flanks where they turn away, so that its outline holds on pale sand.
+// How high up the piece the foot goes, how dark it is, and how dark the flanks.
+uniform float foot_high = 0.42;
+uniform float foot_dark = 0.8;
+uniform float flank_ink = 0.6;
+// Metres to the sharp edges round this place, and how high up the piece it is (scrap_edges.gd).
 varying vec4 edges;
+varying float height;
 
 float scrap_grain(vec2 p) {
 	vec2 cell = floor(p);

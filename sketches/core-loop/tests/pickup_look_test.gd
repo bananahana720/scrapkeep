@@ -4,6 +4,7 @@ extends SceneTree
 # PLANT --plant-smeared -> [cogs, spilled scrap and boss rewards carry none]
 # PLANT --plant-unmarked -> [every drawn piece knows its edges]
 # PLANT --plant-shiny-steel -> [only the paint of a laid piece shines]
+# PLANT --plant-dark-laid -> [only a piece that lies fallen has a dark foot]
 
 const Game := preload("res://src/game.gd")
 const Field := preload("res://src/build/scrap_field.gd")
@@ -158,6 +159,7 @@ func _broken_edges() -> void:
 	field.setup()
 	var known := []
 	var same := []
+	var feet := []
 	var kit := (load(Field.PICKUP_GLB) as PackedScene).instantiate()
 	var assets := Field.PICKUP_VARIANTS.map(func(part: String) -> Mesh: return (kit.find_child(part, true, false) as MeshInstance3D).mesh)
 	kit.free()
@@ -169,14 +171,23 @@ func _broken_edges() -> void:
 		for corner in floori(edges.size() / 4.0):
 			touch += 1 if edges[corner * 4] < 0.001 else 0
 		known.append(touch / maxf(edges.size() / 4.0, 1.0))
+		var heights: Variant = piece.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+		var share := Array(heights).map(func(at: Vector2) -> float: return at.x) if heights is PackedVector2Array else [-1.0]
+		feet.append([share.min(), share.max()])
 		var was: Array = assets[i].surface_get_arrays(0)
 		var corners: int = (was[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if was[Mesh.ARRAY_INDEX] != null else was[Mesh.ARRAY_VERTEX].size()
 		same.append((drawn[i] as Mesh).get_aabb().is_equal_approx(assets[i].get_aabb())
 			and (drawn[i] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == corners)
 	t.check("every drawn piece knows its edges", known.size() == 4 and known.all(func(share: float) -> bool: return share > 0.3), "%s" % [known])
 	t.check("every drawn piece keeps its size and its triangles", same.size() == 4 and not same.has(false), "%s" % [same])
+	t.check("every drawn piece knows its foot from its head", feet.size() == 4 and feet.all(func(ends: Array) -> bool:
+		return absf(ends[0]) < 0.001 and absf(ends[1] - 1.0) < 0.001), "%s" % [feet])
 	field.free()
 	var code: String = (load(SHADER) as Shader).code
+	if t.plant_active("--plant-dark-laid"):
+		code = code.replace("float lying = worn * (1.0 - clean);", "float lying = 1.0;")
+	t.check("only a piece that lies fallen has a dark foot", code.contains("float lying = worn * (1.0 - clean);")
+		and code.contains("foot_dark * lying *") and code.contains("flank_ink * lying *"))
 	if t.plant_active("--plant-shiny-steel"):
 		code = code.replace("* coat * (1.0 - worn) * shine", "* shine")
 	t.check("only the paint of a laid piece shines", code.contains("EMISSION += glow_color.rgb * coat * (1.0 - worn) * shine;")

@@ -32,6 +32,7 @@ varying float clean;
 
 void vertex() {
 	edges = CUSTOM0;
+	height = UV2.x;
 	worn = worn_color.a > 0.0 && INSTANCE_CUSTOM.w >= 0.0 ? 1.0 : 0.0;
 	clean = 0.0;
 	if (INSTANCE_CUSTOM.w > 0.0) {
@@ -80,6 +81,10 @@ void fragment() {
 		coat = left.x;
 		base_col = mix(base_col, vec3(0.055, 0.027, 0.017), 0.75 * left.y);
 		base_col = mix(base_col, enamel.rgb * mix(0.85, 1.08, scrap_grain(UV * 2.0 + 3.1)) * mix(0.5, 1.0, hemi) * (1.0 + 0.3 * clean), coat);
+		// Lying only: the top keeps its metal, whatever the angle it is seen from.
+		float lying = worn * (1.0 - clean);
+		base_col *= 1.0 - foot_dark * lying * (1.0 - smoothstep(foot_high * 0.3, foot_high, height));
+		direct_ink = max(direct_ink, edge_ink * flank_ink * lying * (1.0 - smoothstep(0.2, 0.7, world_n.y)));
 	}
 	ALBEDO = mix(base_col, vec3(0.045, 0.055, 0.052), direct_ink);
 	AO = mix(mix(0.10, 0.6, bare), 1.0, hemi) * (1.0 - edge_ink * ink_strength * inked);
