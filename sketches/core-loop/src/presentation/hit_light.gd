@@ -24,10 +24,10 @@ const ROWS := [
 ]
 const PEAK_ALPHA := 0.85
 ## A place struck further from the ball than this gets the mark: its width on the plate, and the least share of
-## the screen's height it is ever drawn with (36 of 720 pixels).
+## the screen's height it is ever drawn with (47 of 720 pixels).
 const MARK_FAR_M := 6.0
-const MARK_M := 1.1
-const MARK_LEAST := 0.05
+const MARK_M := 1.3
+const MARK_LEAST := 0.065
 const BALL_CLEAR_M := Tuning.RADIUS * 1.32
 
 const _MARK_SHADER := """
@@ -35,8 +35,9 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float alpha = 1.0;
-uniform float size_m = 1.1;
-uniform float least = 0.05;
+uniform float size_m = 1.3;
+uniform float least = 0.065;
+uniform float age = 0.0;
 uniform float pull = 3.0;
 uniform vec3 ball_world = vec3(0.0, -1000000.0, 0.0);
 uniform float ball_m = 1.32;
@@ -60,25 +61,27 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * vec4((centre + vec3(VERTEX.xy * 2.0 * half_m, 0.0)) * near, 1.0);
 }
 
-// Five streaks of unlike length at unlike angles: sparks, not a drawn star.
-const vec2 STREAK[5] = vec2[](vec2(0.35, 1.0), vec2(1.45, 0.68), vec2(2.55, 0.94), vec2(3.85, 0.6), vec2(5.3, 0.82));
+// Seven flecks: the angle each leaves at and how far it gets. They fly out of the point struck and drop, as metal
+// thrown off a plate does; nothing stands still long enough to read as a drawn sign.
+const vec2 FLECK[7] = vec2[](vec2(0.2, 0.95), vec2(1.1, 0.55), vec2(2.3, 0.85), vec2(3.4, 0.6), vec2(4.1, 0.9),
+		vec2(4.9, 0.7), vec2(5.6, 0.8));
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	bool lit = r < 0.3;
-	// The streaks leave the core as the mark fades.
-	float fly = 0.5 * (1.0 - alpha);
-	for (int i = 0; i < 5; i++) {
-		vec2 along = vec2(cos(STREAK[i].x), sin(STREAK[i].x));
-		float at = dot(p, along);
-		float side = abs(p.x * along.y - p.y * along.x);
-		lit = lit || (at > fly && at < STREAK[i].y && side < 0.03 + 0.14 * (1.0 - at / STREAK[i].y));
+	// The hot point the flecks leave, gone by the middle of the mark's life.
+	bool hot = length(p) < 0.26 * (1.0 - 2.0 * age);
+	bool lit = hot;
+	for (int i = 0; i < 7; i++) {
+		vec2 along = vec2(cos(FLECK[i].x), sin(FLECK[i].x));
+		vec2 from = p - along * FLECK[i].y * (0.3 + 0.6 * sqrt(age)) - vec2(0.0, 0.3 * age * age);
+		float at = dot(from, along);
+		float side = abs(from.x * along.y - from.y * along.x);
+		lit = lit || (abs(at) < 0.17 && side < 0.085);
 	}
 	if (!lit) {
 		discard;
 	}
-	ALBEDO = tint.rgb * (r < 0.45 ? 2.2 : 1.3);
+	ALBEDO = tint.rgb * (hot ? 2.2 : 1.5);
 	ALPHA = alpha;
 }
 """
@@ -310,6 +313,7 @@ func _draw() -> void:
 	if _marked and ball_at.is_valid():
 		_mark_mat.set_shader_parameter("ball_world", ball_at.call())
 		_mark_mat.set_shader_parameter("alpha", _peak * left)
+		_mark_mat.set_shader_parameter("age", _age / GONE_S)
 	_lamp.omni_range = float(row.reach)
 	_lamp.light_energy = float(row.energy) * _peak * left
 	_glow.basis = Basis.IDENTITY.scaled(Vector3.ONE * float(row.glow))
