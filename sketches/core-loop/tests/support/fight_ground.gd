@@ -28,8 +28,10 @@ const JUMP := 13.0
 const WAYS := 8
 # No hollow body of a park is higher inside than this.
 const HOLLOW_M := 12.0
-# A place is left when the ball gets this far from it.
+# A place is left when the ball gets this far from it and lies in the open there: under a long roof it can roll as far
+# and still be shut in. Beyond FAR no roof counts any more.
 const AWAY := 10.0
+const FAR := 40.0
 
 var tree: SceneTree
 var space: PhysicsDirectSpaceState3D
@@ -78,6 +80,17 @@ func has_room(at: Vector3, r := R - SLACK) -> bool:
 	var front := space.intersect_ray(_ray)
 	_ray.hit_back_faces = true
 	return any.is_empty() or not front.is_empty() and front["position"].y <= any["position"].y + 0.01
+
+
+func got_away(gone: float, enough: float, now_at: Vector3) -> bool:
+	return gone >= FAR or gone >= enough and not covered(now_at)
+
+
+# Whether something solid hangs over a ball there.
+func covered(at: Vector3) -> bool:
+	_ray.from = at
+	_ray.to = at + Vector3.UP * HOLLOW_M
+	return not space.intersect_ray(_ray).is_empty()
 
 
 func names_at(at: Vector3, r := R + 0.15) -> Array:
@@ -262,14 +275,15 @@ func _passes(a: int, b: int) -> bool:
 
 # Loose balls at every place, one for each of eight ways. Each falls onto its ground, is then pushed as hard as the stick
 # pushes, and hops once a second. Gives for each place {"ways": how many got away, "best": the farthest, "rest": where one ended}.
-func can_leave(places: Array, seconds := 3.0) -> Array[Dictionary]:
+# `goal` answers for a ball's position whether that ball is free, where the row knows better than the rule here.
+func can_leave(places: Array, seconds := 3.0, goal := Callable()) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for from in range(0, places.size(), 80):
-		out.append_array(await _leave(places.slice(from, from + 80), seconds))
+		out.append_array(await _leave(places.slice(from, from + 80), seconds, goal))
 	return out
 
 
-func _leave(places: Array, seconds: float) -> Array[Dictionary]:
+func _leave(places: Array, seconds: float, goal: Callable) -> Array[Dictionary]:
 	var balls: Array[RigidBody3D] = []
 	for at: Vector3 in places:
 		for k in WAYS:
@@ -280,6 +294,8 @@ func _leave(places: Array, seconds: float) -> Array[Dictionary]:
 	var from := balls.map(func(ball): return ball.global_position)
 	var best := PackedFloat32Array()
 	best.resize(balls.size())
+	var left := PackedByteArray()
+	left.resize(balls.size())
 	for tick in int(seconds * rate):
 		for i in balls.size():
 			var way := Vector3.RIGHT.rotated(Vector3.UP, (i % WAYS) * TAU / WAYS)
@@ -289,14 +305,17 @@ func _leave(places: Array, seconds: float) -> Array[Dictionary]:
 			if tick % rate == rate - 1:
 				ball.apply_central_impulse(Vector3.UP * JUMP * ball.mass)
 			var off: Vector3 = ball.global_position - from[i]
-			best[i] = maxf(best[i], Vector2(off.x, off.z).length())
+			var gone := Vector2(off.x, off.z).length()
+			best[i] = maxf(best[i], gone)
+			if left[i] == 0 and (goal.call(ball.global_position) if goal.is_valid() else got_away(gone, AWAY, ball.global_position)):
+				left[i] = 1
 		await tree.physics_frame
 	var out: Array[Dictionary] = []
 	for p in places.size():
 		var row := {"ways": 0, "best": 0.0, "rest": from[p * WAYS]}
 		for k in WAYS:
 			var far := best[p * WAYS + k]
-			row["ways"] += int(far >= AWAY)
+			row["ways"] += left[p * WAYS + k]
 			row["best"] = maxf(row["best"], far)
 		out.append(row)
 	for ball in balls:

@@ -40,15 +40,20 @@ const ROWS := [
 		"tells": ["vent.remaining"]},
 	{"id": "flume", "stage": 2, "at": Vector2(230, 480), "radius": 46.0, "above": 30.0, "below": 20.0,
 		"tells": ["pressure.warning", "pressure.spray"], "asked": [Vector2(264.0, 488.7)]},
-	{"id": "pit", "stage": 3, "at": Vector2(0, 255), "radius": 60.0, "above": 20.0, "below": 20.0, "tells": []},
+	{"id": "pit", "stage": 3, "at": Vector2(0, 255), "radius": 60.0, "above": 20.0, "below": 20.0, "tells": [],
+		"known": [Vector3(0.0, -99.0, 217.0), Vector3(12.5, -98.2, 216.1), Vector3(-13.0, -98.2, 216.3)]},
 	{"id": "sinkhole", "stage": 4, "at": Vector2(0, 388), "radius": 46.0, "above": 20.0, "below": 20.0, "tells": [],
 		"asked": [Vector2(-44.9, 367.4), Vector2(-36.6, 366.4)]},
 	{"id": "islands", "stage": 5, "at": Vector2(0, 530), "radius": 80.0, "above": 24.0, "below": 24.0, "tells": []},
 	{"id": "crown", "stage": 6, "at": Vector2(0, 470), "radius": 58.0, "above": 24.0, "below": 24.0, "tells": []},
 ]
-const PARTS := ["landing", "pockets", "silence", "rim", "net"]
+const PARTS := ["landing", "pockets", "silence", "rim", "net", "known"]
 const SHORT_PARTS := ["landing"]
 const DIRECTIONS := 36
+# A lane of the Pit's hoist, plate and ramp with their banks, measured from the hoist.
+const LANE_FROM_M := 24.0
+const LANE_TO_M := 80.0
+const LANE_HALF_M := 20.0
 const FELL_AT := 1.6
 const QUIET_S := 10.0
 const SETTLE_S := 6.0
@@ -80,6 +85,8 @@ var source := Intent.Scripted.new()
 var ground: Ground
 var heard := ""
 var findings := {}
+# The hoist, which of its skips, and "up", "down" or "moving": how a known place wants the plate over it.
+var _hold_skip := []
 
 
 func _initialize() -> void:
@@ -90,6 +97,8 @@ func _physics_process(_delta: float) -> bool:
 	# The ball outlives whatever it stands in. It is asked where it can be, not how long it lives.
 	if game != null and game.run != null and game.run.hp > 0.0:
 		game.run.hp = game.run.max_hp
+	if not _hold_skip.is_empty():
+		_drive_skip()
 	return false
 
 
@@ -282,6 +291,8 @@ func _look(row: Dictionary, phase: int, parts: Array, arrival: Vector3, when := 
 		await _pockets(row, where, middle)
 	if "silence" in parts:
 		await _silence(row, where, middle)
+	if "known" in parts and row.has("known"):
+		await _known(row, where)
 	if "net" in parts and row.has("stage") and phase == 1:
 		await _net(row, where)
 	if "rim" in parts and row.has("rim"):
@@ -497,8 +508,10 @@ func _roll_in(found: Array[Dictionary]) -> Array:
 
 
 # The player's own ball with the player's own keys: every stick direction, then boost, then jump with each.
-func _player_leaves(at: Vector3) -> Dictionary:
+func _player_leaves(at: Vector3, goal := Callable()) -> Dictionary:
 	var best := 0.0
+	var out := false
+	var roofed := goal.is_valid() or ground.covered(at)
 	for keys in [[], ["shift_pressed"], ["jump_pressed"], ["jump_pressed", "shift_pressed"]]:
 		for k in Ground.WAYS:
 			player.reset_to(at)
@@ -509,7 +522,7 @@ func _player_leaves(at: Vector3) -> Dictionary:
 			for key in keys:
 				source.press[key] = true
 				source.hold[key.replace("pressed", "held")] = true
-			for tick in roundi(1.6 * Engine.physics_ticks_per_second):
+			for tick in roundi((3.0 if roofed else 1.6) * Engine.physics_ticks_per_second):
 				await physics_frame
 				var here: Vector3 = player.ball_position()
 				if here.distance_to(last) > CARRIED_M:
@@ -517,10 +530,11 @@ func _player_leaves(at: Vector3) -> Dictionary:
 				last = here
 				# Over the ground only: a high hop between four walls is not a way out.
 				best = maxf(best, Vector2(here.x - at.x, here.z - at.z).length())
-				if best > HELD_M * 2.0:
+				out = goal.call(here) if goal.is_valid() else ground.got_away(best, HELD_M * 2.0, here)
+				if out:
 					break
 			source.hold = {}
-			if best > HELD_M * 2.0:
+			if out:
 				return {"out": true, "best": best, "by": "stick %d %s to %s%s" % [k, keys, last, carried]}
 	return {"out": false, "best": best, "by": ""}
 
@@ -549,9 +563,10 @@ func _net(row: Dictionary, where: String) -> void:
 				continue
 			asked += 1
 			var at: Vector3 = game.ctx.terrain.drop_point(x, z)
-			if ground.has_room(at, Ground.R - GRAZE_M):
+			var roomy := ground.has_room(at, Ground.R - GRAZE_M)
+			if roomy and not ground.covered(at):
 				continue
-			var how := _rolls_there(at, graph.py[node])
+			var how: String = "under it" if roomy else _rolls_there(at, graph.py[node])
 			if how != "":
 				spots.append({"at": at, "how": how, "in": ground.bodies_at(at)})
 	t.check("%s: the net's rule takes ground here" % where, asked > 0, "%d spots asked, %d of them in something a ball rolls over or under" % [asked, spots.size()])
@@ -586,6 +601,87 @@ func _rolls_there(at: Vector3, level: float) -> String:
 			return "over it" if ball.y > at.y else "under it"
 		y = top.y - 0.05
 	return ""
+
+
+# --- places a ball was once found caught in ---
+
+
+# The Pit: a ball under a skip, with the plate up, down and moving, the Warden awake. A ball is free when it is out of the
+# whole lane, plate and ramp, for along the lane it can roll 30 m and still be shut in.
+func _known(row: Dictionary, where: String) -> void:
+	var pit = game.flow.warden.mount_driver.pit
+	if not t.check("%s: the hoist stands" % where, pit != null):
+		return
+	var terrain = game.ctx.terrain
+	if terrain.has_method("has_room"):
+		for at: Vector3 in row["known"]:
+			print("[net] %s | the net's own question has_room at (%.2f, %.2f): %s" % [where, at.x, at.z, terrain.has_room(Vector2(at.x, at.z))])
+	game.ctx.calm = false
+	for state in ["up", "down", "moving"]:
+		for skip in pit.rig.skips.size():
+			_hold_skip = [pit.hoist, skip, state]
+			await _seconds(1.5)
+			await _under_skip(row, where, pit.rig, skip, state)
+	_hold_skip = []
+	game.ctx.calm = true
+
+
+func _under_skip(row: Dictionary, where: String, rig, skip: int, state: String) -> void:
+	var hub: Vector3 = rig.global_position
+	var out: Vector3 = rig.bearings[skip]
+	var side := out.cross(Vector3.UP)
+	var mood := "%s%s %s" % [where, rig.skips[skip].name, state]
+	var free := func(at: Vector3) -> bool:
+		var off := at - hub
+		return off.dot(out) < LANE_FROM_M or off.dot(out) > LANE_TO_M or absf(off.dot(side)) > LANE_HALF_M
+	# The known places lie at the first skip. The others get the same ones, turned onto their own lane.
+	var first: Vector3 = rig.bearings[0]
+	var places := []
+	for at: Vector3 in row["known"]:
+		var off := at - hub
+		places.append(at if skip == 0 else _on_land(hub + out * off.dot(first) + side * off.dot(first.cross(Vector3.UP))))
+	var named := places.size()
+	for r in [29.0, 32.0, 35.0, 38.0]:
+		for off in [-12.0, -6.0, 0.0, 6.0, 12.0]:
+			places.append(_on_land(hub + out * r + side * off))
+	places = places.filter(func(at): return places.find(at) < named or ground.fits(at))
+	var lane := await ground.can_leave(places, 4.0, free)
+	var plain := await ground.can_leave(places, 4.0)
+	var kept := 0
+	for i in places.size():
+		print("[under] %s | %s | %d of %d pushed balls leave the lane, %d by the common rule | under %s" % [mood, places[i], lane[i]["ways"],
+			Ground.WAYS, plain[i]["ways"], ground.bodies_at(places[i] + Vector3.UP * 2.0, 2.0)])
+	for i in named if state == "up" else 1:
+		var at: Vector3 = places[i]
+		for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			player.reset_to(at)
+			source.hold = {"move": way}
+			await _seconds(1.5)
+			var end: Vector3 = player.ball_position()
+			source.hold = {}
+			print("[stopped] %s | from %s, stick %s | lies at %s | touches %s" % [mood, at, way, end, ground.bodies_at(end, Ground.R + 0.15)])
+		var tries: Dictionary = await _player_leaves(at, free)
+		print("[known] %s | %s | the player %s, %.1f m at most, %s" % [mood, at, "gets out" if tries["out"] else "STAYS CAUGHT", tries["best"], tries["by"]])
+		if not tries["out"]:
+			kept += 1
+			_find("known", where, at, "%s: STAYS CAUGHT, %d of %d pushed balls leave the lane" % [mood, lane[i]["ways"], Ground.WAYS])
+	t.check("%s: no known place keeps the ball" % mood, kept == 0, "%d kept" % kept)
+
+
+func _on_land(at: Vector3) -> Vector3:
+	return Vector3(at.x, game.ctx.terrain.floor_height(at.x, at.z) + Ground.R + 0.1, at.z)
+
+
+# A fight moves its own skip each step, so it is told again each step. Moving is a blow every four seconds: down with
+# the cage's rise, back up as the cage sinks.
+func _drive_skip() -> void:
+	var hoist = _hold_skip[0]
+	var at := fmod(Engine.get_physics_frames() / float(Engine.physics_ticks_per_second), 4.0)
+	var share: float = {"up": 0.0, "down": 1.0, "moving": clampf((4.0 - at) / 3.0, 0.0, 1.0)}[_hold_skip[2]]
+	hoist.last_skip = _hold_skip[1]
+	hoist.height = hoist.LEVEL * 0.99 * share
+	hoist.speed = 0.0
+	hoist.idle = 0.0
 
 
 # --- at the rim ---
