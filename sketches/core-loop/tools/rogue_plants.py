@@ -92,7 +92,7 @@ def main():
     groups = [word for word in sys.argv[1:] if not word.startswith("--")]
     if not groups or any(word not in CLEAN for word in groups):
         sys.exit(__doc__)
-    if subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, capture_output=True, text=True).stdout.strip():
+    if subprocess.run(["git", "status", "--porcelain", "-uno"], cwd=ROOT, capture_output=True, text=True).stdout.strip():
         sys.exit("the tree has changes; commit them first")
     os.makedirs(OUT, exist_ok=True)
     bad = 0
