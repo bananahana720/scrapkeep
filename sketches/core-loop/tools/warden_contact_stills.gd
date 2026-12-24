@@ -1,15 +1,15 @@
 extends "res://tools/capture_rig.gd"
 
 # Where a ball meets the Pit's and the Sinkhole's Warden: his real fight, the real ball, a picture from the side at the tick
-# of the first contact, low on the hull, at the belly and at the crown, and one as the player's own camera shows it. The last picture has the ball under him: in the Pit
-# rolled in under the hull as deep as it goes, in the Sinkhole thrown up from below. A line for each picture says how far the
+# of the first contact, low on the hull, at the belly and at the crown, and two as the player's own camera shows it: from
+# behind the ball, and with the ball behind him. The last contact has the ball under him: in the Pit rolled in under the hull
+# as deep as it goes, in the Sinkhole thrown up from below. The Sinkhole adds the lens inside him and the last hit. A line for each picture says how far the
 # ball's skin is from his solid body. Red: `--stage=` not 3 or 4, or a throw that met nothing from any side.
 # A drawn run, one stage each:
 #   godot --path sketches/core-loop --script res://tools/warden_contact_stills.gd -- --out=<absolute dir> --stage=3
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const HordeCover := preload("res://src/combat/horde_cover.gd")
 
 # Name and height over his feet. The ball flies slower than a ram, which starts at 7.7 m/s, so it bumps into him.
 const THROWS := [["low", 1.0], ["belly", 4.0], ["crown", 6.9]]
@@ -18,6 +18,7 @@ const FROM := 6.0
 const FEET := 1.6
 
 var stage := 0
+var _from_ball := Vector3.ZERO
 var warden
 
 
@@ -74,6 +75,9 @@ func _run() -> void:
 	for throw: Array in THROWS:
 		await _shoot(throw[0], throw[1])
 	await _shoot("under", 0.0)
+	if stage == 4:
+		await _lens_inside()
+		await _after_win()
 	print("warden_contact_stills: done")
 	quit(1 if failures > 0 else 0)
 
@@ -103,25 +107,77 @@ func _shoot(shot: String, height: float) -> void:
 			print("  DRAWN %s, %d meshes, picture from %s to %s, he stands at %s" % [body.is_visible_in_tree(),
 				body.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.is_visible_in_tree()).size(),
 				(box.position - ball).snappedf(0.1), (box.end - ball).snappedf(0.1), (warden.global_position - ball).snappedf(0.1)])
-			await _player_view(shot)
+			await _player_view(shot, ball, -out)
+			await _player_view(shot + "_behind", warden.global_position - out * 6.0, -out)
+			if shot == "low":
+				await _player_view("low_lens", ball, -out, 0.35)
 			_show_whole()
+			game.player.reset_to(ball)
+			await _ticks(2)
+			game.player.body().freeze = true
+			await _ticks(2)
 			var look := ball.lerp(warden.global_position + Vector3.UP * 2.4, 0.4)
 			await _snap_cam(out_dir(), [[shot, look + out.cross(Vector3.UP) * 13.0 + Vector3.UP * 1.0, look, 42.0]])
 			game.ctx.spawner.set_process(true)
+			game.player.body().freeze = false
+			game.camera.cam.current = true
+			await _ticks(10)
 			return
 	failures += 1
 	print("CONTACT stage %d %s: MISSED from every side" % [stage, shot])
 
 
-# The game stands still while its own camera takes the picture.
-func _player_view(shot: String) -> void:
-	paused = true
+# What the player's own camera shows with the ball held here. The game goes on, so it hides and opens what it would in play.
+func _player_view(shot: String, at: Vector3, heading: Vector3, pitch := -0.30) -> void:
 	game.camera.cam.current = true
-	for i in 3:
-		await RenderingServer.frame_post_draw
+	game.player.source.hold = {}
+	game.player.body().freeze = false
+	game.player.reset_to(at)
+	await _ticks(2)
+	game.player.body().freeze = true
+	game.camera.snap(heading, pitch)
+	for i in 40:
+		_hold()
+		await physics_frame
+	await RenderingServer.frame_post_draw
+	var parts: Array = warden.get_node("HeroWarden").find_children("*", "MeshInstance3D", true, false)
+	print("  PLAYER %s: %d of %d parts drawn, the lens %.1f m from the ball, he stands at %s from it" % [shot,
+		parts.filter(func(m): return m.is_visible_in_tree() and m.layers != 0).size(), parts.size(),
+		root.get_camera_3d().global_position.distance_to(at), (warden.global_position - at).snappedf(0.1)])
+	_from_ball = root.get_camera_3d().global_position - at
+	_save(shot + "_player")
+	game.player.body().freeze = false
+
+
+func _save(shot: String) -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir())
-	root.get_texture().get_image().save_png(out_dir().path_join(shot + "_player.png"))
-	paused = false
+	root.get_texture().get_image().save_png(out_dir().path_join(shot + ".png"))
+
+
+# The ball lies where the lens behind it would be in the middle of him.
+func _lens_inside() -> void:
+	var middle: Vector3 = _aabb(warden.get_node("HeroWarden")).get_center()
+	await _player_view("inside", middle - _from_ball, Vector3(-_from_ball.x, 0.0, -_from_ball.z).normalized())
+
+
+# The last hit with the ball beside him, and what the player sees while he falls.
+func _after_win() -> void:
+	var out := Vector3.RIGHT
+	game.player.reset_to(warden.global_position + out * 5.0)
+	game.camera.snap(-out)
+	await _ticks(2)
+	game.player.body().freeze = true
+	for i in 30:
+		if not is_instance_valid(warden) or warden.is_dead():
+			break
+		warden.open_guard(4.0)
+		warden.fleet.combat.strike(warden, "ram", 60.0)
+		await _ticks(27)
+	print("  WIN: he is gone %s" % (not is_instance_valid(warden)))
+	for k in 3:
+		await _ticks(36)
+		await RenderingServer.frame_post_draw
+		_save("win_%d" % k)
 
 
 # For a player a big body opens round the ball it hides. From the side it has to be seen whole.
@@ -129,9 +185,10 @@ func _show_whole() -> void:
 	var fight = game.ctx.spawner
 	fight.set_process(false)
 	fight.view_cover.clear()
-	for part in get_nodes_in_group(HordeCover.HULL_GROUP):
-		if warden.is_ancestor_of(part):
-			part.remove_from_group(HordeCover.HULL_GROUP)
+	for part: GeometryInstance3D in warden.find_children("*", "GeometryInstance3D", true, false):
+		if part.has_meta("clear_layers"):
+			part.layers = part.get_meta("clear_layers")
+			part.remove_meta("clear_layers")
 
 
 func out_dir() -> String:
@@ -142,6 +199,7 @@ func _throw(out: Vector3, height: float) -> bool:
 	var fall: float = 0.5 * game.player.tuning.f("gravity") * pow((FROM - 3.5) / SPEED, 2.0)
 	var aim: Vector3 = warden.global_position + Vector3.UP * (height - FEET)
 	game.player.source.hold = {}
+	game.camera.snap(-out)
 	game.player.reset_to(aim + out * FROM + Vector3.UP * fall, -out * SPEED)
 	return await _met(1.2)
 
