@@ -83,11 +83,14 @@ static func _pushes(unit: Node3D, desired: Vector3) -> bool:
 	return false
 
 
-# `desired`, or only its part towards a slow ball where the rest would lead out of sight of it.
+# `desired`, or only its part towards a slow ball where the rest would lead out of sight of it. One that stands
+# in the ball's way out may not strike from there, so it leaves, whatever it sees.
 func _in_sight(unit: Node3D, ball: Vector3, desired: Vector3) -> Vector3:
 	if desired == Vector3.ZERO or not LandingBook.slow():
 		return desired
 	var at := unit.global_position
+	if LandingBook.in_exit(at):
+		return desired
 	if AttackBudget.sees_from(unit, at + desired.normalized() * AHEAD_M) or not AttackBudget.sees_from(unit, at):
 		return desired
 	_wary_until = Engine.get_physics_frames() + _ticks(WARY_S)
@@ -145,8 +148,11 @@ static func _fits(unit: Node3D, from: Vector3, to: Vector3) -> bool:
 	return not unit.test_move(Transform3D(unit.global_basis, from + Vector3.UP * LIFT_M), to - from)
 
 
-# Seen from both shoulders, so that the machine can also go for the ball from there.
+# Seen from both shoulders, so that the machine can also go for the ball from there, and not in the ball's way out,
+# where no attack begins.
 static func _will_do(unit: Node3D, at: Vector3, ball: Vector3, sees: bool) -> bool:
+	if LandingBook.in_exit(at):
+		return false
 	var to_ball := _flat(ball - at)
 	var across := to_ball.normalized().cross(Vector3.UP) * float(unit.radius)
 	if not AttackBudget.sees_from(unit, at + across) or not AttackBudget.sees_from(unit, at - across):

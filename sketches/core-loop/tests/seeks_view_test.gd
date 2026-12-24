@@ -5,9 +5,11 @@ extends SceneTree
 # game on the yard: the ball stands still, the machine stands on the far side. Whether the ball is hidden when an attack
 # begins is asked here with rays of its own, not with the gate's.
 # A loose crate hides nothing, but a machine must not stay behind it either. A pack of four beside a standing ball: no
-# machine of it falls silent. --only=chaser (or another machine, or pack) runs one, --hz=60 another tick rate.
+# machine of it falls silent. Nor does one when the pack stands in the ball's way out between two walls: it may not
+# strike from there and has to go round a wall. --only=chaser (or another machine, or pack) runs one, --hz=60 another tick rate.
 # PLANT --plant-stays-put -> [chaser, pillar: attacks soon after the ball is hidden 90 Hz]
 # PLANT --plant-stays-put -> [pack at a crate, chaser 1: never silent for long 90 Hz]
+# PLANT --plant-stays-put -> [pack between walls, chaser 1: never silent for long 90 Hz]
 # PLANT --plant-sees-through -> [hooker, pillar: no attack begins on a hidden ball 90 Hz]
 
 const Game := preload("res://src/game.gd")
@@ -16,6 +18,7 @@ const YardTable := preload("res://src/dev/yard_table.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KINDS := ["chaser", "hooker", "plated_brute", "mag_trapper"]
@@ -29,6 +32,9 @@ const THINGS := {
 	"loose crate": [Vector3(2.5, 2.5, 2.5), 5.0],
 }
 const LOOSE_KG := 60.0
+# One on either side of the ball, this far from it. They hide it from beside the way out, not from behind.
+const SIDE_WALL := Vector3(1.0, 9.0, 8.0)
+const SIDE_WALL_M := 4.0
 const PACK := ["lobber", "chaser", "chaser", "chaser"]
 const PACK_S := 40.0
 # In the open the longest silence of one machine of this pack is 3.8 s.
@@ -115,15 +121,34 @@ func _stands_hidden(kind: String) -> void:
 			"%d of %d in view" % [_begun.filter(func(blow: Dictionary) -> bool: return blow.seen).size(), _begun.size()])
 
 
-# Every machine of a pack goes on attacking a ball beside a crate.
+# Every machine of a pack goes on attacking a ball beside a crate, and one between two walls.
 func _pack_keeps_on() -> void:
-	var hz := Engine.physics_ticks_per_second
 	var at := _set_out(THINGS.crate, false)
+	await _nobody_silent("at a crate", at, 1.0)
+	_wall.queue_free()
+	at = _set_out([], false)
+	var walls: Array[Node3D] = []
+	for side: float in [-1.0, 1.0]:
+		walls.append(_box(SIDE_WALL, at + Vector3(side * SIDE_WALL_M, SIDE_WALL.y * 0.5 - 1.0, 0.0), false))
+	# The way out is chosen when the ball has stood for a second, here with nobody near.
+	for i in roundi((LandingBook.STOPPED_AFTER + 1.0) * Engine.physics_ticks_per_second):
+		_hold(_game.player, at)
+		await physics_frame
+	_t.check("pack between walls: the pack comes in by the way out", LandingBook.in_exit(at + Vector3(0.0, 0.0, -FROM_M + 2.0)),
+		"way out open %s, to %.0f degrees" % [LandingBook.exit_open(), rad_to_deg(LandingBook.exit_yaw())])
+	await _nobody_silent("between walls", at, -1.0)
+	for wall in walls:
+		wall.queue_free()
+
+
+# The pack comes from the ball's +Z side or its -Z side.
+func _nobody_silent(where: String, at: Vector3, side: float) -> void:
+	var hz := Engine.physics_ticks_per_second
 	var clock := [0.0]
 	var blows := {}
 	var ranks := PackMuster.ranks(PACK)
 	for i in ranks.size():
-		var spot: Vector3 = _game.ctx.terrain.drop_point(BALL_AT.x + (i - 1.5) * 3.0, BALL_AT.y + FROM_M + 2.0, 2.4)
+		var spot: Vector3 = _game.ctx.terrain.drop_point(BALL_AT.x + (i - 1.5) * 3.0, BALL_AT.y + side * (FROM_M + 2.0), 2.4)
 		var body: Node3D = PackMuster.send(_game.ctx.spawner, ranks[i], spot)
 		body.set_meta(AttackBudget.PACK_META, 1)
 		if T.plant_active("--plant-stays-put"):
@@ -142,9 +167,8 @@ func _pack_keeps_on() -> void:
 		var most := 0.0
 		for i in range(1, times.size()):
 			most = maxf(most, times[i] - times[i - 1])
-		_t.check("pack at a crate, %s: never silent for long %d Hz" % [who, hz], most <= SILENT_S,
+		_t.check("pack %s, %s: never silent for long %d Hz" % [where, who, hz], most <= SILENT_S,
 			"%d attacks in %.0f s, longest silence %.1f s" % [times.size() - 2, PACK_S, most])
-	_wall.queue_free()
 
 
 # An empty yard, the ball at its place or waiting `away` from it, `thing` beside its place.
