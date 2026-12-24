@@ -25,7 +25,7 @@ const SHARED := {
 	"found_chime": {"count": 15, "why": "the find chime for a small paid or opened thing (an activity done, a route opened); all rewards"},
 	"scrap_tick": {"count": 3, "why": "a scrap pip: scrap picked up, a Brindle reel, a lap checkpoint; all small pay"},
 	"part_get": {"count": 2, "why": "a part taken: gained from a drop or picked from a tree"},
-	"boost_whoosh": {"count": 9, "why": "the ball being carried faster: a boost, a sprint and each ride's lift; all one 'you are moving faster' whoosh"},
+	"boost_whoosh": {"count": 10, "why": "the ball being carried faster: a boost, a sprint and each ride's lift; all one 'you are moving faster' whoosh. The tenth, caisson_vent, warns of the water jet that throws the ball up and keeps this whoosh until it has a better warning of its own"},
 	"dash_whoosh": {"count": 3, "why": "a short burst sideways: a dash, a blink and a glide drop"},
 	"land_thud": {"count": 5, "why": "a heavy body meeting ground or a wall: the ball, an enemy, one that was hanging, and a pipe pig coming out of its machine"},
 	"pylon_plant": {"count": 2, "why": "a mount and entering the shop: both plant the ball in place"},
@@ -42,7 +42,7 @@ const SHARED := {
 	"dry_tick": {"count": 4, "why": "a nothing-happened click: an expired line skill, a cancelled ultimate, a dry fire and a chain miss"},
 	"line_zip": {"count": 2, "why": "the line letting go or ending: one zip"},
 	"threat_tick": {"count": 2, "why": "a small hazard coming: the quiet warning for a ground or ceiling hazard with no grind of its own; all risks"},
-	"threat_whistle": {"count": 2, "why": "an incoming hit's whistle for the hazards with no family tone of their own; all risks"},
+	"guard_creak": {"count": 2, "why": "something strained is near its end: a guard about to give and the rope of a hoist (the pump's line and the islands' ropes play it too)"},
 	# Wave 44: each hazard family's own warning and landing, heard by every row of that family.
 	"rock_grind_dust_hiss": {"count": 5, "why": "ground or roof about to give (a slump, a crust crack, a trestle, cinders, a cave-in): one grind and dust hiss; all risks"},
 	"rockfall_boom": {"count": 7, "why": "a heavy mass coming down (a slump, a crust crack, a trestle, a cave-in, a tank, a rake's load, the hoist's ore): one rockfall"},

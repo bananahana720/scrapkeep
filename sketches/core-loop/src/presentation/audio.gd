@@ -49,6 +49,7 @@ const CHIRP_COOLDOWN := 0.75
 const CHIRP_LOG_CAP := 256
 const LOG_CAP := 2048
 const SpecialAudio := preload("res://src/presentation/special_audio.gd")
+const LandingTimes := preload("res://src/presentation/landing_times.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 var _menu_sounds := MenuSounds.new()
 var _specials := {}
@@ -3811,6 +3812,8 @@ func _warn_threat(node) -> void:
 	var db: float = base_db - (_threat_distance_db(threat) if not has_pos else 0.0)
 	var holds := kind in THREAT_RELEASE and threat.has_signal("went_live")
 	var one := WarningQueue.attack(threat, at_pos, clock, float(threat.get("warn_seconds")) if threat.get("warn_seconds") is float else 1.0)
+	if MixRows.COUNTDOWNS.has(row["sound"]):
+		one["lands"] = clock + LandingTimes.lands_in(threat)
 	var named := has_pos and _warnings.spoken_for(threat, at_pos, clock)
 	var attack_id := String(threat.get("attack_id")) if threat.get("attack_id") is String else ""
 	var warn_cue := EventKinds.attack_warn_cue(attack_id) if attack_id != "" else EventKinds.NONE
@@ -3859,11 +3862,7 @@ func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node
 		return one
 	one["handle"] = voice["handle"]
 	if peaks_at_end and voice["attacks"].size() == 1:
-		var speaker := _spatial_voice(voice["handle"])
-		var too_long := speaker.stream.get_length() - seconds if speaker != null else 0.0
-		if too_long > 0.02:
-			# A seek in the frame a 3D player starts in is lost.
-			speaker.play(too_long)
+		_play_last(voice["handle"], seconds)
 	return one
 
 
@@ -3889,7 +3888,7 @@ func _warning_db(kind: String, priority: int) -> float:
 func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority: int, one: Dictionary, under := false, pitch := 1.0) -> Dictionary:
 	var ball = ctx.player if ctx != null else null
 	var here: Vector3 = ball.shown_position() if ball != null and is_instance_valid(ball) and ball.has_method("shown_position") else at
-	var voice := _warnings.voice_for(sound, at, here, clock, under)
+	var voice := _warnings.voice_for(sound, at, here, clock, under, float(one.get("lands", 0.0)))
 	if not voice.is_empty():
 		voice["attacks"].append(one)
 		_bring_nearer(voice, at)
@@ -3897,12 +3896,37 @@ func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority:
 		return voice
 	voice = _warnings.open(sound, at, one, clock, under)
 	_order_warnings()
-	voice["db"] = float(MixRows.WARNINGS["back_db"]) if voice["back"] else 0.0
+	voice["db"] = _warning_level(voice)
 	if not play_at(kind, at, db + float(voice["db"]), pitch, "SFX", sound, priority):
 		_warnings.close(voice)
 		return {}
 	voice["handle"] = _last_spatial_handle.duplicate()
+	if one.has("lands"):
+		voice["skipped"] = _play_last(voice["handle"], float(one["lands"]) - clock)
 	return voice
+
+
+# A recording longer than the time there is starts late, so its end falls on the end of that time. Returns how late.
+func _play_last(handle: Dictionary, seconds: float) -> float:
+	var speaker := _spatial_voice(handle)
+	var too_long := speaker.stream.get_length() - seconds if speaker != null else 0.0
+	if too_long > 0.02:
+		# A seek in the frame a 3D player starts in is lost.
+		speaker.play(too_long)
+	return maxf(0.0, too_long)
+
+
+func _warning_level(voice: Dictionary) -> float:
+	if voice["silent"]:
+		return MixRows.COUNTDOWN_SILENT_DB
+	var grown := 0.0
+	if float(voice["lands"]) > 0.0:
+		grown = MixRows.countdown_db(voice["sound"], clock - float(voice["started"]), float(voice["lands"]) - float(voice["started"]))
+	return grown + (float(MixRows.WARNINGS["back_db"]) if voice["back"] else 0.0)
+
+
+func warning_voices() -> Array[Dictionary]:
+	return _warnings.voices()
 
 
 func advance_warnings(delta: float) -> void:
@@ -3911,8 +3935,7 @@ func advance_warnings(delta: float) -> void:
 		return
 	_order_warnings()
 	for voice in _warnings.voices():
-		var want := float(MixRows.WARNINGS["back_db"]) if voice["back"] else 0.0
-		var next := move_toward(float(voice["db"]), want, float(MixRows.WARNINGS["step_db_s"]) * delta)
+		var next := move_toward(float(voice["db"]), _warning_level(voice), float(MixRows.WARNINGS["step_db_s"]) * delta)
 		_shift_voice(voice["handle"], next - float(voice["db"]))
 		voice["db"] = next
 
@@ -3935,8 +3958,10 @@ func _step_releases(delta: float) -> void:
 func _order_warnings() -> void:
 	var ball = ctx.player if ctx != null else null
 	var here: bool = ball != null and is_instance_valid(ball) and ball.has_method("shown_position")
-	_warnings.order(clock, ball.shown_position() if here else Vector3.ZERO, ball.planar_velocity() if here else Vector3.ZERO,
+	var broken := _warnings.order(clock, ball.shown_position() if here else Vector3.ZERO, ball.planar_velocity() if here else Vector3.ZERO,
 		func(voice: Dictionary) -> bool: return voice["handle"].is_empty() or _spatial_voice(voice["handle"]) != null)
+	for voice in broken:
+		_stop_held_voice(voice["handle"])
 
 
 # One voice for several attackers is heard from the nearest.
@@ -6089,11 +6114,6 @@ func next_grid(per_beat: int, from := -1) -> int:
 	var phase := posmod(at - origin, beat)
 	var division := ceili(float(phase * per_beat) / beat)
 	return at - phase + division * beat / per_beat
-
-
-# True in the moment of a hard blow of the ball, for whatever the same blow brings about.
-func by_hard_blow() -> bool:
-	return clock - _hard_blow_at <= MixRows.HARD_BLOW_S and _in_fight()
 
 
 var _reward_until := -1.0
