@@ -15,6 +15,8 @@ const PLATED := ["cutaway", "forged"]
 const COCKPIT := "res://assets/models/world_one/ball_look_cutaway_cockpit.glb"
 const COCKPIT_NODE := "Cockpit"
 const PILOT_NODE := "AnimatedPilot"
+# The ring that swells round the ball when its shell grows light in the air.
+const AIR_CUE_NODE := "AirCue"
 const COCKPIT_RIG_NODE := "CraftCockpitRig"
 const WINDOW := 0.61
 const WINDOW_INK := 0.03

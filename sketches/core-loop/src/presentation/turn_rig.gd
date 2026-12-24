@@ -15,9 +15,15 @@ const PLACES := {
 	4: {"at": Vector3(0.86, -0.42, -0.1), "box": AABB(Vector3(0.78, -0.76, -0.42), Vector3(0.40, 0.37, 0.64))},
 }
 const NODE := "TurnRig"
+
+# All parts are there anew.
+signal built
+
 # Rivet's horns stand out past the gun wheels on both sides, and swing out further while the ram runs.
 const HORN := [Vector3(0.90, 0.02, -0.10), Vector3(1.42, 0.10, -0.28), Vector3(1.74, 0.42, -0.50), Vector3(1.80, 0.90, -0.72)]
 const HORN_WIDTH := [0.19, 0.16, 0.10, 0.0]
+# Parts with a half on either side.
+const HALVES := ["ram_horn", "yard_claws", "storm_fins"]
 const HORN_REST := 0.8
 const HORN_OUT := 1.25
 const HORN_SWING := 9.0
@@ -30,6 +36,10 @@ const POLE_TIPS := [Vector3(-1.02, 0.60, 0.58), Vector3(-0.86, 0.63, 0.58), Vect
 
 var _ctx
 var _shown: Array = []
+# One holder for each part, by its "rig" name in CraftTurns; a part with a half on either side has two, "_l" and "_r".
+var _bays := {}
+var _bay: Node3D
+var _berths := {}
 var _poles: Array[Node3D] = []
 var _shells: Array[Node3D] = []
 var _drum_rings: Array[Node3D] = []
@@ -55,6 +65,34 @@ static func fit(record: Dictionary, context) -> void:
 
 func poles() -> Array[Node3D]:
 	return _poles
+
+
+func shells() -> Array[Node3D]:
+	return _shells
+
+
+func drum_rings() -> Array[Node3D]:
+	return _drum_rings
+
+
+func horns() -> Array[Node3D]:
+	return _horns
+
+
+# The parts that are bolted on, by name.
+func bays() -> Dictionary:
+	return _bays
+
+
+# Another ball has its room elsewhere. For each part by name: "at", what moves it from where this rig builds it, and "brace",
+# the points of the bar that holds it there in place of its strut.
+func berth(places: Dictionary) -> void:
+	if _berths == places:
+		return
+	_berths = places
+	_shown = []
+	_clear()
+	_show_turns()
 
 
 func _process(delta: float) -> void:
@@ -83,15 +121,12 @@ func _show_turns() -> void:
 	if tree.turns == _shown:
 		return
 	_shown = tree.turns.duplicate()
-	_poles.clear()
-	_shells.clear()
-	_drum_rings.clear()
-	_horns.clear()
-	_jet = null
-	for child in get_children():
-		child.queue_free()
+	_clear()
 	for i in _shown.size():
-		match String(CraftTurns.node(tree.class_id, _shown[i]).get("rig", "")):
+		var part := String(CraftTurns.node(tree.class_id, _shown[i]).get("rig", ""))
+		if part not in HALVES:
+			_open_bay(part)
+		match part:
 			"pole_rack":
 				_pole_rack()
 			"coil":
@@ -132,19 +167,51 @@ func _show_turns() -> void:
 				_storm_fins()
 			"wall_spike":
 				_wall_spike()
+	built.emit()
+
+
+func _clear() -> void:
+	_poles.clear()
+	_shells.clear()
+	_drum_rings.clear()
+	_horns.clear()
+	_jet = null
+	_bays.clear()
+	for child in get_children():
+		child.queue_free()
+
+
+func _open_bay(part: String) -> void:
+	_bay = Node3D.new()
+	_bay.transform = _berth_of(part).get("at", Transform3D.IDENTITY)
+	add_child(_bay)
+	_bays[part] = _bay
+	var brace: PackedVector3Array = _berth_of(part).get("brace", PackedVector3Array())
+	for i in brace.size() - 1:
+		_bar(brace[i], brace[i + 1], _dark(), self)
+
+
+func _berth_of(part: String) -> Dictionary:
+	return _berths.get(part, {})
+
+
+# What holds a part up beside the shell, unless its berth brings a brace.
+func _strut(side: float) -> void:
+	if _berths.is_empty():
+		_box(Vector3(0.80 * side, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
 
 
 func _pole_rack() -> void:
 	var copper := PropMeshes.salvage_wear_material(Palette.COPPER, Palette.BRASS.lightened(0.18), Palette.ARC, 0.56, 0.48, 1.35, "sable_stake", 1.2)
 	var dark := _dark()
 	_box(Vector3(-0.78, 0.375, 0.56), Vector3(0.28, 0.07, 0.12), dark)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	_strut(-1.0)
 	for i in POLE_TIPS.size():
 		var foot: Vector3 = POLE_FEET[i]
 		var tip: Vector3 = POLE_TIPS[i]
 		var pole := Node3D.new()
 		pole.transform = Transform3D(Basis(Quaternion(Vector3.UP, (tip - foot).normalized())), foot)
-		add_child(pole)
+		_bay.add_child(pole)
 		var length: float = foot.distance_to(tip)
 		var shaft := CylinderMesh.new()
 		shaft.top_radius = 0.03
@@ -161,7 +228,7 @@ func _coil(place: Dictionary) -> void:
 	var centre: Vector3 = place["box"].get_center()
 	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
 	var dark := _dark()
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	_strut(-1.0)
 	_drum(centre, 0.12, 0.32, dark)
 	for i in 4:
 		var ring := TorusMesh.new()
@@ -169,19 +236,21 @@ func _coil(place: Dictionary) -> void:
 		ring.outer_radius = 0.215
 		ring.rings = 18
 		ring.ring_segments = 8
-		_part(self, ring, copper, centre + Vector3.UP * (float(i) - 1.5) * 0.072)
+		_part(_bay, ring, copper, centre + Vector3.UP * (float(i) - 1.5) * 0.072)
 
 
 func _ram_horn() -> void:
 	var steel := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
 	var dark := _dark()
-	_box(Vector3(-0.72, 0.40, 0.42), Vector3(0.18, 0.12, 0.26), dark)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
-	_drum(Vector3(-0.88, 0.54, 0.42), 0.10, 0.18, steel)
 	var bone := PropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.6, 0.1, 0.25, "ram_horn", false)
 	for side in [-1.0, 1.0]:
+		_open_bay("ram_horn" + _half(side))
+		if side < 0.0 and _berths.is_empty():
+			_box(Vector3(-0.72, 0.40, 0.42), Vector3(0.18, 0.12, 0.26), dark)
+			_strut(-1.0)
+			_drum(Vector3(-0.88, 0.54, 0.42), 0.10, 0.18, steel)
 		var horn := Node3D.new()
-		add_child(horn)
+		_bay.add_child(horn)
 		for i in HORN.size() - 1:
 			var from: Vector3 = HORN[i] * Vector3(side, 1.0, 1.0)
 			var to: Vector3 = HORN[i + 1] * Vector3(side, 1.0, 1.0)
@@ -197,13 +266,22 @@ func _ram_horn() -> void:
 	_step_horns(0.0)
 
 
+static func _half(side: float) -> String:
+	return "_l" if side < 0.0 else "_r"
+
+
+# On this rig's own ball the horns grow out of the shell, so they swing about its middle; elsewhere they swing about their root.
 func _step_horns(delta: float) -> void:
 	if _horns.is_empty():
 		return
 	_horns_out = move_toward(_horns_out, 1.0 if _ctx.player.gun_silent() else 0.0, delta * HORN_SWING)
-	for horn in _horns:
+	for i in _horns.size():
+		var horn := _horns[i]
 		horn.scale = Vector3.ONE * lerpf(HORN_REST, HORN_OUT, _horns_out)
 		horn.rotation.x = -0.35 * _horns_out
+		if not _berths.is_empty():
+			var root: Vector3 = HORN[0] * Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
+			horn.position = root - horn.basis * root
 
 
 func _on_rocket_jumped(_at: Vector3, _speed: float) -> void:
@@ -235,24 +313,24 @@ func _barrels() -> void:
 	var steel := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
 	var dark := _dark()
 	_box(Vector3(-0.84, 0.40, 0.42), Vector3(0.40, 0.11, 0.24), dark)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	_strut(-1.0)
 	for x in [-0.97, -0.73]:
 		_drum(Vector3(x, 0.56, 0.42), 0.065, 0.23, steel)
 
 
 func _nozzle() -> void:
 	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_strut(-1.0)
 	var bell := CylinderMesh.new()
 	bell.top_radius = 0.19
 	bell.bottom_radius = 0.06
 	bell.height = 0.30
 	bell.radial_segments = 12
-	_part(self, bell, brass, Vector3(-0.85, 0.52, 0.42))
+	_part(_bay, bell, brass, Vector3(-0.85, 0.52, 0.42))
 	_jet = Node3D.new()
 	_jet.top_level = true
 	_jet.visible = false
-	add_child(_jet)
+	_bay.add_child(_jet)
 	var flame := PropMeshes.weathered_material(ClassDef.KEST_COLOR, 1.0, 0.0, 2.2, "kest_jet", false)
 	var core := PropMeshes.weathered_material(Palette.LEDGER_CREAM, 1.0, 0.0, 2.6, "kest_jet_core", false)
 	for i in 6:
@@ -276,7 +354,7 @@ func _tongue(at: Vector3, way: Vector3, long: float, wide: float, material: Mate
 func _charge_stack() -> void:
 	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
 	var dark := _dark()
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	_strut(-1.0)
 	_drum(Vector3(-0.85, 0.51, 0.42), 0.05, 0.33, dark)
 	for i in 3:
 		_drum(Vector3(-0.85, 0.40 + 0.11 * i, 0.42), 0.19, 0.06, brass)
@@ -285,7 +363,7 @@ func _charge_stack() -> void:
 func _jaw() -> void:
 	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
 	var dark := _dark()
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	_strut(-1.0)
 	_box(Vector3(-0.85, 0.38, 0.42), Vector3(0.24, 0.07, 0.16), dark)
 	for side in [-1.0, 1.0]:
 		_bar(Vector3(-0.85 + side * 0.10, 0.40, 0.42), Vector3(-0.85 + side * 0.20, 0.53, 0.42), brass)
@@ -294,7 +372,7 @@ func _jaw() -> void:
 
 func _grapnel() -> void:
 	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_strut(-1.0)
 	_bar(Vector3(-0.85, 0.35, 0.42), Vector3(-0.85, 0.65, 0.42), brass)
 	for side in [-1.0, 1.0]:
 		_bar(Vector3(-0.85, 0.64, 0.42), Vector3(-0.85 + side * 0.20, 0.50, 0.42), brass)
@@ -302,25 +380,25 @@ func _grapnel() -> void:
 
 func _tag_plate() -> void:
 	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_strut(-1.0)
 	_bar(Vector3(-0.74, 0.35, 0.42), Vector3(-0.74, 0.67, 0.42), brass)
 	_box(Vector3(-0.90, 0.56, 0.42), Vector3(0.30, 0.20, 0.05), brass)
 
 
 func _circuit_ring() -> void:
 	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_strut(-1.0)
 	var hoop := TorusMesh.new()
 	hoop.inner_radius = 0.10
 	hoop.outer_radius = 0.165
 	hoop.rings = 20
 	hoop.ring_segments = 8
-	_part(self, hoop, brass, Vector3(-0.85, 0.51, 0.42)).rotation.x = PI * 0.5
+	_part(_bay, hoop, brass, Vector3(-0.85, 0.51, 0.42)).rotation.x = PI * 0.5
 
 
 func _stub_gun() -> void:
 	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_strut(-1.0)
 	_box(Vector3(-0.74, 0.44, 0.42), Vector3(0.22, 0.18, 0.20), _dark())
 	_bar(Vector3(-0.80, 0.46, 0.42), Vector3(-1.04, 0.60, 0.42), brass)
 	_drum(Vector3(-0.98, 0.57, 0.42), 0.09, 0.12, brass)
@@ -329,7 +407,7 @@ func _stub_gun() -> void:
 # The shells stand up one by one while the gun loads.
 func _shell_rack() -> void:
 	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_strut(-1.0)
 	_box(Vector3(-0.85, 0.37, 0.42), Vector3(0.44, 0.05, 0.14), _dark())
 	for i in 4:
 		var shell := CylinderMesh.new()
@@ -337,13 +415,13 @@ func _shell_rack() -> void:
 		shell.bottom_radius = 0.042
 		shell.height = 0.26
 		shell.radial_segments = 8
-		_shells.append(_part(self, shell, brass, Vector3(-1.01 + 0.107 * i, 0.525, 0.42)))
+		_shells.append(_part(_bay, shell, brass, Vector3(-1.01 + 0.107 * i, 0.525, 0.42)))
 
 
 # Two posts with a wire between them, on the right shoulder.
 func _fence_post() -> void:
 	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
-	_box(Vector3(0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_strut(1.0)
 	_box(Vector3(0.85, 0.37, 0.42), Vector3(0.42, 0.05, 0.12), _dark())
 	for x in [0.68, 1.02]:
 		_bar(Vector3(x, 0.38, 0.42), Vector3(x, 0.66, 0.42), copper)
@@ -362,7 +440,7 @@ func _trolley() -> void:
 		wheel.bottom_radius = 0.15
 		wheel.height = 0.04
 		wheel.radial_segments = 18
-		_part(self, wheel, copper, Vector3(x, 1.24, 0.0)).rotation.z = PI * 0.5
+		_part(_bay, wheel, copper, Vector3(x, 1.24, 0.0)).rotation.z = PI * 0.5
 
 
 # A tall rod with three prongs, on the crown.
@@ -377,6 +455,7 @@ func _crown_rod() -> void:
 func _yard_claws() -> void:
 	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
 	for side in [-1.0, 1.0]:
+		_open_bay("yard_claws" + _half(side))
 		_box(Vector3(0.84 * side, -0.56, -0.1), Vector3(0.10, 0.20, 0.30), _dark())
 		_bar(Vector3(0.90 * side, -0.50, 0.0), Vector3(1.12 * side, -0.50, -0.20), copper)
 		_bar(Vector3(1.12 * side, -0.50, -0.20), Vector3(1.06 * side, -0.72, -0.34), copper)
@@ -386,6 +465,7 @@ func _yard_claws() -> void:
 func _storm_fins() -> void:
 	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
 	for side in [-1.0, 1.0]:
+		_open_bay("storm_fins" + _half(side))
 		_box(Vector3(0.84 * side, -0.56, -0.1), Vector3(0.10, 0.12, 0.56), _dark())
 		for i in 3:
 			var z := -0.30 + 0.18 * i
@@ -395,7 +475,7 @@ func _storm_fins() -> void:
 # A drum that gets a ring more for every quarter it is charged.
 func _storm_drum() -> void:
 	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
-	_box(Vector3(0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_strut(1.0)
 	_drum(Vector3(0.85, 0.51, 0.42), 0.09, 0.32, _dark())
 	for i in 4:
 		var hoop := TorusMesh.new()
@@ -403,12 +483,12 @@ func _storm_drum() -> void:
 		hoop.outer_radius = 0.17
 		hoop.rings = 18
 		hoop.ring_segments = 8
-		_drum_rings.append(_part(self, hoop, copper, Vector3(0.85, 0.39 + 0.08 * i, 0.42)))
+		_drum_rings.append(_part(_bay, hoop, copper, Vector3(0.85, 0.39 + 0.08 * i, 0.42)))
 
 
 func _two_weights() -> void:
 	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_strut(-1.0)
 	_bar(Vector3(-1.00, 0.50, 0.42), Vector3(-0.70, 0.50, 0.42), _dark())
 	_drum(Vector3(-0.98, 0.50, 0.42), 0.09, 0.20, brass)
 	_drum(Vector3(-0.72, 0.50, 0.42), 0.09, 0.20, brass)
@@ -416,23 +496,23 @@ func _two_weights() -> void:
 
 func _wall_spike() -> void:
 	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
-	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_strut(-1.0)
 	_box(Vector3(-0.72, 0.50, 0.42), Vector3(0.06, 0.28, 0.28), _dark())
 	var spike := CylinderMesh.new()
 	spike.top_radius = 0.0
 	spike.bottom_radius = 0.07
 	spike.height = 0.32
 	spike.radial_segments = 8
-	_part(self, spike, brass, Vector3(-0.90, 0.50, 0.42)).rotation.z = PI * 0.5
+	_part(_bay, spike, brass, Vector3(-0.90, 0.50, 0.42)).rotation.z = PI * 0.5
 
 
-func _bar(from: Vector3, to: Vector3, material: Material) -> void:
+func _bar(from: Vector3, to: Vector3, material: Material, parent := _bay) -> void:
 	var shaft := CylinderMesh.new()
 	shaft.top_radius = 0.034
 	shaft.bottom_radius = 0.034
 	shaft.height = from.distance_to(to)
 	shaft.radial_segments = 8
-	_part(self, shaft, material, (from + to) * 0.5).basis = Basis(Quaternion(Vector3.UP, from.direction_to(to)))
+	_part(parent, shaft, material, (from + to) * 0.5).basis = Basis(Quaternion(Vector3.UP, from.direction_to(to)))
 
 
 func _drum(at: Vector3, radius: float, height: float, material: Material) -> void:
@@ -441,11 +521,11 @@ func _drum(at: Vector3, radius: float, height: float, material: Material) -> voi
 	drum.bottom_radius = radius
 	drum.height = height
 	drum.radial_segments = 12
-	_part(self, drum, material, at)
+	_part(_bay, drum, material, at)
 
 
 func _box(at: Vector3, size: Vector3, material: Material) -> void:
-	_part(self, PropMeshes.bevel_prop_box(size), material, at)
+	_part(_bay, PropMeshes.bevel_prop_box(size), material, at)
 
 
 func _part(parent: Node3D, mesh: Mesh, material: Material, at: Vector3) -> MeshInstance3D:

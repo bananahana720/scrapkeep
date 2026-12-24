@@ -131,7 +131,7 @@ const AIR_CUE_SECONDS := 0.45
 const AIR_CUE_RISE := [0.9, 1.9]
 const AIR_CUE_RETURN := [1.9, 0.9]
 const AIR_CUE_RADIUS := 0.62
-const AIR_CUE_NAME := "AirCue"
+const AIR_CUE_NAME := BallLooks.AIR_CUE_NODE
 
 const PAINT_TAKE := 0.6
 const PAINT_LIFT := 1.2

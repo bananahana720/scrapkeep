@@ -3087,7 +3087,7 @@
    "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
    "provenance": {
     "recipe": "tools/blender/pilots/ball.py",
-    "note": "34316 triangles, 28786 vertices and 8 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
+    "note": "34316 triangles, 28774 vertices and 8 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
    }
   },
   {
@@ -3097,7 +3097,8 @@
    "ships": false,
    "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
    "provenance": {
-    "recipe": "tools/blender/pilots/ball.py"
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34316 triangles, 28774 vertices and 8 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
    }
   },
   {
@@ -3108,7 +3109,7 @@
    "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
    "provenance": {
     "recipe": "tools/blender/pilots/ball.py",
-    "note": "29632 triangles, 25040 vertices and 8 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
+    "note": "34316 triangles, 28774 vertices and 8 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
    }
   },
   {
@@ -48757,7 +48758,7 @@
    "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
-    "note": "35676 triangles, 29023 vertices and 6 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
+    "note": "37722 triangles, 30988 vertices and 6 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
    }
   },
   {

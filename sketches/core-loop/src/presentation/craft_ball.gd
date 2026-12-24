@@ -9,6 +9,7 @@ const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const Mood := preload("res://src/presentation/craft_mood.gd")
 const Wind := preload("res://src/presentation/craft_wind.gd")
+const TurnRig := preload("res://src/presentation/turn_rig.gd")
 const Crests := preload("res://src/presentation/pilot_crests.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
@@ -71,6 +72,18 @@ const BARE := Color(0.42, 0.38, 0.33)
 const FITTED := "craft_fitted"
 const RARITY_PLATE := "Foot_"
 const RING_Y := -0.165
+# What a turn bolts on hangs outside the arms, which reach GUN_REACH and run round the ring with the aim: there it stands
+# out from the outline of the ball, and no arm or pilot is behind it. Only the thin bar that carries it from the ring crosses their way.
+const GUN_REACH := 1.19
+const TURN_FOOT := Vector3(-0.85, 0.36, 0.42)
+const TURN_STANDS := Vector3(-1.31, 0.12, 0.30)
+const TURN_BRACE := [Vector3(-0.99, -0.19, 0.30), Vector3(-1.05, -0.41, 0.30), Vector3(-1.33, -0.41, 0.30), Vector3(-1.33, 0.10, 0.30)]
+# Poles, shells and rings lie outward and a little up, one above the other like the teeth of a comb.
+const TURN_TILT := deg_to_rad(70.0)
+# A holder darker than this is lifted toward bare metal; what it holds is lighter than either.
+const DARK_BELOW := 0.4
+const HORN_FOOT := Vector3(-0.90, 0.02, -0.10)
+const HORN_STANDS := Vector3(-1.12, -0.50, 0.10)
 # Speeds between which the crisp rolling coat fades in over the same paint on the plating.
 const COAT_SHOWS := Vector2(0.3, 2.5)
 
@@ -88,6 +101,7 @@ var _stripe := Color.TRANSPARENT
 var _outside: Array[ShaderMaterial] = []
 var _pilot: Array[ShaderMaterial] = []
 var _forged := {}
+var _cleaned := {}
 var _sweep := 0.0
 var _pod: Node3D
 var _hook: Node3D
@@ -95,6 +109,7 @@ var _arm: Node3D
 var _claw: Node3D
 var _gun: Node3D
 var _parts: Node3D
+var _turns: TurnRig
 
 
 static func worn(look: String, pilot: String) -> bool:
@@ -163,6 +178,29 @@ static func lamps() -> Dictionary:
 	return {"lamp": LAMP, "lamp_at": (LAMP_AT - drop) / SEAT_SCALE, "front": FRONT_LAMP, "front_at": (FRONT_LAMP_AT - drop) / SEAT_SCALE}
 
 
+# Where TurnRig puts its parts on this ball, by their names there. The two crown parts stay between the arms' heads.
+static func turn_berths() -> Dictionary:
+	var berths := {}
+	for row in [["pole_rack", -1.0, 1.4], ["coil", -1.0, 1.15], ["barrels", -1.0, 1.3], ["shell_rack", -1.0, 1.5], ["fence_post", 1.0, 1.2], ["storm_drum", 1.0, 1.25]]:
+		berths[row[0]] = _berth(row[1], TURN_FOOT, TURN_STANDS, TURN_TILT, row[2], TURN_BRACE)
+	berths["stub_gun"] = _berth(-1.0, Vector3(-0.68, 0.44, 0.42), TURN_STANDS, 0.0, 1.4, TURN_BRACE)
+	for side in [-1.0, 1.0]:
+		var half := "_l" if side < 0.0 else "_r"
+		berths["ram_horn" + half] = _berth(side, HORN_FOOT, HORN_STANDS, 0.0, 0.7, [Vector3(-1.02, -0.19, 0.12), HORN_STANDS])
+		for part in ["yard_claws", "storm_fins"]:
+			berths[part + half] = _berth(side, Vector3(-0.84, -0.56, -0.1), Vector3(-0.98, -0.58, -0.20), 0.0, 1.3, [Vector3(-1.02, -0.19, -0.20), Vector3(-0.98, -0.50, -0.20)])
+	return berths
+
+
+# All places are told for the left side. A part turns about its foot, which comes to stand elsewhere.
+static func _berth(side: float, foot: Vector3, stands: Vector3, tilt: float, size: float, brace: Array) -> Dictionary:
+	var mirror := Vector3(-side, 1.0, 1.0)
+	return {
+		"at": Transform3D(Basis(Vector3.BACK, -tilt * side).scaled(Vector3.ONE * size), stands * mirror) * Transform3D(Basis.IDENTITY, -foot * mirror),
+		"brace": PackedVector3Array(brace.map(func(point): return point * mirror)),
+	}
+
+
 static func wall_of(stem: String) -> Dictionary:
 	return WALL.merged(WALLS.get(stem, {}), true)
 
@@ -189,9 +227,9 @@ func hush_wall() -> void:
 
 
 static func _kept(view: Node, pod: Node) -> bool:
-	for path in [NODE_NAME, BallLooks.PILOT_NODE, CarriedThing.NODE]:
+	for path in [NODE_NAME, BallLooks.PILOT_NODE, BallLooks.AIR_CUE_NODE, CarriedThing.NODE, TurnRig.NODE]:
 		var root := pod.get_node_or_null(path)
-		if root != null and root != view and root.is_ancestor_of(view):
+		if root != null and (root == view or root.is_ancestor_of(view)):
 			return true
 	return false
 
@@ -229,6 +267,7 @@ func build(stem: String, core: Node3D) -> void:
 	for part in [_arm, _claw, model.find_child("HookDrum", true, false)]:
 		if part != null:
 			part.position -= _hook.position
+			part.owner = null  # else the engine warns that the scene's owner no longer fits
 			part.reparent(_hook, false)
 	if _arm != null:
 		_arm.rotation.x = ARM_FOLDED
@@ -253,6 +292,8 @@ func _process(delta: float) -> void:
 	basis = _pod.get_meta("bank_local", Basis.IDENTITY)
 	if is_instance_valid(_parts):
 		_parts.hold_level(global_basis)
+	if is_instance_valid(_turns):
+		_turns.basis = basis
 	_follow_ball()
 	_run_carriages(delta)
 
@@ -373,3 +414,36 @@ func _quiet_latecomers() -> void:
 	for view in _pod.find_children("*", "MeshInstance3D", true, false):
 		if view.layers != 0 and not _kept(view, _pod):
 			_retire(view)
+	if not is_instance_valid(_turns):
+		_turns = _pod.get_node_or_null(TurnRig.NODE) as TurnRig
+		if _turns != null:
+			_turns.built.connect(_wear_metal.bind(_turns))
+			_turns.berth(turn_berths())
+
+
+# What a turn bolts on has no black line and is of clean metal: it is small, and somebody counts it while rolling.
+func _wear_metal(root: Node) -> void:
+	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		view.set_meta("no_ink", true)
+		view.material_override = _clean(InkOutline.strip(view.material_override))
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _clean(was: Material) -> Material:
+	var base := was as BaseMaterial3D
+	if base == null or base.has_meta(FITTED):
+		return was
+	if not _cleaned.has(base):
+		var mat := base.duplicate() as BaseMaterial3D
+		mat.set_meta(FITTED, true)
+		mat.next_pass = null
+		mat.emission_enabled = false
+		mat.albedo_texture = null
+		mat.albedo_color = base.albedo_color.lerp(BARE, 0.35) if base.albedo_color.v < DARK_BELOW else base.albedo_color.lightened(0.15)
+		mat.metallic = minf(base.metallic, 0.2)
+		mat.normal_enabled = true
+		mat.normal_texture = DETAIL_NORMAL
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE * 1.6
+		_cleaned[base] = mat
+	return _cleaned[base]

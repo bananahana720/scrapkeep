@@ -7,7 +7,8 @@
    "ships": false,
    "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
    "provenance": {
-    "recipe": "tools/blender/pilots/ball.py"
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34316 triangles, 28774 vertices and 8 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
    }
   },
   {
