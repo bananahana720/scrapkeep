@@ -36,6 +36,8 @@ var hold_peek := Callable()
 var may_open := Callable()
 var _peek_held := false
 var _swell := 0.0
+# A card nobody asked for that had to wait. One at most: it reads what is on the air when it opens.
+var _owed := false
 var _light := 0.0
 var _teach := 0.0
 var _peek := 0.0
@@ -52,9 +54,20 @@ func _init() -> void:
 
 
 func swell(asked := false) -> void:
-	if may_open.is_valid() and not may_open.call(asked):
-		return
-	_swell = SWELL
+	var opens: bool = not may_open.is_valid() or may_open.call(asked)
+	_owed = not asked and not opens
+	if opens:
+		_swell = SWELL
+
+
+func waits() -> bool:
+	return _owed
+
+
+# The place it was meant for is gone: a card that is open or waits does not come along into the next one.
+func drop() -> void:
+	_owed = false
+	_swell = 0.0
 
 
 # Another card took the screen: folds back to the chip.
@@ -240,7 +253,10 @@ func _process(delta: float) -> void:
 		_peek = 0.0
 		_peek_held = false
 		_dial_accum = 0.0
+		drop()
 		return
+	if _owed:
+		swell()
 	_swell = maxf(0.0, _swell - delta)
 	_teach = maxf(0.0, _teach - delta)
 	_light = move_toward(_light, 1.0 if wanted() else 0.0, delta / FADE)

@@ -56,6 +56,11 @@ func still() -> bool:
 	return ruled() and not _smashed and not _late()
 
 
+# Whether what the player did not ask for may come up: not in the first seconds, and not before a name that is due.
+func view_over() -> bool:
+	return not ruled() or not name_due() and _clock >= float(_row.get("view_s", 0.0)) - EPS
+
+
 func voice_given() -> void:
 	_spoken = true
 
@@ -97,7 +102,7 @@ func goal_given() -> void:
 
 
 func note_due() -> bool:
-	return _note_left and not _goal_left and not _name_left and _gap_over()
+	return _note_left and not _goal_left and not _name_left and _gap_over() and view_over()
 
 
 func note_given() -> void:

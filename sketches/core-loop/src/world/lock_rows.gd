@@ -13,8 +13,9 @@ const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + h
 
 # When a park may write on the screen (src/ui/first_words.gd): the goal comes `goal_s` after the arrival at the latest,
 # and `fight_goal_s` after the first smash in a fight that never stops. Two orders start at least `order_gap_s` apart,
-# and no second voice begins within `voice_gap_s` of the arrival.
-const QUIET_START := {"goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, "voice_gap_s": 6.0}
+# and no second voice begins within `voice_gap_s` of the arrival. The first `view_s` belong to the view and the ball: a
+# gift's card, the radio's card and the foreman's note wait for their end.
+const QUIET_START := {"view_s": 10.0, "goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, "voice_gap_s": 6.0}
 
 const ROWS := {
 	"park_dam": {

@@ -920,9 +920,14 @@ func _hold_crew() -> bool:
 	return holding_dialogue() or (not game.presentation.flourish.short and (launch_card.visible or first_steps.drive_leads()))
 
 
-# The dial's open card is a card like any other: a turn asks for it, a find only if nothing else is up.
+# The dial's open card is a card like any other. A turn asks for it. One that comes by itself waits until a park's first
+# seconds and words are over, no named fight is on and nothing else is up.
 func _open_radio(asked: bool) -> bool:
-	return _busy == null or _busy.claim(RADIO_KEY, ScreenBusy.Rank.STORY if asked else ScreenBusy.Rank.NOTE)
+	if _busy == null:
+		return true
+	if asked:
+		return _busy.claim(RADIO_KEY, ScreenBusy.Rank.STORY)
+	return not _busy.view_first and not _busy.named_fight() and _busy.claim(RADIO_KEY, ScreenBusy.Rank.NOTE)
 
 
 func _hold_radio() -> bool:
@@ -1298,6 +1303,7 @@ func _begin_engagement(engaged: bool) -> void:
 	_engaged = engaged
 	if engaged and _busy != null:
 		_busy.only_speech = false
+		_busy.view_first = false
 	_struggle.begin()
 	_stuck.begin()
 	_seat_boss_plate()
@@ -1693,6 +1699,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if _busy != null:
 		_busy.done(GOAL_KEY)
 		_busy.only_speech = first_words.still()
+		_busy.view_first = first_words.ruled()
 	if retry:
 		return
 	if game.opening.waits("title"):
@@ -1751,6 +1758,7 @@ func _step_first_words(delta: float) -> void:
 	var ruled := _first_words_rule()
 	if _busy != null:
 		_busy.only_speech = ruled and first_words.still()
+		_busy.view_first = ruled and (not first_words.view_over() or words_wait())
 	if not ruled:
 		return
 	if not game.opening.waits("title"):

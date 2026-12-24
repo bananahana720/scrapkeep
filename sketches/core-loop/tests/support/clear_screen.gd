@@ -33,6 +33,7 @@ static func arrived(game) -> void:
 	game.hud.launch_card.hide()
 	game.hud.first_words.begin({}, true)
 	game.ctx.screen_busy.only_speech = false
+	game.ctx.screen_busy.view_first = false
 
 
 # This player has heard every pilot's opening. Until then a pilot's first words go before any card that waits, in the

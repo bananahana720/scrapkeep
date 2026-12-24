@@ -8,6 +8,7 @@ extends SceneTree
 # - the goal does not come in a fight, unless that goes on for 40 s after the smash; then the line comes once. And it never stands on the screen together with the crew's hello
 # - who smashes nothing reads the goal after 25 s
 # - the first goal is read to its end, whatever the ball rolls past; a bigger card takes it down at once
+# - the foreman's note does not come in the first ten seconds, however early the smash
 # - two orders never start within 6 s, at 60, 90 and 120 pictures a second
 # - every park has the rule in its row, also those outside the run, and a stage tried again names nothing twice
 # - what a machine breaks far off is not the player's first smash
@@ -27,6 +28,7 @@ const RATES: Array[int] = [60, 90, 120]
 const GOAL_S := 25.0
 const FIGHT_GOAL_S := 40.0
 const GAP_S := 6.0
+const VIEW_S := 10.0
 const SAY_S := 4.5
 const SEEN_ALPHA := 0.05
 const FIGHT := "planted_foe"
@@ -53,7 +55,7 @@ func _rows() -> void:
 	var missing := []
 	for def: Dictionary in ParkDefs.ALL:
 		var row: Dictionary = LockRows.row(def.map).get("quiet_start", {})
-		if row.get("goal_s", 0.0) != GOAL_S or row.get("fight_goal_s", 0.0) != FIGHT_GOAL_S or row.get("order_gap_s", 0.0) != GAP_S or row.get("voice_gap_s", 0.0) != GAP_S:
+		if row.get("goal_s", 0.0) != GOAL_S or row.get("fight_goal_s", 0.0) != FIGHT_GOAL_S or row.get("order_gap_s", 0.0) != GAP_S or row.get("voice_gap_s", 0.0) != GAP_S or row.get("view_s", 0.0) != VIEW_S:
 			missing.append(def.map)
 	_t.eq("all eight parks have the rule in their row", [ParkDefs.ALL.size(), missing], [8, []])
 
@@ -154,6 +156,8 @@ func _clock(hz: int) -> void:
 	_t.check("%d Hz: then the name, the goal when it has gone, and the note" % hz,
 		smashed["name"].size() == 1 and smashed["goal"][0] >= smashed["name"][0] + 2.0 - tick and smashed["goal"][0] < smashed["name"][0] + 2.2
 		and smashed["note"].size() == 1 and smashed["note"][0] >= smashed["goal"][0] + GAP_S - tick, str(smashed))
+	var soon := _stay(FirstWords.new(), hz, 0.2, 40.0)
+	_t.check("%d Hz: a smash in the first second, and the note still waits for the ten seconds" % hz, soon["note"].size() == 1 and absf(soon["note"][0] - VIEW_S) < tick and soon["goal"][0] < 3.0, str(soon))
 	var none := _stay(FirstWords.new(), hz, INF, 40.0)
 	_t.check("%d Hz: with no smash the goal comes after 25 s, and no name" % hz, absf(none["goal"][0] - GOAL_S) < tick and none["name"].is_empty() and none["note"].is_empty(), str(none))
 	var restless := _stay(FirstWords.new(), hz, 1.0, 60.0, 8.0)
@@ -177,6 +181,8 @@ func _planted() -> void:
 	_t.check("planted, a second voice before the smash is found out", chatter[1] < 3.0, str(chatter))
 	var gapless := _stay(_bent("return _since_order >=", "return true or _since_order >="), 90, 1.0, 40.0, 8.0)
 	_t.check("planted, orders without a gap are found out", _closest(gapless["orders"]) < GAP_S - 0.1, "%.2f s" % _closest(gapless["orders"]))
+	var hasty := _stay(_bent("_gap_over() and view_over()", "_gap_over()"), 90, 0.2, 40.0)
+	_t.check("planted, a note in the first ten seconds is found out", hasty["note"][0] < VIEW_S - 0.1, str(hasty["note"]))
 	var never := _stay(_bent("return _clock >=", "return false and _clock >="), 90, INF, 40.0)
 	_t.check("planted, a goal that never comes by itself is found out", never["goal"].is_empty())
 	var cut := _stay(_bent("return reading and _goal_left", "return false and _goal_left"), 90, 1.0, 14.0, 4.0)

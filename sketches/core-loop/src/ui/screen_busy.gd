@@ -58,6 +58,8 @@ var _ctx = null
 var _flying := 0.0
 # Until a park's first smash (first_words.gd): what somebody says comes up, and everything written waits.
 var only_speech := false
+# A park's first seconds and its first words (first_words.gd): a gift's card waits, and so does the radio's.
+var view_first := false
 var _hit := 0.0
 var _gift := ""
 var _gift_up := 0.0
@@ -327,7 +329,7 @@ func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 
 # The same for a small gift's card. `earned`: the player worked for this one, so it does not wait out the rest.
 func may_show_gift(key: String, earned := false) -> bool:
-	if key != _holder and _gift_rest > 0.0 and not earned:
+	if key != _holder and (view_first or _gift_rest > 0.0 and not earned):
 		_asked.erase(key)
 		return false
 	if not may_show(key, FIND_HOLD):
@@ -382,6 +384,7 @@ func showing() -> String:
 
 func drop_all() -> void:
 	only_speech = false
+	view_first = false
 	_starter = ""
 	_waiting.clear()
 	_asked.clear()
