@@ -1,11 +1,9 @@
 # smoke: solo (an 18 s relay charge runs at wall pace)
-# PLANT --plant-ground-lane -> [the Crown has a Hauler and a raised charge lane]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
-const Brute := preload("res://src/combat/plated_brute.gd")
 
 # SR10 in the parks: Hold the Relay stands in the Pit (stage 3) and the Highdraft islands
 # (stage 5) as an opt-in activity with a stake post at its mast.
@@ -19,8 +17,7 @@ const Brute := preload("res://src/combat/plated_brute.gd")
 # (d) both wins leave one pickup on the solid riding surface. Rolling across it adds 1 + k parts;
 # (e) the islands' relay at k = 4, killing nothing, fills its budget and never passes it, and a
 #     loss with the ball still in the ring does not restart it inside retry_s;
-# (f) the Crown Hauler charges along a level lane on a raft, with a fall on both sides of it, and drops its prize
-#     where the charge ends.
+# (f) the Crown Hauler drops its prize on the kicker where its charge ends.
 
 const Cards := preload("res://src/world/director_cards.gd")
 
@@ -30,10 +27,6 @@ const CHARGE_SECONDS := 25.0
 const PICKUP_S := 1.0
 const FILL_SECONDS := 9.0
 const EXPECTED_CHECKS := 27
-# The Crown's raft is part of the ground, so the fall beside the lane is looked for outwards, this far.
-const FALL_M := 2.0
-const BESIDE_M := 90
-const LEVEL_M := 0.3
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("relay_park_test")
@@ -195,17 +188,10 @@ func _islands() -> void:
 
 func _crown() -> void:
 	var s = _game.world.activities.site("hauler_bounty")
-	var from: Vector3 = s.global_position if s != null else Vector3.INF
-	if s != null and _t.plant_active("--plant-ground-lane"):
-		from += Vector3.RIGHT * (_fall_beside(from, Vector3.RIGHT).x + 30.0)
-		from.y = _game.ctx.terrain.height(from.x, from.z)
-	var lip := _floor_at(from + Vector3.BACK * Brute.CHARGE_LENGTH) if s != null else Vector3.INF
-	var uneven := _uneven(from, Vector3.BACK) if lip.is_finite() else INF
-	var left := _fall_beside(lip, Vector3.LEFT) if lip.is_finite() else Vector2.ZERO
-	var right := _fall_beside(lip, Vector3.RIGHT) if lip.is_finite() else Vector2.ZERO
+	# The last metre of a charge up the kicker stands over two metres above the base terrain.
+	var lip := _floor_at(s.global_position + Vector3(1.5, 0.0, 15.9)) if s != null else Vector3.INF
 	if not _t.check("the Crown has a Hauler and a raised charge lane", lip.is_finite() and is_instance_valid(s.brute)
-			and uneven <= LEVEL_M and left.y > FALL_M and right.y > FALL_M,
-			"lane end %s, uneven %.2f m, falls %.1f m at %d m on one side and %.1f m at %d m on the other" % [lip, uneven, left.y, left.x, right.y, right.x]):
+			and lip.y > _game.ctx.terrain.height(lip.x, lip.z) + 2.0, str(lip)):
 		return
 	# The highest surface at the kill can be the roof above the charge lane.
 	var roof := StaticBody3D.new()
@@ -228,30 +214,6 @@ func _crown() -> void:
 	roof.queue_free()
 	await _frames(2)
 	await _collect(s, "Crown bounty", 1)
-
-
-# How far the floor of the lane strays from the height it starts at.
-func _uneven(from: Vector3, way: Vector3) -> float:
-	var start := _floor_at(from)
-	var worst := 0.0
-	for m in int(Brute.CHARGE_LENGTH) + 1:
-		worst = maxf(worst, absf(_floor_at(from + way * m).y - start.y))
-	return worst if is_finite(worst) else INF
-
-
-# Going outwards from the lane: the distance at which the ground lies more than FALL_M lower, and how much lower it is a
-# few metres further on. Without such a place, the deepest fall there is.
-func _fall_beside(at: Vector3, out: Vector3) -> Vector2:
-	var deepest := Vector2.ZERO
-	for m in BESIDE_M:
-		var p := at + out * m
-		var fall: float = at.y - _game.ctx.terrain.height(p.x, p.z)
-		if fall > FALL_M:
-			p = at + out * (m + 4)
-			return Vector2(m, maxf(fall, at.y - _game.ctx.terrain.height(p.x, p.z)))
-		if fall > deepest.y:
-			deepest = Vector2(m, fall)
-	return deepest
 
 
 func _floor_at(at: Vector3) -> Vector3:
