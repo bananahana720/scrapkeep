@@ -2,13 +2,15 @@
 
 Test run only: no game code and no test changed. Commit under test: `635459599399c998618bea6abc3cf839d6cb58b5`.
 
-**Progress: lines 1 to 6 of 7 done; line 7 running.**
+**Done: all 7 lines, 21 commands. 12 as expected, 9 not as expected (seam0, seam1, set0, set1, ramps, seam0f, seam1f, set0f, set1f).**
 
 Set-up facts:
 - `node scripts/import-stamp.mjs import` exited 1 twice: "the second import was not clean (exit SIGABRT); no stamp written". The same engine pass run directly exited 134 (Aborted) after the editor layout loaded. All 4,964 imported output files that the `.import` files name exist, so the tests were run on that import.
 - The native `horde_stepper` library does not load here (needs GLIBC 2.43); no music files.
 - Each command ran with `timeout 1500` and its own `XDG_DATA_HOME` under `artifacts/local`.
 - The 120 Hz seam commands of line 6 are each split in two (`set_in down` and `up_slow up_fast`), because whole ones would not finish within 25 minutes. Same balls and checks.
+- The old rig of line 2 was swapped in for that line only and put back; this file is the branch's only change. `sketch:lint` and `check:node-arch` passed before the first commit; `sketch:load` was not run.
+- Not covered here: anything that needs a screen or sound, and `seam` or `set_in` cases at 90 Hz.
 
 | line | name | arguments | must be | exit | minutes | result |
 |---|---|---|---|---|---|---|
@@ -29,6 +31,10 @@ Set-up facts:
 | 6 | seam1f_up | `120 skip1 seam up_slow up_fast` | green | 0 | 18.5 | as expected |
 | 6 | set0f | `120 skip0 set_in` | green | 1 | 9.4 | not as expected |
 | 6 | set1f | `120 skip1 set_in` | green | 1 | 9.4 | not as expected |
+| 7 | keys0 | `60 skip0 down up_slow up_fast keys` | green | 0 | 13.4 | as expected |
+| 7 | keys1 | `60 skip1 down up_slow up_fast keys` | green | 0 | 15.2 | as expected |
+| 7 | keys0f | `120 skip0 down up_slow up_fast keys` | green | 0 | 21.3 | as expected |
+| 7 | keys1f | `120 skip1 down up_slow up_fast keys` | green | 0 | 21.0 | as expected |
 
 ## Line 1: seam0 (`60 skip0 seam set_in down up_slow up_fast`), exit 1: not as expected
 
@@ -933,4 +939,92 @@ WARNING: ACE music: missing sketches/core-loop/assets/music_ace/dig_upper/calm.d
 [the Pit stands its hoist]  -> PASS
 [silent] pair_setup opening
 [skip 1 set in, lies, at 120 Hz: never pushed into the ground] 0 of 153:  -> PASS
+```
+
+## Line 7: keys0 (`60 skip0 down up_slow up_fast keys`), exit 0: as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 0 down, keys, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 0 down, keys, at 60 Hz: in the open again] 0 of 153:  -> PASS
+[skip 0 down, keys, at 60 Hz: never pinched] 0 of 153:  -> PASS
+[skip 0 down, keys, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 0 down, keys, at 60 Hz: 153 balls, -0.83 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 0 up fast, keys, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 0 up fast, keys, at 60 Hz: in the open again] 0 of 153:  -> PASS
+[skip 0 up fast, keys, at 60 Hz: never pinched] 0 of 153:  -> PASS
+[skip 0 up fast, keys, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 0 up fast, keys, at 60 Hz: 153 balls, -0.83 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 0 up slow, keys, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 0 up slow, keys, at 60 Hz: in the open again] 0 of 153:  -> PASS
+[skip 0 up slow, keys, at 60 Hz: never pinched] 0 of 153:  -> PASS
+[skip 0 up slow, keys, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 0 up slow, keys, at 60 Hz: 153 balls, -0.81 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+pit_under_test: PASS (13 checks)
+```
+
+## Line 7: keys1 (`60 skip1 down up_slow up_fast keys`), exit 0: as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 1 down, keys, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 1 down, keys, at 60 Hz: in the open again] 0 of 153:  -> PASS
+[skip 1 down, keys, at 60 Hz: never pinched] 0 of 153:  -> PASS
+[skip 1 down, keys, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 1 down, keys, at 60 Hz: 153 balls, -0.85 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 1 up fast, keys, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 1 up fast, keys, at 60 Hz: in the open again] 0 of 153:  -> PASS
+[skip 1 up fast, keys, at 60 Hz: never pinched] 0 of 153:  -> PASS
+[skip 1 up fast, keys, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 1 up fast, keys, at 60 Hz: 153 balls, -0.85 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 1 up slow, keys, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 1 up slow, keys, at 60 Hz: in the open again] 0 of 153:  -> PASS
+[skip 1 up slow, keys, at 60 Hz: never pinched] 0 of 153:  -> PASS
+[skip 1 up slow, keys, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 1 up slow, keys, at 60 Hz: 153 balls, -0.81 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+pit_under_test: PASS (13 checks)
+```
+
+## Line 7: keys0f (`120 skip0 down up_slow up_fast keys`), exit 0: as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 0 down, keys, at 120 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 0 down, keys, at 120 Hz: in the open again] 0 of 153:  -> PASS
+[skip 0 down, keys, at 120 Hz: never pinched] 0 of 153:  -> PASS
+[skip 0 down, keys, at 120 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 0 down, keys, at 120 Hz: 153 balls, -0.91 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 0 up fast, keys, at 120 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 0 up fast, keys, at 120 Hz: in the open again] 0 of 153:  -> PASS
+[skip 0 up fast, keys, at 120 Hz: never pinched] 0 of 153:  -> PASS
+[skip 0 up fast, keys, at 120 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 0 up fast, keys, at 120 Hz: 153 balls, -0.94 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 0 up slow, keys, at 120 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 0 up slow, keys, at 120 Hz: in the open again] 0 of 153:  -> PASS
+[skip 0 up slow, keys, at 120 Hz: never pinched] 0 of 153:  -> PASS
+[skip 0 up slow, keys, at 120 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 0 up slow, keys, at 120 Hz: 153 balls, -0.92 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+pit_under_test: PASS (13 checks)
+```
+
+## Line 7: keys1f (`120 skip1 down up_slow up_fast keys`), exit 0: as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 1 down, keys, at 120 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 1 down, keys, at 120 Hz: in the open again] 0 of 153:  -> PASS
+[skip 1 down, keys, at 120 Hz: never pinched] 0 of 153:  -> PASS
+[skip 1 down, keys, at 120 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 1 down, keys, at 120 Hz: 153 balls, -0.91 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 1 up fast, keys, at 120 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 1 up fast, keys, at 120 Hz: in the open again] 0 of 153:  -> PASS
+[skip 1 up fast, keys, at 120 Hz: never pinched] 0 of 153:  -> PASS
+[skip 1 up fast, keys, at 120 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 1 up fast, keys, at 120 Hz: 153 balls, -0.93 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 1 up slow, keys, at 120 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 1 up slow, keys, at 120 Hz: in the open again] 0 of 153:  -> PASS
+[skip 1 up slow, keys, at 120 Hz: never pinched] 0 of 153:  -> PASS
+[skip 1 up slow, keys, at 120 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 1 up slow, keys, at 120 Hz: 153 balls, -0.93 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+pit_under_test: PASS (13 checks)
 ```
