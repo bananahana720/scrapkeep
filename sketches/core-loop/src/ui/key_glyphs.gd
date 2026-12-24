@@ -17,6 +17,8 @@ const Augments := preload("res://src/movement/augments.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 # Done once, the boost key is not said again at the next hump.
 const BOOST_REST := 20.0
+# So long the aim has to stay off what leads out of a fight before the hook gets its sign back.
+const HOOK_REST := 0.3
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
 const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
@@ -98,6 +100,7 @@ var _covered := {}
 var _lessons := {}
 var _was_drawn := {}
 var _boost_rest := 0.0
+var _hook_rest := 0.0
 var _lunch_left := 0.0
 var _held := 0.0
 var _prey: Node3D
@@ -159,6 +162,7 @@ func new_run() -> void:
 	_release_cued = false
 	_letgo_latch = 0
 	_boost_rest = 0.0
+	_hook_rest = 0.0
 	_lunch_left = 0.0
 	_prey = null
 	shown = []
@@ -361,7 +365,8 @@ func step(delta: float, view: Dictionary) -> void:
 		ready["interact"] = false
 		if profile.uses("ultimate") == 0:
 			ready["ultimate"] = false
-	if view.get("hook_leads_away", false):
+	_hook_rest = HOOK_REST if view.get("hook_leads_away", false) else maxf(0.0, _hook_rest - delta) if view.get("fight", false) else 0.0
+	if _hook_rest > 0.0:
 		ready["harpoon"] = false
 	_boost_rest = maxf(0.0, _boost_rest - delta)
 	_hump = view.get("hump", Vector3.INF)
