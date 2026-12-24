@@ -99,6 +99,8 @@ const SIDE_LOOKS_M: Array[float] = [4.0, 12.0, 24.0, 40.0]
 # Further than this no arc is tried, and further than SURE_M the air stops many of them short.
 const REACH_M := ALONG_MOST * 6.0
 const SURE_M := 380.0
+# If no arc was found and the nearest place is further than this, it is the way that is too long and no wall that is in it.
+const FAR_M := 300.0
 # A ball further out than that is first carried in along the net, toward the nearest deck, until an arc can reach it.
 const CARRY_S := 2.0
 const CARRY_LEAST := 60.0
@@ -557,7 +559,9 @@ func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> V
 		_rank(ball, velocity, facing)
 	if _look(ball, velocity):
 		return _throw(delta, ball, velocity)
-	if _ranked.is_empty():
+	if _ranked.is_empty() and _rolls == 0 and not _carried and _nearest_tried > FAR_M and _to_deck.is_finite():
+		_carry()
+	elif _ranked.is_empty():
 		if _rolls == ROLLS:
 			# Nothing can be reached from here: straight up, and the next catch looks again.
 			_goal = Vector3.INF
