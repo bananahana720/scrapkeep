@@ -96,6 +96,7 @@ var _riders: Array = []
 var _jobs: Array = []
 var _next := 0
 var _start_count := 0
+var _stage := 0
 var _finds: Array = []
 var _tally := {}
 var _reach := {}
@@ -180,22 +181,32 @@ func _boot(map_id: String) -> bool:
 	_game.player.source = _source
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	if stage != 1:
-		_game.flow.enter_stage(stage, Vector3.ZERO, false)
+	_stage = stage
 	_terrain = _game.ctx.terrain
+	await _enter(stage != 1)
+	_hz = Engine.physics_ticks_per_second
+	_rect = _terrain.map().play_rect
+	_space = _game.player.body().get_world_3d().direct_space_state
+	print("stuck_search: %s stands after %.0f s, %d Hz, play rect %s" % [_terrain.map().title, _wall_s(), _hz, _rect])
+	return true
+
+
+# The park as it stands on arrival. Entered anew, all that broke in it is whole again.
+func _enter(anew := true) -> void:
+	if anew:
+		_game.flow.enter_stage(_stage, Vector3.ZERO, false)
 	var waited := 0
-	while waited < 3000 and not (_terrain.rows_ready(stage) and _terrain.is_ready(stage) and _game.flow.state_name() == "stage"):
+	while waited < 3000 and not (_terrain.rows_ready(_stage) and _terrain.is_ready(_stage) and _in_park()):
 		await process_frame
 		waited += 1
 	if _game.presentation.park_props != null:
 		_game.presentation.park_props.finish()
 	for i in 60:
 		await physics_frame
-	_hz = Engine.physics_ticks_per_second
-	_rect = _terrain.map().play_rect
-	_space = _game.player.body().get_world_3d().direct_space_state
-	print("stuck_search: %s stands after %.0f s, %d Hz, play rect %s" % [_terrain.map().title, _wall_s(), _hz, _rect])
-	return true
+
+
+func _in_park() -> bool:
+	return _game.flow.stage() == _stage and _game.flow.state_name() == "stage"
 
 
 # --- starts -----------------------------------------------------------------------------------------------------------
@@ -414,6 +425,9 @@ func _step(r: Rider) -> void:
 	if _real:
 		_hold(r, r.way)
 		_game.player.grant_immunity(1.0)
+		if not _in_park():
+			_end(r, "out of the park by its exit")
+			return
 	if r.ticks <= 3:
 		return
 	var at: Vector3 = r.ball.global_position
@@ -661,6 +675,8 @@ func _compare(count: int) -> void:
 	_real = true
 	var real := []
 	for job in _jobs:
+		if not _in_park():
+			await _enter()
 		await _ride_real(job)
 		real.append(job.duplicate())
 	_real = false
@@ -708,10 +724,14 @@ func _replay() -> int:
 		for m in g["rides"]:
 			if m.has("near"):
 				jobs.append({"at": _vec(m["near"][0]), "dir": int(m["dir"]), "speed": 0.0, "velocity": _vec(m["near"][1])})
+		await _enter()
 		for job in jobs:
 			_finds.clear()
+			if not _in_park():
+				await _enter()
 			await _ride_real(job)
 			row["tried"] += 1
+			row["ends"] = row.get("ends", []) + [job["how"]]
 			var hit := _finds.filter(func(f): return _vec(f["at"]).distance_to(_vec(g["at"])) <= GROUP_M * 1.5)
 			if hit.is_empty():
 				continue
