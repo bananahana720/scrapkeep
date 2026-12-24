@@ -12,6 +12,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const SPOT_M := 450.0
 const ASIDE_M := 26.0
 const RESCUE_DEPTH := 14.0
+# The ball goes back once the picture is dark (fall_watch.gd).
+const DARK_S := 0.3
 # Long enough for the water to run the whole trough after the ride is lost.
 const FALL_S := 48.0
 
@@ -58,7 +60,7 @@ func _run() -> void:
 	var under := Vector3(spot.x, floor_y - RESCUE_DEPTH - 6.0, spot.z)
 	game.player.reset_to(under, Vector3.ZERO)
 	game.player.body().global_position = under
-	for i in 3:
+	for i in int(DARK_S * Engine.physics_ticks_per_second):
 		await physics_frame
 	var after: Vector3 = game.player.ball_position()
 	floor_y = game.ctx.terrain.floor_height(after.x, after.z)

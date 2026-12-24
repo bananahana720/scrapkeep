@@ -187,7 +187,7 @@ func _thrown(what: String, game, at: Vector3, velocity: Vector3, seconds: float,
 	var fall: FallWatch = game.flow.fall
 	var hz := Engine.physics_ticks_per_second
 	_audio.thumps = 0
-	var seen := {"backs": 0, "dark_at": -1.0, "same": false, "shown_s": 0.0, "wind_s": 0.0, "steady": true, "hp": 0.0}
+	var seen := {"backs": 0, "dark_at": -1.0, "closing_s": 0.0, "same": false, "shown_s": 0.0, "wind_s": 0.0, "steady": true, "hp": 0.0}
 	# The park's machines shoot at the ball meanwhile, so its health is compared from tick to tick.
 	var hp := [game.ctx.run.hp]
 	var yaw: float = game.camera.yaw
@@ -210,9 +210,11 @@ func _thrown(what: String, game, at: Vector3, velocity: Vector3, seconds: float,
 			wind = fall.wind
 			seen["wind_s"] += 1.0 / hz if fall.wind > 0.05 else 0.0
 		seen["shown_s"] += 1.0 / hz if fall.dark > 0.0 else 0.0
+		seen["closing_s"] += 1.0 / hz if fall.dark > 0.0 and seen["backs"] == 0 else 0.0
 		aim = aim and is_equal_approx(game.camera.yaw, yaw) and is_equal_approx(game.camera.pitch, pitch)
 	fall.back.disconnect(moved)
 	_t.check(what + ", the ball is back once, %s" % ("in the dark" if shown else "with the picture clear"), seen["backs"] == 1 and seen["dark_at"] == (1.0 if shown else 0.0), str(seen))
+	_t.near(what + ", the seconds the picture closes before that", seen["closing_s"], TOLD_S if shown else 0.0, 2.5 / hz)
 	_t.check(what + ", with the place and speed the park gives", seen["same"], str(game.player.state.velocity))
 	_t.check(what + ", the picture is clear again within half a second", seen["shown_s"] <= DARK_MOST_S, "%.3f s" % seen["shown_s"])
 	_t.eq(what + ", the thumps heard", _audio.thumps, 1 if shown else 0)
