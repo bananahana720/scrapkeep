@@ -17,6 +17,7 @@ const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
 var _t := T.new("rivet_geometry_watch_guard_test")
@@ -184,23 +185,29 @@ func _check_real_park_seal_and_stage_swap() -> void:
 			and ground1.tiles.all(func(tile): return ShapeBounds.is_sealed(tile))
 	_t.check("park_dam seals all 100 ParkTerrain heightmap tiles", all_tiles_sealed)
 
-	# The crown's hoodoo fields are the many-post bodies; the dam has none.
+	# The crown has the most anchor rows of all parks. Each is looked up by name, however many posts it has.
 	terrain.use(6)
 	await process_frame
 	var fields := terrain.park_rows(6)
-	var big_bodies := 0
-	var big_unsealed := 0
+	var anchors := 0
+	var open: Array[String] = []
+	for row: Dictionary in ParkRecipes.placed_rows(terrain.map_for(6).park):
+		if not ParkRecipes.is_anchor_field(row):
+			continue
+		anchors += 1
+		var id := String(row["id"])
+		var node := fields.find_child("Park_" + id, true, false) if fields != null else null
+		var bodies: Array = node.find_children("*", "StaticBody3D", true, false) if node != null else []
+		if bodies.is_empty() or not bodies.all(func(body): return ShapeBounds.is_sealed(body)):
+			open.append(id)
 	if fields != null:
-		for node in fields.find_children("*", "StaticBody3D", true, false):
-			var sb := node as StaticBody3D
-			if sb.get_shape_owners().size() > 16:
-				big_bodies += 1
-				if not ShapeBounds.is_sealed(sb):
-					big_unsealed += 1
+		for body: StaticBody3D in fields.find_children("*", "StaticBody3D", true, false):
+			if body.get_shape_owners().size() > 16 and not ShapeBounds.is_sealed(body):
+				open.append(String(body.get_path()))
 	terrain.use(1)
 	await process_frame
-	_t.check("park_crown seals every multi-owner ParkRecipes anchor field", big_bodies >= 20 and big_unsealed == 0,
-		"big=%d unsealed=%d" % [big_bodies, big_unsealed])
+	_t.check("park_crown seals the body of every ParkRecipes anchor row", anchors >= 20 and open.is_empty(),
+		"rows=%d not there or not sealed=%s" % [anchors, open])
 
 	var kit := RivetKit.new()
 	var stub := StubCtx.new()
