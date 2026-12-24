@@ -299,6 +299,11 @@ func strike_point_at() -> Vector3:
 	return mount_driver.strike_point() if _machine_runs() and mount_driver.has_method("strike_point") else family_point_at()
 
 
+# The only way in for a blow there, "top" or "side", or empty while both count.
+func strike_way() -> String:
+	return mount_driver.strike_way() if _machine_runs() and mount_driver.has_method("strike_way") else ""
+
+
 # Whether the way to that place should be kept clear: from the first sign that it will open until it has shut.
 # Null: this Warden gives no such sign.
 func where_clears():

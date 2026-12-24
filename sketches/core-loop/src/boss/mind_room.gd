@@ -490,16 +490,21 @@ func surface(x: float, z: float) -> float:
 	return global_position.y + up
 
 
+static func _clear_of(kicker: StaticBody3D, ball: Vector3) -> bool:
+	var local := kicker.to_local(ball)
+	return local.x < KICK_IN - 2.0 or local.x > KICK_OUT + 2.0 or absf(local.z) > KICK_HALF + KICK_UP + 2.0
+
+
 func step(delta: float, ball: Vector3, held_body) -> void:
 	_stand(_wreck, _wrecked, ball)
-	_kick = move_toward(_kick, _kick_want, delta / KICK_SECONDS)
+	# No ramp sinks away under a ball that is on it or over it.
+	if _kick_want > _kick or _kickers.all(_clear_of.bind(ball)):
+		_kick = move_toward(_kick, _kick_want, delta / KICK_SECONDS)
 	_pose_kickers()
 	for body in _kickers:
-		var local := body.to_local(ball)
-		var clear := local.x < KICK_IN - 2.0 or local.x > KICK_OUT + 2.0 or absf(local.z) > KICK_HALF + KICK_UP + 2.0
 		if _kick < 1.0:
 			body.collision_layer = 0
-		elif clear:
+		elif _clear_of(body, ball):
 			body.collision_layer = 1
 	_weight_rest -= delta
 	if _fallen != null and _weight_rest <= 0.0:

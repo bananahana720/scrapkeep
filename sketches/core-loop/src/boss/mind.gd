@@ -899,6 +899,11 @@ func strike_point() -> Vector3:
 	return Vector3(hub.x, _top() + clampf(ball.y - _top(), STRIKE_UP.x, STRIKE_UP.y), hub.z) + out.normalized() * TOWER_R
 
 
+# The way in its gloves leave clear, "top" or "side", or empty while they cover nothing.
+func strike_way() -> String:
+	return {MindGuard.TOP: "side", MindGuard.SIDES: "top"}.get(guard.cover, "")
+
+
 func guard_fields() -> Dictionary:
 	return guard.fields()
 
@@ -1167,10 +1172,11 @@ func _throw_plate() -> void:
 
 func _step_plate(delta: float) -> void:
 	if _plate_left <= 0.0:
+		# The ramps lead over the gloves. They stand only while that is the way in.
+		room.raise_kickers(phase == 2 and guard.cover == MindGuard.SIDES)
 		return
 	_plate_left -= delta
 	if _plate_left <= 0.0 and phase == 2:
-		room.raise_kickers(true)
 		_show_habit()
 
 
@@ -1231,9 +1237,9 @@ func music_state() -> Dictionary:
 	return out
 
 
-# The one thing to do now.
+# The one thing to do now. A player who is lost has dodged the hand all along, so only the way in is told again.
 func plate_reading(_warden = null) -> Dictionary:
-	return {"phase": phase if active() else 0, "open": guard_open(), "job": job(), "quiet": door_quiet(), "stuck": _lost()}
+	return {"phase": phase if active() else 0, "open": guard_open(), "job": job(), "quiet": door_quiet(), "stuck": _lost() and job() != "mind_dodge"}
 
 
 # Some turns of the clock without a blow, or a long chase after the last glove: the player needs to be told again.
