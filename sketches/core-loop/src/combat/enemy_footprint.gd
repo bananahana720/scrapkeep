@@ -113,10 +113,37 @@ static func _meet(shape: Shape3D, from: Vector3, to: Vector3, edge: float) -> Ve
 		return met if met != null else Vector3.INF
 	var radius: float = shape.radius + edge
 	var height: float = shape.height + edge * 2.0
-	if absf(from.y) <= height * 0.5 and Vector2(from.x, from.z).length() <= radius:
-		return from
-	var drum := Geometry3D.segment_intersects_cylinder(from, to, height, radius)
-	return drum[0] if not drum.is_empty() else Vector3.INF
+	return _meet_drum(from, to, radius, height * 0.5)
+
+
+# Geometry3D.segment_intersects_cylinder loses some lines that end inside the drum, so a bolt would land a tick too deep.
+static func _meet_drum(from: Vector3, to: Vector3, radius: float, half: float) -> Vector3:
+	var way := to - from
+	var enter := 0.0
+	var leave := 1.0
+	if absf(way.y) < 0.000001:
+		if absf(from.y) > half:
+			return Vector3.INF
+	else:
+		var low := (-half - from.y) / way.y
+		var high := (half - from.y) / way.y
+		enter = maxf(enter, minf(low, high))
+		leave = minf(leave, maxf(low, high))
+	var flat := Vector2(way.x, way.z)
+	var start := Vector2(from.x, from.z)
+	var a := flat.length_squared()
+	var c := start.length_squared() - radius * radius
+	if a < 0.000001:
+		if c > 0.0:
+			return Vector3.INF
+	else:
+		var b := start.dot(flat)
+		var root := b * b - a * c
+		if root < 0.0:
+			return Vector3.INF
+		enter = maxf(enter, (-b - sqrt(root)) / a)
+		leave = minf(leave, (-b + sqrt(root)) / a)
+	return from + way * enter if enter <= leave else Vector3.INF
 
 
 # Metres from a point to the nearest low part, 0 inside one, INF for a body without any.

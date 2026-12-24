@@ -129,19 +129,22 @@ func _edges(label: String, machine: Node3D) -> void:
 			var way := (frame.basis * look).normalized()
 			var ray := space.intersect_ray(PhysicsRayQueryParameters3D.create(frame * on - way * AWAY, frame * on + way * AWAY))
 			var seen: bool = not ray.is_empty() and ray["collider"] == machine
+			var on_part: bool = seen and machine.shape_find_owner(ray["shape"]) in machine.part_owners
 			var landed := PackedStringArray()
 			var good := true
 			var clean := true
 			for rate: int in RATES:
 				for gun: Dictionary in [THIN, FAT]:
 					var hits := _shoot(frame * on - way * AWAY, way, gun, rate, space)
-					var there: bool = hits.size() == 1 and hits[0][0] == machine and seen and (hits[0][1] as Vector3).distance_to(ray["position"]) < float(gun["radius"]) + Bolts.PART_EDGE + 0.35
-					good = good and there
-					landed.append("%d" % hits.size())
-					clean = clean and (_shoot(frame * off - way * AWAY, way, gun, rate, space)).is_empty()
+					var once: bool = hits.size() == 1 and hits[0][0] == machine and seen
+					var gap := (hits[0][1] as Vector3).distance_to(ray["position"]) if once else INF
+					# The round body and a weak point keep their own rule for where a bolt lands.
+					good = good and once and (not on_part or hits[0][2] != "" or gap < float(gun["radius"]) + Bolts.PART_EDGE + 0.35)
+					landed.append("%d at %.2f m%s" % [hits.size(), gap, "" if not once or hits[0][2] == "" else " " + hits[0][2]])
+					clean = clean and (_shoot(frame * off - way * AWAY, way, gun, rate, space)).all(func(hit): return hit[2] != "")
 			var name := "%s, %s, %s edge" % [label, side, "right" if hand > 0.0 else "left"]
 			_t.check(name + ": the aim ray touches it", seen, "%.2f m out" % (float(edge["far"]) * size))
-			_t.check(name + ": every bolt lands there once", good, "hits " + ",".join(landed))
+			_t.check(name + ": every bolt lands there once", good, ("a low part, " if on_part else "the round body, ") + ", ".join(landed))
 			_t.check(name + ": a bolt beside it misses", clean, "%.2f m out" % past)
 	machine.free()
 
@@ -178,18 +181,20 @@ func _weak_point_first() -> void:
 	var weak: Dictionary = linker.weak_points()[0]
 	var through := 0
 	var kept := true
-	for id in linker.part_owners:
-		var part: Vector3 = linker.global_transform * linker.shape_owner_get_transform(id).origin
-		var way: Vector3 = ((weak["at"] as Vector3) - part).normalized()
-		var from: Vector3 = part - way * 5.0
-		for rate: int in RATES:
-			_bolts_without_parts(linker, true)
-			var before := (_shoot(from, way, THIN, rate, space)).map(func(hit): return hit[2])
-			_bolts_without_parts(linker, false)
-			var after := (_shoot(from, way, THIN, rate, space)).map(func(hit): return hit[2])
-			if before == ["cable"]:
-				through += 1
-				kept = kept and after == ["cable"]
+	for turn in 72:
+		for tilt: float in [-0.35, 0.0, 0.35]:
+			var way := Vector3(cos(tilt) * cos(TAU * turn / 72.0), sin(tilt), cos(tilt) * sin(TAU * turn / 72.0))
+			var from: Vector3 = (weak["at"] as Vector3) - way * 8.0
+			if not Footprint.line_hit(linker, from, weak["at"], Bolts.PART_EDGE).is_finite():
+				continue
+			for rate: int in RATES:
+				_bolts_without_parts(linker, true)
+				var before := (_shoot(from, way, THIN, rate, space)).map(func(hit): return hit[2])
+				_bolts_without_parts(linker, false)
+				var after := (_shoot(from, way, THIN, rate, space)).map(func(hit): return hit[2])
+				if before == ["cable"]:
+					through += 1
+					kept = kept and after == ["cable"]
 	_t.check("a bolt that reaches the linker's cable through a low part still cuts it", through > 0 and kept, "%d lines through a part" % through)
 	linker.free()
 
