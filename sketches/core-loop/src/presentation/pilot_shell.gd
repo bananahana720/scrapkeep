@@ -10,6 +10,14 @@ static func key_of(pilot_id: String) -> String:
 	return String(ALIASES.get(pilot_id, pilot_id))
 
 
+# What the ball of this pilot is made of, for whoever reads it in beforehand.
+static func files(pilot: String) -> Array[String]:
+	var painter := HeroAssets.previewing()
+	var out: Array[String] = painter.files_of(pilot)
+	painter.free()
+	return out
+
+
 # Empty, and `holder` as it was, where a model is missing or brings something solid along.
 static func seat(holder: Node3D, pilot: String, color: Color) -> Dictionary:
 	var painter := HeroAssets.previewing()

@@ -618,6 +618,11 @@ func ensure_built() -> void:
 			_far_land().finish()
 
 
+# What it reads, in the order it needs it. The far land has its own file, which a worker unpacks.
+static func files() -> Array[String]:
+	return WorldSurface.files(Ground.ID) + Ground.files() + Yard.files()
+
+
 # Makes one more piece of Camp, true once all of it stands. The title makes one a frame, so that
 # walking in costs no wait; whoever walks in earlier gets the rest at once.
 func build_a_little() -> bool:
@@ -631,7 +636,7 @@ func build_a_little() -> bool:
 		land = Ground.new()
 		root.add_child(land)
 		yard = Yard.new()
-		for path: String in WorldSurface.files(Ground.ID) + Ground.files() + Yard.files():
+		for path: String in files():
 			_to_build.append(_read_in.bind(path))
 		# Early, because it is unpacked on a worker while the rest goes up.
 		_to_build.append(_raise_horizon)

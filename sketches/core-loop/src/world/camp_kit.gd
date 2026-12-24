@@ -97,15 +97,34 @@ static func _glowing(row: Array) -> Material:
 	return made
 
 
+# The scans all of this wears, each once, for whoever reads them in beforehand.
+static func files() -> Array[String]:
+	var out: Array[String] = [SCRAP, CLOTH]
+	for row: Array in MATERIALS.values():
+		for path in _scans(row):
+			if path not in out:
+				out.append(path)
+	return out
+
+
+# Relief, roughness and, but for cloth, the look.
+static func _scans(row: Array) -> Array[String]:
+	var out: Array[String] = [PBR % [row[0], "normal"], PBR % [row[0], "roughness"]]
+	if row.size() <= 5:
+		out.append(PLATE if row[0] == "nb3_rusted_salvaged_plate_worn" else PBR % [row[0], "albedo"])
+	return out
+
+
 static func _scanned(row: Array, vertical_grain := false, dirty := true) -> Material:
 	var cloth := row.size() > 5
 	var made := ShaderMaterial.new()
+	var scans := _scans(row)
 	made.shader = load(CLOTH if cloth else SCRAP)
 	if not cloth:
-		made.set_shader_parameter("look", load(PLATE if row[0] == "nb3_rusted_salvaged_plate_worn" else PBR % [row[0], "albedo"]))
+		made.set_shader_parameter("look", load(scans[2]))
 		made.set_shader_parameter("vertical_grain", vertical_grain)
-	made.set_shader_parameter("relief", load(PBR % [row[0], "normal"]))
-	made.set_shader_parameter("rough", load(PBR % [row[0], "roughness"]))
+	made.set_shader_parameter("relief", load(scans[0]))
+	made.set_shader_parameter("rough", load(scans[1]))
 	var tint: Color = row[2].srgb_to_linear()
 	made.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	made.set_shader_parameter("tile_m", row[1])

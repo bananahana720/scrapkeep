@@ -80,10 +80,11 @@ func pieces(under: Node3D, land) -> Array[Callable]:
 	return out
 
 
-# The files the plants are made of, for whoever reads them in beforehand.
+# The files all this is made of, for whoever reads them in beforehand.
 static func files() -> Array[String]:
 	var out: Array[String] = [STOVE, STOVE_THINGS, CUP, CLOCK, LOW_STOOL]
 	out.append_array(TINS)
+	out.append_array(Kit.files())
 	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
 		var model: String = Flora.Rows.SPECIES[stand[0]].model
 		if model not in out:

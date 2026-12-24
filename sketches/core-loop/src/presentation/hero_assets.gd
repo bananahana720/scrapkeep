@@ -2482,6 +2482,22 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 	return {"pilot": pilot, "animator": animator}
 
 
+# The models of a ball at its first weight with its pilot, for whoever reads them in beforehand.
+func files_of(pilot: String) -> Array[String]:
+	var out: Array[String] = []
+	var look := ball_look()
+	for path in shell_layers(pilot, "", _assets()) + [String(WEAPONS.get(pilot, ""))]:
+		if path != "":
+			out.append(path)
+	if BallLooks.PLATED.has(look):
+		out.append_array([String(BallLooks.LOOKS[look]), BallLooks.COCKPIT])
+	if CraftBall.worn(look, pilot):
+		out.append_array(CraftBall.files(pilot))
+	elif PILOTS.has(pilot):
+		out.append(ModelVariants.path(PILOTS[pilot]))
+	return out
+
+
 # Sit a fitted pilot down, as Camp does once the day's work is over.
 static func sit(pilot: Node3D, class_id: String, place: int) -> SkeletonModifier3D:
 	return SeatedPose.seat(pilot, class_id, place)

@@ -50,6 +50,7 @@ const ROUND_AT := 0.939
 const BALL := "res://assets/models/ball_%s.glb"
 const PILOT := "res://assets/models/pilot_%s_craft.glb"
 const ART := "res://assets/textures/characters/%s_%s.webp"
+const ART_KINDS := ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]
 const ARM_RATE := 14.0
 const ARM_FOLDED := deg_to_rad(155.0)
 const LAMP := Vector3(1.0, 0.84, 0.62) * 1.7
@@ -129,11 +130,19 @@ static func take_over(shell: Dictionary) -> Node3D:
 	return ball
 
 
+static func files(pilot: String) -> Array[String]:
+	var stem: String = KITS[pilot]
+	var out: Array[String] = [BALL % stem, PILOT % stem]
+	for kind in ART_KINDS:
+		out.append(ART % [stem, kind])
+	return out
+
+
 static func seat_pilot(pilot: String) -> Node3D:
 	var stem: String = KITS[pilot]
 	var model := (load(PILOT % stem) as PackedScene).instantiate() as Node3D
 	var art := {}
-	for kind in ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]:
+	for kind in ART_KINDS:
 		art[kind] = load(ART % [stem, kind])
 	model.set_meta(Crests.HAND_BUILT_META, true)
 	var worn_by := Surface.dress(model, art, {"fur": lamps(), "gear": lamps(), "eye": lamps().merged(EYES.get(stem, {}))})
