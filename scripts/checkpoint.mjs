@@ -8,6 +8,7 @@ import { REPO_ROOT, isMain, runPool as pool, writeJsonAtomic } from "./lib/cli.m
 import { gitOptional } from "./lib/git.mjs";
 import { godotStateEnv } from "./lib/godot-runtime.mjs";
 import { binary as GODOT } from "./sketch-smoke.mjs";
+import { claimState, settleState } from "./lib/run-state.mjs";
 
 export const root = REPO_ROOT;
 const sketch = path.join(root, "sketches", "core-loop");
@@ -488,7 +489,9 @@ async function runBots(outDir, seedCount) {
     for (let seed = 1; seed <= seedCount; seed++) {
       const dir = path.join(outDir, "bots", `${policy}-${seed}`);
       mkdirSync(dir, { recursive: true });
-      const env = godotStateEnv(path.join(dir, "state"));
+      const state = path.join(dir, "state");
+      claimState(state);
+      const env = godotStateEnv(state);
       jobs.push(async () => {
         const args = [
           "--headless",
@@ -507,6 +510,7 @@ async function runBots(outDir, seedCount) {
         const result = await runProcess(GODOT, args, { env, cwd: root });
         writeFileSync(path.join(dir, "log.txt"), result.output);
         const bot = readNdjson(path.join(dir, "bots.ndjson"))[0];
+        settleState(state, { ok: result.code === 0 && Boolean(bot), text: result.output });
         const lines = readNdjson(path.join(dir, "runs.ndjson"));
         if (!bot)
           return {
@@ -531,11 +535,14 @@ async function runBots(outDir, seedCount) {
 
 function ensureImported(outDir) {
   if (existsSync(path.join(sketch, ".godot", "imported"))) return;
-  spawnSync(GODOT, ["--headless", "--editor", "--import", "--quit", "--path", sketch], {
-    env: godotStateEnv(path.join(outDir, "import-state")),
+  const state = path.join(outDir, "import-state");
+  claimState(state);
+  const ran = spawnSync(GODOT, ["--headless", "--editor", "--import", "--quit", "--path", sketch], {
+    env: godotStateEnv(state),
     encoding: "utf8",
     timeout: 600_000,
   });
+  settleState(state, { ok: ran.status === 0, text: ran.stderr });
 }
 
 async function runPerf(outDir) {
@@ -558,11 +565,14 @@ async function runPerf(outDir) {
     `--out=${out}`,
   ];
   const load = os.loadavg();
+  const state = path.join(outDir, "perf-state");
+  claimState(state);
   const result = await runProcess("claude-open", args, {
-    env: { ...godotStateEnv(path.join(outDir, "perf-state")), CLAUDE_OPEN_WAIT: "1" },
+    env: { ...godotStateEnv(state), CLAUDE_OPEN_WAIT: "1" },
   });
   writeFileSync(path.join(outDir, "perf-claude-open.txt"), result.output);
   const bench = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null;
+  settleState(state, { ok: result.code === 0 && Boolean(bench), text: result.output });
   return { bench, load };
 }
 
