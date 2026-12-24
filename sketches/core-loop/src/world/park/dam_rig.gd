@@ -12,7 +12,6 @@ const SEEK_EVERY := 0.5
 const Augments := preload("res://src/movement/augments.gd")
 
 const REACTOR := "res://src/combat/warden_reactor.gd"
-const FlashGuard := preload("res://src/core/flash_guard.gd")
 const DamWater := preload("res://src/world/park/dam_water.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const RIVER := preload("res://src/world/park/river.gdshader")
@@ -39,7 +38,6 @@ var props
 var _elapsed := 0.0
 var _water: MeshInstance3D
 var _pour: MeshInstance3D
-var _reflection: Decal
 var _edge: ShaderMaterial
 var _surface: ShaderMaterial
 var _lake: MeshInstance3D
@@ -118,19 +116,6 @@ func release_gates(ride, heading: Vector3) -> void:
 		var foot := _pours_at(ride)
 		_races[0].global_position = ride.foot + Vector3(foot, _path_y(ride.sample_path(foot), foot) + 0.5, 0.0)
 		return
-	# Project reflected foam onto the actual sloping yard. No stage-owned
-	# runtime lights can survive the Forward+ terrain handoff.
-	var pool := GradientTexture2D.new()
-	pool.fill = GradientTexture2D.FILL_RADIAL
-	pool.fill_from = Vector2(0.5, 0.5)
-	pool.fill_to = Vector2(0.5, 1.0)
-	pool.gradient = Gradient.new()
-	pool.gradient.colors = PackedColorArray([Color("63e6e2"), Color.BLACK])
-	_reflection = Decal.new()
-	_reflection.size = Vector3(18, 36, 26)
-	_reflection.texture_emission = pool
-	_reflection.emission_energy = 0.0
-	_water.add_child(_reflection)
 	var crown: Vector3 = ride.foot + Vector3(0.0, ride.rise, ride.run)
 	_lake.global_transform = Transform3D(Basis.IDENTITY, crown + Vector3(0.0, -1.5, 92.0))
 	var course := Basis(Vector3.UP, atan2(heading.x, heading.z))
@@ -213,14 +198,6 @@ func reset_gates() -> void:
 	set_physics_process(true)
 	openness = 0.0
 	pose(null, 0.0)
-
-
-func reflect_surge(at: Vector3, velocity: Vector3) -> void:
-	if not is_instance_valid(_reflection):
-		return
-	var ahead := Vector3(velocity.x, 0, velocity.z).normalized()
-	_reflection.global_position = at + ahead * 7.0 + Vector3.UP * 3.0
-	_reflection.emission_energy = FlashGuard.emit(1.4) * smoothstep(BREAKTHROUGH, BREAKTHROUGH + 0.5, _elapsed) * (1.0 - smoothstep(BREAKTHROUGH + 1.5, BREAKTHROUGH + 3.2, _elapsed))
 
 
 func _open_river(delta: float) -> void:
