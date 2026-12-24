@@ -1,11 +1,9 @@
 extends RefCounted
 
 const Glyph := preload("res://assets/shaders/fx_glyph.gdshader")
-const KillMark := preload("res://src/presentation/kill_mark.gd")
 
 var _meter: Node3D
 var _effects: Node3D
-var _marks: Node3D
 
 
 func _init(world: Node) -> void:
@@ -13,7 +11,6 @@ func _init(world: Node) -> void:
 		return
 	_meter = world.get_node_or_null("PlayerFxRoot/DunkGlow")
 	_effects = world.get_node_or_null("PresentationFx")
-	_marks = world.get_node_or_null("PresentationFx/KillMark")
 
 
 func seat_meter(center: Vector3) -> void:
@@ -53,10 +50,6 @@ func plant(at: Vector3, normal: Vector3, strength: float) -> void:
 				node.global_position = floor_hit
 			elif strength >= 0.65:
 				_spread_glyph(node, center, axis, floor_hit, reach)
-	if strength >= 0.65 and is_instance_valid(_marks):
-		for mark in _marks.get_children():
-			if mark.visible and mark.global_position.is_equal_approx(center + axis * 0.25) and mark.material_override.get_shader_parameter("mode") == KillMark.MODE_SHOCKWAVE:
-				mark.global_position = floor_hit - reach * 1.19
 
 
 static func _spread_glyph(node: Node3D, center: Vector3, axis: Vector3, floor_hit: Vector3, reach: Vector3) -> void:

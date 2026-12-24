@@ -2,6 +2,7 @@ extends Node3D
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Elements := preload("res://src/build/elements.gd")
+const BlowRing := preload("res://src/core/blow_ring.gd")
 const Dynamo := preload("res://src/build/fusion_dynamo.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -61,7 +62,7 @@ void vertex() {
     ball_view = (VIEW_MATRIX * vec4(focus_ball.xyz, 1.0)).xyz;
     spoke = normalize(VERTEX.xz);
     rim = clamp((length(VERTEX.xz) - 0.9) * 10.0, 0.0, 1.0);
-    VERTEX.xz = spoke * mix(0.76, 1.0, rim);
+    VERTEX.xz = spoke * mix(0.93, 1.0, rim);
     VERTEX.y *= 1.55;
 }
 
@@ -1680,8 +1681,9 @@ func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void
 	# Leave the first contact clear when several reactions share a frame.
 	if not _puffs.is_empty() and first == second and not MotionPrefs.reduced_motion:
 		color.a *= 0.42
-	var tint := Color(color, FlashGuard.info(color.a))
+	var tint := BlowRing.colour(Color(color, FlashGuard.info(color.a)))
 	var partner: Color = ELEMENT_COLOURS.get(second, color) if second != first else color
+	partner = BlowRing.colour(partner)
 	node.set_instance_shader_parameter(&"wave", tint)
 	node.set_instance_shader_parameter(&"partner", Color(partner, tint.a))
 	node.set_instance_shader_parameter(&"forms", Vector2(main, wave_form(second, color)))
@@ -1691,7 +1693,20 @@ func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void
 		node.position = at
 	var turn := 0.0 if main == WAVE_FORMS.frost else (0.88 if main == WAVE_FORMS.kinetic else -0.32)
 	_pose_wave(node, radius, turn, 0.0)
-	_puffs.append({"node": node, "left": PUFF_SECONDS, "grow": radius, "turn": turn})
+	var ring := {"node": node, "left": PUFF_SECONDS, "grow": radius, "turn": turn}
+	_puffs.append(ring)
+	if not BlowRing.take(at, radius, _drop_puff.bind(ring)):
+		_drop_puff(ring)
+
+
+func _drop_puff(puff: Dictionary) -> void:
+	var index := _puffs.find(puff)
+	if index < 0:
+		return
+	_puffs.remove_at(index)
+	var node: MeshInstance3D = puff.node
+	node.visible = false
+	_puff_pool.append(node)
 
 
 static func _pose_wave(node: MeshInstance3D, radius: float, turn: float, age: float) -> void:

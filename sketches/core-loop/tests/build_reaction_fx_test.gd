@@ -4,6 +4,7 @@ const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Vanes := preload("res://src/presentation/active_fx.gd")
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
 const Field := preload("res://src/build/element_field.gd")
+const BlowRing := preload("res://src/core/blow_ring.gd")
 const Elements := preload("res://src/build/elements.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -379,6 +380,7 @@ func _check_field() -> void:
 	var pairs := {}
 	for key: String in Elements.all_fusions():
 		var tint: Color = Field.ELEMENT_COLOURS[key.get_slice("+", 0)]
+		BlowRing.reset_for_tests()
 		field.flash_ring(CENTER, 5.0, tint, key if not plant else "arc")
 		var wave := field.get_child(-1) as MeshInstance3D
 		var forms: Vector2 = wave.get_instance_shader_parameter(&"forms")
@@ -387,10 +389,12 @@ func _check_field() -> void:
 	checks.eq("six fusion recipes", pairs.size(), 6)
 	field.advance(0.5)
 	for hz in [60, 90, 120]:
+		BlowRing.reset_for_tests()
 		field.flash_ring(CENTER, 5.0, Field.HEAT, "heat+arc" if plant else "heat")
 		var wave := field.get_child(0) as MeshInstance3D
 		checks.check("routine pulse stays small at %d Hz" % hz, wave.scale.x < 2.0 and wave.get_instance_shader_parameter(&"wave").a < 0.7)
 		field.advance(0.5)
+		BlowRing.reset_for_tests()
 		field.flash_ring(CENTER, 5.0, Field.HEAT, "heat+arc")
 		if plant:
 			wave.scale = Vector3.ONE
@@ -407,6 +411,7 @@ func _check_field() -> void:
 		field.advance(0.5)
 	MotionPrefs.reduced_motion = true
 	FlashGuard.on = true
+	BlowRing.reset_for_tests()
 	field.flash_ring(CENTER, 5.0, Field.HEAT)
 	var still := field.get_child(0) as MeshInstance3D
 	var tint: Color = still.get_instance_shader_parameter(&"wave")

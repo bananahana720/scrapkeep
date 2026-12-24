@@ -1,6 +1,7 @@
 extends Node3D
 
 const BlastWeight := preload("res://src/combat/blast_weight.gd")
+const BlowRing := preload("res://src/core/blow_ring.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Density := preload("res://src/presentation/density.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -216,7 +217,9 @@ func watch_ball(ball_at: Callable) -> void:
 
 
 func shockwave(at: Vector3, radius: float, color: Color) -> void:
-	_add_flair({"kind": "quake", "at": at, "radius": radius, "color": color}, PAYOFF_ALPHA, PAYOFF_LIFE, PAYOFF_CAP)
+	var entry := {"kind": "quake", "at": at, "radius": radius, "color": BlowRing.colour(color)}
+	if BlowRing.take(at, radius, func() -> void: _flair.erase(entry)):
+		_add_flair(entry, PAYOFF_ALPHA, PAYOFF_LIFE, PAYOFF_CAP)
 
 
 static func is_bit_mark(entry: Dictionary) -> bool:
@@ -511,8 +514,7 @@ static func flair_lines(entry: Dictionary) -> Array:
 		"quake":
 			var radius := float(entry["radius"])
 			var eased := 1.0 - pow(1.0 - grown, 2.0)
-			_circle(out, at, radius * lerpf(0.3, 0.92, eased), color)
-			_circle(out, at, radius, color.darkened(0.25))
+			_circle(out, at, radius * lerpf(0.3, 1.0, eased), color)
 	return out
 
 

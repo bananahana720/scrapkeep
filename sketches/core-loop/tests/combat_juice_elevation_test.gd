@@ -7,6 +7,10 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
+const BlowRing := preload("res://src/core/blow_ring.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
+const Effects := preload("res://src/combat/effects.gd")
+const ElementField := preload("res://src/build/element_field.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const Streak := preload("res://src/presentation/streak.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
@@ -39,6 +43,7 @@ func _make_vfx() -> Vfx:
 func _run() -> void:
 	_check_damage_numbers()
 	_check_fusions_and_shockwaves()
+	_check_blow_rings()
 	_check_shift_over_and_budget()
 	_check_streak_and_chain_counter()
 	FlashGuard.on = false
@@ -112,6 +117,66 @@ func _check_damage_numbers() -> void:
 	layer.queue_free()
 
 
+func _rings_shown(vfx: Vfx) -> Array:
+	return vfx._glyphs.filter(func(slot: Dictionary) -> bool: return slot["node"].visible and slot["fx_mode"] == "ring")
+
+
+func _check_blow_rings() -> void:
+	OwnFx.reset_for_tests()
+	var vfx := _make_vfx()
+	var wall := Vector3(1.0, BallState.MAX_SLOPE_DOT * 0.5, 0.0).normalized()
+	var upright: Array = []
+	var not_thin: Array = []
+	var place := 0
+	for kind: String in Vfx.BLOW_RINGS:
+		var shape := "wave" if kind == "element_resolved" else "ring"
+		place += 1
+		var at := Vector3.RIGHT * 20.0 * place
+		if not vfx.glyph(kind, at, 1.0, 5.0, 0.3, wall, shape).is_empty():
+			upright.append(kind)
+		var flat := vfx.glyph(kind, at + Vector3.BACK * 20.0, 1.0, 5.0, 0.3, Vector3.UP, shape)
+		var node: MeshInstance3D = flat.get("node")
+		if node == null or node.basis.y.normalized().dot(Vector3.UP) < 0.99 \
+				or node.get_instance_shader_parameter(&"thin") != 1.0 \
+				or not Color(node.get_instance_shader_parameter(&"tint")).is_equal_approx(Color(flat["color"], 1.0)):
+			not_thin.append(kind)
+	_t.check("no blow's ring stands up on a wall or a plate", upright.is_empty(), str(upright))
+	_t.check("on level ground every blow's ring lies flat, thin", not_thin.is_empty(), str(not_thin))
+	vfx.clear()
+	BlowRing.reset_for_tests()
+	var here := Vector3(0.0, 0.0, 300.0)
+	vfx.impact_shockwave(here, 34.0, wall, Palette.AMBER, "dunk_shockwave")
+	_t.eq("a shockwave off a wall draws no ring", _rings_shown(vfx).size(), 0)
+	var plain := vfx.glyph("core_gained", here, 0.6, 3.0, 0.45, wall, "ring")
+	_t.check("a reward's ring is not a blow's", not plain.is_empty() and plain["node"].get_instance_shader_parameter(&"thin") == 0.0)
+	vfx.clear()
+	OwnFx.reset_for_tests()
+	BlowRing.reset_for_tests()
+	var effects := Effects.new()
+	root.add_child(effects)
+	var field := ElementField.new()
+	root.add_child(field)
+	field.setup(null)
+	field.set_process(false)
+	# One slam: a small reaction ring first, then the slam's own reach, then a smaller burst.
+	field.flash_ring(here, 3.0, ElementField.HEAT)
+	vfx.glyph("slammed", here, 1.0, 8.0, 0.3, Vector3.UP, "ring")
+	effects.shockwave(here + Vector3.UP * 0.5, 4.0, Palette.ARC)
+	var waves := field.get_children().filter(func(child: Node) -> bool: return child is MeshInstance3D and child.visible)
+	_t.check("one blow shows one ring, the widest",
+		_rings_shown(vfx).size() == 1 and waves.is_empty() and effects.live_mark_count() == 0,
+		"glyph %d reaction %d burst %d" % [_rings_shown(vfx).size(), waves.size(), effects.live_mark_count()])
+	vfx.clear()
+	OwnFx.reset_for_tests()
+	BlowRing.reset_for_tests()
+	effects.shockwave(here, 4.0, Palette.ARC)
+	effects.shockwave(here + Vector3.RIGHT * 30.0, 4.0, Palette.ARC)
+	_t.eq("two blows apart keep a ring each", effects.live_mark_count(), 2)
+	effects.free()
+	field.free()
+	BlowRing.reset_for_tests()
+
+
 func _check_fusions_and_shockwaves() -> void:
 	_t.eq("six fusion signatures defined", Vfx.FUSION_SIGNATURES.size(), 6)
 	_t.eq("fusion_key normalizes element order", Vfx.fusion_key("kinetic+heat"), "heat+kinetic")
@@ -156,13 +221,9 @@ func _check_fusions_and_shockwaves() -> void:
 	OwnFx.reset_for_tests()
 	var slow_wave := vfx.impact_shockwave(Vector3.ZERO, 16.0, Vector3.UP, Palette.AMBER, "dunk_shockwave")
 	var fast_wave := vfx.impact_shockwave(Vector3.ZERO, 34.0, Vector3.UP, Palette.AMBER, "dunk_shockwave")
-	var wave_idx: int = (vfx.kill_mark._next - 1 + KillMark.POOL) % KillMark.POOL
-	var wave_slot: Dictionary = vfx.kill_mark._slots[wave_idx]
-	_t.check("high-speed dunk shockwave scales with speed and fires MODE_SHOCKWAVE",
-		int(wave_slot["mode"]) == KillMark.MODE_SHOCKWAVE
-		and float(fast_wave["radius"]) > float(slow_wave["radius"])
+	_t.check("a faster dunk reaches further",
+		float(fast_wave["radius"]) > float(slow_wave["radius"])
 		and float(fast_wave["intensity"]) > float(slow_wave["intensity"])
-		and int(vfx.kill_mark.spawned.get("shockwave", 0)) == 2
 		and int(vfx.spawned.get("dunk_shockwave", 0)) == 2)
 	OwnFx.reset_for_tests()
 	var drawn := []
@@ -171,13 +232,6 @@ func _check_fusions_and_shockwaves() -> void:
 		vfx.impact_shockwave(Vector3.RIGHT * 60.0 * drawn.size(), 34.0, Vector3.UP, Palette.AMBER, kind)
 		drawn.append(int(vfx.spawned.get("shockwave_glyph", 0)) - before)
 	_t.check("what breaks gets the ring alone, no star and no sparks", drawn[0] > 1 and drawn[1] == 1, str(drawn))
-	var sw_start := KillMark.shape_at(0.05, KillMark.MODE_SHOCKWAVE, false)
-	var sw_late := KillMark.shape_at(0.75, KillMark.MODE_SHOCKWAVE, false)
-	var sw_still := KillMark.shape_at(0.5, KillMark.MODE_SHOCKWAVE, true)
-	_t.check("shockwave expands over life and honours reduced motion",
-		float(sw_late["scale"]) > float(sw_start["scale"])
-		and float(sw_late["alpha"]) < float(sw_start["alpha"])
-		and float(sw_still["scale"]) < float(KillMark.shape_at(0.5, KillMark.MODE_SHOCKWAVE, false)["scale"]))
 	_t.eq("kill_mark allocates zero extra slots during fusions and shockwaves", vfx.kill_mark._slots.size(), slots_before)
 	vfx.clear()
 	vfx.root.queue_free()

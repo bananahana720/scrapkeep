@@ -11,7 +11,6 @@ const BURST_HOLE := 0.58
 const RING_HOLE := 0.74
 const CARD_LIFE := 0.9
 const FUSION_LIFE := 0.3
-const SHOCKWAVE_LIFE := 0.3
 const POP := 0.16
 const OVERSHOOT := 1.05
 const FUSION_OVERSHOOT := 1.08
@@ -25,7 +24,6 @@ const SCREEN_CAP := 0.2
 const MODE_BURST := 0
 const MODE_CARD := 1
 const MODE_FUSION := 2
-const MODE_SHOCKWAVE := 3
 
 const _SHADER := """
 shader_type spatial;
@@ -154,23 +152,6 @@ vec4 fusion(vec2 p) {
 	return vec4(mix(body, INK, outer_ink), seal_alpha);
 }
 
-vec4 shockwave(vec2 p) {
-	float r = length(p);
-	float a = atan(p.y, p.x);
-	float front = mix(0.38, 0.95, progress);
-	float band = mix(0.13, 0.055, progress);
-	float rays = 0.5 + 0.5 * cos(16.0 * a);
-	float outer = front + band * (0.52 + 0.48 * pow(rays, 2.2));
-	float inner = max(0.08, front - band * 0.68);
-	if (r > outer || r < inner) {
-		return vec4(0.0);
-	}
-	vec3 body = mix(accent.rgb, tint.rgb * 1.24, smoothstep(inner, outer, r));
-	body = mix(body, vec3(1.0), clamp(heat * 0.85, 0.0, 1.0));
-	float keyline = step(outer - 0.045, r) + step(r, inner + 0.032);
-	return vec4(mix(body, INK, clamp(keyline, 0.0, 1.0)), 0.92);
-}
-
 void fragment() {
 	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
 	vec4 c = burst(p);
@@ -178,8 +159,6 @@ void fragment() {
 		c = card(p);
 	} else if (mode == 2) {
 		c = fusion(p);
-	} else if (mode == 3) {
-		c = shockwave(p);
 	}
 	if (c.a <= 0.0) {
 		discard;
@@ -195,7 +174,7 @@ const STAMP_CRISP := 1.35
 
 var stamp_crisp := STAMP_CRISP
 var reduced_motion := false
-var spawned := {"burst": 0, "card": 0, "fusion": 0, "shockwave": 0, "shift_over": 0}
+var spawned := {"burst": 0, "card": 0, "fusion": 0, "shift_over": 0}
 
 static var _shared_shader_cache: Shader
 var _slots: Array = []
@@ -274,14 +253,6 @@ func fusion_burst(at: Vector3, size: float, primary: Color, accent: Color, style
 	_bump_spawned("fusion")
 
 
-func shockwave(at: Vector3, size: float, tint: Color, accent := Palette.LEDGER_CREAM, governed := Vector3.ONE) -> void:
-	var slot: Dictionary = _slots[_next]
-	_next = (_next + 1) % POOL
-	_start(slot, at, size * governed.y, tint, SHOCKWAVE_LIFE * governed.z, MODE_SHOCKWAVE, governed.x,
-		accent, 0, 1.0)
-	_bump_spawned("shockwave")
-
-
 func clear() -> void:
 	for slot in _slots:
 		slot["t"] = 1.0
@@ -334,10 +305,6 @@ static func shape_at(t: float, mode: int, still := false) -> Dictionary:
 		var f_grow := f_top * ease(t / POP, 0.35) if t < POP else lerpf(f_top, 1.0, ease((t - POP) / (1.0 - POP), 0.5))
 		return {"scale": f_grow, "heat": FlashGuard.whiten(HEAT) * maxf(0.0, 1.0 - t / POP),
 			"alpha": 1.0 if t < 0.5 else 1.0 - (t - 0.5) / 0.5}
-	if mode == MODE_SHOCKWAVE:
-		var s_grow := lerpf(0.7, 1.1, t) if still else lerpf(0.45, 1.35, ease(t, 0.3))
-		return {"scale": s_grow, "heat": FlashGuard.whiten(HEAT * 0.7) * maxf(0.0, 1.0 - t / 0.25),
-			"alpha": 1.0 if t < 0.35 else 1.0 - (t - 0.35) / 0.65}
 	var top := 1.0 if still else OVERSHOOT
 	var grow := top * ease(t / POP, 0.4) if t < POP else lerpf(top, 1.0, ease((t - POP) / (1.0 - POP), 0.5))
 	return {"scale": grow, "heat": FlashGuard.whiten(HEAT) * maxf(0.0, 1.0 - t / POP),
@@ -369,7 +336,7 @@ func _draw(slot: Dictionary) -> void:
 	mat.set_shader_parameter("alpha", float(look["alpha"]) * float(slot["alpha"]))
 	mat.set_shader_parameter("crisp", stamp_crisp)
 	mat.set_shader_parameter("progress", t)
-	var spin_mult := 0.0 if reduced_motion else (1.4 if mode == MODE_FUSION else (0.5 if mode == MODE_SHOCKWAVE else 1.0))
+	var spin_mult := 0.0 if reduced_motion else (1.4 if mode == MODE_FUSION else 1.0)
 	mat.set_shader_parameter("turn", (CARD_TILT if mode == MODE_CARD else slot["seed"] + SPIN * spin_mult * t))
 
 

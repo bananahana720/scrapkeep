@@ -456,7 +456,7 @@
     "sketches/core-loop/tests/combat_cap_test.gd": 1,
     "sketches/core-loop/tests/combat_codex_test.gd": 51,
     "sketches/core-loop/tests/combat_delivered_damage_test.gd": 12,
-    "sketches/core-loop/tests/combat_juice_elevation_test.gd": 15,
+    "sketches/core-loop/tests/combat_juice_elevation_test.gd": 14,
     "sketches/core-loop/tests/combat_knockback_test.gd": 5,
     "sketches/core-loop/tests/combat_pin_step_target_test.gd": 2,
     "sketches/core-loop/tests/combat_ram_tint_test.gd": 2,

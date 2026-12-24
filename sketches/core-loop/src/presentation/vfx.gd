@@ -8,6 +8,7 @@ const Rows := preload("res://src/presentation/rows.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
+const BlowRing := preload("res://src/core/blow_ring.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
@@ -64,6 +65,8 @@ const KILL_MARK_M := 3.0
 ## The combo ring stands about two machines wide, so the machine inside it stays in sight.
 const FUSION_MARK_MAX_M := 3.2
 const BREAK_RING := "break_ring"
+## Glyphs whose ring is a blow's own. Reward and warning rings are not among them.
+const BLOW_RINGS := ["landed", "slammed", "mounted", "shockwave_glyph", "redline_blast", "sticky_detonated", "element_resolved"]
 const SHOCKWAVE_MIN_SPEED := 14.0
 const SHOCKWAVE_FULL_SPEED := 36.0
 const FUSION_SIGNATURES := {
@@ -531,9 +534,6 @@ func impact_shockwave(at: Vector3, speed: float, normal := Vector3.UP, tint := C
 	var axis := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
 	var radius := lerpf(2.8, 5.4, intensity) * (1.0 + MIGHT_GLYPH * might)
 	var governed := Density.live().apply(Density.class_of_kind("slammed"), 1.0, 1.0, 1.0)
-	if kill_mark != null and OwnFx.claim(2, at):
-		kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
-		kill_mark.shockwave(at + axis * 0.25, radius, primary, accent, governed)
 	glyph("shockwave_glyph", at + axis * 0.14, 0.9, radius * 1.18, lerpf(0.24, 0.36, intensity), axis, "ring", primary)
 	# What breaks flies as pieces of itself. A star of steel and sparks over it would say metal.
 	var bare := kind == BREAK_RING
@@ -757,6 +757,7 @@ instance uniform vec4 tint : source_color = vec4(1.0);
 instance uniform float alpha = 1.0;
 instance uniform float heat = 0.0;
 instance uniform float progress = 0.0;
+instance uniform float thin = 0.0;
 varying vec3 glyph_view;
 varying float v_rad;
 varying float v_ang;
@@ -783,6 +784,12 @@ void fragment() {
 	col = mix(col, ink_colour, clamp(ink_edge * 0.72, 0.0, 0.80));
 	float a = max(max(rim_lum * 0.90, body_band * 0.75), ink_edge * 0.55) * seg * edge_fade;
 	float lens_fade = smoothstep(2.2, 5.2, -glyph_view.z);
+	// A blow's ring is one thin line with an ink edge, and nothing inside it.
+	if (thin > 0.5) {
+		float line = smoothstep(0.68, 0.76, r) * (1.0 - smoothstep(0.96, 1.0, r));
+		col = mix(tint.rgb * 1.2, ink_colour, smoothstep(0.88, 0.93, r) * 0.7);
+		a = line * edge_fade;
+	}
 	ALBEDO = col;
 	ALPHA = clamp(alpha * a * lens_fade * horde_coverage(glyph_view, horde_ball_view), 0.0, 0.88);
 }
@@ -985,6 +992,12 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		color_override := Color(0, 0, 0, 0), priority_class := "") -> Dictionary:
 	if root == null or not root.is_inside_tree():
 		return {}
+	var silhouette: String = shape if shape != "" else Rows.shape(kind)
+	# A blow's ring lies on level ground. On a wall or a plate it would stand up, and the struck
+	# part answers there.
+	var blow_ring := kind in BLOW_RINGS and silhouette in ["ring", "wave"]
+	if blow_ring and facing.length_squared() > 0.0001 and facing.normalized().y <= BallState.MAX_SLOPE_DOT:
+		return {}
 	var resolved_class := priority_class if priority_class != "" else Density.class_of_kind(kind)
 	var is_governed := resolved_class in Density.GOVERNED_CLASSES
 	var root_node = ctx.get("root") if ctx != null else null
@@ -1015,7 +1028,6 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		governed = Vector3(governed.x * 0.65, governed.y * 0.78, governed.z * 0.75)
 	size_from *= governed.y
 	size_to *= governed.y
-	var silhouette: String = shape if shape != "" else Rows.shape(kind)
 	var slot: Dictionary = _glyphs[0]
 	for g in _glyphs:
 		if g["t"] >= 1.0:
@@ -1045,6 +1057,8 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	elif silhouette in ["ring", "wave"]:
 		slot["basis"] = slot["basis"].scaled_local(Vector3(1.0, 0.18, 1.0))
 	var color: Color = color_override if color_override.a > 0.0 else Rows.color(kind)
+	if blow_ring:
+		color = BlowRing.colour(color)
 	slot["color"] = color
 	slot["t"] = 0.0
 	slot["life"] = maxf(0.05, governed.z)
@@ -1071,6 +1085,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	if fx_mode == "ring":
 		node.material_override = _ring_mat
 		node.set_instance_shader_parameter(&"tint", Color(color.r, color.g, color.b, 1.0))
+		node.set_instance_shader_parameter(&"thin", 1.0 if blow_ring else 0.0)
 		node.set_instance_shader_parameter(&"progress", 0.0)
 	elif fx_mode == "flash":
 		node.material_override = _flash_mat
@@ -1093,6 +1108,9 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	node.visible = true
 	spawned[kind] = spawned.get(kind, 0) + 1
 	_draw_glyph(slot)
+	if blow_ring and not BlowRing.take(at, size_to, end_glyph.bind(slot, at)):
+		end_glyph(slot, at)
+		return {}
 	return slot
 
 
