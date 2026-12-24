@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
 const Reach := preload("res://src/combat/reach.gd")
 const Lit := preload("res://tests/support/lit.gd")
@@ -208,6 +209,9 @@ func _process(_delta: float) -> bool:
 	var mark: Rect2 = hud.danger_mark.rect()
 	_check("the HUD marks the ball inside a warning", hud.danger_mark.visible and is_equal_approx(hud.danger_mark.run, 0.5) and mark.has_area(),
 		"in play %s, ball in the ring %s, visible %s, run %.2f, mark %s" % [_game.flow.in_play(), over.contains(ball), hud.danger_mark.visible, hud.danger_mark.run, mark])
+	# A name stands only while it holds the one card, and a run begins with the stage's own card up.
+	_game.ctx.screen_busy.drop_all()
+	_game.ctx.screen_busy.claim(hud.PART_KEY, ScreenBusy.Rank.VICTORY)
 	hud.part_name.show_part("rivet_plating")
 	hud._process(0.0)
 	_check("a part's name stands on the mark", hud.part_name.rect().size.x > 0.0 and hud.part_name.rect().end.y <= mark.position.y,
@@ -220,7 +224,7 @@ func _process(_delta: float) -> bool:
 		and fitted.end.x <= cam.get_viewport().get_visible_rect().size.x and not fitted.intersects(mark), "name %s, cage right %.1f" % [fitted, right])
 	hud.part_name.show_part("boost_coil")
 	hud._process(0.0)
-	_check("a later part returns to the cage", hud.part_name.rect().position.x < right,
+	_check("a later part returns to the cage", hud.part_name.rect().has_area() and hud.part_name.rect().position.x < right,
 		"name %s, cage right %.1f" % [hud.part_name.rect(), right])
 	over.free()
 	_game.combat.near_miss.step(1.0 / 60.0)
