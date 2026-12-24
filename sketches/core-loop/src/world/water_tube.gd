@@ -67,9 +67,13 @@ const PUSH_REACH := 1.6
 const CURRENT_DRAG := 9.0
 const CURRENT_MAX := 90.0
 # The share of the water's speed that current holds. Above 1 it makes up what a hit took.
-const CURRENT_PACE := 1.25
-# A player whose held way lies this far against the run is braking.
+const CURRENT_PACE := 1.35
+# A player whose held way lies this far against the run is braking. The water then also takes a
+# fast ball down toward its carry pace, this hard a metre a second over it and this much at most:
+# with little grip under it the ball's own brake has nothing to push on.
 const BRAKING := 0.5
+const BRAKE_DRAG := 1.5
+const BRAKE_MAX := 40.0
 # The share of the grip left past the turn of a return tube, enough to brake and steer on.
 const FAR_GRIP := 0.25
 # How far the collar at a return tube's way out stands back from the bore.
@@ -760,7 +764,7 @@ func leaves(from: Vector3, to: Vector3) -> bool:
 	return course.leaves(from, to)
 
 
-# What the water adds to a ball that rests or creeps on it. It never slows a ball, and a ball
+# What the water adds to a ball that rests or creeps on it. It slows only a braking ball, and a ball
 # that climbs against the water only feels the wall. Only the upright leg of a return tube also
 # lifts a ball that has fallen away from the wall. `held` is the level way the player holds:
 # against a braking player a return tube's current only carries them through.
@@ -772,8 +776,10 @@ func push(ball: Vector3, velocity: Vector3, held := Vector3.ZERO) -> Vector3:
 	# Past the flare of a return tube the water is a current that holds its own pace: up the bend,
 	# over the top and back, a ball that stops pushing or pushes against it still goes through.
 	if course.return_m > 0.0 and s >= 0.0:
-		var pace := PUSH_UNTIL if held.dot(way) < -BRAKING else CURRENT_PACE
-		var lack := course.water * pace - velocity.dot(way)
+		if held.dot(way) < -BRAKING:
+			var over := course.water * PUSH_UNTIL - velocity.dot(way)
+			return way * (minf(over * CURRENT_DRAG, CURRENT_MAX) if over > 0.0 else maxf(over * BRAKE_DRAG, -BRAKE_MAX))
+		var lack := course.water * CURRENT_PACE - velocity.dot(way)
 		return way * clampf(lack * CURRENT_DRAG, 0.0, CURRENT_MAX)
 	if not _at_wall(ball):
 		return Vector3.ZERO
