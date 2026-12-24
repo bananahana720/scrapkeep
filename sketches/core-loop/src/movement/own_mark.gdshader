@@ -8,6 +8,8 @@ uniform float pull = 0.5;
 uniform vec3 ball = vec3(0.0);
 // The ball with its tools and its pilot. 0 draws everywhere.
 uniform float hull = 0.0;
+// What lies behind the ball is cut only this close to it. Its tools hide the rest themselves.
+uniform float behind = 0.0;
 // Gone nearer to the lens than x, whole from y on.
 uniform vec2 lens = vec2(0.0);
 
@@ -21,7 +23,9 @@ void vertex() {
 	vec3 seen = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(seen, 1.0);
 	float deep = length(seen);
-	vec4 nearer = PROJECTION_MATRIX * vec4(seen * (1.0 - min(pull, deep * 0.5) / max(deep, 0.001)), 1.0);
+	// Beside the ball a line is not pulled, or it would come out in front of the tools it lies behind.
+	float drawn = pull * (behind < hull ? smoothstep(hull, hull + 1.5, distance(at, ball)) : 1.0);
+	vec4 nearer = PROJECTION_MATRIX * vec4(seen * (1.0 - min(drawn, deep * 0.5) / max(deep, 0.001)), 1.0);
 	if (POSITION.w > 0.0 && nearer.w > 0.0) {
 		POSITION.z = nearer.z / nearer.w * POSITION.w;
 	}
@@ -32,7 +36,8 @@ void fragment() {
 	vec3 way = normalize(sight);
 	vec3 to_ball = ball - CAMERA_POSITION_WORLD;
 	float along = dot(to_ball, way);
-	if (hull > 0.0 && (along > 0.0 && length(to_ball - way * along) < hull || length(at - ball) < hull)) {
+	float room = length(sight) > along ? behind : hull;
+	if (hull > 0.0 && (along > 0.0 && length(to_ball - way * along) < room || length(at - ball) < hull)) {
 		discard;
 	}
 	ALBEDO = COLOR.rgb;

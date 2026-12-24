@@ -17,6 +17,8 @@ const EXTENT := 0.06
 const LINE_ALPHA := 0.9
 # The ball with its tools and its pilot: no mark is drawn inside it or across it.
 const HULL := 1.6
+# Its glass with the pilot in it. A line behind the ball shows from here on, where no tool stands before it.
+const GLASS := 1.15
 # Its tool points reach this far. An arrow starts beyond them and is cut in front of and behind them.
 const TOOLS := 2.2
 # A solid arrow comes up once its whole head stands this far clear of them, and goes when the head touches them again.
@@ -25,6 +27,9 @@ const HEAD_CLEAR := 0.15
 # every line. It stands out this far on each side.
 const PALE_FLOORS := ["park_pit"]
 const DARK_EDGE := 0.05
+# A lane with an open end at the ball ends in a head as wide as itself: its depth as a share of that width, and the
+# least and the most of it.
+const LANE_HEAD := Vector3(0.35, 0.5, 1.2)
 # A mark that starts nearer to the ground than DRAPE lies on it all along, in steps this long, as the shots do. One that
 # starts in the air stays there.
 const DRAPE_STEP := 1.5
@@ -197,6 +202,11 @@ func _has_breathing() -> bool:
 	return false
 
 
+# An open lane makes room for the ball, which rolls on.
+func _has_open() -> bool:
+	return ball_at.is_valid() and shapes.values().any(func(shape: Dictionary): return shape.has("open"))
+
+
 func _process(delta: float) -> void:
 	if _tris == null:
 		return
@@ -204,13 +214,14 @@ func _process(delta: float) -> void:
 		for mat in _materials:
 			mat.set_shader_parameter("ball", ball_at.call())
 			mat.set_shader_parameter("hull", TOOLS if mat == _materials[1] else HULL)
+			mat.set_shader_parameter("behind", TOOLS if mat == _materials[1] else GLASS)
 	if not _collapsing.is_empty():
 		_dirty = true
 		for layer in _collapsing.keys():
 			_collapsing[layer]["t"] += delta
 			if _collapsing[layer]["t"] >= COLLAPSE:
 				_collapsing.erase(layer)
-	if not _dirty and not _has_breathing():
+	if not _dirty and not _has_breathing() and not _has_open():
 		return
 	_dirty = false
 	_rebuild_count += 1
@@ -285,10 +296,19 @@ func _draw(shape: Dictionary, now: float) -> void:
 			var from: Vector3 = shape["from"]
 			var to: Vector3 = shape["to"]
 			var width: float = shape["width"]
-			if shape.has("full_to") and not to.is_equal_approx(shape["full_to"]):
-				_lane_outline(from, shape["full_to"], width, EXTENT, edge, true)
-			_lane_outline(from, to, width, EDGE, edge, dashed)
-			_lane_ticks(from, to, width, ticks, edge)
+			var full: bool = shape.has("full_to") and not to.is_equal_approx(shape["full_to"])
+			if shape.has("open"):
+				if full:
+					_open_lane(from, shape["full_to"], width, EXTENT, edge, true, shape["open"])
+				_open_lane(from, to, width, EDGE, edge, dashed, shape["open"])
+				if shape["open"] == "from":
+					var ahead := from.direction_to(to)
+					_lane_ticks(from + ahead * TOOLS, to - ahead * _lane_head(width), width, ticks, edge)
+			else:
+				if full:
+					_lane_outline(from, shape["full_to"], width, EXTENT, edge, true)
+				_lane_outline(from, to, width, EDGE, edge, dashed)
+				_lane_ticks(from, to, width, ticks, edge)
 			if look["cross"]:
 				_cross(to)
 		"arc":
@@ -444,6 +464,60 @@ func _lane_outline(from: Vector3, to: Vector3, width: float, stroke: float, colo
 			_ribbon(pair[0], pair[1], stroke, color)
 
 
+static func _lane_head(width: float) -> float:
+	return clampf(width * LANE_HEAD.x, LANE_HEAD.y, LANE_HEAD.z)
+
+
+# A lane with no bar across the ball's end. "from": it is aimed from the ball, begins beyond the tools and ends in a
+# head. "to": it is drawn in towards the ball, the head comes to it. "laid": it lies where the ball left it, no head.
+func _open_lane(from: Vector3, to: Vector3, width: float, stroke: float, color: Color, dashed: bool, open: String) -> void:
+	var length := from.distance_to(to)
+	var start := TOOLS if open == "from" else 0.0
+	var depth := 0.0 if open == "laid" else _lane_head(width)
+	# A surface with nothing in it is an error, so a lane with no room for a line leaves a point.
+	_triangle(from, from, from, Color(color, 0.0))
+	if length < start + depth:
+		return
+	var dir := from.direction_to(to)
+	var side := _lane_side(from, to) * width * 0.5
+	var foot := from + dir * start
+	var neck := to - dir * depth
+	var strokes := [[foot + side, neck + side], [foot - side, neck - side]]
+	if depth > 0.0:
+		strokes.append_array([[neck + side, to], [neck - side, to]])
+	else:
+		strokes.append([to + side, to - side])
+	if open == "to":
+		strokes.append([from + side, from - side])
+	for line in strokes:
+		for part in _beside_ball(line[0], line[1]):
+			if dashed:
+				_dashed(part[0], part[1], stroke, color)
+			else:
+				_ribbon(part[0], part[1], stroke, color)
+
+
+# The parts of a line that lie clear of the ball and its tools.
+func _beside_ball(a: Vector3, b: Vector3) -> Array:
+	var length := a.distance_to(b)
+	if not ball_at.is_valid() or length < 0.001:
+		return [[a, b]]
+	var way := (b - a) / length
+	var to_ball: Vector3 = ball_at.call() - a
+	var along := to_ball.dot(way)
+	var chord := TOOLS * TOOLS - (to_ball - way * along).length_squared()
+	if chord <= 0.0:
+		return [[a, b]]
+	var parts := []
+	var enters := along - sqrt(chord)
+	var leaves := along + sqrt(chord)
+	if enters > 0.0:
+		parts.append([a, a + way * minf(enters, length)])
+	if leaves < length:
+		parts.append([a + way * maxf(leaves, 0.0), b])
+	return parts
+
+
 static func _lane_side(from: Vector3, to: Vector3) -> Vector3:
 	var along := to - from
 	along.y = 0.0
@@ -464,7 +538,7 @@ func _lane_ticks(from: Vector3, to: Vector3, width: float, ticks: String, color:
 		return
 	var side := _lane_side(from, to)
 	var length := from.distance_to(to)
-	var d := maxf(1.0, length - TICKS_END)
+	var d := maxf(minf(1.0, length * 0.5), length - TICKS_END)
 	while d < length:
 		var at := from.lerp(to, d / length)
 		_tick(at + side * width * 0.5, side, ticks, color)

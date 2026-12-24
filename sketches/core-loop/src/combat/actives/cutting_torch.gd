@@ -139,7 +139,7 @@ func _commit() -> void:
 	for i in _beams:
 		var offset := 0.0 if _beams == 1 else lerpf(-0.5, 0.5, float(i) / float(_beams - 1)) * deg_to_rad(FAN_DEG) * float(_beams - 1)
 		var dir := heading.rotated(Vector3.UP, offset)
-		var lane := {"kind": "line", "from": from, "to": _reach(from, dir), "width": WIDTH, "fill": 0.0 if guiding else 1.0}
+		var lane := {"kind": "line", "from": from, "to": _reach(from, dir), "width": WIDTH, "fill": 0.0 if guiding else 1.0, "open": "from"}
 		lanes.append(lane)
 		ctx.player.indicator.set_shape(LAYER % i, ctx.player.yours(lane.duplicate()))
 		if not guiding:

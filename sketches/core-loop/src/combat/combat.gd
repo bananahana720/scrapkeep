@@ -27,6 +27,8 @@ const WearTrail := preload("res://src/combat/wear_trail.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const Indicator := preload("res://src/movement/indicator.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const Devices := preload("res://src/core/devices.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
@@ -153,6 +155,9 @@ const RANGE_MID_SQ := RANGE_MID_M * RANGE_MID_M
 
 # A laid strip that stands shorter than this wears no ticks: they would only flash by as beads.
 const TICKED_LIFE_S := 1.0
+# How long the dark crack of a smash stays in the floor after its half second of striking.
+const SLAM_CRACK_STAYS_S := 3.0
+const SLAM_CRACK_LIFT := 0.05
 const CANNON_BRACKET_M := 3.0
 
 var ctx
@@ -165,6 +170,8 @@ var _pike_count := 0
 var _pike_last := -INF
 var _strips: Array = []
 var _bells: Array = []
+# What the last smash crack is drawn with: the dark crack and its edge.
+var _slam_crack: Array[Node3D] = []
 var _verb_serial := 0
 var _reel_hits := {}
 var _reel_frame := -1
@@ -2674,15 +2681,17 @@ func _weapon_hit() -> float:
 	return p.damage * _damage_mod(weapon) if p != null else 0.0
 
 
-func _lay_strip(item: String, from: Vector3, to: Vector3, width: float, damage: float, life: float, knock: float) -> Dictionary:
+func _lay_strip(item: String, from: Vector3, to: Vector3, width: float, damage: float, life: float, knock: float, look := {}) -> Dictionary:
 	_verb_serial += 1
 	var shape: Dictionary = ctx.player.my_strike({"kind": "line", "from": from, "to": to, "width": width})
 	if life < TICKED_LIFE_S:
 		shape.erase("ticks")
+	shape.merge(look)
 	var strip := {"item": item, "layer": "verb_strip_%d" % _verb_serial, "damage": damage, "knock": knock,
 		"until": _clock + life, "struck": {}, "hits": 0, "source": "item_proc", "bits": 0,
 		"shape": shape}
-	ctx.player.indicator.set_shape(strip["layer"], strip["shape"])
+	if not shape.has("crack"):
+		ctx.player.indicator.set_shape(strip["layer"], shape)
 	_strips.append(strip)
 	_strike_strip(strip)
 	last_strip = strip
@@ -2722,7 +2731,15 @@ func _step_verb_items(enemies = null) -> void:
 				_toll(bell, enemies)
 
 
+func _drop_slam_crack() -> void:
+	for node in _slam_crack:
+		if is_instance_valid(node):
+			node.queue_free()
+	_slam_crack.clear()
+
+
 func _clear_verb_items() -> void:
+	_drop_slam_crack()
 	if ctx != null and ctx.player != null and ctx.player.indicator != null:
 		for record in _strips + _bells:
 			ctx.player.indicator.clear(String(record["layer"]))
@@ -2768,7 +2785,7 @@ func _on_wake_dash(dir: Vector3) -> void:
 	flat = flat.normalized() if flat.length() > 0.01 else _flat_aim()
 	var from := _ground_under(ctx.player.ball_position())
 	_lay_strip("dash_wake", from, from - flat * float(row.get("length", 4.0)), float(row.get("width", 2.0)),
-		float(row.get("mult", 0.4)) * _weapon_hit(), float(row.get("life", 1.5)), float(row.get("knock", 4.0)))
+		float(row.get("mult", 0.4)) * _weapon_hit(), float(row.get("life", 1.5)), float(row.get("knock", 4.0)), {"open": "laid"})
 
 
 func _note_reel(enemy: Node3D, dealt: float) -> void:
@@ -2806,9 +2823,14 @@ func _on_slam_crack(at: Vector3, strength: float, _flatness: float) -> void:
 	heading = heading.normalized() if heading.length() > 1.0 else _flat_aim()
 	var from := _ground_under(at)
 	var length := float(row.get("length", 8.0))
-	_lay_strip("slam_crack", from, from + heading * length, float(row.get("width", 2.5)),
+	var width := float(row.get("width", 2.5))
+	var strip := _lay_strip("slam_crack", from, from + heading * length, width,
 		float(row.get("mult", 0.5)) * punch_of("slam", Augments.SLAM_KNOCK * strength), float(row.get("life", 0.5)),
-		float(row.get("knock", 8.0)))
+		float(row.get("knock", 8.0)), {"crack": true})
+	_drop_slam_crack()
+	_slam_crack = Threat.split(ctx.root, from + heading * Indicator.TOOLS, from + heading * length, width, Palette.LEDGER_CREAM,
+		SLAM_CRACK_STAYS_S, SLAM_CRACK_LIFT, func(p: Vector3) -> float: return _floor_at(p + Vector3.UP).y)
+	strip["marks"] = _slam_crack
 	for along in row.get("props", [2.0, 4.5, 7.0]):
 		ctx.break_props(from + heading * minf(float(along), length), float(row.get("prop_radius", 2.5)), "faultline_cap")
 
@@ -4303,6 +4325,7 @@ func _step_cannon_paint() -> void:
 	var bracket_gap: float = bracket_norm * 1.6
 	var lane_shape := {"kind": "line", "from": from, "to": to, "full_to": to, "width": half * 2.0,
 		"color": color, "ticks": "lane", "fill": 1.0 if stage == WeaponDriver.SHOT_RAIL else 0.5}
+	_open_at_ball(lane_shape)
 	var offset := side * (half + bracket_gap)
 	# The brackets close in where the shot lands, away from the ball.
 	var bracket_from := to - heading * CANNON_BRACKET_M
@@ -4521,8 +4544,16 @@ func _cannon_line_geometry(fraction: float) -> Dictionary:
 			dir = Vector3(kit.anchor.x - ball.x, 0.0, kit.anchor.z - ball.z).normalized()
 			if dir.length() < 0.01:
 				dir = _flat_aim()
-	return ctx.player.yours({"kind": "line", "from": from, "to": from + dir * ahead,
-		"full_to": from + dir * ahead, "width": MindAttacks.LANE_HALF * 2.0, "fill": fraction})
+	return _open_at_ball(ctx.player.yours({"kind": "line", "from": from, "to": from + dir * ahead,
+		"full_to": from + dir * ahead, "width": MindAttacks.LANE_HALF * 2.0, "fill": fraction}))
+
+
+# A lane that starts under the ball has no bar there. One that starts at an anchor or a walked point keeps both ends.
+func _open_at_ball(shape: Dictionary) -> Dictionary:
+	var ball: Vector3 = ctx.player.ball_position()
+	if Vector2(shape["from"].x - ball.x, shape["from"].z - ball.z).length() < BallTuning.RADIUS:
+		shape["open"] = "from"
+	return shape
 
 
 func _cannon_line_body(target: Node3D, fraction: float, mult: float) -> void:
@@ -4955,7 +4986,7 @@ func _line_reel_geometry(f: float) -> Dictionary:
 	var ball: Vector3 = ctx.player.ball_position()
 	var kit = ctx.player.kit
 	var to: Vector3 = kit.anchor if kit.hooked else ball + _flat_aim() * ctx.player.grapple_range()
-	return ctx.player.yours({"kind": "line", "from": ball, "to": to, "width": 1.0, "full_to": to, "fill": f})
+	return ctx.player.yours({"kind": "line", "from": ball, "to": to, "width": 1.0, "full_to": to, "fill": f, "open": "from"})
 
 
 func _reset_cards() -> void:
@@ -5066,7 +5097,7 @@ func _line_geometry(f: float) -> Dictionary:
 	var from := _ground_under(ctx.player.ball_position())
 	var length := AbilityState.Gauge.scaled(f, Weapons.LINE_MIN, Weapons.LINE_MAX)
 	var shape: Dictionary = ctx.player.yours({"kind": "line", "from": from, "to": from + _flat_aim() * length, "width": Weapons.LINE_WIDTH,
-		"full_to": from + _flat_aim() * Weapons.LINE_MAX, "fill": f})
+		"full_to": from + _flat_aim() * Weapons.LINE_MAX, "fill": f, "open": "from"})
 	var points: Array = []
 	for charge in _caught_line(shape):
 		points.append(charge["pos"])

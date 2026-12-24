@@ -45,6 +45,10 @@ const CRACK_SHORT := 0.5
 const CRACK_LONG := 1.2
 const CRACK_JAG := 0.3
 const CRACK_RING_JAG := 0.12
+const SPLIT_STEP := 1.0
+const SPLIT_JAG := 0.28
+const SPLIT_HALF := 0.13
+const SPLIT_EDGE := 0.03
 const DUST_SECONDS := 0.35
 const DUST_ALPHA := 0.75
 const DUST_SIZE := 0.45
@@ -3055,6 +3059,53 @@ static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, grou
 		dust = func(age: float) -> Dictionary: return dust_at(puffs, age)
 	node.start(fill, d["tone"], crack, crack_alpha, dust, flash_life(not fill.is_empty(), not crack.is_empty(), not puffs.is_empty()))
 	return node
+
+
+# A crack that a blow of the player's opens along a line: crooked and dark, with splinters out to `width`, so what it
+# struck can be read. A thin edge of `tone` stands beside it for CRACK_SECONDS. It lies in the floor and covers nothing.
+static func split(parent: Node, from: Vector3, to: Vector3, width: float, tone: Color, stay: float, lift: float, ground: Callable) -> Array[Node3D]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i((from * 10.0).round()))
+	var dir := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	var length := dir.length()
+	dir = dir.normalized()
+	var side := Vector3.UP.cross(dir)
+	var steps := maxi(2, roundi(length / SPLIT_STEP))
+	var lines := []
+	var last := from
+	for i in range(1, steps + 1):
+		var t := float(i) / steps
+		var next := from + dir * length * t + side * (rng.randf_range(-SPLIT_JAG, SPLIT_JAG) if i < steps else 0.0)
+		var half := lerpf(SPLIT_HALF, CRACK_HALF, t)
+		lines.append([last, next, half])
+		if i < steps:
+			# One splinter to each side in turn, bent halfway, its tip on the edge of what the crack strikes.
+			var out := side * (1.0 if posmod(i, 2) == 0 else -1.0)
+			var tip := from + dir * (length * t + rng.randf_range(0.3, 0.7)) + out * width * 0.5
+			var mid := next.lerp(tip, 0.5) + dir * rng.randf_range(-0.2, 0.2)
+			lines.append([next, mid, CRACK_HALF])
+			lines.append([mid, tip, CRACK_HALF * 0.6])
+		last = next
+	var dark := PackedVector3Array()
+	var edge := PackedVector3Array()
+	for line in lines:
+		_seg(dark, line[0], line[1], line[2])
+		var beside: Vector3 = Vector3.UP.cross((line[1] - line[0]).normalized()) * (line[2] + SPLIT_EDGE)
+		_seg(edge, line[0] + beside, line[1] + beside, SPLIT_EDGE)
+		_seg(edge, line[0] - beside, line[1] - beside, SPLIT_EDGE)
+	var nodes: Array[Node3D] = []
+	for part in [[dark, Palette.CHARCOAL, stay], [edge, tone, CRACK_SECONDS]]:
+		var life: float = part[2]
+		var node := Flash.new()
+		node.centre = from.lerp(to, 0.5)
+		node.floor_y = from.y
+		node.lift = lift
+		node.ground = ground
+		parent.add_child(node)
+		node.start([], tone, [_mark("crack", "crack", part[1], part[0])],
+			func(age: float) -> float: return CRACK_ALPHA * clampf((life - age) / (life * 0.4), 0.0, 1.0), Callable(), life)
+		nodes.append(node)
+	return nodes
 
 
 static func flash_life(fill: bool, crack: bool, dust: bool) -> float:

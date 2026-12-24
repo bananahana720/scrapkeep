@@ -12,6 +12,8 @@ extends SceneTree
 # control: the naive version the rule exists to refuse, or the same scene without the item.
 
 const Palette := preload("res://src/core/palette.gd")
+const Indicator := preload("res://src/movement/indicator.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -429,6 +431,8 @@ func _check_faultline_hits() -> void:
 	await physics_frame
 	_struck.clear()
 	var warden_before: int = _combat._warden_slam_hits
+	# Unbatched, so the crack's own nodes hold what is drawn.
+	Threat.Painter.batching_enabled = false
 	_player._on_slammed(_player.ball_position(), 30.0, 1.0)
 	var strength: float = _player.slam_strength(30.0, 1.0)
 	var smash_punch: float = _combat.punch_of("slam", Augments.SLAM_KNOCK * strength)
@@ -440,8 +444,9 @@ func _check_faultline_hits() -> void:
 	var to: Vector3 = shape.get("to", Vector3.ZERO)
 	_t.near("the crack runs 8.0 m", Vector2(to.x - from.x, to.z - from.z).length(), 8.0, 0.0001)
 	_t.check("ahead along the ball's heading", (to - from).normalized().dot(aim) > 0.99, "")
-	_t.eq("it is the record the indicator draws", is_same(_player.indicator.last_shape.get(strip.get("layer", ""), {}), shape), true)
-	_t.eq("drawn in the cream of a strike, with no beads for its half second", [shape.get("color"), shape.has("ticks")], [Palette.LEDGER_CREAM, false])
+	_t.eq("no aiming mark lies over it", _player.indicator.last_shape.has(strip.get("layer", "")), false)
+	_crack_in_the_floor(strip, from, to, shape.get("width", 0.0))
+	Threat.Painter.batching_enabled = true
 	_t.check("the landing itself struck the machine ahead (a real smash)", not _hits(ahead, "slam").is_empty(), "")
 	_t.eq("the crack strikes the machine ahead once", _hits(ahead).size(), 1)
 	if not _hits(ahead).is_empty():
@@ -459,12 +464,46 @@ func _check_faultline_hits() -> void:
 	_t.eq("the machine is still struck once while the crack stands", _hits(ahead).size(), 1)
 	_t.eq("the crack lays nothing more and emits no smash", _combat._strips.size(), 1)
 	await _sim(0.3)
-	_t.check("after 0.5 s the crack and its drawing are gone", _combat._strips.is_empty() and not _player.indicator.shapes.has(strip.get("layer", "")), "")
+	_t.check("after 0.5 s the crack strikes no more", _combat._strips.is_empty() and not _player.indicator.shapes.has(strip.get("layer", "")), "")
 	# A feeble landing (strength under 0.05) cracks nothing, like the slam itself.
 	_struck.clear()
 	_game.events.slammed.emit(_player.ball_position(), 0.01, 0.0)
 	_t.eq("a landing too soft to slam cracks nothing", _combat._strips.size(), 0)
 	_combat.heft_override = -1.0
+
+
+# The smash's crack as it is drawn: how far it runs, how far it reaches to either side, how close it comes to the ball.
+func _crack_reach(marks: Array, from: Vector3, to: Vector3) -> Dictionary:
+	var dir := Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
+	var side := Vector3.UP.cross(dir)
+	var out := {"near": INF, "far": 0.0, "left": 0.0, "right": 0.0}
+	for mark in marks:
+		for view in mark.get_children():
+			if not view is MeshInstance3D or view.mesh == null:
+				continue
+			for v in view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var off: Vector3 = v - from
+				out["near"] = minf(out["near"], off.dot(dir))
+				out["far"] = maxf(out["far"], off.dot(dir))
+				out["left"] = maxf(out["left"], -off.dot(side))
+				out["right"] = maxf(out["right"], off.dot(side))
+	return out
+
+
+func _reads(reach: Dictionary, length: float, width: float) -> bool:
+	return absf(reach["far"] - length) < 0.2 and minf(reach["left"], reach["right"]) > width * 0.45 and maxf(reach["left"], reach["right"]) < width * 0.5 + 0.2
+
+
+func _crack_in_the_floor(strip: Dictionary, from: Vector3, to: Vector3, width: float) -> void:
+	var length := Vector2(to.x - from.x, to.z - from.z).length()
+	var marks: Array = strip.get("marks", [])
+	var reach := _crack_reach(marks, from, to)
+	_t.check("the drawn crack runs as far and as wide as it strikes", marks.size() == 2 and _reads(reach, length, width), str(reach))
+	_t.check("it begins beyond the ball's tools", reach["near"] > Indicator.TOOLS - 0.2, "%.2f m" % reach["near"])
+	var thin := Threat.split(root, from, to, width * 0.5, Palette.LEDGER_CREAM, 0.5, 0.05, Callable())
+	_t.check("planted control: a crack half as wide does not read as this strip", not _reads(_crack_reach(thin, from, to), length, width), "")
+	for node in thin:
+		node.queue_free()
 
 
 func _check_faultline_props() -> void:

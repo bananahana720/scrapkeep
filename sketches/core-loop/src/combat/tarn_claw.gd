@@ -160,7 +160,7 @@ func _arrival(target: Vector3) -> Vector3:
 
 
 func _corridor(from: Vector3, to: Vector3, half_width: float) -> Dictionary:
-	return ctx.player.yours({"kind": "line", "from": from, "to": to, "full_to": to, "width": half_width * 2.0, "fill": 1.0})
+	return ctx.player.yours({"kind": "line", "from": from, "to": to, "full_to": to, "width": half_width * 2.0, "fill": 1.0, "open": "to"})
 
 
 func geometry(_fraction: float) -> Dictionary:

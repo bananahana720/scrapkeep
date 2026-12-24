@@ -344,7 +344,7 @@ func geometry(_fraction: float) -> Dictionary:
 		return ctx.player.yours({"kind": "line", "from": at, "to": to, "full_to": to, "width": 1.0, "fill": 1.0})
 	var anchor: Vector3 = kit.anchor if kit.hooked else ball + combat.flat_aim() * ctx.player.grapple_range()
 	var stop := haul_stop(anchor)
-	return ctx.player.yours({"kind": "line", "from": ball, "to": stop, "full_to": stop, "width": 1.0, "fill": 1.0})
+	return ctx.player.yours({"kind": "line", "from": ball, "to": stop, "full_to": stop, "width": 1.0, "fill": 1.0, "open": "from"})
 
 
 func on_body(target: Node3D, _fraction: float, mult: float) -> void:
@@ -390,7 +390,7 @@ func on_world(anchor: Vector3, _fraction: float, _mult: float) -> void:
 	last_cue = {"on": "world", "seconds": ride.flight}
 	player.grant_immunity(ride.flight + Weapons.LINE_HAUL_GRACE)
 	player.body().set_velocity_now(ride.velocity)
-	player.indicator.set_shape("rivet_haul", player.yours({"kind": "line", "from": ball, "to": stop, "full_to": stop, "width": 1.0, "fill": 1.0}))
+	player.indicator.set_shape("rivet_haul", player.yours({"kind": "line", "from": ball, "to": stop, "full_to": stop, "width": 1.0, "fill": 1.0, "open": "from"}))
 
 
 func map_rails() -> Array:
@@ -434,6 +434,7 @@ func _start_rail_ride(hit: Dictionary, via: String) -> void:
 		"full_to": ride.target,
 		"width": 1.0,
 		"fill": 1.0,
+		"open": "from",
 	}))
 	combat.effects.spark(hit["closest"], Palette.AMBER)
 	ctx.events.emit_signal("world_fact", "ride_grapple_line", hit["closest"])
