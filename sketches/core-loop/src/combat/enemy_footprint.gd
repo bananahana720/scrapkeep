@@ -26,8 +26,13 @@ const PARTS := {
 		[Vector3(0, 1.03, 1.25), Vector3(1.8, 1.59, 0.48)],
 	],
 	"jolt_layer": [[Vector3(0, 1.53, -0.86), Vector3(0.38, 0.6, 0.44)]],
-	# Hull only; swinging boom and floats are tracked/popped separately.
-	"boom_tender": [[Vector3(0, 0.94, -0.08), Vector3(2.44, 1.89, 3.35)]],
+	# The tracks, the hull that hangs out over both of their ends, and its tail. The cab stays free: a box that high on ground
+	# that slopes catches under roofs the machine has to pass. Swinging boom and floats are tracked/popped separately.
+	"boom_tender": [
+		[Vector3(0, 0.59, -0.02), Vector3(2.36, 1.18, 2.44)],
+		[Vector3(0, 1.07, -0.11), Vector3(1.92, 0.74, 3.02)],
+		[Vector3(0, 1.13, 1.52), Vector3(1.92, 0.37, 0.24)],
+	],
 	"linker": [
 		[Vector3(-0.8, 1.55, 0), Vector3(0.6, 0.44, 0.28)],
 		[Vector3(1.73, 1.42, 0.41), Vector3(1.81, 0.48, 0.52)],
