@@ -7944,8 +7944,17 @@ func _tend_set() -> void:
 	if at == _set_bar_at or at - ace.clock > ace.grid_bar / 2:
 		return
 	_set_bar_at = at
-	var plan := set_director.read(set_room(at))
+	var room := set_room(at)
+	var plan := set_director.read(room)
 	var ramp := grid_unit(4)
+	if plan.answer != "" and not engine.stinger_ready(SfxBank.SET_ANSWER + plan.answer, at, false, ramp):
+		set_director.take_back()
+		return
+	var coming := set_director.coming(room)
+	if not coming.is_empty():
+		SfxBank.forget_melodies(SfxBank.SET_ANSWER, coming)
+	for id in coming:
+		engine.warm_stinger(SfxBank.SET_ANSWER + id, at + ace.grid_bar, false, ramp)
 	if not plan.trims.is_empty() or plan.sweep > 0.0:
 		ace.trim_bar(at, plan.trims, ace.grid_bar, ramp, plan.sweep, ace.trim_epoch)
 	if plan.answer != "":

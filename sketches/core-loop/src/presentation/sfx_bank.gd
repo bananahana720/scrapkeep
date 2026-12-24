@@ -404,6 +404,20 @@ static func break_midis(variant := 0) -> Array:
 	return midis
 
 
+# A melody made from notes while the game runs. It has no finished copy.
+static func is_melody(id: String) -> bool:
+	return id.begins_with(PILOT_QUOTE) or id.begins_with(SET_ANSWER)
+
+
+# Lets go of the made melodies of one family but these. One that is sounding keeps its own hold on its samples.
+static func forget_melodies(family: String, but: Array[String]) -> void:
+	_cache_lock.lock()
+	for key: String in _samples.keys():
+		if key.begins_with(family) and not key.trim_prefix(family).get_slice("@", 0) in but:
+			_samples.erase(key)
+	_cache_lock.unlock()
+
+
 static func has_recipe(id: String) -> bool:
 	return (TRIM_DB.has(id) or id.begins_with(CAUSE_NOTE) or id.begins_with(GRID_NOTE) or id.begins_with(PILOT_QUOTE) or id.begins_with(SAY)
 		or (id.begins_with(SET_ANSWER) and SetDirector.has_answer(id.trim_prefix(SET_ANSWER)))
