@@ -111,10 +111,9 @@ const BESIDE_M := 5.5
 const BESIDE_PX := 40.0
 # Air it asks for on a new side, and does not need on the side it is on.
 const BESIDE_ROOM := 24.0
-# Metres above the lens for each metre behind it over the ground: from here on a thing out of the picture
-# hangs over the player and its mark stands at the top, and below here it is behind them.
-const OVER_FROM := 3.0
-const OVER_UNTIL := 2.0
+# A thing the lens has passed counts as behind until it is this many metres ahead of it again, over the ground and in
+# the picture's depth: a lens tilted down loses a high thing before it rolls under it.
+const PASSED_BACK := 1.5
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
@@ -185,8 +184,8 @@ var _over_marks: Array[Rect2] = []
 # The side a mark went to, by its mark.
 var _aside_side := {}
 var _aside := Vector2.INF
-# Which of the places the lens has passed hang over the player, by their mark. One that goes is forgotten.
-var _over := {}
+# The places the lens has passed, by their mark. One that goes is forgotten.
+var _passed := {}
 var _beside_side := Vector2.ZERO
 var _by_warden := false
 var _left_behind := {}
@@ -747,10 +746,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	# Making way for a sign must not push a mark onto the gauge or the tools.
 	for piece in corner_rects:
 		taken.append(piece.grow(CORNER_ROOM))
-	var over_now := {}
+	var passed_now := {}
 	for target in away:
-		if _is_behind(cam, target.at):
-			over_now[_latch_key(target)] = _hangs_over(cam, target)
+		if _is_behind(cam, target):
+			passed_now[_latch_key(target)] = true
 	if fighting():
 		# `all` holds what the fight wants now: no place while it names none, or while the machine lies open.
 		var sent := all.any(func(target): return target.has("go"))
@@ -786,10 +785,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	for target in away:
 		var at: Vector3 = target["at"]
 		var dir: Vector2
-		if _is_behind(cam, at):
-			# The one that is drawn has the last word where several places share a mark.
-			over_now[_latch_key(target)] = _hangs_over(cam, target)
-			dir = _way_behind(cam, at, over_now[_latch_key(target)])
+		if _is_behind(cam, target):
+			passed_now[_latch_key(target)] = true
+			dir = _way_behind(cam, at)
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
@@ -822,7 +820,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			out.back()["open"] = target.get("open", false)
 			out.back()["call"] = target.get("call", "ram")
 	_slide = slid_now
-	_over = over_now
+	_passed = passed_now
 	return out
 
 
@@ -963,26 +961,22 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 	return {}
 
 
-# How far behind the lens a place is over the ground, whatever way the lens is tilted.
+# How far behind the lens a place is over the ground, whatever way the lens is tilted. Below nothing: ahead of it.
 static func _metres_behind(cam: Camera3D, at: Vector3) -> float:
-	return maxf(0.0, (at - cam.global_position).dot(cam.global_basis.z.slide(Vector3.UP).normalized()))
+	return (at - cam.global_position).dot(cam.global_basis.z.slide(Vector3.UP).normalized())
 
 
-# The way to a place the lens has passed. Hanging right over the player it stays up; else it is behind,
-# and there it is always down, however high it stands.
-static func _way_behind(cam: Camera3D, at: Vector3, over: bool) -> Vector2:
+# The way to a place the lens has passed: always down, however high it stands. Its height counts as distance, so that
+# one right over the ball does not swing from side to side while the ball rolls under it.
+static func _way_behind(cam: Camera3D, at: Vector3) -> Vector2:
 	var seen := cam.global_transform.affine_inverse() * at
-	return Vector2(seen.x, cam.global_position.y - at.y if over else maxf(-seen.y, 0.0) + _metres_behind(cam, at))
+	return Vector2(seen.x, absf(at.y - cam.global_position.y) + maxf(0.0, _metres_behind(cam, at)))
 
 
-# Every mark keeps its own side between the two borders, whatever the others do.
-func _hangs_over(cam: Camera3D, target: Dictionary) -> bool:
-	var up: float = target.at.y - cam.global_position.y
-	return up > _metres_behind(cam, target.at) * (OVER_UNTIL if _over.get(_latch_key(target), false) else OVER_FROM)
-
-
-static func _is_behind(cam: Camera3D, at: Vector3) -> bool:
-	return cam.is_position_behind(at) or _metres_behind(cam, at) > 0.0
+# Every mark keeps its own side of the border, whatever the others do.
+func _is_behind(cam: Camera3D, target: Dictionary) -> bool:
+	var past := maxf(_metres_behind(cam, target.at), (target.at - cam.global_position).dot(cam.global_basis.z))
+	return past > (-PASSED_BACK if _passed.has(_latch_key(target)) else 0.0)
 
 
 # Whether the machine can be seen now. A big one stands behind nothing for long.

@@ -493,28 +493,33 @@ func _edges(plain: Node3D, path: Array, hz: int, engaged := true) -> Dictionary:
 	return out
 
 
-# A machine hanging nearly straight over the player stays at the top when the lens has passed under it.
-# One behind the player stays at the bottom.
+# What the lens has passed is behind the player and stands at the bottom, however high it hangs, and it goes there once.
 func _over(plain: Node3D, hz: int) -> void:
 	var lens := _cam.global_position
 	var lift := EdgeMarkers.HEAD_LIFT_M
+	# Fifteen metres over the ball, from right over it to 3.5 m past the lens and back.
 	var high := Vector3(0.4, 16.0 - lift, lens.z)
-	# From over the ball to 3.5 m past the lens, which is 8 m under it: still nearly straight up.
 	var over_ball := Vector3(high.x, high.y, 0.0)
 	var over := _edges(plain, [over_ball, high + Vector3.BACK * 3.5, over_ball], hz)
-	_t.check("%d Hz: hanging fifteen metres over the player it never drops to the bottom" % hz, over.bottom == 0 and over.missing == 0, str(over))
+	_t.check("%d Hz: passing under a machine sends its head to the bottom once and back once" % hz, over.changes == 2 and over.missing == 0, str(over))
 	var low := Vector3(0.0, 1.0 - lift, lens.z + 16.0)
-	var behind := _edges(plain, [low + Vector3.LEFT * 0.5, low + Vector3.RIGHT * 0.5, low + Vector3.LEFT * 0.5], hz)
-	_t.check("%d Hz: straight behind it stays at the bottom" % hz, behind.top == 0 and behind.missing == 0, str(behind))
-	_t.check("%d Hz: and does not jump sideways" % hz, behind.jump < SIZE.x * 0.02, str(behind))
+	for place: Array in [["straight behind", low], ["on a high ledge close behind", high + Vector3.BACK * 2.0], ["on a high ledge far behind", high + Vector3.BACK * 40.0]]:
+		var from: Vector3 = place[1]
+		var behind := _edges(plain, [from + Vector3.LEFT, from + Vector3.RIGHT, from + Vector3.LEFT], hz)
+		_t.check("%d Hz: %s it stays at the bottom" % [hz, place[0]], behind.top == 0 and behind.missing == 0, str(behind))
+		_t.check("%d Hz: %s it does not jump sideways" % [hz, place[0]], behind.jump < SIZE.x * 0.02, str(behind))
 	var away := _edges(plain, [high + Vector3.BACK, high + Vector3.BACK * 24.0, high + Vector3.BACK], hz)
-	_t.eq("%d Hz: on its way off and back it changes once each way" % hz, away.changes, 2)
-	# At each of the two borders: where it goes to the bottom, and where it comes back.
-	for border: float in [EdgeMarkers.OVER_UNTIL, EdgeMarkers.OVER_FROM]:
-		var rim := (high.y + lift - lens.y) / border
-		var wobble := [high + Vector3.BACK * rim * 0.95, high + Vector3.BACK * rim * 1.05]
+	_t.eq("%d Hz: on its way off and back it stays at the bottom" % hz, away.top, 0)
+	# To and fro over the border itself, which a lens tilted down has ahead of it for a high thing.
+	var game_lens := _cam.global_transform
+	for pitch: float in [-0.3, 0.0, 0.3]:
+		_cam.global_basis = Basis(Vector3.RIGHT, pitch)
+		var back := _cam.global_basis.z
+		var border := high + Vector3.FORWARD * maxf(0.0, (high.y + lift - lens.y) * back.y / back.z)
+		var wobble := [border + Vector3.FORWARD * 0.6, border + Vector3.BACK * 0.6]
 		var still := _edges(plain, wobble + wobble + wobble, hz)
-		_t.check("%d Hz: at the border %.1f it does not flicker" % [hz, border], still.changes <= 1, str(still))
+		_t.check("%d Hz: at the border, lens tilted %.1f, it does not flicker" % [hz, pitch], still.changes <= 1 and still.bottom > 0 and still.missing == 0, str(still))
+	_cam.global_transform = game_lens
 
 
 # A machine on a high ledge, its head 14 m over the ball, while the ball rolls away from it: behind is
@@ -567,43 +572,26 @@ class Roller:
 		return at
 
 
-# Two places the lens has passed, both between the border where a mark goes up and the one where it comes down.
-# The left one was high overhead before, the right one far behind. The ball goes from one to the other, so the
-# lamp shows them in turn: each stays on the side it came from, whichever of them is asked first.
+# Two places the lens has passed, one right over it and one far behind. The ball goes from one to the other, so the lamp
+# shows them in turn: each at the bottom and on its own side, whichever of them is asked first.
 func _own_sides() -> void:
 	var lens := _cam.global_position
-	var up := 10.0
-	var between := up / lerpf(EdgeMarkers.OVER_UNTIL, EdgeMarkers.OVER_FROM, 0.5)
-	var told := []
 	for swapped: bool in [false, true]:
 		var marks := Two.new()
 		var ball := Roller.new()
 		root.add_child(marks)
-		var flow := Flow.new()
-		marks.game = {"flow": flow, "player": ball, "camera": {"cam": _cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
-		var left := {"kind": "warden_engaged", "icon": "obj_warden"}
-		var right := {"kind": "beacon_charge_changed", "icon": "obj_beacon"}
-		var place := func(left_behind: float, right_behind: float) -> void:
-			left.at = lens + Vector3(-30.0, up, left_behind)
-			right.at = lens + Vector3(30.0, up, right_behind)
-			marks.rows.assign([right, left] if swapped else [left, right])
-		var side := func(at: Vector3) -> float:
-			ball.at = at
-			var shown: Array = marks.markers(SIZE).filter(func(mark): return mark.has("dir"))
-			return signf(shown[0].dir.y) if shown.size() == 1 and signf(shown[0].dir.x) == signf(at.x) else 0.0
-		place.call(up / 5.0, up)
-		var sides := [side.call(left.at), side.call(right.at)]
-		place.call(between, between)
+		marks.game = {"flow": Flow.new(), "player": ball, "camera": {"cam": _cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
+		var left := {"kind": "warden_engaged", "icon": "obj_warden", "at": lens + Vector3(-30.0, 10.0, 0.5)}
+		var right := {"kind": "beacon_charge_changed", "icon": "obj_beacon", "at": lens + Vector3(30.0, 10.0, 10.0)}
+		marks.rows.assign([right, left] if swapped else [left, right])
+		var wrong := 0
 		for i in 6:
-			sides.append_array([side.call(left.at), side.call(right.at)])
-		_t.eq("each of two places behind the lens keeps its own side, asked %s" % ("right first" if swapped else "left first"), sides, [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0])
-		told.append(sides)
-		marks.rows.assign([right])
-		side.call(right.at)
-		place.call(between, between)
-		_t.eq("and one that was gone is behind again until it hangs overhead, asked %s" % ("right first" if swapped else "left first"), side.call(left.at), 1.0)
+			for place: Dictionary in [left, right]:
+				ball.at = place.at
+				var shown: Array = marks.markers(SIZE).filter(func(mark): return mark.has("dir"))
+				wrong += int(shown.size() != 1 or shown[0].dir.y <= 0.0 or signf(shown[0].dir.x) != signf(place.at.x))
+		_t.eq("each of two places behind the lens stands at the bottom on its own side, asked %s" % ("right first" if swapped else "left first"), wrong, 0)
 		marks.free()
-	_t.eq("the order in which they are asked changes nothing", told[0], told[1])
 
 
 # What the fight wants hit now: one ring on it, as on an open boss, and only in the picture.
