@@ -1240,6 +1240,58 @@
    "fragment": ""
   },
   {
+   "id": "drum_gate_w",
+   "element": "anchor_field",
+   "landform": "sky_island",
+   "society": "none",
+   "at": [
+    -62,
+    58
+   ],
+   "y": null,
+   "size": [
+    12,
+    9,
+    12
+   ],
+   "yaw_deg": 0,
+   "verb": "swing",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "anchor_hoodoo",
+   "stamp": "",
+   "hole": false,
+   "budget": "detail",
+   "routes": [],
+   "fragment": ""
+  },
+  {
+   "id": "drum_gate_e",
+   "element": "anchor_field",
+   "landform": "sky_island",
+   "society": "none",
+   "at": [
+    66,
+    62
+   ],
+   "y": null,
+   "size": [
+    12,
+    9,
+    12
+   ],
+   "yaw_deg": 0,
+   "verb": "swing",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "anchor_hoodoo",
+   "stamp": "",
+   "hole": false,
+   "budget": "detail",
+   "routes": [],
+   "fragment": ""
+  },
+  {
    "id": "landing_post_m",
    "element": "anchor_field",
    "landform": "sky_island",
