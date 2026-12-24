@@ -6,9 +6,10 @@ extends RefCounted
 # comes down on its deck: only a ball that would steer past it is led back. If the arc needed less speed than the ball
 # brought, the rest is given back along its way in the first second on the deck.
 # A place ahead of the ball always goes before one behind it. With nothing ahead the ball swings round and comes back in.
-# For a ball with little speed of its own, a deck that comes before the one it last rolled on goes last of all. So does the
-# landmark's deck for every ball that last rolled on another one: a fall should not start the park's last fight. Only a ball
-# that has rolled on the deck before it, and then falls time after time without coming to a deck it does not know, may go over.
+# For a ball with little speed of its own, a deck that comes before the one it last rolled on goes after all others. Last of
+# all goes the landmark's deck, for every ball that last rolled on another one: a fall should not start the park's last
+# fight. Only a ball that has rolled on the deck before it, and then falls time after time without coming to a deck it does
+# not know, may go over.
 
 const LandingPlaces := preload("res://src/world/park/landing_places.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
@@ -147,8 +148,11 @@ var _ranked := PackedInt32Array()
 # How many of them lie ahead.
 var _ahead := 0
 var _hidden_ahead := false
-# How many of the ranked places come before those that go last of all.
+# How many of the ranked places come before those on a deck the ball has already passed.
 var _onward_left := 0
+# How many come before those on the landmark's deck, if that goes last of all.
+var _spared_left := 0
+var _others_near := false
 # A place that can be reached, but where the ball would come down slowly.
 var _second_best := Vector3.INF
 var _second_lands := 0.0
@@ -362,7 +366,7 @@ func _ground(ball: Vector3) -> float:
 
 
 # Ranks the landing places for a ball that hangs in the net here: those ahead first, then those behind,
-# and last those on a deck it has already passed, if it is slow, or on the landmark's, each group by cost.
+# then for a slow ball those on a deck it has already passed, and last those on the landmark's deck, each group by cost.
 func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	_way = Vector2(velocity.x, velocity.z) if _rolls == 0 else Vector2(_brought.x, _brought.z)
 	var slow := _way.length() < OWN_WAY_SPEED or _brought.length() < REBOUND_SPEED
@@ -377,6 +381,7 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var ahead := PackedFloat64Array()
 	var behind := PackedFloat64Array()
 	var passed := PackedFloat64Array()
+	var last := PackedFloat64Array()
 	var from_deck := _landings.deck_at(_rolled) if _rolled.is_finite() else -1
 	var spared := _landings.landmark_deck if from_deck >= 0 and from_deck != _landings.landmark_deck and not _may_go_over() else -1
 	var nearest := INF
@@ -399,7 +404,9 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		cost += maxf(0.0, _out - far / seconds) * SLOW_COST
 		# Sorted by cost, with the place's number behind the point.
 		var key := floorf(cost * 1000.0) + (i + 0.5) / _places.size()
-		if from_deck >= 0 and (_landings.deck[i] == spared or slow and _landings.is_back(from_deck, _landings.deck[i])):
+		if spared >= 0 and _landings.deck[i] == spared:
+			last.append(key)
+		elif slow and from_deck >= 0 and _landings.is_back(from_deck, _landings.deck[i]):
 			passed.append(key)
 		elif dot >= AHEAD_DOT:
 			ahead.append(key)
@@ -409,6 +416,7 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	ahead.sort()
 	behind.sort()
 	passed.sort()
+	last.sort()
 	_second_best = Vector3.INF
 	_ranked = _spread(ahead)
 	_ahead = _ranked.size()
@@ -416,6 +424,9 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	_ranked.append_array(_spread(behind))
 	_onward_left = _ranked.size()
 	_ranked.append_array(_spread(passed))
+	_spared_left = _ranked.size()
+	_others_near = _spared_left > 0
+	_ranked.append_array(_spread(last))
 
 
 # The best places of a group, no two close together: where one arc is blocked, its neighbour mostly is too.
@@ -446,14 +457,20 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 			if _hidden_ahead and _rolls == 0:
 				_ranked.clear()
 				return false
-		# Only those that go last of all are left: first roll out from under this deck, as often as there is a roll, and
-		# then a slow way to another place still goes before them.
-		if k == _onward_left:
-			if _rolls < ROLLS:
-				_ranked.clear()
+		# Only decks it has already passed are left: first roll out from under this one, as often as there is a roll.
+		if k == _onward_left and _onward_left < _spared_left and _rolls < ROLLS:
+			_ranked.clear()
+			return false
+		# Only the landmark's deck is left. A slow way to another one goes before it, and so does one roll if another is
+		# near enough for an arc. More would cost the time that the flight up to the landmark takes.
+		if k == _spared_left:
+			if _makes_room():
 				return false
 			if _second_best.is_finite() and _try(ball, velocity, _second_best, 0.0):
 				return true
+			if _others_near and _rolls == 0:
+				_ranked.clear()
+				return false
 		var place := _places[_ranked[k]]
 		var road := _onward[_ranked[k]] - Vector2(place.x, place.z)
 		var at_gate := _onward[_ranked[k]] == _gate and road.normalized().dot(Vector2(place.x - ball.x, place.z - ball.z).normalized()) > AT_GATE_DOT
@@ -462,6 +479,7 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 	_ranked = _ranked.slice(TRIES_A_TICK)
 	_ahead -= TRIES_A_TICK
 	_onward_left -= TRIES_A_TICK
+	_spared_left -= TRIES_A_TICK
 	return _ranked.is_empty() and not _makes_room() and _second_best.is_finite() and _try(ball, velocity, _second_best, 0.0)
 
 

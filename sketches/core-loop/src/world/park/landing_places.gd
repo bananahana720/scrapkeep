@@ -47,9 +47,10 @@ func _init(graph, above: float, landmark: Vector2, way_out: Vector2) -> void:
 						deck_before = on[node]
 
 
-# Whether the way of the park has already gone past the other deck when it gets to the one a ball comes from.
+# Whether the way of the park has already gone past the other deck when it gets to the one a ball comes from. The landmark's
+# comes after every other, also after those as many decks from the start.
 func is_back(from: int, other: int) -> bool:
-	return step[other] < step[from]
+	return step[other] < step[from] or from == landmark_deck and other != from
 
 
 # The deck of the place next to a point.

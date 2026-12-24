@@ -4,7 +4,8 @@ extends SceneTree
 # A fall never starts the park's last fight: the net gives a ball back to the park it still has to see.
 #   - a ball that last rolled on any other deck is not thrown onto the landmark's, slow or fast, along the park's road or
 #     toward the landmark, in both parks with a net and at 60, 90 and 120 Hz;
-#   - a ball that last rolled on the landmark's deck comes back to it, on whatever side it left;
+#   - a ball that last rolled on the landmark's deck comes back to it: a slow one on whatever side it left, a fast one that
+#     flew out past the arches. A fast one that flies back toward the park keeps its own way;
 #   - on the third fall in a row between decks it knows, a ball may go over.
 # tools/catch_net_probe.gd flies the real ball off the real decks. tests/catch_net_test.gd holds how falls are counted.
 # Planted fault: `-- --plant-no-spared-deck` flies them with a net that treats the landmark's deck like any other; it must fail.
@@ -18,6 +19,9 @@ const CLOCKS := [60, 90, 120]
 const WALL_S := 170.0
 const CHILDREN := 4
 const LEAST_THROWN := 40
+const SLOW := 14.0
+# Out past the arches is within so many degrees of straight on.
+const PAST_ARCHES_DEG := 50.0
 
 var _t := T.new("net_back_into_park_test")
 
@@ -51,7 +55,11 @@ func _judge(what: String, result: Dictionary) -> void:
 	_t.check("%s: every ball was flown and stands on a deck" % what, thrown[3], "exit %d" % result["code"])
 	_t.check("%s: the net threw balls of all kinds" % what, thrown[0].size() >= LEAST_THROWN and thrown[1].size() >= LEAST_THROWN, "%d and %d" % [thrown[0].size(), thrown[1].size()])
 	_none("%s: from another deck none lands on the landmark's" % what, thrown[0].filter(func(f: Array) -> bool: return f[21] == goal))
-	_none("%s: from the landmark's deck all come back to it" % what, thrown[1].filter(func(f: Array) -> bool: return f[21] != goal))
+	var slow: Array = thrown[1].filter(func(f: Array) -> bool: return f[4] <= SLOW)
+	var past: Array = thrown[1].filter(func(f: Array) -> bool: return f[4] > SLOW and absf(f[5]) < PAST_ARCHES_DEG)
+	_t.check("%s: balls left the landmark's deck both ways" % what, slow.size() > 0 and past.size() > 0, "%d slow, %d past the arches" % [slow.size(), past.size()])
+	_none("%s: a slow ball off the landmark's deck comes back to it" % what, slow.filter(func(f: Array) -> bool: return f[21] != goal))
+	_none("%s: so does a fast one out past the arches" % what, past.filter(func(f: Array) -> bool: return f[21] != goal))
 
 
 # The falls off other decks, those off the landmark's, that deck's number, and whether every planned ball stands on a deck.
