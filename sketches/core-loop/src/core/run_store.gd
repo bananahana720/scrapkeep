@@ -121,7 +121,7 @@ func load() -> Dictionary:
 		run = _merge_fields(_doc, run)
 	else:
 		_generation = disk_gen
-	if read["from_version"] < SCHEMA:
+	if int(read["from_version"]) < SCHEMA:
 		_backup_path = "%s.v%d" % [path, read["from_version"]]
 		_backup_bytes = read["bytes"]
 	var run_copy := run.duplicate(true)
@@ -189,14 +189,14 @@ func _write_slot(doc: Dictionary, replacing: bool) -> String:
 			next = _merge_fields(next, _doc)
 	if replacing or (state == "missing" and not doc_id.is_empty()):
 		var held := _read_prev()
-		if held["state"] == "io_error":
+		if String(held["state"]) == "io_error":
 			last_error = "not saving: %s" % held["why"]
 			return REFUSED_READ
-		if held["state"] == "ok" and _run_id(held["run"]) == doc_id:
+		if String(held["state"]) == "ok" and _run_id(held["run"]) == doc_id:
 			last_error = "not saving: run %s is kept in %s.prev" % [doc_id, path]
 			return REFUSED_ENDED
 		if state == "ok":
-			if held["state"] == "newer":
+			if String(held["state"]) == "newer":
 				last_error = "kept the newer-schema %s.prev: %s" % [path, held["why"]]
 				return REFUSED_BACKUP
 			if DirAccess.dir_exists_absolute(prev_path):
@@ -343,7 +343,7 @@ func clear() -> bool:
 func _keep_version_backup(read: Dictionary, use_held: bool) -> bool:
 	var backup_path := _backup_path if use_held else ""
 	var backup_bytes := _backup_bytes if use_held else PackedByteArray()
-	if read["state"] == "ok" and backup_path.is_empty() and int(read["from_version"]) < SCHEMA:
+	if String(read["state"]) == "ok" and backup_path.is_empty() and int(read["from_version"]) < SCHEMA:
 		backup_path = "%s.v%d" % [path, read["from_version"]]
 		backup_bytes = read["bytes"]
 	if backup_path.is_empty():
@@ -403,7 +403,7 @@ func _read_prev() -> Dictionary:
 func _drop_stale_prev(run_id: String, raw_bytes := PackedByteArray()) -> void:
 	var prev_path := path + ".prev"
 	var held := _read_prev()
-	if held["state"] != "ok":
+	if String(held["state"]) != "ok":
 		return
 	if (not run_id.is_empty() and _run_id(held["run"]) == run_id) \
 			or (run_id.is_empty() and not raw_bytes.is_empty() and (held["bytes"] as PackedByteArray) == raw_bytes):
