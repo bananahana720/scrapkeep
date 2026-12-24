@@ -224,6 +224,10 @@ static func ask(unit: Node, lead := 0.0, hurts := true, aimed := true) -> bool:
 	if LandingBook.slow() and hurts:
 		return _ask_slow(unit, tree, lead, aimed)
 	_drop_reservation(unit)
+	# One that has just found the ball hidden does not bid: it would win its pack's turn and hold the others up.
+	if aimed and blind(unit):
+		withdraw(unit)
+		return false
 	var joins := _joins_volley(unit, tree)
 	if not (_room(unit) if joins else _its_turn(unit)):
 		withdraw(unit)
@@ -292,6 +296,9 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float, aimed := true) -
 		unit.remove_from_group(WAITING)
 		_invalidate_head(tree, HEAD_META, unit)
 		LandingBook.reserve(unit as Node3D, lead)
+	if aimed and not unit.is_in_group(ATTACKING) and blind(unit):
+		withdraw(unit)
+		return false
 	if not LandingBook.due(unit, lead) or not _its_turn(unit) or not LandingBook.keeps_gap(unit as Node3D, lead):
 		return false
 	if aimed and not unit.is_in_group(ATTACKING) and not has_view(unit):
