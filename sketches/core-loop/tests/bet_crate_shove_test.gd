@@ -11,6 +11,7 @@ extends "res://tests/support/stay_company_rig.gd"
 # PLANT --plant-stuck -> [out of the ball's way]
 
 const BetCrate := preload("res://src/world/bet_crate.gd")
+const LensRoom := preload("res://src/world/lens_room.gd")
 const Shoved := preload("res://src/world/shoved.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Enamel := preload("res://src/world/salvage_enamel.gdshader")
@@ -34,7 +35,7 @@ func _initialize() -> void:
 	if T.plant_active("--plant-bet"):
 		_plant(BetCrate, "	var push := global_basis", "	fire()\n	var push := global_basis")
 	if T.plant_active("--plant-lens"):
-		_plant(BetCrate, "smoothstep(LENS_M.x, LENS_M.y, near)", "1.0")
+		_plant(LensRoom, "1.0 - smoothstep(", "0.0 * smoothstep(")
 	_run.call_deferred()
 
 

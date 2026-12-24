@@ -35,6 +35,8 @@ const PocketLibrary := preload("res://src/world/pockets/pocket_library.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const LensRoom := preload("res://src/world/lens_room.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const FindKit := preload("res://src/world/find_kit.gd")
@@ -1498,6 +1500,12 @@ func _build_altar(s: Site) -> void:
 	s.view.spill_on_win(Vector3(0.0, 5.4, 1.15), 1.05)
 	s.cap = AmbushAltar.dress(s)
 	if s.cap != null:
+		var views: Array[MeshInstance3D] = []
+		for part: String in ["AltarPost", "AltarBand", "AltarCap"]:
+			var view: MeshInstance3D = s.get_node(part)
+			ClearViewProps.mark(view)
+			views.append(view)
+		LensRoom.mount(s, AmbushAltar.BLOCKS, views)
 		return
 	_mesh_cylinder(s, 0.45, 3.2, Vector3.UP * 1.6, _solid(Palette.VERDIGRIS))
 	s.cap = _mesh_box(s, Vector3(1.4, 0.6, 1.4), Vector3.UP * 3.5, _solid(Palette.BRASS))
