@@ -449,16 +449,20 @@ func _pockets(row: Dictionary, where: String, middle: Vector3) -> void:
 		"%d suspects, %d held a loose ball, %d held the player" % [found.size(), held.size(), caught])
 
 
-# Ground no roll or hop leads to. A ball is laid there, and what keeps it is told but not failed: no way in is known.
+# Ground no roll or hop leads to. A ball is laid there, and what keeps it fails even with no way in known: a net, a throw
+# or a moving plate can still put a ball in it.
 func _shut_in(where: String, found: Array[Dictionary]) -> void:
 	var shut := found.filter(func(one): return one["why"] == "shut")
 	var out := await ground.can_leave(shut.map(func(one): return one["at"]))
+	var kept := 0
 	for i in shut.size():
 		if out[i]["ways"] > 0:
 			continue
 		var tries: Dictionary = await _player_leaves(shut[i]["at"])
 		if not tries["out"]:
-			print("[shut in] %s: %s keeps the player's ball, between %s; no way in is known" % [where, shut[i]["at"], ground.names_at(shut[i]["at"])])
+			kept += 1
+			_find("shut in", where, shut[i]["at"], "STAYS CAUGHT, between %s; no way in is known" % [ground.names_at(shut[i]["at"])])
+	t.check("%s: no closed room keeps the ball" % where, kept == 0, "%d places no roll leads to, %d keep the player's ball" % [shut.size(), kept])
 
 
 # Loose balls into each suspect from eight sides at each speed. Gives one row for each place where one stayed.
