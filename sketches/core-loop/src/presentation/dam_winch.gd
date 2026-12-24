@@ -278,6 +278,7 @@ func build(w) -> void:
 	# Draw lit glass after transparent steam, still depth-tested against iron.
 	_lamp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_lamp.render_priority = 10
+	_ground.name = "YardGround"
 	_ground.build(w, _lamp, _warm)
 	add_child(_glance)
 	_glance.build(w, _core, _play)
