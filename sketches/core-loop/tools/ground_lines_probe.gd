@@ -39,6 +39,7 @@ var _speeds: Array[float] = [15.0, 30.0, 45.0]
 var _hz := 60
 var _limit_lines := 0
 var _max_per_line := 10
+var _join_all := false
 var _out_path := ""
 var _game
 var _source := Intent.Scripted.new()
@@ -67,6 +68,8 @@ func _parse_args() -> void:
 			_limit_lines = maxi(0, int(arg.trim_prefix("--limit-lines=")))
 		elif arg.begins_with("--max-per-line="):
 			_max_per_line = maxi(1, int(arg.trim_prefix("--max-per-line=")))
+		elif arg == "--join-all":
+			_join_all = true
 		elif arg.begins_with("--out="):
 			_out_path = arg.trim_prefix("--out=")
 
@@ -130,11 +133,39 @@ func _measure_park(stage: int, map_id: String) -> Dictionary:
 	var spots: Array[Dictionary] = _find_open_spots(terrain, pg, space)
 	if _limit_lines > 0 and spots.size() > _limit_lines:
 		spots = spots.slice(0, _limit_lines)
-	print("=== GROUND LINES park=%s stage=%d hz=%d open_spots=%d speeds=%s ===" % [map_id, stage, _hz, spots.size(), str(_speeds)])
+	var join_usec := -1
+	var touch_before_usec := -1
+	var touch_after_usec := -1
+	if _join_all:
+		if not spots.is_empty():
+			var p_first: Vector2 = spots[0]["pos"]
+			var y_first: float = terrain.height(p_first.x, p_first.y)
+			var tb0 := Time.get_ticks_usec()
+			space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p_first.x, y_first + 12.0, p_first.y), Vector3(p_first.x, y_first - 4.0, p_first.y), 1))
+			touch_before_usec = Time.get_ticks_usec() - tb0
+		var tj0 := Time.get_ticks_usec()
+		pg.join_tiles(Vector2.ZERO, ParkTerrain.HALF + 200.0)
+		join_usec = Time.get_ticks_usec() - tj0
+		await physics_frame
+		await physics_frame
+		if not spots.is_empty():
+			var p_first2: Vector2 = spots[0]["pos"]
+			var y_first2: float = terrain.height(p_first2.x, p_first2.y)
+			var ta0 := Time.get_ticks_usec()
+			space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p_first2.x, y_first2 + 12.0, p_first2.y), Vector3(p_first2.x, y_first2 - 4.0, p_first2.y), 1))
+			touch_after_usec = Time.get_ticks_usec() - ta0
+		var body0: StaticBody3D = pg.tiles[0]
+		var shape_count: int = body0.get_child_count() if body0 != null else 0
+		print("JOIN park=%s hz=%d join_usec=%d shapes_in_body0=%d first_touch_before_usec=%d first_touch_after_usec=%d delta_first_touch_usec=%d" % [
+			map_id, _hz, join_usec, shape_count, touch_before_usec, touch_after_usec, touch_after_usec - touch_before_usec])
+	print("=== GROUND LINES park=%s stage=%d hz=%d mode=%s open_spots=%d speeds=%s ===" % [
+		map_id, stage, _hz, "joined" if _join_all else "separate", spots.size(), str(_speeds)])
 
 	var rows: Array[Dictionary] = []
 	var hop_lines := {}
 	var hop_spots := 0
+	var hop_crossings := 0
+	var raw_hop_crossings := 0
 	var worst_hop := 0.0
 	for spot: Dictionary in spots:
 		var spot_hopped := false
@@ -144,7 +175,10 @@ func _measure_park(stage: int, map_id: String) -> Dictionary:
 			var excess_hop: float = float(line_r["hop_m"]) - float(ctrl_r["hop_m"])
 			var excess_loss: float = float(line_r["loss_pct"]) - float(ctrl_r["loss_pct"])
 			var hopped: bool = float(line_r["hop_m"]) > HOP_FLAG_M and excess_hop > HOP_FLAG_M * 0.5
+			if float(line_r["hop_m"]) > HOP_FLAG_M:
+				raw_hop_crossings += 1
 			if hopped:
+				hop_crossings += 1
 				spot_hopped = true
 				hop_lines["%s=%.0f" % [spot["axis"], spot["line_coord"]]] = true
 			worst_hop = maxf(worst_hop, float(line_r["hop_m"]))
@@ -195,8 +229,8 @@ func _measure_park(stage: int, map_id: String) -> Dictionary:
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["hop_m"]) > float(b["hop_m"]))
 	var top5: Array = rows.slice(0, mini(5, rows.size()))
-	print("SUMMARY park=%s hz=%d open_spots=%d hop_spots=%d hop_lines=%d/18 worst_hop=%.4fm" % [
-		map_id, _hz, spots.size(), hop_spots, hop_lines.size(), worst_hop])
+	print("SUMMARY park=%s hz=%d mode=%s open_spots=%d crossings=%d hop_crossings=%d raw_gt2cm=%d hop_spots=%d hop_lines=%d/18 worst_hop=%.4fm" % [
+		map_id, _hz, "joined" if _join_all else "separate", spots.size(), rows.size(), hop_crossings, raw_hop_crossings, hop_spots, hop_lines.size(), worst_hop])
 	for i in top5.size():
 		var r: Dictionary = top5[i]
 		print("  WORST %d: %s=%.0f (%.0f,%.0f) v=%.0f hop=%.4fm (ctrl %.4f) air=%.4fs loss=%.2f%% side=%.3f dvy=%.2f edge_diff=%.4f drawn=%.4f hit=%s n=%s" % [
@@ -308,22 +342,12 @@ func _check_spot(terrain, pg, space: PhysicsDirectSpaceState3D, axis: String, li
 		var b := Vector3(p0.x + dir.x * (start_d + ROLL_DIST), terrain.height(p0.x + dir.x * (start_d + ROLL_DIST), p0.z + dir.z * (start_d + ROLL_DIST)) + BALL_R + 0.1, p0.z + dir.z * (start_d + ROLL_DIST))
 		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty():
 			return {}
-	# Drawn ground step across ±0.5 m of the seam (Terrain3D uses one seamless height grid per 1024 m region)
-	var drawn_step := 0.0
+	# Drawn ground step across ±1.0 m of the seam (Terrain3D uses one seamless height grid per 1024 m region)
+	var ha: float = _drawn_height_at(pg, pos2.x - dir.x * 1.0, pos2.y - dir.z * 1.0)
+	var hb: float = _drawn_height_at(pg, pos2.x + dir.x * 1.0, pos2.y + dir.z * 1.0)
+	var hlin: float = _drawn_height_at(pg, pos2.x, pos2.y)
+	var drawn_step: float = absf(hlin - (ha + hb) * 0.5)
 	var drawn_source := "height_grid_seamless"
-	if pg.terrain3d != null and pg.terrain3d.data != null and pg.terrain3d.data.has_method("get_height"):
-		var ha: float = pg.terrain3d.data.get_height(Vector3(pos2.x - dir.x * 0.5, 0.0, pos2.y - dir.z * 0.5))
-		var hb: float = pg.terrain3d.data.get_height(Vector3(pos2.x + dir.x * 0.5, 0.0, pos2.y + dir.z * 0.5))
-		var hlin: float = pg.terrain3d.data.get_height(Vector3(pos2.x, 0.0, pos2.y))
-		if not is_nan(ha) and not is_nan(hb) and not is_nan(hlin):
-			# Step residual = deviation from linear interpolation across ±0.5 m
-			drawn_step = absf(hlin - (ha + hb) * 0.5)
-			drawn_source = "terrain3d_get_height"
-	else:
-		var ha: float = _drawn_height_at(pg, pos2.x - dir.x * 1.0, pos2.y - dir.z * 1.0)
-		var hb: float = _drawn_height_at(pg, pos2.x + dir.x * 1.0, pos2.y + dir.z * 1.0)
-		var hlin: float = _drawn_height_at(pg, pos2.x, pos2.y)
-		drawn_step = absf(hlin - (ha + hb) * 0.5)
 	return {
 		"axis": axis,
 		"line_coord": line_coord,
