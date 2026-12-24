@@ -219,7 +219,13 @@ same failing lines, 0
 > [line_cutter lead matches the record] lead 0.911..0.911 s, record pre_shoot 0.75 s, within one tick -> FAIL
 ```
 ## Timed-out tests again, unchanged, limit 2300 s (and landing_shockwave once more)
-
+```
+mine GREEN taking_turns exit 0, script errors 0, 762 s: taking_turns_test: PASS (49 checks)
+control RED telegraph_timing_pack exit 1, script errors 0, 782 s: telegraph_timing_pack_test: FAIL (5 of 273 checks)
+mine GREEN telegraph_timing_pack exit 0, script errors 0, 787 s: telegraph_timing_pack_test: PASS (291 checks)
+mine GREEN landing_shockwave exit 0, script errors 0, 39 s: landing_shockwave_test: PASS
+mine GREEN lone_attack exit 0, script errors 0, 871 s: lone_attack_test: PASS (8 checks)
+```
 
 ## Failing lines of reds that are not listed above
 attack_sheet (same on control): `[map reads every constant it names] got ["missing constant boss/waking.gd:ATTACK_PERIOD", "missing constant boss/waking.gd:PIT_PERIOD", ...`
@@ -230,7 +236,7 @@ telegraph_timing_pack (control only, green here): chaser 25 of 50 solo spawns at
 
 ## Plain reading of the games
 - Rolling ball: 0.6 and 2.4 gave identical lines in all six cases, so the number did nothing there.
-- Standing at the start, mean of six places, first hit to death: about 13 s at 0.6, 27 s at 2.0, 35 s at 2.4. Control has a much later first hit and was alive at 240 s twice.
+- Standing at the start, mean of six places, first hit to death: about 13 s at 0.6, 27 s at 2.0, 35 s at 2.4. Control is usually hit much later and was still alive at 240 s twice.
 - Standing beside a yard pack, mean death: 14 s at 0.6, 26 s at 2.0, 28 s at 2.4. No control games here.
 
 ## Not proven, open
