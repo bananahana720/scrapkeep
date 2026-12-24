@@ -34,7 +34,7 @@
     "sketch:bots": "node scripts/sketch-smoke.mjs --sketch core-loop --bots",
     "sketch:load": "node scripts/load-check.mjs",
     "states:clear": "node scripts/states-clear.mjs",
-    "sketch:lint": "node scripts/sketch-lint.mjs --sketch core-loop",
+    "sketch:lint": "node --max-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop",
     "park:bake": "node scripts/park-bakes.mjs --write",
     "park:places": "node scripts/park-places.mjs",
     "drive:pipes": "node scripts/pipes-drive.mjs",
