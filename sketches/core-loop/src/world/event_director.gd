@@ -881,6 +881,11 @@ func _park_world(state: Dictionary, form: String, phase: String) -> Dictionary:
 	return fact
 
 
+# True while the park or the weather has announced something that has not come yet.
+func warning() -> bool:
+	return squall_warning() > 0.0 or _park_states.any(func(state: Dictionary) -> bool: return state.phase == ANNOUNCED)
+
+
 func park_states() -> Array[Dictionary]:
 	return _park_states
 

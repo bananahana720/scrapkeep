@@ -10,6 +10,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 
 # The speech bubble with a caller on the line (moss_bubble.gd, caller_tile.gd): the caller's
 # plate stands at the bubble's left with the name on its tag, and the bubble holds the words.
@@ -26,6 +27,9 @@ const Worlds := preload("res://src/core/worlds.gd")
 #   B11 the plate names the speaker, so no line in the game repeats that name or gives another one,
 #       and neither does the voice.
 #   B12 sent away anew every frame, as while a fight is on, a line still fades out once and gives the card back.
+#
+#   B13 the marks at the screen's edge know the bubble, and a machine's head on its way down the left
+#       edge is never on it, on a wide and on a narrow screen: it hops over it once.
 #
 # PLANT --plant-other-name -> [B11 no line names its speaker beside the plate]
 # smoke: timeout=120s
@@ -148,6 +152,13 @@ func _run() -> void:
 	_t.check("B10 a caller's plate and tilted tag stay clear of the left viewport edge",
 			_bubble.global_position.x >= MossBubble.EDGE_PAD_X and plate_left >= 8.0 and tag_left >= 4.0,
 			"bubble_x=%.1f plate_left=%.1f tag_left=%.1f" % [_bubble.global_position.x, plate_left, tag_left])
+	var told := false
+	for i in 120:
+		await process_frame
+		told = told or _bubble.card_rects().any(func(card): return card in _game.hud.edge_markers.sign_rects)
+	_t.check("B13 the marks at the edge know where the bubble stands", told, "bubble %s, signs %s" % [_bubble.card_rects(), _game.hud.edge_markers.sign_rects])
+	for size: Vector2 in [Vector2(1600, 900), Vector2(1600, 1200), Vector2(3200, 900)]:
+		_down_the_edge(size, Rect2(Vector2(_bubble.position.x, size.y * 0.30), _bubble.size))
 	_bubble._end_intro()
 
 	_bubble._present("mind", "A sensible choice.", 1.0)
@@ -182,3 +193,28 @@ func _run() -> void:
 			and _game.ctx.screen_busy.showing() != MossBubble.SLOT, "held %s, bubble up %s, card '%s'" % [held, _bubble.visible, _game.ctx.screen_busy.showing()])
 	_game.free()
 	quit(_t.verdict())
+
+
+# A machine passes from ahead on the left to behind: its head goes down the whole left edge.
+func _down_the_edge(size: Vector2, card: Rect2) -> void:
+	var view := EdgeMarkers.view_rect(size)
+	var spot := Vector2.INF
+	var before := Vector2.INF
+	var on_card := 0
+	var hops := 0
+	var met := 0
+	for i in 3600:
+		var dir := Vector2.from_angle(deg_to_rad(270.0 - i * 0.05))
+		var tip := EdgeMarkers.edge_point(view, size * 0.5, dir, [] as Array[Rect2])
+		if absf(tip.x - view.position.x) > 0.5:
+			continue
+		met += int(EdgeMarkers.edge_footprint(tip, dir, EdgeMarkers.MAX_SIZE, true).intersects(card))
+		var slide := EdgeMarkers.arrow_slide(view, tip, dir, EdgeMarkers.MAX_SIZE, [card] as Array[Rect2], EdgeMarkers.held_slide(view, spot, tip), true)
+		tip += Vector2.DOWN * slide
+		spot = tip if slide != 0.0 else Vector2.INF
+		on_card += int(EdgeMarkers.edge_footprint(tip, dir, EdgeMarkers.MAX_SIZE, true).intersects(card))
+		# The one small step back as it meets the bubble is no hop.
+		hops += int(before.is_finite() and before.distance_to(tip) > EdgeMarkers.ARROW_HOLD + 3.0)
+		before = tip
+	_t.check("B13 %d by %d: the head makes way for the bubble and hops over it once" % [size.x, size.y], met > 100 and on_card == 0 and hops == 1,
+		"in the way %d times, on it %d times, %d hops" % [met, on_card, hops])

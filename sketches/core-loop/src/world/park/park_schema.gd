@@ -10,6 +10,7 @@ const ParkEvents := preload("res://src/core/park_events.gd")
 const Director := preload("res://src/world/director.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkLand := preload("res://src/world/park/park_land.gd")
+const RisingAir := preload("res://src/world/rising_air.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 
 const SCHEMA := "scrapkeep-park/1"
@@ -70,6 +71,8 @@ const CONTRAPTION_KEYS := {
 }
 # A rope drawn lower than this leaves the ball riding on thin air.
 const ROPE_SAG_M := 2.0
+# "hoop" on a cable: what the ring at its start is made of.
+const CABLE_HOOPS := ["ash"]
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge", "dust_devil"]
 
@@ -147,7 +150,9 @@ const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_si
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
 # A round bank inside a terrace (ParkStamps.bank_rise).
 const BANK_FIELDS := {"flat_m": "n", "round_m": "n", "slope": "n", "shelf": "n", "gap_from": "n", "gap_to": "n", "gap_ease": "n"}
-const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "capstan", "bitts", "windlass", "saggar_stack"]
+const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "capstan", "bitts", "windlass", "saggar_stack", "curtain_post"]
+# How far apart the two posts of a curtain of threads stand (src/world/warp_curtain.gd).
+const CURTAIN_SPAN_M := 9.3
 # Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:
 # "after" (how many must go before the group changes something, else all), "opens" (a park row whose hole they keep
 # covered), "stops_nest" (a home row), "veil" (a cloth that then falls), "tips" (a deck that then rises on its hinge, or with "stands" a tall stack that falls over and is a ramp),
@@ -193,9 +198,6 @@ const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "
 # "always" is optional on a gift: the part one of its three hooks holds for every pilot.
 # "side" is optional on a line: -1 hangs the rack left of the road first, where a current pushes the ball right.
 const RING_FIELDS := {"id": "s", "kind": ["line", "gift"], "at": "v2", "heading_deg": "n"}
-# A face the player blasts: "at" is the middle of its back edge, "size" how deep, high and wide it is.
-# The slope it leaves is baked under it by park rows of its own.
-const BLAST_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "size": "v3", "post": "v2", "siren_s": "n"}
 # A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
@@ -432,10 +434,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_smash_row(out, id, groups[id], rows, homes, rescues)
 	if park.has("air"):
 		_fields(out, "air", park["air"], AIR_FIELDS)
-	if park.has("blast_rows"):
-		_rows(out, park, "blast_rows", BLAST_FIELDS)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
+	if park.has("wall_stands"):
+		_fields(out, "park", park, {"wall_stands": "b"})
 	if park.has("fall_rows"):
 		_fall_rows(out, park, homes)
 	if park.has("outer_places"):
@@ -591,8 +593,13 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_site(out, id, row, rows)
 		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
 			_add(out, id, "finish", "unknown machinery finish")
+		var wrong := carries_wrong(row)
+		if wrong != "":
+			_add(out, id, "carries_s", wrong)
 		if row.has("sag_m") and not (row["kind"] == "cable" and _is_num(row["sag_m"]) and float(row["sag_m"]) >= 0.0 and float(row["sag_m"]) <= ROPE_SAG_M):
 			_add(out, id, "sag", "sag_m draws a cable as a steel rope that hangs 0 to %s m" % ROPE_SAG_M)
+		if row.has("hoop") and not (row["kind"] == "cable" and row["hoop"] in CABLE_HOOPS):
+			_add(out, id, "hoop", "only a cable has a hoop, made of one of %s" % str(CABLE_HOOPS))
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])
@@ -631,6 +638,13 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		if pilot != "" and ClassDef.by_id(pilot) == null:
 			_add(out, id, "reference", "pilot %s is no class id" % pilot)
 	return out
+
+
+static func carries_wrong(row: Dictionary) -> String:
+	var least := RisingAir.UNTOUCHED_S + RisingAir.SIGN_S
+	if not row.has("carries_s") or (row["kind"] == "thermal" and _is_num(row["carries_s"]) and row["carries_s"] >= least):
+		return ""
+	return "only rising air has carries_s, a number of at least %.0f" % least
 
 
 # One rope over one wheel: the skip and the cage hang a wheel's width apart with the wheel between them.
@@ -714,6 +728,8 @@ static func _landmark(out: Array, landmark: Dictionary, ctx: Dictionary) -> void
 		if not MOUNTINGS.get(family, []).has(landmark["warden"]["mounting"]):
 			_add(out, id, "mounting", "%s is not a mounting of %s (%s)" % [landmark["warden"]["mounting"], family,
 				str(MOUNTINGS.get(family, []))])
+	if landmark.has("start_high_m") and not (_is_num(landmark["start_high_m"]) and float(landmark["start_high_m"]) > 0.0):
+		_add(out, id, "start_high_m", "how high a ball may be and still start the fight is a number of metres over 0")
 	if landmark.has("smoke"):
 		_fields(out, id, landmark["smoke"], LANDMARK_SMOKE_FIELDS)
 	_fields(out, id, landmark["bay_dock"], SLOT_FIELDS)
@@ -1336,6 +1352,13 @@ static func _smash_row(out: Array, id: String, row: Dictionary, rows: Dictionary
 		_add(out, id, "type", "yarn_to is [x, z]")
 	if row.has("spill"):
 		_fields(out, id, row["spill"], SLICK_FIELDS)
+	for number in row.get("swept", []):
+		if not _is_num(number) or int(number) < 1 or int(number) > (row["at"] as Array).size():
+			_add(out, id, "range", "swept names pieces by number, 1 to %d, not %s" % [(row["at"] as Array).size(), str(number)])
+	if row["piece"] == "curtain_post":
+		var posts: Array = row["at"]
+		if posts.size() != 2 or absf(Vector2(posts[0][0], posts[0][1]).distance_to(Vector2(posts[1][0], posts[1][1])) - CURTAIN_SPAN_M) > 0.05:
+			_add(out, id, "range", "a curtain hangs between two posts %.1f m apart" % CURTAIN_SPAN_M)
 
 
 static func _home_row(out: Array, id: String, row: Dictionary, rows: Dictionary, ctx: Dictionary) -> void:

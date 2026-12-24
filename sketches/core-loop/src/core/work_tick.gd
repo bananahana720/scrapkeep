@@ -6,7 +6,9 @@ extends RefCounted
 #   held(turn)          when a tick is due and does not come: all work stands still for HOLD_S, then
 #                       runs HURRY times as fast until it has caught up with the steady tick
 #   work()              turns done so far: whole at each tick, the share of the next turn in between
-#   until(least_s)      seconds to the first tick at least that far away, late ones counted in
+#   until(least_s)      seconds to the first tick at least that far away. No tick comes late from the question until
+#                       that one, so ask only with something to strike. A hold that gives way moves the ticks behind
+#                       it all the same: ask again before acting on the answer.
 # silence() stops it in this park, stop() for the rest of the run.
 signal struck(turn: int, late: bool)
 signal held(turn: int)
@@ -16,7 +18,8 @@ signal silenced
 const PERIOD_S := 120.0 / 172.0
 const HOLD_S := 0.5
 const HURRY := 2.5
-# How long after a park begins, and then after the one before, a tick comes late. The last pair repeats.
+# How long after a park begins, and then after the one before, a tick may come late. It waits for as long as it is
+# put off. The last pair repeats.
 const LATE_AFTER_S := [Vector2(18.0, 28.0), Vector2(55.0, 80.0), Vector2(120.0, 180.0)]
 # No tick comes late so soon after anything that has the right of way.
 const CLEAR_S := 4.0
@@ -31,6 +34,7 @@ var _next := 1
 var _late := NONE
 var _due := NONE
 var _lates := 0
+var _told := NONE
 var _clear_s := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -51,6 +55,7 @@ func start(run_seed: int, stage: int) -> void:
 	_next = 1
 	_late = NONE
 	_lates = 0
+	_told = NONE
 	_clear_s = 0.0
 	_due = _draw_late(0)
 
@@ -105,6 +110,7 @@ func until(least_s: float) -> float:
 	var turn := _next
 	while _time_of(turn) - _clock < least_s:
 		turn += 1
+	_told = maxi(_told, turn)
 	return _time_of(turn) - _clock
 
 
@@ -127,7 +133,7 @@ func step(delta: float, give_way := false) -> void:
 		_late = NONE
 	_clock += delta
 	while _going and _clock >= _due * PERIOD_S:
-		if _clear_s > 0.0:
+		if _clear_s > 0.0 or _due <= _told:
 			_due += 1
 			continue
 		_late = _due
@@ -139,11 +145,10 @@ func step(delta: float, give_way := false) -> void:
 
 
 func _time_of(turn: int) -> float:
-	var late := _due if turn >= _due else _late
 	var steady := turn * PERIOD_S
-	if late == NONE or turn < late:
+	if _late == NONE or turn < _late:
 		return steady
-	return maxf(steady, late * PERIOD_S + HOLD_S + (turn - late) * PERIOD_S / HURRY)
+	return maxf(steady, _late * PERIOD_S + HOLD_S + (turn - _late) * PERIOD_S / HURRY)
 
 
 func _draw_late(from: int) -> int:

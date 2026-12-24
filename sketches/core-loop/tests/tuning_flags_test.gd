@@ -19,6 +19,7 @@ const EXPECTED := {
 	"breath": ["breath", "gentle", "bogus", "launch"],
 	"warden-form": ["warden_form", "loop", "bogus", "launch"],
 	"drop-room": ["drop_room", "duck", "bogus", "launch"],
+	"fight-mix": ["fight_mix", "old", "bogus", "launch"],
 	"set-director": ["set_director", "on", "bogus", "launch"],
 	"deck": ["deck", "festival", "bogus", "launch"],
 	"discovery": ["discovery", "cards", "bogus", "launch"],
@@ -44,7 +45,7 @@ const EXPECTED := {
 }
 
 # The lab's winners are the shipping defaults: a bare Tuning reports each one.
-const DEFAULTS := {"scrap_mode": "armor", "wear": "on", "music": "ace", "warden_form": "form", "discovery": "cards", "telegraph": "lamp",
+const DEFAULTS := {"scrap_mode": "armor", "wear": "on", "music": "ace", "warden_form": "form", "discovery": "cards", "telegraph": "lamp", "fight_mix": "room",
 	"world_one_builds": "on", "hotwire_shell": "on", "hotwire_tread": "on", "grip": "on", "steer_at_speed": "on",
 	"heat": "on", "posts": "on", "overtime": "on", "approach": "on", "set_director": "on",
 	"called_shot": "off", "carry_core": "on", "marked_hull": "off"}
