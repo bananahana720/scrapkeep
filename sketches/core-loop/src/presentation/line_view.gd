@@ -10,6 +10,10 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BITE_SPARK_TIME := 0.24
+# A ray of the bite's star is this long before it is scaled, and at most this share of its distance to the lens: a bite
+# close by never covers the ball.
+const BITE_SPARK_RAY := 0.48
+const BITE_SPARK_MOST := 0.17
 const LOAD_SPARK_TIME := 0.28
 const CAST_SPEED := 112.0
 const CAST_MAX_TIME := 0.25
@@ -1037,6 +1041,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			if (on_socket or tracking) and not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
 				size *= 2.35 if on_socket else 1.8
 				spark_col = EventKinds.role_color("amber").lightened(0.38)
+			size = minf(size, BITE_SPARK_MOST / BITE_SPARK_RAY * _line_lens().global_position.distance_to(bite_spark.global_position))
 			var spokes := Basis(Vector3.RIGHT, -atan2(1.0, 0.45))
 			bite_spark.global_basis = (_line_lens().global_basis * spokes).scaled(Vector3.ONE * size)
 			_bite_spark_mat.albedo_color = Color(spark_col.r, spark_col.g, spark_col.b, FlashGuard.alpha(1.0 - u))

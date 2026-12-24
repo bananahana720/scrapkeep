@@ -85,6 +85,8 @@ const BALL_OFFSET := Vector2(52.0, -34.0)
 const CAGE_RADIUS := Tuning.RADIUS * 1.32
 # Beside the ring on the thing, not on it.
 const THING_OFFSET := Vector2(78.0, 0.0)
+# The held pull's plate keeps clear of the white ring on the place it belongs to.
+const PULL_OFFSET := Vector2(108.0, 0.0)
 const STACK := 44.0
 const WORD_SIZE := UiTokens.BODY
 # How long a new move's key stands at a time, and how long it leaves the screen alone after that.
@@ -888,6 +890,8 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 			if verb == PULL:
 				kept.append_array(_red_marks())
 				kept.append_array(_tools())
+				for i in kept.size():
+					kept[i] = kept[i].grow(PLATE_PAD + 3.0)
 			var free_right := _past(rect, right, kept, 1.0)
 			var free_left := _past(rect, left, kept, -1.0)
 			nearer = (free_right - right) - (left - free_left)
@@ -1000,7 +1004,7 @@ func _placements() -> Array:
 			at += BALL_OFFSET + Vector2(0.0, STACK * stacked)
 			stacked += 1
 		else:
-			at += THING_OFFSET
+			at += PULL_OFFSET if verb == PULL else THING_OFFSET
 		var alone := on_thing(verb)
 		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
 			"glyph": _glyph(verb), "hold": _holds(verb), "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})

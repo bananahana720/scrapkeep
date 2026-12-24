@@ -13,6 +13,9 @@ const OFF := {"move": Vector2(0, 1)}
 const LAG := 0.4
 const FAR := 18.0
 const SPEED := 13.0
+# How big the white ring on the wheel is, and how far the plate reaches past the mark's own rectangle, in pixels.
+const TARGET_RING := 44.0
+const PLATE := 11.0
 var t := T.new("hook_hold_test")
 var hz := Engine.physics_ticks_per_second
 var game
@@ -20,6 +23,11 @@ var w
 var told: Array[String] = []
 # Both events of a line's end, each with the tick it came in.
 var ends: Array = []
+# The mark's plate in every picture so far: how many it stood in, in how many it lay on the ball, and how near it came to the
+# middle of the wheel.
+var seen := 0
+var on_ball := 0
+var nearest := INF
 
 
 func _initialize() -> void:
@@ -43,6 +51,9 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	await _frames(3)
+	await _aimed()
+	t.check("before the hook: the plate stands beside the wheel's white ring, not on it", seen > 30 and nearest > TARGET_RING,
+			"%.0f px from its middle in %d pictures" % [nearest, seen])
 	await _early("a tap", 0.02)
 	await _early("half a pull", 0.5)
 	await _held()
@@ -50,6 +61,7 @@ func _run() -> void:
 	await _runs_away()
 	await _learned()
 	await _free_line()
+	t.check("the plate never lies on the ball", seen > 200 and on_ball == 0, "%d of %d pictures" % [on_ball, seen])
 	game.free()
 	await physics_frame
 	quit(t.verdict())
@@ -63,6 +75,39 @@ func _frames(n: int) -> void:
 		if v.length() > 3.0:
 			var view: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, game.camera.yaw).slerp(v.normalized(), 1.0 - exp(-1.0 / (hz * LAG)))
 			game.camera.yaw = atan2(-view.x, -view.z)
+		_look_at_plate()
+
+
+func _look_at_plate() -> void:
+	var cam: Camera3D = game.camera.cam
+	var rects: Array[Rect2] = game.hud.key_glyphs.last_rects()
+	var ball: Vector3 = game.player.shown_position()
+	if _mark().is_empty() or rects.size() != 1 or cam.is_position_behind(ball):
+		return
+	var plate := rects[0].grow(PLATE)
+	var middle := cam.unproject_position(ball)
+	var round_it := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x))
+	seen += 1
+	on_ball += int(_gap(plate, middle) < round_it)
+	if not cam.is_position_behind(w.global_position) and cam.get_viewport().get_visible_rect().grow(-150.0).encloses(plate):
+		nearest = minf(nearest, _gap(plate, cam.unproject_position(w.global_position)))
+
+
+static func _gap(box: Rect2, at: Vector2) -> float:
+	return at.distance_to(at.clamp(box.position, box.end))
+
+
+# The ball stands and the aim wanders over the wheel, so the mark is there before the hook.
+func _aimed() -> void:
+	await _begin(false)
+	var p = game.player
+	p.source.hold = {}
+	p.reset_to(p.shown_position())
+	for deg: float in [-6.0, -3.0, 0.0, 3.0, 6.0]:
+		for tick in 12:
+			var way: Vector3 = game.camera.aim_origin().direction_to(w.global_position).rotated(Vector3.UP, deg_to_rad(deg))
+			game.camera.snap((way * Vector3(1, 0, 1)).normalized(), asin(way.y))
+			await _frames(1)
 
 
 # A fresh fight, with the ball going round the pump. `hook` puts it on the wheel's line.
