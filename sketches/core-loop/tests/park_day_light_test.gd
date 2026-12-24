@@ -7,7 +7,7 @@ const T := preload("res://tests/support/t.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
-const EXPECTED_CHECKS := 40
+const EXPECTED_CHECKS := 41
 # Fog per metre. A plain number, so that a thicker weather row or a changed CLEAR_AIR shows up here.
 const PIT_FOG_MAX := 0.0002
 var _t := T.new("park_day_light_test")
