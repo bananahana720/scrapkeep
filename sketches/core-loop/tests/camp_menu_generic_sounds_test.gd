@@ -221,13 +221,13 @@ func _menus() -> void:
 	await _press(JOY_BUTTON_B)
 	_t.eq("menu class select: B plays one back", _menu_cues(audio, from), ["menu_back"])
 	await _frames(20)
-	# Pause needs a run in play: Start, the first pilot, then Esc closes the opening pick.
+	# Pause needs a run in play: the pilot page, the first pilot, then Esc closes the opening pick.
 	# The game reads a pad's B for the screens through _screen_key, which test mode skips, so the test walks back itself.
 	flow.show_title()
 	_game.screens._on_flow_changed("title")
 	await _frames(30)
 	_t.eq("menu: the title is back", flow.state_name(), "title")
-	Push.click(root, _game.screens.button_for("start"))
+	flow.press_start()
 	await _frames(30)
 	Push.click(root, _game.screens.class_cards()[0])
 	await _frames(60)

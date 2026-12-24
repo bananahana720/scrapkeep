@@ -7,6 +7,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const PartGuard := preload("res://src/world/part_guard.gd")
 const Director := preload("res://src/world/director.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
@@ -14,9 +15,9 @@ const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const Activities := preload("res://src/world/activities.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
-const HungMachine := preload("res://src/world/hung_machine.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const CrownCrews := preload("res://src/world/crown_crews.gd")
+const SmashKits := preload("res://src/world/smash_kits.gd")
 
 # Every ordinary fight belongs to its world and is small enough to read:
 # - the authored rows of all six parks name only kinds that live there, three to six of
@@ -26,6 +27,10 @@ const CrownCrews := preload("res://src/world/crown_crews.gd")
 #   yards, wards, haulers, yard locks, overtime, rising threat, waking machines) is handed
 #   strangers and an oversized pack, and still sends locals, six at most, one leader.
 # A path that spawns on its own instead of asking the muster fails here by name.
+# A machine that somebody holds (a crew at its work, on a rake, a cable or a launcher's roof) is part of the place. It has to
+# live there like any other, but it counts among the arrivals only once it is let go.
+# PLANT --plant-let-go -> [stage 1 arrivals on the ground]
+# PLANT --plant-stranger-held -> [holds its own]
 # PLANT --plant-second-shift -> [no Crown post is staffed by more than two]
 # PLANT --plant-no-opening -> [stage 6 arrivals on the ground]
 
@@ -38,10 +43,10 @@ const DIRECTOR_S := 240
 # bosses, wardens, vaults, site rogues, pieces of another machine, and the two doors
 # the muster itself uses. And the Crown's posts: two workers at a machine who defend
 # it are not a pack and have no leader, so _crown_posts() holds each home to a kind
-# that lives there and each post to two bodies.
+# that lives there and each post to two bodies. And three places whose machine is named by the park's own rows: whoever is
+# held at the start (hung_machine.gd), who guards a part (part_guard.gd) and the false lamps that get up (in world.gd). _placed() reads every such row.
 const RAW_SPAWNS := {
 	"res://src/boss/boss.gd": 1,
-	"res://src/boss/waking.gd": 1,
 	"res://src/combat/combat.gd": 1,
 	"res://src/combat/fleet.gd": 3,
 	"res://src/combat/pack_muster.gd": 1,
@@ -52,6 +57,7 @@ const RAW_SPAWNS := {
 	"res://src/world/activities.gd": 2,
 	"res://src/world/crown_crews.gd": 1,
 	"res://src/world/hung_machine.gd": 1,
+	"res://src/world/part_guard.gd": 1,
 	"res://src/world/world.gd": 7,
 }
 
@@ -60,6 +66,7 @@ var _game
 var _spawned: Array = []
 var _unprepared := {}
 var _posts := 0
+var _lamps := 0
 
 
 func _initialize() -> void:
@@ -92,6 +99,7 @@ func _rows() -> void:
 			_t.check("stage %d yard sends its own %s" % [i + 1, kind], kind == "" or PackMuster.lives(kind, int(row.world), i + 1), kind)
 		for kind in Roster.THREAT_REINFORCEMENTS.get(row.ancient, []):
 			_t.check("stage %d rising threat sends its own %s" % [i + 1, kind], PackMuster.lives(kind, int(row.world), i + 1), kind)
+		_placed(i + 1, row)
 	for drop: Dictionary in Dispatcher.ESCALATION:
 		_t.check("the dispatcher calls its own %s" % drop.kind, PackMuster.lives(drop.kind, int(Roster.row("dispatcher").world)), drop.kind)
 	for kind in Roster.ROWS:
@@ -109,6 +117,36 @@ static func _raw_spawns(dir: String) -> Dictionary:
 			if calls > 0:
 				out[dir.path_join(file)] = calls
 	return out
+
+
+# Every machine a park's rows put down by name, held or in a lamp's clothes.
+func _placed(stage: int, row: Dictionary) -> void:
+	var park: Dictionary = ParkSchema.read_file("res://src/world/park/%s.json" % row.map).data
+	var held := {}
+	for post: Dictionary in park.get("crew_rows", []) + park.get("hung_rows", []):
+		held[post.id] = post.kind
+	for post: Dictionary in park.get("rake_rows", []):
+		if post.has("hangs"):
+			held[post.id] = post.hangs.kind
+	for post: Dictionary in park.get("pig_rows", []):
+		if post.has("perch"):
+			held[post.id] = post.perch.kind
+	for post: Dictionary in PartGuard.rows_in(park):
+		held[post.id] = post.enemy
+	if T.plant_active("--plant-stranger-held") and not held.is_empty():
+		held[held.keys()[0]] = "kite_drone"
+	for id: String in held:
+		_t.check("stage %d %s holds its own %s" % [stage, id, held[id]], PackMuster.lives(held[id], int(row.world), stage), held[id])
+	for post: Dictionary in park.get("destructible_rows", []):
+		var kind := String(SmashKits.KITS.get(post.get("kit", ""), {}).get("walks", ""))
+		if kind != "":
+			_lamps += 1
+			_t.check("stage %d false lamp %s is its own %s" % [stage, post.id, kind], PackMuster.lives(kind, int(row.world), stage), kind)
+
+
+# Those of the sent that came for the ball: all but the ones somebody holds.
+static func _came(sent: Array) -> Array:
+	return sent.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]) and entry[0].get("hangs") != true)
 
 
 func _pack(label: String, kinds: Array, world: int, stage: int, least := 1) -> void:
@@ -144,6 +182,7 @@ func _run() -> void:
 		await _stage(stage)
 		_clear()
 		_game.player.set_physics_process(true)
+	_t.check("the false lamps were found", _lamps > 0, "%d" % _lamps)
 	_t.check("loading prepares every machine that came in the six parks", _unprepared.is_empty(), str(_unprepared.keys()))
 	_t.check("the Crown's posts were staffed and counted", _posts > 0, "%d posts" % _posts)
 	_game.free()
@@ -265,21 +304,12 @@ func _path(stage: int, world: int, label: String, fire: Callable, may_be_empty :
 	_spawned.clear()
 
 
-# What was sent, without the machines hanging over the road at this moment: they are not part of a pack.
-func _loose(sent: Array) -> Array:
-	if T.plant_active("--plant-let-go"):
-		for entry in sent:
-			if HungMachine.holds(entry[0]):
-				entry[0].unhang(Vector3.ZERO)
-	return sent.filter(func(entry: Array) -> bool: return not HungMachine.holds(entry[0]))
-
-
-func _judge(label: String, world: int, stage: int, all_sent: Array, may_be_empty := false) -> void:
-	var sent := _loose(all_sent)
+func _judge(label: String, world: int, stage: int, sent: Array, may_be_empty := false) -> void:
 	var strangers := sent.filter(func(entry: Array) -> bool: return not PackMuster.lives(entry[1], world, stage)).map(func(entry: Array) -> String: return entry[1])
-	var leaders := sent.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]) and entry[0].get("leads_pack") == true)
-	var fits := sent.size() <= PackMuster.MAX_PACK and (leaders.size() == 1 or may_be_empty and sent.is_empty())
-	_t.check(label, strangers.is_empty() and fits, "%s; strangers %s, %d leaders" % [sent.map(func(entry: Array) -> String: return entry[1]), strangers, leaders.size()])
+	var came := _came(sent)
+	var leaders := came.filter(func(entry: Array) -> bool: return entry[0].get("leads_pack") == true)
+	var fits := came.size() <= PackMuster.MAX_PACK and (leaders.size() == 1 or may_be_empty and came.is_empty())
+	_t.check(label, strangers.is_empty() and fits, "%s; strangers %s, %d leaders, %d held" % [sent.map(func(entry: Array) -> String: return entry[1]), strangers, leaders.size(), sent.size() - came.size()])
 
 
 # The park's own director, stepped a second at a time with a clear field.
@@ -354,11 +384,13 @@ func _live_director(stage: int, world: int, doubled := false) -> void:
 	await physics_frame
 	_game.world.set_physics_process(false)
 	d.paused = false
-	var sent := _loose(_spawned)
+	if T.plant_active("--plant-let-go"):
+		for entry in _spawned:
+			entry[0].unhang(Vector3.ZERO)
 	if doubled:
-		_t.eq("stage %d Double Shift fills a pack without doubling its leader" % stage, sent.size(), 6)
-	_judge("stage %d arrivals on the ground" % stage, world, stage, sent)
-	_t.check("stage %d leader stands bigger than its crew" % stage, sent.is_empty() or _bigger(sent), str(sent.map(func(entry: Array) -> float: return entry[0].body_size)))
+		_t.eq("stage %d Double Shift fills a pack without doubling its leader" % stage, _came(_spawned).size(), 6)
+	_judge("stage %d arrivals on the ground" % stage, world, stage, _spawned.duplicate())
+	_t.check("stage %d leader stands bigger than its crew" % stage, _came(_spawned).is_empty() or _bigger(_came(_spawned)), str(_spawned.map(func(entry: Array) -> float: return entry[0].body_size)))
 	_clear()
 	await physics_frame
 

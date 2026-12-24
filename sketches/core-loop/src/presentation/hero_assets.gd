@@ -19,6 +19,7 @@ const WARDEN_MANTLES := {
 	5: {"family": "mind", "path": "res://assets/models/warden_mantle_hand.glb"},
 	6: {"family": "mind", "path": "res://assets/models/warden_mantle_choir.glb"},
 }
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
@@ -41,6 +42,27 @@ const WARDEN_BODY_BLENDS := {
 }
 const WARDEN_BODY_CHARGE := {"reactor": "pulse_warn", "swarm": "pulse", "mind": "pulse_warn"}
 const WARDEN_BODY_FINAL := {"reactor": "final_quiet", "swarm": "break", "mind": "final_quiet"}
+const FALLEN_GRAVITY := 18.0
+const FALLEN_DUST_S := 2.0
+# The dust stands thickest this long after it rises. The body goes then.
+const FALLEN_DUST_THICK_S := 0.4
+const FALLEN_DUST_PUFFS := 48
+# The hive bursts at the last hit and his lamps go out one after another, from the crown down, while he
+# tips over sideways, so that he lies across the player's view. His clip stops while the hull still holds, so he lies there as one wreck.
+const HIVE_BURST_BLEND_S := 0.12
+const HIVE_BURST_UNTIL_S := 0.7
+const HIVE_LAMPS_OUT_S := 0.5
+const HIVE_TIP_S := 0.7
+const HIVE_TIP := 1.45
+# His paint goes this far towards charcoal, and keeps this share of its shine, so his shape stays readable.
+const HIVE_DULL := 0.35
+const HIVE_SHINE := 0.3
+const HIVE_POD_DULL := 0.75
+# So deep the lying hull is in the floor. His box is wider than his round side.
+const HIVE_SUNK_M := 0.7
+const HIVE_LIES_OVER_S := 3.0
+# He is whole from this far off the lens and gone at the nearer distance, so he never fills the picture.
+const HIVE_LENS_M := Vector2(7.0, 11.0)
 const WARDEN_REACTOR_PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
 const MIND_CHUNK_FINGERS := [
 	{"clip": "chunk_lost", "seam": "ancient_light_seam3"},
@@ -206,6 +228,8 @@ var _scenes := {}
 var _meshes := {}
 var _players := {}
 var _wardens := {}
+# Finished bodies whose Warden is dead, by the same id.
+var _fallen_wardens := {}
 var _warden_fragments: Array[MeshInstance3D] = []
 var _mast := {}
 var _tucked_batches: Array[ChunkBatch] = []
@@ -275,6 +299,7 @@ func _exit_tree() -> void:
 	for rec in _wardens.values():
 		_restore_warden(rec)
 	_wardens.clear()
+	_clear_fallen_wardens()
 	_cap_pending.clear()
 	_restore_mast()
 	_disconnect_tree_fallback()
@@ -833,6 +858,7 @@ func _process(delta: float) -> void:
 	_reaction_clock += delta
 	for key in _wardens:
 		_update_warden(_wardens[key])
+	_step_fallen_wardens(delta)
 	Bolts.reduce_flashes = FlashGuard.on
 	ScrapField.reduce_flashes = FlashGuard.on
 	if not is_instance_valid(_combat_cached):
@@ -1012,6 +1038,7 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
 	if craft != null:
 		craft.held_at = kit.anchor if kit.get("hooked") == true else Vector3.INF
+		craft.lookout = ctx.get("spawner") if ctx != null else null
 	if kit.get("hooked") == true:
 		steer_fairlead(pod, kit.anchor, delta, carriage)
 	else:
@@ -1671,7 +1698,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			BallLooks.replate(look, core)
 			paint(core, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			InkOutline.apply(core, "pilot")
 			pod.free()
 			keep = [core]
@@ -1680,7 +1707,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			mount_weapon(pod, pilot)
 			paint(pod, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			InkOutline.apply(pod, "pilot")
 			core.free()
 			keep = [pod]
@@ -1691,7 +1718,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			paint(core, {})
 			paint(pod, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			if BallLooks.PLATED.has(look):
 				PilotGearKit.mount_cockpit_rig(pod, Palette.ARC)
 			InkOutline.apply(core, "pilot")
@@ -1841,9 +1868,15 @@ func start_shell(ball: Node3D, pilot: String, variant: String, heft_class: int, 
 	return rec
 
 
+static func _dress_ball(look: String, rec: Dictionary) -> void:
+	BallLooks.dress(look, rec)
+	if CraftBall.worn(look, String(rec.get("pilot", ""))):
+		CraftBall.take_over(rec)
+
+
 func _dress_hull(rec: Dictionary) -> void:
 	var pod: Node3D = rec.pod
-	BallLooks.dress(ball_look(), rec)
+	_dress_ball(ball_look(), rec)
 	if BallLooks.PLATED.has(ball_look()):
 		PilotGearKit.mount_cockpit_rig(pod, rec.tints.get("class", Palette.ARC))
 		if CraftBall.worn(ball_look(), rec.pilot):
@@ -1867,7 +1900,7 @@ func repaint_shell(rec: Dictionary, tints: Dictionary) -> void:
 	rec["tints"] = tints
 	paint(rec.core, tints)
 	paint(rec.pod, tints)
-	BallLooks.dress(ball_look(), rec)
+	_dress_ball(ball_look(), rec)
 	InkOutline.apply(rec.core, "pilot")
 	InkOutline.apply(rec.pod, "pilot")
 
@@ -2028,9 +2061,18 @@ func _connect_shell_events() -> void:
 	_connect_optional(bus, "ultimate_cancelled", set_ready_glow.bind(false))
 	_connect_optional(bus, "shot_fired", _on_weapon_shot_fired)
 	_connect_optional(bus, "part_gained", _on_weapon_part_gained)
+	_connect_optional(bus, "hunt_closed", _pilots_look_back)
 	_connect_optional(bus, "run_started", sync_players)
 	_connect_optional(bus, "stage_entered", _schedule_rig_warm)
 	_connect_optional(bus, "boss_arena_entered", _schedule_rig_warm)
+
+
+# At what has just locked onto the back of the ball.
+func _pilots_look_back() -> void:
+	for rec in _players.values():
+		var glance = rec.get("glance")
+		if is_instance_valid(glance):
+			glance.look_back()
 
 
 func sync_players() -> void:
@@ -2356,6 +2398,10 @@ func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 
 static func bind_cockpit(live: SkeletonModifier3D, pod: Node3D) -> void:
 	if live == null or pod == null:
+		return
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		live.bind_cockpit_controls({"yoke": craft.grips})
 		return
 	var rig := pod.get_node_or_null(BallLooks.COCKPIT_RIG_NODE)
 	if rig == null:
@@ -2783,7 +2829,7 @@ func _mecha_facts(rec: Dictionary, player) -> Dictionary:
 
 
 static func chunk_index(chunk: Node3D) -> int:
-	var y := clampf(chunk.position.y / 1.02, -1.0, 1.0)
+	var y := clampf(chunk.position.y / maxf(Accretion.CHUNK_SEAT, chunk.position.length()), -1.0, 1.0)
 	return clampi(roundi((1.0 - y) * Accretion.MAX_CHUNKS / 2.0 - 0.5), 0, Accretion.MAX_CHUNKS - 1)
 
 
@@ -2829,7 +2875,7 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 		batch.multimesh = MultiMesh.new()
 		batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		# The rolling batch gets a windowed copy. Detached scrap uses the intact template.
-		batch.loose_mesh = _chunk_batch_template(key, mesh)
+		batch.loose_mesh = _chunk_batch_template(key, mesh, shell.get_script() != Accretion or not shell.on_ring())
 		batch.multimesh.mesh = batch.loose_mesh
 		InstanceBuffer.reserve(batch.multimesh, Accretion.MAX_CHUNKS / CHUNK_BANDS.size())
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2880,20 +2926,22 @@ func warm_chunk_batch_views() -> Array[MultiMeshInstance3D]:
 	return out
 
 
-func _chunk_batch_template(key: String, source_mesh: Mesh) -> Mesh:
-	if _chunk_batch_templates.has(key):
-		return _chunk_batch_templates[key]
+func _chunk_batch_template(key: String, source_mesh: Mesh, inked := true) -> Mesh:
+	var slot := key if inked else key + "_plain"
+	if _chunk_batch_templates.has(slot):
+		return _chunk_batch_templates[slot]
 	var temp := MeshInstance3D.new()
 	temp.mesh = source_mesh
 	paint(temp, {})
-	InkOutline.apply(temp, "pilot")
+	if inked:
+		InkOutline.apply(temp, "pilot")
 	var baked := temp.mesh.duplicate() as Mesh
 	for i in baked.get_surface_count():
 		var mat := temp.get_surface_override_material(i)
 		if mat != null:
 			baked.surface_set_material(i, mat)
 	temp.free()
-	_chunk_batch_templates[key] = baked
+	_chunk_batch_templates[slot] = baked
 	return baked
 
 
@@ -3028,6 +3076,9 @@ func _dress_warden(warden) -> void:
 		return
 	if not warden.has_method("look_node") or not warden.has_method("kit_node"):
 		return
+	# His clothes have gone their own way by now.
+	if warden.has_method("is_dead") and warden.is_dead():
+		return
 	var look_node = warden.look_node()
 	var kit_node = warden.kit_node()
 	if look_node == null or kit_node == null or not WARDEN_KITS.has(warden.family):
@@ -3137,6 +3188,7 @@ void fragment() {
 	InkOutline.apply(base, "warden", _warden_owned(rec))
 	_wardens[warden.get_instance_id()] = rec
 	warden.fit_camera_shell()
+	warden.died.connect(_warden_died.bind(warden.get_instance_id()), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(warden.get_instance_id()), CONNECT_ONE_SHOT)
 	_update_warden(rec)
 	if warden.fight() == "posture" and warden.fleet != null:
@@ -3217,6 +3269,7 @@ func _dress_warden_body(warden) -> void:
 		SignalLifetime.listen(body, warden.mount_driver.landed, func(_p: int): _play_body(rec, ["land"]))
 	_wardens[id] = rec
 	warden.fit_camera_shell()
+	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
 	_update_warden(rec)
@@ -3371,11 +3424,14 @@ func _start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void
 
 
 func _body_clip_finished(clip: StringName, id: int) -> void:
-	var rec: Dictionary = _wardens.get(id, {})
-	if rec.is_empty() or not is_instance_valid(rec.warden):
+	var rec := _body_record(id)
+	if rec.is_empty():
 		return
 	if not rec.queue.is_empty():
 		_start_body_clip(rec, String(rec.queue.pop_front()))
+		return
+	if _fallen_wardens.has(id):
+		rec.over = true
 		return
 	if rec.final or (String(clip) == "grip_falter" and rec.warden.staggered()):
 		return
@@ -3532,9 +3588,17 @@ func _filter_shed(player: AnimationPlayer, ring: String) -> void:
 			anim.track_set_enabled(t, bone == ring)
 
 
-func _hold_body(id: int) -> void:
+# A living Warden's record, or that of a body lying where its Warden died. The second has no Warden.
+func _body_record(id: int) -> Dictionary:
+	if _fallen_wardens.has(id):
+		return _fallen_wardens[id]
 	var rec: Dictionary = _wardens.get(id, {})
-	if rec.is_empty() or not is_instance_valid(rec.warden) or not is_instance_valid(rec.body):
+	return rec if not rec.is_empty() and is_instance_valid(rec.warden) else {}
+
+
+func _hold_body(id: int) -> void:
+	var rec := _body_record(id)
+	if rec.is_empty() or not is_instance_valid(rec.body):
 		return
 	var player: AnimationPlayer = rec.players[0]
 	var current := String(player.current_animation) if player.is_playing() else ""
@@ -3552,6 +3616,10 @@ func _hold_body(id: int) -> void:
 			for i in rec.lost.size():
 				if i != falling and rec.lost[i].bone >= 0:
 					skel.set_bone_pose_scale(rec.lost[i].bone, Vector3.ZERO)
+			var lamps: Array = rec.get("lamps", [])
+			for i in lamps.size():
+				if rec.lain * lamps.size() >= HIVE_LAMPS_OUT_S * i:
+					skel.set_bone_pose_scale(lamps[i], Vector3.ZERO)
 		"mind":
 			_hold_mind(rec, current, falling)
 
@@ -3563,7 +3631,7 @@ func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
 		return
 	# The palm stays on its tether. The three telescoping joints share the driver's
 	# travel even when a lost finger's clip interrupts the opening or return.
-	if rec.has("stalk"):
+	if warden != null and rec.has("stalk"):
 		var drop := maxf(0.0, rec.body.position.y + warden.HALF_HEIGHT)
 		for bone in rec.stalk:
 			var rest := skel.get_bone_rest(bone).origin
@@ -3578,6 +3646,8 @@ func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
 			var held: Dictionary = rec.lost[i].get("pose", {})
 			for bone in held:
 				_set_bone_pose(skel, bone, held[bone])
+	if warden == null:
+		return
 	var to_ball: Vector3 = warden.flat_to_ball()
 	if rec.pose != null and to_ball.length() > 0.1:
 		var yaw: float = atan2(-to_ball.x, -to_ball.z) - rec.body.global_rotation.y
@@ -4099,6 +4169,7 @@ func _warden_stage_entered(_stage: int, _retry: bool) -> void:
 	for child in get_children():
 		if child.has_meta("warden_flight"):
 			_clear_warden_fragment(child)
+	_clear_fallen_wardens()
 
 
 func _has_warden_chunk_nodes(base: Node3D) -> bool:
@@ -4276,6 +4347,197 @@ func _move_warden_fragment(seconds: float, flight: Dictionary) -> void:
 	var fx := preload("res://src/presentation/fx_library.gd")
 	var box: AABB = pose * flight.node.mesh.get_aabb()
 	flight.node.visible = seconds < 0.18 and fx.debris_clear(get_viewport().get_camera_3d(), box.get_center(), box.size.length() * 0.5)
+
+
+# The finished body stays when its Warden dies. An authored body plays its last clips where he came down and lies there.
+# A clamp has no such clip: its own parts fly apart with the death clip. The plain parts stay hidden.
+func _warden_died(_at: Vector3, _scrap: int, id: int) -> void:
+	var rec: Dictionary = _wardens.get(id, {})
+	if rec.is_empty() or not is_instance_valid(rec.warden) or not is_instance_valid(rec.base):
+		return
+	_update_warden(rec)
+	rec.ground = rec.warden.terrain
+	rec.lies_s = rec.warden.lies_seconds()
+	var authored: bool = rec.get("body") != null
+	var away: Vector3 = -rec.warden.flat_to_ball()
+	rec.warden.hide_placeholder_body()
+	if rec.lies_s <= 0.0:
+		return
+	var place: Node = rec.warden.get_parent() if authored else rec.warden.look_node().get_parent()
+	if place != rec.warden:
+		rec.base.reparent(place)
+		rec.base = null
+	rec.hidden.clear()
+	_forget_warden(id)
+	if authored:
+		rec.warden = null
+		rec.over = false
+		rec.lain = 0.0
+		rec.drop_mps = 0.0
+		_fallen_wardens[id] = rec
+		if rec.body_kind == "swarm":
+			_burst_hive(rec, away)
+
+
+# He goes once his last clip is over and he is out of the picture. A player who keeps looking sees him go behind dust.
+func _step_fallen_wardens(delta: float) -> void:
+	for id in _fallen_wardens.keys():
+		var rec: Dictionary = _fallen_wardens[id]
+		if not is_instance_valid(rec.body):
+			_fallen_wardens.erase(id)
+			continue
+		rec.lain += delta
+		if rec.has("tip_axis"):
+			_tip_hive(rec)
+		var box := _body_box(rec.body)
+		_drop_fallen(rec, box, delta)
+		var dust_at: float = rec.lies_s - FALLEN_DUST_THICK_S
+		if rec.lain >= rec.lies_s or (rec.over and not rec.has("dust") and not _in_picture(box)):
+			rec.body.queue_free()
+			_fallen_wardens.erase(id)
+		elif rec.lain >= dust_at and not rec.has("dust"):
+			rec.dust = _fallen_dust(rec.body)
+
+
+func _burst_hive(rec: Dictionary, away: Vector3) -> void:
+	rec.queue = []
+	for player: AnimationPlayer in rec.players:
+		player.play(WARDEN_BODY_FINAL.swarm, HIVE_BURST_BLEND_S)
+	var skel: Skeleton3D = rec.skeleton
+	var lamps := range(skel.get_bone_count()).filter(func(bone): return skel.get_bone_name(bone).begins_with("Seam"))
+	lamps.sort_custom(func(a, b): return skel.get_bone_global_rest(a).origin.y > skel.get_bone_global_rest(b).origin.y)
+	rec.lamps = lamps
+	rec.tip_axis = away.normalized() if away.length() > 0.1 else Vector3.RIGHT
+	rec.paint = rec.materials.ancient_enamel.albedo_color
+	rec.shine = rec.materials.ancient_enamel.emission_energy_multiplier
+	# The crown's pods share one glowing material. Each goes dark in its turn.
+	rec.pods = rec.body.find_children("*", "MeshInstance3D", true, false).filter(func(part): return part.material_override is StandardMaterial3D and part.material_override.emission_enabled)
+	rec.stood = rec.body.global_basis
+
+
+# A player who rolls through him sees the way, not his side or his inside. The ink round him has no
+# such fade, so it goes as the lens comes near.
+func _clear_lens(rec: Dictionary) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or rec.has("open"):
+		return
+	if not _body_box(rec.body).grow(HIVE_LENS_M.y).has_point(camera.global_position):
+		return
+	rec.open = true
+	var faded := {}
+	for part: MeshInstance3D in rec.body.find_children("*", "MeshInstance3D", true, false):
+		# The see-through list would paint its own fade over this one.
+		part.remove_from_group(HordeCover.HULL_GROUP)
+		if part.material_override is StandardMaterial3D:
+			part.material_override = _lens_faded(part.material_override)
+			continue
+		for i in part.mesh.get_surface_count():
+			var paint := part.get_active_material(i) as StandardMaterial3D
+			if paint == null:
+				continue
+			if not faded.has(paint):
+				faded[paint] = _lens_faded(paint)
+			Palette.override_surface(part, i, faded[paint])
+	# What still dims him must reach the paint he now wears.
+	for slot in rec.materials:
+		rec.materials[slot] = faded.get(rec.materials[slot], rec.materials[slot])
+
+
+static func _lens_faded(paint: StandardMaterial3D) -> StandardMaterial3D:
+	var faded := paint.duplicate() as StandardMaterial3D
+	faded.next_pass = null
+	Palette.fade_scenery(faded)
+	faded.distance_fade_min_distance = HIVE_LENS_M.x
+	faded.distance_fade_max_distance = HIVE_LENS_M.y
+	return faded
+
+
+func _tip_hive(rec: Dictionary) -> void:
+	var share := clampf(rec.lain / HIVE_TIP_S, 0.0, 1.0)
+	rec.body.global_basis = Basis(rec.tip_axis, HIVE_TIP * share * share) * rec.stood
+	for player: AnimationPlayer in rec.players:
+		if player.is_playing() and rec.lain >= HIVE_BURST_UNTIL_S:
+			player.pause()
+	var out := clampf(rec.lain / HIVE_LAMPS_OUT_S, 0.0, 1.0)
+	rec.materials.ancient_enamel.albedo_color = rec.paint.lerp(Palette.CHARCOAL, HIVE_DULL * out)
+	rec.materials.ancient_enamel.emission_energy_multiplier = FlashGuard.emit(rec.shine * lerpf(1.0, HIVE_SHINE, out))
+	for i in rec.pods.size():
+		if out * rec.pods.size() >= i + 1 and is_instance_valid(rec.pods[i]) and rec.pods[i].material_override.emission_enabled:
+			var dark := rec.pods[i].material_override.duplicate() as StandardMaterial3D
+			dark.emission_enabled = false
+			dark.albedo_color = dark.albedo_color.lerp(Palette.CHARCOAL, HIVE_POD_DULL)
+			rec.pods[i].material_override = dark
+	if out >= 1.0:
+		rec.materials.ancient_light.emission_energy_multiplier = 0.0
+		rec.materials.ancient_light.albedo_color = Palette.CHARCOAL
+	_clear_lens(rec)
+	rec.over = rec.lain >= HIVE_LIES_OVER_S
+
+
+# A Warden that died in the air comes down onto the ground, or to the bottom of the water. Over the open sky he falls on.
+func _drop_fallen(rec: Dictionary, box: AABB, delta: float) -> void:
+	var at := box.get_center()
+	var floor_y: float = rec.ground.height(at.x, at.z)
+	var gap := box.position.y - floor_y if floor_y >= ctx.terrain.map().sky_below() else INF
+	if rec.has("tip_axis"):
+		gap += HIVE_SUNK_M
+	if gap <= 0.0:
+		rec.drop_mps = 0.0
+		if rec.has("tip_axis"):
+			rec.body.global_position.y -= gap
+		return
+	rec.drop_mps += FALLEN_GRAVITY * delta
+	rec.body.global_position.y -= minf(gap, rec.drop_mps * delta)
+
+
+static func _body_box(body: Node3D) -> AABB:
+	var box := AABB(body.global_position, Vector3.ZERO)
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree():
+			box = box.merge(part.global_transform * part.get_aabb())
+	return box
+
+
+func _in_picture(box: AABB) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return false
+	for side: Plane in camera.get_frustum():
+		if side.distance_to(box.get_support(-side.normal)) > 0.0:
+			return false
+	return true
+
+
+# The machines' own puff, wide enough for a whole Warden.
+func _fallen_dust(body: Node3D) -> GPUParticles3D:
+	var fx := preload("res://src/presentation/fx_library.gd")
+	var box := _body_box(body)
+	var width := box.get_longest_axis_size()
+	var dust := fx.build("steam_puff")
+	var how: ParticleProcessMaterial = dust.process_material.duplicate()
+	how.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	how.emission_box_extents = box.size * 0.45
+	how.spread = 80.0
+	how.gravity = Vector3.ZERO
+	how.scale_min = width * 0.35
+	how.scale_max = width * 0.6
+	dust.process_material = how
+	dust.name = "FallenWardenDust"
+	dust.amount = FALLEN_DUST_PUFFS
+	dust.lifetime = FALLEN_DUST_S
+	dust.visibility_aabb = AABB(box.size * -0.5, box.size).grow(width)
+	body.get_parent().add_child(dust)
+	fx.fire(dust, "steam_puff", "", FALLEN_DUST_PUFFS, box.get_center(), Palette.SANDSTONE)
+	# The library starts it in a way that keeps `finished` from coming, so the clock takes it away.
+	dust.create_tween().tween_callback(dust.queue_free).set_delay(FALLEN_DUST_S)
+	return dust
+
+
+func _clear_fallen_wardens() -> void:
+	for rec in _fallen_wardens.values():
+		if is_instance_valid(rec.body):
+			rec.body.queue_free()
+	_fallen_wardens.clear()
 
 
 func _forget_warden(id: int) -> void:

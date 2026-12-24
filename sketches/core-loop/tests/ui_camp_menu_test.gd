@@ -287,6 +287,8 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	await _frames(1)
 	_t.check("K on the summary lands on the title with the camp open", flow.state_name() == "title" and screens.camp_open(), flow.state_name())
+	# A press right after that one is still swallowed. The ones below come later.
+	_game.key_gate.step(_game.KeyGate.SETTLE_S)
 	_t.check("no Continue after a finished run", screens.button_for("continue") == null, "")
 	_game.screen_key(KEY_K)
 

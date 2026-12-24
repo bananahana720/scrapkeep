@@ -4,6 +4,7 @@ const FloorRule := preload("res://src/combat/floor_rule.gd")
 const Spoil := preload("res://src/combat/burrower_spoil.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 
 const HP := 45.0
 const BURST_RADIUS := 2.6
@@ -26,6 +27,14 @@ const WALL_SKIM_DAMAGE := 9.0
 const WALL_SKIM_SHOVE := 5.0
 const WALL_SKIM_ARC_H := 4.5
 const AIRBORNE_PIN_RADIUS := 3.2
+# Freshly turned earth tones (darker desaturated grey-brown than the road, never orange).
+const EARTH_TONES := {"park_pit": Color("5e544b"), "park_sinkhole": Color("353230")}
+const EARTH_FALLBACK := Color("5a5149")
+static var _earth_mats := {}
+
+
+static func reset_for_tests() -> void:
+	_earth_mats.clear()
 
 var hidden := true
 var bursts := 0
@@ -59,6 +68,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_marker_y = _marker.position.y
 		_claws = Forge.cluster(_visual_parent(), "BreachClaws", 6, Palette.SODIUM)
 		_spoil = Spoil.new(self)
+		if machine != null:
+			_spoil.use_earth_clods(_earth_material())
 	_surfaced = false
 	_dived = false
 	_pose_clock = 0.0
@@ -99,10 +110,19 @@ func _configure(threat: float) -> void:
 
 
 func _build_marker() -> void:
+	if EnemyClips.has_machine(kind):
+		# Low bulging ground hump (matte freshly turned park earth, zero ink outline, skirt sunk -0.35 m below ground).
+		_marker = MeshInstance3D.new()
+		_marker.name = "BurrowMarker"
+		_marker.mesh = _earth_hump_mesh(2.05, 0.42, 0.35)
+		_marker.mesh.set_meta("ink_hull", false)
+		_marker.material_override = _earth_material()
+		_marker.position.y = -half_height
+		_marker.top_level = false
+		add_child(_marker)
+		return
 	for part in _parts():
 		if part.name == "BurrowMarker":
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			_marker = MeshInstance3D.new()
 			_marker.name = part.name
 			_marker.mesh = part.mesh
@@ -126,10 +146,17 @@ func _build_marker() -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		if machine != null and machine.skin != null:
+			machine.skin.name = "BurrowBody"
+		if _spoil != null:
+			_spoil.use_earth_clods(_earth_material())
+		return
 	for part in _parts():
 		if part.name == "BurrowHull":
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			_crew.free()
 			_crew = MeshInstance3D.new()
 			_crew.name = "BurrowBody"
@@ -142,6 +169,53 @@ func _build_tool() -> void:
 			_crew.set_surface_override_material(part.flash, _material)
 			_visual_parent().add_child(_crew)
 			return
+
+
+static func _earth_hump_mesh(radius: float, peak: float, sink: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := 6
+	var segs := 18
+	for r in rings:
+		var f0 := float(r) / rings
+		var f1 := float(r + 1) / rings
+		for s in segs:
+			var a0 := float(s) / segs * TAU
+			var a1 := float(s + 1) / segs * TAU
+			var p00 := _hump_pt(f0, a0, radius, peak, sink)
+			var p10 := _hump_pt(f1, a0, radius, peak, sink)
+			var p11 := _hump_pt(f1, a1, radius, peak, sink)
+			var p01 := _hump_pt(f0, a1, radius, peak, sink)
+			for p: Vector3 in [p00, p11, p01, p00, p10, p11]:
+				var shade := 0.86 + 0.14 * clampf(p.y / maxf(peak, 0.01), -0.6, 1.0)
+				st.set_color(Color(shade, shade, shade, 1.0))
+				st.set_uv(Vector2(p.x, p.z))
+				st.set_uv2(Vector2(12.5 / 16.0, 0.0))
+				st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+
+func _earth_material() -> StandardMaterial3D:
+	var map_id := String(terrain.park.get("map", "")) if terrain != null and "park" in terrain and terrain.park is Dictionary else ""
+	var tone: Color = EARTH_TONES.get(map_id, EARTH_FALLBACK)
+	var key := tone.to_html(false)
+	if not _earth_mats.has(key):
+		var mat := Palette.solid(tone, 0.0).duplicate() as StandardMaterial3D
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.96
+		mat.metallic = 0.0
+		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		Palette.surface_grain(mat)
+		_earth_mats[key] = mat
+	return _earth_mats[key]
+
+
+static func _hump_pt(frac: float, angle: float, radius: float, peak: float, sink: float) -> Vector3:
+	var r := radius * frac
+	var lump := (1.0 - frac * frac) * (0.055 * sin(angle * 5.0) + 0.045 * cos(angle * 3.0 + frac * 2.5))
+	var y := lerpf(peak, -sink, pow(frac, 1.75)) + lump
+	return Vector3(cos(angle) * r, y, sin(angle) * r)
 
 
 static func warm_model() -> void:
@@ -177,11 +251,13 @@ func _tunnel(progress: float, motion: float) -> void:
 	var rise := smoothstep(0.43, 1.0, progress) if hidden else 1.0 - burst
 	var spin := Basis(Vector3.UP, (_pose_clock * 0.57 + (progress if hidden else 1.0) * 1.6 + snap * 0.54) * motion)
 	if phase == Phase.ROAM:
-		# Bake the closed claws with the marker at the foot of the rig.
-		# A spawn can still be above the ground when its batch is built.
-		_claws.transform = Transform3D(spin, Vector3.DOWN * (half_height / body_size + 0.61))
+		# Bake the closed claws below the hump peak so only the earth mound shows while travelling.
+		_claws.transform = Transform3D(spin, Vector3.DOWN * (half_height / body_size + (0.95 if machine != null else 0.61)))
 	else:
-		_claws.global_transform = Transform3D(spin.scaled(Vector3.ONE * body_size), point + Vector3.UP * (-0.61 + 0.51 * rise - burst * 0.55) * body_size)
+		# Only reveal claw tips right as the burrower is about to erupt (progress > 0.55).
+		var tip_rise := smoothstep(0.55, 1.0, progress) if (hidden and machine != null) else rise
+		var depth := -0.95 if (machine != null and hidden and progress <= 0.55) else (-0.61 + 0.51 * tip_rise - burst * 0.55)
+		_claws.global_transform = Transform3D(spin.scaled(Vector3.ONE * body_size), point + Vector3.UP * depth * body_size)
 	for index in 6:
 		var turn := Basis(Vector3.UP, TAU * index / 6.0)
 		var angle := -0.16 + 0.46 * rise + 0.62 * snap - 1.27 * burst
@@ -231,6 +307,9 @@ func _pose() -> void:
 	elif _crew != null:
 		_crew.rotation = Vector3.ZERO
 		_crew.scale = Vector3.ONE
+	elif machine != null and machine.skin != null:
+		var dive := smoothstep(live_seconds - 0.19, live_seconds, _t) * motion if (not hidden and _surfaced and _t >= 0.28) else 0.0
+		machine.skin.scale = Vector3(1.0 + 0.15 * dive, 1.0 - 0.29 * dive, 1.0 + 0.15 * dive)
 
 
 # The hidden hull follows the travelling spoil. It is already seated
@@ -261,6 +340,8 @@ func _set_hidden(value: bool) -> void:
 	if _crew != null:
 		_crew.position.y = -SINK if value else 0.0
 		_crew.visible = not value
+	if machine != null and machine.skin != null:
+		machine.skin.visible = not value
 	if _marker != null:
 		_marker.visible = value and not is_proxy_rendered()
 		_tunnel(0.0, 0.0)
@@ -393,6 +474,16 @@ func _pin_airborne(at: Vector3) -> void:
 	if fleet != null:
 		fleet.discover("burrow_lane", global_position)
 	take_damage(hp)
+
+
+func _die() -> void:
+	if _marker != null and _marker.visible:
+		_marker.visible = false
+		if machine != null and world_root != null:
+			Spoil.drop_earth_clods(world_root, _floor_point(global_position), terrain, _earth_material())
+	elif machine != null and _spoil != null:
+		_spoil.hide()
+	super._die()
 
 
 func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:

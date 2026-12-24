@@ -80,7 +80,7 @@ func _run() -> void:
 		boss.jump_to_phase(p)
 		var began: float = boss.clock
 		_t.eq("Brindle publishes phase %d of three" % p, _phases_seen.back(), ["brindle", p, 3])
-		var hull = boss.ship.hull_target() if boss.ship.has_method("hull_target") else boss.ship.hull
+		var hull = boss.ship.hull
 		var judged: Dictionary = boss.judge_hit(hull, "ram", 1.0e6, true, 3)
 		_t.check("phase %d transition: a hit moves no posture" % p, float(judged.get("gain", -1.0)) == 0.0, str(judged.get("gain")))
 		var committed_early := 0

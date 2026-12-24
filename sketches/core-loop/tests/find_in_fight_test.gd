@@ -284,8 +284,8 @@ func _physics_process(_delta: float) -> bool:
 					"four first finds in a fight: ceremony holds %d, codex cards for %s, the fourth %s is unseen with its name only" % [held_cards, codex_cards, _held[3]])
 				_banner().dismiss(true)
 				_banner().cards = false
-				_game.events.synergy_discovered.emit("wrecking_ball", "build", true)
-				_game.events.synergy_discovered.emit("wrecking_ball", "build", false)
+				_game.events.synergy_discovered.emit("shrapnel_bloom", "build", true)
+				_game.events.synergy_discovered.emit("shrapnel_bloom", "build", false)
 				_next("banner_mode")
 		"banner_mode":
 			if _banner().showing() or _banner().visible:

@@ -25,8 +25,9 @@ extends SceneTree
 #    stands none (the bowl would fall back over the beacon). Its near fade ends before the gate in front of it. Sight:
 #    its body is seen from at least FURNACE_SIGHT_MIN of park_flume's open cells. Planted: drawn as a near kind it shows
 #    nothing from the drop-in; sunk 400 m it fails the sight line.
-# 5. In the game: the park table's stage 1 (park_dam) stands a plume over Rivet's cage and one over the drawn rogue
-#    site, and one over each rib cache the build placed; freeing the cage takes its plume down.
+# 5. In the game: the park table's stage 1 (park_dam) stands a plume over the drawn rogue site and one over each rib cache
+#    the build placed, and none over Rivet's cage, a quiet one; made an ordinary cage it gets its plume, and freeing it
+#    takes the plume down.
 
 const T := preload("res://tests/support/t.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -462,12 +463,16 @@ func _in_game() -> void:
 	var kinds := _plume_kinds(markers)
 	var caches: int = game.ctx.build.scrap.cache_count()
 	print("[game] park_dam plumes %s, rib caches waiting %d, rogue %s" % [kinds, caches, game.world.rogue_plan.get("site", "")])
-	t.eq("park_dam stands one plume over Rivet's cage", int(kinds.get("cage", 0)), 1)
+	t.eq("park_dam stands no plume over Rivet's cage, which waits quietly under its machine", int(kinds.get("cage", 0)), 0)
 	t.eq("park_dam stands one plume over the sleeping rogue's site", int(kinds.get("rogue", 0)), 1)
 	t.check("park_dam placed rib caches", caches > 0, "%d" % caches)
 	t.eq("park_dam keeps a site for each waiting rib cache", int(kinds.get("cache", 0)), caches)
 	var cage = game.world.rescue.cage("rivet")
 	if t.check("park_dam has Rivet's cage", cage != null):
+		cage.quiet = false
+		for i in 30:
+			await physics_frame
+		t.eq("a cage that is not quiet stands one", int(_plume_kinds(markers).get("cage", 0)), 1)
 		cage.spent = true
 		for i in 30:
 			await physics_frame

@@ -2,6 +2,7 @@
 extends "res://tests/support/stay_company_rig.gd"
 
 const LockRows := preload("res://src/world/lock_rows.gd")
+const SluiceWheel := preload("res://src/world/sluice_wheel.gd")
 
 # What the wheel you hit shows (src/world/stay_place.gd): it turns over the ground while a hit counts. When none
 # will count any more it stops and a pale plate with a tick closes it. The sluice of an overtime yard is the same model and turns the same way
@@ -17,6 +18,7 @@ func _run() -> void:
 	for stage in [5, 6]:
 		await _wheel(stage)
 	await _sluice()
+	t.check("a model with no wheel turns nothing and stops nothing", SluiceWheel.take_off(null) == null)
 	g.free()
 	quit(t.verdict())
 

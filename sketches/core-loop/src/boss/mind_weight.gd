@@ -129,6 +129,7 @@ func _fall() -> void:
 func wind_up() -> void:
 	_down = false
 	_wound = true
+	collision_layer = 0
 
 
 # `held` is true while the ball hangs on it.

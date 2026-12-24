@@ -2,13 +2,21 @@ craft_metal_d.webp and craft_metal_n.webp
 Layer A: Poly Haven texture "rusty_metal_02", https://polyhaven.com/a/rusty_metal_02
 Layer B: Poly Haven texture "green_metal_rust", https://polyhaven.com/a/green_metal_rust
 sable_gear_c.webp, sable_gear_n.webp and sable_gear_m.webp
+rivet_gear_c.webp, rivet_gear_n.webp and rivet_gear_m.webp (tools/blender/pilots/rivet.py)
 Baked by tools/blender/pilots/sable.py from our own models, with grain taken from:
 Poly Haven texture "denim_fabric", https://polyhaven.com/a/denim_fabric
 Poly Haven texture "brown_leather", https://polyhaven.com/a/brown_leather
 Poly Haven texture "metal_plate_02", https://polyhaven.com/a/metal_plate_02
 Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
 sable_fur_c.webp and sable_fur_f.webp
+rivet_fur_c.webp and rivet_fur_f.webp (tools/blender/pilots/rivet.py)
 Baked by tools/blender/pilots/sable.py from our own models only.
+cannon_gear_c.webp, cannon_gear_n.webp and cannon_gear_m.webp
+Baked by tools/blender/pilots/cannon.py from our own models, with grain taken from:
+Poly Haven texture "metal_plate_02", https://polyhaven.com/a/metal_plate_02
+Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
+cannon_fur_c.webp and cannon_fur_f.webp
+Baked by tools/blender/pilots/cannon.py from our own models only.
 brindle_gear_c.webp, brindle_gear_n.webp and brindle_gear_m.webp
 Baked by tools/blender/pilots/brindle.py from our own models, with grain taken from:
 Poly Haven texture "denim_fabric", https://polyhaven.com/a/denim_fabric

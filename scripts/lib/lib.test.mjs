@@ -50,6 +50,7 @@ import {
   macAppGodot,
   requireGodotBinary,
   resolveGodotBinary,
+  testGodot,
   withGodotBin,
   withoutGodotBin,
   xdgDataHome,
@@ -153,6 +154,31 @@ test("git helpers execute bounded commands and return null on optional misses", 
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("tests take the fast engine where it is installed, and a stand-in or a wish for stock keeps it out", () => {
+  const home = "/home/u";
+  const engine = (stock, env, exists = () => true) => testGodot(stock, { env, exists, home });
+  const fast = (binary) => ({ binary, env: { SCRAPKEEP_KEEP_PARSERS: "2" } });
+  const plain = (binary) => ({ binary, env: {} });
+  const installed = "/home/u/.cache/scrapkeep-engine/godot-tests";
+  assert.deepEqual(engine("/usr/bin/godot", {}), fast(installed));
+  assert.deepEqual(engine(macAppGodot(home), {}), fast(installed));
+  assert.deepEqual(engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "/other" }), fast("/other"));
+  assert.deepEqual(
+    engine("/usr/bin/godot", {}, () => false),
+    plain("/usr/bin/godot"),
+  );
+  assert.deepEqual(engine("/tmp/stand-in", {}), plain("/tmp/stand-in"));
+  assert.deepEqual(
+    engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "stock" }),
+    plain("/usr/bin/godot"),
+  );
+  assert.deepEqual(
+    engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "/gone" }, () => false),
+    fast("/gone"),
+    "a named engine that is missing fails at the start and does not turn into the stock one",
+  );
 });
 
 test("godot-runtime resolves binaries across platforms and builds isolated Linux/macOS scratch envs", () => {

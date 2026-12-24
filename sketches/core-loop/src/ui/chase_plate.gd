@@ -23,8 +23,8 @@ var _settling: Tween
 var _said := ""
 
 
-static func reading(profile, world: int, known: Callable, sitting := false) -> Dictionary:
-	var board := ShiftBoard.reading(profile, sitting)
+static func reading(profile, world: int, known: Callable, sitting := false, won := false) -> Dictionary:
+	var board := ShiftBoard.reading(profile, sitting, won)
 	var out := {"next": String(board["next"]), "name": String(board["next_name"]), "text": String(board["next_text"]),
 		"pays": String(board["next_pays"]), "secrets": {}}
 	var count := Secrets.world_count(world, known)

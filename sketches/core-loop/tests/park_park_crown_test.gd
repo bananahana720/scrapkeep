@@ -404,13 +404,22 @@ static func physical_perch_failures(park: Dictionary, parent: Node3D, ground: Ca
 			out.append("%s placement changed" % id)
 		var node := ParkRecipes.place_anchor_field(row, parent, ground, zones)
 		var shapes := ParkRecipes.collider_shapes(node)
-		if shapes.size() != 1:
-			out.append("%s has %d posts, want one" % [id, shapes.size()])
+		if int(node.get_meta("anchor_posts", 0)) != 1:
+			out.append("%s has %d posts, want one" % [id, node.get_meta("anchor_posts", 0)])
+		if ParkRecipes.anchor_fit_boxes(row).is_empty():
+			out.append("%s is a plain block, not the rock that is drawn" % id)
+		var top := -INF
 		for shape: Dictionary in shapes:
-			var centre: Vector3 = shape.global_transform.origin
-			var top := centre.y + (shape.shape as BoxShape3D).size.y * 0.5
-			print("[physical_perch] %s centre %s top %.6f" % [id, centre, top])
-			if Vector2(centre.x, centre.z).distance_to(Vector2(PERCH_XZ[i][0], PERCH_XZ[i][1])) > 0.01 or absf(top - PERCH_TOP_M) > 0.05:
-				out.append("%s centre %s top %.3f, want %s top %.1f" % [id, centre, top, PERCH_XZ[i], PERCH_TOP_M])
+			var foot: Vector3 = shape.global_transform.origin
+			if shape.shape is ConvexPolygonShape3D:
+				for p: Vector3 in shape.shape.points:
+					top = maxf(top, (shape.global_transform * p).y)
+				if Vector2(foot.x, foot.z).distance_to(Vector2(PERCH_XZ[i][0], PERCH_XZ[i][1])) > 0.01:
+					out.append("%s stands at %s, want %s" % [id, foot, PERCH_XZ[i]])
+			else:
+				top = maxf(top, foot.y + (shape.shape as BoxShape3D).size.y * 0.5)
+		print("[physical_perch] %s top %.6f" % [id, top])
+		if absf(top - PERCH_TOP_M) > 0.05:
+			out.append("%s top %.3f, want %.1f" % [id, top, PERCH_TOP_M])
 		node.free()
 	return out

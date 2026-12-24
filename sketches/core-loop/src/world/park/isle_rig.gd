@@ -275,7 +275,7 @@ func tip_point() -> Vector3:
 
 func grip_point() -> Vector3:
 	if _has_hand():
-		return warden.global_position + GRIP
+		return warden.global_transform * GRIP
 	return landmark.global_transform * (TIP_LOCAL + Vector3.DOWN * TETHER_LENGTH)
 
 
@@ -437,6 +437,11 @@ func _let_go() -> void:
 		tether.visible = false
 	if tip != null:
 		tip.collision_layer = 0
+
+
+# From the last blow until the mountain stands, the sight belongs to the pilot.
+func coming_down() -> bool:
+	return state() == FALLING
 
 
 func _land(delta: float) -> void:

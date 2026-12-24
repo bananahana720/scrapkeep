@@ -107,7 +107,8 @@ func _run() -> void:
 		start_btn.text if start_btn != null else "null")
 	_t.eq("the pressed button keeps its width", start_btn.get_global_rect().size.x, resting.size.x)
 
-	# 5. Play opens a real roster while the world is absent. Back must drop a pending pick.
+	# 5. The pilot page opens a real roster while the world is absent. Back must drop a pending pick.
+	game.request_play("pilot")
 	var frames := 0
 	while game.flow.state_name() != "class_select" and frames < FRAMES_MAX:
 		await process_frame
@@ -127,8 +128,8 @@ func _run() -> void:
 	_t.check("confirm waits for the world", game.play_pending() and game.flow.state_name() == "class_select")
 	game.flow.show_title()
 	_t.check("Back cancels confirmation", not game.play_pending())
-	game.request_play()
-	_t.eq("Play reopens the roster", game.flow.state_name(), "class_select")
+	game.request_play("pilot")
+	_t.eq("the pilot page reopens the roster", game.flow.state_name(), "class_select")
 	game.screen_key(KEY_1)
 	game.screen_key(KEY_2)
 	var got_shot := false

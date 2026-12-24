@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 
 # C14 limits. The asset: 1,200 T / 3 D ceiling for the whole moving assembly (body plus harpoon),
 # opaque, inside the envelope the base gun, post and hazard tip stood in (post x 0.9, gun 1.5 m long
@@ -101,12 +102,27 @@ func _run() -> void:
 	scene.free()
 
 	game.ctx.calm = true
-	var hooker: Node3D = game.ctx.spawner.spawn_enemy("hooker", Vector3(0, 30, 0))
-	await process_frame
-	_check(hooker != null, "a hooker spawns")
-	if hooker == null:
-		quit(1)
-		return
+	# The winch machine is what a player meets: it keeps the base contract. The post with the harpoon
+	# still stands behind the "machines off" switch, and the dressing checks are about that one.
+	for on in [true, false]:
+		MachineBody.enabled = on
+		var hooker: Node3D = game.ctx.spawner.spawn_enemy("hooker", Vector3(0, 30, 0))
+		await process_frame
+		_check(hooker != null, "a hooker spawns")
+		if hooker == null:
+			quit(1)
+			return
+		_check((hooker.machine != null) == on, "machines %s: it stands in %s" % ["on" if on else "off", "the winch" if on else "the post"])
+		_check_contract(hooker)
+		if not on:
+			_check_dressing(hooker)
+		hooker.free()
+	MachineBody.enabled = true
+	print("enemy_hooker_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
+	quit(0 if failures == 0 else 1)
+
+
+func _check_contract(hooker: Node3D) -> void:
 	var shapes := hooker.find_children("*", "CollisionShape3D", true, false)
 	_check(shapes.size() == 1, "one collision shape on the hooker (%d)" % shapes.size())
 	var cap := (shapes[0] as CollisionShape3D).shape as CapsuleShape3D if shapes.size() > 0 else null
@@ -128,6 +144,8 @@ func _run() -> void:
 	var anchor_offset: Vector3 = hooker.anchor() - hooker.global_position
 	_check(anchor_offset.is_equal_approx(Vector3(0.9, 3.1, 0.0)), "the anchor (tether endpoint) is at the cradle, 3.1 m up and 0.9 m out, not %s" % anchor_offset)
 
+
+func _check_dressing(hooker: Node3D) -> void:
 	var live := _measure(hooker)
 	print("live assembly: %d T, %d D" % [live["tris"], live["draws"]])
 	_check(hooker.find_child("HookerBody", true, false) != null and hooker.find_child("HookerHarpoon", true, false) != null,
@@ -138,8 +156,6 @@ func _run() -> void:
 	_check_envelope(hooker, "live rest")
 	_check_pose(hooker)
 	_check_paint(hooker)
-	print("enemy_hooker_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
 
 
 func _check_envelope(node: Node3D, label: String) -> void:

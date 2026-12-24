@@ -13,6 +13,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const StillLake := preload("res://src/presentation/still_lake.gd")
+const MineWater := preload("res://src/presentation/mine_water.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
@@ -1064,6 +1065,9 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 		])
 		_build_pit_waylamps(_scenery, sites)
 		_build_pit_swing_frames(_scenery, sites)
+		var pools := MineWater.new()
+		_scenery.add_child(pools)
+		pools.setup(sites.map.park.works.rows, func(x: float, z: float) -> float: return sites.height(Vector2(x, z)))
 		_build_pit_hill3_trace(_scenery, sites)
 		_build_pit_secret_clues(_scenery, sites)
 	elif landmark_kind == "sinkhole":
@@ -1251,7 +1255,8 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 
 # Three kit-built mine gantry swing frames along the east cable run so an open bench offers
 # solid overhead beams to grapple-swing under at 20+ m/s. Colliders sit on stage_root so
-# DigScenery itself stays collision-free (park_world_scenery_test).
+# DigScenery itself stays collision-free (park_world_scenery_test). The floor frame stands north of the
+# floor road, west of the throwing machines: nearer to them a leg comes between the camera and the ball.
 func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	var timber_path := "res://assets/models/world_two/sink_room_timber.glb"
 	var brace_path := "res://assets/models/world_two/sink_shoring_set.glb"
@@ -1278,7 +1283,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	var frames := [
 		{"name": "swing_rim_to_chute", "at": Vector2(139.5, -181.5), "yaw_deg": 39.0, "height_m": 19.0, "span_half": 11.5},
 		{"name": "swing_ore_chutes", "at": Vector2(191.5, -70.5), "yaw_deg": 24.5, "height_m": 19.0, "span_half": 11.5},
-		{"name": "swing_floor_approach", "at": Vector2(98.0, 108.1), "yaw_deg": 153.5, "height_m": 19.0, "span_half": 11.5},
+		{"name": "swing_floor_approach", "at": Vector2(46.0, 92.0), "yaw_deg": 0.0, "height_m": 19.0, "span_half": 11.5},
 	]
 	var stage_root := scenery.get_parent() as Node3D
 	var col_holder := stage_root.get_node_or_null("PitSwingFrames") as Node3D if stage_root != null else null

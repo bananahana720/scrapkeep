@@ -111,6 +111,11 @@ static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	_crew.free()
 	_crew = null
 	_dress_painted(_material)

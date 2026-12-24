@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { launch, root } from "./lib/play-runtime.mjs";
+import { settleState } from "./lib/run-state.mjs";
 
 const help = `Play one row of the yard without a picture and print what happened.
 The yard is a flat test ground with one pack on it. Rows are in sketches/core-loop/src/dev/yard_table.gd.
@@ -10,7 +11,8 @@ The yard is a flat test ground with one pack on it. Rows are in sketches/core-lo
   node scripts/yard.mjs run_down
   node scripts/yard.mjs run_down --drive still --seconds 20 --seed 3
 
---drive ram (default), past, circle or still. By hand, with pictures:
+--drive ram (default), past, circle or still. A clean row removes its state/ folder; --keep-state keeps it.
+By hand, with pictures:
   node scripts/agent-play.mjs start --session yard1 --yard run_down`;
 
 const { values, positionals } = parseArgs({
@@ -20,6 +22,7 @@ const { values, positionals } = parseArgs({
     seconds: { type: "string", default: "30" },
     seed: { type: "string", default: "1" },
     help: { type: "boolean" },
+    "keep-state": { type: "boolean" },
   },
 });
 const [row] = positionals;
@@ -44,5 +47,6 @@ child.on("exit", (code) => {
   const said = log.filter((line) => /^yard|SCRIPT ERROR|Parse Error/.test(line));
   console.log(said.join("\n"));
   console.log(`log ${path.join(out, "play.log")}`);
+  settleState(path.join(out, "state"), { ok: code === 0, text: log.join("\n") });
   process.exitCode = code ?? 1;
 });

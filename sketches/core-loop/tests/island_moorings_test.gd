@@ -1,3 +1,4 @@
+# smoke: timeout=600s
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -33,6 +34,10 @@ class Bowl:
 # As much of the game as the Warden asks for, round the game's own context, so that it must look where things really are.
 class Flow extends Node:
 	var beacon = null
+	var begun := 0
+
+	func begin_fight() -> void:
+		begun += 1
 
 	func stage() -> int:
 		return 5
@@ -271,9 +276,25 @@ func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: in
 	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(HEADINGS[i]))
 	player.reset_to(Islands.slice_at(i, 84.0) - way * 30.0, way * SPEED + Vector3.UP * 14.0)
 	var tick := 0
+	var struck := []
+	var snapped: Array[Vector3] = []
+	var on_struck := func(_enemy: Node3D, kind: String, _force: float) -> void: struck.append(kind)
+	var on_fact := func(kind: String, at: Vector3) -> void:
+		if kind == Islands.ROPE_SNAPS:
+			snapped.append(at)
+	hand.fleet.heard.enemy_struck.connect(on_struck)
+	hand.fleet.heard.world_fact.connect(on_fact)
+	var begun: int = hand.fleet.ctx.flow.begun
 	while driver.cuts() == before and tick < hz * 3:
 		await physics_frame
 		tick += 1
+	if T.plant_active("--plant-cut-hits"):
+		hand.fleet.heard.enemy_struck.emit(hand, "ram", SPEED)
+	hand.fleet.heard.enemy_struck.disconnect(on_struck)
+	hand.fleet.heard.world_fact.disconnect(on_fact)
+	t.eq("a cut rope is no blow on the Warden", struck, [])
+	t.check("it is told once, at the rope", snapped.size() == 1 and snapped[0].distance_to(Islands.slice_at(i, snapped[0].y)) < 0.1, str(snapped))
+	t.eq("and the fight has begun with it", hand.fleet.ctx.flow.begun, begun + 1)
 	var gone: Array = driver.gone
 	if not t.check("rope %d parts for a ball that flies through it" % (i + 1), driver.cuts() == before + 1 and gone[i], str(gone)):
 		return
@@ -297,8 +318,7 @@ func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: in
 			"%.1f s, %.0f m apart" % [float(tick) / hz, player.shown_position().distance_to(hand.global_position)])
 	for k in 3:
 		await physics_frame
-	# The third plate breaks only when the Warden has fallen.
-	t.eq("each hit breaks one plate and tells it once", hand.fleet.breaks(), mini(before + 1, 2))
+	t.eq("each hit breaks one plate and tells it once", hand.fleet.breaks(), before + 1)
 	var after := player.state.velocity.slide(Vector3.UP).length()
 	t.check("the blow takes no speed", after > fast * 0.95, "%.1f to %.1f" % [fast, after])
 

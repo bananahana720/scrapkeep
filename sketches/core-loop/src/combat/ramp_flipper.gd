@@ -41,6 +41,8 @@ var rides := 0
 var double_snaps := 0
 var turbo_launches := 0
 var _plate: MeshInstance3D
+# Where the plate lies in this strike. A machine with a body of its own has no loose plate to ask.
+var _plate_at := Vector3.ZERO
 var _laid: LaidPart
 var _side := Vector3.RIGHT
 var _kicker_dir := Vector3.FORWARD
@@ -83,7 +85,11 @@ func _configure(threat: float) -> void:
 
 func _build_tool() -> void:
 	var parts := _parts()
-	if not parts.is_empty():
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, 0.0)
+	elif not parts.is_empty():
 		_crew.free()
 		_crew = null
 		var body := MeshInstance3D.new()
@@ -102,6 +108,16 @@ func _build_tool() -> void:
 	_plate.scale = Vector3.ONE * 0.4
 	_visual_parent().add_child(_plate)
 	_laid = LaidPart.new([_plate], Vector2.ONE * PLATE_RADIUS * 0.8, 0.22)
+	_show_plate()
+
+
+# A machine with a flap of its own carries that one. The plate is seen from when it is laid down until it is folded.
+func _show_plate() -> void:
+	if machine == null:
+		return
+	var out := _plate.top_level or _fold_t > 0.0
+	_plate.visible = out
+	machine.lend("Part_Flap", out)
 
 
 static func _parts() -> Dictionary:
@@ -153,11 +169,14 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PLATE_RADIUS), 2.0, Palette.HAZARD, true))
 	ring.warn_seconds = warn_seconds
 	_fold_t = 0.0
-	_plate.top_level = true
-	_plate.scale = Vector3.ONE * mark_size
-	_plate.global_position = ring.center + Vector3.UP * 0.1
+	_plate_at = ring.center + Vector3.UP * 0.1
+	if _plate != null:
+		_plate.top_level = true
+		_plate.scale = Vector3.ONE * mark_size
+		_plate.global_position = _plate_at
+		_show_plate()
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "slam_dust", _plate.global_position, 10)
+		FxLibrary.burst(world_root, "slam_dust", ring.center + Vector3.UP * 0.1, 10)
 	return ring
 
 
@@ -214,7 +233,7 @@ func _ride_up() -> bool:
 	var player = _player()
 	if _rode or player == null or player.speed_tier() < RIDE_TIER or not player.state.on_floor():
 		return false
-	var off: Vector3 = _real_ball() - _plate.global_position
+	var off: Vector3 = _real_ball() - _plate_at
 	if absf(off.y) > PLATE_HIGH or Vector2(off.x, off.z).length() > grown(PLATE_RADIUS):
 		return false
 	var way: Vector3 = player.planar_velocity().normalized()
@@ -293,7 +312,8 @@ func _fold_plate() -> void:
 		_plate.position = Vector3(0.0, CREW_HALF + 0.4, -0.4)
 		_plate.rotation = Vector3.ZERO
 		_plate.scale = Vector3.ONE * 0.4
-		_fold_t = FOLD_S if EnemyMotion.motion_scale > 0.0 else 0.0
+		_fold_t = FOLD_S if EnemyMotion.motion_scale > 0.0 and _plate.visible else 0.0
+		_show_plate()
 
 
 func part_apart() -> Node3D:
@@ -318,6 +338,7 @@ func _pose() -> void:
 			_plate.position = Vector3(0.0, CREW_HALF + 0.4 + 0.35 * eased, -0.4 - 0.55 * eased)
 			_plate.rotation = Vector3(-0.45 * eased, 0.0, 0.0)
 			_plate.scale = Vector3.ONE * lerpf(0.4, 0.72, eased)
+			_show_plate()
 		return
 	var tilt := 0.0
 	if _stands:

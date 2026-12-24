@@ -120,21 +120,21 @@
   "spent": {
    "MagTrapperBody": [
     0,
-    -0.02,
-    -0.06,
-    -0.07846,
+    -0.05,
+    -0.14,
+    -0.15643,
     0.0,
     -0.0,
-    0.99692
+    0.98769
    ],
    "MagStack": [
     0,
-    -0.78,
-    0,
-    0.07846,
+    -0.42,
+    -0.1,
+    0.15643,
     0.0,
     -0.0,
-    0.99692
+    0.98769
    ],
    "MagTopDisc": [
     0,
@@ -176,27 +176,44 @@
     -0.0,
     0.99692
    ]
+  },
+  "wave": {
+   "MagTrapperBody": [
+    0,
+    0.03,
+    0,
+    0.04827,
+    -0.07256,
+    -0.06648,
+    0.99397
+   ],
+   "MagStack": [
+    0,
+    0.25,
+    0,
+    0.0,
+    0.0,
+    0.24192,
+    0.9703
+   ],
+   "MagTopDisc": [
+    0,
+    0,
+    0,
+    0.0,
+    0.38268,
+    -0.0,
+    0.92388
+   ]
   }
  },
  "rolls": {
   "WheelL": 0.52,
   "WheelR": 0.52
  },
- "load": "",
+ "load": "MagTopDisc",
  "sprung": "",
  "breaks": [
-  {
-   "name": "Part_Magnet",
-   "bone": "MagTopDisc",
-   "weight": 1.4,
-   "rolls": true,
-   "tool": true,
-   "heart": [
-    0.0,
-    -0.11,
-    -0.0
-   ]
-  },
   {
    "name": "Part_Frame",
    "bone": "MagTrapperBody",
@@ -206,7 +223,19 @@
    "heart": [
     0.0,
     1.4905,
-    -0.22
+    0.245
+   ]
+  },
+  {
+   "name": "Part_Jib",
+   "bone": "MagStack",
+   "weight": 0.8,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    -0.305,
+    -0.2067
    ]
   },
   {
@@ -243,6 +272,18 @@
     0.0,
     0.2141,
     0.0055
+   ]
+  },
+  {
+   "name": "load",
+   "bone": "MagTopDisc",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    -0.11,
+    -0.0
    ]
   }
  ],

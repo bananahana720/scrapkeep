@@ -34,18 +34,18 @@ func _run() -> void:
 	holder.add_child(gates)
 	gates.setup(StubTerrain.new())
 	for h: float in [0.0, 1.2, 5.2, 6.5]:
-		t.check("free gate: a pass %.1f m up between the posts chooses the part" % h, _cross(gates, h, 0.0, false), "")
-	t.check("free gate: a ball flying over the crossbar (9 m up) chooses nothing", not _cross(gates, 9.0, 0.0, false), "")
-	t.check("free gate: a ground pass 6 m to the side chooses nothing", not _cross(gates, 0.0, 6.0, false), "")
-	t.check("free gate: a high pass 6 m to the side chooses nothing", not _cross(gates, 5.2, 6.0, false), "")
-	t.check("free gate: a pass 4.5 m to the side, within the posts' margin, chooses", _cross(gates, 5.2, 4.5, false), "")
-	t.check("free gate: a crossing from the far side chooses nothing", not _cross(gates, 1.2, 0.0, true), "")
-	t.check("free gate: a pass just under the crossbar chooses", _cross(gates, RewardGates.HEIGHT - 0.1, 0.0, false), "")
-	t.check("free gate: a pass just over the crossbar chooses nothing", not _cross(gates, RewardGates.HEIGHT + 0.1, 0.0, false), "")
-	t.check("free gate: a pass on the slope just inside SLOPE_BELOW chooses", _cross(gates, -RewardGates.SLOPE_BELOW + 0.1, 0.0, false), "")
-	t.check("free gate: a pass just past SLOPE_BELOW chooses nothing", not _cross(gates, -RewardGates.SLOPE_BELOW - 0.1, 0.0, false), "")
-	t.check("free gate: a pass at the edge of the posts' margin chooses", _cross(gates, 0.0, RewardGates.WIDTH * 0.5 + 0.9, false), "")
-	t.check("free gate: a pass just past the posts' margin chooses nothing", not _cross(gates, 0.0, RewardGates.WIDTH * 0.5 + 1.1, false), "")
+		t.check("free gate: a pass %.1f m up between the posts chooses the part" % h, await _cross(gates, h, 0.0, false), "")
+	t.check("free gate: a ball flying over the crossbar (9 m up) chooses nothing", not (await _cross(gates, 9.0, 0.0, false)), "")
+	t.check("free gate: a ground pass 6 m to the side chooses nothing", not (await _cross(gates, 0.0, 6.0, false)), "")
+	t.check("free gate: a high pass 6 m to the side chooses nothing", not (await _cross(gates, 5.2, 6.0, false)), "")
+	t.check("free gate: a pass 4.5 m to the side, within the posts' margin, chooses", await _cross(gates, 5.2, 4.5, false), "")
+	t.check("free gate: a crossing from the far side chooses nothing", not (await _cross(gates, 1.2, 0.0, true)), "")
+	t.check("free gate: a pass just under the crossbar chooses", await _cross(gates, RewardGates.HEIGHT - 0.1, 0.0, false), "")
+	t.check("free gate: a pass just over the crossbar chooses nothing", not (await _cross(gates, RewardGates.HEIGHT + 0.1, 0.0, false)), "")
+	t.check("free gate: a pass on the slope just inside SLOPE_BELOW chooses", await _cross(gates, -RewardGates.SLOPE_BELOW + 0.1, 0.0, false), "")
+	t.check("free gate: a pass just past SLOPE_BELOW chooses nothing", not (await _cross(gates, -RewardGates.SLOPE_BELOW - 0.1, 0.0, false)), "")
+	t.check("free gate: a pass at the edge of the posts' margin chooses", await _cross(gates, 0.0, RewardGates.WIDTH * 0.5 + 0.9, false), "")
+	t.check("free gate: a pass just past the posts' margin chooses nothing", not (await _cross(gates, 0.0, RewardGates.WIDTH * 0.5 + 1.1, false)), "")
 	gates.close()
 	for h: float in [-RewardGates.SLOPE_BELOW + 0.1, 0.0, 5.2, RewardGates.HEIGHT - 0.1]:
 		for lateral: float in [0.0, 4.5, 6.0]:
@@ -55,12 +55,12 @@ func _run() -> void:
 	t.near("sideways ignores height", RewardGates.sideways(Vector3(3.0, 5.2, -7.0), Vector3.FORWARD), 3.0)
 
 	var flume = _on_map(holder, gates, "park_flume")
-	t.check("slot gate: a near-side pass 5.2 m up chooses", _cross(gates, 5.2, 0.0, false), "")
-	t.check("slot gate: a crossing from the far side chooses", _cross(gates, 1.2, 0.0, true), "")
-	t.check("slot gate: a ball flying over the crossbar chooses nothing", not _cross(gates, 9.0, 0.0, true), "")
+	t.check("slot gate: a near-side pass 5.2 m up chooses", await _cross(gates, 5.2, 0.0, false), "")
+	t.check("slot gate: a crossing from the far side chooses", await _cross(gates, 1.2, 0.0, true), "")
+	t.check("slot gate: a ball flying over the crossbar chooses nothing", not (await _cross(gates, 9.0, 0.0, true)), "")
 	var dam = _on_map(holder, gates, "park_dam")
-	t.check("one-way slot gate: a near-side pass 5.2 m up chooses", _cross(gates, 5.2, 0.0, false), "")
-	t.check("one-way slot gate: a crossing from the far side chooses nothing", not _cross(gates, 1.2, 0.0, true), "")
+	t.check("one-way slot gate: a near-side pass 5.2 m up chooses", await _cross(gates, 5.2, 0.0, false), "")
+	t.check("one-way slot gate: a crossing from the far side chooses nothing", not (await _cross(gates, 1.2, 0.0, true)), "")
 
 	holder.queue_free()
 	await process_frame
@@ -88,8 +88,11 @@ func _cross(gates, height: float, lateral: float, from_far: bool) -> bool:
 	var across := Vector3.UP.cross(facing).normalized()
 	var lead := 3.0 * (1.0 if from_far else -1.0)
 	var base := at + across * lateral + Vector3.UP * height
-	gates.step(base + facing * lead, Vector3.FORWARD)
-	gates.step(base - facing * lead, Vector3.FORWARD)
+	for _tick in ceili(RewardGates.READY_S * Engine.physics_ticks_per_second) + 2:
+		await physics_frame
+	gates.step(base + facing * lead * 4.0)
+	gates.step(base + facing * lead)
+	gates.step(base - facing * lead)
 	gates.chosen.disconnect(take)
 	gates.close()
 	return picked.size() == 1

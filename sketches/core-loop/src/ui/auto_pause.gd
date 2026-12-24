@@ -39,7 +39,14 @@ func _notification(what: int) -> void:
 
 
 func pause(reason := "") -> bool:
-	if game.bot_driven or game.flow == null or not game.flow.in_play():
+	if game.bot_driven or game.flow == null:
+		return false
+	# The next morning waits by itself for a window to come back, but it cannot know of a pad.
+	if _covered():
+		if reason != "":
+			_owe(reason)
+		return false
+	if not game.flow.in_play():
 		return false
 	var menu = _menu()
 	if menu == null:
@@ -47,10 +54,7 @@ func pause(reason := "") -> bool:
 	_stay_last.call_deferred()
 	menu.open()
 	if not menu.is_open():
-		if reason != "" or not _owed:
-			_owed_reason = reason
-		_owed = true
-		set_process(true)
+		_owe(reason)
 		return false
 	_owed = false
 	if reason != "":
@@ -58,12 +62,23 @@ func pause(reason := "") -> bool:
 	return true
 
 
+func _owe(reason: String) -> void:
+	if reason != "" or not _owed:
+		_owed_reason = reason
+	_owed = true
+	set_process(true)
+
+
+func _covered() -> bool:
+	return game.next_morning != null and game.next_morning.covers()
+
+
 func owed() -> bool:
 	return _owed
 
 
 func _process(_delta: float) -> void:
-	if _owed and (game.flow == null or not game.flow.in_play() or (_owed_reason == PAD_LOST and game.last_device != "pad")):
+	if _owed and (game.flow == null or not (game.flow.in_play() or _covered()) or (_owed_reason == PAD_LOST and game.last_device != "pad")):
 		_owed = false
 	if _owed:
 		pause(_owed_reason)
