@@ -121,10 +121,11 @@ func _places(kind: String) -> Array:
 	return _audio.cue_log.filter(func(cue): return cue[0] == kind).map(func(cue): return int(cue[3]))
 
 
+# The level of all that plays. Only a band on native players keeps effective_gain; this one is rendered.
 func _sounding() -> float:
 	var sum := 0.0
 	for v in _band.voices + _band.fading:
-		sum += v.effective_gain
+		sum += v.effective_gain if _band.native_mode else v.gain * _band.level * _band.duck_level * _band.pause_level
 	return sum
 
 
@@ -132,6 +133,7 @@ func _phase(ninth: int, hard: bool) -> void:
 	_staggered(4, _band.grid_bar * ninth / 9)
 	var blow: int = _band.clock
 	var origin: int = _band.origin
+	t.check("fixture: the band plays until the blow", _sounding() > 0.5, "%.2f" % _sounding())
 	_blow(MixRows.HARD_BLOW_FORCE + (0.0 if hard else -1.0))
 	var places := _places("warden_form")
 	if not t.eq("the blow lands one drop", places.size(), 1):
