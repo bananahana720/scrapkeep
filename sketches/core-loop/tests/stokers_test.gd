@@ -4,12 +4,14 @@ extends SceneTree
 # PLANT --plant-lie-there -> [nothing they knock over is between ball and camera, 26 m/s, 60 Hz]
 # PLANT --plant-burns-anywhere -> [below_the_steps: they stay out of the round glass in the middle]
 # PLANT --plant-rolls-in -> [a cart that gets away straight at the third bottle tips before it]
+# PLANT --plant-moved-bottle -> [each bottle stands in its own free place]
 # PLANT --plant-late-pots -> [no pot comes down beside or behind a ball that rolls past, 25 m/s]
 
 const T := preload("res://tests/support/t.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const Stokers := preload("res://src/world/stokers.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
+const ParkSchema := preload("res://src/world/park/park_schema.gd")
 
 # The cart crew (world/stokers.gd) and a ball that is really moved: in front of a ball they hide behind the cart and it tips
 # into a hearth that makes the ball glow, a pot comes down ahead of the ball, and no push ever slows it.
@@ -382,8 +384,9 @@ func _check_place() -> void:
 			if spot.has("line_m"):
 				var off: float = spot.at.distance_to(Geometry2D.get_closest_point_to_segment(spot.at, yard.from, yard.to))
 				_t.check("%s: its line keeps away from the %s" % [id, spot.id], off >= spot.line_m, "%.1f m" % off)
-		for door: Dictionary in CrewDefs.DOORS[yard.map]:
+		for door: Dictionary in CrewDefs.doors(_heat_rows(yard.map)):
 			_t.check("%s: no line ends in front of the door at %s" % [id, door.at], minf(CrewDefs.off_the_door(door, yard.from), CrewDefs.off_the_door(door, yard.to)) > 0.0)
+	_check_doors("park_kilns")
 	var top: Dictionary = CrewDefs.PLACES.top_yard
 	var burnt := PackedVector2Array()
 	_tease("top_yard", 0, PackedVector2Array(), burnt, _ground_of(top.map))
@@ -393,6 +396,27 @@ func _check_place() -> void:
 	var south := {"at": Vector2.ZERO, "yaw_deg": 180.0, "house_m": 22.0, "free_m": 25.0}
 	_t.check("a door's free strip lies in front of it", CrewDefs.off_the_door(south, Vector2(0, -20)) == 0.0 and CrewDefs.off_the_door(south, Vector2(0, 20)) > 0.0
 		and is_equal_approx(CrewDefs.off_the_door(south, Vector2(0, -40)), 4.0))
+
+
+func _heat_rows(map: String) -> Array:
+	return ParkSchema.read_file("res://src/world/park/%s.json" % map).data.heat_rows
+
+
+# Whoever moves a bottle has to move its free place too, and its door has to be reached over open ground.
+func _check_doors(map: String) -> void:
+	var places: Array = CrewDefs.no_packs(map)
+	var glass: Dictionary = CrewDefs.KEEP_OUT[map].filter(func(spot: Dictionary) -> bool: return spot.id == "round glass in the middle")[0]
+	var doors: Array = CrewDefs.doors(_heat_rows(map))
+	var off := 0.0
+	var clear := INF
+	for door: Dictionary in doors:
+		var here := Vector2.ZERO if T.plant_active("--plant-moved-bottle") else Vector2(door.at)
+		off = maxf(off, places.map(func(spot: Dictionary) -> float: return spot.at.distance_to(here)).min())
+		var look := Vector2.DOWN.rotated(-deg_to_rad(door.yaw_deg))
+		for ahead in range(int(door.house_m * 0.5), int(door.house_m * 0.5 + door.free_m) + 1):
+			clear = minf(clear, glass.at.distance_to(door.at + look * ahead) - glass.radius_m)
+	_t.check("each bottle stands in its own free place", places.size() == doors.size() and off < 0.1, "%.1f m off" % off)
+	_t.check("the way to each door lies clear of the round glass", clear > 0.0, "%.1f m" % clear)
 
 
 # The ground of a park as it is baked, by the same numbers the game reads.

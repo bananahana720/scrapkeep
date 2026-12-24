@@ -155,7 +155,7 @@ const KEEP_OUT := {
 		{"id": "clay stacks and where their chimney falls", "at": Vector2(-154.0, -33.0), "radius_m": 60.0},
 		{"id": "foot of the climb", "at": Vector2(0.0, 386.0), "radius_m": 17.0},
 		{"id": "mouth of the road", "at": Vector2(-72.0, 375.0), "radius_m": 25.0},
-		# The brick bottles themselves. DOORS below is only the strip in front of each. "packs": no pack walks in either (keep_out.gd),
+		# The brick bottles themselves. doors() below is only the strip in front of each. "packs": no pack walks in either (keep_out.gd),
 		# in the foot of a bottle nobody could get out of their way.
 		{"id": "first bottle", "at": Vector2(-62.0, 26.0), "radius_m": 13.0, "packs": true, "y": [5.0, 24.0]},
 		{"id": "second bottle", "at": Vector2(58.0, 40.0), "radius_m": 13.0, "packs": true, "y": [5.0, 24.0]},
@@ -169,13 +169,14 @@ const KEEP_OUT := {
 		{"id": "far gate", "at": Vector2(30.0, 508.0), "radius_m": 11.0, "fires": true, "line_m": 30.0},
 	],
 }
-const DOORS := {
-	"park_kilns": [
-		{"at": Vector2(-62.0, 26.0), "yaw_deg": 26.0, "house_m": 22.0, "free_m": 25.0},
-		{"at": Vector2(58.0, 40.0), "yaw_deg": 180.0, "house_m": 22.0, "free_m": 25.0},
-		{"at": Vector2(30.0, -62.0), "yaw_deg": 110.0, "house_m": 22.0, "free_m": 25.0},
-	],
-}
+# So far in front of a bottle's door the ground is kept free.
+const DOOR_FREE_M := 25.0
+
+
+# The doors of the bottles among a park's "heat_rows", as they stand there.
+static func doors(heat_rows: Array) -> Array:
+	return heat_rows.filter(func(row: Dictionary) -> bool: return row.kind == "bottle").map(func(row: Dictionary) -> Dictionary:
+		return {"at": Vector2(row.at[0], row.at[1]), "yaw_deg": float(row.yaw_deg), "house_m": float(row.size[0]), "free_m": DOOR_FREE_M})
 
 
 # How far a spot is from the free strip in front of a door, 0 in it. The door looks along +z turned by its yaw.
