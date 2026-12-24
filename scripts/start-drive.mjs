@@ -11,6 +11,7 @@ import {
   requireGodotBinary,
 } from "./lib/godot-runtime.mjs";
 import { fps } from "./lib/play-input.mjs";
+import { claimState } from "./lib/run-state.mjs";
 import { frames } from "./lib/play-movie.mjs";
 import { launch, local, root } from "./lib/play-runtime.mjs";
 
@@ -34,7 +35,8 @@ Drive it offscreen, one act at a time (see agent-play.mjs --help for the keys):
 --toward x,z                   what it faces
 --speed 14                     metres a second when it leaves
 --wall wide | narrow           which moving wall the hall has
---smooth                       film at ${fps * 2} pictures a second; each act then lasts half as long as it says`;
+--smooth                       film at ${fps * 2} pictures a second; each act then lasts half as long as it says
+--keep-state                   keep the session's state folder after agent-play stop`;
 
 const point = (text) => {
   const pair = text.split(",").map(Number);
@@ -59,6 +61,7 @@ async function main() {
       speed: { type: "string" },
       wall: { type: "string" },
       smooth: { type: "boolean" },
+      "keep-state": { type: "boolean" },
       size: { type: "string", default: "1600x900" },
       help: { type: "boolean" },
     },
@@ -66,7 +69,9 @@ async function main() {
   if (values.help || (!values.window && !values.session)) return console.log(help);
   const drive = driveFlag(values);
   if (values.window) {
-    const env = buildGodotStateEnv(path.join(local, "start-drive-window/state"));
+    const state = path.join(local, "start-drive-window/state");
+    claimState(state, { keep: true });
+    const env = buildGodotStateEnv(state);
     ensureGodotStateDirs(env);
     const args = ["--path", path.join(root, "sketches/core-loop"), "--", "--dev", drive];
     spawn(requireGodotBinary(), args, { env, stdio: "inherit" });
