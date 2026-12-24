@@ -1,6 +1,7 @@
 # smoke: solo timeout=600s fixed-fps=90
 # A new place: add its row to PLACES (stage, how it is won, the middle of its way out and which way that leads); a hall
-# whose boss falls by its own rules says won: "fight". Run it alone with --place=NAME, look at it with --trace.
+# whose boss falls by its own rules says won: "fight", one that ends with its last bolt says "bolt". Run it alone with
+# --place=NAME, look at it with --trace.
 extends SceneTree
 # After the win every ball at the way out gets out, whatever the player does with the stick: forward, nothing, left or
 # right, from in front of the arches and from behind them, at 60 and 90 steps a second. STUCK is a ball that after LEAVE_S
@@ -18,6 +19,7 @@ const RoundWalls := preload("res://tests/support/round_walls.gd")
 const T := preload("res://tests/support/t.gd")
 
 # won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall.
+# "bolt" drives home the last bolt of a hall that ends with one.
 # out: the middle of the arches (x, z), or the ball's own place at the win. leads: degrees, 0 is +z and 90 is +x.
 # wide, deep: how far to each side and past the arches the way out reaches. Outside of it lies the open park.
 # back: nothing leads on past the arches, so a player there rolls back to them. Everywhere else a ball that passed them
@@ -34,7 +36,8 @@ const PLACES := {
 	"sinkhole": {"stage": 4, "won": "warden", "back": true, "out": Vector2(0.0, 305.0), "leads": 180.0, "wide": 24.0, "deep": 40.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [-16.0, 9.0, 12.0, ["forward", "nothing"]], [-16.0, -9.0, 28.0, ["forward", "left", "right"]],
 			[-49.0, 6.6, 0.0, ["nothing", "forward"]], [-83.0, 20.0, 0.0, ["nothing"]], [-45.0, -25.0, 0.0, ["nothing"]], [14.0, -43.0, 0.0, ["nothing"]]]},
-	"waking": {"stage": 4, "won": "fight", "leads": 0.0, "wide": INF, "deep": INF},
+	# "bolt" skips the fight to its phase 4, so this row is no proof that the fight can be won.
+	"waking": {"stage": 4, "won": "bolt", "leads": 0.0, "wide": INF, "deep": INF},
 }
 # also: more starts for this place, with the sticks they are ridden with. true: the ball has its card already.
 # Metres past the arches, metres to the side, speed toward the way out. Every place rides these with every stick.
@@ -122,6 +125,9 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 		player.source.hold = {"move": STICKS[stick]} if STICKS[stick] != Vector2.ZERO else {}
 		if T.plant_active("--plant-hold"):
 			player.reset_to(_spot(row, middle + way * 23.0))
+			# This hall leaves on its own clock whatever the ball does, so there the clock is what stands still.
+			if row.won == "bolt":
+				game.ctx.boss.set_physics_process(false)
 		await physics_frame
 		ticks += 1
 		if T.plant_active("--trace") and ticks % (hz / 2) == 0:
@@ -166,6 +172,11 @@ func _win(row: Dictionary, hz: int, start: Array, way: Vector3) -> bool:
 		await physics_frame
 	if row.won == "brindle":
 		BossHarness.defeat(game)
+	elif row.won == "bolt":
+		game.ctx.boss.jump_to_phase(4)
+		for i in roundi(hz * 0.5):
+			await physics_frame
+		game.ctx.boss.seat_bolt()
 	else:
 		game.run.set_max_hp(1000000.0)
 		await ModuleHarness.fight(game, game.ctx.boss, FIGHT_FRAMES)
