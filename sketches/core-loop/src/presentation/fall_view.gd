@@ -1,7 +1,7 @@
 extends Node
 
 # Shows what the park's FallWatch says: the wind that rises round a lost ball, the dark it goes back in, and the thump
-# and dust with which it lands. The dark lies over the world and the HUD and under every menu.
+# and dust with which it lands. The dark lies over the world, the HUD and whoever speaks, and under every menu.
 
 const Palette := preload("res://src/core/palette.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -9,7 +9,9 @@ const WeatherAudio := preload("res://src/presentation/weather_audio.gd")
 const FallWatch := preload("res://src/core/fall_watch.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-const LAYER := 3
+# The menus' own layer: of two on one layer the one with the lower place among its siblings lies below, and this has
+# the first.
+const LAYER := 5
 const WIND := "high_wind_bed"
 const WIND_BUS := "Ambient"
 const WIND_DB := 2.0
@@ -17,7 +19,7 @@ const WIND_PITCH := [0.8, 1.35]
 const SILENT_DB := -60.0
 const QUIET := 0.01
 const THUMP := "drop_thud"
-const THUMP_DB := 1.0
+const THUMP_DB := 5.0
 const THUMP_PITCH := 0.75
 const DUST := "slam_dust"
 const DUST_MOTES := 16
