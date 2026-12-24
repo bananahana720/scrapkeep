@@ -864,7 +864,6 @@
     "sketches/core-loop/tests/profile_store_test.gd": 17,
     "sketches/core-loop/tests/prompt_shown_count_test.gd": 4,
     "sketches/core-loop/tests/prop_crew_clearance_test.gd": 4,
-    "sketches/core-loop/tests/prop_kicks_test.gd": 3,
     "sketches/core-loop/tests/quick_break_gate_test.gd": 3,
     "sketches/core-loop/tests/radio_page_test.gd": 1,
     "sketches/core-loop/tests/radio_test.gd": 20,
