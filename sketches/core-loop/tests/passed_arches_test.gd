@@ -9,8 +9,9 @@ extends SceneTree
 # back and it had last rolled before the line. Anything else is red.
 # A ball that flies past the arches without touching the deck behind them is thrown back too, and is out before the net has
 # thrown it a third time. One that stands behind the arches gets out, whichever way it is pushed, and one that is wedged after it has its card
-# leaves with the park all the same.
-# Alone it rides a few balls at 90 Hz. All of them: --all --rate=60|90|120 [--park=islands|crown] [--only=past|behind]
+# leaves with the park all the same. The net lets a ball fall to just over the ground under the sky, a little deeper or less
+# deep with each fall, and a ball that touches that ground has its card too.
+# Alone it rides a few balls at 90 Hz. All of them: --all --rate=60|90|120 [--park=islands|crown] [--only=past|deep|behind]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -28,6 +29,7 @@ const GAP_M := 10.0
 const BESIDE_M := 34.0
 const FLIES_M := 40.0
 const THROWS_MOST := 2
+const DEEPER_M := 1.2
 const STILL_MPS := 0.5
 const STILL_S := 3.0
 const RIDE_S := 40.0
@@ -52,6 +54,7 @@ var card_y := 0.0
 var card_cogs := 0
 var card_lying := 0
 var payments := 0
+var start_parts: Array = []
 # What the run was paid for things it found, which can happen on any ride and is not the Warden's drop.
 var found: Array = []
 var found_pay := 0
@@ -85,6 +88,7 @@ func _run() -> void:
 	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(1)
+	start_parts = game.run.parts.duplicate()
 	game.events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
 	game.events.reward_chosen.connect(func(id: String) -> void:
 		cards.append(id)
@@ -117,6 +121,8 @@ func _run() -> void:
 					for stick: String in ["onward", "forward"]:
 						await _flies(park, aside, mps, stick)
 			await _wedged(park)
+		if only in ["", "past", "deep"]:
+			await _falls_deep(park, 12 if all else 6)
 		if only in ["", "behind"]:
 			var grid: Array = PARKS[park].behind
 			for along: float in grid[0] if all else [grid[0][2]]:
@@ -148,6 +154,8 @@ func _spot(from: Array, along: float, aside: float) -> Vector3:
 # The park with its Warden beaten and its arches open, the ball at rest 40 m before them.
 func _won(park: String) -> bool:
 	game.player.source.hold = {}
+	# Every ride starts with the same parts: whoever holds many is offered fewer arches.
+	game.run.parts.assign(start_parts)
 	offers = []
 	game.flow.enter_stage(PARKS[park].stage, Vector3.ZERO, false)
 	for i in 3:
@@ -324,11 +332,15 @@ func _sails(park: String) -> void:
 	for i in 5:
 		await physics_frame
 	game.player.reset_to(offers[0].at + way * 70.0, way * 21.0)
+	# The jump in the air comes first, then the sail opens on the way down.
 	var sailed := false
-	for i in hz / 2:
+	game.player.source.press = {"jump_pressed": true}
+	for i in 3 * hz:
 		game.player.source.hold = {"jump_held": true}
 		await physics_frame
-		sailed = sailed or game.player.kit.gliding
+		if game.player.kit.gliding:
+			sailed = true
+			break
 	await _until_thrown()
 	t.check("%s %d Hz a ball that sailed since it rolled is thrown back" % [park, hz], sailed and throws == 1 and cards.is_empty() and game.flow.state == game.flow.GATES,
 		"sailed %s, %d throws, %s, %s" % [sailed, throws, cards, game.flow.state_name()])
@@ -380,6 +392,29 @@ func _until_thrown(pushes := Vector3.ZERO) -> void:
 	game.player.source.hold = {}
 	for i in 5:
 		await physics_frame
+
+
+# Falls into the net from heights that differ by less than the ball falls in one tick, after it rolled behind the arches.
+func _falls_deep(park: String, falls: int) -> void:
+	var lowest := INF
+	for i in falls:
+		if not await _won(park):
+			return
+		var way := _way(offers[0])
+		game.player.reset_to(_spot(offers, PARKS[park].behind[0][1], GAP_M))
+		for k in 5:
+			await physics_frame
+		var from: Vector3 = offers[0].at + way * 70.0
+		game.player.reset_to(from + Vector3.UP * DEEPER_M * i / falls, way * 12.0)
+		var low := INF
+		for k in 15 * hz:
+			if throws > 0 or not cards.is_empty():
+				break
+			await physics_frame
+			low = minf(low, game.player.ball_position().y)
+		lowest = minf(lowest, low)
+		t.check("%s %d Hz fall %d of %d into the net ends with a card" % [park, hz, i + 1, falls], cards.size() == 1 and throws == 0, "%s, %d throws, lowest %.2f m" % [cards, throws, low])
+	print("PASSED %s %d Hz %d falls into the net, the lowest to %.2f m" % [park, hz, falls, lowest])
 
 
 # A ball that stands behind the arches. It came there while they stood, or it `lay` there when they rose.
