@@ -172,9 +172,12 @@ func _islands() -> void:
 		await physics_frame
 	_t.check("a loss frees the stake and waits retry_s before a restart", _ended.back() == "lost" and not s.started
 		and not s.relay.charging() and _started == starts_before and s.relay_cooldown > 0.0, "ended %s started %s" % [_ended, s.started])
-	# Skip the wait, then let the next occupied physics tick close a fresh charge.
+	# Skip the wait, let the ball that still stands in the ring begin again, then close the fresh charge.
 	s.relay_cooldown = 0.0
-	await _frames(2)
+	for frame in 2 * Engine.physics_ticks_per_second:
+		if s.started:
+			break
+		await physics_frame
 	s.relay.held = float(s.relay.rule["T"]) - 0.001
 	_game.ctx.terrain.surface_moved()
 	await _frames(4)

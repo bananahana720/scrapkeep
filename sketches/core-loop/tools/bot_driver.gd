@@ -259,6 +259,7 @@ var _closing := {}
 const RAM_TRIES := 4
 var _ram_tries := {}
 const RELAY_ARM_SECONDS := 150.0
+const RELAY_STAY_SHARE := 0.75
 var _relay_clock := 0.0
 var _relay_closed := {}
 var late_offer_counts := {"offered": 0, "taken": 0, "declined": 0}
@@ -1786,12 +1787,22 @@ func _relay_arm(delta: float) -> bool:
 	else:
 		_goal = "relay charge" if s.started else "relay approach"
 		_act(_approach(s, ball), _nearest_enemy(), delta)
+		_stay_for_relay(s, ball)
 		return true
 	# Milestones can also grant parts during the charge.
 	row["parts"] = s.pickup_parts.size() if s.pickup_taken else 0
 	row["seconds"] = snappedf(_relay_clock, 0.01)
 	_relay_closed[s.id] = true
 	return false
+
+
+# A relay begins for a ball that stays, so the bot brakes well inside its ring, as a player does.
+func _stay_for_relay(s, ball: Vector3) -> void:
+	if s.relay == null or s.started or s.done or s.relay_cooldown > 0.0 or game.flow.duel_on():
+		return
+	if _flat(ball, s.global_position) < float(s.rule["ring"]) * RELAY_STAY_SHARE:
+		source.hold["move"] = Vector2.ZERO
+		source.hold["brake_held"] = true
 
 
 func _activity_goal(delta: float, local_only := false) -> bool:
@@ -1895,6 +1906,7 @@ func _activity_goal(delta: float, local_only := false) -> bool:
 		else:
 			_goal = "activity %s" % s.id
 			_act(_approach(s, ball), _nearest_enemy(), delta)
+		_stay_for_relay(s, ball)
 		return true
 	match s.id:
 		"cracked_cache":

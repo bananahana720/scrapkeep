@@ -73,6 +73,12 @@ const WIN_TELL_CAP := 12.0
 var play_out := 0.0
 var _victory_hold := 0.0
 var _engaged := false
+# The rival met in this park (world.gd hands it over), and the fight that has the ball to itself just now.
+var _rival: Node3D = null
+var _duel := false
+var _duel_over_for := 0.0
+var _duel_away := false
+var _duel_away_for := 0.0
 var _sighted := false
 const SIGHT_SHARE := 3.5
 # A way round is for a Warden behind rock. Whoever has a near one before their eyes for this long rolls straight at it.
@@ -89,6 +95,8 @@ var _stop_at := Vector3.INF
 var _seen_s := 0.0
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
+# How long a rival or a Warden may be gone before its fight counts as over.
+const DUEL_CALM_S := 3.0
 var _warned := {}
 
 var boss_row_override := {}
@@ -1344,6 +1352,57 @@ func big_fight_on() -> bool:
 	return state == BOSS or (state in [STAGE, BEACON] and sealed and _engaged and is_instance_valid(warden))
 
 
+func meet_rival(body: Node3D) -> void:
+	_rival = body
+
+
+# Is a rival's, a Warden's or a boss's fight running? A place that would begin something of its own asks this first.
+# It lasts DUEL_CALM_S past the end, so a rival that is gone for a moment does not end it, and a ball that has
+# left it behind is out of it by the same measure as the fight's bar on the screen (core/worlds.gd FIGHT_BAR).
+func duel_on() -> bool:
+	return _duel
+
+
+func _duel_foe() -> Node3D:
+	if big_fight_on():
+		return warden
+	if is_instance_valid(_rival) and _rival.has_method("in_the_fight") and _rival.in_the_fight():
+		return _rival
+	return null
+
+
+func _step_duel(delta: float) -> void:
+	if state == BOSS:
+		_duel = true
+		_duel_over_for = 0.0
+		return
+	var foe := _duel_foe()
+	if foe == null:
+		_duel_away = false
+		_duel_away_for = 0.0
+		_duel_over_for += delta
+		_duel = _duel and _duel_over_for < DUEL_CALM_S
+		return
+	_duel_over_for = 0.0
+	var rule: Dictionary = bar_rule() if foe == warden else Worlds.FIGHT_BAR
+	var home: Variant = foe.get("home")
+	var away: float = ctx.player.shown_position().distance_to(home if home is Vector3 else foe.global_position)
+	_duel_away = not bool(rule.closed) and away > float(rule.back_m if _duel_away else rule.leave_m)
+	_duel_away_for = _duel_away_for + delta if _duel_away else 0.0
+	if not _duel_away:
+		_duel = true
+	elif _duel_away_for >= float(rule.leave_s):
+		_duel = false
+
+
+func _end_duel() -> void:
+	_rival = null
+	_duel = false
+	_duel_over_for = 0.0
+	_duel_away = false
+	_duel_away_for = 0.0
+
+
 func _fight_gap() -> Dictionary:
 	return _arrival if big_fight_on() else {}
 
@@ -1420,6 +1479,7 @@ func _place_beacon() -> void:
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false
+	_end_duel()
 	_held = false
 	_arrival = {}
 	_sighted = false
@@ -1512,6 +1572,7 @@ func physics_step(delta: float) -> void:
 	if not in_play():
 		return
 	_keep_later(delta)
+	_step_duel(delta)
 	if _pick_waits and choice_may_open():
 		show_start_card()
 		return

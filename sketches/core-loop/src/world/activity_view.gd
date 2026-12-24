@@ -22,6 +22,8 @@ var sign_post: Node3D
 # The world's row, set before build(): it says how this world's crews make a sign.
 var world_row := {}
 var ring: Ring
+# The ring's gaps, filled one after another while the ball asks for the site: a whole ring is one that has begun.
+var gaps: Ring
 # What the site has to say. Nothing is written in the world: the HUD shows it while `speaking`.
 var text := ""
 var speaking := false
@@ -97,6 +99,7 @@ func finish(won := false) -> void:
 		_spill_size = 0.0
 	if ring != null:
 		ring.visible = false
+	close_ring(0.0)
 	if sign_post != null:
 		sign_post.set_state(CrewSign.DONE)
 
@@ -115,6 +118,22 @@ func say(line: String) -> void:
 # The line the HUD shows: what has changed at a site the ball is near, never just its name.
 func status() -> String:
 	return text if speaking and text != String(cue_record.get("word", "")) else ""
+
+
+# How much of the ring is closed, 0 to 1.
+func close_ring(share: float) -> void:
+	if ring == null or gaps == null and share <= 0.0:
+		return
+	if gaps == null:
+		gaps = make_ring(ring.radius, Color.WHITE)
+		gaps.name = "RingGaps"
+		gaps.turn = 0.5
+		gaps.material_override = ring.material_override
+		add_child(gaps)
+		gaps.seat(ring.ground)
+	var shown_gaps := ceili(clampf(share, 0.0, 1.0) * RING_DASHES)
+	gaps.multimesh.visible_instance_count = shown_gaps
+	gaps.visible = shown_gaps > 0 and ring.visible
 
 
 func ring_role(role: String) -> void:
@@ -137,24 +156,28 @@ static func _paint(color: Color) -> StandardMaterial3D:
 
 class Ring extends MultiMeshInstance3D:
 	var radius: float
+	var ground := Callable()
+	# How far round it is turned, in dashes.
+	var turn := 0.0
 
-	func dash(index: int, ground: Callable) -> Transform3D:
-		var angle := TAU * index / RING_DASHES
+	func dash(index: int, on: Callable) -> Transform3D:
+		var angle := TAU * (index + turn) / RING_DASHES
 		var axes := Basis(Vector3.UP, -angle)
 		var at := axes.x * radius
 		at.y = 0.06
-		if ground.is_valid() and is_inside_tree():
+		if on.is_valid() and is_inside_tree():
 			var centre := to_global(at)
-			var y := float(ground.call(centre.x, centre.z))
+			var y := float(on.call(centre.x, centre.z))
 			at.y += y - global_position.y
 			var next := to_global(at + axes.z)
-			var rise := float(ground.call(next.x, next.z)) - y
+			var rise := float(on.call(next.x, next.z)) - y
 			axes = axes.rotated(axes.x, -atan(rise))
 		return Transform3D(axes, at)
 
-	func seat(ground := Callable()) -> void:
+	func seat(on := Callable()) -> void:
+		ground = on
 		for index in multimesh.instance_count:
-			multimesh.set_instance_transform(index, dash(index, ground))
+			multimesh.set_instance_transform(index, dash(index, on))
 
 
 static func make_ring(radius: float, color: Color) -> Ring:

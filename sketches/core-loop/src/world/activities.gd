@@ -125,7 +125,7 @@ const RULES := {
 	"hold_the_relay": {
 		"starts": "ring", "ring": HoldRelay.RULE["radius"], "finishes": "relay", "pack": ["chaser", "chaser", "lobber"],
 		"waves": 3, "wave_s": 6.0, "pack_gap_s": 0.5, "miniboss_at": 0.35, "miniboss_step": 0.12,
-		"post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
+		"waits_begun": true, "post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
 		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 150, "reward_kind": "maker", "maker_policy": "target",
 			"fallback_rarities": PAY_RARITIES, "source": "activity_relay", "where": "relay"},
 	},
@@ -1248,6 +1248,13 @@ func keeps(enemy: Node) -> bool:
 	return false
 
 
+# Puts one more site into the park that stands.
+func stand_site(id: String, at: Vector2) -> Site:
+	var site := _build(id, at, {"id": id, "at": at})
+	sites.append(site)
+	return site
+
+
 func _build(id: String, at: Vector2, spec := {}) -> Site:
 	var started := Time.get_ticks_usec()
 	var site := _build_site(id, at, spec)
@@ -1897,6 +1904,7 @@ func _physics_process(delta: float) -> void:
 		_dress_find(room)
 		_attach_stage_site(room, {"id": _wire_waiting.id, "at": _wire_waiting.at, "spec": _wire_waiting})
 		_wire_waiting = {}
+	var duel := _duel_on()
 	for s in sites:
 		if not is_instance_valid(s):
 			continue
@@ -1909,6 +1917,13 @@ func _physics_process(delta: float) -> void:
 		s.view.running(s.started)
 		if s.rule.finishes == "trade":
 			_watch_trade(s, ball)
+			continue
+		if s.rule.starts == "near_or_hit" and is_instance_valid(s.brute):
+			s.brute.bounty_wake = 0.0 if duel else float(s.rule.wake)
+		if duel and _waits(s):
+			_stand_by(s, ball)
+			_watch_round_pickups(s, ball)
+			_watch_pickup(s, ball)
 			continue
 		if s.rule.has("bundle"):
 			step_pocket(s, delta, ball)
@@ -1938,6 +1953,33 @@ func _physics_process(delta: float) -> void:
 		_watch_ward(ward, delta, ball)
 	for plate in plates:
 		_watch_plate(plate, ball)
+
+
+# A rival or a Warden has the ball: no site begins, and one that can stop its clock does. Asked here for all of them.
+func _duel_on() -> bool:
+	return ctx.flow.has_method("duel_on") and ctx.flow.duel_on()
+
+
+func _waits(s: Site) -> bool:
+	if s.done or s.failed or s.pending_drop != Vector3.INF or s.rule.starts == "none":
+		return false
+	if s.started:
+		return bool(s.rule.get("waits_begun", false))
+	# An outpost whose door is opening has begun, and one whose machine is broken only has its pay left to give.
+	return s.warning_left < 0.0 and (s.camp_piece_id == "" or not _is_camp_machine_broken(s))
+
+
+func _stand_by(s: Site, ball: Vector3) -> void:
+	if s.relay != null:
+		s.view.say("" if s.started else s.relay.stake_line())
+		if not s.started:
+			s.relay.ask_afresh()
+			s.view.close_ring(0.0)
+	elif s.yard_called:
+		# A siren that a fight cuts short is over. The next one needs the ball to come here again.
+		s.yard_called = false
+		s.yard_stood = _planar(ball, s.global_position) <= float(s.rule["call_m"])
+		ctx.events.event_ended.emit(s.id, "canceled")
 
 
 func _planar(a: Vector3, b: Vector3) -> float:
@@ -2620,11 +2662,13 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	if not s.started:
 		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
-		if s.relay_cooldown > 0.0:
+		if s.relay_cooldown > 0.0 or not ctx.can_spawn():
+			relay.ask_afresh()
+			s.view.close_ring(0.0)
 			return
-		if not ctx.can_spawn():
-			return
-		if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > HoldRelay.REACH_UP:
+		var asked: bool = relay.asked(delta, ball, ctx.player.state.velocity, s.stake_post.global_position)
+		s.view.close_ring(relay.asking())
+		if not asked:
 			return
 		s.started = true
 		relay.begin()
@@ -2663,8 +2707,11 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 		ctx.events.relay_stake_paid.emit(int(relay.stakes))
 		_finish_on_surface(s, s.global_position + Vector3(0.0, 0.0, 6.0))
 	elif outcome == "lost":
-		ctx.events.event_ended.emit(s.id, "lost")
+		# Said only where the ball still has it at hand. From farther off it just ends.
+		ctx.events.event_ended.emit(s.id, "lost" if _planar(ball, s.global_position) <= LET_GO_M else "canceled")
 		s.started = false
+		relay.ask_afresh()
+		s.view.close_ring(0.0)
 		s.relay_cooldown = float(s.rule["retry_s"])
 
 

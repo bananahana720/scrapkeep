@@ -114,6 +114,8 @@ var rogue: Node3D:
 		rogue = body
 		if body != null:
 			body.died.connect(_on_rogue_died.bind(body), CONNECT_ONE_SHOT)
+		if ctx != null and ctx.flow != null and ctx.flow.has_method("meet_rival"):
+			ctx.flow.meet_rival(body)
 		rogue_changed.emit()
 var vault: Node3D
 var codex_world := CodexWorld.new()
