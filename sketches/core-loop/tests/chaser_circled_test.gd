@@ -2,9 +2,10 @@
 extends SceneTree
 
 # A chaser of a pack lunges at where the ball will be. Round a ball that circles it that place is
-# always out of its reach, so once the ball has rolled 25 m within reach it strikes at the ball itself. That blow warns as long
-# and reaches as far as any other, the wait starts again after it, and no more of them strike at once.
-# A ball that rolls straight past the pack never sets it off. --only=60, 90 or 120 runs one step rate.
+# always out of its reach, so once the ball has rolled 25 m within reach and turned most of the way
+# round, it strikes at the ball itself. That blow warns as long and reaches as far as any other, the
+# wait starts again after it, and no more of them strike at once. A ball that rolls straight past the
+# pack never sets it off, not even one so slow that a chaser keeps beside it. --only=60, 90 or 120 runs one step rate.
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
