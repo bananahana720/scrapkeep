@@ -14,6 +14,8 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
+const TuneMoments := preload("res://src/presentation/tune_moments.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -54,6 +56,7 @@ func _run() -> void:
 	await _left_for_title()
 	await _left_for_stage()
 	await _pictures_skipped_at_once()
+	await _pictures_skipped_on_the_synth()
 	await _no_row()
 	MusicRows.stem_dir = stems
 	_game.free()
@@ -76,7 +79,9 @@ func _whole_way() -> void:
 	_t.check("fixture: the hull is still nearly broken", _game.run.hp < _game.run.max_hp * 0.3)
 	_t.check("the ride: nothing muffles the band", not await _muffled())
 	_t.eq("the ride: the mix is that of open play", _audio.mix_state(), "roam")
-	_audio.begin_moment("find", "lap_probe", "camp")
+	var find := TuneMoments.find_tune("flume_weir_cache")
+	_t.check("fixture: the find has a tune to play", TuneMoments.available(find), find)
+	_audio.tune_found("flume_weir_cache")
 	_pump_bars(2)
 	_t.eq("the ride: nothing found takes its band", _pack(), RIDE_PACK)
 	_game.flow.lap.leave()
@@ -144,6 +149,21 @@ func _pictures_skipped_at_once() -> void:
 	_t.eq("pictures skipped at once: the engine stays in play", _audio.engine.mode, MusicEngine.PLAY)
 	_game.flow.show_title()
 	_pump_bars(1)
+
+
+# The synth counts its own bars, so on it the ride starts before the end the run booked is due.
+func _pictures_skipped_on_the_synth() -> void:
+	_game.tuning.set_option(Tuning.MUSIC_KEY, "synth")
+	await _win()
+	_ride()
+	_t.eq("skipped at once on the synth: no recorded band plays", _pack(), "")
+	_t.eq("skipped at once on the synth: the ride is in play", _audio.engine.mode, MusicEngine.PLAY)
+	_pump_bars(12)
+	_t.eq("skipped at once on the synth: the engine stays in play", _audio.engine.mode, MusicEngine.PLAY)
+	_t.eq("skipped at once on the synth: the ride's music plays on", _audio.engine.track, "level")
+	_game.flow.show_title()
+	_pump_bars(1)
+	_game.tuning.set_option(Tuning.MUSIC_KEY, "ace")
 
 
 func _no_row() -> void:
