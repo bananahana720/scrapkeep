@@ -590,13 +590,18 @@ static func hide_placeholder(mi: GeometryInstance3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+# The file fit_pilot_into will open for this pilot in the look the player has.
+func pilot_model(pilot_id: String) -> String:
+	return CraftBall.model_of(pilot_id) if CraftBall.worn(ball_look(), pilot_id) else String(PILOTS.get(pilot_id, ""))
+
+
 func has_pilot_scene(pilot_id: String) -> bool:
-	var path := String(PILOTS.get(pilot_id, ""))
+	var path := pilot_model(pilot_id)
 	return path != "" and (_scenes.has(path) or ResourceLoader.has_cached(path))
 
 
 func request_pilot_scene(pilot_id: String) -> void:
-	var path := String(PILOTS.get(pilot_id, ""))
+	var path := pilot_model(pilot_id)
 	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path) or AppShell.headless():
 		return
 	if ResourceLoader.exists(path):
@@ -605,7 +610,7 @@ func request_pilot_scene(pilot_id: String) -> void:
 
 
 func poll_pilot_scene(pilot_id: String) -> bool:
-	var path := String(PILOTS.get(pilot_id, ""))
+	var path := pilot_model(pilot_id)
 	if path.is_empty() or _scenes.has(path):
 		return true
 	if not _pilot_loading.has(path):
@@ -1655,6 +1660,8 @@ func shell_warm_paths_for(pilot: String = "runner_gunner") -> Array[String]:
 	for look_path in BallLooks.warm_paths(ball_look()):
 		if not out.has(look_path):
 			out.append(look_path)
+	if CraftBall.worn(ball_look(), pilot):
+		out.append_array(CraftBall.warm_paths(pilot))
 	return out
 
 
@@ -3799,7 +3806,7 @@ func _prefetch_default_class_glbs() -> void:
 	if terrain == null or not terrain.has_method("worker_builds") or not terrain.worker_builds():
 		return
 	var cid := String(PILOTS.keys()[0])
-	for p in [SHELLS.get(cid, ""), PILOTS.get(cid, ""), WEAPONS.get(cid, "")]:
+	for p in [SHELLS.get(cid, ""), pilot_model(cid), WEAPONS.get(cid, "")]:
 		var path := String(p)
 		if path != "" and not _scenes.has(path) and not _pilot_loading.has(path) and ResourceLoader.exists(path):
 			BackgroundLoads.request(path)

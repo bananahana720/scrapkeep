@@ -1411,6 +1411,9 @@ func pose_for_portrait() -> bool:
 	if _animator != null:
 		_animator.advance(0.0)
 	_pod.rotation.y = PI
+	var hand_built := _pod.get_node_or_null(CraftBall.NODE_NAME)
+	if hand_built != null:
+		hand_built.settle()
 	var centre := ball.position + Vector3.UP * 0.12
 	var eye := ball.position + Vector3(0.12, 0.35, 2.84)
 	_camera.transform = Transform3D(Basis.looking_at(centre - eye), eye)

@@ -2,10 +2,12 @@ extends SceneTree
 
 # On the hand-built ball the parts a player picked up stay in sight: they stand on the level ring
 # while the shell under them rolls. The scrap lies on the paint and rolls with it.
+# With --plant-cold-kit nobody holds the ability parts ready, which must turn this red.
 
 const Accretion := preload("res://src/build/accretion.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Parts := preload("res://src/build/parts.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const CarriedThing := preload("res://src/presentation/carried_thing.gd")
@@ -24,6 +26,25 @@ var checks := T.new("craft_ball_parts_test")
 
 func _initialize() -> void:
 	_run.call_deferred()
+
+
+# The first turn is taken in the middle of a run. Loading its model then would stop the picture.
+func _look_at_held_ready() -> void:
+	var painter := HeroAssets.previewing()
+	for pilot: String in HeroAssets.PILOTS:
+		var ready: Array[String] = painter.shell_warm_paths_for(pilot)
+		if T.plant_active("--plant-cold-kit"):
+			ready.erase(CraftBall.TURN_KIT)
+		var stem := String(CraftBall.KITS.get(pilot, ""))
+		var wanted: Array = [] if stem.is_empty() else [CraftBall.PILOT % stem, CraftBall.BALL % stem, CraftBall.TURN_KIT]
+		checks.eq("%s: figure, ball and ability parts are loaded with the park" % pilot, ready.filter(func(path): return path in wanted or path == CraftBall.TURN_KIT), wanted)
+	for pilot: String in CraftBall.KITS:
+		var seat := Node3D.new()
+		root.add_child(seat)
+		var figure: Node3D = painter.fit_pilot_into(seat, pilot, Color.WHITE).get("pilot")
+		checks.eq("%s: the file asked for ahead of time is the figure that sits down" % pilot, painter.pilot_model(pilot), figure.scene_file_path)
+		seat.free()
+	painter.free()
 
 
 func _run() -> void:
@@ -53,6 +74,7 @@ func _run() -> void:
 	_look_at_paint(glass)
 	checks.check("the last part counts too", held.piece_count() == HELD + 1, str(held.piece_count()))
 	mount.free()
+	_look_at_held_ready()
 	await _look_at_stripes()
 	await _look_at_carried_thing()
 	quit(checks.verdict())

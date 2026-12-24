@@ -108,6 +108,15 @@ static func worn(look: String, pilot: String) -> bool:
 	return look == LOOK and KITS.has(pilot) and ResourceLoader.exists(BALL % KITS[pilot])
 
 
+static func model_of(pilot: String) -> String:
+	return PILOT % KITS[pilot]
+
+
+# What a run with this pilot loads sooner or later, the kit as late as the first turn: held ready while a park loads.
+static func warm_paths(pilot: String) -> Array[String]:
+	return [model_of(pilot), BALL % KITS[pilot], TURN_KIT]
+
+
 # For parts outside the ball that would repeat what it already carries, such as the bolted-on line launcher.
 static func worn_in(ctx) -> bool:
 	var tuning = ctx.get("tuning") if ctx != null else null
@@ -266,6 +275,12 @@ func _process(delta: float) -> void:
 		_turns.basis = basis
 	_follow_ball()
 	_run_carriages(delta)
+
+
+# For a still, where no frame runs: everything a frame sets, once.
+func settle() -> void:
+	_sweep = 0.0
+	_process(0.0)
 
 
 func _follow_ball() -> void:

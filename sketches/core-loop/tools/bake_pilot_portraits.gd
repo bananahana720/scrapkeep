@@ -1,9 +1,10 @@
 extends SceneTree
 
-# Run with a drawing Godot after changing a pilot or its shell.
+# Run with a drawing Godot after changing a pilot or its shell. Pilot ids after -- bake only those.
 const ClassDef := preload("res://src/core/class_def.gd")
 const Preview := preload("res://src/ui/class_preview.gd")
 const Heroes := preload("res://src/presentation/hero_assets.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const DIR := "res://assets/ui/pilots/"
 const SIZE := Vector2(640, 460)
 
@@ -11,8 +12,11 @@ const SIZE := Vector2(640, 460)
 static func sources(id: String) -> Dictionary:
 	var painter := Heroes.previewing()
 	var paths: Array = painter.shell_warm_paths_for(id)
+	if CraftBall.worn(painter.ball_look(), id):
+		paths.erase(CraftBall.TURN_KIT)  # nobody has bought a turn on the card
+	else:
+		paths.append(Heroes.PILOTS[id])
 	painter.free()
-	paths.append(Heroes.PILOTS[id])
 	var hashes := {}
 	for path in paths:
 		hashes[path] = FileAccess.get_sha256(path)
@@ -29,8 +33,11 @@ func _bake() -> void:
 		quit(1)
 		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
-	var records := {}
+	var only := OS.get_cmdline_user_args()
+	var records: Dictionary = {} if only.is_empty() else JSON.parse_string(FileAccess.get_file_as_string(DIR + "sources.json"))
 	for pilot in ClassDef.all():
+		if not only.is_empty() and not only.has(pilot.id):
+			continue
 		var shot := Preview.new(pilot, SIZE)
 		root.add_child(shot)
 		if not shot.pose_for_portrait():
