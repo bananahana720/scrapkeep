@@ -95,6 +95,11 @@ func note_given() -> void:
 	_since_order = 0.0
 
 
+# The first goal is read to its end, whatever the ball rolls past meanwhile.
+func keeps(words: String, live_step: int, reading: bool) -> bool:
+	return reading and _goal_left and words != "" and not _order.is_empty() and [words, live_step] != _order
+
+
 # Whether the goal line may show this order now. An empty one asks for nothing, and what comes after it is new.
 func order(words: String, live_step: int) -> bool:
 	var asked := [words, live_step]

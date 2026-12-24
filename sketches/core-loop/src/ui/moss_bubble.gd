@@ -1125,7 +1125,7 @@ func _process(delta: float) -> void:
 	_tick_call(delta)
 	_tick_talk(delta)
 	_tick_turn()
-	if _hello_due > 0 and not _waits() and not _screen_fighting():
+	if _hello_due > 0 and not _intro_showing and not _waits() and not _screen_fighting():
 		_begin_exchange(_hello_due, _hello_retry)
 	if not _intro_queue.is_empty() and not visible:
 		_age_intro(delta)

@@ -245,8 +245,8 @@ var _objective: Control
 var first_words := FirstWords.new()
 # The first goal is on the screen and being read.
 var _goal_up := false
-# The first goal is due and only waits for the screen.
-var _goal_waits := false
+# There is a first goal to show, due or not.
+var _goal_wanted := false
 var _status: Control
 var _scene_tween: Tween
 var _toasts: VBoxContainer
@@ -1590,6 +1590,9 @@ func _on_card_lost(key: String) -> void:
 			part_name.clear()
 		RADIO_KEY:
 			_corner_chip.fold()
+		GOAL_KEY:
+			_goal_up = false
+			_objective.set_objective("", "", Palette.SAND)
 		PickupLines.SLOT:
 			pickup_lines.clear()
 		WhyCallout.SLOT:
@@ -1649,7 +1652,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_site = null
 	first_words.begin(_quiet_start(stage), retry)
 	_goal_up = false
-	_goal_waits = false
+	_goal_wanted = false
+	if _busy != null:
+		_busy.only_speech = first_words.still()
 	if retry:
 		return
 	if game.opening.waits("title"):
@@ -1677,6 +1682,8 @@ func _title_for(stage: int) -> void:
 
 func _step_curse() -> void:
 	var now: bool = game.run != null and game.run.cursed()
+	if now and _first_words_rule() and first_words.still():
+		return
 	if now and not _cursed:
 		launch_card.show_card("obj_beacon", StageModifier.CURSE.word, EventKinds.color("stage_entered"), StageModifier.CURSE.line)
 		if game.player != null:
@@ -1735,7 +1742,7 @@ func _order_may_show(reading: Dictionary) -> bool:
 	var first: bool = first_words.goal_left() and words != ""
 	var free := not first or _goal_may_come()
 	var may: bool = first_words.order(words if free else "", int(reading["step"])) and free
-	_goal_waits = first and not may and first_words.goal_due() and not _busy.fighting()
+	_goal_wanted = first
 	if first and may:
 		_goal_up = _busy.claim(GOAL_KEY, ScreenBusy.Rank.LINE)
 	elif _goal_up:
@@ -1752,7 +1759,8 @@ func voice_free() -> bool:
 # The park's name, its first goal or the foreman's note is due and wants the screen. The crew's greeting has no end of its own for a ball
 # that lies still, so once read it makes room for them.
 func words_wait() -> bool:
-	return _first_words_rule() and (_goal_waits or first_words.name_due() or first_words.note_due() and not _busy.fighting())
+	var goal_waits: bool = _goal_wanted and not _goal_up and first_words.goal_due() and not _busy.fighting()
+	return _first_words_rule() and (goal_waits or first_words.name_due() or first_words.note_due() and not _busy.fighting())
 
 
 func _goal_may_come() -> bool:
@@ -2510,7 +2518,9 @@ func _process(delta: float) -> void:
 
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
-		if _order_may_show(reading):
+		if _goal_up and first_words.keeps(String(reading["words"]), int(reading["step"]), _objective.saying()):
+			pass
+		elif _order_may_show(reading):
 			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		else:
 			_objective.set_objective("", "", Palette.SAND)

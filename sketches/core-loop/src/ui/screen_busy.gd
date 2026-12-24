@@ -321,6 +321,7 @@ func showing() -> String:
 
 
 func drop_all() -> void:
+	only_speech = false
 	_starter = ""
 	_waiting.clear()
 	_asked.clear()

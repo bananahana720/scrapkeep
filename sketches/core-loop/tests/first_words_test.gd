@@ -7,6 +7,7 @@ extends SceneTree
 # - after it the park's name comes first, then the goal, then the foreman's note, one at a time
 # - the goal does not come in a fight, and it never stands on the screen together with the crew's hello
 # - who smashes nothing reads the goal after 25 s
+# - the first goal is read to its end, whatever the ball rolls past; a bigger card takes it down at once
 # - two orders never start within 6 s, at 60, 90 and 120 pictures a second
 # - every park has the rule in its row, also those outside the run, and a stage tried again names nothing twice
 # - what a machine breaks far off is not the player's first smash
@@ -77,7 +78,7 @@ func _quiet_places() -> void:
 # One stay with a screen that shows a card for two seconds and a goal for SAY_S. The goal changes every second from
 # `restless` on. Gives back when each thing began.
 func _stay(words, hz: int, smash_at: float, seconds: float, restless := INF, again := false) -> Dictionary:
-	var out := {"name": [], "goal": [], "note": [], "orders": [], "still_to": 0.0}
+	var out := {"name": [], "goal": [], "note": [], "orders": [], "still_to": 0.0, "shown_s": 0.0}
 	words.begin(LockRows.QUIET_START, again)
 	var busy_to := 0.0
 	var line := ""
@@ -102,6 +103,8 @@ func _stay(words, hz: int, smash_at: float, seconds: float, restless := INF, aga
 				out["note"].append(at)
 				out["orders"].append(at)
 				busy_to = at + 2.0
+		if words.keeps(want, 0, at < reading_to):
+			want = line
 		var free: bool = not words.goal_left() or line != "" or words.goal_due() and at >= busy_to
 		var show: String = want if words.order(want if free else "", 0) and free else ""
 		if show != "" and show != line:
@@ -109,6 +112,8 @@ func _stay(words, hz: int, smash_at: float, seconds: float, restless := INF, aga
 			reading_to = at + SAY_S
 			if out["goal"].is_empty():
 				out["goal"].append(at)
+		if show != "" and words.goal_left():
+			out["shown_s"] += 1.0 / hz
 		line = show
 	return out
 
@@ -150,6 +155,8 @@ func _clock(hz: int) -> void:
 	_t.check("%d Hz: with no smash the goal comes after 25 s, and no name" % hz, absf(none["goal"][0] - GOAL_S) < tick and none["name"].is_empty() and none["note"].is_empty(), str(none))
 	var restless := _stay(FirstWords.new(), hz, 1.0, 60.0, 8.0)
 	_t.check("%d Hz: goals that change every second start 6 s apart, the note among them" % hz, restless["orders"].size() >= 7 and restless["note"].size() == 1 and _closest(restless["orders"]) >= GAP_S - tick, "%.3f s, %s" % [_closest(restless["orders"]), restless["orders"]])
+	var passing := _stay(FirstWords.new(), hz, 1.0, 14.0, 4.0)
+	_t.check("%d Hz: a goal that would change while the first is read lets it be read" % hz, passing["shown_s"] >= SAY_S - tick, str(passing))
 	var again := _stay(FirstWords.new(), hz, INF, 20.0, INF, true)
 	_t.check("%d Hz: a stage tried again has the goal at once and no second name or note" % hz, again["goal"][0] < 0.1 and again["name"].is_empty() and again["note"].is_empty(), str(again))
 
@@ -167,6 +174,8 @@ func _planted() -> void:
 	_t.check("planted, orders without a gap are found out", _closest(gapless["orders"]) < GAP_S - 0.1, "%.2f s" % _closest(gapless["orders"]))
 	var never := _stay(_bent("return _clock >=", "return false and _clock >="), 90, INF, 40.0)
 	_t.check("planted, a goal that never comes by itself is found out", never["goal"].is_empty())
+	var cut := _stay(_bent("return reading and _goal_left", "return false and _goal_left"), 90, 1.0, 14.0, 4.0)
+	_t.check("planted, a first goal cut off by the next one is found out", cut["shown_s"] < SAY_S - 0.1, "%.2f s" % cut["shown_s"])
 	var early := _stay(_bent("return _name_left and _smashed", "return _name_left"), 90, 4.0, 40.0)
 	_t.check("planted, a name before the smash is found out", early["name"][0] < 3.9)
 
@@ -315,6 +324,17 @@ func _smash_and_fight() -> void:
 
 
 func _try_again() -> void:
+	var busy = _game.ctx.screen_busy
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	var quiet: bool = busy.only_speech
 	_game.flow.enter_stage(2, Vector3.ZERO, true)
-	var seen: Dictionary = await _watch("again", 8.0)
+	_t.eq("a park entered is quiet from its first moment, and one tried again is not", [quiet, busy.only_speech], [true, false])
+	var up := []
+	var seen: Dictionary = await _watch("again", 8.0, func(clock: float):
+		if up.is_empty() and clock > 1.5:
+			up.append(_line.words)
+			busy.claim("planted", busy.Rank.STAGE)
+			up.append(_line.words)
+			busy.done("planted"))
+	_t.check("a bigger card takes the goal down at once", up.size() == 2 and up[0] != "" and up[1] == "", str(up))
 	_t.check("tried again, the goal is there without waiting for a smash and the name is not", seen["first"].has("goal") and not seen["first"].has("card"), str(seen["first"]))

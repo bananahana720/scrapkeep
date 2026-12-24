@@ -75,6 +75,7 @@ func setup(game_ref, profile_ref) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	game.events.run_started.connect(func(_class_id: String): new_run())
+	game.events.stage_entered.connect(func(_stage: int, _retry: bool): _still_for = 0.0)
 	game.events.warden_engaged.connect(func(_stage: int): _lead_left = 0.0)
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		if game.flow.in_play() and not game.player.harpoon_landing() and (_slam_spots() + [_plate_at]).any(func(spot): return at.distance_to(spot) <= SLAM_REACH):
