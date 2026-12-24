@@ -204,6 +204,8 @@ var job_pays := Callable()
 var _keep_map
 var _keep_rows: Array = []
 var _piece_paid := false
+# Whose piece the jobs of this object pay: the lockers behind a valve or a wall share the one of the park.
+var piece_owner = null
 var _pending_stage := false
 var _wire_waiting := {}
 var _elite_arrivals := 0
@@ -540,6 +542,8 @@ func _enter_stage(retry: bool) -> void:
 	_site_parent = null
 	if not retry:
 		_piece_paid = _given() != null and _given().taken(COMPANION_PIECE)
+	elif _piece_paid and _given() != null:
+		_given().take(COMPANION_PIECE)
 	var map = ctx.terrain.map()
 	var entry_data := _use_map(map)
 	if "stage" in ctx.terrain:
@@ -3313,6 +3317,9 @@ func _pickup_lift(s: Site) -> float:
 
 
 func _pay_piece() -> void:
+	if piece_owner != null:
+		piece_owner._pay_piece()
+		return
 	if _piece_paid:
 		return
 	var id := Companion.next_drop(ctx.run.companion)

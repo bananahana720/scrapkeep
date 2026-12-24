@@ -957,6 +957,8 @@ func _open_cache(d: Dictionary, at: Vector3, facts: Array) -> void:
 	if _cache_rules == null or not d.has("cache_site"):
 		return
 	var s = d["cache_site"]
+	var world = _cache_rules.ctx.root.get("world") if _cache_rules.ctx.root != null else null
+	_cache_rules.piece_owner = world.get("activities") if world != null else null
 	_cache_rules._finish(s, s.pedestal)
 	if d["spec"].has("codex"):
 		facts.append({"kind": "codex", "id": d["spec"]["codex"]["id"], "at": at})
