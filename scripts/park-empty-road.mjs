@@ -18,6 +18,7 @@ export const NEAR_M = 40;
 export const EMPTY_M = 125;
 export const FIRST_M = 300;
 const SAMPLE_M = 1;
+const PATH_EVERY = 10;
 const PROJECT = "sketches/core-loop";
 const HELP = `Where a park's road offers nothing. Reads the committed park data, changes nothing.
 
@@ -441,7 +442,8 @@ export function emptyStretches(samples, things, longer = EMPTY_M) {
       const inside = samples.filter((s) => s.along >= from.along && s.along < last.along);
       const air = inside.filter((s) => s.air).length / Math.max(1, inside.length);
       const length = last.along - from.along;
-      out.push({ length, from: from.along, start: from.at, end: last.at, air_m: length * air });
+      const path = [...inside.filter((_, i) => i % PATH_EVERY === 0), last].map((s) => s.at);
+      out.push({ length, from: from.along, start: from.at, end: last.at, air_m: length * air, path });
     }
     from = null;
   };
