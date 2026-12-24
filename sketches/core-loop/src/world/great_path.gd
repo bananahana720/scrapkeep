@@ -7,10 +7,13 @@ var speeds := PackedFloat64Array()
 # How far along the way and how late each point is reached.
 var metres := PackedFloat64Array()
 var times := PackedFloat64Array()
+# The second half of the lap is the first one backwards, so that every spot is passed twice.
+var returns := false
 
 
 # Rows of [x, y, z, speed]. The last one is the first one again. Between two points the speed changes evenly.
-func setup(rows: Array) -> void:
+func setup(rows: Array, there_and_back := false) -> void:
+	returns = there_and_back
 	for row in rows:
 		var at := Vector3(row[0], row[1], row[2])
 		if not points.is_empty() and at.distance_to(points[-1]) < 0.01:
@@ -58,3 +61,38 @@ func wait_for(place: Vector3, clock: float) -> float:
 		if points[i].distance_squared_to(place) < points[best].distance_squared_to(place):
 			best = i
 	return fposmod(times[best] - clock, lap_s())
+
+
+# When the spot so many metres along the lap is reached next, in seconds from `clock`. Exact between the points too, and
+# on the way back as well where there is one.
+func wait_at(gone: float, clock: float) -> float:
+	var wait := wait_on_lap(gone, clock)
+	return minf(wait, wait_on_lap(lap_m() - gone, clock)) if returns else wait
+
+
+# The same for that one mark of the lap only, the way there or the way back.
+func wait_on_lap(gone: float, clock: float) -> float:
+	return fposmod(_time_at(gone) - clock, lap_s())
+
+
+# How long it takes from `clock` on to roll so many metres more, less than a lap.
+func takes(metres_more: float, clock: float) -> float:
+	return wait_on_lap(fposmod(where(clock).gone + metres_more, lap_m()), clock)
+
+
+# The mark of the lap nearest to a place, in metres. On a way there and back the one of the way there.
+func nearest(place: Vector3) -> float:
+	var best := 0
+	for i in (points.size() + 1) / 2 if returns else points.size():
+		if points[i].distance_squared_to(place) < points[best].distance_squared_to(place):
+			best = i
+	return metres[best]
+
+
+func _time_at(gone: float) -> float:
+	var m := clampf(gone, 0.0, lap_m())
+	var i := clampi(metres.bsearch(m, false), 1, metres.size() - 1)
+	var into := m - metres[i - 1]
+	var pull := (speeds[i] * speeds[i] - speeds[i - 1] * speeds[i - 1]) / (2.0 * (metres[i] - metres[i - 1]))
+	var speed := sqrt(maxf(speeds[i - 1] * speeds[i - 1] + 2.0 * pull * into, 0.0))
+	return times[i - 1] + 2.0 * into / (speeds[i - 1] + speed)

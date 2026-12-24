@@ -178,6 +178,8 @@ signal maker_set_completed(maker: String, bonus: String)
 signal overflow_cashed(active_id: String, pieces: int)
 # The fires, water and wax of a stage stand. `works` is a HeatWorks and goes with the stage.
 signal heat_laid(works: Node3D)
+# The crews of a stage are at work. `crews` is a world/crews.gd and goes with the stage.
+signal crews_laid(crews: Node3D)
 # The great ball rolls through this stage. `ball` is a GreatRound and goes with the stage.
 signal great_ball_rolls(ball: Node3D)
 # Prizes hang in the open of a stage. `prizes` is a HungPrizes and goes with the stage.

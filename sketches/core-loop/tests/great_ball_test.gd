@@ -3,6 +3,10 @@ extends SceneTree
 # PLANT --plant-clock-drift -> [60, 90 and 120 Hz end at the same place]
 # PLANT --plant-stiff-hook -> [hooked at the back, the line goes up with the skin and lets go near the top]
 # PLANT --plant-no-wake -> [the wake takes a slower ball along, beside it and behind it]
+# PLANT --plant-pulls-after -> [after the one push nothing of it touches the ball again, 5 m beside]
+# PLANT --plant-caught-up -> [and it never catches up with whom it pushed, 0 m beside]
+# PLANT --plant-into-the-bend -> [from the middle of a bend it throws to the outside]
+# PLANT --plant-stops-the-roll -> [a roll that does not go into it is kept whole]
 
 const T := preload("res://tests/support/t.gd")
 const GreatPath := preload("res://src/world/great_path.gd")
@@ -63,6 +67,8 @@ func _initialize() -> void:
 	_check_wake(t)
 	for rate: int in [60, 90, 120]:
 		_check_hook(t, rate)
+	_check_push(t)
+	_check_after(t)
 	quit(t.verdict())
 
 
@@ -85,6 +91,72 @@ func _check_wake(t: T) -> void:
 	t.check("beside it nothing draws the ball under it", pull.call(0.0, 9.0).x == 0.0)
 	t.check("in front of it and far off there is no pull", pull.call(20.0, 0.0) == Vector3.ZERO and pull.call(-30.0, 20.0) == Vector3.ZERO and pull.call(-70.0, 0.0) == Vector3.ZERO)
 	stone.free()
+
+
+# Somebody stands in its way, and somebody beside it, on a straight at 28 m/s: one push for the first, and then not a breath.
+func _check_after(t: T) -> void:
+	for beside: float in [0.0, 5.0, 12.0]:
+		var hand := Hand.new()
+		var stone := GreatBall.new()
+		root.add_child(stone)
+		stone.set_physics_process(false)
+		stone.setup(hand, [[0, 0, 0, 28], [0, 0, 400, 28], [300, 0, 400, 28], [0, 0, 0, 28]], 0.0)
+		hand.at = Vector3(beside, 1.0, 60.0)
+		var pushes: Array[Vector3] = []
+		stone.pushed.connect(func(push: Vector3) -> void:
+			pushes.append(push)
+			hand.state.velocity += push if not T.plant_active("--plant-caught-up") else stone.throw_off(Vector3.BACK, 28.0, hand.at - stone.centre()))
+		var near := INF
+		var again := T.plant_active("--plant-pulls-after")
+		for i in 5 * 90:
+			stone.step(1.0 / 90)
+			# The plant sets it up anew behind the push, and it no longer knows whom it threw.
+			if again and pushes.size() == 1:
+				again = false
+				stone.setup(hand, [[0, 0, 0, 28], [0, 0, 400, 28], [300, 0, 400, 28], [0, 0, 0, 28]], stone.clock)
+			# It flies and rolls on as it was pushed, only gravity acts.
+			hand.state.velocity.y -= 26.0 / 90
+			hand.at += hand.state.velocity / 90.0
+			if hand.at.y < 1.0:
+				hand.at.y = 1.0
+				hand.state.velocity.y = 0.0
+			if not pushes.is_empty():
+				near = minf(near, hand.at.distance_to(stone.centre()) - GreatBall.RADIUS - 1.0)
+		if beside < GreatBall.RADIUS:
+			t.check("after the one push nothing of it touches the ball again, %.0f m beside" % beside, pushes.size() == 1 and hand.pull == Vector3.ZERO, "%d pushes, pull %s" % [pushes.size(), hand.pull])
+			t.check("and it never catches up with whom it pushed, %.0f m beside" % beside, near > 0.0, "%.2f m" % near)
+		else:
+			t.check("whoever stands beside its way feels nothing", pushes.is_empty() and hand.pull == Vector3.ZERO, str(hand.pull))
+		stone.free()
+
+
+# Over its way at right angles, from both sides and with it, at every speed: whoever it throws flies clear of it.
+func _check_push(t: T) -> void:
+	var lost := INF
+	var clear := INF
+	for fast: float in [0.0, 8.0, 14.0, 30.0, 45.0]:
+		for off: Vector3 in [Vector3(-3, -7, 8), Vector3(0, -7, 9), Vector3(5, -7, 7), Vector3(9, -7, 1)]:
+			for roll: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+				var velocity := roll * fast
+				var after := velocity + GreatBall.throw_push(Vector3.BACK, 28.0, off, velocity)
+				if T.plant_active("--plant-stops-the-roll"):
+					after = GreatBall.throw_off(Vector3.BACK, 28.0, off)
+				if roll.dot(Vector3(off.x, 0, off.z).normalized()) > -0.3:
+					lost = minf(lost, after.dot(roll) - fast)
+				clear = minf(clear, after.y)
+	t.check("a roll that does not go into it is kept whole", lost > -0.01, "%.1f m/s" % lost)
+	var outside := INF
+	var kept := true
+	for bend: float in [-0.07, 0.07]:
+		var later := Vector3(bend, 0, 1).normalized()
+		for beside: float in [-1.5, 0.0, 1.5]:
+			var off := Vector3(beside, -7, 9)
+			var went := GreatBall.outward(off, Vector3.BACK, later) if not T.plant_active("--plant-into-the-bend") else off
+			outside = minf(outside, -signf(bend) * GreatBall.throw_push(Vector3.BACK, 28.0, went, Vector3.ZERO).x)
+		kept = kept and GreatBall.outward(Vector3(5, -7, 7), Vector3.BACK, later) == Vector3(5, -7, 7)
+	t.check("from the middle of a bend it throws to the outside", outside > 10.0, "%.1f m/s" % outside)
+	t.check("and from beside the middle to the nearer side", kept)
+	t.check("and everybody goes up", clear > 10.0, "%.1f m/s" % clear)
 
 
 # On a straight at 20 m/s: a line on the back of the tread, and one on the side.

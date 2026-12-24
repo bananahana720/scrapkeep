@@ -5,6 +5,7 @@ const HeatWorks := preload("res://src/world/heat_works.gd")
 const BallLamp := preload("res://src/presentation/ball_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const GREY := Color(0.42, 0.42, 0.44)
 const FIRE := Color(1.0, 0.52, 0.16)
@@ -98,7 +99,7 @@ func _view(r: Dictionary) -> Node3D:
 			up = HeatWorks.SUNK_M.fire - r.size.y * 0.5 + 0.05
 			color = BLUE if r.row.has("top") else FIRE
 			glow = 0.8 if r.row.has("top") else 1.6
-			view.add_child(_flames(r.size, r.row.has("top")))
+			view.add_child(flames(r.size, r.row.has("top")))
 		"pool":
 			mesh.size.y = 0.1
 			up = 0.08
@@ -109,7 +110,7 @@ func _view(r: Dictionary) -> Node3D:
 			glow = 0.12
 			if r.row.has("loose"):
 				_door_frame(r, view)
-				var gap := _flames(Vector3(r.size.x, 0.2, 3.0), false)
+				var gap := flames(Vector3(r.size.x, 0.2, 3.0), false)
 				gap.position.y = -r.size.y * 0.5
 				gap.emitting = false
 				view.add_child(gap)
@@ -169,6 +170,9 @@ func _view(r: Dictionary) -> Node3D:
 	elif r.kind != "draught" and view.mesh == null:
 		view.mesh = mesh
 	view.material_override = paint(color, glow)
+	if r.kind == "gate":
+		# A ball that hugs it has the lens behind it.
+		view.material_override = ClearViewProps.material(view.material_override)
 	view.top_level = true
 	_on.add_child(view)
 	view.global_transform = r.frame.translated_local(Vector3.UP * up)
@@ -211,7 +215,7 @@ static func _burn_on(view: Node3D, r: Dictionary) -> void:
 func _door_frame(r: Dictionary, view: Node3D) -> void:
 	var size: Vector3 = r.size
 	var half := size * 0.5
-	var brick := FiredClay.surface(CLAY)
+	var brick := ClearViewProps.material(FiredClay.surface(CLAY))
 	var hot := paint(FIRE, 1.4)
 	var face := -half.z - 0.03
 	for part: Array in [
@@ -440,7 +444,7 @@ static func cloud(count: int, life: float, size: Vector2, color: Color, fade: Co
 	return out
 
 
-static func _flames(size: Vector3, blue: bool) -> GPUParticles3D:
+static func flames(size: Vector3, blue: bool) -> GPUParticles3D:
 	var out := cloud(int(size.x * size.z * 0.5), 0.7, Vector2(1.6, 2.4), Color(0.08, 0.28, 1.0, 0.6) if blue else Color(1.0, 0.72, 0.3, 0.55), Color(0.1, 0.02, 0.7, 0.0) if blue else Color(0.9, 0.2, 0.05, 0.0))
 	var way: ParticleProcessMaterial = out.process_material
 	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX

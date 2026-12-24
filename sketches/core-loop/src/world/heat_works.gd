@@ -98,6 +98,19 @@ func setup(ball_ref, from: Array) -> void:
 		rows.append(_build(row))
 
 
+# Something hot that comes and goes, a pot of coals on the ground. Whoever puts it here takes it away.
+func add(row: Dictionary) -> Dictionary:
+	rows.append(_build(row))
+	return rows[-1]
+
+
+func remove(built: Dictionary) -> void:
+	for i in rows.size():
+		if is_same(rows[i], built):
+			rows.remove_at(i)
+			return
+
+
 # The rows for what a ground's plan lists, moved to `at`. Rows speak world metres.
 static func rows_of(plan: Dictionary, at := Vector3.ZERO) -> Array:
 	var out := []
