@@ -1413,7 +1413,7 @@
   {"id": "ground_the_kites", "activity": "enemy_camp", "site": "kite_raft", "at": [-265, -150], "home": "needle_kites", "pack": ["kite_drone", "kite_drone", "kite_drone"], "pay": {"rarities": ["rare"]}},
   {"id": "cut_the_ballast", "activity": "enemy_camp", "site": "drum", "at": [2, 181], "home": "gauntlet_anchor_crew", "pack": ["ballast_heavy", "ballast_heavy", "ballast_heavy"], "pay": {"rarities": ["rare"]}},
   {"id": "break_the_loom", "activity": "enemy_camp", "site": "drum", "at": [-62, 205], "home": "drum_nets", "pack": ["gap_net", "gap_net", "gap_net"], "pay": {"rarities": ["rare"]}},
-  {"id": "storm_raft_cache", "activity": "cracked_cache", "site": "storm_raft", "at": [232, -452], "face": [-1, 0], "pack": [], "pay": {"rarities": ["rare"]}},
+  {"id": "storm_raft_cache", "activity": "cracked_cache", "site": "storm_raft", "at": [232, -452], "face": [-1, 0], "through": true, "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "drum_raft_bounty", "activity": "hauler_bounty", "site": "drum_raft", "at": [214, 166], "pack": [], "pay": {"rarities": ["common", "rare"]}}
  ],
  "wear_rows": [

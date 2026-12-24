@@ -129,10 +129,10 @@
   ],
   "activity_rows": [
     {"id": "camp_anvil", "activity": "enemy_camp", "site": "loom_yard", "at": [104, 62], "pack": ["ballast_heavy", "ballast_heavy", "line_cutter"], "pay": {"named": "rivet_plating"}},
-    {"id": "cache_east_wing", "activity": "cracked_cache", "site": "kite_roost", "at": [312, -62], "pack": [], "pay": {"rarities": ["rare"]}},
+    {"id": "cache_east_wing", "activity": "cracked_cache", "site": "kite_roost", "at": [312, -62], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}},
     {"id": "bounty_ore_bench", "activity": "hauler_bounty", "site": "mooring_mesa", "at": [-250, 40], "pack": [], "pay": {"rarities": ["common", "rare"]}},
     {"id": "loom_relay", "activity": "hold_the_relay", "site": "loom_deck", "at": [104, 6], "pack": ["line_cutter", "kite_drone", "kite_drone"], "pay": {"rarities": ["common", "rare"]}},
-    {"id": "net_span_cache", "activity": "cracked_cache", "site": "loom_deck", "at": [104, 104], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
+    {"id": "net_span_cache", "activity": "cracked_cache", "site": "loom_deck", "at": [104, 104], "face": [1, 0], "through": true, "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
   ],
   "rescue_rows": [
     {"id": "tally_cage", "site": "mooring_mesa", "at": [-288, -83], "face": [0, 1], "quest": "isles", "pilot": "tally", "prompt": "free the bookkeeper", "hang": [0, 0.6, -14]}
