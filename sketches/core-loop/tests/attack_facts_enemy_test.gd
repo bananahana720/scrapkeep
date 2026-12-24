@@ -269,9 +269,9 @@ func _observe_charge(lobber) -> void:
 		_charge_bad.append("tick %d: progress %.4f vs charge %.4f" % [_ticks, facts["progress"], lobber.charge])
 	# Force the visual cue off its formula and poll again in this same tick, so a fact that read the
 	# glow/lamp/load would pick the forced value up; the fact must still equal the charge.
-	if lobber._muzzle_material != null:
+	if lobber.machine == null:
 		lobber._muzzle_material.emission_energy_multiplier = 77.0
-	elif lobber.machine != null:
+	else:
 		_lobber_uses_machine = true
 		var skel: Skeleton3D = lobber.machine.skeleton
 		if _lobber_arm_bone < 0 and skel != null:

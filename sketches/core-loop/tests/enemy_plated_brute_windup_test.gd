@@ -175,7 +175,7 @@ func _impact(enemy, rate: int) -> void:
 			for point in fill.get("vertices", PackedVector3Array()):
 				var offset: Vector3 = point - center
 				rim = minf(rim, Vector2(offset.x, offset.z).length())
-		elif node.has_method("lit_box") and node.get("_out") != null and float(node.get("_out")) >= 0.0:
+		elif node.has_method("lit_box") and node.is_processing():
 			var extent = node.get_instance_shader_parameter(&"extent")
 			var origin = node.get_instance_shader_parameter(&"origin")
 			if extent is Vector4 and origin is Vector4:
@@ -554,18 +554,20 @@ func _machine_pad_y(enemy, index: int) -> float:
 
 func _machine_windup(rate: int) -> void:
 	var prev_clips := EnemyClips.headless
+	var prev_rate := Engine.physics_ticks_per_second
 	EnemyClips.headless = true
+	Engine.physics_ticks_per_second = rate
 	MachineBody.enabled = true
 	var enemy = _spawn()
-	enemy.set_physics_process(false)
 	var has_machine: bool = enemy.machine != null
 	_t.check("%d Hz machine brute spawned" % rate, has_machine)
 	if not has_machine:
 		enemy.free()
+		Engine.physics_ticks_per_second = prev_rate
 		MachineBody.enabled = false
 		EnemyClips.headless = prev_clips
 		return
-	enemy.machine.set_physics_process(false)
+	await physics_frame
 	_warn(enemy)
 	if T.plant_active("--plant-brute-windup"):
 		enemy.warn_seconds += 0.25
@@ -587,9 +589,8 @@ func _machine_windup(rate: int) -> void:
 	var struck_pad := Vector2(INF, INF)
 	var contact := -1
 	var saw_strike := false
-	for tick in range(1, ceili(rate * 3.0)):
-		enemy._physics_process(delta)
-		enemy.machine._physics_process(delta)
+	for tick in range(1, ceili(rate * 3.5)):
+		await physics_frame
 		if enemy.slams == 0:
 			peak.x = maxf(peak.x, _machine_pad_y(enemy, 0))
 			peak.y = maxf(peak.y, _machine_pad_y(enemy, 1))
@@ -611,6 +612,7 @@ func _machine_windup(rate: int) -> void:
 			peak.x, peak.y, struck_pad.x, struck_pad.y, saw_strike, enemy.machine.clip,
 			_machine_pad_y(enemy, 0), _machine_pad_y(enemy, 1)])
 	enemy.free()
+	Engine.physics_ticks_per_second = prev_rate
 	MachineBody.enabled = false
 	EnemyClips.headless = prev_clips
 
@@ -623,7 +625,7 @@ func _run() -> void:
 		_contact(rate)
 		_stride(rate)
 		await _turn(rate)
-		_machine_windup(rate)
+		await _machine_windup(rate)
 	await _cycle()
 	await _cuts()
 	await _invariance()
