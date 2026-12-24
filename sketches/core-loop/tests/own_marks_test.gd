@@ -67,6 +67,11 @@ func _mesh() -> ImmediateMesh:
 	return _player.indicator.get_child(0).mesh
 
 
+# Every three are a triangle. Mesh.get_faces() would keep answering with the first picture.
+func _corners() -> PackedVector3Array:
+	return _mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+
+
 # Cannon's lane while fire is held, with the ball rolling.
 func _lane_held() -> void:
 	_source.hold = {"move": Vector2(0.0, 1.0)}
@@ -96,7 +101,7 @@ func _lane_held() -> void:
 	ind.clear("cannon_bracket_l")
 	ind.clear("cannon_bracket_r")
 	ind._process(0.0)
-	var corners: PackedVector3Array = _mesh().get_faces()
+	var corners: PackedVector3Array = _corners()
 	var area := 0.0
 	var worst := 0.0
 	var along := (lane["to"] - lane["from"] as Vector3).normalized()
@@ -126,7 +131,7 @@ func _far_shapes() -> void:
 	ind.set_shape("high", {"kind": "line", "from": high, "to": high + Vector3.RIGHT * 8.0, "width": 1.0, "color": Color.WHITE})
 	ind._process(0.0)
 	var low := INF
-	for v in _mesh().get_faces():
+	for v in _corners():
 		low = minf(low, v.y)
 	_t.check("a line high in the air is not pulled to the ground", low > high.y - 0.2, "%.2f m under it" % (high.y - low))
 
@@ -145,7 +150,7 @@ func _arrow_head() -> void:
 		var near := INF
 		var far := 0.0
 		var wide := [Vector2.ZERO, Vector2.ZERO]
-		for v in _mesh().get_faces():
+		for v in _corners():
 			var off: Vector3 = v - ball - Vector3.UP * Indicator.LIFT
 			var along := off.dot(dir)
 			near = minf(near, along)

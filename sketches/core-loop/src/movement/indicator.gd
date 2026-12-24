@@ -17,9 +17,10 @@ const EXTENT := 0.06
 const LINE_ALPHA := 0.9
 # The ball with its tools and its pilot: no mark is drawn inside it or across it.
 const HULL := 1.6
-# A mark follows the ground in steps of this length: fully where the ground is nearer to it than x, not at all past y.
+# A mark that starts nearer to the ground than DRAPE lies on it all along, in steps this long, as the shots do. One that
+# starts in the air stays there.
 const DRAPE_STEP := 1.5
-const DRAPE := Vector2(1.3, 2.6)
+const DRAPE := 1.5
 # The ticks that name the pilot stand on the last metres of a lane, not all along it.
 const TICKS_END := 3.0
 # The arrow head at the end of an aim mark: its length and half its width.
@@ -244,7 +245,7 @@ func _draw(shape: Dictionary, now: float) -> void:
 	var dashed: bool = look["dashed"]
 	var ticks := String(shape.get("ticks", "")) if not shape.get("blocked", false) else ""
 	var kind := String(shape.get("kind", ""))
-	_on_ground = ground_at.is_valid() and (kind == "ring" or kind == "line")
+	_on_ground = ground_at.is_valid() and (kind == "ring" or kind == "line") and absf(_anchor.y - float(ground_at.call(_anchor))) < DRAPE
 	match kind:
 		"ring":
 			var centre: Vector3 = shape["centre"]
@@ -318,12 +319,8 @@ func _ribbon(a: Vector3, b: Vector3, width: float, color: Color) -> void:
 		last = next
 
 
-# A point near the ground lies on it, one in the air stays where it is.
 func _draped(at: Vector3) -> Vector3:
-	if not _on_ground:
-		return at
-	var ground: float = ground_at.call(at)
-	return Vector3(at.x, lerpf(ground, at.y, smoothstep(DRAPE.x, DRAPE.y, absf(at.y - ground))), at.z)
+	return Vector3(at.x, ground_at.call(at), at.z) if _on_ground else at
 
 
 func _strip(a: Vector3, b: Vector3, side: Vector3, half: float, color: Color) -> void:

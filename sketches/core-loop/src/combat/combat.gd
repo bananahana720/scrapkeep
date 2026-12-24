@@ -551,7 +551,7 @@ func setup(ctx_ref) -> void:
 		"cannon_lane_charge": {"on_body": _cannon_line_body, "on_world": _cannon_line_world, "geometry": _cannon_line_geometry},
 	}
 	ctx.player.line_load_of = line_load
-	ctx.player.indicator.ground_at = _cannon_ground
+	ctx.player.indicator.ground_at = _mark_ground
 	ultimate = KestKit.new()
 	add_child(ultimate)
 	ultimate.setup(ctx, self)
@@ -3849,12 +3849,14 @@ func _ground_under(at: Vector3) -> Vector3:
 
 var _floor_ray: PhysicsRayQueryParameters3D = null
 var _cannon_ground_cache: Dictionary = {}
+var _mark_ground_cache: Dictionary = {}
 var _cannon_ground_stage := -1
 var _cannon_ground_arena := false
 
 
 func _clear_cannon_ground_cache() -> void:
 	_cannon_ground_cache.clear()
+	_mark_ground_cache.clear()
 
 
 func _floor_at(at: Vector3) -> Vector3:
@@ -4000,7 +4002,7 @@ func _sync_cannon_ground_cache() -> void:
 	if st != _cannon_ground_stage or arena != _cannon_ground_arena:
 		_cannon_ground_stage = st
 		_cannon_ground_arena = arena
-		_cannon_ground_cache.clear()
+		_clear_cannon_ground_cache()
 
 
 func _cannon_ground(p: Vector3) -> float:
@@ -4014,6 +4016,17 @@ func _cannon_ground(p: Vector3) -> float:
 		_cannon_ground_cache.clear()
 	_cannon_ground_cache[key] = y
 	return y
+
+
+# The same floor for the drawn marks, remembered apart: what is drawn may never move what a shot reads.
+func _mark_ground(p: Vector3) -> float:
+	_sync_cannon_ground_cache()
+	var key := Vector3i(roundi(p.x * 2.0), roundi(p.y * 0.5), roundi(p.z * 2.0))
+	if not _mark_ground_cache.has(key):
+		if _mark_ground_cache.size() >= 4096:
+			_mark_ground_cache.clear()
+		_mark_ground_cache[key] = _cannon_floor_y(p + Vector3.UP)
+	return _mark_ground_cache[key]
 
 
 func _cannon_ground_many(points: PackedVector2Array, ref_y: float) -> PackedFloat64Array:
