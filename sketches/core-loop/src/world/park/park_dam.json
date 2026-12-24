@@ -189,7 +189,7 @@
  ],
  "activity_rows": [
   {"id": "domes_camp", "activity": "enemy_camp", "site": "headrace_step_1", "at": [114, -262], "pack": ["mag_trapper", "chaser", "chaser"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["mag_trapper", "chaser", "mag_trapper"]}]},
-  {"id": "rim_cache", "activity": "cracked_cache", "site": "west_rim_bench", "at": [-210, 400], "pack": [], "pay": {"rarities": ["rare"]}},
+  {"id": "rim_cache", "activity": "cracked_cache", "site": "west_rim_bench", "at": [-210, 400], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "bench_altar", "activity": "ambush_altar", "site": "corkscrew_slot", "at": [0, -176], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "hauler_bounty", "pack": []}]},
   {"id": "incline_cache", "activity": "cracked_cache", "site": "construction_incline", "at": [6, 436], "face": [-0.1, -0.995], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing", "through": true}
  ],
