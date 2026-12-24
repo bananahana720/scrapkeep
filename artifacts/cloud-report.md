@@ -63,3 +63,19 @@ copied to the control: crawling_ball
 > [ringless leaves F1 within 0.15] planted <null>, unplanted 1.0 -> FAIL
 < [ringless seed 40301 record carries fairness] 0 rows in <run>:mine-bot_fairness/godot/app_userdata/core-loop/bot-fairness-28177/ringless-40301/bots.ndjson -> FAIL
 ```
+
+Elevation alone, three per tree (mine = this branch, control = accca08c):
+```
+mine run 1: exit 0, script errors 0, elapsed=15.900 ms/tick budget=16.0 ms, archetype_synergies_elevation_test: PASS (56 checks) (load at start 0.58)
+control run 1: exit 1, script errors 0, elapsed=18.500 ms/tick budget=16.0 ms, archetype_synergies_elevation_test: FAIL (1 of 56 checks) (load at start 0.86)
+mine run 2: exit 0, script errors 0, elapsed=12.000 ms/tick budget=16.0 ms, archetype_synergies_elevation_test: PASS (56 checks) (load at start 1.01)
+control run 2: exit 0, script errors 0, elapsed=11.500 ms/tick budget=16.0 ms, archetype_synergies_elevation_test: PASS (56 checks) (load at start 1.00)
+mine run 3: exit 0, script errors 0, elapsed=13.100 ms/tick budget=16.0 ms, archetype_synergies_elevation_test: PASS (56 checks) (load at start 1.00)
+control run 3: exit 0, script errors 0, elapsed=11.600 ms/tick budget=16.0 ms, archetype_synergies_elevation_test: PASS (56 checks) (load at start 1.07)
+```
+
+Reruns one at a time (bot_fairness still running):
+```
+mine alpha_posture_bands alone: exit 0, script errors 0, 488 s, new memory kill no: alpha_posture_bands_test: PASS (13 checks)
+control alpha_posture_bands alone: exit 1, script errors 0, 485 s, new memory kill no: alpha_posture_bands_test: FAIL (1 of 13 checks)
+```
