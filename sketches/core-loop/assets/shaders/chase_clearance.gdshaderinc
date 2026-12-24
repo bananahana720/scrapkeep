@@ -92,8 +92,10 @@ bool chase_cut_ridden(vec3 chase_eye, vec3 normal, mat4 chase_view, vec2 chase_p
 	return dot(chase_ball - chase_eye, normal) < 0.4 * horde_sight_ball.w && chase_cut(chase_eye, chase_view, chase_pixel);
 }
 
-// Where chase_cut_ridden() may drop any pixel of such a surface: what lies right under it has to be drawn there.
-bool chase_opens_ridden(vec3 chase_eye, vec3 normal, mat4 chase_view) {
-	vec3 chase_ball = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	return dot(chase_ball - chase_eye, normal) < 0.5 * horde_sight_ball.w && chase_coverage(chase_eye, chase_view) < 1.0;
+// Where any cut above may drop a pixel in a park. What lies under a surface that opens has to be drawn there, and only the
+// distance decides it: two surfaces that each ask by their own face disagree at the edges, and the empty world shows there.
+// The metres behind the ball are for a flat look, which meets the lower surface later than the upper one.
+bool chase_may_open(vec3 chase_eye, mat4 chase_view) {
+	float chase_ball_z = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).z;
+	return horde_sight_ball.w > 0.0 && chase_eye.z > chase_ball_z - 12.0;
 }
