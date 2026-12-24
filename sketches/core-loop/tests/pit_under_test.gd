@@ -122,7 +122,7 @@ func _all(skip: int, move: String, how: String, hz: int, places: Array) -> void:
 			var key: String = KEYS[told.tried % KEYS.size()] if how == "keys" else "none"
 			var way := (out if told.tried % 2 == 0 else side).rotated(Vector3.UP, PI * float(told.tried / 2 % 2))
 			var at: Vector3 = pit.rig.global_position + out * r + side * off
-			await _set(skip, WAYS[move][0])
+			await _stand(skip, WAYS[move][0])
 			at.y = (game.ctx.terrain.height(at.x, at.z) if move == "set in" else pit.rig.ground.height(at.x, at.z)) + REST
 			await _one(skip, move, BLOW, at, way, ROLL if how == "rolls" else 0.0, key, told, "%d out %+d beside, key %s" % [r, off, key])
 	_judge(told, "skip %d %s, %s%s, at %d Hz" % [skip, move, how, " at the crest" if places == SEAM else "", hz])
@@ -141,7 +141,7 @@ func _roll_in(skip: int, move: String, hz: int) -> void:
 		for speed: float in IN_SPEEDS:
 			for late: float in ARRIVES:
 				var at := middle - way * (edge + RUN_UP)
-				await _set(skip, WAYS[move][0])
+				await _stand(skip, WAYS[move][0])
 				at.y = pit.rig.ground.height(at.x, at.z) + REST
 				await _one(skip, move, maxf(0.0, RUN_UP / speed - late), at, way, speed, "ahead", told, "from %d deg at %.0f m/s, %+.1f s to the rise" % [k * 360 / IN_SIDES, speed, late])
 	_judge(told, "skip %d %s, rolled in, at %d Hz" % [skip, move, hz])
@@ -262,7 +262,7 @@ func _place(skip: int, share: float) -> void:
 	pit.ore.clear()
 
 
-func _set(skip: int, share: float) -> void:
+func _stand(skip: int, share: float) -> void:
 	for i in Engine.physics_ticks_per_second:
 		_place(skip, share)
 		await physics_frame
