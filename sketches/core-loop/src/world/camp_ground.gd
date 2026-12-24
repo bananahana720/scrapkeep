@@ -7,6 +7,7 @@ extends Node3D
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
+const CampRubble := preload("res://src/world/camp_rubble.gd")
 
 const ID := "camp"
 const DIR := "res://assets/park/camp/"
@@ -22,6 +23,7 @@ var surface
 var _heights := PackedFloat32Array()
 var _home := Vector3.ZERO
 var _last_sun := {}
+var _stones: CampRubble
 
 
 # `paints` is the WorldSurface that puts World 1's rock and soil on the card. The land is made in the pieces
@@ -32,6 +34,9 @@ func pieces(home: Vector3, last_sun: Dictionary, paints) -> Array[Callable]:
 	_home = home
 	_last_sun = last_sun
 	_read_heights()
+	_stones = CampRubble.new()
+	add_child(_stones)
+	_stones.read_ahead(ID)
 	return [_make_solid, surface.load_park.bind(ID, []), _lay_ground, _hang_cliffs, _strew_stones]
 
 
@@ -66,11 +71,9 @@ func _hang_cliffs() -> void:
 
 
 func _strew_stones() -> void:
-	var stones := Rubble.new()
-	add_child(stones)
-	stones.start(ID, false)
+	_stones.hang_up()
 	var stone := _paint("camp_stone.gdshader")
-	for view: MultiMeshInstance3D in stones.find_children("*", "MultiMeshInstance3D", true, false):
+	for view: MultiMeshInstance3D in _stones.find_children("*", "MultiMeshInstance3D", true, false):
 		if view.material_override != null:
 			view.material_override = stone
 

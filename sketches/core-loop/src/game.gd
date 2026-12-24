@@ -304,6 +304,10 @@ var _pending_on := "class_select"
 var force_morning := false
 var _pending_since_ms := 0
 var _camp_asked := false
+# How far Camp was when the wait for it was first looked at, and since when only its far land is missing.
+var _camp_seen := 0.0
+var _camp_seen_ms := -1
+var _camp_all_up_ms := -1
 var _gameplay_bg_queue: Array[String] = []
 var _park_scripts_total := 0
 var _gameplay_bg_total := 0
@@ -419,7 +423,6 @@ func wait_for_camp() -> bool:
 
 
 func _step_camp() -> void:
-	const FRAME_USEC := 9000
 	if flow.state_name() != "title":
 		_camp_wanted = false
 		return
@@ -428,14 +431,21 @@ func _step_camp() -> void:
 			_menu_step_once()
 		screens.sync_play_waiting(true, 0.0, CAMP_WAIT)
 		return
-	var from := Time.get_ticks_usec()
-	var up: bool = camp_hub.build_a_little()
-	while not up and not camp_hub.only_waits() and Time.get_ticks_usec() - from < FRAME_USEC:
-		up = camp_hub.build_a_little()
+	var up := _raise_camp()
 	screens.sync_play_waiting(not up, camp_hub.how_built(), CAMP_WAIT)
 	if up:
 		_camp_wanted = false
 		screens.toggle_camp()
+
+
+# Somebody waits for Camp. It gets 9 ms of a frame and half of a slow one, so a slow computer waits less long.
+func _raise_camp() -> bool:
+	const FRAME_USEC := 9000
+	var until := Time.get_ticks_usec() + maxi(FRAME_USEC, int(get_process_delta_time() * 0.5e6))
+	var up: bool = camp_hub.build_a_little()
+	while not up and not camp_hub.only_waits() and Time.get_ticks_usec() < until:
+		up = camp_hub.build_a_little()
+	return up
 
 
 func _run_play_action(action: String) -> void:
@@ -2234,6 +2244,8 @@ func _open_day(index: int) -> void:
 	_pending_on = flow.state_name()
 	_pending_since_ms = SimClock.display_msec()
 	_camp_asked = false
+	_camp_seen_ms = -1
+	_camp_all_up_ms = -1
 	_step_morning()
 
 
@@ -2247,9 +2259,9 @@ func run_is_coming() -> bool:
 
 
 # The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
-# it, but not for long: then the run starts by itself. A computer's first start takes longer, and the title moves on.
+# it, but not for long, and no longer once it is clear that Camp comes too late: then the run starts by itself.
+# A computer's first start takes longer, and the title moves on.
 func _step_morning() -> void:
-	const FRAME_USEC := 9000
 	const PATIENCE_MS := 6000
 	const FIRST_PATIENCE_MS := 20000
 	var index := _pending_pilot
@@ -2260,17 +2272,15 @@ func _step_morning() -> void:
 		if not _camp_wanted:
 			screens.sync_play_waiting(false, 1.0)
 		return
-	var late := SimClock.display_msec() - _pending_since_ms > (FIRST_PATIENCE_MS if _first_start else PATIENCE_MS)
+	var waited := SimClock.display_msec() - _pending_since_ms
+	var patience := FIRST_PATIENCE_MS if _first_start else PATIENCE_MS
 	var up := false
 	if _menu_step < MENU_STEPS:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
 			_menu_step_once()
 	else:
-		var from := Time.get_ticks_usec()
-		up = camp_hub.build_a_little()
-		while not up and not camp_hub.only_waits() and Time.get_ticks_usec() - from < FRAME_USEC:
-			up = camp_hub.build_a_little()
-	if not late and not (up and _driver_knows_camp()):
+		up = _raise_camp()
+	if waited <= patience and (up or _first_start or _camp_comes_in_time(waited, patience)) and not (up and _driver_knows_camp()):
 		if not from_title:
 			screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0, CAMP_WAIT)
@@ -2278,11 +2288,34 @@ func _step_morning() -> void:
 	_pending_pilot = -1
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
+		_boot("dawn_left_out camp=%.2f" % (camp_hub.how_built() if camp_hub != null else 0.0))
 		screens.sync_play_waiting(false, 1.0)
 		owe_day()
 		go.call()
 	elif from_title:
 		screens.say_starting()
+
+
+# Whether the wait for Camp will be worth it, judged by how fast it has grown since it was asked for. The parts of
+# the menu come before it, and the far land after it, on a worker that says nothing about how far it is.
+func _camp_comes_in_time(waited: int, patience: int) -> bool:
+	const LOOK_MS := 500
+	const MENU_MS := 1000
+	const FAR_LAND_MS := 2000
+	if _menu_step < MENU_STEPS:
+		return waited < MENU_MS
+	if camp_hub.only_waits():
+		if _camp_all_up_ms < 0:
+			_camp_all_up_ms = waited
+		return waited - _camp_all_up_ms < FAR_LAND_MS
+	var stands: float = camp_hub.how_built()
+	if _camp_seen_ms < 0:
+		_camp_seen_ms = waited
+		_camp_seen = stands
+	var looked := waited - _camp_seen_ms
+	if looked < LOOK_MS:
+		return true
+	return stands > _camp_seen and waited + looked * (1.0 - stands) / (stands - _camp_seen) <= patience
 
 
 # On a first start Camp's first picture would stand still until the driver has compiled it.

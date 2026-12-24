@@ -631,10 +631,10 @@ func build_a_little() -> bool:
 		land = Ground.new()
 		root.add_child(land)
 		yard = Yard.new()
+		# First, because it is unpacked on a worker while the rest goes up, and takes about as long.
+		_to_build.append(_raise_horizon)
 		for path: String in WorldSurface.files(Ground.ID) + Ground.files() + Yard.files():
 			_to_build.append(_read_in.bind(path))
-		# Early, because it is unpacked on a worker while the rest goes up.
-		_to_build.append(_raise_horizon)
 		_to_build.append_array(land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new()))
 		_to_build.append_array(yard.pieces(root, land))
 		_to_build.append(_furnish)

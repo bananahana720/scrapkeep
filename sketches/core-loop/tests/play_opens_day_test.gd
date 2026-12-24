@@ -32,19 +32,23 @@ var _game
 var _runs := [0]
 
 
-# A Camp that is never done.
-class NoCamp extends Node:
+# A Camp that grows as fast as the test says, and then lacks its far land for good or stands.
+class SlowCamp extends Node:
 	var built := false
 	var walking := false
+	var a_second := 0.0
+	var far_land := false
+	var _from := SimClock.msec()
 
 	func build_a_little() -> bool:
-		return false
+		built = far_land and how_built() >= 1.0
+		return built
 
 	func only_waits() -> bool:
-		return true
+		return not far_land and how_built() >= 0.92
 
 	func how_built() -> float:
-		return 0.5
+		return minf(0.2 + a_second * (SimClock.msec() - _from) / 1000.0, 1.0 if far_land else 0.92)
 
 
 func _initialize() -> void:
@@ -285,22 +289,36 @@ func _says_starting() -> void:
 		_game.screens.button_for("start").text)
 
 
-func _has_patience() -> void:
+# Seconds until the title stops waiting for a Camp that grows so fast, and whether the scene came then.
+func _waits_for(a_second: float, far_land := true) -> Array:
 	await _boot()
 	SimClock.movie_input = true
 	var hub = _game.camp_hub
-	var none := NoCamp.new()
-	_game.camp_hub = none
+	var slow := SlowCamp.new()
+	slow.a_second = a_second
+	slow.far_land = far_land
+	_game.camp_hub = slow
 	_game.screen_key(KEY_SPACE)
-	for i in (PATIENCE_S - 1) * Engine.physics_ticks_per_second:
+	var ticks := 0
+	while _game.flow.state_name() == "title" and not _playing() and ticks < 2 * PATIENCE_S * Engine.physics_ticks_per_second:
 		await physics_frame
-	_t.check("Play waits five seconds for a Camp that does not come", _game.play_pending() and _runs[0] == 0)
-	for i in 2 * Engine.physics_ticks_per_second:
-		await physics_frame
-	_t.check("and after six the run starts without it", _in_park() and _runs[0] == 1 and not _playing(), _game.flow.state_name())
+		ticks += 1
+	var scene := _playing()
 	SimClock.reset_for_tests()
 	_game.camp_hub = hub
-	none.free()
+	slow.free()
+	return [float(ticks) / Engine.physics_ticks_per_second, scene]
+
+
+func _has_patience() -> void:
+	var got: Array = await _waits_for(0.2)
+	_t.check("a Camp that stands after four seconds is waited for", got[1] and absf(got[0] - 4.0) < 0.5, str(got))
+	got = await _waits_for(0.1)
+	_t.check("one that needs eight is not: the run starts at once", not got[1] and got[0] < 1.0 and _in_park() and _runs[0] == 1, str(got))
+	got = await _waits_for(0.0)
+	_t.check("nor is one that does not grow", not got[1] and got[0] < 1.0 and _in_park(), str(got))
+	got = await _waits_for(0.6, false)
+	_t.check("the far land alone is waited for, but not for long", not got[1] and got[0] > 2.5 and got[0] < 4.0 and _in_park(), str(got))
 	await _back_to_title()
 	_game.screen_key(KEY_SPACE)
 	_t.eq("the next run gets the whole scene then", await _pictures(), WHOLE)
