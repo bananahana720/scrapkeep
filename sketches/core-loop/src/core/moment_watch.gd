@@ -2,7 +2,7 @@ extends Node
 
 # Turns what happens in a run into moments for the line director, tells it what each instant is
 # like, and hands the line it picks to whoever shows lines. That "drawer" offers
-# open_for_line(urgent, in_fight, past_marks), say_line(speaker, words, urgent, through_fight, to_end), showing(), in_combat(), stand_down()
+# open_for_line(urgent, in_fight, past_marks), open_for_first_words(), say_line(speaker, words, urgent, through_fight, to_end), showing(), in_combat(), stand_down()
 # and the signal said(mood). Other owners report what only they can know through notice().
 
 const Director := preload("res://src/core/line_director.gd")
@@ -353,6 +353,7 @@ func _scene() -> Dictionary:
 	var place := _place()
 	return {
 		"free": _drawer.open_for_line(false),
+		"free_first": _drawer.open_for_first_words(),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
 		"free_last": _open_for_last(),
@@ -681,11 +682,6 @@ func _watch_greeting() -> void:
 	elif _hello_open and _drawer.in_combat():
 		_hello_open = false
 		_drawer.dismiss_exchange()
-
-
-# They would be said now if the screen were free.
-func first_words_due() -> bool:
-	return director.is_waiting("opening") and _first_words_owed()
 
 
 func _first_words_owed() -> bool:
