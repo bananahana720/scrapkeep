@@ -28,7 +28,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
-const WayRound := preload("res://src/combat/way_round.gd")
+const ViewSeeker := preload("res://src/combat/view_seeker.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
@@ -185,7 +185,7 @@ var _rally_left := 0.0
 # A spot a fight wants nobody standing by, how near is too near, and the pace of walking out of it.
 const WALK_OFF := 9.0
 var _shunned := Vector3.INF
-var way_round = WayRound.new()
+var view_seeker = ViewSeeker.new()
 var _shun_reach := 0.0
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
@@ -1755,7 +1755,7 @@ func _round_pace() -> float:
 func _move(delta: float, desired: Vector3) -> void:
 	var round_pace := _round_pace() if lod_tier == LodTier.NEAR else 0.0
 	if round_pace > 0.0:
-		desired = way_round.steer(self, _ball(), desired, round_pace)
+		desired = view_seeker.steer(self, _ball(), desired, round_pace)
 	if _shunned.is_finite():
 		desired = _clear_of(desired)
 	if lod_tier != LodTier.FAR:

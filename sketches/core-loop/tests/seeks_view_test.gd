@@ -42,7 +42,7 @@ class StaysPut extends RefCounted:
 		return desired
 
 
-var _t := T.new("way_round_test")
+var _t := T.new("seeks_view_test")
 var _game
 var _begun: Array[Dictionary] = []
 
@@ -117,7 +117,7 @@ func _stand(kind: String, thing: Array) -> bool:
 	var spot: Vector3 = _game.ctx.terrain.drop_point(BALL_AT.x, BALL_AT.y + FROM_M, 2.4)
 	var body: Node3D = PackMuster.send(_game.ctx.spawner, PackMuster.ranks([kind])[0], spot)
 	if T.plant_active("--plant-stays-put"):
-		body.way_round = StaysPut.new()
+		body.view_seeker = StaysPut.new()
 	if T.plant_active("--plant-sees-through"):
 		body.world_root.set_meta(AttackBudget.OFF_META, true)
 	var clock := [0]
