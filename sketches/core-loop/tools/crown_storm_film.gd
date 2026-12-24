@@ -344,5 +344,5 @@ func _ground_ready() -> bool:
 	for n in root.find_children("Tiles", "", true, false):
 		var t = n.get_parent()
 		if "map_id" in t and String(t.map_id) == "park_crown":
-			return t.is_ready() and t.tiles.size() == t.TILE_COUNT
+			return t.is_ready()
 	return false

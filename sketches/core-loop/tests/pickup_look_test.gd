@@ -5,6 +5,15 @@ const Field := preload("res://src/build/scrap_field.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 const SHADER := "res://assets/shaders/pickup.gdshader"
+# The shader's lines that _paint repeats. A change to one of them belongs there too.
+const REPEATED := [
+	"uniform float worn_dark = 0.6;",
+	"uniform float worn_pale = 1.7;",
+	"uniform float clean_dark = 0.28;",
+	"clean = worn * (1.0 - smoothstep(0.8, 1.0, u));",
+	"vec3 base_col = ALBEDO * mix(body_tone, 1.0, worn) * cool_tint * mix(0.40, 1.04, hemi);",
+	"base_col = mix(base_col, clean_color.rgb * mix(clean_dark, 1.0, pale) * mix(0.75, 1.0, hemi), clean);",
+]
 
 var t := T.new("pickup_look_test")
 
@@ -26,13 +35,89 @@ func _pickup(material: Material, color: Color, label: String) -> void:
 	t.near(label + " emission ceiling", mat.get_shader_parameter("emission_ceiling"), 1.35)
 	var code := mat.shader.code
 	t.check(label + " original opaque painted faces", code.contains("ALBEDO = COLOR.rgb;")
-		and not code.contains("ALPHA") and not code.contains("unshaded") and not code.contains("void vertex"))
+		and not code.contains("ALPHA") and not code.contains("unshaded"))
+	# The vertex stage is there for one thing: a dropped piece's fall.
+	var vertex_stage := code.get_slice("void vertex()", 1).get_slice("void fragment()", 0)
+	t.check(label + " vertices move only along a fall", vertex_stage.contains("if (INSTANCE_CUSTOM.w > 0.0)")
+		and not vertex_stage.get_slice("if (INSTANCE_CUSTOM.w > 0.0)", 0).contains("VERTEX"))
 	t.check(label + " view-dependent glow with a ceiling", code.contains("dot(normalize(NORMAL), normalize(VIEW))")
 		and code.contains("EMISSION = glow_color.rgb * min(") and code.contains("emission_ceiling"))
 	t.check(label + " gentle pulse cannot extinguish rim", code.contains("0.9 + 0.1 * sin(TIME * 2.0)"))
 
 
+# A piece's paint seen face on from above, before the light, at `u` of its fall.
+func _paint(mat: ShaderMaterial, paint: Color, u: float) -> Color:
+	var pale := minf(paint.r * 0.45 + paint.g * 0.9 + paint.b * 0.15, 1.0)
+	var boost: Variant = mat.get_shader_parameter("metal_boost")
+	var cool := Color.WHITE.lerp(Color(0.84, 0.90, 0.96), 0.32 if boost == null else float(boost))
+	var worn: Color = (mat.get_shader_parameter("worn_color") as Color).srgb_to_linear()
+	var tone := 1.04 * lerpf(0.6, 1.7, pale)
+	var lying := Color(worn.r * cool.r, worn.g * cool.g, worn.b * cool.b) * tone
+	var flying: Color = (mat.get_shader_parameter("clean_color") as Color).srgb_to_linear() * lerpf(0.28, 1.0, pale)
+	var out := lying.lerp(flying, 1.0 - smoothstep(0.8, 1.0, u))
+	out.a = 1.0
+	return out
+
+
+# How much light a paint gives back, and the same as a lightness from 0 to 100.
+func _light(c: Color) -> float:
+	return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+
+
+func _lightness(c: Color) -> float:
+	return 116.0 * pow(_light(c), 1.0 / 3.0) - 16.0
+
+
+# Flying, a piece is clean metal; lying, the same metal a little duller, never near black.
+func _flying_metal() -> void:
+	var code: String = (load(SHADER) as Shader).code
+	t.check("the paint below is the shader's", REPEATED.all(func(line): return code.contains(line)),
+		str(REPEATED.filter(func(line): return not code.contains(line))))
+	var field := Field.new()
+	root.add_child(field)
+	field.setup()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	field.drop_cogs(Vector3(0.0, 1.0, 0.0), 1)
+	field.drop(Vector3(5.0, 1.0, 0.0), 1, rng)
+	var seen := []
+	for view: MultiMeshInstance3D in field.find_children("*", "MultiMeshInstance3D", true, false):
+		var mat := view.material_override as ShaderMaterial
+		if view.multimesh.visible_instance_count == 0 or mat == null or mat.get_shader_parameter("worn_color") == null:
+			continue
+		if t.plant_active("plant_dim"):
+			mat.set_shader_parameter("clean_color", mat.get_shader_parameter("worn_color"))
+		var bright := Color.BLACK
+		var dark := Color.WHITE
+		for surface in view.multimesh.mesh.get_surface_count():
+			for paint: Color in view.multimesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]:
+				if _light(paint) > _light(bright):
+					bright = paint
+				if _light(paint) < _light(dark):
+					dark = paint
+		var gear := float(mat.get_shader_parameter("body_tone")) < 0.5
+		var name := "gear" if gear else "scrap"
+		seen.append(name)
+		var lies := _paint(mat, bright, 1.0)
+		var flies := _paint(mat, bright, 0.2)
+		var said := "lightness %.0f flying, %.0f lying" % [_lightness(flies), _lightness(lies)]
+		if t.plant_active("plant_black"):
+			var worn: Color = mat.get_shader_parameter("worn_color")
+			mat.set_shader_parameter("worn_color", worn.darkened(0.55))
+			lies = _paint(mat, bright, 1.0)
+		t.check("lying %s reads as metal, a little duller than flying" % name,
+			_lightness(lies) >= 50.0 and _light(lies) >= 0.5 * _light(flies) and _light(lies) < _light(flies),
+			"lightness %.0f flying, %.0f lying" % [_lightness(flies), _lightness(lies)])
+		t.check("flying %s is light metal" % name, _lightness(flies) >= 64.0 and _lightness(flies) <= 72.0 and _light(flies) > _light(lies), said)
+		var joint := _lightness(_paint(mat, dark, 0.2))
+		t.check("flying %s keeps dark joints that are not black" % name, joint >= 20.0 and joint <= 45.0, "lightness %.0f" % joint)
+	seen.sort()
+	t.eq("scrap and gears were both measured", seen, ["gear", "scrap"])
+	field.free()
+
+
 func _run() -> void:
+	_flying_metal()
 	var field := Field.new()
 	root.add_child(field)
 	field.setup()
