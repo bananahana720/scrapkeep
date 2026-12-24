@@ -569,6 +569,13 @@ func hook_keeps_line() -> bool:
 	return mount_driver != null and mount_driver.has_method("laid_open")
 
 
+# What only a held pull opens. Empty: this one asks for none. "there": there is something to pull now. "on": the hook is
+# in it. "share": how far this pull has come, 1 when it is done. "let_go": it is done and waits for the release.
+# "times": pulls done in this fight.
+func held_pull() -> Dictionary:
+	return mount_driver.held_pull(self) if mount_driver != null and mount_driver.has_method("held_pull") else {}
+
+
 var _hook_staggered := false
 var _hook_chunks := -1
 

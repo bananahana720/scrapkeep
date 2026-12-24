@@ -29,6 +29,8 @@ var return_left := 0.0
 var _wait_for_ride := false
 var _last_spin := 0.0
 var lift := 0.0
+# Where the pawl stood when this line went on.
+var _held_from := 0.0
 var taut := false
 # The ball pulls on a tight line, but the way round the pump does not turn.
 var jammed := false
@@ -104,6 +106,11 @@ func ready() -> bool:
 	return hooked and lift >= 1.0
 
 
+# How far the pull on this line has come, whatever the pawl kept from the ones before it.
+func pull_share() -> float:
+	return clampf((lift - _held_from) / (1.0 - _held_from), 0.0, 1.0) if hooked and _held_from < 1.0 else 0.0
+
+
 # How far the last strand has torn: 0 until the warning begins, 1 when the line parts and the pump blows.
 func parting() -> float:
 	return clampf(1.0 - (fuse_seconds() - _burn) / LAST_STRAND, 0.0, 1.0) if ready() else 0.0
@@ -155,6 +162,7 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 	_offered = true
 	if not hooked:
 		_extra = 0.0
+		_held_from = lift
 		hooked = true
 		_previous = offset
 	if radius <= RIM:

@@ -1468,6 +1468,15 @@ func _tick_chain(delta: float) -> void:
 
 
 const QUIET_ENDS := ["landed", "reset", "ultimate", "bank", ""]
+# The hook lost its hold, and nobody meant it to. A line that is cut, burns through or has done its work is no slip.
+const SLIPS := ["out_of_reach", "timeout", "shrugged"]
+# How far the held pull on this line had come in the last tick. See Warden.held_pull().
+var _line_pull := {}
+
+
+static func _pull_on(target) -> Dictionary:
+	var pull: Dictionary = target.held_pull() if is_instance_valid(target) and target.has_method("held_pull") else {}
+	return pull if pull.get("on", false) else {}
 
 
 func _publish_end() -> void:
@@ -1476,12 +1485,20 @@ func _publish_end() -> void:
 	if end != "landed":
 		_bank_pending = {}
 	kit.line_end = ""
+	var pull := _pull_on(_line_target)
+	if pull.is_empty():
+		pull = _line_pull
+	_line_pull = {}
 	if not end in QUIET_ENDS:
 		chain.let_go()
 	if end in ["let_go", Augments.SLING]:
 		_emit_line("let_go", _line_target_alive(), _line_anchor, "", LET_GO_HOLD)
 	elif not end in QUIET_ENDS:
 		_emit_line("broke", _line_target_alive(), _line_anchor, end, BROKE_HOLD)
+	if end in SLIPS:
+		events.hook_went_slack.emit("slipped", _line_anchor)
+	elif end == "let_go" and not pull.is_empty() and pull["share"] < 1.0:
+		events.hook_went_slack.emit("early", _line_anchor)
 
 
 func _line_target_alive() -> Node3D:
@@ -1499,6 +1516,7 @@ func _publish_line(delta: float) -> void:
 		if id != _line_state or target != _line_target:
 			_emit_line(id, target, kit.anchor)
 		_line_anchor = kit.anchor
+		_line_pull = _pull_on(target)
 		_line_standing = true
 		kit.line_end = ""
 		return

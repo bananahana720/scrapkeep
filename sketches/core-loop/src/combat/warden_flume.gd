@@ -83,6 +83,11 @@ var gate: Gate
 var clock := 0.0
 var _view
 var _released := false
+# Caps this fight's held pulls have opened.
+var pulls_done := 0
+# While the ring of a lost pull runs empty beside the wheel, the wheel's own ring waits.
+const RING_WAITS := 0.5
+var _ring_waits := 0.0
 var arm_yaw := PI
 var _arm_time := 0.0
 var _bank_reach := true
@@ -315,6 +320,7 @@ func step(w, dt: float) -> void:
 		if is_instance_valid(_view):
 			_view.dress_gate(gate)
 	clock += dt
+	_ring_waits = maxf(0.0, _ring_waits - dt)
 	var pilot = ctx.player
 	var ball: Vector3 = pilot.shown_position()
 	var v: Vector3 = pilot.planar_velocity()
@@ -366,6 +372,7 @@ func step(w, dt: float) -> void:
 	if swing.phase == 3 and swing.ready() and booms.within(booms.live, rel):
 		# Whoever holds on is swung into the open mouth. The blow falls in the next tick.
 		pilot.cut_line("swallowed")
+		pulls_done += 1
 		w.posture_model().stagger_seconds = 1.0
 		w.apply_posture_hit({"gain": 100.0, "lift": true})
 		return
@@ -383,6 +390,7 @@ func step(w, dt: float) -> void:
 			w.fleet.events().enemy_struck.emit(w, "ram", v.length() * pilot.heft())
 		Swing.Beat.OPEN:
 			_cue(w, "release" if letting_go else "ram")
+			pulls_done += int(letting_go)
 			w.posture_model().stagger_seconds = swing.open_seconds() if letting_go else 3.0
 			w.apply_posture_hit({"gain": 100.0, "lift": true})
 			if not w.staggered():
@@ -392,6 +400,7 @@ func step(w, dt: float) -> void:
 				_tear(w, v)
 		Swing.Beat.EARLY:
 			_cue(w, "early")
+			_ring_waits = RING_WAITS
 		Swing.Beat.VENT:
 			pilot.cut_line("vent")
 			_cue(w, "vent")
@@ -610,9 +619,17 @@ func plate_targets(warden) -> Array[Dictionary]:
 	if _is_flume(warden):
 		if warden.staggered() or swing.ready():
 			out.append({"at": core_point(), "what": "core"})
-		elif warden.harpoon_anchor and not _line_on(warden):
+		elif warden.harpoon_anchor and not _line_on(warden) and _ring_waits <= 0.0:
 			out.append({"at": warden.global_position, "what": "latch"})
 	return out
+
+
+# See Warden.held_pull(). In the last round whoever holds on is swung in, so there nothing asks for the release.
+func held_pull(w) -> Dictionary:
+	if not swing.hooked and (w.staggered() or not w.harpoon_anchor or w.hp <= 0.0):
+		return {"on": false, "there": false, "share": 0.0, "let_go": false, "times": pulls_done}
+	return {"on": swing.hooked, "there": true, "share": swing.pull_share(), "let_go": swing.ready() and swing.phase < 3,
+			"times": pulls_done}
 
 
 func _line_on(warden) -> bool:

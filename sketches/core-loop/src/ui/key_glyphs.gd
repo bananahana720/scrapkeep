@@ -38,8 +38,25 @@ const LUNCH_SHOWN := 10.0
 # The winch on a line to a thing pulls as long as its key is held. A tap has not learned that.
 const WINCH_HELD_S := 0.5
 const LETGO_WORD := "LET GO"
+# The hook's key on a thing that only a held pull opens (Warden.held_pull). The ring round it is that pull: it fills while the
+# key is down, runs empty when the hook came off too soon and closes when it is done. Before the hook is in there is the key
+# alone. After two pulls it stays away.
+const PULL := "pull"
+const PULL_WORD := "HOLD"
+const PULL_LEARNED := 2
+const PULL_R := 30.0
+const PULL_RING := 6.0
+const PULL_DASHES := 12
+const PULL_KEY_H := 24.0
+const PULL_DONE_S := 0.6
+const PULL_LOST_S := 0.9
+const PULL_EMPTIES_S := 0.4
+# It stands at the thing while that is this far inside the picture, and beside the ball while not.
+const PULL_ENTERS := 90.0
+const PULL_LEAVES := 40.0
+const PULL_KEPT := 1.1
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
-const WORDED := [LETGO, "recall", "bail"]
+const WORDED := [LETGO, PULL, "recall", "bail"]
 const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus"}
 # The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
 const HUMP_FROM := 50.0
@@ -103,6 +120,14 @@ var _held := 0.0
 var _prey: Node3D
 var _hump := Vector3.INF
 var _face := Vector3.INF
+var _pull := {}
+var _pull_of: Node3D
+var _pull_at := Vector3.INF
+var _pull_ring := 0.0
+var _pull_done := 0.0
+var _pull_lost := 0.0
+var _pull_seen := false
+var _pull_near := false
 var _look_left := 0.0
 
 
@@ -161,6 +186,7 @@ func new_run() -> void:
 	_boost_rest = 0.0
 	_lunch_left = 0.0
 	_prey = null
+	_forget_pull(null)
 	shown = []
 	_was_drawn = {}
 
@@ -425,6 +451,10 @@ func step(delta: float, view: Dictionary) -> void:
 		_lunch_left -= delta
 		_points[LUNCH] = _points["boost"]
 		candidates = [{"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""}]
+	var pull: Dictionary = view.get("pull", {})
+	if not pull.is_empty() and urgent == "" and (pull["on"] or _lunch_left <= 0.0):
+		_points[PULL] = pull["at"]
+		candidates = [{"verb": PULL, "state": "", "word": pull["word"]}]
 	var lesson := _lesson_now(delta, view, candidates.is_empty())
 	if lesson != "":
 		_points[lesson] = _lessons[lesson].at if _lessons[lesson].at.is_finite() else _points["boost"]
@@ -480,6 +510,7 @@ func on_thing(verb: String) -> bool:
 		return _lessons[verb].at.is_finite()
 	match verb:
 		"harpoon", SHOOT: return true
+		PULL: return _pull_seen
 		"winch": return _line == "body"
 		"jump": return _vault != Vector3.INF
 		"boost": return _hump.is_finite()
@@ -506,6 +537,53 @@ func _far_machine(delta: float) -> Vector3:
 	return _prey.global_position if is_instance_valid(_prey) and _prey.is_inside_tree() else Vector3.INF
 
 
+func _forget_pull(of: Node3D) -> void:
+	_pull_of = of
+	_pull = {}
+	_pull_at = Vector3.INF
+	_pull_ring = 0.0
+	_pull_done = 0.0
+	_pull_lost = 0.0
+	_pull_seen = false
+	_pull_near = false
+
+
+# The held pull the Warden asks for now, as step() takes it. Empty: no mark.
+func _read_pull(delta: float) -> Dictionary:
+	var warden = game.flow.warden if game.flow.engaged() else null
+	if not is_instance_valid(warden) or not warden.has_method("held_pull"):
+		_forget_pull(null)
+		return {}
+	if warden != _pull_of:
+		_forget_pull(warden)
+	var before := _pull
+	_pull = warden.held_pull()
+	if _pull.is_empty():
+		return {}
+	_pull_done = maxf(0.0, _pull_done - delta)
+	_pull_lost = maxf(0.0, _pull_lost - delta)
+	if _pull["times"] > before.get("times", _pull["times"]):
+		_pull_done = PULL_DONE_S
+	elif before.get("on", false) and not _pull["on"]:
+		_pull_lost = PULL_LOST_S
+	if _pull["on"]:
+		_pull_lost = 0.0
+	_pull_ring = 1.0 if _pull_done > 0.0 else (_pull["share"] if _pull["on"] else move_toward(_pull_ring, 0.0, delta / PULL_EMPTIES_S))
+	if _pull["there"]:
+		_pull_at = _ring_on(warden, warden.global_position)
+	var cam: Camera3D = game.camera.cam
+	var room := cam.get_viewport().get_visible_rect().grow(-(PULL_LEAVES if _pull_seen else PULL_ENTERS))
+	_pull_seen = _pull_at.is_finite() and not cam.is_position_behind(_pull_at) and room.has_point(cam.unproject_position(_pull_at))
+	var reach: float = game.player.grapple_range() * (PULL_KEPT if _pull_near else 1.0)
+	_pull_near = _pull["there"] and game.player.shown_position().distance_to(_pull_at) <= reach
+	if _pull_done <= 0.0 and (_pull["times"] >= PULL_LEARNED or not (_pull["on"] or _pull_lost > 0.0 or (_pull_near and _pull_seen))):
+		return {}
+	var word := ""
+	if _pull_done <= 0.0 and _pull["times"] == 0:
+		word = LETGO_WORD if _pull["let_go"] else PULL_WORD
+	return {"on": _pull["on"], "at": _pull_at, "word": word}
+
+
 func _hump_ahead() -> Vector3:
 	var ball: Vector3 = game.player.shown_position()
 	var way: Vector3 = game.player.planar_velocity()
@@ -514,6 +592,15 @@ func _hump_ahead() -> Vector3:
 		if at.distance_to(ball) <= HUMP_FROM and run.before_hump(ball) and (way.length() < 1.0 or way.normalized().dot(ball.direction_to(at)) > HUMP_CONE):
 			return at
 	return Vector3.INF
+
+
+# The mark of a held pull as it stands on the screen: how full its ring is, and whether it is grey, closed or asks for the
+# release. Empty: there is none.
+func pull_mark() -> Dictionary:
+	if not visible or not shown.any(func(prompt): return prompt["verb"] == PULL and _seen(prompt)):
+		return {}
+	return {"ring": _pull_ring, "done": _pull_done > 0.0, "lost": _pull_done <= 0.0 and not _pull.get("on", false),
+			"let_go": _pull_done <= 0.0 and _pull.get("let_go", false)}
 
 
 func prompt_point(verb: String) -> Vector3:
@@ -531,7 +618,7 @@ func _glyph(verb: String) -> String:
 
 static func glyph_of(verb: String) -> String:
 	match verb:
-		LETGO: return Glyphs.of("harpoon")
+		LETGO, PULL: return Glyphs.of("harpoon")
 		"recall": return Glyphs.of("ultimate")
 		"bail": return Glyphs.of("jump")
 		LUNCH: return Glyphs.consumable()
@@ -545,6 +632,8 @@ func _drawn(prompt: Dictionary) -> bool:
 	var hud = game.get("hud")
 	if not calls_first() and hud != null and hud.has_method("key_sign_up") and hud.key_sign_up():
 		return false
+	if prompt["verb"] == PULL and not _pull_seen:
+		return true
 	var world := prompt_point(prompt["verb"])
 	if world == Vector3.INF:
 		return false
@@ -629,6 +718,11 @@ func last_rects() -> Array[Rect2]:
 
 static func _bounds(item: Dictionary) -> Rect2:
 	var at: Vector2 = item["at"]
+	if item["verb"] == PULL:
+		var round_it := Rect2(at, Vector2.ZERO).grow(PULL_R + PULL_RING * 0.5)
+		if item["word"] != "":
+			round_it.size.x += 5.0 + UiDraw.width(item["word"], WORD_SIZE)
+		return round_it
 	var size := Keycap.size_of(item["glyph"], KEY_H)
 	var left := at - size * 0.5
 	if PICTURES.has(item["verb"]) or item["icon"] != "":
@@ -746,6 +840,14 @@ func _red_marks() -> Array[Rect2]:
 	return out.filter(func(rect: Rect2): return rect.has_area())
 
 
+# The instruments a mark gives way to.
+func _tools() -> Array[Rect2]:
+	var out: Array[Rect2] = [game.hud.ability_bar.drawn_rect()]
+	if game.hud.boss_bar_up():
+		out.append(game.hud.boss_plate.get_global_rect())
+	return out
+
+
 # What even the key against a closing hit never lies across.
 func _never(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
 	var out := _red_marks()
@@ -781,8 +883,12 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 		var nearer := 0.0
 		if beside:
 			# It belongs to its mark, so it goes round the ball and the aim one by one, on the shorter way.
-			var free_right := _past(rect, right, clear, 1.0)
-			var free_left := _past(rect, left, clear, -1.0)
+			var kept := clear.duplicate()
+			if verb == PULL:
+				kept.append_array(_red_marks())
+				kept.append_array(_tools())
+			var free_right := _past(rect, right, kept, 1.0)
+			var free_left := _past(rect, left, kept, -1.0)
 			nearer = (free_right - right) - (left - free_left)
 			right = free_right
 			left = free_left
@@ -859,6 +965,7 @@ func _physics_process(delta: float) -> void:
 	if prey.is_finite():
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()
+	view["pull"] = _read_pull(delta)
 	if view["ready"]["interact"]:
 		view["face"] = game.player.mount_spot()
 	var lunch = game.ctx.get("lunch")
@@ -885,7 +992,7 @@ func _placements() -> Array:
 			continue
 		var verb: String = prompt.verb
 		var by_ball := (_lessons.has(verb) and not on_thing(verb)) or (verb in BALL_VERBS and not on_thing(verb)) \
-			or (_line == "world" and verb in ["winch", LETGO])
+			or (_line == "world" and verb in ["winch", LETGO]) or (verb == PULL and not _pull_seen)
 		var at := cam.unproject_position(ball if by_ball else prompt_point(verb)).round()
 		var anchor_x := at.x
 		if by_ball:
@@ -947,7 +1054,7 @@ func _process(_delta: float) -> void:
 
 # The track under a key says: hold it.
 func _holds(verb: String) -> bool:
-	return verb == LUNCH or (verb == "winch" and _line == "world")
+	return verb in [LUNCH, PULL] or (verb == "winch" and _line == "world")
 
 
 func _held_share(verb: String) -> float:
@@ -963,6 +1070,9 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	if index >= _placed.size():
 		return
 	var placed: Dictionary = _placed[index]
+	if placed.verb == PULL:
+		_draw_pull(canvas, placed)
+		return
 	# One plate: the key in cream enamel. Beside the ball also the picture of what it does.
 	var cream := Palette.LEDGER_CREAM
 	var bounds := _bounds(placed)
@@ -983,3 +1093,34 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 		canvas.draw_rect(Rect2(track.position, Vector2(track.size.x * _held_share(placed.verb), TRACK_H)), cream)
 	if placed.word != "":
 		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)
+
+
+# An open ring of dashes is not done, a closed one is. The arrow says what the finger does: it presses the key down onto its
+# bar and keeps it there, or lets it up.
+func _draw_pull(canvas: Node2D, placed: Dictionary) -> void:
+	var cream := Palette.LEDGER_CREAM
+	var bounds := _bounds(placed)
+	bounds.position -= placed.at
+	UiDraw.steel_plate(canvas, bounds.grow_individual(PLATE_PAD * 0.7, PLATE_PAD * 0.7, PLATE_PAD if placed.word == "" else PLATE_PAD + 3.0, PLATE_PAD * 0.7))
+	var mark := pull_mark()
+	var step_a := TAU / PULL_DASHES
+	# Before the hook is in, the wheel wears the only ring.
+	for i in PULL_DASHES if _pull.get("on", false) or _pull_ring > 0.0 else 0:
+		canvas.draw_arc(Vector2.ZERO, PULL_R, i * step_a - PI * 0.5 + step_a * 0.25, i * step_a - PI * 0.5 + step_a * 0.75, 4, Color(cream, 0.4), 2.0, true)
+	if _pull_ring > 0.0:
+		canvas.draw_arc(Vector2.ZERO, PULL_R, -PI * 0.5, -PI * 0.5 + TAU * _pull_ring, 48,
+				EventKinds.line_color("dry_fire") if mark.get("lost", false) else EventKinds.role_color("amber"), PULL_RING, true)
+	if mark.get("done", false):
+		canvas.draw_polyline(PackedVector2Array([Vector2(-12.0, 1.0), Vector2(-4.0, 9.0), Vector2(12.0, -9.0)]), cream, 5.0, true)
+	else:
+		var up: bool = mark.get("let_go", false)
+		var fit := minf(1.0, 34.0 / Keycap.size_of(placed.glyph, PULL_KEY_H).x)
+		canvas.draw_set_transform(Vector2(0.0, 1.0 if up else 5.0), 0.0, Vector2.ONE * fit)
+		Keycap.draw(canvas, Vector2.ZERO, placed.glyph, cream if Keycap.is_mouse(placed.glyph) else UiTokens.INK, PULL_KEY_H, cream, cream.darkened(0.35))
+		canvas.draw_set_transform(Vector2.ZERO)
+		canvas.draw_line(Vector2(-11.0, 19.0), Vector2(11.0, 19.0), cream, 3.0)
+		var root := -13.0 if up else -20.0
+		var point := -20.0 if up else -10.0
+		canvas.draw_colored_polygon(PackedVector2Array([Vector2(-7.0, root), Vector2(7.0, root), Vector2(0.0, point)]), cream)
+	if placed.word != "":
+		UiDraw.text(canvas, PULL_R + PULL_RING * 0.5 + 5.0, 0.0, placed.word, WORD_SIZE, cream)
