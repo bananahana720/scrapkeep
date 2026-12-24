@@ -172,6 +172,7 @@ func _run() -> void:
 	for hz: int in [60, 90, 120]:
 		_over(plain, hz)
 		_high_behind(plain, hz)
+	_own_sides()
 	_aims(warden)
 	_offers(plain)
 	_marks.free()
@@ -385,6 +386,60 @@ func _high_behind(plain: Node3D, hz: int) -> void:
 			tilted["bottom" if mark.dir.y > 0.0 else "top"] += 1
 	_t.check("%d Hz: looking up does not throw it to the top" % hz, tilted.top == 0 and tilted.bottom > hz, str(tilted))
 	_cam.global_transform = game_lens
+
+
+class Two:
+	extends EdgeMarkers
+	var rows: Array[Dictionary] = []
+
+	func targets() -> Array[Dictionary]:
+		return rows.duplicate()
+
+
+class Roller:
+	var at := Vector3.ZERO
+
+	func shown_position() -> Vector3:
+		return at
+
+
+# Two places the lens has passed, both between the border where a mark goes up and the one where it comes down.
+# The left one was high overhead before, the right one far behind. The ball goes from one to the other, so the
+# lamp shows them in turn: each stays on the side it came from, whichever of them is asked first.
+func _own_sides() -> void:
+	var lens := _cam.global_position
+	var up := 10.0
+	var between := up / lerpf(EdgeMarkers.OVER_UNTIL, EdgeMarkers.OVER_FROM, 0.5)
+	var told := []
+	for swapped: bool in [false, true]:
+		var marks := Two.new()
+		var ball := Roller.new()
+		root.add_child(marks)
+		var flow := Flow.new()
+		marks.game = {"flow": flow, "player": ball, "camera": {"cam": _cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
+		var left := {"kind": "warden_engaged", "icon": "obj_warden"}
+		var right := {"kind": "beacon_charge_changed", "icon": "obj_beacon"}
+		var place := func(left_behind: float, right_behind: float) -> void:
+			left.at = lens + Vector3(-30.0, up, left_behind)
+			right.at = lens + Vector3(30.0, up, right_behind)
+			marks.rows.assign([right, left] if swapped else [left, right])
+		var side := func(at: Vector3) -> float:
+			ball.at = at
+			var shown: Array = marks.markers(SIZE).filter(func(mark): return mark.has("dir"))
+			return signf(shown[0].dir.y) if shown.size() == 1 and signf(shown[0].dir.x) == signf(at.x) else 0.0
+		place.call(up / 5.0, up)
+		var sides := [side.call(left.at), side.call(right.at)]
+		place.call(between, between)
+		for i in 6:
+			sides.append_array([side.call(left.at), side.call(right.at)])
+		_t.eq("each of two places behind the lens keeps its own side, asked %s" % ("right first" if swapped else "left first"), sides, [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0])
+		told.append(sides)
+		marks.rows.assign([right])
+		side.call(right.at)
+		place.call(between, between)
+		_t.eq("and one that was gone is behind again until it hangs overhead, asked %s" % ("right first" if swapped else "left first"), side.call(left.at), 1.0)
+		marks.free()
+	_t.eq("the order in which they are asked changes nothing", told[0], told[1])
 
 
 # What the fight wants hit now: one ring on it, as on an open boss, and only in the picture.
