@@ -6,7 +6,7 @@
  "spawn": {"at": [0, -585], "heading_deg": 0},
  "atlas": {"origin": [0, 3200], "heading_deg": 0},
  "play_rect": [-420, -640, 840, 1240],
- "landmark": {"id": "ridge_gate", "kind": "headframe", "at": [0, 540], "size": [44, 110, 14], "yaw_deg": 0, "recipe": "greybox:grind_line", "budget": "hero_landmark", "sight_top": [0, 206, 540], "sight_share": 0.85, "beacon": [0, 440], "reach_m": 120, "warden": {"mounting": "yard", "anchor": [0, 96, 480], "path": [[0, 96, 480], [-40, 96, 440], [40, 96, 440]], "hardpoints": 0}, "bay_dock": {"at": [-58, 478], "facing_deg": 40}, "gate_slots": [{"at": [0, 508], "facing_deg": 0}, {"at": [-22, 508], "facing_deg": 0}], "light": "", "music": "landmark_hum", "fragment": ""},
+ "landmark": {"id": "ridge_gate", "kind": "headframe", "at": [0, 540], "size": [44, 110, 14], "yaw_deg": 0, "recipe": "greybox:grind_line", "budget": "hero_landmark", "sight_top": [0, 206, 540], "sight_share": 0.85, "beacon": [0, 440], "reach_m": 30, "warden": {"mounting": "yard", "anchor": [0, 96, 480], "path": [[0, 96, 480], [-40, 96, 440], [40, 96, 440]], "hardpoints": 0}, "bay_dock": {"at": [-58, 478], "facing_deg": 40}, "gate_slots": [{"at": [0, 508], "facing_deg": 0}, {"at": [-22, 508], "facing_deg": 0}], "light": "", "music": "landmark_hum", "fragment": ""},
  "waymarks": ["drop_in", "pan_steps", "crater", "landmark"],
  "routes": [
   {"id": "main", "from": "drop_in", "to": "landmark", "via": ["way_in", "pan_steps", "crater", "dragon_road", "keeper_yard"]},
