@@ -95,6 +95,19 @@ func _guard_first(map_id: String) -> void:
 	_t.eq(map_id + ": from the guard the lamp goes straight to the outpost", _game.world.park_lead.leading().get("kind", ""), "enemy_camp")
 
 
+# Wins an outpost: the ball wakes its crew, and the crew falls.
+func _win(site) -> void:
+	for i in 40:
+		await _hold(site.global_position + Vector3.UP * 1.2, 0.2)
+		for foe in site.pack:
+			if is_instance_valid(foe) and not foe.is_dead():
+				foe.take_damage(100000.0)
+		if site.done:
+			break
+	_t.check("the outpost can be won", site.done)
+	await _hold(site.global_position + Vector3.UP * 30.0, 0.3)
+
+
 # A job of two parts, wherever the draw has one. Untouched it has no marks; half done it leads, and the goal line and
 # the lamp name its other half; whole, the park's next thing or the Warden follows.
 func _two_parts() -> void:
@@ -195,9 +208,12 @@ func _handing_over() -> void:
 	var first: Dictionary = park_lead.leading()
 	await _hold(first.at + Vector3(0.0, 30.0, -40.0), 0.3)
 	_t.eq("rolling up to it changes nothing", park_lead.leading().get("key", ""), first.key)
-	first.site.done = true
+	await _win(first.site)
+	_t.eq("once it is won the lamp and the goal line ask for its prize",
+		[park_lead.leading().get("kind", ""), park_lead.leading().get("key", ""), _game.hud.objective_reading().words], ["prize", first.key, Objectives.lead_words("prize")])
+	first.site.pickup_taken = true
 	await _hold(first.at + Vector3(0.0, 30.0, 0.0), 0.3)
-	_t.check("once it is done the lamp leaves it", park_lead.leading().get("key", "") != first.key)
+	_t.check("once the prize is taken the lamp leaves it", park_lead.leading().get("key", "") != first.key)
 	var warden: Vector3 = _game.flow.warden.global_position
 	await _hold(warden + Vector3(0.0, 40.0, -180.0), 0.3)
 	_t.check("near the Warden the lamp is his", park_lead.leading().is_empty() and not _game.flow.goal_stop().is_finite())

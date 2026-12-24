@@ -10,7 +10,8 @@ const Activities := preload("res://src/world/activities.gd")
 
 # The activity sites a ball can use without stopping.
 const SITES := ["enemy_camp", "elite_arena", "cracked_cache", "hauler_bounty"]
-# A ball that just rolls along is this fast. A cache that asks for more, or shows the road its back, is left out.
+# A ball that just rolls along is this fast. A cache that asks for more, shows the road its back, or stops the ball at
+# a back wall that never opens, is left out.
 const ROLL_MPS := 25.0
 const FRONT_M := 15.0
 
@@ -19,6 +20,7 @@ var _choice: ParkFirst
 var _graph
 # The second part of a job of two, once the first is done. It leads until it is done, and the choice waits.
 var _part := {}
+var _half := ""
 # The park's stops round its rock, as far as this ball has come. The flow drops its own once the Warden is in sight,
 # but rock can still stand before a thing of the park.
 var _stops := GoalStops.new()
@@ -49,6 +51,7 @@ func begin(map_id: String, row: Dictionary) -> void:
 	_graph = Activities.shared_graph(Activities.graph_path(map_id)) if not row.is_empty() else null
 	_choice = ParkFirst.new(row) if _graph != null else null
 	_part = {}
+	_half = ""
 	_stops = GoalStops.new(ctx.terrain.map().goal_stops if _choice != null else [])
 	_left_behind_s = 0.0
 	ctx.flow.lead_to(Vector3.INF, _choice != null)
@@ -65,15 +68,33 @@ func _physics_process(delta: float) -> void:
 	var warden_m: float = ball.distance_to(ctx.flow.warden.global_position)
 	var left: float = _graph.d_landmark(_ground(ball))
 	var part: Dictionary = ctx.flow.gate.second_part() if ctx.flow.gate != null else {}
-	if not part.is_empty() and not _choice.meet(warden_m):
-		_part = {"kind": part.kind, "key": "part:" + part.kind, "at": part.at, "site": null, "left": _graph.d_landmark(_ground(part.at))}
+	var met: bool = _choice.meet(warden_m)
+	var open := offers()
+	_fetch_first(part, open)
 	if is_finite(left):
 		_pass_stops(ball, left)
-	if _part.is_empty() and is_finite(left):
-		_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "left": left,
-			"warden_m": warden_m, "fight": _fight_on()}, offers())
+		if part.is_empty() or _fetching():
+			_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "left": left,
+				"warden_m": warden_m, "fight": _fight_on(), "waits": not part.is_empty()}, open)
+	if not part.is_empty() and not met and not _fetching():
+		_part = {"kind": part.kind, "key": "part:" + part.kind, "at": part.at, "site": null, "left": _graph.d_landmark(_ground(part.at))}
 	var stop := _stop_before(leading())
 	ctx.flow.lead_to(_stop_at() if stop else leading().get("at", Vector3.INF), _part.is_empty(), stop and _stops.wants_mast())
+
+
+# Half of a job of two has just been won: its prize is fetched before anything else leads.
+func _fetch_first(part: Dictionary, open: Array) -> void:
+	var half := String(part.get("kind", ""))
+	if half != _half:
+		var won := String(part.get("after", "")) if _half == "" else _half
+		for offer in open:
+			if offer.kind == "prize" and offer.site.id == won:
+				_choice.stay_with(offer)
+	_half = half
+
+
+func _fetching() -> bool:
+	return _choice.leading().get("kind", "") == "prize"
 
 
 # Whether there is a Warden to show something before, in a park that stands complete.
@@ -122,9 +143,14 @@ func offers() -> Array:
 			continue
 		if site.id == "hauler_bounty" and (not is_instance_valid(site.brute) or site.brute.is_dead()):
 			continue
-		if site.wall != null and not (world.activities.ram_bar(site) <= ROLL_MPS and _faces_road(site)):
+		if site.wall != null and not (site.rule.get("through", false) and world.activities.ram_bar(site) <= ROLL_MPS and _faces_road(site)):
 			continue
 		out.append(_offer(site.id, site.get_instance_id(), site.global_position, site))
+	for site in world.activities.unclaimed():
+		var prize := _offer("prize", site.get_instance_id(), site.pickup.global_position, site)
+		prize.key = "%s:%s" % [site.id, site.get_instance_id()]
+		prize.spent = true
+		out.append(prize)
 	for cage in world.rescue.waiting():
 		out.append(_offer("cage", cage.quest, cage.at))
 	for guard in world.guards():

@@ -64,7 +64,9 @@ func meet(warden_m: float) -> bool:
 
 
 # `ball`: at, velocity, left (metres along the road to the Warden), warden_m (as the crow flies), fight.
-# Each offer: key, at, road (metres from the ball), left, warden_m, and whatever else its owner wants back.
+# `waits`: another leads for now, so nothing new is chosen.
+# Each offer: key, at, road (metres from the ball), left, warden_m, `spent` when only its prize is left, and whatever
+# else its owner wants back.
 func look(ball: Dictionary, offers: Array) -> void:
 	if _over:
 		return
@@ -74,7 +76,7 @@ func look(ball: Dictionary, offers: Array) -> void:
 		return
 	if not _held.is_empty():
 		_follow(ball, offers)
-	if _held.is_empty():
+	if _held.is_empty() and not ball.get("waits", false):
 		if _shown < int(_row.most) and _passed < int(_row.passes):
 			_take(ball, offers)
 		_over = _held.is_empty()
@@ -117,9 +119,18 @@ func _take(ball: Dictionary, offers: Array) -> void:
 	_shown += 1
 
 
+# The lamp stays with this one, though it was not chosen here: the prize of what led before. It does not count.
+func stay_with(offer: Dictionary) -> void:
+	if not _met:
+		_over = false
+		_held = offer
+		_came = true
+		_off_s = 0.0
+
+
 # INF for a thing the lamp may not show now.
 func _cost(ball: Dictionary, offer: Dictionary) -> float:
-	if _gone.has(offer.key) or not is_finite(offer.road) or not is_finite(offer.left):
+	if _gone.has(offer.key) or offer.get("spent", false) or not is_finite(offer.road) or not is_finite(offer.left):
 		return INF
 	if offer.left > ball.left - _row.ahead_m or offer.road >= ball.left or offer.warden_m < _row.warden_clear_m:
 		return INF

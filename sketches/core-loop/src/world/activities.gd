@@ -1226,6 +1226,11 @@ func on_offer() -> Array:
 	return sites.filter(func(s) -> bool: return is_instance_valid(s) and not s.done and not s.has_meta("find") and s.visible)
 
 
+# Sites that are won and whose prize still lies there.
+func unclaimed() -> Array:
+	return sites.filter(func(s) -> bool: return is_instance_valid(s) and s.done and not s.pickup_taken and is_instance_valid(s.pickup) and not s.has_meta("find"))
+
+
 func site(id: String) -> Site:
 	for s in sites:
 		if s.id == id:

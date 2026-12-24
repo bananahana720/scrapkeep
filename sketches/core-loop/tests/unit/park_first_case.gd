@@ -11,6 +11,7 @@ extends RefCounted
 # PLANT --plant-holds-what-is-gone -> [90 Hz: a job that is skipped, lost or gone hands the lamp on]
 # PLANT --plant-no-end -> [60 Hz: three things in one stay, then the Warden]
 # PLANT --plant-never-tired -> [90 Hz: two passed in a row leave the lamp to the Warden]
+# PLANT --plant-leaves-the-prize -> [60 Hz: a job is done when its prize is taken, not when it is won]
 # PLANT --plant-takes-in-a-fight -> [120 Hz: nothing new while a fight runs]
 
 const ParkFirst := preload("res://src/core/park_first.gd")
@@ -26,12 +27,14 @@ const RATES := [60, 90, 120]
 class Ride extends RefCounted:
 	var things := {}
 	var done_at := {}
+	var won_at := {}
 	var fight := Vector2(INF, INF)
 	# Planted: the choice is made anew all the time, or what is gone is still on offer.
 	var forgets := false
 	var clings := false
 	var changes: Array = []
 	var places: Array = []
+	var times: Array = []
 
 	func thing(key: String, along: float, side := 0.0) -> Ride:
 		things[key] = Vector2(side, along)
@@ -56,15 +59,18 @@ class Ride extends RefCounted:
 				last = key
 				changes.append(key)
 				places.append(along)
+				times.append(now)
 		return self
 
 	func _on_offer(ball: Dictionary, now: float) -> Array:
 		var out := []
 		for key in things:
 			if now < done_at.get(key, INF):
+				if T.plant_active("--plant-leaves-the-prize") and now >= won_at.get(key, INF):
+					continue
 				var at := Vector3(things[key].x, 0.0, things[key].y)
 				out.append({"key": key, "at": at, "road": at.distance_to(ball.at), "left": ROAD_M - at.z,
-					"warden_m": at.distance_to(Vector3(0.0, 0.0, ROAD_M))})
+					"spent": now >= won_at.get(key, INF), "warden_m": at.distance_to(Vector3(0.0, 0.0, ROAD_M))})
 		return out
 
 
@@ -163,6 +169,15 @@ func _ends(t, tps: int) -> void:
 	gone.clings = T.plant_active("--plant-holds-what-is-gone")
 	gone.go(_row(), tps, 11.0, _rolling)
 	t.eq(hz + "a job that is skipped, lost or gone hands the lamp on", gone.changes, ["skipped", "lost", "gone", ""])
+	var prize := Ride.new().thing("a", 100.0).thing("b", 250.0)
+	prize.won_at = {"a": 2.0}
+	prize.done_at = {"a": 4.0}
+	prize.go(_row(), tps, 5.0, func(now: float) -> float: return minf(_rolling(now), 95.0))
+	t.eq(hz + "a job is done when its prize is taken, not when it is won", [prize.changes, prize.times.back() >= 3.95], [["a", "b"], true])
+	var left := Ride.new().thing("a", 100.0).thing("b", 250.0)
+	left.won_at = {"a": 2.0}
+	left.go(_row(), tps, 6.5, _rolling)
+	t.eq(hz + "a prize left lying is passed like anything else", left.changes, ["a", "b"])
 	var fought := Ride.new().thing("a", 100.0).thing("b", 300.0)
 	fought.done_at = {"a": 2.0}
 	fought.fight = Vector2(1.5, 5.0) if not T.plant_active("--plant-takes-in-a-fight") else Vector2(INF, INF)

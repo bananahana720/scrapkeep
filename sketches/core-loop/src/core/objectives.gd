@@ -59,6 +59,7 @@ const LEAD_WORDS := {
 	"elite_arena": "Win the walled fight",
 	"cage": "Break the cage open",
 	"guard": "Take the guard's part",
+	"prize": "Pick up your part",
 }
 
 const DONE_WORDS := {
