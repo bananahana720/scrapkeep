@@ -4,7 +4,7 @@ extends SceneTree
 # godot --path sketches/core-loop --resolution 1280x720 --fixed-fps 30 --write-movie <film.avi> \
 #   --script res://tools/brindle_moments.gd -- --moment=arrival
 # --moment is arrival (add --forward to hold forward), furnace (add --away for the mouth turned from the ball),
-# clump (a hooked load that is held and never let go; --behind keeps the player's own view) charge (a pilot plays the third phase for 30 s)
+# clump (a hooked load that is held and never let go; --behind keeps the player's own view), charge (a pilot plays the third phase for 30 s)
 # or hurt (a ball on the scooter's tail costs him a case).
 
 const Game := preload("res://src/game.gd")
@@ -223,6 +223,8 @@ func _hurt() -> void:
 	_game.flow.enter_boss(Vector3(14.0, 0.0, 0.0))
 	_boss = _game.ctx.boss
 	await _wait(0.5)
+	for crane_load in _boss.works.loads:
+		crane_load.stolen = 2
 	_boss.jump_to_phase(4)
 	while not _boss.scooter_landed():
 		await physics_frame

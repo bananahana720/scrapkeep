@@ -52,7 +52,7 @@ func _run() -> void:
 		MotionPrefs.reduced_motion = false
 		_t.check("%d Hz no solid point of the scooter comes near 60 m/s" % hz, worst.speed > 20.0 and worst.over <= 0.0,
 			"%.1f m/s at most; flight, fastest corner, degrees: %s" % [worst.speed, worst.rows])
-		_t.check("%d Hz the bump throws him all the way round" % hz, worst.turned > deg_to_rad(330.0), "%.0f degrees at least" % rad_to_deg(worst.turned))
+		_t.check("%d Hz the bump throws him all the way round" % hz, worst.turned > deg_to_rad(330.0) and worst.turned < INF, "%.0f degrees at least" % rad_to_deg(worst.turned))
 		_t.check("%d Hz with reduced motion he does not spin" % hz, worst.calm < deg_to_rad(90.0), "%.0f degrees" % rad_to_deg(worst.calm))
 	Engine.physics_ticks_per_second = original
 	MotionPrefs.reset_for_tests()
@@ -68,6 +68,9 @@ func _bump(hz: int, ball_speed: float, side: float, worst: Dictionary) -> void:
 	_boss.set_physics_process(false)
 	var arena = _boss.arena
 	Harness.put_ball(_game, arena.point_at(0.5, 20.0, 1.05))
+	# With a stolen case on board a bump costs him the case, and not the fight.
+	for crane_load in _boss.works.loads:
+		crane_load.stolen = 2
 	_boss.jump_to_phase(4)
 	for i in 4 * hz:
 		_boss.advance(dt)
