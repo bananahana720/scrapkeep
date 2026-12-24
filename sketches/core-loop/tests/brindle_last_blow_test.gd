@@ -137,7 +137,9 @@ func _die(how: String, hz: int) -> void:
 func _spot(boss, how: String) -> Vector3:
 	var here: Vector3 = _game.player.shown_position()
 	for h in boss.active_hazards():
-		if not h.is_live():
+		# A crate strikes in the very step it goes live.
+		var lands: bool = how == "crate" and h.attack_id == Toss.ATTACK and h.age + 1.5 / Engine.physics_ticks_per_second >= h.warn_seconds
+		if not h.is_live() and not lands:
 			continue
 		match how:
 			"ring", "pour":
