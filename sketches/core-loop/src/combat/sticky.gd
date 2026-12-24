@@ -3,6 +3,7 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
@@ -371,7 +372,7 @@ func _touching(charge: Dictionary, enemies: Array):
 		if DamageDoor.dead(enemy):
 			continue
 		var hull: float = float(enemy.get("radius")) if enemy.get("radius") != null else 1.0
-		if (enemy.global_position - charge["pos"]).length() - hull <= reach:
+		if Footprint.body_gap(enemy, charge["pos"], hull) <= reach:
 			return enemy
 	return null
 
