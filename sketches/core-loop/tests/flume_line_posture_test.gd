@@ -11,6 +11,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Pump := preload("res://src/combat/warden_flume.gd")
+const CaissonFight := preload("res://src/combat/caisson_fight.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const LOD_DISTANCE_M := 60.0
 const View := preload("res://src/presentation/flume_pump.gd")
@@ -108,8 +109,11 @@ func _run() -> void:
 	t.check("back at the pump the beacon is hidden again", not game.flow.beacon.visible)
 	if T.plant_active("--plant-hiding-stays"):
 		node_added.connect(_keep_hiding)
-	game.flow.enter_stage(6, Vector3.ZERO, false)
+	# Every park's Warden hides the beacon by itself, so the Sinkhole's is told not to.
+	CaissonFight.hides_beacon = false
+	game.flow.enter_stage(4, Vector3.ZERO, false)
 	await _frames(3)
+	CaissonFight.reset_for_tests()
 	t.check("straight after the pump, a park whose Warden hides nothing shows its beacon", is_instance_valid(game.flow.warden) and game.flow.beacon.visible)
 	var all := ClassDef.all()
 	t.eq("pilot roster", all.size(), 7)
