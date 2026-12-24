@@ -9,6 +9,7 @@ import { lastPushed, localCommits, refusePush } from "../commit-identity.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { REPO_ROOT, isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
+import { holdsNeverPublic } from "../lib/never-public.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
 import { NOT_COMPLETE } from "../load-check.mjs";
 import { lostAssets } from "../merge-lost-assets.mjs";
@@ -132,6 +133,16 @@ export function checkPushedIdentity(revisions, { cwd = root, errLog = console.er
   if (!shas.length) return true;
   const tip = revisions[0].split("..").at(-1);
   errLog(refusePush(shas, lastPushed(tip, { cwd })));
+  return false;
+}
+
+export function checkNeverPublic(tips, { cwd = root, list, errLog = console.error } = {}) {
+  if (!holdsNeverPublic(tips, { cwd, list })) return true;
+  errLog("pre-push[never-public]: this branch holds a commit that must never become public.");
+  errLog(
+    "Nothing was sent. Make a new branch from the trunk and bring only your own commits there,",
+  );
+  errLog("then push that one. Do not send this branch in any other way.");
   return false;
 }
 
@@ -376,17 +387,22 @@ if (isMain(import.meta.url)) {
     const opts = parseHookArgs(process.argv.slice(2));
     let files = [];
     let unpublished = [];
+    let tips = [];
     if (opts.base) {
       files = gitLines(["diff", "--no-renames", "--name-only", `${opts.base}...HEAD`]);
       unpublished = [`${opts.base}..HEAD`];
+      tips = ["HEAD"];
     } else {
       const stdin = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
       const ranges = parsePushStdin(stdin);
+      tips = ranges.map((range) => range.localSha);
       files = [...new Set(ranges.flatMap((range) => changedFilesForRange(range)))];
       if (ranges.length) {
         unpublished = [...ranges.map((range) => range.localSha), "--not", "--remotes"];
       }
     }
+
+    if (!checkNeverPublic(tips)) process.exit(1);
 
     const plan = planHookChecks(files);
     // quirk: a merge of the trunk changes hundreds of scripts that were loaded when they were

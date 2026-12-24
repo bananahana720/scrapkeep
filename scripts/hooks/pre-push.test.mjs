@@ -10,6 +10,7 @@ import {
   quietFile,
   quietUntil,
   changedFilesForRange,
+  checkNeverPublic,
   evaluateHookOutcome,
   executeHookPlan,
   isHighLoad,
@@ -18,8 +19,40 @@ import {
   writtenFiles,
   planHookChecks,
 } from "./pre-push.mjs";
+import { fingerprint } from "../lib/never-public.mjs";
 
 const HOOK = path.join(import.meta.dirname, "pre-push.mjs");
+
+test("a branch that holds a commit from the never-public list is refused, and the commit is not named", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "never-public-"));
+  const git = (...args) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+      cwd: dir,
+      encoding: "utf8",
+    }).trim();
+  try {
+    git("init", "-q");
+    const commit = (text) => {
+      git("-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", text);
+      return git("rev-parse", "HEAD");
+    };
+    const clean = commit("clean");
+    const hidden = commit("hidden");
+    const above = commit("above");
+    const list = new Set([fingerprint(hidden)]);
+    const said = [];
+    const check = (tips) =>
+      checkNeverPublic(tips, { cwd: dir, list, errLog: (line) => said.push(line) });
+    assert.equal(check([clean]), true);
+    assert.equal(check([]), true);
+    assert.deepEqual(said, []);
+    assert.equal(check([above]), false);
+    assert.equal(check([clean, hidden]), false);
+    assert.ok(!said.join("\n").includes(hidden.slice(0, 7)));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("parsePushStdin skips branch deletions and keeps updates and new branches", () => {
   const input = [
