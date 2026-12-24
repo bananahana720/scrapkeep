@@ -2,9 +2,12 @@ extends SceneTree
 
 # PLANT --plant-bare -> [the scrap pieces carry their enamel]
 # PLANT --plant-smeared -> [cogs, spilled scrap and boss rewards carry none]
+# PLANT --plant-unmarked -> [every drawn piece knows its edges]
+# PLANT --plant-shiny-steel -> [only the paint of a laid piece shines]
 
 const Game := preload("res://src/game.gd")
 const Field := preload("res://src/build/scrap_field.gd")
+const Edges := preload("res://src/build/scrap_edges.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 const SHADER := "res://assets/shaders/pickup.gdshader"
@@ -119,8 +122,65 @@ func _flying_metal() -> void:
 	field.free()
 
 
+# The four numbers per corner that tell the paint how far the sharp edges are.
+func _to_edges(mesh: Mesh) -> PackedFloat32Array:
+	var said: Variant = mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+	return said if said is PackedFloat32Array else PackedFloat32Array()
+
+
+# Paint breaks at the edges, so the drawn pieces have to know them, and they stay the same pieces.
+func _broken_edges() -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * 0.6
+	var arrays := box.get_mesh_arrays()
+	var white := PackedColorArray()
+	white.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	white.fill(Color.WHITE)
+	arrays[Mesh.ARRAY_COLOR] = white
+	var cube := ArrayMesh.new()
+	cube.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var far := _to_edges(Edges.of(cube))
+	var wrong := 0
+	for corner in floori(far.size() / 4.0):
+		var four := Array(far.slice(corner * 4, corner * 4 + 4))
+		four.sort()
+		if absf(four[0]) > 0.001 or absf(four[1]) > 0.001 or absf(four[2] - 0.6) > 0.001 or absf(four[3] - 0.6) > 0.001:
+			wrong += 1
+	t.check("a corner of a cube touches two edges and is a side away from the other two", far.size() == 36 * 4 and wrong == 0,
+		"%d numbers, %d corners wrong" % [far.size(), wrong])
+	var field := Field.new()
+	root.add_child(field)
+	field.setup()
+	var known := []
+	var same := []
+	var kit := (load(Field.PICKUP_GLB) as PackedScene).instantiate()
+	var assets := Field.PICKUP_VARIANTS.map(func(part: String) -> Mesh: return (kit.find_child(part, true, false) as MeshInstance3D).mesh)
+	kit.free()
+	var drawn := Field.drawn_meshes()
+	for i in drawn.size():
+		var piece: Mesh = assets[i] if t.plant_active("--plant-unmarked") else drawn[i]
+		var touch := 0
+		var edges := _to_edges(piece)
+		for corner in floori(edges.size() / 4.0):
+			touch += 1 if edges[corner * 4] < 0.001 else 0
+		known.append(touch / maxf(edges.size() / 4.0, 1.0))
+		var was: Array = assets[i].surface_get_arrays(0)
+		var corners: int = (was[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if was[Mesh.ARRAY_INDEX] != null else was[Mesh.ARRAY_VERTEX].size()
+		same.append((drawn[i] as Mesh).get_aabb().is_equal_approx(assets[i].get_aabb())
+			and (drawn[i] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == corners)
+	t.check("every drawn piece knows its edges", known.size() == 4 and known.all(func(share: float) -> bool: return share > 0.3), "%s" % [known])
+	t.check("every drawn piece keeps its size and its triangles", same.size() == 4 and not same.has(false), "%s" % [same])
+	field.free()
+	var code: String = (load(SHADER) as Shader).code
+	if t.plant_active("--plant-shiny-steel"):
+		code = code.replace("* coat * (1.0 - worn) * shine", "* shine")
+	t.check("only the paint of a laid piece shines", code.contains("EMISSION += glow_color.rgb * coat * (1.0 - worn) * shine;")
+		and code.contains("* (1.0 - bare);"))
+
+
 func _run() -> void:
 	_flying_metal()
+	_broken_edges()
 	var field := Field.new()
 	root.add_child(field)
 	field.setup()
