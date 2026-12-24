@@ -504,9 +504,9 @@ static func _prepare_data_task(path: String, rows: Dictionary, layout: bool, out
 
 static func prepare_data(path: String, map, layout: bool) -> Dictionary:
 	var graph = ParkGraph.read(path) if FileAccess.file_exists(path) else null
-	if graph == null:
+	if not is_instance_valid(graph):
 		return {"graph": null, "pool": PackedInt32Array(), "layout": {}}
-	if graph.zone_count() > 0:
+	if int(graph.zone_count()) > 0:
 		graph.zone_nodes(0)
 	return {"graph": graph, "pool": TradePockets.candidates(graph, map), "layout": PocketDraw.prepare_world(graph, map) if layout else {}}
 
