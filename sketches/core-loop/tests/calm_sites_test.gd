@@ -316,7 +316,7 @@ func _question(what: String) -> void:
 	await _seconds(9.5)
 	before = g.flow.duel_on()
 	if T.plant_active("--plant-behind"):
-		foe.global_position = here
+		foe.global_position = g.player.ball_position()
 	await _seconds(1.0)
 	t.check("%s: a fight left 700 m behind ends, but not at once" % what, before and not g.flow.duel_on(), "%s then %s" % [before, g.flow.duel_on()])
 	# The ball has rolled on meanwhile: what counts is where it is now.
