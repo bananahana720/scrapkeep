@@ -17,7 +17,8 @@ const Augments := preload("res://src/movement/augments.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 # Done once, the boost key is not said again at the next hump.
 const BOOST_REST := 20.0
-# So long the aim has to stay off what leads out of a fight before the hook gets its sign back.
+# So long the aim has to stay off what leads out of a fight before the hook gets its sign back, and so long after a Warden
+# has hushed the gun's sign that one stays away.
 const HOOK_REST := 0.3
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
@@ -101,6 +102,7 @@ var _lessons := {}
 var _was_drawn := {}
 var _boost_rest := 0.0
 var _hook_rest := 0.0
+var _shoot_rest := 0.0
 var _lunch_left := 0.0
 var _held := 0.0
 var _prey: Node3D
@@ -163,6 +165,7 @@ func new_run() -> void:
 	_letgo_latch = 0
 	_boost_rest = 0.0
 	_hook_rest = 0.0
+	_shoot_rest = 0.0
 	_lunch_left = 0.0
 	_prey = null
 	shown = []
@@ -425,7 +428,8 @@ func step(delta: float, view: Dictionary) -> void:
 			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
 	if line == "world" and not teach_pull and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
 		candidates.append({"verb": LETGO, "state": _state_of("winch", view), "word": LETGO_WORD})
-	if view.has("prey") and not retired(SHOOT) and not view.get("learning_drive", false):
+	_shoot_rest = HOOK_REST if view.get("prey_hushed", false) else maxf(0.0, _shoot_rest - delta)
+	if view.has("prey") and _shoot_rest <= 0.0 and not retired(SHOOT) and not view.get("learning_drive", false):
 		_points[SHOOT] = view["prey"]
 		candidates.append({"verb": SHOOT, "state": _state_of(SHOOT, view), "word": ""})
 	if _lunch_left > 0.0 and view.get("lunch", false):
@@ -870,8 +874,9 @@ func _physics_process(delta: float) -> void:
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)
-	if prey.is_finite() and not (_prey.has_method("hushes_shoot_sign") and _prey.hushes_shoot_sign()):
+	if prey.is_finite():
 		view["prey"] = prey
+		view["prey_hushed"] = _prey.has_method("hushes_shoot_sign") and _prey.hushes_shoot_sign()
 	view["hump"] = _hump_ahead()
 	if view["ready"]["interact"]:
 		view["face"] = game.player.mount_spot()
