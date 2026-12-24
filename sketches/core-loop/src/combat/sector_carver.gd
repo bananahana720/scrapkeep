@@ -455,6 +455,12 @@ static func convex_kept(points: PackedVector3Array) -> bool:
 
 
 static func convex_faces_uncached(points: PackedVector3Array) -> Array:
+	# A list read off a mesh repeats each corner once a triangle, and the search below grows with the
+	# fourth power of the count. Repeats add no face: keep each corner once, in first-seen order.
+	var once := {}
+	for point in points:
+		once[point] = true
+	points = PackedVector3Array(once.keys())
 	var faces: Array = []
 	var normals: Array = []
 	var offsets: Array = []
@@ -470,6 +476,8 @@ static func convex_faces_uncached(points: PackedVector3Array) -> Array:
 					var distance := normal.dot(v - points[a])
 					low = minf(low, distance)
 					high = maxf(high, distance)
+					if low < -0.0001 and high > 0.0001:
+						break
 				if low < -0.0001 and high > 0.0001:
 					continue
 				if high > 0.0001:
