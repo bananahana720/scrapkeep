@@ -8,8 +8,10 @@ const Worlds := preload("res://src/core/worlds.gd")
 const T := preload("res://tests/support/t.gd")
 
 # PLANT --plant-six-stages -> [Continue goes on into the next world]
-# PLANT --plant-lost-file -> [7: the park is as it was]
+# PLANT --plant-lost-file -> [7: open gates stay open]
 # PLANT --plant-old-save -> [an older save of the fallen boss still brings the first win]
+# PLANT --plant-home-early -> [and nobody is home yet]
+# PLANT --plant-never-home -> [and all are home]
 
 # The way through the last world with the game closed and continued at each point of it: from the third world's boss, through
 # both parks, their gates, the last fight, the ride and the numbers to the supper. A run saved by a game with six stages
@@ -17,6 +19,7 @@ const T := preload("res://tests/support/t.gd")
 
 const FLIGHT := Vector3(0.0, 4.0, 20.0)
 const LONG := "beyond"
+const HOME := "all_home"
 
 var _t := T.new("last_world_continue_test")
 var _c
@@ -34,7 +37,10 @@ func _run() -> void:
 	await _c.start(6)
 	Harness.enter_world(_c.game, 3)
 	await _c.ticks(30)
+	if T.plant_active("--plant-home-early"):
+		_c.game.flow.boss_row_override[3] = Worlds.boss_of(3).merged({"seen": HOME})
 	await _fell(3)
+	_t.check("and nobody is home yet", not _home())
 	_t.check("the third world's boss has fallen", _c.game.flow.state_name() == "victory" and _c.game.flow.run_stage_count() == 6)
 	_t.check("the first win comes with it", _c.game.ctx.profile.earned("first_win") and not _c.game.ctx.profile.earned("clean_win"))
 	_long(not T.plant_active("--plant-six-stages"))
@@ -74,6 +80,10 @@ func _at(stage: int) -> bool:
 	return _c.game.flow.state_name() == "stage" and _c.game.run.stage == stage
 
 
+func _home() -> bool:
+	return _c.game.ctx.profile.is_seen(HOME)
+
+
 func _where() -> String:
 	return "%s, stage %d of %d" % [_c.game.flow.state_name(), _c.game.run.stage, _c.game.flow.run_stage_count()]
 
@@ -90,12 +100,12 @@ func _fell(world: int) -> void:
 func _park(stage: int) -> void:
 	await _c.built()
 	var game = _c.game
-	game.run.add_cogs(500 + stage)
 	# The first start after a first win pays the second paint coats. That is over before anything is compared.
 	game.flow.keep_now()
 	_t.check("%d: a first Continue goes on" % stage, await _again() and _at(stage), _where())
 	await _c.built()
 	game = _c.game
+	game.run.add_cogs(500 + stage)
 	game.flow.keep_now()
 	var before: Dictionary = _c.held()
 	_t.check("%d: Continue goes on in the park" % stage, await _again() and _at(stage), _where())
@@ -130,9 +140,13 @@ func _fight() -> void:
 	_t.eq("the fight goes on to its next phase", boss.phase, 2)
 	_t.check("closed in the fight, it begins again", await _again() and _c.game.flow.state_name() == "boss" and _c.game.ctx.boss.phase == 1, _where())
 	await _c.ticks(5)
+	_t.check("before the win nobody is home", not _home())
+	if T.plant_active("--plant-never-home"):
+		_c.game.flow.boss_row_override[4].erase("seen")
 	_c.game.ctx.boss.fight.rest.gone_up.emit()
 	await _c.ticks(3)
 	_t.eq("through the hole it is won", _c.game.flow.state_name(), "victory")
+	_t.check("and all are home", _home())
 
 
 # Closed right after the win, during the ride and on the numbers: the win counts once and the supper comes once.
@@ -140,6 +154,7 @@ func _to_supper() -> void:
 	_wins = 0
 	_t.check("closed right after the win, Continue leads to the ride", await _again())
 	var game = _c.game
+	_t.check("all are home in the game that was started again", _home())
 	_t.check("the ride begins", await WonRun.until(game, func() -> bool: return game.flow.state_name() == "lap"), _where())
 	_t.check("without the pictures of the other worlds", game.screens.ending_sequence == null)
 	_t.check("the run is won, once", _wins == 1 and game.ctx.profile.earned("clean_win"), "%d times" % _wins)
@@ -152,6 +167,7 @@ func _to_supper() -> void:
 	_t.check("the supper is served instead", is_instance_valid(supper) and supper.active and not supper.prelude and supper.phase == "credits", _where())
 	await WonRun.skip_pictures(game)
 	_t.eq("and ends at the title", game.flow.state_name(), "title")
+	_t.check("and all stay home", _home())
 	_t.check("it comes only once", not await _again() and not is_instance_valid(_c.game.screens.ending_sequence))
 	_t.eq("and the win too", _wins, 1)
 	_c.close()

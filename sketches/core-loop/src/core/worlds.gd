@@ -38,14 +38,14 @@ const BOSSES := {
 		"epitaph": "Quarter past nothing by the big clock, second pot on."},
 }
 
-# Worlds no run reaches yet, and their fights. Whoever lists the worlds does not see them; whoever asks for one by number does.
+# Worlds that no list shows, and their fights. Whoever lists the worlds does not see them; whoever asks for one by number does.
 const HELD_ROWS := [
 	{"id": 4, "name": "The Embers", "boss": "great", "final": true, "scenery": "", "world_one_rules": false, "ending_log": [], "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
 ]
 # Its script comes with the table that has the stages (game.gd). "quiet_end": no caption and no music after it. "pack": the band that plays, instead of the one of "music".
 const HELD_BOSSES := {
 	"great": {"name": "The Great Ball", "title": "", "big_hit": 1.6, "kind": "great",
-		"music": "mind", "pack": "2-2", "built": false, "bar": {"closed": true}, "quiet_end": true, "victory": "", "epitaph": "The great ball."},
+		"music": "mind", "pack": "2-2", "built": false, "bar": {"closed": true}, "quiet_end": true, "seen": "all_home", "victory": "", "epitaph": "The great ball."},
 }
 
 # How the bar of a begun fight leaves the screen: the ball farther than `leave_m` from the machine's home

@@ -1710,6 +1710,7 @@ func _prewarm_next_stage_events() -> void:
 
 func _resume_after_boss(velocity: Vector3) -> void:
 	ctx.run.extra.erase(BOSS_WON_KEY)
+	_note_seen_in_win()
 	_advance_from(ctx.run.stage, velocity)
 
 
@@ -1748,8 +1749,16 @@ func _on_boss_defeated() -> void:
 	var boss := String(Worlds.row(ctx.stages.world_of(ctx.run.stage)).get("boss", ""))
 	if bool((load(SECRETS_PATH) as Script).call("note_rout", ctx.profile, boss, ctx.run.run_time)):
 		_save_profile("profile_door_save")
+	_note_seen_in_win()
 	_save_boss_won.call_deferred()
 	_set_state(VICTORY)
+
+
+# What the profile has seen for good once this boss is beaten: the "seen" of its row.
+func _note_seen_in_win() -> void:
+	var seen := String(boss_row(ctx.stages.world_of(ctx.run.stage)).get("seen", ""))
+	if seen != "" and ctx.profile != null and ctx.profile.mark_seen(seen):
+		_save_profile("profile_seen_save")
 
 
 func win_still_telling() -> bool:
