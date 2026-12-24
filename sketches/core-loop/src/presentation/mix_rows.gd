@@ -250,7 +250,7 @@ const WARNING_FREE_S := 0.12
 # rest are silent until their turn. One that is broken off fades and never reaches its end. A row taken out is an
 # ordinary warning again. What it sounds like is its row in SfxBank.FILE_SOUNDS.
 const COUNTDOWNS := {
-	"leave_spot": {"front": 1, "behind": 2, "start_db": -13.0, "curve": 1.6},
+	"leave_spot": {"front": 1, "behind": 2, "start_db": -16.0, "curve": 1.4},
 }
 const COUNTDOWN_SILENT_DB := -60.0
 
