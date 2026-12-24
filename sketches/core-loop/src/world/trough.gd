@@ -13,6 +13,9 @@ const CUT: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Ve
 # The solid wall of a trough that is ridden has this many facets for each drawn one. On the drawn ones alone a fast ball
 # that climbs a bend lost over 1 m/s at an edge.
 const SOLID_CUT := 3
+# The bridge that breaks keeps the drawn facets. Over this far on both sides of it the finer ones straighten into them, or
+# there would be a lip of 5 cm across the ball's way.
+const SEAM_M := 12.0
 const LEAN_OVER_M := 15.0
 const LEAN_FULL_RADIUS_M := 90.0
 const MOUTH_FLAT_M := 44.0
@@ -361,7 +364,20 @@ func ring(d: float, cut := 1) -> PackedVector3Array:
 		var sunk := 1.0 - smoothstep(mouth_m, mouth_m + APRON_M, d)
 		for k in out.size():
 			out[k].y += lerpf(_apron[k / cut], _apron[mini(k / cut + 1, PROFILE)], float(k % cut) / cut) * sunk
+	var straight := _beside_bridge(d) if cut > 1 else 0.0
+	if straight > 0.0:
+		var drawn := ring(d)
+		for k in out.size():
+			out[k] = out[k].lerp(drawn[k / cut].lerp(drawn[mini(k / cut + 1, PROFILE)], float(k % cut) / cut), straight)
 	return out
+
+
+# 1 at the ends of the bridge that breaks and on it, falling to 0 beside it.
+func _beside_bridge(d: float) -> float:
+	if break_span < 1:
+		return 0.0
+	var bridge := bow_span()
+	return smoothstep(bridge.x - SEAM_M, bridge.x, d) * (1.0 - smoothstep(bridge.z, bridge.z + SEAM_M, d))
 
 
 # The outer face of the staves, one thickness off the inner one.

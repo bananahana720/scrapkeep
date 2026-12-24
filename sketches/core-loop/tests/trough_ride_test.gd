@@ -122,6 +122,8 @@ func _shape() -> void:
 		highest = maxf(highest, p.y - low.call(p.x, p.z))
 	t.check("(a) the front edge lies in the ground, not a step above it", highest < 0.0, "%.2f m" % highest)
 	t.check("(a) no edge up the wall a ball rolls on turns it by more than 5 degrees", _edge_deg(trough, bend) < 5.0, "%.1f" % _edge_deg(trough, bend))
+	t.check("(a) and at the breaking bridge the finer wall ends on the drawn one, without a lip", _lip_m(trough, trough.bow_span().x) < 0.005 and _lip_m(trough, trough.bow_span().z) < 0.005,
+		"%.3f and %.3f m" % [_lip_m(trough, trough.bow_span().x), _lip_m(trough, trough.bow_span().z)])
 
 
 # The place on the spans that leans the most, or the least.
@@ -145,6 +147,18 @@ func _edge_deg(trough: Trough, d: float) -> float:
 		if before != Vector3.ZERO:
 			worst = maxf(worst, rad_to_deg(before.angle_to(out)))
 		before = out
+	return worst
+
+
+# How far the solid wall stands off the drawn one here.
+func _lip_m(trough: Trough, d: float) -> float:
+	var drawn := trough.ring(d)
+	var worst := 0.0
+	for p in trough.ring(d, Trough.SOLID_CUT):
+		var near := INF
+		for k in Trough.PROFILE:
+			near = minf(near, p.distance_to(Geometry3D.get_closest_point_to_segment(p, drawn[k], drawn[k + 1])))
+		worst = maxf(worst, near)
 	return worst
 
 
