@@ -661,7 +661,9 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	_build = _make_build_state()
 	if threaded:
 		phase = Phase.LOADING
-		_task = WorkerThreadPool.add_task(_load_state.bind(_build), false, "park_terrain load %s" % id)
+		if _build.surface != null:
+			_build.surface.ask(id)
+		_read_when_scans_are_here(false)
 		BuildBudget.mark_priority(1)
 		set_process(true)
 	else:
@@ -669,6 +671,14 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 		_adopt_load(_build)
 		_start_build(-1)
 		finish()
+
+
+func _read_when_scans_are_here(block: bool) -> void:
+	if _build.surface != null:
+		if not block and not _build.surface.has_arrived():
+			return
+		_build.surface.receive()
+	_task = WorkerThreadPool.add_task(_load_state.bind(_build), false, "park_terrain load %s" % map_id)
 
 
 func _make_build_state() -> BuildState:
@@ -757,7 +767,7 @@ func _ready() -> void:
 
 
 func has_active_workers() -> bool:
-	return _task != -1 or _group != -1 or _shape_group != -1 or _shape_space.is_valid()
+	return phase == Phase.LOADING or _group != -1 or _shape_group != -1 or _shape_space.is_valid()
 
 
 # Terrain3D 1.0.2 recentres only on physics ticks. A camera can cut after the
@@ -850,7 +860,9 @@ func meter(frames: int) -> void:
 func _pump(block := false) -> void:
 	match phase:
 		Phase.LOADING:
-			if block or WorkerThreadPool.is_task_completed(_task):
+			if _task == -1:
+				_read_when_scans_are_here(block)
+			if _task != -1 and (block or WorkerThreadPool.is_task_completed(_task)):
 				WorkerThreadPool.wait_for_task_completion(_task)
 				_task = -1
 				_adopt_load(_build)
