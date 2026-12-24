@@ -15,6 +15,7 @@ extends SceneTree
 const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")
 const Game := preload("res://src/game.gd")
 const Hero := preload("res://src/presentation/hero_assets.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Reactions := preload("res://src/presentation/pilot_reactions.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -40,6 +41,7 @@ func _initialize() -> void:
 		check(event + " names a signal on the bus", bus_names.has(Reactions.signal_of(event)))
 	if not policy_only:
 		check_assets()
+		check_hand_built_clips()
 	else:
 		print("POLICY FIXTURE MODE: synthetic clip aliases; does not verify delivered GLBs")
 	game = Game.new()
@@ -136,18 +138,39 @@ func check_assets() -> void:
 			check(class_id + " / " + clip + " duration in range", animation.length >= bounds.x and animation.length <= bounds.y)
 			animator.play(clip)
 			animator.advance(0.0)
-			check(class_id + " / " + clip + " starts at rest", bones_at_rest(pilot))
+			check(class_id + " / " + clip + " starts at rest", Trigger.bones_at_rest(pilot))
 			animator.advance(animation.length)
-			check(class_id + " / " + clip + " ends at rest", bones_at_rest(pilot))
+			check(class_id + " / " + clip + " ends at rest", Trigger.bones_at_rest(pilot))
 		pilot.free()
 
 
-func bones_at_rest(pilot: Node) -> bool:
-	for skeleton in pilot.find_children("*", "Skeleton3D", true, false):
-		for bone in skeleton.get_bone_count():
-			if not skeleton.get_bone_pose(bone).is_equal_approx(skeleton.get_bone_rest(bone)):
-				return false
-	return true
+# A hand-built pilot plays the same clips as the figure it replaces: none is cut short, and a loop ends where it began.
+func check_hand_built_clips() -> void:
+	for class_id: String in CraftBall.KITS:
+		var old: Node = load(Hero.PILOTS[class_id]).instantiate()
+		var built: Node = load(CraftBall.PILOT % CraftBall.KITS[class_id]).instantiate()
+		var was := old.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		var now := built.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		var cut := PackedStringArray()
+		var jumps := PackedStringArray()
+		for clip in was.get_animation_list():
+			if not now.has_animation(clip):
+				cut.append(clip + " is missing")
+				continue
+			var animation := now.get_animation(clip)
+			if absf(animation.length - was.get_animation(clip).length) > 0.001:
+				cut.append("%s %.3f s instead of %.3f s" % [clip, animation.length, was.get_animation(clip).length])
+			if animation.loop_mode == Animation.LOOP_NONE:
+				continue
+			for track in animation.get_track_count():
+				if animation.track_get_type(track) == Animation.TYPE_ROTATION_3D:
+					var turn := rad_to_deg(animation.rotation_track_interpolate(track, 0.0).angle_to(animation.rotation_track_interpolate(track, animation.length)))
+					if turn > 0.1:
+						jumps.append("%s %s %.1f degrees" % [clip, animation.track_get_path(track).get_concatenated_subnames(), turn])
+		check("%s: the hand-built pilot's clips are as long as the old ones %s" % [class_id, cut], cut.is_empty())
+		check("%s: no bone jumps where a loop starts again %s" % [class_id, jumps], jumps.is_empty())
+		old.free()
+		built.free()
 
 
 func _physics_process(_delta: float) -> bool:
@@ -167,21 +190,6 @@ func _physics_process(_delta: float) -> bool:
 		game.queue_free()
 		quit(0 if failures == 0 else 1)
 	return false
-
-
-# Within a tenth of a millimetre: the head is written back as a turn and loses its last digits.
-func _same_place(a: Transform3D, b: Transform3D) -> bool:
-	return a.origin.distance_to(b.origin) < 0.0001 and range(3).all(func(i): return a.basis[i].distance_to(b.basis[i]) < 0.001)
-
-
-# A hand-built pilot's head is drawn larger than its bone, in the idle clip as in every other.
-func _seated_size(animator: AnimationPlayer, bone: String) -> Vector3:
-	if animator.has_animation("idle_loop"):
-		var idle := animator.get_animation("idle_loop")
-		for track in idle.get_track_count():
-			if idle.track_get_type(track) == Animation.TYPE_SCALE_3D and idle.track_get_path(track).get_concatenated_subnames() == bone:
-				return idle.scale_track_interpolate(track, 0.0)
-	return Vector3.ONE
 
 
 func finish(rec: Dictionary) -> void:
@@ -238,8 +246,8 @@ func run_policy() -> void:
 			for bone in skeleton.get_bone_count():
 				var pose: Transform3D = skeleton.get_bone_pose(bone)
 				var rest: Transform3D = skeleton.get_bone_rest(bone)
-				rest.basis = rest.basis.scaled_local(_seated_size(animator, skeleton.get_bone_name(bone)))
-				if not _same_place(pose, rest):
+				rest.basis = rest.basis.scaled_local(Trigger.seated_size(animator, skeleton.get_bone_name(bone)))
+				if not Trigger.same_place(pose, rest):
 					neutral = false
 					print("%s %s is off its rest by %.4f m, %.2f degrees, size %s" % [class_id, skeleton.get_bone_name(bone), pose.origin.distance_to(rest.origin),
 						rad_to_deg(pose.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion())), pose.basis.get_scale() / rest.basis.get_scale()])

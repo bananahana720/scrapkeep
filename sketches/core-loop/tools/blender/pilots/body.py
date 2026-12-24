@@ -218,12 +218,25 @@ def unwrap(ob, margin=0.004, angle=62, scale_attr=None):
     return ob
 
 
+def whole_frames():
+    """4.2 s comes back as frame 125.99999, and the export would stop at 125."""
+    for action in bpy.data.actions:
+        for bag in (bag for layer in action.layers for strip in layer.strips for bag in strip.channelbags):
+            for curve in bag.fcurves:
+                for key in curve.keyframe_points:
+                    key.co.x = round(key.co.x)
+                curve.update()
+
+
 class Rig:
     """The pilot skeleton with its clips, taken from the pilot that is already in the game."""
 
     def __init__(self, glb):
         bpy.ops.wm.read_factory_settings(use_empty=True)
+        # The clips are written at 30. At Blender's own 24 their ends fall between two frames and are cut off.
+        bpy.context.scene.render.fps = 30
         bpy.ops.import_scene.gltf(filepath=glb)
+        whole_frames()
         self.arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
         for o in [o for o in bpy.data.objects if o.type == "MESH"]:
             bpy.data.objects.remove(o)

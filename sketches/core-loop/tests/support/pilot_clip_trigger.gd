@@ -115,11 +115,42 @@ static func seconds_left(rec: Dictionary) -> float:
 
 
 static func bones_at_rest(pilot: Node) -> bool:
-	for skeleton in pilot.find_children("*", "Skeleton3D", true, false):
+	return off_rest(pilot).is_empty()
+
+
+# The bones that are not where the pilot sits, with how far off they are. A hand-built pilot's idle clip draws the head
+# larger than its bone; that size is where it sits, and only such a bone gets the slack of being written back as a turn.
+static func off_rest(pilot: Node) -> PackedStringArray:
+	var off := PackedStringArray()
+	var animator := pilot.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	for skeleton: Skeleton3D in pilot.find_children("*", "Skeleton3D", true, false):
 		for bone in skeleton.get_bone_count():
-			if not skeleton.get_bone_pose(bone).is_equal_approx(skeleton.get_bone_rest(bone)):
-				return false
-	return true
+			var pose := skeleton.get_bone_pose(bone)
+			var rest := skeleton.get_bone_rest(bone)
+			var size := seated_size(animator, skeleton.get_bone_name(bone))
+			var seated := pose.is_equal_approx(rest)
+			if size != Vector3.ONE:
+				rest.basis = rest.basis.scaled_local(size)
+				seated = same_place(pose, rest)
+			if not seated:
+				off.append("%s %.4f m, %.2f degrees, size %s" % [skeleton.get_bone_name(bone), pose.origin.distance_to(rest.origin),
+					rad_to_deg(pose.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion())), pose.basis.get_scale() / rest.basis.get_scale()])
+	return off
+
+
+# Within a tenth of a millimetre: the head is written back as a turn and loses its last digits.
+static func same_place(a: Transform3D, b: Transform3D) -> bool:
+	return a.origin.distance_to(b.origin) < 0.0001 and range(3).all(func(i): return a.basis[i].distance_to(b.basis[i]) < 0.001)
+
+
+# A hand-built pilot's head is drawn larger than its bone, in the idle clip as in every other.
+static func seated_size(animator: AnimationPlayer, bone: String) -> Vector3:
+	if animator != null and animator.has_animation("idle_loop"):
+		var idle := animator.get_animation("idle_loop")
+		for track in idle.get_track_count():
+			if idle.track_get_type(track) == Animation.TYPE_SCALE_3D and idle.track_get_path(track).get_concatenated_subnames() == bone:
+				return idle.scale_track_interpolate(track, 0.0)
+	return Vector3.ONE
 
 
 # A Pod with the cockpit control empties a Hoberman shell exports (tools/blender/shell_base.py

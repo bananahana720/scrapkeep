@@ -77,7 +77,8 @@ func _reset(hero, rec: Dictionary) -> void:
 func _idle_end(rec: Dictionary, label: String) -> void:
 	Trigger.finish(rec)
 	_t.check(label + " returns to idle", _playing(rec, "idle_loop") and rec.reaction == "")
-	_t.check(label + " hands off at bone rest", Trigger.bones_at_rest(rec.pilot))
+	var off := Trigger.off_rest(rec.pilot)
+	_t.check(label + " hands off at bone rest", off.is_empty(), "; ".join(off))
 
 
 func _rows(hero, rec: Dictionary, events, player) -> void:
