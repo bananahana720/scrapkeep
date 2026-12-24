@@ -712,6 +712,8 @@ func resume_run() -> bool:
 	_taken_part = ""
 	ctx.events.run_started.emit(chosen.id)
 	ctx.run.from_entrance_doc(doc)
+	if _world_module() != null:
+		_world_module().owe_picks(doc.get("owed_picks"))
 	if doc.has("codex_run") and ctx.get("codex") != null:
 		ctx.codex.resume_marks(doc.codex_run)
 	if store is RunStore:
@@ -834,7 +836,15 @@ func _entrance_doc(launch_velocity = null) -> Dictionary:
 	var tree = _tree()
 	var doc: Dictionary = ctx.run.to_entrance_doc(tree) if launch_velocity == null else ctx.run.to_cleared_doc(tree, launch_velocity)
 	_add_run_marks(doc)
+	# Inside a park the park's own list has them (world.gd PICKS).
+	if _world_module() != null:
+		doc["owed_picks"] = _world_module().owed_picks()
 	return doc
+
+
+func _world_module():
+	var world = ctx.root.get("world") if ctx.root != null else null
+	return world if world != null and world.has_method("owe_picks") else null
 
 
 func _add_run_marks(doc: Dictionary) -> void:
