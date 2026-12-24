@@ -2,7 +2,7 @@
 extends SceneTree
 
 # A ball that rolls over a body in a park, and is then lost, comes back to a place it can leave, near where it was lost
-# and moving. Asked in a fight round whose floor water tubes stand, in its second and its last phase, over places
+# and moving. Asked in a fight round whose floor water tubes stand, in each phase after its first, over places
 # inside two of the tubes: the park says that none has room, and the player's ball rolls over each from four sides.
 # How often the stage's start is the way out is counted.
 # `-- --rate=120` sets how many physics steps a second has.
@@ -12,13 +12,14 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const WholePark := preload("res://tests/support/whole_park.gd")
 
 const STAGE := 4
 const PLACES := [Vector2(-44.90, 367.40), Vector2(-36.61, 366.39), Vector2(-41.0, 320.0)]
 # By the index of a place: where the ball rolls beside that place's tube before it gets to it, and which way.
 const BESIDE := {0: [Vector2(-52.2, 357.7), Vector2(0.96, 0.28)], 2: [Vector2(-20.0, 330.0), Vector2(0.71, 0.71)]}
 const OPEN := Vector2(40.0, 0.0)
-const PHASES := [2, 4]
+const PHASES := [2, 3, 4]
 const SPEED := 18.0
 const RUN_UP := 12.0
 const ROLL_S := 1.8
@@ -110,6 +111,7 @@ func _phase(phase: int) -> void:
 	var far := 0.0
 	var slow := INF
 	var answers: Array[Vector3] = []
+	var asked_before := WholePark.asked(terrain)
 	for place: Vector2 in PLACES:
 		# A ball that gets to a tube has come over the ground beside it.
 		if BESIDE.has(PLACES.find(place)):
@@ -145,10 +147,12 @@ func _phase(phase: int) -> void:
 			slow = minf(slow, Vector2(_player.state.velocity.x, _player.state.velocity.z).length())
 			if not await _leaves(there):
 				caught.append(there)
+	var asks := WholePark.asked(terrain) - asked_before
 	for at in answers:
 		if not await _leaves(at):
 			caught.append(at)
 	print("[net] phase %d: %d rolls, %d places given back, %d times the start, farthest %.1f m, slowest %.1f m/s" % [phase, rolls, answers.size(), starts, far, slow])
+	_t.check("phase %d: the net asked for room, and looked" % phase, asks > 0, "%d times" % asks)
 	_t.check("phase %d: a ball lost over the body gets away from where it comes back" % phase, rolls > 0 and caught.is_empty(), str(caught))
 	_t.check("phase %d: it comes back near where it was lost" % phase, far <= NEAR_M and starts == 0, "%.1f m, %d times to the start" % [far, starts])
 	_t.check("phase %d: and moving" % phase, slow >= SLOWEST, "%.1f m/s" % slow)

@@ -17,6 +17,7 @@ const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
+const WholePark := preload("res://tests/support/whole_park.gd")
 
 # By park and tube.
 const BANKS := {"park_sinkhole": {
@@ -118,6 +119,7 @@ func _room(at: Vector2) -> bool:
 
 func _lost_at(bank: Vector2) -> void:
 	var rows := []
+	var asked_before := WholePark.asked(_terrain)
 	for k in WAYS:
 		var way := Vector2.from_angle(k * TAU / WAYS)
 		_terrain.use(1)
@@ -126,6 +128,7 @@ func _lost_at(bank: Vector2) -> void:
 			_terrain.rolled(SafeGround.LOOK_EVERY_S, _lying(on), Vector3(way.x, 0.0, way.y) * SPEED, true)
 		var back: Dictionary = _terrain.way_back(Vector3(bank.x, -200.0, bank.y), Vector3.ZERO)
 		rows.append({"at": back["at"], "velocity": back["velocity"], "way": k})
+	var asks := WholePark.asked(_terrain) - asked_before
 	var ends := await _roll(rows)
 	var held := []
 	var from_place := await _free_ways(rows.map(func(row: Dictionary) -> Vector3: return row["at"]))
@@ -144,6 +147,7 @@ func _lost_at(bank: Vector2) -> void:
 	var here: Vector3 = _lying(bank)
 	print("[bank] %s: ground %.2f, a ball on the highest thing lies %.2f m over it, room %s"
 		% [bank, _terrain.height(bank.x, bank.y), here.y - Tuning.RADIUS - _terrain.height(bank.x, bank.y), _room(bank)])
+	_t.check("%s: the net asked for room, and looked" % bank, asks > 0, "%d times" % asks)
 	_t.check("%s: a ball lost there comes back and rolls away" % bank, held.is_empty(), str(held))
 
 

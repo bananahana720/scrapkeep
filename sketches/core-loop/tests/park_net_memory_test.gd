@@ -12,6 +12,7 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Game := preload("res://src/game.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
+const WholePark := preload("res://tests/support/whole_park.gd")
 
 const SEED := 1
 const STAGES := 6
@@ -31,6 +32,8 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--stage="):
 			_stage = int(arg.trim_prefix("--stage="))
+		if arg.begins_with("--rate="):
+			Engine.physics_ticks_per_second = int(arg.trim_prefix("--rate="))
 	if _stage == 0:
 		_all()
 		return
@@ -86,12 +89,16 @@ func _finish() -> void:
 	var near := INF
 	for place: Vector2 in room:
 		near = minf(near, place.distance_to(here))
+	var asked_before := WholePark.asked(terrain)
 	var back: Vector3 = terrain.way_back(ball, Vector3.ZERO)["at"]
+	var asks := WholePark.asked(terrain) - asked_before
+	print("[memory] physics at %d a second" % Engine.physics_ticks_per_second)
 	print("[memory] stage %d, %s: %s after %.0f s at %s, %d places kept, %d with room, the nearest %.1f m off, a lost ball goes %.1f m"
 		% [_stage, terrain.map().park["map"], "the fight opened" if _opened else "NO FIGHT", _seconds, ball.round(), kept.size(), room.size(), near, Vector2(back.x, back.z).distance_to(here)])
 	_t.eq("the ride was in that stage", _game.run.stage, _stage)
 	_t.check("the bot rode in and the fight opened", _opened)
 	_t.check("the net remembers ground with room", not room.is_empty())
+	_t.check("the net asked for room, and looked", asks > 0, "%d times" % asks)
 	_t.check("and it is close by", near <= NEAR_M, "%.1f m" % near)
 	_game.free()
 	quit(_t.verdict())

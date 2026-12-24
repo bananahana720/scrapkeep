@@ -23,6 +23,11 @@ static func stage_of(map: String) -> int:
 	return 1 + ParkDefs.PARKS.find_custom(func(row: Dictionary) -> bool: return row["map"] == map)
 
 
+# How often the park's own question for room got as far as looking. 0 on a terrain that has no such question.
+static func asked(at_terrain) -> int:
+	return at_terrain.rooms_asked if "rooms_asked" in at_terrain else 0
+
+
 # Whether everything stood within the time.
 func enter(at_stage: int) -> bool:
 	stage = at_stage

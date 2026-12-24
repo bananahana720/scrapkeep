@@ -120,6 +120,8 @@ var _parent: Node3D
 var _used_frame := -1000
 var _changed_frame := -1000
 var _stage_rev := 0
+# How often the question for room got as far as looking, for a test that must know it was really asked.
+var rooms_asked := 0
 var _safe
 var _arena := false
 var _is_park: Array[bool] = []
@@ -1114,8 +1116,7 @@ func has_room(at: Vector2, machines := false) -> bool:
 	var from := drop_point(at.x, at.y)
 	var ground: Array[RID] = []
 	if _is_park[stage - 1]:
-		for tile: CollisionObject3D in _grounds[stage - 1].tiles:
-			ground.append(tile.get_rid())
+		ground = _grounds[stage - 1].solid_rids()
 	var query := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
 	ball.radius = Tuning.RADIUS
@@ -1123,6 +1124,7 @@ func has_room(at: Vector2, machines := false) -> bool:
 	query.collision_mask = Augments.WORLD_MASK | (Augments.ENEMY_MASK if machines else 0)
 	query.exclude = ground
 	query.transform = Transform3D(Basis.IDENTITY, from)
+	rooms_asked += 1
 	if not _parent.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
 		return false
 	return not SEAMS.any(func(aside: Vector3) -> bool: return _inside_shell(from + aside, ground))

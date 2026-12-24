@@ -54,6 +54,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rate="):
+			Engine.physics_ticks_per_second = int(arg.trim_prefix("--rate="))
+	print("[kept] physics at %d a second" % Engine.physics_ticks_per_second)
+	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--parks="):
 			for id in arg.trim_prefix("--parks=").split(","):
 				await _park(id)
@@ -100,6 +104,7 @@ func _park(id: String) -> void:
 		_rolls(id, "over bodies", in_something.slice(0, BALLS))
 	_risen(id, level)
 	_spread(id, level)
+	_t.check("%s: asked for room, the park looked" % id, WholePark.asked(_terrain) > 0, "%d times" % WholePark.asked(_terrain))
 	if HOISTS.has(id):
 		await _under_skips(id, whole.game.flow.warden)
 	if GATES.has(id):
