@@ -6324,7 +6324,9 @@ func _on_threat_rose(tier: int) -> void:
 	director.request_arrivals(reserves[tier - 1], 1, Vector2(ball.x, ball.z), Vector2(heading.x, heading.z))
 
 
-func _on_stage_entered(_stage: int, _retry: bool) -> void:
+func _on_stage_entered(stage: int, _retry: bool) -> void:
+	if ctx.stages != null:
+		ctx.player.indicator.lie_on(String(ctx.stages.of(stage).get("map", "")))
 	_reinforcement_tier = 0
 	_start_attempt()
 	churn.reset()

@@ -17,6 +17,10 @@ const EXTENT := 0.06
 const LINE_ALPHA := 0.9
 # The ball with its tools and its pilot: no mark is drawn inside it or across it.
 const HULL := 1.6
+# On these parks' pale floors a pilot's colour stands out less than 1.5 to 1 in grey, so there a thin dark edge goes round
+# every line. It stands out this far on each side.
+const PALE_FLOORS := ["park_pit"]
+const DARK_EDGE := 0.05
 # A mark that starts nearer to the ground than DRAPE lies on it all along, in steps this long, as the shots do. One that
 # starts in the air stays there.
 const DRAPE_STEP := 1.5
@@ -41,6 +45,8 @@ var last_shape := {}
 # Where the ball is seen, and the height of the ground at a point. Without them no ball is spared and no ground followed.
 var ball_at := Callable()
 var ground_at := Callable()
+# Lines wear a thin dark edge (lie_on).
+var dark_edge := false
 var _collapsing := {}
 
 var _mesh: MeshInstance3D
@@ -104,6 +110,12 @@ static func draws(shape: Dictionary) -> bool:
 			var count := (shape["points"] as Array).size()
 			return count >= 2 or (count == 1 and bool(shape.get("blocked", false)))
 	return false
+
+
+# The park whose floor the marks lie on from now on.
+func lie_on(park: String) -> void:
+	dark_edge = park in PALE_FLOORS
+	_dirty = true
 
 
 func set_shape(layer: String, shape: Dictionary) -> void:
@@ -314,6 +326,8 @@ func _ribbon(a: Vector3, b: Vector3, width: float, color: Color) -> void:
 		var along := next - last
 		var flat := Vector3(along.x, 0.0, along.z)
 		var side := flat.cross(Vector3.UP).normalized() if flat.length_squared() > 0.0001 else Vector3.RIGHT
+		if dark_edge:
+			_strip(last, next, side, width * 0.5 + DARK_EDGE, Color(Palette.CHARCOAL, color.a))
 		_strip(last, next, side, width * 0.5, color)
 		last = next
 

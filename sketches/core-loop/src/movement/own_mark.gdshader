@@ -3,8 +3,9 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabl
 
 // The player's own marks on the ground: thin lines that whatever stands in front hides, and that never touch the ball.
 
-// How far a line is pulled towards the lens in depth only, so a bump of the ground does not swallow it.
-uniform float pull = 0.5;
+// How far a line is pulled towards the lens in depth only, so a bump of the ground does not swallow it: x at the lens,
+// y more for every metre away, since a far line is seen at a flatter angle, and never more than z.
+uniform vec3 pull = vec3(0.5, 0.08, 1.5);
 uniform vec3 ball = vec3(0.0);
 // The ball with its tools and its pilot. 0 draws everywhere.
 uniform float hull = 0.0;
@@ -21,7 +22,7 @@ void vertex() {
 	vec3 seen = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(seen, 1.0);
 	float deep = length(seen);
-	vec4 nearer = PROJECTION_MATRIX * vec4(seen * (1.0 - min(pull, deep * 0.5) / max(deep, 0.001)), 1.0);
+	vec4 nearer = PROJECTION_MATRIX * vec4(seen * (1.0 - min(min(pull.x + pull.y * deep, pull.z), deep * 0.5) / max(deep, 0.001)), 1.0);
 	if (POSITION.w > 0.0 && nearer.w > 0.0) {
 		POSITION.z = nearer.z / nearer.w * POSITION.w;
 	}

@@ -3,14 +3,15 @@ extends SceneTree
 # The player's own marks (movement/indicator.gd) in a real game: thin lines on the ground, no fill, and the ball spared.
 # The cut round the ball is done by the shader from two numbers, so the test holds those numbers to the ball as it
 # rolls; that the pixels stay the same is checked on a drawn picture. `--plant-blind-marks` takes the ball away from
-# the painter, `--plant-flat-lane` takes the ground away, `--plant-no-head` draws the kick as a plain cone: each must turn its
-# check red.
+# the painter, `--plant-flat-lane` takes the ground away, `--plant-no-head` draws the kick as a plain cone,
+# `--plant-bare-line` leaves the dark edge away: each must turn its check red.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const T := preload("res://tests/support/t.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 # Two edges and two ends of a lane 26 m long and 2 m wide, in lines a tenth of a metre wide, and its ticks.
 const THIN := 9.0
@@ -53,6 +54,7 @@ func _run() -> void:
 	await _lane_held()
 	_far_shapes()
 	_arrow_head()
+	_dark_edge()
 	_game.free()
 	quit(_t.verdict())
 
@@ -162,3 +164,28 @@ func _arrow_head() -> void:
 		_t.check("the arrow's head is wider than its line from above and from the side", minf(head.x, head.y) > maxf(line.x, line.y) * 3.0,
 			"line %s, head %s m" % [line, head])
 		_t.check("the arrow starts outside the ball and ends at its tip", near >= Indicator.HULL - 0.01 and absf(far - 5.0) < 0.01, "%.2f to %.2f m" % [near, far])
+
+
+# On a pale floor a line wears a thin dark edge outside its colour.
+func _dark_edge() -> void:
+	var ind = _player.indicator
+	var wide := {}
+	for edged in [false, true]:
+		ind.clear_all()
+		ind.lie_on("park_pit" if edged and not T.plant_active("--plant-bare-line") else "park_dam")
+		var high: Vector3 = _player.ball_position() + Vector3.UP * 12.0
+		ind.set_shape("edge", {"kind": "line", "from": high, "to": high + Vector3.RIGHT * 8.0, "width": 0.0, "color": Color.WHITE})
+		ind._process(0.0)
+		var dark := 0.0
+		var bright := 0.0
+		var tones: PackedColorArray = _mesh().surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var corners := _corners()
+		for i in corners.size():
+			var off := absf(corners[i].z - high.z)
+			if tones[i].r < 0.5:
+				dark = maxf(dark, off)
+			else:
+				bright = maxf(bright, off)
+		wide[edged] = Vector2(bright, dark)
+	_t.check("a line on other floors has no dark edge", is_zero_approx(wide[false].y), str(wide[false]))
+	_t.check("on a pale floor the edge stands out beside the colour", wide[true].y > wide[true].x + 0.03 and wide[true].y < wide[true].x + 0.08, str(wide[true]))
