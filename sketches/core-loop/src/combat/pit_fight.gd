@@ -187,6 +187,7 @@ func wake(warden) -> void:
 	warden.set_meta("sleeps", false)
 	if warden.fleet != null and warden.fleet.ctx.get("given") != null:
 		warden.fleet.ctx.given.take(WOKEN)
+	_open_fight(warden)
 
 
 func _woken_before(warden) -> bool:
