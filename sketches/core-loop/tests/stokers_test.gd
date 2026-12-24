@@ -24,6 +24,8 @@ const SIDE := 801
 const STEP_M := 2.0
 # The slope the crew's yard has.
 const SLOPE := 0.14
+# One more door for the carts that get away: it looks up at them from right below, whatever the park has there.
+const DOOR_BELOW := {"at": Vector2(0.0, -27.0), "yaw_deg": 180.0, "house_m": 22.0, "free_m": 25.0}
 
 
 # Throws at where a ball will be a second later, near or far, like they did at first.
@@ -521,11 +523,13 @@ func _check_way_down(id: String, ground: Callable) -> void:
 		_t.check("%s: running ahead of somebody it stays out of the %s" % [id, spot.id], nearest > 1.8, "%.1f m" % nearest)
 
 
-# Set off by balls of every speed and from every side: how far the cart runs by itself, and where it and its coals end.
+# Set off by balls of every speed and from every side: how far the cart runs if nobody hits it, and where it and its coals end.
 func _check_runs(id: String, ground: Callable, rate: int) -> void:
 	var yard: Dictionary = CrewDefs.PLACES[id]
-	var doors: Array = CrewDefs.doors(_heat_rows(yard.map))
+	var doors: Array = CrewDefs.doors(_heat_rows(yard.map)) + [DOOR_BELOW]
 	var tries := 0
+	var away := 0
+	var hit: Array[float] = []
 	var lengths: Array[float] = []
 	var whole := true
 	var nearest := INF
@@ -535,9 +539,12 @@ func _check_runs(id: String, ground: Callable, rate: int) -> void:
 			var ball := Ball.new()
 			var crew := _crew(ball, tries, Vector3(yard.from.x, ground.call(yard.from.x, yard.from.y), yard.from.y),
 				Vector3(yard.to.x, ground.call(yard.to.x, yard.to.y), yard.to.y), 0.0, id, ground)
+			if not T.plant_active("--plant-no-strip"):
+				crew.row.doors = doors
 			ball.at = Vector3(from.x, 0.0, -190.0)
 			ball.state.velocity = Vector3(0, 0, speed).rotated(Vector3.UP, deg_to_rad(from.y))
-			var told := {"run": 0.0, "tipped": false, "by_itself": false}
+			var told := {"away": false, "run": 0.0, "tipped": false, "by_itself": false}
+			crew.ran_away.connect(func(): told.away = true)
 			crew.tipped.connect(func(_at, _way, closing):
 				told.tipped = true
 				told.by_itself = closing == 0.0)
@@ -559,13 +566,18 @@ func _check_runs(id: String, ground: Callable, rate: int) -> void:
 							nearest = minf(nearest, _corners(fire).map(func(at: Vector2) -> float: return CrewDefs.off_the_door(door, at)).min())
 					if crew.tip >= 1.0:
 						break
+			away += int(told.away)
 			if told.by_itself:
 				lengths.append(told.run)
+			elif told.tipped:
+				hit.append(told.run)
 			crew.works.free()
 			crew.free()
 	_t.check("%s: no cart and no coal in front of a bottle's door, %d Hz" % [id, rate], nearest > 0.0, "%.1f m off" % nearest)
-	_t.check("%s: a cart that tips by itself has run thirty metres, %d Hz" % [id, rate], lengths.size() >= 20 and lengths.min() >= 30.0,
-		"%d of %d, %s m" % [lengths.size(), tries, lengths.map(func(m: float) -> int: return roundi(m))])
+	_t.check("%s: the cart gets away from a ball of any speed and side, %d Hz" % [id, rate], away >= 20, "%d of %d" % [away, tries])
+	var whole_metres := func(m: float) -> int: return roundi(m)
+	_t.check("%s: one that nobody hits runs thirty metres, %d Hz" % [id, rate], not lengths.is_empty() and lengths.min() >= 30.0,
+		"%s m, the others hit after %s m" % [lengths.map(whole_metres), hit.map(whole_metres)])
 	_t.check("%s: and leaves all its coals, %d Hz" % [id, rate], whole)
 
 
