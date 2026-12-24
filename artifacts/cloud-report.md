@@ -1,9 +1,23 @@
-# Cloud report: ball ring and faults (halfway)
+# Cloud report: ball ring and faults
 
-Branch from scratch/measure-1224; comparison commit accca08cc2be6d291ac7defe0474e8c4c7a13ea2. No game file changed.
+Measurement only. No game file changed, so nothing changes for a player. "mine" is bc543c3b (scratch/measure-1224); "control" is accca08cc2be6d291ac7defe0474e8c4c7a13ea2.
 
-All 5 planted faults seen. No SCRIPT ERROR or "Solid contact" line in the fault logs. The native horde_stepper library does not load here (GLIBC too old), so the slower script path ran.
-Import: the script's second pass and a direct import both ended in SIGABRT in the main tree; all 4964 imported files exist. Second tree import and the 32-game ring are still to run.
+**Faults:** all 5 planted faults turned their test red (FAULT SEEN).
+
+**Ring:** 32 games, all exit 0, no SCRIPT ERROR or "Solid contact" line in any game or fault log. Each pack is 4 machines.
+
+| mean of 8 games | beaten | machine hits | heat hits |
+|---|---|---|---|
+| fair, mine | 4.0 | 0.6 | 0.0 |
+| fair, control | 2.9 | 0.0 | 4.4 |
+| forced, mine | 4.0 | 0.6 | 0.0 |
+| forced, control | 4.0 | 0.0 | 0.2 |
+
+So in the fair ring mine beats every machine every time, where control beat 23 of 32. Chasers now land a hit now and then (10 hits over 16 games, none in control).
+
+**Not proven:** feel, pictures, sound and frame times (no screen). The native horde_stepper library does not load here (GLIBC too old), so both sides ran the slower script path. The game tests that the faults target were not run unbroken here.
+
+**Set-up note:** in both trees the import ended in SIGABRT (import script's second pass, and again with a direct import). All expected imported files exist (4964 mine, 4973 control).
 
 ## Fault output
 ```
@@ -40,4 +54,76 @@ fault turn
 chaser_circled_test: FAIL (1 of 8 checks)
 FAULT SEEN
 (fault turn exit 0, 18:28:33)
+```
+
+## result.txt
+```
+mine fair 2 exit 0, script errors 0, the contact watch spoke 0 times
+mine fair 1 exit 0, script errors 0, the contact watch spoke 0 times
+control fair 2 exit 0, script errors 0, the contact watch spoke 0 times
+control fair 1 exit 0, script errors 0, the contact watch spoke 0 times
+mine fair 3 exit 0, script errors 0, the contact watch spoke 0 times
+mine fair 4 exit 0, script errors 0, the contact watch spoke 0 times
+control fair 4 exit 0, script errors 0, the contact watch spoke 0 times
+control fair 3 exit 0, script errors 0, the contact watch spoke 0 times
+mine fair 5 exit 0, script errors 0, the contact watch spoke 0 times
+mine fair 6 exit 0, script errors 0, the contact watch spoke 0 times
+control fair 5 exit 0, script errors 0, the contact watch spoke 0 times
+control fair 6 exit 0, script errors 0, the contact watch spoke 0 times
+mine fair 7 exit 0, script errors 0, the contact watch spoke 0 times
+mine fair 8 exit 0, script errors 0, the contact watch spoke 0 times
+control fair 7 exit 0, script errors 0, the contact watch spoke 0 times
+control fair 8 exit 0, script errors 0, the contact watch spoke 0 times
+mine forced 1 exit 0, script errors 0, the contact watch spoke 0 times
+control forced 1 exit 0, script errors 0, the contact watch spoke 0 times
+mine forced 2 exit 0, script errors 0, the contact watch spoke 0 times
+control forced 2 exit 0, script errors 0, the contact watch spoke 0 times
+mine forced 3 exit 0, script errors 0, the contact watch spoke 0 times
+control forced 3 exit 0, script errors 0, the contact watch spoke 0 times
+mine forced 4 exit 0, script errors 0, the contact watch spoke 0 times
+control forced 4 exit 0, script errors 0, the contact watch spoke 0 times
+mine forced 5 exit 0, script errors 0, the contact watch spoke 0 times
+control forced 5 exit 0, script errors 0, the contact watch spoke 0 times
+mine forced 6 exit 0, script errors 0, the contact watch spoke 0 times
+control forced 6 exit 0, script errors 0, the contact watch spoke 0 times
+mine forced 7 exit 0, script errors 0, the contact watch spoke 0 times
+control forced 7 exit 0, script errors 0, the contact watch spoke 0 times
+mine forced 8 exit 0, script errors 0, the contact watch spoke 0 times
+control forced 8 exit 0, script errors 0, the contact watch spoke 0 times
+control fair 1 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 3} 
+control fair 2 {'beaten': 3, 'hits by machines': 0, 'hits by heat': 4} 
+control fair 3 {'beaten': 2, 'hits by machines': 0, 'hits by heat': 6} 
+control fair 4 {'beaten': 1, 'hits by machines': 0, 'hits by heat': 7} 
+control fair 5 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 4} 
+control fair 6 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 3} 
+control fair 7 {'beaten': 2, 'hits by machines': 0, 'hits by heat': 5} 
+control fair 8 {'beaten': 3, 'hits by machines': 0, 'hits by heat': 3} 
+control forced 1 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 1} 
+control forced 2 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 1} 
+control forced 3 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+control forced 4 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+control forced 5 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+control forced 6 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+control forced 7 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+control forced 8 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+mine fair 1 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+mine fair 2 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+mine fair 3 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+mine fair 4 {'beaten': 4, 'hits by machines': 1, 'hits by heat': 0} 
+mine fair 5 {'beaten': 4, 'hits by machines': 2, 'hits by heat': 0} 
+mine fair 6 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+mine fair 7 {'beaten': 4, 'hits by machines': 1, 'hits by heat': 0} 
+mine fair 8 {'beaten': 4, 'hits by machines': 1, 'hits by heat': 0} 
+mine forced 1 {'beaten': 4, 'hits by machines': 1, 'hits by heat': 0} 
+mine forced 2 {'beaten': 4, 'hits by machines': 1, 'hits by heat': 0} 
+mine forced 3 {'beaten': 4, 'hits by machines': 1, 'hits by heat': 0} 
+mine forced 4 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+mine forced 5 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+mine forced 6 {'beaten': 4, 'hits by machines': 1, 'hits by heat': 0} 
+mine forced 7 {'beaten': 4, 'hits by machines': 0, 'hits by heat': 0} 
+mine forced 8 {'beaten': 4, 'hits by machines': 1, 'hits by heat': 0} 
+MEAN fair control n=8 beaten 2.9 (1 to 4), hits by machines 0.0 (0 to 0), hits by heat 4.4 (3 to 7)
+MEAN fair mine n=8 beaten 4.0 (4 to 4), hits by machines 0.6 (0 to 2), hits by heat 0.0 (0 to 0)
+MEAN forced control n=8 beaten 4.0 (4 to 4), hits by machines 0.0 (0 to 0), hits by heat 0.2 (0 to 1)
+MEAN forced mine n=8 beaten 4.0 (4 to 4), hits by machines 0.6 (0 to 1), hits by heat 0.0 (0 to 0)
 ```
