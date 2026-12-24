@@ -151,6 +151,18 @@ class Body:
                 self._cap(m, ring, point, point[2] if len(point) > 2 and point[2] else metal)
         self._solid(start)
 
+    def stain(self, start, pick):
+        """Paints the points made since `start`, which is a count of them, in the colour that `pick` names for each."""
+        known = {}
+        self.bm.verts.ensure_lookup_table()
+        for v in list(self.bm.verts)[start:]:
+            colour = pick(v.co)
+            if colour not in known:
+                assert not _danger(colour), colour
+                known[colour] = len(self.tints)
+                self.tints.append(colour)
+            v[self.tint] = known[colour]
+
     def _cap(self, m, ring, point, metal):
         """The flat end of a turned piece. Paint wears round its rim, not in the middle of its face."""
         if metal not in ENAMEL or point[0] < 2.0:

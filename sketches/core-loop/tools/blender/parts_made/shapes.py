@@ -101,30 +101,35 @@ def double_feed(b):
 
 
 def hot_rivets(b):
-    """One rivet as thick as an arm at welding heat, and the air hammer about to strike it."""
+    """A rivet at welding heat, standing on its shank in an iron die that is open in front, and the air hammer right above it."""
     foot(b, "iron", 8.6, 7.4)
-    b.box(at(0, 0, 3.8), (22.4, 9.4, 1.6), "green", 0.35)
-    b.box(at(-0.6, 0, 5.3), (17.0, 13.2, 1.4), "gunmetal", 0.3)
-    b.number(at(4.9, -4.5, 6.0), 4.4, 2)
+    b.box(at(0, 0, 2.2), (9.6, 9.6, 1.6), "gunmetal", 0.2)
+    b.box(at(0, 0, 3.4), (20.6, 12.4, 1.4), "green", 0.3)
+    b.number(at(5.6, -4.2, 4.1), 5.0, 2)
+    b.plate(at(), [(-6.4, 5.6), (-6.4, -1.4), (-3.2, -1.4), (-3.0, 1.4), (3.0, 1.4), (3.2, -1.4), (6.4, -1.4), (6.4, 5.6)], 4.0, 9.4, "iron", 0.35)
+    y, n = -1.6, b.segs(12, 22)
+    b.lathe(at(0, y, 0), [(2.6, 4.1), (2.6, 4.9), (2.6, 6.0), (2.6, 7.4), (2.6, 8.7), (2.6, 9.6)], "dark", n, tints=["7d6a3e", "d9bc5c", "fbe27c", "fffbe0", "fdeb98", "d9bc5c"])
+    start = len(b.bm.verts)
+    b.lathe(at(0, y, 0) @ turn("Z", 18), [(2.7, 9.4), (4.0, 9.4), (4.3, 9.6), (4.2, 10.8, None, True), (3.5, 11.5), (0, 11.5)], "dark", b.segs(9, 11))
+    # The head has lost its heat to the hammer: flats where it was struck, black scale, and pale steel where the scale has sprung off.
+    for v in list(b.bm.verts)[start:]:
+        if v.co.z > 11.4:
+            v.co.z -= 0.45 * (math.sin(v.co.x * 2.9 + v.co.y * 5.1) > 0.2)
+    b.stain(start, lambda c: "d9bc5c" if c.z < 9.5 else "77705f" if math.sin(c.x * 2.3 + 1.0) * math.sin(c.y * 2.1) > 0.45 else "2f2b29")
     for sx in (-1, 1):
-        b.nut(at(sx * 9.9, 0, 4.6), 1.3, 1.2)
-    n, x = b.segs(16, 30), -1.6
-    # The plate took the heat: straw next to the rivet, then purple and blue, then its own black.
-    b.lathe(at(x, 0, 6.0), [(6.6, 0), (6.5, 0.06), (5.9, 0.08), (5.2, 0.1), (4.7, 0.11), (4.0, 0.12)], "dark", n, tints=["43474b", "43474b", "3f5f92", "54486a", "b09a62", "e8d596"])
-    b.lathe(at(x, 0, 6.05), [(3.9, 0), (4.5, 0.4), (4.55, 1.0), (4.3, 1.8), (3.7, 2.7), (2.7, 3.5), (1.4, 4.0), (0, 4.15)], "dark", n,
-            tints=["231f1d", "2a2320", "4a3828", "a58f52", "efd478", "fff0b0", "fffbe2", "fffdf2"])
-    lean = along((x + 0.2, 0, 13.0), (4.2, 0, 22.3))
-    b.node("Move", lean @ Vector((0, 0, 0)))
-    b.lathe(lean, [(2.2, 0.0, "steel", True), (2.6, 0.35, "steel"), (2.6, 1.2, "steel", True), (1.5, 1.8, "steel"), (1.3, 2.8, "steel"), (2.8, 3.0, None, True), (3.0, 3.4), (3.0, 7.0, "brass", True),
-                   (3.0, 7.8, "brass"), (2.7, 8.0), (2.7, 9.3, None, True), (1.9, 9.8)], "gunmetal", b.segs(10, 20), tints=["f2ead2", "e2ddcc", "a9aaa6"])
-    b.tube([lean @ Vector(p) for p in ((1.8, 0, 8.8), (5.0, 0, 9.0), (6.0, 0, 6.8), (5.0, 0, 4.8), (2.6, 0, 4.6))], 0.95, "gunmetal", b.segs(5, 10))
+        bar(b, (sx * 5.2, 1.6, 9.0), (sx * 5.2, 1.6, 19.4), 0.6, "steel", b.segs(5, 10))
+        b.nut(at(sx * 5.2, 1.6, 18.6), 1.1, 0.9)
+    b.box(at(0, 0.6, 17.9), (12.8, 3.4, 1.4), "green", 0.25)
+    b.node("Move", (0, y, 14.0))
+    b.lathe(at(0, y, 0), [(2.1, 14.0, "steel", True), (2.5, 14.3, "steel"), (2.5, 15.2, "steel", True), (1.4, 15.7, "steel"), (1.4, 16.6, "steel"), (2.7, 16.8, None, True), (2.9, 17.1), (2.9, 20.0, "brass", True),
+                          (2.9, 20.7, "brass"), (2.6, 21.0, None, True), (1.8, 21.4)], "gunmetal", b.segs(10, 20), tints=["f2ead2", "e2ddcc", "a9aaa6"])
+    bar(b, (-5.0, y, 22.0), (5.0, y, 22.0), 0.95, "gunmetal", b.segs(6, 12))
     b.node("Body")
-    b.tube([(3.8, 1.6, 21.0), (0.6, 4.6, 21.6), (-6.4, 5.6, 17.0), (-9.8, 5.8, 9.0), (-8.6, 5.4, 1.4)], 0.8, "rubber", b.segs(5, 10))
+    b.tube([(4.2, y, 22.0), (8.0, 0.4, 21.0), (9.0, 3.6, 15.0), (8.6, 4.6, 8.0), (8.4, 4.6, 3.6)], 0.8, "rubber", b.segs(5, 10))
     b.node("Grow1")
-    b.lathe(at(9.2, 3.4, 4.6), [(2.0, 0), (2.0, 11.4, None, True), (0.9, 13.4, "brass"), (0.9, 15.2, "brass", True), (0.6, 15.4)], "blue", b.segs(8, 18))
+    b.lathe(at(-8.4, 2.6, 4.0), [(1.8, 0), (1.8, 12.4, None, True), (0.8, 14.2, "brass"), (0.8, 16.2, "brass", True), (0.5, 16.4)], "blue", b.segs(8, 18))
     b.node("Grow2")
-    left = along((-7.8, 0, 9.4), (-9.4, 0, 20.4))
-    b.lathe(left, [(1.7, 0.0, "steel", True), (1.9, 0.4, "steel"), (1.1, 1.8, "steel"), (1.1, 3.4, "steel"), (2.2, 3.6), (2.2, 9.0, None, True), (1.7, 9.6)], "gunmetal", b.segs(8, 18))
+    b.lathe(at(-8.2, -3.4, 4.0), [(1.2, 0), (1.2, 7.0), (2.3, 7.2, None, True), (2.3, 8.4, None, True), (1.4, 9.2)], "steel", b.segs(8, 18))
 
 
 def loose_trigger(b):
@@ -318,14 +323,14 @@ def gatling_heart(b):
 
 
 def rime_rounds(b):
-    """An ice plant's compressor and its cold coil: frost lies thick on the pipe, with bare copper in between."""
+    """An ice plant's compressor and its cold coil: bare copper pipe with a crust of rime along its undersides."""
     foot(b, "iron", 9.6, 7.2)
     fins, m = [(3.8, 1.5), (3.8, 4.0, None, True), (2.8, 4.2)], at(-6.8, 0, 0)
     for k in range(b.segs(4, 5)):
         z = 5.0 + k * b.segs(2.6, 2.1)
         fins += [(2.8, z), (4.6, z + 0.1, None, True), (4.6, z + 0.9), (2.8, z + 1.1)]
     b.lathe(m, fins + [(2.8, 15.6), (3.6, 15.8, None, True), (3.6, 17.2, None, True), (2.0, 17.8)], "blue", b.segs(10, 20))
-    turns, around, r, mid = 4, b.segs(9, 18), 4.7, Vector((4.8, 0.4, 0))
+    turns, around, r, mid = 4, b.segs(8, 16), 4.7, Vector((4.8, 0.4, 0))
     path = [Vector((-6.8, 0, 17.4)), Vector((-6.6, 0, 20.6)), Vector((-4.2, 0, 21.4)), Vector((0.2, 0, 20.8))]
     for i in range(turns * around + 1):
         a = math.pi + math.tau * i / around
@@ -333,18 +338,22 @@ def rime_rounds(b):
     path += [Vector((-1.6, 0, 4.6)), Vector((-4.0, 0, 4.0))]
     def frosted(i):
         return math.sin(i * 0.9 * 9 / around) + 0.6 * math.sin(i * 0.37 * 9 / around + 1.0) > -0.55
+    b.tube(path, 0.9, "copper", b.segs(5, 8))
+
+    def rime(line, rough):
+        start = len(b.bm.verts)
+        b.tube([c - Vector((0, 0, 0.65)) + (c - mid - Vector((0, 0, c.z))).normalized() * 0.25 for c in line], [0.35 if k in (0, len(line) - 1) else rough(k) for k in range(len(line))], "dark", b.segs(4, 7))
+        b.stain(start, lambda c: "dfe9ea" if math.sin(c.x * 3.1 + c.z * 2.0) * math.sin(c.y * 2.7) > -0.2 else "b4cacf")
+
     start = 0
-    for i in range(1, len(path)):
-        if i == len(path) - 1 or frosted(i) != frosted(start):
-            part = path[start:i + 1]
-            cold = frosted(start)
-            thick = [(1.55 + 0.45 * math.sin(k * 1.9 + start) if 0 < k < len(part) - 1 else 1.0) if cold else 0.7 for k in range(len(part))]
-            b.tube(part, thick, "glass" if cold else "copper", b.segs(5, 10))
+    for i in range(5, len(path) - 2):
+        if i == len(path) - 3 or frosted(i) != frosted(start):
+            if start and frosted(start) and i - start > 1:
+                rime(path[start:i + 1], lambda k: 0.95 + 0.25 * math.sin(k * 2.6 + start))
             start = i
-    for k, (a, z, long) in enumerate(((-100, 17.2, 4.4), (-60, 16.6, 3.0), (-130, 13.2, 3.4), (-75, 12.8, 4.2), (-20, 15.6, 3.4), (-95, 9.4, 3.6), (-45, 8.8, 3.0))):
+    for a, z, long in ((-100, 16.6, 3.6), (-55, 15.8, 2.4), (-125, 12.6, 2.6), (-80, 12.4, 3.8), (-35, 11.8, 2.4), (-95, 8.8, 3.4)):
         x, y = mid.x + r * math.cos(math.radians(a)), mid.y + r * math.sin(math.radians(a))
-        b.lathe(along((x, y, z), (x, y, z - long)), [(0.9, 0), (0.5, long * 0.5), (0, long)], "glass", b.segs(5, 7))
-    b.lathe(at(mid.x, mid.y, 0), [(3.4, 1.5), (3.0, 2.2), (1.6, 2.7), (0, 2.9)], "glass", b.segs(8, 14))
+        b.lathe(along((x, y, z), (x, y, z - long)), [(0.45, 0), (0.3, long * 0.5), (0, long)], "glass", b.segs(4, 6))
     b.node("Move", (-6.8, 0, 11.0))
     b.lathe(forward(-6.8, -4.4, 11.0), [(1.0, -0.4), (1.0, 1.6), (0.6, 2.2)], "brass", b.segs(6, 12))
     ring(b, forward(-6.8, -6.0, 11.0), 3.2, 0.6, "brass", b.segs(12, 22), b.segs(4, 8))
@@ -352,10 +361,12 @@ def rime_rounds(b):
         a = math.pi * k / 3
         bar(b, (-6.8 - 3.2 * math.cos(a), -6.0, 11.0 - 3.2 * math.sin(a)), (-6.8 + 3.2 * math.cos(a), -6.0, 11.0 + 3.2 * math.sin(a)), 0.4, "brass", 4)
     b.node("Grow1")
-    b.lathe(at(mid.x, mid.y, 20.2), [(5.2, 0), (5.6, 0.8), (4.0, 2.0), (1.8, 2.8), (0, 3.0)], "glass", b.segs(9, 16))
-    for a, long in ((-150, 5.0), (-30, 6.4), (10, 4.4)):
-        x, y = mid.x + 5.2 * math.cos(math.radians(a)), mid.y + 5.2 * math.sin(math.radians(a))
-        b.lathe(along((x, y, 20.6), (x, y, 20.6 - long)), [(1.0, 0), (0, long)], "glass", b.segs(5, 8))
+    bar(b, (mid.x + 4.2, mid.y, 16.0), (mid.x + 4.2, mid.y, 22.0), 0.7, "copper", b.segs(5, 9))
+    ring(b, at(mid.x, mid.y, 22.2), 4.7, 0.9, "copper", b.segs(9, 18), b.segs(5, 9))
+    rime([Vector((mid.x + 4.7 * math.cos(math.radians(a)), mid.y + 4.7 * math.sin(math.radians(a)), 22.2)) for a in range(-170, 20, 24)], lambda k: 0.95 + 0.25 * math.sin(k * 2.6))
+    for a, long in ((-130, 4.0), (-75, 5.4), (-25, 3.6)):
+        x, y = mid.x + r * math.cos(math.radians(a)), mid.y + r * math.sin(math.radians(a))
+        b.lathe(along((x, y, 21.6), (x, y, 21.6 - long)), [(0.5, 0), (0, long)], "glass", b.segs(4, 6))
     b.node("Grow2")
     b.lathe(at(-9.4, 5.4, 0), [(2.1, 1.5), (2.1, 18.4, None, True), (1.1, 20.4), (0.9, 20.6, "brass"), (0.9, 22.4, "brass", True), (0.6, 22.6)], "blue", b.segs(10, 20))
 
@@ -442,7 +453,7 @@ def spiral_wave(b):
 
 
 def chain_arc(b):
-    """A surge generator: three capacitors on a leaning ladder, and the spark that leaps from ball to ball."""
+    """A surge generator: three capacitors on a leaning ladder, and the bent copper rods the charge jumps from, ball to ball."""
     foot(b, "iron", 9.2, 7.2)
     low, high = Vector((-9.0, 0, 1.4)), Vector((10.0, 0, 9.6))
     way = (high - low).normalized()
@@ -460,10 +471,13 @@ def chain_arc(b):
     b.tube([(-8.0, -5.6, 3.8), (-9.6, -6.6, 3.4), (-7.0, -6.6, 1.8)], 0.55, "rubber", b.segs(4, 8))
     b.node("Move", balls[1])
     for p, q in zip(balls, balls[1:]):
-        # Up out of one ball, over in sharp turns, down into the next, and thinner toward the end.
-        path = [(0.0, 1.4), (0.16, 4.4), (0.34, 2.8), (0.50, 5.2), (0.66, 2.6), (0.84, 3.6), (1.0, 1.2)]
-        b.tube([p.lerp(q, s) + Vector((0, -0.3, h)) for s, h in path], [0.75, 0.7, 0.65, 0.65, 0.55, 0.5, 0.35], "glass", b.segs(4, 6), worn=GLARE)
-        b.tube([p.lerp(q, 0.50) + Vector((0, -0.3, 5.0)), p.lerp(q, 0.62) + Vector((0, -0.6, 6.4)), p.lerp(q, 0.58) + Vector((0, -0.6, 7.6))], [0.45, 0.35, 0.05], "glass", 4, worn=GLARE)
+        # A copper rod soldered to one ball and bent up, over and down until it all but touches the next.
+        path = [p.lerp(q, k) + Vector((0, -0.3, h)) for k, h in ((0.0, 1.4), (0.16, 4.6), (0.34, 2.9), (0.50, 5.6), (0.62, 3.0), (0.74, 4.5), (0.80, 2.4))]
+        start = len(b.bm.verts)
+        b.tube(path, 0.6, "copper", b.segs(5, 8))
+        b.tube([path[3], path[3].lerp(path[4], 0.3) + Vector((0, -0.2, 1.7)), path[3] + Vector((0.6, -0.2, 2.6))], [0.5, 0.45, 0.3], "copper", b.segs(4, 8))
+        b.stain(start, lambda c: "3a302a" if (c - path[-1]).length < 1.2 or c.z > path[3].z - 0.6 else "6e5442" if (c - path[1]).length < 1.0 or (c - path[5]).length < 1.0 else "ab8660")
+        b.tube([path[-1], q + (path[-1] - q).normalized() * 1.7], [0.4, 0.3], "glass", 4, worn=GLARE)
     b.node("Grow1")
     porcelain(b, at(9.6, 4.0, 1.5), 17.4, 1.8)
     b.ball(at(9.6, 4.0, 20.6), 2.0, "brass", b.segs(8, 14), b.segs(5, 8))

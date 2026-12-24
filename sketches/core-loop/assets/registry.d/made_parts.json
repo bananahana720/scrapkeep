@@ -8,7 +8,7 @@
    "loader": "src/build/made_parts.gd",
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
-    "note": "One rivet as thick as an arm at welding heat, and the air hammer about to strike it. This one is drawn on the ball."
+    "note": "A rivet at welding heat, standing on its shank in an iron die that is open in front, and the air hammer right above it. This one is drawn on the ball."
    }
   },
   {
@@ -19,7 +19,7 @@
    "loader": "src/build/made_parts.gd",
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
-    "note": "One rivet as thick as an arm at welding heat, and the air hammer about to strike it. This one is drawn on the road rack, turned finer."
+    "note": "A rivet at welding heat, standing on its shank in an iron die that is open in front, and the air hammer right above it. This one is drawn on the road rack, turned finer."
    }
   },
   {
@@ -228,7 +228,7 @@
    "loader": "src/build/made_parts.gd",
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
-    "note": "An ice plant's compressor and its cold coil: frost lies thick on the pipe, with bare copper in between. This one is drawn on the ball."
+    "note": "An ice plant's compressor and its cold coil: bare copper pipe with a crust of rime along its undersides. This one is drawn on the ball."
    }
   },
   {
@@ -239,7 +239,7 @@
    "loader": "src/build/made_parts.gd",
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
-    "note": "An ice plant's compressor and its cold coil: frost lies thick on the pipe, with bare copper in between. This one is drawn on the road rack, turned finer."
+    "note": "An ice plant's compressor and its cold coil: bare copper pipe with a crust of rime along its undersides. This one is drawn on the road rack, turned finer."
    }
   },
   {
@@ -316,7 +316,7 @@
    "loader": "src/build/made_parts.gd",
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
-    "note": "A surge generator: three capacitors on a leaning ladder, and the spark that leaps from ball to ball. This one is drawn on the ball."
+    "note": "A surge generator: three capacitors on a leaning ladder, and the bent copper rods the charge jumps from, ball to ball. This one is drawn on the ball."
    }
   },
   {
@@ -327,7 +327,7 @@
    "loader": "src/build/made_parts.gd",
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
-    "note": "A surge generator: three capacitors on a leaning ladder, and the spark that leaps from ball to ball. This one is drawn on the road rack, turned finer."
+    "note": "A surge generator: three capacitors on a leaning ladder, and the bent copper rods the charge jumps from, ball to ball. This one is drawn on the road rack, turned finer."
    }
   },
   {
