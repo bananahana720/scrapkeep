@@ -45,7 +45,7 @@ export function merged(record, drawn) {
 
 async function draw(names, out) {
   const child = launch(out, {
-    size: "2560x1440",
+    size: "1920x1080",
     engine: ["--script", "res://tools/arrival_pictures.gd"],
     game: [`--out=${out}`, `--names=${names.join(",")}`],
   });

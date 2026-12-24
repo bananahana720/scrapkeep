@@ -5,7 +5,7 @@ extends "res://tools/look_walk.gd"
 #   --names=park_dam,park_pit   one boss at a time, and none beside a park
 const Record := preload("res://tools/arrival_record.gd")
 
-const DRAWN := Vector2i(2560, 1440)
+const DRAWN := Vector2i(1920, 1080)
 const SAVED := Vector2i(1280, 720)
 const QUALITY := 0.88
 # Marks that lead the player. They stand in the park, but they are not the park.
@@ -15,6 +15,7 @@ const BOSS_WAKES := 90
 const BALL_AWAY := Vector3.UP * 60.0
 const BALL_GONE := 45
 const LONGEST_FALL := 900
+const BOSS_PITCH := -0.15
 # A picture whose brightness hardly varies shows a wall, the sky or nothing.
 const LEAST_SPREAD := 0.04
 
@@ -63,25 +64,25 @@ func _run() -> void:
 	quit()
 
 
-# The ball drops in where the fight begins, and the lens turns to the middle, where the boss stands.
+# The ball drops in where the fight begins, and the lens turns to the boss.
 func _meet_boss() -> void:
 	_go_on()
 	game.flow.enter_boss(Vector3.ZERO)
 	for tick in LONGEST_FALL:
 		await physics_frame
+		_go_on()
 		if tick > 2 and game.player.state.grounded:
 			break
 	game.player.body().freeze = true
 	var boss = game.ctx.boss
-	var middle: Node3D = boss.get("pad") if boss.get("pad") != null else boss.get("arena")
-	game.camera.snap(middle.global_position - game.player.shown_position())
+	var middle: Node3D = boss.warden if boss.get("warden") != null else boss.arena
+	game.camera.snap(middle.global_position - game.player.shown_position(), BOSS_PITCH)
 	await _frames(BOSS_WAKES)
 
 
 func _shoot(name: String) -> bool:
-	var lens: Camera3D = game.camera.cam
-	var seen := lens.global_transform
-	game.camera.process_mode = Node.PROCESS_MODE_DISABLED
+	# The player's own lens would go with the ball, so another one stays in its place.
+	var lens := _stay_behind(game.camera.cam)
 	game.player.visible = false
 	game.player.reset_to(game.player.shown_position() + BALL_AWAY)
 	await _frames(BALL_GONE)
@@ -95,18 +96,32 @@ func _shoot(name: String) -> bool:
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	var picture := root.get_texture().get_image()
-	var moved := lens.global_position.distance_to(seen.origin)
 	paused = false
-	game.camera.process_mode = Node.PROCESS_MODE_INHERIT
 	picture.resize(SAVED.x, SAVED.y, Image.INTERPOLATE_LANCZOS)
 	var spread := _spread(picture)
-	print("arrival_pictures: %s stage %d camera %s brightness spread %.3f" % [name, game.run.stage, seen.origin, spread])
-	if spread < LEAST_SPREAD or moved > 0.01:
+	print("arrival_pictures: %s stage %d camera %s brightness spread %.3f" % [name, game.run.stage, lens.global_position, spread])
+	game.camera.cam.current = true
+	lens.queue_free()
+	if spread < LEAST_SPREAD:
 		picture.save_jpg(out.path_join("refused-%s.jpg" % name), QUALITY)
-		_fail("%s: %s" % [name, "the lens went with the ball" if moved > 0.01 else "the picture shows nothing"])
+		_fail("%s shows nothing" % name)
 		return false
 	picture.save_jpg(out.path_join(name + ".jpg"), QUALITY)
 	return true
+
+
+func _stay_behind(own: Camera3D) -> Camera3D:
+	var lens := Camera3D.new()
+	lens.environment = own.environment
+	lens.attributes = own.attributes
+	lens.cull_mask = own.cull_mask
+	lens.near = own.near
+	lens.far = own.far
+	lens.fov = own.fov
+	root.add_child(lens)
+	lens.global_transform = own.global_transform
+	lens.current = true
+	return lens
 
 
 static func _spread(picture: Image) -> float:
