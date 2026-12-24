@@ -160,7 +160,7 @@ const AUX_SPECS = [
 const GD_STRING_RE = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
 const CALL_RE = /\b([a-zA-Z_]\w*)\s*\(/g;
 const DOT_READ_RE =
-  /(?:([a-zA-Z_]\w*)\s*\.)?\.?([a-zA-Z_]\w*)\s*\.\s*([a-zA-Z_]\w*)\b(?!\s*\()|\.([a-zA-Z_]\w*)\b(?!\s*\()/g;
+  /(?:(?<![a-zA-Z_])|(?=\.))(?:([a-zA-Z_]\w*)\s*\.)?\.?([a-zA-Z_]\w*)\s*\.\s*([a-zA-Z_]\w*)\b(?!\s*\()|\.([a-zA-Z_]\w*)\b(?!\s*\()/g;
 const BRACKET_READ_RE =
   /(?:\b([a-zA-Z_]\w*)\s*)?(?:\[\s*["']([a-zA-Z_]\w*)["']\s*\]|\.(?:get|has|erase|has_key|get_or_add)\(\s*["']([a-zA-Z_]\w*)["'])/g;
 const REFLECT_CALL_RE =
@@ -283,18 +283,30 @@ export function parseOffDefaultOptions(tuningText) {
   return off;
 }
 
+function lineHasIdent(line, name) {
+  for (const quoted of line.matchAll(QUOTE_RE)) if (quoted[1] === name) return true;
+  for (const ident of maskLineStrings(line).matchAll(IDENT_RE)) if (ident[0] === name) return true;
+  return false;
+}
+
+function hasIdent(file, name) {
+  let found = file.identCache.get(name);
+  if (found === undefined) {
+    found =
+      name === path.basename(file.rel, ".gd") ||
+      (file.text.includes(name) &&
+        [file.preamble, ...file.funcs].some((scope) =>
+          scope.lines.some((line) => line.includes(name) && lineHasIdent(line, name)),
+        ));
+    file.identCache.set(name, found);
+  }
+  return found;
+}
+
 function scanLineInto(rawLine, scope) {
   const line = stripComment(rawLine);
   if (!line.trim()) return "";
   const masked = maskLineStrings(line);
-  if (line.includes('"') || line.includes("'")) {
-    QUOTE_RE.lastIndex = 0;
-    let q;
-    while ((q = QUOTE_RE.exec(line)) !== null) scope.idents.add(q[1]);
-  }
-  IDENT_RE.lastIndex = 0;
-  let id;
-  while ((id = IDENT_RE.exec(masked)) !== null) scope.idents.add(id[0]);
   if (line.includes("(")) {
     CALL_RE.lastIndex = 0;
     let c;
@@ -346,7 +358,7 @@ function scanLineInto(rawLine, scope) {
 }
 
 function makeScope() {
-  return { reads: new Set(), idents: new Set(), calls: new Set(), lines: [], optionGate: null };
+  return { reads: new Set(), calls: new Set(), lines: [], optionGate: null };
 }
 
 function parseGdFile(rel, rawText, offOptions) {
@@ -395,14 +407,11 @@ function parseGdFile(rel, rawText, offOptions) {
     }
   }
   const allReads = new Set(preamble.reads);
-  const allIdents = new Set(preamble.idents);
-  allIdents.add(path.basename(rel, ".gd"));
   for (const fn of funcs) {
     fn.calls.delete(fn.name);
     for (const r of fn.reads) allReads.add(r);
-    for (const id of fn.idents) allIdents.add(id);
   }
-  return { rel, preamble, funcs, preloadSet, allReads, allIdents };
+  return { rel, text: rawText, preamble, funcs, preloadSet, allReads, identCache: new Map() };
 }
 
 export function indexGdSource(sketchDir) {
@@ -593,11 +602,8 @@ export function collectTables(sketchDir) {
   return { parkFiles, parkKeys, auxGroups, coreTables };
 }
 
-function hasAlias(idents, reads, aliases) {
-  for (const a of aliases) {
-    if (reads.has(a) || idents.has(a)) return true;
-  }
-  return false;
+function hasAlias(file, aliases) {
+  return aliases.some((name) => file.allReads.has(name) || hasIdent(file, name));
 }
 
 function parentLineHasKey(lines, pKey, k) {
@@ -634,9 +640,7 @@ function classifyReaders({
   for (const file of cands) {
     if (excludeRel && file.rel === excludeRel) continue;
     const fileOk =
-      !aliases.length ||
-      hasAlias(file.allIdents, file.allReads, aliases) ||
-      (excludeRel && file.preloadSet.has(excludeRel));
+      !aliases.length || hasAlias(file, aliases) || (excludeRel && file.preloadSet.has(excludeRel));
     if (requireAlias && !fileOk) continue;
     if (
       !requireParent &&
@@ -791,10 +795,18 @@ function checkParkAndAuxKeys(parkKeys, auxGroups, index, skipIds) {
       );
     }
   }
-  const AUX_META_SKIP = new Set(["schema", "ball_radius_m", "glbs", "limit_m", "split_h_m"]);
+  const AUX_META_SKIP = new Set([
+    "schema",
+    "ball_radius_m",
+    "glbs",
+    "limit_m",
+    "measured",
+    "split_h_m",
+  ]);
   for (const grp of auxGroups) {
     for (const entry of [...grp.keys.values()].sort((a, b) => a.path.localeCompare(b.path))) {
       if (NOTES_KEYS.has(entry.key) || AUX_META_SKIP.has(entry.key)) continue;
+      if (AUX_META_SKIP.has(entry.path.split(".")[0])) continue;
       if (grp.label.includes("props/") && (entry.key === "pin" || entry.path === "spots[].near"))
         continue;
       const res = classifyReaders({ key: entry.key, parentKey: "", aliases: grp.aliases, index });

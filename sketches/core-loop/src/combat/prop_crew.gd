@@ -139,8 +139,6 @@ func _build_body(parts: Dictionary) -> void:
 	_roof_rest = _roof.position
 	add_child(_roof)
 	for part in parts.meshes:
-		if part.mesh != null and part.mesh.has_meta("bake_safe"):
-			part.mesh.remove_meta("bake_safe")
 		var mi := MeshInstance3D.new()
 		mi.name = part.name
 		mi.mesh = part.mesh

@@ -58,6 +58,9 @@ func _run() -> void:
 	var clear := Rect2(mark.end + Vector2(5.0, 5.0), Vector2(20.0, 20.0))
 	_t.eq("one beside it stays where it is", BossSpot.over_mark(clear, mark), clear)
 	_hold(away, 0.5, 0.0)
+	_t.check("the open mark gives way to a find's words", BossSpot.over_words(mark, [mark.grow(-4.0)] as Array[Rect2], false))
+	var beside: Array[Rect2] = [Rect2(mark.end.x + 6.0, mark.position.y, 200.0, 60.0)]
+	_t.check("and comes back only well clear of them", not BossSpot.over_words(mark, beside, false) and BossSpot.over_words(mark, beside, true))
 	_t.check("a guard ring takes no room from a plate", not _spot.mark_box().has_area())
 	for node in [_cam, _boss, _spot]:
 		node.free()

@@ -194,7 +194,7 @@ static func _read_parks_together(table) -> Dictionary:
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var parks := {}
 	for n in ids.size():
-		if read[n] != null and read[n].ok:
+		if is_instance_valid(read[n]) and read[n].ok:
 			parks[ids[n]] = read[n]
 	return parks
 
@@ -298,6 +298,23 @@ func prepare(index: int) -> void:
 	_build_park_stage(i, worker_builds())
 
 
+# A run is over and only its last picture still stands. The first park is built behind it, in the place of
+# the park that would have come next.
+func prepare_new_run() -> void:
+	if not _is_park[0] or _roots[0] != null or _parent == null or not worker_builds():
+		return
+	for i in _roots.size():
+		if _roots[i] != null and _is_park[i] and i != stage - 1:
+			_free_stage(i)
+	prepare(1)
+	_grounds[0].build_while_held()
+
+
+# On its way in the background. Whoever enters it now waits for the rest with the game frozen.
+func under_way(index: int) -> bool:
+	return _roots[_index(index)] != null and not is_ready(index)
+
+
 static func worker_builds() -> bool:
 	return threaded_in_bot_runs or not SimClock.ticks
 
@@ -375,7 +392,8 @@ func _on_park_built(i: int) -> void:
 		var sites: Array = maps[i].park.park_rows.filter(func(site): return site.id == row.site and bool(site.hole))
 		if sites.is_empty():
 			continue
-		var roof := EventGround.cave_roof(_heights[i], _holes[i], sites[0], _roots[i])
+		var roof := EventGround.cave_roof(_heights[i], _holes[i], sites[0], _roots[i], ParkTerrain.loose_ground_material(String(maps[i].park.map)),
+				float(row.effect.depth_m))
 		roof.body.name = "CaveRoof_" + row.id
 		_cave_roofs[i][row.id] = roof
 		for cell: Vector2i in roof.baseline.cells:
@@ -721,8 +739,8 @@ func _bind_samples() -> void:
 	_sample_grid = _heights[i]
 	_sample_holes = _holes[i] if _holes[i].has(1) else PackedByteArray()
 	_sample_under = _under[i]
-	var roofs = _cave_roofs.get(i)
-	_sample_roofs = roofs != null and not roofs.is_empty()
+	var roofs: Dictionary = _cave_roofs.get(i, {})
+	_sample_roofs = not roofs.is_empty()
 	_sample_tubes = _tubes.get(i, [])
 
 
@@ -1245,8 +1263,8 @@ static func floor_from_parts(parts: Dictionary, x: float, z: float) -> float:
 
 
 func _floor(i: int, x: float, z: float) -> float:
-	var roofs = _cave_roofs.get(i)
-	if roofs != null and not roofs.is_empty():
+	var roofs: Dictionary = _cave_roofs.get(i, {})
+	if not roofs.is_empty():
 		var roof_y := -INF
 		for id in roofs:
 			roof_y = maxf(roof_y, roofs[id].surface.height(Vector2(x, z)))
@@ -1259,7 +1277,7 @@ static func retained_park_height(heights: PackedFloat32Array, holes: PackedByteA
 	var grid := Vector2((x + ParkTerrain.HALF) / ParkTerrain.STEP, (z + ParkTerrain.HALF) / ParkTerrain.STEP)
 	var cell := Vector2i(floori(grid.x), floori(grid.y))
 	var result := -INF
-	for delta in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]:
+	for delta: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]:
 		var at: Vector2i = cell + delta
 		if at.x < 0 or at.y < 0 or at.x >= ParkTerrain.CELLS or at.y >= ParkTerrain.CELLS:
 			continue

@@ -18,6 +18,7 @@ const Density := preload("res://src/presentation/density.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
@@ -63,6 +64,7 @@ const PIP_HEIGHT := 2.5
 const KILL_MARK_M := 3.0
 ## The combo ring stands about two machines wide, so the machine inside it stays in sight.
 const FUSION_MARK_MAX_M := 3.2
+const BREAK_RING := "break_ring"
 const SHOCKWAVE_MIN_SPEED := 14.0
 const SHOCKWAVE_FULL_SPEED := 36.0
 const FUSION_SIGNATURES := {
@@ -284,8 +286,8 @@ func setup(ctx_ref, staged := false) -> void:
 	SignalWire.listen(events, "enemy_killed", _on_wreck)
 	events.scrap_collected.connect(_on_scrap)
 	SignalWire.listen(events, "cogs_collected", _on_cogs)
-	events.part_gained.connect(func(_id: String, source: String):
-		if source != StartPicks.SOURCE:
+	events.part_gained.connect(func(id: String, source: String):
+		if source != StartPicks.SOURCE and not (ctx.get("run") != null and Hunts.closes(id, ctx.run.parts)):
 			glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5))
 	events.milestone_won.connect(func(_id: String): glyph("milestone_won", player.shown_position() + Vector3.UP * 2.5, 0.5, 1.6, 0.7))
 	events.launched.connect(func(v: Vector3):
@@ -311,6 +313,7 @@ func wire_optional() -> void:
 	SignalWire.listen(events, "core_gained", _on_core)
 	SignalWire.listen(events, "synergy_discovered", _on_synergy)
 	SignalWire.listen(events, "cause_armed", _on_cause_armed)
+	SignalWire.listen(events, "hunt_closed", _on_hunt_closed)
 	SignalWire.listen(events, "cause_fired", _on_cause_fired)
 	SignalWire.listen(events, "element_resolved", _on_element)
 	SignalWire.listen(events, "interact_armed", _on_interact_armed)
@@ -392,7 +395,13 @@ func _on_core(_source: String, at: Vector3, _count: int) -> void:
 	glyph("core_gained", at + Vector3.UP * 0.2, 0.6, 3.0, 0.45, Vector3.UP, "ring")
 
 
+func _on_hunt_closed(pair_id: String) -> void:
+	burst("fountain", ctx.build.arrival_point(Hunts.halves(pair_id)[1]), EventKinds.color("hunt_closed"), HUNT_SPARKS)
+
+
 func _on_synergy(id: String, category: String, _first_time: bool) -> void:
+	if Hunts.has(id):
+		return
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
 	if Engine.is_in_physics_frame() and ((_root_cached != null and bool(_root_cached.get_meta("horde_active", false))) or (ctx != null and ctx.flow != null and ctx.flow.in_play())):
@@ -402,6 +411,7 @@ func _on_synergy(id: String, category: String, _first_time: bool) -> void:
 
 
 const ARMED_SECONDS := 0.6
+const HUNT_SPARKS := 24
 
 
 func _on_cause_armed(id: String) -> void:
@@ -529,8 +539,11 @@ func impact_shockwave(at: Vector3, speed: float, normal := Vector3.UP, tint := C
 		kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
 		kill_mark.shockwave(at + axis * 0.25, radius, primary, accent, governed)
 	glyph("shockwave_glyph", at + axis * 0.14, 0.9, radius * 1.18, lerpf(0.24, 0.36, intensity), axis, "ring", primary)
-	glyph("shockwave_glyph", at + axis * 0.65, 0.55, radius * 0.72, lerpf(0.18, 0.28, intensity), Vector3.ZERO, "star", accent)
-	if intensity >= 0.45 and not (camera != null and camera.get("reduced_motion") == true):
+	# What breaks flies as pieces of itself. A star of steel and sparks over it would say metal.
+	var bare := kind == BREAK_RING
+	if not bare:
+		glyph("shockwave_glyph", at + axis * 0.65, 0.55, radius * 0.72, lerpf(0.18, 0.28, intensity), Vector3.ZERO, "star", accent)
+	if not bare and intensity >= 0.45 and not (camera != null and camera.get("reduced_motion") == true):
 		var arc_tint := Palette.ARC.lerp(primary, 0.28)
 		var base_right := Vector3.RIGHT if absf(axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
 		base_right = (base_right - axis * base_right.dot(axis)).normalized()
@@ -1890,7 +1903,7 @@ func _on_world_fact_fx(kind: String, at: Vector3) -> void:
 	if not FxLibrary.effects(kind).is_empty() and kind != "breach_opened":
 		play_fx(kind, at)
 	if kind in ["wall_crumbled", "piece_shattered"]:
-		impact_shockwave(at, 26.0, Vector3.UP, Palette.COPPER, "shatter_shockwave")
+		impact_shockwave(at, 26.0, Vector3.UP, Palette.COPPER, BREAK_RING)
 
 
 func stop_embers() -> void:
@@ -2083,6 +2096,7 @@ static func warm_views() -> Array[Node3D]:
 	var glass := RollGlass.new()
 	glass.show_speed(12.0, false)
 	out.append(glass)
+	out.append_array(RollContact.warm_views())
 	for kind in BURSTS:
 		var spec: Dictionary = BURSTS[kind]
 		var look: String = BURST_LOOKS[kind]
@@ -2302,8 +2316,8 @@ func _draw_pips(delta: float) -> void:
 
 
 # On the ball, toward where a blow came from. True when this blow is the one shown.
-func hit_scrape(way: Vector3, amount: float, big: bool) -> bool:
-	if scrape == null or not scrape.strike(way, amount, big):
+func hit_scrape(way: Vector3, amount: float, big: bool, level: int) -> bool:
+	if scrape == null or not scrape.strike(way, amount, big, level):
 		return false
 	spawned["hit_scrape"] = spawned.get("hit_scrape", 0) + 1
 	return true

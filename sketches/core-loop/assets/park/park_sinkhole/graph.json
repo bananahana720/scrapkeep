@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "09b287e85dc085340ce2f8c6e12e4ef065cbe1e1a4c48fdcfdd0af24fd8cc9fe",
+  "bake_sha256": "6522f5267eb5daa035b56af58f95461fe9e292239ecfcde7d03cfdd5af646b70",
   "beacon_ok": true,
   "breaches": [
     {
@@ -21,10 +21,10 @@
       "rule": "door_to_door"
     }
   ],
-  "bytes": 932181,
+  "bytes": 932192,
   "edges": 305615,
   "files": {
-    "deposits.bin": "71cc472fdcba206f228ba656bf25d1e1a51a4b5a11d165c2a59ec999994da03f"
+    "deposits.bin": "4131bbbfca161dba492a7b28349a61e598dcd6f84433c13baa9d66e17722bdd6"
   },
   "first_failed": "",
   "flags": {
@@ -37,13 +37,13 @@
   },
   "full_visit_m": 1563,
   "full_visit_ratio": "1.463",
-  "graph_sha256": "c16043c0ae2965d94d0ee734d1f24a1c8f6bdfae6face7abb43d717206878d43",
+  "graph_sha256": "bf86c42af136df42c0404203a649915a25440c14ab846f29457b3333b0ade3bc",
   "line_errors": [],
   "line_path_nodes": 98,
   "longest_est_m": 2458,
   "map": "park_sinkhole",
   "nodes": 40426,
-  "park_sha256": "c7ad2d78dce0a085df40ad840b31afefd48e6853873b16494f19f1ff68eee0f9",
+  "park_sha256": "06681d97871972ee0f4277251c3339ff5dfef84a12a94decf5cbd3523c1592e1",
   "pockets": [
     {
       "clear_ring": [],
@@ -250,7 +250,7 @@
       "value": 1.463
     }
   ],
-  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
+  "tool_sha256": "85d884593fdf0665a055eb9ff448f089fde2d2a60e29eb84862787692bb438a1",
   "zones": {
     "anchors": [
       {

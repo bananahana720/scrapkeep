@@ -61,7 +61,6 @@ func on_ride_fact(fact: String) -> void:
 
 func step(delta: float, terrain: bool) -> void:
 	var game = driver.game
-	driver.clear_welcome_ring()
 	var ball: Vector3 = game.player.ball_position()
 	if not is_same(_note_ref, driver.note()):
 		_note_ref = driver.note()

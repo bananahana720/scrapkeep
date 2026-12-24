@@ -113,11 +113,16 @@ const ROWS := {
 	"haulage_bed": {"family": "grind_lines", "budget": "park_large"},
 }
 
+## Ground that rises this much under one face of a draped piece, and this steeply, is a step in the rock.
+const TORN_RISE_M := 0.5
+const TORN_SLOPE := 1.1
+const STONE_MOST_M := 8.0
 const DRAPED := ["lava_channel", "lava_wash", "lava_wash_short", "gallery_wash", "drift_wash"]
 const WASH_VARIANTS := ["lava_wash", "gallery_wash", "drift_wash"]
 # The channel's cooling lava marks the line, so its painted road edge stays off.
 # The spire's stains were made for a smooth shaft and would hang in the air before its rock.
-const SHELLS_LEFT_OUT := ["lava_channel_detail2", "landmark_spire_detail2"]
+# The drift's props and the plates on them stood in rows along an open road and held up nothing.
+const SHELLS_LEFT_OUT := ["lava_channel_detail2", "landmark_spire_detail2", "drift_wash_detail1", "drift_wash_detail2"]
 
 const ELEMENT_FACTS := {
 	"half_pipe": "ride_chute", "flow_line": "ride_chute", "tunnel": "ride_chute",
@@ -151,13 +156,6 @@ const ANCHOR_STAND_MIN_M := 60.0
 const ANCHOR_STAND_GAP_M := 12.0
 const ANCHOR_KITS := ["anchor_hoodoo", "anchor_basalt", "anchor_timber", "anchor_saguaro", "anchor_cairn"]
 const ANCHOR_VARIANTS := ["a", "b", "c"]
-const ANCHOR_VISUAL_OVERRIDES := {
-	"anchor_hoodoo": [
-		"res://assets/models/rubble/w1_spire_a.glb",
-		"res://assets/models/rubble/w1_spire_b.glb",
-		"res://assets/models/rubble/w1_spire_c.glb",
-	],
-}
 const OVER_GREYBOX := ["isle_adit_portal", "isle_tram_head", "isle_keel_rib", "isle_ride_wash_west", "isle_ride_fin_chute"]
 const ANCHOR_AUTHORED_M := 10.0
 const DROP_IN := "drop_in"
@@ -830,26 +828,92 @@ static func drape(node: Node3D, row: Dictionary, at_origin: Transform3D, ground:
 		if mesh == null:
 			continue
 		var out := ArrayMesh.new()
+		var overrides := []
 		for i in mesh.get_surface_count():
 			var arrays := mesh.surface_get_arrays(i)
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var beds := PackedVector3Array()
+			beds.resize(verts.size())
 			for k in verts.size():
 				var v := view.transform * verts[k]
 				var p := back * v
 				var w := frame * v
-				v.y = float(ground.call(w.x, w.z)) - frame.origin.y + p.y - wash_profile(p.x, width, depth)
+				w.y = float(ground.call(w.x, w.z))
+				beds[k] = w
+				v.y = w.y - frame.origin.y + p.y - wash_profile(p.x, width, depth)
 				verts[k] = v
 			arrays[Mesh.ARRAY_VERTEX] = verts
+			if arrays[Mesh.ARRAY_INDEX] != null:
+				arrays[Mesh.ARRAY_INDEX] = untorn(arrays[Mesh.ARRAY_INDEX], beds,
+					String(view.name).contains("_levee") or String(view.name).contains("_detail"))
+				if (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+					continue
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			out.surface_set_material(i, mesh.surface_get_material(i))
-		var overrides := []
-		for i in mesh.get_surface_count():
+			out.surface_set_material(out.get_surface_count() - 1, mesh.surface_get_material(i))
 			overrides.append(view.get_surface_override_material(i))
 		view.mesh = out
 		for i in overrides.size():
 			if overrides[i] != null:
 				view.set_surface_override_material(i, overrides[i])
 		view.transform = Transform3D.IDENTITY
+
+
+## The faces of a draped piece that lie on ground a road can lie on. Over a step in the rock the drape pulls a face into
+## a hanging shard, so it goes; of a loose stone among `stones` the whole stone goes. `beds` holds the ground under every corner.
+static func untorn(faces: PackedInt32Array, beds: PackedVector3Array, stones: bool) -> PackedInt32Array:
+	var torn := PackedInt32Array()
+	for t in range(0, faces.size(), 3):
+		var a := beds[faces[t]]
+		var b := beds[faces[t + 1]]
+		var c := beds[faces[t + 2]]
+		var rise := maxf(a.y, maxf(b.y, c.y)) - minf(a.y, minf(b.y, c.y))
+		if rise < TORN_RISE_M:
+			continue
+		var run := maxf(Vector2(a.x - b.x, a.z - b.z).length(), maxf(Vector2(b.x - c.x, b.z - c.z).length(), Vector2(c.x - a.x, c.z - a.z).length()))
+		if rise > run * TORN_SLOPE:
+			torn.append(t)
+	if torn.is_empty():
+		return faces
+	var gone := {}
+	for t in torn:
+		gone[t] = true
+	if stones:
+		# Corners in the same place belong to the same stone, also where the faces keep corners of their own.
+		var spots := {}
+		var stone := PackedInt32Array()
+		stone.resize(beds.size())
+		for k in beds.size():
+			stone[k] = spots.get_or_add(Vector2(beds[k].x, beds[k].z).snapped(Vector2.ONE * 0.01), k)
+		for t in range(0, faces.size(), 3):
+			var root := _stone_of(stone, faces[t])
+			for k in [faces[t + 1], faces[t + 2]]:
+				stone[_stone_of(stone, k)] = root
+		var wide := {}
+		for k in beds.size():
+			var at := Vector2(beds[k].x, beds[k].z)
+			var root := _stone_of(stone, k)
+			wide[root] = (wide.get(root, Rect2(at, Vector2.ZERO)) as Rect2).expand(at)
+		var broken := {}
+		for t in torn:
+			var root := _stone_of(stone, faces[t])
+			# The bank of rubble under the stones runs the whole length of the road. It only loses its torn faces.
+			if (wide[root] as Rect2).size.length() < STONE_MOST_M:
+				broken[root] = true
+		for t in range(0, faces.size(), 3):
+			if broken.has(_stone_of(stone, faces[t])):
+				gone[t] = true
+	var kept := PackedInt32Array()
+	for t in range(0, faces.size(), 3):
+		if not gone.has(t):
+			kept.append_array([faces[t], faces[t + 1], faces[t + 2]])
+	return kept
+
+
+static func _stone_of(stone: PackedInt32Array, k: int) -> int:
+	while stone[k] != k:
+		stone[k] = stone[stone[k]]
+		k = stone[k]
+	return k
 
 
 static func place_greybox(row: Dictionary, element: String, parent: Node3D, ground := Callable(), publish := Callable()) -> Node3D:
@@ -1129,7 +1193,7 @@ static func clear_zones(park: Dictionary) -> Array:
 		ends[row["id"]] = [_v2(row["at"]) - half, _v2(row["at"]) + half]
 		if is_anchor_field(row):
 			fields[row.id] = _zone(row)
-		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park) and not is_deck(row):
+		elif not String(row["element"]) in ["ground", "anchor_field"] and not spans_park(row, park) and not is_deck(row):
 			out.append(_zone(row))
 	for row: Dictionary in park.get("activity_rows", []):
 		places[row["id"]] = [_v2(row["at"])]
@@ -1151,7 +1215,7 @@ static func clear_zones(park: Dictionary) -> Array:
 		var chain: Array = pair[0]
 		var at: Dictionary = pair[1]
 		for k in range(1, chain.size()):
-			if not at.has(chain[k - 1]) or not at.has(chain[k]) or chain[k - 1] == chain[k]:
+			if not at.has(chain[k - 1]) or not at.has(chain[k]) or String(chain[k - 1]) == String(chain[k]):
 				continue
 			var best := INF
 			var leg := []
@@ -1167,13 +1231,13 @@ static func clear_zones(park: Dictionary) -> Array:
 
 # A canvas deck over open sky is the ground there, not a feature to keep clear.
 static func is_deck(row: Dictionary) -> bool:
-	return row["element"] == "sky_island" and String(row.get("stamp", "")) == "canopy"
+	return String(row["element"]) == "sky_island" and String(row.get("stamp", "")) == "canopy"
 
 
 static func spans_park(row: Dictionary, park: Dictionary) -> bool:
 	var recipe := String(row.get("recipe", ""))
 	var band := row.has("edge_kit") or recipe == "" or recipe == SCATTER_DRESSED or recipe.begins_with(GREYBOX) or recipe.begins_with("mesa_shelf_edge")
-	if not park.has("play_rect") or not band or String(row.get("stamp", "")) == "" or row.get("y") != null:
+	if not park.has("play_rect") or not band or String(row.get("stamp", "")) == "" or typeof(row.get("y")) != TYPE_NIL:
 		return false
 	var rect: Array = park["play_rect"]
 	var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
@@ -1231,7 +1295,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 	var radius := Vector2(half_l, half_w).length() + ANCHOR_POST_M + ANCHOR_STAND_JITTER_M
 	for id in fields:
 		var field: Dictionary = fields[id]
-		if id != row.get("id") and at.distance_to(field.at) <= radius + field.size.length() * 0.5:
+		if String(id) != String(row.get("id", "")) and at.distance_to(field.at) <= radius + (field.size as Vector2).length() * 0.5:
 			neighbours.append(field)
 	var open := OPEN_STANDS.has(row.get("landform", ""))
 	var rng := RandomNumberGenerator.new()
@@ -1240,7 +1304,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 	var order: Array[Vector2i] = []
 	for j in rows + 1:
 		var lz := -rows * pitch * 0.5 + j * pitch
-		var lx := -cols * pitch * 0.5 + (pitch * 0.5 if j % 2 == 1 else 0.0)
+		var lx := -cols * pitch * 0.5 + (pitch * 0.5 if (j & 1) == 1 else 0.0)
 		var c := 0
 		while lx <= half_w + 0.001:
 			var p := at + across * lx + along * lz
@@ -1254,7 +1318,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 		var p: Vector2 = spot[0]
 		var turn := rng.randf() * TAU
 		var reach := sqrt(rng.randf()) * ANCHOR_STAND_JITTER_M * clampf(float(spot[2]) / pitch, 0.0, 1.0)
-		if not spot[1]:
+		if not bool(spot[1]):
 			continue
 		var moved := p + Vector2(cos(turn), sin(turn)) * reach
 		var shared := open and in_clear(neighbours, p, ANCHOR_POST_M + ANCHOR_STAND_JITTER_M)
@@ -1324,7 +1388,7 @@ static func field_posts(rows: Array, zones: Array) -> Dictionary:
 				var cell := Vector2i(floori(p.x / ANCHOR_POST_M), floori(p.y / ANCHOR_POST_M))
 				mine[cell] = (mine.get(cell, []) as Array) + [p]
 		for cell: Vector2i in mine:
-			kept[cell] = (kept.get(cell, []) as Array) + mine[cell]
+			kept[cell] = (kept.get(cell, []) as Array) + (mine[cell] as Array)
 		out[i] = posts
 	var by_row := {}
 	for i: int in all:
@@ -1333,10 +1397,10 @@ static func field_posts(rows: Array, zones: Array) -> Dictionary:
 
 
 static func _stand_neighbours(spots: Dictionary, key: Vector2i) -> bool:
-	var shift := 0 if key.x % 2 == 1 else -1
+	var shift := 0 if (key.x & 1) == 1 else -1
 	for n: Vector2i in [Vector2i(key.x, key.y - 1), Vector2i(key.x, key.y + 1), Vector2i(key.x - 1, key.y + shift),
 			Vector2i(key.x - 1, key.y + shift + 1), Vector2i(key.x + 1, key.y + shift), Vector2i(key.x + 1, key.y + shift + 1)]:
-		if spots.has(n) and not spots[n][1]:
+		if spots.has(n) and not bool(spots[n][1]):
 			return false
 	return true
 
@@ -1364,18 +1428,6 @@ static func anchor_paths(recipe: String) -> Array:
 	if not ANCHOR_KITS.has(recipe):
 		return []
 	return ANCHOR_VARIANTS.map(func(v: String) -> String: return GLB_DIR + recipe + "_" + v + ".glb")
-
-
-static func has_anchor_visual_override(recipe: String) -> bool:
-	var paths_arr: Array = ANCHOR_VISUAL_OVERRIDES.get(recipe, [])
-	return not paths_arr.is_empty() and paths_arr.all(func(p: String) -> bool: return ResourceLoader.exists(p))
-
-
-static func _anchor_visual_path(recipe: String, variant: int) -> String:
-	if has_anchor_visual_override(recipe):
-		var paths_arr: Array = ANCHOR_VISUAL_OVERRIDES[recipe]
-		return String(paths_arr[variant % paths_arr.size()])
-	return anchor_paths(recipe)[variant]
 
 
 static func _add_shape(body: CollisionObject3D, shape: Shape3D, at: Transform3D) -> void:
@@ -1486,7 +1538,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		var variant := (anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()
 		var fit := anchor_fit_boxes(row, variant) if kit else []
 		var hulls := anchor_hulls(row, fit, variant) if not fit.is_empty() else []
-		var post := _anchor_mesh(_anchor_visual_path(recipe, variant), recipe) if kit else []
+		var post := _anchor_mesh(anchor_paths(recipe)[variant], recipe) if kit else []
 		variants.append({"fit": fit, "hulls": hulls, "boxes": {}, "post": post})
 	for k in posts.size():
 		var p: Vector2 = posts[k]
@@ -2033,7 +2085,7 @@ static func stands_in(row: Dictionary) -> bool:
 
 static func _wash_variant_path(row: Dictionary, recipe: String) -> String:
 	var at: Array = row.get("at", [0.0, 0.0])
-	var idx := absi(roundi(float(at[0]) * 7.0 + float(at[1]) * 13.0)) % 4
+	var idx := posmod(absi(roundi(float(at[0]) * 7.0 + float(at[1]) * 13.0)), 4)
 	if idx == 0:
 		return ""
 	var candidate := GLB_DIR + "%s_v%d.glb" % [recipe, idx]

@@ -68,7 +68,7 @@ C = {
     "verdigris": "5f8a7c", "rust": "8a5a44", "bone": "d2c5a5", "soil": "6a5a42",
     "leaf": "6f7f4a", "leaf_dark": "4f5e38", "dry_grass": "a39a64",
 }
-BANNED = {"ff5a3c", "9dff3c", "8bf0d3"}
+BANNED = {"ff3420", "ff5a3c", "9dff3c", "8bf0d3"}
 BANNED_NEAR = 0.08
 WARN = {"e5a044", "b77843", "d9b44a"}
 
@@ -110,7 +110,7 @@ def check_colour(c, quiet=False):
 def _selftest_colours():
     for ok in ("d9b44a", "e5a044", "b77843", "6f7f4a"):
         check_colour(ok, quiet=True)
-    for bad in ("ff5a3c", "9dff3c", "8bf0d3", "ff3a20", "ff8a1c", "f95a3c", "9bff3a", "8bf0d8", "90f0d0"):
+    for bad in ("ff3420", "ff5a3c", "9dff3c", "8bf0d3", "ff3a20", "ff8a1c", "f95a3c", "9bff3a", "8bf0d8", "90f0d0"):
         try:
             check_colour(bad, quiet=True)
         except ValueError:

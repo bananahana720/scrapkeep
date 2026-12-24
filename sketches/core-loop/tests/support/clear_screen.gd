@@ -29,3 +29,11 @@ static func arrived(game) -> void:
 		lessons.profile.add_use("roll")
 	lessons.new_run()
 	game.hud.launch_card.hide()
+
+
+# No new sign comes up while the ball is thrown or fast (screen_busy.gd settling, hud.gd place_prompts), and
+# a run begins with the drop in. For a test about where signs stand: the ball holds still from the next frame.
+static func hold_ball(game, on := true) -> void:
+	game.player.body().freeze = on
+	if on:
+		game.player.state.velocity = Vector3.ZERO

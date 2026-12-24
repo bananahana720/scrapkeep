@@ -19,13 +19,17 @@ const FLOATS := 12
 const LANE_BAND_M := 0.12
 
 
+## Batches whose instances lie on the ground, so that they go down with it where it falls in.
+const ON_GROUND := &"lies_on_ground"
+
+
 static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = "GroundScatter"
 	for row: Dictionary in map.scatter["kit"]:
 		var source := _source(row["mesh"])
 		if source.is_empty():
-			push_warning("scatter: %s has no mesh, the row stays out" % row["mesh"])
+			push_warning("scatter: %s has no mesh, the row stays out" % String(row["mesh"]))
 			continue
 		var xfs := transforms(row, map, ground, source["aabb"])
 		var multi := MultiMesh.new()
@@ -53,7 +57,8 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 			origins.append(xfs[i].origin)
 		multi.buffer = buffer
 		var view := MultiMeshInstance3D.new()
-		view.name = "Scatter_%s" % row["seed"]
+		view.name = "Scatter_%s" % str(row["seed"])
+		view.add_to_group(ON_GROUND)
 		view.multimesh = multi
 		# Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
 		view.set_meta("instance_buffer", buffer)
@@ -173,10 +178,11 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 	var count := int(float(row["density"]) * rect.get_area() / 100.0)
 	var scale_range: Vector2 = row["scale"]
 	var clump := _clumps(map)
-	if field == null and not clump.is_empty():
-		field = _clump_field(clump)
-	if not clump.is_empty():
+	var clumped := not clump.is_empty()
+	if clumped:
 		count = int(count / float(clump["keep"]))
+		if not is_instance_valid(field):
+			field = _clump_field(clump)
 	for i in count:
 		var x := rng.randf_range(rect.position.x, rect.end.x)
 		var z := rng.randf_range(rect.position.y, rect.end.y)
@@ -185,7 +191,7 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 		var tilt := rng.randf_range(-0.25, 0.25)
 		if x >= rect.end.x or z >= rect.end.y:
 			continue
-		if field != null and rng.randf() > _clump_keep(clump, field, x, z):
+		if clumped and rng.randf() > _clump_keep(clump, field, x, z):
 			continue
 		if _kept_clear(keeps, Vector2(x, z)) or _kept_out(keep_out, Vector2(x, z)):
 			continue
@@ -201,7 +207,7 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 
 
 const CLUMPS := {
-	"park_dam": {"seed": 1871, "frequency": 1.0 / 70.0, "keep": 0.36, "gain": 1.6},
+	"park_dam": {"seed": 1871, "frequency": 1.0 / 70.0, "keep": 0.36, "gain": 0.5},
 }
 
 
@@ -318,7 +324,9 @@ class Placement extends RefCounted:
 	var worker_chunks := 0
 	var lane_mask := {}
 	var field: FastNoiseLite
+	var _on_lanes := false
 	var _mask_done := false
+	var _spots: Array[Vector2i] = []
 	var _lock := Mutex.new()
 
 	func _init(park, floor_at: Callable) -> void:
@@ -326,17 +334,22 @@ class Placement extends RefCounted:
 		ground = floor_at
 		field = Self._clump_field(Self._clumps(map))
 		results.resize(Tiles.TILE_COUNT)
+		_on_lanes = map.get("park") != null and map.get("path") != null
+		for c in Tiles.TILE_COUNT:
+			_spots.append(Vector2i(c % Tiles.TILES_PER_SIDE, c / Tiles.TILES_PER_SIDE))
 
+	# Several workers run this and all it calls at once. Godot 4.7.2 crashes when two threads meet in the first run of an
+	# operator on anything but declared built-in types (`object == null` is one), or of `/` and `%` on whole numbers.
 	func build(c: int) -> void:
 		_lock.lock()
 		if not _mask_done:
 			_mask_done = true
-			if map.get("park") != null and map.get("path") != null:
+			if _on_lanes:
 				lane_mask = map.scatter["lane_mask"] if map.scatter.has("lane_mask") else ParkMapScript.lane_mask_for(map.path, map.park)
 		if OS.get_thread_caller_id() != OS.get_main_thread_id():
 			worker_chunks += 1
 		_lock.unlock()
-		results[c] = Self.chunk_batches(rows, map, ground, c % Tiles.TILES_PER_SIDE, c / Tiles.TILES_PER_SIDE, lane_mask, field)
+		results[c] = Self.chunk_batches(rows, map, ground, _spots[c].x, _spots[c].y, lane_mask, field)
 
 
 class Chunked extends Node3D:
@@ -559,6 +572,7 @@ class Chunked extends Node3D:
 			view.multimesh = multi
 			view.visibility_range_end = float(Rows.RANGE.get(data["kind"], 0.0))
 			view.set_meta("kind", data["kind"])
+			view.add_to_group(ON_GROUND)
 			# Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
 			view.set_meta("instance_buffer", buffer)
 			view.set_meta("origins", data["origins"])
@@ -612,21 +626,21 @@ static func _source(spec: String) -> Dictionary:
 
 
 static func _scene_source(packed: PackedScene) -> Dictionary:
-	if packed == null:
+	if not is_instance_valid(packed):
 		return {}
 	var scene := packed.instantiate()
 	var found := {}
 	for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-		if view.mesh != null and view.mesh.get_surface_count() > 0:
+		if is_instance_valid(view.mesh) and view.mesh.get_surface_count() > 0:
 			found = _found(view.mesh, RecipeProps.relative_transform(view, scene))
 			break
 	scene.free()
 	return found
 
 
-static func _found(mesh: Mesh, local: Transform3D) -> Dictionary:
-	var arrays := mesh.surface_get_arrays(0)
-	return {"mesh": mesh, "local": local, "aabb": local * mesh.get_aabb(), "verts": (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()}
+# Asks for the count alone: reading the arrays would copy the mesh back from the graphics card and wait for it.
+static func _found(mesh: ArrayMesh, local: Transform3D) -> Dictionary:
+	return {"mesh": mesh, "local": local, "aabb": local * mesh.get_aabb(), "verts": mesh.surface_get_array_len(0)}
 
 
 static func coil_mesh() -> ArrayMesh:
@@ -639,7 +653,7 @@ static func coil_mesh() -> ArrayMesh:
 		path.append(Vector3(cos(a) * r, 0.07 * (t / COIL_TURNS - 0.5), sin(a) * r))
 	var last := path[path.size() - 1]
 	var along := Vector3(-sin(TAU * COIL_TURNS), 0.0, cos(TAU * COIL_TURNS))
-	for k in [1, 2]:
+	for k: int in [1, 2]:
 		path.append(Vector3(last.x, -0.035, last.z) + along * 0.22 * k)
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -658,18 +672,18 @@ static func coil_mesh() -> ArrayMesh:
 	for k in path.size() - 1:
 		for j in COIL_SIDES:
 			var a := k * COIL_SIDES + j
-			var b := k * COIL_SIDES + (j + 1) % COIL_SIDES
+			var b := k * COIL_SIDES + posmod(j + 1, COIL_SIDES)
 			for tri in [[a, b, a + COIL_SIDES], [b, b + COIL_SIDES, a + COIL_SIDES]]:
 				_wind(indices, verts, normals, tri)
-	for end in [[0, 1], [path.size() - 1, -1]]:
-		var ring: int = end[0] * COIL_SIDES
-		var out: Vector3 = (path[end[0]] - path[end[0] + end[1]]).normalized()
+	for end: Vector2i in [Vector2i(0, 1), Vector2i(path.size() - 1, -1)]:
+		var ring := end.x * COIL_SIDES
+		var out := (path[end.x] - path[end.x + end.y]).normalized()
 		var centre := verts.size()
-		verts.append(path[end[0]])
+		verts.append(path[end.x])
 		normals.append(out)
 		uvs.append(Vector2.ZERO)
 		for j in COIL_SIDES:
-			_wind(indices, verts, PackedVector3Array([out, out, out]), [centre, ring + j, ring + (j + 1) % COIL_SIDES], true)
+			_wind(indices, verts, PackedVector3Array([out, out, out]), [centre, ring + j, ring + posmod(j + 1, COIL_SIDES)], true)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -707,7 +721,7 @@ static func kit_mesh(kit_name: String) -> ArrayMesh:
 	var triangles := []
 	var bottom := grid.size() - 1
 	for i in segments:
-		var j := (i + 1) % segments
+		var j := posmod(i + 1, segments)
 		triangles.append_array([grid[0], grid[1 + j], grid[1 + i]])
 		for k in range(1, rings - 1):
 			var a := 1 + (k - 1) * segments

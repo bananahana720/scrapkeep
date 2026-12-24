@@ -6,11 +6,17 @@ extends SceneTree
 # PLANT --plant-braking-wind -> [the world never brakes a rolling ball]
 # PLANT --plant-line-cut -> [the line stays]
 # PLANT --plant-standing-throw -> [a ball that hardly moves is not thrown]
+# PLANT --plant-flood-brake -> [the world never brakes a rolling ball]
+# PLANT --plant-flood-leap -> [a leap out of the water is not swallowed]
+# PLANT --plant-carry-brake -> [the world never brakes a rolling ball]
+# PLANT --plant-churn-brake -> [the world never brakes a rolling ball]
+# PLANT --plant-new-force -> [every force on the ball is written down]
 
 # Nothing takes the wheel from a rolling ball. Every place the world or an enemy
 # pushes the ball is found in the source and driven for real, against a ball at
 # rest and rolling at 7, 14 and 28 m/s, with, across and against the push.
-# `--table` prints every case.
+# Forces that act every tick are also counted per function, so a new one is red
+# until it is written down here. `--table` prints every case.
 
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -32,6 +38,11 @@ const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const HungMachine := preload("res://src/world/hung_machine.gd")
 const World := preload("res://src/world/world.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
+const Flood := preload("res://src/world/flood.gd")
+const FloodCycle := preload("res://src/world/flood_cycle.gd")
+const Overtime := preload("res://src/world/overtime.gd")
+const ChurnGround := preload("res://src/combat/churn_ground.gd")
+const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
@@ -58,8 +69,86 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 # hook_rack_test drives the rack at 24 m/s and holds both its speed and its heading.
 const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_touch"]
 
+# Every call that puts a force on the ball, by `file:function`, with how many the
+# function holds. `crowd_control` counts too: its shove goes on as a force.
+const FORCES := {
+	# Water and churned ground, driven below.
+	"world/world.gd:_physics_process": 1,
+	"world/overtime.gd:_carry": 1,
+	"combat/churn_ground.gd:step": 1,
+	# Held to `EventDirector.never_brake` or `DamageRule.shove`, or added along the ball's own way or straight up.
+	"boss/colossal_boss.gd:_ride_vent": 1,
+	"build/element_field.gd:step": 1,
+	"build/item_effects.gd:_apply": 1,
+	"build/item_effects.gd:_surge": 1,
+	"combat/boom_tender.gd:_climb": 1,
+	"combat/cable_crew.gd:_jerk": 1,
+	"combat/caisson_rig.gd:_erupt": 1,
+	"combat/chaser.gd:_air_parry": 1,
+	"combat/combat.gd:_escape_act": 1,
+	"combat/combat.gd:_ride_blast": 1,
+	"combat/consumables_runtime.gd:_step_nitro_siphon": 1,
+	"combat/kite_drone.gd:_step_slipstream": 1,
+	"combat/line_cutter.gd:_offer_rebite": 1,
+	"combat/pit_jaw.gd:_snap": 1,
+	"combat/pit_jaw.gd:_fire_bench_skip_cannon": 1,
+	"combat/ramp_flipper.gd:_ride": 1,
+	"combat/sable_kit.gd:_step_ride": 1,
+	"combat/sable_kit.gd:_jump_off": 1,
+	"combat/warden.gd:_step_counter": 1,
+	"combat/warden.gd:_pulse": 1,
+	"combat/warden_dam.gd:step": 1,
+	"combat/warden_swarm.gd:_lift_target": 1,
+	"movement/player_ball.gd:push_on": 1,
+	"movement/player_ball.gd:_leap_lands": 1,
+	"movement/player_ball.gd:carry": 1,
+	"movement/player_ball.gd:_step_kest_air_draw": 1,
+	"world/activities.gd:_watch_surge": 1,
+	"world/bottle_prizes.gd:_draw_up": 1,
+	"world/stoplogs.gd:_physics_process": 1,
+	"world/trough_course.gd:_physics_process": 1,
+	# These only hand a caller's force on to the ball.
+	"combat/sight.gd:add_external_accel": 1,
+	"combat/sight.gd:crowd_control": 1,
+	"movement/player_ball.gd:crowd_control": 1,
+	# These can push against a rolling ball in some state. Written down, not yet held to the rule.
+	"build/live_run_bridge.gd:live_step": 1,
+	"combat/ballast_heavy.gd:_live": 1,
+	"combat/boom_tender.gd:_strike": 1,
+	"combat/combat.gd:_step_escape_lane": 1,
+	"combat/combat.gd:_rocket_jump": 1,
+	"combat/combat.gd:_step_micro_mutations": 1,
+	"combat/combat.gd:trigger_tether_slam": 1,
+	"combat/combat.gd:_on_player_hit": 1,
+	"combat/deflector.gd:_live": 1,
+	"combat/holds.gd:catch": 1,
+	"combat/holds.gd:pull": 1,
+	"combat/holds.gd:_refund": 1,
+	"combat/hooker.gd:_grant_catapult": 1,
+	"combat/kite_drone.gd:_watch_air_ram": 1,
+	"combat/ramp_flipper.gd:_fling": 1,
+	"combat/tarn_claw.gd:_step_pendulum_guard": 1,
+	"presentation/great_fight.gd:_physics_process": 1,
+	"world/camp_sandbox.gd:_on_hit": 1,
+	"world/domino_run.gd:_physics_process": 1,
+	"world/great_ball.gd:_step_ball": 1,
+	"world/great_bout.gd:_wake": 1,
+	"world/great_climb.gd:_step_wake": 1,
+	"world/heat_works.gd:step": 1,
+	"world/park/dam_ride.gd:step": 2,
+	"world/park/dam_ride.gd:_step_channel": 1,
+	"world/park/dam_ride.gd:_push_toward": 1,
+	"world/park/pipe_works.gd:_push_along": 1,
+	"world/pit_blast.gd:_run_out": 1,
+	"world/world.gd:_step_draft": 1,
+	"world/world.gd:_step_net": 1,
+	"world/world.gd:_contraption_fact": 4,
+}
+
 # Every driven place, by `file:function`. `force` acts every tick while the ball
-# is in it; `net` is a wall the ball runs into; `airborne` starts off the ground.
+# is in it; `net` is a wall the ball runs into; `airborne` starts off the ground;
+# `inert` is left with no push on a rolling ball at all; `feels` is the least a
+# gentle force must move the ball, where the usual 3 m/s is more than it can give.
 const PLACES := {
 	"boss/boss.gd:_shove_ball": {"drive": "boss"},
 	"combat/gap_net.gd:_live": {"drive": "net", "net": true, "airborne": true},
@@ -74,6 +163,10 @@ const PLACES := {
 	"world/world.gd:_on_neutral_player_hit": {"drive": "neutral"},
 	"world/hung_machine.gd:_on_died": {"drive": "hung"},
 	"world/fender_run.gd:_strike": {"drive": "drum"},
+	# The current is 6 m/s2 and a rolling ball spends two sevenths of a level push on its spin: 3 m/s at most here.
+	"world/world.gd:_physics_process flood": {"drive": "flood", "force": true, "feels": 2.5},
+	"world/overtime.gd:_carry": {"drive": "carry", "force": true},
+	"combat/churn_ground.gd:step": {"drive": "churn", "force": true, "inert": true},
 }
 
 
@@ -134,6 +227,26 @@ class NaturalProbe extends Natural:
 		_strike_ball(row, ball)
 
 
+class SluiceProbe extends Overtime:
+	func open(context, at: Vector3, flow: Vector3, wide: float) -> void:
+		set_physics_process(false)
+		ctx = context
+		centre = at
+		radius = wide
+		flow_dir = flow
+
+	func run(delta: float) -> void:
+		_carry(delta)
+
+
+class ChurnProbe extends ChurnGround:
+	# Every cell `reach` cells round the start, rolled over often enough to be churned.
+	func till(reach: int) -> void:
+		for x in range(-reach, reach + 1):
+			for z in range(-reach, reach + 1):
+				_cells[Vector2i(x, z)] = {"passes": 3, "last": 0.0, "left": 0.0}
+
+
 class NeutralProbe extends World:
 	func hit(push: Vector3) -> void:
 		_on_neutral_player_hit(0.0, push, "works_surge")
@@ -141,6 +254,19 @@ class NeutralProbe extends World:
 
 class WorldDouble extends Node:
 	var ctx
+
+
+# What the churned ground reads: a stage it churns on, no terrain under it.
+class ChurnContext extends RefCounted:
+	var player
+	var root: Node3D
+	var tuning
+	var terrain = null
+	var run := {"stage": 1}
+	var flow = self
+
+	func in_stage() -> bool:
+		return true
 
 
 # What a machine that hangs needs around it, and a machine that dies when told to.
@@ -172,6 +298,7 @@ var _table := false
 var _world: Node3D
 var _player: PlayerBall
 var _made: Array = []
+var _reached := false
 
 
 func _initialize() -> void:
@@ -187,9 +314,21 @@ func _run() -> void:
 		if not PLACES.has(place) and not ALONG_ONLY.has(place):
 			unknown.append(place)
 	t.check("every place that pushes the ball is driven here", unknown.is_empty(), str(unknown))
+	var forces := _find_forces()
+	if T.plant_active("--plant-new-force"):
+		forces["world/new_water.gd:push"] = 1
+	var unwritten := []
+	for place in forces:
+		if forces[place] != FORCES.get(place, 0):
+			unwritten.append("%s: %d in the source, %d written down" % [place, forces[place], FORCES.get(place, 0)])
+	for place in FORCES:
+		if not forces.has(place):
+			unwritten.append("%s: gone from the source" % place)
+	t.check("every force on the ball is written down", unwritten.is_empty(), str(unwritten))
 	var stale := []
 	for place in PLACES:
-		if not found.has(String(place).get_slice(" ", 0)):
+		var called := String(place).get_slice(" ", 0)
+		if not found.has(called) and not forces.has(called):
 			stale.append(place)
 	t.check("every driver still has its place", stale.is_empty(), str(stale))
 	var original := Engine.physics_ticks_per_second
@@ -198,6 +337,7 @@ func _run() -> void:
 		for place in PLACES:
 			await _measure(String(place), PLACES[place], hz)
 		_hung_throw(hz)
+		await _fall_and_leap(hz)
 	Engine.physics_ticks_per_second = original
 	quit(t.verdict())
 
@@ -222,6 +362,26 @@ func _find_places() -> Dictionary:
 			if OWN_MOVES.has(rel) or OWN_MOVES.has(place):
 				continue
 			found[place] = true
+	return found
+
+
+# `file:function` of every call that puts a force on the ball, with how many each holds.
+func _find_forces() -> Dictionary:
+	var found := {}
+	var calls := RegEx.create_from_string("\\b(add_external_accel\\(|crowd_control\\((?![^#]*, Vector3\\.ZERO))")
+	var declares := RegEx.create_from_string("^(static )?func (\\w+)")
+	for path: String in _scripts("res://src"):
+		var inside := ""
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			var head := declares.search(line)
+			if head != null:
+				inside = head.get_string(2)
+			if String(line).strip_edges().begins_with("func "):
+				continue
+			var count := calls.search_all(String(line).get_slice("#", 0)).size()
+			if count > 0:
+				var place := "%s:%s" % [path.trim_prefix("res://src/"), inside]
+				found[place] = found.get(place, 0) + count
 	return found
 
 
@@ -264,6 +424,7 @@ func _end() -> void:
 			node.free()
 	_made.clear()
 	_world.free()
+	ChallengeDials.set_overrides({})
 
 
 func _flat(v: Vector3) -> Vector3:
@@ -274,7 +435,7 @@ func _flat(v: Vector3) -> Vector3:
 # the world pushes, level.
 func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 	var ball := _player.ball_position()
-	var context := {"player": _player, "run": Run.new(), "calm": false}
+	var context := {"player": _player, "run": Run.new(), "calm": false, "camera": {"yaw": 0.0}}
 	match kind:
 		"boss":
 			var boss := BossProbe.new()
@@ -365,7 +526,76 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 			drums.setup(context.merged({"root": {}}), {"drums": [[foot.x, foot.z], [900.0, 900.0]]}, func(_x, _z): return 0.0, Callable())
 			_made.append(drums)
 			return func(): drums.step(delta, _player.ball_position(), _player.state.velocity)
+		"flood":
+			var flood := _flood(ball + push * 300.0)
+			return func():
+				_player.add_external_accel(flood.external_accel(_player.ball_position(), _player.state.velocity))
+				if T.plant_active("--plant-flood-brake"):
+					_player.add_external_accel(-_player.state.velocity * Flood.DRAG)
+		"carry":
+			var sluice := SluiceProbe.new()
+			_world.add_child(sluice)
+			sluice.open(context, ball, push, 400.0)
+			return func():
+				sluice.run(delta)
+				if T.plant_active("--plant-carry-brake"):
+					_player.add_external_accel(-_flat(_player.state.velocity).normalized() * 8.0)
+		"churn":
+			ChallengeDials.set_overrides(ChallengeDials.parse(PackPressure.tune_spec("D")))
+			var ground := ChurnContext.new()
+			ground.player = _player
+			ground.root = _world
+			ground.tuning = _player.tuning
+			var churn := ChurnProbe.new()
+			churn.setup(ground)
+			churn.till(12)
+			return func():
+				churn.step(delta)
+				_reached = _reached or churn.level_at(_player.ball_position()) >= 2
+				if T.plant_active("--plant-churn-brake"):
+					_player.add_external_accel(-_flat(_player.state.velocity) * ChurnGround.DRAG * 2.0)
 	return Callable()
+
+
+# A flood at its height round `centre`, deep enough that a ball on the ground is wholly under.
+func _flood(centre: Vector3) -> Flood:
+	var flood := Flood.new()
+	flood.cycle = FloodCycle.new()
+	flood.cycle.phase = FloodCycle.HIGH
+	flood.basin = {"centre": Vector2(centre.x, centre.z), "radius": 600.0, "depth": 8.0}
+	_made.append(flood)
+	return flood
+
+
+# The ball flies from `height` with `up` m/s, in the air or in the flood. Gives how high it got and its last rise.
+func _flight(height: float, up: float, seconds: float, hz: int, wet: bool) -> Vector2:
+	var velocity := Vector3(14.0, up, 0.0)
+	_start(velocity, true)
+	_player.reset_to(Vector3(0.0, height, 0.0), velocity)
+	var flood := _flood(Vector3(300.0, 0.0, 0.0))
+	var peak := height
+	for i in int(seconds * hz):
+		if wet:
+			_player.add_external_accel(flood.external_accel(_player.ball_position(), _player.state.velocity))
+			if T.plant_active("--plant-flood-leap"):
+				_player.add_external_accel(Vector3.DOWN * maxf(_player.state.velocity.y, 0.0) * Flood.DRAG)
+		await physics_frame
+		peak = maxf(peak, _player.ball_position().y)
+	var out := Vector2(peak, _player.state.velocity.y)
+	_end()
+	return out
+
+
+# Water catches a ball that falls into it and never holds down one that leaps out.
+func _fall_and_leap(hz: int) -> void:
+	var fell := await _flight(5.0, -14.0, 0.2, hz, false)
+	var caught := await _flight(5.0, -14.0, 0.2, hz, true)
+	t.check("the water catches a falling ball", caught.y >= fell.y + 4.0,
+		"%.1f m/s up in water, %.1f in air at %d Hz" % [caught.y, fell.y, hz])
+	var free := await _flight(1.0, 14.0, 1.2, hz, false)
+	var leapt := await _flight(1.0, 14.0, 1.2, hz, true)
+	t.check("a leap out of the water is not swallowed", leapt.x >= free.x - 0.05,
+		"%.2f m high from the water, %.2f from the air at %d Hz" % [leapt.x, free.x, hz])
 
 
 # The ball ends a machine that hangs a step ahead of it: on the line it reels itself in by, or with no line at all.
@@ -484,6 +714,7 @@ func _measure(place: String, row: Dictionary, hz: int) -> void:
 	var worst := {"lost": 0.0, "turned": 0.0, "against": 0.0}
 	var moved := 0.0
 	var lifted := 0.0
+	_reached = false
 	for speed in SPEEDS:
 		for heading in HEADINGS:
 			if speed == 0.0 and heading != "with":
@@ -507,10 +738,12 @@ func _measure(place: String, row: Dictionary, hz: int) -> void:
 		"%s: %.0f%%" % [at, worst.lost * 100.0])
 	t.check("a hit never turns a rolling ball", worst.turned <= MOST_TURN_DEG, "%s: %.1f deg in one step" % [at, worst.turned])
 	t.check("the world never brakes a rolling ball", worst.against <= 0.01, "%s: %.2f m/s against the roll" % [at, worst.against])
-	if row.get("lifts", false):
+	if row.get("inert", false):
+		t.check("the churned ground reaches the ball", _reached, at)
+	elif row.get("lifts", false):
 		t.check("a hit that lifts still lifts a standing ball", lifted >= 3.0, "%s: %.1f m/s up" % [at, lifted])
 	else:
-		t.check("the ball still feels it", moved >= 3.0, "%s: %.1f m/s" % [at, moved])
+		t.check("the ball still feels it", moved >= float(row.get("feels", 3.0)), "%s: %.1f m/s" % [at, moved])
 	var kept := await _line_kept(row, hz)
 	t.check("the line stays", kept, at)
 	if _table:

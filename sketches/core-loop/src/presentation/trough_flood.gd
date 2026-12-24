@@ -169,16 +169,9 @@ func _front_of(sheet: int, ride: TroughRide) -> float:
 	return ride.trough_front if not ride.on_ground_line or ride.standing() > 0 else DRY_M
 
 
-# The stretch of the trough that has come down, from its first span on. No water runs through the air there. The breaking
-# span is not one of them: over that gap the water falls. Below, the water at the mouth belongs to the other sheet.
+# The stretch of the trough that has come down. Below, the water at the mouth belongs to the other sheet.
 func _gone(ride: TroughRide) -> Vector2:
-	var from := _trough.spans[0].x
-	var to := from
-	for i in _trough.spans.size():
-		if ride.fallen[i] == 0:
-			break
-		to = _trough.spans[i].y
-	return Vector2(0.0 if ride.on_ground_line else from, to)
+	return Vector2(0.0 if ride.on_ground_line else _trough.spans[0].x, ride.gone_until())
 
 
 func _show_head(ride: TroughRide, ball_m: float) -> void:

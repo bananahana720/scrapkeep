@@ -20,6 +20,20 @@ static func ordinary(share: float) -> float:
 	return STANDARD_HULL * share
 
 
+# What a blow shows and sounds like, in three steps: nothing, a little, a lot.
+enum Hurt { NONE, LITTLE, LOT }
+# A lot starts at this share of what an ordinary hit costs at the stage.
+const HURT_LOT_FROM := 0.45
+
+
+# `hull` is the health that went, `ordinary_hit` what an ordinary hit costs now, `last` whether the blow took the
+# last health. A blow that took no health is nothing, whatever armour paid.
+static func hurt(hull: float, ordinary_hit: float, last: bool) -> Hurt:
+	if hull <= 0.0:
+		return Hurt.NONE
+	return Hurt.LOT if last or hull >= HURT_LOT_FROM * ordinary_hit else Hurt.LITTLE
+
+
 # `scale` is for a harder run or a glancing touch.
 static func marked(scale := 1.0) -> float:
 	return STANDARD_HULL * BIG_HIT_SHARE * scale
@@ -31,6 +45,19 @@ const KEEP_SPEED := 6.0
 const KEEP_BAND := 1.5
 const KEEP_SIDE := 0.3
 const KEEP_LIFT := 4.0
+
+
+# A force of the world on a ball moving at `velocity`, without the part that
+# would slow it along the ground. A ball that hardly moves takes all of it.
+static func never_brake(accel: Vector3, velocity: Vector3) -> Vector3:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	if flat.length() < 0.5:
+		return accel
+	var along := flat.normalized()
+	var against := accel.dot(along)
+	if against < 0.0:
+		accel -= along * against
+	return accel
 
 
 # What a big hit's push may do to a ball moving at `velocity`.

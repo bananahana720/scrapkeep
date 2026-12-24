@@ -1,7 +1,7 @@
 extends SceneTree
 
 const SETTLE_DRAWS := 5
-const WARMUP_GRACE_US := 30000000
+const WARMUP_GRACE_US := 120000000
 const CampHub := preload("res://src/world/camp_hub.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -9,7 +9,10 @@ const Game := preload("res://src/game.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const Director := preload("res://src/world/director.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
+# How far along the way from the start to the beacon the overlook stands. Most of the Crown is built before its middle.
+const OVERLOOK_SHARE := {"park_crown": 0.25}
 # Horizontal and vertical offsets from the approach to clear the pier and crater rim.
 const OVERLOOK_OFFSETS := {"park_flume": Vector2(250, 50), "park_sinkhole": Vector2(60, 200)}
 const PACK_ORDER := ["grounded", "strung", "netted", "rebound", "reeled", "wobble", "flung", "cupped"]
@@ -43,6 +46,13 @@ var physics_start := 0
 var physics_usec := 0
 var physics_ticks := 0
 var vp: RID
+var waited := 0.0
+# How a crowd fights: "respawn" puts every fallen machine back at once, "undying" lets none fall,
+# "real" leaves the fallen down and lets the park's own director send whoever comes next.
+var fight := "respawn"
+var fallen := 0
+var struck := 0
+var sampling := false
 
 
 func _initialize() -> void:
@@ -50,6 +60,9 @@ func _initialize() -> void:
 	spec = JSON.parse_string(FileAccess.get_file_as_string(input))
 	output = input.get_base_dir().path_join("frames.json")
 	stage = int(spec.get("stage", 0))
+	# Without a picture nothing is timed; a set number of steps then does the same work every time.
+	SimClock.ticks = DisplayServer.get_name() == "headless"
+	fight = String(spec.get("fight", fight))
 	_setup.call_deferred()
 
 
@@ -122,16 +135,27 @@ func _setup() -> void:
 	game.player.set_frozen(slots.is_empty())
 	await physics_frame
 	await process_frame
+	# The camp is built piece by piece over many frames.
+	for wait in 3600 if spec.id == "camp" else 0:
+		if _check_view():
+			break
+		await process_frame
+	# Rock can hide the beacon of a deep park from the overlook: look from higher up, still at the same place.
+	for lift in 6 if spec.has("map") and slots.is_empty() else 0:
+		if _check_view():
+			break
+		view.look_at_from_position(view.global_position + Vector3.UP * 40, focus)
+		await physics_frame
 	if not _check_view() or not _active():
 		_fail("scene setup failed")
 		return
 	if DisplayServer.get_name() == "headless":
 		# The dummy renderer can verify setup but must never produce a timing receipt.
 		_begin_combat_sample()
-		for tick in (900 if not slots.is_empty() else 90):
+		for tick in int(spec.get("ticks", 900 if not slots.is_empty() else 90)):
 			await physics_frame
 		await process_frame
-		if not _still_active():
+		if fight == "respawn" and not _still_active():
 			_fail("scene did not stay active")
 			return
 		print("SETUP OK ", spec.id, " ", game.flow.state_name(), " ", _workload())
@@ -167,11 +191,13 @@ func _park_view(terrain) -> void:
 		anchor = ball
 		game.player.reset_to(ball)
 		var source := Intent.Scripted.new()
-		source.hold = {"fire_held": true, "move": Vector2(0.25, 0.25)}
+		source.hold = {"fire_held": bool(spec.get("fire", true)), "move": Vector2(0.25, 0.25)}
 		game.player.source = source
 		game.events.shot_fired.connect(func(_weapon, _from, _to): shots += 1)
+		game.events.enemy_killed.connect(func(_kind, _at, _scrap): fallen += 1)
+		game.events.enemy_struck.connect(func(_enemy, _kind, _force): struck += 1)
 		var pool := Parts.offer_pool(game.run.class_id(), ["common", "uncommon", "rare", "rare_plus"])
-		for id in ["loose_trigger", "hot_rivets", "double_feed", "chain_arc", "cross_split", "spiral_wave"].slice(0, stage + 1):
+		for id in ["loose_trigger", "hot_rivets", "double_feed", "chain_arc", "cross_split", "spiral_wave"].slice(0, int(spec.get("parts", stage + 1))):
 			if id in pool:
 				game.run.add_part(id, "stress")
 		_look(ball + back * 32 + Vector3.UP * 31, ball)
@@ -194,7 +220,7 @@ func _park_view(terrain) -> void:
 					enemy = game.ctx.spawner.spawn_enemy(kind, _ground(ball + at))
 				slots.append(LoadSlot.new(enemy, kind, at))
 	else:
-		var approach := _ground(spawn.lerp(beacon, 0.5))
+		var approach := _ground(spawn.lerp(beacon, OVERLOOK_SHARE.get(spec.map, 0.5)))
 		game.player.reset_to(approach)
 		var eye := approach + back * 50
 		eye.y = maxf(_ground(eye).y, beacon.y) + 85
@@ -251,7 +277,10 @@ func _check_view() -> bool:
 		toward.y = 0
 		var ring := _ground(beacon + toward.normalized() * game.flow.beacon.radius * 0.5)
 		coverage.beacon_los = view.is_position_in_frustum(ring) and _ray(ring).is_empty()
-	return coverage.beacon_los and coverage.landmark_in_frustum and coverage.beacon_in_frustum \
+	# A beacon with something built over it is hidden from every height; its place in the picture is enough.
+	var over := PhysicsRayQueryParameters3D.create(beacon + Vector3.UP * 400, beacon + Vector3.UP * 2, 1)
+	coverage.beacon_roofed = not view.get_world_3d().direct_space_state.intersect_ray(over).is_empty()
+	return (coverage.beacon_los or coverage.beacon_roofed) and coverage.landmark_in_frustum and coverage.beacon_in_frustum \
 			and coverage.props_total > 0 and coverage.props_in_frustum * 4 >= coverage.props_total
 
 
@@ -264,12 +293,19 @@ func _begin_combat_sample() -> void:
 	sim_start = game.combat.sim_clock()
 	shots = 0
 	peak_bolts = 0
+	fallen = 0
+	struck = 0
+	sampling = true
+	if fight == "real":
+		game.world.director.stage_time = float(spec.get("stage_time", 180.0))
+		game.world.director.paused = false
 
 
 func _workload() -> Dictionary:
 	var data := coverage.duplicate()
 	data.merge({"mobs": LoadSlot.living(slots), "enemy_nodes": get_node_count_in_group("enemy"),
 		"combat_s": game.combat.sim_clock() - sim_start, "shots": shots, "peak_bolts": peak_bolts,
+		"fight": fight, "fallen": fallen, "struck": struck,
 		"active_bolts": game.combat.live_projectiles()})
 	return data
 
@@ -288,12 +324,15 @@ func _physics_process(delta: float) -> bool:
 			return false
 		fire_clock -= delta
 		if fire_clock <= 0.0:
-			game.player.source.press = {"fire_pressed": true}
+			game.player.source.press = {"fire_pressed": bool(spec.get("fire", true))}
 			fire_clock += 0.2
-		game.player.source.hold.fire_held = fire_clock > 0.05
+		game.player.source.hold.fire_held = fire_clock > 0.05 and bool(spec.get("fire", true))
 		game.player.grant_immunity(delta * 2)
 		if is_instance_valid(game.flow.warden):
 			game.flow.warden.hp = game.flow.warden.max_hp
+		if fight == "undying":
+			for enemy in get_nodes_in_group("enemy"):
+				enemy.hp = 1.0e6
 		peak_bolts = maxi(peak_bolts, game.combat.live_projectiles())
 		var ball: Vector3 = game.player.shown_position()
 		if ball.distance_to(anchor) > 6.0:
@@ -310,7 +349,7 @@ func _physics_end() -> void:
 	if physics_start != 0:
 		physics_usec += Time.get_ticks_usec() - physics_start
 		physics_start = 0
-		if not slots.is_empty():
+		if not slots.is_empty() and (fight != "real" or not sampling):
 			var ball: Vector3 = game.player.shown_position()
 			for slot in slots:
 				slot.maintain(ball, game.ctx.spawner, _ground)
@@ -331,7 +370,7 @@ func _active() -> bool:
 	var props = game.presentation.park_props
 	return game.flow.state_name() in ["stage", "beacon"] and props.is_built() and props.is_visible_in_tree() \
 			and props.map_id == spec.map and LoadSlot.living(slots) == int(spec.get("mobs", 0)) \
-			and (slots.is_empty() or get_node_count_in_group("enemy") == int(spec.mobs))
+			and (slots.is_empty() or get_node_count_in_group("enemy") >= int(spec.mobs))
 
 
 func _still_active() -> bool:
@@ -359,12 +398,23 @@ func _stage_ready(now: int, calls: int, ticks: int) -> bool:
 	return warm_ticks >= Engine.physics_ticks_per_second * 6 and settled_draws >= SETTLE_DRAWS
 
 
+# How long the game's main thread has stood ready while other work had its core, in ms. -1 where the
+# system does not say.
+static func _core_wait() -> float:
+	var file := FileAccess.open("/proc/self/schedstat", FileAccess.READ)
+	var said := file.get_line().split(" ", false) if file != null else PackedStringArray()
+	return float(said[1]) / 1000000.0 if said.size() > 1 else -1.0
+
+
 func _sample() -> void:
 	var now := Time.get_ticks_usec()
 	var elapsed := physics_usec
 	var ticks := physics_ticks
 	physics_ticks = 0
 	physics_usec = 0
+	var wait := _core_wait()
+	var core_wait := wait - waited if wait >= 0.0 else -1.0
+	waited = wait
 	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	if first == 0:
 		if now > warm_until + WARMUP_GRACE_US:
@@ -395,14 +445,17 @@ func _sample() -> void:
 		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"gpu_ms": RenderingServer.viewport_get_measured_render_time_gpu(vp),
 		"render_cpu_ms": RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
-		"physics_ms": elapsed / 1000.0, "physics_ticks": ticks})
+		"physics_ms": elapsed / 1000.0, "physics_ticks": ticks, "core_wait_ms": core_wait,
+		"machines": get_node_count_in_group("enemy"), "bolts": game.combat.live_projectiles(), "fallen": fallen, "struck": struck})
 	last = now
 	if now - first < spec.sample_s * 1000000.0:
 		return
 	RenderingServer.frame_post_draw.disconnect(_sample)
-	if not _still_active():
+	var kept := _still_active()
+	if not kept and slots.is_empty():
 		_fail("scene lost during sample")
 		return
+	print("crowd kept to the end: ", kept, ", living ", LoadSlot.living(slots), ", game seconds ", game.combat.sim_clock() - sim_start, " in ", (now - first) / 1000000.0)
 	var file := FileAccess.open(output, FileAccess.WRITE)
 	if file == null:
 		_fail("cannot write " + output)

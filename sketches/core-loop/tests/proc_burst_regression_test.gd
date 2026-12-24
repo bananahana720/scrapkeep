@@ -209,7 +209,7 @@ func _test_horde_synergy_buckets_and_slams_no_suppression(ball: Vector3) -> void
 	var near := _spawn_horde_field(ball, 8, 22)
 	var saved_table = Synergies.table
 	Synergies.table = null
-	_set_parts(["double_feed", "hot_rivets", "clean_break", "cross_split", "pin_setter", "loose_trigger", "long_barrel", "synergy_lens", "par_chip"])
+	_set_parts(["double_feed", "hot_rivets", "slag_rounds", "rivet_plating", "clean_break", "cross_split", "pin_setter", "loose_trigger", "long_barrel", "synergy_lens", "par_chip"])
 	var build = _game.build
 	build.reset_queues()
 	_t.check("synergies woke for burst test",
@@ -510,7 +510,7 @@ func _test_reset_clears_all_queues(ball: Vector3) -> void:
 	var near := _spawn_horde_field(ball, 4, 24)
 	var saved_table = Synergies.table
 	Synergies.table = null
-	_set_parts(["double_feed", "hot_rivets", "clean_break", "cross_split", "pin_setter", "tread_plating", "arc_coil", "magnet_spool"])
+	_set_parts(["double_feed", "hot_rivets", "slag_rounds", "rivet_plating", "clean_break", "cross_split", "pin_setter", "tread_plating", "arc_coil", "magnet_spool"])
 	var build = _game.build
 	var orbitals = _game.combat.orbitals
 

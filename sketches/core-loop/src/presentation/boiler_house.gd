@@ -70,7 +70,7 @@ static func plumb(parent: Node3D, boilers: Array, chimneys: Array, roof_y: float
 
 
 static func _stand(iron: Iron, row: Dictionary, x: float, y: float) -> void:
-	var at := Vector3(row["at"][0], row["at"][1] + row["plinth_m"], row["at"][2])
+	var at := Vector3(row["at"][0], float(row["at"][1]) + float(row["plinth_m"]), row["at"][2])
 	var out := _out(row)
 	var aside := out.cross(Vector3.UP)
 	var spot := func(plan: Vector2, high: float) -> Vector3: return at + out * plan.x + aside * plan.y + Vector3.UP * high

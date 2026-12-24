@@ -32,9 +32,10 @@ const STATE_FRAMES := 90 * 20
 const STRIKE_FRAMES := 90 * 10
 const FIGHT_FRAMES := 90 * 100
 const FIGHT_HP := 100000.0
-const GATE_APPROACH := 3.0
+# From outside a gate's mouth: a ball put down in it passes without taking.
+const GATE_APPROACH := 12.0
 const GATE_SPEED := 20.0
-const GATE_RETRY := 45
+const GATE_RETRY := 120
 const SLAM := 1.0e6
 
 var _t := T.new("alpha_flow_run_test")
@@ -97,8 +98,8 @@ func _walk() -> void:
 	game.player.source = _source
 	_t.check("bot driven", game.bot_driven and flow.store != null, "bot_driven %s, store on %s" % [game.bot_driven, flow.store != null])
 	_t.eq("boots on the title", flow.state_name(), "title")
-	game.screen_key(KEY_SPACE)
-	_t.eq("Space opens class select", flow.state_name(), "class_select")
+	game.screen_key(KEY_P)
+	_t.eq("P opens class select", flow.state_name(), "class_select")
 	game.screen_key(KEY_1)
 	_t.eq("key 1 starts the run", flow.state_name(), "stage")
 	_t.eq("state order", _states.slice(0, 2), ["class_select", "stage"])

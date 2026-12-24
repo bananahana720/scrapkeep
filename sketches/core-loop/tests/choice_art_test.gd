@@ -5,6 +5,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const PartCard := preload("res://src/ui/part_card.gd")
+const Parts := preload("res://src/build/parts.gd")
 const RewardView := preload("res://src/ui/reward_view.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
@@ -117,8 +118,12 @@ func _parts() -> void:
 	var seen := {}
 	var failed := PackedStringArray()
 	var notice := RewardView.new()
-	for pilot in StartPicks.LISTS:
-		for item in StartPicks.list_for(pilot):
+	var dealt := StartPicks.LISTS.keys().map(func(pilot): return StartPicks.list_for(pilot))
+	# Halves of a hunted pair are never dealt, but they are found and worn with the same art.
+	dealt.append(["hot_rivets", "double_feed"].map(func(id): return {"do": "part", "id": id, "part": id,
+		"name": Parts.display_name(id), "icon": Parts.icon_of(id), "effect": Parts.row(id).verb}))
+	for items in dealt:
+		for item in items:
 			if seen.has(item.id):
 				continue
 			var art := PartCard.face(item)

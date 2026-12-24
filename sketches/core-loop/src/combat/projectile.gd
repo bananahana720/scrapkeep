@@ -149,7 +149,8 @@ func bat() -> bool:
 	_orient_shell(launch, 0.0)
 	if is_instance_valid(ring):
 		ring.queue_free()
-	ring = Telegraph.ring(world_root, terrain, Threat.Type.PROJECTILE, to, BLAST_RADIUS, 3.5, Palette.AMBER)
+	# Only says where the sent-back shell comes down.
+	ring = Telegraph.own_ring(world_root, terrain, to, BLAST_RADIUS, 3.5, Palette.AMBER, Threat.Type.PROJECTILE)
 	ring.set_flight(origin, Threat.lob_bump(GRAVITY, flight))
 	return true
 
@@ -184,6 +185,14 @@ func _physics_process(delta: float) -> void:
 		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
 		hit_player.emit(DAMAGE, away * SHOVE + Vector3.UP * 3.0)
 	exploded.emit(landing, BLAST_RADIUS, hit)
+	queue_free()
+
+
+# It bursts where it flies and hurts nobody. One the pilot has sent back flies on.
+func call_off() -> void:
+	if returned or is_queued_for_deletion():
+		return
+	exploded.emit(position, BLAST_RADIUS, false)
 	queue_free()
 
 
@@ -289,7 +298,7 @@ func _ping() -> void:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = SfxBank.stream(RIM_PING)
 	player.volume_db = SfxBank.trim_db(RIM_PING) + RIM_PING_DB
-	player.bus = "SFX"
+	player.bus = "SfxWarn" if AudioServer.get_bus_index("SfxWarn") >= 0 else "SFX"
 	add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()

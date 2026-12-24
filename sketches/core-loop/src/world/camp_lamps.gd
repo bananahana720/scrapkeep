@@ -15,7 +15,11 @@ const ROWS := [
 	{"place": "moss", "at": Vector3(0.2, 2.7, 0.9), "color": Color("ffa850"), "energy": 5.0, "range": 13.0},
 ]
 
+const DIP := 0.55
+
 var lights: Array[Light3D] = []
+# The generator misses a beat: 1 is as dark as the lamps on its cable go.
+var dip := 0.0
 
 
 # Hangs the lamps of the places that stand, and leaves alone those that already have theirs.
@@ -66,3 +70,5 @@ func flicker(clock: float, live: bool) -> void:
 			var flare := sin(clock * 11.3) * 0.45 + sin(clock * 17.9 + 1.0) * 0.35 + sin(clock * 5.1) * 0.2 if live else 0.0
 			var energy := float(light.get_meta("energy"))
 			light.light_energy = FlashGuard.spike(energy, energy * (1.0 + share * flare))
+		else:
+			light.light_energy = float(light.get_meta("energy")) * (1.0 - DIP * dip)

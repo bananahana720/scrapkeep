@@ -190,9 +190,9 @@ static func _unpack(files: Dictionary, into: Dictionary) -> void:
 		var tiles: Array[Image] = []
 		for picture: Image in files[key]:
 			var across := 2 if key in ["own_maps", "sea_maps"] else 1
-			var side := picture.get_width() / across
+			var side := floori(float(picture.get_width()) / across)
 			for i in across * across:
-				var tile := picture.get_region(Rect2i(i % across * side, i / across * side, side, side))
+				var tile := picture.get_region(Rect2i(posmod(i, across) * side, floori(float(i) / across) * side, side, side))
 				tile.convert(Image.FORMAT_L8)
 				tile.generate_mipmaps()
 				tiles.append(tile)
@@ -204,10 +204,10 @@ static func _unpack(files: Dictionary, into: Dictionary) -> void:
 # A picture of 16 by 16 layers of height becomes a block of distances to the stone.
 static func _solid(picture: Image) -> ImageTexture3D:
 	const ACROSS := 16
-	var side := picture.get_width() / ACROSS
+	var side := picture.get_width() >> 4
 	var layers: Array[Image] = []
 	for i in ACROSS * ACROSS:
-		var layer := picture.get_region(Rect2i(i % ACROSS * side, i / ACROSS * side, side, side))
+		var layer := picture.get_region(Rect2i((i & 15) * side, (i >> 4) * side, side, side))
 		layer.convert(Image.FORMAT_L8)
 		layers.append(layer)
 	var block := ImageTexture3D.new()
@@ -573,6 +573,7 @@ func _dome() -> void:
 	_paints.append(paint)
 	for each in _paints:
 		each.set_shader_parameter("sky_light", _files.light)
+		each.set_shader_parameter("bank_strata", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
 
 
 # Guests join the tree once the land is unpacked. A place left before that still holds them.

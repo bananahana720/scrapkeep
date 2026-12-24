@@ -1,7 +1,9 @@
 # PLANT --plant-fickle -> [the key changes its place once at most]: every frame is a new attack
+# PLANT --plant-restless -> [in a crowd a hidden key]: every frame asks for another key
 # PLANT --plant-unseen -> [the escape key is off the machine] and more: the machines are in no group
 extends SceneTree
 
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const Bindings := preload("res://src/core/bindings.gd")
@@ -23,6 +25,8 @@ class Controls:
 	var cam: Camera3D
 	var ball := Vector3.ZERO
 	var used := {}
+	# The keys ask once where the ball is each time they are laid out.
+	var asked := 0
 	var intent := {"move": Vector2.ZERO}
 	var kit := {"hooked": false}
 	var warden = null
@@ -47,6 +51,7 @@ class Controls:
 		return true
 
 	func shown_position() -> Vector3:
+		asked += 1
 		return ball
 
 
@@ -69,7 +74,29 @@ class Display:
 	var key_glyphs
 
 
+class Crowd:
+	var spatial_hash := self
+	var count := 0
+
+	func size() -> int:
+		return count
+
+
+# The words of the finds at the gates.
+class Gates:
+	var words: Array[Rect2] = []
+
+	func keep_clear_rects() -> Array[Rect2]:
+		return words
+
+
+class Build:
+	var gates := Gates.new()
+
+
 class Play:
+	var build := Build.new()
+	var combat = null
 	var camera := Controls.new()
 	var hud := Display.new()
 	var flow := camera
@@ -85,11 +112,13 @@ var _steps: FirstSteps
 var _machines: Array[Machine] = []
 var _blind := false
 var _fickle := false
+var _restless := false
 
 
 func _initialize() -> void:
 	_blind = "--plant-unseen" in OS.get_cmdline_user_args()
 	_fickle = "--plant-fickle" in OS.get_cmdline_user_args()
+	_restless = "--plant-restless" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
 
@@ -111,9 +140,10 @@ func _run() -> void:
 	for piece in [_keys, _steps]:
 		piece.game = _game
 		piece.profile = _game.camera
+		_view_port.add_child(piece)
+		# After it is in the tree: entering it switches both on.
 		piece.set_process(false)
 		piece.set_physics_process(false)
-		_view_port.add_child(piece)
 	for size in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(2560, 1440)]:
 		_view_port.size = size
 		_game.player.ball = cam.project_position(Vector2(size) * Vector2(0.5, 0.58), 9.0)
@@ -121,11 +151,13 @@ func _run() -> void:
 		_new_move(size)
 		_steer_keys(size)
 	_view_port.size = Vector2i(1600, 900)
+	_finds()
 	for hz in [60, 90, 120]:
 		_edge(hz)
 		for start in 4:
 			_one_attack(hz, TAU * start / 4.0)
 	_hours()
+	await _crowd()
 	_view_port.free()
 	quit(_t.verdict())
 
@@ -269,6 +301,64 @@ func _steer_keys(size: Vector2i) -> void:
 	_steps.shown.clear()
 
 
+# The player chooses by a find's own words: a key goes to the ball's other side, or waits until they are
+# gone. The key against a closing hit is there all the same.
+func _finds() -> void:
+	var words := _game.build.gates.words
+	_keys.new_run()
+	_game.camera.used.clear()
+	_place([])
+	_keys.teach("new_move", "cl_boost", "cat_mobility")
+	_keys.step(0.016, _view())
+	var ball := _game.camera.cam.unproject_position(_game.player.ball)
+	var usual := _keys.word_rects()[0]
+	words.append(usual.grow(6.0))
+	var moved := _keys.word_rects()
+	_t.check("a find's words on the right of the ball: the key stands on the left", moved.size() == 1 and moved[0].end.x < ball.x, "%s, words %s" % [moved, words])
+	words.append(Rect2(0.0, 0.0, 1600.0, 900.0))
+	_t.eq("words on every side: the key waits", _keys.word_rects().size(), 0)
+	words.clear()
+	_t.check("and is back when they are gone", _keys.word_rects().size() == 1 and _keys.word_rects()[0].position.x > ball.x)
+	# These have one place only: on the thing, or in the middle.
+	_keys.new_run()
+	var aimed := _view({"harpoon": true})
+	aimed.points["harpoon"] = _game.player.ball
+	_keys.step(0.016, aimed)
+	var hook := _keys.word_rects()
+	_t.eq("the hook's key stands on what it is aimed at", hook.size(), 1)
+	words.append(hook[0])
+	var beside := _keys.word_rects()
+	_t.check("with a find's words there it stands just below them", beside.size() == 1 and beside[0].position.y >= words[0].end.y
+			and is_equal_approx(beside[0].position.x, hook[0].position.x) and beside[0].position.y - hook[0].position.y <= KeyGlyphs.LINE_REACH, "%s, words %s" % [beside, words])
+	words[0] = Rect2(hook[0].end + Vector2(4.0, 0.0), hook[0].size)
+	_t.check("it does not go back while they are close by", _keys.word_rects().size() == 1 and _keys.word_rects()[0].position.y > hook[0].position.y, str(_keys.word_rects()))
+	words.clear()
+	_t.eq("and does once they are gone", _keys.word_rects(), hook)
+	words.append(Rect2(0.0, 0.0, 1600.0, 900.0))
+	_t.eq("with words on every side the hook's key stays where it is", _keys.word_rects(), hook)
+	words.clear()
+	# The key that says shoot waits for the words.
+	_keys.new_run()
+	var shot := _view()
+	shot["prey"] = _game.player.ball
+	_keys.step(0.016, shot)
+	var shoot := _keys.word_rects()
+	_t.eq("the key to shoot stands on what it is aimed at", shoot.size(), 1)
+	words.append(shoot[0] if shoot.size() == 1 else Rect2())
+	_t.eq("with a find's words there it waits", _keys.word_rects().size(), 0)
+	words[0] = Rect2(words[0].end + Vector2(4.0, 0.0), words[0].size)
+	_t.eq("it does not come back while they are close by", _keys.word_rects().size(), 0)
+	words.clear()
+	_t.eq("and does once they are gone, too", _keys.word_rects().size(), 1)
+	words.append(Rect2(0.0, 0.0, 1600.0, 900.0))
+	_game.hud.stop_warning.urgent = "boost"
+	_keys.new_run()
+	_keys.step(0.016, _view({"boost": true}))
+	_t.eq("the key against a closing hit never waits for them", _keys.word_rects().size(), 1)
+	_game.hud.stop_warning.urgent = ""
+	words.clear()
+
+
 # A machine that trembles at the edge of a key's place moves it once, not every time.
 func _edge(hz: int) -> void:
 	_keys.new_run()
@@ -297,10 +387,35 @@ func _edge(hz: int) -> void:
 
 func _stands(seconds: float, view: Dictionary) -> float:
 	var stood := 0.0
-	for i in int(seconds * 90.0):
-		_keys.step(1.0 / 90.0, view)
-		stood += float(not _keys.word_rects().is_empty()) / 90.0
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for i in roundi(seconds / tick):
+		_keys.step(tick, view)
+		stood += tick * float(not _keys.word_rects().is_empty())
 	return stood
+
+
+# With more than 24 machines about, the keys are laid out every second frame at most, a hidden key's as well.
+func _crowd() -> void:
+	var round := [Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)]
+	for row: Array in [["a key in sight", [], 60, 31], ["a hidden key", round, 60, 31], ["both, with few machines,", [], 20, 60]]:
+		_keys.new_run()
+		_game.camera.used.clear()
+		_place(row[1])
+		_keys.teach("new_move", "cl_boost", "cat_mobility")
+		_keys.step(0.016, _view())
+		_game.combat = Crowd.new()
+		_game.combat.count = row[2]
+		_game.camera.asked = 0
+		for i in 60:
+			await physics_frame
+			if _restless:
+				_keys.shown = [{"verb": "interact" if i % 2 == 0 else "boost", "state": "", "word": ""}]
+			_keys.notification(Node.NOTIFICATION_PROCESS)
+			_keys.word_rects()
+		_game.combat = null
+		var asked: int = _game.camera.asked
+		_t.check("in a crowd %s costs at most every second frame" % row[0] if row[2] > 24 else "%s follow every frame" % row[0],
+			asked <= row[3] and asked >= 20 if row[2] > 24 else asked == row[3], "%d layouts in 60 frames" % asked)
 
 
 func _hours() -> void:
@@ -318,6 +433,27 @@ func _hours() -> void:
 	_t.eq("done once, it is gone", _stands(40.0, _view()), 0.0)
 	_keys.teach("new_move", "cl_boost", "cat_mobility")
 	_t.eq("and asking again does not bring it back", _stands(10.0, _view()), 0.0)
+	# A line to a thing is pulled in for as long as the key is held.
+	_keys.new_run()
+	_game.camera.used.clear()
+	var line := _view({"winch": true})
+	line.merge({"line": "body", "points": {"winch": _game.player.ball, "boost": _game.player.ball}}, true)
+	_keys.step(0.016, line)
+	var tapped := _keys.word_rects()[0]
+	line.line = "world"
+	_keys.step(0.016, line)
+	var holding := _keys.word_rects()[0]
+	_t.check("a key that has to be held has a track under it, one to tap has none", holding.size.y > tapped.size.y + KeyGlyphs.TRACK_H, "%s, %s" % [holding, tapped])
+	var tap := line.duplicate()
+	tap.winching = true
+	for i in 3:
+		_keys.step(0.1, tap)
+		_keys.step(0.1, line)
+	_t.eq("three taps have not learned to hold it", _game.camera.uses("winch"), 0)
+	for i in 8:
+		_keys.step(0.1, tap)
+	_t.eq("one long pull counts once", _game.camera.uses("winch"), 1)
+	_keys.new_run()
 	_keys.teach("other", "cl_boost", "cat_mobility")
 	_t.check("any other key goes first", _keys.shown_prompts().is_empty())
 	_keys.step(0.016, _view({"interact": true}))

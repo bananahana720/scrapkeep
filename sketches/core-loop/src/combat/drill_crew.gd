@@ -79,8 +79,6 @@ func _build_tool() -> void:
 		Palette.surface_grain(_material)
 		var body: MeshInstance3D
 		for part in parts:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh
@@ -272,9 +270,7 @@ func _open_rubble_shortcuts() -> int:
 				continue
 			if (rel - _jet_dir * along).length() <= grown(JET_WIDTH) * 0.5 + 1.8:
 				wall.set_meta("shortcut_opened", true)
-				if wall.has_method("open_shortcut"):
-					wall.open_shortcut("drill_core_jet")
-				elif wall.has_method("shatter"):
+				if wall.has_method("shatter"):
 					wall.shatter()
 				else:
 					wall.visible = false

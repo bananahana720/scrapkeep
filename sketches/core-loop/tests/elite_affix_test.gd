@@ -52,6 +52,7 @@ func _run() -> void:
 	_stats()
 	await _rear_above()
 	await _biome_affix_runtime()
+	_one_name()
 	await _non_brute_attacks()
 	if not OS.get_cmdline_user_args().has("--records-only"):
 		for id in EXPECTED:
@@ -217,6 +218,28 @@ func _rear_above() -> void:
 	await process_frame
 	await process_frame
 	enemy.free()
+
+
+# Two machines that warn at once: the nearer one says its name, and a small step does not swap them.
+func _one_name() -> void:
+	var rigs: Array[Node3D] = []
+	for id in ["cave_tremor", "rubble_shell"]:
+		var body := Node3D.new()
+		root.add_child(body)
+		rigs.append(Affixes.attach_affix_rig(body, id))
+	rigs[0].global_position = Vector3(6.0, 500.0, 0.0)
+	rigs[1].global_position = Vector3(-8.0, 500.0, 0.0)
+	var said := func(ball_x: float, warns: Array) -> Array:
+		for round in 2:
+			for i in 2:
+				Affixes.step_affix_rig(rigs[i], 0.0, warns[i], false, false, Vector3(ball_x, 500.0, 0.0))
+		return rigs.map(func(rig: Node3D) -> bool: return rig.get_node("ShapeCarrier").visible)
+	t.eq("the nearer of two says its name", said.call(0.0, [0.5, 0.5]), [true, false])
+	t.eq("a small step keeps the name where it is", said.call(-2.0, [0.5, 0.5]), [true, false])
+	t.eq("the other one speaks when it is clearly nearer", said.call(-5.0, [0.5, 0.5]), [false, true])
+	t.eq("a machine that does not warn holds nobody back", said.call(-5.0, [0.5, 0.0]), [true, false])
+	for rig in rigs:
+		rig.get_parent().free()
 
 
 func _biome_affix_runtime() -> void:

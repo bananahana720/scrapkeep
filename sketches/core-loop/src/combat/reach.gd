@@ -33,6 +33,9 @@ var to := Vector3.ZERO
 var posts := PackedFloat64Array()
 var ceiling := UNCUT
 var _key := []
+# What the zone's owner compares to know that this floor is still its own, without describing the
+# zone again. Empty after every new walk.
+var _place := []
 
 
 # Lay the floor under the zone `d`, described as threat_grammar.gd describes one.
@@ -44,6 +47,7 @@ func lay(d: Dictionary, ground: Callable) -> void:
 	if key == _key:
 		return
 	_key = key
+	_place = []
 	from = ends[0]
 	to = ends[1]
 	posts.resize(POSTS)
@@ -56,6 +60,34 @@ func lay(d: Dictionary, ground: Callable) -> void:
 	else:
 		posts.fill(from.y)
 		ceiling = from.y + CLIMB_M
+
+
+# `lay` for an owner that asks often: `place` holds all that shapes its zone.
+func lay_for(place: Array, describe: Callable, ground: Callable) -> void:
+	if place != _place:
+		lay(describe.call(), ground)
+		_place = place
+
+
+# `to` seen from above, or the last ground before the first wall on the way there: a rise the
+# walked floor cannot take and that stands more than CLIMB_M above it.
+static func foot(from: Vector3, to: Vector3, ground: Callable) -> Vector3:
+	if not ground.is_valid():
+		return to
+	var length := Vector2(to.x - from.x, to.z - from.z).length()
+	var strides := maxi(1, ceili(length / SLOPE_STEP_M))
+	var climb := WALL_GRADE * length / strides
+	var level := float(ground.call(from))
+	var last := from
+	for i in range(1, strides + 1):
+		var point := from.lerp(to, i / float(strides))
+		var height := float(ground.call(point))
+		if height - level > CLIMB_M:
+			return last
+		if height - level <= climb:
+			last = point
+		level = _stride(level, height, climb)
+	return to
 
 
 # The floor falls with the ground and climbs it no steeper than a wall's angle. A rise higher than
@@ -115,6 +147,7 @@ func _top(d: Dictionary, ground: Callable) -> float:
 # The ground changed under the mark.
 func forget() -> void:
 	_key = []
+	_place = []
 
 
 func floor_at(point: Vector3) -> float:
