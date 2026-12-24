@@ -77,7 +77,7 @@ func _throw(speed: float, slant: float) -> Vector3:
 	var was := 24.0
 	for i in 2 * Engine.physics_ticks_per_second:
 		await physics_frame
-		var far := ((ball.shown_position() - boss.arena_center()) * Vector3(1, 0, 1)).length()
+		var far: float = ((ball.shown_position() - boss.arena_center()) * Vector3(1, 0, 1)).length()
 		out.z = maxf(out.z, far)
 		if was < boss.rim.FROM and far >= boss.rim.FROM and out.x == 0.0:
 			out.x = ball.planar_velocity().length()
