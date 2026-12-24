@@ -4,6 +4,8 @@ extends MeshInstance3D
 # Then one end lashes aside and is wound in by its winch, and the other springs up and hangs from the mountain.
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Paint := preload("res://assets/shaders/island_rope.gdshader")
 const HEMP := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const STEP := 2.0
@@ -27,7 +29,7 @@ const SHIVER_S := 1.1
 const CALL_EVERY_S := 2.4
 const CALL_RUNS_S := 1.0
 const CALL_STAYS_S := 0.7
-const CALL_HALF_M := 22.0
+const CALL_HALF_M := 11.0
 const CALL_LIGHT := 1.5
 # Over a winch the strands draw together and go down through the hole in its lid, which is 4.35 m to its rim. So high over
 # the foot are the lid, the place from where the rope is as thick as ever, and the one from where it runs straight.
@@ -70,6 +72,7 @@ func build(foot: Vector3, head: Vector3, wound := false, down_to := INF) -> void
 	_paint.set_shader_parameter("cut_m", _length * 2.0)
 	_paint.set_shader_parameter("aside", _side)
 	_paint.set_shader_parameter("neck", Vector4(LID_M, FULL_M, STRAIGHT_M, SLIM) if wound else Vector4.ZERO)
+	_paint.set_shader_parameter("call_paint", Palette.LEDGER_CREAM)
 	_paint.set_shader_parameter("hemp", load(HEMP % "albedo"))
 	_paint.set_shader_parameter("relief", load(HEMP % "normal"))
 	_paint.set_shader_parameter("grain", load(HEMP % "roughness"))
@@ -189,10 +192,11 @@ func call_light() -> Vector3:
 	var goal := _length * 0.5
 	if not _calls or parted:
 		return Vector3.ZERO
+	var light := FlashGuard.info(CALL_LIGHT) if FlashGuard.on else CALL_LIGHT
 	if MotionPrefs.reduced_motion:
-		return Vector3(goal, CALL_HALF_M, CALL_LIGHT * 0.6)
+		return Vector3(goal, CALL_HALF_M, light * 0.6)
 	var on := smoothstep(0.0, 0.25, _call_s) * (1.0 - smoothstep(CALL_RUNS_S + 0.3, CALL_RUNS_S + CALL_STAYS_S, _call_s))
-	return Vector3(goal * smoothstep(0.0, CALL_RUNS_S, _call_s), CALL_HALF_M, CALL_LIGHT * on)
+	return Vector3(goal * smoothstep(0.0, CALL_RUNS_S, _call_s), CALL_HALF_M, light * on)
 
 
 # How far up the rope the shiver is, or -1.
