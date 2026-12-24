@@ -62,8 +62,9 @@ func _all_unpacked() -> bool:
 	return EndingPrep.maps().all(func(map: String) -> bool: return FarLand.bring_ahead(map))
 
 
-func _wait_for_all() -> bool:
-	for i in 1800:
+# `ticks` stays below the quiet start where the fight's own clock must not be what brought them.
+func _wait_for_all(ticks := 3600) -> bool:
+	for i in ticks:
 		if _all_unpacked():
 			return true
 		await physics_frame
@@ -115,7 +116,7 @@ func _run() -> void:
 	await _arena()
 	_fight(2.0)
 	_game.events.boss_defeated.emit()
-	_t.check("a boss that falls early still has them brought during the fall", await _wait_for_all(), str(FarLand.brought_ahead()))
+	_t.check("a boss that falls early still has them brought during the fall", await _wait_for_all(int((EndingPrep.QUIET_S - 6.0) * Engine.physics_ticks_per_second)), str(FarLand.brought_ahead()))
 	_game.free()
 	await _frames(2)
 
