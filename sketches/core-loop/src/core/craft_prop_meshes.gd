@@ -1423,6 +1423,8 @@ varying vec3 v_world_p;
 
 void vertex() {
 	v_local_y = VERTEX.y;
+	// The body's own roundness, not the facet's: facets that each fade on their own show as stacked sheets.
+	NORMAL = normalize(VERTEX);
 	v_world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
