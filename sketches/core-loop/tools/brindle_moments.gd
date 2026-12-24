@@ -4,7 +4,8 @@ extends SceneTree
 # godot --path sketches/core-loop --resolution 1280x720 --fixed-fps 30 --write-movie <film.avi> \
 #   --script res://tools/brindle_moments.gd -- --moment=arrival
 # --moment is arrival (add --forward to hold forward), furnace (add --away for the mouth turned from the ball),
-# clump (a hooked load that is held and never let go; --behind keeps the player's own view) or charge (a pilot plays the third phase for 30 s).
+# clump (a hooked load that is held and never let go; --behind keeps the player's own view) charge (a pilot plays the third phase for 30 s)
+# or hurt (a ball on the scooter's tail costs him a case).
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
@@ -53,8 +54,10 @@ func _run() -> void:
 			await _clump()
 		"charge":
 			await _charge()
+		"hurt":
+			await _hurt()
 		_:
-			printerr("--moment=arrival, furnace, clump or charge")
+			printerr("--moment=arrival, furnace, clump, charge or hurt")
 	quit(0)
 
 
@@ -212,3 +215,30 @@ func _charge() -> void:
 		if now != was:
 			was = now
 			_say(now)
+
+
+func _hurt() -> void:
+	_enter()
+	_game.ctx.calm = true
+	_game.flow.enter_boss(Vector3(14.0, 0.0, 0.0))
+	_boss = _game.ctx.boss
+	await _wait(0.5)
+	_boss.jump_to_phase(4)
+	while not _boss.scooter_landed():
+		await physics_frame
+	var before: Vector3 = _boss.scooter.global_position
+	await _wait(0.2)
+	var arena: Node3D = _boss.arena
+	var at: Vector3 = _boss.scooter.global_position
+	var way := signf(arena.tangent(arena.angle_of(at)).dot(at - before))
+	var there: float = arena.angle_of(at) - way * 0.3
+	var along: Vector3 = arena.tangent(there) * way
+	_game.player.reset_to(arena.point_at(there, arena.radius_of(at), 1.05), along * 27.0)
+	_game.camera.snap(along, 0.0)
+	_say("the ball is on his tail")
+	for i in 3 * HZ:
+		await physics_frame
+		if _boss.scooter_speed() > 20.0:
+			_say("it costs him a case")
+			break
+	await _wait(2.5)
