@@ -10,6 +10,10 @@ extends SceneTree
 # own clock after the win, so there the four sticks only show that nothing holds that clock up.
 # --plant-marooned throws every ball back into the park just before LEAVE_S and nails it down where it lands: each of
 # them is stuck.
+# --plant-pocket puts every ball into a pocket in front of the arches: three walls and a step no ball climbs. No way of
+# holding the stick leads out of it, so each of them is stuck too. --plant-yard is a yard of 12 by 30 m closed on all
+# sides: the ball may roll along its walls for ever and is as stuck.
+# WALL RULE tells how long the searching player looked and how much of that along walls; both count toward BACK_S. HARD TO FIND: longer than HARD_S.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -36,12 +40,14 @@ const RATES: Array[int] = [60, 90]
 const LEAVE_S := 20.0
 const LAND_S := 15.0
 const BACK_S := 30.0
+const HARD_S := 15.0
 const WIN_S := 20.0
 const FIGHT_FRAMES := 9000
 
 var t := T.new("way_out_test")
 var game
 var offers: Array = []
+var pocket: StaticBody3D
 
 
 func _initialize() -> void:
@@ -102,7 +108,14 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 		return
 	var middle := _middle(row)
 	var at := _spot(row, middle + way * start[0] + way.cross(Vector3.UP) * start[1])
-	player.reset_to(at, way * start[2])
+	if is_instance_valid(pocket):
+		pocket.free()
+	var yard: bool = T.plant_active("--plant-yard")
+	var pocketed: bool = yard or T.plant_active("--plant-pocket")
+	if pocketed:
+		at = _pocket(row, middle - way * 30.0, way, 15.0 if yard else 5.0, 6.0 if yard else 5.0, 6.0 if yard else 2.0)
+		await physics_frame
+	player.reset_to(at, Vector3.ZERO if pocketed else way * start[2])
 	game.camera.snap(way)
 	var ticks := 0
 	var thrown := false
@@ -136,7 +149,7 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	var beside: bool = past > float(row.deep) or absf(rel.dot(way.cross(Vector3.UP))) > float(row.wide)
 	# Whoever still holds forward past the arches wants out, on whatever ground the ball came to lie.
 	var open: bool = not thrown and not carded and (past < 0.0 or beside and stick != "forward")
-	var back := open and await _finds_an_arch(row, hz, way, lies)
+	var back := open and await _finds_an_arch(row, hz, way, lies, label)
 	t.check(label + " gets out", back, "STUCK: after %.0f s at %.0v, %.0f m past the arches, %.1f m/s, %s%s" % [left_s, stands, past, mps, game.flow.state_name(),
 		", still in the air" if thrown else ", and no arch takes it from there" if open else ""] if not back else "in the open park at %.0v, from there an arch takes it" % stands)
 
@@ -227,7 +240,7 @@ func _is_out(row: Dictionary) -> bool:
 
 # A player who looks for the way out: to a spot in front of the nearest arch, then through it. Where a wall holds the ball
 # for a second they roll along it, first the way out's way, then back, each time a second longer.
-func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3) -> bool:
+func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label: String) -> bool:
 	if offers.is_empty():
 		return false
 	var player = game.player
@@ -240,9 +253,11 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3) -> bo
 	var round_until := 0
 	var rounds := 0
 	var along := Vector3.ZERO
+	var rolled := 0
 	for i in int(BACK_S * hz):
 		if _is_out(row) or not game.flow.state == game.flow.GATES:
 			player.source.hold = {}
+			_tell_walls(label, float(i) / hz, rounds, float(rolled) / hz)
 			return true
 		if T.plant_active("--plant-hold"):
 			player.reset_to(_spot(row, _middle(row) + way * 23.0))
@@ -261,8 +276,37 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3) -> bo
 			was = player.shown_position()
 		if i < round_until:
 			to = along
+			rolled += 1
 		var yaw: float = game.camera.yaw
 		player.source.hold = {"move": Vector2(to.dot(Vector3(cos(yaw), 0.0, -sin(yaw))), to.dot(Vector3(-sin(yaw), 0.0, -cos(yaw)))).limit_length(1.0)}
 		await physics_frame
 	player.source.hold = {}
+	_tell_walls(label, BACK_S, rounds, float(rolled) / hz)
 	return false
+
+
+func _tell_walls(label: String, looked: float, times: int, seconds: float) -> void:
+	print("WALL RULE %s: looked for %.1f s, along walls %d times, %.1f s%s" % [label, looked, times, seconds, ", HARD TO FIND" if seconds > HARD_S else ""])
+
+
+# Where the ball lies in it. half: to each side; deep: toward the arches and back; step: the mouth's height.
+func _pocket(row: Dictionary, at: Vector3, way: Vector3, half: float, deep: float, step: float) -> Vector3:
+	pocket = StaticBody3D.new()
+	pocket.basis = Basis.looking_at(way)
+	var top := -INF
+	for x in range(-4, 5):
+		for z in range(-4, 5):
+			top = maxf(top, _spot(row, at + pocket.basis * Vector3(x * half * 0.25, 0.0, z * deep * 0.25)).y)
+	# Middle and size, with the mouth away from the arches: floor, back wall, two sides, step.
+	for part: Array in [[Vector3(0.0, -1.5, 0.0), Vector3(half * 2.0, 3.0, deep * 2.0)], [Vector3(0.0, 3.0, 0.5 - deep), Vector3(half * 2.0, 6.0, 1.0)],
+			[Vector3(0.5 - half, 3.0, 0.0), Vector3(1.0, 6.0, deep * 2.0)], [Vector3(half - 0.5, 3.0, 0.0), Vector3(1.0, 6.0, deep * 2.0)],
+			[Vector3(0.0, step * 0.5, deep - 0.5), Vector3(half * 2.0, step, 1.0)]]:
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = part[1]
+		shape.shape = box
+		shape.position = part[0]
+		pocket.add_child(shape)
+	pocket.position = Vector3(at.x, top, at.z)
+	game.add_child(pocket)
+	return pocket.position + Vector3.UP * (game.player.tuning.RADIUS + 0.05)
