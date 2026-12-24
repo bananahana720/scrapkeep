@@ -13,11 +13,13 @@ const Game := preload("res://src/game.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
+const RadioTakes := preload("res://src/core/radio_takes.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const T := preload("res://tests/support/t.gd")
 
 const FRAME := 2048
 const RIDE_PACK := "spillway"
+const RECORD := "take-well-oiled-machine"
 
 var _t := T.new("lap_tune_test")
 var _game
@@ -41,9 +43,14 @@ func _run() -> void:
 	_audio = _game.presentation.audio
 	_audio.set_process(false)
 	_audio.bake_now()
+	# A won run earns a radio record, and the radio plays a new record at once. Here all are known, so the ride's own
+	# tune is judged; _record_on_the_ride plays one on purpose.
+	for take in RadioTakes.takes():
+		_game.ctx.profile.hear_tune(String(take["id"]))
 	if T.plant_active("--plant-no-tune"):
 		_audio.lap_tune = ""
 	await _whole_way()
+	await _record_on_the_ride()
 	await _left_for_title()
 	await _left_for_stage()
 	await _pictures_skipped_at_once()
@@ -88,6 +95,23 @@ func _whole_way() -> void:
 	_pump_bars(2)
 	_t.eq("supper ends at the title", _game.flow.state_name(), "title")
 	_t.check("the title plays its own tune", _pack().begins_with("title"), _pack())
+
+
+# A record the radio plays on the ride ends with it.
+func _record_on_the_ride() -> void:
+	await _win()
+	_pump_bars(6)
+	_ride()
+	_audio.radio_play(RECORD, RadioTakes.record_of(RECORD), false)
+	_pump_bars(2)
+	_t.eq("a record on the ride: it plays", _pack(), RECORD)
+	_game.flow.lap.leave()
+	_game.flow.physics_step(VictoryLap.LEAVE_SECONDS + 0.1)
+	_pump_bars(2)
+	_t.eq("a record on the ride: under the numbers the quiet music is back", _pack(), "summary")
+	_t.eq("a record on the ride: the radio holds nothing", _audio.radio_hold, "")
+	_game.flow.show_title()
+	_pump_bars(1)
 
 
 func _left_for_title() -> void:
