@@ -17,7 +17,7 @@ extends SceneTree
 # --plant-behind (a fight left behind never ends).
 # --measure prints every roll instead: how slow, how long, how far the ring closed.
 # It writes them to the file CALM_SITES_OUT names. --only-60, --only-90, --only-120 and --only-fights run one part,
-# --rolls or --rest half of a rate, so that parts can run side by side.
+# --rolls or --rest half of a rate, --stage-1 to --stage-6 and --warden a share of the fights, so that parts can run side by side.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -89,11 +89,15 @@ func _run() -> void:
 			await _question("%d Hz" % hz)
 	if not measure and (whole or T.plant_active("--only-fights")):
 		Engine.physics_ticks_per_second = 60
+		var some := T.plant_active("--warden") or range(1, 7).any(func(stage): return T.plant_active("--stage-%d" % stage))
 		for stage: int in range(1, 7):
+			if some and not T.plant_active("--stage-%d" % stage):
+				continue
 			await _enter(stage)
 			await _held_back("stage %d" % stage, "a rival", stage == PIT)
-		await _enter(PIT)
-		await _held_back("stage %d" % PIT, "the Warden", true)
+		if not some or T.plant_active("--warden"):
+			await _enter(PIT)
+			await _held_back("stage %d" % PIT, "the Warden", true)
 	g.free()
 	await _frames(2)
 	quit(t.verdict())
