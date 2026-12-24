@@ -5,6 +5,7 @@ render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled, depth_draw_
 // other and is only drizzle where the cloud takes it. The mesh is a line, spread here across the view.
 #include "res://assets/park/highdraft_surface.gdshaderinc"
 #include "res://assets/shaders/far_pillar.gdshaderinc"
+#include "res://assets/shaders/bank_within.gdshaderinc"
 
 // Half its width at the brow and what each metre of fall adds.
 const float WIDE = 0.75;
@@ -59,4 +60,5 @@ void fragment() {
 	float all = body + wet * (1.0 - body);
 	ALBEDO = seen_from_afar(mix(rock, white, body / max(all, 0.001)), place, CAMERA_POSITION_WORLD, TIME);
 	ALPHA = clamp(all, 0.0, 1.0);
+	ALBEDO = behind_bank(ALBEDO, (VIEW_MATRIX * vec4(place, 1.0)).xyz, INV_VIEW_MATRIX);
 }

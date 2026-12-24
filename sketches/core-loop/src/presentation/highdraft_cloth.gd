@@ -157,8 +157,10 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		var p: Vector2 = lie.call(u, maxf(v, 0.0))
 		var y := _y(ground, p)
 		if v < FOOT_M:
-			# The ground falls away in steps along the foot. The cloth keeps to the curve.
-			y = maxf(y, _y(ground, lie.call(u, length)) + ParkStamps.catch_rise(row["catch"], maxf(v, 0.0) / length, length))
+			# The ground falls away in steps along the foot. The cloth keeps to the curve, from where the ground still has it:
+			# further in, a dish in the deck may have lowered it.
+			var drop := ParkStamps.catch_rise(row["catch"], FOOT_M / length, length) - ParkStamps.catch_rise(row["catch"], maxf(v, 0.0) / length, length)
+			y = maxf(y, _y(ground, lie.call(u, FOOT_M)) - drop)
 		y += LIFT_M
 		if v < 0.0:
 			p = lie.call(u, v)

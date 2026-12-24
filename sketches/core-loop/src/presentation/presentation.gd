@@ -16,6 +16,7 @@ const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const LensIndoors := preload("res://src/presentation/lens_indoors.gd")
 const LunchTin := preload("res://src/presentation/lunch_tin.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
 const BallBreak := preload("res://src/presentation/ball_break.gd")
@@ -68,6 +69,11 @@ const BeatShake := preload("res://src/presentation/beat_shake.gd")
 
 
 var _cliff_cut := Vector4.ZERO
+var _cliff_bank := Vector3.ZERO
+var _cliff_ground: Texture2D
+var _ground_pass := 0.0
+var _rib_pass := 0.0
+var _indoors := LensIndoors.new()
 var _last_eye := Vector3.INF
 var ctx
 var audio
@@ -358,8 +364,24 @@ func _process(_delta: float) -> void:
 		_last_eye = ctx.camera.cam.global_position - ctx.player.shown_position() if stage and ctx.camera.cam.current else Vector3.INF
 	else:
 		_last_eye = Vector3.INF
+	if _last_eye.is_finite():
+		_indoors.update(ctx.camera.get_world_3d().direct_space_state, ctx.camera.cam.global_position, ctx.player.shown_position(), _delta)
+	else:
+		_indoors.show_all()
+	var passes: float = ctx.camera.passes_ground() if ctx != null and ctx.camera != null and _last_eye.is_finite() else 0.0
+	if passes != _ground_pass:
+		_ground_pass = passes
+		RenderingServer.global_shader_parameter_set(&"chase_pass", passes)
+	var rib: float = ctx.camera.passes_rib() if ctx != null and ctx.camera != null and _last_eye.is_finite() else 0.0
+	if rib != _rib_pass:
+		_rib_pass = rib
+		RenderingServer.global_shader_parameter_set(&"rib_pass", rib)
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
+	var bank := _bank_ahead() if _cliff_cut.w > 0.0 else Vector3.ZERO
+	if bank != _cliff_bank:
+		_cliff_bank = bank
+		RenderingServer.global_shader_parameter_set(&"cliff_bank", bank)
 
 
 # What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
@@ -374,9 +396,33 @@ func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
 		_cliff_cut = Vector4(eye.x, maxf(eye.y - ball.y + Tuning.RADIUS, 0.5), eye.z, smoothstep(-0.3, -0.05, depth))
 
 
+# The lens's height, the height just over the ground there (deep in a wall any lower one), and how far what lies behind its
+# bank is stone.
+func _bank_ahead() -> Vector3:
+	var stone: float = ctx.camera.stone_behind()
+	var park = ctx.terrain.park_ground(ctx.terrain.stage) if stone > 0.0 else null
+	if park == null:
+		return Vector3.ZERO
+	if park.heights_picture != _cliff_ground:
+		_cliff_ground = park.heights_picture
+		RenderingServer.global_shader_parameter_set(&"cliff_heights", _cliff_ground)
+	var eye: Vector3 = ctx.camera.cam.global_position
+	var ground: float = ctx.terrain.floor_height(eye.x, eye.z)
+	return Vector3(eye.y, eye.y - 1.0 if ctx.camera.stands_in_wall() else maxf(eye.y, ground + ctx.camera.CAM_FLOOR_CLEARANCE), stone)
+
+
 func _exit_tree() -> void:
+	_indoors.show_all()
+	if _ground_pass > 0.0:
+		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
+	if _rib_pass > 0.0:
+		RenderingServer.global_shader_parameter_set(&"rib_pass", 0.0)
 	if _cliff_cut.w > 0.0:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", Vector4.ZERO)
+	if _cliff_bank.z > 0.0:
+		RenderingServer.global_shader_parameter_set(&"cliff_bank", Vector3.ZERO)
+	if _cliff_ground != null:
+		RenderingServer.global_shader_parameter_set(&"cliff_heights", null)
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
 
@@ -449,10 +495,9 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 		return
 	vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
 		cue.shape, EventKinds.role_color(cue.color_role), "P1")
-	if cue.sound != EventKinds.NONE and cue.heard_from_body:
-		audio.play_at("threat_projectile", enemy.global_position, 0.0, 1.0, "SFX", cue.sound)
-	elif cue.sound != EventKinds.NONE:
-		audio.play("threat_projectile", 0.0, 1.0, "SFX", cue.sound)
+	if cue.sound != EventKinds.NONE:
+		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
+		audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null)
 
 
 func _physics_process(_delta: float) -> void:

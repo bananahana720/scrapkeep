@@ -1198,14 +1198,6 @@ static func sluice_pay_ring() -> ArrayMesh:
 	)
 
 
-static func steam_puff_cloud() -> ArrayMesh:
-	return _cached("steam_puff_cloud", func(st: SurfaceTool):
-		_bevel_cyl(st, Vector3.ZERO, 0.82, 0.76, 1.48, 10, 0.26, 0.5)
-		_bevel_cyl(st, Vector3(0.24, 0.12, 0.16), 0.54, 0.48, 0.96, 8, 0.18, 0.6)
-		_bevel_cyl(st, Vector3(-0.22, -0.10, -0.14), 0.52, 0.46, 0.92, 8, 0.18, 0.6)
-	)
-
-
 static func vent_dash_segment(arc_len: float) -> ArrayMesh:
 	var key := "vent_dash_segment:%.3f" % arc_len
 	return _cached(key, func(st: SurfaceTool):
