@@ -50,6 +50,15 @@ const ON_ITS_WAY := 8.0
 const BESIDE_M := 15.0
 # And so far beside the middle of the mouth that gave the answer, clear of its frame.
 const BY_MOUTH_M := 17.0
+# Where a tube stands between the ball and the mouth, the mark is at the first of these places the ball can roll to
+# straight on: so many metres before the mouth, and at last the middle of the bowl.
+const ROUND_BY: Array[float] = [20.0, 36.0]
+const LOOKS_S := 0.1
+# The way straight to the mouth has to be free so long before the mark goes back there.
+const FREE_S := 0.4
+# How near to a tube's wall the ball's way may pass, and how far inside its own mouth the way may end.
+const WALL_M := 2.5
+const OWN_MOUTH_M := 6.0
 # So long after a blow that broke him the ball may still lean on him without being told no.
 const AFTER_BREAK_S := 0.6
 
@@ -74,6 +83,10 @@ var beside_m := BESIDE_M
 # Which side of the ball he keeps to while this tube is pointed out: 1 or -1.
 var _beside := 1.0
 var _beside_for := -1
+var _mark_at := Vector3.INF
+var _mark_for := -1
+var _look_in := 0.0
+var _free_for := 0.0
 var _warden
 var _since_break := INF
 var _age := 0.0
@@ -225,6 +238,47 @@ func approach(i: int, ball: Vector3) -> Vector3:
 	return lip - axis * 16.0 * outside * smoothstep(-11.0, 0.0, depth)
 
 
+# Whether a tube stands between the two places. The inside of `own`, the mouth the way leads to, does not count.
+func walled(from: Vector3, to: Vector3, own: int) -> bool:
+	var steps := maxi(1, ceili(from.distance_to(to) / 3.0))
+	for k in range(1, steps):
+		var at := from.lerp(to, float(k) / steps)
+		for j in ways.size():
+			if ways[j].contains(at, WALL_M) and not (j == own and ways[j].locate(at).x < OWN_MOUTH_M):
+				return true
+	return false
+
+
+# Where a ball has to go for this mouth: straight there, or first round the tube that is in the way.
+func way_round(i: int, ball: Vector3) -> Vector3:
+	var there := approach(i, ball)
+	if not walled(ball, there, i):
+		return there
+	for before: float in ROUND_BY:
+		var place: Vector3 = mouth(i) - ways[i].first.z * before
+		place.y = maxf(place.y, centre.y + 1.0)
+		if not walled(ball, place, i):
+			return place
+	return centre + Vector3.UP
+
+
+func _look_ahead(ball: Vector3, delta: float) -> void:
+	if pointed < 0 or riding >= 0:
+		_mark_for = -1
+		_look_in = 0.0
+		return
+	_look_in -= delta
+	if _look_in > 0.0 and _mark_for == pointed:
+		return
+	var there := approach(pointed, ball)
+	var next := way_round(pointed, ball)
+	_free_for = _free_for + LOOKS_S if next == there else 0.0
+	if _mark_for != pointed or next != there or _free_for >= FREE_S:
+		_mark_at = next
+	_mark_for = pointed
+	_look_in = LOOKS_S
+
+
 # Whose bar is up: nobody's concern far off, no bar at all until the first lamps, then the
 # Warden's own.
 func plate_claim() -> String:
@@ -240,7 +294,7 @@ func targets(warden) -> Array:
 			# The lamps alone tell the tubes apart: the marks read the same.
 			# Both tubes are lit and either will do, but one mark that stays is easier to follow than one that jumps.
 			var tube := pointed if pointed in [lit, alternate] else lit
-			return [{"what": "tube", "at": approach(tube, warden.target.shown_position()), "go": true}]
+			return [{"what": "tube", "at": _mark_at if _mark_for == tube else approach(tube, warden.target.shown_position()), "go": true}]
 		"ram_warden": return [{"what": "ram", "at": warden.global_position}]
 	return []
 
@@ -296,6 +350,7 @@ func step(warden, delta: float) -> void:
 		_floor(warden, ball, speed, delta)
 	_lamped = _lamped or lit >= 0
 	_point_out(ball, warden.target.planar_velocity())
+	_look_ahead(ball, delta)
 	_since_break += delta
 	cage.pose(delta, warden.staggered())
 	rig.pose(delta, lit, _age, alternate)
@@ -617,6 +672,7 @@ func lose(left: int) -> void:
 	_left = left
 	pointed = -1
 	_beside_for = -1
+	_mark_for = -1
 	_since_break = 0.0 if left < 4 else INF
 	if is_instance_valid(cage):
 		if left == 0:

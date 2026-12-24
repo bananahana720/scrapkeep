@@ -10,6 +10,7 @@ extends SceneTree
 # PLANT --plant-mark-jumps -> [the mark stays on its tube while the ball swings]
 # PLANT --plant-no-curtain -> [strips hang in the dark mouth]
 # PLANT --plant-in-the-way -> [he hangs clear of the way to the mark]
+# PLANT --plant-through-walls -> [no mark behind a tube while there is a way round]
 # PLANT --plant-goes -> [12.0 s after the last blow he still lies there]
 # PLANT --plant-stuck -> [and four seconds after it they may come]
 # PLANT --plant-solid -> [and gave it no push]
@@ -83,6 +84,7 @@ func _run() -> void:
 			await _shut_and_open(hz)
 			for left in [3, 2]:
 				await _one_mark(hz, left)
+		_round()
 		_lid()
 		await _anew()
 		await _lies(120)
@@ -181,6 +183,9 @@ func _one_mark(hz: int, left: int) -> void:
 	_at_rest(_over(_fight.mouth(other).lerp(_fight.centre, 0.35)))
 	await _pass(0.15)
 	t.eq(label + ": a ball clearly at the other one moves it", _marked(), other)
+	await _pass(1.0)
+	var at: Vector3 = _fight.targets(_warden)[0]["at"]
+	t.check(label + ": and is drawn there", at.distance_to(_fight.mouth(other)) < 17.0, "%.1f m from its mouth" % at.distance_to(_fight.mouth(other)))
 
 
 # How often the mark changes, tick by tick, while the ball rolls once over the middle, `reach` to either side of it.
@@ -206,8 +211,8 @@ func _marked() -> int:
 	var marks: Array = _fight.targets(_warden)
 	if marks.size() != 1:
 		return -1
-	var at: Vector3 = marks[0]["at"]
-	return _fight.lit if at.distance_to(_fight.mouth(_fight.lit)) < at.distance_to(_fight.mouth(_fight.alternate)) else _fight.alternate
+	# The mark itself may stand at the edge of the way round a tube.
+	return _fight.pointed
 
 
 # Beaten, he is thrown beside the plate and stays there, on the floor that rises under him, with nobody looking at him.
@@ -317,6 +322,27 @@ func _box(body: Node3D) -> AABB:
 		if part.is_visible_in_tree():
 			out = out.merge(part.global_transform * part.get_aabb())
 	return out
+
+
+# Where a tube is in the way the mark is at a place the ball can roll to straight on.
+func _round() -> void:
+	var blocked := 0
+	var wrong := []
+	for k in 48:
+		for far: float in [12.0, 24.0, 33.0]:
+			var ball: Vector3 = _over(_fight.centre + Vector3.BACK.rotated(Vector3.UP, TAU * k / 48.0) * far)
+			if _fight.ways.any(func(way) -> bool: return way.contains(ball, 3.0)):
+				continue
+			for i in 3:
+				if not _fight.walled(ball, _fight.approach(i, ball), i):
+					continue
+				blocked += 1
+				var mark: Vector3 = _fight.approach(i, ball) if T.plant_active("--plant-through-walls") else _fight.way_round(i, ball)
+				if _fight.walled(ball, mark, i):
+					wrong.append([i, roundi(rad_to_deg(TAU * k / 48.0)), far])
+	print("ROUND %d places with a tube in the way, no free way from %d: %s" % [blocked, wrong.size(), wrong.slice(0, 12)])
+	t.check("there are places with a tube in the way", blocked > 0, str(blocked))
+	t.check("no mark behind a tube while there is a way round", wrong.size() * 5 <= blocked, "%d of %d are" % [wrong.size(), blocked])
 
 
 func _lid() -> void:
