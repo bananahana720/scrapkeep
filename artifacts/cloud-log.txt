@@ -2789,3 +2789,5 @@ skipped 1 (passed without running every check; not a failure):
 2 tests lack a verdict line (enemy_mag_trapper_windup_test.gd, tom_deep_assets_wired_test.gd)
 sketch:smoke fail: 1 sketches, 21 runs, 4 at a time, 1 solo (35s), 351s. Headless boot and sketch tests only; feel needs Andrew's play.
 receipt /home/user/scrapkeep/artifacts/local/receipts/named-1890265a7197-2026-12-24T19-26-06-614Z.json
+sketch:smoke waited 0s for the machine
+PASS sketches/core-loop import exit=0 0.0s (cached)
