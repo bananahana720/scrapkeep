@@ -8,6 +8,7 @@
  "exit": {"kind": "drop", "speed_cruise": 1.0, "opens": "warden_broken"},
  "arrives": {"kind": "land", "speed_cruise": 0.95, "from": "pit headframe gate"},
  "play_rect": [-375, -650, 650, 1090],
+ "road_stones": true,
  "approach": {"to": "waking_shaft", "smoke": [0, -1100], "far_card": {"at": [0, -1080], "to": "waking_shaft", "size": [340, 150], "yaw_deg": 0}},
  "district_rows": [
   {"id": "malpais_basalt_tube", "name": "Malpais Basalt Tube", "rect": [-375, -650, 650, 470], "grade": "sinkhole_malpais_tube"},

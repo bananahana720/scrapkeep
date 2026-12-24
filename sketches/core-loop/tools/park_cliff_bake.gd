@@ -261,7 +261,8 @@ static func _lay_stones(map_id: String, ground: CliffShape.Ground) -> int:
 		for k in skip.size():
 			if ground.heights[k + k / (CliffShape.SIDE - 1)] < CragShape.SKY_Y:
 				skip[k] = 1
-	var stones := ParkRubble.new(ground, skip, map_id).lay(ParkSpill.rows_of(park), Rubble.has_stands(park))
+	var roads := ParkRubble.roads_of(dir) if park.get("road_stones", false) else PackedFloat32Array()
+	var stones := ParkRubble.new(ground, skip, map_id).lay(ParkSpill.rows_of(park), Rubble.has_stands(park), roads)
 	var file := FileAccess.open_compressed(dir + "/rubble.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return -1

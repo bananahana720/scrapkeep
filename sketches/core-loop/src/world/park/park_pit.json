@@ -10,6 +10,7 @@
  "play_rect": [-460, -760, 810, 1160],
  "far_rooms": false,
  "wall_stands": true,
+ "road_stones": true,
  "approach": {"to": "waking_shaft", "smoke": [60, 2200], "far_card": {"at": [180, 1180], "to": "park_sinkhole", "size": [380, 140], "yaw_deg": 180}},
  "district_rows": [
   {"id": "moab_rim_archway", "name": "Moab Rim Archway", "rect": [-460, -760, 810, 490], "grade": "pit_moab_rim"},
