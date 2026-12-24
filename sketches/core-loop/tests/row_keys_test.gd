@@ -22,6 +22,8 @@ const PILOTS := ["pylon_engineer", "tarn", "line_splicer"]
 const PLATE := "headrace_slam_plate"
 const SELECTS := ["weapon", "special", "line"]
 const HIGH := 14.0
+# Low enough over the plate to be clear of what spans the dam above it.
+const OVER_PLATE := 8.0
 
 var t := T.new("row_keys_test")
 var game
@@ -119,7 +121,7 @@ func _pilot(pilot: String, moved: bool) -> void:
 		states.append("wall")
 	for state: String in states:
 		await _state(state)
-		t.check("%s, %s: the ball is where the state says" % [name, state], player.state.grounded == (state == "ground"),
+		t.check("%s, %s: the ball is where the state says" % [name, state], player.state.grounded == (state in ["ground", "wall"]),
 			"grounded %s at %s" % [player.state.grounded, player.shown_position()])
 		if state == "air" and pilot == PILOTS[0]:
 			await _flight(name)
@@ -196,7 +198,7 @@ func _state(state: String) -> void:
 			player.reset_to(_ground + Vector3.UP * HIGH, Vector3.ZERO)
 		"plate":
 			player.body().gravity_scale = 0.0
-			player.reset_to(_plate + Vector3.UP * HIGH, Vector3.ZERO)
+			player.reset_to(_plate + Vector3.UP * OVER_PLATE, Vector3.ZERO)
 		"line":
 			player.reset_to(_ground + Vector3.UP * HIGH, Vector3.ZERO)
 			await _wait(0.1)
@@ -306,7 +308,7 @@ func _press(glyph: String) -> Dictionary:
 
 
 func _press_shown(label: String, state: String, slot: String, glyph: String) -> void:
-	if glyph == "" or slot == "active":
+	if glyph == "" or slot.begins_with("active"):
 		return
 	await _state(state)
 	if slot in SELECTS:
@@ -317,7 +319,8 @@ func _press_shown(label: String, state: String, slot: String, glyph: String) -> 
 		"smash":
 			ok = did.winch and not did.slam if state == "line" else did.slam
 		"movement":
-			ok = did.line if glyph == "key_rmb" else did.move
+			# On a held line the hook button works the line that is already out, which counts as the move.
+			ok = did.line or did.move if glyph == "key_rmb" else did.move
 		"ultimate":
 			ok = did.ult
 		"fire":

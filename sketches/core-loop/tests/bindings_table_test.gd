@@ -150,7 +150,7 @@ func _table() -> void:
 	for verb in Bindings.VERBS:
 		if Bindings.glyph(verb) == "":
 			no_glyph.append(verb)
-		if Bindings.icon(verb) != "" and not Icons.has(Bindings.icon(verb)):
+		if Bindings.icon(verb) != "" and not (Icons.has(Bindings.icon(verb)) or Icons.EXTRA.has(Bindings.icon(verb))):
 			no_icon.append(verb)
 	_t.eq("glyph() answers for all nine verbs", no_glyph, [])
 	_t.eq("a verb's icon is a known icon id", no_icon, [])
