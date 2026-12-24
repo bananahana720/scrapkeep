@@ -14,6 +14,10 @@ const MIN_GAP := 0.2
 const MAX_VOLLEY_JOIN := 2
 const ATTACKING := "attack_budget"
 const WAITING := "attack_budget_wait"
+const ASKED_META := "attack_budget_asked"
+# A place in the queue counts while its owner still asks. The slowest machine that can attack decides
+# every 16 ticks, about a quarter of this at 60 Hz.
+const LAPSE_S := 1.0
 const OFF_META := "attack_budget_off"
 const LAST_META := "attack_budget_last"
 const VOLLEY_META := "attack_budget_volley"
@@ -367,6 +371,9 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 	for other in tree.get_nodes_in_group(group):
 		if other == unit or not is_instance_valid(other):
 			continue
+		if group == WAITING and _lapsed(other):
+			other.remove_from_group(WAITING)
+			continue
 		var ticket := _ticket_for(other, group)
 		if _before(ticket, best_ticket):
 			best = other
@@ -473,6 +480,12 @@ static func _queue(unit: Node) -> void:
 	if not unit.is_in_group(WAITING):
 		unit.set_meta(WAITING, Engine.get_physics_frames())
 		unit.add_to_group(WAITING)
+	unit.set_meta(ASKED_META, LandingBook.now())
+
+
+# Far off, held, frozen or shut in: whoever has stopped asking does not keep the others waiting.
+static func _lapsed(unit: Node) -> bool:
+	return LandingBook.now() - float(unit.get_meta(ASKED_META, -INF)) > LandingBook.ticks(LAPSE_S)
 
 
 static func _ticket(unit: Node) -> Array:
