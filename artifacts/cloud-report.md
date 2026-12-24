@@ -3,9 +3,13 @@ import not clean
 # Test run: Earth parks
 
 Commit c4dd3c87, comparison commit accca08c. Three tests at a time, 25 minute limit each. No game code or test changed.
-Run so far: 43 of 43. Green 39, red 3, no test file 1.
+All done: 43 names, 42 run. Green 39, red 3, no test file 1 (arch_remembers).
 
-The native horde_stepper library did not load in at least one test; the slower script path ran there: pit_fight, pit_reads, warden_iron, warden_bodies, waking_contacts, waking_win, machine_cliff, caisson_fight, pit_ramp, pit_lens, pit_blast, pit_crowd, pit_props, pit_shaft, waking_low_planks, waking_climb_rises, waking_quiet_places, waking_off_climb, waking_attacks, waking_floors, waking_foot, waking_return, waking_way_out, waking_rim, caisson_ride, caisson_reach, warden_guard_goes, warden_peace_kinds, warden_solid, warden_posture, warden_family, enemy_swarm, tube_pace, one_card, sink_roof, sink_smash, park_park_pit, park_park_sinkhole, sound_twins, table_invariants, content_registry_reach, unit_suite.
+- waking_off_climb, waking_rim: red; both tests are new, so there is nothing to compare with. Each ran once.
+- unit_suite: red with 5 failed checks here, 1 at accca08c. The `presentation listener coverage` line is identical on both; the other four check lines (content hashes of boss.codex_entries.WAKING and worlds.BOSSES) are red only here.
+- The comparison runs used the import made from c4dd3c87.
+
+The native horde_stepper library did not load (`Can't open dynamic library ... horde_stepper`) in any test that ran; the slower script path ran.
 
 - pit_fight: green, 477 s
 - pit_reads: green, 225 s
