@@ -15,20 +15,23 @@ extends SceneTree
 #   godot --headless --path sketches/core-loop --script res://tools/park_flora_seat.gd -- --map=park_dam
 #   godot --headless --path sketches/core-loop --script res://tools/park_flora_seat.gd -- --all --dry-run
 
-const Flora := preload("res://src/world/flora.gd")
-const Trough := preload("res://src/world/trough.gd")
-const FlumeChute := preload("res://src/world/flume_chute.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Rows := preload("res://src/world/flora_rows.gd")
+const FloraClear := preload("res://tools/flora_clear.gd")
 
-const LAYOUT := "res://src/world/park/%s.json"
-const BESIDE_M := 5.0
-const HANGS_UNDER_M := 12.0
-const AHEAD_M := 60.0
-const AHEAD_HALF_M := 8.0
-const BUILDINGS := {"park_dam": ["powerhouse", "pipeline_bridge"]}
+const BAKE_SCHEMA := "scrapkeep-flora-seat/1"
+const PARK_DIR := "res://src/world/park"
+const OUT_DIR := "res://assets/park"
+const TOOL_FILES := [
+	"res://tools/park_flora_seat.gd",
+	"res://tools/flora_clear.gd",
+	"res://src/world/flora_rows.gd",
+	"res://src/world/terrain.gd",
+	"res://src/world/park/park_graph.gd",
+	"res://src/world/park/park_map.gd",
+]
 
 const ALL_PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_crown", "park_islands"]
 const SIDE := 801
@@ -99,6 +102,8 @@ func _run() -> void:
 				return
 			f.store_string("[\n" + ",\n".join(lines) + "\n]\n")
 			f.close()
+			if dst_path == src_path:
+				_write_meta(target, res)
 		var pct := 100.0 * float(res.removed_count) / maxf(1.0, float(stands.size()))
 		print("park_flora_seat: %s total=%d out=%d seated=%d moved=%d removed=%d (%.2f%%) no_cliff_hit=%d fail(drop=%d,steep=%d,both=%d) worst_drop=%.2fm worst_slope=%.1fdeg ms=%d%s" % [
 			target, stands.size(), res.stands.size(), int(res.seated_count), int(res.moved_count),
@@ -169,7 +174,7 @@ static func seat_park(map_id: String, stands: Array) -> Dictionary:
 
 	var raw_ground := Terrain.park_ground_callable(heights, holes, under)
 	var layout := {}
-	var layout_path := LAYOUT % map_id
+	var layout_path := FloraClear.LAYOUT % map_id
 	if FileAccess.file_exists(layout_path):
 		var parsed = JSON.parse_string(FileAccess.get_file_as_string(layout_path))
 		if parsed is Dictionary:
@@ -180,7 +185,7 @@ static func seat_park(map_id: String, stands: Array) -> Dictionary:
 	var has_spawn := false
 	var buildings: Array = []
 	if not layout.is_empty():
-		var bands := _clear_bands(layout, raw_ground)
+		var bands := FloraClear.bands(layout, raw_ground)
 		for band: Array in bands:
 			var bp: Vector2 = band[0]
 			var br := float(band[1])
@@ -197,9 +202,9 @@ static func seat_park(map_id: String, stands: Array) -> Dictionary:
 		if layout.has("spawn"):
 			spawn = Vector2(float(layout.spawn.at[0]), float(layout.spawn.at[1]))
 			var facing := ParkMap.facing(float(layout.spawn.heading_deg))
-			ahead = spawn + Vector2(facing.x, facing.z) * AHEAD_M
+			ahead = spawn + Vector2(facing.x, facing.z) * FloraClear.AHEAD_M
 			has_spawn = true
-		var bnames: Array = BUILDINGS.get(map_id, [])
+		var bnames: Array = FloraClear.BUILDINGS.get(map_id, [])
 		if not bnames.is_empty() and layout.has("park_rows"):
 			for prow: Dictionary in layout.park_rows:
 				if prow.id in bnames:
@@ -383,9 +388,36 @@ static func _too_close(grid: Dictionary, x: float, z: float, min_dist: float) ->
 	return false
 
 
+static func tool_sha256() -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	for file: String in TOOL_FILES:
+		ctx.update(FileAccess.get_file_as_bytes(file))
+	return ctx.finish().hex_encode()
+
+
+static func _write_meta(map_id: String, res: Dictionary) -> void:
+	var dir := "%s/%s" % [OUT_DIR, map_id]
+	var info := {
+		"schema": BAKE_SCHEMA,
+		"map": map_id,
+		"park_sha256": FileAccess.get_sha256("%s/%s.json" % [PARK_DIR, map_id]),
+		"cliffs_json_sha256": FileAccess.get_sha256(dir + "/cliffs.json"),
+		"tool_sha256": tool_sha256(),
+		"files": {"flora.json": FileAccess.get_sha256(dir + "/flora.json")},
+		"stands": res.stands.size(),
+		"seated": int(res.seated_count),
+		"no_cliff_hit": int(res.no_cliff_hit_count),
+	}
+	var f := FileAccess.open(dir + "/flora_seat.json", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(info, "  ") + "\n")
+		f.close()
+
+
 static func _in_clear_lane(trough_grid: Dictionary, line_grid: Dictionary, spawn: Vector2, ahead: Vector2, has_spawn: bool, buildings: Array, is_low: bool, reach: float, x: float, z: float) -> bool:
 	var at := Vector2(x, z)
-	if has_spawn and at.distance_to(Geometry2D.get_closest_point_to_segment(at, spawn, ahead)) < AHEAD_HALF_M + reach:
+	if has_spawn and at.distance_to(Geometry2D.get_closest_point_to_segment(at, spawn, ahead)) < FloraClear.AHEAD_HALF_M + reach:
 		return true
 	if not line_grid.is_empty():
 		var lcx := int(floorf(x / ParkGraph.STEP_M))
@@ -404,7 +436,7 @@ static func _in_clear_lane(trough_grid: Dictionary, line_grid: Dictionary, spawn
 						return true
 	if not is_low:
 		for prow: Dictionary in buildings:
-			if ParkMap.footprint_contains(prow, at, BESIDE_M + reach):
+			if ParkMap.footprint_contains(prow, at, FloraClear.BESIDE_M + reach):
 				return true
 		if not trough_grid.is_empty():
 			var tk := Vector2i(int(floorf(x / TROUGH_CELL_M)), int(floorf(z / TROUGH_CELL_M)))
@@ -415,37 +447,8 @@ static func _in_clear_lane(trough_grid: Dictionary, line_grid: Dictionary, spawn
 	return false
 
 
-static func _clear_bands(layout: Dictionary, ground: Callable) -> Array:
-	var out := []
-	var height := func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y
-	for row: Dictionary in layout.get("trough_rows", []):
-		var trough := Trough.from_row(row)
-		trough.ground_line.lie_on(height, 0.0)
-		for line in [trough.line, trough.ground_line]:
-			for i in line.points.size():
-				var p: Vector3 = line.points[i]
-				if p.y - float(height.call(p.x, p.z)) >= HANGS_UNDER_M:
-					continue
-				var half := trough.radius
-				if line == trough.line:
-					var d: float = line.runs[i]
-					half = maxf(half, trough.half_width(d))
-					if d < trough.mouth_m:
-						half = maxf(half, lerpf(trough.mouth_m * 0.5, trough.radius, d / trough.mouth_m))
-				out.append([Vector2(p.x, p.z), half + BESIDE_M])
-	for row: Dictionary in layout.get("chute_rows", []):
-		var chute := FlumeChute.trough_of(row)
-		for p: Vector3 in chute.line.points:
-			if p.y - float(height.call(p.x, p.z)) < HANGS_UNDER_M:
-				out.append([Vector2(p.x, p.z), chute.radius + BESIDE_M])
-	return out
-
-
 static func _spread(species: String, known: Dictionary) -> float:
-	if not known.has(species):
-		var box := Flora.plant_mesh(species, 0).get_aabb()
-		known[species] = maxf(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z))
-	return float(known[species])
+	return float(FloraClear.spread(species, known))
 
 
 static func _is_hole(holes: PackedByteArray, x: float, z: float) -> bool:

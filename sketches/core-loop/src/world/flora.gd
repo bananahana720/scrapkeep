@@ -465,7 +465,10 @@ static func _slope(ground: Callable, at: Vector3) -> Vector3:
 static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn: float, sky: float) -> void:
 	# A tuft needs no finer net than a tree, and each point asks the ground.
 	var cells := clampi(ceili(radius * 3.0), 2, PATCH_CELLS)
+	var step_m := 2.0 * radius / float(cells)
+	var max_quad_dy := step_m * 1.2
 	var points: Array[Vector3] = []
+	var ground_ys: Array[float] = []
 	var reach: Array[float] = []
 	var uvs: Array[Vector2] = []
 	for j in cells + 1:
@@ -475,6 +478,7 @@ static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float
 			var off := Vector2(u - 0.5, v - 0.5) * 2.0
 			var world := off.rotated(turn) * radius + Vector2(at.x, at.z)
 			var y: float = (ground.call(world.x, world.y, 0.0) as Vector3).y
+			ground_ys.append(y)
 			# A low mound where the roots have held the soil.
 			points.append(Vector3(world.x, y + 0.02 + minf(0.12, 0.07 * radius) * exp(-off.length_squared() * 9.0), world.y))
 			reach.append(minf(1.0, off.length()))
@@ -483,8 +487,10 @@ static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float
 		for i in cells:
 			var a := j * (cells + 1) + i
 			var b := a + cells + 1
-			if minf(minf(points[a].y, points[a + 1].y), minf(points[b].y, points[b + 1].y)) < sky:
-				continue		# past the lip of a deck
+			var lo := minf(minf(ground_ys[a], ground_ys[a + 1]), minf(ground_ys[b], ground_ys[b + 1]))
+			var hi := maxf(maxf(ground_ys[a], ground_ys[a + 1]), maxf(ground_ys[b], ground_ys[b + 1]))
+			if lo < sky or hi - lo > max_quad_dy:
+				continue		# past the lip of a deck or stretched down a cliff wall
 			for k: int in [a, a + 1, b, a + 1, b + 1, b]:
 				st.set_color(Color(reach[k], 0, 0, 1))
 				st.set_uv(uvs[k])

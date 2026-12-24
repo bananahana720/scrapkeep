@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 
 const PARKS := ["park_dam", "park_flume", "park_pit"]
 const MAX_GAP_M := 0.30
-const EXPECTED_CHECKS := 7
+const EXPECTED_CHECKS := 10
 
 var _t := T.new("flora_drawn_ground_test")
 
@@ -31,7 +31,15 @@ func _run() -> void:
 	for map_id: String in PARKS:
 		var flora_path := "res://assets/park/%s/flora.json" % map_id
 		var stands: Array = JSON.parse_string(FileAccess.get_file_as_string(flora_path))
-		var use_stands: Array = stands if plant_raw else FloraSeat.seat_park(map_id, stands).stands
+		var use_stands: Array = []
+		if plant_raw:
+			for st: Array in stands:
+				var raw_row := st.duplicate()
+				if raw_row.size() > 6:
+					raw_row = raw_row.slice(0, 6)
+				use_stands.append(raw_row)
+		else:
+			use_stands = FloraSeat.seat_park(map_id, stands).stands
 		var gfile := FileAccess.open_compressed("res://assets/park/%s/ground.bin" % map_id, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 		var heights: PackedFloat32Array = gfile.get_buffer(801 * 801 * 4).to_float32_array()
 		gfile.close()
@@ -65,17 +73,48 @@ func _run() -> void:
 		var pack := load("res://assets/park/%s/cliffs.res" % map_id) as Resource
 		var tri_grid := FloraSeat.index_cliff_tiles(pack.get_meta(&"tiles"), pack.get_meta(&"places"), need_cells)
 		if plant_steep:
-			for st: Array in stands:
-				var sx := float(st[1])
-				var sz := float(st[2])
-				if mask_buf[clampi(roundi((sz + 800.0) * 0.5), 0, 800) * 801 + clampi(roundi((sx + 800.0) * 0.5), 0, 800)] <= 220:
+			var planted_ok := false
+			var tiles: Array = pack.get_meta(&"tiles")
+			var places: PackedVector3Array = pack.get_meta(&"places")
+			for ti in tiles.size():
+				var mesh := tiles[ti] as ArrayMesh
+				if mesh == null:
 					continue
-				var ry := (raw_ground.call(sx, sz, 0.0) as Vector3).y
-				var surf := FloraSeat.cliff_surface_at(tri_grid, sx, sz, ry)
-				if bool(surf.hit) and float(surf.ny) < FloraSeat.MIN_NY:
-					var planted := [st[0], st[1], st[2], st[3], st[4], 0.0, snappedf(float(surf.y), 0.01)]
-					use_stands.append(planted)
-					masked_idx.append(use_stands.size() - 1)
+				var off := places[ti]
+				for s in mesh.get_surface_count():
+					var arr := mesh.surface_get_arrays(s)
+					var pts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+					var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+					var ntris := idx.size() / 3 if idx.size() > 0 else pts.size() / 3
+					for t in ntris:
+						var i0 := idx[t * 3] if idx.size() > 0 else t * 3
+						var i1 := idx[t * 3 + 1] if idx.size() > 0 else t * 3 + 1
+						var i2 := idx[t * 3 + 2] if idx.size() > 0 else t * 3 + 2
+						var a := pts[i0] + off
+						var b := pts[i1] + off
+						var c := pts[i2] + off
+						var ny := absf(((b - a).cross(c - a)).normalized().y)
+						if ny >= FloraSeat.MIN_NY:
+							continue
+						var mid := (a + b + c) / 3.0
+						var mx := clampi(roundi((mid.x + 800.0) * 0.5), 0, 800)
+						var mz := clampi(roundi((mid.z + 800.0) * 0.5), 0, 800)
+						if mask_buf[mz * 801 + mx] <= 220:
+							continue
+						var key := Vector2i(int(floorf(mid.x / 20.0)), int(floorf(mid.z / 20.0)))
+						if not tri_grid.has(key):
+							tri_grid[key] = []
+						tri_grid[key].append([a, b, c, ny])
+						var ry := (raw_ground.call(mid.x, mid.z, 0.0) as Vector3).y
+						var surf := FloraSeat.cliff_surface_at(tri_grid, mid.x, mid.z, ry)
+						if bool(surf.hit) and float(surf.ny) < FloraSeat.MIN_NY:
+							use_stands.append(["bunchgrass", mid.x, mid.z, 0.0, 1.0, 0.0, snappedf(float(surf.y), 0.01)])
+							masked_idx.append(use_stands.size() - 1)
+							planted_ok = true
+							break
+					if planted_ok:
+						break
+				if planted_ok:
 					break
 		var checked := 0
 		var bad_gap := 0
@@ -117,6 +156,14 @@ func _run() -> void:
 		_t.check("%s: no seated plant on rock steeper than 40 deg" % map_id,
 				checked > 0 and bad_steep == 0,
 				"checked=%d bad_steep=%d worst_slope=%.1fdeg at %s" % [checked, bad_steep, worst_slope_deg, worst_steep_at])
+		if not plant_raw and not plant_steep:
+			var second := FloraSeat.seat_park(map_id, use_stands)
+			_t.check("%s: running park_flora_seat twice changes nothing" % map_id,
+					int(second.moved_count) == 0 and int(second.removed_count) == 0
+					and JSON.stringify(second.stands) == JSON.stringify(use_stands),
+					"moved=%d removed=%d" % [int(second.moved_count), int(second.removed_count)])
+		else:
+			_t.check("%s: planted fault skips idempotency" % map_id, true)
 	var legacy_cb := func(x: float, z: float, _l: float) -> Vector3: return Vector3(x, 42.5, z)
 	_t.check("legacy 5-element row keeps raw ground height",
 			is_equal_approx(Flora.foot_of(["sagebrush", 1.0, 2.0, 0.0, 1.0], legacy_cb).y, 42.5)
