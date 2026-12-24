@@ -20,6 +20,17 @@ class CtxDouble extends RefCounted:
 	var run = null
 
 
+class SilentDriver extends RefCounted:
+	pass
+
+
+class SparingDriver extends RefCounted:
+	var spares := true
+
+	func no_counter() -> bool:
+		return spares
+
+
 const DT := 1.0 / 90.0
 const STAGE := 3
 var _t := T.new("warden_counter_pulse_test")
@@ -72,6 +83,16 @@ func _run() -> void:
 	_t.check("a Warden brought down by carried bolts draws no counter under the ball",
 			relayed["counters"] == 0 and relayed["hits"].is_empty() and relayed["ring_at"] < 0.0, str(relayed))
 
+	var sparing := SparingDriver.new()
+	var spared := await _stagger(dials, true, 4.0, STAGE, {}, sparing)
+	_t.check("a place that spares the ball draws no counter and does no harm",
+			spared["counters"] == 0 and spared["hits"].is_empty() and spared["ring_at"] < 0.0 and not spared["ring_after"], str(spared))
+	sparing.spares = false
+	for driver in [sparing, SilentDriver.new()]:
+		var told := await _stagger(dials, true, 4.0, STAGE, {}, driver)
+		_t.check("a place that does not, or says nothing about it, keeps the counter as it is",
+				[told["counters"], told["hits"], told["hit_at"], told["ring_at"]] == [on["counters"], on["hits"], on["hit_at"], on["ring_at"]], str(told))
+
 	var fast := await _stagger({"warden.counter_damage_by_stage": [0.0, 0.0, 20.0, 0.0, 0.0, 0.0],
 		"warden.counter_telegraph_by_stage": [0.1, 0.1, 0.1, 0.1, 0.1, 0.1], "warden.counter_delay_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, true)
 	_t.near("telegraph 0.1 floors at 0.6", float(fast["hit_at"]) - float(fast["ring_at"]), 0.6, 0.05)
@@ -121,10 +142,12 @@ func _place_ball(warden: Node3D, at_core: bool) -> void:
 
 
 # One stagger on a fresh Warden, stepped like _physics_process does. Returns what happened.
-func _stagger(dials: Dictionary, at_core: bool, seconds := 4.0, stage := STAGE, more := {}) -> Dictionary:
+func _stagger(dials: Dictionary, at_core: bool, seconds := 4.0, stage := STAGE, more := {}, driver = null) -> Dictionary:
 	ChallengeDials.set_overrides(dials)
 	var warden = _make(stage)
 	warden.spec.merge(more, true)
+	if driver != null:
+		warden.mount_driver = driver
 	var fleet = warden.get_meta("fleet")
 	warden._posture.stagger_seconds = seconds
 	var out := {"hits": [], "vents": 0, "hit_at": -1.0, "ring_at": -1.0, "ticks": 0}

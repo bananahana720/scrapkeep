@@ -864,7 +864,7 @@ func _step_pulse(delta: float, inside: bool) -> void:
 
 
 func _step_counter(delta: float) -> void:
-	if spec.get("colossal", false) or counter_damage(stage) <= 0.0 or _machine_runs():
+	if spec.get("colossal", false) or counter_damage(stage) <= 0.0 or _machine_runs() or _no_counter():
 		return
 	# The counter answers a ball that hammers the open core. Here the machine takes the piece before one could land.
 	if spec.get("strike_relay", false):
@@ -1418,6 +1418,11 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 # True while the place's own machine decides when the guard opens. A blow on the body then only scratches.
 func _machine_runs() -> bool:
 	return mount_driver != null and mount_driver.has_method("machine_runs") and mount_driver.machine_runs()
+
+
+# A place whose open core says "come" may spare whoever does. Without a word from it the counter stays.
+func _no_counter() -> bool:
+	return mount_driver != null and mount_driver.has_method("no_counter") and mount_driver.no_counter()
 
 
 # The blows a place's machine wants before its guard gives: {"of", "done"}, or empty for a guard that fills by force.
