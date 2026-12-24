@@ -21,26 +21,64 @@ const PRESSED := Color(0.17, 0.14, 0.12)
 # How far the heap's rock and dust run out over the ground.
 const RUN_OUT := 7.0
 const EDGE_PARTS := 48
+const ROWS_AT_ONCE := 10
+const ROWS_WOVEN := 25
 
 
 # `edge` gives the points of a heap's rim on the ground, from one side of the ramp round its foot to the other, each
 # with the way that leads off it: [point, way]. `on_ground` puts a point on what a ball would roll on.
-static func lay(bearings: Array[Vector3], edge: Callable, on_ground: Callable, look: Look) -> Array[GeometryInstance3D]:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+# The hoist is built while the ball is already rolling, and asking for the ground is slow. So the work waits for
+# `next` every few rows, and all of it is there at once when it is done. Empty if the hoist went away meanwhile.
+static func lay(bearings: Array[Vector3], edge: Callable, on_ground: Callable, look: Look, next: Signal) -> Array[GeometryInstance3D]:
+	var none: Array[GeometryInstance3D] = []
+	var sheet := []
+	sheet.resize(Mesh.ARRAY_MAX)
+	for part: Array in [[Mesh.ARRAY_VERTEX, PackedVector3Array()], [Mesh.ARRAY_NORMAL, PackedVector3Array()],
+			[Mesh.ARRAY_COLOR, PackedColorArray()], [Mesh.ARRAY_INDEX, PackedInt32Array()]]:
+		sheet[part[0]] = part[1]
 	var places: Array[Transform3D] = []
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 88
+	await next
 	for i in bearings.size():
 		var out := bearings[i]
 		var other := bearings[(i + 1) % bearings.size()] if bearings.size() > 1 else out.cross(Vector3.UP)
-		_ruts(st, out, other, on_ground, places, dice)
-		_run_out(st, edge.call(out, EDGE_PARTS), on_ground, places, dice)
-	st.generate_normals()
-	var dust := Look.view(st.commit(), look.dust())
+		var road := []
+		for k in WAY_PARTS + 1:
+			road.append(_rut(k, out, other, on_ground, places, dice))
+			if k % ROWS_AT_ONCE == ROWS_AT_ONCE - 1:
+				await next
+				if not on_ground.is_valid():
+					return none
+		for k in range(0, road.size(), ROWS_WOVEN):
+			_weave(sheet, road, k)
+			await next
+		if not on_ground.is_valid():
+			return none
+		var rim: Array = edge.call(out, EDGE_PARTS)
+		var apron := []
+		for k in rim.size():
+			if k % ROWS_AT_ONCE == 0:
+				await next
+				if not on_ground.is_valid():
+					return none
+			apron.append(_run_out(rim[k], on_ground, places, dice))
+		await next
+		for k in range(0, apron.size(), ROWS_WOVEN):
+			_weave(sheet, apron, k)
+			await next
+	if not on_ground.is_valid():
+		return none
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sheet)
+	var dust := Look.view(mesh, look.dust())
 	dust.name = "Ruts"
 	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var parts: Array[GeometryInstance3D] = [dust]
+	await next
+	if not on_ground.is_valid():
+		dust.free()
+		return none
 	parts.append_array(Look.stones(places, look.ore()))
 	return parts
 
@@ -50,43 +88,39 @@ static func way_at(out: Vector3, other: Vector3, share: float) -> Vector3:
 	return out * at.x + other * at.y
 
 
-static func _ruts(st: SurfaceTool, out: Vector3, other: Vector3, on_ground: Callable, places: Array[Transform3D], dice: RandomNumberGenerator) -> void:
-	var rows := []
-	for k in WAY_PARTS + 1:
-		var share := float(k) / WAY_PARTS
-		var middle := way_at(out, other, share)
-		var side := (way_at(out, other, share + 0.01) - way_at(out, other, share - 0.01)).normalized().cross(Vector3.UP)
-		# The road fades in from the open floor and ends under the heap's first stones.
-		var strength := smoothstep(0.0, 0.25, share)
-		var thrown := strength * (0.8 + 0.3 * sin(k * 0.37) * sin(k * 0.13 + 1.0))
-		var row := []
-		for cut: Vector4 in RUT:
-			# The wheels' cleats: every second step is pressed deeper.
-			var dark := cut.y * (1.0 if k % 2 == 0 else 0.72)
-			row.append([on_ground.call(middle + side * cut.x) + Vector3.UP * (LIFT + cut.w * thrown), Color(DUST.lerp(PRESSED, dark), cut.z * strength)])
-		rows.append(row)
-		# Rock shaken off the carts, in a low row on either side, thicker towards the ramp.
-		for hand in [-1.0, 1.0]:
-			for n in 1 + int(share * 2.5):
-				var far: float = ROWS_AT + dice.randf_range(-0.5, 0.9)
-				_stone(places, on_ground.call(middle + side * hand * far), lerpf(0.25, 0.6, share) * dice.randf_range(0.6, 1.3), dice)
-	_weave(st, rows)
+# One row of points across the road, and the rock beside it.
+static func _rut(k: int, out: Vector3, other: Vector3, on_ground: Callable, places: Array[Transform3D], dice: RandomNumberGenerator) -> Array:
+	var share := float(k) / WAY_PARTS
+	var middle := way_at(out, other, share)
+	var side := (way_at(out, other, share + 0.01) - way_at(out, other, share - 0.01)).normalized().cross(Vector3.UP)
+	# The road fades in from the open floor and ends under the heap's first stones.
+	var strength := smoothstep(0.0, 0.25, share)
+	var thrown := strength * (0.8 + 0.3 * sin(k * 0.37) * sin(k * 0.13 + 1.0))
+	var row := []
+	for cut: Vector4 in RUT:
+		# The wheels' cleats: every second step is pressed deeper.
+		var dark := cut.y * (1.0 if k % 2 == 0 else 0.72)
+		row.append([on_ground.call(middle + side * cut.x) + Vector3.UP * (LIFT + cut.w * thrown), Color(DUST.lerp(PRESSED, dark), cut.z * strength)])
+	# Rock shaken off the carts, in a low row on either side, thicker towards the ramp.
+	for hand in [-1.0, 1.0]:
+		for n in 1 + int(share * 2.5):
+			var far: float = ROWS_AT + dice.randf_range(-0.5, 0.9)
+			_stone(places, on_ground.call(middle + side * hand * far), lerpf(0.25, 0.6, share) * dice.randf_range(0.6, 1.3), dice)
+	return row
 
 
-static func _run_out(st: SurfaceTool, rim: Array, on_ground: Callable, places: Array[Transform3D], dice: RandomNumberGenerator) -> void:
-	var rows := []
-	for spot: Array in rim:
-		var reach := RUN_OUT * dice.randf_range(0.55, 1.0)
-		var row := []
-		for step: Vector2 in [Vector2(-0.15, 0.95), Vector2(0.2, 0.8), Vector2(0.55, 0.4), Vector2(1.0, 0.0)]:
-			row.append([on_ground.call(spot[0] + spot[1] * reach * step.x) + Vector3.UP * LIFT, Color(DUST, step.y)])
-		rows.append(row)
-		for n in 9:
-			# Most of it lies close to the heap, and what rolled far is small.
-			var far := pow(dice.randf(), 1.8)
-			var along: Vector3 = spot[1].cross(Vector3.UP) * dice.randf_range(-1.6, 1.6)
-			_stone(places, on_ground.call(spot[0] + along + spot[1] * far * RUN_OUT), lerpf(0.75, 0.16, sqrt(far)) * dice.randf_range(0.6, 1.2), dice)
-	_weave(st, rows)
+# One row of points from the heap's rim out over the ground, and the rock that rolled off there.
+static func _run_out(spot: Array, on_ground: Callable, places: Array[Transform3D], dice: RandomNumberGenerator) -> Array:
+	var reach := RUN_OUT * dice.randf_range(0.55, 1.0)
+	var row := []
+	for step: Vector2 in [Vector2(-0.15, 0.95), Vector2(0.2, 0.8), Vector2(0.55, 0.4), Vector2(1.0, 0.0)]:
+		row.append([on_ground.call(spot[0] + spot[1] * reach * step.x) + Vector3.UP * LIFT, Color(DUST, step.y)])
+	for n in 9:
+		# Most of it lies close to the heap, and what rolled far is small.
+		var far := pow(dice.randf(), 1.8)
+		var along: Vector3 = spot[1].cross(Vector3.UP) * dice.randf_range(-1.6, 1.6)
+		_stone(places, on_ground.call(spot[0] + along + spot[1] * far * RUN_OUT), lerpf(0.75, 0.16, sqrt(far)) * dice.randf_range(0.6, 1.2), dice)
+	return row
 
 
 static func _stone(places: Array[Transform3D], at: Vector3, wide: float, dice: RandomNumberGenerator) -> void:
@@ -94,10 +128,18 @@ static func _stone(places: Array[Transform3D], at: Vector3, wide: float, dice: R
 	places.append(Transform3D(turned * Basis.from_scale(Vector3(wide, wide * dice.randf_range(0.45, 0.75), wide)), at))
 
 
-static func _weave(st: SurfaceTool, rows: Array) -> void:
-	for k in rows.size() - 1:
-		for j in rows[k].size() - 1:
-			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				var point: Array = rows[k + corner.x][j + corner.y]
-				st.set_color(point[1])
-				st.add_vertex(point[0])
+# Rows of [point, colour] as one sheet, facing up: ROWS_WOVEN of them, from row `from` on.
+static func _weave(sheet: Array, rows: Array, from: int) -> void:
+	var wide: int = rows[0].size()
+	for k in range(from, mini(from + ROWS_WOVEN, rows.size())):
+		for j in wide:
+			var along: Vector3 = rows[mini(k + 1, rows.size() - 1)][j][0] - rows[maxi(k - 1, 0)][j][0]
+			var across: Vector3 = rows[k][mini(j + 1, wide - 1)][0] - rows[k][maxi(j - 1, 0)][0]
+			var up := along.cross(across).normalized()
+			var n: int = sheet[Mesh.ARRAY_VERTEX].size()
+			sheet[Mesh.ARRAY_VERTEX].append(rows[k][j][0])
+			sheet[Mesh.ARRAY_NORMAL].append(up if up.y > 0.0 else -up)
+			sheet[Mesh.ARRAY_COLOR].append(rows[k][j][1])
+			if k > 0 and j > 0:
+				for corner: int in [n - wide - 1, n - 1, n, n - wide - 1, n, n - wide]:
+					sheet[Mesh.ARRAY_INDEX].append(corner)
