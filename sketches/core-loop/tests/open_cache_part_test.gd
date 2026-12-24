@@ -166,13 +166,10 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 	await _put(from, speed)
 	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0, "flew": false, "fly_s": 0.0, "nearest": INF}
 	var hz := Engine.physics_ticks_per_second
-	var part: Node3D = null
 	var side := 0.0
 	var turned := false
 	for tick in int((seconds + 9.0 / maxf(absf(speed), 25.0)) * hz):
 		_src.hold = {"move": Vector2(0.0, 1.0)} if speed != 0.0 and turn_at == -INF and absf(speed) >= FAST else {}
-		if s != null and s.pickup != null:
-			part = s.pickup
 		await physics_frame
 		var ball: Vector3 = _lane.affine_inverse() * (_game.player.ball_position() as Vector3)
 		var line: float = ball.z + Activities.PEDESTAL_BACK
@@ -182,7 +179,8 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 		if not turned and ball.z < turn_at:
 			turned = true
 			_game.player.set_velocity_now(-_game.player.state.velocity)
-		if part != null and is_instance_valid(part) and s.pickup == null and not part.is_queued_for_deletion():
+		var part: Node3D = s.find_child("Loose_*", false, false) if s != null else null
+		if part != null and not part.is_queued_for_deletion():
 			out.flew = true
 			out.fly_s += 1.0 / hz
 			out.nearest = part.global_position.distance_to(_game.player.shown_position())

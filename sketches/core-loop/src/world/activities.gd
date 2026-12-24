@@ -24,6 +24,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PairSeat := preload("res://src/build/pair_seat.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const StocktakeDress := preload("res://src/world/stocktake_dress.gd")
@@ -155,10 +156,11 @@ const RULES := {
 
 const PICKUP_REACH := 1.7
 const PICKUP_HEIGHT := 3.0
-# A part taken in passing flies to the ball: how long, how high its arc is, and how small it arrives.
-const PICKUP_FLY_S := 0.25
-const PICKUP_FLY_RISE := 1.5
-const PICKUP_FLY_SMALL := 0.3
+# A part taken in passing flies to the ball: how long, how high its arc is, and its size at both ends.
+const PICKUP_FLY_S := 0.3
+const PICKUP_FLY_RISE := 1.6
+const PICKUP_FLY_SIZE := 2.4
+const PICKUP_FLY_SMALL := 0.8
 const RING_RISE_M := 10.0
 const RING_SLOPE := 0.45
 const SITE_PAD_M := 20.0
@@ -3399,9 +3401,8 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 	if passed or (now and not s.inside_pickup):
 		s.pickup_taken = true
 		if _open_through(s):
-			_fly_to_ball(s.pickup, s.pickup_part)
-		else:
-			s.pickup.queue_free()
+			_fly_to_ball(s, at)
+		s.pickup.queue_free()
 		s.pickup = null
 		if s.rule.has("bundle") or not s.pickup_parts.is_empty():
 			for part in s.pickup_parts:
@@ -3436,15 +3437,22 @@ func _rolled_past_part(s: Site, was: Vector3, ball: Vector3) -> bool:
 	return absf(cross.x) < WALL_HALF_W and cross.y < WALL_HEIGHT and over.y > ctx.terrain.height(over.x, over.z)
 
 
-# The part is the player's already; only its sign is still on the way.
-func _fly_to_ball(sign_view: Node3D, part_id: String) -> void:
-	var from := sign_view.global_position
-	var size := sign_view.scale
-	var fly := sign_view.create_tween()
-	fly.tween_method(func(t: float) -> void:
-		sign_view.global_position = from.lerp(ctx.build.arrival_point(part_id), t * t) + Vector3.UP * sin(t * PI) * PICKUP_FLY_RISE
-		sign_view.scale = size * lerpf(1.0, PICKUP_FLY_SMALL, t * t), 0.0, 1.0, PICKUP_FLY_S)
-	fly.tween_callback(sign_view.queue_free)
+# The part is the player's already; this is its picture. Measured from the ball, so it keeps up at any speed, and
+# upright across the lane, so the camera behind the ball sees its shape.
+func _fly_to_ball(s: Site, at: Vector3) -> void:
+	var part_id := s.pickup_part
+	var view := PairSeat.loose_view(part_id)
+	s.add_child(view)
+	var away: Vector3 = at - ctx.build.arrival_point(part_id)
+	var upright := s.global_basis * Basis(Vector3.RIGHT, PI * 0.5)
+	var show := func(t: float) -> void:
+		var near := smoothstep(0.0, 1.0, t)
+		view.global_transform = Transform3D(upright * lerpf(PICKUP_FLY_SIZE, PICKUP_FLY_SMALL, near),
+			ctx.build.arrival_point(part_id) + away * (1.0 - near) + Vector3.UP * sin(t * PI) * PICKUP_FLY_RISE)
+	show.call(0.0)
+	var fly := view.create_tween()
+	fly.tween_method(show, 0.0, 1.0, PICKUP_FLY_S)
+	fly.tween_callback(view.queue_free)
 
 
 const FAR_RUNG := ["rare"]
