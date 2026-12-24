@@ -2332,7 +2332,7 @@ func _dam_drawn() -> bool:
 					effects.prepare_view()
 				if ctx.run.start_pick_pending():
 					first_draws.stand(ctx.build.racks.gift_view())
-				first_draws.mark()
+				first_draws.mark(presentation.has_lit_room())
 			if first_draws.settled():
 				_boot("first_draws_settled")
 				_show_first_draws()

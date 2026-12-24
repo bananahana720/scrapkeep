@@ -112,6 +112,8 @@ var _dismiss_wired := {}
 var _impulse_wired := {}
 var _windup_states := {}
 var _phase_windups := {}
+# What attack_warning() returned for the wind-ups whose sound must not outlast them.
+var _windup_warnings := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
@@ -309,6 +311,11 @@ func setup(ctx_ref, staged := false) -> void:
 		PipeLook.dress(works, works.plan()[0], works.plan()[1])
 
 
+# A room with a light of its own stands in the park.
+func has_lit_room() -> bool:
+	return not get_tree().get_nodes_in_group(PipeLook.ROOM_GROUP).is_empty()
+
+
 # A card for this part is up or in line, so nothing else needs to name it.
 func has_find_card(part_id: String) -> bool:
 	return ceremony != null and ceremony.has_card(part_id) or banner.has_queued(RewardCeremony.FIND_CARD + part_id)
@@ -475,6 +482,7 @@ func _on_windup_phase(facts: Dictionary, enemy: Node) -> void:
 	var key := "%d:%s" % [enemy.get_instance_id(), String(facts.get("row", ""))]
 	if facts.get("phase", "") != "windup":
 		_phase_windups.erase(key)
+		_end_windup_warning(key)
 		return
 	var inst := int(facts.get("instance", 0))
 	if inst > 0 and int(_phase_windups.get(key, -1)) == inst:
@@ -494,15 +502,26 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 		return
 	vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
 		cue.shape, EventKinds.role_color(cue.color_role), "P1")
-	if cue.sound != EventKinds.NONE:
+	if cue.sound != EventKinds.NONE and not (enemy.has_method("mark_warns") and enemy.mark_warns()):
 		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
-		audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null)
+		var warning: Dictionary = audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null,
+			1.0, 0.0, cue.ends_with_windup)
+		if cue.ends_with_windup:
+			_windup_warnings["%d:%s" % [enemy.get_instance_id(), facts.row]] = warning
+
+
+func _end_windup_warning(key: String) -> void:
+	if _windup_warnings.has(key):
+		audio.end_attack_warning(_windup_warnings[key])
+		_windup_warnings.erase(key)
 
 
 func _physics_process(_delta: float) -> void:
 	if ctx == null or not ctx.flow.in_play():
 		_windup_states.clear()
 		_phase_windups.clear()
+		for key in _windup_warnings.keys():
+			_end_windup_warning(key)
 		return
 	if not _boils_wired and ctx.spawner != null and ctx.spawner.get("boils") != null:
 		_boils_wired = true

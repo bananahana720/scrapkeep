@@ -17,6 +17,8 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
 const DANGER := ["hurt", "death", "enemy_arrive", "klaxon"]
 const REWARD := ["scrap_tick", "part_get", "kill_pop", "gate_through"]
+# The caller's bubble in src/ui listens to it and speaks.
+const HEARD_BY_UI := ["boss_spoke"]
 
 var _game
 var _failures := 0
@@ -28,6 +30,8 @@ func _initialize() -> void:
 	var silent: Array = []
 	var generic: Array = []
 	for kind in EventKinds.ROWS:
+		if EventKinds.SILENT.has(kind):
+			continue
 		var id: String = EventKinds.ROWS[kind]["sound"]
 		# A row may be silent only when it says why nothing lands.
 		if id == "" and EventKinds.WEIGHT_EXEMPT.has(kind):
@@ -87,7 +91,7 @@ func _process(_delta: float) -> bool:
 	var presentation: Node = _game.presentation
 	var unheard: Array = []
 	for signal_name in GameEvents.signal_names():
-		if signal_name in EventKinds.GRAMMAR_SIGNALS:
+		if signal_name in EventKinds.GRAMMAR_SIGNALS or signal_name in HEARD_BY_UI:
 			continue
 		var heard := false
 		for connection in _game.events.get_signal_connection_list(signal_name):

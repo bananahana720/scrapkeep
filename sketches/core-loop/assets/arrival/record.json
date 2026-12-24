@@ -1,0 +1,47 @@
+{
+  "park_dam": {
+    "light": "d4c0f7d07f8561658265b0b3b5a129d949e39daafc795b6003415551c0d65914",
+    "map": "2cf67b59f83cf6f5b7e28905a1a74f28b2a49e4d5470535383b5e56c0d38e5d9",
+    "picture": "1f6b0a7f8e9dd273ecb818bfd13d8e2ea47d22d4360c7e71084f40cca8ff33d3"
+  },
+  "park_flume": {
+    "light": "e5f4d6089eea289067f589a85d784108495591f796a5ba6b78871f23911e6e9a",
+    "map": "eee4a7ba709a2d825c5d08d082c5928f5a6fd33e58bc59a7fb652b6a1de6a579",
+    "picture": "6703c93eda6979a59920e62dc1b73d61d4e36789109aaa2bbf9be83b32d3986f"
+  },
+  "park_pit": {
+    "light": "0afd5efe520632d7f44e6dd2aa8281465680a372e2dffc0a04c217a0f3f5d4bc",
+    "map": "3f182a8e93159f3cce88bf3e4d3898db3e343ef286b528ef4afc6b9bc027213e",
+    "picture": "5be3f23c113dcd070d75d9f7bfac0e3e832e1f35f8ad2004703e12d01ca40a13"
+  },
+  "park_sinkhole": {
+    "light": "7148c4edb1d015d4dd371437d42cc311f06ee3e289ce38259b38eae61b8f0ceb",
+    "map": "c158a9617b9a152068b67032833e326ad1114385a9aff411bb73746f60212365",
+    "picture": "590977940f6935daaf6cd3f740a0b4e4279245447b9cfa2977829faac9ca054c"
+  },
+  "park_islands": {
+    "light": "261117e649073df7c1a86fd4afffe3ce737af08912adda5646098cc3e08f948d",
+    "map": "6b985b640855845844543771d152431445d8d919a8545b379abe5d5335891eb7",
+    "picture": "aae6af7aa0e4d5c30d74dc52012fb301bffa521b8b5b7ece97631336c8f83be2"
+  },
+  "park_crown": {
+    "light": "5015a9fb479ed4472ad01adbedeaadf57276e41b250897c10acac9b6db8817e2",
+    "map": "74b99b5b4a5eabfeee3779a49d12c782d9b7d813396240dd6304861b24c3c520",
+    "picture": "bdf7e0607c9f94dc66f02cc1bebd0f9b8153aeec5009aab3477a1f82d1f1f2ac"
+  },
+  "brindle": {
+    "arena": "abf3621f1b0763d28e877318a2c8581059cbb7a96cd36b112e450861ab28b30a",
+    "light": "38478358afac8bee5ff4efa298441474d72495d394f019a300add0ae526d1e0f",
+    "picture": "f1cf91d270fce425db8e973f2e2419783c0b2420e5f3c087055dd137ff27f625"
+  },
+  "waking": {
+    "arena": "a6a52354ad33343a2b0b206176528fc64f8f5889fe08cc411a9e453fc68936e4",
+    "light": "c000239e29ecb70bd7ce7d177a834d0b2e1cb92b8c0760bee3cc6fccff68f31b",
+    "picture": "01f38b3195e92b456652cd7a35dc5f6d66f5c81970a48ac9314641de44badaa2"
+  },
+  "mind": {
+    "arena": "0e5c5189e1d7c447156c5d16d78a93b3145c9165042599a0e1ae249be37c4ac9",
+    "light": "b2e092d12feda214c81c425b7d7bdc109d0879d7e71806cfd8fb548672202d8f",
+    "picture": "af33134a99e8126f035abd22ae4a0ea7ae5e7ec8cc87d197d21db690c6ab5787"
+  }
+}
