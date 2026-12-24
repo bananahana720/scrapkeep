@@ -11,10 +11,11 @@ const NearLens := preload("res://src/combat/near_lens.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rival := preload("res://src/combat/rival.gd")
+const Hitscan := preload("res://src/combat/hitscan.gd")
 
-# Open, even floor down the canal, clear from z 34 for 60 m.
-const CANAL_X := 128.0
-const CRANE_Z := 80.0
+# The flat bed of the canal: level from z -10 to 34 and 16 m wide, so a ball rolls in straight.
+const CANAL_X := 140.0
+const CRANE_Z := 20.0
 
 var failures := 0
 var game
@@ -54,7 +55,7 @@ func _run() -> void:
 		_boiler_in_flight(hz)
 		await _boiler_lying(hz)
 		_ring_by_speed_way_and_time(hz)
-		_ring_needs_a_way_there(hz)
+		await _ring_needs_a_way_there(hz)
 		_ring_ends_with_the_windup(hz)
 		for act in ["CAST", "LIFT"]:
 			await _a_ram_under_the_ring_breaks_it(hz, act, 19.0, 16.0)
@@ -201,21 +202,32 @@ func _ring_by_speed_way_and_time(hz: int) -> void:
 			rogue.free()
 
 
-# Up on the rock between the two ways, where the crane stands: no ball rolls there.
+# The same ball and speed with a long wall between them: nothing rolls through or round it.
 func _ring_needs_a_way_there(hz: int) -> void:
+	var wall := StaticBody3D.new()
+	wall.collision_layer = Hitscan.WORLD
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(48.0, 10.0, 1.0)
+	shape.shape = box
+	wall.add_child(shape)
+	root.add_child(wall)
+	wall.global_position = _floor(CANAL_X, CRANE_Z - 6.0, 2.0)
+	await physics_frame
 	for act in ["CAST", "LIFT"]:
-		var rogue := _crane(Vector2(99.0, 0.0))
-		var spot := _floor(114.0, 0.0, 1.05)
-		var way := (rogue.global_position - spot) * Vector3(1.0, 0.0, 1.0)
+		var rogue := _crane()
+		_ball(rogue, 12.0, 18.0)
 		rogue.begin_act(rogue.Act[act])
 		var shown := false
 		for _i in hz / 2:
-			game.player.reset_to(spot, way.normalized() * 19.0)
+			_ball(rogue, 12.0, 18.0)
 			rogue.step_sim(1.0 / hz)
 			shown = shown or rogue.ram_breaks()
-		_check(not rogue.ball_can_come(rogue.global_position, spot), "%d Hz: (control) no ball gets up to it: %s from %s on %s" % [hz, rogue.global_position.round(), spot.round(), game.ctx.terrain.map().park.map])
+		_check(not rogue.ball_can_come(rogue.global_position, game.player.ball_position()), "%d Hz: (control) no way round the wall" % hz)
 		_check(not shown, "%d Hz: %s out of the ball's reach: mark off" % [hz, act.to_lower()])
 		rogue.free()
+	wall.free()
+	await physics_frame
 
 
 func _ring_ends_with_the_windup(hz: int) -> void:
@@ -300,10 +312,14 @@ func _numbers_stay() -> void:
 	plate.bind(rogue)
 	var read := func() -> Array:
 		return [plate.health(), plate.guard(), plate.glyph_id(), plate.bar_color(), rogue.is_weak(), rogue.weight, rogue.hit_mult("ram", ""), rogue.plating_for("ram", ""), rogue.hp]
-	_claims(rogue, true)
-	var with: Array = read.call()
-	_claims(rogue, false)
-	var without: Array = read.call()
+	# Both are read at one ball speed, which is what decides the damage of a ram.
+	var judged := func(claim: bool) -> Array:
+		_claims(rogue, claim)
+		_ball(rogue, 12.0, 18.0)
+		rogue.judge_afresh()
+		return read.call()
+	var with: Array = judged.call(true)
+	var without: Array = judged.call(false)
 	_check(with == without, "health, guard, weight and damage are the same with and without the mark: %s and %s" % [with, without])
 	var hurt := []
 	for claim in [true, false]:
