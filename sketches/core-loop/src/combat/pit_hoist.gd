@@ -25,6 +25,8 @@ const OPEN_MAX := 6.0
 const FIRST_OPEN := 9.0
 # The window's own clock waits for the ball to be moving again, this long after the blow at the most.
 const HOLD_MOST := 3.0
+# Lifted only to show what is under it, the cage stays level this long.
+const SHOW_SECONDS := 2.5
 const SKIP_RETURN := 5.0
 const SKIP_TRAVEL := 15.0
 const IDLE_SECONDS := 20.0
@@ -67,6 +69,8 @@ var idle := 0.0
 var drops: Array[float] = []
 
 var _hang := 0.0
+# What is left of the stay of a cage that went up only to be seen. 0 when a ball drives it.
+var _showing := 0.0
 var _since_blow := INF
 var last_skip := 0
 var _events: Array = []
@@ -100,6 +104,9 @@ static func climb(from_height: float, from_speed: float, delta: float) -> Vector
 func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 0.0) -> float:
 	if phase > Phase.SWARM or is_open():
 		return 0.0
+	# A mere touch must not turn a cage that is only being shown into an opening. A slam does.
+	if showing() and at_least <= 0.0:
+		return 0.0
 	var before := maxf(speed, 0.0)
 	var thrown := throw_of(punch, heft) * (GUARDED_SHARE if guarded else 1.0)
 	if not guarded:
@@ -108,6 +115,7 @@ func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 
 		thrown = maxf(0.0, minf(thrown, sqrt(2.0 * SAG * maxf(0.0, STIR - height)) - before))
 	last_skip = skip
 	speed = before + thrown
+	_showing = 0.0
 	_hang = 0.0
 	idle = 0.0
 	_since_blow = 0.0
@@ -135,7 +143,25 @@ func _top(leaving: float) -> float:
 
 # The cage is on its way to level and will open there.
 func coming() -> bool:
-	return phase <= Phase.SWARM and speed > 0.0 and reach() >= 1.0
+	return phase <= Phase.SWARM and speed > 0.0 and reach() >= 1.0 and not showing()
+
+
+# Lifts the cage level, holds it there for a moment and lets it sink. Nothing opens.
+func demonstrate(skip: int) -> void:
+	last_skip = skip
+	_hang = 0.0
+	idle = 0.0
+	speed = slam_speed()
+	_showing = SHOW_SECONDS
+
+
+# From the start of such a lift until the cage is down again or a ball strikes a skip.
+func showing() -> bool:
+	return _showing > 0.0
+
+
+func at_rest() -> bool:
+	return phase == Phase.SKIP and height <= 0.0 and speed <= 0.0 and not is_open()
 
 
 # What a slam on a free skip is worth at least: one brings the first piece level, and every later one shows.
@@ -225,6 +251,9 @@ func _step_cage(delta: float) -> void:
 		if not is_open():
 			_events.append({"kind": SANK})
 		return
+	if showing():
+		_step_show(delta)
+		return
 	if speed > 0.0:
 		_climb(delta)
 		if height >= LEVEL or (speed <= 0.0 and height >= LEVEL * CATCH_SHARE):
@@ -236,6 +265,22 @@ func _step_cage(delta: float) -> void:
 		_hang = maxf(0.0, _hang - delta)
 		return
 	height = maxf(0.0, height - SINK * delta)
+
+
+# The stay counts from level on. Its last moment is kept until the cage is down, so that all of it is one showing.
+func _step_show(delta: float) -> void:
+	if speed > 0.0:
+		_climb(delta)
+		if height >= LEVEL:
+			height = LEVEL
+			speed = 0.0
+		return
+	if _showing > delta:
+		_showing -= delta
+		return
+	height = maxf(0.0, height - SINK * delta)
+	if height <= 0.0:
+		_showing = 0.0
 
 
 func _arrive() -> void:
