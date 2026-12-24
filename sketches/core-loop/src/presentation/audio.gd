@@ -3287,6 +3287,8 @@ const DANGER_FAR_DB := 4.0
 const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
+# What a 3D player takes off its highs as it gets quieter, the engine's own default.
+const SPATIAL_DULL_DB := -24.0
 const WEATHER_EVENT_POOL_SIZE := 4
 
 
@@ -3324,6 +3326,11 @@ static func danger_distance_db(raw_distance_db: float, is_danger: bool) -> float
 	if is_danger:
 		return maxf(-DANGER_FAR_DB, raw_distance_db)
 	return raw_distance_db
+
+
+# What a warning loses by its distance from the ball.
+func _warning_distance_db(sound: String, at: Vector3) -> float:
+	return 0.0 if MixRows.keeps_level(sound) else danger_distance_db(distance_db(at), true)
 
 
 func spatial_pool_size() -> int:
@@ -3401,14 +3408,18 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
 		use_pitch *= Harmony.ratio(live_key())
 	var dist_adj := 0.0
+	# Without rolloff a player still fades in a line from the camera to its `max_distance`, and dulls with its level. So a
+	# warning loses up to DANGER_FAR_DB by its distance from the ball, and that fade on top. One that keeps its level
+	# loses neither. All of them keep their side.
+	var keeps := MixRows.keeps_level(sound)
+	chosen.max_distance = 0.0 if keeps else SPATIAL_MAX_M
+	chosen.attenuation_filter_db = 0.0 if keeps else SPATIAL_DULL_DB
 	if is_danger:
-		# Disable 3D rolloff so warnings keep full stereo panning with <= 4 dB loss at range.
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-		dist_adj = danger_distance_db(distance_db(at), true)
+		dist_adj = _warning_distance_db(sound, at)
 	else:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		chosen.unit_size = SPATIAL_UNIT_M
-		chosen.max_distance = SPATIAL_MAX_M
 	var base_volume: float = SfxBank.trim_db(tier["id"]) + PRIORITY_DB[clampi(priority, 0, PRIORITY_DB.size() - 1)] + db + crowd_adj + dist_adj + story_duck_db(kind)
 	var room := _room_offset(sound, false)
 	_spatial_seq += 1
@@ -3456,7 +3467,7 @@ func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", s
 	var extra_db := distance_db(at)
 	var eff_sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 	if eff_sound in DANGER_SOUNDS or _is_telegraph(kind, eff_sound):
-		extra_db = danger_distance_db(extra_db, true)
+		extra_db = _warning_distance_db(eff_sound, at)
 	return play(kind, db + extra_db, pitch, bus, sound_override, priority_override, shot)
 
 
@@ -3973,7 +3984,7 @@ func _bring_nearer(voice: Dictionary, at: Vector3) -> void:
 	var here: Vector3 = ball.shown_position()
 	if at.distance_to(here) >= (voice["from"] as Vector3).distance_to(here):
 		return
-	_shift_voice(voice["handle"], danger_distance_db(distance_db(at), true) - danger_distance_db(distance_db(voice["from"]), true))
+	_shift_voice(voice["handle"], _warning_distance_db(voice["sound"], at) - _warning_distance_db(voice["sound"], voice["from"]))
 	voice["from"] = at
 	speaker.global_position = at
 

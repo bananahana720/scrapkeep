@@ -311,8 +311,9 @@ const WARNING_FREE_S := 0.12
 # hit. It grows from `start_db` along `curve`. Of several the first to land is in front, `behind` more stand back, the
 # rest are silent until their turn. One that is broken off fades and never reaches its end. A row taken out is an
 # ordinary warning again. What it sounds like is its row in SfxBank.FILE_SOUNDS.
+# With `keeps_level` it is as loud from far as from near: it is about a place the ball is heading for. Its side stays.
 const COUNTDOWNS := {
-	"leave_spot": {"front": 1, "behind": 2, "start_db": -16.0, "curve": 1.4},
+	"leave_spot": {"front": 1, "behind": 2, "start_db": -16.0, "curve": 1.4, "keeps_level": true},
 }
 const COUNTDOWN_SILENT_DB := -60.0
 
@@ -321,6 +322,10 @@ const COUNTDOWN_SILENT_DB := -60.0
 static func countdown_db(sound: String, heard_s: float, seconds: float) -> float:
 	var row: Dictionary = COUNTDOWNS[sound]
 	return float(row["start_db"]) * (1.0 - pow(clampf(heard_s / maxf(seconds, 0.001), 0.0, 1.0), float(row["curve"])))
+
+
+static func keeps_level(sound: String) -> bool:
+	return bool(COUNTDOWNS.get(sound, {}).get("keeps_level", false))
 
 
 static func fight_part(kind: String, sound: String, shot := false) -> Dictionary:
