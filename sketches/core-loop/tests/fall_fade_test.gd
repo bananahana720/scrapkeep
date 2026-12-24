@@ -9,6 +9,9 @@ extends SceneTree
 # - a ball that comes back by itself before the picture is dark stays where it is
 # - in the running game the ball gets the place and speed the park gives it, its health and the aim are left alone,
 #   and it lands with one thump
+# - a picture whose closing is broken off for a tick goes on closing and is still clear within half a second
+# - no card that stops time opens in the dark, a ride does not carry the ball on after it went back, a ball on its flight
+#   out of the park is not fetched back, nothing is shown in a boss arena, and nothing of a fall outlasts a retry
 # Planted: a watch that opens slowly, one that shows every fall, one that moves the ball before the picture is dark.
 
 const T := preload("res://tests/support/t.gd")
@@ -18,6 +21,7 @@ const Flow := preload("res://src/core/flow.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
 
 const RATES: Array[int] = [60, 90, 120]
 const DARK_MOST_S := 0.5
@@ -43,6 +47,21 @@ class FakeAudio:
 		return true
 
 
+# Its position is no number, as after a fault in the physics.
+class PlacelessPlayer:
+	extends RefCounted
+	var put := 0
+
+	func ball_position() -> Vector3:
+		return Vector3(NAN, 0.0, 0.0)
+
+	func speed_tier() -> int:
+		return 0
+
+	func reset_to(_at: Vector3, _velocity: Vector3) -> void:
+		put += 1
+
+
 var _t := T.new("fall_fade_test")
 var _audio := FakeAudio.new()
 var _rates := RATES
@@ -60,6 +79,7 @@ func _run() -> void:
 		for slow: float in [1.0, 0.25]:
 			_clock(hz, slow)
 		_rescued(hz)
+		_broken_off(hz)
 		_placeless(hz)
 	_planted()
 	await _in_the_game()
@@ -122,6 +142,23 @@ func _rescued(hz: int) -> void:
 	_t.check("%d Hz: a ball that comes back by itself is not moved, and the picture opens" % hz, not asked and most > 0.3 and most < 1.0 and watch.dark == 0.0, "%.2f" % most)
 
 
+# The ball is lost, for one tick it is not, and then it is again.
+func _broken_off(hz: int) -> void:
+	var watch := FallWatch.new()
+	var dark_at := []
+	var shown := 0.0
+	for i in hz:
+		watch.step(1.0 / hz)
+		if i != hz / 20 and dark_at.is_empty() and watch.lost():
+			dark_at.append(watch.dark)
+			watch.went_back()
+		shown += 1.0 / hz if watch.dark > 0.0 else 0.0
+	_t.check("%d Hz: a closing broken off for a tick still ends in full dark, and in time" % hz, dark_at.size() == 1 and dark_at[0] >= 0.999 and shown <= DARK_MOST_S + 0.001, "%s, %.3f s" % [dark_at, shown])
+	var soon := watch.lost()
+	watch.forget()
+	_t.check("%d Hz: in another place the next fall is the first" % hz, soon and not watch.lost())
+
+
 # A ball with no place at all cannot wait for the dark: it goes back at once, and the picture opens from the dark.
 func _placeless(hz: int) -> void:
 	var watch := FallWatch.new()
@@ -181,6 +218,54 @@ func _in_the_game() -> void:
 		var told: Dictionary = await _thrown("%d Hz: behind the wall" % hz, game, behind, Vector3.ZERO, 6.2, true)
 		_t.check("%d Hz: behind the wall the wind rises for seconds and never drops before the picture closes" % hz, told["wind_s"] > 4.0 and told["steady"], str(told))
 	Engine.physics_ticks_per_second = 90
+	await _in_between(game)
+
+
+# What else may happen while the picture closes.
+func _in_between(game) -> void:
+	var flow = game.flow
+	var fall: FallWatch = flow.fall
+	var on_floor := Vector3(FLOOR_AT.x, game.ctx.terrain.height(FLOOR_AT.x, FLOOR_AT.y) + 1.1, FLOOR_AT.y)
+	var under := on_floor + Vector3.DOWN * (Flow.RESCUE_DEPTH + 4.1)
+	var backs := [0]
+	fall.back.connect(func(_shown: bool): backs[0] += 1)
+	fall.forget()
+	game.player.reset_to(on_floor, Vector3.ZERO)
+	for i in Engine.physics_ticks_per_second / 2:
+		await physics_frame
+	_t.check("a card may open while the picture is clear", fall.dark == 0.0 and not flow.choice_blocked())
+	game.player.reset_to(under, Vector3(10.0, 0.0, 0.0))
+	game.world.ride = RideRail.line("cable", under, under + Vector3(60.0, 0.0, 0.0), 10.0, 10.0)
+	var held := true
+	var ticks := 0
+	while backs[0] == 0 and ticks < Engine.physics_ticks_per_second:
+		await physics_frame
+		ticks += 1
+		held = held and (fall.dark <= 0.0 or flow.choice_blocked())
+	_t.check("none opens while it is dark", held and fall.dark > 0.0 and flow.choice_blocked())
+	_t.check("a ride does not carry the ball on once it is back", backs[0] == 1 and game.world.ride == null, "%d, %s" % [backs[0], game.world.ride])
+	flow.retry_stage()
+	_audio.thumps = 0
+	game.player.reset_to(on_floor, Vector3.ZERO)
+	for i in Engine.physics_ticks_per_second / 2:
+		await physics_frame
+	_t.check("after a retry the ball lands without the thump of the fall before", game.player.state.grounded and _audio.thumps == 0, "%d" % _audio.thumps)
+	_t.check("and the picture is clear", fall.dark == 0.0)
+	backs[0] = 0
+	var state: int = flow.state
+	var player = game.ctx.player
+	flow.state = Flow.BOSS
+	game.ctx.player = PlacelessPlayer.new()
+	flow.physics_step(1.0 / Engine.physics_ticks_per_second)
+	_t.check("nothing is shown in a boss arena", game.ctx.player.put == 1 and backs[0] == 0 and fall.dark == 0.0, "put back %d times" % game.ctx.player.put)
+	game.ctx.player = player
+	flow.state = Flow.LAUNCH
+	game.ctx.events.launched.emit(Vector3.ZERO)
+	player.reset_to(under, Vector3.ZERO)
+	for i in int(0.5 * Flow.LAUNCH_FLIGHT * Engine.physics_ticks_per_second):
+		await physics_frame
+	_t.check("a ball on its flight out of the park is not fetched back", flow.state == Flow.LAUNCH and backs[0] == 0 and fall.dark == 0.0, "state %d, back %d times, dark %.2f" % [flow.state, backs[0], fall.dark])
+	flow.state = state
 
 
 func _thrown(what: String, game, at: Vector3, velocity: Vector3, seconds: float, shown: bool) -> Dictionary:

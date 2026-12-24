@@ -9,8 +9,8 @@ const WeatherAudio := preload("res://src/presentation/weather_audio.gd")
 const FallWatch := preload("res://src/core/fall_watch.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# The menus' own layer: of two on one layer the one with the lower place among its siblings lies below, and this has
-# the first.
+# Over the speech bubble's layer. The full screens have this one too, but a higher place among their siblings, which puts
+# them on top. No card that stops time opens while the picture is dark (flow.gd choice_blocked).
 const LAYER := 5
 const WIND := "high_wind_bed"
 const WIND_BUS := "Ambient"
@@ -53,6 +53,7 @@ func setup(watch: FallWatch, player, audio, ground: Node) -> void:
 	_dark.visible = false
 	layer.add_child(_dark)
 	fall.back.connect(func(shown: bool): _lands_s = LANDS_S if shown else 0.0)
+	fall.forgotten.connect(func(): _lands_s = 0.0)
 
 
 # The wind is made off the main thread, once. A stage that begins asks for it.
