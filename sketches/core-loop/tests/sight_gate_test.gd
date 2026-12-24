@@ -37,13 +37,16 @@ class Machine extends CharacterBody3D:
 
 
 class RollingBall extends Ball:
+	var mps := 8.0
+
 	func planar_velocity() -> Vector3:
-		return Vector3(8.0, 0.0, 0.0)
+		return Vector3(mps, 0.0, 0.0)
 
 
 # One of a pack that takes turns. The nearer its strike falls, the sooner it gets the turn.
 class Packed extends Machine:
 	const PACK := 7
+	var kind := "chaser"
 	var attack_range := 10.0
 	var radius := 1.0
 	var strike_m := 0.0
@@ -56,6 +59,9 @@ class Packed extends Machine:
 
 	func is_dead() -> bool:
 		return false
+
+	func ready_to_strike(_soon: float) -> bool:
+		return true
 
 
 class Lobber extends Machine:
@@ -79,6 +85,7 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = 90
 	await _queue_passes_on()
 	await _pack_passes_on()
+	await _hidden_does_not_open()
 	await _edge_and_loose()
 	await _arcs()
 	await _other_asks()
@@ -196,6 +203,31 @@ func _pack_passes_on() -> void:
 			waited = i
 			break
 	_test.check("a hidden machine leaves its pack's turn to the next", waited >= 0, "after %d ticks" % waited)
+	PackMind.reset_for_tests()
+
+
+# Who opens on a fast ball is drawn by lot, so it is drawn often.
+func _hidden_does_not_open() -> void:
+	var longest := 0
+	for draw in 10:
+		await _fresh()
+		PackMind.reset_for_tests()
+		_wall()
+		var ball := RollingBall.new()
+		ball.at = _ball.at
+		ball.mps = 16.0
+		var hidden := _packed(ball, Vector3(5.0, 1.5, 10.0), 5.0)
+		var sighted := _packed(ball, Vector3(5.0, 1.5, -10.0), 5.0)
+		hidden.add_to_group("enemy")
+		sighted.add_to_group("enemy")
+		var waited := 0
+		while waited < Engine.physics_ticks_per_second * 3:
+			await physics_frame
+			waited += 1
+			if AttackBudget.ask(hidden, 0.5) or AttackBudget.ask(sighted, 0.5):
+				break
+		longest = maxi(longest, waited)
+	_test.check("nor is it waited for when the pack picks who opens", longest < Engine.physics_ticks_per_second, "%d ticks at the longest" % longest)
 	PackMind.reset_for_tests()
 
 

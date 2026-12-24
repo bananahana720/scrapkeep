@@ -260,7 +260,8 @@ static func _pick_opener(mind: Dictionary, unit: Node3D, pack: int, target) -> i
 
 # The ball is on its way past, and near enough to be reached when it is.
 static func _can_open(unit: Node3D, target) -> bool:
-	if not unit.ready_to_strike(SOON_S):
+	# One that has just found the ball hidden would only keep the others waiting (AttackBudget.blind).
+	if not unit.ready_to_strike(SOON_S) or Engine.get_physics_frames() < int(unit.get_meta("attack_budget_blind_until", 0)):
 		return false
 	var ball := BallSense.of(target, unit.global_position, unit.radius)
 	return ball.coming() and ball.gap < float(unit.attack_range)
