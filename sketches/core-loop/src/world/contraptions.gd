@@ -7,14 +7,16 @@ const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
-const PaintKeep := preload("res://src/core/paint_keep.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const LiftBreathShader := preload("res://src/world/lift_breath.gdshader")
 const DustDevil := preload("res://src/world/dust_devil.gd")
+const RisingAir := preload("res://src/world/rising_air.gd")
+const SteamPuff := preload("res://src/world/steam_puff.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Lean := preload("res://src/core/lean.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const TramCar := preload("res://src/world/tram_car.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
@@ -87,6 +89,8 @@ const RAM_REACH := 2.8
 const SLAM_REACH := 4.5
 const THERMAL_LIFT := 34.0
 const THERMAL_RISE := 16.0
+# Drawn almost to where it stops lifting, so a ball that hangs at the top still sees it thin out.
+const THERMAL_DRAWN := 0.9
 const THERMAL_GAP := 1.5
 const WALL_REACH := 3.6
 const WALL_SPEED := 8.0
@@ -111,6 +115,8 @@ const DOOR_MODEL_SIZE := Vector3(12.0, 6.0, 1.0)
 const ZIP_MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
 const RingBeckon := preload("res://assets/shaders/ring_beckon.gdshader")
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
+# What the ring of a cable row with a "hoop" field is made of. Without one it is plain painted metal.
+const HOOP_PAINTS := {"ash": "res://assets/materials/highdraft/ash_hoop.tres"}
 const ZIP_MAST_SOCKET_Y := 10.0
 const ZIP_RING_OUTER_REF_R := 3.9
 const LANDMARK_MODELS := {
@@ -240,16 +246,8 @@ static func _painted_unshaded(color: Color, tile_m := 1.6) -> StandardMaterial3D
 	return mat
 
 
-static func _steam_material() -> StandardMaterial3D:
-	return _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
-
-
-static func steam_view(mat: Material = null) -> MeshInstance3D:
-	var view := MeshInstance3D.new()
-	view.mesh = PropMeshes.steam_puff_cloud()
-	view.material_override = mat if mat != null else _steam_material()
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return view
+static func steam_view() -> MeshInstance3D:
+	return SteamPuff.new()
 
 
 static func instantiate_landmark(landmark_id: String) -> Node3D:
@@ -289,7 +287,6 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 			mi.set_surface_override_material(s, _landmark_mats[key])
 	return inst
 const CABLE_REST := 1.0
-const PUFF_SECONDS := 0.7
 const KEEP_STATION := 4.0
 const CINDER_REACH := 1.4
 const GLAZE_FROM := 4.0
@@ -374,6 +371,9 @@ const LAUNCHER_SNAP_SCALE := 2.0
 const LID_M := 0.5
 const VALVE_BITE_R := 1.35
 const VALVE_YANK_MIN_SPEED := 7.0
+const VALVE_TOUCH_M := 1.6
+const VALVE_HIGH_M := 3.0
+const VALVE_LEANS := 0.38
 const WALL_BITE_R := 1.4
 const WALL_BITE_UP_M := 3.2
 const KIT_MODEL_PATH := "res://assets/models/%s.glb"
@@ -401,7 +401,7 @@ var _cinder_mat: ShaderMaterial = null
 var _cinder_glow := 0.0
 var live := true
 
-var _puffs: Array[Dictionary] = []
+var _puffs: Array[SteamPuff] = []
 var _slams: Array[Vector3] = []
 var _pending_facts: Array[Dictionary] = []
 var _ctx: Variant = null
@@ -413,7 +413,6 @@ var _rust_mat: Material
 var _copper_mat: Material
 var _ring_mat: Material
 var _hook_mat: Material
-var _steam_mat: Material
 var _bite_ring_mat: ShaderMaterial
 var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
@@ -487,8 +486,6 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_copper_mat = GuideMarks.make_world_pbr_material(world_num, Palette.COPPER, 0.62, 0.50, 2.4)
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
-	_steam_mat = _steam_material()
-	PaintKeep.hold(_steam_mat)
 	_bite_ring_mat = GuideMarks.make_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
@@ -840,6 +837,7 @@ func strike_target(ball: Vector3) -> Vector3:
 
 func reset() -> void:
 	_strike = null
+	rest_air()
 	for b in barges:
 		b["time"] = b["spec"]["offset"]
 		b["last"] = Vector3.INF
@@ -867,6 +865,7 @@ func reset() -> void:
 		v["spin"] = 0.0
 		v["door"].position = v["door_home"]
 		v["wheel"].rotation.z = 0.0
+		(v["lean"] as Lean).rest()
 		var bmat: StandardMaterial3D = v.get("beacon_mat")
 		if bmat != null:
 			bmat.albedo_color = Palette.AMBER
@@ -899,8 +898,7 @@ func reset() -> void:
 	_tube_ball = Vector3.INF
 	_pending_facts.clear()
 	for p in _puffs:
-		if is_instance_valid(p.get("node")):
-			(p["node"] as Node).free()
+		p.free()
 	_puffs.clear()
 	for child in get_children():
 		if child is GPUParticles3D:
@@ -1132,7 +1130,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			facts.append({"kind": "fact", "fact": "cable_grapple_chained", "at": c["from"]})
 		riding = true
 	for v in valves:
+		var opened: bool = v["open"]
 		_step_valve(v, delta, ball, planar, kit, facts)
+		_knock_valve(v, delta, ball, velocity, v["open"] and not opened, facts)
 	if not sluice_valves.is_empty():
 		var motion := {"pos": ball, "vel": velocity, "planar": planar, "riding": riding}
 		for s in sluice_valves:
@@ -1141,16 +1141,22 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		_step_wall(w, ball, velocity, kit, facts)
 	_thermal_quiet = maxf(0.0, _thermal_quiet - delta)
 	for t in thermals:
-		if kit == null or not kit.gliding:
-			continue
+		_show_air(t, delta)
+		var air: RisingAir = t["air"]
 		var base: Vector3 = t["base"]
-		if Vector2(ball.x - base.x, ball.z - base.z).length() > t["spec"]["radius"] or ball.y < base.y or ball.y > base.y + t["spec"]["height"]:
+		if kit == null or not kit.gliding or Vector2(ball.x - base.x, ball.z - base.z).length() > t["spec"]["radius"] \
+				or ball.y < base.y or ball.y > base.y + t["spec"]["height"]:
+			air.leave(delta)
 			continue
-		var lift := clampf((THERMAL_RISE - velocity.y) / maxf(delta, 0.0001), 0.0, THERMAL_LIFT)
+		air.carry(delta)
+		if air.lift() <= 0.0:
+			continue
+		kit.lifted_by_air()
+		var lift := clampf((THERMAL_RISE - velocity.y) / maxf(delta, 0.0001), 0.0, THERMAL_LIFT) * air.lift()
 		facts.append({"kind": "accel", "accel": Vector3.UP * lift})
 		if _thermal_quiet <= 0.0:
 			_thermal_quiet = THERMAL_GAP
-			facts.append({"kind": "fact", "fact": "thermal_ride", "at": ball})
+			facts.append({"kind": "fact", "fact": "thermal_ride", "at": ball, "loud": air.shown})
 			facts.append({"kind": "codex", "id": "steam_thermal", "at": ball})
 	if not riding:
 		var glazed := false
@@ -1399,7 +1405,6 @@ func _step_glaze_job(deadline: int) -> void:
 						var side := Vector2(along.y, -along.x) * sign_v
 						var inner: float = float(ins[ri])
 						var outer: float = float(outs[ri])
-						var width := maxf(outer - inner, 0.001)
 						var arc_m: float = float(arcs[ri])
 						var end_m := minf(arc_m, total - arc_m)
 						var row_base := verts.size()
@@ -1410,8 +1415,9 @@ func _step_glaze_job(deadline: int) -> void:
 							verts.append(ground.call(wp.x, wp.y, SHEEN_LIFT) as Vector3)
 							normals.append(Vector3.UP)
 							uvs.append(Vector2(across, arc_m))
-							var side_m := minf(across * width, (1.0 - across) * width)
-							uv2s.append(Vector2(minf(side_m, end_m), total * 0.5))
+							# Two halves that meet on the middle line have no edge there.
+							var side_m := minf(v_dist - inner if inner > 0.0 else INF, outer - v_dist)
+							uv2s.append(Vector2(minf(side_m, end_m), sign_v * v_dist))
 						if ri > 0:
 							for c in cols:
 								var a := prev_base + c
@@ -1537,19 +1543,8 @@ func _process(delta: float) -> void:
 	else:
 		_contr_accum = 0.0
 	for p in _puffs.duplicate():
-		p["left"] -= delta
-		var node = p.get("node")
-		if node == null or not is_instance_valid(node):
-			_puffs.erase(p)
-			continue
-		var f: float = clampf(1.0 - p["left"] / PUFF_SECONDS, 0.0, 1.0)
-		node.scale = Vector3.ONE * lerpf(0.4, 1.15, f) * p["size"]
-		node.position.y += delta * 3.0
-		var pmat := p.get("mat") as StandardMaterial3D
-		if pmat != null:
-			pmat.albedo_color.a = float(p.get("alpha", 0.55)) * (1.0 - clampf(f * f, 0.0, 1.0))
-		if p["left"] <= 0.0:
-			node.queue_free()
+		if not p.step(delta):
+			p.queue_free()
 			_puffs.erase(p)
 	for v in valves:
 		var plume = v.get("plume")
@@ -2246,6 +2241,8 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		ring = ring_node
 		ring_node.name = String(spec["id"]) + "_ShackleRing"
 		_dress_grapple_glb(ring_node)
+		if spec.has("hoop"):
+			_paint_hoop(ring_node, load(HOOP_PAINTS[spec["hoop"]]))
 		ClearViewProps.mark(ring_node, _clear_paints)
 		var ring_scale := float(spec["radius"]) / ZIP_RING_OUTER_REF_R
 		ring_node.position = from
@@ -2298,17 +2295,22 @@ func valve_open(id: String) -> bool:
 func _build_valve(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var foot: Vector3 = ground.call(at.x, at.y, 0.0)
+	# Post, wheel and lamp lean together about the foot.
+	var stand := Node3D.new()
+	stand.name = String(spec["id"]) + "_stand"
+	stand.position = foot
+	add_child(stand)
 	var wheel := Node3D.new()
 	wheel.name = String(spec["id"]) + "_wheel"
-	wheel.position = foot + Vector3.UP * 1.6
+	wheel.position = Vector3.UP * 1.6
 	wheel.rotation.x = PI * 0.5
-	add_child(wheel)
+	stand.add_child(wheel)
 	for v in RecipeProps.base("valve_wheel", wheel, Transform3D.IDENTITY):
 		_range_part(v)
 	RecipeProps.shells("valve_wheel", wheel, Transform3D.IDENTITY)
-	for v in RecipeProps.base("valve_wheel_mount", self, Transform3D(Basis.IDENTITY, foot)):
+	for v in RecipeProps.base("valve_wheel_mount", stand, Transform3D.IDENTITY):
 		_range_part(v)
-	RecipeProps.shells("valve_wheel_mount", self, Transform3D(Basis.IDENTITY, foot))
+	RecipeProps.shells("valve_wheel_mount", stand, Transform3D.IDENTITY)
 	var d: Dictionary = spec["door"]
 	var dat: Vector2 = d["at"]
 	var door_foot: Vector3 = ground.call(dat.x, dat.y, 0.0)
@@ -2349,14 +2351,26 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 	lamp.name = String(spec["id"]) + "_beacon"
 	lamp.mesh = PropMeshes.beacon_cap_dome(0.26, 0.22, 0.34)
 	lamp.material_override = beacon_mat
-	lamp.position = foot + Vector3.UP * 2.55
+	lamp.position = Vector3.UP * 2.55
 	_range_part(lamp, DIAL_VIEW_END_M)
-	add_child(lamp)
+	stand.add_child(lamp)
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", foot + Vector3.UP * 1.8, VALVE_BITE_R, self)
 	var collar := _attach_bite_collar(bite_body, 1.15)
 	return {"spec": spec, "wheel": wheel, "door": door, "door_home": door.position, "plume": plume, "open": false,
-		"sink": 0.0, "spin": 0.0, "at": wheel.position, "beacon_mat": beacon_mat, "bite_body": bite_body,
+		"sink": 0.0, "spin": 0.0, "at": foot + Vector3.UP * 1.6, "lean": Lean.new(stand, VALVE_LEANS), "beacon_mat": beacon_mat, "bite_body": bite_body,
 		"bite_collar": collar}
+
+
+# Post and wheel lean from every touch, open or shut. The one that opens it has its own sound.
+func _knock_valve(v: Dictionary, delta: float, ball: Vector3, velocity: Vector3, opens: bool, facts: Array) -> void:
+	var lean: Lean = v["lean"]
+	lean.step(delta)
+	var share := lean.touched(ball - (v["at"] as Vector3), velocity, RAM_REACH if opens else VALVE_TOUCH_M, VALVE_HIGH_M)
+	if share <= 0.0:
+		return
+	lean.knock(velocity, share)
+	if not opens:
+		facts.append({"kind": "fact", "fact": "wheel_knocked", "at": ball})
 
 
 func _step_valve(v: Dictionary, delta: float, ball: Vector3, planar: float, kit, facts: Array) -> void:
@@ -2985,11 +2999,12 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 		devil.position = base
 		devil.build(float(spec["radius"]), float(spec["height"]), FxLibrary.erosion_atlas())
 		add_child(devil)
-		return {"spec": spec, "base": base}
+		return {"spec": spec, "base": base, "air": RisingAir.new(spec), "looks": devil.looks}
 	var column := MeshInstance3D.new()
 	var th := float(spec["height"])
 	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, th)
 	column.material_override = _rising_air_mat(th * 0.5, 0.34, 1.3)
+	column.material_override.set_shader_parameter("fades_from", THERMAL_DRAWN)
 	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	column.position = base + Vector3.UP * th * 0.5
 	add_child(column)
@@ -3005,7 +3020,23 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 		pylon.position = base + Vector3(float(spec["radius"]) * 0.78, 0.0, 0.0)
 		_range_tree(pylon)
 		add_child(pylon)
-	return {"spec": spec, "base": base}
+	return {"spec": spec, "base": base, "air": RisingAir.new(spec), "looks": [column.material_override]}
+
+
+# The ball has touched something it can roll on, so every column carries it afresh.
+func rest_air() -> void:
+	for t in thermals:
+		(t["air"] as RisingAir).rest()
+
+
+func _show_air(t: Dictionary, delta: float) -> void:
+	var air: RisingAir = t["air"]
+	var was := air.shown
+	air.step_shown(delta)
+	if was < 1.0 or air.shown < 1.0:
+		for look: ShaderMaterial in t["looks"]:
+			look.set_shader_parameter("shown", air.shown)
+			look.set_shader_parameter("lag_s", air.lag_s)
 
 
 # A vent may open in a piece of the park, such as a plate over a hole, that stands a little over the ground and is
@@ -3114,11 +3145,10 @@ static func _needle(needle: MeshInstance3D, g: float) -> void:
 
 
 func _puff(at: Vector3, size: float) -> void:
-	var puff_mat: StandardMaterial3D = (_steam_mat as StandardMaterial3D).duplicate() as StandardMaterial3D if _steam_mat is StandardMaterial3D else null
-	var node := steam_view(puff_mat if puff_mat != null else _steam_mat)
-	node.position = to_local(at) if is_inside_tree() else at
-	add_child(node)
-	_puffs.append({"node": node, "mat": puff_mat, "alpha": puff_mat.albedo_color.a if puff_mat != null else 0.55, "left": PUFF_SECONDS, "size": size})
+	var puff := SteamPuff.new(size, (ground.call(at.x, at.z, 0.0) as Vector3).y if ground.is_valid() else SteamPuff.NO_GROUND)
+	puff.position = to_local(at) if is_inside_tree() else at
+	add_child(puff)
+	_puffs.append(puff)
 	if is_inside_tree():
 		FxLibrary.burst(self, "steam_puff", at, 8)
 
@@ -3279,6 +3309,14 @@ func _dress_grapple_glb(model: Node3D) -> void:
 					copy.rim_tint = 0.65
 				_grapple_mats[key] = copy
 			mi.set_surface_override_material(s, _grapple_mats[key])
+
+
+# The lit strip inside the ring keeps its own paint.
+static func _paint_hoop(ring: Node3D, paint: Material) -> void:
+	for view: MeshInstance3D in ring.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			if view.mesh.surface_get_material(i).resource_name == "zip_metal":
+				view.set_surface_override_material(i, paint)
 
 
 func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3, cradle_cable := false) -> void:

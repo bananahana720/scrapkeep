@@ -266,7 +266,7 @@ class Course extends RefCounted:
 			var size := half(at[j])
 			for i in SIDES + 1:
 				var q := TAU * i / SIDES
-				points.append(ring_at[i % SIDES])
+				points.append(ring_at[posmod(i, SIDES)])
 				normals.append((facing * Vector3(-sin(q) / size.x, cos(q) / size.y, 0.0)).normalized())
 				marks.append(Vector2(at[j], float(i) / SIDES))
 				rounds.append(Vector2(round_m(at[j]), 0.0))
@@ -891,9 +891,9 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		var outer := way.ring(s, RIM_M)
 		var collar := SweptRock.new()
 		# At a return tube's way out the rim falls away, so a ball leaving never catches it.
-		var back := LIP_BACK_M if end[1] < 0.0 and way.return_m > 0.0 else 0.0
-		collar.join(outer, way.ring(s, back), Vector2(0.0, RIM_M), end[1] < 0.0)
-		collar.join(outer, way.ring(s + SLEEVE_M * float(end[1]), RIM_M), Vector2(0.0, SLEEVE_M), end[1] > 0.0)
+		var back := LIP_BACK_M if float(end[1]) < 0.0 and way.return_m > 0.0 else 0.0
+		collar.join(outer, way.ring(s, back), Vector2(0.0, RIM_M), float(end[1]) < 0.0)
+		collar.join(outer, way.ring(s + SLEEVE_M * float(end[1]), RIM_M), Vector2(0.0, SLEEVE_M), float(end[1]) > 0.0)
 		collars.add(collar)
 		out["collar_mesh"].append([collar.arrays(), way.round_m(s)])
 	var rock := SweptRock.new()
@@ -988,10 +988,10 @@ static func _wall_out(way: Course, seat: Transform3D, p: Vector2) -> float:
 # A bar along the back of the glass, so the ball rolls over the pane and never over the iron.
 # `size` is how wide it is and how deep it stands.
 static func _rail(way: Course, seat: Transform3D, line: Array, size: Vector2, iron: SweptRock) -> void:
-	var points := line.map(func(p: Vector2) -> Vector3: return seat * Vector3(p.x, p.y, _wall_out(way, seat, p)))
+	var points := PackedVector3Array(line.map(func(p: Vector2) -> Vector3: return seat * Vector3(p.x, p.y, _wall_out(way, seat, p))))
 	var last := PackedVector3Array()
 	var run := 0.0
-	var closed: bool = line[0].distance_to(line[-1]) < 0.001
+	var closed := (line[0] as Vector2).distance_to(line[-1]) < 0.001
 	for i in points.size():
 		var before: Vector3 = points[i - 1 if i > 0 else (-2 if closed else 0)]
 		var after: Vector3 = points[i + 1 if i < points.size() - 1 else (1 if closed else i)]
@@ -1031,7 +1031,7 @@ static func _face(way: Course, s: float, row: PackedVector3Array, rock: SweptRoc
 	for i in last + 1:
 		var q := PI * 0.5 * (2.0 * i / last - 1.0)
 		var rim := Vector3(sin(q) * size.x, cos(q) * size.y + way.lift(s), 0.0)
-		var k := mini(i / FACE_FINE, row.size() - 2)
+		var k := mini(floori(float(i) / FACE_FINE), row.size() - 2)
 		var edge := row[k].lerp(row[k + 1], float(i) / FACE_FINE - k)
 		# Where the rock lies lower than the rim there is no sliver, only iron.
 		var at := back * edge

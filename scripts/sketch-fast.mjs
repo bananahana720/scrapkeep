@@ -978,6 +978,15 @@ export function signalReason(signal) {
   return `ended on ${signal} before its time limit (a crash in the engine or the test; the kept log has the backtrace)`;
 }
 
+export function testLine(result, quarantined = false) {
+  const seconds = `${(result.ms / 1000).toFixed(1)}s`;
+  let line = `${result.ok ? "PASS" : "FAIL"} ${result.test} exit=${result.exit} ${seconds}`;
+  if (result.killed && !result.ok)
+    line = `STOPPED ${result.test} after ${seconds}: no verdict, another red ended the lane`;
+  else if (noVerdictRun(result)) line = noVerdictLine(result.test, result.ms);
+  return `${line}${quarantined ? " (quarantined)" : ""}`;
+}
+
 const running = new Set();
 
 function plantedFor(sketchDir, test) {
@@ -2243,6 +2252,7 @@ async function main() {
   async function handle(result) {
     if (result.leaked) leaking.add(result.test);
     const quarantined = quarantine.has(path.posix.basename(result.test, ".gd"));
+    const cut = result.killed === true && !result.ok;
     if (result.output && (changedTests.has(result.test) || result.output.includes("XPASS ["))) {
       notesByTest.set(result.test, parseSkipsAndXfails(result.output));
     }
@@ -2253,20 +2263,19 @@ async function main() {
       signal: result.signal ?? null,
       failing: (result.checks ?? []).length,
       ms: result.ms,
-      reason: result.reason,
+      reason: cut ? "lane stopped" : result.reason,
+      stopped: cut,
       quarantined,
     });
-    const head = noVerdictRun(result)
-      ? noVerdictLine(result.test, result.ms)
-      : `${result.ok ? "PASS" : "FAIL"} ${result.test} exit=${result.exit} ${(result.ms / 1000).toFixed(1)}s`;
-    log(`${head}${quarantined ? " (quarantined)" : ""}`);
+    log(testLine(result, quarantined));
+    if (cut) return;
     if (!result.ok && quarantined) {
       const entry = quarantineEntries.find(
         (row) => row.test === path.posix.basename(result.test, ".gd"),
       );
       log(`  ${quarantineNote(entry)}`);
     }
-    if (result.ok || quarantined || result.killed) return;
+    if (result.ok || quarantined) return;
     if (result.scriptErrors) {
       prRed ??= { test: result.test, reason: "GDScript error", tail: result.tail };
       stopRunning();

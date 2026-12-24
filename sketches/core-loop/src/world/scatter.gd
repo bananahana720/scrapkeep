@@ -29,7 +29,7 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 	for row: Dictionary in map.scatter["kit"]:
 		var source := _source(row["mesh"])
 		if source.is_empty():
-			push_warning("scatter: %s has no mesh, the row stays out" % row["mesh"])
+			push_warning("scatter: %s has no mesh, the row stays out" % String(row["mesh"]))
 			continue
 		var xfs := transforms(row, map, ground, source["aabb"])
 		var multi := MultiMesh.new()
@@ -57,7 +57,7 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 			origins.append(xfs[i].origin)
 		multi.buffer = buffer
 		var view := MultiMeshInstance3D.new()
-		view.name = "Scatter_%s" % row["seed"]
+		view.name = "Scatter_%s" % str(row["seed"])
 		view.add_to_group(ON_GROUND)
 		view.multimesh = multi
 		# Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
@@ -207,7 +207,7 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 
 
 const CLUMPS := {
-	"park_dam": {"seed": 1871, "frequency": 1.0 / 70.0, "keep": 0.36, "gain": 1.6},
+	"park_dam": {"seed": 1871, "frequency": 1.0 / 70.0, "keep": 0.36, "gain": 0.5},
 }
 
 
@@ -626,12 +626,12 @@ static func _source(spec: String) -> Dictionary:
 
 
 static func _scene_source(packed: PackedScene) -> Dictionary:
-	if packed == null:
+	if not is_instance_valid(packed):
 		return {}
 	var scene := packed.instantiate()
 	var found := {}
 	for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-		if view.mesh != null and view.mesh.get_surface_count() > 0:
+		if is_instance_valid(view.mesh) and view.mesh.get_surface_count() > 0:
 			found = _found(view.mesh, RecipeProps.relative_transform(view, scene))
 			break
 	scene.free()
@@ -653,7 +653,7 @@ static func coil_mesh() -> ArrayMesh:
 		path.append(Vector3(cos(a) * r, 0.07 * (t / COIL_TURNS - 0.5), sin(a) * r))
 	var last := path[path.size() - 1]
 	var along := Vector3(-sin(TAU * COIL_TURNS), 0.0, cos(TAU * COIL_TURNS))
-	for k in [1, 2]:
+	for k: int in [1, 2]:
 		path.append(Vector3(last.x, -0.035, last.z) + along * 0.22 * k)
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -672,18 +672,18 @@ static func coil_mesh() -> ArrayMesh:
 	for k in path.size() - 1:
 		for j in COIL_SIDES:
 			var a := k * COIL_SIDES + j
-			var b := k * COIL_SIDES + (j + 1) % COIL_SIDES
+			var b := k * COIL_SIDES + posmod(j + 1, COIL_SIDES)
 			for tri in [[a, b, a + COIL_SIDES], [b, b + COIL_SIDES, a + COIL_SIDES]]:
 				_wind(indices, verts, normals, tri)
-	for end in [[0, 1], [path.size() - 1, -1]]:
-		var ring: int = end[0] * COIL_SIDES
-		var out: Vector3 = (path[end[0]] - path[end[0] + end[1]]).normalized()
+	for end: Vector2i in [Vector2i(0, 1), Vector2i(path.size() - 1, -1)]:
+		var ring := end.x * COIL_SIDES
+		var out := (path[end.x] - path[end.x + end.y]).normalized()
 		var centre := verts.size()
-		verts.append(path[end[0]])
+		verts.append(path[end.x])
 		normals.append(out)
 		uvs.append(Vector2.ZERO)
 		for j in COIL_SIDES:
-			_wind(indices, verts, PackedVector3Array([out, out, out]), [centre, ring + j, ring + (j + 1) % COIL_SIDES], true)
+			_wind(indices, verts, PackedVector3Array([out, out, out]), [centre, ring + j, ring + posmod(j + 1, COIL_SIDES)], true)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -721,7 +721,7 @@ static func kit_mesh(kit_name: String) -> ArrayMesh:
 	var triangles := []
 	var bottom := grid.size() - 1
 	for i in segments:
-		var j := (i + 1) % segments
+		var j := posmod(i + 1, segments)
 		triangles.append_array([grid[0], grid[1 + j], grid[1 + i]])
 		for k in range(1, rings - 1):
 			var a := 1 + (k - 1) * segments

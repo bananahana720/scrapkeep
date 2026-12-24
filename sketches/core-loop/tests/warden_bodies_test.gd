@@ -496,6 +496,7 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 	eye.look_at_from_position(at + Vector3(40.0, 0.0, 0.0), at + (Vector3.ZERO if watched else Vector3(80.0, 0.0, 0.0)))
 	eye.make_current()
 	var from := _seen.size()
+	var alive := _hull_light(rec) if case.family == "swarm" else 0.0
 	for p in rec.players:
 		(p as AnimationPlayer).animation_started.connect(_record.bind(p))
 	await _frames(2)
@@ -533,6 +534,8 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 				_t.check(label + ": all his lamps are out by then", lit[0] > 0 and lit[-1] == 0, "%d, then %d" % [lit[0], lit[-1]])
 				var steps := range(1, lit.size()).map(func(at_tick): return lit[at_tick - 1] - lit[at_tick])
 				_t.check(label + ": they went out one after another", steps.min() >= 0 and steps.max() * 4 < lit[0], str(steps.max()))
+				var wreck := _hull_light(rec)
+				_t.check(label + ": his hull is darker than while he lived", wreck < alive, "%.3f alive, %.3f a second after" % [alive, wreck])
 		aside = maxf(aside, Vector2(body.global_position.x - at.x, body.global_position.z - at.z).length())
 		var box: AABB = _box(body)
 		air = box.position.y - _game.ctx.terrain.height(box.get_center().x, box.get_center().z)
@@ -578,6 +581,19 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 	if is_instance_valid(before):
 		before.make_current()
 	await _frames(2)
+
+
+# The light his hull gives back and the light it gives by itself.
+static func _hull_light(rec: Dictionary) -> float:
+	var paint: StandardMaterial3D = rec.materials.ancient_enamel
+	var own := paint.emission.srgb_to_linear().get_luminance() * paint.emission_energy_multiplier if paint.emission_enabled else 0.0
+	var share := 1.0
+	if paint.vertex_color_use_as_albedo:
+		var colors: PackedColorArray = rec.body.find_child("SwarmHive", true, false).mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		share = 0.0
+		for color in colors:
+			share += color.get_luminance() / colors.size()
+	return paint.albedo_color.srgb_to_linear().get_luminance() * share + own
 
 
 static func _lit_lamps(skeleton: Skeleton3D) -> int:

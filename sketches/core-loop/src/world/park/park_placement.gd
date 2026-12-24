@@ -73,7 +73,7 @@ class Index:
 		if row_index.has(id):
 			return row_nodes(id)
 		for act in park["activity_rows"]:
-			if act["id"] == id:
+			if String(act["id"]) == id:
 				return PackedInt32Array([door(act["at"], String(act["site"]))])
 		return PackedInt32Array()
 
