@@ -3572,7 +3572,10 @@ func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node
 	var one := WarningQueue.attack(tele, strikes, clock, seconds)
 	one["named"] = true
 	var voice := _say_warning(KIND, sound, attacker, _warning_db(KIND, priority) + db, priority, one, false, pitch)
-	if peaks_at_end and not voice.is_empty() and voice["attacks"].size() == 1:
+	if voice.is_empty():
+		return one
+	one["handle"] = voice["handle"]
+	if peaks_at_end and voice["attacks"].size() == 1:
 		var speaker := _spatial_voice(voice["handle"])
 		var too_long := speaker.stream.get_length() - seconds if speaker != null else 0.0
 		if too_long > 0.02:
@@ -3584,11 +3587,14 @@ func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node
 # Takes the attack that attack_warning() returned out of its voice. The voice stops with the last attack it speaks for.
 func end_attack_warning(one: Dictionary) -> void:
 	var voice := _warnings.leave(one)
-	if voice.is_empty():
+	if not voice.is_empty():
+		_warnings.close(voice)
+	# An attack that ran out its time has left the queue already, its sound may still be playing.
+	var handle: Dictionary = one.get("handle", {})
+	if handle.is_empty() or _warnings.voices().any(func(other: Dictionary) -> bool: return other["handle"] == handle):
 		return
-	_warnings.close(voice)
-	if _spatial_voice(voice["handle"]) != null:
-		_stop_held_voice(voice["handle"])
+	if _spatial_voice(handle) != null:
+		_stop_held_voice(handle)
 
 
 # A threat's own priority counts in full, where the table of kinds would lower it.
