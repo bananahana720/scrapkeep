@@ -50,6 +50,10 @@ func _run() -> void:
 	_warden = _game.flow.warden
 	var rig: Node3D = _warden.mount_driver.caisson.rig
 	var figure: Node3D = _warden.get_node("HeroWarden")
+	# The fight has begun and knows his parts.
+	for i in 20:
+		_game.player.reset_to(_middle(figure) + Vector3(0.0, 0.0, -4.0), Vector3.ZERO)
+		await process_frame
 	# Three more parts in his middle, for what somebody else does to a part.
 	var middle := _middle(figure)
 	for i in 3:
