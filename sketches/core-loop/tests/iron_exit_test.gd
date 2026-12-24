@@ -26,8 +26,8 @@ var strikes: Array[String] = []
 class OneStep:
 	extends IronExit
 
-	func slide(body: CharacterBody3D, _ball: Vector3) -> void:
-		body.move_and_slide()
+	func settle(_body: CharacterBody3D, _start: Vector3, _speed: float, _ball: Vector3, _fresh: bool) -> void:
+		pass
 
 
 func _initialize() -> void:
@@ -54,6 +54,7 @@ func _run() -> void:
 		for kind in KINDS:
 			await _comes_out(hz, kind, "a block", func(at): return [_block(at + Vector3.BACK * 0.6, Vector3(12.0, 6.0, 4.0))])
 			await _comes_out(hz, kind, "a ramp", func(at): return [_ramp(at)])
+			await _comes_out(hz, kind, "a sheet through its middle", func(at): return [_sheet(at)])
 		await _comes_out(hz, "lobber", "a wedge", func(at): return [
 			_block(at + Vector3.BACK * 1.6, Vector3(12.0, 6.0, 2.0)), _block(at + Vector3.FORWARD * 1.6, Vector3(12.0, 6.0, 2.0))])
 		await _resting_ball(hz)
@@ -111,6 +112,18 @@ func _ramp(at: Vector3) -> StaticBody3D:
 	return _solid(at, sheet)
 
 
+# It pushes to both sides alike.
+func _sheet(at: Vector3) -> StaticBody3D:
+	var sheet := ConcavePolygonShape3D.new()
+	sheet.backface_collision = true
+	var a := Vector3(-8.0, -0.5, 0.0)
+	var b := Vector3(8.0, -0.5, 0.0)
+	var c := Vector3(8.0, 4.5, 0.0)
+	var d := Vector3(-8.0, 4.5, 0.0)
+	sheet.set_faces(PackedVector3Array([a, b, c, a, c, d]))
+	return _solid(at, sheet)
+
+
 func _solid(at: Vector3, shape: Shape3D) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var collision := CollisionShape3D.new()
@@ -151,7 +164,7 @@ func _depth(machine: Node3D) -> float:
 	query.recovery_as_collision = true
 	var result := PhysicsTestMotionResult3D.new()
 	PhysicsServer3D.body_test_motion(machine.get_rid(), query, result)
-	return result.get_travel().length()
+	return maxf(result.get_travel().length(), result.get_collision_depth() if result.get_collision_count() > 0 else 0.0)
 
 
 func _comes_out(hz: int, kind: String, what: String, build: Callable) -> void:

@@ -1812,9 +1812,17 @@ func _slide_body() -> void:
 
 
 func _sweep() -> void:
-	_fresh_near = false
+	var from := global_position
+	var before := velocity
+	move_and_slide()
 	var was_inside := iron_exit.inside
-	iron_exit.slide(self, _reaction_ball())
+	# A step shorter than the push's own pace holds no shove: nearly every step of every near machine ends here.
+	if not was_inside and not _fresh_near:
+		var pace := IronExit.PACE_MPS * get_physics_process_delta_time()
+		if from.distance_squared_to(global_position) <= pace * pace:
+			return
+	iron_exit.settle(self, from, before.length(), _reaction_ball(), _fresh_near)
+	_fresh_near = false
 	if iron_exit.inside != was_inside:
 		soa_dirty = true
 

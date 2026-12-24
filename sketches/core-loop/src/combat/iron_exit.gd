@@ -15,29 +15,36 @@ const UP_AFTER_S := 0.4
 const OUT_BY_S := 1.4
 # A machine on its feet is pushed about a millimetre each step.
 const CLEAR_M := 0.01
+# A sheet of iron through its middle pushes it both ways at once, and it would stay: this deep in, it goes up.
+const DEEP_M := 0.1
 const BALL_ROOM_M := 0.1
 
 var inside := false
 var _seconds := 0.0
 var _up := false
 var _last_push := Vector3.ZERO
+var _depth := 0.0
 
 
-# The body's own move_and_slide, and no more of a push out of something solid than one step's share.
-func slide(body: CharacterBody3D, ball: Vector3) -> void:
-	var from := body.global_transform
-	var own := body.velocity.length()
-	body.move_and_slide()
+# After the body's own move_and_slide from `start` at `speed`: leaves it no more of a push out of something solid than
+# one step's share. `fresh` says that it has just come near: then it is looked at even if the engine did not push it.
+func settle(body: CharacterBody3D, start: Vector3, speed: float, ball: Vector3, fresh: bool) -> void:
+	var from := Transform3D(body.global_basis, start)
+	var own := speed
 	var delta := body.get_physics_process_delta_time()
-	var moved := body.global_position - from.origin
+	var moved := body.global_position - start
 	var most := (own + body.get_platform_velocity().length() + PACE_MPS) * delta
-	if not inside and moved.length_squared() <= most * most:
+	var shoved := moved.length_squared() > most * most
+	if not inside and not fresh and not shoved:
 		return
 	var push := _push(body, from)
-	if push.length() < CLEAR_M:
+	var held := push.length() < CLEAR_M
+	if held and (_depth < DEEP_M or _seconds > OUT_BY_S):
 		stop(body)
 		return
 	if not inside:
+		if not shoved and _depth < DEEP_M:
+			return
 		inside = true
 		_seconds = 0.0
 		_up = false
@@ -46,7 +53,7 @@ func slide(body: CharacterBody3D, ball: Vector3) -> void:
 	_seconds += delta
 	if _seconds > OUT_BY_S:
 		return
-	_up = _up or _seconds > UP_AFTER_S or push.dot(_last_push) < 0.0
+	_up = _up or _seconds > UP_AFTER_S or held or push.dot(_last_push) < 0.0
 	_last_push = push
 	var step := push.limit_length(PACE_MPS * delta)
 	if _up:
@@ -58,6 +65,7 @@ func slide(body: CharacterBody3D, ball: Vector3) -> void:
 
 
 func stop(body: CharacterBody3D) -> void:
+	_seconds = 0.0
 	if inside:
 		inside = false
 		PhysicsServer3D.body_set_mode(body.get_rid(), PhysicsServer3D.BODY_MODE_KINEMATIC)
@@ -72,6 +80,7 @@ func _push(body: CharacterBody3D, from: Transform3D) -> Vector3:
 	query.recovery_as_collision = true
 	var result := PhysicsTestMotionResult3D.new()
 	PhysicsServer3D.body_test_motion(body.get_rid(), query, result)
+	_depth = result.get_collision_depth() if result.get_collision_count() > 0 else 0.0
 	return result.get_travel()
 
 
