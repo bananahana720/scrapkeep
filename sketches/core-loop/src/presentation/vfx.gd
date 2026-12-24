@@ -745,6 +745,7 @@ func _build_glyphs() -> void:
 	root.add_child(kill_mark)
 	hit_light = HitLight.new()
 	root.add_child(hit_light)
+	hit_light.ball_at = func() -> Vector3: return player.shown_position()
 
 
 const _GLYPH_RING_SHADER := """
