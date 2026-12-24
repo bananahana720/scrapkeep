@@ -11,6 +11,7 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const Rim := preload("res://src/boss/waking_rim.gd")
+const BallRules := preload("res://src/movement/ball_rules.gd")
 
 const BOSS_ID := "waking"
 const FLOOR_NAMES := ["Sweep", "Sort", "Throw out"]
@@ -89,6 +90,11 @@ var _landed_at := -INF
 var _from_bank := false
 # What leads a ball back that is thrown out over the rim.
 var rim := Rim.new()
+# How hard the rim pushes a slow ball back in at this moment.
+var gave := 0.0
+# Whether a ball that was thrown out over the rim is being led back.
+var _led := false
+var _air: ArenaWakingDress.RimAir = null
 # What went past while the ball was up on the bank.
 var _passed := {}
 var _broom_side := 0.0
@@ -150,6 +156,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 		_floor_bodies[k] = body
 	_sieve.line_shaft(ArenaWakingDress.WALL_RADIUS + 1.0)
 	_sieve.build_tools()
+	_air = ArenaWakingDress.RimAir.new()
+	add_child(_air)
 	_sieve.lay_walk(PAD_RADIUS, BANK_RISE - 0.05)
 	_sieve.pose(floors, floors.floor_height(1))
 	warden.collision_layer = 0
@@ -174,12 +182,13 @@ func exit_arena() -> void:
 	_lens.let_go()
 	if is_instance_valid(_arena_dress):
 		_arena_dress.release_lights()
-	for node in [_arena_dress, _sieve]:
+	for node in [_arena_dress, _sieve, _air]:
 		if is_instance_valid(node):
 			remove_child(node)
 			node.queue_free()
 	_arena_dress = null
 	_sieve = null
+	_air = null
 	for body in _floor_bodies.values():
 		_free_body(body)
 	_floor_bodies.clear()
@@ -211,10 +220,12 @@ func exit_arena() -> void:
 func _physics_process(delta: float) -> void:
 	# The end plays on after the win, while the player rolls where they like.
 	if _finale.running():
+		gave = 0.0
 		clock += delta
 		var rolling: Vector3 = ctx.player.shown_position()
 		if not _left:
 			lead_back((rolling - _center) * Vector3(1, 0, 1), rolling.y - _top())
+			_show_air(rolling, delta)
 		_play_finale(delta, rolling)
 		return
 	if not active() or not is_instance_valid(warden):
@@ -226,6 +237,8 @@ func _physics_process(delta: float) -> void:
 	flat.y = 0.0
 	var clearance := ball.y - _top()
 	lead_back(flat, clearance)
+	give_back(flat, clearance, delta)
+	_show_air(ball, delta)
 	if _falling and clearance < 2.0 and ctx.player.state.grounded:
 		_falling = false
 		_landed_at = clock
@@ -289,13 +302,50 @@ func _physics_process(delta: float) -> void:
 
 # A ball in the air that was thrown out over the rim. The rope is the player's, and what touches something is not in the air.
 func lead_back(flat: Vector3, clearance: float) -> void:
+	_led = false
 	var player = ctx.player
 	if player.kit.hooked or player.state.grounded or player.in_set_piece() or player.body().get_contact_count() > 0:
 		rim.let_go()
 		return
 	var push := rim.lead_back(flat, clearance, player.state.velocity, get_physics_process_delta_time())
 	if push != Vector3.ZERO:
+		_led = true
 		player.add_external_accel(push)
+
+
+# A ball that comes back slow from the curl of the rim. The last scene foretells how a ball rolls, so it is left out there.
+func give_back(flat: Vector3, clearance: float, delta: float) -> void:
+	gave = 0.0
+	var player = ctx.player
+	if player.kit.hooked or player.in_set_piece():
+		rim.forget()
+		return
+	var push := rim.give_back(flat, clearance, player.state.velocity, _holds_against(flat), delta)
+	if push != Vector3.ZERO:
+		gave = push.length()
+		player.add_external_accel(push)
+
+
+# What pushes the ball at the rim is seen and heard: air that runs inwards.
+func _show_air(ball: Vector3, delta: float) -> void:
+	var pushing := _led or gave > 0.0
+	if pushing and not _air.blows():
+		_sound("boost_air", ball, 0.75, -4.0)
+	var inward := (_center - ball) * Vector3(1, 0, 1)
+	if not inward.is_zero_approx():
+		_air.blow(ball, inward.normalized(), pushing, delta)
+
+
+func air_blows() -> bool:
+	return is_instance_valid(_air) and _air.blows()
+
+
+# The pilot steers outwards or brakes.
+func _holds_against(flat: Vector3) -> bool:
+	var body = ctx.player.body()
+	if body.intent == null:
+		return false
+	return body.intent.brake_held or (not BallRules.at_rest(body.intent.move) and BallRules.level_way(body.intent, body.drive_basis).dot(flat) > 0.0)
 
 
 # Where the player looks, level with the deck. The machine moves itself into this

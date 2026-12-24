@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim, "bank": _bank, "win": _win, "leave": _leave, "foot": _foot, "carriage": _carriage}
+	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim, "bank": _bank, "win": _win, "leave": _leave, "foot": _foot, "carriage": _carriage, "push": _push}
 	if DisplayServer.get_name() == "headless" or out.is_empty() or not play.has(moment):
 		printerr("waking_moments: needs a drawn run, --out= and --moment=")
 		quit(2)
@@ -561,3 +561,22 @@ func _bank() -> void:
 				told = "lens %.1f m out, %.1f m over the deck, ball %.1f m out, %.1f m over it, %.0f %% of it seen" % [out, eye.y,
 					Vector2(at.x, at.z).length(), at.y + 1.0, _ball_share(worst) * 100.0]
 		_keep(worst, "bank-%d" % turn, told)
+
+
+# A slow ball that the rim pushes back in, from behind it and from the side, and one that was thrown out over the lip.
+func _push() -> void:
+	_again(1)
+	await _ticks(200)
+	for row: Array in [["slow", 25.0, 1.02, 13.0, 0.0, 0.0], ["slow-side", 25.0, 1.02, 13.0, 0.0, 70.0], ["thrown", 28.0, 7.0, 20.0, 8.0, 0.0]]:
+		boss.floors.next_attack = boss.floors.age + 1000.0
+		var out := Vector3(sin(0.6), 0.0, cos(0.6))
+		game.player.reset_to(_on_deck(out * row[1]) + Vector3.UP * row[2], out * row[3] + Vector3.UP * row[4])
+		game.ctx.camera.snap(out.rotated(Vector3.UP, deg_to_rad(row[5])))
+		var kept := 0
+		var since := 0
+		for i in 360:
+			await physics_frame
+			since = since + 1 if boss.air_blows() else 0
+			if since % 8 == 5 and kept < 5:
+				kept += 1
+				await _shoot("push-%s-%d" % [row[0], kept], "tick %d, push %.0f" % [i, boss.gave])
