@@ -124,6 +124,7 @@ func _run() -> void:
 			continue
 		_t.check("%s: gone nearer than its own size, whole before the ball" % way, seen.near == "", seen.near)
 		_t.check("%s: never more than a quarter of the picture" % way, seen.most <= (QUARTER if seen.size <= LoosePaint.LARGEST_M else BUILDING), "%.0f %%, longest %.1f m" % [seen.most * 100.0, seen.size])
+	_left_behind()
 	_t.check("every paint a loose piece wears can thin", LoosePaint.refused().is_empty(), str(LoosePaint.refused()).left(400))
 	_t.check("planted: nothing thrown is no piece", _way("none", func() -> Array: return [], false).pieces == 0)
 	quit(_t.verdict())
@@ -292,6 +293,26 @@ static func _whole(paint: Material) -> Material:
 	else:
 		(out as ShaderMaterial).set_shader_parameter(LoosePaint.FIELD, LoosePaint.WHOLE)
 	return out
+
+
+# A broken camp machine leaves its flat steel foot, and a wall of crust its ring. The lens goes through both.
+func _left_behind() -> void:
+	_yard = Node3D.new()
+	root.add_child(_yard)
+	var left := {}
+	for kind: String in Roster.world_kinds(1) + Roster.world_kinds(2) + Roster.world_kinds(3):
+		if String(Bodies.spec_for(kind).get("remains_model", "")) != "":
+			left[kind] = Bodies.build_remains(kind)
+	left["crust_wall"] = SmashKits.rows([{"id": "kit", "kit": "crust_wall", "at": [0.0, 0.0]}], func(_x: float, _z: float) -> float: return 0.0, true)[0].remains
+	_t.check("what a break leaves: there is some", left.size() > 10, "%d kinds" % left.size())
+	_look(ARMS[0])
+	for kind: String in left:
+		_yard.add_child(left[kind])
+		var views: Array = LoosePaint.views_of(left[kind])
+		var thins := views.all(func(view: GeometryInstance3D) -> bool: return _paints(view).all(func(paint: Material) -> bool:
+			return Cover.kept(view, paint, LoosePaint.LENS_FADE.x, Vector3.ZERO) == 0.0 and Cover.kept(view, paint, LoosePaint.LENS_FADE.y, Vector3.ZERO) == 1.0))
+		_t.check("what a break leaves of %s thins as a machine does" % kind, not views.is_empty() and thins, "%d views" % views.size())
+	_yard.free()
 
 
 # --- the ways ---

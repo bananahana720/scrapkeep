@@ -1558,6 +1558,7 @@ func _register(row: Dictionary) -> Piece:
 		elif row.has("stays"):
 			p.remains = _model_stump(row["parts"], foot, row["stays"])
 		if p.remains != null:
+			LoosePaint.wear_left(p.remains)
 			add_child(p.remains)
 		_attach_custom_nodes(p)
 	var fly: Variant = row.get("fly_parts", [])

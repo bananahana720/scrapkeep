@@ -184,6 +184,7 @@ static func _filled(row: Dictionary, height: Callable, draw: bool, standing: Dic
 	var remains := Node3D.new()
 	remains.name = String(row.id) + "_remains"
 	_model(remains, kit.remains, drop)
+	LoosePaint.wear_left(remains)
 	out["remains"] = remains
 	return out
 
@@ -199,7 +200,7 @@ static func dress_wall(parent: Node3D, body: Node3D, kit_id: String, size: Vecto
 		broken.name = body.name + RUBBLE
 		parent.add_child(broken)
 		broken.global_transform = at
-		_model(broken, kit.remains, drop)
+		LoosePaint.wear_left(_model(broken, kit.remains, drop))
 		var parts := _model(broken, kit.parts, drop)
 		var local := broken.global_basis.inverse() * along
 		var i := 0

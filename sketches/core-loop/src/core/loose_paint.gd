@@ -109,6 +109,13 @@ static func wear_view(view: GeometryInstance3D, size: float) -> void:
 		view.material_override = of(view.multimesh.mesh.surface_get_material(0), more)
 
 
+# What a break leaves behind and the lens can pass through. It lies still, so it thins where a machine does and not by
+# its own size.
+static func wear_left(left: Node3D) -> void:
+	for view: GeometryInstance3D in views_of(left):
+		wear_view(view, LENS_FADE.x)
+
+
 # While a stage is built: the paint this piece will wear once it is loose. A hidden twin stands in `parent`, so that the
 # engine makes the paint ready now and not in the middle of a fight.
 static func prepare(piece: Node3D, parent: Node3D) -> void:
