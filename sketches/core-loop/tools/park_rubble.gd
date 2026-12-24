@@ -184,8 +184,8 @@ func _strew(out: Array[PackedFloat32Array], roads: PackedFloat32Array) -> void:
 			var away := ParkSpill.height(roads, at)
 			var edge := away + EDGE_WANDER_M * heap.get_noise_2d(at.x / 5.0, at.y / 5.0)
 			var thick := smoothstep(EDGE_M.x, EDGE_M.y, edge) * (1.0 - smoothstep(EDGE_M.z, EDGE_M.w, edge))
-			var big := pow(_rng.randf(), 1.6)
-			if _rng.randf() * 2.2 > thick * lerpf(0.25, 2.2, smoothstep(-0.25, 0.55, heap.get_noise_2d(at.x / 9.0 + 71.0, at.y / 9.0))):
+			var big := pow(_rng.randf(), 1.2)
+			if _rng.randf() * 2.2 > thick * 2.2 * smoothstep(-0.2, 0.5, heap.get_noise_2d(at.x / 9.0 + 71.0, at.y / 9.0)):
 				continue
 			var most := lerpf(BED_STONE_M, SOLID_M - 0.01, smoothstep(EDGE_M.x, EDGE_M.y + 0.6, away))
 			_shape.stand_at(at.x, at.y)
