@@ -1514,6 +1514,11 @@ func _on_glaze(g: Dictionary, ball: Vector3, velocity: Vector3) -> bool:
 	return false
 
 
+# Whether a ball that rests here rests on cinder, which burns.
+func burns_at(at: Vector3) -> bool:
+	return cinders.any(func(c: Dictionary) -> bool: return _on_cinder(c, at))
+
+
 func _on_cinder(c: Dictionary, ball: Vector3) -> bool:
 	var floor_y: float = ground.call(ball.x, ball.z, 0.0).y
 	if ball.y - floor_y > CINDER_REACH:

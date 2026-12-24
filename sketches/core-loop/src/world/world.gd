@@ -27,6 +27,7 @@ const KeepOut := preload("res://src/world/keep_out.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Activities := preload("res://src/world/activities.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
@@ -91,6 +92,10 @@ const SKY_SWEEP_S := 0.4
 const SKY_LOST_M := 6.0
 const SAIL_WIND := 0.5
 const NEUTRAL_WORKS_FACTS := ["shift_over", "launcher_charging", "reactor_vented"]
+
+# How far a place has to be from a marked blow to be safe from it.
+const HARM_CLEAR_M := 2.0
+const HARM_UP_M := 6.0
 
 var ctx
 var terrain
@@ -510,6 +515,39 @@ func strike_target() -> Vector3:
 
 func _element_field():
 	return ctx.build.field if ctx != null and ctx.get("build") != null else null
+
+
+# Whether the park carries whatever lies here along with it: in a tube, a channel or water.
+func carries_at(at: Vector3) -> bool:
+	if not ctx.flow.in_stage():
+		return false
+	if terrain.in_tube(at) or is_instance_valid(pipe_works) and pipe_works.channel_under(at) != "":
+		return true
+	var lies: Dictionary = terrain.material_at(at)
+	return String(lies.get("material", "")) == "water" and float(lies["surface_y"]) > at.y - Tuning.RADIUS
+
+
+# The same, and any wind that blows over it.
+func pushes_at(at: Vector3) -> bool:
+	return carries_at(at) or ctx.flow.in_stage() and events.push(at, Vector3.ZERO) != Vector3.ZERO
+
+
+# Whether a ball that is set down here comes to harm: a marked blow covers the place or ends close to it, or the ground burns.
+func harms_at(at: Vector3) -> bool:
+	var beside := [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK].map(func(way: Vector3) -> Vector3: return at + way * HARM_CLEAR_M)
+	for mark in get_tree().get_nodes_in_group(Threat.GROUP):
+		if mark.is_queued_for_deletion() or mark.has_method("is_done") and mark.is_done():
+			continue
+		if mark.has_method("gap_to"):
+			if mark.gap_to(at) <= HARM_CLEAR_M and absf(mark.center.y - at.y) <= HARM_UP_M:
+				return true
+		elif mark.has_method("contains") and beside.any(func(spot: Vector3) -> bool: return mark.contains(spot)):
+			return true
+	for warns in get_tree().get_nodes_in_group("world_telegraphs"):
+		if warns.has_method("telegraphs") and warns.telegraphs(at).any(func(row: Dictionary) -> bool: return bool(row["covers"])):
+			return true
+	var machines = contraptions.get(ctx.flow.stage()) if ctx.flow.in_stage() else null
+	return is_instance_valid(machines) and machines.live and machines.burns_at(at)
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
