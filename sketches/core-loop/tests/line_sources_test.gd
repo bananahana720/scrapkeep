@@ -2,13 +2,15 @@ extends SceneTree
 
 # Every spoken line needs a source in the game as it ships: a moment some code sends, a park,
 # boss or pilot that exists, a thing that stands there and facts somebody notes. All of it is
-# read from the shipped data and code. Only OPEN is kept by hand: what is knowingly without a
-# source, by cause. An entry that blocks nothing any more turns the test red.
+# read from the shipped data and code. Only SILENT is kept by hand: the lines known to stay
+# unsaid, grouped by why. A line without a source that is not listed turns the test red, and so
+# does a listed line that has one, so the list shrinks with every repair. Lines that only wait
+# for a pilot who cannot be chosen need no listing: the class rows say who that is.
 #
 #   --plant-park-loses-a-trace      a park no longer holds one kind of trace
 #   --plant-misspelled-event        a sender spells its moment wrong
 #   --plant-impossible-condition    a line asks for two things that exclude each other
-#   --plant-open-but-reachable      an open entry that nothing is blocked by
+#   --plant-listed-but-reachable    a line with a source is listed as silent
 #   --as-three-pilots               not a fault: still green when only three pilots can be chosen
 #   --list=<path>                   write every line without a source as tab-separated text
 
@@ -34,51 +36,8 @@ const NOT_SENDERS := ["core/line_rows.gd", "core/moment_rows.gd", "core/lore_row
 const MISMATCH := "x "
 const MISMATCH_WEIGHT := 100
 
-# cause -> why it is open.
-const OPEN := {
-	"thing:knocks": "no park holds such a trace",
-	"thing:seventh_lamp": "no trace or mark reports it",
-	"thing:arrow": "stands in no park",
-	"thing:button": "stands in no park",
-	"thing:grease": "stands in no park",
-	"thing:hello": "stands in no park",
-	"thing:numbered_planks": "stands in no park",
-	"thing:pencil": "stands in no park",
-	"thing:punched_board": "stands in no park",
-	"thing:washer": "stands in no park",
-	"thing:circle": "not in the world the line asks for",
-	"thing:track": "not in the world the line asks for",
-	"source:trace": "the World 4 parks hold no traces yet",
-	"phase:waking/1": "that arena never announces its first phase",
-	"phase:mind/1": "that arena never announces its first phase",
-	"moment:pack_idle": "nothing sends it",
-	"moment:pack_work": "nothing sends it",
-	"moment:pack_offshift": "the game has a signal for it that no line hears",
-	"moment:present_used": "nothing sends it",
-	"moment:bell_answer": "nothing sends it",
-	"moment:rolled_past": "nothing sends it",
-	"moment:supper": "nothing sends it",
-	"need:step=wrong": "only the first step is ever sent",
-	"need:step=stopped": "only the first step is ever sent",
-	"fact:bell_rung": "nothing notes it",
-	"fact:bolt_home": "nothing notes it",
-	"fact:brindle_hooked": "nothing notes it",
-	"fact:camp_guest": "nothing notes it",
-	"fact:lamp_taken": "nothing notes it",
-	"fact:net_mended": "nothing notes it",
-	"fact:water_on": "nothing notes it",
-	"fact:rival_1": "only the meeting and the wound are noted",
-	"fact:rival_2": "only the meeting and the wound are noted",
-	"fact:rival_spared": "only the meeting and the wound are noted",
-	"speaker:dam_judge": "no park names a neighbour for its cage",
-	"speaker:pit_diner": "no park names a neighbour for its cage",
-	"speaker:rope_hand": "no park names a neighbour for its cage",
-	"clash:mind.beat_felt.1 (boss)": "a boss speaks only in its arena",
-	"clash:mind.gave_away.1 (boss)": "a boss speaks only in its arena",
-	"clash:mind.quiet_long.1 (boss)": "a boss speaks only in its arena",
-	"clash:mind.quiet_long.2 (boss)": "a boss speaks only in its arena",
-	"clash:mind.quiet_long.4 (boss)": "a boss speaks only in its arena",
-	"clash:waking.quiet_long.2 (boss)": "a boss speaks only in its arena",
+# why -> the lines.
+const SILENT := {
 }
 
 var _t: T
@@ -502,24 +461,33 @@ func _plant_clash() -> void:
 # The verdict.
 
 func _judge(found: Dictionary) -> void:
-	var open := OPEN.duplicate()
-	if T.plant_active("--plant-open-but-reachable"):
-		open["moment:near_miss"] = "planted"
-	var used := {}
-	var fresh := {}
-	for id in found.blocked:
-		for cause: String in found.blocked[id]:
-			if open.has(cause):
-				used[cause] = true
-			else:
-				fresh[cause] = fresh.get(cause, []) + [id]
-	var told: Array = fresh.keys().map(func(cause): return "%s (%d: %s)" % [cause, fresh[cause].size(), fresh[cause][0]])
-	told.sort()
-	_t.check("every line has a source in the shipped game", fresh.is_empty(), "\n  " + "\n  ".join(told) if not told.is_empty() else "")
-	var stale: Array = open.keys().filter(func(cause): return not used.has(cause))
-	_t.check("every open entry still blocks something", stale.is_empty(), ", ".join(stale))
-	print("%d lines, %d without a source (%d open causes), %d wait for a pilot who cannot be chosen"
-		% [_rows.size(), found.blocked.size(), used.size(), found.waiting.size()])
+	var listed := {}
+	var twice: Array = []
+	for reason: String in SILENT:
+		for id: String in SILENT[reason]:
+			if listed.has(id):
+				twice.append(id)
+			listed[id] = reason
+	if T.plant_active("--plant-listed-but-reachable"):
+		listed[_a_line_with_a_source(found)] = "planted"
+	var fresh: Array = found.blocked.keys().filter(func(id): return not listed.has(id)).map(
+		func(id): return "%s: %s" % [id, "; ".join(found.blocked[id])])
+	fresh.sort()
+	_t.check("every line has a source in the shipped game or is listed as silent", fresh.is_empty(),
+		"\n  " + "\n  ".join(fresh) if not fresh.is_empty() else "")
+	var stale: Array = listed.keys().filter(func(id): return not found.blocked.has(id) and not found.waiting.has(id))
+	stale.sort()
+	_t.check("every listed line is still without a source", stale.is_empty(), ", ".join(stale))
+	_t.check("no line is listed twice", twice.is_empty(), ", ".join(twice))
+	print("%d lines, %d without a source (%d listed), %d wait for a pilot who cannot be chosen"
+		% [_rows.size(), found.blocked.size(), listed.size(), found.waiting.size()])
+
+
+func _a_line_with_a_source(found: Dictionary) -> String:
+	for row in _rows:
+		if not found.blocked.has(String(row.id)) and not found.waiting.has(String(row.id)):
+			return String(row.id)
+	return ""
 
 
 func _write_list(path: String, found: Dictionary) -> void:
