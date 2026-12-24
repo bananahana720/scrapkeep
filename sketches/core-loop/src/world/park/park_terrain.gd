@@ -7,6 +7,7 @@ static var draw_regions := true
 
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
@@ -501,6 +502,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	if render.assets.get_texture_count() == 0 or render.assets.get_texture(0).name != ids[0] \
 			or (not ground.is_empty() and not render.assets.get_texture(0).albedo_color.is_equal_approx(ground.tint)):
 		var metres: Array = ground.get("metres", [GROUND_FLOOR_METRES, float(base.triplanar_scale)])
+		LayeredTextures.hold(render.assets, looks_bytes(render.assets))
 		render.assets = ground_assets(ids, metres, ground)
 	var material: Object = render.material
 	material.set_shader_param("enable_macro_variation", not row.is_empty())
@@ -628,6 +630,18 @@ static func ground_assets(ids: Array, metres: Array, ground: Dictionary) -> Obje
 		asset.uv_scale = 2.0 / float(metres[i])
 		assets.set_texture(i, asset)
 	return assets
+
+
+# What the two arrays of these ground looks take on the card: Terrain3D copies the pictures as they are.
+# All have smaller copies, which an imported picture does not tell: its has_mipmaps() is always false (Godot 4.7.2).
+static func looks_bytes(assets: Object) -> int:
+	var bytes := 0
+	for i in int(assets.get_texture_count()):
+		var look: Object = assets.get_texture(i)
+		for picture: Texture2D in [look.albedo_texture, look.normal_texture]:
+			if is_instance_valid(picture):
+				bytes += LayeredTextures.size_on_card(picture.get_width(), picture.get_height(), picture.get_format(), true)
+	return bytes
 
 
 static func clear_render(render: Node3D) -> void:

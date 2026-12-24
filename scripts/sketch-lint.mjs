@@ -25,6 +25,7 @@ import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { lintLayeredTextures } from "./layered-textures.mjs";
 import { namedParkBranches } from "./park-names.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
 import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
@@ -1254,6 +1255,7 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/core/build_stamp.gd:_stamp",
   "src/core/content_registry.gd:_pass",
   "src/core/content_registry.gd:_pass_depth",
+  "src/core/layered_textures.gd:_lock",
   "src/core/shift_variants.gd:_forced",
   "src/core/thread_guard.gd:_lock",
   "src/core/trees/cannon.gd:NODES_WORLD_ONE",
@@ -2793,12 +2795,13 @@ export function lintSketch(sketch) {
     findings.push(...lintL40(file.path, file.text));
   }
   if (sketch === "core-loop") {
-    for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
-      findings.push(...lintL31(file.path, file.text));
+    const imports = sources(path.join(directory, "assets"), new Set([".import"]));
+    for (const file of imports) findings.push(...lintL31(file.path, file.text));
     const inSketch = (rel) => existsSync(path.join(directory, rel));
-    for (const folder of ["assets", "src", "tests", "tools"])
-      for (const file of sources(path.join(directory, folder), new Set([".tres", ".tscn"])))
-        findings.push(...lintL55(file.path, file.text, inSketch));
+    const resources = ["assets", "src", "tests", "tools"].flatMap((folder) =>
+      sources(path.join(directory, folder), new Set([".tres", ".tscn"])),
+    );
+    for (const file of resources) findings.push(...lintL55(file.path, file.text, inSketch));
     // quirk: The proof export and the self-play pack carry tools/, so it has to compile in an export too.
     for (const file of toolScripts) findings.push(...lintL40(file.path, file.text));
     const scripts = [...testFiles, ...srcFiles, ...toolScripts].map((file) => ({
@@ -2821,12 +2824,18 @@ export function lintSketch(sketch) {
     for (const { file, line, message } of solidShapeFindings(directory))
       findings.push(finding("L56", `${relative}/${file}`, line, message, { unconditional: true }));
     const godotFiles = sketchSources(directory);
+    const inside = (file) => ({ rel: file.path.slice(relative.length + 1), text: file.text });
     for (const { rule, rel, line, message, unconditional } of [
       ...lintNames(godotFiles, read),
       ...lintShaderText(godotFiles, read),
       ...lintSignalRed(godotFiles, read),
       ...lintOldLook(godotFiles, read),
       ...lintThreadForms(godotFiles, read),
+      ...lintLayeredTextures({
+        imports: imports.map(inside),
+        resources: resources.map(inside),
+        scripts: srcFiles.map(inside),
+      }),
       ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
       ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
     ])
