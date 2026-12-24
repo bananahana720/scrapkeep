@@ -153,9 +153,10 @@ func _places() -> void:
 	var mark: Dictionary = _marks.markers(SIZE)[0]
 	var there := _cam.unproject_position(FAR + Vector3.UP * EdgeMarkers.HEAD_LIFT_M)
 	_t.check("%d Hz: and stands at its place, pointing at it" % _hz, mark.at.distance_to(there) < 120.0 and mark.at.direction_to(there).dot(mark.dir) > 0.99, str([mark, there]))
-	_t.check("%d Hz: from above, like a pin" % _hz, mark.dir.y > 0.95, str(mark))
 	await _begin(NEAR, true)
 	_t.eq("%d Hz: behind rock its number leads to it through the rock" % _hz, _leads(1.0), ["31"])
+	mark = _marks.markers(SIZE)[0]
+	_t.check("%d Hz: from above, like a pin" % _hz, mark.dir.y > 0.95, str(mark))
 	await _begin(Vector3(-200.0, 20.0, 30.0))
 	_t.eq("%d Hz: out of the picture its number stands at the edge" % _hz, _leads(1.0), ["31"])
 	mark = _marks.markers(SIZE)[0]
