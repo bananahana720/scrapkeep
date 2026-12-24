@@ -1,6 +1,6 @@
-# Ball tests 1: partial result (19:15 UTC)
+# Ball tests 1: first round complete (19:40 UTC)
 
-The list has run on the checkout. The reds and timeouts are now being rerun on accca08, so no red is known to be new yet. TIMEOUT = 600 s limit on a 4-core machine that was also importing.
+Timed-out tests are being rerun with a longer limit; a timeout is no verdict, even where the script prints 'same failing lines, 0'.
 
 ```
 mine GREEN attack_hold exit 0, script errors 0, 21 s: attack_hold_test: PASS (17 checks)
@@ -58,4 +58,55 @@ mine GREEN w50_story_arcs exit 0, script errors 0, 6 s: w50_story_arcs_test: PAS
 mine TIMEOUT lone_attack exit 124, script errors 0, 600 s: 
 mine GREEN w45_combat_feel exit 0, script errors 0, 45 s: w45_combat_feel_test: PASS (48 checks)
 mine RED world_momentum exit 1, script errors 0, 73 s: world_momentum_test: FAIL (1 of 331 checks)
+mine TIMEOUT taking_turns exit 124, script errors 0, 600 s: 
+control ABSENT attack_body_push
+control RED enemy_body_cues exit 1, script errors 0, 290 s: enemy_body_cues_test: FAIL (3 of 27 checks)
+control TIMEOUT alpha_posture_bands exit 124, script errors 0, 600 s: 
+control ABSENT crawling_ball
+control TIMEOUT bot_fairness exit 124, script errors 0, 600 s: 
+control TIMEOUT attack_budget exit 124, script errors 0, 601 s: 
+control RED enemy_mag_trapper_windup exit 1, script errors 6, 455 s: enemy_mag_trapper_windup_test: FAIL (2 of 7 checks)
+control GREEN harpoon_rebound_cut exit 0, script errors 0, 276 s: harpoon_rebound_cut_test: PASS
+control RED presentation_hitstop exit 1, script errors 0, 177 s: presentation_hitstop_test: FAIL (2)
+control ABSENT lone_attack
+control RED tom_deep_assets_wired exit 0, script errors 1, 90 s: tom_deep_assets_wired_test: PASS (50 checks)
+control ABSENT taking_turns
+control RED pack_telegraph_record exit 1, script errors 0, 382 s: pack_telegraph_record_test: FAIL (8 of 274 checks)
+control RED world_momentum exit 1, script errors 0, 105 s: world_momentum_test: FAIL (1 of 664 checks)
+control GREEN fight_places exit 0, script errors 0, 562 s: fight_places_test: PASS (15 checks)
+== alpha_posture_bands: < only mine, > only control
+same failing lines, 0
+== attack_budget: < only mine, > only control
+same failing lines, 0
+== attack_body_push: < only mine, > only control
+same failing lines, 0
+== bot_fairness: < only mine, > only control
+same failing lines, 0
+== enemy_body_cues: < only mine, > only control
+same failing lines, 3
+== enemy_mag_trapper_windup: < only mine, > only control
+same failing lines, 8
+== crawling_ball: < only mine, > only control
+same failing lines, 0
+== harpoon_rebound_cut: < only mine, > only control
+< SCRIPT ERROR: Invalid access to property or key 'global_position' on a base object of type 'previously freed'.
+== fight_places: < only mine, > only control
+< [60 Hz, 0 m/s: waiting chasers keep apart] 2.9 m at all but the worst tick in twenty (least 2.3, middle 4.7) -> FAIL
+== pack_telegraph_record: < only mine, > only control
+> [kite_drone pre-shoot is its warn] record 0.80, warn_seconds 0.90 -> FAIL
+> [line_cutter pre-shoot is its warn] record 0.75, warn_seconds 0.90 -> FAIL
+> [splitter_pod recovery measured] no recover in 1500 frames -> FAIL
+== presentation_hitstop: < only mine, > only control
+< [rapid fire capped] 30 hits in a second send 10 stops totalling 200 ms (budget 100), 90 ms clear after each true, 60 ms per 300 ms window true -> FAIL
+> [rapid fire capped] 30 hits in a second send 17 stops totalling 344 ms (budget 100), 90 ms clear after each true, 60 ms per 300 ms window true -> FAIL
+> [stops never stack] a 60 ms stop, a dodge tick 50 ms later and a multi-kill beat 100 ms later send 2 stop totalling 90 ms (at most 60 in any 300 ms) -> FAIL
+== tom_deep_assets_wired: < only mine, > only control
+same failing lines, 1
+== lone_attack: < only mine, > only control
+same failing lines, 0
+== world_momentum: < only mine, > only control
+< [every place that pushes the ball is driven here] ["boss/waking.gd:_hurt", "combat/ball_sense.gd:sense", "combat/magnet_pile.gd:_carry_scrap", "dev/heat_yard.gd:_throw", "presentation/great_fight.gd:_throw", "world/contraptions.gd:step", "world/great_ball.gd
+> [every place that pushes the ball is driven here] ["combat/ball_sense.gd:sense", "dev/heat_yard.gd:_throw", "presentation/great_fight.gd:_throw", "world/great_ball.gd:_place", "world/great_bout.gd:_place", "world/great_climb.gd:_place", "world/wish_thing.gd:
+== taking_turns: < only mine, > only control
+same failing lines, 0
 ```
