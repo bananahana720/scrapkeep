@@ -22,6 +22,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO, REF = "bananahana720/scrapkeep", "t3/cloud-tests"
+PRIVATE = HERE.parent / "cloud/never-public.txt"
 NOTES = HERE.parent / "cloud/runs" if (HERE.parent / "cloud/README.md").exists() else Path.home() / ".cache/scrapkeep-dev/cloud-runs"
 
 
@@ -81,6 +82,11 @@ def main():
     if call("gh", "api", f"repos/{REPO}/commits/{sha}", "--jq", ".sha", check=False) != sha:
         if not a.push:
             stop(f"{sha[:10]} is not on GitHub. Push your branch, or add --push to send it to scratch/cloud-{sha[:10]} (public).")
+        if not PRIVATE.exists():
+            stop("--push needs the list of commits that must stay private, which this machine does not have. Push your branch yourself.")
+        for commit in PRIVATE.read_text().split():
+            if subprocess.run(["git", "merge-base", "--is-ancestor", commit, sha], capture_output=True).returncode != 1:
+                stop(f"{sha[:10]} holds {commit}, which must never be public (or this checkout does not know it). Not sent.")
         done = subprocess.run(["git", "push", "origin", f"{sha}:refs/heads/scratch/cloud-{sha[:10]}"], capture_output=True, text=True)
         if done.returncode:
             stop("the push failed: " + (done.stdout + done.stderr)[-600:])
