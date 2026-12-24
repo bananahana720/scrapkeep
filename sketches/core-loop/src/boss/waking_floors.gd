@@ -63,6 +63,10 @@ const CLIMB_REACH := 3.4
 const STRAY_READS := 3.0
 const STRAY_AFTER := 6.0
 const STRAY_AGAIN := 4.5
+# On the ground the broom sweeps, one comes only for a ball it has not passed for this long, and only where neither its
+# arm nor a lit strip of it gets within this time.
+const STRAY_SWEPT := 5.5
+const STRAY_BEFORE_ARM := 4.2
 # Only a real ride ends that count: this many metres up by its own rolling, or higher than a blow can throw it.
 const RIDE_UP := 1.0
 const THROWN_UP := 3.0
@@ -474,6 +478,8 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 	ram = ram and (current_floor() != 1 or age >= COMING_IN)
 	if not slam and (not ram or last_struck == i or lockout > 0.0):
 		return false
+	# Whoever works on the plates does not stay away from the fight.
+	stray = minf(stray, 0.0)
 	if ready(i) and (slam or (current_floor() != 1 and speed >= OPEN_SPEED)) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
 		leaves[i] = OPEN
 		opening = i
@@ -562,7 +568,8 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		var now := angle_difference(broom, atan2(ball.x, ball.z))
 		if swept_by and was * now < 0.0 and absf(now) < 0.5:
 			stray = minf(stray, 0.0)
-		return cue if cue != "" else _stray_slab(dt, ball, travel, not swept_by)
+		var clear := not swept_by or _arm_reaches(ball + travel.limit_length(LEAD_SPEED) * warns.climb) > STRAY_BEFORE_ARM
+		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, STRAY_SWEPT if swept_by else STRAY_AFTER)
 	if k == 2:
 		_roll_drum(dt, ball)
 	if bite_left > 0.0:
@@ -633,13 +640,13 @@ func _sweep(dt: float, cue: String) -> String:
 
 
 # The slab for a ball that stays where no other blow reaches it.
-func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool) -> String:
+func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool, after := STRAY_AFTER) -> String:
 	if debris_left > 0.0:
 		return _drop_slab(dt)
 	if not on_deck:
 		return ""
 	stray += dt
-	if not astray or stray < STRAY_AFTER or age + warns.climb < landed + LANDING_GAP or (current_floor() == 0 and boarding(ball, travel)):
+	if not astray or stray < after or age + warns.climb < landed + LANDING_GAP or (current_floor() == 0 and boarding(ball, travel)):
 		return ""
 	stray = STRAY_AFTER - STRAY_AGAIN * pace
 	warn = warns.climb
@@ -694,10 +701,17 @@ func _beside_climb(ball: Vector3, going: Vector3) -> Vector3:
 	return ramp_line.rotated(Vector3.UP, before) * (ENTRY + (edge if ball.length() > ENTRY else -edge))
 
 
-# Inside or outside of what the broom sweeps, never on its strips.
+# In how many seconds the arm of the broom comes to this place.
+func _arm_reaches(at: Vector3) -> float:
+	return reversing + fposmod((atan2(at.x, at.z) - broom) * direction, TAU) / absf(broom_rate())
+
+
+# Inside or outside of what the broom sweeps, never on its strips. On the ground between, where the ball will be.
 func _beside_broom(ball: Vector3, going: Vector3) -> Vector3:
 	if ball.length() < BROOM_IN:
 		return (ball + going).limit_length(BROOM_IN - CLIMB_REACH - 0.1)
+	if ball.length() < BROOM_OUT:
+		return (ball + going).limit_length(BROOM_OUT)
 	var turn := ball.cross(going).y / ball.length_squared()
 	return ball.normalized().rotated(Vector3.UP, turn) * clampf(ball.length(), BROOM_OUT + CLIMB_REACH + 0.1, 32.0)
 
