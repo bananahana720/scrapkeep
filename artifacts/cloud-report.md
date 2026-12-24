@@ -7,7 +7,7 @@ The native horde_stepper library did not load (needs GLIBC_2.43), so crowd tests
 
 Result: 21 green, 8 red, 0 not run yet.
 
-- machine_bodies: exit 124 is the 400 s limit (four tests were running at once). No failing check up to the cut (3 PASS lines). Not run again.
+- machine_bodies: exit 124 is the 400 s limit (four tests were running at once). No failing check up to the cut (218 PASS lines). Not run again.
 - ink_outline: its own last line says PASS (74 checks); red only for the SCRIPT ERROR (at res://tests/ink_outline_test.gd:494, in _mounted).
 - The import wrote three untracked .uid files under tests/; they were deleted, not committed.
 
