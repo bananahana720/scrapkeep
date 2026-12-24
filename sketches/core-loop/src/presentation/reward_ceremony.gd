@@ -112,7 +112,7 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	_embers.draw.connect(_draw_handoff)
 	view.add_child(_embers)
 	var events = ctx.events
-	SignalWire.listen_part_shown(events, _on_part_gained)
+	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate())
 	if events.has_signal("maker_set_completed"):
 		events.maker_set_completed.connect(_on_maker_set)
 	events.run_started.connect(func(_class_id: String): _reset(true))
@@ -221,11 +221,11 @@ static func payoff_fact(part_id: String) -> String:
 	return "enemy_struck"
 
 
-func _on_part_gained(part_id: String, source: String) -> void:
+func _on_part_gained(part_id: String, source: String, held: Array) -> void:
 	# The half that closes a hunted pair belongs to its lock.
-	if Hunts.closes(part_id, ctx.run.parts):
+	if Hunts.closes(part_id, held):
 		return
-	var find := find_of(part_id, source)
+	var find := find_with(part_id, source, held)
 	# The half that opens the hole is heard; the hole on the ball says the rest.
 	if Hunts.pair_of(part_id) != "":
 		find["tier"] = "common"
@@ -242,7 +242,11 @@ func _on_maker_set(maker: String, bonus: String) -> void:
 
 
 func find_of(part_id: String, source: String) -> Dictionary:
-	var held: Array = ctx.run.parts.duplicate() if ctx.run != null else []
+	return find_with(part_id, source, ctx.run.parts.duplicate() if ctx.run != null else [])
+
+
+# The find as it was when `held` were the parts on the ball.
+func find_with(part_id: String, source: String, held: Array) -> Dictionary:
 	var before := held.duplicate()
 	var at := before.rfind(part_id)
 	if at >= 0:

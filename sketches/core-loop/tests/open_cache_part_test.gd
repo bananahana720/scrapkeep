@@ -84,6 +84,10 @@ func _rides(hz: int) -> void:
 			_t.check("%d Hz: a band behind it shows where it comes from" % hz, got.band > 1.0, "%.1f m long" % got.band)
 			_t.check("%d Hz: the part is held at once, its show waits for the arrival" % hz,
 				got.held_s >= 0.0 and absf(got.shown_s - got.held_s - Activities.PICKUP_FLY_S) < 0.06, "held at %.2f s, shown at %.2f s" % [got.held_s, got.shown_s])
+	var quick := await _roll(await _cache(true), Vector3(-5.0, 0.0, 9.0), -FAST * 2.0, 0.6)
+	_t.check("%d Hz: the part lands on a ball twice as fast, and is shown once" % hz,
+		quick.parts == 1 and quick.shows == 1 and quick.nearest < 2.0 and quick.shown_s - quick.held_s < Activities.PICKUP_FLY_S + 0.06,
+		"%d parts, shown %d times after %.2f s, ended %.1f m from the ball at %.1f m/s" % [quick.parts, quick.shows, quick.shown_s - quick.held_s, quick.nearest, quick.speed])
 
 	_stand([])
 	await _ticks(2)
@@ -170,7 +174,7 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 	_gained = 0
 	_shown = 0
 	await _put(from, speed)
-	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0, "flew": false, "fly_s": 0.0, "nearest": INF, "band": 0.0, "held_s": -1.0, "shown_s": -1.0}
+	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0, "flew": false, "fly_s": 0.0, "nearest": INF, "band": 0.0, "held_s": -1.0, "shown_s": -1.0, "shows": 0}
 	var hz := Engine.physics_ticks_per_second
 	var side := 0.0
 	var turned := false
@@ -199,6 +203,7 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 			out.shown_s = float(tick) / hz
 		out.z = ball.z
 	out.parts = _gained
+	out.shows = _shown
 	out.speed = _game.player.planar_velocity().length()
 	_src.hold = {}
 	return out
