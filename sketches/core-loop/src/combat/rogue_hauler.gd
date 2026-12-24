@@ -30,7 +30,7 @@ const HAUL := {
 	# A piece this near to it, and this far from the ball, it takes along before it comes in, if that takes no longer.
 	"handy": 14.0, "off_the_ball": 6.0, "handy_for": 1.5, "scoops": 5.0,
 	# So far back over the edge of its floor it goes for a ball that hardly rolls there.
-	"strays": 20.0, "edge_near": 2.5,
+	"strays": 20.0, "edge_near": 1.5, "sees_edge": 24.0,
 	"lane_clear": 9.0, "hop_near": 1.9, "hop_apart": 0.5,
 	"leave_mps": 24.0, "leave_seconds": 5.0, "gone_metres": 120.0,
 }
@@ -246,10 +246,15 @@ func _may_go(spot: Vector3) -> bool:
 
 # Inside the floor its place gives it, once the fight is on.
 func _kept(spot: Vector3) -> Vector3:
+	return _on_its_floor(spot, float(HAUL.strays) if _slow_for > 0.0 else 0.0)
+
+
+# `strays`: how far back over the edge it was found at it may go.
+func _on_its_floor(spot: Vector3, strays := 0.0) -> Vector3:
 	if place.has("keeps_x"):
 		spot.x = clampf(spot.x, float(place.keeps_x[0]), float(place.keeps_x[1]))
 	if started and place.has("starts_past_z"):
-		spot.z = maxf(spot.z, float(place.starts_past_z) - (float(HAUL.strays) if _slow_for > 0.0 else 0.0))
+		spot.z = maxf(spot.z, float(place.starts_past_z) - strays)
 	if started and place.has("ends_past_z"):
 		spot.z = minf(spot.z, float(place.ends_past_z))
 	return spot
@@ -272,10 +277,22 @@ func _drive(delta: float, way: Vector3, speed: float, looks := float(HAUL.looks_
 		bend = clampf(absf(off) / (PI * 0.5), 0.0, 1.0)
 		_heads = _heads.rotated(Vector3.UP, clampf(off, -float(HAUL.bend_turns) * delta, float(HAUL.bend_turns) * delta))
 	var want := speed * (1.0 - bend * float(HAUL.bend_costs)) * (1.0 - float(HAUL.lurch_costs) if lurches() else 1.0)
-	_speed = move_toward(_speed, want if _way != Vector3.ZERO else 0.0, float(HAUL.gather_way) * delta)
+	# It brakes for the end of its floor, or it would slide over it.
+	var most := sqrt(2.0 * float(HAUL.gather_way) * _floor_ahead())
+	_speed = move_toward(_speed, minf(want, most) if _way != Vector3.ZERO else 0.0, float(HAUL.gather_way if _speed <= most else HAUL.skid_way) * delta)
 	_rolls += delta if _speed > 1.0 else 0.0
 	_move(delta, _heads * _speed)
 	_roll = wrapf(_roll + _speed * delta / WHEEL_RADIUS, 0.0, TAU)
+
+
+# How much of its floor lies before it the way it heads. Off its floor nothing holds it.
+func _floor_ahead() -> float:
+	if not started or place.is_empty() or not _on_floor(global_position):
+		return INF
+	for metres in range(1, int(HAUL.sees_edge) + 1):
+		if not _on_floor(global_position + _heads * metres):
+			return metres - 1.0
+	return INF
 
 
 # As near to that way as it gets, and only where its lane can still go through the ball. From a place where it
@@ -519,7 +536,7 @@ func _takes_along(delta: float) -> bool:
 
 # A ball that stands off its floor: it comes as near as it may, stands there and looks at it.
 func _wait_at_the_edge(delta: float) -> void:
-	var to := _kept(_ball()) - global_position
+	var to := _on_its_floor(_ball()) - global_position
 	to.y = 0.0
 	var far := to.length()
 	if far <= float(HAUL.edge_near):
@@ -656,7 +673,10 @@ func _hop_aside(delta: float) -> void:
 		off.y = 0.0
 		var v: Vector3 = target.planar_velocity()
 		var side := off - v.normalized() * off.dot(v.normalized())
-		side = side.normalized() if side.length() > 0.1 else v.normalized().cross(Vector3.UP)
+		if side.length() <= 0.1:
+			# The ball stands or rolls right on it. Straight up it would only come down there again.
+			side = v.cross(Vector3.UP) if v.length() > 0.1 else -_flat_to_ball()
+		side = side.normalized()
 		thing.hop(side * (3.0 + v.length() * 0.2) + Vector3.UP * 5.0)
 		_hopped[thing.get_instance_id()] = float(HAUL.hop_apart)
 		clanked.emit(thing.global_position)

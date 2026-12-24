@@ -163,8 +163,15 @@ func _watch(delta: float) -> void:
 	_met_for += delta
 	_hold_the_rest(delta)
 	_watch_its_time(delta)
-	if (meeting == 1 and _met_for >= MEETING_S) or (place.has("ends_past_z") and _ball().z > float(place.ends_past_z)):
+	if (meeting == 1 and _met_for >= MEETING_S) or _ball_went_on():
 		break_off()
+
+
+# Past the end of its place, on the way it guards. A ball far to the side of that has only left its floor.
+func _ball_went_on() -> bool:
+	if not place.has("ends_past_z") or _ball().z <= float(place.ends_past_z):
+		return false
+	return not place.has("starts_within_x") or (_ball().x >= float(place.starts_within_x[0]) and _ball().x <= float(place.starts_within_x[1]))
 
 
 # The ball drives away from it and it is no longer seen: from there no rogue begins a throw or a blow.

@@ -222,8 +222,13 @@ func _never_starts_under(hz: int) -> void:
 	_forget(rogue)
 
 
-# The ball rolls down the lane straight at it.
+# A ball in the lane, whether it rolls down it at the machine, stands there or rolls on before it.
 func _pushes_aside(hz: int) -> void:
+	for speed in [-5.0, 0.0, 2.0]:
+		_pushes_one_aside(hz, speed)
+
+
+func _pushes_one_aside(hz: int, speed: float) -> void:
 	var rogue := _hauler()
 	rogue.begin_act(Hauler.Act.RUN)
 	rogue.spill(Vector3(0.0, 4.0, 14.0))
@@ -235,7 +240,7 @@ func _pushes_aside(hz: int) -> void:
 	rogue.look_for(rogue.things()[0])
 	rogue.begin_act(Hauler.Act.SEES)
 	var lane: Vector3 = rogue.telegraph().dir
-	var rolls := -lane * 5.0
+	var rolls := lane * speed
 	var seconds := 0.0
 	while rogue.act in [Hauler.Act.SEES, Hauler.Act.RUSH] and seconds < 8.0:
 		_ball_to(rogue.global_position + lane * 3.5, rolls)
@@ -243,8 +248,8 @@ func _pushes_aside(hz: int) -> void:
 		seconds += 1.0 / hz
 	var after: Vector3 = rolls + DamageRule.shove(rolls, pushes[0] if pushes.size() > 0 else -rolls)
 	_check(pushes.size() == 1 and absf(Vector3(pushes[0].x, 0.0, pushes[0].z).normalized().dot(lane)) < 0.05,
-		"%d Hz: its rush pushes the ball %d time, and to the side" % [hz, pushes.size()])
-	_check(Vector2(after.x, after.z).length() >= 5.0 - 0.01, "%d Hz: a ball that comes at it at 5 m/s rolls on at %.1f" % [hz, Vector2(after.x, after.z).length()])
+		"%d Hz: its rush pushes a ball that goes %.0f m/s along the lane %d time, and to the side" % [hz, speed, pushes.size()])
+	_check(Vector2(after.x, after.z).length() >= absf(speed) - 0.01 and absf(after.dot(lane) - speed) < 0.3, "%d Hz: a ball at %.0f m/s rolls on at %.1f, no faster and no slower along the lane" % [hz, absf(speed), Vector2(after.x, after.z).length()])
 	_forget(rogue)
 
 
