@@ -35,7 +35,6 @@ const N8_LEAVES_ITS_FOLDER = new Map([
     "only builds the settings; gates, run and pack-pressure settle the folder",
   ],
   ["scripts/frametime-check.mjs", "a later run takes the folder's shader cache with --home"],
-  ["scripts/gate/shard.mjs", "macOS only, in the system's temp folder, one import per gate"],
   ["scripts/live-loading.mjs", "a later run takes the folder's shader cache with --warm-from"],
   ["scripts/sketch-appimage.mjs", "installs into the player's own folder"],
   ["scripts/sketch-export-mac.mjs", "one per release build; states:clear lists it"],
