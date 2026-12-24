@@ -9,6 +9,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
+# One fine step of the look, in radians.
+const FINE := 0.002
+
 # The help of the Waking: its V stands over the leaf only where it covers neither the ball nor a danger mark;
 # else the lamp at the edge of the picture points at the leaf. Always one of the two, never both, no flicker.
 # Read from the drawn boxes themselves, seen from all round the ball.
@@ -162,20 +165,26 @@ func _steady() -> void:
 	await _look(Floors.spoke(1))
 	var changes := 0
 	var last := arrow.visible
-	var went := 0.0
 	for i in 240:
 		game.ctx.camera.yaw += deg_to_rad(0.4) + 0.012 * sin(i * 2.0)
 		await process_frame
-		if arrow.visible != last:
-			changes += 1
-			went = game.ctx.camera.yaw
+		changes += int(arrow.visible != last)
 		last = arrow.visible
 	t.check("a trembling turn away takes it once", changes == 1 and not last, "%d changes" % changes)
-	# The look rests just where it went, and trembles there.
+	# Turned away in fine steps, the look comes to rest just where it goes, and trembles there.
+	await _look(Floors.spoke(1))
+	var steps := 0
+	while arrow.visible and steps < 900:
+		game.ctx.camera.yaw += FINE
+		await process_frame
+		steps += 1
+	var rest: float = game.ctx.camera.yaw
 	var flickers := 0
+	last = arrow.visible
 	for i in 120:
-		game.ctx.camera.yaw = went + 0.008 * (1.0 if i % 4 < 2 else -1.0)
+		game.ctx.camera.yaw = rest + FINE * (4.0 if i % 12 < 6 else -4.0)
 		await process_frame
 		flickers += int(arrow.visible != last)
 		last = arrow.visible
-	t.check("a look that trembles where it went does not bring it back and forth", flickers == 0, "%d changes" % flickers)
+	t.check("a look that trembles where it went does not bring it back and forth", steps > 10 and steps < 900 and flickers == 0,
+		"%d changes after %d steps" % [flickers, steps])
