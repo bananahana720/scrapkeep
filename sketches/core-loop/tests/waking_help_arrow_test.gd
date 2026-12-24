@@ -41,7 +41,7 @@ func _run() -> void:
 	await _over_red()
 	await _in_the_lap()
 	await _steady()
-	t.check("every check was reached", t.checks == 11, "%d of 11" % t.checks)
+	t.check("every check was reached", t.checks == 12, "%d of 12" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -162,9 +162,20 @@ func _steady() -> void:
 	await _look(Floors.spoke(1))
 	var changes := 0
 	var last := arrow.visible
+	var went := 0.0
 	for i in 240:
 		game.ctx.camera.yaw += deg_to_rad(0.4) + 0.012 * sin(i * 2.0)
 		await process_frame
-		changes += int(arrow.visible != last)
+		if arrow.visible != last:
+			changes += 1
+			went = game.ctx.camera.yaw
 		last = arrow.visible
 	t.check("a trembling turn away takes it once", changes == 1 and not last, "%d changes" % changes)
+	# The look rests just where it went, and trembles there.
+	var flickers := 0
+	for i in 120:
+		game.ctx.camera.yaw = went + 0.008 * (1.0 if i % 4 < 2 else -1.0)
+		await process_frame
+		flickers += int(arrow.visible != last)
+		last = arrow.visible
+	t.check("a look that trembles where it went does not bring it back and forth", flickers == 0, "%d changes" % flickers)
