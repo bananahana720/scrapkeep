@@ -36,7 +36,7 @@ var _now := 0.0
 var _marks: Array[Dictionary] = []
 var _enemy_facts := {}
 var _mended := 0.0
-var _strikes := 0
+var _fired := 0
 var _armour := {}
 var _kills := {}
 var _rolling := 0
@@ -92,7 +92,7 @@ func _watch_charges() -> void:
 # What the second that just ended healed, mended and could have mended.
 func second() -> Dictionary:
 	var run = _game.run
-	var out := {"strikes": _strikes, "mend": snappedf(run.mend_rate(_game.flow.big_fight_on()), 0.01), "wait": snappedf(run.mend_delay(), 0.01),
+	var out := {"strikes": _fired, "mend": snappedf(run.mend_rate(_game.flow.big_fight_on()), 0.01), "wait": snappedf(run.mend_delay(), 0.01),
 		"roll": snappedf(float(_rolling) / maxi(1, _ticks), 0.01)}
 	if _mended > 0.0:
 		out["mended"] = snappedf(_mended, 0.01)
@@ -105,7 +105,7 @@ func second() -> Dictionary:
 		out["gauge"] = snappedf(_game.hud.armour_share(), 0.01)
 	if not _kills.is_empty():
 		out["kills_by"] = _kills.duplicate()
-	_strikes = 0
+	_fired = 0
 	_mended = 0.0
 	_armour.clear()
 	_kills.clear()
@@ -174,7 +174,7 @@ func _how(fell: Dictionary) -> String:
 
 func _count_strike(at: Vector3) -> void:
 	if at != Vector3.INF and at.distance_to(_game.player.ball_position()) < STRIKE_M:
-		_strikes += 1
+		_fired += 1
 
 
 # An enemy says which of its rows a Telegraph it just laid belongs to.
