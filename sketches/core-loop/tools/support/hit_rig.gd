@@ -234,8 +234,8 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 
 
 # A chaser's mark and whether it tells the truth. `called_off`: lunges that a ball which sped up has escaped for certain.
-# `red_after_s`: the longest that red was still to be seen after that. `unseen`: ticks in which a lunge could hit and
-# showed nothing.
+# `red_after_s`: the longest that its red, or the machine's outline before the lens, was still to be seen after that.
+# `unseen`: ticks in which a lunge could hit and showed nothing.
 func _watch_red(unit: Dictionary) -> void:
 	if not is_instance_valid(unit.body) or not unit.body is Chaser or unit.body.is_vaulting() or unit.body.telegraph() == null:
 		return
@@ -251,7 +251,7 @@ func _watch_red(unit: Dictionary) -> void:
 		mark.visible = true
 	if unit.most < unit.read + Chaser.QUICKER - 0.5:
 		took.unseen = int(took.get("unseen", 0)) + int(not mark.shows())
-	elif unit.off and mark.shows():
+	elif unit.off and (mark.shows() or game.combat.near_lens.kept(unit.body).y > 0.0):
 		unit.red += 1
 		took.red_after_s = maxf(took.get("red_after_s", 0.0), unit.red / float(_hz))
 

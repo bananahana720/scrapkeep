@@ -957,6 +957,10 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 		_end_attack(State.RECOVER)
 
 
+func called_off() -> bool:
+	return _quickened and not _vaulting and (state == State.WINDUP or state == State.LUNGE)
+
+
 # A ball that has sped up since the warning is through before the lunge. The red goes at once: it cannot hurt any more.
 func _heed_pace(mark: Node3D) -> void:
 	if _quickened or _ball_pace() < read_pace + QUICKER:

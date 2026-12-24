@@ -21,6 +21,8 @@ const FADE_S := 0.1
 # The outline comes at once and goes slowly: danger wins.
 const EDGE_IN_S := 0.05
 const EDGE_OUT_S := 0.3
+# With no danger left it goes as fast as the machine itself.
+const EDGE_OFF_S := 0.1
 # More outlines than this are a tangle.
 const EDGES := 2
 const VALUE := &"near_kept"
@@ -37,6 +39,8 @@ class State:
 	var edge := 0.0
 	# Since when it is about to strike, counted in strikes. 0: it is not.
 	var strikes := 0
+	# Its blow was called off, and the outline is on its way out.
+	var off := false
 	var shown := Vector2(1.0, 0.0)
 	var given := Vector2(1.0, 0.0)
 	# What it has laid down away from itself. That stays.
@@ -227,7 +231,7 @@ func _first_to_strike(close: Array[Enemy], out: Dictionary) -> Array[Enemy]:
 		var state: State = _states.get(body.get_instance_id())
 		if state == null:
 			continue
-		if not (out.has(body) or state.hold > 0.0) or not body.winding_up():
+		if not (out.has(body) or state.hold > 0.0) or not body.winding_up() or body.called_off():
 			state.strikes = 0
 			continue
 		if state.strikes == 0:
@@ -248,7 +252,8 @@ func _carry(body: Enemy, goes: bool, warns: bool, delta: float) -> void:
 		_states[id] = state
 	state.hold = hold_s if goes else maxf(0.0, state.hold - delta)
 	state.shown.x = move_toward(state.shown.x, 0.0 if state.hold > 0.0 else 1.0, delta / FADE_S)
-	state.edge = move_toward(state.edge, 1.0 if warns else 0.0, delta / (EDGE_IN_S if warns else EDGE_OUT_S))
+	state.off = not warns and state.edge > 0.0 and (state.off or body.called_off())
+	state.edge = move_toward(state.edge, 1.0 if warns else 0.0, delta / (EDGE_IN_S if warns else EDGE_OFF_S if state.off else EDGE_OUT_S))
 	state.shown.y = state.edge
 	_show(body, state)
 	body.gone_at_lens = state.shown == Vector2.ZERO

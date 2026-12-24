@@ -675,6 +675,11 @@ func _attack_pose() -> Basis:
 	return WindupPoses.windup(pose, progress, tele.age if live else 0.0, EnemyMotion.motion_scale)
 
 
+# It goes through with its blow, but that can only miss now.
+func called_off() -> bool:
+	return false
+
+
 func winding_up() -> bool:
 	if not _atk.is_empty() or telegraph() != null:
 		return true

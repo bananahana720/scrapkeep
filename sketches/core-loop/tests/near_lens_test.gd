@@ -4,7 +4,7 @@ extends SceneTree
 # only the last one is drawn. One that is about to strike keeps its outline. Drawn, two moments of a real fight are
 # measured: six machines round the ball seen from below, and a hit on a machine right before the lens.
 # Plant: -- --plant=edge (one threshold instead of two), --plant=strike (a warning does not count),
-# --plant=laid (a laid down plate counts as its machine),
+# --plant=miss (a blow that was called off still counts), --plant=laid (a laid down plate counts as its machine),
 # --plant=dies (it does not die in that check),
 # --plant=own (the mark of a part with a rule of its own is not set) or --plant=off (nothing goes).
 
@@ -35,10 +35,14 @@ var _step_s := 1.0 / Engine.physics_ticks_per_second
 class Striker:
 	extends "res://src/combat/miniboss.gd"
 	var strikes := false
+	var misses := false
 	var laid: Node3D
 
 	func winding_up() -> bool:
 		return strikes and not T.plant_active("--plant=strike")
+
+	func called_off() -> bool:
+		return misses and not T.plant_active("--plant=miss")
 
 	func part_apart() -> Node3D:
 		return laid if not T.plant_active("--plant=laid") else null
@@ -322,6 +326,11 @@ func _outlines() -> void:
 		near.step(bodies, _view, _ball, _step_s)
 	edges = bodies.map(func(body): return near.kept(body).y)
 	_t.check("the first has struck: the third follows", edges == [1.0, 1.0, 0.0], str(edges))
+	bodies[0].misses = true
+	for i in ceili(0.15 / _step_s):
+		near.step(bodies, _view, _ball, _step_s)
+	edges = bodies.map(func(body): return near.kept(body).y)
+	_t.check("a blow that can only miss: its outline is gone within 0.15 s", edges == [0.0, 1.0, 0.0], str(edges))
 	near.clear()
 	for body: Node in bodies:
 		body.free()
