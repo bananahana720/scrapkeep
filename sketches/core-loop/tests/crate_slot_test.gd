@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -41,6 +42,8 @@ class YesGate extends Node:
 		pass
 	func held_back() -> bool:
 		return false
+	func riding() -> bool:
+		return real.riding()
 	func settling() -> bool:
 		return false
 	func settled(hold := ScreenBusy.SETTLE) -> bool:
@@ -97,11 +100,13 @@ func _message() -> void:
 
 
 # A part nothing has found yet this run, so its vault find earns a card.
-# Its maker is one not held yet, so it wakes no maker trick (whose banner would take the slot).
+# Its maker is one not held yet, so it wakes no maker trick (whose banner would take the slot), and it is no half of
+# a hunted pair: those are heard and never carded.
 func _fresh_part() -> String:
 	var makers: Dictionary = Parts.maker_counts(_game.run.parts)
 	for id in Parts.ids():
-		if not _used.has(id) and not _ceremony().seen(id) and not (_game.run.parts as Array).has(id) and not makers.has(Parts.maker_of(id)):
+		if not _used.has(id) and not _ceremony().seen(id) and not (_game.run.parts as Array).has(id) and not makers.has(Parts.maker_of(id)) \
+				and Hunts.pair_of(id) == "":
 			_used[id] = true
 			return id
 	return ""

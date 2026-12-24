@@ -4,7 +4,9 @@ extends SceneTree
 # A pilot's first words, in a real start through the menu and the launch take, in the parks a player gets, with a
 # ball that never stops. Sable starts from an empty save. The others join later, so their save has one run in it.
 #   --only=sable   plays one of them
-#   --part=ride    plays only the plain ride below, --part=staged everything else
+#   --part=ride    plays only the plain ride below, --part=find only the find's card, --part=staged everything else
+#   - A find made in a fight shows its card after it. With the first words still owed it comes behind them by itself, once,
+#     for its full time, and at most 6 seconds later than for a player who has heard them.
 #   - A plain ride, with the park's own machines and nothing staged: the stick is held forward from the drop. The first
 #     words are up by second 25 in a new game and by second 40 for the others, or 5 seconds after the fight on then.
 #   - Once they are up they stay for their whole time, though a fight begins 0.3 s later, a Warden is sighted whose
@@ -18,6 +20,8 @@ extends SceneTree
 #
 # PLANT --plant-like-any-line -> [Sable: the line stands to the end, whatever begins]
 # PLANT --plant-no-fight -> [Sable waits while the fight is on]
+# PLANT --plant-find-lost -> [Sable: the find's card comes behind the first words]
+# PLANT --plant-find-cut -> [Sable: and has its full time]
 # PLANT --plant-old-rest -> [Sable: the first words of a plain ride are up in time]
 # PLANT --plant-old-rest -> [Rivet: the first words of a plain ride are up in time]
 # PLANT --plant-old-rest -> [Cannon: the first words of a plain ride are up in time]
@@ -31,6 +35,7 @@ const LineMemory := preload("res://src/core/line_memory.gd")
 const LineRows := preload("res://src/core/line_rows.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STEP := 1.0 / 30.0
@@ -50,6 +55,9 @@ const RIDE_AT_LATEST_S := 40.0
 const AFTER_FIGHT_S := 5.0
 const RIDE_LOST_S := 150.0
 const STUCK_S := 1.0
+const FIND_FIGHT_S := 20.0
+const FIND_WATCHED_S := 18.0
+const FIND_LATER_S := 6.0
 const MESSAGE := "A message in the meantime"
 const LESSER := "A lesser message"
 const FIND := "find:test"
@@ -236,10 +244,13 @@ func _run() -> void:
 	_t.check("the longest first line is gone before a warning or a Warden's name has waited too long",
 		longest < minf(DANGER_WITHIN_S, FlourishPlayer.QUEUE_WAIT), "%.2f s" % longest)
 	_t.eq("an empty save opens one pilot", open, ["Sable"])
-	if part != "staged":
+	if not part in ["staged", "find"]:
 		for index in pilots:
 			await _plain_ride(index, pilots[index])
-	if part == "ride":
+	if part != "ride":
+		for index in pilots:
+			await _find_behind_the_words(index, pilots[index])
+	if part in ["ride", "find"]:
 		quit(_t.verdict())
 		return
 	for index in pilots:
@@ -279,6 +290,54 @@ func _plain_ride(index: int, who: String) -> void:
 	_t.check("%s: the first words of a plain ride are up in time" % who, not _picked.is_empty(),
 		"at %.1f s, due by %.1f, %s" % [_clock, due, ", ".join(told)])
 	await _end()
+
+
+func _find_behind_the_words(index: int, who: String) -> void:
+	var owed := await _find_after_a_fight(index, false)
+	var heard := await _find_after_a_fight(index, true)
+	var told := "words %s, card %s; for a player who has heard them, card %s" % [owed.words, owed.card, heard.card]
+	print("FIND %s: %s" % [who, told])
+	if not _t.check("%s: the find's card comes behind the first words" % who, owed.words.size() == 1 and owed.card.size() == 1 and heard.card.size() == 1
+			and owed.card[0][0] >= owed.words[0][1] - FRAME_S, told):
+		return
+	_t.check("%s: and has its full time" % who, owed.card[0][1] - owed.card[0][0] >= heard.card[0][1] - heard.card[0][0] - FRAME_S, told)
+	_t.check("%s: and is not long after them" % who, owed.card[0][0] - heard.card[0][0] <= FIND_LATER_S, told)
+
+
+# A part is found in the last second of a fight. When the words and its card are up, from and to, in seconds after it.
+func _find_after_a_fight(index: int, heard: bool) -> Dictionary:
+	await _start(index)
+	if heard:
+		ClearScreen.openings_heard(_game)
+	_fight(true)
+	while _clock < LANDED_S:
+		await _play_frame()
+	_home = _game.player.shown_position()
+	while _clock < FIND_FIGHT_S - 1.0:
+		await _play_frame()
+	var banner = _game.presentation.banner
+	banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
+	while _clock < FIND_FIGHT_S:
+		await _play_frame()
+	_fight(false)
+	var from := _clock
+	var out := {"words": [], "card": []}
+	while _clock < from + FIND_WATCHED_S:
+		await _play_frame()
+		if T.plant_active("--plant-find-lost") and not heard and _bubble.showing():
+			banner.dismiss()
+		if T.plant_active("--plant-find-cut") and not heard and not out.card.is_empty() and _clock - from > out.card[0][0] + 1.0:
+			banner.dismiss()
+		for each in [["words", not _picked.is_empty() and _bubble.still_up(_words())], ["card", banner.showing()]]:
+			var spans: Array = out[each[0]]
+			if each[1] and (spans.is_empty() or spans.back().size() == 3):
+				spans.append([snappedf(_clock - from, 0.01), 0.0])
+			elif not each[1] and not spans.is_empty() and spans.back().size() == 2:
+				spans.back().append("gone")
+			if each[1]:
+				spans.back()[1] = snappedf(_clock - from, 0.01)
+	await _end()
+	return out
 
 
 func _under_attack(index: int, who: String) -> void:
