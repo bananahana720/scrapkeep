@@ -1,7 +1,8 @@
 extends "res://tools/capture_rig.gd"
 
 # Films what the Pit's hoist answers to four passes at a skip, through the game's own camera: a roll that is too weak, a
-# flight over the bar, a roll beside the posts and a slam that counts. FILM lines give the second of the film each one starts, is answered
+# flight over the bar, a roll beside the posts and a slam that counts. Then the
+# last piece, slammed out at the hole. FILM lines give the second of the film each one starts, is answered
 # and ends at. Needs a renderer.
 #   godot --path sketches/core-loop --fixed-fps 60 --resolution 1600x900 --write-movie <absolute folder>/pit_reads.avi \
 #     --script res://tools/pit_reads_film.gd -- --out=<absolute folder>
@@ -19,6 +20,9 @@ const STILL_EVERY := 0.2
 const ANSWERS := ["hoist_struck", "hoist_weak", "hoist_tap"]
 # The way a pass comes in and how fast.
 const PASSES := [["too_weak", "roll", 14.0], ["over_the_bar", "over", 30.0], ["beside", "beside", 26.0], ["counts", "slam", 24.0]]
+# The last piece: slams on the spot at the hole, so far apart, from this far beside its middle.
+const LAST_EVERY := 2.0
+const LAST_BESIDE := 5.0
 
 var pit
 var rig
@@ -69,6 +73,7 @@ func _run() -> void:
 	game.events.world_fact.connect(func(kind: String, _at: Vector3): heard.append(kind))
 	for row: Array in PASSES:
 		await _film(row)
+	await _film_last()
 	quit(0)
 
 
@@ -116,4 +121,42 @@ func _film(row: Array) -> void:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_jpg(out.path_join("%s_%05.2f.jpg" % [row[0], clock]), 0.9)
 	print("FILM %s ends at %.2f s, cage at %.1f m, %d ticks with ore over a ramp" % [row[0], _at(), pit.hoist.height, on_ramp])
+	game.player.source.hold = {}
+
+
+func _film_last() -> void:
+	game.player.source.hold = {}
+	pit.hoist.open_left = 0.0
+	pit.hoist.lose_chunk(1)
+	var out_way: Vector3 = rig.bearings[0]
+	var at: Vector3 = rig.global_position + out_way * 60.0
+	at.y = _gh(at.x, at.z) + 1.05
+	game.player.reset_to(at)
+	game.camera.snap(-out_way)
+	print("FILM last_piece starts at %.2f s" % _at())
+	for i in 4 * Engine.physics_ticks_per_second:
+		await physics_frame
+	at = rig.global_position + out_way * LAST_BESIDE
+	at.y = rig.ground.height(at.x, at.z) + 1.05
+	game.player.reset_to(at)
+	game.camera.snap(-out_way)
+	var clock := 0.0
+	var next_still := 0.0
+	var next_slam := 1.0
+	var slams := 0
+	while clock < LAST_EVERY * 3.0 + 3.0:
+		await physics_frame
+		clock += 1.0 / Engine.physics_ticks_per_second
+		if slams < 3 and clock >= next_slam:
+			slams += 1
+			next_slam += LAST_EVERY
+			game.player.source.press["jump_pressed"] = true
+			print("FILM last_piece slam %d at %.2f s, %d timbers stand" % [slams, _at(), rig.timbers_left()])
+		var since := clock - (next_slam - LAST_EVERY)
+		game.player.source.hold = {"brake_held": true} if slams > 0 and since > 0.3 and since < 1.2 else {}
+		if "--stills" in OS.get_cmdline_user_args() and clock >= next_still:
+			next_still = clock + STILL_EVERY
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_jpg(out.path_join("last_%05.2f.jpg" % clock), 0.9)
+	print("FILM last_piece ends at %.2f s, %d timbers stand" % [_at(), rig.timbers_left()])
 	game.player.source.hold = {}

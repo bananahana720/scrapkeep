@@ -118,6 +118,8 @@ func _phases(t) -> void:
 	t.eq("the third piece snaps the rope and it hangs", [hung.map(func(e): return e[0]), hoist.height, hoist.hanging()], [[Hoist.SNAPPED, Hoist.HANGS], Hoist.HUNG, true])
 	t.eq("a slam moves nothing once the rope is gone", hoist.strike(0, SLAM, HEFT), 0.0)
 	t.eq("slow hits knock one timber out at a time", [hoist.hit_prop(6.0, HEFT), hoist.hit_prop(6.0, HEFT), hoist.phase], [false, false, Hoist.Phase.PROP])
+	_run(hoist, 1.0)
+	t.check("and it hangs a step lower for each", absf(hoist.height - (Hoist.HUNG - 2.0 * Hoist.SETTLE)) < 0.01 and hoist.hanging(), "%.2f m" % hoist.height)
 	t.eq("the last timber drops it", hoist.hit_prop(6.0, HEFT), true)
 	var fell := _run(hoist, 4.0).map(func(e): return e[0])
 	t.eq("it falls through the deck to the bottom", [fell.slice(-2), hoist.settled(), hoist.height], [[Hoist.THROUGH, Hoist.BOTTOM], true, Hoist.DEEP])

@@ -86,6 +86,11 @@ const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
 const SPLINTERS := 9
+# A slam this near the middle of the deck is a blow on the prop: the hole and the planks right round it.
+const PROP_SLAM := HATCH + 3.6
+# The planks jump this far when the prop is hit.
+const JOLT := 0.45
+const JOLT_SECONDS := 0.45
 const PIECE_SECONDS := 2.4
 const PIECE_FALL := 26.0
 
@@ -111,6 +116,7 @@ var _clear: Array[float] = []
 var _armed: Array[bool] = []
 var _last_velocity := Vector3.ZERO
 var _prop_clear := 0.0
+var _jolted := INF
 var _ropes: Array[Array] = []
 var _splices: Array[Array] = []
 var _cage_rope: MeshInstance3D
@@ -551,9 +557,10 @@ func slammed_skip(at: Vector3) -> int:
 	return -1
 
 
-# Where the mark for a skip hangs: on the crest, which a ball at the foot of the ramp can see.
+# Where the mark for a skip sits: on the skip's own upper edge, low enough to be part of it and not a hoop in the air,
+# and still in sight of a ball at the foot of the ramp.
 func crest_mark(i: int) -> Vector3:
-	return global_position + bearings[i] * CREST + Vector3.UP * (dish_depth + profile(CREST) + 1.5 - drop_at(i, CREST))
+	return global_position + bearings[i] * CREST + Vector3.UP * (dish_depth + profile(CREST) + 0.5 - drop_at(i, CREST))
 
 
 # A slam that did not count: a dull puff of spoil where it landed.
@@ -689,6 +696,27 @@ func meets_prop(ball: Vector3, delta: float) -> bool:
 	return fresh
 
 
+# Whether the ball is where a slam would be a blow on the prop, at any height.
+func by_hole(ball: Vector3) -> bool:
+	return Vector2(ball.x - global_position.x, ball.z - global_position.z).length() <= PROP_SLAM
+
+
+# Whether a slam landing here shakes the prop.
+func slammed_prop(at: Vector3) -> bool:
+	var up := at.y - global_position.y
+	return by_hole(at) and up > -2.5 and up < SLAM_HIGH
+
+
+# Where a blow on the prop is seen and heard: at the hole, not up at the cage.
+func hole() -> Vector3:
+	return global_position + Vector3.UP
+
+
+# How many timbers still hold the cage.
+func timbers_left() -> int:
+	return props.filter(func(prop): return is_instance_valid(prop)).size()
+
+
 func show_event(event: Dictionary) -> void:
 	match event["kind"]:
 		Hoist.ARRIVED:
@@ -702,8 +730,12 @@ func show_event(event: Dictionary) -> void:
 				_throw_prop(k)
 
 
-# A blow that does not take the timbers out stays to be seen on them, and throws splinters.
+# Each blow takes one timber out from under the cage, so those that still stand are the blows it still needs. They are
+# worn, the planks round the hole jump and splinters fly.
 func _wear_props(blows: int) -> void:
+	_jolted = 0.0
+	for k in mini(blows, props.size()):
+		_throw_prop(k)
 	for k in props.size():
 		if is_instance_valid(props[k]):
 			props[k].mesh = _worn[k][mini(blows, _worn[k].size() - 1)]
@@ -793,8 +825,19 @@ func beside_ramps(at: Vector3, room: float) -> Vector3:
 	return at
 
 
+# The planks round the hole jump one after the other. What the ball rolls on does not move.
+func _jolt(delta: float) -> void:
+	if _jolted >= JOLT_SECONDS:
+		return
+	_jolted += delta
+	var share := maxf(0.0, 1.0 - _jolted / JOLT_SECONDS)
+	for k in _leaves.size():
+		_leaves[k].position.y = JOLT * share * absf(sin(_jolted * 22.0 + k * 0.8)) if share > 0.0 else 0.0
+
+
 func _physics_process(delta: float) -> void:
 	_answer.step(delta)
+	_jolt(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta
 		if piece["left"] <= 0.0 or not is_instance_valid(piece["node"]):

@@ -34,6 +34,9 @@ const FALL := 26.0
 const DEEP := -10.0
 const PROP_BREAK := 9.0
 const PROP_CHIPS := 3
+# With every timber that goes the hanging cage comes down a step, this far and this fast.
+const SETTLE := 1.6
+const SETTLE_SPEED := 12.0
 
 const STRUCK := "struck"
 const ARRIVED := "arrived"
@@ -233,6 +236,7 @@ func _arrive() -> void:
 
 func _step_snap(delta: float) -> void:
 	if speed <= 0.0:
+		height = move_toward(height, HUNG - chips * SETTLE, SETTLE_SPEED * delta)
 		return
 	_climb(delta)
 	if speed <= 0.0:

@@ -55,6 +55,8 @@ func _initialize() -> void:
 			_dry_ramps(hz)
 			await _refusals(hz)
 			await _crew_keeps_off(hz)
+			await _last_piece(hz, 2.6 if hz == RATES[1] else 5.5)
+			await _single_slams(hz)
 		Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
 
@@ -248,6 +250,119 @@ func _crew_keeps_off(hz: int) -> void:
 					near = minf(near, Vector2(drone.global_position.x - rig.global_position.x, drone.global_position.z - rig.global_position.z).length())
 	t.check("the small machines keep off while the harpoon can take the big one, at %d Hz" % hz, near >= 20.0 and near < INF, "%.1f m from the middle" % near)
 	t.check("and have no hold on a skip yet, at %d Hz" % hz, not pit.guarded(0) and not pit.guarded(1))
+
+
+# One slam is one timber, whatever else the ball does on its way in and out: it dives through the timbers and lands behind
+# them, slides from its slam into them, or bounces against them. Each: from how far beside the middle, how high, how fast.
+const SINGLES := {"through them": [-4.5, 8.0, 9.0], "into them": [6.5, 4.0, -9.0], "among them": [1.5, 7.0, 0.0]}
+
+
+func _single_slams(hz: int) -> void:
+	for id: String in SINGLES:
+		await _hang(hz)
+		var rig = pit.rig
+		var row: Array = SINGLES[id]
+		var side: Vector3 = rig.bearings[0].cross(Vector3.UP)
+		var slams := [0]
+		var count := func(_at: Vector3, _strength: float, _flat: float): slams[0] += 1
+		game.events.slammed.connect(count)
+		player.reset_to(rig.global_position + side * row[0] + Vector3.UP * row[1], side * row[2])
+		var slammed_for := 0.0
+		for i in roundi(4.0 * hz):
+			player.source.hold = {"brake_held": true} if slams[0] == 0 else {}
+			await physics_frame
+			slammed_for += 1.0 / hz if slams[0] > 0 else 0.0
+			if slammed_for > 1.5:
+				break
+		game.events.slammed.disconnect(count)
+		t.eq("one slam %s takes one timber, at %d Hz" % [id, hz], [slams[0], rig.timbers_left(), pit.hoist.chips], [1, Hoist.PROP_CHIPS - 1, 1])
+		await _again(hz)
+
+
+# The last piece: a ball at the hole slams there again and again without leaving. Each slam takes one timber, answered at
+# the hole within ANSWER_WITHIN, and brings the cage down a step. The last lets it go. A ball that comes to rest against
+# the timbers, nearer than it can touch them, has taken the first by its touch.
+func _last_piece(hz: int, out_m: float) -> void:
+	await _hang(hz)
+	var rig = pit.rig
+	var at: Vector3 = rig.global_position + rig.bearings[0].cross(Vector3.UP) * out_m
+	at.y = rig.ground.height(at.x, at.z) + 1.05
+	var clock := [0.0]
+	var landed := []
+	var told := []
+	var on_slam := func(_at: Vector3, _strength: float, _flat: float): landed.append(clock[0])
+	var on_fact := func(kind: String, where: Vector3):
+		if kind in ["hoist_prop_crack", "hoist_prop_out"]:
+			told.append([clock[0], where.distance_to(rig.global_position) < 3.0])
+	game.events.slammed.connect(on_slam)
+	game.events.world_fact.connect(on_fact)
+	var left := [rig.timbers_left()]
+	var heights := [pit.hoist.height]
+	player.reset_to(at)
+	for i in roundi(0.4 * hz):
+		await physics_frame
+		clock[0] += 1.0 / hz
+	var touched: int = told.size()
+	if touched > 0:
+		left.append(rig.timbers_left())
+	while landed.size() < Hoist.PROP_CHIPS - touched and clock[0] < 12.0:
+		var before: int = landed.size()
+		player.reset_to(at)
+		player.source.hold = {}
+		player.source.press["jump_pressed"] = true
+		for i in roundi(2.0 * hz):
+			await physics_frame
+			clock[0] += 1.0 / hz
+			player.source.hold = {"brake_held": true} if i > 0.3 * hz and landed.size() == before else {}
+			if landed.size() > before and clock[0] - landed.back() > 0.6:
+				break
+		if pit.hoist.phase == Hoist.Phase.PROP:
+			heights.append(pit.hoist.height)
+		left.append(rig.timbers_left())
+	game.events.slammed.disconnect(on_slam)
+	game.events.world_fact.disconnect(on_fact)
+	var late := []
+	for k in landed.size():
+		var row = told[k + touched] if told.size() > k + touched else null
+		if row == null or absf(row[0] - landed[k]) > ANSWER_WITHIN or not row[1]:
+			late.append([landed[k], row])
+	var id := "%.1f m from the middle at %d Hz" % [out_m, hz]
+	t.eq("%s: only a ball against the timbers takes one by its touch" % id, touched, 1 if out_m < Rig.PROP_REACH else 0)
+	t.check("%s: every slam at the hole is answered there in time" % id, late.is_empty() and landed.size() == Hoist.PROP_CHIPS - touched and told.size() == Hoist.PROP_CHIPS,
+		"%d slams, %d answers, wrong %s" % [landed.size(), told.size(), late])
+	t.eq("%s: each takes one timber, and the last lets it go" % id, [left, pit.hoist.phase >= Hoist.Phase.FALLING], [[3, 2, 1, 0], true])
+	var steps := range(1, heights.size()).map(func(k: int) -> float: return heights[k - 1] - heights[k])
+	t.check("%s: the cage comes down with each" % id, steps.size() > 0 and steps.all(func(step): return step > 1.0), str(steps))
+	await _again(hz)
+
+
+# The rope is gone and the cage hangs on its three timbers, with the ball far off.
+func _hang(hz: int) -> void:
+	_fresh(false)
+	player.source.hold = {}
+	var rig = pit.rig
+	var far: Vector3 = rig.global_position + rig.bearings[0] * Rig.FOOT
+	far.y = rig.ground.height(far.x, far.z) + 1.05
+	player.reset_to(far)
+	pit.hoist.lose_chunk(1)
+	for i in 4 * hz:
+		await physics_frame
+		if pit.hoist.hanging():
+			break
+	for i in roundi(0.5 * hz):
+		await physics_frame
+
+
+# The whole stage from its start, with new timbers.
+func _again(hz: int) -> void:
+	game.flow.retry_stage()
+	for i in 4 * hz:
+		await physics_frame
+		if i > 4 and game.ctx.terrain.is_ready(3) and is_instance_valid(game.flow.warden):
+			break
+	warden = game.flow.warden
+	pit = warden.mount_driver.pit
+	game.run.set_max_hp(99999.0)
 
 
 # While the first piece stands every load comes down beside the ramps, wherever on the way up the ball is.

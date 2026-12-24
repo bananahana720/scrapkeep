@@ -26,6 +26,9 @@ const KILL_FORCE := 60.0
 # A slam and the ball's own contact with the plate are one blow when they land this close together.
 const ONE_BLOW := 0.25
 const MISS_REACH := 75.0
+# A ball in the air at the prop may be on its way into a slam. Its touch waits for that until it has been low this long.
+const LOW := 1.7
+const LANDED := 0.1
 # The window a slam opens starts to run when the ball is moving this fast again.
 const GO_SPEED := 8.0
 # A skip driven this hard raises a skirt of dust this wide round the ball.
@@ -72,6 +75,9 @@ var slams := 0
 var last_punch := 0.0
 var _called := false
 var _since_blow := INF
+var _since_prop := INF
+var _prop_owed := -1.0
+var _slam_spent := false
 var _owed := {}
 var _since_said := INF
 var _said := {}
@@ -125,6 +131,7 @@ func offset(warden, delta: float) -> Vector3:
 func step(warden, delta: float) -> void:
 	_since_blow += delta
 	_since_said += delta
+	_since_prop += delta
 	_since_taken += delta
 	_read_ball(warden, delta)
 	_read_pass(warden, delta)
@@ -247,8 +254,41 @@ func _read_ball(warden, delta: float) -> void:
 				perches[i].scatter(ball)
 			if blow["punch"] >= Perch.SHOCK_PUNCH:
 				ore.shake()
-	if hoist.hanging() and rig.meets_prop(ball, delta):
-		hoist.hit_prop(Vector2(velocity.x, velocity.z).length(), target.heft())
+	if hoist.hanging():
+		_touch_prop(ball, Vector2(velocity.x, velocity.z).length(), target.heft(), delta)
+
+
+# A ball that runs into the prop. One still in the air owes its blow: the slam it may be on its way to is the same one.
+# After a slam the ball's own bounces against the timbers are part of it, until it has been away from the hole.
+func _touch_prop(ball: Vector3, speed: float, heft: float, delta: float) -> void:
+	var low: bool = ball.y - rig.global_position.y < LOW
+	var near: bool = rig.by_hole(ball)
+	_slam_spent = _slam_spent and near
+	if rig.meets_prop(ball, delta):
+		if speed * Hoist.share_of(heft) >= Hoist.PROP_BREAK or (low and not _slam_spent):
+			_hit_prop(speed, heft)
+		elif not _slam_spent:
+			_prop_owed = LANDED
+	elif _prop_owed >= 0.0:
+		_prop_owed -= delta if low else 0.0
+		if _prop_owed < 0.0 or not near:
+			_hit_prop(speed, heft)
+
+
+func _hit_prop(speed: float, heft: float) -> void:
+	_prop_owed = -1.0
+	_since_prop = 0.0
+	hoist.hit_prop(speed, heft)
+
+
+# Every slam at the hole takes one timber, however often the ball has bounced there without leaving it.
+func _slam_prop(at: Vector3, warden) -> void:
+	if not hoist.hanging() or not rig.slammed_prop(at):
+		_miss(at, warden)
+		return
+	_slam_spent = true
+	if _since_prop > ONE_BLOW:
+		_hit_prop(0.0, warden.target.heft())
 
 
 # A ball that went through the gantry, beside a post or over the bar and never met the skip.
@@ -341,13 +381,14 @@ func _send_crew_home() -> void:
 # A slam counts anywhere on a skip or the upper half of its ramp, at whatever speed it came in.
 # One that does not count says so where it landed.
 func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> void:
-	if not is_instance_valid(warden) or hoist.phase > Hoist.Phase.SWARM or hoist.is_open():
+	if not is_instance_valid(warden) or hoist.phase > Hoist.Phase.PROP or hoist.is_open():
+		return
+	if hoist.phase == Hoist.Phase.PROP:
+		_slam_prop(at, warden)
 		return
 	var i := rig.slammed_skip(at)
 	if i < 0 or guarded(i):
-		if Vector2(at.x - rig.global_position.x, at.z - rig.global_position.z).length() <= MISS_REACH:
-			rig.puff(at)
-			warden.fleet.events().world_fact.emit(MISS_FACT, at)
+		_miss(at, warden)
 		return
 	var fresh := _since_blow > ONE_BLOW
 	_since_blow = 0.0
@@ -357,6 +398,12 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	hoist.strike(i, 0.0, warden.target.heft(), false, hoist.slam_speed())
 	slams += 1
 	ore.shake()
+
+
+func _miss(at: Vector3, warden) -> void:
+	if Vector2(at.x - rig.global_position.x, at.z - rig.global_position.z).length() <= MISS_REACH:
+		rig.puff(at)
+		warden.fleet.events().world_fact.emit(MISS_FACT, at)
 
 
 func _arrived(warden) -> bool:
@@ -400,9 +447,14 @@ func _hold_window(warden) -> void:
 
 # The skip's drop is mostly under the ball. The dust is what a player sees of it.
 func _raise_dust(warden, thrown: float) -> void:
-	if thrown >= DUST_THROW and warden.fleet != null and warden.fleet.combat.effects != null:
+	if thrown >= DUST_THROW:
 		var ball: Vector3 = warden.target.ball_position()
-		warden.fleet.combat.effects.blast(Vector3(ball.x, rig.ground.height(ball.x, ball.z), ball.z), DUST_REACH)
+		_dust(warden, Vector3(ball.x, rig.ground.height(ball.x, ball.z), ball.z))
+
+
+func _dust(warden, at: Vector3) -> void:
+	if warden.fleet != null and warden.fleet.combat.effects != null:
+		warden.fleet.combat.effects.blast(at, DUST_REACH)
 
 
 # The guard bar is the cage's height, so a player sees every blow count.
@@ -433,6 +485,8 @@ func _on_event(warden, event: Dictionary) -> void:
 				warden.fleet.events().world_fact.emit(OreFall.CREAK, _event_at(warden, event))
 		Hoist.RAISED:
 			_say(warden, event)
+		Hoist.CHIPPED, Hoist.PROP_OUT:
+			_dust(warden, rig.hole())
 		Hoist.NUDGED:
 			for perch in perches:
 				if perch != null:
@@ -448,6 +502,8 @@ func _on_event(warden, event: Dictionary) -> void:
 
 
 func _event_at(warden, event: Dictionary) -> Vector3:
+	if event["kind"] in [Hoist.CHIPPED, Hoist.PROP_OUT]:
+		return rig.hole()
 	return rig.skip_mark(event["skip"]) if event.has("skip") else warden.global_position
 
 
