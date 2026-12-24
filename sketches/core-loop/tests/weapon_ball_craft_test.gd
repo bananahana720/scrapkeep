@@ -3,6 +3,7 @@ extends SceneTree
 
 const Accretion := preload("res://src/build/accretion.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
@@ -10,6 +11,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
@@ -369,10 +371,12 @@ func _check_six_pilot_rig_clearance() -> void:
 	var worst_internal_pair := ""
 	var min_cage_r := INF
 	var max_mount_gap := 0.0
-	for mode_name: String in ["cutaway", "today"]:
+	for mode_name: String in ["forged", "cutaway", "today"]:
 		var holder := Node3D.new()
 		root.add_child(holder)
-		var hero: Node = HeroAssets.previewing() if mode_name == "cutaway" else HeroAssets.new()
+		var hero: Node = HeroAssets.new() if mode_name == "today" else HeroAssets.previewing()
+		if mode_name == "cutaway":
+			hero.ctx.tuning.set_option(Tuning.BALL_LOOK_KEY, "cutaway")
 		holder.add_child(hero)
 		for cid: String in HeroAssets.SHELLS.keys():
 			var ball := Node3D.new()
@@ -386,6 +390,12 @@ func _check_six_pilot_rig_clearance() -> void:
 			var rig_meshes: Array[MeshInstance3D] = []
 			for m: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
 				rig_meshes.append(m)
+			var hand_built := pod.get_node_or_null(CraftBall.NODE_NAME) as CraftBall
+			if hand_built != null:
+				hand_built._process(CraftBall.SWEEP_S)
+				_t.check("%s: a hand-built ball shows its own carriage and none of the bolted-on rig" % cid,
+					not rig_meshes.is_empty() and rig_meshes.all(func(m: MeshInstance3D) -> bool: return m.layers == 0))
+				continue
 			var ring_verts := PackedVector3Array()
 			if ring is MeshInstance3D and (ring as MeshInstance3D).mesh != null:
 				ring_verts = _frame_verts(ring, ring as MeshInstance3D)
