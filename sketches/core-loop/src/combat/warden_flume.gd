@@ -58,6 +58,7 @@ class PumpPosture extends "res://src/combat/boss_posture.gd":
 		var result := super.judge(hit)
 		result.merge({"gain": 0.0, "shatter": false, "crack": false, "dealt": 0.0, "take": 1}, true)
 		if not staggered or chunks <= 0 or hit.circuit:
+			_changes_nothing(result)
 			return result
 		var shot: bool = not result.contact and hit.punch > 0 and fired_on != staggers
 		if passing or (shot and cracked):
@@ -66,7 +67,13 @@ class PumpPosture extends "res://src/combat/boss_posture.gd":
 		elif shot:
 			result.merge({"crack": true, "part": hit.point, "full": true, "glance": false,
 					"dealt": float(hit.max_hp) / 6.0}, true)
+		else:
+			_changes_nothing(result)
 		return result
+
+	# No ring, no light and no number for a blow that costs the pump nothing: it answers dull.
+	func _changes_nothing(result: Dictionary) -> void:
+		result.merge({"absorbed": true, "futile": true}, true)
 
 	func apply(result: Dictionary, frame: int) -> void:
 		if not staggered and not result.get("lift", false):
