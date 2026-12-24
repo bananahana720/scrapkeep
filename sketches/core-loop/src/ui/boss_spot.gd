@@ -9,6 +9,9 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
+# What the player does to a thing a fight has marked, by the fight's own word for it. Every other word is a ram.
+const CALLS := {"latch": "hook"}
+
 const AFTER_LENS := 120
 const RADIUS_M := 1.5
 const RADIUS := Vector2(20.0, 38.0)
@@ -164,16 +167,33 @@ func _draw() -> void:
 
 # "Hit this now": the one shape for it, on a boss as on anything else a fight wants struck.
 # `left` is the share of its time still to run, `ring` is 0 where the arrowheads alone are enough.
-static func draw_here(canvas: CanvasItem, at: Vector2, r: float, there: float, left := 1.0, ring := 1.0) -> void:
+# With the hook's `sign` in place of the arrowheads: "hook this now".
+static func draw_here(canvas: CanvasItem, at: Vector2, r: float, there: float, left := 1.0, ring := 1.0, sign: Texture2D = null) -> void:
 	var cream := Color(Palette.LEDGER_CREAM, there)
 	if ring > 0.0:
 		var line_px := r * LINE
 		canvas.draw_arc(at, r, 0.0, TAU, 48, Color(UiTokens.STEEL_FILL, 0.85 * there * ring), line_px + LINE_EDGE * 2.0, true)
 		canvas.draw_arc(at, r, -PI * 0.5 - TAU * clampf(left, 0.0, 1.0), -PI * 0.5, 48, Color(cream, there * ring), line_px, true)
 	var bob := 0.0 if UiTokens.reduced_motion else 4.0 * sin(SimClock.display_msec() * 0.001 * TAU * BOB_HZ)
+	if sign != null:
+		var side := r * 1.1 + 8.0
+		draw_sign(canvas, sign, at - Vector2(0.0, r + 12.0 + bob + side * 0.5), side, there)
+		return
 	for i in 2:
 		var tip := at - Vector2(0.0, r + 12.0 + bob + i * r * 0.55)
 		var half := r * 0.7
 		var line := PackedVector2Array([tip + Vector2(-half, -half * 0.7), tip, tip + Vector2(half, -half * 0.7)])
 		canvas.draw_polyline(line, Color(UiDraw.OUTLINE, 0.8 * there), 13.0, true)
 		canvas.draw_polyline(line, cream, 8.0, true)
+
+
+# A tool's sign in cream with a dark edge all round, so that it reads on snow as on rock.
+static func draw_sign(canvas: CanvasItem, sign: Texture2D, middle: Vector2, side: float, there: float) -> void:
+	var box := Rect2(middle - Vector2.ONE * side * 0.5, Vector2.ONE * side)
+	for i in 8:
+		canvas.draw_texture_rect(sign, Rect2(box.position + Vector2.from_angle(i * TAU / 8.0) * LINE_EDGE, box.size), false, Color(UiDraw.OUTLINE, there))
+	canvas.draw_texture_rect(sign, box, false, Color(Palette.LEDGER_CREAM, there))
+
+
+static func call_of(what: String) -> String:
+	return CALLS.get(what, "ram")

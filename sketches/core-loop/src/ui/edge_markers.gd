@@ -103,6 +103,8 @@ const HEAD_POINT := 14.0
 # While the machine stands open its head has a ring and two arrowheads, as the "hit this now" mark on it does.
 const OPEN_POINT := 26.0
 const OPEN_ARROWS := 11.0
+# Where the machine is to be hooked, the hook's sign stands in place of the arrowheads.
+const HOOK_PX := 30.0
 const HEAD_LIFT_M := 2.0
 # How far from the middle of the part to strike the head's point stays, in metres, and in pixels at least.
 const BESIDE_M := 5.5
@@ -175,6 +177,8 @@ var _foe_away := false
 var _water_runs := false
 var _called_at := -INF
 var _foe_covered := false
+# The machine itself is to be hooked now.
+var _foe_hooks := false
 # What comes before the marks, as the HUD ranks it: {over, corner}, see hud.gd before_marks().
 var before_marks := Callable()
 var _over_marks: Array[Rect2] = []
@@ -331,7 +335,7 @@ func targets() -> Array[Dictionary]:
 			if is_instance_valid(boss) and boss.has_method("plate_targets") and Objectives.ROWS.has(objective_id) \
 					and (not boss.has_method("active") or boss.active()):
 				for target in boss.plate_targets():
-					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true,
+					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true, "call": BossSpot.call_of(target["what"]),
 						"tag": Objectives.tag(target["what"]) if target.get("show_tag", true) else ""})
 	return out
 
@@ -393,7 +397,7 @@ func _mount_marks() -> Array[Dictionary]:
 	if driver == null or not driver.has_method("plate_targets"):
 		return out
 	for target in driver.plate_targets(warden):
-		out.append({"at": target["at"], "kind": "warden_engaged", "icon": _row_icon(), "mark": true,
+		out.append({"at": target["at"], "kind": "warden_engaged", "icon": _row_icon(), "mark": true, "call": BossSpot.call_of(target["what"]),
 			"tag": Objectives.tag(target["what"])})
 		# A way to take, not a thing to hit.
 		if target.get("go", false):
@@ -667,6 +671,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var lit := {}
 	var all := targets()
 	if fighting():
+		_foe_hooks = is_instance_valid(foe) and all.any(func(target): return target.get("call", "ram") == "hook" and target.at.is_equal_approx(foe.global_position))
 		all = _one_aim(all, cam, screen, ball_at)
 	for target in all:
 		var at: Vector3 = target["at"]
@@ -694,7 +699,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				_here_close = BossSpot.too_near(at.distance_to(ball_at), _here_close)
 				half = clampf(half, BossSpot.RADIUS.x, BossSpot.RADIUS.y)
 				projected = _off_ball(projected, half + BossSpot.RIM, cam, ball_at)
-			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0), "here": strike, "ring": strike and not _here_close,
+			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0), "here": strike, "ring": strike and not _here_close, "call": target.get("call", "ram"),
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
@@ -735,7 +740,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				away.append_array(group["targets"])
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
-		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false)})
+		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false), "call": group.get("call", "ram")})
 	_off_words = off_words
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
@@ -815,6 +820,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			out.back()["head"] = target.head
 			out.back()["swell"] = target.swell
 			out.back()["open"] = target.get("open", false)
+			out.back()["call"] = target.get("call", "ram")
 	_slide = slid_now
 	_over = over_now
 	return out
@@ -863,8 +869,11 @@ func _face_of(body: Node3D) -> Vector3:
 	return body.global_position + Vector3.UP * HEAD_LIFT_M
 
 
-# What the machine's head points at: the part that has to be struck, if it names one.
+# What the machine's head points at: the machine where it is to be hooked, else the part that has to be struck, if it
+# names one. The two can lie on either side of the lens.
 func _head_aim() -> Vector3:
+	if _foe_hooks:
+		return foe.global_position
 	return foe.family_point_at() if foe.has_method("family_point_at") else _face_of(foe)
 
 
@@ -879,7 +888,11 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	var out := screen.grow(EDGE_HIDE_INSET) if point_out else screen
 	_foe_away = cam.is_position_behind(at) or not (back if _foe_away else out).has_point(cam.unproject_position(at))
 	return {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe),
-		"open": foe_stands_open, "swell": 1.0} if _foe_away else {}
+		"open": foe_stands_open or _foe_hooks, "call": _foe_call(), "swell": 1.0} if _foe_away else {}
+
+
+func _foe_call() -> String:
+	return "hook" if _foe_hooks else "ram"
 
 
 # Gives the place in `away` the wave for its sign when the fight sends the player to water. `water` is whether that
@@ -929,7 +942,7 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 	if _foe_covered:
 		# The whole of it outside the ball, on any side.
 		off = maxf(off, middle.distance_to(cam.unproject_position(ball)) + _radius_px(cam, ball, Tuning.RADIUS) + BESIDE_ROOM)
-	var point := _point_of(foe_stands_open)
+	var point := _point_of(foe_stands_open or _foe_hooks)
 	var room := view.grow(-HEAD_DISC)
 	var clear: Array[Rect2] = taken.duplicate()
 	clear.append_array(keep_clear)
@@ -946,7 +959,7 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 			continue
 		_beside_side = side
 		var dir := disc.direction_to(middle)
-		return {"at": disc + dir * (HEAD_DISC + point), "dir": dir, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": head_of(foe), "open": foe_stands_open}
+		return {"at": disc + dir * (HEAD_DISC + point), "dir": dir, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": head_of(foe), "open": foe_stands_open or _foe_hooks, "call": _foe_call()}
 	return {}
 
 
@@ -1400,7 +1413,7 @@ func _draw() -> void:
 		var dir: Vector2 = marker["dir"]
 		var side := Vector2(-dir.y, dir.x)
 		if marker.has("head"):
-			_draw_head(marker.head, at, dir, side, marker.get("swell", 1.0), marker.get("open", false))
+			_draw_head(marker.head, at, dir, side, marker.get("swell", 1.0), marker.get("open", false), marker.get("call", "ram"))
 			continue
 		var body: Vector2 = at - dir * LAMP_POINT * marker.scale
 		var point := PackedVector2Array([at, at - dir * 20.0 + side * 11.0, at - dir * 20.0 - side * 11.0])
@@ -1425,10 +1438,12 @@ func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 
 
 # Cream on steel, one plate cut to a point: a place is amber, a blow is red, a machine is neither.
-func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: float, open: bool) -> void:
+func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: float, open: bool, call: String) -> void:
 	var disc := HEAD_DISC * swell
 	var middle := at - dir * (disc + _point_of(open) * swell)
-	if open:
+	if open and call == "hook":
+		BossSpot.draw_sign(self, Icons.shape("hook"), at - dir * HOOK_PX * 0.5, HOOK_PX, 1.0)
+	elif open:
 		for i in 2:
 			var tip := at - dir * OPEN_ARROWS * i
 			var arrow := PackedVector2Array([tip - dir * 9.0 + side * 15.0, tip, tip - dir * 9.0 - side * 15.0])
@@ -1453,7 +1468,7 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: f
 func _draw_mark(marker: Dictionary) -> void:
 	var rest: Rect2 = marker["box"]
 	if marker.here:
-		BossSpot.draw_here(self, rest.get_center(), rest.size.x * 0.5, (marker["color"] as Color).a, 1.0, 1.0 if marker.ring else 0.0)
+		BossSpot.draw_here(self, rest.get_center(), rest.size.x * 0.5, (marker["color"] as Color).a, 1.0, 1.0 if marker.ring else 0.0, Icons.shape("hook") if marker.call == "hook" else null)
 		return
 	var ink := Color(Palette.LEDGER_CREAM, (marker["color"] as Color).a)
 	var bob := 0.0 if UiTokens.reduced_motion else 3.0 * sin(SimClock.display_msec() * 0.001 * TAU * MARK_HZ)
