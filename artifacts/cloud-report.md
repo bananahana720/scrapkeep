@@ -664,3 +664,4 @@ mine-start6.log:LIFE END start 6 hull 100, dead at 58.2, first hit at 37.4, firs
 ```
 
 ## SCRIPT ERROR or "Solid contact" lines
+None.
