@@ -281,10 +281,12 @@ func _set_up() -> void:
 	_tin_rest.clear()
 	for tin: Node3D in _hub.yard.tins:
 		_tin_rest.append(tin.transform)
-	for figure: Node3D in _hub.crew_figures():
-		if figure.visible:
-			figure.visible = false
-			_hid.append(figure)
+	# Nobody is up yet, and no wish's post stands between the cup and the gate.
+	var wishes = _hub.root.get_node("Wishes")
+	for one: Node3D in _hub.crew_figures() + wishes.posts().keys().map(wishes.post_of):
+		if one.visible:
+			one.visible = false
+			_hid.append(one)
 	# Camp has six lamps and never a seventh: the one over the counter far off burns here instead.
 	_lamp = _hub.lamps.of("moss")
 	for key in LENT:

@@ -11,6 +11,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
+const Wishes := preload("res://src/core/camp_wishes.gd")
 
 const LAUNCH_S := 1.5
 
@@ -142,6 +143,18 @@ func _run() -> void:
 	_t.check("a button does too", _calls == 1)
 	_day.leave()
 	await process_frame
+
+	Wishes.bring_home(_game.ctx.profile, "pylon_engineer")
+	var stands = _hub.root.get_node("Wishes")
+	stands.settle()
+	var post: Node3D = stands.post_of("pylon_engineer")
+	_begin(3)
+	for i in 40:
+		_day.step(1.0 / 60.0)
+	_t.check("no wish's post stands in the picture", post != null and not post.visible)
+	_day.leave()
+	await process_frame
+	_t.check("it stands in Camp again afterwards", post.visible)
 
 	_t.check("cup and tins are back", [yard.cup.transform, yard.tins[0].transform, yard.tins[1].transform] == before
 		and yard.tins[0].visible and yard.tins[1].visible)
