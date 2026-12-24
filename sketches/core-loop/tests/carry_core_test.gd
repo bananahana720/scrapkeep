@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Shop := preload("res://src/build/shop.gd")
 const Companion := preload("res://src/core/companion.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 
 # Carry a core in SPIL-9 (docs/systems-audit/feature-fit.md, new mechanic 3; Andrew 11 Nov 2026
 # 19:24Z: one carried core, only into SPIL-9), in the running game as Rivet in calm:
@@ -17,6 +18,7 @@ const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 #   - the next stage entry turns the ride into one of that stage's cores (the gate counts it)
 #     and reseats the piece; that core cannot ride again, a Continue to that stage's entrance
 #     keeps it, and the stage after drops it;
+#   - a core rides out of every stage but the run's last, also when a run has more stages;
 #   - a death ends the ride: from the title SPIL-9 has both sockets and no stale piece returns.
 
 const RIVET := 1
@@ -122,6 +124,22 @@ func _run_checks() -> void:
 		"the arrived core: %s" % shop.stow_core()["reason"])
 	run.add_core("test", Vector3.ZERO)
 	_check("own core rides", run.can_stow_core(), "a core of this stage can still ride")
+
+	var here: int = run.stage
+	var table = _game.ctx.stages
+	_game.ctx.stages = ParkDefs
+	for beyond: bool in [false, true]:
+		ParkDefs.reset(ParkDefs.PARKS, beyond)
+		var open: Array[int] = []
+		for at in range(1, ParkDefs.COUNT + 1):
+			run.stage = at
+			if shop.stow_open():
+				open.append(at)
+		_check("every stage but the last", open == Array(range(1, ParkDefs.COUNT), TYPE_INT, "", null),
+			"%d stages in the run: open in %s" % [ParkDefs.COUNT, open])
+	ParkDefs.reset()
+	_game.ctx.stages = table
+	run.stage = here
 
 	# A Continue to this stage's entrance keeps the arrived core.
 	run.bonus_cores = 1
