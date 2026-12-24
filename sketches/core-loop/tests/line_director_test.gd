@@ -920,6 +920,13 @@ func _turn() -> void:
 		director.notice("turn", {"things": ["knocks"], "last_call": last})
 		_t.eq("the last call sits out no rest and is said at the gates" if last else "any other waits for both",
 			_play(director, 3.0, scene.merged({"free": false}, true)), ["turn"] if last else [])
+	var busy := scene.merged({"free": false, "free_fight": false, "free_marks": false, "fighting": true, "aloft": true}, true)
+	for held in [{}, {"speaking": true}, {"free_urgent": false}]:
+		director = _director(rows)
+		director.enter_place()
+		director.notice("turn", {"things": ["knocks"], "last_call": true})
+		_t.eq("the last call waits for nothing but words: %s" % held, _play(director, 0.1, busy.merged(held, true)),
+			["turn"] if held.is_empty() else [])
 
 
 # What the player has not seen is told, one answer an evening, the earliest first, once ever.

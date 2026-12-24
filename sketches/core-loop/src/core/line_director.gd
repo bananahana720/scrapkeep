@@ -283,7 +283,7 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 		# Only what is held waits through a quiet, and its wait has not started.
 		if hushed:
 			_waiting[moment].age = 0.0
-		elif _held_back(moment, scene):
+		elif _held_back(moment, scene) or _under_last_call(moment, scene):
 			_waiting[moment].held += delta
 		else:
 			_waiting[moment].age += delta
@@ -292,13 +292,17 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 			_waiting.erase(moment)
 	if hushed or not waiting():
 		return {}
-	var alone := _waiting.keys().filter(func(m): return MOMENTS[m].get("alone", false))
+	var alone := _waiting.keys().filter(_last_call)
+	if alone.is_empty():
+		alone = _waiting.keys().filter(func(m): return MOMENTS[m].get("alone", false))
 	var blocker := _blocker(scene, not alone.is_empty())
+	if blocker not in ["speaking", "hit"] and not scene.get("speaking", false) and alone.any(_last_call):
+		blocker = ""
 	# A boss does not sit out the rest after somebody's line, only its own gap, and neither does
 	# a moment that names the quiet it needs.
 	if blocker == "resting":
 		alone = _waiting.keys().filter(func(m): return MOMENTS[m].get("boss", false) \
-			or (MOMENTS[m].has("gap") and (_last_call(m) or _since_said >= float(MOMENTS[m].gap))))
+			or (MOMENTS[m].has("gap") and _since_said >= float(MOMENTS[m].gap)))
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
 	if blocker == "":
@@ -313,6 +317,12 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 
 func _last_call(moment: String) -> bool:
 	return _waiting[moment].detail.get("last_call", false)
+
+
+# A boss's first words wait until the last call has been read.
+func _under_last_call(moment: String, scene: Dictionary) -> bool:
+	return MOMENTS[moment].get("boss", false) and scene.get("speaking", false) \
+		and last_pick.get("detail", {}).get("last_call", false)
 
 
 # A patient moment's wait does not run while a fight, an opening still owed or a line on air holds it.
@@ -405,10 +415,12 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 				continue
 			var other_side := is_other_side(speaker)
 			var past: bool = rule.get("after_fight", false)
-			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side or _last_call(moment) else "free"))
+			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
+			if _last_call(moment):
+				room = "free_urgent"
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
-			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past):
+			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past or _last_call(moment)):
 				_waiting[moment].why = "fight"
 			else:
 				candidates.append(_ranked(row, moment, rule))

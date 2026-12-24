@@ -7,6 +7,9 @@ extends SceneTree
 #   walk    the park with the room
 #   rushed  that park left after a few seconds: a later one has it, before the last boss, in words that fit there
 #   door    that park rushed and the next two fought through without a pause: the way out of the last one has it
+#           soon after the Warden's fall
+#   hurry   the same, by a player who is through the last gate the moment it opens: it is read before the last boss
+#           strikes
 #   --only=sable   plays one pilot, --part=door one part
 #
 # PLANT --plant-no-room -> [sable, walk has the turn on the way]
@@ -25,12 +28,17 @@ const LIMIT_S := 420.0
 const RUSHED_S := 3.0
 const LAST_STAGE := 6
 const DOOR_FIGHT_S := 20.0
+const DOOR_WITHIN_S := 6.0
+const GATE_RUN_UP := 15.0
+const GATE_SPEED := 45.0
+const LIFT := 1.5
 # The walk is about the words: the ball outlives what the bot rolls into.
 const HULL := 99999.0
 
 var _t := T.new("turn_walk_test")
 var _game
 var _bot
+var _playing := false
 var _clock := 0.0
 
 
@@ -39,9 +47,10 @@ func _initialize() -> void:
 
 
 func _physics_process(delta: float) -> bool:
-	if _bot != null and _game.flow.in_play():
+	if _playing and _game.flow.in_play():
 		_clock += delta
-		_bot.tick(delta)
+		if _bot != null:
+			_bot.tick(delta)
 	return false
 
 
@@ -55,7 +64,7 @@ func _run() -> void:
 			part = word.trim_prefix("--part=")
 	for who in PILOTS:
 		if only in ["", who]:
-			for each in ["walk", "rushed", "door"]:
+			for each in ["walk", "rushed", "door", "hurry"]:
 				if part in ["", each]:
 					await _walk(who, each)
 	quit(_t.verdict())
@@ -84,14 +93,15 @@ func _walk(who: String, part: String) -> void:
 		lines.set_physics_process(false)
 	_clock = 0.0
 	_bot = bot
+	_playing = true
 	if part != "walk":
 		await _until(RUSHED_S)
 		_game.flow.enter_stage(STAGE + 1, Vector3.ZERO, false)
-	if part == "door":
+	if part in ["door", "hurry"]:
 		await _until(2.0 * RUSHED_S, true)
 		_game.flow.enter_stage(LAST_STAGE, Vector3.ZERO, false)
 		await _until(DOOR_FIGHT_S, true)
-		_t.eq("%s, door: nothing while the fights go on" % who, said, [])
+		_t.eq("%s, %s: nothing while the fights go on" % [who, part], said, [])
 		_game.events.pressure_changed.emit(0.0)
 		_game.flow.unseal()
 	var name := "%s, %s" % [who, part]
@@ -100,8 +110,13 @@ func _walk(who: String, part: String) -> void:
 	var up_from := -1.0
 	var stood := 0.0
 	var whole := INF
-	while _clock < LIMIT_S and stood < whole and bot.outcome == "" and _game.flow.state_name() != "boss":
+	var in_fight := false
+	var through := part != "hurry"
+	while _clock < LIMIT_S and stood < whole and bot.outcome == "" and not in_fight:
 		await process_frame
+		in_fight = _game.flow.state_name() == "boss" and not _game.flow.door_quiet()
+		if not through:
+			through = _through_the_gate()
 		var ball: Vector3 = _game.player.shown_position()
 		if room_at < 0.0 and Vector2(ball.x, ball.z).distance_to(MomentRows.TURN.at) <= float(MomentRows.TURN.within):
 			room_at = _clock
@@ -118,9 +133,15 @@ func _walk(who: String, part: String) -> void:
 				name, said.back(), _game.run.stage, up_from, up_from - from, room_at, ball.snappedf(1.0)])
 		stood = _clock - up_from
 	_bot = null
+	_playing = false
 	_t.check("%s has the turn on the way" % name, not said.is_empty(),
 		"%.0f s played, the room at %.1f s, stage %d, %s %s" % [_clock, room_at, _game.run.stage, _game.flow.state_name(), bot.outcome])
 	_t.check("%s: and it stands until it was read" % name, stood >= whole, "%.1f s of %.1f, begun %d times" % [stood, whole, said.size()])
+	if part in ["door", "hurry"]:
+		_t.check("%s: soon after the Warden's fall" % name, up_from >= 0.0 and up_from - from <= DOOR_WITHIN_S,
+			"%.1f s of %.1f" % [up_from - from, DOOR_WITHIN_S])
+	if part == "hurry":
+		_t.eq("%s: the last boss's door was reached" % name, _game.flow.state_name(), "boss")
 	_t.eq("%s: in words that %s" % [name, "belong to the room" if part == "walk" else "name no room"],
 		said.map(func(id): return _row(id).get("place", "")), said.map(func(_id): return _place(STAGE) if part == "walk" else ""))
 	_game.free()
@@ -129,6 +150,19 @@ func _walk(who: String, part: String) -> void:
 
 func _place(stage: int) -> String:
 	return String(_game.ctx.stages.of(stage).get("map", ""))
+
+
+# Sends the ball through the middle gate at full speed as soon as its bar is up.
+func _through_the_gate() -> bool:
+	var gates = _game.ctx.build.gates
+	var mid: int = gates.offers.size() >> 1
+	if not gates.is_open() or not gates.armed(mid):
+		return false
+	var gate: Dictionary = gates.offers[mid]
+	_bot = null
+	var from: Vector3 = gate.at - gate.facing * GATE_RUN_UP
+	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, LIFT), gate.facing * GATE_SPEED)
+	return true
 
 
 # Plays until the clock says so, with a fight that never lets go or without.

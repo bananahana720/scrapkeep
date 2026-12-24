@@ -57,6 +57,9 @@ const LOW_HULL := 0.3
 const PACK_M := 30.0
 # How long no machine has been near before the turn is asked for.
 const TURN_ALONE_S := 2.0
+# After the last Warden there is no later park: this long after the way out has opened, or once a gate is taken, the
+# turn waits for nothing but a fight and whoever else is speaking.
+const LAST_CALL_S := 2.0
 # The rest after the crew's hello while the pilot's first words are owed, in a player's first run.
 const FIRST_RUN_REST := 12.0
 
@@ -92,6 +95,7 @@ var _opening_ready := 0
 # Whether the pilot owes the turn, and for how long no machine has been near.
 var _turn_due := false
 var _alone := 0.0
+var _leaving := 0.0
 # The Warden whose dry spell is counted (by run and stage, so a retry keeps the count), the body
 # last seen for it and what that had left, the seconds by it without a dent, and whether it has
 # had its hint.
@@ -276,7 +280,7 @@ func step(delta: float) -> void:
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
 	_drawer.say_line(speaker, String(row.text), urgent, \
-		rule.get("after_fight", false) or rule.get("through_fight", false), rule.get("to_end", false))
+		rule.get("after_fight", false) or rule.get("through_fight", false) or _is_last_call(), rule.get("to_end", false))
 	_on_air = row if director.must_be_read(row, director.last_pick.moment) else {}
 	_up_for = 0.0
 	if Director.question(row) != "":
@@ -501,17 +505,32 @@ func _has_traces() -> bool:
 # nothing is near. A park further on takes it from a pilot whose words fit any park.
 func _watch_turn(delta: float) -> void:
 	_alone = 0.0 if _drawer.in_combat() or _machine_near() else _alone + delta
+	_leaving = _leaving + delta if _on_the_way_out() else 0.0
 	_turn_due = _turn_due or _turn_reached()
 	if not _turn_due or director.said_now("turn"):
 		return
 	var here := _zone() == MomentRows.TURN.zone or director.anywhere("turn", _pilot())
-	var state: String = _game.flow.state_name()
-	var leaving: bool = _zone() == MomentRows.TURN.door and state in ["gates", "launch"]
-	var quiet: bool = not _drawer.in_combat() if leaving else _alone >= TURN_ALONE_S and state != "boss"
-	if not here or not quiet or not _drawer.open_for_line(false, leaving):
+	var last: bool = _leaving >= LAST_CALL_S or _leaving > 0.0 and _game.flow.state_name() != "gates"
+	var quiet: bool = not _way_out_fought() if last else _alone >= TURN_ALONE_S and _game.flow.state_name() != "boss"
+	if not here or not quiet or not _drawer.open_for_line(last):
 		director.forget("turn")
-	elif not hushed() and (leaving or not director.is_waiting("turn")):
-		director.notice("turn", {"last_call": leaving})
+	elif not hushed() and (last or not director.is_waiting("turn")):
+		director.notice("turn", {"last_call": last})
+
+
+# From the last Warden's fall to the first blow of the last boss.
+func _on_the_way_out() -> bool:
+	var state: String = _game.flow.state_name()
+	return _zone() == MomentRows.TURN.door and (state in ["gates", "launch"] or state == "boss" and _game.flow.door_quiet())
+
+
+# A fight that is on now. The screen calls it one for some seconds longer, and on the way out those are all there is.
+func _way_out_fought() -> bool:
+	return not _on_the_way_out() or _game.flow.state_name() != "boss" and _machine_near()
+
+
+func _is_last_call() -> bool:
+	return director.last_pick.detail.get("last_call", false)
 
 
 func _turn_reached() -> bool:
@@ -533,6 +552,8 @@ func _watch_reading(delta: float) -> void:
 	if _on_air.is_empty():
 		return
 	_up_for += delta
+	if _is_last_call() and _way_out_fought():
+		_drawer.stand_down()
 	var up: bool = _drawer.still_up(String(_on_air.text))
 	if _up_for >= READ_S + READ_WORD_S * int(_on_air.words):
 		# One that stands to its end is heard when that has come.

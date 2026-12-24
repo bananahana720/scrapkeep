@@ -44,6 +44,7 @@ class Player extends RefCounted:
 class Flow extends RefCounted:
 	var boss := false
 	var state := "stage"
+	var quiet_door := false
 	var warden: Node3D
 
 	func engaged() -> bool:
@@ -54,6 +55,9 @@ class Flow extends RefCounted:
 
 	func state_name() -> String:
 		return "boss" if boss else state
+
+	func door_quiet() -> bool:
+		return quiet_door
 
 	func last_hit_source() -> String:
 		return "chaser"
@@ -114,6 +118,9 @@ class Drawer extends RefCounted:
 
 	func in_combat() -> bool:
 		return fighting
+
+	func stand_down() -> void:
+		up = 0.0
 
 
 class HurtLandings extends Watch:
@@ -573,23 +580,31 @@ func _turn() -> void:
 	_play(missed, 40.0, 0.1)
 	_t.eq("the next park has it, in words that fit any park", missed[2].lines, ["turn"])
 
-	# Hunted through the last two parks: the way from the open beacon to the boss's door is the last chance.
-	for state in ["stage", "gates", "launch"]:
+	# Hunted through the last two parks: the way from the last Warden to the first blow of the last boss is the last
+	# chance. The screen goes on calling it a fight for a while after the last machine.
+	for state in ["stage", "gates", "launch", "boss"]:
 		var hunted := _on_the_way("turn_hunted_" + state, "runner_gunner")
-		hunted[0].combat.spatial_hash.near = [{"kind": "chaser"}]
-		hunted[0].ctx.run.stage = 5
-		hunted[0].events.stage_entered.emit(5, false)
-		_play(hunted, 30.0, 0.1)
-		hunted[0].ctx.run.stage = 6
-		hunted[0].events.stage_entered.emit(6, false)
+		var near: Array = [{"kind": "chaser"}]
+		hunted[0].combat.spatial_hash.near = near
 		hunted[2].fighting = true
-		_play(hunted, 30.0, 0.1)
+		for stage in [5, 6]:
+			hunted[0].ctx.run.stage = stage
+			hunted[0].events.stage_entered.emit(stage, false)
+			_play(hunted, 30.0, 0.1)
 		hunted[0].flow.state = state
-		_play(hunted, 5.0, 0.1)
+		_play(hunted, 10.0, 0.1)
+		var out: bool = state in ["gates", "launch"]
 		_t.eq("not in a fight, state %s" % state, hunted[2].lines, [])
-		hunted[2].fighting = false
+		hunted[0].combat.spatial_hash.near = []
+		hunted[0].flow.quiet_door = true
 		_play(hunted, 1.0, 0.1)
-		_t.eq("and with a machine near only on the way out, state %s" % state, hunted[2].lines, [] if state == "stage" else ["turn"])
+		_t.eq("with the last machine gone, only on the way out, state %s" % state, hunted[2].lines, [] if state == "stage" else ["turn"])
+		if out:
+			hunted[0].combat.spatial_hash.near = near
+			_play(hunted, 10.0, 0.1)
+			hunted[0].combat.spatial_hash.near = []
+			_play(hunted, 10.0, 0.1)
+			_t.eq("a new fight takes it down, and it comes once more, state %s" % state, hunted[2].lines, ["turn", "turn"])
 	var bound := _on_the_way("turn_bound", "pylon_engineer", 5)
 	_play(bound, 60.0, 0.1)
 	_t.eq("words about the room stay there", bound[2].lines, [])
