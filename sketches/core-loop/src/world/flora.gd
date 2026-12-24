@@ -41,6 +41,7 @@ var _tips := {}		# species -> the highest point of its mesh, from its foot
 var _feet := {}		# species -> where each of its plants stands
 var _jobs: Array = []	# the planting still to do, in order: [what to go through, what to do with each]
 var _done := 0			# how many of the first job's are through
+var _pieces := 0		# how many pieces of work have been done in all
 var _hurried := false	# nothing may be left for a later frame
 var _reading := -1		# the worker task reading the stands
 var _asked := {}		# claims on background loads not yet taken
@@ -113,6 +114,25 @@ func planted() -> bool:
 	return _jobs.is_empty()
 
 
+func pieces_done() -> int:
+	return _pieces
+
+
+# Does the next piece of the planting and names it, or "" when nothing is left. A
+# piece that waits for a file is named and not done: see pieces_done().
+func step() -> String:
+	_drop_finished()
+	if _jobs.is_empty():
+		return ""
+	var each: Callable = _jobs[0][1]
+	var said: Variant = each.call(_jobs[0][0][_done])
+	if not (said is bool and not said):
+		_done += 1
+		_pieces += 1
+		_drop_finished()
+	return each.get_method()
+
+
 # Does all that is left, here and now.
 func finish() -> void:
 	_hurried = true
@@ -143,34 +163,41 @@ func _later(items: Array, each: Callable) -> void:
 	_jobs.append([items, each])
 
 
+func _drop_finished() -> void:
+	while not _jobs.is_empty() and _done >= (_jobs[0][0] as Array).size():
+		_jobs.pop_front()
+		_done = 0
+	if _jobs.is_empty():
+		_held.clear()
+
+
 func _work(until: int) -> void:
-	while not _jobs.is_empty():
-		var items: Array = _jobs[0][0]
-		if _done >= items.size():
-			_jobs.pop_front()
-			_done = 0
-			continue
-		if Time.get_ticks_usec() >= until:
+	while Time.get_ticks_usec() < until:
+		var before := _pieces
+		if step() == "" or _pieces == before:
 			return
-		var said: Variant = (_jobs[0][1] as Callable).call(items[_done])
-		if said is bool and not said:
-			return
-		_done += 1
-	_held.clear()
 
 
 func _read(path: String, ground: Callable, sky: float) -> void:
 	var read: Array = []
 	# High priority: finish() waits for this one, which must not stand behind loads.
 	_reading = WorkerThreadPool.add_task(_parse.bind(path, read), true, "plant stands")
-	_later([0], func(_first: int) -> bool:
-		if not _hurried and not WorkerThreadPool.is_task_completed(_reading):
-			return false
-		_end_reading()
-		var stands := above(read[0], ground, sky)
-		_ask_for(stands)
-		_plant(stands, ground, sky)
-		return true)
+	_later([read], _take_stands.bind(ground, sky))
+
+
+func _take_stands(read: Array, ground: Callable, sky: float) -> bool:
+	if not _hurried and not WorkerThreadPool.is_task_completed(_reading):
+		return false
+	_end_reading()
+	var kept: Array = []
+	_later(read[0], _keep.bind(ground, sky, kept))
+	_later([kept], _ask_for)
+	_later([kept], _plant.bind(ground, sky))
+	return true
+
+
+func _keep(stand: Array, ground: Callable, sky: float, kept: Array) -> void:
+	kept.append_array(above([stand], ground, sky))
 
 
 static func _parse(path: String, into: Array) -> void:
@@ -196,7 +223,7 @@ func _ask_for(stands: Array) -> void:
 		for sheet: String in [row.get("atlas", "w1_leaf"), row.get("bark", "w1_bark")]:
 			BackgroundLoads.claim(_asked, DIR + sheet + ".png")
 			BackgroundLoads.claim(_asked, DIR + sheet + "_n.png")
-	_later(_asked.keys(), _take)
+	_jobs.insert(1, [_asked.keys(), _take])
 
 
 func _take(path: String) -> bool:
@@ -416,8 +443,11 @@ func _plant(stands: Array, ground: Callable, sky: float) -> void:
 	_shed(stands, ground)
 	var cells := {}
 	_later(stands, _drape.bind(ground, sky, cells))
-	_later([cells], func(draped: Dictionary) -> void:
-		_jobs.insert(1, [draped.keys(), _lay.bind(self, draped, _litter_material())]))
+	_later([cells], _queue_litter)
+
+
+func _queue_litter(draped: Dictionary) -> void:
+	_jobs.insert(1, [draped.keys(), _lay.bind(self, draped, _litter_material())])
 
 
 func _stand_up(stand: Array, ground: Callable) -> void:
