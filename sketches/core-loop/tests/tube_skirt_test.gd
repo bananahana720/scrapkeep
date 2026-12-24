@@ -5,7 +5,10 @@ extends SceneTree
 # under the edge as it fits and is rolled in at three speeds, hands off and with the keys: pushed in with the jump, then
 # pushed back out. It is also rolled along the tube into both ends of every low stretch. None of them ends under the low
 # wall. Nothing of the rock that fills the space reaches into the bore. The named places let a ball out too.
-# `--tube ID`, `--speeds 0,5` and `--modes hands` cut the run down.
+# Nowhere under a bank or a low pipe is there room for a ball, counted on a grid, and no road of the park runs into the
+# fill.
+# PLANT --plant-hollow -> nothing is filled
+# `--tube ID`, `--speeds 0,5`, `--modes hands`, `--only-places` and `--only-room` cut the run down.
 
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -19,6 +22,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 const EVERY_M := 2.0
+const GRID_M := 0.75
 const SPEEDS := [0.0, 5.0, 15.0, 25.0]
 const OUT_S := 5.0
 # The wall is low where less than this is free below it: a ball is 2.1 m thick.
@@ -29,9 +33,13 @@ const JUMP_EVERY_S := 0.7
 const MODES := ["hands", "keys"]
 # Where a ball was seen or feared stuck by a ring mouth.
 const PLACES := [Vector2(-45.0, 318.0), Vector2(-43.0, 318.0), Vector2(-43.0, 320.0), Vector2(-41.0, 320.0),
-		Vector2(-46.0, 304.0), Vector2(-37.0, 328.0)]
+		Vector2(-46.0, 304.0), Vector2(-37.0, 328.0),
+		Vector2(-44.9, 367.4), Vector2(-36.61, 366.39),
+		Vector2(-39.0, 344.0), Vector2(-39.0, 346.0), Vector2(-39.0, 348.0)]
 const CELL_M := 0.5
 const OPEN_M := 14.0
+const ROLL_FROM_M := 8.0
+const ROLL_SPEEDS := [5.0, 15.0]
 
 
 var t := T.new("tube_skirt_test")
@@ -76,19 +84,91 @@ func _run() -> void:
 			await physics_frame
 		tube.build()
 		_tubes.append(tube)
+	if "--plant-hollow" in OS.get_cmdline_user_args():
+		for tube in _tubes:
+			if tube.has_node("Fill"):
+				tube.get_node("Fill").free()
 	await physics_frame
 	await physics_frame
+	var args := OS.get_cmdline_user_args()
 	for tube in _tubes:
+		_room_under(tube)
+	_roads()
+	for tube in _tubes:
+		if "--only-places" in args or "--only-room" in args:
+			break
 		_bore(tube)
 		await _under(tube, speeds, modes)
 	# The named places lie by the third ring tube.
-	if only == "" or only == "ring_tube_3":
+	if (only == "" or only == "ring_tube_3") and "--only-room" not in args:
 		await _places()
 	for tube in _tubes:
 		tube.free()
 	ball.free()
 	world.free()
 	quit(t.verdict())
+
+
+# Places of a 0.75 m grid where a ball would lie on the ground under a bank or a low pipe. Before the closed pipe
+# everything over such a ball is bank or trough; further in only what is low is counted, so an open way under a high
+# pipe is not.
+func _room_under(tube: WaterTube) -> void:
+	var way = tube.course
+	var space := world.get_world_3d().direct_space_state
+	var rect: Rect2 = way.bounds()
+	var found := 0
+	var some: Array[String] = []
+	for j in ceili(rect.size.y / GRID_M):
+		for i in ceili(rect.size.x / GRID_M):
+			var x := rect.position.x + i * GRID_M
+			var z := rect.position.y + j * GRID_M
+			var floor_y: float = terrain.height(x, z)
+			var at := Vector3(x, floor_y + Tuning.RADIUS + 0.05, z)
+			var up := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.UP * 7.0, Augments.WORLD_MASK))
+			if up.is_empty() or (up.collider as Node).get_parent() != tube or way.contains(at):
+				continue
+			if way.locate(at).x >= way.throat() and (up.position as Vector3).y - floor_y >= LOW_M:
+				continue
+			if _free(at):
+				found += 1
+				if some.size() < 4:
+					some.append(str(at.snappedf(0.1)))
+				var place: Vector3 = way.locate(at)
+				var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 3.0, Augments.WORLD_MASK))
+				print("FITS %s %s s %.1f across %.1f, %.2f m free, on %s" % [tube.name, str(at.snappedf(0.1)), place.x,
+						place.y, (up.position as Vector3).y - floor_y, "nothing" if down.is_empty() else str((down.collider as Node).name)])
+	print("ROOM %s: %d places under a bank or low pipe where a ball fits %s" % [tube.name, found, str(some)])
+	t.check("%s: no room for a ball under its bank or low pipe" % tube.name, found == 0, "%d, %s" % [found, str(some)])
+
+
+# No road of the park's rock runs where a ball would now meet the fill and nothing else.
+func _roads() -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_sinkhole.json"))
+	var lines: Array = []
+	for rock: Dictionary in park.rock_rows:
+		for road: Dictionary in rock.get("roads", []):
+			if road.has("points"):
+				lines.append(road.points)
+	var shape := SphereShape3D.new()
+	shape.radius = Tuning.RADIUS
+	var probe := PhysicsShapeQueryParameters3D.new()
+	probe.shape = shape
+	probe.collision_mask = Augments.WORLD_MASK
+	var shut: Array[String] = []
+	var tried := 0
+	for line: Array in lines:
+		for k in line.size() - 1:
+			var from := Vector2(line[k][0], line[k][1])
+			var to := Vector2(line[k + 1][0], line[k + 1][1])
+			for n in ceili(from.distance_to(to)):
+				var spot := from.move_toward(to, n)
+				probe.transform = Transform3D(Basis.IDENTITY, Vector3(spot.x, terrain.height(spot.x, spot.y) + Tuning.RADIUS + 0.05, spot.y))
+				var met := world.get_world_3d().direct_space_state.intersect_shape(probe, 8)
+				tried += 1
+				if not met.is_empty() and met.all(func(hit: Dictionary) -> bool: return hit.collider.name == "Fill"):
+					shut.append(str(spot.round()))
+	print("ROADS %d places tried, %d shut by the fill %s" % [tried, shut.size(), str(shut.slice(0, 6))])
+	t.check("no road runs into the fill", shut.is_empty(), str(shut.slice(0, 6)))
 
 
 func _arg(name: String) -> String:
@@ -156,45 +236,118 @@ func _under(tube: WaterTube, speeds: Array, modes: Array) -> void:
 	t.check("%s: no ball stays under the tube" % tube.name, held.is_empty(), "%d of %d, %s" % [held.size(), trials, str(held.slice(0, 4))])
 
 
-# From each named place a ball gets five metres away on every one of eight keys, pushed back the other way if the first
-# push meets a wall. A place with no room for a ball, or with none open to the ground around it, holds nobody.
+# From each named place a ball gets away on every one of eight keys, and no ball that rolls there is caught. A place with
+# no room for a ball, or a hollow shut in under a tube, holds nobody.
 func _places() -> void:
 	for place: Vector2 in PLACES:
+		var rolled: Vector2i = await _rolled_in(place)
+		print("ROLLED %s: %d balls reached it, %d caught" % [str(place), rolled.x, rolled.y])
+		t.check("no ball that rolls to %s is caught" % str(place), rolled.y == 0, str(rolled))
 		var at := _set_down(place)
-		if at == Vector3.INF or not _open(at):
-			print("PLACE %s: no room for a ball there" % str(place))
+		if at == Vector3.INF:
+			print("PLACE %s: no room for a ball there, rock or bore fills it" % str(place))
 			continue
-		var got := 0
-		for k in 8:
-			var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 8.0)
-			ball.reset_to(at)
-			var most := 0.0
-			for way_now: Vector3 in [way, -way]:
-				for tick in int(Engine.physics_ticks_per_second * PUSH_S):
-					_keys(way_now, tick)
-					await physics_frame
-					var off := ball.shown_position() - at
-					most = maxf(most, Vector2(off.x, off.z).length())
-				if most >= 5.0:
-					break
-			if most >= 5.0:
-				got += 1
-		ball.source.hold = {}
+		var open := _open(at)
+		t.check("the place %s is not a closed room a ball fits in" % str(place), open, str(at.snappedf(0.1)))
+		if not open:
+			continue
+		var got := await _ways_out(at)
+		if got < 8:
+			await _touches(at)
 		print("PLACE %s: %d of 8 pushed balls got away, set %.1f m over the ground" % [str(place), got,
 				at.y - _ground(at) - Tuning.RADIUS])
 		t.check("the place %s lets a ball out" % str(place), got == 8, "%d of 8" % got)
 
 
-# The lowest free place for a ball over a spot, outside every bore. INF if there is none within four metres.
+# What a ball left at a place rests on, for the reading of a red.
+func _touches(at: Vector3) -> void:
+	ball.reset_to(at)
+	for tick in Engine.physics_ticks_per_second * 2:
+		await physics_frame
+	var rests := ball.shown_position()
+	var found: Array[String] = []
+	var space := world.get_world_3d().direct_space_state
+	for k in 26:
+		var way := Vector3(k % 3 - 1, floori(k / 3.0) % 3 - 1, floori(k / 9.0) - 1).normalized()
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(rests, rests + way * (Tuning.RADIUS + 0.15), Augments.WORLD_MASK))
+		if not hit.is_empty():
+			var body: Node = hit.collider
+			var line := "%s/%s normal %s" % [body.get_parent().name, body.name, str((hit.normal as Vector3).snappedf(0.1))]
+			if not found.has(line):
+				found.append(line)
+	print("TOUCH ball rests at %s, %.1f m over the ground: %s" % [str(rests.snappedf(0.1)), rests.y - _ground(rests) - Tuning.RADIUS, str(found)])
+
+
+# On the highest thing under a spot that is below the pipe, never under a bank's thin skin. INF if a ball does not fit
+# there, in the open or above it.
 func _set_down(place: Vector2) -> Vector3:
 	var floor_y := _ground(Vector3(place.x, 0.0, place.y))
+	var from := Vector3(place.x, floor_y + 8.0, place.y)
+	for one: WaterTube in _tubes:
+		var at: Vector3 = one.course.locate(Vector3(place.x, floor_y, place.y))
+		if at.x > one.course.throat() and at.x < one.course.total - one.course.return_m \
+				and absf(at.y) < one.course.half(at.x).x:
+			for point: Vector3 in one.course.ring(at.x):
+				if point.y < from.y and Vector2(point.x - place.x, point.z - place.y).length() < 1.5:
+					from.y = maxf(point.y - 0.05, floor_y + 0.1)
+	var space := world.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 12.0, Augments.WORLD_MASK))
+	var rests: float = maxf(floor_y, (hit.position as Vector3).y if not hit.is_empty() else floor_y)
 	var lift := 0.05
-	while lift < 4.0:
-		var at := Vector3(place.x, floor_y + Tuning.RADIUS + lift, place.y)
+	while lift < 1.5:
+		var at := Vector3(place.x, rests + Tuning.RADIUS + lift, place.y)
 		if _free(at) and not _tubes.any(func(one: WaterTube) -> bool: return one.course.contains(at)):
 			return at
 		lift += 0.1
 	return Vector3.INF
+
+
+# Balls rolled at a named place from all round it, hands off. `reached` is how many came within 1.5 m, `caught` how many
+# came to rest there and could not be pushed away again.
+func _rolled_in(place: Vector2) -> Vector2i:
+	var found := Vector2i.ZERO
+	var spot := Vector3(place.x, 0.0, place.y)
+	for k in 8:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 8.0)
+		var start := _set_down(Vector2(place.x, place.y) - Vector2(way.x, way.z) * ROLL_FROM_M)
+		if start == Vector3.INF:
+			continue
+		for speed: float in ROLL_SPEEDS:
+			ball.source.hold = {}
+			ball.reset_to(start, way * speed)
+			var near := false
+			var at := start
+			for tick in int(Engine.physics_ticks_per_second * OUT_S):
+				await physics_frame
+				at = ball.shown_position()
+				near = near or Vector2(at.x - spot.x, at.z - spot.z).length() < 1.5
+			if not near:
+				continue
+			found.x += 1
+			if Vector2(at.x - spot.x, at.z - spot.z).length() < 2.5 and await _ways_out(at) == 0:
+				found.y += 1
+	return found
+
+
+# On how many of eight keys a ball at `at` gets five metres away, pushed back the other way if the first push meets a wall.
+func _ways_out(at: Vector3) -> int:
+	var got := 0
+	for k in 8:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 8.0)
+		ball.reset_to(at)
+		var most := 0.0
+		for way_now: Vector3 in [way, -way]:
+			for tick in int(Engine.physics_ticks_per_second * PUSH_S):
+				_keys(way_now, tick)
+				await physics_frame
+				var off := ball.shown_position() - at
+				most = maxf(most, Vector2(off.x, off.z).length())
+			if most >= 5.0:
+				break
+		if most >= 5.0:
+			got += 1
+	ball.source.hold = {}
+	return got
 
 
 func _free(at: Vector3) -> bool:
