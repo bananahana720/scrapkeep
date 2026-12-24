@@ -713,7 +713,7 @@ func _step_extra(step: Dictionary) -> Node3D:
 			holder.add_child(crafted)
 			# A part on its own way to the ball, taken from an open cache or a guard at full speed.
 			for part_id in ["stat"] + Hunts.parts():
-				holder.add_child(PairSeat.loose_view(part_id))
+				holder.add_child(PairSeat.flying_view(part_id))
 			ParkProps.warm_finishes(holder, crafted.mesh, step.get("map", ""))
 			InkOutline.apply(crafted, "pilot")
 			for rarity in ["rare", "relic"]:

@@ -699,7 +699,7 @@ func setup(game_ref, menu_profile = null) -> void:
 			progress.story_chapter_punched.connect(_on_story_chapter_punched)
 	game.opening.turned.connect(_on_turned)
 	_connect_toasts(game.events)
-	game.events.part_gained.connect(func(part_id: String, source: String):
+	SignalWire.listen_part_shown(game.events, func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
 				_name_part(part_id)

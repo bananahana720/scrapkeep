@@ -156,11 +156,15 @@ const RULES := {
 
 const PICKUP_REACH := 1.7
 const PICKUP_HEIGHT := 3.0
-# A part taken in passing flies to the ball: how long, how high its arc is, and its size at both ends.
+# A part taken in passing flies to the ball: how long, how high its arc is, how far over the ball's middle it lands,
+# and its size at both ends. The band behind it is this long at most, short of the camera, and goes out this fast.
 const PICKUP_FLY_S := 0.3
-const PICKUP_FLY_RISE := 1.6
-const PICKUP_FLY_SIZE := 2.4
-const PICKUP_FLY_SMALL := 0.8
+const PICKUP_FLY_RISE := 1.8
+const PICKUP_FLY_TOP := 1.2
+const PICKUP_FLY_FROM := 2.0
+const PICKUP_FLY_TO := 2.6
+const PICKUP_BAND_M := 4.5
+const PICKUP_BAND_FADE_S := 0.15
 const RING_RISE_M := 10.0
 const RING_SLOPE := 0.45
 const SITE_PAD_M := 20.0
@@ -3402,6 +3406,7 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 		s.pickup_taken = true
 		if _open_through(s):
 			_fly_to_ball(s, at)
+			ctx.events.part_on_its_way_s = PICKUP_FLY_S
 		s.pickup.queue_free()
 		s.pickup = null
 		if s.rule.has("bundle") or not s.pickup_parts.is_empty():
@@ -3409,6 +3414,7 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 				ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
 		else:
 			ctx.run.add_part(_paid(s, s.pickup_part), String(s.rule["pay"]["source"]))
+		ctx.events.part_on_its_way_s = 0.0
 		_pay_scrap(s, at)
 		_remember(s, true, at)
 		if s.rule.has("bundle"):
@@ -3438,20 +3444,27 @@ func _rolled_past_part(s: Site, was: Vector3, ball: Vector3) -> bool:
 
 
 # The part is the player's already; this is its picture. Measured from the ball, so it keeps up at any speed, and
-# upright across the lane, so the camera behind the ball sees its shape.
+# upright across the lane, so the camera behind the ball sees its shape. It comes down on the top of the ball.
 func _fly_to_ball(s: Site, at: Vector3) -> void:
 	var part_id := s.pickup_part
-	var view := PairSeat.loose_view(part_id)
+	var view := PairSeat.flying_view(part_id)
 	s.add_child(view)
-	var away: Vector3 = at - ctx.build.arrival_point(part_id)
+	var seat := Vector3.ZERO if ctx.build.arrival_point(part_id) != ctx.player.shown_position() else Vector3.UP * PICKUP_FLY_TOP
+	var away: Vector3 = at - ctx.build.arrival_point(part_id) - seat
 	var upright := s.global_basis * Basis(Vector3.RIGHT, PI * 0.5)
-	var show := func(t: float) -> void:
+	var show := func(seconds: float) -> void:
+		var t := minf(seconds / PICKUP_FLY_S, 1.0)
 		var near := smoothstep(0.0, 1.0, t)
-		view.global_transform = Transform3D(upright * lerpf(PICKUP_FLY_SIZE, PICKUP_FLY_SMALL, near),
-			ctx.build.arrival_point(part_id) + away * (1.0 - near) + Vector3.UP * sin(t * PI) * PICKUP_FLY_RISE)
+		var here: Vector3 = ctx.build.arrival_point(part_id) + seat + away * (1.0 - near) + Vector3.UP * sin(t * PI) * PICKUP_FLY_RISE
+		var left := 1.0 - clampf((seconds - PICKUP_FLY_S) / PICKUP_BAND_FADE_S, 0.0, 1.0)
+		PairSeat.fly_at(view, upright * lerpf(PICKUP_FLY_FROM, PICKUP_FLY_TO, near), here,
+			here + (at - here).limit_length(PICKUP_BAND_M) * left)
+		if t == 1.0:
+			PairSeat.land(view)
 	show.call(0.0)
+	var whole := PICKUP_FLY_S + PICKUP_BAND_FADE_S
 	var fly := view.create_tween()
-	fly.tween_method(show, 0.0, 1.0, PICKUP_FLY_S)
+	fly.tween_method(show, 0.0, whole, whole)
 	fly.tween_callback(view.queue_free)
 
 

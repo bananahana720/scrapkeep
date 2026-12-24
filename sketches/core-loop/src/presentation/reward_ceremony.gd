@@ -112,7 +112,7 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	_embers.draw.connect(_draw_handoff)
 	view.add_child(_embers)
 	var events = ctx.events
-	events.part_gained.connect(_on_part_gained)
+	SignalWire.listen_part_shown(events, _on_part_gained)
 	if events.has_signal("maker_set_completed"):
 		events.maker_set_completed.connect(_on_maker_set)
 	events.run_started.connect(func(_class_id: String): _reset(true))

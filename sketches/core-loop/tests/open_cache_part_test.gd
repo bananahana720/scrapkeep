@@ -28,6 +28,7 @@ var _src := Intent.Scripted.new()
 var _spec := {}
 var _lane := Transform3D.IDENTITY
 var _gained := 0
+var _shown := 0
 
 
 func _initialize() -> void:
@@ -50,6 +51,7 @@ func _run() -> void:
 	await _ticks(3)
 	_game.run.set_max_hp(99999.0)
 	_game.events.part_gained.connect(func(_id: String, source: String): _gained += int(source == "activity_cache"))
+	SignalWire.listen_part_shown(_game.events, func(_id: String, source: String): _shown += int(source == "activity_cache"))
 	for one in _game.ctx.terrain.map().activity_sites:
 		if String(one.row) == ROW:
 			_spec = one.duplicate(true)
@@ -77,8 +79,11 @@ func _rides(hz: int) -> void:
 		_t.check("%d Hz: %+.0f m beside the middle, the part is taken once" % [hz, aside], s.done and got.parts == 1 and got.z < -Activities.WALL_DEPTH,
 			"%d parts, ball ends %.1f m on" % [got.parts, -got.z])
 		if aside == 5.0:
-			_t.check("%d Hz: the part flies to the ball and is gone" % hz, got.flew and got.nearest < 2.0 and got.fly_s <= Activities.PICKUP_FLY_S + 0.1,
+			_t.check("%d Hz: the part flies to the ball and is gone" % hz, got.flew and got.nearest < 2.0 and got.fly_s <= Activities.PICKUP_FLY_S + Activities.PICKUP_BAND_FADE_S + 0.1,
 				"flew %s, %.2f s, ended %.1f m from the ball" % [got.flew, got.fly_s, got.nearest])
+			_t.check("%d Hz: a band behind it shows where it comes from" % hz, got.band > 1.0, "%.1f m long" % got.band)
+			_t.check("%d Hz: the part is held at once, its show waits for the arrival" % hz,
+				got.held_s >= 0.0 and absf(got.shown_s - got.held_s - Activities.PICKUP_FLY_S) < 0.06, "held at %.2f s, shown at %.2f s" % [got.held_s, got.shown_s])
 
 	_stand([])
 	await _ticks(2)
@@ -163,8 +168,9 @@ func _put(local: Vector3, speed: float) -> void:
 # Rolls straight from `from` for `seconds` after the ball has passed the line through the part. `turn_at` sends it back.
 func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> Dictionary:
 	_gained = 0
+	_shown = 0
 	await _put(from, speed)
-	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0, "flew": false, "fly_s": 0.0, "nearest": INF}
+	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0, "flew": false, "fly_s": 0.0, "nearest": INF, "band": 0.0, "held_s": -1.0, "shown_s": -1.0}
 	var hz := Engine.physics_ticks_per_second
 	var side := 0.0
 	var turned := false
@@ -184,6 +190,13 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 			out.flew = true
 			out.fly_s += 1.0 / hz
 			out.nearest = part.global_position.distance_to(_game.player.shown_position())
+			var band: Node3D = part.get_node("Band")
+			if band.visible:
+				out.band = maxf(out.band, band.global_basis.y.length())
+		if out.held_s < 0.0 and _gained > 0:
+			out.held_s = float(tick) / hz
+		if out.shown_s < 0.0 and _shown > 0:
+			out.shown_s = float(tick) / hz
 		out.z = ball.z
 	out.parts = _gained
 	out.speed = _game.player.planar_velocity().length()
