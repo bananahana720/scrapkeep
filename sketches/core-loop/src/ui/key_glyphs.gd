@@ -54,7 +54,6 @@ const PULL_EMPTIES_S := 0.4
 # It stands at the thing while that is this far inside the picture, and beside the ball while not.
 const PULL_ENTERS := 90.0
 const PULL_LEAVES := 40.0
-const PULL_KEPT := 1.1
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
 const WORDED := [LETGO, PULL, "recall", "bail"]
 const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus"}
@@ -574,8 +573,8 @@ func _read_pull(delta: float) -> Dictionary:
 	var cam: Camera3D = game.camera.cam
 	var room := cam.get_viewport().get_visible_rect().grow(-(PULL_LEAVES if _pull_seen else PULL_ENTERS))
 	_pull_seen = _pull_at.is_finite() and not cam.is_position_behind(_pull_at) and room.has_point(cam.unproject_position(_pull_at))
-	var reach: float = game.player.grapple_range() * (PULL_KEPT if _pull_near else 1.0)
-	_pull_near = _pull["there"] and game.player.shown_position().distance_to(_pull_at) <= reach
+	# Before the hook is in, the key stands there only while a press would take that place.
+	_pull_near = _pull["there"] and is_same(game.player.kit.aim.get("body"), warden)
 	if _pull_done <= 0.0 and (_pull["times"] >= PULL_LEARNED or not (_pull["on"] or _pull_lost > 0.0 or (_pull_near and _pull_seen))):
 		return {}
 	var word := ""

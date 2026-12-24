@@ -632,6 +632,11 @@ func held_pull(w) -> Dictionary:
 			"times": pulls_done}
 
 
+# The wheel, or the mouth while it stands open: wherever plate_targets() has its mark and a line would hold.
+func marks_hook(w) -> bool:
+	return w.harpoon_anchor and w.hp > 0.0 and not _line_on(w)
+
+
 func _line_on(warden) -> bool:
 	var target = warden.target
 	var kit = target.get("kit") if target != null else null

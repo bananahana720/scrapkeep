@@ -564,6 +564,11 @@ func draws_hook() -> bool:
 	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
 
 
+# Its fight has marked the place where the hook belongs now, and the hook can use it. See Harpoon._marked_first().
+func marks_hook() -> bool:
+	return mount_driver != null and mount_driver.has_method("marks_hook") and mount_driver.marks_hook(self)
+
+
 # In such a fight the ball rolls right through the Warden, so a hook on it never turns the ball.
 func hook_keeps_line() -> bool:
 	return mount_driver != null and mount_driver.has_method("laid_open")
