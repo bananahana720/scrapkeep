@@ -47,6 +47,7 @@ const WATCHING := ["notice", "windup", "strike", "crouch", "lean", "hop", "open"
 # It looks a little over the ball, at whoever sits behind it.
 const LOOK_OVER := 1.6
 # Its lamp burns red in these, and this fast it gets there and back, in parts per second.
+# A dazed one goes out at the quicker of the two, so no red outlasts the blow that was called off.
 const RED := ["gather", "windup", "strike"]
 const LAMP_RATE := Vector2(14.0, 5.0)
 # A kind that throws has a pose "release". So far along the wind-up its arm starts up from behind,
@@ -457,8 +458,9 @@ func _physics_process(delta: float) -> void:
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
 	_turn_head(delta)
-	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
-	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
+	var dazed := _is_dazed()
+	var red := -1.0 if dazed else (1.0 if _pose in RED else 0.0)
+	_burn(move_toward(_lamp, red, (LAMP_RATE.x if dazed or red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
 	_hold_still(delta)
