@@ -1,7 +1,7 @@
 extends RefCounted
 # The way of a machine that cannot see the ball round whatever hides it, or round a loose thing it only pushes
-# against. It closes in on the ball as it goes round, to the side where it sees the ball first; where that is
-# blocked it keeps to a ring round the ball, or to one further out. With no way round it walks as it would have.
+# against. It goes along a ring round the ball, to the side where it sees the ball first, and closes in on the way
+# where its whole body fits through. Where the ring is blocked it takes one further out. With no way round it walks as it would have.
 # It goes the whole way, past the first glimpse: a machine that turned back to its own walk at the edge would step
 # behind it again, and never see long enough to strike.
 
@@ -12,10 +12,13 @@ const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 
 const TURN := TAU / 16.0
 const TURNS := 8
-# How much further out than now a way runs, and how far it closes in with each turn.
-const WAYS := [[0.0, 2.4], [0.0, 0.0], [3.0, 0.0], [6.0, 0.0]]
-# It closes in no further than this, or than the machine likes to stand.
+# How much further out than now a way runs.
+const OUT_M := [0.0, 3.0, 6.0]
+# How far it closes in with each turn, down to this far from the ball or to where the machine likes to stand.
+const CLOSES_M := 2.4
 const CLOSE_M := 6.0
+# So high over the ground the body is tried for room, or every bump would stop it.
+const LIFT_M := 0.4
 # A ring no nearer than this, so that a machine at the ball does not turn on the spot.
 const NEAREST_M := 4.0
 const THERE_M := 1.0
@@ -23,7 +26,7 @@ const THERE_M := 1.0
 const KEEP_S := 1.0
 # One that sees the ball again lets the rest of the way be when the ball has rolled this far since.
 const ROLLED_M := 3.0
-# Pushing against a loose thing this long, it goes round it.
+# Pushing against a loose thing this long, it goes round it. On a way it then stops closing in.
 const PUSHES_S := 0.5
 # For this long after it was blind it does not wander back out of sight of a slow ball, and looks this far ahead.
 const WARY_S := 4.0
@@ -53,10 +56,10 @@ func steer(unit: Node3D, ball: Vector3, desired: Vector3, pace: float) -> Vector
 	if OnTheHook.holds(unit) or (sees and _flat(ball - _ball_then).length() > ROLLED_M and not _way.is_empty()):
 		_way.clear()
 		return desired
-	var held_up := pushes and _way.is_empty() and frame - _pushes_since >= _ticks(PUSHES_S)
+	var held_up := pushes and frame - _pushes_since >= _ticks(PUSHES_S)
 	if frame >= _until and (not sees or held_up):
 		_until = frame + _ticks(KEEP_S)
-		_way = _find(unit, ball, sees)
+		_way = _find(unit, ball, sees, not held_up)
 		_ball_then = ball
 	while not _way.is_empty() and _flat(_way[0] - unit.global_position).length() <= THERE_M:
 		_way.pop_front()
@@ -93,14 +96,14 @@ func _in_sight(unit: Node3D, ball: Vector3, desired: Vector3) -> Vector3:
 
 
 # One that `sees` the ball and is only held up needs a spot with a free walk to the ball.
-static func _find(unit: Node3D, ball: Vector3, sees: bool) -> Array[Vector3]:
+static func _find(unit: Node3D, ball: Vector3, sees: bool, closes: bool) -> Array[Vector3]:
 	# Two that are hidden by the same thing part to either side when both ways are as long.
 	var number: int = unit.lod_slot_id() if unit.has_method("lod_slot_id") else unit.get_index()
 	var first := 1.0 if number % 2 == 0 else -1.0
-	for out: Array in WAYS:
+	for out: float in OUT_M:
 		var best: Array[Vector3] = []
 		for side: float in [first, -first]:
-			var way := _along(unit, ball, out[0], out[1], side, sees)
+			var way := _along(unit, ball, out, side, sees, closes)
 			if not way.is_empty() and (best.is_empty() or way.size() < best.size()):
 				best = way
 		if not best.is_empty():
@@ -109,31 +112,37 @@ static func _find(unit: Node3D, ball: Vector3, sees: bool) -> Array[Vector3]:
 
 
 # The points on the way round up to the first that will do; empty when something blocks the way there.
-static func _along(unit: Node3D, ball: Vector3, out: float, closes: float, side: float, sees: bool) -> Array[Vector3]:
+static func _along(unit: Node3D, ball: Vector3, out: float, side: float, sees: bool, closes: bool) -> Array[Vector3]:
 	var way: Array[Vector3] = []
 	var at := unit.global_position
 	var off := _flat(at - ball)
 	var own := atan2(off.x, off.z)
 	var far := maxf(off.length(), NEAREST_M) + out
 	var likes = unit.get("keep_near")
-	var close := minf(far, maxf(CLOSE_M, float(likes) if likes != null else 0.0))
-	var spot := func(turns: float) -> Vector3:
-		var yaw := own + side * turns * TURN
-		var r := maxf(close, far - closes * turns) if closes > 0.0 else far
-		return Vector3(ball.x + sin(yaw) * r, at.y, ball.z + cos(yaw) * r)
+	var close := maxf(CLOSE_M, float(likes) if likes != null else 0.0)
 	for step in range(1, TURNS + 1):
-		var next: Vector3 = spot.call(step)
+		var nearer := maxf(close, far - CLOSES_M)
+		if closes and out == 0.0 and nearer < far and _fits(unit, at, _spot(ball, own + side * step * TURN, nearer, at.y)):
+			far = nearer
+		var next := _spot(ball, own + side * step * TURN, far, at.y)
 		next.y = WaitingPlaces.walked(unit, at, next)
 		if next.y == INF:
 			return []
 		if _will_do(unit, next, ball, sees):
-			var sooner: Vector3 = spot.call(step - 0.5)
-			sooner.y = next.y
-			way.append(sooner if _will_do(unit, sooner, ball, sees) else next)
+			var sooner := _spot(ball, own + side * (step - 0.5) * TURN, far, next.y)
+			way.append(sooner if _will_do(unit, sooner, ball, sees) and _fits(unit, at, sooner) else next)
 			return way
 		way.append(next)
 		at = next
 	return []
+
+
+static func _spot(ball: Vector3, yaw: float, far: float, high: float) -> Vector3:
+	return Vector3(ball.x + sin(yaw) * far, high, ball.z + cos(yaw) * far)
+
+
+static func _fits(unit: Node3D, from: Vector3, to: Vector3) -> bool:
+	return not unit.test_move(Transform3D(unit.global_basis, from + Vector3.UP * LIFT_M), to - from)
 
 
 # Seen from both shoulders, so that the machine can also go for the ball from there.
@@ -143,7 +152,8 @@ static func _will_do(unit: Node3D, at: Vector3, ball: Vector3, sees: bool) -> bo
 	if not AttackBudget.sees_from(unit, at + across) or not AttackBudget.sees_from(unit, at - across):
 		return false
 	var walk := to_ball.normalized() * maxf(0.0, to_ball.length() - CLOSE_M)
-	return not sees or WaitingPlaces.walked(unit, at, at + walk) != INF
+	return not sees or [Vector3.ZERO, across, -across].all(func(beside: Vector3) -> bool:
+		return WaitingPlaces.walked(unit, at + beside, at + beside + walk) != INF)
 
 
 static func _ticks(seconds: float) -> int:
