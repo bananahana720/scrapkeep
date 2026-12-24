@@ -54,6 +54,7 @@ const RUN_UP := 8.0
 const HELD_M := 3.0
 const PARK_LANDINGS := 160
 const GREAT_EVERY_S := 0.5
+const HEIGHTS_M := 3.0
 # A ball set this far into a slope is pushed out of it by the first step. Deeper counts as inside.
 const GRAZE_M := 0.25
 # A search that finds this share of its columns empty has looked past the floor and proves nothing.
@@ -198,7 +199,7 @@ func _next_phase(row: Dictionary, phase: int) -> void:
 		var w = game.flow.warden
 		if not w.receive_strike():
 			_take_piece(w)
-		player.reset_to(_floor_middle(row) + Vector3(14.0, 2.0, 0.0))
+		player.reset_to(game.ctx.terrain.drop_point(row["at"].x + 14.0, row["at"].y))
 	await _seconds(0.3)
 
 
@@ -219,9 +220,33 @@ func _take_piece(w) -> void:
 		w.close_guard()
 
 
+# The ground's heights over a park's fight, lowest first. Its middle can be the bottom of a shaft.
+func _heights(row: Dictionary) -> Array[float]:
+	var out: Array[float] = []
+	var n := ceili(row["radius"] / HEIGHTS_M)
+	for ix in range(-n, n + 1):
+		for iz in range(-n, n + 1):
+			var off := Vector2(ix, iz) * HEIGHTS_M
+			if off.length() <= row["radius"]:
+				out.append(game.ctx.terrain.height(row["at"].x + off.x, row["at"].y + off.y))
+	out.sort()
+	return out
+
+
+func _scan(row: Dictionary, middle: Vector3) -> void:
+	var top := middle.y
+	var bottom := middle.y
+	if not row.has("world"):
+		var heights := _heights(row)
+		top = heights[-1]
+		bottom = heights[0]
+	ground.scan(top + row["above"], bottom - row["below"])
+
+
 func _floor_middle(row: Dictionary) -> Vector3:
 	if not row.has("world"):
-		return game.ctx.terrain.drop_point(row["at"].x, row["at"].y, 0.0)
+		var heights := _heights(row)
+		return Vector3(row["at"].x, heights[heights.size() / 2], row["at"].y)
 	var module = _fight(row)
 	if row["id"] == "brindle":
 		return module.arena.global_position
@@ -360,7 +385,7 @@ func _pockets(row: Dictionary, where: String, middle: Vector3) -> void:
 	if T.plant_active("--plant-pocket"):
 		_plant_pocket(middle)
 		await _seconds(0.1)
-	ground.scan(middle.y + row["above"], middle.y - row["below"])
+	_scan(row, middle)
 	var found := ground.suspects(middle + Vector3(14.0, 1.0, 0.0))
 	var counts := {}
 	for row_found in found:
@@ -460,7 +485,7 @@ func _silence(row: Dictionary, where: String, middle: Vector3) -> void:
 	if T.plant_active("--plant-silence"):
 		_fight(row).process_mode = Node.PROCESS_MODE_DISABLED
 	if ground.spots.is_empty():
-		ground.scan(middle.y + row["above"], middle.y - row["below"])
+		_scan(row, middle)
 	var quiet := 0
 	var longest := 0.0
 	var places := _stands(row, middle)
