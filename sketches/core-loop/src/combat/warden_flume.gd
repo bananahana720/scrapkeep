@@ -123,10 +123,6 @@ func install(w) -> void:
 		w.fleet.ctx.camera.frame_above_ball(w)
 	if w.fleet != null:
 		w.fleet.ctx.flow.beacon.retire_ring()
-		# Two ground tiles meet right under the pump, and every ride goes over that line twice a turn. From here on the body
-		# Tile6_7 carries the ground of Tile6_8 too, which stays behind empty.
-		var land = w.fleet.ctx.terrain
-		land.park_ground(land.stage).join_tiles(Vector2(w.home.x, w.home.z), Swing.RIM)
 	_stand(w)
 	_offer(w, true)
 
