@@ -40,6 +40,11 @@ func _run() -> void:
 		await physics_frame
 	var spots := _spots(game)
 	t.eq("the park has open, straight ground on its tile lines", spots.size(), SPOTS)
+	var corner := _corner(game)
+	t.check("and over a corner where four tiles meet", not corner.is_empty())
+	if corner.is_empty():
+		quit(t.verdict())
+		return
 	var was := Engine.physics_ticks_per_second
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -55,6 +60,8 @@ func _run() -> void:
 				worst = lift
 				where = str(spot[0])
 		t.check("%d Hz: the ball never hops on a line" % hz, hops == 0, "%d of %d, at most %.3f m at %s" % [hops, spots.size(), worst, where])
+		var lifted: float = await _lift(game, corner[0], corner[1], hz)
+		t.check("%d Hz: nor on a corner of four tiles" % hz, lifted <= LIFTS, "%.3f m at %s" % [lifted, corner[0]])
 	Engine.physics_ticks_per_second = was
 	game.free()
 	ParkTerrain.reset_for_tests()
@@ -93,6 +100,16 @@ func _spots(game) -> Array:
 			if found.size() == SPOTS:
 				return found
 	return found
+
+
+func _corner(game) -> Array:
+	for i in range(1, ParkTerrain.TILES_PER_SIDE):
+		for j in range(1, ParkTerrain.TILES_PER_SIDE):
+			var at := Vector3(i, 0.0, j) * ParkTerrain.TILE_M - Vector3(1.0, 0.0, 1.0) * ParkTerrain.HALF
+			for way: Vector3 in [Vector3(1.0, 0.0, 1.0).normalized(), Vector3(1.0, 0.0, -1.0).normalized()]:
+				if _open(game, at, way):
+					return [at, way]
+	return []
 
 
 func _open(game, at: Vector3, way: Vector3) -> bool:
