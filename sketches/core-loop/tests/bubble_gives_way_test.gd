@@ -25,6 +25,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #   H8-H9  the Warden's engagement and a shot end a held hello
 #   H10-11 a hello waits behind any card that takes the screen, and comes back when it has gone
 #   H12    a warning goes up over a held hello, and the hello is over
+#   H13-18 a ball that rolls slowly leaves the crew's talk behind too, in any park, some seconds after it could be
+#          read; one that stands still or trembles keeps it, and only a real stop starts the count again
 #   P1-P4  while a crew shows the ball its plates no line begins, a danger call excepted; the one
 #          that was due begins when the plates are past, and one already up is not taken down
 #   G1-G3  no quiet line begins in the gap between two attacks: it waits for a breath after a fight
@@ -38,6 +40,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const SETTLE_FRAMES := 12
 const DT := 0.1
+const LONG_S := 60.0
 const BEAT := "spillway_clear"
 
 class Plates extends Node:
@@ -257,6 +260,54 @@ func _hellos() -> void:
 		"warned %s, bubble '%s'" % [warned, _bubble.text if _bubble.visible else ""])
 	_bubble.hush()
 	_bubble.hide()
+	var cruise: float = _game.ctx.tuning.f("cruise")
+	var stood := _talk_stands(func(_s): return 0.0)
+	_t.check("H13 a ball that stands still keeps the hello", stood >= LONG_S, "gone after %.1f s" % stood)
+	_hello()
+	_bubble._process(DT)
+	line = _bubble.text
+	for i in int(LONG_S / DT):
+		_bubble._process(DT)
+	_press("cl_interact")
+	_t.check("and reads on with the key", _bubble.visible and line != "" and _bubble.text != line, "bubble '%s'" % _bubble.text)
+	# A fast ball drops it as soon as it could be read.
+	var read := _talk_stands(func(_s): return cruise * 2.0)
+	var rolled := _talk_stands(func(_s): return cruise * 0.5)
+	_t.check("H14 one that rolls on slowly leaves it behind, but not before it could be read", read > 1.0 and rolled > read and rolled <= read + 6.0,
+		"gone after %.1f s, a fast ball's after %.1f" % [rolled, read])
+	var bumped := _talk_stands(func(s): return 0.0 if s > read + 2.0 and s < read + 2.6 else cruise * 0.5)
+	_t.check("H15 a bump on the way does not start the count again", bumped > rolled and bumped <= rolled + 1.0, "gone after %.1f s, without a bump after %.1f" % [bumped, rolled])
+	var paused_long := _talk_stands(func(s): return 0.0 if s > read + 4.0 and s < read + 10.0 else cruise * 0.5)
+	_t.check("H16 a real stop does", paused_long >= read + 14.0 and paused_long <= read + 16.0, "gone after %.1f s, read after %.1f" % [paused_long, read])
+	var trembled := _talk_stands(func(s): return 2.5 if int(s * 10.0) % 2 == 0 else 0.5)
+	_t.check("H17 a ball that only trembles keeps it", trembled >= LONG_S, "gone after %.1f s" % trembled)
+	var here: int = _game.run.stage
+	for stage in [2, 3]:
+		_game.run.stage = stage
+		var fast := _talk_stands(func(_s): return cruise * 2.0)
+		var slow := _talk_stands(func(_s): return cruise * 0.5)
+		_t.check("H18 the crew's talk in park %d goes by the same rule" % stage, fast > 1.0 and slow > fast and slow <= fast + 6.0,
+			"gone after %.1f s, a fast ball's after %.1f" % [slow, fast])
+	_game.run.stage = here
+
+
+# How long the crew's talk stays up for a ball whose speed is asked for at every step, at most LONG_S.
+func _talk_stands(speed_at: Callable) -> float:
+	_bubble.stand_down()
+	_bubble.hide()
+	_game.ctx.screen_busy.drop_all()
+	_hello()
+	_bubble._process(DT)
+	var was: Vector3 = _game.player.state.velocity
+	var up := 0.0
+	while _bubble.visible and up < LONG_S:
+		_game.player.state.velocity = Vector3(speed_at.call(up), 0.0, 0.0)
+		_bubble._process(DT)
+		up += DT
+	_game.player.state.velocity = was
+	_bubble.stand_down()
+	_bubble.hide()
+	return up
 
 
 func _plates() -> void:
