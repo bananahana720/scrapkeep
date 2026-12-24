@@ -612,6 +612,14 @@ export function classifyFailure({
 // quirk: a script error seen before the stop is still a red.
 export const noVerdictRun = (run) => Boolean(run.timedOut) && !run.scriptErrors;
 
+export function testLine(run) {
+  const seconds = `${(run.ms / 1000).toFixed(1)}s`;
+  if (run.killed && !run.ok)
+    return `STOPPED ${run.test} after ${seconds}: no verdict, another red ended the lane`;
+  if (noVerdictRun(run)) return noVerdictLine(run.test, run.ms);
+  return `${run.ok ? "PASS" : "FAIL"} ${run.test} exit=${run.exit} ${seconds}`;
+}
+
 export const LEDGER_FLAKE_RUNS = 3;
 
 export function ledgerFlakes(rows) {
@@ -2256,17 +2264,16 @@ async function main() {
       reason: result.reason,
       quarantined,
     });
-    const head = noVerdictRun(result)
-      ? noVerdictLine(result.test, result.ms)
-      : `${result.ok ? "PASS" : "FAIL"} ${result.test} exit=${result.exit} ${(result.ms / 1000).toFixed(1)}s`;
-    log(`${head}${quarantined ? " (quarantined)" : ""}`);
+    const cut = result.killed === true && !result.ok;
+    log(`${testLine(result)}${quarantined ? " (quarantined)" : ""}`);
+    if (cut) return;
     if (!result.ok && quarantined) {
       const entry = quarantineEntries.find(
         (row) => row.test === path.posix.basename(result.test, ".gd"),
       );
       log(`  ${quarantineNote(entry)}`);
     }
-    if (result.ok || quarantined || result.killed) return;
+    if (result.ok || quarantined) return;
     if (result.scriptErrors) {
       prRed ??= { test: result.test, reason: "GDScript error", tail: result.tail };
       stopRunning();

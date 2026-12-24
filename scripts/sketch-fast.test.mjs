@@ -52,6 +52,7 @@ import {
   failedRunLogName,
   receiptBaseName,
   signalReason,
+  testLine,
   checkLabels,
   removedChecks,
   checksRemoved,
@@ -1360,13 +1361,23 @@ test("takeBatchPacked preserves full warm batches under --shuffle without starvi
   assert.equal(solos.length, 8, "all 8 non-batchable tests still run alone");
 });
 
+test("a test the lane stopped reads as no verdict, never as a failure", () => {
+  const cut = { test: "tests/a_test.gd", ok: false, exit: null, ms: 1200, killed: true };
+  assert.match(testLine(cut), /^STOPPED .* 1\.2s: no verdict/);
+  assert.equal(testLine({ ...cut, killed: false }), "FAIL tests/a_test.gd exit=null 1.2s");
+  assert.match(testLine({ ...cut, killed: false, timedOut: true }), /^NO VERDICT /);
+  assert.match(testLine({ ...cut, ok: true, exit: 0 }), /^PASS /);
+});
+
 test("an ordinary red is compared with a fresh merge base and a script error ends the lane at once", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fast-clean-base-"));
   try {
     const sketch = path.join(dir, "sketches/core-loop");
     const testRel = "tests/isolated_test.gd";
     mkdirSync(path.join(sketch, "tests"), { recursive: true });
-    writeFileSync(path.join(sketch, testRel), "extends SceneTree\n");
+    const slowRel = "tests/slow_test.gd";
+    for (const rel of [testRel, slowRel])
+      writeFileSync(path.join(sketch, rel), "extends SceneTree\n");
     const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
     git("init", "-q");
     git("add", "sketches");
@@ -1394,6 +1405,7 @@ if (process.argv.includes("--import")) {
   writeFileSync(cache + "/imported", "");
   process.exit(0);
 }
+if (process.argv.includes("res://${slowRel}")) await new Promise((done) => setTimeout(done, 60000));
 if (existsSync(cache + "/script-error")) {
   console.error("SCRIPT ERROR: Invalid access to property 'at'");
   await new Promise((done) => setTimeout(done, 60000));
@@ -1418,7 +1430,7 @@ process.exit(bad ? 1 : 0);
       JSON.stringify({ binary, tree, tests }),
     );
 
-    const runLane = () =>
+    const runLane = (...named) =>
       spawnSync(
         process.execPath,
         [
@@ -1427,8 +1439,10 @@ process.exit(bad ? 1 : 0);
           "scripts/sketch-fast.mjs",
           "--base",
           "HEAD",
-          "--test",
-          testRel,
+          ...[testRel, ...named].flatMap((rel) => ["--test", rel]),
+          "--no-batch",
+          "--width",
+          "2",
           "--base-check",
         ],
         {
@@ -1452,10 +1466,12 @@ process.exit(bad ? 1 : 0);
       assert.match(run.stdout, /a warning, not red\): isolated_test$/m);
     }
     writeFileSync(path.join(sketch, ".godot/script-error"), "");
-    const broken = runLane();
+    const broken = runLane(slowRel);
     assert.equal(broken.status, 1, broken.stdout + broken.stderr);
     assert.match(broken.stdout, /isolated_test.gd is the PR's red: GDScript error/);
     assert.doesNotMatch(broken.stdout, /on the merge base/);
+    assert.match(broken.stdout, /STOPPED tests\/slow_test.gd after .*no verdict/);
+    assert.doesNotMatch(broken.stdout, /FAIL tests\/slow_test.gd/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
