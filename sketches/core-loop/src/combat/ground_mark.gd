@@ -15,7 +15,9 @@ const FOOT_M := Reach.FILL_M
 const REFINE_M := 0.25
 const REFINE_SQ := REFINE_M * REFINE_M
 const SLOPE_STEP_M := 0.125
+const FOOT_EPS := 0.02
 const MAX_DEPTH := 10
+const BENT_DEPTH := 6
 const BISECT_STEPS := 6
 var _tolerance: float
 var _ground: Callable
@@ -230,9 +232,10 @@ func _rows(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vecto
 		far = q
 
 
-# A park ledge or wall can break even a two-metre row. Subdivide offending edges to at most
-# REFINE_M (0.25 m). Faces gentler than CLIFF_Y (including 70 deg) emit whole instead of tearing;
-# faces steeper than CLIFF_Y keep only the FOOT_M (0.2 m) strip at the floor foot, bisected cleanly.
+# A park ledge or wall can break even a two-metre row. Faces gentler than CLIFF_Y (including 70 deg)
+# subdivide while bent up to BENT_DEPTH and emit whole instead of tearing. Faces steeper than CLIFF_Y
+# refine to REFINE_M (0.25 m) and keep only the FOOT_M (0.2 m) band beside a lower foot or upper edge;
+# low ledges (step <= FOOT_M) stay painted whole, and pure cliff faces draw nothing.
 func _triangle(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, depth := 0) -> void:
 	var ya := _y(a)
 	var yb := _y(b)
@@ -243,7 +246,7 @@ func _triangle(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, dept
 	var mid_ok := absf((ya + yb + yc) / 3.0 - _y((a + b + c) / 3.0)) <= _tolerance
 	var cliff := _is_cliff(a, ya, b, yb, c, yc)
 	if not cliff:
-		if not (ab or bc or ca) and mid_ok:
+		if (not (ab or bc or ca) and mid_ok) or depth >= BENT_DEPTH:
 			out.append(a)
 			out.append(b)
 			out.append(c)
@@ -251,11 +254,6 @@ func _triangle(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, dept
 		var dab := a.distance_squared_to(b)
 		var dbc := b.distance_squared_to(c)
 		var dca := c.distance_squared_to(a)
-		if depth >= MAX_DEPTH or maxf(dab, maxf(dbc, dca)) <= REFINE_SQ:
-			out.append(a)
-			out.append(b)
-			out.append(c)
-			return
 		var x := dab if ab else 0.0
 		var y := dbc if bc else 0.0
 		var z := dca if ca else 0.0
@@ -265,6 +263,13 @@ func _triangle(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, dept
 			_halves(out, c, a, b, depth)
 		else:
 			_halves(out, a, b, c, depth)
+		return
+	var min_y := minf(ya, minf(yb, yc))
+	var max_y := maxf(ya, maxf(yb, yc))
+	if max_y - min_y <= FOOT_M:
+		out.append(a)
+		out.append(b)
+		out.append(c)
 		return
 	var fa := _on_floor_slope(a, ya)
 	var fb := _on_floor_slope(b, yb)
@@ -284,20 +289,42 @@ func _triangle(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, dept
 		return
 	if not (fa or fb or fc):
 		return
-	var foot_y := INF
+	var low_y := INF
+	var high_y := -INF
 	if fa:
-		foot_y = minf(foot_y, ya)
+		low_y = minf(low_y, ya)
+		high_y = maxf(high_y, ya)
 	if fb:
-		foot_y = minf(foot_y, yb)
+		low_y = minf(low_y, yb)
+		high_y = maxf(high_y, yb)
 	if fc:
-		foot_y = minf(foot_y, yc)
-	_clip_to_foot(out, a, ya, b, yb, c, yc, foot_y + FOOT_M)
+		low_y = minf(low_y, yc)
+		high_y = maxf(high_y, yc)
+	# A floor vertex counts as a foot only when nothing in the triangle lies clearly below it.
+	var has_low := low_y <= min_y + FOOT_EPS
+	# A floor vertex at the upper lip cuts downward at FOOT_M when something lies clearly below it.
+	var has_high := high_y >= max_y - FOOT_EPS and min_y < high_y - FOOT_EPS
+	if has_low and has_high:
+		var low_cut := low_y + FOOT_M
+		var high_cut := high_y - FOOT_M
+		if low_cut >= high_cut:
+			out.append(a)
+			out.append(b)
+			out.append(c)
+			return
+		_clip_half(out, a, ya, b, yb, c, yc, low_cut, true)
+		_clip_half(out, a, ya, b, yb, c, yc, high_cut, false)
+	elif has_low:
+		_clip_half(out, a, ya, b, yb, c, yc, low_y + FOOT_M, true)
+	elif has_high:
+		_clip_half(out, a, ya, b, yb, c, yc, high_y - FOOT_M, false)
 
 
-func _clip_to_foot(out: PackedVector3Array, a: Vector3, ya: float, b: Vector3, yb: float, c: Vector3, yc: float, cut_y: float) -> void:
-	var la := ya <= cut_y
-	var lb := yb <= cut_y
-	var lc := yc <= cut_y
+func _clip_half(out: PackedVector3Array, a: Vector3, ya: float, b: Vector3, yb: float, c: Vector3, yc: float,
+		cut_y: float, keep_low: bool) -> void:
+	var la := (ya <= cut_y) if keep_low else (ya >= cut_y)
+	var lb := (yb <= cut_y) if keep_low else (yb >= cut_y)
+	var lc := (yc <= cut_y) if keep_low else (yc >= cut_y)
 	var count := int(la) + int(lb) + int(lc)
 	if count == 3:
 		out.append(a)
@@ -309,21 +336,21 @@ func _clip_to_foot(out: PackedVector3Array, a: Vector3, ya: float, b: Vector3, y
 	if count == 1:
 		if la:
 			out.append(a)
-			out.append(_bisect_foot(a, b, cut_y))
-			out.append(_bisect_foot(a, c, cut_y))
+			out.append(_bisect_edge(a, b, cut_y, keep_low))
+			out.append(_bisect_edge(a, c, cut_y, keep_low))
 		elif lb:
 			out.append(b)
-			out.append(_bisect_foot(b, c, cut_y))
-			out.append(_bisect_foot(b, a, cut_y))
+			out.append(_bisect_edge(b, c, cut_y, keep_low))
+			out.append(_bisect_edge(b, a, cut_y, keep_low))
 		else:
 			out.append(c)
-			out.append(_bisect_foot(c, a, cut_y))
-			out.append(_bisect_foot(c, b, cut_y))
+			out.append(_bisect_edge(c, a, cut_y, keep_low))
+			out.append(_bisect_edge(c, b, cut_y, keep_low))
 		return
 	# count == 2: emit quad preserving original (a, b, c) winding.
 	if not lc:
-		var p1 := _bisect_foot(b, c, cut_y)
-		var p2 := _bisect_foot(a, c, cut_y)
+		var p1 := _bisect_edge(b, c, cut_y, keep_low)
+		var p2 := _bisect_edge(a, c, cut_y, keep_low)
 		out.append(a)
 		out.append(b)
 		out.append(p1)
@@ -331,8 +358,8 @@ func _clip_to_foot(out: PackedVector3Array, a: Vector3, ya: float, b: Vector3, y
 		out.append(p1)
 		out.append(p2)
 	elif not la:
-		var p1 := _bisect_foot(c, a, cut_y)
-		var p2 := _bisect_foot(b, a, cut_y)
+		var p1 := _bisect_edge(c, a, cut_y, keep_low)
+		var p2 := _bisect_edge(b, a, cut_y, keep_low)
 		out.append(b)
 		out.append(c)
 		out.append(p1)
@@ -340,8 +367,8 @@ func _clip_to_foot(out: PackedVector3Array, a: Vector3, ya: float, b: Vector3, y
 		out.append(p1)
 		out.append(p2)
 	else:
-		var p1 := _bisect_foot(a, b, cut_y)
-		var p2 := _bisect_foot(c, b, cut_y)
+		var p1 := _bisect_edge(a, b, cut_y, keep_low)
+		var p2 := _bisect_edge(c, b, cut_y, keep_low)
 		out.append(c)
 		out.append(a)
 		out.append(p1)
@@ -350,14 +377,16 @@ func _clip_to_foot(out: PackedVector3Array, a: Vector3, ya: float, b: Vector3, y
 		out.append(p2)
 
 
-# Bisects edge (lo <= cut_y, hi > cut_y) along the real ground height, returning the floor-side end
-# so a vertical step never spikes above cut_y.
-func _bisect_foot(lo: Vector3, hi: Vector3, cut_y: float) -> Vector3:
-	var a := lo
-	var b := hi
+# Bisects edge (inside -> outside) along the real ground height, returning the kept side so a
+# vertical step never spikes past cut_y.
+func _bisect_edge(inside: Vector3, outside: Vector3, cut_y: float, keep_low: bool) -> Vector3:
+	var a := inside
+	var b := outside
 	for _s in BISECT_STEPS:
 		var mid := (a + b) * 0.5
-		if _y(mid) <= cut_y:
+		var ym := _y(mid)
+		var in_side := (ym <= cut_y) if keep_low else (ym >= cut_y)
+		if in_side:
 			a = mid
 		else:
 			b = mid

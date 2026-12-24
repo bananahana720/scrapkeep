@@ -35,6 +35,46 @@ class WallFloor extends RefCounted:
 		return 0.0 if x <= FOOT else (x - FOOT) * tan_a
 
 
+class DropFloor extends RefCounted:
+	var top_y := 10.0
+	var top_x := 4.0
+	var tan_a := 0.0
+	var bot_x := 0.0
+
+	func _init(angle_deg: float, drop_m: float, start_x := 4.0) -> void:
+		top_y = drop_m
+		top_x = start_x
+		tan_a = tan(deg_to_rad(angle_deg))
+		bot_x = top_x + drop_m / tan_a
+
+	func height(x: float, _z: float) -> float:
+		if x <= top_x:
+			return top_y
+		if x >= bot_x:
+			return 0.0
+		return top_y - (x - top_x) * tan_a
+
+
+class LowWallFloor extends RefCounted:
+	var height_m := 0.8
+	var top_x := 4.0
+	var tan_a := 0.0
+	var end_x := 0.0
+
+	func _init(step_m: float, angle_deg: float, start_x := 4.0) -> void:
+		height_m = step_m
+		top_x = start_x
+		tan_a = tan(deg_to_rad(angle_deg))
+		end_x = top_x + step_m / tan_a
+
+	func height(x: float, _z: float) -> float:
+		if x <= top_x:
+			return 0.0
+		if x >= end_x:
+			return height_m
+		return (x - top_x) * tan_a
+
+
 class FlatFloor extends RefCounted:
 	func height(_x: float, _z: float) -> float:
 		return 0.0
@@ -138,6 +178,118 @@ func _check_wall_85() -> void:
 		floor_holes == 0, "holes=%d" % floor_holes)
 	_t.check("85 deg wall: cut edge segments <= 0.25 m",
 		max_foot_edge <= 0.255, "max_foot_edge=%.4f m" % max_foot_edge)
+
+
+func _check_drop_85() -> void:
+	# 85 deg drop of 10 m with flat floor above (x <= 4.0, y=10) and below (x >= 4.875, y=0).
+	var drop := DropFloor.new(85.0, 10.0, FOOT)
+	var g := func(p: Vector3) -> float: return drop.height(p.x, p.z)
+	var mark := _lane_mark(Vector3(-2.0, 10.0, 0.0), Vector3.RIGHT, 12.0, 3.0)
+	var fitted: Array = GroundMark.new().fit([mark], g, Callable(), LIFT)
+	var tris: PackedVector3Array = fitted[0].tris
+
+	var mid_band_hits := 0
+	var max_cut_edge := 0.0
+	for i in range(0, tris.size(), 3):
+		var a := tris[i]
+		var b := tris[i + 1]
+		var c := tris[i + 2]
+		var ya := float(g.call(a))
+		var yb := float(g.call(b))
+		var yc := float(g.call(c))
+		for vy: float in [ya, yb, yc]:
+			if vy > Reach.FILL_M + 0.02 and vy < drop.top_y - Reach.FILL_M - 0.02:
+				mid_band_hits += 1
+		var edge_on_face := false
+		for vy: float in [ya, yb, yc]:
+			if vy > 0.01 and vy < drop.top_y - 0.01:
+				edge_on_face = true
+		if edge_on_face:
+			for e: Array in [[a, b], [b, c], [c, a]]:
+				var p0: Vector3 = e[0]
+				var p1: Vector3 = e[1]
+				if (float(g.call(p0)) > 0.01 and float(g.call(p0)) < drop.top_y - 0.01) \
+						and (float(g.call(p1)) > 0.01 and float(g.call(p1)) < drop.top_y - 0.01):
+					max_cut_edge = maxf(max_cut_edge, Vector2(p0.x - p1.x, p0.z - p1.z).length())
+
+	var upper_holes := 0
+	for ix in range(-15, 39):
+		var x := float(ix) * 0.1
+		if x < -1.8 or x > drop.top_x - 0.05:
+			continue
+		for iz in range(-28, 29, 4):
+			if not _covered(tris, Vector2(x, float(iz) * 0.1)):
+				upper_holes += 1
+	var lower_holes := 0
+	for ix in range(50, 96):
+		var x := float(ix) * 0.1
+		if x < drop.bot_x + 0.05 or x > 9.6:
+			continue
+		for iz in range(-28, 29, 4):
+			if not _covered(tris, Vector2(x, float(iz) * 0.1)):
+				lower_holes += 1
+
+	_t.check("85 deg drop: no paint on face beyond 0.2 m of either edge",
+		not tris.is_empty() and mid_band_hits == 0,
+		"tris=%d mid_band_verts=%d" % [tris.size() / 3, mid_band_hits])
+	_t.check("85 deg drop: no holes in upper or lower floor",
+		upper_holes == 0 and lower_holes == 0,
+		"upper_holes=%d lower_holes=%d" % [upper_holes, lower_holes])
+	_t.check("85 deg drop: cut edge segments <= 0.25 m",
+		max_cut_edge <= 0.255, "max_cut_edge=%.4f m" % max_cut_edge)
+
+
+func _check_low_ledge_and_low_wall() -> void:
+	# Low ledge (0.18 m <= 0.2 m): stays painted whole with zero holes.
+	var ledge := LowWallFloor.new(0.18, 85.0, 3.0)
+	var lg := func(p: Vector3) -> float: return ledge.height(p.x, p.z)
+	var lmark := _lane_mark(Vector3(-2.0, 0.0, 0.0), Vector3.RIGHT, 12.0, 3.0)
+	var lfitted: Array = GroundMark.new().fit([lmark], lg, Callable(), LIFT)
+	var ltris: PackedVector3Array = lfitted[0].tris
+	var lholes := 0
+	for ix in range(-15, 95, 3):
+		var x := float(ix) * 0.1
+		for iz in range(-26, 27, 6):
+			if not _covered(ltris, Vector2(x, float(iz) * 0.1)):
+				lholes += 1
+	_t.check("low ledge (0.18 m <= 0.2 m): stays painted whole with zero holes",
+		not ltris.is_empty() and lholes == 0, "tris=%d holes=%d" % [ltris.size() / 3, lholes])
+
+	# Low wall (0.8 m < 1 m, 85 deg) with floor on both sides inside one 2 m cell.
+	var low := LowWallFloor.new(0.8, 85.0, 3.0)
+	var wg := func(p: Vector3) -> float: return low.height(p.x, p.z)
+	var wmark := _lane_mark(Vector3(-2.0, 0.0, 0.0), Vector3.RIGHT, 12.0, 3.0)
+	var wfitted: Array = GroundMark.new().fit([wmark], wg, Callable(), LIFT)
+	var wtris: PackedVector3Array = wfitted[0].tris
+	var mid_verts := 0
+	for i in range(0, wtris.size(), 3):
+		for v: Vector3 in [wtris[i], wtris[i + 1], wtris[i + 2]]:
+			var vy := float(wg.call(v))
+			if vy > Reach.FILL_M + 0.02 and vy < 0.8 - Reach.FILL_M - 0.02:
+				mid_verts += 1
+	var holes_lo := 0
+	var holes_hi := 0
+	for iz in range(-26, 27, 6):
+		var z := float(iz) * 0.1
+		for x: float in [0.0, 1.5, 2.85]:
+			if not _covered(wtris, Vector2(x, z)):
+				holes_lo += 1
+		for x: float in [3.2, 5.0, 8.0]:
+			if not _covered(wtris, Vector2(x, z)):
+				holes_hi += 1
+	_t.check("low 85 deg wall (0.8 m in one 2 m cell): both floors painted, middle band bare",
+		not wtris.is_empty() and mid_verts == 0 and holes_lo == 0 and holes_hi == 0,
+		"tris=%d mid_verts=%d holes_lo=%d holes_hi=%d" % [wtris.size() / 3, mid_verts, holes_lo, holes_hi])
+
+
+func _check_wholly_on_cliff() -> void:
+	var wall := WallFloor.new(85.0)
+	var g := func(p: Vector3) -> float: return wall.height(p.x, p.z)
+	var mark := _lane_mark(Vector3(10.0, 0.0, 0.0), Vector3.RIGHT, 10.0, 3.0)
+	var fitted: Array = GroundMark.new().fit([mark], g, Callable(), LIFT)
+	var tris: PackedVector3Array = fitted[0].tris
+	_t.check("mark wholly on 85 deg cliff: draws nothing with no error",
+		tris.is_empty(), "tris=%d" % (tris.size() / 3))
 
 
 func _check_gentle_wall(angle_deg: float, label: String) -> void:
@@ -288,6 +440,9 @@ func _check_flume_drum() -> void:
 func _run() -> void:
 	Threat.reset_for_tests()
 	_check_wall_85()
+	_check_drop_85()
+	_check_low_ledge_and_low_wall()
+	_check_wholly_on_cliff()
 	_check_gentle_wall(70.0, "70 deg wall")
 	_check_gentle_wall(55.0, "55 deg bank")
 	_check_flat_identical()
