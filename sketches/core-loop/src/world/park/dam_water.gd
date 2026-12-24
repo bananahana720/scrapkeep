@@ -28,7 +28,9 @@ void vertex() {
 	run = VERTEX.z;
 	up = VERTEX.y;
 }
-uniform vec3 deep : source_color = vec3(0.07, 0.31, 0.35);
+// The greens of the yard's water. Teal belongs to the player.
+const vec3 MID = vec3(0.10, 0.31, 0.20);
+uniform vec3 deep : source_color = vec3(0.06, 0.27, 0.20);
 uniform vec3 crest : source_color = vec3(0.82, 0.94, 0.90);
 void fragment() {
 	float s = flooded ? UV.y * sheet_length : UV.y;
@@ -48,7 +50,7 @@ void fragment() {
 	float white = sin(x * 7.2 + h * 1.15 + runnel * 2.3) * sin(h * 3.2 - 3.0 * w);
 	float glint = smoothstep(0.84, 0.99, runnel) * smoothstep(-0.1, 0.6, white + ripple * 0.48);
 	froth = smoothstep(0.30 + 0.25 * falls, 0.85 + 0.25 * falls, froth + white * mix(0.41, 0.65, falls));
-	vec3 water = mix(deep, vec3(0.12, 0.47, 0.48), 0.45 + w * 0.25 + ripple * 0.20);
+	vec3 water = mix(deep, MID, 0.45 + w * 0.25 + ripple * 0.20);
 	float rim = sheet_length > 0.0 ? 1.0 - smoothstep(0.0, 3.5, min(s, sheet_length - s)) : 1.0;
 	if (flooded) { rim = 0.0; }
 	ALBEDO = mix(water, crest, rim * min(1.0, froth + glint * 0.54 + lip * 0.24));
@@ -56,7 +58,9 @@ void fragment() {
 	// The race fans out into the reservoir. Leave a broken ribbon of foam.
 	float pool = smoothstep(roll_over, roll_over + 30.0, run);
 	float body = mix(mix(0.61, 0.90, falls), 0.08, pool);
-	ALPHA = flow * (flooded ? 0.48 : body + froth * 0.32) * mix(chase_coverage(VERTEX, VIEW_MATRIX), 1.0, keep_center);
+	// Its two sides fray out into the white of the fall.
+	float fray = flooded ? 1.0 : smoothstep(0.0, 1.1, breadth * 0.5 - abs(x) - 1.0 - 0.6 * cap - 0.5 * white);
+	ALPHA = fray * flow * (flooded ? 0.48 : body + froth * 0.32) * mix(chase_coverage(VERTEX, VIEW_MATRIX), 1.0, keep_center);
 }"""
 	if length_m > 0.0:
 		mat.set_shader_parameter("sheet_length", length_m)

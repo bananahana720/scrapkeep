@@ -26,18 +26,17 @@ const LAMP_GLOW := 1.05
 class RigProbe extends DamRig:
 	func fill() -> Array:
 		_surface = _water_material()
-		_edge = load(REACTOR).sheet_material()
 		_lake = MeshInstance3D.new()
 		_lake.material_override = _water_material()
 		add_child(_lake)
-		return [_surface, _edge, _lake.material_override]
+		return [_surface, _lake.material_override]
 
 	# Opened and at rest: the rig steps no more.
 	func rest_open() -> Array:
 		_surface = RiverSheets.river_material()
 		_released = true
 		set_physics_process(false)
-		return [_surface, _edge]
+		return [_surface]
 
 
 class WinchProbe extends Winch:

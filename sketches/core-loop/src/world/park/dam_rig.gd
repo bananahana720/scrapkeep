@@ -11,7 +11,6 @@ const SEEK_EVERY := 0.5
 
 const Augments := preload("res://src/movement/augments.gd")
 
-const REACTOR := "res://src/combat/warden_reactor.gd"
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const DamWater := preload("res://src/world/park/dam_water.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -40,7 +39,6 @@ var _elapsed := 0.0
 var _water: MeshInstance3D
 var _pour: MeshInstance3D
 var _reflection: Decal
-var _edge: ShaderMaterial
 var _surface: ShaderMaterial
 var _lake: MeshInstance3D
 var _spans: Node3D
@@ -82,7 +80,6 @@ func _ready() -> void:
 	if AppShell.headless():
 		return
 	_surface = _water_material()
-	_edge = load(REACTOR).sheet_material()
 	_reservoir()
 	for i in 3:
 		var falls: Node3D = props.Anchor.make("spill_falls")
@@ -289,7 +286,7 @@ func _open_river(delta: float) -> void:
 # Here and not in the physics step: an opened river stops stepping and goes on being drawn.
 func _process(_delta: float) -> void:
 	var lake: Material = _lake.material_override if is_instance_valid(_lake) else null
-	for sheet in [_surface, _edge, lake]:
+	for sheet in [_surface, lake]:
 		if sheet != null:
 			sheet.set_shader_parameter("motion", DamWater.motion())
 
@@ -373,28 +370,21 @@ func _river_sheet(ride) -> MeshInstance3D:
 		Vector2(bend + 20.0, height - 1.5), Vector2(bend + 29.0, height),
 		Vector2(ride.run + 10.0, height)])
 	var mesh := ArrayMesh.new()
-	for edge in [false, true]:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var distance: float = ride.APRON
-		for i in path.size():
-			if i > 0:
-				distance += path[i].distance_to(path[i - 1])
-			var half := width * 0.5
-			var xz := PackedFloat32Array([-half + 1.7, half - 1.7])
-			if edge:
-				xz = PackedFloat32Array([-half, -half + 1.7, half - 1.7, half])
-			for j in xz.size():
-				st.set_uv(Vector2(xz[j] / width + 0.5, distance))
-				st.set_color(Color(0.1, 0.25, 0.6))
-				st.add_vertex(Vector3(xz[j], path[i].y, path[i].x))
-				if i > 0 and j % 2 == 1:
-					var n := i * xz.size() + j
-					var prev := n - xz.size()
-					for index in [prev - 1, prev, n, n, n - 1, prev - 1]:
-						st.add_index(index)
-		st.set_material(_edge if edge else _surface)
-		st.commit(mesh)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var distance: float = ride.APRON
+	for i in path.size():
+		if i > 0:
+			distance += path[i].distance_to(path[i - 1])
+		for x: float in [0.0, 1.0]:
+			st.set_uv(Vector2(x, distance))
+			st.add_vertex(Vector3((x - 0.5) * width, path[i].y, path[i].x))
+		if i > 0:
+			var n := i * 2 + 1
+			for index in [n - 3, n - 2, n, n, n - 1, n - 3]:
+				st.add_index(index)
+	st.set_material(_surface)
+	st.commit(mesh)
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
 	view.name = "Spillway"
