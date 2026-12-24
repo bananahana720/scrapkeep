@@ -1,6 +1,8 @@
 extends SceneTree
 # The blast in the Pit, ridden by the real ball in the real park, headless. One line per ride.
 #   godot --headless --fixed-fps 90 --path sketches/core-loop --script res://tools/pit_blast_rides.gd -- [--only=top] [--trace]
+# --hz=N: how many steps a second the game counts, 90 without it. Give --fixed-fps the same number.
+# --plain: nobody cranks. The ball rolls over the block and off its front edge, and the block has to stay.
 # top: on the block when it goes. front: on the bench before the face. far: on the main line, 150 m off.
 
 const Game := preload("res://src/game.gd")
@@ -19,6 +21,8 @@ const OUT_M := 12.0
 const WAIT_AT := Vector3(-290, -58.9, 108)
 ## Ahead of the ramp that leads up to the rail.
 const RAIL_FROM_Z := -90.0
+const RAIL_X := -262.5
+const BESIDE_X := -274.0
 # name, where on the block at the first shot (x across, z forward from the back edge), speed, holds forward
 const RIDES := [
 	["top crest", 0.0, 3.0, 0.0, true], ["top middle", 0.0, 28.0, 0.0, true], ["top middle, no input", 0.0, 28.0, 0.0, false],
@@ -36,6 +40,13 @@ const STAYS := [
 	["across at 15", 15.0, 28.0, 0.0, 15.0, Vector3(-1, 0, 0)], ["across at 30", 30.0, 28.0, 0.0, 30.0, Vector3(-1, 0, 0)],
 ]
 
+# Nobody cranks: name, x across, z forward at the start, speed, way (x across, z forward)
+const PLAINS := [
+	["over the front edge", 0.0, 0.0, 14.0, Vector3(0, 0, 1)], ["over the front edge", 0.0, 0.0, 30.0, Vector3(0, 0, 1)],
+	["across the block", 26.0, 28.0, 14.0, Vector3(-1, 0, 0)], ["at rest on the block", 0.0, 28.0, 0.0, Vector3(0, 0, 1)],
+]
+const PLAIN_S := 12.0
+
 var game
 var player
 var trace := false
@@ -50,6 +61,8 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=")
+		if arg.begins_with("--hz="):
+			Engine.physics_ticks_per_second = int(arg.trim_prefix("--hz="))
 		trace = trace or arg == "--trace"
 	game = Game.new()
 	game.test_mode = true
@@ -62,13 +75,6 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.ctx.calm = true
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--way="):
-			var way := arg.trim_prefix("--way=").split_floats(",")
-			PitBlast.strips = int(way[0])
-			PitBlast.fall_s = way[1]
-			PitBlast.strip_gap_s = way[2]
-	print("strips %d, one falls %.2f s, gap %.2f s" % [PitBlast.strips, PitBlast.fall_s, PitBlast.strip_gap_s])
 	if "--stay" in OS.get_cmdline_user_args():
 		_row("place                ball   s below 2 m/s   s in rock   comes out at (x, z)   m/s   height over ground")
 		for stay: Array in STAYS:
@@ -77,12 +83,27 @@ func _run() -> void:
 		game.free()
 		quit()
 		return
+	if "--plain" in OS.get_cmdline_user_args():
+		_row("nobody cranks          ball   m/s in   slowest in the first 1.5 s   lowest over ground   block whole   health lost   ends at (x, y, z)")
+		for plain: Array in PLAINS:
+			for heft: float in [LIGHT, HEAVY]:
+				await _plain(plain, heft)
+		game.free()
+		quit()
+		return
 	if "--rail" in OS.get_cmdline_user_args():
-		_row("post         rail entered at   hands          m/s at its end   lowest on it (m over ground)   nearest to the crank (m)   s to there   m/s there   cranked   slowest m/s in the 2 s after")
-		for post: Array in [[-246, 70], [-262, 74]]:
-			for speed: float in [14.0, 26.0]:
-				for steer: bool in [false, true]:
-					await _rail(post, speed, steer)
+		_row("rail entered at   hands          m/s at its end   over ground at z 30 (m)        nearest to the crank (m)   s to there   m/s there   cranked   slowest m/s in the 2 s after")
+		for speed: float in [14.0, 26.0]:
+			for steer: bool in [false, true]:
+				await _rail(speed, steer)
+		_row("")
+		_row("z       on the rail at 14              beside it at 14              on the rail at 26              beside it at 26")
+		var lines: Array = []
+		for speed: float in [14.0, 26.0]:
+			for x: float in [RAIL_X, BESIDE_X]:
+				lines.append(await _along(speed, x))
+		for k in 16:
+			_row("%4d    %s     %s     %s     %s" % [int(RAIL_FROM_Z) + k * 10, lines[0][k], lines[1][k], lines[2][k], lines[3][k]])
 		game.free()
 		quit()
 		return
@@ -196,32 +217,59 @@ func _stay(stay: Array, heft: float) -> void:
 		at.x, at.z, player.body().linear_velocity.length(), at.y - game.ctx.terrain.height(at.x, at.z)])
 
 
-# Down the conveyor rail to its end at z 60 and on: hands off the stick but forward, or steering at the crank.
-func _rail(post: Array, speed: float, steer: bool) -> void:
-	game.ctx.terrain.map_for(STAGE).park.blast_rows[0].post = post
+func _plain(plain: Array, heft: float) -> void:
+	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	for i in 30:
+		await physics_frame
+	var blasts: PitBlast = game.world.blasts
+	player.heft_of = func() -> float: return heft
+	player.source.hold = {}
+	var zero := blasts.world_of(FACE, Vector3.ZERO)
+	var from := blasts.world_of(FACE, Vector3(plain[1], 0.0, plain[2]))
+	from.y = maxf(zero.y, game.ctx.terrain.height(from.x, from.z)) + 1.05
+	player.reset_to(from, (blasts.world_of(FACE, plain[4]) - zero) * float(plain[3]))
+	var health: float = game.run.hp
+	var hz := float(Engine.physics_ticks_per_second)
+	var slowest := INF
+	var lowest := INF
+	var whole := true
+	for i in roundi(PLAIN_S * hz):
+		await physics_frame
+		var ball: Vector3 = player.shown_position()
+		if i / hz < 1.5:
+			slowest = minf(slowest, player.body().linear_velocity.length())
+		lowest = minf(lowest, ball.y - game.ctx.terrain.height(ball.x, ball.z))
+		whole = whole and blasts.phase_of(FACE) == PitBlast.Phase.WHOLE
+	_row("%-22s %s %5.0f %18.1f %24.2f %17s %13.1f   %s" % [plain[0], "light" if heft == LIGHT else "heavy", plain[3], slowest, lowest,
+		"yes" if whole else "NO", health - float(game.run.hp), player.shown_position().round()])
+
+
+# Down the conveyor rail to its end at z 60 and on: forward only, or steering at the crank. Hands off once it is cranked.
+func _rail(speed: float, steer: bool) -> void:
 	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
 	for i in 30:
 		await physics_frame
 	var blasts: PitBlast = game.world.blasts
 	player.heft_of = func() -> float: return LIGHT
-	var crank := Vector3(post[0], 0, post[1])
+	var crank := blasts.post_of(FACE)
 	var after := INF
-	player.reset_to(Vector3(-262.5, game.ctx.terrain.height(-262.5, RAIL_FROM_Z) + 1.05, RAIL_FROM_Z), Vector3(0, 0, speed))
+	player.reset_to(Vector3(RAIL_X, game.ctx.terrain.height(RAIL_X, RAIL_FROM_Z) + 1.05, RAIL_FROM_Z), Vector3(0, 0, speed))
 	game.camera.snap(Vector3(0, 0, 1))
 	var hz := float(Engine.physics_ticks_per_second)
 	var end_speed := -1.0
-	# About 1 m means the ball rolled beside the rail or fell off it.
-	var low := INF
+	# The rail falls from 3 m to the ground at z 60. Over z 30 a ball on it is 1.75 m up, one beside it 1 m.
+	var up := -1.0
 	var near := INF
 	var near_s := 0.0
 	var near_mps := 0.0
 	var left := 0.0
+	var cranked := false
 	for i in roundi(30.0 * hz):
 		var ball: Vector3 = player.shown_position()
 		var v: Vector3 = player.body().linear_velocity
 		var way := Vector3(0, 0, 1)
-		if absf(ball.z) < 55.0:
-			low = minf(low, ball.y - game.ctx.terrain.height(ball.x, ball.z))
+		if up < 0.0 and ball.z >= 30.0:
+			up = ball.y - game.ctx.terrain.height(ball.x, ball.z)
 		if ball.z >= 60.0:
 			if end_speed < 0.0:
 				end_speed = v.length()
@@ -235,12 +283,44 @@ func _rail(post: Array, speed: float, steer: bool) -> void:
 				near_mps = v.length()
 			elif left < near_s + 2.0:
 				after = minf(after, v.length())
+		cranked = cranked or blasts.phase_of(FACE) != PitBlast.Phase.WHOLE
+		if cranked:
+			way = Vector3.ZERO
 		var basis: Basis = player.drive_basis
 		player.source.hold = {"move": Vector2(way.dot(basis.x), -way.dot(basis.z)).limit_length(1.0)}
 		await physics_frame
-		if trace and i % 30 == 0:
-			print("   %s  v %5.1f" % [ball.round(), v.length()])
+		if trace and (i % 30 == 0 or left > 0.0 and left < near_s + 2.0 and i % 6 == 0):
+			print("   after the rail %4.2f s  (%6.1f, %5.1f)  vx %5.1f  vz %5.1f  v %4.1f  crank %4.1f m off  holds (%4.1f, %4.1f)" % [left, ball.x, ball.z,
+				v.x, v.z, v.length(), Vector2(ball.x - crank.x, ball.z - crank.z).length(), way.x, way.z])
 		if left > 6.0:
 			break
-	_row("%-12s %4.0f m/s          %-14s %8.1f %22.1f %22.1f %18.1f %11.1f     %-4s %14.1f" % [str(post), speed, "steers at it" if steer else "forward only", end_speed, low, near, near_s, near_mps,
-		"yes" if blasts.phase_of(FACE) != PitBlast.Phase.WHOLE else "no", after])
+	_row("%4.0f m/s          %-14s %8.1f %22.2f %22.1f %18.1f %11.1f     %-4s %14.1f" % [speed, "steers at it" if steer else "forward only", end_speed, up, near, near_s, near_mps,
+		"yes" if cranked else "no", after])
+
+
+# The speed every ten metres north to south, forward held: on the rail, and beside it on the open bench.
+func _along(speed: float, x: float) -> Array[String]:
+	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	for i in 30:
+		await physics_frame
+	player.heft_of = func() -> float: return LIGHT
+	player.reset_to(Vector3(x, game.ctx.terrain.height(x, RAIL_FROM_Z) + 1.05, RAIL_FROM_Z), Vector3(0, 0, speed))
+	game.camera.snap(Vector3(0, 0, 1))
+	var marks: Array[String] = []
+	var next := RAIL_FROM_Z
+	var air := 0
+	for i in roundi(20.0 * Engine.physics_ticks_per_second):
+		var ball: Vector3 = player.shown_position()
+		air += 0 if player.state.grounded else 1
+		if ball.z >= next:
+			marks.append("%5.1f m/s %4.1f up %2d air" % [player.body().linear_velocity.length(), ball.y - game.ctx.terrain.height(ball.x, ball.z), air])
+			air = 0
+			next += 10.0
+		if next > 60.0:
+			break
+		var basis: Basis = player.drive_basis
+		player.source.hold = {"move": Vector2(Vector3.BACK.dot(basis.x), -Vector3.BACK.dot(basis.z)).limit_length(1.0)}
+		await physics_frame
+	while marks.size() < 16:
+		marks.append("never got here")
+	return marks

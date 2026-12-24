@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Tuning := preload("res://src/movement/tuning.gd")
+
 
 const BANDS := {
 	"top": Vector2(0.0, 0.14),
@@ -39,3 +41,12 @@ static func clamp_prompt(at: Vector2, prompt_size: Vector2, size: Vector2) -> Ve
 	if Rect2(Vector2(x, y), prompt_size).intersects(corner(size)):
 		x = CORNER.x
 	return Vector2(x, y)
+
+
+# The box a ball at `at` fills on the screen, empty while it is behind the camera.
+static func ball_box(cam: Camera3D, at: Vector3) -> Rect2:
+	if cam == null or not at.is_finite() or cam.is_position_behind(at):
+		return Rect2()
+	var centre := cam.unproject_position(at)
+	var half := centre.distance_to(cam.unproject_position(at + cam.global_basis.x * Tuning.RADIUS))
+	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
