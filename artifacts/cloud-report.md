@@ -17,6 +17,7 @@ Import: second pass crashed (SIGABRT), no stamp written. The native horde_steppe
 | sound_twins | red | 1 | 27 |
 | content_registry_reach | green | 0 | 7 |
 | leader_debris | green | 0 | 164 |
+| machine_bodies | red | 124 | 400 |
 | machine_pieces | green | 0 | 251 |
 | enemy_clips | red | 1 | 164 |
 | enemy_shader_autoregister | green | 0 | 110 |
@@ -26,8 +27,22 @@ Import: second pass crashed (SIGABRT), no stamp written. The native horde_steppe
 | horde_correctness_regression | green | 0 | 56 |
 | bake_warm | green | 0 | 29 |
 | first_warm | green | 0 | 26 |
-
-Not finished yet: machine_bodies, first_draws, spawn_warm, look_after_warm, ink_outline, near_lens, paint_keep, spine_event_kinds, test_batch_reset, line_director, world_director, plant_unused_warden, plant_legacy-save, plant_listed-trick, plant_lost-page, plant_line-comes-straight-back
+| first_draws | green | 0 | 28 |
+| spawn_warm | green | 0 | 23 |
+| look_after_warm | green | 0 | 29 |
+| ink_outline | red | 0 | 37 |
+| near_lens | green | 0 | 92 |
+| paint_keep | green | 0 | 146 |
+| spine_event_kinds | green | 0 | 1 |
+| test_batch_reset | green | 0 | 48 |
+| line_director | green | 0 | 16 |
+| world_director | green | 0 | 7 |
+| plant_unused_warden | red as wanted, planted check failed | 1 | 13 |
+| plant_legacy-save | red as wanted, planted check failed | 1 | 67 |
+| plant_listed-trick | red as wanted, planted check failed | 1 | 62 |
+| plant_lost-page | red as wanted, planted check failed | 1 | 65 |
+| plant_line-comes-straight-back | red as wanted, planted check failed | 1 | 47 |
+| load-check --all | red | 1 | 1 |
 
 ## Failing lines
 
@@ -63,6 +78,12 @@ unit_suite_test: FAIL (1 of 1152 checks)
 sound_twins_test: FAIL (19 of 23 checks)
 ```
 
+### machine_bodies
+
+```
+[it leans as it is held] got 25.0000001265059, want 0.0 within 1.0 -> FAIL
+```
+
 ### enemy_clips
 
 ```
@@ -77,3 +98,72 @@ enemy_clips_test: FAIL (1 of 380 checks)
 [the falling roof keeps its warning while the crew sheds its tools]  -> FAIL
 impact_families_test: FAIL (2 of 47 checks)
 ```
+
+### ink_outline
+
+```
+SCRIPT ERROR: Invalid call. Nonexistent 'bool' constructor.
+          at: _mounted (res://tests/ink_outline_test.gd:494)
+```
+
+### plant_unused_warden
+
+```
+[voices by reference] 1 rows whose owner does not resolve to the roster or class rows ["W99 is no blow of any Warden\'s fight"] -> FAIL
+attack_rows_test: FAIL (1)
+```
+
+### plant_legacy-save
+
+```
+[legacy save compat: RunState accepts sparse legacy entrance doc] err=missing key: panels applied=false -> FAIL
+[presentation listener coverage] got ["pack_offshift"], want [] -> FAIL
+unit_suite_test: FAIL (2 of 1152 checks)
+```
+
+### plant_listed-trick
+
+```
+[a player without them is not shown the unlisted tricks] 83 -> FAIL
+[presentation listener coverage] got ["pack_offshift"], want [] -> FAIL
+unit_suite_test: FAIL (2 of 1152 checks)
+```
+
+### plant_lost-page
+
+```
+[nothing else is left out] got ["counter_ram"], want [] -> FAIL
+[the page can be filled without them] got 0.98780487804878, want 1.0 -> FAIL
+[presentation listener coverage] got ["pack_offshift"], want [] -> FAIL
+unit_suite_test: FAIL (3 of 1152 checks)
+```
+
+### plant_line-comes-straight-back
+
+```
+[cut off before it could be read, it comes back 3 s later] got 0.1, want 3.0 within 0.15 -> FAIL
+[presentation listener coverage] got ["pack_offshift"], want [] -> FAIL
+unit_suite_test: FAIL (2 of 1152 checks)
+```
+
+### load-check --all
+
+```
+file:///home/user/scrapkeep/scripts/load-check.mjs:590
+    if (!base) throw new Error("no common commit with a base; name one with --base <ref>");
+                     ^
+
+Error: no common commit with a base; name one with --base <ref>
+    at main (file:///home/user/scrapkeep/scripts/load-check.mjs:590:22)
+    at async file:///home/user/scrapkeep/scripts/load-check.mjs:620:30
+
+Node.js v22.24.0
+```
+
+## Notes
+
+- All five planted faults failed their named check. unit_suite is also red without a plant, so its exit code alone proves nothing there.
+- machine_bodies was killed at the 400 s limit, with three other tests running; one check had already failed. It was not rerun.
+- ink_outline exits 0 and prints PASS, but has a SCRIPT ERROR.
+- load-check --all as written stops at once: this shallow clone has no base commit. It is rerun with `--base d8e5eca0`, which still reads every script.
+- Not proven: pictures, sound, frame times, the native crowd library. No pull request (the worker file says none).
