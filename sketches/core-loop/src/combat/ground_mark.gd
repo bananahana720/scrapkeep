@@ -1,9 +1,22 @@
 extends RefCounted
 
+const Reach := preload("res://src/combat/reach.gd")
+
 # Work in plan view before the painter packs or uploads vertices. Arc,
 # spoke and lane strips all use the same A B C / A C D winding. Keep a
 # planar cell intact. Cut across the curved direction, not both axes.
+# Faces steeper than CLIFF_Y (~74 deg) get no paint above FOOT_M (0.2 m) at the foot;
+# gentler walls (including 70 deg) keep their paint with finer cuts instead of holes.
 const STEP := 2.0
+# Matches Reach.CLIFF_Y on t3/marks-off-cliff (10f3b2f034), which joins 25 Dec.
+const CLIFF_Y := 0.28
+const CLIFF_SQ := CLIFF_Y * CLIFF_Y
+const FOOT_M := Reach.FILL_M
+const REFINE_M := 0.25
+const REFINE_SQ := REFINE_M * REFINE_M
+const SLOPE_STEP_M := 0.125
+const MAX_DEPTH := 10
+const BISECT_STEPS := 6
 var _tolerance: float
 var _ground: Callable
 var _heights := {}
@@ -33,6 +46,34 @@ func fit(marks: Array, ground: Callable, many: Callable, lift: float) -> Array:
 
 func _on_floor(m: Dictionary) -> bool:
 	return not m.abs and not m.has("height") and not m.has("c0") and not m.tris.is_empty()
+
+
+# True when the world-space normal of (a, b, c) is steeper than CLIFF_Y (~74 deg from level).
+static func _is_cliff(a: Vector3, ya: float, b: Vector3, yb: float, c: Vector3, yc: float) -> bool:
+	var ux := b.x - a.x
+	var uy := yb - ya
+	var uz := b.z - a.z
+	var vx := c.x - a.x
+	var vy := yc - ya
+	var vz := c.z - a.z
+	var nx := uy * vz - uz * vy
+	var ny := uz * vx - ux * vz
+	var nz := ux * vy - uy * vx
+	var ny_sq := ny * ny
+	return ny_sq < CLIFF_SQ * (nx * nx + ny_sq + nz * nz)
+
+
+# True if the ground at p is gentler than CLIFF_Y (~74 deg). Uses the gentler one-sided slope
+# along each axis so a floor vertex sitting right against a cliff foot still reads as floor.
+func _on_floor_slope(p: Vector3, py: float) -> bool:
+	var dx_p := _y(p + Vector3(SLOPE_STEP_M, 0.0, 0.0)) - py
+	var dx_m := py - _y(p - Vector3(SLOPE_STEP_M, 0.0, 0.0))
+	var dz_p := _y(p + Vector3(0.0, 0.0, SLOPE_STEP_M)) - py
+	var dz_m := py - _y(p - Vector3(0.0, 0.0, SLOPE_STEP_M))
+	var gx := dx_p if absf(dx_p) < absf(dx_m) else dx_m
+	var gz := dz_p if absf(dz_p) < absf(dz_m) else dz_m
+	var g_sq := (gx * gx + gz * gz) / (SLOPE_STEP_M * SLOPE_STEP_M)
+	return 1.0 >= CLIFF_SQ * (1.0 + g_sq)
 
 
 # Where the ground is read: for a cell A B C / A C D its corners, the middles of its sides and of its
@@ -148,11 +189,12 @@ func _mesh(v: PackedVector3Array, many: Callable) -> PackedVector3Array:
 		var yabc := ys[n + 6]
 		var yacd := ys[n + 7]
 		goes_on = true
+		var d := v[i + 5]
 		var across := absf((ya + yb) * 0.5 - yab) > _tolerance or absf((yd + yc) * 0.5 - ydc) > _tolerance
 		var along := absf((ya + yd) * 0.5 - yad) > _tolerance or absf((yb + yc) * 0.5 - ybc) > _tolerance
-		if across or along or absf((ya + yc) * 0.5 - yac) > _tolerance \
+		var cliff := _is_cliff(a, ya, b, yb, c, yc) or _is_cliff(a, ya, c, yc, d, yd)
+		if cliff or across or along or absf((ya + yc) * 0.5 - yac) > _tolerance \
 				or absf((ya + yb + yc) / 3.0 - yabc) > _tolerance or absf((ya + yc + yd) / 3.0 - yacd) > _tolerance:
-			var d := v[i + 5]
 			_heights[a] = ya
 			_heights[b] = yb
 			_heights[(a + b) * 0.5] = yab
@@ -162,7 +204,7 @@ func _mesh(v: PackedVector3Array, many: Callable) -> PackedVector3Array:
 			kept = i + 6
 			if along and not across:
 				_rows(out, b, c, d, a)
-			elif across:
+			elif across or (cliff and maxf(a.distance_to(b), d.distance_to(c)) > STEP):
 				_rows(out, a, b, c, d)
 			else:
 				_triangle(out, a, b, c)
@@ -188,28 +230,138 @@ func _rows(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vecto
 		far = q
 
 
-# A park ledge or the lip of the Waking's shaft can break even a
-# two-metre row. Split the offending edge and stop at a vertical drop.
+# A park ledge or wall can break even a two-metre row. Subdivide offending edges to at most
+# REFINE_M (0.25 m). Faces gentler than CLIFF_Y (including 70 deg) emit whole instead of tearing;
+# faces steeper than CLIFF_Y keep only the FOOT_M (0.2 m) strip at the floor foot, bisected cleanly.
 func _triangle(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, depth := 0) -> void:
+	var ya := _y(a)
+	var yb := _y(b)
+	var yc := _y(c)
 	var ab := _bent(a, b)
 	var bc := _bent(b, c)
 	var ca := _bent(c, a)
-	if not (ab or bc or ca) and absf((_y(a) + _y(b) + _y(c)) / 3.0 - _y((a + b + c) / 3.0)) <= _tolerance:
+	var mid_ok := absf((ya + yb + yc) / 3.0 - _y((a + b + c) / 3.0)) <= _tolerance
+	var cliff := _is_cliff(a, ya, b, yb, c, yc)
+	if not cliff:
+		if not (ab or bc or ca) and mid_ok:
+			out.append(a)
+			out.append(b)
+			out.append(c)
+			return
+		var dab := a.distance_squared_to(b)
+		var dbc := b.distance_squared_to(c)
+		var dca := c.distance_squared_to(a)
+		if depth >= MAX_DEPTH or maxf(dab, maxf(dbc, dca)) <= REFINE_SQ:
+			out.append(a)
+			out.append(b)
+			out.append(c)
+			return
+		var x := dab if ab else 0.0
+		var y := dbc if bc else 0.0
+		var z := dca if ca else 0.0
+		if y > x and y >= z:
+			_halves(out, b, c, a, depth)
+		elif z > x:
+			_halves(out, c, a, b, depth)
+		else:
+			_halves(out, a, b, c, depth)
+		return
+	var fa := _on_floor_slope(a, ya)
+	var fb := _on_floor_slope(b, yb)
+	var fc := _on_floor_slope(c, yc)
+	if not (fa or fb or fc) and not (ab or bc or ca) and mid_ok:
+		return
+	var cdab := a.distance_squared_to(b)
+	var cdbc := b.distance_squared_to(c)
+	var cdca := c.distance_squared_to(a)
+	if depth < MAX_DEPTH and maxf(cdab, maxf(cdbc, cdca)) > REFINE_SQ:
+		if cdbc > cdab and cdbc >= cdca:
+			_halves(out, b, c, a, depth)
+		elif cdca > cdab:
+			_halves(out, c, a, b, depth)
+		else:
+			_halves(out, a, b, c, depth)
+		return
+	if not (fa or fb or fc):
+		return
+	var foot_y := INF
+	if fa:
+		foot_y = minf(foot_y, ya)
+	if fb:
+		foot_y = minf(foot_y, yb)
+	if fc:
+		foot_y = minf(foot_y, yc)
+	_clip_to_foot(out, a, ya, b, yb, c, yc, foot_y + FOOT_M)
+
+
+func _clip_to_foot(out: PackedVector3Array, a: Vector3, ya: float, b: Vector3, yb: float, c: Vector3, yc: float, cut_y: float) -> void:
+	var la := ya <= cut_y
+	var lb := yb <= cut_y
+	var lc := yc <= cut_y
+	var count := int(la) + int(lb) + int(lc)
+	if count == 3:
 		out.append(a)
 		out.append(b)
 		out.append(c)
 		return
-	if depth >= 6:
+	if count == 0:
 		return
-	var x := a.distance_squared_to(b) if ab else 0.0
-	var y := b.distance_squared_to(c) if bc else 0.0
-	var z := c.distance_squared_to(a) if ca else 0.0
-	if y > x and y >= z:
-		_halves(out, b, c, a, depth)
-	elif z > x:
-		_halves(out, c, a, b, depth)
+	if count == 1:
+		if la:
+			out.append(a)
+			out.append(_bisect_foot(a, b, cut_y))
+			out.append(_bisect_foot(a, c, cut_y))
+		elif lb:
+			out.append(b)
+			out.append(_bisect_foot(b, c, cut_y))
+			out.append(_bisect_foot(b, a, cut_y))
+		else:
+			out.append(c)
+			out.append(_bisect_foot(c, a, cut_y))
+			out.append(_bisect_foot(c, b, cut_y))
+		return
+	# count == 2: emit quad preserving original (a, b, c) winding.
+	if not lc:
+		var p1 := _bisect_foot(b, c, cut_y)
+		var p2 := _bisect_foot(a, c, cut_y)
+		out.append(a)
+		out.append(b)
+		out.append(p1)
+		out.append(a)
+		out.append(p1)
+		out.append(p2)
+	elif not la:
+		var p1 := _bisect_foot(c, a, cut_y)
+		var p2 := _bisect_foot(b, a, cut_y)
+		out.append(b)
+		out.append(c)
+		out.append(p1)
+		out.append(b)
+		out.append(p1)
+		out.append(p2)
 	else:
-		_halves(out, a, b, c, depth)
+		var p1 := _bisect_foot(a, b, cut_y)
+		var p2 := _bisect_foot(c, b, cut_y)
+		out.append(c)
+		out.append(a)
+		out.append(p1)
+		out.append(c)
+		out.append(p1)
+		out.append(p2)
+
+
+# Bisects edge (lo <= cut_y, hi > cut_y) along the real ground height, returning the floor-side end
+# so a vertical step never spikes above cut_y.
+func _bisect_foot(lo: Vector3, hi: Vector3, cut_y: float) -> Vector3:
+	var a := lo
+	var b := hi
+	for _s in BISECT_STEPS:
+		var mid := (a + b) * 0.5
+		if _y(mid) <= cut_y:
+			a = mid
+		else:
+			b = mid
+	return a
 
 
 func _halves(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, depth: int) -> void:
