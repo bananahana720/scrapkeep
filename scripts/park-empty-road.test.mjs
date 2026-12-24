@@ -223,9 +223,9 @@ test("things stand where a headless start of the game showed them", () => {
     ["park_pit", "blast", "west_face", [-201.5, -60, 108]],
     ["park_dam", "crew", "bank_crew", [71.5, 132.3, -146]],
   ];
-  for (const [park, kind, id, at] of seen) {
-    const rows = readPark(REPO_ROOT, park).things.filter((t) => t.kind === kind && t.id === id);
+  for (const [map, kind, id, at] of seen) {
+    const rows = readPark(REPO_ROOT, map).things.filter((t) => t.kind === kind && t.id === id);
     const off = Math.min(...rows.map((row) => distance(at, row.line)));
-    assert.ok(off < 8, `${park} ${id} is ${off} m off`);
+    assert.ok(off < 8, `${map} ${id} is ${off} m off`);
   }
 });
