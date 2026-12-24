@@ -22,6 +22,9 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const PartCard := preload("res://src/ui/part_card.gd")
+const JobCard := preload("res://src/ui/job_card.gd")
+const Makers := preload("res://src/ui/makers.gd")
+const Parts := preload("res://src/build/parts.gd")
 
 
 const ICON := 40.0
@@ -75,6 +78,7 @@ var _frames: Array = []
 var _drawn := {"frames": [], "gauges": []}
 var _tile_plates := {}
 var _faces: Array[Dictionary] = []
+var _prints: Array[Control] = []
 var _deal := 0.0
 var _glint := 0.0
 var _pad := false
@@ -395,6 +399,10 @@ func _controls() -> void:
 		remove_child(child)
 		child.queue_free()
 	_tier_buttons.clear()
+	_prints.clear()
+	if _on_posters():
+		for index in _tiles.size():
+			_prints.append(JobCard.print_picture(self, PartCard.SIZE, _job(index)))
 	_looked = -1
 	_tile_buttons.clear()
 	reroll_button = null
@@ -565,6 +573,29 @@ func _part_key(index: int) -> String:
 	return "pad_dl" if index < current else "pad_dr"
 
 
+# The shift's first parts are pinned up as small posters.
+func _on_posters() -> bool:
+	return _briefing and Makers.cards == "poster"
+
+
+func _job(index: int) -> Dictionary:
+	var face := _faces[index]
+	return {"id": _tiles[index].id, "name": _tiles[index].name, "family": Parts.row(String(_tiles[index].id)).get("family", ""),
+		"says": [" ".join(face.effect), face.extra], "rows": [], "mark": face.mark, "key": _part_key(index)}
+
+
+func _draw_poster(index: int, rect: Rect2, lit: bool) -> void:
+	var pose := Transform2D(0.0, rect.position) * JobCard.pose(rect.size, -1.0 if index % 2 == 0 else 0.8, 1.0 if lit else 0.0)
+	JobCard.draw(self, rect.size, _job(index), pose, 1.0 if lit else 0.0)
+	draw_set_transform_matrix(pose)
+	Makers.draw(self, "nail", Rect2(rect.size.x * 0.5 - 8.0, 7.0, 16.0, 16.0))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	var picture := _prints[index]
+	picture.rotation = pose.get_rotation()
+	picture.scale = pose.get_scale()
+	picture.position = pose * (picture.get_meta(&"at") as Vector2)
+
+
 func _draw() -> void:
 	_drawn = {"frames": [], "gauges": []}
 	var k := _k()
@@ -583,6 +614,9 @@ func _draw() -> void:
 		if _briefing and not UiTokens.reduced_motion and not FlashGuard.on:
 			var t := clampf((_deal - STAGGER * index) / DEAL_TIME, 0.0, 1.0)
 			rect.position.y += roundf(22.0 * pow(1.0 - t, 3.0))
+		if _on_posters():
+			_draw_poster(index, rect, tile_state != "normal")
+			continue
 		PageShell.draw_plate_box(self, _tile_plates[tile_state], rect)
 		_put_frame(_frames[index], rect)
 		if _briefing:
