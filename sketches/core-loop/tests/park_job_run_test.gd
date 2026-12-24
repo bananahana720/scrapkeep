@@ -58,6 +58,9 @@ func _run() -> void:
 	for frame in 900:
 		if not game.flow.sealed:
 			break
+		# Only his own machine opens the Sinkhole's Warden; a slam on the closed hull does nothing.
+		if not game.flow.warden.staggered():
+			game.flow.warden.open_guard(6.0)
 		game.player.smash_landing = game.flow.warden
 		game.ctx.spawner.strike(game.flow.warden, "slam", 1.0e6)
 		game.player.smash_landing = null
