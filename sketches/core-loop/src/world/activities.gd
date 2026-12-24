@@ -2868,8 +2868,16 @@ func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 		var close: bool = _planar(ball, s.global_position) <= float(s.rule["call_m"])
 		s.yard_stood = s.yard_stood and close
 		if close and not s.yard_stood:
+			var siren_s := float(s.rule["siren_s"])
+			var now := Vector2(ball.x, ball.z)
+			var vel := Vector3.ZERO
+			if ctx != null and ctx.player != null and ctx.player.state != null:
+				vel = ctx.player.state.velocity
+			var projected := now + Vector2(vel.x, vel.z) * siren_s
+			if not clear_ground(PackedVector2Array([now, projected]), float(s.rule["ring"]), s):
+				return false
 			s.yard_called = true
-			s.yard_siren = float(s.rule["siren_s"])
+			s.yard_siren = siren_s
 			ctx.events.event_announced.emit(s.id, s.yard_siren, Vector3.INF)
 		return false
 	s.yard_siren -= delta
