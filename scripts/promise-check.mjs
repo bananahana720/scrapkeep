@@ -168,6 +168,7 @@ const REFLECT_CALL_RE =
 const CONNECT_HANDLER_RE = /\.connect\(\s*(?:self\s*\.\s*)?([A-Za-z_]\w*)\b/g;
 const QUOTE_RE = /["']([a-zA-Z_]\w*)["']/g;
 const IDENT_RE = /\b[a-zA-Z_]\w*\b/g;
+const WORD_CHAR = /\w/;
 
 const PARK_TABLE_ALIASES = {
   survival_rows: ["survival_rows", "survival_sites"],
@@ -289,12 +290,20 @@ function lineHasIdent(line, name) {
   return false;
 }
 
+// quirk: names that only stand inside a longer name are most of what the slow search below turned down.
+function standsAlone(text, name) {
+  for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1))
+    if (!WORD_CHAR.test(text[at - 1] ?? "") && !WORD_CHAR.test(text[at + name.length] ?? ""))
+      return true;
+  return false;
+}
+
 function hasIdent(file, name) {
   let found = file.identCache.get(name);
   if (found === undefined) {
     found =
       name === path.basename(file.rel, ".gd") ||
-      (file.text.includes(name) &&
+      (standsAlone(file.text, name) &&
         [file.preamble, ...file.funcs].some((scope) =>
           scope.lines.some((line) => line.includes(name) && lineHasIdent(line, name)),
         ));

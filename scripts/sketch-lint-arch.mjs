@@ -238,9 +238,8 @@ export function extractGdEdges(files) {
 
     if (!file.rel.endsWith(".gd")) continue;
     const mayHaveRes = file.text.includes("res://");
-    const mayHaveClassRef = Boolean(
-      classNameRegex && new RegExp(classNameRegex.source).test(file.text),
-    );
+    const namedHere = classNameKeys.filter((name) => file.text.includes(name));
+    const mayHaveClassRef = namedHere.length > 0;
     if (!mayHaveRes && !mayHaveClassRef) continue;
     const shadowed = mayHaveClassRef ? collectShadowedNames(file.text) : null;
     const hasLoadCall =
@@ -251,7 +250,8 @@ export function extractGdEdges(files) {
 
     lines.forEach((rawLine, index) => {
       const lineHasRes = mayHaveRes && rawLine.includes("res://");
-      if (!lineHasRes && !mayHaveClassRef) return;
+      const lineHasClassRef = namedHere.some((name) => rawLine.includes(name));
+      if (!lineHasRes && !lineHasClassRef) return;
       const code = stripGdLineComment(rawLine);
       if (!code.trim()) return;
       const lineNumber = index + 1;
@@ -283,7 +283,7 @@ export function extractGdEdges(files) {
           }
         }
       }
-      if (mayHaveClassRef) {
+      if (lineHasClassRef) {
         const stripped = blankGdStrings(code);
         for (const match of stripped.matchAll(classNameRegex)) {
           const name = match[1];
@@ -425,6 +425,7 @@ function collectOwnPrivateMembers(text) {
 
 const DOT_PRIVATE_RE = /([A-Za-z_][A-Za-z0-9_]*|\)|\]|\})\s*\.\s*(_[A-Za-z][A-Za-z0-9_]*)\b/g;
 const PRIVATE_MEMBER_RE = /\.\s*_[A-Za-z]/;
+const QUOTED_PRIVATE_RE = /["']_/;
 const REFLECT_PRIVATE_RE =
   /([A-Za-z_][A-Za-z0-9_]*|\)|\]|\})\s*\.\s*(get|set|call|call_deferred|has_method)\s*\(\s*["'](_[A-Za-z][A-Za-z0-9_]*)["']/g;
 
@@ -441,7 +442,7 @@ function lintPrivateReachIn(filePath, text, rule) {
 
   for (let index = 0; index < lines.length; index += 1) {
     const rawLine = lines[index];
-    if (!rawLine.includes(".") || !rawLine.includes("_")) continue;
+    if (!PRIVATE_MEMBER_RE.test(rawLine) && !QUOTED_PRIVATE_RE.test(rawLine)) continue;
     const code = stripGdLineComment(rawLine);
     if (!code.includes(".") || !code.includes("_")) continue;
     const lineNumber = index + 1;

@@ -99,6 +99,7 @@ const wallClock =
   /Time\.get_ticks_(?:msec|usec)|Time\.get_unix_time_from_system|Time\.get_datetime_\w+|OS\.delay_(?:msec|usec)|\bcreate_timer\b/;
 
 export function lintL1(file, text) {
+  if (!wallClock.test(text)) return [];
   return codeLines(text)
     .filter((line) => wallClock.test(line.raw))
     .map((line) =>
@@ -116,6 +117,7 @@ const storeCall =
   /\.store_(?:string|line|buffer|var|8|16|32|64|float|double|half|real|csv_line|pascal_string)\(/;
 
 export function lintL2(file, text) {
+  if (!writeOpen.test(text) && !storeCall.test(text)) return [];
   return codeLines(text)
     .filter((line) => writeOpen.test(line.raw) || storeCall.test(line.raw))
     .map((line) =>
@@ -183,8 +185,8 @@ export function lintL3(files, tuning) {
   };
   const findings = [];
   for (const file of files) {
-    const hasDash = file.text.includes("--");
-    const hasParen = file.text.includes("(");
+    const hasDash = file.text.includes("--") && file.text.search(flagLiteral) !== -1;
+    const hasParen = file.text.search(tuningCall) !== -1;
     if (!hasDash && !hasParen) continue;
     for (const line of codeLines(file.text)) {
       if (hasDash && line.raw.includes("--")) {
@@ -534,9 +536,13 @@ function parseCallArgsAt(text, openParenIdx) {
 }
 
 const placeRead = /\.\s*(?:global_position|global_transform|position)\b/;
+const placeReadOf = /(\w+)\s*\.\s*(?:global_position|global_transform|position)\b/g;
 
 function findUnsafePlaceHelpers(maskedLines) {
   const helpers = new Map();
+  const placed = new Set(
+    [...maskedLines.join("\n").matchAll(placeReadOf)].map((match) => match[1]),
+  );
   const fnHeader = /^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$/;
   for (let i = 0; i < maskedLines.length; i++) {
     const match = maskedLines[i].match(fnHeader);
@@ -547,7 +553,7 @@ function findUnsafePlaceHelpers(maskedLines) {
       const m = part.trim().match(/^([A-Za-z_]\w*)/);
       return m ? m[1] : "";
     });
-    if (params.every((p) => !p)) continue;
+    if (!params.some((name) => placed.has(name))) continue;
     const bodyLines = [];
     const colonIdx = match[4].indexOf(":");
     if (colonIdx !== -1 && match[4].slice(colonIdx + 1).trim()) {
@@ -2775,12 +2781,13 @@ function sketchTuning(directory) {
 }
 
 export const SIDE_CHECKS = {
-  tests: (directory, relative) =>
-    testFindings(directory, relative, path.basename(directory), sketchTuning(directory)),
-  promises: (directory, relative) => ({
-    promises: runPromiseCheck({ sketchDir: directory }),
+  tests: (directory, relative) => ({
+    ...testFindings(directory, relative, path.basename(directory), sketchTuning(directory)),
     exports: lintL21(directory, relative),
     bakes: lintL32(directory, relative),
+  }),
+  promises: (directory) => ({
+    promises: runPromiseCheck({ sketchDir: directory }),
   }),
   scripts: (directory, relative) => {
     const contextFile = path.join(directory, CONTEXT_FILE);
@@ -2797,6 +2804,8 @@ export const SIDE_CHECKS = {
       context: declared ? scripts.flatMap((file) => lintL53(file.path, file.text, declared)) : [],
       names: lintNames(godotFiles, read),
       oldLook: lintOldLook(godotFiles, read),
+      shaderText: lintShaderText(godotFiles, read),
+      signalRed: lintSignalRed(godotFiles, read),
       solid: solidShapeFindings(directory),
       words: wordFindings(directory, relative),
     };
@@ -2892,11 +2901,10 @@ export function lintSketch(sketch) {
       findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
     for (const { file, line, message } of side().solid)
       findings.push(finding("L56", `${relative}/${file}`, line, message, { unconditional: true }));
-    const godotFiles = sketchSources(directory);
     for (const { rule, rel, line, message, unconditional } of [
       ...side().names,
-      ...lintShaderText(godotFiles, read),
-      ...lintSignalRed(godotFiles, read),
+      ...side().shaderText,
+      ...side().signalRed,
       ...side().oldLook,
       ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
       ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),

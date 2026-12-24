@@ -25,14 +25,19 @@ export const WAITING = [
   ["src/combat/warden.gd", "rest_floor", 1, "World 1"],
 ];
 
-const DEFINITION = /^[ \t]*(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?func\s+(\w+)/gm;
+const DEFINITION = /[ \t]*(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?func\s+(\w+)/y;
 const ASKED = /\bhas_method\(/g;
 const LITERAL = /^\s*&?"(\w+)"/;
 
 export function definedMethods(files) {
-  return new Set(
-    files.flatMap((file) => [...file.text.matchAll(DEFINITION)].map((match) => match[1])),
-  );
+  const names = new Set();
+  for (const { text } of files)
+    for (let at = text.indexOf("func"); at !== -1; at = text.indexOf("func", at + 4)) {
+      DEFINITION.lastIndex = text.lastIndexOf("\n", at) + 1;
+      const name = DEFINITION.exec(text)?.[1];
+      if (name) names.add(name);
+    }
+  return names;
 }
 
 // quirk: `mask` blanks strings and drops comments of one line, so a call that is only written about is not one.

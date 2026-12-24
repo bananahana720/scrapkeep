@@ -29,8 +29,11 @@ const TOP_LEVEL =
 export function twiceDeclared(text) {
   const seen = new Map();
   const out = [];
-  const code = blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g);
+  const code = /"""|'''/.test(text)
+    ? blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g)
+    : text;
   for (const [i, line] of code.split("\n").entries()) {
+    if (line === "" || line[0] === "\t" || line[0] === "#" || line[0] === " ") continue;
     const name = TOP_LEVEL.exec(line)?.[1];
     if (!name) continue;
     if (seen.has(name)) out.push({ line: i + 1, name, first: seen.get(name) });
