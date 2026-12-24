@@ -223,6 +223,9 @@ func _opens_itself(body: Enemy) -> bool:
 	for part: Variant in body.hull_parts():
 		if not is_instance_valid(part) or not part.is_visible_in_tree() or part.layers == 0:
 			continue
+		# Lines that are not drawn just now, such as the foreman's to his crew.
+		if part is MeshInstance3D and (part.mesh == null or part.mesh.get_surface_count() == 0):
+			continue
 		var worn: Array = [part.material_override]
 		if part.material_override == null and part is MeshInstance3D and part.mesh != null:
 			worn = range(part.mesh.get_surface_count()).map(func(i: int) -> Material: return part.get_active_material(i))
