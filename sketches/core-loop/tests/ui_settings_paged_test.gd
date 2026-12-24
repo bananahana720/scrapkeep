@@ -193,8 +193,6 @@ func _run() -> void:
 	workshop.armed = true
 	Push.click(root, screens.button_for("start"))
 	await _settle(0.6)
-	Push.click(root, screens.class_cards()[0])
-	await _settle(0.6)
 	var guard := 0
 	while workshop.pick.is_open() and guard < 5:
 		Push.key(root, KEY_ESCAPE)

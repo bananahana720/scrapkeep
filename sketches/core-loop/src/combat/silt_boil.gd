@@ -210,6 +210,10 @@ func _erupt(k: float, enemies: Array) -> void:
 		ball_hits += 1
 		if deal.is_valid():
 			deal.call(DAMAGE * k, Vector3.UP * KICK)
+	# The run ended in it: ring and vent stay for the picture of that, until the next run clears them.
+	if hit and not _ctx.run.alive():
+		erupted.emit(at, hit, 0)
+		return
 	var tossed := 0
 	for enemy in enemies:
 		if DamageDoor.dead(enemy):
@@ -236,6 +240,11 @@ func _quell() -> void:
 	_rest = REST
 	quells += 1
 	quelled.emit(at)
+
+
+# The ground it boils in: {at, reach}, or an empty one.
+func mark() -> Dictionary:
+	return {"at": _ring.center, "reach": RADIUS} if is_instance_valid(_ring) else {}
 
 
 func _drop_ring() -> void:

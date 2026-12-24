@@ -133,6 +133,6 @@ func _list() -> void:
 		_t.check("at least two %s" % rarity, at.size() >= 2, "%s: %s" % [rarity, at])
 	for pilot in ClassDef.all():
 		var pool: Array = Parts.offer_pool(pilot.id, ["common", "rare", "relic"])
-		var awake: Array = Synergies.active(Parts.maker_counts(pool))
+		var awake: Array = Synergies.active(Parts.maker_counts(pool), pool)
 		for synergy in SliceDefs.SYNERGIES:
 			_t.check("%s completes for %s" % [synergy, pilot.id], synergy in awake, "pool of %d for this pilot wakes %s" % [pool.size(), awake])

@@ -466,6 +466,8 @@ func _probe_sticky_and_world_comfort() -> void:
 	root.add_child(gates)
 	gates.setup(terrain)
 	gates.open(["impact_driver"], Vector3(0.0, 0.0, 20.0), Vector3.FORWARD)
+	# A gate stands up shut, its strip dim and still; the pulse is an open gate's.
+	gates.set_gate_state(0, "ready")
 	gates._gates[0].set_meta("phase", 0.0)
 	gates._spin = (PI * 0.5) / 2.4
 	var strip_mat := gates._gates[0].get_meta("strip_mat") as StandardMaterial3D

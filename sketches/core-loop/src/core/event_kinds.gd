@@ -28,8 +28,9 @@ const ROWS := {
 	"scrap_collected": {"group": "economy", "color": Palette.AMBER, "shape": "square", "sound": "scrap_tick", "hud": "", "objective": "", "priority": 1},
 	"cogs_collected": {"group": "economy", "color": Palette.AMBER, "shape": "square", "sound": "cog_tick", "hud": "", "objective": "", "priority": 1},
 	"part_gained": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "part_get", "hud": "+ {part}", "objective": "", "priority": 2},
+	"hunt_closed": {"group": "economy", "color": Palette.BRASS, "shape": "none", "sound": "chunk_low", "hud": "", "objective": "", "priority": 2},
 	"panel_gained": {"group": "economy", "color": Palette.SAND, "shape": "square", "sound": "panel_ratchet", "hud": "", "objective": "", "priority": 1},
-	"player_blow": {"group": "combat", "color": Palette.HAZARD, "shape": "arrow", "sound": "smash_crack", "hud": "", "objective": "", "priority": 2},
+	"player_blow": {"group": "combat", "color": Palette.HAZARD, "shape": "arrow", "sound": "blow_taken_1", "hud": "", "objective": "", "priority": 1},
 	"blow_glanced": {"group": "combat", "color": Palette.SAND, "shape": "arrow", "sound": "armor_deflect", "hud": "", "objective": "", "priority": 1},
 	"player_hit": {"group": "combat", "color": Palette.RUST, "shape": "burst", "sound": "hurt", "hud": "", "objective": "", "priority": 2},
 	"escape_window": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
@@ -98,7 +99,7 @@ const ROWS := {
 	"cc_ignored": {"group": "combat", "color": ClassDef.RIVET_COLOR, "shape": "chevron", "sound": "tenacity_choke", "sound_next": "rivet_cymbal_choke", "hud": "", "objective": "", "priority": 1},
 	"cloak_started": {"group": "combat", "color": ClassDef.KEST_COLOR, "shape": "burst", "sound": "stage_fade", "sound_next": "kest_muffled_thump", "hud": "", "objective": "", "priority": 1},
 	"cloak_broken": {"group": "combat", "color": ClassDef.KEST_COLOR, "shape": "burst", "sound": "shatter", "sound_next": "kest_snare_crack", "hud": "", "objective": "", "priority": 1},
-	"sticky_detonated": {"group": "combat", "color": ClassDef.KEST_COLOR, "shape": "burst", "sound": "slam_boom", "sound_next": "kest_kick_thump", "hud": "", "objective": "", "priority": 1},
+	"sticky_detonated": {"group": "combat", "color": ClassDef.KEST_COLOR, "shape": "burst", "sound": "slam_boom", "sound_next": "bomb_blast_1", "hud": "", "objective": "", "priority": 1},
 	"rocket_jumped": {"group": "movement", "color": ClassDef.KEST_COLOR, "shape": "burst", "sound": "boost_whoosh", "sound_next": "kest_blast_lift", "hud": "", "objective": "", "priority": 1},
 	"blink_used": {"group": "movement", "color": ClassDef.KEST_COLOR, "shape": "burst", "sound": "dash_whoosh", "sound_next": "kest_blink_thump", "hud": "", "objective": "", "priority": 1},
 	"arc_slammed": {"group": "movement", "color": ClassDef.SABLE_COLOR, "shape": "ring", "sound": "zap_hum", "sound_next": "sable_root_fifth", "hud": "", "objective": "", "priority": 1},
@@ -154,12 +155,14 @@ const ROWS := {
 	"maker_set_completed": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"overflow_cashed": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"trade_taken": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"hunt_opened": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"hunt_locked": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"hung_machine_passed": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 }
 
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
 	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen",
-	"hung_machine_passed"]
+	"hunt_opened", "hunt_locked", "hung_machine_passed"]
 
 const JUICE := {
 	"enemy_struck": {"stop_ms": 10.0, "stop_per_damage": 0.4, "stop_min_ms": 12.0, "stop_cap_ms": 40.0,
@@ -196,6 +199,8 @@ const JUICE := {
 	"pigs_loose": {"fx": {"slam_dust": 14}},
 	"rake_load_landed": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"timbers_gone": {"fx": {"crack_debris": 28, "slam_dust": 14}},
+	"mind_blocked": {"fx": {"steel_spark": 10}},
+	"mind_plate": {"fx": {"slam_dust": 14}},
 	"wall_crumbled": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"tank_burst": {"fx": {"crack_debris": 16, "slam_dust": 12}},
 	"off_shift_bumped": {"fx": {"slam_dust": 6}},
@@ -204,6 +209,11 @@ const JUICE := {
 	"prop_kicked": {"fly": {"sound": "land_thud", "metal": "clank", "pitch": [1.5, 1.15], "db": -9.0, "dust": 8},
 		"shove": {"sound": "land_thud", "metal": "clank", "pitch": [0.95, 0.75], "db": -7.0, "dust": 10},
 		"bend": {"sound": "", "metal": "", "pitch": [1.0, 1.0], "db": 0.0, "dust": 4}},
+	"prop_heaved": {"full_speed": 24.0, "near_m": 30.0,
+		"up": {"machine": "destructible_steel", "soft": "land_thud", "other": "destructible_timber", "db": [-9.0, -4.0], "pitch": [0.95, 0.8],
+			"shake": 0.12, "fx": {"slam_dust": 14}},
+		"down": {"machine": "chain_crash", "soft": "land_thud", "other": "prop_crew_collapse", "db": [-14.0, -4.0], "pitch": [1.0, 0.75],
+			"shake": 0.2, "fx": {"slam_dust": 24, "crack_debris": 12}}},
 	"bumped": {"min_speed": 9.0, "full_speed": 30.0, "squash": 0.34, "kick": 0.45, "shake": 0.3, "shake_from": 0.5,
 		"db": [-10.0, 1.0], "pitch": [1.2, 0.8], "fx": {"slam_dust": 18, "crack_debris": 12}},
 	"enemy_walled": {"min_speed": 8.0, "full_speed": 30.0, "shake": 0.14, "near_m": 14.0,
@@ -372,6 +382,7 @@ const WEIGHT_EXEMPT := {
 	"near_miss": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"moment_seen": "Something worth a remark; the line director answers it with words, never with a stop.",
 	"pack_arrived": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
+	"hunt_closed": "Reward and economy ladders own the cue; rewards never stop time.",
 	"part_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"panel_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"blow_glanced": "A strike slid off a ball at speed and cost nothing; its small tick never stops time.",
@@ -407,6 +418,8 @@ const WEIGHT_EXEMPT := {
 	"maker_set_completed": "Achievement facts own no impact; the earned toast is the cue.",
 	"overflow_cashed": "Achievement facts own no impact; the earned toast is the cue.",
 	"trade_taken": "World, interaction and activity rows own their contextual glyph and sound.",
+	"hunt_opened": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
+	"hunt_locked": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
 	"ultimate_peak": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"ultimate_ready": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"ultimate_started": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
@@ -952,8 +965,9 @@ const LOOT_ROWS := {
 const REWARD_TIERS := ["common", "rare", "reveal", "ceremony"]
 const REWARD_TIER_BY_RARITY := {"common": "common", "rare": "rare", "relic": "reveal", "evolved": "ceremony", "evolution": "ceremony"}
 const CEREMONY_SOURCES := ["gate", "boss", "vault", "cache", "cage", "warden", "evolution"]
-# The player picked these themselves seconds ago, so nothing comes up to tell them what they took.
-const CHOSEN_SOURCES := ["start_pick", "gate", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
+# The player picked these themselves seconds ago, or tore them off a guard, so nothing comes up to
+# tell them what they took.
+const CHOSEN_SOURCES := ["guard", "start_pick", "gate", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
 const REWARD_RUNGS := {"common": 0, "rare": 4, "relic": 5, "evolved": 7, "evolution": 7}
 const REWARD_RUNG_CUES := {"rare": "rung_coil"}
 
@@ -966,6 +980,7 @@ const ANCIENT_LIGHT := Palette.ANCIENT
 const WORLD_ROWS := {
 	"hook_taken": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "smash_crack", "db": 11.0, "hud": "", "objective": "", "priority": 2},
 	"hook_held": {"group": "economy", "color": Palette.SAND, "shape": "ring", "sound": "clank", "sound_next": "bench_clank", "db": 11.0, "hud": "", "objective": "", "priority": 2},
+	"gate_unbarred": {"group": "economy", "color": Palette.AMBER, "shape": "bar", "sound": "clank", "hud": "", "objective": "", "priority": 1},
 	"ground_slump": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "pattern": "dust_crack", "dust_height_m": 3.0, "crack_width_m": 0.3, "sound": "threat_tick", "sound_next": "rock_grind_dust_hiss", "hud": "", "objective": "", "priority": 2},
 	"ground_slump_landed": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "pattern": "dust_crack", "dust_height_m": 3.0, "crack_width_m": 0.3, "sound": "slam_boom", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
 	"flood_rising": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whistle", "sound_next": "flood_falling_pure", "hud": "", "objective": "", "priority": 2},
@@ -995,7 +1010,7 @@ const WORLD_ROWS := {
 	"pigs_loose": {"group": "event", "color": Palette.HAZARD, "shape": "arrow", "sound": "slam_boom", "sound_next": "ride_rolling_metal", "hud": "", "objective": "", "priority": 2},
 	"surge_loose": {"group": "event", "color": Palette.HAZARD, "shape": "arrow", "sound": "clank", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
 	"surge_burst": {"group": "event", "color": Palette.HAZARD, "shape": "burst", "sound": "slam_boom", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
-	"rake_let_go": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "sound": "clank", "hud": "", "objective": "", "priority": 2},
+	"rake_let_go": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "sound": "clank", "sound_next": "chain_crash", "hud": "", "objective": "", "priority": 2},
 	"rake_load_landed": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "sound": "slam_boom", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
 	"trestle_wrecked": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "shatter", "sound_next": "destructible_timber", "hud": "", "objective": "", "priority": 1},
 	"lightning_mark": {"group": "event", "color": Palette.HAZARD, "shape": "ring", "sound": "threat_whistle", "sound_next": "lightning_falling_pure", "hud": "", "objective": "", "priority": 2},
@@ -1041,18 +1056,19 @@ const WORLD_ROWS := {
 	"mind_struck": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "core_slam", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"mind_shut": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "anchor_clunk", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"mind_blocked": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "bat_return_clang", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"mind_plate": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "drop_thud", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"mind_cards": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"mind_weight": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "chain_crash", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_ride": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "hoist_winch_g5", "hud": "", "objective": "", "priority": 1},
 	"hoist_struck": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "fleet_anvil", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_level": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "arena_lock_slam", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_miss": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "anchor_clunk", "sound_next": "", "hud": "", "objective": "", "priority": 1},
-	"hoist_nudge": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "warn_winch", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"hoist_nudge": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "hoist_nudge", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_creak": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "guard_creak", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_ore": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "rockfall_boom", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_snap": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "chain_crash", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_prop_crack": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 2},
-	"hoist_prop_out": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "drop_collapse", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_prop_out": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_prop_out", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_through": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "cave_in_rumble", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"pool_swell": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "boost_whoosh", "sound_next": "pool_low_swell", "hud": "", "objective": "", "priority": 1},
 	"landmark_hum": {"group": "event", "color": ANCIENT_LIGHT, "shape": "wave", "sound": "beacon_hum", "sound_next": "landmark_sub_pulse", "hud": "", "objective": "", "priority": 0},
@@ -1071,6 +1087,8 @@ const WORLD_ROWS := {
 	"bay_jukebox": {"group": "event", "color": Palette.AMBER, "shape": "wave", "sound": "ui_tick", "sound_next": "lounge_flip", "hud": "", "objective": "", "priority": 1},
 	"bay_marble_note": {"group": "event", "color": Palette.SAND, "shape": "square", "sound": "scrap_tick", "sound_next": "marble_tick_ladder", "hud": "", "objective": "", "priority": 1},
 	"bay_pins": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "hit_thwack", "sound_next": "pins_crash", "hud": "", "objective": "", "priority": 1},
+	"stone_marked": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "destructible_masonry", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"camp_answer": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "destructible_wood", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"lap_started": {"group": "event", "color": Palette.SAND, "shape": "chevron", "sound": "ui_tick", "sound_next": "lap_start_tick", "hud": "", "objective": "", "priority": 1},
 	"lap_checkpoint": {"group": "event", "color": Palette.SAND, "shape": "chevron", "sound": "scrap_tick", "sound_next": "lap_checkpoint_tick", "hud": "", "objective": "", "priority": 1},
 	"lap_finished": {"group": "event", "color": Palette.SAND, "shape": "star", "sound": "found_chime", "sound_next": "lap_done_beeps", "hud": "Lap {seconds} s", "objective": "", "priority": 2},

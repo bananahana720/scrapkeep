@@ -361,7 +361,8 @@ static func stage_context(map_id: String, stages = ParkDefs) -> Dictionary:
 	if WORLD_ANCIENTS.has(world):
 		packs.append(WORLD_ANCIENTS[world])
 	return {"stage": stage, "world": world, "warden_family": every[stage - 1].get("warden_family", ""), "packs": packs,
-		"conduits": int(LockRows.row(map_id).get("conduits", 0))}
+		"conduits": int(LockRows.row(map_id).get("conduits", 0)),
+		"solid_edge_kits": bool(LockRows.row(map_id).get("solid_edge_kits", false))}
 
 
 static func read_file(path: String) -> Dictionary:
@@ -560,7 +561,7 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 				_add(out, id, "reference", "route via %s is no park row" % via)
 
 	for id in rows:
-		_park_row(out, id, rows[id], homes, routes, events)
+		_park_row(out, id, rows[id], homes, routes, events, bool(ctx.get("solid_edge_kits", false)))
 	var has_needles := false
 	for id in events:
 		_event_row(out, id, events[id], rows, homes, routes, activities.merged(stays))
@@ -713,6 +714,8 @@ static func _landmark(out: Array, landmark: Dictionary, ctx: Dictionary) -> void
 		if not MOUNTINGS.get(family, []).has(landmark["warden"]["mounting"]):
 			_add(out, id, "mounting", "%s is not a mounting of %s (%s)" % [landmark["warden"]["mounting"], family,
 				str(MOUNTINGS.get(family, []))])
+	if landmark.has("start_high_m") and not (_is_num(landmark["start_high_m"]) and float(landmark["start_high_m"]) > 0.0):
+		_add(out, id, "start_high_m", "how high a ball may be and still start the fight is a number of metres over 0")
 	if landmark.has("smoke"):
 		_fields(out, id, landmark["smoke"], LANDMARK_SMOKE_FIELDS)
 	_fields(out, id, landmark["bay_dock"], SLOT_FIELDS)
@@ -1116,7 +1119,7 @@ static func _district_rows(out: Array, park: Dictionary, ctx: Dictionary) -> voi
 		boxes.append({"id": id, "rect": box})
 
 
-static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary, routes: Dictionary, events := {}) -> void:
+static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary, routes: Dictionary, events := {}, solid_edge_kits := false) -> void:
 	if row["home"] != "" and not homes.has(row["home"]):
 		_add(out, id, "reference", "home %s is no home row" % row["home"])
 	for route in row["routes"]:
@@ -1127,6 +1130,8 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		var kit: Array = IndustrialKit.LINES.get(row.edge_kit, [])
 		if kit.is_empty() or kit[0] != row.recipe:
 			_add(out, id, "edge_kit", "edge kit needs its matching terminal recipe")
+		elif solid_edge_kits and not kit.has("solid"):
+			_add(out, id, "edge_kit", "edge kit %s is drawn without a solid collider" % str(row.edge_kit))
 	if row.has("fit"):
 		if not FITS.has(row["fit"]):
 			_add(out, id, "enum", "fit %s is not in its list" % str(row["fit"]))

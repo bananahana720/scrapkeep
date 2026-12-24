@@ -173,10 +173,11 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 	var count := int(float(row["density"]) * rect.get_area() / 100.0)
 	var scale_range: Vector2 = row["scale"]
 	var clump := _clumps(map)
-	if field == null and not clump.is_empty():
-		field = _clump_field(clump)
-	if not clump.is_empty():
+	var clumped := not clump.is_empty()
+	if clumped:
 		count = int(count / float(clump["keep"]))
+		if not is_instance_valid(field):
+			field = _clump_field(clump)
 	for i in count:
 		var x := rng.randf_range(rect.position.x, rect.end.x)
 		var z := rng.randf_range(rect.position.y, rect.end.y)
@@ -185,7 +186,7 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 		var tilt := rng.randf_range(-0.25, 0.25)
 		if x >= rect.end.x or z >= rect.end.y:
 			continue
-		if field != null and rng.randf() > _clump_keep(clump, field, x, z):
+		if clumped and rng.randf() > _clump_keep(clump, field, x, z):
 			continue
 		if _kept_clear(keeps, Vector2(x, z)) or _kept_out(keep_out, Vector2(x, z)):
 			continue
@@ -201,7 +202,7 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 
 
 const CLUMPS := {
-	"park_dam": {"seed": 1871, "frequency": 1.0 / 70.0, "keep": 0.36, "gain": 1.6},
+	"park_dam": {"seed": 1871, "frequency": 1.0 / 70.0, "keep": 0.36, "gain": 0.5},
 }
 
 
@@ -318,7 +319,9 @@ class Placement extends RefCounted:
 	var worker_chunks := 0
 	var lane_mask := {}
 	var field: FastNoiseLite
+	var _on_lanes := false
 	var _mask_done := false
+	var _spots: Array[Vector2i] = []
 	var _lock := Mutex.new()
 
 	func _init(park, floor_at: Callable) -> void:
@@ -326,17 +329,22 @@ class Placement extends RefCounted:
 		ground = floor_at
 		field = Self._clump_field(Self._clumps(map))
 		results.resize(Tiles.TILE_COUNT)
+		_on_lanes = map.get("park") != null and map.get("path") != null
+		for c in Tiles.TILE_COUNT:
+			_spots.append(Vector2i(c % Tiles.TILES_PER_SIDE, c / Tiles.TILES_PER_SIDE))
 
+	# Several workers run this and all it calls at once. Godot 4.7.2 crashes when two threads meet in the first run of an
+	# operator on anything but declared built-in types (`object == null` is one), or of `/` and `%` on whole numbers.
 	func build(c: int) -> void:
 		_lock.lock()
 		if not _mask_done:
 			_mask_done = true
-			if map.get("park") != null and map.get("path") != null:
+			if _on_lanes:
 				lane_mask = map.scatter["lane_mask"] if map.scatter.has("lane_mask") else ParkMapScript.lane_mask_for(map.path, map.park)
 		if OS.get_thread_caller_id() != OS.get_main_thread_id():
 			worker_chunks += 1
 		_lock.unlock()
-		results[c] = Self.chunk_batches(rows, map, ground, c % Tiles.TILES_PER_SIDE, c / Tiles.TILES_PER_SIDE, lane_mask, field)
+		results[c] = Self.chunk_batches(rows, map, ground, _spots[c].x, _spots[c].y, lane_mask, field)
 
 
 class Chunked extends Node3D:
@@ -624,9 +632,9 @@ static func _scene_source(packed: PackedScene) -> Dictionary:
 	return found
 
 
-static func _found(mesh: Mesh, local: Transform3D) -> Dictionary:
-	var arrays := mesh.surface_get_arrays(0)
-	return {"mesh": mesh, "local": local, "aabb": local * mesh.get_aabb(), "verts": (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()}
+# Asks for the count alone: reading the arrays would copy the mesh back from the graphics card and wait for it.
+static func _found(mesh: ArrayMesh, local: Transform3D) -> Dictionary:
+	return {"mesh": mesh, "local": local, "aabb": local * mesh.get_aabb(), "verts": mesh.surface_get_array_len(0)}
 
 
 static func coil_mesh() -> ArrayMesh:

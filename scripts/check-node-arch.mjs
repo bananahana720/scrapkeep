@@ -17,7 +17,30 @@ export const GODOT_ENV_KEYS = new Set(["GODOT_BIN", "XDG_DATA_HOME"]);
 
 const ARCH_CHECKER_SELF = "scripts/check-node-arch.mjs";
 const ENV_REGISTRY_PATH = "scripts/lib/env-registry.mjs";
-const ALL_RULES = ["N1", "N2", "N3", "N5", "N6", "N7"];
+const ALL_RULES = ["N1", "N2", "N3", "N5", "N6", "N7", "N8"];
+
+const N8_FOLDER_MAKERS = new Set([
+  "userDataEnv",
+  "scratchHomeEnv",
+  "isolatedXdgStateEnv",
+  "isolatedHomeAndDataEnv",
+  "buildGodotStateEnv",
+  "godotStateEnv",
+  "freshXdgProfileEnv",
+  "withXdgDataHome",
+]);
+const N8_LEAVES_ITS_FOLDER = new Map([
+  [
+    "scripts/challenge/proc.mjs",
+    "only builds the settings; gates, run and pack-pressure settle the folder",
+  ],
+  ["scripts/frametime-check.mjs", "a later run takes the folder's shader cache with --home"],
+  ["scripts/gate/shard.mjs", "macOS only, in the system's temp folder, one import per gate"],
+  ["scripts/live-loading.mjs", "a later run takes the folder's shader cache with --warm-from"],
+  ["scripts/sketch-appimage.mjs", "installs into the player's own folder"],
+  ["scripts/sketch-export-mac.mjs", "one per release build; states:clear lists it"],
+]);
+const N8_CLEANERS = new Set(["rmSync", "claimState", "settleState"]);
 
 const N7_PKILL_EXCLUDED = new Set(["scripts/check-node-arch.mjs", ".agents/hooks/safety-gate.mjs"]);
 const N7_SCRIPT_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".sh", ".py"]);
@@ -271,6 +294,31 @@ export function scanRuleN7Source(source, relPath) {
   return findings;
 }
 
+// quirk: 94 GB of finished runs' private game folders filled the disk in one night; states:clear only finds them later.
+export function scanRuleN8Source(source, relPath, reasons = N8_LEAVES_ITS_FOLDER) {
+  const normalized = relPath.split(path.sep).join("/");
+  if (GODOT_RUNTIME_OWNERS.has(normalized) || isTestFileName(normalized)) return [];
+  const tokens = lexJsLike(source);
+  const called = (token, i) =>
+    token.kind === "IDENT" && tokens[i + 1]?.value === "(" && tokens[i - 1]?.value !== "function";
+  const made = tokens.find((token, i) => called(token, i) && N8_FOLDER_MAKERS.has(token.value));
+  const removed = tokens.some((token, i) => called(token, i) && N8_CLEANERS.has(token.value));
+  if (!made || removed || reasons.has(normalized)) return [];
+  return [
+    {
+      rule: "N8",
+      file: normalized,
+      line: made.line,
+      token: made.value,
+      detail: `${made.value}() gives the game a private folder (100 to 230 MB a run) and nothing here removes it; claimState before and settleState after the run (scripts/lib/run-state.mjs), or a row with the reason in N8_LEAVES_ITS_FOLDER`,
+    },
+  ];
+}
+
+export function scanRuleN8(root = REPO_ROOT, files = collectNonTestJsFiles(root)) {
+  return files.flatMap((rel) => scanRuleN8Source(readFileSync(path.join(root, rel), "utf8"), rel));
+}
+
 export function scanRuleN7(root = REPO_ROOT) {
   const findings = [];
   for (const relDir of ["scripts", ".agents"]) {
@@ -359,6 +407,10 @@ export function checkNodeArch(root = REPO_ROOT, { rules = ALL_RULES } = {}) {
     findings.push(...scanRuleN7(root));
   }
 
+  if (ruleSet.has("N8")) {
+    findings.push(...scanRuleN8(root));
+  }
+
   return { findings, checkedFiles: allJsFiles.length };
 }
 
@@ -376,7 +428,7 @@ if (isMain(import.meta.url)) {
     process.exitCode = 1;
   } else {
     console.log(
-      `Node architecture checks passed: ${checkedFiles} JS/MJS files (N1, N2, N3, N5, N6, N7).`,
+      `Node architecture checks passed: ${checkedFiles} JS/MJS files (${ALL_RULES.join(", ")}).`,
     );
   }
 }

@@ -1,0 +1,28 @@
+{
+  "assets": [
+    {
+      "id": "mind_ah.webp",
+      "path": "res://assets/textures/surfaces/mind_ah.webp",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/presentation/arena_mind_dress.gd",
+      "provenance": {
+        "recipe": "tools/pack_surfaces.py",
+        "source": "assets/textures/surfaces/mind.LICENSE.txt (Poly Haven, CC0)",
+        "note": "2D array (4x2, 1024 px layers), albedo with AO and height in alpha, for the Mind clockworks machine and hall"
+      }
+    },
+    {
+      "id": "mind_nr.webp",
+      "path": "res://assets/textures/surfaces/mind_nr.webp",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/presentation/arena_mind_dress.gd",
+      "provenance": {
+        "recipe": "tools/pack_surfaces.py",
+        "source": "assets/textures/surfaces/mind.LICENSE.txt (Poly Haven, CC0)",
+        "note": "2D array (4x2, 1024 px layers), OpenGL normal with roughness in alpha, for the Mind clockworks machine and hall"
+      }
+    }
+  ]
+}

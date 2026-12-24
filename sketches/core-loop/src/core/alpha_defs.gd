@@ -145,6 +145,7 @@ const PRESSURE := [
 # `big_hit` is the usual full health of a player at that stage over 100: what a
 # big marked hit is multiplied by (core/damage_rule.gd). Bosses: core/worlds.gd.
 # `warden_hit` multiplies that for the stage's Warden alone, 1.0 without it.
+# `warden_lies_s` is how long he lies there once beaten. The Lamp Warden's last clip is over after 4.0 s.
 const DEFS := [
 	{"stage": 1, "big_hit": 1.0, "world": 1, "music": {"theme": 0, "ace": "spillway"}, "warden_family": "reactor", "name": STATION_NAMES.spillway, "map": "spillway", "threat": 1.0,
 		"unlock_base": 2, "ancient": "reactor_relic",
@@ -168,7 +169,7 @@ const DEFS := [
 			{"id": "dig_linked", "kinds": ["drill_crew", "burrower", "burrower"]},
 			PACKS_DIG_BASE[3], PACKS_DIG_BASE[4], PACKS_DIG_BASE[5], PACKS_DIG_BASE[6],
 		], "elite": DIG_ELITE, "warden_variant": ""},
-	{"stage": 4, "big_hit": 1.6, "world": 2, "music": {"theme": 1, "ace": "dig_deep"}, "warden_family": "swarm", "name": STATION_NAMES.dig_deep, "map": "dig_deep", "threat": 1.2,
+	{"stage": 4, "big_hit": 1.6, "warden_lies_s": 4.5, "world": 2, "music": {"theme": 1, "ace": "dig_deep"}, "warden_family": "swarm", "name": STATION_NAMES.dig_deep, "map": "dig_deep", "threat": 1.2,
 		"unlock_base": 4, "ancient": "swarm_remnant",
 		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 150.0, "warden_hp": 1100.0, "warden_lesson": "",

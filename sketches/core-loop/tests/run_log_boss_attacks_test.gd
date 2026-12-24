@@ -3,13 +3,14 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const RunLog := preload("res://src/core/run_log.gd")
+const Mind := preload("res://src/boss/mind.gd")
+const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 
-# The run record counts the Mind's attack commitments by family (W18): one count per
-# _commit_attack, split_lane's two hazards still one commitment, the record line carries
-# the dictionary as boss_attacks, and a fresh run starts it at {}.
+# The run record counts the Mind's strikes by family: one count per mark laid on the floor,
+# the record line carries the dictionary as boss_attacks, and a fresh run starts it at {}.
 #
-# Evidence limit: attacks are committed by calling _commit_attack directly on the world
-# three module; which family the phase would choose is mind_attack_families_test's concern.
+# Evidence limit: the marks are laid by calling _lay directly on the world three module;
+# when the fight strikes is mind_fight_test's concern.
 
 var _game
 var _failures := 0
@@ -34,21 +35,26 @@ func _run() -> void:
 	Harness.boot(_game)
 	Harness.enter_world(_game, 3)
 	var mod = Harness.module(_game, 3)
-	if mod == null or not mod.has_method("_commit_attack"):
+	if mod == null or mod.get_script() != Mind:
 		_report("mind module", false, "world 3 module is not the Mind")
 		_game.free()
 		quit(1)
 		return
 	var before: Dictionary = (_game.run.get_meta("boss_attacks", {}) as Dictionary).duplicate()
 	var hazards_before: int = _hazard_count(mod)
-	for family in ["lane", "split_lane", "rush", "plate"]:
-		mod._commit_attack(family)
+	var ball: Vector3 = _game.player.ball_position()
+	for strike in [
+		MindAttacks.hand_lane(ball, Vector3.FORWARD, 20.0, 1.0),
+		MindAttacks.hand_lane(ball, Vector3.RIGHT, 20.0, 1.0),
+		MindAttacks.glove_slap(ball, Vector3.FORWARD, 1.0),
+	]:
+		mod._lay(strike, ball, -1, -1)
 	var after: Dictionary = _game.run.get_meta("boss_attacks", {})
 	var delta := {}
 	for family in after:
 		delta[family] = int(after[family]) - int(before.get(family, 0))
-	_report("one commitment per family", delta == {"lane": 1, "split_lane": 1, "rush": 1, "plate": 1}, JSON.stringify(delta))
-	_report("four commitments laid five hazards (split_lane counts two)", _hazard_count(mod) - hazards_before == 5, "%d hazards for four commitments" % (_hazard_count(mod) - hazards_before))
+	_report("two sweeps of the hand and one slap are counted by family", delta == {"lane": 2, "plate": 1}, JSON.stringify(delta))
+	_report("every counted strike lies on the floor", _hazard_count(mod) - hazards_before == 3, "%d hazards for three strikes" % (_hazard_count(mod) - hazards_before))
 
 	_game.ctx.events.run_ended.emit(false)
 	var path: String = _game.storage_dir.path_join(RunLog.LOG_FILE)

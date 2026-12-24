@@ -137,7 +137,7 @@ const TRIM_DB := {
 	"active_glass_lance": -7.0, "active_magnet_sling": -7.0, "active_slag_mortar": -6.0,
 	"hold_pit": -13.0, "hold_bola": -14.5, "hold_tether": -13.0, "hold_net": -9.0, "hold_riser": -9.0, "tenacity_choke": -4.0,
 	"callout_chime": -8.0, "shop_bell": -6.0, "bench_clank": -7.0, "babble": -8.0,
-	"near_whoosh": -6.0, "crit_ping": -5.0, "kest_kick_thump": 0.0,
+	"near_whoosh": -6.0, "crit_ping": -5.0, "bomb_blast_1": 0.0, "bomb_blast_2": 0.0, "bomb_blast_3": 0.0, "blow_taken_1": -2.0, "blow_taken_2": -2.0, "hoist_nudge": -7.0, "hoist_prop_out": 0.0,
 	"rarity_tick": -9.0, "rarity_bell": -5.0, "reveal_clank": -4.0, "ceremony_build": -3.0, "ceremony_resolve": -1.0,
 	"rung_coil": -9.0,
 	"panel_ratchet": -9.0, "panel_note": -8.0, "panel_jackpot": -5.0, "panel_cache": -16.0,
@@ -686,6 +686,9 @@ const FILE_SOUNDS := {
 	"ballast_brace_tell": "foley/ballast_brace_tell.wav", "ballast_brace_slam": "foley/ballast_brace_slam.wav",
 	"gap_net_charge_tell": "foley/gap_net_charge_tell.wav", "gap_net_charge_live": "foley/gap_net_charge_live.wav",
 	"ring_out_fall": "foley/ring_out_fall.wav", "hurt": "foley/hurt.wav", "warden_wrong_way": "foley/warden_wrong_way.wav",
+	"bomb_blast_1": "foley/bomb_blast_1.wav", "bomb_blast_2": "foley/bomb_blast_2.wav", "bomb_blast_3": "foley/bomb_blast_3.wav",
+	"blow_taken_1": "foley/blow_taken_1.wav", "blow_taken_2": "foley/blow_taken_2.wav",
+	"hoist_nudge": "foley/hoist_nudge.wav", "hoist_prop_out": "foley/hoist_prop_out.wav",
 	"armor_holds": "foley/armor_holds.wav", "armor_gives": "foley/armor_gives.wav",
 	"deep_beat": "beat/deep_beat.wav", "beat_shake_w1_1": "beat/beat_shake_w1_1.wav", "beat_shake_w1_2": "beat/beat_shake_w1_2.wav",
 	"beat_shake_w2_1": "beat/beat_shake_w2_1.wav", "beat_shake_w2_2": "beat/beat_shake_w2_2.wav",
@@ -1307,9 +1310,6 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"near_whoosh":
 			return _mix([[_noise(0.22, 700.0, 4800.0, 9.0, 0.04), 0, 0.9], [_noise(0.16, 4200.0, 1500.0, 14.0), Synth.seconds(0.1), 0.5],
 				[_cut(_n("bell", 81), 0.35), Synth.seconds(0.09), 0.7]])
-		"kest_kick_thump":
-			return _mix([[Synth.kick(), 0, 1.0], [_n("tom", 50), 0, 0.85], [_noise(0.06, 5600.0, 2000.0, 60.0), 0, 0.75],
-				[_noise(0.35, 900.0, 200.0, 9.0), Synth.seconds(0.02), 0.35], [_tone(0.55, 72.0, 33.0, "sine", 5.5), 0, 0.9]], true)
 		"crit_ping":
 			return _mix([[_fm(0.2, _hz(86), 3.0, 2.2, 20.0), 0, 0.9], [_noise(0.02, 7000.0, 5000.0, 200.0), 0, 0.45]])
 		"threat_whoosh":

@@ -56,7 +56,7 @@ func _drape(w, at: Vector3, above: float) -> Vector3:
 
 func pose(w, driver, base: Vector3) -> void:
 	var count = driver.count
-	pour.step(count.time, GateWater.runs(count), get_physics_process_delta_time())
+	pour.step(count.time, GateWater.runs(count), count.phase, get_physics_process_delta_time())
 	_pool.visible = GateWater.flow(_pool.material_override, count, pour, base, YARD.end.y, driver.in_backwash())
 	var line := Vector3(count.travel(), base.y, base.z)
 	var camera := get_viewport().get_camera_3d()

@@ -133,7 +133,8 @@ func _lap_tick() -> void:
 	_t.check("the iris returns on the completed run", seal != null and seal.trophy == "foremans_iris")
 	_t.check("no fight node during the lap (Mind's arena had %d)" % _hazards_before, _worst_fight == 0, "%d" % _worst_fight)
 	_t.check("hit points never fell during the lap", _hp_low >= _hp, "%.1f from %.1f" % [_hp_low, _hp])
-	_t.check("the lap is freed", not is_instance_valid(_lap))
+	_t.check("the crater stands behind the numbers, nothing of the ride over it",
+		is_instance_valid(_lap) and _lap.is_inside_tree() and not _lap.covers_screen() and _game.hud.visible)
 	_t.check("the bot carried speed in the bowl", float(_stats.get("top_speed", 0.0)) >= 20.0, "%s" % [_stats])
 	_t.check("the vent threw the bot into the air", int(_stats.get("vent_shots", 0)) >= 1 and float(_stats.get("best_air", 0.0)) >= VictoryLap.AIR_WORD,
 		"%s" % [_stats])
@@ -171,6 +172,7 @@ func _credits_tick() -> void:
 	key.physical_keycode = KEY_W
 	key.pressed = true
 	_game.screens._input(key)
+	_t.check("the lap is freed once supper starts", not is_instance_valid(_lap))
 	_t.check("any key skips the credits", not is_instance_valid(seq) or not seq.active)
 	_t.eq("supper ends at the title", _game.flow.state_name(), "title")
 	_finish()

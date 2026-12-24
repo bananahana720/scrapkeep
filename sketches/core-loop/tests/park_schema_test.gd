@@ -81,6 +81,14 @@ func _plant(label: String, id: String, rule: String, mutate: Callable) -> void:
 
 func _planted_rows() -> void:
 	_plant("mismatched ore terminal", "deck", "edge_kit", func(p): _row(p, "park_rows", "deck")["edge_kit"] = "bore_rail")
+	var unsolid_park: Dictionary = _fixture.duplicate(true)
+	_row(unsolid_park, "park_rows", "deck")["recipe"] = "flume_bent_32"
+	_row(unsolid_park, "park_rows", "deck")["edge_kit"] = "sluice_trestle"
+	var unsolid_ctx := ParkSchema.stage_context(_fixture["map"]).merged({"solid_edge_kits": true}, true)
+	var unsolid_errs := ParkSchema.validate(unsolid_park, unsolid_ctx)
+	_report("non-solid edge_kit under solid_edge_kits fails as deck [edge_kit]",
+		unsolid_errs.any(func(e): return e["id"] == "deck" and e["rule"] == "edge_kit" and e["detail"].contains("without a solid")),
+		ParkSchema.describe(unsolid_errs))
 	_plant("unknown machinery finish", "deck_cannon", "finish", func(p): _row(p, "contraption_rows", "deck_cannon")["finish"] = "paper")
 	# A row's optional clear_view needs a depth and a half width above zero.
 	_plant("clear_view without a depth", "deck", "missing", func(p): _row(p, "park_rows", "deck")["clear_view"] = {"half_width_m": 8})

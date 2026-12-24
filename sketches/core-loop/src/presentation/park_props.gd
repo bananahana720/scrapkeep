@@ -89,9 +89,13 @@ static func reset_for_tests() -> void:
 
 var ctx
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
+const PropHeaves := preload("res://src/presentation/prop_heaves.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 signal prop_kicked(at: Vector3, mode: String, speed: float, tags: Array)
+# A big thing went "up" under the ball or came "down" again. `speed` is the ball's, or that of the edge that lands.
+signal prop_heaved(at: Vector3, what: String, speed: float, tags: Array)
 var kicks := PropKicks.new()
+var heaves := PropHeaves.new()
 var _ground := Callable()
 var map_id := ""
 var instances: Array = []
@@ -1507,6 +1511,11 @@ static func kickable(inst: Dictionary) -> bool:
 	return inst["class"] != HERO and tier_of(inst) != "tall" and not FloraRows.RETIRED_PROPS.has(inst["kind"])
 
 
+# A prop too big to be knocked about.
+static func heavable(inst: Dictionary) -> bool:
+	return not kickable(inst) and not FloraRows.RETIRED_PROPS.has(inst["kind"])
+
+
 static func tier_of(inst: Dictionary) -> String:
 	var height := float(inst["height"])
 	if inst["class"] == HERO or height > TALL_HEIGHT_M or "tall" in inst["tags"]:
@@ -1640,6 +1649,10 @@ func _kick(delta: float) -> void:
 	var height := func(x: float, z: float) -> float: return (_ground.call(x, z, 0.0) as Vector3).y
 	for kick: Dictionary in kicks.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS, height):
 		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])
+	if not heaves.indexed:
+		heaves.index(instances, heavable, views)
+	for heave: Dictionary in heaves.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS):
+		prop_heaved.emit(heave["at"], heave["what"], heave["speed"], heave["tags"])
 
 
 # Throws the nearest small things straight up and says where they stand, nearest first.
@@ -1763,6 +1776,7 @@ func _free_views() -> void:
 		_dying.append(child)
 	views.clear()
 	kicks.clear()
+	heaves.clear()
 	instances = []
 	_built_for = []
 	map_id = ""

@@ -29,6 +29,8 @@ static func fit(record: Dictionary, context) -> void:
 	var id: String = record["class"]
 	if not Crests.FITTINGS.has(id):
 		return
+	if Crests.hand_built(record.pilot) and not Crests.FITTINGS[id].get("gauntlets", false):
+		return
 	var pod := record.pod as Node3D
 	if pod.has_node("PilotSignature"):
 		return

@@ -11,6 +11,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmdirSync,
   rmSync,
   unlinkSync,
   watch as watchFs,
@@ -27,6 +28,7 @@ import { CORES, enterQueue } from "./lib/queue.mjs";
 import { ensureStems } from "./stems-sync.mjs";
 import { buildVisualQaPack } from "./visual-qa-pack.mjs";
 import { materializeSandbox, releaseSlotLock, validateSlotName } from "./worktree-sandbox.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const SKETCH_DIR = path.join(REPO_ROOT, "sketches", "core-loop");
@@ -1333,6 +1335,7 @@ export function parseArgs(argv) {
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+    if (arg === KEEP_SWITCH) continue;
     if (arg === "-h" || arg === "--help") {
       return { command: "help", positionals: [], flags };
     }
@@ -1523,6 +1526,7 @@ async function cmdRun({ scriptInput, flags, prefix = "run", verdictKind = null }
   const scratchPath =
     flags.home ??
     path.join(REPO_ROOT, "artifacts", "local", "dev-console", makeRunId(`${prefix}-home`), "home");
+  claimState(scratchEnv(scratchPath, { create: false }).home, { borrowed: Boolean(flags.home) });
   const { home, env } = scratchEnv(scratchPath);
 
   let sandbox = null;
@@ -1635,6 +1639,10 @@ async function cmdRun({ scriptInput, flags, prefix = "run", verdictKind = null }
       }
       for (const issue of combinedIssues) console.error(`  ! ${issue}`);
     }
+    const ended = payload.ok && !ran.timedOut;
+    const removed = settleState(home, { ok: ended, text: ran.stdout + ran.stderr });
+    if (removed && !flags.home && readdirSync(path.dirname(home)).length === 0)
+      rmdirSync(path.dirname(home));
     return payload.ok ? 0 : 1;
   } finally {
     if (sandbox) sandbox.release();
@@ -1673,6 +1681,7 @@ async function cmdServe({ flags, silent = false }) {
   }
 
   const godotBin = resolveGodotBinary();
+  claimState(paths.home);
   const { env } = scratchEnv(paths.home);
   let sandbox = null;
   if (flags.ref) {
@@ -1868,6 +1877,7 @@ async function cmdStop({ flags, silent = false }) {
   cleanStaleReady(paths.inbox);
   if (meta?.sandbox_dir) releaseSlotLock(meta.sandbox_dir, { expectedPid: pid });
   const stillAlive = isPidAlive(pid);
+  settleState(paths.home, { ok: !stillAlive && quitMethod === "mailbox", logs: [paths.logFile] });
   const payload = {
     ok: !stillAlive,
     session: paths.name,
@@ -2021,6 +2031,7 @@ async function cmdBench({ flags }) {
       const scriptFile = path.join(turnDir, "script.dev");
       const cmd = `${stepFor(i).cold}; quit`;
       writeFileSync(scriptFile, cmd + "\n", "utf8");
+      claimState(path.join(turnDir, "home"));
       const { env } = scratchEnv(path.join(turnDir, "home"));
       const userArgs = buildUserArgs({
         table: flags.table ?? "park",
@@ -2048,6 +2059,7 @@ async function cmdBench({ flags }) {
       if (ran.exitCode !== 0) {
         throw new Error(`Cold bench turn ${i + 1} failed with exit ${ran.exitCode}`);
       }
+      settleState(path.join(turnDir, "home"), { text: ran.stdout + ran.stderr });
       coldMs.push(ran.ms);
     }
     const coldTotalMs = Date.now() - coldStart;

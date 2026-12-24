@@ -6,6 +6,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
@@ -69,6 +70,7 @@ const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
+const PartGuard := preload("res://src/world/part_guard.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
 const WorkCrew := preload("res://src/world/work_crew.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
@@ -773,7 +775,7 @@ func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			var work: Node3D = kind.new()
@@ -1739,6 +1741,10 @@ func director_held(dismiss_left := false) -> int:
 	var held := 0
 	var large := 0
 	var total := 0
+	director.yard_packs.clear()
+	director.close_packs.clear()
+	var limited: bool = director.limits_at(ball)
+	director.strike_near = false
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not enemy is Node3D:
 			continue
@@ -1753,6 +1759,8 @@ func director_held(dismiss_left := false) -> int:
 		if activities.keeps(enemy):
 			continue
 		total += 1
+		if limited:
+			_tell_yard(enemy, spot, ball)
 		var kind = enemy.get("kind")
 		if Director.holds(String(kind) if kind != null else "", spot, ball):
 			held += 1
@@ -1760,6 +1768,20 @@ func director_held(dismiss_left := false) -> int:
 				large += 1
 	director.large_near = large
 	return Director.held_count(held, total, director.total_cap())
+
+
+func _tell_yard(enemy: Node3D, spot: Vector2, ball: Vector2) -> void:
+	if enemy.has_method("is_dead") and enemy.is_dead():
+		return
+	var seq := int(enemy.get_meta("pack_seq", -1))
+	if seq >= 0 and not director.yard_packs.has(seq) and director.counts_at(String(enemy.get("kind")), spot, ball):
+		director.yard_packs.append(seq)
+	if spot.distance_to(ball) > Director.STRIKE_M:
+		return
+	if seq >= 0 and not director.close_packs.has(seq):
+		director.close_packs.append(seq)
+	if enemy.is_in_group(AttackBudget.ATTACKING):
+		director.strike_near = true
 
 
 # A double shift adds a second hull beside each post except the perched
@@ -1796,7 +1818,8 @@ func leader_fell(leader: Node3D, kind: String, away: Vector3, threat: float) -> 
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
 		return
-	director.spike = ctx.flow.state_name() == "beacon" or events.spike()
+	director.charging = ctx.flow.state_name() == "beacon"
+	director.spike = director.charging or events.spike()
 	director.heft_class = ctx.run.heft_class()
 	_build_clock += delta
 	if _build_clock >= BUILD_REFRESH and ctx.spawner != null and ctx.spawner.has_method("build_read"):
@@ -1851,6 +1874,7 @@ func _step_director(delta: float) -> void:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
 			if spawn.has("tag"):
 				enemy.set_meta("called_by", spawn["tag"])
+				director.note_landed(spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)

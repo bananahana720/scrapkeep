@@ -115,9 +115,6 @@ func _process(delta: float) -> bool:
 			_report("help back", not _game.screens.help_open() and _game.screens.button_for("start") != null,
 				"Back's click leaves help open %s" % _game.screens.help_open())
 			Push.click(root, _game.screens.button_for("start"))
-			_next("class")
-		"class":
-			Push.click(root, _game.screens.class_cards()[0])
 			_next("pick")
 		"pick":
 			var held: bool = _ws.pick.is_open() and paused

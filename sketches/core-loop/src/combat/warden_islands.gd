@@ -12,8 +12,12 @@ const TOPS: Array[Vector3] = [Vector3(-26, 140, 441), Vector3(79, 140, 541), Vec
 const BRAID := 11.15
 const EYE := 13.0
 const RAM := 8.0
-# Nothing on the ground touches a rope: below this height above the deck there is only the drum.
-const OFF_THE_DECK := 7.0
+# A rope is cut from a cable's flight, never by a hop. Three jumps off the lid of a winch end under this height above the
+# ground, and the lowest flight that leads through a rope meets it 9 m higher.
+const OFF_THE_DECK := 20.0
+# Up to here there is only the drum. A ball that jumps into the rope above it is answered, at most so often.
+const DRUM_M := 7.0
+const ANSWER_EVERY_S := 1.0
 # How far the mountain leans and drops with so many ropes gone, how soon it answers and how long it rocks.
 # It must lean farthest about a second after the cut: a little later it stands too high for the ball's own camera.
 const LEAN_DEG: Array[float] = [0.0, 12.0, 15.0, 20.0]
@@ -27,10 +31,27 @@ const MEET_S := 3.6
 const ARRIVE_S := 2.9
 const ACROSS_MPS := 5.0
 const MEET_WITHIN := 172.0
-const MEET_HEIGHT := 9.0
+# Down there he holds his open hand out against the ball: the palm stands upright across its line, the eye looks at it,
+# and the wide part of the palm begins at the ball's height.
+const PALM_HEIGHT := 2.9
+# The ring hangs higher than the hand, or it would stand in the ground.
+const RING_RISE := 6.1
+# He keeps before a ball that comes at him and would pass his middle by less than this, and lets every other one go.
+const KEEPS_M := 5.0
+const KEEPS_MPS := 8.0
+# This near a ball touches him.
+const SKIN := 0.05
 const MISSED_S := 2.2
 const FLUNG_S := 1.9
 const FALL := 2.2
+# What the world is told when a rope is cut.
+const ROPE_SNAPS := "warp_snapped"
+# The last blow carries him off along the ball's own line, over the rim of the bowl and down behind it.
+const RIM_M := 222.0
+const BEYOND_M := 35.0
+const OFF_LEAST_M := 160.0
+const OFF_RISE := 22.0
+const OFF_DROP := 93.0
 const PLUCK_WARN := 0.9
 const LANE_M := 365.0
 const LANE_PAST_M := 15.0
@@ -106,6 +127,10 @@ var lean_deg := LEAN_DEG.duplicate()
 var between_s := BETWEEN_S.duplicate()
 var down_s := DOWN_S
 var press_s := PRESS_S
+var skin := SKIN
+var keeps_m := KEEPS_M
+var ram_mps := RAM
+var palm_height := PALM_HEIGHT
 # Ropes thrown since the last stone.
 var ropes_running := 0
 
@@ -116,6 +141,10 @@ var plucks := 0
 var stones := 0
 # How many blows of each kind met the ball.
 var struck := {"pluck": 0, "ballast": 0}
+# How often a rope was knocked and held, and how long ago each one was.
+var knocks := 0
+var answer_every_s := ANSWER_EVERY_S
+var _knocked := PackedFloat32Array([INF, INF, INF])
 var _view: Moorings
 var _rig
 var _lean := Vector3.ZERO
@@ -127,9 +156,15 @@ var _since_cut := INF
 var _hang := Vector3.ZERO
 var _swing_from := Vector3.ZERO
 var _meet := Vector3.INF
-var _meet_way := Vector3.ZERO
+# Never without a direction: his stand is built from it, whoever cut the rope.
+var _meet_way := Vector3.BACK
 var _meet_side := 1.0
 var _swing := -1.0
+# How far to the side of the meeting place he stands, how far his hand is held out, and how he was turned before.
+var _aside := 0.0
+var _held := 0.0
+var _held_from := 0.0
+var _turned := Quaternion.IDENTITY
 var _flung := -1.0
 var _fling := Vector3.ZERO
 var _fall := 0.0
@@ -158,9 +193,24 @@ func open() -> bool:
 	return cuts() > hits
 
 
+# He is down, his hand is held out, and he waits where the ball is expected.
+func stands_ready() -> bool:
+	return open() and _flung < 0.0 and _swing >= MEET_S
+
+
+# Where he waits, and the way a ball comes from which he waits for.
+func meets() -> Dictionary:
+	return {"at": _meet, "way": _meet_way}
+
+
 # The hook's cross says GUARDED on a Warden nobody can hurt. Not while it hangs low, and not over the blow itself.
 func laid_open() -> bool:
 	return open() or _flung >= 0.0 or _fall > 0.0
+
+
+# The hook means him while he can be hit, and never while he flies off.
+func draws_hook() -> bool:
+	return open() and _flung < 0.0 and _fall <= 0.0
 
 
 func charge_allowed(_warden) -> bool:
@@ -171,10 +221,7 @@ func mount_offset(_warden, _clock: float) -> Vector3:
 	if _fall <= 0.0:
 		return _hang
 	var t := minf(1.0, _fall / FALL)
-	# Leave in the direction of the hit, then fall beyond the gate with the loose chain.
-	var over_edge := Vector3.BACK * (222.0 - _hang.z)
-	var flight := _launch * (2.0 * t * (1.0 - t)) + over_edge * t * t
-	return _hang + flight - Vector3.UP * (93.0 * pow(t, 5.0))
+	return _hang + _launch * t + Vector3.UP * (4.0 * OFF_RISE * t * (1.0 - t) - OFF_DROP * pow(t, 9.0))
 
 
 func install(w) -> void:
@@ -185,7 +232,7 @@ func install(w) -> void:
 	# A lit mast in the middle of the bowl looks like the switch. The mountain and its ropes are the sign.
 	w.set_meta("hides_beacon", true)
 	w.set_meta("hides_goal_mast", true)
-	w.target.body().add_collision_exception_with(w)
+	w.target.exceptions.hold(w)
 	_view = Moorings.new()
 	w.add_child(_view)
 	_view.build(w.terrain, FEET, TOPS)
@@ -204,12 +251,12 @@ func step(w, delta: float) -> void:
 	if _fall > 0.0:
 		_fall += delta
 		var t := minf(_fall / FALL, 1.0)
-		w.rotation = Vector3(-TAU * t, 0.0, PI * t)
+		w.basis = Basis(_launch.cross(Vector3.DOWN).normalized(), -TAU * t) * Basis(_turned)
 		_view.tumble(w.global_position, t)
 		if _fall >= FALL:
 			if w.fleet != null and w.fleet.ctx != null and w.fleet.ctx.run != null:
 				w.fleet.ctx.run.sails_out = true
-			_pay(w)
+			w.give_out()
 		return
 	_since_cut += delta
 	_swing_core(w, at, v, delta)
@@ -218,25 +265,46 @@ func step(w, delta: float) -> void:
 	_step_marks(w, at, v, delta)
 	_find_way(w, at, v, delta)
 	_view.advance(delta)
-	_view.pose(w.global_position, at, gone, hits, open(), _rig)
-	if open() and _flung < 0.0 and at.distance_to(w.global_position) <= EYE + Tuning.RADIUS and v.length() >= RAM:
+	_view.pose(w.global_position + Vector3.UP * RING_RISE * _held, at, gone, hits, open(), _rig)
+	if open() and _flung < 0.0 and rams(w, at, v):
 		_strike(w, v)
 		return
-	var i := rope_at(w.terrain, at)
-	if i >= 0 and v.length() >= RAM:
+	for k in _knocked.size():
+		_knocked[k] += delta
+	var i := rope_round(at)
+	if i < 0:
+		return
+	if rope_at(w.terrain, at) == i and v.length() >= RAM:
 		_cut(w, i, at, v)
+	elif not p.state.grounded and at.y > w.terrain.height(at.x, at.z) + DRUM_M:
+		_hold(w, i, at, v)
 
 
-# The uncut rope a ball at this place is in, or -1.
+# Does this ball ram him? It must touch his picture, and drive at him: at the part it touches, or from before him against
+# his palm.
+func rams(w, at: Vector3, v: Vector3) -> bool:
+	var to: Vector3 = w.nearest_point(at) - at
+	if to.length() > Tuning.RADIUS + skin:
+		return false
+	var before: bool = _meet_way.dot(w.global_position - at) > 0.0
+	return maxf(v.dot(to.normalized()), v.dot(_meet_way) * _held if before else 0.0) >= ram_mps
+
+
+# The uncut rope a ball at this place can part, or -1.
 func rope_at(terrain, at: Vector3) -> int:
+	var i := rope_round(at)
+	return i if i >= 0 and at.y > terrain.height(at.x, at.z) + OFF_THE_DECK else -1
+
+
+# The uncut rope round this place, or -1.
+func rope_round(at: Vector3) -> int:
 	for i in FEET.size():
 		if gone[i]:
 			continue
 		var along := inverse_lerp(FEET[i].y, TOPS[i].y, at.y)
 		if along < 0.0 or along > 1.0 or at.distance_to(slice_at(i, at.y)) > BRAID + Tuning.RADIUS:
 			continue
-		if at.y > terrain.height(at.x, at.z) + OFF_THE_DECK:
-			return i
+		return i
 	return -1
 
 
@@ -244,6 +312,19 @@ static func slice_at(index: int, height: float) -> Vector3:
 	var a: Vector3 = FEET[index]
 	var b: Vector3 = TOPS[index]
 	return a.lerp(b, clampf(inverse_lerp(a.y, b.y, height), 0.0, 1.0))
+
+
+# Too low or too slow: the rope holds, and says so. The ball goes on as if nothing were there.
+func _hold(w, i: int, at: Vector3, v: Vector3) -> void:
+	if _knocked[i] < answer_every_s:
+		return
+	_knocked[i] = 0.0
+	knocks += 1
+	var way := v.slide(Vector3.UP)
+	if way.length() < 1.0:
+		way = (TOPS[i] - FEET[i]).slide(Vector3.UP).cross(Vector3.UP)
+	_view.knock(i, at, way.normalized(), w.terrain)
+	_sound(w, "guard_creak", at, 0.55)
 
 
 # The mountain falls over sideways in the picture of whoever cut the rope: away from the side the rope stood on.
@@ -254,6 +335,12 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_swing = -1.0
 	_meet = Vector3.INF
 	var way := v.slide(Vector3.UP).normalized()
+	if way == Vector3.ZERO:
+		# A ball that falls upright through the rope has no way: he comes from where he hangs.
+		var to_him: Vector3 = (w.global_position - at).slide(Vector3.UP)
+		way = to_him.normalized() if to_him.length() > 1.0 else Vector3.BACK
+	# He comes down this way when the ball has hardly any speed left to say it.
+	_meet_way = way
 	var across := way.cross(Vector3.UP)
 	var rope := slice_at(i, at.y).slide(Vector3.UP) - CENTRE
 	_lean_side = across * (-1.0 if rope.dot(across) > 0.0 else 1.0)
@@ -268,8 +355,19 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_view.part_braid(i, at, across)
 	if is_instance_valid(_rig):
 		_rig.shed_dust()
-	_signal_hit(w, v.length())
+	_tell_cut(w, slice_at(i, at.y), way)
 	_sound(w, "warn_tether", at, 0.85)
+
+
+# The rope is struck and not the Warden: what is seen and told of it stands at the rope, and nothing at him.
+func _tell_cut(w, at: Vector3, way: Vector3) -> void:
+	_view.burst("cut", at, way, way, w.terrain)
+	if w.fleet == null:
+		return
+	w.fleet.events().world_fact.emit(ROPE_SNAPS, at)
+	var ctx = w.fleet.ctx
+	if ctx != null and ctx.flow != null and ctx.flow.has_method("begin_fight"):
+		ctx.flow.begin_fight()
 
 
 # The circle that shows where a fight begins lies in the bowl. From the first cut on only blows are marked there.
@@ -316,19 +414,24 @@ func _swing_core(w, at: Vector3, v: Vector3, delta: float) -> void:
 		var t := minf(1.0, _flung / FLUNG_S)
 		_hang = _swing_from + _fling * sin(PI * 0.5 * minf(1.0, t * 1.6))
 		_hang = _hang.lerp(rest, smoothstep(0.35, 1.0, t))
-		w.rotation = Vector3(-TAU * smoothstep(0.0, 1.0, t), 0.0, 0.0)
+		var over := smoothstep(0.0, 1.0, t)
+		_held = minf(_held, 1.0 - over)
+		w.basis = Basis(_fling.cross(Vector3.DOWN).normalized(), -TAU * over) * Basis(_turned.slerp(Quaternion.IDENTITY, over))
 		if t >= 1.0:
 			_flung = -1.0
-			w.rotation = Vector3.ZERO
+			w.basis = Basis.IDENTITY
 			_swing = -1.0
 		return
 	if not open() or _since_cut < LURCH_S:
-		_hang = _hang.lerp(rest, 1.0 - exp(-5.0 * delta))
+		var back := 1.0 - exp(-5.0 * delta)
+		_hang = _hang.lerp(rest, back)
+		_held = lerpf(_held, 0.0, back)
+		w.basis = Basis(w.basis.get_rotation_quaternion().slerp(Quaternion.IDENTITY, back))
 		_swing = -1.0
 		return
 	if _swing < 0.0:
 		_swing = LURCH_S if _since_cut < MEET_S else 0.0
-		_swing_from = _hang
+		_begin_swing(w)
 		_meet_side = -signf(_lean_side.dot(v.cross(Vector3.UP))) if _lean_side.dot(v.cross(Vector3.UP)) != 0.0 else 1.0
 	_swing += delta
 	if _swing < ARRIVE_S:
@@ -337,17 +440,44 @@ func _swing_core(w, at: Vector3, v: Vector3, delta: float) -> void:
 		var ahead := at + v.slide(Vector3.UP) * (MEET_S - _swing)
 		var from_middle := (ahead - CENTRE).slide(Vector3.UP).limit_length(MEET_WITHIN)
 		_meet = CENTRE + from_middle
-		_meet.y = w.terrain.height(_meet.x, _meet.z) + MEET_HEIGHT
+		_meet.y = w.terrain.height(_meet.x, _meet.z) + palm_height
 	var across := _meet_way.cross(Vector3.UP) * _meet_side
 	var down := smoothstep(LURCH_S, ARRIVE_S, _swing)
-	var spot := _meet + across * ACROSS_MPS * (_swing - MEET_S)
-	_hang = _swing_from.lerp(spot - w.home, down)
+	if _swing < ARRIVE_S or not _keeps_before(at, v, across, delta):
+		_aside = move_toward(_aside, minf(0.0, ACROSS_MPS * (_swing - MEET_S)), INF if _swing < ARRIVE_S else ACROSS_MPS * delta)
+	_hang = _swing_from.lerp(_meet + across * _aside - w.home, down)
+	_held = lerpf(_held_from, 1.0, down)
+	w.basis = Basis(_turned.slerp(Quaternion(held_out(_meet_way)), down))
 	var passed := _meet_way.dot(at - w.global_position) > EYE * 2.0 and _swing > ARRIVE_S
 	if passed or _swing > MEET_S + MISSED_S:
 		# Missed. It swings up and through and comes down again on whatever line the ball has by then.
 		_missed = true
 		_swing = 0.0
-		_swing_from = _hang
+		_begin_swing(w)
+
+
+func _begin_swing(w) -> void:
+	_swing_from = _hang
+	_turned = w.basis.get_rotation_quaternion()
+	_held_from = _held
+
+
+# How he stands before a ball that rolls this way: the eye and the open palm face it, the fingers point up.
+static func held_out(way: Vector3) -> Basis:
+	return Basis(way.cross(Vector3.DOWN), way, Vector3.DOWN)
+
+
+# A ball that comes at him meets the middle of his palm. One that turns away or drives past him he lets go.
+func _keeps_before(at: Vector3, v: Vector3, across: Vector3, delta: float) -> bool:
+	var closing := v.dot(_meet_way)
+	var ahead := (_meet - at).dot(_meet_way)
+	if closing < RAM or ahead < 0.0:
+		return false
+	var crosses := (at + v * (ahead / closing) - _meet).dot(across)
+	if absf(crosses - _aside) > keeps_m:
+		return false
+	_aside = move_toward(_aside, crosses, KEEPS_MPS * delta)
+	return true
 
 
 func _signal_hit(w, speed: float) -> void:
@@ -361,13 +491,17 @@ func _strike(w, v: Vector3) -> void:
 	hits += 1
 	_idle = 0.0
 	var heading := v.slide(Vector3.UP).normalized()
+	_turned = w.basis.get_rotation_quaternion()
 	if hits == FEET.size():
 		_fall = 0.001
-		_launch = heading * 92.0 + Vector3.BACK * 24.0
+		_launch = heading * _way_off(w.global_position, heading)
+		# The bar is empty with the blow. The fight ends when he has fallen.
+		w.apply_posture_hit({"knot": true, "dealt": 0.0})
 		_view.break_chain(w.global_position)
 		_clear_marks()
 		if is_instance_valid(_rig):
 			_rig.bring_to(_rig.FALLING, w.terrain, w.target)
+			_give_peace(w)
 		return
 	# The whole body goes the way the ball went, well ahead of it, and turns over once.
 	_flung = 0.0
@@ -375,6 +509,20 @@ func _strike(w, v: Vector3) -> void:
 	_fling = heading * 62.0 + Vector3.UP * 34.0
 	_reload = QUIET_S
 	_pay(w)
+
+
+# How far he flies so that he comes down behind the rim.
+func _way_off(from: Vector3, way: Vector3) -> float:
+	var out := (from - CENTRE).slide(Vector3.UP)
+	var side := out.dot(way)
+	return maxf(OFF_LEAST_M, BEYOND_M - side + sqrt(maxf(0.0, side * side - out.length_squared() + RIM_M * RIM_M)))
+
+
+# Until the mountain stands nobody strikes at the pilot.
+func _give_peace(w) -> void:
+	var spawner = w.fleet.ctx.spawner if w.fleet != null and w.fleet.ctx != null else null
+	if spawner != null and spawner.has_method("hold_blows_while"):
+		spawner.hold_blows_while(_rig.coming_down)
 
 
 # What the pilot needs now: a rope while in the air, a wheel that leads to one while down in the bowl.

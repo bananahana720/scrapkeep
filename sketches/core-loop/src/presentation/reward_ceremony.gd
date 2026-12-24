@@ -5,6 +5,7 @@ const Parts := preload("res://src/build/parts.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -221,7 +222,14 @@ static func payoff_fact(part_id: String) -> String:
 
 
 func _on_part_gained(part_id: String, source: String) -> void:
-	present(find_of(part_id, source))
+	# The half that closes a hunted pair belongs to its lock.
+	if Hunts.closes(part_id, ctx.run.parts):
+		return
+	var find := find_of(part_id, source)
+	# The half that opens the hole is heard; the hole on the ball says the rest.
+	if Hunts.pair_of(part_id) != "":
+		find["tier"] = "common"
+	present(find)
 
 
 func _on_maker_set(maker: String, bonus: String) -> void:
@@ -259,6 +267,8 @@ func find_of(part_id: String, source: String) -> Dictionary:
 
 
 static func _partner(synergy: String, part_id: String, before: Array) -> String:
+	if Synergies.pair_only(synergy):
+		return Synergies.other_half(synergy, part_id)
 	var maker := String(Synergies.row(synergy).get("maker", ""))
 	if maker == "":
 		return ""
@@ -472,7 +482,7 @@ func calm() -> bool:
 	var row := EventKinds.reward_row("ceremony")
 	var game = ctx.root
 	var state: String = ctx.flow.state_name()
-	if not (ctx.flow.in_play() or state == "victory") or state == "launch":
+	if not (ctx.flow.in_play() or state == "victory" and not ctx.flow.plays_out()) or state == "launch":
 		return false
 	if get_tree().paused or (game != null and game.menu_held()) or ctx.player.frozen():
 		return false
