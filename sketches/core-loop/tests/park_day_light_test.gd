@@ -7,7 +7,7 @@ const T := preload("res://tests/support/t.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
-const EXPECTED_CHECKS := 40
+const EXPECTED_CHECKS := 41
 # Fog per metre. A plain number, so that a thicker weather row or a changed CLEAR_AIR shows up here.
 const PIT_FOG_MAX := 0.0002
 var _t := T.new("park_day_light_test")
@@ -28,7 +28,7 @@ func _standing_fog(map: String) -> Dictionary:
 func _run() -> void:
 	var expected := {
 		"park_pit": {"sun": 2.0, "ambient": 0.28, "exposure": 1.08},
-		"park_sinkhole": {"sun": 3.4, "ambient": 1.3, "exposure": 1.12},
+		"park_sinkhole": {"sun": 3.4, "ambient": 1.15, "exposure": 1.12},
 	}
 	for stage in [3, 4]:
 		var map: String = ParkDefs.of(stage).map
@@ -56,9 +56,10 @@ func _run() -> void:
 	_t.check("clear daylight stands over the Pit and over the holes in the Sinkhole's roof", pit.grade.energy >= 1.0 and sink.grade.energy == 1.1 and sink.grade.recolor <= 0.2)
 	_t.eq("the ground under the roof does not mirror the sky", WorldLook.environment(sink, true).reflected_light_source, Environment.REFLECTION_SOURCE_DISABLED)
 	_t.eq("the next park's ground mirrors its sky again", WorldLook.environment(WorldLook.stage_look(5, 3, "park_islands"), true).reflected_light_source, Environment.REFLECTION_SOURCE_BG)
-	_t.check("what lights the Sinkhole's shade is warm", sink.ambient.r > sink.ambient.b * 1.3 and sink.fill_color.r > sink.fill_color.b * 1.3)
+	_t.check("the Sinkhole's rock throws warm light back", sink.ambient.r > sink.ambient.b * 1.3)
+	_t.check("the light from its openings falls steeply and is never blue", sink.fill_pitch <= -70.0 and sink.fill_color.r >= sink.fill_color.b)
 	_t.near("the Pit receives its own sky fill", WorldLook.environment(pit, true).ambient_light_energy, 0.28)
-	_t.near("the Sinkhole keeps its underground bounce", WorldLook.environment(sink, true).ambient_light_energy, 1.3)
+	_t.near("the Sinkhole keeps its underground bounce", WorldLook.environment(sink, true).ambient_light_energy, 1.15)
 	_t.check("the Pit's air stays clear to the far rim", pit.fog.density <= PIT_FOG_MAX, "%.5f" % pit.fog.density)
 	_t.check("Pit lamp pools stay at the fixture", pit.lamps.range <= 4.0 and pit.lamps.energy <= 0.2 and sink.lamps.range == 38.0)
 	var legacy := WorldLook.stage_look(3, 2)

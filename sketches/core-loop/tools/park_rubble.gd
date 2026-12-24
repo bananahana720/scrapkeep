@@ -19,31 +19,38 @@ const FOOT_M := 0.9
 const REACH_M := 0.95
 const LINE_CLEAR_M := 5.0
 const LEAST_WALL_M := 3.0
-const SHORES_EVERY_M := 46.0
-const SHELF_M := 6.0
-const SHELF_LONG_M := 7.6
-const POST_OUT_M := 0.6
-const POSTS_M := [-1.9, 0.2, 1.8]
+# From the least to the most, each one drawn by itself.
+const ROOM_M := Vector2(32.0, 95.0)
+const SHELF_M := Vector2(5.6, 6.8)
+const SHELF_LONG_M := Vector2(5.6, 7.8)
+const POST_OUT_M := Vector2(0.4, 0.58)
+const SHELF_TURN := 0.3
+# How far a post reaches into its slab, for a slab does not lie quite level.
+const POST_IN_M := 0.12
+# Where a slab one metre long has its underside higher than this it is only a rim, and no post carries that.
+const SHELF_THIN := 0.01
+const SAME_SHELF_M := 70.0
+const FALLEN_SHARE := 0.4
+const FALLEN := -1
 
 var _shape: CliffShape
 var _skip: PackedByteArray
 var _lines := {}
 # How far each kind of block stands out of the floor, for every metre of its length.
 var _rise := PackedFloat32Array()
-# The feet of the walls that have a shored slab.
-var _shores: Array[Vector2] = []
-var _is_mine := false
+# Where a slab may hang: x and z of the wall's foot, and the way up as an angle.
+var _feet: Array[Vector3] = []
+var _salt := 0
 var _rng := RandomNumberGenerator.new()
 
 
 func _init(ground: CliffShape.Ground, skip: PackedByteArray, map_id: String) -> void:
-	var salt := map_id.hash() & 0xffff
-	_is_mine = CliffShape.rock_of(map_id) == "bench"
+	_salt = map_id.hash() & 0xffff
 	for kind in 4:
 		_rise.append(Rubble.rise_of(map_id, Rubble.BLOCKS + kind))
-	_shape = CliffShape.new(ground, CliffShape.ROCKS.sandstone, salt)
+	_shape = CliffShape.new(ground, CliffShape.ROCKS.sandstone, _salt)
 	_skip = skip
-	_rng.seed = salt
+	_rng.seed = _salt
 	var graph = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
 	for node in graph.node_count():
 		if graph.node_flags[node] & ParkGraph.LINE == 0:
@@ -76,7 +83,8 @@ func _is_wall(x: float, z: float) -> bool:
 
 
 # Every stone as [x, y, z, size in metres, kind, turn from 0 to 1].
-func lay(spill_rows: Array) -> Array[PackedFloat32Array]:
+# "wall_stands" in the park's file asks for the slabs on posts.
+func lay(spill_rows: Array, wall_stands := false) -> Array[PackedFloat32Array]:
 	var out: Array[PackedFloat32Array] = []
 	for row: Dictionary in spill_rows:
 		if row.cone_m > 0.0:
@@ -104,8 +112,8 @@ func lay(spill_rows: Array) -> Array[PackedFloat32Array]:
 			var x := i * CliffShape.STEP - CliffShape.HALF
 			var z := j * CliffShape.STEP - CliffShape.HALF
 			var much := smoothstep(-0.35, 0.75, heap.get_noise_2d(x / 17.0, z / 17.0)) * clampf(top / 14.0, 0.35, 1.25)
-			if _is_mine and top >= 9.0 and _rng.randf() < 0.2:
-				_shore(out, Vector2(x, z), up)
+			if wall_stands and top >= 9.0 and _rng.randf() < 0.2:
+				_feet.append(Vector3(x, z, up.angle()))
 			for n in _count(0.2 * much):
 				_drop(out, x, z, up, lerpf(3.0, 5.2, _rng.randf()), true)
 			for n in _count(0.14 * much):
@@ -119,6 +127,8 @@ func lay(spill_rows: Array) -> Array[PackedFloat32Array]:
 				_sink(out, from.x, from.y, lerpf(0.45, 2.3, pow(_rng.randf(), 2.0)))
 			for n in _count(0.35 + 6.5 * much):
 				_drop(out, x, z, up, lerpf(0.07, SOLID_M - 0.01, pow(_rng.randf(), 1.7)))
+	if wall_stands:
+		_shore(out)
 	return out
 
 
@@ -207,32 +217,77 @@ func _lean() -> float:
 	return Vector2(_shape.dhx, _shape.dhz).length()
 
 
-# Now and then a slab that hangs out of a wall, and the posts somebody put under it.
+# Slabs that hang out of the walls on posts somebody put under them. The feet are taken in a shuffled order and
+# every place wants its own room round it, so they never stand in step. Some places have lost their slab: it lies there.
+func _shore(out: Array[PackedFloat32Array]) -> void:
+	_rng.seed = _salt + 1
+	for n in range(_feet.size() - 1, 0, -1):
+		var other := _rng.randi_range(0, n)
+		var foot := _feet[n]
+		_feet[n] = _feet[other]
+		_feet[other] = foot
+	var places: Array[Vector2] = []
+	var kinds: Array[int] = []
+	for foot in _feet:
+		var room := lerpf(ROOM_M.x, ROOM_M.y, _rng.randf())
+		var at := Vector2(foot.x, foot.y)
+		if places.any(func(old: Vector2) -> bool: return old.distance_to(at) < room):
+			continue
+		var up := Vector2.from_angle(foot.z)
+		var free := Rubble.SHELVES.filter(func(kind: int) -> bool:
+			return not range(places.size()).any(func(k: int) -> bool: return kinds[k] == kind and places[k].distance_to(at) < SAME_SHELF_M))
+		var kind := FALLEN
+		if _rng.randf() >= FALLEN_SHARE and not free.is_empty():
+			kind = free[_rng.randi() % free.size()]
+			if not _stand(out, at, up, kind):
+				continue
+		else:
+			_fall(out, at, up)
+		places.append(at)
+		kinds.append(kind)
+
+
 # It starts above every ball, and the posts stand where the wall stops one.
-func _shore(out: Array[PackedFloat32Array], foot: Vector2, up: Vector2) -> void:
+func _stand(out: Array[PackedFloat32Array], foot: Vector2, up: Vector2, kind: int) -> bool:
 	var along := up.orthogonal()
 	_shape.stand_at(foot.x, foot.y)
 	var floor_y := _shape.floor_y
-	var shelf := foot - up * 0.1
 	for side: float in [-3.5, 0.0, 3.5]:
-		var post := foot - up * POST_OUT_M + along * side
-		var behind := post + up * (POST_OUT_M + 1.8)
-		_shape.stand_at(post.x, post.y)
-		if _on_line(post.x, post.y) or absf(_shape.h - floor_y) > 0.25 or not _is_wall(behind.x, behind.y):
-			return
-	for side: float in POSTS_M:
+		var before := foot - up * POST_OUT_M.y + along * side
+		var behind := before + up * (POST_OUT_M.y + 1.8)
+		_shape.stand_at(before.x, before.y)
+		if _on_line(before.x, before.y) or absf(_shape.h - floor_y) > 0.25 or not _is_wall(behind.x, behind.y):
+			return false
+	var long := lerpf(SHELF_LONG_M.x, SHELF_LONG_M.y, _rng.randf())
+	var high := lerpf(SHELF_M.x, SHELF_M.y, _rng.randf())
+	var yaw := atan2(up.x, up.y) + (_rng.randf() - 0.5) * 2.0 * SHELF_TURN
+	var shelf := foot - up * 0.1
+	var posts: Array[PackedFloat32Array] = []
+	var many := _rng.randi_range(2, 4)
+	for n in many:
+		var side := ((n + 0.5 + (_rng.randf() - 0.5) * 0.6) / many - 0.5) * long * 0.75
+		var post := foot - up * lerpf(POST_OUT_M.x, POST_OUT_M.y, _rng.randf()) + along * side
 		var near := foot + up * 0.06 + along * side
-		if not _is_wall(near.x, near.y):
-			return
-	for old: Vector2 in _shores:
-		if old.distance_to(foot) < SHORES_EVERY_M:
-			return
-	_shores.append(foot)
-	var turn := fposmod(atan2(up.x, up.y) / TAU, 1.0)
-	out.append(PackedFloat32Array([shelf.x, floor_y + SHELF_M, shelf.y, SHELF_LONG_M, Rubble.SHELF, turn]))
-	for side: float in POSTS_M:
-		var post := foot - up * POST_OUT_M + along * side
-		out.append(PackedFloat32Array([post.x, floor_y - 0.05, post.y, SHELF_M - SHELF_LONG_M * 0.09, Rubble.POST, turn]))
+		var under := Rubble.underside(kind, (post - shelf).rotated(yaw) / long)
+		if _on_line(post.x, post.y) or not _is_wall(near.x, near.y) or under > SHELF_THIN:
+			continue
+		posts.append(PackedFloat32Array([post.x, floor_y - 0.05, post.y, high + under * long + POST_IN_M, Rubble.POST, _rng.randf()]))
+	if posts.size() < 2:
+		return false
+	out.append(PackedFloat32Array([shelf.x, floor_y + high, shelf.y, long, kind, fposmod(yaw / TAU, 1.0)]))
+	out.append_array(posts)
+	return true
+
+
+func _fall(out: Array[PackedFloat32Array], foot: Vector2, up: Vector2) -> void:
+	for n in 2:
+		_drop(out, foot.x, foot.y, up, lerpf(3.4, 5.2, _rng.randf()), true)
+	for n in 3:
+		_drop(out, foot.x, foot.y, up, lerpf(2.2, 4.4, _rng.randf()))
+	for n in 6:
+		_drop(out, foot.x, foot.y, up, lerpf(0.6, 1.8, _rng.randf()))
+	for n in 24:
+		_drop(out, foot.x, foot.y, up, lerpf(0.1, SOLID_M - 0.01, _rng.randf()))
 
 
 static func pack(stones: Array[PackedFloat32Array]) -> PackedByteArray:

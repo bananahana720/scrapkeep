@@ -31,6 +31,7 @@ uniform float country_share = 0.0;
 uniform float lake_level = -10000.0;
 uniform float cloud_shade = 0.6;
 uniform vec2 cloud_wind = vec2(9.0, 4.0);
+#include "res://assets/shaders/bank_within.gdshaderinc"
 #include "res://assets/shaders/far_air.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/shaders/far_depth.gdshaderinc"
@@ -219,4 +220,5 @@ void fragment() {
 		seen = mix(mist, seen, 1.0 - exp(-max(over, 0.0) / 30.0));
 	}
 	ALBEDO = under_park_fog(seen * through + air_light(toward) * (1.0 - through), toward, distance((CAMERA_POSITION_WORLD - home), place));
+	ALBEDO = behind_bank(ALBEDO, VERTEX, INV_VIEW_MATRIX);
 }
