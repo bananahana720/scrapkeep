@@ -14,8 +14,8 @@ const COVERS := "shaft_cover"
 const HALF_WIDTH := 8.0
 const MOUTH := 22.0
 const FLARE_FROM := 48.0
-const TROUGH := 2.4
-const TROUGH_FULL := 62.0
+const TROUGH := 3.2
+const TROUGH_FULL := 56.0
 const TROUGH_NONE := FOOT
 const BURIED := 0.6
 const FOOT := 76.0
@@ -160,7 +160,7 @@ func profile(r: float) -> float:
 	return maxf(_lip_up, CREST_UP - (CREST - r) * _chute)
 
 
-# The lane is wide at its mouth and a shallow trough at its top, so a ball that drifts is carried back to the middle.
+# The lane is wide at its mouth and hollow from its foot on, a trough at its top, so a ball that drifts is carried back to the middle.
 static func half_width(r: float) -> float:
 	return lerpf(HALF_WIDTH, MOUTH, smoothstep(FLARE_FROM, FOOT, r))
 
