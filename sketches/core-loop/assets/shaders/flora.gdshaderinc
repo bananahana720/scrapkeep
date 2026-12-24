@@ -2,6 +2,7 @@
 // dithered hand-over between steps of detail. Vertex data comes from
 // tools/blender/plants/models.py.
 #include "res://assets/shaders/plant_lens.gdshaderinc"
+#include "res://assets/shaders/wall_carries.gdshaderinc"
 #include "res://assets/shaders/painted.gdshaderinc"
 
 uniform vec4 ball = vec4(0.0);		// centre, radius; 0 radius = no ball
@@ -12,10 +13,12 @@ uniform float flutter = 0.006;
 uniform float bend = 0.0;		// metres a tip gives way to the ball
 
 varying flat vec2 fade;
+varying flat float gone;	// its wall is not drawn. The shadow stays, for the ground it falls on may be in sight
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float far = distance(origin.xz, MAIN_CAM_INV_VIEW_MATRIX[3].xz);
+	gone = float(wall_carries(origin));
 	fade = vec2(smoothstep(near_fade.x, near_fade.y, far), smoothstep(far_fade.x, far_fade.y, far));
 	if (fade.x <= 0.0 || fade.y >= 1.0) {
 		VERTEX = vec3(0.0);
@@ -45,5 +48,5 @@ void vertex() {
 
 bool plant_hidden(vec3 eye, mat4 view, vec2 pixel, bool shadow) {
 	float dither = plant_dither(pixel);
-	return dither >= fade.x || dither < fade.y || plant_in_the_way(eye, view, pixel, shadow);
+	return dither >= fade.x || dither < fade.y || (!shadow && (gone > 0.5)) || plant_in_the_way(eye, view, pixel, shadow);
 }

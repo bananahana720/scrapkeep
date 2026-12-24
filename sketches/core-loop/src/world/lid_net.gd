@@ -11,11 +11,12 @@ const STRANDS := preload("res://assets/textures/pbr/w3_tarred_rope_albedo.png")
 const RING := "res://assets/models/world_three/hd_net_ring.glb"
 
 const WORLD := 3
-# All of the net shows from the deck: you roll on it.
+# All of the net shows from the deck, up to the lens: you roll on it.
 const LOOK := {
 	"swings": true, "cord_step": 1.5, "cord_width": 0.15, "rope_step": 6.0, "rope_width": 0.4,
 	"mesh_high": Vector2(-2000.0, -1000.0), "mesh_far": Vector2(340.0, 240.0), "ropes_far": Vector2(300.0, 360.0),
 	"hemp": Color("f2e6cb"), "hemp_far": Color("cfc3a8"),
+	"lens_near": Vector2(-2.0, -1.0),
 }
 # The deck is measured this far outside the hole's corners, as the lid itself is.
 const DECK_OUT_M := 8.0
