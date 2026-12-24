@@ -209,8 +209,9 @@ func mount_offset(w, _time: float) -> Vector3:
 	return point - w.home - (w.family_point_at() - w.global_position)
 
 
+# The picture of the ride (way_picture.gd) would come with "counts" in here. The stream has to say it without one.
 func plate_reading(w) -> Dictionary:
-	return {"mount": "dam_face", "open": sheet_live(), "counts": count.counting(), "coming": _coming, "gate": gate(w)}
+	return {"mount": "dam_face", "open": sheet_live(), "coming": _coming, "gate": gate(w)}
 
 
 # From the first lamp that counts until the water has stopped. From behind the water the way leads back, not up the ramp.
@@ -244,6 +245,11 @@ func gate(w) -> Vector3:
 	var at := Vector3(foot(w).x, 0.0, w.home.z + GATE_BEHIND)
 	at.y = w.terrain.height(at.x, at.z) + GATE_MARK
 	return at
+
+
+# While the lamps count the eye belongs to the gate and its stream.
+func hushes_shoot_sign(_w) -> bool:
+	return count.counting()
 
 
 # A hook thrown at the gates or the slope behind them takes the ball out of the fight: no sign asks for it there. One

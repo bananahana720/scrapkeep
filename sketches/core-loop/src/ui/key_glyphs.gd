@@ -870,7 +870,7 @@ func _physics_process(delta: float) -> void:
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)
-	if prey.is_finite() and not hook_leads_away(prey):
+	if prey.is_finite() and not (_prey.has_method("hushes_shoot_sign") and _prey.hushes_shoot_sign()):
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()
 	if view["ready"]["interact"]:

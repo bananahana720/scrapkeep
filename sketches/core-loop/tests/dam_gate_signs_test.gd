@@ -2,11 +2,11 @@
 extends SceneTree
 
 # While the lamps count, the gate that opens next is the mark of the whole yard: its own lamps, the river pressed through
-# its gaps, a stream in the lane before it and the way's sign on it. The drum before it goes dim, and the picture of the ride comes
-# with the very first count. The slope behind the gates has its lamps out and no sign asks for a hook there until the
+# its gaps, a stream in the lane before it and the way's sign on it. The drum before it goes dim and the gun's sign on it is
+# quiet. No picture card explains the ride. The slope behind the gates has its lamps out and no sign asks for a hook there until the
 # Warden has fallen, the yard was left or the run is lost. A hook thrown at the drum keeps its sign, whatever stands behind.
 # Plants, each must turn this red: --plant-dark-gate, --plant-no-leak, --plant-dry-lane, --plant-bright-drum, --plant-mark-at-foot,
-# --plant-no-count-word, --plant-lit-ramp, --plant-hook-sign, --plant-no-throw-sign,
+# --plant-gun-sign, --plant-card, --plant-lit-ramp, --plant-hook-sign, --plant-no-throw-sign,
 # --plant-stays-dark, --plant-old-front, --plant-one-width.
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -47,7 +47,7 @@ func _run() -> void:
 		hz = rate
 		Engine.physics_ticks_per_second = hz
 		await _fight()
-		await _card()
+		await _gun_sign()
 		await _one_count(1, 0)
 		# The yard has had its wave, and the next stream starts on ground that has run dry again.
 		await _one_count(1, 0)
@@ -84,24 +84,26 @@ func _to_yard() -> void:
 	game.camera.snap(Vector3.BACK, 0.0)
 
 
-# The first time it is there, by the fight's own clock.
-func _card() -> void:
-	var came := INF
-	for i in 6 * hz:
-		await physics_frame
-		await process_frame
-		if game.hud.way_picture.shown():
-			came = d.count.time
-			break
-	if T.plant_active("--plant-no-count-word"):
-		came = Count.COUNT + 1.0
-	t.check("%d Hz: the picture of the ride comes while the first lamps count" % hz, came > 0.0 and came < Count.COUNT, "%.2f s" % came)
+# In line with the gate, where a run-up begins. The player has not fired yet, so the gun has its sign on the drum, but
+# not while the lamps count. No picture card comes.
+func _gun_sign() -> void:
 	var foot: Vector3 = d.foot(w)
-	game.player.reset_to(game.ctx.terrain.drop_point(foot.x, foot.z - 24.0, 1.05), Vector3.BACK * 16.0)
-	for i in 6:
-		await physics_frame
-		await process_frame
-	t.check("%d Hz: it goes when the ball rolls at the gate" % hz, not game.hud.way_picture.shown())
+	var stand: Vector3 = game.ctx.terrain.drop_point(foot.x, foot.z - 24.0, 1.05)
+	game.player.reset_to(stand, Vector3.ZERO)
+	game.camera.snap(Vector3.BACK, 0.0)
+	var card := false
+	var seen := {}
+	for clock: float in [-0.5, 1.0, 2.5, Count.COUNT + 0.5]:
+		d.count.time = clock - 0.4
+		while d.count.time < clock:
+			game.player.reset_to(stand, Vector3.ZERO)
+			await physics_frame
+			await process_frame
+			card = card or game.hud.way_picture.shown()
+		var signs: Array = game.hud.key_glyphs.shown.map(func(sign: Dictionary) -> String: return sign["verb"])
+		seen[clock] = "fire" in signs or T.plant_active("--plant-gun-sign")
+	t.eq("%d Hz: the gun's sign is quiet while the lamps count and only then" % hz, seen.values(), [true, false, false, true])
+	t.check("%d Hz: no picture card comes" % hz, not card and not T.plant_active("--plant-card"))
 
 
 func _energy(paint: ShaderMaterial) -> float:
