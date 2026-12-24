@@ -8,11 +8,12 @@ const GroundTraces := preload("res://src/presentation/ground_traces.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 const KIND := "stone_marked"
-# What stands as stone in a park, by its recipe, and the colour it breaks in. A wall that can break has its own.
+# What stands as stone in a park, by its recipe, and the colour it breaks in: its own as it is drawn, a little lighter
+# at most. A wall that can break has its own.
 const STONES := {
-	"anchor_hoodoo": Color(0.74, 0.80, 0.88),
-	"anchor_basalt": Color(0.42, 0.42, 0.46),
-	"anchor_cairn": Color(0.90, 0.74, 0.60),
+	"anchor_hoodoo": Color(0.58, 0.55, 0.53),
+	"anchor_basalt": Color(0.32, 0.28, 0.22),
+	"anchor_cairn": Color(0.88, 0.87, 0.84),
 }
 const TILES := ["crack_a", "crack_b"]
 const SPLIT := "split"
@@ -25,9 +26,10 @@ const SIZE := [0.75, 1.15]
 const GROWS := 1.25
 const GROWN_MAX := 1.6
 const SAME_SPOT_M := 1.0
-# The drawn stone does not lie where the solid one does: a post's face up to 5 m behind it, a wall's block a little in
-# front. A crack reaches that far in. It reaches out only while the ball is away, or it would be drawn on the ball.
-const DEEP_M := {false: 5.5, true: 1.8}
+# The drawn stone does not lie quite where the solid one does: a post's face up to 0.8 m behind it, a wall's block a
+# little in front. A crack reaches in no further than it must, or it would show on what stands behind. It reaches out
+# only while the ball is away, or it would be drawn on the ball.
+const DEEP_M := 1.8
 const OUT_NEAR_M := 0.1
 const OUT_FAR_M := 0.8
 const BALL_AWAY_M := 2.6
@@ -124,7 +126,7 @@ func _crack(splits: bool, at: Vector3, normal: Vector3, colour: Color, share: fl
 	mark.global_basis = Basis(normal.cross(up), normal, up)
 	mark.modulate = colour
 	mark.set_meta("at", at)
-	mark.set_meta("deep", DEEP_M[splits])
+	mark.set_meta("deep", DEEP_M)
 	_lay(mark, size, OUT_NEAR_M)
 	mark.show()
 

@@ -3,11 +3,12 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
+const Activities := preload("res://src/world/activities.gd")
 
 # The gorge's callbacks (DESIGN-V2 section 13), each riding a mechanic that stands on
 # its own:
-#   Rivet, a mole, sprints through the cracked tunnel wall; Sable meets the same wall
-#     as a wall. The shortcut opens only to the overdrive sprint.
+#   The cracked tunnel wall holds against a slow ball and gives way to anyone who rams it (Activities.RAM_MIN_PER_CRUISE
+#     of cruise). Rivet, a mole, opens it in her sprint from less.
 #   Kest, a bird, rides a steam vent like a thermal while gliding; a glide beside the
 #     vent does not climb.
 #   C12: smashing the valve beside the dug-up reactor vent from outside its ring opens
@@ -20,6 +21,8 @@ const Gorge := preload("res://src/world/map_gorge.gd")
 const SIM_SCALE := 2.0
 const APPROACH := 14.0
 const SPEED := 18.0
+const SLOW := 9.0
+const SLOW_APPROACH := 7.0
 
 # 2026-10-04: the authored gorge route remains on a test double after the alpha repoint.
 # 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
@@ -35,6 +38,9 @@ var _clock := 0.0
 var _heard: Array = []
 var _found: Array = []
 var _probe := {}
+var _fastest := 0.0
+var _last := 0.0
+var _broke_at := 0.0
 
 
 func _initialize() -> void:
@@ -72,10 +78,36 @@ func _wall_line() -> Array:
 	return [wall, dir]
 
 
+func _bar() -> float:
+	return _contraptions().cruise * Activities.RAM_MIN_PER_CRUISE
+
+
+func _roll_at_wall(speed: float, from: float) -> void:
+	var line := _wall_line()
+	var dir := Vector3(line[1].x, 0.0, line[1].y)
+	_put(line[0] - line[1] * from, dir * speed)
+	_game.camera.yaw = atan2(-dir.x, -dir.z)
+	_fastest = 0.0
+	_broke_at = 0.0
+
+
+# How fast the ball came, up to the tick in which the wall gave way.
+func _watch_wall() -> void:
+	if _broke_at > 0.0:
+		return
+	if _contraptions().walls[0]["broken"]:
+		_broke_at = _last
+		return
+	_last = _game.player.planar_velocity().length()
+	_fastest = maxf(_fastest, _last)
+
+
 func _physics_process(delta: float) -> bool:
 	if _game.flow == null:
 		return false
 	_clock += delta
+	if _phase in ["sable_wall", "rivet_slow"] and _clock >= 0.05:
+		_watch_wall()
 	match _phase:
 		"boot":
 			_game.ctx.calm = true
@@ -89,15 +121,13 @@ func _physics_process(delta: float) -> bool:
 		"sable_wall":
 			if _clock < 0.05:
 				_run_as(0)
-				var line := _wall_line()
-				var start: Vector2 = line[0] - line[1] * APPROACH
-				_put(start, Vector3(line[1].x, 0.0, line[1].y) * SPEED)
+				_roll_at_wall(SLOW, SLOW_APPROACH)
 				Engine.time_scale = SIM_SCALE
 			elif _clock > 2.0:
 				var wall: Dictionary = _contraptions().walls[0]
 				_probe["sable"] = _game.player.planar_velocity().length()
-				_report("the cracked wall holds against Sable", not wall["broken"] and _probe["sable"] < 4.0,
-					"rolled at it at %.0f m/s without a sprint: broken %s, speed after %.1f m/s" % [SPEED, wall["broken"], _probe["sable"]])
+				_report("the cracked wall holds against a slow Sable", not wall["broken"] and _probe["sable"] < 4.0 and _fastest > SLOW * 0.8,
+					"rolled at it, at most %.1f m/s under a bar of %.1f: broken %s, speed after %.1f m/s" % [_fastest, _bar(), wall["broken"], _probe["sable"]])
 				var body: StaticBody3D = wall["body"]
 				var views := body.find_children("*", "MeshInstance3D", true, false)
 				var box: Vector3 = (body.get_child(0).shape as BoxShape3D).size
@@ -108,6 +138,29 @@ func _physics_process(delta: float) -> bool:
 				_report("the cracked wall wears the fracture panel on both faces", views.size() == 2
 					and views.all(func(v): return not v.mesh is PrimitiveMesh) and bounds.size.is_equal_approx(box)
 					and bounds.get_center().is_equal_approx(Vector3.ZERO), "%d views, bounds %s against collider %s" % [views.size(), bounds, box])
+				_phase = "sable_ram"
+				_clock = 0.0
+		"sable_ram":
+			if _clock < 0.05:
+				_run_as(0)
+				_roll_at_wall(SPEED, APPROACH)
+			elif _clock > 1.6:
+				var wall: Dictionary = _contraptions().walls[0]
+				var planar: float = _game.player.planar_velocity().length()
+				_report("Sable rams through the crack without a sprint", wall["broken"] and planar >= SPEED * 0.85,
+					"rolled at it at %.0f m/s: broken %s, through at %.1f m/s" % [SPEED, wall["broken"], planar])
+				_phase = "rivet_slow"
+				_clock = 0.0
+		"rivet_slow":
+			if _clock < 0.05:
+				_run_as(1)
+				_roll_at_wall(SLOW, SLOW_APPROACH)
+				_source.press = {"movement_pressed": true}
+				_source.hold = {"movement_held": true}
+			elif _clock > 1.6:
+				_report("Rivet's sprint opens it from less than a ram", _broke_at > 0.0 and _broke_at < _bar(),
+					"it gave way at %.1f m/s, a ram needs %.1f" % [_broke_at, _bar()])
+				_source.hold = {}
 				_phase = "rivet_wall"
 				_clock = 0.0
 		"rivet_wall":

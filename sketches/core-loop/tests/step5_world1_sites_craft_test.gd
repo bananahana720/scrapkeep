@@ -58,7 +58,6 @@ func _check_step5_mesh_topology_and_wear_masks() -> void:
 		"grapple_cable_span": [func(): return PropMeshes.grapple_cable_span(24.0), false],
 		"grapple_target_ring": [func(): return PropMeshes.grapple_target_ring(3.4), false],
 		"sluice_pay_ring": [func(): return PropMeshes.sluice_pay_ring(), false],
-		"steam_puff_cloud": [func(): return PropMeshes.steam_puff_cloud(), false],
 		"vent_dash_segment": [func(): return PropMeshes.vent_dash_segment(0.8), false],
 		"launch_flight_ring": [func(): return PropMeshes.launch_flight_ring(3.2), false],
 		"launch_landing_pad": [func(): return PropMeshes.launch_landing_pad(7.0), false],
