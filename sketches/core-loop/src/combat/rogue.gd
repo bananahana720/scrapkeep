@@ -4,6 +4,7 @@ const Hitscan := preload("res://src/combat/hitscan.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
+const RogueLamp := preload("res://src/combat/rogue_lamp.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
@@ -44,7 +45,8 @@ const MODELS := {
 	"rogue_skip": {"path": "res://assets/models/rogues/haul_skip.glb", "prefix": "HaulSkip", "bone": "Skip",
 		"moving": ["Bucket", "Wheel0", "Wheel1", "Wheel2", "Wheel3"], "reach": 0.0},
 	"rogue_tender": {"path": "res://assets/models/rogues/cable_tender.glb", "prefix": "CableTender", "bone": "Tender",
-		"moving": ["Spool", "Harpoon"], "reach": 6.0},
+		"moving": ["Spool", "Harpoon"], "reach": 6.0,
+		"lamp": {"path": "res://assets/models/rogues/tender_lamp.glb", "bulb": Vector3(0.0, 3.68, 0.0), "foot": 3.30}},
 }
 const MODEL_PARTS := {"Hull": "fleet_paint", "Armour": "part_state", "Core": "core_state"}
 const MODEL_BONES := ["Body", "Governor", "PlateLeft", "PlateRight"]
@@ -102,6 +104,7 @@ var _hook: Node3D
 var _hook_rest := Vector3.ZERO
 var _core: MeshInstance3D
 var _core_material: StandardMaterial3D
+var _lamp: RogueLamp
 var _plates: Array = []
 var _rig: Skeleton3D
 var _bones := {}
@@ -650,6 +653,9 @@ func _build_model() -> bool:
 			"Core":
 				_core = mi
 				mi.material_override = _core_material
+	if model.has("lamp"):
+		_lamp = RogueLamp.fit(model.lamp)
+		_body.add_child(_lamp)
 	return true
 
 
@@ -850,6 +856,8 @@ func _pose(delta: float) -> void:
 		plate.position = plate.position.lerp(rest + Vector3(side * (0.9 if weak else 0.0), 0.0, 0.0), blend)
 		plate.rotation.y = lerpf(plate.rotation.y, side * (0.9 if weak else 0.0), blend)
 	_show_core()
+	if _lamp != null:
+		_lamp.burn(lamp_burns(), delta)
 	if not is_instance_valid(target):
 		return
 	if state == State.STALK or (state == State.WIND and attack != "whip"):
@@ -862,9 +870,15 @@ func _pose(delta: float) -> void:
 			rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-8.0 * delta))
 
 
+# Its lamp burns from the first of the mark until the blow is over.
+func lamp_burns() -> bool:
+	return telegraph() != null and state in [State.WIND, State.STRIKE]
+
+
+# What has a lamp warns with it, and its core stays dark until the plates open on it.
 func _show_core() -> void:
 	var weak := state == State.WEAK
-	var winding := state == State.WIND
+	var winding := state == State.WIND and _lamp == null
 	var hz := FlashGuard.rate(18.0 / TAU) * TAU
 	var pulse := 1.0 if MotionPrefs.reduced_motion else (1.0 + 0.12 * sin(SimClock.display_msec() * 0.001 * hz))
 	var wind_fill := clampf(_clock / maxf(_seconds("wind"), 0.0001), 0.0, 1.0) if winding and not attack.is_empty() else 0.0
