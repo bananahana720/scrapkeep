@@ -62,6 +62,7 @@ const SHARED := {
 	"breach_crack": {"count": 3, "why": "the ball breaking something that stood: a breach wall, the Mind's card cabinet and a prop of the hoist"},
 	"zipline_snap": {"count": 2, "why": "what a taut line held comes away: a warp of the loom and a machine the ball tears off by its line"},
 	"flood_drop": {"count": 2, "why": "water breaking through: a flood and the timbers that held it back; both risks"},
+	"destructible_wood": {"count": 2, "why": "the player's own knock on wood: a thing in Camp and a plank sign"},
 	"destructible_timber": {"count": 3, "why": "timber giving way: a trestle cracked or wrecked and the chocks under a tank"},
 	"pins_crash": {"count": 4, "why": "a loose heap falling over: pigs, dye tubs and the bay's pins"},
 	"valve_womp_hiss": {"count": 3, "why": "pressure let out: a valve, a tank and a burning cinder"},

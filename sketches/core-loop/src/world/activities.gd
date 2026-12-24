@@ -1905,6 +1905,9 @@ func _physics_process(delta: float) -> void:
 			if absf(local.x) <= s.footprint.x * 0.5 and absf(local.z) <= s.footprint.z * 0.5 \
 					and local.y >= 0.0 and local.y <= s.footprint.y:
 				_activate_interior_collision(s)
+		var knock: String = s.view.knocked(ball, ctx.player.state.velocity)
+		if knock != "":
+			ctx.events.world_fact.emit(knock, ball)
 		s.view.near(ball)
 		s.view.running(s.started)
 		if s.rule.finishes == "trade":
