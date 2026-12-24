@@ -198,9 +198,6 @@ const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "
 # "always" is optional on a gift: the part one of its three hooks holds for every pilot.
 # "side" is optional on a line: -1 hangs the rack left of the road first, where a current pushes the ball right.
 const RING_FIELDS := {"id": "s", "kind": ["line", "gift"], "at": "v2", "heading_deg": "n"}
-# A face the player blasts: "at" is the middle of its back edge, "size" how deep, high and wide it is.
-# The slope it leaves is baked under it by park rows of its own.
-const BLAST_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "size": "v3", "post": "v2", "siren_s": "n"}
 # A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
@@ -445,8 +442,6 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_smash_row(out, id, groups[id], rows, homes, rescues)
 	if park.has("air"):
 		_fields(out, "air", park["air"], AIR_FIELDS)
-	if park.has("blast_rows"):
-		_rows(out, park, "blast_rows", BLAST_FIELDS)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
 	if park.has("wall_stands"):

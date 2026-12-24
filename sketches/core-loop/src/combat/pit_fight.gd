@@ -15,6 +15,12 @@ const GRAB_HEIGHT := 5.0
 const BALL_WEIGHT_UNDER := 0.1
 const ENGAGE_REACH := 80.0
 const CALL_REACH := 130.0
+# While the Warden is awake and the ball is this near, the park's crews keep away from the hoist. Past the second
+# distance they come back.
+const CREWS_AWAY := 130.0
+const CREWS_BACK := 170.0
+const CREWS_CLEAR := 90.0
+const CLEAR_EVERY := 0.5
 const KILL_FORCE := 60.0
 # A slam and the ball's own contact with the plate are one blow when they land this close together.
 const ONE_BLOW := 0.25
@@ -47,6 +53,8 @@ var slams := 0
 var last_punch := 0.0
 var _called := false
 var _since_blow := INF
+var _crews_held := false
+var _clear_wait := 0.0
 
 
 static func fits(warden) -> bool:
@@ -73,6 +81,7 @@ func open(warden) -> void:
 	if warden.fleet != null:
 		SignalLifetime.listen(rig, warden.fleet.events().slammed, _on_slammed.bind(warden))
 		rig.watch(warden.fleet.ctx.camera)
+	SignalLifetime.listen(rig, warden.tree_exiting, _hold_crews.bind(warden, false))
 	SignalLifetime.listen(rig, warden.tree_exiting, _on_warden_gone.bind(warden))
 
 
@@ -95,6 +104,8 @@ func step(warden, delta: float) -> void:
 	# The fight is on from the moment the job is first said, so no other job arrives in the middle of it.
 	if _called:
 		_wake(warden)
+		_hold_crews(warden, away <= (CREWS_BACK if _crews_held else CREWS_AWAY))
+		_clear_crews(warden, delta)
 	ore.step(delta, away <= ENGAGE_REACH, hoist.phase)
 
 
@@ -216,6 +227,24 @@ func _arrived(warden) -> bool:
 func _wake(warden) -> void:
 	if warden.fleet != null and warden.fleet.ctx.flow != null:
 		warden.fleet.ctx.flow.open_warden_fight()
+
+
+# The fight's own drones on the skips are crowd enough: nobody else joins in.
+func _hold_crews(warden, held: bool) -> void:
+	if held == _crews_held or warden.fleet == null or not is_instance_valid(warden.fleet.ctx.get("root")):
+		return
+	_crews_held = held
+	_clear_wait = 0.0
+	warden.fleet.ctx.root.world.director.paused = held
+
+
+# Machines that were here before, or were already on their way, go off in plain view.
+func _clear_crews(warden, delta: float) -> void:
+	_clear_wait -= delta
+	if not _crews_held or _clear_wait > 0.0 or warden.fleet.ctx.flow == null or warden.fleet.ctx.flow.gate == null:
+		return
+	_clear_wait = CLEAR_EVERY
+	warden.fleet.ctx.flow.gate.send_off(rig.global_position, CREWS_CLEAR)
 
 
 # The Warden stays open while the ball climbs out of its own slam.

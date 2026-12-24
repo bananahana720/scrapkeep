@@ -33,6 +33,7 @@ const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const BlastRows := preload("res://src/world/blast_rows.gd")
 const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
@@ -49,6 +50,7 @@ const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
+const ThrowLine := preload("res://src/world/throw_line.gd")
 const FenderRows := preload("res://src/world/fender_rows.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
@@ -142,6 +144,7 @@ var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
+var throw_lines: Array[ThrowLine] = []
 var fender_run: FenderRun
 var _set_pieces: Array[Node3D] = []
 var blasts: PitBlast
@@ -947,6 +950,14 @@ func _untrack_home_enemy(enemy: Node3D) -> void:
 	_untrack_home_enemy_id(enemy.get_instance_id())
 
 
+# Takes a machine out of play without a kill. Its home may send another.
+func dismiss(enemy: Node3D) -> void:
+	_untrack_home_enemy(enemy)
+	enemy.remove_from_group("enemy")
+	enemy.remove_from_group("enemy_shot")
+	enemy.queue_free()
+
+
 func _untrack_home_enemy_id(eid: int) -> void:
 	if not _home_enemy_map.has(eid):
 		return
@@ -1036,6 +1047,12 @@ func _host_set_pieces(stage: int, map) -> void:
 			presentation.dress_world_rock(run)
 		domino_runs.append(run)
 		_set_pieces.append(run)
+	for row in ThrowLine.rows_of(String(park.get("map", ""))):
+		var line := ThrowLine.new()
+		ctx.root.add_child(line)
+		line.setup(ctx, row, ground, ctx.tuning.f("gravity"))
+		throw_lines.append(line)
+		_set_pieces.append(line)
 	var fenders := FenderRows.of(String(park.get("map", "")))
 	if not fenders.is_empty():
 		fender_run = FenderRun.new()
@@ -1059,13 +1076,14 @@ func _release_set_pieces() -> void:
 			piece.queue_free()
 	_set_pieces.clear()
 	domino_runs.clear()
+	throw_lines.clear()
 	fender_run = null
 
 
 # The faces a player can blast. One that is down stays down until the stage is left for good.
 func _host_blasts(map) -> void:
 	_release_blasts()
-	var rows: Array = map.park.get("blast_rows", []) if "park" in map else []
+	var rows: Array = BlastRows.of(String(map.park.get("map", ""))) if "park" in map else []
 	if rows.is_empty():
 		return
 	blasts = PitBlast.new()
@@ -1074,6 +1092,7 @@ func _host_blasts(map) -> void:
 	blasts.build(rows, {
 		"height": Callable(terrain, "height"),
 		"lid": Callable(terrain, "set_lid"),
+		"terrain": terrain,
 		"player": ctx.player,
 		"events": ctx.events,
 		"seed": _stage_seed,
@@ -1082,6 +1101,9 @@ func _host_blasts(map) -> void:
 			if not ctx.calm:
 				ctx.run.damage(amount, source),
 	}, _blasted)
+	var presentation = ctx.root.get("presentation")
+	if ParkTerrain.draw_regions and presentation != null:
+		presentation.dress_world_rock(blasts)
 
 
 func _release_blasts() -> void:
@@ -1758,10 +1780,7 @@ func director_held(dismiss_left := false) -> int:
 		var spot := Vector2(enemy.global_position.x, enemy.global_position.z)
 		if dismiss_left and enemy.has_meta("pack_seq") and not enemy.has_meta("elite_pack") and not enemy.has_meta("yard_crew") \
 				and Director.leaves(spot, ball) and not (enemy.has_method("is_dead") and enemy.is_dead()):
-			_untrack_home_enemy(enemy)
-			enemy.remove_from_group("enemy")
-			enemy.remove_from_group("enemy_shot")
-			enemy.queue_free()
+			dismiss(enemy)
 			continue
 		if activities.keeps(enemy):
 			continue
@@ -1787,7 +1806,8 @@ func _tell_yard(enemy: Node3D, spot: Vector2, ball: Vector2) -> void:
 		return
 	if seq >= 0 and not director.close_packs.has(seq):
 		director.close_packs.append(seq)
-	if enemy.is_in_group(AttackBudget.ATTACKING):
+	# A dive or a shell at a rolling ball takes no turn, but it winds up like the rest.
+	if enemy.is_in_group(AttackBudget.ATTACKING) or (enemy.has_method("winding_up") and enemy.winding_up()):
 		director.strike_near = true
 
 
