@@ -5,6 +5,8 @@
 // hides it, and there is no coplanar geometry to flicker. The look is ground_paint.gdshaderinc.
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_front, shadows_disabled, fog_disabled;
+// Never on what has written 128: cliff rock and its fallen stones.
+stencil_mode read, compare_not_equal, 128;
 
 #include "res://assets/shaders/ground_paint.gdshaderinc"
 
@@ -31,6 +33,8 @@ instance uniform vec2 slope;
 instance uniform float ceiling = 1000000.0;
 // The ball's own strike: only the ground its middle stands on, never a wall up or down from it.
 instance uniform bool own_ground = false;
+// A blow that hurts (ground_paint.gdshaderinc gives it its rim).
+instance uniform bool danger = false;
 instance uniform vec4 tone : source_color;
 // Share filled, fill kind, front half width, strength.
 instance uniform vec4 fill;
@@ -165,7 +169,7 @@ void fragment() {
 		front = band.z;
 	}
 
-	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z);
+	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger);
 	float a = max(light.x, light.y);
 	float line_w = max(band.w, 1.6 * px);
 	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);

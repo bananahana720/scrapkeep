@@ -13,6 +13,7 @@
 //   px        metres one screen pixel covers here
 //   front     metres to a moving front, negative on it (RING_FRONT, SWEEP, HATCH)
 //   ahead     1 where a sweep has still to pass
+//   danger    a blow that hurts: its dark rim lies inside the outline, so nothing is drawn past it
 // Returns the colour's share of the tone and of the dark rim: x light, y rim.
 
 #define AREA 1
@@ -32,6 +33,10 @@ uniform float wash_alpha = 0.13;
 uniform float edge_alpha = 0.95;
 uniform float bar_alpha = 0.67;
 uniform float gap_alpha = 0.056;
+// The danger rim: metres wide near the eye, and never under this many pixels far off.
+uniform float danger_rim_m = 0.1;
+uniform float danger_rim_px = 2.0;
+uniform float danger_rim_alpha = 0.9;
 
 float paint_bars(int kind, vec2 spot, float along, float across, float share, float px) {
 	float diag = (spot.x * 0.90 - spot.y * 0.44) / bar_pitch;
@@ -48,9 +53,9 @@ float paint_bars(int kind, vec2 spot, float along, float across, float share, fl
 	return mix(smoothstep(0.42 - fw, 0.42 + fw, saw), 0.58, smoothstep(0.28, 0.5, fw));
 }
 
-vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float u, float span,
-		float share, float d, float px, float front, float ahead, float edge_m, float flicker) {
-	float edge_w = max(edge_m, 1.6 * px);
+vec2 paint_kind(int kind, vec2 p, vec2 spot, float along, float across, float u, float span,
+		float share, float d, float px, float front, float ahead, float edge_m, float flicker, float inset) {
+	float edge_w = max(edge_m, 1.6 * px) + inset;
 	float inside = 1.0 - smoothstep(-px, px, d);
 	float edge = inside * smoothstep(-edge_w - px, -edge_w + px, d);
 	// A thin dark line outside the edge keeps it readable on orange dirt and on pale gravel.
@@ -110,4 +115,17 @@ vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float 
 	}
 	wash = max(wash, inside * filled * mix(gap_lit, lit_alpha, bar));
 	return vec2(max(edge * edge_alpha, wash), rim);
+}
+
+vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float u, float span,
+		float share, float d, float px, float front, float ahead, float edge_m, float flicker, bool danger) {
+	float rim_w = max(danger_rim_m, danger_rim_px * px);
+	vec2 paint = paint_kind(kind, p, spot, along, across, u, span, share, d, px, front, ahead, edge_m, flicker,
+			danger ? rim_w : 0.0);
+	if (danger) {
+		float inside = 1.0 - smoothstep(-px, px, d);
+		float rim = inside * smoothstep(-rim_w - px, -rim_w + px, d);
+		paint = vec2(paint.x * (1.0 - rim), max(paint.y * inside, rim * danger_rim_alpha));
+	}
+	return paint;
 }
