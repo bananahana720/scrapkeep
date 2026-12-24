@@ -336,7 +336,7 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	crest_mat.set_shader_parameter("surface_ah", WornPaint.material().get_shader_parameter("surface_ah"))
 	crest_mat.set_shader_parameter("surface_nr", WornPaint.material().get_shader_parameter("surface_nr"))
 	crest_mat.set_shader_parameter("crest_color", col)
-	crest_mat.set_shader_parameter("emit_energy", _spike(energy * 0.65, energy, flash_guarded))
+	crest_mat.set_shader_parameter("emit_energy", _spike(energy * 0.22, energy * 0.65, flash_guarded))
 	crest_mat.set_shader_parameter("lens_fade", EnemyModelKit.LENS_FADE)
 	crown.material_override = crest_mat
 	crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -471,8 +471,8 @@ static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm
 		var sm := crest_mat as ShaderMaterial
 		var col: Color = sm.get_shader_parameter("crest_color")
 		var energy := _rest_energy(tier, col)
-		var peak := energy + rank_energy(tier) * 0.30 * u
-		sm.set_shader_parameter("emit_energy", _spike(energy * 0.65, peak, true) if flash_guarded else FlashGuard.spike(energy * 0.65, peak))
+		var peak := energy * 0.65 + rank_energy(tier) * 0.22 * u
+		sm.set_shader_parameter("emit_energy", _spike(energy * 0.22, peak, true) if flash_guarded else FlashGuard.spike(energy * 0.22, peak))
 	else:
 		var paint := crest_mat as StandardMaterial3D
 		var energy := _rest_energy(tier, paint.emission)
