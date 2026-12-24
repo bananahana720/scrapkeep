@@ -7,6 +7,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
+const StageDefs := preload("res://src/core/stage_defs.gd")
 const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -29,6 +30,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		for world: int in OUT:
 			await _go_over(world, hz)
+		await _ending(hz)
 	quit(_t.verdict())
 
 
@@ -71,5 +73,37 @@ func _go_over(world: int, hz: int) -> void:
 	_t.check(tag + "the ball does not fall away", lowest > -SLACK, "%.1f m under the net" % -lowest)
 	_t.check(tag + "it plays the win on the floor", back)
 	_t.check(tag + "the win ends", left > 0.0)
+	game.free()
+	await physics_frame
+
+
+# Once the ending has taken the hall down there is no floor to go back to, and the ball waits where it is.
+func _ending(hz: int) -> void:
+	var game := Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	await physics_frame
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.flow.enter_stage(StageDefs.COUNT, Vector3(0.0, 0.0, 14.0), false)
+	game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
+	for tick in hz / 3:
+		await physics_frame
+	game.events.boss_defeated.emit()
+	for tick in int(LIMIT * hz):
+		if is_instance_valid(game.flow.lap):
+			break
+		await physics_frame
+	var tag := "%d Hz, the ending: " % hz
+	_t.check(tag + "it begins", is_instance_valid(game.flow.lap) and game.flow.state_name() == "victory", game.flow.state_name())
+	var under: Vector3 = game.player.shown_position() + Vector3.DOWN * 400.0
+	game.player.reset_to(under, Vector3.ZERO)
+	for tick in 5:
+		await physics_frame
+	var ball: Vector3 = game.player.shown_position()
+	_t.check(tag + "the ball is not put back into a hall that is gone", game.flow.state_name() == "victory" and ball.distance_to(under) < SLACK, "%.1f m away" % ball.distance_to(under))
 	game.free()
 	await physics_frame

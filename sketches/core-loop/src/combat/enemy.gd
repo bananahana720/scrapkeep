@@ -1929,17 +1929,19 @@ func _short_of_sky(way: Vector3, delta: float) -> Vector3:
 	if _sky_line == -INF or (way.x == 0.0 and way.z == 0.0):
 		return way
 	var flat := Vector3(way.x, 0.0, way.z)
-	var ahead := global_position + flat.normalized() * (radius + maxf(EDGE_KEEP_M, flat.length() * delta))
-	if terrain.height(ahead.x, ahead.z) >= _sky_line or _bridge_under(ahead) > -INF or is_in_group(_AttackBudget.ATTACKING):
+	var reach := radius + maxf(EDGE_KEEP_M, flat.length() * delta)
+	var ahead := global_position + flat.normalized() * reach
+	# A bridge may climb as steeply as a machine can walk, 45 degrees.
+	if terrain.height(ahead.x, ahead.z) >= _sky_line or _bridge_under(ahead, reach) > -INF or is_in_group(_AttackBudget.ATTACKING):
 		return way
 	return Vector3.ZERO
 
 
-# The height of something solid close under its feet at that place, or -INF.
-func _bridge_under(at: Vector3) -> float:
+# The height of something solid close under its feet at that place, or up to `climb` over them, or -INF.
+func _bridge_under(at: Vector3, climb := 0.0) -> float:
 	if not is_inside_tree():
 		return -INF
-	var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * (half_height + RING_OUT_DROP * 0.5), 1)
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * climb, at + Vector3.DOWN * (half_height + RING_OUT_DROP * 0.5), 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	return (hit["position"] as Vector3).y if not hit.is_empty() else -INF
 

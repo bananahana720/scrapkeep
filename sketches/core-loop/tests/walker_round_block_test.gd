@@ -12,6 +12,8 @@ const FROM := 15.0
 const BLOCK_AT := 11.5
 const WAIT_S := 14.0
 
+const RATES := [60, 90, 120]
+
 var _t := T.new("walker_round_block_test")
 var _game
 var _ball := Vector3.ZERO
@@ -73,13 +75,19 @@ func _run() -> void:
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
 	_ball = _game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _pass("%d Hz: " % hz)
+	_game.free()
+	quit(_t.verdict())
+
+
+func _pass(rate: String) -> void:
 	for way: Vector3 in [Vector3.LEFT, Vector3.BACK]:
 		var open: float = await _attacks_after(0.0, way)
-		_t.check("with nothing in its way it attacks, from %s" % way, open >= 0.0, "%.2f s" % open)
+		_t.check(rate + "with nothing in its way it attacks, from %s" % way, open >= 0.0, "%.2f s" % open)
 		for wide: float in [4.0, 10.0]:
 			# Every second machine turns the other way round the ball.
 			for turn in 2:
 				var late: float = await _attacks_after(wide, way)
-				_t.check("a block %.0f m wide from %s does not stop it, %d" % [wide, way, turn], late >= 0.0, "%.2f s" % late)
-	_game.free()
-	quit(_t.verdict())
+				_t.check(rate + "a block %.0f m wide from %s does not stop it, %d" % [wide, way, turn], late >= 0.0, "%.2f s" % late)

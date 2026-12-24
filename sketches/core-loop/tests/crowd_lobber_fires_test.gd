@@ -13,6 +13,8 @@ const NEARER := 27
 const FARTHER := 14
 const WAIT_S := 25.0
 
+const RATES := [60, 90, 120]
+
 var _t := T.new("crowd_lobber_fires_test")
 var _game
 var _ball := Vector3.ZERO
@@ -54,6 +56,14 @@ func _run() -> void:
 	var beacon: Vector3 = _game.flow.beacon.global_position
 	_ball = _game.ctx.terrain.drop_point(beacon.x, beacon.z - 125.0, 1.05)
 	await _frames(6)
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _pass("%d Hz: " % hz)
+	_game.free()
+	quit(_t.verdict())
+
+
+func _pass(rate: String) -> void:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	var landed = _lobber(PI * 1.5, 18.0)
@@ -71,8 +81,6 @@ func _run() -> void:
 	for tick in int(WAIT_S * Engine.physics_ticks_per_second):
 		await _frames(1)
 		ranks[late.lod_tier] = int(ranks.get(late.lod_tier, 0)) + 1
-	_t.check("the late lobber stood in the middle rank", int(ranks.get(1, 0)) > int(ranks.get(0, 0)) + int(ranks.get(2, 0)), str(ranks))
-	_t.check("the lobber that was there before the crowd fires", landed.shots > 0, "%d shots" % landed.shots)
-	_t.check("so does the one that came into the crowd", late.shots > 0, "%d shots" % late.shots)
-	_game.free()
-	quit(_t.verdict())
+	_t.check(rate + "the late lobber stood in the middle rank", int(ranks.get(1, 0)) > int(ranks.get(0, 0)) + int(ranks.get(2, 0)), str(ranks))
+	_t.check(rate + "the lobber that was there before the crowd fires", landed.shots > 0, "%d shots" % landed.shots)
+	_t.check(rate + "so does the one that came into the crowd", late.shots > 0, "%d shots" % late.shots)

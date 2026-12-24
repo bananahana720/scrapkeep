@@ -61,7 +61,37 @@ func _run() -> void:
 	sealed = await _sealed()
 	_t.eq("a retry shuts them all", sealed.filter(_open).map(_id), [])
 	_c.close()
+	await _one_piece()
 	quit(_t.verdict())
+
+
+# A park gives one piece for the companion: with the first locker, and with no other after Continue or a retry.
+func _one_piece() -> void:
+	await _c.start(STAGE)
+	var sealed: Array = await _sealed()
+	var first: String = _id(sealed[0])
+	var other: String = _id(sealed[1])
+	var before := _pieces()
+	await _smash(sealed[0])
+	_t.eq("%s gives the companion a piece" % first, _pieces(), before + 1)
+	_c.game.flow.keep_now()
+	_t.check("Continue goes on with one locker open", await _c.again())
+	sealed = await _sealed()
+	await _smash(_named(sealed, other))
+	_t.check("%s opens after Continue" % other, _open(_named(sealed, other)))
+	_t.eq("and gives no second piece", _pieces(), before + 1)
+	_c.game.flow.retry_stage()
+	_c.game.flow.keep_now()
+	_t.check("Continue goes on after a retry", await _c.again())
+	sealed = await _sealed()
+	await _smash(_named(sealed, other))
+	_t.check("%s opens again" % other, _open(_named(sealed, other)))
+	_t.eq("and the park has still given one piece", _pieces(), before + 1)
+	_c.close()
+
+
+func _pieces() -> int:
+	return _c.game.run.companion.get("owned", []).size()
 
 
 func _is_valve(d: Dictionary) -> bool:

@@ -12,6 +12,8 @@ const T := preload("res://tests/support/t.gd")
 
 const TURN_S := 6.0
 
+const RATES := [60, 90, 120]
+
 var _t := T.new("attack_queue_lapse_test")
 var _game
 var _ball := Vector3.ZERO
@@ -66,9 +68,20 @@ func _first_attack(unit: Node3D) -> int:
 
 func _run() -> void:
 	await _boot()
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _pass("%d Hz: " % hz)
+	_game.free()
+	quit(_t.verdict())
+
+
+func _pass(rate: String) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	_speed = Vector3.ZERO
 	var alone = _game.combat.spawn_enemy("chaser", _at(5.0, 0.0))
 	var control: int = await _first_attack(alone)
-	_t.check("a lone chaser beside the ball attacks", control >= 0, "%d ticks" % control)
+	_t.check(rate + "a lone chaser beside the ball attacks", control >= 0, "%d ticks" % control)
 	alone.free()
 
 	_speed = Vector3(0.0, 0.0, -22.0)
@@ -84,12 +97,10 @@ func _run() -> void:
 		await _frames(1)
 		if foreman.is_in_group(AttackBudget.WAITING):
 			break
-	_t.check("the foreman of a hurt crew waits for its turn", foreman.is_in_group(AttackBudget.WAITING), "")
+	_t.check(rate + "the foreman of a hurt crew waits for its turn", foreman.is_in_group(AttackBudget.WAITING), "")
 	hand.take_damage(9999.0)
-	_t.check("its last hand is down", not is_instance_valid(hand) or hand.is_dead(), "")
+	_t.check(rate + "its last hand is down", not is_instance_valid(hand) or hand.is_dead(), "")
 	await _frames(2)
 	var other = _game.combat.spawn_enemy("chaser", _at(5.0, 0.0))
 	var turn: int = await _first_attack(other)
-	_t.check("a chaser of another crew still gets its turn", turn >= 0, "%d ticks, foreman waiting %s" % [turn, foreman.is_in_group(AttackBudget.WAITING)])
-	_game.free()
-	quit(_t.verdict())
+	_t.check(rate + "a chaser of another crew still gets its turn", turn >= 0, "%d ticks, foreman waiting %s" % [turn, foreman.is_in_group(AttackBudget.WAITING)])
