@@ -39,7 +39,7 @@ const ROWS := [
 	{"id": "dam", "stage": 1, "at": Vector2(0, 548), "radius": 42.0, "above": 30.0, "below": 20.0,
 		"tells": ["vent.remaining"]},
 	{"id": "flume", "stage": 2, "at": Vector2(230, 480), "radius": 46.0, "above": 30.0, "below": 20.0,
-		"tells": ["pressure.warning", "pressure.spray"]},
+		"tells": ["pressure.warning", "pressure.spray"], "asked": [Vector2(264.0, 488.7)]},
 	{"id": "pit", "stage": 3, "at": Vector2(0, 255), "radius": 60.0, "above": 20.0, "below": 20.0, "tells": []},
 	{"id": "sinkhole", "stage": 4, "at": Vector2(0, 388), "radius": 46.0, "above": 20.0, "below": 20.0, "tells": [],
 		"asked": [Vector2(-44.9, 367.4), Vector2(-36.6, 366.4)]},
@@ -183,8 +183,9 @@ func _row(row: Dictionary, parts: Array, only: Array) -> void:
 		var wanted: bool = only.is_empty() or str(phase) in only
 		if phase > 1:
 			await _next_phase(row, phase)
-		# Parts of the new phase are still coming down: a place can be free now and taken a second later.
-		if wanted and "landing" in parts and (boss or phase > 1):
+		# Parts of the new phase are still coming down, and in the first one a park's gates still close: a place can be
+		# free now and taken a second later.
+		if wanted and "landing" in parts:
 			await _look(row, phase, ["landing"], arrival, "just begun")
 		# A floor built in this frame answers no ray until physics has stepped.
 		await _seconds(SETTLE_S)
