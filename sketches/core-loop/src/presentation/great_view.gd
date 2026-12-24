@@ -27,7 +27,9 @@ const GRIT_FROM_S := 3.0
 const GRIT_HOPS_M := 0.75
 # Only for somebody this near to the groove.
 const GRIT_SEEN_M := 60.0
-const GRIT_LOOK := Color(0.83, 0.71, 0.58)
+# Flakes of the ash the groove is full of, a little paler where they broke.
+const GRIT_LOOK := Color(0.49, 0.485, 0.475)
+const GRIT_SIZE := Vector3(0.46, 0.40, 0.05)
 const RUMBLE_FROM_S := 3.2
 const RUMBLE_EVERY_S := 0.4
 const RUMBLE_SEEN_M := 80.0
@@ -82,12 +84,13 @@ func show_signs(from: GreatBall, heard: Callable, ball_where: Callable, ground: 
 	_grit = MultiMeshInstance3D.new()
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
-	var bit := BoxMesh.new()
-	bit.size = Vector3(0.24, 0.17, 0.2)
+	var bit := PrismMesh.new()
+	bit.size = GRIT_SIZE
+	bit.left_to_right = 0.25
 	many.mesh = bit
 	many.instance_count = GRIT
 	_grit.multimesh = many
-	_grit.material_override = HeatView.paint(GRIT_LOOK, 0.35)
+	_grit.material_override = HeatView.paint(GRIT_LOOK, 0.0)
 	_grit.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	# It goes along with the player, so it has no box of its own.
 	_grit.custom_aabb = AABB(Vector3.ONE * -HALF_M, Vector3.ONE * HALF_M * 2.0)
@@ -272,8 +275,11 @@ func _show_grit(pass_by: Vector2) -> void:
 		var left := wait + (at - mark) / speed
 		var stirred := smoothstep(GRIT_FROM_S, 0.4, left) if left > 0.0 else exp(left * 2.5)
 		var hop := absf(sin(stone.clock * (15.0 + 6.0 * sin(at * 37.0)) + at * 13.0)) * stirred * GRIT_HOPS_M
-		spot.y = float(height.call(spot.x, spot.z)) + 0.1 + hop
-		_grit.multimesh.set_instance_transform(k, Transform3D(Basis.from_euler(Vector3(hop * 5.0, _scatter(at) * TAU, hop * 3.0)), spot))
+		spot.y = float(height.call(spot.x, spot.z)) + 0.05 + hop
+		# At rest each lies flat, no two of a size. In the air they tumble.
+		var size := Vector3(0.55 + 0.75 * _scatter(at * 2.3 + 1.0), 0.55 + 0.75 * _scatter(at * 3.1 + 2.0), 1.0)
+		var lies := Basis.from_euler(Vector3(hop * 5.0, _scatter(at) * TAU, hop * 3.0)) * Basis(Vector3.RIGHT, -PI * 0.5)
+		_grit.multimesh.set_instance_transform(k, Transform3D(lies * Basis.from_scale(size), spot))
 
 
 func _process(delta: float) -> void:
