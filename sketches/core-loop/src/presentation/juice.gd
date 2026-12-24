@@ -19,6 +19,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
+const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 
@@ -637,7 +638,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var direction := player_pos.direction_to(contact) if contact != player_pos else Vector3.FORWARD
 	_hits.append({"contact": contact, "damage": dealt, "crit": crit, "look": look, "kind": kind,
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
-		"enemy": enemy, "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
+		"enemy": enemy, "iron": WardenIron.worn_by(enemy), "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
 
 
@@ -856,7 +857,8 @@ func _flush_hits() -> Dictionary:
 		var share := throw_share(lead["throw"])
 		_thump(contact, float(weight["kick"]), int(row["heavy"]["dust"]), "enemy_struck")
 		if vfx != null and vfx.has_method("impact_spray"):
-			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share), lead.look.finish)
+			var finish: Dictionary = lead.look.finish.merged({"bare": WardenIron.SHED}) if lead["iron"] else lead.look.finish
+			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share), finish)
 		if audio != null and weight["body"] != "":
 			audio.play("enemy_struck", weight["body_db"], weight["body_ratio"], "SFX", weight["body"])
 		rumble("ram", lerpf(0.45, 1.0, share))
