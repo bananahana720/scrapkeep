@@ -50,3 +50,11 @@ func world() -> int:
 	if ctx.flow != null and ctx.flow.in_arena:
 		return 0
 	return ctx.terrain.world()
+
+
+# Ground lower than this is open sky (stage_map.gd). -INF where there is none.
+func sky_below() -> float:
+	if (is_instance_valid(ctx.flow) and ctx.flow.in_arena) or not ctx.terrain.has_method("map"):
+		return -INF
+	var map = ctx.terrain.map()
+	return map.sky_below() if map.has_method("sky_below") else -INF

@@ -71,6 +71,8 @@ const RALLY_MIN_SPEED := 8.0
 const RALLY_INTERRUPT_KNOCK := 5.0
 const RING_OUT_WORLD := 3
 const RING_OUT_DROP := 6.0
+# How far before its own edge a machine that walks stops at open sky.
+const EDGE_KEEP_M := 1.5
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
 const ARRIVAL_CLOCK_HOLD_FRAMES := 2
@@ -150,6 +152,10 @@ var ringed_out := false
 var shove_body := Callable()
 var _shed_parts: Array[Node3D] = []
 var _ring_from := INF
+# Ground lower than this is open sky. -INF where there is none.
+var _sky_line := -INF
+# The last deck it stood on, for the kinds that are never rung out.
+var _last_deck := Vector3.INF
 var weight := 1.0
 var accepts_crowd_steering := true
 var threat_level := 1.0
@@ -730,6 +736,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	target = target_ref
 	terrain = terrain_ref
 	_terrain_height_cb = Callable(terrain, "height") if terrain != null else Callable()
+	_sky_line = terrain.sky_below() if terrain != null and terrain.has_method("sky_below") else -INF
+	_last_deck = Vector3.INF
 	world_root = root_ref
 	live = live_ref
 	spec = spec_ref
@@ -839,37 +847,43 @@ func _arrival_visible(cam: Camera3D) -> bool:
 		])
 	var frame := Engine.get_physics_frames()
 	var pack_key := _arrival_pack_key()
-	var cached: Dictionary = _arrival_los_cache.get(pack_key, {})
-	if not cached.is_empty() and frame - int(cached.get("frame", -100)) < ARRIVAL_RAY_INTERVAL_TICKS:
-		return bool(cached.get("visible", false))
+	var cached: Dictionary = _arrival_los_cache.get_or_add(pack_key, {"frame": -100, "visible": false, "point_idx": 0, "by": 0, "asked": {}, "looks": {}})
+	var me := get_instance_id()
+	cached["asked"][me] = frame
+	if frame - int(cached["frame"]) < ARRIVAL_RAY_INTERVAL_TICKS or not _arrival_my_look(cached, me, frame):
+		return bool(cached["visible"])
 	var world := cam.get_world_3d()
 	if world == null or world.direct_space_state == null:
 		return false
-	var space := world.direct_space_state
-	var start_idx := int(cached.get("point_idx", 0)) % _arrival_points.size()
-	var seen := false
-	var rays_fired := 0
+	var start_idx := int(cached["point_idx"]) % _arrival_points.size()
+	cached["frame"] = frame
+	cached["visible"] = false
+	cached["point_idx"] = (start_idx + 1) % _arrival_points.size()
+	cached["by"] = me
+	cached["looks"][me] = frame
 	for offset in _arrival_points.size():
 		var idx := (start_idx + offset) % _arrival_points.size()
 		var point := to_global(_arrival_points[idx])
 		if cam.is_position_in_frustum(point):
 			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, point, 1)
 			ray.hit_from_inside = true
-			rays_fired += 1
-			seen = space.intersect_ray(ray).is_empty()
-			_arrival_los_cache[pack_key] = {
-				"frame": frame,
-				"visible": seen,
-				"point_idx": (idx + 1) % _arrival_points.size(),
-			}
-			return seen
-	if rays_fired == 0:
-		_arrival_los_cache[pack_key] = {
-			"frame": frame,
-			"visible": false,
-			"point_idx": (start_idx + 1) % _arrival_points.size(),
-		}
-	return false
+			cached["visible"] = world.direct_space_state.intersect_ray(ray).is_empty()
+			cached["point_idx"] = (idx + 1) % _arrival_points.size()
+			break
+	return bool(cached["visible"])
+
+
+# A pack has one look at a time. Whoever was seen last keeps it. While nobody is seen it goes round, so one behind the
+# camera or a wall does not hide those in plain sight.
+static func _arrival_my_look(cached: Dictionary, me: int, frame: int) -> bool:
+	var asked: Dictionary = cached["asked"]
+	var looks: Dictionary = cached["looks"]
+	for other: int in asked:
+		if other == me or frame - int(asked[other]) > ARRIVAL_RAY_INTERVAL_TICKS * 2:
+			continue
+		if other == int(cached["by"]) if cached["visible"] else int(looks.get(other, -1)) < int(looks.get(me, -1)):
+			return false
+	return true
 
 
 func _set_health(value: float) -> void:
@@ -1755,8 +1769,10 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
+	if _sky_line > -INF and _back_on_deck():
+		return
 	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
-		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
+		_move_distant(delta, _short_of_sky(desired + _lod_separation, delta) if accepts_crowd_steering else Vector3.ZERO)
 		return
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
 		_rally_left = 0.0
@@ -1768,6 +1784,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 				horizontal = Vector3.ZERO
 		else:
 			horizontal = Vector3.ZERO
+		horizontal = _short_of_sky(horizontal, delta)
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
 	_reel_left = maxf(0.0, _reel_left - delta)
@@ -1805,12 +1822,19 @@ func _slide_body() -> void:
 	move_and_slide()
 
 
+# The outer ranks are moved without a sweep, so is_on_floor() still tells what the last sweep found, or nothing at all.
+func _on_its_feet() -> bool:
+	return is_on_floor() if lod_tier == LodTier.NEAR else is_zero_approx(velocity.y) and not _falls
+
+
 func _move_distant(delta: float, horizontal: Vector3) -> void:
 	var pos := global_position
 	var next_velocity := Vector3(horizontal.x, velocity.y, horizontal.z)
 	pos.x += next_velocity.x * delta
 	pos.z += next_velocity.z * delta
 	var floor_y: float = _ground_below(pos) + half_height if terrain != null else pos.y
+	if floor_y < _sky_line:
+		floor_y = maxf(floor_y, _bridge_under(pos) + half_height)
 	if next_velocity.y > 0.0 or pos.y > floor_y + 0.05:
 		next_velocity.y -= GRAVITY * delta
 		pos.y += next_velocity.y * delta
@@ -1825,6 +1849,42 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 		next_velocity.y = 0.0
 	velocity = next_velocity
 	global_position = pos
+
+
+# It walks as far as the deck or the bridge goes. An attack under way and a knock still carry it over the rim.
+func _short_of_sky(way: Vector3, delta: float) -> Vector3:
+	if _sky_line == -INF or (way.x == 0.0 and way.z == 0.0):
+		return way
+	var flat := Vector3(way.x, 0.0, way.z)
+	var ahead := global_position + flat.normalized() * (radius + maxf(EDGE_KEEP_M, flat.length() * delta))
+	if terrain.height(ahead.x, ahead.z) >= _sky_line or _bridge_under(ahead) > -INF or is_in_group(_AttackBudget.ATTACKING):
+		return way
+	return Vector3.ZERO
+
+
+# The height of something solid close under its feet at that place, or -INF.
+func _bridge_under(at: Vector3) -> float:
+	if not is_inside_tree():
+		return -INF
+	var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * (half_height + RING_OUT_DROP * 0.5), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else -INF
+
+
+# The kinds that are never rung out would live on under the net, where no ball can go. They come back up.
+func _back_on_deck() -> bool:
+	if ring_outs_here():
+		return false
+	var at := global_position
+	if at.y < _sky_line and _last_deck.is_finite():
+		global_position = _last_deck + Vector3.UP * 0.5
+		velocity = Vector3.ZERO
+		_knock = Vector3.ZERO
+		reset_physics_interpolation()
+		return true
+	if terrain.height(at.x, at.z) >= _sky_line and at.y >= _sky_line:
+		_last_deck = at
+	return false
 
 
 static var _knocked_watch: Array = []
@@ -2828,6 +2888,11 @@ func _spaced_approach(desired: Vector3, tick: int) -> Vector3:
 	return (desired - forward * yield_to_front + side * across).limit_length(speed)
 
 
+# The crowd's bulk step knows the ground by its height alone. Over open sky a machine takes its own steps.
+func _floor_is_height() -> bool:
+	return _standard_far_move and _sky_line == -INF
+
+
 func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> int:
 	var f := 0
 	if not _dead:
@@ -2861,7 +2926,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
 	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
-			and _clips_tried and _knock == Vector3.ZERO and _reel_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
+			and _clips_tried and _knock == Vector3.ZERO and _reel_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_floor_is_height() or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
 		f |= SOA_FLAG_PROXIED
