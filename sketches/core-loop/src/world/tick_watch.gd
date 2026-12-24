@@ -3,8 +3,11 @@ extends Node
 # Keeps the park's tick (ctx.work_tick, src/core/work_tick.gd) going. A park has one when its stage row says
 # `"tick"`. With `"ends_with": "warden"` in it, the tick falls silent when that park's Warden does.
 # The double beat always has the right of way: nothing comes late while it falls or when it may be close.
+# A late tick waits until the player would notice it (late_sight.gd). In a park where that never happens none comes.
+# One that stands still when a warning begins gives up at once.
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const LateSight := preload("res://src/world/late_sight.gd")
 
 # How far ahead a beat is looked for: the whole late tick, two seconds of peace and the beat's own lead.
 const BEAT_AHEAD_S := 4.5
@@ -19,6 +22,7 @@ const LATE_DB := 4.0
 var ctx
 # Whose rows are the beats still to come in this park.
 var beats: BeatWatch
+var sight := LateSight.new()
 var _row := {}
 var _crack := Vector2.ZERO
 
@@ -37,6 +41,7 @@ func setup(ctx_ref) -> void:
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	var def: Dictionary = ctx.flow.stage_def()
 	_row = def.get("tick", {})
+	sight.reset()
 	if def.has("tick"):
 		ctx.work_tick.start(int(ctx.run.run_seed), stage)
 	else:
@@ -46,9 +51,10 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if ctx == null or not ctx.work_tick.going():
 		return
-	if beat_may_come():
+	if not sight.step(delta, ctx, get_viewport().get_camera_3d()) or beat_may_come():
 		ctx.work_tick.put_off(delta * 2.0)
-	ctx.work_tick.step(delta, ctx.deep_beat.falling() or ctx.deep_beat.is_loose())
+	ctx.work_tick.step(delta, ctx.deep_beat.falling() or ctx.deep_beat.is_loose()
+		or ctx.work_tick.holding() and sight.threatened(ctx))
 
 
 func _process(_delta: float) -> void:

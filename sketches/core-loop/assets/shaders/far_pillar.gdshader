@@ -4,6 +4,7 @@ render_mode unshaded, fog_disabled, shadows_disabled;
 // Granite pillars from 300 m out. Their stone is the near rock's own (highdraft_surface.gdshaderinc). Slopes,
 // hollows and shade come from the kept volume of distances (tools/far_pillar.py), so every level of detail
 // is lit alike.
+#include "res://assets/shaders/bank_within.gdshaderinc"
 #include "res://assets/park/highdraft_surface.gdshaderinc"
 #include "res://assets/shaders/far_pillar.gdshaderinc"
 
@@ -55,4 +56,5 @@ void fragment() {
 	float facing = max(dot(rock.normal, sun_way), 0.0) * smoothstep(-0.05, 0.12, dot(n, sun_way));
 	vec3 light = sun_colour * sun_energy * facing * lit + open * rock.occlusion * open_light(n);
 	ALBEDO = seen_from_afar(base * light, place, CAMERA_POSITION_WORLD, TIME);
+	ALBEDO = behind_bank(ALBEDO, VERTEX, INV_VIEW_MATRIX);
 }

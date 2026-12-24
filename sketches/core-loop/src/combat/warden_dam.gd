@@ -245,7 +245,7 @@ func step(w, delta: float) -> void:
 	if not _running:
 		_running = true
 		w.fleet.events().grapple_fired.connect(_on_hook.bind(w))
-		w.fleet.events().verb_failed.connect(_on_refused.bind(w))
+		w.fleet.events().hook_thrown_empty.connect(_on_thrown.bind(w))
 		_log(w, "start")
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
@@ -401,8 +401,8 @@ func _on_hook(at: Vector3, w) -> void:
 
 # A hook that finds nothing to hold. With the crosshair on the drum it was meant for the drum: it flies there, or as
 # far as the rope goes, and the drum answers when it arrives. Thrown from too far it falls short, and nothing answers.
-func _on_refused(verb: String, reason: String, _at: Vector3, w) -> void:
-	if not is_instance_valid(w) or w.hp <= 0.0 or verb != "harpoon" or reason != "no_aim":
+func _on_thrown(w) -> void:
+	if not is_instance_valid(w) or w.hp <= 0.0:
 		return
 	var ctx = w.fleet.ctx
 	var ball: Vector3 = ctx.player.shown_position()
@@ -495,7 +495,7 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 	at.y = w.terrain.height(at.x, at.z)
 	vent.arm(at)
 	if _view != null:
-		_view.whistle(at)
+		_view.whistle(at, vent.remaining)
 	_log(w, "vent")
 
 

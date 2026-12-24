@@ -4,6 +4,8 @@ extends SceneTree
 # already stops a ball, or sunk until no more than that is left to see, and never on a
 # line the map is built around. Measured on the baked stones. A big stone moved 4 m out
 # onto the floor, a sunk one lifted by 0.4 m and one put on a line must be caught.
+# A park with "wall_stands" has slabs on posts along its walls, no two alike near each other and not in step;
+# any other park has none.
 # None may lie under a model that lines the ground either, it would stick out through it.
 
 const T := preload("res://tests/support/t.gd")
@@ -21,6 +23,7 @@ const REACH_M := 1.0
 const LINE_M := 3.0
 # Above every ball and its camera arm's foot.
 const SHELF_LEAST_M := 4.0
+const ALIKE_M := 60.0
 
 var t := T.new("rubble_test")
 
@@ -44,6 +47,7 @@ func _run() -> void:
 		var in_the_sky: bool = park.has("air")
 		t.check("%s: big stones stay at a wall's foot and off the lines" % map_id, stones.size() > (300 if in_the_sky else 1000) and bad.is_empty(),
 			"%d stones, %d wrong %s" % [stones.size(), bad.size(), bad.slice(0, 2)])
+		_stands(map_id, stones, Rubble.has_stands(park))
 		var linings: Array = park.park_rows.filter(ParkRecipes.lines_ground)
 		var under := stones.filter(func(stone: Dictionary) -> bool: return _is_under(linings, Vector2(stone.x, stone.z)))
 		t.check("%s: models line the ground in every park that has one" % map_id, in_the_sky or not linings.is_empty())
@@ -70,6 +74,33 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+func _stands(map_id: String, stones: Array, wanted: bool) -> void:
+	var shelves := stones.filter(func(stone: Dictionary) -> bool: return Rubble.SHELVES.has(int(stone.kind)))
+	var posts := stones.filter(func(stone: Dictionary) -> bool: return stone.kind == Rubble.POST)
+	if not wanted:
+		t.check("%s: no slab on posts" % map_id, shelves.is_empty() and posts.is_empty(), "%d slabs" % shelves.size())
+		return
+	var gaps := shelves.map(func(a: Dictionary) -> int: return roundi(shelves.reduce(func(best: float, b: Dictionary) -> float: return best if is_same(a, b) else minf(best, _apart(a, b)), INF)))
+	t.check("%s: slabs of one model stand %d m apart" % [map_id, ALIKE_M], shelves.size() > 10 and _alike(shelves) == 0, "%d slabs" % shelves.size())
+	t.check("%s: slabs do not stand in step" % map_id, gaps.max() - gaps.min() > 20, str(gaps))
+	t.check("%s: every slab has two posts or more" % map_id, shelves.all(func(a: Dictionary) -> bool: return posts.filter(func(b: Dictionary) -> bool: return _apart(a, b) < 5.0).size() >= 2))
+	var same := shelves.map(func(stone: Dictionary) -> Dictionary: return stone.merged({"kind": Rubble.SHELVES[0]}, true))
+	t.check("%s: slabs all of one model are caught" % map_id, _alike(same) > 0)
+
+
+func _apart(a: Dictionary, b: Dictionary) -> float:
+	return Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
+
+
+func _alike(shelves: Array) -> int:
+	var out := 0
+	for n in shelves.size():
+		for k in n:
+			if shelves[n].kind == shelves[k].kind and _apart(shelves[n], shelves[k]) < ALIKE_M:
+				out += 1
+	return out
+
+
 func _lines(path: String) -> Dictionary:
 	var out := {}
 	var graph = ParkGraph.read(path)
@@ -83,7 +114,7 @@ func _lines(path: String) -> Dictionary:
 func _may_lie(ground: CliffShape.Ground, lines: Dictionary, map_id: String, stone: Dictionary) -> bool:
 	if lines.has(Vector2(roundf(stone.x / LINE_M), roundf(stone.z / LINE_M))):
 		return false
-	if stone.kind == Rubble.SHELF:
+	if Rubble.SHELVES.has(int(stone.kind)):
 		return stone.y - ParkSpill.height(ground.heights, Vector2(stone.x, stone.z)) > SHELF_LEAST_M or _to_wall(ground, Vector2(stone.x, stone.z)) <= 0.0
 	# A heap is as deep as 0.65 of its length, any other stone may lie any way round.
 	var half: float = stone.size * (0.06 if stone.kind == Rubble.POST else 0.32 if stone.kind >= Rubble.SCREE else 0.5)

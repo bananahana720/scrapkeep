@@ -101,6 +101,12 @@ func _shows_vertex_colour(mat: Material) -> bool:
 	return mat is ShaderMaterial and mat.shader == ClearViewProps.PAINT and mat.get_shader_parameter("vertex_paint") == true
 
 
+# The paint of the ring's body, then that of the strip inside it.
+func _hoop_paints(ring: Node) -> Array:
+	var view := ring.find_child("ShackleRing", true, false) as MeshInstance3D
+	return [view.get_active_material(0), view.get_active_material(1)]
+
+
 # The same model with one coloured surface in a paint that hides its colours: the check has to see each of them.
 func _finds_hidden_colour(root_node: Node) -> bool:
 	for mi: MeshInstance3D in root_node.find_children("*", "MeshInstance3D", true, false):
@@ -319,7 +325,7 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 		{"kind": "cable", "id": "sky_drop_zip", "from": Vector3(0.0, Contraptions.MAST_MAX_H + 52.0, 0.0),
 			"to": Vector3(0.0, 10.0, 80.0), "radius": 4.0, "floor": 18.0},
 		{"kind": "cable", "id": "hung_zip", "from": Vector3(30.0, 12.0, 0.0), "to": Vector3(30.0, 10.0, 80.0), "radius": 4.0,
-			"floor": 18.0, "hung": true},
+			"floor": 18.0, "hung": true, "hoop": "ash"},
 	]
 	var sky_c = Contraptions.new()
 	holder.add_child(sky_c)
@@ -330,6 +336,11 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	_t.check("a hung ring has no mast under it, and its cable still ends on one",
 		sky_c.find_child("hung_zip_MastFrom", true, false) == null
 		and sky_c.find_child("hung_zip_MastTo", true, false) != null)
+
+	var ash := _hoop_paints(sky_c.find_child("hung_zip_ShackleRing", true, false))
+	var plain := _hoop_paints(sky_c.find_child("sky_drop_zip_ShackleRing", true, false))
+	_t.check("a row with a hoop has its ring in that paint, and the lit strip as on every other ring",
+		ash[0] == load(Contraptions.HOOP_PAINTS["ash"]) and plain[0] != ash[0] and ash[1] == plain[1], "%s, %s" % [ash, plain])
 
 	# The cable lamps' chase respects MotionPrefs.reduced_motion and runs in motion.
 	var chase := lamp_mmi.material_override as ShaderMaterial

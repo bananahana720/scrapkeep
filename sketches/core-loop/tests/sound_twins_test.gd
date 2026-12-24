@@ -171,7 +171,7 @@ static func scan_text(base: String, text: String, relay: Dictionary, bank_set: D
 		elif String(fact).begins_with("ROWS:") and key not in ["boss_attack_telegraphed", "attack_cued", "hold_started"]:
 			add.call("\\b%s\\.emit\\(" % key, "sig", key, "")
 	add.call("warn_sound = \"([a-z_0-9]+)\"", "warn", "", "")
-	for pattern in ["(?m)^const [A-Z_0-9]+ := \"([a-z_0-9]+)\"", "play\\([^\\n]*\"SFX\", \"([a-z_0-9]+)\"(?:,\\s*\\d+)?\\)", "\\bplay\\(\"([a-z_0-9]+)\"", "(?:one_shot|player)\\(\"([a-z_0-9]+)\""]:
+	for pattern in ["(?m)^const [A-Z_0-9]+ := \"([a-z_0-9]+)\"", "play\\([^\\n]*\"SFX\", \"([a-z_0-9]+)\"(?:,\\s*-?\\d+)?(?:,\\s*\\w+)?\\)", "\\bplay\\(\"([a-z_0-9]+)\"", "(?:one_shot|player)\\(\"([a-z_0-9]+)\""]:
 		for m in _matches(pattern, text):
 			if bank_set.has(m.get_string(1)):
 				hits.append([m.get_start(), "site", m.get_string(1), ""])

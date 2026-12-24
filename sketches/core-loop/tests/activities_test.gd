@@ -1,4 +1,5 @@
 # smoke: fixed-fps=90 (every wait is counted in physics frames; none reads the wall clock)
+# PLANT --plant-no-glow-fade -> [fired cache glow is off 1.5 s after the break]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -9,6 +10,8 @@ const ActivityView := preload("res://src/world/activity_view.gd")
 const Palette := preload("res://src/core/palette.gd")
 const BetCrate := preload("res://src/world/bet_crate.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The three standing activities on the slice's Cable Reach (LEGIBILITY section 9, wave R3), on a
 # live slice game:
@@ -45,7 +48,7 @@ const PICKUP_SPEED := 14.0
 const RAM_FRAMES := 150
 
 var _game
-var _t := preload("res://tests/support/t.gd").new("activities_test")
+var _t := T.new("activities_test")
 var _source := Intent.Scripted.new()
 var _done: Array = []
 var _event_facts := 0
@@ -135,6 +138,7 @@ func _run() -> void:
 	await _retry()
 	await _lifetime()
 	await _calm()
+	await _restored_cache_quiet()
 	_game.free()
 	await _frames(2)
 	await _default_table()
@@ -487,10 +491,15 @@ func _cache() -> void:
 	_t.check("the same bump once the gap is spent plays the cue again", _refused - refused_before == 2, "%d cues" % (_refused - refused_before))
 	s.refused_frame = -1
 	var fast: Dictionary = await _ram(s, start, heading * cruise * RAM_HELD, RAM_FRAMES)
+	var break_frame := Engine.get_physics_frames()
 	_t.check("a ram at a held roll's speed breaks the wall", s.done and not s.wall.visible, "ram at %.1f m/s: done %s" % [cruise * RAM_HELD, s.done])
 	_t.check("the breaking ram, with the gap spent, plays no refused cue", _refused - refused_before == 2, "%d cues" % (_refused - refused_before))
 	_t.check("fired cache has its warm fill", s.fired_glow != null and s.fired_glow.emission_enabled and s.fired_glow.emission_energy_multiplier > 0.0,
 		"glow energy %.2f" % (s.fired_glow.emission_energy_multiplier if s.fired_glow != null else 0.0))
+	if T.plant_active("--plant-no-glow-fade"):
+		for tw in get_processed_tweens():
+			if tw.is_valid():
+				tw.kill()
 	var pedestal: MeshInstance3D = s.get_node("CachePedestal")
 	var masonry: MeshInstance3D = s.get_node("CacheShell")
 	_t.check("Only the reward pedestal lights up", pedestal.material_overlay == s.fired_glow
@@ -516,6 +525,13 @@ func _cache() -> void:
 	_t.check("the pickup cost no speed beyond the line", onto["after"] >= onto["before"] - (onto_control["before"] - onto_control["after"]) - SPEED_SLACK,
 		"through %.2f to %.2f, control %.2f to %.2f" % [onto["before"], onto["after"], onto_control["before"], onto_control["after"]])
 	_t.eq("the cache finished once", _done.count("cracked_cache"), 1)
+	var glow_left := maxi(0, int(ceil(1.5 * Engine.physics_ticks_per_second)) - int(Engine.get_physics_frames() - break_frame))
+	if glow_left > 0:
+		await _frames(glow_left)
+	_t.check("fired cache glow is off 1.5 s after the break",
+		s.fired_glow != null and not s.fired_glow.emission_enabled and is_zero_approx(s.fired_glow.emission_energy_multiplier),
+		"glow_on=%s energy=%.3f" % [s.fired_glow.emission_enabled if s.fired_glow != null else null,
+			s.fired_glow.emission_energy_multiplier if s.fired_glow != null else -1.0])
 
 
 func _nearest_external_wall(cache: Node3D) -> float:
@@ -645,6 +661,21 @@ func _calm() -> void:
 	var ids: Array = _game.world.activities.sites.map(func(x): return x.id)
 	_game.ctx.calm = false
 	_t.check("calm mode builds the cache alone", ids == ["cracked_cache"], "sites %s" % [ids])
+
+
+# A cache restored as already broken through saved park state never turns on its break glow.
+func _restored_cache_quiet() -> void:
+	var s = _site("cracked_cache")
+	_game.ctx.given.take(s.given_id, {"won": true, "at": ParkGiven.spot(s.pedestal), "parts": [],
+		"paid": true, "double": false, "ground": ParkGiven.spot(s.global_position)})
+	_game.events.stage_entered.emit(1, false)
+	await _frames(3)
+	s = _site("cracked_cache")
+	_t.check("a cache restored as already broken never glows",
+		s != null and s.done and not s.wall.visible and s.fired_glow != null and not s.fired_glow.emission_enabled,
+		"done=%s glow_on=%s energy=%.3f" % [s.done if s != null else null,
+			s.fired_glow.emission_enabled if s != null and s.fired_glow != null else null,
+			s.fired_glow.emission_energy_multiplier if s != null and s.fired_glow != null else -1.0])
 
 
 func _default_table() -> void:

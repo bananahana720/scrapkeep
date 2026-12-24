@@ -21,12 +21,24 @@ func _initialize() -> void:
 	var written := 0
 	var total_bytes := 0
 	var seen := {}
+	# --only=a,b renders just these from their recipes and leaves every other file alone.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			for id in arg.trim_prefix("--only=").split(","):
+				var path := abs_dir.path_join(_safe_name(id) + ".wav")
+				if FileAccess.file_exists(path):
+					DirAccess.remove_absolute(path)
+				var wav := Synth.to_wav(SfxBank.from_source(id))
+				_write_wav(path, wav.data, wav.mix_rate, wav.stereo)
+				print("BAKED %s %.3f s" % [id, wav.data.size() / 2.0 / wav.mix_rate])
+			quit(0)
+			return
 	for raw_id in Audio.sound_ids():
 		var id := String(raw_id)
 		if seen.has(id):
 			continue
 		seen[id] = true
-		var buf := SfxBank.samples(id)
+		var buf := SfxBank.from_source(id)
 		var wav := Synth.to_wav(buf)
 		var path := abs_dir.path_join(_safe_name(id) + ".wav")
 		total_bytes += _write_wav(path, wav.data, wav.mix_rate, wav.stereo)
@@ -38,14 +50,14 @@ func _initialize() -> void:
 	for id in SfxBank.STINGER_BEATS:
 		if SfxBank.file_backed(id):
 			continue
-		var buf := SfxBank.samples_at(id, Harmony.BOSS_STEP)
+		var buf := SfxBank.from_source(id, Harmony.BOSS_STEP)
 		var wav := Synth.to_wav(buf)
 		var key := "%s__s%d_k0_t0" % [_safe_name(id), Harmony.BOSS_STEP]
 		total_bytes += _write_wav(abs_dir.path_join(key + ".wav"), wav.data, wav.mix_rate, wav.stereo)
 		stinger_written += 1
 
 	for step in [Harmony.BOSS_STEP, MusicEngine.PHASE3_STEP]:
-		var buf := SfxBank.samples_at("build_riser", step)
+		var buf := SfxBank.from_source("build_riser", step)
 		var wav := Synth.to_wav(buf)
 		var key := "build_riser__s%d_k0_t0" % step
 		if not FileAccess.file_exists(abs_dir.path_join(key + ".wav")):
@@ -57,7 +69,7 @@ func _initialize() -> void:
 			for step in [Harmony.STEP, Harmony.BOSS_STEP]:
 				if step == Harmony.STEP and shift == 0 and theme == 0:
 					continue
-				var buf := SfxBank.samples_at("synergy_fanfare", step, shift, theme)
+				var buf := SfxBank.from_source("synergy_fanfare", step, shift, theme)
 				var wav := Synth.to_wav(buf)
 				var key := "synergy_fanfare__s%d_k%d_t%d" % [step, shift, theme]
 				total_bytes += _write_wav(abs_dir.path_join(key + ".wav"), wav.data, wav.mix_rate, wav.stereo)
@@ -68,7 +80,7 @@ func _initialize() -> void:
 			if SfxBank.file_backed(id):
 				continue
 			for step in [Harmony.STEP, Harmony.BOSS_STEP]:
-				var buf := SfxBank.samples_at(id, step, shift)
+				var buf := SfxBank.from_source(id, step, shift)
 				var wav := Synth.to_wav(buf)
 				var key := "%s__s%d_k%d_t0" % [_safe_name(id), step, shift]
 				total_bytes += _write_wav(abs_dir.path_join(key + ".wav"), wav.data, wav.mix_rate, wav.stereo)

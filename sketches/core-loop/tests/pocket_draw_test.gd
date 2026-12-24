@@ -51,6 +51,7 @@ func _run() -> void:
 		return
 	var Run = load("res://src/core/run_state.gd")
 	var coverage := {}
+	var spoiled := false
 	for stage in range(1, Park.COUNT + 1):
 		var map = Map.new("res://src/world/park/%s.json" % Park.of(stage).map)
 		var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
@@ -104,21 +105,22 @@ func _run() -> void:
 				t.eq("old layout is a valid save", model.validate_doc(old, stage), "")
 				run.pocket_draw_cache = model.from_doc(old)
 				t.check("a displaced room is redrawn from the seed", model.stage_sites(graph, map, run, 78000, trade, prepared) == specs)
-			if stage == 5 and seed_value == 0:
+			# A failed placement and a spoiled save need a park that draws rooms, whichever stage it is.
+			if not spoiled and not specs.is_empty():
+				spoiled = true
 				_failure(model, prepared, map, graph, stage)
 				var bad: Dictionary = doc.duplicate(true)
-				if not bad[str(stage)].sites.is_empty():
-					bad[str(stage)].sites[0].at = ["bad", 0]
-					t.check("invalid cached coordinate rejected", model.validate_doc(bad, stage) != "")
+				bad[str(stage)].sites[0].at = ["bad", 0]
+				t.check("invalid cached coordinate rejected", model.validate_doc(bad, stage) != "")
 				bad = doc.duplicate(true)
-				if not bad[str(stage)].sites.is_empty():
-					bad[str(stage)].sites[0].turn = 4
-					t.check("invalid cached orientation rejected", model.validate_doc(bad, stage) != "")
+				bad[str(stage)].sites[0].turn = 4
+				t.check("invalid cached orientation rejected", model.validate_doc(bad, stage) != "")
 				bad = doc.duplicate(true)
 				bad["7"] = {"sites": []}
 				t.check("future stage cache rejected", model.validate_doc(bad, stage) != "")
 				if not "--placement-only" in OS.get_cmdline_user_args():
 					await _runtime(specs)
+	t.check("a failed placement and a spoiled save were tried", spoiled)
 	if not "--placement-only" in OS.get_cmdline_user_args():
 		_detours(tool.draw_arm("all", 1000, 200))
 	print("pocket_draw_coverage: " + JSON.stringify(coverage.keys()))

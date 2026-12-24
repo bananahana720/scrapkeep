@@ -1,6 +1,8 @@
-[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
 
 [ext_resource type="Shader" path="res://assets/park/wind_glaze.gdshader" id="1_wind"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png" id="2_weave"]
 
 [resource]
 shader = ExtResource("1_wind")
+shader_parameter/weave = ExtResource("2_weave")

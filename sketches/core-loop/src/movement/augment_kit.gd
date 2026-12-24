@@ -36,6 +36,7 @@ var lock_best: Array[Dictionary] = []
 var lock_half := false
 # Where the view last looked for a target and what it found, what the last picture showed of that, and the tick it was drawn after.
 var look := Vector3.ZERO
+var look_from := Vector3.ZERO
 var view_aim := {}
 var shown_aim := {}
 var shown_tick := 0
@@ -46,6 +47,8 @@ var rewind_left := 0.0
 var gliding := false
 # Set by the place: over open sky every ball has a sail.
 var open_sky := false
+# Rising air has hold of the ball this tick. An open sail then stays open on the way up.
+var in_updraft := false
 
 var slamming := false
 var slam_fall := 0.0
@@ -107,7 +110,13 @@ var sprinting := false
 var sprint_left := 0.0
 var movement_buffer := 0.0
 var harpoon_buffer := 0.0
-var harpoon_buffer_reason := ""
+# A hook thrown at nothing: how long it has been out (below 0 none is), which way from the ball and how far it flies,
+# the one target it was thrown at if one was marked, and whether its key is still down.
+var empty_age := -1.0
+var empty_way := Vector3.ZERO
+var empty_reach := 0.0
+var empty_mark := {}
+var empty_held := false
 var slam_buffer := 0.0
 
 var facts: Array = []
@@ -143,6 +152,11 @@ func on(key: String) -> bool:
 
 func can_glide() -> bool:
 	return on(Augments.GLIDE) or open_sky
+
+
+# Rising air says this on every tick it carries the ball.
+func lifted_by_air() -> void:
+	in_updraft = true
 
 
 # A pilot who brings their own glide to an open sky can also hold the sail on the way up.
@@ -233,10 +247,16 @@ func clear_runtime() -> void:
 	shown_aim = {}
 	rewind_left = 0.0
 	movement_buffer = 0.0
-	harpoon_buffer = 0.0
-	harpoon_buffer_reason = ""
+	forget_press()
 	slam_buffer = 0.0
 	facts.clear()
+
+
+# Neither a press that waits nor an empty throw is left.
+func forget_press() -> void:
+	harpoon_buffer = 0.0
+	empty_age = -1.0
+	empty_mark = {}
 
 
 func _stop(key: String) -> void:
@@ -244,10 +264,10 @@ func _stop(key: String) -> void:
 		Augments.GRAPPLE:
 			drop_line("reset")
 			aim = Augments.no_aim()
-			harpoon_buffer = 0.0
-			harpoon_buffer_reason = ""
+			forget_press()
 		Augments.GLIDE:
 			gliding = false
+			in_updraft = false
 		Augments.SLAM:
 			slamming = false
 			slam_fall = 0.0

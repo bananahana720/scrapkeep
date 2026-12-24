@@ -1,11 +1,15 @@
 extends RefCounted
 
+const MixRows := preload("res://src/presentation/mix_rows.gd")
+
 const DIR := "res://assets/audio/foley/"
 const WHINE_LEAD := 2.0
 const COLLAPSE_LAND := 0.12
 const LOOPS := ["prop_crew_presence"]
 const TRIM_DB := {"lift_cage_arrive": -4.0, "zipline_whine": -6.0, "zipline_snap": -4.0, "cave_in_rumble": -5.0,
 	"cave_in_debris": -4.0, "prop_crew_presence": -14.0, "prop_crew_strain": -4.0, "prop_crew_collapse": -3.0}
+# What a warning loses in loudness for each dB the warnings' lane takes from its lows (measured), given back by its level.
+const WARN_LIFT := {"cave_in_rumble": 0.83, "prop_crew_strain": 0.65}
 const UNIT_SIZE := 12.0
 const MAX_DISTANCE := 80.0
 const WORLD_FOLEY_KINDS := ["valve", "gate", "contraption"]
@@ -124,7 +128,16 @@ static func player(id: String, host: Node3D) -> AudioStreamPlayer3D:
 	return spatial_player("Foley_" + id, s, sfx_bus(), float(TRIM_DB.get(id, 0.0)), UNIT_SIZE, MAX_DISTANCE, host)
 
 
-static func one_shot(id: String, parent: Node, at: Vector3) -> bool:
+# The player for a sound that warns the ball of a blow: in the lane that is kept clear for warnings.
+static func warning_player(id: String, host: Node3D) -> AudioStreamPlayer3D:
+	var out := player(id, host)
+	if out != null:
+		out.bus = MixRows.lane_bus("warn")
+		out.volume_db += float(WARN_LIFT.get(id, 0.0)) * MixRows.lows_taken_from_warnings()
+	return out
+
+
+static func one_shot(id: String, parent: Node, at: Vector3, warns := false) -> bool:
 	if stream(id) == null:
 		return false
-	return play_one_shot_at(parent, at, func(anchor): return player(id, anchor)) != null
+	return play_one_shot_at(parent, at, func(anchor): return warning_player(id, anchor) if warns else player(id, anchor)) != null

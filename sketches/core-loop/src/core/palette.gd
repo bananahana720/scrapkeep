@@ -34,6 +34,9 @@ const KINDNESS := Color("d936b0")
 const SODIUM := Color("ffc070")
 const DAWN_VIOLET := Color("a8a4de")
 const APRICOT := Color("ffac74")
+# The light of the player's cutter: white hot, and pale gold as it cools. Never the red or orange of danger.
+const CUT_HOT := Color("fffaf0")
+const CUT_GOLD := Color("ffe3a3")
 const TURQUOISE := Color("a4d6d0")
 const BRASS_FINISH := {"roughness": 0.5, "metallic": 0.35, "specular": 0.5}
 
@@ -462,7 +465,7 @@ static func hdri_sky() -> Sky:
 static func time_sky_material(panorama: Texture2D) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = TIME_SKY
-	material.set_shader_parameter("strata", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
+	material.set_shader_parameter("bank_strata", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
 	material.set_shader_parameter("panorama", panorama)
 	return material
 

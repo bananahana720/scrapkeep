@@ -1,0 +1,117 @@
+extends RefCounted
+
+# Who speaks up when several attacks warn at once. The attacks that reach the ball first are heard in full, at most
+# MixRows.WARNINGS.full voices of them; the others wait further back, still heard, and come forward when one before
+# them has struck or fallen quiet. Warnings of one kind that start together on one side of the ball are one voice for all
+# their attacks. From another side the later one speaks too, further back, so no side is hit unannounced.
+# Holds no player: audio.gd starts, moves and levels what is said here.
+const MixRows := preload("res://src/presentation/mix_rows.gd")
+
+# One voice: {sound, started, from, attacks, under, beside, back, db, handle}. `under` is a held sound beneath the named warning of its
+# own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one. One attack: {node, id, at, reach, heard, until, named}.
+var _voices: Array[Dictionary] = []
+
+
+# `source` is the mark on the floor, or null for an attack that only has a time.
+static func attack(source: Node, at: Vector3, now: float, seconds: float) -> Dictionary:
+	return {"node": weakref(source) if source != null else null, "id": source.get_instance_id() if source != null else 0,
+		"at": at, "reach": source.threat_reach() if source != null and source.has_method("threat_reach") else 0.0,
+		"heard": now, "until": now + seconds}
+
+
+# The voice a warning of this kind joins, or an empty one when it has to speak for itself.
+func voice_for(sound: String, from: Vector3, ball: Vector3, now: float, under := false) -> Dictionary:
+	for voice in _together(sound, now, under):
+		if _same_side(voice["from"] - ball, from - ball):
+			return voice
+	return {}
+
+
+func _together(sound: String, now: float, under: bool) -> Array:
+	return _voices.filter(func(voice: Dictionary) -> bool: return voice["sound"] == sound and voice["under"] == under \
+		and now - float(voice["started"]) < float(MixRows.WARNINGS["together_s"]))
+
+
+static func _same_side(a: Vector3, b: Vector3) -> bool:
+	var one := Vector2(a.x, a.z)
+	var other := Vector2(b.x, b.z)
+	# On top of the ball there is no side.
+	if one.length() < 1.0 or other.length() < 1.0:
+		return true
+	return absf(one.angle_to(other)) <= deg_to_rad(float(MixRows.WARNINGS["same_side_deg"]))
+
+
+# True when a named warning has just spoken for this attack: for its mark, or for its place when the name knew no mark.
+# Two attacks on one place are still two.
+func spoken_for(source: Node, at: Vector3, now: float) -> bool:
+	for voice in _voices:
+		for one in voice["attacks"]:
+			if not one.get("named", false) or now - float(one["heard"]) >= float(MixRows.WARNINGS["together_s"]):
+				continue
+			if one["id"] == source.get_instance_id() or (one["id"] == 0 and at.distance_to(one["at"]) < float(MixRows.WARNINGS["same_place_m"])):
+				return true
+	return false
+
+
+func open(sound: String, from: Vector3, one: Dictionary, now: float, under := false) -> Dictionary:
+	var beside := _together(sound, now, under)
+	var voice := {"sound": sound, "started": now, "from": from, "beside": beside[0] if not beside.is_empty() else {}, "attacks": [one], "under": under, "back": under, "db": 0.0, "handle": {},
+		"arrives": 0.0, "place": 0.0}
+	_voices.append(voice)
+	return voice
+
+
+func close(voice: Dictionary) -> void:
+	_voices.erase(voice)
+
+
+func clear() -> void:
+	_voices.clear()
+
+
+func voices() -> Array[Dictionary]:
+	return _voices
+
+
+# Forgets what has struck, then says who stands in front. `sounding` tells whether a voice is still heard.
+func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> void:
+	for i in range(_voices.size() - 1, -1, -1):
+		var voice: Dictionary = _voices[i]
+		voice["attacks"] = voice["attacks"].filter(func(one: Dictionary) -> bool: return _still_coming(one, now))
+		var fresh: bool = now - float(voice["started"]) < float(MixRows.WARNINGS["together_s"])
+		if not sounding.call(voice) or (voice["attacks"].is_empty() and not fresh):
+			_voices.remove_at(i)
+			continue
+		if not voice["attacks"].is_empty():
+			voice["arrives"] = voice["attacks"].map(func(one: Dictionary) -> float: return arrival(one, now, ball, velocity)).min()
+			# The one in front keeps its place against a newcomer that is hardly sooner, so two never trade places.
+			voice["place"] = float(voice["arrives"]) - (0.0 if voice["back"] else float(MixRows.WARNINGS["keeps_place_s"]))
+	var by_place: Array[Dictionary] = []
+	for voice in _voices:
+		var waits: bool = voice["under"] or _voices.any(func(other: Dictionary) -> bool: return is_same(other, voice["beside"]))
+		if waits:
+			voice["back"] = true
+		else:
+			by_place.append(voice)
+	by_place.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["place"]) < float(b["place"]) if a["place"] != b["place"] else float(a["started"]) < float(b["started"]))
+	for i in by_place.size():
+		by_place[i]["back"] = i >= int(MixRows.WARNINGS["full"])
+
+
+# Seconds until this attack can touch the ball: what is left of its warning, and longer when the ball's way does not
+# lead through it.
+static func arrival(one: Dictionary, now: float, ball: Vector3, velocity: Vector3) -> float:
+	var node: Node = one["node"].get_ref() if one["node"] != null else null
+	var left: float = node.seconds_until_hit(now - float(one["heard"])) if node != null and node.has_method("seconds_until_hit") \
+		else maxf(0.0, float(one["until"]) - now)
+	var way := Geometry3D.get_closest_point_to_segment(one["at"], ball, ball + velocity * float(MixRows.WARNINGS["ahead_s"]))
+	var gap := maxf(0.0, way.distance_to(one["at"]) - float(one["reach"]))
+	return left + gap / float(MixRows.WARNINGS["closing_mps"])
+
+
+static func _still_coming(one: Dictionary, now: float) -> bool:
+	if one["node"] == null:
+		return now < float(one["until"])
+	var node: Node = one["node"].get_ref()
+	return node != null and node.is_inside_tree() and (not node.has_method("warn_fraction") or node.warn_fraction() < 1.0)

@@ -320,6 +320,7 @@ uniform float fx_time = 0.0;
 uniform float column_height = 40.0;
 uniform float column_radius = 5.0;
 uniform float occupied = 0.0;
+uniform float shown = 1.0;
 uniform vec4 lift_tint : source_color;
 uniform vec4 edge_tint : source_color;
 uniform float idle_opacity = 0.72;
@@ -366,7 +367,7 @@ void vertex() {
 		VERTEX = round_ * (over * VERTEX) + vec3(c * radius, y, s * radius);
 	}
 
-	fade = smoothstep(0.0, 0.06, rise) * (1.0 - smoothstep(0.84, 1.0, rise));
+	fade = smoothstep(0.0, 0.06, rise) * (1.0 - smoothstep(0.84, 1.0, rise)) * shown;
 	rise_t = rise;
 	mesh_uv = UV;
 	float lane = floor(INSTANCE_CUSTOM.y * 4.0) * 0.24 + 0.03;
@@ -571,7 +572,8 @@ func step(delta: float, ball: Vector3) -> void:
 			row.occupied = occupied
 			row.material.set_shader_parameter("occupied", 1.0 if occupied else 0.0)
 			_density(row)
-		row.material.set_shader_parameter("fx_time", clock)
+		row.material.set_shader_parameter("fx_time", clock - row.presence.air.lag_s)
+		row.material.set_shader_parameter("shown", row.presence.air.shown)
 	_step_catches(delta)
 	_step_valley(delta)
 	_step_wake(delta, ball)

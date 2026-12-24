@@ -15,6 +15,8 @@ signal went_live
 
 enum Shape { RING, LANE, WEDGE }
 
+const UNTIMED_WARN_S := 1.0
+
 var type := Threat.UNSET
 var shape := Shape.RING
 var center := Vector3.ZERO
@@ -52,6 +54,8 @@ var lands_on_live := true
 var _body_m := 0.0
 var _body_reach := -1.0
 var _driven := false
+var _lamplit := false
+var _dark := false
 var _fine_lines := false
 var _ground_strike := false
 var _crowd_warning := false
@@ -113,8 +117,9 @@ static func wave(parent: Node, terrain_ref, at: Vector3, wave_radius: float, wav
 
 
 static func lane(parent: Node, terrain_ref, threat_type: int, from: Vector3, heading: Vector3, lane_length: float,
-		lane_width: float, reach := 3.5, rush_warn := 0.0) -> Node3D:
+		lane_width: float, reach := 3.5, rush_warn := 0.0, from_above := false) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	node.tall = from_above
 	node.type = threat_type
 	node.shape = Shape.LANE
 	node.terrain = terrain_ref
@@ -317,6 +322,8 @@ func descriptor() -> Dictionary:
 		d["fine_lines"] = true
 	if tall:
 		d["tall"] = true
+	if _lamplit:
+		d["lamplit"] = true
 	match shape:
 		Shape.RING:
 			d["form"] = "radial"
@@ -365,12 +372,37 @@ func threat_at() -> Vector3:
 	return center
 
 
+# How far from threat_at() it still hits.
+func threat_reach() -> float:
+	return length if shape == Shape.LANE else radius
+
+
+# `heard_s` is how long ago its warning sounded.
+func seconds_until_hit(heard_s: float) -> float:
+	# A mark that is only driven by its progress does not say how long it runs: its pace so far does.
+	if warn_seconds > 0.0:
+		return remaining_warn() + volley_flight
+	return heard_s * (1.0 - progress) / progress if progress > 0.1 else UNTIMED_WARN_S
+
+
 func painter():
 	return _painter
 
 
 func light():
 	return _light
+
+
+# While live, this strip is lit as lamp light on the ground.
+func set_lamplit() -> void:
+	_lamplit = true
+	_shine()
+
+
+# The strip has no harm left in it: its light goes out. contains() still answers.
+func put_out() -> void:
+	_dark = true
+	_shine()
 
 
 # A lesser blow shows a lesser light.
@@ -463,7 +495,7 @@ func _meshed(marks: Array) -> Array:
 func _shine() -> void:
 	if _light == null:
 		return
-	_light.visible = not _ground_strike or progress < 1.0
+	_light.visible = not _dark and (not _ground_strike or progress < 1.0)
 	_light.show_zone(descriptor(), _ground)
 
 

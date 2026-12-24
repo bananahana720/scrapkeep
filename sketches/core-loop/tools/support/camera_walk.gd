@@ -20,6 +20,17 @@ const GRID := 129
 const WALL_STEEP := 1.19
 const WALL_FEEL := 0.3
 const WALL_FOOT := 1.5
+# A bank the lens may stand in: so high over the ball's foot and so steep within the lens' reach, 23 degrees.
+const BANK_HIGH := 1.5
+const BANK_STEEP := 0.42
+# So far down the player may look with the lens in a bank, and so much of the ball is in sight from there: up to 30
+# degrees up, and up to 40. Higher up the ball leaves the picture on level ground too. A lens this far under the ball's middle would be under the world.
+const BANK_LOOK := -0.11
+const BANK_BALL := 0.75
+const BANK_BALL_HIGH := 0.5
+const BANK_UNDER := 1.5
+# Two pictures at 60 Hz: so long the lens may take through the ground before the ball is in sight again.
+const PASS_S := 0.034
 # How long the lens may take from the rock of a wall to its usual height.
 const OUT_S := 0.25
 const QUICK := 18.0
@@ -42,11 +53,19 @@ var rig: Chase
 var plain_arm := false
 # A planted fault: the lens stands where the whole ball fits, whatever the ground is like.
 var whole_ball := false
+# The ball flies where the ground falls away under it, as in the game. Otherwise it stays on the ground.
+var leaves := false
+# Seconds a pass takes before and after its place, together.
+var roll_s := ROLL_S
+# A planted fault: the lens never goes under the ground, not even behind the edge of a drop.
+var stays_over := false
 # A planted fault: the camera is told the ground lies this much higher than it does.
 var told_up := 0.0
 # A planted fault: every picture forgets where the lens was, so nothing eases a step.
 var no_ease := false
 var _coming_out := 0.0
+# How much of the ball was in sight when the lens was last over a bank.
+var _shown_over := 1.0
 # A planted fault: the lens stands this much lower than the camera placed it.
 var sinks := 0.0
 var _ball := Ball.new()
@@ -120,9 +139,9 @@ static func tally() -> Dictionary:
 # One pass along the wall with the view held at `bearing`, or turned at `turn` radians a second.
 func pass_by(at: Vector3, wall: Vector3, bearing: float, pitch: float, hz: int, speed: float, out: Dictionary, turn := 0.0) -> void:
 	var way := wall.cross(Vector3.UP).normalized()
-	var back := minf(_free(at, -way, speed * (WARM_S + ROLL_S * 0.5)), speed * (WARM_S + ROLL_S * 0.5))
-	var ahead := minf(_free(at, way, speed * ROLL_S * 0.5), speed * ROLL_S * 0.5)
-	var length := (back + ahead) / speed if speed > 0.0 else WARM_S + ROLL_S * 0.5
+	var back := minf(_free(at, -way, speed * (WARM_S + roll_s * 0.5)), speed * (WARM_S + roll_s * 0.5))
+	var ahead := minf(_free(at, way, speed * roll_s * 0.5), speed * roll_s * 0.5)
+	var length := (back + ahead) / speed if speed > 0.0 else WARM_S + roll_s * 0.5
 	var from := at - way * back
 	var step := 1.0 / hz
 	_ball.at = _on_floor(from, at.y)
@@ -134,9 +153,21 @@ func pass_by(at: Vector3, wall: Vector3, bearing: float, pitch: float, hz: int, 
 	var before := Vector3.INF
 	var seen_at := Vector3.ZERO
 	var shown := Vector3.INF
+	var gravity := Tuning.new().f("gravity")
+	var falls := 0.0
 	for tick in int(length * hz):
 		var now := tick * step
-		_ball.at = _on_floor(from + way * speed * now, _ball.at.y)
+		var next := from + way * speed * now
+		next = _on_floor(next, float(floor_at.call(next.x, next.z)) + 1.0 if leaves else _ball.at.y)
+		if leaves:
+			# On the ground the ball falls as fast as the ground does, and where that falls away faster it flies.
+			falls -= gravity * step
+			if _ball.at.y + falls * step > next.y:
+				next.y = _ball.at.y + falls * step
+			else:
+				falls = minf((next.y - _ball.at.y) / step, 0.0) if tick > 0 else 0.0
+			_ball.state.velocity.y = falls
+		_ball.at = next
 		rig.yaw += turn * step
 		physics += step * PHYSICS_HZ
 		if physics >= 1.0:
@@ -148,6 +179,9 @@ func pass_by(at: Vector3, wall: Vector3, bearing: float, pitch: float, hz: int, 
 		_opened = false
 		if not plain_arm:
 			rig.frame_pod(_told, _on_cut, shown)
+		if stays_over:
+			var eye := rig.cam.global_position
+			rig.cam.global_position.y = maxf(eye.y, float(floor_at.call(eye.x, eye.z)) + rig.CAM_FLOOR_CLEARANCE)
 		shown = rig.cam.global_position - _ball.at
 		var local: Vector3 = rig.cam.global_basis.inverse() * -shown
 		if now >= WARM_S and before.is_finite():
@@ -298,9 +332,13 @@ func roll(from: Vector3, to: Vector3, speed: float, look: Vector3, pitch: float,
 # may stand anywhere, and it comes out of there as it goes: then the answer is INF.
 func _over(eye: Vector3) -> float:
 	var over := eye.y - float(floor_at.call(eye.x, eye.z))
+	var bank := _bank_behind(eye)
 	if over >= Chase.CAM_FLOOR_CLEARANCE - 0.05:
+		if bank:
+			_coming_out = maxf(_coming_out, PASS_S)
+			_shown_over = _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5))
 		return over
-	if _wall_between(eye):
+	if _wall_between(eye) or bank and _bank_shows(eye):
 		_coming_out = OUT_S
 	return INF if _coming_out > 0.0 else over
 
@@ -319,6 +357,31 @@ func _wall_between(eye: Vector3) -> bool:
 		if slope.length() >= WALL_STEEP:
 			return true
 	return false
+
+
+# Whether the ground behind the ball climbs as a bank the lens may stand in, with the view up.
+func _bank_behind(eye: Vector3) -> bool:
+	if -rig.cam.global_basis.z.y < BANK_LOOK:
+		return false
+	var way := Vector2(eye.x - _ball.at.x, eye.z - _ball.at.z).normalized()
+	var climb := 0.0
+	var steep := 0.0
+	for i in 9:
+		var x := _ball.at.x + way.x * (i + 0.5)
+		var z := _ball.at.z + way.y * (i + 0.5)
+		climb = maxf(climb, float(floor_at.call(x, z)) - float(floor_at.call(_ball.at.x, _ball.at.z)))
+		steep = maxf(steep, Vector2(float(floor_at.call(x + 1.0, z)) - float(floor_at.call(x - 1.0, z)), float(floor_at.call(x, z + 1.0)) - float(floor_at.call(x, z - 1.0))).length() / 2.0)
+	return climb >= BANK_HIGH and steep >= BANK_STEEP
+
+
+# Whether the ball is in sight of a lens in the bank, as much as the player is owed at this angle or as it was before
+# the lens went in.
+func _bank_shows(eye: Vector3) -> bool:
+	var look := asin(clampf(-rig.cam.global_basis.z.y, -1.0, 1.0))
+	if eye.y < _ball.at.y - BANK_UNDER:
+		return false
+	var owed := BANK_BALL if look <= deg_to_rad(30.5) else BANK_BALL_HIGH
+	return look > deg_to_rad(40.5) or _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5)) >= minf(owed, _shown_over)
 
 
 func _told(x: float, z: float) -> float:

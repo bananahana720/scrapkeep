@@ -143,6 +143,7 @@ func setup(world_ref) -> void:
 			field = StrikeField.new()
 			add_child(field)
 			field.setup(world, row.effect.needles, row.effect.get("jars", []), row.effect.get("rests_on", []))
+			field.raise_posts(_original_map.park.get("landmark", {}).get("warden", {}))
 		_adopt_row(row, planned[row.id])
 	_plan_marks(planned)
 	hits_enemies = HazardHits.applies_to(world.ctx.get("run"))

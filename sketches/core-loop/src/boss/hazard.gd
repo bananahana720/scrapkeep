@@ -445,6 +445,16 @@ func threat_at() -> Vector3:
 	return heard_at if heard_at.is_finite() else centre
 
 
+# How far from threat_at() it still hits.
+func threat_reach() -> float:
+	return length if shape == Shape.LANE else r_out
+
+
+# `heard_s` is how long ago its warning sounded.
+func seconds_until_hit(_heard_s: float) -> float:
+	return seconds_until_live()
+
+
 func painter():
 	return _painter
 

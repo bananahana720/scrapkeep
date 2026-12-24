@@ -7,7 +7,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // UV.x = 0 (inner edge next to hot middle) .. 1 (outer rock edge)
 // UV.y = continuous arc-length distance along the tube chain in metres
 // UV2.x = distance in metres to nearest outer edge or chain end (for soft rock fade)
-// UV2.y = half-length of chain in metres
+// UV2.y = metres across, from the middle line
 
 float _hash2(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);

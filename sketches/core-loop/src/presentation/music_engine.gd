@@ -1460,6 +1460,11 @@ func free_bass() -> void:
 	_bass_duck_target = 1.0
 
 
+## Where the band and its bass are being pulled to, 1.0 when nothing pulls them down.
+func duck_targets() -> Array[float]:
+	return [_duck_target, _bass_duck_target]
+
+
 func pending_actions() -> int:
 	return _actions.size()
 
@@ -1865,6 +1870,9 @@ func _run(action: Dictionary) -> void:
 			var buf := park_cue_samples(action, live_key)
 			var row: Dictionary = action.row
 			var db := SfxBank.trim_db(row.trim_sound) + float(action.priority_db)
+			# A row may set its recorded file above its trim; the synth notes that lead into it stay at the trim.
+			if row.get("stinger", false):
+				db += float(row.get("stinger_db", 0.0))
 			var voice := _start(buf, buf.size(), -1, db_to_linear(db), 0.0, true)
 			if action.get("late", false):
 				voice.pos = clampi(clock - int(action.at), 0, voice.end)

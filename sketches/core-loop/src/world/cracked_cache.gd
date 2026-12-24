@@ -47,16 +47,45 @@ const FLAG_SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
 uniform float sway = 1.0;
+varying vec2 cloth_uv;
+varying float fold;
 void vertex() {
-	// VERTEX.x runs along the fly from the hoist, which stays pinned to the pole.
-	float fly = clamp(VERTEX.x / 0.6, 0.0, 1.0);
+	// VERTEX.x runs along the fly (0..0.6) from the hoist; VERTEX.y runs across height (-0.2..0.2).
+	cloth_uv = vec2(clamp(VERTEX.x / 0.6, 0.0, 1.0), clamp((VERTEX.y + 0.2) / 0.4, 0.0, 1.0));
+	float fly = cloth_uv.x;
 	float t = TIME * 2.2;
-	VERTEX.z += sin(t - fly * 4.0) * fly * 0.07 * sway;
+	float wave = sin(t - fly * 4.0);
+	VERTEX.z += wave * fly * 0.07 * sway;
 	VERTEX.y += (sin(t * 0.7 + fly * 2.0) * 0.02 - 0.03 * fly * fly) * sway;
+	fold = wave * fly * sway;
 }
 void fragment() {
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 0.95;
+	// Keep the GLB sand vertex colour as base, lifted to sun-bleached worn sand/cream so it never reads muddy in shade.
+	vec3 sand = mix(COLOR.rgb, vec3(0.76, 0.68, 0.51), 0.72);
+	vec3 copper = vec3(0.50, 0.25, 0.11);
+	vec3 ink = vec3(0.08, 0.07, 0.065);
+	// Woven canvas grain so the cloth reads as fabric rather than a flat card.
+	float warp = sin(cloth_uv.x * 210.0) * 0.5 + 0.5;
+	float weft = sin(cloth_uv.y * 140.0) * 0.5 + 0.5;
+	float weave = (warp * 0.5 + weft * 0.5 - 0.5) * 0.06;
+	vec3 col = sand * (1.0 + weave + fold * 0.08);
+	// Copper hoist sleeve tying the cloth to the pole, plus slightly darker stitched border hem.
+	float hoist = 1.0 - smoothstep(0.065, 0.085, cloth_uv.x);
+	float edge_d = min(min(cloth_uv.y, 1.0 - cloth_uv.y), 1.0 - cloth_uv.x);
+	float hem = 1.0 - smoothstep(0.045, 0.065, edge_d);
+	col = mix(col, sand * 0.82, hem * 0.72);
+	col = mix(col, copper, hoist);
+	// Bold charcoal crossed mark ("spent / taken") readable from 25 m, never mint.
+	vec2 p = (cloth_uv - vec2(0.55, 0.5)) * vec2(1.5, 1.0);
+	float box_mask = step(abs(p.x), 0.35) * step(abs(p.y), 0.35);
+	float d1 = abs(p.x - p.y);
+	float d2 = abs(p.x + p.y);
+	float stroke = (1.0 - smoothstep(0.08, 0.105, min(d1, d2))) * box_mask;
+	col = mix(col, ink, stroke * 0.94);
+	ALBEDO = col;
+	BACKLIGHT = col * 0.42;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.12;
 }
 """
 
