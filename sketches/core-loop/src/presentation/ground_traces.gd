@@ -52,7 +52,9 @@ const THINGS := {
 	"crumbs": "res://assets/models/camp/story/trace_lunch_crate.glb",
 	"punched_board": "res://assets/models/camp/story/trace_board.glb",
 }
-const THING_HIGH_M := {"glove": 1.41, "crumbs": 0.82, "punched_board": 0.04}
+const THING_HIGH_M := {"glove": 1.41, "crumbs": 0.82, "punched_board": 0.1}
+# Drawn this many times its size: the hole in the board has to be seen from a rolling ball.
+const THING_SCALE := {"punched_board": 2.5}
 const THING_VIEW_END_M := 160.0
 const FADE_FROM_M := 150.0
 const FADE_OVER_M := 50.0
@@ -323,7 +325,8 @@ static func _chalk(root: Node3D, tile: String, at: Vector2, ahead: Vector2, grou
 
 static func _stand(root: Node3D, kind: String, at: Vector2, ahead: Vector2, ground: Callable) -> void:
 	var thing: Node3D = load(THINGS[kind]).instantiate()
-	thing.transform = Transform3D(Basis(Vector3.UP, ahead.angle_to(Vector2.DOWN)), ground.call(at.x, at.y, 0.0))
+	var turned := Basis(Vector3.UP, ahead.angle_to(Vector2.DOWN)).scaled(Vector3.ONE * THING_SCALE.get(kind, 1.0))
+	thing.transform = Transform3D(turned, ground.call(at.x, at.y, 0.0))
 	for part: GeometryInstance3D in thing.find_children("*", "GeometryInstance3D", true, false):
 		part.visibility_range_end = THING_VIEW_END_M
 	thing.set_meta("home", thing.transform)
