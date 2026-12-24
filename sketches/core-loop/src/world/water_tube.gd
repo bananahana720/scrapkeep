@@ -512,7 +512,7 @@ var _lit := 0.0
 var _lit_to := -INF
 
 
-# Starts the heavy part on a worker. `ground` is read here, on the caller's thread.
+# Starts the heavy part on a worker. `ground` is read here and on that worker, so it must only read what never changes.
 func plan(row: Dictionary, ground: Callable) -> void:
 	spec = row
 	course = Course.new(row)
@@ -532,7 +532,7 @@ func plan(row: Dictionary, ground: Callable) -> void:
 		var ahead := course.frame(course.total + FOOT_AHEAD_M).origin
 		foot = (ground.call(ahead.x, ahead.z, 0.0) as Vector3).y - 1.0
 	_job = {"out": {}}
-	_job["task"] = WorkerThreadPool.add_task(_shape.bind(course, beds, roof, foot, _apron_bed(ground), _skirt(ground), _beds(ground), row.get("windows", []), row.get("find", {}), _job["out"]), true, "water tube")
+	_job["task"] = WorkerThreadPool.add_task(_shape.bind(course, beds, roof, foot, _apron_bed(ground), ground, row.get("windows", []), row.get("find", {}), _job["out"]), true, "water tube")
 
 
 # The ground in front of the mouth, one row of heights per station, away from the rim first.
@@ -608,73 +608,6 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 	return out
 
 
-# The rock under the low stretches of a tube, one list of rows for each run of low stations. A row is the face
-# on one side from the ground up to the wall, the wall's underside, and the face down the other side.
-# The first and last row of a run are the feet of its noses.
-func _skirt(ground: Callable) -> Array:
-	var out: Array = []
-	var lean := tan(deg_to_rad(SKIRT_DEG))
-	var bed := func(at: Vector3) -> float:
-		return (ground.call(at.x, at.z, 0.0) as Vector3).y
-	var run: Array[PackedVector3Array] = []
-	var ways := PackedVector3Array()
-	var stations := Course.stations(course.throat(), course.total - course.return_m)
-	for j in stations.size() + 1:
-		var low := INF
-		var ring := PackedVector3Array()
-		var f := Transform3D()
-		var floor_y := 0.0
-		if j < stations.size():
-			f = course.frame(stations[j])
-			ring = course.ring(stations[j])
-			floor_y = bed.call(f.origin)
-			for point in ring:
-				low = minf(low, point.y - floor_y)
-		if low >= SKIRT_UNDER_M:
-			if run.size() > 1:
-				run.push_front(_nose(run[0], -ways[0], bed, lean))
-				run.push_back(_nose(run[-1], ways[-1], bed, lean))
-				out.append(run)
-			run = []
-			ways.clear()
-			continue
-		var side := f.basis.x
-		var high := floor_y + low + SKIRT_OVER_M
-		var under: Array[Vector3] = []
-		var reach := Vector2(INF, -INF)
-		for i in ring.size():
-			var a := ring[i]
-			var b := ring[(i + 1) % ring.size()]
-			if (a.y - high) * (b.y - high) <= 0.0 and a.y != b.y:
-				var cut := a.lerp(b, (high - a.y) / (b.y - a.y))
-				var across := (cut - f.origin).dot(side)
-				reach = Vector2(minf(reach.x, across), maxf(reach.y, across))
-			if a.y < high:
-				under.append(a)
-		var across_of := func(p: Vector3) -> float: return (p - f.origin).dot(side)
-		under.sort_custom(func(a: Vector3, b: Vector3) -> bool: return across_of.call(a) < across_of.call(b))
-		var flat := Vector3(f.origin.x, 0.0, f.origin.z)
-		var feet: Array[Vector3] = []
-		var tops: Array[Vector3] = []
-		for way: float in [-1.0, 1.0]:
-			var edge: float = reach.x if way < 0.0 else reach.y
-			var foot := edge * way + (high - floor_y + SKIRT_SINK) / lean
-			for p: Vector3 in under:
-				foot = maxf(foot, across_of.call(p) * way + (p.y - floor_y + SKIRT_SINK) / lean)
-			var down := flat + side * foot * way
-			down.y = bed.call(down) - SKIRT_SINK
-			feet.append(down)
-			var top: Vector3 = flat + side * (edge + SKIRT_CLEAR * way)
-			top.y = high
-			tops.append(top)
-		var row := PackedVector3Array([feet[0], tops[0]])
-		row.append_array(PackedVector3Array(under))
-		row.append_array(PackedVector3Array([tops[1], feet[1]]))
-		run.append(row)
-		ways.append(f.basis.z)
-	return out
-
-
 static func _nose(row: PackedVector3Array, way: Vector3, bed: Callable, lean: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var level := Vector3(way.x, 0.0, way.z).normalized()
@@ -683,19 +616,6 @@ static func _nose(row: PackedVector3Array, way: Vector3, bed: Callable, lean: fl
 		at.y = minf(p.y, float(bed.call(at)) - SKIRT_SINK)
 		out.append(at)
 	return out
-
-
-# The ground under the whole tube every BED_M, for the fill.
-func _beds(ground: Callable) -> Dictionary:
-	var rect := course.bounds()
-	var wide := ceili(rect.size.x / BED_M) + 1
-	var deep := ceili(rect.size.y / BED_M) + 1
-	var heights := PackedFloat32Array()
-	heights.resize(wide * deep)
-	for j in deep:
-		for i in wide:
-			heights[j * wide + i] = (ground.call(rect.position.x + i * BED_M, rect.position.y + j * BED_M, 0.0) as Vector3).y
-	return {"rect": rect, "wide": wide, "deep": deep, "heights": heights}
 
 
 func planned() -> bool:
@@ -987,7 +907,7 @@ func hold_lens(point: Vector3, calm := 0.0) -> Vector3:
 
 
 static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: float,
-		apron: Array[PackedVector3Array], skirt: Array, bed: Dictionary,
+		apron: Array[PackedVector3Array], ground: Callable,
 		windows: Array, find: Dictionary, out: Dictionary) -> void:
 	var cuts := {"lead": Vector2(-way.mouth_m, way.lead), "turn": Vector2(way.lead, way.lead + way.turn),
 		"tail": Vector2(way.lead + way.turn, way.straight), "bend": Vector2(way.straight, way.total - way.return_m),
@@ -1047,6 +967,8 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		_face(way, way.total, last, rock, false)
 	if foot < INF:
 		_lay_foot(way, foot, rock)
+	var skirt := _skirt(way, ground)
+	var bed := _beds(way, ground)
 	var over := PackedVector3Array()
 	for run: Array[PackedVector3Array] in skirt:
 		var face := SweptRock.new()
@@ -1161,6 +1083,86 @@ static func _bed_at(bed: Dictionary, x: float, z: float) -> float:
 	var h: PackedFloat32Array = bed["heights"]
 	return lerpf(lerpf(h[j * wide + i], h[j * wide + i + 1], u - i),
 			lerpf(h[(j + 1) * wide + i], h[(j + 1) * wide + i + 1], u - i), v - j)
+
+
+# The rock under the low stretches of a tube, one list of rows for each run of low stations. A row is the face
+# on one side from the ground up to the wall, the wall's underside, and the face down the other side.
+# The first and last row of a run are the feet of its noses.
+static func _skirt(way: Course, ground: Callable) -> Array:
+	var out: Array = []
+	var lean := tan(deg_to_rad(SKIRT_DEG))
+	var bed := func(at: Vector3) -> float:
+		return (ground.call(at.x, at.z, 0.0) as Vector3).y
+	var run: Array[PackedVector3Array] = []
+	var ways := PackedVector3Array()
+	var stations := Course.stations(way.throat(), way.total - way.return_m)
+	for j in stations.size() + 1:
+		var low := INF
+		var ring := PackedVector3Array()
+		var f := Transform3D()
+		var floor_y := 0.0
+		if j < stations.size():
+			f = way.frame(stations[j])
+			ring = way.ring(stations[j])
+			floor_y = bed.call(f.origin)
+			for point in ring:
+				low = minf(low, point.y - floor_y)
+		if low >= SKIRT_UNDER_M:
+			if run.size() > 1:
+				run.push_front(_nose(run[0], -ways[0], bed, lean))
+				run.push_back(_nose(run[-1], ways[-1], bed, lean))
+				out.append(run)
+			run = []
+			ways.clear()
+			continue
+		var side := f.basis.x
+		var high := floor_y + low + SKIRT_OVER_M
+		var under: Array[Vector3] = []
+		var reach := Vector2(INF, -INF)
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[posmod(i + 1, ring.size())]
+			if (a.y - high) * (b.y - high) <= 0.0 and a.y != b.y:
+				var cut := a.lerp(b, (high - a.y) / (b.y - a.y))
+				var across := (cut - f.origin).dot(side)
+				reach = Vector2(minf(reach.x, across), maxf(reach.y, across))
+			if a.y < high:
+				under.append(a)
+		var across_of := func(p: Vector3) -> float: return (p - f.origin).dot(side)
+		under.sort_custom(func(a: Vector3, b: Vector3) -> bool: return across_of.call(a) < across_of.call(b))
+		var flat := Vector3(f.origin.x, 0.0, f.origin.z)
+		var feet: Array[Vector3] = []
+		var tops: Array[Vector3] = []
+		for hand: float in [-1.0, 1.0]:
+			var edge: float = reach.x if hand < 0.0 else reach.y
+			var foot := edge * hand + (high - floor_y + SKIRT_SINK) / lean
+			for p: Vector3 in under:
+				foot = maxf(foot, across_of.call(p) * hand + (p.y - floor_y + SKIRT_SINK) / lean)
+			var down := flat + side * foot * hand
+			down.y = bed.call(down) - SKIRT_SINK
+			feet.append(down)
+			var top: Vector3 = flat + side * (edge + SKIRT_CLEAR * hand)
+			top.y = high
+			tops.append(top)
+		var row := PackedVector3Array([feet[0], tops[0]])
+		row.append_array(PackedVector3Array(under))
+		row.append_array(PackedVector3Array([tops[1], feet[1]]))
+		run.append(row)
+		ways.append(f.basis.z)
+	return out
+
+
+# The ground under the whole tube every BED_M, for the fill.
+static func _beds(way: Course, ground: Callable) -> Dictionary:
+	var rect := way.bounds()
+	var wide := ceili(rect.size.x / BED_M) + 1
+	var deep := ceili(rect.size.y / BED_M) + 1
+	var heights := PackedFloat32Array()
+	heights.resize(wide * deep)
+	for j in deep:
+		for i in wide:
+			heights[j * wide + i] = (ground.call(rect.position.x + i * BED_M, rect.position.y + j * BED_M, 0.0) as Vector3).y
+	return {"rect": rect, "wide": wide, "deep": deep, "heights": heights}
 
 
 static func _lay_skirt(run: Array[PackedVector3Array], rock: SweptRock) -> void:
