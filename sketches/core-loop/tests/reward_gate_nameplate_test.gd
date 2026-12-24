@@ -823,7 +823,7 @@ func _game_part() -> void:
 	await process_frame
 
 
-# From far off the goal's lamp hangs over the gates. Wherever the player looks, no gate's name lies under it.
+# From far off the goal's lamp hangs over the gates. However high they stand, no gate's name lies under it.
 func _under_the_lamp(game, middle: Vector3, stood: Vector3) -> void:
 	var gates = game.ctx.build.gates
 	var way := (middle - stood).slide(Vector3.UP).normalized()
@@ -831,13 +831,15 @@ func _under_the_lamp(game, middle: Vector3, stood: Vector3) -> void:
 	ClearScreen.hold_ball(game, false)
 	game.player.reset_to(game.ctx.terrain.drop_point(far.x, far.z, 1.6))
 	ClearScreen.hold_ball(game)
+	game.flow._set_state(game.flow.GATES)
 	var together := 0
 	var on := 0
 	var held := 0
-	for pitch: float in [-0.3, -0.2, -0.1, 0.0, 0.1, 0.2]:
+	for lift: float in [0.0, 24.0, 46.0, 52.0, 58.0, 64.0]:
+		gates.position.y += lift
 		for turn: float in [-0.3, 0.0, 0.3]:
 			for i in 40:
-				game.camera.snap(way.rotated(Vector3.UP, turn), pitch)
+				game.camera.snap(way.rotated(Vector3.UP, turn), -0.3)
 				await process_frame
 			var lamps: Array = game.hud.edge_markers.shown().filter(func(mark): return mark.has("lamp"))
 			var names: Array[Rect2] = gates.keep_clear_rects()
@@ -847,5 +849,13 @@ func _under_the_lamp(game, middle: Vector3, stood: Vector3) -> void:
 			together += 1
 			on += int(names.any(func(rect): return rect.intersects(lamp)))
 			held += int(names.any(func(rect): return absf(rect.position.y - gates.names_below) < 1.0))
+		gates.position.y -= lift
 	_t.check("H. premise: the lamp and the names are up together, and some names have to stay lower", together > 0 and held > 0, "%d views, %d with a name held under the lamp" % [together, held])
 	_t.eq("H. no gate's name lies under the lamp", on, 0)
+	game.flow._set_state(game.flow.STAGE)
+	ClearScreen.hold_ball(game, false)
+	game.player.reset_to(stood)
+	ClearScreen.hold_ball(game)
+	for i in 60:
+		game.camera.snap(way)
+		await process_frame
