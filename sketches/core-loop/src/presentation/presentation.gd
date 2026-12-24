@@ -363,7 +363,7 @@ func names_boss() -> bool:
 func _process(_delta: float) -> void:
 	var previous := _cliff_cut
 	_cliff_cut = Vector4.ZERO
-	if ctx != null and ctx.camera != null and ctx.flow != null and ctx.flow.in_play():
+	if ctx != null and ctx.camera != null and ctx.flow != null and (ctx.flow.in_play() or ctx.flow.roams()):
 		var stage: bool = ctx.flow.in_stage()
 		ctx.camera.frame_pod(ctx.terrain.floor_height if stage else Callable(), _cut_rock, _last_eye)
 		ctx.camera.stay_in_channel()

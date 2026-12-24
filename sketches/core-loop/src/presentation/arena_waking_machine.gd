@@ -2,6 +2,8 @@ extends Node3D
 
 # The sorter rides a circular overhead gantry. Its work head leads the arm
 # on the way back and travels down the inside of the last turn to lay track.
+# How high above the deck the middle of a carriage runs.
+const RAIL_UP := 14.3
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Stage := preload("res://src/boss/waking_stage.gd")
@@ -20,6 +22,22 @@ const EYE_BEHIND := 12.0
 const GET_UP := 0.45
 const SIT_DOWN := 0.7
 const BELOW := Vector2(8.5, 10.0)
+# The ram hangs this far over the last bolt and goes down this far with it.
+const HAMMER_OVER := 3.05
+const DRIVEN := 2.9
+# How high the head stands in the last scene, and how high the ram's middle when it stands on the deck.
+const AT_REST := 4.8
+const RAM_FOOT := 0.7
+# Nothing of it is drawn nearer to the lens than this.
+const LENS_CLEAR := 2.4
+const GOAL_GLOW := 1.35
+# How far it sinks forward when the last bolt is in, and how fast. Then it rights itself and moves aside.
+const BOW := 0.26
+const BOW_SECONDS := 0.55
+# The ram hangs so far ahead of the ball, in the picture. From RAM_GOES on it runs up to the bolt, and at RAM_THERE it is there.
+const RAM_AHEAD := 0.6
+const RAM_GOES := 1.4
+const RAM_THERE := 2.5
 const MODELS := "res://assets/models/bosses/"
 const MODEL_STEMS := [
 	"waking_eye_head",
@@ -72,9 +90,11 @@ var _hand := Node3D.new()
 var _count := Node3D.new()
 var _counted: Array[MeshInstance3D] = []
 var _cream: StandardMaterial3D
-var _lamp_off: StandardMaterial3D
-var _lamp_on: StandardMaterial3D
-var _great: Node3D
+var _lamp_off: Material
+var _lamp_on: Material
+var _eye_paint: Material
+var _goal_ring: MeshInstance3D
+var _bow := 0.0
 var _last: Node3D
 var _stage := Vector3.INF
 var _from := Vector3.ZERO
@@ -82,9 +102,6 @@ var _drowsy := -1.0
 # In the last scene: where the ball was a tick ago, and on which side of its way it stands.
 var _to := Vector3.INF
 var _left := Vector3.ZERO
-var _went_at := 0.0
-var _stepped := false
-var _high := 0.0
 var _come := 0.0
 
 
@@ -194,6 +211,24 @@ func build(steel: StandardMaterial3D, stone: StandardMaterial3D) -> void:
 	_build_rail()
 	_build_hub()
 	_build_last_bolts()
+	_open_round_ball()
+
+
+# Whatever of the machine stands between the lens and the ball opens in a window round the ball. The
+# fade by distance thinned the whole part to a net instead and left the ball behind it.
+func _open_round_ball() -> void:
+	var paints := {}
+	for part: Node3D in [_hub, _head, _hand, _ram]:
+		ClearViewProps.mark(part, paints, LENS_CLEAR)
+	_lamp_on = ClearViewProps.material(_lamp_on, LENS_CLEAR)
+	_lamp_off = paints[_lamp_off]
+	_eye_paint = paints[_lens]
+
+
+func _shine_eye(energy: float) -> void:
+	Guard.set_emission(_lens, 1.0, energy)
+	if _eye_paint is ShaderMaterial:
+		_eye_paint.set_shader_parameter("energy", _lens.emission_energy_multiplier)
 
 
 # The furnace burns low while a bite is marked.
@@ -294,7 +329,7 @@ func set_eye_sleep(sleep_t: float) -> void:
 	for b in _iris_inner:
 		b.rotation.z = lerpf(0.0, -0.44, s)
 	if _lens != null:
-		Guard.set_emission(_lens, 1.0, lerpf(1.7, 0.9, s))
+		_shine_eye(lerpf(1.7, 0.9, s))
 
 
 # Five lamps on the brow, always turned to the ball with the face. One comes on and
@@ -358,20 +393,23 @@ func _build_hub() -> void:
 	for side in [-1, 1]:
 		_bar(_hand, Vector3(4.5, 0, side * 1.2), Vector3(9, 0.82, 0.7), _iron)
 		_bar(_hand, Vector3(8, -1.7, side * 1.2), Vector3(0.9, 4.2, 0.9), _brass)
-	_bar(_hand, Vector3(8, -3.7, 0), Vector3(1.1, 0.46, 4.8), _lamp)
+	_bar(_hand, Vector3(8, -3.7, 0), Vector3(1.1, 0.46, 4.8), _brass)
 	_wheel(_ram, Vector3.ZERO, 2.3, 1.0, _brass)
-	_hoop(_ram, Vector3.DOWN * 0.5, 2.1, 0.19, _lamp)
+	# The one amber ring of the climb: here the ball goes in. It goes ahead of the ball all the way.
+	var goal := Palette.solid(Color("ff982e"), GOAL_GLOW)
+	_goal_ring = _hoop(_ram, Vector3.DOWN * 0.5, 2.4, 0.28, goal)
+	_goal_ring.name = "GoalRing"
 	_wheel(_ram, Vector3.UP * 1.5, 1.75, 1.8, _iron)
-	_hoop(_ram, Vector3.UP * 2.1, 1.68, 0.14, _jaw_lamp)
+	_hoop(_ram, Vector3.UP * 2.1, 1.68, 0.14, _iron)
 
 
 func _build_rail() -> void:
 	# Six powered maintenance carriages around the shaft, one for each radial leaf.
 	# A pair of continuous tracks runs through the bogies; only the boss has an eye.
-	for y in [3.4, 8.7]:
+	for y in [RAIL_UP - 2.7, RAIL_UP + 2.6]:
 		_hoop(_rail, Vector3.UP * y, 34.5, 0.68, ClearViewProps.material(_iron))
 		_hoop(_rail, Vector3.UP * y, 33.77, 0.16, ClearViewProps.material(_brass))
-	# They stand between the ball at the rim and the eye behind it, and open there.
+	# They run above the rim, higher than a ball or the eye behind it gets there.
 	var side := ClearViewProps.material(_iron_vc)
 	var carriage_packed := take_model("waking_rail_carriage")
 	if carriage_packed == null:
@@ -383,7 +421,7 @@ func _build_rail() -> void:
 		yoke.position = Floors.spoke(i) * 34
 		yoke.rotation.y = i * Floors.ARC + PI
 		var carriage := carriage_packed.instantiate() as Node3D
-		carriage.position = Vector3(0, 6.1, 0)
+		carriage.position = Vector3(0, RAIL_UP, 0)
 		yoke.add_child(carriage)
 		for view: MeshInstance3D in carriage.find_children("*", "MeshInstance3D", true, false):
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -500,8 +538,7 @@ func _lay_track(f: Floors) -> void:
 	_head.rotation.y = atan2(face.x, face.z)
 	_hand.position = at - radial * 8 + Vector3.UP * (4.65 + 0.6 * absf(sin(step * PI)) + end * 2)
 	_hand.rotation.y = atan2(radial.x, radial.z) - PI * 0.5
-	_ram.position = f.bolt_at() + Vector3.UP * 3.05
-	_ram.visible = end > 0.0
+	_ram.position = ram_over(f)
 	_rail.position.y = at.y * 0.75
 
 
@@ -522,13 +559,19 @@ static func _bank(at: Vector3) -> float:
 
 
 func _build_last_bolts() -> void:
-	_great = (take_model("waking_climb_bolt") as PackedScene).instantiate() as Node3D
 	_last = (take_model("waking_leaf_fastener") as PackedScene).instantiate() as Node3D
-	for bolt: Node3D in [_great, _last]:
-		add_child(bolt)
-		bolt.hide()
-		for view: MeshInstance3D in bolt.find_children("*", "MeshInstance3D", true, false):
-			view.material_override = _cream if bolt == _last else _iron_vc
+	add_child(_last)
+	_last.hide()
+	for view: MeshInstance3D in _last.find_children("*", "MeshInstance3D", true, false):
+		view.material_override = _cream
+
+
+func bows() -> float:
+	return _bow
+
+
+func goal_lit() -> bool:
+	return _goal_ring.is_visible_in_tree()
 
 
 func face_at() -> Vector3:
@@ -552,91 +595,70 @@ func _facing() -> Vector3:
 
 
 # It picks its place for the last scene once, on free ground, where whoever goes on rolling will
-# have it before their eyes. If they turn away before the blow, it steps over once, calmly.
-func take_stage(ball: Vector3, travel: Vector3, eye: Camera3D, clock: float) -> void:
-	if eye == null or _to.is_finite() and (_stepped or clock - _went_at < Finale.GLIDE):
-		return
-	var again := _to.is_finite()
-	var soonest := maxf(Finale.GLIDE, Finale.STRIKE - clock)
-	var next := Stage.place(ball, travel, global_transform.affine_inverse() * eye.global_transform, Stage.half_of(eye), soonest, soonest + Finale.HELD + 1.0)
-	if again and next.distance_to(_to) < 6.0:
-		return
-	_stepped = again
-	_left = _head.position * Vector3(1, 0, 1)
-	_high = _head.position.y
-	_to = next
-	_went_at = clock
-
-
-# It stands on the place it chose.
-func stands(clock: float) -> bool:
-	return clock - _went_at >= Finale.GLIDE
+# have it before their eyes.
+func take_stage(ball: Vector3, travel: Vector3, eye: Camera3D) -> void:
+	set_stage(Stage.place(ball, travel, global_transform.affine_inverse() * eye.global_transform, Stage.half_of(eye), Finale.GLIDE, Finale.PLACE - Finale.GO) if eye != null else Vector3.ZERO)
 
 
 func set_stage(at: Vector3) -> void:
 	if not _to.is_finite():
-		_left = _head.position * Vector3(1, 0, 1)
-		_high = _head.position.y
+		_from = _ram.position
 	_to = at
 
 
-# One clock, one picture at a time: it brings the bolt, draws the ram back, strikes,
-# goes dark, picks up the small bolt that fell out of its own brow, puts it back, stops.
-# `since` also runs while the scene waits for the eyes of the player.
-func play_finale(f: Floors, scene: Finale, since: float) -> void:
-	var t := scene.clock
+# The machine carries the ram ahead of the ball, so the player sees from the first planks what they are
+# after. Before the ball is half way up the ram stands over the bolt and does not stir until the blow.
+static func ram_over(f: Floors) -> Vector3:
+	var ahead := lerpf(f.built_angle + RAM_AHEAD, Floors.RAMP_ARC, smoothstep(RAM_GOES, RAM_THERE, f.built_angle))
+	if ahead >= Floors.RAMP_ARC:
+		return seat(f) + Vector3.UP * HAMMER_OVER
+	var high := 1.2 * (1.0 - smoothstep(Floors.RAMP_ARC - 0.5, Floors.RAMP_ARC, ahead))
+	return f.ramp_at(ahead) + Vector3.UP * (1.8 + HAMMER_OVER + high)
+
+
+# Where the last bolt stands before the blow.
+static func seat(f: Floors) -> Vector3:
+	return f.ramp_at(Floors.RAMP_ARC) + Vector3.UP * 1.8
+
+
+# The blow, in the tick in which the ball meets the bolt: the ram stands on the driven bolt, and
+# from here on nothing of the machine works any more.
+func drive_home(f: Floors) -> void:
 	position.y = 0.0
-	var ball := f.ball_at
-	if not _stage.is_finite():
-		_from = f.bolt_at()
-		_at_impact = _head.position
-		_stage = _from
-		_count.hide()
-		_hub.hide()
-		if not _to.is_finite():
-			_to = Vector3.ZERO
-			_left = _head.position * Vector3(1, 0, 1)
-			_high = _head.position.y
-	var struck := t - Finale.STRIKE
-	if t < Finale.PLACE:
-		var sag := 2.6 * smoothstep(0.0, 1.1, struck) if struck > 0.0 else 0.0
-		var way := smoothstep(0.0, Finale.GLIDE, since - _went_at)
-		_head.position = _left.lerp(_to, way)
-		_head.position.y = lerpf(_high, 7.4, way) + 1.6 * sin(PI * way) - sag
-		# It looks at the ball until it strikes. From then on it does not move from there.
-		if struck < -0.3 or scene.waiting == "strike":
-			var axis := ball - _head.position
-			_head.rotation.y = lerp_angle(_head.rotation.y, atan2(axis.x, axis.z), 0.12)
-	var deck := _head.position * Vector3(1, 0, 1) + _facing() * Stage.HAMMER
-	_stage = deck
-	# The great bolt flies from the crest to the deck before its face.
-	var fetch := smoothstep(0.0, 0.75, t)
-	var proud := 1.9 if struck < 0.0 else 0.0
-	_great.show()
-	_great.scale = Vector3.ONE * 1.5
-	_great.position = _from.lerp(deck + Vector3.UP * (proud - 1.35), fetch) + Vector3.UP * 5.0 * sin(PI * fetch)
-	_great.rotation.y = 9.0 * Finale.drawn(t) if struck < 0.0 else 0.0
+	_stage = f.ramp_at(Floors.RAMP_ARC)
+	_left = _head.position
 	_ram.visible = true
-	_hand.visible = false
 	_ram.scale = Vector3.ONE
-	var swing := 3.4
-	var above := 3.2 + swing * Finale.drawn(t)
-	if struck >= -0.07:
-		above = lerpf(3.2 + swing, 1.35, clampf((struck + 0.07) / 0.07, 0.0, 1.0))
-	above += 0.7 * sin(PI * clampf(struck / 0.3, 0.0, 1.0)) if struck > 0.0 else 0.0
-	_ram.position = _ram.position.lerp(deck + Vector3.UP * above, 1.0 if t > 0.75 else fetch)
-	if scene.waiting == "strike" and not Motion.reduced_motion:
-		# The hammer trembles, harder the longer it is held.
-		var hard := 0.06 + 0.12 * scene.waited / Finale.HELD
-		_ram.position += Vector3(sin(since * 47.0), sin(since * 61.0), sin(since * 53.0)) * hard
-	# The strike runs through the whole machine once. Then the light goes.
-	var jolt := exp(-struck * 5.0) * sin(struck * 26.0) if struck > 0.0 else 0.0
-	_head.rotation.x = -0.10 * jolt
+	_ram.position = seat(f) + Vector3.UP * (HAMMER_OVER - DRIVEN)
+	_hand.visible = false
+	_count.hide()
+	_hub.hide()
+	# The goal is reached. What marked it is gone with the blow.
+	_goal_ring.hide()
+
+
+# One clock, one picture at a time: it stands still and goes dark, moves aside, picks up the
+# small bolt that fell out of its own brow, puts it back, stops.
+func play_finale(f: Floors, scene: Finale) -> void:
+	var t := scene.clock
+	var way := smoothstep(Finale.GO, Finale.GO + Finale.GLIDE, t)
+	if _to.is_finite() and t < Finale.PLACE:
+		_head.position = _left.lerp(_to + Vector3.UP * AT_REST, way) + Vector3.UP * 1.6 * sin(PI * way)
+		# It turns to the ball on its way. Once it stands it does not move from there.
+		if way > 0.0 and way < 1.0:
+			var axis := f.ball_at - _head.position
+			_head.rotation.y = lerp_angle(_head.rotation.y, atan2(axis.x, axis.z), 0.12)
+		_stage = _head.position * Vector3(1, 0, 1) + _facing() * Stage.HAMMER
+		_ram.position = _from.lerp(_stage + Vector3.UP * RAM_FOOT, way) + Vector3.UP * 3.0 * sin(PI * way)
+	# The blow runs through the whole machine once. Then the light goes.
+	var jolt := exp(-t * 5.0) * sin(t * 26.0)
+	_bow = BOW * smoothstep(0.0, BOW_SECONDS, t) * (1.0 - way)
+	_head.rotation.x = _bow - 0.10 * jolt
 	_head.rotation.z = 0.05 * jolt
-	var dark := smoothstep(0.1, 1.2, struck)
+	var dark := smoothstep(0.1, 1.2, t)
 	var wakes := smoothstep(0.0, 0.3, scene.since_knock()) * 0.55
 	set_eye_sleep(maxf(0.0, dark * 0.92 - wakes))
-	Guard.set_emission(_lens, 1.0, lerpf(1.7, 0.22, dark) + wakes * 1.1)
+	_shine_eye(lerpf(1.7, 0.22, dark) + wakes * 1.1)
 	if _look != null:
 		_look.light_energy = Guard.info(2.4) * (1.0 - 0.85 * dark + wakes * 0.6)
 	if _glow != null:
@@ -644,20 +666,20 @@ func play_finale(f: Floors, scene: Finale, since: float) -> void:
 	for i in _jaws.size():
 		var hold := smoothstep(Finale.PICK, Finale.PICK + 0.5, t) * (1.0 - smoothstep(Finale.PLACE, Finale.PLACE + 0.4, t))
 		_jaws[i].rotation.z = (1 if i else -1) * (0.12 + 0.62 * dark - 0.5 * hold)
-	_place_last(t, deck)
+	_place_last(t, _stage)
 
 
-# The bolt sprang out of its brow at the strike. It takes it from the deck, holds it
+# The bolt springs out of its brow once it stands. It takes it from the deck, holds it
 # before its own eye and turns it home.
 func _place_last(t: float, deck: Vector3) -> void:
 	var socket := _head.to_global(Vector3(0, 3.2, 6.5)) if is_inside_tree() else _head.transform * Vector3(0, 3.2, 6.5)
 	if is_inside_tree():
 		socket = to_local(socket)
 	var lying := deck + _head.basis.x * 3.4 + _head.basis.z * 1.2 + Vector3.UP * 0.1
-	_last.visible = t >= Finale.STRIKE
+	_last.visible = t >= Finale.SPRING
 	_last.scale = Vector3.ONE * 0.72
 	if t < Finale.LOOSE:
-		var u := clampf((t - Finale.STRIKE) / (Finale.LOOSE - Finale.STRIKE), 0.0, 1.0)
+		var u := clampf((t - Finale.SPRING) / (Finale.LOOSE - Finale.SPRING), 0.0, 1.0)
 		_last.position = socket.lerp(lying, u) + Vector3.UP * 5.0 * u * (1.0 - u)
 		_last.rotation = Vector3(u * 9.0, u * 4.0, 0)
 	elif t < Finale.PICK:
