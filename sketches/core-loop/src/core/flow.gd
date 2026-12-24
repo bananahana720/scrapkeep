@@ -2,6 +2,7 @@ extends Node
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const FallWatch := preload("res://src/core/fall_watch.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const SECRETS_PATH := "res://src/core/secrets.gd"
@@ -38,6 +39,9 @@ const LAUNCH_FLIGHT := 0.6
 const ENTRY_LIFT := 14.0
 const FIRST_DROP_SPEED := 0.8
 const RESCUE_DEPTH := 14.0
+# A ball under the floor that falls at least this fast, and has less than UNDER_S left to RESCUE_DEPTH, does not come back up.
+const UNDER_FALL := 20.0
+const UNDER_S := 1.0
 const NET_DECK_SLACK := 2.0
 const NET_DAMP := 0.5
 
@@ -84,6 +88,7 @@ const SEEN_SLACK_M := 6.0
 const WORLD_LAYER := 1
 var _warden_at := Vector3.ZERO
 var _held := false
+var fall := FallWatch.new()
 var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
 var _seen_s := 0.0
@@ -1494,6 +1499,7 @@ func warn_once(key: String, message: String) -> void:
 
 func physics_step(delta: float) -> void:
 	ctx.lamps.step(delta)
+	fall.step(delta, Engine.time_scale)
 	if state == VICTORY:
 		if not run_ends_after(ctx.run.stage):
 			_prewarm_next_stage_events()
@@ -2089,10 +2095,17 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 			if ctx.lines != null:
 				ctx.lines.fell(ball, true)
 			return
-	if not ctx.terrain.strayed() and ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:
+	var above: float = ball.y - ctx.terrain.floor_height(ball.x, ball.z) + RESCUE_DEPTH
+	if not ctx.terrain.strayed() and ctx.terrain.contains(ball) and above > 0.0:
+		if state != LAUNCH:
+			fall.gone(maxf(ctx.terrain.astray(ball), 1.0 - above / (-v.y * UNDER_S) if above < RESCUE_DEPTH and v.y < -UNDER_FALL else 0.0))
+		return
+	fall.gone(1.0)
+	if not fall.lost():
 		return
 	var back: Dictionary = ctx.terrain.way_back(ball, v)
 	ctx.player.reset_to(back["at"], back["velocity"])
+	fall.went_back()
 	if ctx.lines != null:
 		ctx.lines.fell(ball, false)
 
@@ -2103,6 +2116,7 @@ func _rescue_lost_ball() -> void:
 		at = ctx.terrain.spawn_point(ctx.run.stage) if ctx.terrain != null and ctx.run != null else Vector3.ZERO
 	warn_once("ball_not_finite", "flow: the ball's position is not finite; returned to the stage entry")
 	ctx.player.reset_to(at, Vector3.ZERO)
+	fall.went_back()
 
 
 func objective_text() -> String:
