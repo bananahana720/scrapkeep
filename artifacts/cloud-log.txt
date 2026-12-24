@@ -818,3 +818,127 @@ PASS sketches/core-loop res://tests/ui_workshop_late_test.gd exit=0 52.2s
 PASS sketches/core-loop res://tests/stub_boss_seat_test.gd exit=0 45.4s
 PASS sketches/core-loop res://tests/destructibles_world1_test.gd exit=0 20.6s
 === end of batch 4 ===
+=== direct run batch 5: 20 names, engine stock ===
+PASS sketches/core-loop res://tests/brindle_defeat_cutaway_test.gd exit=0 38.6s
+PASS sketches/core-loop res://tests/harpoon_lock_collider_test.gd exit=0 39.7s
+PASS sketches/core-loop res://tests/brindle_phase_preview_test.gd exit=0 40.2s
+FAIL sketches/core-loop res://tests/horde_silhouettes_test.gd exit=1 43.0s
+failing lines:
+  >> the test exited with code 1
+  >> [The opening follows the displayed ball] (-61.94478, 41.63694, -146.1095, 1.0) -> FAIL
+last 40 lines:
+[Every live proxy surface is counted]  -> PASS
+[One draw per visible kind]  -> PASS
+[The crowd keeps the same lens clearance as the close fighters]  -> PASS
+[The drawing crosses a cell in the same tick as the hull]  -> PASS
+[Showing an articulated attack removes its silhouette immediately]  -> PASS
+[The remaining machine still moves after its neighbour leaves]  -> PASS
+[Returning from an attack restores just that machine]  -> PASS
+[The chaser keeps its facing when the crowd takes over]  -> PASS
+[A knock across two cells is targetable on the same tick]  -> PASS
+[A sweep covers a new cell before the next crowd sort]  -> PASS
+[A returning body occupies one slot after rapid reversals]  -> PASS
+[Cell changes keep the roster intact]  -> PASS
+[A moving proxy keeps its heading and position]  -> PASS
+[A moving chaser faces its path at distance tier 1]  -> PASS
+[A moving chaser faces its path at distance tier 2]  -> PASS
+[A new close threat gets a physical body before the ball crosses it]  -> PASS
+[Swapping one threat preserves the close budget]  -> PASS
+panels: stage 1 has no cell data, rib drops pay 1.0
+[The last hit removes exactly the struck silhouette]  -> PASS
+[The opening follows the displayed ball] (-61.94478, 41.63694, -146.1095, 1.0) -> FAIL
+[The retired machine waits for its next life]  -> PASS
+[A distant casualty comes back close with its rig visible]  -> PASS
+[A badge added after the crowd sort starts hidden with its rig]  -> PASS
+[The same badge returns on the full fighter]  -> PASS
+[Nothing from the last pack is left on screen]  -> PASS
+[A full batch makes space for the whole pack]  -> PASS
+[Growing the batch preserves every earlier machine]  -> PASS
+[A moved survivor takes the vacated slot after the batch grows]  -> PASS
+[A second attachment updates the heading without adding another copy]  -> PASS
+[The last retirement hides the batch]  -> PASS
+[Despawn without a kill leaves the crowd immediately]  -> PASS
+[The ground ring includes the airborne body]  -> PASS
+[Attacks take real 3D distance through the exact boundary]  -> PASS
+[Item hits use the same nearest bodies]  -> PASS
+[The next chain skips its last target]  -> PASS
+[A retiring body cannot catch a hit]  -> PASS
+[Temporary actors leave once without a death signal]  -> PASS
+[Leaving the fight clears the opening on shared paint]  -> PASS
+horde_silhouettes_test: FAIL (1 of 55 checks)
+
+PASS sketches/core-loop res://tests/kest_blink_solid_enemy_test.gd exit=0 41.8s
+PASS sketches/core-loop res://tests/build_arena_retry_shell_test.gd exit=0 41.3s
+PASS sketches/core-loop res://tests/hotwire_shell_test.gd exit=0 40.1s
+PASS sketches/core-loop res://tests/fleet_rogue_hand_test.gd exit=0 45.8s
+PASS sketches/core-loop res://tests/chain_log_test.gd exit=0 38.8s
+PASS sketches/core-loop res://tests/first_steps_test.gd exit=0 40.7s
+PASS sketches/core-loop res://tests/companion_drivers_test.gd exit=0 37.4s
+PASS sketches/core-loop res://tests/mind_hand_mask_cache_test.gd exit=0 40.6s
+PASS sketches/core-loop res://tests/char_movement_test.gd exit=0 5.3s
+PASS sketches/core-loop res://tests/w45_w23_scalability_test.gd exit=0 10.2s
+PASS sketches/core-loop res://tests/borderlands_look_test.gd exit=0 6.2s
+PASS sketches/core-loop res://tests/background_loads_test.gd exit=0 0.7s
+PASS sketches/core-loop res://tests/world_one_shell_card_test.gd exit=0 37.2s
+PASS sketches/core-loop res://tests/warden_no_light_test.gd exit=0 38.5s
+PASS sketches/core-loop res://tests/tree_depth_cap_test.gd exit=0 38.2s
+FAIL sketches/core-loop res://tests/trade_pockets_test.gd exit=1 13.2s
+failing lines:
+  >> the test exited with code 1
+  >> SCRIPT ERROR: Invalid access to property or key 'LIGHTS' on a base object of type 'GDScript'.
+  >> ended by signal SIGKILL
+last 40 lines:
+[Continue keeps same run identity]  -> PASS
+[Continue keeps entrance stage]  -> PASS
+[Continue prior risk purchase keeps safe odds zero]  -> PASS
+[Continue retains prior appearance timestamp]  -> PASS
+[Continue retains prior refusal timestamp]  -> PASS
+[Continue retains prior seen timestamp]  -> PASS
+[Continue prior seen records reach results]  -> PASS
+[Continue restores all prior checkpoint trade memory]  -> PASS
+[Continue rolls back current-stage purchase]  -> PASS
+[Continue rolls back current-stage appearance cache]  -> PASS
+[Continue rebuilds identical entrance offer]  -> PASS
+[Continue retry restores banked trade memory]  -> PASS
+[older entrance without trades remains valid]  -> PASS
+[older entrance defaults to fresh trade memory]  -> PASS
+[malformed trade entrance rejected ["risk_taken"]]  -> PASS
+[malformed trade entrance is atomic ["risk_taken"]]  -> PASS
+[malformed trade entrance rejected ["last_appeared"]]  -> PASS
+[malformed trade entrance is atomic ["last_appeared"]]  -> PASS
+[malformed trade entrance rejected ["last_refused"]]  -> PASS
+[malformed trade entrance is atomic ["last_refused"]]  -> PASS
+[malformed trade entrance rejected ["seen"]]  -> PASS
+[malformed trade entrance is atomic ["seen"]]  -> PASS
+[malformed trade entrance rejected ["seen"]]  -> PASS
+[malformed trade entrance is atomic ["seen"]]  -> PASS
+[malformed trade entrance rejected ["seen"]]  -> PASS
+[malformed trade entrance is atomic ["seen"]]  -> PASS
+[malformed trade entrance rejected ["decisions"]]  -> PASS
+[malformed trade entrance is atomic ["decisions"]]  -> PASS
+[malformed trade entrance rejected ["offers"]]  -> PASS
+[malformed trade entrance is atomic ["offers"]]  -> PASS
+[the Kindness glow is hue 300 to 330, its light and its colour] emission 315.1, albedo 315.1 -> PASS
+[the Kindness glow is Palette.KINDNESS]  -> PASS
+SCRIPT ERROR: Invalid access to property or key 'LIGHTS' on a base object of type 'GDScript'.
+          at: _kindness_hue (res://tests/trade_pockets_test.gd:508)
+          GDScript backtrace (most recent call first):
+              [0] _kindness_hue (res://tests/trade_pockets_test.gd:508)
+              [1] _run (res://tests/trade_pockets_test.gd:22)
+[risk trade closes safe family]  -> PASS
+[refusal raises safe odds at least 1.2x]  -> PASS
+
+=== end of batch 5 ===
+=== direct run batch 6: 11 names, engine stock ===
+PASS sketches/core-loop res://tests/profile_store_test.gd exit=0 0.4s
+PASS sketches/core-loop res://tests/world_one_shell_kest_test.gd exit=0 11.2s
+PASS sketches/core-loop res://tests/harpoon_prop_physics_test.gd exit=0 11.6s
+PASS sketches/core-loop res://tests/park_machines_test.gd exit=0 15.2s
+PASS sketches/core-loop res://tests/clear_view_props_test.gd exit=0 0.3s
+PASS sketches/core-loop res://tests/ui_caller_tile_test.gd exit=0 0.5s
+PASS sketches/core-loop res://tests/build_reaction_fx_test.gd exit=0 4.8s
+PASS sketches/core-loop res://tests/burden_sweep_test.gd exit=0 16.6s
+PASS sketches/core-loop res://tests/parts_pool_movement_test.gd exit=0 1.9s
+PASS sketches/core-loop res://tests/tree_data_test.gd exit=0 2.4s
+PASS sketches/core-loop res://tests/warden_mantle_surface_test.gd exit=0 11.5s
+=== end of batch 6 ===
