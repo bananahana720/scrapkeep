@@ -49,6 +49,13 @@ const BAIL_OFF := HALF_WIDTH + 0.7
 # High enough to stand well clear of the crest, so the skip is seen from the foot of its ramp.
 const BAIL_UP := 13.0
 const BAIL_THICK := 0.55
+# The uprights hang from the bar and give way: nothing solid is in them, so a run-up keeps its speed. One in the ball's
+# path swings aside by this much room round its middle, from so many seconds before the ball is there, and swings back.
+const POST_ROOM := 1.75
+const POST_SEES := 0.14
+const POST_LEANS_MOST := 0.6
+const POST_SPRING := 12.0
+const POST_DAMP := 3.5
 const LAMP_OFF := BAIL_OFF + BAIL_THICK + 1.7
 # A ball that went through the gantry without touching the skip has this long to come down on it. After that the pass
 # was worth nothing. Between posts, a little beside them or over the bar: all of it is a try.
@@ -83,6 +90,8 @@ const ORE_GAP := 1.35
 # A slam counts on the skip and down the ramp under it as far as this from the shaft.
 const SLAM_REACH := (CREST + FOOT) * 0.5
 const SLAM_HIGH := 5.0
+# A ball this far over the iron, measured to its middle, is still on its way up a ramp.
+const CLIMB_HIGH := 2.5
 const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
@@ -122,6 +131,8 @@ var _ropes: Array[Array] = []
 var _splices: Array[Array] = []
 var _cage_rope: MeshInstance3D
 var _gantries: Array[Node3D] = []
+var _posts: Array[Dictionary] = []
+var _ball_of
 var _answer := Answer.new()
 var _last_ball := Vector3.INF
 var _passed := -1
@@ -364,7 +375,7 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 	for k in 4:
 		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.dark_iron()))
 	var side := out.cross(Vector3.UP)
-	# What is drawn of the gantry can dip and shake by itself. Its solid posts never do.
+	# The gantry is drawn only: it can dip and shake, and its posts swing out of the ball's way.
 	var gantry := Node3D.new()
 	gantry.name = "Gantry"
 	skip.add_child(gantry)
@@ -372,15 +383,13 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 	for hand in [-1.0, 1.0]:
 		var stands: Vector3 = out * BAIL_R + side * BAIL_OFF * hand
 		var foot: float = minf(dish_depth + profile(BAIL_R) - 1.0, _land_at(stands) - BURIED)
-		var post := CylinderShape3D.new()
-		post.radius = BAIL_THICK
-		post.height = dish_depth + profile(BAIL_R) + BAIL_UP - foot
-		var at: Vector3 = stands + Vector3.UP * (foot + post.height * 0.5)
-		var solid := CollisionShape3D.new()
-		solid.shape = post
-		solid.position = at
-		skip.add_child(solid)
-		gantry.add_child(Look.view(Look.drum(BAIL_THICK, post.height, 10), _look.gate_iron(), at))
+		var top: float = dish_depth + profile(BAIL_R) + BAIL_UP
+		var hinge := Node3D.new()
+		hinge.name = "Post%d" % (0 if hand < 0.0 else 1)
+		hinge.position = stands + Vector3.UP * top
+		gantry.add_child(hinge)
+		hinge.add_child(Look.view(Look.drum(BAIL_THICK, top - foot, 10), _look.gate_iron(), Vector3.DOWN * (top - foot) * 0.5))
+		_posts.append({"skip": skips.size(), "hinge": hinge, "long": top - foot, "lean": Vector3.ZERO, "speed": Vector3.ZERO, "side": 0.0})
 	var bar := Look.view(Look.box(Vector3(BAIL_OFF * 2.0 + BAIL_THICK * 2.0, 1.1, 1.1)), _look.painted_beam())
 	bar.transform = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), bail_top(out, 0.0))
 	gantry.add_child(bar)
@@ -417,6 +426,75 @@ func answer(i: int, what: String, reach: float) -> void:
 # Where a rope is made fast, with the skip up: the top of one post, or the middle of the bar.
 func bail_top(out: Vector3, hand: float) -> Vector3:
 	return out * BAIL_R + out.cross(Vector3.UP) * BAIL_OFF * hand + Vector3.UP * (dish_depth + profile(BAIL_R) + BAIL_UP - 1.0)
+
+
+# Whose way the posts keep out of, also after the fight.
+func follow(target) -> void:
+	_ball_of = target
+
+
+# A post leans as far as its line at the ball's height has to go aside, and swings back once the ball is by.
+func _step_posts(delta: float) -> void:
+	if not is_instance_valid(_ball_of):
+		return
+	var ball: Vector3 = _ball_of.ball_position() - global_position
+	var velocity: Vector3 = _ball_of.body().linear_velocity
+	for post: Dictionary in _posts:
+		var to_skip: Transform3D = skips[post["skip"]].transform.affine_inverse()
+		var push := _post_push(post, to_skip * ball, to_skip.basis * velocity)
+		if push != Vector3.ZERO:
+			post["lean"] = push
+			post["speed"] = Vector3.ZERO
+		else:
+			post["speed"] += (-post["lean"] * POST_SPRING - post["speed"] * POST_DAMP) * delta
+			post["lean"] += post["speed"] * delta
+		var down := (Vector3.DOWN + post["lean"] as Vector3).normalized()
+		post["hinge"].basis = Basis(Quaternion(Vector3.DOWN, down))
+
+
+# How far aside a post has to lean for this ball, in metres for each metre under its hinge.
+func _post_push(post: Dictionary, ball: Vector3, velocity: Vector3) -> Vector3:
+	var top: Vector3 = post["hinge"].position
+	var under := top.y - ball.y
+	if under < -1.0 or under > post["long"] + 1.0:
+		return Vector3.ZERO
+	var to := Vector3(top.x - ball.x, 0.0, top.z - ball.z)
+	var going := Vector3(velocity.x, 0.0, velocity.z)
+	var speed := going.length()
+	# How far off its middle the ball would pass, and which way is out of it.
+	var way := going / speed if speed > 2.0 else (to.normalized() if to.length() > 0.01 else Vector3.RIGHT)
+	var ahead := to.dot(way)
+	var aside := to - way * ahead
+	var sees := POST_ROOM + maxf(1.0, speed * POST_SEES)
+	if aside.length() >= POST_ROOM or ahead > sees or ahead < -POST_ROOM:
+		post["side"] = 0.0
+		return Vector3.ZERO
+	var across := way.cross(Vector3.UP)
+	if post["side"] == 0.0:
+		post["side"] = 1.0 if aside.dot(across) >= 0.0 else -1.0
+		# A post still on its way back starts from where it hangs.
+		post["from"] = post["lean"]
+	var share := smoothstep(0.0, 1.0, clampf((sees - ahead) / (sees - POST_ROOM), 0.0, 1.0))
+	var room: float = POST_ROOM - aside.dot(across) * post["side"]
+	return (post["from"] as Vector3).lerp(across * post["side"] * minf(room / maxf(under, 0.5), POST_LEANS_MOST), share)
+
+
+# How far the most leaning post hangs from upright.
+func posts_lean() -> float:
+	return _posts.map(func(post: Dictionary) -> float: return post["lean"].length()).max()
+
+
+# Metres between the middle of the ball and the line of the nearest post at its height, INF over and under them.
+func post_gap(ball: Vector3) -> float:
+	var gap := INF
+	for post: Dictionary in _posts:
+		var local: Vector3 = skips[post["skip"]].transform.affine_inverse() * (ball - global_position)
+		var top: Vector3 = post["hinge"].position
+		var under := top.y - local.y
+		if under > 0.0 and under < post["long"]:
+			var line: Vector3 = top + (Vector3.DOWN + post["lean"]) * under
+			gap = minf(gap, Vector2(line.x - local.x, line.z - local.z).length())
+	return gap
 
 
 # A band painted across the lane at `r`, lying on its curve.
@@ -656,6 +734,11 @@ func in_cage(ball: Vector3) -> bool:
 	return Vector2(local.x, local.z).length() <= HATCH + TOUCH and local.y > -2.0 and local.y < _hoist.height + Hoist.LEVEL + Look.CAGE_PITCH
 
 
+# Whether the ball is over the deck, at any height.
+func at_deck(ball: Vector3) -> bool:
+	return Vector2(ball.x - global_position.x, ball.z - global_position.z).length() <= DECK_RADIUS
+
+
 # The raised machine took no harm. `hook` also says what would take a piece of it.
 func refuse(ball: Vector3, hook: bool) -> void:
 	var way := Vector3(ball.x - global_position.x, 0.0, ball.z - global_position.z)
@@ -670,6 +753,10 @@ func keep_clear(eye: Vector3, ball: Vector3) -> void:
 
 func hook_shown() -> bool:
 	return _answer.hook_shown()
+
+
+func arrow_shown(i: int) -> bool:
+	return _answer.arrow_shown(i)
 
 
 func _goes_through(i: int, before: Vector3, ball: Vector3, wide: float) -> bool:
@@ -692,6 +779,20 @@ func touches(i: int, ball: Vector3) -> bool:
 		return false
 	var above: float = local.y - dish_depth - lane_height(r, off) + drop_at(i, r)
 	return above * normal_at(r, out).y <= TOUCH and above > -2.0
+
+
+# Whether the ball is on its way up a ramp: on the upper half of one, and going in more than across.
+func climbs(ball: Vector3, velocity: Vector3) -> bool:
+	var local := ball - global_position
+	for out in bearings:
+		var side := out.cross(Vector3.UP)
+		var r := local.dot(out)
+		var off := local.dot(side)
+		if r < CREST or r > SLAM_REACH or absf(off) > half_width(r):
+			continue
+		if local.y - dish_depth - lane_height(r, off) <= CLIMB_HIGH and -velocity.dot(out) > absf(velocity.dot(side)):
+			return true
+	return false
 
 
 func meets_prop(ball: Vector3, delta: float) -> bool:
@@ -849,6 +950,7 @@ func _physics_process(delta: float) -> void:
 	if lens != null and _last_ball.is_finite():
 		keep_clear(lens.global_position, _last_ball)
 	_jolt(delta)
+	_step_posts(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta
 		if piece["left"] <= 0.0 or not is_instance_valid(piece["node"]):

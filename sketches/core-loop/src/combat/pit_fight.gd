@@ -15,7 +15,9 @@ const DECK_LIFT := 0.05
 const GRAB_HEIGHT := 5.0
 const BALL_WEIGHT_UNDER := 0.1
 const ENGAGE_REACH := 80.0
+# He says what to do from this near on, asleep or not, and while he sleeps no longer once the ball is past the second distance.
 const CALL_REACH := 130.0
+const CALL_LEAVE := 170.0
 # While the Warden is awake and the ball is this near, the park's crews keep away from the hoist. Past the second
 # distance they come back.
 const CREWS_AWAY := 130.0
@@ -57,11 +59,17 @@ const SLAM_MAY_COME := 0.05
 # each in every lift, later rams once in so many seconds, later shots not at all.
 const RAISED_FROM := 1.0
 const REFUSE_EVERY := 2.0
+# Shots at the sleeping Warden are answered no oftener than this.
+const ASLEEP_EVERY := 5.0
+# A ball that comes to his cage slower than this has only rolled down the dish: it stood near and wants nothing of him.
+const RAM_SPEED := 8.0
 # One pass has one answer, however often the ball bounces on the skip. Only one that counts still comes after it.
 const ONE_PASS := 1.5
 const RAM := "ram"
 const SHOT := "shot"
 const CONTACT := ["ram", "slam", "stomp"]
+# Where the park's list of what this run has done says that he is awake, so that Continue finds him so.
+const WOKEN := "warden_awake"
 
 var hoist: Hoist
 var rig: Rig
@@ -72,6 +80,7 @@ var mark_on := Mark.new()
 var arrivals := 0
 var slams := 0
 var last_punch := 0.0
+var _awake := false
 var _called := false
 var _since_blow := INF
 var _since_prop := INF
@@ -95,10 +104,11 @@ static func fits(warden) -> bool:
 
 
 # Asked while the Warden is set up, before flow reads the mark: the guide beacon would stand lit in the hoist's own
-# ground, where it can be taken for the switch.
+# ground, where it can be taken for the switch. And he sleeps until the ball goes to him on purpose.
 static func mark(warden) -> void:
 	if fits(warden):
 		warden.set_meta("hides_beacon", true)
+		warden.set_meta("sleeps", true)
 
 
 func open(warden) -> void:
@@ -109,6 +119,7 @@ func open(warden) -> void:
 	_world(warden).add_child(rig)
 	var deck: Vector3 = warden.home + Vector3.UP * (Hoist.LEVEL - warden.HALF_HEIGHT)
 	rig.build(deck, bearings, warden.terrain, hoist, warden.fleet.ctx.terrain if warden.fleet != null else null)
+	rig.follow(warden.target)
 	ore = OreFall.new(rig, warden)
 	warden.weight = BALL_WEIGHT_UNDER
 	if warden.fleet != null:
@@ -141,13 +152,18 @@ func step(warden, delta: float) -> void:
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
-	_called = _called or (away <= CALL_REACH and _arrived(warden))
-	# The fight is on from the moment the job is first said, so no other job arrives in the middle of it.
-	if _called:
-		_wake(warden)
+	_called = away <= CALL_LEAVE if _called else away <= CALL_REACH and _arrived(warden)
+	if not _awake:
+		if _engaged(warden) or _woken_before(warden) or meant(warden):
+			wake(warden)
+		elif rig.in_cage(target.ball_position()):
+			_sleep_on(warden)
+	# From here on no other job arrives in the middle of the fight.
+	if _awake:
+		_open_fight(warden)
 		_hold_crews(warden, away <= (CREWS_BACK if _crews_held else CREWS_AWAY))
 		_clear_crews(warden, delta)
-	ore.step(delta, away <= ENGAGE_REACH, hoist.phase)
+	ore.step(delta, _awake and away <= ENGAGE_REACH, hoist.phase)
 
 
 func on_chunk_lost(warden, left: int) -> void:
@@ -164,9 +180,37 @@ func on_chunk_lost(warden, left: int) -> void:
 				perch.leave()
 
 
-# What a player should do next, as an objective id. Blank until the ball has first come near enough to see the ramps.
+func awake() -> bool:
+	return _awake
+
+
+# He stays awake from here on. While the park still holds him back nothing wakes him.
+func wake(warden) -> void:
+	if _awake or _held(warden):
+		return
+	_awake = true
+	warden.set_meta("sleeps", false)
+	if warden.fleet != null and warden.fleet.ctx.get("given") != null:
+		warden.fleet.ctx.given.take(WOKEN)
+	_open_fight(warden)
+
+
+func _woken_before(warden) -> bool:
+	return warden.fleet != null and warden.fleet.ctx.get("given") != null and warden.fleet.ctx.given.taken(WOKEN)
+
+
+# Whether the ball goes to him on purpose: up a ramp, onto a skip or with a will in between the bars of his cage. A ball
+# that rolls by over the floor, past the tower or under it, wants nothing of him, however near it comes.
+func meant(warden) -> bool:
+	var ball: Vector3 = warden.target.ball_position()
+	var velocity: Vector3 = warden.target.body().linear_velocity
+	return rig.climbs(ball, velocity) or (rig.in_cage(ball) and velocity.length() >= RAM_SPEED) \
+		or range(rig.skips.size()).any(func(i: int) -> bool: return rig.touches(i, ball))
+
+
+# What a player should do next, as an objective id. Blank while he sleeps and the ball is far off.
 func job(warden) -> String:
-	if not _called:
+	if not _awake and not _called:
 		return ""
 	if hoist.phase >= Hoist.Phase.PROP:
 		return "knock_prop"
@@ -305,7 +349,7 @@ func _read_pass(warden, delta: float) -> void:
 			_say(warden, _owed)
 	var ball: Vector3 = warden.target.ball_position()
 	var i := rig.read_pass(ball, delta, mark_on.held)
-	if i >= 0 and hoist.phase <= Hoist.Phase.SWARM and not hoist.is_open():
+	if i >= 0 and _awake and hoist.phase <= Hoist.Phase.SWARM and not hoist.is_open():
 		if rig.beside_gantry(i, ball):
 			rig.puff(ball)
 		_say(warden, {"skip": i, "answer": Hoist.NOTHING, "reach": 0.0, "at": ball})
@@ -334,7 +378,17 @@ func _raised() -> bool:
 
 # Told before the blow is judged, so what it took shows a moment later.
 func _on_struck(enemy: Node3D, kind: String, _force: float, warden) -> void:
-	if enemy != warden or not is_instance_valid(warden) or not _raised() or warden.lined_hardpoint() >= 0:
+	if enemy != warden or not is_instance_valid(warden):
+		return
+	if not _awake:
+		# Of the blows on himself only the ball's own wake him, never a shot or the weather. A thrown disc also counts as
+		# a ram, so the ball has to be at his deck for it.
+		if kind in CONTACT and rig.at_deck(warden.target.ball_position()):
+			wake(warden)
+		else:
+			_sleep_on(warden)
+		return
+	if not _raised() or warden.lined_hardpoint() >= 0:
 		return
 	var how := RAM if kind in CONTACT else SHOT
 	if _tried.is_empty() or (how == RAM and _tried["how"] == SHOT):
@@ -363,6 +417,19 @@ func _judge_try(warden, delta: float) -> void:
 		if _tried["chunks"] == warden.chunks_left():
 			_refuse(warden, _tried["how"])
 		_tried = {}
+
+
+# A shot or a push does nothing to him while he sleeps. His cage shakes it off, and the arrow over the skip with the mark says where to go.
+func _sleep_on(warden) -> void:
+	if _held(warden) or _since_refused < ASLEEP_EVERY:
+		return
+	_since_refused = 0.0
+	var ball: Vector3 = warden.target.ball_position()
+	rig.refuse(ball, false)
+	if mark_on.held >= 0:
+		rig.answer(mark_on.held, Hoist.WEAK, 0.0)
+	if warden.fleet != null:
+		warden.fleet.events().world_fact.emit(ANSWERS[Hoist.NOTHING], warden.global_position)
 
 
 func _refuse(warden, how: String) -> void:
@@ -396,6 +463,8 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 		_slam_prop(at, warden)
 		return
 	var i := rig.slammed_skip(at)
+	if i >= 0:
+		wake(warden)
 	if i < 0 or guarded(i):
 		_miss(at, warden)
 		return
@@ -429,8 +498,16 @@ func _arrived(warden) -> bool:
 	return warden.fleet == null or warden.fleet.ctx.flow == null or warden.fleet.ctx.flow.ball_is_low()
 
 
+func _held(warden) -> bool:
+	return warden.fleet != null and warden.fleet.ctx.flow != null and warden.fleet.ctx.flow.warden_held()
+
+
+func _engaged(warden) -> bool:
+	return warden.fleet != null and warden.fleet.ctx.flow != null and warden.fleet.ctx.flow.engaged()
+
+
 # A crew that was waiting for the Warden to wake stands down.
-func _wake(warden) -> void:
+func _open_fight(warden) -> void:
 	if warden.fleet != null and warden.fleet.ctx.flow != null:
 		warden.fleet.ctx.flow.open_warden_fight()
 
