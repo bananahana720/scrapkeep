@@ -32,6 +32,7 @@ const DOOR_WITHIN_S := 6.0
 const GATE_RUN_UP := 15.0
 const GATE_SPEED := 45.0
 const LIFT := 1.5
+const FRAME_S := 0.05
 # The walk is about the words: the ball outlives what the bot rolls into.
 const HULL := 99999.0
 
@@ -133,7 +134,8 @@ func _walk(who: String, part: String) -> void:
 		if up_from < 0.0:
 			up_from = _clock
 			words_up = words
-			whole = MomentWatch.READ_S + MomentWatch.READ_WORD_S * words.split(" ").size()
+			# The line may go on the very frame it has been read, which is counted here a frame later.
+			whole = MomentWatch.READ_S + MomentWatch.READ_WORD_S * words.split(" ").size() - FRAME_S
 			print("%s: %s in stage %d at %.1f s, %.1f s after the start, the room at %.1f s, ball %s" % [
 				name, said.back(), _game.run.stage, up_from, up_from - from, room_at, ball.snappedf(1.0)])
 		stood = _clock - up_from
