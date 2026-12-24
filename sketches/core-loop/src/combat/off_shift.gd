@@ -13,7 +13,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-const GROUP := "off_shift"
+const GROUP := Augments.BEATEN_GROUP
 const STANDING := 14
 const SIGHT_M := 150.0
 const NEAR_M := 60.0
