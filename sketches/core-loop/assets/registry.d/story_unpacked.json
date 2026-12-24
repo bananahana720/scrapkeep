@@ -1,0 +1,543 @@
+{
+ "assets": [
+  {
+   "id": "hole_cage_floor_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/hole_cage_floor_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_cage_floor.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "hole_cage_floor_oak_wood.png",
+   "path": "res://assets/models/camp/story/hole_cage_floor_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_cage_floor.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "hole_card_wall_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/hole_card_wall_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_card_wall.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "hole_card_wall_oak_wood.png",
+   "path": "res://assets/models/camp/story/hole_card_wall_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_card_wall.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "hole_card_wall_punch_card.png",
+   "path": "res://assets/models/camp/story/hole_card_wall_punch_card.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_card_wall.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "hole_sailcloth_story_canvas.png",
+   "path": "res://assets/models/camp/story/hole_sailcloth_story_canvas.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/hole_sailcloth.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "mine_lift_dismantled_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/mine_lift_dismantled_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/mine_lift_dismantled.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "mine_lift_dismantled_oak_wood.png",
+   "path": "res://assets/models/camp/story/mine_lift_dismantled_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/mine_lift_dismantled.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_board_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_board_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_board.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_board_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_board_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_board.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_crumbs_dandelion_head.png",
+   "path": "res://assets/models/camp/story/trace_crumbs_dandelion_head.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_crumbs.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_big_leather_glove.png",
+   "path": "res://assets/models/camp/story/trace_glove_big_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_big.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_big_leather_glove_palm.png",
+   "path": "res://assets/models/camp/story/trace_glove_big_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_big.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_leather_glove.png",
+   "path": "res://assets/models/camp/story/trace_glove_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_leather_glove_palm.png",
+   "path": "res://assets/models/camp/story/trace_glove_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_leather_glove.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_leather_glove_palm.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod1_leather_glove.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod1_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod1_leather_glove_palm.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod1_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod1_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod1_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod1_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod1_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod2_leather_glove.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod2_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod2_leather_glove_palm.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod2_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod2_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod2_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod2_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod2_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_glove_post_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_glove_post_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_glove_post.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_dandelion_head.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_dandelion_head.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod1_dandelion_head.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod1_dandelion_head.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod1_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod1_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod1_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod1_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod1_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod1_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod1.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod2_dandelion_head.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod2_dandelion_head.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod2_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod2_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod2_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod2_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod2_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod2_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate_lod2.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_lunch_crate.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_pencil_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_pencil_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_pencil.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_pencil_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_pencil_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_pencil.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_planks_oak_end_grain.png",
+   "path": "res://assets/models/camp/story/trace_planks_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_planks.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_planks_oak_wood.png",
+   "path": "res://assets/models/camp/story/trace_planks_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_planks.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_planks_pine_wood.png",
+   "path": "res://assets/models/camp/story/trace_planks_pine_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_planks.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "trace_planks_plank_numbers_atlas.png",
+   "path": "res://assets/models/camp/story/trace_planks_plank_numbers_atlas.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/camp/story/trace_planks.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "glove_bench_a_leather_glove.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "glove_bench_a_leather_glove_palm.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "glove_bench_a_oak_end_grain.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "glove_bench_a_oak_wood.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  }
+ ]
+}

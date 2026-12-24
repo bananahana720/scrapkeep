@@ -3,6 +3,7 @@ extends RefCounted
 const Palette := preload("res://src/core/palette.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const CONCRETE := Color("bdb6a6")
 const IRON := Color("2b2724")
@@ -10,12 +11,19 @@ const BASALT := Color("3b3532")
 const PINE := Color("4a5a3a")
 const CAPROCK := Color("4a3a33")
 
+# A leg stands where a ball rolls: paler than the iron overhead, with a worn, faintly lit line down each corner.
+const LEG_STEEL := Color("77808c")
+const LEG_EDGE := Color("9fb4cc")
+const LEG_M := 2.0
+const LEG_EDGE_M := 0.22
+const LEG_EDGE_GLOW := 0.35
+
 const AXLE_Y := 117.0
 const SHEAVE_RADIUS := 7.0
 
 const BEAM_ROOT := {
 	"dam": Vector3(0, 22, 30),
-	"penstock_tower": Vector3(0, 90, 58.3),
+	"penstock_tower": Vector3(17.93, 90, 115.77),
 	"headframe": Vector3(0, AXLE_Y + SHEAVE_RADIUS, 0),
 	"sinkhole": Vector3(0, -99, 38),
 	"sky_island": Vector3(0, 200, 0),
@@ -216,7 +224,7 @@ static func _sinkhole(node: Node3D) -> void:
 		var a := lerpf(-0.9, 0.9, i / 4.0)
 		var pos := Vector3(sin(a) * 9.0, -99.0 + 6.0 * cos(a * 2.0), 38.0 + 9.0 + absf(a) * 2.0)
 		_view(node, "NestCell%d" % i, cell_mesh, pos, BASALT)
-		_box(node, "NestSeam%d" % i, Vector3(0.55, 4.8, 3.25), pos, Palette.ANCIENT, true)
+		_box(node, "NestSeam%d" % i, Vector3(0.55, 4.8, 3.25), pos, IRON)
 
 
 static func _isle(node: Node3D, anchor_y: float) -> void:
@@ -273,8 +281,24 @@ static func _leg(node: Node3D, name: String, foot: Vector3, head: Vector3, to_wo
 		var world := to_world * foot
 		foot.y = float(ground.call(world.x, world.z)) - to_world.origin.y
 	var span := head - foot
-	var leg := _box(node, name, Vector3(2.0, span.length(), 2.0), (foot + head) * 0.5, IRON)
+	var leg := _box(node, name, Vector3(LEG_M, span.length(), LEG_M), (foot + head) * 0.5, LEG_STEEL)
 	leg.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
+	leg.material_override = _clear_paint("leg", leg.material_override)
+	var edges := _cached_mesh("leg_edges:%.2f" % span.length(), func(st: SurfaceTool) -> void:
+		for sx in [-0.5, 0.5]:
+			for sz in [-0.5, 0.5]:
+				CraftPropMeshes.bevel_box(st, Vector3(sx * LEG_M, 0.0, sz * LEG_M), Vector3(LEG_EDGE_M, span.length(), LEG_EDGE_M), 0.04, 0.18)
+	)
+	var trim := _view(leg, name + "Edges", edges, Vector3.ZERO, LEG_EDGE)
+	trim.material_override = _clear_paint("leg_edge", Palette.solid(LEG_EDGE, LEG_EDGE_GLOW))
+
+
+# Opens up between the lens and the ball, as a post in any other park does.
+static func _clear_paint(key: String, source: Material) -> Material:
+	var cache_key := "clear:" + key
+	if not _materials.has(cache_key):
+		_materials[cache_key] = ClearViewProps.material(source)
+	return _materials[cache_key]
 
 
 static func _box(node: Node3D, name: String, size: Vector3, at: Vector3, color: Color, emissive := false) -> MeshInstance3D:

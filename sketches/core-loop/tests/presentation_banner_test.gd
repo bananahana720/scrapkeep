@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # The discovery banner (--discovery=banner, the variant cards replaced) never outlives its moment (visual QA frames 19-26: it stayed
 # pinned across the arena, death, victory and the summary). Through the real game on
@@ -33,7 +34,8 @@ func _process(_delta: float) -> bool:
 			_game.ctx.calm = true
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
-			_discover("wrecking_ball")
+			ClearScreen.now(_game)
+			_discover("shrapnel_bloom")
 			_step = 1
 		1:
 			var up: bool = _banner.showing() and _banner.visible
@@ -45,21 +47,21 @@ func _process(_delta: float) -> bool:
 			# A frame later, with the tree paused (as on the death and summary screens).
 			_check("gone after 4 s", not _banner.visible and not _banner.showing(), "4 s after it appeared the banner is gone, with the tree paused")
 			paused = false
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_game.events.flow_changed.emit("gates")
 			var flow_gone: bool = not _banner.visible
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_game.events.stage_content_cleared.emit("arena")
 			var arena_gone: bool = not _banner.visible
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_game.events.player_died.emit()
 			var death_gone: bool = not _banner.visible
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_game.events.run_ended.emit(true)
 			var end_gone: bool = not _banner.visible and _banner.queued() == 0
 			_check("gone on a flow change", flow_gone and arena_gone and death_gone and end_gone, "cleared at once by flow_changed (%s), stage_content_cleared (%s), player_died (%s) and run_ended (%s)" % [flow_gone, arena_gone, death_gone, end_gone])
 			# Two quick discoveries: one at a time.
-			_discover("wrecking_ball")
+			_discover("shrapnel_bloom")
 			_discover("boarding_party")
 			var first: String = _banner.last_title
 			var one_at_a_time: bool = _banner.queued() == 1
@@ -69,22 +71,23 @@ func _process(_delta: float) -> bool:
 		3:
 			var second_up: bool = _banner.showing() and _banner.queued() == 0 and _banner.shown >= 7
 			_check("next plays after", second_up, "when the first clears, the queued one plays ('%s')" % _banner.last_title)
-			# Its own region, in the 1600 x 900 layout: clear of the objective line and
-			# the toast column.
+			# Its own region, in the 1600 x 900 layout: clear of the objective line, and a line of
+			# the display that would stand there waits.
 			_fake_ms += 1000
 			_step = 4
 		4:
-			var rect: Rect2 = _banner._panel.get_global_rect()
+			var rect: Rect2 = _banner.card_rect()
 			var screen: Vector2 = _banner.get_viewport_rect().size
 			var ScreenRegions = load("res://src/ui/screen_regions.gd")
 			var top: Rect2 = ScreenRegions.rect("top", screen)
 			var prompts: Rect2 = ScreenRegions.rect("prompts", screen)
 			var band: Rect2 = ScreenRegions.rect("toasts", screen)
-			var hud_toasts: Rect2 = _game.hud._toasts.get_global_rect() if _game.get("hud") != null else Rect2()
-			hud_toasts.size.y = band.size.y
+			_game.hud.toast("A line of the display", Color.WHITE, "wave", 2)
+			_game.hud._process(0.016)
+			var line: bool = _game.hud.toast_visible()
 			var crosshair := screen * 0.5
-			var clear: bool = not rect.intersects(top) and not rect.intersects(prompts) and not rect.intersects(hud_toasts) and not rect.has_point(crosshair) and rect.end.x <= screen.x and rect.position.y >= band.position.y
-			_check("own region", clear, "the banner at %s is in the toasts band (%s) beside the HUD toast column (%s), clear of the top band, the prompts and the crosshair" % [rect, band, hud_toasts])
+			var clear: bool = not rect.intersects(top) and not rect.intersects(prompts) and not line and rect.has_area() and not rect.has_point(crosshair) and rect.end.x <= screen.x and rect.position.y >= band.position.y
+			_check("own region", clear, "the banner at %s is in the toasts band (%s), a line of the display shows with it %s, clear of the top band, the prompts and the crosshair" % [rect, band, line])
 			_discover("late_room")
 			_check("prior park card queued", _banner.showing() and _banner.queued() == 1, "the second card should wait for the first")
 			_game.events.stage_entered.emit(2, false)

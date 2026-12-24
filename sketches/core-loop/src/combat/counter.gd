@@ -4,7 +4,9 @@ const Roster := preload("res://src/combat/roster.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -91,6 +93,7 @@ var bounty_seat := Vector3(0.0, 2.35, -0.5)
 var _t := 0.0
 var _rest := 0.0
 var _aim_yaw := INF
+var _work_face := Vector3.INF
 var _strafe := 1.0
 var _crew: MeshInstance3D
 var _stride := Vector3.ZERO
@@ -109,6 +112,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	fleet = spec.get("fleet")
 	if holds != null and not holds.released.is_connected(_on_hold_released):
 		holds.released.connect(_on_hold_released)
+	_work_face = Vector3.INF
 	_strafe = float(get_meta("bot_strafe")) if has_meta("bot_strafe") else _spawn_order_sign()
 	phase = Phase.ROAM
 	warned = 0
@@ -138,16 +142,21 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_crew_built = true
 		_build_crew()
 		_build_tool()
+		PaintKeep.hold(_material)
 		var parts := preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
 		if kind in ["ballast_heavy", "gap_net"]:
 			_rim_parts = parts
 		EnemyModelKit.dress_enamel(kind, _material)
-		_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
+		# A crew machine has its own lamp.
+		if machine == null:
+			_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
 	else:
 		radius = CREW_RADIUS
 		half_height = CREW_HALF
 		if _crew != null and is_instance_valid(_crew):
 			_crew.visible = true
+		if machine != null:
+			machine.settle()
 		_reset_tool_for_pool()
 		if _eye != null and is_instance_valid(_eye):
 			_eye.visible = true
@@ -155,19 +164,19 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if walk_speed > 0.0 and not kind in GAIT_SKIP:
 		if _gait == null:
 			_gait = EnemyGait.new()
-		_gait.steps = not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
+		_gait.steps = machine == null and not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
 		_sync_counter_reaction_bus()
 
 
 # The ball can hit an overhang, but only the feet can support a crew on a rim.
 # Exclude the overhang only from the crew's own sweep, never from ball contacts.
-func _move_body(delta: float, desired: Vector3) -> void:
+func _slide_body() -> void:
 	if _rim_parts.is_empty() or (is_on_floor() and not is_knocked()):
-		super(delta, desired)
+		super()
 		return
 	for owner_id in _rim_parts:
 		shape_owner_set_disabled(owner_id, true)
-	super(delta, desired)
+	super()
 	for owner_id in _rim_parts:
 		shape_owner_set_disabled(owner_id, false)
 
@@ -335,11 +344,31 @@ func _roam(to_ball: Vector3) -> Vector3:
 	if distance < 0.1:
 		return Vector3.ZERO
 	var toward := to_ball / distance
-	if distance > keep_far:
-		return toward * walk_speed
-	if distance < keep_near:
-		return -toward * walk_speed
-	return toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
+	var far_side := minf(keep_far, PackPressure.HOLD_M) if LandingBook.fight_cap() > 0 else keep_far
+	var go := toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
+	if distance > far_side:
+		go = toward * walk_speed
+	elif distance < keep_near:
+		go = -toward * walk_speed
+	var room := _waiting_room()
+	if room >= PackPressure.WAIT_M:
+		var near := clampf(keep_near, PackPressure.WAIT_M + 0.5, PackPressure.HOLD_M)
+		if attack_range >= PackPressure.WAIT_M + 1.0:
+			near = minf(near, attack_range - 0.5)
+		var own := WaitingPlaces.toward(self, _ball(), near, walk_speed)
+		if own != Vector3.INF:
+			go = own
+	return PackPressure.elbow_room(go, global_position, target, walk_speed, room)
+
+
+# Zero outside a big fight. One that strikes from close up comes in only while
+# it could be let in.
+func _waiting_room() -> float:
+	if LandingBook.fight_cap() <= 0:
+		return 0.0
+	if attack_range > 0.0 and attack_range < PackPressure.WAIT_M and _rest <= 0.0 and AttackBudget.may_come_in(self):
+		return attack_range - 0.5
+	return PackPressure.WAIT_M
 
 
 func break_attack() -> void:
@@ -392,6 +421,13 @@ func _physics_process(delta: float) -> void:
 			_turn_body(_aim_yaw, warn_seconds)
 
 
+# Work lasts one steering decision. Incoming knocks and windups still win.
+func work_at(spot: Vector3, machine: Vector3) -> void:
+	if phase == Phase.ROAM and not stunned() and rally_to(spot, 0.3):
+		_work_face = machine
+		_rest = maxf(_rest, 0.45)
+
+
 func _step_counter(delta: float, tick_dt: float) -> void:
 	_update_flash(delta)
 	if not _in_play() or target == null:
@@ -403,22 +439,26 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 	var to_ball := _flat_to_ball()
 	match phase:
 		Phase.ROAM:
-			var seek := _seek(to_ball)
+			var working := _work_face.is_finite()
+			var seek := _work_face - global_position if working else _seek(to_ball)
+			_work_face = Vector3.INF
 			if stunned():
 				_move(delta, Vector3.ZERO)
 			else:
-				var roam := Vector3.ZERO if open else (_haul(seek) if _hauling(seek) else _roam(seek))
+				var roam := Vector3.ZERO if open or working else (_haul(seek) if _hauling(seek) else _roam(seek))
 				if walk_speed > 0.0 and LandingBook.in_exit(global_position):
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
 				if _lod_horde_active and lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
+				if OnTheHook.holds(self):
+					roam = Vector3.ZERO
 				if _lod_horde_active and lod_tier == LodTier.MID:
 					_stride_goal = roam
 				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))
 				_strode()
 			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
-			if not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
+			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
 				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
 					_warn(seek)
 			else:
@@ -691,6 +731,9 @@ func reset_for_pool() -> void:
 	recover_left = 0.0
 	broken_by = ""
 	caught_live = 0
+	bounty_home = Vector3.INF
+	bounty_woken = false
+	bounty_met = false
 	_stride = Vector3.ZERO
 	_stride_goal = Vector3.ZERO
 	rotation = Vector3.ZERO

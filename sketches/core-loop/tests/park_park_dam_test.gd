@@ -37,7 +37,6 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
-const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const MAP := "park_dam"
@@ -49,7 +48,7 @@ const WAYMARKS := ["drop_in", "domes_camp", "landmark"]
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const ROLES := {"domes_camp": "online", "rim_cache": "reward", "bench_altar": "risk", "gallery_valve": "hidden"}
 const BEACON := [0, 575]
-const SIGHT_SHARE := 0.7
+const SIGHT_SHARE := 0.8
 # The marked line runs down the canal, 330 m east of the rim cache, so the graph's own sight rule cannot hold for that
 # pocket. _check_rim_cache_sight asks the same rule of the route the cache is seen from, the descent under the Eye.
 const OFF_LINE_SIGHT := ["rim_cache", "sight"]
@@ -61,11 +60,11 @@ const UNSTAMPED_OK := ["kicker", "anchor_field"]
 # ground by tools/blender/park/dam_dressing.py.
 const DRESSED := {
 	"window_shelf": "flume_bent_32", "window_west_shelf": "flume_bent_32", "race_shelf": "flume_bent_32",
-	"sluice_terrace": "flume_bent_32", "outfall_foot": "flume_bent_32", "outfall_drum": "flume_bent_32",
-	"outfall_spur": "flume_bent_32", "outfall_crown": "flume_bent_32", "west_break": "flume_bent_32",
+	"sluice_terrace": "flume_bent_32",
+	"west_break": "flume_bent_32",
 	"west_saddle": "flume_bent_32", "pump_yard_shelf": "flume_bent_32", "intake_headworks": "intake_headworks",
 	"toe_apron": "scatter", "powerhouse_roof_ramp": "scatter", "dam_face_quarter": "scatter",
-	"gate_row_apron": "scatter", "east_rim_bench": "scatter", "corkscrew_slot": "slot_canyon_flow",
+	"gate_row_apron": "scatter", "east_rim_bench": "scatter",
 	"slot_fin_east": "dam_slot_fin_east", "slot_fin_far": "dam_slot_fin_far", "corkscrew_step": "dam_corkscrew_step",
 	"eye_fin_west": "dam_eye_fin_west", "eye_fin_east": "dam_eye_fin_east", "the_eye": "dam_the_eye",
 	"eye_mouth": "dam_eye_mouth", "eye_chute_west": "dam_eye_chute_west", "eye_chute_east": "dam_eye_chute_east",
@@ -76,8 +75,8 @@ const DRESSED := {
 	"service_ledge": "dam_service_ledge", "lobber_ledge": "dam_lobber_ledge", "tailwater_bar": "dam_tailwater_bar",
 	"pipeline_bridge": "dam_pipeline_bridge", "tailwater_window": "tailwater_window", "canal_lips": "dam_canal_lips",
 	"east_abutment": "dam_east_abutment", "eye_fall_spire_west": "dam_eye_fall_spire_west",
-	"apron_kicker": "dam_apron_kicker", "plunge_pool": "dam_plunge_pool", "powerhouse": "dam_powerhouse",
-	"toe_vent_pits": "dam_toe_vent_pits", "crest_rail": "dam_crest_rail", "intake_deck": "dam_intake_deck",
+	"apron_kicker": "dam_apron_kicker", "plunge_pool": "dam_plunge_pool",
+	"crest_rail": "dam_crest_rail", "intake_deck": "dam_intake_deck",
 	"intake_chute": "dam_intake_chute", "headrace": "dam_headrace", "headrace_step_1": "dam_headrace_step_1",
 	"headrace_drop_1": "dam_headrace_drop_1", "headrace_step_2": "dam_headrace_step_2",
 	"headrace_drop_2": "dam_headrace_drop_2", "eye_fin_far": "dam_eye_fin_far"}
@@ -106,8 +105,9 @@ func _run() -> void:
 	var cells = ParkGraph.read(BAKED + "/graph.bin")
 	var misses := pins(park, lines, graph, cells)
 	t.check("stage pins hold", misses.is_empty(), "\n".join(misses))
-	_check_rim_zip()
-	_check_powerhouse_terminal(park)
+	_check_cable_rides()
+	_check_gallery(park)
+	t.check("no cable on the ground leads to a lock", not park.has("cable_rows"))
 	_check_rim_cache_sight(park)
 
 	# Plants: each change must turn the pins red.
@@ -139,7 +139,7 @@ func _run() -> void:
 	planted = park.duplicate(true)
 	for row in planted["park_rows"]:
 		if row["id"] == "toe_vent_pits":
-			row["at"] = [180, 430]
+			row["at"] = [172, 440]
 	var vent_misses := pins(planted, lines, graph, cells)
 	t.check("planted vent corner fails corridor clearance", vent_misses.any(func(miss): return String(miss).begins_with("toe_vents_wake corridor clearance:")), str(vent_misses))
 	var closed_cells = ParkGraph.read(BAKED + "/graph.bin")
@@ -196,39 +196,41 @@ static func _seen_from_descent(at: Vector2, ground: Callable) -> int:
 	return seen
 
 
-func _check_powerhouse_terminal(park: Dictionary) -> void:
-	var rows: Array = park.cable_rows.filter(func(row): return row.id == "powerhouse_cable")
-	if not t.eq("one powerhouse cable", rows.size(), 1):
-		return
+# Whoever turns the valve sees the door sink and the cache stand behind it, all on the one level ledge.
+func _check_gallery(park: Dictionary) -> void:
 	var ground := ParkGround.ground(MAP)
-	var route := ConduitCable.route(rows[0], Vector2(BEACON[0], BEACON[1]), park.cable_rows.size(), ground)
-	t.check("all four powerhouse casting corners sit in the terrace", _terminal_seated(route, ground))
-	var end := route[-1]
-	var eroded := func(x: float, z: float) -> float:
-		return ground.call(x, z) - (1.0 if x > end.x + 0.5 else 0.0)
-	t.check("losing the downhill corner exposes the casting", not _terminal_seated(route, eroded))
+	var valve: Dictionary = park.contraption_rows.filter(func(row): return row.id == "gallery_valve")[0]
+	t.check("the gallery's cache stands behind its door, in sight of the valve", _gallery_seen(valve, ground))
+	var fallen := valve.duplicate(true)
+	fallen.cache.at = [-196, 548]
+	t.check("a cache at the foot of the ledge fails", not _gallery_seen(fallen, ground))
 
 
-static func _terminal_seated(route: PackedVector2Array, ground: Callable) -> bool:
-	var end := route[-1]
-	var footing: float = ground.call(end.x, end.y) - ConduitCable.CAST_BURY_M
-	var corners := {}
-	for v in ConduitCable.cable_mesh(route, ground).get_faces():
-		if is_equal_approx(v.y, footing) and Vector2(v.x, v.z).distance_to(end) < ConduitCable.CASTING.x:
-			if v.y > ground.call(v.x, v.z):
+static func _gallery_seen(valve: Dictionary, ground: Callable) -> bool:
+	var from := Vector2(valve.at[0], valve.at[1])
+	var door := Vector2(valve.door.at[0], valve.door.at[1])
+	var cache := Vector2(valve.cache.at[0], valve.cache.at[1])
+	var level: float = ground.call(from.x, from.y)
+	for spot: Vector2 in [door, cache]:
+		for step in 11:
+			var at := from.lerp(spot, step / 10.0)
+			if absf(ground.call(at.x, at.y) - level) > 1.0:
 				return false
-			corners[v] = true
-	return corners.size() == 4
+	return from.distance_to(cache) < 30.0 and from.distance_to(cache) > from.distance_to(door) and (door - from).normalized().dot((cache - from).normalized()) > 0.97
 
 
 # A clear cable end can still send the hanging ball through the fin above the apron.
-func _check_rim_zip() -> void:
-	var cables := ParkMap.new(PARK).contraptions.filter(func(c): return c.id == "rim_zip")
-	if not t.eq("one rim zip", cables.size(), 1):
+func _check_cable_rides() -> void:
+	var cables := ParkMap.new(PARK).contraptions.filter(func(c): return c.kind == "cable")
+	if not t.eq("three cable rides", cables.map(func(c): return c.id), ["rim_zip", "ledge_cable", "bend_cable"]):
 		return
 	var ground := ParkGround.ground(MAP)
+	for ride: Dictionary in cables:
+		# A hung ring is out of a rolling ball's reach: only the hook takes it, up in the air.
+		if not ride.get("hung", false):
+			t.check("%s carries a rolling ball clear of the ground from end to end" % ride.id, _rim_clear(ride, ground))
+		t.check("%s is drawn as a rope" % ride.id, ride.has("sag_m"))
 	var cable: Dictionary = cables[0]
-	t.check("the rim zip carries a rolling ball over the entire ridge", _rim_clear(cable, ground))
 	var low: Dictionary = cable.duplicate()
 	low.to.y = ground.call(low.to.x, low.to.z) + 4.4
 	t.check("a cable that only clears on the ideal line fails under gravity", not _rim_clear(low, ground))
@@ -248,10 +250,13 @@ static func _rim_clear(cable: Dictionary, ground: Callable) -> bool:
 		start.y = ground.call(start.x, start.z) + Tuning.RADIUS
 		var ride = RideRail.line("grapple_line", start, end, cable.floor, cable.floor)
 		var steps := ceili(start.distance_to(end) / 0.5)
+		# A ball that starts on a level ledge rolls on it to the edge, whatever the line does.
+		var on_ledge := true
 		for i in range(1, steps + 1):
 			var elapsed: float = ride.flight * i / steps
 			var p: Vector3 = ride.point_at(elapsed) - Vector3.UP * (fall_per_s * elapsed)
-			if p.y < ground.call(p.x, p.z) + Tuning.RADIUS - 0.01:
+			on_ledge = on_ledge and absf(ground.call(p.x, p.z) - start.y + Tuning.RADIUS) < 0.05
+			if not on_ledge and p.y < ground.call(p.x, p.z) + Tuning.RADIUS - 0.01:
 				return false
 	return true
 

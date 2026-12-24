@@ -3,30 +3,58 @@ extends Node
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
+
+# The one card the screen holds besides the job line. A higher rank takes it from a lower one,
+# whose owner sees holds() turn false and takes its words down.
+enum Rank { NOTE, EVENT, FIND, LINE, TEACH, STAGE, STORY, BOSS, VICTORY }
 
 const SETTLE := 2.0
 const FIND_HOLD := WhyCallout.CALM_SECONDS
 const ASK_WINDOW := 0.3
+const RIDE_TAIL := 1.0
+# A ball thrown or flying this long, or one just hit, has the player steering: nothing new comes up
+# but a danger warning or a boss.
+const FLIGHT_S := 0.35
+const FLIGHT_MPS := 8.0
+const HIT_S := 1.0
+# The crowd score also counts the stage's clock, running events and machines far off, and only lets
+# go below its release line: with no machine within NEAR_M of the ball for CLEAR_S it is no fight.
+const NEAR_M := 60.0
+const CLEAR_S := 5.0
+
+# Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
+# so no frame is ever drawn with both.
+signal lost(key: String)
 
 var _sources: Array[Callable] = []
 var opening_line := Callable()
 var _starter := ""
 var _combat := false
+var _clear_for := 0.0
 var _fights := {}
 var _quiet_for := INF
 var _combat_quiet := INF
 var _waiting: Array[String] = []
 var _firsts := {}
 var _holder := ""
+var _rank := Rank.NOTE
 var _clock := 0.0
 var _asked := {}
 var _flow = null
+var _rides := {}
+var _ride_tail := 0.0
+var _ctx = null
+var _flying := 0.0
+var _hit := 0.0
 
 
 func setup(ctx) -> void:
 	name = "ScreenBusy"
+	add_to_group(ScreenCards.OWNER)
 	_flow = ctx.flow
+	_ctx = ctx
 	var events = ctx.events
 	# The reveal and its codex card can request the screen in the very
 	# same signal that grants the part, before the deal has closed.
@@ -37,15 +65,22 @@ func setup(ctx) -> void:
 	events.fight_phase_changed.connect(func(id: String, _phase: int, _phases: int): _fights[id] = true)
 	events.boss_arena_entered.connect(func(): _fights["boss"] = true)
 	events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): _fights.erase(kind))
-	events.boss_defeated.connect(func(): _fights.erase("boss"))
+	# A boss has the arena to itself and names its phases after itself: its fall ends every fight.
+	events.boss_defeated.connect(func(): _fights.clear())
 	events.beacon_unsealed.connect(func(_stage: int): fight_over())
 	events.run_started.connect(func(_class_id: String): fight_over(); drop_all(); _combat_quiet = INF)
-	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF)
+	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF; _rides.clear())
 	events.stage_content_cleared.connect(func(reason: String):
+		# The park goes, and whatever carried the ball in it goes too, without saying so.
+		_rides.clear()
 		if reason != "arena_retry":
 			_fights.clear())
 	events.run_ended.connect(func(_won: bool): drop_all())
-	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0)
+	# A run left in the middle of a boss fight ends that fight.
+	events.flow_changed.connect(func(state: String):
+		if state == "title":
+			fight_over())
+	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S)
 
 
 func add_source(source: Callable) -> void:
@@ -58,7 +93,19 @@ func fight_over() -> void:
 
 
 func fighting() -> bool:
-	return _combat or not _fights.is_empty() or WhyCallout.warden_fight_live(_flow)
+	return _combat and _clear_for < CLEAR_S or not _fights.is_empty() or WhyCallout.warden_fight_live(_flow)
+
+
+func _machine_near() -> bool:
+	var player = _ctx.get("player") if _ctx != null else null
+	if not is_instance_valid(player) or not is_inside_tree():
+		return true
+	var at: Vector3 = player.shown_position()
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if node is Node3D and not (node.has_method("is_dead") and node.is_dead()) \
+				and Vector2(node.global_position.x - at.x, node.global_position.z - at.z).length() <= NEAR_M:
+			return true
+	return false
 
 
 func combat_quiet() -> float:
@@ -71,8 +118,42 @@ func calm_for(hold: float) -> bool:
 	return not fighting() and _combat_quiet >= hold
 
 
+# Something carries the player (a water tube, a trough, a line, the water over the dam): from the way
+# in until RIDE_TAIL after the way out only danger speaks. Cards wait and come afterwards, in the order
+# they were asked for.
+func ride(key: String, on: bool) -> void:
+	if on:
+		_rides[key] = true
+		_hush()
+	elif _rides.erase(key):
+		_ride_tail = RIDE_TAIL
+
+
+func riding() -> bool:
+	return _carried() or _ride_tail > 0.0
+
+
+func _carried() -> bool:
+	return not _rides.is_empty() or _flow != null and _flow.has_method("ride_carrying") and _flow.ride_carrying()
+
+
+# A ride, or a big enemy still falling: nothing new comes up and what is up steps down.
+func held_back() -> bool:
+	if riding():
+		return true
+	return is_inside_tree() and get_tree().get_nodes_in_group(ScreenCards.FALLING).any(func(node): return node.falling())
+
+
+func _hush() -> void:
+	if _holder == "":
+		return
+	var before := _holder
+	_holder = ""
+	lost.emit(before)
+
+
 func busy() -> bool:
-	if fighting():
+	if fighting() or held_back() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
 		return true
 	for source in _sources:
 		if source.is_valid() and source.call():
@@ -104,12 +185,63 @@ func ready(key: String) -> void:
 	_asked[key] = _clock
 
 
-func may_show(key: String, hold := SETTLE) -> bool:
+# Waiting costs nothing here: what is up stays, and what is due comes once the ball is down.
+func settling() -> bool:
+	return _flying >= FLIGHT_S or _hit > 0.0
+
+
+func _not_now(rank: Rank) -> bool:
+	return settling() and rank < Rank.BOSS
+
+
+# Takes the card now: nothing waits for quiet, and only a higher rank holds it off.
+func claim(key: String, rank: Rank) -> bool:
+	if held_back() or key != _holder and (_not_now(rank) or _holder != "" and rank <= _rank):
+		return false
+	var before := _holder
+	_waiting.erase(key)
+	_holder = key
+	_rank = rank
+	if before != "" and before != key:
+		lost.emit(before)
+	return true
+
+
+# The lowest claim: anything else on screen holds it off and may take it away.
+func claim_note(key: String) -> bool:
+	return claim(key, Rank.NOTE)
+
+
+# Signs and labels in the world wait with the cards, and behind the boss's trophy.
+func signs_wait() -> bool:
+	return held_back() or trophy_up()
+
+
+# The finds' names at the gates make way for this alone: the choice is made while the water carries the ball.
+func trophy_up() -> bool:
+	return _holder != "" and _rank == Rank.VICTORY
+
+
+# Whether a claim at this rank would be given the card now.
+func open_to(key: String, rank: Rank) -> bool:
+	return not held_back() and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))
+
+
+func holds(key: String) -> bool:
+	return _holder == key
+
+
+# Something asked for the screen lately and has not had it.
+func card_waiting() -> bool:
+	return _waiting.any(func(key): return _clock - float(_asked.get(key, -1000.0)) <= ASK_WINDOW)
+
+
+func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 	_asked[key] = _clock
 	if key == _holder:
 		return true
 	request(key)
-	if _holder != "" or not settled(hold):
+	if (_holder != "" and rank <= _rank) or not settled(hold):
 		return false
 	# Let a line finish without restarting the combat quiet clock.
 	var starter := _starter != "" and (key == "find:" + _starter or key == "part:" + _starter)
@@ -120,20 +252,12 @@ func may_show(key: String, hold := SETTLE) -> bool:
 			break
 		if _clock - float(_asked.get(older, -1000.0)) <= ASK_WINDOW:
 			return false
-	_waiting.erase(key)
-	_holder = key
-	return true
+	return claim(key, rank)
 
 
-func take(key: String) -> bool:
+func take(key: String, rank := Rank.FIND) -> bool:
 	_asked[key] = _clock
-	if key == _holder:
-		return true
-	if _holder != "":
-		return false
-	_waiting.erase(key)
-	_holder = key
-	return true
+	return claim(key, rank)
 
 
 func done(key: String) -> void:
@@ -164,6 +288,10 @@ func drop_all() -> void:
 	_waiting.clear()
 	_asked.clear()
 	_firsts.clear()
+	_rides.clear()
+	_ride_tail = 0.0
+	_flying = 0.0
+	_hit = 0.0
 	_holder = ""
 
 
@@ -187,6 +315,16 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_clock += delta
+	_ride_tail = RIDE_TAIL if _carried() else maxf(0.0, _ride_tail - delta)
+	_hit = maxf(0.0, _hit - delta)
+	var player = _ctx.get("player") if _ctx != null else null
+	# Only a run has a ball in flight: one left mid-air behind the menus is not.
+	var thrown: bool = _flow != null and _flow.has_method("in_play") and _flow.in_play() and is_instance_valid(player) \
+		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
+	_flying = _flying + delta if thrown else 0.0
+	_clear_for = 0.0 if _machine_near() else _clear_for + delta
+	if held_back():
+		_hush()
 	var tree := get_tree() if is_inside_tree() else null
 	if busy() or WhyCallout.threat_live(tree):
 		_quiet_for = 0.0

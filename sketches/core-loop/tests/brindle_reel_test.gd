@@ -61,13 +61,19 @@ func _stagger_by_rams(hull) -> int:
 	return rams
 
 
-# Breaks the live phase's chunk: a crack in one opening, the shatter in the next.
+# Two openings can scratch him. The machine still has to finish the phase.
 func _break_chunk(hull) -> void:
 	await _stagger_by_rams(hull)
 	await _hit(hull, "ram", RAM_FORCE)
 	_advance(BossPosture.STAGGER_SECONDS + 0.1)
 	await _stagger_by_rams(hull)
+	var phase: int = _boss.phase
 	await _hit(hull, "ram", RAM_FORCE)
+	_report("hull cannot take the machine's chunk", phase == _boss.phase, str(_boss.phase))
+	for i in _boss.works.QUOTAS[phase] - _boss.works.hits:
+		_boss.works.score(_boss.phase, _boss.ship.global_position)
+	_boss.advance(DT)
+	await physics_frame
 
 
 func _reel_pickups() -> Array:
@@ -99,6 +105,9 @@ func _check_reprise_preview() -> void:
 		while commit_idx < _commits.size():
 			var row: Dictionary = _commits[commit_idx]
 			commit_idx += 1
+			# Crates fly between the rings. Only a ring leads or answers a ring.
+			if not String(row["id"]).begins_with("slag_ring_"):
+				continue
 			if lead_at < 0.0:
 				lead_at = float(row["at"])
 				lead_warn = float(row["warn"])
@@ -152,8 +161,12 @@ func _run_hook_brace_probe(plant: String) -> Dictionary:
 	if anim != null:
 		anim.animation_started.connect(on_anim_started)
 	var centre: Vector3 = _boss.arena.global_position
-	var inward := Vector3(centre.x - ship.global_position.x, 0.0, centre.z - ship.global_position.z).normalized()
-	var bait: Vector3 = ship.global_position + inward * 12.0
+	# A mast stands between him and the ball, so no lane to the wall lies on it: the only run that stops short.
+	var out: Vector3 = _boss.arena.dir(deg_to_rad(_boss.arena.MAST_ANGLES[0]))
+	var stand: Vector3 = centre + out * (Rules.CHARGE_STOP_R - 1.0)
+	stand.y = _boss.arena.ground(stand)
+	ship.move_to(stand, -out)
+	var bait: Vector3 = stand - out * 28.0
 	bait.y = _boss.arena.ground(bait) + Tuning.RADIUS + 0.05
 	var cue_idx := _cues.size()
 	var commit_idx := _commits.size()
@@ -181,6 +194,10 @@ func _run_hook_brace_probe(plant: String) -> Dictionary:
 		while commit_idx < _commits.size():
 			var row: Dictionary = _commits[commit_idx]
 			commit_idx += 1
+			# The bank can boil during the lead. Only hull warnings
+			# count as a lead or a hook for the brace clock.
+			if row["id"] not in ["charge", "charge_wall"]:
+				continue
 			if not lead_seen:
 				lead_seen = true
 			elif hook_commit_at < 0.0:

@@ -9,7 +9,19 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway relief and pressure works",
-    "recipe": "Turn copper housings around a nine-vane impeller. Recess an illuminated intake deep in the dam, frame it with angled ribs and a pressure header, then divide the chutes into staggered streams with flared impact crowns and receiving channels."
+    "recipe": "At each gate of the arch dam, wrap two aerated shells around a jet on a ballistic arc. Seat the runout on the baked bed. Place camera-facing mist puffs around each impact ring."
+   }
+  },
+  {
+   "id": "spillway_sluice_mouth",
+   "path": "res://assets/models/park/spillway_sluice_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway relief and pressure works",
+    "recipe": "tools/blender/park/sluice_mouth.py: the slope behind the middle gate as one sheet of poured concrete on the baked ground, with torn bars, side frames and a lintel let into it."
    }
   },
   {
@@ -33,18 +45,19 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway seep gardens and spray",
-    "recipe": "Group drooping leaves and flower spikes on the wet banks, prickly pear and straw on dry shelves, and fans of windblown spray around each impact."
+    "recipe": "Group drooping leaves and flower spikes on the wet banks, prickly pear and straw on dry shelves, and three wisps above the cool bank."
    }
   },
   {
-   "id": "spillway_canyon.png",
-   "path": "res://assets/park/spillway_canyon.png",
+   "id": "spillway_cloud.png",
+   "path": "res://assets/park/spillway_cloud.png",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
    "provenance": {
-    "source": "Original procedural Spillway canyon panorama",
-    "recipe": "Three relief layers and a sunlit sky in four 2048 by 256 bands. Chisel mesa profiles using wind-cut ridges, shadowed gullies and stepped strata. Project each layer at a separate distance across the dam bays."
+    "source": "Original periodic turbulence fields",
+    "recipe": "Three independent channels of wrapped cubic noise. Sum six octaves starting at eight cells per tile with 0.61 persistence and encode a standard deviation of 44 levels around 127."
    }
   }
  ]

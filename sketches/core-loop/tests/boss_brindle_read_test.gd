@@ -9,7 +9,7 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 # Brindle's fight reads on the same plate, ring and audio as a Warden's. In the arena,
 # entered through the spine's own seam (flow.enter_boss), the HUD mounts the boss plate on
 # his hull: his name from the boss_arena_entered row, four pips, the guard bar following the
-# posture; a gun presses the bar; rams stagger him (the bar becomes the stagger's time and
+# posture; a gun presses the bar; returned loads stagger him (the bar becomes the stagger's time and
 # the glyph is "open"); a crack and a shatter take a pip; the ground ring follows the hull;
 # the stagger chord plays; and the run log files nothing under a stage's Warden row.
 #
@@ -95,37 +95,38 @@ func _run() -> void:
 	# His hull's hits take the posture phrase's note, as a Warden's do.
 	_report("the hull's hits are heard as the posture fight", _game.presentation.audio._on_posture_fight(hull), "")
 
-	# The ring is on the hull and follows its chunks.
-	var ring = hull.get_node_or_null("WardenRing")
+	# The plate says what is left of him, and only that; the guard is told by the mark on his hull.
 	await physics_frame
-	_report("the ring follows the hull", ring != null and ring.active() and ring.lit_count() == 4,
-		"ring %s, lit %d" % [ring != null, ring.lit_count() if ring != null else -1])
+	_report("a full boss reads full however far its guard is broken", plate.health() == 1.0 and plate.guard() > 0.0 and plate.open_left() == 0.0,
+		"health %.2f, guard %.2f, open %.2f" % [plate.health(), plate.guard(), plate.open_left()])
 
-	# Rams stagger him: the bar is the stagger's time, the glyph the open one, a chord plays.
+	# Returning his haul opens the cockpit and sounds the stagger chord.
 	var chords_before := _chords()
-	var rams := 0
-	while not _boss.staggered() and rams < 6:
-		await _hit(hull, "ram", RAM_FORCE)
-		rams += 1
+	_boss.works.score(1, _boss.works.mouth())
+	await physics_frame
 	_report("stagger shows on the plate", _boss.staggered() and plate.glyph_id() == "open" and plate.bar_color() == BossPlate.bar_color_for(true)
-			and absf(plate.bar_fraction() - hull.stagger_left() / BossPosture.STAGGER_SECONDS) < 0.001 and ring.open_now(),
-		"%d rams, glyph %s, bar %.3f" % [rams, plate.glyph_id(), plate.bar_fraction()])
+			and absf(plate.bar_fraction() - hull.stagger_left() / BossPosture.STAGGER_SECONDS) < 0.001 and plate.open_left() > 0.0 and plate.guard() == 0.0,
+		"glyph %s, bar %.3f" % [plate.glyph_id(), plate.bar_fraction()])
 	_report("the stagger chord plays", _chords() > chords_before, "posture_changed cues %d -> %d" % [chords_before, _chords()])
 
-	# A contact in the opening cracks the chunk; the next opening's contact shatters it.
+	# The load took one piece off the bar. A contact in the opening cracks the next one; only another load takes it.
+	_report("one load takes one piece", _filled(plate) == 3 and plate.pips().size() == 4, "%d of %d" % [_filled(plate), plate.pips().size()])
 	await _hit(hull, "ram", RAM_FORCE)
-	var cracked: bool = plate.pips()[3]["cracked"]
+	var cracked: bool = plate.pips()[2]["cracked"]
 	for _i in int(ceil((BossPosture.STAGGER_SECONDS + 0.1) / DT)):
 		Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 40.0)
 		_boss.advance(DT)
-	rams = 0
-	while not _boss.staggered() and rams < 6:
+	for i in 6:
 		await _hit(hull, "ram", RAM_FORCE)
-		rams += 1
-	await _hit(hull, "ram", RAM_FORCE)
+	_report("ramming the closed hull never banks a stagger", not _boss.staggered() and _boss.posture() == 0.0, str(_boss.posture()))
+	_report("hull contact alone cannot finish the phase", _boss.chunks_left() == 4 and _filled(plate) == 3, str(_boss.chunks_left()))
+	for i in _boss.works.QUOTAS[1] - _boss.works.hits:
+		_boss.works.score(_boss.phase, _boss.works.mouth())
 	await physics_frame
-	_report("chunk loss updates the count", cracked and _boss.chunks_left() == 3 and _filled(plate) == 3 and ring.lit_count() == 3,
-		"cracked mark %s, %d chunks, %d pips filled, %d arcs lit" % [cracked, _boss.chunks_left(), _filled(plate), ring.lit_count()])
+	await physics_frame
+	# His health keeps the count of the phases. The bar is whole again and counts the hits of the new one.
+	_report("chunk loss updates the count", cracked and _boss.chunks_left() == 3 and _filled(plate) == 4 and is_equal_approx(plate.health(), 0.75),
+		"cracked mark %s, %d chunks, %d pips filled, health %.2f" % [cracked, _boss.chunks_left(), _filled(plate), plate.health()])
 
 	# Nothing is filed under a stage's Warden row.
 	var posture_rows := 0

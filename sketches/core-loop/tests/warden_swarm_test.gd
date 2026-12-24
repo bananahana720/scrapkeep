@@ -4,17 +4,14 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Caisson := preload("res://src/combat/caisson_fight.gd")
 
 # KF3 (wardens/swarm.md sections 3 and 4): the swarm's two mountings through its driver,
 # src/combat/warden_swarm.gd, in a stepped headless fight on the alpha table, counted in
 # physics frames. The driver is loaded by path so this file compiles before it exists.
 #
-# headframe (stage 3): the hive dwells 4 s low and 4 s high and moves 30 m in 2 s each way;
-# the pulse fires at the end of each dwell and a charge starts only in a dwell; a stagger
-# drops the hive to the collar within 1.0 s and the cycle resumes from the low dwell when the
-# stagger ends; a ball latched through the rise leaves the stop with at least 12 m/s upward
-# and the hoist_ride fact fires; the snip (the swarm's shrug on the pulse) changes a latched
-# ball's velocity by the pulse lift and nothing else.
+# headframe (stage 3): with no skips in its row the hive has no machine and fights as any Warden
+# (the Pit's own hoist is pit_fight_test's).
 # sinkhole (stage 4, brood): each chunk lost raises the pool floor 5 m behind a pool_swell
 # telegraph; no step rises while the ball is grounded on the pool, except the 6 s lift
 # fallback, which leaves planar speed within 1 percent; the lamp guard's last kill by a
@@ -22,20 +19,11 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 # A park-style spawn (spec "harpoon_anchor": true, family swarm) loads the driver itself.
 
 const DRIVER_PATH := "res://src/combat/warden_swarm.gd"
-const DWELL := 4.0
-const MOVE := 2.0
-const RISE := 30.0
-const BRAKE_LIMIT := 1.0
-# Frames a dwell may run long: it waits on its pulse, which the warden's float clocks can
-# land up to three ticks after the window (warden_swarm.gd charge_allowed).
-const DWELL_SLACK := 3
-const THROW_MIN := 12.0
 const POOL_STEP := 5.0
 const SWELL := 2.0
 const POOL_RISE := 3.0
 const HOLD_FALLBACK := 6.0
 const RACK_POSTURE := 25.0
-const LIFT := 10.0
 # The smash's hit-stop slows game time for a few frames, so a swell counted in frames right
 # after a real smash runs a little long; telegraph_timing_swarm_test holds it to one tick.
 const SLOW_TOLERANCE := 0.1
@@ -224,198 +212,16 @@ func _headframe() -> void:
 		await _end()
 		return
 	_pick_side()
-	await _hoist_cycle(driver)
-	await _brake_drop(driver)
-	await _ride(driver)
-	await _snip(driver)
-	await _end()
-
-
-# Two full cycles: dwell and move lengths by run of frames, the travel, and where each charge and pulse falls.
-func _hoist_cycle(driver) -> void:
-	var stand := _ground(_warden.home + _out * 14.0)
-	var classes: Array = []
-	var top := 0.0
 	var pulses: int = _warden.pulses
-	var charging: bool = _warden._charging
-	var pulse_phases: Array = []
-	var charge_phases: Array = []
-	for i in _ticks(2.0 * (2.0 * (DWELL + MOVE)) + 0.5):
-		_player.reset_to(stand)
+	var moved := 0.0
+	for i in _ticks(8.0):
+		_player.reset_to(_ground(_warden.home + _out * 14.0))
 		_quiet()
 		await physics_frame
-		var y := _offset()
-		top = maxf(top, y)
-		classes.append(0 if y < 0.01 else (2 if y > RISE - 0.01 else 1))
-		if _warden.pulses > pulses:
-			pulses = _warden.pulses
-			pulse_phases.append(float(driver.clock))
-		if _warden._charging and not charging:
-			charge_phases.append(float(driver.clock))
-		charging = _warden._charging
-	var runs := _runs(classes)
-	var lows := []
-	var highs := []
-	var moves := []
-	for i in range(1, runs.size() - 1):
-		var run: Array = runs[i]
-		(lows if run[0] == 0 else (highs if run[0] == 2 else moves)).append(run[1])
-	if not runs.is_empty() and runs[0][0] == 0:
-		lows.push_front(runs[0][1])
-	var ok_low := lows.size() >= 2 and lows.all(func(n): return absi(n - _ticks(DWELL)) <= DWELL_SLACK)
-	var ok_high := highs.size() >= 2 and highs.all(func(n): return absi(n - _ticks(DWELL)) <= DWELL_SLACK)
-	var ok_move := moves.size() >= 3 and moves.all(func(n): return absi(n - _ticks(MOVE)) <= 2)
-	_report("headframe: dwells 4 s low and 4 s high, moves 30 m in 2 s each way", ok_low and ok_high and ok_move
-			and absf(top - RISE) < 0.01,
-		"low runs %s, high runs %s, move runs %s frames (dwell %d, move %d), top %.2f m" % [lows, highs, moves,
-			_ticks(DWELL), _ticks(MOVE), top])
-	var at_end := pulse_phases.size() >= 3 and pulse_phases.all(func(p): return _near_any(p, [DWELL, 2.0 * DWELL + MOVE], 1.5))
-	_report("headframe: the pulse fires at the end of each dwell", at_end,
-		"pulses at hoist clock %s (dwells end at %.1f and %.1f)" % [pulse_phases, DWELL, 2.0 * DWELL + MOVE])
-	var in_dwell := charge_phases.size() >= 3 and charge_phases.all(func(p): return _near_any(p, [DWELL - 2.0, 2.0 * DWELL + MOVE - 2.0], 1.5))
-	_report("headframe: a charge starts only in a dwell, 2 s before its end", in_dwell, "charges at hoist clock %s" % [charge_phases])
-
-
-func _near_any(value: float, marks: Array, ticks: float) -> bool:
-	for mark in marks:
-		if absf(value - float(mark)) <= ticks * _tick():
-			return true
-	return false
-
-
-# [class, frames] runs.
-func _runs(classes: Array) -> Array:
-	var runs := []
-	for c in classes:
-		if runs.is_empty() or runs[-1][0] != c:
-			runs.append([c, 0])
-		runs[-1][1] += 1
-	return runs
-
-
-# Stagger at the high dwell: the hive lands within 1.0 s, stays at the collar for the stagger,
-# and the low dwell after it lasts DWELL before the next rise.
-func _brake_drop(driver) -> void:
-	var stand := _ground(_warden.home + _out * 14.0)
-	var guard := 0
-	while _offset() < RISE - 0.01 and guard < _ticks(14.0):
-		_player.reset_to(stand)
-		_quiet()
-		await physics_frame
-		guard += 1
-	await _frames(_ticks(0.5))
-	var opened := -1
-	var landed := -1
-	await _fill()
-	opened = Engine.get_physics_frames()
-	var stayed := true
-	var stagger_ticks := 0
-	while is_instance_valid(_warden) and _warden.staggered() and stagger_ticks < _ticks(10.0):
-		_player.reset_to(stand)
-		await physics_frame
-		stagger_ticks += 1
-		if landed < 0 and _offset() <= 0.01:
-			landed = Engine.get_physics_frames()
-		elif landed >= 0:
-			stayed = stayed and _offset() <= 0.01
-	var drop_s := float(landed - opened) * _tick() if landed >= 0 else INF
-	_report("headframe: a stagger drops the hive to the collar within 1.0 s", drop_s <= BRAKE_LIMIT and stayed,
-		"landed %.3f s after the stagger opened, stayed at the collar %s, stagger %.2f s" % [drop_s, stayed, stagger_ticks * _tick()])
-	var low := 0
-	while _offset() <= 0.01 and low < _ticks(10.0):
-		_player.reset_to(stand)
-		_quiet()
-		await physics_frame
-		low += 1
-	_report("headframe: the cycle resumes from the low dwell when the stagger ends", absi(low - _ticks(DWELL)) <= 2,
-		"rose %d frames after the stagger ended (dwell %d)" % [low, _ticks(DWELL)])
-
-
-# Latch in the low dwell on a grip cell off the body, hold the key through the rise: the stop
-# throws the ball upward and the hoist_ride fact fires.
-func _ride(_driver) -> void:
-	var script = _driver_script()
-	_warden.set_mount_driver(script.new())
-	var driver = _warden.mount_driver
-	_warden.hardpoints = [_out * 6.0 + Vector3.UP * 3.0]
-	var stand := _ground(_warden.home + _out * 6.0)
-	for i in _ticks(1.0):
-		_player.reset_to(stand)
-		_quiet()
-		await physics_frame
-	_warden._pulse_clock = 0.0
-	_facts.clear()
-	_player.grapple_to(_warden.hardpoint_at(0), Vector3.UP, _warden)
-	_source.hold = {"harpoon_held": true}
-	var held_rise := 0
-	var dropped_vy := -INF
-	var drop_clock := -1.0
-	var was_held := false
-	for i in _ticks(DWELL + MOVE + 0.5):
-		_quiet()
-		await physics_frame
-		var held := _held()
-		if held and float(driver.clock) > DWELL and float(driver.clock) < DWELL + MOVE:
-			held_rise += 1
-		if was_held and not held:
-			drop_clock = float(driver.clock)
-			await physics_frame
-			dropped_vy = _player.body().linear_velocity.y
-			break
-		was_held = held
-	_source.hold = {}
-	var rides := _facts.filter(func(f): return f["kind"] == "hoist_ride").size()
-	_report("headframe: a ball latched through the rise leaves the stop with at least 12 m/s upward",
-		held_rise >= _ticks(MOVE) - 3 and absf(drop_clock - (DWELL + MOVE)) <= 2.0 * _tick() and dropped_vy >= THROW_MIN,
-		"held %d frames of the rise, line dropped at hoist clock %.3f (%s), upward %.2f m/s" % [held_rise, drop_clock,
-			_player.kit.line_end, dropped_vy])
-	_report("headframe: the hoist_ride fact fires on the ride", rides == 1, "%d hoist_ride facts" % rides)
-	await _frames(_ticks(1.5))
-
-
-func _held() -> bool:
-	var kit = _player.kit
-	return kit.hooked and kit.on_body and kit.anchor_body == _warden
-
-
-# At the high dwell a swinging ball latched on the grip cell is snipped on the pulse; its
-# velocity changes by the pulse lift (if the reach ring held it) and nothing else.
-func _snip(driver) -> void:
-	var guard := 0
-	while not (_offset() > RISE - 0.01 and float(driver.clock) < 2.0 * DWELL + MOVE - 2.5) and guard < _ticks(14.0):
-		_quiet()
-		await physics_frame
-		guard += 1
-	_warden._pulse_clock = _warden.PULSE_CYCLE
-	var hang: Vector3 = _warden.hardpoint_at(0) + Vector3.DOWN * 6.0
-	_player.reset_to(hang, _side * 6.0)
-	_player.grapple_to(_warden.hardpoint_at(0), Vector3.UP, _warden)
-	_source.hold = {"harpoon_held": true}
-	var shrugs: int = _warden.shrugs
-	var v_prev := Vector3.ZERO
-	var v_drop := Vector3.ZERO
-	var dropped := false
-	var lifted := false
-	for i in _ticks(4.0):
-		_quiet()
-		var v: Vector3 = _player.body().linear_velocity
-		await physics_frame
-		if not _held():
-			lifted = _warden.last_pulse_lifted
-			v_prev = v
-			v_drop = _player.body().linear_velocity
-			dropped = true
-			break
-	_source.hold = {}
-	var lift := LIFT if lifted else 0.0
-	var rise := v_drop.y - v_prev.y
-	var planar := Vector2(v_drop.x - v_prev.x, v_drop.z - v_prev.z).length()
-	# One tick of gravity is the only other change.
-	var gravity_tick: float = absf(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * _tick() * 4.0
-	_report("headframe: the snip changes a latched ball's velocity by the pulse lift only",
-		dropped and _warden.shrugs == shrugs + 1 and planar < 0.2 and absf(rise - lift) <= gravity_tick + 0.5,
-		"dropped %s, shrugs %d to %d, planar change %.3f m/s, vertical %+.2f m/s (lift %.1f)" % [dropped, shrugs,
-			_warden.shrugs, planar, rise, lift])
+		moved = maxf(moved, absf(_offset()))
+	_report("headframe: with no skips in its row the hive stands on the ground and fights as any Warden", moved < 0.01 and _warden.pulses > pulses
+			and not driver.machine_runs(), "moved %.2f m, %d pulses in 8 s" % [moved, _warden.pulses - pulses])
+	await _end()
 
 
 func _sinkhole() -> void:
@@ -494,7 +300,9 @@ func _lose_chunk() -> bool:
 	return _warden.chunks_left() == chunks - 1
 
 
-func _pool_step(driver, floor_y: float, _centre: Vector3) -> void:
+func _pool_step(driver, floor_y: float, centre: Vector3) -> void:
+	# A quarter of the bowl the layout draws where the caisson stands in one.
+	var step: float = Caisson.dish(Caisson.layout(_warden), centre).y / 4.0 if driver.caisson != null else POOL_STEP
 	_facts.clear()
 	var lost := await _lose_chunk()
 	var lost_frame := Engine.get_physics_frames()
@@ -506,20 +314,21 @@ func _pool_step(driver, floor_y: float, _centre: Vector3) -> void:
 		await physics_frame
 		if rose_at < 0 and float(driver.pool_floor) > start + 0.001:
 			rose_at = Engine.get_physics_frames()
-		if done_at < 0 and absf(float(driver.pool_floor) - (floor_y + POOL_STEP)) < 0.001:
+		if done_at < 0 and absf(float(driver.pool_floor) - (floor_y + step)) < 0.001:
 			done_at = Engine.get_physics_frames()
 	var swells := _facts.filter(func(f): return f["kind"] == "pool_swell").size()
-	_report("sinkhole: a chunk lost raises the pool floor 5 m behind a 2 s swell", lost and absf(target - (floor_y + POOL_STEP)) < 0.001
+	_report("sinkhole: a chunk lost raises the pool floor one step behind a 2 s swell", lost and absf(target - (floor_y + step)) < 0.001
 			and swells == 1 and rose_at > 0 and absf(float(rose_at - lost_frame) * _tick() - SWELL) <= SLOW_TOLERANCE
 			and done_at > 0 and absf(float(done_at - rose_at) * _tick() - POOL_RISE) <= SLOW_TOLERANCE,
 		"lost %s, floor %.2f to target %.2f (want %.2f), %d swells, rose %.3f s after the loss, took %.3f s" % [lost, start,
-			target, floor_y + POOL_STEP, swells, float(rose_at - lost_frame) * _tick(), float(done_at - rose_at) * _tick()])
+			target, floor_y + step, swells, float(rose_at - lost_frame) * _tick(), float(done_at - rose_at) * _tick()])
 	await _frames(_ticks(4.5))
 
 
 # Lose a chunk and stand the ball on the pool: the floor holds under it; after 6 s the fallback
 # lifts the ball straight up with planar speed kept, and the floor rises under the airborne ball.
 func _pool_hold(driver, floor_y: float, centre: Vector3) -> void:
+	var step: float = Caisson.dish(Caisson.layout(_warden), centre).y / 4.0 if driver.caisson != null else POOL_STEP
 	var lost := await _lose_chunk()
 	var stand := Vector3(centre.x, float(driver.pool_floor) + 1.0, centre.z)
 	_player.reset_to(stand)
@@ -554,9 +363,9 @@ func _pool_hold(driver, floor_y: float, centre: Vector3) -> void:
 			break
 	var share := absf(planar_after - planar_before) / maxf(planar_before, 0.001)
 	_report("sinkhole: no step rises while the ball is grounded on the pool", lost and under == 0
-			and absf(float(driver.pool_floor) - target) < 0.001 and absf(target - (floor_y + 2.0 * POOL_STEP)) < 0.001,
+			and absf(float(driver.pool_floor) - target) < 0.001 and absf(target - (floor_y + 2.0 * step)) < 0.001,
 		"lost %s, %d ticks rose under a grounded ball, floor %.2f of target %.2f (want %.2f)" % [lost, under, driver.pool_floor,
-			target, floor_y + 2.0 * POOL_STEP])
+			target, floor_y + 2.0 * step])
 	_report("sinkhole: the 6 s fallback lifts the ball with planar speed within 1 percent", lift_frame >= 0
 			and held_peak >= HOLD_FALLBACK - 2.0 * _tick() and planar_before > 2.0 and share <= 0.01,
 		"held %.2f s, lifted %s, planar %.3f to %.3f m/s (%.2f%%)" % [held_peak, lift_frame >= 0, planar_before, planar_after, share * 100.0])

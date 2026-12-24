@@ -52,9 +52,14 @@ func _stand(spot: Dictionary, row: Dictionary, sites: ParkSites) -> void:
 	var top := base + (0.0 if spot.get("foot", false) else float(row["size"][1]))
 	var a := Anchor.make(String(spot["set"]))
 	a.name = "WorldFx_%s_%s" % [spot["set"], row["id"]]
-	a.transform = Transform3D(Basis(Vector3.UP, ParkSites.yaw_toward(-f["run"])), Vector3(at.x, top + float(spot.get("lift", 0.0)), at.y))
+	a.transform = Transform3D(Basis(Vector3.UP, ParkSites.yaw_toward(-f["run"])), Vector3(at.x, top + float(spot.get("lift", 0.0)), at.y) + spot.get("offset", Vector3.ZERO))
 	add_child(a)
 	placed.append(a)
+	if spot.get("unseen", false):
+		# A chimney with smoke of its own only wants the breath. No camera draws layer 0, and the voice goes on.
+		for puff: VisualInstance3D in a.emitters + a.impostors:
+			puff.layers = 0
+		return
 	_attach_mist_veil(self, a.transform.origin, Vector3(-f["run"].x, 0.0, -f["run"].y))
 
 
@@ -197,5 +202,8 @@ func stand_on_landmark(landmark: Node3D) -> Node3D:
 	var a := Anchor.make(String(spot["set"]))
 	a.position = local + (spot["offset"] as Vector3)
 	landmark.add_child(a)
+	var rig = landmark.get_node_or_null("DamRig")
+	if rig != null:
+		rig.bind_curtain(a)
 	placed.append(a)
 	return a

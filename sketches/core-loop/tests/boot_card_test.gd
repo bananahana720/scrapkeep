@@ -10,6 +10,7 @@ extends SceneTree
 # code 1, with and without the card (tests/support/boot_broken_child.gd, one process a case).
 
 const Push := preload("res://tools/support/push.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
@@ -105,10 +106,10 @@ func _logo_arrival() -> void:
 					opened = time
 				reveal.unseal(minf(1.0, (time - opened) / Boot.FADE_S))
 		_t.check("the name punches forward on the flash at %d Hz" % hz, peak > start_scale * 1.24 and strike >= 1.20 and strike <= 1.24, str(strike))
-		_t.check("the strike clears both the edge and goggles at %d Hz" % hz, clear_space)
-		_t.check("the portrait lights after the landing at %d Hz" % hz, dim and afterglow)
+		_t.check("the strike clears both the edge and the ball at %d Hz" % hz, clear_space)
+		_t.check("the yard lights up after the landing at %d Hz" % hz, dim and afterglow)
 		_t.check("the completed name holds through the burst at %d Hz" % hz, lit and opened - strike >= 0.89 and opened - strike <= 0.94, str(opened - strike))
-		_t.check("the iris clears within three seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 3.0)
+		_t.check("the card clears within three seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 3.0)
 		var menu := TextureRect.new()
 		TitleReveal.Wordmark.thump(menu, 0.0, true)
 		_t.check("the enamel lands at the menu's larger angle and scale at %d Hz" % hz, logo.material != null
@@ -117,6 +118,14 @@ func _logo_arrival() -> void:
 		reveal.ready_to_play(true)
 		_t.check("reduced motion skips the strike and hold at %d Hz" % hz, not reveal.holding() and logo.material == null)
 		reveal.free()
+
+
+# The next launch shares this one's save folder, and a run left open there would be offered first.
+func _end(game) -> void:
+	if game.flow.in_play():
+		game.flow.end_run_summary(false)
+	BackgroundLoads.settle()
+	game.free()
 
 
 func _run() -> void:
@@ -169,14 +178,14 @@ func _run() -> void:
 	_t.check("MENU_READY follows the hand-off", Screens._ready_announced)
 	node_added.disconnect(on_added)
 	_t.check("the hand-off puts the project's pacing back before the game is added", cap_at_game == [max_fps] and Engine.max_fps == max_fps and boot._paced.is_empty(), "at the game %s, now %d" % [cap_at_game, Engine.max_fps])
-	_t.check("the early Start is honoured after the load", game.flow.state_name() == "class_select", game.flow.state_name())
+	_t.check("the early Start is honoured after the load", game.flow.state_name() == "stage", game.flow.state_name())
 	_t.check("the card stopped taking input at the hand-off", boot._card.mouse_filter == Control.MOUSE_FILTER_IGNORE and not play.has_focus())
 	var frames := 0
 	while is_instance_valid(boot) and frames < FRAMES_MAX:
 		await process_frame
 		frames += 1
 	_t.check("the card fades and the boot scene is freed", not is_instance_valid(boot), "%d frames" % frames)
-	game.free()
+	_end(game)
 	await process_frame
 
 	# 1b. After the hand-off, while the card still fades: it is click-through, and a Play that lands starts.
@@ -198,12 +207,12 @@ func _run() -> void:
 	var ready_button: Rect2 = fading_game.screens.button_for("start").get_global_rect()
 	_t.check("Play stays in place through hand-off", loading_button.is_equal_approx(ready_button), "%s to %s" % [loading_button, ready_button])
 	late_boot._play.pressed.emit()
-	_t.check("a Play after the hand-off starts the run", fading_game.flow.state_name() == "class_select", fading_game.flow.state_name())
+	_t.check("a Play after the hand-off starts the run", fading_game.flow.state_name() == "stage", fading_game.flow.state_name())
 	frames = 0
 	while is_instance_valid(late_boot) and frames < FRAMES_MAX:
 		await process_frame
 		frames += 1
-	fading_game.free()
+	_end(fading_game)
 	await process_frame
 
 	# 2. The synchronous path: headless without the card flag builds the game in place.
@@ -245,18 +254,18 @@ func _run() -> void:
 	while is_instance_valid(hold_boot) and frames < FRAMES_MAX:
 		if stamp.material.get_shader_parameter("crown") > 0.0:
 			single = single and stamp.is_visible_in_tree() != enamel.is_visible_in_tree()
-			invited = invited or (start.modulate.a == 1.0 and start.key == "key_space" and stage.camera.fov < stage.COCKPIT_FOV)
+			invited = invited or (start.modulate.a == 1.0 and start.key == "key_space" and stage.arriving())
 		await process_frame
 		frames += 1
-	_t.check("one wordmark owns every frame of the iris", single and enamel.is_visible_in_tree())
-	_t.check("keyed Play arrives during the pullback", invited)
+	_t.check("one wordmark owns every frame of the fade", single and enamel.is_visible_in_tree())
+	_t.check("keyed Play arrives before the ball is home", invited)
 	_t.check("the card is gone after its fade", not is_instance_valid(hold_boot), "%d frames" % frames)
 	_t.check("the fade's end lifts the hold", not stage.intro_hold)
 	menu._process(6.0)
 	var more := menu.find_child("MoreChoices", true, false) as Button
-	_t.check("the settled cockpit invites Play and names the disclosure", not stage.deck_opening() and start.visible and start.modulate.a == 1.0
+	_t.check("the settled title invites Play and names the disclosure", not stage.deck_opening() and start.visible and start.modulate.a == 1.0
 		and not menu.button_for("camp").visible and not story.visible and more.visible and not more.disabled and more.text == "More" and more.modulate.a == 1.0)
-	_t.check("the portrait reserves the screen from tune cards", hold_game.ctx.screen_busy.busy())
+	_t.check("the title reserves the screen from tune cards", hold_game.ctx.screen_busy.busy())
 	more.pressed.emit()
 	_t.check("more restores every choice and the story together", not more.visible and menu.button_for("camp").has_focus()
 		and menu.button_for("quit").visible and story.visible and story.modulate.a == 1.0)
@@ -315,16 +324,16 @@ func _run() -> void:
 
 	# 5b. A Start pressed during the card: the run starts, no opening plays over it, the hold is released.
 	var start_boot = _card()
-	var held_at_selection := []
+	var held_at_start := []
 	start_boot.handed_off.connect(func(ready: Node):
 		ready.ctx.events.flow_changed.connect(func(state: String):
-			if state == "class_select":
-				held_at_selection.append(ready.presentation.title_stage.intro_hold)))
+			if state == "stage":
+				held_at_start.append(ready.presentation.title_stage.intro_hold)))
 	start_boot._play.pressed.emit()
 	var start_game = await _wait_for_game()
 	var start_stage = start_game.presentation.title_stage
 	start_stage.intro_autoplay = true
-	_t.check("the early Start reached the class select with the stage held", start_game.flow.state_name() == "class_select" and held_at_selection == [true])
+	_t.check("the early Start is in the first park with the stage held", start_game.flow.state_name() == "stage" and held_at_start == [true])
 	frames = 0
 	while is_instance_valid(start_boot) and frames < FRAMES_MAX:
 		await process_frame
@@ -332,7 +341,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_t.check("the hold is not stuck after the card", not start_stage.intro_hold)
-	_t.check("no opening plays over the run start", not start_stage.intro_playing() and start_game.flow.state_name() == "class_select")
+	_t.check("no opening plays over the run start", not start_stage.intro_playing() and start_game.flow.state_name() == "stage")
 	start_game.flow.show_title()
 	await process_frame
 	await process_frame

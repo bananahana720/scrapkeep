@@ -1,6 +1,7 @@
 extends Node3D
 
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const ParkScenes := preload("res://src/presentation/park_scenes.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -10,6 +11,8 @@ const Preset := preload("res://src/presentation/graphics_preset.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const FloraRows := preload("res://src/world/flora_rows.gd")
+const LakeRows := preload("res://src/core/lake_rows.gd")
 
 const FILE_SCHEMA := "scrapkeep-park-props/1"
 const KIT_SCHEMA := "scrapkeep-park-props-kit/1"
@@ -86,9 +89,13 @@ static func reset_for_tests() -> void:
 
 var ctx
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
+const PropHeaves := preload("res://src/presentation/prop_heaves.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 signal prop_kicked(at: Vector3, mode: String, speed: float, tags: Array)
+# A big thing went "up" under the ball or came "down" again. `speed` is the ball's, or that of the edge that lands.
+signal prop_heaved(at: Vector3, what: String, speed: float, tags: Array)
 var kicks := PropKicks.new()
+var heaves := PropHeaves.new()
 var _ground := Callable()
 var map_id := ""
 var instances: Array = []
@@ -597,6 +604,13 @@ static func file_errors(file: Dictionary, kit: Dictionary, park_map = null) -> A
 					errors.append("litter kind weight is not positive")
 	elif file.has("litter"):
 		errors.append("litter is not an object")
+	if file.has("high_ground"):
+		var high = file["high_ground"]
+		if not high is Dictionary or not (high.get("above_y") is float or high.get("above_y") is int) or not high.get("kinds") is Array:
+			errors.append("high_ground needs above_y and kinds")
+		else:
+			for kind in high["kinds"]:
+				errors.append_array(_kind_errors("high_ground", kinds, kind, "*"))
 	if file.has("ground_rows"):
 		errors.append_array(_ground_row_errors(file["ground_rows"], park_map))
 	if file.has("low_ground_rows"):
@@ -880,6 +894,7 @@ static func expand(file: Dictionary, kit: Dictionary, park_map, ground: Callable
 	var id := String(file.get("map", ""))
 	var templates: Dictionary = file.get("templates", {})
 	var spots: Array = file.get("spots", [])
+	var high: Dictionary = file.get("high_ground", {})
 	for spot: Dictionary in spots:
 		var template = templates.get(spot.get("template", ""))
 		if not template is Dictionary:
@@ -899,12 +914,19 @@ static func expand(file: Dictionary, kit: Dictionary, park_map, ground: Callable
 				v = String(keys[rng.randi() % keys.size()])
 			var offset := Vector3(_pair(prop["at"]).x, 0.0, _pair(prop["at"]).y)
 			var flat := Basis(Vector3.UP, spot_yaw) * offset
-			out.append(_instance(String(spot["id"]), String(prop["kind"]), v, kit, Vector2(origin.x + flat.x, origin.y + flat.z),
-				spot_yaw + deg_to_rad(float(prop.get("yaw_deg", 0.0))), float(prop.get("scale", 1.0)), deg_to_rad(float(prop.get("tilt_deg", 0.0))), ground, false))
+			var inst := _instance(String(spot["id"]), String(prop["kind"]), v, kit, Vector2(origin.x + flat.x, origin.y + flat.z),
+				spot_yaw + deg_to_rad(float(prop.get("yaw_deg", 0.0))), float(prop.get("scale", 1.0)), deg_to_rad(float(prop.get("tilt_deg", 0.0))), ground, false)
+			if not _too_low(inst, high):
+				out.append(inst)
 	var litter = file.get("litter")
 	if litter is Dictionary:
-		out.append_array(_litter(litter, id, kit, c, ground, out))
+		out.append_array(_litter(litter, id, kit, c, ground, out).filter(func(inst: Dictionary) -> bool: return not _too_low(inst, high)))
 	return out
+
+
+# A file's "high_ground" names the kinds that stand only above a height: nothing grows where the diggers still were.
+static func _too_low(inst: Dictionary, high: Dictionary) -> bool:
+	return not high.is_empty() and inst["pos"].y < float(high["above_y"]) and (high["kinds"] as Array).has(inst["kind"])
 
 
 static func _instance(vignette: String, kind: String, v: String, kit: Dictionary, at: Vector2, yaw: float, scale: float, tilt: float, ground: Callable, litter: bool) -> Dictionary:
@@ -1002,6 +1024,8 @@ static func _litter(litter: Dictionary, id: String, kit: Dictionary, c: Context,
 				if _meets(feet, at, float(inst["radius"])):
 					continue
 				placed.append(at)
+				if LakeRows.wet(id, at, _height(ground, at)) and not kind in LakeRows.of(id)["stands"]:
+					continue
 				out.append(inst)
 			carried = fmod(carried + length, spacing)
 	return out
@@ -1051,6 +1075,8 @@ static func check_one(inst: Dictionary, c: Context) -> Array:
 	var tall: bool = tier_of(inst) == "tall"
 	var fail := func(rule: String, detail: String) -> void:
 		out.append({"vignette": inst["vignette"], "kind": inst["kind"], "pos": pos, "rule": rule, "detail": detail})
+	if pos.y < c.map.sky_below():
+		fail.call("open_sky", "under the net, where nobody rolls")
 	var edge := c.line_distance(p) - r
 	var tier_need := LINE_CLEAR_TALL_M if tall else (LINE_CLEAR_MID_M if height > LOW_HEIGHT_M else LINE_CLEAR_LOW_M)
 	var kind_need := float(inst.get("line_clear_m", 0.0))
@@ -1157,6 +1183,8 @@ static func jobs(list: Array, low := false) -> Array:
 	var cells: Array[Vector2i] = []
 	var litter := []
 	for inst: Dictionary in list:
+		if FloraRows.RETIRED_PROPS.has(inst["kind"]):
+			continue
 		if inst["litter"]:
 			litter.append(inst)
 			continue
@@ -1478,6 +1506,16 @@ static func _tag(view: GeometryInstance3D, inst: Dictionary, lod: int, shadow: b
 	view.set_meta("dress_tier", tier_of(inst))
 
 
+# A prop the ball can knock about: small, and one that is drawn.
+static func kickable(inst: Dictionary) -> bool:
+	return inst["class"] != HERO and tier_of(inst) != "tall" and not FloraRows.RETIRED_PROPS.has(inst["kind"])
+
+
+# A prop too big to be knocked about.
+static func heavable(inst: Dictionary) -> bool:
+	return not kickable(inst) and not FloraRows.RETIRED_PROPS.has(inst["kind"])
+
+
 static func tier_of(inst: Dictionary) -> String:
 	var height := float(inst["height"])
 	if inst["class"] == HERO or height > TALL_HEIGHT_M or "tall" in inst["tags"]:
@@ -1607,10 +1645,21 @@ func _kick(delta: float) -> void:
 		return
 	if not kicks.indexed:
 		_ground = ctx.terrain.ground_callable(ctx.terrain.stage)
-		kicks.index(instances, func(inst: Dictionary): return inst["class"] != HERO and tier_of(inst) != "tall", views.filter(func(v): return v is MultiMeshInstance3D))
+		kicks.index(instances, kickable, views.filter(func(v): return v is MultiMeshInstance3D))
 	var height := func(x: float, z: float) -> float: return (_ground.call(x, z, 0.0) as Vector3).y
 	for kick: Dictionary in kicks.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS, height):
 		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])
+	if not heaves.indexed:
+		heaves.index(instances, heavable, views)
+	for heave: Dictionary in heaves.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS):
+		prop_heaved.emit(heave["at"], heave["what"], heave["speed"], heave["tags"])
+
+
+# Throws the nearest small things straight up and says where they stand, nearest first.
+func hop(at: Vector3, reach_m: float, cap: int, height_m: float) -> Array:
+	if not visible or not kicks.indexed or kicks.reduced_motion:
+		return []
+	return kicks.hop(at, reach_m, cap, height_m)
 
 
 var _kick_accum := 0.0
@@ -1695,6 +1744,8 @@ func _stage_entered(_stage: int, _retry: bool) -> void:
 
 func _clear_stage(_reason: String) -> void:
 	visible = false
+	# A park still waiting on its ground must not build over whatever replaced it.
+	_pending = false
 
 
 func _exit_tree() -> void:
@@ -1725,6 +1776,7 @@ func _free_views() -> void:
 		_dying.append(child)
 	views.clear()
 	kicks.clear()
+	heaves.clear()
 	instances = []
 	_built_for = []
 	map_id = ""
@@ -1779,6 +1831,33 @@ func _take() -> void:
 	_cache_owner = map_id
 	_jobs = jobs(instances, _low)
 	_reads = _uncached(out["paths"])
+	var stage: int = ctx.terrain.stage
+	var pfile := load_json(file_path(map_id))
+	var scene_rows: Array = []
+	for srow in pfile.get("scenes", []):
+		if srow is Dictionary:
+			var clean := {
+				"id": String(srow.get("id", "")),
+				"at": srow.get("at", []),
+				"yaw_deg": float(srow.get("yaw_deg", 0.0)),
+				"hit_node": String(srow.get("hit_node", "")),
+				"hit_kind": String(srow.get("hit_kind", "")),
+				"hit_axis": String(srow.get("hit_axis", "x")),
+			}
+			if srow.has("needle_full_deg"):
+				clean["needle_full_deg"] = float(srow.get("needle_full_deg", 0.0))
+			if srow.has("needle_empty_deg"):
+				clean["needle_empty_deg"] = float(srow.get("needle_empty_deg", 165.0))
+			if srow.get("lamp") is Dictionary:
+				var ls: Dictionary = srow.get("lamp")
+				clean["lamp"] = {
+					"at": ls.get("at", []),
+					"color": String(ls.get("color", "#ffcf8c")),
+					"energy": float(ls.get("energy", 1.8)),
+					"range": float(ls.get("range", 10.5)),
+				}
+			scene_rows.append(clean)
+	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage))
 
 
 static func _uncached(paths: Array) -> Array:

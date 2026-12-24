@@ -1,0 +1,15 @@
+{
+ "assets": [
+  {
+   "id": "steam_whistle",
+   "path": "res://assets/models/camp/steam_whistle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/wish_thing.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/steam_whistle.py",
+    "note": "Built from plain geometry by the script: a small brass steam whistle with three mouths, a valve, a lever and a pull ring."
+   }
+  }
+ ]
+}

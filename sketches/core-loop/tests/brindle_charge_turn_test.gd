@@ -7,6 +7,8 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
+const PackPressure := preload("res://src/combat/pack_pressure.gd")
 
 # The Scuttle's charge wind-up never flings the ball. A charge aims at the ball, and the hull
 # used to take that heading in one tick: a 14 m kinematic box that swings 90 degrees in a
@@ -75,6 +77,10 @@ func _yaw_between(a: Vector3, b: Vector3) -> float:
 	return absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)))
 
 
+func _meant() -> Vector3:
+	return _boss.charge_aim().heading
+
+
 # Holds the ball at `spot` while the charge is in its waiting state, then watches the tell of
 # the charge that commits next. A resting ball is set there every tick; a leaning one is set
 # there once and pressed on the flank from then on, through the tell too. `cued` waits for the
@@ -98,6 +104,7 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 		if placed and spot["lean"]:
 			_game.player.add_external_accel(press)
 		last_heading = _boss.ship.heading
+		var was: Vector3 = _game.player.ball_position()
 		await physics_frame
 		state = _boss._charge.get("state", "")
 		if lane == null:
@@ -105,10 +112,25 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 				lane = _boss._charge["hazard"]
 				out["committed"] = true
 				out["warn"] = lane.warn_seconds
-				out["turn"] = _yaw_between(last_heading, lane.heading)
+				# The empty lane swings out from the bow. The hull turns for the run he means from the first moment.
+				var aim: Dictionary = _boss.charge_aim()
+				var meant: Vector3 = aim.heading
+				out["turn"] = _yaw_between(last_heading, meant)
 				var ball: Vector3 = _game.player.ball_position()
 				var to_ball := Vector3(ball.x - lane.centre.x, 0.0, ball.z - lane.centre.z)
-				out["aimed"] = _yaw_between(to_ball, lane.heading)
+				out["aimed"] = _yaw_between(to_ball, meant)
+				# A lane that swings past a mast still has the ball in the hull's path.
+				if to_ball.dot(meant) > 0.0 and absf(to_ball.dot(meant.cross(Vector3.UP))) <= Requisition.HULL.x * 0.5:
+					out["aimed"] = 0.0
+				if cued:
+					# A ball the turning hull has batted away is led along the line it left on.
+					for v: Vector3 in [last_v, _game.player.state.velocity]:
+						for from: Vector3 in [was, ball]:
+							var going := Works.cut_off(_boss.arena, from, v.slide(Vector3.UP), aim.from, lane.warn_seconds,
+								Requisition.HULL.z * 0.5 + 1.5, Requisition.HULL.z * 0.5 + Tuning.RADIUS, PackPressure.turn_rate())
+							var there: Vector3 = (going - aim.from).slide(Vector3.UP)
+							var inside: bool = there.dot(meant) > 0.0 and absf(there.dot(meant.cross(Vector3.UP))) <= Requisition.HULL.x * 0.5
+							out["aimed"] = minf(out["aimed"], 0.0 if inside else _yaw_between(there, meant))
 			elif not placed or state != hold or not cued:
 				last_v = _game.player.state.velocity
 				continue
@@ -126,7 +148,7 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 		last_v = v
 		out["step"] = maxf(out["step"], _yaw_between(last_heading, _boss.ship.heading))
 		out["ticks"] += 1
-		if out["square_at"] < 0.0 and _yaw_between(_boss.ship.heading, lane.heading) <= SQUARE:
+		if out["square_at"] < 0.0 and _yaw_between(_boss.ship.heading, _meant()) <= SQUARE:
 			out["square_at"] = lane.age
 		if not is_instance_valid(lane) or lane.is_live() or state != _boss.CHARGE_BRACE:
 			out["residual"] = _yaw_between(last_heading, _boss._charge.get("heading", last_heading))
@@ -175,15 +197,15 @@ func _run() -> void:
 
 
 # The hook turn: a lead charge that ends short of the rim is answered by a cued charge with the
-# short tell. The ball waits mid-bowl ahead of the hull so the lead overshoots it and stops
+# short tell. The ball waits behind a mast, where the lead has no lane to the wall and stops
 # short, then leans on the stopped hull's flank through the cue.
 func _hook_check() -> void:
 	if not await _reach_hook():
 		return
 	var r: Dictionary = await _watch(SPOTS[0], true)
 	_judge("a ball %s through the hook turn's cue is not flung" % SPOTS[0]["name"], r, 0.0)
-	_report("the hook turn's tell is the short one", r["committed"] and is_equal_approx(r["warn"], FightPhases.CUED_WARN),
-		"cued tell %.2f s (CUED_WARN %.2f)" % [r["warn"], FightPhases.CUED_WARN])
+	_report("the hook turn's tell is the short one", r["committed"] and is_equal_approx(r["warn"], maxf(0.9, FightPhases.CUED_WARN)),
+		"cued tell %.2f s (CUED_WARN %.2f)" % [r["warn"], maxf(0.9, FightPhases.CUED_WARN)])
 	var cap: float = Rules.CHARGE_TURN_RATE / 90.0
 	_report("the cue turns the hull toward the ball at no more than the rule's rate", r["cue_step"] > 0.0 and r["cue_step"] <= cap * 1.05,
 		"largest turn through the cue %.2f degrees a tick (rate cap %.2f)" % [rad_to_deg(r["cue_step"]), rad_to_deg(cap)])
@@ -193,7 +215,7 @@ func _hook_check() -> void:
 		return
 	var astern: Dictionary = SPOTS[SPOTS.size() - 1]
 	r = await _watch(astern, true)
-	var forced: float = PI / (FightPhases.CUED_WARN - Rules.CHARGE_TURN_SETTLE)
+	var forced: float = PI / (maxf(0.9, FightPhases.CUED_WARN) - Rules.CHARGE_TURN_SETTLE)
 	_judge("a ball %s through the cue forces the fastest hook turn and is still not flung" % astern["name"], r, PI - 0.2, forced)
 
 
@@ -204,8 +226,16 @@ func _reach_hook() -> bool:
 	_boss.jump_to_phase(3)
 	var ship = _boss.ship
 	var centre: Vector3 = _boss.arena.global_position
-	var inward := Vector3(centre.x - ship.global_position.x, 0.0, centre.z - ship.global_position.z).normalized()
-	var bait: Vector3 = ship.global_position + inward * 12.0
+	# A mast stands between him and the ball, so no lane to the wall lies on it: the only run that stops short.
+	var out: Vector3 = _boss.arena.dir(deg_to_rad(_boss.arena.MAST_ANGLES[0]))
+	var stand: Vector3 = centre + out * (Rules.CHARGE_STOP_R - 1.0)
+	stand.y = _boss.arena.ground(stand)
+	# He is set down there with the ball high above, so the move touches nothing.
+	Harness.put_ball(_game, centre + Vector3.UP * 55.0)
+	await physics_frame
+	ship.move_to(stand, -out)
+	await physics_frame
+	var bait: Vector3 = stand - out * 28.0
 	bait.y = _boss.arena.ground(bait) + Tuning.RADIUS + 0.05
 	var lead := false
 	for i in 90 * 10:

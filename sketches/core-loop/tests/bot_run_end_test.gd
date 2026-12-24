@@ -12,6 +12,7 @@ const T := preload("res://tests/support/t.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Achievements := preload("res://src/core/achievements.gd")
+const Cues := preload("res://src/presentation/flourish_cues.gd")
 
 # The win proofs: Rivet on seed 1 (seed % roster size, no --pilot) and Tally on seed 1, the first of
 # seeds 1 to 4 she wins in bot_six_tally_test (wave 11, GP7). Their children run side by side per world.
@@ -40,7 +41,7 @@ func _run() -> void:
 	for world in StageDefs.worlds():
 		var jobs := []
 		for run in RUNS:
-			var args := ["--out=" + folders[jobs.size()], "--policy=skipper", "--seeds=%d" % run["seed"],
+			var args := ["--out=" + folders[jobs.size()], "--policy=skipper", "--seeds=%d" % run["seed"], "--table=default",
 				"--from-stage=%d" % StageDefs.first_of(world), "--trace=1"]
 			if run["pilot"] != "":
 				args.append("--pilot=" + run["pilot"])
@@ -149,8 +150,10 @@ func _run() -> void:
 	won.flow.enter_stage(StageDefs.COUNT, Vector3.ZERO, false)
 	won.flow._set_state(won.flow.BOSS)
 	won.events.boss_defeated.emit()
+	# A win is told to its end before the numbers come, for WIN_TELL_CAP seconds at most.
+	var most := ceili((won.flow.VICTORY_SECONDS + Cues.HOLD_CAP + won.flow.WIN_TELL_CAP + 1.0) * Engine.physics_ticks_per_second)
 	var frames := 0
-	while won.flow.state_name() != "summary" and frames < 90 * 6:
+	while won.flow.state_name() != "summary" and frames < most:
 		await physics_frame
 		frames += 1
 	t.check("final win fixture reaches summary", won.flow.state_name() == "summary", "state %s after %d frames" % [won.flow.state_name(), frames])

@@ -7,6 +7,9 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 const Director := preload("res://src/world/event_director.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Crane := preload("res://src/combat/rogue_fisher.gd")
+const WindupRows := preload("res://src/presentation/windup_rows.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -55,6 +58,7 @@ func _run() -> void:
 	_stirring_and_siren(game)
 	await _kettle_drawn(game)
 	_rogue_cue(game)
+	_crane_warns(game)
 	await _whistle(game)
 	await _held_cross(game)
 	game.free()
@@ -94,6 +98,20 @@ func _kettle() -> void:
 		elif p < 0.4:
 			dark += 1
 	_t.check("kettle: it beats over the window, lit and dark", samples == 200 and lit > 20 and dark > 20, "lit %d dark %d" % [lit, dark])
+	var rises: Array[float] = []
+	var was := false
+	for i in 400:
+		r.waited = Redline.COOK_OFF_S - window + i * 0.005
+		var high: bool = r.call("kettle_pulse") > 0.5
+		if high and not was:
+			rises.append(i * 0.005)
+		was = high
+	var closest := INF
+	for i in range(1, rises.size()):
+		closest = minf(closest, rises[i] - rises[i - 1])
+	_t.check("kettle: quickens, and never beats more than three times a second",
+		rises.size() >= 4 and closest >= 1.0 / 3.0 - 0.005 and rises[1] - rises[0] > rises[-1] - rises[-2],
+		"%d beats, the closest two %.3f s apart" % [rises.size(), closest])
 	r.waited = Redline.COOK_OFF_S
 	_t.near("kettle: dark once the fuse is spent", r.call("kettle_pulse"), 0.0)
 	r.value = 40.0
@@ -148,7 +166,8 @@ func _stirring_and_siren(game) -> void:
 # --- the rogue's cue ----------------------------------------------------------------------
 func _rogue_cue(game) -> void:
 	game.ctx.calm = true
-	var kind: String = Rogue.ROWS.keys()[0]
+	# The gate crane has no blow that follows on another without a mark; see _crane_warns.
+	var kind := "rogue_skip"
 	var rogue = game.ctx.spawner.spawn_enemy(kind, Vector3(0, 40, 0))
 	rogue.set_physics_process(false)
 	rogue.live = func(): return true
@@ -171,6 +190,29 @@ func _rogue_cue(game) -> void:
 	_t.check("rogue: a vented window after the second attack is not the cue", rogue.state == Rogue.State.WEAK and not (rogue.has_method("cue_showing") and rogue.call("cue_showing")))
 	rogue._clear_telegraph()
 	rogue.free()
+
+
+# Each blow of the gate crane starts with its own mark, in both phases: its winch sounds from its body
+# and its lamp stands up on the mast from the same call.
+func _crane_warns(game) -> void:
+	for phase in [1, 2]:
+		for act in [Crane.Act.CAST, Crane.Act.LIFT]:
+			var crane = game.ctx.spawner.spawn_enemy("rogue_crane", Vector3(0, 40, 0))
+			crane.set_physics_process(false)
+			if phase == 2:
+				crane.enter_phase(2)
+			var told := []
+			# What presentation.gd looks up for the sound, at the moment it is told.
+			crane.attack_phase.connect(func(facts: Dictionary):
+				var cue: Dictionary = WindupRows.row(crane.kind, crane, String(facts.row))
+				told.append({"phase": facts.phase, "row": facts.row, "from_body": cue.get("heard_from_body", false),
+					"heard": SfxBank.has_recipe(cue.get("sound", "")) and WindupRows.remaining_seconds(cue, float(facts.get("progress", 0.0))) > 0.0}))
+			crane.begin_act(act)
+			_t.check("crane: phase %d, %s is announced and its lamp burns" % [phase, Crane.Act.keys()[act]],
+				told.size() == 1 and told[0].phase == crane.PHASE_WINDUP and told[0].heard and told[0].from_body and crane.lamp_burns(),
+				"%s, lamp %s" % [told, crane.lamp_burns()])
+			crane.finish_attack_cleanup()
+			crane.free()
 
 
 # --- the yard's wave whistle --------------------------------------------------------------
@@ -268,8 +310,7 @@ func _kettle_drawn(game) -> void:
 					beat_lo += 1
 					quiet_ok = quiet_ok and heat <= fx.shell_heat() + 0.1 and absf(rim.r - base.r) + absf(rim.g - base.g) + absf(rim.b - base.b) < 0.4
 	_t.check("kettle drawn: the rim beats to full heat in the hazard colour over the whistle window, and is the shell colour before it", checked == 80 and beat_hi > 0 and beat_lo > 0 and quiet_ok, "hi %d lo %d" % [beat_hi, beat_lo])
-	# Reduce flashes (flash_guard.gd): the beat runs 4 to 10 Hz, past WCAG 2.3.1's three flashes a second.
-	# With the toggle on, count the rim's swings over the window, sampled well above 10 Hz.
+	# Reduce flashes (flash_guard.gd): count the rim's swings over the window, sampled well above the beat.
 	FlashGuard.on = true
 	var swings := 0
 	var samples := 0

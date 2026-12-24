@@ -1,5 +1,7 @@
 extends Node
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const SeatedPose := preload("res://src/presentation/seated_pose.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -39,6 +41,11 @@ const WARDEN_BODY_BLENDS := {
 }
 const WARDEN_BODY_CHARGE := {"reactor": "pulse_warn", "swarm": "pulse", "mind": "pulse_warn"}
 const WARDEN_BODY_FINAL := {"reactor": "final_quiet", "swarm": "break", "mind": "final_quiet"}
+const FALLEN_GRAVITY := 18.0
+const FALLEN_DUST_S := 2.0
+# The dust stands thickest this long after it rises. The body goes then.
+const FALLEN_DUST_THICK_S := 0.4
+const FALLEN_DUST_PUFFS := 48
 const WARDEN_REACTOR_PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
 const MIND_CHUNK_FINGERS := [
 	{"clip": "chunk_lost", "seam": "ancient_light_seam3"},
@@ -80,6 +87,7 @@ const MECHA_PEDAL_EVENTS := {"dashed": 1, "boosted": 1, "blink_used": 2, "sprint
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentation.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const PILOTS := {
 	"runner_gunner": "res://assets/models/pilot_rivet_anim.glb",
 	"pylon_engineer": "res://assets/models/pilot_sable_anim.glb",
@@ -203,6 +211,8 @@ var _scenes := {}
 var _meshes := {}
 var _players := {}
 var _wardens := {}
+# Finished bodies whose Warden is dead, by the same id.
+var _fallen_wardens := {}
 var _warden_fragments: Array[MeshInstance3D] = []
 var _mast := {}
 var _tucked_batches: Array[ChunkBatch] = []
@@ -263,7 +273,7 @@ func _exit_tree() -> void:
 			connection.bus.disconnect(connection.event, connection.callback)
 	_reaction_connections.clear()
 	_unwatch_hosts()
-	_settle_hero_loads()
+	_drop_hero_loads()
 	_clear_warden_stroke_state()
 	for rec in _players.values():
 		var pilot = rec.get("pilot")
@@ -272,6 +282,7 @@ func _exit_tree() -> void:
 	for rec in _wardens.values():
 		_restore_warden(rec)
 	_wardens.clear()
+	_clear_fallen_wardens()
 	_cap_pending.clear()
 	_restore_mast()
 	_disconnect_tree_fallback()
@@ -588,7 +599,8 @@ func request_pilot_scene(pilot_id: String) -> void:
 	var path := String(PILOTS.get(pilot_id, ""))
 	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path) or AppShell.headless():
 		return
-	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+	if ResourceLoader.exists(path):
+		BackgroundLoads.request(path)
 		_pilot_loading[path] = true
 
 
@@ -598,23 +610,23 @@ func poll_pilot_scene(pilot_id: String) -> bool:
 		return true
 	if not _pilot_loading.has(path):
 		return true
-	var status := ResourceLoader.load_threaded_get_status(path)
+	var status := BackgroundLoads.status(path)
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return false
 	_pilot_loading.erase(path)
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
-		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		_scenes[path] = BackgroundLoads.take(path) as PackedScene
+	elif status == ResourceLoader.THREAD_LOAD_FAILED:
+		BackgroundLoads.drop(path)
 	return true
 
 
-func _settle_hero_loads() -> void:
+func _drop_hero_loads() -> void:
 	if _warden_loading:
 		_warden_loading = false
-		if ResourceLoader.load_threaded_get_status(WARDEN_BASE) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_scenes[WARDEN_BASE] = ResourceLoader.load_threaded_get(WARDEN_BASE) as PackedScene
+		BackgroundLoads.drop(WARDEN_BASE)
 	for path: String in _pilot_loading.keys():
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		BackgroundLoads.drop(path)
 	_pilot_loading.clear()
 
 
@@ -629,10 +641,10 @@ func _clear_warden_stroke_state() -> void:
 func _packed(path: String) -> PackedScene:
 	if _pilot_loading.has(path):
 		_pilot_loading.erase(path)
-		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		_scenes[path] = BackgroundLoads.take(path) as PackedScene
 	elif path == WARDEN_BASE and _warden_loading:
 		_warden_loading = false
-		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		_scenes[path] = BackgroundLoads.take(path) as PackedScene
 	if not _scenes.has(path):
 		_scenes[path] = load(path) as PackedScene if ResourceLoader.exists(path) else null
 	return _scenes[path] as PackedScene
@@ -829,6 +841,7 @@ func _process(delta: float) -> void:
 	_reaction_clock += delta
 	for key in _wardens:
 		_update_warden(_wardens[key])
+	_step_fallen_wardens(delta)
 	Bolts.reduce_flashes = FlashGuard.on
 	ScrapField.reduce_flashes = FlashGuard.on
 	if not is_instance_valid(_combat_cached):
@@ -1005,6 +1018,10 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 	if not is_instance_valid(carriage):
 		carriage = pod.get_node_or_null("Fairlead") as Node3D
 		rec["fairlead"] = carriage
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		craft.held_at = kit.anchor if kit.get("hooked") == true else Vector3.INF
+		craft.lookout = ctx.get("spawner") if ctx != null else null
 	if kit.get("hooked") == true:
 		steer_fairlead(pod, kit.anchor, delta, carriage)
 	else:
@@ -1664,7 +1681,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			BallLooks.replate(look, core)
 			paint(core, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			InkOutline.apply(core, "pilot")
 			pod.free()
 			keep = [core]
@@ -1673,7 +1690,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			mount_weapon(pod, pilot)
 			paint(pod, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			InkOutline.apply(pod, "pilot")
 			core.free()
 			keep = [pod]
@@ -1684,7 +1701,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			paint(core, {})
 			paint(pod, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			if BallLooks.PLATED.has(look):
 				PilotGearKit.mount_cockpit_rig(pod, Palette.ARC)
 			InkOutline.apply(core, "pilot")
@@ -1749,6 +1766,16 @@ static func warm_shell_views(pilot: String = "runner_gunner") -> Array[Node3D]:
 
 
 func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: int, tints: Dictionary, pod_parent: Node3D = null) -> Dictionary:
+	var finish: Array[Callable] = []
+	var rec := start_shell(ball, pilot, variant, heft_class, tints, finish, pod_parent)
+	for step in finish:
+		step.call()
+	return rec
+
+
+# The roster drains these steps over successive draws beneath the portrait.
+# All unfinished nodes belong to the ball so switching cards can cancel safely.
+func start_shell(ball: Node3D, pilot: String, variant: String, heft_class: int, tints: Dictionary, finish: Array[Callable], pod_parent: Node3D = null) -> Dictionary:
 	var paths := _assets()
 	var layers := shell_layers(pilot, variant, paths)
 	if layers[0] == "":
@@ -1817,19 +1844,37 @@ func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: in
 	set_heft_class(rec, heft_class, false)
 	for pair in ring_holders:
 		pair[1].visible = pair[0].visible
-	BallLooks.dress(ball_look(), rec)
+	finish.append(_dress_hull.bind(rec))
+	finish.append(InkOutline.apply.bind(core, "pilot"))
+	finish.append(InkOutline.apply.bind(pod, "pilot"))
+	finish.append(_finish_hull.bind(rec))
+	return rec
+
+
+static func _dress_ball(look: String, rec: Dictionary) -> void:
+	BallLooks.dress(look, rec)
+	if CraftBall.worn(look, String(rec.get("pilot", ""))):
+		CraftBall.take_over(rec)
+
+
+func _dress_hull(rec: Dictionary) -> void:
+	var pod: Node3D = rec.pod
+	_dress_ball(ball_look(), rec)
 	if BallLooks.PLATED.has(ball_look()):
-		PilotGearKit.mount_cockpit_rig(pod, tints.get("class", Palette.ARC))
+		PilotGearKit.mount_cockpit_rig(pod, rec.tints.get("class", Palette.ARC))
+		if CraftBall.worn(ball_look(), rec.pilot):
+			CraftBall.take_over(rec)
 	for sub_name in ["Gyro", "GyroInner", "Cockpit", "Fairlead", "PodMount"]:
 		var sub := pod.find_child(sub_name, true, false)
 		if sub is GeometryInstance3D:
 			(sub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	InkOutline.apply(core, "pilot")
-	InkOutline.apply(pod, "pilot")
+
+
+func _finish_hull(rec: Dictionary) -> void:
+	var pod: Node3D = rec.pod
 	_bank_hull(pod, false)
 	if _ready_glow:
 		_glow_rec(rec, true)
-	return rec
 
 
 func repaint_shell(rec: Dictionary, tints: Dictionary) -> void:
@@ -1838,7 +1883,7 @@ func repaint_shell(rec: Dictionary, tints: Dictionary) -> void:
 	rec["tints"] = tints
 	paint(rec.core, tints)
 	paint(rec.pod, tints)
-	BallLooks.dress(ball_look(), rec)
+	_dress_ball(ball_look(), rec)
 	InkOutline.apply(rec.core, "pilot")
 	InkOutline.apply(rec.pod, "pilot")
 
@@ -1999,9 +2044,18 @@ func _connect_shell_events() -> void:
 	_connect_optional(bus, "ultimate_cancelled", set_ready_glow.bind(false))
 	_connect_optional(bus, "shot_fired", _on_weapon_shot_fired)
 	_connect_optional(bus, "part_gained", _on_weapon_part_gained)
+	_connect_optional(bus, "hunt_closed", _pilots_look_back)
 	_connect_optional(bus, "run_started", sync_players)
 	_connect_optional(bus, "stage_entered", _schedule_rig_warm)
 	_connect_optional(bus, "boss_arena_entered", _schedule_rig_warm)
+
+
+# At what has just locked onto the back of the ball.
+func _pilots_look_back() -> void:
+	for rec in _players.values():
+		var glance = rec.get("glance")
+		if is_instance_valid(glance):
+			glance.look_back()
 
 
 func sync_players() -> void:
@@ -2307,7 +2361,8 @@ func _fit_pilot(rec: Dictionary) -> void:
 
 
 func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
-	PilotGearKit.mount_pilot_wearables(rec.pilot, rec.player.class_color(), true)
+	if not CraftBall.worn(ball_look(), rec["class"]):
+		PilotGearKit.mount_pilot_wearables(rec.pilot, rec.player.class_color(), true)
 	var live: SkeletonModifier3D = rec.glance.liveliness()
 	var pod := rec.pod as Node3D
 	var rig := pod.get_node_or_null(BallLooks.COCKPIT_RIG_NODE) if pod != null else null
@@ -2326,6 +2381,10 @@ func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 
 static func bind_cockpit(live: SkeletonModifier3D, pod: Node3D) -> void:
 	if live == null or pod == null:
+		return
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		live.bind_cockpit_controls({"yoke": craft.grips})
 		return
 	var rig := pod.get_node_or_null(BallLooks.COCKPIT_RIG_NODE)
 	if rig == null:
@@ -2371,7 +2430,8 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 	var pilot_path := String(PILOTS.get(class_id, ""))
 	if pilot_path == "":
 		return {}
-	var pilot := _scene(ModelVariants.path(pilot_path)) as Node3D
+	var crafted := CraftBall.worn(ball_look(), class_id)
+	var pilot := CraftBall.seat_pilot(class_id) if crafted else _scene(ModelVariants.path(pilot_path)) as Node3D
 	if pilot == null:
 		return {}
 	pilot.name = BallLooks.PILOT_NODE
@@ -2379,10 +2439,11 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 	if placeholder != null:
 		hide_placeholder(placeholder)
 	pod.add_child(pilot)
-	paint(pilot, {"class": class_color})
-	BallLooks.light_pilot(ball_look(), pilot, class_id)
-	for child in pilot.find_children("*", "MeshInstance3D", true, false):
-		(child as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not crafted:
+		paint(pilot, {"class": class_color})
+		BallLooks.light_pilot(ball_look(), pilot, class_id)
+		for child in pilot.find_children("*", "MeshInstance3D", true, false):
+			(child as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	InkOutline.apply(pilot, "pilot")
 	var animator := pilot.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if animator != null and animator.has_animation("idle_loop"):
@@ -2390,6 +2451,11 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 		if idle_anim != null and idle_anim.loop_mode == Animation.LOOP_NONE:
 			idle_anim.loop_mode = Animation.LOOP_LINEAR
 	return {"pilot": pilot, "animator": animator}
+
+
+# Sit a fitted pilot down, as Camp does once the day's work is over.
+static func sit(pilot: Node3D, class_id: String, place: int) -> SkeletonModifier3D:
+	return SeatedPose.seat(pilot, class_id, place)
 
 
 func _pilot_table(class_id: String) -> Dictionary:
@@ -2746,7 +2812,7 @@ func _mecha_facts(rec: Dictionary, player) -> Dictionary:
 
 
 static func chunk_index(chunk: Node3D) -> int:
-	var y := clampf(chunk.position.y / 1.02, -1.0, 1.0)
+	var y := clampf(chunk.position.y / maxf(Accretion.CHUNK_SEAT, chunk.position.length()), -1.0, 1.0)
 	return clampi(roundi((1.0 - y) * Accretion.MAX_CHUNKS / 2.0 - 0.5), 0, Accretion.MAX_CHUNKS - 1)
 
 
@@ -2792,7 +2858,7 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 		batch.multimesh = MultiMesh.new()
 		batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		# The rolling batch gets a windowed copy. Detached scrap uses the intact template.
-		batch.loose_mesh = _chunk_batch_template(key, mesh)
+		batch.loose_mesh = _chunk_batch_template(key, mesh, shell.get_script() != Accretion or not shell.on_ring())
 		batch.multimesh.mesh = batch.loose_mesh
 		InstanceBuffer.reserve(batch.multimesh, Accretion.MAX_CHUNKS / CHUNK_BANDS.size())
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2843,20 +2909,22 @@ func warm_chunk_batch_views() -> Array[MultiMeshInstance3D]:
 	return out
 
 
-func _chunk_batch_template(key: String, source_mesh: Mesh) -> Mesh:
-	if _chunk_batch_templates.has(key):
-		return _chunk_batch_templates[key]
+func _chunk_batch_template(key: String, source_mesh: Mesh, inked := true) -> Mesh:
+	var slot := key if inked else key + "_plain"
+	if _chunk_batch_templates.has(slot):
+		return _chunk_batch_templates[slot]
 	var temp := MeshInstance3D.new()
 	temp.mesh = source_mesh
 	paint(temp, {})
-	InkOutline.apply(temp, "pilot")
+	if inked:
+		InkOutline.apply(temp, "pilot")
 	var baked := temp.mesh.duplicate() as Mesh
 	for i in baked.get_surface_count():
 		var mat := temp.get_surface_override_material(i)
 		if mat != null:
 			baked.surface_set_material(i, mat)
 	temp.free()
-	_chunk_batch_templates[key] = baked
+	_chunk_batch_templates[slot] = baked
 	return baked
 
 
@@ -2973,9 +3041,26 @@ func _warden_scene(path: String) -> Node3D:
 
 
 func _dress_warden(warden) -> void:
+	if warden.get("mount_driver") != null and warden.mount_driver.has_method("bind_pump"):
+		if not warden.has_node("FlumePump"):
+			var pump := preload("res://src/presentation/flume_pump.gd").new()
+			warden.add_child(pump)
+			warden.mount_driver.bind_pump(pump)
+			pump.build(warden)
+		return
+	if warden.get("mount_driver") != null and warden.mount_driver.has_method("bind_winch"):
+		if not warden.has_node("GateWinch"):
+			var winch := preload("res://src/presentation/dam_winch.gd").new()
+			warden.add_child(winch)
+			warden.mount_driver.bind_winch(winch)
+			winch.build(warden)
+		return
 	if not is_inside_tree() or not is_instance_valid(warden) or not warden.is_inside_tree() or _wardens.has(warden.get_instance_id()):
 		return
 	if not warden.has_method("look_node") or not warden.has_method("kit_node"):
+		return
+	# His clothes have gone their own way by now.
+	if warden.has_method("is_dead") and warden.is_dead():
 		return
 	var look_node = warden.look_node()
 	var kit_node = warden.kit_node()
@@ -3086,6 +3171,7 @@ void fragment() {
 	InkOutline.apply(base, "warden", _warden_owned(rec))
 	_wardens[warden.get_instance_id()] = rec
 	warden.fit_camera_shell()
+	warden.died.connect(_warden_died.bind(warden.get_instance_id()), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(warden.get_instance_id()), CONNECT_ONE_SHOT)
 	_update_warden(rec)
 	if warden.fight() == "posture" and warden.fleet != null:
@@ -3166,9 +3252,11 @@ func _dress_warden_body(warden) -> void:
 		SignalLifetime.listen(body, warden.mount_driver.landed, func(_p: int): _play_body(rec, ["land"]))
 	_wardens[id] = rec
 	warden.fit_camera_shell()
+	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
 	_update_warden(rec)
+	warden.wear_solid(rec.skeleton)
 	if warden.fight() == "posture" and warden.fleet != null:
 		var bus = warden.fleet.events()
 		if not bus.posture_changed.is_connected(_warden_posture_changed):
@@ -3319,11 +3407,14 @@ func _start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void
 
 
 func _body_clip_finished(clip: StringName, id: int) -> void:
-	var rec: Dictionary = _wardens.get(id, {})
-	if rec.is_empty() or not is_instance_valid(rec.warden):
+	var rec := _body_record(id)
+	if rec.is_empty():
 		return
 	if not rec.queue.is_empty():
 		_start_body_clip(rec, String(rec.queue.pop_front()))
+		return
+	if _fallen_wardens.has(id):
+		rec.over = true
 		return
 	if rec.final or (String(clip) == "grip_falter" and rec.warden.staggered()):
 		return
@@ -3480,9 +3571,17 @@ func _filter_shed(player: AnimationPlayer, ring: String) -> void:
 			anim.track_set_enabled(t, bone == ring)
 
 
-func _hold_body(id: int) -> void:
+# A living Warden's record, or that of a body lying where its Warden died. The second has no Warden.
+func _body_record(id: int) -> Dictionary:
+	if _fallen_wardens.has(id):
+		return _fallen_wardens[id]
 	var rec: Dictionary = _wardens.get(id, {})
-	if rec.is_empty() or not is_instance_valid(rec.warden) or not is_instance_valid(rec.body):
+	return rec if not rec.is_empty() and is_instance_valid(rec.warden) else {}
+
+
+func _hold_body(id: int) -> void:
+	var rec := _body_record(id)
+	if rec.is_empty() or not is_instance_valid(rec.body):
 		return
 	var player: AnimationPlayer = rec.players[0]
 	var current := String(player.current_animation) if player.is_playing() else ""
@@ -3511,7 +3610,7 @@ func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
 		return
 	# The palm stays on its tether. The three telescoping joints share the driver's
 	# travel even when a lost finger's clip interrupts the opening or return.
-	if rec.has("stalk"):
+	if warden != null and rec.has("stalk"):
 		var drop := maxf(0.0, rec.body.position.y + warden.HALF_HEIGHT)
 		for bone in rec.stalk:
 			var rest := skel.get_bone_rest(bone).origin
@@ -3526,6 +3625,8 @@ func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
 			var held: Dictionary = rec.lost[i].get("pose", {})
 			for bone in held:
 				_set_bone_pose(skel, bone, held[bone])
+	if warden == null:
+		return
 	var to_ball: Vector3 = warden.flat_to_ball()
 	if rec.pose != null and to_ball.length() > 0.1:
 		var yaw: float = atan2(-to_ball.x, -to_ball.z) - rec.body.global_rotation.y
@@ -3692,8 +3793,8 @@ func _prefetch_default_class_glbs() -> void:
 	for p in [SHELLS.get(cid, ""), PILOTS.get(cid, ""), WEAPONS.get(cid, "")]:
 		var path := String(p)
 		if path != "" and not _scenes.has(path) and not _pilot_loading.has(path) and ResourceLoader.exists(path):
-			if ResourceLoader.load_threaded_request(path) == OK:
-				_pilot_loading[path] = true
+			BackgroundLoads.request(path)
+			_pilot_loading[path] = true
 
 
 func _warm_rig_for_env() -> void:
@@ -3730,18 +3831,20 @@ func _step_prewarm() -> void:
 		if _prewarm_wait >= 0:
 			return
 		if not AppShell.headless() and not _scenes.has(WARDEN_BASE) and ResourceLoader.exists(WARDEN_BASE):
-			if ResourceLoader.load_threaded_request(WARDEN_BASE) == OK:
-				_warden_loading = true
-				return
+			BackgroundLoads.request(WARDEN_BASE)
+			_warden_loading = true
+			return
 		_begin_warden_stroke_prewarm()
 		return
 	if _warden_loading:
-		var status := ResourceLoader.load_threaded_get_status(WARDEN_BASE)
+		var status := BackgroundLoads.status(WARDEN_BASE)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
 		_warden_loading = false
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_scenes[WARDEN_BASE] = ResourceLoader.load_threaded_get(WARDEN_BASE) as PackedScene
+			_scenes[WARDEN_BASE] = BackgroundLoads.take(WARDEN_BASE) as PackedScene
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(WARDEN_BASE)
 		_begin_warden_stroke_prewarm()
 		return
 	if not _warden_stroke_state.is_empty():
@@ -4045,6 +4148,7 @@ func _warden_stage_entered(_stage: int, _retry: bool) -> void:
 	for child in get_children():
 		if child.has_meta("warden_flight"):
 			_clear_warden_fragment(child)
+	_clear_fallen_wardens()
 
 
 func _has_warden_chunk_nodes(base: Node3D) -> bool:
@@ -4156,22 +4260,28 @@ func _throw_warden_segment(rec: Dictionary, index: int) -> void:
 	fragment.name = "WardenFragment%d" % index
 	fragment.mesh = segment.mesh
 	for surface in segment.mesh.get_surface_count():
-		var slot := slot_of(segment.mesh, surface)
-		var key := "warden_fragment:" + slot
-		if not _materials.has(key):
-			var mat := material(slot).duplicate() as StandardMaterial3D
-			mat.emission_enabled = false
-			_materials[key] = mat
-		Palette.override_surface(fragment, surface, _materials[key])
+		var source := segment.get_active_material(surface) as BaseMaterial3D
+		if source == null:
+			source = material(slot_of(segment.mesh, surface))
+		var skin := source.duplicate() as BaseMaterial3D
+		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+		Palette.override_surface(fragment, surface, skin)
 	add_child(fragment)
 	fragment.global_transform = segment.global_transform
 	var centre := segment.to_global(segment.mesh.get_aabb().get_center())
 	var normal: Vector3 = (centre - rec.base.global_position) * Vector3(1, 0, 1)
 	normal = normal.normalized()
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		var right := camera.global_basis.x.slide(Vector3.UP).normalized()
+		normal = (normal + right * (1.5 if right.dot(normal) >= 0.0 else -1.5)).normalized()
+	if normal.is_zero_approx():
+		normal = Vector3.RIGHT
 	var flight := {"node": fragment, "start": fragment.global_transform, "normal": normal, "centre": centre,
 		"born": Engine.get_physics_frames(), "seconds": 0.0}
 	rec.flights.append(flight)
 	fragment.set_meta("warden_flight", flight)
+	_move_warden_fragment(0.0, flight)
 	fragment.tree_exiting.connect(_clear_warden_fragment.bind(fragment), CONNECT_ONE_SHOT)
 	_warden_fragments.append(fragment)
 	if not get_tree().physics_frame.is_connected(_step_warden_fragments):
@@ -4213,7 +4323,116 @@ func _move_warden_fragment(seconds: float, flight: Dictionary) -> void:
 	pose.origin += offset - turn * offset
 	pose.basis = turn * pose.basis
 	flight.node.global_transform = pose
-	flight.node.visible = seconds < 0.18
+	var fx := preload("res://src/presentation/fx_library.gd")
+	var box: AABB = pose * flight.node.mesh.get_aabb()
+	flight.node.visible = seconds < 0.18 and fx.debris_clear(get_viewport().get_camera_3d(), box.get_center(), box.size.length() * 0.5)
+
+
+# The finished body stays when its Warden dies. An authored body plays its last clips where he came down and lies there.
+# A clamp has no such clip: its own parts fly apart with the death clip. The plain parts stay hidden.
+func _warden_died(_at: Vector3, _scrap: int, id: int) -> void:
+	var rec: Dictionary = _wardens.get(id, {})
+	if rec.is_empty() or not is_instance_valid(rec.warden) or not is_instance_valid(rec.base):
+		return
+	_update_warden(rec)
+	rec.ground = rec.warden.terrain
+	rec.lies_s = rec.warden.lies_seconds()
+	var authored: bool = rec.get("body") != null
+	rec.warden.hide_placeholder_body()
+	if rec.lies_s <= 0.0:
+		return
+	var place: Node = rec.warden.get_parent() if authored else rec.warden.look_node().get_parent()
+	if place != rec.warden:
+		rec.base.reparent(place)
+		rec.base = null
+	rec.hidden.clear()
+	_forget_warden(id)
+	if authored:
+		rec.warden = null
+		rec.over = false
+		rec.lain = 0.0
+		rec.drop_mps = 0.0
+		_fallen_wardens[id] = rec
+
+
+# He goes once his last clip is over and he is out of the picture. A player who keeps looking sees him go behind dust.
+func _step_fallen_wardens(delta: float) -> void:
+	for id in _fallen_wardens.keys():
+		var rec: Dictionary = _fallen_wardens[id]
+		if not is_instance_valid(rec.body):
+			_fallen_wardens.erase(id)
+			continue
+		rec.lain += delta
+		var box := _body_box(rec.body)
+		_drop_fallen(rec, box, delta)
+		var dust_at: float = rec.lies_s - FALLEN_DUST_THICK_S
+		if rec.lain >= rec.lies_s or (rec.over and not rec.has("dust") and not _in_picture(box)):
+			rec.body.queue_free()
+			_fallen_wardens.erase(id)
+		elif rec.lain >= dust_at and not rec.has("dust"):
+			rec.dust = _fallen_dust(rec.body)
+
+
+# A Warden that died in the air comes down onto the ground, or to the bottom of the water. Over the open sky he falls on.
+func _drop_fallen(rec: Dictionary, box: AABB, delta: float) -> void:
+	var at := box.get_center()
+	var floor_y: float = rec.ground.height(at.x, at.z)
+	var gap := box.position.y - floor_y if floor_y >= ctx.terrain.map().sky_below() else INF
+	if gap <= 0.0:
+		rec.drop_mps = 0.0
+		return
+	rec.drop_mps += FALLEN_GRAVITY * delta
+	rec.body.global_position.y -= minf(gap, rec.drop_mps * delta)
+
+
+static func _body_box(body: Node3D) -> AABB:
+	var box := AABB(body.global_position, Vector3.ZERO)
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree():
+			box = box.merge(part.global_transform * part.get_aabb())
+	return box
+
+
+func _in_picture(box: AABB) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return false
+	for side: Plane in camera.get_frustum():
+		if side.distance_to(box.get_support(-side.normal)) > 0.0:
+			return false
+	return true
+
+
+# The machines' own puff, wide enough for a whole Warden.
+func _fallen_dust(body: Node3D) -> GPUParticles3D:
+	var fx := preload("res://src/presentation/fx_library.gd")
+	var box := _body_box(body)
+	var width := box.get_longest_axis_size()
+	var dust := fx.build("steam_puff")
+	var how: ParticleProcessMaterial = dust.process_material.duplicate()
+	how.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	how.emission_box_extents = box.size * 0.45
+	how.spread = 80.0
+	how.gravity = Vector3.ZERO
+	how.scale_min = width * 0.35
+	how.scale_max = width * 0.6
+	dust.process_material = how
+	dust.name = "FallenWardenDust"
+	dust.amount = FALLEN_DUST_PUFFS
+	dust.lifetime = FALLEN_DUST_S
+	dust.visibility_aabb = AABB(box.size * -0.5, box.size).grow(width)
+	body.get_parent().add_child(dust)
+	fx.fire(dust, "steam_puff", "", FALLEN_DUST_PUFFS, box.get_center(), Palette.SANDSTONE)
+	# The library starts it in a way that keeps `finished` from coming, so the clock takes it away.
+	dust.create_tween().tween_callback(dust.queue_free).set_delay(FALLEN_DUST_S)
+	return dust
+
+
+func _clear_fallen_wardens() -> void:
+	for rec in _fallen_wardens.values():
+		if is_instance_valid(rec.body):
+			rec.body.queue_free()
+	_fallen_wardens.clear()
 
 
 func _forget_warden(id: int) -> void:

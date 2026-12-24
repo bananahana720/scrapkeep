@@ -1,9 +1,11 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 
 const WORLD_LAYER := 1
 const VIEW_END_M := 900.0
@@ -27,7 +29,8 @@ const CONVEYOR := {
 	"solid": [
 		{"size": Vector3(3.6, 1.4, 3.0), "at": Vector3(0.0, 0.7, 13.6)},
 		{"size": Vector3(4.0, 14.5, 3.6), "at": Vector3(0.0, 7.25, -11.0)},
-		{"size": Vector3(5.0, 2.0, 5.0), "at": Vector3(0.0, 1.0, -15.6)},
+		# The spoil heap: this box bounds it; its hit shape is the model's "HeapSolid" hull.
+		{"size": Vector3(8.8, 1.7, 8.3), "at": Vector3(0.0, 0.85, -17.75), "heap": true},
 	],
 }
 
@@ -101,8 +104,8 @@ static func reset_for_tests() -> void:
 
 func settle_loads() -> void:
 	for p: String in _loading:
-		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_scenes[p] = ResourceLoader.load_threaded_get(p) as PackedScene
+		if BackgroundLoads.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_scenes[p] = BackgroundLoads.take(p) as PackedScene
 	_loading.clear()
 
 
@@ -221,7 +224,9 @@ func _clear() -> void:
 
 
 func _exit_tree() -> void:
-	settle_loads()
+	for p: String in _loading:
+		BackgroundLoads.drop(p)
+	_loading.clear()
 	StageReaper.flush(self)
 
 
@@ -263,8 +268,8 @@ func _build_stage(stage: int) -> void:
 			for row in _pending_rows:
 				var p := String(KINDS[row.kind].model)
 				if not _scenes.has(p) and not _loading.has(p) and ResourceLoader.exists(p):
-					if ResourceLoader.load_threaded_request(p) == OK:
-						_loading.append(p)
+					BackgroundLoads.request(p)
+					_loading.append(p)
 		return
 	for row in rows:
 		var built := _build(row, ground)
@@ -287,6 +292,7 @@ func _build(row: Dictionary, ground: Callable) -> Dictionary:
 	for p in footprint(row):
 		floor_y = minf(floor_y, ground.call(p.x, p.y, 0.0).y)
 	root.transform = Transform3D(basis, Vector3(row.at.x, floor_y, row.at.y))
+	var heap := _take_hull(root, "HeapSolid")
 	_paint(root)
 	var body := StaticBody3D.new()
 	body.name = "Footings"
@@ -294,7 +300,14 @@ func _build(row: Dictionary, ground: Callable) -> Dictionary:
 	body.collision_mask = 0
 	body.set_collision_layer_value(WORLD_LAYER, true)
 	root.add_child(body)
+	if heap != null:
+		var mound := CollisionShape3D.new()
+		mound.name = "Heap"
+		mound.shape = heap
+		body.add_child(mound)
 	for box in kind.solid:
+		if box.get("heap", false):
+			continue
 		var shape := CollisionShape3D.new()
 		var cube := BoxShape3D.new()
 		cube.size = box.size
@@ -313,6 +326,24 @@ func _build(row: Dictionary, ground: Callable) -> Dictionary:
 		"t": float(row.get("phase_s", 0.0)), "sway": 0.0, "sway_v": 0.0, "last_slew": NAN, "last_rate": NAN,
 		"cadence": 1.0,
 	}
+
+
+## A convex hull, in the model's own space, from a mesh the model carries only to say
+## what a ball hits. The mesh is removed, so it is never drawn. Null when there is none.
+static func _take_hull(root: Node3D, node_name: String) -> ConvexPolygonShape3D:
+	var view := root.find_child(node_name, true, false) as MeshInstance3D
+	if view == null:
+		return null
+	var to_root := view.transform
+	var up := view.get_parent()
+	while up != root:
+		to_root = (up as Node3D).transform * to_root
+		up = up.get_parent()
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = to_root * (view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	view.get_parent().remove_child(view)
+	view.free()
+	return hull
 
 
 static func _belt(root: Node3D, belt: Dictionary) -> void:
@@ -351,10 +382,41 @@ static func _paint(root: Node) -> void:
 		if not _painted.has(source):
 			var mesh := source.duplicate() as Mesh
 			for s in mesh.get_surface_count():
-				var mat := StandardMaterial3D.new()
-				mat.vertex_color_use_as_albedo = true
-				mat.roughness = 0.78
-				mat.metallic = 0.15
+				var src_mat := mesh.surface_get_material(s)
+				var slot_name := String(src_mat.resource_name) if src_mat != null else ""
+				var mat: Material = null
+				if slot_name == "concrete":
+					var conc := StandardMaterial3D.new()
+					conc.vertex_color_use_as_albedo = true
+					conc.roughness = 0.88
+					conc.metallic = 0.0
+					conc.uv1_triplanar = true
+					conc.uv1_scale = Vector3.ONE * 0.28
+					var alb := load("res://assets/textures/pbr/w1_concrete_albedo.png") as Texture2D
+					if alb != null:
+						conc.albedo_texture = alb
+					var nrm := load("res://assets/textures/pbr/w1_concrete_normal.png") as Texture2D
+					if nrm != null:
+						conc.normal_enabled = true
+						conc.normal_texture = nrm
+						conc.normal_scale = 0.85
+					var rgh := load("res://assets/textures/pbr/w1_concrete_roughness.png") as Texture2D
+					if rgh != null:
+						conc.roughness_texture = rgh
+						conc.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+					mat = conc
+				elif slot_name == "gravel":
+					mat = load("res://assets/park/spoil_gravel.tres") as Material
+				elif slot_name == "steel":
+					var slot_row: Dictionary = MaterialSlots.row(slot_name)
+					if slot_row.get("kind") == "resource":
+						mat = load(String(slot_row["path"])) as Material
+				if mat == null:
+					var std := StandardMaterial3D.new()
+					std.vertex_color_use_as_albedo = true
+					std.roughness = 0.78
+					std.metallic = 0.15
+					mat = std
 				mesh.surface_set_material(s, mat)
 			_painted[source] = mesh
 		view.mesh = _painted[source]
@@ -367,9 +429,11 @@ func prepare_frame() -> void:
 	if not _pending_rows.is_empty() and Engine.get_process_frames() > _entry_skip_frame:
 		_entry_skip_frame = -1
 		for p: String in _loading.duplicate():
-			var status := ResourceLoader.load_threaded_get_status(p)
+			var status := BackgroundLoads.status(p)
 			if status == ResourceLoader.THREAD_LOAD_LOADED:
-				_scenes[p] = ResourceLoader.load_threaded_get(p) as PackedScene
+				_scenes[p] = BackgroundLoads.take(p) as PackedScene
+			elif status == ResourceLoader.THREAD_LOAD_FAILED:
+				BackgroundLoads.drop(p)
 			if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				_loading.erase(p)
 		var next_row: Dictionary = _pending_rows[0]

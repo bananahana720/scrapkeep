@@ -6,11 +6,14 @@ extends SceneTree
 # PLANT --plant-cross-deck -> [60 Hz a sweep straight across the deck carries the drum around it]
 # PLANT --plant-drag-scorch -> [60 Hz arm 0 burns only the struck arc and lets it cool in place]
 # PLANT --plant-locked-struts -> [60 Hz arm 0 compresses the suspension, rebounds and settles on the wheels]
-# PLANT --plant-double-fill -> [60 Hz the next cut shows only its rim until the live edge clears]
+# The two cuts never share the floor. The next one is drawn when the lane before it is clear, filled from its
+# first moment, and both arms take their turn.
+# PLANT --plant-double-cut -> [60 Hz the next cut is drawn only once the live lane is clear]
 # PLANT --plant-open-ring -> [60 Hz arm 0 closes the charge ring on release]
 # PLANT --plant-soft-landing -> [60 Hz arm 0 bottoms out on release and kicks the jib back up]
-# PLANT --plant-stuck-rim -> [60 Hz the next cut shows only its rim until the live edge clears]
+# PLANT --plant-stuck-rim -> [60 Hz the next cut is drawn only once the live lane is clear]
 # PLANT --plant-early-hoist -> [60 Hz both magnets hang below the deck before the next lift]
+# With reduced motion a magnet does not swing through under the deck. It rests level with it.
 # PLANT --plant-long-glow -> [60 Hz floor light stops at the last spoke and loose chips respect reduced motion]
 # PLANT --plant-jammed-stacks -> [60 Hz the chimneys slide clear of the open heat shields]
 
@@ -21,8 +24,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Ship := preload("res://src/boss/requisition.gd")
-const WardenRing := preload("res://src/presentation/warden_ring.gd")
 const T := preload("res://tests/support/t.gd")
+
+const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 
 var _t := T.new("brindle_crane_field_test")
 var _game
@@ -208,10 +212,6 @@ func _physics_process(_delta: float) -> bool:
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
 	_boss = _game.boss
-	# The spawner double skips the presentation listener that binds the hull's ring.
-	var ring := WardenRing.new()
-	_boss.ship.hull.add_child(ring)
-	ring.bind(_boss.ship.hull)
 	Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 30.0)
 	var motion := MotionPrefs.reduced_motion
 	var guard := FlashGuard.on
@@ -219,6 +219,9 @@ func _physics_process(_delta: float) -> bool:
 		MotionPrefs.reduced_motion = hz == 90
 		FlashGuard.on = hz == 120
 		_check_sweeps(hz)
+	MotionPrefs.reduced_motion = false
+	FlashGuard.on = false
+	_check_sweeps(90)
 	MotionPrefs.reduced_motion = motion
 	FlashGuard.on = guard
 	_game.free()
@@ -235,8 +238,6 @@ func _check_sweeps(hz: int) -> void:
 	var struck := [false, false]
 	var passed := [false, false]
 	var ended := [false, false]
-	var ring = _boss.ship.hull.get_node("WardenRing")
-	var quiet_ring := true
 	var aligned := true
 	var timed := true
 	var peak_error := 0.0
@@ -244,23 +245,41 @@ func _check_sweeps(hz: int) -> void:
 	var snap := T.plant_active("--plant-parking-snap") and hz == 60
 	var drag := T.plant_active("--plant-drag-scorch") and hz == 60
 	var locked := T.plant_active("--plant-locked-struts") and hz == 60
-	var double_fill := T.plant_active("--plant-double-fill") and hz == 60
+	var double_cut := T.plant_active("--plant-double-cut") and hz == 60
+	var stuck_rim := T.plant_active("--plant-stuck-rim") and hz == 60
 	var jam := T.plant_active("--plant-open-ring") and hz == 60
 	var soft := T.plant_active("--plant-soft-landing") and hz == 60
-	var rim_only := true
+	var filled := true
 	var overlap := 0.0
-	var hanging := 0.0
+	# How high the higher of the two magnets hung after each step, and how long ago the last cut ended.
+	var heights: Array[float] = []
+	var cut_ago := INF
+	var lifts := {}
+	var handovers := 0
+	var hung := 0.0
 	var spill_limited := true
 	var early := T.plant_active("--plant-early-hoist") and hz == 60
 	var overrun := T.plant_active("--plant-long-glow") and hz == 60
-	var rim_vertices := [0, 0]
-	var revealed := [false, false]
 	var spread := 0.0
 	var clear_tags := true
 	var markers = _game.hud.edge_markers
 	markers.objective_id = "shoot_magnets"
 	_check_winding_house(hz)
-	for _tick in 14 * hz:
+	# Take starboard first and port on the next pass, reversing the
+	# order of the handover for the second pair of sweeps.
+	var starboard_at := -1
+	var together := false
+	# The boss may hold its first attack this long for the player to see it (opening_beat.gd).
+	for _tick in int(23.0 + OpeningBeat.CAP_SECONDS) * hz:
+		var loads = _boss.works.loads
+		if starboard_at < 0 and not loads[1].is_dead():
+			together = not loads[0].is_dead()
+			starboard_at = _tick
+			Harness.put_ball(_game, loads[1].global_position, Vector3.RIGHT * 15.0)
+		elif starboard_at >= 0 and _tick - starboard_at >= hz and not loads[0].is_dead():
+			Harness.put_ball(_game, loads[0].global_position, Vector3.RIGHT * 15.0)
+		else:
+			Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 30.0)
 		_boss.advance(1.0 / hz)
 		var active := [null, null]
 		var hazards: Array = _boss.active_hazards()
@@ -280,26 +299,16 @@ func _check_sweeps(hz: int) -> void:
 			timed = timed and (pulse.y >= 0.0) == h.is_live() and is_equal_approx(pulse.x, minf(h.age / h.warn_seconds, 1.0))
 			timed = timed and (pulse.w < 1.0) == FlashGuard.on and (not MotionPrefs.reduced_motion or pulse.z == 0.0)
 			if not h.is_live():
-				if cutting:
+				if cutting or double_cut:
 					overlap += 1.0 / hz
-					var idle: float = _boss.ship.to_local(_boss.ship.magnets[i].global_position).y
-					var active_y: float = _boss.ship.to_local(_boss.ship.magnets[1 - i].global_position).y
-					if early:
-						idle = 9.65
-					if maxf(idle, active_y) < Ship.DECK - 0.4:
-						hanging += 1.0 / hz
-					rim_vertices[i] = h.painter().vertex_count("motion")
-					rim_only = rim_only and _rim_only(h.descriptor(), double_fill)
-					continue
-				if not warned[i] or rim_vertices[i] > 0:
+				if not lifts.has(h.get_instance_id()):
+					lifts[h.get_instance_id()] = true
+					if cut_ago < 0.5:
+						handovers += 1
+						hung = maxf(hung, heights[-1 - (roundi(0.3 * hz) if early else 0)])
+				filled = filled and not h.descriptor().has("outline_only") and not stuck_rim
+				if not warned[i]:
 					_check_floor(h.descriptor(), hz, i)
-					if rim_vertices[i] > 0:
-						if hz == 60 and T.plant_active("--plant-stuck-rim"):
-							var stale: Dictionary = h.descriptor()
-							stale["outline_only"] = true
-							h.painter().paint(Threat.marks(stale, true), Threat.MOTION_LAYERS)
-						revealed[i] = h.painter().vertex_count("motion") > rim_vertices[i]
-						rim_vertices[i] = 0
 				warned[i] = true
 				if i == 1 and h.warn_fraction() > 0.60 and h.warn_fraction() < 0.83 and strokes[0].boom.visible:
 					var tip: Vector3 = _boss.ship.to_local(strokes[0].boom.to_global(Vector3.FORWARD * Ship.CraneBoom.LENGTH))
@@ -310,7 +319,6 @@ func _check_sweeps(hz: int) -> void:
 				var targets: Array = markers.targets()
 				clear_tags = clear_tags and targets.size() <= 1 and targets.all(func(m): return m.at != _boss.ship.magnets[i].global_position and m.tag == "")
 			struck[i] = true
-			quiet_ring = quiet_ring and ring.arc_color(0).a < 0.3
 			if not passed[i] and h.live_fraction() >= 0.5:
 				passed[i] = true
 				_check_floor(h.descriptor(), hz, i)
@@ -329,6 +337,8 @@ func _check_sweeps(hz: int) -> void:
 				var tip := field.to_global(Vector3(sign_x * sweep.x, sweep.y, 0.0))
 				var expected: Vector3 = h.centre + ray * (h.r_in if sign_x < 0.0 else h.r_out)
 				peak_error = maxf(peak_error, tip.distance_to(expected))
+		heights.append(maxf(_boss.ship.to_local(_boss.ship.magnets[0].global_position).y, _boss.ship.to_local(_boss.ship.magnets[1].global_position).y))
+		cut_ago = 0.0 if cutting else cut_ago + 1.0 / hz
 		for i in 2:
 			strokes[i].observe_track(active[i], hz, drag and i == 0)
 			strokes[i].observe(_boss.ship, active[i], hz, snap and i == 0, locked and i == 0)
@@ -336,6 +346,7 @@ func _check_sweeps(hz: int) -> void:
 			ended[i] = ended[i] or (struck[i] and active[i] == null)
 		if strokes.all(func(s): return s.settled and s.cooled) and active != [null, null]:
 			break
+	_t.check("%d Hz both arms offer cargo together" % hz, together)
 	for stroke in strokes:
 		_t.check("%d Hz arm %d closes the charge ring on release" % [hz, stroke.arm],
 			stroke.closing and stroke.widest > 4.0 and stroke.tightest < 1.5)
@@ -356,9 +367,11 @@ func _check_sweeps(hz: int) -> void:
 		_t.check("%d Hz arm %d follows through before parking" % [hz, stroke.arm],
 			stroke.continuous and stroke.settled and (MotionPrefs.reduced_motion or (stroke.carry > 0.5 and stroke.rebound > 0.1)),
 			"carry %.3f m, rebound %.3f m, settled %s" % [stroke.carry, stroke.rebound, stroke.settled])
-	_t.check("%d Hz the next cut shows only its rim until the live edge clears" % hz,
-		overlap > 0.4 and rim_only and revealed == [true, true], "overlap %.2f s, revealed %s" % [overlap, revealed])
-	_t.check("%d Hz both magnets hang below the deck before the next lift" % hz, hanging > 0.20, "hanging %.2f s" % hanging)
+	_t.check("%d Hz the next cut is drawn only once the live lane is clear" % hz,
+		overlap == 0.0 and filled and struck == [true, true], "overlap %.2f s, filled %s" % [overlap, filled])
+	_t.check("%d Hz both magnets hang below the deck before the next lift" % hz, handovers > 0
+		and (hung <= Ship.DECK + 0.01 if MotionPrefs.reduced_motion else hung < Ship.DECK - 0.4),
+		"%d handovers, the higher magnet at %.2f m on the last step before the lift" % [handovers, hung])
 	_t.check("%d Hz floor light stops at the last spoke and loose chips respect reduced motion" % hz, spill_limited)
 	_t.check("%d Hz striking heads clear their targeting brackets" % hz, clear_tags)
 	_t.check("%d Hz the port jib braces the second throw" % hz, spread == 0.0 if MotionPrefs.reduced_motion else spread > 0.18,
@@ -368,8 +381,11 @@ func _check_sweeps(hz: int) -> void:
 	_t.check("%d Hz live arcs join the moving mast to the committed floor endpoints" % hz,
 		aligned and peak_error < 0.002, "max offset %.5f m" % peak_error)
 	var lit: bool = fields.any(func(f): return f.visible)
+	# The last stagger may have left the cockpit part open, and it props the radiators out and dims them.
+	# The fight shuts it step by step; no fight step follows here, so it shuts now.
+	for tick in hz:
+		_boss.ship.step_cockpit(false, false, 0.0, 1.0 / hz)
 	_boss.jump_to_phase(2)
-	_t.check("%d Hz the base ring recedes under the sweep and returns for the vents" % hz, quiet_ring and ring.arc_color(0).a > 0.7)
 	_t.check("%d Hz changing phase cancels an in-flight charge" % hz, lit and not fields.any(func(f): return f.visible)
 		and not strokes.any(func(s): return s.track.visible)
 		and _boss.ship.model.global_basis.is_equal_approx(_boss.ship.global_basis) and not _boss.ship.get_node("Boom0").visible
@@ -456,26 +472,6 @@ func _check_crossing(hz: int) -> void:
 		"clear %s, largest step %.3f m, finished at %s" % [clear, peak_step, last])
 
 
-func _rim_only(d: Dictionary, double_fill: bool) -> bool:
-	if double_fill:
-		d.erase("outline_only")
-	var marks := Threat.marks(d, true)
-	if marks.size() != 1 or marks[0].role != "outline" or marks[0].tone.a < 0.3:
-		return false
-	var rim: PackedVector3Array = marks[0].tris
-	# A closed sector has two arcs and two spokes. Check their combined area and all four corners.
-	var area := 0.0
-	for i in range(0, rim.size(), 3):
-		area += 0.5 * (rim[i] - rim[i + 1]).cross(rim[i] - rim[i + 2]).length()
-	for angle in [d.a0, d.a1]:
-		for radius in [d.r_in, d.r_out]:
-			var corner := Vector3(d.centre.x, 0.0, d.centre.z) + Vector3(cos(angle), 0.0, sin(angle)) * float(radius)
-			if not Array(rim).any(func(p: Vector3): return p.distance_squared_to(corner) < 0.0001):
-				return false
-	var length: float = (d.r_out + d.r_in) * absf(d.a1 - d.a0) + 2.0 * (d.r_out - d.r_in)
-	return absf(area / length - Threat.FINE_EDGE) < 0.005
-
-
 func _check_floor(d: Dictionary, hz: int, i: int) -> void:
 	var angle := Threat.front_angle(d)
 	var marks := {}
@@ -485,9 +481,9 @@ func _check_floor(d: Dictionary, hz: int, i: int) -> void:
 	var tangent := Vector3(-sin(angle), 0.0, cos(angle))
 	for p in marks.get("margin", {}).get("tris", []):
 		half = maxf(half, absf(tangent.dot(p - d.centre)))
-	_t.check("%d Hz arm %d keeps the full contact margin and jump height under a fine warning" % [hz, i],
-		is_equal_approx(half, Threat.WAVE_EDGE) and marks.margin.tone.a < 0.2 and marks.band.height == d.reach
-		and marks.band.tone.a < Threat.BAND_ALPHA and is_equal_approx(marks.front.angle, angle))
+	_t.check("%d Hz arm %d keeps the full contact margin under a fine warning, with nothing upright" % [hz, i],
+		is_equal_approx(half, Threat.WAVE_EDGE) and marks.margin.tone.a < 0.2 and not marks.has("band")
+		and is_equal_approx(marks.front.angle, angle))
 	var veil: PackedVector3Array = marks.get("ahead", {}).get("tris", PackedVector3Array())
 	var teeth := 0
 	for p in marks.get("chevrons", {}).get("tris", []):

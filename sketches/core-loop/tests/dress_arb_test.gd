@@ -1,4 +1,6 @@
 extends SceneTree
+
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 # 2026-10-09 (w12 SWAP-WAVE 12-F kicker_wedge): re-pinned for the authored kicker; measured cause: the dress hides the two Kicker greybox views and places kicker_wedge recipe views at each wedge frame, so a Kicker greybox is re-materialled but hidden.
 # 2026-10-23 (world 1 unit 9, Slag Bowl to sibling parity): the Fleet yard joins the dressing. Its two melt parts glow on purpose, so they skip the muted, unlit check and are held by _check_yard instead; the surface floor rises from 23 to 39 for the yard's parts.
 
@@ -12,6 +14,11 @@ const Palette := preload("res://src/core/palette.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
+# Some parts carry one calm colour of their own in place of vertex paint: the cold slag, the crane
+# rails, and the bank courses. The courses must stay plain: painted, they are orange lines on the bank
+# beside the slag and would say something there is dangerous.
+# PLANT --plant-loud-steel -> [own colour stays muted and unlit: CraneRails]
+const PLAIN_SLOTS := ["foundry_steel", "cooled_slag"]
 
 var t := T.new("dress_arb_test")
 var game
@@ -64,7 +71,18 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+# The slab behind the cut bank wears one flat picture; a layered pack leaves it blank.
+func _check_lining(arena: Node3D) -> void:
+	var picture: Texture2D
+	for child in arena.get_children():
+		if child.get_meta("bowl_surface", "") == "Bank" and child.has_node("BankLining"):
+			var lining := child.get_node("BankLining") as MeshInstance3D
+			picture = (lining.material_override as BaseMaterial3D).albedo_texture
+	t.check("the lining behind the bank shows brick", picture != null and picture.get_width() > 0)
+
+
 func _check_dress(arena: Node3D, dressing: Node3D) -> void:
+	_check_lining(arena)
 	for part in Dress.FOUNDRY_PARTS + ["SpillwayRimStone"]:
 		t.check("foundry part exists: " + part, dressing.get_node_or_null(part) != null)
 	var stone_count := 0
@@ -124,10 +142,25 @@ func _check_dress(arena: Node3D, dressing: Node3D) -> void:
 			continue
 		for surface in view.mesh.get_surface_count():
 			surface_count += 1
-			var material := view.get_active_material(surface) as StandardMaterial3D
-			t.check("rebuilt vertex-colour material: " + String(view.name), material != null
-				and material.vertex_color_use_as_albedo and not material.emission_enabled
-				and Dress.SLOTS.has(material.resource_name))
+			var material := view.get_active_material(surface)
+			var painted: bool = material is StandardMaterial3D and material.vertex_color_use_as_albedo and not material.emission_enabled
+			if material is ShaderMaterial and material.shader == ClearViewProps.PAINT:
+				painted = material.get_shader_parameter("vertex_paint") and material.get_shader_parameter("energy") == 0.0
+			var plain := {}
+			if material.resource_name in PLAIN_SLOTS:
+				if material is StandardMaterial3D and not material.vertex_color_use_as_albedo:
+					plain = {"colour": material.albedo_color, "lit": material.emission_enabled}
+				elif material is ShaderMaterial and material.shader == ClearViewProps.PAINT \
+						and not material.get_shader_parameter("vertex_paint"):
+					plain = {"colour": material.get_shader_parameter("paint"),
+						"lit": material.get_shader_parameter("energy") != 0.0}
+			if not plain.is_empty():
+				if T.plant_active("--plant-loud-steel"):
+					plain = {"colour": Color("ff3420"), "lit": true}
+				t.check("own colour stays muted and unlit: " + String(view.name),
+					not plain.lit and plain.colour.v <= 0.83 and plain.colour.s <= 0.65)
+			t.check("rebuilt material from a palette slot: " + String(view.name),
+				(painted or not plain.is_empty()) and Dress.SLOTS.has(material.resource_name))
 			var colors = view.mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]
 			t.check("authored colour data: " + String(view.name), colors != null and not colors.is_empty())
 			if colors != null:
@@ -153,9 +186,12 @@ func _check_dress(arena: Node3D, dressing: Node3D) -> void:
 		t.check("greybox re-materialled: " + role, material != null and material.resource_name == roles[role] and view.visible == (role != "Kicker"))
 		if material is StandardMaterial3D:
 			t.check("vertex colour or explicit texture: " + role, material.vertex_color_use_as_albedo or material.albedo_texture != null)
+		elif material is ShaderMaterial and material.shader == ClearViewProps.PAINT:
+			t.check("foreground keeps its vertex paint and texture: " + role, material.get_shader_parameter("vertex_paint")
+				and material.get_shader_parameter("pigment") is Texture2D and material.get_shader_parameter("double_sided"))
 		elif material is ShaderMaterial:
-			t.check("Spillway bank has explicit textures", material.get_shader_parameter("strata_map") is Texture2D
-				and material.get_shader_parameter("floor_map") is Texture2D and material.get_shader_parameter("cliff_only") == true)
+			t.check("foundry bowl has scanned surface arrays", material.get_shader_parameter("foundry_ah") is TextureLayered
+				and material.get_shader_parameter("foundry_nr") is TextureLayered)
 	for role in roles:
 		var expected := 4
 		if role in ["Floor", "Bank", "RimWall"]:

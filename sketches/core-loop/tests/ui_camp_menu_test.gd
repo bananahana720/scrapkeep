@@ -133,7 +133,7 @@ func _run() -> void:
 	var strip: Control = camp.get_node("WalkStrip")
 	var keys: Control = strip.find_child("WalkKeys", true, false)
 	_t.check("the key strip is a keycap row, on screen with room under it", strip.is_visible_in_tree() and keys != null
-			and camp.walk_words() == "W A S D roll · Space jump · mouse to look · K leave camp"
+			and camp.walk_words() == "W A S D roll · Space jump · mouse to look · K back to the menu"
 			and keys.get_global_rect().end.y <= root.get_visible_rect().size.y - 8.0, "%s, ends %.0f of %.0f" % [camp.walk_words(),
 				keys.get_global_rect().end.y if keys != null else -1.0, root.get_visible_rect().size.y])
 	_game.screen_key(KEY_K)
@@ -236,23 +236,26 @@ func _run() -> void:
 
 	# Pages from the camp: each opens from its station's zone and its Back returns to the walk.
 	_game.screen_key(KEY_A)
-	_t.check("A outside the trophy wall's zone opens nothing", not screens.achievements_open(), "")
+	_t.check("A rolls the ball in Camp and opens nothing", not screens.achievements_open(), "")
 	await _put_in("achieve")
 	_game.screen_key(KEY_A)
 	await _frames(1)
-	_t.check("A at the trophy wall opens achievements", screens.achievements_open() and screens.camp_open(), "")
+	_t.check("not even at the trophy wall", not screens.achievements_open(), "")
+	_game.screen_key(KEY_E)
+	await _frames(1)
+	_t.check("E at the trophy wall opens achievements", screens.achievements_open() and screens.camp_open(), "")
 	_game.screen_key(KEY_A)
 	_t.check("A on the open page does not stack or close it", screens.achievements_open(), "")
 	screens.toggle_achievements()
 	await _frames(1)
 	_t.check("its Back returns to the walk", not screens.achievements_open() and screens.walk_live() and not screens._actions.visible, "")
-	await _put_in("settings")
-	_game.screen_key(KEY_S)
+	await _put_in("logbook")
+	_game.screen_key(KEY_L)
 	await _frames(1)
-	_t.check("S at the console opens settings", screens.settings_open() and screens.camp_open(), "")
-	screens.toggle_settings()
+	_t.check("L at Moss's opens the logbook", screens.camp_open() and not screens.walk_live(), "")
+	screens.toggle_logbook()
 	await _frames(1)
-	_t.check("settings' back returns to the walk", not screens.settings_open() and screens.walk_live() and not screens._actions.visible, "")
+	_t.check("the logbook's back returns to the walk", screens.walk_live() and not screens._actions.visible, "")
 	await _put_in("gate")
 	_game.screen_key(KEY_SPACE)
 	await _frames(1)
@@ -284,6 +287,8 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	await _frames(1)
 	_t.check("K on the summary lands on the title with the camp open", flow.state_name() == "title" and screens.camp_open(), flow.state_name())
+	# A press right after that one is still swallowed. The ones below come later.
+	_game.key_gate.step(_game.KeyGate.SETTLE_S)
 	_t.check("no Continue after a finished run", screens.button_for("continue") == null, "")
 	_game.screen_key(KEY_K)
 

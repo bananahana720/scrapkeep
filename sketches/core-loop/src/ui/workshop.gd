@@ -3,24 +3,14 @@ extends CanvasLayer
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const StationStrip := preload("res://src/ui/station_strip.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
-const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
+const MomentWatch := preload("res://src/core/moment_watch.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const Bindings := preload("res://src/core/bindings.gd")
-const ACTIONS := {
-	"carry": [KEY_V, JOY_BUTTON_LEFT_SHOULDER, "V", "L3 + LB"],
-	"part": [KEY_4, JOY_BUTTON_DPAD_LEFT, "4", "L3 + Left"],
-	"cell": [KEY_5, JOY_BUTTON_INVALID, "5", ""],
-	"repair": [KEY_6, JOY_BUTTON_DPAD_RIGHT, "6", "L3 + Right"],
-	"next": [KEY_T, JOY_BUTTON_DPAD_UP, "T", "L3 + Up"],
-	"rig": [KEY_V, JOY_BUTTON_LEFT_SHOULDER, "V", "L3 + LB"],
-	"fuel": [KEY_G, JOY_BUTTON_DPAD_DOWN, "G", "L3 + Down"],
-	"reroll": [KEY_G, JOY_BUTTON_DPAD_DOWN, "G", "L3 + Down"],
-}
 const LAYER := 4
 const BRIEF_LINE := "Spillway Works. Running perfectly. Go and fix that."
 const BRIEF_WORDS := "Take one of three."
@@ -28,7 +18,6 @@ const BRIEF_ROW_H := 44.0
 const OUTSIDE_RUN := ["title", "class_select"]
 
 var game
-var station_prompt := StationStrip.new()
 var armed := true
 var _start_pointer_held := false
 var pick
@@ -39,7 +28,13 @@ var _bubble_hid := false
 var _pick_quiet := false
 var companion_panel
 var _offer_pending := false
-var _kit_on_stop := false
+var _turn_put_off := false
+var _next_park := false
+var _rolled_off := false
+var _stood := 0.0
+var _offer_after_ride := false
+var _kit_waits := false
+const STOOD_S := 0.4
 var _held := false
 var _brief_hush: Array = []
 var _paused := false
@@ -61,10 +56,10 @@ func setup(game_ref) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	bubble = MossBubble.new()
 	add_child(bubble)
-	station_prompt.name = "StationPrompt"
-	station_prompt.visible = false
-	station_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(station_prompt)
+	var lines := MomentWatch.new()
+	add_child(lines)
+	lines.setup(game, bubble)
+	game.ctx.lines = lines
 	if game.ctx.get("screen_busy") != null:
 		game.ctx.screen_busy.add_source(pausing)
 	brief = ColorRect.new()
@@ -83,7 +78,7 @@ func setup(game_ref) -> void:
 	pick = TreePick.new()
 	add_child(pick)
 	pick.chosen.connect(choose)
-	pick.later.connect(close_pick)
+	pick.later.connect(put_off)
 	pick.swap_requested.connect(_swap_late_offer)
 	# The tween can finish after this frame's workshop update. Release input
 	# on the very frame the kit leaves, even at a slow render cadence.
@@ -98,10 +93,17 @@ func setup(game_ref) -> void:
 			game.flow.persist_companion())
 	game.events.tree_offered.connect(func(_c: String, _d: int, _choices: Array): _offer_later())
 	game.events.tree_picked.connect(func(_c: String, _n: String, _d: int): _offer_later())
-	game.events.run_started.connect(func(_c: String): close_all())
+	game.events.run_started.connect(func(_c: String):
+		_offer_after_ride = false
+		close_all())
 	game.events.stage_entered.connect(func(_i: int, retry: bool):
+		if _offer_after_ride:
+			_offer_after_ride = false
+			_offer_later()
 		if retry:
-			close_all())
+			close_all()
+			# A turn not taken yet comes back with the ball, or it would wait a whole world.
+			_kit_waits = tree() != null and tree().turn_pending())
 	game.events.flow_changed.connect(func(_s: String):
 		if not game.flow.in_play():
 			close_all()
@@ -155,17 +157,32 @@ func _sync_pick() -> void:
 	var t = tree()
 	if not armed or t == null or not game.flow.in_play():
 		return
-	if not t.pending():
+	_next_park = t.pending() and not _card_due(t)
+	if not _card_due(t):
 		if pick.is_open():
 			close_pick()
 		else:
 			_resync_start_card()
 		return
-	if pick.is_open() and pick.depth == t.path().size() + 1:
+	if _turn_put_off and t.turn_pending():
+		return
+	# Keep the kit choice, but don't pause the river between impact and the crest.
+	if game.flow.riding_exit():
+		_offer_after_ride = true
+		return
+	if pick.is_open() and pick.depth == t.next_depth():
 		return
 	open_pick()
 	if not pick.is_open():
 		_resync_start_card()
+
+
+# In the park behind a fallen boss only the turn of the craft opens; an upgrade waits one park.
+func _card_due(t) -> bool:
+	if t == null or not t.pending():
+		return false
+	var world = game.get("world")
+	return t.turn_pending() or world == null or not world.has_method("turn_park") or not world.turn_park()
 
 
 func _resync_start_card() -> void:
@@ -175,13 +192,15 @@ func _resync_start_card() -> void:
 
 func open_pick() -> void:
 	var t = tree()
-	if t == null or not t.pending():
+	if not _card_due(t):
 		return
-	if WhyCallout.warden_fight_live(game.flow) or (_kit_on_stop and not game.flow.pulled_up()):
-		_kit_on_stop = true
+	var held: bool = not pick.is_open() and game.flow.in_play() \
+			and (not game.flow.choice_may_open() if _kit_waits else game.flow.choice_blocked())
+	if held:
+		_kit_waits = true
 		return
-	_kit_on_stop = false
-	var depth: int = t.path().size() + 1
+	_kit_waits = false
+	var depth: int = t.next_depth()
 	var nodes: Array = t.offered(t.class_id, depth)
 	var kind: String = t.offer_kind(depth)
 	if nodes.size() != (2 if kind == UpgradeTree.OFFER_PAIR else 1):
@@ -206,6 +225,29 @@ func close_pick(chosen_index := -1) -> void:
 	_apply_hold()
 
 
+# "Later" on a turn of the craft means the next time the ball comes to rest. The rest the card was
+# put off in does not count, and neither does a bump that stops the ball for a moment.
+func put_off() -> void:
+	var t = tree()
+	_turn_put_off = t != null and t.turn_pending()
+	_rolled_off = false
+	_stood = 0.0
+	close_pick()
+
+
+func _step_put_off(delta: float) -> void:
+	if not _turn_put_off or not game.flow.in_stage():
+		return
+	if not game.flow.slow():
+		_rolled_off = true
+		_stood = 0.0
+	elif _rolled_off:
+		_stood += delta
+		if _stood >= STOOD_S:
+			_turn_put_off = false
+			_kit_waits = true
+
+
 func choose(index: int) -> void:
 	var t = tree()
 	if t == null or not pick.is_open():
@@ -222,7 +264,9 @@ func choose(index: int) -> void:
 
 
 func close_all() -> void:
-	_kit_on_stop = false
+	_turn_put_off = false
+	_next_park = false
+	_kit_waits = false
 	if pick.is_open():
 		pick.close()
 	companion_panel.close()
@@ -305,7 +349,7 @@ func kit_pick_due() -> bool:
 	if not armed:
 		return false
 	var t = tree()
-	return pick.is_open() or ((_offer_pending or _kit_on_stop) and t != null and t.pending())
+	return pick.is_open() or ((_offer_pending or _kit_waits) and _card_due(t))
 
 
 func sync_briefing() -> void:
@@ -332,10 +376,7 @@ func open_companion() -> bool:
 		return false
 	if _outside_run() and game.ctx.profile != null:
 		game.run.companion = game.flow.profile_companion()
-	if game.flow.in_play():
-		if not at_station() or pick.is_open():
-			return false
-	if game.run.companion.is_empty():
+	if game.flow.in_play() or game.run.companion.is_empty():
 		return false
 	return companion_panel.open()
 
@@ -354,8 +395,12 @@ var _ws_accum := 0.0
 
 
 func _process(_delta: float) -> void:
-	if _kit_on_stop and game.flow.in_stage() and game.flow.pulled_up() and not WhyCallout.warden_fight_live(game.flow):
-		_kit_on_stop = false
+	_step_put_off(_delta)
+	if _next_park and game.flow.in_stage() and _card_due(tree()):
+		_next_park = false
+		_kit_waits = true
+	if _kit_waits and game.flow.in_stage() and game.flow.choice_may_open():
+		_kit_waits = false
 		_sync_pick()
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
@@ -371,66 +416,8 @@ func _process(_delta: float) -> void:
 	_sync_bubble()
 	if _held and game.mouse_captured():
 		game.capture_mouse(false)
-	_sync_station()
-
-
-func at_station() -> bool:
-	return game.flow.in_stage() and game.build != null and game.build.economy.station == "Salvage"
-
-
-func _sync_station() -> void:
-	if game.flow.in_play() and companion_panel.is_open() and not at_station():
+	if game.flow.in_play() and companion_panel.is_open():
 		companion_panel.close()
-	var terminal = game.build.economy
-	station_prompt.visible = armed and game.flow.in_stage() and not _held and not companion_panel.is_open() \
-		and not get_tree().paused and (terminal.preview != "" or terminal.can_repair())
-	if station_prompt.visible:
-		station_prompt.sync(terminal, ACTIONS, screen_size())
-
-
-func station_key(event: InputEvent) -> bool:
-	if not game.flow.in_stage() or pick.is_open() or briefing() or companion_panel.is_open() or not event.is_pressed() or event.is_echo():
-		return false
-	var terminal = game.build.economy
-	if _companion_wanted(event):
-		if not open_companion():
-			return false
-		_consume_pad(event)
-		return true
-	if event is InputEventJoypadButton:
-		if (terminal.preview == "" and not terminal.can_repair()) or not Input.is_joy_button_pressed(event.device, Bindings.CONSUMABLE_PAD):
-			return false
-	var key: int = event.physical_keycode if event is InputEventKey else KEY_NONE
-	if key == KEY_7:
-		key = KEY_G
-	for action in ACTIONS:
-		if action in ["carry", "reroll"] and terminal.preview != "Draft":
-			continue
-		if action in ["rig", "fuel"] and terminal.preview != "Salvage":
-			continue
-		var binding: Array = ACTIONS[action]
-		if key == binding[0] or (key == KEY_8 and action == "carry") or (event is InputEventJoypadButton and event.button_index == binding[1]):
-			if event is InputEventJoypadButton:
-				Bindings.claim_consumable_chord()
-				_consume_pad(event)
-			var accepted: bool
-			if action == "part" and (terminal.station == "Salvage" or terminal.cell_selected):
-				accepted = station_prompt.visible and terminal.commit(station_prompt.revision)
-			else:
-				accepted = terminal.take(action)
-			if not accepted:
-				return false
-			_sync_station()
-			var audio = _audio()
-			if audio != null:
-				audio.play("shop_rerolled" if action == "reroll" else "shop_bought", 0.0, 1.0, "UI")
-			return true
-	return false
-
-
-func _consume_pad(event: InputEvent) -> void:
-	if event is InputEventJoypadButton and game.player.source.has_method("consume_button"):
-		game.player.source.consume_button(event.button_index)
 
 
 func _input(event: InputEvent) -> void:
@@ -454,14 +441,14 @@ func _input(event: InputEvent) -> void:
 		if _pick_key(event):
 			get_viewport().set_input_as_handled()
 		return
-	if station_key(event) or (not game.flow.in_play() and _companion_wanted(event) and open_companion()):
+	if not game.flow.in_play() and _companion_wanted(event) and open_companion():
 		get_viewport().set_input_as_handled()
 
 
 func _companion_wanted(event: InputEvent) -> bool:
 	var state: String = game.flow.state_name()
 	var outside := _outside_run()
-	if not (state == "dead" or state == "summary" or outside or at_station()):
+	if not (state == "dead" or state == "summary" or outside):
 		return false
 	if not outside and game.run.companion.is_empty():
 		return false

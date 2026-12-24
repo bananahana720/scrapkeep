@@ -8,11 +8,15 @@ import { copySave, launch, local, savePath, userDir } from "./lib/play-runtime.m
 import { fps, parseInputs } from "./lib/play-input.mjs";
 import { pictures, PendingFrame } from "./lib/play-movie.mjs";
 import { reach } from "./lib/play-reach.mjs";
+import { settleState } from "./lib/run-state.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const help = `Play Scrapkeep offscreen with Godot and ffmpeg.
 Use a new session name. Each act prints a strip, a full frame and a WAV. Time stops between acts.
-If the button says "Starting", use "wait 4" until it changes. In pilot select, tap E to read each page.
-Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts and Space jumps.
+If the button says "Starting", use "wait 4" until it changes. Space on the title rolls straight into the park.
+P opens the pilot page: tap E to read each page, 1 to pick Sable, then choose a kit by number.
+After a death any key goes on to the next morning and Tab opens the page with the numbers.
+Move with WASD. Shift boosts and Space jumps.
 
 1. Start fresh and press Play
   node scripts/agent-play.mjs start --session scout
@@ -28,7 +32,19 @@ Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts a
 
 Hold keys or LMB, RMB, MMB for seconds. Use + to combine. Tap releases after 0.1 s.
 Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug on act for ball position.
-Start accepts --save <folder or reach name> and --size 1600x900. Only a copy is used.
+Use "aim 900 400 over 0.3 while W" to turn the view until that screen pixel is in the middle.
+Start accepts --save <folder or reach name>, --size 1600x900 and --fps 60 for judging motion. Only a copy is used.
+Stop and reach remove their own state/ folder when the run ended well. It stays after a crash, a time limit or a
+script error, when the session started from --save, and with --keep-state on start, stop or reach.
+trace.csv has one row per physics tick: film frame, ball place, speed, hook. Events of the line stand between the rows.
+Start with --yard <row> for a flat test ground with one pack on it, rolling at once. Hold R 0.6 s to start it
+again. Rows: sketches/core-loop/src/dev/yard_table.gd. --seed <n> plays another fight.
+Start accepts --ground heat for a grey test ground above the park, --ground round to roll beside the great ball, --ground climb
+to push it uphill, or --ground <name> for the one in artifacts/local/grounds. There 0 starts again, 9 changes the lane,
+8 the ground.
+Start accepts --beyond for the stages no run reaches yet; --beyond --ground track is the great track,
+--beyond --ground door goes through its last door into the fight. There 7 is the next phase, 5 the end of the climb.
+Start accepts --stage 7 to begin a new run in that stage, also in one that no run reaches yet.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -48,15 +64,23 @@ async function main() {
     options: {
       session: { type: "string" },
       size: { type: "string", default: "1600x900" },
+      fps: { type: "string", default: String(fps) },
       save: { type: "string" },
       stage: { type: "string" },
+      yard: { type: "string" },
+      ground: { type: "string" },
+      beyond: { type: "boolean" },
+      seed: { type: "string", default: "1" },
       debug: { type: "boolean", default: false },
+      "keep-state": { type: "boolean" },
       help: { type: "boolean" },
     },
   });
   if (values.help || !cmd) return console.log(help);
-  if (cmd === "reach")
+  if (cmd === "reach") {
+    await enterQueue({ cores: CORES.headless, kind: "headless", label: "reach" });
     return reach(values.stage ?? "", values.stage === "all" ? "" : name(values.save));
+  }
   const out = path.join(local, name(values.session));
   const cursor = path.join(out, "cursor.json");
   const record = (kind, doc) =>
@@ -64,6 +88,8 @@ async function main() {
   const timeoutMs = 300000;
   if (cmd === "start") {
     parseSize(values.size);
+    if (!["30", "60", "90"].includes(values.fps)) throw new Error("Use --fps 30, 60 or 90");
+    await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "agent-play" });
     const src = values.save && savePath(values.save);
     mkdirSync(local, { recursive: true });
     mkdirSync(out);
@@ -71,13 +97,19 @@ async function main() {
     for (const file of ["inputs", "notes"]) writeFileSync(path.join(out, file + ".jsonl"), "");
     const child = launch(out, {
       size: values.size,
-      engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", String(fps)],
-      game: ["--agent-play=" + out],
+      engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", values.fps],
+      game: [
+        "--agent-play=" + out,
+        ...(values.yard ? ["--yard=" + values.yard, "--yard-seed=" + values.seed] : []),
+        ...(values.ground ? ["--ground=" + name(values.ground)] : []),
+        ...(values.stage ? ["--begin-stage=" + name(values.stage)] : []),
+        ...(values.beyond || values.stage ? ["--table=beyond"] : []),
+      ],
     });
     child.unref();
     try {
       await waitForReady(out, { timeoutMs, pid: child.pid });
-      const first = await pictures(out, { size: values.size });
+      const first = await pictures(out, { size: values.size, fps: +values.fps });
       writeFileSync(cursor, JSON.stringify(first));
       console.log(first.final);
     } catch (e) {
@@ -88,15 +120,21 @@ async function main() {
   }
   const prev = JSON.parse(readFileSync(cursor));
   const played = prev.played ?? prev.total;
-  const at = played / fps;
+  const rate = prev.fps ?? fps;
+  const at = played / rate;
   if (cmd === "stop") {
     const { pid } = JSON.parse(readFileSync(path.join(out, "ready.json")));
-    if (isPidAlive(pid)) {
+    const running = isPidAlive(pid);
+    if (running) {
       await sendMailboxRequest(out, { stop: true });
       for (let i = 0; i < 600 && isPidAlive(pid); i++) await sleep(50);
       if (isPidAlive(pid)) throw new Error("Game still closing");
     }
     copySave(userDir(out), path.join(out, "save"));
+    settleState(path.join(out, "state"), {
+      ok: running,
+      logs: [path.join(out, "play.log")],
+    });
     return console.log(out);
   }
   if (!input) throw new Error("Expected quoted inputs or note");
@@ -105,7 +143,7 @@ async function main() {
     return console.log(at.toFixed(2) + " s");
   }
   if (cmd !== "act") throw new Error(help);
-  const steps = parseInputs(input);
+  const steps = parseInputs(input, rate);
   const size = parseSize(prev.size);
   for (const { click } of steps) {
     if (click && (click[0] >= size.width || click[1] >= size.height))
@@ -115,11 +153,11 @@ async function main() {
   const response = await sendMailboxRequest(
     out,
     { steps, debug: values.debug },
-    { timeoutMs: timeoutMs + ((duration * 1000) / fps) * 5 },
+    { timeoutMs: timeoutMs + ((duration * 1000) / rate) * 5 },
   );
   // quirk: The game has advanced even if the AVI writer is still buffering a picture.
   prev.played = played + duration;
-  record("inputs", { at, end: prev.played / fps, input });
+  record("inputs", { at, end: prev.played / rate, input });
   writeFileSync(cursor, JSON.stringify(prev));
   try {
     const result = await pictures(out, prev);
@@ -130,7 +168,17 @@ async function main() {
     if (!(err instanceof PendingFrame)) throw err;
     console.warn("The next act will pick up the missing pictures.");
   }
-  if (values.debug) console.log("ball", response.ball);
+  if (values.debug)
+    console.log(
+      "ball",
+      response.ball,
+      "heading",
+      response.heading,
+      "pitch",
+      response.pitch,
+      response.state,
+    );
+  if (values.debug && response.near) console.log("near", JSON.stringify(response.near));
 }
 main().catch((err) => {
   console.error(err.message);

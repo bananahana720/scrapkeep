@@ -35,6 +35,9 @@ func slots(game, arriving: Texture2D = null) -> Array:
 	var tree = game.player.get("tree")
 	if tree is UpgradeTree:
 		_fit_marks(tree, by_slot, arriving)
+	var kit = game.player.get("kit")
+	if by_slot.has(AbilityState.SMASH) and kit != null and kit.hooked and not kit.on_body:
+		by_slot[AbilityState.SMASH]["hold"] = 1.0 if kit.winching else 0.0
 	var out := []
 	for name in AbilityState.BAR + AbilityState.CHIPS:
 		if by_slot.has(name):
@@ -57,6 +60,19 @@ func slots(game, arriving: Texture2D = null) -> Array:
 		_warned = true
 		push_warning("ability_slots: the published slots are malformed; the bar stays empty")
 	return []
+
+
+# The picture a tool has in the display: the one source for whoever else shows it.
+static func sign_of(entry: Dictionary) -> Texture2D:
+	return Icons.shape(entry.get("shape", Icons.glyph_of(entry["icon"])))
+
+
+# The same for the tool in one of the player's slots, met or not.
+static func sign_in(game, slot: String) -> Texture2D:
+	for record in game.player.abilities.slots():
+		if record["slot"] == slot:
+			return sign_of(normalized(record, game.run.class_def))
+	return null
 
 
 static func normalized(record: Dictionary, def) -> Dictionary:
@@ -112,6 +128,15 @@ static func ultimate_of(game) -> Dictionary:
 	out.merge(record, true)
 	out["fill"] = clampf(float(out.get("fill", 0.0)), 0.0, 1.0)
 	out["key"] = Glyphs.of("ultimate")
+	return out
+
+
+# The big one as a tool of the row: its rim fills like any other until it is ready.
+static func ultimate_slot(game) -> Dictionary:
+	var ult := ultimate_of(game)
+	var state := {"ready": "ready", "active": "active"}.get(ult["state"], "cooling") as String
+	var out := slot("ultimate", ult["icon"], ult["key"], 1.0 - float(ult["fill"]), 1 if state == "ready" else 0, 1, state)
+	out.merge({"slot": "ultimate", "group": "chip", "refill": "time", "shape": "star"})
 	return out
 
 

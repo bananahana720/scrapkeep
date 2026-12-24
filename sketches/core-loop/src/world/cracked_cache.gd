@@ -15,6 +15,7 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
+const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const BREAK_SPEED := 18.0
 const SPRINT_SPEED := 8.0
 const WALL_REACH := 3.0
@@ -78,6 +79,10 @@ var _rim_glow: StandardMaterial3D
 var _balloon: StaticBody3D
 var _pedestals: Array = []
 var _inside: Array = []
+var _front_state := {}
+var _front_half_w := HALF_W
+var _front_h := HEIGHT
+var _front_z := HALF_D
 var flag: Node3D
 const MODEL := "res://assets/models/world_one/cracked_cache.glb"
 const REQUIRED := ["CacheShell", "CacheRoof", "CacheWall", "CacheChest", "CacheLid", "CachePedestal"]
@@ -105,16 +110,29 @@ func build() -> void:
 			if lane_clear(ctx.terrain.map().play_rect, lane, ctx.terrain.height):
 				global_position = lane
 				global_position.y = ctx.terrain.height(lane.x, lane.z)
-		if kit.is_empty():
-			_build_greybox()
+		var front_info := SecretFronts.from_spec(spec)
+		if not front_info.is_empty():
+			_front_state = SecretFronts.build(self, front_info, Callable(self, "_front_wall_body"))
+			_wall = _front_state["wall"]
+			var fsz: Vector3 = _front_state["size"]
+			_front_half_w = fsz.x * 0.5
+			_front_h = fsz.y
+			_front_z = fsz.z * 0.5
+			set_meta("front", String(front_info["front"]))
+			set_meta("front_state", _front_state)
+			chest = _front_state["reward_at"]
 		else:
-			_build_model(kit)
-		display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
-		_build_rim_glow()
-		_clamps = Altar.Hopper.hardware(self, "CacheClamps", _clamp_mesh)
-		_signal = SalvageSignal.mount(self, Vector3(0, HEIGHT * 0.5, HALF_D + 1.75), Interactables.row(family).shape, 1.36)
+			if kit.is_empty():
+				_build_greybox()
+			else:
+				_build_model(kit)
+			display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
+			_build_rim_glow()
+			_clamps = Altar.Hopper.hardware(self, "CacheClamps", _clamp_mesh)
+			var seal_at := Vector3(0, HEIGHT * 0.5, HALF_D + 1.75)
+			_signal = SalvageSignal.mount(self, seal_at, Interactables.row(family).shape, 1.36, ground_y(seal_at))
+			chest.z = -HALF_D + 1.2
 		ctx.events.slammed.connect(_on_slammed)
-		chest.z = -HALF_D + 1.2
 	chest.y = ground_y(chest)
 	_chest = chest
 	_build_chest(kit, chest)
@@ -254,11 +272,26 @@ func tick(delta: float) -> void:
 			_watch_pedestals()
 
 
+func _front_wall_body(parent: Node3D, size: Vector3, at: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.position = at
+	parent.add_child(body)
+	return body
+
+
 func _watch_wall() -> void:
 	var local := to_local(ctx.player.ball_position())
 	var toward := _approach()
-	var ahead := local.z - (HALF_D + 1.0)
-	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > HALF_W + 1.0 or local.y > HEIGHT + 2.0:
+	var wall_z := _front_z if not _front_state.is_empty() else (HALF_D + 1.0)
+	var hw := _front_half_w if not _front_state.is_empty() else HALF_W
+	var wh := _front_h if not _front_state.is_empty() else HEIGHT
+	var ahead := local.z - wall_z
+	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > hw + 1.0 or local.y > wh + 2.0:
 		return
 	if toward >= BREAK_SPEED or (ctx.player.kit.sprinting and toward >= SPRINT_SPEED):
 		crumble()
@@ -268,7 +301,9 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
 	if state != SEALED:
 		return
 	var local := to_local(at)
-	if local.z > HALF_D and local.z < HALF_D + SLAM_REACH and absf(local.x) <= HALF_W + 1.0:
+	var wall_z := _front_z if not _front_state.is_empty() else HALF_D
+	var hw := _front_half_w if not _front_state.is_empty() else HALF_W
+	if local.z > wall_z - 1.0 and local.z < wall_z + SLAM_REACH and absf(local.x) <= hw + 1.0:
 		crumble()
 
 
@@ -276,17 +311,21 @@ func crumble() -> void:
 	if state != SEALED or _wall == null:
 		return
 	state = OPEN
-	_signal.finish(false)
+	if _signal != null:
+		_signal.finish(false)
 	var at: Vector3 = _wall.global_position
 	_wall.position += Vector3.DOWN * 400.0
 	_wall.visible = false
+	if not _front_state.is_empty():
+		SecretFronts.break_open(self, _front_state, self, Callable(), ctx.player.state.velocity, ctx.player.ball_position())
 	if spec.has("risk"):
 		if UiTokens.reduced_motion or not is_inside_tree():
 			_lower_shutter(1.0)
 		else:
 			var gate := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 			gate.tween_method(_lower_shutter, 0.0, 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_rim_glow.emission_energy_multiplier = FlashGuard.emit(RIM_GLOW.fired)
+	if _rim_glow != null:
+		_rim_glow.emission_energy_multiplier = FlashGuard.emit(RIM_GLOW.fired)
 	ctx.events.world_fact.emit("wall_crumbled", at)
 	ctx.events.world_fact.emit("route_opened", at)
 
@@ -329,6 +368,26 @@ func _release() -> void:
 	FxLibrary.burst(self, "steam_puff", to_global(mouth), 6)
 
 
+# The wall is down and the chest stands empty.
+func stand_spent() -> void:
+	super()
+	state = TAKEN
+	prompt.anchor.hide()
+	if _signal != null:
+		_signal.finish(false)
+	if _wall != null:
+		_wall.position += Vector3.DOWN * 400.0
+		_wall.visible = false
+	if not _front_state.is_empty():
+		SecretFronts.stand_open(self, _front_state)
+	if spec.has("risk"):
+		_lower_shutter(1.0)
+		spec.erase("risk")
+		dismiss_tool()
+	_swing(Altar.SWING)
+	_dim()
+
+
 func fire() -> bool:
 	if spent or state == PICKING:
 		return false
@@ -350,6 +409,7 @@ func fire() -> bool:
 			offers.append(relic)
 		else:
 			offers[offers.size() - 1] = relic
+	offers = _same_offers(offers)
 	var ball: Vector3 = ctx.player.ball_position()
 	_inside.clear()
 	for i in _pedestals.size():
@@ -371,6 +431,19 @@ func fire() -> bool:
 		_set_gem(p["gem"], rarity)
 		p["label"].set_parts(Parts.display_name(offers[i]), d.verb, Parts.icon_of(offers[i]))
 	return true
+
+
+# A chest opened before the run was closed holds the parts it showed then.
+func _same_offers(drawn: Array) -> Array:
+	var given = _given()
+	if given == null or id == "":
+		return drawn
+	var key := "offers/" + id
+	var before: Variant = given.left_of(key)
+	if before is Array and before.size() <= PICKS and before.all(func(part): return part is String and Parts.def(part) != null):
+		return before.duplicate()
+	given.take(key, drawn.duplicate())
+	return drawn
 
 
 # A pedestal gem is its rarity's mark (TierMark): the rung's shape in the rung's colour.
@@ -428,21 +501,25 @@ func take(index: int) -> void:
 		return
 	taken = offers[index]
 	state = TAKEN
-	if _tray != null:
-		_tray.set_instance_shader_parameter("lit", 0.0)
-	if _clamps != null:
-		_clamps.set_instance_shader_parameter("lit", 0.0)
 	spent = true
-	if _rim_glow != null:
-		_rim_glow.albedo_color = Palette.CHARCOAL
-		_rim_glow.emission_enabled = false
-		_rim_glow.emission_energy_multiplier = 0.0
+	_dim()
 	for p in _pedestals:
 		p["node"].visible = false
 	ctx.run.add_part(taken, "cache")
 	if spec.has("risk"):
 		system.commit_risk(self)
 	ctx.events.world_fact.emit("cache_spent", global_position)
+
+
+func _dim() -> void:
+	if _tray != null:
+		_tray.set_instance_shader_parameter("lit", 0.0)
+	if _clamps != null:
+		_clamps.set_instance_shader_parameter("lit", 0.0)
+	if _rim_glow != null:
+		_rim_glow.albedo_color = Palette.CHARCOAL
+		_rim_glow.emission_enabled = false
+		_rim_glow.emission_energy_multiplier = 0.0
 
 
 func _collision_box(size: Vector3, at: Vector3) -> StaticBody3D:
@@ -508,6 +585,20 @@ static func model_part(part_name: String, parent: Node3D) -> MeshInstance3D:
 	return ModelKit.attach(parts(), part_name, parent)
 
 
+# The cache's own chest with its lid shut, painted one colour, for whatever else carries one.
+static func painted_chest(parent: Node3D, color: Color) -> MeshInstance3D:
+	var paint := Palette.solid(color)
+	paint.albedo_texture = Palette.painted_texture()
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3.ONE / 1.4
+	var chest := model_part("CacheChest", parent)
+	chest.material_override = paint
+	var lid := model_part("CacheLid", chest)
+	lid.position = Vector3.UP * 1.35
+	lid.material_override = paint
+	return chest
+
+
 func _on_world_fact(kind: String, at: Vector3) -> void:
 	if kind != "cache_spent" or at != global_position:
 		return
@@ -526,6 +617,11 @@ func _on_interact_fired(fam: String, device_id: String, _at: Vector3) -> void:
 func _drop_consumable() -> void:
 	if consumable_dropped != "" or system == null:
 		return
+	var given = _given()
+	if given != null and id != "":
+		if given.taken("drop/" + id):
+			return
+		given.take("drop/" + id)
 	var consumables := load("res://src/build/consumables.gd") as Script
 	consumable_dropped = consumables.roll_id(system.luck(id + ":consumable"))
 	if consumable_dropped != "" and ctx != null and ctx.spawner != null and ctx.spawner.has_method("drop_consumable"):

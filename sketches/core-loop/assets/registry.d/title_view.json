@@ -1,0 +1,96 @@
+{
+  "assets": [
+    {
+      "id": "title_view_base.webp",
+      "path": "res://assets/ui/title/base.webp",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/presentation/title_view.gd",
+      "exception": {
+        "max_side": 3440
+      },
+      "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
+      "provenance": {
+        "recipe": "tools/title_view_bake.gd",
+        "source": "tools/title_camp.gd (the game's own Camp)",
+        "note": "The corner of Camp behind the title, with everything but the lamp over the ball and the fire"
+      }
+    },
+    {
+      "id": "title_view_card.webp",
+      "path": "res://assets/ui/title/card.webp",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/boot/title_reveal.gd",
+      "exception": {
+        "max_side": 3440
+      },
+      "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
+      "provenance": {
+        "recipe": "tools/title_view_bake.gd --card",
+        "source": "tools/title_camp.gd (the game's own Camp)",
+        "note": "The finished title photographed for the card shown while the game starts"
+      }
+    },
+    {
+      "id": "title_view_fire.webp",
+      "path": "res://assets/ui/title/fire.webp",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/presentation/title_view.gd",
+      "exception": {
+        "max_side": 3440
+      },
+      "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
+      "provenance": {
+        "recipe": "tools/title_view_bake.gd",
+        "source": "tools/title_camp.gd (the game's own Camp)",
+        "note": "The light of the fire alone, on the same view"
+      }
+    },
+    {
+      "id": "title_view_lamp.webp",
+      "path": "res://assets/ui/title/lamp.webp",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/presentation/title_view.gd",
+      "exception": {
+        "max_side": 3440
+      },
+      "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
+      "provenance": {
+        "recipe": "tools/title_view_bake.gd",
+        "source": "tools/title_camp.gd (the game's own Camp)",
+        "note": "The light of the lamp over the ball alone, on the same view"
+      }
+    },
+    {
+      "id": "title_view_near.png",
+      "path": "res://assets/ui/title/near.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/presentation/title_view.gd",
+      "provenance": {
+        "recipe": "tools/title_view_bake.gd",
+        "source": "tools/title_camp.gd (the game's own Camp)",
+        "note": "How near things are, smoothed: the view shifts by this as the lens sways, so nothing thin tears"
+      }
+    },
+    {
+      "id": "title_view_reach.png",
+      "path": "res://assets/ui/title/reach.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/presentation/title_view.gd",
+      "exception": {
+        "max_side": 3440
+      },
+      "exception_why": "The title is one picture that fills the screen, baked at 3440 x 1440 so that a wide screen shows it pixel for pixel; 2048 would blur it on every screen wider than that. Its layers cover each other exactly, so all have the same size.",
+      "provenance": {
+        "recipe": "tools/title_view_bake.gd",
+        "source": "tools/title_camp.gd (the game's own Camp)",
+        "note": "How far off each point of the view is"
+      }
+    }
+  ]
+}

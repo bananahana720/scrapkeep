@@ -17,13 +17,12 @@ const BallState := preload("res://src/movement/ball_state.gd")
 
 # The complete unmodified layout of run seeds 0..3 on each park's own graph and room library.
 const GOLDEN := {
-	1: "1e75a5df94386ddce8ebfabfa30782cf9dce3710ece58dcebdb165bd24359ca3",
-	# Stage 2 updated after Round 3 Flume C1 ramps, broken inner canyon walls, outer mesa rim barriers, fields_outcrop_11 removal, and Slice 6 cuts/pockets.
-	2: "54162b0823c522564febf6128903b2709a3091fb27d9727bee7bee4845519d2c",
-	3: "35bdbf99a64ac3852159ea1b2edd480216e47cd492f1c34350d98310b761d6d5",
-	4: "df067ac8cc2dd4773e546026d00c314e3ac7be3afcd149480af0281f9780c91b",
-	5: "9bf2655b1979d0218fd1cf29e2e3f56c09158aea618ffad658ffbf5955d3d02b",
-	6: "c4651797389e21b42ac0af03f96665d8eb65c4a05c2ecc15770b81ced83dba0c",
+	1: "db49df7823c02b7ff1a5b7f84d5b2a25397be1fa7ad81218ca2f8506f050e436",
+	2: "3ca2a340fb162a1750f5df6e6565297b3dc8107651b4a126e4514db30520b1cc",
+	3: "24155dca82e442be52dbb9e6db46e47781336e67cc0bb8ee284184b9cb851937",
+	4: "891229939cb56986e1b68b1f9f2480752fff00e324265217b657dfa07b40db60",
+	5: "d0bb34f4c3d800621391a8aec379e2cf8dd9f8f8efb0e949efdcbd7560844eec",
+	6: "2a70305af57b1836a0cae1610eca1408532ae825fc06e2130b3937ba544b18ca",
 }
 const PICK_SEEDS := 2000
 const DRAW_SEEDS := 16

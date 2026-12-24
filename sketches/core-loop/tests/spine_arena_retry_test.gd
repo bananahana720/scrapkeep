@@ -13,7 +13,6 @@ const DeathCause := preload("res://src/core/death_cause.gd")
 #   - the objective reads the boss's live plating and objective; the death screen says who
 #     scrapped you and the gap as the build met the fight, in the words RUN OVER uses;
 #   - arena deaths go in the run log's own arena record, not stage 3's deaths;
-#   - one held R retries once, from the death screen or from play;
 #   - the summary ignores keys for its first beat, then Space leaves it.
 
 
@@ -97,21 +96,13 @@ func _physics_process(_delta: float) -> bool:
 			_s["memo"] = DeathCause.memo(run.run_seed, run.stage)
 			_s["arena_deaths"] = (_game.run_log._record.get("arena", {}).get("deaths", []) as Array).size()
 			_s["stage3_deaths"] = (_game.run_log._stages[3]["deaths"] as Array).size()
-			# R is still down from the moment of death: the frame on the death screen sees it, and the
-			# retry that follows (the store-less flow's stage retry) leaves it latched until release.
-			_game.step_restart_hold(0.1, true)
 			flow.retry_stage()
 			_s["after_r"] = flow.state_name()
 			_s["scrap_after_r"] = run.scrap
-			_game.step_restart_hold(0.6, true)
-			_s["clears_while_held"] = _cleared.size()
 			codex.mark_discovered("i3_arena_trick")
 			codex.mark_discovered("i3_stage_trick")
 			_s["paid_again"] = run.scrap - _s["scrap_after_r"]
 			_s["facts_after_retry"] = _facts.duplicate()
-			_game.step_restart_hold(0.1, false)
-			_game.step_restart_hold(0.6, true)
-			_s["clears_after_release"] = _cleared.size()
 			run.damage(1.0e9, "test")
 			flow.replay_stage(3)
 			codex.mark_discovered("i3_stage_trick")
@@ -129,17 +120,17 @@ func _physics_process(_delta: float) -> bool:
 			_wait = 0
 		"victory":
 			if flow.state_name() == "summary" and not _s.has("summary_first"):
-				_s["summary_first"] = _game.screen_key(KEY_SPACE)
-				_s["after_early_space"] = flow.state_name()
+				_s["summary_first"] = _game.screen_key(KEY_C)
+				_s["after_early_key"] = flow.state_name()
 				held_release()
 				if _game.screens.ending_open():
 					_game.screens._close_ending()
 				_game.summary_latched = false
-				_game.screen_key(KEY_SPACE)
-				_s["after_late_space"] = flow.state_name()
-				_report("summary guard", _s["after_early_space"] == "summary" and _s["after_late_space"] == "class_select",
-					"Space the moment the summary appeared left flow in %s; after the latch opened Space went to %s"
-						% [_s["after_early_space"], _s["after_late_space"]])
+				_game.screen_key(KEY_C)
+				_s["after_late_key"] = flow.state_name()
+				_report("summary guard", _s["after_early_key"] == "summary" and _s["after_late_key"] == "class_select",
+					"C the moment the summary appeared, with Space still held, left flow in %s; after the latch opened C went to %s"
+						% [_s["after_early_key"], _s["after_late_key"]])
 				print("spine_arena_retry_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 				quit(0 if _failures == 0 else 1)
 				return true
@@ -166,9 +157,7 @@ func _report_arena() -> void:
 		"met the hull at plating 120 and died against a bow at 150; cause, the Foreman's loss memo, then the crew's tip (W1-75): \"%s\"" % _s["said"].replace("\n", " | "))
 	_report("arena run log", _s["arena_deaths"] == 1 and _s["stage3_deaths"] == 0,
 		"an arena death went to the arena record (%d) and not to stage 3's deaths (%d)" % [_s["arena_deaths"], _s["stage3_deaths"]])
-	_report("one retry per held R", _s["after_r"] == "boss" and _s["clears_while_held"] == 2 and _s["clears_after_release"] == 3,
-		"a stage retry with R held since the death put flow in %s; holding R 0.6 s after it made %d clears in all (needs 2); release and hold again made %d (needs 3)"
-			% [_s["after_r"], _s["clears_while_held"], _s["clears_after_release"]])
+	_report("a retry from the death screen stays in the arena", _s["after_r"] == "boss", "flow %s" % [_s["after_r"]])
 
 
 func held_release() -> void:

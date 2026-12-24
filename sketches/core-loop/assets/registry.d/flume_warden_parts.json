@@ -1,0 +1,196 @@
+{
+ "assets": [
+  {
+   "id": "flume_pump_column",
+   "path": "res://assets/models/world_one/flume_pump_column.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_column.py",
+    "solid_box": [9.34, 20.03, 9.34],
+    "note": "Racked Ø2.4 x 20 m pressure column with 9 x 0.7 m round foot, 12 dog-clutch rim stops, four curved diagonal arch legs leaving the bottom 4.5 m clear through the eye, four toothed rack rails with oil streaks, bolted collars, arm slew seat at Y=8.5, top whistle flange at Y=20.0, and separate unbaked emissive HeatRing node at Y=0.25..0.55 inside the tooth circle. Pivot at centre of foot. Two draws (hot_steel, lamp)."
+   }
+  },
+  {
+   "id": "flume_pump_column_lod60",
+   "path": "res://assets/models/world_one/flume_pump_column_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [9.34, 20.03, 9.34],
+    "note": "60 m LOD of flume_pump_column.glb preserving Column and HeatRing pivots/materials."
+   }
+  },
+  {
+   "id": "flume_pump_bell",
+   "path": "res://assets/models/world_one/flume_pump_bell.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_bell.py",
+    "solid_box": [10.53, 5.80, 10.48],
+    "note": "Hollow cast-iron pressure bell, Ø10.4 skirt, Ø5.4 crown, 5.2 m high, Ø3.0 bore, no crown hooks. Cream enamel between dark cast rings, bare metal lip and teeth working faces, carved 0.088 m deep x 0.12 m wide V-groove crack bridged by 7 forged staples, unlettered dark bronze foundry plate, bolted waist patch, 12 separate chamfered antique-bronze teeth at R=4.85, bore rail rub marks, and ribbed heat-bright interior with soot around both vault openings. Pivot at centre of bottom lip. Reused as spent bell. Single draw (hot_steel)."
+   }
+  },
+  {
+   "id": "flume_pump_bell_lod60",
+   "path": "res://assets/models/world_one/flume_pump_bell_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [10.53, 5.80, 10.48],
+    "note": "60 m LOD of flume_pump_bell.glb preserving Bell pivot and materials."
+   }
+  },
+  {
+   "id": "flume_pump_core",
+   "path": "res://assets/models/world_one/flume_pump_core.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_core.py",
+    "solid_box": [6.19, 3.45, 6.18],
+    "note": "Core pressure drum Ø5.6 x 3.4 m high, centre pivot (placed at Y=2.4). Three Ø6.1 x 0.22 m flanged hoops at local Y=-1.25, 0, +1.25 with bolted splice plates, 8 vertical tie-rods, 4 brass bleed cocks, inner 16-flute depth cylinder with 4 dark spine ribs (leaves Ø4.60 clear for ball pass-through), and unbaked watertight hollow CoreGlass cylinder. Two draws (hot_steel, glass)."
+   }
+  },
+  {
+   "id": "flume_pump_core_lod60",
+   "path": "res://assets/models/world_one/flume_pump_core_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [6.19, 3.45, 6.18],
+    "note": "60 m LOD of flume_pump_core.glb preserving Core and CoreGlass pivots/materials."
+   }
+  },
+  {
+   "id": "flume_pump_arm",
+   "path": "res://assets/models/world_one/flume_pump_arm.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_arm.py",
+    "solid_box": [9.71, 5.85, 3.05],
+    "note": "Yawing boom arm at root pin (0, 0, 0) (placed at Y=8.5). ArmExt lengthened +0.60 m at rest so hanger/handle rest reach is 5.40 m (clears shut bell waist by ~0.39 m); slides +1.60 m more to reach 7.0 m on offer. Beefed 1.6x-thick curved Hanger yoke (0.20 m cheek straps) pivoted at (5.40, 0, 0) with protruding hinge pin and hex nuts/washers on both sides. A dark round shield, Ø5.5, hangs behind the yellow ring. No yellow anywhere on arm or hanger. Three draws sharing hot_steel."
+   }
+  },
+  {
+   "id": "flume_pump_arm_lod60",
+   "path": "res://assets/models/world_one/flume_pump_arm_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [9.71, 5.85, 3.05],
+    "note": "60 m LOD of flume_pump_arm.glb preserving Arm, ArmExt, and Hanger pivots/materials."
+   }
+  },
+  {
+   "id": "flume_pump_handle",
+   "path": "res://assets/models/world_one/flume_pump_handle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_handle.py",
+    "solid_box": [4.72, 4.70, 0.82],
+    "note": "Single thick yellow enamel oval ring, 4.72 x 4.72 x 0.81 m overall, clear opening Ø3.10 m, centre pivot, lies in XY facing +Z. Rest position (5.40, 6.00, 0.0) matching lengthened ArmExt. Worn bare steel/bronze grab arcs, rounded collar sleeves, top saddle. The only yellow part on the machine. Single draw (hot_steel)."
+   }
+  },
+  {
+   "id": "flume_pump_handle_lod60",
+   "path": "res://assets/models/world_one/flume_pump_handle_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [4.72, 4.70, 0.82],
+    "note": "60 m LOD of flume_pump_handle.glb preserving Handle pivot and materials."
+   }
+  },
+  {
+   "id": "flume_pump_whistle",
+   "path": "res://assets/models/world_one/flume_pump_whistle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_whistle.py",
+    "solid_box": [2.20, 2.07, 2.20],
+    "note": "Steam whistle Ø2.2 x 2.0 m high, base pivot (0, 0, 0) (placed at Y=20.0 -> 22.0 m total). Flared mouth up, four open see-through steam notches around neck, internal bronze divider plug seated to base, separate WhistleCap node pivoted at (0, 1.85, 0) lifting 0.4 m on vent. Two draws sharing hot_steel."
+   }
+  },
+  {
+   "id": "flume_pump_whistle_lod60",
+   "path": "res://assets/models/world_one/flume_pump_whistle_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [2.20, 2.07, 2.20],
+    "note": "60 m LOD of flume_pump_whistle.glb preserving Whistle and WhistleCap pivots/materials."
+   }
+  },
+  {
+   "id": "flume_pump_lamp",
+   "path": "res://assets/models/world_one/flume_pump_lamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lamp.py",
+    "solid_box": [1.35, 0.73, 0.33],
+    "note": "Reusable 1.35 x 0.72 x 0.32 m caged W1 bulkhead heat lamp, back-centre pivot (0, 0, 0), face +Z. Separate Hood (hot_steel, 3 vertical + 1 horizontal cage bars, sloped brow) and unbaked emissive Lens (lamp). Placed at R=1.25 on 4 faces (heights 6.8..18.95 or telescoped 15.95..19.46). Two draws (hot_steel, lamp)."
+   }
+  },
+  {
+   "id": "flume_pump_lamp_lod60",
+   "path": "res://assets/models/world_one/flume_pump_lamp_lod60.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [1.35, 0.73, 0.33],
+    "note": "60 m LOD of flume_pump_lamp.glb preserving Hood and Lens pivots/materials."
+   }
+  },
+  {
+   "id": "flume_pump_outlet",
+   "path": "res://assets/models/world_one/flume_pump_outlet.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_outlet.py",
+    "solid_box": [2.68, 2.68, 7.01],
+    "note": "Hollow Ø2.1 pipe, 7.0 m along local +Z, flange pivot (0, 0, 0) (placed at Y=5.0 rotated west). Two pieces meeting at a matching jagged split at Z=3.0 m: OutletShort (0..3 m, pivot (0,0,0)) and OutletLong (3..7 m, pivot (0,0,3.0) so it swings down about local X on second break). Two draws sharing hot_steel."
+   }
+  },
+  {
+   "id": "flume_pump_outlet_lod60",
+   "path": "res://assets/models/world_one/flume_pump_outlet_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [2.68, 2.68, 7.01],
+    "note": "60 m LOD of flume_pump_outlet.glb preserving OutletShort and OutletLong pivots/materials."
+   }
+  }
+ ]
+}

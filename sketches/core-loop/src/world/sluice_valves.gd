@@ -2,6 +2,7 @@ extends Node3D
 
 const Augments := preload("res://src/movement/augments.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const FloodWater := preload("res://src/world/flood_water.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -47,6 +48,7 @@ const WASH_ENEMY_DAMAGE := 35.0
 const WASH_ENEMY_TOSS := 28.0
 const WASH_BALL_DAMAGE := 10.0
 const WASH_BALL_TOSS := 16.0
+const WASH_ACCEL := 80.0
 const WASH_BALL_LIFT := 6.0
 const SHEET_DEPTH_M := 0.65
 
@@ -56,7 +58,6 @@ var valves: Array[Dictionary] = []
 
 var _ground := Callable()
 var _scene_cache := {}
-var _water_mat: StandardMaterial3D
 var _events_wired = null
 var _stage_root: Node3D = null
 
@@ -403,16 +404,14 @@ func _sync_valve_indicators(v: Dictionary) -> void:
 
 
 func _build_water_sheet(lane_from: Vector3, dir: Vector3, length: float, half_width: float) -> MeshInstance3D:
-	if _water_mat == null:
-		_water_mat = Palette.water(Palette.water_tone())
+	var mid := lane_from + dir * (length * 0.5)
 	var sheet := MeshInstance3D.new()
 	sheet.name = "FloodWashSheet"
 	var quad := PlaneMesh.new()
 	quad.size = Vector2(half_width * 2.0, length)
 	sheet.mesh = quad
-	sheet.material_override = _water_mat
+	sheet.material_override = FloodWater.material(Vector2(mid.x, mid.z), Vector2(half_width, length * 0.5), atan2(dir.x, dir.z), 1.0)
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mid := lane_from + dir * (length * 0.5)
 	var up := Vector3.UP
 	var side := up.cross(dir).normalized()
 	sheet.transform = Transform3D(Basis(side, up, dir), mid + Vector3.UP * 0.05)
@@ -601,7 +600,7 @@ func _step_valve(v: Dictionary, delta: float, motion: Dictionary, kit, facts: Ar
 			_update_sheet(v)
 			_publish_world_fact("sluice_open", v["lane_from"])
 			facts.append({"kind": "sluice_open", "id": v["id"], "at": v["lane_from"]})
-			_apply_wash(v, h, motion)
+			_apply_wash(v, h, motion, delta)
 			if h.is_done():
 				_enter_drain(v)
 
@@ -617,7 +616,7 @@ func _step_valve(v: Dictionary, delta: float, motion: Dictionary, kit, facts: Ar
 				return
 			h.step(delta)
 			if h.is_live():
-				_apply_wash(v, h, motion)
+				_apply_wash(v, h, motion, delta)
 			if h.is_done() or float(v["surge_elapsed"]) >= SURGE_LIVE_S:
 				_enter_drain(v)
 
@@ -668,7 +667,7 @@ func _update_sheet(v: Dictionary) -> void:
 		sheet.position.y = float(v["sheet_base_y"]) + 0.05 + SHEET_DEPTH_M * lvl
 
 
-func _apply_wash(v: Dictionary, h: Hazard, motion: Dictionary) -> void:
+func _apply_wash(v: Dictionary, h: Hazard, motion: Dictionary, delta: float) -> void:
 	var ball: Vector3 = motion["pos"]
 	var velocity: Vector3 = motion["vel"]
 	var planar: float = float(motion["planar"])
@@ -683,9 +682,13 @@ func _apply_wash(v: Dictionary, h: Hazard, motion: Dictionary) -> void:
 		var washed := HazardHits.strike(tree, h.contains, WASH_SOURCE, WASH_ENEMY_DAMAGE, WASH_ENEMY_TOSS,
 			v["struck_enemies"], func(_p: Vector3) -> Vector3: return push)
 		v["enemies_washed"] = int(v["enemies_washed"]) + washed
-	if bool(v["ball_hit"]) or riding or _is_calm():
+	if riding or _is_calm() or not h.contains(ball):
 		return
-	if not h.contains(ball):
+	var player_ref = ctx.get("player") if ctx != null else null
+	if bool(v["ball_hit"]):
+		# The water that caught a slow ball carries it until it is out of the lane.
+		if player_ref != null and player_ref.has_method("carry"):
+			player_ref.carry(dir, WASH_BALL_TOSS, WASH_ACCEL, delta)
 		return
 	if SpeedTier.of(planar, cruise) >= SpeedTier.CRUISE:
 		return
@@ -694,11 +697,10 @@ func _apply_wash(v: Dictionary, h: Hazard, motion: Dictionary) -> void:
 	var run_ref = ctx.get("run") if ctx != null else null
 	if run_ref != null and run_ref.has_method("damage"):
 		run_ref.damage(WASH_BALL_DAMAGE, WASH_SOURCE)
-	var toss := dir * WASH_BALL_TOSS + Vector3.UP * WASH_BALL_LIFT
-	v["last_ball_toss"] = toss
-	var player_ref = ctx.get("player") if ctx != null else null
-	if player_ref != null and player_ref.has_method("set_velocity_now"):
-		player_ref.set_velocity_now(velocity + toss, WASH_SOURCE)
+	v["last_ball_toss"] = dir * WASH_BALL_TOSS + Vector3.UP * WASH_BALL_LIFT
+	if player_ref != null and player_ref.has_method("shove"):
+		player_ref.shove(Vector3.UP * maxf(0.0, WASH_BALL_LIFT - velocity.y))
+		player_ref.carry(dir, WASH_BALL_TOSS, WASH_ACCEL, delta)
 
 
 func _break_lane_props(h: Hazard) -> int:

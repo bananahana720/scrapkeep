@@ -31,6 +31,8 @@ uniform vec3 uv1_scale = vec3(1.0);
 uniform vec3 uv1_offset = vec3(0.0);
 uniform float stripe_pitch = 0.5;
 uniform float stripe_tape = 0.0;
+// 1: red light. Bars only where the fill has reached, a faint wash everywhere else.
+uniform float stripe_lamp = 0.0;
 uniform vec3 tape_dark : source_color = vec3(0.55);
 uniform float tape_share = 0.35;
 uniform vec3 hazard_col : source_color = vec3(1.0, 0.353, 0.235);
@@ -98,7 +100,32 @@ void vertex() {
 #endif
 }
 
+// Paint lies on the ground, so a piece seen from underneath is on the far side of a wall the eye has gone round. The wall
+// is not drawn from there, and its paint must not hang in front of the ball. Upright pieces (fences, curtains) and
+// flight dots are seen from both sides.
+float seen_from_above(vec3 eye_at, vec3 up) {
+	vec3 side = cross(dFdx(eye_at), dFdy(eye_at));
+	float facing = dot(side, up) * (dot(side, eye_at) < 0.0 ? 1.0 : -1.0);
+	return smoothstep(-0.10, -0.02, facing / max(length(side), 1.0e-9));
+}
+
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
+// A shot's flight dashes hang in the air, so they also open behind the ball, where its glass would show them on it.
+float off_the_ball(vec3 eye_at, mat4 view) {
+	vec3 ball = (view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	if (horde_sight_ball.w <= 0.0 || ball.z >= -0.1) {
+		return 1.0;
+	}
+	float off = length(eye_at.xy * (ball.z / min(eye_at.z, -0.01)) - ball.xy);
+	return smoothstep(horde_sight_ball.w * 1.15, horde_sight_ball.w * 1.45, off);
+}
+
 void fragment() {
+	float above = drive <= 2 && is_fence < 0.5 ? seen_from_above(VERTEX, VIEW_MATRIX[1].xyz) : 1.0;
+	if (drive == 3) {
+		above = off_the_ball(VERTEX, VIEW_MATRIX);
+	}
 	float lead = 0.0;
 	float back_ink = 0.0;
 	if (drive == 1) {
@@ -142,6 +169,12 @@ void fragment() {
 	// Analytical world-locked diagonal hazard stripes foreshortening-compensated for ~20-35 deg
 	// gameplay camera pitch so stripes project as bold, crisp ~45-degree warning bars at speed.
 	float diag = (world_xz.x * 0.90 - world_xz.y * 0.44) / (stripe_pitch * 1.65);
+	if (stripe_lamp > 0.5 && drive == 2 && clip.z < -1.5) {
+		// A body comes down this lane: the bars are arrowheads along its way.
+		float along_lane = dot(offset, heading);
+		float off_mid = abs(dot(offset, vec2(heading.y, -heading.x)));
+		diag = (along_lane + off_mid * 0.9) / (stripe_pitch * 1.65);
+	}
 	float saw = abs(fract(diag) - 0.5) * 2.0;
 	float dark_w = stripe_tape > 0.5 ? clamp(tape_share + 0.12, 0.25, 0.62) : 0.48;
 	float fw = clamp(fwidth(diag) * 2.0, 0.004, 0.28);
@@ -152,6 +185,12 @@ void fragment() {
 			? mix(tape_dark * 0.56, vec3(1.18), is_light)
 			: mix(ink_col, hazard_col, is_light);
 	vec4 albedo_tex = vec4(stripe_rgb, 1.0);
+	if (stripe_lamp > 0.5) {
+		float bar = smoothstep(0.42 - fw, 0.42 + fw, saw);
+		bar = mix(bar, 0.58, impact_stripe_blend(world_xz) * is_fill);
+		albedo_tex = vec4(vec3(1.0), mix(1.0, mix(0.16, 1.9, bar), is_fill));
+		back_ink = 0.0;
+	}
 #else
 	vec4 albedo_tex = vec4(1.0);
 #endif
@@ -169,9 +208,10 @@ void fragment() {
 		col = mix(col, min(col * 1.18, vec3(1.0)), rail_lift * 0.4);
 	}
 	ALBEDO = col;
-	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX));
+	// Paint on a ramp between the eye and the ball opens round the ball, as the ramp does.
+	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_coverage(VERTEX, VIEW_MATRIX);
 	if (lens_fade <= 0.002) {
 		discard;
 	}
-	ALPHA *= a * lens_fade;
+	ALPHA *= a * lens_fade * above;
 }

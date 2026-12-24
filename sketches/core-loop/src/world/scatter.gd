@@ -1,7 +1,9 @@
 extends RefCounted
 
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const LakeRows := preload("res://src/core/lake_rows.gd")
 const ScatterRows := preload("res://src/world/scatter_rows.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -162,6 +164,8 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 	var clear: Dictionary = map.scatter["clear"]
 	var keeps := [[map.spawn, float(clear["spawn"])], [map.beacon, float(clear["beacon"])], [map.vault, float(clear["vault"])]]
 	var keep_out: Array = map.scatter.get("keep_out", [])
+	var sky_below: float = map.sky_below() if map.has_method("sky_below") else -INF
+	var lake: bool = not LakeRows.of(str(map.get("title"))).is_empty()
 	var tall := is_tall(row, aabb)
 	var lane_mask: Dictionary = (lane if not lane.is_empty() else map.scatter.get("lane_mask", {})) if tall else {}
 	var rng := RandomNumberGenerator.new()
@@ -169,10 +173,11 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 	var count := int(float(row["density"]) * rect.get_area() / 100.0)
 	var scale_range: Vector2 = row["scale"]
 	var clump := _clumps(map)
-	if field == null and not clump.is_empty():
-		field = _clump_field(clump)
-	if not clump.is_empty():
+	var clumped := not clump.is_empty()
+	if clumped:
 		count = int(count / float(clump["keep"]))
+		if not is_instance_valid(field):
+			field = _clump_field(clump)
 	for i in count:
 		var x := rng.randf_range(rect.position.x, rect.end.x)
 		var z := rng.randf_range(rect.position.y, rect.end.y)
@@ -181,9 +186,13 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 		var tilt := rng.randf_range(-0.25, 0.25)
 		if x >= rect.end.x or z >= rect.end.y:
 			continue
-		if field != null and rng.randf() > _clump_keep(clump, field, x, z):
+		if clumped and rng.randf() > _clump_keep(clump, field, x, z):
 			continue
 		if _kept_clear(keeps, Vector2(x, z)) or _kept_out(keep_out, Vector2(x, z)):
+			continue
+		if sky_below > -INF and (ground.call(x, z, 0.0) as Vector3).y < sky_below:
+			continue
+		if lake and LakeRows.wet(map.title, Vector2(x, z), (ground.call(x, z, 0.0) as Vector3).y):
 			continue
 		var placed := out.size()
 		_stand(row, ground, aabb, x, z, yaw, s, tilt, out, grounds)
@@ -310,7 +319,9 @@ class Placement extends RefCounted:
 	var worker_chunks := 0
 	var lane_mask := {}
 	var field: FastNoiseLite
+	var _on_lanes := false
 	var _mask_done := false
+	var _spots: Array[Vector2i] = []
 	var _lock := Mutex.new()
 
 	func _init(park, floor_at: Callable) -> void:
@@ -318,17 +329,22 @@ class Placement extends RefCounted:
 		ground = floor_at
 		field = Self._clump_field(Self._clumps(map))
 		results.resize(Tiles.TILE_COUNT)
+		_on_lanes = map.get("park") != null and map.get("path") != null
+		for c in Tiles.TILE_COUNT:
+			_spots.append(Vector2i(c % Tiles.TILES_PER_SIDE, c / Tiles.TILES_PER_SIDE))
 
+	# Several workers run this and all it calls at once. Godot 4.7.2 crashes when two threads meet in the first run of an
+	# operator on anything but declared built-in types (`object == null` is one), or of `/` and `%` on whole numbers.
 	func build(c: int) -> void:
 		_lock.lock()
 		if not _mask_done:
 			_mask_done = true
-			if map.get("park") != null and map.get("path") != null:
+			if _on_lanes:
 				lane_mask = map.scatter["lane_mask"] if map.scatter.has("lane_mask") else ParkMapScript.lane_mask_for(map.path, map.park)
 		if OS.get_thread_caller_id() != OS.get_main_thread_id():
 			worker_chunks += 1
 		_lock.unlock()
-		results[c] = Self.chunk_batches(rows, map, ground, c % Tiles.TILES_PER_SIDE, c / Tiles.TILES_PER_SIDE, lane_mask, field)
+		results[c] = Self.chunk_batches(rows, map, ground, _spots[c].x, _spots[c].y, lane_mask, field)
 
 
 class Chunked extends Node3D:
@@ -364,6 +380,8 @@ class Chunked extends Node3D:
 	var _threaded := false
 	var threaded_loads := 0
 	var threaded_materials := 0
+	# A test sets it: a headless run otherwise loads this node's files at once.
+	var ask_when_headless := false
 
 	func is_ready() -> bool:
 		return phase == Phase.READY
@@ -371,7 +389,7 @@ class Chunked extends Node3D:
 	func start(map, ground: Callable, rows: Array, threaded: bool) -> void:
 		var t0 := Time.get_ticks_usec()
 		# Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
-		var loader := threaded and not AppShell.headless()
+		var loader := threaded and (ask_when_headless or not AppShell.headless())
 		_placement = Placement.new(map, ground)
 		_threaded = threaded
 		var work0 := Time.get_ticks_usec()
@@ -386,16 +404,16 @@ class Chunked extends Node3D:
 			var spec: String = group["spec"]
 			if loader and spec.begins_with("glb:") and ResourceLoader.exists(spec.trim_prefix("glb:")):
 				var path := spec.trim_prefix("glb:")
-				if ResourceLoader.load_threaded_request(path, "PackedScene", false, ResourceLoader.CACHE_MODE_IGNORE) == OK:
-					group["path"] = path
-					threaded_loads += 1
+				BackgroundLoads.request(path, "PackedScene")
+				group["path"] = path
+				threaded_loads += 1
 			if not group.has("path"):
 				group["source"] = Self._source(spec)
 			var slot_row: Dictionary = Colours.SLOT_TABLE.row(group["slot"])
 			if loader and String(slot_row.get("kind", "")) == "resource" and ResourceLoader.exists(String(slot_row["path"])):
-				if ResourceLoader.load_threaded_request(String(slot_row["path"]), "Material") == OK:
-					group["material_path"] = String(slot_row["path"])
-					threaded_materials += 1
+				BackgroundLoads.request(String(slot_row["path"]), "Material")
+				group["material_path"] = String(slot_row["path"])
+				threaded_materials += 1
 		if threaded:
 			if threaded_loads + threaded_materials > 0:
 				phase = Phase.LOADING
@@ -430,23 +448,27 @@ class Chunked extends Node3D:
 		for group: Dictionary in _groups:
 			if group.has("path"):
 				var path: String = group["path"]
-				var status := ResourceLoader.load_threaded_get_status(path)
+				var status := BackgroundLoads.status(path)
 				if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not block:
 					waiting = true
 				else:
 					group.erase("path")
 					if status != ResourceLoader.THREAD_LOAD_FAILED and status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-						group["source"] = Self._scene_source(ResourceLoader.load_threaded_get(path) as PackedScene)
+						group["source"] = Self._scene_source(BackgroundLoads.take(path) as PackedScene)
+					else:
+						BackgroundLoads.drop(path)
 			if group.has("material_path"):
 				var mat_path: String = group["material_path"]
-				var mat_status := ResourceLoader.load_threaded_get_status(mat_path)
+				var mat_status := BackgroundLoads.status(mat_path)
 				if mat_status == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not block:
 					waiting = true
 				else:
 					group.erase("material_path")
 					if mat_status != ResourceLoader.THREAD_LOAD_FAILED and mat_status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-						group["material"] = ResourceLoader.load_threaded_get(mat_path) as Material
+						group["material"] = BackgroundLoads.take(mat_path) as Material
 						(group["material"] as Material).resource_name = String(group["slot"])
+					else:
+						BackgroundLoads.drop(mat_path)
 		if not waiting:
 			_launch()
 
@@ -467,6 +489,16 @@ class Chunked extends Node3D:
 		if _group != -1:
 			WorkerThreadPool.wait_for_group_task_completion(_group)
 			_group = -1
+
+	# A park left while its files load gives up every ask it still holds.
+	func _notification(what: int) -> void:
+		if what != NOTIFICATION_PREDELETE:
+			return
+		for group: Dictionary in _groups:
+			for key in ["path", "material_path"]:
+				if group.has(key):
+					BackgroundLoads.drop(group[key])
+					group.erase(key)
 
 	func _process(_delta: float) -> void:
 		prepare_frame()
@@ -600,9 +632,9 @@ static func _scene_source(packed: PackedScene) -> Dictionary:
 	return found
 
 
-static func _found(mesh: Mesh, local: Transform3D) -> Dictionary:
-	var arrays := mesh.surface_get_arrays(0)
-	return {"mesh": mesh, "local": local, "aabb": local * mesh.get_aabb(), "verts": (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()}
+# Asks for the count alone: reading the arrays would copy the mesh back from the graphics card and wait for it.
+static func _found(mesh: ArrayMesh, local: Transform3D) -> Dictionary:
+	return {"mesh": mesh, "local": local, "aabb": local * mesh.get_aabb(), "verts": mesh.surface_get_array_len(0)}
 
 
 static func coil_mesh() -> ArrayMesh:

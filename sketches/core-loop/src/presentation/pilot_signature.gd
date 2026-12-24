@@ -29,6 +29,8 @@ static func fit(record: Dictionary, context) -> void:
 	var id: String = record["class"]
 	if not Crests.FITTINGS.has(id):
 		return
+	if Crests.hand_built(record.pilot) and not Crests.FITTINGS[id].get("gauntlets", false):
+		return
 	var pod := record.pod as Node3D
 	if pod.has_node("PilotSignature"):
 		return
@@ -184,16 +186,9 @@ func _ride(delta: float, heave: float, roll: float, speed: float, reduced: bool)
 	var load := sin(_phase * 2.0) * travel
 	var rise := clampf(_bounce.x + _impact * (rebound - compress) + 0.65 * load, -1.0, 1.0) * motion
 	var bank := clampf(roll * 0.6 + sin(_phase) * travel * 0.21, -0.24, 0.24) * motion
-	var juice: Node3D = _record.player.juice_node()
-	var drop := clampf(-juice.position.y - 0.08, 0.0, 0.28) if juice != null else 0.0
-	# At full squash the near rim crosses the jaw. Rise through it and
-	# square the shoulders toward the chase view only while bracing.
-	var brace := smoothstep(0.09, 0.28, drop)
-	var camera := get_viewport().get_camera_3d()
-	var turn := global_basis.x.dot(camera.global_basis.z) * brace * 0.76 * motion if camera != null else 0.0
 	var pose := _seat
-	pose.origin.y += 0.17 + drop + 0.18 * brace + 0.085 * rise
-	pose.basis = Basis.from_euler(Vector3(0.19 * rise, turn, bank)) * _seat.basis
+	pose.origin.y += 0.17 + 0.085 * rise
+	pose.basis = Basis.from_euler(Vector3(0.19 * rise, 0.0, bank)) * _seat.basis
 	_record.pilot.transform = pose
 	for ear in _crests:
 		ear.rotation.x = rise * 0.32

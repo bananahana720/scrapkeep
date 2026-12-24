@@ -32,11 +32,11 @@
       "res://assets/models/park/props/sinkhole/pump_engine_b_lod2.glb"
      ],
      "tris": [
-      10704,
-      5352,
-      1583
+      10032,
+      5016,
+      1504
      ],
-     "radius": 4.721,
+     "radius": 4.647,
      "height": 4.83
     }
    }
@@ -59,7 +59,7 @@
      "tris": [
       11496,
       5748,
-      1719
+      1714
      ],
      "radius": 3.478,
      "height": 4.305
@@ -71,11 +71,11 @@
       "res://assets/models/park/props/sinkhole/lamp_rack_b_lod2.glb"
      ],
      "tris": [
-      9656,
-      4828,
-      1410
+      9080,
+      4540,
+      1352
      ],
-     "radius": 4.11,
+     "radius": 3.56,
      "height": 4.305
     }
    }
@@ -109,9 +109,9 @@
       "res://assets/models/park/props/sinkhole/gallery_collapse_b_lod2.glb"
      ],
      "tris": [
-      12252,
-      6126,
-      1828
+      11100,
+      5550,
+      1664
      ],
      "radius": 4.188,
      "height": 1.963
@@ -146,11 +146,11 @@
       "res://assets/models/park/props/sinkhole/echo_horn_b_lod2.glb"
      ],
      "tris": [
-      2660,
-      1330,
-      367
+      2084,
+      1042,
+      312
      ],
-     "radius": 2.391,
+     "radius": 2.23,
      "height": 1.267
     }
    }
@@ -197,12 +197,12 @@
       "res://assets/models/park/props/sinkhole/tin_cart_c_lod2.glb"
      ],
      "tris": [
-      2956,
-      1478,
-      403
+      2380,
+      1190,
+      353
      ],
      "radius": 1.697,
-     "height": 1.507
+     "height": 1.432
     }
    }
   },
@@ -222,7 +222,7 @@
      "tris": [
       2800,
       1400,
-      414
+      408
      ],
      "radius": 1.746,
      "height": 1.468
@@ -236,7 +236,7 @@
      "tris": [
       2676,
       1338,
-      394
+      388
      ],
      "radius": 1.733,
      "height": 1.459
@@ -248,11 +248,11 @@
       "res://assets/models/park/props/sinkhole/granary_jars_c_lod2.glb"
      ],
      "tris": [
-      2960,
-      1474,
-      400
+      2384,
+      1192,
+      338
      ],
-     "radius": 1.939,
+     "radius": 1.768,
      "height": 1.129
     }
    }
@@ -371,11 +371,11 @@
       "res://assets/models/park/props/sinkhole/coat_hooks_b_lod2.glb"
      ],
      "tris": [
-      1756,
-      878,
-      227
+      1180,
+      590,
+      176
      ],
-     "radius": 1.652,
+     "radius": 1.394,
      "height": 0.561
     }
    }
@@ -568,9 +568,9 @@
       "res://assets/models/park/props/sinkhole/mist_rings_b_lod2.glb"
      ],
      "tris": [
-      2488,
-      1244,
-      330
+      1816,
+      908,
+      272
      ],
      "radius": 2.386,
      "height": 0.54

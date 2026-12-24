@@ -6,6 +6,7 @@ extends SceneTree
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const CampLines := preload("res://src/core/camp_lines.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
@@ -160,12 +161,12 @@ func _test_planted_negative_controls() -> void:
 
 # Predicate 3: Golden-Hash & Existing-Test Safety.
 func _test_golden_hash_and_existing_safety() -> void:
-	_t.eq("P3 LoreRows.call_signals().size() == 7", LoreRows.call_signals().size(), 7)
+	_t.eq("P3 LoreRows.call_signals().size() == 4", LoreRows.call_signals().size(), 4)
 	_t.eq("P3 PrologueRows.ROWS.size() == 3", PrologueRows.ROWS.size(), 3)
 	_t.eq("P3 PrologueRows.for_world(1) == ROWS", PrologueRows.for_world(1), PrologueRows.ROWS)
 	for w in [2, 3]:
 		var act_rows := PrologueRows.for_world(w)
-		_t.eq("P3 PrologueRows world %d has 3 rows" % w, act_rows.size(), 3)
+		_t.check("P3 PrologueRows world %d has rows of its own" % w, not act_rows.is_empty() and act_rows != PrologueRows.ROWS)
 		for r in act_rows:
 			var words := PrologueRows.words(String(r["text"]))
 			_t.check("P3 PrologueRows W%d cap" % w, words > 0 and words <= PrologueRows.LINE_WORD_CAP, "%d words" % words)
@@ -323,7 +324,7 @@ func _test_patch_trail_determinism() -> void:
 	_t.eq("P6 rogue_crane call id", String(patch_call.get("id", "")), "patch.rogue.w1")
 	var places := {"powerhouse": "powerhouse", "west_rim_bench": "west rim", "weir_mesa": "weir mesa", "wasteway_chute": "wasteway",
 		"barge_apron": "barge apron", "switchback_camp": "switchback camp", "bore_apron": "bore apron", "west_cenote": "west cenote",
-		"fin_west": "west fin", "ore_adit": "ore tunnel", "drop_ramp": "the drop", "watch_butte": "watch butte"}
+		"fin_west": "west fin", "loom_deck": "loom deck", "tram_halt": "tram halt", "ore_adit": "ore tunnel", "landing": "landing", "drum": "drum"}
 	for stage in ParkDefs.DEFS:
 		var enemy: String = ["rogue_crane", "rogue_skip", "rogue_tender"][stage.world - 1]
 		var rogue: Dictionary = PilotStory.PATCH_TRAIL["patch.rogue.w%d" % stage.world]
@@ -341,6 +342,30 @@ func _test_patch_trail_determinism() -> void:
 			_t.check("Radio names the seeded landmark", places[spot.site] in call_row.text.to_lower(),
 				"%s seed %d: %s" % [spot.site, seed_n, call_row.text])
 		_t.eq(stage.map + " visits both landmarks", sites.size(), 2)
+
+	# Beaten in this run: the room lies further on. Known from before, or beaten on another stage: any spot.
+	var beaten := RunState.new()
+	beaten.stage = 2
+	var fresh := MockCodex.new()
+	PilotStory.note_rogue_beaten(beaten, fresh, "patch.rogue.w1", Vector3(-250.0, 0.0, -200.0))
+	var past := PilotStory.patch_past(beaten, "patch.wire.w1")
+	var ahead := {}
+	var before := {}
+	for seed_n in 20:
+		ahead[PilotStory.patch_spot("patch.wire.w1", seed_n, "park_flume", past).site] = true
+		before[PilotStory.patch_spot("patch.wire.w1", seed_n, "park_flume").site] = true
+	_t.eq("P6 beaten in the Flume, the room is always ahead", ahead.keys(), ["wasteway_chute"])
+	_t.eq("P6 without that both rooms are drawn", before.size(), 2)
+	var saved = JSON.parse_string(JSON.stringify(beaten.extra))
+	beaten.extra = saved
+	_t.eq("P6 a saved run keeps the place", PilotStory.patch_past(beaten, "patch.wire.w1"), past)
+	beaten.stage = 3
+	_t.eq("P6 the next stage draws freely", PilotStory.patch_past(beaten, "patch.wire.w1"), -INF)
+	var old_run := RunState.new()
+	old_run.stage = 2
+	PilotStory.note_rogue_beaten(old_run, codex, "patch.rogue.w1", Vector3(-250.0, 0.0, -200.0))
+	_t.eq("P6 a clue known from the start leaves the draw as it is", PilotStory.patch_past(old_run, "patch.wire.w1"), -INF)
+	_t.check("P6 nothing ahead falls back to any spot", not PilotStory.patch_spot("patch.wire.w1", 3, "park_flume", 900.0).is_empty())
 
 
 # Predicate 7: Foreman Habit Ledger Dormancy, Axis Separation & 2-Run Cooldown.

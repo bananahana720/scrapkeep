@@ -4,23 +4,30 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const VEIL := 0.72
-const CROWN_SCALE := 0.56
+const CROWN_SCALE := 0.44
 const CROWN_GAP := 22.0
-const CROWN_TOP_MARGIN := 28.0
+const CROWN_TOP_MARGIN := 24.0
+# A crowned win's words: between the emblem and the ball, and the tally along the foot.
+const WORDS_GAP := 28.0
+const WORDS := Vector2(1120.0, 112.0)
+const FOOTER := Vector2(840.0, 128.0)
 const POOL_R := 190.0
 
 
-static func crown_layout(screen: Vector2, stage: Dictionary, lift: float) -> Dictionary:
+# Where a crowned win is drawn: the emblem and its words over the victor, the tally under it,
+# so that nothing lands on a ball that is still rolling.
+static func crown_layout(screen: Vector2, stage: Dictionary) -> Dictionary:
 	var scale := minf(screen.x / 1600.0, screen.y / 900.0)
-	var rest := screen * 0.5 - Vector2(0, 106) * scale * lift
 	var victor: Vector2 = stage.victor
 	var top: Vector2 = stage.get("victor_top", victor)
-	var crown_size := lerpf(1.0, CROWN_SCALE, lift)
-	var raised := top.y - (CROWN_GAP + 220.0 * CROWN_SCALE) * scale
-	var min_y := (220.0 * CROWN_SCALE + CROWN_TOP_MARGIN) * scale
-	return {"scale": scale, "crown_size": crown_size,
-		"centre": rest.lerp(Vector2(victor.x, maxf(raised, min_y)), lift),
-		"victor": victor, "top": top}
+	var half := 220.0 * CROWN_SCALE * scale
+	var raised := top.y - half - (WORDS_GAP + WORDS.y + CROWN_GAP) * scale
+	var centre := Vector2(victor.x, maxf(raised, half + CROWN_TOP_MARGIN * scale))
+	var caption := Vector2(screen.x * 0.5, centre.y + half + WORDS_GAP * scale)
+	return {"scale": scale, "crown_size": CROWN_SCALE, "centre": centre, "victor": victor, "top": top,
+		"caption": caption,
+		"words": Rect2(caption - Vector2(WORDS.x * 0.5, 20.0) * scale, WORDS * scale),
+		"footer": Rect2(Vector2(screen.x * 0.5 - FOOTER.x * 0.5 * scale, screen.y - FOOTER.y * scale), FOOTER * scale)}
 
 
 static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: float, burst_s: float, fade: float, reduced: bool,
@@ -33,8 +40,9 @@ static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: floa
 	var light := FlashGuard.alpha(maxf(float(state.charge) * (1.0 - float(state.lift)), strike))
 	var crown: bool = stage.has("victor") and not card.get("dock", false)
 	var crown_size := 1.0
+	var layout := {}
 	if crown:
-		var layout := crown_layout(screen, stage, float(state.lift))
+		layout = crown_layout(screen, stage)
 		crown_size = float(layout.crown_size)
 		centre = layout.centre
 		_spotlight(canvas, screen, layout.victor, scale, VEIL * alpha)
@@ -63,7 +71,9 @@ static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: floa
 	canvas.draw_set_transform(Vector2.ZERO)
 	if burst_s > 0.0:
 		var caption := screen * 0.5 + Vector2(0, 160 + 35 * (1.0 - float(state.lift))) * scale
-		_caption(canvas, card, caption, scale, fade * minf(1.0, burst_s / 0.2), burst_s, reduced)
+		if crown:
+			caption = layout.caption
+		_caption(canvas, card, caption, scale, fade * minf(1.0, burst_s / 0.2), burst_s, reduced, layout)
 
 
 static func _spotlight(canvas: Control, screen: Vector2, at: Vector2, scale: float, alpha: float) -> void:
@@ -118,7 +128,8 @@ static func _sparks(canvas: Control, build: float, burst_s: float, alpha: float)
 
 
 static func _caption(canvas: Control, card: Dictionary, origin: Vector2, scale: float, alpha: float,
-		burst_s := 0.5, reduced := false) -> void:
+		burst_s := 0.5, reduced := false, layout := {}) -> void:
+	var crowned := not layout.is_empty()
 	var gold := Color(GOLD, alpha)
 	var ink := Color(INK, alpha)
 	var title := UiFonts.face(UiTokens.Hand.KEEPER)
@@ -131,14 +142,14 @@ static func _caption(canvas: Control, card: Dictionary, origin: Vector2, scale: 
 		canvas.draw_line(start + Vector2.UP * 5 * scale, start + Vector2.DOWN * 5 * scale, gold, 10 * scale)
 	var width := 1120 * scale
 	var left := origin - Vector2.RIGHT * width * 0.5
-	var name_at := left + Vector2.DOWN * 83 * scale
-	var name_size := maxi(UiTokens.CAPTION, roundi(74 * scale))
+	var name_at := left + Vector2.DOWN * (62 if crowned else 83) * scale
+	var name_size := maxi(UiTokens.CAPTION, roundi((54 if crowned else 74) * scale))
 	var name := String(card.name).to_upper()
 	canvas.draw_string(words, left, card.stamp, HORIZONTAL_ALIGNMENT_CENTER, width, stamp_size, gold)
 	canvas.draw_string_outline(title, name_at + Vector2.DOWN * 4, name, HORIZONTAL_ALIGNMENT_CENTER, width, name_size, 7, ink)
 	canvas.draw_string(title, name_at, name, HORIZONTAL_ALIGNMENT_CENTER, width, name_size, Color(IVORY, alpha))
-	canvas.draw_string(words, left + Vector2.DOWN * 139 * scale, card.verb, HORIZONTAL_ALIGNMENT_CENTER, width,
-		maxi(UiTokens.CAPTION, roundi(34 * scale)), Color(Palette.LEDGER_CREAM, alpha))
+	canvas.draw_string(words, left + Vector2.DOWN * (96 if crowned else 139) * scale, card.verb, HORIZONTAL_ALIGNMENT_CENTER, width,
+		maxi(UiTokens.CAPTION, roundi((26 if crowned else 34) * scale)), Color(Palette.LEDGER_CREAM, alpha))
 	var tally_text := String(card.get("tally", ""))
 	if tally_text != "":
 		var tally_a := alpha * (1.0 if reduced else clampf((burst_s - 0.25) / 0.28, 0.0, 1.0))
@@ -147,11 +158,12 @@ static func _caption(canvas: Control, card: Dictionary, origin: Vector2, scale: 
 			var t_size := maxi(UiTokens.CAPTION, roundi(20 * scale))
 			var t_w := t_font.get_string_size(tally_text, HORIZONTAL_ALIGNMENT_LEFT, -1, t_size).x + 42.0 * scale
 			var t_h := 36.0 * scale
-			var pill := Rect2(Vector2(origin.x - t_w * 0.5, origin.y + 168.0 * scale), Vector2(t_w, t_h))
+			var pill_y: float = layout.footer.position.y if crowned else origin.y + 168.0 * scale
+			var pill := Rect2(Vector2(origin.x - t_w * 0.5, pill_y), Vector2(t_w, t_h))
 			canvas.draw_rect(pill, Color(INK, 0.72 * tally_a))
 			canvas.draw_rect(pill, Color(GOLD, 0.55 * tally_a), false, 1.5)
 			canvas.draw_string(t_font, Vector2(pill.position.x, pill.position.y + t_h * 0.68), tally_text,
 				HORIZONTAL_ALIGNMENT_CENTER, t_w, t_size, Color(IVORY, tally_a))
 			var next_a := tally_a * 0.78
-			canvas.draw_string(words, left + Vector2.DOWN * 234.0 * scale, "Any key continues",
+			canvas.draw_string(words, Vector2(left.x, pill_y + 66.0 * scale), "Any key continues",
 				HORIZONTAL_ALIGNMENT_CENTER, width, maxi(UiTokens.CAPTION, roundi(19 * scale)), Color(GOLD, next_a))

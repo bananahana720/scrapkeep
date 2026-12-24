@@ -5,8 +5,8 @@ extends SceneTree
 # row on Contraptions/hollow_lift at (-209.0, 19.85, -55.7), 13.8 m/s down to 3.7, left undecided because the sweep met
 # the moving plate at one unknown point of its cycle). A lift is an AnimatableBody3D (contraptions.gd _build_lift) on a
 # periodic SteamCycle: it fires up `rise` m, holds, sinks back to rest with its top 0.05 m over the ground, then charges.
-# This file reads the flume's hollow_lift at every place; park_service_lift_roll_test.gd extends it and reads the dam's
-# service_lift at the PHASES even places. One lift per process: a second Game built in the same process met the lift at
+# This file reads the flume's hollow_lift; park_service_lift_roll_test.gd extends it and reads the dam's
+# service_lift. One lift per process: a second Game built in the same process met the lift at
 # a different physics state run to run, and a table that changes between runs is no receipt.
 #
 # Phase method: time is stepped, nothing is set. The test reads the lift's cycle (its public phase and clock, read
@@ -36,8 +36,14 @@ extends SceneTree
 # front on the rim radius / cruise before the plate fires, so its centre is over the plate when it fires (both lifts).
 # The last two columns are the ball centre's and the plate top's height over the rim ground at the lowest point.
 # Controls: synthetic ball places read top, side and under against the flume plate's own profile (the under reader can
-# fire); on flat open ground near the flume lift the same roll with nothing in its way keeps at least OPEN_KEEP, and a
-# planted vertical 0.5 m step reads as a loss or a catch, so a clean table is the lift's and not a blind measure.
+# fire); on flat open ground near a lift on a cycle the same roll with nothing in its way keeps at least OPEN_KEEP, and a
+# planted vertical 0.5 m step reads as a loss or a catch, so a clean table is the lift's and not a blind measure. The
+# lane is open only where the sky sees the ground the roll is placed on and nothing stands in the ball's room, so a
+# lane inside rock is refused (planted).
+#
+# A lift that waits (hollow_lift, "waits": true) has no such cycle: it rests until a ball rolls onto it, and it throws only
+# while the ride aims it. _waiting_table reads it both ways: aimed nowhere, a ball at cruise crosses it on both lanes and
+# keeps CLEAN of its speed; aimed at the mouth, a ball at a crawl and one at cruise both land inside the trough, rolling on.
 #
 # Red on wave 36 by finding: at 2.5 to 3.4 s after firing the sinking plate lands on a ball that rolled under it while
 # raised, on both lanes. The fix is the shape (wave 37 lift-drum): a solid drum fills the space under the plate.
@@ -62,9 +68,13 @@ const BEFORE_M := 3.0
 const PAST_M := 4.0
 const TOUCH_SLACK := 0.08
 const FLAT_M := 0.1
+# Where the open lane is looked down on from: far above any park's rock.
+const SKY_Y := 1000.0
 # Within 45 degrees of vertical, a contact is from above or below.
 const VERTICAL := 0.7071
 const LIFTED_M := 2.0
+# At least this far ahead of itself along the trough, while a ride is on.
+const AHEAD_M := 40.0
 
 var t
 var game
@@ -83,6 +93,11 @@ func _initialize() -> void:
 
 func _test_name() -> String:
 	return "park_hollow_lift_roll_test"
+
+
+# A lift a ride aims needs that ride standing, and a calm game builds none.
+func _aimed_by_a_ride() -> bool:
+	return true
 
 
 # id, stage index on the park table, map title, whether the FINE places are read too.
@@ -104,7 +119,7 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 	root.add_child(game)
 	while game.flow == null:
 		await process_frame
-	game.ctx.calm = true
+	game.ctx.calm = not _aimed_by_a_ride()
 	game.flow.force_warden = false
 	game.player.source = source
 	game.flow.press_start()
@@ -129,13 +144,17 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 		if l["body"] == lift:
 			cycle = l["cycle"]
 			radius = float(l["spec"]["radius"])
-	t.check("%s runs a periodic cycle" % lift_id, cycle != null and cycle.mode == SteamCycle.PERIODIC, "")
+	t.check("%s runs a cycle" % lift_id, cycle != null and cycle.mode in [SteamCycle.PERIODIC, SteamCycle.WAITING], "")
 	if cycle == null:
 		await _drop_game()
 		return
 	hull = _plate_hull()
 	t.check("%s has a plate collider to read" % lift_id, hull.size() >= 3, "%d hull points" % hull.size())
 	exclude = [game.player.body().get_rid(), lift.get_rid()]
+	if cycle.mode == SteamCycle.WAITING:
+		await _waiting_table(lift_id)
+		await _drop_game()
+		return
 	var period: float = cycle.rise + cycle.hold + cycle.sink + cycle.charge
 	var cruise: float = game.player.tuning.f("cruise")
 	var centre := lift.global_position
@@ -189,6 +208,65 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 	if fine:
 		await _ground_controls(centre, cruise, period)
 	await _drop_game()
+
+
+func _waiting_table(lift_id: String) -> void:
+	_reader_controls(lift_id)
+	var cruise: float = game.player.tuning.f("cruise")
+	var site = game.world.activities.site("surge_run")
+	t.check("%s stands under a ride" % lift_id, site != null and site.course != null, "no ride")
+	if site == null or site.course == null:
+		return
+	var course = site.course
+	while not course.ready_to_ride():
+		await physics_frame
+	for i in roundi((cycle.charge + 0.5) * Engine.physics_ticks_per_second):
+		await physics_frame
+	var flat := Vector3(lift.global_position.x, 0.0, lift.global_position.z)
+	var lanes := {"-z": Vector3.FORWARD, "+z": Vector3.BACK, "+x": Vector3.RIGHT}
+	course.trough.lift_id = ""
+	lift.get_parent().aim_lift(lift_id, Vector3.ZERO, Vector3.ZERO)
+	for lane: String in lanes:
+		var roll := await _roll(flat - lanes[lane] * radius, lanes[lane], radius * 2.0, cruise, 0.0, 1.0, false)
+		print("  aimed nowhere, lane %s: kept %.2f, touched %s" % [lane, roll["kept"], ",".join(roll["touched"])])
+		t.check("%s aimed nowhere rests under a ball on lane %s" % [lift_id, lane], cycle.phase == SteamCycle.READY and not roll["lifted"]
+			and not roll["touched"].has("under"), "phase %d, %s" % [cycle.phase, roll["touched"]])
+		t.check("%s aimed nowhere costs lane %s no more than %.0f%%" % [lift_id, lane, (1.0 - CLEAN) * 100.0], _read(roll) == "clean", "%s, kept %.2f" % [_read(roll), roll["kept"]])
+	course.trough.lift_id = lift_id
+	for speed: float in [4.0, cruise, 26.0]:
+		var thrown := await _thrown(flat, speed)
+		t.check("%s throws a ball at %.0f m/s into %s, rolling on" % [lift_id, speed, "the mouth" if thrown.dry else "the trough ahead of a ride that is on"], thrown.ok, thrown.text)
+
+
+# Rolls a ball onto the aimed lift and says where the throw left it.
+func _thrown(centre: Vector3, speed: float) -> Dictionary:
+	var course = game.world.activities.site("surge_run").course
+	for i in 10 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if cycle.phase == SteamCycle.READY and course.model.phase == course.model.DRY:
+			break
+	var start := centre + Vector3.BACK * (radius + 4.0)
+	game.player.reset_to(Vector3(start.x, _ground(start) + Tuning.RADIUS + 0.05, start.z), Vector3.FORWARD * speed)
+	source.hold = {"move": Vector2(0.0, 1.0)}
+	game.camera.yaw = 0.0
+	var flew := false
+	var dry := true
+	for i in 12 * Engine.physics_ticks_per_second:
+		game.player.grant_immunity(1.0)
+		await physics_frame
+		if not flew:
+			dry = course.model.phase == course.model.DRY
+		flew = flew or game.world.ride != null
+		if flew and game.world.ride == null:
+			break
+	source.hold = {}
+	for i in 12:
+		await physics_frame
+	var at: Vector3 = course.trough.line.locate(game.player.ball_position())
+	var along: float = game.player.state.velocity.dot(course.trough.line.tangent(at.x))
+	var from: float = course.trough.mouth_m if dry else course.trough.line.locate(centre).x + AHEAD_M
+	return {"dry": dry, "ok": flew and course.model.in_trough(at) and at.x >= from and at.x <= from + 50.0 and along > 6.0,
+		"text": "flew %s, %.0f m along, %.1f across, %.1f up, %.1f m/s on" % [flew, at.x, at.y, at.z, along]}
 
 
 func _drop_game() -> void:
@@ -311,20 +389,63 @@ func _span(rim: Vector3, dir: Vector3) -> float:
 	return hi - lo
 
 
-# A lane start 8 m clear of the plate whose run-up, crossing and run-out are flat ground.
+# A lane start 8 m clear of the plate whose run-up, crossing and run-out are flat, open ground.
 func _open_lane(centre: Vector3) -> Vector3:
 	for off: Vector3 in [Vector3(0, 0, 25), Vector3(0, 0, -25), Vector3(0, 0, 40), Vector3(0, 0, -40), Vector3(-40, 0, 0), Vector3(40, 0, 0)]:
 		var c0: Vector3 = centre + off - Vector3.RIGHT * radius
-		var lo := INF
-		var hi := -INF
-		for k in int(2.0 * radius + 2.0 * RUN_M) + 1:
-			var y := _ground(c0 + Vector3.RIGHT * (float(k) - RUN_M))
-			lo = minf(lo, y)
-			hi = maxf(hi, y)
-		if hi - lo < FLAT_M:
-			print("  open control lane at (%.1f, %.1f), height span %.2f m" % [c0.x, c0.z, hi - lo])
+		var span := _open_span(c0)
+		if span < FLAT_M:
+			print("  open control lane at (%.1f, %.1f), height span %.2f m" % [c0.x, c0.z, span])
 			return Vector3(c0.x, 0.0, c0.z)
 	return Vector3.INF
+
+
+# Height span of the lane from `c0`, or INF where any sample of it is not open ground.
+func _open_span(c0: Vector3) -> float:
+	var lo := INF
+	var hi := -INF
+	for k in int(2.0 * radius + 2.0 * RUN_M) + 1:
+		var y := _open_ground(c0 + Vector3.RIGHT * (float(k) - RUN_M))
+		if is_nan(y):
+			return INF
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+	return hi - lo
+
+
+# The ground at `at` with nothing over it but sky and room for a ball on it, or NAN.
+func _open_ground(at: Vector3) -> float:
+	var space := game.player.body().get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, SKY_Y, at.z), Vector3(at.x, -200.0, at.z))
+	ray.exclude = exclude
+	var hit := space.intersect_ray(ray)
+	if hit.is_empty() or absf(float(hit.position.y) - _ground(at)) > FLAT_M:
+		return NAN
+	var room := PhysicsShapeQueryParameters3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = Tuning.RADIUS
+	room.shape = sphere
+	room.transform = Transform3D(Basis.IDENTITY, Vector3(at.x, float(hit.position.y) + Tuning.RADIUS + 0.05, at.z))
+	room.exclude = exclude
+	return float(hit.position.y) if space.intersect_shape(room, 1).is_empty() else NAN
+
+
+# A body of `size` standing on `at`, solid to the ball.
+func _plant(at: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 0
+	body.collision_mask = 0
+	body.set_collision_layer_value(ParkRecipes.WORLD_LAYER, true)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	lift.get_parent().add_child(body)
+	body.global_position = at + Vector3.UP * size.y * 0.5
+	for i in 2:
+		await physics_frame
+	return body
 
 
 func _ground_controls(centre: Vector3, cruise: float, period: float) -> void:
@@ -335,21 +456,17 @@ func _ground_controls(centre: Vector3, cruise: float, period: float) -> void:
 	var open := await _roll(c0, Vector3.RIGHT, 2.0 * radius, cruise, 0.0, period, false)
 	print("  open ground (control): kept %.2f, lifted %s" % [open["kept"], open["lifted"]])
 	t.check("control: open ground keeps at least %.0f%%" % [OPEN_KEEP * 100.0], open["kept"] >= OPEN_KEEP, "kept %.2f" % open["kept"])
-	var step := StaticBody3D.new()
-	step.name = "PlantedStep"
-	step.collision_layer = 0
-	step.collision_mask = 0
-	step.set_collision_layer_value(ParkRecipes.WORLD_LAYER, true)
-	var shape := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(2.0 * radius, STEP_M, 2.0 * radius)
-	shape.shape = bs
-	step.add_child(shape)
-	lift.get_parent().add_child(step)
 	var mid := c0 + Vector3.RIGHT * radius
-	step.global_position = Vector3(mid.x, _ground(mid) + STEP_M * 0.5, mid.z)
-	for i in 2:
-		await physics_frame
+	var mid_y := _ground(mid)
+	# Rock as tall as a canyon wall: the sky sees its top, the roll would be placed under it.
+	var rock := await _plant(Vector3(mid.x, mid_y - 1.0, mid.z), Vector3(4.0, 100.0, 4.0))
+	t.check("control: a lane inside rock is refused", _open_span(c0) == INF, "")
+	rock.free()
+	# A lane that does not roll freely by itself proves nothing about a step.
+	if open["kept"] < OPEN_KEEP:
+		return
+	var step := await _plant(Vector3(mid.x, mid_y, mid.z), Vector3(2.0 * radius, STEP_M, 2.0 * radius))
+	step.name = "PlantedStep"
 	var planted := await _roll(c0, Vector3.RIGHT, 2.0 * radius, cruise, 0.0, period, false, step)
 	var planted_read := _read(planted)
 	print("  planted %.1f m step (control): kept %.2f, lifted %s, reads %s" % [STEP_M, planted["kept"], planted["lifted"], planted_read])
@@ -472,7 +589,7 @@ func _touch(ball: Vector3, other: Node3D) -> Array[String]:
 		var local := ball - lift.global_position
 		var where := ""
 		if owner is Node and (owner as Node).name == "Drum":
-			where = "side" if cycle.phase == SteamCycle.CHARGING else "wall"
+			where = "side" if cycle.phase in [SteamCycle.CHARGING, SteamCycle.READY] else "wall"
 		else:
 			where = _plate_reading(Vector2(Vector2(local.x, local.z).length(), local.y), cycle.phase)
 		if not out.has(where):

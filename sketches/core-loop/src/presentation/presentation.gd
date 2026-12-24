@@ -1,41 +1,70 @@
 extends Node
 
 const Audio := preload("res://src/presentation/audio.gd")
+const GreatShow := preload("res://src/presentation/great_show.gd")
+const PrizeView := preload("res://src/presentation/prize_view.gd")
+const HeatView := preload("res://src/presentation/heat_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
+const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const LunchTin := preload("res://src/presentation/lunch_tin.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
+const BallBreak := preload("res://src/presentation/ball_break.gd")
 const TitleStage := preload("res://src/presentation/title_stage.gd")
-const WardenRing := preload("res://src/presentation/warden_ring.gd")
-const WardenScript := preload("res://src/combat/warden.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FlourishCues := preload("res://src/presentation/flourish_cues.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const WorldLook := preload("res://src/presentation/world_look.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
+const PipeLook := preload("res://src/presentation/pipe_look.gd")
+const WindowLamps := preload("res://src/presentation/window_lamps.gd")
+const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
+const Neighbours := preload("res://src/presentation/neighbours.gd")
+const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
+const GroundTraces := preload("res://src/presentation/ground_traces.gd")
+const StoneMarks := preload("res://src/presentation/stone_marks.gd")
+const TraceSight := preload("res://src/presentation/trace_sight.gd")
+const TraceThings := preload("res://src/presentation/trace_things.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Daylight := preload("res://src/presentation/daylight.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
+const TubeSound := preload("res://src/presentation/tube_sound.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
+const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
+const Stoplogs := preload("res://src/world/stoplogs.gd")
+const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const DestructibleVisuals := preload("res://src/presentation/destructible_visuals.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
+const TroughCourse := preload("res://src/world/trough_course.gd")
+const TroughFlood := preload("res://src/presentation/trough_flood.gd")
+const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
+const BeatShake := preload("res://src/presentation/beat_shake.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -48,8 +77,10 @@ var machine_fx
 var player_fx
 var line_view
 var grapple_rig
+var ball_break: BallBreak
 var status_marks
 var armour_marks
+var warning_lamps
 var banner
 var hero_assets
 var ceremony
@@ -60,6 +91,9 @@ var flourish_cues
 var set_dressing: Node3D
 var park_props: Node3D
 var ambient_life: Node3D
+var neighbours: Node3D
+var stone_marks: StoneMarks
+var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
 var conduit_cable: Node3D
@@ -75,6 +109,26 @@ var _phase_windups := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
+# Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
+const CRATER_SCENERY := "res://src/presentation/crater_scenery.gd"
+
+
+func dress_hole(crater: Node3D) -> void:
+	var environment: Environment = ctx.terrain.environment if ctx.terrain != null else null
+	if environment != null:
+		load(CRATER_SCENERY).dress(crater, environment, ctx.player)
+
+
+# The very old hole's evening light, held while the ride's node is up.
+func light_hole(ride: Node, on: bool) -> void:
+	var environment: Environment = ctx.terrain.environment if ctx.terrain != null else null
+	if environment == null:
+		return
+	if on:
+		GraphicsPreset.enter_world(ride, environment, WorldLook.HOLE, "hole")
+		load(CRATER_SCENERY).take_surface(ride)
+	else:
+		GraphicsPreset.clear_lighting(environment, "hole")
 
 
 func setup(ctx_ref, staged := false) -> void:
@@ -84,6 +138,9 @@ func setup(ctx_ref, staged := false) -> void:
 	audio = Audio.new()
 	add_child(audio)
 	audio.setup(ctx)
+	var tube_sound := TubeSound.new()
+	add_child(tube_sound)
+	tube_sound.setup(ctx.player, audio)
 	juice = Juice.new()
 	add_child(juice)
 	juice.setup(ctx)
@@ -96,6 +153,12 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
+	PieceSurfaces.set_material_for(_piece_material)
+	Stoplogs.set_foam_maker(WorldFxAnchor.make.bind("spill_flood"))
+	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
+	TroughCourse.set_flood_view(Callable(TroughFlood, "new"))
+	TroughCourse.set_timber_view(Callable(TroughTimber, "new"))
+	EnemyCampBodies.set_rock_applier(CampSurfaces.dress_rock)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
 	if staged:
@@ -104,6 +167,19 @@ func setup(ctx_ref, staged := false) -> void:
 		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
 			CampSurfaces.prewarm(w))
+		var heat_view := HeatView.new()
+		add_child(heat_view)
+		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
+		ctx.events.great_ball_rolls.connect(func(ball: Node3D) -> void:
+			var show := GreatShow.new()
+			ball.add_child(show)
+			show.setup(ctx.player, ctx.camera, audio)
+			show.follow(ball)
+			ball.flattened.connect(show.flattened))
+		ctx.events.prizes_hung.connect(func(prizes: Node3D) -> void:
+			var show := PrizeView.new()
+			prizes.add_child(show)
+			show.show_prizes(prizes, audio))
 	machine_fx = MachineFx.new()
 	add_child(machine_fx)
 	machine_fx.setup(ctx)
@@ -122,6 +198,9 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
+	var dull_hit := DullHit.new()
+	add_child(dull_hit)
+	dull_hit.setup(ctx, juice, vfx)
 	if staged:
 		await get_tree().process_frame
 	status_marks = StatusMarks.new()
@@ -129,12 +208,17 @@ func setup(ctx_ref, staged := false) -> void:
 	status_marks.setup(ctx, vfx)
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
-	armour_marks.setup(ctx, player_fx)
+	armour_marks.setup(ctx)
+	warning_lamps = WarningLamps.new()
+	add_child(warning_lamps)
+	warning_lamps.setup(ctx)
 	if staged:
 		await get_tree().process_frame
 	hero_assets = HeroAssets.new()
 	add_child(hero_assets)
 	hero_assets.setup(ctx)
+	if ctx.lunch != null:
+		LunchTin.new().setup(ctx.lunch, ctx.player.pod_mount())
 	if staged:
 		await get_tree().process_frame
 	grapple_rig = GrappleRig.new()
@@ -143,6 +227,9 @@ func setup(ctx_ref, staged := false) -> void:
 	var companion_body := CompanionBody.new()
 	add_child(companion_body)
 	companion_body.setup(ctx)
+	ball_break = BallBreak.new()
+	add_child(ball_break)
+	ball_break.setup(ctx)
 	if staged:
 		await get_tree().process_frame
 	# A quick player may have left the deck before its models even loaded.
@@ -160,6 +247,7 @@ func setup(ctx_ref, staged := false) -> void:
 	banner = CodexBanner.new()
 	layer.add_child(banner)
 	banner.came_up.connect(_on_banner_up)
+	banner.clue_of = func(id: String) -> String: return String(_codex_entry(id).get("clue", ""))
 	var codex = ctx.get("codex")
 	if ctx.tuning != null and ctx.tuning.option(Tuning.DISCOVERY_KEY) == "cards" and codex != null:
 		banner.cards = true
@@ -167,9 +255,11 @@ func setup(ctx_ref, staged := false) -> void:
 	ceremony = RewardCeremony.new()
 	add_child(ceremony)
 	ceremony.setup(ctx, audio, juice, vfx)
+	add_to_group(ScreenCards.GROUP)
+	ceremony.carded.connect(func(part_id: String): banner.mark_seen(RewardCeremony.FIND_CARD + part_id))
 	panel_fx = PanelFx.new()
 	add_child(panel_fx)
-	panel_fx.setup(ctx, audio)
+	panel_fx.setup(ctx, audio, vfx)
 	flourish = FlourishPlayer.new()
 	add_child(flourish)
 	flourish.setup(ctx)
@@ -179,29 +269,74 @@ func setup(ctx_ref, staged := false) -> void:
 	spillway_story.setup(ctx, flourish)
 	flourish_cues = FlourishCues.new()
 	flourish_cues.crash_spray = vfx.impact_spray.bind(1.12)
-	flourish_cues.reward_held = ceremony.holding
+	flourish_cues.reward_pending = ceremony.pending
 	add_child(flourish_cues)
 	flourish_cues.setup(ctx, flourish)
 	site_markers = SiteMarkers.new()
 	add_child(site_markers)
 	site_markers.setup(ctx)
+	GroundTraces.hook(ctx.terrain)
+	var trace_sight := TraceSight.new()
+	add_child(trace_sight)
+	trace_sight.setup(ctx)
+	var trace_things := TraceThings.new()
+	add_child(trace_things)
+	trace_things.setup(ctx)
+	trace_things.prop_kicked.connect(juice.on_prop_kicked)
 	conduit_cable = ConduitCable.new()
 	add_child(conduit_cable)
 	conduit_cable.setup(ctx, site_markers)
 	w50_assets = W50AssetHooks.new()
 	add_child(w50_assets)
 	w50_assets.setup(ctx)
+	var beat_shake := BeatShake.new()
+	add_child(beat_shake)
+	beat_shake.setup(ctx, audio, vfx, func(): return park_props if is_instance_valid(park_props) else null)
 	wire_optional()
 	GraphicsPreset.register_dressing_host(self)
 	if not get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.connect(_on_node_added)
 	for enemy in get_tree().get_nodes_in_group("enemy"):
-		_ring_warden.call_deferred(enemy)
 		_read_windups(enemy)
+	add_child(WindowLamps.new())
+	for works in get_tree().get_nodes_in_group(PipeWorks.GROUP):
+		PipeLook.dress(works, works.plan()[0], works.plan()[1])
+
+
+# A card for this part is up or in line, so nothing else needs to name it.
+func has_find_card(part_id: String) -> bool:
+	return ceremony != null and ceremony.has_card(part_id) or banner.has_queued(RewardCeremony.FIND_CARD + part_id)
+
+
+# The find's card or the trophy, and the codex card beside the play.
+func card_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if ceremony != null and not ceremony.view.card.is_empty():
+		var screen: Vector2 = ceremony.view.get_viewport_rect().size
+		# The trophy takes the whole screen.
+		out.append(Rect2(Vector2.ZERO, screen) if ceremony.active() else Rect2(ceremony.view.card_rest(screen), ceremony.view.CARD))
+	if banner != null and banner.showing():
+		out.append(banner.get_global_rect())
+	return out
+
+
+# A name card for this fight is up or in line: the Warden's reveal, or the boss's arrival.
+func introducing(warden: bool) -> bool:
+	if flourish == null:
+		return false
+	var suffix := "_reveal" if warden else "_arrival"
+	var ids: Array = flourish.queued()
+	ids.append(flourish.id)
+	return ids.any(func(id): return String(id).ends_with(suffix))
 
 
 func reading() -> bool:
 	return flourish != null and flourish.reading()
+
+
+# A clear's stamp is due, waiting for the card or playing.
+func clear_pending() -> bool:
+	return flourish_cues != null and flourish_cues.clear_pending()
 
 
 func close_up() -> bool:
@@ -218,11 +353,17 @@ func _process(_delta: float) -> void:
 	if ctx != null and ctx.camera != null and ctx.flow != null and ctx.flow.in_play():
 		var stage: bool = ctx.flow.in_stage()
 		ctx.camera.frame_pod(ctx.terrain.floor_height if stage else Callable(), _cut_rock, _last_eye)
+		ctx.camera.stay_in_channel()
 		_last_eye = ctx.camera.cam.global_position - ctx.player.shown_position() if stage and ctx.camera.cam.current else Vector3.INF
 	else:
 		_last_eye = Vector3.INF
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
+
+
+# What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
+func cliff_cut() -> Vector4:
+	return _cliff_cut
 
 
 func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
@@ -240,10 +381,10 @@ func _exit_tree() -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	if node.get_script() == WardenScript or (node.get("role") == "hull" and node.get("boss") != null):
-		_ring_warden.call_deferred(node)
 	if node.has_signal("attack_phase"):
 		_read_windups.call_deferred(node)
+	if node.get_script() == PipeWorks:
+		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground))
 
 
 var _boils_wired := false
@@ -307,7 +448,9 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 		return
 	vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
 		cue.shape, EventKinds.role_color(cue.color_role), "P1")
-	if cue.sound != EventKinds.NONE:
+	if cue.sound != EventKinds.NONE and cue.heard_from_body:
+		audio.play_at("threat_projectile", enemy.global_position, 0.0, 1.0, "SFX", cue.sound)
+	elif cue.sound != EventKinds.NONE:
 		audio.play("threat_projectile", 0.0, 1.0, "SFX", cue.sound)
 
 
@@ -330,18 +473,6 @@ func _physics_process(_delta: float) -> void:
 			if not _windup_states.has(key) and not _phase_windups.has(key):
 				_show_windup(enemy, facts)
 	_windup_states = active
-
-
-func _ring_warden(warden) -> void:
-	if not is_instance_valid(warden) or not (warden is Node) or not warden.is_inside_tree():
-		return
-	if warden.get_script() != WardenScript and not (warden.get("role") == "hull" and warden.get("boss") != null):
-		return
-	if warden.fight() != "posture" or warden.has_node("WardenRing"):
-		return
-	var ring := WardenRing.new()
-	warden.add_child(ring)
-	ring.bind(warden)
 
 
 func prepare_title(staged: bool) -> void:
@@ -399,6 +530,9 @@ func _on_flow_changed(state: String) -> void:
 
 
 func _on_synergy(id: String, category: String, first_time: bool) -> void:
+	# A hunted pair has shown itself on the ball; no card interrupts that.
+	if Hunts.has(id):
+		return
 	if not auto_banner or (not first_time and not banner.cards):
 		return
 	var root_node = ctx.get("root") if ctx != null else null
@@ -418,8 +552,11 @@ func _show_synergy_banner(id: String, category: String, first_time: bool) -> voi
 	banner.show_discovery(title, category, String(entry.get("text", "")), "New synergy" if first_time else "Synergy", id, "synergy_discovered")
 
 
-func _on_part(part_id: String, _source: String) -> void:
-	if not auto_banner or not banner.cards:
+func _on_part(part_id: String, source: String) -> void:
+	if Hunts.pair_of(part_id) != "":
+		return
+	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES \
+			or ceremony != null and (ceremony.has_card(part_id) or ceremony.full()):
 		return
 	var words := part_card(part_id)
 	banner.show_discovery(words["title"], "part", words["detail"], "Found", RewardCeremony.FIND_CARD + part_id, "part_gained")
@@ -468,6 +605,45 @@ func _codex_entry(id: String) -> Dictionary:
 	return {}
 
 
+## Daylight through a hole just knocked in a cave roof: a shaft under `parent` and lamp `index`,
+## which this node owns so that no stage ever frees a light.
+func open_sky(parent: Node3D, index: int, foot: Vector3, hole_h: float) -> void:
+	Daylight.shaft(parent, foot, hole_h)
+	Daylight.lamp(self, index, foot, hole_h)
+
+
+func close_sky() -> void:
+	Daylight.dark(self)
+
+
+# The World 1 surfaces, for world code that dresses its own pieces.
+func w1_material(kind: String) -> Material:
+	return SpillwayScenery.w1_pbr_material(kind)
+
+
+# The same finish with its maps fixed to the piece, for what world code swings, drops or throws. Null for a name
+# World 1 has no set for: the model's own finish stays.
+func w1_riding(kind: String) -> Material:
+	return SpillwayScenery.w1_riding_material(kind)
+
+
+func _piece_material(surface: String) -> Material:
+	var stone := WorldSurface.rock(surface)
+	return stone if stone != null else SpillwayScenery.w1_riding_material(surface)
+
+
+# Gives every `world_rock` slot under `root` the one shared stone, for world code that draws its own rock.
+func dress_world_rock(root: Node) -> void:
+	WorldSurface.dress(root)
+
+
+# While the world stands still behind a picture, sparks and splinters burn out instead of hanging in it.
+func play_out(on: bool) -> void:
+	for layer: Node in [vfx, player_fx, ctx.spawner.get("effects") if ctx.spawner != null else null]:
+		if layer != null:
+			layer.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
+
+
 func hide_ui() -> void:
 	ui_hidden = true
 	var scope: Node = ctx.root if ctx != null and ctx.root != null else self
@@ -491,10 +667,23 @@ func _sync_dressing() -> void:
 	add_child(park_props)
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
+	park_props.prop_heaved.connect(juice.on_prop_heaved)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)
 		work_machines.setup(ctx)
+	if not is_instance_valid(neighbours):
+		neighbours = Neighbours.new()
+		add_child(neighbours)
+		neighbours.setup(ctx)
+	if not is_instance_valid(stone_marks):
+		stone_marks = StoneMarks.new()
+		add_child(stone_marks)
+		stone_marks.setup(ctx, vfx, audio)
+	if not is_instance_valid(brindle_at_work):
+		brindle_at_work = BrindleAtWork.new()
+		add_child(brindle_at_work)
+		brindle_at_work.setup(ctx)
 	if is_instance_valid(ambient_life):
 		ambient_life.free()
 	ambient_life = null

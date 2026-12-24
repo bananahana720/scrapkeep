@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -44,6 +45,8 @@ const DEVICES := {
 
 
 var ctx
+const StakeDevices := preload("res://src/world/stake_devices.gd")
+const CHALLENGE := "challenge"
 var devices: Array = []
 # The device E reaches this tick, or null, and the lock it keeps (see find_target).
 var target = null
@@ -64,6 +67,8 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Interact"
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	if ctx.get("given") != null:
+		ctx.given.keep(CHALLENGE, func() -> int: return StakeDevices.challenge_stacks(ctx.run))
 	ctx.events.stage_cleared.connect(_on_stage_cleared)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
 	if ctx.events.has_signal("interact_fired"):
@@ -134,19 +139,22 @@ func _poll_salvage_prep(blocking: bool) -> bool:
 func _request_glb(path: String) -> void:
 	if AppShell.headless() or path.is_empty() or _loading_glbs.has(path) or ResourceLoader.has_cached(path):
 		return
-	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+	if ResourceLoader.exists(path):
+		BackgroundLoads.request(path)
 		_loading_glbs.append(path)
 
 
 func _poll_glbs(blocking: bool) -> void:
 	for p: String in _loading_glbs.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(p)
+		var status := BackgroundLoads.status(p)
 		if blocking and status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			ResourceLoader.load_threaded_get(p)
+			BackgroundLoads.take(p)
 			_loading_glbs.erase(p)
 			continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			ResourceLoader.load_threaded_get(p)
+			BackgroundLoads.take(p)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(p)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(p)
 
@@ -181,6 +189,8 @@ func _on_stage_cleared(_stage: int) -> void:
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
+	if ctx.get("given") != null:
+		StakeDevices.take_back_challenge(ctx.run, int(ctx.given.kept(CHALLENGE, 0)))
 	clear()
 	var map_id := String(ctx.stages.of(stage).get("map", ""))
 	if Interactables.PLACEMENTS.has(map_id):
@@ -254,17 +264,18 @@ func _queue_extras(stage: int, map_id: String, m) -> void:
 			queued.append({"d2": wat.distance_squared_to(spawn_at), "spec": {"id": wid, "device": "healing_ward", "tier": 1, "pay": "cores", "at": wat, "face": Vector2(0.0, -1.0)}, "relic_only": false})
 		var seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
 		for fspec in Secrets.find_sites(map_id, seed, Secrets.WORLD_FINDS):
+			if fspec.has("front"):
+				continue  # Activities builds the breakable front and its log.
 			var fid := "find_" + String(fspec["find"])
 			var fat: Vector2 = fspec["at"]
 			var fdata := Secrets.find_entry(String(fspec["find"]))
 			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:
 				ctx.codex.declare(fdata["codex"])
-			queued.append({"d2": fat.distance_squared_to(spawn_at), "spec": {"id": fid, "device": "cracked_cache", "at": fat, "face": fspec["face"]}, "relic_only": false, "world_find": fspec})
-		var contract_anchor := Interactables.relic_spot_for(map_id)
-		if contract_anchor != Vector2.INF:
-			var contract_at := contract_anchor + Vector2(-48.0, 0.0)
-			if m != null and "play_rect" in m and not m.play_rect.grow(-24.0).has_point(contract_at):
-				contract_at = contract_anchor + Vector2(48.0, 0.0)
+			var fspec_entry := {"id": fid, "device": "cracked_cache", "at": fat, "face": fspec["face"]}
+			Secrets.copy_front(fspec_entry, fspec)
+			queued.append({"d2": fat.distance_squared_to(spawn_at), "spec": fspec_entry, "relic_only": false, "world_find": fspec})
+		var contract_at := Interactables.contract_spot_for(map_id, m.play_rect if m != null and "play_rect" in m else Rect2())
+		if contract_at != Vector2.INF:
 			for cspec in TradePockets.stage_contract_devices(stage, ctx.run.run_seed, contract_at):
 				var cid := "contract_" + String(cspec["id"])
 				var cdict: Dictionary = cspec.merged({"id": cid, "face": Vector2(0.0, -1.0)}, true)
@@ -362,6 +373,8 @@ func _spawn_device_on_ground(stage: int, spec: Dictionary, relic_only := false) 
 	if relic_only and spec.has("risk"):
 		spec.hook = device.global_position + Vector3.UP * PocketDraw.CACHE_HOOK_M
 	device.setup(ctx, self, spec)
+	if device.has_method("roll_on"):
+		device.roll_on()
 	_owned.append(device)
 	devices.append(device)
 	return device
@@ -431,19 +444,20 @@ func _place_park_extras(stage: int) -> void:
 			_spawn_device_on_ground(stage, {"id": wid, "device": "healing_ward", "tier": 1, "pay": "cores", "at": wat, "face": Vector2(0.0, -1.0)})
 		var seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
 		for fspec in Secrets.find_sites(map_id, seed, Secrets.WORLD_FINDS):
+			if fspec.has("front"):
+				continue  # Activities builds the breakable front and its log.
 			var fid := "find_" + String(fspec["find"])
 			if _owned.any(func(d): return is_instance_valid(d) and d.id == fid):
 				continue
-			var d := _spawn_device_on_ground(stage, {"id": fid, "device": "cracked_cache", "at": fspec["at"], "face": fspec["face"]})
+			var fspec_entry := {"id": fid, "device": "cracked_cache", "at": fspec["at"], "face": fspec["face"]}
+			Secrets.copy_front(fspec_entry, fspec)
+			var d := _spawn_device_on_ground(stage, fspec_entry)
 			d.set_meta("world_find", fspec)
 			var fdata := Secrets.find_entry(String(fspec["find"]))
 			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:
 				ctx.codex.declare(fdata["codex"])
-		var contract_anchor := Interactables.relic_spot_for(map_id)
-		if contract_anchor != Vector2.INF:
-			var contract_at := contract_anchor + Vector2(-48.0, 0.0)
-			if m != null and "play_rect" in m and not m.play_rect.grow(-24.0).has_point(contract_at):
-				contract_at = contract_anchor + Vector2(48.0, 0.0)
+		var contract_at := Interactables.contract_spot_for(map_id, m.play_rect if m != null and "play_rect" in m else Rect2())
+		if contract_at != Vector2.INF:
 			for cspec in TradePockets.stage_contract_devices(stage, ctx.run.run_seed, contract_at):
 				var cid := "contract_" + String(cspec["id"])
 				if _owned.any(func(d): return is_instance_valid(d) and d.id == cid):
@@ -525,7 +539,7 @@ static func live(device) -> bool:
 
 
 func _forward() -> Vector3:
-	return -ctx.player.drive_basis.z
+	return -ctx.player.view_basis().z
 
 
 # The device E would reach now. While a hold runs it is the held device, as long as its

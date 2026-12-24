@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const ParkEvents := preload("res://src/core/park_events.gd")
 const GrappleSolids := preload("res://tests/support/grapple_solids.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -12,7 +13,7 @@ const T := preload("res://tests/support/t.gd")
 # Re-pinned 2026-10-13: stages 3 to 6 carry WT-BANDS's contact-gain posture tuning (907bfef), which the park
 # table mirrors; every other field is unchanged. 2026-10-23: stage 3's hive takes HIVE_HEAVY_RATIO
 # 0.7 (swarm hive option 1, alpha_defs.gd). 2026-11-24 (W46-S1): stage 1 dam warden_plating moved 90 -> 105
-# (alpha_defs.gd and park_defs.gd) to hold posture_bands_reactor_test grown in 25-45 s with ratio >= 2.0.
+# (alpha_defs.gd and park_defs.gd) to hold the old alpha reactor sweep's grown runs in 25-45 s with ratio >= 2.0.
 const UNCHANGED := [
   {
     "harpoon_anchor": false,
@@ -22,6 +23,7 @@ const UNCHANGED := [
       "family": "reactor",
       "hp": 650.0,
       "plating": 105.0,
+      "hit_scale": 1.0,
       "posture": {
         "curve": 2.0,
         "ram_shatters": false
@@ -39,6 +41,7 @@ const UNCHANGED := [
       "family": "reactor",
       "hp": 800.0,
       "plating": 110.0,
+      "hit_scale": 1.63,
       "posture": {
         "curve": 2.0,
         "ram_shatters": false
@@ -56,6 +59,7 @@ const UNCHANGED := [
       "family": "swarm",
       "hp": 950.0,
       "plating": 130.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -76,6 +80,8 @@ const UNCHANGED := [
       "family": "swarm",
       "hp": 1100.0,
       "plating": 150.0,
+      "hit_scale": 1.0,
+      "lies_s": 4.5,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -95,6 +101,7 @@ const UNCHANGED := [
       "family": "mind",
       "hp": 1250.0,
       "plating": 170.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -119,6 +126,7 @@ const UNCHANGED := [
       "family": "mind",
       "hp": 1400.0,
       "plating": 190.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -142,6 +150,8 @@ const UNCHANGED_PLACEMENTS := [Vector3(-46, 16.6, -12), Vector3(0, -6.4, 118),
 const MOUNTINGS := {"reactor:": "dam_face", "reactor:meltdown": "flume", "swarm:": "headframe",
 	"swarm:brood": "sinkhole", "mind:": "under_island", "mind:choir": "spires"}
 var t := T.new("park_warden_wiring_test")
+# The parks whose clock was expected to call again.
+var returners := []
 
 
 class PulseTarget extends RefCounted:
@@ -194,6 +204,9 @@ func _run() -> void:
 			continue
 		var path := "res://src/world/park/" + file
 		var row: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		# A park no run reaches yet is wired to no stage of a run.
+		if ParkDefs.ALL.any(func(def: Dictionary) -> bool: return def["map"] == row["map"] and not def.get("in_run", true)):
+			continue
 		var stage := 0
 		for def in ParkDefs.DEFS:
 			if def["map"] == row["map"]:
@@ -216,6 +229,15 @@ func _run() -> void:
 			rings.append(stage)
 			if first_path.is_empty():
 				first_path = path
+	# A made-up park with every row switched on keeps that expectation alive, whatever the real parks switch off.
+	var real = game.ctx.terrain.maps[0]
+	game.ctx.terrain.maps[0] = ParkMap.new(ParkMap.FIXTURE)
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	await _check_alone(game, "made-up park")
+	game.ctx.terrain.maps[0] = real
+	t.check("the made-up park has a clock to check", "made-up park" in returners, str(returners))
 	rings.sort()
 	t.eq("checked the readiness ring on every park", rings, range(1, ParkDefs.COUNT + 1))
 	t.check("park JSON files present", present > 0, "%d files" % present)
@@ -335,7 +357,14 @@ func _check_park(game, path: String, stage: int) -> void:
 	if anchored:
 		t.check(label + " mount driver", w.mount_driver != null)
 		if w.mount_driver != null:
-			t.eq(label + " driver script", w.mount_driver.get_script().resource_path, "res://src/combat/warden_%s.gd" % family)
+			var script := family
+			if family == "reactor" and mounting == "dam_face":
+				script = "dam"
+			elif variant == "meltdown":
+				script = "flume"
+			elif mounting == "under_island":
+				script = "islands"
+			t.eq(label + " driver script", w.mount_driver.get_script().resource_path, "res://src/combat/warden_%s.gd" % script)
 	else:
 		t.check(label + " no mount driver", w.mount_driver == null)
 	t.near(label + " beacon radius", game.flow.beacon.radius, float(mark["reach_m"]))
@@ -344,12 +373,17 @@ func _check_park(game, path: String, stage: int) -> void:
 	_check_pulse(w, label, 30.0, float(mark["reach_m"]))
 
 
-# The park's clock stands still beside an awake Warden, and only there.
+# The park's clock stands still beside an awake Warden, and only there. A park with every clock row
+# switched off stays quiet wherever the ball goes.
 func _check_alone(game, label: String) -> void:
+	var map_id: String = game.ctx.terrain.map().park["map"]
 	var clocked := []
+	var running := []
 	for row in game.ctx.terrain.map().park.event_rows + game.ctx.terrain.map().park.weather_rows:
 		if row.trigger.on == "clock_tier":
 			clocked.append(row.id)
+			if not (ParkEvents.OFF.get(map_id, []).has(row.id) or ParkEvents.AFTER_WARDEN.get(map_id, []).has(row.id)):
+				running.append(row.id)
 	var called := []
 	var note := func(id: String, _seconds: float, _at: Vector3):
 		if id in clocked:
@@ -358,19 +392,32 @@ func _check_alone(game, label: String) -> void:
 	var w = game.flow.warden
 	game.ctx.events.enemy_struck.emit(w, "ram", 1.0)
 	t.check(label + " wakes its Warden when struck", game.flow.engaged())
-	game.player.reset_to(w.global_position + Vector3(0, 2, 40))
+	# A Warden may hang in a shaft, and a ball put into the rock is sent back to the start.
+	game.player.reset_to(_on_ground(game, w.global_position + Vector3(0, 0, 40)))
 	game.world.events.stage_time += 300.0
+	# A row also waits for its clock tier, which is the world director's.
+	game.world.director.stage_time += 300.0
 	for tick in 4:
 		await physics_frame
+	t.check(label + " leaves the ball beside its Warden", game.player.ball_position().distance_to(w.global_position) < 150.0,
+		"%.0f m away" % game.player.ball_position().distance_to(w.global_position))
 	t.eq(label + " calls nothing into the fight", called, [])
-	game.player.reset_to(w.global_position + Vector3(0, 2, -400))
+	game.player.reset_to(_on_ground(game, w.global_position + Vector3(0, 0, -400)))
 	# The park looks at its clock once a second.
 	for tick in 2 * Engine.physics_ticks_per_second:
 		if not called.is_empty():
 			break
 		await physics_frame
-	t.check(label + " calls again for a ball that ran off", not called.is_empty())
+	if running.is_empty():
+		t.eq(label + " has nothing on its clock and stays quiet", called, [])
+	else:
+		returners.append(label)
+		t.check(label + " calls again for a ball that ran off", not called.is_empty(), str(running))
 	game.ctx.events.event_announced.disconnect(note)
+
+
+func _on_ground(game, at: Vector3) -> Vector3:
+	return Vector3(at.x, game.ctx.terrain.height(at.x, at.z) + 2.0, at.z)
 
 
 func _check_pulse(w, label: String, radius: float, engage: float) -> void:

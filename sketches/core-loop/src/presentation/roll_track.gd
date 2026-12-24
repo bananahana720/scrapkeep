@@ -7,6 +7,8 @@ const STEP := 0.46
 const SLOTS := 48
 const LIFE := 0.72
 const CIRCUMFERENCE := TAU * Tuning.RADIUS
+# Only what parts and closes behind the ball shows a wake. Solid ground takes no print.
+const WAKES := [RollResponse.WATER, RollResponse.CLOUD]
 
 var _anchor := Vector3.INF
 var _normal := Vector3.UP
@@ -27,8 +29,6 @@ func _init() -> void:
 	var stamp := ShaderMaterial.new()
 	stamp.shader = TRACK
 	stamp.render_priority = -9
-	# Four bites per turn keep the pattern moving forwards even in a 30 fps replay.
-	stamp.set_shader_parameter("pitch", CIRCUMFERENCE / 4.0)
 	box.material = stamp
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -55,7 +55,7 @@ func step(delta: float, roll: RollResponse) -> void:
 	_time += delta
 	if visible and _time - _last >= LIFE:
 		clear()
-	if roll.imprint:
+	if roll.imprint and roll.kind in WAKES:
 		_press(roll)
 	else:
 		_anchor = Vector3.INF
@@ -73,16 +73,12 @@ func _press(roll: RollResponse) -> void:
 	if distance < STEP:
 		return
 	if distance <= 2.0 and absf(normal.dot(point - _anchor)) < distance * 0.80:
-		# Extrude just this piece of the curve. Even on a bank, the tread's pitch
+		# Extrude just this piece of the curve. Even on a bank, the ripple's pitch
 		# comes from the shell's path length, independent of the render clock.
 		var path := (point - _anchor) / distance
 		var side := (_normal + normal).cross(path).normalized()
 		var load_on_edge := minf(1.0, roll.weight * 0.7 + roll.drift * 0.55 + roll.slam)
-		var width := 1.0 + load_on_edge * 0.36
-		if _kind == RollResponse.WATER:
-			width *= 2.06
-		elif _kind == RollResponse.CLOUD:
-			width *= 1.65
+		var width := (1.0 + load_on_edge * 0.36) * (2.06 if _kind == RollResponse.WATER else 1.65)
 		var frame := Basis(side * width, path.cross(side), path * distance)
 		var stamp := Transform3D(frame, point.lerp(_anchor, 0.5))
 		multimesh.set_instance_transform(_next, stamp)

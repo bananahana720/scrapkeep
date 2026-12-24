@@ -13,6 +13,7 @@ extends SceneTree
 #
 # Planted: a site outside play_rect, one on a node with its OPEN bit cleared, one on the landmark
 # footprint, one whose landmark path is cut, one whose path is stretched past the detour cap, a
+# danger nobody can meet (an event that is switched off, a sleeping home), a
 # wrong miniboss, a single site, an unknown near row, a radius under the floor, a risk row with no
 # alternative route, an unknown route, a hazard and a reward off the route, a hazard-less row and a
 # missing sites file each turn the validator red; a risk row copied verbatim stays green.
@@ -61,9 +62,12 @@ func _run() -> void:
 	var first: Dictionary = good["miniboss_sites"][0]
 	var mid: Dictionary = good["miniboss_sites"][1]
 
-	var other_line := {"id": "dam_crest", "route": "crest_line", "hazards": ["east_bench_dropship"], "reward": "east_abutment",
+	var other_line := {"id": "dam_west_bank", "route": "west_bank_run", "hazards": ["ledge_lobbers"], "reward": "lobber_ledge",
 		"payload": {"kind": "relic_vault", "at": [170, 585], "cores": 1}}
 	_red("held-out: a different valid dam line stays green", RiskSites.validate(_with_risk(good, [other_line]), park, graph), false)
+	_red("the dam's own stand with a crew as its danger is green", RiskSites.validate(_with_risk(good, [_with(good["risk_rows"][0], {"hazards": ["powerhouse_trappers"]})]), park, graph), false)
+	_red("a home that sleeps turns red", RiskSites.validate(_with_risk(good, [_with(other_line, {"route": "crest_line", "hazards": ["dropship_winches"]})]), park, graph), true, "hazard dropship_winches is a sleeping home")
+	_red("a home off the route turns red", RiskSites.validate(_with_risk(good, [_with(other_line, {"hazards": ["powerhouse_trappers"]})]), park, graph), true, "hazard powerhouse_trappers is not on route")
 	_red("schema mismatch turns red", RiskSites.validate(_with(good, {"schema": "scrapkeep-sites/0"}), park, graph), true, "schema:")
 	_red("map mismatch turns red", RiskSites.validate(_with(good, {"map": "park_flume"}), park, graph), true, "map:")
 	_red("invalid third turns red", RiskSites.validate(_with_site(good, 0, {"third": "dusk"}), park, graph), true, "is not early, mid or late")
@@ -107,26 +111,30 @@ func _run() -> void:
 	_red("risk row with no alternative route turns red", RiskSites.validate(_with_risk(sites["park_pit"], [pit_row]), pit_park, null), true, "has no alternative from spoil_dump to landmark")
 	var pit_good: Dictionary = sites["park_pit"]["risk_rows"][1]
 	_red("unknown route turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"route": "no_route"})]), pit_park, null), true, "is no route")
-	_red("hazard off the route turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"hazards": ["sump_flood"]})]), pit_park, null), true, "hazard sump_flood is not on route")
+	_red("hazard off the route turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"hazards": ["adit_drill_crews"]})]), pit_park, null), true, "hazard adit_drill_crews is not on route")
 	_red("reward off the route turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"reward": "cache_lip"})]), pit_park, null), true, "reward cache_lip is not on route")
 	var isle_park: Dictionary = parks["park_islands"]
 	var isle_row: Dictionary = sites["park_islands"]["risk_rows"][0]
 	var flume_park: Dictionary = parks["park_flume"]
-	var junction := _with(sites["park_flume"]["risk_rows"][0], {"route": "canal_lower", "hazards": ["wasteway_flash_flood"], "reward": "drum_forecourt"})
+	var junction := _with(sites["park_flume"]["risk_rows"][0], {"route": "canal_lower", "reward": "drum_forecourt"})
+	_red("an event that is switched off turns red", RiskSites.validate(_with_risk(sites["park_flume"], [_with(sites["park_flume"]["risk_rows"][0], {"hazards": ["wasteway_flash_flood"]})]), flume_park, null), true, "hazard wasteway_flash_flood is switched off")
+	_red("one real danger does not carry one that is off", RiskSites.validate(_with_risk(sites["park_flume"], [_with(sites["park_flume"]["risk_rows"][0], {"hazards": ["forecourt_brutes", "wasteway_flash_flood"]})]), flume_park, null), true, "hazard wasteway_flash_flood is switched off")
 	_red("junction reward turns red", RiskSites.validate(_with_risk(sites["park_flume"], [junction]), flume_park, null), true, "reward drum_forecourt is also on route wasteway_wall")
-	var twin := _with(isle_row, {"id": "islands_wing_west", "route": "wing_west", "hazards": ["isle_shed"], "reward": "knuckle_w"})
+	var twin := _with(isle_row, {"id": "islands_mooring_again", "hazards": ["mooring_dropship"], "reward": "mooring_mesa"})
 	_red("a second row on the tail of the first turns red", RiskSites.validate(_with_risk(sites["park_islands"], [isle_row, twin]), isle_park, null), true, "are one line")
 	_red("risk row on the main route turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"route": "main", "hazards": ["fin_rim_collapse"]})]), isle_park, null), true, "is the main line")
-	_red("reward on a waymark turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"reward": "camp_anvil"})]), isle_park, null), true, "reward camp_anvil is on the shared path")
-	_red("a waymark row named as hazard turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"hazards": ["anvil_rock"]})]), isle_park, null), true, "hazard anvil_rock is no event row")
+	_red("reward on a waymark turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"reward": "loom_deck"})]), isle_park, null), true, "reward loom_deck is on the shared path")
+	_red("a waymark row named as hazard turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"hazards": ["loom_deck"]})]), isle_park, null), true, "hazard loom_deck is no event or home row")
 	var crown_park: Dictionary = parks["park_crown"]
 	var crown_row: Dictionary = sites["park_crown"]["risk_rows"][0]
-	_red("park row as hazard turns red", RiskSites.validate(_with_risk(sites["park_crown"], [_with(crown_row, {"route": "gauntlet", "hazards": ["gauntlet_west"], "reward": "gauntlet_net"})]), crown_park, null), true, "hazard gauntlet_west is no event row")
+	_red("park row as hazard turns red", RiskSites.validate(_with_risk(sites["park_crown"], [_with(crown_row, {"route": "side_raft", "hazards": ["kite_raft"], "reward": "kite_raft"})]), crown_park, null), true, "hazard kite_raft is no event or home row")
+	crown_row = _with(crown_row, {"hazards": ["gauntlet_dropship", "needle_kites"]})
+	_red("an off event the player starts by hand is a danger", RiskSites.validate(_with_risk(sites["park_crown"], [crown_row]), crown_park, null), false)
 	var waymarked: Dictionary = crown_park.duplicate(true)
-	waymarked["waymarks"].append("needles")
-	_red("hazard whose site is a waymark turns red", RiskSites.validate(_with_risk(sites["park_crown"], [crown_row]), waymarked, null), true, "needle_strikes is on the shared path")
-	_red("hazard also on an alternative route stays green", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"hazards": ["mooring_burner_blow"], "reward": "hoodoo_garden"})]), isle_park, null), false)
-	_red("reward on an alternative route turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"reward": "west_shelf"})]), isle_park, null), true, "reward west_shelf is also on route")
+	waymarked["waymarks"].append("kite_raft")
+	_red("hazard whose site is a waymark turns red", RiskSites.validate(_with_risk(sites["park_crown"], [crown_row]), waymarked, null), true, "needle_kites is on the shared path")
+	_red("hazard also on an alternative route stays green", RiskSites.validate(_with_risk(sites["park_islands"], [isle_row]), _with_via(isle_park, "east", "mooring_pad"), null), false)
+	_red("reward on an alternative route turns red", RiskSites.validate(_with_risk(sites["park_islands"], [isle_row]), _with_via(isle_park, "east", "mooring_mesa"), null), true, "reward mooring_mesa is also on route")
 	_red("risk row with no hazards turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"hazards": []})]), pit_park, null), true, "no hazards")
 
 	var dam_late := {"id": "dam_mb_late", "at": [240, 200], "radius_m": 36, "near": "pipeline_bridge", "third": "late", "miniboss": "miniboss"}
@@ -161,6 +169,14 @@ func _with(row: Dictionary, change: Dictionary) -> Dictionary:
 func _with_site(sites: Dictionary, index: int, change: Dictionary) -> Dictionary:
 	var out: Dictionary = sites.duplicate(true)
 	out["miniboss_sites"][index].merge(change, true)
+	return out
+
+
+func _with_via(park: Dictionary, route: String, stop: String) -> Dictionary:
+	var out: Dictionary = park.duplicate(true)
+	for row in out["routes"]:
+		if row["id"] == route:
+			row["via"].append(stop)
 	return out
 
 

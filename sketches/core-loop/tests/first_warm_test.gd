@@ -8,6 +8,7 @@ extends SceneTree
 # materials, and draws the codex category icons ahead. Fixture: the warm node on a bare event
 # bus; it runs under the headless (dummy) renderer like every test here.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const T := preload("res://tests/support/t.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
@@ -83,8 +84,7 @@ func _run() -> void:
 	var built := _read(ArmourMarks.icon_view(ArmourMarks.icon_mesh(), ArmourMarks.icon_material()))
 	t.check("the armour read's icon is the one a badge builds", icons.size() == 1 and icons[0] == built, "%s vs %s" % [icons, built])
 	var words := armour.filter(func(v): return v.has("text")).map(func(v): return v["text"])
-	var want := ArmourMarks.READ_STATES.values().map(func(state): return ArmourMarks.word_text(state))
-	t.check("and every stamp word stands beside it", words.size() == want.size() and words.all(func(w): return w in want and w != ""), "%s vs %s" % [words, want])
+	t.check("and no word is warmed beside it", words.is_empty(), str(words))
 	var ring: Array = views.get("synergy_ring", [])
 	var built_ring := _read(Vfx.ring_view(0, Color.WHITE))
 	t.check("the synergy ring is add_ring's", ring.size() == 1 and ring[0]["name"] == "SynergyRing"
@@ -114,17 +114,18 @@ func _run() -> void:
 	drawn = drawn.filter(func(w: String): return w != "")
 	var missing := drawn.filter(func(w: String): return Array(w.to_upper().replace(" ", "").split("")).any(func(c): return c not in MachineFx.WARM_GLYPHS))
 	t.check("every machine word's glyphs are in the warm label", not drawn.is_empty() and missing.is_empty(), str(missing))
-	t.check("the materials the views drew are held (the cog glow is the fourth, W1-21)", BakeWarm._kept.size() == 4 and BakeWarm._kept.all(func(m): return is_instance_valid(m)))
+	var kept: Array = BakeWarm._kept
+	t.check("the materials the views drew are held (the cog glow and the glider's cloth and rig among them)", kept.size() == 6 and kept.all(func(m): return is_instance_valid(m)), "%d kept" % kept.size())
 	t.check("the kill chunks' glb is held, loaded on the main thread under the headless renderer, so a discovery burst reads the cache",
 		ResourceLoader.has_cached(HeroAssets.CHUNKS_PATH) and BakeWarm._held.get(HeroAssets.CHUNKS_PATH) == load(HeroAssets.CHUNKS_PATH) and BakeWarm._loading.is_empty())
 	# A threaded load still in flight at teardown is collected (a quit before it lands, scrapkeep#322). A script
 	# stands in for the glb, whose meshes the headless renderer cannot load off the main thread.
 	var standin := "res://src/core/sim_clock.gd"
-	ResourceLoader.load_threaded_request(standin)
+	BackgroundLoads.request(standin)
 	BakeWarm._loading.append(standin)
 	BakeWarm.settle()
 	t.check("settle collects a load still in flight", BakeWarm._loading.is_empty() and BakeWarm._held.has(standin)
-		and ResourceLoader.load_threaded_get_status(standin) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
+		and BackgroundLoads.status(standin) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
 	BakeWarm._held.erase(standin)
 	t.check("the codex category icons are drawn ahead", CodexStyle.CATEGORIES.keys().all(func(id): return CodexStyle._icons.has(id)))
 

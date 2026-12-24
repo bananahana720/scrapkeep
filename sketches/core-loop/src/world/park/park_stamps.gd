@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ParkLay := preload("res://src/world/park/park_lay.gd")
 
 const TERRACE_STEP_M := 20.0
 
@@ -16,6 +17,8 @@ const LANDFORM_SURFACE := {
 	"lava_tube": 4, "meteor_crater": 4,
 }
 
+# The share of a butte's radius its side takes up.
+const BUTTE_SIDE := 0.15
 const ELLIPSES := ["butte", "spire", "bowl", "crater", "sinkhole"]
 
 
@@ -26,7 +29,7 @@ static func surface_slot(landform: String) -> int:
 static func frame(row: Dictionary) -> Dictionary:
 	var a := deg_to_rad(float(row["yaw_deg"]))
 	var size: Array = row["size"]
-	return {
+	var out := {
 		"stamp": String(row["stamp"]),
 		"at": Vector2(float(row["at"][0]), float(row["at"][1])),
 		"along": Vector2(sin(a), cos(a)),
@@ -36,14 +39,22 @@ static func frame(row: Dictionary) -> Dictionary:
 		"banked": row.get("element", "") == "flow_line",
 		"width": maxf(float(size[2]), 0.001),
 		"ellipse": ELLIPSES.has(String(row["stamp"])),
+		"canopy": row.get("canopy", {}),
+		"catch": row.get("catch", {}),
+		"bank": row.get("bank", {}),
 		"round_m": maxf(float(row.get("round_m", 0.0)), 0.0),
 		"end_slope": maxf(float(row.get("end_slope", 0.0)), 0.0),
 		"side_slope": float(row.get("side_slope", 0.25)),
 		"rim_rough": maxf(float(row.get("rim_rough", 0.0)), 0.0),
 	}
+	if row["stamp"] == "lay":
+		out["lay"] = ParkLay.prepare(row["lay"])
+	return out
 
 
 static func bounds(f: Dictionary) -> Array:
+	if f.has("lay"):
+		return ParkLay.bounds(f["lay"])
 	var hl: Vector2 = f["along"] * f["length"] * 0.5
 	var hw: Vector2 = f["across"] * f["width"] * 0.5
 	var ex := absf(hl.x) + absf(hw.x)
@@ -58,10 +69,17 @@ static func local(f: Dictionary, x: float, z: float) -> Vector2:
 
 
 static func inside(f: Dictionary, x: float, z: float) -> bool:
+	if f.has("lay"):
+		return ParkLay.inside(f["lay"], x, z)
 	var p := local(f, x, z)
 	if f["ellipse"]:
 		return 4.0 * (p.x * p.x + p.y * p.y) <= 1.0
 	return absf(p.x) <= 0.5 and absf(p.y) <= 0.5
+
+
+# The ground at (x, z) after this row's stamp, from the ground before it.
+static func height(f: Dictionary, x: float, z: float, ground: float) -> float:
+	return ParkLay.height(f["lay"], x, z, ground) if f.has("lay") else ground + offset(f, x, z)
 
 
 static func offset(f: Dictionary, x: float, z: float) -> float:
@@ -77,7 +95,13 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			return 0.0
 		match f["stamp"]:
 			"butte":
-				return h * clampf((1.0 - r) / 0.15, 0.0, 1.0)
+				# A floating deck ends at the lip. The catch net takes the drop.
+				if f.get("side_slope", 0.25) == 0.0:
+					return h
+				if (f["catch"] as Dictionary).is_empty():
+					return h * clampf((1.0 - r) / BUTTE_SIDE, 0.0, 1.0)
+				var side := butte_side_m(f)
+				return h + catch_rise(f["catch"], clampf((1.0 - r) * minf(length, width) * 0.5 / side, 0.0, 1.0), side)
 			"spire":
 				return h * smoothstep(1.0, 0.4, r)
 			"bowl":
@@ -104,6 +128,8 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var r_u := _round_u(u, length, float(f.get("round_m", 0.0)))
 			var rise := h * (0.5 - r_u)
 			return maxf(rise, -side_m) if f["banked"] else rise
+		"catch":
+			return h + catch_rise(f["catch"], 0.5 + u, length)
 		"talus_ramp":
 			var tr_u := _round_u(u, length, float(f.get("round_m", 0.0)))
 			var cur := h * (0.5 - tr_u)
@@ -140,8 +166,54 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var n := maxi(1, roundi(h / TERRACE_STEP_M))
 			var s := minf(1.0 - absf(2.0 * u), 1.0 - absf(2.0 * v))
 			var k := mini(n, int(floor(s * 2.0 * n)) + 1)
-			return -h * float(k) / float(n)
+			return -h * float(k) / float(n) + bank_rise(f["bank"], u * length, v * width, h * float(k) / float(n))
+		"canopy":
+			var c: Dictionary = f["canopy"]
+			var y_end := float(c.get("y_end", h))
+			var t := 0.5 + u
+			# Above 1 the deck drops steeply at its high end and levels off toward its low one.
+			var flat := lerpf(y_end, h, pow(1.0 - t, float(c.get("curve", 1.0))))
+			var across_m := v * width
+			var sag := float(c.get("sag", 0.0))
+			var sag_ramp := clampf(t * length / maxf(float(c.get("sag_ramp_m", 60.0)), 0.001), 0.0, 1.0)
+			var gate := 1.0
+			var gap_side := float(c.get("gap_side", 0.0))
+			if gap_side != 0.0 and signf(across_m) == signf(gap_side):
+				gate = smoothstep(float(c.get("gap_inner", 16.0)), float(c.get("gap_outer", 40.0)), absf(u * length - float(c.get("gap_at", 0.0))))
+			var end_lift := maxf(0.0, float(c.get("end_lip_m", 0.0)) - (0.5 - u) * length) * float(c.get("end_slope", 0.0))
+			return flat + sag * across_m * across_m * sag_ramp * gate + end_lift
 	return 0.0
+
+
+# A round bank inside a pit: level out to `flat_m` from the middle, then a curve of radius `round_m` up to `slope`, then
+# on at `shelf`, the gentler slope of the corners, never above `top`, the pit's edge. Between the two gap angles (degrees from the row's across side toward its along
+# side) the floor stays level, so a way out can start there.
+static func bank_rise(bank: Dictionary, along_m: float, across_m: float, top: float) -> float:
+	if bank.is_empty():
+		return 0.0
+	var out := sqrt(along_m * along_m + across_m * across_m) - float(bank["flat_m"])
+	if out <= 0.0:
+		return 0.0
+	var radius := float(bank["round_m"])
+	var slope := float(bank["slope"])
+	var bend := radius * slope / sqrt(1.0 + slope * slope)
+	var rise := radius - sqrt(radius * radius - minf(out, bend) * minf(out, bend)) + maxf(0.0, out - bend) * float(bank["shelf"])
+	var middle := deg_to_rad((float(bank["gap_from"]) + float(bank["gap_to"])) * 0.5)
+	var half := (float(bank["gap_to"]) - float(bank["gap_from"])) * 0.5
+	var beside := absf(rad_to_deg(angle_difference(middle, atan2(along_m, across_m)))) - half
+	return minf(rise, top) * smoothstep(0.0, float(bank["gap_ease"]), beside)
+
+
+# How far a butte's side reaches in from its foot. A landing curve can name its own "side_m".
+static func butte_side_m(f: Dictionary) -> float:
+	return float((f["catch"] as Dictionary).get("side_m", minf(f["length"], f["width"]) * 0.5 * BUTTE_SIDE))
+
+
+# A landing curve: `drop` metres below the edge at its foot (t 0), then up, flatter and flatter, onto the edge (t 1).
+static func catch_rise(row: Dictionary, t: float, length: float) -> float:
+	var foot := (2.0 * t - 3.0) * t * t + 1.0
+	var climb := ((t - 2.0) * t + 1.0) * t * float(row["foot_slope"]) + (t - 1.0) * t * t * float(row["edge_slope"])
+	return length * climb - float(row["drop"]) * foot
 
 
 static func _open_end(end_m: float, length: float, width: float) -> float:

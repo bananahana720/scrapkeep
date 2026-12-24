@@ -10,13 +10,12 @@ const PER_LINK := 0.3
 const COMBO_CAP := 6
 const BURST := {3: 4, 4: 6, 5: 9, 6: 12}
 const GRACE := 0.8
-const MISS_COOLDOWN := 0.6
 
+var cap := COMBO_CAP
 var combo := 0
 var links := 0
 var pivots := 0
 var grace_left := 0.0
-var miss_left := 0.0
 var finished: Array = []
 var best_combo := 0
 var misses := 0
@@ -25,6 +24,7 @@ var mutations := {}
 var _active := false
 var _pivot_run := 0
 var _airborne := false
+var _held := false
 
 
 func active() -> bool:
@@ -54,18 +54,25 @@ func snapshot() -> Dictionary:
 		"pivots": pivots,
 		"multiplier": multiplier(),
 		"grace_left": grace_left,
-		"miss_left": miss_left,
 		"mutations": mutations.duplicate(),
 	}
 
 
 func multiplier() -> float:
-	return 1.0 + PER_LINK * maxf(0.0, minf(float(combo), float(COMBO_CAP)) - 1.0)
+	return 1.0 + PER_LINK * maxf(0.0, minf(float(combo), float(cap)) - 1.0)
+
+
+# An own pole holds the chain: it neither ends it as a second wall would nor counts as a hit,
+# and the floor cannot end the chain while the line is on it.
+func hold() -> void:
+	grace_left = 0.0
+	_held = true
 
 
 func link(on_enemy: bool, grounded: bool) -> Array:
 	var out: Array = []
 	grace_left = 0.0
+	_held = false
 	if on_enemy:
 		_active = true
 		combo += 1
@@ -92,10 +99,10 @@ func let_go() -> void:
 
 
 func tick(delta: float, grounded: bool, hooked: bool) -> Array:
-	miss_left = maxf(0.0, miss_left - delta)
 	if not _active:
 		return []
-	if grounded and _airborne:
+	_held = _held and hooked
+	if grounded and _airborne and not _held:
 		return _end("ground", false)
 	_airborne = not grounded
 	if not hooked and grace_left > 0.0:
@@ -107,7 +114,6 @@ func tick(delta: float, grounded: bool, hooked: bool) -> Array:
 
 func dry_fire() -> Array:
 	var out: Array = []
-	miss_left = MISS_COOLDOWN
 	misses += 1
 	if _active:
 		out.append_array(_end("dry_fire", false))
@@ -136,7 +142,6 @@ func reset() -> void:
 	links = 0
 	pivots = 0
 	grace_left = 0.0
-	miss_left = 0.0
 	finished.clear()
 	best_combo = 0
 	misses = 0
@@ -144,6 +149,7 @@ func reset() -> void:
 	_active = false
 	_pivot_run = 0
 	_airborne = false
+	_held = false
 
 
 func clear_active() -> void:
@@ -151,10 +157,10 @@ func clear_active() -> void:
 	links = 0
 	pivots = 0
 	grace_left = 0.0
-	miss_left = 0.0
 	_active = false
 	_pivot_run = 0
 	_airborne = false
+	_held = false
 
 
 func _end(cause: String, paid: bool) -> Array:
@@ -166,4 +172,5 @@ func _end(cause: String, paid: bool) -> Array:
 	_active = false
 	_pivot_run = 0
 	_airborne = false
+	_held = false
 	return [{"id": END, "cause": cause}]

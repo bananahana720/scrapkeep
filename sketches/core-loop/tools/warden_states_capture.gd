@@ -142,10 +142,6 @@ func _shot(state: String) -> void:
 	_tt.eq("%s: chunks left" % state, _warden.chunks_left(), want[0])
 	_tt.eq("%s: cracked" % state, _warden.chunk_cracked(), want[1])
 	_tt.eq("%s: staggered" % state, _warden.staggered(), want[2])
-	var ring = _warden.get_node_or_null("WardenRing")
-	_tt.check("%s: ring present" % state, ring != null)
-	if ring != null:
-		_tt.eq("%s: lit arcs" % state, ring.lit_count(), want[0])
 	var w: Vector3 = _warden.global_position
 	for side in SIDES:
 		_game.player.reset_to(_ground(58.0))

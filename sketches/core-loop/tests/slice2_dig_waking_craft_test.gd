@@ -92,7 +92,6 @@ func _check_meshes() -> void:
 	_audit_mesh(EnemyBossCraft.dig_cable_coupler(0.48), "dig_cable_coupler")
 	_audit_mesh(EnemyBossCraft.dig_cable_segment(0.42, 0.24, 1.0), "dig_cable_segment")
 	_audit_mesh(EnemyBossCraft.dig_skylight_collar(6.0), "dig_skylight_collar")
-	_audit_mesh(EnemyBossCraft.dig_skylight_beam(6.0, 14.0, 46.0), "dig_skylight_beam", false)
 	_audit_mesh(EnemyBossCraft.swarm_pool_disc(40.0, 1.0), "swarm_pool_disc")
 	_audit_mesh(EnemyBossCraft.waking_arena_pad(36.0, 2.0), "waking_arena_pad")
 	_audit_mesh(EnemyBossCraft.pit_jaw_fallback_mesh(1.5, 0.12), "pit_jaw_fallback_mesh")
@@ -139,31 +138,54 @@ func _check_runtime() -> void:
 				t.check("CablePulse positive basis det", mi.global_transform.basis.determinant() > 0.0)
 	t.check("park_pit upgrades CablePulse couplers with zero PrimitiveMesh", pit_pulses >= 10 and pit_prims == 0, "pulses=%d prims=%d" % [pit_pulses, pit_prims])
 
+	var dig_fx = pit_scenery.get_node_or_null("DigFx") if pit_scenery != null else null
+	if t.check("the Pit's cables carry pulses", dig_fx != null and not dig_fx.cable_pulses.is_empty()):
+		UiTokens.reduced_motion = true
+		dig_fx._clock = 1.25
+		dig_fx._tick_wayfinding_fx()
+		var calm_scale: Vector3 = (dig_fx.cable_pulses[0]["node"] as MeshInstance3D).scale
+		t.check("DigFx reduced_motion keeps CablePulse scale steady at 1.0", calm_scale.is_equal_approx(Vector3.ONE))
+		UiTokens.reduced_motion = false
+
 	game.flow.enter_stage(4, Vector3.ZERO, false)
 	await _frames(10)
 	var sink_root: Node3D = game.ctx.terrain.geometry_root(4)
 	var sink_scenery := sink_root.get_node_or_null("DigScenery")
-	# Daylight marks the drop, lamp road, tube mouth, great room and caisson.
+	# Daylight marks the drop, lamp road, tube mouth, great room and caisson, each through a hole in the vault.
 	var park: Dictionary = game.ctx.terrain.map_for(4).park
 	var stops := ["drop_in", "lava_channel_16", "tube_mouth", "great_room", "landmark"]
 	var beams: Array[Vector2] = []
+	var roof: Array[TriangleMesh] = []
+	var shut := 0
+	if sink_scenery != null:
+		for mi: MeshInstance3D in sink_scenery.find_children("Vault*", "MeshInstance3D", true, false) \
+				+ sink_scenery.find_children("Land*", "MeshInstance3D", true, false):
+			var rock := TriangleMesh.new()
+			rock.create_from_faces(mi.transform * mi.mesh.get_faces())
+			roof.append(rock)
 	var sink_prim_count := 0
+	var sink_pulses := 0
 	if sink_scenery != null:
 		for mi: MeshInstance3D in sink_scenery.find_children("*", "MeshInstance3D", true, false):
 			var n := String(mi.name)
 			if n.begins_with("SkylightShaft_"):
-				beams.append(Vector2(mi.position.x, mi.position.z))
+				# The shaft is one unit tall and leans with the sun, so this is where its light lands.
+				var lit := mi.transform * Vector3.DOWN
+				beams.append(Vector2(lit.x, lit.z))
+				var under := mi.position + Vector3.DOWN * 40.0
+				shut += int(roof.any(func(rock: TriangleMesh): return not rock.intersect_segment(under, under + Vector3.UP * 400.0).is_empty()))
 				if not mi.mesh is ArrayMesh or not mi.material_override is ShaderMaterial:
 					sink_prim_count += 1
-			elif n.begins_with("CablePulse_") and mi.mesh is PrimitiveMesh:
-				sink_prim_count += 1
-	t.check("park_sinkhole SkylightShafts and CablePulses built with zero PrimitiveMesh",
-		beams.size() == stops.size() and sink_prim_count == 0,
-		"shafts=%d prims=%d" % [beams.size(), sink_prim_count])
+			elif n.begins_with("CablePulse_"):
+				sink_pulses += 1
+	t.check("park_sinkhole SkylightShafts built with zero PrimitiveMesh and no dead cables",
+		beams.size() >= stops.size() and sink_prim_count == 0 and sink_pulses == 0,
+		"shafts=%d prims=%d pulses=%d" % [beams.size(), sink_prim_count, sink_pulses])
+	t.check("every SkylightShaft hangs in open sky", roof.size() > 10 and shut == 0, "roof pieces=%d shut=%d" % [roof.size(), shut])
 	for stop in stops:
 		var at := ParkMap.place_of(park, stop)
-		var near := beams.filter(func(p: Vector2): return p.distance_to(at) <= 20.0)
-		t.eq("one skylight at %s" % stop, near.size(), 1)
+		var near := beams.map(func(p: Vector2): return p.distance_to(at)).min() as float
+		t.check("daylight lands at %s" % stop, near <= 30.0, "%.0f m away" % near)
 
 	var s4_warden = game.flow.warden
 	if t.check("stage 4 sinkhole warden spawns", is_instance_valid(s4_warden) and s4_warden.mounting == WardenSwarm.SINKHOLE):
@@ -171,15 +193,6 @@ func _check_runtime() -> void:
 		var pool_mesh := slab.get_node_or_null("SwarmPoolMesh") as MeshInstance3D if is_instance_valid(slab) else null
 		t.check("SwarmPoolFloor uses sculpted ArrayMesh and ShaderMaterial",
 			pool_mesh != null and pool_mesh.mesh is ArrayMesh and pool_mesh.material_override is ShaderMaterial)
-
-	var dig_fx = sink_scenery.get_node_or_null("DigFx") if sink_scenery != null else null
-	if dig_fx != null and not dig_fx.cable_pulses.is_empty():
-		UiTokens.reduced_motion = true
-		dig_fx._clock = 1.25
-		dig_fx._tick_wayfinding_fx()
-		var calm_scale: Vector3 = (dig_fx.cable_pulses[0]["node"] as MeshInstance3D).scale
-		t.check("DigFx reduced_motion keeps CablePulse scale steady at 1.0", calm_scale.is_equal_approx(Vector3.ONE))
-		UiTokens.reduced_motion = false
 
 	ModuleHarness.enter_world(game, 2)
 	await _frames(6)

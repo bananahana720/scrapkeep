@@ -49,11 +49,15 @@ func _run() -> void:
 	# Two runs give identical bytes: a rebuild here matches the committed (CLI) run.
 	var again: Dictionary = tool.run(PARK, BAKED, SCRATCH + "/again")
 	t.check("rebuild succeeds", again["ok"], str(again["errors"]))
-	for name in ["graph.bin", "graph.json"]:
+	for name in ["graph.bin", "graph.json", "deposits.bin"]:
 		var a := FileAccess.get_file_as_bytes(BAKED + "/" + name)
 		var b := FileAccess.get_file_as_bytes(SCRATCH + "/again/" + name)
 		t.check("rebuild is byte-identical: " + name, not a.is_empty() and a == b, "%d vs %d bytes" % [a.size(), b.size()])
 
+	_deposits()
+	_write(SCRATCH + "/again/deposits.bin", PackedByteArray([0]))
+	stale = tool.freshness(PARK, BAKED, SCRATCH + "/again")
+	t.check("changing the drainage map makes the graph bake stale", str(stale).contains("deposits.bin"))
 	_stale(tool)
 	var graph = loader.read(BAKED + "/graph.bin")
 	if not t.check("graph.bin loads", graph != null):
@@ -67,6 +71,18 @@ func _run() -> void:
 	_wall(tool, bake, park)
 	_ride(tool, bake, park)
 	quit(t.verdict())
+
+
+func _deposits() -> void:
+	var file := FileAccess.open_compressed(BAKED + "/deposits.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if not t.check("ground distances cover the whole grid", file != null and file.get_length() == 801 * 801 * 4):
+		return
+	var data := file.get_buffer(file.get_length())
+	var image := Image.create_from_data(801, 801, false, Image.FORMAT_RGBA8, data)
+	# The fixture starts at (-100, -700), within one graph step of the line.
+	t.check("haul road reaches the spawn", image.get_pixel(350, 50).r * 24.0 < 8.0)
+	t.check("the pool at (0, 450) collects mud", image.get_pixel(400, 625).a == 0.0)
+	t.check("the empty far corner is dry and clear of roads", image.get_pixel(20, 20).a == 1.0 and image.get_pixel(20, 20).r == 1.0)
 
 
 # The park file or bake.json changing without a rerun makes the graph stale, naming the hash.

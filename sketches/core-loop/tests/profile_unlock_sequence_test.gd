@@ -2,6 +2,7 @@ extends SceneTree
 
 const Secrets := preload("res://src/core/secrets.gd")
 const Game := preload("res://src/game.gd")
+const Util := preload("res://tools/alpha_gate/probe_util.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Progress := preload("res://src/core/progress.gd")
@@ -14,6 +15,10 @@ const T := preload("res://tests/support/t.gd")
 # Play each unlock from an empty save. Check the class cards, their hotkeys and
 # the profile read back from disk after every change.
 
+# Run-ups onto a room's face: degrees off straight, then metres out.
+const RUN_UPS := [Vector2(0, 18), Vector2(15, 18), Vector2(-15, 18), Vector2(-45, 22), Vector2(45, 22),
+	Vector2(30, 18), Vector2(-30, 18), Vector2(0, 8)]
+const RUN_UP_LEVEL_M := 2.0
 const SABLE := "pylon_engineer"
 const RIVET := "runner_gunner"
 const KEST := "demolitions_caster"
@@ -117,11 +122,9 @@ func _emit(step: String) -> void:
 			_game.flow.take_start_pick(0)
 			_game.flow.enter_stage(1, Vector3.ZERO, false)
 			await _frames(10)
-			_game.world.activities.finish_build()
-			var site: Vector3 = _game.world.activities.sites[0].global_position
-			_game.player.reset_to(site + Vector3.UP)
-			_game.build.economy.step()
-			_t.eq("S %s the station takes one leaf" % step, _game.progress.leaves_returned(), _returned + 1)
+			_game.run.cogs = 100000
+			Util.ram_hook(_game, Util.hang_rack(_game).hooks[0])
+			_t.eq("S %s the rack takes one leaf" % step, _game.progress.leaves_returned(), _returned + 1)
 			_returned = _game.progress.leaves_returned()
 			await _back_to_select(step)
 
@@ -142,7 +145,9 @@ func _wire_rooms() -> void:
 			if spot.is_empty() or checked.has(spot.site):
 				continue
 			checked[spot.site] = true
+			# Every seed is a run of its own: it does not know where a rogue fell in the one before.
 			_game.run.run_seed = seed_n
+			_game.run.extra.erase(PilotStory.PATCH_BEATEN)
 			await _breach_wire(stage, world, wire, spot, rogues[world - 1])
 			if checked.size() == 2:
 				break
@@ -185,18 +190,29 @@ func _breach_wire(stage: int, world: int, wire: String, spot: Dictionary, rogue:
 	var expected := Vector2(spot.face[0], spot.face[1]).normalized()
 	_t.check("Ram the face named by the clue", Vector2(front.x, front.z).dot(expected) > 0.999
 		and Vector2(room.pedestal.x, room.pedestal.z).distance_to(wall) < 4.0)
-	var at: Vector3 = room.global_position + front * 18.0
-	at.y = _game.ctx.terrain.height(at.x, at.z) + 1.03
-	_game.player.reset_to(at, -front * 26.0)
-	for tick in ceili(1.0 * Engine.physics_ticks_per_second):
-		await physics_frame
-		if room.done:
-			break
+	await _ram(room, front)
 	_t.check("Ram the wall and find " + wire, room.done and _game.codex.known(wire))
 	await _frames(2)
 	_t.check("The transmission ends on discovery", not is_instance_valid(tell) or not tell.playing)
 	_t.eq("Only distinct rooms count", int(_game.progress.count_of("patch_spliced")), world)
 	_t.eq("Patch needs all three wires", _game.ctx.profile.has_pilot(PATCH), world == 3)
+
+
+# The clue names a face. The ground before it may be a short ledge or have rock to one side, so the run-up is
+# any level line onto that face, straight first, as a player finds one.
+func _ram(room, front: Vector3) -> void:
+	var floor_y: float = _game.ctx.terrain.height(room.global_position.x, room.global_position.z)
+	for run_up: Vector2 in RUN_UPS:
+		var back := front.rotated(Vector3.UP, deg_to_rad(run_up.x))
+		var at: Vector3 = room.global_position + back * run_up.y
+		at.y = _game.ctx.terrain.height(at.x, at.z)
+		if absf(at.y - floor_y) > RUN_UP_LEVEL_M:
+			continue
+		_game.player.reset_to(at + Vector3.UP * 1.03, -back * 26.0)
+		for tick in ceili(1.0 * Engine.physics_ticks_per_second):
+			await physics_frame
+			if room.done:
+				return
 
 
 func _selectable() -> Array:

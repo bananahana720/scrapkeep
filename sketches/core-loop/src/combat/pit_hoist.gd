@@ -1,0 +1,266 @@
+extends RefCounted
+
+# The Pit's winding engine: one drum, a cage on one rope and the ore skips on the other.
+# A blow on a skip throws the cage up, and the struck skip pays out exactly as the cage rises.
+# Pure arithmetic: no nodes, so it answers the same at any tick rate.
+
+enum Phase { SKIP, SWARM, PROP, FALLING, DOWN }
+
+const LEVEL := 8.6
+const SKIP_DROP := 4.0
+const SAG := 14.0
+const DRUM_MASS := 2.0
+const THROW := 0.9
+const FULL_INTO := 12.0
+const GUARDED_SHARE := 0.15
+const CATCH_SHARE := 0.92
+# A slam that counts lifts the cage at least this far once the swarm is on, so the skip drops where you can see it.
+const SLAM_RISE := 3.6
+const HANG := 1.0
+const SINK := 3.0
+const OPEN_SECONDS := 4.5
+const OPEN_PER_SPARE := 0.12
+const OPEN_MAX := 6.0
+# The window's own clock waits for the ball to be moving again, this long after the blow at the most.
+const HOLD_MOST := 3.0
+const SKIP_RETURN := 5.0
+const SKIP_TRAVEL := 15.0
+const IDLE_SECONDS := 20.0
+const NUDGE_SHARE := 0.5
+const HUNG := 26.0
+const FALL := 26.0
+const DEEP := -10.0
+const PROP_BREAK := 9.0
+const PROP_CHIPS := 3
+
+const STRUCK := "struck"
+const ARRIVED := "arrived"
+const SANK := "sank"
+const NUDGED := "nudged"
+const SNAPPED := "snapped"
+const HANGS := "hangs"
+const CHIPPED := "chipped"
+const PROP_OUT := "prop_out"
+const THROUGH := "through"
+const BOTTOM := "bottom"
+
+var phase := Phase.SKIP
+var height := 0.0
+var speed := 0.0
+var open_left := 0.0
+var hold_left := 0.0
+var chips := 0
+var idle := 0.0
+var drops: Array[float] = []
+
+var _hang := 0.0
+var _since_blow := INF
+var last_skip := 0
+var _events: Array = []
+
+
+func _init(skips := 2) -> void:
+	drops.resize(skips)
+	drops.fill(0.0)
+
+
+# How hard a ball meeting a skip drives it. `into` is its speed square to the plate, `down_rail` along the skip's travel.
+static func punch_of(into: float, down_rail: float) -> float:
+	return maxf(0.0, down_rail) * clampf(into / FULL_INTO, 0.0, 1.0)
+
+
+static func throw_of(punch: float, heft: float) -> float:
+	return punch * THROW * share_of(heft)
+
+
+static func share_of(heft: float) -> float:
+	return heft / (heft + DRUM_MASS)
+
+
+# One step of a thrown load against the drop: its height and speed after `delta`, the same at any tick rate.
+static func climb(from_height: float, from_speed: float, delta: float) -> Vector2:
+	var rise := minf(delta, from_speed / SAG)
+	return Vector2(from_height + from_speed * rise - 0.5 * SAG * rise * rise, maxf(0.0, from_speed - SAG * delta))
+
+
+# `at_least` is the speed the cage leaves with after a blow that counts, however softly it landed.
+func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 0.0) -> float:
+	if phase > Phase.SWARM or is_open():
+		return 0.0
+	var before := maxf(speed, 0.0)
+	var thrown := throw_of(punch, heft) * (GUARDED_SHARE if guarded else 1.0)
+	if not guarded:
+		thrown = maxf(thrown, at_least - before)
+	last_skip = skip
+	speed = before + thrown
+	_hang = 0.0
+	idle = 0.0
+	_since_blow = 0.0
+	_events.append({"kind": STRUCK, "skip": skip, "thrown": thrown, "guarded": guarded})
+	return thrown
+
+
+# What a slam on a free skip is worth at least: one brings the first piece level, and every later one shows.
+func slam_speed() -> float:
+	var rise := LEVEL - height if phase == Phase.SKIP else minf(SLAM_RISE, LEVEL - height)
+	return sqrt(2.0 * SAG * maxf(0.0, rise)) + 0.01
+
+
+func is_open() -> bool:
+	return open_left > 0.0
+
+
+# The ball is away: the open window's clock runs from now.
+func release() -> void:
+	hold_left = 0.0
+
+
+func hanging() -> bool:
+	return phase == Phase.PROP and speed == 0.0
+
+
+func settled() -> bool:
+	return phase == Phase.DOWN
+
+
+# The Warden lost a piece. The machine changes with it: 3 and 2 left bring the swarm, 1 left snaps the rope.
+func lose_chunk(left: int) -> void:
+	idle = 0.0
+	open_left = 0.0
+	hold_left = 0.0
+	_hang = 0.0
+	if left <= 0:
+		if phase < Phase.FALLING:
+			_let_go()
+	elif left == 1:
+		phase = Phase.PROP
+		speed = sqrt(2.0 * SAG * (HUNG - height))
+		_events.append({"kind": SNAPPED})
+	else:
+		phase = Phase.SWARM
+		speed = 0.0
+
+
+# True when this blow took the prop out.
+func hit_prop(ball_speed: float, heft: float) -> bool:
+	if not hanging():
+		return false
+	idle = 0.0
+	chips += PROP_CHIPS if ball_speed * share_of(heft) >= PROP_BREAK else 1
+	if chips < PROP_CHIPS:
+		_events.append({"kind": CHIPPED, "left": PROP_CHIPS - chips})
+		return false
+	_let_go()
+	return true
+
+
+func drain() -> Array:
+	var out := _events
+	_events = []
+	return out
+
+
+func step(delta: float) -> void:
+	_since_blow += delta
+	match phase:
+		Phase.SKIP, Phase.SWARM:
+			var before := height
+			_step_cage(delta)
+			# The catch can close the final gap over several ticks. Keep the rope taut.
+			if is_open():
+				height = move_toward(before, LEVEL, SKIP_TRAVEL * LEVEL / SKIP_DROP * delta)
+			_step_idle(delta)
+		Phase.PROP:
+			_step_snap(delta)
+			_step_idle(delta)
+		Phase.FALLING:
+			_step_fall(delta)
+	_step_skips(delta)
+
+
+func _step_cage(delta: float) -> void:
+	if is_open():
+		if hold_left > 0.0:
+			hold_left = maxf(0.0, hold_left - delta)
+			return
+		open_left = maxf(0.0, open_left - delta)
+		if not is_open():
+			_events.append({"kind": SANK})
+		return
+	if speed > 0.0:
+		_climb(delta)
+		if height >= LEVEL or (speed <= 0.0 and height >= LEVEL * CATCH_SHARE):
+			_arrive()
+		elif speed <= 0.0:
+			_hang = HANG
+		return
+	if _hang > 0.0:
+		_hang = maxf(0.0, _hang - delta)
+		return
+	height = maxf(0.0, height - SINK * delta)
+
+
+func _arrive() -> void:
+	open_left = minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE)
+	height = LEVEL
+	speed = 0.0
+	idle = 0.0
+	hold_left = maxf(0.0, HOLD_MOST - _since_blow)
+	_events.append({"kind": ARRIVED, "open": open_left})
+
+
+func _step_snap(delta: float) -> void:
+	if speed <= 0.0:
+		return
+	_climb(delta)
+	if speed <= 0.0:
+		height = HUNG
+		_events.append({"kind": HANGS})
+
+
+func _climb(delta: float) -> void:
+	var next := climb(height, speed, delta)
+	height = next.x
+	speed = next.y
+
+
+func _let_go() -> void:
+	phase = Phase.FALLING
+	speed = 0.0
+	_events.append({"kind": PROP_OUT})
+
+
+func _step_fall(delta: float) -> void:
+	var before := height
+	height += speed * delta - 0.5 * FALL * delta * delta
+	speed -= FALL * delta
+	if before > LEVEL and height <= LEVEL:
+		_events.append({"kind": THROUGH})
+	if height <= DEEP:
+		height = DEEP
+		speed = 0.0
+		phase = Phase.DOWN
+		_events.append({"kind": BOTTOM})
+
+
+func _step_idle(delta: float) -> void:
+	if is_open() or speed > 0.0:
+		return
+	idle += delta
+	if idle < IDLE_SECONDS:
+		return
+	idle = 0.0
+	if phase != Phase.PROP and height < LEVEL * NUDGE_SHARE:
+		speed = sqrt(2.0 * SAG * (LEVEL * NUDGE_SHARE - height))
+	_events.append({"kind": NUDGED})
+
+
+func _step_skips(delta: float) -> void:
+	for i in drops.size():
+		if phase >= Phase.PROP:
+			drops[i] = minf(SKIP_DROP, drops[i] + SKIP_RETURN * 2.0 * delta)
+		elif i == last_skip:
+			# Take up slack over time when switching to the other skip.
+			drops[i] = move_toward(drops[i], height / LEVEL * SKIP_DROP, SKIP_TRAVEL * delta)
+		else:
+			drops[i] = maxf(0.0, drops[i] - SKIP_RETURN * delta)

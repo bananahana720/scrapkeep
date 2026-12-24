@@ -23,6 +23,7 @@ const RING_B := Vector2(30.0, 36.0)
 const MAST_R := 27.0
 const MAST_ANGLES := [45.0, 135.0, 225.0, 315.0]
 const MAST_HEIGHT := 20.0
+const MAST_CLEAR := 1.0
 const RAMP_ANGLES := [0.0, 180.0]
 const RAMP_FROM := 41.0
 const RAMP_TO := 25.0
@@ -48,6 +49,8 @@ var _quenched_until := [0.0, 0.0, 0.0, 0.0]
 var _vent_ready_at := [0.0, 0.0, 0.0, 0.0]
 var _crusts := {}
 var _lights
+# Every ramp and kicker: its shape and view, where it stands, and whether he has gone through it.
+var _wedges: Array[Dictionary] = []
 
 
 static func place(terrain, stage: int) -> Vector3:
@@ -152,6 +155,12 @@ static func surface_height(r: float) -> float:
 	return BANK_H * t * t
 
 
+# The same curve for the shaders: centre and flat radius, then metres of rise per metre of run squared.
+func ground_curve() -> Dictionary:
+	var at := global_position
+	return {"flat": Vector4(at.x, at.y, at.z, FLOOR_R), "rise": BANK_H / ((BANK_R - FLOOR_R) * (BANK_R - FLOOR_R))}
+
+
 static func dir(angle: float) -> Vector3:
 	return Vector3(cos(angle), 0.0, sin(angle))
 
@@ -170,6 +179,64 @@ func angle_of(point: Vector3) -> float:
 
 func point_at(angle: float, r: float, lift := 0.0) -> Vector3:
 	return global_position + dir(angle) * r + Vector3.UP * (surface_height(r) + lift)
+
+
+# Does a rectangle on the ground stand clear of every ramp, kicker and mast?
+func stands_clear(at: Vector3, heading: Vector3, half: Vector2) -> bool:
+	var flat := at - global_position
+	var here := Vector2(flat.x, flat.z)
+	var ahead := Vector2(heading.x, heading.z).normalized()
+	for degrees in MAST_ANGLES:
+		var offset: Vector2 = Vector2.from_angle(deg_to_rad(degrees)) * MAST_R - here
+		if absf(offset.dot(ahead)) < half.y + 1.0 and absf(offset.dot(ahead.orthogonal())) < half.x + 1.0:
+			return false
+	for wedge in _wedges:
+		if not wedge.broken and _boxes_meet(here, ahead, half, wedge.at, wedge.way, wedge.half):
+			return false
+	return true
+
+
+# Can a hull this wide run the whole lane without a mast in it? Masts are the one thing he cannot go through.
+func lane_misses_masts(from: Vector3, heading: Vector3, length: float, half: Vector2) -> bool:
+	var flat := from - global_position
+	var here := Vector2(flat.x, flat.z)
+	var ahead := Vector2(heading.x, heading.z).normalized()
+	for degrees in MAST_ANGLES:
+		var offset: Vector2 = Vector2.from_angle(deg_to_rad(degrees)) * MAST_R - here
+		var along := offset.dot(ahead)
+		if along > -half.y and along < length + half.y + MAST_CLEAR and absf(offset.dot(ahead.orthogonal())) < half.x + MAST_CLEAR:
+			return false
+	return true
+
+
+# His hull goes through sheet iron. A ramp or a kicker it meets flies apart and stays down for the fight.
+func smash(at: Vector3, heading: Vector3, half: Vector2) -> Array[Vector3]:
+	var flat := at - global_position
+	var down: Array[Vector3] = []
+	for wedge in _wedges:
+		if wedge.broken or not _boxes_meet(Vector2(flat.x, flat.z), Vector2(heading.x, heading.z).normalized(), half, wedge.at, wedge.way, wedge.half):
+			continue
+		wedge.broken = true
+		wedge.shape.disabled = true
+		wedge.view.hide()
+		var middle := global_position + Vector3(wedge.at.x, surface_height(wedge.at.length()) + wedge.top * 0.5, wedge.at.y)
+		BowlDress.clear_wedge(self, middle)
+		down.append(middle)
+	return down
+
+
+func wedges_standing() -> int:
+	return _wedges.filter(func(w): return not w.broken).size()
+
+
+# Two rectangles, each by centre, long axis and half size (across, along).
+static func _boxes_meet(a: Vector2, a_way: Vector2, a_half: Vector2, b: Vector2, b_way: Vector2, b_half: Vector2) -> bool:
+	for axis in [a_way, a_way.orthogonal(), b_way, b_way.orthogonal()]:
+		var reach := a_half.y * absf(a_way.dot(axis)) + a_half.x * absf(a_way.orthogonal().dot(axis)) \
+			+ b_half.y * absf(b_way.dot(axis)) + b_half.x * absf(b_way.orthogonal().dot(axis))
+		if absf((b - a).dot(axis)) >= reach:
+			return false
+	return true
 
 
 static func tangent(angle: float) -> Vector3:
@@ -493,6 +560,9 @@ func _wedge(body: StaticBody3D, foot: Vector3, forward: Vector3, length: float, 
 		st.add_vertex(p)
 	var node := _mesh_node(st, null, label)
 	node.set_meta(WEDGE_FRAME, Transform3D(Basis(Vector3.UP.cross(f), Vector3.UP, f), foot))
+	var middle := foot + f * length * 0.5
+	_wedges.append({"shape": shape, "view": node, "at": Vector2(middle.x, middle.z), "way": Vector2(f.x, f.z),
+		"half": Vector2(half, length * 0.5), "top": top, "broken": false})
 
 
 func _vent(angle: float) -> void:

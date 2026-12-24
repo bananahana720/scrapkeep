@@ -154,8 +154,6 @@ func _build_tool() -> void:
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
 		for part in parts:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			if part.name == "GapNetSpan":
 				continue
 			var mi := MeshInstance3D.new()
@@ -346,11 +344,11 @@ func _live(_delta: float) -> bool:
 				return false
 			_tear(net)
 			continue
-		var n: Vector3 = net["normal"]
-		var out: Vector3 = v - n * v.dot(n) * (1.0 + SLING_KEEP)
-		out.y = maxf(out.y, SLING_LIFT)
-		player.set_velocity_now(out, "netted")
-		net["last"] = _side_of(net, ball - n * signf(s) * 0.6)
+		# Let the fabric lift a crossing once. Below cruising speed it can
+		# absorb momentum, but never reverse the ball or fake a second crossing.
+		var drag := -Vector3(v.x, 0.0, v.z) * (1.0 - SLING_KEEP)
+		var lift := Vector3.UP * maxf(0.0, SLING_LIFT - v.y)
+		player.shove(drag + lift)
 		slung += 1
 		if _shock_attack and player.speed_tier() < SpeedTier.CRUISE:
 			hit_player.emit(SHOCK_DAMAGE, Vector3.ZERO)
@@ -363,8 +361,7 @@ func _grant_electric_aura(player, net: Dictionary) -> void:
 	shock_rips += 1
 	var heading: Vector3 = player.planar_velocity()
 	heading = heading.normalized() if heading.length() > 0.1 else (net["normal"] as Vector3)
-	if player.has_method("set_velocity_now"):
-		player.set_velocity_now(player.state.velocity + heading * ELECTRIC_AURA_KICK, "shock_rip")
+	player.shove(heading * ELECTRIC_AURA_KICK)
 	var aura := ElectricAura.new()
 	if world_root != null:
 		world_root.add_child(aura)

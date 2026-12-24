@@ -7,6 +7,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Context := preload("res://src/core/context.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 
 # Test F (design-v3/HEFT-DESTRUCTIBLES.md sections 4.1, 9 and 10.2), unit C: the look of a heft destructible.
@@ -60,6 +61,9 @@ func _run() -> void:
 	_colour_law_controls()
 	_sounds()
 	_module_sounds()
+	_flies_as_itself()
+	_braced()
+	_torn()
 	_build_warmth()
 	_tick_cost()
 	_break_frame()
@@ -321,6 +325,26 @@ func _make(rows: Array, extra: Dictionary = {}) -> Node3D:
 	return mod
 
 
+# A log or a stone, however heavy, throws pieces of itself: only metal throws riveted plates and sparks.
+func _flies_as_itself() -> void:
+	var stuffs := {"timber": ImpactLook.Form.SPLINTER, "masonry": ImpactLook.Form.RUBBLE, "rock": ImpactLook.Form.RUBBLE, "steel": ImpactLook.Form.SPARK}
+	for family: String in stuffs:
+		var thrown: Array = []
+		var rows := _rows(1, func(_i: int) -> int: return 4)
+		rows[0]["family"] = family
+		var mod := _make(rows, {"spray": func(_at: Vector3, _dir: Vector3, _power: float, finish: Dictionary) -> void: thrown.append(finish)})
+		mod.on_blast(Vector3(0.0, 2.0, 3.0), 60.0, "test", 1, 5)
+		t.check("%s bursts into its own stuff" % family, thrown.size() == 1 and thrown[0]["form"] == stuffs[family], str(thrown))
+		var shards: Array = mod.pool_nodes().filter(func(node: MeshInstance3D) -> bool: return node.visible and node.name.begins_with("Shard")).map(
+			func(node: MeshInstance3D) -> String: return node.mesh.get_meta("family"))
+		var own: String = {"timber": "wood", "steel": "steel"}.get(family, "masonry")
+		t.check("%s throws shards of %s" % [family, own], not shards.is_empty() and shards.all(func(one: String) -> bool: return one == own), str(shards))
+		if not thrown.is_empty() and family != "steel":
+			var dull: Color = thrown[0]["color"]
+			t.check("%s flies dull and in an earthen colour" % family, dull.s < 0.7 and dull.r > dull.b, str(dull))
+		mod.queue_free()
+
+
 func _module_sounds() -> void:
 	var heard: Array[String] = []
 	var mod := _make(_rows(5, func(i: int) -> int: return i + 1), {"sfx": func(id: String, _at: Vector3) -> void: heard.append(id)})
@@ -376,6 +400,44 @@ func _silent_under_tier() -> bool:
 	var ok: bool = heard.is_empty() and mod.intact_count() == 1
 	mod.queue_free()
 	return ok
+
+
+# ---- a tinted row: orange plates under a cross, in a frame that stays ------------------------------
+
+func _braced() -> void:
+	for size: Vector3 in [Vector3(7.0, 12.0, 0.8), Vector3(0.8, 12.6, 19.6), Vector3(8.0, 0.3, 12.4)]:
+		var mod := _make([{"id": "leaf", "tier": 1, "at": [0.0, size.y * 0.5, 0.0], "size": [size.x, size.y, size.z], "tint": "#ff7a2f"}])
+		var leaf := mod.get_node("Intact_leaf") as MeshInstance3D
+		var frame := mod.get_node("Frame_leaf") as MeshInstance3D
+		var drawn := leaf.get_aabb()
+		t.check("G: a braced plate of %v is drawn where it is solid" % size, AABB(-size * 0.5, size).grow(0.2).encloses(drawn), str(drawn))
+		t.check("G: its frame stands round the opening", frame.get_aabb().size[size.max_axis_index()] > size[size.max_axis_index()], str(frame.get_aabb()))
+		var before := mod.get_child_count()
+		mod.on_blast(Vector3(0.0, size.y * 0.5, 0.0), 6.0, "test", 1, 5)
+		t.eq("G: it breaks", mod.state_of("leaf"), "shattered")
+		t.check("G: the plate goes and the frame stays", not leaf.visible and frame.visible, "")
+		t.check("G: pieces of it fly", mod.get_child_count() > before + 10, "%d more" % (mod.get_child_count() - before))
+		mod.queue_free()
+
+
+# A `torn` leaf shows what lies behind it from far off, and keeps enough of itself to be worth the hit.
+func _torn() -> void:
+	var size := Vector3(11.0, 12.0, 0.8)
+	var open := {}
+	for torn: bool in [false, true]:
+		var mod := _make([{"id": "leaf", "tier": 1, "at": [0.0, size.y * 0.5, 0.0], "size": [size.x, size.y, size.z], "tint": "#ff7a2f", "torn": torn}])
+		var sheet := (mod.get_node("Intact_leaf") as MeshInstance3D).mesh.generate_triangle_mesh()
+		var through := 0
+		for i in 22:
+			for j in 24:
+				var at := Vector3((i + 0.5) / 22.0 - 0.5, (j + 0.5) / 24.0 - 0.5, 0.0) * size
+				through += int(sheet.intersect_segment(at + Vector3.FORWARD * 3.0, at + Vector3.BACK * 3.0).is_empty())
+		open[torn] = through / 528.0
+		mod.on_blast(Vector3(0.0, size.y * 0.5, 0.0), 6.0, "test", 1, 5)
+		t.eq("G: a leaf with torn %s breaks at one hit" % torn, mod.state_of("leaf"), "shattered")
+		mod.queue_free()
+	t.check("G: a torn leaf stands open by a fifth to a third", open[true] > 0.2 and open[true] < 0.34, "%.2f open" % open[true])
+	t.check("G: a whole one does not", open[false] < 0.12, "%.2f open" % open[false])
 
 
 # ---- build: everything warm before the first break ------------------------------------------------

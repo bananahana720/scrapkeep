@@ -1,0 +1,630 @@
+extends Node3D
+
+signal bolt(from: Vector3, to: Vector3)
+signal fracture(at: Vector3)
+# One beat of the post that waits for the bolt, and how much of the fuse is gone.
+signal called(at: Vector3, burnt: float)
+
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const HitMarks := preload("res://src/core/hit_marks.gd")
+const Rig := preload("res://src/world/events/perch_rig.gd")
+const Mind := preload("res://src/combat/warden_mind.gd")
+const BossPosture := preload("res://src/combat/boss_posture.gd")
+const FOOT := Mind.FOOT_M
+const GAP := Mind.GAP_M
+const RISE_S := 0.68
+# The last bolt lies this far in front of the spire, on the line to the gates.
+const FRONT_M := 70.0
+# The spire takes the last bolt from a ball that enters its lane, this far from its middle.
+const LANE_M := 22.0
+const LEAN := 0.21
+const LEAN_S := 2.0
+# A ball this near a leg of the broken spire has not left the room the leg stands in.
+const LEG_ROOM_M := 2.0
+# The beaten hand comes down this far beyond the spire's middle, beside the lane. A ball at full speed covers half of it
+# before he is down, and he still has to be in its picture after that. Further off he is too small for a slow ball.
+const CRASH_M := 58.0
+# The road to the gates rises no nearer to the spire's middle than this.
+const ROAD_FROM_M := 30.0
+const STAND_M := 9.0
+# Every hit pulls the hand down to where the ball looks: this far ahead of where the ball is by then, and so far beside
+# its line that no finger reaches the ball, however the hand is turned.
+const PULL_AHEAD_M := 22.0
+const PULL_BESIDE_M := 14.0
+const PULL_SPEED_MAX := 32.0
+const PULL_RIM_M := 95.0
+const PULL_SPIRE_M := 23.0
+# A ring is a band that lies on the ground. The one of the post that waits for the bolt beats brighter than a dark one.
+const RING_FLAT := 0.3
+const RING_GLOW := 1.35
+const ROAD_M := 40.0
+# How far the road's far end lies under the ground before it rises.
+const ROAD_FLAT := PI / 2.0
+const ROAD_UP := 1.29
+const TOPPLE_S := 0.9
+# The crack is this high, and the foot that gives way this high.
+const CRACK_M := 330.0
+const FOOT_HIGH_M := 38.0
+const HELP_S := 20.0
+# Before the first delivery the help comes sooner.
+const FIRST_HELP_S := 8.0
+# A ball this near the bolt is coming for it.
+const COMING_M := 60.0
+const CALL_SLOW_S := 1.1
+const CALL_FAST_S := 0.5
+const SOURCE := Color("80faff")
+const SINK := Color("fff3a6")
+const COLD := Color("637485")
+
+var active := false
+# What stands where the foot of the spire hides it, and would bar the lane once the foot is gone.
+var inside_foot: Node3D
+var pull_beside_m := PULL_BESIDE_M
+var source := Vector3.INF
+var destination := Vector3.INF
+var _feet: Array[Vector3] = []
+var _rings: Array[MeshInstance3D] = []
+var _arrows: Array[Node3D] = []
+var _center := Vector3.ZERO
+var _gap_arrow: Node3D
+var _beam: MeshInstance3D
+var _call_wait := 0.0
+var _beat := 0.0
+var _idle := 0.0
+var _split := false
+var _mouth := 0.0
+var _lined_up := false
+var _crashing := false
+var _hand
+var _carry
+var _rows
+var _terrain
+var _rig: Rig
+var _hidden: Array[Node3D] = []
+var _front := Vector3.INF
+# The way through the spire to the gates.
+var _onward := Vector3.BACK
+var _rise := 0.0
+var _toe := Vector3.INF
+var _ahead := Vector3.BACK
+var _slabs: Array[StaticBody3D] = []
+# Everything that tips over: the piece, how it stood, the edge it turns on, the axis, the angle and the seconds.
+var _tipping: Array[Dictionary] = []
+var _shapes: Array[CollisionShape3D] = []
+var _solids: Array[Dictionary] = []
+var _halves: Array[StaticBody3D] = []
+# Legs that lean already and still let the ball through.
+var _hollow: Array[StaticBody3D] = []
+var _shells: Array[Node3D] = []
+# The meshes the spire's halves had before their rods were cut.
+var _whole := {}
+
+
+func start(hand, carry, terrain, rows) -> void:
+	_hand = hand
+	# The bolt shows the hit. No word or number stands before it.
+	hand.set_meta(HitMarks.QUIET, true)
+	_carry = carry
+	_terrain = terrain
+	_rows = rows
+	var mind = hand.mount_driver
+	for offset: Vector3 in mind.perch_offsets:
+		var at: Vector3 = hand.home + offset
+		at.y = terrain.height(at.x, at.z)
+		_feet.append(at)
+		_rings.append(_ring(at))
+		_arrows.append(_arrow(at))
+		_arrows[-1].name = "Arrows%d" % (_arrows.size() - 1)
+	var mark: Vector2 = terrain.map().beacon
+	_center = Vector3(mark.x, terrain.height(mark.x, mark.y), mark.y)
+	_gap_arrow = Node3D.new()
+	add_child(_gap_arrow)
+	_gap_arrow.global_position = _center
+	_gap_arrow.visible = false
+	Rig.arrows(_gap_arrow, SOURCE, 2, GAP + 9.5)
+	_beam = Rig.beam()
+	add_child(_beam)
+	_onward = _way_out(terrain.map())
+	mind.start_relay(hand, _center, Vector3(_center.x, hand.home.y, _center.z) - _onward * STAND_M)
+	_rig = Rig.new()
+	add_child(_rig)
+	_rig.setup(_feet, hand.home)
+	var crack := _spire_piece("crack") as MeshInstance3D
+	if crack != null:
+		_rig.hold_crack(crack)
+	# The place of the last bolt, unseen until then.
+	_front = _center - _onward * FRONT_M
+	_front.y = terrain.height(_front.x, _front.z)
+	_feet.append(_front)
+	_rings.append(_ring(_front))
+	_rings[-1].hide()
+	_arrows.append(_arrow(_front))
+	for i in 4:
+		_shells.append(_rig.stone(-1 if i % 2 == 0 else 1, _center, i < 2))
+		_shells[-1].hide()
+	hand.goal = guide
+	mind.took_off.connect(_hop)
+	mind.lightning_at.connect(_aimed)
+	_carry.mark_perch(Vector3.INF)
+	active = true
+	_show_feet()
+
+
+func _aimed(at: Vector3) -> void:
+	if active:
+		bolt.emit(_hand.global_position, at)
+
+
+func _hop(previous: int, next: int) -> void:
+	if not active:
+		return
+	var mind = _hand.mount_driver
+	_rig.light_post(next)
+	_rig.jump(_hand.home + mind.perch_offsets[previous], _hand.home + mind.perch_offsets[next], mind.ARC_RISE)
+	var last: bool = next == _feet.size() - 1
+	destination = _center if last else _feet[next]
+	source = _front if last else (_center if _split else _feet[previous])
+	_carry.mark_perch(source)
+	_flash()
+	_show_feet()
+
+
+func _flash() -> void:
+	if _split:
+		bolt.emit(_center + Vector3(-GAP, 2, 0), _center + Vector3(GAP, 2, 0))
+	else:
+		bolt.emit(source + Vector3.UP * 70.0, source)
+
+
+# One place at a time: first where the bolt is, then, with the bolt on the ball, the post it belongs to.
+func _show_feet() -> void:
+	var goal := target()
+	var carrying: bool = _carry.seconds_left() > 0.0
+	for i in _feet.size():
+		var here: bool = _feet[i] == goal
+		# The front place has a ring only for the last bolt, and while the ball carries only its goal has one.
+		_rings[i].visible = here or not carrying and (i == _feet.size() - 1) == (destination == _center)
+		_rings[i].material_override.albedo_color = (SINK if carrying else SOURCE) if here else COLD
+		_arrows[i].visible = here
+		if here:
+			Rig.tint(_arrows[i], SINK if carrying else SOURCE)
+			Rig.stamp(_arrows[i], 1.0, carrying)
+	_gap_arrow.visible = _split and goal == _center
+	if _gap_arrow.visible:
+		Rig.tint(_gap_arrow, SINK if carrying else SOURCE)
+	if is_instance_valid(_hand):
+		_hand.guard_words = _hand.spec.get("fetch_line" if not carrying else ("last_line" if destination == _center else "guard_line"), "")
+	_beam.visible = goal.is_finite()
+	if _beam.visible:
+		_beam.global_position = goal + Vector3.UP * (Rig.BEAM_FROM_M + Rig.BEAM_M * 0.5)
+		_beam.material_override.albedo_color = Color(SINK if carrying else SOURCE, 0.6)
+
+
+# The bolt is lost, but the same place gives a new one at once.
+func expire() -> void:
+	if not active or not is_instance_valid(_hand):
+		return
+	_hand.mount_driver.waits = false
+	if source.is_finite():
+		_carry.mark_perch(source)
+		_flash()
+	_show_feet()
+
+
+# While the ball carries the bolt its post calls: a beat with a bell, a flash and the arrows stamping down round it,
+# faster as the fuse burns.
+func _call(delta: float) -> void:
+	_beat += delta
+	_call_wait -= delta
+	var burnt: float = 1.0 - _carry.seconds_left() / _carry.FUSE_S
+	if _call_wait <= 0.0:
+		_call_wait = lerpf(CALL_SLOW_S, CALL_FAST_S, burnt)
+		_beat = 0.0
+		called.emit(destination, burnt)
+	for i in _feet.size():
+		if _feet[i] == destination:
+			Rig.stamp(_arrows[i], _beat / CALL_FAST_S, true)
+			_rings[i].material_override.albedo_color = SINK * FlashGuard.spike(1.0, lerpf(RING_GLOW, 1.0, minf(_beat / CALL_FAST_S, 1.0)))
+
+
+func step(delta: float, ball: Vector3) -> void:
+	_rig.step(delta)
+	_tip(delta)
+	_harden(ball)
+	if _rise > 0.0:
+		_raise(delta)
+	if not active or not is_instance_valid(_hand):
+		return
+	if _crashing:
+		if _hand.mount_driver.phase == "down":
+			_crashing = false
+			_hand.finish_strike()
+			_after_hit()
+		return
+	if _split:
+		# Hold the chosen end around the midline and keep pointing into
+		# the slot until the roller has actually drifted out of it.
+		var d := ball - _center
+		if _mouth == 0.0 or d.z * _mouth < -7.5:
+			_mouth = 1.0 if d.z > 0.0 else -1.0
+		_lined_up = absf(d.x) <= (GAP - 1.0 if _lined_up else GAP - 2.5)
+	_idle += delta
+	var carrying: bool = _carry.seconds_left() > 0.0
+	# The hand stays on the post it was called to, or the ball would chase it round the bowl.
+	_hand.mount_driver.waits = carrying or _wanted(ball)
+	if not destination.is_finite():
+		return
+	if carrying:
+		_call(delta)
+	if _idle + 0.000001 >= (FIRST_HELP_S if _hand.chunks_left() == BossPosture.CHUNKS else HELP_S):
+		_idle = 0.0
+		_flash()
+		bolt.emit(source + Vector3.UP, destination + Vector3.UP)
+	if _carry.seconds_left() == 0.0:
+		if _carry.live() and _inside(ball, source, GAP if _split else FOOT) and _carry.take():
+			bolt.emit(source + Vector3.UP * 4.0, ball)
+			bolt.emit(ball, destination + Vector3.UP * 4.0)
+			_call_wait = 0.0
+			_show_feet()
+	elif _inside(ball, destination, FOOT) if destination != _center else _in_lane(ball):
+		_deliver(ball, destination)
+
+
+# Each hop takes the bolt to another post. It lies still until the first delivery, and later while the ball comes for it.
+func _wanted(ball: Vector3) -> bool:
+	if not _carry.live() or not source.is_finite():
+		return false
+	return _hand.chunks_left() == BossPosture.CHUNKS or Vector2(ball.x - source.x, ball.z - source.z).length() < COMING_M
+
+
+func touch_hand(ball: Vector3) -> void:
+	if active and not _crashing and is_instance_valid(_hand) and _carry.seconds_left() > 0.0:
+		_deliver(ball, _hand.global_position)
+
+
+func _deliver(ball: Vector3, at: Vector3) -> void:
+	var top: Vector3 = _hand.global_position
+	var last := destination == _center
+	if last:
+		_ahead = _onward if (ball - _center).dot(_onward) < 0.0 else -_onward
+		_hand.mount_driver.pull_down_to(_hand, _center + _ahead * CRASH_M + _drift_free_side() * (GAP + pull_beside_m))
+	else:
+		_hand.mount_driver.pull_down_to(_hand, _in_view(ball))
+	if not _hand.receive_strike():
+		return
+	_carry.spend()
+	bolt.emit(ball, at)
+	if _hand.fleet != null:
+		_hand.fleet.discover("bolt_home", at)
+	if at != top:
+		bolt.emit(at, top)
+	_crashing = is_instance_valid(_hand) and _hand.mount_driver.phase == "knocked"
+	if last:
+		_break_spire(top)
+	if _crashing:
+		_show_feet()
+	else:
+		_after_hit()
+
+
+# Ahead of the ball and beside its line, on the side the hand comes from, so it neither crosses the ball's way nor
+# lies in it.
+func _in_view(ball: Vector3) -> Vector3:
+	var travel: Vector3 = _hand.target.planar_velocity()
+	var toward: Vector3 = (destination if destination.is_finite() else _hand.global_position) - ball
+	var way := travel if travel.length() > 1.0 else Vector3(toward.x, 0.0, toward.z)
+	way = way.normalized() if way.length() > 0.1 else _onward
+	return landing(ball, way, travel.length(), _hand.global_position, _center, pull_beside_m)
+
+
+# Off the spire and inside the rim, and never nearer to the ball's line than `aside`. The hand's own side comes first.
+static func landing(ball: Vector3, way: Vector3, speed: float, hand_at: Vector3, center: Vector3, aside: float) -> Vector3:
+	var beside := way.cross(Vector3.UP)
+	if beside.dot(hand_at - ball) < 0.0:
+		beside = -beside
+	var first := Vector3.INF
+	for side: Vector3 in [beside, -beside]:
+		var at := ball + way * (minf(speed, PULL_SPEED_MAX) * Mind.KNOCK_SECONDS + PULL_AHEAD_M) + side * aside
+		var out := Vector3(at.x - center.x, 0.0, at.z - center.z)
+		out = out.normalized() * clampf(out.length(), PULL_SPIRE_M, PULL_RIM_M) if out.length() > 0.1 else side * PULL_SPIRE_M
+		at = center + out
+		at += side * maxf(0.0, aside - (at - ball).dot(side))
+		if Vector2(at.x - center.x, at.z - center.z).length() >= PULL_SPIRE_M - 0.01:
+			return at
+		if not first.is_finite():
+			first = at
+	return first
+
+
+# The side of the lane the ball is not rolling towards.
+func _drift_free_side() -> Vector3:
+	var side := _ahead.cross(Vector3.UP)
+	return -side if side.dot(_hand.target.planar_velocity()) > 0.0 else side
+
+
+static func _inside(ball: Vector3, foot: Vector3, radius: float) -> bool:
+	var d := ball - foot
+	return d.y >= -2.0 and d.y <= 7.0 and d.x * d.x + d.z * d.z <= radius * radius
+
+
+func _after_hit() -> void:
+	_idle = 0.0
+	source = Vector3.INF
+	destination = Vector3.INF
+	if is_instance_valid(_hand):
+		_hand.mount_driver.waits = false
+	_show_feet()
+	if not active or not is_instance_valid(_hand):
+		return
+	if _hand.chunks_left() == 2:
+		_open_gap()
+
+
+func target() -> Vector3:
+	if not active or _crashing:
+		return Vector3.INF
+	# A crew can take the charge between hops. The old pickup is then dark.
+	return destination if _carry.seconds_left() > 0.0 else _carry.needle()
+
+
+func seeking_gap() -> bool:
+	return _split and target() == _center
+
+
+# The electrical contact stays at the centre. The visible marker leads
+# around the near corner first, including a landing outside a side post.
+func guide(ball: Vector3) -> Vector3:
+	if not seeking_gap():
+		return target()
+	var d := ball - _center
+	var x := absf(d.x)
+	if _lined_up or x <= GAP - 2.5:
+		return _center
+	var side := signf(d.x)
+	for foot in _feet:
+		var post := foot - _center
+		if post.x * side < GAP or d.z >= post.z + 14.0:
+			continue
+		if x > absf(post.x) + 3.0 and d.z < post.z + 7.5:
+			return foot + Vector3(side * 9, 0, 10.5)
+		if x > absf(post.x) - 6.0:
+			return foot + Vector3(-side * 12, 0, 10.5)
+	var end := _mouth if _mouth != 0.0 else (1.0 if d.z > 0.0 else -1.0)
+	var corner := side * maxf(GAP + 11.0, x) if absf(d.z) < 11.5 and x > GAP else 0.0
+	return _center + Vector3(corner, 0, end * 17.5)
+
+
+func _ring(at: Vector3) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var hoop := TorusMesh.new()
+	hoop.outer_radius = FOOT
+	hoop.inner_radius = FOOT - 1.2
+	ring.mesh = hoop
+	ring.material_override = Rig.paint(COLD)
+	add_child(ring)
+	ring.global_position = at + Vector3.UP * 0.35
+	ring.scale.y = RING_FLAT
+	return ring
+
+
+func _arrow(at: Vector3) -> Node3D:
+	var marker := Node3D.new()
+	add_child(marker)
+	marker.global_position = at
+	marker.visible = false
+	Rig.arrows(marker, SINK)
+	return marker
+
+
+func _retire(piece: Node3D) -> void:
+	_hidden.append(piece)
+	piece.hide()
+	_let_through(piece)
+
+
+func _let_through(piece: Node3D) -> void:
+	for shape: CollisionShape3D in piece.find_children("*", "CollisionShape3D", true, false):
+		if not shape.disabled:
+			_shapes.append(shape)
+			shape.set_deferred("disabled", true)
+	# The park's posts hold their solids on the body itself, not as nodes under it.
+	for body: StaticBody3D in piece.find_children("*", "StaticBody3D", true, false):
+		for id in body.get_shape_owners():
+			if not body.is_shape_owner_disabled(id) and not body.shape_owner_get_owner(id) is CollisionShape3D:
+				_solids.append({"body": body, "id": id})
+				body.shape_owner_set_disabled.call_deferred(id, true)
+
+
+func _open_gap() -> void:
+	_split = true
+	fracture.emit(_center)
+	if is_instance_valid(_rows) and is_instance_valid(_rows.landmark):
+		# Only the foot gives way. The spire above it stays.
+		var foot := _spire_piece("foot")
+		_let_through(_rows.landmark)
+		_retire(foot if foot != null else _rows.landmark)
+		_rig.cut_crack(FOOT_HIGH_M / CRACK_M)
+		for half in ["left", "right"]:
+			_shorten(_spire_piece(half))
+		if is_instance_valid(inside_foot):
+			_retire(inside_foot)
+		var stones := _spire_piece("detail2")
+		if stones != null:
+			_retire(stones)
+	for i in _shells.size():
+		var side := -1 if i % 2 == 0 else 1
+		var half := _block(Vector3(8, ROAD_M, 15), _center + Vector3(side * (GAP + 4.0), 19, 0))
+		_shells[i].reparent(half, false)
+		_shells[i].transform = Transform3D.IDENTITY
+		_shells[i].show()
+		(_halves if i < 2 else _slabs).append(half)
+	# The road waits under the ground until the end.
+	for slab in _slabs:
+		slab.collision_layer = 0
+		slab.hide()
+	_flash()
+
+
+# The rods that ran down over the foot end where the foot has gone.
+func _shorten(half: Node3D) -> void:
+	if not half is MeshInstance3D:
+		return
+	_whole[half] = half.mesh
+	var cut: float = FOOT_HIGH_M - half.position.y
+	Rig.reshape(half, func(at: Vector3): return Vector3(at.x, maxf(at.y, cut), at.z))
+
+
+func _spire_piece(part: String) -> Node3D:
+	return _rows.landmark.find_child("landmark_spire_" + part, true, false) if is_instance_valid(_rows) and is_instance_valid(_rows.landmark) else null
+
+
+func _block(size: Vector3, at: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collider.shape = shape
+	body.add_child(collider)
+	add_child(body)
+	body.global_position = at
+	return body
+
+
+func _in_lane(ball: Vector3) -> bool:
+	return _inside(ball, _center, LANE_M) and absf(ball.x - _center.x) <= GAP
+
+
+static func _way_out(map) -> Vector3:
+	var slots: Array = map.gate_slots if "gate_slots" in map else []
+	if slots.is_empty():
+		return Vector3.BACK
+	var gate: Vector2 = slots[slots.size() >> 1]["at"]
+	return Vector3(gate.x - map.beacon.x, 0, gate.y - map.beacon.y).normalized()
+
+
+# The last hit: the light runs up the crack, both halves of the spire lean apart from the lane outwards, and a post
+# that stands in the way out goes over with them. Nothing here touches the ball.
+func _break_spire(top: Vector3) -> void:
+	var face := _center - _ahead * 15.5
+	_rig.climb(top, face + Vector3.UP * 340.0)
+	fracture.emit(_center + Vector3.UP * 4.0)
+	for i in _halves.size():
+		var side := -1 if i == 0 else 1
+		_halves[i].collision_layer = 0
+		_hollow.append(_halves[i])
+		var edge := _center + Vector3(side * GAP, -1, 0)
+		_tip_over(_halves[i], edge, Vector3.BACK, -side * LEAN, LEAN_S)
+		_tip_over(_spire_piece("left" if side < 0 else "right"), edge, Vector3.BACK, -side * LEAN, LEAN_S)
+	var crack := _spire_piece("crack")
+	if crack != null:
+		_hidden.append(crack)
+	if not is_instance_valid(_rows):
+		return
+	for post in _rows.get_children():
+		if post in _hidden or not post.has_meta("park_recipe") or post == _rows.landmark:
+			continue
+		var way: Vector3 = post.global_position - _center
+		if way.dot(_ahead) > 0.0 and way.dot(_ahead) < FRONT_M and absf(way.dot(_ahead.cross(Vector3.UP))) < GAP + 6.0:
+			_let_through(post)
+			_tip_over(post, Vector3(post.global_position.x, _center.y - 3.0, post.global_position.z), Vector3.UP.cross(_ahead), PI * 0.5, TOPPLE_S)
+
+
+func _tip_over(piece: Node3D, edge: Vector3, axis: Vector3, angle: float, seconds: float) -> void:
+	if piece != null:
+		_tipping.append({"piece": piece, "stood": piece.global_transform, "edge": edge, "axis": axis, "angle": angle, "seconds": seconds, "age": 0.0})
+
+
+func _tip(delta: float) -> void:
+	for row in _tipping:
+		if row.age >= row.seconds or not is_instance_valid(row.piece):
+			continue
+		row.age = minf(row.age + delta, row.seconds)
+		var share: float = row.age / row.seconds
+		var turn := Transform3D(Basis(row.axis, row.angle * (1.0 - pow(1.0 - share, 2.0))), Vector3.ZERO)
+		row.piece.global_transform = Transform3D(Basis.IDENTITY, row.edge) * turn * Transform3D(Basis.IDENTITY, -row.edge) * row.stood
+
+
+# A leg stops a ball again once it has come to rest and none is in the room it stands in, so that none is ever shut in.
+func _harden(ball: Vector3) -> void:
+	for leg: StaticBody3D in _hollow.duplicate():
+		if _tipping.any(func(row): return row.piece == leg and row.age < row.seconds):
+			continue
+		var stone := leg.get_child(0) as CollisionShape3D
+		var off := (stone.global_transform.affine_inverse() * ball).abs() - (stone.shape as BoxShape3D).size * 0.5
+		if maxf(off.x, maxf(off.y, off.z)) > LEG_ROOM_M:
+			leg.collision_layer = 1
+			_hollow.erase(leg)
+
+
+func won() -> void:
+	if not active:
+		return
+	active = false
+	_carry.spend()
+	_carry.mark_perch(Vector3.INF)
+	for ring in _rings:
+		ring.hide()
+	for marker in _arrows:
+		marker.hide()
+	_gap_arrow.hide()
+	_beam.hide()
+	_rig.hide()
+	if _slabs.is_empty() or not is_instance_valid(_hand):
+		return
+	# The running face is local -Z. Bury its leading edge by 35 cm so a sphere coming off level ground cannot hit a step.
+	var along: float = (_hand.target.shown_position() - _center).dot(_ahead) + 23.0
+	_toe = _center + _ahead * maxf(along, ROAD_FROM_M)
+	_toe.y = _terrain.height(_toe.x, _toe.z) - 0.35
+	for slab in _slabs:
+		slab.show()
+	_rise = RISE_S
+	_raise(0.0)
+
+
+# The road heaves up out of the ground on its near edge, ahead of the ball.
+func _raise(delta: float) -> void:
+	_rise = maxf(0.0, _rise - delta)
+	var share := 1.0 - _rise / RISE_S
+	var axes := Basis.looking_at(-_ahead, Vector3.UP) * Basis(Vector3.RIGHT, lerpf(ROAD_FLAT, ROAD_UP, 1.0 - pow(1.0 - share, 2.0)))
+	var mid := _toe - axes * Vector3(0, -ROAD_M * 0.5, -7.5)
+	for i in _slabs.size():
+		_slabs[i].global_transform = Transform3D(axes, mid + axes.x * (-4.0 if i == 0 else 4.0))
+		if _rise == 0.0:
+			_slabs[i].collision_layer = 1
+	if _rise == 0.0:
+		fracture.emit(_toe)
+
+
+func restore() -> void:
+	active = false
+	_rise = 0.0
+	for row in _tipping:
+		if is_instance_valid(row.piece):
+			row.piece.global_transform = row.stood
+	_tipping.clear()
+	_hollow.clear()
+	for piece in _hidden:
+		if is_instance_valid(piece):
+			piece.show()
+			if piece == _spire_piece("crack") and piece is MeshInstance3D:
+				piece.material_override = null
+	for half: MeshInstance3D in _whole:
+		half.mesh = _whole[half]
+	_whole.clear()
+	for shape in _shapes:
+		if is_instance_valid(shape):
+			shape.set_deferred("disabled", false)
+	for solid in _solids:
+		if is_instance_valid(solid.body):
+			solid.body.shape_owner_set_disabled.call_deferred(solid.id, false)
+	_solids.clear()
+	for half in _halves + _slabs:
+		half.collision_layer = 0
+
+
+func _exit_tree() -> void:
+	# Detach the lenses and their surface overrides before their RIDs retire.
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = null
+		for i in mesh.get_surface_override_material_count():
+			mesh.set_surface_override_material(i, null)

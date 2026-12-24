@@ -17,6 +17,8 @@ import { isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { walkFiles } from "./lib/fs-walk.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { requireGodotBinary, resolveGodotBinary, scratchHomeEnv } from "./lib/godot-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
+import { give, heal, shelfFor, sweep, take } from "./import-store.mjs";
 
 export const DEFAULT_SKETCH = "sketches/core-loop";
 const STAMP = "scrapkeep-import.json";
@@ -652,6 +654,16 @@ export function ciImport(root, sketch = DEFAULT_SKETCH, options = {}) {
   return { clean: false, reason: "" };
 }
 
+// quirk: the store only saves time. Without it, or when it fails, Godot imports everything itself.
+function shareImports(move, sketchDir) {
+  try {
+    return move(sketchDir, shelfFor(requireGodotBinary()));
+  } catch (error) {
+    console.error(`import store: not used, ${error.message}`);
+    return null;
+  }
+}
+
 function main(argv) {
   const root =
     gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() }) ?? process.cwd();
@@ -674,8 +686,14 @@ function main(argv) {
     return result.ok ? 0 : 1;
   }
   if (verb === "import") {
+    const store = (move) => shareImports(move, path.join(root, sketch));
+    const taken = store(take)?.taken ?? 0;
+    if (taken) console.log(`import store: took ${taken} finished imports from other checkouts`);
+    store(heal);
     const { passes } = importSketch(root, sketch, { doublePass });
     const state = writeImportStamp(root, sketch);
+    store(give);
+    store((_, shelf) => sweep(shelf));
     console.log(
       `imported ${sketch} in ${passes} pass${passes === 1 ? "" : "es"} and stamped tree ${state.tree?.slice(0, 9)} (HEAD ${state.head?.slice(0, 9)})`,
     );
@@ -700,6 +718,9 @@ function main(argv) {
 }
 
 if (isMain(import.meta.url)) {
+  if (process.argv[2] === "import") {
+    await enterQueue({ cores: CORES.import, kind: "import", label: "import" });
+  }
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {

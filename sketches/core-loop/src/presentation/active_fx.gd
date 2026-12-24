@@ -1,14 +1,20 @@
 extends Node3D
 
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Field := preload("res://src/build/element_field.gd")
 const Relay := preload("res://src/presentation/active_fx_relay.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
+const OwnFx := preload("res://src/presentation/own_fx.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+
+## The vanes' leap reached a machine.
+signal landed(target: Node3D)
 
 const TINTS := {"arc": Color("28f6db"), "frost": Color("57afff"), "heat": Color("ff5434"), "kinetic": Color("ffae38")}
 const HINGES := {"arc": 0.38, "frost": -0.16, "heat": -0.32, "kinetic": 0.20}
@@ -25,6 +31,8 @@ const CASTS := {
 const SOCKETS := [0.45, 0.04, -0.37]
 const CAST_TIME := 0.46
 const PULSE_TIME := 0.32
+# Quiet between hits: one bolt flight at most in this long; other strikes keep their contact.
+const RELAY_REST := 0.7
 const WINDUP := 0.10
 const RECOVERY := 0.38
 const HIT_FORMS := {
@@ -105,10 +113,13 @@ var _age := 0.0
 var _surge := 0.0
 var _clock := 0.0
 var _fused_until := 0.0
+var _relay_ready := 0.0
 var _refresh := 0.0
 var _idle_bank: Array
 var _idle_intensity := -1.0
 var _settle_at := 0.0
+# A hand-built ball shows a vane only while it kicks, so the outline stays a ball.
+var _tucked := false
 
 
 static func _vane_material() -> ShaderMaterial:
@@ -166,6 +177,7 @@ func _reset(_reason: String) -> void:
 	_bank = []
 	_idle_bank = []
 	_settle_at = 0.0
+	_relay_ready = 0.0
 	_cast = []
 	_charge.clear()
 	_resonance.clear()
@@ -221,9 +233,12 @@ func sync_loadout() -> void:
 	var run = ctx.run
 	_bank = loadout(ctx.build.active_synergies(), run.panels, run.parts, run.relics)
 	_refresh = 0.20
+	_tucked = CraftBall.worn_in(ctx)
 
 
 func _on_active(id: String, _at: Vector3, _count: int) -> void:
+	# A cast the player pressed for shows its own bolt, however soon after the last one.
+	_relay_ready = 0.0
 	_cast = CASTS.get(id, [])
 	_cast_left = CAST_TIME
 	if not _cast.is_empty() and not _relaying():
@@ -257,11 +272,15 @@ func _on_struck(target: Node3D, kind: String, _force: float) -> void:
 
 
 func _contact(kind: String, form: String, target: Node3D, at: Vector3) -> void:
-	if MotionPrefs.reduced_motion:
+	if MotionPrefs.reduced_motion or DullHit.futile(ctx, target):
 		return
 	if not _relaying():
+		if _clock < _relay_ready or OwnFx.hushed() or OwnFx.moment_rank() > 1:
+			return
+		_relay_ready = _clock + RELAY_REST
 		if _relay == null:
 			_relay = Relay.new()
+			_relay.landed.connect(func(reached: Node3D): landed.emit(reached))
 			add_child(_relay)
 		if form != _form or _age >= WINDUP:
 			_arm(form, at)
@@ -366,8 +385,6 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 				vane.mesh = Gear.vane_mesh(enamel)
 				vane.set_instance_shader_parameter(&"enamel", TINTS[enamel])
 				vane.set_instance_shader_parameter(&"motif", Vector2(hinge_angle, Field.WAVE_FORMS[enamel]))
-			if not vane.visible:
-				vane.visible = true
 			var pull := wind * motion
 			var fire := kick * motion
 			var length := 0.56 - 0.06 * slot - 0.22 * pull + 1.54 * fire
@@ -378,6 +395,7 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 			var pose := Transform3D(pivot * Basis.from_scale(scale_vane), mount * hinge).scaled(mirror)
 			if vane.transform != pose:
 				vane.transform = pose
+			vane.visible = not _tucked or wind + kick > 0.0
 			var light := maxf(power, maxf(wind, kick))
 			var drive := Vector4(_clock if fire > 0.0 else 0.0, fire, light, intensity)
 			if _drives[socket] != drive:

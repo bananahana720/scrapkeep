@@ -4,6 +4,7 @@ const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
@@ -23,6 +24,8 @@ const ROWS := {
 }
 
 
+const BASALT_RIDES := ["lava_wash", "lava_wash_short", "gallery_wash", "drift_wash",
+	"tube_mouth_lip", "great_room_deck", "lava_tube_run"]
 const CINDER_LINER := {"map": "w2_cinder_slag", "metres": 9.0, "tint": Color(1.60, 1.72, 1.86)}
 const STONE_FINISHES := {
 	"lava_channel": CINDER_LINER,
@@ -37,6 +40,17 @@ static func slot_material(slot_name: String, mesh_name := "") -> Material:
 	if not is_slot_role(slot_name):
 		push_error("recipe_props: '%s' is not a material slot role" % slot_name)
 		return null
+	if slot_name == "enamel" and mesh_name in BASALT_RIDES:
+		if mesh_name == "drift_wash":
+			return PropMeshes.cached_material("dig:basalt_drift", func() -> Material:
+				var mat := ShaderMaterial.new()
+				mat.shader = load("res://assets/park/basalt_rides.gdshader")
+				mat.set_shader_parameter("drift_picks", true)
+				return mat)
+		return PropMeshes.cached_material("dig:basalt_rides", func() -> Material:
+			var mat := ShaderMaterial.new()
+			mat.shader = load("res://assets/park/basalt_rides.gdshader")
+			return mat)
 	var source := load(String(MaterialSlots.row(slot_name)["path"])) as Material
 	if source is BaseMaterial3D and not mesh_name.is_empty():
 		for prefix in STONE_FINISHES:
@@ -82,6 +96,10 @@ static func _dig_stone(source: BaseMaterial3D, prefix: String) -> Material:
 		mat.uv1_triplanar = true
 		mat.uv1_scale = Vector3.ONE / float(finish.metres)
 		return mat)
+
+
+static func dress_rock(root: Node) -> void:
+	WorldSurface.dress(root)
 
 
 static func is_slot_role(slot_name: String) -> bool:

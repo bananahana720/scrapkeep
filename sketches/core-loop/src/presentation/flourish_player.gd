@@ -13,6 +13,7 @@ const CrestMark := preload("res://src/core/crest_mark.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 const LAYER := 39
 const SKIP_GRACE := 1.5
@@ -21,13 +22,19 @@ const MAX_QUEUED := 3
 const QUEUE_WAIT := 6.0
 const PLAY_ACTIONS := ["cl_forward", "cl_back", "cl_left", "cl_right", "cl_jump", "cl_boost", "cl_haul", "cl_fire", "cl_harpoon"]
 const AVOID_GROUP := "flourish_avoid"
+const SPEECH_KEEP_CLEAR_GROUP := "speech_keep_clear"
+# A caption that waits for the gates comes back only when they are this far from it.
+const GATE_BACK := 24.0
 const AVOID_GAP := 12.0
-const FACT_KINDS := ["card", "caption", "panels", "stamp", "inset"]
-const WRITTEN := ["card", "caption", "panels"]
-const HOLDS_VOICES := ["card", "caption", "panels", "stamp"]
+const FACT_KINDS := ["card", "caption", "stamp", "inset"]
+const WRITTEN := ["card", "caption"]
+const HOLDS_VOICES := ["card", "caption", "stamp"]
+const SLOT := "flourish"
+const NO_TICKET := ".no_ticket"
+# A win's beats move on at any key, driving keys included.
+const WIN_BEATS := ["rout", "sign_on"]
 const INK := Color("17141a")
 const PAPER := Color("f3ecdc")
-const CAPTION_FILL := Color("fff6c9")
 const SFX_FILL := Color("ffd23f")
 const COLUMN_X := 0.03
 const COLUMN_WIDTH := 0.30
@@ -53,6 +60,10 @@ var _wall := 0.0
 var run_seed := 0
 var played: Array = []
 var hold_intro := Callable()
+# Told the plate's rects and whether it is already waiting: true while play is behind them.
+var in_the_way := Callable()
+var _card_waiting := false
+var _waited := 0.0
 
 var _pieces: Array = []
 var _started: Array[bool] = []
@@ -60,6 +71,9 @@ var _live: Array = []
 var _anchors := {}
 var _queue: Array = []
 var _seen_key := ""
+var _wait := 0.0
+# This playing draws no ticket: see `no_ticket_first_time` in flourish_rows.gd.
+var _ticketless := false
 var _layer: CanvasLayer
 var _overlay: Control
 var _lines: Control
@@ -70,12 +84,18 @@ func setup(ctx_ref) -> void:
 	name = "FlourishPlayer"
 	add_to_group(PlayerFx.KEEP_GROUP)
 	add_to_group(PlayerFx.FLOURISH_GROUP)
+	add_to_group(ScreenCards.GROUP)
 	ctx = ctx_ref
 	if ctx != null and ctx.get("events") != null:
 		ctx.events.achievement_earned.connect(func(earned: String):
 			if earned == "patch_spliced":
 				play("patch_sign_on"))
+		ctx.events.player_hit.connect(func(_amount: float, _source: String): _drop_introduction())
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if _busy() != null:
+		_busy().lost.connect(func(key: String):
+			if key == SLOT:
+				_layer.visible = false)
 	_layer = CanvasLayer.new()
 	_layer.name = "Flourish"
 	_layer.layer = LAYER
@@ -175,17 +195,27 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	var profile = _profile() if form == "" else null
 	var key: String = Rows.SEEN_PREFIX + row_id
 	short = form == "short" or (profile != null and profile.is_seen(key))
-	_seen_key = key if profile != null and not short else ""
+	_ticketless = profile != null and not short and Rows.row(row_id).get("no_ticket_first_time", false) \
+		and not profile.is_seen(key + NO_TICKET)
+	# A ticket nobody was shown is not seen: it comes in full the next time.
+	_seen_key = key if profile != null and not short and not _ticketless else ""
+	if _ticketless:
+		_mark_seen(key + NO_TICKET)
 	for entry in _live.duplicate():
 		_drop(entry)
 	_clear_lines()
-	_pieces = Rows.resolve(row_id, short, run_seed)
+	var cage = anchors.get("cage")
+	var way: String = cage.story_way() if is_instance_valid(cage) and cage.has_method("story_way") else ""
+	_pieces = Rows.resolve(row_id, short, run_seed, way)
 	_started.clear()
 	_started.resize(_pieces.size())
 	_started.fill(false)
 	_anchors = anchors
 	clock = 0.0
 	_wall = 0.0
+	_wait = Rows.wait(row_id)
+	_waited = 0.0
+	_free_card()
 	playing = true
 	set_process(true)
 	started.emit(row_id)
@@ -203,12 +233,92 @@ func _profile():
 
 
 func _process(delta: float) -> void:
-	if playing and _sync_layer():
+	if not playing:
+		return
+	if _sync_layer():
+		_waited = 0.0
 		_advance(delta)
+	elif _card_waiting:
+		# Words held back this long are about a moment that has passed.
+		_waited += delta
+		if _waited > QUEUE_WAIT:
+			_finish("expired")
+
+
+func _busy():
+	return ctx.get("screen_busy") if ctx != null else null
+
+
+# The row's words are the screen's one card while it is speaking (screen_busy.gd).
+func _has_card() -> bool:
+	var busy = _busy()
+	if busy == null or not reading():
+		return true
+	var row := Rows.row(id)
+	var on := String(row.get("on", ""))
+	# STAGE, STORY, BOSS and VICTORY in ScreenBusy.Rank; a crew line or a phase line is a LINE.
+	var rank: int = busy.Rank.LINE
+	if on == "rout":
+		rank = busy.Rank.VICTORY
+	elif on == "arrival":
+		rank = busy.Rank.BOSS
+	elif on in ["sign_on", "rescue", "handoff"] or row.has("pilot"):
+		rank = busy.Rank.STORY
+	elif on in ["warden_reveal", "stage_clear", "world_clear"]:
+		rank = busy.Rank.STAGE
+	return busy.claim(SLOT, rank)
+
+
+func _free_card() -> void:
+	var busy = _busy()
+	if busy != null:
+		busy.done(SLOT)
+
+
+func _introducing() -> bool:
+	return id.ends_with("warden_reveal") or String(Rows.row(id).get("on", "")) == "arrival"
+
+
+# The fight has reached the player: a boss's name card is not read after that.
+func _drop_introduction() -> void:
+	if not playing or not _introducing():
+		return
+	for i in _pieces.size():
+		if String(_pieces[i].kind) == "card":
+			_started[i] = true
+	for entry in _live.duplicate():
+		if String(entry.piece.kind) == "card":
+			_drop(entry)
+
+
+# A boss's name plate never hides the ball or the thing to hit: it waits.
+func _covers_play() -> bool:
+	if not in_the_way.is_valid() or not _introducing():
+		return false
+	var plates: Array[Rect2] = []
+	for entry in _live:
+		if String(entry.piece.kind) != "sfx_word" and is_instance_valid(entry.node) and entry.node is Control:
+			plates.append(entry.node.get_global_rect())
+	return in_the_way.call(plates, _card_waiting)
+
+
+# The player chooses by the gates' own words: a crew line over them waits.
+func _covers_gates() -> bool:
+	if not is_inside_tree():
+		return false
+	var grow := GATE_BACK if _card_waiting else 0.0
+	for node in get_tree().get_nodes_in_group(SPEECH_KEEP_CLEAR_GROUP):
+		for kept: Rect2 in node.keep_clear_rects():
+			for entry in _live:
+				if is_instance_valid(entry.node) and entry.node is Control and String(entry.piece.kind) != "sfx_word" and entry.node.get_global_rect().grow(grow).intersects(kept):
+					return true
+	return false
 
 
 func _sync_layer() -> bool:
 	var paused := (is_inside_tree() and get_tree().paused) or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
+	_card_waiting = not paused and (not _has_card() or _covers_play() or _covers_gates())
+	paused = paused or _card_waiting
 	if _layer.visible == paused:
 		_layer.visible = not paused
 		# _start builds the ticket at time zero, while Drive can still hold it
@@ -221,15 +331,15 @@ func _sync_layer() -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if skippable() and not get_tree().paused and skips(event) and not _play_verb(event):
+	if skippable() and not get_tree().paused and skips(event) and (String(Rows.row(id).get("on", "")) in WIN_BEATS or not play_verb(event)):
 		skip()
 
 
 func skippable() -> bool:
-	return playing and _wall >= SKIP_GRACE
+	return playing and _wall >= SKIP_GRACE and not bool(Rows.row(id).get("play_out", false))
 
 
-func _play_verb(event: InputEvent) -> bool:
+static func play_verb(event: InputEvent) -> bool:
 	for action in PLAY_ACTIONS:
 		if InputMap.has_action(action) and InputMap.event_is_action(event, action):
 			return true
@@ -256,6 +366,13 @@ func advance(delta: float) -> void:
 
 
 func _advance(delta: float) -> void:
+	# What is queued behind a row that holds back does not grow old meanwhile.
+	if _wait > 0.0:
+		_wait -= delta
+		if _wait > 0.0:
+			return
+		delta = -_wait
+		_wait = 0.0
 	clock += delta
 	_wall += delta / maxf(Engine.time_scale, 0.01)
 	for entry in _queue:
@@ -270,7 +387,7 @@ func _advance(delta: float) -> void:
 				continue
 			if not _started[i] and clock >= float(piece.at):
 				_started[i] = true
-				var node := _build(piece)
+				var node := _build(piece) if not (_ticketless and piece.get("slot", "") == "ticket") else null
 				if node != null:
 					node.set_meta("flourish_kind", String(piece.kind))
 					_live.append({"piece": piece, "node": node, "end": float(piece.at) + float(piece["for"])})
@@ -288,8 +405,8 @@ func _advance(delta: float) -> void:
 			if entry.node.position != at:
 				entry.node.position = at
 				_yield_words(entry.node)
-		elif String(entry.piece.kind) == "panels":
-			_reveal_panels(entry)
+	if not reading():
+		_free_card()
 	if _lines != null and String(_lines.get("mode")) != "":
 		_lines.queue_redraw()
 
@@ -302,6 +419,7 @@ func _finish(cut: String, next := true) -> void:
 	_seen_key = ""
 	played.append(record)
 	playing = false
+	_free_card()
 	set_process(false)
 	for entry in _live.duplicate():
 		_drop(entry)
@@ -403,13 +521,11 @@ func _build(piece: Dictionary) -> Node:
 		return _ticket(piece)
 	match String(piece.kind):
 		"card":
-			return _card(piece.card, String(piece.get("slot", "left_top")), String(piece.get("accent", "")))
+			return _card(piece.card, String(piece.get("slot", "left_top")))
 		"stamp":
 			return _stamp(piece)
 		"caption":
 			return _caption(String(piece.text), String(piece.get("slot", "left_top")))
-		"panels":
-			return _panels(piece.texts)
 		"sfx_word":
 			var label := _label(String(piece.text), int(72 * _scale()), SFX_FILL, int(10 * _scale()))
 			label.name = "FlourishWord"
@@ -527,72 +643,43 @@ func _ticket_tab(text: String, size: int, fill: Color, ink := INK) -> PanelConta
 	return tab
 
 
-func _card(card: Array, slot: String, accent := "") -> Control:
+# The same dark steel plate the boss wears at the top of the screen.
+func _steel() -> PanelContainer:
+	var panel := _panel(Palette.STEEL_PLATE, 1)
+	var plate := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	plate.border_color = Palette.STEEL_RIM
+	plate.set_border_width_all(1)
+	plate.set_corner_radius_all(4)
+	plate.shadow_offset = Vector2.ZERO
+	plate.shadow_size = 2
+	return panel
+
+
+func _card(card: Array, slot: String) -> Control:
 	var s := _scale()
-	var panel := _panel(Palette.CHARCOAL.lerp(Palette.COPPER, 0.12), 3)
-	var rim := panel.get_theme_stylebox("panel") as StyleBoxFlat
-	rim.border_color = Palette.BRASS
+	var panel := _steel()
 	panel.name = "FlourishCard"
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", int(3 * s))
-	if accent != "":
-		var frame := HBoxContainer.new()
-		frame.add_theme_constant_override("separation", int(10 * s))
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var bar := ColorRect.new()
-		bar.color = _colour(accent)
-		bar.custom_minimum_size = Vector2(maxf(4.0, 6.0 * s), 0.0)
-		bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		frame.add_child(bar)
-		frame.add_child(column)
-		panel.add_child(frame)
-	else:
-		panel.add_child(column)
+	column.add_theme_constant_override("separation", int(2 * s))
+	panel.add_child(column)
 	column.add_child(_label(String(card[0]), int(40 * s), Palette.LEDGER_CREAM))
 	if card.size() > 1:
-		column.add_child(_label(String(card[1]).to_upper(), maxi(WordBudget.CAPTION_MIN_PX, int(16 * s)), Palette.AMBER))
-	for i in range(2, card.size() - 1, 2):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", int(10 * s))
-		row.add_child(_label(String(card[i]), maxi(WordBudget.CAPTION_MIN_PX, int(21 * s)), Palette.SAND))
-		row.add_child(_label(String(card[i + 1]), maxi(WordBudget.CAPTION_MIN_PX, int(21 * s)), Palette.LEDGER_CREAM))
-		column.add_child(row)
+		column.add_child(_label(String(card[1]), maxi(WordBudget.CAPTION_MIN_PX, int(22 * s)), Palette.STEEL_QUIET))
 	_overlay.add_child(panel)
-	var at := _column_at(slot)
-	at.x = _screen().x * 0.30
-	_seat(panel, at)
+	_seat(panel, _column_at(slot))
 	_pop(panel, 1.12, 0.0)
 	return panel
 
 
 func _caption(text: String, slot: String) -> Control:
-	var panel := _panel(CAPTION_FILL, 3)
-	panel.name = "FlourishCaption"
-	panel.add_child(_wrapped(text, int(22 * _scale())))
-	_overlay.add_child(panel)
-	_seat(panel, _column_at(slot))
-	_pop(panel, 1.06)
-	return panel
-
-
-func _panels(texts: Array) -> Control:
-	var s := _scale()
-	var strip := VBoxContainer.new()
-	strip.name = "FlourishPanels"
-	strip.add_theme_constant_override("separation", int(10 * s))
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_overlay.add_child(strip)
-	for i in texts.size():
-		var panel := _panel(PAPER if i < texts.size() - 1 else CAPTION_FILL, 4)
-		panel.name = "Panel%d" % i
-		panel.add_child(_wrapped(String(texts[i]), int(22 * s)))
-		panel.rotation_degrees = [-1.5, 1.0, -0.5][i % 3]
-		strip.add_child(panel)
-		if i > 0 and not reduced_motion:
-			panel.modulate.a = 0.0
-	_seat(strip, _column_at("left_top"))
-	return strip
+	var line := _wrapped(text, maxi(WordBudget.CAPTION_MIN_PX, int(24 * _scale())))
+	line.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
+	var plate := _steel()
+	plate.name = "FlourishCaption"
+	plate.add_child(line)
+	_overlay.add_child(plate)
+	_seat(plate, _column_at(slot))
+	return plate
 
 
 func _anchor(name: String) -> Node3D:
@@ -704,13 +791,6 @@ func _crew_badge(pilot: String, caption: String, colour: Color) -> Control:
 	return badge
 
 
-func _reveal_panels(entry: Dictionary) -> void:
-	var strip: Control = entry.node
-	for i in strip.get_child_count():
-		if clock >= float(entry.piece.at) + Rows.PANEL_STEP * i:
-			strip.get_child(i).modulate.a = 1.0
-
-
 func _avoid_rects() -> Array:
 	var out: Array = []
 	if not is_inside_tree():
@@ -767,6 +847,10 @@ func keep_clear_rects() -> Array[Rect2]:
 		if node.is_visible_in_tree():
 			out.append(node.get_global_rect())
 	return out
+
+
+func card_rects() -> Array[Rect2]:
+	return keep_clear_rects()
 
 
 func word_rects(exclude = null) -> Array[Rect2]:

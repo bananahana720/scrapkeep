@@ -289,6 +289,8 @@ func _run() -> void:
 	var ordinary: float = DamageRule.ordinary(LandingBook.hit_share(run.stage))
 	_combat._on_player_hit(20.0, Vector3.ZERO, "test")
 	var after_small: float = run.hp
+	# The field books one ordinary hit per gap. Let the second strike land.
+	await _sim(float(LandingBook.row().gap))
 	run.hp = 1.5
 	_combat._on_player_hit(500.0, Vector3.ZERO, "test")
 	_t.eq("27 damage taken is x0.2 and health floors at 1", [after_small, run.hp], [50.0 - ordinary * 0.2, 1.0])

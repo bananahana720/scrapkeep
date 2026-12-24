@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
@@ -170,18 +171,18 @@ func _threaded_mode() -> bool:
 func _poll_scene_loads() -> void:
 	for kind in _loading_scenes.keys():
 		var path := String(_loading_scenes[kind])
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_scenes[kind] = ResourceLoader.load_threaded_get(path)
+			_scenes[kind] = BackgroundLoads.take(path)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(path)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_scenes.erase(kind)
 
 
-func _settle_scene_loads() -> void:
+func _drop_scene_loads() -> void:
 	for kind in _loading_scenes.keys():
-		var path := String(_loading_scenes[kind])
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_scenes[kind] = ResourceLoader.load_threaded_get(path)
+		BackgroundLoads.drop(String(_loading_scenes[kind]))
 	_loading_scenes.clear()
 
 
@@ -193,7 +194,7 @@ func _cancel_plan() -> void:
 
 func _exit_tree() -> void:
 	_cancel_plan()
-	_settle_scene_loads()
+	_drop_scene_loads()
 	StageReaper.flush(self)
 
 
@@ -232,8 +233,8 @@ func _begin_plan(stage: int) -> AmbientHomes.Planner:
 		if models.has(id) or ResourceLoader.exists(mpath):
 			kinds.append(id)
 			if _threaded_mode() and not AppShell.headless() and not models.has(id) and not _scenes.has(id) and not _loading_scenes.has(id):
-				if ResourceLoader.load_threaded_request(mpath) == OK:
-					_loading_scenes[id] = mpath
+				BackgroundLoads.request(mpath)
+				_loading_scenes[id] = mpath
 	if kinds.is_empty():
 		return null
 	_ground = ctx.terrain.ground_callable(stage)
@@ -502,11 +503,13 @@ func _make(kind: String) -> Node3D:
 	var path: String = AmbientKinds.row(kind)["model"]
 	if not _scenes.has(kind):
 		if _loading_scenes.has(kind):
-			var status := ResourceLoader.load_threaded_get_status(path)
+			var status := BackgroundLoads.status(path)
 			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return null
 			_loading_scenes.erase(kind)
-			_scenes[kind] = ResourceLoader.load_threaded_get(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+			_scenes[kind] = BackgroundLoads.take(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+			if status == ResourceLoader.THREAD_LOAD_FAILED:
+				BackgroundLoads.drop(path)
 		else:
 			_scenes[kind] = models.get(kind, load(path) if ResourceLoader.exists(path) else null)
 	var scene: PackedScene = _scenes[kind]

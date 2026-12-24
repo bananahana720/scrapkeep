@@ -44,7 +44,7 @@ var _row_left: Array = []
 var _waiting: Array = []
 
 
-func setup(ctx_ref, audio_ref) -> void:
+func setup(ctx_ref, audio_ref, vfx_ref = null) -> void:
 	ctx = ctx_ref
 	audio = audio_ref
 	name = "PanelFx"
@@ -54,6 +54,8 @@ func setup(ctx_ref, audio_ref) -> void:
 	var vanes := ActiveFx.new()
 	add_child(vanes)
 	vanes.setup(ctx)
+	if vfx_ref != null:
+		vanes.landed.connect(vfx_ref.landing_ring)
 
 
 func _on_run_started(_class_id: String) -> void:
@@ -149,8 +151,8 @@ static func pop_words(pop: Array) -> String:
 	var n := _count(pop)
 	if n == 1:
 		return Panels.pop_text(pop[0])
-	var noun: String = String(Panels.row(pop[0]).get("noun", "")).to_upper() if pop[0] != "" else ""
-	return "+%d %s" % [n, noun if noun != "" else MIXED_NOUN]
+	var words: String = Panels.pop_text(pop[0]) if pop[0] != "" else ""
+	return "%s X%d" % [words, n] if words != "" else "+%d %s" % [n, MIXED_NOUN]
 
 
 func _release() -> void:

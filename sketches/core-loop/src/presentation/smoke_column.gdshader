@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://assets/shaders/far_depth.gdshaderinc"
+
 uniform sampler2D erosion : filter_linear_mipmap, repeat_enable;
 uniform vec4 shade : source_color;
 uniform vec4 light_side : source_color;
@@ -9,6 +11,11 @@ uniform vec3 to_sun;
 uniform vec3 wind;
 uniform vec3 rise;
 uniform float width;
+// Where it starts beside the axis, how wide, how much closer the billows follow each other there, and how high it is in full view.
+uniform vec3 tip = vec3(0.0);
+uniform float neck = 14.0;
+uniform float crowd = 1.0;
+uniform float shown = 0.05;
 uniform float surge;
 uniform float heat;
 uniform float travel;
@@ -27,28 +34,24 @@ varying float steam;
 
 void vertex() {
 	// Each quad rides the same bent centreline. Face the whole eye, including from below.
-	float h = fract(VERTEX.y + travel);
+	float h = pow(fract(VERTEX.y + travel), crowd);
 	float seed = UV2.x;
 	float growth = sqrt(h);
-	float spread = (14.0 + growth * 51.0) * width * (1.0 + pressure * surge);
-	vec3 centre = rise * h + wind * h * h;
+	float spread = (neck + growth * 51.0) * width * (1.0 + pressure * surge);
+	vec3 centre = rise * h + wind * h * h + tip * (1.0 - h);
 	centre.xz += vec2(sin(h * 14.0 + seed), cos(h * 11.0 - seed)) * spread * 0.34;
 	centre += (wind * (0.38 + 0.36 * h) + vec3(0.0, 72.0, 0.0)) * motion * release;
 	float radius = spread * (0.74 + 0.43 * UV2.y);
 	vec4 eye = MODELVIEW_MATRIX * vec4(centre, 1.0);
 	eye.xy += VERTEX.xz * 2.0 * radius * length(MODEL_MATRIX[0].xyz);
-	POSITION = PROJECTION_MATRIX * eye;
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	POSITION.z = POSITION.w * 0.999999;
-#else
-	POSITION.z = 0.0;
-#endif
+	// True depth, so the land behind it stays behind it.
+	POSITION = far_place(eye, PROJECTION_MATRIX);
 	light_dir = mat3(VIEW_MATRIX) * to_sun;
 	offset = vec2(seed + sin(h * 6.0 + seed) * 0.09, UV2.y - h * 0.43);
 	warmth = 1.0 - smoothstep(0.02, mix(0.26, 0.105 + 0.05 * pressure, heat), h);
 	steam = smoothstep(h, h + 0.14, release * 2.7);
 	charged = smoothstep(0.18, 0.5, h) * (1.0 - smoothstep(0.5, 0.85, h));
-	opacity = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.47, 1.0, h));
+	opacity = smoothstep(0.0, shown, h) * (1.0 - smoothstep(0.47, 1.0, h));
 	opacity *= smoothstep(release * 0.75 - 0.12, release * 0.75 + 0.08, h);
 }
 

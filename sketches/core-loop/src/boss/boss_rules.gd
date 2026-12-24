@@ -1,5 +1,7 @@
 extends RefCounted
 
+const QUIET_HITS := preload("res://src/core/hit_marks.gd").QUIET
+
 const POSTURE := {"curve": 2.0, "ram_shatters": false, "mult_max": 1.5}
 const MAX_HP := 4.0
 const MIND_FAMILIES := ["lane", "split_lane", "rush", "plate"]
@@ -28,17 +30,25 @@ const INTRO_SECONDS := 3.0
 const HULL_PLATING := 110.0
 const CLASH_PUNCH := 150.0
 const CLASH_STUN := 2.0
-const WALL_STUN := 3.0
+# A ball that saw the crash from the far bank rolls 40 m to him inside this window.
+const WALL_STUN := 3.6
+# Slag keeps this far from him while he is open, and his next lane waits until he has shut.
+const OPEN_DRY_R := 14.0
+const SHUT_BEAT := 0.5
+const REBUFF_GAP := 0.8
 const CAP_MULT := 1.5
 const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const CAP_KINDS := ["stomp", "slam"]
 const CAP_REACH := 2.6
 const OPEN_PLATING := 0.01
-const SCOOTER_TOUCH := 3.5
+# The sand ring where he will land. Catching him is a contact, never a radius.
+const SCOOTER_LANDING := 3.5
 const ABOVE := 1.2
 
 const CRANE_PERIOD := 3.4
 const CRANE_WARN := 1.4
+# From the moment one lane is clear until the other bar strikes.
+const CRANE_BREATH := 1.5
 const CRANE_SWEEP := 1.2
 const CRANE_SPAN := 1.3962634
 const CRANE_BAND := Vector2(3.0, 20.0)
@@ -56,6 +66,9 @@ const PICKUP_LIFE := 12.0
 const SPILL_PILES := 6
 const SPILL_AHEAD := 9.0
 const SPILL_SIDE := 4.5
+# With no sweep to answer for this long he shakes a hanging load loose and sweeps with the free crane.
+const SHAKE_AFTER := 6.0
+const SHAKE_TELL := 1.0
 const CIRCLE_SPEED := 4.0
 const CIRCLE_RADIUS := 16.0
 
@@ -77,11 +90,21 @@ const DRONE_SIDE := 9.0
 const DRONE_CLEAR := 8.0
 const DRONE_WAIT := 3.0
 
-const CHARGE_WARN := 1.4
-const CHARGE_SPEED := 24.0
+# The head of every warning: he aims, and the empty mark slides. What is left of it is the player's.
+const AIM_SECONDS := 0.5
+# A ball at full speed sees the finished mark for this long. A shorter warning comes off the aim.
+const FAST_SEES := 0.9
+
+const CHARGE_WARN := 1.6
+const CHARGE_SPEED := 30.0
 const CHARGE_OVERSHOOT := 10.0
 const CHARGE_RECOVER := 1.0
-const CHARGE_REST := 1.0
+const CHARGE_REST := 1.4
+const CHARGE_HOLD := 0.8
+const CHARGE_SIDLE := 7.0
+const CHARGE_BRAKE := 25.0
+# Hull and ball together. With less room than this in front of the wall he stops dead at the ball.
+const CHARGE_PASS := 16.0
 const CHARGE_SHOVE_SIDE := 12.0
 const CHARGE_SHOVE_UP := 9.0
 const CHARGE_GRACE := 1.0
@@ -99,8 +122,28 @@ const SCOOTER_SLOW := 0.75
 const SCOOTER_SLOW_SECONDS := 1.5
 const SCOOTER_MIN_SPEED := 5.0
 const SCOOTER_RING := 52.0
+# He sees a blocked way this far ahead and spins about.
+const SCOOTER_STOP := 5.0
+# A ball slower than RUSH_SLOW for RUSH_AFTER seconds is charged on the scooter.
+const RUSH_SLOW := 6.0
+const RUSH_AFTER := 4.0
+const RUSH_BRAKE := 30.0
+const RUSH_SPEED := 30.0
+const RUSH_RAM := 8.0
+const RUSH_BACK := 14.0
+const RUSH_SEEK := 24.0
+const RUSH_PAST := 6.0
+const RUSH_REACH := 3.4
+const RUSH_HALF_WIDTH := 2.5
+const RUSH_MIN_LANE := 14.0
+const RUSH_END_R := 56.0
+const RUSH_RETURN := 5.0
 
 const CREST_PART := "admirals_crest"
 const BREAK_SPILL := 80
 const BREAK_PICKUPS := 16
 const BREAK_RADIUS := 10.0
+
+
+static func aim_of(warn: float) -> float:
+	return clampf(warn - FAST_SEES, 0.0, AIM_SECONDS)

@@ -6,6 +6,7 @@ const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
@@ -263,8 +264,8 @@ func _route(name: String) -> void:
 	_sky(ball)
 	await _sim(0.05)
 	_source.press = {"harpoon_pressed": true}
-	await _sim(0.05)
-	_check("%s: a press with no aim is a dry fire and a refusal" % name,
+	await _sim(Tuning.EMPTY_THROW_S + 0.05)
+	_check("%s: a press with no aim is a dry fire and a refusal once the hook is home" % name,
 		"dry_fire" in _ids() and _failed("harpoon", "no_aim") and not kit.hooked,
 		"states %s, fails %s, hooked %s" % [_ids(), _fails, kit.hooked])
 
@@ -885,10 +886,12 @@ func _ultimate_prompts() -> void:
 	_source.press = {"ultimate_pressed": true}
 	await _sim(0.09)
 	var after: Array = glyphs.shown_glyphs()
-	for verb in ["boost", "harpoon"]:
-		var key := KeyGlyphs.glyph_of(verb)
-		_check("Windhover hides %s until recall" % verb, winding and not piece.active() and spared and charges > 0
-				and key in before and key not in during and key in after, "glyphs %s, %s, %s" % [before, during, after])
+	var hook := KeyGlyphs.glyph_of("harpoon")
+	_check("Windhover hides harpoon until recall", winding and not piece.active() and spared and charges > 0
+			and hook in before and hook not in during and hook in after, "glyphs %s, %s, %s" % [before, during, after])
+	# The boost key is said only at the foot of a hump. Here there is none, and the windup spends no boost.
+	_check("Windhover spares the boost, and no key asks for it on flat ground", winding and spared and charges > 0
+			and KeyGlyphs.glyph_of("boost") not in before + during + after, "glyphs %s, %s, %s" % [before, during, after])
 	var refunded: bool = piece.meter.full()
 	_source.press = {"ultimate_pressed": true}
 	await _sim(piece.windup_seconds() + 0.06)

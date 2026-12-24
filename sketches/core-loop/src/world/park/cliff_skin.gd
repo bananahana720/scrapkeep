@@ -1,0 +1,109 @@
+extends Node3D
+
+# Draws a park's steep rock from tools/park_cliff_bake.gd in place of the smooth
+# height map. The terrain leaves out what these tiles cover, see mask().
+
+const Flora := preload("res://src/world/flora.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const ROCK := "res://assets/park/cliff_rock.gdshader"
+# A park in the sky has another rock, see crag_shape.gd.
+const PAINTS := {"granite": "res://assets/park/crag_rock.gdshader"}
+const SIDE := 801
+const DRAW_M := 1500.0
+
+const FRAME_USEC := 1500
+
+var _path := ""
+var _pack: Resource
+var _next := 0
+var _paint := ShaderMaterial.new()
+
+
+static func has_bake(map_id: String) -> bool:
+	return FileAccess.file_exists("res://assets/park/%s/cliffs.json" % map_id)
+
+
+# How far each point of the height map lies on a wall, as a picture for the terrain shader.
+static func mask(map_id: String) -> Texture2D:
+	var file := FileAccess.open_compressed("res://assets/park/%s/cliff_mask.bin" % map_id, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if file == null:
+		return null
+	var image := Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, file.get_buffer(SIDE * SIDE))
+	# The small copies tell the terrain shader whether a wall is near.
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+func start(map_id: String, threaded: bool) -> void:
+	name = "Cliffs"
+	# A park behind the menu or a pause goes on loading.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_paint.shader = load(PAINTS.get(ParkDefs.ROCK_OF.get(map_id, ""), ROCK))
+	_path = "res://assets/park/%s/cliffs.res" % map_id
+	if threaded and ResourceLoader.exists(_path):
+		BackgroundLoads.request(_path)
+	else:
+		_pack = load(_path)
+		_path = ""
+		_hang(-1)
+	set_process(not is_ready())
+
+
+# The heights tell the rock what a lens inside it would see from behind.
+func set_solid(heights: PackedFloat32Array) -> void:
+	if heights.size() == SIDE * SIDE:
+		_paint.set_shader_parameter("solid", ImageTexture.create_from_image(
+			Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array())))
+
+
+func is_ready() -> bool:
+	return _path.is_empty() and _pack == null
+
+
+# Hangs all that is left at once. A park that is shown now cannot wait for more frames.
+func finish() -> void:
+	if not _path.is_empty():
+		_pack = BackgroundLoads.take(_path)
+		_path = ""
+	if _pack != null:
+		_hang(-1)
+	set_process(false)
+
+
+func _process(_delta: float) -> void:
+	if not _path.is_empty():
+		if BackgroundLoads.status(_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		_pack = BackgroundLoads.take(_path)
+		_path = ""
+	_hang(Time.get_ticks_usec() + FRAME_USEC)
+	set_process(not is_ready())
+
+
+func _exit_tree() -> void:
+	if not _path.is_empty():
+		BackgroundLoads.drop(_path)
+		_path = ""
+
+
+# Hangs tiles in the world until the time is up, all of them for -1.
+func _hang(until: int) -> void:
+	if _pack == null:
+		push_warning("cliff_skin: no drawn rock")
+		return
+	var meshes: Array = _pack.get_meta(&"tiles")
+	var places: PackedVector3Array = _pack.get_meta(&"places")
+	while _next < meshes.size():
+		var tile := MeshInstance3D.new()
+		tile.mesh = meshes[_next]
+		tile.position = places[_next]
+		tile.material_override = _paint
+		tile.visibility_range_end = DRAW_M
+		add_child(tile)
+		_next += 1
+		if until >= 0 and Time.get_ticks_usec() > until:
+			return
+	if _pack.has_meta(&"plants"):
+		Flora.perch(self, _pack.get_meta(&"plants"))
+	_pack = null

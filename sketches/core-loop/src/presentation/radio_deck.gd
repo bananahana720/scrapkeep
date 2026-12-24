@@ -139,13 +139,17 @@ func find(id: String) -> bool:
 
 
 func _place_caches() -> void:
+	# Called deferred, so the game may have closed meanwhile.
+	if not is_inside_tree():
+		return
 	for old in get_tree().get_nodes_in_group(RadioCache.GROUP):
 		old.queue_free()
 	var terrain = game.ctx.get("terrain")
 	var root = game.ctx.get("root")
 	if terrain == null or root == null or not terrain.has_method("map") or terrain.map() == null:
 		return
-	RadioCache.spawn_for(String(terrain.map().title), _found, root, self, game.ctx.player)
+	var map = terrain.map()
+	RadioCache.spawn_for(String(map.title), _found, root, self, game.ctx.player, map.sky_below() if map.has_method("sky_below") else -INF)
 
 
 func _found(id: String) -> bool:
@@ -206,7 +210,7 @@ func tune(id: String) -> void:
 func _changed() -> void:
 	_dirty = true
 	if dial != null:
-		dial.swell()
+		dial.swell(true)
 	_plan_now()
 
 
@@ -312,14 +316,13 @@ func _hint(station: String) -> String:
 	return ""
 
 
+# The dial carries no music credit: that lives on the radio page, the jukebox, Help and the ending.
 func reading() -> Dictionary:
 	var station := radio.station
 	var st := RadioTakes.station(station)
 	var on_air := String(applied.get("id", "")) if applied.get("play", "") == "track" else ""
 	var row := RadioTakes.track(on_air)
 	var line := ""
-	# The track the line names while it plays, for its credit.
-	var named := on_air
 	match String(applied.get("why", radio.why)):
 		"off":
 			line = "Radio off"
@@ -331,10 +334,8 @@ func reading() -> Dictionary:
 				line = "New signal. Listen in."
 			elif _audio != null and _audio.tune_unheard(cut_in):
 				line = "New signal: %s" % fresh
-				named = cut_in
 			else:
 				line = "Live: %s" % fresh
-				named = cut_in
 		"boss":
 			line = "The fight has the air"
 		"finale":
@@ -348,4 +349,4 @@ func reading() -> Dictionary:
 	return {"station": station, "call": Radio.call_sign(station), "name": Radio.station_name(station),
 		"dial": String(st.get("dial", "")), "color": String(st.get("color", "SLATE")), "line": line,
 		"track": on_air, "pinned": radio.pinned and on_air != "", "off": station == Radio.OFF,
-		"credit": MusicCredit.name_line(MusicCredit.of_track(named))}
+		"quiet": is_live() and game.flow.door_quiet()}

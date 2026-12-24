@@ -1,8 +1,10 @@
 extends RefCounted
 
+const StrikeGlow := preload("res://src/presentation/strike_glow.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
 const ROWS := {
@@ -24,13 +26,18 @@ const ROWS := {
 			"volumetric_fog_length": 125.0, "volumetric_fog_ambient_inject": 0.2, "volumetric_fog_sky_affect": 0.0},
 		"lamps": {"count": 6, "energy": 5.2, "range": 34.0, "attenuation": 0.95, "every": 0.25}},
 	3: {"name": "highdraft", "sky": "hdri", "background": Color("1f3444"),
-		"ambient": Color("ece7da"), "energy": 0.28, "ground_fill": 0.08, "exposure": 1.08, "saturation": 1.24,
+		"ambient": Color("ece7da"), "energy": 0.32, "ground_fill": 0.08, "exposure": 1.08, "saturation": 1.24,
 		"fog": {},
-		"sun_color": Color("ffa35c"), "sun_energy": 1.9, "sun_rotation": Vector3(-16.0, 20.0, 0.0),
+		"sun_color": Color("ffd2a6"), "sun_energy": 1.9, "sun_rotation": Vector3(-16.0, 20.0, 0.0),
 		"sun_visible": true, "fill": 0.46, "fill_pitch": -40.0, "fill_color": Color("96aec4"), "haze": Color("6d86a0"), "cloud": Color("ece7da"),
 		"air": {"volumetric_fog_density": 0.0022, "volumetric_fog_albedo": Color("ffebd0"),
 			"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.68,
 			"volumetric_fog_length": 300.0, "volumetric_fog_ambient_inject": 0.26, "volumetric_fog_sky_affect": 0.0}},
+	4: {"name": "kilns", "sky": "hdri", "background": Color("0c1424"),
+		"ambient": Color("5b6c96"), "energy": 0.42, "ground_fill": 0.24, "exposure": 1.10, "saturation": 1.26,
+		"fog": {"color": Color("2c3a54"), "density": 0.0004, "aerial_perspective": 0.45},
+		"sun_color": Color("9db2dc"), "sun_energy": 1.45, "sun_rotation": Vector3(-52.0, 140.0, 0.0),
+		"sun_visible": true, "fill": 0.80, "fill_pitch": -15.0, "fill_color": Color("6a80ae"), "air": {}},
 }
 const PARK_ROWS := {
 	2: {"bounce": {"ambient_light_energy": 0.46, "adjustment_contrast": 1.02},
@@ -39,8 +46,10 @@ const PARK_ROWS := {
 		"fill": 0.24, "fill_pitch": -48.0, "fill_color": Color("6a94c4"), "air": {},
 		"grade": {"top": Color("182d4a"), "horizon": Color("667c96"), "recolor": 0.72, "highlight": 1.18,
 			"glow": Color("b86e30"), "energy": 0.56},
-		"lamps": {"count": 6, "energy": 6.6, "range": 38.0, "attenuation": 0.90, "every": 0.25}},
-	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("88a6ca"),
+		# Rain leaves the park rock wet, so a lamp close over a ridge would mirror as a white patch: no more than a trace of shine.
+		"lamps": {"count": 6, "energy": 5.0, "range": 38.0, "attenuation": 0.90, "every": 0.25,
+			"specular": 0.03, "colour": Color("ffe3bf")}},
+	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("b4bbc4"), "ground_color": Color("e4e8ec"),
 		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"), "air": {}},
 }
 const PARK_DIR := "res://src/world/park/"
@@ -66,21 +75,49 @@ const ARENAS := {
 		"seam_accent": Palette.ANCIENT, "air": {},
 		"grade": {"top": Color("4654a8"), "horizon": Color("ffaa62"), "recolor": 0.54, "highlight": 2.2,
 			"glow": Color("c8682c"), "energy": 0.96}},
+	# The last of the evening, low and warm: the fires, the ring and the glowing stone are the brightest things in it.
+	"great": {"name": "great", "sky": "dome", "background": Color("3a4468"),
+		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.08, "exposure": 1.10, "saturation": 1.20,
+		"fog": {"color": Color("2a2c42"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0},
+		"sun_color": Color("ffb27a"), "sun_energy": 0.95, "sun_rotation": Vector3(-20.0, 62.0, 0.0),
+		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"), "air": {}},
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"
 const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
-	"ground_fill": 0.0, "sun_color": Color("ffe0a4"), "ambient": Color("e2d4b8"), "fog_tint": Color("e4cca0"),
-	"exposure": 1.05, "saturation": 1.20,
-	"grade": {"top": Color("e8e2d0"), "horizon": Color("ffdda4"), "recolor": 0.24, "highlight": 7.0,
-		"glow": Color("583414"), "energy": 1.05},
-	"fog": {"color": Color("b49a74"), "density": 0.0017, "aerial_perspective": 0.32}, "fill_color": Color("a6b8c8")}}}
-const CAMP := {"name": "camp", "sky": "hdri", "background": Color("15223e"),
-	"ambient": Color("7088b4"), "energy": 0.19, "ground_fill": 0.272, "horizon_fill": 0.20, "exposure": 1.10, "saturation": 1.30,
-	"fog": {"color": Color("476693"), "density": 0.0033, "light_energy": 0.54, "sun_scatter": 0.04}, "fog_sky_affect": 0.26,
-	"sun_color": Color("91b6ff"), "sun_energy": 1.10, "sun_rotation": Vector3(-37.0, -35.0, 0.0),
-	"sun_visible": true, "fill": 0.19, "fill_pitch": -45.0, "fill_color": Color("72bcd6"), "air": {},
+	"ground_fill": 0.10, "sun_rotation": Vector3(-28.0, -32.0, 0.0), "sun_color": Color("f6e8d4"), "sun_energy": 2.30,
+	"ambient": Color("96aec6"), "energy": 1.0, "fog_tint": Color("b8b8b8"),
+	"exposure": 1.06, "saturation": 1.12,
+	"grade": {"top": Color("9cb2c8"), "horizon": Color("e6dfd2"), "recolor": 0.24, "highlight": 6.0,
+		"glow": Color("48443e"), "energy": 1.02},
+	"fog": {"color": Color("9ea0a0"), "density": 0.0014, "aerial_perspective": 0.36}, "fill_color": Color("8daac8")}}}
+# Last light. A low, warm sun comes in from the side, so everything in Camp has a bright side and a shaded one.
+# `last_sun` still burns on the top of the wall, see camp_light.gdshaderinc.
+const CAMP := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
+	"ambient": Color("7688c2"), "energy": 0.58, "ground_fill": 0.12, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
+	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
+	"sun_color": Color("ffb07c"), "sun_energy": 1.4, "sun_rotation": Vector3(-17.0, 112.0, 0.0),
+	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"), "air": {},
 	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
-		"glow": Color("b55231"), "energy": 0.48}}
+		"glow": Color("b55231"), "energy": 0.48},
+	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ffa06c"), "last_sun_energy": 0.8, "shade_y": 27.0}}
+# The title's picture was taken a little later the same evening. The sun is behind the east rim, so what falls on
+# Camp is the evening sky: `sun` is that sky's bright side, broad and blue. Only the top of the wall still burns.
+const CAMP_TITLE := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
+	"ambient": Color("7688c2"), "energy": 0.60, "ground_fill": 0.12, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
+	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
+	"sun_color": Color("aeb9dc"), "sun_energy": 0.30, "sun_rotation": Vector3(-52.0, 118.0, 0.0),
+	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"), "air": {},
+	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
+		"glow": Color("b55231"), "energy": 0.48},
+	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ffa06c"), "last_sun_energy": 2.2, "shade_y": 27.0}}
+# The very old hole: late sun low over the rim, and a warm haze that the far parks stand in.
+const HOLE := {"name": "hole", "sky": "hdri", "background": Color("1c2a48"),
+	"ambient": Color("93a4d6"), "energy": 0.6, "exposure": 1.02, "saturation": 1.12,
+	"fog": {"color": Color("c99a80"), "density": 0.0007, "light_energy": 0.62, "sun_scatter": 0.08}, "fog_sky_affect": 0.2,
+	"sun_color": Color("ffb272"), "sun_energy": 1.55, "sun_rotation": Vector3(-36.0, -128.0, 0.0),
+	"sun_visible": true, "fill": 0.24, "fill_pitch": -45.0, "fill_color": Color("8aa6d8"), "air": {},
+	"time": "golden", "grade": {"top": Color("2c4a86"), "horizon": Color("f2a86e"), "recolor": 0.74, "highlight": 1.3,
+		"glow": Color("a8552f"), "energy": 0.6}}
 const TITLE := {"energy": 1.15, "saturation": 1.38, "sun_energy": 3.8, "sun_rotation": Vector3(-17.0, -134.0, 0.0),
 	"fill": 0.7, "background": Color("122b36"), "ambient": Color("499298"), "exposure": 1.1, "contrast": 1.32,
 	"sun_color": Color("ffa44c"), "fill_rotation": Vector3(-35.0, 26.0, 0.0), "fill_color": Color("75c4d8"),
@@ -92,13 +129,17 @@ const NODE := "WorldLook"
 
 const TIME_ORDER := ["dawn", "morning", "noon", "afternoon", "golden", "dusk"]
 const STAGE_TIME := {1: "dawn", 2: "morning", 3: "noon", 4: "afternoon", 5: "golden", 6: "dusk"}
+# In the Spillway, ambient carries the cool sky. The light opposite the
+# sun stands in for warm sandstone across the cut, strongest on steep faces.
 const TIME_ROWS := {
 	"dawn": {"sun_rotation": Vector3(-8.0, -100.0, 0.0), "sun_color": Color("ffb878"), "sun_energy": 1.45,
-		"ambient": Color("8e8ec4"), "energy": 0.25, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
+		"fill_color": Color("c7ad92"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
+		"ambient": Color("9191a5"), "energy": 0.25, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
 		"grade": {"top": Color("587ec4"), "horizon": Color("ffd09c"), "recolor": 0.44, "highlight": 1.6,
 			"glow": Color("c87638"), "energy": 0.84}},
 	"morning": {"sun_rotation": Vector3(-28.0, -70.0, 0.0), "sun_color": Color("ffd292"), "sun_energy": 2.05,
-		"ambient": Color("96d2cc"), "energy": 0.26, "ground_fill": 0.265, "fog_tint": Color("c6e6e2"),
+		"fill_color": Color("c7ad92"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
+		"ambient": Color("b8cbc8"), "energy": 0.26, "ground_fill": 0.265, "fog_tint": Color("c6e6e2"),
 		"grade": {"top": Color("bfeaf0"), "horizon": Color("f6d4b4"), "recolor": 0.24, "highlight": 6.5,
 			"glow": Color("5a3818"), "energy": 1.0}},
 	"noon": {"sun_rotation": Vector3(-62.0, -40.0, 0.0), "sun_color": Color("fff1dc"), "sun_energy": 1.4,
@@ -109,14 +150,27 @@ const TIME_ROWS := {
 		"ambient": Color("c9c0a8"), "energy": 0.29, "ground_add": 0.06, "fog_tint": Color("e6dcc8"),
 		"grade": {"top": Color("fbf6ee"), "horizon": Color("ffe6c4"), "recolor": 0.1, "highlight": 8.0,
 			"glow": Color("2c1e0e"), "energy": 1.0}},
-	"golden": {"sun_rotation": Vector3(-16.0, 20.0, 0.0), "sun_color": Color("ffa35c"), "sun_energy": 1.9,
-		"ambient": Color("e0b58a"), "energy": 0.25, "ground_add": 0.125, "horizon_fill": 0.145, "saturation": 1.29, "fog_tint": Color("f0b886"),
+	"golden": {"sun_rotation": Vector3(-16.0, 20.0, 0.0), "sun_color": Color("ffd2a6"), "sun_energy": 1.9,
+		"ambient": Color("c6c4c0"), "energy": 0.36, "ground_add": 0.125, "horizon_fill": 0.145, "saturation": 1.10, "fog_tint": Color("f0b886"),
 		"grade": {"top": Color("c9c2c8"), "horizon": Color("ffb47a"), "recolor": 0.45, "highlight": 2.0,
 			"glow": Color("c8652a"), "energy": 1.25, "away_lift": 0.5}},
-	"dusk": {"sun_rotation": Vector3(-6.0, 60.0, 0.0), "sun_color": Color("e06f4a"), "sun_energy": 1.7, "ground_add": 0.285, "horizon_fill": 0.27, "saturation": 1.34,
-		"ambient": Color("5d6b86"), "energy": 0.16, "fog_tint": Color("8a7a9e"),
+	"dusk": {"sun_rotation": Vector3(-6.0, 60.0, 0.0), "sun_color": Color("f0946c"), "sun_energy": 1.7, "ground_add": 0.285, "horizon_fill": 0.27, "saturation": 1.12,
+		"ambient": Color("6e747e"), "energy": 0.27, "fog_tint": Color("8a7a9e"),
 		"grade": {"top": Color("4c5290"), "horizon": Color("e88a6a"), "recolor": 0.6, "highlight": 1.0,
 			"glow": Color("b04a26"), "energy": 0.6}},
+}
+# Hours no stage of the run is set in. A park names its own in "time_of_day".
+const NIGHT_ROWS := {
+	"night": {"sun_rotation": Vector3(-52.0, 140.0, 0.0), "sun_color": Color("7894d8"), "sun_energy": 1.65,
+		"ambient": Color("4e6394"), "energy": 0.55, "exposure": 1.02, "saturation": 1.1, "fog_tint": Color("1f3152"),
+		"fog": {"color": Color("2c3c5c"), "density": 0.0005, "aerial_perspective": 0.45}, "fill": 0.86, "fill_color": Color("5a72a8"),
+		"grade": {"top": Color("0c1630"), "horizon": Color("34446a"), "recolor": 0.85, "highlight": 1.0,
+			"glow": Color("2a2c40"), "energy": 0.26}},
+	"before_dawn": {"sun_rotation": Vector3(-46.0, 125.0, 0.0), "sun_color": Color("8ea6dc"), "sun_energy": 1.3,
+		"ambient": Color("5a6e9c"), "energy": 0.46, "exposure": 1.02, "saturation": 0.95, "fog_tint": Color("465678"),
+		"fog": {"color": Color("465678"), "density": 0.0009, "aerial_perspective": 0.45}, "fill": 0.75, "fill_color": Color("5c74a8"),
+		"grade": {"top": Color("101b38"), "horizon": Color("6c7690"), "recolor": 0.85, "highlight": 1.0,
+			"glow": Color("5a3e48"), "energy": 0.32}},
 }
 const WEATHER_SKY := {
 	"clear": {"cloud": 0.0, "tint": Color("ffffff")},
@@ -139,61 +193,63 @@ const LOOK_ROWS := {
 		"seams": {"energy": 6.0}},
 }
 const DISTRICT_GRADES := {
-	"dam_intake": {"time": "dawn", "ambient": Color("9494d4"), "fog_tint": Color("c8d4e0"),
+	"dam_intake": {"time": "dawn", "ambient": Color("9898b0"), "fog_tint": Color("c8d4e0"),
 		"grade": {"top": Color("4e74c4"), "horizon": Color("ffd8ae"), "glow": Color("b4703c")},
 		"exposure_add": -0.04, "saturation_add": -0.04},
-	"dam_apron": {"time": "dawn", "ambient": Color("9a9ac2"), "fog_tint": Color("e4cca8"),
+	"dam_apron": {"time": "dawn", "ambient": Color("9c9cab"), "fog_tint": Color("e4cca8"),
 		"grade": {"top": Color("6c88bc"), "horizon": Color("ffc084"), "glow": Color("d27c34")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"dam_pump": {"time": "dawn", "ambient": Color("7e7eb2"), "fog_tint": Color("b4c2ce"),
+	"dam_pump": {"time": "dawn", "ambient": Color("818194"), "fog_tint": Color("b4c2ce"),
 		"grade": {"top": Color("48629c"), "horizon": Color("e8b688"), "glow": Color("965a34")},
 		"exposure_add": -0.08, "saturation_add": -0.06},
-	"flume_weir": {"time": "morning", "ambient": Color("86c2d6"), "fog_tint": Color("b6d8e8"),
+	"flume_weir": {"time": "morning", "ambient": Color("aabcc3"), "fog_tint": Color("b6d8e8"),
 		"grade": {"top": Color("b4e8f4"), "horizon": Color("e8d2c2"), "glow": Color("382618")},
 		"exposure_add": -0.06, "saturation_add": -0.03},
-	"flume_trestle": {"time": "morning", "ambient": Color("a8d0c4"), "fog_tint": Color("dce8d8"),
+	"flume_trestle": {"time": "morning", "ambient": Color("becac6"), "fog_tint": Color("dce8d8"),
 		"grade": {"top": Color("d4eee6"), "horizon": Color("f8cca8"), "glow": Color("683e18")},
 		"exposure_add": -0.04, "saturation_add": -0.04},
-	"flume_headhouse": {"time": "morning", "ambient": Color("9cd2e0"), "fog_tint": Color("dcf0ec"),
+	"flume_headhouse": {"time": "morning", "ambient": Color("bcccd1"), "fog_tint": Color("dcf0ec"),
 		"grade": {"top": Color("98d2ee"), "horizon": Color("fae0b8"), "glow": Color("543616")},
 		"exposure_add": -0.03, "saturation_add": -0.02},
-	"pit_moab_rim": {"time": "noon", "ambient": Color("567498"), "fog_tint": Color("48627a"),
-		"grade": {"top": Color("2c4870"), "horizon": Color("d89254"), "glow": Color("b6682e")},
+	"pit_moab_rim": {"time": "noon", "ambient": Color("bed1de"), "fog_tint": Color("d8d7cb"),
+		"grade": {"top": Color("80b6e4"), "horizon": Color("f9e4c8"), "glow": Color("50361a")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"pit_copper_benches": {"time": "noon", "ambient": Color("6e6c88"), "fog_tint": Color("66585c"),
-		"grade": {"top": Color("324668"), "horizon": Color("e29c5a"), "glow": Color("c47430")},
+	"pit_copper_benches": {"time": "noon", "ambient": Color("cfc3b8"), "fog_tint": Color("e0c5a0"),
+		"grade": {"top": Color("90b0cc"), "horizon": Color("f5d1a2"), "glow": Color("76401a")},
 		"exposure_add": -0.04, "saturation_add": 0.02},
-	"pit_headframe_collar": {"time": "noon", "ground_add": 0.035, "ambient": Color("445e82"), "fog_tint": Color("344a64"),
-		"grade": {"top": Color("1c3250"), "horizon": Color("bc7c4a"), "glow": Color("925228")},
+	"pit_headframe_collar": {"time": "noon", "ground_add": 0.035, "ambient": Color("a8b9ce"), "fog_tint": Color("bcc1c2"),
+		"grade": {"top": Color("608dc0"), "horizon": Color("e1c9aa"), "glow": Color("413028")},
 		"exposure_add": -0.06, "saturation_add": -0.04},
-	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("3e5472"), "fog_tint": Color("2d4056"),
-		"grade": {"top": Color("1c2e48"), "horizon": Color("b87442"), "glow": Color("8e4822")},
-		"exposure_add": -0.08, "saturation_add": -0.04},
-	"sinkhole_cenote_room": {"time": "afternoon", "ambient": Color("42708c"), "fog_tint": Color("346074"),
-		"grade": {"top": Color("183e58"), "horizon": Color("8eb2be"), "glow": Color("487686")},
-		"exposure_add": -0.10, "saturation_add": -0.06},
-	"sinkhole_caisson_gallery": {"time": "afternoon", "ambient": Color("526682"), "fog_tint": Color("425268"),
-		"grade": {"top": Color("243854"), "horizon": Color("d48c4e"), "glow": Color("a85e2a")},
-		"exposure_add": -0.05, "saturation_add": -0.02},
-	"islands_mesas": {"time": "golden", "ambient": Color("b7c6dc"), "fog_tint": Color("437ed2"),
-		"grade": {"top": Color("205eb4"), "horizon": Color("8ccaff"), "glow": Color("3c5565")},
+	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("9a7c5e"), "fog_tint": Color("6b5d4e"),
+		"grade": {"top": Color("8fb4d8"), "horizon": Color("e8d8c0"), "glow": Color("50361a")},
+		"exposure_add": 0.0, "saturation_add": 0.0},
+	"sinkhole_cenote_room": {"time": "afternoon", "ambient": Color("917e6d"), "fog_tint": Color("625f5c"),
+		"grade": {"top": Color("7ab6e7"), "horizon": Color("dcdacf"), "glow": Color("4a3827")},
+		"exposure_add": 0.0, "saturation_add": 0.0},
+	"sinkhole_caisson_gallery": {"time": "afternoon", "ambient": Color("a27a50"), "fog_tint": Color("725b40"),
+		"grade": {"top": Color("a0b2c9"), "horizon": Color("f2d6b1"), "glow": Color("55340b")},
+		"exposure_add": 0.0, "saturation_add": 0.0},
+	"islands_mesas": {"time": "golden", "ambient": Color("bcc2ca"), "fog_tint": Color("9db4cc"),
+		"grade": {"top": Color("4a74a8"), "horizon": Color("d8cdb8"), "glow": Color("6a5a44")},
 		"exposure_add": 0.02, "saturation_add": 0.02},
-	"islands_fins": {"time": "golden", "ground_add": 0.16, "ambient": Color("8aaac4"), "fog_tint": Color("b8d0de"),
+	"islands_fins": {"time": "golden", "ground_add": 0.16, "ambient": Color("a6aeb6"), "fog_tint": Color("bcc8d0"),
 		"grade": {"top": Color("466ea4"), "horizon": Color("e6c6a2"), "glow": Color("7a5c3a")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"islands_net": {"time": "golden", "ground_add": 0.23, "ambient": Color("6e86a8"), "fog_tint": Color("94aeca"),
+	"islands_net": {"time": "golden", "ground_add": 0.23, "ambient": Color("949ca6"), "fog_tint": Color("a8b4c0"),
 		"grade": {"top": Color("2c4a7c"), "horizon": Color("d4a67c"), "glow": Color("584638")},
 		"exposure_add": -0.05, "saturation_add": -0.04},
-	"crown_bajada": {"time": "dusk", "ambient": Color("6c7ea2"), "fog_tint": Color("8a94b4"),
+	"crown_bajada": {"time": "dusk", "ambient": Color("868e98"), "fog_tint": Color("b0bac8"),
 		"grade": {"top": Color("344880"), "horizon": Color("dc9c7c"), "glow": Color("9a5234")},
 		"exposure_add": 0.0, "saturation_add": -0.02},
-	"crown_hoodoos": {"time": "dusk", "ambient": Color("847a96"), "fog_tint": Color("a68c9a"),
+	"crown_hoodoos": {"time": "dusk", "ambient": Color("8c8782"), "fog_tint": Color("a89c94"),
 		"grade": {"top": Color("424886"), "horizon": Color("e89872"), "glow": Color("b25c36")},
 		"exposure_add": -0.03, "saturation_add": 0.02},
-	"crown_spire": {"time": "dusk", "ambient": Color("4e648e"), "fog_tint": Color("66789c"),
+	"crown_spire": {"time": "dusk", "ambient": Color("6c747e"), "fog_tint": Color("7a8492"),
 		"grade": {"top": Color("223062"), "horizon": Color("b4849a"), "glow": Color("7a424c")},
 		"exposure_add": -0.06, "saturation_add": -0.04},
 }
+# What sunlit sand throws back into the shade. A world over something else names its own ground_color.
+const SAND_BOUNCE := Color("ffdfba")
 const DISTRICT_EVERY_S := 0.25
 const DISTRICT_BLEND_S := 1.5
 const CONSUMED_HOLDS_HUE := true
@@ -299,12 +355,13 @@ static func row(world: int) -> Dictionary:
 	return ROWS.get(world, {})
 
 
-static func time_id(stage: int) -> String:
-	return STAGE_TIME.get(stage, "")
+static func time_id(stage: int, park_file := {}) -> String:
+	return STAGE_TIME.get(stage, park_file.get("time_of_day", ""))
 
 
-static func time_row(stage: int) -> Dictionary:
-	return TIME_ROWS.get(time_id(stage), {})
+static func time_row(stage: int, park_file := {}) -> Dictionary:
+	var id := time_id(stage, park_file)
+	return TIME_ROWS.get(id, NIGHT_ROWS.get(id, {}))
 
 
 static func arena_look(id: String) -> Dictionary:
@@ -321,6 +378,10 @@ static func arena_look(id: String) -> Dictionary:
 	return look
 
 
+# On a day without weather the air is clear, now that real land stands behind it. Weather rows keep all their fog.
+const CLEAR_AIR := 0.2
+
+
 static func park_fog(map: String, park_file := {}) -> Dictionary:
 	if _park_fog.has(map):
 		return _park_fog[map]
@@ -331,13 +392,17 @@ static func park_fog(map: String, park_file := {}) -> Dictionary:
 		data = JSON.parse_string(file.get_as_text()) if file != null else null
 	for weather in (data.get("weather_rows", []) if data is Dictionary else []):
 		if weather.get("trigger", {}).get("on") == "always" and weather.get("fog", {}).has("density"):
-			fog = {"density": float(weather.fog.density), "color": Color(String(weather.fog.color))}
+			fog = {"density": float(weather.fog.density) * CLEAR_AIR, "color": Color(String(weather.fog.color))}
 			break
 	_park_fog[map] = fog
 	return fog
 
 
 static func stage_look(stage: int, world: int, map := "", park_file := {}, look_id := "") -> Dictionary:
+	return stage_look_proto(stage, world, map, park_file, w2_proto_variant, look_id)
+
+
+static func stage_look_proto(stage: int, world: int, map := "", park_file := {}, proto_id := "hdri_graded", look_id := "") -> Dictionary:
 	var base := row(world)
 	var look := base.duplicate()
 	var park: Dictionary = PARK_ROWS.get(world, {}) if map.begins_with("park_") else {}
@@ -345,9 +410,9 @@ static func stage_look(stage: int, world: int, map := "", park_file := {}, look_
 		look.merge(park, true)
 		look["fog"] = park_fog(map, park_file)
 		base = look.duplicate()
-	look.merge(time_row(stage), true)
-	if not time_id(stage).is_empty():
-		look["time"] = time_id(stage)
+	look.merge(time_row(stage, park_file), true)
+	if not time_id(stage, park_file).is_empty():
+		look["time"] = time_id(stage, park_file)
 	if not park.is_empty():
 		for key in Worlds.park_keep_time_keys(world):
 			if park.has(key):
@@ -358,31 +423,16 @@ static func stage_look(stage: int, world: int, map := "", park_file := {}, look_
 	if base.get("sky") == "dome":
 		look.energy = base.energy
 		look.sun_energy = base.sun_energy
+	if Worlds.park_proto_variants(world) and W2_PROTO_VARIANTS.has(proto_id):
+		look.merge(W2_PROTO_VARIANTS[proto_id], true)
+		look["w2_proto"] = proto_id
+	elif not park.is_empty():
+		look.merge(ParkDefs.LIGHT.get(map, {}), true)
 	var variant: Dictionary = LOOK_ROWS.get(look_id, {})
 	if not variant.is_empty():
 		look.merge(variant, true)
 		look["fog"] = {"density": float(look.fog.get("density", 0.0)), "color": variant.fog_color}
 		look["look_id"] = look_id
-	if Worlds.park_proto_variants(world) and not w2_proto_variant.is_empty() and W2_PROTO_VARIANTS.has(w2_proto_variant):
-		return stage_look_proto(stage, world, map, park_file, w2_proto_variant, look_id)
-	return look
-
-
-static func stage_look_proto(stage: int, world: int, map := "", park_file := {}, proto_id := "hdri_graded", look_id := "") -> Dictionary:
-	var saved := w2_proto_variant
-	w2_proto_variant = ""
-	var look := stage_look(stage, world, map, park_file, look_id)
-	w2_proto_variant = saved
-	if not Worlds.park_proto_variants(world) or not W2_PROTO_VARIANTS.has(proto_id):
-		return look
-	var proto: Dictionary = W2_PROTO_VARIANTS[proto_id]
-	look.merge(proto, true)
-	if not look_id.is_empty() and LOOK_ROWS.has(look_id):
-		var lv: Dictionary = LOOK_ROWS[look_id]
-		look.merge(lv, true)
-		look["fog"] = {"density": float(look.fog.get("density", 0.0)), "color": lv.fog_color}
-		look["look_id"] = look_id
-	look["w2_proto"] = proto_id
 	return look
 
 
@@ -439,7 +489,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 	var grade_mod = load("res://src/presentation/world_grade.gd")
 	var values := {
 		"ambient_light_source": Environment.AMBIENT_SOURCE_COLOR,
-		"ssao_radius": 0.72, "ssao_intensity": 1.5, "ssao_detail": 0.52, "ssao_light_affect": 0.12,
+		"ssao_radius": look.get("contact_radius", 0.72), "ssao_intensity": 1.5, "ssao_detail": 0.52, "ssao_light_affect": 0.12,
 		"ambient_light_color": look.ambient, "ambient_light_energy": look.energy,
 		"tonemap_exposure": look.exposure, "adjustment_saturation": look.saturation,
 		"adjustment_contrast": grade_mod.contrast_for(look) if grade_mod != null else 1.05,
@@ -460,6 +510,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 		values["reflected_light_source"] = Environment.REFLECTION_SOURCE_DISABLED
 	elif look.sky == "workshop" or look.sky == "hdri":
 		values["background_mode"] = Environment.BG_SKY
+		values["reflected_light_source"] = Environment.REFLECTION_SOURCE_BG
 		values["fog_sky_affect"] = look.get("fog_sky_affect", 0.72)
 		if look.sky == "hdri":
 			values["sky"] = Palette.hdri_sky()
@@ -490,11 +541,17 @@ static func sky_rows(look: Dictionary) -> Array:
 	return [{"object": Palette.hdri_sky().sky_material, "values": values}]
 
 
+# Where the light of a look falls, as a direction.
+static func sun_way(look: Dictionary) -> Vector3:
+	var r: Vector3 = look.sun_rotation
+	return -Basis.from_euler(Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)).z
+
+
 # Bounce follows the key azimuth. Cancel the key pitch locally so light
 # always comes from below, even at noon. It cannot light an upward flat.
 static func ground_light(look: Dictionary) -> Dictionary:
 	var energy := float(look.get("ground_fill", 0.0)) + float(look.get("ground_add", 0.0))
-	return {"light_energy": energy, "visible": energy > 0.0 and look.sun_visible,
+	return {"light_energy": energy, "visible": energy > 0.0 and look.sun_visible, "light_color": look.get("ground_color", SAND_BOUNCE),
 		"rotation": Vector3(deg_to_rad(19.0 - look.sun_rotation.x), 0.0, 0.0)}
 
 
@@ -506,6 +563,8 @@ static func lights(look: Dictionary, sun: DirectionalLight3D) -> Array:
 	var r: Vector3 = look.sun_rotation
 	result.append({"object": sun, "values": {"shadow_normal_bias": 0.30, "light_color": look.sun_color, "light_energy": look.sun_energy,
 		"visible": look.sun_visible, "rotation": Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)}})
+	if look.has("shadow_reach"):
+		result[-1]["values"]["directional_shadow_max_distance"] = look.shadow_reach
 	var ground := sun.get_node_or_null("GroundBounce") as DirectionalLight3D
 	if ground != null:
 		result.append({"object": ground, "values": ground_light(look)})
@@ -553,6 +612,12 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	NightShift.enter(root, terrain, look, ctx.player)
 	_record_fog(ctx)
 	DistrictGrade.attach(root, park, look, ctx)
+	# Light RIDs belong to the session, including across retries and stage reaping.
+	if park.get("event_rows", []).any(func(row): return row.effect.has("needles")) and not ctx.root.has_node("StrikeGlow"):
+		var glow := StrikeGlow.new()
+		glow.name = "StrikeGlow"
+		glow.setup(ctx, LampPool.lamp(), LampPool.lamp())
+		ctx.root.add_child(glow)
 	if look.has("lamps") and ctx.player != null:
 		var pool := LampPool.find(root)
 		if pool == null:
@@ -574,20 +639,25 @@ class LampPool extends Node3D:
 		var holder := stage_root.get_node_or_null(NODE)
 		return holder.get_node_or_null("LampPool") if holder != null else null
 
+	static func lamp() -> OmniLight3D:
+		var light := OmniLight3D.new()
+		light.shadow_enabled = false
+		light.light_specular = 0.2
+		return light
+
 	func setup(spec: Dictionary, stage_root: Node3D, player) -> void:
 		_spec = spec
 		_stage = stage_root
 		_player = player
-		var colour: Color = load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT
+		var colour: Color = spec.get("colour", load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT)
 		for i in int(spec.count):
-			var light := OmniLight3D.new()
+			var light := lamp()
 			light.name = "Lamp%d" % i
 			light.light_color = colour
 			light.light_energy = spec.energy
 			light.omni_range = spec.range
 			light.omni_attenuation = spec.attenuation
-			light.shadow_enabled = false
-			light.light_specular = 0.2
+			light.light_specular = spec.get("specular", 0.2)
 			light.visible = false
 			add_child(light)
 			_lights.append(light)

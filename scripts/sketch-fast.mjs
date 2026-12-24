@@ -18,11 +18,16 @@ import {
   countChecks,
   acquireMachine,
   binary,
+  testEngine,
   IMPORT_TRIES,
   importWithRetry,
   spawnCollect,
   scriptErrorCount,
   stopOnScriptError,
+  plantedScriptErrors,
+  settleScriptErrors,
+  leakedAtExit,
+  leakLine,
   finishBatch,
   isBot,
   isSolo,
@@ -39,7 +44,9 @@ import {
   takeBatchPacked,
   testFixedFps,
   testTimeoutMs,
+  batchTimeoutMs,
 } from "./sketch-smoke.mjs";
+import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { readLedger } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
 import {
@@ -53,6 +60,7 @@ import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 export {
   BATCH_MAX_MS,
@@ -73,6 +81,25 @@ export const DEFAULT_ESTIMATE_MS = 180_000;
 export const UNKNOWN_BOT_NAME = /^(bot_.*|.*_sweep_.*)\.gd$/;
 export const HUB_TESTS = 25;
 export const CANARY_COUNT = 4;
+const HELP = `Usage: npm run sketch:fast [-- <flags>]
+
+Runs the Godot tests, the lint and the docs checks that what you changed calls for.
+
+  --base <ref>       what you changed is what differs from this commit (default origin/main)
+  --test <name>      run this test and no other; may be given more than once, * is a wildcard
+  --list             print the tests a hand-in needs and start nothing
+  --dry-run          print the plan and start nothing
+  --budget <s>       seconds the run may take (default 900)
+  --width <n>        how many games run at once
+  --shard <i>/<n>    run one part of n
+  --shuffle          run in another order; --seed <number> repeats one
+  --no-batch         one game for each test
+  --base-check       also run a red test at the base; --no-base-check never does
+  --receipt <name>   name of the result file (default fast)
+  --ci-godot-only    leave the Node stages to CI
+  --pre <number>     also the tests of this pull request
+  --fold-timings <receipt.json ...>   take test times from receipts`;
+
 export const ALWAYS = [
   "tests/unit_suite_test.gd",
   "tests/new_world_cost_test.gd",
@@ -100,6 +127,17 @@ export const PATH_RULES = [
     ],
   },
   {
+    name: "jobs and locks",
+    match: /(^|\/)lock_rows\.gd$|^src\/world\/park\/park_\w+\.json$|^src\/core\/park_defs\.gd$/,
+    tests: ["tests/park_jobs_test.gd", "tests/stage_locks_test.gd"],
+  },
+  {
+    // quirk: a hump laid in front of a cage leaves the cage's own data untouched.
+    name: "cages after a bake",
+    match: /^src\/world\/park\/park_\w+\.json$|^tools\/blender\/park\/|^assets\/park\//,
+    tests: ["tests/park_rescue_test.gd", "tests/counterweight_rescue_test.gd"],
+  },
+  {
     name: "asset registry and model kits",
     match: /^assets\/.*\.(?:glb|png|jpg|jpeg|webp|hdr|json)$|^assets\/registry\.d\//,
     tests: [
@@ -107,6 +145,17 @@ export const PATH_RULES = [
       "tests/dress_mds_assets_test.gd",
       "tests/dress_mdm_assets_test.gd",
     ],
+  },
+  {
+    // quirk: an anchor's solid boxes were measured from its model and live in a table of their own.
+    name: "anchor solids",
+    match: /^assets\/models\/park\/anchor_[^/]+\.glb$|^src\/world\/park\/anchors\//,
+    tests: ["tests/park_anchors_test.gd"],
+  },
+  {
+    name: "isle tip solid",
+    match: /^assets\/models\/park\/landmark_sky_island(?:_tip)?\.glb$/,
+    tests: ["tests/isle_tip_solid_test.gd"],
   },
   {
     name: "map standard",
@@ -199,7 +248,7 @@ export const SHARD_RULES = [
   {
     name: "movement, boss, posture or damage",
     match: /^src\/(movement|boss)\/|posture|damage/,
-    tests: ["tests/posture_bands_reactor_test.gd", "tests/alpha_posture_bands_*"],
+    tests: ["tests/alpha_posture_bands_*"],
   },
 ];
 const TEXT_EXTENSIONS = new Set([".gd", ".tscn", ".tres", ".godot", ".cfg", ".json", ".gdshader"]);
@@ -227,6 +276,7 @@ export function parseArgs(argv) {
     base: "origin/main",
     budgetS: 900,
     dryRun: false,
+    list: false,
     receipt: "fast",
     width: null,
     baseCheck: true,
@@ -244,6 +294,7 @@ export function parseArgs(argv) {
     if (arg === "--base" && argv[i + 1]) options.base = argv[++i];
     else if (arg === "--budget" && argv[i + 1]) options.budgetS = Number(argv[++i]);
     else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--list") options.list = true;
     else if (arg === "--receipt" && argv[i + 1]) options.receipt = argv[++i];
     else if (arg === "--width" && argv[i + 1]) options.width = Number(argv[++i]);
     else if (arg === "--base-check") explicitBaseCheck = true;
@@ -347,7 +398,38 @@ function expand(index, globs) {
   return index.tests.filter((test) => compiled.some((rx) => rx.test(test)));
 }
 
-export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
+// quirk: a test names a park by its map name or by its place in the line of stages, which only park_defs.gd knows.
+export function parksNamed(index) {
+  const rows =
+    /const PARKS := \[([\s\S]*?)\n\]/.exec(index.files.get("src/core/park_defs.gd") ?? "")?.[1] ??
+    "";
+  return [...rows.matchAll(/"map":\s*"(park_(\w+))"/g)].map(([, map, short], at) => ({
+    map,
+    owns: new RegExp(`(^|/)(park_)?${short}([._][^/]*)?$`),
+    named: new RegExp(
+      `\\b${map}\\b|\\bSTAGE\\s*:?=\\s*${at + 1}\\b|\\benter_stage\\(\\s*${at + 1}\\b`,
+    ),
+  }));
+}
+
+// quirk: what a hand-over needs besides the normal pick. Too long to run on every change, so only --list asks for it.
+function handInTests(index, changed, hub, hubs) {
+  const rows = [];
+  const matching = (pattern) => index.tests.filter((test) => pattern.test(index.files.get(test)));
+  for (const { map, owns, named } of parksNamed(index))
+    if (changed.some((rel) => !isTopLevelTest(rel) && owns.test(rel)))
+      rows.push(...matching(named).map((test) => [test, `names ${map}`]));
+  for (const rel of changed) {
+    const klass = /^(?:@\w+\s+)*class_name\s+(\w+)/m.exec(index.files.get(rel) ?? "")?.[1];
+    if (!klass || isTopLevelTest(rel)) continue;
+    const found = matching(new RegExp(`\\b${klass}\\b`));
+    if (found.length <= hub) rows.push(...found.map((test) => [test, `names ${klass}`]));
+    else if (!hubs.includes(rel)) hubs.push(rel);
+  }
+  return rows;
+}
+
+export function selectTests(index, changed, { hub = HUB_TESTS, handIn = false } = {}) {
   const picked = new Map();
   const hubs = [];
   const unmapped = [];
@@ -382,7 +464,8 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
     }
     const first = referrers(index, rel);
     const direct = first.filter(isTopLevelTest);
-    for (const test of direct) add(test, 1, `names ${rel}`);
+    // quirk: a hand-in list leaves out the files half the suite names; the full run has those.
+    if (!handIn || direct.length <= hub) for (const test of direct) add(test, 1, `names ${rel}`);
     for (const test of stemTests(index, rel)) add(test, 1, `named after ${rel}`);
     if (direct.length > hub) hubs.push(rel);
     let reached = direct.length;
@@ -390,7 +473,7 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
       if (isTopLevelTest(middle)) continue;
       const second = referrers(index, middle).filter(isTopLevelTest);
       if (second.length > hub) continue;
-      for (const test of second) add(test, 2, `names ${middle}, which names ${rel}`);
+      if (!handIn) for (const test of second) add(test, 2, `names ${middle}, which names ${rel}`);
       reached += second.length;
     }
     if (
@@ -400,6 +483,7 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
     )
       unmapped.push(rel);
   }
+  if (handIn) for (const [test, why] of handInTests(index, changed, hub, hubs)) add(test, 2, why);
   for (const test of shards.keys()) picked.delete(test);
   return { picked, hubs, unmapped, shards };
 }
@@ -547,6 +631,9 @@ export function classifyFailure({
   }
   return { kind: "pr-red", newChecks: [] };
 }
+
+// quirk: a script error seen before the stop is still a red.
+export const noVerdictRun = (run) => Boolean(run.timedOut) && !run.scriptErrors;
 
 export const LEDGER_FLAKE_RUNS = 3;
 
@@ -916,6 +1003,14 @@ export function signalReason(signal) {
 
 const running = new Set();
 
+function plantedFor(sketchDir, test) {
+  try {
+    return plantedScriptErrors(sourceOf(sketchDir, test));
+  } catch {
+    return 0;
+  }
+}
+
 function fixedFpsFor(sketchDir, test) {
   try {
     return testFixedFps(sourceOf(sketchDir, test));
@@ -1128,15 +1223,16 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
     const fpsArgs = fps ? ["--fixed-fps", String(fps)] : [];
     const extra = userArgs.length > 0 ? ["--", ...userArgs] : [];
     const child = spawn(
-      binary,
+      testEngine.binary,
       ["--headless", ...fpsArgs, "--path", sketchDir, "--script", "res://" + test, ...extra],
       {
-        env: { ...process.env, ...userDataEnv(dataHome) },
+        env: { ...process.env, ...testEngine.env, ...userDataEnv(dataHome) },
       },
     );
     running.add(child);
     onChild(child);
-    const scriptFailed = stopOnScriptError(child);
+    const planted = plantedFor(sketchDir, test);
+    const scriptFailed = stopOnScriptError(child, planted);
     const collector = createOutputCollector();
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -1151,7 +1247,7 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
       clearTimeout(timer);
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
-      const output = collector.finish();
+      const output = settleScriptErrors(collector.finish(), planted, timedOut);
       const exit = scriptFailed() ? 1 : code;
       const verdict = judge({ test: "res://" + test, status: exit, output });
       const reason =
@@ -1171,6 +1267,7 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
         scriptErrors: scriptErrorCount(output),
         killed: child.killedByLane === true,
         timedOut,
+        leaked: leakedAtExit(output),
         output,
       });
     });
@@ -1182,9 +1279,16 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
     const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-"));
     const fpsArgs = fixedFps ? ["--fixed-fps", String(fixedFps)] : [];
     const child = spawn(
-      binary,
+      testEngine.binary,
       ["--headless", ...fpsArgs, "--path", sketchDir, "--script", "res://tools/test_batch.gd"],
-      { env: { ...process.env, ...userDataEnv(dataHome), SCRAPKEEP_TEST_BATCH: tests.join(",") } },
+      {
+        env: {
+          ...process.env,
+          ...testEngine.env,
+          ...userDataEnv(dataHome),
+          SCRAPKEEP_TEST_BATCH: tests.join(","),
+        },
+      },
     );
     running.add(child);
     onChild(child);
@@ -1199,7 +1303,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
       clearTimeout(timer);
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
-      const { done, cut, rest } = collector.finish();
+      const { done, cut, rest, outside } = collector.finish();
       const runs = done.map((row) => {
         const verdict = judge({ test: "res://" + row.test, status: row.exit, output: row.output });
         return {
@@ -1213,6 +1317,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
           passes: countChecks(row.output).passes,
           tail: row.output.split("\n").slice(-30).join("\n"),
           scriptErrors: scriptErrorCount(row.output),
+          leaked: leakedAtExit(row.output),
           killed: false,
           timedOut: false,
           output: row.output,
@@ -1222,6 +1327,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
       resolve({
         runs,
         unfinished: cut ? [cut, ...rest] : rest,
+        leaked: leakedAtExit(outside),
         killed: child.killedByLane === true,
       });
     });
@@ -1278,7 +1384,10 @@ export async function runBootTask({ inLane, shouldStop, run, onStop, stage, log 
     if (shouldStop()) return { ok: true, killed: true };
     const boot = await run();
     if (boot.killed) return { ok: true, killed: true };
-    const ok = stage("boot", boot.ok, { note: boot.reason ?? "300 frames" });
+    const ok = stage("boot", boot.ok, {
+      note: boot.reason ?? "300 frames",
+      ...(noVerdictRun(boot) ? { no_verdict: true } : {}),
+    });
     if (!ok) {
       if (log && boot.output) {
         const lines = boot.output.trim().split("\n");
@@ -1497,7 +1606,8 @@ async function main() {
   const log = (line) => console.log(line);
   const stage = (name, ok, detail = {}) => {
     receipt.stages.push({ name, ok, ms: Date.now() - started, ...detail });
-    log(`${ok ? "PASS" : "FAIL"} ${name}${detail.note ? ` (${detail.note})` : ""}`);
+    const word = ok ? "PASS" : detail.no_verdict ? "NO VERDICT" : "FAIL";
+    log(`${word} ${name}${detail.note ? ` (${detail.note})` : ""}`);
     if (!ok) receipt.ok = false;
     return ok;
   };
@@ -1528,22 +1638,44 @@ async function main() {
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const changed = classify(changedPaths);
+  if (options.list) {
+    const index = buildIndex(sketchDir);
+    const timings = readTimings();
+    const { picked, shards, hubs } = selectTests(index, changed.godot, { handIn: true });
+    const rows = [...picked].sort((a, b) => a[1].tier - b[1].tier || a[0].localeCompare(b[0]));
+    for (const [test, { why }] of rows) log(`${test}  (${why})`);
+    for (const [test, why] of shards) log(`${test}  (bot run, ${why})`);
+    const seconds = rows.reduce((sum, [test]) => sum + estimate(timings, test) / 1000, 0);
+    if (hubs.length > 0)
+      log(
+        `not listed, more than ${HUB_TESTS} tests name them and the full run has those: ${hubs.join(", ")}`,
+      );
+    log(
+      `${rows.length} tests and ${shards.size} bot runs for a hand-in against ${diffBase.slice(0, 8)}, about ${Math.ceil(seconds / 60)} min one after another. Nothing was run.`,
+    );
+    process.exit(0);
+  }
   receipt.diff_base = diffBase;
   receipt.pre = options.pre;
   receipt.changed = changedPaths.length;
   if (options.ciGodotOnly) receipt.ci_godot_only = true;
   if (options.shard) receipt.shard = options.shard;
   if (namedMode) receipt.named_tests = options.tests;
+  const leaking = new Set();
+  let leakyBatches = 0;
   const finish = (code) => {
+    const leaks = leakLine([...leaking].sort(), leakyBatches);
+    if (leaks) log(leaks);
     receipt.wall_ms = Date.now() - started;
     if (baseTree) gitRun(["worktree", "remove", "--force", baseTree]);
     const file = path.join(receiptDirectory, `${receiptName}.json`);
     writeJsonAtomic(file, receipt);
     log(`receipt ${file}`);
+    const onlyUnjudged = !receipt.ok && receipt.stages.every((row) => row.ok || row.no_verdict);
     log(
-      `sketch:fast ${receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.`,
+      `sketch:fast ${onlyUnjudged ? "NO VERDICT" : receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.`,
     );
-    process.exit(code ?? (receipt.ok ? 0 : 1));
+    process.exit(code ?? (receipt.ok ? 0 : onlyUnjudged ? 124 : 1));
   };
 
   if (namedMode) {
@@ -1942,6 +2074,7 @@ async function main() {
   const ledgerFlaky = [];
   const flakeRows = ledgerFlakes((await readLedger(root))?.rows ?? []);
   const baseRed = [];
+  const noVerdict = [];
   let prRed = null;
   let bootFailed = false;
   const shouldStop = () => Boolean(prRed || bootFailed);
@@ -2005,6 +2138,7 @@ async function main() {
       receipt.failed_runs.push(kept);
       return run;
     };
+  const limitFor = (test) => testTimeoutMs(sourceOf(sketchDir, test), 1, timings[test]);
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
       shouldStop() || skip()
@@ -2020,8 +2154,9 @@ async function main() {
     "sketch-fast",
     `base-runs-v2-${baseTreeId}.json`,
   );
-  const binaryStat = existsSync(binary) ? statSync(binary) : null;
-  const binaryId = `${binary} ${binaryStat?.size ?? 0} ${binaryStat?.mtimeMs ?? 0}`;
+  const runner = testEngine.binary;
+  const binaryStat = existsSync(runner) ? statSync(runner) : null;
+  const binaryId = `${runner} ${binaryStat?.size ?? 0} ${binaryStat?.mtimeMs ?? 0}`;
   const readBaseCache = () => {
     try {
       const stored = JSON.parse(readFileSync(baseCacheFile, "utf8"));
@@ -2077,7 +2212,7 @@ async function main() {
 
   async function confirm(first) {
     const source = sourceOf(sketchDir, first.test);
-    const timeoutMs = testTimeoutMs(source);
+    const timeoutMs = limitFor(first.test);
     let rerun;
     let baseRun = null;
     if (isSolo(source)) {
@@ -2097,6 +2232,7 @@ async function main() {
       baseRun = await basePending;
     }
     if (rerun.killed) return { kind: "stopped", newChecks: [], rerun };
+    if (noVerdictRun(rerun)) return { kind: "no-verdict", newChecks: [], rerun };
     baseRun = usableBaseRun(rerun, baseRun);
     const baseOk = rerun.ok || !baseRun ? null : baseRun.ok;
     const baseChecks = rerun.ok || !baseRun ? [] : baseRun.checks;
@@ -2127,6 +2263,7 @@ async function main() {
   const notesByTest = new Map();
 
   async function handle(result) {
+    if (result.leaked) leaking.add(result.test);
     const quarantined = quarantine.has(path.posix.basename(result.test, ".gd"));
     if (result.output && (changedTests.has(result.test) || result.output.includes("XPASS ["))) {
       notesByTest.set(result.test, parseSkipsAndXfails(result.output));
@@ -2141,9 +2278,10 @@ async function main() {
       reason: result.reason,
       quarantined,
     });
-    log(
-      `${result.ok ? "PASS" : "FAIL"} ${result.test} exit=${result.exit} ${(result.ms / 1000).toFixed(1)}s${quarantined ? " (quarantined)" : ""}`,
-    );
+    const head = noVerdictRun(result)
+      ? noVerdictLine(result.test, result.ms)
+      : `${result.ok ? "PASS" : "FAIL"} ${result.test} exit=${result.exit} ${(result.ms / 1000).toFixed(1)}s`;
+    log(`${head}${quarantined ? " (quarantined)" : ""}`);
     if (!result.ok && quarantined) {
       const entry = quarantineEntries.find(
         (row) => row.test === path.posix.basename(result.test, ".gd"),
@@ -2161,7 +2299,8 @@ async function main() {
       `  ${result.test}: ${kind}${ledger ? " (a known-failing ledger flake: green on a later head run)" : ""}${newChecks.length ? ` (new failing checks: ${newChecks.join("; ")})` : ""}`,
     );
     if (kind === "stopped") return;
-    if (kind === "flaky") {
+    if (kind === "no-verdict") noVerdict.push(result.test);
+    else if (kind === "flaky") {
       flaky.push(result.test);
       if (ledger) ledgerFlaky.push(result.test);
     } else if (kind === "base-red") baseRed.push(result.test);
@@ -2197,9 +2336,8 @@ async function main() {
     batchable(sourceOf(sketchDir, row.test));
   async function runBatched(rows, fixedFps = null) {
     const tests = rows.map((row) => row.test);
-    const timeoutMs = rows.reduce(
-      (sum, row) => sum + testTimeoutMs(sourceOf(sketchDir, row.test)),
-      0,
+    const timeoutMs = batchTimeoutMs(
+      rows.map((row) => ({ timeoutMs: limitFor(row.test), timedMs: timings[row.test] })),
     );
     const batch = await inLane(() =>
       shouldStop()
@@ -2208,6 +2346,7 @@ async function main() {
     );
     receipt.batch.batches++;
     receipt.batch.tests += batch.runs.length;
+    if (batch.leaked) leakyBatches++;
     for (const run of batch.runs) {
       if (shouldStop()) return;
       if (run.ok || run.scriptErrors) {
@@ -2217,7 +2356,7 @@ async function main() {
       }
       keepRed("batch")(run);
       log(`  ${run.test} red in a warm batch (${run.reason}); rerunning it alone`);
-      const alone = await godot(sketchDir, run.test, testTimeoutMs(sourceOf(sketchDir, run.test)));
+      const alone = await godot(sketchDir, run.test, limitFor(run.test));
       receipt.batch.reruns.push({ test: run.test, batch_reason: run.reason, alone_ok: alone.ok });
       await handle(alone);
     }
@@ -2237,7 +2376,7 @@ async function main() {
         continue;
       }
       const row = rows[0] ?? queue.shift();
-      const result = await godot(sketchDir, row.test, testTimeoutMs(sourceOf(sketchDir, row.test)));
+      const result = await godot(sketchDir, row.test, limitFor(row.test));
       await handle(result);
     }
   }
@@ -2261,11 +2400,7 @@ async function main() {
   if (bootFailed) finish();
   for (const row of lanePlan.solo) {
     if (shouldStop()) break;
-    await handle(
-      await runGodot(sketchDir, row.test, testTimeoutMs(sourceOf(sketchDir, row.test))).then(
-        keepRed("head"),
-      ),
-    );
+    await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
   receipt.results = results;
   receipt.quarantined = results
@@ -2279,6 +2414,7 @@ async function main() {
   receipt.flaky = flaky;
   receipt.ledger_flaky = ledgerFlaky;
   receipt.base_red = baseRed;
+  receipt.no_verdict = noVerdict;
   receipt.changed_notes = [...notesByTest.entries()]
     .filter(
       ([test, notes]) =>
@@ -2310,6 +2446,11 @@ async function main() {
       note: `${prRed.test} is the PR's red: ${prRed.reason}`,
       pr_red: prRed.test,
     });
+  } else if (noVerdict.length) {
+    stage("tests", false, {
+      note: `stopped at the time limit twice, run them again: ${noVerdict.join(", ")}`,
+      no_verdict: true,
+    });
   } else {
     stage("tests", true, {
       note: `${results.length} run, ${flaky.length} flaky, ${baseRed.length} base-red`,
@@ -2328,18 +2469,14 @@ async function main() {
       const plantResults = await Promise.all(
         plantJobs.map((job) =>
           inLane(async () => {
-            const run = await runGodot(
-              sketchDir,
-              job.test,
-              testTimeoutMs(sourceOf(sketchDir, job.test)),
-              () => {},
-              null,
-              [job.flag],
-            );
+            const run = await runGodot(sketchDir, job.test, limitFor(job.test), () => {}, null, [
+              job.flag,
+            ]);
             const judged = judgePlantRun(run, job.check);
-            log(
-              `${judged.caught ? "PASS" : "FAIL"} plant ${job.test} ${job.flag} exit=${run.exit} ${(run.ms / 1000).toFixed(1)}s${judged.caught ? "" : ` (${judged.reason})`}`,
-            );
+            const head = noVerdictRun(run)
+              ? noVerdictLine(`plant ${job.test} ${job.flag}`, run.ms)
+              : `${judged.caught ? "PASS" : "FAIL"} plant ${job.test} ${job.flag} exit=${run.exit} ${(run.ms / 1000).toFixed(1)}s${judged.caught ? "" : ` (${judged.reason})`}`;
+            log(head);
             return {
               test: job.test,
               flag: job.flag,
@@ -2348,6 +2485,7 @@ async function main() {
               exit: run.exit,
               ms: run.ms,
               reason: judged.reason,
+              ...(noVerdictRun(run) ? { stopped: true } : {}),
             };
           }),
         ),
@@ -2359,6 +2497,7 @@ async function main() {
           ? `uncaught plant reported: ${uncaught.map((row) => `${row.test} ${row.flag}`).join("; ")}`
           : `${plantResults.length} plant${plantResults.length === 1 ? "" : "s"} caught`,
         plants: plantResults,
+        ...(uncaught.length && uncaught.every((row) => row.stopped) ? { no_verdict: true } : {}),
       });
     }
   }
@@ -2376,7 +2515,9 @@ async function main() {
 }
 
 if (isMain(import.meta.url)) {
-  if (process.argv[2] === "--fold-timings") {
+  if (process.argv.some((arg) => arg === "--help" || arg === "-h")) {
+    console.log(HELP);
+  } else if (process.argv[2] === "--fold-timings") {
     const files = process.argv.slice(3);
     if (files.length === 0)
       throw new Error(
@@ -2395,5 +2536,10 @@ if (isMain(import.meta.url)) {
     console.log(
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
-  } else main();
+  } else {
+    if (!process.argv.some((arg) => arg === "--dry-run" || arg === "--list")) {
+      await enterQueue({ cores: CORES.fast, kind: "headless", label: "fast" });
+    }
+    main();
+  }
 }

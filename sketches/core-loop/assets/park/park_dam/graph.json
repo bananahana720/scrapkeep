@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "cff996154455b7b0dfe0319c775d1651ef89925d915a39713b52431d0315bb89",
+  "bake_sha256": "de3de5c8c036d0f601e0029f8407f818e7b993d65db82bff071cadd77708632b",
   "beacon_ok": true,
   "breaches": [
     {
@@ -7,37 +7,46 @@
       "detail": "no clear ray from the door to a line node within 240 m",
       "pocket": "rim_cache",
       "rule": "sight"
+    },
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "incline_cache",
+      "rule": "sight"
     }
   ],
-  "bytes": 1126248,
-  "edges": 307742,
+  "bytes": 1137432,
+  "edges": 307080,
+  "files": {
+    "deposits.bin": "8c41823e8e4c45a5e58d2c7dde86d87026bc10f745b85f934ce0f89c17fbebb6"
+  },
   "first_failed": "",
   "flags": {
     "deck": 12,
-    "door_ok": 40176,
-    "line": 152,
+    "door_ok": 40172,
+    "line": 157,
     "open": 40413,
-    "sight_ok": 4028,
+    "sight_ok": 4102,
     "under": 0
   },
-  "full_visit_m": 1909,
-  "full_visit_ratio": "1.743",
-  "graph_sha256": "fdc71d63eb54904725ee0304440649db57368bf018a796a4d5b06d1146669457",
+  "full_visit_m": 1726,
+  "full_visit_ratio": "1.588",
+  "graph_sha256": "9d876fb4b7abb5fd863b7b8116b01956e567d00363bdc7c48af4ddd34a0084d9",
   "line_errors": [],
   "line_path_nodes": 103,
-  "longest_est_m": 2427,
+  "longest_est_m": 2430,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "baf4a1efa405700629bee71b927e93b444c63b3624d9b79f9165a7130ea0f132",
+  "park_sha256": "c8c7381e638ad5db079253bdfbab726a937d3ee52b38c9111bc78d6c9b503e46",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 910,
-      "d_spawn": 185,
+      "d_landmark": 894,
+      "d_spawn": 193,
       "detour_m": 0,
       "door_at": [
         112,
-        -272
+        -264
       ],
       "door_m": 0,
       "flags": [
@@ -59,7 +68,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 367,
+      "d_landmark": 357,
       "d_spawn": 1080,
       "detour_m": 524,
       "door_at": [
@@ -73,7 +82,7 @@
       ],
       "id": "rim_cache",
       "kind": "cracked_cache",
-      "nearest_door": 363,
+      "nearest_door": 231,
       "nearest_door_id": "gallery_valve",
       "pay_named": "",
       "pay_rarities": [
@@ -100,7 +109,7 @@
       ],
       "id": "bench_altar",
       "kind": "ambush_altar",
-      "nearest_door": 738,
+      "nearest_door": 735,
       "nearest_door_id": "rim_cache",
       "pay_named": "",
       "pay_rarities": [
@@ -113,46 +122,17 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 928,
-      "d_spawn": 243,
-      "detour_m": 142,
+      "d_landmark": 140,
+      "d_spawn": 961,
+      "detour_m": 87,
       "door_at": [
-        -24,
-        -312
+        8,
+        440
       ],
-      "door_m": 142,
+      "door_m": 87,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
-      ],
-      "id": "shelf_relay",
-      "kind": "hold_the_relay",
-      "nearest_door": -1,
-      "nearest_door_id": "",
-      "pay_named": "",
-      "pay_rarities": [
-        "common",
-        "rare"
-      ],
-      "role": "event",
-      "sight_ok": true,
-      "site": "shelf_rise"
-    },
-    {
-      "clear_ring": [],
-      "d_landmark": 352,
-      "d_spawn": 788,
-      "detour_m": 144,
-      "door_at": [
-        -40,
-        256
-      ],
-      "door_m": 144,
-      "flags": [
-        "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "incline_cache",
       "kind": "cracked_cache",
@@ -163,19 +143,19 @@
         "rare"
       ],
       "role": "skill",
-      "sight_ok": true,
+      "sight_ok": false,
       "site": "construction_incline"
     },
     {
       "clear_ring": [],
-      "d_landmark": 197,
-      "d_spawn": 1167,
-      "detour_m": 317,
+      "d_landmark": 204,
+      "d_spawn": 1179,
+      "detour_m": 303,
       "door_at": [
-        -168,
-        544
+        -176,
+        552
       ],
-      "door_m": 299,
+      "door_m": 303,
       "flags": [
         "open",
         "door_ok",
@@ -183,7 +163,7 @@
       ],
       "id": "gallery_valve",
       "kind": "valve",
-      "nearest_door": 363,
+      "nearest_door": 231,
       "nearest_door_id": "rim_cache",
       "pay_named": "",
       "pay_rarities": [],
@@ -192,8 +172,8 @@
       "site": "service_ledge"
     }
   ],
-  "reward_ratio": "0.986",
-  "ride_edges": 13,
+  "reward_ratio": "0.994",
+  "ride_edges": 14,
   "routes": {
     "bucket_flight": [],
     "canal_run": [],
@@ -214,13 +194,13 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1095,
-    "farther_share": "0.093",
+    "d_landmark": 1087,
+    "farther_share": "0.092",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1095,
-  "spawn_beacon_share": "0.451",
+  "spawn_beacon_m": 1087,
+  "spawn_beacon_share": "0.447",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -230,14 +210,30 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.743
+      "value": 1.588
     }
   ],
-  "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
+  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
   "zones": {
     "anchors": [
       {
-        "cost": 1243.0,
+        "cost": 1315.0,
+        "d_landmark": 71.5,
+        "name": "works_footing",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 1226.5,
+        "d_landmark": 156.1,
+        "name": "crest_rail",
+        "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
+        "cost": 1207.7,
         "d_landmark": 65.0,
         "name": "pool_pillar",
         "on_route": false,
@@ -245,27 +241,19 @@
         "viable": false
       },
       {
-        "cost": 1103.5,
-        "d_landmark": 195.7,
-        "name": "service_ledge",
+        "cost": 1202.5,
+        "d_landmark": 320.5,
+        "name": "crest_east_bank",
         "on_route": false,
-        "rank": 1,
-        "viable": true
+        "rank": 0,
+        "viable": false
       },
       {
-        "cost": 1045.6,
+        "cost": 1045.7,
         "d_landmark": 24.1,
         "name": "gate_row_apron",
         "on_route": true,
         "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 1042.3,
-        "d_landmark": 160.6,
-        "name": "east_abutment",
-        "on_route": false,
-        "rank": 2,
         "viable": true
       },
       {
@@ -277,8 +265,8 @@
         "viable": false
       },
       {
-        "cost": 763.8,
-        "d_landmark": 336.0,
+        "cost": 763.9,
+        "d_landmark": 345.5,
         "name": "lip_shelf_4",
         "on_route": false,
         "rank": 0,
@@ -289,7 +277,7 @@
         "d_landmark": 416.7,
         "name": "the_eye",
         "on_route": false,
-        "rank": 3,
+        "rank": 2,
         "viable": true
       },
       {
@@ -297,12 +285,12 @@
         "d_landmark": 448.1,
         "name": "headrace_bank_west.2",
         "on_route": false,
-        "rank": 4,
+        "rank": 3,
         "viable": true
       },
       {
         "cost": 42.9,
-        "d_landmark": 1044.8,
+        "d_landmark": 1036.5,
         "name": "intake_headworks",
         "on_route": true,
         "rank": 0,
@@ -310,25 +298,24 @@
       },
       {
         "cost": 0.0,
-        "d_landmark": 1081.0,
+        "d_landmark": 1072.7,
         "name": "intake_deck",
         "on_route": true,
         "rank": 0,
         "viable": true
       }
     ],
-    "count": 114,
+    "count": 120,
     "crossings": {
-      "drop": 79,
-      "ride": 9,
-      "walk": 194
+      "drop": 74,
+      "ride": 10,
+      "walk": 210
     },
     "hidden": [
       {
-        "count": 2,
+        "count": 1,
         "id": "gallery_valve",
         "zones": [
-          "river_canyon",
           "service_ledge"
         ]
       }

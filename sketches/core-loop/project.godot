@@ -33,12 +33,30 @@ common/physics_interpolation=true
 
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
+textures/decals/filter=5
 
 [shader_globals]
 
+bowl_ground={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bowl_rim={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bowl_rise={
+"type": "float",
+"value": 0.0
+}
 cliff_cut={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+
+tick_crack={
+"type": "vec2",
+"value": Vector2(0, 0)
 }
 
 horde_clear_effects={
@@ -48,6 +66,66 @@ horde_clear_effects={
 horde_sight_ball={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+world_ah={
+"type": "sampler2DArray",
+"value": ""
+}
+world_nr={
+"type": "sampler2DArray",
+"value": ""
+}
+world_deposits={
+"type": "sampler2D",
+"value": ""
+}
+world_lava={
+"type": "sampler2D",
+"value": ""
+}
+world_works={
+"type": "sampler2DArray",
+"value": ""
+}
+world_works_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+world_bedding={
+"type": "sampler2D",
+"value": ""
+}
+world_dip={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+world_column_m={
+"type": "float",
+"value": 0.0
+}
+world_excavation={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+world_beds={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+world_floor_layers={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+world_granite={
+"type": "float",
+"value": 0.0
+}
+world_tops={
+"type": "sampler2D",
+"value": ""
+}
+world_cover={
+"type": "sampler2D",
+"value": ""
 }
 impact_stripe_focus={
 "type": "vec4",
@@ -61,3 +139,26 @@ water_flow_scale={
 "type": "float",
 "value": 1.0
 }
+water_waves={
+"type": "sampler2D",
+"value": "res://assets/textures/water/water_waves.png"
+}
+water_foam={
+"type": "sampler2D",
+"value": "res://assets/textures/water/water_foam.png"
+}
+water_basin={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+water_datum={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+
+[threading]
+
+; Low priority jobs get three quarters of the worker threads, not Godot's 0.3. One background load
+; holds two places while it preloads a shader or scene, so a four-thread computer needs three for the
+; shader compile the main thread waits for to start.
+worker_pool/low_priority_thread_ratio=0.75

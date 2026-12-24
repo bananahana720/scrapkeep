@@ -1,12 +1,18 @@
 extends SceneTree
+# smoke: fixed-fps=60 (it counts physics frames until the hello, which follows the clock; on a busy computer the two drift apart)
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Codex := preload("res://src/core/codex.gd")
 const Push := preload("res://tests/workshop/push.gd")
+const T := preload("res://tests/support/t.gd")
 
 const SETTLE_FRAMES := 12
+# The driving lesson and the stage name hold the screen's one card before the crew speaks
+# (src/ui/screen_busy.gd). These phases wait for the line, this many physics frames at most.
+const SPOKEN := ["entry", "reach", "new_run", "fight"]
+const CARDS_AHEAD := 1500
 
 var _game
 var _bubble
@@ -16,6 +22,8 @@ var _failures := 0
 
 
 func _initialize() -> void:
+	if T.new("ui_lore_wiring_test").refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "alpha"
@@ -58,6 +66,9 @@ func _physics_process(_delta: float) -> bool:
 	_frames += 1
 	if _phase != "boot" and _frames < SETTLE_FRAMES:
 		return false
+	if _phase in SPOKEN and not _bubble.visible and not _game.presentation.reading() and _frames < CARDS_AHEAD:
+		_game.player.set_velocity_now(Vector3.ZERO)
+		return false
 	var spillway := _lines("1-1", "exchange")
 	match _phase:
 		"boot":
@@ -88,9 +99,12 @@ func _physics_process(_delta: float) -> bool:
 		"pause":
 			_report("Escape pauses", _game.pause_toggled() or paused, "pause_toggled %s; paused %s" % [_game.pause_toggled(), paused])
 			Push.key(root, KEY_ESCAPE)
+			_press("cl_interact")
 			_game.player.state.velocity = Vector3(0.0, 0.0, _game.ctx.tuning.f("cruise") + 2.0)
 			_bubble._process(0.016)
-			_report("moving at cruise dismisses", not _bubble.visible and _bubble.text == "", "visible %s; text '%s'" % [_bubble.visible, _bubble.text])
+			_report("a line that just came up stays readable at cruise", _said(spillway[2]) and _bubble.visible, "visible %s; text '%s'" % [_bubble.visible, _bubble.text])
+			_bubble._process(30.0)
+			_report("moving at cruise dismisses it once it could be read", not _bubble.visible and _bubble.text == "", "visible %s; text '%s'" % [_bubble.visible, _bubble.text])
 			_game.player.state.velocity = Vector3.ZERO
 			_press("cl_interact")
 			_next("skipped")
@@ -147,7 +161,7 @@ func _physics_process(_delta: float) -> bool:
 		"retry_after_fight":
 			_bubble.dismiss_exchange()
 			_game.flow._read_sighting(_game.flow._warden_at)
-			_report("a Warden intro already shown stays silent on a retry", not _bubble.visible, _bubble.text)
+			_report("a Warden intro the fight cut off is written on the retry", _bubble.visible and _bubble.text == String(_lines("1-2", "intro")[0]["text"]), _bubble.text)
 			print("ui_lore_wiring_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 			quit(0 if _failures == 0 else 1)
 			return true

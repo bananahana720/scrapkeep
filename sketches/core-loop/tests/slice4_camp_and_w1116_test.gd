@@ -4,6 +4,8 @@ const Game := preload("res://src/game.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
+const Trial := preload("res://src/world/camp_trial.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SAMPLES := 1440
@@ -122,27 +124,23 @@ func _verify_camp_scene_graph() -> void:
 	var hub = game.camp_hub
 	hub.ensure_built()
 	await process_frame
-	var ground: StaticBody3D = hub.root.get_node_or_null("CampGround") as StaticBody3D
-	_t.check("CampGround exists", ground != null, str(ground))
-	if ground != null:
-		var ground_meshes := ground.find_children("*", "MeshInstance3D", true, false)
-		var ground_cols := ground.find_children("*", "CollisionShape3D", true, false)
-		_t.eq("CampGround draw-call consolidation (2 meshes, not 73)", ground_meshes.size(), 2)
-		_t.eq("CampGround preserves all 73 colliders (1 floor + 72 berms)", ground_cols.size(), 73)
-		var disc := ground.get_node_or_null("SandstoneDisc") as MeshInstance3D
-		var berm := ground.get_node_or_null("CampBermRing") as MeshInstance3D
-		_t.check("SandstoneDisc uses sculpted ArrayMesh + ShaderMaterial", disc != null and disc.mesh is ArrayMesh and disc.material_override is ShaderMaterial, str(disc))
-		_t.check("CampBermRing uses sculpted ArrayMesh + ShaderMaterial", berm != null and berm.mesh is ArrayMesh and berm.material_override is ShaderMaterial, str(berm))
+	var drawn: Array = hub.land.find_children("*", "MeshInstance3D", true, false)
+	_t.check("Camp's land is drawn", not drawn.is_empty(), str(drawn.size()))
+	_t.check("and every piece of it wears a surface of its own, none a bare shape", drawn.all(func(view: MeshInstance3D) -> bool:
+		return view.mesh is ArrayMesh and view.get_active_material(0) is ShaderMaterial))
 	var prim_nodes: Array[String] = []
 	for node in hub.root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		if mi.mesh is PrimitiveMesh:
+		if mi.mesh is PrimitiveMesh and not mi.get_active_material(0) is ShaderMaterial:
 			prim_nodes.append(str(hub.root.get_path_to(mi)))
 	for node in hub.root.find_children("*", "MultiMeshInstance3D", true, false):
 		var mmi := node as MultiMeshInstance3D
-		if mmi.multimesh != null and mmi.multimesh.mesh is PrimitiveMesh:
+		if mmi.multimesh != null and mmi.multimesh.mesh is PrimitiveMesh and not mmi.multimesh.mesh.surface_get_material(0) is ShaderMaterial:
 			prim_nodes.append(str(hub.root.get_path_to(mmi)))
-	_t.check("Camp Hub has zero PrimitiveMesh greyboxes", prim_nodes.is_empty(), str(prim_nodes))
+	_t.check("Camp holds no bare primitive (the fire and falling leaves are shaders of their own)", prim_nodes.is_empty(), str(prim_nodes))
+	# The time trial and the ring are off the map; their lamps keep their make.
+	Practice.stand(hub)
+	Practice.stand_trial(hub)
 	for medal in ["bronze", "silver", "gold"]:
 		var bulb := hub.root.get_node_or_null("Bulb_" + medal) as MeshInstance3D
 		_t.check(

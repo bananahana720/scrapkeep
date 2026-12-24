@@ -153,7 +153,7 @@ func _check_park_notes() -> void:
 		for i in _ids("field_note", ZONES[z]).size():
 			_moment(i % 7)
 	_t.eq("the six parks have distinct notes to visit", sites.size(), 36)
-	_t.eq("the fire lookout holds the waterfall log", sites.get("lore.park_islands.note.lookout"), "fire_lookout")
+	_t.eq("the lookout's shoulder deck holds the waterfall log", sites.get("lore.park_islands.note.lookout"), "lookout_shoulder")
 	_t.eq("the balloon ticket is at the mooring pad", sites.get("lore.park_islands.note.balloon"), "mooring_pad")
 	_t.eq("the tram ticket is at the head of the line", sites.get("lore.park_islands.note.tram"), "tram_head")
 	_t.eq("the charge tally is on the storm collector", sites.get("lore.park_crown.note.fleet"), "crown_collector")
@@ -203,11 +203,19 @@ func _check_hud() -> void:
 	game.presentation.flourish.stop_all()
 	_t.check("no pulse before a note", not hud.lore_pulse_visible())
 	game.codex.lore_found.emit("lore.spillway.note.shift")
-	_t.check("the pulse shows on lore_found", hud.lore_pulse_visible())
+	await process_frame
+	_t.check("an unlock note never comes up over play", not hud.lore_pulse_visible())
+	game.flow.end_run_summary(false)
+	for i in 90:
+		await process_frame
+	_t.check("no pulse offers the key that opens the ended run's page", game.notes_blocked() and not hud.lore_pulse_visible())
+	game.flow.show_title()
+	await _pulse_up(game)
+	_t.check("the pulse shows once the run is over", hud.lore_pulse_visible())
 	hud._process(1.5)
 	_t.check("the pulse holds at 1.5 s", hud.lore_pulse_visible())
 	hud._process(1.6)
-	_t.check("the pulse clears after 3 s of sim time", not hud.lore_pulse_visible())
+	_t.check("the pulse clears after 3 s", not hud.lore_pulse_visible())
 	var tab := InputEventKey.new()
 	tab.physical_keycode = KEY_TAB
 	var pad := InputEventJoypadButton.new()
@@ -215,13 +223,22 @@ func _check_hud() -> void:
 	for press in [tab, pad]:
 		game.notes.show_page(0)
 		game.codex.lore_found.emit("lore.park_dam.note.plumb")
+		await _pulse_up(game)
 		press.pressed = true
 		root.push_input(press)
 		_t.check("the prompted button opens the new note", game.notes_held() and game.notes.current_page() == "notes")
 		_t.check("opening the note dismisses its prompt", not hud.lore_pulse_visible())
 		press.pressed = false
 		root.push_input(press)
-		_t.check("releasing the button returns to play", not game.notes_held())
+		_t.check("releasing the button closes the notes", not game.notes_held())
 	root.remove_child(game)
 	game.free()
 	await process_frame
+
+
+# The note waits for a quiet screen like any other card.
+func _pulse_up(game) -> void:
+	for i in 1200:
+		if game.hud.lore_pulse_visible():
+			return
+		await process_frame

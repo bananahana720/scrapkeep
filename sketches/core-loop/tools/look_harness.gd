@@ -1091,8 +1091,6 @@ func _cages() -> void:
 	cage.tick(1.5)
 	await _frames(45)
 	await _shoot("cag_rivet_freed", {"state": "freed"})
-	_anchor("fab", game.build.fabricators.records()[0]["node"].global_position, game.build.fabricators.records()[0]["node"])
-	await _shoot("swp_fabricator_hoop")
 	if not (_wants("cag_dig_locked") or _wants("cag_dig_freeing")):
 		return
 	await _stage(3)
@@ -1225,7 +1223,7 @@ func _ending() -> void:
 	await _frames(3)
 	game.flow._set_state(game.flow.BOSS)
 	game.events.boss_defeated.emit()
-	game.flow.physics_step(game.flow.VICTORY_SECONDS + 0.01)
+	game.flow.physics_step(game.flow.VICTORY_SECONDS + game.flow.victory_veil + 0.01)
 	var seq = game.screens.ending_sequence
 	if not (is_instance_valid(seq) and seq.active):
 		printerr("look_harness: ending did not start")

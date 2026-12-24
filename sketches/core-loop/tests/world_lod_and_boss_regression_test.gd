@@ -22,24 +22,20 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
-func _check_post_batches(park: String, landform: String) -> void:
-	var path := "res://src/world/park/%s.json" % park
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	var row := {}
-	var most := 0
-	for field: Dictionary in data.park_rows:
-		if field.element == "anchor_field" and field.landform == landform:
-			var count := ParkRecipes.anchor_posts(field).size()
-			if count > most:
-				most = count
-				row = field
-	if not t.check("%s has a dense %s field" % [park, landform], most > 24, "%d posts" % most):
+# No park draws more than 24 posts in one field now, so the field is grown here from the same row a park would hold.
+func _check_post_batches(landform: String, recipe: String) -> void:
+	var row := {"id": "dense_%s" % landform, "element": "anchor_field", "landform": landform, "recipe": recipe,
+		"at": [0.0, 0.0], "y": 0.0, "size": [210.0, 14.0, 210.0], "yaw_deg": 0.0}
+	var most := ParkRecipes.anchor_posts(row).size()
+	if not t.check("a dense %s field" % landform, most > 24, "%d posts" % most):
 		return
 	var id := String(row.id)
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var node: Node3D = ParkRecipes.place_row(row, holder, flat)
+	if not t.check("%s is drawn" % id, node != null):
+		return
 	var near: Array = []
 	var lods: Array = []
 	for child in node.get_children():
@@ -75,10 +71,25 @@ func _check_post_batches(park: String, landform: String) -> void:
 	t.check("%s splits into more than one post batch" % id, near.size() > 1 and lods.size() == near.size(), "near %d lod %d" % [near.size(), lods.size()])
 	t.eq("%s batches draw every post once" % id, drawn, int(node.get_meta("anchor_posts", -1)))
 	t.check("%s every post within %.0f m of the camera stays inside its batch's near range" % [id, NEAR_M], tight == "" and worst > NEAR_M, tight if tight != "" else "worst %.1f m" % worst)
-	var lod_never_vanishes := not lods.is_empty()
+	# Spires and cacti stop at the distance their row names, so no row of posts stands on the horizon. The range counts from
+	# the middle of a batch: every post must still be fully drawn from its own full_m.
+	var full_m := float(ParkRecipes.ROWS[row.recipe].get("field_lod", {}).get(landform, {}).get("end", 0.0))
+	var stays := not lods.is_empty()
 	for view: MultiMeshInstance3D in lods:
-		lod_never_vanishes = lod_never_vanishes and view.visibility_range_end == 0.0 and view.visibility_range_begin > 0.0
-	t.check("%s far posts never vanish while their colliders stay" % id, lod_never_vanishes)
+		stays = stays and view.visibility_range_begin > 0.0
+		if full_m == 0.0:
+			stays = stays and view.visibility_range_end == 0.0
+			continue
+		var box := AABB(view.multimesh.get_instance_transform(0).origin, Vector3.ZERO)
+		for k in view.multimesh.instance_count:
+			box = box.expand(view.multimesh.get_instance_transform(k).origin)
+		for k in view.multimesh.instance_count:
+			var out := view.multimesh.get_instance_transform(k).origin.distance_to(box.get_center())
+			stays = stays and view.visibility_range_end - view.visibility_range_end_margin >= full_m + out - 0.01
+		stays = stays and view.visibility_range_end < full_m + 160.0
+	t.check("%s far posts stay as long as their row says" % id, stays)
+	if landform in ["hoodoo_field", "saguaro_stand"]:
+		t.eq("%s posts are drawn to 250 m" % id, full_m, 250.0)
 	var source: Mesh = (near[0] as MultiMeshInstance3D).multimesh.mesh if not near.is_empty() else null
 	var lod: Mesh = (lods[0] as MultiMeshInstance3D).multimesh.mesh if not lods.is_empty() else null
 	if source != null and lod != null:
@@ -222,9 +233,9 @@ func _check_field_grid() -> void:
 
 func _run() -> void:
 	_check_field_grid()
-	_check_post_batches("park_islands", "sky_island")
-	_check_post_batches("park_islands", "slickrock")
-	_check_post_batches("park_crown", "slickrock")
+	_check_post_batches("sky_island", "anchor_cairn")
+	_check_post_batches("slickrock", "anchor_hoodoo")
+	_check_post_batches("saguaro_stand", "anchor_saguaro")
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -236,7 +247,6 @@ func _run() -> void:
 	ModuleHarness.boot(game)
 	await _frames(6)
 	await _check_conduit(game, 3)
-	await _check_conduit(game, 4)
 	await _check_waking(game)
 	await _check_mind_replay(game)
 	game.queue_free()

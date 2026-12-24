@@ -200,6 +200,7 @@ func _stage_look(stage: int) -> void:
 		var dusk = Worlds.park_dusk_sun_color(world)
 		if layered.time == "dusk" and dusk != null:
 			layered.sun_color = dusk
+		layered.merge(ParkDefs.LIGHT.get(map, {}), true)
 	if layered.sky == "dome":
 		layered.energy = park.get("energy", base.energy)
 		layered.sun_energy = park.get("sun_energy", base.sun_energy)

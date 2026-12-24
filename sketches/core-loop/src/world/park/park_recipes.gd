@@ -1,18 +1,21 @@
 extends RefCounted
 
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const Flora := preload("res://src/world/flora.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
-const LandmarkBeam := preload("res://src/presentation/landmark_beam.gd")
 const WardenMind := preload("res://src/combat/warden_mind.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
+const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
+const CribSpill := preload("res://src/world/park/crib_spill.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
@@ -42,6 +45,7 @@ const RIDER_SWING_DEG := -75.0
 const RIDER_SWING_S := 4.5
 const GREYBOX_TINT := Color("8a8a84")
 const FIT_SEAT := "seat"
+const RAIL_END_M := 2.0
 const STRETCH_MIN := 0.75
 const STRETCH_MAX := 1.5
 const SOCKET_ENTRY := "socket_entry"
@@ -89,10 +93,10 @@ const ROWS := {
 	"landmark_sinkhole": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_sky_island": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_spire": {"family": "landmark", "budget": "hero_landmark"},
-	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5}}},
+	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5, "end": 250.0, "fade": 40.0}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
-	"anchor_saguaro": {"family": "anchors", "budget": "detail"},
+	"anchor_saguaro": {"family": "anchors", "budget": "detail", "plants": ["saguaro", "saguaro_two", "saguaro_dead"], "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
 	"anchor_cairn": {"family": "anchors", "budget": "detail"},
 	"ore_bin": {"family": "workings", "budget": "landform"},
 	"ore_bin_row": {"family": "workings", "budget": "landform"},
@@ -110,8 +114,10 @@ const ROWS := {
 }
 
 const DRAPED := ["lava_channel", "lava_wash", "lava_wash_short", "gallery_wash", "drift_wash"]
+const WASH_VARIANTS := ["lava_wash", "gallery_wash", "drift_wash"]
 # The channel's cooling lava marks the line, so its painted road edge stays off.
-const SHELLS_LEFT_OUT := ["lava_channel_detail2"]
+# The spire's stains were made for a smooth shaft and would hang in the air before its rock.
+const SHELLS_LEFT_OUT := ["lava_channel_detail2", "landmark_spire_detail2"]
 
 const ELEMENT_FACTS := {
 	"half_pipe": "ride_chute", "flow_line": "ride_chute", "tunnel": "ride_chute",
@@ -154,6 +160,7 @@ const TIP_SUFFIX := "_tip"
 
 static var _budgets := {}
 static var _origins := {}
+static var _classes := {}
 static var _origins_read := false
 static var _origins_lock := Mutex.new()
 static var _ends := {}
@@ -175,18 +182,44 @@ static func ranges(budget: String) -> Dictionary:
 	return _budgets["classes"].get(budget, {}).get("ranges", {})
 
 
+static func _read_registry_locked() -> void:
+	if _origins_read:
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY_PATH))
+	if parsed is Dictionary:
+		for a in parsed.get("assets", []):
+			if a is Dictionary and a.get("id") is String:
+				if a.get("origin") is String:
+					_origins[a["id"]] = a["origin"]
+				if a.get("class") is String:
+					_classes[a["id"]] = a["class"]
+	_origins_read = true
+
+
 static func origin(recipe: String) -> String:
 	_origins_lock.lock()
-	if not _origins_read:
-		var parsed = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY_PATH))
-		if parsed is Dictionary:
-			for a in parsed.get("assets", []):
-				if a is Dictionary and a.get("id") is String and a.get("origin") is String:
-					_origins[a["id"]] = a["origin"]
-		_origins_read = true
+	_read_registry_locked()
 	var out := String(_origins.get(recipe, ORIGIN_CENTRE))
 	_origins_lock.unlock()
 	return out
+
+
+static func asset_class(recipe: String) -> String:
+	_origins_lock.lock()
+	_read_registry_locked()
+	var out := String(_classes.get(recipe, ""))
+	_origins_lock.unlock()
+	return out
+
+
+static func range_budget(row: Dictionary) -> String:
+	var row_budget := String(row.get("budget", "landform"))
+	if row_budget != "detail":
+		return row_budget
+	var row_end := float(ranges(row_budget).get("base_end", 0.0))
+	var reg_budget := asset_class(String(row.get("recipe", "")))
+	var reg_end := float(ranges(reg_budget).get("base_end", 0.0))
+	return reg_budget if row_end > 0.0 and reg_end > row_end else row_budget
 
 
 static func ride_frame(row: Dictionary) -> Dictionary:
@@ -278,6 +311,10 @@ static func seat_fit(row: Dictionary, ends: Dictionary, ground := Callable()) ->
 		var exit_w := frame * Vector3(0, 0, length * 0.5)
 		lip_y = float(ground.call(lip_w.x, lip_w.z)) - frame.origin.y
 		exit_y = float(ground.call(exit_w.x, exit_w.z)) - frame.origin.y
+		# A rail's end keeps to the ground it runs over: a ramp that leads up to it does not lift it out of reach.
+		if row.get("element") == "rail":
+			lip_w = frame * Vector3(0, 0, -length * 0.5 + RAIL_END_M)
+			lip_y = minf(lip_y, float(ground.call(lip_w.x, lip_w.z)) - frame.origin.y)
 	var e: Vector3 = ends["entry"]
 	var x: Vector3 = ends["exit"]
 	var a := lip_y - e.y
@@ -320,10 +357,14 @@ static func surface_lifts(rows: Array) -> Dictionary:
 	return out
 
 
+# The floor a row's box covers, along its own x and z. A row's size is length, height, width: the length runs along z.
+static func floor_of(row: Dictionary) -> Vector2:
+	return Vector2(row["size"][2], row["size"][0])
+
+
 static func _footprint(row: Dictionary, margin: float) -> Array:
-	var size: Array = row["size"]
 	var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
-	return [_v2(row["at"]), Vector2(float(size[2]) * 0.5 + margin, float(size[0]) * 0.5 + margin),
+	return [_v2(row["at"]), floor_of(row) * 0.5 + Vector2.ONE * margin,
 		Vector2(cos(yaw), -sin(yaw)), Vector2(sin(yaw), cos(yaw))]
 
 
@@ -349,6 +390,27 @@ static func _lift_drawn(node: Node, lift: float) -> void:
 
 static func fits_drape(row: Dictionary) -> bool:
 	return String(row.get("fit", "")) == FIT_DRAPE and String(row.get("stamp", "")) != ""
+
+
+# A natural ridge or spire of the height map that carries a rock model over it. Where
+# cliff_skin.gd draws the park's walls, the model would be the same wall a second time.
+static func rock_over_ground(row: Dictionary) -> bool:
+	return _is_ridge(row) and String(row.get("society", "")) == "none"
+
+
+# A wall somebody built. Its model is the wall, so no rock is drawn below it.
+static func wall_of_its_own(row: Dictionary) -> bool:
+	return _is_ridge(row) and String(row.get("society", "")) != "none"
+
+
+static func _is_ridge(row: Dictionary) -> bool:
+	return fits_drape(row) and String(row["stamp"]) in ["ridge", "spire"]
+
+
+# A model that lies on the ground like a skin. A stone on the ground below would stick out through it.
+static func lines_ground(row: Dictionary) -> bool:
+	return row["at"] is Array and String(row["recipe"]) != "" and not rock_over_ground(row) \
+		and (String(row.get("fit", "")) != "" or String(row["recipe"]).begins_with("liner_"))
 
 
 static func fits_tile(row: Dictionary) -> bool:
@@ -504,7 +566,10 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 	if row.has("edge_kit"):
 		var line := _node(row, parent, ground)
 		var terminal := IndustrialKit.new().line(line, row, ground)
-		for scene: Node in _load(GLB_DIR + recipe + ".glb"):
+		var term_dir := "res://assets/models/world_three/" if recipe.begins_with("hd_") else GLB_DIR
+		# A road ends where it ends: no shrunken copy of the recipe stands at the head of its rail.
+		var head: Array = [] if line.has_node("Road") else _load(term_dir + recipe + ".glb")
+		for scene: Node in head:
 			for view in _views(scene, line, null, terminal):
 				_range(view, 0, 260, 22)
 			scene.free()
@@ -520,6 +585,10 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 		return place_anchor_field(row, parent, ground)
 	var budget := String(row.get("budget", ROWS.get(recipe, {}).get("budget", "landform")))
 	var p := paths(recipe, budget)
+	if WASH_VARIANTS.has(recipe):
+		var vpath := _wash_variant_path(row, recipe)
+		if vpath != "":
+			p["base"] = vpath
 	if not ResourceLoader.exists(p["base"]):
 		push_warning("park_recipes: %s missing, %s stands in as greybox" % [p["base"], row.get("id", "")])
 		return place_greybox(row, String(row.get("element", "")), parent, ground, publish)
@@ -588,11 +657,8 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 	var kind := String(row.get("kind", ""))
 	var p := paths(String(row["recipe"]), String(row.get("budget", "hero_landmark")))
 	var node: Node3D = null
-	var root = null
 	if ResourceLoader.exists(p["base"]):
 		node = place(row, parent, ground)
-		if node.has_meta(RecipeProps.BEAM_ROOT):
-			root = node.get_meta(RecipeProps.BEAM_ROOT)
 	var warden: Dictionary = row.get("warden", {})
 	var anchor_y := float(warden["anchor"][1]) if warden.get("anchor") is Array else -INF
 	if node == null:
@@ -600,17 +666,16 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 		LandmarkProxy.build(kind, node, node.transform, ground, anchor_y)
 		node.set_meta("landmark_proxy", true)
 		tag_cover(node, row)
-		root = LandmarkProxy.BEAM_ROOT.get(kind)
 	node.name = "Landmark_%s" % String(row.get("id", "landmark"))
 	node.set_meta("landmark_kind", kind)
 	RecipeProps.place_effect(node, park.get("map", ""), "landmark", kind)
-	if String(row.get("light", "")) == ANCIENT_BEAM and root is Vector3:
-		LandmarkBeam.make(node, node.transform * (root as Vector3), float(row["sight_top"][1]), anchor_y)
 	if kind == "sky_island":
 		IsleRig.attach(node, null if node.has_meta("landmark_proxy") else _tip_shape(row))
 		node.add_to_group(MOVING_GROUP)
-	if kind == "dam" and not node.has_meta("landmark_proxy"):
+	if kind in ["dam", "penstock_tower"] and not node.has_meta("landmark_proxy"):
 		DamRig.attach(node, RecipeProps)
+	if kind == "headframe":
+		HeadframeRig.attach(node)
 	return node
 
 
@@ -669,7 +734,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 			node.set_meta("tile_fit", tiles)
 			node.set_meta("tile_count", tile["count"])
 			node.set_meta("tile_stretch", tile["stretch"])
-	var r :=ranges(String(row.get("budget", "landform")))
+	var r := ranges(range_budget(row))
 	var base_end := float(r.get("base_end", 0.0))
 	var footing := Footings.fit(row, node.transform, at_origin, tiles, ground, ridden)
 	if not footing.is_empty():
@@ -678,27 +743,40 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 		footing_view.set_meta(RecipeProps.META_FADE, true)
 		node.add_child(footing_view)
 		body.add_child(footing["shape"])
+	if CribSpill.RECIPES.has(String(row.get("recipe", ""))) and not (parts.get("base", []) as Array).is_empty():
+		var spill := CribSpill.view(row, node.transform, at_origin, col_faces(parts["base"][0]), ground)
+		if spill != null:
+			node.add_child(spill)
 	# A landmark swaps as one opaque object. Build the coarsest view first
 	# so its dependents go away first when the park unloads in reverse.
-	var coarser: MeshInstance3D
+	# A part that moves by itself swaps with its own coarser view, any other with the first view of that level.
+	var coarser := {}
 	for level in ["far", "mid"]:
+		var drawn := {}
 		for scene: Node in parts.get(level, []):
-			for view in _views(scene, node, body, at_origin):
+			for view in _views(scene, node, body, at_origin, false, "", "_" + level):
 				view.visibility_range_begin = base_end if level == "mid" else float(r.mid_end)
 				view.visibility_range_begin_margin = float(r.base_margin if level == "mid" else r.mid_margin)
-				if coarser != null:
-					view.visibility_parent = view.get_path_to(coarser)
-				coarser = view
+				var part := String(view.name).trim_suffix("_" + level)
+				if not coarser.is_empty():
+					view.visibility_parent = view.get_path_to(coarser.get(part, coarser.values()[0]))
+				drawn[part] = view
+		if not drawn.is_empty():
+			coarser = drawn
 	for scene: Node in parts.get("base", []):
 		for f: Array in fits:
 			for view in _views(scene, node, body, f[0], baked, f[1]):
+				# The loose stones beside a road stay off where a drawn wall already stands in their place.
+				if row.get("no_levee", false) and String(view.name).ends_with("_levee"):
+					view.free()
+					continue
 				view.position.y += float(f[2])
 				if row.recipe == "net_deck" and view.name == "net_deck":
 					IndustrialKit.new().net_bollards(view, Rect2(-40, 0, 80, 80), 0.0)
 				elif row.recipe == "crater_ending" and view.name == "Bowl":
 					IndustrialKit.impact_rim(view, col_faces(scene))
-				if coarser != null:
-					view.visibility_parent = view.get_path_to(coarser)
+				if not coarser.is_empty():
+					view.visibility_parent = view.get_path_to(coarser.get(String(view.name), coarser.values()[0]))
 				else:
 					_range(view, 0.0, base_end, float(r.get("base_margin", 0.0)))
 	var shell_ranges: Array = r.get("shells", [])
@@ -712,6 +790,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
 		drape(node, row, at_origin, ground)
+	RecipeProps.dress_rock(node)
 	if body.get_shape_owners().is_empty():
 		body.collision_layer = 0
 	_sensor(node, row, publish)
@@ -735,6 +814,11 @@ static func drape(node: Node3D, row: Dictionary, at_origin: Transform3D, ground:
 	var depth := float(row["size"][1])
 	var back := at_origin.affine_inverse()
 	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
+		# The stamped ground carries the hot seam across overlapping troughs.
+		# Drawing their coplanar skins on top makes the seam flicker.
+		if row.recipe == "lava_channel" and row.get("stamp") == "wash":
+			view.hide()
+			continue
 		var mesh := view.mesh
 		if mesh == null:
 			continue
@@ -838,6 +922,11 @@ static func _node(row: Dictionary, parent: Node3D, ground: Callable) -> Node3D:
 	return node
 
 
+# A still body under that node which the ball rolls on.
+static func solid_body(node: Node3D) -> StaticBody3D:
+	return _body(node)
+
+
 static func _body(node: Node3D) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "Collider"
@@ -848,7 +937,7 @@ static func _body(node: Node3D) -> StaticBody3D:
 	return body
 
 
-static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Transform3D, baked := false, suffix := "") -> Array[MeshInstance3D]:
+static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Transform3D, baked := false, suffix := "", level := "") -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh == null:
@@ -870,13 +959,15 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 			body.add_child(shape)
 			continue
 		var view := MeshInstance3D.new()
-		view.name = String(source.name) + suffix
+		view.name = String(source.name).trim_suffix(level) + level + suffix
 		view.mesh = source.mesh
 		for i in source.mesh.get_surface_count():
 			var original := source.mesh.surface_get_material(i)
 			var slot := String(original.resource_name) if original != null else ""
 			if RecipeProps.is_slot_role(slot):
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(source.name)))
+			elif slot == "world_rock" or slot == "world_rock_loose":
+				pass
 			elif original is BaseMaterial3D:
 				# Imported trim (including the luminous nest) keeps its vertex
 				# paint. Share one faded copy across instances of each surface.
@@ -1031,7 +1122,7 @@ static func clear_zones(park: Dictionary) -> Array:
 		ends[row["id"]] = [_v2(row["at"]) - half, _v2(row["at"]) + half]
 		if is_anchor_field(row):
 			fields[row.id] = _zone(row)
-		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park):
+		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park) and not is_deck(row):
 			out.append(_zone(row))
 	for row: Dictionary in park.get("activity_rows", []):
 		places[row["id"]] = [_v2(row["at"])]
@@ -1065,6 +1156,11 @@ static func clear_zones(park: Dictionary) -> Array:
 			if best > 0.001:
 				out.append({"a": leg[0], "b": leg[1], "half": ROUTE_LANE_HALF_M, "fields": fields})
 	return out
+
+
+# A canvas deck over open sky is the ground there, not a feature to keep clear.
+static func is_deck(row: Dictionary) -> bool:
+	return row["element"] == "sky_island" and String(row.get("stamp", "")) == "canopy"
 
 
 static func spans_park(row: Dictionary, park: Dictionary) -> bool:
@@ -1371,7 +1467,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		var variant := (anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()
 		var fit := anchor_fit_boxes(row, variant) if kit else []
 		var hulls := anchor_hulls(row, fit, variant) if not fit.is_empty() else []
-		var post := _anchor_mesh(anchor_paths(recipe)[variant]) if kit else []
+		var post := _anchor_mesh(anchor_paths(recipe)[variant], recipe) if kit else []
 		variants.append({"fit": fit, "hulls": hulls, "boxes": {}, "post": post})
 	for k in posts.size():
 		var p: Vector2 = posts[k]
@@ -1413,11 +1509,16 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		material.albedo_color = GREYBOX_TINT
 		post_material = material
 	var dense_field := kit and xfs.size() > 24
+	# A few posts of a recipe that names its plants are drawn as those plants, close to and breakable.
+	var plants: Array = ROWS.get(recipe, {}).get("plants", [])
+	var planted := kit and not dense_field and not plants.is_empty()
+	if planted:
+		_plant_posts(node, row, plants, xfs, mixed)
 	# The outer slickrock fields have thousands of posts visible across the valley.
-	# Keep a closed silhouette at every distance, with fewer facets beyond the near field.
+	# Keep a closed silhouette with fewer facets beyond the near field, as far as the row says.
 	var lod: Dictionary = ROWS.get(recipe, {}).get("field_lod", {}).get(row.get("landform", ""), {})
 	var near := float(lod.get("near", ANCHOR_NEAR_END_M))
-	var cells := anchor_post_cells(xfs) if dense_field or mixed else {Vector2i.ZERO: xfs}
+	var cells := {} if planted else (anchor_post_cells(xfs) if dense_field or mixed else {Vector2i.ZERO: xfs})
 	var keys := cells.keys()
 	for cell: Vector2i in keys:
 		if kit:
@@ -1436,6 +1537,13 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 			lod_view.visibility_range_begin_margin = ANCHOR_LOD_MARGIN_M
 			lod_view.visibility_range_end = 0.0
 			lod_view.visibility_range_end_margin = 0.0
+			if lod.has("end"):
+				# The range counts from the middle of a batch. No post may go before its own distance.
+				var reach := AABB(cells[cell][0].origin, Vector3.ZERO)
+				for xf: Transform3D in cells[cell]:
+					reach = reach.expand(xf.origin)
+				lod_view.visibility_range_end_margin = float(lod.fade) * 0.5
+				lod_view.visibility_range_end = float(lod.end) + float(lod.fade) * 0.5 + reach.size.length() * 0.5
 			node.add_child(lod_view)
 	if body.get_shape_owners().is_empty():
 		body.collision_layer = 0
@@ -1443,6 +1551,19 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 	node.set_meta("anchor_kit", kit)
 	tag_cover(node, row)
 	return node
+
+
+# Each post as the plant of its variant, the same one its collider was fitted to.
+static func _plant_posts(node: Node3D, row: Dictionary, plants: Array, xfs: Array, mixed: bool) -> void:
+	var placed := {}
+	for k in xfs.size():
+		var offset := int(mixed and _small_post(xfs[k]))
+		var species: String = plants[(anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()]
+		if not placed.has(species):
+			placed[species] = [] as Array[Transform3D]
+		placed[species].append(node.transform * (xfs[k] as Transform3D))
+	# The plants are kept in world space, where the ball is.
+	Flora.perch(node, placed).transform = node.transform.affine_inverse()
 
 
 static var _anchor_lod_cache: Dictionary = {}
@@ -1515,6 +1636,11 @@ static func _post_view(view_name: String, mesh: Mesh, material: Material, xfs: A
 
 static func _reset() -> void:
 	_anchor_lod_cache.clear()
+	_origins_lock.lock()
+	_origins.clear()
+	_classes.clear()
+	_origins_read = false
+	_origins_lock.unlock()
 
 
 static func _anchor_lod_mesh(source: Mesh, sides: int) -> ArrayMesh:
@@ -1773,9 +1899,10 @@ static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Cal
 	return out
 
 
-static func _anchor_mesh(path: String) -> Array:
-	if _anchor_meshes.has(path):
-		return _anchor_meshes[path]
+static func _anchor_mesh(path: String, recipe: String = "") -> Array:
+	var key := path + "|" + recipe
+	if _anchor_meshes.has(key):
+		return _anchor_meshes[key]
 	var scene := (load(path) as PackedScene).instantiate()
 	var out: Array = [null, null]
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -1784,11 +1911,15 @@ static func _anchor_mesh(path: String) -> Array:
 		out[0] = source.mesh
 		var original := source.mesh.surface_get_material(0)
 		var slot := String(original.resource_name) if original != null else ""
-		if RecipeProps.is_slot_role(slot):
+		if recipe == "anchor_cairn":
+			out[1] = RecipeProps.WorldSurface.cairn_granite()
+		elif RecipeProps.is_slot_role(slot):
 			out[1] = RecipeProps.slot_material(slot, String(source.name))
+		else:
+			out[1] = RecipeProps.WorldSurface.post_rock(original)
 		break
 	scene.free()
-	_anchor_meshes[path] = out
+	_anchor_meshes[key] = out
 	return out
 
 
@@ -1881,6 +2012,15 @@ static func stands_in(row: Dictionary) -> bool:
 	return fits_seat(row) and seat_refusal(row, recipe_ends(recipe)) != ""
 
 
+static func _wash_variant_path(row: Dictionary, recipe: String) -> String:
+	var at: Array = row.get("at", [0.0, 0.0])
+	var idx := absi(roundi(float(at[0]) * 7.0 + float(at[1]) * 13.0)) % 4
+	if idx == 0:
+		return ""
+	var candidate := GLB_DIR + "%s_v%d.glb" % [recipe, idx]
+	return candidate if ResourceLoader.exists(candidate) else ""
+
+
 static func _budget(row: Dictionary) -> String:
 	return String(row.get("budget", ROWS.get(String(row.get("recipe", "")), {}).get("budget", "landform")))
 
@@ -1893,6 +2033,10 @@ static func row_paths(row: Dictionary) -> Array:
 		return anchor_paths(recipe).filter(func(path: String) -> bool: return ResourceLoader.exists(path))
 	var p := paths(recipe, _budget(row))
 	var out: Array = [p["base"]]
+	if WASH_VARIANTS.has(recipe):
+		var vpath := _wash_variant_path(row, recipe)
+		if vpath != "":
+			out[0] = vpath
 	out.append_array(p["shells"])
 	for key in ["mid", "far"]:
 		if p.has(key):
@@ -1918,6 +2062,7 @@ class Placer extends Node3D:
 	const Self := preload("res://src/world/park/park_recipes.gd")
 	const BuildBudget := preload("res://src/core/build_budget.gd")
 	const Slots := preload("res://src/presentation/material_slots.gd")
+	const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 	const BUILD_BUDGET_USEC := 3000
 	const REQUEST_BUDGET_USEC := 340
 
@@ -1937,6 +2082,7 @@ class Placer extends Node3D:
 	var _rows: Array = []
 	var _landmark: Dictionary = {}
 	var _park: Dictionary = {}
+	var _skinned := false
 	var landmark: Node3D = null
 	var _layers: Array = []
 	var _zones: Array = []
@@ -1971,6 +2117,7 @@ class Placer extends Node3D:
 		_threaded = threaded
 		_landmark = Self.landmark_row(park)
 		_park = park
+		_skinned = CliffSkin.has_bake(String(park.get("map", "")))
 		if threaded:
 			_headless = AppShell.headless()
 			_task = WorkerThreadPool.add_task(_prepare_rows, false, "park layout and model paths")
@@ -2031,7 +2178,7 @@ class Placer extends Node3D:
 	func _exit_tree() -> void:
 		_wait_for_rows()
 		for path: String in _pending:
-			ResourceLoader.load_threaded_get(path)
+			BackgroundLoads.drop(path)
 		_pending.clear()
 		_requests.clear()
 		_held.clear()
@@ -2080,18 +2227,19 @@ class Placer extends Node3D:
 				var loaded := load(path)
 				if loaded != null:
 					_held.append(loaded)
-			elif ResourceLoader.load_threaded_request(path) == OK:
+			else:
+				BackgroundLoads.request(path)
 				_pending.append(path)
 				threaded_loads += 1
 			if not block and (_headless or Time.get_ticks_usec() >= deadline):
 				return
 		var still := []
 		for path: String in _pending:
-			var status := ResourceLoader.load_threaded_get_status(path)
+			var status := BackgroundLoads.status(path)
 			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not block:
 				still.append(path)
 				continue
-			var res := ResourceLoader.load_threaded_get(path)
+			var res := BackgroundLoads.take(path)
 			if res != null:
 				_held.append(res)
 		_pending = still
@@ -2120,6 +2268,10 @@ class Placer extends Node3D:
 			var holder := Node3D.new()
 			var row: Dictionary = _rows[_next]
 			var deck := Self.place_row(row, holder, _ground, _publish, _zones, _posts.get(_next), float(_lifts.get(_next, 0.0)), _ridden)
+			if deck != null and _skinned and Self.rock_over_ground(row):
+				for view in deck.find_children("*", "GeometryInstance3D", true, false):
+					view.get_parent().remove_child(view)
+					view.free()
 			if deck != null and PIERS.has(row.recipe) and PIERS[row.recipe][3] == "wind":
 				_collect_trestles(deck)
 			for node: Node in holder.get_children():

@@ -23,8 +23,8 @@ var _settling: Tween
 var _said := ""
 
 
-static func reading(profile, world: int, known: Callable, sitting := false) -> Dictionary:
-	var board := ShiftBoard.reading(profile, sitting)
+static func reading(profile, world: int, known: Callable, sitting := false, won := false) -> Dictionary:
+	var board := ShiftBoard.reading(profile, sitting, won)
 	var out := {"next": String(board["next"]), "name": String(board["next_name"]), "text": String(board["next_text"]),
 		"pays": String(board["next_pays"]), "secrets": {}}
 	var count := Secrets.world_count(world, known)
@@ -63,6 +63,10 @@ func _init(read: Dictionary) -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
 	if String(read["next"]) != "":
+		# The rung is work still to do, and its name alone reads as something already won.
+		var kicker := UiDraw.label(UiTokens.BODY, UiTokens.ACCENT, "Try next", HORIZONTAL_ALIGNMENT_LEFT, UiFonts.face(UiTokens.Hand.KEEPER))
+		kicker.name = "TryNext"
+		column.add_child(kicker)
 		var head := _line(column)
 		head.add_child(_icon("ring", _works().quiet, ICON))
 		_flap = AchievementsPage.flap(String(read["name"]), UiTokens.LABEL)

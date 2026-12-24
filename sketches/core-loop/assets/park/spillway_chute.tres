@@ -1,10 +1,8 @@
-[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
 
 [ext_resource type="Shader" path="res://assets/park/spillway_chute.gdshader" id="1_shore"]
 [ext_resource type="Texture2D" path="res://assets/park/spillway_erosion.png" id="2_shelf"]
-[ext_resource type="Texture2D" path="res://assets/textures/pbr/nb3_w1_spillway_water_albedo.png" id="4_curl"]
 
 [resource]
 shader = ExtResource("1_shore")
 shader_parameter/erosion = ExtResource("2_shelf")
-shader_parameter/whitewater = ExtResource("4_curl")

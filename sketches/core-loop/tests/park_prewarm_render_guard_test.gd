@@ -7,7 +7,7 @@ extends SceneTree
 # 2. When Stage 2 claims ParkRender2, dress_floor() reuses the Flume's cached override Shader
 #    resource and binds the shared Shader RID to ParkRender2's material without compiling
 #    a fresh override Shader.
-# 3. Switching across World 2 (Pit/Sinkhole), World 3 (Islands, no override), and back to
+# 3. Switching across World 2 (Pit/Sinkhole), World 3 (Islands, then the Crown on the same granite), and back to
 #    World 1 (Flume) keeps each cached override Shader immutable and reuses it cleanly.
 # 4. ParkTerrain.reset_for_tests() clears all static prewarm caches for --shuffle runs.
 
@@ -19,6 +19,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const CANYON := preload("res://assets/park/flume_canyon.gdshaderinc")
 const STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
+const GRANITE := preload("res://assets/park/highdraft_ground.gdshaderinc")
 const BASALT := preload("res://assets/park/sinkhole_strata.gdshaderinc")
 
 var _t := T.new("park_prewarm_render_guard_test")
@@ -85,7 +86,7 @@ func _run() -> void:
 	_t.eq("Stage 2 shader carries canyon exactly once", r2.material.shader_override.code.count(CANYON.code), 1)
 	_t.check("Stage 2 shader compiles with uniforms", not r2.material.shader_override.get_shader_uniform_list().is_empty())
 
-	# 3. World transitions (Pit -> Sinkhole -> Islands -> Flume) keep cached shaders immutable and reusable.
+	# 3. World transitions (Pit -> Sinkhole -> Islands -> Crown -> Flume) keep cached shaders immutable and reusable.
 	terrain.prepare(3)
 	terrain.use(3)
 	await process_frame
@@ -108,8 +109,23 @@ func _run() -> void:
 	terrain.prepare(5)
 	terrain.use(5)
 	await process_frame
-	var r_sky: Node3D = terrain.park_ground(5).terrain3d
-	_t.check("Stage 5 Islands disables shader_override_enabled cleanly", not r_sky.material.shader_override_enabled)
+	var r_decks: Node3D = terrain.park_ground(5).terrain3d
+	var deck_shader: Shader = r_decks.material.shader_override
+	_t.check("Stage 5 Islands gets its own immutable granite shader",
+		r_decks.material.shader_override_enabled and deck_shader.code.count(GRANITE.code) == 1
+		and not is_same(deck_shader, s1_shader) and not is_same(deck_shader, sink_shader)
+		and sink_shader.code.count(GRANITE.code) == 0)
+	_t.check("Stage 5 granite compiles with uniforms", not deck_shader.get_shader_uniform_list().is_empty())
+	var count_before_crown := int(ParkTerrain.prewarm_stats()["override_shaders"])
+
+	terrain.prepare(6)
+	terrain.use(6)
+	await process_frame
+	var r_sky: Node3D = terrain.park_ground(6).terrain3d
+	_t.check("Stage 6 Crown reuses the Islands' cached granite shader with 0 new cache entries",
+		r_sky.material.shader_override_enabled and is_same(r_sky.material.shader_override, deck_shader)
+		and r_sky.material.shader_override.code.count(GRANITE.code) == 1
+		and int(ParkTerrain.prewarm_stats()["override_shaders"]) == count_before_crown)
 
 	var count_before_return := int(ParkTerrain.prewarm_stats()["override_shaders"])
 	terrain.prepare(2)

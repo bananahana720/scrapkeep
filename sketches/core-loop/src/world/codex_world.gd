@@ -44,8 +44,8 @@ const ENTRIES := [
 		"text": "Slam a marked breach plate in the Dig to break through and open the route below."},
 	{"id": "net_deck", "category": "world", "name": "The Safety Net",
 		"hint": "The sky has a basement. It catches its visitors.",
-		"clue": "A fall from a Highdraft island + landing on the net deck",
-		"text": "A missed island landing ends on the Highdraft's net deck, giving you a route back up."},
+		"clue": "A fall from a Highdraft deck + the net below",
+		"text": "A missed landing ends in the Highdraft's net, which throws you back up."},
 	{"id": "thermal_lift", "category": "world", "name": "Updraft Fare",
 		"hint": "An invisible staircase carries the patient traveller.",
 		"clue": "Ride a Highdraft thermal + reach an island above",
@@ -134,6 +134,8 @@ func note(kind: String, data: Dictionary) -> Array:
 		"thermal":
 			_thermal_from = minf(_thermal_from, float(data["at"].y))
 			_thermal_at = time
+		"net":
+			_fire("net_deck", data["at"], out)
 		"footing":
 			_footing_note(String(data.get("on", "")), data["at"], out)
 		"slam":

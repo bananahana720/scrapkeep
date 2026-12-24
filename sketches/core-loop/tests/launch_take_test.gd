@@ -135,10 +135,8 @@ func _run() -> void:
 	var title_stage = _game.presentation.title_stage
 	_t.eq("the wind frames the pick, not the previous pilot", title_stage.hero_id, flow.classes[0].id)
 	var hero := title_stage.stage.get_node("SableShell") as Node3D
-	var tail := hero.find_child("TailTip", true, false) as MeshInstance3D
-	var yoke := hero.find_child("YokeRig", true, false) as MeshInstance3D
-	_t.check("the wind carries the portrait onto tail and controls", tail.material_override is ShaderMaterial
-		and yoke.material_override is ShaderMaterial and yoke.material_override.get_shader_parameter("control"))
+	_t.check("the pick stands ready on the cradle for the wind", title_stage.cradled() == hero
+		and hero.position.distance_to(title_stage.camp.cradle().origin + Vector3.UP * title_stage.SEAT_UP) < 0.01)
 	var wind_steps: int = await _step_while(LaunchTake.WIND)
 	_t.check("the deck camera rushes in during the wind", title_stage.push > 0.0, str(title_stage.push))
 	await _frames(3)
@@ -162,14 +160,14 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 	title_stage.active = true
-	# Each title poster frames at its own fov (W46-09); the rush widens it by the push's full span.
 	var rest_fov: float = title_stage.camera.fov
 	title_stage.launch_push(0.05)
 	for i in 600:
 		if title_stage.push >= 1.0:
 			break
 		await process_frame
-	_t.check("launch_push rushes the deck camera in", title_stage.push >= 1.0 and title_stage.camera.fov > rest_fov + title_stage.PUSH_FOV - 2.0, "%s fov %s from %s" % [title_stage.push, title_stage.camera.fov, rest_fov])
+	_t.check("launch_push rushes the deck camera in", title_stage.push >= 1.0 and title_stage.camera.fov < rest_fov * 0.3
+		and title_stage.camera.is_position_in_frustum(title_stage.stage.to_global(title_stage.cradled().position)), "%s fov %s from %s" % [title_stage.push, title_stage.camera.fov, rest_fov])
 	flow.show_title()
 	await _frames(2)
 
@@ -213,7 +211,7 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 
-	# A first run at the gate goes by pilot select, where the prologue plays.
+	# A first run at the gate rolls straight in too, and Moss says the note over the radio.
 	_game.screens.prologue_enabled = true
 	_game.hud.profile.callouts_seen.erase("lore.prologue")
 	if _game.screens.prologue_due():
@@ -224,13 +222,18 @@ func _run() -> void:
 		await _physics(4)
 		_game.screen_key(KEY_SPACE)
 		await _frames(2)
-		_t.check("a first run at the gate goes to pilot select with the prologue", flow.state_name() == "class_select"
-			and _game.screens.prologue_showing() and not _take.busy(), flow.state_name())
-		_game.screens.end_prologue()
+		_t.check("a first run at the gate starts the take, not the pilot page", flow.state_name() == "title" and _take.busy()
+			and not _game.screens.prologue_showing(), flow.state_name())
+		_take.set_process(false)
+		await _step_while(LaunchTake.WIND)
+		await _step_while(LaunchTake.COVER)
+		_t.check("and the run is on under the swipe", flow.in_stage(), flow.state_name())
+		await _step_while(LaunchTake.HOLD)
+		await _step_while(LaunchTake.REVEAL)
 		flow.show_title()
 		await _frames(2)
 	else:
-		_t.check("the prologue was due for the fallback check", false, "seen already")
+		_t.check("the note was due for the first-run check", false, "seen already")
 	_game.screens.prologue_enabled = false
 
 	# Reduced motion: no wind, still lines.

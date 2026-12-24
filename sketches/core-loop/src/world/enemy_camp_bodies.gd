@@ -27,6 +27,7 @@ const MATERIAL_SURFACES := {
 		"rock": {"source": "w2", "kind": "basalt_stone", "keep_vcol": true},
 		"basalt_columns": {"source": "w2", "kind": "basalt_columns", "keep_vcol": true},
 		"basalt_hex": {"source": "w2", "kind": "basalt_hex", "keep_vcol": true},
+		"basalt_cliff": {"source": "basalt_cliff"},
 		"scorch": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true, "scorch": true},
 		"lamp": {"source": "lamp"},
 	},
@@ -41,6 +42,9 @@ const MATERIAL_SURFACES := {
 		"net": {"source": "w3", "kind": "net", "keep_vcol": true},
 		"bronze": {"source": "w3", "kind": "cast_bronze", "keep_vcol": true},
 		"cast_bronze": {"source": "w3", "kind": "cast_bronze", "keep_vcol": true},
+		"worn_iron": {"source": "w3", "kind": "worn_iron", "keep_vcol": true},
+		"riveted_plate": {"source": "w3", "kind": "riveted_plate", "keep_vcol": true},
+		"weathered_wood": {"source": "w3", "kind": "weathered_wood", "keep_vcol": true},
 		"lamp": {"source": "lamp"},
 		"lightning": {"source": "lamp"},
 		"glass": {"source": "w3", "kind": "glass", "keep_vcol": true},
@@ -110,7 +114,7 @@ const SPECS := {
 		"world": 1,
 		"model": "res://assets/models/world_one/camp_mag_trapper.glb",
 		"remains_model": "res://assets/models/world_one/camp_mag_trapper_remains.glb",
-		"size": Vector3(6.06, 5.15, 2.95),
+		"size": Vector3(6.06, 5.15, 3.4),
 		"door": Vector3(0.0, 0.2, 2.5),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "x",
@@ -286,6 +290,11 @@ const SPECS := {
 		"smoke": Vector3(0.0, 7.0, -0.55),
 		"tier": 2,
 		"shape": "w3_rope_shears",
+		"strokes": [
+			{"move": "sway", "beside": "Spin", "at": Vector3(0.0, 6.9, 0.0)},
+			{"node": "Part_2", "move": "drop", "by": Vector3(0.0, -2.0, 0.0), "rise": 0.7},
+			{"node": "Spin", "move": "turn", "axis": Vector3.RIGHT, "step": 0.7854},
+		],
 		"color_body": Palette.SAND,
 		"color_trim": Palette.RUST,
 		"color_accent": Palette.BRASS,
@@ -305,6 +314,12 @@ const SPECS := {
 		"smoke": Vector3(0.0, 4.95, -0.45),
 		"tier": 2,
 		"shape": "w3_kite_winch",
+		"strokes": [
+			{"move": "sway", "beside": "Spin", "at": Vector3(0.0, 4.9, -0.45)},
+			{"node": "Spin", "move": "turn", "axis": Vector3.RIGHT, "step": 0.7854},
+			{"node": "Part_1", "move": "tip", "axis": Vector3.RIGHT, "pivot": Vector3(0.0, 2.3, -0.4), "step": 0.5},
+			{"node": "Part_2", "move": "tip", "axis": Vector3.RIGHT, "pivot": Vector3(0.0, 2.3, -0.4), "step": 0.5},
+		],
 		"color_body": Palette.SAND,
 		"color_trim": Palette.BRASS,
 		"color_accent": Palette.RUST,
@@ -323,6 +338,12 @@ const SPECS := {
 		"smoke": Vector3(0.0, 5.95, -1.12),
 		"tier": 3,
 		"shape": "w3_mooring_winch",
+		"strokes": [
+			{"move": "sway", "beside": "Spin", "at": Vector3(0.0, 5.85, -1.1)},
+			{"node": "Spin", "move": "turn", "axis": Vector3.UP, "pivot": Vector3.ZERO, "step": 0.7854},
+			{"node": "Part_1", "move": "turn", "axis": Vector3.UP, "pivot": Vector3.ZERO, "step": 0.7854},
+			{"node": "Part_2", "move": "turn", "axis": Vector3.UP, "pivot": Vector3.ZERO, "step": 0.7854},
+		],
 		"color_body": Palette.SAND,
 		"color_trim": Palette.BRASS,
 		"color_accent": Palette.COPPER,
@@ -342,6 +363,12 @@ const SPECS := {
 		"smoke": Vector3(0.0, 9.0, -0.35),
 		"tier": 4,
 		"shape": "w3_ballast_crane",
+		"strokes": [
+			{"move": "sway", "beside": "Spin", "at": Vector3(0.0, 8.9, -0.35)},
+			{"node": "Part_1", "move": "trade", "by": Vector3(0.0, -1.9, 0.0), "line": 0.14, "top": 2.68},
+			{"node": "Part_2", "move": "trade", "by": Vector3(0.0, -2.4, 0.0), "odd": true, "line": 0.14, "top": 2.45},
+			{"node": "Spin", "move": "turn", "axis": Vector3.RIGHT, "step": 0.7854},
+		],
 		"color_body": Palette.SAND,
 		"color_trim": Palette.COPPER,
 		"color_accent": Palette.BRASS,
@@ -360,6 +387,12 @@ const SPECS := {
 		"smoke": Vector3(3.45, 6.95, 0.0),
 		"tier": 3,
 		"shape": "w3_net_loom",
+		"strokes": [
+			{"move": "sway", "beside": "Spin", "at": Vector3(3.45, 6.9, 0.0)},
+			{"move": "cross", "paint": "Part_2", "from": Vector3(-2.7, 2.1, 0.45), "to": Vector3(2.7, 2.1, 0.45)},
+			{"node": "Part_2", "move": "tip", "axis": Vector3.RIGHT, "pivot": Vector3(0.0, 6.2, 0.25), "step": -0.5},
+			{"node": "Spin", "move": "turn", "axis": Vector3.RIGHT, "step": 0.7854},
+		],
 		"color_body": Palette.SAND,
 		"color_trim": Palette.RUST,
 		"color_accent": Palette.BRASS,
@@ -388,6 +421,7 @@ static var _scene_cache := {}
 static var _tex_cached: Texture2D = null
 static var _surface_applier: Callable = Callable()
 static var _damage_applier: Callable = Callable()
+static var _rock_applier: Callable = Callable()
 
 
 static func reset_for_tests() -> void:
@@ -396,6 +430,7 @@ static func reset_for_tests() -> void:
 	_tex_cached = null
 	_surface_applier = Callable()
 	_damage_applier = Callable()
+	_rock_applier = Callable()
 
 
 static func _reset() -> void:
@@ -406,8 +441,24 @@ static func set_surface_applier(cb: Callable) -> void:
 	_surface_applier = cb
 
 
+static func set_rock_applier(cb: Callable) -> void:
+	_rock_applier = cb
+
+
 static func set_damage_applier(cb: Callable) -> void:
 	_damage_applier = cb
+
+
+## Puts the world's surfaces on a model built outside this file, when presentation is up.
+static func dress(model: Node, world_num: int) -> void:
+	if _surface_applier.is_valid():
+		_surface_applier.call(model, world_num, false)
+
+
+## Draws a model's rock as the park's own, `slot` naming whether it stands or has fallen.
+static func dress_rock(model: Node, slot: String) -> void:
+	if _rock_applier.is_valid():
+		_rock_applier.call(model, slot)
 
 
 static func spec_for(enemy_kind: String) -> Dictionary:
@@ -525,6 +576,7 @@ static func make_piece_row(piece_id: String, enemy_kind: String, ground_pos: Vec
 		"visual": visual,
 		"remains": remains,
 		"fly_parts": fly_parts_for(enemy_kind),
+		"strokes": spec.get("strokes", []),
 		"on_break": callbacks.get("on_break", Callable()),
 		"on_hit_fx": func(id: String, hp_ratio: float, at: Vector3) -> void:
 			if visual != null and is_instance_valid(visual):
@@ -545,6 +597,13 @@ static func _load_scene(path: String) -> PackedScene:
 	return packed
 
 
+static func apply_surfaces(model_root: Node3D, world_num: int, unique_materials: bool) -> void:
+	if _surface_applier.is_valid():
+		_surface_applier.call(model_root, world_num, unique_materials)
+	elif unique_materials:
+		_clone_mesh_materials(model_root)
+
+
 static func build_visual(enemy_kind: String, unique_materials := true) -> Node3D:
 	var spec := spec_for(enemy_kind)
 	var size: Vector3 = spec["size"]
@@ -560,10 +619,7 @@ static func build_visual(enemy_kind: String, unique_materials := true) -> Node3D
 			model_root.name = "Model"
 			model_root.position = -_box_centre(spec)
 			root.add_child(model_root)
-			if _surface_applier.is_valid():
-				_surface_applier.call(model_root, world_num, unique_materials)
-			elif unique_materials:
-				_clone_mesh_materials(model_root)
+			apply_surfaces(model_root, world_num, unique_materials)
 			set_lamp_lit(root, true)
 			var door := model_root.find_child("Door", true, false) as Node3D
 			if door != null:
@@ -594,8 +650,7 @@ static func build_remains(enemy_kind: String) -> Node3D:
 			model_root.name = "Remains"
 			model_root.position = -_box_centre(spec)
 			root.add_child(model_root)
-			if _surface_applier.is_valid():
-				_surface_applier.call(model_root, world_num, false)
+			apply_surfaces(model_root, world_num, false)
 			return root
 	# Fallback remains for Worlds 2 and 3 generic depot.
 	var body_root := Node3D.new()

@@ -5,6 +5,7 @@ const DamRide := preload("res://src/world/park/dam_ride.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const LandingPlaces := preload("res://src/world/park/landing_places.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const BreatherRows := preload("res://src/world/breather_rows.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
@@ -25,12 +26,14 @@ var landmark := Vector3.INF
 var contraptions: Array = []
 var bay_dock := {}
 var reach_m := 0.0
+var goal_stops: Array = []
 var time_of_day := ""
 var rescue_sites: Array = []
 var survival_sites: Array = []
 var ring_spots: Array = []
 var approach := {}
 var _ride_lines = null
+var _landing_places = null
 
 
 func _init(park_path := FIXTURE) -> void:
@@ -45,6 +48,23 @@ func _init(park_path := FIXTURE) -> void:
 	park = read["data"]
 	_fill()
 	ok = true
+
+
+func air() -> Dictionary:
+	return park.get("air", {})
+
+
+# All the ground this map has heights for.
+func bounds() -> Rect2:
+	return Rect2(-ParkGraph.HALF_M, -ParkGraph.HALF_M, ParkGraph.HALF_M * 2.0, ParkGraph.HALF_M * 2.0)
+
+
+# Where the net may set a ball down. None in a park without a net.
+func landing_places() -> LandingPlaces:
+	if _landing_places == null:
+		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % park["map"]) if air().has("net_y") else null
+		_landing_places = LandingPlaces.new(graph, sky_below(), Vector2(landmark.x, landmark.z), gate_slots[gate_slots.size() >> 1]["at"] if not gate_slots.is_empty() else Vector2(landmark.x, landmark.z))
+	return _landing_places
 
 
 func breathers() -> Array:
@@ -112,12 +132,12 @@ func fight_sites() -> Array:
 	return out
 
 
-func exit_ride(rows, cruise: float, heading: Vector3):
+func exit_ride(rows, cruise: float, heading: Vector3, ground := Callable()):
 	var exit: Dictionary = park.get("exit", {})
 	if not exit.has("river"):
 		return null
 	var rig = rows.landmark.get_node_or_null("DamRig") if rows != null and rows.landmark != null else null
-	return DamRide.new(exit, cruise, rig, heading)
+	return DamRide.new(exit, cruise, rig, heading, ground)
 
 
 func handover() -> Dictionary:
@@ -147,6 +167,7 @@ func _fill() -> void:
 	var mark: Dictionary = park["landmark"]
 	beacon = _v2(mark["beacon"])
 	reach_m = float(mark["reach_m"])
+	goal_stops = mark.get("goal_stops", [])
 	landmark = _v3(mark["sight_top"])
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}
 	gate_slots = []
@@ -167,6 +188,8 @@ func _fill() -> void:
 	for row in park["activity_rows"]:
 		var site := _variant(row)
 		site.merge({"row": row["id"], "site": row["site"], "at": _v2(row["at"])})
+		if row.has("home"):
+			site["home"] = row["home"]
 		if row.has("route"):
 			site["route"] = String(row["route"])
 		if row.has("trough"):
@@ -183,8 +206,13 @@ func _fill() -> void:
 
 	rescue_sites = []
 	for row in park.get("rescue_rows", []):
-		rescue_sites.append({"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
-			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()})
+		var site := {"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"], "quiet_until": String(row.get("quiet_until", "")),
+			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()}
+		if row.has("hang"):
+			site.merge({"hang": row["hang"], "net_y": float(park.get("air", {}).get("net_y", -INF))})
+		if row.has("by"):
+			site.merge({"by": row["by"], "skip": _v2(row["skip"]), "wheel": _v2(row["wheel"]), "skip_yaw_deg": float(row["skip_yaw_deg"])})
+		rescue_sites.append(site)
 
 	survival_sites = []
 	for row in park.get("survival_rows", []):
@@ -192,7 +220,12 @@ func _fill() -> void:
 
 	ring_spots = []
 	for row in park.get("ring_rows", []):
-		ring_spots.append({"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))})
+		var spot := {"id": String(row["id"]), "kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))}
+		if row.has("always"):
+			spot["always"] = String(row["always"])
+		if row.has("side"):
+			spot["side"] = float(row["side"])
+		ring_spots.append(spot)
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}
 
@@ -201,9 +234,10 @@ func _fill() -> void:
 	scatter = scatter.duplicate(true)
 	var keep_out := []
 	for row in park["park_rows"]:
-		if open_to_scatter(row, play_rect) != "":
-			continue
-		keep_out.append(_footprint(row))
+		if row.has("stones_off_m"):
+			keep_out.append(_footprint(row, float(row["stones_off_m"])))
+		elif open_to_scatter(row, play_rect) == "":
+			keep_out.append(_footprint(row))
 	keep_out.append(_footprint(mark))
 	scatter["keep_out"] = keep_out
 
@@ -237,8 +271,10 @@ func _scrap_trail() -> Dictionary:
 				points.append(points[-1].lerp(at, t))
 			break
 		points.append(at)
+	# Nothing lies where the ball is in the air: over a kicker, or over a glide in a park with open sky.
+	var open_sky := sky_below() > -INF
 	var ramps: Array = park["park_rows"].filter(func(r: Dictionary) -> bool:
-		return r["element"] == "kicker" and String(r.get("stamp", "")) == "")
+		return (r["element"] == "kicker" and String(r.get("stamp", "")) == "") or (open_sky and r["verb"] == "glide"))
 	var gaps := []
 	var along := 0.0
 	var inside := false
@@ -455,8 +491,8 @@ static func footprint_contains(row: Dictionary, world_xz: Vector2, margin := 0.0
 	return true
 
 
-static func _footprint(row: Dictionary) -> Dictionary:
-	return {"id": row["id"], "at": _v2(row["at"]), "size": Vector2(float(row["size"][0]), float(row["size"][2])),
+static func _footprint(row: Dictionary, margin := 0.0) -> Dictionary:
+	return {"id": row["id"], "at": _v2(row["at"]), "size": Vector2(float(row["size"][0]), float(row["size"][2])) + Vector2.ONE * 2.0 * margin,
 		"yaw": deg_to_rad(float(row["yaw_deg"]))}
 
 

@@ -7,6 +7,7 @@ const Scrapbook := preload("res://src/ui/camp_scrapbook.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The camp's any-enemy sandbox: the kind list, the picker page, and the yard against a real
@@ -130,7 +131,7 @@ func _yard() -> void:
 	_t.eq("the walk runs on the title state", game.flow.state_name(), "title")
 	var hub = game.camp_hub
 	hub.ensure_built()
-	var sandbox: Node = hub.root.get_node("CampSandbox")
+	var sandbox: Node = Practice.stand(hub)
 	var yard: Vector3 = hub.piece("camp_sandbox_yard").global_position
 	var entry: Vector3 = hub.socket("camp_sandbox_yard", "entry").origin
 	var box: Vector3 = hub.socket("camp_call_box", "interact").origin
@@ -349,7 +350,7 @@ func _practice(game, sandbox, yard: Vector3) -> void:
 	game.camera.snap(approach, -0.24)
 	await _put(game, entry)
 	var camp = game.screens.camp_page()
-	_t.check("one hint meets the roll at the gate", "Water" in camp.walk_words() and "leave camp" in camp.walk_words(), camp.walk_words())
+	_t.check("one hint meets the roll at the gate", "Water" in camp.walk_words() and "back to the menu" in camp.walk_words(), camp.walk_words())
 	var speed_pad: Vector3 = at.water_sheet_ram
 	var launch: Vector3 = at.bank_carve_lip
 	var before_water: int = sandbox.pad_state("water_sheet_ram").hits

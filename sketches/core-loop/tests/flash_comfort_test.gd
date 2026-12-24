@@ -11,7 +11,6 @@ const WeakPart := preload("res://src/boss/weak_part.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
-const WakingDress := preload("res://src/boss/waking_dress.gd")
 const Beacon := preload("res://src/core/beacon.gd")
 const RelayStake := preload("res://src/world/relay_stake.gd")
 const BetCrate := preload("res://src/world/bet_crate.gd")
@@ -70,8 +69,6 @@ const SITES := [
 	["world/event_view.gd", "FlashGuard.spike(0.3 + model.progress() * 2.4, 0.3 + model.progress() * 4.0 * (0.6 + 0.4 * pulse))"],
 	["world/event_view.gd", "FlashGuard.spike(1.2, 1.2 + pulse * 2.0)"],
 	["world/radio_cache.gd", "_lamp.visible = FlashGuard.blink(fmod(_age, BLINK) < BLINK * 0.5)"],
-	["ui/reward_view.gd", "var amp := (1.5 + 11.0 * p * p) * (0.0 if reduced_motion else 1.0)"],
-	["ui/reward_view.gd", "sin(t * w * 0.8) * 0.06 * p * (0.0 if reduced_motion else 1.0)"],
 	["ui/moss_bubble.gd", "if reduced_motion:\n\t\tshake = Vector2.ZERO"],
 	["ui/moss_bubble.gd", "var wag := 0.0 if reduced_motion else"],
 	["ui/class_card.gd", "rotation = 0.0 if reduced_motion else sin(_shake * 70.0)"],
@@ -90,7 +87,6 @@ const SITES := [
 	["build/reward_gates.gd", "FlashGuard.spike(rest_e, lerpf(rest_e, peak_e, hum))"],
 	["boss/mind_dress.gd", "FlashGuard.spike(e, e * (1.0 + amp * wave))"],
 	["boss/mind_dress.gd", "FlashGuard.spike(ie, ie * (1.0 + amp * wave))"],
-	["boss/waking_dress.gd", "EnemyBossCraft.FlashGuard.spike(base_e, base_e * (1.0 + amp * wave))"],
 	["boss/requisition.gd", "FlashGuard.spike(cap_energy, cap_energy * (1.0 + amp * pulse))"],
 	["boss/requisition.gd", "FlashGuard.spike(f_energy, f_energy * (1.0 + amp * pulse))"],
 	["boss/requisition.gd", "FlashGuard.spike(c_energy, c_energy * (1.0 + amp * pulse))"],
@@ -470,6 +466,8 @@ func _probe_sticky_and_world_comfort() -> void:
 	root.add_child(gates)
 	gates.setup(terrain)
 	gates.open(["impact_driver"], Vector3(0.0, 0.0, 20.0), Vector3.FORWARD)
+	# A gate stands up shut, its strip dim and still; the pulse is an open gate's.
+	gates.set_gate_state(0, "ready")
 	gates._gates[0].set_meta("phase", 0.0)
 	gates._spin = (PI * 0.5) / 2.4
 	var strip_mat := gates._gates[0].get_meta("strip_mat") as StandardMaterial3D
@@ -574,7 +572,7 @@ func _probe_sticky_and_world_comfort() -> void:
 	altar.free()
 	_t.check("22 AmbushAltar active ring damped by FlashGuard", aa_on < aa_off, "off=%s on=%s" % [aa_off, aa_on])
 
-	# MindDress & WakingDress phase energy under FlashGuard.
+	# MindDress phase energy under FlashGuard.
 	var md := MindDress.new()
 	md._open = true
 	md._phase = 3
@@ -589,22 +587,6 @@ func _probe_sticky_and_world_comfort() -> void:
 	FlashGuard.on = false
 	md.free()
 	_t.check("23 MindDress crown conduit damped by FlashGuard", md_on < md_off, "off=%s on=%s" % [md_off, md_on])
-
-	var wd := WakingDress.new()
-	wd._open = true
-	wd._phase = 3
-	wd._clock = 0.25 / 1.4
-	wd._shroud_core_mat = StandardMaterial3D.new()
-	wd.module = _ComfortFakeMod.new()
-	FlashGuard.on = false
-	wd._step_phase_visuals(_ComfortFakeWarden.new(), 0.0)
-	var wd_off := wd._shroud_core_mat.emission_energy_multiplier
-	FlashGuard.on = true
-	wd._step_phase_visuals(_ComfortFakeWarden.new(), 0.0)
-	var wd_on := wd._shroud_core_mat.emission_energy_multiplier
-	FlashGuard.on = false
-	wd.free()
-	_t.check("24 WakingDress shroud core damped by FlashGuard", wd_on < wd_off, "off=%s on=%s" % [wd_off, wd_on])
 
 
 class _ComfortFlatTerrain extends RefCounted:
@@ -642,15 +624,6 @@ class _ComfortFakeCtx extends RefCounted:
 	var terrain := _ComfortFlatTerrain.new()
 	var spawner = null
 	var calm := false
-
-
-class _ComfortFakeMod extends RefCounted:
-	var phase := 3
-
-
-class _ComfortFakeWarden extends RefCounted:
-	func chunks_left() -> int:
-		return 1
 
 
 func _set_reaches_ui() -> bool:

@@ -1,0 +1,624 @@
+# smoke: timeout=600s (the real Pit, the real ball, headless)
+extends SceneTree
+
+# The Pit fight end to end. The real ball is rolled at the real skips on the real ground at three speeds and three
+# lanes and slams them: every run must bring the Warden level, keep its speed and ram it on the way through.
+# Mistimed rolls (slam too early, too late, not at all, off the lane) are thrown too: a miss may cost the lift, never
+# the ball's speed. Then one whole fight, from the first slam to the open gate.
+# A person comes in at an angle and from the side, so those rolls are thrown as well.
+# `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry` or `-- fight` runs one part.
+
+const T := preload("res://tests/support/t.gd")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const StageLocks := preload("res://src/world/stage_locks.gd")
+const Hoist := preload("res://src/combat/pit_hoist.gd")
+const Rig := preload("res://src/combat/pit_hoist_rig.gd")
+const ShaftDraft := preload("res://src/world/shaft_draft.gd")
+const Ore := preload("res://src/combat/pit_ore_fall.gd")
+const Fight := preload("res://src/combat/pit_fight.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
+
+const SPEEDS := [14.0, 24.0, 34.0]
+const LANES := [-5.0, 0.0, 5.0]
+const START := 90.0
+const HOP := 36.0
+const HOP_PER_SPEED := 0.4
+const WAYS := {
+	"slam": {"hop": 0.0, "from": 41.0, "to": 24.0},
+	"high": {"hop": 14.0, "from": 57.0, "to": 44.0},
+	"slant": {"hop": 0.0, "from": 41.0, "to": 24.0},
+	"early": {"hop": 22.0, "from": 66.0, "to": 44.0},
+	"late": {"hop": 0.0, "from": 30.0, "to": 12.0},
+	"roll": {"hop": -INF, "from": -INF, "to": INF},
+}
+const MISSES := [["early", 24.0, 0.0], ["early", 34.0, 0.0], ["late", 24.0, 0.0], ["late", 34.0, 0.0],
+	["roll", 14.0, 0.0], ["roll", 24.0, 0.0], ["roll", 34.0, 0.0], ["slam", 24.0, -11.0], ["slam", 24.0, 11.0], ["slam", 34.0, 16.0],
+	["slant", 30.0, -26.0], ["slant", 30.0, 26.0]]
+const SLANTS := [[17.0, -18.0], [17.0, 18.0], [24.0, -18.0], [24.0, 18.0]]
+const SLANT_AIM := 44.0
+const SIDES := [[36.0, 14.0], [38.0, 24.0], [44.0, 14.0], [58.0, 24.0]]
+const SIDE_START := 42.0
+const SIDE_SECONDS := 4.0
+const SLOW := 6.0
+# The game holds any slam that lands flat: on the bare ground beside the ramp the ball is this slow for 0.46 s,
+# and a little longer when it lands facing uphill.
+const SLAM_PIN := 0.55
+const RUN_SECONDS := 8.0
+const LOOK_SECONDS := 15.0
+# Ten slams, five up each ramp: speed in, metres off the middle, and how far out the slam is pressed.
+const BAR := [[14.0, 0.0, "slam"], [20.0, -4.0, "slam"], [24.0, 4.0, "slam"], [34.0, 0.0, "slam"], [24.0, 0.0, "high"]]
+const HEFT := 3.0
+const CREW_OUT := 85.0
+const KEPT := 0.9
+const SLOWEST_OUT := 15.0
+
+# Sample after encounter callbacks, before Jolt can hide a stop by accelerating the ball again.
+class RollWatch:
+	extends Node
+
+	var player
+	var rolling := false
+	var slowest := INF
+	var where := Vector3.ZERO
+
+	func _physics_process(_delta: float) -> void:
+		# Movement owns the brief hold after a slam touches down.
+		if not rolling or player.kit.plant_time > 0.0:
+			return
+		var speed: float = player.body().linear_velocity.length()
+		if speed < slowest:
+			slowest = speed
+			where = player.shown_position()
+
+
+var t := T.new("pit_fight_test")
+var game
+var player
+var warden
+var pit
+
+
+func _initialize() -> void:
+	await _open()
+	if t.check("the Pit's Warden rides the hoist", pit != null):
+		var parts := OS.get_cmdline_user_args()
+		if parts.is_empty() or "seated" in parts:
+			_seated()
+		# Before anything rolls in: a ball within CALL_REACH wakes the Warden for the rest of the run.
+		if parts.is_empty() or "wake" in parts:
+			await _wakes()
+		if parts.is_empty() or "rolls" in parts:
+			await _rolls()
+		for skip in pit.rig.skips.size():
+			if parts.is_empty() or "skip%d" % skip in parts:
+				await _table(skip)
+		if parts.is_empty() or "bar" in parts:
+			await _bar()
+		if parts.is_empty() or "slants" in parts:
+			await _slants()
+		if parts.is_empty() or "sides" in parts:
+			await _sides()
+		if parts.is_empty() or "misses" in parts:
+			await _misses()
+		if parts.is_empty() or "lens" in parts:
+			_lens()
+		if parts.is_empty() or "ore" in parts:
+			_ore_marks()
+			_ore_damage()
+		if parts.is_empty() or "retry" in parts:
+			await _retry_fall()
+		if parts.is_empty() or "fight" in parts:
+			await _whole_fight()
+	quit(t.verdict())
+
+
+func _open() -> void:
+	seed(1)
+	StageLocks.active = false
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	player = game.player
+	player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.flow.enter_stage(3, Vector3.ZERO, false)
+	for i in 2000:
+		await physics_frame
+		if i > 40 and game.ctx.terrain.is_ready(3):
+			break
+	game.run.set_max_hp(99999.0)
+	game.ctx.spawner.heft_override = HEFT
+	warden = game.flow.warden
+	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+
+
+func _table(skip: int) -> void:
+	var missed := []
+	var slowed := []
+	var unmet := []
+	print("skip bearing | speed in | lane | landed at | drive | level after | meets it after | speed: crest, off the skip, after the Warden")
+	for speed: float in SPEEDS:
+		for lane: float in LANES:
+			var run := await _throw(skip, speed, lane, "slam")
+			var id := "skip %d, %.0f m/s, lane %+.0f" % [skip, speed, lane]
+			print("%d | %.0f | %+.0f | %s | %.0f | %s | %s | %.0f, %.0f, %.0f" % [skip * 90, speed, lane, run["landed"], run["punch"],
+				run["level_s"], run["ram_s"], run["crest"], run["off"], run["past"]])
+			if run["level_s"] is String:
+				missed.append(id)
+			if run["off"] < minf(SLOWEST_OUT, run["crest"] * KEPT) or run["cut"] > 0.1:
+				slowed.append("%s: %.0f to %.0f, cut %.2f" % [id, run["crest"], run["off"], run["cut"]])
+			if not run["took"]:
+				unmet.append(id)
+	t.eq("every slam from every speed and lane brings the Warden level", missed, [])
+	t.eq("no run is slowed by the machine", slowed, [])
+	t.eq("the ball that slammed meets the Warden on the same roll", unmet, [])
+
+
+# In at an angle, the way a person arrives, with nobody steering: the trough has to do it.
+func _slants() -> void:
+	var missed := []
+	print("skip | speed in | start to the side | landed at | drive | level after | meets it after")
+	for skip in pit.rig.skips.size():
+		for row: Array in SLANTS:
+			var run := await _throw(skip, row[0], row[1], "slam", false, true)
+			print("%d | %.0f | %+.0f | %s | %.0f | %s | %s" % [skip * 90, row[0], row[1], run["landed"], run["punch"], run["level_s"], run["ram_s"]])
+			if run["level_s"] is String:
+				missed.append("skip %d %s" % [skip, row])
+	t.eq("a ball that comes in at an angle still slams the skip", missed, [])
+
+
+# Straight at the side of the mound, where the ball has no business being.
+func _sides() -> void:
+	var stuck := []
+	print("skip | metres out | speed in | slow for | came out at | deepest under the iron")
+	for skip in pit.rig.skips.size():
+		for row: Array in SIDES:
+			for hand in [-1.0, 1.0]:
+				_fresh()
+				var out: Vector3 = pit.rig.bearings[skip]
+				var side: Vector3 = out.cross(Vector3.UP) * hand
+				var from: Vector3 = pit.rig.global_position + out * row[0] + side * SIDE_START
+				from.y = pit.rig.ground.height(from.x, from.z) + 1.05
+				player.source.hold = {"move": Vector2(0, 1)}
+				player.reset_to(from, -side * row[1])
+				game.camera.snap(-side)
+				var slow := 0.0
+				var worst := 0.0
+				var under := 0.0
+				var hz := float(Engine.physics_ticks_per_second)
+				for i in roundi(SIDE_SECONDS * hz):
+					await physics_frame
+					var ball: Vector3 = player.shown_position()
+					slow = slow + 1.0 / hz if player.body().linear_velocity.length() < SLOW else 0.0
+					worst = maxf(worst, slow)
+					under = maxf(under, pit.rig.ground.height(ball.x, ball.z) - ball.y)
+					if (ball - pit.rig.global_position).dot(side) < -SIDE_START * 0.6:
+						break
+				print("%d | %.0f | %.0f | %.2f | %.0f | %.1f" % [skip * 90, row[0], row[1] * hand, worst, player.body().linear_velocity.length(), under])
+				if worst > SLAM_PIN or under > 1.0:
+					stuck.append("skip %d, %s, hand %.0f" % [skip, row, hand])
+	t.eq("a ball rolled at the side of a mound goes over it, never under it", stuck, [])
+
+
+func _misses() -> void:
+	var stuck := []
+	var free_lift := []
+	print("way | speed in | lane | landed at | drive | highest lift | slow for | level after | meets it after | speed: crest, off the skip, after the Warden")
+	for row: Array in MISSES:
+		var run := await _throw(0, row[1], row[2], row[0], false, row[0] == "slant")
+		print("%s | %.0f | %+.0f | %s | %.0f | %.1f | %.2f | %s | %s | %.0f, %.0f, %.0f" % [row[0], row[1], row[2], run["landed"], run["punch"], run["top"], run["slow_s"],
+			run["level_s"], run["ram_s"], run["crest"], run["off"], run["past"]])
+		if run["slow_s"] > SLAM_PIN:
+			stuck.append("%s: %.2f s, %s" % [row, run["slow_s"], run["slow_at"]])
+		if row[0] == "roll" and not run["level_s"] is String:
+			free_lift.append(str(row))
+	t.eq("a mistimed roll is never slow for longer than the slam's own landing", stuck, [])
+	t.eq("rolling through without a slam never brings the Warden level", free_lift, [])
+
+
+# The first blow on a skip is the fight begun, so nothing that waits for the Warden cuts in after it.
+# The iron stands on the ground the layout draws. A dish read wrong lifts it off it, and every ball passes under.
+func _seated() -> void:
+	var rig = pit.rig
+	var terrain = game.ctx.terrain
+	var dish: Dictionary = {}
+	for row: Dictionary in terrain.map().park["park_rows"]:
+		if row.get("id") == "collar_dish":
+			dish = row
+	t.check("the machine takes the headframe's own dish from the layout",
+		not dish.is_empty() and is_equal_approx(rig.dish_depth, float(dish["size"][1])) and is_equal_approx(rig.dish_radius, float(dish["size"][0]) * 0.5),
+		"machine %.1f deep %.1f out, layout %s" % [rig.dish_depth, rig.dish_radius, dish.get("size")])
+	var off := []
+	for out: Vector3 in rig.bearings:
+		var side: Vector3 = out.cross(Vector3.UP) * (Rig.HALF_WIDTH + 14.0)
+		var bare: Vector3 = rig.global_position + out * (Rig.DECK_RADIUS + 3.0) + side
+		var there := Vector2(bare.x - rig.global_position.x, bare.z - rig.global_position.z).length()
+		var lip: Vector3 = rig.global_position + out * (Rig.LIP + 0.05)
+		off.append(snappedf(rig.global_position.y + rig.dished(there) - terrain.height(bare.x, bare.z), 0.01))
+		off.append(snappedf(rig.surface(lip.x, lip.z) - terrain.height(lip.x, lip.z) - Rig.LIP_CLEAR, 0.01))
+	t.check("its dish and each skip's lip stand on the real ground", off.all(func(m): return absf(m) <= 0.3), "metres off %s" % str(off))
+
+
+# Which dish the rig was built on, so a part's result can be tied to its ground.
+func _say_dish(part: String) -> void:
+	print("%s: dish %.1f deep, %.1f out" % [part, pit.rig.dish_depth, pit.rig.dish_radius])
+
+
+# The Warden wakes when the ramps are first called, and a crew already on them walks away.
+func _wakes() -> void:
+	_say_dish("wake")
+	var rig = pit.rig
+	var locks = game.flow.gate
+	var out: Vector3 = rig.bearings[0]
+	var far: Vector3 = rig.global_position + out * (Fight.CALL_REACH + 30.0)
+	far.y = game.ctx.terrain.height(far.x, far.z) + 1.05
+	player.source.hold = {}
+	player.reset_to(far)
+	await physics_frame
+	var asleep: bool = not game.flow.engaged() and pit.job(warden) == ""
+	game.ctx.calm = false
+	locks.row = LockRows.row("park_pit")
+	locks.call_wave(0, rig.global_position + out * CREW_OUT)
+	locks.lock_state = "fighting"
+	var crew: Array = locks.crew_alive()
+	var before := crew.map(func(e): return Vector2(e.global_position.x - rig.global_position.x, e.global_position.z - rig.global_position.z).length())
+	var near: Vector3 = rig.global_position + out * (Fight.CALL_REACH - 5.0)
+	near.y = game.ctx.terrain.height(near.x, near.z) + 1.05
+	player.reset_to(near)
+	for i in 4:
+		await physics_frame
+	t.check("the Warden wakes when the job is first said",
+		asleep and game.flow.engaged() and pit.job(warden) == "slam_skip" and pit.slams == 0,
+		"asleep before %s, awake %s, job %s" % [asleep, game.flow.engaged(), pit.job(warden)])
+	t.check("the crew stands down and is still there", not crew.is_empty() and not locks.yard_ahead() and locks.leaving().size() == crew.size(),
+		"%d landed, %d leaving, lock %s" % [crew.size(), locks.leaving().size(), locks.lock_state])
+	for i in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
+	var gained := []
+	for i in crew.size():
+		if is_instance_valid(crew[i]):
+			gained.append(snappedf(Vector2(crew[i].global_position.x - rig.global_position.x, crew[i].global_position.z - rig.global_position.z).length() - before[i], 0.1))
+	t.check("and rolls off, away from the Warden", gained.size() == crew.size() and gained.all(func(m): return m > 8.0), "metres further out %s" % str(gained))
+	# The crew stands on a run-up; later parts roll through there.
+	for member in crew:
+		if is_instance_valid(member):
+			member.queue_free()
+	game.ctx.calm = true
+
+
+# Low on a skip with the camera behind, its usual place is inside the ramp.
+func _lens() -> void:
+	_fresh()
+	var rig = pit.rig
+	var out: Vector3 = rig.bearings[0]
+	var ball: Vector3 = rig.global_position + out * 30.0 + Vector3.UP * (rig.dish_depth + rig.profile(30.0) + 1.05)
+	var free: Vector3 = ball + out * 3.0 + Vector3.UP * 6.0
+	t.check("a lens in the open stays where it was put", rig.keep_eye_out(free, ball, -out).is_equal_approx(free), "")
+	var inside: Vector3 = ball + out * 8.0 + Vector3.UP * 0.5
+	t.check("behind a ball low on a skip is inside the ramp", inside.y < rig.surface(inside.x, inside.z), "")
+	var eye: Vector3 = rig.keep_eye_out(inside, ball, -out)
+	var under := 0
+	for k in range(1, 21):
+		var at := ball.lerp(eye, k / 20.0)
+		under += 1 if at.y < rig.surface(at.x, at.z) else 0
+	t.check("the lens comes out of the iron and sees the ball", eye.y >= rig.surface(eye.x, eye.z) + 0.5 and under == 0,
+		"eye %.1f over the iron, %d of 20 under it" % [eye.y - rig.surface(eye.x, eye.z), under])
+	t.check("and does not crowd the ball", eye.distance_to(ball) >= Rig.EYE_NEAR - 0.1, "%.1f m" % eye.distance_to(ball))
+
+
+func _fresh() -> void:
+	pit.hoist.phase = Hoist.Phase.SKIP
+	pit.hoist.height = 0.0
+	pit.hoist.speed = 0.0
+	pit.hoist.open_left = 0.0
+	pit.hoist.idle = 0.0
+	pit.hoist.drops.fill(0.0)
+	for i in pit.perches.size():
+		if pit.perches[i] != null:
+			for drone in pit.perches[i].alive():
+				drone.queue_free()
+			pit.perches[i] = null
+	pit.ore.clear()
+	warden.posture_model().chunks = 4
+	warden.posture_model().step(99.0)
+	# Every throw starts with the park's machines at rest, whatever an earlier throw left them doing. The tipple
+	# lift still rises on its own clock 3.2 s later, and a slam that lands wide can meet its raised drum.
+	game.world.contraptions[game.flow.stage()].reset()
+
+
+func _throw(skip: int, speed: float, lane: float, way: String, keep := false, slant := false, look := false) -> Dictionary:
+	if not keep:
+		_fresh()
+	var rig = pit.rig
+	var out: Vector3 = rig.bearings[skip]
+	var middle: Vector3 = rig.global_position
+	var from := middle + out * START + out.cross(Vector3.UP) * lane
+	from.y = game.ctx.terrain.height(from.x, from.z) + 1.05
+	var ahead := {"move": Vector2(0, 1)}
+	player.source.hold = ahead
+	var heading := -out
+	if slant:
+		heading = (out * SLANT_AIM - out * START - out.cross(Vector3.UP) * lane).normalized()
+	player.reset_to(from, heading * speed)
+	game.camera.snap(heading)
+	for i in 2:
+		await physics_frame
+	var run := {"landed": "MISS", "punch": 0.0, "level_s": "never", "ram_s": "never", "crest": 0.0, "off": 0.0, "past": 0.0, "cut": 0.0, "took": false, "top": 0.0, "slow_s": 0.0, "slow_at": "", "slowest": INF, "under": 0, "blows": 0, "hardest": 0.0}
+	var chunks: int = warden.chunks_left()
+	var landed := -1.0
+	var hopped := false
+	var slow := 0.0
+	var slams: int = pit.slams
+	var before := speed
+	var watch := RollWatch.new()
+	if keep:
+		watch.player = player
+		watch.process_physics_priority = 1000
+		root.add_child(watch)
+	var hz := float(Engine.physics_ticks_per_second)
+	for i in roundi((LOOK_SECONDS if look else RUN_SECONDS) * hz):
+		await physics_frame
+		if not is_instance_valid(warden):
+			break
+		var clock := i / hz
+		var along: float = (player.shown_position() - middle).dot(out)
+		var now: float = player.body().linear_velocity.length()
+		player.source.hold = ahead
+		if along < HOP + speed * HOP_PER_SPEED + WAYS[way]["hop"] and not hopped:
+			hopped = true
+			player.source.press["jump_pressed"] = true
+		if landed < 0.0 and along < WAYS[way]["from"] and along > WAYS[way]["to"]:
+			player.source.hold = ahead.merged({"brake_held": true})
+		# After the slam a player only holds forward and turns the view to the Warden.
+		if look and landed >= 0.0 and not run["took"]:
+			var to: Vector3 = warden.global_position - player.shown_position()
+			game.camera.snap(Vector3(to.x, 0.0, to.z).normalized())
+		if keep and along <= Rig.CREST + 1.0:
+			watch.rolling = true
+		if along > Rig.CREST:
+			run["crest"] = now
+		run["top"] = maxf(run["top"], pit.hoist.height)
+		slow = slow + 1.0 / hz if now < SLOW else 0.0
+		run["slowest"] = minf(run["slowest"], now)
+		var at: Vector3 = player.shown_position()
+		run["under"] += 1 if at.y < rig.surface(at.x, at.z) - 0.5 else 0
+		if slow > run["slow_s"]:
+			run["slow_s"] = slow
+			run["slow_at"] = "%.1f m out, %.1f off the lane, %.1f over the deck" % [along, (at - middle).dot(out.cross(Vector3.UP)), at.y - middle.y]
+		if pit.slams - slams > run["blows"]:
+			run["blows"] = pit.slams - slams
+			run["hardest"] = maxf(run["hardest"], pit.last_punch)
+		if pit.slams > slams and landed < 0.0:
+			landed = clock
+			run["landed"] = "%.0f m out" % along
+			run["punch"] = pit.last_punch
+		if landed >= 0.0 and run["level_s"] is String and warden.staggered():
+			run["level_s"] = clock - landed
+		if along < Rig.LIP - 2.0 and run["off"] == 0.0:
+			run["off"] = now
+		if warden.chunks_left() < chunks and not run["took"]:
+			run["took"] = true
+			run["ram_s"] = clock - landed
+			run["cut"] = maxf(0.0, 1.0 - now / maxf(before, 0.1))
+		before = now
+		if along < -Rig.DECK_RADIUS or (look and run["took"]):
+			run["past"] = now
+			break
+	if keep:
+		t.check("a rolling ball keeps moving from the crest through the cage and timber", watch.slowest >= 0.1 and watch.slowest < INF and run["cut"] <= 0.1,
+			"slowest %.2f m/s at %s, ram cut %.2f" % [watch.slowest, watch.where, run["cut"]])
+	watch.free()
+	return run
+
+
+# A ball that only rolls through, on the main line or the second skip's, passes over the iron and keeps going.
+func _rolls() -> void:
+	_say_dish("rolls")
+	var caught := []
+	var lifted := []
+	for skip in pit.rig.skips.size():
+		for speed: float in SPEEDS:
+			var run := await _throw(skip, speed, 0.0, "roll")
+			print("roll line %d, %.0f m/s: %d blows, hardest %.1f, cage up %.2f of %.1f" % [skip, speed, run["blows"], run["hardest"], run["top"], Hoist.LEVEL])
+			if run["level_s"] is not String or run["top"] >= Hoist.LEVEL:
+				lifted.append("line %d at %.0f m/s" % [skip, speed])
+			if run["under"] > 0 or run["slowest"] < SLOW or run["past"] == 0.0:
+				caught.append("line %d at %.0f m/s: %d ticks under the iron, down to %.2f m/s, %s" % [skip, speed, run["under"], run["slowest"],
+					"never got past" if run["past"] == 0.0 else "got past"])
+	t.check("a ball rolling through is never under the iron and never near a stop", caught.is_empty(), "; ".join(PackedStringArray(caught)))
+	t.check("and its weight on the skip never brings the Warden level", lifted.is_empty(), "; ".join(PackedStringArray(lifted)))
+
+
+# From either ramp a slam, then only forward and the view, must reach the Warden while it is open.
+func _bar() -> void:
+	var reached := 0
+	var slams := 0
+	for skip in pit.rig.skips.size():
+		for slam in BAR:
+			var run := await _throw(skip, slam[0], slam[1], slam[2], false, false, true)
+			slams += 1
+			reached += 1 if run["took"] else 0
+			print("bar ramp %d, %.0f m/s, lane %+.0f, %s: landed %s, level after %s, reached after %s" % [skip, slam[0], slam[1], slam[2],
+				run["landed"], _seconds(run["level_s"]), _seconds(run["ram_s"])])
+	t.check("nine of ten slams reach the open Warden on forward and view alone", reached >= slams - 1, "%d of %d" % [reached, slams])
+
+
+static func _seconds(value) -> String:
+	return value if value is String else "%.1f s" % value
+
+
+# Check the actual footprints at contact, with the jump at its apex.
+# A ball standing on whatever is under `at`. The land out here need not be level with the dish.
+func _stood(at: Vector3) -> Vector3:
+	return Vector3(at.x, pit.rig.ground.height(at.x, at.z) + 1.05, at.z)
+
+
+# The fight's very first rock drops on the ball, to teach the shadow. Only the ones after it lead,
+# and past the skip's phase it has long fallen. Either way the next step of one full gap looses a fall.
+func _ore_for(phase: int) -> Ore:
+	var ore := Ore.new(pit.rig, warden)
+	if phase != Hoist.Phase.SKIP:
+		ore.step(Ore.GAP[Hoist.Phase.SKIP], true, phase)
+		ore.clear()
+	return ore
+
+
+func _ore_marks() -> void:
+	var from: Vector3 = _stood(pit.rig.run_up(0) + pit.rig.bearings[0] * 25.0)
+	var ahead: Vector3 = -pit.rig.bearings[0]
+	for phase in [Hoist.Phase.SKIP, Hoist.Phase.SWARM, Hoist.Phase.PROP]:
+		for speed: float in [14.0, 21.0, 28.0]:
+			var run := ahead * speed
+			player.reset_to(from, run)
+			var ore := _ore_for(phase)
+			ore.step(Ore.GAP[phase], true, phase)
+			var leading: bool = phase != Hoist.Phase.SKIP
+			var warning := 1.2 if leading else 1.0
+			var aim := _stood(from + run * warning)
+			var straight := false
+			var clear := true
+			var timed := true
+			for fall in ore.falls:
+				var ring = fall.ring
+				timed = timed and is_equal_approx(ring.remaining_warn(), warning)
+				straight = straight or ring.contains(aim)
+				if leading:
+					for escape in [aim + Vector3.UP * 3.25, _stood(from + run * 0.4), _stood(aim + ahead.cross(Vector3.UP) * 5.2)]:
+						clear = clear and not ring.contains(escape)
+			player.reset_to(aim + Vector3.UP * 3.25)
+			ore.step(warning - 0.9, false, phase)
+			var visible := true
+			for fall in ore.falls:
+				var cue = fall.ring.get_node_or_null("OreWarning")
+				visible = visible and cue is MeshInstance3D and cue.visible and cue.position.y > 1.0
+			ore.step(0.89, false, phase)
+			var early := ore.landed > 0
+			for fall in ore.falls:
+				timed = timed and is_equal_approx(fall.ring.remaining_warn(), 0.01)
+				visible = visible and not fall.cue.visible
+			ore.step(0.02, false, phase)
+			t.check("both ore marks report the time left until impact", timed, "phase %d" % phase)
+			t.check("both warnings stand above the ground 0.9 s out and clear for the rock", visible)
+			t.check("ore leads a moving ball only after the first piece and leaves a way out",
+				straight == leading and clear and not early and ore.landed == 2 and ore.hits == 0,
+				"phase %d, %.0f m/s" % [phase, run.length()])
+			ore.clear()
+			if not leading:
+				player.reset_to(from, run)
+				ore.step(Ore.GAP[phase], true, phase)
+				t.check("the next ore of the first phase lands where the ball is going",
+					ore.falls.any(func(fall): return fall.ring.contains(aim)), "%.0f m/s" % speed)
+				ore.clear()
+
+
+# Drive the real ore ring through the Warden's damage signal, including the shared hit gap.
+func _ore_damage() -> void:
+	var state = game.run
+	var mass: float = state.mass
+	var armor: bool = state.armor_mode
+	state.armor_mode = true
+	state.grant_start_mass(0.0)
+	state.advance(1.0)
+	var before: float = state.hp
+	var fast := Vector3.BACK * 24.0
+	var hits := _take_ore(fast)
+	t.check("a marked ore strike hurts at speed even with a larger hull",
+		hits == 1 and is_equal_approx(before - state.hp, 28.0), "lost %.2f, hits %d" % [before - state.hp, hits])
+	state.advance(0.79)
+	before = state.hp
+	hits = _take_ore(Vector3.ZERO)
+	t.check("a second rock inside the shared gap costs nothing", hits == 0 and state.hp == before,
+		"lost %.2f, hits %d" % [before - state.hp, hits])
+	state.advance(0.01)
+	state.grant_start_mass(1000.0)
+	before = state.hp
+	hits = _take_ore(Vector3.ZERO)
+	t.check("when the gap ends armour takes half the marked ore hit",
+		hits == 1 and is_equal_approx(before - state.hp, 14.0), "lost %.2f, hits %d" % [before - state.hp, hits])
+	state.armor_mode = armor
+	state.grant_start_mass(mass)
+
+
+func _take_ore(velocity: Vector3) -> int:
+	var ore := _ore_for(Hoist.Phase.SWARM)
+	var from: Vector3 = _stood(pit.rig.run_up(0) + pit.rig.bearings[0] * 38.0)
+	player.reset_to(from, velocity)
+	ore.step(Ore.GAP[Hoist.Phase.SWARM], true, Hoist.Phase.SWARM)
+	player.reset_to(_stood(from + velocity * 1.2), velocity)
+	ore.step(1.21, false, Hoist.Phase.SWARM)
+	ore.clear()
+	return ore.hits
+
+
+# A retry between the prop breaking and the cage landing must not leave a second deck over the new shaft.
+func _retry_fall() -> void:
+	var old = pit.rig
+	var paint: BaseMaterial3D = old.props[0].material_override
+	t.check("falling timber clears the resting camera arm", paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		and paint.distance_fade_min_distance >= 7.5 and paint.distance_fade_max_distance > paint.distance_fade_min_distance)
+	pit.on_chunk_lost(warden, 1)
+	for i in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if pit.hoist.hanging():
+			break
+	t.check("the timber breaks before retry", pit.hoist.hit_prop(24.0, HEFT))
+	await physics_frame
+	game.flow.retry_stage()
+	for i in 120:
+		await physics_frame
+		if i > 4 and game.ctx.terrain.is_ready(3) and is_instance_valid(game.flow.warden):
+			break
+	warden = game.flow.warden
+	pit = warden.mount_driver.pit
+	t.check("retry during the fall removes the old rig", not is_instance_valid(old))
+	t.eq("retry restores the whole fight", [warden.chunks_left(), pit.hoist.phase], [4, Hoist.Phase.SKIP])
+	game.run.set_max_hp(99999.0)
+
+
+# Slam, roll through, come round, slam the next one: until the props go and the gate opens.
+func _whole_fight() -> void:
+	_fresh()
+	var opened := [false]
+	game.events.flow_changed.connect(func(state: String): opened[0] = opened[0] or state == "gates")
+	var phases := {}
+	var rolls := 0
+	while is_instance_valid(warden) and not warden.is_dead() and pit.hoist.phase < Hoist.Phase.FALLING and rolls < 16:
+		phases[pit.hoist.phase] = true
+		var run := await _throw(rolls % pit.rig.skips.size(), 24.0, 0.0, "roll" if pit.hoist.phase == Hoist.Phase.PROP else "slam", true)
+		rolls += 1
+		print("roll %d: phase %d, drive %.0f, %s, height %.1f" % [rolls, pit.hoist.phase, run["punch"], "took a piece" if run["took"] else "no piece", pit.hoist.height])
+	var rig = pit.rig
+	for i in 270:
+		await physics_frame
+	t.check("the fight can be won by slamming and rolling", not is_instance_valid(warden) or warden.is_dead(), "%d rolls" % rolls)
+	t.eq("it went through a free skip, a held skip and the last prop", phases.keys(), [Hoist.Phase.SKIP, Hoist.Phase.SWARM, Hoist.Phase.PROP])
+	t.check("the park's gate opens", opened[0], game.flow.state_name())
+	t.check("the iron stays and the deck is gone", is_instance_valid(rig) and rig.deck == null)
+	if not is_instance_valid(rig):
+		return
+	player.source.hold = {}
+	var rising := ShaftDraft.UP_MPS + 16.0
+	player.reset_to(rig.global_position + Vector3.DOWN * (ShaftDraft.DEPTH + 3.0), Vector3.UP * rising)
+	for i in 4:
+		await physics_frame
+	t.check("the shaft draft never brakes a faster ascent", player.body().linear_velocity.y > rising - 5.0, str(player.body().linear_velocity))
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+	player.reset_to(rig.global_position + Vector3(2.0, 1.0, 0.0), Vector3.ZERO)
+	player.source.hold = {"move": Vector2(0, 1)}
+	var lowest := 0.0
+	var highest := -INF
+	for i in 400:
+		await physics_frame
+		var up: float = player.shown_position().y - rig.global_position.y
+		lowest = minf(lowest, up)
+		if lowest < -3.0:
+			highest = maxf(highest, up)
+	t.check("the open shaft drops a ball and blows it back out", lowest < -3.0 and highest > rig.dish_depth, "down to %.1f, back up to %.1f" % [lowest, highest])

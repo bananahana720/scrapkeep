@@ -6,6 +6,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const PilotCrests := preload("res://src/presentation/pilot_crests.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
@@ -152,6 +153,8 @@ static func _has_shell(id: String) -> bool:
 
 
 var _preparing := 0
+var _asked := false
+var _finish_shell: Array[Callable] = []
 
 
 func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portrait := false, staged := false) -> void:
@@ -190,19 +193,52 @@ func prepared() -> bool:
 	return _preparing == 0
 
 
-func prepare_next() -> void:
+# On a first start the driver has yet to compile the cockpit, and a view drawn before that waits.
+# So with first_draws the view stays dark, and the card keeps its portrait, until that is done.
+func prepare_next(first_draws: Node = null) -> void:
+	if first_draws != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# A quick pick hides the roster before the cockpit has drawn. Keep the
+	# selected viewport rendering beneath its portrait until boarding.
+	elif _preparing and (not is_visible_in_tree() or _viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED):
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	match _preparing:
 		1:
 			_build_stage(false)
 			_preparing = 2
 		2:
 			_sync_variant()
-			_build_shell()
+			_build_shell(false)
+			_frame(0.0)
 			_preparing = 3
 		3:
+			if not _finish_shell.is_empty():
+				_finish_shell.pop_front().call()
+				return
+			if not _shell_rec.is_empty():
+				_fit_pilot()
+			_preparing = 4
+		4:
 			_finish_preview()
-			_preparing = 0
-			set_process(true)
+			_preparing = 5
+			if first_draws == null:
+				_show_prepared()
+		5:
+			if first_draws != null:
+				if not first_draws.title_open:
+					return
+				if not _asked:
+					_asked = true
+					first_draws.mark()
+				if not first_draws.settled():
+					return
+				_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			_show_prepared()
+
+
+func _show_prepared() -> void:
+	_preparing = 0
+	set_process(true)
 
 
 func _finish_preview() -> void:
@@ -303,19 +339,23 @@ static func preview_lights(viewport: Node, tint: Color, rim_light: bool) -> Arra
 	return made
 
 
-func _build_shell() -> void:
+func _build_shell(seat := true) -> void:
 	if _painter == null:
 		_painter = HeroAssets.previewing()
 	ball = Node3D.new()
 	ball.name = "Shell"
 	_viewport.add_child(ball)
-	_shell_rec = _painter.fit_shell_into(ball, _shell_id(def.id), variant, heft_class, _tints())
+	if seat:
+		_shell_rec = _painter.fit_shell_into(ball, _shell_id(def.id), variant, heft_class, _tints())
+	else:
+		_shell_rec = _painter.start_shell(ball, _shell_id(def.id), variant, heft_class, _tints(), _finish_shell)
 	if _shell_rec.is_empty():
 		_build_primitive_shell()
 		return
 	_core = _shell_rec.core
 	_pod = _shell_rec.pod
-	_fit_pilot()
+	if seat:
+		_fit_pilot()
 
 
 func _refit_shell() -> void:
@@ -401,10 +441,13 @@ func _fit_pilot() -> void:
 	if ball == null:
 		seat_pilot()
 		return
-	if PilotCrests.FITTINGS.has(shell_id) and PilotCrests.FITTINGS[shell_id].has("kit"):
+	if PilotCrests.FITTINGS.has(shell_id) and PilotCrests.FITTINGS[shell_id].has("kit") and not PilotCrests.hand_built(_pilot):
 		_outriggers = PilotOutriggers.new(_pod, PilotCrests.FITTINGS[shell_id].kit, null, null, true)
 		_outriggers.step(0.0, Vector2.ZERO, 0.0, 0.0, false, _is_reduced_motion(), null)
 	HeroAssets.bind_cockpit(_liveliness, _pod)
+	var craft := _pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		craft.hush_wall()
 	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, shell_id)
 	seat_pilot()
 
@@ -710,6 +753,25 @@ func _step_liveliness(delta: float) -> void:
 		if drv != null:
 			drv.set_reduced_motion(rm)
 			PilotReactions.step_driver(_pilot, delta)
+
+
+func look_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			look_dragging = event.pressed
+			look_drag(Vector2.ZERO)
+			return true
+		if look_dragging and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			look_zoom(1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+			return true
+	elif event is InputEventMouseMotion and look_dragging:
+		look_drag(event.relative)
+		return true
+	elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y] and absf(event.axis_value) > 0.2:
+		var push := Vector2(event.axis_value, 0.0) if event.axis == JOY_AXIS_RIGHT_X else Vector2(0.0, event.axis_value)
+		look_drag(push * 18.0)
+		return true
+	return false
 
 
 func looking() -> bool:

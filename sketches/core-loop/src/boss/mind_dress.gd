@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -7,6 +8,7 @@ const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MindDial := preload("res://src/boss/mind_dial.gd")
+const MindPlateOff := preload("res://src/boss/mind_plate_off.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -31,9 +33,10 @@ static func reset_for_tests() -> void:
 	base_path = BASE
 	kit_path = KIT
 	_mesh_cache.clear()
+	_claims.clear()
 const BASE_PARTS := ["CombatSeat", "CrownFrame", "Mantle0", "Mantle5"]
 const KIT_PARTS := ["CombatSeat", "LensRoot", "Shutter0", "PulseLip", "FamilyRecoil", "EmitterL", "BracePlate", "RushCollar"]
-const FAMILY_CLIPS := {"lane": "lane_warn", "split_lane": "split_lane_warn", "rush": "rush_warn", "plate": "plate_warn"}
+const FAMILY_CLIPS := {"lane": "lane_warn", "plate": "plate_warn"}
 const PHASE_CLIPS := {2: "phase_break", 3: "phase_break_2", 4: "phase_break_3"}
 const CLOCK_OUT_CLIPS := {2: "clock_out_04", 3: "clock_out_03", 4: "clock_out_02"}
 const DEFEAT_CLIP := "glove_down"
@@ -41,10 +44,27 @@ const SHUTTERS := ["Shutter0", "Shutter1", "Shutter2", "Shutter3", "Shutter4", "
 const LENS_SETTLE := 8.0
 const WARN_SPEED_MIN := 0.5
 const WARN_SPEED_MAX := 2.0
-const CALL_IN_NODE := "ForemanCallIn"
 const HIRED_NODE := "HiredStamp"
+# The two gold hands, turns a second: a clock that has lost its time.
+const RACE_RATE := 7.0
+const RACE_SLOW := 0.083
+# A blow that counts throws the whole machine back and it swings out: metres, radians, seconds, swings a second.
+const JERK_BACK := 1.1
+const JERK_LEAN := 0.13
+const JERK_SECONDS := 0.7
+const JERK_SWINGS := 2.6
+# Where a broken plate leaves the machine, beside its middle and over the ball, and how fast, in metres a second.
+const PLATE_FROM_UP := 5.0
+const PLATE_FROM_SIDE := 2.5
+const PLATE_ACROSS := 7.0
+const PLATE_NEARER := 1.0
+const REST_SINK := 0.7
+const REST_LEAN := 0.09
+const REST_DIAL_SINK := 0.6
+const REST_DIAL_RATE := 5.0
 const TAKEOVER_NODE := "TakeoverPanel"
 const CARD_LAYER := 40
+const SEE_PAST := 34.0
 const CARD_FADE_S := 0.45
 const STAMP_TILT_DEG := -8.0
 const STAMP_LAND_SCALE := 1.35
@@ -64,15 +84,17 @@ var _open := false
 var _charging := false
 var _phase := 1
 var _attack_seen := 0
-var _hands_seen := 0
 var _current := {}
 var _attack_motion := AttackRupture.Motion.new()
 var _dial: MindDial
+var _parts: Array = []
 var _defeated := false
 var _lens_placed := false
-var _call_in: CanvasLayer
-var _call_in_left := 0.0
 var _hired: CanvasLayer
+var _life := 1.0
+var _race := 0.0
+var _stood := Vector3.ZERO
+var _axle := Vector3.ZERO
 var _hired_left := 0.0
 var _clock := 0.0
 var _hands: Array[Node3D] = []
@@ -80,6 +102,8 @@ var _pulse_ring: MeshInstance3D
 var _gears: Array[Node3D] = []
 var _wheel_angle := 0.0
 var _break_age := 1.0
+var _jerk_way := Vector3.ZERO
+var _jerk_age := INF
 var _crown_halo: Node3D
 var _crown_vanes: Array[Node3D] = []
 var _crown_conduit_mat: StandardMaterial3D
@@ -90,19 +114,20 @@ var _iris_deg := 8.0
 var _cadence_scale := 1.0
 
 
+static var _claims := {}
+
+
 static func prepare() -> void:
 	# Godot's headless dummy rasterizer mesh RIDs are not thread-safe; keep loads on the main thread.
 	if AppShell.headless():
 		return
 	for path in [base_path, kit_path]:
-		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path)
+		if ResourceLoader.exists(path):
+			BackgroundLoads.claim(_claims, path)
 
 
 static func settle() -> void:
-	for path in [base_path, kit_path]:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+	BackgroundLoads.drop_claims(_claims)
 
 
 static func attach(owner_module):
@@ -127,9 +152,7 @@ static func attach(owner_module):
 
 
 static func _take(path: String) -> Resource:
-	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		return ResourceLoader.load_threaded_get(path)
-	return null
+	return BackgroundLoads.take_claimed(_claims, path)
 
 
 static func _has_parts(scene: Node, parts: Array) -> bool:
@@ -147,6 +170,8 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	add_child(base)
 	module.warden.add_child(kit)
 	kit.position = Vector3.DOWN * Warden.HALF_HEIGHT
+	BossModel.thin_near_camera(base)
+	BossModel.thin_near_camera(kit)
 	_base_anim = BossModel.player_of(base)
 	_kit_anim = BossModel.player_of(kit)
 	BossModel.own_clips(_base_anim)
@@ -170,7 +195,9 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 			_append_box(st, Vector3(side * 2.0, 1.4, -1.28), Vector3(0.5, 0.34, 1.5))
 			_append_box(st, Vector3(side * 1.7, 2.95, -0.75), Vector3(0.44, 3.2, 0.46))
 		_append_ring(st, Vector3.UP * 4.35, 0.7, 2.4, 0.36, 18))
-	yoke.material_override = Palette.solid(Palette.BRASS, 0.24)
+	var brass := Palette.solid(Palette.BRASS, 0.24)
+	Palette.fade_scenery(brass)
+	yoke.material_override = brass
 	kit.find_child("CombatSeat", true, false).add_child(yoke)
 	_lens_arm = MeshInstance3D.new()
 	_lens_arm.name = "LensArm"
@@ -184,7 +211,13 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	_dial.scale = Vector3(1.36, 1.36, 1.0)
 	_dial.position.y = module.warden.family_point_at().y - global_position.y
 	_build_clock_charge()
-	show_call_in()
+	_parts = base.find_children("*", "MeshInstance3D", true, false) + kit.find_children("*", "MeshInstance3D", true, false)
+
+
+func _process(_delta: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye != null and is_instance_valid(base) and eye.global_position.distance_to(base.global_position) < SEE_PAST:
+		BossModel.clear_around(_parts, eye.global_position)
 
 
 func _physics_process(delta: float) -> void:
@@ -193,15 +226,19 @@ func _physics_process(delta: float) -> void:
 		return
 	_step_cards(delta)
 	var warden = module.warden
-	_attack_motion.sample(warden, module.attacks)
+	_attack_motion.sample(warden, module.attacks, true)
 	if is_instance_valid(warden):
 		BossModel.hide_warden_body(warden)
+		_step_jerk(delta)
 		_step_lens(warden, delta)
 		var open: bool = warden.staggered()
 		# The three sockets orbit the mast. The clock turns on its own fixed axle.
 		var axle: Vector3 = warden.global_position
+		axle += _jerk_way * JERK_BACK * jerked()
 		axle.y = _lens.global_position.y
-		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open, module.phase)
+		if module.phase == PHASE_SPIN.size() and not MotionPrefs.reduced_motion:
+			_race += RACE_RATE * delta
+		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open, module.phase, _race, module.listens())
 		if open != _open:
 			_open = open
 			BossModel.play(_lens_anim, "stagger_open", not open)
@@ -220,12 +257,69 @@ func _physics_process(delta: float) -> void:
 	_step_attack()
 	if module.state == module.DEFEATED and not _defeated:
 		_defeated = true
-		_dial.hide()
 		if not BossModel.play(_base_anim, DEFEAT_CLIP):
 			BossModel.play(_base_anim, "final_quiet")
 		BossModel.play(_kit_anim, "final_quiet")
 		if not module.ctx.flow.victory_plan.is_valid():
 			show_hired()
+
+
+# One of its plates flies off, seen from where the player stands: beside the ball and past it, `side` 1 to the right.
+func throw_plate(broken: int, ball: Vector3, looking: Vector3, side: float) -> Node3D:
+	var plate := base.find_child("Mantle%d" % (broken - 1), true, false) as MeshInstance3D
+	if plate == null:
+		return null
+	var across := looking.cross(Vector3.UP).normalized() * side
+	var off := MindPlateOff.new()
+	module.ctx.root.add_child(off)
+	var from: Vector3 = module.warden.global_position
+	from.y = ball.y + PLATE_FROM_UP
+	off.throw(plate, from + across * PLATE_FROM_SIDE, across * PLATE_ACROSS - looking * PLATE_NEARER)
+	return off
+
+
+# Thrown back the way the ball was going.
+func jerk(away: Vector3) -> void:
+	_jerk_way = Vector3(away.x, 0.0, away.z).normalized()
+	_jerk_age = 0.0
+
+
+# How far it is thrown back right now, 1 at the blow.
+func jerked() -> float:
+	if _jerk_age >= JERK_SECONDS:
+		return 0.0
+	var fades := pow(1.0 - _jerk_age / JERK_SECONDS, 2.0)
+	return fades if MotionPrefs.reduced_motion else fades * cos(_jerk_age * JERK_SWINGS * TAU)
+
+
+func _step_jerk(delta: float) -> void:
+	if _jerk_age >= JERK_SECONDS:
+		return
+	_jerk_age += delta
+	var way: Vector3 = module.warden.global_basis.inverse() * _jerk_way
+	var out := jerked()
+	kit.position = Vector3.DOWN * Warden.HALF_HEIGHT + way * JERK_BACK * out
+	kit.basis = Basis(Vector3.UP.cross(way).normalized(), JERK_LEAN * out) if way.length() > 0.1 else Basis.IDENTITY
+
+
+# The machine stops where it stands: its shell stays on the floor when the Warden is gone.
+func lay_down() -> void:
+	_jerk_age = INF
+	kit.transform = Transform3D(Basis.IDENTITY, Vector3.DOWN * Warden.HALF_HEIGHT)
+	kit.reparent(module.pad, true)
+	_stood = kit.position
+	_axle = _dial.global_position
+
+
+# `red` is how much of its light is left, `turning` how fast its hands still go round.
+func show_rest(delta: float, red: float, turning: float, down: float) -> void:
+	_life = red
+	_race += RACE_RATE * turning * delta
+	var gone := 1.0 - red
+	kit.position = _stood + Vector3.DOWN * REST_SINK * gone
+	kit.rotation.z = REST_LEAN * gone
+	_axle = _axle.move_toward(Vector3(_axle.x, _lens.global_position.y - REST_DIAL_SINK * gone, _axle.z), REST_DIAL_RATE * delta)
+	_dial.rest(_axle, red, _race, down)
 
 
 func _step_lens(warden, delta: float) -> void:
@@ -251,7 +345,6 @@ func _step_attack() -> void:
 		_aim(_current["attack"])
 		var warn_clip: String = FAMILY_CLIPS.get(family, "lane_warn")
 		BossModel.play(_kit_anim, warn_clip, false, -1.0, _warn_speed(warn_clip, _current["attack"]))
-		_hands_seen = module.hands.size()
 		return
 	if _current.is_empty():
 		return
@@ -265,9 +358,7 @@ func _step_attack() -> void:
 		_current["struck"] = true
 		BossModel.play(_kit_anim, "family_strike")
 	elif done:
-		var sent: bool = module.hands.size() > _hands_seen
-		_hands_seen = module.hands.size()
-		BossModel.play(_kit_anim, "hand_send" if sent else "recovery")
+		BossModel.play(_kit_anim, "recovery")
 		_current = {}
 
 
@@ -455,6 +546,8 @@ func _step_phase_visuals(delta: float) -> void:
 	_cadence_scale = 0.40 if _open else (1.0 if calm else float(PHASE_CADENCE[idx]))
 	if _kit_anim != null and _kit_anim.assigned_animation == "attention":
 		_kit_anim.speed_scale = _cadence_scale
+	if _defeated:
+		_cadence_scale *= _life
 	if not calm:
 		_clock += delta * _cadence_scale
 	var wave := 0.0 if calm else sin(_clock * TAU * 1.35)
@@ -469,13 +562,13 @@ func _step_phase_visuals(delta: float) -> void:
 		_pulse_ring.visible = winding and radial
 		_pulse_ring.scale = Vector3.ONE * (1.1 if calm else 1.8 - 0.8 * focus)
 	for i in _hands.size():
-		_hands[i].visible = winding and not radial
-		_hands[i].rotation.z = (1.0 if i == 0 else -1.0) * (0.38 if calm else 1.45 - 1.39 * focus)
+		_hands[i].visible = (winding and not radial) or _phase == PHASE_SPIN.size()
+		_hands[i].rotation.z = (1.0 if i == 0 else -1.0) * (0.38 if calm else 1.45 - 1.39 * focus) if winding else -_race * (1.0 if i == 0 else RACE_SLOW)
 	var wind_angle := 18.0 if radial else -18.0
 	var vane_rad := deg_to_rad(_vane_deg + wind_angle * focus - 12.0 * recoil + 2.5 * wave)
 	_break_age = minf(1.0, _break_age + delta)
 	if not calm:
-		_wheel_angle += delta * (2.15 if _phase == 4 else _cadence_scale * 0.43)
+		_wheel_angle += delta * (2.15 * _life if _phase == 4 else _cadence_scale * 0.43)
 	for i in _gears.size():
 		var t := clampf((_break_age - 0.16 * i) / 0.58, 0.0, 1.0)
 		var kick := 0.0 if calm else sin(PI * t) * (1.0 - t) * 2.0
@@ -494,8 +587,8 @@ func _step_phase_visuals(delta: float) -> void:
 			vane.scale.y = 1.38 if _phase == 4 else 1.0
 	if _crown_halo != null and is_instance_valid(_crown_halo) and not calm:
 		var spin := 0.08 if _open else float(PHASE_SPIN[idx])
-		_crown_halo.rotation.y -= spin * delta
-		_crown_halo.position.y = -0.35 if _open else 0.25 * float(idx) + 1.25 * focus - 0.65 * recoil
+		_crown_halo.rotation.y -= spin * _life * delta
+		_crown_halo.position.y = -0.35 - 0.3 * recoil if _open else 0.25 * float(idx) + 1.25 * focus - 0.65 * recoil
 	var iris_rad := deg_to_rad(_iris_deg - 14.0 * focus + 25.0 * recoil + 3.0 * wave)
 	for blade in _iris_blades:
 		if is_instance_valid(blade):
@@ -505,14 +598,14 @@ func _step_phase_visuals(delta: float) -> void:
 		var e := FlashGuard.spike(2.0, 2.8) if _open else (0.85 if idx == 0 else (2.0 if idx == 1 else FlashGuard.spike(2.0, 2.9)))
 		_crown_conduit_mat.albedo_color = col
 		_crown_conduit_mat.emission = col
-		_crown_conduit_mat.emission_energy_multiplier = FlashGuard.spike(e, e * (1.0 + amp * wave))
+		_crown_conduit_mat.emission_energy_multiplier = FlashGuard.spike(e, e * (1.0 + amp * wave)) * _life
 	if _iris_core_mat != null:
 		var icol := Palette.ANCIENT if _open else Palette.ANCIENT.lerp(Palette.AMBER, 0.30 * float(idx))
 		var ie := FlashGuard.spike(2.0, 3.2) if _open else (1.0 + 0.75 * float(idx) if idx < 2 else FlashGuard.spike(1.5, 1.0 + 0.75 * float(idx)))
 		_iris_core_mat.albedo_color = icol
 		_iris_core_mat.emission = icol
 		ie = FlashGuard.spike(ie, ie * (1.0 + 0.85 * focus + 1.2 * recoil))
-		_iris_core_mat.emission_energy_multiplier = FlashGuard.spike(ie, ie * (1.0 + amp * wave))
+		_iris_core_mat.emission_energy_multiplier = FlashGuard.spike(ie, ie * (1.0 + amp * wave)) * _life
 
 
 func phase_visual_state() -> Dictionary:
@@ -581,42 +674,6 @@ static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) 
 		st.add_vertex(v)
 
 
-func show_call_in() -> void:
-	dismiss_call_in()
-	var card := LoreRows.FOREMAN_CALL_IN
-	var words := UiFonts.face(UiTokens.Hand.OLD_WORKS)
-	_call_in = _card_layer(CALL_IN_NODE)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -378.0
-	panel.offset_right = -18.0
-	panel.offset_top = 132.0
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(Palette.CHARCOAL, 0.9)
-	style.border_color = Palette.SLATE_INK
-	style.border_width_left = 6
-	style.border_width_top = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
-	style.content_margin_left = 18.0
-	style.content_margin_right = 18.0
-	style.content_margin_top = 12.0
-	style.content_margin_bottom = 12.0
-	panel.add_theme_stylebox_override("panel", style)
-	_call_in.get_child(0).add_child(panel)
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(box)
-	box.add_child(_label(String(card["title"]), words, 26, Palette.LEDGER_CREAM))
-	var line := _label(String(card["line"]), words, 16, Palette.SAND)
-	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(line)
-	for stat in card["stats"] + [card["likes"]]:
-		box.add_child(_label("%s: %s" % [stat[0], stat[1]], words, 15, Palette.SLATE_INK))
-	_call_in_left = float(card["duration_s"])
-
-
 func show_hired() -> void:
 	dismiss_hired()
 	var card := LoreRows.HIRED_CEREMONY
@@ -648,13 +705,6 @@ func show_hired() -> void:
 	_hired_left = float(card["duration_s"])
 
 
-func dismiss_call_in() -> void:
-	_call_in_left = 0.0
-	if is_instance_valid(_call_in):
-		_call_in.queue_free()
-	_call_in = null
-
-
 func dismiss_hired() -> void:
 	_hired_left = 0.0
 	if is_instance_valid(_hired):
@@ -663,28 +713,20 @@ func dismiss_hired() -> void:
 
 
 func _exit_tree() -> void:
-	dismiss_call_in()
 	dismiss_hired()
 
 
 func _input(event: InputEvent) -> void:
-	if _call_in_left <= 0.0 and _hired_left <= 0.0:
+	if _hired_left <= 0.0:
 		return
 	var accept := InputMap.has_action("ui_accept") and event.is_action_pressed("ui_accept")
 	var cancel := InputMap.has_action("ui_cancel") and event.is_action_pressed("ui_cancel")
 	var jump := InputMap.has_action("cl_jump") and event.is_action_pressed("cl_jump")
 	if accept or cancel or jump:
-		dismiss_call_in()
 		dismiss_hired()
 
 
 func _step_cards(delta: float) -> void:
-	if _call_in_left > 0.0:
-		_call_in_left -= delta
-		if _call_in_left <= 0.0:
-			dismiss_call_in()
-		else:
-			_fade(_call_in, _call_in_left)
 	if _hired_left > 0.0:
 		_hired_left -= delta
 		if _hired_left <= 0.0:

@@ -1,15 +1,13 @@
 extends SceneTree
 
-# Rule (the islands' collider-locked rows, coordinator on #149, 2026-10-19 02:18Z): park_islands' ore_adit, tram_head,
-# keel_rib_w and keel_rib_e take drawn pieces (isle_adit_portal, isle_tram_head, isle_keel_rib; built by
-# tools/blender/park/isle_pieces.py) while each keeps the collider its greybox row has now, exactly. Only the visual
+# Rule (the islands' collider-locked rows, coordinator on #149, 2026-10-19 02:18Z): park_islands' tram_head
+# takes a drawn piece (isle_tram_head; built by tools/blender/park/isle_pieces.py)
+# while it keeps the collider its greybox row has now, exactly. Only the visual
 # changes. Each row is placed through place_row twice, once as its element's greybox and once as its piece, both built
 # in memory from the park file's row (so the test holds before and after Restart World switches the recipes in
 # park_islands.json, which is that lane's to edit), and the two must agree on the node's place, the Collider (none for
-# the two stamped rows, whose stamp collides; the same box for the ribs), the ride sensor and the stamp_replaces mark.
-# The piece's views must be drawn meshes only, with no grey box left. Only the adit portal adds collision: its posts and
-# side lagging, on a separate PieceCollider body whose every face stands outside the row's 14 m lane, so the pilots'
-# lines through the lane meet nothing new (coordinator ruling pending on #149, 2026-10-19).
+# the stamped row, whose stamp collides; the same box for the ribs), the ride sensor and the stamp_replaces mark.
+# The piece's views must be drawn meshes only, with no grey box left and no collision of their own.
 
 const T := preload("res://tests/support/t.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -17,21 +15,9 @@ const ParkGraphTool := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
 const MAP := "park_islands"
-const PIECES := {"ore_adit": "isle_adit_portal", "tram_head": "isle_tram_head", "keel_rib_w": "isle_keel_rib",
-	"keel_rib_e": "isle_keel_rib", "cloud_wash_west": "isle_ride_wash_west", "fin_chute": "isle_ride_fin_chute"}
-# The stamped rows carry no collider of their own today: the stamped ground is their shape (place_row).
-const STAMPED := ["ore_adit", "tram_head", "cloud_wash_west", "fin_chute"]
-# The ride-surface sheet (tools/blender/park/isle_ride_pieces.py): the stamped ground is its whole collider, and every
-# vertex of the drawn sheet must lie between MIN_LIFT and FLUSH over it (ghost solid, #183; no z-fight), measured against
-# the game's own ground, Terrain._park_floor_at. fin_chute lies inside twin_fins, whose collapse drops the ground 8 m, so
-# its row hides on that collapse and parks down with the fins (event_ground.gd hidden_rows).
-const SHEETS := ["cloud_wash_west", "fin_chute"]
-const HIDE_ON := {"fin_chute": "fin_rim_collapse"}
-const FLUSH := 0.12
-const MIN_LIFT := 0.03
-# The piece whose GLB carries its own uprights' collider, and the least |x| any of its faces may reach in the row frame:
-# the inner face of the portal posts (isle_pieces.py ADIT_POST_X - ADIT_POST / 2), outside the 7 m half width.
-const PIECE_COLLIDER := {"ore_adit": 9.225}
+const PIECES := {"tram_head": "isle_tram_head"}
+# A stamped row carries no collider of its own: the stamped ground is its shape (place_row).
+const STAMPED := ["tram_head"]
 
 var t := T.new("park_over_greybox_test")
 
@@ -50,8 +36,6 @@ func _run() -> void:
 		if PIECES.has(String(row.get("id", ""))):
 			rows[String(row["id"])] = row
 	t.eq("the collider-locked rows are in the park", rows.keys().size(), PIECES.size())
-	for id: String in HIDE_ON:
-		t.eq("%s leaves with %s" % [id, HIDE_ON[id]], String(rows.get(id, {}).get("hide_on", "")), HIDE_ON[id])
 	for recipe: String in PIECES.values():
 		t.check("%s is an over-greybox recipe" % recipe, ParkRecipes.OVER_GREYBOX.has(recipe))
 		t.check("%s's GLB has landed" % recipe, ResourceLoader.exists(ParkRecipes.paths(recipe, "landform")["base"]))
@@ -89,36 +73,10 @@ func _run() -> void:
 			drawn = drawn and not String(view.name).ends_with("-col") and view.mesh != null
 		t.check("%s's views are drawn meshes only" % id, drawn)
 		var extra := piece.get_node_or_null("PieceCollider") as StaticBody3D
-		if not PIECE_COLLIDER.has(id):
-			t.check("%s adds no collider of its own" % id, extra == null)
-			t.eq("%s adds no collision shape (no trimesh from the GLB)" % id,
-				ParkRecipes.collider_shapes(piece).size(),
-				ParkRecipes.collider_shapes(grey).size())
-		elif t.check("%s's piece carries its uprights' collider" % id, extra != null and extra.get_child_count() > 0):
-			t.eq("%s's piece collider is on the world layer like the row's" % id, [extra.collision_layer, extra.collision_mask],
-				[1 << (ParkRecipes.WORLD_LAYER - 1), 0])
-			var inner := INF
-			var faces := 0
-			for shape: Dictionary in ParkRecipes.collider_shapes(extra):
-				for v in (shape.shape as ConcavePolygonShape3D).get_faces():
-					inner = minf(inner, absf((extra.transform * shape.transform * v).x))
-					faces += 1
-			t.check("%s's piece collider stands outside the lane" % id, faces > 0 and inner >= PIECE_COLLIDER[id] - 0.001,
-				"least |x| %.3f over %d face vertices" % [inner, faces])
-		if SHEETS.has(id):
-			var lo := INF
-			var hi := -INF
-			var verts := 0
-			for view: MeshInstance3D in views:
-				for surface in view.mesh.get_surface_count():
-					for v: Vector3 in view.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
-						var w := view.global_transform * v
-						var off := w.y - float(ground.call(w.x, w.z))
-						lo = minf(lo, off)
-						hi = maxf(hi, off)
-						verts += 1
-			t.check("%s's sheet stands between +%.2f and +%.2f over the ground (%.3f .. %.3f over %d vertices)" % [id, MIN_LIFT, FLUSH, lo, hi, verts],
-				verts > 0 and hi <= FLUSH and lo >= MIN_LIFT - 0.00001)
+		t.check("%s adds no collider of its own" % id, extra == null)
+		t.eq("%s adds no collision shape (no trimesh from the GLB)" % id,
+			ParkRecipes.collider_shapes(piece).size(),
+			ParkRecipes.collider_shapes(grey).size())
 		t.check("%s's base view casts shadows" % id, views.any(func(v): return v.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
 	parent.free()
 	quit(t.verdict())

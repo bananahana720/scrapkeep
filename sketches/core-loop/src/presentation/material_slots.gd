@@ -2,6 +2,7 @@ extends RefCounted
 
 const SLOTS := {
 	"ground": {"kind": "shader", "shader": "res://src/presentation/sandstone.gdshader", "params": {"cliff_only": false},
+		"park_surface": preload("res://src/presentation/world_surface.gd"),
 		"triplanar_scale": 6.0, "textures": {"strata_map": "sandstone-strata", "floor_map": "packed-sand-floor"}, "worlds": [1]},
 	"rock": {"kind": "shader", "shader": "res://src/presentation/sandstone.gdshader", "params": {"cliff_only": true},
 		"triplanar_scale": 6.0, "textures": {"strata_map": "sandstone-strata", "floor_map": "packed-sand-floor"}, "worlds": [1]},
@@ -23,6 +24,8 @@ const SLOTS := {
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1, 2, 3]},
 	"stone": {"kind": "resource", "path": "res://assets/materials/dig_stone/stone.tres", "params": {},
 		"triplanar_scale": 11.0, "textures": {}, "worlds": [2]},
+	"hole_rock": {"kind": "resource", "path": "res://assets/materials/dig_stone/hole_rock.tres", "params": {},
+		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
 	"steel": {"kind": "resource", "path": "res://assets/materials/dig_mechanical/steel.tres", "params": {},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
 	"enamel": {"kind": "resource", "path": "res://assets/materials/dig_mechanical/enamel.tres", "params": {},
@@ -31,8 +34,14 @@ const SLOTS := {
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
 	"glass": {"kind": "resource", "path": "res://assets/materials/dig_mechanical/glass.tres", "params": {},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
+	"poured": {"kind": "resource", "path": "res://assets/park/poured_footing.tres", "params": {},
+		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
 	"falling_water": {"kind": "resource", "path": "res://assets/materials/highdraft/falling_water.tres", "params": {},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1, 3]},
+	"flap_steel": {"kind": "resource", "path": "res://assets/materials/park/flap_steel.tres", "params": {},
+		"triplanar_scale": 0.0, "textures": {}, "worlds": [1]},
+	"flap_concrete": {"kind": "resource", "path": "res://assets/materials/park/flap_concrete.tres", "params": {},
+		"triplanar_scale": 0.0, "textures": {}, "worlds": [1]},
 	"ancient_lens": {"kind": "shader", "shader": "res://assets/materials/wog_signal.gdshader", "params": {"finish_kind": 0},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1], "ancient": true, "pattern": "chevron_ribs"},
 }

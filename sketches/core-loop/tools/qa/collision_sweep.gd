@@ -145,8 +145,8 @@ func _run() -> void:
 		var o: Vector3 = game.camp_hub.HUB_ORIGIN
 		if centre == Vector2.INF:
 			centre = Vector2(o.x, o.z)
-			radius = game.camp_hub.GROUND_R + 5.0
-		ground_fn = func(_x: float, _z: float) -> float: return o.y
+			radius = game.camp_hub.land.SOLID_M
+		ground_fn = func(x: float, z: float) -> float: return o.y + game.camp_hub.land.height(x - o.x, z - o.z)
 	elif area == "arena":
 		game.flow.press_start()
 		game.flow.choose_class(0)

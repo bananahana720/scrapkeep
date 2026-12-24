@@ -40,6 +40,8 @@ const SPECS := {
 		"size": 0.62, "colour": "AMBER", "attach": "persist", "blend": "add", "shape": "point", "glow": 1.6, "warm": true, "owner": "vfx"},
 	"cache_wisp": {"pool": 2, "max": 8, "life": 2.4, "speed": [0.4, 0.9], "spread": 15.0, "gravity": 0.5, "scale": [1.0, 1.6],
 		"size": 0.8, "colour": "CHARCOAL", "attach": "persist", "blend": "mix", "shape": "point", "warm": true, "owner": "vfx"},
+	"timber_dust": {"pool": 2, "max": 8, "life": 0.38, "speed": [2.5, 7.0], "spread": 80.0, "gravity": -1.0, "scale": [1.2, 2.6],
+		"size": 1.9, "colour": "COPPER", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.6},
 	"dig_debris": {"pool": 1, "max": 10, "life": 0.7, "speed": [12.0, 17.0], "spread": 35.0, "gravity": -26.0, "scale": [1.0, 1.8],
 		"size": Vector3.ONE * 0.24, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "point", "owner": "dig"},
 	"dig_dust": {"pool": 1, "max": 12, "life": 0.5, "speed": [7.0, 12.0], "spread": 60.0, "gravity": 1.5, "scale": [2.5, 4.0],
@@ -54,6 +56,8 @@ const SPECS := {
 		"size": 0.8, "colour": "LEDGER", "alpha": 0.75, "attach": "persist", "blend": "mix", "shape": "point", "owner": "machine"},
 	"brass_spark": {"pool": 6, "max": 16, "life": 0.35, "speed": [6.0, 13.0], "spread": 70.0, "gravity": -16.0,
 		"size": Vector3(0.28, 0.28, 1.15), "colour": "BRASS", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.35, "owner": "machine"},
+	"steel_spark": {"pool": 2, "max": 10, "life": 0.22, "speed": [6.0, 11.0], "spread": 60.0, "gravity": -16.0,
+		"size": Vector3(0.24, 0.24, 0.95), "colour": "SLATE_INK", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.1, "owner": "machine"},
 	"arc_fizz": {"pool": 6, "max": 14, "life": 0.18, "speed": [10.0, 18.0], "spread": 180.0, "gravity": 0.0,
 		"size": Vector3(0.55, 0.55, 1.65), "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.5, "owner": "machine"},
 	"arc_crawl": {"pool": 12, "max": 10, "life": 0.25, "speed": [0.5, 1.5], "spread": 180.0, "gravity": 0.0,
@@ -82,6 +86,7 @@ const SPEC_STYLE := {
 	"dig_dust": 2.0,
 	"net_dust": 3.0,
 	"brass_spark": 1.0,
+	"steel_spark": 1.0,
 	"cache_ember": 1.0,
 	"fuse_sputter": 1.0,
 	"plate_chunks": 1.0,
@@ -334,7 +339,7 @@ void fragment() {
 	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
 }
 """],
-	"chunk": ["diffuse_toon, specular_disabled, cull_back, blend_mix, depth_draw_opaque", "chunk", """
+	"chunk": ["diffuse_toon, specular_disabled, cull_disabled, blend_mix, depth_draw_opaque", "chunk", """
 void fragment() {
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	float aa = max(fwidth(facing), 0.018);
@@ -475,7 +480,10 @@ void vertex() {
 	float s = sin(a);
 	mat3 turn = mat3(c) + (1.0 - c) * outerProduct(axis, axis) + s * mat3(vec3(0.0, axis.z, -axis.y), vec3(-axis.z, 0.0, axis.x), vec3(axis.y, -axis.x, 0.0));
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	VERTEX = (turn * VERTEX) * horde_coverage(MODELVIEW_MATRIX[3].xyz, horde_ball_view);
+	vec3 p = MODELVIEW_MATRIX[3].xyz;
+	float cone = length(p.xy) - max(0.0, -p.z) * 0.32;
+	float clear = smoothstep(0.8, 1.5, cone);
+	VERTEX = (turn * VERTEX) * clear * horde_coverage(p, horde_ball_view);
 	NORMAL = turn * NORMAL;
 }
 """
@@ -508,6 +516,15 @@ static func wind_ribbon() -> Texture2D:
 
 static func style_of(id: String) -> float:
 	return float(SPEC_STYLE.get(id, 0.0))
+
+
+# Match the particle cutout in _CHUNK_VERTEX. A whole mesh has to
+# clear the cone, including the corner nearest the chase lens.
+static func debris_clear(camera: Camera3D, centre: Vector3, radius: float) -> bool:
+	if camera == null:
+		return true
+	var p := camera.get_camera_transform().affine_inverse() * centre
+	return Vector2(p.x, p.y).length() > radius * 1.06 + 0.8 + maxf(0.0, -p.z) * 0.32
 
 
 static func lens_alpha(eye_m: float) -> float:

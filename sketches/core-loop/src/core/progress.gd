@@ -212,6 +212,28 @@ func count_of(id: String) -> float:
 	return _profile.stat(STAT_PREFIX + id) if _profile != null else 0.0
 
 
+# The worlds whose last guardian this profile has beaten at least once. Saves from before the ledger show it by
+# what they earned there, or by having come to the world behind it.
+static func worlds_beaten(profile) -> Array[int]:
+	const SHOWN := {1: ["ach_d7_mushroom"], 2: ["waking_stilled", "highdraft_reached"], 3: ["mind_quieted"]}
+	var out: Array[int] = []
+	for world: int in SHOWN:
+		if profile.is_settled(LEDGER_FOUND % world) or SHOWN[world].any(func(id: String) -> bool: return profile.earned(id)):
+			out.append(world)
+	return out
+
+
+# Whether the cage of this quest was opened in any run so far.
+static func cage_opened(profile, quest: String) -> bool:
+	return profile != null and profile.earned(ClassDef.unlock_row("rescue:" + quest))
+
+
+# The share of all deeds this profile has done, 0 to 1.
+static func deeds_share(profile) -> float:
+	var done: int = Achievements.ROWS.keys().filter(func(id: String) -> bool: return profile.earned(id)).size()
+	return float(done) / Achievements.ROWS.size()
+
+
 func settle(id: String, save := true) -> bool:
 	var fresh := true
 	if _run != null:
@@ -328,7 +350,7 @@ func pinned_maker() -> String:
 
 
 func has_extra_reroll() -> bool:
-	return MetaOptions.run_effects(_profile).has("extra_reroll")
+	return _profile != null and MetaOptions.run_effects(_profile).has("extra_reroll")
 
 
 func return_leaves(at: Vector3) -> Array:
@@ -439,6 +461,7 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 	elif signal_name == "enemy_killed" and not is_bot:
 		var rogue_id := PilotStory.patch_rogue_for_kind(String(fact.get("kind", "")))
 		if rogue_id != "":
+			PilotStory.note_rogue_beaten(_run, _codex, rogue_id, fact.get("at", Vector3.ZERO))
 			if _codex != null and _codex.has_method("mark_known"):
 				_codex.mark_known(rogue_id)
 			if _events != null and _events.has_signal("world_fact"):
@@ -668,12 +691,11 @@ func _need_met(row: Dictionary) -> bool:
 
 
 func _earn(id: String, row: Dictionary) -> void:
-	var silent: bool = Secrets.PAINT_ROWS.values().has(id)
 	if not bool(_transact(_earn_now.bind(id, row))):
 		return
 	if id == "patch_spliced":
 		_camp_story.patch_wires_all = true
-	if not silent:
+	if not _silent(id):
 		_events.achievement_earned.emit(id)
 	_notify_story_chapters(id)
 
@@ -681,12 +703,20 @@ func _earn(id: String, row: Dictionary) -> void:
 func _earn_now(id: String, row: Dictionary) -> bool:
 	if not _profile.earn(id, float(_now.call())):
 		return false
+	# Owed in the same save as the unlock, so closing the game cannot lose the card.
+	if not _silent(id):
+		_profile.owe_card(id)
 	var reward: Dictionary = row.get("reward", {})
 	for kind in reward:
 		_grant_reward_now(id, String(kind), String(reward[kind]), false)
 	open_met_pilots()
 	_save_earned(id)
 	return true
+
+
+# A secret paint is found, never announced.
+func _silent(id: String) -> bool:
+	return Secrets.PAINT_ROWS.values().has(id)
 
 
 func _save_earned(id: String) -> void:

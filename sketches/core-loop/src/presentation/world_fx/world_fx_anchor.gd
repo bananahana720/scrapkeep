@@ -36,6 +36,11 @@ static func make(id: String, tint := Color.TRANSPARENT) -> Node3D:
 	return a
 
 
+# One sound of its row at a place, with nothing to see.
+static func sound_once(id: String, parent: Node, at: Vector3) -> void:
+	WorldSound.one_shot(id, parent, at)
+
+
 func _ready() -> void:
 	child_exiting_tree.connect(_on_child_exiting)
 	for id in Specs.all_sets().get(set_id, []):
@@ -54,11 +59,6 @@ func _ready() -> void:
 			q.visible = false
 			add_child(q)
 			impostors.append(q)
-	for extra in Specs.EXTRAS.get(set_id, []):
-		var q := Kit.quad(extra["shape"], extra["size"], Specs.colour(extra["colour"]), "mix", float(extra["alpha"]), 12.0)
-		q.name = "Extra_%s" % extra["shape"]
-		q.position = extra["at"]
-		add_child(q)
 	sound = WorldSound.voice(set_id, self)
 	live.append(weakref(self))
 	_apply()

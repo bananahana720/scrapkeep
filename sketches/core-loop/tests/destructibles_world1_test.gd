@@ -12,6 +12,19 @@ extends SceneTree
 #         route walks on the committed graph with every piece solid (a ground edge that crosses a piece grown by the
 #         ball's radius is cut). Planted: a row on a route lane, one on a forbidden row, one that floats and one
 #         buried each fail; a ring of pieces round the drop-in breaks the walk.
+#         Pieces that stand edge to edge on purpose share a `group` word. A group is one piece of loose cover: it
+#         counts once and PIECE_GAP_M is not measured inside it; it must really be one wall (every member joined to
+#         the rest by openings of at most WALL_GAP_M). A group above tier 1 is a prize: it keeps off the route lanes
+#         and is seated, and the other loose-cover rules do not fit it. Planted: a member 3 m off, one hung above the
+#         other, a group 5 m from a single piece, a floating prize and a tier 3 one in a lane each fail. A row with
+#         `ground_offset` is judged where the game puts it (Destructibles.on_ground).
+#         A row with a model of its own, a `tint` that braces it as a door, or `on_line` is a set piece: it stands on
+#         the line on purpose, so the rules for loose cover do not fit it, and it is not counted as loose cover. It is
+#         tier 1 without hit points instead, which the ball breaks before it touches it, and its middle is seated; an
+#         `on_line` one above tier 1 is a gate, seated on the ground (by its two ends if it `spans` a channel), and
+#         destructibles_gate_roll_test.gd rides it: the ball gets past and keeps its speed. Planted: a gate with an
+#         end in the air fails. one that only a slam opens is rolled over, so it lies in the floor and follows
+#         its fall. Planted: a set piece with hit points, one in the air, a level slam plate and a proud one each fail.
 #   T8    every intact piece 2.0 m or taller stands on the cover layer (Projectile.COVER_MASK); a shattered one has
 #         collision_layer 0 and a disabled shape. Planted: an intact tall piece moved off layer 1 fails.
 #   Loot  the stage budget (BUDGET_SCRAP, BUDGET_COGS) is under the module's cap (35 / 20); breaking every piece pays
@@ -44,6 +57,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
@@ -53,6 +67,9 @@ const RunState := preload("res://src/core/run_state.gd")
 
 const MAPS := ["park_dam", "park_flume"]
 const SEAT_M := 0.15
+const SET_SEAT_M := 0.35
+# A piece that only one move opens is rolled over, so it lies in the floor.
+const FLUSH_M := 0.06
 # The apron round a piece: ground within APRON_M of its footprint stays within APRON_RISE_M of its foot, so a ball
 # that grazes or rides past it rolls on open ground, not off a cliff edge or up a bank (the snag roll's lanes run
 # about 10 m past a piece).
@@ -64,6 +81,8 @@ const APRON_STEP_M := 1.5
 const APRON_LIP_M := 0.6
 # Two pieces keep this much open ground between their footprints, so no cleft forms between them.
 const PIECE_GAP_M := 10.0
+# Neighbours of one `group` leave no opening wider than this: a ball cannot wedge into it.
+const WALL_GAP_M := 0.3
 const BALL_M := 1.0
 const COVER_M := 2.0
 const PIECES_MIN := 12
@@ -71,6 +90,9 @@ const PIECES_MAX := 15
 const BUDGET_SCRAP := 32
 const BUDGET_COGS := 16
 const MAX_SHORTCUTS := 2
+# The placement rules a gate on the line is excused, and the only ones a prize keeps.
+const GATE_WAIVED := ["apron", "telegraph", "keepout", "home_clear", "row", "contraption", "line_clear", "route", "route_lane"]
+const PRIZE_RULES := ["refused", "seat", "route", "route_lane"]
 const TIER_CEILING := 4
 # How far a piece keeps from a forbidden row's footprint, an anchor post, a contraption and a survival yard.
 const ROW_CLEAR_M := 12.0
@@ -104,7 +126,7 @@ func _run() -> void:
 	var stage_rows := {}
 	for map_id in MAPS:
 		var w := world(map_id)
-		var rows: Array = w["park"].get("destructible_rows", [])
+		var rows := as_built(w, w["park"].get("destructible_rows", []))
 		stage_rows[map_id] = rows
 		_t7(map_id, w, rows)
 		_route_walk(map_id, w, rows)
@@ -151,6 +173,12 @@ static func footprint(row: Dictionary, grow := 0.0) -> PackedVector2Array:
 			var w3: Vector3 = basis * Vector3(half.x * sx, 0.0, half.y * sz)
 			out.append(Vector2(at.x + w3.x, at.z + w3.z))
 	return out
+
+
+# The rows where the game stands them (Destructibles.on_ground).
+static func as_built(w: Dictionary, rows: Array) -> Array:
+	var height := func(x: float, z: float) -> float: return ground_y(w, Vector2(x, z))
+	return rows.map(func(row: Dictionary) -> Dictionary: return Destructibles.on_ground(row, height))
 
 
 static func radius_of(row: Dictionary) -> float:
@@ -227,6 +255,79 @@ static func placement_errors(row: Dictionary, w: Dictionary) -> Array[String]:
 	return out
 
 
+# A piece that stands on the line on purpose: one with a model of its own, a braced door or grate, or `on_line`.
+static func is_set_piece(row: Dictionary) -> bool:
+	return row.has("model") or row.has("tint") or row.has("on_line")
+
+
+# Every reason the row may not stand where it does, by the rules that fit it: a gate (`on_line` above tier 1), a set
+# piece, a prize (a `group` above tier 1) or loose cover.
+static func row_errors(row: Dictionary, w: Dictionary) -> Array[String]:
+	if row.has("on_line") and int(row["tier"]) > 1:
+		return gate_errors(row, w)
+	if is_set_piece(row):
+		return set_piece_errors(row, w)
+	var out := placement_errors(row, w)
+	if row.has("group") and int(row["tier"]) > 1:
+		out.assign(out.filter(func(e: String) -> bool: return e.get_slice(":", 0) in PRIZE_RULES))
+	return out
+
+
+# A gate stands on the line: the roll test's promise (the ball gets past and keeps its speed) replaces the rules
+# that keep loose cover clear of lines, events and built rows. It still stands on the ground.
+static func gate_errors(row: Dictionary, w: Dictionary) -> Array[String]:
+	var spans := row.has("spans")
+	var out := placement_errors(row, w)
+	out.assign(out.filter(func(e: String) -> bool:
+		var rule := e.get_slice(":", 0)
+		return not (rule in GATE_WAIVED or (spans and rule == "seat"))))
+	if not spans:
+		return out
+	# A bridge is seated by its two ends, each on or in the bank.
+	var at := _v3(row["at"])
+	var foot := at.y - float(row["size"][1]) * 0.5
+	var along := Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))) * Vector3(float(row["size"][0]) * 0.5, 0.0, 0.0)
+	for end: Vector3 in [at - along, at + along]:
+		var air := foot - ground_y(w, Vector2(end.x, end.z))
+		if air > SET_SEAT_M:
+			out.append("seat: an end at (%.0f, %.0f) hangs %.2f m in the air, want at most %.2f" % [end.x, end.z, air, SET_SEAT_M])
+	return out
+
+
+# What a set piece stands on: the ground, or for a grate flush in a channel's hole its own thickness under that floor.
+static func floor_y(w: Dictionary, row: Dictionary) -> float:
+	var at := _v3(row["at"])
+	for pipe: Dictionary in w["park"].get("pipe_rows", []):
+		if pipe.get("lid", "") == row["id"]:
+			var near: PipeSweep.Frame = null
+			for f in PipeSweep.frames(pipe):
+				if near == null or f.at.distance_squared_to(at) < near.at.distance_squared_to(at):
+					near = f
+			return near.at.y - float(row["size"][1])
+	return ground_y(w, Vector2(at.x, at.z))
+
+
+# A set piece is broken before it is touched, and stands on its floor.
+static func set_piece_errors(row: Dictionary, w: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if int(row["tier"]) != 1 or float(row.get("hp", 0.0)) > 0.0:
+		out.append("stops the ball: a set piece is tier 1 without hit points")
+	var at := _v3(row["at"])
+	if row.has("break_by"):
+		var tilt := Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))) * Basis(Vector3.RIGHT, deg_to_rad(float(row.get("pitch_deg", 0.0))))
+		var half := _v3(row["size"]) * 0.5
+		for edge in [-1.0, 0.0, 1.0]:
+			var top := at + tilt * Vector3(0, half.y, half.z * edge)
+			var proud := top.y - ground_y(w, Vector2(top.x, top.z))
+			if absf(proud) > FLUSH_M:
+				out.append("flush: only a %s opens it and its top is %.2f m off the floor, want at most %.2f" % [row["break_by"], proud, FLUSH_M])
+				break
+	var off := absf(at.y - float(row["size"][1]) * 0.5 - floor_y(w, row))
+	if off > SET_SEAT_M:
+		out.append("seat: middle %.2f m off the ground, want at most %.2f" % [off, SET_SEAT_M])
+	return out
+
+
 # The ground round a piece: within APRON_M of its footprint no sample is more than APRON_RISE_M off its foot (no cliff
 # edge or bank beside it), and no two neighbouring samples differ by more than APRON_LIP_M (no lip). "" when clear.
 # The samples run in the piece's own frame over its footprint grown by APRON_M, so a long run is judged on the
@@ -277,11 +378,25 @@ static func quad_distance(quad: PackedVector2Array, q: Vector2) -> float:
 	return best
 
 
-# Pairs of rows whose footprints stand closer than PIECE_GAP_M: ["a b distance"].
+# The piece a row counts as: its `group`'s wall, or itself.
+static func unit_of(row: Dictionary) -> String:
+	return "group " + String(row["group"]) if row.has("group") else String(row["id"])
+
+
+static func units(rows: Array) -> int:
+	var seen := {}
+	for row: Dictionary in rows:
+		seen[unit_of(row)] = true
+	return seen.size()
+
+
+# Pairs of rows of two different units whose footprints stand closer than PIECE_GAP_M: ["a b distance"].
 static func crowded(rows: Array) -> Array[String]:
 	var out: Array[String] = []
 	for i in rows.size():
 		for k in range(i + 1, rows.size()):
+			if unit_of(rows[i]) == unit_of(rows[k]):
+				continue
 			var a := _v3(rows[i]["at"])
 			var b := _v3(rows[k]["at"])
 			var gap := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z)) - radius_of(rows[i]) - radius_of(rows[k])
@@ -290,10 +405,54 @@ static func crowded(rows: Array) -> Array[String]:
 	return out
 
 
+# The opening between two pieces: the wider of the gap between their footprints and the gap between their heights,
+# 0 where they touch or overlap.
+static func opening(a: Dictionary, b: Dictionary) -> float:
+	var height := maxf(0.0, absf(_v3(a["at"]).y - _v3(b["at"]).y) - (float(a["size"][1]) + float(b["size"][1])) * 0.5)
+	var qa := footprint_quad(a)
+	var qb := footprint_quad(b)
+	if not Geometry2D.intersect_polygons(qa, qb).is_empty():
+		return height
+	var plan := INF
+	for q in qa:
+		plan = minf(plan, quad_distance(qb, q))
+	for q in qb:
+		plan = minf(plan, quad_distance(qa, q))
+	return maxf(plan, height)
+
+
+# Members of a group that do not join its first through openings of at most WALL_GAP_M: ["group: id stands N m off"].
+static func broken_walls(rows: Array) -> Array[String]:
+	var groups := {}
+	for row: Dictionary in rows:
+		if row.has("group"):
+			groups.get_or_add(String(row["group"]), []).append(row)
+	var out: Array[String] = []
+	for name: String in groups:
+		var apart: Array = (groups[name] as Array).duplicate()
+		var wall: Array = [apart.pop_front()]
+		var i := 0
+		while i < wall.size():
+			for row: Dictionary in apart.duplicate():
+				if opening(wall[i], row) <= WALL_GAP_M:
+					apart.erase(row)
+					wall.append(row)
+			i += 1
+		for row: Dictionary in apart:
+			var near := INF
+			for other: Dictionary in wall:
+				near = minf(near, opening(other, row))
+			out.append("%s: %s stands %.1f m off" % [name, row["id"], near])
+	return out
+
+
 # ---- T7: registration, seat, rules, shortcuts ---------------------------------------------------------------
 
 func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
-	t.check("%s has %d to %d pieces" % [map_id, PIECES_MIN, PIECES_MAX], rows.size() >= PIECES_MIN and rows.size() <= PIECES_MAX, "%d" % rows.size())
+	var loose := rows.filter(func(row: Dictionary) -> bool: return not is_set_piece(row))
+	var count := units(loose)
+	t.check("%s has %d to %d loose pieces" % [map_id, PIECES_MIN, PIECES_MAX], count >= PIECES_MIN and count <= PIECES_MAX, "%d in %d rows" % [count, loose.size()])
+	t.eq("%s grouped pieces not standing as one wall" % map_id, broken_walls(rows), [] as Array[String])
 	var pieces := Destructibles.new()
 	pieces.build({"destructible_rows": rows}, {"root": root, "owned_ids": w["owned"], "no_visuals": true})
 	t.eq("%s rows refused by Destructibles.build" % map_id, pieces.refusals().size(), 0)
@@ -304,7 +463,7 @@ func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
 	var tiers := {}
 	var shortcuts := 0
 	for row: Dictionary in rows:
-		var errors := placement_errors(row, w)
+		var errors := row_errors(row, w)
 		if not errors.is_empty():
 			bad += 1
 			print("DESTRUCT %s %s %s" % [map_id, row.get("id", "?"), "; ".join(errors)])
@@ -313,7 +472,7 @@ func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
 			shortcuts += 1
 			t.check("%s shortcut %s has open ground behind it" % [map_id, row["id"]], shortcut_open(w, row, rows))
 	t.eq("%s pieces breaking a placement rule" % map_id, bad, 0)
-	t.eq("%s piece pairs closer than %.0f m" % [map_id, PIECE_GAP_M], crowded(rows), [] as Array[String])
+	t.eq("%s piece pairs closer than %.0f m" % [map_id, PIECE_GAP_M], crowded(loose), [] as Array[String])
 	t.check("%s shortcut pieces at most %d" % [map_id, MAX_SHORTCUTS], shortcuts <= MAX_SHORTCUTS, "%d" % shortcuts)
 	t.check("%s tiers stay within 1 to %d" % [map_id, TIER_CEILING], tiers.keys().all(func(k): return k >= 1 and k <= TIER_CEILING), str(tiers))
 	print("DESTRUCT %s pieces %d tiers %s shortcuts %d" % [map_id, rows.size(), str(tiers), shortcuts])
@@ -451,7 +610,7 @@ func _t8_t10(map_id: String, w: Dictionary, rows: Array) -> void:
 	t.eq("%s intact tall pieces off the cover layer" % map_id, r["off_cover"], 0)
 	t.eq("%s intact pieces with a collider and no mesh" % map_id, r["no_mesh"], 0)
 	for id in pieces.ids():
-		pieces.on_blast(_v3(_row(rows, id)["at"]), 0.5, "test", 1, 5)
+		pieces.on_blast(_v3(_row(rows, id)["at"]), 0.5, String(_row(rows, id).get("break_by", "test")), 1, 5)
 	await physics_frame
 	var after := cover_read(pieces, rows)
 	t.eq("%s pieces left intact after breaking all" % map_id, pieces.intact_count(), 0)
@@ -474,7 +633,10 @@ static func cover_read(pieces, rows: Array) -> Dictionary:
 				if body == null or (body.collision_layer & Projectile.COVER_MASK) == 0:
 					out["off_cover"] += 1
 			var mesh := pieces.get_node_or_null("Intact_" + id) as MeshInstance3D
-			if body != null and (mesh == null or not mesh.visible or mesh.mesh == null):
+			var drawn := mesh != null and mesh.visible and mesh.mesh != null
+			if _row(rows, id).has("model"):
+				drawn = pieces.shows_model(id)
+			if body != null and not drawn:
 				out["no_mesh"] += 1
 		else:
 			var live := body != null and is_instance_valid(body) and body.collision_layer != 0
@@ -494,7 +656,7 @@ static func budget(rows: Array) -> Dictionary:
 	var cogs := 0
 	for row: Dictionary in rows:
 		var loot: Array = Destructibles.LOOT[int(row["tier"])]
-		scrap += int(loot[0])
+		scrap += int(row.get("scrap_reward", loot[0]))
 		cogs += int(loot[1])
 	return {"scrap": scrap, "cogs": cogs}
 
@@ -547,7 +709,7 @@ static func _break_all(w: Dictionary, rows: Array, shared: RandomNumberGenerator
 	pieces.build({"destructible_rows": rows}, {"owned_ids": w["owned"], "no_visuals": true, "scrap": stub,
 		"run_seed": 2860, "run_id": "w1", "stage": int(w["stage"]), "enemies": func() -> Array: return []})
 	for id in pieces.ids():
-		pieces.on_blast(_v3(_row(rows, id)["at"]), 0.5, "test", 1, 5)
+		pieces.on_blast(_v3(_row(rows, id)["at"]), 0.5, String(_row(rows, id).get("break_by", "test")), 1, 5)
 	var out := {"scrap": stub.scrap, "cogs": stub.cogs}
 	pieces.teardown()
 	pieces.free()
@@ -609,7 +771,7 @@ func _test_g(stage_rows: Dictionary) -> void:
 # ---- planted controls ---------------------------------------------------------------------------------------
 
 func _planted(w: Dictionary) -> void:
-	var rows: Array = w["park"].get("destructible_rows", [])
+	var rows := as_built(w, w["park"].get("destructible_rows", []))
 	if rows.is_empty():
 		t.check("planted controls need dam rows", false)
 		return
@@ -632,6 +794,23 @@ func _planted(w: Dictionary) -> void:
 	var guarded := good.duplicate(true)
 	guarded["society"] = "hohokam"
 	t.check("planted: a guarded-society row is refused", _has(placement_errors(guarded, w), "refused"))
+	var set_piece: Dictionary = _row(rows, "headrace_rail").duplicate(true)
+	t.eq("planted: the canal's rail passes as placed", set_piece_errors(set_piece, w), [] as Array[String])
+	set_piece["hp"] = 40.0
+	set_piece["at"] = [set_piece["at"][0], float(set_piece["at"][1]) + 1.0, set_piece["at"][2]]
+	t.check("planted: one with hit points in the air fails twice", set_piece_errors(set_piece, w).size() == 2, str(set_piece_errors(set_piece, w)))
+	var plate := _row(rows, "headrace_slam_plate").duplicate(true)
+	t.eq("planted: the slam plate passes as placed", set_piece_errors(plate, w), [] as Array[String])
+	plate["pitch_deg"] = 0.0
+	t.check("planted: a level slam plate on the falling floor fails", _has(set_piece_errors(plate, w), "flush"), str(set_piece_errors(plate, w)))
+	plate = _row(rows, "headrace_slam_plate").duplicate(true)
+	plate["size"][1] = 0.46
+	t.check("planted: a slam plate standing proud fails", _has(set_piece_errors(plate, w), "flush"), str(set_piece_errors(plate, w)))
+	for id: String in ["hall_door_west", "hall_door_out", "powerhouse_grate"]:
+		var door := _row(rows, id).duplicate(true)
+		t.eq("planted: %s passes as placed" % id, set_piece_errors(door, w), [] as Array[String])
+		door["at"][1] = float(door["at"][1]) + 1.0
+		t.check("planted: %s hung a metre higher fails the seat" % id, _has(set_piece_errors(door, w), "seat"), str(set_piece_errors(door, w)))
 	var ridden := good.duplicate(true)
 	ridden["element"] = "kicker"
 	t.check("planted: a ridden-element row is refused", _has(placement_errors(ridden, w), "refused"))
@@ -653,6 +832,8 @@ func _planted(w: Dictionary) -> void:
 		ring.append(wall)
 	var r := route_breaks(w, ring)
 	t.check("planted: a ring of pieces round the drop-in breaks the route walk", not (r.get("solid", []) as Array).is_empty(), "%d breaks" % (r.get("solid", []) as Array).size())
+	_planted_walls()
+	_planted_groups(w, good, on_route)
 	# T8 planted: an intact tall piece off the cover layer.
 	var tall: Array = rows.filter(func(row): return float(row["size"][1]) >= COVER_M)
 	if not tall.is_empty():
@@ -667,6 +848,43 @@ func _planted(w: Dictionary) -> void:
 		t.check("planted: a collider with its mesh hidden fails the invisible-wall read", int(cover_read(pieces, tall)["no_mesh"]) >= 1)
 		pieces.teardown()
 		pieces.queue_free()
+
+
+func _planted_walls() -> void:
+	var board := {"id": "a", "group": "wall", "at": [0.0, 1.0, 0.0], "size": [4.0, 2.0, 0.5]}
+	var next := board.merged({"id": "b", "at": [4.0, 1.0, 0.0]}, true)
+	t.eq("planted: two touching boards of a group are one wall", broken_walls([board, next]), [] as Array[String])
+	t.check("planted: and count as one piece with no pair between them", units([board, next]) == 1 and crowded([board, next]).is_empty())
+	var off := next.merged({"at": [7.0, 1.0, 0.0]}, true)
+	t.check("planted: boards 3 m apart in one group fail", broken_walls([board, off]).size() == 1, str(broken_walls([board, off])))
+	var hung := next.merged({"at": [4.0, 6.0, 0.0]}, true)
+	t.check("planted: a board hung 3 m above its group fails", broken_walls([board, hung]).size() == 1, str(broken_walls([board, hung])))
+	# 5 m from the near board by the spacing rule's own measure, centres less both half-diagonals.
+	var single := {"id": "c", "at": [4.0 + radius_of(next) + Vector2(1.0, 1.0).length() + 5.0, 1.0, 0.0], "size": [2.0, 2.0, 2.0]}
+	# Each board is judged on its own distance: the near one 9 m, the far one 5 m, both under PIECE_GAP_M.
+	t.eq("planted: a group 5 m from a single piece fails", crowded([board, next, single]), ["a c 9.0", "b c 5.0"] as Array[String])
+
+
+# A piece of each kind that stands on purpose, made from the first dam row.
+func _planted_groups(w: Dictionary, good: Dictionary, on_route: Dictionary) -> void:
+	var lift := {"at": [good["at"][0], float(good["at"][1]) + 1.0, good["at"][2]]}
+	var prize := good.merged({"group": "planted", "tier": 3}, true)
+	t.eq("planted: a prize passes on its floor", row_errors(prize, w), [] as Array[String])
+	t.check("planted: a floating prize fails the seat", _has(row_errors(prize.merged(lift, true), w), "seat"))
+	var in_lane := on_route.merged({"group": "planted", "tier": 3}, true)
+	t.check("planted: a tier 3 prize in a lane fails", _has(row_errors(in_lane, w), "route"), str(row_errors(in_lane, w)))
+	var board := good.merged({"group": "planted", "on_line": true, "tier": 1}, true)
+	board.erase("hp")
+	t.check("planted: a floating tier 1 piece on the line fails the seat", _has(row_errors(board.merged(lift, true), w), "seat"))
+	# Two metres long, its foot at the lower of the ground under its two ends.
+	var mid := _v3(good["at"])
+	var reach := Basis(Vector3.UP, deg_to_rad(float(good.get("yaw_deg", 0.0)))) * Vector3(1.0, 0.0, 0.0)
+	var low := minf(ground_y(w, Vector2(mid.x - reach.x, mid.z - reach.z)), ground_y(w, Vector2(mid.x + reach.x, mid.z + reach.z)))
+	var y := low + float(good["size"][1]) * 0.5
+	var bridge := good.merged({"on_line": true, "spans": true, "tier": 2, "size": [2.0, good["size"][1], 1.0], "at": [mid.x, y, mid.z]}, true)
+	t.eq("planted: a bridge with both ends down passes", row_errors(bridge, w), [] as Array[String])
+	var hung := row_errors(bridge.merged({"at": [mid.x, y + 1.0, mid.z]}, true), w)
+	t.check("planted: a bridge with an end in the air fails the seat", _has(hung, "seat"), str(hung))
 
 
 static func _moved(w: Dictionary, row: Dictionary, p: Vector2) -> Dictionary:
@@ -736,7 +954,7 @@ func _snag(map_id: String) -> void:
 	var list := snag_pieces(pieces)
 	var intact := await _roll_all(probe, list)
 	for id in pieces.ids():
-		pieces.on_blast(pieces.bounds_of(id).get_center(), 0.5, "test", 1, 5)
+		pieces.on_blast(pieces.bounds_of(id).get_center(), 0.5, pieces.break_by_of(id) if pieces.break_by_of(id) != "" else "test", 1, 5)
 	for i in 4:
 		await physics_frame
 	t.eq("%s pieces intact after breaking all" % map_id, pieces.intact_count(), 0)

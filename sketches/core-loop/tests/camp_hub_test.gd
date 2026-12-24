@@ -6,20 +6,18 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
 const CampHub := preload("res://src/world/camp_hub.gd")
-const CampLayout := preload("res://src/world/camp_layout.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const CampSkee := preload("res://src/world/camp_skee.gd")
-const CampTrial := preload("res://src/world/camp_trial.gd")
-const CampSandbox := preload("res://src/world/camp_sandbox.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The walkable camp (camp_hub.gd) on the real title:
-#   - K enters the walk: the hub is built from the camp GLBs, the ball is unfrozen at the spawn, the title picture is
+#   - K enters the walk: the hub is built, the ball is unfrozen at the spawn, the title picture is
 #     hidden and the flow stays on the title;
 #   - outside a zone a station key does nothing (S and A are also the roll's keys);
 #   - each station's zone shows a prompt card; its key opens the station's page; closing the page returns to the walk;
+#   - what the plan took off the map (mail run, time trial, practice yard, settings stand) has no station;
 #   - the pet hops and chirps when the ball rolls into its pen;
-#   - a scripted roll from the spawn moves more than 20 m and stays on the plaza;
+#   - a scripted roll from the spawn moves more than 20 m and stays on the ground;
 #   - K leaves to the title with the ball frozen and the hub hidden;
 #   - Space in the gate's zone launches the last-flown pilot straight into stage 1 (no pilot select).
 
@@ -27,9 +25,8 @@ const STATIONS := [
 	{"id": "lockers", "key": KEY_C, "label": "Customize"},
 	{"id": "spil9", "key": KEY_M, "label": "SPIL-9 bench"},
 	{"id": "jukebox", "key": KEY_J, "label": "Jukebox"},
-	{"id": "settings", "key": KEY_S, "label": "Settings"},
 	{"id": "radio", "key": KEY_R, "label": "Radio"},
-	{"id": "achieve", "key": KEY_A, "label": "Trophy wall"},
+	{"id": "achieve", "key": KEY_E, "label": "Trophy wall"},
 ]
 
 var _t := T.new("camp_hub_test")
@@ -75,8 +72,6 @@ func _open(id: String) -> bool:
 			return _game.get_node("Workshop").companion_panel.is_open()
 		"jukebox":
 			return _screens.jukebox_open()
-		"settings":
-			return _screens.settings_open()
 		"radio":
 			return _screens.radio_open()
 		"achieve":
@@ -92,8 +87,6 @@ func _close(id: String) -> void:
 			_game.get_node("Workshop").companion_panel.close()
 		"jukebox":
 			_game.screen_key(KEY_J)
-		"settings":
-			_screens.toggle_settings()
 		"radio":
 			_game.screen_key(KEY_R)
 		"achieve":
@@ -132,11 +125,22 @@ func _run() -> void:
 	ghost.free()
 	called.free()
 
+	# Where the title waits, it makes Camp one piece a frame, so that walking in costs no wait.
+	# It takes about 110 frames (3.3 s on a busy PC), the last of them waiting for the far land's worker.
+	var pieces_made := 1
+	while not _hub.build_a_little() and pieces_made < 600:
+		pieces_made += 1
+		await process_frame
+	_t.check("Camp is made in many small pieces, out of sight", _hub.built and pieces_made > 15 and not _hub.root.visible and not _hub.walking and player.frozen(),
+		"%d frames" % pieces_made)
+
+	_t.check("with its far land and the sky that belongs to it", _hub.root.get_node("FarLand").is_ready())
+
 	var environments := _count_environments(_game)
 	# K enters the walk.
 	_game.screen_key(KEY_K)
 	await _frames(3)
-	_t.check("K builds the hub", _hub.built and _hub.root != null, "")
+	_t.check("K finds the hub built", _hub.built and _hub.root != null, "")
 	_t.check("the walk is on and the camp is open", _screens.walking() and _screens.camp_open() and _hub.walking, "")
 	var line_card: Node = _hub.get_node_or_null("CampLineLayer/CampLine")
 	_game.hud.hide()
@@ -145,6 +149,9 @@ func _run() -> void:
 	_t.check("HUD on restores camp hints", _screens.camp_page().visible and line_card.visible, "")
 	_t.check("a dry line card shows on entering the walk", line_card != null and line_card.get_child_count() > 0
 		and line_card.get_child(0).text.length() > 10 and line_card.mouse_filter == Control.MOUSE_FILTER_IGNORE, str(line_card))
+	var line_box := (line_card as Control).get_global_rect()
+	var keys_box := (_screens.camp_page().find_child("WalkKeys", true, false).get_parent() as Control).get_global_rect()
+	_t.check("the line stands clear of the key strip", keys_box.size.x > 100.0 and not line_box.grow(6.0).intersects(keys_box), "%s, %s" % [line_box, keys_box])
 	_t.eq("the flow stays on the title", flow.state_name(), "title")
 	_t.check("the run is not in play", not flow.in_play(), "")
 	_t.check("the ball is unfrozen", not player.frozen(), "")
@@ -156,47 +163,33 @@ func _run() -> void:
 	_t.check("the walk page is a strip, not the veil", _screens._camp.visible and not _screens._veil.visible and not _screens._actions.visible, "")
 	_t.check("the hub root shows", _hub.root.visible, "")
 	_t.eq("the hub adds no WorldEnvironment", _count_environments(_game), environments)
-	var pieces := ["camp_plaza", "camp_launch_gate", "camp_lockers", "camp_moss_stall", "camp_trophy_wall", "camp_settings_console",
-		"camp_skee_lane", "camp_pet_pen", "camp_pet", "camp_trial_track", "camp_trial_arch", "camp_sandbox_yard", "camp_call_box",
-		"camp_shortcut", "camp_lamp_post", "camp_fence", "moss_jukebox", "spil9", "cottonwood"]
+	var pieces := ["camp_launch_gate", "camp_lockers", "camp_moss_stall", "camp_shift_board", "camp_table", "camp_fire_pit",
+		"camp_skee_lane", "camp_pet_pen", "camp_pet", "moss_jukebox", "camp_book", "spil9"]
 	var missing := []
 	for id in pieces:
 		if _hub.piece(id) == null:
 			missing.append(id)
-	_t.check("every kit piece is placed", missing.is_empty(), str(missing))
-	_t.check("each solid piece has a world collider", _hub.piece("camp_plaza").get_node("Collider").get_child_count() > 0
-		and _hub.piece("camp_lockers").get_node("Collider").get_child_count() > 0, "")
-	_t.check("the lights stay inside the cap", _hub.light_count > 0 and _hub.light_count <= CampHub.MAX_LIGHTS, str(_hub.light_count))
-	# The pen's toys stand their lowest drawn point on the plaza's top (camp_hub.gd _seat; clip audit, 30 Oct: a fixed
-	# 0.3 m floated the wrench and sank the tire in the plaza's lip).
-	for toy: String in ["camp_toy_ball", "camp_toy_wrench", "camp_toy_tire"]:
-		var holder: Node3D = _hub.piece(toy)
-		var foot := INF
-		for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
-			foot = minf(foot, (holder.transform * view.transform * view.mesh.get_aabb()).position.y)
-		var top: float = _hub.plaza_top(Vector2(holder.position.x, holder.position.z))
-		_t.near("%s stands on the plaza's top" % toy, foot, top, 0.01)
-	_t.check("the settings console has a socket", _hub.has_socket("camp_settings_console", "interact"), "")
-	# Every socket a camp feature reads: socket() answers IDENTITY for a missing one, which puts the
+	_t.check("every place stands", missing.is_empty(), str(missing))
+	_t.check("each solid place has a world collider", not _hub.piece("camp_launch_gate").find_children("*", "CollisionShape3D", true, false).is_empty()
+		and not _hub.piece("camp_lockers").find_children("*", "CollisionShape3D", true, false).is_empty(), "")
+	_t.check("the lamps stay inside the budget of six", _hub.lamps.lights.size() > 0 and _hub.lamps.lights.size() <= 6, str(_hub.lamps.lights.size()))
+	# The small machine's ball lies on the ground, not over it or in it.
+	var toy: Node3D = _hub.piece("camp_toy_ball")
+	var foot := INF
+	for view: MeshInstance3D in toy.find_children("*", "MeshInstance3D", true, false):
+		foot = minf(foot, (toy.transform * view.transform * view.mesh.get_aabb()).position.y)
+	_t.near("the thrown ball lies on the ground", foot, _hub.plaza_top(Vector2(toy.position.x, toy.position.z)), 0.01)
+	# Every socket a feature reads: socket() answers IDENTITY for a missing one, which puts the
 	# station or sensor at the world origin, about 4 km from the camp, without an error.
-	var wanted := {"camp_skee_lane": ["interact", "score", "start", "return_exit"],
-		"camp_trial_track": ["start"], "camp_trial_arch": ["timer", "light_bronze", "light_silver", "light_gold"],
-		"camp_sandbox_yard": ["entry", "enemy_spawn_0"], "camp_call_box": ["interact"]}
-	for cup in CampSkee.CUPS:
-		wanted["camp_skee_lane"].append(cup)
-	for i in CampTrial.CHECKPOINTS:
-		wanted["camp_trial_track"].append("checkpoint_%d" % i)
-	for i in 32:
-		wanted["camp_trial_track"].append("ghost_%02d" % i)
-	for i in CampSandbox.CAP:
-		wanted["camp_sandbox_yard"].append("enemy_spawn_%d" % i)
+	var wanted := {"camp_launch_gate": ["launch", "launch_trigger"], "camp_skee_lane": ["lip", "score", "mouth"] + CampSkee.RINGS.keys(),
+		"camp_moss_stall": ["interact"], "camp_radio": ["interact"], "camp_trophies": ["interact"], "camp_shift_board": ["interact"], "camp_lockers": ["interact"],
+		"camp_pet_pen": ["interact", "bench", "pet_home"]}
 	for stem in wanted:
-		_t.check("camp piece %s is placed" % stem, _hub.piece(stem) != null)
 		for socket_name in wanted[stem]:
 			_t.check("camp piece %s has socket %s" % [stem, socket_name], _hub.has_socket(stem, socket_name))
 
 	# Station keys do nothing outside a zone.
-	_t.check("S outside a zone is not a station key", not _game.screen_key(KEY_S) and not _screens.settings_open(), "")
+	_t.check("R outside a zone is not a station key", not _game.screen_key(KEY_R) and not _screens.radio_open(), "")
 	_t.check("Space outside the gate is the jump", not _game.screen_key(KEY_SPACE) and flow.state_name() == "title", "")
 
 	# Every station.
@@ -221,26 +214,30 @@ func _run() -> void:
 		_t.check("%s: the ball stays where it was" % id, player.ball_position().distance_to(before) < 4.0,
 			"%s -> %s" % [before, player.ball_position()])
 	# A card's click presses the same key.
-	await _put_in("settings")
-	_hub.card_for("settings").pressed.emit()
+	await _put_in("radio")
+	_hub.card_for("radio").pressed.emit()
 	await _frames(2)
-	_t.check("a card's click opens its page", _screens.settings_open(), "")
+	_t.check("a card's click opens its page", _screens.radio_open(), "")
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
-	_t.check("Escape on a page returns to the walk, not the title", not _screens.settings_open() and _screens.walk_live(), "")
+	_t.check("Escape on a page returns to the walk, not the title", not _screens.radio_open() and _screens.walk_live(), "")
 	# Pad A presses the station the ball is in.
-	_t.eq("pad A in a zone is that station's key", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_S)
+	_t.eq("pad A in a zone is that station's key", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_R)
 	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 	await _frames(2)
-	_t.check("pad A opens the settings console page", _screens.settings_open(), "")
+	_t.check("pad A opens the radio page", _screens.radio_open(), "")
 	Push.pad(root, JOY_BUTTON_B)
 	await _frames(2)
-	_t.check("pad B on a page returns to the walk", not _screens.settings_open() and _screens.walk_live(), "")
+	_t.check("pad B on a page returns to the walk", not _screens.radio_open() and _screens.walk_live(), "")
 	await _put_in("achieve")
-	_t.eq("pad A in the trophy wall's zone is A", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_A)
-	_game.screen_key(KEY_A)
+	_t.eq("pad A in the trophy wall's zone is E", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_E)
+	for rolls: int in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		_game.screen_key(rolls)
+	await _frames(1)
+	_t.check("the keys that roll the ball open nothing there", _screens.walk_live())
+	_game.screen_key(KEY_E)
 	await _frames(2)
-	_t.check("A opens the trophy wall over the walk", _screens.achievements_open() and _screens.walking(), "")
+	_t.check("E opens the trophy wall over the walk", _screens.achievements_open() and _screens.walking(), "")
 	_t.eq("the trophy wall's Back shows Esc over the walk", _screens.button_for("back").key, "key_esc")
 	_screens.button_for("back").pressed.emit()
 	await _frames(2)
@@ -250,7 +247,7 @@ func _run() -> void:
 		await _frames(2)
 
 	# The pet.
-	await _put_in("settings")
+	await _put_in("radio")
 	var pet_before: int = _hub.pet_reactions
 	var pet: Node3D = _hub.piece("camp_pet")
 	var pet_at: Vector3 = pet.position
@@ -265,34 +262,13 @@ func _run() -> void:
 	_game.screen_key(KEY_E)
 	_t.check("only a deliberate throw sends the dog away", _hub.card_for("pet") == null and _screens.walk_live())
 
-	# The feature stations the hub attaches: skee lane, time trial, sandbox call box and the scrapbook.
-	var skee = _hub.root.get_node("CampSkee")
-	var trial = _hub.root.get_node("CampTrial")
-	var sandbox = _hub.root.get_node("CampSandbox")
-	await _put_in("camp_skee")
-	_t.check("skee: the prompt shows", _hub.card_for("camp_skee") != null and _hub.card_for("camp_skee").text.begins_with("Skee"), str(_hub.prompt_words()))
-	_game.screen_key(KEY_E)
-	await _frames(2)
-	_t.check("skee: E starts the game", skee.phase != skee.Phase.IDLE and _screens.walk_live(), str(skee.phase))
-	skee.end_game(true)
-	await _put_in("camp_trial")
-	_t.check("trial: the prompt shows", _hub.card_for("camp_trial") != null and _hub.card_for("camp_trial").text.begins_with("Time trial"), str(_hub.prompt_words()))
-	_game.screen_key(KEY_E)
-	await _frames(2)
-	_t.check("trial: E arms the clock", trial.run.state == trial.State.ARMED, str(trial.run.state))
-	trial.abort()
+	# The lane plays by rolling, without a station; the scrapbook has one.
+	_t.check("the ring lane is there and idle", _hub.root.get_node_or_null("CampSkee") != null and not _hub.root.get_node("CampSkee").playing)
+	for gone: String in ["camp_skee", "camp_trial", "sandbox_call_box", "camp_ring", "settings"]:
+		_t.check("%s has no station in Camp" % gone, not _hub.zone_ids().has(gone))
 	_hub.set_clock("Lap  0:01.00")
-	_t.check("the walk HUD shows a lap line, top centre", _hub.clock_text() == "Lap  0:01.00" and _hub._clock.get_global_rect().get_center().x > 400.0, "")
+	_t.check("the walk HUD shows a clock line, top centre", _hub.clock_text() == "Lap  0:01.00" and _hub._clock.get_global_rect().get_center().x > 400.0, "")
 	_hub.set_clock("")
-	await _put_in("sandbox_call_box")
-	_t.check("sandbox: the call box prompt shows", _hub.card_for("sandbox_call_box") != null, str(_hub.prompt_words()))
-	_game.screen_key(KEY_E)
-	await _frames(2)
-	_t.check("sandbox: E opens the enemy picker over the walk", sandbox.page_open and _screens.walking() and not _screens.walk_live(), "")
-	_t.check("sandbox: the picker sits on screen", _on_screen(_screens.walk_page()), str(_screens.walk_page().get_global_rect()))
-	Push.key(root, KEY_ESCAPE)
-	await _frames(2)
-	_t.check("sandbox: Escape returns to the walk", not sandbox.page_open and _screens.walk_live(), "")
 	await _put_in("scrapbook")
 	_t.check("scrapbook: the prompt shows", _hub.card_for("scrapbook") != null and _hub.card_for("scrapbook").text == "Scrapbook", str(_hub.prompt_words()))
 	_game.screen_key(KEY_B)
@@ -302,8 +278,7 @@ func _run() -> void:
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 	_t.check("scrapbook: Escape returns to the walk", _screens.walk_page() == null and _screens.walk_live(), "")
-	_t.check("every feature added its station", _hub.zone_ids().has("camp_skee") and _hub.zone_ids().has("camp_trial")
-		and _hub.zone_ids().has("sandbox_call_box") and _hub.zone_ids().has("scrapbook"), str(_hub.zone_ids()))
+	_t.check("the scrapbook added its station", _hub.zone_ids().has("scrapbook"), str(_hub.zone_ids()))
 
 	# No two prompted zones that overlap share a key, so a key never means two stations at once.
 	var clashes := []
@@ -323,7 +298,7 @@ func _run() -> void:
 	var feature := {"pressed": 0, "closed": 0}
 	var page := PanelContainer.new()
 	page.name = "FeaturePage"
-	_hub.add_station("feature_test", _hub.zone_position("settings") + Vector3(20.0, 0.0, 0.0), "Feature", "key_f", 2.5,
+	_hub.add_station("feature_test", _hub.zone_position("gate") + Vector3(-20.0, 0.0, 22.0), "Feature", "key_f", 2.5,
 		func():
 			feature["pressed"] += 1
 			_screens.open_walk_page(page, func(): feature["closed"] += 1))
@@ -343,8 +318,8 @@ func _run() -> void:
 	# No title hotkey leaks through a page opened over the walk, and pad B boosts instead of leaving.
 	var leak_pages := [
 		{"id": "lockers", "key": KEY_C}, {"id": "spil9", "key": KEY_M}, {"id": "jukebox", "key": KEY_J},
-		{"id": "settings", "key": KEY_S}, {"id": "radio", "key": KEY_R}, {"id": "achieve", "key": KEY_A},
-		{"id": "sandbox_call_box", "key": KEY_E}, {"id": "scrapbook", "key": KEY_B},
+		{"id": "radio", "key": KEY_R}, {"id": "achieve", "key": KEY_E},
+		{"id": "scrapbook", "key": KEY_B},
 	]
 	for row in leak_pages:
 		var id: String = row["id"]
@@ -361,13 +336,13 @@ func _run() -> void:
 		_t.check("%s: the same page stays open and nothing stacks" % id, _stack() == before and _screens.walking()
 			and not _screens.walk_live(), "%s vs %s" % [_stack(), before])
 		_t.eq("%s: pad A opens nothing under a page" % id, _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_NONE)
-		if id == "sandbox_call_box" or id == "scrapbook":
+		if id == "scrapbook":
 			Push.key(root, KEY_ESCAPE)
 			await _frames(2)
 		else:
 			await _close(id)
 		_t.check("%s: the leak check ends back on the live walk" % id, _screens.walk_live(), "")
-	await _put_in("settings")
+	await _put_in("radio")
 	Push.pad(root, JOY_BUTTON_B)
 	await _frames(2)
 	_t.check("pad B in the live walk boosts and does not leave", _screens.walking() and _screens.walk_live() and _hub.walking, "")
@@ -391,7 +366,8 @@ func _run() -> void:
 	source.hold = {}
 	var moved: float = player.ball_position().distance_to(start)
 	_t.check("a 3 s roll moves the ball more than 20 m", moved > 20.0, "%.1f m" % moved)
-	_t.check("the ball does not fall below the plaza", lowest > _hub.root.global_position.y - 1.0, "%.2f" % lowest)
+	var here: Vector3 = player.ball_position() - _hub.root.global_position
+	_t.check("the ball stays on the ground", here.y > _hub.plaza_top(Vector2(here.x, here.z)), "%.2f, lowest %.2f" % [here.y, lowest])
 
 	# K leaves.
 	_game.player.reset_to(_hub.spawn_position())

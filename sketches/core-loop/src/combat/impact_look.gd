@@ -4,14 +4,17 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# Hold the struck pose through the hot centre of the flash. These are
-# seconds of sampled artwork, independent of the combat stop timer.
+# One row per strength of hit. `hold` is seconds of sampled artwork held on the struck pose,
+# independent of the combat stop timer. The rest shapes the ring round the machine (hit_ring.gd):
+# `rank` decides which of two hits takes it, `width` is in machine widths, `band` is how much of
+# the ring's radius is painted. A gun round or a blocked blow gets a small ring `at_contact`: it
+# says where it landed and leaves the machine to be seen.
 const CONTACT := {
-	"none": {"hold": 0.0, "diameter": 1.35},
-	"hit": {"hold": 0.062, "diameter": 2.38},
-	"heavy": {"hold": 0.082, "diameter": 3.38},
+	"none": {"hold": 0.0, "rank": 0, "width": 0.6, "band": 0.14, "at_contact": true},
+	"hit": {"hold": 0.062, "rank": 1, "width": 1.35, "band": 0.12},
+	"heavy": {"hold": 0.082, "rank": 2, "width": 1.5, "band": 0.18},
+	"wreck": {"hold": 0.082, "rank": 3, "width": 2.0, "band": 0.18},
 }
-const COOL := 0.042
 
 const KIND_TYPES := {
 	"arc": "arc", "electric": "arc", "electrify": "arc", "spark": "arc",
@@ -21,7 +24,8 @@ const KIND_TYPES := {
 
 # The shader cuts each family from the same pooled cards. The rim, the
 # report and the path of the fragments all come from the same strike.
-enum Form { STEEL, SPARK, ICE, SLAG, SLAM, BREAK }
+# SPLINTER and RUBBLE are what wood and rock break into. No machine is made of them, so no strike has them.
+enum Form { STEEL, SPARK, ICE, SLAG, SLAM, BREAK, SPLINTER, RUBBLE }
 const FINISH := {
 	"kinetic": {"form": Form.STEEL, "color": Palette.COPPER, "sound": "", "peel": 1.0, "lift": 1.0},
 	"arc": {"form": Form.SPARK, "color": Palette.ARC, "sound": "zap_hum", "peel": 1.18, "lift": 0.92},
@@ -53,6 +57,9 @@ static func is_crit(result: Dictionary, body_plating: float) -> bool:
 static func contact_point(enemy: Node3D, origin: Vector3, source_radius := Tuning.RADIUS) -> Vector3:
 	if not enemy.is_inside_tree():
 		return origin
+	var drawn: Vector3 = enemy.struck_point(origin) if enemy.has_method("struck_point") else Vector3.INF
+	if drawn.is_finite():
+		return drawn
 	# The enemy origin is the middle of its capsule. Find the nearest point
 	# on the spine, then the seam between the two surfaces, even in overlap.
 	var centre := enemy.global_position

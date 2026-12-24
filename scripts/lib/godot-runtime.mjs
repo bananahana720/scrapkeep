@@ -55,6 +55,22 @@ export function requireGodotBinary({
   return binary;
 }
 
+// quirk: Headless tests and the load check run on the engine from scripts/test-engine/build.sh where it is installed. It
+// quirk: starts the game in less time and reports the same. Deleting that file, or SCRAPKEEP_TEST_GODOT=stock, goes back.
+// quirk: Imports, exports and drawn runs stay on the stock engine, and so does any GODOT_BIN that is not a stock install.
+export function testGodot(
+  stock,
+  { env = process.env, exists = existsSync, home = os.homedir() } = {},
+) {
+  const installs = ["/usr/bin/godot", RECORDED_LINUX_GODOT, CLOUD_LINUX_GODOT, macAppGodot(home)];
+  const named = env.SCRAPKEEP_TEST_GODOT;
+  const installed = path.join(home, ".cache/scrapkeep-engine/godot-tests");
+  const fast = named ?? (installs.includes(stock) && exists(installed) && installed);
+  return fast && fast !== "stock"
+    ? { binary: fast, env: { SCRAPKEEP_KEEP_PARSERS: "2" } }
+    : { binary: stock, env: {} };
+}
+
 export function withGodotBin(godot, baseEnv = process.env) {
   return { ...baseEnv, GODOT_BIN: godot };
 }
@@ -99,6 +115,22 @@ export function buildGodotStateEnv(
     ...(subdirs.includes("config") ? { XDG_CONFIG_HOME: path.join(stateDir, "config") } : {}),
     ...(subdirs.includes("cache") ? { XDG_CACHE_HOME: path.join(stateDir, "cache") } : {}),
   };
+}
+
+export function strayStateDirs(env, worktree, home = env.HOME ?? "") {
+  const allowed = path.join(worktree, "artifacts", "local") + path.sep;
+  return [
+    ["XDG_DATA_HOME", ".local/share"],
+    ["XDG_CONFIG_HOME", ".config"],
+    ["XDG_CACHE_HOME", ".cache"],
+  ]
+    .filter(([key, usual]) => {
+      const value = env[key];
+      if (!value) return false;
+      const dir = path.resolve(value);
+      return dir !== path.join(home, usual) && !dir.startsWith(allowed);
+    })
+    .map(([key]) => ({ key, value: env[key] }));
 }
 
 export function ensureGodotStateDirs(env) {

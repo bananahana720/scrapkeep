@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const StartDrive := preload("res://src/dev/start_drive.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -94,6 +95,7 @@ static func hook(game_ref) -> void:
 	var console := new()
 	game_ref.add_child(console)
 	console.setup(game_ref)
+	StartDrive.attach(game_ref)
 
 
 func setup(game_ref) -> void:
@@ -401,6 +403,12 @@ func _register() -> void:
 			if args.size() > 3 or (args.size() == 3 and not args[1].is_valid_int()):
 				return "!spawn <kind> [count] [affix] arrive"
 		return fight.spawn(args[0], DevCommands.whole(args, 1, 1), DevCommands.word(args, 2, ""), arrive))
+	commands.add("lineup", "<metres> <kind> [kind...]", "one of each side by side, so far in front of the ball", func(args: Array[String]):
+		return fight.line_up(args[0].to_float(), args.slice(1)) if args.size() > 1 else "!lineup <metres> <kind> [kind...]")
+	commands.add("answer", "[crouch|lean|hop|open|stumble|gather|wave|brace|hang] [left]", "hold the line-up in one of the poses that answer a ball; no name lets go", func(args: Array[String]):
+		return fight.answer_line(DevCommands.word(args, 0, ""), DevCommands.word(args, 1, "") == "left"))
+	commands.add("machines", "[on|off]", "empties the field; new enemies wear the built machines or the old look", func(args: Array[String]):
+		return fight.set_machines(DevCommands.flag(args, 0, fight.MachineBody.enabled)))
 	commands.add("kinds", "[world]", "list enemy kinds, optionally for one world", func(args: Array[String]):
 		return ", ".join(fight.kinds(DevCommands.whole(args, 0, 0))))
 	commands.add("clear", "[hard]", "kill every enemy; hard also removes posture-gated ones", func(args: Array[String]):

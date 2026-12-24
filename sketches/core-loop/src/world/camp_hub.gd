@@ -4,17 +4,15 @@ extends Node
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
-const Gardens := preload("res://src/world/camp_gardens.gd")
-const Wreck := preload("res://src/world/camp_wreck.gd")
-const Banks := preload("res://src/world/camp_banks.gd")
+const Ground := preload("res://src/world/camp_ground.gd")
+const Yard := preload("res://src/world/camp_yard.gd")
+const Lamps := preload("res://src/world/camp_lamps.gd")
+const Gate := preload("res://src/world/camp_gate.gd")
+const Breath := preload("res://src/world/camp_breath.gd")
+const Horizon := preload("res://src/world/camp_horizon.gd")
+const Fence := preload("res://src/world/camp_fence.gd")
+const Stove := preload("res://src/world/camp_stove.gd")
 const Fetch := preload("res://src/world/camp_fetch.gd")
-const Landmarks := preload("res://src/world/camp_landmarks.gd")
-const Lanterns := preload("res://src/world/camp_lanterns.gd")
-const Skyline := preload("res://src/world/camp_skyline.gd")
-const Airmail := preload("res://src/world/camp_airmail.gd")
-const Delivery := preload("res://src/world/camp_delivery.gd")
-const Pastimes := preload("res://src/world/camp_pastimes.gd")
-const Fair := preload("res://src/world/camp_fair.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Bindings := preload("res://src/core/bindings.gd")
@@ -22,77 +20,48 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
+const FarLand := preload("res://src/presentation/far_land.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
+const EndingStage := preload("res://src/presentation/ending_stage.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
 
 const FEATURES: Array = [
 	preload("res://src/world/camp_skee.gd"),
-	preload("res://src/world/camp_trial.gd"),
-	preload("res://src/world/camp_sandbox.gd"),
-	preload("res://src/world/camp_ring.gd"),
 	preload("res://src/ui/camp_scrapbook.gd"),
+	preload("res://src/world/camp_company.gd"),
+	preload("res://src/world/camp_wish.gd"),
 ]
 
 const GLB_DIR := "res://assets/models/camp/"
 const HUB_ORIGIN := Vector3(3000.0, 0.0, 3000.0)
-const GROUND_R := 270.0
-const GROUND_THICK := 4.0
-const BERM_SEGMENTS := 72
-const BERM_HEIGHT := 6.0
-const BERM_DEPTH := 10.0
-const BERM_STAGGER_M := 0.06
-const SHELL_RANGES := [[150.0, 20.0], [60.0, 8.0]]
 const ZONE_RADIUS := 2.5
 const SHOP_ZONES := ["lockers", "spil9", "jukebox", "dispatch", "logbook", "radio"]
-const FALL_BELOW := -25.0
-const MAX_LIGHTS := 24
-const SOLID_TOP_M := 4.0
-const SHELLED := ["camp_launch_gate", "camp_lockers", "camp_moss_stall", "camp_skee_lane"]
-const ON_PLAZA := ["camp_shortcut", "camp_skee_lane", "camp_trial_track"]
-const LIGHTS := {
-	"camp_lamp_post": [["light_0"], "lamp"],
-	"camp_fire_pit": [["light_0"], "fire"],
-	"camp_moss_stall": [["light_0", "light_1"], "lamp"],
-	"camp_trophy_wall": [["light_0", "light_1"], "lamp"],
-	"camp_settings_console": [["light_0"], "lamp"],
-	"camp_launch_gate": [["light_tree_0", "light_marquee_00", "light_marquee_08"], "marquee"],
-	"camp_skee_lane": [["light_00", "light_08"], "marquee"],
-}
-const LIGHT_KINDS := {
-	"lamp": {"color": Color("ffd9a0"), "energy": 2.2, "range": 16.0},
-	"fire": {"color": Color("ff9a3c"), "energy": 3.0, "range": 18.0},
-	"marquee": {"color": Color("e5a044"), "energy": 2.6, "range": 20.0},
-}
+const FALL_BELOW := -12.0
+const RESCUE_FADE_S := [0.16, 0.12, 0.4]
 
-const CREW_SPOTS := [[148.0, 12.0], [172.0, 12.0], [138.0, 16.5], [182.0, 16.5], [160.0, 21.5], [160.0, 9.6], [190.0, 12.5]]
 const CREW_ZONE_M := 6.0
 const CREW_SCALE := 1.6
-const CREW_FIRE := [160.0, 15.0]
 const CREW_FADE_M := 80.0
 const CREW_FADE_MARGIN_M := 10.0
-const CREW_IDLE_CLIP := "idle_loop"
-const CREW_TALK_CLIP := "big_cheer"
-const CREW_OFFSET_S := 0.7
-const CREW_LOOK_RADIUS := 8.5
+const CREW_LOOK_RADIUS := 18.0
 const PET_LOOK_RADIUS := 11.0
-const CREW_BREATH_RATE := 2.3
-const CREW_BREATH_AMP := 0.014
 const BOOST_REACT_SPEED := 18.0
 const REACT_RADIUS_M := 16.0
+const FAR_LAND_PART := 0.08
 const REACT_COOLDOWN_S := 2.0
 const QUIP_HOLD_S := 2.2
 const QUIP_PER_WORD_S := 0.28
 const QUIP_FADE_S := 0.3
+const QUIP_REST_S := 1.4
 const QUIP_WIDTH := 330.0
 const BIN_AT := Vector3(1.9, 0.0, 0.9)
 const BIN_LIFT := 0.55
@@ -115,12 +84,14 @@ signal pilot_quipped(speaker: String, row_id: String, words: String)
 var game
 var ball
 var camp_store
+# Features from the layers above, as files. Each is attached like those in FEATURES, after them.
+var guests: Array[String] = []
 var root: Node3D
 var built := false
 var walking := false
 var pet_reactions := 0
 var crew_reactions := 0
-var light_count := 0
+var lamps := Lamps.new()
 var walks := 0
 
 var _pieces := {}
@@ -135,25 +106,30 @@ var _clock: Label
 var _pet: Node3D
 var _fetch: Fetch
 var _look_owner: Node3D
-var _evening: Node3D
-var _airmail := Airmail.new()
-var _delivery := Delivery.new()
-var _pastimes := Pastimes.new()
-var _fair := Fair.new()
-var _banks := Banks.new()
+var land: Ground
+var yard: Yard
+var gate: Gate
+var breath: Breath
+var fence: Fence
+var stove: Stove
+var horizon: Horizon
+var _to_build: Array[Callable] = []
+var _read: Array[Resource] = []
+var _pieces_of_it := 0
 var _spawn := Vector3.ZERO
 var _crew := {}
-var _crew_hop_tweens := {}
 var _react_cooldowns := {}
 var _life_clock := 0.0
-var _gardens: Gardens
 var _quipped := {}
+var _asks := {}
 var _pair_played_this_walk := false
 var _quip: Control
 var _quip_tile
 var _quip_label: Label
 var _quip_hold := 0.0
+var _quip_rest := 0.0
 var _quip_tween: Tween
+var _rescue: Tween
 var _bins: MultiMeshInstance3D
 var _sleeves: MultiMeshInstance3D
 var _shelved: Array = []
@@ -373,49 +349,59 @@ func enter_walk() -> void:
 		return
 	ensure_built()
 	walking = true
-	root.visible = true
 	_set_zones_monitoring(true)
 	var stage = _title_stage()
 	if stage != null:
 		stage.set_camp_walk(true)
-	_look_owner = Node3D.new()
-	_look_owner.name = "CampLook"
-	add_child(_look_owner)
-	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, WorldLook.CAMP, "camp")
-	if _evening == null:
-		_evening = Node3D.new()
-		_evening.name = "Evening"
-		root.add_child(_evening)
-		Skyline.new().build(_evening, GROUND_R)
-		_banks.build_spillway(_evening)
-		_airmail.build(_evening)
-		_delivery.build(_evening)
-		_fair.build(_evening, root)
-		for pool: Dictionary in Lanterns.new().build(_evening, self):
-			_light(_evening, pool.name, _evening.to_global(pool.at), pool)
-	_evening.visible = true
+	light_yard()
 	_place_ball()
 	if game.has_method("gate_label"):
 		set_label("gate", game.gate_label())
+	gate.open()
+	stove.rest()
+	fence.mend()
 	walks += 1
 	_quipped.clear()
+	_asks.clear()
+	_quip_rest = 0.0
 	_pair_played_this_walk = false
 	_cached_journal_pages_ready = false
 	_stand_crew()
 	_shelve_records()
+	_shelve_trophies()
 	_prompts.visible = true
 	walk_entered.emit()
+
+
+# Shows the yard in its own light, sky and far land, for the walk or for a scene that is set here. The
+# rock on the card belongs to one land at a time, so darken_yard() must follow before another is shown.
+func light_yard() -> void:
+	ensure_built()
+	root.visible = true
+	_look_owner = Node3D.new()
+	_look_owner.name = "CampLook"
+	add_child(_look_owner)
+	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, WorldLook.CAMP, "camp")
+	game.ctx.terrain.veil(true)
+	land.surface.activate()
+	_far_land().visible = true
+	horizon.light(game.worlds_beaten())
+
+
+func darken_yard() -> void:
+	root.visible = false
+	_far_land().visible = false
+	GraphicsPreset.clear_lighting(game.ctx.terrain.environment, "camp")
+	game.ctx.terrain.veil(false)
+	land.surface.release()
+	if is_instance_valid(_look_owner):
+		_look_owner.queue_free()
 
 
 func leave_walk() -> void:
 	if not walking:
 		return
 	walking = false
-	_evening.visible = false
-	_airmail.step(0.0, 0.0, Vector3.INF, false)
-	_delivery.reset()
-	_fair.step(0.0, false)
-	_gardens.step(0.0, false)
 	if _fetch != null:
 		_fetch.reset()
 		set_label("pet", "Throw ball")
@@ -425,11 +411,8 @@ func leave_walk() -> void:
 	_end_quip(true)
 	_near_shop = false
 	_set_zones_monitoring(false)
-	root.visible = false
 	_prompts.visible = false
-	GraphicsPreset.clear_lighting(game.ctx.terrain.environment, "camp")
-	if is_instance_valid(_look_owner):
-		_look_owner.queue_free()
+	darken_yard()
 	var player = game.player
 	player.set_frozen(true)
 	var home: Vector3 = game.ctx.terrain.spawn_point(1)
@@ -458,10 +441,17 @@ func _title_stage():
 
 
 func _process(delta: float) -> void:
+	if not built and root != null and root.visible and not walking:
+		root.visible = game.flow.state_name() == "title"
 	if _quip_hold > 0.0:
 		_quip_hold -= delta
 		if _quip_hold <= 0.0:
 			_end_quip(false)
+			_quip_rest = QUIP_REST_S
+	elif walking:
+		_quip_rest -= delta
+		if _quip_rest <= 0.0:
+			_let_one_speak()
 	if walking and not _inside.is_empty():
 		var now_interact := Glyphs.of("interact")
 		var now_jump := Glyphs.of("jump")
@@ -475,18 +465,14 @@ func _process(delta: float) -> void:
 
 
 func _motion_enabled() -> bool:
-	return EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
+	return not MotionPrefs.reduced_motion
 
 
 func _step_camp_life(delta: float) -> void:
 	var motion_on := _motion_enabled()
 	var ball_pos: Vector3 = ball.shown_position() if ball != null else Vector3.INF
 	var visitor := to_local_point(ball_pos)
-	_gardens.step(_life_clock, motion_on, visitor)
-	_airmail.step(delta, _life_clock, visitor, motion_on)
-	_delivery.step(_life_clock, visitor, motion_on)
-	_fair.step(_life_clock, motion_on)
-	_banks.flow_water(_life_clock if motion_on else 0.0)
+	lamps.flicker(_life_clock, motion_on)
 	var ball_speed: float = float(ball.planar_velocity().length()) if ball != null and ball.has_method("planar_velocity") else 0.0
 	var boost_now: bool = ball_speed >= BOOST_REACT_SPEED
 
@@ -499,43 +485,19 @@ func _step_camp_life(delta: float) -> void:
 			_react_cooldowns["pet"] = REACT_COOLDOWN_S
 			_pet_react()
 
+	stove.step(delta, _life_clock, visitor.distance_to(yard.places["stove"].position), motion_on)
 	for cid in _crew:
 		var figure: Node3D = _crew[cid]
 		if not is_instance_valid(figure) or not figure.visible:
 			continue
-		var nearby := 1.0 - smoothstep(2.5, 7.5, figure.position.distance_to(visitor)) if motion_on else 0.0
-		_pastimes.step(cid, _life_clock if motion_on else 0.0, nearby)
-		var hop_tw = _crew_hop_tweens.get(cid)
-		var hopping := hop_tw is Tween and (hop_tw as Tween).is_valid()
-		var pod := figure.get_node_or_null("Pod") as Node3D
-		if pod != null and not hopping:
-			if motion_on:
-				var idx := float(figure.get_meta("crew_index", 0))
-				var phase := _life_clock * CREW_BREATH_RATE + idx * 1.37
-				var breath := sin(phase) * CREW_BREATH_AMP * EnemyMotion.motion_scale
-				pod.scale = Vector3(CREW_SCALE * (1.0 - breath * 0.45), CREW_SCALE * (1.0 + breath), CREW_SCALE * (1.0 - breath * 0.45))
-			else:
-				pod.scale = Vector3.ONE * CREW_SCALE
-		if ball_pos.is_finite():
-			var turn_tw = figure.get_meta("turn") if figure.has_meta("turn") else null
-			var turning := turn_tw is Tween and (turn_tw as Tween).is_valid()
-			var local_to: Vector3 = root.global_basis.inverse() * (ball_pos - figure.global_position)
-			var flat_d := Vector2(local_to.x, local_to.z).length()
-			if not turning:
-				if flat_d <= CREW_LOOK_RADIUS and flat_d > 0.05:
-					var want_yaw := atan2(-local_to.x, -local_to.z)
-					var turn_rate := 4.8 if motion_on else 12.0
-					figure.rotation.y = lerp_angle(figure.rotation.y, want_yaw, minf(1.0, delta * turn_rate))
-				elif flat_d > CREW_LOOK_RADIUS + 2.0 and not _quipped.has(cid):
-					var rest_yaw := float(figure.get_meta("rest_yaw", figure.rotation.y))
-					figure.rotation.y = lerp_angle(figure.rotation.y, rest_yaw, minf(1.0, delta * 2.0))
-			if boost_now and flat_d <= CREW_LOOK_RADIUS + 2.5 and float(_react_cooldowns.get(cid, 0.0)) <= 0.0:
-				_react_cooldowns[cid] = REACT_COOLDOWN_S
-				_crew_perk_up(cid, "boost")
-		var glance = figure.get_meta("glance") if figure.has_meta("glance") else null
-		if glance != null and is_instance_valid(glance) and glance.has_method("observe"):
-			var eye := (ball_pos + Vector3.UP * 0.6) if ball_pos.is_finite() else (Layout.at(CREW_FIRE[0], CREW_FIRE[1]) + Vector3.UP * 0.8)
-			glance.observe(true, eye, delta)
+		var flat_d := Vector2(figure.position.x - visitor.x, figure.position.z - visitor.z).length()
+		var sitter = figure.get_meta("sitter")
+		if sitter != null:
+			sitter.look_to(ball_pos + Vector3.UP * 0.6 if flat_d <= CREW_LOOK_RADIUS else null)
+			sitter.step(delta, not motion_on)
+		if boost_now and flat_d <= CREW_LOOK_RADIUS and float(_react_cooldowns.get(cid, 0.0)) <= 0.0:
+			_react_cooldowns[cid] = REACT_COOLDOWN_S
+			_crew_perk_up(cid, "boost")
 
 
 func notify_purchase(at := Vector3.INF) -> int:
@@ -569,42 +531,13 @@ func _crew_perk_up(class_id: String, _kind: String) -> void:
 	var figure: Node3D = _crew.get(class_id)
 	if not is_instance_valid(figure) or not figure.visible:
 		return
+	var sitter = figure.get_meta("sitter")
+	if sitter != null:
+		sitter.perk()
 	crew_reactions += 1
-	if ball != null:
-		var to_ball: Vector3 = root.global_basis.inverse() * (ball.ball_position() - figure.global_position)
-		if Vector2(to_ball.x, to_ball.z).length() > 0.05:
-			var want := atan2(-to_ball.x, -to_ball.z)
-			_turn(figure).tween_property(figure, "rotation:y", figure.rotation.y + angle_difference(figure.rotation.y, want), 0.18) \
-				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	var animator = figure.get_meta("animator") if figure.has_meta("animator") else null
-	if animator is AnimationPlayer and (animator as AnimationPlayer).has_animation(CREW_TALK_CLIP):
-		(animator as AnimationPlayer).play(CREW_TALK_CLIP)
-		if (animator as AnimationPlayer).has_animation(CREW_IDLE_CLIP):
-			(animator as AnimationPlayer).queue(CREW_IDLE_CLIP)
-	var pod := figure.get_node_or_null("Pod") as Node3D
-	var prev_tw = _crew_hop_tweens.get(class_id)
-	if prev_tw is Tween and (prev_tw as Tween).is_valid():
-		(prev_tw as Tween).kill()
-	var base_y := float(figure.get_meta("base_y", figure.position.y))
-	figure.position.y = base_y
-	if _motion_enabled():
-		var tw := figure.create_tween()
-		tw.set_parallel(false)
-		tw.tween_property(figure, "position:y", base_y + 0.34, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		if pod != null:
-			tw.parallel().tween_property(pod, "scale", Vector3(CREW_SCALE * 0.92, CREW_SCALE * 1.12, CREW_SCALE * 0.92), 0.12)
-		tw.tween_property(figure, "position:y", base_y, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		if pod != null:
-			tw.parallel().tween_property(pod, "scale", Vector3(CREW_SCALE * 1.08, CREW_SCALE * 0.93, CREW_SCALE * 1.08), 0.10)
-			tw.tween_property(pod, "scale", Vector3.ONE * CREW_SCALE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_crew_hop_tweens[class_id] = tw
-	elif pod != null:
-		pod.scale = Vector3.ONE * CREW_SCALE
-	if is_instance_valid(root) and _motion_enabled():
-		FxLibrary.burst(root, "brass_spark", figure.global_position + Vector3.UP * 1.6, 5, Palette.BRASS)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not walking:
 		return
 	var at: Vector3 = game.player.shown_position()
@@ -617,49 +550,167 @@ func _physics_process(_delta: float) -> void:
 	if near != _near_shop:
 		_near_shop = near
 		_camp_activity(near, "shop")
-	if game.player.ball_position().y < HUB_ORIGIN.y + FALL_BELOW:
-		_place_ball()
+	var here := to_local_point(game.player.ball_position())
+	var going: Vector3 = game.player.planar_velocity()
+	var steered: Vector3 = game.player.drive_heading()
+	# Nobody leaves in the dark that brings a fallen ball back.
+	var ready := _takes_station_input() and _rescue == null
+	if gate.step(delta, here, going, ready, _motion_enabled(), steered):
+		game.launch_from_gate(true)
+	elif ready and Gate.leaves(here, going, steered):
+		game.launch_from_gate(false)
+	fence.step(delta, here, going)
+	if here.y < land.height(here.x, here.z) + FALL_BELOW and _rescue == null and not game.launch_take.busy():
+		_rescue_ball()
+
+
+# A ball that fell out of the world comes back to the start, behind a short dark.
+func _rescue_ball() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "CampRescue"
+	layer.layer = 100
+	add_child(layer)
+	var dark := ColorRect.new()
+	dark.color = Palette.CHARCOAL
+	dark.modulate.a = 0.0
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dark)
+	var audio = game.audio()
+	if audio != null:
+		audio.play_at("ring_out_fall", ball.ball_position(), 0.0, 1.0, "SFX", "ring_out_fall")
+	_rescue = create_tween()
+	_rescue.tween_property(dark, "modulate:a", 1.0, RESCUE_FADE_S[0])
+	_rescue.tween_callback(func():
+		if walking:
+			_place_ball())
+	_rescue.tween_interval(RESCUE_FADE_S[1])
+	_rescue.tween_property(dark, "modulate:a", 0.0, RESCUE_FADE_S[2])
+	_rescue.tween_callback(func():
+		layer.queue_free()
+		_rescue = null)
+
+
+func puff(at: Vector3, many: int, colour := Breath.STEAM) -> void:
+	if _motion_enabled():
+		breath.blow(at, many, colour)
+
+
+func _on_ring(at: Vector3, points: int) -> void:
+	FxLibrary.burst(root, "brass_spark", at, 10 + points / 5, Palette.BRASS)
+	var audio = game.audio()
+	if audio != null:
+		audio.play_at("bay_bell", at, 0.0, {30: 0.8, 50: 1.0, 100: 1.35}[points])
+
+
+func _on_fence_broke(_panel: int, at: Vector3) -> void:
+	puff(at, 9, Breath.DUST)
+	var audio = game.audio()
+	if audio != null:
+		audio.play_at("bay_pins", root.position + at)
+	trigger_camp_reaction("fence", root.position + at)
 
 
 func ensure_built() -> void:
+	while not build_a_little():
+		if _to_build.is_empty():
+			_far_land().finish()
+
+
+# Makes one more piece of Camp, true once all of it stands. The title makes one a frame, so that
+# walking in costs no wait; whoever walks in earlier gets the rest at once.
+func build_a_little() -> bool:
 	if built:
-		return
-	built = true
-	root = Node3D.new()
-	root.name = "CampRoot"
-	root.position = HUB_ORIGIN
-	root.visible = false
-	add_child(root)
-	_build_ground()
+		return true
+	if root == null:
+		root = Node3D.new()
+		root.name = "CampRoot"
+		root.position = HUB_ORIGIN
+		add_child(root)
+		land = Ground.new()
+		root.add_child(land)
+		yard = Yard.new()
+		for path: String in WorldSurface.files(Ground.ID) + Ground.files() + Yard.files():
+			_to_build.append(_read_in.bind(path))
+		# Early, because it is unpacked on a worker while the rest goes up.
+		_to_build.append(_raise_horizon)
+		_to_build.append_array(land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new()))
+		_to_build.append_array(yard.pieces(root, land))
+		_to_build.append(_furnish)
+		if game.screens.has_method("prepare_camp_page"):
+			_to_build.append(game.screens.prepare_camp_page)
+		for feature in FEATURES:
+			_to_build.append(feature.attach.bind(self))
+		for path in guests:
+			_to_build.append(func() -> void: load(path).attach(self))
+		_pieces_of_it = _to_build.size()
+	else:
+		# Three kilometres off nobody sees it, but the card prepares to draw whatever is shown.
+		root.visible = true
+		if not _to_build.is_empty():
+			_to_build.pop_front().call()
+		# The far land brings Camp's sky along. Without it the first look out of the canyon is a sky of somewhere else.
+		if _to_build.is_empty() and not _far_land().is_pending():
+			var lane := root.get_node_or_null("CampSkee")
+			if lane != null:
+				lane.scored.connect(_on_ring)
+			_read.clear()
+			built = true
+			root.visible = walking
+	return built
+
+
+# The country beyond the canyon surrounds every lens there is, so it hides until somebody walks here.
+func _raise_horizon() -> void:
+	horizon = Horizon.new()
+	FarLand.stand(root, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	_far_land().visible = false
+
+
+func _far_land() -> Node3D:
+	return root.get_node(FarLand.NAME)
+
+
+# One file off the disk in a frame of its own, and kept until what is made of it stands.
+func _read_in(path: String) -> void:
+	_read.append(load(path))
+
+
+# How much of Camp stands, 0 to 1. The last part is the far land, which a worker unpacks.
+func how_built() -> float:
+	return 1.0 if built else (1.0 - FAR_LAND_PART) * (1.0 - float(_to_build.size()) / maxf(_pieces_of_it, 1.0))
+
+
+# Every piece is up and only the worker is not done: asking again in the same frame brings nothing.
+func only_waits() -> bool:
+	return root != null and not built and _to_build.is_empty()
+
+
+func _furnish() -> void:
 	_place_layout()
-	_banks.build(root)
-	var pen := piece("camp_pet_pen")
-	if pen != null:
-		Wreck.new().build(root, pen.transform)
-	Landmarks.new().build(self)
-	_gardens = Gardens.new()
-	_gardens.plant(self)
+	gate = Gate.new()
+	root.add_child(gate)
+	gate.setup(yard)
+	breath = Breath.new()
+	root.add_child(breath)
+	gate.leaked.connect(puff)
+	stove = Stove.new()
+	root.add_child(stove)
+	stove.setup(yard.stove_door, yard.stove_glows)
+	stove.swung.connect(func(at: Vector3): WorldFxAnchor.sound_once("camp_stove", root, at))
+	fence = Fence.new()
+	root.add_child(fence)
+	fence.setup(Layout.pose("fence", land.height(Layout.spot("fence").x, Layout.spot("fence").y)), land, camp_store)
+	fence.broke.connect(_on_fence_broke)
 	_spawn = to_global_spawn()
-	_build_lights()
+	lamps.hang(yard.places)
 	_build_stations()
 	for id in SHOP_ZONES:
 		if _zones.has(id):
 			_shop_points.append(zone_position(id))
-	if piece("camp_moss_stall") != null:
-		_shop_points.append(piece("camp_moss_stall").global_position)
 	_build_prompts()
 	_build_quip()
 	_build_records()
-	for feature in FEATURES:
-		feature.attach(self)
-	var trial := root.get_node("CampTrial")
-	trial.lap_started.connect(_lap_bell.bind("lap_started"))
-	trial.lap_finished.connect(_lap_bell.bind("lap_finished"))
-	trial.active_changed.connect(_camp_activity.bind("movement_course"))
-	trial.lap_finished.connect(func(): game.events.activity_done.emit("movement_course", socket("camp_trial_track", "start").origin))
-	var ring := root.get_node_or_null("CampRing")
-	if ring != null:
-		ring.active_changed.connect(_camp_activity.bind("round_arena"))
 
 
 func _camp_activity(active: bool, id: String) -> void:
@@ -668,20 +719,15 @@ func _camp_activity(active: bool, id: String) -> void:
 		audio.camp_activity(id, active)
 
 
-func _lap_bell(kind: String) -> void:
-	var audio = game.audio()
-	if audio != null:
-		audio.play_at(kind, socket("camp_trial_track", "start").origin)
-
-
 func to_global_spawn() -> Vector3:
-	var at := HUB_ORIGIN + Vector3(0.0, 1.2, 0.0)
-	if has_socket("camp_plaza", "spawn"):
-		at = socket("camp_plaza", "spawn").origin + Vector3(0.0, 0.2, 0.0)
-	return at
+	return HUB_ORIGIN + _on_land(Layout.START, 1.1)
 
 
-func _place(stem: String, xf: Transform3D, with_shells := false, key := "") -> Node3D:
+func _on_land(at: Vector2, lift := 0.0) -> Vector3:
+	return Vector3(at.x, land.height(at.x, at.y) + lift, at.y)
+
+
+func place_piece(stem: String, xf: Transform3D) -> Node3D:
 	var path := ModelVariants.path(GLB_DIR + stem + ".glb")
 	var scenes := Recipes._load(path)
 	if scenes.is_empty():
@@ -689,18 +735,11 @@ func _place(stem: String, xf: Transform3D, with_shells := false, key := "") -> N
 		return null
 	var scene: Node = scenes[0]
 	var holder := Node3D.new()
-	holder.name = stem if key == "" else key
+	holder.name = stem
 	root.add_child(holder)
 	holder.transform = xf
 	var body := Recipes._body(holder)
 	Recipes._views(scene, holder, body, Transform3D.IDENTITY)
-	if with_shells:
-		for k in 2:
-			var shell_scenes := Recipes._load(GLB_DIR + "%s_detail%d.glb" % [stem, k + 1])
-			for shell: Node in shell_scenes:
-				for view in Recipes._views(shell, holder, body, Transform3D.IDENTITY):
-					Recipes._range(view, 0.0, SHELL_RANGES[k][0], SHELL_RANGES[k][1])
-				shell.free()
 	var markers := Node3D.new()
 	markers.name = "Sockets"
 	holder.add_child(markers)
@@ -714,101 +753,37 @@ func _place(stem: String, xf: Transform3D, with_shells := false, key := "") -> N
 		markers.add_child(marker)
 		marker.transform = RecipeProps.relative_transform(node, scene)
 	scene.free()
-	if ON_PLAZA.has(stem):
-		Recipes._lift_drawn(holder, Recipes.SURFACE_LAYER_M)
 	if not _pieces.has(stem):
 		_pieces[stem] = holder
 	return holder
 
 
-func _build_ground() -> void:
-	var ground := StaticBody3D.new()
-	ground.name = "CampGround"
-	ground.collision_layer = 0
-	ground.collision_mask = 0
-	ground.set_collision_layer_value(Recipes.WORLD_LAYER, true)
-	root.add_child(ground)
-	var shape := CollisionShape3D.new()
-	var cylinder := CylinderShape3D.new()
-	cylinder.radius = GROUND_R
-	cylinder.height = GROUND_THICK
-	shape.shape = cylinder
-	shape.position.y = -GROUND_THICK * 0.5
-	ground.add_child(shape)
-	var disc := MeshInstance3D.new()
-	disc.name = "SandstoneDisc"
-	disc.mesh = CampCraftMeshes.sandstone_plaza_mesh(GROUND_R, GROUND_THICK, 96)
-	disc.material_override = CampCraftMeshes.sandstone_material()
-	disc.position.y = -GROUND_THICK * 0.5 - Recipes.SURFACE_LAYER_M * 3.0
-	ground.add_child(disc)
-	var chord := TAU * GROUND_R / BERM_SEGMENTS * 1.08
-	for i in BERM_SEGMENTS:
-		var angle := TAU * i / BERM_SEGMENTS
-		var tall := BERM_HEIGHT + BERM_STAGGER_M * float(i % 2)
-		var at := Vector3(sin(angle) * (GROUND_R - BERM_DEPTH * 0.5), tall * 0.5, -cos(angle) * (GROUND_R - BERM_DEPTH * 0.5))
-		var segment := Transform3D(Basis(Vector3.UP, -angle), at)
-		var box := BoxShape3D.new()
-		box.size = Vector3(chord, tall, BERM_DEPTH)
-		var collider := CollisionShape3D.new()
-		collider.shape = box
-		collider.transform = segment
-		ground.add_child(collider)
-	var berm_ring := MeshInstance3D.new()
-	berm_ring.name = "CampBermRing"
-	berm_ring.mesh = CampCraftMeshes.perimeter_berm_mesh(GROUND_R, BERM_SEGMENTS, BERM_HEIGHT, BERM_DEPTH, BERM_STAGGER_M)
-	berm_ring.material_override = CampCraftMeshes.berm_material()
-	ground.add_child(berm_ring)
-
-
 func _place_layout() -> void:
-	_place("camp_plaza", Transform3D.IDENTITY)
-	_place("camp_shortcut", Layout.place(Layout.SHORTCUT_AT, 0.0))
-	var glbs := {"gate": "camp_launch_gate", "lockers": "camp_lockers", "achieve": "camp_trophy_wall",
-		"settings": "camp_settings_console", "skee": "camp_skee_lane", "pet": "camp_pet_pen", "moss": "camp_moss_stall"}
-	for sid in glbs:
-		_place(glbs[sid], Layout.station_pose(sid), glbs[sid] in SHELLED)
-	var jukebox_at := socket("camp_moss_stall", "jukebox")
-	_prop("moss_jukebox", Transform3D(jukebox_at.basis, to_local_point(jukebox_at.origin)), true)
-	var bench := _place("camp_bench", Layout.place(Layout.at(228.0, 18.0), deg_to_rad(48.0)), false, "spil9")
-	_seat(bench)
-	_pieces["spil9"] = bench
-	for tree: Array in Layout.TREES:
-		_prop("cottonwood", Layout.place(Vector3(tree[0], 0.0, tree[1]), deg_to_rad(tree[0] + tree[1])), true)
-	_place("camp_trial_track", Layout.place(Layout.TRIAL_AT, 0.0))
-	_place("camp_sandbox_yard", Layout.place(Layout.SANDBOX_AT, deg_to_rad(90.0)))
-	_place("camp_trial_arch", Layout.place(Layout.TRIAL_AT + Vector3(-16.0, 0.08, 8.0), 0.0))
-	_place("camp_call_box", Layout.place(Layout.SANDBOX_AT + Vector3(17.6, 0.0, -6.0), deg_to_rad(90.0)))
-	var pen: Dictionary = Layout.station("pet")
-	var home: Vector3 = to_local_point(socket("camp_pet_pen", "pet_home").origin) if has_socket("camp_pet_pen", "pet_home") else pen.at * 0.95
-	_pet = _place("camp_pet", Layout.place(home, pen.yaw + Fetch.REST_YAW))
+	for row: Array in [["camp_launch_gate", "gate"], ["camp_lockers", "lockers"], ["camp_moss_stall", "moss"], ["camp_tarp", "moss"],
+			["camp_shift_board", "board"], ["camp_pet_pen", "pen"], ["camp_fire_pit", "fire"], ["camp_table", "table"],
+			["camp_skee_lane", "lane"], ["moss_jukebox", "music"], ["camp_book", "book"], ["camp_radio", "radio"], ["camp_trophies", "trophies"]]:
+		_pieces[row[0]] = yard.places[row[1]]
+	_pieces["spil9"] = yard.places["pen"]
+	var pen: Node3D = yard.places["pen"]
+	var home: Vector3 = to_local_point(socket("camp_pet_pen", "pet_home").origin)
+	_pet = place_piece("camp_pet", Layout.place(home, pen.rotation.y + Fetch.REST_YAW))
 	if _pet != null:
 		_pet.get_node("Collider").free()
-	var toys := ["camp_toy_ball", "camp_toy_wrench", "camp_toy_tire"]
-	for k in toys.size():
-		var at: Vector3 = pen.at * 0.9 + Vector3(2.5 * cos(k * 2.1), 0.0, 2.5 * sin(k * 2.1))
-		if k == 0 and _pet != null:
-			at = home + _pet.basis.z * 1.2
-		var toy := _place(toys[k], Layout.place(at, k * 1.3))
+		var toy := place_piece("camp_toy_ball", Layout.place(home + _pet.basis.z * 1.2, 0.0))
 		if toy != null:
 			toy.get_node("Collider").free()
 			_seat(toy)
-	if _pet != null and piece("camp_toy_ball") != null and has_socket("camp_pet", "mouth"):
-		_fetch = Fetch.new(Layout.place(pen.at, pen.yaw), _pet, piece("camp_toy_ball"))
-	for row: Array in Layout.DRESSING:
-		var p: Vector3 = Layout.at(row[1], row[2])
-		_place(row[0], Layout.place(p, Layout.yaw_to_centre(p.x, p.z) + deg_to_rad(row[3])))
-	var camp_fx := WorldFxAnchor.make("camp")
-	if camp_fx != null:
-		camp_fx.name = "CampFireFx"
-		root.add_child(camp_fx)
-		if has_socket("camp_fire_pit", "light_0"):
-			camp_fx.position = to_local_point(socket("camp_fire_pit", "light_0").origin)
-		elif _pieces.has("camp_fire_pit"):
-			camp_fx.position = (_pieces["camp_fire_pit"] as Node3D).position + Vector3(0.0, 0.5, 0.0)
+			if has_socket("camp_pet", "mouth"):
+				_fetch = Fetch.new(pen.transform, _pet, toy)
+	for row: Array in [["camp", "CampFireFx", "fire", "fire"], ["camp_generator", "CampGeneratorFx", "generator", "smoke"]]:
+		var fx := WorldFxAnchor.make(row[0])
+		fx.name = row[1]
+		root.add_child(fx)
+		fx.position = yard.point(row[2], row[3])
 
 
 func _seat(holder: Node3D) -> void:
-	if holder == null or not _pieces.has("camp_plaza"):
+	if holder == null:
 		return
 	var foot := INF
 	for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
@@ -819,104 +794,30 @@ func _seat(holder: Node3D) -> void:
 		holder.position.y += top - foot
 
 
+# The height of the ground there, in Camp's own metres.
 func plaza_top(at: Vector2) -> float:
-	var top := -INF
-	var plaza: Node3D = _pieces["camp_plaza"]
-	for shape: CollisionShape3D in plaza.find_children("*", "CollisionShape3D", true, false):
-		var poly := shape.shape as ConcavePolygonShape3D
-		if poly == null:
-			continue
-		var xf := plaza.transform * (shape.get_parent() as Node3D).transform * shape.transform
-		var faces := poly.get_faces()
-		for i in range(0, faces.size(), 3):
-			var a := xf * faces[i]
-			var b := xf * faces[i + 1]
-			var c := xf * faces[i + 2]
-			var hit = Geometry3D.ray_intersects_triangle(Vector3(at.x, 100.0, at.y), Vector3.DOWN, a, b, c)
-			if hit != null:
-				top = maxf(top, (hit as Vector3).y)
-	return top
+	return land.height(at.x, at.y)
 
 
 func to_local_point(global_point: Vector3) -> Vector3:
 	return global_point - HUB_ORIGIN
 
 
-func _prop(key: String, xf: Transform3D, solid: bool) -> void:
-	var holder := Node3D.new()
-	holder.name = "Prop_" + key
-	root.add_child(holder)
-	holder.transform = xf
-	var views := RecipeProps.base(key, holder, Transform3D.IDENTITY)
-	RecipeProps.shells(key, holder, Transform3D.IDENTITY)
-	if solid and not views.is_empty():
-		var hull := solid_hull(views[0] as MeshInstance3D)
-		if hull != null:
-			var body := Recipes._body(holder)
-			var shape := CollisionShape3D.new()
-			shape.shape = hull
-			body.add_child(shape)
-	_pieces[key] = holder
-
-
-static func solid_hull(view: MeshInstance3D) -> ConvexPolygonShape3D:
-	if view == null or view.mesh == null:
-		return null
-	var tris := PackedVector3Array()
-	for v in view.mesh.get_faces():
-		tris.append(view.transform * v)
-	return Recipes._band_hull(tris, -INF, SOLID_TOP_M)
-
-
-func _build_lights() -> void:
-	for stem in LIGHTS:
-		var row: Array = LIGHTS[stem]
-		var kind: Dictionary = LIGHT_KINDS[row[1]]
-		for holder: Node3D in root.get_children().filter(func(n): return n.name.begins_with(stem) and n is Node3D):
-			for socket_name: String in row[0]:
-				var marker := holder.get_node_or_null("Sockets/" + socket_name) as Node3D
-				if marker != null:
-					_light(holder, "Light_" + socket_name, marker.global_position, kind)
-
-
-func _light(holder: Node3D, label: String, at: Vector3, kind: Dictionary) -> void:
-	if light_count >= MAX_LIGHTS:
-		return
-	var light := OmniLight3D.new()
-	light.name = label
-	light.light_color = kind.color
-	light.light_energy = kind.energy
-	light.omni_range = kind.range
-	light.omni_attenuation = 1.2
-	light.shadow_enabled = false
-	holder.add_child(light)
-	light.global_transform = Transform3D(Basis.IDENTITY, at)
-	light_count += 1
-
-
 func _build_stations() -> void:
 	var screens = game.screens
 	var lift := Vector3(0.0, 0.0, 0.0)
-	_station("gate", "camp_launch_gate", "launch_trigger", "Launch", "key_space", 3.0, lift, func(): game.launch_from_gate())
+	_station("gate", "camp_launch_gate", "launch_trigger", "Launch", "key_space", 3.0, lift, func(): game.launch_from_gate(true))
 	_station("lockers", "camp_lockers", "interact", "Customize", "key_c", ZONE_RADIUS, lift, func(): screens.walk_customize())
-	add_station("spil9", piece("spil9").global_position + lift, "SPIL-9 bench", "key_m", ZONE_RADIUS, screens.walk_companion)
-	_station("settings", "camp_settings_console", "interact", "Settings", "key_s", ZONE_RADIUS, lift, func(): screens.toggle_settings())
-	_station("achieve", "camp_trophy_wall", "interact", "Trophy wall", "key_a", ZONE_RADIUS, lift, func(): screens.toggle_achievements())
+	add_station("spil9", socket("camp_pet_pen", "bench").origin, "SPIL-9 bench", "key_m", ZONE_RADIUS, screens.walk_companion)
 	var cabinet: Node3D = _pieces.get("moss_jukebox")
 	if cabinet != null:
 		add_station("jukebox", cabinet.global_position + Vector3(0.0, 1.0, 0.0), "Jukebox", "key_j", 3.0, func(): screens.toggle_jukebox())
-	var console: Node3D = _pieces.get("camp_settings_console")
-	if console != null:
-		add_station("radio", console.global_transform * Vector3(-2.6, 1.0, -0.8), "Radio", "key_r", 3.0, func(): screens.toggle_radio())
-	var board: Node3D = _pieces.get("camp_shift_board")
-	if board != null:
-		add_station("dispatch", board.global_position + Vector3(0.0, 1.0, 0.0), "Work orders", "interact", 3.5, screens.toggle_work_orders)
-	var tarp: Node3D = _pieces.get("camp_tarp")
-	if tarp != null:
-		add_station("logbook", tarp.global_position + Vector3(0.0, 1.0, 0.0), "Logbook", "key_l", 3.5, func(): screens.toggle_logbook())
-	var pen: Node3D = _pieces.get("camp_pet_pen")
-	if pen != null and _fetch != null:
-		add_station("pet", pen.global_transform * Vector3(0.0, 1.0, 1.0), "Throw ball", "interact", 8.7, _throw_ball)
+	add_station("logbook", socket("camp_moss_stall", "interact").origin, "Logbook", "key_l", 3.0, func(): screens.toggle_logbook())
+	add_station("achieve", socket("camp_trophies", "interact").origin, "Trophy wall", "interact", ZONE_RADIUS, func(): screens.toggle_achievements())
+	add_station("radio", socket("camp_radio", "interact").origin, "Radio", "key_r", ZONE_RADIUS, func(): screens.toggle_radio())
+	add_station("dispatch", socket("camp_shift_board", "interact").origin, "Work orders", "interact", 3.5, screens.toggle_work_orders)
+	if _fetch != null:
+		add_station("pet", socket("camp_pet_pen", "interact").origin, "Throw ball", "interact", 6.0, _throw_ball)
 		_zones["pet"]["enter"] = _pet_react
 
 
@@ -1069,7 +970,7 @@ func _pet_react() -> void:
 	pet_reactions += 1
 	if is_instance_valid(root) and _motion_enabled():
 		FxLibrary.burst(root, "brass_spark", _pet.global_position + Vector3.UP * 0.8, 8, Palette.BRASS)
-		FxLibrary.burst(root, "steam_puff", _pet.global_position + Vector3.UP * 0.2, 4)
+		puff(root.to_local(_pet.global_position) + Vector3.UP * 0.2, 4, Breath.DUST)
 	var audio = game.audio()
 	if audio != null:
 		audio.chirp("primer_set")
@@ -1078,7 +979,7 @@ func _pet_react() -> void:
 func _stand_crew() -> void:
 	var flying = game.gate_pilot() if game.has_method("gate_pilot") else null
 	var classes: Array = game.flow.classes if game.flow != null else []
-	for i in mini(classes.size(), CREW_SPOTS.size()):
+	for i in mini(classes.size(), Layout.SEATS.size()):
 		var def = classes[i]
 		var stands: bool = def != flying and game.pilot_unlocked(def) and not LoreRows.camp_quip(String(def.id)).is_empty()
 		var figure: Node3D = _crew.get(String(def.id))
@@ -1087,7 +988,13 @@ func _stand_crew() -> void:
 		if figure != null:
 			figure.visible = stands
 			_zones["crew_" + String(def.id)]["area"].set_deferred("monitoring", stands)
-			_face_fire(figure)
+		# Whoever is not home yet has a cup waiting on their empty seat.
+		var home: bool = game.pilot_unlocked(def)
+		yard.cups[i].position = to_local_in("camp_table", ("cup_%d" if home else "seat_%d") % i)
+
+
+func to_local_in(id: String, socket_name: String) -> Vector3:
+	return _pieces[id].global_transform.affine_inverse() * socket(id, socket_name).origin
 
 
 func crew_standing() -> Array:
@@ -1098,24 +1005,28 @@ func crew_figure(class_id: String) -> Node3D:
 	return _crew.get(class_id)
 
 
-func crew_spot(index: int) -> Vector3:
-	var spot: Array = CREW_SPOTS[index]
-	return Layout.at(spot[0], spot[1])
+# Gives one of them a seat elsewhere in the yard, or without one their own at the table again.
+func seat_crew(class_id: String, at = null) -> void:
+	var figure: Node3D = _crew.get(class_id)
+	if figure == null:
+		return
+	figure.transform = at if at != null else yard.seat(class_id, int(figure.get_meta("crew_index")))
+	(_zones["crew_" + class_id]["area"] as Area3D).global_position = figure.global_position
 
 
 func _build_figure(def, index: int) -> Node3D:
+	var id := String(def.id)
 	var holder := Node3D.new()
-	holder.name = "Crew_" + String(def.id)
+	holder.name = "Crew_" + id
 	root.add_child(holder)
-	var at := crew_spot(index)
-	var fire := Layout.at(CREW_FIRE[0], CREW_FIRE[1])
-	holder.transform = Layout.place(at, Layout.yaw_to_centre(at.x - fire.x, at.z - fire.z) + PI)
+	holder.transform = yard.seat(id, index)
 	var pod := Node3D.new()
 	pod.name = "Pod"
 	pod.scale = Vector3.ONE * CREW_SCALE
+	pod.position.y = EndingStage.SIT_DEPTH * CREW_SCALE
 	holder.add_child(pod)
 	var painter := HeroAssets.new()
-	var fitted: Dictionary = painter.fit_pilot_into(pod, String(def.id), def.color)
+	var fitted: Dictionary = painter.fit_pilot_into(pod, id, def.color)
 	painter.free()
 	if fitted.is_empty():
 		holder.queue_free()
@@ -1125,42 +1036,43 @@ func _build_figure(def, index: int) -> Node3D:
 		animator.stop()
 		for skeleton: Skeleton3D in fitted.pilot.find_children("*", "Skeleton3D", true, false):
 			skeleton.reset_bone_poses()
-		if animator.has_animation(CREW_IDLE_CLIP):
-			animator.play(CREW_IDLE_CLIP)
-			animator.seek(fmod(CREW_OFFSET_S * index, animator.current_animation_length), true)
-	var glance_script := load("res://src/presentation/pilot_glance.gd") as GDScript
-	var glance = glance_script.seat(fitted.pilot, String(def.id)) if glance_script != null else null
-	if glance != null:
-		holder.set_meta("glance", glance)
 	for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
 		view.visibility_range_end = CREW_FADE_M
 		view.visibility_range_end_margin = CREW_FADE_MARGIN_M
 		view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	holder.set_meta("animator", animator)
-	holder.set_meta("rest_yaw", holder.rotation.y)
+	holder.set_meta("sitter", HeroAssets.sit(fitted.pilot, id, index))
 	holder.set_meta("crew_index", index)
-	_stand_on_plaza(holder)
-	_pastimes.equip(holder, String(def.id), CREW_FADE_M, maxf(0.0, plaza_top(Vector2(at.x, at.z))))
-	holder.set_meta("base_y", holder.position.y)
-	_crew[String(def.id)] = holder
-	add_zone("crew_" + String(def.id), holder.global_position + Vector3.UP, CREW_ZONE_M, _quip_from.bind(String(def.id)))
+	_crew[id] = holder
+	add_zone("crew_" + id, holder.global_position, CREW_ZONE_M)
 	return holder
 
 
-func _stand_on_plaza(holder: Node3D) -> void:
-	var to_hub := root.global_transform.affine_inverse()
-	var foot := INF
-	for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
-		if view.mesh != null:
-			foot = minf(foot, (to_hub * view.global_transform * view.mesh.get_aabb()).position.y)
-	var top := plaza_top(Vector2(holder.position.x, holder.position.z)) if _pieces.has("camp_plaza") else -INF
-	if foot < INF:
-		holder.position.y += (top if top > -INF else 0.0) - foot
+# At one table everybody hears the ball come: the nearest who has not spoken yet does, and the others wait their turn.
+func _let_one_speak() -> void:
+	var here := to_local_point(ball.shown_position())
+	var nearest := ""
+	for id: String in _crew:
+		if not _quipped.has(id) and inside("crew_" + id) and (nearest == "" or
+				here.distance_squared_to(_crew[id].position) < here.distance_squared_to(_crew[nearest].position)):
+			nearest = id
+	if nearest != "":
+		_quip_from(nearest)
+
+
+# What somebody of the crew has to say on this walk instead of anything else. Without words they keep silent.
+func ask(class_id: String, row_id: String, words: String) -> void:
+	_asks[class_id] = [row_id, words]
 
 
 func _quip_from(class_id: String) -> void:
 	var figure: Node3D = _crew.get(class_id)
 	if not walking or figure == null or not figure.visible or _quipped.has(class_id):
+		return
+	if _asks.has(class_id):
+		_quipped[class_id] = true
+		if _asks[class_id][1] != "":
+			_speak(String(LoreRows.camp_quip(class_id)["speaker"]), _asks[class_id][0], _asks[class_id][1])
 		return
 	var flying_def = game.gate_pilot() if game != null and game.has_method("gate_pilot") else null
 	var flying_id := String(flying_def.id) if flying_def != null else ""
@@ -1168,9 +1080,9 @@ func _quip_from(class_id: String) -> void:
 	var pair_blocked: bool = _pair_played_this_walk or (game != null and game.get("bot_driven") == true)
 	var pages := _journal_pages()
 	var beat := PilotStory.pick_camp_beat(flying_id, class_id, crew_standing(), camp_store, codex, pages, walks, pair_blocked)
+	_quipped[class_id] = true
 	if beat.is_empty():
 		return
-	_quipped[class_id] = true
 	if bool(beat.get("consumes_pair_budget", false)):
 		_pair_played_this_walk = true
 		var cid := String(beat.get("codex_id", ""))
@@ -1186,11 +1098,14 @@ func _quip_from(class_id: String) -> void:
 		var second: Dictionary = lines[1]
 		var reply_who := String(LoreRows.SPEAKERS.get(String(second["speaker"]), String(second["speaker"])))
 		words = "%s\n%s: %s" % [String(lines[0]["text"]), reply_who, String(second["text"])]
+	_speak(speaker, String(beat["id"]), words)
+
+
+func _speak(speaker: String, row_id: String, words: String) -> void:
 	var audio = game.audio() if game != null and game.has_method("audio") else null
 	var voice_s: float = audio.call_in("camp_quip", speaker, words) if audio != null else 0.0
 	_show_quip(speaker, words, voice_s)
-	_face_ball(figure)
-	pilot_quipped.emit(speaker, String(beat["id"]), words)
+	pilot_quipped.emit(speaker, row_id, words)
 
 
 var _cached_journal_pages: Array = []
@@ -1207,33 +1122,6 @@ func _journal_pages() -> Array:
 	else:
 		_cached_journal_pages = ScrapbookStore.new(dir).summaries()
 	return _cached_journal_pages
-
-
-func _face_ball(figure: Node3D) -> void:
-	var to_ball: Vector3 = root.global_basis.inverse() * (ball.ball_position() - figure.global_position)
-	if Vector2(to_ball.x, to_ball.z).length() > 0.01:
-		var heading := atan2(-to_ball.x, -to_ball.z)
-		_turn(figure).tween_property(figure, "rotation:y", figure.rotation.y + angle_difference(figure.rotation.y, heading), 0.25) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	var animator = figure.get_meta("animator") if figure.has_meta("animator") else null
-	if animator is AnimationPlayer and (animator as AnimationPlayer).has_animation(CREW_TALK_CLIP):
-		(animator as AnimationPlayer).play(CREW_TALK_CLIP)
-		if (animator as AnimationPlayer).has_animation(CREW_IDLE_CLIP):
-			(animator as AnimationPlayer).queue(CREW_IDLE_CLIP)
-
-
-func _face_fire(figure: Node3D) -> void:
-	_turn(figure).kill()
-	figure.rotation.y = float(figure.get_meta("rest_yaw", figure.rotation.y))
-
-
-func _turn(figure: Node3D) -> Tween:
-	var last = figure.get_meta("turn") if figure.has_meta("turn") else null
-	if last is Tween and (last as Tween).is_valid():
-		(last as Tween).kill()
-	var turn := figure.create_tween()
-	figure.set_meta("turn", turn)
-	return turn
 
 
 func _build_quip() -> void:
@@ -1336,6 +1224,13 @@ func found_b_sides() -> Array:
 
 func shelved_records() -> Array:
 	return _shelved.duplicate()
+
+
+# The shelves fill with the share of all deeds that are done, the first one at once.
+func _shelve_trophies() -> void:
+	var shown := ceili(game.deeds_share() * yard.trophies.size())
+	for k in yard.trophies.size():
+		yard.trophies[k].visible = k < shown
 
 
 func _shelve_records() -> void:

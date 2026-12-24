@@ -18,32 +18,40 @@ const ENDING_LOG_3 := [
 ]
 
 const ROWS := [
-	{"id": 1, "name": "Spillway Works", "boss": "brindle", "final": false, "scenery": "spillway_scenery", "world_one_rules": true, "ending_log": ENDING_LOG_1, "hotwire_cap": 1, "panel_drop": {"chance": 0.32, "pity": 0.06}},
-	{"id": 2, "name": "The Dig", "boss": "waking", "final": false, "scenery": "dig_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_2, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_keep_time_keys": ["energy", "exposure", "saturation", "fill", "sun_energy", "sun_color", "ambient", "grade"], "park_proto_variants": true},
-	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_dusk_sun_color": Color("f0b478")},
+	{"id": 1, "name": "Spillway Works", "boss": "brindle", "final": false, "scenery": "spillway_scenery", "world_one_rules": true, "sign": "steel", "ending_log": ENDING_LOG_1, "hotwire_cap": 1, "panel_drop": {"chance": 0.32, "pity": 0.06}},
+	{"id": 2, "name": "The Dig", "boss": "waking", "final": false, "scenery": "dig_scenery", "world_one_rules": false, "sign": "boards", "ending_log": ENDING_LOG_2, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_keep_time_keys": ["energy", "exposure", "saturation", "fill", "sun_energy", "sun_color", "ambient", "grade"], "park_proto_variants": true},
+	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "sign": "pennant", "wind": Vector3(110, 0, -30), "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_dusk_sun_color": Color("f0b478")},
 ]
 
 const BOSSES := {
 	"brindle": {"name": "Admiral Brindle", "title": "SPILLWAY RECLAIMED", "script": "res://src/boss/boss.gd", "big_hit": 1.5, "kind": "brindle", "music": "brindle",
-		"built": true, "card_icon": "fac_fleet", "card_event_tint": true,
-		"victory": "Back on the crew's books, kettle and all.", "epitaph": "Brindle, crane parked over the Slag Bowl. Anchors accounted for."},
+		"built": true, "bar": {"closed": true}, "card_icon": "fac_fleet", "card_event_tint": true, "help_lines": 4, "help_beside_fire": true,
+		"victory": "Back on the crew's books, kettle and all.", "epitaph": "The crane's stopped and we've hung the ham on it."},
 	"waking": {"name": "The Waking", "title": "THE WAKING STILLED", "script": "res://src/boss/waking.gd", "big_hit": 1.6, "kind": "waking", "music": "waking",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
-		"obj_closed": "Break the Waking's plates", "obj_open": "Smash the Waking's core",
-		"victory": "The Waking is stilled.", "epitaph": "The Waking, stilled in the Dig. Fallen floors await pit inspection."},
+		"bar": {"closed": true}, "obj_closed": "Slam a leaf", "obj_open": "Slam a leaf",
+		"victory": "The Waking is stilled.", "epitaph": "Don't slam anything, the big one's only just nodded off."},
 	"mind": {"name": "The Mind", "title": "THE MIND QUIETED", "script": "res://src/boss/mind.gd", "big_hit": 1.6, "kind": "mind", "music": "mind",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
-		"obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
-		"victory": "The Mind is quiet.", "stamp": "HIRED", "finale_lift_semitones": 2,
-		"epitaph": "The Mind, quieted in the Highdraft. Glove set by the empty place."},
+		"bar": {"closed": true}, "obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
+		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
+		"epitaph": "Quarter past nothing by the big clock, second pot on."},
 }
 
-const ENDING_PARK_SPOTS := {
-	"park_dam": {"spot": Vector2(0.0, 445.0), "fwd": Vector3(0.0, 0.0, 1.0)},
-	"park_flume": {"spot": Vector2(180.0, 460.0), "fwd": Vector3(90.0, 0.0, 50.0)},
-	"park_pit": {"spot": Vector2(0.0, 145.0), "fwd": Vector3(0.0, 0.0, 1.0)},
-	"park_sinkhole": {"spot": Vector2(0.0, 210.0), "fwd": Vector3(0.0, 0.0, 1.0)},
+# Worlds no run reaches yet, and their fights. Whoever lists the worlds does not see them; whoever asks for one by number does.
+const HELD_ROWS := [
+	{"id": 4, "name": "The Embers", "boss": "great", "final": true, "scenery": "", "world_one_rules": false, "ending_log": [], "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
+]
+# Its script comes with the table that has the stages (game.gd). Nothing is written over its end and no band plays it off. "pack": the band that plays, instead of the one of "music".
+const HELD_BOSSES := {
+	"great": {"name": "The Great Ball", "title": "", "big_hit": 1.6, "kind": "great",
+		"music": "mind", "pack": "2-2", "built": false, "bar": {"closed": true}, "quiet_end": true, "victory": "", "epitaph": "The great ball, up on the edge and at rest."},
 }
+
+# How the bar of a begun fight leaves the screen: the ball farther than `leave_m` from the machine's home
+# for `leave_s`; within `back_m` it counts as back. In a closed arena only the end of the fight takes it.
+# A boss's or a stage's own row says otherwise under "bar".
+const FIGHT_BAR := {"closed": false, "leave_m": 160.0, "back_m": 145.0, "leave_s": 10.0}
 
 const DEFAULT_LOOK_KEY := "spillway"
 
@@ -78,6 +86,11 @@ const LOOK_CONTRAST := {
 }
 
 
+# The phase in which a boss's band leaves the stage, or 0.
+static func boss_quiet_phase(boss_id: String) -> int:
+	return int(BOSSES.get(boss_id, {}).get("quiet_phase", 0))
+
+
 static func boss_finale_lift(boss_id: String) -> int:
 	return int(BOSSES.get(boss_id, {}).get("finale_lift_semitones", 0))
 
@@ -93,15 +106,46 @@ const ENDING := {
 		"Moss has a needle through my glove. Says supper won't mend it.",
 		"Tally laid the three leaves beside the repair sheet. The torn edges fit.",
 	],
+	# The pilot who has to be home for each closing line to be true, or "" for any run.
+	"close_about": ["", "tally"],
+	# What the table turns to as each line is read, by node name; "" for nothing in particular. "empty"
+	# is for the line about the place nobody filled.
+	"log_to": {1: ["Drum", "FloodMarks"], 2: ["", "LampRack"], 3: ["Washer", ""]},
+	"close_to": ["MindAtTable", "Person_tally"],
+	"empty_to": "EmptyPlace",
 	"sign": "Return trip entered. We filled in the time ourselves. Filed by the bay crew.",
-	"free_roll": {"seconds": 60.0, "skippable": true, "blocking": false},
+	"free_roll": {"skippable": true, "blocking": false},
 }
 
+# ENDING.close_to for line `slot` of ending_close(home). With `home` empty, the slot after the last line
+# gives ENDING.empty_to. Any other slot gives "".
+static func ending_close_to(home: Array, slot: int) -> String:
+	var lines := ending_close(home)
+	if slot >= 0 and slot < lines.size():
+		return String(ENDING.close_to[ENDING.close.find(lines[slot])])
+	return String(ENDING.empty_to) if home.is_empty() and slot == lines.size() else ""
+
+
+# The closing lines that match the table.
+static func ending_close(home: Array) -> Array[String]:
+	var lines: Array[String] = []
+	for i in ENDING.close.size():
+		var about := String(ENDING.close_about[i])
+		if about == "" or about in home:
+			lines.append(String(ENDING.close[i]))
+	return lines
+
+
 static func row(world: int) -> Dictionary:
-	for r in ROWS:
+	for r in ROWS + HELD_ROWS:
 		if int(r["id"]) == world:
 			return r
 	return {}
+
+
+# A world whose log is there and empty: after its fight nothing is told, neither pictures nor lines.
+static func ends_untold(world: int) -> bool:
+	return row(world).get("ending_log") == []
 
 
 static func is_final(world: int) -> bool:
@@ -141,7 +185,7 @@ static func boss_of(world: int) -> Dictionary:
 	var r := row(world)
 	if r.is_empty():
 		return {}
-	return BOSSES.get(String(r["boss"]), {})
+	return BOSSES.get(String(r["boss"]), HELD_BOSSES.get(String(r["boss"]), {}))
 
 
 static func world_of(defs: Array, stage: int) -> int:

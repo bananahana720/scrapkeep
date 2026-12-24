@@ -44,7 +44,6 @@ const VERBS := {
 		"actions": {"cl_active": {"keys": [KEY_F], "pad": JOY_BUTTON_DPAD_DOWN}}},
 }
 const EXTRA_ACTIONS := {
-	"cl_retry": {"keys": [KEY_R], "pad": JOY_BUTTON_RIGHT_SHOULDER},
 	"cl_pause": {"keys": [KEY_P, KEY_ESCAPE], "pad": JOY_BUTTON_START},
 	"cl_consumable": {"keys": [KEY_C]},
 	"cl_radio_next": {"keys": [KEY_PERIOD]},
@@ -79,7 +78,6 @@ const DISPLAY_NAMES := {
 	"cl_bay_1": "Slot 1",
 	"cl_bay_2": "Slot 2",
 	"cl_bay_3": "Slot 3",
-	"cl_retry": "New run",
 	"cl_pause": "Pause",
 	"cl_consumable": "Item",
 	"cl_radio_next": "Next station",
@@ -144,6 +142,14 @@ static func step_consumable_pad_state(l3_down: bool, r3_down: bool) -> bool:
 	_consumable_pad_down = false
 	_consumable_pad_chord_used = false
 	return fired
+
+
+# The pocket key right now, keyboard or pad. The pad half reads what consumable_just_pressed
+# last saw, so call that first in the same tick.
+static func consumable_down() -> bool:
+	if InputMap.has_action(CONSUMABLE_ACTION) and Input.is_action_pressed(CONSUMABLE_ACTION):
+		return true
+	return _consumable_pad_down and not _consumable_pad_chord_used
 
 
 static func consumable_just_pressed() -> bool:

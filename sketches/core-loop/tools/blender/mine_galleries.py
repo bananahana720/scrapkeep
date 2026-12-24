@@ -12,6 +12,7 @@ import sys
 
 import bmesh
 from mathutils import Vector
+from mathutils.geometry import intersect_point_quad_2d
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common
@@ -101,6 +102,12 @@ SINK = {
         ((365, 742, 44), (579, 629, 36)),
     ],
     "hoist": (382, 153, 166, 72, (-74, 74)),
+    # From where to where along the rail, in metres, anybody under the cave's roof sees it (mine_gallery.gd has the same
+    # numbers for the carts), and which of the bays' lamps. The rest is a part of its own.
+    "in_sight_m": [(63, 506), (959, 1412), (1523, 1679)],
+    "bays_in_sight": (1, 2, 3, 5, 6),
+    # Over the land outside the cave no rock hides the end of this lamp's cable.
+    "bays_outside": (1,),
     "bays": [
         (-608, -676),
         (-514, -629),
@@ -119,6 +126,10 @@ SINK = {
         (-425, -569, 92, 56),
         (484, 22, 72, 78),
         (-362, 319, 72, 63),
+        # Narrow chimneys (no width: the one plate overhead) light the drop, the lamp road and the tube mouth.
+        (-246, -614, 0, 0),
+        (-188, -456, 0, 0),
+        (0, -355, 0, 0),
     ],
     "drifts": [
         (-634, -704),
@@ -186,6 +197,7 @@ def salt(rock, rng, points, tint, gain=1):
 def vault(rock, floor, vents, beds, rng):
     """Broken plies around open skylights, with a wall of slumped beds beyond the arena."""
     rows = []
+    chimneys = {}
     for j in range(43):
         row = []
         for i in range(43):
@@ -202,7 +214,16 @@ def vault(rock, floor, vents, beds, rng):
             if i and j:
                 corners = [rows[-1][i - 1], rows[-1][i], row[i], row[i - 1]]
                 mid = sum((v.co for v in corners), Vector()) * 0.25
-                if not any(((mid.x - a) / w) ** 2 + ((mid.y + b) / d) ** 2 < 1 for a, b, w, d in vents):
+                flat = [c.co.xy for c in corners]
+                over = [
+                    (a, b)
+                    for a, b, w, _ in vents
+                    if w == 0 and intersect_point_quad_2d(Vector((a, -b)), *flat)
+                ]
+                if over:
+                    chimneys.update(dict.fromkeys(corners, over[0]))
+                    rng.choice(beds), rng.uniform(0.79, 1.03)  # keep the draws of the plate that is not laid
+                elif not any(w and ((mid.x - a) / w) ** 2 + ((mid.y + b) / d) ** 2 < 1 for a, b, w, d in vents):
                     salt(rock, rng, corners, rng.choice(beds))
         rows.append(row)
     # Build a separate succession of shelves down the outer wall and up the chimneys.
@@ -211,6 +232,7 @@ def vault(rock, floor, vents, beds, rng):
             rock.bm.verts.remove(v)
     edges = [e.link_loops[0] for e in rock.bm.edges if e.is_boundary]
     profile = {}
+    spare = Random(355)  # chimney walls draw apart, so cutting one moves nothing else in the gallery
     for e in edges:
         v = e.vert
         x, y, h = v.co
@@ -230,16 +252,22 @@ def vault(rock, floor, vents, beds, rng):
         else:
             offsets = [(0, 0), (-6, 0.11), (-8, 0.24), (9, 0.29), (16, 0.68), (31, 1.0)]
             a, b, _, _ = min(vents, key=lambda u: hypot(x - u[0], y + u[1]))
+            if v in chimneys:
+                # A chimney is seen only from far below: three rock courses, inside the vault's triangle budget.
+                offsets = [(0, 0), (5, 0.11), (12, 0.29), (31, 1.0)]  # never leans in over the daylight
+                a, b = chimneys[v]
             outward = Vector((x - a, y + b, 0)).normalized()
             drop = 87
+        draw = spare if v in chimneys else rng
         profile[v] = [v]
         for inset, frac in offsets[1:]:
-            p = v.co + outward * (inset + rng.uniform(-5, 5)) + UP * (drop * frac + rng.uniform(-5, 6))
+            p = v.co + outward * (inset + draw.uniform(-5, 5)) + UP * (drop * frac + draw.uniform(-5, 6))
             profile[v].append(rock.bm.verts.new(p))
     for e in edges:
         a, b = profile[e.vert], profile[e.link_loop_next.vert]
+        draw = spare if e.vert in chimneys else rng
         for i in range(1, len(a)):
-            salt(rock, rng, [b[i - 1], a[i - 1], a[i], b[i]], beds[(3 * i + rng.randrange(3)) % len(beds)])
+            salt(rock, draw, [b[i - 1], a[i - 1], a[i], b[i]], beds[(3 * i + draw.randrange(3)) % len(beds)])
     bmesh.ops.triangulate(rock.bm, faces=rock.bm.faces[:], quad_method="FIXED")
 
 
@@ -266,8 +294,45 @@ def buttress(rock, rng, root, foot, width, beds):
     salt(rock, rng, base, beds[-1])
 
 
+def _hanging_column_cluster(rock, rng, cap_pt, drop_len, width, beds):
+    """Tightly packed hanging 5- and 6-sided basalt columns grown down from the ceiling vault."""
+    # Build concentric rings of tightly packed prismatic shafts, tall in center, stepped shorter outward.
+    hex_dx = width * 0.24
+    hex_dz = hex_dx * 0.8660254
+    slots = []
+    for iz in range(-2, 3):
+        off = hex_dx * 0.5 if (iz % 2) else 0.0
+        for ix in range(-2, 3):
+            ox = ix * hex_dx + off
+            oz = iz * hex_dz
+            dist = hypot(ox, oz) / max(0.5, width * 0.56)
+            if dist <= 1.02:
+                slots.append((ox, oz, dist))
+    for ox, oz, dist in slots:
+        sides = 5 if rng.random() < 0.28 else 6
+        rad = hex_dx * rng.uniform(0.52, 0.59)
+        ang0 = rng.uniform(0.0, tau)
+        col_drop = drop_len * max(0.14, (max(0.0, 1.0 - dist * dist) ** 1.35)) * rng.uniform(0.76, 1.12)
+        top_z = cap_pt.z + 6.0
+        bot_z = cap_pt.z - col_drop
+        mid_z = top_z - (top_z - bot_z) * rng.uniform(0.45, 0.72)
+        tilt_x = rng.uniform(-0.14, 0.14)
+        tilt_y = rng.uniform(-0.14, 0.14)
+        tint = beds[rng.randrange(len(beds))]
+        poly = [(cos(ang0 + k * tau / sides) * rad, sin(ang0 + k * tau / sides) * rad) for k in range(sides)]
+        r_top = [rock.bm.verts.new(Vector((cap_pt.x + ox + px * 1.08, cap_pt.y + oz + py * 1.08, top_z))) for px, py in poly]
+        r_mid = [rock.bm.verts.new(Vector((cap_pt.x + ox + px, cap_pt.y + oz + py, mid_z))) for px, py in poly]
+        r_bot = [rock.bm.verts.new(Vector((cap_pt.x + ox + px * 0.94, cap_pt.y + oz + py * 0.94, bot_z + px * tilt_x + py * tilt_y))) for px, py in poly]
+        for k in range(sides):
+            k1 = (k + 1) % sides
+            salt(rock, rng, [r_top[k], r_top[k1], r_mid[k1], r_mid[k]], tint, 1.0)
+            salt(rock, rng, [r_mid[k], r_mid[k1], r_bot[k1], r_bot[k]], tint, 0.88)
+        salt(rock, rng, r_bot, beds[-1], 0.82)
+        salt(rock, rng, r_top[::-1], beds[0], 0.75)
+
+
 def seam(rock, floor, ceiling, rng, roots, beds, glows, holder):
-    """Grow dense fans off real contacts. A spill socket sits amongst the fractured blue tips."""
+    """Grow dense fans off real contacts. For basalt, build tightly packed hanging column clusters."""
     for i, (x, z) in enumerate(roots):
         # Find the rim if the line goes through a skylight.
         for j in range(55):
@@ -289,6 +354,15 @@ def seam(rock, floor, ceiling, rng, roots, beds, glows, holder):
         foot = start + UP * rng.uniform(10, 22)
         foot.z = min(foot.z, top.z - 10)
         cap = top + UP * 19
+        if beds == BASALT:
+            # Hanging packed basalt column clusters grown from the ceiling, never lonely bulbous lumps.
+            drop_len = max(24.0, (cap.z - foot.z) * rng.uniform(0.75, 1.05))
+            _hanging_column_cluster(rock, rng, cap, drop_len, w * 1.15, beds)
+            n = foot + site(-0.07, -0.35, 0.06) * w
+            glows.append((n + site(-2, -6, -6), w * 2.4))
+            if i % 3 != 2:
+                common.empty("OreLode_%02d" % i, n - UP * 6, holder)
+            continue
         buttress(rock, rng, cap, foot, w, beds)
         for k in range(2):
             side = site((-1 if k else 1) * 0.79, rng.uniform(-0.5, 0.52), 0.12) * w
@@ -320,7 +394,7 @@ def spline(points, divisions):
     return out
 
 
-def track(steel, path, normals, loop, blue_bus=True):
+def track(steel, path, normals, loop, blue_bus=True, only=None):
     sections = []
     # The paired lips carry the trolley. In the Pit a blue bus runs along each outside edge;
     # in the Sinkhole it stays plain weathered iron (F162).
@@ -338,9 +412,14 @@ def track(steel, path, normals, loop, blue_bus=True):
         (-0.68, -0.25),
         (-1.28, -0.25),
     ]
-    for p, n in zip(path, normals):
-        sections.append([steel.bm.verts.new(p + n * x + UP * z) for x, z in cross])
+    # `only` holds the stretches to build, each named after its later end.
+    count = len(path)
+    for i, (p, n) in enumerate(zip(path, normals)):
+        used = only is None or i in only or (i + 1) % count in only
+        sections.append([steel.bm.verts.new(p + n * x + UP * z) for x, z in cross] if used else None)
     for i in range(0 if loop else 1, len(sections)):
+        if only is not None and i not in only:
+            continue
         row = sections[i]
         prev = sections[i - 1]
         for j, v in enumerate(row):
@@ -443,8 +522,10 @@ def side_galleries(rock, steel, floor, shell, crossings, beds, holder, warm, coo
             warm.append((socket - UP * 2, 98))
 
 
-def rail(steel, floor, rooms, design, root, lamps, veins):
-    """A descending ore conveyor. Lift the wire ahead of each ridge, then smooth its crests."""
+def rail(steel, beyond, hangers, floor, rooms, design, root, lamps, veins):
+    """A descending ore conveyor. Lift the wire ahead of each ridge, then smooth its crests.
+    The rods up to the arch are a part of their own, and so is what nobody under a rock roof sees: a park with such a
+    roof leaves both out."""
     guides = spline([site(x, z, 0) for x, z in design["drifts"]], 4)
     clearance = spline(guides, 8)
     for i, p in enumerate(clearance):
@@ -462,13 +543,22 @@ def rail(steel, floor, rooms, design, root, lamps, veins):
         common.empty("ChainPin_%03d" % i, p, root)
     path = spline(guides, 3)
     normals = [UP.cross(path[(i + 1) % len(path)] - path[i - 1]).normalized() for i in range(len(path))]
-    track(steel, path, normals, loop=True, blue_bus=(design is not SINK))
+    metres = [0.0]
+    for i in range(1, len(path)):
+        metres.append(metres[-1] + (path[i] - path[i - 1]).length)
+    runs = design.get("in_sight_m", [(-100, 1e9)])
+    middle = [m - (path[i] - path[i - 1]).length * 0.5 for i, m in enumerate(metres)]
+    seen = {i for i, m in enumerate(middle) if any(a - 1 <= m <= b + 1 for a, b in runs)}
+    track(steel, path, normals, loop=True, blue_bus=(design is not SINK), only=seen)
+    track(beyond, path, normals, loop=True, blue_bus=(design is not SINK), only=set(range(len(path))) - seen)
+    whole = steel
     for i in range(0, len(path), 6):
         p, n = path[i], normals[i]
+        steel = whole if i in seen else beyond
         mid = p + UP * 1.31
 
-        def beam(a, b, width, colour, alpha=1):
-            steel.beam("paint", a, b, width, color=colour, alpha=alpha)
+        def beam(a, b, width, colour, alpha=1, part=steel):
+            part.beam("paint", a, b, width, color=colour, alpha=alpha)
 
         # A bridge across a skylight can carry a lamp but has no hanging anchor in the void.
         beam(mid - n * 5.2, mid + n * 5.2, 1.06, "c66e39")
@@ -490,9 +580,9 @@ def rail(steel, floor, rooms, design, root, lamps, veins):
                     ).normalized()
             contact = rooms.ray_cast(socket, aim, 380)[0]
             if contact is not None and contact.z > socket.z + 4:
-                beam(socket, contact + aim * 2, 0.52, "795045")
-                beam(socket, socket + aim * 4.2, 0.89, "d68d4b")
-                beam(contact - aim * 1.3, contact + aim * 2, 2.1, "a3502a")
+                beam(socket, contact + aim * 2, 0.52, "795045", part=hangers)
+                beam(socket, socket + aim * 4.2, 0.89, "d68d4b", part=hangers)
+                beam(contact - aim * 1.3, contact + aim * 2, 2.1, "a3502a", part=hangers)
             beam(mid + n * sign * 1.4, socket + UP * 2.8, 0.61, "73322a")
             steel.box("paint", (1.37, 1.37, 1.27), socket, color="4c3842")
             steel.box("paint", (1.18, 1.18, 0.87), socket - UP, color="ffb14d", alpha=0.08)
@@ -503,20 +593,25 @@ def rail(steel, floor, rooms, design, root, lamps, veins):
             common.empty("Gantry_%03d" % i, key, root)
 
 
-def working_lights(steel, floor, ceiling, cradles, holder, warm):
+def working_lights(steel, beyond, hangers, floor, ceiling, design, holder, warm):
     """Hooded service lights on the hoist benches, in the chute and around the bore."""
-    for i, (x, z) in enumerate(cradles):
+    whole = steel
+    for i, (x, z) in enumerate(design["bays"]):
+        steel = whole if i in design.get("bays_in_sight", range(len(design["bays"]))) else beyond
         source = site(x, z, high(floor, x, z, 8) + 24)
         scale = 1.14 if i % 2 else 0.95
         top = source + UP * 12
         dock = ceiling.ray_cast(top, UP, 359)[0]
         assert dock is not None, ("lift cables miss rock", x, z)
-        # The light cage ends in a short yoke with a single drop cable.
+        # The light cage ends in a short yoke with a single drop cable. A rock roof hides its first 30 m, the rest is
+        # a hanger.
         cradle(steel, source, scale, lambda u, v, h: site(u, v, top.z - 4))
         steel.beam("paint", top - site(5.2, 0, 0), top + site(5.2, 0, 0), 0.92, 3.31, "906047")
-        steel.beam("paint", top, dock + UP * 3, 0.4, color="532f25")
+        cable = beyond if i in design.get("bays_outside", ()) else steel
+        cable.beam("paint", top, top + UP * 30, 0.4, color="532f25")
+        hangers.beam("paint", top + UP * 30, dock + UP * 3, 0.4, color="532f25")
         steel.rod("paint", top, top + UP * 3, 1, 8, "bd5b2b")
-        steel.rod("paint", dock - UP * 2, dock + UP * 2, 1.6, 8, "74402d")
+        hangers.rod("paint", dock - UP * 2, dock + UP * 2, 1.6, 8, "74402d")
         common.empty("Gantry_Lift%02d" % i, source, holder)
         warm.append((source - UP, 88))
 
@@ -694,7 +789,7 @@ def exports(out, label, items, parent):
         part.to_object(parent=parent)
     count = common.tri_total(parent)
     print("TRIS", label, count)
-    assert count <= 16000 and len(items) <= 3, (label, count, len(items))
+    assert count <= 16000 and len(items) <= 5, (label, count, len(items))
     common.export(parent, str(out / (label + ".glb")), recalc_closed=(label != "sinkhole_vault"))
 
 
@@ -705,11 +800,13 @@ def build(out, key, design, beds):
     dome = common.Part("BrokenArch")
     minerals = common.Part("PendantStone")
     steel = common.Part("GantryRail")
+    beyond = common.Part("RailBeyond")
+    hangers = common.Part("RailHangers")
     bucket = common.Part("SuspendedSkip")
     trolley = common.Part("CarrierWheels")
     bridge = common.Part("WindingBridge")
     cage = common.Part("HoistCage")
-    for part in [dome, minerals, steel, trolley, bucket, bridge, cage]:
+    for part in [dome, minerals, steel, beyond, hangers, trolley, bucket, bridge, cage]:
         part.slots = ["paint"]
     root = common.empty("Gallery")
     vault(dome, floor, design["vents"], beds, rng)
@@ -717,8 +814,8 @@ def build(out, key, design, beds):
     lamps = []
     veins = []
     seam(minerals, floor, shell, rng, design["keys"], beds, veins, root)
-    rail(steel, floor, shell, design, root, lamps, veins)
-    working_lights(steel, floor, shell, design["bays"], root, lamps)
+    rail(steel, beyond, hangers, floor, shell, design, root, lamps, veins)
+    working_lights(steel, beyond, hangers, floor, shell, design, root, lamps)
     car(trolley, bucket, blue_accents=(design is not SINK))
     winder(bridge, cage, shell, floor, design, root)
     for i, (x, z, w, d) in enumerate(design["vents"]):
@@ -729,7 +826,7 @@ def build(out, key, design, beds):
     ceiling = common.empty("Ceiling")
     warm, cool = [], []
     side_galleries(dome, bridge, floor, shell, design["spurs"], beds, ceiling, warm, cool)
-    for part in (steel, bucket, trolley, bridge, cage):
+    for part in (steel, beyond, hangers, bucket, trolley, bridge, cage):
         uv = part.bm.loops.layers.uv.new()
         part.bm.normal_update()
         for polygon in part.bm.faces:
@@ -741,7 +838,7 @@ def build(out, key, design, beds):
     light_rock(minerals, lamps, veins, rng)
     exports(out, key + "_vault", [dome, bridge, cage], ceiling)
     exports(out, key + "_lodes", [minerals], common.empty("Crust"))
-    exports(out, key + "_haulage", [steel, bucket, trolley], root)
+    exports(out, key + "_haulage", [steel, hangers, bucket, trolley] + ([beyond] if beyond.bm.faces else []), root)
 
 
 if __name__ == "__main__":

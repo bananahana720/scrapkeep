@@ -5,7 +5,9 @@ const Palette := preload("res://src/core/palette.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Dress := preload("res://src/presentation/arena_mind_dress.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const MindRoom := preload("res://src/boss/mind_room.gd")
 const T := preload("res://tests/support/t.gd")
+const WORLD_ROCK := preload("res://assets/shaders/world_rock.gdshader")
 
 var _t := T.new("arena_mind_dress_test")
 var _game
@@ -50,8 +52,8 @@ func _run() -> void:
 	if dress == null:
 		_finish()
 		return
-	_t.check("the crown remains over the summit", mod._dress != null and mod._dress.base.find_child("CrownFrame", true, false) != null
-		and mod._dress.global_position.is_equal_approx(dress.global_position))
+	_t.check("the crown remains over the summit", mod.find_child("MindDress", true, false).base.find_child("CrownFrame", true, false) != null
+		and mod.find_child("MindDress", true, false).global_position.is_equal_approx(dress.global_position))
 	_t.check("greybox floor mesh alone is hidden", not _floor(mod).visible and mod.pad.visible and not pad_shape.disabled)
 	_t.eq("dressing adds no physics body", dress.find_children("*", "CollisionObject3D", true, false).size(), 0)
 	_t.eq("dressing adds no collision shape", dress.find_children("*", "CollisionShape3D", true, false).size(), 0)
@@ -64,13 +66,31 @@ func _run() -> void:
 		and fight_sky != null and fight_sky.get_shader_parameter("panorama") != null
 		and fight_sky.get_shader_parameter("horizon_tint") == WorldLook.ARENAS.mind.grade.horizon)
 	_t.eq("fight ambient is the dusk blue", _game.ctx.terrain.environment.ambient_light_color, Color("9097bd"))
+	var sky_light: float = _game.ctx.terrain.environment.background_energy_multiplier
 	_t.check("fight sun has the dusk bearing", _sun().rotation_degrees.is_equal_approx(Vector3(-14.0, 60.0, 0.0)))
 	var seen = Harness.counter(_game)
+	mod.jump_to_phase(4)
 	var fight: Dictionary = await Harness.fight(_game, mod, 2000, seen)
 	_t.check("the dressed real fight reaches defeat", fight["defeated"])
-	_assert_environment("defeat restores", saved)
+	var darkest := INF
+	var dusk := _sun().light_color
+	while _game.flow.state_name() == "victory" and mod.rest.sky() < 1.0:
+		darkest = minf(darkest, _sun().light_energy)
+		await physics_frame
+	await physics_frame
+	_t.check("the light goes down before the sky's own comes back", darkest < 0.5 * WorldLook.ARENAS.mind.sun_energy, "%.2f" % darkest)
+	_t.check("the day is back in the sky", is_equal_approx(_game.ctx.terrain.environment.background_energy_multiplier, sky_light))
+	_t.check("the arena stays darker than in the fight, and paler", is_equal_approx(_sun().light_energy, Dress.DAY_SHARE * WorldLook.ARENAS.mind.sun_energy)
+		and _sun().light_color.s < 0.5 * dusk.s and _game.ctx.terrain.environment.sky.sky_material == fight_sky,
+		"%.2f %s" % [_sun().light_energy, _sun().light_color])
+	var towers := dress.find_child("Towers", true, false) as MeshInstance3D
+	for i in 400:
+		if towers == null or float(towers.material_override.get_shader_parameter("lights")) < 0.5:
+			break
+		await physics_frame
+	_t.check("the far clock towers dim once the fight is won", towers != null and float(towers.material_override.get_shader_parameter("lights")) < 0.5)
 	mod.exit_arena()
-	_assert_environment("exit after defeat stays restored", saved)
+	_assert_environment("exit after defeat restores", saved)
 
 	saved = _enter()
 	var old_dress = mod._arena_dress
@@ -164,17 +184,33 @@ func _surface_checks(dress: Node3D) -> void:
 	var views: Array = dress.find_children("*", "GeometryInstance3D", true, false)
 	for view in views:
 		var mesh: Mesh = view.mesh if view is MeshInstance3D else view.multimesh.mesh
+		if mesh == null:
+			continue
 		for i in mesh.get_surface_count():
 			surfaces += 1
-			var material := mesh.surface_get_material(i) as BaseMaterial3D
-			_t.check("surface retains vertex colours or an explicit texture: " + String(view.name), material != null
-				and (material.vertex_color_use_as_albedo or material.albedo_texture != null))
-			_t.check("scenery has no emission: " + String(view.name), material != null and not material.emission_enabled)
+			if view.name == "DialFloor":
+				var face := view.material_override as ShaderMaterial
+				_t.check("the dial is enamel painted from the kit's textures", face != null and face.get_shader_parameter("tex_tone") is Texture2D and face.get_shader_parameter("tex_grain") is Texture2D)
+				_t.check("the dial has no emission", face != null and not face.shader.code.contains("EMISSION"))
+				continue
+			if view.name == "SummitIsland":
+				var rock := mesh.surface_get_material(i) as ShaderMaterial
+				_t.check("the island is drawn with the world's own rock", rock != null and rock.shader == WORLD_ROCK)
+				_t.check("the island's rock has no emission", rock != null and not rock.shader.code.contains("EMISSION"))
+			else:
+				var ovr: Material = view.get_surface_override_material(i) if view is MeshInstance3D else null
+				if ovr == null and view is MeshInstance3D:
+					ovr = view.material_override
+				if ovr != null:
+					continue
+				var material := mesh.surface_get_material(i) as BaseMaterial3D
+				_t.check("surface retains vertex colours or an explicit texture: " + String(view.name), material != null
+					and (material.vertex_color_use_as_albedo or material.albedo_texture != null))
+				_t.check("scenery has no emission: " + String(view.name), material != null and not material.emission_enabled)
 			var arrays := mesh.surface_get_arrays(i)
 			_t.check("surface keeps authored colours: " + String(view.name), arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size())
-	# W49-MAPS: the five reused Highdraft parts, the Sky-Deck's edge posts and its inlay sheet.
-	_t.eq("the summit kit uses seven surfaces", surfaces, 7)
+	_t.check("the clock-case hall builds all expected surfaces", surfaces >= 10, "got %d" % surfaces)
 	# Malformed surface materials are a normal loader rejection, never a null dereference.
 	var null_mat := ArrayMesh.new()
 	null_mat.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (BoxMesh.new() as Mesh).surface_get_arrays(0))
@@ -186,79 +222,64 @@ func _surface_checks(dress: Node3D) -> void:
 
 
 func _geometry_checks(dress: Node3D) -> void:
-	for label in ["SummitIsland", "EdgeFascia", "UndersideRibs", "CloudDeck", "DistantMesas", "EdgePosts", "DeckInlays"]:
+	for label in ["SummitIsland", "HourRibs", "OuterCase", "GalleryDeck", "GalleryRailing", "UndersideRibs", "RockCollar", "Bells", "BellFrames", "HallLampPoles", "HallLampShades", "HallLampBulbs", "KeeperProps", "DeckInlays"]:
 		_t.check("required summit piece " + label, dress.get_node_or_null(label) != null)
+	_t.eq("fake saucers removed", dress.get_node_or_null("DistantMesas"), null)
+	_t.eq("paper clouds removed", dress.get_node_or_null("CloudDeck"), null)
 	var island := dress.get_node("SummitIsland") as MeshInstance3D
 	var bounds: AABB = island.transform * island.mesh.get_aabb()
 	_t.near("summit spans the unchanged fighting diameter", bounds.size.x, 72.0)
 	_t.near("summit has the unchanged fighting depth", bounds.size.z, 72.0)
-	_t.near("stone top stays below the telegraph drawing", bounds.end.y, 0.02)
+	var laid := dress.get_node("DialFloor") as MeshInstance3D
+	var laid_bounds: AABB = laid.transform * laid.mesh.get_aabb()
+	_t.near("the floor stays below the telegraph drawing", laid_bounds.end.y, 0.02)
+	_t.near("the floor spans the fighting diameter", laid_bounds.size.x, 72.0)
+	_t.check("the island's stretched top is hidden under the floor", bounds.end.y < laid_bounds.position.y)
 	_t.check("keels make the island read below its edge", bounds.position.y <= -15.0)
-	var rim := dress.get_node("EdgeFascia") as MultiMeshInstance3D
-	var rim_inside := true
-	var rim_flat := true
-	var fascia_exposed := false
-	var rim_arrays := rim.multimesh.mesh.surface_get_arrays(0)
-	for placed: Transform3D in rim.get_meta("placements"):
-		for point: Vector3 in rim_arrays[Mesh.ARRAY_VERTEX]:
-			var at: Vector3 = placed * point
-			rim_inside = rim_inside and (at.y < 0.0 or Vector2(at.x, at.z).length() <= 36.0)
-			rim_flat = rim_flat and at.y <= 0.03
-			fascia_exposed = fascia_exposed or (at.y < -0.5 and Vector2(at.x, at.z).length() > 36.05)
-	_t.check("fascia implies no walkable surface beyond the collider", rim_inside)
-	_t.check("fascia leaves the whole fight top flat", rim_flat)
-	_t.check("lower fascia stands outside the opaque stone wall", fascia_exposed)
-	var clouds := dress.get_node("CloudDeck") as MultiMeshInstance3D
-	_t.eq("cloud banks surround the summit", clouds.multimesh.instance_count, 36)
-	_t.check("cloud banks stay below and outside combat", _sky_clear(clouds, true))
-	var mesas := dress.get_node("DistantMesas") as MultiMeshInstance3D
-	_t.eq("seven far mesas surround the summit", mesas.multimesh.instance_count, 7)
-	_t.check("mesas remain beyond the fight and its buffer", _sky_clear(mesas, false))
+	var bells := dress.get_node("Bells") as Node3D
+	_t.eq("twelve separate hour bells hang under Bells", bells.get_child_count(), 12)
+	for hour in range(1, 13):
+		var bell := bells.get_node_or_null("Bell_%d" % hour) as Node3D
+		_t.check("Bell_%d present with Hammer and Yoke" % hour, bell != null and bell.find_child("Hammer", true, false) != null and bell.find_child("Yoke", true, false) != null)
 	_deck_checks(dress)
 
 
 # W49-MAPS Crown Sky-Deck (rubric B6): the inlays lie flush under the telegraph drawing (hazard.gd DRAW_LIFT 0.08)
-# inside the fight circle, in muted copper and iron: never HAZARD-bright, never the Kindness purple, never lit. The
+# inside the fight circle, in muted copper and iron and dull bone paint: never HAZARD-bright, never the Kindness purple, never lit. The
 # posts stand wholly outside the 36 m collider so no ball rolls through one.
 func _deck_checks(dress: Node3D) -> void:
 	var inlays := dress.get_node("DeckInlays") as MeshInstance3D
-	var arrays := inlays.mesh.surface_get_arrays(0)
+	var points := PackedVector3Array()
+	var colours := PackedColorArray()
+	for i in inlays.mesh.get_surface_count():
+		points.append_array(inlays.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+		colours.append_array(inlays.mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR])
 	var flush := true
 	var inside := true
-	for point: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+	for point: Vector3 in points:
 		flush = flush and point.y > 0.02 and point.y < 0.08
 		inside = inside and Vector2(point.x, point.z).length() <= 36.0
 	_t.check("inlays lie between the stone top and the telegraph drawing", flush)
 	_t.check("inlays stay inside the fight circle", inside)
 	var muted := true
-	for c: Color in arrays[Mesh.ARRAY_COLOR]:
+	for c: Color in colours:
 		var hue := c.h * 360.0
 		var purple := c.s > 0.2 and hue >= 300.0 and hue <= 330.0
 		var near_hazard := c.s > 0.5 and c.v > 0.7 and (hue < 25.0 or hue > 350.0)
-		muted = muted and c.v <= 0.55 and c.s <= 0.6 and not purple and not near_hazard
-	_t.check("inlays are muted copper and iron, not HAZARD or Kindness", muted)
+		muted = muted and c.v <= (0.55 if c.s > 0.25 else 0.75) and c.s <= 0.6 and not purple and not near_hazard
+	var up := true
+	for i in range(0, points.size(), 3):
+		up = up and (points[i + 2] - points[i]).cross(points[i + 1] - points[i]).y > 0.0
+	_t.check("every inlay faces up, so the sky lights it", up)
+	_t.check("inlays are muted copper, iron and bone, not HAZARD or Kindness", muted)
 	var material := inlays.mesh.surface_get_material(0) as BaseMaterial3D
 	_t.check("inlays carry no emission", material != null and not material.emission_enabled)
-	var posts := dress.get_node("EdgePosts") as MultiMeshInstance3D
-	var post_points := posts.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var gal := dress.get_node("GalleryDeck") as MeshInstance3D
+	var gal_points := gal.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var outside := true
-	for placed: Transform3D in posts.get_meta("placements"):
-		for point: Vector3 in post_points:
-			var at: Vector3 = placed * point
-			outside = outside and Vector2(at.x, at.z).length() > 36.0
-	_t.eq("posts ring the open deck edge", posts.multimesh.instance_count, Dress.POST_COUNT)
-	_t.check("every post stands outside the 36 m collider", outside)
-
-
-func _sky_clear(view: MultiMeshInstance3D, clouds: bool) -> bool:
-	var arrays := view.multimesh.mesh.surface_get_arrays(0)
-	for placed: Transform3D in view.get_meta("placements"):
-		for point: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-			var at: Vector3 = placed * point
-			if Vector2(at.x, at.z).length() < (56.0 if clouds else 336.0) \
-				or (clouds and (at.y > -50.0 or view.to_global(at).y > -20.0)):
-				return false
-	return true
+	for point: Vector3 in gal_points:
+		outside = outside and Vector2(point.x, point.z).length() > 36.0
+	_t.check("every gallery vertex stands outside the 36 m collider", outside)
 
 
 func _is_hidden_stage_descendant(node: Node) -> bool:

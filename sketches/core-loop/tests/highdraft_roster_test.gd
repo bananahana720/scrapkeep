@@ -290,11 +290,12 @@ func _gap_net() -> void:
 		"nets %d, far post %s, gap %.1f m" % [net.nets.size(), net.post_b, net.gap_length])
 	net.set_physics_process(false)
 	var n: Dictionary = net.nets[0]
-	# Four metres above rim height, inside the band: a barge works this gap and may pass under it.
-	var c: Vector3 = (n["center"] as Vector3) + Vector3.UP * 4.0
+	# Cross the lower band, clear of the barge that travels between the rims.
+	var c: Vector3 = n["center"]
+	c.y = float(n.low) + 2.0
 	var normal: Vector3 = n["normal"]
 
-	# Slow airborne crossing: slung back the way it came.
+	# A rolling crossing below tear speed still carries through the net.
 	net.phase = net.Phase.LIVE
 	game.player.reset_to(c - normal * 1.0, normal * 12.0)
 	await physics_frame
@@ -302,13 +303,13 @@ func _gap_net() -> void:
 	game.player.reset_to(c + normal * 0.3, normal * 12.0)
 	await _frames(2)
 	net._live(0.0)
-	await physics_frame
+	await _frames(3)
 	var v: Vector3 = game.player.state.velocity
-	t.check("GN-2 a slow crossing is slung back the way it came", net.slung == 1 and v.dot(normal) < -5.0 and net.nets[0]["live"]
+	t.check("GN-2 the net lifts a crossing without reversing its roll", net.slung == 1 and v.dot(normal) >= 11.9 and v.y > 1.0 and net.nets[0]["live"]
 		and game.combat.discovered.has("gap_sling"),
 		"slung %d, velocity %s (normal part %.2f)" % [net.slung, v, v.dot(normal)])
 
-	# A grounded ball under the band passes, and a fast airborne crossing rips it.
+	# A fast airborne crossing rips it.
 	game.player.reset_to(c - normal * 1.0, normal * 26.0)
 	await physics_frame
 	net.nets[0]["last"] = net._side_of(net.nets[0], c - normal * 1.0)

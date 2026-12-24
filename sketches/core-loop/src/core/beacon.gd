@@ -60,11 +60,13 @@ var authored := true
 var _ring_material: StandardMaterial3D
 var _core_material: StandardMaterial3D
 var _ring: MeshInstance3D
+var _ring_retired := false
 var _core: MeshInstance3D
 var _collar: MeshInstance3D
 var _mast_proxy: MeshInstance3D
 var _signal_spire: MeshInstance3D
 var _state_views: Array[MeshInstance3D] = []
+var _frame_views: Array[MeshInstance3D] = []
 var _lens_centre := Vector3.ZERO
 var _clamp_seat: Node3D
 var _last_tint := Color(-1.0, -1.0, -1.0, -1.0)
@@ -102,6 +104,10 @@ func setup() -> void:
 	_core.name = "FresnelCore"
 	_core.mesh = _bulb_mesh(lantern)
 	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A launched rider can pass right through the lantern. Keep its bright
+	# centre outside the chase boom, including the return trip.
+	_core.visibility_range_begin = 10.0
+	_core.visibility_range_begin_margin = 1.0
 	_core.material_override = _core_material
 	_core.position = _lens_centre if lantern else Vector3.UP * (MAST_HEIGHT + 1.5)
 	add_child(_core)
@@ -327,12 +333,15 @@ func _lantern() -> bool:
 					_slot_materials[path] = load(path) if ResourceLoader.exists(path) else null
 				if _slot_materials[path] != null:
 					view.material_override = _slot_materials[path]
+			if root == frame:
+				_frame_views.append(view)
 			if slot == "steel":
 				_state_views.append(view)
 			if root == lens:
 				_lens_centre = lens.transform * RecipeProps.relative_transform(view, lens) * view.mesh.get_aabb().get_center()
 	for shell in RecipeProps.shells("lantern_beacon", self, Transform3D.IDENTITY):
 		var view := shell as MeshInstance3D
+		_frame_views.append(view)
 		if view.get_surface_override_material(0) == RecipeProps.slot_material("steel"):
 			_state_views.append(view)
 	return true
@@ -369,6 +378,7 @@ func _ground_ring(terrain) -> ArrayMesh:
 
 
 func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> void:
+	show()
 	global_position = at
 	duration = seconds
 	radius = ring_radius
@@ -377,6 +387,12 @@ func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> v
 	sealed = true
 	_last_tint = Color(-1.0, -1.0, -1.0, -1.0)
 	_last_f = -1.0
+	# The caisson occupies the beacon seat. Its lantern still lights, but
+	# its steel uprights would cut across every trip over the knock plate.
+	var plate: bool = terrain != null and terrain.has_method("return_courses") and not terrain.return_courses().is_empty()
+	for frame in _frame_views:
+		frame.visible = not plate
+	_ring_retired = false
 	_ring.scale = Vector3(radius, 1.0, radius)
 	_ring.position = Vector3.UP * 0.09
 	_ring.mesh = _ground_ring(terrain) if terrain != null else _torus_mesh()
@@ -400,14 +416,15 @@ func fraction() -> float:
 	return clampf(progress / maxf(0.01, duration), 0.0, 1.0)
 
 
-func advance(delta: float, ball: Vector3, is_sealed := false) -> bool:
+# `low` is false for a ball that only passes far overhead: before the fight that is no arrival.
+func advance(delta: float, ball: Vector3, is_sealed := false, low := true) -> bool:
 	if phase == READY:
 		return false
 	var was_sealed := sealed
 	sealed = is_sealed
 	if was_sealed != sealed:
 		_refresh()
-	if not in_ring(ball):
+	if not in_ring(ball) or (is_sealed and not low):
 		return false
 	phase = CHARGING
 	if is_sealed:
@@ -419,6 +436,13 @@ func advance(delta: float, ball: Vector3, is_sealed := false) -> bool:
 		_ring.visible = false
 		return true
 	return false
+
+
+# A machine with its own floor warnings takes over once the rider arrives.
+# Keep the lantern and the capture volume working until the exit opens.
+func retire_ring() -> void:
+	_ring_retired = true
+	_ring.hide()
 
 
 func show_progress(value: float) -> void:
@@ -435,7 +459,7 @@ func open() -> void:
 func _refresh() -> void:
 	if _core_material == null:
 		return
-	_ring.visible = phase != READY
+	_ring.visible = phase != READY and not _ring_retired
 	var f := fraction()
 	var tint := tint_color()
 	var tint_changed := tint != _last_tint

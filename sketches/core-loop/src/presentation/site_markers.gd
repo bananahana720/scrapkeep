@@ -1,8 +1,7 @@
 extends Node3D
 
-signal plume_created(key: String, material: ShaderMaterial)
-
 const Shade := preload("res://src/presentation/site_markers.gdshader")
+const DigFx := preload("res://src/presentation/dig_fx.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
@@ -19,7 +18,8 @@ const FLAG_LEVEL_M := 0.6
 const WORKS_SMOKE := Color("262826")
 const FURNACE_GLOW: Color = Yard.MELT[2]["color"]
 const KINDS := {
-	"cache": {"tint": CREW_SMOKE, "height": 34.0, "width": 15.0, "alpha": 0.85, "foot": 0.14, "crown": 0.82, "rim_dark": 0.55,
+	# A secret is not advertised from afar: the site is kept for its visited mark, with no smoke.
+	"cache": {"smoke": false, "tint": CREW_SMOKE, "height": 34.0, "width": 15.0, "alpha": 0.85, "foot": 0.14, "crown": 0.82, "rim_dark": 0.55,
 		"sway": 0.24, "sway_hz": 0.11, "rise": 0.06, "grain": Vector2(2.6, 5.2), "puffs": 0.0, "stutter": 0.0},
 	"cage": {"tint": CREW_SMOKE, "height": 44.0, "width": 19.0, "alpha": 0.85, "foot": 0.15, "crown": 0.84, "rim_dark": 0.58,
 		"sway": 0.2, "sway_hz": 0.09, "rise": 0.08, "grain": Vector2(2.4, 4.6), "puffs": 2.5, "stutter": 0.0},
@@ -48,6 +48,9 @@ const FAR_FULL_M := 450.0
 const FAR_GONE_M := 600.0
 const GROW_FROM_M := 130.0
 const GROW_MAX := 2.5
+## Smoke under a roof ends below the rock instead of being cut off by it, and has only the cave's light on it.
+const UNDER_ROOF_M := 1.5
+const ROOF_SHADE := 0.75
 const READ_EVERY := 0.25
 const LEAVE_S := 1.4
 const EYE_STILL_M := 0.25
@@ -296,12 +299,12 @@ func _plume(kind: String, at: Vector3, key: String) -> MeshInstance3D:
 	var row: Dictionary = KINDS[kind]
 	var view := MeshInstance3D.new()
 	view.name = "Plume_" + key.replace(":", "_")
-	view.mesh = _mesh(kind)
+	if row.get("smoke", true):
+		view.mesh = _mesh(kind)
 	# Per-material copy avoids overflowing Godot Compatibility renderer per-instance uniform buffer.
 	var material: ShaderMaterial = _material(kind).duplicate()
 	material.set_shader_parameter("near_alpha", 0.0)
 	material.set_shader_parameter("seed", float(absi(hash(key)) % 1000) / 1000.0)
-	plume_created.emit(key, material)
 	view.material_override = material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.extra_cull_margin = maxf(float(row["width"]), float(row["height"])) * 0.5 * GROW_MAX
@@ -350,12 +353,30 @@ func fade_for(eye: Vector3) -> void:
 		return
 	_last_eye = eye
 	for key in views:
-		_show(views[key], eye, 1.0)
+		_show(views[key], eye, 1.0, _roof_over(views[key]))
 	for view in leaving:
-		_show(view, eye, float(view.get_meta("leave")))
+		_show(view, eye, float(view.get_meta("leave")), _roof_over(view))
 
 
-static func _show(view: MeshInstance3D, eye: Vector3, keep: float) -> void:
+func _roof_over(view: MeshInstance3D) -> float:
+	var at: Vector3 = view.get_meta("at")
+	var low := INF
+	for cave in get_tree().get_nodes_in_group(DigFx.ROOF_GROUP) if is_inside_tree() else []:
+		var roof: float = cave.roof_at(at.x, at.z)
+		if roof > at.y:
+			low = minf(low, roof)
+	return low
+
+
+## The scale of a plume `tall` metres high at true size with `air` metres over its foot.
+static func size(distance_m: float, tall: float, air: float) -> Vector3:
+	var free := grow(distance_m)
+	var high := minf(free, maxf(air - UNDER_ROOF_M, 1.0) / tall)
+	var wide := minf(free, maxf(1.0, high * 1.5))
+	return Vector3(wide, high, wide)
+
+
+static func _show(view: MeshInstance3D, eye: Vector3, keep: float, roof: float) -> void:
 	var at: Vector3 = view.get_meta("at")
 	var distance := Vector2(at.x - eye.x, at.z - eye.z).length()
 	var far: bool = view.get_meta("far")
@@ -366,7 +387,7 @@ static func _show(view: MeshInstance3D, eye: Vector3, keep: float) -> void:
 		view.global_position = eye + (at - eye) * k
 		view.scale = Vector3.ONE * k
 	else:
-		var base_scale := Vector3.ONE * grow(distance)
+		var base_scale := size(distance, float(KINDS[view.get_meta("kind")]["height"]), roof - at.y)
 		if keep < 1.0 and String(view.get_meta("kind", "")) == "crew":
 			var collapse_y := maxf(0.03, keep * keep)
 			var widen := lerpf(1.0, 1.35, 1.0 - keep)
@@ -376,6 +397,7 @@ static func _show(view: MeshInstance3D, eye: Vector3, keep: float) -> void:
 			view.global_position = at
 			view.scale = base_scale
 	(view.material_override as ShaderMaterial).set_shader_parameter("near_alpha", share)
+	(view.material_override as ShaderMaterial).set_shader_parameter("shade", 1.0 if roof == INF else ROOF_SHADE)
 
 
 func leave(delta: float) -> void:

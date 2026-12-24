@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Ship := preload("res://src/boss/requisition.gd")
+const Rules := preload("res://src/boss/boss_rules.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -13,6 +15,10 @@ const Hazard := preload("res://src/boss/hazard.gd")
 # A cued follow-up (fight_phases.gd: the Furnace reprise, the Scuttle hook turn) draws a
 # short tell, at least FightPhases.CUED_WARN, after its ratchet cue; its 1.0 s is counted
 # from the cue, which is announced on attack_cued.
+#
+# His jump off the broken ship is announced the same way. It draws the mark of its landing
+# instead of a threat, so every announcement has something on the floor that it speaks of.
+# PLANT --plant-bare-cue -> [announced ahead]
 
 const DT := 1.0 / 90.0
 const MIN_WARN := 1.0
@@ -22,6 +28,9 @@ const FAMILIES := {"brindle_slag": "slag", "brindle_charge": "charge", "crane": 
 var _game
 var _boss
 var _failures := 0
+var _rewinds: Array[float] = []
+var _lifts: Array[float] = []
+var _cranes_until := 0.0
 var _started := false
 var _hits := {"crane": [], "slag": [], "charge": []}
 var _announced: Array = []
@@ -53,21 +62,37 @@ func _physics_process(_delta: float) -> bool:
 	_game.ctx.calm = false
 	_game.player.source = Intent.Scripted.new()
 	_game.events.player_hit.connect(func(_a: float, source: String): _record(source))
-	_game.events.scrap_lost.connect(func(_a: int, _at: Vector3, _t: int, cause: String): _record(cause))
+	# Health is lost on the sweep. The hook takes its load after the rewind, even on a dodge.
+	_game.events.scrap_lost.connect(func(_a: int, _at: Vector3, _t: int, cause: String):
+		if cause == "crane":
+			_lifts.append(_boss.clock)
+	)
 	_game.events.attack_cued.connect(func(_fight: String, id: String, s: float): _cues[id] = [_boss.clock, s])
-	_game.events.boss_attack_telegraphed.connect(func(id: String, s: float): _announced.append([id, _ahead(id, s)]))
+	_game.events.boss_attack_telegraphed.connect(func(id: String, s: float):
+		_announced.append([id, _ahead(id, s)])
+		if id == "crane_sweep":
+			_rewinds.append(_boss.clock + s + Rules.CRANE_SWEEP + Ship.REWIND_SECONDS)
+	)
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
 	for phase in 3:
 		if phase > 0:
 			_boss.jump_to_phase(phase + 1)
 		var until: float = _boss.clock + PHASE_SECONDS[phase]
+		if phase == 0:
+			_cranes_until = until
 		while _boss.clock < until:
 			_expose()
 			_boss.advance(DT)
+			# The pause between two big hits runs on the run's own clock.
+			_game.run.advance(DT)
 			_game.run.heal(1000.0)
 			if _game.run.mass < 200.0:
 				_game.run.add_scrap(300, Vector3.ZERO)
+		# What he drew on the last tick counts too.
+		_expose()
+	if OS.get_cmdline_user_args().has("--plant-bare-cue"):
+		_game.events.boss_attack_telegraphed.emit("charge", 2.0)
 	_finish()
 	print("boss_telegraph_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
@@ -86,6 +111,9 @@ func _expose() -> void:
 		_seen[h.get_instance_id()] = h.attack_id
 		if newest == null or h.age < newest.age:
 			newest = h
+	var landing = _boss.eject_mark()
+	if landing != null:
+		_seen[landing.get_instance_id()] = "eject"
 	var spot: Vector3
 	if newest == null:
 		var ship: Vector3 = _boss.ship.global_position
@@ -108,7 +136,7 @@ func _record(source: String) -> void:
 	if not FAMILIES.has(source):
 		return
 	var family: String = FAMILIES[source]
-	var ball: Vector3 = _game.player.ball_position()
+	var ball: Vector3 = _game.player.shown_position()
 	var drawn := -1.0
 	for h in _boss.active_hazards():
 		if h.attack_id.begins_with(family) and h.is_live() and h.contains(ball):
@@ -127,6 +155,12 @@ func _ahead(id: String, seconds: float) -> float:
 
 
 func _finish() -> void:
+	# A sweep still turning when the watch ends has not come to its lift yet.
+	var due: Array[float] = _rewinds.filter(func(at: float): return at < _cranes_until - DT)
+	var on_time := _lifts.size() == due.size() and _lifts.size() >= 2
+	for i in mini(_lifts.size(), due.size()):
+		on_time = on_time and absf(_lifts[i] - due[i]) < 2.0 * DT
+	_report("loads rise after a complete rewind", on_time, "loads %s, expected %s" % [_lifts, due])
 	_report("cued follow-ups", _cued["slag"] >= 1 and _cued["charge"] >= 1 and _short_cued == 0,
 		"%d Furnace reprises and %d Scuttle hook turns, %d drawn under %.1f s"
 			% [_cued["slag"], _cued["charge"], _short_cued, FightPhases.CUED_WARN])
@@ -137,6 +171,7 @@ func _finish() -> void:
 			"%d %s hits, each inside a live committed area drawn for at least %.1f s before it went live (%d outside or early)"
 				% [hits.size(), family, MIN_WARN, early.size()])
 	var short := _announced.filter(func(a): return a[1] < MIN_WARN)
-	_report("announced ahead", _announced.size() == _seen.size() and short.is_empty(),
-		"%d threats committed and %d announced on the bus, the shortest %.2f s ahead"
-			% [_seen.size(), _announced.size(), _announced.map(func(a): return a[1]).min() if not _announced.is_empty() else -1.0])
+	var jumps := _announced.filter(func(a): return a[0] == "eject").size()
+	_report("announced ahead", _announced.size() == _seen.size() and jumps == _seen.values().count("eject") and short.is_empty(),
+		"%d threats and landings drawn and %d announced on the bus, %d of them his jump, the shortest %.2f s ahead"
+			% [_seen.size(), _announced.size(), jumps, _announced.map(func(a): return a[1]).min() if not _announced.is_empty() else -1.0])

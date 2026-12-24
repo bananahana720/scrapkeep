@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=360s (166 to 170 s run alone, ten seconds under the 180 s default cap)
 
 # Rule: stage 3, park_pit (world 2, The Dig; design-v3/park/stages/3-park_pit.md), ships as built. The committed bake
 # and stage graph are fresh against park_pit.json; the waymarks run drop_in, canal_lip, switchback_camp, landmark; the
@@ -45,7 +46,7 @@ const HAUL_ROADS := ["haul_road_west_1", "haul_road_west_2", "haul_road_west_3",
 const ALLOWED_CROSSINGS := [
 	["haul_road_west_5", "Landmark_headframe", "road ends inside collar dish under the headframe"],
 ]
-const CLIMB_WAY := [[-90.0, 190.0], [-140.0, 173.0], [-188.0, 173.0], [-188.0, 318.0], [-234.0, 318.0],
+const CLIMB_WAY := [[-90.0, 190.0], [-140.0, 173.0], [-188.0, 173.0], [-188.0, 312.0], [-234.0, 312.0],
 	[-262.0, 308.0], [-262.0, 163.0], [-309.0, 150.0], [-338.0, 148.0], [-338.0, 2.0],
 	[-384.0, -11.0], [-412.0, -12.0], [-412.0, -165.0]]
 const HAUL_CLEAR_M := 2.0

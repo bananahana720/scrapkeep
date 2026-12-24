@@ -51,10 +51,16 @@ func _physics_process(_delta: float) -> bool:
 	audio.sound_ready = true
 	audio.allow_spatial_without_live_output = true
 	_test_real_lunge_vs_twenty_crates(audio)
+	_test_caisson_answer(audio)
 	_test_hum_stops_on_live_and_death(audio)
 	_test_room_ducking_on_spatial(audio)
 	_test_five_chasers_keep_all_main_warnings(audio)
 	_test_danger_cap_and_planted_fault(audio)
+	_test_blow_from_its_side(audio)
+	_test_wrong_way(audio)
+	_test_rail_fell(audio)
+	_test_hung_machine(audio)
+	_test_wear_trail(audio)
 	_test_weather_beds_and_variants()
 	audio.allow_spatial_without_live_output = false
 	_finish()
@@ -96,6 +102,21 @@ func _test_real_lunge_vs_twenty_crates(audio) -> void:
 		audio.play_at("destructible_shatter", Vector3(-15.0, 0.0, float(i)), 0.0, 1.0, "SFX", mats[i % mats.size()])
 	var kept: bool = warn_idx >= 0 and String(audio.spatial_slots()[warn_idx]["kind"]) == "threat_lane" and int(audio.spatial_slots()[warn_idx]["seq"]) == warn_seq
 	_check("real lunge warning survives 20 real destructible_shatter calls", kept)
+
+
+func _test_caisson_answer(audio) -> void:
+	_reset_pool(audio)
+	var mouth := Vector3(-65, 0, 8)
+	_game.events.caisson_knock.emit(mouth, 35.0)
+	for i in 20:
+		audio.clear_sound_gap()
+		audio.play_at("destructible_shatter", Vector3.RIGHT * i, 0.0, 1.0, "SFX", "destructible_rock")
+	var heard := false
+	for slot in audio.spatial_slots():
+		if slot.sound == "fleet_anvil" and slot.playing:
+			heard = slot.player.global_position.is_equal_approx(mouth)
+			_check("the knock uses warning range", slot.player.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED)
+	_check("the answering knock stays at the mouth through breaking rock", heard)
 
 
 func _test_hum_stops_on_live_and_death(audio) -> void:
@@ -212,6 +233,98 @@ func _test_weather_beds_and_variants() -> void:
 			repeated = true
 		last = nxt
 	_check("weather variants never repeat back-to-back", not repeated)
+
+
+# A blow is heard from whoever dealt it, wherever the camera looks. One that costs nothing ticks from there.
+func _test_blow_from_its_side(audio) -> void:
+	var run = _game.ctx.run
+	var armour: bool = run.armor_mode
+	run.armor_mode = false
+	var ball: Vector3 = _game.player.shown_position()
+	_cam.make_current()
+	for yaw in [0.0, 2.0]:
+		_cam.global_transform = Transform3D(Basis(Vector3.UP, yaw), ball + Vector3(0, 5, 9))
+		for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+			for case: Array in [[4.0, "hurt"], [0.0, "armor_deflect"]]:
+				_reset_pool(audio)
+				run.hp = run.max_hp
+				var from: Vector3 = ball + _cam.global_basis * side * 0.8
+				if case[0] > 0.0:
+					run.damage(case[0], "test", {"from": from})
+				else:
+					_game.ctx.events.blow_glanced.emit(from)
+				var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] in ["hurt", "armor_deflect"])
+				var heard: Vector3 = _cam.to_local(placed[0]["player"].global_position) if placed.size() == 1 else Vector3.ZERO
+				_check("%s at yaw %.0f: a blow of %.0f is heard there, as %s" % [side, yaw, case[0], case[1]], placed.size() == 1 and placed[0]["sound"] == case[1]
+					and heard.normalized().dot(side) > 0.99 and heard.length() < 6.0, "%d sounds, heard at %s" % [placed.size(), heard])
+	_reset_pool(audio)
+	var deflect: Callable = run.deflect_hook
+	run.armor_mode = true
+	run.deflect_hook = func(_source: String) -> bool: return true
+	run.damage(4.0, "test", {"from": ball + _cam.global_basis * Vector3.LEFT * 0.8})
+	run.deflect_hook = deflect
+	run.armor_mode = false
+	var ticks: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "armor_deflect")
+	_check("a blow the armour takes whole ticks from its side too", ticks.size() == 1 and _cam.to_local(ticks[0]["player"].global_position).normalized().dot(Vector3.LEFT) > 0.99, str(ticks))
+	_reset_pool(audio)
+	run.hp = run.max_hp
+	run.damage(4.0, "test")
+	_check("a blow without a side still sounds, in the middle", audio.cue_log.any(func(c): return c[1] == "hurt" and c[2] == "now")
+		and audio.spatial_slots().all(func(s): return not s["playing"] or s["sound"] != "hurt"), str(audio.cue_log))
+	run.armor_mode = armour
+
+
+# Ramming what will not give is heard where it happens: faster is louder and lower, and a slow touch is nothing.
+func _test_wrong_way(audio) -> void:
+	_cam.make_current()
+	var at: Vector3 = _cam.global_position + Vector3(0, 0, -8)
+	var heard := []
+	for speed: float in [8.0, 12.0, 20.0, 30.0, 45.0]:
+		_reset_pool(audio)
+		var played: bool = audio.wrong_way(at, speed)
+		var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "warden_wrong_way")
+		_check("wrong way at %.0f m/s" % speed, played == (speed >= 12.0) and placed.size() == int(played), "%s, %d sounds" % [played, placed.size()])
+		if placed.size() == 1:
+			var player: AudioStreamPlayer3D = placed[0]["player"]
+			_check("wrong way at %.0f m/s is heard where it happens" % speed, player.global_position.is_equal_approx(at), str(player.global_position))
+			heard.append([player.volume_db, player.pitch_scale])
+	_check("faster is louder and lower, up to 30 m/s", heard.size() == 4 and heard[0][0] < heard[1][0] and heard[1][0] < heard[2][0] and is_equal_approx(heard[2][0], heard[3][0])
+		and heard[0][1] > heard[1][1] and heard[1][1] > heard[2][1] and is_equal_approx(heard[2][1], heard[3][1]), str(heard))
+	_reset_pool(audio)
+
+
+# A mast that comes down is heard in the middle of where it lies, deeper than a crate of steel.
+func _test_rail_fell(audio) -> void:
+	_cam.make_current()
+	var at: Vector3 = _cam.global_position + Vector3(0, 0, -8)
+	_reset_pool(audio)
+	_game.ctx.events.rail_fell.emit({"id": "test", "kind": "rail", "from": at + Vector3.LEFT * 12, "to": at + Vector3.RIGHT * 12, "width": 1.0, "floor": 14.0, "clear": false})
+	var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] in ["destructible_steel", "drop_thud"])
+	_check("a fallen mast is heard as iron and ground, where it lies", placed.size() == 2
+		and placed.all(func(s): return s["player"].global_position.is_equal_approx(at) and s["player"].pitch_scale < 0.8), str(placed))
+	_reset_pool(audio)
+
+
+# A machine that comes off what held it is heard there, and the two ways sound different. One that dies there is
+# heard as a kill and not a second time.
+func _test_hung_machine(audio) -> void:
+	_cam.make_current()
+	var at: Vector3 = _cam.global_position + Vector3(0, 0, -8)
+	var heard := {}
+	for how in ["torn", "let_go", "killed"]:
+		_reset_pool(audio)
+		_game.ctx.events.hung_machine_ended.emit("test", how, at)
+		heard[how] = audio.spatial_slots().filter(func(s): return s["playing"] and s["player"].global_position.is_equal_approx(at)).map(func(s): return s["sound"])
+	_check("a machine torn off or let go is heard where it was, each in its own way", heard == {"torn": ["zipline_snap"], "let_go": ["anchor_clunk"], "killed": []}, str(heard))
+	_reset_pool(audio)
+
+
+func _test_wear_trail(audio) -> void:
+	_reset_pool(audio)
+	_game.combat.wear_trail.patched.emit(Vector3.ZERO)
+	var heard: Array = audio.cue_log.filter(func(c): return c[1] == "wear_sputter" and c[2] == "now")
+	_check("each patch of worn scrap behind the ball sputters once", heard.size() == 1, str(audio.cue_log))
+	_reset_pool(audio)
 
 
 func _finish() -> void:

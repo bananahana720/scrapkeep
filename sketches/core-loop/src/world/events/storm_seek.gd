@@ -65,6 +65,7 @@ func step(delta: float, parent: Node, ground: Callable, ball: Vector3, radius: f
 		hazard.warn_floor = 0.0
 		tell = 0.0
 	hazard.commit_annulus("storm_seek", Threat.Type.INSTANT, at, Vector2(0.0, radius), REACH_M, tell, LIVE_S)
+	hazard.tall = true  # The bolt comes down from the sky.
 	parent.add_child(hazard)
 	_pending = hazard
 	tells += 1
@@ -90,3 +91,30 @@ func _drop() -> void:
 		_pending.finish()
 		_pending.queue_free()
 	_pending = null
+
+
+# Distance to the line of travel matters more than distance to the ball.
+# Preserve row order for equal candidates. After a miss the storm also
+# reaches back to the closest rod if there is none left ahead.
+static func ahead(points: Array[Vector3], ball: Vector3, velocity: Vector3, retry: bool) -> Vector3:
+	var direction := Vector2(velocity.x, velocity.z).normalized()
+	var best := Vector3.INF
+	var rank := INF
+	var nearest := Vector3.INF
+	var distance := INF
+	for point in points:
+		var offset := Vector2(point.x - ball.x, point.z - ball.z)
+		var d := offset.length()
+		if d < distance:
+			nearest = point
+			distance = d
+		if d > 60.0 or (d > 8.0 and (direction == Vector2.ZERO or direction.dot(offset) <= 0.0)):
+			continue
+		# A fast roller will leave a nearby shaft before the hum ends.
+		# Keep it as a fallback when no other shaft is in reach.
+		var passing := velocity.length() > 8.0 and d <= 8.0
+		var score := absf(direction.cross(offset)) + d * 0.2 + (80.0 if passing else 0.0)
+		if score < rank:
+			best = point
+			rank = score
+	return nearest if retry and not best.is_finite() else best

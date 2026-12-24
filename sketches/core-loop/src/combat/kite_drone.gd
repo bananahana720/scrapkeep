@@ -38,8 +38,9 @@ const SWOOP_WIDTH := 4.2
 const SWOOP_DAMAGE := 7.0
 const SLIPSTREAM_DURATION := 3.0
 const SLIPSTREAM_LIFT := 14.0
-const SLIPSTREAM_PUSH := 28.0
-const SLIPSTREAM_KICK := 12.0
+const SLIPSTREAM_PUSH := 48.0
+const SLIPSTREAM_TOP := 32.0
+const SLIPSTREAM_HOP := 4.5
 
 var dives := 0
 var batted := 0
@@ -107,8 +108,6 @@ func _build_tool() -> void:
 		for bone_name in ["KitePawLeft", "KitePawRight"]:
 			_paw_bones.append(_windup_rig.find_bone(bone_name))
 		for part in parts.meshes:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh
@@ -370,13 +369,11 @@ func _step_slipstream(delta: float) -> void:
 	if not _swoop_ridden:
 		_swoop_ridden = true
 		slipstream_rides += 1
-		var v: Vector3 = player.state.velocity
-		var boosted: Vector3 = v + slipstream_dir * SLIPSTREAM_KICK + Vector3.UP * 4.5
-		if player.has_method("set_velocity_now"):
-			player.set_velocity_now(boosted, "slipstream")
+		player.shove(Vector3.UP * SLIPSTREAM_HOP)
 		if fleet != null:
 			fleet.discover("thermal_dive", ball)
-	player.add_external_accel(slipstream_dir * SLIPSTREAM_PUSH + Vector3.UP * SLIPSTREAM_LIFT)
+	player.carry(slipstream_dir, SLIPSTREAM_TOP, SLIPSTREAM_PUSH, delta)
+	player.add_external_accel(Vector3.UP * SLIPSTREAM_LIFT)
 	slipstream_carry_m += maxf(0.0, player.planar_velocity().dot(slipstream_dir)) * delta
 
 

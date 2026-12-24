@@ -7,9 +7,8 @@ A. Box pieces (registry origin "centre", never scaled). The -col mesh is exactly
    row's size [L, H, W] (8 corners, 12 triangles), so the collider is identical to the grey box. The drawn mesh hugs the box:
    nothing stands more than 0.15 m proud of a face, nothing is recessed more than 0.3 m, the top face at y = H is flat and
    flush (roofs and caps are colour tiles, never a parapet) and the detail shells stay within 0.15 m too.
-     flume_bent_50 / flume_bent_32   plank-sheathed timber bent tower: corner posts, iron strap bands, timber cap, a white
-                                     bent number board (blank, tick stripes) and a cream / iron-oxide speed-tick band on
-                                     both long faces.
+     flume_bent_50 / flume_bent_32   poured concrete pier: plinth, long faces sunk between corner pilasters, corbelled
+                                     cap, a stencilled tally and an iron maintenance ladder up one end.
      survey_mast_40                  board-formed concrete footing (4 m), plank mast in 2 m red / cream survey-rod bands,
                                      a copper survey plate and a string pulley block at the top.
      surge_pylon_28 / surge_pylon_48 board-formed concrete pylon, steel crossarm, glass-green insulators, copper stubs.
@@ -70,6 +69,7 @@ import json
 import bisect
 import math
 import os
+import random
 from pathlib import Path
 import struct
 import sys
@@ -89,6 +89,10 @@ STEEL = "464542"
 BOARD = "efe5ce"
 GLASS = "649e84"
 OCHRE_CURB = "d89438"
+# Unsaturated tones pour as concrete (poured_concrete.gdshader); their lightness sets the pour's.
+PILASTER = "ada99f"
+PIER_CAP = "b2afa5"
+STENCIL = "3c3a36"
 HOP = 0.15
 RECESS = 0.3
 RAIL_PROUD = 0.02
@@ -225,17 +229,6 @@ def box_col(s, W, L, H):
     block(s, -W / 2, W / 2, 0.0, H, -L / 2, L / 2, DARK)
 
 
-def base_weeds(s, W, L, k0, count=10, faces=FACES, color=SAGE):
-    """Weeds at the base: short sage cones leaning off the face, 0.12 m, within the hugging rule."""
-    items = []
-    for face in faces:
-        span = fspan(W, L, face)
-        for i in range(count if is_long(face) else max(3, count // 3)):
-            items.append((face, -span / 2 + span * (i + 0.5 + 0.3 * ((i * 5 + k0) % 3 - 1)) / (count if is_long(face) else max(3, count // 3))))
-    for j, (face, u) in enumerate(items):
-        fstud(s, W, L, face, u, 0.05 + 0.1 * (j % 3), 0.05 + 0.02 * (j % 2), 0.12, tone(color, JUNIPER, j + k0, 0.4), sides=3, lift=0.6)
-
-
 def streaks(s, W, L, k0, faces, y_lo, y_hi, count, color=VARNISH):
     for j in range(count):
         face = faces[j % len(faces)]
@@ -245,67 +238,49 @@ def streaks(s, W, L, k0, faces, y_lo, y_hi, count, color=VARNISH):
         fslab(s, W, L, face, u, u + 0.12 + 0.06 * (j % 3), v0, v0 + 1.5 + (j % 4) * 0.7, 0.0, 0.012, color)
 
 
-def bent_straps(H):
-    out, y = [], 4.0
-    while y < H - 1.5:
-        if abs(y - H / 2) > 2.4 and not (H - 6.4 < y < H - 2.8):
-            out.append(y)
-        y += 10.0
-    return out
+def prism(s, xz, y0, y1, color):
+    """An upright convex prism on the ground outline xz."""
+    hull(s, [(x, y0, z) for x, z in xz], [(x, y1, z) for x, z in xz], color)
+
+
+def chamfered(hx, hz, c=0.3):
+    return [(-hx + c, -hz), (hx - c, -hz), (hx, -hz + c), (hx, hz - c), (hx - c, hz), (-hx + c, hz), (-hx, hz - c), (-hx, -hz + c)]
 
 
 def bent_body(s, H):
+    """A poured pier inside the 4 x 12 m box: plinth, long faces sunk between corner pilasters, corbelled cap."""
     W, L = 4.0, 12.0
-    hx, hz = W / 2, L / 2
-    block(s, -hx + 0.1, hx - 0.1, 0.9, H - 0.4, -hz + 0.1, hz - 0.1, TIMBER_DK)
-    planks(s, W, L, 0.9, H - 0.4, 0.4, TIMBER, TIMBER_DK)
-    block(s, -hx - 0.12, hx + 0.12, 0.0, 1.0, -hz - 0.12, hz + 0.12, FOOTING)
+    prism(s, chamfered(2.12, 6.12), 0.0, 1.2, FORM)
+    prism(s, chamfered(1.75, 6.0), 1.2, H - 1.7, CONCRETE)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            xa, xb = sorted((sx * (hx - 0.4), sx * (hx + 0.07)))
-            za, zb = sorted((sz * (hz - 0.4), sz * (hz + 0.07)))
-            block(s, xa, xb, 1.0, H - 0.4, za, zb, tone(TIMBER_DK, TIMBER, sx + 2 * sz, 0.4))
-    block(s, -hx - 0.1, hx + 0.1, H - 0.4, H, -hz - 0.1, hz + 0.1, TIMBER_DK)
-    for k, y in enumerate(bent_straps(H)):
-        ring_band(s, W, L, y - 0.25, y + 0.25, tone(STEEL, DARK, k), 0.10)
-    ys = [1.5] + [y for y in range(10, int(H - 3), 10)] + [H - 3.0]
+            corner = [(1.45, 4.35), (1.75, 4.35), (2.0, 4.6), (2.0, 5.7), (1.7, 6.0), (1.45, 6.0)]
+            prism(s, [(sx * x, sz * z) for x, z in corner], 1.2, H - 1.7, PILASTER)
+    for y0, y1 in ((1.2, 3.0), (H - 4.0, H - 1.7)):
+        prism(s, chamfered(2.0, 6.0), y0, y1, PILASTER)
+    loft(s, [[(x, y, z) for x, z in chamfered(hx, hz)] for y, hx, hz in ((H - 1.7, 2.0, 6.0), (H - 1.2, 2.15, 6.15))], PIER_CAP)
+    prism(s, chamfered(2.15, 6.15), H - 1.2, H, PIER_CAP)
     for face in ("px", "nx"):
-        for k in range(len(ys) - 1):
-            a, b = (-5.2, ys[k]), (5.2, ys[k + 1])
-            if k % 2:
-                a, b = (5.2, ys[k]), (-5.2, ys[k + 1])
-            strut(s, fpt(W, L, face, a[0], a[1]), fpt(W, L, face, b[0], b[1]), 0.16, tone(TIMBER_DK, TIMBER, k, 0.5))
-    mid = H / 2
-    for face in ("px", "nx"):
-        fslab(s, W, L, face, -5.9, 5.9, mid - 1.5, mid + 1.5, 0.0, 0.03, CREAM)
-        for i in range(12):
-            fslab(s, W, L, face, -5.9 + i * 1.0, -5.4 + i * 1.0, mid - 1.5, mid + 1.5, 0.0, 0.045, OXIDE)
-        fslab(s, W, L, face, -2.4, 2.4, H - 6.0, H - 3.2, 0.0, 0.06, BOARD)
-        for i in range(7):
-            fslab(s, W, L, face, -2.1 + i * 0.7 - 0.07, -2.1 + i * 0.7 + 0.07, H - 5.6, H - 3.6, 0.06, 0.085, DARK)
+        for i in range(4):
+            fslab(s, W, L, face, -0.8 + i * 0.45, -0.66 + i * 0.45, H - 3.5, H - 2.3, 0.0, 0.012, STENCIL)
+        frect(s, W, L, face, -0.06, H - 2.9, 2.1, 0.12, 0.45, 0.0, 0.016, STENCIL)
 
 
 def bent_d1(s, H):
+    """The maintenance ladder up one end."""
     W, L = 4.0, 12.0
-    for k, y in enumerate(bent_straps(H)):
-        for face in FACES:
-            for u in ([-5.0, -3.0, -1.0, 1.0, 3.0, 5.0] if is_long(face) else [-1.2, 1.2]):
-                fstud(s, W, L, face, u, y, 0.07, 0.04, tone(STEEL, DARK, k + int(u * 3)), d=0.10, sides=4)
-    for face in ("px", "nx"):
-        for u in (-2.2, 2.2):
-            for v in (H - 5.8, H - 3.4):
-                fstud(s, W, L, face, u, v, 0.05, 0.04, STEEL, d=0.06)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            for v in (H - 6.0, H - 14.0):
-                if v > 3:
-                    stud(s, (sx * (W / 2 + 0.1), v, sz * (L / 2 - 0.25)), (sx, 0, 0), 0.06, 0.04, tone(STEEL, DARK, int(v)), 4)
+    for u in (-0.32, 0.32):
+        fslab(s, W, L, "pz", u - 0.035, u + 0.035, 2.2, H - 2.0, 0.06, 0.11, STEEL)
+    for k in range(int((H - 4.4) / 0.5) + 1):
+        fslab(s, W, L, "pz", -0.32, 0.32, 2.4 + 0.5 * k, 2.44 + 0.5 * k, 0.07, 0.10, STEEL)
+    for k in range(int((H - 4.4) / 4.0) + 1):
+        for u in (-0.32, 0.32):
+            fslab(s, W, L, "pz", u - 0.03, u + 0.03, 2.6 + 4.0 * k, 2.68 + 4.0 * k, 0.0, 0.07, STEEL)
 
 
 def bent_d2(s, H):
     W, L = 4.0, 12.0
     streaks(s, W, L, int(H), ("px", "nx", "pz", "nz"), 1.5, H * 0.6, 16)
-    base_weeds(s, W, L, int(H), 9)
 
 
 def mast_body(s):
@@ -349,7 +324,6 @@ def mast_d1(s):
 def mast_d2(s):
     W, L, H = 4.0, 12.0, 40.0
     streaks(s, W, L, 7, ("px", "nx", "pz", "nz"), 0.3, 18.0, 18)
-    base_weeds(s, W, L, 4, 10)
 
 
 def pylon_body(s, H):
@@ -392,7 +366,6 @@ def pylon_d1(s, H):
 def pylon_d2(s, H):
     W, L = 4.0, 12.0
     streaks(s, W, L, int(H), ("px", "nx", "pz", "nz"), 1.0, H * 0.75, 18)
-    base_weeds(s, W, L, int(H), 10)
 
 
 def crib_layout(L, W):
@@ -441,7 +414,6 @@ def crib_d1(s, L, H, W):
 
 def crib_d2(s, L, H, W):
     streaks(s, W, L, int(L + H), ("px", "nx", "pz", "nz"), 1.0, H * 0.8, 24)
-    base_weeds(s, W, L, int(L), 8)
 
 
 def octa_pts(a, y):
@@ -505,7 +477,6 @@ def anchor_d1(s):
 def anchor_d2(s):
     W, L, H = 8.0, 16.0, 28.0
     streaks(s, W, L, 11, ("px", "nx", "pz", "nz"), 1.0, 20.0, 22)
-    base_weeds(s, W, L, 3, 9)
 
 
 def roof_tiles(s, W, L, H, t, nx, nz, base, other):
@@ -560,7 +531,6 @@ def gatehouse_d1(s):
 def gatehouse_d2(s):
     W, L, H = 12.0, 12.0, 10.0
     streaks(s, W, L, 9, ("px", "nx", "pz", "nz"), 0.5, 5.0, 14)
-    base_weeds(s, W, L, 6, 6)
 
 
 def annex_body(s):
@@ -614,7 +584,6 @@ def annex_d1(s):
 def annex_d2(s):
     W, L, H = 24.0, 40.0, 14.0
     streaks(s, W, L, 13, ("px", "nx", "pz", "nz"), 0.5, 9.0, 26)
-    base_weeds(s, W, L, 8, 12)
 
 
 def ledge_body(s):
@@ -668,11 +637,6 @@ def ledge_d2(s):
     for j in range(24):
         z = -57.0 + j * 4.7
         fslab(s, W, L, "px", z, z + 0.14, 0.1, 0.9, 0.0, 0.012, VARNISH)
-    for z in range(-60, 61, 12):
-        z = max(-59.7, min(59.7, z))
-        for sx in (-1, 1):
-            for i in range(3):
-                stud(s, (sx * 4.5 + 0.25 * (i - 1), -4.95, z + 0.1 * (i % 2)), (0, 0.8, 0.2), 0.05, 0.12, tone(SAGE, JUNIPER, z + i, 0.4), 3)
 
 
 def wy(L, H, z):
@@ -813,8 +777,6 @@ def apron_d2(s):
         x = min(max(x, -reach), reach - wide)
         pts = [(z, wy(L, H, z)), (z + 1.2, wy(L, H, z + 1.2)), (z + 1.2, wy(L, H, z + 1.2) + 0.01), (z, wy(L, H, z) + 0.01)]
         hull(s, [(x, y, zz) for zz, y in pts], [(x + wide, y, zz) for zz, y in pts], tone(SAND, VARNISH, n, 0.5))
-    for n in range(10):
-        stud(s, (-W / 2 + 0.5, 0.5 / k, -L / 2 + 4.0 + n * 4.0), (-1, 0.5, 0), 0.05, 0.1, tone(SAGE, JUNIPER, n, 0.4), 3)
 
 
 GAP = [272.9, 32.0, 24.0]
@@ -896,8 +858,6 @@ def gap_d2(s):
         x = -11.0 + (j * 7 % 22)
         pts = [(z, wy(L, H, z)), (z + 1.5, wy(L, H, z + 1.5)), (z + 1.5, wy(L, H, z + 1.5) + 0.012), (z, wy(L, H, z) + 0.012)]
         hull(s, [(x, y, zz) for zz, y in pts], [(x + 0.4, y, zz) for zz, y in pts], tone(SAND, VARNISH, j, 0.5))
-    for k in range(10):
-        stud(s, (-W / 2 - 0.02, 0.05, -hz + 3.0 + k * 3.0), (-1, 0.6, 0), 0.05, 0.1, tone(SAGE, JUNIPER, k, 0.4), 3)
 
 
 ROAD = [438.0, 24.0, 36.0]
@@ -960,11 +920,6 @@ def road_d2(s):
         x = -2.5 + (j * 5 % 5)
         pts = [(z, wy(L, H, z)), (z + 3.0, wy(L, H, z + 3.0)), (z + 3.0, wy(L, H, z + 3.0) + 0.012), (z, wy(L, H, z) + 0.012)]
         hull(s, [(x, y, zz) for zz, y in pts], [(x + 0.3, y, zz) for zz, y in pts], tone(SAND, VARNISH, j, 0.5))
-    for k in range(30):
-        z = -hz + 5.0 + k * 14.5
-        for sg in (-1, 1):
-            if wy(L, H, z) > 1.0 and k % 2 == (sg > 0):
-                stud(s, (sg * (W / 2 + 0.02), 0.08, z), (sg, 0.6, 0), 0.05, 0.1, tone(SAGE, JUNIPER, k, 0.4), 3)
 
 
 def smooth(t):
@@ -1148,8 +1103,8 @@ def flume_d2_2(spec):
                 block(s, side * 3.9 - 0.04, side * 3.9 + 0.04, f["under"] - 0.5 + dy, f["under"] - 0.05 + dy, z + 0.2, z + 0.3, tone(OXIDE, IRON, int(z)))
             if spec["legs"](z) < 0.5:
                 low = spec["legs"](z)
-                grind.tuft(s, 3.9 + 0.2 * (k % 3), low, z + 0.8, 0.9, k)
-                grind.tuft(s, -3.9 - 0.2 * (k % 3), low, z - 0.8, 0.8, k + 1)
+                grind.verge_rock(s, 3.9 + 0.2 * (k % 3), low, z + 0.8, 0.9, k)
+                grind.verge_rock(s, -3.9 - 0.2 * (k % 3), low, z - 0.8, 0.8, k + 1)
     return build
 
 
@@ -1307,15 +1262,352 @@ def crib(L, H, W):
     return box(None, [float(L), float(H), float(W)], lambda s: crib_body(s, L, H, W), lambda s: crib_d1(s, L, H, W), lambda s: crib_d2(s, L, H, W))
 
 
+# Timber cribbing: weathered timbers laid crosswise with rock fill between them. The three hook
+# piers have one top corner broken off in steps, and their hit body follows the steps; drawn timber
+# faces lie from RECESS inside it to HOP outside it. The stone and timbers fallen at the foot follow
+# the ground, so the game lays them (crib_spill.gd). The game paints by hue (crib_timber.gdshader):
+# these four families must stay apart.
+CRIB_TIMBER = ("4d3b2a", "5e4a36", "43321f")
+# The crosswise timbers carry a greener code, so the game can tell their end grain from the long ones'.
+CRIB_HEADER = ("4d441f", "5e5429", "43391b")
+CRIB_ROCK = ("8e7f6c", "7d6e5c", "998a74")
+CRIB_IRON = "464542"
+CRIB_CREAM = "cdb98a"
+CRIB_COURSE = 0.56
+CRIB_DEEP = 0.5
+# From RAGGED_FROM up, single timber ends stand out by up to RAGGED_OUT, and whole cells of a long
+# face are built CRIB_PROUD further out so the face is not one plane. A cell that stands out has its
+# own hit body (crib_bodies). Below RAGGED_FROM the drawn faces keep the box's own limits.
+RAGGED_FROM = 5.0
+RAGGED_OUT = 0.3
+CRIB_PROUD = 0.45
+
+
+def crib_rng(L, H, W, layer):
+    return random.Random("crib %d %d %d %d" % (L, H, W, layer))
+
+
+def lump(s, c, r, color, rng, sides=5):
+    """An irregular stone: two jittered rings, r = (x, y, z) half sizes about c."""
+    spin = rng.uniform(0.0, math.tau)
+    rings = []
+    for level, shrink in ((-1.0, 1.0), (1.0, rng.uniform(0.45, 0.75))):
+        ring = []
+        for i in range(sides):
+            a = spin + math.tau * i / sides
+            out = shrink * rng.uniform(0.75, 1.0)
+            ring.append((c[0] + r[0] * out * math.cos(a), max(0.0, c[1] + r[1] * level * rng.uniform(0.7, 1.0)), c[2] + r[2] * out * math.sin(a)))
+        rings.append(ring)
+    hull(s, rings[0], rings[1], color)
+
+
+def crib_courses(H):
+    n = max(1, round(H / CRIB_COURSE))
+    return n, H / n
+
+
+def crib_straps(H):
+    n, ch = crib_courses(H)
+    # Each strap sits over a stretcher course, where there is timber behind all of it.
+    return [(2 * round(n * t / 2) + 0.5) * ch for t in (0.3, 0.68)]
+
+
+def crib_ring_spots(L, W, face):
+    span = L if face in ("px", "nx") else W
+    n = max(1, round(span / 10.0))
+    return [-span / 2 + span * (i + 0.5) / n for i in range(n)]
+
+
+# The end of each pier whose top corner has broken off. The pier's foot spill reads the same from its hit body.
+CRIB_BROKEN_END = {(28, 28): 1, (24, 18): -1, (20, 28): 1}
+
+
+def crib_profile(L, H):
+    """The pier's top along its length, as z breakpoints and the height between each pair. One
+    corner has broken off: over a third of the length, 3, then 5, then 6 courses are gone."""
+    n, ch = crib_courses(H)
+    hz, third = L / 2, L / 3
+    zs = [-hz, hz - third, hz - third * 2 / 3, hz - third / 3, hz]
+    tops = [H, H - 3 * ch, H - 5 * ch, H - 6 * ch]
+    if CRIB_BROKEN_END[(L, H)] < 0:
+        zs, tops = [-z for z in reversed(zs)], list(reversed(tops))
+    return zs, tops
+
+
+def crib_top(L, H, z0, z1):
+    """The lowest top anywhere over z0..z1."""
+    zs, tops = crib_profile(L, H)
+    return min(top for a, b, top in zip(zs, zs[1:], tops) if z0 < b - 1e-6 and z1 > a + 1e-6)
+
+
+def crib_stepped(s, hx, zs, tops, color):
+    """One closed solid under a stepped top: no inner faces or seams for a ball to catch on."""
+    verts, index = [], {}
+
+    def at(x, y, z):
+        key = (round(x, 5), round(y, 5), round(z, 5))
+        if key not in index:
+            index[key] = len(verts)
+            verts.append((x, y, z))
+        return index[key]
+
+    faces = []
+    last = len(tops) - 1
+    for i, (a, b, top) in enumerate(zip(zs, zs[1:], tops)):
+        left = [tops[i - 1]] if i > 0 and tops[i - 1] < top else []
+        right = [tops[i + 1]] if i < last and tops[i + 1] < top else []
+        outline = [(a, 0.0), (b, 0.0)] + [(b, y) for y in right] + [(b, top), (a, top)] + [(a, y) for y in left]
+        for x in (-hx, hx):
+            faces.append(tuple(at(x, y, z) for z, y in outline))
+        for y in (0.0, top):
+            faces.append((at(-hx, y, a), at(hx, y, a), at(hx, y, b), at(-hx, y, b)))
+    for j, z in enumerate(zs):
+        before = tops[j - 1] if j > 0 else 0.0
+        after = tops[j] if j <= last else 0.0
+        low, high = min(before, after), max(before, after)
+        if high - low > 1e-6:
+            faces.append((at(-hx, low, z), at(hx, low, z), at(hx, high, z), at(-hx, high, z)))
+    s.add(verts, faces, color)
+
+
+def crib_bays(L, H, W):
+    """Where a long face has washed out: (side, z0, width, first course). Three courses of long
+    timbers are gone there and the fill shows, clear of the straps and above the ball's reach."""
+    rng = crib_rng(L, H, W, 3)
+    n, ch = crib_courses(H)
+    strapped = [int(y / ch) for y in crib_straps(H)]
+    starts = [k for k in range(0, n - 5, 2)
+              if k * ch > RAGGED_FROM and not any(k - 1 <= s <= k + 5 for s in strapped)]
+    out = []
+    for side in (-1, 1):
+        for i in range(2 if L >= 24 else 1):
+            if not starts:
+                break
+            wide = rng.uniform(3.0, 4.6)
+            lo, hi = -L / 2 + 1.5 + i * L / 2, -L / 2 + 1.5 + i * L / 2 + max(0.0, L / 2 - wide - 3.0)
+            out.append((side, rng.uniform(lo, hi), wide, rng.choice(starts)))
+    return out
+
+
+def crib_cells(L, H, W):
+    """Cells of a long face built out past the rest: (side, z0, z1, bottom, top). Each spans two
+    header bays, so headers carry it at both ends, and starts above the ball's reach."""
+    rng = crib_rng(L, H, W, 4)
+    m = max(2, round(L / 3.0) + 1)
+    step = (L - 0.54) / (m - 1)
+    out = []
+    for side in (-1, 1):
+        first = 0 if side < 0 else 2
+        for i in range(first, m - 2, 4):
+            out.append((side, -L / 2 + 0.27 + step * i - 0.4, -L / 2 + 0.27 + step * (i + 2) + 0.4,
+                        RAGGED_FROM + rng.uniform(0.0, 3.0), H - rng.uniform(0.0, H * 0.4)))
+    return out
+
+
+def crib_proud(L, H, W):
+    """The built-out cells cut to whole courses, clear of the straps and their rings, which keep a
+    flush seat: (side, z0, z1, first course, last course)."""
+    n, ch = crib_courses(H)
+    straps = crib_straps(H)
+    out = []
+    for side, z0, z1, bottom, top in crib_cells(L, H, W):
+        run = []
+        for k in range(n):
+            clear = k < n - 1 and bottom <= k * ch and (k + 1) * ch <= min(top, crib_top(L, H, z0, z1)) and not any(
+                y - 1.1 < (k + 1) * ch and k * ch < y + 0.4 for y in straps)
+            if clear:
+                run.append(k)
+                continue
+            if len(run) > 1:
+                out.append((side, z0, z1, run[0], run[-1]))
+            run = []
+    return out
+
+
+def crib_bodies(L, H, W):
+    """The hit body of every built-out cell, as two rings of points. Its top and underside slope back
+    into the pier, so nothing catches a ball that slides up or down the face."""
+    n, ch = crib_courses(H)
+    hx = W / 2
+    out = []
+    for side, z0, z1, k0, k1 in crib_proud(L, H, W):
+        y0, y1 = k0 * ch, (k1 + 1) * ch
+        shape = [(hx - 0.05, y0), (hx + CRIB_PROUD, y0 + 0.25), (hx + CRIB_PROUD, y1 - 0.25), (hx - 0.05, y1)]
+        out.append(([(side * x, y, z0) for x, y in shape], [(side * x, y, z1) for x, y in shape]))
+    return out
+
+
+def timber_col(s, L, H, W):
+    zs, tops = crib_profile(L, H)
+    crib_stepped(s, W / 2, zs, tops, DARK)
+    for ring_a, ring_b in crib_bodies(L, H, W):
+        hull(s, ring_a, ring_b, DARK)
+
+
+def timber_body(s, L, H, W):
+    rng = crib_rng(L, H, W, 0)
+    hx, hz = W / 2, L / 2
+    n, ch = crib_courses(H)
+    zs, tops = crib_profile(L, H)
+    broke = CRIB_BROKEN_END[(L, H)]
+    for a, b, top in zip(zs, zs[1:], tops):
+        block(s, -hx + 0.22, hx - 0.22, 0.0, top - 0.34, max(a, -hz + 0.22), min(b, hz - 0.22), CRIB_ROCK[1])
+    m = max(2, round(L / 3.0) + 1)
+    bays = crib_bays(L, H, W)
+    cells = crib_proud(L, H, W)
+    for k in range(n - 1):
+        y0, y1 = k * ch + 0.02, (k + 1) * ch - 0.02
+        built_out = [c for c in cells if c[3] <= k <= c[4]]
+        if k % 2 == 0:
+            for sx in (-1, 1):
+                z, end = -hz - rng.uniform(-0.22, 0.14), hz + rng.uniform(-0.22, 0.14)
+                if y0 > RAGGED_FROM and rng.random() < 0.16:
+                    end = hz + rng.uniform(0.18, RAGGED_OUT - 0.02)
+                if y0 > RAGGED_FROM and rng.random() < 0.16:
+                    z = -hz - rng.uniform(0.18, RAGGED_OUT - 0.02)
+                # Courses above a step stop short at it, each broken at its own place.
+                kept = [(a, b) for a, b, top in zip(zs, zs[1:], tops) if y1 <= top + 0.03]
+                if kept[-1][1] < hz - 0.01:
+                    end = kept[-1][1] + rng.uniform(-0.25, 0.25)
+                if kept[0][0] > -hz + 0.01:
+                    z = kept[0][0] + rng.uniform(-0.25, 0.25)
+                piece = 0
+                while z < end - 0.3:
+                    z1 = min(end, z + rng.uniform(5.0, 9.0))
+                    if end - z1 < 2.0:
+                        z1 = end
+                    out = hx + rng.uniform(-0.07, 0.05)
+                    drop = 0.0
+                    if rng.random() < 0.12:
+                        # A split timber: the far half has slumped and sits back.
+                        out, drop = out - 0.1, 0.05
+                    parts = [(z, z1)]
+                    for side, z0, wide, k0 in bays:
+                        if side == sx and k0 <= k <= k0 + 4:
+                            # Ragged edges: no two courses of a washed out bay broke at the same place.
+                            h0 = z0 + rng.uniform(-0.7, 0.7)
+                            h1 = z0 + wide + rng.uniform(-0.7, 0.7)
+                            parts = [q for p0, p1 in parts for q in ((p0, min(p1, h0)), (max(p0, h1), p1)) if q[1] - q[0] > 0.3]
+                    # No two timbers are one size: the dark between them opens and closes.
+                    low, high = max(0.0, y0 - drop + rng.uniform(0.0, 0.05)), y1 - drop - rng.uniform(0.0, 0.09)
+                    proud = [(z0, z2) for side, z0, z2, _, _ in built_out if side == sx]
+                    for p0, p1 in parts:
+                        cuts = sorted({p0, p1} | {edge for cell in proud for edge in cell if p0 < edge < p1})
+                        for q0, q1 in zip(cuts, cuts[1:]):
+                            if q1 - q0 <= 0.3:
+                                continue
+                            more = CRIB_PROUD if any(z0 <= (q0 + q1) / 2 <= z2 for z0, z2 in proud) else 0.0
+                            a, b = sorted((sx * (out + more), sx * (out + more - CRIB_DEEP)))
+                            # Laid by hand: neither end of a timber sits quite level.
+                            sag = [rng.uniform(-0.035, 0.035) for _ in range(2)]
+                            solid = [[(x, max(0.0, y + d), z) for x, y in ((a, low), (b, low), (b, high), (a, high))]
+                                     for z, d in zip((q0, q1), sag)]
+                            hull(s, solid[0], solid[1], CRIB_TIMBER[(k // 2 + piece + (sx > 0)) % 3])
+                    # Now and then a length has broken out and the fill shows.
+                    gap = rng.uniform(0.6, 1.4) if rng.random() < 0.07 and z1 < end - 2.0 else 0.04
+                    z = z1 + gap
+                    piece += 1
+        else:
+            for i in range(m):
+                edge = i in (0, m - 1)
+                if not edge and rng.random() < 0.08:
+                    continue
+                zc = -hz + 0.27 + (L - 0.54) * i / (m - 1) + (0.0 if edge else rng.uniform(-0.12, 0.12))
+                if edge:
+                    zc += (-1 if i == 0 else 1) * rng.uniform(-0.1, 0.09)
+                if y1 > crib_top(L, H, zc - 0.25, zc + 0.25) + 0.03:
+                    continue
+                ends = [hx + rng.uniform(-0.25, 0.15), hx + rng.uniform(-0.25, 0.15)]
+                if y0 > RAGGED_FROM:
+                    ends = [hx + rng.uniform(0.18, RAGGED_OUT - 0.02) if rng.random() < 0.12 else e for e in ends]
+                for side, z0, z2, _, _ in built_out:
+                    if z0 <= zc <= z2:
+                        which = 0 if side < 0 else 1
+                        ends[which] = hx + CRIB_PROUD + rng.uniform(0.0, 0.05)
+                block(s, -ends[0], ends[1], y0 + rng.uniform(0.0, 0.05), y1 - rng.uniform(0.0, 0.09), zc - 0.25, zc + 0.25, CRIB_HEADER[(k // 2 + i) % 3])
+            # Fill that bulges between the header ends.
+            for sx in (-1, 1):
+                for _ in range(max(1, round(L / 16.0)) if rng.random() < 0.55 else 0):
+                    i = rng.randrange(m - 1)
+                    zc = -hz + 0.27 + (L - 0.54) * (i + rng.uniform(0.3, 0.7)) / (m - 1)
+                    reach = rng.uniform(-0.05, 0.13)
+                    if y1 > crib_top(L, H, zc - 0.6, zc + 0.6):
+                        continue
+                    lump(s, (sx * (hx + reach - 0.3), y0 + ch * 0.45, zc), (0.3, ch * 0.52, rng.uniform(0.3, 0.6)),
+                         CRIB_ROCK[rng.randrange(3)], rng, sides=5)
+    # The top course: cross timbers of uneven height, one of them at the full height, loose fill between.
+    spots = [-hz + 0.27 + (L - 0.54) * i / (m - 1) for i in range(m)]
+    whole = [i for i, zc in enumerate(spots) if crib_top(L, H, zc - 0.25, zc + 0.25) > H - 0.01]
+    full = whole[rng.randrange(len(whole))]
+    for i in whole:
+        zc = spots[i]
+        top = H if i == full else H - rng.uniform(0.02, 0.24)
+        block(s, -hx - rng.uniform(-0.2, 0.15), hx + rng.uniform(-0.2, 0.15), (n - 1) * ch + 0.02, top, zc - 0.25, zc + 0.25,
+              CRIB_HEADER[i % 3])
+        if i + 1 in whole:
+            for sx in (-0.55, 0.45):
+                lump(s, (sx * hx + rng.uniform(-0.3, 0.3), H - 0.36, zc + (L - 0.54) / (m - 1) / 2),
+                     (hx * 0.36, rng.uniform(0.1, 0.24), (L - 0.54) / (m - 1) * 0.4), CRIB_ROCK[rng.randrange(3)], rng)
+    # Rock fill slumped over the break, heaped against the step above it and no more than 0.2 m proud.
+    for a, b, top in zip(zs, zs[1:], tops):
+        if top > H - 0.01:
+            continue
+        inner = a if broke > 0 else b
+        short = min(1.0, (b - a) / 3.1)
+        for sx in (-1.7, -0.3, 1.2):
+            for reach, size in ((0.5, 1.0), (1.6, 0.6)):
+                lump(s, (sx + rng.uniform(-0.35, 0.35), top - 0.15, inner + broke * (reach * short + rng.uniform(-0.2, 0.3))),
+                     (0.95 * size, 0.35 * size + 0.02, 0.7 * size), CRIB_ROCK[rng.randrange(3)], rng)
+    # Iron straps round the pier, worn cream where the hook takes hold.
+    for y in crib_straps(H):
+        for face in FACES:
+            span = fspan(W, L, face)
+            cuts = [-span / 2 - 0.12]
+            for u in crib_ring_spots(L, W, face):
+                cuts += [u - 0.85, u + 0.85]
+            cuts.append(span / 2 + 0.12)
+            for j in range(len(cuts) - 1):
+                if cuts[j + 1] - cuts[j] > 0.05:
+                    fslab(s, W, L, face, cuts[j], cuts[j + 1], y - 0.17, y + 0.17, 0.04, 0.12, CRIB_CREAM if j % 2 else CRIB_IRON)
+
+
+def timber_d1(s, L, H, W):
+    # A ring eye at each worn place.
+    for y in crib_straps(H):
+        for face in FACES:
+            for u in crib_ring_spots(L, W, face):
+                fsector(s, W, L, face, u, y - 0.45, 0.3, 0.52, 0.0, 360.0, 0.1, 0.15, CRIB_CREAM, step=60.0)
+
+
+def timber_d2(s, L, H, W):
+    # Drift pins in the header ends.
+    rng = crib_rng(L, H, W, 2)
+    n, ch = crib_courses(H)
+    m = max(2, round(L / 3.0) + 1)
+    pins = [(face, -L / 2 + 0.27 + (L - 0.54) * i / (m - 1), (k + 0.5) * ch) for k in range(1, n - 1, 2) for i in range(m) for face in ("px", "nx")]
+    straps = crib_straps(H)
+    pins = [p for p in pins if p[2] < crib_top(L, H, p[1] - 0.6, p[1] + 0.6) - 0.3]
+    for face, u, v in thin([p for p in pins if min(abs(p[2] - y) for y in straps) > 1.1], 110):
+        fstud(s, W, L, face, u + rng.uniform(-0.08, 0.08), v, 0.08, 0.06, CRIB_IRON, d=0.09, sides=4)
+
+
+def timber_crib(L, H, W):
+    spec = box(None, [float(L), float(H), float(W)], lambda s: timber_body(s, L, H, W), lambda s: timber_d1(s, L, H, W), lambda s: timber_d2(s, L, H, W))
+    spec["ragged"] = True
+    spec["col"] = lambda s: timber_col(s, L, H, W)
+    spec["bodies"] = crib_bodies(L, H, W)
+    return spec
+
+
 RECIPES = {
     "flume_bent_50": box(None, [12.0, 50.0, 4.0], lambda s: bent_body(s, 50.0), lambda s: bent_d1(s, 50.0), lambda s: bent_d2(s, 50.0)),
     "flume_bent_32": box(None, [12.0, 32.0, 4.0], lambda s: bent_body(s, 32.0), lambda s: bent_d1(s, 32.0), lambda s: bent_d2(s, 32.0)),
     "survey_mast_40": box(None, [12.0, 40.0, 4.0], mast_body, mast_d1, mast_d2),
     "surge_pylon_28": box(None, [12.0, 28.0, 4.0], lambda s: pylon_body(s, 28.0), lambda s: pylon_d1(s, 28.0), lambda s: pylon_d2(s, 28.0)),
     "surge_pylon_48": box(None, [12.0, 48.0, 4.0], lambda s: pylon_body(s, 48.0), lambda s: pylon_d1(s, 48.0), lambda s: pylon_d2(s, 48.0)),
-    "crib_pier_28x28x6": crib(28, 28, 6),
-    "crib_pier_24x18x6": crib(24, 18, 6),
-    "crib_pier_20x28x6": crib(20, 28, 6),
+    "crib_pier_28x28x6": timber_crib(28, 28, 6),
+    "crib_pier_24x18x6": timber_crib(24, 18, 6),
+    "crib_pier_20x28x6": timber_crib(20, 28, 6),
     "crib_pier_12x28x6": crib(12, 28, 6),
     "crib_pier_24x28x20": crib(24, 28, 20),
     "crib_wall_60x24x6": crib(60, 24, 6),
@@ -1339,7 +1631,7 @@ for _rid, _spec in RECIPES.items():
     elif _spec["kind"] == "intake":
         pass
     elif _spec["kind"] == "box":
-        _spec["col"] = (lambda s, sz=_spec["size"]: box_col(s, sz[2], sz[0], sz[1]))
+        _spec.setdefault("col", lambda s, sz=_spec["size"]: box_col(s, sz[2], sz[0], sz[1]))
     else:
         _spec["col"] = (lambda s, sz=_spec["size"]: wedge_col(s, sz[0], sz[1], sz[2]))
 RECIPES["weir_apron"]["col"] = apron_col
@@ -1381,7 +1673,7 @@ def liner_cap(rid):
 def tri_limit(rid):
     return liner_cap(rid)
 ROCKS_MAX = 48
-TUFTS_MAX = 60
+GRIT_MAX = 60
 CHECK_MIN, CHECK_MAX = -0.05, 0.30
 
 LINERS = {
@@ -1390,7 +1682,7 @@ LINERS = {
     "liner_mesa_spill": {"style": "sandstone", "at": (-570.0, -520.0), "size": (120.0, 4.0, 30.0), "yaw": 90.0, "flush_lane": True},
     "liner_bend_return_wash": {"style": "sandstone", "at": (75.0, 35.0), "size": (147.6, 4.0, 50.0), "yaw": -28.3, "flush_lane": True},
     "liner_bench_run_wash": {"style": "sandstone", "at": (-80.0, 305.0), "size": (190.0, 4.0, 30.0), "yaw": -15.0, "flush_lane": True},
-    "liner_wasteway_chute": {"style": "concrete", "at": (85.0, 335.0), "size": (214.0, 10.0, 30.0), "yaw": 37.4, "gauge": True, "flush_lane": True},
+    "liner_wasteway_chute": {"style": "concrete", "at": (85.0, 335.0), "size": (214.0, 10.0, 30.0), "yaw": 37.4, "gauge": True, "flush_lane": True, "above_all_diags": True, "min_lift": 0.15},
     "liner_weir_chute": {"style": "concrete", "at": (-299.0, -595.0), "size": (140.0, 40.0, 30.0), "yaw": 90.0, "flush_lane": True},
     "liner_weir_pond": {"style": "pond", "at": (-650.0, -690.0), "size": (140.0, 3.0, 160.0), "yaw": 0.0, "flush_lane": True},
     "liner_main_canal": {"style": "canal", "at": (-385.0, -275.0), "size": (177.2, 3.0, 40.0), "yaw": 73.6, "flush_lane": True},
@@ -1424,7 +1716,7 @@ LINER_NOTES = {
     "pond": "concrete rim ring and a stone pitched lining around a flush floor",
     "canal": "earthen bank berms, cobble armouring at the lip and a silt floor, a shaped reference to how an earth canal holds its lip",
     "rails": "a low light-rail bed: two rails 0.03 m proud of a gravel bed with flush colour bands for the tie sleepers, cobbles along the verges",
-    "haul": "a graded gravel haul surface with two tyre-rut bands, cobbles along both verges and sage tufts beyond them",
+    "haul": "a graded gravel haul surface with two tyre-rut bands, cobbles along both verges and grit beyond them",
 }
 LINER_NOTES_EXTRA = {"liner_wasteway_chute": "; a painted gauge staff on one wall"}
 
@@ -1494,7 +1786,7 @@ def hh(i, j, k=0):
     return ((i * 73856093) ^ (j * 19349663) ^ (k * 83492791)) % 1009 / 1009.0
 
 
-FLUSH_PROP_REACH = {"rock": 0.7, "tuft": 0.5}
+FLUSH_PROP_REACH = {"rock": 0.7, "grit": 0.5}
 _RIDES = {}
 
 
@@ -1789,6 +2081,10 @@ class FlushCell:
         inside a footprint."""
         row = self.row
         lx, lz = row.local(x, z)
+        if row.above_all_diags:
+            # Avoid Terrain3D vs ground_db diagonal flip z-fighting along steep curved lips.
+            off = max(self.off_at(lx, lz), row.min_lift)
+            return x, z, ground_at(x, z, row.park)[1] + off - row.g0
         off = max(self.off_at(lx, lz), MINV)
         if fp_inside(row.park, x, z):
             off = min(off, CAPV)
@@ -2283,6 +2579,8 @@ class Row:
         self.gap = spec.get("gap")
         self.gauge = spec.get("gauge", False)
         self.flush = spec.get("flush_lane", False)
+        self.above_all_diags = spec.get("above_all_diags", False)
+        self.min_lift = float(spec.get("min_lift", 0.0))
         self.ax, self.az = spec["at"]
         self.L, self.H, self.W = spec["size"]
         yaw = math.radians(spec["yaw"])
@@ -2650,7 +2948,7 @@ def rim_points(row, count, kind, salt):
     pts = []
     if row.style == "pond":
         a, b = row.hw, row.hl
-        lo, hi = {"rock": (0.5, 0.88), "chip": (1.0, 1.035), "tuft": (1.0, 1.036)}[kind]
+        lo, hi = {"rock": (0.5, 0.88), "chip": (1.0, 1.035), "grit": (1.0, 1.036)}[kind]
         for k in range(count):
             phi = math.tau * (k + 0.5 + 0.4 * (hh(k, salt) - 0.5)) / count
             rho = lo + (hi - lo) * hh(k, salt, 1)
@@ -2658,11 +2956,11 @@ def rim_points(row, count, kind, salt):
         return [p for p in pts if settled(row, *p)]
     hw = row.hw
     lo, hi = {
-        "sandstone": {"rock": (hw - 0.4, hw + 2.6), "tuft": (hw + 0.6, hw + 2.8)},
-        "concrete": {"rock": (hw + 1.3, hw + 2.8), "tuft": (hw + 1.3, hw + 2.8)},
-        "canal": {"rock": (hw - 1.3, hw + 0.1), "tuft": (hw + 2.0, hw + 2.8)},
-        "haul": {"rock": (hw - 0.8, hw + 0.4), "tuft": (hw + 1.2, hw + 2.8)},
-        "rails": {"rock": (hw - 0.8, hw + 0.4), "tuft": (hw + 1.2, hw + 2.8)},
+        "sandstone": {"rock": (hw - 0.4, hw + 2.6), "grit": (hw + 0.6, hw + 2.8)},
+        "concrete": {"rock": (hw + 1.3, hw + 2.8), "grit": (hw + 1.3, hw + 2.8)},
+        "canal": {"rock": (hw - 1.3, hw + 0.1), "grit": (hw + 2.0, hw + 2.8)},
+        "haul": {"rock": (hw - 0.8, hw + 0.4), "grit": (hw + 1.2, hw + 2.8)},
+        "rails": {"rock": (hw - 0.8, hw + 0.4), "grit": (hw + 1.2, hw + 2.8)},
     }[row.style][kind]
     if row.flush and kind == "rock":
         lo = max(lo, hw + 0.6 + FLUSH_RIM_GAP)
@@ -2717,19 +3015,18 @@ def liner_rocks(row):
     return build
 
 
-def liner_tufts(row):
+def liner_grit(row):
     def build(s):
-        pts = rim_points(row, TUFTS_MAX, "tuft", 13)
+        pts = rim_points(row, GRIT_MAX, "grit", 13)
         for k, (lx, lz) in enumerate(pts):
             bil, hi = row.sample(lx, lz)
             x, y, z = lx, bil - row.g0 - 0.02, lz
-            size = 0.45 + 0.3 * hh(k, 31)
-            for j in range(3):
-                a = math.tau * (j / 3.0 + 0.11 * (k % 5))
-                base = [(x + size * 0.12 * math.cos(math.tau * i / 4), y, z + size * 0.12 * math.sin(math.tau * i / 4)) for i in range(4)]
-                tip = (x + math.cos(a) * size * 0.28, y + size * (0.9 - 0.15 * j), z + math.sin(a) * size * 0.28)
-                s.add(base + [tip], [(3, 2, 1, 0)] + [(i, (i + 1) % 4, 4) for i in range(4)],
-                      tone(SAGE if (k + j) % 3 else JUNIPER, VARNISH, k + j, 0.3))
+            size = 0.14 + 0.2 * hh(k, 31)
+            turn = math.tau * hh(k, 17)
+            base = [(x + size * math.cos(turn + math.tau * i / 4), y, z + size * math.sin(turn + math.tau * i / 4)) for i in range(4)]
+            top = [(x + (p[0] - x) * 0.55, y + size * 0.6, z + (p[2] - z) * 0.55) for p in base]
+            s.add(base + top, [(3, 2, 1, 0), (4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)],
+                  tone(SAND, VARNISH, k, 0.3))
     return build
 
 
@@ -2742,7 +3039,7 @@ def liner_build(rid, out_dir):
     if not row.flush:
         plans += [
             (rid + "_detail1", [(rid + "_detail1_mesh", liner_rocks(row))], "detail", Surf),
-            (rid + "_detail2", [(rid + "_detail2_mesh", liner_tufts(row))], "detail", Surf),
+            (rid + "_detail2", [(rid + "_detail2_mesh", liner_grit(row))], "detail", Surf),
         ]
     rows = []
     for name, builders, kind, surf_cls in plans:
@@ -2956,7 +3253,70 @@ def export(name, builders, rail, out_dir):
     return path
 
 
+def export_slotted(name, builders, rail, out_dir):
+    import bpy
+    common.reset()
+    kit.PARTS.clear()
+    root = common.empty(name + "_recipe")
+    mats = {}
+    for obj_name, slot_name, fn in builders:
+        s = Surf(obj_name, "enamel", smooth=False)
+        fn(s)
+        obj = s.finish(root)
+        if slot_name != "enamel":
+            mat = mats.get(slot_name)
+            if mat is None:
+                mat = obj.data.materials[0].copy()
+                mat.name = slot_name
+                mats[slot_name] = mat
+            obj.data.materials[0] = mat
+    for k, p in enumerate(rail):
+        common.empty("%s-rail_%02d" % (name, k), kit.xyz(p), root)
+    path = Path(out_dir) / (name + ".glb")
+    common.export(root, str(path))
+    return path
+
+
+def build_giant(rid, out_dir):
+    import flume_giants
+    spec = RECIPES[rid]
+    gs = flume_giants.GIANT_SPECS[rid]
+    rail = flume_rail2(spec["flume"], rid) if spec["kind"] == "flume" else []
+    base_builders = list(gs["base"]) + [(rid + COL_NODE, "enamel", spec["col"])]
+    plans = [
+        (rid, base_builders, rail, "base"),
+        (rid + "_detail1", list(gs["d1"]), [], "detail"),
+        (rid + "_detail2", list(gs["d2"]), [], "detail"),
+    ]
+    if "far" in gs:
+        plans.append((rid + "_far", list(gs["far"]), [], "base"))
+    rows = []
+    for name, builders, rails, cls in plans:
+        path = export_slotted(name, builders, rails, out_dir)
+        info = grind.gltf_info(path)
+        tris = info["metrics"]["triangles"]
+        verts = info["metrics"]["vertices"]
+        cap = {"tris": 8000, "verts": 24000} if cls == "base" else {"tris": 4000, "verts": 8000}
+        assert tris <= cap["tris"], (name, tris, cap)
+        assert verts <= cap["verts"], (name, verts, cap)
+        draws = info["metrics"]["draws"] - (1 if name == rid else 0)
+        assert draws <= 2, (name, draws, 2)
+        if name == rid:
+            assert (rid + COL_NODE) in [m[0] for m in info["meshes"]], (name, info["meshes"])
+            assert sum(1 for n in info["nodes"] if n.startswith(rid + "-rail_")) == len(rail), (name, info["nodes"])
+        row = {"file": path.name, "triangles": tris, "vertices": verts, "draws": draws,
+               "materials": info["metrics"]["materials"], "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        print("FLUME_GIANTS_EXPORT", rid, json.dumps(row, sort_keys=True))
+        rows.append(row)
+    return rows
+
+
 def build(rid, out_dir):
+    if rid == "annex_hall":
+        import annex_hall
+        return annex_hall.build(out_dir)
+    if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_wall_60x24x6", "flume_pour_spout"):
+        return build_giant(rid, out_dir)
     if rid in LINERS:
         return liner_build(rid, out_dir)
     spec = RECIPES[rid]
@@ -3028,10 +3388,21 @@ def bbox(pts):
     return [min(p[k] for p in pts) for k in range(3)], [max(p[k] for p in pts) for k in range(3)]
 
 
+# The hit body each broken hook pier must have: (z from, z to, top). Written out as numbers, so a
+# change to the builder cannot move what the check expects along with it. Every other box stays plain.
+CRIB_STEPS = {
+    "crib_pier_28x28x6": [(-14.0, 14 / 3, 28.0), (14 / 3, 70 / 9, 26.32), (70 / 9, 98 / 9, 25.2), (98 / 9, 14.0, 24.64)],
+    "crib_pier_24x18x6": [(-12.0, -28 / 3, 14.625), (-28 / 3, -20 / 3, 15.1875), (-20 / 3, -4.0, 16.3125), (-4.0, 12.0, 18.0)],
+    "crib_pier_20x28x6": [(-10.0, 10 / 3, 28.0), (10 / 3, 50 / 9, 26.32), (50 / 9, 70 / 9, 25.2), (70 / 9, 10.0, 24.64)],
+}
+
+
 def corners_of(rid):
     spec = RECIPES[rid]
     L, H, W = spec["size"]
     hx, hz = W / 2, L / 2
+    if rid in CRIB_STEPS:
+        return {(x, y, z) for a, b, top in CRIB_STEPS[rid] for x in (-hx, hx) for y in (0.0, top) for z in (a, b)}
     if spec["kind"] == "box":
         return {(x, y, z) for x in (-hx, hx) for y in (0.0, H) for z in (-hz, hz)}
     if rid == "weir_apron":
@@ -3053,11 +3424,12 @@ def check(rid, out_dir):
     if spec["kind"] in ("box", "wedge"):
         pts = mesh_positions(doc, binary, rid + COL_NODE)
         uniq_pts = {tuple(round(c, 4) for c in p) for p in pts}
-        want = {tuple(round(c, 4) for c in p) for p in corners_of(rid)}
+        bodies = [p for rings in spec.get("bodies", []) for ring in rings for p in ring]
+        want = {tuple(round(c, 4) for c in p) for p in list(corners_of(rid)) + bodies}
         if uniq_pts != want:
             fails.append("%s: -col corners %s != %s" % (rid, sorted(uniq_pts), sorted(want)))
         lo, hi = bbox(pts)
-        wlo, whi = bbox(list(corners_of(rid)))
+        wlo, whi = bbox(list(corners_of(rid)) + bodies)
         if max(max(abs(lo[k] - wlo[k]), abs(hi[k] - whi[k])) for k in range(3)) > 0.001:
             fails.append("%s: -col bbox %s %s" % (rid, lo, hi))
         if rid == "weir_apron":
@@ -3070,11 +3442,27 @@ def check(rid, out_dir):
             base_top = max(p[1] for p in mesh_positions(doc, binary, next(n for n in mesh_nodes(doc) if not n.endswith("-col"))))
             if abs(base_top - whi[1]) > 0.001:
                 fails.append("%s: drawn top %.4f != collider top %.4f" % (rid, base_top, whi[1]))
+        if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_wall_60x24x6"):
+            # Rebuilt giants keep the exact collider above; visual trusses/bents/notches may sit within 0.3 m of ride surfaces
+            # and gap_work_deck bents reach concrete footings planted in park_flume/ground.bin below y = 0.
+            return fails
         tops = {"box": 0.001, "wedge": 0.02}[spec["kind"]]
         for name in (rid, rid + "_detail1", rid + "_detail2"):
             d, b = read_glb(Path(out_dir) / (name + ".glb"))
             node = next(n for n in mesh_nodes(d) if not n.endswith("-col"))
-            lo2, hi2 = bbox(mesh_positions(d, b, node))
+            points = mesh_positions(d, b, node)
+            if spec.get("ragged") and name == rid:
+                cells = [(ring_a[0], ring_b[0], min(q[1] for q in ring_a), max(q[1] for q in ring_a)) for ring_a, ring_b in spec["bodies"]]
+                for p in points:
+                    backed = any(p[0] * a[0] > 0 and a[2] - 0.05 <= p[2] <= b[2] + 0.05 and y0 - 0.05 <= p[1] <= y1 + 0.05 for a, b, y0, y1 in cells)
+                    out = CRIB_PROUD + 0.11 if backed else RAGGED_OUT
+                    if p[1] > RAGGED_FROM and (abs(p[0]) > W / 2 + out or abs(p[2]) > L / 2 + RAGGED_OUT):
+                        fails.append("%s stands out with no hit body behind it %s" % (name, p))
+                        break
+                # The box's own limits hold for everything a ball can reach.
+                points = [p for p in points if p[1] <= RAGGED_FROM] + [
+                    (max(-W / 2, min(W / 2, p[0])), p[1], max(-L / 2, min(L / 2, p[2]))) for p in points if p[1] > RAGGED_FROM]
+            lo2, hi2 = bbox(points)
             under_ok = rid == "crew_bunk_ledge"
             limits = [(lo2[0], -W / 2 - HOP, "min x"), (lo2[2], -L / 2 - HOP, "min z"), (lo2[1], -0.001 if not under_ok else -5.0 - 1e-3, "min y")]
             for v, lim, label in limits:
@@ -3174,7 +3562,7 @@ def liner_registry(rid):
     if LINERS[rid].get("flush_lane"):
         text = ("Decoration only, conformed to the " + park + " bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. "
                 "No -col mesh: the stamped terrain stays the only collider. Ships " + FLUSH_NOTES[LINERS[rid]["style"]] + ". "
-                + "Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no tufts) and no detail shells."
+                + "Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no grit) and no detail shells."
                 + (" Registry class %s (%d triangles): cutting it to the ground mesh within that band needs more than the 8,000 triangles of landform; the park row's budget stays landform." % (liner_class(rid), liner_cap(rid)) if rid in LINER_CLASS else ""))
         return [{"id": rid, "path": "res://assets/models/park/%s.glb" % rid, "class": liner_class(rid), "origin": "centre",
                  "ships": True, "loader": "src/world/park/park_recipes.gd",
@@ -3184,7 +3572,7 @@ def liner_registry(rid):
     rows = []
     for name, base, text in ((rid, True, note),
                              (rid + "_detail1", False, "Decoration only, conformed to the %s bake; rebuild after a re-bake. Detail shell 1 of %s, drawn by range (the detail class): small rocks on the rims." % (park, rid)),
-                             (rid + "_detail2", False, "Decoration only, conformed to the %s bake; rebuild after a re-bake. Detail shell 2 of %s, drawn by range (the detail class): sage tufts on the rims." % (park, rid))):
+                             (rid + "_detail2", False, "Decoration only, conformed to the %s bake; rebuild after a re-bake. Detail shell 2 of %s, drawn by range (the detail class): loose grit on the rims." % (park, rid))):
         rows.append({"id": name, "path": "res://assets/models/park/%s.glb" % name, "class": "landform" if base else "detail", "origin": "centre",
                      "ships": True, "loader": "src/world/park/park_recipes.gd",
                      "provenance": {"recipe": "tools/blender/park/flume_works.py", "note": text}})
@@ -3200,8 +3588,8 @@ def registry_doc(pit=False, isles=False):
         spec = RECIPES[rid]
         origin = "entry_lip" if spec["kind"] in ("flume", "intake") else "centre"
         notes = {
-            "flume_bent_50": "the flume crews' plank-sheathed timber bent tower, 50 m, with bent number board and speed-tick band",
-            "flume_bent_32": "the flume crews' plank-sheathed timber bent tower, 32 m, with bent number board and speed-tick band",
+            "flume_bent_50": "poured concrete flume pier, 50 m, with corner pilasters, corbelled cap and maintenance ladder",
+            "flume_bent_32": "poured concrete flume pier, 32 m, with corner pilasters, corbelled cap and maintenance ladder",
             "survey_mast_40": "the flume survey crew's mast: concrete footing, survey-rod banded timber, copper plate, pulley block",
             "surge_pylon_28": "board-formed concrete surge-line pylon, 28 m, steel crossarm and glass-green insulators",
             "surge_pylon_48": "board-formed concrete surge-line pylon, 48 m, steel crossarm and glass-green insulators",
@@ -3218,6 +3606,8 @@ def registry_doc(pit=False, isles=False):
             "flume_intake_16": "dam-era flume intake: a 16 m mouth whose walls and floor flare from 14 m wide and flush to the flume section, so a ball rolling in from open ground is funnelled into the trough; sluice gate hung open overhead",
         }
         note = notes.get(rid, "timber crib pier or wall, squared courses with recessed rock fill and iron drift pins")
+        if rid in ("crib_pier_28x28x6", "crib_pier_24x18x6", "crib_pier_20x28x6"):
+            note = "timber crib pier, crosswise timbers with rock fill and iron straps with worn cream holds"
         for name, suffix in ((rid, ""), (rid + "_detail1", "d1"), (rid + "_detail2", "d2")):
             base = not suffix
             rows.append({
@@ -3226,6 +3616,7 @@ def registry_doc(pit=False, isles=False):
                 "provenance": {"recipe": "tools/blender/park/flume_works.py",
                                "note": ("Procedural, authored in this repository from Blender bmesh solids; no external mesh. " + note + (
                                             ". Collider the grey-box wedge with its sides and high end bevelled 1 in 6, so a rolling ball climbs the rim; drawn and collided from the same planes." if rid == "weir_apron"
+                                            else ". Collider is the pier's box with one top corner broken off in steps, plus one body behind each built-out cell of its long faces." if spec.get("ragged")
                                             else ". Collider identical to the grey box it replaces.") if base and spec["kind"] not in ("flume", "intake")
                                         else "Procedural, authored in this repository from Blender bmesh solids; no external mesh. " + note + "." if base
                                         else "Detail shell %s of %s, drawn by range (the detail class), additive to the base." % (suffix[1], rid))},

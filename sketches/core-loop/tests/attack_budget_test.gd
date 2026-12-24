@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s fixed-fps=90 (45 seeded encounters, up to 291 s alone on the shared runner)
+# smoke: solo timeout=600s fixed-fps=90 (first half of the 20 late seeds, plus early and hive cases)
 extends SceneTree
 
 # SQ2 attacker budget (W13-INTEGRATION-3.md SQ2). 20 seeded encounters at the park table's
@@ -64,6 +64,12 @@ func _frames(count: int) -> void:
 		await physics_frame
 
 
+# The two smoke scripts have independent time budgets. Each half must
+# exercise the full cap, warning spacing, pack beats and wait bound.
+func late_seeds() -> Array:
+	return range(SEEDS / 2)
+
+
 func _run() -> void:
 	_structure()
 	_curve()
@@ -79,7 +85,7 @@ func _run() -> void:
 	var joined := 0
 	var violations := 0
 	var waits: Array = []
-	for seed_value in SEEDS:
+	for seed_value in late_seeds():
 		var open: Dictionary = await _encounter(seed_value, crowd, false, LATE_HEFT, LATE_WORLD, UNCAPPED_SECONDS)
 		uncapped_peaks.append(open.peak)
 		var shut: Dictionary = await _encounter(seed_value, crowd, true, LATE_HEFT, LATE_WORLD, SECONDS)
@@ -98,6 +104,9 @@ func _run() -> void:
 		"closest distinct warning starts per seed %s, floor %.2f s" % [gaps, AttackBudget.MIN_GAP])
 	_test.check("pack mates share a beat", joined > 0, "%d warnings joined their pack mate's beat" % joined)
 	_test.check("no unit waits past the limit", waits.max() <= WAIT_LIMIT, "longest waits %s, limit %.1f s" % [waits, WAIT_LIMIT])
+	if not 0 in late_seeds():
+		_finish()
+		return
 	# The early cap binds too: a fresh ball in world 1 meets START attackers at most.
 	var early := AttackBudget.cap_at(1, 1)
 	var early_over := 0

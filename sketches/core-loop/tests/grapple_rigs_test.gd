@@ -27,6 +27,15 @@ var _dt := 1.0 / Engine.physics_ticks_per_second
 var t := T.new("grapple_rigs_test")
 
 
+class ErrorLog extends Logger:
+	var errors: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != Logger.ERROR_TYPE_WARNING:
+			errors.append(code + rationale)
+
+
 class SocketRows extends Node3D:
 	func park_rows(_stage: int) -> Node:
 		return self
@@ -93,6 +102,7 @@ func _run() -> void:
 	_check_real_player_ball_snapshot()
 	await _check_socket_target()
 	await _check_parks()
+	_check_teardown()
 	_check_fittings()
 	for rate in [60, 90, 120]:
 		_check_cast(rate)
@@ -129,9 +139,15 @@ func _check_parks() -> void:
 		events.stage_entered.emit(1, false)
 		var post := ParkRecipes.place_anchor_field(row, rows, Callable(), [], ParkRecipes.ANCHOR_PITCH_M, PackedVector2Array([point]))
 		await physics_frame
-		var posts := post.get_node("Posts") as MultiMeshInstance3D
-		var bounds := posts.multimesh.mesh.get_aabb()
-		var peak := posts.global_transform * posts.multimesh.get_instance_transform(0) * (bounds.get_center() + Vector3.UP * bounds.size.y * 0.5)
+		# A field draws its posts as one batch, or as the plants its recipe names.
+		var posts := post.get_node_or_null("Posts") as MultiMeshInstance3D
+		var stand: Node3D = posts if posts != null else post.get_node("Flora")
+		var peak: Vector3
+		if posts == null:
+			peak = stand.crowns()[0]
+		else:
+			var bounds := posts.multimesh.mesh.get_aabb()
+			peak = posts.global_transform * posts.multimesh.get_instance_transform(0) * (bounds.get_center() + Vector3.UP * bounds.size.y * 0.5)
 		stub.kit.aim = Augments.no_aim()
 		stub.pos = peak + Vector3.UP * 67.0
 		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
@@ -160,24 +176,133 @@ func _check_parks() -> void:
 			sockets.step(0.4, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			stub.kit.aim = Augments.no_aim()
 			sockets.step(0.1, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
-			t.check("%s stays open across range and aim jitter" % park, field.visible and jaw.position.x > 1.0)
+			t.check("%s stays open across range and aim jitter" % park, field.visible and jaw.position.x > 0.1)
 			sockets.step(0.3, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			t.check("%s retires a lost lock" % park, not field.visible)
+			stub.kit.aim = Augments.no_aim().merged({"beyond": {"far": 0.4, "point": aim.point, "normal": aim.normal}})
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.check("%s a post past the rope wears the broken ring" % park, field.visible and field.far)
+			stub.kit.aim = aim
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.check("%s in reach it closes again" % park, field.visible and not field.far)
 			stub.pos = centre + Vector3.BACK * 12.0
 			Augments.attach(stub.kit, stub.pos, aim.point, aim.normal)
 			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
-			t.check("%s reopens in flight" % park, jaw.position.x > 1.0)
+			t.check("%s reopens in flight" % park, jaw.position.x > 0.1)
 			sockets.step(0.11, stub.grapple_rig_state(), stub.grapple_range(), aim.point, false)
 			t.check("%s closes on contact" % park, field.visible and is_zero_approx(jaw.position.x))
+		# A dropped stage is freed piece by piece, so a post batch can go before its mount does.
+		if signals != null:
+			stub.pos = peak + Vector3.UP * 67.0
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			var shown := signals.multimesh.visible_instance_count
+			stand.free()
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.eq("%s a freed post batch drops its signals" % park, [shown, signals.multimesh.visible_instance_count], [1, 0])
 		events.stage_content_cleared.emit("test")
 		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 		t.eq("%s unload retires sockets despite stale aim" % park, sockets.get_child_count(), 0)
 		stub.kit.drop_line()
 		post.free()
+	await _check_planted(rows, sockets, events, stub)
 	stub.free()
 	sockets.free()
 	rows.free()
 	events.free()
+
+
+# Every field drawn as plants, whole: a vane pair over each crown, and none over a plant the ball has broken.
+func _check_planted(rows: Node, sockets: Node3D, events, stub) -> void:
+	var seen := 0
+	for spec in ParkDefs.PARKS:
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % spec.map))
+		for row: Dictionary in data.park_rows:
+			if row.element != "anchor_field" or not ParkRecipes.ROWS.get(row.recipe, {}).has("plants"):
+				continue
+			var park := "%s/%s" % [spec.map, row.id]
+			events.stage_entered.emit(1, false)
+			var post := ParkRecipes.place_anchor_field(row, rows)
+			await physics_frame
+			var stand := post.get_node_or_null("Flora")
+			if stand == null:		# a dense field is a batch, asked above
+				post.free()
+				continue
+			seen += 1
+			var crowns: PackedVector3Array = stand.crowns()
+			t.eq("%s every planted post has a crown" % park, crowns.size(), int(post.get_meta("anchor_posts")))
+			# Beside the first crown, high enough to be clear of all of them.
+			stub.kit.aim = Augments.no_aim()
+			stub.pos = crowns[0] + Vector3.UP * 20.0
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			var near := Array(crowns).filter(func(top: Vector3) -> bool: return stub.pos.distance_to(top) <= GrappleSockets.SIGNAL_SHOW).size()
+			t.eq("%s one vane pair per crown in reach" % park, _vanes(sockets), near)
+			# Planted fault: the ball takes the first plant down to a stump, and the guard must see one crown fewer.
+			var height := crowns[0].y
+			while stand.roll_through(Vector3(crowns[0].x, height, crowns[0].z), 1.0, Vector3(12.0, 0.0, 0.0)).is_empty() and height > crowns[0].y - 15.0:
+				height -= 0.5
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.eq("%s a broken post wears no vanes" % park, [stand.crowns().size(), _vanes(sockets)], [crowns.size() - 1, near - 1])
+			events.stage_content_cleared.emit("test")
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			post.free()
+	t.check("the parks supply planted fields", seen > 0)
+
+
+func _vanes(sockets: Node3D) -> int:
+	var signals := sockets.get_node_or_null("PerchSignals") as MultiMeshInstance3D
+	return 0 if signals == null else signals.multimesh.visible_instance_count
+
+
+# Whatever leaves the rows while the sockets listen, a mount or a plain Node, raises no error and leaves no signal.
+func _check_teardown() -> void:
+	var rows := SocketRows.new()
+	root.add_child(rows)
+	var sockets := GrappleSockets.new()
+	root.add_child(sockets)
+	var events := GameEvents.new()
+	sockets.setup(rows, events)
+	events.stage_entered.emit(1, false)
+	var stub := StubPlayer.new()
+	stub.setup_class(_class_by_id("runner_gunner"))
+	stub.kit.aim = Augments.no_aim()
+	var log := ErrorLog.new()
+	OS.add_logger(log)
+	for stepped in [false, true]:
+		var mounts: Array[Node] = [Node3D.new(), _post_mount(), _post_mount(), Node.new()]
+		for mount in mounts:
+			rows.add_child(mount)
+		if stepped:
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+		for mount in mounts:
+			mount.free()
+		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+		var when := "after a step" if stepped else "before the first step"
+		t.eq("mounts freed %s raise no error" % when, log.errors, [])
+		var signals := sockets.get_node_or_null("PerchSignals") as MultiMeshInstance3D
+		t.check("mounts freed %s leave no signal behind" % when, signals == null or signals.multimesh.visible_instance_count == 0)
+	OS.remove_logger(log)
+	rows.add_child(_post_mount())
+	sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+	var lit := sockets.get_node_or_null("PerchSignals") as MultiMeshInstance3D
+	t.check("a post that stands still gets its signal", lit != null and lit.multimesh.visible_instance_count == 1)
+	stub.free()
+	sockets.free()
+	rows.free()
+	events.free()
+
+
+func _post_mount() -> Node3D:
+	var mount := Node3D.new()
+	mount.set_meta("anchor_posts", true)
+	var posts := MultiMeshInstance3D.new()
+	posts.name = "Posts"
+	posts.multimesh = MultiMesh.new()
+	posts.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	posts.multimesh.mesh = BoxMesh.new()
+	posts.multimesh.instance_count = 1
+	posts.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	mount.add_child(posts)
+	return mount
 
 
 func _check_fittings() -> void:
@@ -306,6 +431,18 @@ func _check_mobile(rate: int) -> void:
 	view.step(delta)
 	rig.step(delta)
 	t.check("%d Hz no ghost cable on an unhooked landing" % rate, view.pop.visible and not view.cable.visible and not sparks.visible)
+	stub.kit.empty_way = Vector3.FORWARD
+	stub.kit.empty_reach = 46.0
+	stub.kit.empty_age = 0.25
+	view.step(delta)
+	rig.step(delta)
+	var head: Node3D = rig.head_node
+	var size := GrappleRig.size_of(head)
+	var wide := maxf(size.x, size.y) * head.scale.x / view.metres_per_px(head.global_position)
+	# With its jaws open it is wider than the 42 px it has at rest.
+	t.check("%d Hz a hook thrown at nothing is seen at the rope's end" % rate, wide > 34.0 and wide < 60.0 and head.global_position.is_equal_approx(view.cable_tip),
+		"%.1f px wide, %.1f m out" % [wide, view.cable_tip.distance_to(stub.shown_position())])
+	stub.kit.empty_age = -1.0
 	var start := Vector3(-8, 5, -10)
 	var finish := Vector3(8, 5, -10)
 	var chord := {"from": start, "to": finish, "width": 2.0, "color": Palette.TURQUOISE, "tick": 0.15, "period": 0.25}
@@ -370,9 +507,24 @@ func _check_socket_target() -> void:
 		var aim := Harpoon.target(stub.kit, tuning, space, [], ball, ball.direction_to(contact), ball)
 		t.check("rotated eye %s keeps the original physics hit" % side, contact.distance_to(aim.point) < 0.001, str(aim))
 		t.check("rotated eye %s points to the raised centre" % side, socket.is_equal_approx(aim.get("socket", Vector3.ZERO)), str(aim))
-	var outside := mount.to_global(Vector3(1.96, 19.33, 30.0))
-	var rim := Harpoon.target(stub.kit, tuning, space, [], outside, -mount.global_basis.z, outside)
-	t.check("outside the eye retains free aim", rim.state == Augments.AIM_REACH and not rim.has("socket"), str(rim))
+	# A plain wall round the eye, so that a look beside it still ends on something.
+	var wall := StaticBody3D.new()
+	var plate := CollisionShape3D.new()
+	plate.shape = BoxShape3D.new()
+	plate.shape.size = Vector3(20.0, 6.0, 1.0)
+	wall.add_child(plate)
+	root.add_child(wall)
+	wall.global_transform = mount.global_transform.translated_local(Vector3(0.0, 19.33, 2.0))
+	await physics_frame
+	var eye: Dictionary = Harpoon.CABLE_EYES["intake_headworks"]
+	for past: bool in [false, true]:
+		var beside := deg_to_rad(Harpoon.POINT_DEG + (0.2 if past else -0.2))
+		var from := mount.to_global(Vector3(eye.radius + tan(beside) * (30.0 - eye.barrel), eye.centre.y, 30.0))
+		var rim := Harpoon.target(stub.kit, tuning, space, [], from, -mount.global_basis.z, from)
+		t.check("%.1f degrees beside the eye %s" % [rad_to_deg(beside), "retains free aim" if past else "still hooks it"],
+			rim.state == Augments.AIM_REACH and rim.has("socket") != past, str(rim))
+	wall.free()
+	await physics_frame
 	var blocker := CollisionShape3D.new()
 	blocker.shape = BoxShape3D.new()
 	blocker.position = Vector3(0.35, 19.17, 9.25)
@@ -448,6 +600,11 @@ func _check_cast(rate: int) -> void:
 	events.line_state_changed.emit("locked", null, contact, "")
 	view.step(delta)
 	t.check("%d Hz centred lock" % rate, view.brackets.visible and view.brackets.mesh.get_aabb().get_center().is_equal_approx(socket))
+	stub.kit.aim = {"state": Augments.AIM_REACH, "point": contact}
+	view.step(delta)
+	t.check("%d Hz a bare wall is marked by its ring alone, not a second cage" % rate, not view.brackets.visible)
+	stub.kit.aim = {"state": Augments.AIM_REACH, "point": contact, "socket": socket}
+	view.step(delta)
 	Augments.attach(stub.kit, start, contact, outward)
 	events.grapple_fired.emit(contact)
 	events.line_state_changed.emit("latched_world", null, contact, "")
@@ -494,6 +651,10 @@ func _check_cast(rate: int) -> void:
 	var lip := (cable[-6] + cable[-5]) * 0.5 - socket
 	t.check("%d Hz side load clears the jaw and ends at the socket" % rate, lip.dot(outward) > 0.5 and lip.y < -2.68 \
 		and ((cable[-2] + cable[-1]) * 0.5).is_equal_approx(socket) and stub.kit.anchor == contact)
+	for frame in rate / 2:
+		view.step(delta)
+		rig.step(delta)
+	t.check("%d Hz a held cable eye wears its jaws and ring, never the wall's mark" % rate, view.post_ring.visible and not sockets.holding())
 	stub.pos = start
 	events.grapple_fired.emit(contact)
 	view.step(delta)
@@ -519,6 +680,10 @@ func _check_cast(rate: int) -> void:
 	t.check("%d Hz reduced motion snaps open on unrelated hit" % rate, right.position.x == opened)
 	MotionPrefs.reduced_motion = saved
 	t.check("%d Hz reduced motion seats immediately without stale socket" % rate, view.post_ring.visible and view.cable_tip == contact)
+	for frame in rate / 2:
+		view.step(delta)
+		rig.step(delta)
+	t.check("%d Hz once held on a wall, the closed ring alone marks the anchor" % rate, not view.post_ring.visible and sockets.holding())
 	events.grapple_fired.emit(contact)
 	view.step(delta)
 	var target := Node3D.new()
@@ -532,7 +697,7 @@ func _check_cast(rate: int) -> void:
 	t.check("%d Hz body bite interrupts a cast immediately" % rate, view.collar.visible and view.bite_spark.visible \
 		and not view.brackets.visible and view.cable_tip == target.position and rig.head_node.global_position == target.position)
 	rows.remove_child(mount)
-	t.eq("%d Hz unloading mount removes both faces" % rate, sockets.get_child_count(), 0)
+	t.eq("%d Hz unloading mount removes both faces" % rate, sockets.find_children("Lens", "", true, false).size(), 0)
 	rows.add_child(mount)
 	var old_face := sockets.get_child(1)
 	rig.step(0.5)

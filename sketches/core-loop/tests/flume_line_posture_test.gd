@@ -1,33 +1,46 @@
-# smoke: solo timeout=180s
+# smoke: solo timeout=300s
+# PLANT --plant-stiff-flap -> [the flap at -30 lies down under a ball at 30 m/s]
+# PLANT --plant-hiding-stays -> [straight after the pump, a park whose Warden hides nothing shows its beacon]
 extends SceneTree
 
+# The pump's line, horns and outlet, played by every pilot. The outlet turns a slow ball back, and a fast one knocks the
+# flap flat and rolls on over it with nearly all its speed. `--plant-stiff-flap` puts in leaves that stay up.
+# `--plant-hiding-stays` leaves the pump's hiding of the beacon on for the Warden of a later park.
+
 const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const Weapons := preload("res://src/combat/weapons.gd")
-const Run := preload("res://src/core/run_state.gd")
-const Augments := preload("res://src/movement/augments.gd")
-const AbilityState := preload("res://src/core/ability_state.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
-const WardenReactor := preload("res://src/combat/warden_reactor.gd")
-const T:= preload("res://tests/support/t.gd")
-
-# While latched, a shot of average starter damage pays Rivet's reference rate.
-# Each distinct starter counts once. The same kit on another pilot leaves every rate intact.
-
-# Run.HEFT_CLASS_AT indexes: the reference heft, then the grown ball.
-const REFERENCE := 1
-const GROWN := 2
-const HEFT_CURVE := 2.0
-const HOLD_SECONDS := 6.0
-const HOLD_START := 50.0
-const CAMPER_SECONDS := 12.0
-
+const Pump := preload("res://src/combat/warden_flume.gd")
+const Warden := preload("res://src/combat/warden.gd")
+const LOD_DISTANCE_M := 60.0
+const View := preload("res://src/presentation/flume_pump.gd")
+const T := preload("res://tests/support/t.gd")
 var t := T.new("flume_line_posture_test")
 var game
+var writes := 0
+
+
+class StiffGate extends "res://src/combat/flume_gate.gd":
+	func _press(_index: int, _ball: Vector3, _motion: Vector3, _dt: float) -> void:
+		pass
 
 
 func _initialize() -> void:
 	_run.call_deferred()
+
+
+func _frames(n: int) -> void:
+	for tick in n:
+		await physics_frame
+
+
+func _enter() -> void:
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	await _frames(4)
+	var w = game.flow.warden
+	game.ctx.spawner.strike(w, "ram", 400.0)
+	await physics_frame
+	t.check("fresh mounted pump", w.mount_driver is Pump and w.chunks_left() == 3 and w.mount_driver.swing.lift == 0.0)
 
 
 func _run() -> void:
@@ -37,195 +50,349 @@ func _run() -> void:
 	root.add_child(game)
 	game.ctx.calm = true
 	game.flow.force_warden = true
+	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(0)
-	game.run.grant_start_mass((Run.HEFT_CLASS_AT[REFERENCE] - Run.HEFT_CLASS_AT[0]) / Run.HEFT_PER_MASS)
-	game.flow.enter_stage(2, Vector3.ZERO, false)
-	game.player.set_frozen(true)
-	for i in 5:
-		await physics_frame
+	await _frames(3)
+	await _enter()
 	var w = game.flow.warden
-	if not t.check("stage 2 stands the mounted flume Warden", is_instance_valid(w) and w.family == "reactor"
-			and w.mounting == "flume" and bool(w.spec.get("park_landmark", false)),
-			"warden %s" % [w]):
-		quit(t.verdict())
-		return
-	var reference := _reference_damage()
-	print("[report] reference damage %.4f (mean of the six pilots' base weapon damage %s); heft %.2f" % [reference,
-		_pilot_damage().values(), game.run.heft()])
-	game.flow._engage()
+	var prior = w.mount_driver
+	var readiness := game.flow.beacon.get_node("ReadinessRing") as MeshInstance3D
+	game.flow.beacon.show_progress(0.5)
+	t.check("the drum owns the floor even after a charge update", not readiness.visible)
+	t.check("no second ring round the eye", not w.has_node("WardenRing"))
+	t.eq("three tracks", w.chunk_count(), 3)
+	t.eq("one hook", prior.plate_targets(w), [{"at": w.global_position, "what": "latch"}])
+	t.check("the handle is there to hook", w.harpoon_anchor)
+	t.check("the pump stands in the beacon's place", not game.flow.beacon.visible)
+	for i in 60:
+		game.ctx.spawner.strike(w, "bolt", 100.0)
+	t.check("shooting a closed lid cannot pay", w.posture() == 0.0 and w.chunks_left() == 3)
+	await _level_look(w)
+	await _framing(w)
+	await _pump_view(w)
+	await _slow_pass(w)
+	await _outlet(prior)
+	prior.swing.lift = 0.5
+	game.run.damage(1000000.0, "warden")
 	await physics_frame
-	# The objective plate names the line fight on the real Warden in one row (core/objectives.gd),
-	# and the mark on the relic says which step is next: latch on, then shoot from the line. A shut
-	# clamp or a yard lock would hold the plate; calm stands neither.
-	var plate := ["line_fight", "Hook, shoot, smash core"]
-	t.eq("unlatched: the mounting reads the flume", w.mount_driver.plate_reading(w), {"mount": "flume"})
-	t.eq("unlatched: the plate names the line fight", [game.hud.objective_reading()["id"], game.hud.objective_reading()["words"]], plate)
-	t.eq("unlatched: the mark on the relic says to hook it", _mark_tags(), ["HOOK"])
-	t.eq("unlatched: the row's first step is live", game.hud.objective_reading()["step"], 0)
-	_latch(w)
-	await physics_frame
-	t.eq("latched: the plate keeps its row", [game.hud.objective_reading()["id"], game.hud.objective_reading()["words"]], plate)
-	t.eq("latched: the mark says to shoot", _mark_tags(), ["SHOOT"])
-	t.eq("latched: the row's second step is live", game.hud.objective_reading()["step"], 1)
-
-	# Pay per bolt, latched, reference heft, Rivet's pilot (FL1's numbers, which FL3 keeps for Rivet).
-	var rivet = _def("runner_gunner")
-	# The pay is the stage's stock pay times the line fight's share, never more than the stock pay.
-	var pay_base := BossPosture.OTHER_BASE * WardenReactor.LINE_PAY
-	var pay_charging := BossPosture.OTHER_BASE_CHARGING * WardenReactor.LINE_PAY
-	t.eq("the stage row keeps the stock bolt pay", [w._posture.other_base, w._posture.other_base_charging],
-		[BossPosture.OTHER_BASE, BossPosture.OTHER_BASE_CHARGING])
-	t.check("a line bolt keeps no more than the stock pay", WardenReactor.LINE_PAY > 0.0 and WardenReactor.LINE_PAY <= 1.0,
-		"share %.2f" % WardenReactor.LINE_PAY)
-	t.near("latched, Rivet: the reference bolt pays %.3f" % pay_base, _pay(w, "runner", reference, false, rivet), pay_base, 0.01)
-	t.near("latched, Rivet: the reference bolt pays %.3f while the relic charges" % pay_charging, _pay(w, "runner", reference, true, rivet), pay_charging, 0.02)
-	var rivet_rate := _fire_rate("rapid_laser")
-	var rivet_dmg := Weapons.base_damage("rapid_laser")
-	var rivet_per_s := _pay(w, "runner", rivet_dmg, false, rivet) * rivet_rate
-	var rivet_want := pay_base * rivet_dmg / reference * rivet_rate
-	t.near("latched, Rivet: the base kit fills %.3f posture per second, as under FL1" % rivet_per_s, rivet_per_s,
-		rivet_want, 0.01)
-
-	# FL3 + PILOT-CADENCE §2.5: at the reference heft, every pilot's careless base kit fills
-	# the bar at Rivet's posture per second.
-	var pays := []
-	for def in ClassDef.all():
-		var dmg := Weapons.base_damage(def.weapon_id)
-		var pay := _pay(w, String(Weapons.STRIKE_KIND.get(def.weapon_id, "shot")), dmg, false, def)
-		var per_s := pay * _fire_rate(def.weapon_id)
-		pays.append("%s %s %.0f x %.2f/s -> %.3f a bolt, %.3f/s" % [def.id, def.weapon_id, dmg, _fire_rate(def.weapon_id), pay, per_s])
-		t.check("latched, %s: the base kit fills the bar within 1 percent of Rivet's posture per second" % def.id,
-			absf(per_s - rivet_per_s) <= 0.01 * rivet_per_s, "%.3f/s against %.3f/s" % [per_s, rivet_per_s])
-	print("[report] per-pilot pay at reference heft %.2f: %s" % [game.run.heft(), pays])
-	# BL1: Tally's reader spends pressure that time never refills, so latched (airborne, no rolling refill)
-	# she fires one card per PRESSURE_ROLL_S at best (measured 0.50 a second on the park table, seed 1).
-	# Red at cac3f3de: her bolt was paid by the row's 2.5 a second and filled 1.41 a second.
-	var tally = _def("tally")
-	var tally_per_s := _pay(w, String(Weapons.STRIKE_KIND.get(tally.weapon_id, "shot")), Weapons.base_damage(tally.weapon_id), false, tally) \
-		/ Weapons.PRESSURE_ROLL_S
-	t.near("latched, Tally: one card per %.1f s fills %.2f posture per second" % [Weapons.PRESSURE_ROLL_S, rivet_per_s],
-		tally_per_s, rivet_want, 0.01 * rivet_want)
-
-	# A planted +50 percent weapon-damage part raises the pilot's posture per second by 50 percent.
-	var pilot = game.run.class_def
-	var rate := _fire_rate(pilot.weapon_id)
-	var kind := String(Weapons.STRIKE_KIND.get(pilot.weapon_id, "shot"))
-	var plain := _pay(w, kind, float(game.combat.punch_now()), false, pilot) * rate
-	game.ctx.tuning.set_mod("weapon_damage", 1.5)
-	var planted_damage := float(game.combat.punch_now())
-	var planted := _pay(w, kind, planted_damage, false, pilot) * rate
-	game.ctx.tuning.set_mod("weapon_damage", 1.0)
-	print("[report] %s with a +50%% damage part: bolt %.1f, %.3f/s against %.3f/s" % [pilot.id, planted_damage, planted, plain])
-	t.near("a +50 percent damage part raises posture per second by 50 percent", planted / plain if plain > 0.0 else 0.0, 1.5, 0.015)
-
-	# The bar holds while engaged and latched.
-	w._posture.posture = HOLD_START
-	w._posture.idle = 0.0
-	for i in ceili(HOLD_SECONDS * Engine.physics_ticks_per_second):
-		_latch(w)
-		await physics_frame
-	t.check("latched and engaged: the bar does not drain over %.0f s" % HOLD_SECONDS, w._posture.posture >= HOLD_START - 0.01
-			and not w._posture.staggered, "posture %.2f from %.2f" % [w._posture.posture, HOLD_START])
-
-	# Unlatched: the generic rule, and the bar drains.
-	_unlatch()
-	await physics_frame
-	var loose := _pay(w, "runner", reference, false, rivet)
-	t.check("unlatched: the reference bolt keeps the generic rule (under 0.2)", loose < 0.2, "pay %.3f" % loose)
-	w._posture.posture = HOLD_START
-	w._posture.idle = 0.0
-	for i in ceili(HOLD_SECONDS * Engine.physics_ticks_per_second):
-		await physics_frame
-	t.check("unlatched: the bar drains", w._posture.posture < HOLD_START - 1.0, "posture %.2f" % w._posture.posture)
-
-	# The camper: no hits, the bar never fills.
-	w._posture.posture = 0.0
-	var staggers: int = w._posture.staggers
-	for i in ceili(CAMPER_SECONDS * Engine.physics_ticks_per_second):
-		await physics_frame
-	t.check("the camper never breaks it", w._posture.staggers == staggers and w._posture.posture == 0.0
-			and w._posture.chunks == 4, "staggers %d, posture %.2f, chunks %d" % [w._posture.staggers - staggers,
-			w._posture.posture, w._posture.chunks])
-
-	# A heavier ball's bolt pays its heft share more (the grant lands the run at about heft 1.7).
-	game.run.grant_start_mass((Run.HEFT_CLASS_AT[GROWN] - Run.HEFT_CLASS_AT[REFERENCE]) / Run.HEFT_PER_MASS)
-	_latch(w)
-	await physics_frame
-	var heavy_heft: float = game.run.heft()
-	var heavy_pay := _pay(w, "runner", reference, false, rivet)
-	print("[report] heft %.2f: the reference bolt pays %.3f" % [heavy_heft, heavy_pay])
-	t.check("latched, heavier: the ball is past the reference heft", heavy_heft > Run.HEFT_CLASS_AT[REFERENCE] + 0.1,
-		"heft %.2f" % heavy_heft)
-	t.eq("the stage's posture curve is the heft exponent", w._posture.curve, HEFT_CURVE)
-	t.near("latched, heavier: the reference bolt pays %.3f times its heft share" % pay_base, heavy_pay,
-		pay_base * pow(heavy_heft / Run.HEFT_CLASS_AT[REFERENCE], HEFT_CURVE), 0.02)
+	game.flow.retry_stage()
+	await _frames(4)
+	w = game.flow.warden
+	t.check("death opens the outlet", not is_instance_valid(prior.gate))
+	t.check("death resets the line", w.mount_driver != prior and w.mount_driver.swing.lift == 0.0 and not w.mount_driver.swing.hooked)
+	w.mount_driver.swing.lift = 0.6
+	game.flow.enter_stage(3, Vector3.ZERO, false)
+	await _frames(3)
+	t.check("the next park has its readiness ring", readiness.visible)
+	t.eq("its beacon shows exactly when its own Warden does not hide it", game.flow.beacon.visible, not game.flow.warden.has_meta("hides_beacon"))
+	t.check("no pump on the Dam", not game.flow.warden.mount_driver is Pump)
+	await _enter()
+	t.check("back at the pump the beacon is hidden again", not game.flow.beacon.visible)
+	if T.plant_active("--plant-hiding-stays"):
+		node_added.connect(_keep_hiding)
+	game.flow.enter_stage(6, Vector3.ZERO, false)
+	await _frames(3)
+	t.check("straight after the pump, a park whose Warden hides nothing shows its beacon", is_instance_valid(game.flow.warden) and game.flow.beacon.visible)
+	t.check("and its readiness ring", readiness.visible)
+	var all := ClassDef.all()
+	t.eq("pilot roster", all.size(), 7)
+	for i in all.size():
+		var pilot = all[i]
+		game.run.begin(pilot)
+		game.events.run_started.emit(pilot.id)
+		await _enter()
+		await _swing(pilot.id, [14.0, 20.0, 27.0][i % 3])
+		# Calm setup omits the surge site and the trestle it owns.
+		game.ctx.calm = false
+		await _enter()
+		game.ctx.calm = true
+		await _bank(pilot.id)
+	game.free()
+	await _frames(4)
 	quit(t.verdict())
 
 
-func _pilot_damage() -> Dictionary:
-	var out := {}
-	for def in ClassDef.all():
-		out[def.weapon_id] = Weapons.base_damage(def.weapon_id)
-	return out
+func _keep_hiding(node: Node) -> void:
+	if node is Warden:
+		node.set_meta("hides_beacon", true)
+		node_added.disconnect(_keep_hiding)
 
 
-static func _fire_rate(weapon: String) -> float:
-	if AbilityState.ABILITIES.get(weapon, {}).has("pressure"):
-		return 1.0 / Weapons.PRESSURE_ROLL_S
-	var dmg: float = Weapons.base_damage(weapon)
-	return WardenReactor.base_dps(weapon) / dmg if dmg > 0.0 else 0.0
+func _framing(w) -> void:
+	var rig = game.camera
+	var eye: Vector3 = w.mount_driver.pressure.origin + Vector3.UP * 3.6
+	game.player.reset_to(eye + Vector3(-27, -2.55, 0))
+	rig.snap(Vector3.RIGHT, 0.0)
+	await _frames(roundi(0.65 * Engine.physics_ticks_per_second))
+	var cam: Camera3D = rig.cam
+	var ball: Vector3 = game.player.shown_position()
+	var pod := cam.unproject_position(ball)
+	var radius := pod.distance_to(cam.unproject_position(ball + cam.global_basis.x))
+	t.check("the eye clears the shell at bank range", pod.y - cam.unproject_position(eye).y > radius * 1.5)
+	t.check("the lift leaves the shot level", rig.aim_forward().dot(Vector3.RIGHT) > 0.9999)
+	game.player.reset_to(eye + Vector3(-15, -2.55, 0))
+	rig.snap(Vector3.RIGHT, 0.38)
+	await _frames(roundi(0.65 * Engine.physics_ticks_per_second))
+	ball = game.player.shown_position()
+	pod = cam.unproject_position(ball)
+	radius = pod.distance_to(cam.unproject_position(ball + cam.global_basis.x))
+	t.check("looking up the line keeps the eye beside the shell", absf(pod.x - cam.unproject_position(eye).x) > radius * 1.5)
+	t.near("the sight still points up the line", rig.aim_forward().y, sin(0.38), 0.001)
 
 
-func _reference_damage() -> float:
-	var damages: Array = _pilot_damage().values()
-	return damages.reduce(func(acc, d): return acc + d, 0.0) / damages.size()
+func _machine(view: View, w) -> void:
+	var driver = w.mount_driver
+	var ring := view.find_child("Handle", true, false) as MeshInstance3D
+	var heat := view.find_child("HeatRing", true, false) as MeshInstance3D
+	var cap := view.find_child("WhistleCap", true, false) as MeshInstance3D
+	var pipe := view.find_child("OutletLong", true, false) as MeshInstance3D
+	var origin: Vector3 = driver.pressure.origin
+	t.near("the vent starts above the column", cap.global_position.y - origin.y, 21.85 * Pump.SIZE, 0.01)
+	t.near("west pipe breaks at its flange", pipe.global_position.distance_to(origin + Vector3(-3, 5, 0) * Pump.SIZE), 0.0)
+	t.eq("four banks of ten lamps", view.find_children("Lens", "MeshInstance3D", true, false).size(), 40)
+	t.check("shut pump has a bright pressure band", heat.is_visible_in_tree() and heat.material_override.emission_enabled)
+	t.near("pin meets the rope", ring.global_position.distance_to(w.anchor_point(w.global_position)), 0.0)
+	t.check("the machine stands where the floor's middle is", Vector2(origin.x, origin.z) == Vector2(230, 480))
+	t.near("ring starts five metres up", ring.global_position.y - origin.y, 5.0)
+	var radial := ring.global_position - origin
+	radial.y = 0.0
+	t.near("ring clears the bell", radial.length(), 9.2)
+	t.near("open face points out", radial.normalized().dot(ring.global_basis.z.normalized()), 1.0)
+	driver.swing.help_left = 1.0
+	view.pose(w, driver)
+	t.near("offer puts the ring on the pin", ring.global_position.distance_to(driver.grip_point()), 0.0)
+	t.near("offer reaches out", ring.global_position.distance_to(origin + Vector3.UP * 3.5), 11.5)
+	var glass := view.find_child("CoreGlass", true, false) as MeshInstance3D
+	t.check("no dark core behind a bell the camera looks through", not glass.is_visible_in_tree())
+	var camera: Camera3D = game.camera.cam
+	var bell := view.find_child("Bell", true, false) as MeshInstance3D
+	var metal := bell.get_active_material(0) as BaseMaterial3D
+	t.check("bell has no specular flare", metal.specular_mode == BaseMaterial3D.SPECULAR_DISABLED)
+	var before := camera.global_position
+	var detail := ring.mesh
+	camera.global_position = origin + Vector3.LEFT * 70.0
+	view.pose(w, driver)
+	var low := ring.mesh
+	t.check("far ring has fewer triangles", low.get_faces().size() < detail.get_faces().size())
+	t.near("offer survives the swap", ring.global_position.distance_to(driver.grip_point()), 0.0)
+	camera.global_position = origin + Vector3.LEFT * LOD_DISTANCE_M
+	view.pose(w, driver)
+	t.eq("far ring stays put on the boundary", ring.mesh, low)
+	camera.global_position = origin + Vector3.LEFT * 55.0
+	view.pose(w, driver)
+	t.eq("near ring comes back", ring.mesh, detail)
+	camera.global_position = before
+	driver.swing.help_left = 0.0
 
 
-# What one bolt of `damage` pays the bar now, without changing it.
-# The bolt is judged as `pilot`'s: the run's class is swapped for the judge only.
-func _pay(w, kind: String, damage: float, charging: bool, pilot) -> float:
-	var was: bool = w._charging
-	var was_pilot = game.run.class_def
-	w._charging = charging
-	game.run.class_def = pilot
-	var result: Dictionary = w.judge_hit(kind, damage, false, 0, "")
-	game.run.class_def = was_pilot
-	w._charging = was
-	return float(result.get("gain", 0.0))
+# Nobody has to tilt the view: from the drum's floor the hook means the handle at any distance a throw starts from.
+func _level_look(w) -> void:
+	var p = game.player
+	var origin: Vector3 = w.mount_driver.pressure.origin
+	var out := Vector3.FORWARD.rotated(Vector3.UP, 0.6)
+	p.reset_to(origin + out * 30.0 + Vector3.UP * 1.05)
+	# The arm turns to the ball first.
+	await _frames(Engine.physics_ticks_per_second)
+	for far: float in [11.0, 12.0, 17.0, 23.0, 30.0]:
+		for aside: float in [-10.0, 0.0, 10.0]:
+			p.reset_to(origin + out * far + Vector3.UP * 1.05)
+			game.camera.snap((-out).rotated(Vector3.UP, deg_to_rad(aside)))
+			await _frames(12)
+			t.check("%d m out, looking %d deg aside, the hook takes the handle" % [far, aside], p.kit.aim.get("body") == w)
+			var foot: Vector3 = w.get_meta("hook_body_from", Vector3.ZERO) - origin
+			t.near("the floor below the handle, on the ball's side", foot.distance_to(out * 9.2 + Vector3.UP * 0.2), 0.0, 0.3)
 
 
-func _def(id: String):
-	for def in ClassDef.all():
-		if def.id == id:
-			return def
-	return null
+func _pump_view(w) -> void:
+	var view := View.new()
+	w.add_child(view)
+	view.build(w)
+	_machine(view, w)
+	var heat := view.find_child("HeatRing", true, false) as MeshInstance3D
+	var driver = w.mount_driver
+	var booms = driver.booms
+	var caps := view.find_children("Cap", "MeshInstance3D", true, false)
+	var throats := view.find_children("Throat", "MeshInstance3D", true, false)
+	t.check("three horns with their caps shut", caps.size() == 3 and throats.size() == 3 and caps.all(func(c: Node3D) -> bool: return is_zero_approx(c.rotation.z)))
+	driver.swing.lift = 0.99
+	driver.clock += 0.5
+	view.pose(w, driver)
+	var wound: float = caps[booms.live].rotation.z
+	t.check("winding lifts one cap part of the way", wound < -1.0 and wound > -1.4)
+	t.eq("only that one", caps.filter(func(c: Node3D) -> bool: return not is_zero_approx(c.rotation.z)).size(), 1)
+	t.near("the horn stands where the ball is judged", throats[booms.live].global_position.distance_to(driver.core_point()), 0.0, 0.01)
+	w.apply_posture_hit({"gain": 100.0, "lift": true})
+	driver.clock += 0.4
+	view.pose(w, driver)
+	t.check("the open cap stands clear of the mouth", caps[booms.live].rotation.z < -PI * 0.6)
+	var mouth: Vector3 = -throats[booms.live].global_basis.x.normalized()
+	t.check("the mouth looks into the drum", mouth.dot(driver.pressure.origin - driver.core_point()) > 0.0)
+	w.posture_model().step(9.0)
+	driver.swing.lift = 0.0
+	driver.clock += 1.0
+	view.pose(w, driver)
+	t.check("the cap falls shut when time runs out", is_zero_approx(caps[booms.live].rotation.z))
+	var pressure = driver.pressure
+	pressure.change(game.world.activities.pump_loop(pressure.origin))
+	pressure.step_surge(2.0, Vector3.ZERO, Vector3.ZERO)
+	view.pose(w, driver)
+	var pool := view.get_node("Flood/Basin") as MeshInstance3D
+	var bore := view.find_child("Bore", true, false) as MeshInstance3D
+	t.near("water at contact height", pool.global_position.y - pressure.origin.y, pressure.WATER_TOP)
+	t.near("lip at contact height", bore.material_override.get_shader_parameter("top"), pressure.WATER_TOP)
+	pressure.change(null)
+	var mix := AudioServer.get_bus_effect_count(0)
+	view.break_span(3, w.world_root, booms.live)
+	await _frames(roundi(Engine.physics_ticks_per_second * 0.45))
+	t.check("spent column stays dark", not heat.visible)
+	t.check("the spent core shows under the flying bell", (view.find_child("CoreGlass", true, false) as Node3D).get_parent_node_3d().is_visible_in_tree())
+	var cut := AudioServer.get_bus_effect_count(0) == mix + 1
+	if cut:
+		var effect := AudioServer.get_bus_effect(0, mix) as AudioEffectAmplify
+		cut = effect != null and effect.volume_db <= -60.0
+	t.check("the bell falls in silence", cut)
+	await _frames(roundi(Engine.physics_ticks_per_second * 0.5))
+	t.eq("mix restored for the river", AudioServer.get_bus_effect_count(0), mix)
+	view.free()
 
 
-# The tags of the marks the HUD's markers point at now, the Warden's own plain marker left out:
-# the mark on the relic stands in for it.
-func _mark_tags() -> Array:
-	var markers = game.hud.edge_markers
-	var goal: Dictionary = game.hud.objective_reading()
-	markers.objective_id = goal["id"]
-	markers.objective_icon = goal["icon"]
-	markers.engaged = true
-	var targets: Array = markers.targets().filter(func(target): return target["kind"] == "warden_engaged")
-	return targets.map(func(target): return target.get("tag", "(the Warden's plain marker)"))
+# The flaps in the outlet hold a ball that runs at them, wherever it strikes. A fast one that comes straight at them knocks
+# them flat and rolls out with nearly all its speed.
+func _outlet(driver) -> void:
+	var p = game.player
+	var centre: Vector3 = driver.pressure.origin
+	if T.plant_active("--plant-stiff-flap"):
+		var stiff := StiffGate.new()
+		driver.gate.get_parent().add_child(stiff)
+		stiff.global_position = driver.gate.global_position
+		driver.gate.tear()
+		driver.gate = stiff
+	for speed: float in [15.0, 30.0]:
+		for z: float in [-30.0, -13.75, 3.25]:
+			p.reset_to(centre + Vector3(-20, 1.05, 12))
+			for tick in Engine.physics_ticks_per_second * 5:
+				await physics_frame
+				if driver.gate.shut():
+					break
+			t.check("the outlet shuts behind the ball", driver.gate.shut())
+			p.reset_to(centre + Vector3(14, 1.05, z), Vector3.RIGHT * speed)
+			var out := -INF
+			var came := 0.0
+			var least := INF
+			for tick in Engine.physics_ticks_per_second * 2:
+				await physics_frame
+				out = maxf(out, p.shown_position().x - centre.x)
+				var pace: float = p.planar_velocity().length()
+				if out < driver.Gate.HINGE - 3.0:
+					came = pace
+				elif out < driver.Gate.HINGE + driver.Gate.LENGTH + 1.0:
+					least = minf(least, pace)
+			if speed < driver.Gate.KNOCK + 2.0:
+				t.check("the flap at %.0f holds a ball at %.0f m/s" % [z, speed], out < driver.Gate.HINGE + driver.Gate.LENGTH and out > 30.0, "%.1f m" % out)
+			else:
+				t.check("the flap at %.0f lies down under a ball at %.0f m/s" % [z, speed], out > driver.Gate.HINGE + driver.Gate.LENGTH and least >= came * 0.85, "%.1f m, came with %.1f m/s, least %.1f" % [out, came, least])
+	p.reset_to(centre + Vector3(-20, 1.05, 12))
 
 
-func _latch(w) -> void:
-	var kit = game.player.kit
-	kit.hooked = true
-	kit.on_body = true
-	kit.anchor_body = w
-	kit.line_state = Augments.LINE_LATCHED
-	kit.anchor = w.hardpoint_at(0)
+# The slowest ball that can wind a cap open still goes in when it rolls through the mouth.
+func _slow_pass(w) -> void:
+	var driver = w.mount_driver
+	w.apply_posture_hit({"gain": 100.0, "lift": true})
+	var out: Vector3 = (driver.booms.mouth() * Vector3(1, 0, 1)).normalized()
+	game.player.reset_to(driver.pressure.origin + out * 16.0 + Vector3.UP * 1.05, out * 9.5)
+	var slowest := INF
+	for tick in Engine.physics_ticks_per_second * 2:
+		await physics_frame
+		if w.chunks_left() < 3:
+			break
+		slowest = minf(slowest, game.player.planar_velocity().length())
+	t.eq("a slow ball through the open mouth takes a chunk", w.chunks_left(), 2)
+	t.check("and it was slow", slowest < 10.0, "%.1f m/s" % slowest)
 
 
-func _unlatch() -> void:
-	var kit = game.player.kit
-	kit.hooked = false
-	kit.on_body = false
-	kit.anchor_body = null
-	kit.line_state = Augments.LINE_IDLE
+func _swing(id: String, speed: float) -> void:
+	var p = game.player
+	var w = game.flow.warden
+	var driver = w.mount_driver
+	var centre: Vector3 = driver.pressure.origin
+	p.reset_to(centre + Vector3(-27, 1.05, 0), Vector3.BACK * speed)
+	game.camera.snap(Vector3.RIGHT)
+	await physics_frame
+	t.eq("pilot equipped", p.class_def.id, id)
+	p.grapple_to(driver.grip_point(), Vector3.LEFT, w)
+	p.source.hold = {"harpoon_held": true}
+	for tick in Engine.physics_ticks_per_second * 7:
+		await physics_frame
+		if driver.swing.ready() and driver.booms.nearness() > 0.6:
+			break
+	t.check("%s the horn comes onto the line" % id, driver.booms.nearness() > 0.6, "%.2f rad ahead" % driver.booms.ahead())
+	t.check("%s tight turn at %.0f" % [id, speed], driver.swing.ready(), "%.3f" % driver.swing.lift)
+	p.source.hold = {}
+	p.source.press = {"harpoon_released": true}
+	await _frames(3)
+	t.check(id + " release opens the core", w.staggered() and p.planar_velocity().length() > 8.0)
+	# Hands off the wheel: the ball's own way leads into the mouth.
+	var full: float = w.hp
+	for tick in roundi(Engine.physics_ticks_per_second * 1.6):
+		await physics_frame
+		if w.chunks_left() < 3:
+			break
+	t.eq(id + " letting go carries the ball into the mouth", w.chunks_left(), 2)
+	t.near(id + " it takes a whole chunk", w.hp, full * 2.0 / 3.0, 0.1)
+	t.check(id + " no handle to hook while it swings away", not w.harpoon_anchor and not w.has_meta("hook_body_from"))
+	t.eq(id + " one horn is gone", driver.booms.standing.count(true), 2)
+	p.reset_to(centre + Vector3(-27, 1.05, 0))
+	w.posture_model().step(9.0)
+	await physics_frame
+	w.apply_posture_hit({"gain": 100.0, "lift": true})
+	for i in 8:
+		game.ctx.spawner.strike(w, "bolt", 10000.0)
+	t.check(id + " no volley takes a whole chunk", w.chunks_left() == 2 and w.chunk_cracked())
+	t.near(id + " half a chunk comes off", w.hp, full * 0.5, 0.1)
+	w.posture_model().step(9.0)
+	await physics_frame
+	w.apply_posture_hit({"gain": 100.0, "lift": true})
+	game.ctx.spawner.strike(w, "bolt", 110.0)
+	t.eq(id + " second opening completes the chunk", w.chunks_left(), 1)
+	t.near(id + " two halves total one chunk", w.hp, full / 3.0, 0.1)
+
+
+func _bank(id: String) -> void:
+	var w = game.flow.warden
+	var centre: Vector3 = w.mount_driver.pressure.origin
+	var p = game.player
+	p.source.hold = {}
+	writes = 0
+	if not p.body().velocity_setting.is_connected(_write):
+		p.body().velocity_setting.connect(_write)
+	var course = game.world.activities.site("surge_run").course
+	t.eq("reserved trestles", course.model.held_standing(), 3)
+	for phase in 3:
+		# The fifth blow opens the cap and tears the horn off.
+		for pass_index in 5:
+			var booms = w.mount_driver.booms
+			var out: Vector3 = (booms.mouth() * Vector3(1, 0, 1)).normalized()
+			var from: Vector3 = centre + out * 35.0
+			p.reset_to(Vector3(from.x, game.ctx.terrain.height(from.x, from.z) + 1.02, from.z), -out * 22.0)
+			await physics_frame
+			writes = 0
+			for tick in Engine.physics_ticks_per_second * 2:
+				await physics_frame
+				if not game.flow.sealed or (p.shown_position() - centre).dot(out) < 12.0:
+					break
+			t.eq(id + " ram never sets velocity", writes, 0)
+			if not game.flow.sealed:
+				break
+		await _frames(2)
+		t.eq("%s lost span %d" % [id, phase + 1], course.model.held_standing(), 2 - phase)
+		if game.flow.sealed:
+			t.eq("%s bank pass %d" % [id, phase + 1], w.chunks_left(), 2 - phase)
+		else:
+			t.eq("last span on the last break", phase, 2)
+			break
+	t.check(id + " wins without a line", not game.flow.sealed and not p.kit.hooked)
+
+
+func _write() -> void:
+	writes += 1

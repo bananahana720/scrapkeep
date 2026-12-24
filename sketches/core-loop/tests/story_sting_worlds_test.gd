@@ -22,10 +22,9 @@ const WORLD_1 := {
 	"cold_open": "stinger:1_1/sting_cold_open",
 	"rivet_freed": "stinger:1_1/sting_rivet_cage",
 	"flume_warden_reveal": "stinger:1_1/sting_warden_reveal",
-	"bowl_handoff": "stinger:1_1/sting_bowl_handoff",
 	"spillway_clear": "stinger:1_1/sting_spillway_clear",
 }
-const SHARED := ["sting_cold_open", "sting_rivet_cage", "sting_warden_reveal", "sting_bowl_handoff"]
+const SHARED := ["sting_cold_open", "sting_rivet_cage", "sting_warden_reveal"]
 const MIN_SAMPLES := 4000
 
 var _t := T.new("story_sting_worlds_test")

@@ -4,9 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
-const WakingDress := preload("res://src/boss/waking_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
-const RadioDial := preload("res://src/ui/radio_dial.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -85,44 +83,28 @@ func _check_park_game() -> void:
 
 	game.flow.enter_stage(3, Vector3.ZERO, false)
 	await _frames(3)
-	var dig_root: Node3D = game.ctx.terrain.geometry_root(3)
-	var dig_story := await _check_story(game, dig_root, "Dig")
 
 	Harness.enter_world(game, 2)
 	await _frames(3)
 	var waking_plate = game.hud.boss_plate
-	_t.eq("Waking boss plate title is The Waking", waking_plate.plate_name(), "The Waking")
-	var waking_obj: Dictionary = game.hud.objective_reading()
-	_t.eq("Waking boss sub-bar uses Waking objective instead of Brindle", waking_obj["words"], "Break the Waking's plates")
-	var waking_mod = Harness.module(game, 2)
-	if waking_mod != null and is_instance_valid(waking_mod._dress) and is_instance_valid(waking_mod._dress._intro_root):
-		var waking_panel: Control = waking_mod._dress._intro_root.get_child(0)
-		_t.check("Waking intro strip sits cleanly above bottom HUD bar", waking_panel.offset_bottom <= -170.0, str(waking_panel.offset_bottom))
-	_t.check("Dig cold-open card clears on boss entry", not is_instance_valid(dig_story))
+	_t.eq("Waking boss plate says what to do on this floor", waking_plate.plate_name(), Harness.module(game, 2).objective_text())
+	_t.eq("Waking says it once: no second line under the plate, and none of Brindle's", game.hud.objective_reading()["words"], "")
 
 	game.flow.enter_stage(6, Vector3.ZERO, false)
 	await _frames(3)
-	var crown_root: Node3D = game.ctx.terrain.geometry_root(6)
-	var hd_story := await _check_story(game, crown_root, "Highdraft")
 
 	Harness.enter_world(game, 3)
 	await _frames(3)
-	_t.check("Highdraft cold-open card clears on boss entry", not is_instance_valid(hd_story))
 
 	var mind_plate = game.hud.boss_plate
 	_t.eq("Mind boss plate title is The Mind", mind_plate.plate_name(), "The Mind")
 	var mind_obj: Dictionary = game.hud.objective_reading()
-	_t.eq("Mind boss sub-bar uses Mind objective instead of Brindle", mind_obj["words"], "Break the Mind's guard")
-	var mind_mod = Harness.module(game, 3)
-	if mind_mod != null and is_instance_valid(mind_mod._dress) and is_instance_valid(mind_mod._dress._call_in):
-		var foreman_panel: Control = mind_mod._dress._call_in.get_child(0).get_child(0)
-		_t.check("Foreman call-in card sits cleanly below KEEP radio box",
-			foreman_panel.offset_top >= RadioDial.SWOLLEN.y + 16.0, str(foreman_panel.offset_top))
-
+	_t.eq("the Mind's door has no objective line", mind_obj["words"], "")
 	game.flow.victory_lap = false
 	game.flow._set_state(game.flow.BOSS)
 	game.events.boss_defeated.emit()
-	game.flow.physics_step(game.flow.VICTORY_SECONDS + 0.01)
+	# The ending waits for the win to be told, up to its cap.
+	game.flow.physics_step(game.flow.VICTORY_SECONDS + game.flow.victory_veil + game.flow.WIN_TELL_CAP + 0.01)
 	await _frames(2)
 	var seq = game.screens.ending_sequence
 	_t.check("park Stage 6 win starts EndingSequence on World 3 Highdraft with Mind copy",
@@ -141,32 +123,11 @@ func _check_park_game() -> void:
 			"px=%s vp_h=%.0f" % [w3_px, vp_h])
 		seq.elapsed = Sequence.WORLD_SECONDS * 2.0 + 2.5
 		seq.advance(0.0)
-		var cam_pos: Vector3 = seq.camera.position
-		var cam_ground: float = seq._park_height(seq._active_heights, cam_pos.x, cam_pos.z)
 		var w1_px: Vector2 = seq.camera.unproject_position(seq.shell.global_position)
-		_t.check("park_dam ending shot places ground, hero dam, and frames Sable cleanly inside letterbox",
-			seq.world_index == 0 and seq.shell.position.z > 400.0 and cam_pos.y > cam_ground + 1.0
+		_t.check("the last picture is the Spillway, with its drum, and frames Sable cleanly inside letterbox",
+			seq.world_index == 0 and seq.worlds[0].find_child("Drum", true, false) != null
 			and not seq.camera.is_position_behind(seq.shell.global_position)
-			and w1_px.y > vp_h * 0.16 and w1_px.y < vp_h * 0.68
-			and seq.worlds[0].find_children("*", "MeshInstance3D", true, false).size() >= 2,
-			"shell=%s cam=%s ground=%.1f px=%s" % [seq.shell.position, cam_pos, cam_ground, w1_px])
+			and w1_px.y > vp_h * 0.16 and w1_px.y < vp_h * 0.68,
+			"shell=%s px=%s" % [seq.shell.position, w1_px])
 		seq.skip()
 	game.free()
-
-
-func _check_story(game: Game, world: Node3D, label: String) -> CanvasLayer:
-	var story := world.find_child(label + "StoryCard", true, false) as CanvasLayer
-	var panels: Array = story.find_children("*", "PanelContainer", true, false) if story != null else []
-	_t.check(label + " has exactly one visible cold-open card", panels.size() == 1 and panels[0].is_visible_in_tree())
-	if panels.is_empty():
-		return story
-	var card: Control = panels[0]
-	_t.check(label + " cold-open card sits above the HUD", card.offset_bottom <= -170.0, str(card.offset_bottom))
-	var menu := game.get_node("PauseMenu")
-	menu.open()
-	await _frames(3)
-	_t.check(label + " pause hides the card and its world tint", paused and not story.visible and not card.is_visible_in_tree())
-	menu.close()
-	await _frames(3)
-	_t.check(label + " resumes the same caption", not paused and is_instance_valid(card) and card.is_visible_in_tree())
-	return story

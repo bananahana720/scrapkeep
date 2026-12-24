@@ -30,8 +30,9 @@ const ClassDef := preload("res://src/core/class_def.gd")
 
 const PLANT_ID := "plant_recipe_removed"
 # Includes the Camp jukebox (lounge_flip), lap finish (lap_done_beeps) and the
-# engine of a hit booked on a slow ball (stop_rev).
-const CUES_PINNED := 232
+# engine of a hit booked on a slow ball (stop_rev), the timber of a falling trestle (destructible_timber),
+# and the Mind's hand, guard and cabinet.
+const CUES_PINNED := 237
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
 # Real recipes the plant checks bake something longer than the fallback blip.
 const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle", "sling_kick", "lap_start_tick"]
@@ -66,7 +67,7 @@ func _initialize() -> void:
 	var caught: bool = victim != "" and after.has(PLANT_ID) and not after[PLANT_ID].own and after_short.size() == short.size() + 1
 	var blip := int(0.12 * SfxBank.RATE)
 	# The default key has baked WAVs. Transpose to exercise the recipes even if their trim entries remain.
-	for id in ["lounge_flip", "lap_done_beeps"]:
+	for id in ["lounge_flip", "lap_done_beeps", "valve_womp_hiss"]:
 		var frames := SfxBank.samples_at(id, Harmony.STEP, 1).size()
 		_t.check("%s synthesizes more than the fallback blip" % id, frames > blip, str(frames))
 	var real_ok := true

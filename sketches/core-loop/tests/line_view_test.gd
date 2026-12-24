@@ -195,7 +195,7 @@ func _cable(view, player, camera) -> void:
 	_t.check("HL-1 slack differs from taut", view.cable_taut and not is_equal_approx(slack_radius, view.cable_radius)
 		and taut_colour.get_luminance() > slack_colour.get_luminance(),
 		"radius %.2f m slack, %.2f m taut; luminance %.2f slack, %.2f taut" % [slack_radius, view.cable_radius, slack_colour.get_luminance(), taut_colour.get_luminance()])
-	_t.check("HL-1 radii", is_equal_approx(slack_radius, 0.09) and is_equal_approx(view.cable_radius, 0.14), "0.09 and 0.14 m")
+	_t.check("HL-1 radii", is_equal_approx(slack_radius, 0.115) and is_equal_approx(view.cable_radius, 0.2), "0.115 and 0.2 m")
 	camera.position = Vector3(0.0, 0.0, 10.0)
 	kit.rope = 12.0
 	view.step(FRAME)
@@ -385,6 +385,16 @@ func _latch(view, player, camera) -> void:
 func _lock(view, player) -> void:
 	player.kit.aim = {"state": Augments.AIM_REACH, "point": Vector3(4.0, 0.0, 0.0), "normal": Vector3.UP}
 	player.events.line_state_changed.emit("locked", null, Vector3(4.0, 0.0, 0.0), "")
+	view.step(FRAME)
+	_t.check("a bare wall wears its ring, not the cage", not view.brackets.visible, "no cage on a plain surface")
+	player.kit.aim["state"] = Augments.AIM_BODY
+	view.step(FRAME)
+	_t.check("nor does a machine", not view.brackets.visible, "no cage round a ringed machine")
+	player.kit.aim["state"] = Augments.AIM_REACH
+	player.events.line_state_changed.emit("searching", null, Vector3.ZERO, "")
+	view.step(FRAME)
+	player.kit.aim["socket"] = Vector3(4.0, 0.0, 0.0)
+	player.events.line_state_changed.emit("locked", null, Vector3(4.0, 0.0, 0.0), "")
 	var scales: Array[float] = []
 	for i in 60:
 		view.step(FRAME)
@@ -446,6 +456,53 @@ func _transients(view, player) -> void:
 			gone_at = clock
 	_t.check("HL-5 dry fire gone in 0.35 s", visible_at > 0.0 and gone_at > 0.0 and gone_at <= 0.35,
 		"a slack line appeared at %.3f s and was gone at %.3f s" % [visible_at, gone_at])
+	player.events.line_state_changed.emit("dry_fire", null, player.global_position, "")
+	view.throw_to(player.shown_position() + Vector3.FORWARD * 40.0, 0.36)
+	var farthest := 0.0
+	var full_at := 0.0
+	clock = 0.0
+	while clock < 1.0:
+		view.step(FRAME)
+		clock += FRAME
+		if view.cable.visible:
+			gone_at = clock
+			var out: float = view.cable_tip.distance_to(player.shown_position())
+			full_at = clock if out > farthest + 0.01 else full_at
+			farthest = maxf(farthest, out)
+	_t.check("a throw at something out of reach flies there and drops", absf(farthest - 40.0) < 1.5 and absf(full_at - 0.36) < 0.03
+		and gone_at > 0.5 and gone_at < 0.8, "%.1f m at %.2f s, gone at %.2f s" % [farthest, full_at, gone_at])
+	player.events.line_state_changed.emit("dry_fire", null, player.global_position, "")
+	for i in 30:
+		view.step(FRAME)
+	_t.check("the next empty throw is the short one again", not view.cable.visible)
+	player.kit.empty_way = Vector3.RIGHT
+	player.kit.empty_reach = 20.0
+	var there: Vector3 = player.shown_position() + Vector3.FORWARD * 40.0
+	for case in [[true, false], [false, false], [true, true], [false, true]]:
+		var sent: bool = case[0]
+		# Pressed again while a throw of the other kind is still out.
+		if case[1]:
+			player.kit.empty_age = 0.0
+			if not sent:
+				view.throw_to(there, 0.36)
+			while player.kit.empty_age < 0.1:
+				view.step(FRAME)
+				player.kit.empty_age += FRAME
+		player.kit.empty_age = 0.0
+		if sent:
+			view.throw_to(there, 0.36)
+		var end := Vector3.ZERO
+		while player.kit.empty_age < Tuning.EMPTY_THROW_S:
+			view.step(FRAME)
+			player.kit.empty_age += FRAME
+			var out: Vector3 = view.cable_tip - player.shown_position()
+			end = out if out.length() > end.length() else end
+		var home: float = view.cable_tip.distance_to(player.shown_position())
+		player.kit.empty_age = -1.0
+		view.step(FRAME)
+		var way := Vector3.FORWARD * 40.0 if sent else Vector3.RIGHT * 20.0
+		_t.check("a hook that is out flies where it is sent and comes home, the next one where it was thrown",
+			end.distance_to(way) < 2.5 and home < 5.0 and not view.cable.visible, "sent %s, one still out %s: out to %s, home to %.1f m" % [sent, case[1], end, home])
 	player.events.line_state_changed.emit("broke", null, Vector3(4.0, 0.0, 0.0), "out_of_reach")
 	view.step(FRAME)
 	var pieces: int = view.cable.mesh.get_surface_count()
@@ -466,14 +523,6 @@ func _reticle(player) -> void:
 	var reticle := AimReticle.new()
 	root.add_child(reticle)
 	reticle.setup(player, null)
-	var body_style: Dictionary = AimStyle.of({"state": Augments.AIM_BODY})
-	player.kit.hooked = false
-	var free_shape: String = reticle.drawn_shape(body_style)
-	player.kit.hooked = true
-	var held_shape: String = reticle.drawn_shape(body_style)
-	player.kit.hooked = false
-	_t.check("the reticle is a dot while a line stands", free_shape == "brackets" and held_shape == "dot",
-		"aimed at a body: %s with no line, %s with one" % [free_shape, held_shape])
 	player.kit.rewind_left = 0.4
 	var fill: float = reticle.harpoon_readiness()
 	_t.near("HL-5 harpoon ring fill", fill, 1.0 - 0.4 / player.tuning.f("harpoon_rewind"))
@@ -503,9 +552,6 @@ func _colours() -> void:
 				offenders += 1
 		_t.check("HL-3 no colour literal in " + path.get_file(), offenders == 0 and text.find("Palette.") < 0 and text.find("Palette\"") < 0,
 			"%d colour literals, no Palette reads" % offenders)
-	var slate: Color = AimStyle.of({"state": Augments.AIM_NONE}, true)["color"]
-	_t.check("HL-3 out of range is slate", slate == EventKinds.role_color("slate") and AimStyle.of({"state": Augments.AIM_NONE}, true)["shape"] == "hollow_ring",
-		"hollow ring in the slate role colour")
 	_t.check("HL-3 searching is a neutral cross", AimStyle.of({"state": Augments.AIM_NONE})["color"] == EventKinds.line_color("searching")
 		and AimStyle.of({"state": Augments.AIM_NONE})["shape"] == "cross", "cross in the searching row's colour")
-	_t.check("HL-3 locked colour", AimStyle.of({"state": Augments.AIM_BODY})["color"] == EventKinds.line_color("locked"), "brackets in the locked row's colour")
+	_t.check("HL-3 locked colour", AimStyle.of({"state": Augments.AIM_BODY})["color"] == EventKinds.line_color("locked"), "the dot in the locked row's colour")

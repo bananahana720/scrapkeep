@@ -14,6 +14,7 @@ const Overtime := preload("res://src/world/overtime.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -289,7 +290,7 @@ func _live_game_stage_and_camp() -> void:
 	game.ctx.calm = true
 	game.player.source = Intent.Scripted.new()
 
-	# 1) Camp onboarding walk from title: ShiftBoard contracts, 4 biome pads, PilotLiveliness + PilotGlance.
+	# 1) Camp onboarding walk from title: ShiftBoard contracts, 4 biome pads, the crew at home.
 	game.ctx.profile.unlock_pilot("runner_gunner")
 	game.ctx.profile.unlock_pilot("tarn")
 	_t.check("ShiftBoard has >= 3 contract offers", ShiftBoard.contract_offers().size() >= 3)
@@ -322,7 +323,7 @@ func _live_game_stage_and_camp() -> void:
 			var right := storm.get_node("Action") as Label
 			_t.check("Locked and available actions line up", left.text == "Sign" and right.text == "Locked"
 				and is_equal_approx(left.get_global_rect().end.x, right.get_global_rect().end.x))
-			_t.check("The loan has to be earned", "Recover the Pump Relay" in rush.text)
+			_t.check("The loan has to be earned", "Recover the Pump Striker" in rush.text)
 			Push.click(root, storm)
 			_t.eq("clicking locked work cannot sign it", ShiftBoard.next_contract(game.ctx.profile), {})
 			rush.grab_focus()
@@ -340,7 +341,7 @@ func _live_game_stage_and_camp() -> void:
 	Push.key(root, KEY_ESCAPE)
 	await process_frame
 	_t.check("leaving the board gives back the ball", game.screens.walk_live())
-	var sandbox: Sandbox = hub.root.get_node_or_null("CampSandbox") if hub != null and hub.root != null else null
+	var sandbox: Sandbox = Practice.stand(hub)
 	_t.check("CampSandbox built with all 4 biome practice pads",
 		sandbox != null and Sandbox.biome_pad_ids() == ["water_sheet_ram", "bank_carve_lip", "verb_switch_shield", "chemistry_dummy"])
 	if sandbox != null:
@@ -355,15 +356,13 @@ func _live_game_stage_and_camp() -> void:
 			and String(r4a.get("element", "")) == "heat" and String(r4b.get("fusion", "")) == "heat+cold",
 			str([r1, r2, r3, r4a, r4b]))
 		_t.eq("chemistry pad does not inflate enemy group count", get_nodes_in_group("enemy").size(), sandbox.live_count())
-	var live_rigs := 0
-	var glances := 0
+	# Whoever is home is alive: they breathe, blink and look about, each on a clock of their own (camp_living_test).
+	var breathing := 0
 	for cid in hub.crew_standing():
-		var fig: Node3D = hub.crew_figure(cid)
-		live_rigs += fig.find_children(PilotLiveliness.NODE_NAME, "SkeletonModifier3D", true, false).size()
-		glances += fig.find_children("PilotGlance", "SkeletonModifier3D", true, false).size()
-	_t.check("standing camp crew carry PilotLiveliness + PilotGlance modifiers",
-		live_rigs == hub.crew_standing().size() and glances == hub.crew_standing().size() and live_rigs > 0,
-		"live=%d glance=%d crew=%d" % [live_rigs, glances, hub.crew_standing().size()])
+		var sitter = hub.crew_figure(cid).get_meta("sitter")
+		breathing += int(sitter != null and sitter.alive and sitter.clock > 0.0)
+	_t.check("everyone home in camp is alive", breathing == hub.crew_standing().size() and breathing > 0,
+		"%d of %d" % [breathing, hub.crew_standing().size()])
 	game.screens.toggle_camp()
 	await physics_frame
 
@@ -384,7 +383,11 @@ func _live_game_stage_and_camp() -> void:
 	_t.check("W2 park_pit spawns bet_crate", "pit_bet_crate" in owned_ids, str(owned_ids))
 	_t.check("W2 park_pit spawns relic_cache", "relic_cache" in owned_ids, str(owned_ids))
 	_t.check("W2 park_pit spawns risk payloads", "risk_pit_floor_sump" in owned_ids and "risk_pit_barge_apron" in owned_ids, str(owned_ids))
-	_t.check("W2 park_pit spawns W2 healing ward & finds", "ward_pit_wash_ward" in owned_ids and "find_pit_drill_seep" in owned_ids, str(owned_ids))
+	_t.check("W2 park_pit spawns W2 healing ward", "ward_pit_wash_ward" in owned_ids, str(owned_ids))
+	var pit_finds: Array = game.world.activities.sites.filter(func(s): return s.has_meta("find")).map(func(s): return s.row_id)
+	for find_id in ParkDefs.WORLD_FINDS:
+		if ParkDefs.WORLD_FINDS[find_id]["map"] == game.ctx.stages.of(3)["map"]:
+			_t.check("W2 park_pit spawns " + find_id, find_id in pit_finds, str(pit_finds))
 	_t.check("W2 park_pit spawns vertical grapple caches", owned_ids.any(func(x): return x.begins_with("vertical_")), str(owned_ids))
 
 	await _check_cache(game, 3)
@@ -396,6 +399,7 @@ func _live_game_stage_and_camp() -> void:
 	await physics_frame
 	var w3_rooms: Array = game.world.activities.sites.filter(func(s): return String(s.name).begins_with("Secret_"))
 	_t.check("Run-1 fresh profile spawns W3 park_crown Secret Room", w3_rooms.size() == 1, str(w3_rooms.map(func(s): return s.name)))
+	var finds: Array = game.world.activities.sites.filter(func(s): return s.has_meta("find"))
 	var w3_ids := []
 	var altar_dev = null
 	for d in game.world.interact.devices:
@@ -405,7 +409,7 @@ func _live_game_stage_and_camp() -> void:
 				altar_dev = d
 	_t.check("W3 park_crown spawns bet_crate, relic_cache, risk altar, ward, finds, vertical caches",
 		"crown_bet_crate" in w3_ids and "relic_cache" in w3_ids and "risk_crown_west_alcove" in w3_ids
-		and "ward_crown_bajada_ward" in w3_ids and "find_crown_meander_seep" in w3_ids
+		and "ward_crown_bajada_ward" in w3_ids and finds.any(func(s): return s.row_id == "crown_meander_seep")
 		and w3_ids.any(func(x): return x.begins_with("vertical_")),
 		str(w3_ids))
 	await _check_cache(game, 6)

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Kinds := preload("res://src/core/event_kinds.gd")
@@ -48,6 +49,8 @@ func _run() -> void:
 			# Freeze event updates on the landing callback so the physics server can sync the first collider.
 			game.world.set_physics_process(false))
 	game.events.world_fact.connect(func(kind, _at): forms.append(kind))
+	# The shipped row is off; this run's copy is switched on as the sample.
+	Sample.switch_on(game.ctx.terrain.map_for(3).park, ["tailings_slump"])
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	game.flow.enter_stage(3, Vector3.ZERO, false)
@@ -146,7 +149,10 @@ func _sample_geometry(state: Dictionary, label: String, elapsed: float) -> void:
 		Vector2(face_x_low + 18.0, face_z_mid),
 		Vector2(face_x_high, face_z_mid),
 	]
-	var vertices: PackedVector3Array = state.overlay.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var ramp := state.overlay.get_child(0) as MeshInstance3D
+	var material := ramp.material_override as ShaderMaterial
+	t.check(label + " uses the tailings surface", material != null and material.shader == load("res://assets/park/tailings.gdshader"))
+	var vertices: PackedVector3Array = ramp.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var progress := clampf(elapsed / fill_s, 0.0, 1.0)
 	for point in points:
 		var expected := _ramp_height(point.x, progress)

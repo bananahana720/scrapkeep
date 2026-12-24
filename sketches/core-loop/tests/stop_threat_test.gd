@@ -25,8 +25,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
-# The Dam's east wall foot.
-const WALL_X := 765.0
 const CHASERS := 5
 const WATCH_S := 20.0
 # The design's stage 1 life for a full-health ball with the usual armour.
@@ -46,6 +44,7 @@ var _source := Intent.Scripted.new()
 var _hits: Array = []
 var _ticks := 0
 var _rate := 90
+var _death_tick := -1
 
 
 func _initialize() -> void:
@@ -67,7 +66,9 @@ func _run() -> void:
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	_game.world.process_mode = Node.PROCESS_MODE_DISABLED
 	_game.events.player_hit.connect(func(amount: float, source: String):
-		_hits.append({"t": _now(), "amount": amount, "source": source}))
+		_hits.append({"t": _now(), "tick": _ticks, "amount": amount, "source": source}))
+	# Both signals arrive before _frames increments the clock.
+	_game.events.player_died.connect(func(): _death_tick = _ticks)
 	for rate in RATES:
 		_rate = rate
 		Engine.physics_ticks_per_second = rate
@@ -121,9 +122,18 @@ func _mount() -> Vector3:
 	var player = _game.player
 	_game.ctx.calm = true
 	await _clear()
-	for z in [60.0, 100.0, 20.0, -60.0, 140.0, -140.0, 220.0, -220.0, 300.0]:
-		var x := WALL_X - 6.0
-		while x < WALL_X + 12.0:
+	var rows: Array = terrain.map().park.park_rows
+	var walls := rows.filter(func(row): return row.id == "canyon_wall_east")
+	if walls.size() != 1:
+		return Vector3.INF
+	var wall: Dictionary = walls.front()
+	var foot := float(wall.at[0]) - float(wall.size[0]) * 0.5
+	# Try the middle of the wall first, then work outwards along its span.
+	for i in 17:
+		var fraction := float((i + 1) / 2) / 18.0 * (-1.0 if i % 2 else 1.0)
+		var z := float(wall.at[1]) + fraction * float(wall.size[2])
+		var x := foot - 6.0
+		while x < foot + 12.0:
 			for lift in [1.5, 2.0, 3.0]:
 				var at := Vector3(x, terrain.height(x, z) + lift, z)
 				player.reset_to(at, Vector3(ARRIVE_MPS, 0.0, 0.0))
@@ -168,8 +178,8 @@ func _under_attack(rate: int) -> void:
 	var most := 0
 	var in_the_way := 0
 	var samples := 0
-	var died_at := -1.0
-	while _now() < WATCH_S and died_at < 0.0:
+	_death_tick = -1
+	while _now() < WATCH_S and _death_tick < 0:
 		await _frames(1)
 		var incoming: Array = LandingBook.incoming()
 		most = maxi(most, incoming.size())
@@ -181,8 +191,7 @@ func _under_attack(rate: int) -> void:
 			for chaser in chasers:
 				if is_instance_valid(chaser) and chaser.state == Chaser.State.CHASE and _blocks_the_way(chaser.global_position):
 					in_the_way += 1
-		if not _game.run.alive():
-			died_at = _now()
+	var died_at := float(_death_tick) / rate
 	var gaps: Array = []
 	for i in range(1, _hits.size()):
 		gaps.append(_hits[i].t - _hits[i - 1].t)
@@ -196,9 +205,9 @@ func _under_attack(rate: int) -> void:
 	_test.check("%d Hz: no two hits land inside the gap" % rate, not gaps.is_empty() and gaps.min() >= rules.gap - SPACING_SLACK_S, "closest %.2f s, gap %.2f s" % [gaps.min() if not gaps.is_empty() else -1.0, rules.gap])
 	_test.check("%d Hz: no more than the stage's attackers are booked" % rate, most <= rules.attackers, "%d at once" % most)
 	_test.check("%d Hz: waiting chasers keep the way out clear" % rate, samples > 0 and float(in_the_way) / maxf(samples, 1.0) < 0.1, "%d chaser ticks in the arc over %d ticks" % [in_the_way, samples])
-	var life := died_at - first_hit
+	var life := float(_death_tick - int(_hits[0].tick)) / rate if not _hits.is_empty() else -1.0
 	_test.check("%d Hz: death comes %.0f to %.0f s after the first hit" % [rate, LIFE_S.x, LIFE_S.y],
-		died_at >= 0.0 and life >= LIFE_S.x and life <= LIFE_S.y, "%.2f s, %d hits" % [life if died_at >= 0.0 else -1.0, _hits.size()])
+		not _game.run.alive() and died_at >= 0.0 and life >= LIFE_S.x and life <= LIFE_S.y, "%.2f s, %d hits" % [life if died_at >= 0.0 else -1.0, _hits.size()])
 	_game.ctx.calm = true
 	_game.flow.retry_stage()
 	await _frames(3)

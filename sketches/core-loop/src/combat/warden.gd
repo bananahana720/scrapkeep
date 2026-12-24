@@ -1,6 +1,7 @@
 extends "res://src/combat/enemy.gd"
 
 const MOUNT_SPEED_MAX: float = preload("res://src/movement/contact.gd").SOFT_CAP_SPEED
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
@@ -15,10 +16,14 @@ const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
+const PitFight := preload("res://src/combat/pit_fight.gd")
+const WardenSolid := preload("res://src/combat/warden_solid.gd")
 
 signal counter_hit(amount: float, shove: Vector3)
 
 const HALF_HEIGHT := 1.6
+# How long his finished body lies after his death. His own row may ask for another time with "lies_s".
+const LIES_S := 8.0
 const RADIUS := 2.8
 const DEFAULT_REACH := 30.0
 const PULSE_CYCLE := 6.0
@@ -43,19 +48,6 @@ const SLAG_LENGTH := 14.0
 const SLAG_WIDTH := 4.0
 const SLAG_SECONDS := 6.0
 const SLAG_WARN := 1.0
-const MELTDOWN_JET_LENGTH := 32.0
-const MELTDOWN_JET_WIDTH := 4.5
-const MELTDOWN_JET_HEIGHT := 20.0
-const MELTDOWN_SPLASH_WARN := 1.25
-const MELTDOWN_SPLASH_PERIOD := 1.15
-const MELTDOWN_OVERHEAT_PULSES := 5
-const MELTDOWN_OVERHEAT_RADIUS := 8.0
-const MELTDOWN_OVERHEAT_WARN := 0.72
-const MELTDOWN_OVERHEAT_PERIOD := 0.50
-const DAM_VENT_RADIUS := 6.5
-const DAM_VENT_HEIGHT := 12.0
-const DAM_VENT_WARN := 0.88
-const DAM_VENT_PERIOD := 3.6
 const SLAG_HOP_HEIGHT := 8.0
 const ADAPT_CYCLE := 8.0
 const CHOIR_RADIUS := 1.6
@@ -69,17 +61,25 @@ const HARDPOINTS := [Vector3(0.0, HALF_HEIGHT, 0.0), Vector3(RADIUS, 0.0, 0.0), 
 static var warned_variants := {}
 # Godot main-thread load() of warden_swarm.gd stalls ~20 ms; pre-request on loader thread.
 static var _drivers_requested := false
+# path -> true while asked for and not yet taken, then path -> the script, kept for the session.
+static var _driver_asks := {}
+static var _drivers := {}
 
 
 static func reset_for_tests() -> void:
 	warned_variants.clear()
 	_drivers_requested = false
+	BackgroundLoads.drop_claims(_driver_asks)
+	_driver_asks.clear()
+	_drivers.clear()
 
 var stage := 1
 var reach := DEFAULT_REACH
 var pulses := 0
 var counters := 0
 var last_pulse_lifted := false
+# Which of its attacks the blow it deals belongs to; the blow carries the name on.
+var landed_attack := ""
 var min_pulse_telegraph := INF
 var family := Roster.REACTOR
 var fleet
@@ -94,6 +94,10 @@ var hardpoints: Array = []
 var pulse_radius := DEFAULT_REACH
 var shrug_delay := 0.0
 var mount_driver = null
+# Given by a fight that sends the ball from place to place: where to go now, from where the ball is.
+var goal := Callable()
+# What the goal line says while the guard holds, or empty for the usual words.
+var guard_words := ""
 var home := Vector3.ZERO
 var mount_velocity := Vector3.ZERO
 var shrugs := 0
@@ -111,13 +115,6 @@ var _counter_ring: Node3D
 var _counter_time := 0.0
 var _counter_instance := 0
 var _counter_phase := ""
-var _splash_ring: Node3D
-var _splash_time := 0.0
-var _splash_cool := 1.0
-var _splash_warn := 1.25
-var _splash_overheat := false
-var _splash_instance := 0
-var _splash_phase := ""
 var _since_pulse := INF
 var _discharge: CoreDischarge
 var _look: Node3D
@@ -140,7 +137,7 @@ var _bitten := -1
 
 
 func _harder(dial: String) -> float:
-	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage)
+	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage) * float(spec.get("hit_scale", 1.0))
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float, spec_ref := {}) -> void:
@@ -183,6 +180,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 		global_position = Vector3(global_position.x, terrain.height(global_position.x, global_position.z) + HALF_HEIGHT, global_position.z)
 	home = global_position
 	_build_body()
+	if mount_driver != null and mount_driver.has_method("install"):
+		mount_driver.install(self)
+	PitFight.mark(self)
 
 
 func state_name() -> String:
@@ -229,6 +229,12 @@ func hide_placeholder_body() -> void:
 		_kit.visible = false
 
 
+# A Warden that is part of its place is drawn there. Any other wears its body under itself.
+func figure() -> Array:
+	var drawn: Array = mount_driver.figure() if mount_driver != null and mount_driver.has_method("figure") else []
+	return drawn if not drawn.is_empty() else [self]
+
+
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
 
@@ -268,10 +274,29 @@ func family_point() -> String:
 
 
 func family_point_at() -> Vector3:
+	if mount_driver != null and mount_driver.has_method("core_point"):
+		return mount_driver.core_point()
 	var at: Vector3 = global_position + (_kit.point_offset() if _kit != null else Vector3.UP * 4.0)
 	if variant == "choir":
 		at += (Vector3.RIGHT * CHOIR_RADIUS).rotated(Vector3.UP, open_lens * TAU / 3.0)
 	return at
+
+
+# The one place the ball should go to now, or INF for none. Null: the machine is the mark.
+func where_now():
+	if goal.is_valid():
+		return goal.call(target.shown_position()) if not _dead else null
+	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
+
+
+# Whether the water at that place runs now. Null: the way there is not water.
+func where_open():
+	return mount_driver.where_open(self) if mount_driver != null and mount_driver.has_method("where_open") else null
+
+
+# Where the ball has to meet it. A place's machine names it when that is not the family's point.
+func strike_point_at() -> Vector3:
+	return mount_driver.strike_point() if _machine_runs() and mount_driver.has_method("strike_point") else family_point_at()
 
 
 func family_open() -> bool:
@@ -340,6 +365,8 @@ func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
 	var weak_judge = spec.get("weak_judge")
 	if weak_judge is Callable and weak_judge.is_valid() and not staggered():
 		result = weak_judge.call(result, part, hit_kind)
+	if staggered() and _machine_runs() and mount_driver.has_method("machine_blow"):
+		result = mount_driver.machine_blow(result, hit_kind)
 	_judged += 1
 	_apply_posture(result)
 	_judged -= 1
@@ -350,6 +377,8 @@ func _physics_process(delta: float) -> void:
 	_pose(delta)
 	if _frozen_tick != Engine.get_physics_frames():
 		_step_encounter(delta)
+	if _solid != null:
+		_solid.follow()
 
 
 # The open core and park machinery keep stage time even while a hit holds the pose.
@@ -367,14 +396,14 @@ func _step_encounter(delta: float) -> void:
 	_hook("step", [self, delta])
 	var inside := _flat_to_ball().length() <= reach
 	_step_posture(delta)
-	if family == Roster.SWARM:
+	if family == Roster.SWARM and not _machine_runs():
 		_step_guard(delta)
-	_step_pulse(delta, inside)
-	_step_splash(delta, inside)
+	if not (_is_mounted_dam() or _is_mounted_flume() or _is_moored_isle()):
+		_step_pulse(delta, inside)
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered())
+	_discharge.step(delta, charge_fraction(), staggered(), open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -409,77 +438,13 @@ func _is_mounted_flume() -> bool:
 	return spec.get("park_landmark", false) and variant == "meltdown"
 
 
-func _commit_splash() -> void:
-	_cancel_splash()
-	if target == null:
-		return
-	var is_flume := _is_mounted_flume()
-	var is_dam := _is_mounted_dam()
-	if not is_flume and not is_dam:
-		return
-	_splash_time = 0.0
-	if is_flume:
-		_splash_overheat = pulses >= MELTDOWN_OVERHEAT_PULSES
-		_splash_warn = MELTDOWN_OVERHEAT_WARN if _splash_overheat else MELTDOWN_SPLASH_WARN
-		if _splash_overheat:
-			_splash_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, _ball(), MELTDOWN_OVERHEAT_RADIUS, MELTDOWN_JET_HEIGHT)
-		else:
-			var out := _flat_to_ball()
-			var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
-			_splash_ring = Telegraph.lane(world_root, terrain, Threat.Type.LANE, global_position, dir, MELTDOWN_JET_LENGTH, MELTDOWN_JET_WIDTH, MELTDOWN_JET_HEIGHT)
-	else:
-		_splash_overheat = false
-		_splash_warn = DAM_VENT_WARN
-		_splash_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, _ball(), DAM_VENT_RADIUS, DAM_VENT_HEIGHT)
-	_splash_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
-	_attack_serial += 1
-	_splash_instance = _attack_serial
-	_emit_ring_phase(_splash_instance, "W01", PHASE_WINDUP, 0.0, _splash_ring)
-	_splash_phase = PHASE_WINDUP
+# A fight whose blows are none of the called ones offers no call.
+func takes_calls() -> bool:
+	return not _is_moored_isle()
 
 
-func _step_splash(delta: float, inside: bool) -> void:
-	var is_flume := _is_mounted_flume()
-	var is_dam := _is_mounted_dam()
-	if not is_flume and not is_dam:
-		return
-	var dam_sheet: bool = is_dam and mount_driver != null and mount_driver.has_method("sheet_live") and mount_driver.sheet_live()
-	if staggered() or _dead or target == null or dam_sheet:
-		_cancel_splash()
-		return
-	var period := (MELTDOWN_OVERHEAT_PERIOD if pulses >= MELTDOWN_OVERHEAT_PULSES else MELTDOWN_SPLASH_PERIOD) if is_flume else DAM_VENT_PERIOD
-	if is_instance_valid(_splash_ring):
-		_splash_time += delta
-		_splash_ring.set_progress(_splash_time / _splash_warn)
-		if _splash_time < _splash_warn:
-			return
-		_emit_ring_phase(_splash_instance, "W01", PHASE_STRIKE, 1.0, _splash_ring)
-		_splash_phase = PHASE_STRIKE
-		var ball := _ball()
-		if _splash_ring.contains(ball):
-			deal_big_hit(Vector3.ZERO)
-		_cancel_splash(false)
-		return
-	_splash_ring = null
-	if not inside:
-		return
-	_splash_cool -= delta
-	if _splash_cool <= 0.0:
-		_splash_cool = period
-		_commit_splash()
-
-
-func _cancel_splash(cancel := true) -> void:
-	if _splash_instance > 0:
-		var closing := PHASE_CANCELLED if (cancel or _dead or _splash_phase == PHASE_WINDUP) else PHASE_RECOVER
-		var progress := clampf(_splash_time / maxf(_splash_warn, 0.001), 0.0, 1.0)
-		_emit_ring_phase(_splash_instance, "W01", closing, progress, _splash_ring)
-		_splash_instance = 0
-		_splash_phase = ""
-	if is_instance_valid(_splash_ring):
-		_splash_ring.queue_free()
-	_splash_ring = null
-	_splash_time = 0.0
+func _is_moored_isle() -> bool:
+	return spec.get("park_landmark", false) and mounting == "under_island"
 
 
 func in_slag(point: Vector3) -> bool:
@@ -575,6 +540,8 @@ func hardpoint_at(index: int) -> Vector3:
 
 
 func anchor_point(point: Vector3, from = null) -> Vector3:
+	if mount_driver != null and mount_driver.has_method("grip_point"):
+		return mount_driver.grip_point()
 	if from is Vector3:
 		var bite := point - global_position
 		_bitten = _nearest_hardpoint(bite if bite.length() > CENTRE_BITE else (from as Vector3) - global_position)
@@ -584,7 +551,22 @@ func anchor_point(point: Vector3, from = null) -> Vector3:
 
 
 func anchor_velocity() -> Vector3:
+	if mount_driver != null and mount_driver.has_method("grip_velocity"):
+		return mount_driver.grip_velocity().limit_length(MOUNT_SPEED_MAX)
 	return mount_velocity
+
+
+# The hook means this Warden before the small machines around it. One whose fight says when it lies open is no target
+# for the hook until then, and it may say that apart.
+func draws_hook() -> bool:
+	if mount_driver != null and mount_driver.has_method("draws_hook"):
+		return mount_driver.draws_hook()
+	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
+
+
+# In such a fight the ball rolls right through the Warden, so a hook on it never turns the ball.
+func hook_keeps_line() -> bool:
+	return mount_driver != null and mount_driver.has_method("laid_open")
 
 
 var _hook_staggered := false
@@ -594,6 +576,16 @@ var _hook_chunks := -1
 func _hook(method: String, args: Array) -> void:
 	if mount_driver != null and mount_driver.has_method(method):
 		mount_driver.callv(method, args)
+
+
+# A Warden whose fight waits until the player has it before them says so here. Every other one is always ready.
+func in_sight_of(ball: Vector3) -> bool:
+	return mount_driver == null or not mount_driver.has_method("in_sight_of") or mount_driver.in_sight_of(self, ball)
+
+
+# The same for its announcement: one that must be seen for it says whether it is.
+func in_plain_view() -> bool:
+	return mount_driver == null or not mount_driver.has_method("in_plain_view") or mount_driver.in_plain_view(self)
 
 
 func _charge_allowed() -> bool:
@@ -628,14 +620,45 @@ static func _request_drivers() -> void:
 	for fam in Roster.WARDEN_FAMILIES:
 		var path := _driver_path(fam)
 		if ResourceLoader.exists(path) and not ResourceLoader.has_cached(path):
-			ResourceLoader.load_threaded_request(path)
+			BackgroundLoads.claim(_driver_asks, path)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and not _driver_asks.is_empty() and not tree.process_frame.is_connected(_keep_drivers):
+		tree.process_frame.connect(_keep_drivers)
+
+
+# Each driver is taken as it arrives, so the door is left holding no ask.
+static func _keep_drivers() -> void:
+	for path: String in _driver_asks.keys():
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_keep_driver(path)
+	if _driver_asks.is_empty():
+		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_keep_drivers)
+
+
+static func _keep_driver(path: String) -> void:
+	var script := BackgroundLoads.take_claimed(_driver_asks, path)
+	if script != null:
+		_drivers[path] = script
+
+
+# A driver still on its way is joined here, through the door.
+static func _driver_script(path: String) -> Resource:
+	if _driver_asks.has(path):
+		_keep_driver(path)
+	return _drivers[path] if _drivers.has(path) else load(path)
 
 
 func _kind_driver():
+	if _is_mounted_flume():
+		return preload("res://src/combat/warden_flume.gd").new()
+	if _is_mounted_dam():
+		return preload("res://src/combat/warden_dam.gd").new()
+	if _is_moored_isle():
+		return preload("res://src/combat/warden_islands.gd").new()
 	var path := _driver_path(family)
 	if not ResourceLoader.exists(path):
 		return null
-	var script = load(path)
+	var script = _driver_script(path)
 	if not script is GDScript:
 		return null
 	return _driver_or_null(script.new())
@@ -749,6 +772,12 @@ func _step_mounting(delta: float) -> void:
 		_carry_ring(_core_ring, flat)
 
 
+# Where its mount puts it right now, for whoever brings it there.
+func stand_point() -> Vector3:
+	var offset = mount_driver.mount_offset(self, _mount_clock) if mount_driver != null else Vector3.ZERO
+	return home + offset if offset is Vector3 else home
+
+
 func _carry_ring(ring: Node3D, flat: Vector3) -> void:
 	if not is_instance_valid(ring):
 		return
@@ -804,23 +833,33 @@ func _step_pulse(delta: float, inside: bool) -> void:
 		return
 	_pulse_clock += delta
 	var first_tilt_due := mount_driver != null and family == Roster.MIND and pulses == 0 and family_opens > 0
-	if (first_tilt_due or _pulse_clock + 0.000001 >= cycle_now() - pulse_telegraph(stage)) and _charge_allowed():
+	if (first_tilt_due or _pulse_clock + 0.000001 >= pulse_rest()) and _charge_allowed():
 		_charging = true
 		_charge_time = 0.0
 		_charge_len = pulse_telegraph(stage)
 		_flaring = lined_hardpoint()
 		_flare_picked = _flaring >= 0
-		_commit_ring(Threat.Type.INSTANT, global_position, pulse_radius, LIFT_REACH_UP, Palette.SAND)
+		if _strikes_relay():
+			_charge_len = mount_driver.MARK_S
+			_commit_ring(Threat.Type.INSTANT, mount_driver.aim(self), mount_driver.MARK_M, 3.0, Palette.HAZARD)
+			var crossing: Vector3 = mount_driver.crossing(self)
+			if crossing.is_finite():
+				_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, crossing, mount_driver.MARK_M, 3.0)
+		else:
+			_commit_ring(Threat.Type.INSTANT, global_position, pulse_radius, LIFT_REACH_UP, Palette.SAND)
+			_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
+			_core_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 		_facts_manage(telegraph())
-		_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
-		_core_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 		if family == Roster.REACTOR and fleet != null:
 			fleet.events().vent_charging.emit(global_position, _charge_len)
 		_hook("on_charge", [self, _charge_len])
 
 
 func _step_counter(delta: float) -> void:
-	if spec.get("colossal", false) or counter_damage(stage) <= 0.0:
+	if spec.get("colossal", false) or counter_damage(stage) <= 0.0 or _machine_runs():
+		return
+	# The counter answers a ball that hammers the open core. Here the machine takes the piece before one could land.
+	if spec.get("strike_relay", false):
 		return
 	_stagger_time += delta
 	if is_instance_valid(_counter_ring):
@@ -897,9 +936,27 @@ static func pulse_cycle(at_stage := 0) -> float:
 	return ChallengeDials.floored(PULSE_CYCLE, ChallengeDials.stage_mult("warden.pulse_cycle", at_stage))
 
 
+func chunk_count() -> int:
+	return 3 if _is_mounted_dam() or _is_mounted_flume() or _is_moored_isle() else BossPosture.CHUNKS
+
+
+# How far the piece in work is broken, 0..1, where the fight counts that itself.
+func work() -> float:
+	var done = spec.get("work")
+	return done.call() if done is Callable and done.is_valid() else 0.0
+
+
 func chunks_lost() -> int:
-	_lost_peak = maxi(_lost_peak, BossPosture.CHUNKS - phase_chunks_left())
+	_lost_peak = maxi(_lost_peak, chunk_count() - phase_chunks_left())
 	return _lost_peak
+
+
+func pulse_rest() -> float:
+	# The first hop teaches a single strike. After the first delivery
+	# the five seconds on a post hold two separate, fully warned strikes.
+	if spec.get("strike_relay", false) and chunks_left() < BossPosture.CHUNKS:
+		return REST_FLOOR
+	return cycle_now() - pulse_telegraph(stage)
 
 
 func cycle_now() -> float:
@@ -916,16 +973,25 @@ static func pulse_telegraph(at_stage := 0) -> float:
 	return minf(base, pulse_cycle(at_stage))
 
 
+# The bolt is aimed by the mount driver. A Warden without one keeps the ordinary pulse.
+func _strikes_relay() -> bool:
+	return bool(spec.get("strike_relay", false)) and mount_driver != null
+
+
 func _pulse() -> void:
 	var ball := _ball()
 	var ring := telegraph()
+	var lightning := _strikes_relay()
+	if lightning and is_instance_valid(ring):
+		_strike_frames = STRIKE_FRAMES
+		mount_driver.strike_ground(self, ring, _core_ring)
 	if is_instance_valid(_core_ring) and not _dead:
 		_strike_frames = STRIKE_FRAMES
 	# In the core the pulse is one blow: a refused one lifts nothing either.
 	var refused := false
-	if is_instance_valid(_core_ring) and _core_ring.contains(ball):
+	if not lightning and is_instance_valid(_core_ring) and _core_ring.contains(ball):
 		refused = not deal_big_hit(Vector3.ZERO)
-	last_pulse_lifted = not refused and ring != null and ring.contains(ball)
+	last_pulse_lifted = not lightning and not refused and ring != null and ring.contains(ball)
 	if last_pulse_lifted:
 		var lift := DamageRule.shove(target.state.velocity, Vector3.UP * PULSE_LIFT)
 		target.crowd_control("warden_pulse", lift / get_physics_process_delta_time())
@@ -958,7 +1024,6 @@ func _pulse() -> void:
 func _exit_tree() -> void:
 	super._exit_tree()
 	_cancel_counter()
-	_cancel_splash()
 	_hook("on_exit", [self])
 	if is_instance_valid(_core_ring):
 		_core_ring.queue_free()
@@ -967,8 +1032,44 @@ func _exit_tree() -> void:
 			lane["node"].queue_free()
 
 
+var _drum: CollisionShape3D
+var _solid: WardenSolid
+
+
+# The picture brings its bones, and the solid body takes their shape. Without a picture it is the plain drum again.
+func wear_solid(skeleton: Skeleton3D) -> void:
+	if _solid != null:
+		_solid.release()
+		_solid = null
+		_drum.disabled = false
+	if WardenSolid.fits(mounting, skeleton):
+		_solid = WardenSolid.new(self, mounting, skeleton)
+		_drum.disabled = true
+
+
+# The point of him that is nearest to this one: of his picture, or of the plain drum when he wears none.
+func nearest_point(point: Vector3) -> Vector3:
+	if _solid != null:
+		return _solid.nearest(point)
+	var local := global_transform.affine_inverse() * point
+	var flat := Vector2(local.x, local.z).limit_length(RADIUS)
+	return global_transform * Vector3(flat.x, clampf(local.y, -HALF_HEIGHT, HALF_HEIGHT), flat.y)
+
+
+# Where a blow on his picture lights up, or INF when the plain drum says it.
+func struck_point(from: Vector3) -> Vector3:
+	return _solid.nearest(from) if _solid != null else Vector3.INF
+
+
+# His last part was broken a while ago and he has finished falling.
+func give_out() -> void:
+	_armed = hp
+	take_damage(hp)
+
+
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()
+	_drum = shape
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = RADIUS
 	cylinder.height = HALF_HEIGHT * 2.0
@@ -1059,6 +1160,14 @@ func _dress_hero_materials() -> void:
 				mi.set_surface_override_material(s, dressed)
 
 
+# How far what you see of it reaches under its middle.
+func foot_drop() -> float:
+	var shell := get_node_or_null("CameraShell")
+	if shell == null:
+		return half_height
+	return ((shell.get_child(0) as CollisionShape3D).shape as CylinderShape3D).height * 0.5 - shell.position.y
+
+
 func fit_camera_shell() -> void:
 	_hero_dress_dirty = true
 	_dress_hero_materials()
@@ -1093,6 +1202,10 @@ func fit_camera_shell() -> void:
 		shell.name = "CameraShell"
 		shell.add_child(CollisionShape3D.new())
 		add_child(shell)
+		if has_meta("aside_layers"):
+			# It is set aside (combat.gd), so its new body is too, and comes back with it.
+			(get_meta("aside_layers") as Array).append([shell, shell.collision_layer, shell.collision_mask])
+			shell.collision_layer = 0
 	var drum := CylinderShape3D.new()
 	drum.radius = radius
 	drum.height = box.size.y
@@ -1128,8 +1241,16 @@ func posture() -> float:
 	return _posture.posture
 
 
+func _is_open() -> bool:
+	return staggered()
+
+
 func staggered() -> bool:
 	return _posture.staggered
+
+
+func laid_open() -> bool:
+	return staggered() or (mount_driver != null and mount_driver.has_method("laid_open") and mount_driver.laid_open())
 
 
 func stagger_left() -> float:
@@ -1138,6 +1259,29 @@ func stagger_left() -> float:
 
 func chunks_left() -> int:
 	return _posture.chunks
+
+
+# A Warden whose fight takes the ball round a bend turns the held keys with it: by how much, or null.
+func keys_turn(ball: Vector3) -> Variant:
+	if mount_driver != null and mount_driver.has_method("keys_turn"):
+		return mount_driver.keys_turn(ball)
+	return null
+
+
+# How much of a timed opening is left, 1 to 0; below zero where no machine times it.
+func open_share() -> float:
+	return float(mount_driver.open_share()) if mount_driver != null and mount_driver.has_method("open_share") else -1.0
+
+
+# "" leaves the boss bar to the game's own rule; "wait" shows none; "warden" shows this one's.
+func plate_claim() -> String:
+	if mount_driver != null and mount_driver.has_method("plate_claim"):
+		return mount_driver.plate_claim()
+	return ""
+
+
+func tip_row() -> String:
+	return mount_driver.tip_row() if mount_driver != null and mount_driver.has_method("tip_row") else ""
 
 
 func phase_chunks_left() -> int:
@@ -1165,6 +1309,8 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0
 		result["glance"] = false
 		result["full"] = true
+	if _machine_runs() and mount_driver.has_method("machine_judge"):
+		return mount_driver.machine_judge(result, hit_kind)
 	return result
 
 
@@ -1198,21 +1344,86 @@ func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
 
 
-func _apply_posture(result: Dictionary) -> void:
+# Use the normal stagger, chunk and death hooks. In flight the charge stays
+# on the hand until it has finished falling.
+func receive_strike() -> bool:
+	if not spec.get("strike_relay", false) or staggered() or chunks_left() == 0:
+		return false
+	_apply_posture({"gain": BossPosture.FULL}, true)
+	if not staggered():
+		return false
+	if mount_driver.phase != "knocked":
+		finish_strike()
+	return true
+
+
+func finish_strike() -> void:
+	if not spec.get("strike_relay", false) or not staggered():
+		return
+	var amount := hp - max_hp * (chunks_left() - 1) / BossPosture.CHUNKS
+	_apply_posture({"shatter": true, "take": 1, "dealt": amount}, true)
+	take_damage(amount)
+
+
+func _apply_posture(result: Dictionary, strike := false) -> void:
+	if not strike and spec.get("strike_relay", false):
+		# A ram can scratch the shell. Only the machine opens it.
+		result = {"glance": true, "gain": clampf(BossPosture.HOLD_CAP - posture(), 0.0, minf(2.0, result.get("gain", 0.0)))}
 	if spec.get("weak_judge_all", false) and _judged == 0 and not _posture.staggered:
 		var weak_judge = spec.get("weak_judge")
 		if weak_judge is Callable and weak_judge.is_valid():
 			result = weak_judge.call(result, "", "")
+	var gate = spec.get("posture_gate")
+	if gate is Callable and gate.is_valid() and not _posture.staggered and gate.call():
+		result = result.duplicate()
+		result["gain"] = 0.0
+		result["crack"] = false
+		result["shatter"] = false
+	if _machine_runs() and not _posture.staggered:
+		return
 	var before := _posture_signature()
 	var was_staggered := _posture.staggered
 	var chunks_before: int = _posture.chunks
 	_posture.apply(result, Engine.get_physics_frames())
+	if _posture.cracked and result.get("crack", false) and _is_mounted_flume():
+		_armed = float(result["dealt"])
 	if _posture.chunks < chunks_before:
 		_discharge.burst(CoreDischarge.Beat.BREAK)
 		_armed = float(result["dealt"])
 		if fleet != null:
 			fleet.discover("warden_shatter", global_position)
 	if _posture.staggered and not was_staggered:
+		_begin_stagger()
+	_publish_posture(before)
+	_hook_posture()
+
+
+# True while the place's own machine decides when the guard opens. A blow on the body then only scratches.
+func _machine_runs() -> bool:
+	return mount_driver != null and mount_driver.has_method("machine_runs") and mount_driver.machine_runs()
+
+
+# The blows a place's machine wants before its guard gives: {"of", "done"}, or empty for a guard that fills by force.
+func guard_fields() -> Dictionary:
+	return mount_driver.guard_fields() if _machine_runs() and mount_driver.has_method("guard_fields") else {}
+
+
+# Its guard shut on a blow that counted, so for a moment nothing calls it guarded.
+func just_struck() -> bool:
+	return _machine_runs() and mount_driver.has_method("just_struck") and mount_driver.just_struck()
+
+
+func show_guard(share: float) -> void:
+	var before := _posture_signature()
+	_posture.hold(share)
+	_publish_posture(before)
+
+
+func open_guard(seconds: float) -> void:
+	var before := _posture_signature()
+	var was_open := _posture.staggered
+	_posture.open(seconds, Engine.get_physics_frames())
+	if not was_open:
 		_begin_stagger()
 	_publish_posture(before)
 	_hook_posture()
@@ -1236,6 +1447,14 @@ func _ball_speed_ratio(hit_kind := "") -> float:
 	elif target.has_method("planar_velocity"):
 		vel_len = float(target.planar_velocity().length())
 	return vel_len / cruise
+
+
+func close_guard() -> void:
+	var before := _posture_signature()
+	_posture.close()
+	braced_kinds = []
+	_publish_posture(before)
+	_hook_posture()
 
 
 func _ball_latched() -> bool:
@@ -1289,6 +1508,21 @@ func _posture_signature() -> Array:
 func _publish_posture(before: Array) -> void:
 	if fleet != null and _posture_signature() != before:
 		fleet.events().posture_changed.emit(self, _posture.posture, _posture.staggered)
+
+
+# There is one of him, however many machines are about.
+func dies_in_crowd() -> bool:
+	return false
+
+
+# A Warden whose row lets him lie for no time leaves nothing behind.
+func shed_shell() -> void:
+	if lies_seconds() > 0.0:
+		super.shed_shell()
+
+
+func lies_seconds() -> float:
+	return float(spec.get("lies_s", LIES_S))
 
 
 func take_damage(_amount: float) -> float:

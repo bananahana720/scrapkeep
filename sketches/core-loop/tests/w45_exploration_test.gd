@@ -10,7 +10,7 @@ extends SceneTree
 #   Far rung   an authored cache on the pay ladder's far rung pays a cobalt weapon (the pilot's kit first); the
 #              on-line camp and the near rung keep their rolls. Planted: a pool with a relic in it fails the cobalt cap.
 #   Wards      one mend ward a park, at least OffRoad.WARD_M off every line and reachable from the drop-in; it mends
-#              only after it woke a guard and the ball held its ring for the whole charge, and once.
+#              only after it woke a guard and the ball held its ring for the whole charge, and once a run.
 #              Planted: a ward with no guard (calm) never mends; a ward at the drop-in fails the off-road read.
 #   Plates     the game builds one lore plate at every fragment spot secrets.gd lists for the park; rolling over it
 #              files its field note once and puts no word on screen. Planted: a second touch files nothing.
@@ -289,25 +289,33 @@ func _live() -> void:
 		_live_plates(map_id, game)
 		if map_id == MAPS[0]:
 			_far_rolls(map_id, game)
-			left = _guarded(game)
+			left = _guarded(game, true)
 			game.flow.retry_stage()
 			for i in 3:
 				await process_frame
 			_freed("%s retry" % map_id, left, game)
 		if map_id != MAPS[-1]:
-			left = _guarded(game)
+			left = _guarded(game, map_id != MAPS[0])
 	game.queue_free()
 	await process_frame
 
 
 # The entry's wards (one woken with its guard standing) and plates, before a retry or the step to the next stage.
-func _guarded(game) -> Dictionary:
+# A ward that has mended stays quiet when it is built again, until a retry gives its mending back. The one that wakes
+# in either case is new.
+func _guarded(game, mended: bool) -> Dictionary:
 	var acts = game.world.activities
+	var spec: Dictionary = Secrets.ward_sites(acts.ctx.terrain.map().park)[0]
 	game.ctx.calm = false
-	var ward = acts._build_ward(Secrets.ward_sites(acts.ctx.terrain.map().park)[0])
-	acts.wards.append(ward)
-	acts._watch_ward(ward, 1.0 / 60.0, ward.global_position)
+	var built := []
+	for row in [spec, spec.merged({"id": "teardown_ward"}, true)]:
+		built.append(acts._build_ward(row))
+		acts._watch_ward(built[-1], 1.0 / 60.0, built[-1].global_position)
+	acts.wards.append_array(built)
 	game.ctx.calm = true
+	var spent = built[0]
+	var ward = built[1]
+	t.eq("the park's own ward, built again, stays quiet if it has mended since the last retry", spent.guard.is_empty(), mended)
 	t.check("teardown: the woken ward has its guard up", not ward.guard.is_empty())
 	return {"nodes": acts.wards + acts.plates, "guard": ward.guard.duplicate()}
 
@@ -374,6 +382,12 @@ func _live_wards(map_id: String, game) -> void:
 	var ward = acts.wards[0]
 	var spec: Dictionary = Secrets.ward_sites(game.world.activities.ctx.terrain.map().park)[0]
 	t.check("%s ward stands at its spot" % map_id, Vector2(ward.global_position.x, ward.global_position.z).distance_to(spec["at"]) < 0.5)
+	var ring: Node3D = ward.fill
+	var off := 0.0
+	for way in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var edge: Vector3 = ring.get_parent().global_transform * (way * Activities.MendWard.RING_M)
+		off = maxf(off, absf(edge.y - game.world.activities.ctx.terrain.height(edge.x, edge.z)))
+	t.check("%s ward's ring lies on the ground it stands on" % map_id, off < 0.6, "%.2f m" % off)
 	t.eq("%s ward carries no word" % map_id, ward.find_children("*", "Label3D", true, false).size(), 0)
 	var run = game.run
 	var dt := 1.0 / 60.0

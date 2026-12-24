@@ -2,6 +2,10 @@ extends Node
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const WayOut := preload("res://src/combat/way_out.gd")
+
+# How fast a body is taken to come down its lane until its run has been seen.
+const BODY_MPS := 24.0
 
 
 class Watch:
@@ -11,10 +15,18 @@ class Watch:
 	var done := false
 	var has_run_body := false
 	var is_wave := false
+	var way := WayOut.new()
+	var front := INF
+	var pace := BODY_MPS
 
 
 var events
 var ball: Callable
+# Without these two the ball counts as still.
+var velocity: Callable
+var cruise: Callable
+# can_roll of way_out.gd for the ball. Without it the ground counts as open.
+var rolls: Callable
 var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
 var fired := 0
 
@@ -26,10 +38,14 @@ var _standing := -1.0
 var _escape := {}
 
 
-func setup(events_ref, ball_ref: Callable) -> void:
+func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), cruise_ref := Callable(),
+		rolls_ref := Callable()) -> void:
 	name = "NearMiss"
 	events = events_ref
 	ball = ball_ref
+	velocity = velocity_ref
+	cruise = cruise_ref
+	rolls = rolls_ref
 	events.player_hit.connect(func(_amount: float, _source: String): _hit_pending = true)
 
 
@@ -54,50 +70,7 @@ static func way_out(d: Dictionary, at: Vector3) -> Vector3:
 
 
 static func way_out_reach(d: Dictionary, at: Vector3) -> Dictionary:
-	var centre: Vector3 = d.get("centre", at)
-	var flat := Vector3(at.x - centre.x, 0.0, at.z - centre.z)
-	var best := INF
-	var way := Vector3.ZERO
-	match String(d.get("form", "")):
-		"radial":
-			var r := flat.length()
-			var out := flat / r if r > 0.01 else Vector3(cos(float(d.get("a0", 0.0))), 0.0, sin(float(d.get("a0", 0.0))))
-			best = float(d.get("r_out", 0.0)) - r
-			way = out
-			var r_in := float(d.get("r_in", 0.0))
-			if r_in > 0.0 and r - r_in < best:
-				best = r - r_in
-				way = -out
-			var a0 := float(d.get("a0", 0.0))
-			var a1 := float(d.get("a1", TAU))
-			if a1 - a0 < TAU - 0.01 and r > 0.01:
-				var angle := atan2(flat.z, flat.x)
-				for edge in [a0, a1]:
-					var off := wrapf(angle - edge, -PI, PI)
-					if absf(off) >= PI * 0.5:
-						continue
-					var across := r * absf(sin(off))
-					if across < best:
-						best = across
-						var normal := Vector3(-sin(edge), 0.0, cos(edge))
-						way = normal if off < 0.0 else -normal
-		"lane":
-			var dir: Vector3 = d.get("dir", Vector3.FORWARD)
-			dir = Vector3(dir.x, 0.0, dir.z).normalized()
-			var along := flat.dot(dir)
-			var lateral := flat - dir * along
-			var side := lateral.normalized() if lateral.length() > 0.01 else Vector3(-dir.z, 0.0, dir.x)
-			best = float(d.get("half_width", 0.0)) - lateral.length()
-			way = side
-			if float(d.get("length", 0.0)) - along < best:
-				best = float(d.get("length", 0.0)) - along
-				way = dir
-			if along + float(d.get("back", 0.0)) < best:
-				best = along + float(d.get("back", 0.0))
-				way = -dir
-	if way.length_squared() <= 0.0:
-		return {"dir": Vector3.ZERO, "metres": 0.0}
-	return {"dir": way.normalized(), "metres": maxf(best, 0.0)}
+	return WayOut.nearest(d, at)
 
 
 var _horde_accum := 0.0
@@ -124,6 +97,8 @@ func step(delta: float) -> void:
 	_standing = -1.0
 	_escape = {}
 	var at: Vector3 = ball.call()
+	var lead: Watch = null
+	var lead_d := {}
 	# One warning can replace another between ticks without changing the count.
 	for node in get_tree().get_nodes_in_group(Threat.GROUP):
 		if not is_instance_valid(node):
@@ -157,9 +132,8 @@ func step(delta: float) -> void:
 						var ran := _run_of(node, at, d)
 						if ran >= _standing:
 							_standing = ran
-							_escape = way_out_reach(d, at)
-							_escape["run"] = ran
-							_escape["source"] = source_of(d)
+							lead = w
+							lead_d = d
 			elif _last_hit >= w.resolved:
 				w.done = true
 			elif not inside:
@@ -171,9 +145,46 @@ func step(delta: float) -> void:
 				d = node.descriptor()
 			if d.has("body_m") and bool(d.get("live", false)) and not _body_arrived(at, d):
 				_standing = maxf(_standing, 1.0)
-				_escape = way_out_reach(d, at)
-				_escape["run"] = 1.0
-				_escape["source"] = source_of(d)
+				lead = w
+				lead_d = d
+		if w.has_run_body or d.has("front_m"):
+			_time_front(w, d if not d.is_empty() else node.descriptor(), delta)
+	if lead != null:
+		_escape = _advise(lead, lead_d, at)
+		_escape["run"] = _standing
+		_escape["source"] = source_of(lead_d)
+
+
+func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
+	var rolling: Vector3 = velocity.call() if velocity.is_valid() else Vector3.ZERO
+	return w.way.pick(d, at, rolling, _seconds_left(w, at, d), _clock,
+		float(cruise.call()) if cruise.is_valid() else INF, rolls).duplicate()
+
+
+static func _front_of(d: Dictionary) -> float:
+	return float(d.get("front_m", d.get("body_m", INF)))
+
+
+static func _time_front(w: Watch, d: Dictionary, delta: float) -> void:
+	var front := _front_of(d)
+	if bool(d.get("live", false)) and w.front < front and delta > 0.0:
+		w.pace = (front - w.front) / delta
+	w.front = front
+
+
+# Until the blow reaches the ball: the rest of the warning, then the way its front has to come.
+static func _seconds_left(w: Watch, at: Vector3, d: Dictionary) -> float:
+	var node := w.node
+	var left := 0.0
+	if node.has_method("seconds_until_live"):
+		left = node.seconds_until_live()
+	elif node.has_method("remaining_warn"):
+		left = node.remaining_warn()
+	if w.is_wave:
+		return left + maxf(_flat_from(node, at, d) - maxf(node.front_radius(), 0.0), 0.0) / maxf(float(node.speed), 0.1)
+	if _front_of(d) < INF:
+		return left + maxf(_lane_along(at, d) - _front_of(d), 0.0) / w.pace
+	return left
 
 
 static func _body_arrived(at: Vector3, d: Dictionary) -> bool:

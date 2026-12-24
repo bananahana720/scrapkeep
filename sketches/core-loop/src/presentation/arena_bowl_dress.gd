@@ -1,11 +1,14 @@
 extends RefCounted
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
+const River := preload("res://src/presentation/brindle_river.gd")
 const BowlLighting := preload("res://src/presentation/arena_bowl_lighting.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -57,11 +60,12 @@ static func reset_for_tests() -> void:
 	asset_dir = ASSET_DIR
 	spillway_dir = SPILLWAY_DIR
 	_rim_mesh_cache.clear()
+	_claims.clear()
 
 
 static var _ahead := {}
 static var _reading := {}
-static var _requested := {}
+static var _claims := {}
 
 
 # Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
@@ -89,10 +93,7 @@ static func warm() -> bool:
 
 static func drop_ahead() -> void:
 	_ahead.clear()
-	for path in _requested:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
-	_requested.clear()
+	BackgroundLoads.drop_claims(_claims)
 	_drop_reading()
 
 
@@ -107,15 +108,12 @@ static func _read(path: String):
 		return null
 	if AppShell.headless():
 		return load(path) as PackedScene
-	var status := ResourceLoader.load_threaded_get_status(path)
-	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		ResourceLoader.load_threaded_request(path)
-		_requested[path] = true
+	if not _claims.has(path):
+		BackgroundLoads.claim(_claims, path)
 		return false
-	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return false
-	_requested.erase(path)
-	return ResourceLoader.load_threaded_get(path) as PackedScene if status == ResourceLoader.THREAD_LOAD_LOADED else null
+	return BackgroundLoads.take_claimed(_claims, path) as PackedScene
 
 
 static func _kits() -> Array:
@@ -178,12 +176,56 @@ static func build(arena: Node3D) -> Node3D:
 	phase_rim.name = "SlagBowlPhaseRim"
 	dressing.add_child(phase_rim)
 	phase_rim.build(_rim_mesh_cache)
+	# Tall drifting smoke plume atop the smelter chimney (118 deg, r=92, y=69 m; zero shadow/light cost).
+	var Fx := load("res://src/presentation/fx_library.gd")
+	var smoke := Fx.build("steam_jet") as GPUParticles3D
+	if smoke != null:
+		smoke.name = "ChimneySmoke"
+		var pm := smoke.process_material.duplicate() as ParticleProcessMaterial
+		pm.direction = Vector3(0.45, 0.90, -0.25).normalized()
+		pm.spread = 16.0
+		pm.initial_velocity_min = 6.0
+		pm.initial_velocity_max = 10.0
+		pm.scale_min = 8.0
+		pm.scale_max = 18.0
+		pm.gravity = Vector3(1.8, 0.8, -0.6)
+		smoke.process_material = pm
+		smoke.lifetime = 7.0
+		smoke.amount = 36
+		smoke.visibility_aabb = AABB(Vector3(-60, -20, -60), Vector3(160, 120, 160))
+		smoke.set_instance_shader_parameter("tint", Color("2e2926"))
+		var ch_a := deg_to_rad(118.0)
+		smoke.position = Vector3(cos(ch_a) * 92.0, 66.5, sin(ch_a) * 92.0)
+		smoke.emitting = true
+		dressing.add_child(smoke)
 	arena.add_child(dressing)
 	builder._surfaces(arena)
+	River.new().build(arena)
 	return dressing
 
 
 static func bind_yard(arena: Node3D) -> BowlLighting:
+	var dress := arena.get_node_or_null("ArenaBowlDress")
+	if dress != null:
+		for part in arena.get_children():
+			if part.get_meta("bowl_surface", "") in ["Mast", "Crossbar", "Ramp", "Kicker", "RimWall"] or part.name.begins_with("KickerWedge"):
+				ClearViewProps.mark(part)
+		for label in ["RimRepairs", "BankCopperCourses", "PourSpouts", "CraneRails"]:
+			ClearViewProps.mark(dress.get_node(label))
+		for stone in dress.get_node("SpillwayRimStone").get_children():
+			var rock: Mesh = stone.multimesh.mesh
+			for i in rock.get_surface_count():
+				rock.surface_set_material(i, ClearViewProps.material(rock.surface_get_material(i)))
+	# The decorative riser has no collider. Seat its lip below the
+	# ball centre, keeping the full width of the outlet and flange.
+	for post: MeshInstance3D in arena.find_children("VentNozzle_*", "MeshInstance3D", false, false):
+		var bounds := post.get_aabb()
+		post.scale.y = 0.8 / bounds.size.y
+		post.global_position.y = arena.ground(post.global_position) - bounds.position.y * post.scale.y
+		var to_center := Vector3(-post.position.x, 0.0, -post.position.z)
+		if to_center.length_squared() > 0.01:
+			post.rotation.y = atan2(-to_center.x, -to_center.z)
+		ClearViewProps.mark(post)
 	var events = arena.get_parent().get("events") if arena.get_parent() != null else null
 	var yard = arena.get_node_or_null("ArenaBowlDress/FleetYard")
 	if yard != null:
@@ -332,6 +374,10 @@ func _slot_material(slot: String) -> StandardMaterial3D:
 		material.albedo_texture = Palette.look_texture("rusted-salvaged-plate-worn", true)
 		material.uv1_triplanar = true
 		material.uv1_scale = Vector3.ONE / 4.0
+	elif slot == "cooled_slag":
+		material.albedo_color = Color("1b1a1d")
+		material.roughness = 0.88
+		material.metallic = 0.06
 	elif slot == "slag_glow":
 		material.emission_enabled = true
 	return material
@@ -347,40 +393,274 @@ func _view(parent: Node3D, label: String, mesh: Mesh, transform: Transform3D, sh
 	parent.add_child(view)
 
 
+const FOUNDRY_SHADER := "res://assets/shaders/foundry_bowl.gdshader"
+const FOUNDRY_AH := "res://assets/textures/surfaces/foundry_ah.webp"
+const FOUNDRY_NR := "res://assets/textures/surfaces/foundry_nr.webp"
+
+
+func _bowl_material(label: String, mode: int, ah: TextureLayered, nr: TextureLayered) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.resource_name = label
+	mat.shader = load(FOUNDRY_SHADER)
+	mat.set_shader_parameter("foundry_ah", ah)
+	mat.set_shader_parameter("foundry_nr", nr)
+	mat.set_shader_parameter("surface_mode", mode)
+	return mat
+
+
+func _calm_steel(color: Color, roughness := 0.50, metallic := 0.68) -> StandardMaterial3D:
+	# Calm painted structural steel without Palette.surface_grain's crumpled 0.5 m bump map.
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "foundry_calm_steel"
+	mat.albedo_color = color
+	mat.roughness = roughness
+	mat.metallic = metallic
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
+# Slag that has cooled where it ran: cracked grey crust, clearly paler than a hole in the floor.
+func _cold_crust() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "cooled_slag"
+	mat.albedo_texture = load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png")
+	mat.albedo_color = Color("53575e")
+	mat.normal_enabled = true
+	mat.normal_texture = load("res://assets/textures/pbr/nb3_w2_cinder_slag_normal.png")
+	mat.roughness = 0.9
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 5.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
+func _vent_water_shader() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+uniform float calm = 0.0;
+varying vec3 v_local;
+varying vec3 v_cam_local;
+void vertex() {
+	v_local = VERTEX;
+	v_cam_local = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+}
+void fragment() {
+	// Parallax-depth shaft looking 0.40 m down past dark wet walls onto dark rippling water lit by a turquoise lamp underneath.
+	vec3 dir = normalize(v_local - v_cam_local);
+	float depth = 0.40;
+	float t_water = (dir.y < -0.02) ? (-depth / dir.y) : 12.0;
+	vec2 p_w = v_local.xz + dir.xz * t_water;
+	float r_w = length(p_w);
+	float R = 2.08;
+	if (r_w < R) {
+		float tm = TIME * mix(1.0, 0.18, calm);
+		float rip1 = sin(p_w.x * 4.8 + tm * 1.45) * cos(p_w.y * 4.1 - tm * 1.15);
+		float rip2 = sin((p_w.x * 3.1 - p_w.y * 5.2) + tm * 1.9);
+		float rip3 = cos((p_w.x * 7.2 + p_w.y * 6.4) - tm * 2.3);
+		float wave = rip1 * 0.45 + rip2 * 0.35 + rip3 * 0.20;
+		// Dark cool water surface with a turquoise underwater lamp glowing from beneath the centre.
+		float lamp = exp(-r_w * r_w * 0.55) * (0.85 + 0.15 * wave);
+		float caustic = smoothstep(0.32, 0.92, wave) * exp(-r_w * r_w * 0.35);
+		vec3 water_dark = vec3(0.015, 0.042, 0.052);
+		vec3 turq = vec3(0.05, 0.72, 0.78);
+		ALBEDO = mix(water_dark, vec3(0.028, 0.12, 0.14), lamp);
+		EMISSION = turq * (lamp * 0.92 + caustic * 0.52) * mix(1.0, 0.5, calm);
+		ROUGHNESS = mix(0.14, 0.05, smoothstep(-0.3, 0.6, wave));
+		METALLIC = 0.08;
+		vec3 wn = normalize(vec3((cos(p_w.x * 4.8 + tm * 1.45) * 0.08 + cos((p_w.x * 3.1 - p_w.y * 5.2) + tm * 1.9) * 0.05),
+				1.0, (-sin(p_w.y * 4.1 - tm * 1.15) * 0.08 - cos((p_w.x * 3.1 - p_w.y * 5.2) + tm * 1.9) * 0.06)));
+		NORMAL = normalize(mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * wn);
+	} else {
+		// Inside dark wet cast-iron shaft wall going down 0.40 m to the water.
+		float t_a = dot(v_local.xz, dir.xz);
+		float a = max(dot(dir.xz, dir.xz), 0.0001);
+		float c = dot(v_local.xz, v_local.xz) - R * R;
+		float disc = max(t_a * t_a - a * c, 0.0);
+		float t_hit = (-t_a + sqrt(disc)) / a;
+		float y_hit = clamp(-dir.y * t_hit, 0.0, depth);
+		float wet_band = smoothstep(0.0, depth, y_hit);
+		vec3 wall_col = vec3(0.026, 0.032, 0.036) * mix(1.0, 0.62, wet_band);
+		float under_glow = exp(-(depth - y_hit) * 5.5) * 0.45;
+		ALBEDO = wall_col;
+		EMISSION = vec3(0.04, 0.55, 0.60) * under_glow * mix(1.0, 0.5, calm);
+		ROUGHNESS = mix(0.55, 0.18, wet_band);
+		METALLIC = 0.42;
+	}
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.resource_name = "quench_vent_water_shaft"
+	mat.set_shader_parameter("calm", 1.0 if FlashGuard.on else 0.0)
+	return mat
+
+
+func _slag_tongues(arena: Node3D, bank: MeshInstance3D, rules: GDScript) -> void:
+	# Two real 3D solidified slag tongues (3-6 cm thick) seated proud below pour spouts at 15 and 165 deg.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var floor_r := float(rules.FLOOR_R)
+	var bank_r := float(rules.BANK_R)
+	var bank_h := float(rules.BANK_H)
+	var segs_v := 20
+	var segs_u := 8
+	for spout_idx in 2:
+		var base_deg: float = [15.0, 165.0][spout_idx]
+		var a_center := deg_to_rad(base_deg)
+		var rng_s := float(spout_idx) * 3.7 + 1.1
+		var rows: Array = []
+		for iv in segs_v + 1:
+			var t := float(iv) / float(segs_v) # 0 = foot, 1 = rim under spout
+			var r := lerpf(floor_r + 0.15, bank_r - 0.1, t)
+			var y := bank_h * pow((r - floor_r) / (bank_r - floor_r), 2.0)
+			var n_bank := Vector3(-cos(a_center) * 1.25 * t, 1.0, -sin(a_center) * 1.25 * t).normalized()
+			var half_w := lerpf(1.45, 0.48, t) * (0.86 + 0.24 * sin(t * 9.0 + rng_s))
+			var drift := sin(t * 6.5 + rng_s * 1.7) * 0.28 * (1.0 - t)
+			var row: Array[Vector3] = []
+			for iu in segs_u + 1:
+				var u := float(iu) / float(segs_u) * 2.0 - 1.0
+				var edge_fade := sqrt(maxf(0.0, 1.0 - u * u))
+				var thick := (0.032 + 0.028 * (0.5 + 0.5 * sin(t * 15.0 + u * 4.0 + rng_s))) * edge_fade
+				var ang := a_center + (drift + u * half_w) / r
+				var p := Vector3(cos(ang) * r, y, sin(ang) * r) + n_bank * (0.012 + thick)
+				row.append(p)
+			rows.append(row)
+		for iv in segs_v:
+			for iu in segs_u:
+				var p00: Vector3 = rows[iv][iu]
+				var p10: Vector3 = rows[iv][iu + 1]
+				var p01: Vector3 = rows[iv + 1][iu]
+				var p11: Vector3 = rows[iv + 1][iu + 1]
+				for v in [p00, p01, p11, p00, p11, p10]:
+					st.set_uv(Vector2(v.x, v.z) * 0.4)
+					st.add_vertex(v)
+	st.generate_normals()
+	var mat := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+uniform sampler2DArray foundry_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray foundry_nr : filter_linear_mipmap_anisotropic, repeat_enable;
+void fragment() {
+	vec4 ah = texture(foundry_ah, vec3(UV, 10.0));
+	vec4 nr = texture(foundry_nr, vec3(UV, 10.0));
+	ALBEDO = ah.rgb * vec3(0.24, 0.22, 0.24);
+	ROUGHNESS = clamp(nr.a * 0.42, 0.18, 0.46);
+	METALLIC = 0.20;
+	NORMAL_MAP = nr.rgb;
+	NORMAL_MAP_DEPTH = 0.85;
+}
+"""
+	mat.shader = sh
+	mat.set_shader_parameter("foundry_ah", load(FOUNDRY_AH) as TextureLayered)
+	mat.set_shader_parameter("foundry_nr", load(FOUNDRY_NR) as TextureLayered)
+	mat.resource_name = "frozen_slag_tongues"
+	st.generate_tangents()
+	st.set_material(mat)
+	var holder := MeshInstance3D.new()
+	holder.name = "FrozenSlagTongues"
+	holder.mesh = st.commit()
+	holder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	bank.add_child(holder)
+
+
+func _ledger_supports(wall: MeshInstance3D) -> void:
+	# Bold riveted steel masts & rim-coping brackets so the Ledger Board never looks airborne from inside the bowl (B2_02).
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a := deg_to_rad(LEDGER_ANGLE)
+	var radial := Vector3(cos(a), 0.0, sin(a))
+	var tang := Vector3(-sin(a), 0.0, cos(a))
+	var board_y := DECK_Y + 10.0
+	for sgn: float in [-1.0, 1.0]:
+		var off: Vector3 = tang * (sgn * 5.6)
+		var foot: Vector3 = radial * (LEDGER_R - 0.1) + off + Vector3.UP * (DECK_Y - 0.5)
+		var top: Vector3 = radial * (LEDGER_R - 0.1) + off + Vector3.UP * (board_y + 4.35)
+		var cope: Vector3 = radial * 61.6 + off + Vector3.UP * (DECK_Y + 0.6)
+		IndustrialKit.beam(st, foot, top, 0.68)
+		IndustrialKit.beam(st, cope, radial * (LEDGER_R - 0.2) + off + Vector3.UP * (board_y - 3.6), 0.42)
+		IndustrialKit.beam(st, cope, radial * (LEDGER_R - 0.2) + off + Vector3.UP * (board_y + 0.4), 0.28)
+	# Cross-tie truss bar between the two support masts just above the rim line.
+	IndustrialKit.beam(st, radial * (LEDGER_R - 0.2) - tang * 5.6 + Vector3.UP * (DECK_Y + 2.8),
+			radial * (LEDGER_R - 0.2) + tang * 5.6 + Vector3.UP * (DECK_Y + 2.8), 0.36)
+	var mat := ClearViewProps.material(_calm_steel(Color("26282b"), 0.52, 0.68))
+	st.set_material(mat)
+	var holder := MeshInstance3D.new()
+	holder.name = "LedgerSupports"
+	holder.mesh = st.commit()
+	holder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	wall.add_child(holder)
+
+
 func _surfaces(arena: Node3D) -> void:
-	var floor_mat := _slot_material("foundry_steel")
-	floor_mat.resource_name = "bowl_cast_floor"
-	floor_mat.albedo_color = Color("56594f")
-	floor_mat.albedo_texture = Palette.look_texture("riveted-gyro-metal", true)
-	floor_mat.roughness = 0.93
-	floor_mat.uv1_scale = Vector3.ONE / 9.0
-	var bank_mat := Palette.ground_material().duplicate() as ShaderMaterial
-	bank_mat.resource_name = "bowl_sandstone_bank"
-	bank_mat.set_shader_parameter("cliff_only", true)
-	bank_mat.set_shader_parameter("local_pattern", true)
-	var wall_mat := _slot_material("foundry_steel")
-	wall_mat.resource_name = "bowl_rusted_rim"
-	wall_mat.albedo_color = Color("84604b")
-	var ramp_mat := _slot_material("foundry_copper")
-	ramp_mat.resource_name = "bowl_cast_ramps"
-	ramp_mat.albedo_color = Palette.COPPER
+	var ah := load(FOUNDRY_AH) as TextureLayered
+	var nr := load(FOUNDRY_NR) as TextureLayered
+	var floor_mat := _bowl_material("bowl_cast_floor", 1, ah, nr)
+	var bank_mat := _bowl_material("bowl_sandstone_bank", 0, ah, nr)
+	var wall_mat := _bowl_material("bowl_rusted_rim", 2, ah, nr)
+	var ramp_mat := _bowl_material("bowl_cast_ramps", 3, ah, nr)
 	var mast_mat := _slot_material("foundry_steel")
-	mast_mat.resource_name = "bowl_crane_masts"
 	mast_mat.albedo_color = Palette.MAST_STEEL
+	mast_mat.resource_name = "bowl_crane_masts"
+	# Darken the flat copper bank bands and crane rail columns to calm painted soot-iron steel.
+	var dress := arena.get_node_or_null("ArenaBowlDress")
+	if dress != null:
+		for dark_name in ["BankCopperCourses", "CraneRails"]:
+			var part := dress.get_node_or_null(dark_name) as MeshInstance3D
+			if part != null:
+				var band_mat := _calm_steel(Color("34363a"), 0.52, 0.66)
+				band_mat.resource_name = "foundry_steel"
+				part.material_override = band_mat
+		var pools := dress.get_node_or_null("CooledSlagPools") as MeshInstance3D
+		if pools != null:
+			pools.material_override = _cold_crust()
+	# Crisp 64-segment round rim + parallax 0.4 m deep rippling water shaft lit by a turquoise lamp underneath.
+	var water_mat := _vent_water_shader()
+	var rim_mat := _calm_steel(Color("b8bec2"), 0.44, 0.56)
+	for vent: MeshInstance3D in arena.find_children("WaterVent*", "MeshInstance3D", false, false):
+		if vent.get_node_or_null("DarkWaterPool") == null:
+			var pool := MeshInstance3D.new()
+			pool.name = "DarkWaterPool"
+			var disc := CylinderMesh.new()
+			disc.top_radius = 2.09
+			disc.bottom_radius = 2.09
+			disc.height = 0.02
+			disc.radial_segments = 64
+			pool.mesh = disc
+			pool.material_override = water_mat
+			pool.position = Vector3.UP * 0.011
+			pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			vent.add_child(pool)
+			var rim := MeshInstance3D.new()
+			rim.name = "LightFrameRim"
+			var torus := TorusMesh.new()
+			torus.inner_radius = 2.66
+			torus.outer_radius = 2.94
+			torus.rings = 64
+			torus.ring_segments = 16
+			rim.mesh = torus
+			rim.material_override = rim_mat
+			rim.position = Vector3.UP * 0.045
+			rim.scale.y = 0.55
+			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			vent.add_child(rim)
 	var ramps: Array[Transform3D] = []
 	var rules := load("res://src/boss/arena.gd") as GDScript
 	for view: MeshInstance3D in arena.get_children().filter(func(n): return n is MeshInstance3D):
 		match view.get_meta("bowl_surface", ""):
+			"Channel":
+				# Keep nodes intact for tests/fallback, but hide opaque black strips so worn steel rings show.
+				view.visible = false
 			"Floor": view.material_override = floor_mat
-			"Bank": view.material_override = bank_mat
+			"Bank":
+				view.material_override = bank_mat
+				River.line_bank(view)
+				_slag_tongues(arena, view, rules)
 			"RimWall":
 				view.material_override = wall_mat
-				var ribs := IndustrialKit.new()
-				var radius := view.mesh.get_aabb().size.x * 0.5
-				for i in 32:
-					var radial := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 32.0)
-					ribs.pier(radial * radius + Vector3.UP * 10.0, -0.4, 1.45)
-				ribs.mount(view, "RimButtresses", "sluice")
+				_rim_structure(view, float(rules.BANK_R), float(rules.BANK_H))
+				_ledger_supports(view)
 			"Ramp":
 				view.material_override = ramp_mat
 				ramps.append(view.transform * (view.get_meta(rules.WEDGE_FRAME) as Transform3D))
@@ -389,14 +669,91 @@ func _surfaces(arena: Node3D) -> void:
 				_kicker(arena, view)
 			"Mast", "Crossbar":
 				view.material_override = mast_mat
+				if view.get_meta("bowl_surface") == "Mast":
+					# Low pale work lamp at ball height (no orange — orange is strictly for things that hurt!).
+					var lamp_bulb := MeshInstance3D.new()
+					lamp_bulb.name = "MastLamp"
+					var bm := SphereMesh.new()
+					bm.radius = 0.22
+					bm.height = 0.44
+					lamp_bulb.mesh = bm
+					var lmat := StandardMaterial3D.new()
+					lmat.albedo_color = Color("eef2f0")
+					lmat.emission_enabled = true
+					lmat.emission = Color("e8edf0")
+					lmat.emission_energy_multiplier = FlashGuard.emit(1.9)
+					lamp_bulb.material_override = lmat
+					lamp_bulb.position = Vector3(0.0, -float(rules.MAST_HEIGHT) * 0.5 + 3.1, 1.15)
+					lamp_bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					view.add_child(lamp_bulb)
 				if view.get_meta("bowl_surface") == "Crossbar":
-					var crane := IndustrialKit.new()
-					crane.pier(Vector3.ZERO, -view.position.y - 0.4, 0.88)
+					var crane := SurfaceTool.new()
+					crane.begin(Mesh.PRIMITIVE_TRIANGLES)
 					for side: float in [-1, 1]:
-						IndustrialKit.beam(crane.steel, Vector3.DOWN * 3, Vector3.RIGHT * side * 3.1, 0.32)
-					crane.mount(view, "BoomBraces", "sluice")
+						IndustrialKit.beam(crane, Vector3.DOWN * 3.2, Vector3.RIGHT * side * 3.0, 0.22)
+					crane.set_material(ClearViewProps.material(_calm_steel(Color("282a2c"), 0.50, 0.68)))
+					var brace := MeshInstance3D.new()
+					brace.name = "BoomBraces"
+					brace.mesh = crane.commit()
+					view.add_child(brace)
 	if not ramps.is_empty():
 		_ramp_cheeks(arena, ramps, rules)
+
+
+# Dark riveted steel buttresses, rim catwalk with railing, access ladders, and unlit/emissive bulkhead lamps.
+func _rim_structure(wall: MeshInstance3D, radius: float, base_y: float) -> void:
+	var iron := SurfaceTool.new()
+	iron.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lamp := SurfaceTool.new()
+	lamp.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_in := radius - 0.25
+	var r_walk := radius - 1.05
+	var y_walk := base_y + 4.0
+	for i in 36:
+		var a := TAU * float(i) / 36.0
+		var a_next := TAU * float(i + 1) / 36.0
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var dir_n := Vector3(cos(a_next), 0.0, sin(a_next))
+		# Vertical riveted steel I-beam column every 10 degrees.
+		IndustrialKit.beam(iron, dir * r_in + Vector3.UP * (base_y - 0.3), dir * r_in + Vector3.UP * (base_y + 6.1), 0.42)
+		# Catwalk deck & double safety rail spanning between columns.
+		IndustrialKit.beam(iron, dir * r_walk + Vector3.UP * y_walk, dir_n * r_walk + Vector3.UP * y_walk, 0.72)
+		IndustrialKit.beam(iron, dir * (r_walk - 0.48) + Vector3.UP * (y_walk + 1.15), dir_n * (r_walk - 0.48) + Vector3.UP * (y_walk + 1.15), 0.08)
+		IndustrialKit.beam(iron, dir * (r_walk - 0.48) + Vector3.UP * (y_walk + 0.6), dir_n * (r_walk - 0.48) + Vector3.UP * (y_walk + 0.6), 0.06)
+		IndustrialKit.beam(iron, dir * (r_walk - 0.48) + Vector3.UP * y_walk, dir * (r_walk - 0.48) + Vector3.UP * (y_walk + 1.2), 0.08)
+		# Bracket arm under catwalk.
+		if i % 2 == 0:
+			IndustrialKit.beam(iron, dir * r_in + Vector3.UP * (y_walk - 0.9), dir * (r_walk - 0.3) + Vector3.UP * y_walk, 0.16)
+		# Ladders every 90 deg reaching up from the bank rim.
+		if i % 9 == 2:
+			var t := Vector3(-dir.z, 0.0, dir.x) * 0.28
+			for sgn: float in [-1.0, 1.0]:
+				IndustrialKit.beam(iron, dir * (r_in - 0.28) + t * sgn + Vector3.UP * (base_y + 0.1),
+					dir * (r_in - 0.28) + t * sgn + Vector3.UP * (y_walk + 1.25), 0.06)
+			for rung in 11:
+				var ry := base_y + 0.4 + float(rung) * 0.45
+				IndustrialKit.beam(iron, dir * (r_in - 0.28) - t + Vector3.UP * ry,
+					dir * (r_in - 0.28) + t + Vector3.UP * ry, 0.04)
+		# Bulkhead cage lamp housing every 30 deg (pure emissive glow, zero shadow lights).
+		if i % 3 == 1:
+			var lp := dir * (r_in - 0.45) + Vector3.UP * (base_y + 5.2)
+			Props.bevel_box(lamp, lp, Vector3(0.28, 0.42, 0.28))
+	var iron_mat := _calm_steel(Color("8c857c"), 0.50, 0.66)
+	iron.set_material(ClearViewProps.material(iron_mat))
+	var mesh := iron.commit()
+	var lamp_mat := StandardMaterial3D.new()
+	lamp_mat.albedo_color = Color("e4ecef")
+	lamp_mat.emission_enabled = true
+	lamp_mat.emission = Color("dce6ea")
+	lamp_mat.emission_energy_multiplier = FlashGuard.emit(1.5)
+	lamp_mat.roughness = 0.28
+	lamp.set_material(lamp_mat)
+	lamp.commit(mesh)
+	var holder := MeshInstance3D.new()
+	holder.name = "RimButtresses"
+	holder.mesh = mesh
+	holder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	wall.add_child(holder)
 
 
 func _ramp_cheeks(arena: Node3D, ramps: Array[Transform3D], rules: GDScript) -> void:
@@ -411,17 +768,19 @@ func _ramp_cheeks(arena: Node3D, ramps: Array[Transform3D], rules: GDScript) -> 
 		IndustrialKit.beam(kit.steel, lip, lip - Vector3.UP * rise, 0.54)
 		for i in range(1, 10):
 			var at := foot.lerp(lip, i * 0.1)
-			Props.bevel_box(kit.paint, at + Vector3.RIGHT * side * 0.28, Vector3.ONE * 0.24)
+			Props.bevel_box(kit.paint, at + Vector3.RIGHT * side * 0.28, Vector3.ONE * 0.20)
 			if i % 2 == 0:
 				IndustrialKit.beam(kit.steel, at, at - Vector3.UP * at.y, 0.35)
 		for step: float in [0.3, 0.53, 0.76]:
 			var tip := Vector3(0, rise, run) * step + Vector3.UP * 0.04
 			var tail := tip + Vector3(side * 2.35, -rise * 0.1, -run * 0.1)
-			IndustrialKit.beam(kit.paint, tail, tip, 0.32)
-	kit.steel.set_material(Props.weathered_material(Palette.STEEL, 0.45, 0.7))
-	kit.paint.set_material(Props.weathered_material(Palette.SAND, 0.7, 0.12))
+			IndustrialKit.beam(kit.paint, tail, tip, 0.26)
+	kit.steel.set_material(_calm_steel(Color("282b2f"), 0.48, 0.72))
+	kit.paint.set_material(_calm_steel(Color("a4acb0"), 0.46, 0.34))
 	var mesh := kit.steel.commit()
 	kit.paint.commit(mesh)
+	for i in mesh.get_surface_count():
+		mesh.surface_set_material(i, ClearViewProps.material(mesh.surface_get_material(i)))
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = mesh
@@ -432,6 +791,28 @@ func _ramp_cheeks(arena: Node3D, ramps: Array[Transform3D], rules: GDScript) -> 
 	view.name = "RivetedRampChevrons"
 	view.multimesh = batch
 	arena.add_child(view)
+
+
+# The iron cladding of the ramp or kicker nearest this point goes with it.
+static func clear_wedge(arena: Node3D, at: Vector3) -> void:
+	var nearest: Callable
+	var closest := 9.0
+	var cheeks := arena.get_node_or_null("RivetedRampChevrons") as MultiMeshInstance3D
+	if cheeks != null:
+		var frames := cheeks.multimesh
+		var middle := frames.mesh.get_aabb().get_center()
+		for i in frames.instance_count:
+			var pose := frames.get_instance_transform(i)
+			var gap := (cheeks.global_transform * pose * middle).distance_to(at)
+			if gap < closest and absf(pose.basis.determinant()) > 0.001:
+				closest = gap
+				nearest = frames.set_instance_transform.bind(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), pose.origin))
+	for holder in arena.get_children():
+		if holder is Node3D and String(holder.name).begins_with("KickerWedge") and holder.global_position.distance_to(at) < closest:
+			closest = holder.global_position.distance_to(at)
+			nearest = holder.hide
+	if nearest.is_valid():
+		nearest.call()
 
 
 func _kicker(arena: Node3D, view: MeshInstance3D) -> void:
@@ -456,16 +837,17 @@ class SlagBowlPhaseRim extends Node3D:
 	var _clock := 0.0
 	var _shutter_deg := 6.0
 	var _vent_mat: StandardMaterial3D
+	# What the outlets wear. A lens behind a ball high on the bank stands right among them.
+	var _vent_paint: ShaderMaterial
 	var _shutters: Array[Node3D] = []
 	var _core_mesh: ArrayMesh
 
 	func _ready() -> void:
 		if AppShell.headless() or _vent_mat == null or _core_mesh == null:
 			return
-		var warm_mat := _vent_mat.duplicate() as StandardMaterial3D
-		warm_mat.emission_enabled = true
-		warm_mat.emission = Palette.AMBER
-		warm_mat.emission_energy_multiplier = 1.0
+		var warm_mat := _vent_paint.duplicate() as ShaderMaterial
+		warm_mat.set_shader_parameter("glow", Palette.AMBER)
+		warm_mat.set_shader_parameter("energy", 1.0)
 		var warm := MeshInstance3D.new()
 		warm.name = "RimVentGlowWarm"
 		warm.process_mode = Node.PROCESS_MODE_DISABLED
@@ -495,6 +877,8 @@ class SlagBowlPhaseRim extends Node3D:
 		_vent_mat = Palette.solid(Palette.AMBER, 0.0)
 		_vent_mat.resource_name = "slag_glow"
 		_vent_mat.vertex_color_use_as_albedo = true
+		_vent_paint = ClearViewProps.material(_vent_mat)
+		var housing_paint := ClearViewProps.material(housing_mat)
 		var housing_mesh := _cached(mesh_cache, "bowl_crucible_housing", func(st: SurfaceTool):
 			_box(st, Vector3.ZERO, Vector3(3.2, 1.8, 1.4), 0.12))
 		housing_mesh.surface_set_material(0, housing_mat)
@@ -505,15 +889,14 @@ class SlagBowlPhaseRim extends Node3D:
 		var shutter_mesh := _cached(mesh_cache, "bowl_crucible_shutter", func(st: SurfaceTool):
 			_box(st, Vector3.ZERO, Vector3(2.5, 0.56, 0.18), 0.04))
 		shutter_mesh.surface_set_material(0, housing_mat)
-		var housings := _vent_batch(housing_mesh, housing_mat)
-		var cores := _vent_batch(core_mesh, _vent_mat)
+		var housings := _vent_batch("OutletHousings", housing_mesh, housing_paint)
+		var cores := _vent_batch("OutletGlow", core_mesh, _vent_paint)
+		var places := outlets()
 		_shutters.clear()
 		for i in VENT_COUNT:
-			var angle := TAU * float(i) / float(VENT_COUNT) + PI / 8.0
 			var pivot := Node3D.new()
 			pivot.name = "BowlRimVent%d" % i
-			pivot.position = Vector3(cos(angle) * RIM_R, RIM_Y, sin(angle) * RIM_R)
-			pivot.basis = Basis(Vector3.UP, atan2(-cos(angle), -sin(angle)))
+			pivot.transform = places[i]
 			add_child(pivot)
 			housings.set_instance_transform(i, pivot.transform)
 			cores.set_instance_transform(i, pivot.transform.translated_local(Vector3(0.0, 0.0, 0.55)))
@@ -521,7 +904,7 @@ class SlagBowlPhaseRim extends Node3D:
 				var leaf := MeshInstance3D.new()
 				leaf.name = "ShutterTop" if sgn > 0.0 else "ShutterBottom"
 				leaf.mesh = shutter_mesh
-				leaf.material_override = housing_mat
+				leaf.material_override = housing_paint
 				leaf.position = Vector3(0.0, sgn * 0.48, 0.80)
 				leaf.set_meta("sign", sgn)
 				leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -529,12 +912,21 @@ class SlagBowlPhaseRim extends Node3D:
 				_shutters.append(leaf)
 		_apply(0.0)
 
-	func _vent_batch(mesh: Mesh, material: Material) -> MultiMesh:
+	# Where the outlets stand, from the middle of the bowl.
+	static func outlets() -> Array[Transform3D]:
+		var out: Array[Transform3D] = []
+		for i in VENT_COUNT:
+			var angle := TAU * float(i) / float(VENT_COUNT) + PI / 8.0
+			out.append(Transform3D(Basis(Vector3.UP, atan2(-cos(angle), -sin(angle))), Vector3(cos(angle) * RIM_R, RIM_Y, sin(angle) * RIM_R)))
+		return out
+
+	func _vent_batch(label: String, mesh: Mesh, material: Material) -> MultiMesh:
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = mesh
 		batch.instance_count = VENT_COUNT
 		var view := MultiMeshInstance3D.new()
+		view.name = label
 		view.multimesh = batch
 		view.material_override = material
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -589,7 +981,7 @@ class SlagBowlPhaseRim extends Node3D:
 		for leaf in _shutters:
 			var sgn: float = float(leaf.get_meta("sign"))
 			leaf.rotation.x = -sgn * rad
-		var col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
+		var col := Palette.ANCIENT if _staggered else Palette.AMBER
 		var lit := _phase > 1 or _staggered
 		var energy := FlashGuard.spike(1.4, 3.4) if _staggered else (0.0 if _phase == 1 else (1.85 if _phase == 2 else FlashGuard.spike(1.8, 3.6)))
 		if _vent_mat != null:
@@ -597,6 +989,9 @@ class SlagBowlPhaseRim extends Node3D:
 			_vent_mat.albedo_color = col
 			_vent_mat.emission = col
 			_vent_mat.emission_energy_multiplier = FlashGuard.spike(energy, energy * (1.0 + amp * wave))
+			_vent_paint.set_shader_parameter("paint", col)
+			_vent_paint.set_shader_parameter("glow", col)
+			_vent_paint.set_shader_parameter("energy", _vent_mat.emission_energy_multiplier if lit else 0.0)
 
 	static func _cached(cache: Dictionary, key: String, builder: Callable) -> ArrayMesh:
 		if cache.has(key):

@@ -1,0 +1,9 @@
+dawn_light.hdr and dawn_fine.webp: Poly Haven HDRI "kloppenheim_06_puresky", https://polyhaven.com/a/kloppenheim_06_puresky
+morning_light.hdr and morning_fine.webp: Poly Haven HDRI "rustig_koppie_puresky", https://polyhaven.com/a/rustig_koppie_puresky
+noon_light.hdr and noon_fine.webp: Poly Haven HDRI "kloofendal_48d_partly_cloudy_puresky", https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+afternoon_light.hdr and afternoon_fine.webp: Poly Haven HDRI "sunflowers_puresky", https://polyhaven.com/a/sunflowers_puresky
+golden_light.hdr and golden_fine.webp: Poly Haven HDRI "table_mountain_2_puresky", https://polyhaven.com/a/table_mountain_2_puresky
+dusk_light.hdr and dusk_fine.webp: Poly Haven HDRI "industrial_sunset_puresky", https://polyhaven.com/a/industrial_sunset_puresky
+evening_light.hdr and evening_fine.webp: original work of this project, computed by tools/far_sky.py without a scan.
+Licence of the scans: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
+Transforms: 8K scans packed by tools/far_sky.py. Cut to 64 degrees above and 2 below the horizon, sun disc held down, levels evened, split into a small HDR picture and a grey picture of fine detail.

@@ -5,16 +5,15 @@ const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
 
 # The prompt rules of design-v3/LEGIBILITY.md section 5 over a scripted view of the ball: a
-# prompt shows only on a tick its verb is ready, two at most and the higher ball state first,
+# prompt shows only on a tick its verb is ready, one at a time and the higher ball state first,
 # it retires after three successes (five for the smash), returns after a failed press, after 90 s
-# unused and at the first availability of each run, each return lasting 3 s of ready ticks, and
-# HOOK and SMASH ride it until the first bite and the first smash on the profile. The haul prompt
+# unused, that return lasting 3 s of ready ticks. On the thing it works on (the hook spot, the hooked
+# machine, a far machine for the trigger) it is a key and no word. The haul prompt
 # wears the reel on a world line and the smash glyph on a body, E and the slingshot come through
 # the same table. LET GO (the RMB keycap, a fling arrow and the words) rides a line standing on the
-# world for the first three world latches of a profile only, counts toward the two-prompt limit and
+# world for the first three world latches of a profile only, counts toward the one-prompt limit and
 # sorts below the Z winch prompt. These are rule checks over a scripted view; the link from the player's
 # verb_ready to the view is checked in harpoon_canon_test.
 
@@ -30,11 +29,18 @@ class StubFlow:
 		return playing
 
 
+class StubHud:
+	extends RefCounted
+
+	var stop_warning = null
+
+
 class StubGame:
 	extends RefCounted
 
 	var events
 	var flow := StubFlow.new()
+	var hud := StubHud.new()
 
 
 func run(t) -> void:
@@ -42,12 +48,15 @@ func run(t) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var game := StubGame.new()
 	game.events = GameEvents.new()
+	for signal_name in ["lunch_wanted", "lunch_eaten"]:
+		if not game.events.has_signal(signal_name):
+			game.events.add_user_signal(signal_name)
 	var profile := UiProfile.new(dir)
 	var glyphs := KeyGlyphs.new()
 	glyphs.setup(game, profile)
 
 	_only_when_ready(t, glyphs)
-	_two_at_most(t, glyphs)
+	_one_at_a_time(t, glyphs)
 	_retire_and_return(t, glyphs, profile)
 	_smash_retires_at_five(t, glyphs, profile)
 	_words(t, glyphs, profile, game)
@@ -55,6 +64,7 @@ func run(t) -> void:
 	_returns_count_ready_ticks(t, glyphs, profile)
 	_icons_and_ball_verbs(t, glyphs)
 	_let_go(t, glyphs, profile, game)
+	_second_lunch(t, glyphs, profile, game)
 
 	glyphs.free()
 	game.events.free()
@@ -67,7 +77,7 @@ static func _view(ready: Array, line := "", airborne := false, winching := false
 	var flags := {}
 	for verb in KeyGlyphs.PROMPT_VERBS:
 		flags[verb] = verb in ready
-	return {"ready": flags, "line": line, "charging": false, "mounted": false, "airborne": airborne, "winching": winching,
+	return {"ready": flags, "line": line, "charging": false, "mounted": false, "airborne": airborne, "winching": winching, "hump": Vector3.ONE,
 		"points": {"harpoon": Vector3.ONE, "winch": Vector3.ONE, "boost": Vector3.ONE}}
 
 
@@ -91,29 +101,26 @@ static func _only_when_ready(t, glyphs) -> void:
 	t.eq("only the ready verb is drawn", glyphs.shown_verbs(), ["boost"])
 
 
-static func _two_at_most(t, glyphs) -> void:
+static func _one_at_a_time(t, glyphs) -> void:
 	glyphs.new_run()
 	glyphs.step(2.0, _view(["winch", "harpoon", "boost"], "body"))
-	t.eq("three ready: two drawn, the line on the body first", glyphs.shown_verbs(), ["winch", "harpoon"])
-	t.eq("the first of them is in the highest state", glyphs.shown[0]["state"], "line_body")
+	t.eq("three ready: one drawn, the line on the body", glyphs.shown_verbs(), ["winch"])
+	t.eq("it is in the highest state", glyphs.shown[0]["state"], "line_body")
 	glyphs.new_run()
 	glyphs.step(2.0, _view(["winch", "harpoon", "boost"], "world"))
-	t.eq("three ready on a world line: the line still wins", glyphs.shown_verbs(), ["winch", "harpoon"])
+	t.eq("three ready on a world line: the line still wins", glyphs.shown_verbs(), ["winch"])
 	t.eq("it is in the world-line state", glyphs.shown[0]["state"], "line_world")
 	glyphs.new_run()
 	glyphs.step(DT, _view(["harpoon", "boost"], "", true))
-	t.eq("two ready in the air: both drawn", glyphs.shown_verbs(), ["harpoon", "boost"])
+	t.eq("two ready in the air: the hook", glyphs.shown_verbs(), ["harpoon"])
 
 
 static func _retire_and_return(t, glyphs, profile) -> void:
 	_fresh(glyphs, profile)
 	for i in 3:
-		profile.add_use("boost")
+		glyphs.record_use("boost")
 	glyphs.step(DT, _view(["boost"]))
-	t.eq("the first availability of a run shows a retired prompt", glyphs.shown_verbs(), ["boost"])
-	glyphs.step(3.0, _view(["boost"]))
-	glyphs.step(DT, _view(["boost"]))
-	t.eq("three successes retire it, after its first return has run 3 s of ready ticks", glyphs.shown_verbs(), [])
+	t.eq("three successes retire it", glyphs.shown_verbs(), [])
 	glyphs.returned("boost")
 	glyphs.step(DT, _view(["boost"]))
 	t.eq("a failed press brings it back", glyphs.shown_verbs(), ["boost"])
@@ -138,10 +145,7 @@ static func _retire_and_return(t, glyphs, profile) -> void:
 	t.eq("a success clears the return", glyphs.shown_verbs(), [])
 	glyphs.new_run()
 	glyphs.step(DT, _view(["boost"]))
-	t.eq("a new run brings it back", glyphs.shown_verbs(), ["boost"])
-	glyphs.step(3.0, _view(["boost"]))
-	glyphs.step(DT, _view(["boost"]))
-	t.eq("and it retires again after 3 s of ready ticks", glyphs.shown_verbs(), [])
+	t.eq("a new run does not teach it again", glyphs.shown_verbs(), [])
 
 
 static func _smash_retires_at_five(t, glyphs, profile) -> void:
@@ -168,27 +172,59 @@ static func _smash_retires_at_five(t, glyphs, profile) -> void:
 static func _words(t, glyphs, profile, game) -> void:
 	_fresh(glyphs, profile)
 	glyphs.step(DT, _view(["harpoon"]))
-	t.eq("HOOK rides the harpoon prompt before the first bite", Array(glyphs.drawn_words()), ["HOOK"])
-	t.eq("HOOK is the LINE_ROWS word", EventKinds.LINE_ROWS["locked"]["word"], "HOOK")
+	t.eq("the hook's key stands at the hook spot without a word", [glyphs.shown_verbs(), Array(glyphs.drawn_words())], [["harpoon"], []])
 	game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
 	t.eq("a bite counts a success on the profile", profile.uses("harpoon"), 1)
-	glyphs.step(DT, _view(["harpoon"]))
-	t.check("HOOK still reads on the prompt after the first bite, as what the key does", "HOOK" in glyphs.drawn_words(), "words %s" % [glyphs.drawn_words()])
-	for i in 5:
+	for i in 2:
 		game.events.line_state_changed.emit("latched_body", null, Vector3.ZERO, "")
 	glyphs.step(DT, _view(["harpoon"]))
-	t.check("and the retired prompt draws no word", not "HOOK" in glyphs.drawn_words(), "words %s" % [glyphs.drawn_words()])
+	t.eq("three bites take the key away", glyphs.shown_verbs(), [])
 
 	_fresh(glyphs, profile)
-	glyphs.step(2.0, _view(["winch"], "body"))
-	t.check("SMASH rides the haul prompt on a body before the first smash", "SMASH" in glyphs.drawn_words(), "words %s" % [glyphs.drawn_words()])
-	t.eq("SMASH is the LINE_ROWS word", EventKinds.LINE_ROWS["latched_body"]["word"], "SMASH")
+	glyphs.step(DT, _view(["winch"], "body"))
+	t.eq("the smash key stands at the hooked machine from the bite, without a word", [glyphs.shown_verbs(), "SMASH" in glyphs.drawn_words()], [["winch"], false])
 	game.events.line_state_changed.emit("smash_committed", null, Vector3.ZERO, "")
 	t.eq("a committed smash counts a smash on the profile", profile.uses("smash"), 1)
-	glyphs.step(2.0, _view(["winch"], "body"))
-	t.check("SMASH still reads on a body after the first smash, as what the key does", "SMASH" in glyphs.drawn_words(), "words %s" % [glyphs.drawn_words()])
-	glyphs.step(2.0, _view(["winch"], "world"))
-	t.check("the world-line haul prompt never carries SMASH", not "SMASH" in glyphs.drawn_words(), "words %s" % [glyphs.drawn_words()])
+
+	_fresh(glyphs, profile)
+	var far := _view([])
+	far["prey"] = Vector3.ONE
+	glyphs.step(DT, far)
+	t.eq("a machine far ahead wears the trigger, without a word", [glyphs.shown_prompts(), glyphs.shown_glyphs(), Array(glyphs.drawn_words())], [["fire"], ["key_lmb"], []])
+	far["ready"]["harpoon"] = true
+	glyphs.step(DT, far)
+	t.eq("the hook goes before the trigger", glyphs.shown_prompts(), ["harpoon"])
+	far["ready"]["harpoon"] = false
+	game.events.shot_fired.emit("bolt", Vector3.ZERO, Vector3.ONE)
+	glyphs.step(DT, far)
+	t.eq("one shot and it never comes back", glyphs.shown_prompts(), [])
+
+	_fresh(glyphs, profile)
+	var hump := _view(["boost"])
+	hump["hump"] = Vector3.INF
+	glyphs.step(DT, hump)
+	t.eq("a rolling ball is shown no boost key", glyphs.shown_verbs(), [])
+	hump["hump"] = Vector3(7.0, 1.6, -5.0)
+	glyphs.step(DT, hump)
+	t.eq("at the foot of a hump it is, on the hump and without a word", [glyphs.shown_verbs(), glyphs.prompt_point("boost"), glyphs.on_thing("boost")],
+		[["boost"], Vector3(7.0, 1.6, -5.0), true])
+	hump["hump"] = Vector3.INF
+	glyphs.step(DT, hump)
+	t.eq("past the hump it goes, and does not move to the ball", glyphs.shown_verbs(), [])
+	hump["hump"] = Vector3(7.0, 1.6, -5.0)
+	glyphs.step(DT, hump)
+	game.events.boosted.emit(Vector3.FORWARD)
+	glyphs.step(DT, hump)
+	t.eq("it goes the moment the ball has boosted", glyphs.shown_verbs(), [])
+	glyphs.step(KeyGlyphs.BOOST_REST - 1.0, hump)
+	t.eq("and stays away at the humps right after", glyphs.shown_verbs(), [])
+	glyphs.step(1.0, hump)
+	t.eq("a later hump may say it again until it has been done three times", glyphs.shown_verbs(), ["boost"])
+	var wall := _view(["interact"])
+	wall["face"] = Vector3(3.0, 2.0, 0.0)
+	glyphs.step(DT, wall)
+	t.eq("the mount key stands on the wall it grips", [glyphs.shown_verbs(), glyphs.prompt_point("interact"), glyphs.on_thing("interact")],
+		[["interact"], Vector3(3.0, 2.0, 0.0), true])
 
 	# E and Space say what the key does where the ball is, before and after the prompt first retires (PF-03).
 	_fresh(glyphs, profile)
@@ -203,11 +239,36 @@ static func _words(t, glyphs, profile, game) -> void:
 	t.eq("and Space keeps its own count", glyphs.word_for("jump", "", Bindings.ball_state("", false, false, false)), "JUMP")
 
 
+# Low health is the one moment its key goes before every other, and it goes when the tin is empty.
+static func _second_lunch(t, glyphs, profile, game) -> void:
+	_fresh(glyphs, profile)
+	var hungry := _view(["harpoon"])
+	hungry["lunch"] = true
+	glyphs.step(DT, hungry)
+	t.eq("a full tin alone asks for nothing", glyphs.shown_prompts(), ["harpoon"])
+	game.events.emit_signal("lunch_wanted")
+	glyphs.step(DT, hungry)
+	t.eq("low health brings the lunch key before the hook, without a word", [glyphs.shown_prompts(), Array(glyphs.drawn_words()).has("LUNCH")], [[KeyGlyphs.LUNCH], false])
+	hungry["lunch"] = false
+	glyphs.step(DT, hungry)
+	t.eq("not while holding the key would do nothing", glyphs.shown_prompts(), ["harpoon"])
+	hungry["lunch"] = true
+	game.events.emit_signal("lunch_eaten")
+	glyphs.step(DT, hungry)
+	t.eq("eaten, it goes", glyphs.shown_prompts(), ["harpoon"])
+	game.events.emit_signal("lunch_wanted")
+	glyphs.step(DT, hungry)
+	glyphs.step(KeyGlyphs.LUNCH_SHOWN, hungry)
+	glyphs.step(DT, hungry)
+	t.eq("left alone, it goes by itself", glyphs.shown_prompts(), ["harpoon"])
+
+
 static func _haul_waits(t, glyphs) -> void:
 	glyphs.new_run()
-	glyphs.step(1.0, _view(["winch"], "body"))
-	t.eq("the haul prompt waits for the line to stand 1.5 s", glyphs.shown_verbs(), [])
-	glyphs.step(0.6, _view(["winch"], "body"))
+	glyphs.record_use("winch")
+	glyphs.step(1.0, _view(["winch"], "world"))
+	t.eq("the reel prompt waits for a line on the world to stand 1.5 s", glyphs.shown_verbs(), [])
+	glyphs.step(0.6, _view(["winch"], "world"))
 	t.eq("it shows once the line has stood 1.5 s", glyphs.shown_verbs(), ["winch"])
 	glyphs.new_run()
 	glyphs.step(1.0, _view(["winch"], "world"))
@@ -257,7 +318,7 @@ static func _icons_and_ball_verbs(t, glyphs) -> void:
 		"reel is %s, smash is %s" % [Icons.glyph_of(Icons.REEL), Icons.glyph_of("ab_sable_smash")])
 	glyphs.new_run()
 	glyphs.step(DT, _view(["interact", "harpoon", "boost"]))
-	t.eq("E at the face and the harpoon fit in two; the mount prompt is not crowded out by the boost", glyphs.shown_verbs(), ["interact", "harpoon"])
+	t.eq("E at the face goes before the harpoon and the boost", glyphs.shown_verbs(), ["interact"])
 	glyphs.new_run()
 	glyphs.step(DT, _view(["jump"]))
 	t.eq("a ready slingshot is drawn", glyphs.shown_verbs(), ["jump"])
@@ -300,6 +361,5 @@ static func _let_go(t, glyphs, profile, game) -> void:
 	_fresh(glyphs, profile)
 	game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
 	glyphs.step(2.0, _view(["winch", "harpoon", "boost"], "world"))
-	t.eq("with the winch prompt up, LET GO takes the second of two prompts, below it", glyphs.shown_prompts(), ["winch", "letgo"])
-	t.eq("the verbs list holds the winch alone", glyphs.shown_verbs(), ["winch"])
-	t.eq("the bar is told both glyphs", glyphs.shown_glyphs(), ["key_z", "key_rmb"])
+	t.eq("the winch prompt goes before LET GO", glyphs.shown_prompts(), ["winch"])
+	t.eq("the bar is told its glyph", glyphs.shown_glyphs(), ["key_z"])

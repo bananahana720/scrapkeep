@@ -1,0 +1,183 @@
+{
+ "assets": [
+  {
+   "id": "bc_floor_whole",
+   "path": "res://assets/models/world_two/bc_floor_whole.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden sealed caisson floor wedge A)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge variant A (r=8..40 m): variable-width radial planks, staggered ends, 3 lighter cooler ring beams + sleepers (r=33,26,18), studs (r=26,18), oozing mud caulk. Origin floor center Y=0."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, and rock shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_whole_b",
+   "path": "res://assets/models/world_two/bc_floor_whole_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden sealed caisson floor wedge B)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge variant B (r=8..40 m): distinct plank widths, staggered ends, cross-laid scab patch over old hole in course 2. Same ±11.25 deg seam & sleepers/studs."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, and rock shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_whole_c",
+   "path": "res://assets/models/world_two/bc_floor_whole_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden sealed caisson floor wedge C)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge variant C (r=8..40 m): distinct plank widths, staggered ends, cross-laid scab patch over old hole in course 3. Same ±11.25 deg seam & sleepers/studs."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, and rock shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_bulged",
+   "path": "res://assets/models/world_two/bc_floor_bulged.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden bulged caisson floor wedge A)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg bulged wedge variant A: identical for r>14 m; inner planks heave up to 12 cm with pulled nails and glowing under-gap strips."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, rock, and lamp shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_bulged_b",
+   "path": "res://assets/models/world_two/bc_floor_bulged_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden bulged caisson floor wedge B)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg bulged wedge variant B with cross-laid scab patch in course 2."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, rock, and lamp shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_bulged_c",
+   "path": "res://assets/models/world_two/bc_floor_bulged_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden bulged caisson floor wedge C)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg bulged wedge variant C with cross-laid scab patch in course 3."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, rock, and lamp shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_knock_plate_whole",
+   "path": "res://assets/models/world_two/bc_knock_plate_whole.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate whole)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 x 0.45 m horizontal iron manhole cover: gleaming worn hit ring, 16 locking teeth, 4 lifting eyes, thin 4 mm broken chalk tally marks + hand smear (rock slot). Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_knock_plate_dented",
+   "path": "res://assets/models/world_two/bc_knock_plate_dented.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate dented)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 m dented knock plate with concave hammered center crater, buckled ribs, popped bolts, twisted lifting eye, smeared chalk + extra slash. Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_knock_plate_torn",
+   "path": "res://assets/models/world_two/bc_knock_plate_torn.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate torn)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 m torn knock plate: smooth bent uneven ~120 deg lid peeled upward, ribs & lifting eye on top face, bare rusty underside with hanging sheared bolts, dead-black abyss liner below. Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_run_lamp_low",
+   "path": "res://assets/models/world_two/bc_run_lamp_low.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden tube-approach run lamp low)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_run_lamp.py",
+    "note": "0.85 m tall hand-bent stake lamp (Ø <= 0.65 m), centre pivot, separate Lamp node, <300 tris, 2 draws."
+   }
+  },
+  {
+   "id": "bc_run_lamp_tall",
+   "path": "res://assets/models/world_two/bc_run_lamp_tall.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden rim run lamp tall)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_run_lamp.py",
+    "note": "2.20 m tall hand-bent stake lamp with faded tied rag (Ø <= 0.65 m), centre pivot, separate Lamp node, <300 tris, 2 draws."
+   }
+  },
+  {
+   "id": "bc_gallery",
+   "path": "res://assets/models/world_two/bc_gallery.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden flooded gallery ring below floor)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_gallery.py",
+    "note": "Full Ø77 m dark flooded ring below floor: 16 timber bents every 22.5 deg, circular walkway & steel rails, ore tubs, crates, pickaxes, rope coils, buckets. Origin bottom center Y=0."
+   }
+  },
+  {
+   "id": "bc_warning_beam",
+   "path": "res://assets/models/world_two/bc_warning_beam.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden falling roof warning beam)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_warning_beam.py",
+    "note": "Fitted ~6.3 x 2.0 x 6.1 m snapped basalt roof columns strapped to square timber beam with yellow warning collar & bent bolts (replaces oversized 15 m sink_roof_slab for RoofSlab). Origin bottom center Y=0."
+   }
+  }
+ ]
+}

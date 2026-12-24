@@ -58,14 +58,11 @@ func _rows() -> void:
 	_t.check("the run walks the day forward", order[0] < order[1] and order[1] < order[2], str(order))
 	_t.check("the bowl's sun is the noon sun, higher than the flume's", scenes.bowl.sun_rotation == WorldLook.TIME_ROWS.noon.sun_rotation
 		and -scenes.bowl.sun_rotation.x > -scenes.flume.sun_rotation.x)
-	# The bowl's gold rides in its arena row; noon itself stays clean, and world 2's open pit keeps noon's sun/fog bearing with its promoted W2 grade.
 	var pit := WorldLook.stage_look(3, 2, "park_pit")
 	var noon: Dictionary = WorldLook.TIME_ROWS.noon
-	var w2: Dictionary = WorldLook.PARK_ROWS[2]
-	_t.check("noon stays unpolluted while the park pit keeps noon's bearing with promoted W2 light",
-		["sun_rotation", "fog_tint"].all(func(key): return pit[key] == noon[key])
-		and ["sun_color", "ambient", "grade"].all(func(key): return pit[key] == w2[key])
-		and noon.ambient == Color("dbe6ec") and noon.grade.horizon == Color("ffffff"), str(pit.ambient))
+	_t.check("the Pit has its own noon while the bowl keeps the shared noon bearing",
+		pit.time == "noon" and pit.sun_rotation != noon.sun_rotation and pit.fog_tint != noon.fog_tint
+		and pit.grade != noon.grade and noon.ambient == Color("dbe6ec") and noon.grade.horizon == Color("ffffff"), str(pit.ambient))
 	_t.check("the camp's grade is warm at the horizon", (scenes.camp.grade.horizon as Color).r > (scenes.camp.grade.horizon as Color).b)
 
 

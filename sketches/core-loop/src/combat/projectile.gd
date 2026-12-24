@@ -9,6 +9,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 
 const GRAVITY := 26.0
 const BLAST_RADIUS := 3.6
@@ -28,6 +29,7 @@ const MORTAR_MODEL_PATH := "res://assets/models/vfx/ordnance_lobber_mortar.glb"
 signal hit_player(amount: float, shove: Vector3)
 signal exploded(at: Vector3, radius: float, hit: bool)
 signal returned_landed(shell: Node3D)
+signal hit_friend(friend: Node3D)
 
 var target
 var terrain
@@ -73,6 +75,7 @@ static func reset_for_tests() -> void:
 var _age := 0.0
 var _shell_pivot: Node3D
 var _shell: MeshInstance3D
+var _stones := false
 var _trail: MeshInstance3D
 var _spin_angle := 0.0
 var _rim: MeshInstance3D
@@ -105,9 +108,14 @@ func setup(target_ref, terrain_ref, root_ref: Node, live_ref: Callable, from: Ve
 	_shell_pivot = Node3D.new()
 	_shell_pivot.name = "ShellPivot"
 	add_child(_shell_pivot)
-	_shell = MeshInstance3D.new()
+	# A built machine throws what lay in its tool.
+	var machine = lobber.get("machine") if is_instance_valid(lobber) else null
+	_shell = machine.shot() if machine != null else null
+	_stones = _shell != null
+	if not _stones:
+		_shell = MeshInstance3D.new()
+		_shell.mesh = _shell_mesh
 	_shell.name = "MortarShell"
-	_shell.mesh = _shell_mesh
 	_apply_shell_materials(false)
 	_shell_pivot.add_child(_shell)
 	_trail = MeshInstance3D.new()
@@ -155,6 +163,8 @@ func _physics_process(delta: float) -> void:
 	_orient_shell(launch + Vector3.DOWN * GRAVITY * _age, delta)
 	if covered and not returned and _age < flight and _age > COVER_CLEAR_SECONDS and _burst_on_cover(before):
 		return
+	if not returned and _age > COVER_CLEAR_SECONDS and _burst_on_hooked(before):
+		return
 	_step_rim(delta)
 	if is_instance_valid(ring):
 		ring.set_progress(_age / flight)
@@ -175,6 +185,27 @@ func _physics_process(delta: float) -> void:
 		hit_player.emit(DAMAGE, away * SHOVE + Vector3.UP * 3.0)
 	exploded.emit(landing, BLAST_RADIUS, hit)
 	queue_free()
+
+
+# It bursts where it flies and hurts nobody. One the pilot has sent back flies on.
+func call_off() -> void:
+	if returned or is_queued_for_deletion():
+		return
+	exploded.emit(position, BLAST_RADIUS, false)
+	queue_free()
+
+
+# The ball can hold a machine up as a shield.
+func _burst_on_hooked(from: Vector3) -> bool:
+	var friend := OnTheHook.caught(target)
+	if friend == null or not OnTheHook.in_the_way(friend, from, position, SHELL_RADIUS):
+		return false
+	hit_friend.emit(friend)
+	exploded.emit(position, BLAST_RADIUS, false)
+	if is_instance_valid(ring):
+		ring.queue_free()
+	queue_free()
+	return true
 
 
 func _burst_on_cover(from: Vector3) -> bool:
@@ -350,6 +381,9 @@ static func _ensure_visual_assets() -> void:
 
 func _apply_shell_materials(is_returned: bool) -> void:
 	if not is_instance_valid(_shell):
+		return
+	if _stones:
+		_shell.material_override = _returned_body_mat if is_returned else null
 		return
 	_shell.material_override = null
 	_shell.set_surface_override_material(0, _returned_body_mat if is_returned else _shell_body_mat)

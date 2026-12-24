@@ -1,6 +1,6 @@
 """The pipe pig and the hump with its rack.
 
-canal_pig       2 across and 3 long, nose towards +z: two cups, two rings of wire brush, a teal body
+canal_pig       2 across and 3 long, nose towards +z: two cups, two rings of wire brush, an iron body
                 and a face painted on the nose. Pivot at the middle of its axis
 canal_pig_rack  12 x 2.5 x 9: a concrete hump that throws the ball up, its ramp on -z marked with
                 arrows, and a steel cradle on top for five pigs side by side. Pivot on the floor at
@@ -18,7 +18,7 @@ from _canal_common import TAU, V, g, kit, mix, noise, shade  # noqa: E402
 
 RECIPE = "canal_pig.py"
 SEGS = 20
-BODY_PAINT = "6fa49b"
+BODY_PAINT = "8a7867"
 CUP = "a2532f"
 CUP_EDGE = "c9774c"
 
@@ -63,46 +63,6 @@ def cup(b, z, facing):
                h=0.05)
 
 
-def face(b):
-    """Eyes and a toothed grin painted on the nose, facing +z and wrapped to its slope."""
-
-    def on_nose(x, y, lift=0.012):
-        r = math.hypot(x, y)
-        # The nose dome's surface: the same (radius, z) steps it is turned from.
-        steps = [(0.0, 1.5), (0.2, 1.48), (0.42, 1.4), (0.6, 1.25), (0.72, 1.05), (0.76, 0.86)]
-        z = steps[-1][1]
-        for (r0, z0), (r1, z1) in zip(steps, steps[1:]):
-            if r <= r1:
-                z = z0 + (z1 - z0) * (r - r0) / (r1 - r0)
-                break
-        return V(x, y, z + lift)
-
-    def patch(points, colour):
-        """A painted polygon laid on the nose as a thin closed skin."""
-        front = [on_nose(x, y) for x, y in points]
-        back = [on_nose(x, y, -0.05) for x, y in points]
-        c.loft(b, "dam_concrete", [back, front], colour)
-
-    for side in (-1.0, 1.0):
-        x = side * 0.3
-        patch([(x + 0.15 * math.cos(TAU * k / 8), 0.3 + 0.17 * math.sin(TAU * k / 8)) for k in range(8)],
-              c.PAINT_WHITE)
-        patch([(x - side * 0.04 + 0.07 * math.cos(TAU * k / 6), 0.28 + 0.07 * math.sin(TAU * k / 6))
-               for k in range(6)], c.PAINT_BLACK)
-    # The mouth in three lengths so it follows the dome, then its teeth.
-    xs = [-0.5, -0.18, 0.18, 0.5]
-    top = [-0.02, -0.16, -0.16, -0.02]
-    bottom = [-0.12, -0.46, -0.46, -0.12]
-    for i in range(3):
-        patch([(xs[i], bottom[i]), (xs[i + 1], bottom[i + 1]), (xs[i + 1], top[i + 1]), (xs[i], top[i])],
-              c.PAINT_BLACK)
-    for i in range(5):
-        x = -0.3 + 0.15 * i
-        y = -0.02 - 0.14 * min(1.0, (0.5 - abs(x)) / 0.32)
-        front = [on_nose(x - 0.06, y, 0.03), on_nose(x, y - 0.13, 0.03), on_nose(x + 0.06, y, 0.03)]
-        c.loft(b, "dam_concrete", [[p - V(0, 0, 0.05) for p in front], front], c.PAINT_WHITE)
-
-
 def pig():
     root = kit.node("CanalPigModel")
     b = c.Build("Pig")
@@ -112,7 +72,6 @@ def pig():
            lambda seg, side: shade(BODY_PAINT, (0.86 + 0.24 * noise("pig", seg, side // 2))))
     turned(b, "dam_concrete", [(0.86, 0.76), (1.05, 0.72), (1.25, 0.6), (1.4, 0.42), (1.48, 0.2), (1.5, 0.05)],
            lambda seg, side: shade(c.PAINT_RED, 0.92 + 0.14 * noise("nose", seg, side)))
-    face(b)
     cup(b, -1.12, -1.0)
     cup(b, 0.68, 1.0)
     brush(b, -0.6, "b1")
@@ -131,7 +90,7 @@ def pig():
     boxes = c.Boxes()
     boxes.shape("pig", "Pig", shape="cylinder", axis="z", center=[0, 0, 0.02], radius=1.0, height=2.95)
     c.ship(root, "canal_pig", "landmark", RECIPE,
-           "A pipe pig: two scraper cups, two wire brush rings, teal body, a painted face on a red nose, a hauling "
+           "A pipe pig: two scraper cups, two wire brush rings, iron body, a red nose, a hauling "
            "eye at the tail", "middle of its axis, nose towards +z; lay it across the canal (yaw 90) to roll it",
            boxes)
 
@@ -183,22 +142,22 @@ def rack():
            edge=c.IRON_EDGE)
     for i in range(12):
         b.bolt("sluice_iron", (-5.5 + i, 1.94, 0.07), (0, 1, 0), 0.08, c.IRON_EDGE, h=0.03)
-    # The cradle: two teal rails on stools, a chock either side of every pig.
+    # The cradle: two iron rails on stools, a chock either side of every pig.
     for z in (0.9, 2.45):
         with boxes.around(b, "rail_%s" % ("front" if z < 2 else "back")):
-            c.slab(b, "teal_paint", (-5.75, 2.02, z - 0.14), (5.75, 2.3, z + 0.14), kit.TEAL, chamfer=0.04,
-                   edge=(1.0, 1.0, 0.98))
+            c.slab(b, "sluice_iron", (-5.75, 2.02, z - 0.14), (5.75, 2.3, z + 0.14), c.PLATE, chamfer=0.04,
+                   edge=c.IRON_EDGE)
         for i in range(6):
             x = -5.5 + 2.2 * i
-            c.slab(b, "teal_paint", (x - 0.14, 1.88, z - 0.2), (x + 0.14, 2.06, z + 0.2), kit.TEAL_DARK,
+            c.slab(b, "sluice_iron", (x - 0.14, 1.88, z - 0.2), (x + 0.14, 2.06, z + 0.2), c.PLATE_DARK,
                    chamfer=0.02)
         for i in range(5):
             x = -4.4 + 2.2 * i
             for side in (-1.0, 1.0):
                 profile = [(x + side * 0.42, 2.28), (x + side * 0.96, 2.28), (x + side * 0.9, 2.5),
                            (x + side * 0.72, 2.5)]
-                c.loft(b, "teal_paint", [[V(px, py, zz) for px, py in profile] for zz in (z - 0.12, z + 0.12)],
-                       kit.TEAL)
+                c.loft(b, "sluice_iron", [[V(px, py, zz) for px, py in profile] for zz in (z - 0.12, z + 0.12)],
+                       c.PLATE)
                 b.bolt("sluice_iron", (x + side * 0.82, 2.36, z - 0.12), (0, 0, -1), 0.06, c.IRON_EDGE)
     # Numbers on the back rail's face would hide; they go on the hump's ends.
     for x, right in ((HUMP_HALF - 0.012, (0, 0, 1)), (-HUMP_HALF + 0.012, (0, 0, -1))):
@@ -206,7 +165,7 @@ def rack():
         c.number(b, "dam_concrete", "5", (x, 0.95, 1.9), 1.1, (side, 0, 0), right, c.PAINT_RED, key=side)
     b.done(parent=root)
     c.ship(root, "canal_pig_rack", "park_large", RECIPE,
-           "A poured hump with painted arrows up its ramp and a steel lip, a teal cradle for five pigs on top. The "
+           "A poured hump with painted arrows up its ramp and a steel lip, a iron cradle for five pigs on top. The "
            "hump stays when the pigs go; use the convex shape for it", "floor, middle; the ramp is on -z "
            "(upstream)", boxes)
 

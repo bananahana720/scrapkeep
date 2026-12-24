@@ -4,6 +4,8 @@ const int ICE = 2;
 const int SLAG = 3;
 const int SLAM = 4;
 const int FRACTURE = 5;
+const int SPLINTER = 6;
+const int RUBBLE = 7;
 
 instance uniform int form = 0;
 instance uniform vec4 accent : source_color = vec4(1.0);

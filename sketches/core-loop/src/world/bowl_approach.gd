@@ -14,7 +14,7 @@ const CRATE := "res://assets/models/world_one/poi_tagged_crate.glb"
 const STACKS := "res://assets/models/world_one/poi_furnace_stacks.glb"
 const PIECES := "res://assets/models/world_one/poi_tagged_crate_piece_%s.glb"
 
-const LAST_M := 560.0
+const LAST_M := 720.0
 const STEP_M := 5.0
 const ANCHOR_CLEAR_M := 4.0
 const RACKS := 3
@@ -23,6 +23,9 @@ const CRATES := 3
 const CRATE_STEP_M := 8.0
 const CRATE_SIDE_M := 3.0
 const RACK_SIDE_M := 7.0
+# A loose thing stands only where the ground across its own feet is this level.
+const STAND_M := 1.5
+const STAND_SLOPE := 0.2
 const CRATE_M := 1.2
 const CRATE_SCRAP := 1
 const CLUSTER_SCRAP := 4
@@ -51,6 +54,7 @@ var racks: Array = []
 var bridge := {}
 var furnace: Node3D
 var crates_burst := 0
+const BRIDGE_ID := "weigh_bridge"
 var clusters_paid := 0
 var weighed := 0.0
 
@@ -77,9 +81,11 @@ static func plan(points: PackedVector2Array, gaps: Array, clear_of: Array, groun
 	var floor_m := maxf(STEP_M, total - LAST_M)
 	var d := total - STEP_M
 	while d >= floor_m and out["bridge"].is_empty():
-		if _suits(points, d - PLATE_DEEP_M, d + PLATE_DEEP_M, PLATE_HALF_M, gaps, clear_of, ground, anchors):
+		if _suits(points, d - PLATE_DEEP_M, d + PLATE_DEEP_M, GANTRY_WIDE_M * 0.5, gaps, clear_of, ground, anchors):
 			var here := SurveyPosts.along(points, d)
-			out["bridge"] = {"at": _on_ground(here["at"], ground), "heading": here["heading"], "along": d}
+			var plate := _on_ground(here["at"], ground)
+			if _level(plate, ground):
+				out["bridge"] = {"at": plate, "heading": here["heading"], "along": d}
 		d -= STEP_M
 	var run := CRATE_STEP_M * (CRATES - 1)
 	var next: float = (float(out["bridge"]["along"]) if not out["bridge"].is_empty() else total) - RACK_EVERY_M * 0.5
@@ -93,8 +99,14 @@ static func plan(points: PackedVector2Array, gaps: Array, clear_of: Array, groun
 				var side: Vector2 = here["heading"].orthogonal() * CRATE_SIDE_M * float(i - (CRATES >> 1))
 				crates.append(_on_ground(here["at"] + side, ground))
 			var mid := SurveyPosts.along(points, from + run * 0.5)
-			var beside: Vector2 = mid["at"] + mid["heading"].orthogonal() * RACK_SIDE_M * (1.0 if out["racks"].size() % 2 == 0 else -1.0)
-			out["racks"].append({"crates": crates, "rack": _on_ground(beside, ground), "heading": first["heading"], "along": from})
+			var beside: Vector2 = mid["heading"].orthogonal() * RACK_SIDE_M * (1.0 if out["racks"].size() % 2 == 0 else -1.0)
+			var rack := _on_ground(mid["at"] + beside, ground)
+			if not _level(rack, ground):
+				rack = _on_ground(mid["at"] - beside, ground)
+			if (crates + [rack]).any(func(at: Vector3) -> bool: return not _level(at, ground)):
+				next -= STEP_M
+				continue
+			out["racks"].append({"crates": crates, "rack": rack, "heading": first["heading"], "along": from})
 			next = from - RACK_EVERY_M + run
 		else:
 			next -= STEP_M
@@ -114,6 +126,13 @@ static func taken(planned: Dictionary) -> Array:
 
 static func _on_ground(at: Vector2, ground: Callable) -> Vector3:
 	return Vector3(at.x, ground.call(at.x, at.y), at.y)
+
+
+static func _level(at: Vector3, ground: Callable) -> bool:
+	for off: Vector2 in [Vector2(STAND_M, 0), Vector2(-STAND_M, 0), Vector2(0, STAND_M), Vector2(0, -STAND_M)]:
+		if absf(float(ground.call(at.x + off.x, at.z + off.y)) - at.y) > STAND_M * STAND_SLOPE:
+			return false
+	return true
 
 
 static func _suits(points: PackedVector2Array, from: float, to: float, half: float, gaps: Array, clear_of: Array, ground: Callable, anchors: Dictionary) -> bool:
@@ -153,7 +172,7 @@ static func plan_for(map, ground: Callable, placer: ParkRecipes.Placer = null) -
 	if not "approach" in map or map.approach.is_empty() or map.scrap_trail.is_empty():
 		return {}
 	var trail: Dictionary = map.scrap_trail
-	var clear_of: Array = SurveyPosts.keep_clear(map)
+	var clear_of: Array = SurveyPosts.keep_clear(map) + SurveyPosts.machine_lanes(map.park)
 	var anchors := {}
 	var fields: Dictionary = placer.anchor_fields() if placer != null else ParkRecipes.field_posts(map.park["park_rows"], ParkRecipes.clear_zones(map.park))
 	for i in fields:
@@ -208,14 +227,15 @@ func build(stage: int, planned: Dictionary) -> void:
 		var down := []
 		down.resize(CRATES)
 		down.fill(false)
-		racks.append({"crates": crates, "nodes": nodes, "down": down, "hit": 0, "paid": false})
+		var id := SurveyPosts.row_id(row["rack"])
+		racks.append({"id": id, "crates": crates, "nodes": nodes, "down": down, "hit": 0, "paid": ctx.given.taken(id)})
 	if not planned["bridge"].is_empty():
 		var heading: Vector2 = planned["bridge"]["heading"]
 		var node := _gantry()
 		add_child(node)
 		node.global_position = planned["bridge"]["at"]
 		node.rotation.y = atan2(heading.x, heading.y)
-		bridge = {"node": node, "at": planned["bridge"]["at"], "heading": heading, "side": 0.0, "weighed": false,
+		bridge = {"node": node, "at": planned["bridge"]["at"], "heading": heading, "side": 0.0, "weighed": ctx.given.taken(BRIDGE_ID),
 			"board": node.get_meta("board")}
 	var smoke: Vector2 = map.approach["smoke"]
 	furnace = _furnace()
@@ -255,6 +275,7 @@ func _physics_process(_delta: float) -> void:
 				_burst(row, i, ball, velocity)
 		if row["hit"] == CRATES:
 			row["paid"] = true
+			ctx.given.take(row["id"])
 			clusters_paid += 1
 			_throw(ball, velocity.normalized(), CLUSTER_SCRAP)
 	if not bridge.is_empty() and not bridge["weighed"]:
@@ -271,6 +292,7 @@ func _weigh(ball: Vector3, velocity: Vector3, fast: bool) -> void:
 	if not fast or before == 0.0 or bridge["side"] == 0.0 or before == bridge["side"]:
 		return
 	bridge["weighed"] = true
+	ctx.given.take(BRIDGE_ID)
 	weighed = ctx.player.heft()
 	var board = bridge["board"]
 	if board != null:

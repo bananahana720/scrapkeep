@@ -83,7 +83,6 @@ const CONTAINER_GROUP_NAMES := {
 	"Landmarks": true,
 	"Delivery": true,
 	"Banks": true,
-	"RimCut": true,
 }
 
 const AIRBORNE_SELF_PREFIXES := [
@@ -1001,7 +1000,7 @@ static func _is_rig_nonstructural(node: Node, root_node: Node) -> bool:
 	var cur: Node = node
 	while cur != null and cur != root_node:
 		var n := String(cur.name)
-		if n in ["WardenRing", "TelegraphRing", "PulseRing", "CounterRing", "Badge", "Telegraph", "ContactShadowAO", "AimLine", "Reticle"]:
+		if n in ["TelegraphRing", "PulseRing", "CounterRing", "Badge", "Telegraph", "ContactShadowAO", "AimLine", "Reticle"]:
 			return true
 		if n.begins_with("Scorch") or n.begins_with("CableSpan") or n.begins_with("Shadow") \
 				or n.begins_with("ContactShadow") or n.begins_with("Glow") or n.begins_with("Halo") \

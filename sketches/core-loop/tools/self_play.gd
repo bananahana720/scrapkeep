@@ -3,6 +3,7 @@ extends Node
 
 const BotDriver := preload("res://tools/bot_driver.gd")
 const QaWatch := preload("res://tools/qa_watch.gd")
+const ArcLog := preload("res://tools/arc_log.gd")
 const EyeFilm := preload("res://tools/eye_film.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -16,6 +17,7 @@ const MENU_STALL_S := 60.0
 const DEAD_WAIT_S := 2.0
 const REFUSED_WAIT_S := 2.0
 const EYES_READ_S := 3.0
+const ENDING_STALL_S := 300.0
 
 var _render_errors := preload("res://tools/render_errors.gd").new()
 var game: Node
@@ -36,6 +38,8 @@ var _ring_buys := {"line": 0, "repair": 0, "dear": 0}
 var _from := 0
 var _boss := false
 var _until := "2"
+var _ending_from := -1.0
+var _rolling := false
 var _stall := 120.0
 var _fight_end := -1.0
 var _exit_taken := false
@@ -64,6 +68,8 @@ var _plant_end := false
 var _plant_limit := 0.0
 var _watch_on := false
 var _watch
+var _arc_file := ""
+var _arc
 var _read_gap := 0.0
 var _stages: Array[int] = []
 var _watch_told := false
@@ -136,6 +142,8 @@ func _ready() -> void:
 			_beat = float(arg.trim_prefix("--self-play-beat="))
 		elif arg.begins_with("--self-play-watch="):
 			_watch_on = arg.trim_prefix("--self-play-watch=") == "1"
+		elif arg.begins_with("--self-play-arc="):
+			_arc_file = arg.trim_prefix("--self-play-arc=")
 		elif arg.begins_with("--self-play-film="):
 			_film_dir = arg.trim_prefix("--self-play-film=")
 		elif arg.begins_with("--self-play-film-every="):
@@ -173,8 +181,8 @@ func _ready() -> void:
 	if _keys and _from > 1:
 		push_error("self-play: --self-play-keys starts at the title; it cannot be used with --self-play-from")
 		get_tree().quit.call_deferred(2)
-	if _until != "win" and not (_until.is_valid_int() or (_until.begins_with("exit") and _until.trim_prefix("exit").is_valid_int())):
-		push_error("self-play: --self-play-until wants <stage>, exit<stage> or win, got '%s'" % _until)
+	if not _until in ["win", "title"] and not (_until.is_valid_int() or (_until.begins_with("exit") and _until.trim_prefix("exit").is_valid_int())):
+		push_error("self-play: --self-play-until wants <stage>, exit<stage>, win or title, got '%s'" % _until)
 		get_tree().quit.call_deferred(2)
 	if _headless_sim():
 		SimClock.ticks = true
@@ -201,6 +209,40 @@ func _physics_process(delta: float) -> void:
 
 func _step(delta: float) -> void:
 	_clock += delta
+	if game.flow != null and is_instance_valid(game.flow.warden):
+		var tender = game.flow.warden
+		if tender.mount_driver != null and tender.mount_driver.get("caisson") != null:
+			var machine = tender.mount_driver.caisson
+			if tender.chunks_left() == 1:
+				var crowd := 0
+				var bowl := 0
+				var ranges = []
+				for foe in get_tree().get_nodes_in_group("enemy"):
+					if foe != tender and "kind" in foe and foe.kind != "vault" and (foe.global_position * Vector3(1,0,1)).distance_to(Vector3(0,0,350)) <= 54.0:
+						crowd += 1
+						var gap = (foe.global_position * Vector3(1,0,1)).distance_to(Vector3(0,0,350))
+						ranges.append([foe.kind,gap])
+						if gap<=40.0:
+							bowl += 1
+				print("CROWD ",game.run.stage_time, " ",crowd," ",bowl," ",ranges if crowd>2 else [])
+			if machine.riding >= 0:
+				var way = machine.ways[machine.riding]
+				var lens = get_viewport().get_camera_3d()
+				var ball: Vector3 = game.player.shown_position()
+				var loc = lens.unproject_position(ball) / get_viewport().get_visible_rect().size
+				var lost = lens.is_position_behind(ball) or not Rect2(0,0,1,1).has_point(loc)
+				print("BORE ",game.run.stage_time, " ",machine.riding, " ",int(lost), " ",way.hides(ball,lens.global_position,1.0)," ",loc," ",way.locate(ball).x)
+			if machine.flying >= 0 or machine.riding < 0:
+				print("LINE ",game.run.stage_time, " ",tender.chunks_left()," ",machine.lit," ",machine.alternate," ",machine.flying," ",game.player.shown_position()," ",game.player.state.velocity, " ",machine.rig.falls.size()," ",machine.job())
+			if machine.rig.falls.size() or machine.flying >= 0:
+				var cam = get_viewport().get_camera_3d()
+				var p = tender.global_position
+				var size = get_viewport().get_visible_rect().size
+				var xy = cam.unproject_position(p)
+				var h = xy.distance_to(cam.unproject_position(p + Vector3.UP * 6.0)) / size.y
+				var clear = xy.distance_to(cam.unproject_position(game.player.shown_position())) / size.y > 0.09
+				var seen = not cam.is_position_behind(p) and Rect2(Vector2.ZERO, size).has_point(xy)
+				print("VIEW ", game.run.stage_time, " ", Engine.get_process_frames(), " ",machine.rig.falls.size()," ",machine.flying," ",int(seen)," ",int(clear)," ",h," ",xy/size)
 	if game.flow == null:
 		return
 	if _frame_stall_ms > 0 and game.flow.in_play() and _clock >= _next_stall_at:
@@ -225,6 +267,8 @@ func _step(delta: float) -> void:
 			return
 		_start()
 		return
+	if _arc != null:
+		_arc.step(delta, _now())
 	if _quit_code >= 0:
 		if _now() >= _min:
 			get_tree().quit(_quit_code)
@@ -241,11 +285,20 @@ func _step(delta: float) -> void:
 	var state: String = game.flow.state_name()
 	if _beat > 0.0 and _now() - _beat_at >= _beat:
 		_beat_at = _now()
-		var b: Vector3 = game.player.ball_position()
+		var b: Vector3 = game.player.shown_position()
+		print("READ ",game.run.stage_time," ",game.run.hp," ",game.run.max_hp," ",game.player.state.velocity," ",_driver.goal() if _driver.has_method("goal") else "")
+		if is_instance_valid(game.flow.warden):
+			var w = game.flow.warden
+			if w.mount_driver != null and w.mount_driver.get("caisson") != null:
+				var m = w.mount_driver.caisson
+				print("MACHINE ",m.job()," ",m.lit," ",m.riding," ",m.flying," ",w.global_position)
 		print("self-play: beat %.1f s stage %d %s%s stage_time %.1f pos %.0f,%.0f,%.0f" % [_now(), game.run.stage, state, " PAUSED" if get_tree().paused else "", game.run.stage_time, b.x, b.y, b.z])
 	if _menus:
 		_press_menus(state)
 		_watch_tick(delta)
+		return
+	if _ending_from >= 0.0:
+		_play_ending(state)
 		return
 	if _plant_death >= 0.0 and _death_step():
 		_watch_tick(delta)
@@ -306,7 +359,7 @@ func _press_menus(state: String) -> void:
 	match state:
 		"title":
 			if not _continue or _died:
-				_press(KEY_SPACE)
+				_press(_new_run_key())
 			elif _c_at < 0.0:
 				_c_at = _now()
 				_offered = game.flow.continue_ready
@@ -332,6 +385,37 @@ func _press_menus(state: String) -> void:
 			if _now() - _menu_at >= DEAD_WAIT_S:
 				print("self-play: new run pressed on '%s' at %.2f s" % [state, _now()])
 				_press(KEY_N)
+
+
+# Play starts with the pilot of last time. Another pilot, or a new run beside a saved one, goes by the pilot page.
+func _new_run_key() -> Key:
+	var flow = game.flow
+	var usual = game.gate_pilot()
+	if flow.continue_ready or usual == null or flow.classes.find(usual) != _driver.class_index:
+		return KEY_P
+	return KEY_SPACE
+
+
+# Watches the pictures and supper, rolls through the lap, and presses on from the run's numbers.
+func _play_ending(state: String) -> void:
+	if state == "title":
+		if _goal_at < 0.0:
+			_goal_at = _now()
+			print("self-play: back at the title at %.2f s" % _now())
+		elif _now() >= maxf(_goal_at + _hold, _min):
+			_end_run(0)
+		return
+	if _now() - _ending_from > ENDING_STALL_S:
+		print("self-play: ending stalled in '%s' at %.2f s" % [state, _now()])
+		_end_run(3)
+		return
+	if _rolling != (state == "lap"):
+		_rolling = state == "lap"
+		_send(KEY_W, _rolling)
+		_pressed_at = _now()
+	var numbers: bool = state == "summary" and not game.screens.ending_open()
+	if numbers and _key == KEY_NONE and _now() - _pressed_at >= EYES_READ_S * 2.0:
+		_press(KEY_ENTER)
 
 
 func _press(key: Key) -> void:
@@ -474,6 +558,13 @@ func _start() -> void:
 	if _plant_end:
 		_driver._end("planted_end")
 	game.events.stage_entered.connect(_on_stage_entered)
+	game.events.caisson_knock.connect(func(at, v): print("KNOCK ",game.run.stage_time, " ",at, " ",v))
+	game.events.warden_engaged.connect(func(_stage_id): print("ENGAGE ",game.run.stage_time))
+	game.events.beacon_unsealed.connect(func(_stage_id): print("BROKEN ",game.run.stage_time))
+	game.events.player_blow.connect(func(info): print("BLOW ",game.run.stage_time," ",JSON.stringify(info)," ",game.player.state.velocity.length()))
+	game.events.player_hit.connect(func(amount, source): print("HURT ",game.run.stage_time," ",source," ",amount," ",game.run.hp," ",game.run.max_hp," ",game.player.state.velocity.length()))
+	game.events.posture_changed.connect(func(w, _p, _s):
+		if w.has_method("chunks_left"): print("CHUNK ",game.run.stage_time," ",w.chunks_left()))
 	game.events.stage_cleared.connect(_on_stage_cleared)
 	game.events.part_gained.connect(func(_id: String, source: String):
 		if source == "fabricator":
@@ -485,6 +576,9 @@ func _start() -> void:
 	game.events.world_fact.connect(func(kind: String, _at: Vector3):
 		if kind == "fabricator_used":
 			pass)
+	if _arc_file != "":
+		_arc = ArcLog.new()
+		_arc.setup(game, _arc_file)
 	if _watch_on:
 		_watch = QaWatch.new()
 		_watch.setup(game, _driver, String(game.storage_dir).path_join("qa.ndjson"))
@@ -541,9 +635,13 @@ func _finish() -> void:
 	if _goal_at >= 0.0:
 		print("self-play: done at %.2f s" % _now())
 		_end_run(0)
-	elif outcome == "won" and _until == "win":
+	elif outcome == "won" and _until in ["win", "title"]:
 		print("self-play: run won at %.2f s" % _now())
-		_end_run(0)
+		if _until == "win":
+			_end_run(0)
+			return
+		_driver.source.hold = {}
+		_ending_from = _now()
 	elif outcome == "stalled" or outcome == "boss_stalled" or outcome == "fight_capped":
 		_stalled("exit" if _fight_end >= 0.0 else outcome)
 	else:

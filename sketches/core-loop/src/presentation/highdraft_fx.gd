@@ -7,8 +7,7 @@ const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
-const StageCard := preload("res://src/presentation/stage_card.gd")
-const LoreRows := preload("res://src/core/lore_rows.gd")
+const DuskTint := preload("res://src/presentation/dusk_tint.gd")
 const StageBeats := preload("res://src/core/stage_beats.gd")
 const SHADER_DIR := "res://assets/materials/highdraft/"
 const CATCH_SECONDS := 0.4
@@ -82,7 +81,7 @@ var _beats := 0
 var _strike_wait := 0.0
 var _strike_next := 0
 var _bolt_material: Material
-var _story: StageCard
+var _dusk: DuskTint
 var _events
 static var _shear_shader: Shader
 static var _thermal_shader: Shader
@@ -107,8 +106,8 @@ func bind_events(events) -> void:
 	if _events == events or events == null:
 		return
 	_events = events
-	if events.has_signal("boss_arena_entered") and not events.boss_arena_entered.is_connected(_dismiss_cards):
-		events.boss_arena_entered.connect(_dismiss_cards)
+	if events.has_signal("boss_arena_entered") and not events.boss_arena_entered.is_connected(_drop_dusk):
+		events.boss_arena_entered.connect(_drop_dusk)
 	if events.has_signal("stage_content_cleared") and not events.stage_content_cleared.is_connected(_on_content_cleared):
 		events.stage_content_cleared.connect(_on_content_cleared)
 	if events.has_signal("flow_changed") and not events.flow_changed.is_connected(_on_flow_changed):
@@ -116,17 +115,17 @@ func bind_events(events) -> void:
 
 
 func _on_content_cleared(_reason: String) -> void:
-	_dismiss_cards()
+	_drop_dusk()
 
 
 func _on_flow_changed(flow_state: String) -> void:
 	if flow_state not in ["stage", "beacon", "gates"]:
-		_dismiss_cards()
+		_drop_dusk()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
-		_dismiss_cards()
+		_drop_dusk()
 
 
 static func install(scenery: Node3D, presence: Node, map) -> Node3D:
@@ -356,11 +355,15 @@ void vertex() {
 		VERTEX = vec3(cos(theta) * r_cyl, y_cyl, sin(theta) * r_cyl);
 		NORMAL = normalize(vec3(cos(theta), 0.18, sin(theta)));
 	} else {
-		// Compact floating Highdraft grit chips hugging the spiral (ZERO tall vertical teardrop/cone specks!).
+		// Dry leaves carried up the column, each turning over as it goes.
+		float turn = fx_time * (2.0 + 3.0 * INSTANCE_CUSTOM.w) + INSTANCE_CUSTOM.y * 20.0;
+		float roll = turn * 0.7 + INSTANCE_CUSTOM.z * 6.283185;
+		mat3 over = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, cos(roll), sin(roll)), vec3(0.0, -sin(roll), cos(roll)));
+		mat3 round_ = mat3(vec3(cos(turn), 0.0, -sin(turn)), vec3(0.0, 1.0, 0.0), vec3(sin(turn), 0.0, cos(turn)));
 		float c = cos(base_angle);
 		float s = sin(base_angle);
-		vec3 chip = vec3(VERTEX.x * 0.95, VERTEX.y * 0.42, VERTEX.z * 0.95);
-		VERTEX = vec3(chip.x * c - chip.z * s, chip.y, chip.x * s + chip.z * c) + vec3(c * radius, y, s * radius);
+		NORMAL = round_ * (over * NORMAL);
+		VERTEX = round_ * (over * VERTEX) + vec3(c * radius, y, s * radius);
 	}
 
 	fade = smoothstep(0.0, 0.06, rise) * (1.0 - smoothstep(0.84, 1.0, rise));
@@ -375,16 +378,12 @@ void vertex() {
 
 void fragment() {
 	float op = mix(idle_opacity, occupied_opacity, occupied);
-	// Bold true-linear #3A444B slate-ink outline so ribbons & chips pop cleanly on both sky blue and sunlit sand!
+	// Bold true-linear #3A444B slate-ink outline so ribbons pop cleanly on both sky blue and sunlit sand!
 	vec3 slate_ink = vec3(0.025, 0.036, 0.044);
 	if (is_ribbon < 0.5) {
 		float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
-		float aa_m = max(fwidth(facing), 0.02);
-		float rim_m = 1.0 - smoothstep(0.32 - aa_m, 0.52 + aa_m, facing);
-		vec3 grit_col = mix(vec3(0.407, 0.533, 0.578), vec3(0.768, 0.720, 0.520), smoothstep(0.44, 0.68, facing));
-		grit_col = mix(grit_col, mix(lift_tint.rgb, vec3(0.84, 0.82, 0.68), 0.45), occupied * 0.35);
-		ALBEDO = mix(grit_col, slate_ink, rim_m * 0.96);
-		ALPHA = clamp(fade * clamp(op * 1.08, 0.0, 0.96), 0.0, 0.96);
+		ALBEDO = mix(vec3(0.085, 0.048, 0.022), vec3(0.30, 0.19, 0.08), facing);
+		ALPHA = clamp(fade * clamp(op * 1.3, 0.0, 1.0), 0.0, 1.0);
 	} else {
 		float brush = texture(wind_ribbon_map, ribbon_uv).r;
 		float across = 1.0 - abs(mesh_uv.x * 2.0 - 1.0);
@@ -721,6 +720,9 @@ func _step_valley(delta: float) -> void:
 			banks.set_shader_parameter("wind_seconds", _wind_seconds)
 		if fleet != null:
 			fleet.set_shader_parameter("wind_seconds", _wind_seconds)
+			if fleet.has_meta("collector_mats"):
+				for cm: ShaderMaterial in fleet.get_meta("collector_mats"):
+					cm.set_shader_parameter("wind_seconds", _wind_seconds)
 		if _shear_material != null and not FlashGuard.on:
 			_shear_seconds += delta
 			_shear_material.set_shader_parameter("wind_seconds", _shear_seconds)
@@ -744,8 +746,6 @@ func _step_valley(delta: float) -> void:
 			gypsum.multimesh.set_instance_transform(i, xf)
 	_step_strikes(delta)
 	_step_bolts(delta)
-	if _story != null:
-		_story.step(delta)
 
 
 func _step_strikes(delta: float) -> void:
@@ -843,36 +843,29 @@ func _step_bolts(delta: float) -> void:
 
 
 func on_stage_entered(kind: String, retry: bool) -> void:
-	_dismiss_cards()
-	if retry or kind.is_empty():
-		return
-	var card: Dictionary = LoreRows.world_three_cold_open(kind)
+	_drop_dusk()
 	var fade: Dictionary = StageBeats.LAUNCH_CROSSFADE
-	var launch := kind == String(fade["to_landmark"])
-	if card.is_empty() and not launch:
+	if retry or kind != String(fade["to_landmark"]):
 		return
-	_story = StageCard.new()
-	_story.name = "HighdraftStoryCard"
-	add_child(_story)
-	if not card.is_empty():
-		_story.enqueue(card)
-	if launch:
-		_story.crossfade(fade)
+	_dusk = DuskTint.new()
+	_dusk.name = "GoldenDusk"
+	add_child(_dusk)
+	_dusk.run(fade)
 
 
-func _dismiss_cards() -> void:
-	if _story != null:
-		_story.free()
-		_story = null
+func _drop_dusk() -> void:
+	if _dusk != null:
+		_dusk.free()
+		_dusk = null
 
 
 func _exit_tree() -> void:
 	if _events != null and is_instance_valid(_events):
-		if _events.has_signal("boss_arena_entered") and _events.boss_arena_entered.is_connected(_dismiss_cards):
-			_events.boss_arena_entered.disconnect(_dismiss_cards)
+		if _events.has_signal("boss_arena_entered") and _events.boss_arena_entered.is_connected(_drop_dusk):
+			_events.boss_arena_entered.disconnect(_drop_dusk)
 		if _events.has_signal("stage_content_cleared") and _events.stage_content_cleared.is_connected(_on_content_cleared):
 			_events.stage_content_cleared.disconnect(_on_content_cleared)
 		if _events.has_signal("flow_changed") and _events.flow_changed.is_connected(_on_flow_changed):
 			_events.flow_changed.disconnect(_on_flow_changed)
 	_events = null
-	_dismiss_cards()
+	_drop_dusk()

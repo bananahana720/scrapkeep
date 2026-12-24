@@ -12,7 +12,9 @@ const SpecialCues := preload("res://src/combat/special_cues.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 
 
 const FAMILY := {Roster.FLEET: "fleet", Roster.REACTOR: "ancient", Roster.SWARM: "ancient", Roster.MIND: "ancient"}
@@ -68,8 +70,7 @@ const SPECIALS := {
 
 const BOSSES := {
 	"brindle": {"family": "fleet", "tint": Palette.BRASS, "reach": 8.0,
-		"phase": {"phase_ring": 64, "steam_puff": 10, "brass_spark": 16, "plate_chunks": 12}, "phase_word": "",
-		"eject_word": "EJECT"},
+		"phase": {"phase_ring": 64, "steam_puff": 10, "brass_spark": 16, "plate_chunks": 12}, "phase_word": ""},
 	"waking": {"family": "ancient", "tint": Palette.ANCIENT, "reach": 5.0,
 		"phase": {"phase_ring": 64, "arc_fizz": 14, "shell_shards": 14, "seam_motes": 12}, "phase_word": "KRAKK",
 		"fall_word": "BACK TO SLEEP"},
@@ -343,14 +344,12 @@ static func warm_views(glyphs: String) -> Array[Node3D]:
 
 
 func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_LIFE, size := 1.0) -> bool:
-	if root == null or not root.is_inside_tree() or text == "":
+	if not PlayerFx.COMIC_WORDS or root == null or not root.is_inside_tree() or text == "":
 		return false
 	if not force and _clock - _last_word < WORD_GAP:
 		return false
-	var font: Font = ThemeDB.fallback_font
 	var probe: Label3D = _words[0]["node"]
-	if probe.font != null:
-		font = probe.font
+	var font: Font = probe.font if probe.font != null else ThemeDB.get_project_theme().default_font
 	var width_px := font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, probe.font_size).x + probe.outline_size
 	if not is_instance_valid(_room):
 		_room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP)
@@ -584,7 +583,10 @@ func _on_phase(facts: Dictionary, enemy: Node3D, family: String) -> void:
 			return
 		var spec: Dictionary = MOMENTS[family]["windup"]
 		var key: String = spec.keys()[0]
-		var p := follow(key, enemy, int(spec[key]), _lift(enemy) + 0.4)
+		# An engine that works hard steams out of its own pipe, if it has one.
+		var machine = enemy.get("machine")
+		var pipe: Node3D = machine.exhaust() if is_instance_valid(machine) else null
+		var p := follow(key, enemy, int(spec[key]), _lift(enemy) + 0.4) if pipe == null else follow(key, pipe, int(spec[key]), 0.0)
 		if p != null:
 			p.amount_ratio *= 0.3
 			_windups[id] = {"emitter": p, "enemy": enemy, "full": int(spec[key])}
@@ -599,7 +601,7 @@ func _on_phase(facts: Dictionary, enemy: Node3D, family: String) -> void:
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or kind == "synergy":
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or kind == "synergy" or DullHit.futile(ctx, enemy):
 		return
 	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
 	if horde_on and (kind == "arc" or kind == "pin" or kind == "fusion" or kind == "item_proc"):
@@ -621,7 +623,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var heavy := force >= 30.0
 	var crack: bool = not look.is_empty() and look.split and not look.weight.is_empty()
 	fire(MOMENTS[family]["heavy" if heavy or crack else "hit"], at)
-	if heavy and not PlayerFx.rout_owns_hit(enemy):
+	if heavy and not PlayerFx.rout_owns_hit(enemy) and not enemy.has_meta(BossRules.QUIET_HITS):
 		var top := enemy.global_position + Vector3.UP * (_lift(enemy) + WORD_HEIGHT * 0.6)
 		word(WORDS[family + "_heavy"], top, WORD_TINT[family], false, HIT_WORD_LIFE, 0.82)
 
@@ -709,7 +711,8 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 		var vent := follow(key, enemy, int(spec[key]), _lift(enemy), seconds)
 		var halo := follow("daze_halo", enemy, 6, _lift(enemy) * 2.0 + 1.0, seconds, Color.TRANSPARENT, DAZE_SPIN)
 		_dazes[id] = {"until": _clock + seconds, "emitters": [vent, halo]}
-		word(WORDS["stagger"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
+		if not enemy.has_meta(BossRules.QUIET_HITS):
+			word(WORDS["stagger"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
 		_note("stagger", family, at)
 	elif not staggered and _dazes.has(id):
 		for p in _dazes[id]["emitters"]:
@@ -981,7 +984,6 @@ func _on_boss_phase(phase: int, phase_name := "") -> void:
 	var at := _brindle_at()
 	if phase_name == "chase":
 		fire(MOMENTS["fleet"]["chunk"], at + Vector3.UP * 2.0, Color.TRANSPARENT, "P1")
-		word(BOSSES["brindle"]["eject_word"], at + Vector3.UP * (WORD_HEIGHT + 3.0), Palette.BRASS, true, 1.1, 1.4)
 		_note("boss_eject", "brindle", at)
 		return
 	boss_phase("brindle", at)

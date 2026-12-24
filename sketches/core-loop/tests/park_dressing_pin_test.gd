@@ -14,6 +14,7 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PinHash := preload("res://tests/support/pin_hash.gd")
+const LitterKits := preload("res://src/presentation/litter_kits.gd")
 
 # Stage -> [map, batch count], from the 7dbdebae builder; the hashes below are the old exact pins.
 # 2026-11-23 stage 1 re-recorded (E1-05b, w46/e1-05b-pump-yard-shelf on stage/alpha-w46 6286c6007): the Pump Yard shelf
@@ -61,8 +62,13 @@ const PinHash := preload("res://tests/support/pin_hash.gd")
 # unchanged.
 # 2026-11-26 park_dam floor line + prop clear re-pin (w52 correct): stage 1 park_dressing_1 re-pinned because
 # moving the park_dam floor scrap line off slot_fin_east shifts scatter keep-outs along that corridor. The others unchanged.
+# 2026-12-21 islands re-pin: tests/fixtures/pins/park_dressing_5.pin re-recorded, because stage 5 has new decks,
+# falls, cables, grapple posts and things to smash, so the ground and the scatter keep-outs both moved. The others
+# unchanged.
 # 2026-12-21 flume ride re-pin: stage 2 park_dressing_2 re-recorded, because the old hollow trestle rows left the map and
 # their scatter keep-outs went with them. The others unchanged.
+# 2026-12-22 stage 4 re-recorded after the corkscrew hill and approach replaced the upper wash
+# and its keep-outs. All 13 Sinkhole batches remain. The other five pins are unchanged.
 const PINS := {
 	1: ["park_dam", 13],
 	2: ["park_flume", 13],
@@ -110,9 +116,30 @@ func _run() -> void:
 		var pin_error := PinHash.check("res://tests/fixtures/pins/park_dressing_%d.pin" % stage, parts)
 		print("park_dressing_pin_test: stage %d %s rounding margin %.2f" % [stage, var_to_str(got), PinHash.margin(parts)])
 		checked += 1
+		_t.eq("stage %d: nothing lies on a ball's track" % stage, _on_tracks(dressing.batches, map.park.get("trace_rows", [])), [])
 		_t.check("stage %d (%s) dressing equals the 7dbdebae builder" % [stage, got[0]], PINS.get(stage) == got and pin_error.is_empty(),
 			"got %s, want %s; %s" % [str(got), str(PINS.get(stage)), pin_error])
 	_t.check("every park stage was pinned", checked > 0 and checked == PINS.size(), "%d stages built, %d pinned" % [checked, PINS.size()])
 	game.queue_free()
 	await physics_frame
 	quit(_t.verdict())
+
+
+# Every piece of litter whose middle is nearer to a track than half its band and the piece's own reach.
+func _on_tracks(batches: Array, marks: Array) -> Array:
+	var found := []
+	for batch in batches:
+		var ids := LitterKits.SPECS.keys().filter(func(id: String) -> bool: return String(batch.name).begins_with("Litter_%s_" % id))
+		if ids.is_empty() or "_lod" in String(batch.name):
+			continue
+		var reach: float = LitterKits.SPECS[ids[0]][1]
+		var buffer: PackedFloat32Array = batch.get_meta("instance_buffer")
+		for i in range(0, buffer.size(), 12):
+			var at := Vector2(buffer[i + 3], buffer[i + 11])
+			for mark: Dictionary in marks.filter(func(row: Dictionary) -> bool: return row.has("points")):
+				for k in mark["points"].size() - 1:
+					var a := Vector2(mark["points"][k][0], mark["points"][k][1])
+					var b := Vector2(mark["points"][k + 1][0], mark["points"][k + 1][1])
+					if at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)) < 0.7 + reach:
+						found.append([mark["id"], ids[0], at])
+	return found

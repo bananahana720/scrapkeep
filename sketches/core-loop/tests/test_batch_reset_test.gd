@@ -39,7 +39,6 @@ const ArenaBowlDress := preload("res://src/presentation/arena_bowl_dress.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
-const WakingDress := preload("res://src/boss/waking_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
@@ -177,8 +176,6 @@ func _run() -> void:
 	ArenaBowlDress.spillway_dir = "res://missing_spillway/"
 	Requisition.model_path = "res://missing_req.glb"
 	Requisition.scooter_path = "res://missing_scooter.glb"
-	WakingDress.base_path = "res://missing_waking.glb"
-	WakingDress.kit_path = "res://missing_waking_kit.glb"
 	MindDress.base_path = "res://missing_mind.glb"
 	MindDress.kit_path = "res://missing_mind_kit.glb"
 	MindHand.model_path = "res://missing_hand.glb"
@@ -290,8 +287,6 @@ func _run() -> void:
 		and ArenaBowlDress.spillway_dir == ArenaBowlDress.SPILLWAY_DIR)
 	t.check("Requisition resets both paths", Requisition.model_path == Requisition.MODEL
 		and Requisition.scooter_path == Requisition.SCOOTER_MODEL)
-	t.check("WakingDress resets both paths", WakingDress.base_path == WakingDress.BASE
-		and WakingDress.kit_path == WakingDress.KIT)
 	t.check("MindDress resets both paths", MindDress.base_path == MindDress.BASE
 		and MindDress.kit_path == MindDress.KIT)
 	t.eq("MindHand.model_path resets to MODEL", MindHand.model_path, MindHand.MODEL)
@@ -333,7 +328,7 @@ func _run() -> void:
 		and Requisition._ahead_reads.is_empty() and Requisition._dressing.is_empty()
 		and not is_instance_id_valid(req_ahead_id))
 	t.check("ArenaBowlDress drops ahead kits and in-flight reading", ArenaBowlDress._ahead.is_empty()
-		and ArenaBowlDress._reading.is_empty() and ArenaBowlDress._requested.is_empty()
+		and ArenaBowlDress._reading.is_empty() and ArenaBowlDress._claims.is_empty()
 		and not is_instance_id_valid(bowl_reading_id))
 	t.check("UpgradeTree.unknown_warned clears on reset", UpgradeTree.unknown_warned.is_empty())
 	t.check("Harmony.unknown_warned clears on reset", Harmony.unknown_warned.is_empty())

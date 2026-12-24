@@ -15,9 +15,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const RUN := 0.9
 const SNAP_S := 0.105
 const COOLDOWN := 4.0
-const NAME_USES := 3
-const FIGHT_LIMIT := 1
-const CALM_LIMIT := 2
+# A card teaches its trick once; after that the effect speaks for itself.
+const NAME_USES := 1
+const SLOT := "why:card"
 const CALM_SECONDS := 3.0
 const SIZE := Vector2(176.0, 62.0)
 const RETICLE_CLEAR := 70.0
@@ -29,6 +29,8 @@ const USE_PREFIX := "why:"
 
 var game
 var profile
+# Where the ball is on screen; a card sits beside it, never on it.
+var ball_box := Callable()
 
 var _pieces: Array = []
 var _since := {}
@@ -54,7 +56,7 @@ static func _partners(id: String, held: Array) -> Array:
 	return []
 
 
-static func place(anchor: Vector2, part: Vector2, screen: Vector2, blocked: Array[Rect2] = []) -> Vector2:
+static func place(anchor: Vector2, part: Vector2, screen: Vector2, blocked: Array[Rect2] = [], clear := RETICLE_CLEAR) -> Vector2:
 	var middle := screen.x * 0.5
 	var edge := screen.x * (0.5 - ScreenRegions.SIDE_MARGIN) - part.x
 	var top := ScreenRegions.rect("toasts", screen).end.y
@@ -63,7 +65,7 @@ static func place(anchor: Vector2, part: Vector2, screen: Vector2, blocked: Arra
 	if reach > edge:
 		reach -= part.x + 2.0 * BESIDE
 	var y := clampf(anchor.y - part.y * 0.5, top, bottom)
-	var inner := RETICLE_CLEAR + GAP
+	var inner := clear + GAP
 	for row in [y, bottom, top]:
 		for offset: float in [clampf(reach, inner, edge), inner, edge]:
 			var x := middle - offset - part.x if anchor.x < middle else middle + offset
@@ -99,6 +101,28 @@ func clear() -> void:
 			piece.queue_free()
 	_pieces.clear()
 	_since.clear()
+	_free_slot()
+
+
+func _busy():
+	var ctx = game.get("ctx") if game != null else null
+	return ctx.get("screen_busy") if ctx != null else null
+
+
+# One card at a time, under everything else: a trick that cannot be shown now is taught next time.
+func _may_teach(key: String) -> bool:
+	if not _pieces.is_empty() or profile != null and profile.uses(key) >= NAME_USES:
+		return false
+	if _busy() != null and not _busy().claim_note(SLOT):
+		return false
+	if profile != null:
+		profile.add_use(key)
+	return true
+
+
+func _free_slot() -> void:
+	if _busy() != null:
+		_busy().done(SLOT)
 
 
 static func threat_live(tree: SceneTree) -> bool:
@@ -135,7 +159,8 @@ func fight() -> bool:
 
 
 func _on_reaction(words: String, at: Vector3) -> void:
-	if float(_since.get("rig", COOLDOWN)) < COOLDOWN or not _pieces.is_empty():
+	var label := words.replace("Conductive Arc Chain", "Arc chain").replace("Thermal Shatter Steam", "Steam shatter")
+	if float(_since.get("rig", COOLDOWN)) < COOLDOWN or not _may_teach(USE_PREFIX + label):
 		return
 	_since["rig"] = 0.0
 	var piece := Piece.new()
@@ -143,7 +168,7 @@ func _on_reaction(words: String, at: Vector3) -> void:
 	piece.shape = "bolt"
 	piece.color = UiTokens.hand_edge(UiTokens.Hand.KEEPER)
 	piece.part_icons = ["cat_transform", "cat_damage"]
-	piece.label = words.replace("Conductive Arc Chain", "Arc chain").replace("Thermal Shatter Steam", "Steam shatter")
+	piece.label = label
 	piece.size = SIZE
 	add_child(piece)
 	_place(piece, null, at)
@@ -153,13 +178,11 @@ func _on_reaction(words: String, at: Vector3) -> void:
 func _on_fired(id: String, target: Node3D, at: Vector3) -> void:
 	if float(_since.get(id, COOLDOWN)) < COOLDOWN:
 		return
-	if _pieces.size() >= (FIGHT_LIMIT if fight() else CALM_LIMIT):
-		return
 	var row := EventKinds.cause_row(id)
 	if row.is_empty():
 		return
 	var pair := _partners(id, game.run.parts)
-	if pair.is_empty():
+	if pair.is_empty() or not _may_teach(USE_PREFIX + id):
 		return
 	_since[id] = 0.0
 	var piece := Piece.new()
@@ -169,12 +192,7 @@ func _on_fired(id: String, target: Node3D, at: Vector3) -> void:
 	piece.part_icons = pair.map(Parts.icon_of)
 	piece.marks = pair.map(EquipmentMarks.for_id)
 	piece.result = EquipmentMarks.for_id(id)
-	var key := USE_PREFIX + id
-	if profile != null and profile.uses(key) < NAME_USES:
-		piece.label = Synergies.row(id).name
-		profile.add_use(key)
-	else:
-		piece.label = Synergies.callout(id).words
+	piece.label = Synergies.row(id).name
 	piece.size = SIZE
 	piece.custom_minimum_size = SIZE
 	add_child(piece)
@@ -204,12 +222,18 @@ func step(delta: float) -> void:
 	_calm_left = calm_left_after(_calm_left, delta, get_tree() if is_inside_tree() else null)
 	for id in _since:
 		_since[id] += delta
+	if not _pieces.is_empty() and _busy() != null and not _busy().holds(SLOT):
+		# A bigger card has the screen.
+		for piece in _pieces:
+			piece.queue_free()
+		_pieces.clear()
 	for i in range(_pieces.size() - 1, -1, -1):
 		var piece: Piece = _pieces[i]
 		piece.age += delta
 		if piece.age >= RUN:
 			_pieces.remove_at(i)
 			piece.queue_free()
+			_free_slot()
 		else:
 			piece.modulate.a = minf(1.0, (RUN - piece.age) / (RUN * 0.2))
 			if piece.age - delta < SNAP_S and not UiTokens.reduced_motion:
@@ -231,7 +255,13 @@ func _place(piece: Piece, target: Node3D, at: Vector3) -> void:
 		blocked = flourish.keep_clear_rects()
 	for other in _pieces:
 		blocked.append(other.get_rect())
-	piece.position = place(anchor, piece.size, screen, blocked)
+	var clear := RETICLE_CLEAR
+	var ball: Rect2 = ball_box.call() if ball_box.is_valid() else Rect2()
+	# A ball filling the screen leaves no side to step to.
+	if ball.has_area() and ball.size.x < screen.x * 0.3:
+		blocked.append(ball)
+		clear = maxf(clear, maxf(screen.x * 0.5 - ball.position.x, ball.end.x - screen.x * 0.5))
+	piece.position = place(anchor, piece.size, screen, blocked, clear)
 
 
 class Piece extends Control:
@@ -252,13 +282,16 @@ class Piece extends Control:
 		return PackedStringArray([label]) if label != "" else PackedStringArray()
 
 	func word_colors() -> Array[Color]:
-		return [color.lightened(0.35)] if label != "" else []
+		var out: Array[Color] = []
+		if label != "":
+			out.append(UiTokens.STEEL_HAND.ink)
+		return out
 
 	func _draw() -> void:
-		var fill := UiTokens.hand_fill(UiTokens.Hand.KEEPER)
-		var ink := UiTokens.lift_contrast(color, fill)
-		var text := UiTokens.lift_contrast(color.lightened(0.35), fill)
-		UiDraw.pill(self, Rect2(Vector2.ZERO, SIZE).grow(-1.5), fill, ink)
+		# The mark wears the colour of what just happened in the world, everything else is cream.
+		var ink := UiTokens.lift_contrast(color, UiTokens.STEEL_FILL)
+		var text: Color = UiTokens.STEEL_HAND.ink
+		UiDraw.steel_plate(self, Rect2(Vector2.ZERO, SIZE).grow(-1.5))
 		var pop := 0.0 if UiTokens.reduced_motion else sin(minf(age / SNAP_S, 1.0) * PI)
 		if result != null and marks.size() == 2 and not marks.has(null):
 			EquipmentMarks.draw_pair(self, Vector2(13, 22), marks, result, ink, pop)

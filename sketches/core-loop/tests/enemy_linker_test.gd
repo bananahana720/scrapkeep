@@ -82,6 +82,12 @@ func _physics_process(delta: float) -> bool:
 			if _linker.braced or _clock > LIMIT:
 				_check_harpoon()
 		7:
+			if is_instance_valid(_brute) and not _brute.is_dead():
+				if _linker.partner == _brute or _clock > LIMIT:
+					_report("the new Linker first holds the brute", _linker.partner == _brute, str(_linker.partner))
+					_brute.take_damage(99999.0)
+					_clock = 0.0
+				return false
 			if (_linker.partner == _lobber and _linker.braced) or _clock > LIMIT:
 				_check_relink()
 		8:
@@ -198,8 +204,10 @@ func _check_cut() -> void:
 	_report("cable has a weak point until cut", _linker.weak_points().is_empty(), "%d weak points after the cut" % _linker.weak_points().size())
 	_linker.take_damage(99999.0)
 	_place(_ball_at)
-	_lobber = _spawn("lobber", Vector3(-12.0, 0.0, 4.0))
-	_linker = _spawn("linker", Vector3(-18.0, 0.0, 7.0))
+	# A stopped ball reserves the westward escape lane on this shelf.
+	# Put the second pair across that lane, at the same approach distances.
+	_lobber = _spawn("lobber", Vector3(-4.0, 0.0, 12.0))
+	_linker = _spawn("linker", Vector3(-7.0, 0.0, 18.0))
 	_tells = []
 	_linker.special_tell.connect(func(moment: String): _tells.append(moment))
 	_next()
@@ -214,7 +222,6 @@ func _check_harpoon() -> void:
 	_linker.take_damage(99999.0)
 	# A fresh Linker on the brute, then the brute dies: it links the lobber next.
 	_linker = _spawn("linker", Vector3(0.0, 0.0, 2.0))
-	_brute.take_damage(99999.0)
 	_next()
 
 

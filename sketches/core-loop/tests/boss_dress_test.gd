@@ -7,13 +7,9 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# Brindle's dress (card BOSS-DRESS). Two pins:
+# Brindle's dress (card BOSS-DRESS).
 #
-# 1. The posture ring sits round the ship the player sees. It is the hull's posture chunks
-#    on the ground (warden_ring.gd), so it must centre on the Requisition, not wherever the
-#    hull's physics body was left, and its inner edge must clear the hull's footprint so the
-#    hull never hides an arc.
-# 2. Hazard stripes sit on the bow's ram lip only. The arenas sheet limits Brindle's stripes
+# Hazard stripes sit on the bow's ram lip only. The arenas sheet limits Brindle's stripes
 #    to the magnet underside, the throats and the bow; a full-face bow stripe read as striped
 #    hull sides at rest (wave 10 judges, w10-arenas.md:33). The BowRam's signal surface is a
 #    low band, never the whole plate.
@@ -42,10 +38,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	if not ok:
 		_failures += 1
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
-
-
-func _flat(v: Vector3) -> Vector2:
-	return Vector2(v.x, v.z)
 
 
 func _find(node: Node, wanted: String) -> Node:
@@ -103,42 +95,27 @@ func _run() -> void:
 		await process_frame
 	var ship: Node3D = _boss.ship
 	var hull = ship.hull
-	var ring = hull.get_node_or_null("WardenRing")
-	if ring == null:
-		_report("the ring sits round the ship", false, "no WardenRing on the hull")
-	else:
-		var off := _flat(ring.global_position).distance_to(_flat(ship.global_position))
-		_report("the ring sits round the ship", ring.visible and off < 0.5,
-			"ring at %s, ship at %s, %.2f m apart (hull node at %s)" % [ring.global_position, ship.global_position, off, hull.global_position])
-		var footprint := Vector2(Requisition.HULL.x, Requisition.HULL.z).length() * 0.5
-		var inner: float = ring._radius() - ring.BAND * 0.5 - ring.BACKING * 0.5
-		_report("the ring clears the hull", inner > footprint,
-			"ring inner edge %.2f m, hull half diagonal %.2f m" % [inner, footprint])
 	_stripe()
 	_mind_cards()
 	print("boss_dress_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 
 
-# W49-MAPS: the Mind's dress shows the Foreman's call-in and the HIRED stamp as cards that never
-# pause the tree or catch the mouse, and freeing the dress leaves neither behind.
+# W49-MAPS: the Mind's dress shows the HIRED stamp as a card that never pauses the tree or catches
+# the mouse, and freeing the dress leaves it behind nowhere. The Mind is introduced by its name
+# card alone, so the dress raises no card of its own when the fight opens.
 func _mind_cards() -> void:
 	var dress = MindDress.new()
 	root.add_child(dress)
-	dress.show_call_in()
-	var call: CanvasLayer = dress.get_node_or_null(MindDress.CALL_IN_NODE)
-	_report("the call-in card is a corner layer that lets clicks through", call != null and not paused
-		and (call.get_child(0) as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE, "layer %s" % [call])
-	dress.dismiss_call_in()
-	_report("the call-in card dismisses", call.is_queued_for_deletion() and dress._call_in_left == 0.0, "")
 	dress.show_hired()
 	var hired: CanvasLayer = dress.get_node_or_null(MindDress.HIRED_NODE)
 	var stamp: Label = hired.find_child("Stamp", true, false) if hired != null else null
-	_report("the HIRED stamp is inked, never Kindness purple", stamp != null and stamp.text == "HIRED" and not paused
+	_report("the HIRED stamp is inked, never Kindness purple, and lets clicks through", stamp != null and stamp.text == "HIRED" and not paused
+		and (hired.get_child(0) as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE
 		and stamp.get_theme_color("font_color") != Palette.KINDNESS, "stamp %s" % [stamp])
 	root.remove_child(dress)
 	dress.free()
-	_report("freeing the dress frees both cards", not is_instance_valid(hired) and root.find_child(MindDress.HIRED_NODE, true, false) == null, "")
+	_report("freeing the dress frees its card", not is_instance_valid(hired) and root.find_child(MindDress.HIRED_NODE, true, false) == null, "")
 	# W49-MAPS B6: strictly one flat non-emissive Palette.KINDNESS (#D936B0) takeover panel on Mind casting.
 	var panel := MindDress.build_takeover_panel()
 	var plate := panel.get_node_or_null("Plate") as MeshInstance3D

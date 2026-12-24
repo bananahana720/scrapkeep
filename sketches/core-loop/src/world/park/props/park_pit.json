@@ -2,7 +2,19 @@
  "schema": "scrapkeep-park-props/1",
  "map": "park_pit",
  "kit": "res://assets/models/park/props/pit/manifest.json",
+ "set_rows": [
+  {"id": "shed", "model": "world_two/pit_change_house", "at": [30, -362], "yaw_deg": -136.3},
+  {"id": "face_shelter", "model": "world_two/pit_face_shelter", "at": [-250, 52], "yaw_deg": 180}
+ ],
  "templates": {
+  "parked_truck": {
+   "story": "A haul truck left standing where its driver heard the whistle, so a step has something of known size on it.",
+   "props": [{"kind": "haul_truck", "v": "*", "at": [0, 0], "yaw_deg": 0, "scale": 1, "tilt_deg": 0}]
+  },
+  "bench_hut": {
+   "story": "The shift hut of one bench, a dead tyre leaned near its door.",
+   "props": [{"kind": "change_house", "v": "*", "at": [0, 0], "yaw_deg": 0, "scale": 1, "tilt_deg": 0}, {"kind": "haul_tyre", "v": "b", "at": [6, 2.5], "yaw_deg": 40, "scale": 1, "tilt_deg": 0}]
+  },
   "low_marker": {
    "story": "Bench marker knocked flat, the old bell on its side, lagging dropped where the crew left.",
    "props": [
@@ -2613,7 +2625,12 @@
    ]
   }
  },
+ "high_ground": {"above_y": -5, "kinds": ["bursage", "cholla", "prickly_pear", "saguaro_bones", "timber_lagging"]},
  "spots": [
+  {"id": "step_1_truck", "template": "parked_truck", "at": [-80, -209], "yaw_deg": 112, "near": "fall_ore_1"},
+  {"id": "step_2_hut", "template": "bench_hut", "at": [-66, -129], "yaw_deg": 188, "near": "fall_ore_2"},
+  {"id": "step_3_truck", "template": "parked_truck", "at": [-82, -42], "yaw_deg": 75, "near": "fall_ore_3"},
+  {"id": "step_5_truck", "template": "parked_truck", "at": [64, 154], "yaw_deg": 205, "near": "fall_ore_5"},
   {
    "id": "pit_011",
    "template": "low_scrub",
@@ -2665,26 +2682,6 @@
    "near": "haul_ramp_berm, crew lunch spot"
   },
   {
-   "id": "pit_084",
-   "template": "low_marker",
-   "at": [
-    56,
-    -222
-   ],
-   "yaw_deg": -12.3,
-   "near": "camp_ore_bin: Bench marker knocked flat, the old bell on its side, lagging"
-  },
-  {
-   "id": "pit_086",
-   "template": "low_scrub",
-   "at": [
-    89,
-    -215
-   ],
-   "yaw_deg": -86.3,
-   "near": "camp_ore_bin: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
    "id": "pit_095",
    "template": "low_marker",
    "at": [
@@ -2703,16 +2700,6 @@
    ],
    "yaw_deg": 169.4,
    "near": "camp_dive_windrow_1: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
-   "id": "pit_101",
-   "template": "low_scrub",
-   "at": [
-    273,
-    -181
-   ],
-   "yaw_deg": 159.2,
-   "near": "camp_dive_windrow_1: Bursage and cholla thickening along the haul road's edge"
   },
   {
    "id": "pit_109",
@@ -2773,26 +2760,6 @@
    ],
    "yaw_deg": -119,
    "near": "camp_dive_windrow_1: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_122",
-   "template": "low_scrub",
-   "at": [
-    316,
-    -127
-   ],
-   "yaw_deg": -29.1,
-   "near": "bench3_dive_windrow_1: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
-   "id": "pit_1227",
-   "template": "cart_overgrown",
-   "at": [
-    22,
-    130
-   ],
-   "yaw_deg": -111.9,
-   "near": "ore_pile_north, ore cart gone to bursage on its stub"
   },
   {
    "id": "pit_130",
@@ -2865,26 +2832,6 @@
    "near": "rim_road_lane_2, haul-road water stop"
   },
   {
-   "id": "pit_253",
-   "template": "low_cores",
-   "at": [
-    44,
-    -312
-   ],
-   "yaw_deg": 178.6,
-   "near": "rim_road_lane_2: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_257",
-   "template": "water_stop",
-   "at": [
-    27,
-    -318
-   ],
-   "yaw_deg": 178.6,
-   "near": "rim_road_lane_2, haul-road water stop"
-  },
-  {
    "id": "pit_330",
    "template": "lunch_spot",
    "at": [
@@ -2925,66 +2872,6 @@
    "near": "north_dive_windrow_2, haul-road water stop"
   },
   {
-   "id": "pit_453",
-   "template": "water_stop",
-   "at": [
-    37,
-    -217
-   ],
-   "yaw_deg": -0.6,
-   "near": "bench2_north_lane, haul-road water stop"
-  },
-  {
-   "id": "pit_478",
-   "template": "low_marker",
-   "at": [
-    72,
-    -135
-   ],
-   "yaw_deg": 0,
-   "near": "bench2_north_lane: Bench marker knocked flat, the old bell on its side, lagging"
-  },
-  {
-   "id": "pit_484",
-   "template": "low_scrub",
-   "at": [
-    34,
-    -135
-   ],
-   "yaw_deg": 0,
-   "near": "bench2_north_lane: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
-   "id": "pit_488",
-   "template": "low_scrub",
-   "at": [
-    -28,
-    -136
-   ],
-   "yaw_deg": 0,
-   "near": "bench2_north_lane: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
-   "id": "pit_492",
-   "template": "low_scrub",
-   "at": [
-    -62,
-    -139
-   ],
-   "yaw_deg": 0,
-   "near": "west_dive_windrow_1: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
-   "id": "pit_494",
-   "template": "lunch_spot",
-   "at": [
-    16,
-    -129
-   ],
-   "yaw_deg": 0,
-   "near": "bench2_north_lane, crew lunch spot"
-  },
-  {
    "id": "pit_526",
    "template": "bench_survey",
    "at": [
@@ -3005,32 +2892,16 @@
    "near": "bench4_ore_bin: Spilled drill-core trays beside dropped lagging, scrub"
   },
   {
-   "id": "pit_532",
-   "template": "low_scrub",
-   "at": [
-    -122,
-    44
-   ],
-   "yaw_deg": 104.4,
-   "near": "bench4_ore_bin: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
    "id": "pit_534",
    "template": "low_marker",
-   "at": [
-    -113,
-    77
-   ],
+   "at": [-108, 46],
    "yaw_deg": 104.4,
    "near": "bench4_ore_bin: Bench marker knocked flat, the old bell on its side, lagging"
   },
   {
    "id": "pit_539",
    "template": "low_cores",
-   "at": [
-    -117,
-    162
-   ],
+   "at": [-106, 168],
    "yaw_deg": -75.6,
    "near": "floor_sump: Spilled drill-core trays beside dropped lagging, scrub"
   },
@@ -3043,26 +2914,6 @@
    ],
    "yaw_deg": -22.6,
    "near": "north_dive_windrow_2: Bench marker knocked flat, the old bell on its side, lagging"
-  },
-  {
-   "id": "pit_621",
-   "template": "low_scrub",
-   "at": [
-    -167,
-    -219
-   ],
-   "yaw_deg": -65.6,
-   "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
-   "id": "pit_675",
-   "template": "low_scrub",
-   "at": [
-    130,
-    -141
-   ],
-   "yaw_deg": -29.8,
-   "near": "bench3_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
   },
   {
    "id": "pit_679",
@@ -3088,21 +2939,11 @@
    "id": "pit_706",
    "template": "low_bell_tail",
    "at": [
-    125,
-    36
+    147,
+    50
    ],
    "yaw_deg": 29.7,
    "near": "floor_dive_windrow_1: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
-   "id": "pit_722",
-   "template": "low_scrub",
-   "at": [
-    60,
-    142
-   ],
-   "yaw_deg": 68.1,
-   "near": "ore_pile_mid: Bursage and cholla thickening along the haul road's edge"
   },
   {
    "id": "pit_724",
@@ -3115,26 +2956,6 @@
    "near": "ore_pile_mid: Bench marker knocked flat, the old bell on its side, lagging"
   },
   {
-   "id": "pit_726",
-   "template": "cart_overgrown",
-   "at": [
-    78,
-    121
-   ],
-   "yaw_deg": 68.1,
-   "near": "ore_pile_mid, ore cart gone to bursage on its stub"
-  },
-  {
-   "id": "pit_730",
-   "template": "rope_yard",
-   "at": [
-    70,
-    146
-   ],
-   "yaw_deg": 68.1,
-   "near": "ore_pile_mid: Hoist-rope wagon parked by its bell, the long rope coiled"
-  },
-  {
    "id": "pit_764",
    "template": "low_marker",
    "at": [
@@ -3143,16 +2964,6 @@
    ],
    "yaw_deg": 168.7,
    "near": "slickrock_8: Bench marker knocked flat, the old bell on its side, lagging"
-  },
-  {
-   "id": "pit_829",
-   "template": "low_scrub",
-   "at": [
-    156,
-    -127
-   ],
-   "yaw_deg": -29.8,
-   "near": "bench3_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
   },
   {
    "id": "pit_898",
@@ -3173,16 +2984,6 @@
    ],
    "yaw_deg": -64.5,
    "near": "haul_ramp_berm: Hoist-rope wagon parked by its bell, the long rope coiled"
-  },
-  {
-   "id": "pit_941",
-   "template": "low_scrub",
-   "at": [
-    -34,
-    -134
-   ],
-   "yaw_deg": -9.1,
-   "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
   },
   {
    "id": "pit_992",
@@ -3265,16 +3066,6 @@
    "near": "pit"
   },
   {
-   "id": "ore_pile_cores",
-   "template": "core_pallet",
-   "at": [
-    70,
-    200
-   ],
-   "yaw_deg": 210,
-   "near": "ore_pile_mid"
-  },
-  {
    "id": "west_windrow_cores",
    "template": "core_pallet",
    "at": [
@@ -3322,16 +3113,6 @@
     -1.1
    ],
    "yaw_deg": 167,
-   "near": "bench4_ore_bin"
-  },
-  {
-   "id": "bench4_ore_bin_2",
-   "template": "tyre_garden",
-   "at": [
-    -190.5,
-    68.3
-   ],
-   "yaw_deg": 106,
    "near": "bench4_ore_bin"
   },
   {
@@ -3428,8 +3209,8 @@
    "id": "bench4_ore_bin_3",
    "template": "core_shed",
    "at": [
-    -161.1,
-    72
+    -210,
+    14
    ],
    "yaw_deg": 182,
    "near": "bench4_ore_bin"
@@ -3458,8 +3239,8 @@
    "id": "bench4_ore_bin_5",
    "template": "last_haul",
    "at": [
-    -180.5,
-    109.1
+    -160,
+    4
    ],
    "yaw_deg": 138,
    "near": "bench4_ore_bin"
@@ -3505,16 +3286,6 @@
    "near": "west_dive_windrow_2"
   },
   {
-   "id": "ore_pile_nw_1",
-   "template": "tyre_garden",
-   "at": [
-    -102.1,
-    51.1
-   ],
-   "yaw_deg": 322,
-   "near": "ore_pile_nw"
-  },
-  {
    "id": "north_dive_windrow_1_1",
    "template": "core_shed",
    "at": [
@@ -3523,16 +3294,6 @@
    ],
    "yaw_deg": 230,
    "near": "north_dive_windrow_1"
-  },
-  {
-   "id": "bench4_dive_windrow_2_4",
-   "template": "notice_board",
-   "at": [
-    81.9,
-    -58.4
-   ],
-   "yaw_deg": 292,
-   "near": "bench4_dive_windrow_2"
   },
   {
    "id": "bench3_dive_windrow_1_2",
@@ -3568,7 +3329,7 @@
    "id": "collar_dish_1",
    "template": "notice_board",
    "at": [
-    0.3,
+    26,
     300.9
    ],
    "yaw_deg": 178,
@@ -3625,16 +3386,6 @@
    "near": "rim_road_berm"
   },
   {
-   "id": "bench2_north_lane_2",
-   "template": "tyre_yard",
-   "at": [
-    21.6,
-    -200.9
-   ],
-   "yaw_deg": 59,
-   "near": "bench2_north_lane"
-  },
-  {
    "id": "rim_haul_ramp_5",
    "template": "drill_steel",
    "at": [
@@ -3688,8 +3439,8 @@
    "id": "headframe_leg_swing_e_1",
    "template": "shift_lunch",
    "at": [
-    50.8,
-    259.7
+    38,
+    209
    ],
    "yaw_deg": 27,
    "near": "headframe_leg_swing_e"
@@ -3733,5 +3484,5 @@
   ],
   "seed": 3
  },
- "pin": 311993902
+ "pin": 198731845
 }

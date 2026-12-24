@@ -6,6 +6,7 @@ extends SceneTree
 #
 #   graph.bin    the graph src/world/park/park_graph.gd loads (nodes, edges, flags, d_landmark,
 #                d_spawn), zstd
+#   deposits.bin distance to the haul line, wall foot, grade and drainage on the ground grid, zstd
 #   graph.json   schema, map, the park file's, bake.json's, the tool's and graph.bin's sha256,
 #                the counts, and the ruling: route connectivity, the spawn check and the pocket
 #                table (every distance a path distance on this graph, PARK.md 2.12 readings;
@@ -48,7 +49,9 @@ extends SceneTree
 #                than CLIMB_M above where the ride starts; raised, the ground stays under the
 #                rail), so a wall across a ground-level lip blocks it; glide row: its start end
 #                one-way to the ground under its far end.
-#   open         not a hole cell and no deck row's footprint more than 2 m above the node.
+#   Open sky     in a park with an `air` row, ground below its net_y is under the catch net: no ball rolls on it. Its
+#                nodes carry the hole flag, have no ground edges and make one zone, so only a ride edge crosses a gap.
+#   open         not a hole cell, not open sky and no deck row's footprint more than 2 m above the node.
 #   line         within LINE_M (3D) of the shortest path spawn -> waymarks in order -> beacon; a
 #                park-row waymark is reached at its nearest node by path, an activity waymark at
 #                its door node.
@@ -60,10 +63,11 @@ extends SceneTree
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const Deposits := preload("res://tools/support/park_deposits.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-const TOOL_FILES := ["res://tools/park_graph.gd", "res://src/world/park/park_graph.gd", "res://src/world/park/park_placement.gd", "res://src/combat/warden_swarm.gd"]
+const TOOL_FILES := ["res://tools/park_graph.gd", "res://tools/support/park_deposits.gd", "res://src/world/park/park_graph.gd", "res://src/world/park/park_placement.gd", "res://src/combat/warden_swarm.gd"]
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 
@@ -96,6 +100,7 @@ const DETOUR_MAX_M := Placement.DETOUR_MAX_M
 const HIDDEN_ROUTES := Placement.HIDDEN_ROUTES
 const BEACON_DISC_SHARE := Placement.BEACON_DISC_SHARE
 const BEACON_FLAT_M := Placement.BEACON_FLAT_M
+const BEACON_BOWL_SLOPE := Placement.BEACON_BOWL_SLOPE
 # A lattice node on a footprint's edge counts as on it (_in_footprint): yaw turns leave it a hair outside.
 const FOOTPRINT_EPS_M := 0.01
 const FULL_VISIT_RATIO_MAX := Placement.FULL_VISIT_RATIO_MAX
@@ -213,7 +218,15 @@ static func run(park_path: String, bake_dir: String, out_dir: String) -> Diction
 	file.store_buffer(graph.to_bytes())
 	file.close()
 
+	var deposits_path := out_dir + "/deposits.bin"
+	var deposits := FileAccess.open_compressed(deposits_path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if deposits == null:
+		return {"ok": false, "errors": ["cannot write %s: %s" % [deposits_path, error_string(FileAccess.get_open_error())]], "info": {}}
+	deposits.store_buffer(Deposits.bake(park, bake.ground, graph, built.line_path))
+	deposits.close()
+
 	var info := ruling(graph, park, built)
+	info["files"] = {"deposits.bin": FileAccess.get_sha256(deposits_path)}
 	info["schema"] = ParkGraph.SCHEMA
 	info["map"] = String(park["map"])
 	info["park_sha256"] = FileAccess.get_sha256(park_path)
@@ -247,6 +260,9 @@ static func freshness(park_path: String, bake_dir: String, graph_dir: String) ->
 		var got := FileAccess.get_sha256(check[1])
 		if got.is_empty() or info.get(check[0]) != got:
 			stale.append("%s: graph.json has %s, %s is %s; rerun tools/park_graph.gd" % [check[0], info.get(check[0]), check[1], got])
+	var deposits := FileAccess.get_sha256(graph_dir + "/deposits.bin")
+	if deposits.is_empty() or info.get("files", {}).get("deposits.bin") != deposits:
+		stale.append("deposits.bin missing or changed; rerun tools/park_graph.gd")
 	var tool_sha := tool_sha256()
 	if info.get("tool_sha256") != tool_sha:
 		stale.append("tool_sha256: graph.json has %s, the tool is %s; rerun" % [info.get("tool_sha256"), tool_sha])
@@ -316,10 +332,12 @@ class Builder:
 	var e_ride := PackedInt32Array()
 	var ride_count := 0
 	var line_path := PackedInt32Array()
+	var sky_y := -INF
 	var _row_nodes := {}
 
 	func run() -> void:
 		rows = park["park_rows"]
+		sky_y = float(park.get("air", {}).get("net_y", -INF))
 		for k in rows.size():
 			row_index[String(rows[k]["id"])] = k
 			g.names.append(String(rows[k]["id"]))
@@ -386,8 +404,14 @@ class Builder:
 		# Union by lowest node index: a piece's root is its lowest node.
 		var parent := PackedInt32Array()
 		parent.resize(n)
+		var sky := -1
 		for o in n:
-			parent[o] = o
+			if _is_sky(o):
+				sky = o if sky < 0 else sky
+				label[o] = open_label
+				parent[o] = sky
+			else:
+				parent[o] = o
 		for a in n:
 			for e in range(g.off[a], g.off[a + 1]):
 				var b := g.to[e]
@@ -585,6 +609,9 @@ class Builder:
 				if holes[c] == 1:
 					vh[j * BAKE_SIDE + i] = cell_under[c]
 
+	func _is_sky(node: int) -> bool:
+		return node < SIDE * SIDE and g.py[node] < sky_y
+
 	func _hole(i: int, j: int) -> bool:
 		return holes[mini(j, BAKE_CELLS - 1) * BAKE_CELLS + mini(i, BAKE_CELLS - 1)] == 1
 
@@ -600,8 +627,8 @@ class Builder:
 			for I in SIDE:
 				var i := I * ParkGraph.LATTICE
 				var j := J * ParkGraph.LATTICE
-				_add_node(-HALF + STEP * I, vh[j * BAKE_SIDE + i], -HALF + STEP * J,
-					ParkGraph.UNDER if _hole(i, j) else 0, -1)
+				var y := vh[j * BAKE_SIDE + i]
+				_add_node(-HALF + STEP * I, y, -HALF + STEP * J, ParkGraph.UNDER if _hole(i, j) or y < sky_y else 0, -1)
 		for k in rows.size():
 			var row: Dictionary = rows[k]
 			deck_start.append(g.node_count())
@@ -635,10 +662,12 @@ class Builder:
 			for I in SIDE:
 				var a := J * SIDE + I
 				var ya: float = g.py[a]
+				if _is_sky(a):
+					continue
 				for d in DIRS:
 					var I2: int = I + d[0]
 					var J2: int = J + d[1]
-					if I2 < 0 or J2 < 0 or I2 >= SIDE or J2 >= SIDE:
+					if I2 < 0 or J2 < 0 or I2 >= SIDE or J2 >= SIDE or _is_sky(J2 * SIDE + I2):
 						continue
 					var top := -INF
 					for k in range(1, ParkGraph.LATTICE + 1):
@@ -701,6 +730,8 @@ class Builder:
 		return a == 0 or w == 0 or a == na - 1 or w == nc - 1
 
 	func _climb_edge(a: int, b: int) -> void:
+		if _is_sky(a) or _is_sky(b):
+			return
 		if g.py[b] - g.py[a] <= CLIMB_M:
 			_edge(a, b, -1)
 
@@ -1115,6 +1146,9 @@ static func spawn_check(graph, park: Dictionary) -> Dictionary:
 # dish round the shaft and the tipple deck the drop finisher lands from, park/stages/3-park_pit.md section 2): their
 # ground nodes do not count for rise, ground they roof is not closed, their deck nodes are no second floor, and the
 # rise is the spread of the disc's other nodes. "floors" in the result names those rows, [] when the plain rule ran.
+# A beacon at the middle of a bowl row that holds the whole disc is one floor that curves up: while the bowl is no
+# steeper than BEACON_BOWL_SLOPE inside the disc, each node's rise is measured from the bowl's own curve, so a step in
+# it still counts in full. "bowl" in the result names that row, "" when the plain rule ran.
 static func beacon_check(graph, park: Dictionary) -> Dictionary:
 	var at := Vector2(float(park["landmark"]["beacon"][0]), float(park["landmark"]["beacon"][1]))
 	var radius := float(park["landmark"]["reach_m"]) * BEACON_DISC_SHARE
@@ -1122,6 +1156,7 @@ static func beacon_check(graph, park: Dictionary) -> Dictionary:
 	var base: float = graph.py[centre]
 	var pool := _beacon_pool(graph, park)
 	var floors := _mounting_floors(park)
+	var bowl := _beacon_bowl(park, at, radius)
 	var lip_low := INF
 	var lip_high := -INF
 	var nodes := 0
@@ -1141,7 +1176,8 @@ static func beacon_check(graph, park: Dictionary) -> Dictionary:
 				lip_low = minf(lip_low, graph.py[o])
 				lip_high = maxf(lip_high, graph.py[o])
 		elif pool.is_empty():
-			rise = maxf(rise, absf(graph.py[o] - base))
+			var curve := 0.0 if bowl.is_empty() else Stamps.offset(bowl, p.x, p.y) - Stamps.offset(bowl, at.x, at.y)
+			rise = maxf(rise, absf(graph.py[o] - base - curve))
 		elif p.distance_to(pool["centre"]) > float(pool["radius_m"]):
 			lip_low = minf(lip_low, graph.py[o])
 			lip_high = maxf(lip_high, graph.py[o])
@@ -1162,7 +1198,23 @@ static func beacon_check(graph, park: Dictionary) -> Dictionary:
 	if rise > BEACON_FLAT_M:
 		reasons.append("the disc rises %.2f m, want at most %.1f m" % [rise, BEACON_FLAT_M])
 	return {"ok": reasons.is_empty() and nodes > 0, "radius_m": radius, "nodes": nodes, "rise_m": rise,
-		"closed": closed, "decks": decks, "reasons": reasons, "pool": pool, "floors": floor_ids}
+		"closed": closed, "decks": decks, "reasons": reasons, "pool": pool, "floors": floor_ids,
+		"bowl": bowl.get("id", "")}
+
+
+# The gentle bowl a beacon stands in the middle of (beacon_check), as its stamp frame with the row's "id"; {} when
+# there is none, it does not hold the whole disc, or it is steeper than BEACON_BOWL_SLOPE at the disc's edge.
+static func _beacon_bowl(park: Dictionary, at: Vector2, radius: float) -> Dictionary:
+	for row: Dictionary in park["park_rows"]:
+		var half := minf(float(row["size"][0]), float(row["size"][2])) * 0.5
+		if row["stamp"] != "bowl" or Vector2(float(row["at"][0]), float(row["at"][1])).distance_to(at) > 0.5 or half < radius:
+			continue
+		if 2.0 * float(row["size"][1]) * radius / (half * half) > BEACON_BOWL_SLOPE:
+			continue
+		var frame: Dictionary = Stamps.frame(row)
+		frame["id"] = String(row["id"])
+		return frame
+	return {}
 
 
 # The rows a headframe mounting fights over (beacon_check): the park rows its landmark's model dresses. [] for any
@@ -1195,6 +1247,15 @@ static func _beacon_pool(graph, park: Dictionary) -> Dictionary:
 	if w.get("pool_centre") is Array:
 		c = Vector3(float(w["pool_centre"][0]), 0.0, float(w["pool_centre"][2]))
 	var floor_y := float(w.get("pool_floor", anchor.y - WardenSwarm.POOL_BELOW_NEST))
+	# Three tubes that run back make a caisson, and its pool is as deep as the drawn bowl.
+	var tubes := (park["contraption_rows"] as Array).filter(func(row: Dictionary) -> bool:
+		return row.get("kind") == "water_tube" and row.has("return_m"))
+	if tubes.size() == 3:
+		for row: Dictionary in park["park_rows"]:
+			var size: Array = row["size"]
+			if row["stamp"] == "bowl" and Vector2(c.x - row["at"][0], c.z - row["at"][1]).length() < float(size[0]) * 0.5:
+				floor_y = WardenSwarm.caisson_floor(anchor.y, Vector2(float(size[0]) * 0.5, float(size[1])))
+				break
 	if graph.py[ParkGraph.lattice_index(c.x, c.z)] > floor_y + 0.5:
 		return {}
 	return {"centre": Vector2(c.x, c.z), "floor_y": floor_y, "radius_m": WardenSwarm.POOL_RADIUS}
@@ -1249,9 +1310,12 @@ static func pockets(graph, park: Dictionary, rows_only := false) -> Dictionary:
 			role = "risk"
 		elif EVENT_KINDS.has(act["activity"]):
 			role = "event"
+		# The fight for a crew's own machine: breaking it changes the park, so a park may hold as many as it has crews.
+		elif act.has("home"):
+			role = "crew"
 		var pay := _pay(act.get("pay", {}))
 		rows.append({"id": String(act["id"]), "role": role, "kind": String(act["activity"]),
-			"site": String(act["site"]), "at": act["at"], "pay_at": act["at"], "pay_rarities": pay["rarities"], "pay_named": pay["named"]})
+			"site": String(act["site"]), "at": act["at"], "pay_at": act["at"], "home": String(act.get("home", "")), "pay_rarities": pay["rarities"], "pay_named": pay["named"]})
 	# The hidden pocket: the first valve or cracked_wall that seals a cache (the stage 1 draft's
 	# gallery_valve shape), else the first valve or cracked_wall.
 	var hidden := _hidden_row(park)
@@ -1300,7 +1364,7 @@ static func pockets(graph, park: Dictionary, rows_only := false) -> Dictionary:
 		row["sight_ok"] = graph.node_flags[door] & ParkGraph.SIGHT_OK != 0
 		row["flags"] = graph.flag_names(door)
 		forward[row["id"]] = graph.search(PackedInt32Array([door]))
-		row["clear_ring"] = _ring(graph, park, index, door)
+		row["clear_ring"] = _ring(graph, park, index, door, row.get("home", ""))
 
 	var off_line := []
 	for row in rows:
@@ -1327,7 +1391,7 @@ static func pockets(graph, park: Dictionary, rows_only := false) -> Dictionary:
 			breaches.append(_breach(id, "sight", "no clear ray from the door to a line node within %d m" % SIGHT_M))
 		if not row["clear_ring"].is_empty():
 			breaches.append(_breach(id, "clear_ring", "within %d m of the door: %s" % [RING_M, ", ".join(row["clear_ring"])]))
-		if role in ["online", "extra", "event", "skill"]:
+		if role in ["online", "extra", "event", "skill", "crew"]:
 			continue
 		if row["d_spawn"] < DOOR_SPAWN_M:
 			breaches.append(_breach(id, "spawn", "%s m from the spawn, want at least %d" % [_m(row["d_spawn"]), DOOR_SPAWN_M]))
@@ -1486,9 +1550,9 @@ static func _site_routes(park: Dictionary, index, site: String) -> int:
 	return park["park_rows"][index.row_index[site]]["routes"].size()
 
 
-# What stands within RING_M of the door by path, either way: home sites, destructive event
-# sites, hazard contraptions.
-static func _ring(graph, park: Dictionary, index, door: int) -> PackedStringArray:
+# What stands within RING_M of the door by path, either way: homes (at their post, else anywhere on
+# their site), destructive event sites, hazard contraptions. A door's own crew does not count.
+static func _ring(graph, park: Dictionary, index, door: int, own_home := "") -> PackedStringArray:
 	var out_d: PackedFloat32Array = graph.search(PackedInt32Array([door]), false, RING_M)
 	var in_d: PackedFloat32Array = graph.search(PackedInt32Array([door]), true, RING_M)
 	var near := func(nodes: PackedInt32Array) -> bool:
@@ -1498,7 +1562,13 @@ static func _ring(graph, park: Dictionary, index, door: int) -> PackedStringArra
 		return false
 	var hits := PackedStringArray()
 	for home in park["home_rows"]:
-		if near.call(index.row_nodes(String(home["site"]))):
+		if String(home["id"]) == own_home:
+			continue
+		var post: Dictionary = home.get("post", {})
+		var stands: PackedInt32Array = index.row_nodes(String(home["site"]))
+		if post.has("at"):
+			stands = PackedInt32Array([index.door(post["at"], String(home["site"]))])
+		if near.call(stands):
 			hits.append("home %s (site %s)" % [home["id"], home["site"]])
 	for event in park["event_rows"]:
 		if DESTRUCTIVE_EVENTS.has(event["kind"]) and near.call(index.row_nodes(String(event["site"]))):
