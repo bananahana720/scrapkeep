@@ -10,6 +10,7 @@ const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
 const T := preload("res://tests/support/t.gd")
 
 const WARM_FRAMES := 6000
@@ -124,12 +125,15 @@ func _slab_burst(id: String) -> Shader:
 func _puffs() -> void:
 	var works: Array = game.world.contraptions.values().filter(func(one) -> bool: return one != null)
 	t.check("a park with steam stands", not works.is_empty())
+	var ahead := Contraptions.steam_view()
+	var drawn_ahead := ahead.material_override
+	ahead.free()
 	for one in works:
 		var before: Array = one.find_children("*", "MeshInstance3D", false, false)
 		one.steam(one.global_position)
 		for view: MeshInstance3D in one.find_children("*", "MeshInstance3D", false, false):
 			if view not in before:
-				t.check("a steam puff wears only kept paint", PaintKeep.holds(view.material_override))
+				t.check("a steam puff wears the paint that was drawn ahead", view.material_override == drawn_ahead)
 
 
 func _machine(kind: String) -> void:

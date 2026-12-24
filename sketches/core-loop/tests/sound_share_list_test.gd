@@ -67,7 +67,6 @@ const SHARED := {
 	"valve_womp_hiss": {"count": 3, "why": "pressure let out: a valve, a tank and a burning cinder"},
 	"ride_ledge_scuff": {"count": 2, "why": "the ball scraping along or into something that carries it: a ledge and a net"},
 	"chain_crash": {"count": 3, "why": "what hung on a chain comes down: the hoist's rope, the Mind's weight and a rake's load"},
-	"armor_deflect": {"count": 2, "why": "a blow that took nothing: the armour stopped it, or it slid off a fast ball"},
 	"rarity_bell": {"count": 2, "why": "a rare reward and a payoff: both the rarity bell"},
 }
 

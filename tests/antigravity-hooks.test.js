@@ -337,6 +337,33 @@ test("defaultInspectProjectGodot fast-paths clean project.godot without spawning
   }
 });
 
+test("denies looking into the folders above the saves on Linux and macOS, and leaves engine builds and templates open", () => {
+  const decide = (cmd) =>
+    evaluateHook({ toolCall: { name: "run_command", args: { CommandLine: cmd } }, cwd: root })
+      .decision;
+  for (const cmd of [
+    "ls -la ~/.local/share/godot/app_userdata",
+    "ls ~/.local/share/godot/app_userdata/",
+    "ls ~/.local/share/godot",
+    "find /home/someone/.local/share/godot/ -newer x",
+    "ls ~/.local/share/godot/*",
+    "ls ~/.local/share/godot/app_*/core-loop",
+    "for r in ~/.local/share/godot/app_userdata ~/.local/share; do find $r -maxdepth 3; done",
+    "ssh mac 'ls -la ~/Library/Application\\ Support/Godot/app_userdata 2>&1 | head'",
+    'ls "$HOME/Library/Application Support/Godot"',
+  ]) {
+    assert.equal(decide(cmd), "deny", `Expected deny for: ${cmd}`);
+  }
+  for (const cmd of [
+    "ls ~/.local/share/godot/export_templates",
+    "~/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64 --version",
+    "ls artifacts/local/home/.local/share/godot/app_userdata",
+    'ls "artifacts/local/state/Library/Application Support/Godot"',
+  ]) {
+    assert.notEqual(decide(cmd), "deny", `Expected no deny for: ${cmd}`);
+  }
+});
+
 test("denies macOS live Godot save paths while allowing scratch macOS save paths under artifacts/local/", () => {
   for (const cmd of [
     'rm -rf "$HOME/Library/Application Support/Godot/app_userdata/core-loop/save.json"',
@@ -371,7 +398,7 @@ test("denies macOS live Godot save paths while allowing scratch macOS save paths
 
   for (const safeCmd of [
     'cat "artifacts/local/godot-home/Library/Application Support/Godot/app_userdata/core-loop/profile.json"',
-    "ls '/repo/artifacts/local/home/Library/Application Support/Godot/app_userdata/core-loop'",
+    "ls '/repo/artifacts/local/state/Library/Application Support/Godot/app_userdata/core-loop'",
   ]) {
     const allowed = runHookCli({
       toolCall: { name: "run_command", args: { CommandLine: safeCmd } },
@@ -385,7 +412,7 @@ test("denies macOS live Godot save paths while allowing scratch macOS save paths
       root,
       "artifacts/local/godot-home/Library/Application Support/Godot/app_userdata/core-loop/profile.json",
     ),
-    "artifacts/local/home/Library/Application Support/Godot/app_userdata/core-loop/settings.cfg",
+    "artifacts/local/state/Library/Application Support/Godot/app_userdata/core-loop/settings.cfg",
   ]) {
     const allowed = runHookCli({
       toolCall: { name: "edit_file", args: { Path: scratchPath } },

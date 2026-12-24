@@ -68,7 +68,7 @@ const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"rock_grind_dust_hiss",
 	"sluice_valve_warning", "hour_bell_tap", "hour_bell"]
-const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_reclaim", "scrap_tick", "cog_tick", "part_get", "core_socket", "found_chime", "gate_through",
+const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_reclaim", "reclaim_tick", "scrap_tick", "cog_tick", "part_get", "core_socket", "found_chime", "gate_through",
 	"rivet_line_punch", "rivet_line_arrive",
 	"grapple_clink", "grapple_release", "pylon_plant", "beacon_hum", 
 	"enemy_arrive", "element_resolved", "ice_form", "vault_rise", "synergy_hit",
@@ -83,7 +83,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"core_slam", "ultimate_land", "kest_demo_knock", "rivet_skid_plate",
 	"active_cutting_torch", "active_magnet_sling", "bat_return_clang",
 	"foley_w3_valve", "foley_w3_gate", "foley_w3_contraption",
-	"sluice_siren_two_tone", "ride_cable_clink", "steam_whistle_rise", "reactor_vent_sine_plume",
+	"sluice_siren_two_tone", "ride_cable_clink", "cable_click", "steam_whistle_rise", "reactor_vent_sine_plume",
 	"lounge_flip", "bay_bell_ring", "hour_bell", "hour_bell_tap", "hour_bell_cracked", "marble_tick_ladder", "lap_start_tick", "lap_done_beeps", "menu_move", "menu_confirm", "menu_back",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
@@ -101,13 +101,15 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 	"tick_kest_62", "tick_kest_57", "tick_kest_53", "raid_kest_stinger", "raid_kest_boom", "raid_kest_roll"]
 
 const TRIM_DB := {
+	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -6.0, "land_tap": -7.0,
+	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
 	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -7.0, "grapple_release": -11.0,
 	"core_slam": -1.0, "ultimate_land": -1.0, "kest_demo_knock": -4.0, "rivet_skid_plate": -4.0,
 	"grown_sub": -4.0, "grown_crack": -7.0, "grown_tail": -10.0, "grown_rattle": -11.0,
 	"pylon_plant": -3.0, "pylon_eject": -4.0, "enemy_arrive": -9.0, "hit_thwack": -1.0,
-	"weapon_zap": -9.0, "special_fire": -4.0, "kill_pop": -5.0, "hurt": -3.0,
+	"weapon_zap": -9.0, "special_fire": -4.0, "kill_pop": -5.0, "hurt": -5.0, "hurt_little": 0.0, "blow_slid": -9.0,
 	"death": -3.0, "scrap_tick": -10.0, "cog_tick": -10.0, "part_get": -3.0, "beacon_hum": -12.0,
 	"gate_through": -3.0, "launch_roar": -2.0, "event_start": -3.0, "event_end": -6.0,
 	"klaxon": -3.0, "stinger_run": -3.0, "stinger_stage": -4.0, "stinger_clear": -2.0,
@@ -121,7 +123,7 @@ const TRIM_DB := {
 	"womp": -8.0, "valve_womp_hiss": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
-	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -7.0, "threat_tear": -7.0, "stop_rev": -5.0,
+	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -5.0, "threat_tear": -8.5, "stop_rev": -5.0,
 	"warn_burrow": -7.0, "warn_bore": -7.0, "warn_lure": -7.0,
 	"warn_cut": -7.0, "warn_winch": -7.0, "warn_dive": -7.0,
 	"warn_tether": -7.0, "warn_flap": -7.0, "warn_reel": -7.0,
@@ -685,7 +687,7 @@ const FILE_SOUNDS := {
 	"prop_crew_strain": "foley/prop_crew_strain.wav", "prop_crew_collapse": "foley/prop_crew_collapse.wav",
 	"ballast_brace_tell": "foley/ballast_brace_tell.wav", "ballast_brace_slam": "foley/ballast_brace_slam.wav",
 	"gap_net_charge_tell": "foley/gap_net_charge_tell.wav", "gap_net_charge_live": "foley/gap_net_charge_live.wav",
-	"ring_out_fall": "foley/ring_out_fall.wav", "hurt": "foley/hurt.wav", "warden_wrong_way": "foley/warden_wrong_way.wav",
+	"ring_out_fall": "foley/ring_out_fall.wav", "hurt": "foley/hurt.wav", "hurt_little": "foley/hurt_little.wav", "blow_slid": "foley/blow_slid.wav", "warden_wrong_way": "foley/warden_wrong_way.wav",
 	"bomb_blast_1": "foley/bomb_blast_1.wav", "bomb_blast_2": "foley/bomb_blast_2.wav", "bomb_blast_3": "foley/bomb_blast_3.wav",
 	"blow_taken_1": "foley/blow_taken_1.wav", "blow_taken_2": "foley/blow_taken_2.wav",
 	"hoist_nudge": "foley/hoist_nudge.wav", "hoist_prop_out": "foley/hoist_prop_out.wav",
@@ -778,12 +780,12 @@ static func _pcm16(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
 const LOOPED := ["line_hum", "panel_cache", "find_drip", "find_radio", "find_patch",
 	"foreman_presence", "dispatcher_presence", "splitter_presence", "linker_presence"]
 
-static func _baked_name(id: String) -> String:
+static func baked_name(id: String) -> String:
 	return id.replace(":", "__").replace("/", "__")
 
 
 static func _baked_path(id: String, step := Harmony.STEP, shift := 0, theme := 0) -> String:
-	var safe := _baked_name(id)
+	var safe := baked_name(id)
 	if _plain(id, step, shift, theme):
 		return BAKED_DIR + safe + ".wav"
 	if file_backed(id) and shift == 0:
@@ -869,12 +871,7 @@ static func samples(id: String) -> PackedFloat32Array:
 		var shared := "%s@file@0" % id
 		if _cache_has(_samples, shared) and _event_wave(id) != null:
 			return _cache_put(_samples, id, _cache_get(_samples, shared))
-	var prev_sfx: Variant = _push_bake_ctx(Harmony.STEP, 0, 0)
-	var prev_synth: Variant = Synth.push_score_ctx(Harmony.STEP, 0)
-	var buf := Synth.normalize(_bake(id), 0.9)
-	Synth.pop_score_ctx(prev_synth)
-	_pop_bake_ctx(prev_sfx)
-	return _cache_put(_samples, id, buf)
+	return _cache_put(_samples, id, from_source(id))
 
 
 static func samples_at(id: String, step: int, shift := 0, theme := 0) -> PackedFloat32Array:
@@ -901,13 +898,18 @@ static func samples_at(id: String, step: int, shift := 0, theme := 0) -> PackedF
 				_cache_put(_samples, shared, Synth.normalize(recorded, 0.9))
 		if _cache_has(_samples, shared):
 			return _cache_put(_samples, key, _cache_get(_samples, shared))
+	return _cache_put(_samples, key, from_source(id, step, shift, theme))
+
+
+# What the recording or the recipe gives today, whatever lies baked or cached. The game loads the baked copy.
+static func from_source(id: String, step := Harmony.STEP, shift := 0, theme := 0) -> PackedFloat32Array:
 	var step_now := step if _gridded(id) else Harmony.STEP
 	var prev_sfx: Variant = _push_bake_ctx(step_now, shift, theme)
 	var prev_synth: Variant = Synth.push_score_ctx(step_now, shift)
-	var baked := Synth.normalize(_bake(id), 0.9)
+	var buf := Synth.normalize(_bake(id), 0.9)
 	Synth.pop_score_ctx(prev_synth)
 	_pop_bake_ctx(prev_sfx)
-	return _cache_put(_samples, key, baked)
+	return buf
 
 
 static func baked_at(id: String, step: int, shift := 0, theme := 0) -> bool:
@@ -1065,6 +1067,33 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return clunk()
 		"smash_whistle":
 			return _mix([[_tone(0.55, 700.0, 2400.0, "sine", 2.5), 0, 1.0], [_noise(0.55, 1500.0, 4800.0, 3.0, 0.05), 0, 0.35]])
+		# The thin sounds of a fight (mix_rows.gd FIGHT_PARTS): nothing below the tune's band, nothing that rings.
+		"hit_tick":
+			return _mix([[_noise(0.035, 5200.0, 3200.0, 120.0, 0.0008), 0, 1.0], [_fm(0.03, 3400.0, 1.41, 1.5, 130.0), 0, 0.3]])
+		"timber_crack":
+			return _mix([[_fm(0.12, 820.0, 1.4, 2.2, 30.0, -4.0), 0, 1.0], [_noise(0.07, 2300.0, 1100.0, 42.0, 0.0008), 0, 1.3],
+				[_noise(0.06, 2000.0, 1200.0, 55.0, 0.0008), Synth.seconds(0.05), 0.9], [_noise(0.06, 1800.0, 1000.0, 60.0, 0.0008), Synth.seconds(0.115), 0.6]], true)
+		"ball_blow":
+			return _mix([[_tone(0.08, 215.0, 150.0, "sine", 32.0), 0, 1.0], [_tone(0.07, 400.0, 290.0, "sine", 30.0), 0, 0.35],
+				[_noise(0.06, 1300.0, 700.0, 48.0, 0.0008), 0, 0.7]], true)
+		"kill_crack":
+			return _mix([[_fm(0.09, 1250.0, 1.41, 2.2, 38.0), 0, 1.0], [_noise(0.07, 2200.0, 1300.0, 45.0, 0.0008), 0, 1.4],
+				[_tone(0.09, 330.0, 170.0, "sine", 30.0), 0, 0.5]], true)
+		"reclaim_tick":
+			return _mix([[_fm(0.07, _hz(98), 2.76, 1.0, 48.0), 0, 1.0], [_noise(0.01, 6000.0, 6000.0, 300.0), 0, 0.2]])
+		"shot_click":
+			return _mix([[_noise(0.03, 5600.0, 3600.0, 160.0, 0.0008), 0, 1.0]])
+		"cable_click":
+			return _mix([[_fm(0.05, _hz(103), 2.76, 1.3, 75.0), 0, 1.0], [_noise(0.012, 6000.0, 4800.0, 260.0), 0, 0.4]])
+		"near_air":
+			return _mix([[_noise(0.11, 3200.0, 5200.0, 26.0, 0.016), 0, 1.0]])
+		"boost_air":
+			return _mix([[_noise(0.2, 2400.0, 4200.0, 15.0, 0.03), 0, 1.0]])
+		"smash_breath":
+			return _mix([[_noise(0.09, 3400.0, 3400.0, 38.0, 0.012), 0, 1.0]])
+		# The ball touches down: a dry tap, the lows belong to a slam.
+		"land_tap":
+			return _mix([[_noise(0.05, 900.0, 500.0, 70.0), 0, 0.7], [_tone(0.07, 460.0, 330.0, "sine", 55.0), 0, 1.0]])
 		"dock_click":
 			return _mix([[_noise(0.012, 3800.0, 2600.0, 260.0), 0, 0.8], [_tone(0.07, 600.0, 420.0, "square_dark", 55.0), 0, 1.0]])
 		"line_zip":
@@ -2291,13 +2320,13 @@ static func _threat_tick() -> PackedFloat32Array:
 	var at := 0.0
 	var gap := 0.1
 	for i in 7:
-		parts.append([_noise(0.025, 4200.0, 2800.0, 150.0), Synth.seconds(at), 0.55 + 0.05 * i])
-		parts.append([_tone(0.03, _hz(63), _hz(63), "square_dark", 90.0), Synth.seconds(at), 0.35])
+		parts.append([_noise(0.035, 2300.0, 1700.0, 90.0), Synth.seconds(at), 0.6 + 0.06 * i])
+		parts.append([_tone(0.04, _hz(87), _hz(87), "sine", 60.0), Synth.seconds(at), 0.6 + 0.06 * i])
+		parts.append([_tone(0.03, _hz(63), _hz(63), "square_dark", 90.0), Synth.seconds(at), 0.3])
 		at += gap
 		gap *= 0.88
-	parts.append([_fm(0.4, _hz(75), 1.41, 3.0, 9.0), Synth.seconds(at), 1.0])
-	parts.append([_noise(0.06, 5000.0, 3000.0, 60.0), Synth.seconds(at), 0.5])
-	return _mix(parts)
+	parts.append([_noise(0.2, 2300.0, 1400.0, 20.0), Synth.seconds(at), 0.7])
+	return _mix(parts, true)
 
 
 static func _threat_whoosh() -> PackedFloat32Array:
@@ -2314,14 +2343,33 @@ static func _threat_whistle() -> PackedFloat32Array:
 
 
 const THREAT_HUM_HOLD := 3.0
+# In full until the player has heard it, then further back until the blow.
+const THREAT_HUM_FULL_S := 0.4
+const THREAT_HUM_SETTLED_S := 0.55
+const THREAT_HUM_TAIL := 0.38
+const THREAT_HUM_FLOOR_HZ := 170.0
 
 static func _threat_hum() -> PackedFloat32Array:
-	return _mix([[_tone(THREAT_HUM_HOLD, _hz(44), _hz(44), "saw_dark", 0.15), 0, 0.8],
+	var buf := _mix([[_tone(THREAT_HUM_HOLD, _hz(44), _hz(44), "saw_dark", 0.15), 0, 0.8],
 		[_tone(THREAT_HUM_HOLD, _hz(56), _hz(56), "square_dark", 0.2), 0, 0.5]], true)
+	for i in buf.size():
+		buf[i] *= lerpf(1.0, THREAT_HUM_TAIL, smoothstep(THREAT_HUM_FULL_S, THREAT_HUM_SETTLED_S, i * Synth.INV_RATE))
+	return Synth.declick(_mix([[_off_the_bass(_off_the_bass(buf, THREAT_HUM_FLOOR_HZ), THREAT_HUM_FLOOR_HZ), 0, 1.0]]), 0, 9600)
+
+
+# Takes a sound out of the band's bass, softly below `hz`.
+static func _off_the_bass(buf: PackedFloat32Array, hz: float) -> PackedFloat32Array:
+	var step := TAU * hz * Synth.INV_RATE
+	var follow := step / (step + 1.0)
+	var low := 0.0
+	for i in buf.size():
+		low += (buf[i] - low) * follow
+		buf[i] -= low
+	return buf
 
 
 static func _threat_tear() -> PackedFloat32Array:
-	return _mix([[_noise(0.18, 1800.0, 5200.0, 10.0), 0, 0.9], [_tone(0.18, _hz(56), _hz(51), "saw", 12.0), 0, 0.6]], true)
+	return _mix([[_noise(0.18, 1800.0, 5200.0, 10.0), 0, 0.9], [_tone(0.18, _hz(56), _hz(51), "saw", 12.0), 0, 0.21]], true)
 
 
 # An engine winding up: uneven firing strokes and exhaust noise that climb in
@@ -2396,9 +2444,9 @@ static func _warn_tether() -> PackedFloat32Array:
 
 
 static func _warn_flap() -> PackedFloat32Array:
-	return _mix([[_tone(0.42, _hz(51), _hz(56), "saw_dark", 2.5), 0, 0.7],
+	return _cut(_mix([[_tone(0.42, _hz(51), _hz(56), "saw_dark", 2.5), 0, 0.7],
 		[_fm(0.42, _hz(63), 2.1, 1.5, 3.0, 5.0), 0, 0.35],
-		[_noise(0.4, 600.0, 1600.0, 3.0, 0.12), Synth.seconds(0.05), 0.6]])
+		[_noise(0.4, 600.0, 1600.0, 3.0, 0.12), Synth.seconds(0.05), 0.6]]), 0.45, 6000)
 
 
 static func _warn_reel() -> PackedFloat32Array:
@@ -2947,8 +2995,9 @@ static func _heat_kettle() -> PackedFloat32Array:
 	var n := Synth.seconds(2.0)
 	var whistle := _tone(2.0, _hz(86), _hz(92), "sine", 0.0)
 	var breath := _noise(2.0, 5200.0, 7400.0, 0.0, 0.3)
+	# Quiet beside the tune until the last moments, then up to full heat.
 	for i in n:
-		var swell := 0.25 + 0.75 * float(i) / n
+		var swell := lerpf(0.12, 1.0, smoothstep(1.4, 2.0, i * Synth.INV_RATE))
 		whistle[i] *= swell
 		breath[i] *= swell
 	return _mix([[whistle, 0, 0.8], [breath, 0, 0.18]])
@@ -3764,10 +3813,13 @@ static func _world1_recipe(id: String) -> PackedFloat32Array:
 				[_letter(PURE, 81, step_s * 0.7, 0.0), Synth.seconds(step_s), 0.9],
 				[_letter(PURE, 86, step_s * 1.4, 0.0), Synth.seconds(step_s * 2.0), 0.75]])
 		"sluice_valve_warning":
-			return _mix([[_noise(0.025, 3200.0, 1800.0, 110.0, 0.002), 0, 0.55],
-				[_noise(0.025, 3600.0, 2000.0, 110.0, 0.002), Synth.seconds(0.08), 0.55],
-				[_noise(0.7, 1600.0, 3200.0, 2.2, 0.08), Synth.seconds(0.04), 0.35],
-				[_pure_fall(0.72, 80, 75, 1.9, 6.0, 0.18), Synth.seconds(0.06), 1.0]])
+			return _mix([[_noise(0.025, 2000.0, 1300.0, 110.0, 0.002), 0, 0.55],
+				# Two turns of a valve with a gap between them, where a shell is one long breath.
+				[_pure_fall(0.15, 80, 80, 8.0), Synth.seconds(0.03), 1.0],
+				[_noise(0.12, 1100.0, 1500.0, 14.0, 0.01), Synth.seconds(0.03), 0.3],
+				[_noise(0.025, 2000.0, 1300.0, 110.0, 0.002), Synth.seconds(0.33), 0.55],
+				[_noise(0.2, 1100.0, 1500.0, 9.0, 0.01), Synth.seconds(0.35), 0.3],
+				[_pure_fall(0.26, 75, 75, 6.0), Synth.seconds(0.35), 1.0]])
 		"sluice_valve_open":
 			return _mix([[_fm(0.09, 340.0, 2.7, 3.0, 28.0), 0, 0.75],
 				[_tone(0.28, 95.0, 40.0, "sine", 9.5), 0, 0.95],

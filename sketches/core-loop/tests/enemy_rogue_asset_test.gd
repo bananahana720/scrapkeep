@@ -8,6 +8,9 @@ const Scrap := preload("res://src/combat/rival_scrap.gd")
 # What a rival wears over its body and loses piece by piece: each piece is drawn on its own.
 const WORN_DRAWS := 10
 const WORN_VERTICES := 1500
+# The gate crane's warning lamp is a model of its own: its paint and its glass.
+const LAMP := "CraneLamp"
+const LAMP_TRIS := 3500
 
 # The three rogue GLBs (assets/models/rogues, PR #388) as the live game assembles them: each
 # spawn renders its sculpted body in the shared enemy budget with no primitive or stamp left,
@@ -121,9 +124,17 @@ func _assembly(rogue, kind: String) -> void:
 	var draws := 0
 	var worn := [0, 0]
 	var primitive := false
+	var lamps := 0
 	for child in rogue.find_children("*", "MeshInstance3D", true, false):
 		var mi := child as MeshInstance3D
 		primitive = primitive or mi.mesh is PrimitiveMesh
+		if mi.name == LAMP:
+			lamps += 1
+			var lamp_tris := 0
+			for s in mi.mesh.get_surface_count():
+				lamp_tris += (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			_check(mi.mesh.get_surface_count() == 2 and lamp_tris <= LAMP_TRIS, "%s: its lamp is paint and glass, %d T" % [kind, lamp_tris])
+			continue
 		if rogue is Rival and rogue.wears(mi):
 			worn[0] += 1
 			worn[1] += (mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
@@ -136,6 +147,7 @@ func _assembly(rogue, kind: String) -> void:
 			draws += 1
 	print("%s live: %d T / %d V / %d D, and %d pieces worn with %d V" % [kind, tris, vertices, draws, worn[0], worn[1]])
 	_check(worn[0] <= WORN_DRAWS and worn[1] <= WORN_VERTICES, kind + " wears few and plain pieces")
+	_check(lamps == (1 if kind == "rogue_crane" else 0), kind + " has a warning lamp if it is the crane")
 	_check(rogue._rig != null, kind + " loads its GLB")
 	_check(tris > 0 and tris <= 8800 and vertices <= 4900 and draws == 3, kind + " fits the shared enemy budget")
 	_check(not primitive and rogue.find_children("*", "Label3D", true, false).is_empty(),
