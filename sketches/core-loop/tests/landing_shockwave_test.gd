@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 # A landing's shockwave strikes every body in reach, the one the ball landed on included.
 #   harpoon smash    the landed chaser and a chaser beside it each take the SLAM strike
@@ -123,7 +124,10 @@ func _smash_on_chaser() -> void:
 	var at := _ground(30.0)
 	var chaser := _still("chaser", at)
 	var beside := _still("chaser", at + BESIDE)
+	# The landed chaser has to live through the contact to take the shockwave.
+	Roster.ROWS["chaser"]["outlasts_fast_ram"] = true
 	await _smash(chaser, chaser.global_position)
+	Roster.ROWS["chaser"].erase("outlasts_fast_ram")
 	_report("chaser smash landed", _smashed == 1, "%d smashes on the chaser" % _smashed)
 	_report("landed chaser shocked", "slam" in _kinds(chaser),
 		"the landed chaser took %s" % [_kinds(chaser)])

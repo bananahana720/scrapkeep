@@ -70,6 +70,8 @@ func _physics_process(delta: float) -> bool:
 				_report("brace ends", absf(_clock - _hand.BRACE) < 0.1 and _hand.plating_for("ram", "") == _hand.plating
 						and _hand.weak_points().is_empty(),
 					"the brace lasted %.2f s, then ram meets the plating again" % _clock)
+				# The first strike has pushed the ball, maybe out of the hand's reach.
+				_place_ball()
 				_feed("weapon", 30)
 				_hand._rest = 0.2
 				_step = 3
@@ -109,10 +111,17 @@ func _setup() -> void:
 		_lane_with_quote = _hand != null and is_instance_valid(_hand) and _hand.telegraph() != null)
 
 
+func _place_ball() -> Vector3:
+	var terrain = _game.ctx.terrain
+	var spawn: Vector3 = terrain.spawn_point(1)
+	var ball: Vector3 = terrain.drop_point(spawn.x, spawn.z, 1.05)
+	_game.player.reset_to(ball)
+	return ball
+
+
 func _spawn_hand() -> Node3D:
 	var ctx = _game.ctx
-	var ball: Vector3 = ctx.terrain.drop_point(ctx.terrain.spawn_point(1).x, ctx.terrain.spawn_point(1).z, 1.05)
-	_game.player.reset_to(ball)
+	var ball := _place_ball()
 	_game.run.set_max_hp(99999.0)
 	var at: Vector3 = ball + Vector3(11.0, 0.0, 4.0)
 	var hand: Node3D = ctx.spawner.spawn_enemy("mind_hand", ctx.terrain.drop_point(at.x, at.z, 1.9))

@@ -76,7 +76,8 @@ func _check(game, kind: String, incoming: Vector3, normal: Vector3, approach: fl
 	checked += 1
 
 
-# Start rolling away. On the far side of a blink, that old velocity points into the hull.
+# Start rolling away. On the far side of a blink, that old velocity points into the hull. The ball is
+# on its way out there, so it rams nothing: no guard damage, no crack, and it leaves at its own speed.
 func _blink_contact(game, near_side: bool, hz: int, open_core := false) -> void:
 	game.flow.enter_stage(5, Vector3.ZERO, false)
 	var w = game.flow.warden
@@ -113,18 +114,27 @@ func _blink_contact(game, near_side: bool, hz: int, open_core := false) -> void:
 		label += " at the open core"
 		w.apply_posture_hit({"gain": 100.0})
 		t.check(label + " starts open and intact", w.staggered() and not w.chunk_cracked())
+	var guard: float = w.posture()
+	var touched := {}
 	input.press = {"movement_pressed": true}
 	for i in 9:
 		await physics_frame
+		if touched.is_empty() and not blink.is_empty() and p.touches(w):
+			touched.step = Engine.get_physics_frames()
+			touched.exit = p.state.velocity
 		if not hit.is_empty():
 			break
 	game.events.blink_used.disconnect(moved)
 	game.events.enemy_struck.disconnect(scored)
 	var landed: bool = not blink.is_empty() and blink.from > 0.0 and (blink.to > 0.0 if near_side else blink.to < 0.0)
-	t.check(label + " landed at the hull", landed and not hit.is_empty(), str(blink, hit))
-	if hit.is_empty() or not landed:
+	var met: Dictionary = hit if near_side else touched
+	t.check(label + " landed at the hull", landed and not met.is_empty(), str(blink, met))
+	if met.is_empty() or not landed:
 		return
-	t.check(label + " contacted within two ticks", hit.step >= blink.step and hit.step <= blink.step + 2)
+	t.check(label + " contacted within two ticks", met.step >= blink.step and met.step <= blink.step + 2)
+	if not near_side:
+		t.check(label + " rams nothing on the way out", hit.is_empty(), str(hit))
+		t.check(label + " kept the exit speed", touched.exit.z < -15.0, str(touched))
 	if open_core:
 		t.eq(label + " only the inward ram cracks the core", w.chunk_cracked(), near_side)
 		t.eq(label + " no chunk lost on a first ordinary ram", w.chunks_left(), 4)
@@ -132,8 +142,7 @@ func _blink_contact(game, near_side: bool, hz: int, open_core := false) -> void:
 		t.check(label + " struck and rebounded", hit.exit.z > 0.0, str(hit))
 		t.near(label + " opened the guard", hit.gain, 100.0, 0.001)
 	else:
-		t.near(label + " cannot earn guard damage on the way out", hit.gain, 0.0, 0.001)
-		t.check(label + " kept the exit speed", hit.body.z < 0.0 and hit.exit.is_equal_approx(hit.body), str(hit))
+		t.check(label + " cannot earn guard damage on the way out", w.posture() <= guard + 0.001, "%.2f to %.2f" % [guard, w.posture()])
 	var reset_velocity := Vector3.RIGHT * 4.0
 	p.reset_to(w.home + Vector3.UP * 12.0, reset_velocity)
 	t.check(label + " reset starts a fresh approach", p.pre_contact_velocity(Vector3.FORWARD).is_equal_approx(reset_velocity))

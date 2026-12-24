@@ -304,10 +304,17 @@ func _run_all() -> void:
 	var boss_retirements_before: int = int(_combat.delivered_damage()["retirements"].get("boss", 0))
 	var catches := 0
 	while boss.state_name() == "eject" and catches < 12:
-		# Only a ball that touches him catches him, so it rests on him for two frames first.
+		# _let_pass moved him a long way inside one step, and a body set down like that passes through
+		# the ball until the step after.
+		await physics_frame
+		await physics_frame
+		# Only a ball that touches him catches him. The blow falls as it first does, before his own step
+		# sees the touch and catches him without one.
 		Harness.put_ball(_game, boss.scooter.global_position + Vector3.UP * 1.8)
-		await physics_frame
-		await physics_frame
+		for wait in 6:
+			await physics_frame
+			if ctx.player.touches(boss.scooter):
+				break
 		_combat.strike(boss.scooter, "ram", 50.0)
 		catches += 1
 		if boss.state_name() == "eject":

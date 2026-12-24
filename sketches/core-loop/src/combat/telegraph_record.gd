@@ -24,6 +24,8 @@ const CLIP_SPECIAL_WINDOWS := {
 # the mark is gone and nothing hurts any more.
 const CLIP_TIMING_OVERRIDES := {
 	"lobber": {"windup": 1.3, "attack": 0.45},
+	"line_cutter": {"windup": 0.75},
+	"kite_drone": {"windup": 0.8},
 	"plated_brute": {"attack": 0.35},
 	"ballast_heavy": {"attack": 0.35},
 	"prop_crew": {"attack": 0.3},
@@ -37,6 +39,8 @@ const CLIP_TIMING_OVERRIDES := {
 	"anchor_crew": {"attack": CLIP_ATTACK_CAP},
 }
 
+# The shortest warning a park machine gives: a ball at cruise covers 12 m in it.
+const SHORT_WARN := 0.9
 const RECOVERY := 0.75
 const REACTION_FLOOR := 0.4
 const OVERLAP_FLOOR := 0.95
@@ -88,11 +92,11 @@ const ROWS := {
 		"recovery_before": 0.0, "reason": "A breach that no knock interrupts: the lowering bit is the only answer window."},
 	"E21": {"kind": "lamp_swarm", "pre_shoot": 0.9, "cooldown": 2.75, "radius": 9.0, "length": 0.0, "marker": "circle", "band": "area_burst",
 		"recovery_before": 0.0, "reason": "A wave, not a burst: the front leaves after 0.9 s and runs outward, so a ball farther out has longer still."},
-	"E22": {"kind": "line_cutter", "pre_shoot": 0.75, "cooldown": 2.25, "radius": 2.6, "length": 0.0, "marker": "circle", "band": "projectile",
+	"E22": {"kind": "line_cutter", "pre_shoot": SHORT_WARN, "cooldown": 2.25, "radius": 2.6, "length": 0.0, "marker": "circle", "band": "projectile",
 		"recovery_before": 0.0, "reason": "A thrown cutter: after the 0.75 s cock it still flies 1.1 s to its committed ring, so the ring stands 1.85 s before a cut."},
 	"E23": {"kind": "anchor_crew", "pre_shoot": 1.0, "cooldown": 2.75, "radius": 1.2, "length": 18.0, "marker": "line", "band": "ray",
 		"recovery_before": 0.0, "reason": ""},
-	"E24": {"kind": "kite_drone", "pre_shoot": 0.8, "cooldown": 2.25, "radius": 2.4, "length": 0.0, "marker": "circle", "band": "area_burst",
+	"E24": {"kind": "kite_drone", "pre_shoot": SHORT_WARN, "cooldown": 2.25, "radius": 2.4, "length": 0.0, "marker": "circle", "band": "area_burst",
 		"recovery_before": 0.0, "reason": "A dive that no knock interrupts: the mark lamp paints the spot 0.8 s before the 0.7 s dive."},
 	"E25": {"kind": "splitter_pod", "pre_shoot": 1.0, "cooldown": 1.85, "radius": 4.5, "length": 0.0, "marker": "circle", "band": "area_burst",
 		"recovery_before": 0.0, "reason": "A fuse, not a burst: the full second is the time to roll out of the ring; the spent husk sits out its recovery and crumbles, so the cooldown never runs."},

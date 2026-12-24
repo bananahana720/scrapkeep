@@ -142,6 +142,11 @@ func _harder(dial: String) -> float:
 	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage) * float(spec.get("hit_scale", 1.0))
 
 
+# Its blows go where their marks lie, walls or not.
+func stops_at_walls() -> bool:
+	return false
+
+
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float, spec_ref := {}) -> void:
 	kind = "warden"
 	_hero_dress_sig = -1

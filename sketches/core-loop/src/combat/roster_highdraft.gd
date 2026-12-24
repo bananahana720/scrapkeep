@@ -13,7 +13,7 @@ const FITTINGS := {
 }
 
 const ROWS := {
-	"line_cutter": {"faction": "fleet", "role": "punisher", "mechanic": "line_cut", "telegraph": Threat.Type.PROJECTILE, "holds": false,
+	"line_cutter": {"faction": "fleet", "role": "punisher", "mechanic": "line_cut", "telegraph": Threat.Type.PROJECTILE, "holds": false, "volley": true,
 		"work": {"tool": "shears", "spot": 1.95, "cue": "splice", "sound": "field_splice", "alert": 40.0},
 		"breaks": ["glide"], "tag": "", "tests": "air", "script": "res://src/combat/line_cutter.gd", "world": 3,
 		"secondary": "boomerang", "secondary_counter": "rebite_and_bat_ringout",

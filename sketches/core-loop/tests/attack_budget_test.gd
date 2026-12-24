@@ -11,15 +11,18 @@ extends SceneTree
 #   first rest, so the peak lands in the first seconds;
 # - capped, at the late cap (heft class 5 in world 3): the same count never passes the cap
 #   on any tick of any seed; no two distinct threats (a different director pack, or a
-#   different kind in the same pack) start their warnings within AttackBudget.MIN_GAP, while
-#   pack mates of one kind may share a beat (Andrew's "Pack as one"); and the line moves: no unit waits longer than WAIT_LIMIT for a
-#   slot, finished or not.
+#   different kind in the same pack) start their warnings within AttackBudget.MIN_GAP; pack
+#   mates of a kind whose row says "volley" share a beat (Andrew's "Pack as one"), mates of
+#   any other kind take turns and never do; and the line moves: no unit waits longer than
+#   WAIT_LIMIT for a slot, finished or not.
 # Five more seeds run at the early cap (a fresh ball in world 1) with stage 1's packs, so
 # the chaser is in the crowd. The curve itself is
 # checked as data: START at the beginning, never falling, never past LATE.
 # The count is read from each unit's own phase, not from the budget's groups.
 # The Warden and its posture fight are exempt: neither is a counter, and neither names the
 # budget.
+# PLANT --plant-no-volley -> [pack mates of a volley kind share a beat]
+# PLANT --plant-all-volley -> [pack mates that take turns never share a beat]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -27,6 +30,7 @@ const Counter := preload("res://src/combat/counter.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const Director := preload("res://src/world/director.gd")
 const Park := preload("res://src/core/park_defs.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
@@ -53,6 +57,8 @@ const ROLLING_MPS := 14.0
 var _game
 var _test := T.new("attack_budget_test")
 var _ball_at := Vector3.ZERO
+# The volley kinds as the rows have them, before a plant changes the rows.
+var _rows_say: Array = []
 
 
 func _initialize() -> void:
@@ -70,7 +76,16 @@ func late_seeds() -> Array:
 	return range(SEEDS / 2)
 
 
+func _read_rows() -> void:
+	_rows_say = Roster.ROWS.keys().filter(func(kind): return Roster.row(kind).get("volley", false))
+	for plant in [["--plant-no-volley", false], ["--plant-all-volley", true]]:
+		if T.plant_active(plant[0]):
+			for kind in Roster.ROWS:
+				Roster.ROWS[kind].volley = plant[1]
+
+
 func _run() -> void:
+	_read_rows()
 	_structure()
 	_curve()
 	if not await _boot():
@@ -82,7 +97,7 @@ func _run() -> void:
 	var uncapped_peaks: Array = []
 	var capped_peaks: Array = []
 	var gaps: Array = []
-	var joined := 0
+	var joined := {}
 	var violations := 0
 	var waits: Array = []
 	for seed_value in late_seeds():
@@ -91,7 +106,8 @@ func _run() -> void:
 		var shut: Dictionary = await _encounter(seed_value, crowd, true, LATE_HEFT, LATE_WORLD, SECONDS)
 		capped_peaks.append(shut.peak)
 		gaps.append(shut.min_gap)
-		joined += shut.joined
+		for kind in shut.joined:
+			joined[kind] = int(joined.get(kind, 0)) + int(shut.joined[kind])
 		violations += shut.over
 		waits.append(shut.longest_wait)
 		print("seed %d: uncapped peak %d (closest distinct warnings %.2f s), capped peak %d (closest distinct warnings %.2f s), ticks over cap %d, longest wait %.2f s, attacks %d uncapped / %d capped"
@@ -102,7 +118,8 @@ func _run() -> void:
 	_test.check("capped peak reaches the late cap", capped_peaks.max() == late, "capped peaks %s" % [capped_peaks])
 	_test.check("no two distinct packs or kinds warn within the gap", gaps.min() >= AttackBudget.MIN_GAP - 0.5 / BASE_TICKS,
 		"closest distinct warning starts per seed %s, floor %.2f s" % [gaps, AttackBudget.MIN_GAP])
-	_test.check("pack mates share a beat", joined > 0, "%d warnings joined their pack mate's beat" % joined)
+	_test.check("pack mates of a volley kind share a beat", joined.keys().any(func(kind): return kind in _rows_say), "volley kinds %s, joined %s" % [_rows_say, joined])
+	_test.check("pack mates that take turns never share a beat", joined.keys().all(func(kind): return kind in _rows_say), "joined %s" % joined)
 	_test.check("no unit waits past the limit", waits.max() <= WAIT_LIMIT, "longest waits %s, limit %.1f s" % [waits, WAIT_LIMIT])
 	if not 0 in late_seeds():
 		_finish()
@@ -274,7 +291,7 @@ func _encounter(seed_value: int, count: int, budget: bool, heft: int, world: int
 	var was := {}
 	var latest := {}
 	var min_gap := INF
-	var joined := 0
+	var joined := {}
 	var waiting_since := {}
 	var longest := 0.0
 	var ticks := int(seconds * BASE_TICKS)
@@ -300,7 +317,7 @@ func _encounter(seed_value: int, count: int, budget: bool, heft: int, world: int
 					if other != volley:
 						min_gap = minf(min_gap, since)
 					elif since < AttackBudget.MIN_GAP:
-						joined += 1
+						joined[volley[1]] = int(joined.get(volley[1], 0)) + 1
 				latest[volley] = i
 			was[id] = now
 		if live > cap_now:

@@ -389,7 +389,7 @@ func _physics_process(delta: float) -> void:
 	if _overtime_cd <= 0.0 and not _horned:
 		var injured := _injured_ally()
 		if injured != null:
-			if AttackBudget.ask(self, OVERTIME_WARN):
+			if AttackBudget.ask(self, OVERTIME_WARN, true, false):
 				_start_overtime(injured)
 				_draw_tethers()
 				return

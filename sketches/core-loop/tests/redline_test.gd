@@ -195,7 +195,9 @@ func _run() -> void:
 	var before_det := red.detonations
 	await _sim(1.0)
 	_check("a ram at redline detonates", red.detonations == before_det + 1, "detonations %d to %d, value %.1f" % [before_det, red.detonations, red.value])
-	target.queue_free()
+	# A ram this fast breaks a light machine, so it may be gone already.
+	if is_instance_valid(target):
+		target.queue_free()
 
 	# A ram into a body at least the ball's weight rebounds (player_ball _rebound) and still spends.
 	var heavy := _enemy(Vector3(8.0, 0.0, 0.0), HEAVY_KIND)

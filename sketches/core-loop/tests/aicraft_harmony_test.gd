@@ -75,7 +75,8 @@ func _run() -> void:
 		_ribbons_and_stall(hz)
 		_dunk_chain(hz)
 		_harpoon_helpers(hz)
-		await _volley_cap(hz)
+		await _volley_cap(hz, "line_cutter", AttackBudget.MAX_VOLLEY_JOIN)
+		await _volley_cap(hz, "chaser", 1)
 	Engine.physics_ticks_per_second = hz_before
 	await _brute_brace_and_yank()
 	await _lobber_reel_and_bowl()
@@ -130,12 +131,13 @@ func _harpoon_helpers(hz: int) -> void:
 	player.free()
 
 
-func _volley_cap(hz: int) -> void:
+# A kind whose row says "volley" starts together with its mate, any other alone.
+func _volley_cap(hz: int, kind: String, most: int) -> void:
 	AttackBudget.reset_tree(self)
 	await physics_frame
 	var pack: Array[Node3D] = []
 	var s := GDScript.new()
-	s.source_code = "extends Node3D\nvar kind := \"chaser\"\nvar world_root = null\n"
+	s.source_code = "extends Node3D\nvar kind := \"%s\"\nvar world_root = null\n" % kind
 	s.reload()
 	for i in 4:
 		var u := Node3D.new()
@@ -147,8 +149,7 @@ func _volley_cap(hz: int) -> void:
 	for u in pack:
 		if AttackBudget.ask(u):
 			admitted += 1
-	_t.eq("%dHz: same-pack burst caps at MAX_VOLLEY_JOIN (%d)" % [hz, AttackBudget.MAX_VOLLEY_JOIN],
-		admitted, AttackBudget.MAX_VOLLEY_JOIN)
+	_t.eq("%dHz: of a pack of %s, %d start in one beat" % [hz, kind, most], admitted, most)
 	for u in pack:
 		u.free()
 	AttackBudget.reset_tree(self)

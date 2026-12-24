@@ -6,6 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 # The harpoon line (DESIGN-NOTES "Harpoon and winch"), through a real Game, real physics and
 # scripted input:
@@ -345,7 +346,9 @@ func _smash() -> void:
 	_pilot("sable")
 	var kit = _player.kit
 	var chaser := _spawn("chaser", _point(0, -22, 1.5))
-	# A light ball, so the landing wounds the chaser without killing it and the rewind can be read.
+	# A light ball and a chaser a fast ram leaves standing, so the landing wounds it without
+	# killing it and the rewind can be read.
+	Roster.ROWS["chaser"]["outlasts_fast_ram"] = true
 	_combat.heft_override = 0.4
 	await _sim(0.1)
 	var run := await _haul(chaser, _point(0, 0, 1.4))
@@ -361,6 +364,7 @@ func _smash() -> void:
 	_check("rewind starts at the landing", kit.rewind_left > 0.0 and kit.rewind_left <= _game.tuning.f("harpoon_rewind"),
 		"%.2f s of %.1f s left with the chaser alive at %.1f hp" % [kit.rewind_left, _game.tuning.f("harpoon_rewind"), hp_after])
 
+	Roster.ROWS["chaser"].erase("outlasts_fast_ram")
 	_combat.heft_override = 1.0
 	# The spent hook: a press with rewind left fires nothing, and a kill re-seats it at once.
 	_place(_point(0, 0, 1.4))

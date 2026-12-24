@@ -6,10 +6,14 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const Reach := preload("res://src/combat/reach.gd")
+const SightLine := preload("res://src/combat/sight_line.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const PRIORITY := Threat.PRIORITY
 const LIFT := 0.2
 const SECONDARY_TELL_FLOOR := 0.60
+# A blow that stops at walls looks out from this high above its own ground: nearly the ball's top.
+const EYE_M := 1.9
 
 signal went_live
 
@@ -29,6 +33,8 @@ var reach_up := 3.5
 var aerial := false
 # The blow really goes up, so it is not cut off on walls (reach.gd).
 var tall := false
+# It stops at what stands on the ground too: a pillar, a crate, a built wall.
+var walled := false
 var _reach := Reach.new()
 # The floor under the mark as it is. The painter's own is held at the walls, the light's is not.
 var _ground := Callable()
@@ -208,7 +214,16 @@ func contains(point: Vector3) -> bool:
 			return false
 	var ground: float = center.y if aerial else (ground_under(terrain, point) if terrain != null else center.y)
 	var above := point.y - ground
-	return above <= reach_up and above >= (0.0 if aerial else -2.0)
+	return above <= reach_up and above >= (0.0 if aerial else -2.0) and _open_to(point)
+
+
+# Nothing fixed stands between where the blow comes from and the ball there: its middle or its top.
+func _open_to(point: Vector3) -> bool:
+	if not walled or aerial or not is_inside_tree():
+		return true
+	var space := get_world_3d().direct_space_state
+	var eye := center + Vector3.UP * EYE_M
+	return SightLine.clear(space, eye, point) or SightLine.clear(space, eye, point + Vector3.UP * Tuning.RADIUS)
 
 
 func _covers(point: Vector3) -> bool:

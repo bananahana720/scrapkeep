@@ -90,6 +90,8 @@ signal boss_spoke(line_id: String)
 signal quiet_scene(on: bool)
 
 signal enemy_rebounded(enemy: Node3D, speed: float)
+# True while that goes out for a ball that rolled straight on, so nothing sounds or shakes like a bounce.
+var rebound_unfelt := false
 signal enemy_pinned(enemy: Node3D, damage: float)
 signal enemy_ringed_out(kind: String, at: Vector3)
 # A beaten heavy machine has just gone off shift.
@@ -209,6 +211,13 @@ func _init() -> void:
 	lunch_wanted = Signal(self, &"lunch_wanted")
 	add_user_signal("lunch_eaten")
 	lunch_eaten = Signal(self, &"lunch_eaten")
+
+
+# A rebound the ball did not feel, because the body gave way: whatever hangs on a rebound is still paid.
+func emit_unfelt_rebound(enemy: Node3D, speed: float) -> void:
+	rebound_unfelt = true
+	enemy_rebounded.emit(enemy, speed)
+	rebound_unfelt = false
 
 
 static func signal_names() -> PackedStringArray:
