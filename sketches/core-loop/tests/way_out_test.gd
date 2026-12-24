@@ -30,6 +30,7 @@ const PLACES := {
 	"crown": {"stage": 6, "won": "warden", "out": Vector2(0.0, 574.0), "leads": 0.0, "wide": INF, "deep": 0.0,
 		"also": [[-16.0, 10.0, 21.0, ["forward"]], [23.0, 10.0, 21.0, ["forward"]], [23.0, -34.0, 21.0, ["forward"]]]},
 	"brindle": {"stage": 2, "won": "brindle", "leads": 0.0, "wide": INF, "deep": INF},
+	"mind": {"stage": 6, "won": "fight", "leads": 0.0, "wide": INF, "deep": INF},
 }
 # also: more starts for this place, with the sticks they are ridden with. true: the ball has its card already.
 # Metres past the arches, metres to the side, speed toward the way out. Every place rides these with every stick.
