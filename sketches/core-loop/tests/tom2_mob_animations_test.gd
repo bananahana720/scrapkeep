@@ -192,6 +192,57 @@ func _driver_joint(driver) -> Node3D:
 	return null
 
 
+# A crew machine plays its own poses: every one of its bones is looked at.
+func _bones_of(machine) -> Array[Transform3D]:
+	var out: Array[Transform3D] = [machine.transform]
+	for bone in machine.skeleton.get_bone_count():
+		out.append(machine.skeleton.get_bone_global_pose(bone))
+	return out
+
+
+func _farthest(a: Array[Transform3D], b: Array[Transform3D]) -> float:
+	var far := 0.0
+	for i in a.size():
+		far = maxf(far, _transform_delta(a[i], b[i]))
+	return far
+
+
+func _check_crew_machine(enemy, kind: String, dt: float) -> void:
+	var machine = enemy.machine
+	_t.check("%s plays itself" % kind, enemy.seated_clips() == machine and machine.enemy == enemy)
+	enemy.set_physics_process(false)
+	var rest := _bones_of(machine)
+	var tool_at := {}
+	for part in machine.parts():
+		tool_at[part.name] = part.at
+	var moved := 0.0
+	for f in 90:
+		machine._physics_process(dt)
+		moved = maxf(moved, _farthest(rest, _bones_of(machine)))
+	_t.check("%s idle animates (not static mannequin)" % kind, moved > 0.01, "%.3f" % moved)
+	enemy._atk = {"phase": "windup", "progress": 0.85, "tele": null}
+	for f in ceili(0.2 / dt):
+		machine._physics_process(dt)
+	var wound := _bones_of(machine)
+	_t.check("%s windup clip engages with distinct pose" % kind, machine.clip == "windup" and _farthest(rest, wound) > 0.05)
+	var tools: Array = machine.parts().filter(func(part): return part.tool)
+	_t.check("%s raises its tool in WARN" % kind, not tools.is_empty() and tools.all(func(part): return _transform_delta(tool_at[part.name], part.at) > 0.05),
+		str(tools.map(func(part): return part.name)))
+	enemy._atk = {"phase": "strike", "progress": 1.0, "tele": null}
+	enemy.attack_phase.emit({"phase": "strike"})
+	for f in ceili(0.1 / dt):
+		machine._physics_process(dt)
+	_t.check("%s attack clip snaps into follow-through" % kind, machine.clip == "strike" and _farthest(wound, _bones_of(machine)) > 0.05)
+	enemy._atk = {}
+
+
+func _death_driver(holder: Node) -> Node:
+	if holder == null:
+		return null
+	var own := holder.find_child("EnemyClips", true, false)
+	return own if own != null else holder.find_child("LastSecond", true, false)
+
+
 func _check_w23_clips_and_death() -> void:
 	EnemyClips.headless = true
 	EnemyMotion.headless_idle = true
@@ -203,6 +254,10 @@ func _check_w23_clips_and_death() -> void:
 		var enemy = _spawn(kind, -100.0 + float(i) * 6.0)
 		await _frames(2)
 		_check_surfaces(enemy, kind)
+		if enemy.machine != null:
+			_check_crew_machine(enemy, kind, dt)
+			enemy.free()
+			continue
 		var driver = enemy._clips
 		var joint := _driver_joint(driver)
 		_t.check("%s seats EnemyClips" % kind, driver != null and is_instance_valid(joint))
@@ -249,12 +304,12 @@ func _check_w23_clips_and_death() -> void:
 		var existing := parent.get_children().filter(func(c): return c is EnemyMotion)
 		enemy.take_damage(enemy.hp + 1.0)
 		var holder: Node = parent.get_node_or_null("DeathClip")
-		var d_driver = holder.find_child("EnemyClips", true, false) if holder != null else null
+		var d_driver = _death_driver(holder)
 		_t.check("%s death plays mechanical collapse clip before scatter" % kind,
 			holder != null and d_driver != null and d_driver.clip == "death")
 		if holder != null:
 			_check_surfaces(holder, kind + " collapse")
-		var death_len: float = EnemyClips.PROCEDURAL_DEATH_LENGTH if (d_driver == null or d_driver._procedural) else float(d_driver.lib.anims.death.length)
+		var death_len: float = EnemyClips.PROCEDURAL_DEATH_LENGTH if (d_driver == null or d_driver._procedural or d_driver.lib.is_empty()) else float(d_driver.lib.anims.death.length)
 		await _frames(int(ceil(death_len * Engine.physics_ticks_per_second)) + 6)
 		# An earlier wreck may still be bouncing and own the unsuffixed name.
 		var scattered := parent.get_children().filter(func(c): return c is EnemyMotion and not existing.has(c))
@@ -311,16 +366,6 @@ func _check_articulated_parts() -> void:
 	EnemyClips.headless = false
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 1.0
-
-	var drill = _spawn("drill_crew", -60.0)
-	drill.set_physics_process(false)
-	var rest_basis: Basis = drill._bit.basis
-	drill.phase = drill.Phase.WARN
-	drill._t = drill.warn_seconds * 0.8
-	drill._pose()
-	var warn_rot := rest_basis.get_rotation_quaternion().angle_to(drill._bit.basis.get_rotation_quaternion())
-	_t.check("drill_crew auger revs in WARN", warn_rot > 0.05, "rot %.3f rad" % warn_rot)
-	drill.free()
 
 	var cutter = _spawn("line_cutter", -54.0)
 	cutter.set_physics_process(false)
@@ -426,11 +471,11 @@ func _check_planted_traps() -> void:
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 0.0
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
-	var drill = _spawn("drill_crew", -70.0)
+	var still = _spawn("pit_jaw", -70.0)
 	await _frames(2)
-	var driver = drill._clips
+	var driver = still._clips
 	var joint := _driver_joint(driver)
-	drill.set_physics_process(false)
+	still.set_physics_process(false)
 	var reduced_samples: Array[Transform3D] = []
 	for f in 16:
 		driver._physics_process(dt)
@@ -441,7 +486,7 @@ func _check_planted_traps() -> void:
 		and WindupPoses.release("e20_bit_lower", 0.05, EnemyMotion.motion_scale).is_equal_approx(Basis.IDENTITY))
 	var planted_drift: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D(Basis(Vector3.UP, 0.2), Vector3(0.0, 0.08, 0.0))]
 	_t.check("planted reduced_motion drift trap fails stillness check", not _is_reduced_still(planted_drift))
-	drill.free()
+	still.free()
 	EnemyMotion.motion_scale = 1.0
 	EnemyClips.reset_for_tests()
 	EnemyMotion.headless_idle = false

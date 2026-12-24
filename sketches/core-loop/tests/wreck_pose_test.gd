@@ -14,6 +14,9 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TICK_RATES := [60, 90, 120]
 const DOWN_S := 0.85
 const REST_S := 3.6
+# It touches the ground over this much of its own width at least.
+const RESTS_M := 0.7
+const TOUCHES_M := 0.05
 # The way down into the channel.
 const SLOPE := Vector2(128.0, -430.0)
 
@@ -110,17 +113,22 @@ func _goes_down(kind: String) -> void:
 	t.check("%s goes over to one side" % kind, rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
 	t.check("%s is down within a second" % kind, body.manner == "adrift" or down > rest * 0.85, "%.0f of %.0f degrees" % [rad_to_deg(down), rad_to_deg(rest)])
 	var slack: Array = body.slack()
-	t.check("%s: something hangs from it" % kind, slack.any(func(part: Array) -> bool: return absf(part[0]) > 0.15), str(slack))
-	t.check("%s: and has come to rest" % kind, slack.all(func(part: Array) -> bool: return part[1]))
+	t.check("%s: something hangs from it" % kind, slack.any(func(part: Dictionary) -> bool: return absf(part.get("goal", 0.0)) > 0.15), str(slack.map(func(part: Dictionary) -> float: return part.get("goal", 0.0))))
+	t.check("%s: and has come to rest" % kind, slack.all(func(part: Dictionary) -> bool: return part.get("still", false)))
 	if body.manner != "adrift":
 		var low := _over_ground(body)
 		t.check("%s lies on the ground" % kind, low > -0.75 and low < 0.15, "%.2f m over it" % low)
+		_rests(body, kind)
 	t.check("%s has its shadow" % kind, skin.any(func(view: GeometryInstance3D) -> bool: return view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
 	if body.manner == "old_job":
 		_number(kind, skin)
 	var lamp := body.find_child("BreakLamp", true, false) as MeshInstance3D
 	if lamp != null:
 		t.check("%s: its lamp is not the ball's orange" % kind, (lamp.material_override as StandardMaterial3D).albedo_color.s < 0.2)
+		var near := INF
+		for point in _drawn(body):
+			near = minf(near, point.distance_to(lamp.global_position))
+		t.check("%s: its lamp sits on it" % kind, near < 0.3, "%.2f m off" % near)
 
 
 func _skin(body: Node3D) -> Array[Node]:
@@ -153,9 +161,58 @@ func _number(kind: String, skin: Array[Node]) -> void:
 
 # The lowest point that is really drawn, bones and all, over the ground right under it.
 func _over_ground(body: Node3D) -> float:
-	var low := INF
-	for view: MeshInstance3D in body.get_node("Tilt").get_child(0).find_children("*", "MeshInstance3D", true, false):
-		if view.mesh == null or not view.is_visible_in_tree():
+	return _heights(_drawn(body))[0]
+
+
+# One corner on the ground is not enough: a good part of the body has to be down there with it.
+func _rests(body: Node3D, kind: String) -> void:
+	var drawn := _drawn(body, body.slack())
+	var wide := _touching(drawn)
+	t.check("%s does not stand on one corner" % kind, wide > RESTS_M, "it touches the ground over %.2f m" % wide)
+	if kind == "plated_brute":
+		for i in drawn.size():
+			drawn[i].y += 0.5
+		t.check("a body that hangs in the air is found out", _touching(drawn) < RESTS_M, "%.2f m" % _touching(drawn))
+
+
+# How far apart the farthest two of its points on the ground are, seen from above.
+func _touching(points: PackedVector3Array) -> float:
+	var down := PackedVector2Array()
+	for at in points:
+		if at.y - float(game.ctx.terrain.height(at.x, at.z)) < TOUCHES_M:
+			down.append(Vector2(at.x, at.z))
+	var wide := 0.0
+	for turn in 8:
+		var way := Vector2.RIGHT.rotated(PI * turn / 8.0)
+		var from := INF
+		var to := -INF
+		for at in down:
+			from = minf(from, at.dot(way))
+			to = maxf(to, at.dot(way))
+		wide = maxf(wide, to - from) if not down.is_empty() else 0.0
+	return wide
+
+
+func _heights(points: PackedVector3Array) -> PackedFloat32Array:
+	var up := PackedFloat32Array()
+	for at in points:
+		up.append(at.y - float(game.ctx.terrain.height(at.x, at.z)))
+	up.sort()
+	return up
+
+
+# without: rows of what hangs from it, to be left out.
+func _drawn(body: Node3D, without: Array = []) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for view: GeometryInstance3D in body.get_node("Tilt").get_child(0).find_children("*", "GeometryInstance3D", true, false):
+		if not view.is_visible_in_tree() or without.any(func(part: Dictionary) -> bool: return part.has("node") and (part.node == view or part.node.is_ancestor_of(view))):
+			continue
+		if view is MultiMeshInstance3D and view.multimesh != null and view.multimesh.mesh != null:
+			var many: MultiMesh = view.multimesh
+			for i in many.instance_count if many.visible_instance_count < 0 else many.visible_instance_count:
+				if many.get_instance_transform(i).basis.x.length() > 0.01:
+					out.append_array(view.global_transform * many.get_instance_transform(i) * many.mesh.get_faces())
+		if not view is MeshInstance3D or view.mesh == null:
 			continue
 		var rig := view.get_node_or_null(view.skeleton) as Skeleton3D
 		for surface in view.mesh.get_surface_count():
@@ -167,12 +224,15 @@ func _over_ground(body: Node3D) -> float:
 				var at: Vector3 = view.global_transform * points[i]
 				if per > 0 and view.skin != null:
 					var bind := bones[i * per]
-					var bone := view.skin.get_bind_bone(bind)
+					var bone: int = view.skin.get_bind_bone(bind)
 					if bone < 0:
 						bone = rig.find_bone(view.skin.get_bind_name(bind))
-					at = rig.global_transform * rig.get_bone_global_pose(bone) * view.skin.get_bind_pose(bind) * points[i]
-				low = minf(low, at.y - float(game.ctx.terrain.height(at.x, at.z)))
-	return low
+					var pose := rig.get_bone_global_pose(bone)
+					if pose.basis.x.length() < 0.01 or without.any(func(part: Dictionary) -> bool: return part.has("rig") and part.rig == rig and part.bone == bone):
+						continue
+					at = rig.global_transform * pose * view.skin.get_bind_pose(bind) * points[i]
+				out.append(at)
+	return out
 
 
 func _same_at_every_rate() -> void:
@@ -239,6 +299,7 @@ func _on_a_slope() -> void:
 		t.check("%s goes over on a slope" % kind, up.angle_to(normal) > 0.24, "%.0f degrees" % rad_to_deg(up.angle_to(normal)))
 		var low := _over_ground(body)
 		t.check("%s lies on the slope" % kind, low > -1.0 and low < 0.25, "%.2f m over it" % low)
+		_rests(body, kind + " on the slope")
 		var blot := body.get_node("GroundBlot") as MeshInstance3D
 		var under: float = blot.global_position.y - game.ctx.terrain.height(blot.global_position.x, blot.global_position.z)
 		t.check("%s darkens the ground under it" % kind, blot.visible and blot.global_basis.x.length() > body.radius and under > 0.0 and under < 0.3, "%.2f m over it" % under)
