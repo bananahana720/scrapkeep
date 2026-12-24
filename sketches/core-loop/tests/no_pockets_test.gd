@@ -599,6 +599,8 @@ func _net(row: Dictionary, where: String) -> void:
 	var good := {}
 	var spots := []
 	var asked := 0
+	var refused := 0
+	var asks: bool = game.ctx.terrain.has_method("has_room")
 	for ix in ceili(rect.size.x / NET_STEP_M):
 		for iz in ceili(rect.size.y / NET_STEP_M):
 			var x := rect.position.x + ix * NET_STEP_M
@@ -609,6 +611,10 @@ func _net(row: Dictionary, where: String) -> void:
 			if not good[node]:
 				continue
 			asked += 1
+			# A net that asks for room itself refuses these before it ever uses them.
+			if asks and not game.ctx.terrain.has_room(Vector2(x, z)):
+				refused += 1
+				continue
 			var at: Vector3 = game.ctx.terrain.drop_point(x, z)
 			var roomy := ground.has_room(at, Ground.R - GRAZE_M)
 			if roomy and not ground.covered(at):
@@ -616,7 +622,7 @@ func _net(row: Dictionary, where: String) -> void:
 			var how: String = "under it" if roomy else _rolls_there(at, graph.py[node])
 			if how != "":
 				spots.append({"at": at, "how": how, "in": ground.bodies_at(at)})
-	t.check("%s: the net's rule takes ground here" % where, asked > 0, "%d spots asked, %d of them in something a ball rolls over or under" % [asked, spots.size()])
+	t.check("%s: the net's rule takes ground here" % where, asked > 0, "%d spots asked, %d refused by the net itself, %d left in or under something" % [asked, refused, spots.size()])
 	var out := await ground.can_leave(spots.map(func(spot): return spot["at"]))
 	var tried := 0
 	for i in spots.size():
@@ -691,11 +697,10 @@ func _under_skip(row: Dictionary, where: String, rig, skip: int, state: String) 
 	for at: Vector3 in row["known"]:
 		var off := at - hub
 		places.append(at if skip == 0 else _on_land(hub + out * off.dot(first) + side * off.dot(first.cross(Vector3.UP))))
-	# Where a repair filled the iron there is no place left to ask.
+	# Where a repair filled the iron the ball starts inside it, and still has to come out.
 	var filled := places.filter(func(at): return not ground.fits(at) and not ground.fits(_on_land(at)))
 	if not filled.is_empty():
-		print("[filled] %s | no ball fits at %s any more" % [mood, filled])
-	places = places.filter(func(at): return at not in filled)
+		print("[filled] %s | solid now, a ball set into it is asked all the same: %s" % [mood, filled])
 	var named := places.size()
 	for r in [29.0, 32.0, 35.0, 38.0]:
 		for off in [-12.0, -6.0, 0.0, 6.0, 12.0]:
