@@ -170,11 +170,12 @@ static func _edge_past(d: Dictionary, walls: Array, p: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 
-# Whether a ball can roll from `from` to `to`, with no wall and no drop in the way.
-static func can_roll(from: Vector3, to: Vector3, ball: PhysicsBody3D) -> bool:
+# Whether a ball can roll from `from` to `to`, with no wall and no drop in the way. `gives` says of a body whether the
+# ball goes right through it.
+static func can_roll(from: Vector3, to: Vector3, ball: PhysicsBody3D, gives := Callable()) -> bool:
 	var space := ball.get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * AIR_M, WORLD_LAYER, [ball.get_rid()])
-	var hit := space.intersect_ray(ray)
+	var hit := _solid(space, ray, gives)
 	if hit.is_empty():
 		return false
 	var foot := Vector3(from.x, hit["position"].y, from.z)
@@ -184,16 +185,24 @@ static func can_roll(from: Vector3, to: Vector3, ball: PhysicsBody3D) -> bool:
 		var next := foot + way / strides
 		ray.from = next + Vector3.UP * STEP_M
 		ray.to = next + Vector3.DOWN * STEP_M
-		hit = space.intersect_ray(ray)
+		hit = _solid(space, ray, gives)
 		if hit.is_empty():
 			return false
 		next.y = hit["position"].y
 		ray.from = foot + Vector3.UP * SHIN_M
 		ray.to = next + Vector3.UP * SHIN_M
-		if not space.intersect_ray(ray).is_empty():
+		if not _solid(space, ray, gives).is_empty():
 			return false
 		foot = next
 	return true
+
+
+static func _solid(space: PhysicsDirectSpaceState3D, ray: PhysicsRayQueryParameters3D, gives: Callable) -> Dictionary:
+	var hit := space.intersect_ray(ray)
+	while not hit.is_empty() and gives.is_valid() and gives.call(hit["collider"]):
+		ray.exclude = ray.exclude + [hit["rid"]]
+		hit = space.intersect_ray(ray)
+	return hit
 
 
 static func _soonest(ways: Array) -> Dictionary:

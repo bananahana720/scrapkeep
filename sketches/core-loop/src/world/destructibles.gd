@@ -937,12 +937,22 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 		var leaned_on := p.torn and dist <= CONTACT_M
 		if dist > reach or (heading.dot(dir) < HEADING_COS and not leaned_on):
 			continue
-		if p.loose or (effective_heft >= p.tier and flat >= _bar(p.tier)):
+		if _gives_way(p, flat, heft_class):
 			_shatter(p, seen["at"], heading, flat, false, "", effective_heft)
 		elif dist <= CONTACT_M and flat >= REFUSED_FLOOR * _live_cruise():
 			_refuse(p, seen["at"], heading)
 	if not contacts.is_empty():
 		_resolve_contacts(contacts, ball_pos, motion, velocity.length())
+
+
+## Whether a ball that rolls at it this fast goes right through the piece.
+func gives_way(id: String, speed: float, heft_class: int) -> bool:
+	var p := _pieces.get(id) as Piece
+	return p != null and p.intact and p.max_hp <= 0.0 and (p.passable or _gives_way(p, speed, heft_class))
+
+
+func _gives_way(p: Piece, speed: float, heft_class: int) -> bool:
+	return p.loose or (mini(TIER_MAX, heft_class + clampi(_swing_heft_bonus, 0, 1)) >= p.tier and speed >= _bar(p.tier))
 
 
 func _resolve_contacts(contacts: Array[Dictionary], start: Vector3, motion: Vector3, speed: float) -> void:

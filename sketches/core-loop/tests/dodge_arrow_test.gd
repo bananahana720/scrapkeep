@@ -1,5 +1,6 @@
 # PLANT --plant-nearer-edge -> [a fast one the way on]
 # PLANT --plant-open-ground -> [a wall on the nearer side: the other side]
+# PLANT --plant-all-solid -> [a fence that gives way is no wall]
 extends SceneTree
 
 # The dodge arrow (near_miss.gd escape, way_out.gd). It points where the ball is out soonest, changes side at
@@ -19,6 +20,7 @@ var _t := T.new("dodge_arrow_test")
 var _ball := RigidBody3D.new()
 var _speed := Vector3.ZERO
 var _nearer := OS.get_cmdline_user_args().has("--plant-nearer-edge")
+var _gives := func(body: Object) -> bool: return body.has_meta("gives") and not OS.get_cmdline_user_args().has("--plant-all-solid")
 var _open_ground := OS.get_cmdline_user_args().has("--plant-open-ground")
 
 
@@ -161,6 +163,11 @@ func _ground() -> void:
 	_t.check("the wall goes: not judged again", seen == ["left"], str(seen))
 	seen = await _shown(1.0, 0.0, null, true)
 	_t.check("a wall comes: not judged again", seen == ["right"], str(seen))
+	var fence := _box(Vector3(HALF + 0.5, 2.0, -20.0), Vector3(0.4, 4.0, 60.0))
+	fence.set_meta("gives", true)
+	seen = await _shown(1.0)
+	_t.check("a fence that gives way is no wall", seen == ["right"], str(seen))
+	fence.free()
 	floor_box.free()
 	var ledge := _box(Vector3(HALF - 20.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0))
 	seen = await _shown(1.0)
@@ -211,7 +218,7 @@ func _watch(on_ground := false) -> Node:
 	var watch := NearMiss.new()
 	watch.setup(_Bus.new(), func() -> Vector3: return _ball.global_position, func() -> Vector3: return _speed,
 		Callable(),
-		func(from: Vector3, to: Vector3) -> bool: return NearMiss.WayOut.can_roll(from, to, _ball) if on_ground else true)
+		func(from: Vector3, to: Vector3) -> bool: return NearMiss.WayOut.can_roll(from, to, _ball, _gives) if on_ground else true)
 	root.add_child(watch)
 	watch.set_physics_process(false)
 	return watch
