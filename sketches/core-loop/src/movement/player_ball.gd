@@ -1398,6 +1398,12 @@ func spend_slam() -> void:
 	Augments.spend_slam(kit)
 
 
+## Something else carries or throws the ball from here: neither a slam nor its landing drags on that.
+func end_smash() -> void:
+	Augments.spend_slam(kit)
+	kit.plant_time = 0.0
+
+
 func slam_key_busy() -> bool:
 	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 

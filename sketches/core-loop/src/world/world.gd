@@ -439,7 +439,9 @@ func _lay_heat(stage: int, m) -> void:
 	terrain.geometry_root(stage).add_child(heat_works)
 	var ground := Callable(terrain, "height")
 	heat_works.setup(ctx.player, rows.map(func(row: Dictionary) -> Dictionary: return HeatWorks.on_ground(row, ground)))
-	heat_works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "steam"))
+	heat_works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void:
+		ctx.player.end_smash()
+		ctx.player.set_velocity_now(velocity, "steam"))
 	ctx.deep_beat.struck.connect(heat_works.beat_struck)
 	heat_works.loosened.connect(ctx.deep_beat.let_go)
 	ctx.events.heat_laid.emit(heat_works)
@@ -483,7 +485,9 @@ func _roll_great_ball(stage: int, m) -> void:
 	great_ball = GreatRound.new()
 	terrain.geometry_root(stage).add_child(great_ball)
 	great_ball.roll(ctx.player, ctx.run, m.park, row)
-	var throw := func(velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "great_ball")
+	var throw := func(velocity: Vector3) -> void:
+		ctx.player.end_smash()
+		ctx.player.set_velocity_now(velocity, "great_ball")
 	great_ball.struck.connect(throw)
 	great_ball.body().let_go.connect(throw)
 	ctx.events.great_ball_rolls.emit(great_ball)
@@ -1367,6 +1371,7 @@ func _physics_process(delta: float) -> void:
 	if launch.flying():
 		var rail = launch.rail(delta)
 		if rail != null:
+			player.end_smash()
 			player.set_velocity_now(rail)
 	elif ride != null:
 		_hold_ride(delta)
@@ -1929,6 +1934,7 @@ func _on_reward_chosen(_part_id: String) -> void:
 
 
 func _hold_ride(delta: float) -> void:
+	ctx.player.end_smash()
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
 	if ride.jammed(ctx.player.shown_position()):
@@ -1958,6 +1964,7 @@ func _contraption_fact(fact: Dictionary) -> void:
 	match fact["kind"]:
 		"ride":
 			ride = fact["ride"]
+			ctx.player.end_smash()
 			ctx.player.set_velocity_now(ride.velocity_at(0.0))
 		"fact":
 			if fact.has("loud") and ctx.root.get("presentation") != null:

@@ -236,4 +236,22 @@ func _run() -> void:
 	_t.check("22 a Jam mid wind-up drops the ring and refunds the charge",
 		_fired.is_empty() and _rack.charges == 1 and _kind.pending.is_empty() and _rings().size() == before,
 		"fired %s charges %d pending %d" % [_fired, _rack.charges, _kind.pending.size()])
+
+	# --- Open Frame fires a press in the air twice: the ground knocks twice --------------------
+	_game.ctx.run.remove_part("cross_split")
+	for id in ["light_frame", "low_rider", "slipstream"]:
+		_game.ctx.run.add_part(id, "test")
+	_player.reset_to(_ground(0.0) + Vector3.UP * 25.0)
+	await _sim(0.1)
+	_rack.charges = 1
+	_rack.bonus = 0
+	_fired.clear()
+	var knocks: int = _kind.knocks
+	await _press()
+	await _sim(0.55)
+	_t.check("no Cross Split is left to knock again", build.pattern_level("cross_split") == 0)
+	_t.check("Open Frame is live as the wind-up ends", _game.build.maker_fires_twice())
+	_t.eq("a press in the air counts two knocks", _fired, [[ID, 2]])
+	await _sim(Quake.AFTERSHOCK_WARN + 0.1)
+	_t.eq("and the ground knocks twice", _kind.knocks - knocks, 2)
 	quit(_t.verdict())
