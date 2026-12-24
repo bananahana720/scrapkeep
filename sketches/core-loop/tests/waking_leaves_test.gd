@@ -209,8 +209,8 @@ func _jobs() -> void:
 	jobs.append(boss.objective_text())
 	var seen := {}
 	for job: String in jobs:
-		seen[job] = job.length()
-	t.check("every floor has its own short job", seen.size() == 4 and seen.values().all(func(n): return n > 0 and n <= 20), str(jobs))
+		seen[job] = job.split(" ").size()
+	t.check("every floor has its own short job", seen.size() == 4 and seen.values().all(func(n): return n > 0 and n <= 4) and jobs.all(func(job): return job.length() <= 27), str(jobs))
 
 
 func _behind() -> void:

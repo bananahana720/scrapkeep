@@ -280,9 +280,11 @@ func _look_at_trophy(moment: String, screen: Rect2, ball: Rect2) -> void:
 
 
 # While a ride or a fall holds the screen back, no card comes up and nothing on the hushed list
-# shows; what was due then comes once it lets go.
+# shows; what was due then comes once it lets go. A pilot's first words that were up before it
+# finish, and nothing else comes up under it.
 func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	_everything()
+	var first_words: bool = _busy().kept()
 	hold.call(true)
 	await _watch(moment, 1.0)
 	_everything()
@@ -290,8 +292,10 @@ func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	var words := []
 	for i in 90:
 		await process_frame
+		first_words = first_words and _busy().kept()
 		for card in _cards():
-			shown.append(card["name"])
+			if not (first_words and card["name"] == "crew line"):
+				shown.append(card["name"])
 		for name in hushed:
 			var node: CanvasItem = _game.hud.card_nodes()[name]
 			if node != null and node.is_visible_in_tree() and _alpha(node) > SEEN_ALPHA:
@@ -303,7 +307,8 @@ func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	for i in 600:
 		await process_frame
 		_look(moment)
-		came = came or not _cards().is_empty()
+		first_words = first_words and _busy().kept()
+		came = came or not (first_words or _cards().is_empty())
 	_t.check("%s: what waited comes afterwards" % moment, came, "waiting %s" % [_busy().waiting()])
 
 
@@ -326,7 +331,9 @@ func _check_plate() -> void:
 		hud.edge_markers.note_incoming(id, 0.0, Vector3.INF)
 	hud.clear_toasts()
 	# A crew line still due would take the slot the covered plate gives up, and the plate would wait for it.
-	_game.get_node("Workshop").bubble.stand_down()
+	var bubble = _game.get_node("Workshop").bubble
+	bubble.stand_down()
+	bubble.set_process(false)
 	_busy().drop_all()
 	flourish.play("flume_warden_reveal")
 	# A few frames each: a held plate gives up after QUEUE_WAIT seconds, and a slow machine's frames are long.
@@ -338,6 +345,7 @@ func _check_plate() -> void:
 	for i in 5:
 		await process_frame
 	var frozen := paused
+	bubble.set_process(true)
 	_t.check("a covered Warden plate waits and comes once there is room", wired and hidden and stood < 0.1 and not flourish.keep_clear_rects().is_empty() and flourish.clock > stood,
 		"wired %s, hidden %s, clock %.2f then %.2f, shown %s, last %s, holder '%s', settling %s, paused %s, message '%s'" % [wired, hidden, stood, flourish.clock, flourish.keep_clear_rects(),
 			flourish.played.back() if not flourish.playing and not flourish.played.is_empty() else "playing", _busy().showing(), _busy().settling(), frozen, hud.toast_on_screen()])
@@ -711,7 +719,7 @@ func _run() -> void:
 	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 30.0)
 	_game.hud.clear_toasts()
 	ClearScreen.cards(_game)
-	await _held_back("a ride through a tube", func(on: bool): _busy().ride("test", on), ["job line", "key prompts", "radio chip"])
+	await _held_back("a ride through a tube", func(on: bool): _game.ctx.carry.ride("test", on), ["job line", "key prompts", "radio chip"])
 	var faller := Faller.new()
 	_game.add_child(faller)
 	await _held_back("a big enemy falling", func(on: bool):

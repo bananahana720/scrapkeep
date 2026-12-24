@@ -5,10 +5,13 @@ extends SceneTree
 #   - a park dressed with them looks like one dressed without, and is dressed once;
 #   - another pilot takes them just the same, and a second scene makes no second set;
 #   - whoever goes back to Camp and then starts leaves nothing behind;
-#   - a park with other rows does not get them, and a game that ends frees them.
+#   - a park with other rows does not get them, and a game that ends frees them;
+#   - the old turbine gives under a blow either way.
+# PLANT --plant-unhung -> [the old turbine gives under a blow]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
+const Heavy := preload("res://src/core/heavy.gd")
 const PipeLook := preload("res://src/presentation/pipe_look.gd")
 
 var _t := T.new("first_park_ahead_test")
@@ -16,6 +19,11 @@ var _game
 
 
 func _initialize() -> void:
+	if T.plant_active("--plant-unhung"):
+		var code := PipeLook as GDScript
+		assert(code.source_code.contains("			Heavy.draw("))
+		code.source_code = code.source_code.replace("			Heavy.draw(", "			str(")
+		code.reload()
 	_run.call_deferred()
 
 
@@ -48,6 +56,31 @@ func _look() -> Node:
 func _dark() -> bool:
 	_game.camp_morning.darkened.emit()
 	return _game.presentation.raised_pipe_works != null
+
+
+# Runs into the face of the first park's old turbine: its iron moves within a tenth of a second and comes back.
+func _turbine(told: String) -> void:
+	var row: Dictionary = _game.ctx.terrain.map().park.pipe_rows.filter(
+		func(one: Dictionary) -> bool: return one["kind"] == "runner" and one.has("solid"))[0]
+	var body := _game.world.pipe_works.get_node(String(row["id"])).get_child(-1) as Node3D
+	var iron := _look().get_node(String(row["id"]) + "/Iron") as Node3D
+	_t.check("%s: its heavy body knows its iron" % told, iron.get_child_count() > 0 and (Heavy.of(body)["drawn"] as Array).has(iron))
+	var home := iron.global_transform
+	# Measured on the iron: the node's own origin is the park's, half a kilometre from what it draws.
+	var spots: Array[Vector3] = [body.global_position, body.global_position + Vector3.UP * float(row["solid"][1]) * 0.5]
+	var out := body.global_basis.z.normalized()
+	await physics_frame
+	_game.ctx.events.bumped.emit(body.global_position + out * float(row["solid"][2]) * 0.5, out, 20.0)
+	var most := [0.0, 0.0]
+	for i in 9:
+		await physics_frame
+		for k in 2:
+			most[k] = maxf(most[k], (iron.global_transform * home.affine_inverse() * spots[k]).distance_to(spots[k]))
+	_t.check("%s: the old turbine gives under a blow" % told, minf(most[0], most[1]) > 0.05 and maxf(most[0], most[1]) < 0.35,
+		"%.3f m at its middle, %.3f m at its top" % most)
+	for i in 360:
+		await physics_frame
+	_t.check("%s: and stands where it stood" % told, iron.global_transform.is_equal_approx(home))
 
 
 func _start(pilot: int) -> void:
@@ -91,6 +124,8 @@ func _run() -> void:
 	_t.check("what the threads read is what the ball rolls on", far < 0.001, "%.4f m" % far)
 	_t.check("nothing waits after a start without them", _game.presentation.raised_pipe_works == null)
 
+	await _turbine("dressed at once")
+
 	_t.check("the dark makes them", _dark())
 	var made = _game.presentation.raised_pipe_works
 	_dark()
@@ -101,6 +136,7 @@ func _run() -> void:
 	var ahead := _read(_look())
 	_t.check("the park looks the same", ahead == plain, "%d and %d parts" % [ahead.size(), plain.size()])
 	_t.eq("and is dressed once", _game.world.pipe_works.find_children("PipeLook*", "", false, false).size(), 1)
+	await _turbine("with plates made ahead")
 
 	_dark()
 	_game.flow.show_title()

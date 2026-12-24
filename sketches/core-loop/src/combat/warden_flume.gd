@@ -3,6 +3,7 @@ extends RefCounted
 const Swing := preload("res://src/combat/flume_swing.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
 const Gate := preload("res://src/combat/flume_gate.gd")
+const Wreck := preload("res://src/combat/flume_wreck.gd")
 # The models are drawn at two thirds of the size they stand in the drum.
 const SIZE := 1.5
 const REST_REACH := 9.2
@@ -40,6 +41,9 @@ const JERK := 0.11
 const UNWANTED := "ramp_flipper"
 # The pump's skirt is solid: straight up to where it narrows to the neck. The ball slides along it.
 const SKIRT := 8.0
+# The drawn housing with everything on its rim, for the picture's lens alone: radius and height, no hollows in it.
+const HOUSING_RINGS: Array[Vector2] = [Vector2(8.3, -1.0), Vector2(8.3, 2.2), Vector2(7.9, 3.6), Vector2(7.0, 5.2),
+	Vector2(6.0, 6.6), Vector2(4.5, 8.6), Vector2(4.5, 9.2)]
 const SKIRT_RINGS: Array[Vector2] = [Vector2(8.0, -1.0), Vector2(8.0, 3.0), Vector2(4.2, 7.5), Vector2(4.2, 9.0)]
 const THUD_SPEED := 6.0
 const Pressure := preload("res://src/combat/flume_pressure.gd")
@@ -58,6 +62,7 @@ class PumpPosture extends "res://src/combat/boss_posture.gd":
 		var result := super.judge(hit)
 		result.merge({"gain": 0.0, "shatter": false, "crack": false, "dealt": 0.0, "take": 1}, true)
 		if not staggered or chunks <= 0 or hit.circuit:
+			_changes_nothing(result)
 			return result
 		var shot: bool = not result.contact and hit.punch > 0 and fired_on != staggers
 		if passing or (shot and cracked):
@@ -66,7 +71,13 @@ class PumpPosture extends "res://src/combat/boss_posture.gd":
 		elif shot:
 			result.merge({"crack": true, "part": hit.point, "full": true, "glance": false,
 					"dealt": float(hit.max_hp) / 6.0}, true)
+		else:
+			_changes_nothing(result)
 		return result
+
+	# No ring, no light and no number for a blow that costs the pump nothing: it answers dull.
+	func _changes_nothing(result: Dictionary) -> void:
+		result.merge({"absorbed": true, "futile": true}, true)
 
 	func apply(result: Dictionary, frame: int) -> void:
 		if not staggered and not result.get("lift", false):
@@ -123,10 +134,6 @@ func install(w) -> void:
 		w.fleet.ctx.camera.frame_above_ball(w)
 	if w.fleet != null:
 		w.fleet.ctx.flow.beacon.retire_ring()
-		# Two ground tiles meet right under the pump, and every ride goes over that line twice a turn. From here on the body
-		# Tile6_7 carries the ground of Tile6_8 too, which stays behind empty.
-		var land = w.fleet.ctx.terrain
-		land.park_ground(land.stage).join_tiles(Vector2(w.home.x, w.home.z), Swing.RIM)
 	_stand(w)
 	_offer(w, true)
 
@@ -149,12 +156,8 @@ func _holds() -> bool:
 
 
 func _stand(w) -> void:
-	var points := PackedVector3Array()
-	for ring in SKIRT_RINGS:
-		for i in 24:
-			points.append(Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 24.0) * ring.x + Vector3.UP * ring.y)
 	var hull := ConvexPolygonShape3D.new()
-	hull.points = points
+	hull.points = _turned(SKIRT_RINGS)
 	var shape := CollisionShape3D.new()
 	shape.shape = hull
 	_skirt = StaticBody3D.new()
@@ -167,6 +170,26 @@ func _stand(w) -> void:
 	_skirt.add_child(shape)
 	w.add_child(_skirt)
 	_skirt.global_position = pressure.origin
+	_skirt.add_child(ChaseCamera.lens_hull(_turned(HOUSING_RINGS)))
+
+
+static func _turned(rings: Array[Vector2]) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for ring in rings:
+		for i in 24:
+			points.append(Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 24.0) * ring.x + Vector3.UP * ring.y)
+	return points
+
+
+# Whether a place, measured from the middle of the pump on the floor, is inside the drawn housing.
+static func houses(at: Vector3) -> bool:
+	var out := Vector2(at.x, at.z).length()
+	for i in HOUSING_RINGS.size() - 1:
+		var low := HOUSING_RINGS[i]
+		var high := HOUSING_RINGS[i + 1]
+		if at.y >= low.y and at.y <= high.y:
+			return out < remap(at.y, low.y, high.y, low.x, high.x)
+	return false
 
 
 func bind_pump(view) -> void:
@@ -533,13 +556,15 @@ func on_chunk_lost(w, left: int) -> void:
 		var tick: SceneTreeTimer = w.get_tree().create_timer(0.12, false, true)
 		tick.timeout.connect(_exit_speed.bind(w.fleet.ctx.player), CONNECT_ONE_SHOT)
 	_cue(w, "win" if left == 0 else "chunk")
+	var wreck: Wreck = null
 	if left == 0:
 		_skirt.queue_free()
+		wreck = _wreck(w)
 	_turning = false
 	var activities = w.fleet.ctx.root.world.activities
 	activities.drop_next_span()
 	if _view != null:
-		_view.break_span(swing.phase, w.world_root, booms.live)
+		_view.break_span(swing.phase, w.world_root, booms.live, wreck)
 	if left == 0 and gate != null:
 		gate.tear()
 		if _view != null:
@@ -550,6 +575,19 @@ func on_chunk_lost(w, left: int) -> void:
 		swing.advance()
 		_offer(w, false)
 		pressure.change(activities.pump_loop(pressure.origin) if swing.phase == 3 else null)
+
+
+# The pump comes down and stays while the player rides out, solid where it lies.
+func _wreck(w) -> Wreck:
+	var pilot = w.fleet.ctx.player
+	var wreck := Wreck.new()
+	wreck.name = "FlumeWreck"
+	w.world_root.add_child(wreck)
+	wreck.global_position = pressure.origin
+	wreck.plan(pilot.shown_position() - pressure.origin, pilot.planar_velocity(), func(at: Vector3) -> float:
+		return w.terrain.height(pressure.origin.x + at.x, pressure.origin.z + at.z) - pressure.origin.y)
+	wreck.stand(pilot, w.fleet.events(), w.fleet.ctx.destructibles)
+	return wreck
 
 
 static func _exit_speed(pilot) -> void:
