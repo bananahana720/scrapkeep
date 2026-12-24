@@ -5189,3 +5189,74 @@ sketch:smoke fail: 1 sketches, 16 runs, 4 at a time, 0 solo (0s), 111s. Headless
 receipt /home/user/scrapkeep/artifacts/local/receipts/named-5bdb273d40c2-2026-12-24T19-44-27-758Z.json
 sketch:smoke waited 0s for the machine
 PASS sketches/core-loop import exit=0 0.0s (cached)
+NO VERDICT sketches/core-loop res://tests/sitting_played_run_test.gd, stopped after 5705 s, load 1
+last lines before the stop:
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+
+FAIL sketches/core-loop res://tests/stage_beats_test.gd exit=0 68.6s
+failing lines (113 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so). (x3)
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'. (x3)
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'. (x3)
+bot_run: 1530 cosmetic pilot tracks disabled; playback retained
+bot_run: 1 run(s) written to /tmp/sketch-smoke-ktG3Id/godot/app_userdata/core-loop/stage-beats-17776/0, 15.2 s wall in runs
+[bot child 0 ran clean] exit 0, timeout false, errors [] -> PASS
+[bot child 0 wrote one record] 1 rows in /tmp/sketch-smoke-ktG3Id/godot/app_userdata/core-loop/stage-beats-17776/0/bots.ndjson -> PASS
+[bot child 0 logged one stage]  -> PASS
+[bot child 0 row is stage 1, still open]  -> PASS
+[bot child 0 counted every tick it ran]  -> PASS
+[bot child 0 beat ticks sum to the total]  -> PASS
+[bot child 0 spent ticks arriving and finding] { "arrive": 100.0, "fight": 0.0, "find": 0.0, "hold": 0.0, "leave": 0.0, "loot": 350.0 } -> PASS
+[bot child 1 ran clean] exit 0, timeout false, errors [] -> PASS
+[bot child 1 wrote one record] 1 rows in /tmp/sketch-smoke-ktG3Id/godot/app_userdata/core-loop/stage-beats-17776/1/bots.ndjson -> PASS
+[bot child 1 logged one stage]  -> PASS
+[bot child 1 row is stage 1, still open]  -> PASS
+[bot child 1 counted every tick it ran]  -> PASS
+[bot child 1 beat ticks sum to the total]  -> PASS
+[bot child 1 spent ticks arriving and finding] { "arrive": 100.0, "fight": 0.0, "find": 0.0, "hold": 0.0, "leave": 0.0, "loot": 350.0 } -> PASS
+[the same seed logs the same beat timings to the frame]  -> PASS
+[balance_report exited 0 on the fixture] exit 0 -> PASS
+[the report holds a stage beats section] 6239 chars -> PASS
+[exit line reads 3 of 4 and fails]  -> PASS
+[skipped line reads 5 and fails]  -> PASS
+[runs line reads 2 of 50 and fails]  -> PASS
+[stage 1 row averages two runs]  -> PASS
+[stage 2 row averages two runs]  -> PASS
+[the failing lines are also flags]  -> PASS
+[isle_cold_open is skippable, non-blocking and owned by a src script] res://src/ui/moss_bubble.gd -> PASS
+[crown_cold_open is skippable, non-blocking and owned by a src script] res://src/ui/moss_bubble.gd -> PASS
+[golden_dusk_crossfade is skippable, non-blocking and owned by a src script] res://src/presentation/highdraft_fx.gd -> PASS
+[hired_stamp is skippable, non-blocking and owned by a src script] res://src/boss/mind_dress.gd -> PASS
+[free_roll_bowl is skippable, non-blocking and owned by a src script] res://src/world/victory_lap.gd -> PASS
+[the HIRED stamp belongs to the Mind's dress]  -> PASS
+[an unknown World 3 beat is empty]  -> PASS
+[the Hanging Isle has its cold open]  -> PASS
+[the spire holds the rest in order]  -> PASS
+[every World 3 beat's card exists in LoreRows] [] -> PASS
+[the crossfade runs isle to spire over six seconds] { "from_landmark": "sky_island", "to_landmark": "spire", "seconds": 6.0, "from_tint": (0.9098, 0.7059, 0.3529, 0.42), "to_tint": (0.3529, 0.3098, 0.549, 0.0) } -> PASS
+[golden hour to blue-violet dusk, clear of hazard, mint and Kindness] gold 38 deg a 0.42, dusk 251 deg a 0.00 -> PASS
+[the ending's free roll runs no clock and the player may leave it] { "skippable": true, "blocking": false } -> PASS
+stage_beats_test: PASS (113 checks)
+
+the test printed an error line
+slowest 3:
+  5704.8s sketches/core-loop res://tests/sitting_played_run_test.gd
+  68.6s sketches/core-loop res://tests/stage_beats_test.gd
+  0.0s sketches/core-loop import
+skipped 1 (passed without running every check; not a failure):
+  sketches/core-loop res://tests/stage_beats_test.gd
+    SKIP control Fin.L
+    SKIP control Fin.R
+    SKIP control Fin.L
+1 tests have NO VERDICT, run them again: sitting_played_run_test
+0 tests lack a verdict line
+sketch:smoke fail: 1 sketches, 3 runs, 4 at a time, 2 solo (5773s), 5774s. Headless boot and sketch tests only; feel needs Andrew's play.
+receipt /home/user/scrapkeep/artifacts/local/receipts/named-82f8aedbc92a-2026-12-24T19-46-26-419Z.json
