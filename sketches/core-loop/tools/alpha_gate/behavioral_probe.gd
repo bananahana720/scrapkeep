@@ -21,6 +21,10 @@ const EPS_POS := 0.35
 const EPS_VEL := 1.0
 const EPS_CD := 0.05
 
+# From here the ball reaches the machine under it within the trial only when it smashes. A plain fall that
+# lands counts as an effect, and a hit from straight above has no direction of its own.
+const SMASH_DROP_M := 9.0
+
 
 static func run(tree: SceneTree, plant := "", part := "") -> Dictionary:
 	var game := await Util.boot_default_game(tree)
@@ -470,7 +474,7 @@ static func _run_ability_trial(
 	var snapshots := {}
 	var event_counts := {"ctrl": {}, "trt": {}}
 	for mode in ["ctrl", "trt"]:
-		var start_pos := origin + (Vector3(0.0, 6.0, 0.0) if slot_name == "smash" else Vector3.ZERO)
+		var start_pos := origin + (Vector3(0.0, SMASH_DROP_M, 0.0) if slot_name == "smash" else Vector3.ZERO)
 		var start_vel := Vector3(0.0, 0.0, -8.0) if slot_name == "movement" else Vector3.ZERO
 		await reset_trial_arena(tree, game, start_pos, pilot, start_vel)
 		if slot_name == "ultimate" and game.combat.ultimate != null and game.combat.ultimate.meter != null:
