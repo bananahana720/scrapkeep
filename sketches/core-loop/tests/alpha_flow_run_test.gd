@@ -15,7 +15,8 @@ const T := preload("res://tests/support/t.gd")
 # module is the one flow names for the world. Brindle falls through the harness defeat seam
 # (boss.gd _defeat); any other boss module's Warden through its TARGET surface, struck every
 # frame by the way its guard leaves open (module_harness.gd hit), with health enough to stand
-# through the fight. Victory follows each boss; after the last one the
+# through the fight. Victory follows each boss; a win that offers a choice of gates waits for
+# one, and the first is rolled through before the win goes on; after the last one the
 # summary, run_won, one run_ended, and a run store left as a tombstone that refuses a stale
 # write. Everything is read from ctx.stages, so it holds on any stage count.
 #
@@ -37,6 +38,9 @@ const GATE_APPROACH := 12.0
 const GATE_SPEED := 20.0
 const GATE_RETRY := 120
 const SLAM := 1.0e6
+# A win that offers a choice of gates waits for one: the ball is put this far in front of the first, rolling through.
+const CHOICE_RUN_UP_M := 4.0
+const CHOICE_RUN_UP_MS := 8.0
 
 var _t := T.new("alpha_flow_run_test")
 var _game
@@ -179,6 +183,23 @@ func _approach(offer: Dictionary) -> void:
 	_source.hold = {"move": Vector2(0.0, 1.0)}
 
 
+# The first of the win's gates, rolled through from a short run-up once they stand open.
+func _take_choice_gate() -> bool:
+	var boss = _game.ctx.boss
+	await _until(func():
+		var waiting = boss.arena.get_node_or_null("BrindleCobaltGates")
+		return waiting != null and waiting.is_open())
+	var gates = boss.arena.get_node_or_null("BrindleCobaltGates")
+	if gates == null or not gates.is_open():
+		return false
+	var offer: Dictionary = gates.offers[0]
+	var start: Vector3 = offer["at"] - offer["facing"] * CHOICE_RUN_UP_M
+	start.y = boss.arena.ground(start) + 1.0
+	Harness.put_ball(_game, start, offer["facing"] * CHOICE_RUN_UP_MS)
+	await _until(func(): return boss.brindle_cobalt_picked != "")
+	return boss.brindle_cobalt_picked == offer["part_id"]
+
+
 func _beat_boss(w: int) -> bool:
 	var game = _game
 	var flow = game.flow
@@ -199,6 +220,8 @@ func _beat_boss(w: int) -> bool:
 	print("world %d boss %s: %d hit(s) to defeat" % [w, path.get_file(), hits])
 	await _until(func(): return flow.state_name() != "boss")
 	if not _t.eq("world %d victory" % w, flow.state_name(), "victory"):
+		return false
+	if flow.choice_open() and not _t.check("world %d: a gate of the win's choice is rolled through" % w, await _take_choice_gate(), flow.state_name()):
 		return false
 	var run_last: bool = game.ctx.stages.is_run_last(game.run.stage)
 	var want := "summary" if run_last else "stage"
