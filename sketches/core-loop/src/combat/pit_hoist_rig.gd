@@ -31,9 +31,10 @@ const SHELL := 0.6
 # felt from above, and reaches this far under the pit floor, deeper than a skip ever comes up.
 const FILL_UNDER := 0.7
 const FILL_DEEP := 8.0
-# Where its lengths end. Nearer a ramp's foot than the last there is no room for a ball under the skin.
-const SKIP_FILL := [LIP, CREST]
-const RAMP_FILL := [CREST, 49.0, 58.0, 67.0]
+# Its lengths, metres out. A skip's goes on under the crest of its ramp: ended at the crest, it would push a ball there
+# out against the ramp's end wall and hold it, and not up. Past a ramp's last there is no room for a ball under the skin.
+const SKIP_FILL := [[LIP, CREST, 46.0]]
+const RAMP_FILL := [[CREST, 49.0], [49.0, 58.0], [58.0, 67.0]]
 const DECK_RADIUS := 13.0
 const DECK_RINGS := 8
 const DECK_SIDES := 40
@@ -907,10 +908,10 @@ func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Mate
 
 # No ball is ever under the iron: there is no room there, and a ball that a rising skip meets is pushed up its bank.
 # Each length is a bank on either side and a core between them, so every piece is convex and its nearest way out is the skin.
-func _fill(body: PhysicsBody3D, out: Vector3, ends: Array) -> void:
-	for k in ends.size() - 1:
+func _fill(body: PhysicsBody3D, out: Vector3, lengths: Array) -> void:
+	for length: Array in lengths:
 		var corners := [[], [], []]
-		for r: float in [ends[k], ends[k + 1]]:
+		for r: float in length:
 			var half := half_width(r)
 			var core := half * 0.5
 			corners[0].append_array([_lane_point(out, r, -half - _fall(out, r, -1.0) * BANK), _lane_point(out, r, -half), _lane_point(out, r, -core)])
