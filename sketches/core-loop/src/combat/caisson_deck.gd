@@ -50,6 +50,19 @@ static func fade_at_lens(root: Node3D) -> void:
 			view.set_surface_override_material(i, _faded[base])
 
 
+# Scratches, rust and pits of old iron over the plate's own paint. The chalk on it keeps its own.
+static func _wear(plate: Node3D) -> void:
+	for view: MeshInstance3D in plate.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			var iron := view.get_active_material(i) as StandardMaterial3D
+			if iron == null or iron.resource_name != "steel":
+				continue
+			iron.albedo_texture = Palette.look_texture("rusted-salvaged-plate-worn", true)
+			iron.uv1_triplanar = true
+			iron.uv1_scale = Vector3.ONE / 3.2
+			iron.metallic = 0.25
+
+
 # The gallery and the floor boards are made for a bowl of 40 m radius.
 func build(centre: Vector3, radius: float) -> void:
 	global_position = centre
@@ -64,6 +77,7 @@ func build(centre: Vector3, radius: float) -> void:
 		add_child(plate)
 		Paint.apply_paint(plate)
 		fade_at_lens(plate)
+		_wear(plate)
 		# The rim and the torn lid can stand between the lens and the ball.
 		HordeCover.register_hull(plate)
 		_plates.append(plate.find_child("KnockPlate", true, false))
