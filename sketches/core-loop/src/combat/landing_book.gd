@@ -18,7 +18,7 @@ const STAGES := [
 	{"warn": 1.1, "gap": 0.4, "attackers": 4, "in_fight": 3, "exit_deg": 66.0, "hit": 0.15},
 	{"warn": 1.0, "gap": 0.35, "attackers": 4, "in_fight": 3, "exit_deg": 60.0, "hit": 0.16},
 ]
-# How late a hit may run before its booking has to move.
+# How late a blow may run and still count as on time.
 const LATE_S := 0.05
 const UNDER_ATTACK_S := 2.0
 const SLOW_SPEED := 4.0
@@ -163,7 +163,7 @@ static func entry_of(unit: Object, slot := MAIN) -> Dictionary:
 
 
 # Books the earliest tick at least `lead` seconds off that no other hit is near,
-# for an attack that will wait for it.
+# for an attack that will wait for it. A main attack's booking may still move back until it starts.
 static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 	_entries.erase(_key(unit, slot))
 	_prune()
@@ -175,13 +175,19 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 		# A second blow comes from an attack already on screen, often with the
 		# ball held, so it keeps the gap without a fresh full warning.
 		var notice: float = lead if slot == FOLLOW_UP else maxf(lead, rules.warn)
-		at = maxf(t + ticks(notice), _last_hit + gap)
-		var taken: Array = _entries.values().map(func(e: Dictionary) -> float: return e.tick)
-		taken.sort()
-		for other in taken:
-			if at > other - gap and at < other + gap:
-				at = other + gap
+		at = _first_free(maxf(t + ticks(notice), _last_hit + gap), _entries.values().map(func(e: Dictionary) -> float: return e.tick))
 	_write(unit, slot, at, t)
+	entry_of(unit, slot).waits = slot == MAIN
+
+
+# The first landing time from `at` on that keeps the gap to all those taken.
+static func _first_free(at: float, taken: Array) -> float:
+	var gap := ticks(_booked_gap())
+	taken.sort()
+	for other in taken:
+		if at > other - gap and at < other + gap:
+			at = other + gap
+	return at
 
 
 # An attack that goes now and lands `lead` seconds on, whatever else is booked.
@@ -194,7 +200,7 @@ static func claim(unit: Node3D, lead: float, slot := MAIN, big := false) -> void
 static func _write(unit: Node3D, slot: int, at: float, booked: float, started := false, big := false) -> void:
 	var key := _key(unit, slot)
 	_entries[key] = {"id": key, "unit": unit, "tick": at, "booked": booked, "from": unit.global_position, "loose": false,
-		"by": unit.get_instance_id(), "pack": int(unit.get_meta("pack_seq", -1)), "started": started, "big": big}
+		"by": unit.get_instance_id(), "pack": int(unit.get_meta("pack_seq", -1)), "started": started, "big": big, "waits": false}
 
 
 static func due(unit: Object, lead: float, slot := MAIN) -> bool:
@@ -214,24 +220,35 @@ static func too_late(unit: Object, lead: float, slot := MAIN) -> bool:
 	return _slow and not entry.is_empty() and now() + ticks(lead) > float(entry.tick) + ticks(LATE_S)
 
 
-# An attacker that starts later than its booking would land later. Its booking
-# slides to the first moment from then that keeps the gap; it has been warned
-# for already. True when it can go now.
+# An attacker that starts later than its booking lands later, and keeps its place in the order: whoever is
+# booked behind it and still waits to start moves back just enough to keep the gap. Only the last hit and a
+# blow already on its way stand in front of it, then it waits for the first moment after them. It has been
+# warned for already. True when it can go now, and from then on nobody moves its landing.
 static func keeps_gap(unit: Node3D, lead: float, slot := MAIN) -> bool:
 	var entry := entry_of(unit, slot)
 	var lands := now() + ticks(lead)
-	if not _slow or lands <= float(entry.tick) + ticks(LATE_S):
-		return true
-	var gap := ticks(_booked_gap())
-	var taken: Array = _entries.values().filter(func(e: Dictionary) -> bool: return e.id != entry.id).map(
-		func(e: Dictionary) -> float: return e.tick)
-	taken.sort()
-	var at := maxf(lands, _last_hit + gap)
-	for other in taken:
-		if at > other - gap and at < other + gap:
-			at = other + gap
-	entry.tick = at
-	return at <= lands
+	var booked := float(entry.tick)
+	var soonest := maxf(lands, _last_hit + ticks(_booked_gap()))
+	if _slow and soonest > booked:
+		var taken: Array = []
+		var behind: Array = []
+		for other in _entries.values():
+			if other.id == entry.id:
+				continue
+			if not other.waits:
+				taken.append(other.tick)
+			elif other.tick > maxf(booked, now()):
+				behind.append(other)
+		entry.tick = _first_free(soonest, taken)
+		taken.append(entry.tick)
+		behind.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tick < b.tick)
+		for other in behind:
+			other.tick = _first_free(other.tick, taken)
+			taken.append(other.tick)
+		if entry.tick > lands:
+			return false
+	entry.waits = false
+	return true
 
 
 static func cancel(unit: Object, slot := MAIN) -> void:
