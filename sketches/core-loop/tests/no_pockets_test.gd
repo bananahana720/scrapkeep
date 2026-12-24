@@ -60,6 +60,8 @@ const GREAT_EVERY_S := 0.5
 const HEIGHTS_M := 3.0
 # No ball rolls this far in one step.
 const CARRIED_M := 2.0
+# A place fewer of the eight pushed balls leave than this is named, each on a line of its own.
+const TIGHT_WAYS := 7
 const NET_STEP_M := 2.0
 # So many of a park's spots that keep every loose ball are tried with the player's own.
 const NET_TRIES := 16
@@ -312,10 +314,16 @@ func _landings(row: Dictionary, where: String, phase: int, arrival: Vector3, mid
 		var at: Vector3 = places[i]["at"]
 		var free: bool = places[i].get("free", ground.has_room(at, Ground.R - (Ground.SLACK if row.has("world") else GRAZE_M)))
 		var stands := ground.under(at).is_finite()
-		if free and stands and out[i]["ways"] >= 1:
+		var good: bool = free and stands and out[i]["ways"] >= 1
+		if good and out[i]["ways"] >= TIGHT_WAYS:
+			continue
+		var tries: Dictionary = await _player_leaves(at)
+		if out[i]["ways"] < TIGHT_WAYS:
+			print("[tight] %s | (%.2f, %.2f, %.2f) | %d of %d pushed balls get away | the player %s | %s | beside %s" % [where, at.x, at.y, at.z,
+				out[i]["ways"], Ground.WAYS, "gets out" if tries["out"] else "STAYS CAUGHT", places[i]["by"], ground.bodies_at(at, Ground.R + 0.15)])
+		if good and tries["out"]:
 			continue
 		bad += 1
-		var tries: Dictionary = await _player_leaves(at)
 		_find("landing", where, at, "%s: the player %s, free %s %s, ground under it %s, %d of %d ways lead 10 m off, best %.1f m, a ball came to rest at %s"
 			% [places[i]["by"], "gets out" if tries["out"] else "STAYS CAUGHT", free, "" if free else ground.names_at(at), stands, out[i]["ways"], Ground.WAYS, out[i]["best"], out[i]["rest"]])
 	var fewest: int = out.reduce(func(least, one): return mini(least, one["ways"]), Ground.WAYS)
