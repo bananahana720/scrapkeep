@@ -122,6 +122,7 @@ static func set_timber_view(make: Callable) -> void:
 
 
 func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
+	add_to_group(&"crane_shut_places")
 	name = "TroughCourse"
 	top_level = true
 	transform = Transform3D.IDENTITY
@@ -826,3 +827,9 @@ func _half_reach(i: int, half: int) -> Vector2:
 func _half_middle(i: int, half: int) -> float:
 	var reach := _half_reach(i, half)
 	return (reach.x + reach.y) * 0.5
+
+
+# A crane takes no place that reaches into the trough while a ball rides it.
+func shuts(place: Vector3, body: float) -> bool:
+	var riding := model != null and model.phase == TroughRide.RUNNING and not model.on_ground_line and not model.finished()
+	return riding and trough.room_inside(place) > -body

@@ -34,6 +34,8 @@ const NOSE_DRY := Color(0.84, 0.81, 0.72)
 const NOSE_WET := Color(0.39, 0.36, 0.30)
 const NOSE_TIDE_M := 3.4
 const BAY_SCRAP := 6
+# A crane stands no nearer a pier, or the wall while it holds: a ball would end up against it.
+const CRANE_OFF_M := 12.0
 
 # Less than the ball is wide, so a lifted wall is still struck.
 const LIFT_M := 1.4
@@ -138,6 +140,7 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 		_build_logs()
 		_build_water()
 	_ctx.terrain.add_water(self)
+	add_to_group(&"crane_shut_places")
 	_beat_place = String(row.get("beat", ""))
 	var beat = _ctx.get("deep_beat")
 	if beat != null and _beat_place != "":
@@ -167,6 +170,16 @@ func water_surface(point: Vector3) -> float:
 
 func is_loose() -> bool:
 	return _loose
+
+
+# Whether this place is within CRANE_OFF_M of a pier, or of the wall that still stands between them.
+func shuts(place: Vector3, _body: float) -> bool:
+	var local := _yaw.inverse() * (place - _foot)
+	var end := bays * 0.5 * BAY_M
+	var near := clampf(local.x, -end, end)
+	if flood.phase != Flood.HELD:
+		near = clampf(roundf((local.x + end) / BAY_M), 0.0, bays) * BAY_M - end
+	return Vector2(local.x - near, local.z).length() < CRANE_OFF_M
 
 
 func _on_beat(blow: int, beat: Dictionary) -> void:

@@ -28,6 +28,9 @@ const FISH := {
 	"open_beats": 7.0, "off_balance_beats": 7.0,
 	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
 }
+# Places too tight for it, such as a gate or a ridden trough. Each member of the group answers
+# shuts(place, body): whether a machine that wide takes no place there just now.
+const SHUT_PLACES := &"crane_shut_places"
 const HOOK_REST := Vector3(0.0, 0.6, -6.9)
 const JIB_TIP := Vector3(0.0, 3.1, -6.9)
 const TILT := 1.15
@@ -202,6 +205,10 @@ func swings_at(seconds: float) -> Vector3:
 	return pivot + (Vector3.DOWN * cos(angle) + out.cross(Vector3.UP) * sin(angle)) * float(SWING.down)
 
 
+func shut_out(at: Vector3) -> bool:
+	return get_tree().get_nodes_in_group(SHUT_PLACES).any(func(narrow): return narrow.shuts(at, radius))
+
+
 # --- getting about: every step is a leap on the hook, on the beat ---
 
 func _step_leap(delta: float) -> void:
@@ -295,7 +302,7 @@ func stand_ahead() -> Vector3:
 		var to := spot - _ball()
 		var along := to.dot(v.normalized())
 		var beside := absf(to.dot(v.normalized().cross(Vector3.UP)))
-		if along <= 0.0 or beside > float(FISH.off_line) or beside - Tuning.RADIUS < float(FISH.clear_of) or not _gets_to(spot) or seconds_ahead(spot) < float(FISH.too_late):
+		if along <= 0.0 or beside > float(FISH.off_line) or beside - Tuning.RADIUS < float(FISH.clear_of) or not _gets_to(spot) or seconds_ahead(spot) < float(FISH.too_late) or shut_out(spot):
 			continue
 		# Of two stands side by side the one further off the ball's line.
 		if along < soonest - 5.0 or (along < soonest + 5.0 and beside > widest):
@@ -424,7 +431,7 @@ func _spot_in(seconds: float, reach: float) -> Vector3:
 	var tried := 0
 	for want in _places_around(ball, cam):
 		var spot := _within(want, reach)
-		if seconds_over(spot, seconds) > seconds + 0.01:
+		if seconds_over(spot, seconds) > seconds + 0.01 or shut_out(spot):
 			continue
 		if not View.shows(cam, from, ball, spot) or not View.unhidden(cam, from, spot + Vector3.UP * half_height):
 			continue
@@ -479,7 +486,8 @@ func _spot_behind() -> Vector3:
 	var way := PackPressure.predict(target, FISH.leap_beats * beat()) - global_position
 	way.y = 0.0
 	var far := way.length() - float(FISH.stays_off)
-	return _within(global_position + way.normalized() * far) if far > float(FISH.shortest) else Vector3.INF
+	var spot := _within(global_position + way.normalized() * far) if far > float(FISH.shortest) else Vector3.INF
+	return spot if spot.is_finite() and not shut_out(spot) else Vector3.INF
 
 
 # Close by, but behind the player's back or in front of the lens.
