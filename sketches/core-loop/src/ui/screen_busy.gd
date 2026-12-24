@@ -23,6 +23,9 @@ const HIT_S := 1.0
 # go below its release line: with no machine within NEAR_M of the ball for CLEAR_S it is no fight.
 const NEAR_M := 60.0
 const CLEAR_S := 5.0
+# After the blow that breaks a Warden or a world's boss the fall is what there is to see: no reward card, no pick
+# of an upgrade and no banner comes up for this long, in game time. What is due waits and comes afterwards.
+const WIN_S := 4.0
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
 # so no frame is ever drawn with both.
@@ -31,6 +34,7 @@ signal lost(key: String)
 var _sources: Array[Callable] = []
 var opening_line := Callable()
 var _starter := ""
+var _win_left := 0.0
 var _combat := false
 var _clear_for := 0.0
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
@@ -71,7 +75,8 @@ func setup(ctx) -> void:
 	events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): _fights.erase(kind))
 	# A boss has the arena to itself and names its phases after itself: its fall ends every fight.
 	events.boss_defeated.connect(_end_named_fights)
-	events.beacon_unsealed.connect(func(_stage: int): fight_over())
+	events.boss_defeated.connect(_hold_for_win)
+	events.beacon_unsealed.connect(func(_stage: int): fight_over(); _hold_for_win())
 	events.run_started.connect(func(_class_id: String): fight_over(); drop_all(); _combat_quiet = INF)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF; _rides.clear())
 	events.stage_content_cleared.connect(func(reason: String):
@@ -85,6 +90,15 @@ func setup(ctx) -> void:
 		if state == "title":
 			fight_over())
 	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S)
+
+
+func _hold_for_win() -> void:
+	_win_left = WIN_S
+
+
+# The fall of a Warden or a boss is still being watched (WIN_S).
+func win_held() -> bool:
+	return _win_left > 0.0
 
 
 func add_source(source: Callable) -> void:
@@ -208,7 +222,7 @@ func busy() -> bool:
 func settled(hold := SETTLE) -> bool:
 	if is_inside_tree() and get_tree().paused:
 		return false
-	return _quiet_for >= hold and not busy()
+	return _quiet_for >= hold and not busy() and not win_held()
 
 
 func request(key: String, first := false) -> void:
@@ -337,6 +351,7 @@ func drop_all() -> void:
 	_flying = 0.0
 	_hit = 0.0
 	_holder = ""
+	_win_left = 0.0
 
 
 var _busy_accum := 0.0
@@ -359,6 +374,8 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_clock += delta
+	if not (is_inside_tree() and get_tree().paused):
+		_win_left = maxf(0.0, _win_left - delta)
 	_ride_tail = RIDE_TAIL if _carried() else maxf(0.0, _ride_tail - delta)
 	_hit = maxf(0.0, _hit - delta)
 	var player = _ctx.get("player") if _ctx != null else null
