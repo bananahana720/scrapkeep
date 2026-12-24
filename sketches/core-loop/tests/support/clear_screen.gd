@@ -29,6 +29,7 @@ static func arrived(game) -> void:
 		lessons.profile.add_use("roll")
 	lessons.new_run()
 	game.hud.launch_card.hide()
+	game.hud.first_words.begin({}, true)
 
 
 # No new sign comes up while the ball is thrown or fast (screen_busy.gd settling, hud.gd place_prompts), and

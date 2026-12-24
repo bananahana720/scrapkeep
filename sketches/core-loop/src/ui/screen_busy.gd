@@ -51,6 +51,8 @@ var _rides := {}
 var _ride_tail := 0.0
 var _ctx = null
 var _flying := 0.0
+# Until a park's first smash (first_words.gd): what somebody says comes up, and everything written waits.
+var only_speech := false
 var _hit := 0.0
 
 
@@ -226,7 +228,7 @@ func settling() -> bool:
 
 
 func _not_now(rank: Rank) -> bool:
-	return settling() and rank < Rank.BOSS
+	return settling() and rank < Rank.BOSS or only_speech and rank < Rank.LINE
 
 
 # Takes the card now: nothing waits for quiet, and only a higher rank holds it off.

@@ -23,6 +23,9 @@ const TURN_REST := 5.0
 const TURN_PAUSE := 1.0
 const DRIVE_LEARNED := 0.3
 const DRIVE_LEAD := 2.5
+# Only a ball that has lain still this long, with a player who could have steered it, is told how to drive.
+const DRIVE_WAIT := 4.0
+const ROLLING_MPS := 1.0
 const STEER_DEADZONE := 0.3
 const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
 const DRIVE_KEY := 26.0
@@ -53,6 +56,7 @@ var _placed: Array = []
 var _side := {}
 var _steered := 0.0
 var _lead_left := 0.0
+var _still_for := 0.0
 var _drive_done := false
 var _was_drawn := {}
 var _glance := {}
@@ -85,6 +89,7 @@ func setup(game_ref, profile_ref) -> void:
 func new_run() -> void:
 	_steered = 0.0
 	_lead_left = 0.0 if retired("roll") else DRIVE_LEAD
+	_still_for = 0.0
 	_drive_done = false
 	shown = []
 	_was_drawn = {}
@@ -100,11 +105,25 @@ func retired(id: String) -> bool:
 
 
 func drive_leads() -> bool:
-	return _lead_left > 0.0 and _can_teach_drive()
+	return _lead_left > 0.0 and _drive_due() and _can_teach_drive()
 
 
 func _can_teach_drive() -> bool:
 	return not _drive_done and game.flow.in_stage() and not game.flow.engaged()
+
+
+func _drive_due() -> bool:
+	return _still_for >= DRIVE_WAIT
+
+
+# Once the lesson is due it stays due until somebody steers. If a card or a voice is up just then, the keys stand by
+# the ball and take the card from nobody.
+func _wait_to_teach(delta: float, player) -> void:
+	if _drive_due() or player.is_frozen() or game.opening.waits("title"):
+		return
+	_still_for = 0.0 if player.planar_velocity().length() > ROLLING_MPS else _still_for + delta
+	if _drive_due() and game.ctx.screen_busy.showing() != "":
+		_lead_left = 0.0
 
 
 func core_open() -> bool:
@@ -139,7 +158,9 @@ func step(delta: float, stage_card := false) -> void:
 		_was_drawn = {}
 		return
 	var player = game.player
-	if _lead_left > 0.0 and visible and not stage_card:
+	if visible and not stage_card and _can_teach_drive():
+		_wait_to_teach(delta, player)
+	if drive_leads() and visible and not stage_card:
 		_lead_left = 0.0 if player.kit.hooked or game.flow.engaged() else maxf(0.0, _lead_left - delta)
 	if _can_teach_drive() and not retired("roll"):
 		if player.intent.move.length() > STEER_DEADZONE:
@@ -147,7 +168,7 @@ func step(delta: float, stage_card := false) -> void:
 		if _steered >= DRIVE_LEARNED:
 			_drive_done = true
 			profile.add_use("roll")
-		elif not player.kit.hooked:
+		elif _drive_due() and not player.kit.hooked:
 			_add("roll", player.shown_position(), BALL_OFFSET, "end", _drive_parts())
 	if not retired("slam") and not player.slam_key_busy():
 		_teach_slam(player)
