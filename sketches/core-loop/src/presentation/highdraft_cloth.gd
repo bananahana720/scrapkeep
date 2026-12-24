@@ -6,6 +6,7 @@ extends RefCounted
 # It follows the ground and carries no collision.
 
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
+const DeckGround := preload("res://src/world/park/deck_ground.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const DeckSails := preload("res://src/presentation/deck_sails.gd")
@@ -74,13 +75,15 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 	var kit := {}
 	var ropes: Array[Transform3D] = []
 	var rows: Array = map.park.get("park_rows", [])
+	# Cloth and planks that end at a terrace run on into the foot of its wall.
+	var deck := DeckGround.without_terraces(rows, ground)
 	for row: Dictionary in rows:
 		if String(row["stamp"]) == "butte" and row.has("catch"):
-			_ring(root, row, ground, kit)
+			_ring(root, row, deck, kit)
 		elif row.has("catch"):
-			_apron(root, row, ground, _landing(row, map.park.get("wear_rows", [])), kit, ropes, sails)
+			_apron(root, row, deck, _landing(row, map.park.get("wear_rows", [])), kit, ropes, sails)
 		if row.get("roped", false):
-			var edge := edge_pieces(row, ground)
+			var edge := edge_pieces(row, deck)
 			for piece: String in edge:
 				kit[piece] = (kit.get(piece, [] as Array[Transform3D]) as Array[Transform3D]) + edge[piece]
 	for row: Dictionary in map.park.get("wear_rows", []):
