@@ -10,7 +10,8 @@ extends SceneTree
 #                  they were heard, --words=same only the one in which they and the find fall due in the same frame
 #   --card=found   with --part=find, only the card of a part picked up, --card=told only the one that is told of
 #   - A find made in a fight shows its card after it. With the first words still owed it comes behind them by itself, once,
-#     for its full time, and at most 6 seconds later than for a player who has heard them, whose card comes in the first calm.
+#     for its full time, and at most 6 seconds later than for a player who has heard them, whose card comes in the first calm. A
+#     part really picked up counts as waiting only once that calm is there: a line begun before it is read first.
 #     The same for one made in the very frame in which the words go up: they stand to the end, and the card follows.
 #   - Nobody else's line has that right. With the first words owed but still resting, a crew that has waited long enough
 #     to go before them has its line after the find's card.
@@ -72,10 +73,12 @@ const FIND_WATCHED_S := 18.0
 const FIND_GONE_S := 2.0
 const FIND_LATER_S := 6.0
 const FOUND_PART := "load_dividend"
-# The crew's line and the first words in the ride in which both wait: longer than a crew's patience with the opening, a
-# rest that outlasts the crew's own gap and the calm a card asks for, and time for all three.
+# The crew's line and the first words in the ride in which both wait: the crew's patience with the opening ends just
+# before the fight does, and its line then waits longer than the card needs. The rest outlasts the crew's own gap and the
+# calm a card asks for, and there is time for all three.
 const CREW_FIGHT_S := 70.0
 const CREW_REST_S := 20.0
+const CREW_FROM_S := 44.0
 const REST_FROM_S := 10.0
 const CREW_WATCHED_S := 60.0
 const CREW_MOMENT := "crew_brought_down"
@@ -359,8 +362,12 @@ func _find_behind_the_words(index: int, who: String, kind: String, words: String
 	if words in ["", "heard"]:
 		var heard := await _find_after_a_fight(index, kind, true)
 		print("FIND %s, words heard: %s, card %s" % [who, kind, heard.card])
+		var told := "%s, card %s, another's line %s" % [kind, heard.card, heard.other]
+		# Behind another's line only if that began before the card could have come.
+		var calm := WhyCallout.CALM_SECONDS + 3.0 * FRAME_S
 		_t.check("%s: for a player who has heard them the card comes in the first calm, for its full time" % who, heard.card.size() == 1
-			and heard.card[0][0] <= WhyCallout.CALM_SECONDS + 3.0 * FRAME_S and _full_time(kind, heard.card[0]), "%s, %s" % [kind, heard.card])
+			and _full_time(kind, heard.card[0]) and (heard.card[0][0] <= calm or kind == "found" and not heard.other.is_empty()
+			and heard.other[0] < WhyCallout.CALM_SECONDS and heard.card[0][0] - heard.other[1] <= 3.0 * FRAME_S), told)
 
 
 static func _shown_for(row: Dictionary) -> float:
@@ -399,7 +406,7 @@ func _find_after_a_fight(index: int, kind: String, heard: bool, as_they_go_up :=
 		await _play_frame()
 	_fight(false)
 	var from := _clock
-	var out := {"words": [], "card": [], "whole": 0.0}
+	var out := {"words": [], "card": [], "whole": 0.0, "other": []}
 	var until := from + FIND_WATCHED_S
 	while _clock < until:
 		await _play_frame()
@@ -420,6 +427,10 @@ func _find_after_a_fight(index: int, kind: String, heard: bool, as_they_go_up :=
 					until = _clock + FIND_GONE_S
 			if each[1]:
 				spans.back()[1] = snappedf(_clock - from, 0.01)
+		if _picked.is_empty() and _bubble.visible and out.card.is_empty():
+			if out.other.is_empty():
+				out.other = [snappedf(_clock - from, 0.01), 0.0]
+			out.other[1] = snappedf(_clock - from, 0.01)
 		if not _picked.is_empty() and out.whole == 0.0:
 			out.whole = MossBubble.HOLD_BASE + MossBubble.HOLD_PER_WORD * _bubble.text.split(" ").size()
 	await _end()
@@ -427,7 +438,7 @@ func _find_after_a_fight(index: int, kind: String, heard: bool, as_they_go_up :=
 
 
 # A crew's word has waited through a long fight for the opening, which rests after somebody else's line when the fight
-# ends. A part was found in the last second.
+# ends. A find's card that asks for the screen came in with the last blow.
 func _crew_behind_the_find(index: int, who: String) -> void:
 	await _start(index)
 	var lines = _game.ctx.lines
@@ -437,7 +448,7 @@ func _crew_behind_the_find(index: int, who: String) -> void:
 	while _clock < LANDED_S:
 		await _play_frame()
 	_home = _game.player.shown_position()
-	while _clock < REST_FROM_S + CREW_REST_S:
+	while _clock < CREW_FROM_S:
 		await _play_frame()
 	lines.notice(CREW_MOMENT)
 	while _clock < REST_FROM_S + CREW_FIGHT_S:
@@ -445,14 +456,16 @@ func _crew_behind_the_find(index: int, who: String) -> void:
 	lines.director.spoke(1, CREW_REST_S)
 	while _clock < REST_FROM_S + CREW_FIGHT_S + CREW_REST_S * 0.5:
 		await _play_frame()
-	_game.run.add_part(FOUND_PART, "cache")
+	var banner = _game.presentation.banner
+	banner.now_ms = func() -> int: return int(_clock * 1000.0)
+	banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
 	_fight(false)
 	order.clear()
 	var from := _clock
 	var card_at := INF
 	while _clock < from + CREW_WATCHED_S:
 		await _play_frame()
-		if card_at == INF and _game.presentation.ceremony.view.card.get("part", "") == FOUND_PART:
+		if card_at == INF and banner.showing():
 			card_at = _clock
 	var crew := order.filter(func(said): return said[0] == CREW_MOMENT)
 	var told := "%s, fight over at %.2f, card at %.2f" % [order.map(func(said): return said.slice(0, 2)), from, card_at]
