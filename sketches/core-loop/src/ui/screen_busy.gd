@@ -201,6 +201,10 @@ func keep(key: String, on: bool) -> void:
 		_kept = on
 
 
+func kept() -> bool:
+	return _kept
+
+
 # Takes the card now: nothing waits for quiet, and only a higher rank holds it off.
 func claim(key: String, rank: Rank) -> bool:
 	if _kept:

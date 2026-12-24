@@ -499,6 +499,7 @@ func _watch_reading(delta: float) -> void:
 	_up_for += delta
 	if _up_for >= READ_S + READ_WORD_S * int(_on_air.words):
 		_on_air = {}
+		_keep(false)
 	elif not _drawer.still_up(String(_on_air.text)):
 		director.cut()
 		if Director.question(_on_air) != "":
@@ -587,6 +588,7 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		_finishers.clear()
 		_habit = ""
 		_opening_ready = 0
+		_on_air = {}
 		if new_run:
 			director.notice("first_words")
 	var breakables = _game.ctx.destructibles
@@ -680,7 +682,8 @@ func _keep(disk: bool) -> void:
 	var profile = _game.ctx.profile
 	if profile == null or _run_id == "":
 		return
-	memory.heard = director.heard
+	# A run that ends under a line nobody has read yet still owes it.
+	memory.heard = director.heard if _on_air.is_empty() else director.heard_but_last()
 	memory.marks = director.recent
 	memory.now = RunFacts.of(_run())
 	memory.now_where = RunFacts.places(_run())

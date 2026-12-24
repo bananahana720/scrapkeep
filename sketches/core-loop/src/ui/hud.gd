@@ -2719,8 +2719,10 @@ func _step_toast(delta: float) -> void:
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
 	if _toast_row.visible and not _take_toast_slot():
 		_toast_row.visible = false
-		_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
-		if _toast["waited"] > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
+		# Behind words that keep the card it does not grow old: it comes after them.
+		if not _busy.kept():
+			_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
+		if float(_toast.get("waited", 0.0)) > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
 			_toast = {}
 	if _busy != null and not _toast_row.visible:
 		_busy.done(TOAST_KEY)

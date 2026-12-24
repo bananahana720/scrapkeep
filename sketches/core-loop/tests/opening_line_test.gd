@@ -4,8 +4,9 @@ extends SceneTree
 # The first words of every pilot a new player can choose, in a real start from an empty save: through the menu and
 # the launch take, with a ball that never stops.
 #   - Once they are up they stay for their whole time, though a fight begins 0.3 s later, a Warden is sighted whose
-#     crew has something to say, something is announced and a warning asks for the screen on every frame.
+#     crew has something to say, a message comes in, which then waits, and a warning asks for the screen on every frame.
 #   - With a fight on from the start they wait for it, and come in the calm after it.
+#   - A save whose first run ended before they were heard hears them in the next.
 #   - They are said once. Only when a scene that wants everybody quiet took them down do they come again.
 #
 # PLANT --plant-like-any-line -> [Sable: the line stands to the end, whatever begins]
@@ -28,6 +29,7 @@ const FIGHT_S := 75.0
 const CALM_WITHIN_S := 20.0
 const AGAIN_S := 45.0
 const FRAME_S := 0.05
+const MESSAGE := "A message in the meantime"
 
 var _t := T.new("opening_line_test")
 var _game
@@ -35,6 +37,8 @@ var _bubble
 var _clock := 0.0
 var _picked: Array = []
 var _fighting := false
+# The messages still due when the line has gone.
+var _messages: Array[String] = []
 var _machine: Node3D
 
 
@@ -61,6 +65,11 @@ func _start(index: int) -> void:
 	_game.ctx.lines.director.picked.connect(func(id: String, moment: String):
 		if moment == "opening":
 			_picked.append({"at": _clock, "id": id}))
+	await _launch(index)
+
+
+# From the title into a run, through the menu.
+func _launch(index: int) -> void:
 	var take = _game.launch_take
 	_game.flow.show_title()
 	await process_frame
@@ -134,11 +143,12 @@ func _stands(disturbed: bool) -> Array:
 		if disturbed and not _fighting and _clock - from >= FIGHT_AFTER_S:
 			_fight(true)
 			_game.events.warden_sighted.emit(_game.run.stage)
-			_game.events.event_announced.emit("rockfall", 3.0, _game.player.shown_position())
+			_game.hud.toast(MESSAGE)
 		if _fighting:
 			_game.ctx.screen_busy.claim("test:warning", ScreenBusy.Rank.BOSS)
 		await _play_frame()
 	_game.ctx.screen_busy.done("test:warning")
+	_messages = _game.hud.toast_texts()
 	return [_clock - from, whole]
 
 
@@ -158,6 +168,7 @@ func _run() -> void:
 		await _under_attack(index, pilots[index])
 		await _after_the_fight(index, pilots[index])
 	await _after_a_scene(pilots.keys()[0])
+	await _in_the_second_run(pilots.keys()[0])
 	quit(_t.verdict())
 
 
@@ -169,6 +180,7 @@ func _under_attack(index: int, who: String) -> void:
 		var at := _clock
 		var up: Array = await _stands(true)
 		_t.check("%s: the line stands to the end, whatever begins" % who, _fighting and up[0] >= up[1] - FRAME_S, "%.2f s of %.2f, begun at %.1f s" % [up[0], up[1], at])
+		_t.check("%s: and a message that came meanwhile comes after it" % who, MESSAGE in _messages, str(_messages))
 		_fight(false)
 		var first: String = _picked[0].id
 		var until := _clock + AGAIN_S
@@ -204,4 +216,22 @@ func _after_a_scene(index: int) -> void:
 		_t.check("a scene has the quiet it asks for", not _bubble.still_up(_words()))
 		var came := await _until_opening(CALM_WITHIN_S)
 		_t.check("and the line it took down is said after it", came and _picked[0].id == _picked[1].id, str(_picked))
+	await _end()
+
+
+# The ball is lost in the first seconds, and the player starts again.
+func _in_the_second_run(index: int) -> void:
+	await _start(index)
+	while _clock < 5.0:
+		await _play_frame()
+	_game.run.damage(1.0e9, "test")
+	while _game.flow.in_play():
+		await _play_frame()
+	_t.eq("a run may end before the first words", _picked, [])
+	await _launch(index)
+	var came := await _until_opening(LOST_AFTER_S)
+	_t.check("the next run has them", came and _game.ctx.profile.stat("deaths") >= 1, "%s, deaths %s" % [_picked, _game.ctx.profile.stat("deaths")])
+	if came:
+		var up: Array = await _stands(true)
+		_t.check("and they stand to the end there too", up[0] >= up[1] - FRAME_S, "%.2f s of %.2f" % up)
 	await _end()
