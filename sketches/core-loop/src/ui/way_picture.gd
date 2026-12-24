@@ -9,13 +9,19 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const META := "head"
+# In parts of the picture's width: `scene` is what stands still, `roller` the ball with its trail, `middle` the middle of the
+# ball in that, and `path` the way it rolls through the scene.
 # `moment` is the word in the Warden's own reading for the time it may come, `done` the one for a player who does it.
 const PICTURES := {
-	"dam": {"art": preload("res://assets/ui/signs/ways/dam_wave.svg"), "moment": "counts", "done": "coming"},
+	"dam": {"art": preload("res://assets/ui/signs/ways/dam_wave.svg"), "moment": "counts", "done": "coming",
+		"scene": Rect2(0.0, 0.0, 240.0, 120.0), "roller": Rect2(0.0, 121.0, 96.0, 50.0), "middle": Vector2(70.0, 25.0),
+		"path": [Vector2(74.0, 88.0), Vector2(90.0, 86.0), Vector2(108.0, 76.0), Vector2(128.0, 58.0), Vector2(146.0, 38.0)]},
 }
 const SHOWN_S := 3.0
 # Pushed away sooner than this nobody has seen it, and it may come once more.
 const READ_S := 1.0
+# It rolls once in this time, into the eye, and starts again.
+const ROLLS_S := 1.4
 const FADE_S := 0.2
 const RISE := 14.0
 const PICTURE := Vector2(264.0, 132.0)
@@ -161,4 +167,24 @@ func _draw() -> void:
 	var rise := 0.0 if UiTokens.reduced_motion else (1.0 - smoothstep(0.0, FADE_S, _age)) * RISE
 	var box := Rect2(_at.position + Vector2(0.0, rise), _at.size)
 	UiDraw.steel_plate(self, box, there)
-	draw_texture_rect(_row().art, box.grow(-PAD), false, Color(1.0, 1.0, 1.0, there))
+	var row := _row()
+	var frame := box.grow(-PAD)
+	# The drawing may be stored larger than its own units.
+	var stored: float = row.art.get_width() / row.scene.size.x
+	draw_texture_rect_region(row.art, frame, Rect2(row.scene.position * stored, row.scene.size * stored), Color(1.0, 1.0, 1.0, there))
+	var scaled: float = frame.size.x / row.scene.size.x
+	var on := rolled(row.path, 0.35 if UiTokens.reduced_motion else fposmod(_age / ROLLS_S, 1.0))
+	draw_set_transform(frame.position + on.origin * scaled, on.get_rotation(), Vector2.ONE * scaled)
+	draw_texture_rect_region(row.art, Rect2(-row.middle, row.roller.size), Rect2(row.roller.position * stored, row.roller.size * stored), Color(1.0, 1.0, 1.0, there))
+	draw_set_transform(Vector2.ZERO)
+
+
+# Where the ball is on its way and which way it rolls, `u` from 0 to 1. It gets faster towards the end.
+static func rolled(path: Array, u: float) -> Transform2D:
+	var way := Curve2D.new()
+	for point: Vector2 in path:
+		way.add_point(point)
+	var gone := way.get_baked_length() * lerpf(u, u * u, 0.4)
+	var at := way.sample_baked(gone)
+	var next := way.sample_baked(gone + 1.0)
+	return Transform2D((next - at).angle() if next.distance_to(at) > 0.1 else (path[-1] - path[-2]).angle(), at)

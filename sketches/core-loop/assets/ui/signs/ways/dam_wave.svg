@@ -1,4 +1,4 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='480' height='240' viewBox='0 0 240 120' stroke-linejoin='round' stroke-linecap='round'>
+<svg xmlns='http://www.w3.org/2000/svg' width='480' height='344' viewBox='0 0 240 172' stroke-linejoin='round' stroke-linecap='round'>
 <path d='M140 10H238' stroke='#f7f1e3' stroke-width='5' stroke-linecap='butt'/>
 <path d='M184 12H230V72H184z' fill='#4a585f'/><path d='M184 32H230M184 52H230M199 12V72M215 12V72' stroke='#1d2224' stroke-width='2.6'/>
 <path d='M190 26L224 19M190 43L224 36M190 60L224 53' stroke='#1d2224' stroke-width='9.4'/><path d='M190 26L224 19M190 43L224 36M190 60L224 53' stroke='#ffbd38' stroke-width='6'/>
@@ -8,6 +8,6 @@
 <path d='M112 73Q126 62 131 53' fill='none' stroke='#f7f1e3' stroke-width='5'/><path d='M122 52L136 45L137 60z' fill='#f7f1e3' stroke='#f7f1e3' stroke-width='2'/>
 <path d='M148 9V20M160 9V18' stroke='#f7f1e3' stroke-width='2.2'/>
 <g transform='translate(151 33) rotate(-14)' stroke='#1d2224' stroke-width='2.6'><path d='M0 -18H15C23 -16 26 -9 26 0S23 16 15 18H0z' fill='#c98a1e'/><ellipse rx='15' ry='18.5' fill='#c98a1e'/><ellipse rx='10' ry='13' fill='#bfe06a'/></g>
-<path d='M6 74H46M16 88H50M2 102H46' stroke='#f7f1e3' stroke-width='5'/>
-<g transform='translate(82 84)'><circle r='22.5' fill='#1d2224'/><circle r='19.5' fill='#4fb8a4'/><circle r='15.2' fill='#1d2224'/><path d='M-9.8 -10.4L-3.8 -6.8Q0 -8.2 3.8 -6.8L9.8 -10.4Q10.6 -5 9.6 -0.8C10.6 5.4 6 11.6 0 11.6C-6 11.6 -10.6 5.4 -9.6 -0.8Q-10.6 -5 -9.8 -10.4z' fill='#f7f1e3'/><circle cx='-4' cy='1.4' r='1.9' fill='#1d2224'/><circle cx='4' cy='1.4' r='1.9' fill='#1d2224'/></g>
+<path d='M8 136H40M18 146H42M4 156H40' stroke='#f7f1e3' stroke-width='5'/>
+<g transform='translate(70 146) scale(0.9)'><circle r='22.5' fill='#1d2224'/><circle r='19.5' fill='#4fb8a4'/><circle r='15.2' fill='#1d2224'/><path d='M-9.8 -10.4L-3.8 -6.8Q0 -8.2 3.8 -6.8L9.8 -10.4Q10.6 -5 9.6 -0.8C10.6 5.4 6 11.6 0 11.6C-6 11.6 -10.6 5.4 -9.6 -0.8Q-10.6 -5 -9.8 -10.4z' fill='#f7f1e3'/><circle cx='-4' cy='1.4' r='1.9' fill='#1d2224'/><circle cx='4' cy='1.4' r='1.9' fill='#1d2224'/></g>
 </svg>

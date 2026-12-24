@@ -9,7 +9,8 @@ const WayPicture := preload("res://src/ui/way_picture.gd")
 # It never lies over the ball, the machine, its gate or a red warning, not beside anything else to read, and goes when the
 # player does what it shows or has broken a piece.
 # Plants, each must turn this red: --plant-deaf (it hears of no broken piece), --plant-late (the lamps count without a word),
-# --plant-blind (nobody says that the ball is on its way), --plant-chatty (nobody says that something else is up).
+# --plant-blind (nobody says that the ball is on its way), --plant-chatty (nobody says that something else is up),
+# --plant-standing (the ball in the picture stands).
 
 const RATES := [60, 90, 120]
 const SCREENS := [Vector2(1280, 720), Vector2(1600, 900), Vector2(2560, 1440)]
@@ -68,6 +69,7 @@ func _run() -> void:
 	for rate: int in RATES:
 		_clock(1.0 / rate)
 	_waves()
+	_rolls()
 	_places()
 	_nothing_to_say()
 	quit(_t.verdict())
@@ -210,6 +212,21 @@ func _ground(at: Vector2) -> Vector3:
 	var from := _cam.project_ray_origin(at)
 	var way := _cam.project_ray_normal(at)
 	return from + way * (-from.y / way.y) if way.y < -0.01 else from + way * 40.0
+
+
+# The picture may not read as "stand and wait": its ball never stands, and ends higher and further on than it began.
+func _rolls() -> void:
+	var path: Array = WayPicture.PICTURES.dam.path
+	var stood := 0
+	var last := WayPicture.rolled(path, 0.0).origin
+	var first := last
+	for i in range(1, 29):
+		var here := WayPicture.rolled(path, 0.0 if "--plant-standing" in OS.get_cmdline_user_args() else i / 28.0).origin
+		stood += int(here.x - last.x < 0.5)
+		last = here
+	_t.eq("the ball in the picture never stands", stood, 0)
+	_t.check("and rolls up", last.y < first.y - 40.0, "%s to %s" % [first, last])
+	_t.check("it rolls more than once while the picture is there", WayPicture.SHOWN_S > 2.0 * WayPicture.ROLLS_S)
 
 
 func _nothing_to_say() -> void:
