@@ -10,6 +10,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const KeyRoom := preload("res://src/ui/key_room.gd")
+const KeyTurns := preload("res://src/ui/key_turns.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -18,6 +19,8 @@ const PigRun := preload("res://src/world/pig_run.gd")
 # Done once, the boost key is not said again at the next hump.
 const BOOST_REST := 20.0
 
+# Target before rope before button. Low health is the one moment its key goes before them all.
+const RANKS := ["lunch", "harpoon", SHOOT, "winch", LETGO, "interact", "jump", "boost", "ultimate"]
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
 const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
 const RETICLE_VERBS := ["ultimate", "recall", "bail"]
@@ -57,11 +60,11 @@ const WALL_UP_STAYS := 0.6
 const READ_AS := {"interact": "mount", "go": "boost", "bite": "hook"}
 const ULTIMATE_WORD := "ULTIMATE"
 const MAX_PROMPTS := 1
-const RETIRE_AFTER := {"harpoon": 3, "winch": 3, "smash": 5, "boost": 3, "interact": 3, "jump": 3, "letgo": 3, "ultimate": 3, "fire": 1}
+# Done this often in all runs, the player knows a key, and it starts every run as one done often in that run.
+const KNOWN_AFTER := KeyTurns.LEARNED
+const KNOWN_SOONER := {SHOOT: 1}
 const LINE_STAND := 1.5
 const RELEASE_GAIN := 0.8
-const FAIL_RETURN := 3.0
-const IDLE_RETURN := 90.0
 const URGENT_SCALE := 2.0
 const KEY_H := 28.0
 const TRACK_H := 4.0
@@ -81,12 +84,7 @@ const ATTACK_PAUSE := 0.6
 var game
 var profile
 var shown: Array = []
-var _forced := {}
-var _unused := {}
-var _revived := {}
-var _first := {}
-var _free := {}
-var _letgo_latch := 0
+var _turns := KeyTurns.new()
 var _stood := 0.0
 var _winch_held := false
 var _winch_s := 0.0
@@ -124,7 +122,9 @@ func setup(game_ref, profile_ref) -> void:
 	new_run()
 	game.events.run_started.connect(func(_class_id: String): new_run())
 	game.events.line_state_changed.connect(_on_line_state)
-	game.events.verb_failed.connect(func(verb: String, reason: String, _at: Vector3): returned(verb, reason))
+	game.events.verb_failed.connect(func(verb: String, reason: String, _at: Vector3):
+		if verb == "winch" and reason != "unstaggered":
+			_stood = 0.0)
 	game.events.boosted.connect(func(_direction: Vector3): record_use("boost"))
 	game.events.sprint_started.connect(func(_direction: Vector3): record_use("boost"))
 	game.events.blink_used.connect(func(_from: Vector3, _to: Vector3): record_use("boost"))
@@ -152,17 +152,11 @@ func new_run() -> void:
 	_laid.clear()
 	for label in _labels:
 		label.hide()
-	for verb in PROMPT_VERBS:
-		_forced[verb] = 0.0
-		_unused[verb] = 0.0
-		_revived[verb] = false
-		_first[verb] = not retired(verb)
-		_free[verb] = 0.0
+	_turns.new_run(RANKS.filter(known))
 	_stood = 0.0
 	_winch_held = false
 	_winch_s = 0.0
 	_release_cued = false
-	_letgo_latch = 0
 	_boost_rest = 0.0
 	_lunch_left = 0.0
 	_prey = null
@@ -174,8 +168,8 @@ func _on_line_state(state: String, _target, _at: Vector3, _cause: String) -> voi
 	match state:
 		"latched_world", "latched_body":
 			record_use("harpoon")
-			if state == "latched_world" and game.flow.in_play():
-				_letgo_latch = profile.add_use(LETGO)
+			if state == "latched_world":
+				record_use(LETGO)
 		"smash_committed":
 			record_use("smash")
 
@@ -187,16 +181,13 @@ static func verb_of_use(use: String) -> String:
 func record_use(use: String) -> void:
 	if not game.flow.in_play():
 		return
+	_turns.used(verb_of_use(use))
 	if use == SHOOT:
-		if not retired(SHOOT):
+		if not known(SHOOT):
 			profile.add_use(SHOOT)
 		return
 	profile.add_use(use)
 	var verb := verb_of_use(use)
-	_unused[verb] = 0.0
-	_revived[verb] = false
-	_first[verb] = false
-	_free[verb] = 0.0
 	if verb == "winch":
 		_stood = 0.0
 	if verb == "boost":
@@ -259,20 +250,9 @@ func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
 	return ""
 
 
-func returned(verb: String, reason := "") -> void:
-	if verb in PROMPT_VERBS:
-		_forced[verb] = FAIL_RETURN
-	if verb == "winch" and reason != "unstaggered":
-		_stood = 0.0
-
-
-func use_key(verb: String, line: String) -> String:
-	return "smash" if verb == "winch" and line == "body" else verb
-
-
-func retired(verb: String, line := "") -> bool:
-	var use := use_key(verb, line)
-	return profile.uses(use) >= RETIRE_AFTER[use]
+func known(verb: String) -> bool:
+	var uses: int = profile.uses(verb) + (profile.uses("smash") if verb == "winch" else 0)
+	return uses >= KNOWN_SOONER.get(verb, KNOWN_AFTER)
 
 
 func icon_of(verb: String, line: String) -> String:
@@ -286,7 +266,7 @@ func word_for(verb: String, line: String, state := "") -> String:
 		return EventKinds.LINE_ROWS["locked"]["word"]
 	if verb == "winch" and line == "body" and profile.uses("smash") == 0:
 		return EventKinds.LINE_ROWS["latched_body"]["word"]
-	if verb == "ultimate" and profile.uses("ultimate") < RETIRE_AFTER["ultimate"]:
+	if verb == "ultimate" and not known("ultimate"):
 		return ULTIMATE_WORD
 	return reading_word(verb, state)
 
@@ -352,10 +332,6 @@ func _word_state(verb: String, view: Dictionary) -> String:
 
 
 func step(delta: float, view: Dictionary) -> void:
-	for verb in PROMPT_VERBS:
-		_unused[verb] += delta
-		if _unused[verb] >= IDLE_RETURN:
-			_revived[verb] = true
 	_vault = vault_anchor()
 	var ready: Dictionary = view["ready"].duplicate()
 	for verb in PROMPT_VERBS:
@@ -369,16 +345,14 @@ func step(delta: float, view: Dictionary) -> void:
 	_boost_rest = maxf(0.0, _boost_rest - delta)
 	_hump = view.get("hump", Vector3.INF)
 	_face = view.get("face", Vector3.INF)
-	if view.has("face") and not _face.is_finite() and _forced["interact"] <= 0.0:
+	if view.has("face") and not _face.is_finite():
 		ready["interact"] = false
-	if not _hump.is_finite() or (_boost_rest > 0.0 and _forced["boost"] <= 0.0) or view.get("learning_drive", false) or view["line"] != "":
+	if not _hump.is_finite() or _boost_rest > 0.0 or view.get("learning_drive", false) or view["line"] != "":
 		ready["boost"] = false
-	# Keep the first steer legible. A deliberate attempt, a mount or a live
-	# line still gets its own prompt, and hidden hints keep their first turn.
+	# Keep the first steer legible. A mount or a live line still gets its own prompt.
 	if view.get("learning_drive", false) and view["line"] == "" and not view["mounted"]:
 		for verb in ["harpoon", "interact"]:
-			if _forced[verb] <= 0.0:
-				ready[verb] = false
+			ready[verb] = false
 	urgent = game.hud.stop_warning.urgent if game.hud.stop_warning != null else ""
 	_escape_rest = 0.0 if urgent != "" else _escape_rest + delta
 	if _escape_rest > ATTACK_PAUSE:
@@ -386,14 +360,9 @@ func step(delta: float, view: Dictionary) -> void:
 		_escaped.clear()
 	if urgent != "" and view["ready"].get(urgent, false):
 		ready[urgent] = true
-		_revived[urgent] = true
 	var vault_open: bool = _vault != Vector3.INF and view.get("jump_possible", true)
-	var vault_only: bool = vault_open and not ready["jump"]
 	if vault_open:
 		ready["jump"] = true
-	for verb in PROMPT_VERBS:
-		if ready[verb] and not (verb == "jump" and vault_only):
-			_forced[verb] = maxf(0.0, _forced[verb] - delta)
 	var line: String = view["line"]
 	var pulled := _winch_s
 	_winch_s = _winch_s + delta if view["winching"] else 0.0
@@ -419,40 +388,30 @@ func step(delta: float, view: Dictionary) -> void:
 	for verb in PROMPT_VERBS:
 		if not ready[verb] or (verb == "winch" and line != "body" and _stood < LINE_STAND and not teach_pull):
 			continue
-		if _first[verb] or _forced[verb] > 0.0 or _revived[verb] or not retired(verb, line) or (verb == "jump" and vault_open):
-			var word := word_for(verb, line, _word_state(verb, view))
-			assert(word != "", "the %s prompt has no word (a key and an icon alone read as nothing)" % verb)
-			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
-	if line == "world" and not teach_pull and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
+		var word := word_for(verb, line, _word_state(verb, view))
+		assert(word != "", "the %s prompt has no word (a key and an icon alone read as nothing)" % verb)
+		candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
+	if line == "world" and not teach_pull:
 		candidates.append({"verb": LETGO, "state": _state_of("winch", view), "word": LETGO_WORD})
-	if view.has("prey") and not retired(SHOOT) and not view.get("learning_drive", false):
+	if view.has("prey") and not view.get("learning_drive", false):
 		_points[SHOOT] = view["prey"]
 		candidates.append({"verb": SHOOT, "state": _state_of(SHOOT, view), "word": ""})
 	if _lunch_left > 0.0 and view.get("lunch", false):
 		_lunch_left -= delta
 		_points[LUNCH] = _points["boost"]
-		candidates = [{"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""}]
-	var lesson := _lesson_now(delta, view, candidates.is_empty())
+		candidates.append({"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return RANKS.find(a["verb"]) < RANKS.find(b["verb"]))
+	var open: Array[String] = []
+	open.assign(candidates.map(func(prompt: Dictionary) -> String: return prompt["verb"]))
+	var turn := _turns.pick(open, delta, urgent, _held_key(), _sign_first(), shown.any(func(prompt: Dictionary) -> bool: return _lessons.has(prompt["verb"])))
+	var lesson := _lesson_now(delta, view, turn == "")
 	if lesson != "":
 		_points[lesson] = _lessons[lesson].at if _lessons[lesson].at.is_finite() else _points["boost"]
 		candidates.append({"verb": lesson, "state": "", "word": ""})
-	if candidates.size() > 1:
-		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			var ra: int = Bindings.STATES.find(a["state"])
-			var rb: int = Bindings.STATES.find(b["state"])
-			if ra != rb:
-				return ra < rb
-			return _order(a["verb"]) < _order(b["verb"]))
-	shown = candidates.slice(0, MAX_PROMPTS)
-	for prompt in shown:
-		var verb: String = prompt["verb"]
-		if verb in PROMPT_VERBS and not _covered.has(verb) and not (verb == "jump" and vault_only) and (_first[verb] or _revived[verb]):
-			_free[verb] += delta
-			if _free[verb] >= FAIL_RETURN:
-				_first[verb] = false
-				_revived[verb] = false
-				_free[verb] = 0.0
-				_unused[verb] = 0.0
+		turn = lesson
+	shown = candidates.filter(func(prompt: Dictionary) -> bool: return prompt["verb"] == turn)
+	if turn != "" and _seen(shown[0]):
+		_turns.stood(turn, delta)
 	var drawn_now := {}
 	for prompt in shown:
 		var verb: String = prompt["verb"]
@@ -461,6 +420,13 @@ func step(delta: float, view: Dictionary) -> void:
 			if not _was_drawn.has(verb):
 				game.events.prompt_shown.emit(verb)
 	_was_drawn = drawn_now
+
+
+# The key held down now, while its ring still fills.
+func _held_key() -> String:
+	if _held > 0.0:
+		return LUNCH
+	return "winch" if _winch_s > 0.0 and _winch_s < WINCH_HELD_S else ""
 
 
 static func fight_live(flow) -> bool:
@@ -495,8 +461,6 @@ func on_thing(verb: String) -> bool:
 
 
 func _far_machine(delta: float) -> Vector3:
-	if retired(SHOOT):
-		return Vector3.INF
 	var cam: Camera3D = game.camera.cam
 	var ball: Vector3 = game.player.shown_position()
 	_look_left -= delta
@@ -534,11 +498,6 @@ func prompt_point(verb: String) -> Vector3:
 	return _points.get("winch" if verb == LETGO else verb, Vector3.INF)
 
 
-static func _order(verb: String) -> int:
-	var at := PROMPT_VERBS.find(verb)
-	return at if at >= 0 else PROMPT_VERBS.size()
-
-
 func _glyph(verb: String) -> String:
 	return Glyphs.of_step(_lessons[verb].action) if _lessons.has(verb) else glyph_of(verb)
 
@@ -555,9 +514,7 @@ static func glyph_of(verb: String) -> String:
 func _drawn(prompt: Dictionary) -> bool:
 	if prompt["verb"] in RETICLE_VERBS:
 		return true
-	# One key at a time: a sign on a thing goes first, unless a hit is closing.
-	var hud = game.get("hud")
-	if not calls_first() and hud != null and hud.has_method("key_sign_up") and hud.key_sign_up():
+	if not calls_first() and _sign_first():
 		return false
 	var world := prompt_point(prompt["verb"])
 	if world == Vector3.INF:
@@ -567,6 +524,12 @@ func _drawn(prompt: Dictionary) -> bool:
 		return true
 	var cam: Camera3D = camera.cam
 	return not cam.is_position_behind(world) and cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(world))
+
+
+# One key at a time: a sign on a thing goes first, unless a hit is closing.
+func _sign_first() -> bool:
+	var hud = game.get("hud")
+	return hud != null and hud.has_method("key_sign_up") and hud.key_sign_up()
 
 
 # With a machine in every place it could take, a key is not there.
@@ -853,7 +816,7 @@ func _physics_process(delta: float) -> void:
 		shown.clear()
 		_was_drawn.clear()
 		var phase: String = game.combat.ultimate.phase()
-		if phase in ULTIMATE_EXITS and profile.uses("ultimate") <= RETIRE_AFTER["ultimate"]:
+		if phase in ULTIMATE_EXITS and profile.uses("ultimate") <= KNOWN_AFTER:
 			shown.append(ULTIMATE_EXITS[phase])
 		return
 	var horde_on: bool = game.get("combat") != null and game.combat.spatial_hash.size() > 24

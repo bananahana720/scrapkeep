@@ -160,8 +160,9 @@ func _learned(but := "") -> void:
 	_profile.path = "user://turn_hint_test_%d.json" % _saves
 	DirAccess.remove_absolute(_profile.path)
 	_profile.glyph_uses = {"roll": 99, "slam": 99, "plate": 99}
-	for verb: String in KeyGlyphs.RETIRE_AFTER:
+	for verb: String in KeyGlyphs.RANKS:
 		_profile.glyph_uses[verb] = 0 if verb == but else 99
+	_game.hud.key_glyphs.new_run()
 
 
 # Whoever has the screen loses it for good. A greeting that only lost the screen would wait and come back.
@@ -274,6 +275,7 @@ func _others_first() -> void:
 	# Right where the hook aims.
 	machine.global_position = START + Vector3(0.0, -0.5, -9.0)
 	_learned("harpoon")
+	await _pass_time(0.4)
 	_t.check("one key at a time: the hook's comes first while it is still to learn", await _until_keys(false, 1.0)
 		and _game.hud.key_glyphs.shown_verbs() == ["harpoon"], "%s, aim %s" % [_game.hud.key_glyphs.shown_verbs(), _player.kit.aim])
 	_learned()

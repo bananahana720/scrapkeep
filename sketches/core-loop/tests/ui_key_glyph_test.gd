@@ -70,37 +70,43 @@ func _physics_process(_delta: float) -> bool:
 	_game.hud.hurt_mark.clear()
 	_report("and for the count of cogs while it is there", counted.corner.size() == 3 and counted.corner[2].has_area(), str(counted))
 	glyphs.new_run()
-	glyphs.step(0.016, driving)
+	glyphs.step(0.25, driving)
 	_report("drive gets the ball before hook or mount", glyphs.shown_verbs().is_empty(), str(glyphs.shown_verbs()))
 	driving.learning_drive = false
-	glyphs.step(0.016, driving)
-	_report("mount gets its first turn", glyphs.shown_verbs() == ["interact"], str(glyphs.shown_verbs()))
+	glyphs.step(0.25, driving)
+	_report("a target's key goes before the mount's", glyphs.shown_verbs() == ["harpoon"], str(glyphs.shown_verbs()))
+	driving.ready.harpoon = false
+	glyphs.new_run()
+	glyphs.step(0.25, driving)
+	_report("mount gets its turn", glyphs.shown_verbs() == ["interact"], str(glyphs.shown_verbs()))
 	glyphs._process(0.016)
 	var keys: Array[Rect2] = glyphs.last_rects()
 	var before: Array = _game.hud.before_marks().over
 	_report("and marks make way for its key", keys.size() == 1 and keys[0].has_area() and before.has(keys[0]), "key %s, before the marks %s" % [keys, before])
 	driving.face = Vector3.INF
-	glyphs.step(0.016, driving)
+	glyphs.step(0.25, driving)
 	_report("no mount key where the ball only rolls on a bank", not "interact" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
 	driving.erase("face")
 	driving.fight = true
-	glyphs.step(0.016, driving)
+	glyphs.step(0.25, driving)
 	_report("no mount key while a Warden's fight runs", not "interact" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
 	driving.fight = false
 	driving.ready.interact = false
-	glyphs.step(0.016, driving)
+	driving.ready.harpoon = true
+	glyphs.new_run()
+	glyphs.step(0.25, driving)
 	_report("then the hook", glyphs.shown_verbs() == ["harpoon"], str(glyphs.shown_verbs()))
 	glyphs.new_run()
-	glyphs.step(0.016, view)
+	glyphs.step(0.25, view)
 	var fresh: Array = glyphs.shown_verbs()
 	var words: Array = Array(glyphs.drawn_words())
 	for i in 3:
 		_game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
-	glyphs.step(0.016, {"ready": {"harpoon": false, "haul": false, "boost": false, "interact": false, "jump": false}, "line": "", "charging": false, "mounted": false,
+	glyphs.step(0.25, {"ready": {"harpoon": false, "haul": false, "boost": false, "interact": false, "jump": false}, "line": "", "charging": false, "mounted": false,
 		"airborne": false, "winching": false, "points": view["points"]})
-	glyphs.step(0.016, view.merged({"hump": ahead}))
+	glyphs.step(0.25, view.merged({"hump": ahead}))
 	var after: Array = glyphs.shown_verbs()
-	_report("harpoon retires", fresh == ["harpoon"] and not "HOOK" in words and after == ["boost"] and glyphs.retired("harpoon"),
+	_report("the hook's key goes once the player knows it", fresh == ["harpoon"] and not "HOOK" in words and after == ["boost"] and glyphs.known("harpoon"),
 		"fresh profile shows %s with %s; after 3 bites it shows %s" % [fresh, words, after])
 
 	# The boost key belongs to a hump: a ball rolling anywhere else is never told about Shift.
@@ -110,12 +116,12 @@ func _physics_process(_delta: float) -> bool:
 	_report("no boost key away from a hump, however long it rolls", not "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
 	var at_hump: Dictionary = view.duplicate()
 	at_hump["hump"] = ahead
-	glyphs.step(0.016, at_hump)
+	glyphs.step(0.25, at_hump)
 	_report("the hump brings it", "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
 	for focus in [{"learning_drive": true}, {"line": "world"}, {"line": "body"}]:
-		glyphs.step(0.016, at_hump.merged(focus, true))
+		glyphs.step(0.25, at_hump.merged(focus, true))
 		_report("boost yields while steering is new or the cable is taut", not "boost" in glyphs.shown_verbs(), str(focus))
-	glyphs.step(0.016, at_hump)
+	glyphs.step(0.25, at_hump)
 	_report("boost returns on release", "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
 	_report("(premise) its key is drawn", glyphs.shown_glyphs().size() == 1, str(glyphs.shown_glyphs()))
 	var door := WorldPrompt.new()

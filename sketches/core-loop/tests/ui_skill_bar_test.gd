@@ -8,6 +8,7 @@ const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const MetTools := preload("res://src/ui/met_tools.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
+const KeyTurns := preload("res://src/ui/key_turns.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
@@ -320,32 +321,28 @@ func _check_prompt() -> void:
 	# fight holds the first full meter's prompt, and the prompt shows once the fight lets go.
 	var unused: bool = profile.uses("ultimate") == 0
 	view["fight"] = true
-	glyphs.step(0.016, view)
+	glyphs.step(KeyTurns.APPEARS_S, view)
 	var held: bool = not "ultimate" in glyphs.shown_verbs()
 	view.erase("fight")
-	glyphs.step(0.016, view)
+	glyphs.step(KeyTurns.APPEARS_S, view)
 	var first: bool = "ultimate" in glyphs.shown_verbs()
 	_report("a first ultimate prompt waits out a fight", unused and held and first, "unused %s, held %s, after %s" % [unused, held, first])
 	var word: String = glyphs.shown[0]["word"] if first else ""
-	for i in KeyGlyphs.RETIRE_AFTER["ultimate"]:
-		profile.add_use("ultimate")
-	glyphs.step(KeyGlyphs.FAIL_RETURN + 0.1, view)
-	glyphs.step(0.016, view)
-	var retired: bool = not "ultimate" in glyphs.shown_verbs()
-	glyphs.returned("ultimate")
-	glyphs.step(0.016, view)
+	for i in KeyTurns.LEARNED:
+		glyphs.record_use("ultimate")
+	view["ready"]["ultimate"] = false
+	glyphs.step(KeyTurns.NEW_AFTER_S, view)
+	view["ready"]["ultimate"] = true
+	glyphs.step(KeyTurns.UNUSED_S - 0.1, view)
+	var waits: bool = not "ultimate" in glyphs.shown_verbs()
+	glyphs.step(0.2, view)
 	var back: bool = "ultimate" in glyphs.shown_verbs()
-	glyphs.step(KeyGlyphs.FAIL_RETURN + 0.1, view)
+	glyphs.step(KeyTurns.SHOWN_S, view)
 	glyphs.step(0.016, view)
 	var gone: bool = not "ultimate" in glyphs.shown_verbs()
-	view["ready"]["ultimate"] = false
-	glyphs.step(KeyGlyphs.IDLE_RETURN + 0.1, view)
-	view["ready"]["ultimate"] = true
-	glyphs.step(0.016, view)
-	var idle: bool = "ultimate" in glyphs.shown_verbs()
-	_report("Q prompt rules", first and word == "ULTIMATE" and retired and back and gone and idle and KeyGlyphs.glyph_of("ultimate") == "key_q",
-		"first full meter %s (word %s), retired after 3 uses %s, back on a refusal %s, gone again %s, back after 90 s %s"
-			% [first, word, retired, back, gone, idle])
+	_report("Q prompt rules", first and word == "ULTIMATE" and waits and back and gone and KeyGlyphs.glyph_of("ultimate") == "key_q",
+		"first full meter %s (word %s), waits after 3 uses %s, comes when it stands unused %s, gone again %s"
+			% [first, word, waits, back, gone])
 	glyphs.new_run()
 
 

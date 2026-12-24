@@ -68,7 +68,7 @@ func _run() -> void:
 				# One plate at a time: on the thing, or beside the ball.
 				for verb in ["harpoon", "interact"]:
 					prompts.new_run()
-					prompts.step(0.016, {"ready": {verb: true}, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
+					prompts.step(0.25, {"ready": {verb: true}, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
 						"points": {"harpoon": hook, "interact": ball}})
 					var rects := prompts.word_rects()
 					var clear := rects.size() == 1 and not rects[0].intersects(hull) and not rects[0].intersects(aim) and area.encloses(rects[0])
@@ -113,7 +113,7 @@ func _beside_its_mark(t, prompts, game, viewport: SubViewport, cam: Camera3D) ->
 
 # From the mark to the nearest edge of the key.
 func _gap(prompts, cam: Camera3D, mark: Vector2) -> float:
-	prompts.step(0.016, {"ready": {"harpoon": true}, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
+	prompts.step(0.25, {"ready": {"harpoon": true}, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
 		"points": {"harpoon": cam.project_position(mark, 20.0)}})
 	var rect: Rect2 = prompts.word_rects()[0]
 	return mark.distance_to(mark.clamp(rect.position, rect.end))

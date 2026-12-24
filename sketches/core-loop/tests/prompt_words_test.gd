@@ -35,10 +35,10 @@ func _initialize() -> void:
 	_t.check("every prompt in every state has a word", wordless.is_empty() and seen == 2 * 6 * 3 * Bindings.STATES.size(),
 		"%d combinations, wordless: %s" % [seen, wordless.slice(0, 6)])
 	glyphs.profile.count = 99
-	_t.eq("Shift reads BOOST after its prompt has retired", glyphs.word_for("boost", "", "ground"), "BOOST")
+	_t.eq("Shift reads BOOST for one who knows it", glyphs.word_for("boost", "", "ground"), "BOOST")
 	_t.eq("the mouse reads HOOK after its first bite", glyphs.word_for("harpoon", "", "ground"), "HOOK")
-	_t.eq("E reads MOUNT after its prompt has retired", glyphs.word_for("interact", "", "ground"), "MOUNT")
-	_t.eq("the ultimate reads ULTIMATE after it retired", glyphs.word_for("ultimate", "", "ground"), "ULTIMATE")
+	_t.eq("E reads MOUNT for one who knows it", glyphs.word_for("interact", "", "ground"), "MOUNT")
+	_t.eq("the ultimate reads ULTIMATE for one who knows it", glyphs.word_for("ultimate", "", "ground"), "ULTIMATE")
 	glyphs.profile.count = 0
 	_t.eq("Shift reads BOOST on a fresh profile", glyphs.word_for("boost", "", "ground"), "BOOST")
 	_t.eq("LET GO is a word", String(KeyGlyphs.LETGO_WORD), "LET GO")

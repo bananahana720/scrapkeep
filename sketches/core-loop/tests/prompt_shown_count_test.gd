@@ -1,5 +1,6 @@
 extends SceneTree
 
+const KeyTurns := preload("res://src/ui/key_turns.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
@@ -65,26 +66,31 @@ func _physics_process(_delta: float) -> bool:
 	_base = int(_game.run_log._record.get("prompts_shown", -1))
 	_report("run record carries the field", _base >= 0, "prompts_shown %d before the test takes over the prompts" % _base)
 	_emitted = 0
-	glyphs.step(0.016, _view(["harpoon"], at))
+	glyphs.step(0.25, _view(["harpoon"], at))
 	_report("(a) first draw", _emitted == 1 and _count() == 1, "emitted %d, prompts_shown %d" % [_emitted, _count()])
 	for i in 30:
 		glyphs.step(0.016, _view(["harpoon"], at))
 	_report("(b) held drawn", _emitted == 1 and _count() == 1, "emitted %d, prompts_shown %d after 30 more steps" % [_emitted, _count()])
-	glyphs.step(0.016, _view([], at))
-	glyphs.step(0.016, _view(["harpoon"], at))
+	_pause(glyphs, at)
+	glyphs.step(0.25, _view(["interact"], at))
 	_report("(c) hide then show", _emitted == 2 and _count() == 2, "emitted %d, prompts_shown %d" % [_emitted, _count()])
-	glyphs.step(0.016, _view(["harpoon", "interact"], at))
-	_report("(d) another verb takes the one plate", glyphs.shown_verbs().size() == 1 and _emitted == 3 and _count() == 3, "%s, emitted %d, prompts_shown %d" % [glyphs.shown_verbs(), _emitted, _count()])
-	glyphs.step(0.016, _view([], at))
-	glyphs.step(0.016, _view(["harpoon", "interact"], at))
+	glyphs.step(0.25, _view(["harpoon", "interact"], at))
+	_report("(d) another verb takes the one plate", glyphs.shown_verbs() == ["harpoon"] and _emitted == 3 and _count() == 3, "%s, emitted %d, prompts_shown %d" % [glyphs.shown_verbs(), _emitted, _count()])
+	_pause(glyphs, at)
+	glyphs.step(0.25, _view(["harpoon", "interact"], at))
 	_report("(d) two verbs in one frame are one plate", _emitted == 4 and _count() == 4, "emitted %d, prompts_shown %d" % [_emitted, _count()])
 	glyphs.new_run()
-	glyphs.step(0.016, _view(["harpoon"], at))
+	glyphs.step(0.25, _view(["harpoon"], at))
 	_report("(e) new_run resets edges", _emitted == 5 and _count() == 5, "emitted %d, prompts_shown %d" % [_emitted, _count()])
 	_game.run_log._in_arena = true
-	glyphs.step(0.016, _view([], at))
-	glyphs.step(0.016, _view(["harpoon"], at))
+	_pause(glyphs, at)
+	glyphs.step(0.25, _view(["harpoon"], at))
 	_report("(f) arena does not count", _emitted == 6 and _count() == 5, "emitted %d, prompts_shown %d" % [_emitted, _count()])
 	print("prompt_shown_count_test: %s" % ["PASS" if _failures == 0 else "FAIL (%d)" % _failures])
 	quit(1 if _failures > 0 else 0)
 	return true
+
+
+# So long that the next chance is a new one.
+func _pause(glyphs, at: Vector3) -> void:
+	glyphs.step(KeyTurns.NEW_AFTER_S, _view([], at))

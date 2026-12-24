@@ -663,7 +663,7 @@ func _ready_walk(name: String) -> void:
 	var ground := _point(0, 0, 1.4)
 	_place(ground)
 	_look(_point(0, 0, 2.2), chaser.global_position)
-	await _sim(0.2)
+	await _sim(0.4)
 	var on_ground: bool = _player.state.grounded
 	var row := [_player.verb_ready("harpoon"), _player.verb_ready("winch"), _player.verb_ready("boost")]
 	_check("%s: ready on the ground with a target" % name, on_ground and row == [true, false, true], "grounded %s, harpoon/winch/boost %s" % [on_ground, row])
@@ -799,7 +799,7 @@ func _prompt_verbs() -> void:
 	_audit_drawn = 0
 	_audit_bad = []
 	_audit_last = []
-	await _sim(0.1)
+	await _sim(0.4)
 	_check("sable: E is ready at a steep face and Space is not a prompt unmounted", _player.verb_ready("interact") and not _game.hud.key_glyphs.shown_verbs().has("jump"),
 		"interact %s, drawn %s" % [_player.verb_ready("interact"), _game.hud.key_glyphs.shown_verbs()])
 	_check("sable: the mount prompt is drawn at the face", _game.hud.key_glyphs.shown_verbs().has("interact"), "drawn %s" % [_game.hud.key_glyphs.shown_verbs()])
@@ -810,7 +810,7 @@ func _prompt_verbs() -> void:
 	_player.state.air_actions = 1
 	_check("sable: Space is ready for an air jump", _player.verb_ready("jump"), "verb_ready(jump) %s" % _player.verb_ready("jump"))
 	_source.press = {"mount_pressed": true}
-	await _sim(0.15)
+	await _sim(0.4)
 	var mounted: bool = kit.mounted
 	_check("sable: mounted, the harpoon is not ready, Space is the slingshot and E drops off",
 		mounted and not _player.verb_ready("harpoon") and _player.verb_ready("jump") and not _player.verb_ready("interact") and not _player.verb_ready("boost"),
@@ -870,7 +870,7 @@ func _ultimate_prompts() -> void:
 	var target := _spawn("chaser", _point(0, -22, 1.5))
 	_place(here, Vector3.FORWARD * 24.0)
 	_look(here, target.global_position)
-	await _sim(0.12)
+	await _sim(0.35)
 	var before: Array = glyphs.shown_glyphs()
 	piece.meter.refund(100.0)
 	_source.press = {"ultimate_pressed": true}

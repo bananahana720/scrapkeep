@@ -1,5 +1,6 @@
 extends SceneTree
 
+const KeyTurns := preload("res://src/ui/key_turns.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -96,12 +97,12 @@ func _run() -> void:
 	await _frames(1)
 	_t.check("the Warden is staggered", _warden.staggered())
 	var drawn_at := -1
-	for i in 6:
+	for i in ceili(KeyTurns.APPEARS_S * Engine.physics_ticks_per_second) + 6:
 		if _game.hud.key_glyphs.shown_verbs().has("winch"):
 			drawn_at = i
 			break
 		await _frames(1)
-	_t.check("SMASH is drawn as the stagger opens", drawn_at >= 0, "tick %d of 6" % drawn_at)
+	_t.check("SMASH is drawn as the stagger opens", drawn_at >= 0, "tick %d" % drawn_at)
 	_t.eq("inside the stagger the smash is ready: player and prompt view", _winch_ready(), [true, true])
 	_fails.clear()
 	_source.hold = {"harpoon_held": true, "brake_held": true}

@@ -198,21 +198,19 @@ func _deflector() -> void:
 	var view := {"ready": ready, "jump_possible": true, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
 		"points": {"harpoon": ball, "haul": ball, "boost": ball, "interact": ball, "jump": ball}}
 	glyphs.new_run()
-	glyphs.step(0.016, view)
+	glyphs.step(0.25, view)
 	var dish: Vector3 = enemy._wall.global_position
 	var near_dish: bool = glyphs.prompt_point("jump").is_equal_approx(dish) and "jump" in glyphs.shown_verbs()
 	_t.check("BC-3 jump prompt sits on the dish in the window", near_dish,
 		"prompt at %s, dish %s, ball %s, shown %s" % [glyphs.prompt_point("jump"), dish, ball, glyphs.shown_verbs()])
-	_t.check("BC-3 a vault-only tick spends none of the jump prompt's allowance", is_zero_approx(glyphs._free["jump"]),
-		"free %.3f" % glyphs._free["jump"])
 	view["jump_possible"] = false
 	glyphs.new_run()
-	glyphs.step(0.016, view)
+	glyphs.step(0.25, view)
 	_t.check("BC-3 no jump prompt in the window when a jump would not fire", "jump" not in glyphs.shown_verbs(),
 		"shown %s" % [glyphs.shown_verbs()])
 	enemy._window = 0.0
 	enemy._pose()
-	glyphs.step(0.016, view)
+	glyphs.step(0.25, view)
 	_t.check("BC-1 deflector rim off after the window", not enemy.rim_visible(), "rim %s" % enemy.rim_visible())
 	_t.check("BC-3 jump prompt is back at the ball after the window", glyphs.prompt_point("jump").is_equal_approx(ball) and "jump" not in glyphs.shown_verbs(),
 		"prompt at %s, ball %s, shown %s" % [glyphs.prompt_point("jump"), ball, glyphs.shown_verbs()])

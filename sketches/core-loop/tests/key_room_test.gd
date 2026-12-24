@@ -323,7 +323,7 @@ func _finds() -> void:
 	_keys.new_run()
 	var aimed := _view({"harpoon": true})
 	aimed.points["harpoon"] = _game.player.ball
-	_keys.step(0.016, aimed)
+	_keys.step(0.25, aimed)
 	var hook := _keys.word_rects()
 	_t.eq("the hook's key stands on what it is aimed at", hook.size(), 1)
 	words.append(hook[0])
@@ -341,7 +341,7 @@ func _finds() -> void:
 	_keys.new_run()
 	var shot := _view()
 	shot["prey"] = _game.player.ball
-	_keys.step(0.016, shot)
+	_keys.step(0.25, shot)
 	var shoot := _keys.word_rects()
 	_t.eq("the key to shoot stands on what it is aimed at", shoot.size(), 1)
 	words.append(shoot[0] if shoot.size() == 1 else Rect2())
@@ -438,10 +438,10 @@ func _hours() -> void:
 	_game.camera.used.clear()
 	var line := _view({"winch": true})
 	line.merge({"line": "body", "points": {"winch": _game.player.ball, "boost": _game.player.ball}}, true)
-	_keys.step(0.016, line)
+	_keys.step(0.25, line)
 	var tapped := _keys.word_rects()[0]
 	line.line = "world"
-	_keys.step(0.016, line)
+	_keys.step(0.25, line)
 	var holding := _keys.word_rects()[0]
 	_t.check("a key that has to be held has a track under it, one to tap has none", holding.size.y > tapped.size.y + KeyGlyphs.TRACK_H, "%s, %s" % [holding, tapped])
 	var tap := line.duplicate()
@@ -456,5 +456,5 @@ func _hours() -> void:
 	_keys.new_run()
 	_keys.teach("other", "cl_boost", "cat_mobility")
 	_t.check("any other key goes first", _keys.shown_prompts().is_empty())
-	_keys.step(0.016, _view({"interact": true}))
+	_keys.step(0.25, _view({"interact": true}))
 	_t.eq("a key the ball needs now goes before it", _keys.shown_prompts(), ["interact"])
