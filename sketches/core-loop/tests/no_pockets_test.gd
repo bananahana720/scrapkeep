@@ -47,7 +47,7 @@ const ROWS := [
 	{"id": "islands", "stage": 5, "at": Vector2(0, 530), "radius": 80.0, "above": 24.0, "below": 24.0, "tells": []},
 	{"id": "crown", "stage": 6, "at": Vector2(0, 470), "radius": 58.0, "above": 24.0, "below": 24.0, "tells": []},
 ]
-const PARTS := ["landing", "pockets", "silence", "rim", "net", "known"]
+const PARTS := ["landing", "pockets", "silence", "rim", "net", "known", "falls"]
 const SHORT_PARTS := ["landing"]
 const DIRECTIONS := 36
 # A lane of the Pit's hoist, plate and ramp with their banks, measured from the hoist.
@@ -293,6 +293,8 @@ func _look(row: Dictionary, phase: int, parts: Array, arrival: Vector3, when := 
 		await _silence(row, where, middle)
 	if "known" in parts and row.has("known"):
 		await _known(row, where)
+	if "falls" in parts and row.has("known"):
+		await _falls(where)
 	if "net" in parts and row.has("stage") and phase == 1:
 		await _net(row, where)
 	if "rim" in parts and row.has("rim"):
@@ -656,6 +658,11 @@ func _under_skip(row: Dictionary, where: String, rig, skip: int, state: String) 
 	for at: Vector3 in row["known"]:
 		var off := at - hub
 		places.append(at if skip == 0 else _on_land(hub + out * off.dot(first) + side * off.dot(first.cross(Vector3.UP))))
+	# Where a repair filled the iron there is no place left to ask.
+	var filled := places.filter(func(at): return not ground.fits(at) and not ground.fits(_on_land(at)))
+	if not filled.is_empty():
+		print("[filled] %s | no ball fits at %s any more" % [mood, filled])
+	places = places.filter(func(at): return at not in filled)
 	var named := places.size()
 	for r in [29.0, 32.0, 35.0, 38.0]:
 		for off in [-12.0, -6.0, 0.0, 6.0, 12.0]:
@@ -668,7 +675,7 @@ func _under_skip(row: Dictionary, where: String, rig, skip: int, state: String) 
 	for i in places.size():
 		print("[under] %s | %s | %d of %d pushed balls leave the lane, %d by the common rule | under %s" % [mood, places[i], lane[i]["ways"],
 			Ground.WAYS, plain[i]["ways"], ground.bodies_at(places[i] + Vector3.UP * 2.0, 2.0)])
-	for i in named if state == "up" else 1:
+	for i in named if state == "up" else mini(named, 1):
 		var at: Vector3 = places[i]
 		for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			player.reset_to(at)
@@ -687,6 +694,64 @@ func _under_skip(row: Dictionary, where: String, rig, skip: int, state: String) 
 			_find("known", where, at, "%s: STAYS CAUGHT, %d of %d pushed balls leave the lane" % [mood, lane[i]["ways"], Ground.WAYS])
 		sinks += tries["sunk"].size()
 	t.check("%s: no known place keeps the ball" % mood, kept == 0 and sinks == 0, "%d kept, %d tries went through the ground" % [kept, sinks])
+
+
+# The plate comes down on balls that lie at every free spot under and beside it: loose ones all at once, then the player's
+# own one spot after the other, rolling at the plate. None may go through the ground.
+func _falls(where: String) -> void:
+	var pit = game.flow.warden.mount_driver.pit
+	if not t.check("%s: the hoist stands" % where, pit != null):
+		return
+	game.ctx.calm = false
+	for skip in pit.rig.skips.size():
+		await _plate_falls(where, pit, skip)
+	_hold_skip = []
+	game.ctx.calm = true
+
+
+func _plate_falls(where: String, pit, skip: int) -> void:
+	var hub: Vector3 = pit.rig.global_position
+	var out: Vector3 = pit.rig.bearings[skip]
+	var side := out.cross(Vector3.UP)
+	var mood := "%s%s falls" % [where, pit.rig.skips[skip].name]
+	_hold_skip = [pit.hoist, skip, "up"]
+	await _seconds(1.5)
+	var spots := []
+	for r in range(26, 45, 2):
+		for off in range(-18, 19, 2):
+			var at := _on_land(hub + out * r + side * off)
+			if ground.fits(at):
+				spots.append(at)
+	var balls := spots.map(func(at): return ground.loose_ball(at))
+	_hold_skip[2] = "moving"
+	var sunk := {}
+	for tick in 9 * Engine.physics_ticks_per_second:
+		await physics_frame
+		for i in balls.size():
+			if not sunk.has(i) and _under_ground(balls[i].global_position):
+				sunk[i] = balls[i].global_position
+	for ball in balls:
+		ball.free()
+	print("[falls] %s | %d loose balls, %d pushed through the ground, from %s" % [mood, spots.size(), sunk.size(), sunk.keys().slice(0, 12).map(func(i): return spots[i])])
+	var tried := 0
+	var gone := 0
+	for i in spots.size():
+		var off: float = (spots[i] - hub).dot(side)
+		# The spots that sank a loose ball, and some of the others.
+		if not (sunk.has(i) and tried < 16 or i % 12 == 0):
+			continue
+		tried += 1
+		_hold_skip[2] = "up"
+		await _seconds(0.5)
+		player.reset_to(spots[i], side * -signf(off) * 6.0)
+		_hold_skip[2] = "moving"
+		for tick in 5 * Engine.physics_ticks_per_second:
+			await physics_frame
+			if _under_ground(player.ball_position()):
+				gone += 1
+				_find("sunk", where, spots[i], "%s: the plate pushes the player's ball through the ground at %s" % [mood, player.ball_position()])
+				break
+	t.check("%s: the plate pushes no ball through the ground" % mood, gone == 0 and tried > 0, "%d places tried with the player's ball, %d went through; of %d loose balls %d" % [tried, gone, spots.size(), sunk.size()])
 
 
 func _on_land(at: Vector3) -> Vector3:
