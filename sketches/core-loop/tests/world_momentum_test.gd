@@ -2,6 +2,7 @@ extends SceneTree
 
 # smoke: timeout=600s fixed-fps=90
 
+# PLANT --plant-braking-machine -> [a throwing machine never slows the ball]
 # PLANT --plant-flip-hit -> [a hit never turns a rolling ball]
 # PLANT --plant-braking-wind -> [the world never brakes a rolling ball]
 # PLANT --plant-line-cut -> [the line stays]
@@ -32,6 +33,7 @@ const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Industrial := preload("res://src/world/events/industrial.gd")
 const Natural := preload("res://src/world/events/natural.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
+const ThrowLine := preload("res://src/world/throw_line.gd")
 const HungMachine := preload("res://src/world/hung_machine.gd")
 const World := preload("res://src/world/world.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
@@ -63,6 +65,13 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 # A push that only adds speed along the ball's own way.
 # hook_rack_test drives the rack at 24 m/s and holds both its speed and its heading.
 const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_touch"]
+
+# A throwing machine is a wall that gives speed: it turns the ball off its face, so it has rules of its own (`_machine_throws`).
+const THROWS := ["world/throw_line.gd:_physics_process"]
+const THROW_SPEEDS := [7.0, 14.0, 28.0, 45.0]
+const THROW_ANGLES := [-50.0, 0.0, 50.0]
+# How long the ball is watched after the throw: long enough to meet the solid behind the face, if it could.
+const THROW_WATCH_S := 0.25
 
 # Every driven place, by `file:function`. `force` acts every tick while the ball
 # is in it; `net` is a wall the ball runs into; `airborne` starts off the ground.
@@ -144,6 +153,12 @@ class IndustrialProbe extends Industrial:
 class NaturalProbe extends Natural:
 	func strike(row: Dictionary, ball: Vector3) -> void:
 		_strike_ball(row, ball)
+
+
+class BrakingLine extends ThrowLine:
+	func step(delta: float, ball: Vector3, velocity: Vector3, aim := Vector3.ZERO, pressed := false) -> Vector3:
+		var push := super.step(delta, ball, velocity, aim, pressed)
+		return Vector3.ZERO if push == Vector3.ZERO else velocity * -0.5
 
 
 class NeutralProbe extends World:
@@ -232,11 +247,11 @@ func _run() -> void:
 	t.check("places that push the ball are found", found.size() >= 10, str(found.size()))
 	var unknown := []
 	for place in found:
-		if not PLACES.has(place) and not ALONG_ONLY.has(place):
+		if not PLACES.has(place) and not ALONG_ONLY.has(place) and not THROWS.has(place):
 			unknown.append(place)
 	t.check("every place that pushes the ball is driven here", unknown.is_empty(), str(unknown))
 	var stale := []
-	for place in PLACES:
+	for place in PLACES.keys() + THROWS:
 		if not found.has(String(place).get_slice(" ", 0)):
 			stale.append(place)
 	t.check("every driver still has its place", stale.is_empty(), str(stale))
@@ -246,6 +261,7 @@ func _run() -> void:
 		for place in PLACES:
 			await _measure(String(place), PLACES[place], hz)
 		_hung_throw(hz)
+		await _machine_throws(hz)
 	Engine.physics_ticks_per_second = original
 	quit(t.verdict())
 
@@ -478,6 +494,41 @@ func _hung_throw(hz: int) -> void:
 		elif speed >= HungMachine.THROW_MPS:
 			t.check("a rolling ball gets the whole throw", absf(now.length() - was.length() - HungMachine.THROW_MPS) < 0.01, at)
 		t.check("a machine nobody reeled in throws nobody", out[1][0].is_equal_approx(out[1][1]), "%.2f m/s at %d Hz: %s" % [speed, hz, out[1]])
+
+
+# The ball rolls into each machine of the Pit's own line, on a flat floor, and the line's own tick throws it.
+func _machine_throws(hz: int) -> void:
+	_start(Vector3.ZERO, false)
+	var line: ThrowLine = BrakingLine.new() if T.plant_active("--plant-braking-machine") else ThrowLine.new()
+	_world.add_child(line)
+	line.setup({"player": _player, "camera": null, "events": _player.events, "root": {}}, ThrowLine.rows_of("park_pit")[0],
+		func(_x, _z): return 0.0, 26.0)
+	var throws := []
+	line.thrown.connect(func(hit: Dictionary): throws.append([hit["id"], _flat(_player.state.velocity).length()]))
+	for i in line.machines.machines.size():
+		var row: Dictionary = line.machines.machines[i]["row"]
+		var out := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(float(row["face_deg"])))
+		for speed: float in THROW_SPEEDS:
+			for angle: float in THROW_ANGLES:
+				throws.clear()
+				line.machines.reset()
+				var from := out.rotated(Vector3.UP, deg_to_rad(angle))
+				_player.reset_to(line.machines.strike_point(i) + from * maxf(1.0, speed * 0.1) + Vector3.UP * 0.02, -from * speed)
+				var ticks := 0
+				while throws.is_empty() and ticks < hz:
+					await physics_frame
+					ticks += 1
+				var least := INF
+				for k in ceili(hz * THROW_WATCH_S):
+					await physics_frame
+					least = minf(least, _flat(_player.state.velocity).length())
+				var at := "%s at %.0f m/s, %.0f deg, %d Hz: %s, then no slower than %.1f" % [row["id"], speed, angle, hz, throws, least]
+				t.check("a ball that rolls into a throwing machine is thrown once", throws.size() == 1 and throws[0][0] == row["id"], at)
+				if not throws.is_empty():
+					t.check("a throwing machine never slows the ball", least >= throws[0][1] - 0.01, at)
+				if _table:
+					print("THROW|%s" % at)
+	_end()
 
 
 # One case: settle, then apply for `ticks` and watch every step. With no kind it
