@@ -46,6 +46,10 @@ const POINT_GAIN_SHARE := 0.43
 const POINT_AHEAD_M := 40.0
 # Slower than this towards a mouth, a ball only rolls back down the bank.
 const ON_ITS_WAY := 8.0
+# While a tube is lit he hangs so far beside the ball, so that neither the arch nor its mark is behind him.
+const BESIDE_M := 15.0
+# And so far beside the middle of the mouth that gave the answer, clear of its frame.
+const BY_MOUTH_M := 17.0
 # So long after a blow that broke him the ball may still lean on him without being told no.
 const AFTER_BREAK_S := 0.6
 
@@ -65,6 +69,11 @@ var pointed := -1
 # Zero lets the mark jump to whichever is nearer, for the proof that it does not.
 var point_gain := POINT_GAIN_M
 var cage: Cage
+# Less is how he hung before, for the proof that he was in the way.
+var beside_m := BESIDE_M
+# Which side of the ball he keeps to while this tube is pointed out: 1 or -1.
+var _beside := 1.0
+var _beside_for := -1
 var _warden
 var _since_break := INF
 var _age := 0.0
@@ -248,12 +257,19 @@ func offset(warden, delta: float) -> Vector3:
 	if _called and (_left > 1 or lit >= 0) and flying < 0 and riding < 0:
 		# The tender comes up beside the route, leaving the line to the mouth clear.
 		var p: Vector3 = warden.target.shown_position()
-		var side: Vector3 = ways[lit].first.x if lit >= 0 else Vector3.RIGHT
-		var stride := ((p - centre) * Vector3(1, 0, 1) + side * 6.0).limit_length(bowl.x - 7.0)
+		var side := Vector3.RIGHT * 6.0
+		if lit >= 0:
+			var to := pointed if pointed >= 0 else lit
+			if _beside_for != to:
+				# On the side the ball is on already, so that he need not cross its way.
+				_beside = 1.0 if (p - mouth(to)).dot(ways[to].first.x) >= 0.0 else -1.0
+				_beside_for = to
+			side = ways[to].first.x * _beside * beside_m
+		var stride := ((p - centre) * Vector3(1, 0, 1) + side).limit_length(bowl.x - 7.0)
 		look = centre + stride + Vector3.UP * (11.0 + stride.length_squared() * curve_of(bowl))
 	if answering >= 0 and flying < 0 and riding < 0 and (_reply >= 0.0 or _age < BY_MOUTH_S):
 		# He goes to the mouth that answers, beside the way in.
-		var by: Vector3 = ways[answering].first.z * (bowl.x - 14.0) + ways[answering].first.x * 9.0
+		var by: Vector3 = ways[answering].first.z * (bowl.x - 14.0) + ways[answering].first.x * BY_MOUTH_M
 		look = centre + by + Vector3.UP * (11.0 + by.length_squared() * curve_of(bowl))
 	return warden.global_position.move_toward(look, delta * STEP_SPEED) - warden.home
 
@@ -600,6 +616,7 @@ func _clear_bank() -> void:
 func lose(left: int) -> void:
 	_left = left
 	pointed = -1
+	_beside_for = -1
 	_since_break = 0.0 if left < 4 else INF
 	if is_instance_valid(cage):
 		if left == 0:

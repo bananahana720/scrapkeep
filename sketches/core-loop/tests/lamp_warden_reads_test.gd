@@ -9,6 +9,7 @@ extends SceneTree
 # PLANT --plant-never-shut -> [a blow on the shut Warden is refused]
 # PLANT --plant-mark-jumps -> [the mark stays on its tube while the ball swings]
 # PLANT --plant-no-curtain -> [strips hang in the dark mouth]
+# PLANT --plant-in-the-way -> [he hangs clear of the way to the mark]
 # PLANT --plant-goes -> [12.0 s after the last blow he still lies there]
 # PLANT --plant-stuck -> [and four seconds after it they may come]
 # PLANT --plant-solid -> [and gave it no push]
@@ -69,6 +70,8 @@ func _run() -> void:
 			_fight.point_gain = 0.0
 		if T.plant_active("--plant-no-curtain"):
 			_fight.rig.hangs_curtains = false
+		if T.plant_active("--plant-in-the-way"):
+			_fight.beside_m = 0.0
 		_game.events.strike_deflected.connect(func(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
 			_refused += int(enemy == _warden))
 		await _pass(0.1)
@@ -138,6 +141,15 @@ func _one_mark(hz: int, left: int) -> void:
 	_at_rest(_fight.centre + Vector3(0, 2, 10))
 	await _pass(0.8)
 	t.eq(label + ": and hang again behind it", _fight.rig.curtained[dark], 1.0)
+	for across_m: float in [-12.0, 0.0, 12.0]:
+		var to: int = _marked()
+		_at_rest(_over(_fight.mouth(to) - _fight.ways[to].first.z * 38.0 + _fight.ways[to].first.x * across_m))
+		await _pass(1.5)
+		var from: Vector3 = _game.player.shown_position() * Vector3(1, 0, 1)
+		var end: Vector3 = _fight.targets(_warden)[0]["at"] * Vector3(1, 0, 1)
+		var him: Vector3 = _warden.global_position * Vector3(1, 0, 1)
+		var gap := Geometry3D.get_closest_point_to_segment(him, from, end).distance_to(him)
+		t.check(label + ": he hangs clear of the way to the mark, ball %.0f m aside" % across_m, gap > 9.0, "%.1f m" % gap)
 	var here: Vector3 = _fight.mouth(_fight.lit)
 	var there: Vector3 = _fight.mouth(_fight.alternate)
 	var across := (there - here).slide(Vector3.UP).normalized()
