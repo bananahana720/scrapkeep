@@ -12,9 +12,9 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
-import { gitOptional } from "./lib/git.mjs";
+import { gitExec, gitOptional } from "./lib/git.mjs";
 import { strayStateDirs } from "./lib/godot-runtime.mjs";
-import { loadPrivateWords, scanChanges } from "./lib/private-words.mjs";
+import { loadPrivateWords, scanChanges, scanCommits } from "./lib/private-words.mjs";
 import { findStates, gigabytes, measureState, statesDir } from "./lib/state-folders.mjs";
 import { DEFAULT_SKETCH, checkImportStamp } from "./import-stamp.mjs";
 import { replayedFiles } from "./merge-replayed.mjs";
@@ -328,6 +328,16 @@ export function checkPrivate(root, { base, env = process.env }) {
   if (!from)
     return [note("private", `no common commit with ${base}, so your changes were not read`)];
   const leaks = scanChanges(root, { base: from, words });
+  const told = new Set(leaks.map(({ where, why }) => `${where.replace(/:\d+$/, "")} ${why}`));
+  const unpublished = gitExec(["rev-list", "HEAD", "--not", "--remotes"], { cwd: root });
+  const buried = unpublished
+    .split("\n")
+    .filter(Boolean)
+    .flatMap((commit) =>
+      scanCommits(root, { commits: [commit], words })
+        .filter(({ where, why }) => !told.has(`${where.replace(/:\d+$/, "")} ${why}`))
+        .map(({ where, why }) => ({ where: `commit ${commit.slice(0, 10)}, ${where}`, why })),
+    );
   const out = [];
   if (problem) out.push(note("private", problem));
   if (leaks.length) {
@@ -340,7 +350,22 @@ export function checkPrivate(root, { base, env = process.env }) {
         "remove those lines or files before you commit; a pushed commit cannot be taken back",
       ),
     );
-  } else if (!problem) out.push(ok("private", "nothing private in your changes"));
+  }
+  if (buried.length) {
+    const shown = buried.slice(0, 8).map(({ where, why }) => `\n          ${where} ${why}`);
+    const more = buried.length > 8 ? `\n          and ${buried.length - 8} more` : "";
+    out.push(
+      fail(
+        "private",
+        `your files are clean, but commits you have not pushed still hold this:${shown.join("")}${more}`,
+        "a push publishes every commit: make a new branch from the last pushed commit and commit the clean files there",
+      ),
+    );
+  }
+  if (!leaks.length && !buried.length && !problem)
+    out.push(
+      ok("private", "nothing private in your changes or in the commits you have not pushed"),
+    );
   return out;
 }
 
