@@ -1,16 +1,19 @@
-/**
- * Tells GitHub reads (`gh api` GET calls, `gh repo view|list`) from commands that can change GitHub.
- * Only a call that is plainly a read passes. Anything this file cannot read for certain counts as a change.
- */
+// quirk: only a call that is plainly a read passes; whatever cannot be read for certain counts as a change.
 const GH_CALL = /\bgh\s+(repo|api)\b/g;
 const TOKEN = /(?:"(?:\\[\s\S]|[^"\\])*"?|'[^']*'?|\\[\s\S]|[^\s"'\\])+/g;
 
-const API_SWITCHES = new Set(["--include", "--paginate", "--silent", "--slurp", "--verbose", "--help"]);
+const API_SWITCHES = new Set([
+  "--include",
+  "--paginate",
+  "--silent",
+  "--slurp",
+  "--verbose",
+  "--help",
+]);
 const API_VALUES = new Set(["--cache", "--header", "--jq", "--preview", "--template"]);
 const API_FIELDS = new Set(["--field", "--raw-field", "--input"]);
 const REPO_READS = new Set(["view", "list"]);
 
-/** The words after `gh api` up to where the shell ends that command. Null when a substitution hides some. */
 function callWords(text) {
   let quote = "";
   let end = 0;
@@ -70,7 +73,6 @@ function repoOnlyReads(words) {
   return REPO_READS.has(words[0]) && !words.some((word) => word === "--web" || /^-\w*w/.test(word));
 }
 
-/** True when `cmd` holds a `gh repo` or `gh api` call that is not plainly a read. */
 export function mayChangeGitHub(cmd) {
   const text = String(cmd).replace(/\\\r?\n/g, " ");
   const calls = [...text.matchAll(GH_CALL)];
