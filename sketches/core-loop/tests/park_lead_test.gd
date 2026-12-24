@@ -64,7 +64,7 @@ func _go() -> void:
 			await _guard_first(map_id)
 			_game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await _arrival(map_id)
-		if not handed_over and _game.world.park_lead.leading().get("site") != null and not _game.flow.way_stop().is_finite():
+		if not handed_over and _game.world.park_lead.leading().get("site") != null and _game.ctx.terrain.map().goal_stops.is_empty():
 			handed_over = true
 			await _handing_over()
 	await _two_parts()
@@ -129,7 +129,7 @@ func _two_parts_in(tag: String, needs: Array) -> void:
 	await _hold(_game.player.shown_position(), 0.3)
 	var second: Dictionary = gate.open_part()
 	_t.eq(tag + "half done, its other half is left", [second.get("kind"), second.get("step")], [needs[1], 2])
-	_t.check(tag + "the lamp stands on it, or on the stop before it", _lamp().is_equal_approx(second.at) or _lamp().is_equal_approx(_game.flow.way_stop()), str(_lamp()))
+	_t.check(tag + "the lamp stands on it, or on the stop before it", _leads_to(second.at), str(_lamp()))
 	_t.eq(tag + "its own mark is back", _job_marks().size(), 1)
 	_t.check(tag + "the crew's word about it is due", not LoreRows.job_handoff(first.kind, second).is_empty())
 	_one_place(tag + "half done: ")
@@ -152,9 +152,15 @@ func _one_place(tag: String) -> void:
 	var reading: Dictionary = _game.hud.objective_reading()
 	var same: bool = reading.id != "park_first" if lead.is_empty() else reading.id == "park_first" and reading.words == Objectives.lead_words(lead.kind)
 	var lamp := _lamp()
-	var on_it: bool = not _game.flow.goal_stop().is_finite() or lamp.is_equal_approx(_game.flow.way_stop()) if lead.is_empty() \
-		else lamp.is_equal_approx(lead.at) or lamp.is_equal_approx(_game.flow.way_stop())
+	var on_it: bool = not _game.flow.goal_stop().is_finite() or lamp.is_equal_approx(_game.flow.goal_stop()) if lead.is_empty() else _leads_to(lead.at)
 	_t.check(tag + "the lamp and the goal line name one place", same and on_it, "%s, %s, lamp %s" % [lead, reading.words, lamp])
+
+
+# The lamp is on this place, or on one of the park's stops.
+func _leads_to(at: Vector3) -> bool:
+	var lamp := _lamp()
+	var on_stop: bool = _game.ctx.terrain.map().goal_stops.any(func(row): return Vector2(lamp.x, lamp.z).distance_to(Vector2(row["at"][0], row["at"][1])) < 0.5)
+	return lamp.is_equal_approx(at) or on_stop
 
 
 # Where the lamp on the screen stands: the one mark of the goal.
@@ -169,9 +175,7 @@ func _arrival(map_id: String) -> void:
 	if not _t.check(map_id + ": the lamp shows the park first", not lead.is_empty()):
 		return
 	print("%s: %s at %s, %.0f m along the road" % [map_id, lead.kind, lead.at.round(), lead.road])
-	var stop: Vector3 = _game.flow.way_stop()
-	var lamp := _lamp()
-	_t.check(map_id + ": the lamp stands there, or on the stop before it", lamp.is_equal_approx(lead.at) or lamp.is_equal_approx(stop), str(lamp))
+	_t.check(map_id + ": the lamp stands there, or on the stop before it", _leads_to(lead.at), str(_lamp()))
 	var reading: Dictionary = _game.hud.objective_reading()
 	_t.eq(map_id + ": the goal line names it", [reading.id, String(reading.words).is_empty()], ["park_first", false])
 	var backward := []

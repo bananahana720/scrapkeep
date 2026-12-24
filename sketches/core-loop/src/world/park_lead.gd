@@ -4,6 +4,7 @@ extends Node
 # this module knows what a park has to offer and how far away it is.
 
 const ParkFirst := preload("res://src/core/park_first.gd")
+const GoalStops := preload("res://src/core/goal_stops.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const Activities := preload("res://src/world/activities.gd")
 
@@ -18,6 +19,10 @@ var _choice: ParkFirst
 var _graph
 # The second part of a job of two, once the first is done. It leads until it is done, and the choice waits.
 var _part := {}
+# The park's stops round its rock, as far as this ball has come. The flow drops its own once the Warden is in sight,
+# but rock can still stand before a thing of the park.
+var _stops := GoalStops.new()
+var _left_behind_s := 0.0
 
 
 func setup(ctx_ref) -> void:
@@ -44,6 +49,8 @@ func begin(map_id: String, row: Dictionary) -> void:
 	_graph = Activities.shared_graph(Activities.graph_path(map_id)) if not row.is_empty() else null
 	_choice = ParkFirst.new(row) if _graph != null else null
 	_part = {}
+	_stops = GoalStops.new(ctx.terrain.map().goal_stops if _choice != null else [])
+	_left_behind_s = 0.0
 	ctx.flow.lead_to(Vector3.INF, _choice != null)
 
 
@@ -60,10 +67,13 @@ func _physics_process(delta: float) -> void:
 	var part: Dictionary = ctx.flow.gate.second_part() if ctx.flow.gate != null else {}
 	if not part.is_empty() and not _choice.meet(warden_m):
 		_part = {"kind": part.kind, "key": "part:" + part.kind, "at": part.at, "site": null, "left": _graph.d_landmark(_ground(part.at))}
-	elif is_finite(left):
+	if is_finite(left):
+		_pass_stops(ball, left)
+	if _part.is_empty() and is_finite(left):
 		_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "left": left,
 			"warden_m": warden_m, "fight": _fight_on()}, offers())
-	ctx.flow.lead_to(_aim(), _part.is_empty())
+	var stop := _stop_before(leading())
+	ctx.flow.lead_to(_stop_at() if stop else leading().get("at", Vector3.INF), _part.is_empty(), stop and _stops.wants_mast())
 
 
 # Whether there is a Warden to show something before, in a park that stands complete.
@@ -78,13 +88,25 @@ func _fight_on() -> bool:
 	return ctx.flow.big_fight_on() or (ctx.flow.gate != null and ctx.flow.gate.lock_active())
 
 
-# Where rock stands in between, the park's own stop on the way comes first.
-func _aim() -> Vector3:
-	var lead := leading()
-	if lead.is_empty():
-		return Vector3.INF
-	var stop: Vector3 = ctx.flow.way_stop()
-	return Vector3.INF if stop.is_finite() and _graph.d_landmark(_ground(stop)) > lead.left else lead.at
+# A stop is done when the ball has been in its box, and dropped when the ball has rolled past it by another way.
+func _pass_stops(ball: Vector3, left: float) -> void:
+	_stops.pass_by(_ground(ball))
+	var limits := LockRows.PARK_FIRST
+	var behind: bool = _stops.at().is_finite() and _graph.d_landmark(_stops.at()) > left + limits.pass_m
+	_left_behind_s = _left_behind_s + ParkFirst.LOOK_S if behind else 0.0
+	if _left_behind_s >= limits.pass_s:
+		_left_behind_s = 0.0
+		_stops.skip()
+
+
+# Where rock stands in between, the park's own stop on the way comes first. It is no thing of its own.
+func _stop_before(lead: Dictionary) -> bool:
+	return not lead.is_empty() and _stops.at().is_finite() and _graph.d_landmark(_stops.at()) > lead.left
+
+
+func _stop_at() -> Vector3:
+	var at := _stops.at()
+	return Vector3(at.x, ctx.terrain.height(at.x, at.y), at.y)
 
 
 # Everything here that the lamp may show, as core/park_first.gd wants it told.

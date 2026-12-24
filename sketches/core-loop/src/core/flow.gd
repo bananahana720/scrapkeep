@@ -88,6 +88,7 @@ var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
 var _lead_at := Vector3.INF
 var _leads_alone := false
+var _lead_mast := false
 var _seen_s := 0.0
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
@@ -1398,19 +1399,15 @@ func goal_stop() -> Vector3:
 
 
 func goal_stop_mast() -> bool:
-	return not _lead_at.is_finite() and _stops.wants_mast()
-
-
-# The next place to roll to where rock stands before the Warden, whatever the lamp shows. INF when there is none.
-func way_stop() -> Vector3:
-	return _stop_at
+	return _lead_mast if _lead_at.is_finite() else _stops.wants_mast()
 
 
 # The lamp shows this place before the Warden. INF gives it back. `alone`: a job of two parts keeps its own marks to
-# itself meanwhile.
-func lead_to(at: Vector3, alone := false) -> void:
+# itself meanwhile. `mast`: a lamp on a mast stands beside it.
+func lead_to(at: Vector3, alone := false, mast := false) -> void:
 	_lead_at = at
 	_leads_alone = alone
+	_lead_mast = mast
 
 
 func leads_alone() -> bool:

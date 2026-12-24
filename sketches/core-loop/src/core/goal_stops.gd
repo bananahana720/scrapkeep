@@ -27,6 +27,11 @@ func pass_by(ball: Vector2) -> bool:
 	return false
 
 
+# The ball went round the next stop by another way.
+func skip() -> void:
+	_next = mini(_next + 1, _stops.size())
+
+
 # The Warden is in plain view: no way round is needed any more.
 func finish() -> void:
 	_next = _stops.size()
