@@ -155,6 +155,10 @@ const RULES := {
 
 const PICKUP_REACH := 1.7
 const PICKUP_HEIGHT := 3.0
+# A part taken in passing flies to the ball: how long, how high its arc is, and how small it arrives.
+const PICKUP_FLY_S := 0.25
+const PICKUP_FLY_RISE := 1.5
+const PICKUP_FLY_SMALL := 0.3
 const RING_RISE_M := 10.0
 const RING_SLOPE := 0.45
 const SITE_PAD_M := 20.0
@@ -281,6 +285,7 @@ class Site extends Node3D:
 	var pickup_taken := false
 	var double_cogs := false
 	var inside_pickup := true
+	var pickup_ball := Vector3.INF
 	var fired_glow: StandardMaterial3D
 	var hazards: Array = []
 	var fog
@@ -3389,9 +3394,14 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 		return
 	var at: Vector3 = s.pickup.global_position
 	var now := _planar(ball, at) <= PICKUP_REACH and absf(ball.y - at.y) < PICKUP_HEIGHT
-	if now and not s.inside_pickup:
+	var passed := _rolled_past_part(s, s.pickup_ball, ball)
+	s.pickup_ball = ball
+	if passed or (now and not s.inside_pickup):
 		s.pickup_taken = true
-		s.pickup.queue_free()
+		if _open_through(s):
+			_fly_to_ball(s.pickup, s.pickup_part)
+		else:
+			s.pickup.queue_free()
 		s.pickup = null
 		if s.rule.has("bundle") or not s.pickup_parts.is_empty():
 			for part in s.pickup_parts:
@@ -3404,6 +3414,37 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 			_cue(s, "pay")
 		return
 	s.inside_pickup = now
+
+
+# A cache open at both ends: a ball rolls through it and is gone, so its part is taken across the whole lane.
+func _open_through(s: Site) -> bool:
+	return s.done and s.back_wall != null and bool(s.rule.get("through", false))
+
+
+# Whether the ball's way since the last tick crossed the line through the part, between the side walls and
+# below their top. A longer step than half the lane is a ball put down elsewhere, not a roll.
+func _rolled_past_part(s: Site, was: Vector3, ball: Vector3) -> bool:
+	if not _open_through(s) or was.distance_to(ball) > WALL_DEPTH * 0.5:
+		return false
+	var line := s.to_local(s.pickup.global_position).z
+	var from := s.to_local(was)
+	var to := s.to_local(ball)
+	if (from.z > line) == (to.z > line):
+		return false
+	var cross := from.lerp(to, (from.z - line) / (from.z - to.z))
+	var over := s.to_global(cross)
+	return absf(cross.x) < WALL_HALF_W and cross.y < WALL_HEIGHT and over.y > ctx.terrain.height(over.x, over.z)
+
+
+# The part is the player's already; only its sign is still on the way.
+func _fly_to_ball(sign_view: Node3D, part_id: String) -> void:
+	var from := sign_view.global_position
+	var size := sign_view.scale
+	var fly := sign_view.create_tween()
+	fly.tween_method(func(t: float) -> void:
+		sign_view.global_position = from.lerp(ctx.build.arrival_point(part_id), t * t) + Vector3.UP * sin(t * PI) * PICKUP_FLY_RISE
+		sign_view.scale = size * lerpf(1.0, PICKUP_FLY_SMALL, t * t), 0.0, 1.0, PICKUP_FLY_S)
+	fly.tween_callback(sign_view.queue_free)
 
 
 const FAR_RUNG := ["rare"]
