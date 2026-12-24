@@ -5187,3 +5187,5 @@ skipped 0 (passed without running every check; not a failure):
 0 tests lack a verdict line
 sketch:smoke fail: 1 sketches, 16 runs, 4 at a time, 0 solo (0s), 111s. Headless boot and sketch tests only; feel needs Andrew's play.
 receipt /home/user/scrapkeep/artifacts/local/receipts/named-5bdb273d40c2-2026-12-24T19-44-27-758Z.json
+sketch:smoke waited 0s for the machine
+PASS sketches/core-loop import exit=0 0.0s (cached)
