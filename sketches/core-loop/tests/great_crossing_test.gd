@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-short-sign -> [both signs are up 2.5 s and more before the great ball is at the road, 0 degrees]
 # PLANT --plant-roads-forgotten -> [nobody of the crew stands beside the groove on the road, 60 Hz]
 # PLANT --plant-half-turn -> [it comes to rest on its flat side at both ends]
+# PLANT --plant-turns-round -> [it rolls back without turning round, 60 Hz]
 
 const T := preload("res://tests/support/t.gd")
 const GreatPath := preload("res://src/world/great_path.gd")
@@ -11,6 +12,8 @@ const GreatCrossing := preload("res://src/world/great_crossing.gd")
 const GrooveRound := preload("res://src/world/groove_round.gd")
 const GrooveWalk := preload("res://src/world/groove_walk.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
+const GreatBody := preload("res://src/world/great_body.gd")
+const SolidWatch := preload("res://src/movement/solid_watch.gd")
 const GreatView := preload("res://src/presentation/great_view.gd")
 
 # The great ball to and fro in a round groove (world/groove_round.gd) over a road (world/great_crossing.gd): it rests on its flat
@@ -44,6 +47,8 @@ func _check(t, row: Dictionary) -> void:
 	t.check("it comes to rest on its flat side at both ends", absf(rest) < 0.01 and absf(GreatBall.turned(path.lap_m())) < 0.01, "%.3f" % rest)
 	var end := path.where(path.lap_s() * 0.5)
 	t.check("and there it is slow", end.speed < 2.0, "%.1f m/s" % end.speed)
+	for rate: int in [60, 90, 120]:
+		_check_skin(t, path, rate)
 	var off := 0.0
 	for i in path.points.size():
 		off = maxf(off, absf(Vector2(path.points[i].x, path.points[i].z).distance_to(round_row.at) - round_row.radius_m))
@@ -59,6 +64,19 @@ func _check(t, row: Dictionary) -> void:
 		_check_road(t, row, path, road)
 		for deg: float in ROADS_DEG:
 			_check_signs(t, row, path, road.merged({"deg": deg}, true))
+
+
+# A whole lap, tick by tick: what touches the ball is moved by its skin.
+func _check_skin(t, path: GreatPath, rate: int) -> void:
+	var fastest := 0.0
+	var was := Basis.IDENTITY
+	for i in ceili(path.lap_s() * rate) + 2:
+		var now := path.where(float(i) / rate)
+		var basis := GreatBody.posture(now.way, GreatBall.turned(now.gone), now.back and not T.plant_active("--plant-turns-round"))
+		if i > 0:
+			fastest = maxf(fastest, (was.inverse() * basis).get_rotation_quaternion().get_angle() * rate * GreatBall.RADIUS)
+		was = basis
+	t.check("it rolls back without turning round, %d Hz" % rate, fastest < SolidWatch.LIMIT_MPS, "skin at most %.0f m/s" % fastest)
 
 
 func _crossing(row: Dictionary, path: GreatPath, road: Dictionary) -> GreatCrossing:
