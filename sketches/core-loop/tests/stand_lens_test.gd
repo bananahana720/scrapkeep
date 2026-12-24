@@ -33,14 +33,27 @@ func _plant(was: String, now: String) -> void:
 func _run() -> void:
 	await _start("stand_lens_test")
 	for stage: int in [1, 3]:
-		await _enter(stage, true)
-		await _ticks(30)
-		var stand: Node3D = g.world.activities.site("ambush_altar")
+		var stand: Node3D = await _stand(stage)
 		t.check("stage %d has its stand" % stage, stand != null)
 		if stand != null:
 			await _look_at(stand, stage)
 	g.free()
 	quit(t.verdict())
+
+
+# The Dam's bench has the stand or a bounty, as the run's seed draws it: look for a run that has the stand.
+func _stand(stage: int) -> Node3D:
+	for k in 12:
+		g.ctx.run.run_seed = 1000 + k
+		await _enter(stage, true)
+		for i in 900:
+			if g.world.activities.is_built():
+				break
+			await process_frame
+		var stand: Node3D = g.world.activities.site("ambush_altar")
+		if stand != null:
+			return stand
+	return null
 
 
 func _ticks(n: int) -> void:
