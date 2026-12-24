@@ -55,8 +55,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# A beaten machine raises the ball's damage a little, so none falls here, and the straight ram is
-# measured before and after the grazes.
+# The straight ram is measured before and after the grazes.
 func _grazes(kind: String, speed: float) -> void:
 	var took := []
 	for off: float in ASIDE + [0.0]:
@@ -96,6 +95,8 @@ func _boot() -> void:
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	for i in 3:
 		await physics_frame
+	# What the ball picks up from beaten machines must not make the next ram harder.
+	_game.combat.heft_override = 1.0
 	_spot = LevelGround.near_spawn(_game.ctx.terrain)
 
 
@@ -120,17 +121,17 @@ func _ram(kind: String, speed: float, health: float, off: float) -> Dictionary:
 	var from: Vector3 = enemy.global_position - line * RUN_UP_M + line.cross(Vector3.UP) * off
 	from.y = _game.ctx.terrain.drop_point(from.x, from.z, 1.05).y
 	var got := {"rams": 0, "kills": 0, "left": health, "first": 0.0}
+	# What the ram itself takes, without a splash that goes off with it.
 	var struck := func(body, how: String, _force: float):
-		got.rams += int(body == enemy and how == "ram")
+		if body == enemy and how == "ram":
+			got.rams += 1
+			got.first = float(_game.combat.pending_strike_result(body).dealt)
 	var killed := func(_kind, _at, _scrap): got.kills += 1
 	_game.events.enemy_struck.connect(struck)
 	_game.events.enemy_killed.connect(killed)
 	player.reset_to(from, line * speed)
 	for i in Engine.physics_ticks_per_second * 3 / 4:
 		await physics_frame
-		# The first loss is the ram's. A blow that the ram sets off elsewhere comes later.
-		if got.first == 0.0:
-			got.first = health if not is_instance_valid(enemy) or enemy.is_dead() else health - float(enemy.hp)
 	_game.events.enemy_struck.disconnect(struck)
 	_game.events.enemy_killed.disconnect(killed)
 	got.left = 0.0 if not is_instance_valid(enemy) or enemy.is_dead() else float(enemy.hp)
