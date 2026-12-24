@@ -32,7 +32,7 @@ case $step in
   own) go own-mind "$top" "" "$D/mind-trace.gd" plain; go own-mind-held "$top" "" "$D/mind-trace.gd" held
     go own-body "$top" "$(rate $T/enemy_body_push_test.gd)" res://tests/enemy_body_push_test.gd; go own-stand "$top" "$F90" "$D/step4b.gd" run_down 0 ;;
   repaired) go repaired "$top" "$(rate "$D/push-repaired.gd")" "$D/push-repaired.gd"; go mind-repaired "$top" "" "$D/mind-repaired.gd" ;;
-  bare) at $OLD; cp $T/enemy_body_push_test.gd "$D/body-push.gd"
+  bare) at $OLD; cp $T/enemy_body_push_test.gd "$D/body-push.gd"; cp $T/support/level_ground.gd "$at/$T/support/"
     go bare-stand "$at" "$F90" "$D/step4b.gd" run_down 0; go bare-roll "$at" "$F90" "$D/step4b.gd" run_down 10
     go bare-pack "$at" "$F90" "$D/pillar_pack.gd" lobber+chaser+chaser+chaser open sits 30
     go bare-mind "$at" "" "$D/mind-trace.gd" plain; go bare-mind-push "$at" "" "$D/mind-trace.gd" push
