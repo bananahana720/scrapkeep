@@ -150,6 +150,8 @@ signal bet_resolved(device_id: String, won: bool, stake: int, at: Vector3)
 
 signal line_state_changed(state: String, target: Node3D, at: Vector3, cause: String)
 signal verb_failed(verb: String, reason: String, at: Vector3)
+# A hook leaves the ball with nothing in reach. It is told as empty only once it is home (line_state_changed).
+signal hook_thrown_empty
 signal prompt_shown(verb: String)
 signal cause_armed(id: String)
 signal cause_fired(id: String, target: Node3D, at: Vector3)

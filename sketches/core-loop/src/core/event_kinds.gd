@@ -31,7 +31,7 @@ const ROWS := {
 	"hunt_closed": {"group": "economy", "color": Palette.BRASS, "shape": "none", "sound": "chunk_low", "hud": "", "objective": "", "priority": 2},
 	"panel_gained": {"group": "economy", "color": Palette.SAND, "shape": "square", "sound": "panel_ratchet", "hud": "", "objective": "", "priority": 1},
 	"player_blow": {"group": "combat", "color": Palette.HAZARD, "shape": "arrow", "sound": "blow_taken_1", "hud": "", "objective": "", "priority": 1},
-	"blow_glanced": {"group": "combat", "color": Palette.SAND, "shape": "arrow", "sound": "armor_deflect", "hud": "", "objective": "", "priority": 1},
+	"blow_glanced": {"group": "combat", "color": Palette.SAND, "shape": "arrow", "sound": "blow_slid", "hud": "", "objective": "", "priority": 1},
 	"player_hit": {"group": "combat", "color": Palette.RUST, "shape": "burst", "sound": "hurt", "hud": "", "objective": "", "priority": 2},
 	"escape_window": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"player_died": {"group": "combat", "color": Palette.RUST, "shape": "cross", "sound": "death", "hud": "Scrapped", "objective": "", "priority": 3},
@@ -164,7 +164,7 @@ const ROWS := {
 
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
 	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen",
-	"hunt_opened", "hunt_locked", "hung_machine_passed"]
+	"hunt_opened", "hunt_locked", "hung_machine_passed", "boss_spoke"]
 
 const JUICE := {
 	"enemy_struck": {"stop_ms": 10.0, "stop_per_damage": 0.4, "stop_min_ms": 12.0, "stop_cap_ms": 40.0,
@@ -211,6 +211,11 @@ const JUICE := {
 	"prop_kicked": {"fly": {"sound": "land_thud", "metal": "clank", "pitch": [1.5, 1.15], "db": -9.0, "dust": 8},
 		"shove": {"sound": "land_thud", "metal": "clank", "pitch": [0.95, 0.75], "db": -7.0, "dust": 10},
 		"bend": {"sound": "", "metal": "", "pitch": [1.0, 1.0], "db": 0.0, "dust": 4}},
+	"prop_heaved": {"full_speed": 24.0, "near_m": 30.0,
+		"up": {"machine": "destructible_steel", "soft": "land_thud", "other": "destructible_timber", "db": [-9.0, -4.0], "pitch": [0.95, 0.8],
+			"shake": 0.12, "fx": {"slam_dust": 14}},
+		"down": {"machine": "chain_crash", "soft": "land_thud", "other": "prop_crew_collapse", "db": [-14.0, -4.0], "pitch": [1.0, 0.75],
+			"shake": 0.2, "fx": {"slam_dust": 24, "crack_debris": 12}}},
 	"bumped": {"min_speed": 9.0, "full_speed": 30.0, "squash": 0.34, "kick": 0.45, "shake": 0.3, "shake_from": 0.5,
 		"db": [-10.0, 1.0], "pitch": [1.2, 0.8], "fx": {"slam_dust": 18, "crack_debris": 12}},
 	"enemy_walled": {"min_speed": 8.0, "full_speed": 30.0, "shake": 0.14, "near_m": 14.0,
@@ -382,7 +387,7 @@ const WEIGHT_EXEMPT := {
 	"hunt_closed": "Reward and economy ladders own the cue; rewards never stop time.",
 	"part_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"panel_gained": "Reward and economy ladders own the cue; rewards never stop time.",
-	"blow_glanced": "A strike slid off a ball at speed and cost nothing; its small tick never stops time.",
+	"blow_glanced": "A strike slid off a ball at speed and cost nothing; its soft touch never stops time.",
 	"player_blow": "The scrape on the ball's rim toward the blow; the damage of the same hit is weighted through player_hit.",
 	"pressure_changed": "Run and stage lifecycle owns music and cleanup, not an impact.",
 	"prizes_hung": "It hands the stage's hung prizes to their view; nothing has happened to anyone yet.",
@@ -1017,6 +1022,7 @@ const WORLD_ROWS := {
 	"sluice_siren": {"group": "event", "color": Palette.VERDIGRIS, "shape": "chevron", "sound": "beacon_hum", "sound_next": "sluice_siren_two_tone", "hud": "", "objective": "", "priority": 2},
 	"sluice_landed": {"group": "event", "color": Palette.VERDIGRIS, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "sluice_gush_roar", "hud": "", "objective": "", "priority": 2},
 	"shell_air_shift": {"group": "movement", "color": Palette.AMBER, "shape": "ring", "sound": "shell_spring", "hud": "", "objective": "", "priority": 1},
+	"lift_weighed": {"group": "event", "color": Palette.SAND, "shape": "ring", "sound": "clank", "hud": "", "objective": "", "priority": 0},
 	"lift_fired": {"group": "event", "color": Palette.SAND, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "lift_chuff_clank", "hud": "", "objective": "", "priority": 1},
 	"launcher_charging": {"group": "event", "color": Palette.SAND, "shape": "ring", "sound": "beacon_hum", "sound_next": "steam_whistle_rise", "hud": "", "objective": "", "priority": 0},
 	"cannon_fired": {"group": "event", "color": Palette.SAND, "shape": "arrow", "sound": "launch_roar", "sound_next": "cannon_bang_rail_whoosh", "hud": "", "objective": "", "priority": 1},
@@ -1084,6 +1090,9 @@ const WORLD_ROWS := {
 	"bay_jukebox": {"group": "event", "color": Palette.AMBER, "shape": "wave", "sound": "ui_tick", "sound_next": "lounge_flip", "hud": "", "objective": "", "priority": 1},
 	"bay_marble_note": {"group": "event", "color": Palette.SAND, "shape": "square", "sound": "scrap_tick", "sound_next": "marble_tick_ladder", "hud": "", "objective": "", "priority": 1},
 	"bay_pins": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "hit_thwack", "sound_next": "pins_crash", "hud": "", "objective": "", "priority": 1},
+	"wheel_knocked": {"group": "event", "color": Palette.STEEL, "shape": "burst", "sound": "destructible_scrap", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"stone_marked": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "destructible_masonry", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"camp_answer": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "destructible_wood", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"lap_started": {"group": "event", "color": Palette.SAND, "shape": "chevron", "sound": "ui_tick", "sound_next": "lap_start_tick", "hud": "", "objective": "", "priority": 1},
 	"lap_checkpoint": {"group": "event", "color": Palette.SAND, "shape": "chevron", "sound": "scrap_tick", "sound_next": "lap_checkpoint_tick", "hud": "", "objective": "", "priority": 1},
 	"lap_finished": {"group": "event", "color": Palette.SAND, "shape": "star", "sound": "found_chime", "sound_next": "lap_done_beeps", "hud": "Lap {seconds} s", "objective": "", "priority": 2},

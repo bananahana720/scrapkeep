@@ -104,7 +104,12 @@ test("parseArgs selects the bot tier with its own receipt label", () => {
 
 function copySmokeScripts(dir) {
   mkdirSync(path.join(dir, "scripts"), { recursive: true });
-  for (const module of ["sketch-smoke.mjs", "import-stamp.mjs", "godot-home.mjs"]) {
+  for (const module of [
+    "sketch-smoke.mjs",
+    "import-stamp.mjs",
+    "import-store.mjs",
+    "godot-home.mjs",
+  ]) {
     writeFileSync(
       path.join(dir, "scripts", module),
       readFileSync(new URL(`./${module}`, import.meta.url)),
@@ -2148,4 +2153,147 @@ test("a test stopped at its time limit is neither a pass nor a fail", async () =
   const verdict = smoke.quarantineVerdict([{ ...job, ok: false, stopped: true }]);
   assert.deepEqual(verdict.stopped, ["hung_test"]);
   assert.equal(verdict.failed.length, 1);
+});
+
+test("a long-limit run gives a test four times its measured time, never under ten minutes", () => {
+  const long = { SMOKE_LONG_LIMITS: "1" };
+  assert.equal(testTimeoutMs("extends SceneTree\n", 1, 5_000, long), 600_000);
+  assert.equal(testTimeoutMs("extends SceneTree\n", 1, 359_000, long), 1_436_000);
+  assert.equal(testTimeoutMs("extends SceneTree\n", 1, undefined, long), 1_200_000);
+  assert.equal(testTimeoutMs("# smoke: bots timeout=2400s\n", 1, 5_000, long), 2_400_000);
+  assert.equal(testTimeoutMs("extends SceneTree\n", 1, 359_000, {}), 180_000);
+});
+
+test("a batch limit is four times its measured time, not the sum of its single limits", () => {
+  const rows = (count, timeoutMs, timedMs) =>
+    Array.from({ length: count }, () => ({ timeoutMs, timedMs }));
+  assert.equal(smoke.batchTimeoutMs(rows(24, 600_000, 2_000)), 600_000);
+  assert.equal(smoke.batchTimeoutMs(rows(24, 180_000, 20_000)), 1_920_000);
+  assert.equal(smoke.batchTimeoutMs(rows(2, 180_000, 100_000)), 360_000);
+  assert.equal(smoke.batchTimeoutMs(rows(24, 180_000, undefined)), 960_000);
+});
+
+test("a test that says it plants N script errors is green only when exactly N come", () => {
+  assert.equal(smoke.plantedScriptErrors("extends SceneTree\n# smoke: script-errors=2 boom\n"), 2);
+  assert.equal(smoke.plantedScriptErrors("a\nb\nc\nd\ne\n# smoke: script-errors=2\n"), 0);
+  assert.equal(smoke.batchable("# smoke: script-errors=1\nextends SceneTree\n"), false);
+  const one = "SCRIPT ERROR: boom\n";
+  assert.equal(smoke.scriptErrorCount(smoke.settleScriptErrors(one, 1)), 0);
+  assert.equal(smoke.scriptErrorCount(smoke.settleScriptErrors(one, 2, true)), 0);
+  assert.match(
+    smoke.settleScriptErrors(one, 2),
+    /^FAIL: says it plants 2 script errors and 1 came/m,
+  );
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "smoke-planted-"));
+  try {
+    copySmokeScripts(dir);
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests"), { recursive: true });
+    writeFileSync(path.join(sketch, "project.godot"), "config_version=5\n");
+    const tests = { kept: [1, 1], missing: [1, 0], extra: [1, 2], unsaid: [0, 1] };
+    for (const [name, [said]] of Object.entries(tests)) {
+      const marker = said ? `# smoke: script-errors=${said} planted\n` : "";
+      writeFileSync(path.join(sketch, "tests", `${name}_test.gd`), `${marker}extends SceneTree\n`);
+    }
+    const fake = path.join(dir, "godot");
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+const args = process.argv.slice(2);
+if (args.includes("--version")) { console.log("fake"); process.exit(0); }
+if (args.includes("--import")) process.exit(0);
+const stem = args[args.indexOf("--script") + 1].split("/").pop().replace(/\\.gd$/, "");
+const come = ${JSON.stringify(tests)}[stem.replace(/_test$/, "")][1];
+for (let i = 0; i < come; i++) console.log("SCRIPT ERROR: planted " + i);
+setTimeout(() => console.log(stem + ": PASS (1 checks)"), 300);
+`,
+      { mode: 0o755 },
+    );
+    for (const name of Object.keys(tests)) {
+      const ran = spawnSync(
+        process.execPath,
+        [
+          path.join(dir, "scripts/sketch-smoke.mjs"),
+          "--sketch",
+          "core-loop",
+          "--test",
+          `${name}_test`,
+        ],
+        {
+          encoding: "utf8",
+          timeout: 20_000,
+          env: {
+            ...process.env,
+            GODOT_BIN: fake,
+            SMOKE_JOBS: "1",
+            SMOKE_SLOTS: "6",
+            SCRAPKEEP_LOCK_DIR: dir,
+            SMOKE_LOG_DIR: path.join(dir, "logs"),
+            SMOKE_FLAGS: "",
+          },
+        },
+      );
+      assert.equal(ran.status, name === "kept" ? 0 : 1, `${name}\n${ran.stdout}${ran.stderr}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a test that leaves objects or resources behind is named in a warning, not turned red", () => {
+  const objects =
+    "WARNING: 4 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n";
+  assert.equal(smoke.leakedAtExit(`a_test: PASS\n${objects}`), true);
+  assert.equal(smoke.leakedAtExit("ERROR: 1 resources still in use at exit.\n"), true);
+  assert.equal(smoke.leakedAtExit('note: "ObjectDB instances leaked at exit"\n'), false);
+  assert.equal(smoke.leakLine([]), null);
+  assert.equal(
+    smoke.leakLine(["tests/a_test.gd"], 2),
+    "1 tests left objects or resources behind at exit (a warning, not red): a_test; 2 warm batches leaked too, tests not named",
+  );
+  const many = Array.from({ length: 12 }, (_, i) => `tests/t${i}_test.gd`);
+  assert.match(smoke.leakLine(many), /^12 tests .*t9_test, \+2 more$/);
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "smoke-leak-"));
+  try {
+    copySmokeScripts(dir);
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests"), { recursive: true });
+    writeFileSync(path.join(sketch, "project.godot"), "config_version=5\n");
+    writeFileSync(path.join(sketch, "tests/drip_test.gd"), "extends SceneTree\n");
+    const fake = path.join(dir, "godot");
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+const args = process.argv.slice(2);
+if (args.includes("--version")) { console.log("fake"); process.exit(0); }
+if (args.includes("--import")) process.exit(0);
+console.log("drip_test: PASS (1 checks)");
+console.log(${JSON.stringify(objects.trim())});
+`,
+      { mode: 0o755 },
+    );
+    const ran = spawnSync(
+      process.execPath,
+      [path.join(dir, "scripts/sketch-smoke.mjs"), "--sketch", "core-loop", "--test", "drip_test"],
+      {
+        encoding: "utf8",
+        timeout: 20_000,
+        env: {
+          ...process.env,
+          GODOT_BIN: fake,
+          SMOKE_JOBS: "1",
+          SMOKE_SLOTS: "6",
+          SCRAPKEEP_LOCK_DIR: dir,
+          SMOKE_LOG_DIR: path.join(dir, "logs"),
+          SMOKE_FLAGS: "",
+        },
+      },
+    );
+    assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+    assert.match(ran.stdout, /a warning, not red\): drip_test$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

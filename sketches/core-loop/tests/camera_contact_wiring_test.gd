@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -56,6 +57,8 @@ func _brindle() -> void:
 		await physics_frame
 	await physics_frame
 	game.player.source = Intent.Scripted.new()
+	# The ball brakes all the time. Rolling away from the ship it would reach the lift's edge on some runs.
+	game.player.source.hold = {"brake_held": true}
 	Harness.start_run(game)
 	Harness.enter(game, Vector3(18.0, 0.0, 0.0))
 	await physics_frame
