@@ -56,6 +56,7 @@ func _run() -> void:
 	_the_end()
 	_ended_otherwise()
 	_after_a_hurt()
+	_breaks_the_guard()
 	await _every_warden()
 	_enemy.free()
 	_game.free()
@@ -137,12 +138,17 @@ func _ended_otherwise() -> void:
 
 
 # The headless audio driver starts no effect voices, so a real polyphonic player stands in.
-func _after_a_hurt() -> void:
+func _voices() -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.stream = AudioStreamPolyphonic.new()
 	_game.add_child(player)
 	player.play()
 	_audio.set_voices_for_tests(player.get_stream_playback())
+	return player
+
+
+func _after_a_hurt() -> void:
+	var player := _voices()
 	for row in [["a soft last blow", HARD * 0.9, 0.5], ["a last blow told once the fight is over", HARD, 0.0]]:
 		_fight()
 		_audio.play("player_hit", 0.0, 1.0, "SFX", "hurt")
@@ -157,6 +163,40 @@ func _after_a_hurt() -> void:
 	_audio.reset_room_for_tests()
 	_audio.set_voices_for_tests(null)
 	player.free()
+
+
+# A last blow that also breaks a piece of the guard, told before the end of the fight or up to two ticks after it.
+func _breaks_the_guard() -> void:
+	var events = _game.ctx.events
+	var player := _voices()
+	_audio.play("posture_changed", 6.0, 1.0, "SFX", "chunk_low")
+	_t.check("fixture: a low hit is sounding", _sounding("chunk_low"))
+	for hz: int in [60, 90, 120]:
+		for ticks: int in [-1, 0, 1, 2]:
+			var told := "%d Hz, guard told %s the end" % [hz, "before" if ticks < 0 else "%d ticks after" % ticks]
+			_audio.stop("chunk_low")
+			_enemy.chunks = 4
+			_fight()
+			events.posture_changed.emit(_enemy, 0.0, false)
+			_audio.cue_log.clear()
+			_enemy.chunks -= 1
+			_hit()
+			if ticks < 0:
+				events.posture_changed.emit(_enemy, 0.0, false)
+			events.beacon_unsealed.emit(0)
+			if ticks >= 0:
+				_audio.clock += float(ticks) / hz
+				events.posture_changed.emit(_enemy, 0.0, false)
+			_t.check("fixture: %s: the guard broke" % told, _audio.cue_log.any(func(c): return c[1] == "shatter"))
+			_t.eq("%s: the last blow is heard" % told, _last(), 1)
+			_t.check("%s: no second low hit sounds with it" % told, not _sounding("chunk_low"))
+	_audio.reset_room_for_tests()
+	_audio.set_voices_for_tests(null)
+	player.free()
+
+
+func _sounding(sound: String) -> bool:
+	return _audio._voices.has(sound)
 
 
 func _turned_down(sounds: Array) -> Array:
