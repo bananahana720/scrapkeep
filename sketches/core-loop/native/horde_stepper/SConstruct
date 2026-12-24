@@ -5,8 +5,9 @@ opts = Variables()
 opts.Add(EnumVariable("platform", "Target platform", "linux", ("linux", "macos")))
 opts.Add(EnumVariable("target", "Build target", "template_release", ("template_debug", "template_release")))
 opts.Add(EnumVariable("arch", "CPU architecture", "x86_64", ("x86_64", "arm64", "universal")))
+opts.Add("zig", "Zig command, used for the Linux build only", "zig")
 
-env = Environment(variables=opts)
+env = Environment(variables=opts, ENV=os.environ)
 platform = env["platform"]
 target = env["target"]
 arch = env["arch"]
@@ -21,7 +22,13 @@ env.Append(CXXFLAGS=cxxflags, CPPPATH=["."])
 
 if platform == "linux":
     libname = f"bin/libhorde_stepper.linux.{target}.{arch}.so"
-    env.Append(SHLINKFLAGS=["-shared"])
+    # A plain g++ build asks for the glibc of the machine it ran on. Zig links against the
+    # named version, and sketch:lint (L61) refuses a library that asks for a newer one.
+    # Joined sincos calls are not promised to round like the separate sin and cos of GDScript.
+    glibc = ["-target", "x86_64-linux-gnu.2.31"]
+    env.Replace(CXX="$zig c++", SHLINK="$CXX")
+    env.Append(CXXFLAGS=glibc + ["-fvisibility=hidden", "-fno-builtin-sin", "-fno-builtin-cos"])
+    env.Append(SHLINKFLAGS=glibc + ["-s", "-Wl,--version-script=exports.map"])
     lib = env.SharedLibrary(libname, ["horde_stepper.cpp"], SHLIBPREFIX="", SHLIBSUFFIX="")
     Default(lib)
 elif platform == "macos":
