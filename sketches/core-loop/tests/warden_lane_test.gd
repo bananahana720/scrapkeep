@@ -9,6 +9,8 @@ extends SceneTree
 # --hz=60, 90 or 120 runs one rate alone.
 # PLANT --plant-no-lane -> [nobody stands in the way to the water]
 # PLANT --plant-no-sector -> [nobody stands in the sector]
+# With "lunge_s" few throw themselves at a standing ball while the water stands, and the others go on.
+# PLANT --plant-many-lunges -> [bodies lie in the way for 3 s at most]
 
 const HandsOff := preload("res://tests/support/hands_off.gd")
 const FreeGround := preload("res://src/combat/free_ground.gd")
@@ -23,6 +25,9 @@ const WATCH_S := 4.0
 # One that has struck the ball lies in the way where its lunge ended. Once it can walk it is off within this time.
 const GET_UP_S := 1.0
 const RAMP_HALF_M := 9.0
+const STANDS_S := 10.0
+const LIES_S := 3.0
+const BESIDE_M := 3.5
 const PACK := ["chaser", "chaser", "chaser", "chaser", "ramp_flipper", "boom_tender", "plated_brute", "mag_trapper", "splitter_pod"]
 const SECTOR := {"angle_deg": 90.0, "reach": 60.0}
 # Right beside a sector's centre its two edges are closer together than a machine is wide.
@@ -46,6 +51,7 @@ func _run() -> void:
 		if not Array(OS.get_cmdline_user_args()).any(func(arg: String) -> bool: return arg.begins_with("--hz=")) \
 				or T.plant_active("--hz=%d" % hz):
 			await _lane()
+			await _lunges()
 			await _sector()
 	Engine.physics_ticks_per_second = hz_before
 	_yard.game.free()
@@ -144,6 +150,42 @@ func _note_starts(before: Dictionary, ball: Vector3, foot: Vector3, started: Arr
 	for id in _yard.attackers():
 		if not before.has(id) and is_instance_id_valid(id) and _blocks(instance_from_id(id), ball, foot):
 			started.append(_yard.why(id))
+
+
+func _lunges() -> void:
+	_yard.held = true
+	await _yard.begin(_hz, true)
+	var rule := {"attackers": 1, "lane": true, "lane_on": [0, 34, 9], "lunge_s": 6.0}
+	if T.plant_active("--plant-many-lunges"):
+		rule.erase("lunge_s")
+	_yard.game.world.director.near_warden({"crowd": rule}, 0.0)
+	var warden = _yard.game.flow.warden
+	_hold_water()
+	var foot: Vector3 = warden.mount_driver.foot(warden)
+	_yard.move_to(foot + Vector3.FORWARD * BEFORE_FOOT_M)
+	var ball: Vector3 = _yard.game.player.shown_position()
+	for i in roundi(WALK_OFF_S * _hz):
+		_hold_water()
+		await _yard.tick()
+	var before := _yard.attackers()
+	var begun := []
+	var lies := 0
+	for i in roundi(STANDS_S * _hz):
+		_hold_water()
+		await _yard.tick()
+		var now := _yard.attackers()
+		for id in now:
+			if not before.has(id):
+				begun.append("%s at %.1f s" % [now[id], float(i) / _hz])
+		before = now
+		lies += int(_standing().any(func(enemy) -> bool: return enemy.kind == "chaser" and _near_way(enemy, ball, foot)))
+	_t.check("%d Hz: bodies lie in the way for 3 s at most" % _hz, float(lies) / _hz <= LIES_S, "%.1f s of %.0f: %s" % [float(lies) / _hz, STANDS_S, begun])
+	_t.check("%d Hz: and the fight goes on meanwhile" % _hz, not begun.is_empty(), str(begun))
+
+
+func _near_way(enemy: Node3D, ball: Vector3, foot: Vector3) -> bool:
+	var at := Vector2(enemy.global_position.x, enemy.global_position.z)
+	return at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(ball.x, ball.z), Vector2(foot.x, foot.z))) < BESIDE_M
 
 
 func _sector() -> void:

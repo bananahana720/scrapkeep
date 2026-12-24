@@ -6,6 +6,8 @@ extends RefCounted
 #   "lane": true keeps the way from the ball to the opening free while it shows or is about to.
 #   "lane_on": [x, z, half], how far the way goes on past that point, up a ramp for example, and how far to each
 #                side it is kept free there.
+#   "lunge_s": while that way is kept free, the least time between two blows that carry the attacker's own body to the
+#                ball, for it lies in the way until it is up and off. Blows from beside the way go on. Needs "attackers".
 # Without "attackers" or "lane" nothing here has a say. Machines that want to strike stand in one line, the
 # longest wait first, so that few turns still go round to everybody.
 
@@ -13,6 +15,7 @@ const LandingBook := preload("res://src/combat/landing_book.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FreeGround := preload("res://src/combat/free_ground.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 const LANE := "warden"
 const LANE_ON := "warden_on"
@@ -33,6 +36,8 @@ static var _goal := Vector3.INF
 # The stretch from the ball to the point and the one past it, each a strip.
 static var _ways := {}
 static var _line := {}
+static var _lunge_s := 0.0
+static var _last_lunge := -INF
 static var _number := 0
 
 
@@ -42,6 +47,8 @@ static func _reset() -> void:
 	_goal = Vector3.INF
 	_ways = {}
 	_line = {}
+	_lunge_s = 0.0
+	_last_lunge = -INF
 	_number = 0
 
 
@@ -49,6 +56,7 @@ static func _reset() -> void:
 static func watch(ball: Vector3, warden, crowd: Dictionary) -> void:
 	var rule := crowd if warden != null else {}
 	_few = int(rule.get("attackers", 0))
+	_lunge_s = float(rule.get("lunge_s", 0.0))
 	WaitingPlaces.let_move_up(_few > 0)
 	if _few <= 0:
 		_line.clear()
@@ -119,6 +127,8 @@ static func cap(usual: int) -> int:
 static func closes_way(unit: Node3D, lead: float) -> bool:
 	if _ways.is_empty():
 		return false
+	if _lunges_too_soon(unit):
+		return true
 	var target = unit.get("target")
 	var lands := unit.global_position
 	if target != null and target.has_method("planar_velocity") and target.has_method("ball_position"):
@@ -136,6 +146,21 @@ static func closes_way(unit: Node3D, lead: float) -> bool:
 	return false
 
 
+# Whether this one would throw itself at the ball too soon after the last that did. One that has its blow booked
+# goes on. It keeps its place in the line and holds up nobody.
+static func _lunges_too_soon(unit: Node3D) -> bool:
+	if _few <= 0 or not _lunges(unit) or LandingBook.now() - _last_lunge >= LandingBook.ticks(_lunge_s) \
+			or not LandingBook.entry_of(unit).is_empty():
+		return false
+	if _line.has(unit.get_instance_id()):
+		_line[unit.get_instance_id()].seen = LandingBook.now()
+	return true
+
+
+static func _lunges(unit: Node) -> bool:
+	return String(Roster.row(String(unit.get("kind"))).get("chassis", "")) == "crawler"
+
+
 # Asks for one of the `free` turns, as the last question before the blow starts: true takes the turn.
 static func take_turn(unit: Node, free: int) -> bool:
 	var mine := _place_in_line(unit)
@@ -143,6 +168,8 @@ static func take_turn(unit: Node, free: int) -> bool:
 	if free <= 0 or _ahead(mine, "asked") >= free:
 		return false
 	_line.erase(unit.get_instance_id())
+	if _lunges(unit):
+		_last_lunge = LandingBook.now()
 	return true
 
 
