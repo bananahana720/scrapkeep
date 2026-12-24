@@ -57,6 +57,13 @@ const PARTS := {
 		[Vector3(0, 1.24, -1.11), Vector3(0.75, 1.09, 0.79)],
 		[Vector3(0, 1.64, 1.49), Vector3(2.03, 0.47, 0.30)],
 	],
+	# The cart, its narrow front, the two wheels, and the small wheel out in front.
+	"line_cutter": [
+		[Vector3(0, 0.85, 0.06), Vector3(1.70, 0.80, 1.12)],
+		[Vector3(0, 0.85, -0.825), Vector3(0.90, 0.80, 0.65)],
+		[Vector3(0, 0.40, 0.25), Vector3(2.10, 0.40, 0.90)],
+		[Vector3(0, 0.30, -1.38), Vector3(0.12, 0.30, 0.44)],
+	],
 	# The sled, the stone on it, and the winch at the front.
 	"ballast_heavy": [
 		[Vector3(0, 0.33, 0), Vector3(3.14, 0.15, 2.69)],
