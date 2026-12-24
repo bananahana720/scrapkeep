@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 
@@ -40,6 +41,7 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_game.flow.force_warden = true
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	ClearScreen.arrived(_game)
 	await _frames(60)
 	var hud = _game.hud
 	var acts = _game.world.activities

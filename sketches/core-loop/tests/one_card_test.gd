@@ -92,7 +92,7 @@ class NoOwner extends "res://src/ui/screen_busy.gd":
 	func holds(_key: String) -> bool:
 		return true
 
-	func open_to(_key: String, _rank: Rank) -> bool:
+	func open_to(_key: String, _rank: Rank, _spoken := false) -> bool:
 		return true
 
 

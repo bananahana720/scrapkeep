@@ -195,7 +195,6 @@ const TEACH_KEY := "hud:teach"
 const GOAL_KEY := "hud:goal"
 const SMASH_FACT := "piece_shattered"
 const SMASH_NEAR_M := 60.0
-const VOICE_KEYS := ["moss", "flourish"]
 # A message that has waited this long behind a bigger card is old news.
 const TOAST_WAIT := 4.0
 const OPEN_ROWS := ["shoot_magnets", "slam_caps", "bait_charge"]
@@ -908,7 +907,7 @@ func arriving() -> bool:
 
 
 func _hold_crew() -> bool:
-	return holding_dialogue() or (not game.presentation.flourish.short and first_steps.drive_leads())
+	return holding_dialogue() or (not game.presentation.flourish.short and (launch_card.visible or first_steps.drive_leads()))
 
 
 # The dial's open card is a card like any other: a turn asks for it, a find only if nothing else is up.
@@ -1679,8 +1678,9 @@ func _quiet_start(stage: int) -> Dictionary:
 	return LockRows.row(String(game.ctx.stages.of(stage).get("map", ""))).get("quiet_start", {})
 
 
+# A Warden's fight has its own words.
 func _first_words_rule() -> bool:
-	return _busy != null and first_words.ruled() and game.flow.in_stage()
+	return _busy != null and first_words.ruled() and game.flow.in_stage() and not game.flow.engaged()
 
 
 # Gives a park's first words the card slot one after the other (first_words.gd says what is due).
@@ -1692,7 +1692,7 @@ func _step_first_words(delta: float) -> void:
 		return
 	if not game.opening.waits("title"):
 		first_words.step(delta)
-	if _busy.showing() in VOICE_KEYS:
+	if _busy.showing() == "moss" or game.presentation.flourish.speaking():
 		first_words.voice_given()
 	var reading: bool = _objective.words != "" and _objective.saying()
 	if _goal_up and not reading:
@@ -1733,10 +1733,10 @@ func voice_free() -> bool:
 	return not _first_words_rule() or first_words.voice_free() and not words_wait()
 
 
-# The park's name or its first goal is due and wants the screen. The crew's greeting has no end of its own for a ball
+# The park's name, its first goal or the foreman's note is due and wants the screen. The crew's greeting has no end of its own for a ball
 # that lies still, so once read it makes room for them.
 func words_wait() -> bool:
-	return _first_words_rule() and (_goal_waits or first_words.name_due())
+	return _first_words_rule() and (_goal_waits or first_words.name_due() or first_words.note_due() and not _busy.fighting())
 
 
 func _goal_may_come() -> bool:

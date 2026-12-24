@@ -311,9 +311,16 @@ func _live(player) -> void:
 	_t.check("41 first play is the full form", not player.short, "short %s" % player.short)
 	_t.check("42 the profile is not marked until the row has shown", not _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "cold_open"), "")
 	var lessons = _game.hud.first_steps
-	_t.check("no driving lesson at the start, and a full ticket still waiting",
-		not lessons.drive_leads() and player.clock == 0.0 and not player.live_nodes()[0].is_visible_in_tree(), str(player.clock))
+	_t.check("a park opens with the ticket: no driving lesson and no stage card",
+		not lessons.drive_leads() and not _game.hud.launch_card.visible and player.live_nodes()[0].is_visible_in_tree(), str(player.clock))
+	while not lessons.retired("roll"):
+		lessons.profile.add_use("roll")
 	var gate = _game.ctx.screen_busy
+	player.stop_all()
+	_game.hud.launch_card.show_card("obj_beacon", "Stage", Color.WHITE)
+	await _frames(1)
+	player.play("cold_open")
+	await _frames(1)
 	_t.check("a hidden crew line leaves discovery chimes free", not gate.opening_line.call())
 	await _frames(2)
 	_t.check("the crew line waits behind the stage card", gate.showing() == "hud:launch" and not player.live_nodes()[0].is_visible_in_tree(),

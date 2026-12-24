@@ -216,23 +216,28 @@ func _talk() -> bool:
 func _voice() -> String:
 	if _talk():
 		return _game.get_node("Workshop").bubble.text
-	return "ticket" if _game.ctx.screen_busy.showing() == "flourish" else ""
+	return "ticket" if _game.presentation.flourish.speaking() else ""
 
 
-# Watches `seconds` of play. Every change is printed, so a red says what stood there.
+# Watches `seconds` of play with a ball held at rest: left alone it rolls and breaks things. Every change is printed, so a red says what stood there.
 func _watch(what: String, seconds: float, at_tick := Callable()) -> Dictionary:
 	var out := {"first": {}, "most": 0, "talk_with_goal": 0, "starts": [], "voices": [], "keys": -1.0}
 	var said := ""
+	var traced := []
 	var before := {}
 	var clock := 0.0
 	while clock < seconds:
 		if at_tick.is_valid():
 			at_tick.call(clock)
+		_game.player.set_velocity_now(Vector3.ZERO)
 		await process_frame
 		clock += _game.get_process_delta_time()
 		var now := _written()
-		if now != before:
-			print("  %s %.2f s: %s%s" % [what, clock, now, " (talk)" if _talk() else ""])
+		var busy = _game.ctx.screen_busy
+		var state := [now, _voice().left(30), busy.showing(), busy.fighting()]
+		if state != traced:
+			print("  %s %.2f s: %s, voice '%s', card '%s', fight %s" % [what, clock, now, state[1], state[2], state[3]])
+		traced = state
 		for key: String in now:
 			if not out["first"].has(key):
 				out["first"][key] = [clock, now[key]]

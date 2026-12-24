@@ -356,7 +356,7 @@ func _waits(urgent := false, meeting := false) -> bool:
 		return true
 	var busy = _busy()
 	# A line starts over a message or a note, never over a find's card already up: it waits.
-	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.BOSS if urgent else busy.Rank.FIND):
+	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.BOSS if urgent else busy.Rank.FIND, true):
 		return true
 	# The stage name and the first driving lesson take the card: a line begun just before them would be lost.
 	var hud = _game.get("hud")

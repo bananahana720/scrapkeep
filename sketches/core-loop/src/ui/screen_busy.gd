@@ -227,8 +227,8 @@ func settling() -> bool:
 	return _flying >= FLIGHT_S or _hit > 0.0
 
 
-func _not_now(rank: Rank) -> bool:
-	return settling() and rank < Rank.BOSS or only_speech and rank < Rank.LINE
+func _not_now(rank: Rank, spoken := false) -> bool:
+	return settling() and rank < Rank.BOSS or only_speech and rank < Rank.LINE and not spoken
 
 
 # Takes the card now: nothing waits for quiet, and only a higher rank holds it off.
@@ -259,9 +259,9 @@ func trophy_up() -> bool:
 	return _holder != "" and _rank == Rank.VICTORY
 
 
-# Whether a claim at this rank would be given the card now.
-func open_to(key: String, rank: Rank) -> bool:
-	return not held_back() and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))
+# Whether a claim at this rank would be given the card now. `spoken`: for what somebody says, whatever it gives way to.
+func open_to(key: String, rank: Rank, spoken := false) -> bool:
+	return not held_back() and (_holder == key or not _not_now(rank, spoken) and (_holder == "" or rank > _rank))
 
 
 func holds(key: String) -> bool:

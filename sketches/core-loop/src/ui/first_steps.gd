@@ -158,10 +158,11 @@ func step(delta: float, stage_card := false) -> void:
 		_was_drawn = {}
 		return
 	var player = game.player
-	if visible and not stage_card and _can_teach_drive():
-		_wait_to_teach(delta, player)
-	if drive_leads() and visible and not stage_card:
-		_lead_left = 0.0 if player.kit.hooked or game.flow.engaged() else maxf(0.0, _lead_left - delta)
+	if visible and not stage_card:
+		if drive_leads():
+			_lead_left = 0.0 if player.kit.hooked or game.flow.engaged() else maxf(0.0, _lead_left - delta)
+		elif _can_teach_drive():
+			_wait_to_teach(delta, player)
 	if _can_teach_drive() and not retired("roll"):
 		if player.intent.move.length() > STEER_DEADZONE:
 			_steered += delta

@@ -171,6 +171,11 @@ func reading(row_id := "") -> bool:
 	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < float(piece.at) + float(piece["for"]) + quiet)
 
 
+# Whether a crew's words are being read on the screen. A row that runs without its ticket says nothing.
+func speaking() -> bool:
+	return reading() and not _live.is_empty() and _layer.visible
+
+
 func holding_rout() -> bool:
 	return playing and Rows.row(id).get("on") == "rout" and reading()
 
