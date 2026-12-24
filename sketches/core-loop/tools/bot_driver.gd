@@ -124,6 +124,8 @@ const GATE_RUNUP_BACK := 70.0
 const GATE_RUNUP_SECONDS := 12.0
 const GATE_CHARGE_SECONDS := 10.0
 const GATE_DETOUR_SECONDS := 6.0
+# Brindle's gates are met lined up from this far in front, so the ball rolls through the arch and not into a post.
+const CHOICE_RUN_UP_M := 12.0
 const GATE_SWITCH_FALLS := 2
 const GATE_SWITCH_SECONDS := 40.0
 const GATE_CALM_RANGE := 25.0
@@ -685,6 +687,7 @@ func tick(delta: float) -> bool:
 			return true
 		"victory":
 			source.hold = {}
+			_take_brindle_gate()
 			return false
 		"boss":
 			if _boss() == null:
@@ -788,6 +791,35 @@ func _lap_roll() -> void:
 	var to: Vector3 = goal - game.player.ball_position()
 	var wish := Vector3(to.x, 0.0, to.z).normalized() if Vector2(to.x, to.z).length() > 1.0 else Vector3.BACK
 	source.hold = {"move": _world_to_stick(wish), "shift_held": true}
+
+
+# Brindle's two gates hold the win until one is taken. The bot rolls through the gate of the part the win gave it
+# before the gates waited, so its runs keep that part and lose no time to the wait.
+func _take_brindle_gate() -> void:
+	var boss = _boss()
+	if not game.flow.choice_open() or boss == null or not is_instance_valid(boss.get("arena")):
+		return
+	var gates = boss.arena.get_node_or_null("BrindleCobaltGates")
+	if gates == null or not gates.is_open():
+		return
+	var pending := String(game.run.extra.get("brindle_cobalt_pending", ""))
+	var offer: Dictionary = gates.offers[0]
+	for each in gates.offers:
+		if String(each["part_id"]) == pending:
+			offer = each
+	var at: Vector3 = offer["at"]
+	var facing: Vector3 = offer["facing"]
+	var ball: Vector3 = game.player.ball_position()
+	var rel := (ball - at).slide(Vector3.UP)
+	var along := rel.dot(facing)
+	var side := (rel - facing * along).length()
+	var target := at - facing * CHOICE_RUN_UP_M
+	if along < -2.0 and side < maxf(2.5, -along * 0.4):
+		target = at + facing * 6.0
+	_goal = "brindle gate"
+	var to := (target - ball).slide(Vector3.UP)
+	if to.length() > 0.5:
+		source.hold = {"move": _world_to_stick(to.normalized())}
 
 
 func _stage_cap() -> float:
