@@ -93,6 +93,7 @@ const MAKE_ROOM := {
 	"threat_tick": {"db": -6.0, "hold_s": 0.35},
 	"threat_whoosh": {"db": -6.0, "hold_s": 0.35},
 	"threat_whistle": {"db": -6.0, "hold_s": 0.35},
+	"leave_spot": {"db": -6.0, "hold_s": 0.35},
 	"threat_hum": {"db": -6.0, "hold_s": 0.35},
 	"warn_burrow": {"db": -6.0, "hold_s": 0.38},
 	"warn_bore": {"db": -6.0, "hold_s": 0.38},
@@ -185,6 +186,21 @@ const WARNINGS := {"full": 2, "back_db": -9.0, "step_db_s": 90.0, "together_s": 
 	"ahead_s": 2.0, "closing_mps": 15.0, "keeps_place_s": 0.2}
 const WARNING_FREE_S := 0.12
 
+# A warning that counts down: it starts as far into its recording as the attack is near, so the recording's end is the
+# hit. It grows from `start_db` along `curve`. Of several the first to land is in front, `behind` more stand back, the
+# rest are silent until their turn. One that is broken off fades and never reaches its end. A row taken out is an
+# ordinary warning again. What it sounds like is its row in SfxBank.FILE_SOUNDS.
+const COUNTDOWNS := {
+	"leave_spot": {"front": 1, "behind": 2, "start_db": -10.0, "curve": 1.6},
+}
+const COUNTDOWN_SILENT_DB := -60.0
+
+
+# The level `heard_s` into a warning of `seconds`.
+static func countdown_db(sound: String, heard_s: float, seconds: float) -> float:
+	var row: Dictionary = COUNTDOWNS[sound]
+	return float(row["start_db"]) * (1.0 - pow(clampf(heard_s / maxf(seconds, 0.001), 0.0, 1.0), float(row["curve"])))
+
 
 static func fight_part(kind: String, sound: String) -> Dictionary:
 	return FIGHT_PARTS.get("%s/%s" % [kind, sound], FIGHT_PARTS.get(sound, {}))
@@ -224,7 +240,7 @@ const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "ene
 	"menu_move": 45, "menu_confirm": 90, "menu_back": 90, "verb_fail": 150, "gauge_dry_click": 120, "marble_tick_ladder": 60,
 	"ball_blow": 75, "kill_crack": 45, "timber_crack": 60, "hit_tick": 75, "reclaim_tick": 60, "shot_click": 120, "cable_click": 110, "near_air": 120, "land_tap": 80,
 	"rail_rise": 250, "rail_sink": 250,
-	"drop_thud": 120, "fender_skin": 60, "drop_whiff": 200, "guard_creak": 700, "beacon_open_chime": 400, "callout_warden_chime": 300,
+	"drop_thud": 120, "fender_skin": 60, "drop_whiff": 200, "guard_creak": 300, "beacon_open_chime": 400, "callout_warden_chime": 300,
 	"flood_drop": 60, "fleet_anvil_brass_drop": 60, "lightning_strike": 60, "rockfall_boom": 60, "crater_crump_sub_boom": 60,
 	"steam_whistle_percussion_drop": 60, "ancient_family_drop": 60, "motif_line": 60, "pin_double_thwack": 90,
 	"motif_line_sable": 60, "motif_line_rivet": 60, "motif_line_kest": 60, "motif_line_tarn": 60, "motif_line_tally": 60, "motif_line_cannon": 60, "motif_line_patch": 60,

@@ -482,7 +482,7 @@ static func force_class(weight: float) -> Dictionary:
 const THREAT_ROWS := {
 	"threat_instant": {"group": "combat", "color": Palette.HAZARD, "shape": "ring", "sound": "threat_tick", "hud": "", "objective": "", "priority": 2},
 	"threat_wave": {"group": "combat", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whoosh", "hud": "", "objective": "", "priority": 2},
-	"threat_projectile": {"group": "combat", "color": Palette.HAZARD, "shape": "cross", "sound": "threat_whistle", "hud": "", "objective": "", "priority": 2},
+	"threat_projectile": {"group": "combat", "color": Palette.HAZARD, "shape": "cross", "sound": "leave_spot", "hud": "", "objective": "", "priority": 2},
 	"threat_lane": {"group": "combat", "color": Palette.HAZARD, "shape": "bar", "sound": "threat_hum", "hud": "", "objective": "", "priority": 2},
 }
 

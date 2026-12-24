@@ -59,7 +59,7 @@ const HANG := 2.5
 # A knock swings the wheel under its hinge toward the way that winds, like a struck bell.
 const KICK := deg_to_rad(56.0)
 const KICK_TIME := 0.62
-const WHISTLES := 2
+const CREAKS := 2
 const DROOP := SEATED + ARM_ABOVE_LIP - HANG * HANDLE_SIZE - Driver.REST_HEIGHT / SIZE
 const GateView := preload("res://src/presentation/flume_gate_view.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -123,7 +123,7 @@ var _clear_for: Dictionary[MeshInstance3D, float] = {}
 var _far_for: Dictionary[MeshInstance3D, float] = {}
 var _note := 0
 var _note_at := 0.0
-var _whistled := 0
+var _creaked := 0
 var _ended := false
 var _quiet: AudioEffectAmplify
 
@@ -363,14 +363,14 @@ func _ring_in(driver) -> void:
 	_note = note
 
 
-# About to blow: the danger whistle twice, an octave up where the music leaves room, and steam from the wheel. It is heard
+# About to blow: the line creaks twice, as whatever is strained does near its end, and steam from the wheel. It is heard
 # at the ball, since the wheel is out of the picture by then. Whoever lets go hears no second one.
 func _part(driver) -> void:
-	var whistles := ceili(driver.swing.parting() * WHISTLES)
-	if whistles > _whistled:
-		_play("threat_whistle", _ball.shown_position(), 2.0, 8.0)
+	var creaks := ceili(driver.swing.parting() * CREAKS)
+	if creaks > _creaked:
+		_play("guard_creak", _ball.shown_position(), 1.0, 8.0)
 		FxLibrary.burst(self, "steam_jet", driver.grip_point(), 6)
-	_whistled = whistles
+	_creaked = creaks
 
 
 # The live horn's cap lifts as it is wound up, over steam from the floor, and is flung back once it is open. No steam then:

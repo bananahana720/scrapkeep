@@ -259,6 +259,16 @@ func _horde_active() -> bool:
 	return tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
 
 
+# How long what was lobbed at this mark is in the air, 0 without a throw (Threat.lob_bump turned round).
+func flight_seconds(gravity: float) -> float:
+	return sqrt(2.0 * bump / gravity) if has_flight else 0.0
+
+
+# The pilot's own: nothing here comes at the ball.
+func is_own() -> bool:
+	return Threat.stance(color) == Threat.STANCE_OWNED
+
+
 func set_progress(value: float) -> void:
 	var armed := progress < 1.0
 	progress = clampf(value, 0.0, 1.0)
