@@ -3,7 +3,7 @@
   {"id": "flume_mb_early", "at": [-416, -496], "radius_m": 44, "near": "mesa_ramp", "third": "early", "miniboss": "miniboss"},
   {"id": "flume_mb_mid", "at": [-104, -96], "radius_m": 40, "near": "trestle_hollow", "third": "mid", "miniboss": "miniboss"}],
  "rogue_places": [
-  {"id": "flume_rogue", "at": [-250, -200], "radius_m": 45,
-   "why": "every way passes it on level ground; never together with weir_surge beside it, and never on a ball riding a trough"}],
+  {"id": "flume_rogue", "at": [-262, -184], "radius_m": 45,
+   "why": "every way passes it on level ground, beside the trough mouth and clear of it; never together with weir_surge beside it, and never on a ball riding a trough"}],
  "risk_rows": [
   {"id": "flume_wasteway", "route": "canal_lower", "hazards": ["forecourt_brutes", "wasteway_chasers"], "reward": "wasteway_chute", "payload": {"kind": "double_core_cache", "cores": 2, "at": [136, 455]}}]}

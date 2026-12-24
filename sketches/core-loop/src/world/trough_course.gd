@@ -829,7 +829,7 @@ func _half_middle(i: int, half: int) -> float:
 	return (reach.x + reach.y) * 0.5
 
 
-# A crane takes no place that reaches into the trough while a ball rides it.
+# A crane takes no place that reaches into the trough: from its mouth to its end it is the ball's way, ridden or
+# not, and what has come down of it is rolled on too.
 func shuts(place: Vector3, body: float) -> bool:
-	var riding := model != null and model.phase == TroughRide.RUNNING and not model.on_ground_line and not model.finished()
-	return riding and trough.room_inside(place) > -body
+	return trough.room_inside(place) > -body

@@ -2,8 +2,8 @@
 extends SceneTree
 
 # The gate crane picks no tight place to come down: nothing within 12 m of a pier of the Dam's stoplog gate or of
-# its standing wall, and nothing in the Flume's trough while a ball rides it. Asked of the running game: a ball
-# rolls past, and each place the crane would take is measured here against the gate's row and the trough's shape.
+# its standing wall, and nothing that reaches into the Flume's trough, mouth to end, ridden or not, with the box on
+# its hook counted. Asked of the running game: a ball rolls past, and each place the crane would take is measured here against the gate's row and the trough's shape.
 # Once the wall has burst, only the piers stay shut.
 
 const Game := preload("res://src/game.gd")
@@ -107,24 +107,34 @@ func _by_the_trough() -> void:
 		await physics_frame
 	_game.ctx.calm = true
 	var trough = course.trough
-	for speed: float in SPEEDS:
-		var asked := 0
-		var inside := -INF
-		for on: float in [60.0, 90.0, 130.0]:
-			var d: float = trough.mouth_m + on
-			var way: Vector3 = (trough.line.tangent(d) * Vector3(1.0, 0.0, 1.0)).normalized()
-			var beside: Vector3 = trough.line.at(d) + way.cross(Vector3.UP) * 22.0
-			var crane := _crane(beside.x, beside.z)
-			course.model.begin()
-			for back: float in [45.0, 30.0, 15.0]:
-				_game.player.reset_to(trough.line.at(d - back) + Vector3.UP * 1.05, way * speed)
-				_game.camera.snap(way)
-				await physics_frame
-				var spot: Vector3 = crane.landing_spot()
-				if spot.is_finite():
-					asked += 1
-					inside = maxf(inside, trough.room_inside(spot) + crane.radius)
-			course.model.ready_again()
-			crane.free()
-		_t.check("trough, %.0f m/s: (control) beside a ridden trough it finds places at all (%d)" % [speed, asked], asked > 0)
-		_t.check("trough, %.0f m/s: none of them reaches into it (%.1f m at most)" % [speed, inside], inside <= 0.0)
+	var sites: Dictionary = ParkSchema.read_file("res://assets/park/park_flume/sites.json").data
+	var home: Array = sites.rogue_places[0].at
+	var own := _crane(float(home[0]), float(home[1]))
+	var from_home: float = trough.room_inside(own.global_position) + own.reach_m()
+	_t.check("trough: the crane's own place is clear of it (%.1f m)" % from_home, from_home <= 0.0)
+	own.free()
+	for ridden: bool in [true, false]:
+		for speed: float in SPEEDS:
+			var asked := 0
+			var inside := -INF
+			for on: float in [20.0, 40.0, 75.0, 130.0]:
+				var d: float = trough.mouth_m + on
+				var way: Vector3 = (trough.line.tangent(d) * Vector3(1.0, 0.0, 1.0)).normalized()
+				var beside: Vector3 = trough.line.at(d) + way.cross(Vector3.UP) * 24.0
+				var crane := _crane(beside.x, beside.z)
+				if ridden:
+					course.model.begin()
+				for back: float in [45.0, 30.0, 15.0]:
+					_game.player.reset_to(trough.line.at(d - back) + Vector3.UP * 1.05, way * speed)
+					_game.camera.snap(way)
+					await physics_frame
+					for spot: Vector3 in [crane.landing_spot(), crane.stand_ahead()]:
+						if spot.is_finite():
+							asked += 1
+							inside = maxf(inside, trough.room_inside(spot) + crane.reach_m())
+				if ridden:
+					course.model.ready_again()
+				crane.free()
+			var name := "trough %s, %.0f m/s: " % ["ridden" if ridden else "at rest", speed]
+			_t.check(name + "(control) beside it it finds places at all (%d)" % asked, asked > 0)
+			_t.check(name + "no part of it reaches in from any of them (%.1f m at most)" % inside, inside <= 0.0)

@@ -213,7 +213,20 @@ func swings_at(seconds: float) -> Vector3:
 
 
 func shut_out(at: Vector3) -> bool:
-	return get_tree().get_nodes_in_group(SHUT_PLACES).any(func(narrow): return narrow.shuts(at, radius))
+	var far := reach_m()
+	return get_tree().get_nodes_in_group(SHUT_PLACES).any(func(narrow): return narrow.shuts(at, far))
+
+
+# How far out from its middle its parts go: the box on its hook hangs well ahead of it.
+func reach_m() -> float:
+	var far := radius
+	for id in get_shape_owners():
+		var at := shape_owner_get_transform(id).origin
+		for i in shape_owner_get_shape_count(id):
+			var box := shape_owner_get_shape(id, i) as BoxShape3D
+			if box != null:
+				far = maxf(far, Vector2(at.x, at.z).length() + Vector2(box.size.x, box.size.z).length() * 0.5)
+	return far
 
 
 # --- the ball goes by, or scrapes past ---
