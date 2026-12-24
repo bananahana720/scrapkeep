@@ -368,13 +368,18 @@ func first_park() -> Dictionary:
 	var now := SimClock.display_msec()
 	var loaded := gameplay_load_progress()
 	# A frame that stood still for long counts as a short one: nothing could move in it.
-	_park_still_ms = 0 if loaded != _park_loaded else _park_still_ms + mini(now - _park_asked_ms, PARK_FRAME_MS)
+	_park_still_ms = 0 if loaded != _park_loaded or _driver_busy() else _park_still_ms + mini(now - _park_asked_ms, PARK_FRAME_MS)
 	_park_loaded = loaded
 	_park_asked_ms = now
 	var answer := park_answer(loaded, stands, _first_start, _park_still_ms)
 	_park_share = maxf(_park_share, answer.share)
 	answer.share = _park_share
 	return answer
+
+
+# Compiles still out. Launching now would leave them all to one standing frame.
+func _driver_busy() -> bool:
+	return first_draws != null and first_draws.holds_workers()
 
 
 static func park_answer(loaded: float, stands: bool, compiles: bool, still_ms: int) -> Dictionary:
@@ -950,6 +955,7 @@ func _setup_gameplay_controls() -> void:
 		launch_take.first_start = _first_start
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(_on_settling_changed)
+	launch_take.driver_busy = _driver_busy
 	_add_next_morning(_take_script(NEXT_MORNING_PATH))
 	notes = _take_script(FIELD_NOTES_PATH).new()
 	notes.name = "FieldNotes"
@@ -1221,6 +1227,7 @@ func _prepare_controls() -> void:
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(_on_settling_changed)
+	launch_take.driver_busy = _driver_busy
 	_add_next_morning(load(NEXT_MORNING_PATH))
 	notes = (load(FIELD_NOTES_PATH) as Script).new()
 	notes.name = "FieldNotes"

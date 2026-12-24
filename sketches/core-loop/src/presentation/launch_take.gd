@@ -26,9 +26,12 @@ signal settling_changed
 # calls for a full warm pass, even when every resource was loaded from disk.
 const COLD_DRAW_US := 200000
 const QUIET_DRAWS := 4
-# A view that never settles must not keep the player out of the game for good.
+# A view that never settles must not keep the player out of the game for good. Only time in which `driver_busy` says no
+# counts: letting go while shaders compile turns the moving cover into one frame that stands for all of them.
 const SETTLE_MAX_S := 120.0
 var settling := false
+var driver_busy := Callable()
+var _patience := 0.0
 var _draw_started := 0
 var _draw_total := 0
 var _quiet := 0
@@ -163,6 +166,7 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	if _cold:
 		_calm_down()
 	_t = 0.0
+	_patience = 0.0
 	_layer.visible = true
 	_set_progress(0.0)
 	phase = WIND if wind_s > 0.0 else COVER
@@ -292,6 +296,8 @@ func advance(delta: float) -> void:
 	if phase == IDLE:
 		return
 	_t += delta
+	if not (driver_busy.is_valid() and bool(driver_busy.call())):
+		_patience += delta
 	var vp_size := _layer.get_viewport().get_visible_rect().size if _layer.is_inside_tree() else Vector2(16.0, 9.0)
 	_material.set_shader_parameter("aspect", vp_size.x / maxf(1.0, vp_size.y))
 	if not reduced_motion:
@@ -319,7 +325,7 @@ func advance(delta: float) -> void:
 			if settling:
 				if not drawn:
 					_quiet = 0
-				if _quiet < QUIET_DRAWS and _t < SETTLE_MAX_S:
+				if _quiet < QUIET_DRAWS and _patience < SETTLE_MAX_S:
 					return
 			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
 				_stop_monitoring()
@@ -333,6 +339,7 @@ func advance(delta: float) -> void:
 func _next(next: int) -> void:
 	phase = next
 	_t = 0.0
+	_patience = 0.0
 
 
 func _cover() -> void:
