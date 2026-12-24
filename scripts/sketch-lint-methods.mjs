@@ -26,17 +26,25 @@ export const WAITING = [
 ];
 
 const DEFINITION = /[ \t]*(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?func\s+(\w+)/y;
+const SPANNING = /^[ \t]*(?:@\w+(?:\([^)\n]*\))?[ \t]+)*@\w+\([^)\n]*$/m;
+const EVERY_DEFINITION = new RegExp("^" + DEFINITION.source, "gm");
 const ASKED = /\bhas_method\(/g;
 const LITERAL = /^\s*&?"(\w+)"/;
 
 export function definedMethods(files) {
   const names = new Set();
-  for (const { text } of files)
+  for (const { text } of files) {
+    // quirk: brackets of an annotation can span lines and hold any text, so only the whole pattern reads such a file.
+    if (SPANNING.test(text)) {
+      for (const match of text.matchAll(EVERY_DEFINITION)) names.add(match[1]);
+      continue;
+    }
     for (let at = text.indexOf("func"); at !== -1; at = text.indexOf("func", at + 4)) {
       DEFINITION.lastIndex = text.lastIndexOf("\n", at) + 1;
       const name = DEFINITION.exec(text)?.[1];
       if (name) names.add(name);
     }
+  }
   return names;
 }
 

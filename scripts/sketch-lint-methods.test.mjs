@@ -54,3 +54,11 @@ test("a row asked on purpose is stale once the name is defined or nobody asks", 
     /is defined now/,
   );
 });
+
+test("an annotation that spans lines hides the text in its brackets, not the func after them", () => {
+  const files = [
+    file("src/a.gd", '@export_custom(0, """\nfunc ghost\n""")\nfunc real():\n\tpass\n'),
+    file("src/b.gd", '@rpc(\n\t"any_peer"\n) func sent():\n\tpass\n'),
+  ];
+  assert.deepEqual([...definedMethods(files)].sort(), ["real", "sent"]);
+});

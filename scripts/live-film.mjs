@@ -148,7 +148,11 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       "Smooth 60 fps. Loading times and hitches are not real. Judge them only in live mode.";
     console.log(warning);
     let child;
-    const stop = () => process.kill(-child.pid, "SIGTERM");
+    const stop = () => {
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch {}
+    };
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);
     child = launch(out, {
@@ -157,6 +161,8 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       game: [...game, "--film-timeline=" + Math.ceil(seconds * 60)],
     });
     const [code] = await once(child, "exit");
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
     checkRenderLog(logPath);
     if (code !== 0 || !existsSync(film))
       throw new Error("Smooth capture failed. See " + out + "/play.log");
@@ -179,6 +185,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   const film = path.join(out, "play.mkv");
   let recorder, finished, failed, started;
   try {
+    if (reason) throw new Error(reason);
     const child = launch(out, { size, game, fps, sink: sink.name });
     sink.own(child.pid);
     child.on("error", (e) => {

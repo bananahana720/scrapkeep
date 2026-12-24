@@ -1785,10 +1785,10 @@ func director_held(dismiss_left := false) -> int:
 		if activities.keeps(enemy):
 			continue
 		total += 1
-		if limited:
-			_tell_yard(enemy, spot, ball)
 		var named = enemy.get("kind")
 		var kind := String(named) if named != null else ""
+		if limited:
+			_tell_yard(enemy, kind, spot, ball)
 		if Director.holds(kind, spot, ball):
 			held += 1
 			if director.is_large(kind):
@@ -1797,11 +1797,11 @@ func director_held(dismiss_left := false) -> int:
 	return Director.held_count(held, total, director.total_cap())
 
 
-func _tell_yard(enemy: Node3D, spot: Vector2, ball: Vector2) -> void:
+func _tell_yard(enemy: Node3D, kind: String, spot: Vector2, ball: Vector2) -> void:
 	if enemy.has_method("is_dead") and enemy.is_dead():
 		return
 	var seq := int(enemy.get_meta("pack_seq", -1))
-	if seq >= 0 and not director.yard_packs.has(seq) and director.counts_at(String(enemy.get("kind")), spot, ball):
+	if seq >= 0 and not director.yard_packs.has(seq) and director.counts_at(kind, spot, ball):
 		director.yard_packs.append(seq)
 	if spot.distance_to(ball) > Director.STRIKE_M:
 		return
