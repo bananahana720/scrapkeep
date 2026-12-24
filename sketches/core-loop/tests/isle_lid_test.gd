@@ -5,7 +5,7 @@ extends "res://tests/island_moorings_test.gd"
 # The rope that holds says so: it creaks, and a shiver runs up it to where it can be cut. The ball feels nothing of it.
 # PLANT --plant-low -> [a hop off the lid cuts no rope: every case]
 # PLANT --plant-high-floor -> [the lowest flight still cuts]
-# PLANT --plant-dumb -> [a hop off the lid is answered] [the rope creaks]
+# PLANT --plant-dumb -> [60 Hz, rope 2: a standing jump off the lid is answered, never twice in a second], [60 Hz, rope 2: the rope creaks]
 # PLANT --plant-often -> [a hop off the lid is answered: never twice in a second]
 # PLANT --plant-shove -> [the ball keeps its speed]
 # PLANT --plant-wide -> [the shiver is small]
