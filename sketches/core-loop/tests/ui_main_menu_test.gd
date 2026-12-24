@@ -105,7 +105,7 @@ func _run() -> void:
 	screens.unseal_title(1.0)
 	var yard := screens.find_child("SpillwayHaul", true, false) as Control
 	_t.check("the opened title still shows one name, the plate", post.name_box().has_area() and not logo.visible)
-	_t.check("the live stamp takes over above both choices", logo.visible and more.modulate.a == 1.0 and start.scale.is_equal_approx(Vector2.ONE))
+	_t.check("both choices stand under the plate once the title is open", more.modulate.a == 1.0 and start.scale.is_equal_approx(Vector2.ONE))
 	game.flow.show_title()
 	start = screens.button_for("start")
 	await _frames(2)

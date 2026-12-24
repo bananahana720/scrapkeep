@@ -195,6 +195,11 @@ func tear(t: float) -> void:
 	_hang_up()
 
 
+# Whether this card hangs as a poster; a row without a picture stays a plain plate.
+func is_poster() -> bool:
+	return _print != null
+
+
 func picture_rect() -> Rect2:
 	return JobCard.layout(KitArt.SIZE, _job()).picture
 

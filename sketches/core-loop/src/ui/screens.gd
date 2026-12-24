@@ -2339,6 +2339,7 @@ func _layout_backdrop() -> void:
 func _fit_name() -> void:
 	if _state == "title" and _actions.visible and not _walking:
 		if _sign != null:
+			_fit_actions()
 			TitleSign.fit(_content, _title)
 		else:
 			Wordmark.fit_menu(_content, _title, _title_more.visible)

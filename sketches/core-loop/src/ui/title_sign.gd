@@ -42,6 +42,8 @@ const ARROW_S := 0.16
 const LAMPS := 42
 const WEAK_LAMP := 11
 const RUN_S := 1.5
+# The light on a plate that is not chosen; its word keeps 4.5 to 1 on the darkest tin.
+const REST := 0.90
 const DUSK := Color(1.0, 0.83, 0.68)
 
 var _rows: Array[Button] = []
@@ -285,11 +287,11 @@ class Row extends Control:
 			Makers.draw_focus(self, Rect2(Vector2.ZERO, size).grow(-2.0), 6.0, _lift)
 
 	# How bright a plate stands that is not chosen.
-	static func plate_tone(light := 0.86) -> Color:
+	static func plate_tone(light := REST) -> Color:
 		return Color(light * 1.04, light * 0.90, light * 0.74)
 
 	func _plate() -> void:
-		var light := lerpf(0.86, 1.08, _lift)
+		var light := lerpf(REST, 1.08, _lift)
 		var mine: Dictionary = PLATES[host.get_index() % PLATES.size()]
 		var body := Rect2(0.0, 0.0, PLAY_W if primary else mine.width, size.y)
 		if _arrow > 0.0:
