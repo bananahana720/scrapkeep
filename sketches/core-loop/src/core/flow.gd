@@ -1527,6 +1527,8 @@ func physics_step(delta: float) -> void:
 			ctx.events.launched.emit(crest)
 			_finish_stage(crest)
 			return
+		if _exit_ride.gives >= 0:
+			ctx.build.gates.take(_exit_ride.gives)
 	var ball: Vector3 = ctx.player.ball_position()
 	if state == STAGE and _stop_at.is_finite():
 		_seen_s = _seen_s + delta if _warden_before_the_eyes() else 0.0
