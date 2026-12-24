@@ -108,6 +108,21 @@ func _run() -> void:
 	quit(0)
 
 
+func _median(vals: Array[float]) -> float:
+	if vals.is_empty():
+		return 0.0
+	var s := vals.duplicate()
+	s.sort()
+	return s[s.size() / 2]
+
+
+func _max_val(vals: Array[float]) -> float:
+	var best := 0.0
+	for v: float in vals:
+		best = maxf(best, v)
+	return best
+
+
 func _wait_park_ready(stage: int) -> bool:
 	_game.flow.enter_stage(stage, Vector3.ZERO, false)
 	var terrain = _game.ctx.terrain
@@ -174,6 +189,7 @@ func _measure_park(stage: int, map_id: String) -> Dictionary:
 			var ctrl_r: Dictionary = await _roll(terrain, spot, speed, true)
 			var excess_hop: float = float(line_r["hop_m"]) - float(ctrl_r["hop_m"])
 			var excess_loss: float = float(line_r["loss_pct"]) - float(ctrl_r["loss_pct"])
+			var excess_loss_mps: float = float(line_r["loss_mps"]) - float(ctrl_r["loss_mps"])
 			var hopped: bool = float(line_r["hop_m"]) > HOP_FLAG_M and excess_hop > HOP_FLAG_M * 0.5
 			if float(line_r["hop_m"]) > HOP_FLAG_M:
 				raw_hop_crossings += 1
@@ -204,6 +220,8 @@ func _measure_park(stage: int, map_id: String) -> Dictionary:
 				"ctrl_air_s": ctrl_r["air_s"],
 				"air_max_s": line_r["air_max_s"],
 				"loss_mps": line_r["loss_mps"],
+				"ctrl_loss_mps": ctrl_r["loss_mps"],
+				"excess_loss_mps": excess_loss_mps,
 				"loss_pct": line_r["loss_pct"],
 				"ctrl_loss_pct": ctrl_r["loss_pct"],
 				"excess_loss_pct": excess_loss,
@@ -216,9 +234,10 @@ func _measure_park(stage: int, map_id: String) -> Dictionary:
 				"hopped": hopped,
 			}
 			rows.append(row)
-			print("SEAM park=%s hz=%d %s=%.0f seg=%d (%.0f,%.0f) v=%.0f hop=%.4f(ctrl %.4f) air=%.4f(ctrl %.4f) loss=%.2f%%(ctrl %.2f%%) side=%.3f(ctrl %.3f) dvy=%.2f(ctrl %.2f) edge=(%.4f,%.4f diff=%.4f) drawn=%.4f %s %s" % [
+			print("SEAM park=%s hz=%d %s=%.0f seg=%d (%.0f,%.0f) v=%.0f hop=%.4f(ctrl %.4f) air=%.4f(ctrl %.4f) loss_mps=%.3f(ctrl %.3f ex %+.3f) loss=%.2f%%(ctrl %.2f%%) side=%.3f(ctrl %.3f) dvy=%.2f(ctrl %.2f) edge=(%.4f,%.4f diff=%.4f) drawn=%.4f %s %s" % [
 				map_id, _hz, spot["axis"], spot["line_coord"], spot["seg"], spot["pos"].x, spot["pos"].y, speed,
 				line_r["hop_m"], ctrl_r["hop_m"], line_r["air_s"], ctrl_r["air_s"],
+				line_r["loss_mps"], ctrl_r["loss_mps"], excess_loss_mps,
 				line_r["loss_pct"], ctrl_r["loss_pct"], line_r["side_kick_mps"], ctrl_r["side_kick_mps"],
 				line_r["max_dvy"], ctrl_r["max_dvy"],
 				spot["edge_a_y"], spot["edge_b_y"], spot["edge_diff_m"], spot["drawn_step_m"],
@@ -226,16 +245,39 @@ func _measure_park(stage: int, map_id: String) -> Dictionary:
 		if spot_hopped:
 			hop_spots += 1
 
+	var flat_hops: Array[float] = []
+	var flat_loss: Array[float] = []
+	var flat_ctrl_loss: Array[float] = []
+	var flat_ex_loss: Array[float] = []
+	var flat_hop_cnt := 0
+	var flat_loss_worst := -INF
+	for r: Dictionary in rows:
+		if float(r["ctrl_hop_m"]) <= 0.10:
+			flat_hops.append(float(r["hop_m"]))
+			flat_loss.append(float(r["loss_mps"]))
+			flat_ctrl_loss.append(float(r["ctrl_loss_mps"]))
+			flat_ex_loss.append(float(r["excess_loss_mps"]))
+			flat_loss_worst = maxf(flat_loss_worst, float(r["loss_mps"]))
+			if bool(r["hopped"]):
+				flat_hop_cnt += 1
+	var flat_hop_med := _median(flat_hops)
+	var flat_hop_max := _max_val(flat_hops)
+	var flat_loss_med := _median(flat_loss)
+	var flat_ctrl_loss_med := _median(flat_ctrl_loss)
+	var flat_ex_loss_med := _median(flat_ex_loss)
+	if flat_loss_worst == -INF:
+		flat_loss_worst = 0.0
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["hop_m"]) > float(b["hop_m"]))
 	var top5: Array = rows.slice(0, mini(5, rows.size()))
-	print("SUMMARY park=%s hz=%d mode=%s open_spots=%d crossings=%d hop_crossings=%d raw_gt2cm=%d hop_spots=%d hop_lines=%d/18 worst_hop=%.4fm" % [
-		map_id, _hz, "joined" if _join_all else "separate", spots.size(), rows.size(), hop_crossings, raw_hop_crossings, hop_spots, hop_lines.size(), worst_hop])
+	print("SUMMARY park=%s hz=%d mode=%s open_spots=%d crossings=%d hop_crossings=%d raw_gt2cm=%d hop_spots=%d hop_lines=%d/18 worst_hop=%.4fm | flat=%d/%d flat_hops=%d hop_med=%.4fm hop_max=%.4fm loss_mps_med=%.3f(ctrl %.3f ex %+.3f) loss_mps_worst=%.3f" % [
+		map_id, _hz, "joined" if _join_all else "separate", spots.size(), rows.size(), hop_crossings, raw_hop_crossings, hop_spots, hop_lines.size(), worst_hop,
+		flat_hops.size(), rows.size(), flat_hop_cnt, flat_hop_med, flat_hop_max, flat_loss_med, flat_ctrl_loss_med, flat_ex_loss_med, flat_loss_worst])
 	for i in top5.size():
 		var r: Dictionary = top5[i]
-		print("  WORST %d: %s=%.0f (%.0f,%.0f) v=%.0f hop=%.4fm (ctrl %.4f) air=%.4fs loss=%.2f%% side=%.3f dvy=%.2f edge_diff=%.4f drawn=%.4f hit=%s n=%s" % [
+		print("  WORST %d: %s=%.0f (%.0f,%.0f) v=%.0f hop=%.4fm (ctrl %.4f) air=%.4fs loss_mps=%.3f(ctrl %.3f) side=%.3f dvy=%.2f edge_diff=%.4f drawn=%.4f hit=%s n=%s" % [
 			i + 1, r["axis"], r["line_coord"], r["x"], r["z"], r["speed"],
-			r["hop_m"], r["ctrl_hop_m"], r["air_s"], r["loss_pct"], r["side_kick_mps"],
+			r["hop_m"], r["ctrl_hop_m"], r["air_s"], r["loss_mps"], r["ctrl_loss_mps"], r["side_kick_mps"],
 			r["max_dvy"], r["edge_diff_m"], r["drawn_step_m"], r["hit_body"], r["hit_n"]])
 	return {
 		"stage": stage,
