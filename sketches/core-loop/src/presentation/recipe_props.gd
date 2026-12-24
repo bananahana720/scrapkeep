@@ -283,7 +283,7 @@ static func place_landmark_effects(parent: Node3D, model: Node, origin: Vector3)
 static func relative_transform(node: Node3D, top: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY
 	var walk: Node = node
-	while walk != null and walk != top:
+	while is_instance_valid(walk) and not is_same(walk, top):
 		if walk is Node3D:
 			xf = (walk as Node3D).transform * xf
 		walk = walk.get_parent()

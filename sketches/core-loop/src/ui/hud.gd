@@ -34,6 +34,7 @@ const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PartName := preload("res://src/ui/part_name.gd")
+const FieldTools := preload("res://src/core/field_tools.gd")
 const RackName := preload("res://src/ui/rack_name.gd")
 const RackWords := preload("res://src/ui/rack_words.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
@@ -1538,7 +1539,9 @@ func _step_cards() -> void:
 
 
 # A fitted tool's name asks for the card like any other and waits its turn. One taken down early asks again.
+# A retry takes back a tool fitted since the stage began, and its name with it.
 func _name_next_tool() -> void:
+	_tools_unsaid.assign(_tools_unsaid.filter(func(id: String) -> bool: return FieldTools.fitted(game.run, id)))
 	if _tools_unsaid.is_empty() or kit_confirming() or not game.flow.in_play():
 		_busy.done(PART_KEY)
 	elif _busy.may_show(PART_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.EVENT):

@@ -88,7 +88,7 @@ static func _path(graph, sources: PackedInt32Array, targets: PackedInt32Array) -
 
 static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 	var out := {"anchors": [], "fits": {}, "routes": PackedByteArray(), "from_line": PackedFloat32Array()}
-	if graph == null or map == null or map.park.is_empty():
+	if not is_instance_valid(graph) or typeof(map) == TYPE_NIL or map.park.is_empty():
 		return out
 	var line := PackedInt32Array()
 	var routes := PackedByteArray()

@@ -36,7 +36,7 @@ static func write_bytes_atomic(path: String, bytes: PackedByteArray) -> Error:
 static func stage_bytes(path: String, bytes: PackedByteArray) -> Error:
 	var tmp := tmp_path(path)
 	var file := FileAccess.open(tmp, FileAccess.WRITE)
-	if file == null:
+	if not is_instance_valid(file):
 		return FileAccess.get_open_error()
 	var err := _write(file, bytes, 0)
 	file.close()
@@ -81,7 +81,7 @@ static func read_json(path: String, type := TYPE_DICTIONARY) -> Dictionary:
 	if path.is_empty() or DirAccess.dir_exists_absolute(path):
 		return {"state": "missing"}
 	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
+	if not is_instance_valid(file):
 		var err := FileAccess.get_open_error()
 		if err == ERR_FILE_NOT_FOUND:
 			return {"state": "missing"}
@@ -93,7 +93,7 @@ static func read_json(path: String, type := TYPE_DICTIONARY) -> Dictionary:
 	if bytes.size() != length or (read_err != OK and read_err != ERR_FILE_EOF):
 		return {"state": "io_error", "error": int(read_err) if read_err != OK and read_err != ERR_FILE_EOF else int(ERR_FILE_CANT_READ)}
 	var parsed = parse(bytes.get_string_from_utf8(), type)
-	if parsed == null:
+	if typeof(parsed) == TYPE_NIL:
 		return {"state": "corrupt", "bytes": bytes}
 	return {"state": "ok", "doc": parsed, "bytes": bytes}
 
@@ -120,7 +120,7 @@ static func keep_backup(base: String, bytes: PackedByteArray) -> Error:
 	var n := 1
 	while FileAccess.file_exists(target) or DirAccess.dir_exists_absolute(target):
 		var existing := read_json(target)
-		if existing["state"] == "ok" and (existing["bytes"] as PackedByteArray) == bytes:
+		if String(existing["state"]) == "ok" and (existing["bytes"] as PackedByteArray) == bytes:
 			return OK
 		target = "%s.%d" % [base, n]
 		n += 1
