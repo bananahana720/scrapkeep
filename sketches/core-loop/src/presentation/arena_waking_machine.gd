@@ -2,6 +2,8 @@ extends Node3D
 
 # The sorter rides a circular overhead gantry. Its work head leads the arm
 # on the way back and travels down the inside of the last turn to lay track.
+# How high above the deck the middle of a carriage runs.
+const RAIL_UP := 14.3
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Stage := preload("res://src/boss/waking_stage.gd")
@@ -130,6 +132,7 @@ static func warm_models() -> bool:
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_prewarmed[stem] = BackgroundLoads.take(path)
 		else:
+			BackgroundLoads.drop(path)
 			_prewarmed[stem] = load(path)
 		return false
 	return true
@@ -404,10 +407,10 @@ func _build_hub() -> void:
 func _build_rail() -> void:
 	# Six powered maintenance carriages around the shaft, one for each radial leaf.
 	# A pair of continuous tracks runs through the bogies; only the boss has an eye.
-	for y in [3.4, 8.7]:
+	for y in [RAIL_UP - 2.7, RAIL_UP + 2.6]:
 		_hoop(_rail, Vector3.UP * y, 34.5, 0.68, ClearViewProps.material(_iron))
 		_hoop(_rail, Vector3.UP * y, 33.77, 0.16, ClearViewProps.material(_brass))
-	# They stand between the ball at the rim and the eye behind it, and open there.
+	# They run above the rim, higher than a ball or the eye behind it gets there.
 	var side := ClearViewProps.material(_iron_vc)
 	var carriage_packed := take_model("waking_rail_carriage")
 	if carriage_packed == null:
@@ -419,7 +422,7 @@ func _build_rail() -> void:
 		yoke.position = Floors.spoke(i) * 34
 		yoke.rotation.y = i * Floors.ARC + PI
 		var carriage := carriage_packed.instantiate() as Node3D
-		carriage.position = Vector3(0, 6.1, 0)
+		carriage.position = Vector3(0, RAIL_UP, 0)
 		yoke.add_child(carriage)
 		for view: MeshInstance3D in carriage.find_children("*", "MeshInstance3D", true, false):
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

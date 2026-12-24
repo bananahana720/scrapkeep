@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
@@ -50,6 +51,10 @@ class YesGate extends Node:
 		return real.fighting()
 	func settled(hold := ScreenBusy.SETTLE) -> bool:
 		return real.settled(hold)
+	func named_fight() -> bool:
+		return real.named_fight()
+	func field_fight() -> bool:
+		return real.field_fight()
 	func calm_for(hold: float) -> bool:
 		return real.calm_for(hold)
 	func combat_quiet() -> float:
@@ -78,6 +83,10 @@ class YesGate extends Node:
 		return true
 	func take(_key: String, _rank := ScreenBusy.Rank.FIND) -> bool:
 		return true
+	func may_show_gift(_key: String, _earned := false) -> bool:
+		return true
+	func gift_unread(_key: String) -> bool:
+		return false
 	func done(_key: String) -> void:
 		pass
 	func give_back(_key: String) -> void:
@@ -128,11 +137,13 @@ func _message() -> void:
 
 
 # A part nothing has found yet this run, so its vault find earns a card.
-# Its maker is one not held yet, so it wakes no maker trick (whose banner would take the slot).
+# Its maker is one not held yet, so it wakes no maker trick (whose banner would take the slot), and it is
+# no half of a hunted pair: those get no card.
 func _fresh_part() -> String:
 	var makers: Dictionary = Parts.maker_counts(_game.run.parts)
 	for id in Parts.ids():
-		if not _used.has(id) and not _ceremony().seen(id) and not (_game.run.parts as Array).has(id) and not makers.has(Parts.maker_of(id)):
+		if not _used.has(id) and not _ceremony().seen(id) and not (_game.run.parts as Array).has(id) and not makers.has(Parts.maker_of(id)) \
+				and Hunts.pair_of(id) == "":
 			_used[id] = true
 			return id
 	return ""
@@ -149,6 +160,8 @@ func _wait_until(cond: Callable, seconds: float) -> bool:
 
 # The screen is clear: no message or reward card, no holder or line, the ball on the ground and calm.
 func _quiet_screen() -> bool:
+	# The rest after a gift's card has its own test (gift_cards_test).
+	_busy().step(ScreenBusy.GIFT_REST_S)
 	var calm_for := 0
 	var until := _now() + 30.0
 	while _now() < until:

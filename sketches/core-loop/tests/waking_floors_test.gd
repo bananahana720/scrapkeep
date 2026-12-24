@@ -179,7 +179,10 @@ func _sorter(hz: int) -> void:
 	_t.check("time alone leaves every sieve intact", f.opening < 0 and f.shattered == 0)
 	_t.check("bite freezes the hump", still and counts.has("bite"))
 	_t.check("ram cracks the chosen leaf", f.strike(a, false, 18) and f.leaves[2] == Floors.CRACK)
-	_t.check("only a slam opens above the hump", not f.strike(a, false, 21) and f.strike(a, true, 0) and f.opening == 2)
+	_t.check("one plate alone never opens the floor", not f.strike(a, false, 21) and f.strike(a, true, 0) and f.leaves[2] == Floors.TORN and f.opening < 0)
+	var next := Floors.spoke(3) * 18.0
+	f.hump = next
+	_t.check("a second plate does, with a slam above the hump", f.strike(next, true, 0) and not f.strike(next, false, 21) and f.strike(next, true, 0) and f.opening == 3)
 	f.descend(1)
 	for i in 2:
 		f.strike(a, true, 0)
@@ -481,6 +484,7 @@ func _broom(hz: int) -> void:
 	g.ball_at = arm
 	_t.check("the ball that rolls with it is spared", not g.brush_hits(arm, Vector3.RIGHT * 12.5, 1.0) and g.brush_hits(arm, Vector3.RIGHT * 11.0, 1.0))
 	_t.check("so is the one that jumps it", not g.brush_hits(arm, Vector3.LEFT * 20.0, 2.1))
+	g.age += 1.0
 	_t.check("the hub is open ground", not g.brush_hits(Vector3.BACK * 3.0, Vector3.ZERO, 1.0) and g.brush_hits(Vector3.BACK * 5.5, Vector3.ZERO, 1.0))
 
 

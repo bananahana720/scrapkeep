@@ -399,7 +399,7 @@ func _take_slot(find: Dictionary) -> bool:
 	if _busy() == null:
 		return true
 	var key := "find:" + String(find["part"])
-	var ready: bool = _trophy_may_follow(key) if find.has("aside") else _busy().may_show(key, ScreenBusy.FIND_HOLD)
+	var ready: bool = _trophy_may_follow(key) if find.has("aside") else _busy().may_show_gift(key)
 	if not ready:
 		return false
 	_slot = key
@@ -574,8 +574,8 @@ func _unread_trophy() -> bool:
 func _on_card_lost(key: String) -> void:
 	# The trophy's own claim keeps the card it pushes aside, to show again after it (_begin).
 	if key == _slot and not _trophy_claiming:
-		# Taken down for a ride or a fall, it comes back afterwards.
-		if view.card.has("find") and (_busy().held_back() or _unread_trophy()):
+		# Taken down for a ride or a fall, or for a warning before it was read, it comes back afterwards.
+		if view.card.has("find") and (_busy().held_back() or _busy().gift_unread(key) or _unread_trophy()):
 			_cards.push_front(view.card["find"])
 		_slot = ""
 		view.card = {}

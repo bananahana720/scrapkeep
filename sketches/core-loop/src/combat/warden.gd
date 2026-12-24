@@ -74,6 +74,8 @@ static func reset_for_tests() -> void:
 	_drivers.clear()
 
 var stage := 1
+# Its helpers pay an upgrade only when the player had a hand in their fall.
+var grows_by_hand := true
 var reach := DEFAULT_REACH
 var pulses := 0
 var counters := 0
@@ -1022,6 +1024,18 @@ func _pulse() -> void:
 		_core_ring.queue_free()
 	_core_ring = null
 	_hook("on_pulse", [self, last_pulse_lifted])
+
+
+# With him his guard goes, and his fight is over for everybody else.
+func _die() -> void:
+	if guard != null:
+		for own in guard.alive():
+			own.drop_out()
+	guard = null
+	var combat = fleet.get("combat") if fleet != null else null
+	if is_instance_valid(combat) and combat.has_method("warden_fell"):
+		combat.warden_fell(global_position)
+	super._die()
 
 
 func _exit_tree() -> void:
