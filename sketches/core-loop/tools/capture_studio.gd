@@ -2,11 +2,12 @@ extends Node
 # The photo studio of asset_capture.gd: one lens, one set of lights and one ground for every subject of the player's
 # guide. Everything on the table is built by the game's own code and wears the game's own materials.
 #
-# A shot: {"id", "subject", "yaw", "pitch", "fill", "clip", "time", "pose", "look", "explode", "spread", "dist", "leave_below", "bar"}.
+# A shot: {"id", "subject", "yaw", "pitch", "fill", "clip", "time", "pose", "look", "explode", "spread", "dist", "leave_below", "bar", "beside"}.
 # "subject" is kind:name. pilot, ball and part (as it sits on the ball) need no running game. hung (as it hangs on a
 # road rack), warden, work and an enemy without a body of its own take the thing from the running game of the host.
 # "yaw" turns the subject on the table, 0 is its front. "fill" is the share of the picture it takes.
 # "dist" fixes the camera's distance instead, so that several subjects keep their true size to each other.
+# "beside" puts the ball of this pilot next to the subject, for its size.
 # "explode" moves every separate part away from the middle, by this share of its own distance from it, weighted by "spread".
 
 const Accretion := preload("res://src/build/accretion.gd")
@@ -112,6 +113,8 @@ func shoot(shot: Dictionary, host: Object, tweak := {}) -> Dictionary:
 		return {"error": "nothing to see: %s" % shot["subject"]}
 	var box := _box(points)
 	_table.position -= Vector3(box.get_center().x, box.position.y - float(shot.get("lift", 0.0)) * box.size.y, box.get_center().z)
+	if shot.has("beside"):
+		_put_ball(String(shot["beside"]), box)
 	points = _points(_table)
 	box = _box(points)
 	var radius := maxf(box.size.length() * 0.5, 0.01)
@@ -175,6 +178,15 @@ func _rider(id: String, look: String, alone: bool) -> Node3D:
 	card.hide()
 	_table.tree_exiting.connect(card.queue_free)
 	return taken
+
+
+# On the right of the picture and a little nearer to the lens, whichever way the subject is turned.
+func _put_ball(pilot: String, box: AABB) -> void:
+	var ball := _rider(pilot, "", false)
+	var room := _box(_points(ball))
+	var wide := room.size.x
+	var spot := Vector3(box.size.x * 0.5 + wide * 0.75, 0.0, box.size.z * 0.5 - wide * 0.5)
+	ball.global_position += spot - Vector3(room.get_center().x, room.position.y, room.get_center().z)
 
 
 func _pose(subject: Node3D, shot: Dictionary) -> void:

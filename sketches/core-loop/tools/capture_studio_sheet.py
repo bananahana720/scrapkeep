@@ -5,7 +5,8 @@ capture_studio_sheet.py PLAN.json RAW_FOLDER OUT_FOLDER
 
 The plan: {"pictures": [{"file", "raw", "crop": [x, y, w, h], "marks": [{"at": [x, y], "text", "label": [x, y]}]}],
 "sheets": [{"file", "columns", "title", "pictures": [[file, caption], ...]}]}. Places are shares of the finished
-picture. "raw" is a name in RAW_FOLDER or an absolute path. Nothing is painted over or corrected: only arrows and
+picture. "letters" is the height of the words on a picture 1600 wide: a picture that stands on a third of a page needs
+54. "raw" is a name in RAW_FOLDER or an absolute path. Nothing is painted over or corrected: only arrows and
 words lie on top.
 """
 
@@ -40,12 +41,12 @@ def arrow(draw, start, end, size):
 
 
 def label(draw, at, text, font, size):
-    left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+    left, top, right, bottom = draw.multiline_textbbox((0, 0), text, font=font, align="center")
     wide, tall = right - left, bottom - top
     pad = 9 * size
     box = [at[0] - wide / 2 - pad, at[1] - tall / 2 - pad, at[0] + wide / 2 + pad, at[1] + tall / 2 + pad]
     draw.rounded_rectangle(box, radius=5 * size, fill=PAPER, outline=INK, width=int(1.5 * size))
-    draw.text((at[0] - wide / 2 - left, at[1] - tall / 2 - top), text, font=font, fill=INK)
+    draw.multiline_text((at[0] - wide / 2 - left, at[1] - tall / 2 - top), text, font=font, fill=INK, align="center")
     return box
 
 
@@ -74,13 +75,13 @@ def finish(row, raw_dir):
     bar = json.loads(facts.read_text()).get("bar") if facts.exists() else None
     if bar:
         spots = [((p[0] / full[0] - x) / w * image.width, (p[1] / full[1] - y) / h * image.height) for p in (bar["from"], bar["to"])]
-        font = words(24 * SMOOTH)
+        font = words(row.get("letters", 34) * 0.7 * SMOOTH)
         middle = (spots[0][0] + spots[1][0]) / 2
         draw.text((middle, min(spots[0][1], spots[1][1]) - 10 * SMOOTH), length_text(bar["metres"]), font=font, fill=INK, anchor="mb")
     for mark in row.get("marks", []):
         end = (mark["at"][0] * image.width, mark["at"][1] * image.height)
         at = (mark["label"][0] * image.width, mark["label"][1] * image.height)
-        box = label(draw, at, mark["text"], words(34 * SMOOTH), SMOOTH)
+        box = label(draw, at, mark["text"], words(row.get("letters", 34) * SMOOTH), SMOOTH)
         arrow(draw, rim(box, end), end, SMOOTH)
     return image.resize(out, Image.LANCZOS)
 

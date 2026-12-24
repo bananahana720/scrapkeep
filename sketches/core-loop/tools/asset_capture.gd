@@ -21,6 +21,8 @@ const SHEET_GAP := 4
 # <folder>/orders/*.json with {"shots": [...], "tweak": {...}}; pictures and their facts land in <folder>.
 # It ends after --idle=<seconds> without an order. An order that lies there at the start is all a single run needs.
 const STUDIO := "res://tools/capture_studio.gd"
+const FITTING := "res://tools/capture_fitting.gd"
+const ACTION := "res://tools/capture_action.gd"
 const STUDIO_SIZE := Vector2i(1920, 1200)
 
 var out := ""
@@ -46,6 +48,8 @@ var base_dir := ""
 var head_dir := ""
 var studio_dir := ""
 var studio: Node = null
+var fitting: RefCounted = null
+var action: RefCounted = null
 var idle_s := 5.0
 var game
 var camera: Camera3D
@@ -336,7 +340,15 @@ func _fill_order(order: Dictionary) -> void:
 	for shot: Dictionary in order.get("shots", []):
 		var began := Time.get_ticks_msec()
 		var facts: Dictionary
-		if shot.has("place"):
+		if shot.has("fit"):
+			if fitting == null:
+				fitting = load(FITTING).new()
+			facts = await fitting.shoot(shot, self)
+		elif shot.has("act"):
+			if action == null:
+				action = load(ACTION).new()
+			facts = await action.shoot(shot, self, studio_dir)
+		elif shot.has("place"):
 			facts = await _shoot_in_park(shot)
 		else:
 			if studio == null:
@@ -353,7 +365,18 @@ func _fill_order(order: Dictionary) -> void:
 		var file := FileAccess.open(studio_dir.path_join(String(shot["id"]) + ".json"), FileAccess.WRITE)
 		file.store_string(JSON.stringify(facts, "\t"))
 		file.close()
-		print("STUDIO shot ", shot["id"], " ", facts.get("error", "ok"))
+		print("STUDIO shot ", shot["id"], " ", facts.get("error", "ok"), " ", _memory())
+
+
+# What the whole game holds, what its scripts and scenes hold, and what lies on the graphics card.
+func _memory() -> String:
+	var whole := 0
+	for line in FileAccess.get_file_as_string("/proc/self/status").split("\n"):
+		if line.begins_with("VmRSS:"):
+			whole = line.to_int() / 1024
+	return "memory %d MB, static %d MB, video %d MB, nodes %d, orphans %d" % [whole, OS.get_static_memory_usage() / 1048576,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576,
+		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)]
 
 
 func _open_park() -> void:
@@ -368,6 +391,24 @@ func _open_park() -> void:
 		await physics_frame
 	game.presentation.work_machines.finish_build()
 	paused = true
+
+
+func park_camera() -> Camera3D:
+	await _open_park()
+	if camera == null:
+		camera = Camera3D.new()
+		game.add_child(camera)
+		camera.far = Cams.FAR
+		camera.near = Cams.NEAR
+	camera.make_current()
+	return camera
+
+
+func put_signs_away() -> void:
+	for layer in root.find_children("*", "CanvasLayer", true, false):
+		layer.visible = false
+	for label in root.find_children("*", "Label3D", true, false):
+		label.visible = false
 
 
 func studio_racks() -> Node:
@@ -460,16 +501,8 @@ func _shoot_in_park(shot: Dictionary) -> Dictionary:
 	game.ctx.calm = true
 	if subject == null or not is_instance_valid(subject):
 		return {"error": "no subject in the park"}
-	for layer in root.find_children("*", "CanvasLayer", true, false):
-		layer.visible = false
-	for label in root.find_children("*", "Label3D", true, false):
-		label.visible = false
-	if camera == null:
-		camera = Camera3D.new()
-		game.add_child(camera)
-		camera.far = Cams.FAR
-		camera.near = Cams.NEAR
-	camera.make_current()
+	put_signs_away()
+	await park_camera()
 	var middle := subject_centre([subject])
 	var eye: Array = shot.get("eye", [2.5, 1.0, 4.0])
 	var turn := Basis(Vector3.UP, subject.global_rotation.y + deg_to_rad(float(shot.get("yaw", 0.0))))
