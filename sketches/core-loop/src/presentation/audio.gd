@@ -3703,14 +3703,32 @@ func _warn_threat(node) -> void:
 
 
 # The named warning of an attack, heard from its attacker. `tele` is its mark on the floor, when it has one: the general
-# warning of that mark then stays away, and this one is as loud as that would have been.
-func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0) -> void:
+# warning of that mark then stays away, and this one is as loud as that would have been. One that `peaks_at_end` is
+# cut to its last `seconds` when the attack is nearer than the sound is long. Returns the attack, for end_attack_warning().
+func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0, peaks_at_end := false) -> Dictionary:
 	var strikes: Vector3 = tele.threat_at() if tele != null and tele.has_method("threat_at") else attacker
 	const KIND := "threat_projectile"
 	var priority := int(EventKinds.THREAT_ROWS[KIND]["priority"])
 	var one := WarningQueue.attack(tele, strikes, clock, seconds)
 	one["named"] = true
-	_say_warning(KIND, sound, attacker, _warning_db(KIND, priority) + db, priority, one, false, pitch)
+	var voice := _say_warning(KIND, sound, attacker, _warning_db(KIND, priority) + db, priority, one, false, pitch)
+	if peaks_at_end and not voice.is_empty() and voice["attacks"].size() == 1:
+		var speaker := _spatial_voice(voice["handle"])
+		var too_long := speaker.stream.get_length() - seconds if speaker != null else 0.0
+		if too_long > 0.02:
+			# A seek in the frame a 3D player starts in is lost.
+			speaker.play(too_long)
+	return one
+
+
+# Takes the attack that attack_warning() returned out of its voice. The voice stops with the last attack it speaks for.
+func end_attack_warning(one: Dictionary) -> void:
+	var voice := _warnings.leave(one)
+	if voice.is_empty():
+		return
+	_warnings.close(voice)
+	if _spatial_voice(voice["handle"]) != null:
+		_stop_held_voice(voice["handle"])
 
 
 # A threat's own priority counts in full, where the table of kinds would lower it.
@@ -4112,6 +4130,7 @@ func wire_optional() -> void:
 	_listen_optional(events, "synergy_discovered", _on_synergy)
 	_listen_optional(events, "line_state_changed", _on_line_state)
 	_listen_optional(events, "grapple_released", _stop_hum, true)
+	_listen_optional(events, "hook_thrown_empty", func(): play("hook_thrown_empty", 0.0, Harmony.ratio(_pitch_rng.randf_range(-0.7, 0.7))))
 	_listen_optional(events, "verb_failed", _on_verb_failed)
 	_listen_optional(events, "cause_armed", _on_cause_armed)
 	_listen_optional(events, "cause_fired", _on_cause_fired)
