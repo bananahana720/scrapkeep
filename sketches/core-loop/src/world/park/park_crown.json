@@ -1245,8 +1245,8 @@
    "landform": "sky_island",
    "society": "none",
    "at": [
-    -62,
-    58
+    -60,
+    50
    ],
    "y": null,
    "size": [
@@ -1272,7 +1272,7 @@
    "society": "none",
    "at": [
     66,
-    62
+    54
    ],
    "y": null,
    "size": [
