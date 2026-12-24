@@ -25,7 +25,7 @@ const PLATE_HIGH := 2.0
 const HP := 45.0
 
 const PRIMARY_WARN := 1.0
-const DOUBLE_SNAP_WARN := 0.9
+const DOUBLE_SNAP_WARN := TelegraphRecord.SHORT_WARN
 const DOUBLE_SNAP_LEAD := 0.55
 const DOUBLE_SNAP_JUMP_GRACE := 0.25
 const DOUBLE_SNAP_RIDE_UP := 15.0
@@ -141,6 +141,10 @@ func _approaching_fast(to_ball: Vector3) -> bool:
 	return to_unit.length_squared() <= 0.01 or vel.normalized().dot(to_unit.normalized()) > 0.0
 
 
+func attack_lead(_to_ball: Vector3) -> float:
+	return DOUBLE_SNAP_WARN if _approaching_fast(_flat_to_ball()) else PRIMARY_WARN
+
+
 func _commit(_to_ball: Vector3) -> Node3D:
 	_double_snap = _approaching_fast(_to_ball)
 	warn_seconds = DOUBLE_SNAP_WARN if _double_snap else PRIMARY_WARN
@@ -151,6 +155,8 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	_steep = _double_snap
 	var heading: Vector3 = target.planar_velocity()
 	var aim: Vector3 = _ball() + heading * (DOUBLE_SNAP_LEAD if _double_snap else LEAD)
+	if _takes_turns():
+		aim = global_position + _to_ball + Vector3.UP * (aim.y - global_position.y)
 	# The edge that rises: ahead of a rolling ball, to the side of a slow one.
 	_side = heading.cross(Vector3.UP).normalized() if heading.length() > 1.0 else Vector3.RIGHT
 	if _strafe < 0.0:

@@ -3,8 +3,10 @@ extends "res://src/combat/enemy.gd"
 const Roster := preload("res://src/combat/roster.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const PackMind := preload("res://src/combat/pack_mind.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const WayRound := preload("res://src/combat/way_round.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
@@ -95,6 +97,7 @@ var _rest := 0.0
 var _aim_yaw := INF
 var _work_face := Vector3.INF
 var _strafe := 1.0
+var way_round := WayRound.new()
 var _crew: MeshInstance3D
 var _stride := Vector3.ZERO
 var _stride_goal := Vector3.ZERO
@@ -113,6 +116,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if holds != null and not holds.released.is_connected(_on_hold_released):
 		holds.released.connect(_on_hold_released)
 	_work_face = Vector3.INF
+	way_round.stop()
 	_strafe = float(get_meta("bot_strafe")) if has_meta("bot_strafe") else _spawn_order_sign()
 	phase = Phase.ROAM
 	warned = 0
@@ -293,6 +297,44 @@ func _seek(to_ball: Vector3) -> Vector3:
 	return Vector3(at.x, 0.0, at.z)
 
 
+# In a pack it aims at where the ball will be when the blow lands. The others hold
+# still for it, so rolling straight on is not a way out.
+func _strike_aim(to_ball: Vector3) -> Vector3:
+	if not _takes_turns():
+		return _seek(to_ball)
+	var at: Vector3 = PackPressure.predict(target, strike_lead(to_ball)) - global_position
+	return Vector3(at.x, 0.0, at.z)
+
+
+func _takes_turns() -> bool:
+	return int(get_meta(AttackBudget.PACK_META, -1)) >= 0
+
+
+# Seconds from starting the next blow to the middle of it.
+func strike_lead(to_ball: Vector3) -> float:
+	return attack_lead(to_ball)
+
+
+# Whoever rams one of a pack while it warns has stopped its blow.
+func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
+	super(hit_kind, part, result)
+	if phase == Phase.WARN and _takes_turns() and hit_kind in ["ram", "stomp", "slam"]:
+		PackMind.stopped(self, int(get_meta(AttackBudget.PACK_META)))
+		break_attack()
+
+
+func strike_point() -> Vector3:
+	return global_position + _strike_aim(_flat_to_ball())
+
+
+func strikes_in() -> float:
+	return maxf(0.0, warn_seconds - _t) if phase == Phase.WARN else 0.0
+
+
+func ready_to_strike(soon := 0.0) -> bool:
+	return phase == Phase.ROAM and _rest <= soon and not stunned() and not recovering() and _knocked_speed() < 1.0 and is_on_floor()
+
+
 func is_bounty() -> bool:
 	return bounty_home != Vector3.INF
 
@@ -452,15 +494,18 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
 				if OnTheHook.holds(self):
 					roam = Vector3.ZERO
+				if lod_tier == LodTier.NEAR:
+					roam = way_round.steer(self, roam, LandingBook.side_from(global_position, _strafe), delta)
 				if _lod_horde_active and lod_tier == LodTier.MID:
 					_stride_goal = roam
 				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))
 				_strode()
 			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
-			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
-				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
-					_warn(seek)
+			var aim := _strike_aim(to_ball) if not working else seek
+			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(aim):
+				if AttackBudget.ask(self, attack_lead(aim), attack_hurts()):
+					_warn(aim)
 			else:
 				AttackBudget.withdraw(self)
 		Phase.WARN:
@@ -477,6 +522,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				_t = 0.0
 				caught_live = 0
 				_facts_phase(PHASE_STRIKE)
+				PackMind.struck(self, int(get_meta(AttackBudget.PACK_META, -1)), target)
 				_go_live()
 		Phase.LIVE:
 			_move(delta, _live_motion(to_ball))

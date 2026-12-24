@@ -24,7 +24,7 @@ const PILE_HIGH := 3.0
 const PILE_AHEAD_S := 0.08
 const BARE_S := 2.2
 const BARE_SAG := 0.26
-const REPULSE_WARN := 0.9
+const REPULSE_WARN := TelegraphRecord.SHORT_WARN
 const REPULSE_RADIUS := 6.0
 const REPULSE_REACH := 2.4
 const REPULSE_DAMAGE := 12.0
@@ -173,7 +173,11 @@ func _update_flash(delta: float) -> void:
 
 func _commit(_to_ball: Vector3) -> Node3D:
 	var motion: Vector3 = target.planar_velocity()
-	var aim: Vector3 = _ball() + (motion * LEAD_ROLLING).limit_length(LEAD_MOST) if _player().speed_tier() >= SpeedTier.CRUISE else _ball() + motion * LEAD
+	var aim: Vector3 = _ball() + motion * LEAD
+	if _player().speed_tier() >= SpeedTier.CRUISE:
+		aim = _ball() + (motion * LEAD_ROLLING).limit_length(LEAD_MOST)
+	elif _takes_turns():
+		aim = Vector3(global_position.x + _to_ball.x, aim.y, global_position.z + _to_ball.z)
 	_facing(aim - global_position)
 	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PIT_RADIUS), PIT_REACH, Palette.HAZARD, true))
 

@@ -68,6 +68,7 @@ const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const PackMind := preload("res://src/combat/pack_mind.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -95,6 +96,8 @@ const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const ARC_MARK_FRACTION := 0.10
 const ARC_MARK_SECONDS := 5.0
 const ARC_MARK_KIND := "arc"
+# At cruise a ram also takes what is left of a machine, up to this share of what it has just taken.
+const FINISH_SHARE := 0.8
 const MASS_K_RADIUS := 0.25
 const MASS_K_SATURATION := 990.0
 const SYNERGY := "synergy"
@@ -1140,6 +1143,13 @@ func _door_caps(hit: Dictionary) -> void:
 		_drop_exposed(enemy.get_instance_id())
 	if hit["kind"] == ARC_MARK_KIND:
 		_arc_mark(enemy)
+	# After everything that takes from a blow or adds to it: a ram that breaks its machine takes all
+	# the health it has left.
+	# A harpoon smash from above lands as a stomp.
+	var rams: bool = hit["kind"] == "ram" or (hit["kind"] == "stomp" and ctx != null and ctx.player != null and ctx.player.get("smash_landing") == enemy)
+	if rams and bool(result.get("full", false)) and not bool(result.get("absorbed", false)) \
+			and (breaks_outright(enemy) or (hit["kind"] == "ram" and _ram_finishes(enemy, result))):
+		result["dealt"] = maxf(float(result["dealt"]), _hp_of(enemy))
 
 
 func _dunk_bonus(enemy: Node3D, kind: String) -> float:
@@ -1875,6 +1885,31 @@ func would_crush(enemy: Node3D, kind: String, force: float) -> bool:
 	if bool(result.get("full", false)):
 		dealt *= DamageFamilies.mult(DamageFamilies.armour_of(enemy), kind, cls)
 	return result["plating"] <= 0.0 and dealt >= enemy.hp
+
+
+# A straight ram from high speed breaks a light, ordinary machine at any health. A strong one has to
+# be worn down, and a roster row keeps its machine standing with "outlasts_fast_ram".
+func breaks_outright(enemy: Node3D) -> bool:
+	if ctx == null or ctx.player == null or not ctx.player.has_method("fast_straight_ram") \
+			or not Grip.light(enemy) or _is_strong(enemy):
+		return false
+	return not bool(Roster.ROWS[String(enemy.get("kind"))].get("outlasts_fast_ram", false)) \
+			and ctx.player.fast_straight_ram(enemy)
+
+
+# An elite, the leader of a pack, or a machine that still has its plates. Wardens, bosses and rivals
+# are never light.
+func _is_strong(enemy: Node3D) -> bool:
+	return bool(enemy.get_meta("elite_pack", false)) or String(enemy.get_meta("elite_affix", "")) != "" \
+			or bool(enemy.get_meta("pack_lead", false)) or String(enemy.get("kind")) in Roster.PACK_LEADERS or plating_of(enemy) > 0.0
+
+
+func _ram_finishes(enemy: Node3D, result: Dictionary) -> bool:
+	if ctx == null or ctx.player == null or not ctx.player.has_method("rams_at_cruise") or not ctx.player.rams_at_cruise(enemy):
+		return false
+	if enemy.has_method("crushable") and not enemy.crushable():
+		return false
+	return float(result["plating"]) <= 0.0 and float(result["dealt"]) * (1.0 + FINISH_SHARE) >= _hp_of(enemy)
 
 
 func register_part(part_id: String, transformer_ids: Array) -> void:
@@ -6107,10 +6142,13 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 		"by": body if is_instance_valid(body) else shooter, "side": side})
 	if not riding:
 		_charge_assist("hull")
-	if ctx.calm or riding:
+	if riding:
 		return
 	if amount > 0.0:
 		shove = DamageRule.shove(ctx.player.state.velocity, shove)
+	var giver: Node3D = body if is_instance_valid(body) else (shooter if is_instance_valid(shooter) else null)
+	if giver != null and ctx.player.has_method("shoved_by"):
+		ctx.player.shoved_by(giver)
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
 
 
@@ -6144,9 +6182,9 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
 	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
-	# The shell can outlive whoever fired it.
-	var sender: WeakRef = weakref(lobber)
-	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = sender.get_ref())
+	# Held weakly: the lobber may be gone before its shell lands.
+	var thrower: WeakRef = weakref(lobber) if is_instance_valid(lobber) else null
+	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = thrower.get_ref() if thrower != null else null)
 	shell.hit_player.connect(_on_player_hit.bind("lobber"))
 	shell.returned_landed.connect(_on_shell_returned)
 	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))
@@ -6399,6 +6437,7 @@ func _start_attempt() -> void:
 	if ctx != null and ctx.run != null:
 		consumables.seed_rng(int(ctx.run.run_seed), int(ctx.run.stage))
 		SideStep.begin_stage(int(ctx.run.run_seed), int(ctx.run.stage), int(ctx.run.retries))
+		PackMind.begin_stage(int(ctx.run.run_seed), int(ctx.run.stage), int(ctx.run.retries))
 	_spring_until = -1.0
 	_warden_slam_hits = 0
 	_mounted_boost_left = 0.0

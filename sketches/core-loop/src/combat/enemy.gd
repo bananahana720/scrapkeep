@@ -810,16 +810,16 @@ func _step_arrival(dt: float) -> void:
 		set_meta("clocked_out_until", hold_until)
 
 
-func _arrival_pack_key() -> String:
-	if has_meta("pack_seq"):
-		return "pack:%d" % int(get_meta("pack_seq", 0))
+# Everybody has to be seen for itself: behind a wall one of a pack is as hidden as if it stood there alone, and it
+# must not keep the others quiet. Only a swarm, which moves as one, shares a look.
+func _arrival_key() -> String:
 	var sw = get("swarm")
-	if sw != null:
-		if not sw.has_meta("swarm_serial"):
-			sw.set_meta("swarm_serial", _claim_slot(world_root))
-		return "swarm:%d" % int(sw.get_meta("swarm_serial"))
-	var at := global_position
-	return "cell:%d:%d" % [floori(at.x * 0.125), floori(at.z * 0.125)]
+	if sw == null:
+		var key := "unit:%d" % get_instance_id()
+		return key
+	if not sw.has_meta("swarm_serial"):
+		sw.set_meta("swarm_serial", _claim_slot(world_root))
+	return "swarm:%d" % int(sw.get_meta("swarm_serial"))
 
 
 func _arrival_visible(cam: Camera3D) -> bool:
@@ -838,8 +838,8 @@ func _arrival_visible(cam: Camera3D) -> bool:
 			Vector3(0.0, 0.0, -r),
 		])
 	var frame := Engine.get_physics_frames()
-	var pack_key := _arrival_pack_key()
-	var cached: Dictionary = _arrival_los_cache.get(pack_key, {})
+	var key := _arrival_key()
+	var cached: Dictionary = _arrival_los_cache.get(key, {})
 	if not cached.is_empty() and frame - int(cached.get("frame", -100)) < ARRIVAL_RAY_INTERVAL_TICKS:
 		return bool(cached.get("visible", false))
 	var world := cam.get_world_3d()
@@ -857,14 +857,14 @@ func _arrival_visible(cam: Camera3D) -> bool:
 			ray.hit_from_inside = true
 			rays_fired += 1
 			seen = space.intersect_ray(ray).is_empty()
-			_arrival_los_cache[pack_key] = {
+			_arrival_los_cache[key] = {
 				"frame": frame,
 				"visible": seen,
 				"point_idx": (idx + 1) % _arrival_points.size(),
 			}
 			return seen
 	if rays_fired == 0:
-		_arrival_los_cache[pack_key] = {
+		_arrival_los_cache[key] = {
 			"frame": frame,
 			"visible": false,
 			"point_idx": (start_idx + 1) % _arrival_points.size(),
@@ -892,7 +892,8 @@ func take_rank(rank: Dictionary) -> void:
 	var next := float(rank.get("size", 1.0))
 	var share := float(rank.get("share", 1.0))
 	leads_pack = bool(rank.get("lead", false))
-	if leads_pack:
+	# One that comes alone leads nobody.
+	if leads_pack and int(rank.get("of", 1)) > 1:
 		set_meta("pack_lead", true)
 	global_position.y += half_height * (next - body_size)
 	radius *= next / body_size
@@ -923,6 +924,16 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	var push := direction if direction.length_squared() > 0.0001 else Vector3.UP
 	knock(push, force)
 	react("stagger", push, false, true)
+
+
+## Rammed and still standing: thrown `way` across the ground, where it lies for `seconds`. A shove
+## it already has turns that way at its own strength, and `speed` is the least it leaves at.
+func give_way(way: Vector3, speed: float, seconds: float) -> void:
+	if _dead:
+		return
+	knockdown(seconds, Vector3.UP, 0.0)
+	var across := maxf(speed, Vector2(_knock.x, _knock.z).length())
+	_knock = Vector3(way.x * across, maxf(_knock.y, speed * 0.25), way.z * across)
 
 
 func is_knocked_down() -> bool:
@@ -1792,7 +1803,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = 0.0
-	_wall_slam()
+	_wall_slam(Vector3(_knock.x, 0.0, _knock.z))
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
 	if _rings_out(grounded):
 		return
@@ -1855,8 +1866,18 @@ func _knocked_speed() -> float:
 	return Vector2(_knock.x, _knock.z).length()
 
 
-func _wall_slam() -> void:
-	if _dead or _walled_knock == knocks or _knocked_speed() < Contact.WALL_SLAM_SPEED:
+## Ends the ground travel of a knock and keeps its lift, for a body another system carries across the ground.
+func still_knock() -> void:
+	_knock = Vector3(0.0, _knock.y, 0.0)
+
+
+## A body another system throws calls this after moving it, so a wall it flies into counts as for a knocked one.
+func slam_if_walled(flight: Vector3) -> void:
+	_wall_slam(Vector3(flight.x, 0.0, flight.z))
+
+
+func _wall_slam(flight: Vector3) -> void:
+	if _dead or _walled_knock == knocks or flight.length() < Contact.WALL_SLAM_SPEED:
 		return
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
@@ -1869,7 +1890,7 @@ func _wall_slam() -> void:
 		if n.length_squared() < 0.01:
 			continue
 		n = n.normalized()
-		var into := -Vector3(_knock.x, 0.0, _knock.z).dot(n)
+		var into := -flight.dot(n)
 		if into < Contact.WALL_SLAM_SPEED:
 			continue
 		_walled_knock = knocks

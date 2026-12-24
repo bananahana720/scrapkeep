@@ -1,5 +1,6 @@
 extends SceneTree
 
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -80,7 +81,8 @@ func _step_until(pred: Callable, max_frames := 360) -> bool:
 func _test_tell_floors() -> void:
 	_t.check("swatter SKY_WARN >= 0.60 s (0.75 s)", Swatter.SKY_WARN >= 0.60 and is_equal_approx(Swatter.SKY_WARN, 0.75),
 		"SKY_WARN=%.2f" % Swatter.SKY_WARN)
-	_t.check("boom_tender BUOY_WARN >= 0.60 s (0.90 s)", BoomTender.BUOY_WARN >= 0.60 and is_equal_approx(BoomTender.BUOY_WARN, 0.90),
+	_t.check("boom_tender BUOY_WARN is the park machines' shortest mark, 0.90 s", BoomTender.BUOY_WARN >= 0.60
+		and is_equal_approx(BoomTender.BUOY_WARN, 0.90) and is_equal_approx(BoomTender.BUOY_WARN, TelegraphRecord.SHORT_WARN),
 		"BUOY_WARN=%.2f" % BoomTender.BUOY_WARN)
 	_t.check("netcaster DROP_WARN >= 0.60 s (0.80 s)", Netcaster.DROP_WARN >= 0.60 and is_equal_approx(Netcaster.DROP_WARN, 0.80),
 		"DROP_WARN=%.2f" % Netcaster.DROP_WARN)

@@ -4,6 +4,7 @@ extends Node
 # Everything else is the real game: ball, camera, tools, combat, display.
 
 const YardTable := preload("res://src/dev/yard_table.gd")
+const YardMap := preload("res://src/dev/yard_map.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -13,6 +14,7 @@ const ARRIVE_S := 0.5
 const AGAIN_S := 1.5
 const CLEARANCE := 2.4
 const JOLT := 12.0
+const HOLD_S := 0.5
 
 var game
 var row_id := ""
@@ -25,6 +27,7 @@ var pack: Array[Node3D] = []
 var _clock := 0.0
 var _due := -1.0
 var _again := -1.0
+var _held := 0.0
 var _names := {}
 var _states := {}
 var _speed := Vector3.ZERO
@@ -102,6 +105,10 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	if game == null or not game.flow.in_play() and _again < 0.0:
 		return
+	_held = _held + delta if Input.is_physical_key_pressed(KEY_R) else 0.0
+	if _held >= HOLD_S:
+		_held = -INF
+		game.flow.retry_stage()
 	if _again >= 0.0 and _clock >= _again:
 		game.flow.retry_stage()
 	if _due >= 0.0 and _clock >= _due:
@@ -111,6 +118,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _arrive() -> void:
+	if not game.ctx.terrain.map() is YardMap:
+		push_error("yard: the pack arrives in another park. Start with --yard=, or set the game's table to Game.YARD_TABLE.")
 	var ranks := PackMuster.ranks(row["kinds"])
 	var counts := {}
 	for i in ranks.size():

@@ -31,7 +31,7 @@ const ROWS := {
 		"breaks": ["smash"], "tag": "", "tests": "air", "script": "res://src/combat/splitter.gd", "world": 0, "priority": "kill_first",
 		"job": "Was a jam breaker that set charges on log jams.",
 		"line": "Chases you and keeps budding fuse pods that run at you and blow up; kill it to stop them, by a smash from above or a shot from 15 m, or a ram pops it into three more."},
-	"splitter_pod": {"faction": "fleet", "role": "punisher", "mechanic": "fuse_pod", "telegraph": Threat.Type.INSTANT, "holds": false,
+	"splitter_pod": {"faction": "fleet", "role": "punisher", "mechanic": "fuse_pod", "telegraph": Threat.Type.INSTANT, "holds": false, "volley": true,
 		"breaks": ["smash"], "tag": "", "tests": "speed", "script": "res://src/combat/splitter_pod.gd", "world": 0, "priority": "spawned",
 		"line": "A torn-off Splitter pod: runs at you, lights a one-second fuse ring and blows up; roll out of the ring."},
 }

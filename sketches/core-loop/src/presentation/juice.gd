@@ -878,6 +878,8 @@ func _thump(at: Vector3, kick: float, dust: int, fact: String) -> void:
 
 
 func _on_rebounded(enemy: Node3D, _speed: float) -> void:
+	if ctx.events.rebound_unfelt:
+		return
 	var row := EventKinds.juice("enemy_rebounded")
 	var at: Vector3 = enemy.global_position if is_instance_valid(enemy) and enemy.is_inside_tree() else player.shown_position()
 	_thump(at, float(row["kick"]), int(row["dust"]), "enemy_rebounded")

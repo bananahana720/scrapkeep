@@ -9,6 +9,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 # The harpoon canon (design-v3/LEGIBILITY.md section 3), through a real Game, real physics and
 # scripted input, for Sable, Rivet and Kest:
@@ -340,6 +341,7 @@ func _smash(name: String) -> void:
 	var chaser := _spawn("chaser", _point(0, -22, 1.5))
 	# The body outlives the smash: a kill clears the rewind (player_ball's enemy_killed hook), and
 	# whether a 40 hp chaser died turned on the landing speed (red unloaded and under load, w33).
+	Roster.ROWS["chaser"]["outlasts_fast_ram"] = true
 	chaser.max_hp = 1.0e6
 	chaser.hp = chaser.max_hp
 	_combat.heft_override = 0.4
@@ -414,6 +416,7 @@ func _smash(name: String) -> void:
 
 	await _no_line_ctrl(name)
 	await _fast_commit(name)
+	Roster.ROWS["chaser"].erase("outlasts_fast_ram")
 	_combat.heft_override = 1.0
 	if is_instance_valid(chaser):
 		chaser.queue_free()

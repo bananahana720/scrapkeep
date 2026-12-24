@@ -179,6 +179,8 @@ const LAUNCH_TABLE := "park"
 const GREAT_BOSS_PATH := "res://src/presentation/great_boss.gd"
 const YARD_PATH := "res://src/dev/yard.gd"
 const YARD_TABLE_PATH := "res://src/dev/yard_table.gd"
+# A test that hooks the yard sets `table` to this before the game starts.
+const YARD_TABLE := "yard"
 
 var test_mode := false:
 	set(value):
@@ -1632,7 +1634,7 @@ static func yard_row() -> String:
 
 
 func _chosen_table():
-	if not yard_row().is_empty():
+	if table == YARD_TABLE or not yard_row().is_empty():
 		return load(YARD_TABLE_PATH)
 	var id := table
 	if id.is_empty():

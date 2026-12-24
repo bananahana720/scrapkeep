@@ -4253,6 +4253,8 @@ func wire_optional() -> void:
 
 
 func _play_horde_gated(kind: String) -> void:
+	if kind == "enemy_rebounded" and ctx.events.rebound_unfelt:
+		return
 	if _admit_horde_event(kind, 1):
 		play(kind)
 
