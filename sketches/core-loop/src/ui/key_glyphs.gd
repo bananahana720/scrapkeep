@@ -458,6 +458,12 @@ func step(delta: float, view: Dictionary) -> void:
 	_was_drawn = drawn_now
 
 
+# Whether a hook thrown there takes the ball out of the fight that is on.
+func hook_leads_away(at: Vector3) -> bool:
+	var foe = game.flow.get("warden")
+	return fight_live(game.flow) and is_instance_valid(foe) and foe.has_method("hook_leads_away") and foe.hook_leads_away(at)
+
+
 static func fight_live(flow) -> bool:
 	return (flow.engaged() and flow.sealed) or flow.state_name() == "boss"
 
@@ -855,8 +861,7 @@ func _physics_process(delta: float) -> void:
 		_phys_accum = 0.0
 	var view := view_of(game.player)
 	view["fight"] = fight_live(game.flow)
-	var foe = game.flow.get("warden")
-	view["hook_leads_away"] = view["fight"] and is_instance_valid(foe) and foe.has_method("hook_leads_away") and foe.hook_leads_away(view["points"]["harpoon"])
+	view["hook_leads_away"] = hook_leads_away(view["points"]["harpoon"])
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)

@@ -208,7 +208,7 @@ func _ramp_lit() -> float:
 
 # Whether the hook's sign may stand at a place in the yard, as the key signs ask it.
 func _signs_hook(at: Vector3) -> bool:
-	return T.plant_active("--plant-hook-sign") or not w.hook_leads_away(w.home + at)
+	return T.plant_active("--plant-hook-sign") or not game.hud.key_glyphs.hook_leads_away(w.home + at)
 
 
 func _ramp_goes_dark() -> void:
@@ -218,7 +218,9 @@ func _ramp_goes_dark() -> void:
 
 
 func _burns_again(when: String) -> void:
-	var lit := 0.0 if T.plant_active("--plant-stays-dark") else _ramp_lit()
+	var after := T.plant_active("--plant-stays-dark")
+	t.check("%d Hz: %s the hook has its sign there again" % [hz, when], not after and _signs_hook(Vector3(20.0, 12.0, 24.0)) and _signs_hook(Vector3(-20.0, 12.0, 24.0)))
+	var lit := 0.0 if after else _ramp_lit()
 	t.near("%d Hz: %s they burn again" % [hz, when], lit, 1.0, 0.01)
 
 
@@ -227,7 +229,7 @@ func _signs_throw() -> bool:
 	var ball: Vector3 = game.player.shown_position()
 	var drum: Vector3 = view.wreck_at()
 	var pier: Vector3 = ball + (drum - ball) * ((w.home.z + 15.0 - ball.z) / (drum.z - ball.z))
-	return not T.plant_active("--plant-no-throw-sign") and not w.hook_leads_away(pier)
+	return not T.plant_active("--plant-no-throw-sign") and not game.hud.key_glyphs.hook_leads_away(pier)
 
 
 func _ramp() -> void:
@@ -250,7 +252,6 @@ func _ramp() -> void:
 	view.release(w.world_root, game.player, game.events)
 	await physics_frame
 	_burns_again("once the Warden falls")
-	t.check("%d Hz: and the hook has its sign back" % hz, _signs_hook(beside))
 
 
 # The Warden still lives, and the player is gone: into the park anew, or dead and into a new run.
@@ -267,6 +268,7 @@ func _left() -> void:
 	for i in 3:
 		await physics_frame
 	t.eq("%d Hz: the run is lost" % hz, game.flow.state_name(), "summary")
+	t.check("%d Hz: and the hook has its sign there again at once" % hz, _signs_hook(Vector3(20.0, 12.0, 24.0)))
 	game.flow.new_run()
 	await physics_frame
 	await physics_frame
