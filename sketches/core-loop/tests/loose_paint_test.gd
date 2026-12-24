@@ -367,6 +367,13 @@ func _arrivals() -> void:
 	var far := _burst([5.0, 5.5, 6.0, 6.5, 7.0], count)
 	_t.check("arrival: planted, without the rule the streaks fill more than a quarter", near.bare > QUARTER, "%.0f %%" % (near.bare * 100.0))
 	_t.check("arrival: five of them right before the lens cover next to nothing", near.now <= 0.05, "%.0f %% before, %.0f %% now" % [near.bare * 100.0, near.now * 100.0])
+	# The motes that stay, at the most: every one of five arrivals a full square, side by side, none on another.
+	var motes: int = 5 * int(MachineFx.MOMENTS["ancient"]["arrive"]["seam_motes"])
+	var tall := 2.0 * tan(deg_to_rad(_lens.fov) * 0.5)
+	var paint: ShaderMaterial = (FxLibrary.build("seam_motes").draw_pass_1 as QuadMesh).material
+	var side: float = float(paint.get_shader_parameter("near_scale")) * (FxLibrary.look_mesh("glow", FxLibrary.spec("seam_motes").size, "add") as QuadMesh).size.x
+	var share := motes * side * side / (tall * tall * 16.0 / 9.0)
+	_t.check("arrival: the motes that stay before the lens are there and cover at most a tenth", share > 0.0 and share <= 0.1, "%.1f %%" % (share * 100.0))
 	_t.check("arrival: from 5 m on it is as it was", far.bare > 0.0 and far.now >= far.bare * 0.9, "%.1f %% before, %.1f %% now" % [far.bare * 100.0, far.now * 100.0])
 
 

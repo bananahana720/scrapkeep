@@ -121,6 +121,14 @@ float seed_of(int id) {
 }
 """
 const LENS_FADE := Vector2(1.5, 4.0)
+# What is left right before the lens of a burst that nothing else tells of: pieces no larger than this share of their way
+# off, and none of them on the ball. `near_left` 0: nothing is left.
+const NEAR_SHARE := 0.06
+const _NEAR_LEFT := """
+uniform vec2 lens_fade = vec2(-1.0, 0.0);
+uniform float near_scale = 0.0;
+instance uniform float near_left = 0.0;
+"""
 const _BILLBOARD := """
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
@@ -595,6 +603,8 @@ static func _material(id: String) -> ShaderMaterial:
 		var thins := look_material(look(id), s["blend"], true).duplicate() as ShaderMaterial
 		var drawn: Vector2 = (look_mesh(look(id), s["size"], s["blend"]) as QuadMesh).size
 		LoosePaint.own(thins, LoosePaint.clearance(maxf(drawn.x, drawn.y) * float(s.get("scale", SCALE)[1])), true)
+		if look(id) != "streak":
+			thins.set_shader_parameter("near_scale", NEAR_SHARE / maxf(drawn.x, drawn.y))
 		_shaders[key] = thins
 	return _shaders[key]
 
@@ -612,8 +622,16 @@ static func look_material(kind: String, blend := "mix", lens := false) -> Shader
 		if kind == "streak" and blend == "add":
 			body = "\nuniform vec2 lens_fade = vec2(-1.0, 0.0);" + body
 		elif lens:
-			body = "\nuniform vec2 lens_fade = vec2(-1.0, 0.0);" + body.trim_suffix("}\n") + "\tALPHA *= smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));\n}\n"
+			body = body.trim_suffix("}\n") + """	float off_ball = horde_sight_ball.w <= 0.0 || horde_ball_view.z >= 0.0 ? 1.0 : rim_coverage(VERTEX, horde_ball_view, horde_sight_ball.w);
+	ALPHA *= max(smoothstep(lens_fade.x, lens_fade.y, length(VERTEX)), near_left * off_ball);
+}
+"""
 		var vertex: String = {"billboard": _BILLBOARD, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
+		if lens and kind != "streak":
+			vertex = _NEAR_LEFT + vertex.replace("	float k = length(MODEL_MATRIX[0].xyz);\n", """	float k = length(MODEL_MATRIX[0].xyz);
+	float off = length((VIEW_MATRIX * MODEL_MATRIX[3]).xyz);
+	k = mix(k, mix(min(k, near_scale * off), k, smoothstep(lens_fade.x, lens_fade.y, off)), near_left);
+""")
 		var shader := Shader.new()
 		shader.code = (_HEAD % modes) + vertex + body
 		var mat := ShaderMaterial.new()
@@ -855,7 +873,7 @@ static func build(id: String) -> GPUParticles3D:
 	return p
 
 
-static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Vector3, tint := Color.TRANSPARENT, toward := Vector3.ZERO, style := -1.0) -> void:
+static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Vector3, tint := Color.TRANSPARENT, toward := Vector3.ZERO, style := -1.0, near_left := 0.0) -> void:
 	if not p.visible:
 		p.visible = true
 	p.amount_ratio = clampf(float(count) / float(p.amount), 0.0, 1.0)
@@ -865,6 +883,8 @@ static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Ve
 		p.global_transform = Transform3D(Basis.IDENTITY, at)
 	p.set_instance_shader_parameter("tint", tint if tint.a > 0.0 else colour(id, kind))
 	p.set_instance_shader_parameter("fx_style", style if style >= 0.0 else style_of(id))
+	if spec(id).get("lens", false) and look(id) != "streak":
+		p.set_instance_shader_parameter("near_left", near_left)
 	set_heat(p, look(id))
 	p.restart()
 	p.emitting = true
