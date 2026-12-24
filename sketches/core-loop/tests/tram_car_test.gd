@@ -6,7 +6,8 @@ extends SceneTree
 #   - without a beat the ball knocks it loose itself, at once and with nothing said, so nobody ever waits;
 #   - it stays ahead of any ball that rides behind it, at 60, 90 and 120 Hz;
 #   - once the ball is far away it stands in its place again;
-#   - planted: a car no faster than the slowest ride is caught.
+#   - the wedge flies off the line of the cable before a ball gets there, however it took the car, and stays off it;
+#   - planted: a wedge thrown up and back at the rider, and a car no faster than the slowest ride is caught.
 
 const TramCar := preload("res://src/world/tram_car.gd")
 const DeepBeat := preload("res://src/core/deep_beat.gd")
@@ -20,6 +21,11 @@ const RATES := [60, 90, 120]
 # The ball takes the cable within this radius of its foot.
 const REACH_M := 8.0
 const CLEAR_M := 8.0
+# From the ball's middle to the wedge's nearest edge. The wedge is six metres long. A ball that comes from the foot of
+# the cable sees it all the way: nearer than this it grows beside the ball and looks thrown at the rider. A ball that
+# comes in close to the car has it in the picture for a moment only, and must just not seem to be hit by it.
+const WEDGE_CLEAR_M := {true: 20.0, false: 6.0}
+const THROWN_AT_THE_RIDER := Vector3(6.0, 11.0, -7.0) / TramCar.SPEED
 
 var _t := T.new("tram_car_test")
 var _said: Array = []
@@ -34,6 +40,7 @@ func _run() -> void:
 	_stays_wedged()
 	_ball_frees_it()
 	_stays_ahead()
+	_wedge_makes_way()
 	_comes_back()
 	quit(_t.verdict())
 
@@ -121,6 +128,59 @@ func _least_gap(hz: int, speed: float, runs: bool) -> float:
 		ball += way * speed / hz
 	car.free()
 	return least
+
+
+func _wedge_makes_way() -> void:
+	for hz: int in RATES:
+		for speed: float in [24.0, 40.0, 60.0, 90.0]:
+			for from_the_foot: bool in [true, false]:
+				var flight := _wedge_gap(hz, speed, from_the_foot, TramCar.WEDGE_THROW)
+				_t.check("%d Hz, %d m/s, %s: the wedge is out of the way" % [hz, speed, "from the foot" if from_the_foot else "close to the car"],
+					flight.near > WEDGE_CLEAR_M[from_the_foot] and flight.stays_off, "%.1f m, stays off the line %s" % [flight.near, flight.stays_off])
+	for from_the_foot: bool in [true, false]:
+		var flight := _wedge_gap(90, 24.0, from_the_foot, THROWN_AT_THE_RIDER)
+		_t.check("planted: a wedge thrown at the rider is caught", flight.near < WEDGE_CLEAR_M[from_the_foot], "%.1f m" % flight.near)
+
+
+# How near the wedge's edge comes to a ball that rides up the cable, and whether it stays off the line once it left it.
+func _wedge_gap(hz: int, speed: float, from_the_foot: bool, throw: Vector3) -> Dictionary:
+	var car := _car()
+	car.wedge_throw = throw
+	var way := (TO - FROM).normalized()
+	var ball := FROM - way * REACH_M if from_the_foot else FROM + way * (float(ROW.at_m) - TramCar.TOUCH_M * float(ROW.size) - 0.5)
+	var near := INF
+	var left := false
+	var stays_off := true
+	for tick in 3 * hz:
+		car.step(1.0 / hz, ball, way * speed, from_the_foot)
+		car._process(0.0)
+		if (ball - FROM).dot(way) < FROM.distance_to(TO):
+			near = minf(near, _to_wedge(car.wedge(), ball))
+		var off := INF
+		for m in range(0, 80, 2):
+			off = minf(off, _to_wedge(car.wedge(), FROM + way * m))
+		stays_off = stays_off and (not left or off > 1.0)
+		left = left or off > 1.5
+		ball += way * speed / hz
+		# From here on the car stands in its place again.
+		if ball.distance_to(FROM) > TramCar.BACK_M:
+			break
+	car.free()
+	return {"near": near, "stays_off": left and stays_off}
+
+
+# From a point to the nearest edge of the wedge: a three-sided plate, WEDGE_SIZE.x thick, as steep as a doorstop.
+static func _to_wedge(wedge: Transform3D, point: Vector3) -> float:
+	var at := wedge.affine_inverse() * point
+	var half := TramCar.WEDGE_SIZE * 0.5
+	var side := PackedVector2Array([Vector2(half.z, -half.y), Vector2(-half.z, -half.y), Vector2(half.z, half.y)])
+	var flat := Vector2(at.z, at.y)
+	var out := 0.0
+	if not Geometry2D.is_point_in_polygon(flat, side):
+		out = INF
+		for i in 3:
+			out = minf(out, flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, side[i], side[(i + 1) % 3])))
+	return Vector2(out, maxf(0.0, absf(at.x) - half.x)).length() * wedge.basis.get_scale().x
 
 
 func _comes_back() -> void:
