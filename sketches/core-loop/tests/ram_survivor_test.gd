@@ -11,6 +11,7 @@ const LevelGround := preload("res://tests/support/level_ground.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KEPT := 0.8
@@ -49,6 +50,7 @@ func _run() -> void:
 		await _breaking(kind, 23.0, 0.0, true, TOUGH)
 		await _breaking(kind, 21.0, 0.0, false, TOUGH)
 	await _breaking("chaser", 23.0, 0.0, true, TOUGH)
+	await _breaking("chaser", 23.0, 0.0, true, TOUGH, "lone")
 	for strong: String in STRONG:
 		await _breaking("chaser", 23.0, 0.0, false, TOUGH, strong)
 	await _breaking("miniboss", 30.0, 0.0, false, TOUGH)
@@ -208,7 +210,9 @@ func _breaking(kind: String, speed: float, aside: float, breaks: bool, health :=
 		"elite pack":
 			enemy.set_meta("elite_pack", true)
 		"leader":
-			enemy.take_rank({"lead": true})
+			enemy.take_rank(PackMuster.ranks(["chaser", "chaser"])[0])
+		"lone":
+			enemy.take_rank(PackMuster.ranks(["chaser"])[0])
 		"plated":
 			enemy.plating = 1.0
 	if health > 0.0:

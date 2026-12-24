@@ -892,7 +892,8 @@ func take_rank(rank: Dictionary) -> void:
 	var next := float(rank.get("size", 1.0))
 	var share := float(rank.get("share", 1.0))
 	leads_pack = bool(rank.get("lead", false))
-	if leads_pack:
+	# One that comes alone leads nobody.
+	if leads_pack and int(rank.get("of", 1)) > 1:
 		set_meta("pack_lead", true)
 	global_position.y += half_height * (next - body_size)
 	radius *= next / body_size
