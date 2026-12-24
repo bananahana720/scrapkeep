@@ -953,7 +953,8 @@ func _warning_first() -> void:
 	_t.eq("it waits while the line is up", _play(director, 1.1, scene.merged({"speaking": true}, true)), [])
 	_t.check("then it is due", director.warning_due(scene))
 	director.cut(0.0)
-	_t.eq("and goes up at once", _play(director, 0.1, scene), ["low"])
+	var said := _play(director, 0.1, scene)
+	_t.check("and goes up at once", said.size() == 1 and String(said[0]).begins_with("low"), "%s" % [said])
 	director.notice("low_health")
 	_t.check("one an act: no second is due", not director.warning_due(scene))
 

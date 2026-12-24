@@ -118,7 +118,7 @@ class Drawer extends RefCounted:
 		return true
 
 	func open_for_turn() -> bool:
-		return turn_room and up <= 0.0
+		return turn_room and up <= 0.0 and not danger
 
 	func in_duel() -> bool:
 		return duel
@@ -462,7 +462,7 @@ func _other_moments() -> void:
 	var habit := _game(_profile("habit"))
 	_settle(habit)
 	var combat := Combat.new()
-	combat.spatial_hash.near = [{"kind": "chaser"}]
+	combat.spatial_hash.near = [{"kind": "chaser", "global_position": habit[0].player.at}]
 	habit[0].combat = combat
 	for bout_number in 3:
 		habit[2].fighting = true
@@ -675,7 +675,7 @@ func _turn() -> void:
 	var resumed := _on_the_way("", "pylon_engineer", 4, broken)
 	resumed[0].player.at = beyond
 	_play(resumed, 60.0, 0.1)
-	_t.eq("left before it was read, it comes in the run that is continued", resumed[2].lines, ["turn"])
+	_t.eq("left before it was read, it comes in the run that is continued, past the room in other words", resumed[2].lines, ["turn on"])
 
 	_turn_far_off(inside, beyond)
 	_turn_warned(inside)

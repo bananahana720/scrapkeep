@@ -744,7 +744,7 @@ func open_for_first_words() -> bool:
 # A find's card does, also one that waits for that fight to be over.
 func open_for_turn() -> bool:
 	var busy = _busy()
-	return (busy == null or not busy.find_waiting()) and not _warned_near() and _screen_free(false, false)
+	return (busy == null or not busy.find_waiting()) and not danger_due() and not _warned_near() and _screen_free(false, false)
 
 
 func _warned_near() -> bool:
