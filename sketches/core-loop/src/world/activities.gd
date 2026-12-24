@@ -3,6 +3,7 @@ extends Node3D
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const Heavy := preload("res://src/core/heavy.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -1560,9 +1561,11 @@ func _model_cache(s: Site) -> bool:
 	s.wall = _wall_body(s, Vector3(WALL_HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, 0.0))
 	var panel := CrackedCache.model_part("CacheWall", s.wall)
 	panel.transform = Transform3D(Basis.from_scale(Vector3(1.0, rise, 1.0)) * panel.basis, Vector3.ZERO)
+	Heavy.mark(s.wall, "rock", tall, [panel], true)
 	for side in [-1.0, 1.0]:
-		_wall_body(s, Vector3(1.0, tall, WALL_DEPTH), Vector3(side * (WALL_HALF_W + 0.5), mid, -WALL_DEPTH * 0.5))
+		Heavy.mark(_wall_body(s, Vector3(1.0, tall, WALL_DEPTH), Vector3(side * (WALL_HALF_W + 0.5), mid, -WALL_DEPTH * 0.5)), "rock", tall, [shell])
 	s.back_wall = _wall_body(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5))
+	Heavy.mark(s.back_wall, "rock", tall, [shell])
 	var pedestal := CrackedCache.model_part("CachePedestal", s)
 	pedestal.position = s.to_local(s.pedestal)
 	pedestal.material_overlay = s.fired_glow
@@ -1913,6 +1916,9 @@ func _physics_process(delta: float) -> void:
 			if absf(local.x) <= s.footprint.x * 0.5 and absf(local.z) <= s.footprint.z * 0.5 \
 					and local.y >= 0.0 and local.y <= s.footprint.y:
 				_activate_interior_collision(s)
+		var knock: String = s.view.knocked(ball, ctx.player.state.velocity)
+		if knock != "":
+			ctx.events.world_fact.emit(knock, ball)
 		s.view.near(ball)
 		s.view.running(s.started)
 		if s.rule.finishes == "trade":

@@ -7,7 +7,7 @@ extends Node3D
 # streaming cloth from a stayed mast, a caged lamp on top. All read from any side.
 # Lamp on: something waits here. Lamp blinking: it is running. Lamp out and the sign hanging by a
 # bolt: done.
-# The post has no collision; a ball that brushes it lays it down.
+# The post has no collision. A slow ball makes it lean over and swing back, a fast one lays it down.
 
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -16,6 +16,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Lean := preload("res://src/core/lean.gd")
 const Pennant := preload("res://assets/shaders/crew_pennant.gdshader")
 
 enum {WAITING, RUNNING, DONE}
@@ -34,6 +35,11 @@ const HANG_RAD := 0.95
 const BOLT := 0.36
 const FALL_SECONDS := 0.8
 const FALL_RAD := 1.5
+# From this speed on the ball lays it down. It goes over at once, not only once its own weight pulls.
+const FALL_MPS := 10.0
+const FALL_PUSH := 0.4
+const FALL_ON := 0.5
+const LEANS := 0.3
 const KNOCK_M := Tuning.RADIUS + SignMeshes.PIPE_RADIUS_M + 0.1
 const LAMP_COLOR := Palette.LEDGER_CREAM
 const LAMP_ENERGY := 2.2
@@ -51,6 +57,7 @@ var fallen := false
 var _width := WIDTH_M
 var _centre := CENTRE_M
 var _lean: Node3D
+var _swing: Lean
 var _post: MeshInstance3D
 var _head: Node3D
 var _hinge: Node3D
@@ -123,6 +130,7 @@ func _build(tint: Color) -> void:
 	_hinge.add_child(_plates)
 	if style != "boards":
 		_cage_lamp()
+	_swing = Lean.new(_lean, LEANS)
 	_light(true)
 	set_process(false)
 
@@ -289,7 +297,7 @@ func set_state(next: int) -> void:
 	_blink = 0.0
 	_light(state != DONE)
 	_hinge.rotation.z = (PENNANT_HANG_RAD if style == "pennant" else HANG_RAD) if state == DONE else 0.0
-	set_process(state == RUNNING or (fallen and _fall < FALL_SECONDS))
+	set_process(state == RUNNING or (fallen and _fall < FALL_SECONDS) or not _swing.still())
 
 
 # A second, smaller plate lower on the post: the phase a running site is in.
@@ -322,29 +330,44 @@ func turn_to(ball: Vector3) -> void:
 	_head.global_rotation.y = lerp_angle(_head.global_rotation.y, atan2(way.x, way.z), TURN_SHARE)
 
 
-# The ball lays the post down, away from itself. No body, so nothing slows it.
-func brush(ball: Vector3) -> void:
+# The ball at the post, going at `velocity`. True in the tick it runs into it. No body, so nothing slows it.
+func brush(ball: Vector3, velocity: Vector3) -> bool:
 	if fallen or not is_inside_tree():
-		return
-	var from := global_position - ball
-	var aside := Vector2(from.x, from.z)
-	if aside.length() > KNOCK_M or ball.y - global_position.y > _centre or ball.y < global_position.y - Tuning.RADIUS:
-		return
-	var way := Vector3(from.x, 0.0, from.z).normalized() if aside.length() > 0.05 else Vector3.FORWARD
-	_fall_axis = (global_basis.inverse() * Vector3.UP.cross(way)).normalized()
-	fallen = true
+		return false
+	var off := ball - global_position
+	if _swing.touched(off, velocity, KNOCK_M, _centre) <= 0.0:
+		return false
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	if flat.length() < FALL_MPS:
+		_swing.knock(global_basis.inverse() * flat, flat.length() / FALL_MPS)
+	else:
+		# On with the ball, but mostly aside: the lens comes after the ball and must not run into it.
+		var on := flat.normalized()
+		var aside := on.cross(Vector3.UP)
+		var way := (on * FALL_ON + aside * (1.0 if aside.dot(off) <= 0.0 else -1.0)).normalized()
+		_swing.rest()
+		_fall_axis = (global_basis.inverse() * Vector3.UP.cross(way)).normalized()
+		fallen = true
 	set_process(true)
+	return true
+
+
+# What the world hears of a knock on this build: iron or timber.
+func knock_fact() -> String:
+	return "sign_knocked" if style == "boards" else "wheel_knocked"
 
 
 func _process(delta: float) -> void:
 	if fallen and _fall < FALL_SECONDS:
 		_fall = minf(FALL_SECONDS, _fall + delta)
 		var share := _fall / FALL_SECONDS
-		_lean.transform.basis = Basis(_fall_axis, FALL_RAD * share * share)
+		_lean.transform.basis = Basis(_fall_axis, FALL_RAD * share * lerpf(share, 1.0, FALL_PUSH))
+	elif not fallen:
+		_swing.step(delta)
 	if state == RUNNING:
 		_blink = fmod(_blink + delta * FlashGuard.rate(BLINK_HZ), 1.0)
 		_light(FlashGuard.blink(_blink < 0.6))
-	elif not fallen or _fall >= FALL_SECONDS:
+	elif _fall >= FALL_SECONDS or (not fallen and _swing.still()):
 		set_process(false)
 
 

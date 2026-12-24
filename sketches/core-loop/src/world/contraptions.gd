@@ -1,6 +1,7 @@
 extends Node3D
 
 const StrikeRig := preload("res://src/world/strike_rig.gd")
+const Heavy := preload("res://src/core/heavy.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
@@ -595,6 +596,8 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 			sluice_valves.append(item)
 		"cracked_wall":
 			item = _build_wall(spec)
+			var standing: StaticBody3D = item["body"]
+			Heavy.mark(standing, "rock", (spec["size"] as Vector3).y, Heavy.views(standing), true)
 			walls.append(item)
 		"thermal":
 			item = _build_thermal(spec)
@@ -1950,7 +1953,9 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 		plate.mesh = st.commit()
 		plate.material_override = Palette.striped(Palette.COPPER, Palette.CHARCOAL)
 		plate_view.add_child(plate)
-	body.add_child(_drum_view(drum_r, drum_top, drum_len))
+	var drum_view := _drum_view(drum_r, drum_top, drum_len)
+	body.add_child(drum_view)
+	Heavy.mark(body, "wood", drum_len, [drum_view], false, drum_top)
 	add_child(body)
 	var home := foot + Vector3.DOWN * LIFT_REST_SINK
 	var needle := _dial(foot + Vector3(float(spec["radius"]) + 1.6, 0.0, 0.0), spec)
