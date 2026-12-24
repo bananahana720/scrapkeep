@@ -937,6 +937,20 @@ func _seal_cache(d: Dictionary) -> void:
 	s.view.hide()
 	s.set_meta("sealed", String(d["spec"]["id"]))
 	d["cache_site"] = s
+	if _cache_rules.stand_as_left(s, "cache/" + String(d["spec"]["id"])):
+		_stand_unsealed(d)
+
+
+# A continued run finds an opened locker open: the wheel is turned and its door down, or the wall is gone.
+func _stand_unsealed(d: Dictionary) -> void:
+	if d.has("door"):
+		_turn_open(d)
+		d["spin"] = 1.0
+		d["sink"] = 1.0
+		d["wheel"].rotation.z = TAU
+		d["door"].position = (d["door_home"] as Vector3) + Vector3.DOWN * DOOR_SINK
+	elif not d["broken"]:
+		_drop_wall(d, Vector3.ZERO)
 
 
 func _open_cache(d: Dictionary, at: Vector3, facts: Array) -> void:
@@ -2400,29 +2414,38 @@ func _step_valve(v: Dictionary, delta: float, ball: Vector3, planar: float, kit,
 		and (bool(kit.winching) or planar >= VALVE_YANK_MIN_SPEED)
 	if not smashed and not yanked:
 		return
-	v["open"] = true
+	_turn_open(v)
 	v["spin"] = 0.08
 	v["wheel"].rotation.z = 0.5
-	_set_bite_enabled(bite_body, false)
-	if v.get("bite_collar") != null:
-		(v["bite_collar"] as Node3D).visible = false
 	if yanked and kit.has_method("drop_line"):
 		kit.drop_line("yank")
 		facts.append({"kind": "fact", "fact": "valve_yanked", "at": at})
-	var bmat: StandardMaterial3D = v.get("beacon_mat")
-	if bmat != null:
-		bmat.albedo_color = Palette.CHARCOAL
 	facts.append({"kind": "fact", "fact": "valve_smashed", "at": at})
 	facts.append({"kind": "fact", "fact": "route_opened", "at": v["door_home"]})
 	_open_cache(v, at, facts)
 	_puff(at, 5.0)
 	var vent = v["spec"].get("vent")
 	if vent != null:
-		v["plume"].visible = true
 		var vat: Vector2 = vent["at"]
 		facts.append({"kind": "fact", "fact": "reactor_vented", "at": v["plume"].position})
 		if Vector2(ball.x, ball.z).distance_to(vat) > float(vent["radius"]):
 			facts.append({"kind": "codex", "id": "do_not_open_until_clear", "at": at})
+
+
+func _turn_open(v: Dictionary) -> void:
+	v["open"] = true
+	_put_bite_away(v)
+	var bmat: StandardMaterial3D = v.get("beacon_mat")
+	if bmat != null:
+		bmat.albedo_color = Palette.CHARCOAL
+	if v["spec"].get("vent") != null:
+		v["plume"].visible = true
+
+
+func _put_bite_away(d: Dictionary) -> void:
+	_set_bite_enabled(d.get("bite_body"), false)
+	if d.get("bite_collar") != null:
+		(d["bite_collar"] as Node3D).visible = false
 
 
 func _build_sluice_valve(spec: Dictionary) -> Dictionary:
@@ -2972,16 +2995,7 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 		var side := absf(rel.dot(body.global_basis.x))
 		if flat < WALL_SPEED or ahead > WALL_REACH + flat / 30.0 or side > float(w["spec"]["size"].x) * 0.5 + 1.0 or absf(rel.y) > 4.0:
 			return
-	w["broken"] = true
-	if w.has("shatter"):
-		w["shatter"].call(body.global_transform, Vector3(velocity.x, 0.0, velocity.z).normalized())
-	if w.has("wreck"):
-		(w["wreck"] as Node3D).visible = true
-	body.position = (w["home"] as Vector3) + Vector3.DOWN * 400.0
-	body.visible = false
-	_set_bite_enabled(bite_body, false)
-	if w.get("bite_collar") != null:
-		(w["bite_collar"] as Node3D).visible = false
+	_drop_wall(w, Vector3(velocity.x, 0.0, velocity.z).normalized())
 	if yanked and kit.has_method("drop_line"):
 		kit.drop_line("yank")
 		facts.append({"kind": "fact", "fact": "wall_yanked", "at": centre})
@@ -2993,6 +3007,18 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 		facts.append({"kind": "codex", "id": "sprint_through", "at": centre})
 	for k in 5:
 		_puff(centre + Vector3(_puff_rng.randf_range(-3.0, 3.0), _puff_rng.randf_range(-1.5, 2.0), _puff_rng.randf_range(-1.0, 1.0)), 2.5)
+
+
+func _drop_wall(w: Dictionary, along: Vector3) -> void:
+	var body: StaticBody3D = w["body"]
+	w["broken"] = true
+	if w.has("shatter"):
+		w["shatter"].call(body.global_transform, along)
+	if w.has("wreck"):
+		(w["wreck"] as Node3D).visible = true
+	body.position = (w["home"] as Vector3) + Vector3.DOWN * 400.0
+	body.visible = false
+	_put_bite_away(w)
 
 
 func _build_thermal(spec: Dictionary) -> Dictionary:
