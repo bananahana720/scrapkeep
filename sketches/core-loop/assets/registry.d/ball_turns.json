@@ -1,0 +1,15 @@
+{
+ "assets": [
+  {
+   "id": "ball_turns",
+   "path": "res://assets/models/ball_turns.glb",
+   "class": "shell",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd TURN_KIT (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/turns.py",
+    "note": "27976 triangles, 26042 vertices and 41 draws for the parts of twelve turns of three pilots against the shell class at 11000, 11600 and 10: a ball wears four of them at once, 8116 triangles and 14 draws at most"
+   }
+  }
+ ]
+}

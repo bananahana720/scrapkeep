@@ -1,8 +1,8 @@
 extends SceneTree
 
 # What a turn bolts on, on the hand-built balls in the real game: every part is drawn, its counts follow the game,
-# no arm touches it however the gun turns, and nothing on it glows red or orange or wears a paint that
-# opens toward the camera. The ring of the light shell lives its whole time, although the ball keeps hiding what it does not know.
+# it hangs on the ring by a bar of its own, no arm touches it however the gun turns, and nothing on it is painted or glows
+# red or orange or wears a paint that opens toward the camera. The ring of the light shell lives its whole time, although the ball keeps hiding what it does not know.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -16,17 +16,19 @@ const TurnRig := preload("res://src/presentation/turn_rig.gd")
 const T := preload("res://tests/support/t.gd")
 
 const START := Vector3(0.0, 401.5, 0.0)
-# The room the arms sweep, measured on the ball's model: between these heights, inside CraftBall.GUN_REACH and outside the gap of their heads.
-const ARMS_FROM := -0.335
-const ARMS_TO := 1.17
-const HEADS_FROM := 0.97
-const HEADS_GAP := 0.19
+const RING_AT := Vector2(1.018, -0.165)
+const SLICE := 0.05
+const ARM_ROOM := 0.02
+# Below this the feet of the arms run on the ring itself, and there every bar has to pass under them.
+const FEET_TO := 0.02
 const CUES := 3
 
 var _t := T.new("craft_ball_turns_test")
 var _game
 var _player
 var _source := Intent.Scripted.new()
+# How near to the axle and how far from it the arms come, for each slice of height.
+var _swept := {}
 
 
 func _initialize() -> void:
@@ -60,6 +62,7 @@ func _run() -> void:
 		_wear(pilot)
 		await _wait(1.0)
 		_t.check("%s sits in the hand-built ball" % pilot, _pod().has_node(CraftBall.NODE_NAME))
+		_measure_arms()
 		for side in 2:
 			await _take(CraftTurns.rows(pilot).map(func(row): return row["pair"][side]["id"]))
 			_parts("%s, side %d" % [pilot, side + 1])
@@ -130,28 +133,73 @@ func _parts(who: String) -> void:
 				glow = mat.get_shader_parameter("emit_color")
 			if glow.r > 0.2 and glow.r > glow.g * 1.2 and glow.r > glow.b:
 				hot.append("%s %s" % [view.name, glow])
+			hot.append_array(_danger_paint(view))
 		_t.check("%s: the %s stays whole in front of the camera" % [who, part], opens.is_empty(), str(opens))
-		_t.check("%s: the %s glows neither red nor orange" % [who, part], hot.is_empty(), str(hot))
+		_t.check("%s: the %s is neither red nor orange" % [who, part], hot.is_empty(), str(hot))
 		_t.eq("%s: no arm meets the %s" % [who, part], _in_the_arms_way(rig.bays()[part]), [])
-		if _held(part):
-			var first: Vector3 = CraftBall.turn_berths()[part].brace[0]
-			_t.near("%s: the bar of the %s starts at the ring" % [who, part], Vector2(first.x, first.z).length(), 1.035, 0.03)
+		_bar_of(who, part, rig)
 
 
-func _held(part: String) -> bool:
-	return CraftBall.turn_berths().has(part)
+func _bar_of(who: String, part: String, rig: TurnRig) -> void:
+	var bar := rig.get_node_or_null(part + "_brace") as MeshInstance3D
+	_t.check("%s: a bar holds the %s" % [who, part], bar != null and _drawn(bar))
+	if bar == null:
+		return
+	var held: MeshInstance3D = rig.bays()[part].get_child(0)
+	var room: AABB = (held.transform * held.get_aabb()).grow(0.01)
+	var to_ring := INF
+	var meets := false
+	for point in bar.mesh.get_faces():
+		var at := bar.transform * point
+		to_ring = minf(to_ring, Vector2(Vector2(at.x, at.z).length(), at.y).distance_to(RING_AT))
+		meets = meets or room.has_point(at)
+	_t.check("%s: the bar of the %s sits on the ring" % [who, part], to_ring < 0.03, "%.3f m away" % to_ring)
+	_t.check("%s: the bar of the %s reaches it" % [who, part], meets)
+	_t.eq("%s: no arm meets the bar of the %s" % [who, part], _in_the_arms_way(bar, FEET_TO), [])
+
+
+# The signal colours of danger, as paint.
+func _danger_paint(view: MeshInstance3D) -> Array:
+	var out := []
+	for surface in view.mesh.get_surface_count():
+		for coat: Color in view.mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]:
+			var seen := coat.linear_to_srgb()
+			if (seen.h < 0.09 or seen.h > 0.94) and seen.s > 0.62 and seen.v > 0.55 and out.is_empty():
+				out.append("%s %s" % [view.name, seen.to_html(false)])
+	return out
+
+
+func _slice(height: float) -> int:
+	return floori(height / SLICE)
+
+
+func _measure_arms() -> void:
+	_swept.clear()
+	var ball: Node3D = _pod().get_node(CraftBall.NODE_NAME)
+	var gun: MeshInstance3D = ball.find_child("Gun", true, false)
+	var to := ball.global_transform.affine_inverse() * gun.global_transform
+	var faces := gun.mesh.get_faces()
+	for i in range(0, faces.size(), 3):
+		var corners := [to * faces[i], to * faces[i + 1], to * faces[i + 2]]
+		var wide := corners.map(func(at): return Vector2(at.x, at.z).length())
+		var high := corners.map(func(at): return at.y)
+		for slice in range(_slice(high.min()), _slice(high.max()) + 1):
+			var was: Vector2 = _swept.get(slice, Vector2(INF, 0.0))
+			_swept[slice] = Vector2(minf(was.x, wide.min()), maxf(was.y, wide.max()))
+	_t.check("the arms are measured", _swept.size() > 20, "%d slices" % _swept.size())
 
 
 # The names and places of what stands in the room the arms sweep.
-func _in_the_arms_way(bay: Node3D) -> Array:
+func _in_the_arms_way(bay: Node3D, above := -INF) -> Array:
 	var out := []
 	var level := _rig().global_transform.affine_inverse()
-	for view: MeshInstance3D in bay.find_children("*", "MeshInstance3D", true, false):
+	for view: MeshInstance3D in bay.find_children("*", "MeshInstance3D", true, false) + ([bay] if bay is MeshInstance3D else []):
 		var to := level * view.global_transform
 		for point in view.mesh.get_faces():
 			var at := to * point
+			var swept: Vector2 = _swept.get(_slice(at.y), Vector2(INF, 0.0))
 			var wide := Vector2(at.x, at.z).length()
-			if at.y > ARMS_FROM and at.y < ARMS_TO and (wide > HEADS_GAP if at.y > HEADS_FROM else wide < CraftBall.GUN_REACH):
+			if at.y > above and wide > swept.x - ARM_ROOM and wide < swept.y + ARM_ROOM:
 				out.append("%s at %.2v" % [view.name, at])
 				break
 	return out

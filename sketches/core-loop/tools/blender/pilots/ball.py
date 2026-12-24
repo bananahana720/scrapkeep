@@ -412,4 +412,5 @@ def main():
     print("BALL", {o.name: sum(len(f.vertices) - 2 for f in o.data.polygons) for o in made}, os.path.getsize(out) // 1024, "kB")
 
 
-main()
+if __name__ == "__main__":
+    main()

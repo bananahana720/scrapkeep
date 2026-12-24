@@ -39,7 +39,7 @@ var _shown: Array = []
 # One holder for each part, by its "rig" name in CraftTurns; a part with a half on either side has two, "_l" and "_r".
 var _bays := {}
 var _bay: Node3D
-var _berths := {}
+var _kit: Node3D
 var _poles: Array[Node3D] = []
 var _shells: Array[Node3D] = []
 var _drum_rings: Array[Node3D] = []
@@ -84,15 +84,18 @@ func bays() -> Dictionary:
 	return _bays
 
 
-# Another ball has its room elsewhere. For each part by name: "at", what moves it from where this rig builds it, and "brace",
-# the points of the bar that holds it there in place of its strut.
-func berth(places: Dictionary) -> void:
-	if _berths == places:
-		return
-	_berths = places
+# Another ball brings the parts ready made and in their places: nodes with the "rig" names of CraftTurns, a part on both flanks
+# with "_l" and "_r" behind it. What the game counts follows as "_1", "_2" and so on; what holds a part up ends in "_brace".
+# The rig keeps the kit and frees it.
+func wear(kit: Node3D) -> void:
+	_kit = kit
 	_shown = []
-	_clear()
 	_show_turns()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_kit):
+		_kit.free()
 
 
 func _process(delta: float) -> void:
@@ -124,6 +127,8 @@ func _show_turns() -> void:
 	_clear()
 	for i in _shown.size():
 		var part := String(CraftTurns.node(tree.class_id, _shown[i]).get("rig", ""))
+		if _take_from_kit(part):
+			continue
 		if part not in HALVES:
 			_open_bay(part)
 		match part:
@@ -178,27 +183,53 @@ func _clear() -> void:
 	_jet = null
 	_bays.clear()
 	for child in get_children():
+		remove_child(child)  # its name is free at once for the part that follows
 		child.queue_free()
 
 
 func _open_bay(part: String) -> void:
 	_bay = Node3D.new()
-	_bay.transform = _berth_of(part).get("at", Transform3D.IDENTITY)
 	add_child(_bay)
 	_bays[part] = _bay
-	var brace: PackedVector3Array = _berth_of(part).get("brace", PackedVector3Array())
-	for i in brace.size() - 1:
-		_bar(brace[i], brace[i + 1], _dark(), self)
 
 
-func _berth_of(part: String) -> Dictionary:
-	return _berths.get(part, {})
+func _take_from_kit(part: String) -> bool:
+	if _kit == null:
+		return false
+	var found := false
+	for key: String in ([part + "_l", part + "_r"] if part in HALVES else [part]):
+		if not _kit.has_node(key):
+			continue
+		found = true
+		_open_bay(key)
+		var body := _copy(key, _bay)
+		if part == "ram_horn":
+			_horns.append(body)
+		if _kit.has_node(key + "_brace"):
+			_copy(key + "_brace", self)
+		var i := 1
+		while _kit.has_node("%s_%d" % [key, i]):
+			var piece := _copy("%s_%d" % [key, i], _bay)
+			match part:
+				"pole_rack":
+					_poles.append(piece)
+				"shell_rack":
+					_shells.append(piece)
+				"storm_drum":
+					_drum_rings.append(piece)
+			i += 1
+	return found
 
 
-# What holds a part up beside the shell, unless its berth brings a brace.
+func _copy(key: String, parent: Node3D) -> Node3D:
+	var node := _kit.get_node(key).duplicate() as Node3D
+	parent.add_child(node)
+	return node
+
+
+# What holds a part up beside the shell.
 func _strut(side: float) -> void:
-	if _berths.is_empty():
-		_box(Vector3(0.80 * side, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_box(Vector3(0.80 * side, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
 
 
 func _pole_rack() -> void:
@@ -245,7 +276,7 @@ func _ram_horn() -> void:
 	var bone := PropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.6, 0.1, 0.25, "ram_horn", false)
 	for side in [-1.0, 1.0]:
 		_open_bay("ram_horn" + _half(side))
-		if side < 0.0 and _berths.is_empty():
+		if side < 0.0:
 			_box(Vector3(-0.72, 0.40, 0.42), Vector3(0.18, 0.12, 0.26), dark)
 			_strut(-1.0)
 			_drum(Vector3(-0.88, 0.54, 0.42), 0.10, 0.18, steel)
@@ -270,7 +301,7 @@ static func _half(side: float) -> String:
 	return "_l" if side < 0.0 else "_r"
 
 
-# On this rig's own ball the horns grow out of the shell, so they swing about its middle; elsewhere they swing about their root.
+# These horns grow out of the shell and swing about its middle; a horn from a kit swings about its own root, where its node stands.
 func _step_horns(delta: float) -> void:
 	if _horns.is_empty():
 		return
@@ -279,9 +310,6 @@ func _step_horns(delta: float) -> void:
 		var horn := _horns[i]
 		horn.scale = Vector3.ONE * lerpf(HORN_REST, HORN_OUT, _horns_out)
 		horn.rotation.x = -0.35 * _horns_out
-		if not _berths.is_empty():
-			var root: Vector3 = HORN[0] * Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
-			horn.position = root - horn.basis * root
 
 
 func _on_rocket_jumped(_at: Vector3, _speed: float) -> void:
@@ -506,13 +534,13 @@ func _wall_spike() -> void:
 	_part(_bay, spike, brass, Vector3(-0.90, 0.50, 0.42)).rotation.z = PI * 0.5
 
 
-func _bar(from: Vector3, to: Vector3, material: Material, parent := _bay) -> void:
+func _bar(from: Vector3, to: Vector3, material: Material) -> void:
 	var shaft := CylinderMesh.new()
 	shaft.top_radius = 0.034
 	shaft.bottom_radius = 0.034
 	shaft.height = from.distance_to(to)
 	shaft.radial_segments = 8
-	_part(parent, shaft, material, (from + to) * 0.5).basis = Basis(Quaternion(Vector3.UP, from.direction_to(to)))
+	_part(_bay, shaft, material, (from + to) * 0.5).basis = Basis(Quaternion(Vector3.UP, from.direction_to(to)))
 
 
 func _drum(at: Vector3, radius: float, height: float, material: Material) -> void:
