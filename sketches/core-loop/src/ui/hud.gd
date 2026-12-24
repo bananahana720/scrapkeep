@@ -2382,6 +2382,7 @@ func _process(delta: float) -> void:
 		edge_markers.engaged = _engaged
 		edge_markers.foe = boss_plate.foe() if boss_plate != null else null
 		edge_markers.foe_open = boss_spot.open()
+		edge_markers.foe_stands_open = boss_plate != null and boss_plate.open_left() > 0.0
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
 		edge_markers.corner_rects.assign([_rect_of(_health), _rect_of(ability_bar)])
