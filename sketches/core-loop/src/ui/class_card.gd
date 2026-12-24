@@ -17,6 +17,7 @@ const Achievements := preload("res://src/core/achievements.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const Makers := preload("res://src/ui/makers.gd")
 
 
 const KEY_H := 28.0
@@ -41,6 +42,11 @@ const WORD_SIZE := UiTokens.CAPTION
 const SHAKE := 0.25
 const LOCK_DIM := 0.88
 const LOCK_COLOUR := 0.75
+# A pilot's time card: one hole for each shift they have worked, down the card's edge, and the stamp they are hired with.
+const STOCK := Color(0.95, 0.85, 0.68)
+const SHIFT_HOLES := 14
+const HIRED := "HIRED"
+const STAMP_S := 0.09
 # A locked pilot waits in shade: most of their own colour, cooled and dimmed, inside a rim of it that keeps the
 # silhouette sharp.
 const LOCK_SHADE := """shader_type canvas_item;
@@ -153,6 +159,10 @@ var _faded_in := 1.0
 var _window: Control
 var _spacer: Control
 var _heading: HBoxContainer
+var _made := false
+var _shifts := 0
+var _stamped := -1.0
+var _top: Control
 
 
 func _init(class_def: Resource = null, key_id := "", width := 420.0, height := HEIGHT) -> void:
@@ -252,6 +262,7 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 		for record in ClassKit.card_keys(def):
 			if record.row == "bar":
 				_compact_moves.append(record.icon)
+		_dress_made()
 		_fit_face()
 		_lay_out()
 		_apply()
@@ -271,9 +282,76 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 		parent.add_child(_cell(record, color, chip))
 	_details.append(moves)
 	_details.append(chips)
+	_dress_made()
 	_fit_face()
 	_lay_out()
 	_apply()
+
+
+# Printed card instead of a painted plate. The picture is a photograph glued onto it.
+func _dress_made() -> void:
+	_made = Makers.pages != ""
+	if not _made:
+		return
+	_backing.visible = false
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	for label: Label in [_name_label, _role_label, _line, _tradeoff] + _cells.map(func(cell): return cell.get("label_node")):
+		if label != null:
+			label.add_theme_color_override("font_color", Makers.PRINT)
+	if _role_label != null:
+		_role_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	_name_label.add_theme_font_override("font", Makers.poster_face())
+	_hint.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	_hint.add_theme_color_override("font_color", Makers.FLAP_INK)
+	_fade_rect.visible = false
+	_top = Control.new()
+	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_top.material = Makers.ink(0.42)
+	_top.draw.connect(_draw_stamp)
+	add_child(_top)
+
+
+func _draw_stock() -> void:
+	var body := Rect2(Vector2.ZERO, size)
+	if locked:
+		Makers.draw(self, "well", body, Color(1.15, 1.15, 1.15) if is_open() else Color.WHITE)
+	else:
+		Makers.draw(self, "note", body, STOCK)
+		draw_rect(Rect2(_window.position, Vector2(_window.size.x, _preview_h)).grow(5.0), Color("f2ead8"))
+		for i in mini(_shifts, SHIFT_HOLES):
+			var at := Vector2(size.x - PAD * 0.5, PREVIEW_TOP + _preview_h + 22.0 + i * 17.0)
+			draw_circle(at + Vector2(0.0, 0.8), 4.6, Color(1.0, 0.95, 0.82, 0.7))
+			draw_circle(at, 4.4, Makers.PRINT)
+	if is_open():
+		Makers.draw_focus(self, body, 6.0)
+
+
+# The name of a pilot who is not here yet was in pencil once, and somebody rubbed it out.
+func _draw_rubbed() -> void:
+	var at := _heading.position + _name_label.position if _compact else _window.position + _box.position + _heading.position + _name_label.position
+	var box := Rect2(at, _name_label.size)
+	for i in 5:
+		var y := box.position.y + box.size.y * (0.28 + 0.11 * i)
+		var lean := 7.0 * sin(float(_serial % 97) + i * 2.1)
+		draw_line(Vector2(box.position.x - 12.0 + lean, y + 4.0), Vector2(box.end.x + 12.0 + lean, y - 4.0), Color(Makers.FLAP_INK, 0.11), 7.0, true)
+
+
+func _draw_stamp() -> void:
+	if _stamped < 0.0:
+		return
+	var down := 1.0 if still() else clampf(_stamped / STAMP_S, 0.0, 1.0)
+	var font := Makers.poster_face()
+	var px := 64
+	var wide := font.get_string_size(HIRED, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var tone := Color(Makers.STAMP, 0.95 * down)
+	_top.draw_set_transform(Vector2(size.x * 0.5, PREVIEW_TOP + _preview_h * 0.86), -0.14, Vector2.ONE * lerpf(1.7, 1.0, down * down) * minf(1.0, (size.x - 40.0) / (wide + 40.0)))
+	var frame := Rect2(-wide * 0.5 - 18.0, -42.0, wide + 36.0, 84.0)
+	_top.draw_rect(frame, Color(STOCK, 0.88 * down))
+	_top.draw_rect(frame.grow(-5.0), tone, false, 5.0)
+	_top.draw_string(font, Vector2(-wide * 0.5, Makers.baseline(font, px, 0.0)), HIRED, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tone)
+	_top.draw_set_transform(Vector2.ZERO)
 
 
 # The row's widths: what the card takes when another is chosen, and when it is.
@@ -420,6 +498,9 @@ func is_open() -> bool:
 
 func reset() -> void:
 	openness = 0.0
+	_stamped = -1.0
+	if _top != null:
+		_top.queue_redraw()
 	_shake = 0.0
 	rotation = 0.0
 	_faded_in = 1.0
@@ -564,7 +645,10 @@ func set_locked(is_locked: bool, hint := "") -> void:
 	if _styles.is_empty():
 		for state in ["normal", "hover", "pressed", "focus"]:
 			_styles[state] = get_theme_stylebox(state)
-	if locked:
+	if _made:
+		_portrait.visible = not locked and _live == null or not locked and _portrait.visible
+		_name_label.add_theme_color_override("font_color", Color(Makers.FLAP_INK, 0.42) if locked else Makers.PRINT)
+	elif locked:
 		add_theme_stylebox_override("normal", _frame(Color(edge, 0.7), 2))
 		add_theme_stylebox_override("hover", _frame(edge, 3))
 		add_theme_stylebox_override("pressed", _frame(edge, 3))
@@ -573,7 +657,7 @@ func set_locked(is_locked: bool, hint := "") -> void:
 		for state in _styles:
 			add_theme_stylebox_override(state, _styles[state])
 	_glyph.visible = not locked
-	_lock.visible = locked
+	_lock.visible = locked and not _made
 	_hint.text = hint_text if hint_text != "" else "Locked"
 	_hint.add_theme_font_size_override("font_size", _fantasy_size(_hint.text, _face_w - 2.0 * PAD - 12.0))
 	accessibility_description = _hint.text if locked else ""
@@ -604,6 +688,9 @@ func set_locked(is_locked: bool, hint := "") -> void:
 func bind_profile(profile, sitting := false) -> void:
 	_profile = profile
 	_sitting = sitting
+	if profile != null and def != null:
+		_shifts = int(profile.stat("habit.pilot_runs." + String(def.id)))
+	queue_redraw()
 	if _paint_row == null:
 		return
 	_paint_row.visible = not locked and owns_paint()
@@ -757,6 +844,8 @@ static func unlock_hint(def, progress) -> String:
 func _on_pressed() -> void:
 	if locked:
 		_shake = SHAKE
+	elif _made and _stamped < 0.0:
+		_stamped = 0.0
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -972,6 +1061,9 @@ func _process(delta: float) -> void:
 	if _alt_button != null:
 		_alt_button.mouse_filter = Control.MOUSE_FILTER_STOP if openness > 0.5 else Control.MOUSE_FILTER_IGNORE
 	_faded_in = move_toward(_faded_in, 1.0, delta * 7.0)
+	if _stamped >= 0.0 and _stamped <= STAMP_S:
+		_stamped += delta
+		_top.queue_redraw()
 	_apply()
 	if before != openness:
 		queue_redraw()
@@ -981,7 +1073,8 @@ func _apply() -> void:
 	var k := smoothstep(0.0, 1.0, openness)
 	var rival := _rival_open()
 	pivot_offset = size * 0.5
-	modulate = Color(0.78, 0.78, 0.78) if rival else Color.WHITE
+	var shade := 0.9 if _made else 0.78
+	modulate = Color(shade, shade, shade) if rival else Color.WHITE
 	for item in _details:
 		item.modulate.a = 0.0 if locked else k
 	if _live != null:
@@ -1022,11 +1115,17 @@ func sync_glyphs() -> void:
 
 func _draw() -> void:
 	var tint: Color = ClassDef.screen_color(def.color) if def != null else Palette.SAND
+	if _made:
+		_draw_stock()
+		tint = Makers.PRINT
 	var draw_key := ("pad_a" if is_open() else "") if Glyphs.is_pad() else key
 	if draw_key != "":
 		Keycap.draw(self, Vector2(PAD + Keycap.size_of(draw_key, KEY_H).x * 0.5, PAD + KEY_H * 0.5), draw_key,
 			Color.WHITE if is_open() else Palette.SAND, KEY_H)
 	if def == null:
+		return
+	if _made and locked:
+		_draw_rubbed()
 		return
 	_backdrop(tint)
 	if locked or openness < 0.5:
@@ -1044,7 +1143,7 @@ func _draw() -> void:
 		draw_polyline(diamond, Color(tint, 0.9), 2.0)
 	var icon_at := Vector2(right - (ClassKit.DIFFICULTY_MAX - 1) * PIP * 2.4 - PIP * 2.0 - 22.0, PAD + KEY_H * 0.5 - 11.0)
 	draw_texture_rect(Icons.texture("res_difficulty"), Rect2(icon_at, Vector2(22.0, 22.0)), false,
-		Icons.tint("res_difficulty", Color(Palette.SAND, 0.8)))
+		Icons.tint("res_difficulty", Makers.PRINT if _made else Color(Palette.SAND, 0.8)))
 
 
 # Closed cards keep the four equipped moves side by side, in the same order as the HUD.
