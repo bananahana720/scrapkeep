@@ -430,8 +430,17 @@ const FLOOR_PLACED := "VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;"
 const SUN_FLOOR_LINE := "\n\tif (IN_SHADOW_PASS) VERTEX.z -= sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);"
 # Terrain3D halves its cells another way than the solid ground, so on a steep bank it stands out of the stone laid on it.
 # There the drawn ground goes back along the line of sight, by a share of its distance: it keeps its place on the screen
-# and the stone lies before it. A share does it because a flat look is long as well.
-const LINING_LINE := "\n\tif (!IN_SHADOW_PASS) VERTEX *= 1.0 + 0.12 * step(0.9, textureLod(lining_cover, (v_vertex.xz + 801.0) / 1602.0, 0.0).r);"
+# and the stone lies before it. A share does it because a flat look is long as well. At a sharp lip it stands out by half
+# a metre, so it goes back farther there, but only where the stone lies on every side: the last points hold the open ground.
+const LINING_LINE := """
+	if (!IN_SHADOW_PASS) {
+		vec2 stone_at = (v_vertex.xz + 801.0) / 1602.0;
+		vec2 stone_step = vec2(1.0 / 1602.0, 0.0);
+		float stone_here = textureLod(lining_cover, stone_at, 0.0).r;
+		float stone_round = min(min(textureLod(lining_cover, stone_at + stone_step.xy, 0.0).r, textureLod(lining_cover, stone_at - stone_step.xy, 0.0).r),
+				min(textureLod(lining_cover, stone_at + stone_step.yx, 0.0).r, textureLod(lining_cover, stone_at - stone_step.yx, 0.0).r));
+		VERTEX *= 1.0 + 0.12 * step(0.9, stone_here) + 0.23 * step(0.9, min(stone_here, stone_round));
+	}"""
 const FAR_WALLS := '#include "res://assets/park/far_walls.gdshaderinc"'
 # The names are those of the ground's own shader, which the paint is written for. Its color_map holds the wear of the
 # wheels: a loose piece is unworn.
