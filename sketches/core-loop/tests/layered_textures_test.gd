@@ -78,7 +78,7 @@ func _initialize() -> void:
 	t.check("a park given up before the next frame leaves its scans here", LayeredTextures.waiting_bytes() > 0)
 	_reset()
 	var looks := ParkTerrain.make_render(root, "Slot", "park_dam")
-	var first := weakref(looks.assets)
+	var first: WeakRef = weakref(looks.assets)
 	ParkTerrain.dress_floor(looks, "park_pit")
 	t.check("the ground looks a slot gives up are held", first.get_ref() != null and first.get_ref() != looks.assets)
 	LayeredTextures.step(0, 0)
