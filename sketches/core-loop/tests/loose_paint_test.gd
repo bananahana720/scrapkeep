@@ -7,6 +7,8 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Cover := preload("res://tests/support/eye_cover.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -125,14 +127,31 @@ func _run() -> void:
 		_t.check("%s: gone nearer than its own size, whole before the ball" % way, seen.near == "", seen.near)
 		_t.check("%s: never more than a quarter of the picture" % way, seen.most <= (QUARTER if seen.size <= LoosePaint.LARGEST_M else BUILDING), "%.0f %%, longest %.1f m" % [seen.most * 100.0, seen.size])
 	_left_behind()
+	_arrivals()
 	_t.check("every paint a loose piece wears can thin", LoosePaint.refused().is_empty(), str(LoosePaint.refused()).left(400))
 	_t.check("planted: nothing thrown is no piece", _way("none", func() -> Array: return [], false).pieces == 0)
+	_all_game()
 	quit(_t.verdict())
+
+
+# Last, because it leaves hundreds of paints behind.
+func _all_game() -> void:
+	var worn := StandardMaterial3D.new()
+	var passing := StandardMaterial3D.new()
+	_look(INF)
+	LoosePaint.own(worn, 0.0, true)
+	LoosePaint.own(passing)
+	for i in LoosePaint.KEPT * 3:
+		LoosePaint.own(StandardMaterial3D.new())
+	for i in 20:
+		LoosePaint.look(3.0)
+	_t.check("a paint worn all game long still follows the lens after hundreds of others", worn.distance_fade_max_distance <= 1.5, str(worn.distance_fade_max_distance))
+	_t.check("the oldest of the others made room", passing.distance_fade_max_distance > 1.5, str(passing.distance_fade_max_distance))
 
 
 # As the pictures of a fight ask it, until every paint has followed.
 static func _look(ball_m: float) -> void:
-	for i in 8:
+	for i in ceili(LoosePaint.KEPT * 2.0 / LoosePaint.A_PICTURE):
 		LoosePaint.look(ball_m)
 
 
@@ -170,6 +189,8 @@ func _ways() -> Dictionary:
 	for world: int in DeathLeavings.LEAVES:
 		out["elite leaves %s" % DeathLeavings.LEAVES[world]] = _leaving.bind(world)
 	out["name tag"] = _tag
+	for id: String in ["arc_fizz", "brass_spark", "steel_spark"]:
+		out["sparks of a machine: %s" % id] = _spark.bind(id)
 	for kit: Script in [preload("res://src/combat/plated_brute.gd"), preload("res://src/combat/drill_crew.gd"), preload("res://src/combat/burrower.gd"),
 			preload("res://src/combat/foreman.gd"), preload("res://src/combat/lobber.gd"), preload("res://src/combat/miniboss.gd"), preload("res://src/combat/boom_tender.gd")]:
 		out["wreck of %s" % BakeWarm.kind_of(kit)] = _wreck.bind(kit)
@@ -315,6 +336,55 @@ func _left_behind() -> void:
 	_yard.free()
 
 
+# Five ancient machines arrive 0.9 to 2.7 m from the eye, and once more from 5 m on. Without a screen no particle flies, so
+# the streaks are set where their row throws them, in the paint and on the mesh the emitter has.
+func _arrivals() -> void:
+	var count: int = MachineFx.MOMENTS["ancient"]["arrive"]["arc_fizz"]
+	var near := _burst([0.9, 1.35, 1.8, 2.25, 2.7], count)
+	var far := _burst([5.0, 5.5, 6.0, 6.5, 7.0], count)
+	_t.check("arrival: planted, without the rule the streaks fill more than a quarter", near.bare > QUARTER, "%.0f %%" % (near.bare * 100.0))
+	_t.check("arrival: five of them right before the lens cover next to nothing", near.now <= 0.05, "%.0f %% before, %.0f %% now" % [near.bare * 100.0, near.now * 100.0])
+	_t.check("arrival: from 5 m on it is as it was", far.bare > 0.0 and far.now >= far.bare * 0.9, "%.1f %% before, %.1f %% now" % [far.bare * 100.0, far.now * 100.0])
+
+
+# The most of the picture that they cover in the life of the burst: {"now", "bare"}.
+func _burst(offs: Array, count: int) -> Dictionary:
+	var row: Dictionary = FxLibrary.spec("arc_fizz")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = FxLibrary.SEED
+	_yard = Node3D.new()
+	root.add_child(_yard)
+	var eye := Vector3(0.0, 500.0, 0.0)
+	_lens.global_transform = Transform3D(Basis.IDENTITY, eye)
+	var flying := []
+	for i in offs.size():
+		var from: Vector3 = eye + Vector3.FORWARD.rotated(Vector3.UP, (i - 2) * 0.3) * offs[i]
+		for k in count:
+			var way := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+			var one: Node3D = _spark("arc_fizz")[0]
+			one.scale = Vector3.ONE
+			flying.append({"view": one, "from": from, "way": way, "speed": rng.randf_range(row.speed[0], row.speed[1]), "size": rng.randf_range(FxLibrary.SCALE[0], FxLibrary.SCALE[1])})
+	var views := flying.map(func(one: Dictionary) -> Node3D: return one.view)
+	var out := {"now": 0.0, "bare": 0.0}
+	for key: String in ["now", "bare"]:
+		if key == "bare":
+			_strip(views)
+		_look(ARMS[0])
+		for step in 4:
+			var t: float = 0.01 + step * 0.04
+			for one: Dictionary in flying:
+				var at: Vector3 = one.from + one.way * one.speed * t
+				var side: Vector3 = one.way.cross((eye - at).normalized()).normalized()
+				one.view.global_transform = Transform3D(Basis(side, one.way, side.cross(one.way)).scaled(Vector3.ONE * one.size * (1.0 - t / row.life)), at)
+			var share := 0.0
+			for part in (Cover.of(_lens, views) as Dictionary).values():
+				share += part
+			out[key] = maxf(out[key], share)
+	_yard.free()
+	_look(INF)
+	return out
+
+
 # --- the ways ---
 
 # What wears the paint of a loose piece by now.
@@ -393,6 +463,17 @@ func _tag() -> Array:
 	var body := Node3D.new()
 	_yard.add_child(body)
 	return [EnemyMotion.pop_shift_tag(body, "chaser", Vector3.FORWARD)]
+
+
+# One streak at its largest, as the emitter draws it.
+func _spark(id: String) -> Array:
+	var emitter := FxLibrary.build(id)
+	var one := MeshInstance3D.new()
+	one.mesh = emitter.draw_pass_1
+	one.scale = Vector3.ONE * float(FxLibrary.SCALE[1])
+	emitter.free()
+	_yard.add_child(one)
+	return [one]
 
 
 func _spawn(kit: Script) -> Node3D:

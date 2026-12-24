@@ -2920,6 +2920,7 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
+uniform vec2 lens_fade = vec2(-1.0, 0.0);
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
 void fragment() {
@@ -2974,7 +2975,7 @@ void fragment() {
 		hot *= 0.32;
 	}
 	ALBEDO = mix(base_tint, vec3(1.0), hot);
-	ALPHA = clamp(tint.a * smoothstep(0.0, 0.14, COLOR.a) * body * tip * (fx_style > 1.5 ? 0.72 : (fx_style > 0.5 ? 0.78 : 1.0)), 0.0, 0.98) * (1.0 - smoothstep(0.0, 1.0, across)) * 0.86;
+	ALPHA = clamp(tint.a * smoothstep(0.0, 0.14, COLOR.a) * body * tip * (fx_style > 1.5 ? 0.72 : (fx_style > 0.5 ? 0.78 : 1.0)), 0.0, 0.98) * (1.0 - smoothstep(0.0, 1.0, across)) * 0.86 * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
 	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
 }
 "

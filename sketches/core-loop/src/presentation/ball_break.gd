@@ -51,7 +51,7 @@ func setup(ctx_ref) -> void:
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_paint = _enamel()
-	LoosePaint.own(_paint)
+	LoosePaint.own(_paint, 0.0, true)
 	set_process(false)
 	_ctx.events.player_died.connect(func(): burst(_blow_from()))
 	_ctx.events.flow_changed.connect(func(state: String):

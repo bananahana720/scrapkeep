@@ -262,7 +262,7 @@ static func _build_tag_material() -> StandardMaterial3D:
 	_tag_material.albedo_texture = Palette.painted_texture()
 	_tag_material.uv1_triplanar = true
 	_tag_material.uv1_scale = Vector3.ONE / 1.4
-	LoosePaint.own(_tag_material)
+	LoosePaint.own(_tag_material, 0.0, true)
 	return _tag_material
 
 

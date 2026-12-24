@@ -27,7 +27,8 @@ const KEPT := 256
 
 # By the paint and how much further off it thins: [the paint, its thinning copy].
 static var _copies: Dictionary[Vector2i, Array] = {}
-# Every paint that thins here, by its id: [the paint, where it would be whole if the ball were far off, where it is now].
+# Every paint that thins here, by its id: [the paint, where it would be whole if the ball were far off, where it is now,
+# whether it is worn as long as the game runs].
 static var _thins: Dictionary[int, Array] = {}
 static var _most := INF
 static var _refused := {}
@@ -183,15 +184,19 @@ static func of(paint: Material, more := 0.0) -> Material:
 	return made
 
 
-# A paint that nothing but loose pieces wears: it thins itself, no copy is made.
-static func own(paint: Material, more := 0.0) -> void:
+# A paint that nothing but loose pieces wears: it thins itself, no copy is made. One that `stays` is worn as long as the
+# game runs and never makes room for the paints of new pieces.
+static func own(paint: Material, more := 0.0, stays := false) -> void:
 	if paint is BaseMaterial3D:
 		paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER if paint.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	if _thins.size() >= KEPT * 2:
-		_thins.erase(_thins.keys()[0])
+		for id in _thins:
+			if not _thins[id][3]:
+				_thins.erase(id)
+				break
 		_rows = []
 	var whole := minf(LENS_FADE.y + more, _most)
-	_thins[paint.get_instance_id()] = [paint, LENS_FADE.y + more, whole]
+	_thins[paint.get_instance_id()] = [paint, LENS_FADE.y + more, whole, stays]
 	_thin(paint, whole)
 
 
