@@ -37,7 +37,14 @@ const MISMATCH := "x "
 const MISMATCH_WEIGHT := 100
 
 # why -> the lines.
+# t3/middle-line and t3/foreman-phase-one each bring a source: take their lines off in the same step.
 const SILENT := {
+	"waits for t3/middle-line: no trace reports the thing yet": [
+		"cannon.turn.1", "patch.turn.1", "rivet.turn.1", "sable.turn.1", "tally.turn.1", "tarn.turn.1",
+	],
+	"waits for t3/foreman-phase-one: the arena does not announce the first phase yet": [
+		"mind.boss_beat.101", "mind.boss_beat.102", "mind.boss_beat.103", "mind.boss_beat.104", "mind.boss_beat.105",
+	],
 	"a boss speaks only in its arena": [
 		"mind.beat_felt.1", "mind.gave_away.1", "mind.quiet_long.1", "mind.quiet_long.2", "mind.quiet_long.4",
 		"waking.quiet_long.2",
