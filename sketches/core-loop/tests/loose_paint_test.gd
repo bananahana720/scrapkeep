@@ -126,17 +126,30 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+# As the pictures of a fight ask it, until every paint has followed.
+static func _look(ball_m: float) -> void:
+	for i in 8:
+		LoosePaint.look(ball_m)
+
+
 # The paint alone, for each size and place of the ball.
 func _rule() -> void:
 	var plain := StandardMaterial3D.new()
 	for size: float in [0.3, 2.0, 3.0, 5.5, 7.0, 12.0]:
 		var paint := LoosePaint.of(plain, LoosePaint.clearance(size)) as StandardMaterial3D
-		LoosePaint.look(INF)
+		_look(INF)
 		_t.check("%.1f m: gone nearer than its own size" % size, paint.distance_fade_min_distance >= minf(size, LoosePaint.LARGEST_M), str(paint.distance_fade_min_distance))
 		for arm: float in ARMS:
-			LoosePaint.look(arm)
+			_look(arm)
 			_t.check("%.1f m, ball at %.1f m: whole 1.5 m before it" % [size, arm], paint.distance_fade_max_distance <= arm - LoosePaint.BEFORE_BALL_M + 0.001 and paint.distance_fade_max_distance > paint.distance_fade_min_distance, str(paint.distance_fade_max_distance))
-	LoosePaint.look(INF)
+	_look(INF)
+	var many := range(150).map(func(i: int) -> StandardMaterial3D:
+		var paint := StandardMaterial3D.new()
+		LoosePaint.own(paint, i % 9 * 0.5)
+		return paint)
+	for i in 6:
+		LoosePaint.look(5.0 - i * 0.5)
+	_t.check("150 paints: none is left behind while the lens keeps moving", many.all(func(paint: StandardMaterial3D) -> bool: return paint.distance_fade_max_distance <= 3.6), "")
 	_t.check("the paint it was copied from stays as it was", plain.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED)
 
 
@@ -200,7 +213,7 @@ func _way(_name: String, throws: Callable, bare: bool) -> Dictionary:
 			_strip(views)
 		_ask(piece, views, out)
 	_yard.free()
-	LoosePaint.look(INF)
+	_look(INF)
 	return out
 
 
@@ -209,7 +222,7 @@ func _ask(piece: Node3D, views: Array, out: Dictionary) -> void:
 	out.size = maxf(out.size, size)
 	var eye := Vector3(0.0, 500.0, 0.0)
 	for arm: float in ARMS:
-		LoosePaint.look(arm)
+		_look(arm)
 		var whole := arm - LoosePaint.BEFORE_BALL_M
 		var gone := minf(minf(size, LoosePaint.LARGEST_M), whole - LoosePaint.BAND_M - LoosePaint.LENS_STEP_M)
 		for view: GeometryInstance3D in views:
@@ -218,7 +231,7 @@ func _ask(piece: Node3D, views: Array, out: Dictionary) -> void:
 					out.near = "%s drawn %.1f m from the lens, ball at %.1f m, it is %.1f m long" % [view.name, gone, arm, size]
 				if Cover.kept(view, paint, whole, eye) < 1.0:
 					out.near = "%s pale at %.1f m, ball at %.1f m" % [view.name, whole, arm]
-	LoosePaint.look(ARMS[0])
+	_look(ARMS[0])
 	_lens.global_transform = Transform3D(Basis.IDENTITY, eye)
 	piece.top_level = true
 	var middle := _middle(piece, views)

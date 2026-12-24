@@ -152,6 +152,7 @@ var _exiting := false
 var _queue: Array[Callable] = []
 var _entry_skip_until := -1
 var _material: StandardMaterial3D = null
+var _flying_material: StandardMaterial3D = null
 var _shard_meshes := {}
 var _piece_meshes := {}
 var _puff_mesh: Mesh = null
@@ -463,6 +464,7 @@ func teardown() -> void:
 	_dust_mesh = null
 	_dust_mat = null
 	_material = null
+	_flying_material = null
 	_paid_before = {}
 	_scrap_paid = 0
 	_cogs_paid = 0
@@ -891,6 +893,13 @@ func shard_pool_size() -> int:
 
 func material() -> StandardMaterial3D:
 	return _material
+
+
+# The one all shards and puffs share. It thins close before the lens.
+func flying_material() -> StandardMaterial3D:
+	if _flying_material == null:
+		_flying_material = LoosePaint.of(_material)
+	return _flying_material
 
 
 func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 1.0 / 60.0) -> void:
@@ -1651,6 +1660,7 @@ func _slice(budget_usec: int) -> void:
 
 func _make_material() -> void:
 	_material = Kit.material()
+	_flying_material = null
 	Palette.surface_grain(_material)
 	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
 	_material.albedo_texture = plate if plate != null else Palette.painted_texture()
@@ -1715,7 +1725,7 @@ func _make_pooled(list: Array, puff: bool) -> void:
 	s.node = MeshInstance3D.new()
 	s.node.name = ("Puff%d" if puff else "Shard%d") % list.size()
 	s.node.mesh = _puff_mesh if puff else _shard_meshes.get("scrap")
-	s.node.material_override = LoosePaint.of(_material)
+	s.node.material_override = flying_material()
 	s.node.visible = false
 	s.node.scale = Vector3.ONE * SPECK
 	s.node.top_level = true

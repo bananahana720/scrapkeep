@@ -14,6 +14,7 @@ const BEFORE_BALL_M := 1.5
 # Pieces of nearly one size share a paint, and the lens has to move this much before the paints follow it.
 const STEP_M := 0.5
 const LENS_STEP_M := 0.25
+const A_PICTURE := 40
 # A larger one is a building.
 const LARGEST_M := 7.0
 const FIELD := &"lens_fade"
@@ -26,27 +27,44 @@ const KEPT := 128
 
 # By the paint and how much further off it thins: [the paint, its thinning copy].
 static var _copies: Dictionary[Vector2i, Array] = {}
-# Every paint that thins here, by its id: [the paint, where it would be whole if the ball were far off].
+# Every paint that thins here, by its id: [the paint, where it would be whole if the ball were far off, where it is now].
 static var _thins: Dictionary[int, Array] = {}
 static var _most := INF
+# The same rows in a list, how many of them have yet to follow the lens, and the last one that did.
+static var _rows: Array = []
+static var _behind := 0
+static var _next := 0
 
 
 static func reset_for_tests() -> void:
 	_copies.clear()
 	_thins.clear()
 	_most = INF
+	_rows = []
+	_behind = 0
+	_next = 0
 
 
-# Once a picture: how far the ball is from the lens. INF when there is none in it.
+# Once a picture: how far the ball is from the lens. INF when there is none in it. So many paints follow in one picture,
+# the others in the next ones.
 static func look(ball_m: float) -> void:
 	var most := maxf(floorf((ball_m - BEFORE_BALL_M) / LENS_STEP_M) * LENS_STEP_M, LENS_STEP_M) if is_finite(ball_m) else INF
-	if most == _most:
+	if most != _most:
+		_most = most
+		_behind = _thins.size()
+	if _behind == 0:
 		return
-	var was := _most
-	_most = most
-	for row: Array in _thins.values():
-		if minf(row[1], most) != minf(row[1], was):
-			_thin(row[0], minf(row[1], most))
+	if _rows.size() != _thins.size():
+		_rows = _thins.values()
+	# Always on from where the last picture stopped, so that none is left out while the lens keeps moving.
+	for i in mini(A_PICTURE, _behind):
+		_next = (_next + 1) % _rows.size()
+		var row: Array = _rows[_next]
+		var whole := minf(row[1], most)
+		if row[2] != whole:
+			row[2] = whole
+			_thin(row[0], whole)
+	_behind = maxi(_behind - A_PICTURE, 0)
 
 
 # How many paints were copied so far.
@@ -154,8 +172,10 @@ static func own(paint: Material, more := 0.0) -> void:
 		paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER if paint.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	if _thins.size() >= KEPT * 2:
 		_thins.erase(_thins.keys()[0])
-	_thins[paint.get_instance_id()] = [paint, LENS_FADE.y + more]
-	_thin(paint, minf(LENS_FADE.y + more, _most))
+		_rows = []
+	var whole := minf(LENS_FADE.y + more, _most)
+	_thins[paint.get_instance_id()] = [paint, LENS_FADE.y + more, whole]
+	_thin(paint, whole)
 
 
 static func _thin(paint: Material, whole: float) -> void:
