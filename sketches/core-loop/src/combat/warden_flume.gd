@@ -91,6 +91,11 @@ var _ring_waits := 0.0
 var arm_yaw := PI
 var _arm_time := 0.0
 var _bank_reach := true
+# In the last round the wheel goes dark as soon as the ball rolls in under it. Whoever aimed at the light presses a moment
+# later, so the hook still takes the wheel for this long, and it lights up again.
+const KEEPS_S := 0.4
+var _keeps := 0.0
+var _takes_line := true
 var _turning := false
 var _wound_from := 0.0
 var _on_line := false
@@ -133,14 +138,15 @@ func install(w) -> void:
 		var land = w.fleet.ctx.terrain
 		land.park_ground(land.stage).join_tiles(Vector2(w.home.x, w.home.z), Swing.RIM)
 	_stand(w)
-	_offer(w, true)
+	_offer(w)
 
 
 # While there is something to hold, whoever looks at any part of the pump hooks the wheel, however steeply it hangs over the
 # ball. At other times the pump keeps an empty list of handles, so no hook marks it or takes it.
-func _offer(w, on: bool) -> void:
-	w.set_harpoon_anchor(on)
-	if on:
+func _offer(w) -> void:
+	w.set_harpoon_anchor(_holds())
+	_takes_line = _takes()
+	if _takes_line:
 		w.remove_meta(Augments.HANDLES)
 		w.set_meta(Augments.BODY_FROM, grip_foot())
 	else:
@@ -148,9 +154,14 @@ func _offer(w, on: bool) -> void:
 		w.remove_meta(Augments.BODY_FROM)
 
 
-# The wheel is there to hook in exactly the places and moments in which a line on it would hold.
+# The wheel is lit in exactly the places and moments in which a line on it would hold.
 func _holds() -> bool:
 	return swing.return_left <= 0.0 and (swing.phase < 3 or _bank_reach)
+
+
+# It takes the hook that much longer than it is lit.
+func _takes() -> bool:
+	return _holds() or (swing.return_left <= 0.0 and _keeps > 0.0001)
 
 
 func _stand(w) -> void:
@@ -299,7 +310,7 @@ func _line_state(state: String, target, _at: Vector3, _cause: String, w) -> void
 
 func step(w, dt: float) -> void:
 	var ctx = w.fleet.ctx
-	if w.harpoon_anchor:
+	if _takes_line:
 		w.set_meta(Augments.BODY_FROM, grip_foot())
 	if is_instance_valid(_view):
 		_view.pose(w, self)
@@ -342,6 +353,7 @@ func step(w, dt: float) -> void:
 	var attached := _line_on(w)
 	if swing.phase == 3 and not attached:
 		_bank_reach = offset.length() >= Swing.TROUGH + (0.5 if _bank_reach else 1.5)
+		_keeps = KEEPS_S if _holds() else maxf(0.0, _keeps - dt)
 	if w.staggered():
 		if booms.within(booms.live, rel) and v.length() >= TURN_SPEED:
 			_tear(w, v)
@@ -349,15 +361,17 @@ func step(w, dt: float) -> void:
 		if _landed:
 			# Missed from the air, the ball can still roll in: the mouth comes down to the floor for it.
 			_tip(maxf(0.0, swing.rise - dt / Swing.CLIMB_TIME))
-		if not attached and w.harpoon_anchor != _holds():
-			_offer(w, _holds())
+		if not attached and _offer_changed(w):
+			_offer(w)
 		return
 	_landed = false
-	if attached and not swing.hooked and not _holds():
+	if attached and not swing.hooked and not _takes():
 		# A line that went on while the mouth stood open, and then the horn was torn off.
 		pilot.cut_line("out_of_reach")
 		attached = false
 	if attached and not swing.hooked:
+		_bank_reach = true
+		_offer(w)
 		_log(w, "hook")
 	var gap: float = pilot.kit.rope - ball.distance_to(grip_point())
 	_wind(w, dt, rel, v, attached)
@@ -410,8 +424,12 @@ func step(w, dt: float) -> void:
 			pilot.cut_line("vent")
 			_cue(w, "vent")
 			_hurt(w, "vent", rel.normalized())
-	if not swing.hooked and w.harpoon_anchor != _holds():
-		_offer(w, _holds())
+	if not swing.hooked and _offer_changed(w):
+		_offer(w)
+
+
+func _offer_changed(w) -> bool:
+	return w.harpoon_anchor != _holds() or _takes_line != _takes()
 
 
 # The ball goes through the open mouth and takes the horn with it.
@@ -557,7 +575,7 @@ func on_chunk_lost(w, left: int) -> void:
 	booms.lose()
 	if left > 0:
 		swing.advance()
-		_offer(w, false)
+		_offer(w)
 		pressure.change(activities.pump_loop(pressure.origin) if swing.phase == 3 else null)
 
 
@@ -639,7 +657,7 @@ func held_pull(w) -> Dictionary:
 
 # The wheel, or the mouth while it stands open: wherever plate_targets() has its mark and a line would hold.
 func marks_hook(w) -> bool:
-	return w.harpoon_anchor and w.hp > 0.0 and not _line_on(w)
+	return _takes_line and w.hp > 0.0 and not _line_on(w)
 
 
 func _line_on(warden) -> bool:
