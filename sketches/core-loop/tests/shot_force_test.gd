@@ -276,7 +276,12 @@ func _first_tap(when: String, pilot: int, enemy: Node3D = null) -> void:
 	_game.events.enemy_struck.connect(note)
 	var took := await _until_aimed(enemy)
 	_game.player.source.press = {"fire_pressed": true}
+	# Patch's gun fires while the button is down, so its tap lasts as long as a finger does.
+	if pilot == 6:
+		_game.player.source.hold = {"fire_held": true}
 	for i in roundi(0.6 * Engine.physics_ticks_per_second):
+		if i == roundi(TAP_S * Engine.physics_ticks_per_second):
+			_game.player.source.hold = {}
 		await physics_frame
 	_game.events.enemy_struck.disconnect(note)
 	_t.check("pilot %d, %s: a tap with the crosshair on the machine hits it" % [pilot, when], landed[0] >= 1,
