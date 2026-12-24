@@ -18,6 +18,13 @@ const GLASS := 0.66
 # A horn that swings through the camera is dark inside, and as glass it would still darken half the picture. All of it
 # thins out almost wholly while the lens is in it. So does any part this near before the lens: it fills the picture.
 const THIN := 0.94
+# Inside the housing the lens would see its posts and its floor plate. There all of the housing goes, nearer than 20 m.
+const GONE := 1.02
+const HOUSING_RATE := 20.0
+# This near its middle the shell never turns to glass before what it covers has gone, or comes back after it.
+const HOUSING_NEAR := 14.0
+const COVERS := 0.3
+const CLEARED := 0.9
 const NEAR_LENS := 3.0
 const NEAR_LENS_LEFT := 4.0
 # The wheel holds the line, so it stays in the picture until the lens is as good as in it.
@@ -63,7 +70,7 @@ const HANG := 2.5
 # A knock swings the wheel under its hinge toward the way that winds, like a struck bell.
 const KICK := deg_to_rad(56.0)
 const KICK_TIME := 0.62
-const WHISTLES := 2
+const CREAKS := 2
 # Out of the hook's reach in the last round the wheel swings this far on its chain, once in so many seconds. As the hook
 # takes it, it hangs still.
 const SWAY := deg_to_rad(9.0)
@@ -134,6 +141,11 @@ var _ring: MeshInstance3D
 var _away := 0.0
 var _creamed := false
 var _veils: Dictionary[MeshInstance3D, Array] = {}
+# What makes up the housing round the foot: true for its shell, false for what stands in it.
+var _housing: Dictionary[MeshInstance3D, bool] = {}
+# So long the lens has been out of the housing.
+var _outside := STAYS
+var _beside := false
 var _coats: Dictionary[MeshInstance3D, Dictionary] = {}
 var _glass: Dictionary[MeshInstance3D, float] = {}
 var _horn_of: Dictionary[MeshInstance3D, int] = {}
@@ -141,7 +153,7 @@ var _clear_for: Dictionary[MeshInstance3D, float] = {}
 var _far_for: Dictionary[MeshInstance3D, float] = {}
 var _note := 0
 var _note_at := 0.0
-var _whistled := 0
+var _creaked := 0
 var _ended := false
 var _quiet: AudioEffectAmplify
 
@@ -242,6 +254,9 @@ func _tower() -> void:
 	var outlet := _mount(_rig, OUTLET, Vector3.UP * 5.0)
 	outlet.rotation.y = -PI * 0.5
 	_pipe = outlet.find_child("OutletLong", true, false)
+	for part in _veils:
+		if [_column, _lid, _spent, outlet].any(func(of: Node3D) -> bool: return of.is_ancestor_of(part)):
+			_housing[part] = not (_column.is_ancestor_of(part) or _spent.is_ancestor_of(part))
 	for i in 4:
 		var angle := i * PI / 2.0
 		for n in 10:
@@ -413,14 +428,14 @@ func _ring_in(driver) -> void:
 	_note = note
 
 
-# About to blow: the danger whistle twice, an octave up where the music leaves room, and steam from the wheel. It is heard
+# About to blow: the line creaks twice, as whatever is strained does near its end, and steam from the wheel. It is heard
 # at the ball, since the wheel is out of the picture by then. Whoever lets go hears no second one.
 func _part(driver) -> void:
-	var whistles := ceili(driver.swing.parting() * WHISTLES)
-	if whistles > _whistled:
-		_play("threat_whistle", _ball.shown_position(), 2.0, 8.0)
+	var creaks := ceili(driver.swing.parting() * CREAKS)
+	if creaks > _creaked:
+		_play("guard_creak", _ball.shown_position(), 1.0, 8.0)
 		FxLibrary.burst(self, "steam_jet", driver.grip_point(), 6)
-	_whistled = whistles
+	_creaked = creaks
 
 
 # The live horn's cap lifts as it is wound up, over steam from the floor, and is flung back once it is open. No steam then:
@@ -485,19 +500,62 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 			wanted[part] = THIN
 		if index >= 0 and wanted[part] > 0.0:
 			wholes[index] = THIN
+	_outside = 0.0 if Driver.houses(lens - global_position) else _outside + dt
+	var inside := _outside < STAYS
+	var beside := (lens - global_position).slide(Vector3.UP).length() < HOUSING_NEAR
+	if beside != _beside:
+		_beside = beside
+		for part in _housing:
+			NearLens.leave_to_itself(part, beside)
+	var housing := GONE if inside else 0.0
+	var goes: Dictionary[MeshInstance3D, float] = {}
+	for part in _housing:
+		if beside and part.is_visible_in_tree() and wanted[part] > 0.0:
+			housing = maxf(housing, THIN)
+	for lamp in _lamps:
+		lamp.visible = not inside
 	for part in _veils:
 		# A horn is a shell of many layers and rushes past. Before the ball or its shadow all of it goes at once, and only a
 		# trace of it stays.
 		var want: float = wholes[_horn_of[part]] if _horn_of.has(part) else wanted[part]
+		if _housing.has(part):
+			want = maxf(want, housing)
 		_clear_for[part] = 0.0 if want > 0.0 else _clear_for.get(part, STAYS) + dt
-		_far_for[part] = 0.0 if want == THIN else _far_for.get(part, STAYS) + dt
+		_far_for[part] = 0.0 if want >= THIN else _far_for.get(part, STAYS) + dt
 		if _far_for[part] < STAYS:
-			want = THIN
+			want = maxf(want, THIN)
 		elif _clear_for[part] < STAYS:
 			want = GLASS
+		if beside and _housing.has(part):
+			goes[part] = want
+			continue
 		_set_glass(part, move_toward(_glass[part], want, GLASS_RATE * dt))
+	_open_housing(goes, dt)
 	for i in _lines.size():
 		_lines[i].visible = _glass[_dark[i]] > GLASS and not round_lens[i]
+
+
+func _open_housing(goes: Dictionary[MeshInstance3D, float], dt: float) -> void:
+	var opens := goes.keys().any(func(part: MeshInstance3D) -> bool: return goes[part] > _glass[part])
+	# What is covered goes first and comes back last.
+	for shell: bool in [not opens, opens]:
+		var least := 1.0
+		var most := 0.0
+		for part in goes:
+			if part.is_visible_in_tree() and _housing[part] != shell:
+				least = minf(least, _glass[part])
+				most = maxf(most, _glass[part])
+		for part in goes:
+			if _housing[part] != shell:
+				continue
+			var waits: bool = least < CLEARED if shell and goes[part] > _glass[part] else not shell and goes[part] < _glass[part] and most > COVERS
+			if not waits:
+				_set_glass(part, move_toward(_glass[part], goes[part], HOUSING_RATE * dt))
+
+
+# The parts of the housing round the foot: true for its shell, false for what it covers.
+func housing() -> Dictionary[MeshInstance3D, bool]:
+	return _housing
 
 
 # How much of a part is see-through now.

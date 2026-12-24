@@ -61,10 +61,16 @@ func set_sight(scale: float) -> void:
 	word_reach = WORD_REACH * scale
 
 
+# The sign answers a ball that runs into it, also after the job is done. What the world hears of that, or "".
+func knocked(ball: Vector3, velocity: Vector3) -> String:
+	if sign_post == null or not sign_post.visible or not sign_post.brush(ball, velocity):
+		return ""
+	return sign_post.knock_fact()
+
+
 func near(ball: Vector3) -> void:
 	if sign_post == null or not shown:
 		return
-	sign_post.brush(ball)
 	sign_post.turn_to(ball)
 	var reach := word_reach + (WORD_RELEASE_M if speaking else 0.0)
 	speaking = Vector2(ball.x - global_position.x, ball.z - global_position.z).length_squared() <= reach * reach

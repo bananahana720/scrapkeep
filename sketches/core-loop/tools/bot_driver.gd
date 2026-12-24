@@ -119,6 +119,10 @@ const GATE_PROBE := 9.0
 const GATE_PROBE_NEAR := 30.0
 const GATE_TURN := 30.0
 const GATE_MARGIN := 4.0
+# A surface whose normal rises at least this much is a bank to roll over, not a wall to go round.
+const GATE_BANK_Y := 0.4
+const GATE_LOOKS := 6
+const GATE_LOOK_ON := 0.1
 const GATE_RUNUP_AFTER := 14.0
 const GATE_RUNUP_BACK := 70.0
 const GATE_RUNUP_SECONDS := 12.0
@@ -4414,6 +4418,15 @@ func _on_offers(offers: Array) -> void:
 		_fight_climb_clock = 0.0
 
 
+# The gate to ride for, in place of the policy's own choice.
+func pick_gate(index: int) -> void:
+	_gate_pick = index
+
+
+func goal() -> String:
+	return _goal
+
+
 func island_gates_active() -> bool:
 	return _island_gates
 
@@ -4617,16 +4630,21 @@ func _gate_runup(at: Vector3, facing: Vector3, rel: Vector3, ball: Vector3, targ
 	return at + facing * 10.0
 
 
+# What stands in the way along `heading`. A bank is rolled over, so the look goes on behind it.
 func _gate_probe(from: Vector3, heading: Vector3, length: float) -> Dictionary:
 	var origin := from + Vector3.UP * 0.5
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + heading * length)
-	var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return {}
-	var node := hit["collider"] as Node
-	if "/Ground" in str(node.get_path()):
-		return {}
-	return hit
+	var end := origin + heading * length
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	for look in GATE_LOOKS:
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, end))
+		if hit.is_empty() or "/Ground" in str((hit["collider"] as Node).get_path()):
+			return {}
+		if absf(hit["normal"].y) < GATE_BANK_Y:
+			return hit
+		origin = hit["position"] + heading * GATE_LOOK_ON
+		if (end - origin).dot(heading) <= 0.0:
+			return {}
+	return {}
 
 
 func _body_shapes(body: Node) -> Array:

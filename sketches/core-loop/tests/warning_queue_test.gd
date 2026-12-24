@@ -344,7 +344,8 @@ func _never_silent() -> void:
 		var row: Dictionary = _audio.EventKinds.THREAT_ROWS[kind]
 		_audio.advance_warnings(1.0)
 		for slot in _audio.spatial_slots():
-			if slot["playing"] and slot["sound"] == row["sound"]:
+			# What counts down to its hit has levels of its own, held by leave_spot_test.
+			if slot["playing"] and slot["sound"] == row["sound"] and not MixRows.COUNTDOWNS.has(row["sound"]):
 				var level: float = slot["base_db"] - _audio.SfxBank.trim_db(row["sound"])
 				_t.check("%s is never more than its distance and one step down" % kind, level >= 6.0 + BACK - 4.0 - 0.01, "%.1f dB" % level)
 		for mark in marks:

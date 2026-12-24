@@ -1,6 +1,7 @@
 extends Node
 
 const Chaser := preload("res://src/combat/chaser.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
@@ -106,6 +107,11 @@ const SYNERGY := "synergy"
 const STUFF_REACH := 1.5
 const DEBRIS := "debris"
 const WARDEN_FELL_S := 8.0
+# What items and devices do by themselves. Every other strike is the player's own.
+const BY_ITSELF := ["item_proc", "persistent_actor"]
+# Falls the ball causes without a strike before them.
+const BALL_FALLS := ["air_ram", "boomerang_bat", "tear"]
+const HAND_LINE := ["latched_body", "smash_committed", "fling", "tether_fling"]
 const FIGHT_GROUPS := ["enemy", "enemy_shot", "telegraph", "ally_husk", "ally_zone", "leader_debris"]
 const CHIP := 0.2
 const WARDEN_FALLBACK := [
@@ -156,8 +162,9 @@ const RANGE_MID_M := 16.0
 const RANGE_NEAR_SQ := RANGE_NEAR_M * RANGE_NEAR_M
 const RANGE_MID_SQ := RANGE_MID_M * RANGE_MID_M
 
-# A laid lane stands for seconds over the ground: its edge says where, so the fill stays faint.
-const LAID_TINT := 0.3
+# A laid strip that stands shorter than this wears no ticks: they would only flash by as beads.
+const TICKED_LIFE_S := 1.0
+const CANNON_BRACKET_M := 3.0
 
 var ctx
 var fleet
@@ -186,6 +193,7 @@ var _ledger := {}
 var _warden_slam_hits := 0
 var _boss_add_ids := {}
 var _forced_source := ""
+var _by_hand := false
 var _warden_warned := {}
 var stage_defs = null
 
@@ -494,7 +502,8 @@ func setup(ctx_ref) -> void:
 				and collider is Node and (collider as Node).has_meta("destructible_id") \
 				and ctx.destructibles.has_method("on_damage"):
 			ctx.destructibles.on_damage(at, float(bolt.get("radius", 0.4)) + 0.6, float(bolt.get("damage", 0.0)),
-				String(bolt.get("weapon", "damage")), bolt.get("dir", Vector3.FORWARD))
+				ctx.destructibles.BY_ITSELF if bolt.get("source", "weapon") in BY_ITSELF else String(bolt.get("weapon", "damage")),
+				bolt.get("dir", Vector3.FORWARD))
 	bolts.on_bounce = _on_bolt_bounce
 	bolts.on_flight = _on_bolt_flight
 	sticky = Sticky.new()
@@ -555,6 +564,7 @@ func setup(ctx_ref) -> void:
 		"cannon_lane_charge": {"on_body": _cannon_line_body, "on_world": _cannon_line_world, "geometry": _cannon_line_geometry},
 	}
 	ctx.player.line_load_of = line_load
+	ctx.player.indicator.ground_at = _mark_ground
 	ultimate = KestKit.new()
 	add_child(ultimate)
 	ultimate.setup(ctx, self)
@@ -808,6 +818,8 @@ func _dispatch_reaction_hit(enemy: Node3D, hit: String, force: float) -> void:
 func _dispatch_reaction_line(state: String, held: Node3D, at: Vector3, cause: String) -> void:
 	if state.begins_with("chain_"):
 		return
+	if state in HAND_LINE and is_instance_valid(held) and held.has_method("note_hand"):
+		held.note_hand()
 	if is_instance_valid(_reaction_lean_target) and _reaction_lean_target != held and _reaction_lean_target.has_method("on_reaction_line"):
 		_reaction_lean_target.on_reaction_line(state, held, at, cause)
 	if is_instance_valid(held) and held.has_method("on_reaction_line"):
@@ -1097,12 +1109,24 @@ static func _reenter_space(body: CollisionObject3D) -> void:
 	PhysicsServer3D.body_set_space(rid, space)
 
 
+# Whether the player had a hand in this machine's fall: in the last four seconds the ball, the line, a shot they
+# fired, their special or something they set off touched it.
+func had_hand_in(enemy: Node3D) -> bool:
+	var eb := enemy as EnemyBase
+	if eb == null:
+		return true
+	var kit = ctx.player.kit
+	if kit != null and kit.hooked and kit.anchor_body == eb:
+		return true
+	return eb.had_hand() or eb.last_damage_source in BALL_FALLS
+
+
 func _kill_tags(enemy: Node3D, affix_id: String) -> Dictionary:
 	var jackpot := false
 	if enemy.has_meta(REEL_MARK):
 		jackpot = _clock - float(enemy.get_meta(REEL_MARK)) <= REEL_KILL_WINDOW
 	var tags := {"elite": bool(enemy.get_meta("elite_pack", false)) or affix_id != "",
-		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false))}
+		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false)), "hand": had_hand_in(enemy)}
 	var look := ImpactLook.current(enemy)
 	if look.has("wreck"):
 		tags["wreck"] = look.wreck
@@ -1141,8 +1165,13 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 			enemy.set_meta(REEL_MARK, _clock)
 	_sync_tick_counters()
 	_tick_strikes += 1
+	var outer := _by_hand
+	_by_hand = outer or not (source in BY_ITSELF or _classify_source(kind, source if source != "" else _forced_source) in BY_ITSELF)
+	if _by_hand and eb != null:
+		eb.note_hand()
 	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
 		"impact": impact, "dunk": dunk, "chip": chip, "contact": contact, "element": element})
+	_by_hand = outer
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
 
@@ -1662,6 +1691,8 @@ func _record_delivered(enemy: Node3D, kind: String, removed: float, dealt: float
 
 func _trail_deal(enemy: Node3D, amount: float, action := "spark", source := "persistent_actor") -> float:
 	var target_class := _target_class(enemy)
+	if _by_hand and enemy is EnemyBase:
+		enemy.note_hand()
 	var removed := DamageDoor.health(enemy, amount, _hp_of(enemy))
 	_record_delivered(enemy, action, removed, amount, source, target_class)
 	return removed
@@ -2729,9 +2760,12 @@ func _weapon_hit() -> float:
 
 func _lay_strip(item: String, from: Vector3, to: Vector3, width: float, damage: float, life: float, knock: float) -> Dictionary:
 	_verb_serial += 1
+	var shape: Dictionary = ctx.player.my_strike({"kind": "line", "from": from, "to": to, "width": width})
+	if life < TICKED_LIFE_S:
+		shape.erase("ticks")
 	var strip := {"item": item, "layer": "verb_strip_%d" % _verb_serial, "damage": damage, "knock": knock,
 		"until": _clock + life, "struck": {}, "hits": 0, "source": "item_proc", "bits": 0,
-		"shape": ctx.player.yours({"kind": "line", "from": from, "to": to, "width": width, "tint": LAID_TINT})}
+		"shape": shape}
 	ctx.player.indicator.set_shape(strip["layer"], strip["shape"])
 	_strips.append(strip)
 	_strike_strip(strip)
@@ -3304,7 +3338,7 @@ func deal_proc_hit(enemy: Node3D, kind: String, damage: float, direction: Vector
 		if _draining_procs:
 			return
 		_deferred_procs.append({"enemy": enemy, "kind": kind, "damage": damage, "direction": direction,
-			"knock": knock, "part": part, "source": source, "impact": impact, "chip": chip})
+			"knock": knock, "part": part, "source": source, "impact": impact, "chip": chip, "hand": _by_hand})
 		return
 	_hit(enemy, kind, damage, direction, knock, part, source, impact, chip)
 
@@ -3322,8 +3356,10 @@ func _step_deferred_procs() -> void:
 		var enemy = entry["enemy"]
 		if DamageDoor.dead(enemy):
 			continue
+		_by_hand = entry["hand"]
 		_hit(enemy, entry["kind"], float(entry["damage"]), entry["direction"], float(entry["knock"]),
 			entry["part"], entry["source"], entry["impact"], float(entry["chip"]))
+	_by_hand = false
 	_draining_procs = false
 
 
@@ -3902,12 +3938,14 @@ func _ground_under(at: Vector3) -> Vector3:
 
 var _floor_ray: PhysicsRayQueryParameters3D = null
 var _cannon_ground_cache: Dictionary = {}
+var _mark_ground_cache: Dictionary = {}
 var _cannon_ground_stage := -1
 var _cannon_ground_arena := false
 
 
 func _clear_cannon_ground_cache() -> void:
 	_cannon_ground_cache.clear()
+	_mark_ground_cache.clear()
 
 
 func _floor_at(at: Vector3) -> Vector3:
@@ -4053,7 +4091,7 @@ func _sync_cannon_ground_cache() -> void:
 	if st != _cannon_ground_stage or arena != _cannon_ground_arena:
 		_cannon_ground_stage = st
 		_cannon_ground_arena = arena
-		_cannon_ground_cache.clear()
+		_clear_cannon_ground_cache()
 
 
 func _cannon_ground(p: Vector3) -> float:
@@ -4067,6 +4105,17 @@ func _cannon_ground(p: Vector3) -> float:
 		_cannon_ground_cache.clear()
 	_cannon_ground_cache[key] = y
 	return y
+
+
+# The same floor for the drawn marks, remembered apart: what is drawn may never move what a shot reads.
+func _mark_ground(p: Vector3) -> float:
+	_sync_cannon_ground_cache()
+	var key := Vector3i(roundi(p.x * 2.0), roundi(p.y * 0.5), roundi(p.z * 2.0))
+	if not _mark_ground_cache.has(key):
+		if _mark_ground_cache.size() >= 4096:
+			_mark_ground_cache.clear()
+		_mark_ground_cache[key] = _cannon_floor_y(p + Vector3.UP)
+	return _mark_ground_cache[key]
 
 
 func _cannon_ground_many(points: PackedVector2Array, ref_y: float) -> PackedFloat64Array:
@@ -4341,8 +4390,10 @@ func _step_cannon_paint() -> void:
 	var lane_shape := {"kind": "line", "from": from, "to": to, "full_to": to, "width": half * 2.0,
 		"color": color, "ticks": "lane", "fill": 1.0 if stage == WeaponDriver.SHOT_RAIL else 0.5}
 	var offset := side * (half + bracket_gap)
-	var left_bracket := {"kind": "line", "from": from + offset, "to": to + offset, "width": 0.24, "color": color, "fill": 1.0}
-	var right_bracket := {"kind": "line", "from": from - offset, "to": to - offset, "width": 0.24, "color": color, "fill": 1.0}
+	# The brackets close in where the shot lands, away from the ball.
+	var bracket_from := to - heading * CANNON_BRACKET_M
+	var left_bracket := {"kind": "line", "from": bracket_from + offset, "to": to + offset, "width": 0.24, "color": color, "fill": 1.0}
+	var right_bracket := {"kind": "line", "from": bracket_from - offset, "to": to - offset, "width": 0.24, "color": color, "fill": 1.0}
 	ctx.player.indicator.set_shape("cannon_paint", lane_shape)
 	ctx.player.indicator.set_shape("cannon_bracket_l", left_bracket)
 	ctx.player.indicator.set_shape("cannon_bracket_r", right_bracket)
@@ -5505,16 +5556,17 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		damage *= 1.55 if _evolution_live("command_grid") else 1.35
 	var charge_src: String = charge.get("_source", "weapon")
 	var on_metal := false
-	var candidates := spatial_hash.query_radius(at, radius * (1.0 + AbilityState.FORGIVENESS), 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	var candidates := spatial_hash.query_line(at, at, radius * (1.0 + AbilityState.FORGIVENESS)) if spatial_hash.size() > 0 else _enemies_pool()
 	for enemy in candidates:
 		if enemy.is_dead():
 			continue
-		if (enemy.global_position - at).length() - _hull(enemy) > radius * (1.0 + AbilityState.FORGIVENESS):
+		var gap := Footprint.body_gap(enemy, at, _hull(enemy))
+		if gap > radius * (1.0 + AbilityState.FORGIVENESS):
 			continue
 		var dealt := damage
 		if float(enemy.get("plating") if enemy.get("plating") != null else 0.0) > 0.0:
 			dealt *= _knob("sticky_breach")
-		on_metal = on_metal or (enemy.global_position - at).length() - _hull(enemy) < STUFF_REACH
+		on_metal = on_metal or gap < STUFF_REACH
 		if _marks.get(enemy.get_instance_id(), -1.0) > _clock:
 			dealt *= Weapons.MARK_BONUS
 		if charge.has("_kest_cast"):
@@ -6373,7 +6425,9 @@ func _on_threat_rose(tier: int) -> void:
 	director.request_arrivals(reserves[tier - 1], 1, Vector2(ball.x, ball.z), Vector2(heading.x, heading.z))
 
 
-func _on_stage_entered(_stage: int, _retry: bool) -> void:
+func _on_stage_entered(stage: int, _retry: bool) -> void:
+	if ctx.stages != null:
+		ctx.player.indicator.lie_on(String(ctx.stages.of(stage).get("map", "")))
 	_reinforcement_tier = 0
 	_start_attempt()
 	churn.reset()
