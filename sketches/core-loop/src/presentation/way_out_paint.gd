@@ -4,17 +4,20 @@ const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
 
-const START_M := 1.9
-const SPACING_M := 1.7
+# The way out on the floor: one chevron just past the warning's edge, where the ball leaves it. Nothing of it
+# lies on the red. Inside, the danger mark's small chevron at the ball (ui/danger_mark.gd) points the way,
+# in a crowd the rim chevron here.
 const HALF_SPAN_M := 0.75
 const SWEEP_M := 0.6
 const STROKE_M := 0.26
 const KEYLINE_M := 0.08
-const MARCH_MPS := 3.4
-const FADE := 0.5
-const BAR_PAST_M := 0.7
-const BAR_HALF_M := 1.9
-const BAR_THICK_M := 0.34
+# From the edge to the tip: the arms with their dark outline, and the edge's own line, fit between.
+const HEAD_PAST_M := 1.15
+# The tip comes no closer to the ball's middle than this: the arms stay off the ball.
+const HEAD_MIN_M := 2.3
+# In a crowd the chevron on the floor comes up over this length of way: closer in it would cross the cockpit.
+const CROWD_FROM_M := 1.9
+const CROWD_FADE_M := 0.85
 const RIM_REACH := 2.02
 const RIM_SPAN := 0.49
 const RIM_SWEEP := 0.34
@@ -53,7 +56,6 @@ var ball: Callable
 var ground: Callable
 var _watch
 var _mesh := ImmediateMesh.new()
-var _clock := 0.0
 var _wo_accum := 0.0
 
 
@@ -81,7 +83,6 @@ func _process(delta: float) -> void:
 	if _watch == null or not ball.is_valid():
 		paint({}, Vector3.ZERO)
 		return
-	_clock += delta
 	var tree := get_tree() if is_inside_tree() else null
 	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
 	if horde_on and delta > 0.0:
@@ -103,11 +104,11 @@ func paint(escape: Dictionary, at: Vector3, crowded := false) -> void:
 		return
 	visible = true
 	_mesh.clear_surfaces()
-	var strokes := strokes_for(at, dir, float(escape.get("metres", 0.0)), _clock, crowded)
+	var strokes := strokes_for(at, dir, float(escape.get("metres", 0.0)), crowded)
 	var fills: Array = []
 	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for stroke in strokes:
-		var keyline := _corners(stroke["from"], stroke["to"], stroke["width"] + KEYLINE_M * 2.0, KEYLINE_M)
+		var keyline := outline(stroke)
 		var origin := Vector2(at.x, at.z) if stroke.get("rim", false) else Vector2.INF
 		var heights: Array[float] = []
 		for p in keyline:
@@ -119,34 +120,27 @@ func paint(escape: Dictionary, at: Vector3, crowded := false) -> void:
 	_mesh.surface_end()
 
 
-static func strokes_for(at: Vector3, dir: Vector3, metres: float, clock: float, crowded := false) -> Array[Dictionary]:
+static func strokes_for(at: Vector3, dir: Vector3, metres: float, crowded := false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var way := Vector3(dir.x, 0.0, dir.z).normalized()
 	var side := Vector3(-way.z, 0.0, way.x)
 	var foot := Vector3(at.x, 0.0, at.z)
-	var shift := fposmod(clock * MARCH_MPS, SPACING_M)
-	var reach := START_M - SPACING_M + shift
-	while reach <= metres:
-		if reach >= START_M:
-			var fade_in := clampf((reach - START_M) / (SPACING_M * FADE), 0.0, 1.0)
-			var fade_out := clampf((metres - reach) / (SPACING_M * FADE), 0.0, 1.0)
-			var alpha := minf(fade_in, fade_out)
-			if alpha > 0.0:
-				var tip := foot + way * reach
-				for arm in [side, -side]:
-					out.append({"from": tip - way * SWEEP_M + arm * HALF_SPAN_M, "to": tip, "width": STROKE_M, "alpha": alpha})
-		reach += SPACING_M
+	var alpha := clampf((metres - CROWD_FROM_M) / CROWD_FADE_M, 0.0, 1.0) if crowded else 1.0
+	if alpha > 0.0:
+		var head := foot + way * maxf(metres + HEAD_PAST_M, HEAD_MIN_M)
+		for arm in [side, -side]:
+			out.append({"from": head - way * SWEEP_M + arm * HALF_SPAN_M, "to": head, "width": STROKE_M, "alpha": alpha})
 	if crowded:
-		# A wide finish line can cross the cockpit on short dodges. Give
-		# the escape direction a dedicated mark outside the rolling shell.
 		var tip := foot + way * RIM_REACH
 		for arm in [side, -side]:
 			out.append({"from": tip - way * RIM_SWEEP + arm * RIM_SPAN, "to": tip,
 				"width": RIM_STROKE, "alpha": 0.92, "rim": true})
-		return out
-	var bar := foot + way * (maxf(metres, 0.0) + BAR_PAST_M)
-	out.append({"from": bar - side * BAR_HALF_M, "to": bar + side * BAR_HALF_M, "width": BAR_THICK_M, "alpha": 1.0})
 	return out
+
+
+# The painted area of a stroke, its dark outline included.
+static func outline(stroke: Dictionary) -> Array[Vector3]:
+	return _corners(stroke["from"], stroke["to"], stroke["width"] + KEYLINE_M * 2.0, KEYLINE_M)
 
 
 static func _corners(from: Vector3, to: Vector3, width: float, cap: float) -> Array[Vector3]:

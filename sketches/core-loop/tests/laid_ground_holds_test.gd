@@ -26,11 +26,6 @@ const LIFT_M := 2.0
 # Whose repair a fault is and since when, or why a bare top is nobody's ground. `*` stands for any text, so one line can
 # hold one fault of many rows. A line covers every bare top of its piece.
 const KNOWN := {
-	"park_flume/Park_main_canal/*": "World 1, 23 December",
-	"park_flume/Park_weir_chute/*": "World 1, 23 December",
-	"park_flume/Park_butte_gap/*": "World 1, 23 December",
-	"park_flume/Park_trestle_hollow/*": "World 1, 23 December",
-	"park_flume/Park_wasteway_chute/*": "World 1, 23 December",
 	"park_flume/Landmark_penstock_tower/*": "World 1, 23 December, repair due 26 December: the ball rolls into the tower's foot",
 	"park_sinkhole/Landmark_sinkhole/landmark_sinkhole": "World 2, 23 December: the ball falls through the wooden floor",
 	"park_sinkhole/Landmark_sinkhole/landmark_sinkhole_rock": "World 2, 23 December: a rock wall open to the west",

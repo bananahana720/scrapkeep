@@ -85,7 +85,7 @@ func _check() -> void:
 	var want := {
 		"threat_instant/threat_tick": 1,
 		"threat_wave/threat_whoosh": 1,
-		"threat_projectile/threat_whistle": 1,
+		"threat_projectile/leave_spot": 1,
 		"threat_lane/threat_hum": 1,
 		"threat_lane/boss_telegraph": 1,
 	}

@@ -31,7 +31,7 @@ const SCENES := [
 		"yaw_deg": 0.0,
 		"slope_span_z": 24.0,
 		"node_materials": {
-			"Hit_wheel": "iron",
+			"Hit_spool": "iron",
 			"Hit_strands": "hemp",
 		},
 	},
@@ -114,6 +114,16 @@ const SCENES := [
 ]
 
 
+const HALT_WIND_DIR := Vector2(-1.0, -0.12)
+
+# Non-solid raw-linen wind pennants at Tram Halt (places kept in one table for easy edits).
+const HALT_PENNANTS := [
+	{"at": Vector2(-22.0, -492.0), "height_m": 7.8, "lean_m": 0.56, "strip_len_m": 5.0, "strip_h_m": 0.62, "torn": false},
+	{"at": Vector2( 16.0, -490.0), "height_m": 5.6, "lean_m": 0.38, "strip_len_m": 4.8, "strip_h_m": 0.56, "torn": false},
+	{"at": Vector2(-32.0, -466.0), "height_m": 6.6, "lean_m": 0.48, "strip_len_m": 1.85, "strip_h_m": 0.48, "torn": true},
+	{"at": Vector2( 16.0, -466.0), "height_m": 7.1, "lean_m": 0.52, "strip_len_m": 3.8, "strip_h_m": 0.46, "torn": false},
+]
+
 static func place(parent: Node3D, map, ground: Callable) -> Node3D:
 	if not ("park" in map) or not (map.park is Dictionary):
 		return null
@@ -132,6 +142,12 @@ static func place(parent: Node3D, map, ground: Callable) -> Node3D:
 			holder.name = "WorldThreeScenes"
 			parent.add_child(holder)
 		holder.add_child(built)
+	if row_ids.has("tram_halt") and not HALT_PENNANTS.is_empty():
+		if holder == null:
+			holder = Node3D.new()
+			holder.name = "WorldThreeScenes"
+			parent.add_child(holder)
+		holder.add_child(_build_halt_pennants(map, ground))
 	return holder
 
 
@@ -462,6 +478,8 @@ static func _scene_material(kind: String, mat_cache: Dictionary) -> StandardMate
 		mat.emission_enabled = false
 	elif kind == "ash_spar_tex":
 		mat = _pbr_tex_mat("w3_scene_ash_spar", Color(0.86, 0.82, 0.74), 0.86, 0.02, ASH_SPAR_ALBEDO, ASH_SPAR_NORMAL, ASH_SPAR_ROUGH)
+	elif kind == "ash_pole_warm":
+		mat = _pbr_tex_mat("w3_scene_ash_pole_warm", Color(0.76, 0.60, 0.42), 0.90, 0.0, ASH_SPAR_ALBEDO, ASH_SPAR_NORMAL, ASH_SPAR_ROUGH)
 	elif kind == "ash_beam_tex":
 		mat = _pbr_tex_mat("w3_scene_ash_beam", Color(0.82, 0.77, 0.69), 0.86, 0.02, ASH_BEAM_ALBEDO, ASH_BEAM_NORMAL, ASH_BEAM_ROUGH)
 	elif kind == "hemp_tex":
@@ -512,6 +530,180 @@ static func _pbr_vc_mat(label: String, tint: Color, rough: float, metal: float, 
 	if ResourceLoader.exists(r_path):
 		mat.roughness_texture = load(r_path) as Texture2D
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	return mat
+
+
+static func _build_halt_pennants(map, ground: Callable) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Scene_halt_pennants"
+	var wind := HALT_WIND_DIR.normalized()
+	var wind3 := Vector3(wind.x, 0.0, wind.y)
+	var mat_cache := {}
+	var pole_mat := _scene_material("ash_pole_warm", mat_cache)
+	var rope_mat := _scene_material("hemp_tex", mat_cache)
+	var cloth_mat := _make_pennant_linen_material(wind3)
+
+	var st_poles := SurfaceTool.new()
+	st_poles.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_ropes := SurfaceTool.new()
+	st_ropes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_cloth := SurfaceTool.new()
+	st_cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	for i in HALT_PENNANTS.size():
+		var row: Dictionary = HALT_PENNANTS[i]
+		var at: Vector2 = row["at"]
+		var gy := _ground_y(ground, map, at.x, at.y)
+		var base := Vector3(at.x, gy - 0.25, at.y)
+		var h := float(row["height_m"]) + 0.25
+		var lean := float(row["lean_m"])
+		var strip_len := float(row["strip_len_m"])
+		var strip_h := float(row["strip_h_m"])
+		var torn := bool(row["torn"])
+
+		# Gently wind-bent tapered pole (6 segments)
+		var segs := 6
+		var prev_p := base
+		var prev_r := 0.095
+		var tip_p := base
+		var top_attach := base
+		for s in range(1, segs + 1):
+			var t := float(s) / float(segs)
+			var cur_p := base + Vector3(0.0, h * t, 0.0) + wind3 * (lean * t * t)
+			var cur_r := lerpf(0.095, 0.044, t)
+			_append_tube(st_poles, prev_p, cur_p, prev_r, cur_r, 7)
+			if s == segs:
+				tip_p = cur_p
+				top_attach = prev_p.lerp(cur_p, 0.72)
+			prev_p = cur_p
+			prev_r = cur_r
+
+		# Two hemp lashing collars securing the pennant edge to the pole
+		var bot_attach := top_attach - Vector3(0.0, strip_h, 0.0) - wind3 * 0.03
+		_append_tube(st_ropes, top_attach - Vector3(0.0, 0.06, 0.0), top_attach + Vector3(0.0, 0.06, 0.0), 0.068, 0.068, 7)
+		_append_tube(st_ropes, bot_attach - Vector3(0.0, 0.06, 0.0), bot_attach + Vector3(0.0, 0.06, 0.0), 0.072, 0.072, 7)
+		_append_tube(st_ropes, base + Vector3(0.0, 0.22, 0.0), base + Vector3(0.0, 0.56, 0.0), 0.105, 0.102, 7)
+		# Small hemp cord tie cap at the pole tip
+		_append_tube(st_ropes, tip_p - Vector3(0.0, 0.04, 0.0), tip_p + Vector3(0.0, 0.05, 0.0), 0.056, 0.038, 6)
+
+		# Narrow raw-linen pennant strip streaming along the crosswind
+		var cols := 8
+		var phase := float(i) * 1.73 + 0.4
+		for c in cols:
+			var u0 := float(c) / float(cols)
+			var u1 := float(c + 1) / float(cols)
+			var half0 := _pennant_half_width(u0, strip_h, torn)
+			var half1 := _pennant_half_width(u1, strip_h, torn)
+			var droop0 := -0.18 * u0 * u0 * (1.3 if torn else 1.0)
+			var droop1 := -0.18 * u1 * u1 * (1.3 if torn else 1.0)
+			var mid_y := (top_attach.y + bot_attach.y) * 0.5
+			var anchor := Vector3(top_attach.x, mid_y, top_attach.z) + wind3 * 0.045
+			var p0t := anchor + wind3 * (strip_len * u0) + Vector3(0.0, droop0 + half0, 0.0)
+			var p0b := anchor + wind3 * (strip_len * u0) + Vector3(0.0, droop0 - half0, 0.0)
+			var p1t := anchor + wind3 * (strip_len * u1) + Vector3(0.0, droop1 + half1, 0.0)
+			var p1b := anchor + wind3 * (strip_len * u1) + Vector3(0.0, droop1 - half1, 0.0)
+			if torn and c == cols - 1:
+				# Jagged short tear: top tongue trails longer than the ripped bottom edge
+				p1t += wind3 * 0.32 + Vector3(0.0, -0.05, 0.0)
+				p1b -= wind3 * 0.22 - Vector3(0.0, 0.06, 0.0)
+			var nrm := Vector3(-wind3.z, 0.0, wind3.x)
+			for tri: Array in [[p0t, Vector2(u0, 0.0)], [p1t, Vector2(u1, 0.0)], [p1b, Vector2(u1, 1.0)],
+					[p0t, Vector2(u0, 0.0)], [p1b, Vector2(u1, 1.0)], [p0b, Vector2(u0, 1.0)]]:
+				st_cloth.set_normal(nrm)
+				st_cloth.set_uv(tri[1])
+				st_cloth.set_color(Color(phase * 0.1, 1.0 if torn else 0.0, 0.0, 1.0))
+				st_cloth.add_vertex(tri[0])
+
+	var poles := MeshInstance3D.new()
+	poles.name = "PennantPoles"
+	poles.mesh = st_poles.commit()
+	poles.material_override = pole_mat
+	poles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(poles)
+
+	var ropes := MeshInstance3D.new()
+	ropes.name = "PennantLashings"
+	ropes.mesh = st_ropes.commit()
+	ropes.material_override = rope_mat
+	ropes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(ropes)
+
+	var cloth := MeshInstance3D.new()
+	cloth.name = "PennantCloth"
+	cloth.mesh = st_cloth.commit()
+	cloth.material_override = cloth_mat
+	cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(cloth)
+
+	return root
+
+
+static func _pennant_half_width(u: float, base_h: float, torn: bool) -> float:
+	if torn:
+		return base_h * 0.5 * lerpf(1.0, 0.62, u)
+	return base_h * 0.5 * lerpf(1.0, 0.22, u)
+
+
+static func _append_tube(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, sides: int) -> void:
+	var dir := (b - a)
+	if dir.length_squared() < 0.00001:
+		return
+	var ax := dir.normalized()
+	var up := Vector3.RIGHT if absf(ax.y) > 0.9 else Vector3.UP
+	var u := ax.cross(up).normalized()
+	var v := ax.cross(u).normalized()
+	for k in sides:
+		var a0 := TAU * float(k) / float(sides)
+		var a1 := TAU * float(k + 1) / float(sides)
+		var d0 := u * cos(a0) + v * sin(a0)
+		var d1 := u * cos(a1) + v * sin(a1)
+		var p00 := a + d0 * r0
+		var p01 := a + d1 * r0
+		var p10 := b + d0 * r1
+		var p11 := b + d1 * r1
+		for tri: Array in [[p00, d0], [p01, d1], [p11, d1], [p00, d0], [p11, d1], [p10, d0]]:
+			st.set_normal(tri[1])
+			st.add_vertex(tri[0])
+
+
+static func _make_pennant_linen_material(wind3: Vector3) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode cull_disabled, diffuse_burley;
+
+uniform vec3 wind_dir = vec3(-0.9929, 0.0, -0.1191);
+
+varying float v_u;
+varying float v_torn;
+
+void vertex() {
+	float u = UV.x;
+	float phase = COLOR.r * 10.0;
+	v_u = u;
+	v_torn = COLOR.g;
+	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), wind_dir));
+	float amp = pow(u, 1.35);
+	float wave = sin(TIME * 5.2 - u * 4.8 + phase) * 0.24
+		+ sin(TIME * 9.1 - u * 8.4 + phase * 1.7) * 0.07;
+	float lift = sin(TIME * 3.8 - u * 3.2 + phase * 0.9) * 0.09;
+	VERTEX += side * (wave * amp);
+	VERTEX.y += lift * amp;
+}
+
+void fragment() {
+	// Plain raw matte linen, slightly warmer straw-cream with gentle woven texture and edge dust.
+	float weave = sin(UV.x * 180.0) * 0.025 + sin(UV.y * 42.0) * 0.025;
+	float edge = smoothstep(0.0, 0.14, UV.y) * smoothstep(0.0, 0.14, 1.0 - UV.y);
+	float wear = 1.0 - 0.10 * v_u - 0.08 * v_torn * smoothstep(0.55, 1.0, v_u);
+	vec3 linen = vec3(0.88, 0.79, 0.62) * (0.94 + weave + 0.06 * edge) * wear;
+	ALBEDO = linen;
+	ROUGHNESS = 0.94;
+	METALLIC = 0.0;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("wind_dir", wind3)
 	return mat
 
 

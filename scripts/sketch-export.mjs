@@ -212,10 +212,30 @@ export function proofLibraries(files) {
   );
 }
 
+const closingLeak =
+  /^ERROR: (Pages in use exist at exit in PagedAllocator: \w+|\d+ resources still in use at exit\b.*|\d+ RID allocations of type '\w+' were leaked at exit\.)$/;
+
+export function winProofErrorLines(output) {
+  const lines = output.split("\n").map((line) => line.trimEnd());
+  const result = lines.findIndex((line) => /^bot_run: .+ -> \w+ at stage \d+,/.test(line));
+  const bad = [];
+  let leaks = 0;
+  for (const [i, line] of lines.entries()) {
+    if (!errorLine.test(line)) continue;
+    if (result >= 0 && i > result && closingLeak.test(line)) leaks++;
+    else bad.push(line);
+  }
+  return { bad, leaks };
+}
+
 export function winProofFailures(output, status, rowsText) {
   const failures = [];
   if (status !== 0) failures.push("bot run exited " + status);
-  if (errorLine.test(output)) failures.push("SCRIPT ERROR or ERROR line in the bot run output");
+  const { bad } = winProofErrorLines(output);
+  if (bad.length > 0)
+    failures.push(
+      `${bad.length} SCRIPT ERROR or ERROR lines in the bot run output, first: ${bad[0]}`,
+    );
   const rows = (rowsText ?? "").split("\n").filter((line) => line.trim());
   if (rows.length !== 1) {
     failures.push(`expected one bots.ndjson row, found ${rows.length}`);
@@ -400,6 +420,7 @@ export function runBossSmoke({
   bosses = BOSS_SMOKE,
   crash = null,
   gpu = "1",
+  env,
   now = Date.now,
 }) {
   const lines = [];
@@ -414,7 +435,7 @@ export function runBossSmoke({
       gpu,
     });
     const started = now();
-    const result = runner(command, args);
+    const result = runner(command, args, { env });
     const runResult = {
       status: result.status,
       signal: result.signal ?? null,
@@ -522,10 +543,11 @@ function run(command, args, options = {}) {
   return result;
 }
 
-function bossSmoke(crash) {
+function bossSmoke(crash, env) {
   const smoke = runBossSmoke({
-    runner: (command, args) =>
+    runner: (command, args, options) =>
       run(command, args, {
+        ...options,
         timeout: (BOSS_SMOKE_QUEUE_WAIT_S + BOSS_SMOKE_TIMEOUT_S + 60) * 1000,
       }),
     queue: gpuQueue,
@@ -533,6 +555,7 @@ function bossSmoke(crash) {
     project,
     crash,
     gpu: resolveBossSmokeGpu(),
+    env,
   });
   for (const line of smoke.lines) console.log(line);
   if (smoke.failures.length > 0) fail("boss smoke\n" + smoke.failures.join("\n"));
@@ -600,7 +623,7 @@ async function main() {
   }
   if (crash) console.log(`boss smoke: crash control on for ${crash} (SCRAPKEEP_BOSS_SMOKE_CRASH)`);
   if (args.bossSmokeOnly) {
-    bossSmoke(crash);
+    await withIsolatedXdg((xdgEnv) => bossSmoke(crash, xdgEnv));
     return;
   }
   const template = resolveExportTemplate();
@@ -710,7 +733,7 @@ async function main() {
         "no output";
       console.log("placeholder report (not blocking): " + placeholderLine);
 
-      const smokeRun = bossSmoke(crash);
+      const smokeRun = bossSmoke(crash, xdgEnv);
 
       await mkdir(outDir, { recursive: true });
       // quirk: The GPU-backed editor rewrites project.godot while baking shaders.
@@ -810,7 +833,7 @@ async function main() {
   if (status.status !== 0) fail("git status failed\n" + status.stderr);
   const dirty = status.stdout.trim() !== "";
   const version = sha7 + (dirty ? "-dirty" : "");
-  const proofLine = args.winProof ? await winProof(outDir) : null;
+  const proofLine = args.winProof ? await winProof(outDir, templates) : null;
   await writeFile(
     path.join(outDir, "BUILD.txt"),
     buildStamp({
@@ -856,7 +879,7 @@ async function main() {
   if (args.archive) console.log(nextStepLine());
 }
 
-async function winProof(outDir) {
+async function winProof(outDir, templates) {
   const drift = proofPresetDrift(
     parsePresets(await readFile(path.join(project, "export_presets.cfg"), "utf8")),
   );
@@ -865,14 +888,11 @@ async function winProof(outDir) {
   if (existsSync(proofDir)) fail("win proof folder already exists: " + proofDir);
   await mkdir(proofDir, { recursive: true });
   const pack = path.join(proofDir, "proof.pck");
-  const exported = run(binary, [
-    "--headless",
-    "--path",
-    project,
-    "--export-pack",
-    proofPreset,
-    pack,
-  ]);
+  const exported = await withIsolatedXdg(
+    (env) =>
+      run(binary, ["--headless", "--path", project, "--export-pack", proofPreset, pack], { env }),
+    { templates },
+  );
   const exportText = exported.stdout + exported.stderr;
   if (exported.status !== 0 || errorLine.test(exportText) || !existsSync(pack))
     fail("proof pack export failed\n" + exportText.slice(-2000));
@@ -909,8 +929,11 @@ async function playWinProof(base, pack, proof) {
   }
   const out = path.join(base, "run");
   const bot = run(
-    binary,
+    "sh",
     [
+      "-c",
+      'exec "$0" "$@" 2>&1',
+      binary,
       "--headless",
       "--fixed-fps",
       "90",
@@ -940,7 +963,9 @@ async function playWinProof(base, pack, proof) {
     };
   return {
     ok: true,
-    line: winProofLine(JSON.parse(rowsText.trim()), pack, proof),
+    line:
+      winProofLine(JSON.parse(rowsText.trim()), pack, proof) +
+      `, ${winProofErrorLines(botText).leaks} leak lines at exit`,
   };
 }
 

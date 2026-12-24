@@ -3,7 +3,6 @@ extends Node3D
 # A tram car that stands wedged on a cable. The first blow of the double beat shakes its wedge half out, the
 # second one frees it: the car shoots up the cable, and a ball that rides behind it is pulled along faster. A ball that
 # comes to the cable first knocks the wedge out itself and loses no speed by it. The car never stands in anybody's way.
-const Palette := preload("res://src/core/palette.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const MODEL := "res://assets/models/highdraft/w3_ore_bucket.glb"
@@ -11,6 +10,8 @@ const TIMBER := "res://assets/textures/pbr/w3_ash_beam_%s.png"
 # Over the model's own colours this turns its red box into tarred timber and its hanger, rims and wheels into iron,
 # dark like the masts, so the car stands out before pale granite.
 const TAR := Color(0.51, 0.85, 1.2)
+# Over the bare timber: the warning colour, worn down to a paint. Bright orange means danger, and this is none.
+const OLD_PAINT := Color(0.85, 0.68, 0.48)
 const GRAIN_PER_M := 0.4
 const SPEED := 46.0
 # As much faster than the ball that knocks it loose.
@@ -26,11 +27,15 @@ const FALL := 26.0
 const FALLS_ASIDE := 7.0
 const WEDGE_SIZE := Vector3(1.1, 1.7, 2.8)
 const WEDGE_AHEAD_M := 2.0
-const WEDGE_FLIES := Vector3(6.0, 11.0, -7.0)
+# Shares of the car's speed: aside, up and ahead. The strain of the cable throws it, off the line and away from
+# the rider, and a faster ball finds it as far out of its way as a slow one.
+const WEDGE_THROW := Vector3(0.45, 0.1, 0.3)
 const WEDGE_SPIN := Vector3(9.0, 4.0, 6.0)
 const SHAKE_S := 0.5
 const SHAKE_RAD := 0.22
 const SLIPS_M := 0.7
+
+var wedge_throw := WEDGE_THROW
 
 var _from := Vector3.ZERO
 var _way := Vector3.ZERO
@@ -62,7 +67,7 @@ func setup(from: Vector3, to: Vector3, car_row: Dictionary) -> void:
 	if ResourceLoader.exists(MODEL):
 		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
 		for view: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
-			view.material_override = _tarred()
+			view.material_override = _timber(TAR)
 		ClearViewProps.mark(model)
 		_car.add_child(model)
 	add_child(_car)
@@ -103,6 +108,11 @@ func loose() -> bool:
 # Where the car hangs on the cable, or falls after it.
 func where() -> Vector3:
 	return _car.position
+
+
+# Where the wedge sits or flies: its length along z, WEDGE_SIZE times the car's size.
+func wedge() -> Transform3D:
+	return _wedge.transform
 
 
 # The least speed of a ride on this cable, or 0 while nothing pulls.
@@ -163,16 +173,16 @@ func _show(since: float) -> void:
 	var chock := _rest() + _way * WEDGE_AHEAD_M * _size + Vector3.UP * slip
 	var turn := Basis.looking_at(-_way, Vector3.UP) * Basis(Vector3.RIGHT, slip * 0.5 / _size)
 	if _loose:
-		chock += facing * WEDGE_FLIES * since + Vector3.DOWN * FALL * 0.5 * since * since
+		chock += facing * wedge_throw * _speed * since + Vector3.DOWN * FALL * 0.5 * since * since
 		turn = turn * Basis.from_euler(WEDGE_SPIN * since)
 	_wedge.visible = _car.visible
 	_wedge.transform = Transform3D(turn.scaled(Vector3.ONE * _size), chock)
 
 
-static func _tarred() -> StandardMaterial3D:
+static func _timber(tint: Color) -> StandardMaterial3D:
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
-	paint.albedo_color = TAR
+	paint.albedo_color = tint
 	paint.albedo_texture = load(TIMBER % "albedo")
 	paint.normal_enabled = true
 	paint.normal_texture = load(TIMBER % "normal")
@@ -182,7 +192,7 @@ static func _tarred() -> StandardMaterial3D:
 	return paint
 
 
-# A wooden wedge as tall as a pilot, painted like a warning, so it is the first thing seen on the cable.
+# A wedge as tall as a pilot, of the car's own timber under old warning paint, so it is seen first on the cable.
 static func _make_wedge() -> Node3D:
 	var view := MeshInstance3D.new()
 	var body := PrismMesh.new()
@@ -190,7 +200,7 @@ static func _make_wedge() -> Node3D:
 	body.size = Vector3(WEDGE_SIZE.z, WEDGE_SIZE.y, WEDGE_SIZE.x)
 	view.mesh = body
 	view.rotation.y = PI * 0.5
-	view.material_override = ClearViewProps.material(Palette.solid(Palette.AMBER, 0.6))
+	view.material_override = ClearViewProps.material(_timber(OLD_PAINT))
 	var holder := Node3D.new()
 	holder.add_child(view)
 	return holder
