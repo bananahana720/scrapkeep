@@ -14,6 +14,7 @@ const WORDS := {
 	"warden_counter": "the Warden's counter-pulse",
 	"silt_boil": "a silt boil",
 	"waking_fall": "the Waking's falling slab",
+	"lightning": "a bolt that burned out",
 	"flood": "the flood",
 	"great_ball": "the great ball",
 	"cinder_floor": "the cinder floor",
