@@ -129,9 +129,9 @@ func _run() -> void:
 	base.free()
 	lifted.free()
 	_check_junction(rows, flat)
-	await _check_linings_on_ground()
 	for deck: String in FLUSH_DECKS:
 		_check_rim(deck, FLUSH_DECKS[deck])
+	await _check_linings_on_ground()
 	quit(_t.verdict())
 
 
