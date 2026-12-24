@@ -80,6 +80,13 @@ func _goal() -> Vector2:
 	return Vector2(goals[0].at.x, goals[0].at.z) if goals.size() == 1 else Vector2.INF
 
 
+# Where the goal mark leads without a stop: to the place the Warden names, or to the Warden.
+func _lead() -> Vector2:
+	var place = _game.flow.warden.where_now()
+	var at: Vector3 = place if place != null else _game.flow.warden.global_position
+	return Vector2(at.x, at.z)
+
+
 func _run() -> void:
 	_game = Game.new()
 	_game.test_mode = true
@@ -113,7 +120,7 @@ func _run() -> void:
 	_t.eq("after a death the way begins again", _goal(), first)
 	await _roll_to(second)
 	var warden := Vector2(flow.warden.global_position.x, flow.warden.global_position.z)
-	_t.check("past the last stop the Warden is the goal", _goal().is_equal_approx(warden), str(_goal()))
+	_t.check("past the last stop the Warden is the goal", _goal().is_equal_approx(_lead()), str(_goal()))
 
 	# The lamp says the same as the eyes: a Warden in plain view is the goal, whatever stops are left.
 	flow.enter_stage(1, Vector3.ZERO, false)
@@ -147,6 +154,6 @@ func _run() -> void:
 	_game.ctx.terrain.map_for(1).goal_stops = []
 	flow.enter_stage(1, Vector3.ZERO, false)
 	await _roll_to(ALONG)
-	_t.check("a park without stops shows the Warden from the start", _goal().is_equal_approx(warden), str(_goal()))
+	_t.check("a park without stops shows the Warden from the start", _goal().is_equal_approx(_lead()), str(_goal()))
 	_game.queue_free()
 	quit(_t.verdict())

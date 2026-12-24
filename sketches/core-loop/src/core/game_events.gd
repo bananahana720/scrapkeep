@@ -20,6 +20,11 @@ signal cogs_collected(amount: int, total: int)
 signal part_gained(part_id: String, source: String)
 signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
+# A hunted pair (build/hunts.gd): one half is held, its guard is behind, both halves are held.
+signal hunt_opened(pair_id: String)
+signal hunt_locked(pair_id: String)
+# The locked halves have turned home on the ball: the moment to see and hear.
+signal hunt_closed(pair_id: String)
 signal player_hit(amount: float, source: String)
 # Everything shown about one accepted blow, sent once by run_state just before
 # player_hit: amount, lost (what armour and health paid of it), source, from (Vector3.INF when it
@@ -81,6 +86,8 @@ signal attack_cued(fight_id: String, attack_id: String, seconds_until: float)
 signal boss_weak_point_hit(point_id: String)
 signal boss_reeled(at: Vector3, scrap: int)
 signal boss_defeated
+signal boss_spoke(line_id: String)
+signal quiet_scene(on: bool)
 
 signal enemy_rebounded(enemy: Node3D, speed: float)
 signal enemy_pinned(enemy: Node3D, damage: float)
@@ -88,6 +95,8 @@ signal enemy_ringed_out(kind: String, at: Vector3)
 # A beaten heavy machine has just gone off shift.
 signal pack_offshift(kind: String, at: Vector3)
 signal enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float)
+# The first touch of the ground after it hung in the air, at its feet.
+signal enemy_fell(at: Vector3, speed: float)
 signal vault_kicked(at: Vector3, speed: float)
 signal gauge_charging(ability_id: String)
 signal gauge_released(ability_id: String, fraction: float)
@@ -132,10 +141,14 @@ signal interact_fired(family: String, device_id: String, at: Vector3)
 signal ambush_ended(device_id: String, won: bool, at: Vector3)
 # `how` is "killed", "torn" or "let_go": see hung_machine.gd.
 signal hung_machine_ended(holder_id: String, how: String, at: Vector3)
+# The ball has gone by it, once. It may stay at its work for a while yet.
+signal hung_machine_passed(holder_id: String)
 signal bet_resolved(device_id: String, won: bool, stake: int, at: Vector3)
 
 signal line_state_changed(state: String, target: Node3D, at: Vector3, cause: String)
 signal verb_failed(verb: String, reason: String, at: Vector3)
+# A hook leaves the ball with nothing in reach. It is told as empty only once it is home (line_state_changed).
+signal hook_thrown_empty
 signal prompt_shown(verb: String)
 signal cause_armed(id: String)
 signal cause_fired(id: String, target: Node3D, at: Vector3)
@@ -174,6 +187,8 @@ signal prizes_hung(prizes: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal
+var lunch_wanted: Signal
+var lunch_eaten: Signal
 
 
 func _init() -> void:
@@ -192,6 +207,10 @@ func _init() -> void:
 		{"name": "cause", "type": TYPE_STRING},
 	])
 	environment_baited_kill = Signal(self, &"environment_baited_kill")
+	add_user_signal("lunch_wanted")
+	lunch_wanted = Signal(self, &"lunch_wanted")
+	add_user_signal("lunch_eaten")
+	lunch_eaten = Signal(self, &"lunch_eaten")
 
 
 static func signal_names() -> PackedStringArray:

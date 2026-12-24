@@ -337,6 +337,16 @@ func _build_model() -> void:
 			_sockets[socket] = node
 
 
+# The paint its parts share is nobody's member, and the model's own paint under it goes with the last
+# linker, so the paint store has to be told of both.
+func _dress_bake() -> void:
+	super()
+	for view: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		for i in view.get_surface_override_material_count():
+			PaintKeep.hold(view.get_surface_override_material(i) as StandardMaterial3D)
+			PaintKeep.hold(view.mesh.surface_get_material(i) as StandardMaterial3D)
+
+
 func _build_greybox() -> void:
 	_model = Node3D.new()
 	_model.name = "LinkerGreybox"

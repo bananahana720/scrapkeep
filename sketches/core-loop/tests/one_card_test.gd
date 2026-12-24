@@ -6,8 +6,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
-const StageCard := preload("res://src/presentation/stage_card.gd")
-const LoreRows := preload("res://src/core/lore_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
@@ -23,18 +21,21 @@ const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 # at the screen on every frame:
 #   - at most one card is up besides the job line;
 #   - no card is cut off by the screen's edge, and no line of one is clipped by its own plate;
-#   - no card covers the job line, the radio chip, another card or the ball;
+#   - no card covers the job line, the radio chip, another card, the ball, the health gauge, the tools
+#     or the count of cogs, which shows in every moment;
 #   - the game is never stopped without a choice open;
 #   - a box without words is never drawn.
 #
 # PLANT --plant-two-cards -> [one card at a time]
 # PLANT --plant-cut-off -> [nothing is cut off]
 # PLANT --plant-on-ball -> [nothing covers the ball or other words]
+# PLANT --plant-on-count -> [nothing covers the ball or other words]
 # PLANT --plant-stop -> [no stop without a choice]
 # PLANT --plant-empty-box -> [a box without words is never drawn]
 
 const WATCH_S := 8.0
 const SEEN_ALPHA := 0.05
+const GAUGES := ["health", "count", "tools", "friend"]
 
 
 class Faller extends Node:
@@ -71,6 +72,8 @@ class LastInFrame extends Node:
 		ran.emit()
 
 
+# The name over a ball that has just hit a piece off a rack waits for no card (part_name.gd). It must still cover none.
+const BOUGHT := "bought name"
 const STORY_KINDS := ["card", "caption", "panels", "stamp"]
 
 var _t := T.new("one_card_test")
@@ -78,7 +81,6 @@ var _game
 var _faults := {"two": "", "cut": "", "cover": "", "stop": ""}
 var _seen := {}
 var _frames := 0
-var _crew: StageCard
 var _last := LastInFrame.new()
 
 
@@ -158,16 +160,13 @@ func _cards() -> Array:
 	if hud.pickup_lines.showing() and _alpha(hud.pickup_lines) > SEEN_ALPHA:
 		_put(out, "pickup names", hud.pickup_lines.rect())
 	if hud.part_name.visible and hud.part_name.left > 0.0 and _alpha(hud.part_name) > SEEN_ALPHA:
-		_put(out, "part name", hud.part_name.rect())
+		_put(out, BOUGHT if hud.part_name.bought else "part name", hud.part_name.rect())
 	var dial = _game.radio_deck.dial if _game.radio_deck != null else null
 	if dial != null and dial.swollen() and _alpha(dial) > SEEN_ALPHA:
 		_put(out, "radio card", _screen_rect(dial), dial)
 	var shop = _game.get_node_or_null("Workshop")
 	if shop != null and shop.bubble.visible and _alpha(shop.bubble) > SEEN_ALPHA:
 		_put(out, "crew line", _screen_rect(shop.bubble), shop.bubble)
-	if _crew != null:
-		for rect in _crew.card_rects():
-			_put(out, "world crew card", rect)
 	for name in ["unlock note", "note pill"]:
 		var box: Control = boxes[name]
 		if box.visible and _alpha(box) > SEEN_ALPHA:
@@ -197,6 +196,11 @@ func _standing_words() -> Array:
 	var chip = hud.card_nodes()["radio chip"]
 	if chip != null and not chip.swollen() and _alpha(chip) > SEEN_ALPHA:
 		out.append({"name": "radio chip", "rect": _screen_rect(chip)})
+	for name in GAUGES:
+		var gauge: Control = hud.card_nodes()[name]
+		if _alpha(gauge) > SEEN_ALPHA:
+			_seen[name] = true
+			out.append({"name": name, "rect": _screen_rect(gauge)})
 	return out
 
 
@@ -224,6 +228,8 @@ func _plant() -> void:
 	if T.plant_active("--plant-on-ball") and hud.toast_on_screen() != "":
 		var ball := _ball_rect()
 		column.position += ball.get_center() - _screen_rect(plate).get_center()
+	if T.plant_active("--plant-on-count") and hud.toast_on_screen() != "":
+		column.position += _screen_rect(hud.card_nodes()["count"]).get_center() - _screen_rect(plate).get_center()
 
 
 func _look(moment: String) -> void:
@@ -231,8 +237,9 @@ func _look(moment: String) -> void:
 	_frames += 1
 	var cards := _cards()
 	var screen := Rect2(Vector2.ZERO, root.get_visible_rect().size).grow(1.0)
-	if cards.size() > 1:
-		_note("two", moment, str(cards.map(func(c): return c["name"])))
+	var single := cards.filter(func(c): return c["name"] != BOUGHT)
+	if single.size() > 1:
+		_note("two", moment, str(single.map(func(c): return c["name"])))
 	var ball := _ball_rect()
 	for i in cards.size():
 		var card: Dictionary = cards[i]
@@ -444,16 +451,12 @@ func _check_empty_boxes() -> void:
 	hud.pickup_lines.lines.clear()
 	shop.bubble.stand_down()
 	shop.armed = false
-	_crew.queue_free()
-	_crew = StageCard.new()
-	_game.add_child(_crew)
 	await _settle()
 	var message: Control = hud.card_nodes()["message"]
 	var banner = _game.presentation.banner
 	var raises := {
 		"message": [func(): hud.toast("  "), func(): return message.is_visible_in_tree() and hud.toast_on_screen().strip_edges() == ""],
 		"crew line": [func(): shop.bubble.bark({"text": ""}, "shop_bought"), func(): return shop.bubble.is_visible_in_tree() and shop.bubble.text.strip_edges() == ""],
-		"world crew card": [func(): _crew.enqueue({"speaker": "Moss", "line": " ", "duration_s": 2.0}), func(): return not _crew.card_rects().is_empty()],
 		"find banner": [func(): banner.show_discovery("", "part", "", "Found", "blank"), func(): return banner.has_queued("blank")],
 		"pickup names": [func(): hud.pickup_lines.show_line(" ", Color.WHITE, 0, 2.0), func(): return hud.pickup_lines.lines.any(func(entry: Array): return String(entry[0]).strip_edges() == "")],
 	}
@@ -471,7 +474,7 @@ func _check_empty_boxes() -> void:
 
 	# The opening crew ticket folds: its plate leaves with its words.
 	var line := Label.new()
-	line.text = "His boots are here."
+	line.text = "Boots are here. They aren’t."
 	var ticket := CrewTicket.new(line, 424.0, 64.0)
 	var blank := CrewTicket.new(Label.new(), 424.0, 64.0)
 	root.add_child(ticket)
@@ -598,8 +601,8 @@ func _watch(moment: String, seconds := WATCH_S) -> void:
 		await _last.ran
 		left -= maxf(_game.get_process_delta_time(), 1.0 / 240.0)
 		frame += 1
-		if _crew != null:
-			_crew.step(_game.get_process_delta_time())
+		if frame % 60 == 1:
+			_game.run.add_cogs(1)
 		if T.plant_active("--plant-stop") and frame == 20:
 			paused = true
 		_look(moment)
@@ -683,6 +686,7 @@ func _run() -> void:
 
 	_game.hud.clear_toasts()
 	# Whatever the world raised last goes, so the card the player asks for has an empty screen.
+	_game.presentation.banner.dismiss()
 	ClearScreen.cards(_game)
 	_game.radio_deck.turn(1)
 	_look("the player turns the radio dial")
@@ -690,16 +694,11 @@ func _run() -> void:
 	_everything()
 	await _watch("everything lands on an open radio card")
 
-	# A crew card a world raises on arrival, then a forge within reach: each takes its turn.
+	# Everything lands while a forge is within reach: each takes its turn.
 	flourish.stop_all()
 	_game.radio_deck.dial.fold()
 	ClearScreen.now(_game)
 	await _settle()
-	_crew = StageCard.new()
-	_game.add_child(_crew)
-	_crew.enqueue(LoreRows.world_two_cold_open("headframe"))
-	_game.hud.toast("A message raised over the crew card")
-	await _watch("a crew card on arrival")
 	_game.get_node("Workshop").armed = true
 	_game.run.add_cogs(500)
 	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 8.0)
@@ -727,7 +726,7 @@ func _run() -> void:
 	await _check_job_line_waits()
 	await _check_introductions()
 
-	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "trophy words"]:
+	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "trophy words", "health", "count", "tools"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])
 	_t.check("one card at a time", _faults["two"] == "", _faults["two"])
 	_t.check("nothing is cut off", _faults["cut"] == "", _faults["cut"])

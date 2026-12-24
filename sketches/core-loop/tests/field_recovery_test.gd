@@ -308,14 +308,18 @@ func _open(game, device, payload: Dictionary) -> void:
 		if not _t.check("%s can be opened from below" % device.id, buoy != null):
 			return
 		var camera = game.camera
-		for frame in 12:
+		# A hand keeps the mark on the latch for a moment before it fires, while the sight settles after the turn up.
+		var hold := ceili(0.1 * Engine.physics_ticks_per_second)
+		var steady := 0
+		for frame in 12 + hold:
 			await process_frame
 			var dir: Vector3 = camera.aim_origin().direction_to(buoy.global_position)
 			camera.look(Vector2(0, (camera.pitch - asin(dir.y)) / camera.mouse_sensitivity))
 			await physics_frame
-			if player.kit.aim.get("body") == buoy:
+			steady = steady + 1 if player.kit.aim.get("body") == buoy else 0
+			if steady >= hold:
 				break
-		if not _t.check("%s has a clear shot up to the latch" % device.id, player.kit.aim.get("body") == buoy,
+		if not _t.check("%s has a clear shot up to the latch" % device.id, steady >= hold,
 				"pitch %.1f° from %s to %s, saw %s" % [rad_to_deg(camera.pitch), camera.aim_origin(), buoy.global_position, player.kit.aim.get("body")]):
 			return
 		var tool := Gear.for_world(game.run.world)

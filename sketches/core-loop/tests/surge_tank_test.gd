@@ -4,8 +4,11 @@ extends SceneTree
 # (a) it rests on its slope and on nothing the ball could run into;
 # (b) a chock knocked out, water at its foot or a ball close behind it each let it go, once, with every chock;
 # (c) it runs to the foot of the slope, no faster than a solid may, and bursts there;
-# (d) the ball that catches it knocks it on and keeps its own speed.
+# (d) the ball that catches it knocks it on and keeps its own speed;
+# (e) the Dam's own tank never takes the camera of a ball that rolls by it into its inside.
+# PLANT --plant-slow-tank -> [never inside the tank], a tank that does not hurry for the ball
 
+const T := preload("res://tests/support/t.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
 const Roller := preload("res://src/world/roller.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -14,8 +17,13 @@ const ROW := {"id": "tank", "run": [[0, 0, 5], [0, 120, 10]]}
 const SOLID_MPS := 60.0
 const SLOPE := 0.3
 
+# How far the camera hangs behind the ball and to either side of it, and the lanes past the tank in park_dam.json.
+const CAMERA_BACK_M := 9.0
+const CAMERA_SIDE_M := 3.0
+const LANES := [124, 128, 131, 133, 134, 135, 136, 137]
+
 var tick := 1.0 / Engine.physics_ticks_per_second
-var t := preload("res://tests/support/t.gd").new("surge_tank_test")
+var t := T.new("surge_tank_test")
 
 
 class FakeGround:
@@ -60,10 +68,11 @@ func _initialize() -> void:
 	for by: String in ["chock", "water", "ball"]:
 		_let_go(by)
 	_catch()
+	_pass_by()
 	quit(t.verdict())
 
 
-func _stand() -> Array:
+func _stand(row := ROW) -> Array:
 	facts.clear()
 	var ctx := FakeCtx.new()
 	ctx.events.world_fact.connect(func(kind: String, _at: Vector3) -> void: facts.append(kind))
@@ -73,7 +82,7 @@ func _stand() -> Array:
 	ctx.destructibles = pieces
 	var works := SurgeTank.new()
 	root.add_child(works)
-	works.setup(ctx, ROW, true)
+	works.setup(ctx, row, true)
 	return [works, pieces, ctx]
 
 
@@ -135,3 +144,47 @@ func _catch() -> void:
 	t.check("(d) it goes on faster than the ball", made[0].tank.velocity.z > velocity.z, "%.0f" % made[0].tank.velocity.z)
 	t.eq("(d) and the ball as before", made[2].player.state.velocity, velocity)
 	_drop(made)
+
+
+# Its own long axis is the model's longest side.
+func _half_long(view: Node3D) -> float:
+	var box := AABB()
+	for part: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
+		box = box.merge(part.transform * part.get_aabb())
+	return box.get_longest_axis_size() * 0.5
+
+
+func _pass_by() -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_dam.json"))
+	var row: Dictionary = park.tank_rows[0]
+	for hz: int in [60, 90, 120]:
+		tick = 1.0 / hz
+		var inside := []
+		var loose := 0
+		var nearest := INF
+		for x: float in LANES:
+			for speed: float in [15.0, 22.0, 30.0]:
+				var made := _stand(row)
+				var tank: Roller = made[0].tank
+				var half_long := _half_long(tank.view)
+				made[2].player.state.velocity = Vector3.ZERO if T.plant_active("--plant-slow-tank") else Vector3(0, 0, speed)
+				var worst := INF
+				for i in roundi(110.0 / speed * hz):
+					var z := 175.0 + i * speed * tick
+					made[2].player.at = Vector3(x, made[2].terrain.height(x, z) + 1.0, z)
+					_go(made[0], tick)
+					if tank.phase != Roller.ROLLING and tank.phase != Roller.RESTING:
+						continue
+					for side: float in [-CAMERA_SIDE_M, 0.0, CAMERA_SIDE_M]:
+						var off: Vector3 = Vector3(x + side, tank.at.y, z - CAMERA_BACK_M) - tank.at
+						var out := absf(off.dot(tank.axle)) - half_long
+						worst = minf(worst, maxf(out, absf(off.dot(tank.axle.cross(Vector3.UP))) - tank.radius))
+				nearest = minf(nearest, worst)
+				loose += int(facts.has("surge_loose"))
+				if worst < 0.0:
+					inside.append("x %d at %d m/s: %.1f m deep" % [x, speed, -worst])
+				_drop(made)
+		print("(e) %d Hz: nearest %.1f m outside" % [hz, nearest])
+		t.eq("(e) %d Hz: the camera is never inside the tank" % hz, inside, [])
+		t.check("(e) %d Hz: and balls close by still set it off" % hz, loose >= 12, "%d of %d" % [loose, LANES.size() * 3])
+	tick = 1.0 / Engine.physics_ticks_per_second

@@ -812,6 +812,8 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 		_build.recompute(true)
 		run.add_part(String(pair[0]), "gate")
 		run.add_part(String(pair[1]), "gate")
+		# What a hunted pair grows into comes with the next park.
+		_build.grant_evolutions(true)
 		if String((_combat.active_grapple_mutations().get(slot, {}) as Dictionary).get("id", "")) != mid:
 			bad.append([evo, "not_live", _combat.active_grapple_mutations()])
 			continue

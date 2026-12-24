@@ -5,6 +5,7 @@ extends SceneTree
 # PLANT --plant-flip-hit -> [a hit never turns a rolling ball]
 # PLANT --plant-braking-wind -> [the world never brakes a rolling ball]
 # PLANT --plant-line-cut -> [the line stays]
+# PLANT --plant-standing-throw -> [a ball that hardly moves is not thrown]
 
 # Nothing takes the wheel from a rolling ball. Every place the world or an enemy
 # pushes the ball is found in the source and driven for real, against a ball at
@@ -28,6 +29,7 @@ const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Industrial := preload("res://src/world/events/industrial.gd")
 const Natural := preload("res://src/world/events/natural.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
+const HungMachine := preload("res://src/world/hung_machine.gd")
 const World := preload("res://src/world/world.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
 const T := preload("res://tests/support/t.gd")
@@ -70,6 +72,7 @@ const PLACES := {
 	"world/events/industrial.gd:_strike": {"drive": "industrial", "lifts": true},
 	"world/events/natural.gd:_strike_ball": {"drive": "natural", "lifts": true},
 	"world/world.gd:_on_neutral_player_hit": {"drive": "neutral"},
+	"world/hung_machine.gd:_on_died": {"drive": "hung"},
 	"world/fender_run.gd:_strike": {"drive": "drum"},
 }
 
@@ -140,6 +143,30 @@ class WorldDouble extends Node:
 	var ctx
 
 
+# What a machine that hangs needs around it, and a machine that dies when told to.
+class HungBody extends Node3D:
+	signal died(at: Vector3, scrap: int)
+	func hang(_at: Vector3, _lean: Basis, _delta: float) -> void:
+		pass
+	func unhang(_velocity: Vector3) -> void:
+		pass
+
+
+class HungEvents extends RefCounted:
+	signal hung_machine_ended(holder: String, how: String, at: Vector3)
+	signal hung_machine_passed(holder: String)
+
+
+class HungWorld extends RefCounted:
+	var player
+	var spawner = self
+	var events := HungEvents.new()
+	var body: HungBody
+	func spawn_enemy(_kind: String, _at: Vector3) -> Node3D:
+		body = HungBody.new()
+		return body
+
+
 var t := T.new("world_momentum_test")
 var _table := false
 var _world: Node3D
@@ -170,6 +197,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		for place in PLACES:
 			await _measure(String(place), PLACES[place], hz)
+		_hung_throw(hz)
 	Engine.physics_ticks_per_second = original
 	quit(t.verdict())
 
@@ -246,7 +274,7 @@ func _flat(v: Vector3) -> Vector3:
 # the world pushes, level.
 func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 	var ball := _player.ball_position()
-	var context := {"player": _player, "run": Run.new(), "calm": false}
+	var context := {"player": _player, "run": Run.new(), "calm": false, "camera": {"yaw": 0.0}}
 	match kind:
 		"boss":
 			var boss := BossProbe.new()
@@ -328,6 +356,8 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 			probe.ctx = context
 			_made.append(probe)
 			return func(): probe.hit(push * NeutralWorks.SURGE_BALL_TOSS + Vector3.UP * NeutralWorks.SURGE_BALL_LIFT)
+		"hung":
+			return func(): _smash_hung(true, delta)
 		"drum":
 			# The struck drum stands on the far side of the push. A second one far off keeps the field from paying.
 			var drums := FenderRun.new()
@@ -336,6 +366,53 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 			_made.append(drums)
 			return func(): drums.step(delta, _player.ball_position(), _player.state.velocity)
 	return Callable()
+
+
+# The ball ends a machine that hangs a step ahead of it: on the line it reels itself in by, or with no line at all.
+func _smash_hung(reeled: bool, delta: float) -> void:
+	var around := HungWorld.new()
+	around.player = _player
+	var machine := HungMachine.new(around, "rake", "chaser")
+	var at := _player.ball_position() + Vector3.UP * 2.0
+	machine.hold(at, Basis.IDENTITY, delta)
+	var kit = _player.kit
+	var was := [kit.hooked, kit.anchor_body, kit.smash_left]
+	if reeled:
+		kit.hooked = true
+		kit.anchor_body = around.body
+		kit.smash_left = 1.0
+	machine.hold(at, Basis.IDENTITY, delta)
+	around.body.died.emit(at, 0)
+	kit.hooked = was[0]
+	kit.anchor_body = was[1]
+	kit.smash_left = was[2]
+	around.body.free()
+
+
+# The throw off a smashed machine is the reward for reeling in: along the ball's way, never slower, and nothing to throw
+# where there is no way.
+func _hung_throw(hz: int) -> void:
+	for speed: float in [0.0, 0.01, 0.3, 3.0, 7.0, 14.0, 28.0]:
+		var roll := Vector3.RIGHT.rotated(Vector3.UP, 0.6) * speed
+		var out := []
+		for reeled: bool in [true, false]:
+			_start(roll, true)
+			var before := _flat(_player.state.velocity)
+			_smash_hung(reeled, 1.0 / hz)
+			if T.plant_active("--plant-standing-throw") and reeled:
+				_player.shove(Vector3.BACK * HungMachine.THROW_MPS)
+			out.append([before, _flat(_player.state.velocity)])
+			_end()
+		var was: Vector3 = out[0][0]
+		var now: Vector3 = out[0][1]
+		var at := "%.2f m/s at %d Hz: %s to %s" % [speed, hz, was, now]
+		t.check("a smashed machine never slows the ball", now.length() >= was.length() - 0.001, at)
+		t.check("a smashed machine never turns the ball", was.length() < 0.001 or was.angle_to(now) < 0.01, at)
+		if speed < 1.0:
+			t.check("a ball that hardly moves is not thrown", now.length() <= was.length() * 2.0 + 0.001, at)
+		elif speed >= HungMachine.THROW_MPS:
+			t.check("a rolling ball gets the whole throw", absf(now.length() - was.length() - HungMachine.THROW_MPS) < 0.01, at)
+		t.check("a machine nobody reeled in throws nobody", out[1][0].is_equal_approx(out[1][1]), "%.2f m/s at %d Hz: %s" % [speed, hz, out[1]])
 
 
 # One case: settle, then apply for `ticks` and watch every step. With no kind it

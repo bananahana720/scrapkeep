@@ -972,12 +972,14 @@ def style_kicker(d, kind):
         d.pass_flat(lambda i: C("gravel"))
         return 0
     if kind == "bucket":
+        top = dict(maxslope=0.6)
         for k in range(1, 6):
-            d.bar(d.d1, (-d.wid / 2, lip - k * 2.6), (d.wid / 2, lip - k * 2.6), 0.1, C("joint"), OFF_PAINT)
+            d.bar(d.d1, (-d.wid / 2, lip - k * 2.6), (d.wid / 2, lip - k * 2.6), 0.1, C("joint"), OFF_PAINT, **top)
         for k in range(-3, 4):
-            d.bar(d.d1, (k * 3.0, lip), (k * 2.0, -lip), 0.1, C("joint"), OFF_PAINT)
-        d.chips(d.d2, 120, [C(n) for n in ("concrete", "concrete_lt", "concrete_dk", "wetrock")])
-        d.pass_flat(lambda i: mixc(concrete_color(d, i, (2.6, 3.0)), C("wet"), 0.25 * (1 - min(1, max(0, (i["lz"] + lip) / d.len)))))
+            d.bar(d.d1, (k * 3.0, lip), (k * 2.0, -lip), 0.1, C("joint"), OFF_PAINT, **top)
+        d.chips(d.d2, 120, [C(n) for n in ("concrete", "concrete_lt", "concrete_dk", "wetrock")], maxslope=0.5)
+        wall_col = mixc(C("concrete_dk"), C("wet"), 0.22)
+        d.pass_flat(lambda i: wall_col if i["slope"] > 0.65 else mixc(concrete_color(d, i, (2.6, 3.0)), C("wet"), 0.25 * (1 - min(1, max(0, (i["lz"] + lip) / d.len)))))
         return 0
     d.pebbles(d.d2, 40, [C(n) for n in ("cobble", "cobble2", "gravel2")])
     d.chips(d.d2, 120, [C(n) for n in ("gravel", "gravel2", "cobble2")])
@@ -1101,22 +1103,9 @@ def style_vents(d):
 def style_pipeline(d):
     hl = d.len / 2
     top = dict(maxslope=6.0)
-    d.bar(d.base, (0.0, -hl + 1.0), (0.0, hl - 1.0), 1.5, C("steel"), OFF_PAINT, **top)
-    z = -hl + 4.0
-    while z < hl - 3.0:
-        d.rect(d.base, -0.95, 0.95, z, z + 0.45, C("steel_lt"), OFF_MARK, **top)
-        z += 5.0
-    z = -hl + 9.0
-    while z < hl - 6.0:
-        d.rect(d.d1, -1.5, 1.5, z - 0.5, z + 0.5, C("iron"), OFF_TOP, **top)
-        z += 15.0
     stencil(d, d.d1, "PIPELINE 3", 1.0, -hl + 12.0, 0.2, C("paint"), OFF_PAINT, **top)
-    z = -hl + 3.0
-    while z < hl - 2.0:
-        d.bar(d.d1, (-0.8, z), (0.8, z), 0.08, C("iron"), OFF_MARK, **top)
-        z += 2.5
-    d.chips(d.d2, 120, [C(n) for n in ("concrete", "concrete_dk", "stone", "steel")], maxslope=2.0)
-    d.pass_flat(lambda i: concrete_color(d, i, (6.0, 2.0), "concrete_dk" if abs(i["lx"]) < 1.0 else "concrete", 0.05))
+    d.chips(d.d2, 90, [C("concrete"), C("concrete_lt")], rmin=0.10, rmax=0.22, maxslope=2.0)
+    d.pass_flat(lambda i: concrete_color(d, i, (6.0, 4.0), "concrete", 0.04))
     return 0
 
 
@@ -1312,7 +1301,7 @@ EXTRA_ROWS = {"eye_mouth": {"id": "eye_mouth", "element": "elevated_line", "land
                             "size": [20, 0, 30], "yaw_deg": 180, "verb": "roll", "ride_fact": "layer_mind_quote_spillway", "home": "",
                             "recipe": "dam_eye_mouth", "fit": "drape", "stamp": "plateau", "hole": False, "budget": "landform", "routes": [], "fragment": ""}}
 # Metres a skin runs on past its row's far end, to meet the next row's skin where the two rows leave a gap.
-REACH = {"intake_deck": 1.0}
+REACH = {"intake_deck": 1.0, "outlet_bucket": -2.0}
 # The start deck's back corner: where its haunch is measured from, the turns from north it spans, and how high it stands.
 CORNER_EYE = (140.0, -474.0)
 CORNER_TURNS = (-5.0, 95.0)
@@ -1395,7 +1384,7 @@ def build_corner(d, extra):
     return {"haunch_over_rock_m": round(worst, 2)}
 
 
-def lump(out, rng, centre, size, color):
+def lump(out, rng, centre, size, color, col=None):
     pts = []
     for i in (-1, 1):
         for j in (-1, 1):
@@ -1403,6 +1392,75 @@ def lump(out, rng, centre, size, color):
                 pts.append(tuple(centre[a] + (i, j, k)[a] * size[a] / 2 * rng.uniform(0.75, 1.1) for a in range(3)))
     faces = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
     convex_solid(out, "enamel", pts, faces, color)
+    if col is not None:
+        convex_solid(col, "col", pts, faces, color)
+
+
+_ICO_PHI = (1.0 + math.sqrt(5.0)) * 0.5
+_ICO_RAW = [
+    (-1.0, _ICO_PHI, 0.0), (1.0, _ICO_PHI, 0.0), (-1.0, -_ICO_PHI, 0.0), (1.0, -_ICO_PHI, 0.0),
+    (0.0, -1.0, _ICO_PHI), (0.0, 1.0, _ICO_PHI), (0.0, -1.0, -_ICO_PHI), (0.0, 1.0, -_ICO_PHI),
+    (_ICO_PHI, 0.0, -1.0), (_ICO_PHI, 0.0, 1.0), (-_ICO_PHI, 0.0, -1.0), (-_ICO_PHI, 0.0, 1.0),
+]
+_ICO_VERTS = [tuple(v / math.sqrt(1.0 + _ICO_PHI * _ICO_PHI) for v in p) for p in _ICO_RAW]
+_ICO_FACES = [
+    (0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11),
+    (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+    (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9),
+    (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1),
+]
+
+
+def _rot_axis(v, axis, angle):
+    """Rodrigues rotation of vector v around unit axis by angle radians."""
+    c, s = math.cos(angle), math.sin(angle)
+    dot = v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2]
+    cx = axis[1] * v[2] - axis[2] * v[1]
+    cy = axis[2] * v[0] - axis[0] * v[2]
+    cz = axis[0] * v[1] - axis[1] * v[0]
+    return (
+        v[0] * c + cx * s + axis[0] * dot * (1.0 - c),
+        v[1] * c + cy * s + axis[1] * dot * (1.0 - c),
+        v[2] * c + cz * s + axis[2] * dot * (1.0 - c),
+    )
+
+
+def fallen_boulder_world(rng, x, z, ytop_of, size, side, clear_x=6.05):
+    """Returns (world_verts, faces) for a broken, tilted, sunken 12-vertex rock boulder (>8 verts).
+    - Tilted 10-25 deg around a random horizontal axis plus random yaw.
+    - Sunk 1/3 to 1/2 of its true tilted height below the lowest surface point beneath it.
+    - Strictly keeps every vertex outside |x| >= clear_x on its flank."""
+    yaw = rng.uniform(0.0, TAU)
+    tilt = math.radians(rng.uniform(10.0, 25.0))
+    phi = rng.uniform(0.0, TAU)
+    tilt_axis = (math.cos(phi), 0.0, math.sin(phi))
+    pts = []
+    for vx, vy, vz in _ICO_VERTS:
+        k = rng.uniform(0.76, 1.18)
+        px = vx * size[0] * 0.5 * k
+        py = vy * size[1] * 0.5 * k
+        pz = vz * size[2] * 0.5 * k
+        # Slight uneven break on top/bottom facets so stones do not read as symmetrical eggs or sawn slabs.
+        if py > size[1] * 0.18:
+            py *= rng.uniform(0.78, 0.96)
+        p = _rot_axis((px, py, pz), (0.0, 1.0, 0.0), yaw)
+        p = _rot_axis(p, tilt_axis, tilt)
+        pts.append(p)
+    xs_rel = [p[0] for p in pts]
+    cx = x
+    if side < 0 and cx + max(xs_rel) > -clear_x:
+        cx = -clear_x - max(xs_rel)
+    elif side > 0 and cx + min(xs_rel) < clear_x:
+        cx = clear_x - min(xs_rel)
+    min_y = min(p[1] for p in pts)
+    max_y = max(p[1] for p in pts)
+    h = max_y - min_y
+    sink_frac = rng.uniform(0.33, 0.45)
+    # Seat relative to the arch height under the boulder's centre so 1/3-1/2 sits embedded while remaining readable.
+    y_support = ytop_of(cx)
+    cy = y_support - sink_frac * h - min_y
+    world_pts = [(cx + p[0], cy + p[1], z + p[2]) for p in pts]
+    return world_pts, _ICO_FACES
 
 
 def loft_world(d, out, col, slot, outline, zf, zb, color_of):
@@ -1484,14 +1542,77 @@ def build_eye(d, rows, extra, lens, col):
     zf0, zb0 = zc - hf, zc + hb
     zf, zb = [zf0] * len(outline), [zb0] * len(outline)
     tones = ["cream", "sand", "red2", "cream2", "red", "sand2"]
-    loft_world(d, extra, col, "enamel", outline, zf, zb, arch_color_fn(d, tones))
+    def eye_color(face, quad):
+        base = arch_color_fn(d, tones)(face, quad)
+        # Warm the downward soffit slightly so it reads as shadowed sandstone instead of a pitch-black void.
+        if face == "wall":
+            xs = [p[0] for p in quad]
+            ys = [p[1] for p in quad]
+            if max(abs(x) for x in xs) < span + 0.5 and max(ys) < apex + 0.5:
+                return mixc(base, C("sand"), 0.25)
+        return base
+    loft_world(d, extra, col, "enamel", outline, zf, zb, eye_color)
+    # Close the dark underside edge along the front and back soffit rims with one continuous beveled sandstone lip per side.
+    lip_col = mixc(C("sand"), C("cream3"), 0.4)
+    for z_edge, sgn in ((zf0, -1.0), (zb0, 1.0)):
+        zin = z_edge - sgn * 0.6
+        zout = z_edge + sgn * 0.25
+        rings = []
+        for x, y in soff:
+            # Ordered around the cross-section: (in, low), (out, low), (out, high), (in, high)
+            if sgn > 0:
+                sec = [(x, y - 0.12, zin), (x, y - 0.12, zout), (x, y + 0.85, zout), (x, y + 0.85, zin)]
+            else:
+                sec = [(x, y - 0.12, zout), (x, y - 0.12, zin), (x, y + 0.85, zin), (x, y + 0.85, zout)]
+            rings.append([node_local(d, p) for p in sec])
+        for k in range(len(rings) - 1):
+            r0, r1 = rings[k], rings[k + 1]
+            col_k = tint(lip_col, 0.94 + 0.08 * hn(d.id, "eyelip", k, int(sgn)))
+            for s in range(4):
+                sn = (s + 1) % 4
+                quad = [r0[s], r0[sn], r1[sn], r1[s]]
+                extra.add("enamel", quad, col_k, up=False)
+                col.add("col", quad, col_k, up=False)
+        for end_ring, flip in ((rings[0], True), (rings[-1], False)):
+            cap_q = list(reversed(end_ring)) if flip else list(end_ring)
+            extra.add("enamel", cap_q, lip_col, up=False)
+            col.add("col", cap_q, lip_col, up=False)
     top_xs = [p[0] for p in top_poly]
     top_ys = [p[1] for p in top_poly]
-    for k in range(18):
-        x = -leg_out + 2.0 + (2 * leg_out - 4.0) * rng.random()
-        ytop = float(np.interp(x, top_xs, top_ys))
-        lump(extra, rng, node_local(d, (x, ytop - 0.4, zc + rng.uniform(-fin_half, fin_half))), (rng.uniform(2.0, 4.5), rng.uniform(1.2, 2.6), rng.uniform(2.5, 5.0)),
-             tint(C(rng.choice(tones)), rng.uniform(0.85, 1.05)))
+
+    def ytop_of(wx):
+        return float(np.interp(wx, top_xs, top_ys))
+
+    # Fallen boulder groups on BOTH flanks only (2-3 asymmetric groups per flank with clear gaps);
+    # each group mixes 1 large boulder with 2-3 small ones, tilted 10-25 deg, sunk 1/3-1/2, 12 verts (>8).
+    # Strictly >= 12 m clear across the middle (|x| >= 6.0); solid shape copies drawn vertices identically.
+    flank_groups = {
+        -1.0: [(11.5, -4.0), (24.5, 4.5), (38.5, -2.5)],
+        1.0: [(12.5, 4.5), (27.5, -4.0), (41.0, 2.5)],
+    }
+    for side in (-1.0, 1.0):
+        for gdist, gz in flank_groups[side]:
+            gx = side * (gdist + rng.uniform(-1.0, 1.0))
+            gz = max(-fin_half + 3.0, min(fin_half - 3.0, gz + rng.uniform(-1.2, 1.2)))
+            large_sz = (rng.uniform(5.2, 6.8), rng.uniform(3.2, 4.4), rng.uniform(4.4, 6.0))
+            w_pts, faces = fallen_boulder_world(rng, gx, zc + gz, ytop_of, large_sz, side, clear_x=6.05)
+            l_pts = [node_local(d, p) for p in w_pts]
+            b_col = tint(C(rng.choice(tones)), rng.uniform(0.84, 1.04))
+            convex_solid(extra, "enamel", l_pts, faces, b_col)
+            convex_solid(col, "col", l_pts, faces, b_col)
+            n_small = rng.choice((2, 3))
+            a0 = rng.uniform(0.0, TAU)
+            for j in range(n_small):
+                ang = a0 + j * (TAU / n_small) + rng.uniform(-0.45, 0.45)
+                rad = rng.uniform(3.4, 5.2)
+                sx_pos = gx + math.cos(ang) * rad
+                sz_pos = max(-fin_half + 1.8, min(fin_half - 1.8, gz + math.sin(ang) * rad))
+                small_sz = (rng.uniform(1.6, 2.6), rng.uniform(1.1, 1.8), rng.uniform(1.5, 2.5))
+                sw_pts, s_faces = fallen_boulder_world(rng, sx_pos, zc + sz_pos, ytop_of, small_sz, side, clear_x=6.05)
+                sl_pts = [node_local(d, p) for p in sw_pts]
+                s_col = tint(C(rng.choice(tones)), rng.uniform(0.82, 1.06))
+                convex_solid(extra, "enamel", sl_pts, s_faces, s_col)
+                convex_solid(col, "col", sl_pts, s_faces, s_col)
     rim = [(x, y - 2.4) for x, y in ext]
     for k in range(1, len(rim) - 1):
         x, y = rim[k]
@@ -1810,6 +1931,120 @@ def load_rows():
     return {r["id"]: r for r in park["park_rows"]}
 
 
+SKIRTED = ("pipeline_bridge", "outlet_bucket")
+
+
+def add_perimeter_skirt(d, out, depth=1.2, tone="concrete_dk"):
+    """A vertical concrete skirt diving `depth` m below ground along every outer boundary edge of d.facets,
+    sealing jagged drape edges into the terrain without lifting the rolling surface or touching d.base."""
+    from collections import Counter
+
+    def q2(p):
+        return (round(p[0], 3), round(p[1], 3))
+
+    edge_count = Counter()
+    edge_meta = {}
+    for poly, _ in d.facets:
+        c = centroid(poly)
+        n = len(poly)
+        for k in range(n):
+            a, b = poly[k], poly[(k + 1) % n]
+            key = tuple(sorted((q2(a), q2(b))))
+            edge_count[key] += 1
+            edge_meta[key] = (a, b, c)
+    base_col = C(tone)
+    for key, cnt in edge_count.items():
+        if cnt != 1:
+            continue
+        a, b, c = edge_meta[key]
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dx, dz)
+        if ln < 1e-4:
+            continue
+        # Skip edges sitting on the cut-back south face of outlet_bucket, where dam_outlet_bucket_wall closes the deck.
+        if d.id == "outlet_bucket":
+            lax, laz = d.fr.local(a[0], a[1])
+            lbx, lbz = d.fr.local(b[0], b[1])
+            if laz >= 5.95 and lbz >= 5.95:
+                continue
+        # Outward normal in XZ: pick sign pointing away from the adjacent facet's centroid.
+        mx, mz = 0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])
+        nx, nz = -dz, dx
+        if nx * (c[0] - mx) + nz * (c[1] - mz) > 0:
+            a, b = b, a
+            dx, dz = b[0] - a[0], b[1] - a[1]
+        # Build quad whose geometric normal (e1 x e2) points horizontally along (-dz, 0, dx) in world space.
+        # Godots (+Y up): if p0=a_top, p1=b_top, p2=b_bot, p3=a_bot:
+        # e1 = b_top - a_top = (dx, dy, dz), e2 = b_bot - b_top = (0, -H, 0)
+        # e1 x e2 = (H*dz, 0, -H*dx) -> wait: (-dz, dx) is opposite, so flip order!
+        p0 = node_local(d, (a[0], a[2] + OFF_BASE, a[1]))
+        p1 = node_local(d, (b[0], b[2] + OFF_BASE, b[1]))
+        p2 = node_local(d, (b[0], b[2] - depth, b[1]))
+        p3 = node_local(d, (a[0], a[2] - depth, a[1]))
+        col = tint(base_col, 0.90 + 0.14 * hn(d.id, "skirt", key[0][0], key[0][1]))
+        out.add("enamel", [p0, p3, p2, p1], col, up=False)
+
+
+def add_outlet_bucket_wall(d, wall, col, lz_start=5.6, lz_crest=7.64, lz_wall=10.3, foot_y=-1.25):
+    """Straight concrete south abutment wall + seamless level deck extension replacing the zigzag drape past lz=6.0.
+    Continues the exact 0.2500 m/m ramp slope from lz=5.6 (y=3.40) through lz=6.0 (y=3.50) to lz=7.64 (y=3.91,
+    clearing the 3.88 m terrain peak at lz=7.5), runs level to the straight face at lz=10.3 (0.2 m past the 10.1 m
+    terrain toe), and drops vertically to foot_y (-1.25 m) with closed cheek walls on both sides. Identical vertices
+    go into `wall` and `col`."""
+    hw = d.wid / 2.0
+    y0 = d.fr.y0
+    # Exact 0.2500 m/m continuation of outlet_bucket_ramp: 0.000 deg bend at lz=5.6..6.0.
+    y_start = 3.40
+    y_top = 3.91
+    y_band = 0.65
+    y_bot = foot_y
+
+    def pt(lx, wy, lz):
+        return (lx, wy - y0, lz)
+
+    def emit_quad(a, b, c, dd, color):
+        wall.add("enamel", [a, b, c, dd], color, up=False)
+        col.add("col", [a, b, c, dd], color, up=False)
+
+    # 6 poured-concrete bays (4 m wide across [-12, 12]), outward winding verified for Godot (+Y up, +Z south).
+    xs = [-hw + k * (2.0 * hw / 6.0) for k in range(7)]
+    for k in range(6):
+        x0, x1 = xs[k], xs[k + 1]
+        tone_k = tint(C("concrete" if k % 2 == 0 else "concrete2"), 0.94 + 0.08 * hn(d.id, "bwall", k))
+        deck_k = tint(C("concrete_lt" if k % 2 == 0 else "concrete"), 0.93 + 0.07 * hn(d.id, "bdeck", k))
+        foot_k = tint(mixc(C("concrete_dk"), C("wet"), 0.14), 0.95 + 0.06 * hn(d.id, "bfoot", k))
+        # Deck slope continuity strip (lz 6.0 -> 7.6): normal up-and-north.
+        emit_quad(pt(x0, y_start, lz_start), pt(x0, y_top, lz_crest), pt(x1, y_top, lz_crest), pt(x1, y_start, lz_start), deck_k)
+        # Level deck strip (lz 7.6 -> 10.3): normal +Y.
+        emit_quad(pt(x0, y_top, lz_crest), pt(x0, y_top, lz_wall), pt(x1, y_top, lz_wall), pt(x1, y_top, lz_crest), deck_k)
+        # Straight vertical south face (lz = 10.3): upper weathered course + darker damp lower band, normal +Z.
+        emit_quad(pt(x0, y_top, lz_wall), pt(x0, y_band, lz_wall), pt(x1, y_band, lz_wall), pt(x1, y_top, lz_wall), tone_k)
+        emit_quad(pt(x0, y_band, lz_wall), pt(x0, y_bot, lz_wall), pt(x1, y_bot, lz_wall), pt(x1, y_band, lz_wall), foot_k)
+        # Closed north back face (lz = 6.0): normal -Z (keeps volume watertight and manifold).
+        emit_quad(pt(x1, y_start, lz_start), pt(x1, y_band, lz_start), pt(x0, y_band, lz_start), pt(x0, y_start, lz_start), tone_k)
+        emit_quad(pt(x1, y_band, lz_start), pt(x1, y_bot, lz_start), pt(x0, y_bot, lz_start), pt(x0, y_band, lz_start), foot_k)
+        # Underside closure at y_bot: normal -Y.
+        emit_quad(pt(x0, y_bot, lz_wall), pt(x0, y_bot, lz_start), pt(x1, y_bot, lz_start), pt(x1, y_bot, lz_wall), foot_k)
+
+    # Closed west (-hw) and east (+hw) cheek walls split cleanly into slope + flat sections, bottom at y_bot.
+    for side in (-1.0, 1.0):
+        x = side * hw
+        w_col = tint(C("concrete"), 0.92 + 0.06 * hn(d.id, "bcheek", int(side)))
+        wf_col = tint(mixc(C("concrete_dk"), C("wet"), 0.14), 0.96)
+        if side < 0:
+            # Normal -X.
+            emit_quad(pt(x, y_start, lz_start), pt(x, y_band, lz_start), pt(x, y_band, lz_crest), pt(x, y_top, lz_crest), w_col)
+            emit_quad(pt(x, y_top, lz_crest), pt(x, y_band, lz_crest), pt(x, y_band, lz_wall), pt(x, y_top, lz_wall), w_col)
+            emit_quad(pt(x, y_band, lz_start), pt(x, y_bot, lz_start), pt(x, y_bot, lz_crest), pt(x, y_band, lz_crest), wf_col)
+            emit_quad(pt(x, y_band, lz_crest), pt(x, y_bot, lz_crest), pt(x, y_bot, lz_wall), pt(x, y_band, lz_wall), wf_col)
+        else:
+            # Normal +X.
+            emit_quad(pt(x, y_top, lz_crest), pt(x, y_band, lz_crest), pt(x, y_band, lz_start), pt(x, y_start, lz_start), w_col)
+            emit_quad(pt(x, y_top, lz_wall), pt(x, y_band, lz_wall), pt(x, y_band, lz_crest), pt(x, y_top, lz_crest), w_col)
+            emit_quad(pt(x, y_band, lz_crest), pt(x, y_bot, lz_crest), pt(x, y_bot, lz_start), pt(x, y_band, lz_start), wf_col)
+            emit_quad(pt(x, y_band, lz_wall), pt(x, y_bot, lz_wall), pt(x, y_bot, lz_crest), pt(x, y_band, lz_crest), wf_col)
+
+
 def build_row(rid, rows, ground):
     """Everything one `dam_<rid>` recipe holds: the dresser, the exception parts and the notes."""
     row = rows[rid]
@@ -1817,6 +2052,7 @@ def build_row(rid, rows, ground):
     cls = "park_large" if large else "landform"
     cap = BUDGETS[cls]["tris"]
     extra, lens, col = Out(cap), Out(cap), Out(cap)
+    wall = Out(cap)
     order = [r for r in rows if r in STYLES]
     d = Dress(row, ground, cap, covered=covered_by(rid, rows, order))
     notes = {}
@@ -1830,8 +2066,13 @@ def build_row(rid, rows, ground):
     elif rid == "intake_deck":
         notes.update(build_corner(d, extra))
         d.base.cap = cap - extra.tris()
+    elif rid == "outlet_bucket":
+        add_outlet_bucket_wall(d, wall, col)
+        d.base.cap = cap - wall.tris() - col.tris()
     STYLES[rid](d)
-    return d, extra, lens, col, cls, notes
+    if rid in SKIRTED:
+        add_perimeter_skirt(d, extra)
+    return d, extra, lens, col, wall, cls, notes
 
 
 def check_flush(d, rid):
@@ -1869,15 +2110,19 @@ def build(rid, out_dir, rows, ground, count_only=False):
         has_col = False
         notes = {}
     else:
-        d, extra, lens, col, cls, notes = build_row(rid, rows, ground)
+        d, extra, lens, col, wall, cls, notes = build_row(rid, rows, ground)
         flush = check_flush(d, rid)
-        base_total = d.base.tris() + extra.tris() + lens.tris() + col.tris()
+        base_total = d.base.tris() + extra.tris() + lens.tris() + wall.tris() + col.tris()
         assert base_total <= BUDGETS[cls]["tris"], (rid, "base over class", base_total, cls)
-        info = {"counts": {"base": d.base.tris() + extra.tris() + lens.tris(), "col": col.tris(), "detail1": d.d1.tris(), "detail2": d.d2.tris()},
+        info = {"counts": {"base": d.base.tris() + extra.tris() + lens.tris() + wall.tris(), "col": col.tris(), "detail1": d.d1.tris(), "detail2": d.d2.tris()},
                 "cls": cls, "flush": flush}
         has_col = rid in HAS_COL
         if has_col:
             base_nodes = [(name, [d.base], True), (name + "_arch", [extra, lens], True), (name + "-col", [col], False)]
+        elif rid == "outlet_bucket":
+            base_nodes = [(name, [d.base], True), (name + "_skirt", [extra], True), (name + "_wall", [wall], True), (name + "_wall-col", [col], False)]
+        elif rid in SKIRTED:
+            base_nodes = [(name, [d.base], True), (name + "_skirt", [extra], True)]
         else:
             base_nodes = [(name, [d.base], True)] + ([(name + "_haunch", [extra], True)] if extra.tris() else [])
         shells = (d.d1, d.d2)
@@ -1925,6 +2170,12 @@ def registry_rows(results):
             if fname == name and name == "dam_intake_deck":
                 row["exception"] = {"draws": 2}
                 row["exception_why"] = "The deck's drape and the haunch in its back corner are two primitives, so the drape's flush contract reads without the haunch; the landform class allows one draw."
+            if fname == name and name == "dam_outlet_bucket":
+                row["exception"] = {"draws": 4}
+                row["exception_why"] = "The drape, its perimeter skirt on the north/side edges, the straight concrete south abutment wall with its deck extension, and the wall's -col trimesh are four primitives; the landform class allows one draw."
+            elif fname == name and name[4:] in SKIRTED:
+                row["exception"] = {"draws": 2}
+                row["exception_why"] = "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw."
             if fname == name and name == "dam_spillway_tunnel":
                 row["exception"] = {"draws": 3}
                 row["exception_why"] = "The concrete chute drape, the portal headwall arch and its -col trimesh are three primitives; the park_large class allows two."

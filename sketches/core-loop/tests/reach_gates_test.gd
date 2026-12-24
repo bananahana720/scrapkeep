@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Gates := preload("res://src/build/reward_gates.gd")
 
 # Break the Warden at 16 positions, then repeat without authored slots as a control.
 # A fixed gate must also accept the ball returning from the far bank.
@@ -182,8 +183,14 @@ func _run_past() -> bool:
 				_t.check("past the row the offer is published once", _offered == 1 and offers.size() == (3 if _hotwire_waiting() else 2),
 					"reward_offered fired %d times in %d ticks with the ball at %s; %d offers standing" % [_offered, PAST_TICKS, PAST_ROW, offers.size()])
 				_game.ctx.build.gates.chosen.connect(func(id: String): _chosen.append(id))
+				_past_left = ceili(Gates.READY_S * Engine.physics_ticks_per_second) + 2
 				_step = 4
 		4:
+			# A gate takes only once it has stood in sight, from a ball that was outside its mouth by then.
+			_past_left -= 1
+			if _past_left > 0:
+				_park(PAST_ROW)
+				return false
 			_park(Vector2(_slots[0]["at"].x, _slots[0]["at"].y + 2.0))
 			_step = 5
 		5:

@@ -1,9 +1,6 @@
 """Park recipe family "anchors": the harpoon anchor posts a `greybox:anchor_field` park row stands up in a lattice.
 
-  anchor_hoodoo_a/_b/_c    sandstone hoodoo: a talus skirt, a column of banded red and cream strata narrowing to a waist,
-                           and a darker caprock on top. a: upright, six bands, broad cap; b: leaning, eight thin bands,
-                           tilted cap; c: squat waist high up, five thick bands, a two-slab cap.
-                           (hoodoo_field, slickrock, butte, spire, mesa_rim)
+  anchor_hoodoo_a/_b/_c    not built here: hoodoo_from_spires.py brings the spires of the rubble kit into this frame.
   anchor_basalt_a/_b/_c    dark basalt lava pillars: hexagonal columns, each with a cooled crust lip at its top and drips
                            hanging down its faces, and a faint warm glow band (vertex colour only) just above the ground.
                            a: a cluster of five; b: one leaning pillar with two stubs; c: six columns stepping up.
@@ -23,14 +20,14 @@
 Soft toy (Andrew, 18 Oct): polish.enable below opts the kit into tools/blender/POLISH.md. Each convex piece is bevelled on its
 hard edges (a few cm to 0.2 m, never more than a quarter of the piece's thinnest side) and smooth shaded; edges past a
 per-piece crease angle stay hard (hex basalt corners, timber and strap corners keep a crisp bevelled edge). Round profiles
-carry 8 to 24 sides (hoodoo 12 to 14, cairn 12 to 16, saguaro 22 sides with 11 ribs, the small rings 12 segments of 4), and the AO and edge-wear bake
+carry 8 to 24 sides (cairn 12 to 16, saguaro 22 sides with 11 ribs, the small rings 12 segments of 4), and the AO and edge-wear bake
 multiplies the `enamel` vertex colour. The bake runs on the render mesh before the `-col` box is attached, so the box
 casts no occlusion and gets no UV. The render mesh carries a zeroed TEXCOORD_0 and the `Bake` UV map (TEXCOORD_1); the
 loader ignores UVs. Whether normals stay right under the loader's Y stretch is NOT verified here: it depends on how the
 MultiMesh path of Godot's scene shader builds the normal matrix (no engine shader source was available to read), so check
 the shading of a strongly stretched post on screen before trusting it.
 
-Open joints: the strata bands (hoodoo) and the cairn stones sit on the piece below with their bottom ring overhanging its
+Open joints: the cairn stones sit on the piece below with their bottom ring overhanging its
 bevelled top, so each band or stone after the first gets a flat, unbevelled bottom cap (`Surface.floor`, one n-gon facing
 down, its own piece so the bevel never rounds that hidden rim). No player sees through a joint from under a ledge, and
 check_recipe asserts every joint is either floored or inside its support.
@@ -94,12 +91,8 @@ DETAIL_VERTS = 8000
 IDENTITY_Y = TOP - 2.0
 
 RED = ("a65f43", "9b513a", "6a3626")
-REDS = [RED, ("b3694a", "a85b3e", "78432d"), ("86513c", "7a4733", "52301f")]
 CREAM = ("e6d9b8", "d2c5a5", "a39373")
-CREAMS = [CREAM, ("ead8b4", "dac9a6", "a99a78")]
 SANDTOP = ("d0b88c", "c6a274", "8a6c48")
-CAPROCK = ("6e5c48", "5a4a3a", "3a3027")
-CAPROCK2 = ("5e5040", "4a3e32", "2b241d")
 VARNISH = ("3a3027", "3a3027", "2b241d")
 BASALT = ("3b3f3c", "2c302e", "1f2321")
 BASALT2 = ("464340", "363432", "242220")
@@ -447,77 +440,6 @@ def inside_by(ring, poly, margin):
             if d < margin - 1e-6:
                 return False
     return True
-
-
-def lerp_profile(profile, y):
-    """Piecewise-linear radius along y from a [(y, r)] list."""
-    if y <= profile[0][0]:
-        return profile[0][1]
-    for (ya, ra), (yb, rb) in zip(profile, profile[1:]):
-        if y <= yb:
-            return ra + (rb - ra) * (y - ya) / (yb - ya)
-    return profile[-1][1]
-
-
-HOODOO = {
-    "a": {"sides": 14, "bands": 6, "profile": [(.3, 3.05), (2.4, 2.55), (5.2, 1.4), (6.6, 1.7), (7.4, 2.05)], "lean": (0.0, 0.0), "cap_y": 7.4,
-          "cap": [(2.95, 3.25, 1.0), (2.75, 2.3, .6)], "tilt": (0.0, 0.0)},
-    "b": {"sides": 12, "bands": 8, "profile": [(.3, 2.7), (3.0, 2.1), (5.6, 1.2), (7.1, 1.5), (7.7, 1.8)], "lean": (.11, .04), "cap_y": 7.7,
-          "cap": [(2.35, 2.6, .8), (2.4, 1.9, .5)], "tilt": (.35, -.15)},
-    "c": {"sides": 14, "bands": 5, "profile": [(.3, 3.3), (2.6, 3.0), (4.6, 2.1), (6.4, 1.3), (7.0, 1.6)], "lean": (-.04, .05), "cap_y": 7.0,
-          "cap": [(2.6, 2.75, .9), (1.9, 2.05, .55), (1.25, .9, .55)], "tilt": (-.2, .3)},
-}
-
-
-def hoodoo(base, variant):
-    p = HOODOO[variant]
-    r = base.rng
-    lean = p["lean"]
-
-    def centre(y):
-        return (lean[0] * (y + SINK), lean[1] * (y + SINK))
-
-    sides = p["sides"]
-    base.look = {"bevel": .1, "sharp": 80.0}
-    base.frustum(-SINK, .4, 3.75, 3.2, 12, SANDTOP, centre(-SINK), centre(.4), phase=r.uniform(0, 1), radii=jitter(r, 12, .05), caps=(False, True))
-    base.look = ROCK_LOOK
-    for k in range(3):
-        a = r.uniform(0, 2 * math.pi)
-        base.rock((math.cos(a) * 3.1, .15, math.sin(a) * 3.1), (r.uniform(.7, 1.1), r.uniform(.5, .8), r.uniform(.7, 1.1)), SANDTOP)
-    y0, y1 = .3, p["cap_y"] + .05
-    n = p["bands"]
-    base.look = {"bevel": .08, "sharp": 80.0}
-    edges = [y0] + sorted(y0 + (y1 - y0) * (k + r.uniform(-.25, .25)) / n for k in range(1, n)) + [y1]
-    for k in range(n):
-        ya, yb = edges[k], edges[k + 1]
-        step = 1.0 + r.uniform(-.06, .07)
-        tone = REDS[k % 3] if k % 2 == 0 else CREAMS[(k // 2) % 2]
-        lo_ring, top_ring = base.frustum(ya, yb, lerp_profile(p["profile"], ya) * step, lerp_profile(p["profile"], yb) * step, sides, tone,
-                                         centre(ya), centre(yb), phase=r.uniform(0, 1), radii=jitter(r, sides, .07), caps=(k == 0, True))
-        if k:
-            base.floor(lo_ring, tone)
-            base.joints.append(("band %d" % k, lo_ring, below_top, .08))
-        below_top = top_ring
-    y = p["cap_y"]
-    total = sum(h for _, _, h in p["cap"])
-    scale = (TOP - y) / total
-    tilt = p["tilt"]
-    base.look = {"bevel": .15, "sharp": 80.0, "segments": 2}
-    cap_top = None
-    for k, (ra, rb, h) in enumerate(p["cap"]):
-        h *= scale
-        ca, cb = centre(y), centre(y + h)
-        off = (tilt[0] * k, tilt[1] * k)
-        tone = CAPROCK if k % 2 == 0 else CAPROCK2
-        lo_ring, top_ring = base.frustum(y, y + h, ra, rb, sides, tone, (ca[0] + off[0], ca[1] + off[1]),
-                                         (cb[0] + off[0] + tilt[0] * .5, cb[1] + off[1] + tilt[1] * .5), phase=r.uniform(0, 1),
-                                         radii=jitter(r, sides, .05), caps=(k == 0, True))
-        if k:
-            if not inside_by(lo_ring, cap_top, .15):
-                base.floor(lo_ring, tone)
-            base.joints.append(("cap slab %d" % k, lo_ring, cap_top, .15))
-        cap_top = top_ring
-        y += h
 
 
 BASALT_COLS = {
@@ -939,7 +861,7 @@ def cairn(base, variant):
     _hanging_ribbon(base, anchor, (tdx, tdz), tail_len, w_top, w_end, thick, LINEN_CREAM, twist=twist)
 
 
-FAMILIES = {"hoodoo": (hoodoo, 1301), "basalt": (basalt, 1311), "timber": (timber, 1321), "saguaro": (saguaro, 1331), "cairn": (cairn, 1341)}
+FAMILIES = {"basalt": (basalt, 1311), "timber": (timber, 1321), "saguaro": (saguaro, 1331), "cairn": (cairn, 1341)}
 RECIPES = {"anchor_%s_%s" % (fam, v): (fn, seed + k, v) for fam, (fn, seed) in FAMILIES.items() for k, v in enumerate("abc")}
 
 

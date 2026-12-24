@@ -76,12 +76,7 @@ func _run() -> void:
 			"%d samples" % row["hit_delay"])
 	t.check("the hit sound plays before the stab", on["hit_index"] >= 0 and on["hit_index"] < on["stab_index"])
 
-	# Once a beat: a second hit on the same beat adds no second stab.
-	audio.cue_log.clear()
-	var enemy := _target()
-	_game.combat.strike(enemy, "ram", 20.0)
-	t.check("a second hit on the same beat adds no second stab", _stabs(audio) == 0)
-	enemy.queue_free()
+	t.eq("a second hit on the same beat adds no second stab", on["stabs"], 1)
 
 	# Every hit on the beat bursts, but never more than three times a second.
 	await _next_beat()
@@ -217,7 +212,8 @@ func _who_gets_two_rings(audio, fx) -> void:
 		enemy.queue_free()
 
 
-# One ram on a fresh sturdy chaser: what it dealt and what the sound and the picture did.
+# One ram on a fresh sturdy chaser: what it dealt and what the sound and the picture did. A second chaser is
+# rammed in the same tick: the band's clock runs on between two frames, so a later hit may be on the next beat.
 func _hit(audio, fx) -> Dictionary:
 	audio._last_start.clear()
 	audio._onbeat_at = -(1 << 40)
@@ -229,8 +225,10 @@ func _hit(audio, fx) -> Dictionary:
 	var at: int = audio.engine.clock
 	_game.combat.strike(enemy, "ram", 20.0)
 	var dealt: float = hp - enemy.hp
+	var second := _target()
+	_game.combat.strike(second, "ram", 20.0)
 	await _frames(1)
-	var row := {"dealt": dealt, "stab": _stabs(audio) > 0, "beat": fx.spawned.get("on_beat", 0) - beats_before,
+	var row := {"dealt": dealt, "stab": _stabs(audio) > 0, "stabs": _stabs(audio), "beat": fx.spawned.get("on_beat", 0) - beats_before,
 		"burst": fx.spawned.get("beat_burst", 0) - bursts_before, "hit_delay": -1, "hit_index": -1, "stab_index": -1}
 	for i in audio.cue_log.size():
 		var cue: Array = audio.cue_log[i]
@@ -239,6 +237,7 @@ func _hit(audio, fx) -> Dictionary:
 			row["hit_delay"] = int(cue[3]) - at
 		if cue[0] == "hit_on_beat" and row["stab_index"] < 0:
 			row["stab_index"] = i
+	second.queue_free()
 	enemy.queue_free()
 	await _frames(1)
 	return row

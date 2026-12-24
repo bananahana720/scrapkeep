@@ -28,6 +28,9 @@ const ROWS := {
 	"warden": "Back off the Warden as its ring fills. Jump any slag it leaves.",
 	"warden_caisson": "He only opens when you come flying out of the lit tube.",
 	"warden_counter": "A staggered Warden charges one counter-pulse. Hit the core, then clear its ring.",
+	"waking_bite": "The mark lies where you are heading. Turn, jump or boost before its bars are full.",
+	"waking_fall": "A slab lands where you are heading. Change your line before its bars are full.",
+	"waking_broom": "Jump the broom as it comes round, or roll fast along with it.",
 	"silt_boil": "Silt boils under a ball circling a fight. Roll through the crew, not round it.",
 }
 

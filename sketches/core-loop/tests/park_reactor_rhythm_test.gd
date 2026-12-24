@@ -17,11 +17,14 @@ func _initialize() -> void:
 # Three lamps, one a second, then the water. The same three rides win whatever the ball weighs.
 func _run() -> void:
 	await _start(Run.HEFT_CLASS_AT[0])
+	await _sees()
 	await _clock()
 	await _three_rides("a small ball")
 	game.free()
 	await physics_frame
 	await _start(Run.HEFT_CLASS_AT[2])
+	await _strikes()
+	await _called()
 	await _dry()
 	await _three_rides("a grown ball")
 	game.free()
@@ -43,9 +46,47 @@ func _start(heft: float) -> void:
 	await physics_frame
 	await physics_frame
 	game.player.reset_to(game.ctx.terrain.drop_point(0, 520, 1.05))
+
+
+# The fight begins with a ball in the yard that sees the Warden: no blow, so nobody calls the water.
+func _sees() -> void:
+	game.camera.snap(Vector3.BACK)
+	for tick in 5 * Engine.physics_ticks_per_second:
+		if game.flow.engaged():
+			break
+		await physics_frame
+	t.check("the fight is on", game.flow.engaged())
+
+
+func _strikes() -> void:
 	game.ctx.spawner.strike(game.flow.warden, "ram", 1.0)
 	await physics_frame
 	t.check("the fight is on", game.flow.engaged())
+
+
+# Whoever goes for the drum is shown the water.
+func _called() -> void:
+	var d = game.flow.warden.mount_driver
+	var hz := Engine.physics_ticks_per_second
+	var waits := 0
+	while not d.sheet_live() and waits < 5 * hz:
+		await physics_frame
+		waits += 1
+	var runs := 0
+	while d.sheet_live() and runs < 20 * hz:
+		await physics_frame
+		runs += 1
+	t.check("a blow on the drum opens the gate after two seconds, for twelve", absf(waits - Count.COUNT / Count.ASKED_PACE * hz) <= 2 and absi(runs - 12 * hz) <= 1, str([waits, runs]))
+	var lit: int = d.count.lamps()
+	var again := []
+	for tick in 12 * hz:
+		if d.sheet_live():
+			break
+		await physics_frame
+		if lit in [1, 2] and d.count.lamps() > lit:
+			again.append(tick)
+		lit = d.count.lamps()
+	t.check("and if nobody uses it, the lamps count once until the next water", again.is_empty() and d.sheet_live(), str(again))
 
 
 # Two whole turns with a ball that does nothing.

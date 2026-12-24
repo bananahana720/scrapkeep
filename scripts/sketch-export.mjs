@@ -23,6 +23,7 @@ import {
   resolveGodotBinary,
   withXdgDataHome,
 } from "./lib/godot-runtime.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
 
 const root = REPO_ROOT;
 const binary = resolveGodotBinary();
@@ -117,6 +118,7 @@ export function parseArgs(argv) {
     else if (arg === "--boss-smoke-only") bossSmokeOnly = true;
     else if (arg === "--self-play") selfPlay = true;
     else if (arg === "--no-archive") archive = false;
+    else if (arg === KEEP_SWITCH) continue;
     else if (arg.startsWith("--stems-from=")) stemsFrom = arg.slice("--stems-from=".length);
     else if (arg === "--stems-from" && i + 1 < argv.length) stemsFrom = argv[++i];
     else throw new Error("unknown argument: " + arg);
@@ -869,6 +871,7 @@ async function winProof(outDir) {
 
 async function playWinProof(base, pack, proof) {
   const state = path.join(base, "state");
+  claimState(state);
   for (const dir of ["data", "config", "cache"])
     await mkdir(path.join(state, dir), { recursive: true });
   const libraryFiles = ["addons", "native"].flatMap((dir) =>
@@ -908,6 +911,7 @@ async function playWinProof(base, pack, proof) {
   const rowsPath = path.join(out, "bots.ndjson");
   const rowsText = existsSync(rowsPath) ? await readFile(rowsPath, "utf8") : "";
   const failures = winProofFailures(botText, bot.status, rowsText);
+  settleState(state, { ok: failures.length === 0, text: botText });
   if (failures.length > 0)
     return {
       ok: false,

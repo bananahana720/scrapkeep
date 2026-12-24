@@ -116,7 +116,7 @@ func _check_callouts() -> void:
 		var maker: String = Synergies.ROWS[key]["maker"]
 		if a == b or not Parts.has(a) or not Parts.has(b) or Parts.maker_of(a) != maker or Parts.maker_of(b) != maker:
 			bad.append("%s callout %s + %s" % [key, a, b])
-		elif not key in Synergies.active(Parts.maker_counts([a, b])):
+		elif not key in Synergies.active(Parts.maker_counts([a, b]), [a, b]):
 			bad.append("%s not woken by its callout" % key)
 		if WordBudget.words_in(String(call.get("words", ""))) != 3:
 			bad.append("%s words '%s'" % [key, call.get("words", "")])
@@ -199,7 +199,8 @@ func _check_cards() -> void:
 		if card["category"] != "build":
 			bad.append("%s category %s" % [card["id"], card["category"]])
 	for card in cards:
-		if card["hint"] != "Two different %s parts" % MakerSets.SETS[card["maker"]]["name"]:
+		var promised := "Two %s parts made for each other" if Synergies.pair_only(card["id"]) else "Two different %s parts"
+		if card["hint"] != promised % MakerSets.SETS[card["maker"]]["name"]:
 			bad.append("%s hint '%s'" % [card["id"], card["hint"]])
 	var storm: Dictionary = cards.filter(func(c): return c["id"] == "storm_lattice")[0]
 	_report("codex trick cards", bad.is_empty() and cards.size() == Synergies.ROWS.size() and callbacks.map(func(c): return c.id) == ["strike", "spare", "turkey"],
@@ -211,16 +212,22 @@ func _check_each_goes_live() -> void:
 	var wrong: Array = []
 	for key in Synergies.ROWS:
 		var pieces := _pieces(Synergies.ROWS[key]["maker"])
+		if Synergies.pair_only(key):
+			var call := Synergies.callout(key)
+			pieces = [call["a"], call["b"]]
+			var others: Array = Parts.ids().filter(func(id): return Parts.maker_of(id) == Synergies.ROWS[key]["maker"] and id != call["b"])
+			if others.size() < 3 or key in Synergies.active(Parts.maker_counts(others), others):
+				wrong.append("%s wakes on %d parts of its maker without %s" % [key, others.size(), call["b"]])
 		if pieces.size() < 2:
 			wrong.append("%s: fewer than two neutral pieces %s" % [key, pieces])
 			continue
-		var alone := Synergies.active(Parts.maker_counts([pieces[0]]))
-		var copy := Synergies.active(Parts.maker_counts([pieces[0], pieces[0]]))
-		var both := Synergies.active(Parts.maker_counts(pieces))
+		var alone := Synergies.active(Parts.maker_counts([pieces[0]]), [pieces[0]])
+		var copy := Synergies.active(Parts.maker_counts([pieces[0], pieces[0]]), [pieces[0], pieces[0]])
+		var both := Synergies.active(Parts.maker_counts(pieces), pieces)
 		if key in alone or key in copy or not key in both:
 			wrong.append("%s: one %s, a copy %s, two %s" % [key, alone, copy, both])
 	_report("each trick wakes on two pieces of its maker", wrong.is_empty(),
-		"every trick is off with one piece or two copies of it, and awake with two distinct pieces; wrong %s" % [wrong])
+		"every trick is off with one piece or two copies of it, awake with two distinct pieces, and a pair-only trick with nothing but its own two; wrong %s" % [wrong])
 
 
 func _check_marks_and_discovery() -> void:
@@ -291,10 +298,10 @@ func _check_evolution_makers() -> void:
 		var trick := Synergies.evolution_of(into)
 		var maker := String(Synergies.ROWS.get(trick, {}).get("maker", ""))
 		makers[maker] = true
-		var awake := Synergies.active(Parts.maker_counts(pair))
+		var awake := Synergies.active(Parts.maker_counts(pair), pair)
 		if maker == "" or not pair.all(func(id): return Parts.maker_of(id) == maker) or not trick in awake:
 			wrong.append("%s: trick %s of %s, pair makers %s, awake %s" % [into, trick, maker, pair.map(func(id): return Parts.maker_of(id)), awake])
-	var mixed := Synergies.active(Parts.maker_counts(["cross_split", "rime_rounds"]))
+	var mixed := Synergies.active(Parts.maker_counts(["cross_split", "rime_rounds"]), ["cross_split", "rime_rounds"])
 	_report("each new evolution wakes its own trick", wrong.is_empty() and makers.keys() == ["redjaw", "spillway_works", "waking"]
 		and mixed.is_empty(),
 		"%d verb evolutions over makers %s; wrong %s; planted Redjaw + Spillway pair wakes %s" % [Parts.VERB_EVOLVED.size(), makers.keys(), wrong, mixed])

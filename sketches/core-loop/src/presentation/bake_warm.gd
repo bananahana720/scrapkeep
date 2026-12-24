@@ -28,6 +28,7 @@ const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
+const RamWave := preload("res://src/build/ram_wave.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
@@ -55,6 +56,8 @@ const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd
 const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Effects := preload("res://src/combat/effects.gd")
@@ -211,7 +214,7 @@ const WORLD_LANDMARKS := {
 	2: ["dig_bore_thumper"],
 	3: ["highdraft_wind_pylon"],
 }
-const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "glide_sail"]
+const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "glide_sail", "grapple_mark"]
 const GLYPHS_A_FRAME := 4
 const EXTRA_FX_PER_FRAME := 2
 const EXTRA_MATS_PER_FRAME := 4
@@ -726,11 +729,7 @@ func _step_extra(step: Dictionary) -> Node3D:
 					continue
 				if not _stage_kept.has(mat):
 					_stage_kept.append(mat)
-				var mi := MeshInstance3D.new()
-				mi.mesh = box if bool(entry["box"]) else quad
-				mi.material_override = mat
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				holder.add_child(mi)
+				holder.add_child(_warm_entry_view(entry, box, quad))
 			_uncull(holder)
 			return holder
 		"wave_fx":
@@ -887,7 +886,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var half_g := ceili(MachineFx.WARM_GLYPHS.length() * 0.5)
 			_add_warm_views(holder, MachineFx.warm_views(MachineFx.WARM_GLYPHS.substr(half_g)))
 		"fx_machine_wave":
-			_add_warm_views(holder, WaveCross.warm_views())
+			_add_warm_views(holder, WaveCross.warm_views() + RamWave.warm_views())
 		"shell_step_0_core", "shell_step_0_pod", "shell_step_0_cockpit":
 			var pilot_id: String = String(ctx.run.class_id()) if ctx != null and ctx.run != null and ctx.run.has_method("class_id") else "runner_gunner"
 			var part_mode := group_id.trim_prefix("shell_step_0_")
@@ -1007,6 +1006,9 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	out.append({"mat": signal_mat, "box": false})
 	for mat in Flood.warm_materials():
 		out.append({"mat": mat, "box": false})
+	var brick_mat := CampSurfaces.w1_extra_material("brick")
+	if brick_mat != null:
+		out.append({"mat": SecretFronts.brick_batch_material(brick_mat), "box": true, "multimesh": true})
 	if all_worlds:
 		for world in WORLD_KITS:
 			out.append_array(_world_materials(world))
@@ -1052,6 +1054,25 @@ static func _request_threaded(path: String) -> bool:
 	return true
 
 
+static func _warm_entry_view(entry: Dictionary, box: BoxMesh, quad: QuadMesh) -> GeometryInstance3D:
+	var mat: Material = entry["mat"]
+	if bool(entry.get("multimesh", false)):
+		var batch := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = box
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D.IDENTITY)
+		batch.multimesh = mm
+		batch.material_override = mat
+		return batch
+	var mi := MeshInstance3D.new()
+	mi.mesh = box if bool(entry["box"]) else quad
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
 static func warm_wave_shaders(holder: Node3D) -> int:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.25, 0.25)
@@ -1065,11 +1086,7 @@ static func warm_wave_shaders(holder: Node3D) -> int:
 			continue
 		if not _stage_kept.has(mat):
 			_stage_kept.append(mat)
-		var mi := MeshInstance3D.new()
-		mi.mesh = box if bool(entry["box"]) else quad
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(mi)
+		holder.add_child(_warm_entry_view(entry, box, quad))
 		count += 1
 	for fx_id in FxLibrary.SPECS:
 		var gp := FxLibrary.build(String(fx_id))
@@ -1309,6 +1326,11 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			views = ScrapField.warm_views()
 		"glide_sail":
 			views = GlideSail.warm_views()
+		"grapple_mark":
+			var mark := GrappleMark.new()
+			mark.hold_paints()
+			mark.visible = true
+			views = [mark]
 		"mind_shaders":
 			_warm["mind_shaders"] = true
 			warm_mind_shaders()
@@ -1487,14 +1509,14 @@ static func unready_kit_meshes(kits: Array) -> Array:
 	var out := []
 	for kit in kits:
 		if kit is Script and _has_parts_fn(kit):
-			for mesh in _parts_meshes(kit):
+			for mesh in kit_meshes(kit):
 				if mesh is ArrayMesh and not (mesh.has_meta("bake_safe") or mesh.get_meta("bake_tangents_ok", false)):
 					out.append(kind_of(kit))
 					break
 	return out
 
 
-static func _parts_meshes(kit: Script) -> Array:
+static func kit_meshes(kit: Script) -> Array:
 	return meshes(kit.call("_parts"))
 
 
@@ -1512,7 +1534,7 @@ static func warm(item) -> void:
 	_warm[item] = true
 	if item is Script:
 		if _has_parts_fn(item):
-			for mesh in _parts_meshes(item):
+			for mesh in kit_meshes(item):
 				BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
 		var scene := _held.get(item) as PackedScene

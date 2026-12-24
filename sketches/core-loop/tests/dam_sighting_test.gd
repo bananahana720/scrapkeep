@@ -11,7 +11,8 @@ const T := preload("res://tests/support/t.gd")
 # to a faster ball from where 4.5 s are left before the fight, never from beyond 200 m. The camera
 # must have it in its picture with nothing solid before it.
 # It comes once for a stage, and a fight that begins unseen begins without it. A line with
-# less than two seconds left before the fight is not begun at all.
+# less than two seconds left before the fight is not begun at all. The Dam's own line waits until the
+# ball is near, however much time is left.
 #
 # PLANT --plant-stops-stay -> [half a second later it shows the Warden], [also when the ball rolls back]
 # PLANT --plant-stops-gone -> [on the powerhouse road the lamp shows the first stop], [through the arch too, until the Warden is announced], [and a moment after that], [a retry begins with the stops again], [a fast ball is told from farther off, and the lamp waits for the last 150 m]
@@ -23,6 +24,7 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-new-stage -> [circling at the edge does not announce it again]
 # PLANT --plant-seen -> [and was not announced]
 # PLANT --plant-time -> [with too little time left the line is not begun], [nor while the ball rests where the fight can begin at any moment]
+# PLANT --plant-far-line -> [the Dam's own line waits for the ball to come near]
 # PLANT --plant-no-time -> [with time enough it is], [and a ball that slows down gets it after all]
 
 # The camera's own tilt behind a rolling ball.
@@ -106,6 +108,7 @@ func _run() -> void:
 	await _once()
 	await _unseen()
 	await _line()
+	await _near_line()
 	game.free()
 	quit(t.verdict())
 
@@ -144,6 +147,13 @@ func _goal() -> Vector2:
 	return Vector2(goals[0].at.x, goals[0].at.z) if goals.size() == 1 else Vector2.INF
 
 
+# Where the goal mark leads without a stop: to the place the Warden names, or to the Warden.
+func _lead() -> Vector2:
+	var place = game.flow.warden.where_now()
+	var at: Vector3 = place if place != null else game.flow.warden.global_position
+	return Vector2(at.x, at.z)
+
+
 # Half a second after the announcement the lamp leaves the stops on the way and shows the Warden, no sooner.
 func _lamp() -> void:
 	var stops: Array = game.ctx.terrain.map_for(1).goal_stops
@@ -151,7 +161,6 @@ func _lamp() -> void:
 	if T.plant_active("--plant-stops-gone"):
 		game.ctx.terrain.map_for(1).goal_stops = []
 	await _again()
-	var warden := Vector2(game.flow.warden.global_position.x, game.flow.warden.global_position.z)
 	game.player.reset_to(game.ctx.terrain.drop_point(first.x, first.y - 60.0, 1.05))
 	game.camera.snap(Vector3.BACK)
 	await physics_frame
@@ -163,9 +172,9 @@ func _lamp() -> void:
 	await _hold(145.0, 0.0, Vector3.BACK, LEVEL, half - 6)
 	t.eq("and a moment after that", [told, _goal()], [1, first])
 	await _hold(145.0, 0.0, Vector3.FORWARD if T.plant_active("--plant-stops-stay") else Vector3.BACK, LEVEL, 12)
-	t.check("half a second later it shows the Warden", _goal().is_equal_approx(warden), str(_goal()))
+	t.check("half a second later it shows the Warden", _goal().is_equal_approx(_lead()), str(_goal()))
 	await _hold(160.0, 0.0, Vector3.FORWARD)
-	t.check("also when the ball rolls back", _goal().is_equal_approx(warden), str(_goal()))
+	t.check("also when the ball rolls back", _goal().is_equal_approx(_lead()), str(_goal()))
 	game.flow.enter_stage(1, Vector3.ZERO, true)
 	await _hold(160.0, 0.0)
 	t.eq("a retry begins with the stops again", _goal(), first)
@@ -221,6 +230,8 @@ func _line() -> void:
 	var never := T.plant_active("--plant-no-time")
 	for soon: bool in [true, false]:
 		await _again()
+		# The rule for a Warden that does not say from how near its line is heard.
+		game.flow.warden.remove_meta("intro_within_m")
 		# The game announces it here, so that no second card comes up over the line below.
 		await _hold(120.0, 0.0)
 		ClearScreen.now(game)
@@ -233,3 +244,16 @@ func _line() -> void:
 			t.check("and a ball that slows down gets it after all", shown, bubble.text)
 		else:
 			t.check("with time enough it is", shown, bubble.text)
+
+
+# From 96 m on, a little before its fight.
+func _near_line() -> void:
+	var bubble = game.get_node("Workshop").bubble
+	await _again()
+	await _hold(120.0, 0.0)
+	ClearScreen.now(game)
+	if T.plant_active("--plant-far-line"):
+		game.flow.warden.remove_meta("intro_within_m")
+	game.events.warden_sighted.emit(game.run.stage)
+	t.check("the Dam's own line waits for the ball to come near", not await _roll(100.0, 0.0), bubble.text)
+	t.check("and is said there", await _roll(92.0, 0.0), bubble.text)

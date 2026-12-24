@@ -1,4 +1,4 @@
-# smoke: solo (verdict reads wall time: real-time hit-stop freeze under 100 ms)
+# smoke: solo (a freeze may not last longer than 400 ms of real time)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -15,20 +15,23 @@ class StrikeTarget extends Node3D:
 
 # Juice through the real game: the camera hooks fire for dash, slam and launch; a
 # landing loads the springs; the hits of one frame send one stop, never above the
-# spine's 60 ms cap, measured on real localized hitstop (enemy freeze and
-# is_hit_stopped()) while Engine.time_scale stays 1.0. The damage bands, spacing
-# and budget have their own test, presentation_hitstop_test.
+# spine's 60 ms cap, counted in game steps on real localized hitstop (enemy freeze and
+# is_hit_stopped()) while Engine.time_scale stays 1.0. Real time only catches a hang: a busy
+# machine can stand still for 100 ms in the middle of a freeze of the right length. The
+# damage bands, spacing and budget have their own test, presentation_hitstop_test.
+
+const STOP_CAP_S := 0.06
+const HANG_MS := 400.0
 
 var _game
 var _juice
 var _failures := 0
 var _step := 0
 var _wait_until := 0
+var _wait_step := 0
 var _enemy: StrikeTarget
-var _stop_started := -1
-var _stop_seen_ms := 0.0
-var _enemy_freeze_started := -1
-var _enemy_freeze_ms := 0.0
+var _stop := {"steps": 0, "ms": 0.0}
+var _enemy_freeze := {"steps": 0, "ms": 0.0}
 var _min_time_scale := 1.0
 var _sent_before := 0
 
@@ -44,19 +47,25 @@ func _initialize() -> void:
 # entire 3-5 tick stop and read 0 ms (w32 gate).
 func _sample_freeze() -> void:
 	_min_time_scale = minf(_min_time_scale, Engine.time_scale)
-	if _game != null and _game.is_hit_stopped():
-		if _stop_started < 0:
-			_stop_started = Time.get_ticks_usec()
-	elif _stop_started >= 0:
-		_stop_seen_ms = maxf(_stop_seen_ms, (Time.get_ticks_usec() - _stop_started) / 1000.0)
-		_stop_started = -1
+	if _game != null:
+		_clock(_stop, _game.is_hit_stopped())
 	if is_instance_valid(_enemy):
-		if not _enemy.is_physics_processing():
-			if _enemy_freeze_started < 0:
-				_enemy_freeze_started = Time.get_ticks_usec()
-		elif _enemy_freeze_started >= 0:
-			_enemy_freeze_ms = maxf(_enemy_freeze_ms, (Time.get_ticks_usec() - _enemy_freeze_started) / 1000.0)
-			_enemy_freeze_started = -1
+		_clock(_enemy_freeze, not _enemy.is_physics_processing())
+
+
+# Keeps the longest stay of `on`, in game steps and in real time.
+func _clock(watch: Dictionary, on: bool) -> void:
+	if on and not watch.has("from"):
+		watch["from"] = [Engine.get_physics_frames(), Time.get_ticks_usec()]
+	elif not on and watch.has("from"):
+		watch["steps"] = maxi(watch["steps"], Engine.get_physics_frames() - watch["from"][0])
+		watch["ms"] = maxf(watch["ms"], (Time.get_ticks_usec() - watch["from"][1]) / 1000.0)
+		watch.erase("from")
+
+
+# The steps a stop of `seconds` fills, and one more for when it is looked at.
+func _steps_for(seconds: float) -> int:
+	return ceili(seconds * Engine.physics_ticks_per_second) + 1
 
 
 func _physics_process(_delta: float) -> bool:
@@ -70,7 +79,7 @@ func _process(_delta: float) -> bool:
 	var now := Time.get_ticks_msec()
 	# Measure how long the spine really holds the freeze, in real time.
 	_sample_freeze()
-	if now < _wait_until:
+	if now < _wait_until or Engine.get_physics_frames() < _wait_step:
 		return false
 	match _step:
 		0:
@@ -215,7 +224,7 @@ func _process(_delta: float) -> bool:
 			_game.camera._shake = 0.0
 			_juice.hook_log.clear()
 			_juice.squash(0.0, Vector3.FORWARD)
-			_game.events.player_blow.emit({"amount": 10.0, "source": "chaser", "from": Vector3.INF, "side": Vector3.INF, "by": null, "marked": false})
+			_game.events.player_blow.emit({"amount": 10.0, "lost": 10.0, "hull": 10.0, "armoured": 0.0, "source": "chaser", "from": Vector3.INF, "side": Vector3.INF, "by": null, "marked": false})
 			_check("damage taken does not shake", _logged("hit_scrape", "player_hit") and absf(_juice.squash_amount()) > 0.0 and _game.camera._shake == 0.0,
 				"a hit taken squashes the shell by %.2f and leaves the camera shake at %.2f" % [_juice.squash_amount(), _game.camera._shake])
 			_next(200)
@@ -228,11 +237,11 @@ func _process(_delta: float) -> bool:
 			_check("stop length", within, "every sent stop is under the spine's %.0f ms cap: %s" % [Game.HIT_STOP_MAX * 1000.0, values])
 			var lifted: bool = not _game.is_hit_stopped() and _enemy.is_physics_processing()
 			_check("real freeze",
-				_stop_seen_ms > 0.0 and _stop_seen_ms < 60.0 + 40.0
-					and _enemy_freeze_ms > 0.0 and _enemy_freeze_ms < Game.HIT_STOP_MAX * 1000.0 + 40.0
+				_stop["steps"] > 0 and _stop["steps"] <= _steps_for(STOP_CAP_S) and _stop["ms"] < HANG_MS
+					and _enemy_freeze["steps"] > 0 and _enemy_freeze["steps"] <= _steps_for(Game.HIT_STOP_MAX) and _enemy_freeze["ms"] < HANG_MS
 					and lifted and is_equal_approx(_min_time_scale, 1.0) and is_equal_approx(Engine.time_scale, 1.0),
-				"longest observed localized stop %.0f ms, enemy freeze %.0f ms (caps 60/%.0f ms plus frame granularity), lifted %s, time scale %.2f" % [
-					_stop_seen_ms, _enemy_freeze_ms, Game.HIT_STOP_MAX * 1000.0, lifted, _min_time_scale])
+				"longest localized stop %d steps (at most %d) in %.0f ms, enemy freeze %d steps (at most %d) in %.0f ms, lifted %s, time scale %.2f" % [
+					_stop["steps"], _steps_for(STOP_CAP_S), _stop["ms"], _enemy_freeze["steps"], _steps_for(Game.HIT_STOP_MAX), _enemy_freeze["ms"], lifted, _min_time_scale])
 			print("presentation_juice_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 			_game.free()
 			quit(0 if _failures == 0 else 1)
@@ -243,6 +252,7 @@ func _process(_delta: float) -> bool:
 func _next(wait_ms: int) -> void:
 	_step += 1
 	_wait_until = Time.get_ticks_msec() + wait_ms
+	_wait_step = Engine.get_physics_frames() + ceili(wait_ms * 0.001 * Engine.physics_ticks_per_second)
 
 
 func _logged(hook: String, fact: String) -> bool:

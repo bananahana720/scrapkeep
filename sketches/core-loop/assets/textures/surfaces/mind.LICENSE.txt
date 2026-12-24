@@ -1,0 +1,11 @@
+mind_ah.webp and mind_nr.webp
+Layer 0: Poly Haven texture "blue_metal_plate", https://polyhaven.com/a/blue_metal_plate
+Layer 1: Poly Haven texture "metal_plate_02", https://polyhaven.com/a/metal_plate_02
+Layer 2: Poly Haven texture "rust_coarse_01", https://polyhaven.com/a/rust_coarse_01
+Layer 3: Poly Haven texture "brown_leather", https://polyhaven.com/a/brown_leather
+Layer 4: Poly Haven texture "old_sandstone_02", https://polyhaven.com/a/old_sandstone_02
+Layer 5: Poly Haven texture "sandstone_brick_wall_01", https://polyhaven.com/a/sandstone_brick_wall_01
+Layer 6: Poly Haven texture "marble_cliff_04", https://polyhaven.com/a/marble_cliff_04
+Layer 7: Poly Haven texture "metal_plate", https://polyhaven.com/a/metal_plate
+Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
+Transforms: 2K CC0 scans downsampled to 1024 px and packed 4x2 for the Mind clockworks machine and hall. Colour times 0.45 + 0.55 ambient occlusion, height stretched to full range into alpha, roughness into the alpha of the OpenGL normal, WebP.
