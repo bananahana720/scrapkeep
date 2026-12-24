@@ -2190,13 +2190,18 @@ func _opens_day() -> bool:
 func _open_day(index: int) -> void:
 	_pending_pilot = index
 	_pending_on = flow.state_name()
-	_pending_since_ms = Time.get_ticks_msec()
+	_pending_since_ms = SimClock.display_msec()
 	_camp_asked = false
 	_step_morning()
 
 
 func morning_playing() -> bool:
 	return camp_morning != null and camp_morning.playing()
+
+
+# A run was asked for and nobody can stop it by pausing yet.
+func run_is_coming() -> bool:
+	return not flow.in_play() and (_pending_pilot >= 0 or morning_playing() or (launch_take != null and launch_take.busy()))
 
 
 # The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
@@ -2207,11 +2212,13 @@ func _step_morning() -> void:
 	const FIRST_PATIENCE_MS := 20000
 	var index := _pending_pilot
 	var from_title := _pending_on == "title"
-	if from_title and screens.walking():
+	# Whoever opens a page or goes for a walk meanwhile takes Play back.
+	if from_title and (_camp_wanted or screens.walking() or screens.page_open()):
 		_pending_pilot = -1
-		screens.sync_play_waiting(false, 1.0)
+		if not _camp_wanted:
+			screens.sync_play_waiting(false, 1.0)
 		return
-	var late := Time.get_ticks_msec() - _pending_since_ms > (FIRST_PATIENCE_MS if _first_start else PATIENCE_MS)
+	var late := SimClock.display_msec() - _pending_since_ms > (FIRST_PATIENCE_MS if _first_start else PATIENCE_MS)
 	var up := false
 	if _menu_step < MENU_STEPS:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
@@ -2314,6 +2321,7 @@ func launch_from_gate(thrown: bool) -> void:
 func launch_straight() -> void:
 	if launch_take.busy() or _pending_pilot >= 0 or morning_playing():
 		return
+	_camp_wanted = false
 	var def := gate_pilot()
 	if def != null and _opens_day():
 		_open_day(flow.classes.find(def))

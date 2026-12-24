@@ -46,6 +46,9 @@ func pause(reason := "") -> bool:
 		if reason != "":
 			_owe(reason)
 		return false
+	if game.run_is_coming():
+		_owe(reason)
+		return false
 	if not game.flow.in_play():
 		return false
 	var menu = _menu()
@@ -78,7 +81,7 @@ func owed() -> bool:
 
 
 func _process(_delta: float) -> void:
-	if _owed and (game.flow == null or not (game.flow.in_play() or _covered()) or (_owed_reason == PAD_LOST and game.last_device != "pad")):
+	if _owed and (game.flow == null or not (game.flow.in_play() or _covered() or game.run_is_coming()) or (_owed_reason == PAD_LOST and game.last_device != "pad")):
 		_owed = false
 	if _owed:
 		pause(_owed_reason)

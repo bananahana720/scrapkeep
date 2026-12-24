@@ -6,20 +6,33 @@ extends SceneTree
 #     two seconds, on a slow and a fast screen alike;
 #   - the cup shakes on both blows of the deep beat, the card gets one hole more, two tins lie in the ball;
 #   - Camp never burns more than its six lamps for it;
-#   - any key or button ends it, a held one and one pressed for the menu do not;
-#   - afterwards everything it moved is back, and the player's lens sees again.
+#   - any key or button ends it, a held one, one pressed for the menu and one while it is still dark do not;
+#   - with reduced motion the cup stands still;
+#   - five pictures a second make it no longer than its limit;
+#   - afterwards everything it moved is back, the player's lens sees again and the mouse is free.
 
 const T := preload("res://tests/support/t.gd")
-const Game := preload("res://src/game.gd")
 const Wishes := preload("res://src/core/camp_wishes.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 
 const LAUNCH_S := 1.5
+# From the first dark frame to the end at five pictures a second: the dark itself takes three seconds there.
+const SLOW_S := 17.5
 
 var _t := T.new("camp_morning_test")
 var _game
 var _hub
 var _day
 var _calls := 0
+
+
+# Without a window the game leaves the mouse alone, so this one notes what it would do.
+class Watched extends "res://src/game.gd":
+	var mouse_taken := false
+
+	func capture_mouse(capture: bool) -> void:
+		mouse_taken = capture
 
 
 func _initialize() -> void:
@@ -67,7 +80,7 @@ func _key(echo := false) -> InputEventKey:
 
 
 func _run() -> void:
-	_game = Game.new()
+	_game = Watched.new()
 	_game.test_mode = true
 	root.add_child(_game)
 	while _game.flow == null or not _game.gameplay_ready():
@@ -81,6 +94,8 @@ func _run() -> void:
 
 	var yard = _hub.yard
 	var before := [yard.cup.transform, yard.tins[0].transform, yard.tins[1].transform]
+	var hand: Node3D = yard.clock.find_child("HandMinute", true, false)
+	var hand_was := hand.rotation
 	var lamp: Light3D = _hub.lamps.of("moss")
 	var lamp_was := [lamp.position, lamp.light_energy, lamp.light_color, lamp.shadow_enabled]
 	var lamps := [0]
@@ -122,8 +137,14 @@ func _run() -> void:
 	_begin(3)
 	_press(_key())
 	_t.check("the key that chose the pilot does not end it", _calls == 0)
-	for i in 90:
-		_day.step(1.0 / 60.0)
+	_t.check("the mouse is the scene's", _game.mouse_taken)
+	var dark := 0
+	while not _day.stands() and dark < 120:
+		_press(_key())
+		_day.step(1.0 / Engine.physics_ticks_per_second)
+		dark += 1
+	_t.check("no key ends it before its first picture stands, and the save has not had its day", _calls == 0 and dark > 20 and dark < 120
+		and not _game.screens.ui_profile.seen(_day.SEEN), "%d frames" % dark)
 	_press(_key(true))
 	_t.check("a held key does not end it", _calls == 0)
 	_press(_key())
@@ -137,10 +158,37 @@ func _run() -> void:
 	pad.button_index = JOY_BUTTON_B
 	pad.pressed = true
 	_begin(3)
-	for i in 40:
-		_day.step(1.0 / 60.0)
+	while not _day.stands():
+		_day.step(1.0 / Engine.physics_ticks_per_second)
 	_press(pad)
 	_t.check("a button does too", _calls == 1)
+	_day.leave()
+	await process_frame
+
+	_game.screens.ui_profile.callouts_seen.erase(_day.SEEN)
+	MotionPrefs.reduced_motion = true
+	_begin(3)
+	var moved := [false]
+	_through(60.0, func():
+		if _day.shot() == "cup" and yard.cup.transform != before[0]:
+			moved[0] = true)
+	_t.check("with reduced motion the cup stands still", not moved[0] and _calls == 1)
+	_t.check("a scene that played to its end counts", _game.screens.ui_profile.seen(_day.SEEN))
+	_day.leave()
+	MotionPrefs.reset_for_tests()
+	await process_frame
+
+	SimClock.movie_input = true
+	_begin(3)
+	var from := Engine.get_physics_frames()
+	while _calls == 0 and Engine.get_physics_frames() - from < int(2.0 * SLOW_S) * Engine.physics_ticks_per_second:
+		_day.step(0.05)
+		_game.ctx.deep_beat.step(0.05)
+		for i in Engine.physics_ticks_per_second / 5:
+			await physics_frame
+	var slow_s := float(Engine.get_physics_frames() - from) / Engine.physics_ticks_per_second
+	_t.check("five pictures a second end it at its limit", _calls == 1 and slow_s <= SLOW_S and slow_s > 12.0, "%.1f s" % slow_s)
+	SimClock.reset_for_tests()
 	_day.leave()
 	await process_frame
 
@@ -150,7 +198,7 @@ func _run() -> void:
 	var post: Node3D = stands.post_of("pylon_engineer")
 	_begin(3)
 	for i in 40:
-		_day.step(1.0 / 60.0)
+		_day.step(1.0 / Engine.physics_ticks_per_second)
 	_t.check("no wish's post stands in the picture", post != null and not post.visible)
 	_day.leave()
 	await process_frame
@@ -161,6 +209,7 @@ func _run() -> void:
 	_t.check("the lamp hangs over the counter again", [lamp.position, lamp.light_energy, lamp.light_color, lamp.shadow_enabled] == lamp_was)
 	_t.check("Camp is dark, the ball gone and the menu back", not _hub.root.visible and not _hub.root.has_node("MorningBall") and _game.screens.visible)
 	_t.check("the player's lens sees", _game.camera.cam.current)
+	_t.check("the mouse is free again and the clock's hand back", not _game.mouse_taken and hand.rotation.is_equal_approx(hand_was))
 	_t.check("no beat falls outside a stage any more", not _game.ctx.deep_beat.in_scene and not _game.ctx.deep_beat.falling())
 	_hub.enter_walk()
 	_t.check("in a walk it does not play", not _begin(4))

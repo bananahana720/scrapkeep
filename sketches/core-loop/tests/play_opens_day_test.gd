@@ -6,7 +6,9 @@ extends SceneTree
 #   - every later run gets the short one, and so does a save from before the scene that has a run behind it;
 #   - a key ends either, and the whole one counts as seen once it is over or ended, not when it begins;
 #   - the Play key pressed twice starts one run;
-#   - whoever goes to the pilot page or into Camp while Play waits for Camp to stand takes the start back;
+#   - whoever goes to the pilot page, into Camp or opens a page while Play waits for Camp to stand takes the start back;
+#   - it waits six seconds for a Camp that does not come;
+#   - a focus that is lost during the scene pauses the run as soon as there is one;
 #   - where Camp cannot show it, the run starts without it, and a save that had no run before gets the whole one next time;
 #   - on a computer's first start, when the driver still works behind a covered view, the scene is drawn all the same,
 #     and it waits for the driver on a title that goes on moving.
@@ -18,14 +20,31 @@ const Game := preload("res://src/game.gd")
 const CampMorning := preload("res://src/presentation/camp_morning.gd")
 const FirstDraws := preload("res://src/presentation/first_draws.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 
 const SCENE_S := 14
+const PATIENCE_S := 6
 const WHOLE := ["cup", "clock", "ball"]
 const SHORT := ["clock", "ball"]
 
 var _t := T.new("play_opens_day_test")
 var _game
 var _runs := [0]
+
+
+# A Camp that is never done.
+class NoCamp extends Node:
+	var built := false
+	var walking := false
+
+	func build_a_little() -> bool:
+		return false
+
+	func only_waits() -> bool:
+		return true
+
+	func how_built() -> float:
+		return 0.5
 
 
 func _initialize() -> void:
@@ -147,6 +166,11 @@ func _run() -> void:
 
 	await _waits_for_camp("the pilot page", func(): _game.flow.press_start(), "class_select")
 	await _waits_for_camp("a walk into Camp", func(): _game.screens.toggle_camp(), "title")
+	await _waits_for_camp("the settings", func(): _game.screen_key(KEY_G), "title")
+	await _waits_for_camp("the help", func(): _game.screen_key(KEY_H), "title")
+	await _waits_for_camp("the achievements", func(): _game.screen_key(KEY_A), "title")
+	await _has_patience()
+	await _pauses_when_nobody_looks()
 
 	await _boot()
 	_game.first_draws = FirstDraws.new()
@@ -165,9 +189,9 @@ func _run() -> void:
 	await _until(func(): return _shot() == "cup", SCENE_S)
 	WorkerThreadPool.wait_for_task_completion(compile)
 	_t.check("first start: the scene is drawn", _shot() == "cup" and not root.disable_3d and _game.camp_hub.root.visible)
-	_game.camp_morning.leave()
-	_game.cover_park(false)
-	_t.check("first start: the view is covered again behind it", root.disable_3d and _game.first_draws != null)
+	await _until(_game.camp_morning.stands, SCENE_S)
+	_key(KEY_F)
+	_t.check("first start: the view is covered again behind it", not _playing() and root.disable_3d and _game.first_draws != null)
 
 	await _boot()
 	_game.camp_hub.walking = true
@@ -207,3 +231,49 @@ func _waits_for_camp(what: String, leave: Callable, ends_on: String) -> void:
 	await _frames(3)
 	_t.check("%s takes the start back" % what, _runs[0] == 0 and not _game.play_pending() and not _playing()
 		and _game.flow.state_name() == ends_on, _game.flow.state_name())
+	_game.camp_hub.ensure_built()
+	await _frames(30)
+	_t.check("%s: nothing starts once Camp stands either" % what, _runs[0] == 0 and not _playing())
+
+
+func _has_patience() -> void:
+	await _boot()
+	SimClock.movie_input = true
+	var hub = _game.camp_hub
+	var none := NoCamp.new()
+	_game.camp_hub = none
+	_game.screen_key(KEY_SPACE)
+	for i in (PATIENCE_S - 1) * Engine.physics_ticks_per_second:
+		await physics_frame
+	_t.check("Play waits five seconds for a Camp that does not come", _game.play_pending() and _runs[0] == 0)
+	for i in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
+	_t.check("and after six the run starts without it", _in_park() and _runs[0] == 1 and not _playing(), _game.flow.state_name())
+	SimClock.reset_for_tests()
+	_game.camp_hub = hub
+	none.free()
+	await _back_to_title()
+	_game.screen_key(KEY_SPACE)
+	_t.eq("the next run gets the whole scene then", await _pictures(), WHOLE)
+
+
+func _pauses_when_nobody_looks() -> void:
+	await _boot()
+	var menu = _game.get_node("PauseMenu")
+	_game.screen_key(KEY_SPACE)
+	await _until(_playing, SCENE_S)
+	root.propagate_notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _pictures()
+	await _until(menu.is_open, SCENE_S)
+	_t.check("nobody looks when the scene ends: the run waits in the pause menu", _in_park() and menu.is_open() and paused)
+	menu.close()
+	root.propagate_notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _back_to_title()
+	_game.screen_key(KEY_SPACE)
+	await _until(_playing, SCENE_S)
+	root.propagate_notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _frames(5)
+	root.propagate_notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _pictures()
+	await _frames(30)
+	_t.check("somebody who came back in time is not held up", _in_park() and not menu.is_open() and not paused)

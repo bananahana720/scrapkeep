@@ -12,6 +12,7 @@ const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Secrets := preload("res://src/core/secrets.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
 
 # Over the menus and under the launch.
@@ -24,6 +25,11 @@ const LIGHT_S := 0.45
 const WARM_FRAMES := 2
 # A key that is still down from the menu does not count.
 const DEAF_S := 0.25
+# Nor does any while it is still darker than this: nobody has seen a picture yet.
+const STANDS_BELOW := 0.5
+# A slow computer steps through the scene slower than the clock. This long after its first picture it ends all the same.
+const LIMIT_MS := 14000
+const SHORT_LIMIT_MS := 5000
 # The longest the cup is looked at when the music brings no beat.
 const CUP_S := 3.3
 const CUP_ASKS_S := 0.75
@@ -119,6 +125,8 @@ var _asked := false
 var _pulled := false
 var _punched := false
 var _clock_s := 0.0
+var _first_ms := 0
+var _hand_rest := 0.0
 var _cup_rest := Transform3D.IDENTITY
 var _tin_rest: Array[Transform3D] = []
 var _hid: Array[Node3D] = []
@@ -202,9 +210,14 @@ func play(day: int, pilot: Resource, then: Callable, short := false) -> bool:
 	return true
 
 
+# Whether its first picture came out of the dark.
+func stands() -> bool:
+	return playing() and _shot != "" and _black.modulate.a <= STANDS_BELOW
+
+
 # Ends it where it is. The ball is not held up by a picture.
 func skip() -> void:
-	if playing():
+	if stands():
 		_end()
 
 
@@ -216,6 +229,7 @@ func leave() -> void:
 	set_process_input(false)
 	_layer.queue_free()
 	_layer = null
+	_game.recapture_mouse()
 	if not _up:
 		return
 	_up = false
@@ -226,6 +240,7 @@ func leave() -> void:
 	_hub.yard.cup.transform = _cup_rest
 	_ripple(0.0)
 	_hub.yard.clock.find_child("Lever", true, false).rotation.x = 0.0
+	_hub.yard.clock.find_child("HandMinute", true, false).rotation.z = _hand_rest
 	mark(_day)
 	for k in _tin_rest.size():
 		_hub.yard.tins[k].transform = _tin_rest[k]
@@ -242,6 +257,7 @@ func leave() -> void:
 	_lens.queue_free()
 	_hub.darken_yard()
 	_game.camera.cam.current = true
+	_game.cover_park(false)
 	var stage = _stage()
 	if stage != null:
 		stage.set_camp_walk(false)
@@ -280,9 +296,11 @@ func step(delta: float) -> void:
 	_hub.lamps.flicker(_clock_s, motion)
 	_hub.stove.step(delta, _clock_s, 0.0 if _shot == "ball" and _t >= (SHORT_BALL_S if _short else BALL_S) - DOOR_S else INF, motion)
 	match _shot:
-		"cup": _step_cup()
+		"cup": _step_cup(motion)
 		"clock": _step_clock()
 		"ball": _step_ball(delta, motion)
+	if SimClock.display_msec() - _first_ms > (SHORT_LIMIT_MS if _short else LIMIT_MS):
+		_end()
 
 
 func _set_up() -> void:
@@ -320,7 +338,9 @@ func _set_up() -> void:
 	_hub.root.add_child(_lens)
 	_stand_ball(stage)
 	_card(_day - 1, 0.0)
-	_hub.yard.clock.find_child("HandMinute", true, false).rotation.z = deg_to_rad(6.0)
+	var hand: Node3D = _hub.yard.clock.find_child("HandMinute", true, false)
+	_hand_rest = hand.rotation.z
+	hand.rotation.z = deg_to_rad(6.0)
 	for sound: String in SOUNDS:
 		WorldSound.stream(sound)
 	_game.ctx.deep_beat.in_scene = true
@@ -336,6 +356,7 @@ func _warm_up() -> void:
 		_look(shots[_warm / WARM_FRAMES])
 		_warm += 1
 		return
+	_first_ms = SimClock.display_msec()
 	_cut("clock" if _short else "cup")
 
 
@@ -455,7 +476,7 @@ func _shade() -> Decal:
 	return shade
 
 
-func _step_cup() -> void:
+func _step_cup(motion: bool) -> void:
 	if not _asked and _t >= CUP_ASKS_S:
 		_asked = true
 		_game.ctx.deep_beat.fall("", Vector3.INF, 0.8)
@@ -463,7 +484,8 @@ func _step_cup() -> void:
 	var since := 0.0
 	for k in _blows.size():
 		since = _t - _blows[k]
-		shaken += [0.7, 1.0][mini(k, 1)] * exp(-since * 5.2)
+		if motion:
+			shaken += [0.7, 1.0][mini(k, 1)] * exp(-since * 5.2)
 	var hop := absf(sin(since * 61.0)) * shaken
 	var turn := Basis.from_euler(Vector3(0.050 * sin(since * 83.0), 0.030 * sin(since * 23.0), 0.045 * sin(since * 97.0 + 0.7)) * shaken)
 	_hub.yard.cup.transform = Transform3D(turn * _cup_rest.basis, _cup_rest.origin + Vector3(0.0018 * sin(since * 71.0) * shaken, 0.0045 * hop, 0.0))
