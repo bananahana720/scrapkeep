@@ -5,7 +5,7 @@ const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 
-# One order on the screen: the ball, then the badge of what hit it, then the message at the top, then the gauge, the tools and the count of cogs, then the
+# One order on the screen: the ball, then the badge of what hit it, then the keys to press and the message at the top, then the gauge, the tools and the count of cogs, then the
 # marks at the edge, then the names over machines. What comes later makes way along the edge, on one side at a time,
 # and does not go to and fro when the ball shakes. The wall's key comes at a wall and not on a bank the ball rolls on.
 
@@ -24,6 +24,8 @@ var _markers
 
 
 class _Flow:
+	var warden = null
+
 	func in_play() -> bool:
 		return true
 
@@ -80,6 +82,7 @@ func _run() -> void:
 	_count()
 	for hz: int in [60, 90, 120]:
 		_message(hz)
+		_key_hint(hz)
 	_names()
 	_markers.free()
 	_wall(game)
@@ -220,6 +223,51 @@ func _message(hz: int) -> void:
 		_t.check("%d Hz: it slides there and back, once each" % hz, turns == 2 and step <= EdgeMarkers.ASIDE_PXS / hz + 1.5, "%d ways, %.1f px in a tick" % [turns, step])
 		_t.eq("%d Hz: and hangs where it was" % hz, last, home)
 	_markers.gate_points[0] = was
+	_markers.before_marks = Callable()
+
+
+# A key comes up under or beside the ball, on the mark of one or two places behind the player, or on a machine's head
+# there. The key stays; the mark slides off it once, stands still while the key is up, and slides home.
+func _key_hint(hz: int) -> void:
+	var up := [Rect2()]
+	_markers.before_marks = func() -> Dictionary: return {"over": [_ball(), up[0]], "corner": [GAUGE, TOOLS]}
+	var goals: Array[Vector3] = _markers.gate_points.duplicate()
+	var foe := Node3D.new()
+	root.add_child(foe)
+	foe.global_position = Vector3(0.0, 0.0, 40.0)
+	for behind: String in ["one place", "two places", "a machine"]:
+		_markers.gate_points.assign([Vector3(0.0, -2.0, 60.0)] + ([Vector3(3.0, -2.0, 66.0)] if behind == "two places" else []))
+		_markers.foe = foe if behind == "a machine" else null
+		_put(Vector2(800.0, 250.0))
+		up[0] = Rect2()
+		for i in hz:
+			_lamp(hz)
+		var home := _lamp(hz)
+		for aside: float in [-60.0, 0.0, 60.0]:
+			var label := "%d Hz, %s behind, key %d px aside" % [hz, behind, aside]
+			var key := Rect2(home.get_center() + Vector2(aside - 60.0, -20.0), Vector2(120.0, 40.0))
+			_t.check("%s: premise: the mark is where the key comes" % label, home.intersects(key), str(home))
+			var last := home
+			var on := 0
+			var moved_late := 0
+			var turns := 0
+			var way := 0.0
+			for i in 3 * hz:
+				up[0] = key if i < 2 * hz else Rect2()
+				var mark := _lamp(hz)
+				var now := signf(roundf(mark.position.x - last.position.x))
+				turns += int(now != 0.0 and now != way)
+				way = now if now != 0.0 else way
+				if i >= hz / 3 and i < 2 * hz:
+					on += int(mark.intersects(key))
+					moved_late += int(now != 0.0)
+				last = mark
+			_t.eq("%s: it is off the key in a third of a second" % label, on, 0)
+			_t.eq("%s: and stands still there" % label, moved_late, 0)
+			_t.check("%s: it slides there and back, once each" % label, turns == 2 and last.is_equal_approx(home), "%d ways, %s, home %s" % [turns, last, home])
+	_markers.foe = null
+	foe.free()
+	_markers.gate_points.assign(goals)
 	_markers.before_marks = Callable()
 
 

@@ -70,6 +70,10 @@ func _physics_process(_delta: float) -> bool:
 	driving.learning_drive = false
 	glyphs.step(0.016, driving)
 	_report("mount gets its first turn", glyphs.shown_verbs() == ["interact"], str(glyphs.shown_verbs()))
+	glyphs._process(0.016)
+	var keys: Array[Rect2] = glyphs.last_rects()
+	var before: Array = _game.hud.before_marks().over
+	_report("and marks make way for its key", keys.size() == 1 and keys[0].has_area() and before.has(keys[0]), "key %s, before the marks %s" % [keys, before])
 	driving.face = Vector3.INF
 	glyphs.step(0.016, driving)
 	_report("no mount key where the ball only rolls on a bank", not "interact" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
