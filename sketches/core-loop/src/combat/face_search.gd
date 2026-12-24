@@ -8,6 +8,7 @@ extends RefCounted
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 
 var _waiting: Array[PackedVector3Array] = []
+var _later: Array[PackedVector3Array] = []
 var _lock := Mutex.new()
 var _thread: Thread = null
 var _searching := false
@@ -28,6 +29,23 @@ func search(lists: Array[PackedVector3Array]) -> void:
 		if not seen.has(points):
 			first.append(points)
 	_waiting = first
+	_start_locked()
+
+
+# These lists are searched only when nothing else waits, however much arrives after them.
+func search_later(lists: Array[PackedVector3Array]) -> void:
+	_lock.lock()
+	for points: PackedVector3Array in lists:
+		if not _later.has(points) and not SectorCarver.convex_kept(points):
+			_later.append(points)
+	if _later.is_empty():
+		_lock.unlock()
+		return
+	_start_locked()
+
+
+# Called holding the lock, which it releases.
+func _start_locked() -> void:
 	var idle := not _searching
 	_searching = true
 	_lock.unlock()
@@ -41,13 +59,14 @@ func search(lists: Array[PackedVector3Array]) -> void:
 func drop() -> void:
 	_lock.lock()
 	_waiting.clear()
+	_later.clear()
 	_lock.unlock()
 
 
 # Lists not started yet.
 func waiting() -> int:
 	_lock.lock()
-	var count := _waiting.size()
+	var count := _waiting.size() + _later.size()
 	_lock.unlock()
 	return count
 
@@ -67,10 +86,10 @@ func _join() -> void:
 func _run() -> void:
 	while true:
 		_lock.lock()
-		if _waiting.is_empty():
+		if _waiting.is_empty() and _later.is_empty():
 			_searching = false
 			_lock.unlock()
 			return
-		var points: PackedVector3Array = _waiting.pop_front()
+		var points: PackedVector3Array = _later.pop_front() if _waiting.is_empty() else _waiting.pop_front()
 		_lock.unlock()
 		SectorCarver.convex_faces(points)

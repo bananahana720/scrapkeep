@@ -1467,10 +1467,10 @@ func _search_new_bodies() -> void:
 	var lists: Array[PackedVector3Array] = []
 	for row: Array in found:
 		lists.append(row[1] as PackedVector3Array)
+	ahead.search(lists)
 	# Every winch has the same pieces, two of them seconds of search each, and a cut can come right
 	# after one is built: they are searched once, behind what the park holds.
-	lists.append_array(Winch.pieces())
-	ahead.search(lists)
+	ahead.search_later(Winch.pieces())
 
 
 func _warm_terrain() -> void:
