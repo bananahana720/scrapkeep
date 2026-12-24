@@ -7,6 +7,7 @@ extends SceneTree
 # A lobber never walks, so the director places none in the run-up, on the ramps or on the crest.
 # The way is called free from the first lamp until the water has stopped, also when a ball that comes in fast or a
 # jammed gate brings the water early. A ball between the water and the gates is sent back first: no way is kept for it.
+# --hz=60, 90 or 120 runs one rate alone.
 # Plants, each must turn this red: --plant-no-lane (the Warden's row does not ask for a free lane), --plant-late-call
 # (the way is called free only once the water stands), --plant-behind (it is called free for a ball behind the water too),
 # --plant-no-post (the row lets a lobber stand anywhere), --plant-lingers (a chaser stays 2 s where it got up).
@@ -14,6 +15,7 @@ extends SceneTree
 const HandsOff := preload("res://tests/support/hands_off.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const T := preload("res://tests/support/t.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 
 # From the middle of the way to the middle of a machine: the ball, half a machine and a hand's breadth.
 const BESIDE_M := 3.5
@@ -30,6 +32,18 @@ var _t := T.new("dam_free_lane_test")
 var _yard := HandsOff.new()
 
 
+class Placing extends "res://src/world/director.gd":
+	# Where the lobbers of one draw land: a pack's `ahead` of the ball, or three that are asked for.
+	func lobbers(ball: Vector2, ahead: Vector2, pack: bool, number: int) -> Array:
+		arrivals.clear()
+		_pack_seq = number
+		if pack:
+			_place_pack(ball + ahead * 34.0, ["lobber", "chaser", "chaser", "chaser"], ball)
+		else:
+			request_arrivals("lobber", 3, ball, ahead)
+		return arrivals.filter(func(a): return KIND_NAMES[a.kind] == "lobber").map(func(a): return a.at)
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -38,6 +52,9 @@ func _run() -> void:
 	await _yard.boot(self)
 	await _posts()
 	for hz in [60, 90, 120]:
+		if Array(OS.get_cmdline_user_args()).any(func(arg: String) -> bool: return arg.begins_with("--hz=")) \
+				and not T.plant_active("--hz=%d" % hz):
+			continue
 		await _stands(hz)
 		await _called(hz, "a ball that comes in fast", func(w):
 			var foot: Vector3 = w.where_now()
@@ -138,9 +155,11 @@ func _tell(hz: int, stretch: Dictionary, i: int) -> void:
 func _posts() -> void:
 	await _yard.begin(60, true)
 	var w = _yard.game.flow.warden
-	var d = _yard.game.world.director
-	d.near_warden(w.spec, 0.0)
-	var rule: Dictionary = d.crowd
+	var d := Placing.new(3101)
+	d.use_row(ParkDefs.DEFS.filter(func(row): return String(row.map) == "park_dam")[0])
+	d.terrain = _yard.game.ctx.terrain
+	d.play_rect = _yard.game.world.director.play_rect
+	var rule: Dictionary = w.spec.crowd
 	var anywhere := rule.merged({"no_post": {}}, true)
 	var area := Rect2(w.home.x - Count.PITCH - Count.SPAN, w.home.z - 42.0 - Count.RUN - Count.LAMP_RUN,
 		(Count.PITCH + Count.SPAN) * 2.0, 30.0 + Count.RUN + Count.LAMP_RUN)
@@ -150,10 +169,9 @@ func _posts() -> void:
 	_t.check("without the row lobbers land in the run-up, on the ramps or the crest", free_row.inside > 0, str(free_row))
 	_t.check("the director places none there", kept.inside == 0, str(kept))
 	_t.check("and as many beside it as would have come", kept.placed >= free_row.placed, "%d of %d" % [kept.placed, free_row.placed])
-	d.crowd = rule
 
 
-func _place(d, rule: Dictionary, area: Rect2) -> Dictionary:
+func _place(d: Placing, rule: Dictionary, area: Rect2) -> Dictionary:
 	var out := {"placed": 0, "inside": 0}
 	d.crowd = rule
 	for lane in [-1, 0, 1]:
@@ -162,18 +180,9 @@ func _place(d, rule: Dictionary, area: Rect2) -> Dictionary:
 			for turn in 8:
 				var ahead := Vector2.DOWN.rotated(TAU * turn / 8.0)
 				for pack in [false, true]:
-					d.arrivals.clear()
-					d._pack_seq = turn
-					d._forward_homes = []
-					if pack:
-						d._place_pack(ball + ahead * 34.0, ["lobber", "chaser", "chaser", "chaser"], ball)
-					else:
-						d.request_arrivals("lobber", 3, ball, ahead)
-					for arrival in d.arrivals:
-						if d.KIND_NAMES[arrival.kind] == "lobber":
-							out.placed += 1
-							out.inside += int(area.has_point(arrival.at))
-	d.arrivals.clear()
+					for at: Vector2 in d.lobbers(ball, ahead, pack, turn):
+						out.placed += 1
+						out.inside += int(area.has_point(at))
 	return out
 
 
