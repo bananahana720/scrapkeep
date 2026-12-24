@@ -7,66 +7,64 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const Director := preload("res://src/core/line_director.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Foreman's first phase is announced as the fight is entered, so it has its first words there, and new ones when the
-# fight is entered again after a fall.
+# The Foreman's first words are heard at the start of its fight: after the ball stands on the floor, soon after, and over
+# no warning mark. Three fresh starts with nothing pressed, and one where the ball is thrown at the machine at once.
 #
-# Evidence limit: the ball stands where the arena puts it and nobody drives it. Headless.
+# Evidence limit: the arena is entered as a launch enters it, out of a stage already played. The attacking ball is put on
+# its way, not steered. Headless.
 
-const WAIT_S := 40.0
+const WORLD := 3
+const WORDS := "mind.boss_beat.10"
+const SOON_S := 12.0
+const WAIT_S := 30.0
 
 var _t := T.new("mind_first_words_test")
-var _game
-var _phases: Array = []
-var _lines: Array = []
-var _over_warning := 0
 
 
 func _initialize() -> void:
-	_game = Game.new()
-	_game.test_mode = true
-	root.add_child(_game)
 	_run()
 
 
 func _run() -> void:
-	while _game.flow == null:
-		await physics_frame
-	_game.player.source = Intent.Scripted.new()
-	_game.flow.victory_lap = false
-	Harness.boot(_game)
-	_game.ctx.events.boss_phase_changed.connect(func(phase: int, _name: String): _phases.append(phase))
-	_game.ctx.lines.director.picked.connect(func(id: String, _moment: String):
-		if id.begins_with("mind."):
-			_lines.append(id)
-			_over_warning += int(WhyCallout.threat_live(self)))
-	# A launch reaches the arena out of a stage that has been played, past the quiet a new place keeps.
-	_game.flow.enter_stage(_game.ctx.stages.last_of(3), Vector3.ZERO, false)
-	await _wait(Director.PLACE_QUIET + 1.0)
-	_game.flow.enter_boss(Vector3.ZERO)
-	_game.run.set_max_hp(100000.0)
-	var first := await _first_words()
-	_game.flow.retry_stage()
-	_game.run.set_max_hp(100000.0)
-	var again := await _first_words()
-	_t.eq("each entry announces the first phase once", _phases, [1, 1])
-	_t.check("the fight begins with first-phase words", first.begins_with("mind.boss_beat.10"), str(_lines))
-	_t.check("the fight entered again begins with other words", again != first and (again == "" or again.begins_with("mind.boss_beat.10")), str(_lines))
-	_t.check("no line is said twice", _lines.all(func(id): return _lines.count(id) == 1), str(_lines))
-	_t.eq("lines chosen over a warning", _over_warning, 0)
-	_game.free()
+	for start in 3:
+		await _start("start %d, nothing pressed" % (start + 1), false)
+	await _start("an attack at once", true)
 	quit(_t.verdict())
 
 
-# The first line of the boss chosen from here on, or "" when none comes in time.
-func _first_words() -> String:
-	var had := _lines.size()
-	for tick in int(WAIT_S * Engine.physics_ticks_per_second):
+func _start(label: String, attacks: bool) -> void:
+	var game = Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null:
 		await physics_frame
-		if _lines.size() > had:
-			return _lines[had]
-	return ""
-
-
-func _wait(seconds: float) -> void:
-	for tick in int(seconds * Engine.physics_ticks_per_second):
+	game.player.source = Intent.Scripted.new()
+	game.flow.victory_lap = false
+	Harness.boot(game)
+	var heard: Array = []
+	var tick := [0]
+	game.ctx.lines.director.picked.connect(func(id: String, moment: String):
+		if id.begins_with(WORDS):
+			heard.append({"id": id, "moment": moment, "tick": tick[0], "warned": WhyCallout.threat_live(self)}))
+	game.flow.enter_stage(game.ctx.stages.last_of(WORLD), Vector3.ZERO, false)
+	for quiet in int((Director.PLACE_QUIET + 1.0) * Engine.physics_ticks_per_second):
 		await physics_frame
+	game.run.set_max_hp(100000.0)
+	game.flow.enter_boss(Vector3.ZERO)
+	var mod = Harness.module(game, WORLD)
+	var stood := -1
+	while tick[0] < int(WAIT_S * Engine.physics_ticks_per_second) and heard.is_empty():
+		await physics_frame
+		tick[0] += 1
+		if stood < 0 and game.player.state.grounded:
+			stood = tick[0]
+		if attacks and stood >= 0 and (tick[0] - stood) % (2 * Engine.physics_ticks_per_second) == 0:
+			var at: Vector3 = game.player.ball_position()
+			var way: Vector3 = (mod.warden.global_position - at) * Vector3(1, 0, 1)
+			game.player.reset_to(at, way.normalized() * 30.0)
+	var after := float(heard[0].tick - stood) / Engine.physics_ticks_per_second if not heard.is_empty() and stood >= 0 else -1.0
+	_t.check("%s: the first words come within %d s of the ball standing" % [label, int(SOON_S)], after >= 0.0 and after <= SOON_S,
+		"%.1f s after it stood: %s" % [after, heard])
+	_t.check("%s: they are not said over a warning" % label, not heard.is_empty() and not heard[0].warned, str(heard))
+	game.free()
+	await physics_frame
