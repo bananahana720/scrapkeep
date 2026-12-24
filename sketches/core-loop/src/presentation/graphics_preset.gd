@@ -23,8 +23,10 @@ const PRESETS := {
 	"target": HIGH,
 }
 static var current := "high"
+const SCENERY_ROOM := 256
 static var _worlds: Array = []
 static var _scenery: Array = []
+static var _scenery_room := SCENERY_ROOM
 static var _target_server_active := false
 static var _materials: Array = []
 static var _dressing_hosts: Array[WeakRef] = []
@@ -34,6 +36,7 @@ static var _lighting: Array[Dictionary] = []
 static func reset_for_tests() -> void:
 	_worlds.clear()
 	_scenery.clear()
+	_scenery_room = SCENERY_ROOM
 	_materials.clear()
 	_dressing_hosts.clear()
 	_lighting.clear()
@@ -48,7 +51,7 @@ static func apply(preset: String) -> bool:
 	_worlds = _worlds.filter(func(w): return w.sun.get_ref() != null)
 	for world in _worlds:
 		_apply_world(world)
-	_scenery = _scenery.filter(func(w): return w.get_ref() != null)
+	_drop_gone_scenery()
 	for ref in _scenery:
 		_apply_scenery(ref.get_ref())
 	_materials = _materials.filter(func(w): return w.view.get_ref() != null)
@@ -236,7 +239,15 @@ static func bind(environment: Environment, sun: DirectionalLight3D, viewport: Vi
 	_worlds.append(world)
 	_apply_world(world)
 
+# Each park brings its own scenery and takes it away again.
+static func _drop_gone_scenery() -> void:
+	_scenery = _scenery.filter(func(w): return w.get_ref() != null)
+	_scenery_room = maxi(SCENERY_ROOM, _scenery.size() * 2)
+
+
 static func register_scenery(view: GeometryInstance3D) -> void:
+	if _scenery.size() >= _scenery_room:
+		_drop_gone_scenery()
 	_scenery.append(weakref(view))
 	_apply_scenery(view)
 	_bind_scenery_material.call_deferred(weakref(view))
