@@ -30,7 +30,14 @@ const PLACES := {
 		"also": [[13.0, 17.0, 0.0, ["nothing"], true], [23.0, 25.0, 21.0, ["forward"]], [23.0, -25.0, 21.0, ["forward"]]]},
 	"flume": {"stage": 2, "won": "warden", "out": Vector2(300.0, 480.0), "leads": 90.0, "wide": 19.0, "deep": 230.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [23.0, 12.0, 21.0, ["forward"]], [23.0, -12.0, 21.0, ["forward"]]]},
+	# Open sky lies behind these two, and no water: past the arches is dry deck, and only the net under its edge takes a
+	# ball out. So a ball that lies there untouched has to show that an arch takes it; whoever holds forward has to be out.
+	"islands": {"stage": 5, "won": "warden", "out": Vector2(0.0, 668.0), "leads": 0.0, "wide": INF, "deep": 0.0,
+		"also": [[-16.0, 10.0, 21.0, ["forward"]], [23.0, 10.0, 21.0, ["forward"]], [23.0, -34.0, 21.0, ["forward"]]]},
+	"crown": {"stage": 6, "won": "warden", "out": Vector2(0.0, 574.0), "leads": 0.0, "wide": INF, "deep": 0.0,
+		"also": [[-16.0, 10.0, 21.0, ["forward"]], [23.0, 10.0, 21.0, ["forward"]], [23.0, -34.0, 21.0, ["forward"]]]},
 	"brindle": {"stage": 2, "won": "brindle", "leads": 0.0, "wide": INF, "deep": INF},
+	"mind": {"stage": 6, "won": "fight", "leads": 0.0, "wide": INF, "deep": INF},
 }
 # also: more starts for this place, with the sticks they are ridden with. true: the ball has its card already.
 # Metres past the arches, metres to the side, speed toward the way out. Every place rides these with every stick.
