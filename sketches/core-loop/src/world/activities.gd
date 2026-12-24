@@ -3282,8 +3282,7 @@ func _finish(s: Site, at: Vector3) -> void:
 	if s.stakes != null and not s.rule.pay.has("curse"):
 		s.stakes.set_parts("")
 	if s.pickup_part != "":
-		var lift := Vector3.UP * (EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5) if s.id == "enemy_camp" and s.camp_piece_id != "" else Vector3.ZERO
-		_lay_pickup(s, at + lift)
+		_lay_pickup(s, at + Vector3.UP * _pickup_lift(s))
 		if far_rung(s):
 			WorldFx.fire("secret_found", at + Vector3.UP)
 		s.inside_pickup = _planar(ctx.player.ball_position(), at) <= PICKUP_REACH
@@ -3292,6 +3291,11 @@ func _finish(s: Site, at: Vector3) -> void:
 	_remember(s, true, s.pickup.global_position if s.pickup != null else at)
 	_pay_piece()
 	ctx.events.activity_done.emit(s.id, at)
+
+
+# A camp's prize hangs over its wreck.
+func _pickup_lift(s: Site) -> float:
+	return EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5 if s.id == "enemy_camp" and s.camp_piece_id != "" else 0.0
 
 
 func _pay_piece() -> void:
@@ -3401,7 +3405,9 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 	if s.pickup == null or s.pickup_taken:
 		return
 	var at: Vector3 = s.pickup.global_position
-	var now := _planar(ball, at) <= PICKUP_REACH and absf(ball.y - at.y) < PICKUP_HEIGHT
+	# Over a tall wreck the reach goes down to the ground the ball rolls on.
+	var down := maxf(PICKUP_HEIGHT, _pickup_lift(s))
+	var now := _planar(ball, at) <= PICKUP_REACH and ball.y < at.y + PICKUP_HEIGHT and ball.y > at.y - down
 	if now and not s.inside_pickup:
 		s.pickup_taken = true
 		s.pickup.queue_free()
