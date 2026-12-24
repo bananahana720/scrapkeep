@@ -121,9 +121,17 @@ func _spawn(extra: Dictionary, offset: Vector3) -> Node3D:
 	return warden
 
 
+# BALL_OUT turned to where the ground is most level with his: a pulse reaches no ledge or wall above its floor.
 func _ball_spot(warden: Node3D) -> Vector3:
-	var at: Vector3 = warden.global_position + BALL_OUT
-	return _game.ctx.terrain.drop_point(at.x, at.z, 1.2)
+	var at: Vector3 = warden.global_position
+	var floor_y: float = _game.ctx.terrain.drop_point(at.x, at.z, 1.2).y
+	var best := Vector3.INF
+	for i in 16:
+		var out: Vector3 = at + BALL_OUT.rotated(Vector3.UP, TAU * i / 16.0)
+		var spot: Vector3 = _game.ctx.terrain.drop_point(out.x, out.z, 1.2)
+		if best == Vector3.INF or absf(spot.y - floor_y) < absf(best.y - floor_y):
+			best = spot
+	return best
 
 
 func _sit_ball(warden: Node3D) -> void:
