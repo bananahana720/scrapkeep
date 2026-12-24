@@ -81,7 +81,7 @@ vec4 gauge(vec2 p) {
 	float in_slot = smoothstep(SLOT.x - soft, SLOT.x + soft, r) * smoothstep(SLOT.y + soft, SLOT.y - soft, r) * step(abs(turn), SWEEP);
 	if (in_slot > 0.0) {
 		float cut = soft / (r * 2.0 * SWEEP);
-		vec3 cream = mix(vec3(0.86, 0.77, 0.57), vec3(0.55, 0.075, 0.030), low);
+		vec3 cream = mix(vec3(0.86, 0.77, 0.57), vec3(0.95, 0.10, 0.035), low);
 		vec3 paint = mix(vec3(0.012), cream, smoothstep(shutter + cut, shutter - cut, share));
 		float torn = step(lost.x, share) * step(share, lost.y) * step(0.0001, lost.y - lost.x);
 		paint = mix(paint, vec3(0.42, 0.35, 0.25) * step(0.5, fract((p.x + p.y) * 11.0)), torn);
@@ -93,7 +93,9 @@ vec4 gauge(vec2 p) {
 		float day = clamp(dot(white, vec3(0.6)), 0.0, 1.0);
 		vec3 lit_paint = paint * white * mix(0.42, 1.0, deep) * (1.0 + gift * 1.2);
 		// Luminous paint: in the dark the disc still shows.
-		lit_paint += paint * (0.20 + 0.25 * glow) * (1.0 - day * 0.8);
+		lit_paint += paint * (0.42 + 0.25 * glow) * (1.0 - day * 0.8);
+		// The little that is left burns, by day too.
+		lit_paint += paint * low * 0.55 * lamp;
 		b.rgb = mix(b.rgb, lit_paint, in_slot);
 	}
 	float at = mix(-SWEEP, SWEEP, needle);
@@ -102,7 +104,7 @@ vec4 gauge(vec2 p) {
 	float n = needle_mask(p, at, soft);
 	vec2 way = vec2(cos(at), -sin(at));
 	float ridge = 0.72 + 0.28 * sign(dot(p, way));
-	b.rgb = mix(b.rgb, vec3(0.93, 0.88, 0.76) * white * ridge + 0.05, n);
+	b.rgb = mix(b.rgb, vec3(0.93, 0.88, 0.76) * max(white, vec3(0.42)) * ridge + 0.05, n);
 	float hub = smoothstep(0.125 + soft, 0.125 - soft, r);
 	float dome = clamp(0.55 + dot(p / 0.125, vec2(-0.35, 0.55)), 0.05, 1.3);
 	b.rgb = mix(b.rgb, vec3(0.62, 0.36, 0.13) * white * dome, hub);
@@ -112,14 +114,16 @@ vec4 gauge(vec2 p) {
 		if (crack > 0.01) {
 			vec2 c = cracks(p, vec2(0.30, 0.34), 0.25 + 1.15 * crack, 3.0);
 			if (crack > 0.55) {
-				vec2 c2 = cracks(p, vec2(-0.42, -0.20), (crack - 0.45) * 1.5, 11.0);
+				vec2 c2 = cracks(p, vec2(-0.42, -0.20), (crack - 0.45) * 0.9, 11.0);
 				c = vec2(min(c.x, c2.x), fract(c.y + c2.y));
 			}
-			float thin = max(soft * 0.9, 0.007);
+			float thin = max(soft * 0.6, 0.005);
 			float line = smoothstep(thin * 1.8, thin * 0.4, c.x);
 			shine *= 0.7 + 1.5 * c.y;
 			b.rgb *= 1.0 - 0.10 * c.y;
-			b.rgb = mix(b.rgb, white * 0.85 + 0.03, line * 0.85);
+			// A crack never hides what is to be read: it is faint across the disc and the needle.
+			line *= mix(0.62, 0.16, max(in_slot * step(share, shutter), n));
+			b.rgb = mix(b.rgb, white * 0.62 + 0.03, line);
 		}
 		b.rgb += shine;
 	}

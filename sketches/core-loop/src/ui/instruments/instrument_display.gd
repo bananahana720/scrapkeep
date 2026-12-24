@@ -68,6 +68,11 @@ func wear(look: String) -> void:
 	var today := 1.0 if _look == null else 0.0
 	_gauge.modulate.a = today
 	_bar.modulate.a = today
+	# The display fades its row in and out by itself; this one stays.
+	_bar.self_modulate.a = today
+	_gauge.self_modulate.a = today
+	# Key plates, the goal lamp and speech are drawn by others and change their dress too.
+	_game.hud.propagate_call("queue_redraw")
 	set_process(_look != null)
 	set_physics_process(_look != null)
 	# A look put on while the game stands still is drawn once.
@@ -154,4 +159,4 @@ func _feed_light() -> void:
 	var warm := sun.light_color.srgb_to_linear()
 	var sky := env.ambient_light_color.srgb_to_linear().lerp(Color.WHITE, 0.4) if env != null else Color.WHITE
 	var glow := clampf((env.ambient_light_energy if env != null else 1.0), 0.12, 1.0)
-	Kit.set_light(warm * power * 0.85, side, _reach, sky * glow * 0.75)
+	Kit.set_light(warm * power * 0.85, side, _reach, sky * maxf(glow, 0.45) * lerpf(1.05, 0.75, _reach))

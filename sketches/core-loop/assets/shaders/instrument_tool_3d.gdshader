@@ -15,7 +15,8 @@ void fragment() {
 	vec4 c = lit(body, UV * 0.5, glow);
 	vec2 p = vec2((UV.x - 0.5), (0.5 - UV.y) * 1.9);
 	vec2 at = (p - vec2(0.0, 0.26)) / 0.44 + 0.5;
-	float wire = at == clamp(at, 0.0, 1.0) ? texture(sign, vec2(at.x, 1.0 - at.y)).a : 0.0;
+	vec4 mark = at == clamp(at, 0.0, 1.0) ? texture(sign, vec2(at.x, 1.0 - at.y)) : vec4(0.0);
+	float wire = mark.a * mix(0.12, 1.0, max(mark.r, max(mark.g, mark.b)));
 	float up = (p.y + 0.52) / 0.50;
 	float bar = step(abs(p.x), 0.22) * step(0.0, up) * step(up, 1.0);
 	float full = bar * step(up, fill);

@@ -17,9 +17,9 @@ steps=$out/steps-$size.txt; mkdir -p "$out"
     low) printf 'god off\nheal\ndamage 82\nwait 3\ndamage 14\nwait 45\npress forward\nwait 20\n'; all low; printf 'release all\nheal\n' ;;
     won) printf 'god on\nheal\nwait 40\npress forward\nwait 45\n'
       for l in ${looks#today }; do printf 'instruments %s\nwait 5\ninstruments refit\nwait 4\nshot won-%s-a-%s\nwait 4\nshot won-%s-b-%s\nwait 14\nshot won-%s-c-%s\n' "$l" "$l" "$size" "$l" "$size" "$l" "$size"; done; printf 'release all\n' ;;
-    warden) printf 'god on\nwarp warden\nwait 20\nwarden engage\nwait 60\nmouse 0 0\nwait 5\n'; all warden ;;
-    slam) printf 'god on\nheal\nwarp warden\nwait 20\nwarden engage\nwait 40\nwarden stagger\nwait 6\nwarp warden\nwait 2\nvel 0 15 0\nwait 18\ninspect player\n'; all slam ;;
-    dark) printf 'stage sinkhole\nwait 90\nheal\npress forward\nspeed 22\nwait 30\n'; all dark; printf 'release all\n' ;;
+    warden) printf 'god on\nwarden engage\nretry\nwait 120\nunpause\npick 1\nwait 60\nwarp warden\nwait 20\nwarden engage\nwait 90\nwarden\n'; all warden ;;
+    slam) printf 'calm on\ngod on\nheal\nwarp 122 176\nwait 30\nmouse 0 0\nvel 0 13 -5\nwait 24\ninspect player\n'; all slam ;;
+    dark) printf 'stage sinkhole\nwait 150\npick 1\nwait 60\nkit auto on\npick 1\nwait 60\nheal\npress forward\nspeed 22\nwait 24\n'; all dark; printf 'release all\n' ;;
   esac; done
   printf 'inspect perf 15\nquit\n'
 } > "$steps"

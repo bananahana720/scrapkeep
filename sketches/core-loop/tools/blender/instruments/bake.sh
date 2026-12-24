@@ -10,6 +10,8 @@ node "$here/art.mjs" "$work"
 magick -background none "$work/dial.svg" \( -size 2048x2048 -seed 5 plasma:fractal -colorspace gray -auto-level -blur 0x6 -level 0%,100%,0.6 +level 62%,108% \) \
   -compose multiply -composite -alpha off "$work/dial.png"
 if [ $# -gt 0 ]; then parts=("$@"); else mapfile -t parts < <(grep -oP '^def \K[a-z]\w*(?=\(m\))' "$here/parts.py"); fi
+# A lamp picture from an earlier size would push the others aside.
+for p in "${parts[@]}"; do rm -f "$work/$p.lamp.png"; done
 BAKE_ART=$work blender -b --factory-startup --python-exit-code 1 --python "$here/parts.py" -- "$work" "${parts[@]}" > "$work/blender.log" 2>&1 || { tail -20 "$work/blender.log"; exit 1; }
 for p in "${parts[@]}"; do
   [ -e "$work/$p.lamp.png" ] || magick "$work/$p.left.png" -channel RGB -evaluate set 0 +channel "$work/$p.lamp.png"

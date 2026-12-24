@@ -16,11 +16,13 @@ const RIM := 62.0
 const EDGE := 14.0
 const STAY_S := 2.6
 # Metres: half the gauge with its armour, the size of a tube, how far from the middle of the ball they sit.
-const GAUGE_M := 1.15
+const GAUGE_M := 1.02
 const TUBE_M := Vector2(0.36, 0.684)
 const OUT_M := 1.16
 const LEAN := -0.34
-const TUBE_AT := [-56.0, 56.0, -84.0, 84.0, -110.0, 110.0, -134.0, 134.0]
+const TUBE_AT := [-54.0, 54.0, -74.0, 74.0, -80.0, 80.0, -84.0, 84.0]
+# Every further pair stands further out, so that no tube hides behind the shell.
+const PAIR_OUT := 0.36
 # Where the called tube stands, clear of the gauge.
 const CALLED_AT := 52.0
 # Five lamps over the gauge, one for every fifth of the hull: to be counted from far off.
@@ -61,7 +63,7 @@ func _init() -> void:
 	mat.shader = GAUGE_SHADER
 	GaugeFace.fit_textures(mat)
 	_dial.material_override = mat
-	_dial.position = Vector3(0.0, -0.34, OUT_M)
+	_dial.position = Vector3(0.0, -0.22, OUT_M)
 	_dial.rotation.x = LEAN
 	_mount.add_child(_dial)
 	Kit.follow_light(mat)
@@ -155,7 +157,7 @@ func _step_tubes(reading: Reading) -> void:
 		var tube: MeshInstance3D = _tubes[tool.slot]
 		var mat: ShaderMaterial = tube.material_override
 		var turn := deg_to_rad(lerpf(TUBE_AT[i], signf(TUBE_AT[i]) * CALLED_AT, tool.called))
-		var far := OUT_M + ToolFace.drop(tool) * 0.5
+		var far := OUT_M + PAIR_OUT * (i / 2) * (1.0 - tool.called) + ToolFace.drop(tool) * 0.5
 		tube.position = Vector3(sin(turn) * far, 0.18 + ToolFace.drop(tool) * 0.4, cos(turn) * far)
 		tube.rotation = Vector3(LEAN, 0.0, 0.0)
 		tube.scale = Vector3.ONE * (1.0 + 0.7 * tool.called)

@@ -146,7 +146,7 @@ func _draw_signs(on: CanvasItem) -> void:
 		var turn: float = _swing[tool.slot].at
 		var k := 1.0 + GROW * tool.called
 		on.draw_set_transform(at + Vector2(58.0 * k, 0.0).rotated(turn), turn, Vector2.ONE * k)
-		on.draw_texture_rect(ToolFace.sign_of(tool), Rect2(-13.0, -13.0, 26.0, 26.0), false, Kit.PRINT_DARK)
+		on.draw_texture_rect(ToolFace.sign_of(tool), Rect2(-15.0, -15.0, 30.0, 30.0), false, Kit.PRINT_DARK)
 		on.draw_set_transform(Vector2.ZERO)
 		ToolFace.key_plate(on, tool, at + Vector2(ARM.x * k + 6.0, 0.0))
 		if tool.picked and tool.back < 0.5:
