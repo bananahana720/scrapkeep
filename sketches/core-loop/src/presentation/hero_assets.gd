@@ -10,6 +10,8 @@ const Palette := preload("res://src/core/palette.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
+const DustRows := preload("res://src/core/dust_rows.gd")
+const FallenDust := preload("res://src/presentation/fallen_dust.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const WARDEN_BASE := "res://assets/models/warden_clamp_base.glb"
 const WARDEN_KITS := {"reactor": "reactor", "swarm": "hive", "mind": "mind"}
@@ -44,10 +46,11 @@ const WARDEN_BODY_BLENDS := {
 const WARDEN_BODY_CHARGE := {"reactor": "pulse_warn", "swarm": "pulse", "mind": "pulse_warn"}
 const WARDEN_BODY_FINAL := {"reactor": "final_quiet", "swarm": "break", "mind": "final_quiet"}
 const FALLEN_GRAVITY := 18.0
-const FALLEN_DUST_S := 2.0
-# The dust stands thickest this long after it rises. The body goes then.
+# The dust rises this long before the body goes, and the body sinks into the ground behind it.
 const FALLEN_DUST_THICK_S := 0.4
-const FALLEN_DUST_PUFFS := 48
+# He is under the ground a little before he goes, so that no last picture shows the top of him.
+const FALLEN_SINK_S := 0.35
+const FALLEN_SINK_SPARE_M := 0.5
 # The hive bursts at the last hit and his lamps go out one after another, from the crown down, while he
 # tips over sideways, so that he lies across the player's view. His clip stops while the hull still holds, so he lies there as one wreck.
 const HIVE_BURST_BLEND_S := 0.12
@@ -4408,13 +4411,23 @@ func _step_fallen_wardens(delta: float) -> void:
 		if rec.has("tip_axis"):
 			_tip_hive(rec)
 		var box := _body_box(rec.body)
-		_drop_fallen(rec, box, delta)
+		if rec.has("sinks_from"):
+			var sunk := clampf((rec.lain - rec.sinks_at) / FALLEN_SINK_S, 0.0, 1.0)
+			rec.body.global_position.y = rec.sinks_from - rec.sinks_m * sunk * sunk
+		else:
+			_drop_fallen(rec, box, delta)
 		var dust_at: float = rec.lies_s - FALLEN_DUST_THICK_S
 		if rec.lain >= rec.lies_s or (rec.over and not rec.has("dust") and not _in_picture(box)):
 			rec.body.queue_free()
 			_fallen_wardens.erase(id)
 		elif rec.lain >= dust_at and not rec.has("dust"):
-			rec.dust = _fallen_dust(rec.body)
+			rec.dust = _fallen_dust(rec.body, rec.ground)
+			var floor_y: float = rec.ground.height(box.get_center().x, box.get_center().z)
+			# Over the open sky there is nothing to sink into. He falls on.
+			if floor_y >= ctx.terrain.map().sky_below():
+				rec.sinks_at = dust_at
+				rec.sinks_from = rec.body.global_position.y
+				rec.sinks_m = box.end.y - floor_y + FALLEN_SINK_SPARE_M
 
 
 func _burst_hive(rec: Dictionary, away: Vector3) -> void:
@@ -4530,28 +4543,20 @@ func _in_picture(box: AABB) -> bool:
 	return true
 
 
-# The machines' own puff, wide enough for a whole Warden.
-func _fallen_dust(body: Node3D) -> GPUParticles3D:
-	var fx := preload("res://src/presentation/fx_library.gd")
+func _fallen_dust(body: Node3D, ground) -> Node3D:
 	var box := _body_box(body)
-	var width := box.get_longest_axis_size()
-	var dust := fx.build("steam_puff")
-	var how: ParticleProcessMaterial = dust.process_material.duplicate()
-	how.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	how.emission_box_extents = box.size * 0.45
-	how.spread = 80.0
-	how.gravity = Vector3.ZERO
-	how.scale_min = width * 0.35
-	how.scale_max = width * 0.6
-	dust.process_material = how
+	var at := box.get_center()
+	var map = ctx.terrain.map()
+	var dust := FallenDust.new()
 	dust.name = "FallenWardenDust"
-	dust.amount = FALLEN_DUST_PUFFS
-	dust.lifetime = FALLEN_DUST_S
-	dust.visibility_aabb = AABB(box.size * -0.5, box.size).grow(width)
 	body.get_parent().add_child(dust)
-	fx.fire(dust, "steam_puff", "", FALLEN_DUST_PUFFS, box.get_center(), Palette.SANDSTONE)
-	# The library starts it in a way that keeps `finished` from coming, so the clock takes it away.
-	dust.create_tween().tween_callback(dust.queue_free).set_delay(FALLEN_DUST_S)
+	if ground.height(at.x, at.z) >= map.sky_below():
+		dust.keep_off(ctx.player)
+		var surface: String = map.material_at(at.x, at.z)
+		var land = ctx.terrain.park_ground(ctx.terrain.stage)
+		if land != null and land.has_method("finish_at"):
+			surface = land.finish_at(at, surface)
+		dust.rise(box, DustRows.of(str(map.get("title")), surface, Vector2(at.x, at.z)), ground.height)
 	return dust
 
 
