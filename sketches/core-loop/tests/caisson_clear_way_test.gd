@@ -20,8 +20,8 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 
 const FLAT := Vector3(1, 0, 1)
 const LAST_M := 15.0
-# He is reached here: a metre more than the fight counts as a touch.
-const THERE_M := Fight.TOUCH + 1.0
+# A run ends here, metres from his middle to the ball's: just before the blow, whatever the fight counts as one.
+const THERE_M := 8.5
 const RUN_S := 2.5
 const EARLY_S := 0.5
 # What the packs of this park bring. A drill crew never stands on the bank, the fight sends it away.
