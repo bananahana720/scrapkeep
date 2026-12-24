@@ -28,6 +28,7 @@ func _run() -> void:
 	_slab("buried", Vector3(120, -4, 0), WIDE)
 	_slab("far_off", Vector3(400, 10, 0), WIDE)
 	_slab("hidden", Vector3(140, 10, 0), WIDE).visible = false
+	_slab("on_no_layer", Vector3(180, 10, 0), WIDE).layers = 0
 	var row := MultiMeshInstance3D.new()
 	row.name = "row"
 	row.multimesh = MultiMesh.new()
@@ -38,10 +39,10 @@ func _run() -> void:
 	_room.add_child(row)
 	for i in 3:
 		await physics_frame
-	var ways := {}
+	var ways := Survey.Ways.new()
 	for x in range(-1, 7):
 		for z in range(-1, 2):
-			ways[Vector2i(x, z)] = Vector2(0.0, 0.0)
+			ways.squares[Vector2i(x, z)] = Vector2.ZERO
 	var skip: Array[Node] = []
 	var found := Survey.survey(_room, ways, skip, func(_x: float, _z: float) -> float: return 0.0)
 	var by := {}

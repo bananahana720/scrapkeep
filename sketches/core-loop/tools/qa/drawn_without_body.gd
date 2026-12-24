@@ -66,7 +66,7 @@ func _run() -> void:
 		if def["stage"] != 1:
 			game.flow.enter_stage(def["stage"], Vector3.ZERO, false)
 		var waited := 0
-		while not _whole(game, def["stage"]) and waited < WHOLE_FRAMES:
+		while not is_whole(game, def["stage"]) and waited < WHOLE_FRAMES:
 			await physics_frame
 			waited += 1
 		if waited == WHOLE_FRAMES:
@@ -88,36 +88,59 @@ func _run() -> void:
 	quit(int(failed))
 
 
-static func _whole(game, stage: int) -> bool:
+static func is_whole(game, stage: int) -> bool:
 	var parts := [game.world.activities, game.world.interact, game.world.rescue, game.world.contraptions.get(stage),
 		game.presentation.work_machines, game.presentation.set_dressing, game.presentation.park_props]
 	return parts.all(func(part): return part != null and part.is_built()) and SpillwayScenery.is_park_built(game.ctx.terrain.geometry_root(stage))
 
 
-# The squares of NEAR_M a side that a ball can get to, and their neighbours: {Vector2i: [lowest, highest way in it]}.
-static func ways_of(graph) -> Dictionary:
-	var out := {}
+# Where a ball can get to: squares `side` metres wide with a way in them or in a neighbour, each with the lowest and the
+# highest way there. What is drawn counts as near while it is no more than `side` above or below those.
+class Ways:
+	var side := NEAR_M
+	var squares := {}
+
+	func near(at: Vector2, y: float) -> bool:
+		var span: Variant = squares.get(Vector2i((at / side).floor()))
+		return span != null and y > span.x - side and y < span.y + side
+
+	func touches(box: AABB) -> bool:
+		var from := Vector2i((Vector2(box.position.x, box.position.z) / side).floor())
+		var to := Vector2i((Vector2(box.end.x, box.end.z) / side).floor())
+		for x in range(from.x, to.x + 1):
+			for z in range(from.y, to.y + 1):
+				if squares.has(Vector2i(x, z)):
+					return true
+		return false
+
+
+static func ways_of(graph, side := NEAR_M) -> Ways:
+	var ways := Ways.new()
+	ways.side = side
+	var out := ways.squares
 	for n in graph.node_count():
 		if graph.flags(n) & GraphLoader.OPEN == 0 or not is_finite(graph.d_from[n]):
 			continue
 		var at: Vector3 = graph.position(n)
-		var home := Vector2i((Vector2(at.x, at.z) / NEAR_M).floor())
+		var home := Vector2i((Vector2(at.x, at.z) / side).floor())
 		for x in range(-1, 2):
 			for z in range(-1, 2):
 				var span: Vector2 = out.get(home + Vector2i(x, z), Vector2(at.y, at.y))
 				out[home + Vector2i(x, z)] = Vector2(minf(span.x, at.y), maxf(span.y, at.y))
-	return out
+	return ways
 
 
-# {places: [{what, skin, area_m2, gap_m, at}], the largest first, asked, unread}. `ground` gives the ground's height at (x, z).
-static func survey(scene: Node3D, ways: Dictionary, skip: Array[Node], ground: Callable) -> Dictionary:
+# {places: [{what, skin, area_m2, gap_m, at}], the largest first, asked, unread, looked: {what: flat m2 near a way}}.
+# `ground` gives the ground's height at (x, z).
+static func survey(scene: Node3D, ways: Ways, skip: Array[Node], ground: Callable) -> Dictionary:
 	var space := scene.get_world_3d().direct_space_state
 	var tops := {}
+	var looked := {}
 	var places := []
 	var asked := 0
 	var unread := 0
 	for view: GeometryInstance3D in scene.find_children("*", "GeometryInstance3D", true, false):
-		if not view.is_visible_in_tree() or view.visibility_range_begin > FAR_BEGIN_M or view.get_world_3d() != scene.get_world_3d() \
+		if not view.is_visible_in_tree() or view.layers == 0 or view.visibility_range_begin > FAR_BEGIN_M or view.get_world_3d() != scene.get_world_3d() \
 				or skip.any(func(node: Node) -> bool: return node == view or node.is_ancestor_of(view)):
 			continue
 		var mesh: Mesh = null
@@ -132,29 +155,21 @@ static func survey(scene: Node3D, ways: Dictionary, skip: Array[Node], ground: C
 		if mesh == null:
 			continue
 		for stand in stands:
-			if not _near(stand * mesh.get_aabb(), ways):
+			var box: AABB = stand * mesh.get_aabb()
+			if box.size.x * box.size.z < LARGE_CELLS * CELL_M * CELL_M * 0.5 or not ways.touches(box):
 				continue
 			if not tops.has(mesh):
 				tops[mesh] = mesh.get_faces()
 			asked += 1
-			for place in _bare(_flat_cells(tops[mesh], stand, ways), space, ground):
-				place["what"] = String(scene.get_path_to(view))
+			var what := String(scene.get_path_to(view))
+			var cells := _flat_cells(tops[mesh], stand, ways)
+			looked[what] = looked.get(what, 0.0) + cells.size() * CELL_M * CELL_M
+			for place in _bare(cells, space, ground):
+				place["what"] = what
 				place["skin"] = _skin(view, mesh)
 				places.append(place)
 	places.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["area_m2"] > b["area_m2"])
-	return {"places": places, "asked": asked, "unread": unread}
-
-
-static func _near(box: AABB, ways: Dictionary) -> bool:
-	if box.size.x * box.size.z < LARGE_CELLS * CELL_M * CELL_M * 0.5:
-		return false
-	var from := Vector2i((Vector2(box.position.x, box.position.z) / NEAR_M).floor())
-	var to := Vector2i((Vector2(box.end.x, box.end.z) / NEAR_M).floor())
-	for x in range(from.x, to.x + 1):
-		for z in range(from.y, to.y + 1):
-			if ways.has(Vector2i(x, z)):
-				return true
-	return false
+	return {"places": places, "asked": asked, "unread": unread, "looked": looked}
 
 
 # Where the pieces of a MultiMesh stand, [] when this engine cannot say.
@@ -176,7 +191,7 @@ static func _pieces(view: MultiMeshInstance3D) -> Array[Transform3D]:
 
 
 # The highest flat drawn point over the middle of every CELL_M square near a way: {Vector2i: height}.
-static func _flat_cells(faces: PackedVector3Array, stand: Transform3D, ways: Dictionary) -> Dictionary:
+static func _flat_cells(faces: PackedVector3Array, stand: Transform3D, ways: Ways) -> Dictionary:
 	var out := {}
 	for i in range(0, faces.size() - 2, 3):
 		var a := stand * faces[i]
@@ -194,8 +209,7 @@ static func _flat_cells(faces: PackedVector3Array, stand: Transform3D, ways: Dic
 				if minf(share.x, minf(share.y, share.z)) < -0.001:
 					continue
 				var y := a.y * share.x + b.y * share.y + c.y * share.z
-				var span: Variant = ways.get(Vector2i((at / NEAR_M).floor()))
-				if span != null and y > span.x - NEAR_M and y < span.y + NEAR_M:
+				if ways.near(at, y):
 					out[Vector2i(x, z)] = maxf(out.get(Vector2i(x, z), -INF), y)
 	return out
 
@@ -240,7 +254,8 @@ static func _bare(cells: Dictionary, space: PhysicsDirectSpaceState3D, ground: C
 		var middle: float = gaps[gaps.size() >> 1]
 		var where := block[block.size() >> 1]
 		var spot := (Vector2(where) + Vector2.ONE * 0.5) * CELL_M
-		out.append({"area_m2": block.size() * CELL_M * CELL_M, "gap_m": "over 20" if middle == INF else str(snappedf(middle, 0.1)),
+		var wide := block.any(func(c: Vector2i) -> bool: return c + Vector2i(1, 0) in block and c + Vector2i(0, 1) in block and c + Vector2i.ONE in block)
+		out.append({"wide": wide, "area_m2": block.size() * CELL_M * CELL_M, "gap_m": "over 20" if middle == INF else str(snappedf(middle, 0.1)),
 			"at": Vector3(spot.x, cells[where], spot.y).round()})
 	return out
 
