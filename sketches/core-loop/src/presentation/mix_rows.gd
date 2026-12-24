@@ -265,7 +265,8 @@ const HARD_BLOW_S := 0.1
 #   answers      what the same blow broke: the first of these that it starts is heard `answer_s` after it, the others not at all.
 #                A blow within that time has its own thud and its own answer, and the first one's still comes
 #   unbroken     "kind/sound" that sounds like an answer where nothing broke, here the ice on a cold hit: it is none
-#   said         the blow or its answer already says these; "kind/sound" is that sound from one event kind only
+#   said         the blow or its answer already says these; "kind/sound" is that sound from one event kind only. The low hit
+#                of a broken guard piece is none of them: it starts with the thud and is most of that blow's weight
 #   cuts         these stop when it lands
 #   hush         the small effects that sound already step back under it: how far, how long, and the way back
 #   gun_s        the player's own gun is silent this long
@@ -278,7 +279,7 @@ const HARD_BLOW_S := 0.1
 const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "womp", "chunk_low"],
 	"answers": ["shatter", "kill_crack", "armor_crack", "timber_crack"], "answer_s": 0.09, "answer_db": 1.5,
 	"unbroken": ["enemy_struck/shatter"],
-	"said": ["crit_ping", "beacon_charge_changed/beacon_hum", "posture_changed/chunk_low"], "cuts": ["boss_weak_hit"],
+	"said": ["crit_ping", "beacon_charge_changed/beacon_hum"], "cuts": ["boss_weak_hit"],
 	"hush": {"db": -10.0, "hold_s": 0.18, "back_s": 0.12}, "gun_s": 0.5, "chord_s": 0.15,
 	"reward": {"on": "beat", "from_s": 0.8, "until_s": 1.6}}
 # The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
