@@ -56,6 +56,8 @@ const ROW_M := 1.5
 # While the lamps count the river presses through the gaps of the gate, and the ground of its lane gets wet up to where a
 # run-up begins, in this many seconds.
 const SOAKS_S := 1.4
+# So far before the foot of the wave the wet lane and its edges of foam reach: past the ball of one who waits at the run-up.
+const SOAKS_M := 32.0
 const LANE_HALF_M := 12.0
 # Each jet: where it leaves the leaf, half its width, and the press it needs. They leave the lit slats free.
 const LEAKS := [
@@ -148,7 +150,7 @@ static func press(count: Count) -> float:
 
 # How far from the head of the yard the lane is wet or white, `out` metres from the foot of the wave.
 static func soaked_m(count: Count, out: float) -> float:
-	return (out + Count.LAMP_RUN) * smoothstep(0.0, SOAKS_S, count.time) if count.time > 0.0 else 0.0
+	return (out + SOAKS_M) * smoothstep(0.0, SOAKS_S, count.time) if count.time > 0.0 else 0.0
 
 
 static func _face(rise: float, run: float) -> float:

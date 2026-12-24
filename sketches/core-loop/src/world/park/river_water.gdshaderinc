@@ -71,6 +71,9 @@ const float SHELF_M = 9.0;
 const vec3 RUNNEL = vec3(0.66, 0.60, 0.47);
 const float RUNNEL_M = 1.9;
 const float RUNNEL_LEADS_M = 6.0;
+// How much of the sand the wet lane hides, and how smooth the puddles in it lie.
+const float SOAKED_COVERS = 0.88;
+const float PUDDLES_ROUGH = 0.16;
 
 const float STANDING_M = 10.0;
 const float STANDING_HIGH_M = 0.30;
@@ -188,11 +191,13 @@ void fragment() {
 		ROUGHNESS = 0.5;
 		SPECULAR = 0.35;
 		NORMAL = frame[2];
-		ALPHA = 0.55 * dries * smoothstep(-WET_M, 0.0, shore) * smoothstep(-0.02, 0.08, bank.x) * smoothstep(0.0, 3.0, back) * shown;
+		ALPHA = dries * smoothstep(-WET_M, 0.0, shore) * smoothstep(-0.02, 0.08, bank.x) * smoothstep(0.0, 3.0, back) * shown;
 		float flecks = texture(water_foam, run / vec2(13.0, 3.0) + 0.61).r;
 		float runnel = soaked * (1.0 - smoothstep(RUNNEL_M * 0.6, RUNNEL_M * 1.2, edge_m + (flecks - 0.5) * 0.8));
 		ALBEDO = mix(WET, RUNNEL * mix(0.7, 1.1, smoothstep(0.35, 0.7, flecks)), runnel);
-		ALPHA *= mix(1.0, 1.7, runnel);
+		ALPHA *= mix(mix(0.55, SOAKED_COVERS, soaked), 0.93, runnel);
+		float puddles = soaked * (1.0 - runnel) * smoothstep(0.45, 0.62, textureLod(water_foam, at_m / vec2(23.0, 11.0) + 0.27, 3.0).r);
+		ROUGHNESS = mix(ROUGHNESS, PUDDLES_ROUGH, puddles);
 	} else if (falls_m > 0.0 && dot(VIEW, frame[2]) < -0.04) {
 		float streaks = texture(water_foam, run / vec2(38.0, 4.0) + 0.37).b * 0.6 + texture(water_foam, run / vec2(90.0, 9.0)).r * 0.4;
 		float shimmer = smoothstep(0.55, 0.80, streaks) * smoothstep(0.0, 0.5, back) * smoothstep(0.0, 1.5, left) * shown * water_near(VERTEX);

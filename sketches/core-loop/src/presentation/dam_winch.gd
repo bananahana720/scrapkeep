@@ -60,10 +60,13 @@ const LAMP_GLOW := 1.05
 # While a gate counts, that gate is the light to look at: the headlamps keep this share. Players find
 # their way back by the drum, so it stays a light one sees from the far end of the yard.
 const DIMMED := 0.33
-# Four lamps on the posts of each gate, at these heights. The posts of two gates stand three metres apart.
+# A column of lamps on both posts of each gate, at these heights: from the run-up the ball hides the gate and its lower
+# half, and what stands above and beside it has to say which one. The posts of two gates stand three metres apart.
 const POST_LAMP_WIDE := 1.15
 const POST_X := 9.5
-const POST_LAMPS_Y: Array[float] = [5.0, 17.0]
+const POST_LAMPS_Y: Array[float] = [4.0, 9.0, 14.0, 19.0]
+# So much brighter than the headlamps they burn.
+const POST_BRIGHTER := 1.5
 const EYE_GLOW := 1.5
 # A lamp lies open towards -Z. Its shape from the axis outward and along it, for a glass one metre wide to each side:
 # the housing from its back to the rim, the tube from the front of the rim in to the glass, and the glass itself, a shallow dome.
@@ -425,7 +428,7 @@ func _look_for(w, dt: float) -> void:
 	for paint: ShaderMaterial in [_glass, _glass_tube]:
 		paint.set_shader_parameter("energy", FlashGuard.emit(BEAM) * _awake * lerpf(1.0, DIMMED, _dimmed))
 	for paint: ShaderMaterial in [_post_glass, _post_tube]:
-		paint.set_shader_parameter("energy", FlashGuard.emit(BEAM))
+		paint.set_shader_parameter("energy", FlashGuard.emit(BEAM * POST_BRIGHTER))
 	for paint: ShaderMaterial in [_lens, _lens_tube]:
 		paint.set_shader_parameter("energy", FlashGuard.emit(EYE_GLOW))
 	_lamp.emission_energy_multiplier = FlashGuard.emit(LAMP_GLOW)

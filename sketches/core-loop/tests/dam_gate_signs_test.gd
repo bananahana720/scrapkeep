@@ -168,7 +168,7 @@ func _one_count(phase: int, lane: int) -> void:
 		await physics_frame
 	t.check(at + ": and harder the nearer the opening", _pressed().get(lane + 1, 0.0) > early.get(lane + 1, INF) + 0.4, str([early, _pressed()]))
 	var ground := _lane()
-	t.check(at + ": its lane is marked from the gate to where a run-up begins", ground.x >= Count.LAMP_RUN - 0.01, str(ground))
+	t.check(at + ": its lane is marked from the gate past the ball that waits at the run-up", ground.x >= 32.0 - 0.01, str(ground))
 	t.near(at + ": in the middle of the gate", ground.y, lane * Count.PITCH, 0.01)
 	t.near(at + ": as wide as what carries", ground.z, GateWater.LANE_HALF_M if phase == 1 else Count.SPAN, 0.01)
 	while d.count.time < Count.COUNT + 0.6:
