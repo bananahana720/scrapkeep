@@ -43,6 +43,7 @@ var _trough: Trough
 var _shell: ShaderMaterial
 var _sheets: Array[MeshInstance3D] = []
 var _fall: MeshInstance3D
+var _told: Array[Dictionary] = [{}, {}]
 var _drift: FloodDrift
 var _head: Node3D
 var _rims: Array[Node3D] = []
@@ -141,17 +142,17 @@ static func _tell(anchor: Node3D, level: float, paused := false) -> void:
 func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float) -> void:
 	var live := ride != null and ride.phase == TroughRide.RUNNING
 	for i in 2:
-		_sheets[i].material_override.set_shader_parameter("front_m", _front_of(i, ride) if live else DRY_M)
-	_sheets[0].material_override.set_shader_parameter("gone_m", _gone(ride) if live else Vector2.ZERO)
+		_wet(i, "front_m", _front_of(i, ride) if live else DRY_M)
+	_wet(0, "gone_m", _gone(ride) if live else Vector2.ZERO)
 	_shell.set_shader_parameter("front_m", ride.trough_front if live else DRY_M)
 	var at_m := 0.0
 	if live:
 		at_m = ride.line().locate(ball).x
 		var slip := velocity.dot(ride.line().tangent(at_m)) - FLOW_MPS
 		_slip = lerpf(_slip, slip, 1.0 - exp(-4.0 * delta))
-		for sheet in _sheets:
-			sheet.material_override.set_shader_parameter("slip_mps", _slip)
-			sheet.material_override.set_shader_parameter("ball_back_m", ride.front - at_m)
+		for i in 2 if ride.on_ground_line else 1:
+			_sheets[i].material_override.set_shader_parameter("slip_mps", _slip)
+			_sheets[i].material_override.set_shader_parameter("ball_back_m", ride.front - at_m)
 	if live:
 		_drift.show_ride(ride, ball, at_m, delta)
 	elif not still():
@@ -160,6 +161,13 @@ func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float)
 	_show_fall(ride, live, delta)
 	_show_dust(ride)
 	_show_splash(ride if live else null, ball, at_m, velocity, delta)
+
+
+# A setting costs the same whether it changes or not, so the water only hears what does.
+func _wet(sheet: int, what: StringName, value: Variant) -> void:
+	if _told[sheet].get(what) != value:
+		_told[sheet][what] = value
+		_sheets[sheet].material_override.set_shader_parameter(what, value)
 
 
 # Where the water of a sheet starts. The flood in the trough runs on after the ball has gone on below, as long as any of it stands.
@@ -236,7 +244,8 @@ func _show_splash(ride: TroughRide, ball: Vector3, ball_m: float, velocity: Vect
 		_splash_wait = SPLASH_AGAIN_S
 		WorldFx.fire("surge_splash", ball)
 	_was_caught = caught
-	_splash.transform = Transform3D(_facing(along), ball)
+	if caught:
+		_splash.transform = Transform3D(_facing(along), ball)
 	_tell(_splash, clampf(slip / TroughRide.FRONT_MPS, 0.0, 1.0), not caught or slip < SPLASH_SLIP_MPS)
 
 

@@ -18,6 +18,8 @@ const LATE_M := 24.0
 const CLEAR_OF_BALL_M := 3.5
 const CLEAR_OF_EYE_M := 8.0
 # trough_water.gdshader keeps the water this shallow between these distances from a ball.
+const CLEAR_SQ := (CLEAR_OF_BALL_M + 1.5) * (CLEAR_OF_BALL_M + 1.5)
+const EYE_SQ := (CLEAR_OF_EYE_M + 2.0) * (CLEAR_OF_EYE_M + 2.0)
 const NEAR_DEEP_M := 0.9
 const NEAR_M := Vector2(9.0, 24.0)
 # How deep a board lies in the water, how far it swings off the current, and how far its ends dip.
@@ -120,13 +122,24 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 			var lies := _lies[i]
 			if _lows[i] != lies:
 				lies = lies.lerp(_lows[i], _sinks(lies + _rises[i], ball, sight, reached))
-			if absf(_clears(lies, ball, from_eye) - _clear[i]) < 0.1:
+			var shows := 1.0
+			if lies.distance_squared_to(ball) < CLEAR_SQ or lies.distance_squared_to(from_eye) < EYE_SQ:
+				shows = _clears(lies, ball, from_eye)
+			# One that fades only changes its size. One that is hidden is placed anew once it may show again.
+			if _clear[i] > 0.0 or shows < 0.1 or _behind(luck.x, left) >= LATE_M:
 				var from := i * FLOATS
+				if absf(shows - _clear[i]) >= 0.1 and _clear[i] > 0.0:
+					var by := shows / _clear[i]
+					_clear[i] = shows
+					for row in range(from, from + 12, 4):
+						_buffer[row] *= by
+						_buffer[row + 1] *= by
+						_buffer[row + 2] *= by
 				_buffer[from + 3] = lies.x
 				_buffer[from + 7] = lies.y
 				_buffer[from + 11] = lies.z
 				continue
-		var back := fposmod(luck.x * (AHEAD_M + BEHIND_M) + _clock * left, AHEAD_M + BEHIND_M) - AHEAD_M
+		var back := _behind(luck.x, left)
 		var d := ride.front - back
 		if d < 1.0 or d > over.total - 1.0 or not on_ground and _trough.break_span >= 0 and ride.fallen[_trough.break_span] == 1 and d > _trough.spans[_trough.break_span].x:
 			_write(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
@@ -167,14 +180,22 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 		at = _lies[i].lerp(_lows[i], near)
 		_clear[i] = _clears(at, ball, from_eye) if _clear[i] > 0.0 or back < LATE_M else 0.0
 		var size := _clear[i] * smoothstep(-AHEAD_M, 0.0, back) * (1.0 - smoothstep(BEHIND_M - 4.0, BEHIND_M, back))
+		if size == 0.0:
+			_write(i, Transform3D(Basis.from_scale(Vector3.ZERO), at))
+			continue
 		var swings := atan2(along.x, along.z) + SWINGS * (0.4 + wild) * sin(_clock * 0.9 + luck.w * TAU)
 		# Its ends follow the slope of the water, and dip.
 		var slope := atan(TroughRide.depth_behind(back + 1.0) * 0.5 - TroughRide.depth_behind(maxf(back - 1.0, 0.4)) * 0.5) * (1.0 - near)
 		var dips := clampf(slope, -0.3, 0.3) + DIPS * (0.4 + wild) * sin(_clock * 2.3 + luck.x * 30.0)
 		var rolls := (0.5 + 1.3 * wild) * sin(_clock * 1.3 + luck.y * 9.0)
-		var turn := Basis(along, lean) * Basis(Vector3.UP, swings) * Basis(Vector3.RIGHT, dips) * Basis(Vector3.BACK, rolls)
+		var turn := Basis(along, lean) * Basis.from_euler(Vector3(dips, swings, rolls))
 		_write(i, Transform3D(turn.scaled_local(Vector3.ONE * size), at))
 	multimesh.buffer = _buffer
+
+
+# How far behind the front a board lies now.
+func _behind(luck: float, left: float) -> float:
+	return fposmod(luck * (AHEAD_M + BEHIND_M) + _clock * left, AHEAD_M + BEHIND_M) - AHEAD_M
 
 
 # 1 where the water runs shallow round the ball and before the eye, as trough_water.gdshader has it.
@@ -213,8 +234,18 @@ func place(i: int) -> Transform3D:
 
 func _write(i: int, to: Transform3D) -> void:
 	var from := i * FLOATS
-	for row in 3:
-		_buffer[from + row * 4] = to.basis.x[row]
-		_buffer[from + row * 4 + 1] = to.basis.y[row]
-		_buffer[from + row * 4 + 2] = to.basis.z[row]
-		_buffer[from + row * 4 + 3] = to.origin[row]
+	var x := to.basis.x
+	var y := to.basis.y
+	var z := to.basis.z
+	_buffer[from] = x.x
+	_buffer[from + 1] = y.x
+	_buffer[from + 2] = z.x
+	_buffer[from + 3] = to.origin.x
+	_buffer[from + 4] = x.y
+	_buffer[from + 5] = y.y
+	_buffer[from + 6] = z.y
+	_buffer[from + 7] = to.origin.y
+	_buffer[from + 8] = x.z
+	_buffer[from + 9] = y.z
+	_buffer[from + 10] = z.z
+	_buffer[from + 11] = to.origin.z
