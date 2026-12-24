@@ -90,7 +90,10 @@ func show_signs(from: GreatBall, heard: Callable, ball_where: Callable, ground: 
 	many.mesh = bit
 	many.instance_count = GRIT
 	_grit.multimesh = many
-	_grit.material_override = HeatView.paint(GRIT_LOOK, 0.0)
+	var look := HeatView.paint(GRIT_LOOK, 0.0)
+	# Ash, not brick.
+	look.albedo_texture = null
+	_grit.material_override = look
 	_grit.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	# It goes along with the player, so it has no box of its own.
 	_grit.custom_aabb = AABB(Vector3.ONE * -HALF_M, Vector3.ONE * HALF_M * 2.0)
