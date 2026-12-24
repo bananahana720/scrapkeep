@@ -33,6 +33,7 @@ const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
 const TroughBridge := preload("res://src/world/trough_bridge.gd")
 const TroughFlood := preload("res://src/presentation/trough_flood.gd")
+const FloodDrift := preload("res://src/presentation/flood_drift.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
@@ -68,6 +69,7 @@ func _initialize() -> void:
 	_bent_in_the_picture()
 	_clear_of_machines()
 	_announced()
+	_boards_go_with_the_water()
 	_held()
 	_soaked()
 	_lens()
@@ -622,6 +624,72 @@ func _announced() -> void:
 	flood.show_lift(Vector3.ZERO, true)
 	t.check("(i) and it blows highest for a rider who fell out", idle > 0.0 and flood.plume() > idle, "%.2f and %.2f" % [idle, flood.plume()])
 	flood.free()
+
+
+# The flood runs by a ball that stands and by one that rolls, with the eye on either side of the ball. Near the eye a board goes
+# where the water at its place goes, and none is there for a blink only.
+func _boards_go_with_the_water() -> void:
+	var trough := Trough.from_row(row)
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.make_current()
+	for rolls: float in [0.0, 24.0]:
+		for ahead: float in [9.0, -9.0]:
+			var ride := TroughRide.new(trough)
+			ride.begin()
+			var drift := FloodDrift.new()
+			root.add_child(drift)
+			drift.setup(trough, null)
+			var worst := [0.0, ""]
+			var brief := [INF, ""]
+			var steps := 0
+			var was := []
+			var level := []
+			var since := []
+			was.resize(FloodDrift.COUNT)
+			level.resize(FloodDrift.COUNT)
+			since.resize(FloodDrift.COUNT)
+			since.fill(-1)
+			for i in 240:
+				var ball_m := 420.0 + rolls * i / 60.0
+				ride.front = (372.0 if rolls == 0.0 else 414.0) + 27.0 * i / 60.0
+				ride.trough_front = ride.front
+				var ball := _at(ride, ball_m)
+				eye.global_position = _at(ride, ball_m + ahead, 4.0)
+				drift.show_ride(ride, ball, ball_m, 1.0 / 60.0)
+				for n in FloodDrift.COUNT:
+					var lies: Transform3D = drift.place(n)
+					if lies.basis.z.length() <= 0.3:
+						if since[n] > 0 and (i - since[n]) / 60.0 < brief[0]:
+							brief = [(i - since[n]) / 60.0, "board %d, frame %d" % [n, i]]
+						since[n] = -1
+						was[n] = null
+						continue
+					if since[n] < 0:
+						since[n] = i
+					var now := _water_over(ride, lies.origin, ball, ball_m, eye.global_position)
+					if was[n] != null and lies.origin.distance_to(eye.global_position) < 60.0:
+						steps += 1
+						var over: float = lies.origin.distance_to(was[n]) - 27.0 / 60.0 - absf(now - level[n])
+						if over > worst[0]:
+							worst = [over, "board %d, frame %d, %.0f m from the eye" % [n, i, lies.origin.distance_to(eye.global_position)]]
+					was[n] = lies.origin
+					level[n] = now
+			var how := "ball at %.0f m/s, eye %+.0f m" % [rolls, ahead]
+			t.check("(i) no board leaps out of the water: %s" % how, steps > 200 and worst[0] <= 0.1, "%.2f m further than the water, %s, %d steps" % [worst[0], worst[1], steps])
+			t.check("(i) no board is there for a blink only: %s" % how, brief[0] >= 0.3, "%.2f s, %s" % brief)
+			drift.free()
+	eye.free()
+
+
+# How high the water stands over the floor line here, as trough_water.gdshader draws it: shallow round the ball and before the eye.
+func _water_over(ride: TroughRide, at: Vector3, ball: Vector3, ball_m: float, eye: Vector3) -> float:
+	var here := ride.trough.line.locate(at)
+	var middle := ride.trough.line.at(here.x)
+	var full := TroughRide.depth_behind(maxf(ride.front - here.x, 0.4))
+	var open := 1.0 - smoothstep(9.0, 24.0, middle.distance_to(ball))
+	open *= maxf(smoothstep(-5.0, -1.0, (middle - ball).dot((eye - ball).normalized())), smoothstep(-2.0, 2.0, ride.front - ball_m))
+	return lerpf(full, minf(full, 0.9), open)
 
 
 func _drawn(arrays: Array) -> ArrayMesh:

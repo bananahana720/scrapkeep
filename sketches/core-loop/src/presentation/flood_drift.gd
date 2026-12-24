@@ -13,6 +13,8 @@ const AHEAD_M := 3.0
 const BEHIND_M := 30.0
 # The water runs under them this much slower than its front, metres a second.
 const LEFT_BEHIND_MPS := Vector2(3.0, 7.0)
+# One that the ball or the eye has hidden does not come up again this far behind the front: it would be gone at once.
+const LATE_M := 24.0
 const CLEAR_OF_BALL_M := 3.5
 const CLEAR_OF_EYE_M := 8.0
 # trough_water.gdshader keeps the water this shallow between these distances from a ball.
@@ -38,6 +40,14 @@ var _was_over: Trough.Line
 var _ways := PackedVector3Array()
 var _placed := PackedVector3Array()
 var _ran := PackedFloat32Array()
+# Where each board lies in water of its full depth and from there to the middle of the trough, where it lies in the shallow water
+# round the ball and how that goes on. How much of it the ball and the eye leave to be seen.
+var _lies := PackedVector3Array()
+var _rises := PackedVector3Array()
+var _lows := PackedVector3Array()
+var _low_ways := PackedVector3Array()
+var _low_placed := PackedVector3Array()
+var _clear := PackedFloat32Array()
 
 
 func setup(of: Trough, boards: TextureLayered) -> void:
@@ -60,6 +70,12 @@ func setup(of: Trough, boards: TextureLayered) -> void:
 	_ways.resize(COUNT)
 	_placed.resize(COUNT)
 	_ran.resize(COUNT)
+	_lies.resize(COUNT)
+	_rises.resize(COUNT)
+	_lows.resize(COUNT)
+	_low_ways.resize(COUNT)
+	_low_placed.resize(COUNT)
+	_clear.resize(COUNT)
 	for i in COUNT:
 		_seeds.append(Vector4(luck.randf(), luck.randf_range(-1.0, 1.0), luck.randf(), luck.randf()))
 		var pole := i % 3 == 2
@@ -89,19 +105,27 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 	_turn = (_turn + 1) % TURNS
 	var reached := smoothstep(-2.0, 2.0, ride.front - ball_m)
 	var eye: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	var sight := (eye.global_position - ball).normalized() if eye != null else Vector3.ZERO
+	var from_eye := eye.global_position if eye != null else Vector3.INF
+	var sight := (from_eye - ball).normalized() if eye != null else Vector3.ZERO
 	for i in COUNT:
 		var luck := _seeds[i]
 		var left := lerpf(LEFT_BEHIND_MPS.x, LEFT_BEHIND_MPS.y, luck.z)
 		var runs := moved - left * delta
 		_ran[i] = _ran[i] + runs if not all else 0.0
+		if not all:
+			_lies[i] += _ways[i] * runs
+			_lows[i] += _low_ways[i] * runs
 		if not all and i % TURNS != _turn:
-			var by := _ways[i] * runs
-			var from := i * FLOATS
-			_buffer[from + 3] += by.x
-			_buffer[from + 7] += by.y
-			_buffer[from + 11] += by.z
-			continue
+			# The water sinks round the ball, and the board vanishes before the eye, within a few frames: both in step.
+			var lies := _lies[i]
+			if _lows[i] != lies:
+				lies = lies.lerp(_lows[i], _sinks(lies + _rises[i], ball, sight, reached))
+			if absf(_clears(lies, ball, from_eye) - _clear[i]) < 0.1:
+				var from := i * FLOATS
+				_buffer[from + 3] = lies.x
+				_buffer[from + 7] = lies.y
+				_buffer[from + 11] = lies.z
+				continue
 		var back := fposmod(luck.x * (AHEAD_M + BEHIND_M) + _clock * left, AHEAD_M + BEHIND_M) - AHEAD_M
 		var d := ride.front - back
 		if d < 1.0 or d > over.total - 1.0 or not on_ground and _trough.break_span >= 0 and ride.fallen[_trough.break_span] == 1 and d > _trough.spans[_trough.break_span].x:
@@ -115,24 +139,34 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 		var up := deep * (1.0 - 0.35 * across * across / (half * half)) - SUNK_M + 0.12 * sin(_clock * 3.1 + luck.w * 40.0)
 		var lean := 0.0 if on_ground else _trough.lean(d) * lerpf(1.0, 0.2, smoothstep(8.0, 40.0, back))
 		var at := over.at(d)
-		var near := 1.0 - smoothstep(NEAR_M.x, NEAR_M.y, at.distance_to(ball))
-		near *= maxf(reached, smoothstep(-5.0, -1.0, (at - ball).dot(sight)))
-		if near > 0.0:
-			var bowl := 0.0 if on_ground else _trough.radius - sqrt(maxf(_trough.radius * _trough.radius - across * across, 0.0))
-			up = lerpf(up, minf(up, bowl + NEAR_DEEP_M), near)
+		var bowl := 0.0 if on_ground else _trough.radius - sqrt(maxf(_trough.radius * _trough.radius - across * across, 0.0))
+		var near := _sinks(at, ball, sight, reached)
 		# In the broken water of the crest they swing and roll more.
 		var wild := 1.0 - smoothstep(4.0, 20.0, back)
 		var off := Vector2(across, up - _trough.radius).rotated(lean)
+		var middle := at
 		at += side * off.x + Vector3.UP * (off.y + _trough.radius)
-		# In a bend and on the slope of the water it does not go straight along the trough. A new one has no way of its own yet.
-		var went := at - _placed[i]
-		_ways[i] = went / _ran[i] if _ran[i] > 0.1 and went.length() < _ran[i] * 2.0 else along
+		var low := at
+		var sunk := Vector2(0.0, minf(bowl + NEAR_DEEP_M - up, 0.0)).rotated(lean)
+		low += side * sunk.x + Vector3.UP * sunk.y
+		_rises[i] = middle - at
+		# In a bend and on the slope of the water it does not go straight along the trough, and what it is off its place it makes
+		# up until its next turn. A new one has no way of its own yet.
+		var a_turn := runs * TURNS
+		if not all and _ran[i] > 0.05 and a_turn > 0.05 and at.distance_to(_placed[i]) < _ran[i] * 2.0 + 0.5:
+			_ways[i] = (at - _placed[i]) / _ran[i] + (at - _lies[i]) / a_turn
+			_low_ways[i] = (low - _low_placed[i]) / _ran[i] + (low - _lows[i]) / a_turn
+		else:
+			_ways[i] = along
+			_low_ways[i] = along
+			_lies[i] = at
+			_lows[i] = low
 		_placed[i] = at
+		_low_placed[i] = low
 		_ran[i] = 0.0
-		var size := smoothstep(CLEAR_OF_BALL_M, CLEAR_OF_BALL_M + 1.5, at.distance_to(ball)) * smoothstep(-AHEAD_M, 0.0, back) \
-			* (1.0 - smoothstep(BEHIND_M - 4.0, BEHIND_M, back))
-		if eye != null:
-			size *= smoothstep(CLEAR_OF_EYE_M, CLEAR_OF_EYE_M + 2.0, at.distance_to(eye.global_position))
+		at = _lies[i].lerp(_lows[i], near)
+		_clear[i] = _clears(at, ball, from_eye) if _clear[i] > 0.0 or back < LATE_M else 0.0
+		var size := _clear[i] * smoothstep(-AHEAD_M, 0.0, back) * (1.0 - smoothstep(BEHIND_M - 4.0, BEHIND_M, back))
 		var swings := atan2(along.x, along.z) + SWINGS * (0.4 + wild) * sin(_clock * 0.9 + luck.w * TAU)
 		# Its ends follow the slope of the water, and dip.
 		var slope := atan(TroughRide.depth_behind(back + 1.0) * 0.5 - TroughRide.depth_behind(maxf(back - 1.0, 0.4)) * 0.5) * (1.0 - near)
@@ -143,20 +177,38 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 	multimesh.buffer = _buffer
 
 
+# 1 where the water runs shallow round the ball and before the eye, as trough_water.gdshader has it.
+static func _sinks(at: Vector3, ball: Vector3, sight: Vector3, reached: float) -> float:
+	var off := at - ball
+	return (1.0 - smoothstep(NEAR_M.x, NEAR_M.y, off.length())) * maxf(reached, smoothstep(-5.0, -1.0, off.dot(sight)))
+
+
+# 0 where a board would lie in the ball or before the eye.
+static func _clears(at: Vector3, ball: Vector3, eye: Vector3) -> float:
+	var open := smoothstep(CLEAR_OF_BALL_M, CLEAR_OF_BALL_M + 1.5, at.distance_to(ball))
+	return open * smoothstep(CLEAR_OF_EYE_M, CLEAR_OF_EYE_M + 2.0, at.distance_to(eye)) if eye.is_finite() else open
+
+
 # Where the boards lie that are to be seen now. A board's z runs along its length.
 func boards() -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
 	for i in COUNT:
-		var from := i * FLOATS
-		var to := Transform3D()
-		for row in 3:
-			to.basis.x[row] = _buffer[from + row * 4]
-			to.basis.y[row] = _buffer[from + row * 4 + 1]
-			to.basis.z[row] = _buffer[from + row * 4 + 2]
-			to.origin[row] = _buffer[from + row * 4 + 3]
+		var to := place(i)
 		if to.basis.z.length() > 0.5:
 			out.append(to)
 	return out
+
+
+# Where this board lies, to be seen or not.
+func place(i: int) -> Transform3D:
+	var from := i * FLOATS
+	var to := Transform3D()
+	for row in 3:
+		to.basis.x[row] = _buffer[from + row * 4]
+		to.basis.y[row] = _buffer[from + row * 4 + 1]
+		to.basis.z[row] = _buffer[from + row * 4 + 2]
+		to.origin[row] = _buffer[from + row * 4 + 3]
+	return to
 
 
 func _write(i: int, to: Transform3D) -> void:
