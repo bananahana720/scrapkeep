@@ -164,8 +164,8 @@ func _over_the_skip() -> void:
 	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.1)
 	await _ground(_beside(0), 1.0)
 	var row := _row_keys()
-	t.eq("Sable's throw wears the hook's button and the slam its own key", [row.get("movement"), row.get("smash")],
-		[Glyphs.of("harpoon"), Glyphs.of("haul")])
+	t.eq("Sable's throw wears the hook's button, and on the ground the slam has no key", [row.get("movement"), row.get("smash")],
+		[Glyphs.of("harpoon"), ""])
 	for skip in pit.rig.skips.size():
 		_fresh()
 		profile.glyph_uses.erase("slam")
@@ -291,11 +291,11 @@ func _pressed() -> void:
 			other.physical_keycode = KEY_G
 			InputMap.action_erase_events("cl_haul")
 			InputMap.action_add_event("cl_haul", other)
-		var row := _row_keys()
 		profile.glyph_uses.erase("slam")
 		lessons.new_run()
 		_fresh()
 		await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.8)
+		var row := _row_keys()
 		var sign_words: Array = _keys()["thing"]
 		var written: String = row["smash"]
 		t.check("the slam is moved, and the cap says so" if moved else "the cap says the slam's own key",
