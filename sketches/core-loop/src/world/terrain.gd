@@ -663,13 +663,6 @@ func ground_below(point: Vector3) -> float:
 	return h
 
 
-# Whether this place is inside a closed tube.
-func in_tube(point: Vector3) -> bool:
-	if _sample_stage != stage or _sample_grid.is_empty():
-		_bind_samples()
-	return _sample_tubes.any(func(tube: Array) -> bool: return tube[0].contains(point))
-
-
 func heights(points: PackedVector2Array) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	out.resize(points.size())
