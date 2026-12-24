@@ -69,12 +69,14 @@ export function shareShaders(out, env, store = shaderStore) {
   });
 }
 
-export function launch(out, { size, game, engine = [], headless = false, sink, fps = 60, shaders }) {
+export function launch(
+  out,
+  { size, game, engine = [], headless = false, sink, fps = 60, shaders },
+) {
   mkdirSync(out, { recursive: true });
   claimState(path.join(out, "state"));
   const env = buildGodotStateEnv(path.join(out, "state"));
   ensureGodotStateDirs(env);
-  // A folder of its own instead of the shared one: the run compiles as on a player's first start.
   if (!headless) shareShaders(out, env, shaders);
   const spec = buildGodotLaunchSpec({
     godotBin: requireGodotBinary(),
