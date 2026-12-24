@@ -289,7 +289,7 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/landmark_sinkhole.glb": {
-      "L35": 132
+      "L35": 64
     },
     "sketches/core-loop/assets/models/park/landmark_sinkhole_far.glb": {
       "L35": 3
@@ -299,12 +299,6 @@
     },
     "sketches/core-loop/assets/models/park/landmark_sky_island.glb": {
       "L35": 164
-    },
-    "sketches/core-loop/assets/models/park/landmark_sky_island_detail1.glb": {
-      "L34": 4
-    },
-    "sketches/core-loop/assets/models/park/landmark_sky_island_detail2.glb": {
-      "L34": 8
     },
     "sketches/core-loop/assets/models/park/landmark_sky_island_far.glb": {
       "L35": 48
@@ -1914,7 +1908,7 @@
       "L35": 228
     },
     "sketches/core-loop/assets/models/park/spillway_outfall.glb": {
-      "L35": 10
+      "L35": 9
     },
     "sketches/core-loop/assets/models/park/spillway_penstock.glb": {
       "L35": 7

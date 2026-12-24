@@ -104,8 +104,6 @@ func _run() -> void:
 	workshop.armed = true
 	Push.click(root, screens.button_for("start"))
 	await _settle(0.6)
-	Push.click(root, screens.class_cards()[0])
-	await _settle(0.6)
 	var guard := 0
 	while workshop.pick.is_open() and guard < 5:
 		Push.key(root, KEY_ESCAPE)
@@ -174,13 +172,12 @@ func _run() -> void:
 	Push.key(root, KEY_DOWN)
 	Push.key(root, KEY_UP)
 	_t.check("S3-4 moving the focus keeps the refusal and its line", page.row("boost").alert and page.notice_text().begins_with("Brake / slam uses"), "alert %s line %s" % [page.row("boost").alert, page.notice_text()])
-	for taken in [["P", KEY_P], ["R", KEY_R]]:
-		page.press("jump")
-		Push.key(root, taken[1])
-		_t.check("S3-4 %s is held by pause or retry, so jump reads Taken and keeps G" % taken[0], page.row("jump").text.contains("Taken") and _has_key("cl_jump", KEY_G) and not _has_key("cl_jump", taken[1]), "text %s" % page.row("jump").text)
-		_t.check("S3-4 the line names %s by the word the player knows" % taken[0], page.notice_text().begins_with("Pause uses" if taken[0] == "P" else "New run uses"), page.notice_text())
-		page.press("jump")
-		Push.key(root, KEY_ESCAPE)
+	page.press("jump")
+	Push.key(root, KEY_P)
+	_t.check("S3-4 P is held by pause, so jump reads Taken and keeps G", page.row("jump").text.contains("Taken") and _has_key("cl_jump", KEY_G) and not _has_key("cl_jump", KEY_P), "text %s" % page.row("jump").text)
+	_t.check("S3-4 the line names P by the word the player knows", page.notice_text().begins_with("Pause uses"), page.notice_text())
+	page.press("jump")
+	Push.key(root, KEY_ESCAPE)
 	page.press("harpoon")
 	var harpoon_before := InputMap.action_get_events("cl_harpoon").size()
 	Push.key(root, KEY_ESCAPE)

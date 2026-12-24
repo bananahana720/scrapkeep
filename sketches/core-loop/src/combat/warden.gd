@@ -229,6 +229,12 @@ func hide_placeholder_body() -> void:
 		_kit.visible = false
 
 
+# A Warden that is part of its place is drawn there. Any other wears its body under itself.
+func figure() -> Array:
+	var drawn: Array = mount_driver.figure() if mount_driver != null and mount_driver.has_method("figure") else []
+	return drawn if not drawn.is_empty() else [self]
+
+
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
 
@@ -274,6 +280,29 @@ func family_point_at() -> Vector3:
 	if variant == "choir":
 		at += (Vector3.RIGHT * CHOIR_RADIUS).rotated(Vector3.UP, open_lens * TAU / 3.0)
 	return at
+
+
+# The one place the ball should go to now, or INF for none. Null: the machine is the mark.
+func where_now():
+	if goal.is_valid():
+		return goal.call(target.shown_position()) if not _dead else null
+	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
+
+
+# Whether the water at that place runs now. Null: the way there is not water.
+func where_open():
+	return mount_driver.where_open(self) if mount_driver != null and mount_driver.has_method("where_open") else null
+
+
+# Where the ball has to meet it. A place's machine names it when that is not the family's point.
+func strike_point_at() -> Vector3:
+	return mount_driver.strike_point() if _machine_runs() and mount_driver.has_method("strike_point") else family_point_at()
+
+
+# Whether the way to that place should be kept clear: from the first sign that it will open until it has shut.
+# Null: this Warden gives no such sign.
+func where_clears():
+	return mount_driver.where_clears(self) if mount_driver != null and mount_driver.has_method("where_clears") else null
 
 
 func family_open() -> bool:
@@ -917,6 +946,12 @@ func chunk_count() -> int:
 	return 3 if _is_mounted_dam() or _is_mounted_flume() or _is_moored_isle() else BossPosture.CHUNKS
 
 
+# How far the piece in work is broken, 0..1, where the fight counts that itself.
+func work() -> float:
+	var done = spec.get("work")
+	return done.call() if done is Callable and done.is_valid() else 0.0
+
+
 func chunks_lost() -> int:
 	_lost_peak = maxi(_lost_peak, chunk_count() - phase_chunks_left())
 	return _lost_peak
@@ -932,11 +967,8 @@ func pulse_rest() -> float:
 
 func cycle_now() -> float:
 	var base := pulse_cycle(stage)
-	var rest := REST_FLOOR
-	if mount_driver != null and mount_driver.has_method("rest_floor"):
-		rest = maxf(rest, mount_driver.rest_floor(self))
 	var ratchet := ChallengeDials.by_stage_or("warden.pulse_ratchet_by_stage", stage, 1.0)
-	return maxf(minf(base, pulse_telegraph(stage) + rest), base * pow(ratchet, _cycle_lost))
+	return maxf(minf(base, pulse_telegraph(stage) + REST_FLOOR), base * pow(ratchet, _cycle_lost))
 
 
 static func pulse_telegraph(at_stage := 0) -> float:
@@ -1131,6 +1163,14 @@ func _dress_hero_materials() -> void:
 				mi.set_surface_override_material(s, dressed)
 
 
+# How far what you see of it reaches under its middle.
+func foot_drop() -> float:
+	var shell := get_node_or_null("CameraShell")
+	if shell == null:
+		return half_height
+	return ((shell.get_child(0) as CollisionShape3D).shape as CylinderShape3D).height * 0.5 - shell.position.y
+
+
 func fit_camera_shell() -> void:
 	_hero_dress_dirty = true
 	_dress_hero_materials()
@@ -1165,6 +1205,10 @@ func fit_camera_shell() -> void:
 		shell.name = "CameraShell"
 		shell.add_child(CollisionShape3D.new())
 		add_child(shell)
+		if has_meta("aside_layers"):
+			# It is set aside (combat.gd), so its new body is too, and comes back with it.
+			(get_meta("aside_layers") as Array).append([shell, shell.collision_layer, shell.collision_mask])
+			shell.collision_layer = 0
 	var drum := CylinderShape3D.new()
 	drum.radius = radius
 	drum.height = box.size.y
@@ -1198,6 +1242,10 @@ func fight() -> String:
 
 func posture() -> float:
 	return _posture.posture
+
+
+func _is_open() -> bool:
+	return staggered()
 
 
 func staggered() -> bool:
@@ -1299,11 +1347,6 @@ func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
 
 
-# The one place the ball should go to now, or INF for none. Null: this fight has no such place.
-func where_now():
-	return goal.call(target.shown_position()) if goal.is_valid() and not _dead else null
-
-
 # Use the normal stagger, chunk and death hooks. In flight the charge stays
 # on the hand until it has finished falling.
 func receive_strike() -> bool:
@@ -1361,6 +1404,16 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 # True while the place's own machine decides when the guard opens. A blow on the body then only scratches.
 func _machine_runs() -> bool:
 	return mount_driver != null and mount_driver.has_method("machine_runs") and mount_driver.machine_runs()
+
+
+# The blows a place's machine wants before its guard gives: {"of", "done"}, or empty for a guard that fills by force.
+func guard_fields() -> Dictionary:
+	return mount_driver.guard_fields() if _machine_runs() and mount_driver.has_method("guard_fields") else {}
+
+
+# Its guard shut on a blow that counted, so for a moment nothing calls it guarded.
+func just_struck() -> bool:
+	return _machine_runs() and mount_driver.has_method("just_struck") and mount_driver.just_struck()
 
 
 func show_guard(share: float) -> void:

@@ -56,6 +56,7 @@ func _run() -> void:
 		_t.check("%s while it turns: no health lost, announced as deflected" % kind, boss.hp == health
 			and boss.state == Miniboss.State.TURN and dull.deflected == 1, str(dull))
 		_t.eq("%s while it turns: no spray, stop or shake" % kind, dull.loud, [])
+		_t.check("%s: metal flies only when it counts" % kind, good[kind].scraps > 0 and dull.scraps == 0, str([good[kind].scraps, dull.scraps]))
 		_t.check("%s while it turns: grey dust where it met it" % kind, dull.dust > 0, str(dull.dust))
 		_t.eq("%s while it turns: one dull sound and no more" % kind, dull.heard, ["armor_holds"])
 		_t.eq("%s while it turns: nothing paid on the beat" % kind, dull.beats, 0)
@@ -76,6 +77,10 @@ func _run() -> void:
 	_t.check("a blow that takes only a plate still counts", brute.plates == plates - 1 and peeled.loud.has("spray")
 		and peeled.deflected == 0, str(peeled))
 	quit(_t.verdict())
+
+
+func _scraps() -> int:
+	return _game.presentation.machine_fx.spawned.values().reduce(func(sum, more): return sum + more, 0)
 
 
 func _spawn(kind: String):
@@ -103,6 +108,7 @@ func _answers(enemy, kind: String) -> Dictionary:
 	var dust: int = vfx.spawned.get("burst_dust", 0)
 	var rest: Vector3 = camera.kick_offset()
 	var speed: Vector3 = _game.player.body().linear_velocity
+	var scraps := _scraps()
 	var audio = _game.presentation.audio
 	audio.clear_sound_gap()
 	audio.cue_log.clear()
@@ -117,5 +123,5 @@ func _answers(enemy, kind: String) -> Dictionary:
 	if camera.shake_amplitude() > shake:
 		loud.append("shake")
 	var heard: Array = audio.cue_log.filter(func(cue): return cue[2] == "now").map(func(cue): return cue[1])
-	return {"loud": loud, "heard": heard, "beats": _beats, "dust": int(vfx.spawned.get("burst_dust", 0)) - dust, "deflected": _deflected,
+	return {"scraps": _scraps() - scraps, "loud": loud, "heard": heard, "beats": _beats, "dust": int(vfx.spawned.get("burst_dust", 0)) - dust, "deflected": _deflected,
 		"kick": (camera.kick_offset() - rest).length(), "pushed": (_game.player.body().linear_velocity - speed).length()}

@@ -139,6 +139,9 @@ func find(id: String) -> bool:
 
 
 func _place_caches() -> void:
+	# Called deferred, so the game may have closed meanwhile.
+	if not is_inside_tree():
+		return
 	for old in get_tree().get_nodes_in_group(RadioCache.GROUP):
 		old.queue_free()
 	var terrain = game.ctx.get("terrain")

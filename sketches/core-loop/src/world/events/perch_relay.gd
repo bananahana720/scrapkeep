@@ -21,6 +21,10 @@ const LEAN := 0.21
 const LEAN_S := 2.0
 # A ball this near a leg of the broken spire has not left the room the leg stands in.
 const LEG_ROOM_M := 2.0
+# The road is there to be rolled on: only a ball that touches the room it rises into keeps it open.
+const ROAD_ROOM_M := 1.0
+# The stone of the road ends this far inside its outer edges, and so does what carries the ball.
+const ROAD_RIM_M := 0.6
 # The beaten hand comes down this far beyond the spire's middle, beside the lane. A ball at full speed covers half of it
 # before he is down, and he still has to be in its picture after that. Further off he is too small for a slow ball.
 const CRASH_M := 58.0
@@ -42,8 +46,7 @@ const ROAD_M := 40.0
 const ROAD_FLAT := PI / 2.0
 const ROAD_UP := 1.29
 const TOPPLE_S := 0.9
-# The crack is this high, and the foot that gives way this high.
-const CRACK_M := 330.0
+# The foot that gives way is this high.
 const FOOT_HIGH_M := 38.0
 const HELP_S := 20.0
 # Before the first delivery the help comes sooner.
@@ -57,8 +60,6 @@ const SINK := Color("fff3a6")
 const COLD := Color("637485")
 
 var active := false
-# What stands where the foot of the spire hides it, and would bar the lane once the foot is gone.
-var inside_foot: Node3D
 var pull_beside_m := PULL_BESIDE_M
 var source := Vector3.INF
 var destination := Vector3.INF
@@ -80,6 +81,8 @@ var _carry
 var _rows
 var _terrain
 var _rig: Rig
+# The cups on the posts, where the park has raised them already. They stay the park's.
+var posts: Rig
 var _hidden: Array[Node3D] = []
 var _front := Vector3.INF
 # The way through the spire to the gates.
@@ -93,8 +96,8 @@ var _tipping: Array[Dictionary] = []
 var _shapes: Array[CollisionShape3D] = []
 var _solids: Array[Dictionary] = []
 var _halves: Array[StaticBody3D] = []
-# Legs that lean already and still let the ball through.
-var _hollow: Array[StaticBody3D] = []
+# Stone that stands already and still lets the ball through, and how near a ball may be when it turns solid.
+var _hollow := {}
 var _shells: Array[Node3D] = []
 # The meshes the spire's halves had before their rods were cut.
 var _whole := {}
@@ -115,8 +118,7 @@ func start(hand, carry, terrain, rows) -> void:
 		_rings.append(_ring(at))
 		_arrows.append(_arrow(at))
 		_arrows[-1].name = "Arrows%d" % (_arrows.size() - 1)
-	var mark: Vector2 = terrain.map().beacon
-	_center = Vector3(mark.x, terrain.height(mark.x, mark.y), mark.y)
+	_take_place()
 	_gap_arrow = Node3D.new()
 	add_child(_gap_arrow)
 	_gap_arrow.global_position = _center
@@ -124,11 +126,10 @@ func start(hand, carry, terrain, rows) -> void:
 	Rig.arrows(_gap_arrow, SOURCE, 2, GAP + 9.5)
 	_beam = Rig.beam()
 	add_child(_beam)
-	_onward = _way_out(terrain.map())
 	mind.start_relay(hand, _center, Vector3(_center.x, hand.home.y, _center.z) - _onward * STAND_M)
-	_rig = Rig.new()
-	add_child(_rig)
-	_rig.setup(_feet, hand.home)
+	if not _rig.has_posts():
+		_rig.raise_posts(_feet, hand.home.y)
+	_rig.string_links()
 	var crack := _spire_piece("crack") as MeshInstance3D
 	if crack != null:
 		_rig.hold_crack(crack)
@@ -139,15 +140,44 @@ func start(hand, carry, terrain, rows) -> void:
 	_rings.append(_ring(_front))
 	_rings[-1].hide()
 	_arrows.append(_arrow(_front))
-	for i in 4:
-		_shells.append(_rig.stone(-1 if i % 2 == 0 else 1, _center, i < 2))
-		_shells[-1].hide()
 	hand.goal = guide
 	mind.took_off.connect(_hop)
 	mind.lightning_at.connect(_aimed)
 	_carry.mark_perch(Vector3.INF)
 	active = true
 	_show_feet()
+
+
+# Where the spire stands, which way it opens, and the stone it opens into.
+func _take_place() -> void:
+	var map = _terrain.map()
+	var mark: Vector2 = map.beacon
+	_center = Vector3(mark.x, _terrain.height(mark.x, mark.y), mark.y)
+	_onward = _way_out(map)
+	_rig = posts
+	if _rig == null:
+		_rig = Rig.new()
+		add_child(_rig)
+	for i in 4:
+		_shells.append(_rig.stone(-1 if i % 2 == 0 else 1, _center, i < 2))
+		_shells[-1].hide()
+
+
+# The spire as a won fight leaves it, for a run that goes on after the win. The road lies on the way to the gates.
+func stand_won(terrain, rows) -> void:
+	_terrain = terrain
+	_rows = rows
+	_take_place()
+	_ahead = _onward
+	_split = true
+	_open_gap()
+	_part_halves()
+	_tip(INF)
+	var crack := _spire_piece("crack")
+	if crack != null:
+		_retire(crack)
+	_lay_road(ROAD_FROM_M)
+	_raise(RISE_S)
 
 
 func _aimed(at: Vector3) -> void:
@@ -233,6 +263,8 @@ func step(delta: float, ball: Vector3) -> void:
 	_harden(ball)
 	if _rise > 0.0:
 		_raise(delta)
+		if _rise == 0.0:
+			fracture.emit(_toe)
 	if not active or not is_instance_valid(_hand):
 		return
 	if _crashing:
@@ -357,7 +389,11 @@ func _after_hit() -> void:
 	if not active or not is_instance_valid(_hand):
 		return
 	if _hand.chunks_left() == 2:
+		_split = true
+		_rig.split()
+		fracture.emit(_center)
 		_open_gap()
+		_flash()
 
 
 func target() -> Vector3:
@@ -436,18 +472,13 @@ func _let_through(piece: Node3D) -> void:
 
 
 func _open_gap() -> void:
-	_split = true
-	fracture.emit(_center)
 	if is_instance_valid(_rows) and is_instance_valid(_rows.landmark):
 		# Only the foot gives way. The spire above it stays.
 		var foot := _spire_piece("foot")
 		_let_through(_rows.landmark)
 		_retire(foot if foot != null else _rows.landmark)
-		_rig.cut_crack(FOOT_HIGH_M / CRACK_M)
-		for half in ["left", "right"]:
-			_shorten(_spire_piece(half))
-		if is_instance_valid(inside_foot):
-			_retire(inside_foot)
+		for part in ["left", "right", "crack"]:
+			_shorten(_spire_piece(part))
 		var stones := _spire_piece("detail2")
 		if stones != null:
 			_retire(stones)
@@ -457,15 +488,20 @@ func _open_gap() -> void:
 		_shells[i].reparent(half, false)
 		_shells[i].transform = Transform3D.IDENTITY
 		_shells[i].show()
-		(_halves if i < 2 else _slabs).append(half)
-	# The road waits under the ground until the end.
-	for slab in _slabs:
-		slab.collision_layer = 0
-		slab.hide()
-	_flash()
+		if i < 2:
+			_halves.append(half)
+			_let_in(half, LEG_ROOM_M)
+		else:
+			# The road waits under the ground until the end.
+			_slabs.append(half)
+			half.collision_layer = 0
+			half.hide()
+			var stone := half.get_child(0) as CollisionShape3D
+			(stone.shape as BoxShape3D).size.x -= ROAD_RIM_M
+			stone.position.x = -side * ROAD_RIM_M * 0.5
 
 
-# The rods that ran down over the foot end where the foot has gone.
+# The rods and the crack that ran down over the foot end where the foot has gone.
 func _shorten(half: Node3D) -> void:
 	if not half is MeshInstance3D:
 		return
@@ -508,16 +544,20 @@ func _break_spire(top: Vector3) -> void:
 	var face := _center - _ahead * 15.5
 	_rig.climb(top, face + Vector3.UP * 340.0)
 	fracture.emit(_center + Vector3.UP * 4.0)
-	for i in _halves.size():
-		var side := -1 if i == 0 else 1
-		_halves[i].collision_layer = 0
-		_hollow.append(_halves[i])
-		var edge := _center + Vector3(side * GAP, -1, 0)
-		_tip_over(_halves[i], edge, Vector3.BACK, -side * LEAN, LEAN_S)
-		_tip_over(_spire_piece("left" if side < 0 else "right"), edge, Vector3.BACK, -side * LEAN, LEAN_S)
+	_part_halves()
 	var crack := _spire_piece("crack")
 	if crack != null:
 		_hidden.append(crack)
+
+
+# Both halves lean apart, and the post that stands in the way out goes over with the cup on it.
+func _part_halves() -> void:
+	for i in _halves.size():
+		var side := -1 if i == 0 else 1
+		_let_in(_halves[i], LEG_ROOM_M)
+		var edge := _center + Vector3(side * GAP, -1, 0)
+		_tip_over(_halves[i], edge, Vector3.BACK, -side * LEAN, LEAN_S)
+		_tip_over(_spire_piece("left" if side < 0 else "right"), edge, Vector3.BACK, -side * LEAN, LEAN_S)
 	if not is_instance_valid(_rows):
 		return
 	for post in _rows.get_children():
@@ -526,7 +566,9 @@ func _break_spire(top: Vector3) -> void:
 		var way: Vector3 = post.global_position - _center
 		if way.dot(_ahead) > 0.0 and way.dot(_ahead) < FRONT_M and absf(way.dot(_ahead.cross(Vector3.UP))) < GAP + 6.0:
 			_let_through(post)
-			_tip_over(post, Vector3(post.global_position.x, _center.y - 3.0, post.global_position.z), Vector3.UP.cross(_ahead), PI * 0.5, TOPPLE_S)
+			var edge := Vector3(post.global_position.x, _center.y - 3.0, post.global_position.z)
+			for piece in [post, _rig.let_go(post.global_position)]:
+				_tip_over(piece, edge, Vector3.UP.cross(_ahead), PI * 0.5, TOPPLE_S)
 
 
 func _tip_over(piece: Node3D, edge: Vector3, axis: Vector3, angle: float, seconds: float) -> void:
@@ -544,14 +586,19 @@ func _tip(delta: float) -> void:
 		row.piece.global_transform = Transform3D(Basis.IDENTITY, row.edge) * turn * Transform3D(Basis.IDENTITY, -row.edge) * row.stood
 
 
-# A leg stops a ball again once it has come to rest and none is in the room it stands in, so that none is ever shut in.
+func _let_in(stone: StaticBody3D, room_m: float) -> void:
+	stone.collision_layer = 0
+	_hollow[stone] = room_m
+
+
+# Stone stops a ball once it has come to rest and none is in the room it stands in, so that none is ever shut in.
 func _harden(ball: Vector3) -> void:
-	for leg: StaticBody3D in _hollow.duplicate():
+	for leg: StaticBody3D in _hollow.keys():
 		if _tipping.any(func(row): return row.piece == leg and row.age < row.seconds):
 			continue
 		var stone := leg.get_child(0) as CollisionShape3D
 		var off := (stone.global_transform.affine_inverse() * ball).abs() - (stone.shape as BoxShape3D).size * 0.5
-		if maxf(off.x, maxf(off.y, off.z)) > LEG_ROOM_M:
+		if maxf(off.x, maxf(off.y, off.z)) > _hollow[leg]:
 			leg.collision_layer = 1
 			_hollow.erase(leg)
 
@@ -568,17 +615,22 @@ func won() -> void:
 		marker.hide()
 	_gap_arrow.hide()
 	_beam.hide()
-	_rig.hide()
+	_rig.light_post(-1)
 	if _slabs.is_empty() or not is_instance_valid(_hand):
 		return
 	# The running face is local -Z. Bury its leading edge by 35 cm so a sphere coming off level ground cannot hit a step.
 	var along: float = (_hand.target.shown_position() - _center).dot(_ahead) + 23.0
-	_toe = _center + _ahead * maxf(along, ROAD_FROM_M)
+	_lay_road(maxf(along, ROAD_FROM_M))
+	_rise = RISE_S
+	_raise(0.0)
+
+
+# The road's near edge lies this far beyond the middle of the spire.
+func _lay_road(along: float) -> void:
+	_toe = _center + _ahead * along
 	_toe.y = _terrain.height(_toe.x, _toe.z) - 0.35
 	for slab in _slabs:
 		slab.show()
-	_rise = RISE_S
-	_raise(0.0)
 
 
 # The road heaves up out of the ground on its near edge, ahead of the ball.
@@ -590,9 +642,7 @@ func _raise(delta: float) -> void:
 	for i in _slabs.size():
 		_slabs[i].global_transform = Transform3D(axes, mid + axes.x * (-4.0 if i == 0 else 4.0))
 		if _rise == 0.0:
-			_slabs[i].collision_layer = 1
-	if _rise == 0.0:
-		fracture.emit(_toe)
+			_let_in(_slabs[i], ROAD_ROOM_M)
 
 
 func restore() -> void:
@@ -603,11 +653,11 @@ func restore() -> void:
 			row.piece.global_transform = row.stood
 	_tipping.clear()
 	_hollow.clear()
+	if is_instance_valid(_rig):
+		_rig.chill()
 	for piece in _hidden:
 		if is_instance_valid(piece):
 			piece.show()
-			if piece == _spire_piece("crack") and piece is MeshInstance3D:
-				piece.material_override = null
 	for half: MeshInstance3D in _whole:
 		half.mesh = _whole[half]
 	_whole.clear()
@@ -623,8 +673,6 @@ func restore() -> void:
 
 
 func _exit_tree() -> void:
-	# Detach the lenses and their surface overrides before their RIDs retire.
-	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = null
-		for i in mesh.get_surface_override_material_count():
-			mesh.set_surface_override_material(i, null)
+	if is_instance_valid(_rig):
+		_rig.chill()
+	Rig.strip(self)

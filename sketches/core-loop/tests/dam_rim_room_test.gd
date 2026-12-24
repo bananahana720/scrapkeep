@@ -83,7 +83,7 @@ func _ride(room, stick) -> void:
 		var look: Basis = _game.player.drive_basis
 		stick.hold.move = Vector2(way.x * look.x.x + way.y * look.x.z, -(way.x * look.z.x + way.y * look.z.z)).limit_length()
 		lowest = minf(lowest, ball.y)
-		if at.y >= SHELF_Z:
+		if at.y >= SHELF_Z or (on_shelf and at.y >= goal.y - 6.0):
 			near_m = minf(near_m, CANYON_X - at.x)
 		ticks += 1
 		await physics_frame

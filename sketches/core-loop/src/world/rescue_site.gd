@@ -94,6 +94,8 @@ class Cage extends "res://src/world/device.gd":
 	var owner_site
 	var progress := 0.0
 	var breaking := false
+	# A quiet cage never shows a ring, a seal or a marker. It shows its prompt only in reach, and that only once the
+	# machine hung by the row it names in `quiet_until` is down or passed.
 	var quiet := false
 	var _bars: Node3D
 	var _freed_wall: Node3D
@@ -110,9 +112,6 @@ class Cage extends "res://src/world/device.gd":
 	var _pose := ""
 	var _freed_now := false
 	var _scarf: Node3D
-	# A quiet cage never shows a ring or a seal. It shows its prompt only in reach, and that only once the machine
-	# hung by the row it names in `quiet_until` is down or passed.
-	var _quiet := false
 	var _asleep := false
 	var _sling: Node3D
 	var _hang := Vector3.ZERO
@@ -135,11 +134,12 @@ class Cage extends "res://src/world/device.gd":
 	func build() -> void:
 		quest = String(spec.get("quest", ""))
 		guest = owner_site.guest_in(quest) if owner_site != null else ""
-		_quiet = String(spec.get("quiet_until", "")) != ""
-		if _quiet:
+		quiet = String(spec.get("quiet_until", "")) != ""
+		if quiet:
 			_asleep = not HungMachine.beaten(ctx, String(spec["quiet_until"]))
-			ctx.events.hung_machine_ended.connect(_on_hung_machine_ended)
-		var ring_node: Node = null if _quiet else _build_ring()
+			ctx.events.hung_machine_ended.connect(func(holder_id: String, _how: String, _at: Vector3) -> void: _wake_for(holder_id))
+			ctx.events.hung_machine_passed.connect(_wake_for)
+		var ring_node: Node = null if quiet else _build_ring()
 		var kit := RescueSite.parts()
 		if kit.is_empty():
 			_build_greybox()
@@ -153,7 +153,7 @@ class Cage extends "res://src/world/device.gd":
 		if done:
 			spent = true
 		else:
-			if not _quiet:
+			if not quiet:
 				_seal = SalvageSignal.mount(self, Vector3.UP * 4.55, Interactables.row(family).shape, 0.86)
 			_add_bars_body()
 		_gather_shell(ring_node)
@@ -297,13 +297,13 @@ class Cage extends "res://src/world/device.gd":
 	func asleep() -> bool:
 		return _asleep
 
-	func _on_hung_machine_ended(holder_id: String, _how: String, _at: Vector3) -> void:
+	func _wake_for(holder_id: String) -> void:
 		if holder_id == String(spec["quiet_until"]):
 			_asleep = false
 			_visual_state()
 
 	func refresh_prompt(ball: Vector3, targeted: bool) -> void:
-		if not _quiet or (targeted and not _asleep):
+		if not quiet or (targeted and not _asleep):
 			super(ball, targeted)
 		elif _prompt_live:
 			prompt.set_interact("", "", "", -1.0)
@@ -896,11 +896,11 @@ func thanking() -> bool:
 
 
 # Who sits in this cage for the run. False where nobody does: its pilot was let out of it in an earlier run, and the
-# park has no neighbour for it. Then no cage stands there.
+# park has no neighbour for it. Then no cage stands there. One that was opened in this run stands open, also after Continue.
 func _seat(spec: Dictionary) -> bool:
 	var quest := String(spec.get("quest", ""))
 	var def := ClassDef.by_id(String(spec.get("pilot", PILOT_QUESTS.get(quest, ""))))
-	if _sat.has(quest) or def == null or ctx.run == null:
+	if _sat.has(quest) or is_done(quest) or def == null or ctx.run == null:
 		return true
 	var free: bool = ctx.run.class_id() == def.id or (ctx.root != null and ctx.root.has_method("pilot_unlocked") and ctx.root.pilot_unlocked(def))
 	var map = ctx.terrain.map()

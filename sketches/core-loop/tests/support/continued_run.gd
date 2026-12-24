@@ -7,6 +7,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const RunProgress := preload("res://src/core/run_progress.gd")
 const T := preload("res://tests/support/t.gd")
+const PROFILE := "profile.json"
 const Util := preload("res://tools/alpha_gate/probe_util.gd")
 
 # These may differ by what passes between two reads, or by design.
@@ -14,7 +15,10 @@ const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "
 
 var tree: SceneTree
 var path := ""
+var table: String = Game.LAUNCH_TABLE
 var game
+# A test game sweeps its folder when it goes. A player's profile is still there when the game is started again.
+var _profile := PackedByteArray()
 
 
 func _init(scene_tree: SceneTree, folder: String) -> void:
@@ -30,7 +34,11 @@ func boot():
 	game = Game.new()
 	game.test_mode = true
 	game.run_store_path = path
-	game.table = Game.LAUNCH_TABLE
+	game.table = table
+	if not _profile.is_empty():
+		var dir := "user://test-%d" % OS.get_process_id()
+		DirAccess.make_dir_recursive_absolute(dir)
+		put_file(dir.path_join(PROFILE), _profile)
 	tree.root.add_child(game)
 	game.player.source = Intent.Scripted.new()
 	return game
@@ -105,6 +113,7 @@ func again_at_once() -> bool:
 
 
 func close() -> void:
+	_profile = FileAccess.get_file_as_bytes(game.storage_dir.path_join(PROFILE))
 	game.free()
 	game = null
 

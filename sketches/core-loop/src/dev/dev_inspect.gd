@@ -9,7 +9,6 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Relics := preload("res://src/build/relics.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
-const Hud := preload("res://src/ui/hud.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 
 const EVENTS_CAP := 256
@@ -1221,7 +1220,7 @@ func _snap_hud_bounds(extra: Array[String] = []) -> Dictionary:
 					"area": _safe_float(snappedf(inter.get_area(), 0.1)),
 				})
 	var obj_id := String(hud.edge_markers.objective_id) if hud.edge_markers != null else ""
-	var has_safe_zone := boss_plate_active and obj_id in Hud.OPEN_ROWS
+	var has_safe_zone := boss_plate_active and obj_id != ""
 	var safe_zone := Rect2()
 	var sightline_intrusions: Array[Dictionary] = []
 	if has_safe_zone:

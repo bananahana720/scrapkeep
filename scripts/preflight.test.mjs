@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -9,6 +9,8 @@ import { checkPushedPrivate } from "./hooks/pre-push.mjs";
 import { findPathLeaks, loadPrivateWords, scanChanges, wordHits } from "./lib/private-words.mjs";
 import {
   checkBase,
+  checkGroup,
+  checkPrivate,
   checkRoom,
   checkSaves,
   checkSound,
@@ -139,6 +141,78 @@ test("a push is refused for a private word in any commit it publishes, a merge o
   });
 });
 
+test("preflight reads every commit you have not pushed, not only what is left of them", () => {
+  repo(({ dir, git, write, commit }) => {
+    write("words.txt", "Zyxqhost\n");
+    write(".gitignore", "words.txt\n");
+    const base = commit("readme.md", "hello\n");
+    const env = { SCRAPKEEP_PRIVATE_WORDS: path.join(dir, "words.txt") };
+    commit("tool.txt", `cd ${home("quentin")}/repo\n`);
+    const [now] = checkPrivate(dir, { base, env });
+    assert.equal(now.level, "FAIL");
+    assert.match(now.text, /your changes would publish this:\s+tool\.txt:1/);
+    commit("tool.txt", "cd repo\n", { message: "tidy" });
+    const found = checkPrivate(dir, { base, env });
+    assert.deepEqual(
+      found.map(({ level }) => level),
+      ["FAIL"],
+    );
+    assert.match(found[0].text, /still hold this:\s+commit \w{10}, tool\.txt:1 adds .*quentin/);
+    git(["update-ref", "refs/remotes/origin/side", "HEAD"]);
+    assert.equal(checkPrivate(dir, { base, env })[0].level, "ok");
+  });
+});
+
+test("a commit with a private word in a file or its message is stopped, a merge of clean work is not", () => {
+  repo(({ dir, git, write, commit }) => {
+    const root = path.resolve(import.meta.dirname, "..");
+    for (const file of ["lib", "private-commit.mjs"]) {
+      cpSync(path.join(root, "scripts", file), path.join(dir, "scripts", file), {
+        recursive: true,
+      });
+    }
+    write("words.txt", "Zyxqhost\n");
+    write(".gitignore", "words.txt\nscripts\nhooks\n");
+    commit("readme.md", "hello\n");
+    const call = 'exec node "$(git rev-parse --show-toplevel)/scripts/private-commit.mjs"';
+    for (const [hook, args] of [
+      ["pre-commit", "--staged"],
+      ["pre-merge-commit", "--staged"],
+      ["commit-msg", '--message "$1"'],
+    ]) {
+      writeFileSync(path.join(dir, ".git/hooks", hook), `#!/bin/sh\n${call} ${args}\n`, {
+        mode: 0o755,
+      });
+    }
+    const attempt = (...args) =>
+      spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+        encoding: "utf8",
+        env: { ...process.env, SCRAPKEEP_PRIVATE_WORDS: path.join(dir, "words.txt") },
+      });
+    const stopped = (ran, why) => {
+      assert.equal(ran.status, 1, ran.stderr);
+      assert.match(ran.stderr, why);
+    };
+    write("tool.txt", `cd ${home("quentin")}/repo\n`);
+    git(["add", "tool.txt"]);
+    stopped(attempt("commit", "-m", "tool"), /tool\.txt:1 adds .*quentin/);
+    write("tool.txt", "cd repo\n");
+    stopped(attempt("commit", "-m", "tool"), /tool\.txt:1 adds .*quentin/);
+    git(["add", "tool.txt"]);
+    stopped(attempt("commit", "-m", "runs on Zyxqhost"), /the message holds "Zyxqhost"/);
+    assert.equal(attempt("commit", "-m", "tool").status, 0);
+
+    git(["switch", "-qc", "side", "HEAD~1"]);
+    write("side.txt", "Zyxqhost, published long ago\n");
+    git(["add", "side.txt"]);
+    git(["commit", "-qnm", "side"]);
+    git(["switch", "-q", "main"]);
+    const merged = attempt("merge", "--no-edit", "side");
+    assert.equal(merged.status, 0, merged.stderr);
+    assert.equal(git(["rev-list", "--merges", "--count", "HEAD"]), "1");
+  });
+});
+
 test("a notes folder the base already has may grow, a new one may not", () => {
   const has = (folder) => folder === "sketches/core-loop/design/briefs";
   assert.deepEqual(findPathLeaks(["sketches/core-loop/design/briefs/b.md"], [], has), []);
@@ -235,4 +309,33 @@ test("a note never fails the run and every failure shows its repair", () => {
   );
   assert.match(text, /repair: {3}npm run park:bake/);
   assert.match(text, /1 thing to repair \(1\.3 s\)/);
+});
+
+test("a file of yours that the group being joined also changed is named with its commit", () => {
+  repo(({ dir, git, commit }) => {
+    const now = 1_800_000_000;
+    commit("ring.gd", "ring", { date: now - 9000 });
+    git(["checkout", "-qb", "t3/join-1223"]);
+    const theirs = commit("ring.gd", "rack", { date: now - 600 }).slice(0, 7);
+    commit("other.gd", "other", { date: now - 500 });
+    git(["update-ref", "refs/remotes/origin/t3/morning-1223", "HEAD"]);
+    git(["checkout", "-qb", "work", "main"]);
+    assert.deepEqual(checkGroup(dir, { now }), []);
+
+    const [planned] = checkGroup(dir, { planned: ["ring.gd"], now });
+    assert.equal(planned.level, "note");
+    assert.match(planned.text, new RegExp(`ring.gd: ${theirs}\\w* in t3/join-1223`));
+    assert.equal(planned.text.match(/ring\.gd/g).length, 1);
+    assert.doesNotMatch(planned.text, /other\.gd/);
+    assert.match(planned.repair, /git log -p HEAD\.\.\S+ -- ring\.gd/);
+
+    writeFileSync(path.join(dir, "ring.gd"), "repaired");
+    assert.equal(checkGroup(dir, { now }).length, 1, "an uncommitted change counts");
+    commit("ring.gd", "repaired", { date: now - 100 });
+    assert.equal(checkGroup(dir, { now }).length, 1, "a committed change counts");
+    assert.deepEqual(checkGroup(dir, { now: now + 72 * HOUR }), [], "an old group is history");
+
+    git(["merge", "-q", "-X", "ours", "--no-edit", "t3/join-1223"]);
+    assert.deepEqual(checkGroup(dir, { now }), [], "a group you hold says nothing");
+  });
 });

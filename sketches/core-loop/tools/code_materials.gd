@@ -6,7 +6,7 @@ extends Node
 # It starts from what that file holds, so an entry stays until someone takes it out. Some entries
 # are only a shader's text: the poster of the boot card, which is gone before the sweep begins, the
 # ground shaders Terrain3D writes for itself, and materials changed or replaced within one frame,
-# which the sweep never sees.
+# which the sweep never sees. tools/unshipped_shaders.gd finds those in an export.
 
 const OUT := "res://assets/generated/code_materials.tres"
 const CodeMaterials := preload("res://src/presentation/code_materials.gd")
@@ -16,6 +16,7 @@ const UNREAD := ["render_priority", "resource_local_to_scene", "resource_name", 
 
 var _found := {}
 var _shipped := 0
+var _unread := false
 var _wearer: Object
 var _seen := {}
 var _wait := 0.0
@@ -24,11 +25,16 @@ var _wait := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if ResourceLoader.exists(OUT):
-		for mat: Material in load(OUT).materials:
+		var file := load(OUT)
+		_unread = file == null
+		if _unread:
+			push_error("%s does not load, most likely because it names a shader that is gone. Nothing is saved over it." % OUT)
+			return
+		for mat: Material in file.materials:
 			_keep(bare(mat))
 	_shipped = _found.size()
 	_wearer = self
-	_text(TitleReveal.POSTER)
+	take_text(TitleReveal.POSTER)
 	get_tree().node_added.connect(func(node: Node): _look.call_deferred(weakref(node)))
 
 
@@ -50,6 +56,8 @@ func count() -> int:
 
 
 func save() -> void:
+	if _unread:
+		return
 	# Switches may have changed since a material was first seen.
 	_seen.clear()
 	_look_around()
@@ -91,7 +99,7 @@ func _look(ref: WeakRef) -> void:
 	elif node is GPUParticles2D:
 		_take(node.process_material)
 	elif node != null and node.is_class("Terrain3D") and node.material != null:
-		_text(RenderingServer.shader_get_code(node.material.get_shader_rid()))
+		take_text(RenderingServer.shader_get_code(node.material.get_shader_rid()))
 
 
 func _mesh(mesh: Mesh) -> void:
@@ -115,7 +123,7 @@ func _take(mat: Material) -> void:
 		_keep(bare(mat))
 
 
-func _text(code: String) -> void:
+func take_text(code: String) -> void:
 	if code == "":
 		return
 	var mat := ShaderMaterial.new()

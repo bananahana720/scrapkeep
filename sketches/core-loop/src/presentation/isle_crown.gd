@@ -9,6 +9,7 @@ extends Node3D
 const ROCK := preload("res://assets/materials/highdraft/isle_rock.gdshader")
 const GALLERY := preload("res://assets/materials/highdraft/isle_gallery.gdshader")
 const BANNER := preload("res://assets/materials/highdraft/isle_banner.gdshader")
+const IsleFalls := preload("res://src/presentation/isle_falls.gd")
 const KIT := "res://assets/models/world_three/"
 
 const RIM_M := 90.0
@@ -27,10 +28,9 @@ const LOOK_EVERY_S := 0.25
 const COLOURS := {
 	"canvas": Color("f1ddb2"), "ash_planks": Color("b98352"), "ash_beam": Color("7a4a2e"), "ash_spar": Color("94603a"),
 	"tarred_rope": Color("4a3b2e"), "cast_bronze": Color("c98b3f"), "lamp": Color("ffb04a"),
+	"worn_iron": Color("4b4d50"),
 }
 const LAMP_GLOW := 1.6
-# Water that falls this far breaks up white.
-const SPRAY := {"deep": Vector3(0.60, 0.69, 0.71), "broken": Vector3(0.95, 0.98, 0.97)}
 # Piece, metres across the face (+ is the player's left), metres behind the front rim, turn, size, stands upright.
 const TOWN := [
 	["crown_meter_house", 52.0, 34.0, 200.0, 2.4, false],
@@ -60,6 +60,7 @@ static func dress(isle: Node3D, viewer: Vector3) -> Node3D:
 	crown._terrace()
 	crown._banner()
 	crown._town()
+	isle.add_child(IsleFalls.replace(isle, crown._finish(IsleFalls.FALLS)))
 	crown._look_at_the_air()
 	return crown
 
@@ -93,20 +94,8 @@ func _paint(isle: Node3D) -> void:
 	var rock := _finish(ROCK, {"tint": Color(1.22, 1.02, 0.90), "rim_y": RIM_Y})
 	for view: MeshInstance3D in isle.find_children("landmark_sky_island*", "MeshInstance3D", true, false):
 		for s in view.mesh.get_surface_count():
-			var water := view.get_active_material(s) as ShaderMaterial
-			if water != null and water.get_shader_parameter("falling"):
-				view.set_surface_override_material(s, _spray(water))
-			elif view.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR and view.get_active_material(s) is BaseMaterial3D:
+			if view.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR and view.get_active_material(s) is BaseMaterial3D:
 				view.set_surface_override_material(s, rock)
-
-
-func _spray(water: ShaderMaterial) -> ShaderMaterial:
-	if not _paints.has(water):
-		var spray := water.duplicate() as ShaderMaterial
-		for key: String in SPRAY:
-			spray.set_shader_parameter(key, SPRAY[key])
-		_paints[water] = spray
-	return _paints[water]
 
 
 func _gallery(label: String, radius: float, foot_y: float) -> void:
@@ -124,12 +113,12 @@ func _gallery(label: String, radius: float, foot_y: float) -> void:
 	_show(label, tool.commit(), _finish(GALLERY, {"tall_m": GALLERY_M}))
 
 
-# A ledge round the rock with lamps along its front, planks on top and beams under it.
+# A ledge round the rock with lamps along its front, planks on top and dark iron under it: orange means danger here.
 func _terrace() -> void:
 	_gallery("TerraceGallery", TERRACE_M, TERRACE_Y)
 	var top := TERRACE_Y + GALLERY_M
 	_band("TerracePlanks", Vector2(TERRACE_M + 1.0, top), Vector2(TERRACE_IN_M, top + 1.0), "ash_planks")
-	_band("TerraceBeams", TERRACE_FOOT, Vector2(TERRACE_M, TERRACE_Y), "ash_spar")
+	_band("TerraceBeams", TERRACE_FOOT, Vector2(TERRACE_M, TERRACE_Y), "worn_iron")
 
 
 # A ring of cloth or wood between two circles, each given as its radius and its height.

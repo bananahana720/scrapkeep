@@ -99,6 +99,9 @@ static func resolve(world_num: int, mat_name: String, unique := false, error_sin
 				copy_w2.set_meta("camp_base_color", scorched)
 			return copy_w2
 		return base_w2
+	# The single columns bring their edges and joints in the mesh; every piece shares the one finish.
+	if source == "basalt_cliff":
+		return load(DIG_SCENERY).basalt_cliff_material()
 	if source == "w3":
 		var kind_w3 := String(spec["kind"])
 		var base_w3 := _w3_pbr_material(kind_w3)
@@ -115,6 +118,10 @@ static func resolve(world_num: int, mat_name: String, unique := false, error_sin
 	var err := "camp_surfaces: unknown source '%s' for '%s'" % [source, mat_name]
 	_report(err, error_sink)
 	return null
+
+
+static func w1_extra_material(slot: String) -> StandardMaterial3D:
+	return _w1_extra_material(slot)
 
 
 static func _w1_extra_material(slot: String) -> StandardMaterial3D:

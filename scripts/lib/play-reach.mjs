@@ -3,6 +3,7 @@ import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, launch, local, userDir } from "./play-runtime.mjs";
+import { settleState } from "./run-state.mjs";
 
 export async function reach(stage, name) {
   const all = stage === "all";
@@ -22,7 +23,11 @@ export async function reach(stage, name) {
   console.log(out);
   const dir = path.join(userDir(out), "self-play-reach");
   const file = path.join(dir, "run.json");
-  const bot = launch(out, {
+  let bot;
+  const stop = () => bot?.kill();
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
+  bot = launch(out, {
     headless: true,
     engine: ["--fixed-fps", "30"],
     game: [
@@ -37,9 +42,6 @@ export async function reach(stage, name) {
     ],
   });
   const done = once(bot, "exit");
-  const stop = () => bot.kill();
-  process.once("SIGTERM", stop);
-  process.once("SIGINT", stop);
   const found = new Set();
   function capture() {
     if (!existsSync(file)) return;
@@ -61,6 +63,7 @@ export async function reach(stage, name) {
     capture();
     if ((await done)[0] !== 0 || found.size !== (all ? 9 : 1))
       throw new Error("Bot did not reach the entrance. See " + out + "/play.log");
+    settleState(path.join(out, "state"), { logs: [path.join(out, "play.log")] });
   } finally {
     process.off("SIGTERM", stop);
     process.off("SIGINT", stop);

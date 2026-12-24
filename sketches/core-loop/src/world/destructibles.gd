@@ -100,6 +100,9 @@ const GUARDED_SOCIETIES := ["hohokam", "ancestral_puebloan"]
 
 const FAMILY_BY_TIER := Kit.FAMILY_BY_TIER
 const STUFF := {"wood": "wood", "timber": "wood", "masonry": "rock", "brick": "rock", "rock": "rock", "glass": "rock"}
+# What flies off by stuff: the numbers of ImpactLook.Form. Only metal throws riveted plates and sparks.
+const SPRAY_FORM := {"metal": 1, "wood": 6, "rock": 7}
+const SPARK_COLOUR := Color("ffd27a")
 const SHARD_SIZE := 0.35
 const VIEW_END_M := 320.0
 const VIEW_MARGIN_M := 30.0
@@ -148,6 +151,8 @@ var _exiting := false
 var _queue: Array[Callable] = []
 var _entry_skip_until := -1
 var _material: StandardMaterial3D = null
+var _iron_mat: StandardMaterial3D = null
+var plain_iron_tint: Variant = null
 var _shard_meshes := {}
 var _piece_meshes := {}
 var _puff_mesh: Mesh = null
@@ -598,6 +603,17 @@ func on_damage(at: Vector3, radius: float, amount: float, source := "damage", di
 
 # What the whole piece standing closest within reach is made of, for what flies off it: wood, rock or metal.
 func stuff_near(at: Vector3, reach: float) -> String:
+	var best := _closest_piece(at, reach)
+	return _stuff(best) if best != null else ""
+
+
+# And the colour of its crumbs.
+func colour_near(at: Vector3, reach: float) -> Color:
+	var best := _closest_piece(at, reach)
+	return _stuff_colour(best) if best != null else SPARK_COLOUR
+
+
+func _closest_piece(at: Vector3, reach: float) -> Piece:
 	var best: Piece = null
 	var closest := reach
 	for p in _near(at, at, reach):
@@ -605,11 +621,24 @@ func stuff_near(at: Vector3, reach: float) -> String:
 		if away <= closest:
 			closest = away
 			best = p
-	return _stuff(best) if best != null else ""
+	return best
 
 
 static func _stuff(piece: Piece) -> String:
 	return String(STUFF.get(Kit.sfx_id_for(piece.tier, piece.family).trim_prefix(Kit.SFX_PREFIX), "metal"))
+
+
+static func _shard_family(piece: Piece) -> String:
+	return {"wood": "wood", "rock": "masonry"}.get(_stuff(piece), FAMILY_BY_TIER.get(piece.tier, "scrap"))
+
+
+static func _stuff_colour(piece: Piece) -> Color:
+	match _stuff(piece):
+		"wood":
+			return DUST_TINTS["timber"]
+		"rock":
+			return DUST_TINTS.get(piece.dust_kind if piece.dust_kind != "iron" else "rock", DUST_TINTS["concrete"])
+	return SPARK_COLOUR
 
 
 func tier_of(id: String) -> int:
@@ -768,6 +797,18 @@ func nearest_at_work(from: Vector3, reach_m: float) -> Vector3:
 	return best
 
 
+# The arms of all machines at work whose middle lies between those distances from there.
+func arms_at_work(from: Vector3, near_m: float, far_m: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for p in _moving:
+		var gap := p.centre.distance_to(from)
+		if gap >= near_m and gap <= far_m:
+			for s in p.strokes:
+				if s.move == WorkStrokes.Move.SWAY:
+					out.append(WorkStrokes.blade_of(s))
+	return out
+
+
 func parts_at_work(id: String) -> Array:
 	return (_pieces[id] as Piece).strokes.map(func(s: WorkStrokes.Stroke) -> Node3D: return s.node) if _pieces.has(id) else []
 
@@ -828,13 +869,13 @@ func break_surface_gap(id: String) -> float:
 	return float(_break_gaps.get(id, INF))
 
 
-func spawn_sparks(at: Vector3, _count := 8, dir := Vector3.UP, speed := 14.0, secondary := true, spread := 1.0) -> void:
+func spawn_sparks(at: Vector3, _count := 8, dir := Vector3.UP, speed := 14.0, secondary := true, spread := 1.0, stuff := "metal", colour := SPARK_COLOUR) -> void:
 	if _no_visuals or MotionPrefs.reduced_motion:
 		return
 	_spray_calls += 1
 	if _spray.is_valid():
 		var power := clampf(speed / 16.0, 0.75, 1.4) * spread
-		_spray.call(at, dir, power, {"form": 1, "color": Color("ffd27a"), "idle_only": secondary})
+		_spray.call(at, dir, power, {"form": SPRAY_FORM[stuff], "color": colour, "idle_only": secondary})
 
 
 func pool_nodes() -> Array[MeshInstance3D]:
@@ -1184,14 +1225,14 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 			if p.spark_scale >= 1.0:
 				_spawn_camp_dust(p.centre.y - p.half.y, p.half, _dust_kind_of(p), at, dir, speed)
 			var flash := p.centre if p.spark_scale < 1.0 else at + Vector3.UP * 0.9
-			spawn_sparks(flash, 12, dir, speed, false, p.spark_scale)
+			spawn_sparks(flash, 12, dir, speed, false, p.spark_scale, _stuff(p), _stuff_colour(p))
 		var n := SHARDS_LIGHT if p.tier <= 2 else SHARDS_HEAVY
 		if p.tint != "":
 			var place := Transform3D(p.basis, p.centre)
 			Kit.braced_burst(self, place, p.half * 2.0, place.affine_inverse() * at, dir * speed)
 			n = 0
 		for i in n:
-			_throw(_shards, p, at, dir, speed, FAMILY_BY_TIER.get(p.tier, "scrap"))
+			_throw(_shards, p, at, dir, speed, _shard_family(p))
 		_throw(_puffs, p, at, Vector3.UP, 0.0, "puff")
 		if _sfx.is_valid():
 			var hit_power := clampf((speed / maxf(_live_cruise(), 1.0)) * 0.7 + float(p.tier + maxi(resolved_heft, 1)) * 0.12, 0.25, 1.5)
@@ -1241,7 +1282,7 @@ func _refuse(p: Piece, at: Vector3, dir: Vector3) -> void:
 	if not _no_visuals:
 		var n := CHIPS_MIN + int(_fx.randi() % (CHIPS_MAX - CHIPS_MIN + 1))
 		for i in n:
-			_throw(_shards, p, at, dir, 0.0, FAMILY_BY_TIER.get(p.tier, "scrap"), true)
+			_throw(_shards, p, at, dir, 0.0, _shard_family(p), true)
 	if _cue.is_valid():
 		_cue.call(at)
 
@@ -1558,6 +1599,9 @@ func _build_collider(p: Piece) -> void:
 	body.collision_layer = 1 << (WORLD_LAYER - 1)
 	body.collision_mask = 0
 	body.set_meta("destructible_id", p.id)
+	# Its picture hangs beside it. Whoever has to take the piece out of the view finds it here.
+	if p.visual != null:
+		body.set_meta("picture", p.visual)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = p.half * 2.0
@@ -1611,6 +1655,18 @@ func _make_material() -> void:
 	_material.uv1_scale = Vector3.ONE / (2.8 if plate != null else 1.8)
 
 
+func _world_iron_material() -> StandardMaterial3D:
+	if _iron_mat == null:
+		var m := _material.duplicate() as StandardMaterial3D
+		m.vertex_color_use_as_albedo = false
+		m.albedo_texture = Palette.painted_texture()
+		m.albedo_color = plain_iron_tint
+		m.roughness = 0.88
+		m.metallic = 0.16
+		_iron_mat = m
+	return _iron_mat
+
+
 func _attach_custom_nodes(p: Piece) -> void:
 	if p.visual != null and is_instance_valid(p.visual):
 		p.visual.transform = Transform3D(p.basis, p.centre)
@@ -1637,7 +1693,7 @@ func _make_mesh(p: Piece) -> void:
 		if not _piece_meshes.has(key):
 			_piece_meshes[key] = Kit.piece_mesh(p.tier, size) if p.tint == "" else Kit.braced_mesh(size, p.torn)
 		node.mesh = _piece_meshes[key]
-		node.material_override = _material if p.tint == "" else null
+		node.material_override = _world_iron_material() if (plain_iron_tint != null and p.tier == 2 and p.tint == "") else (_material if p.tint == "" else null)
 		node.transform = Transform3D(p.basis, p.centre)
 		if maxf(size.x, maxf(size.y, size.z)) < BIG_EXTENT_M:
 			node.visibility_range_end = VIEW_END_M
@@ -1645,6 +1701,7 @@ func _make_mesh(p: Piece) -> void:
 			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(node)
 		p.mesh = node
+		p.body.set_meta("picture", node)
 		if p.tint != "":
 			var frame := MeshInstance3D.new()
 			frame.name = "Frame_" + p.id

@@ -131,6 +131,8 @@ var misses := 0
 var render_usec := 0
 var trims := {}
 var trim_epoch := 0
+# How much of a part is left once it has left the band. No trim, no new section and no mixing move brings it back.
+var remains := {}
 var _pump_depths := {}
 var shots: Array = []
 var sweep := 0.0
@@ -201,7 +203,7 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 		_report()
 		return
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not parsed is Dictionary or not parsed.has("clips"):
+	if not parsed is Dictionary or not (parsed as Dictionary).has("clips"):
 		missing = path + " (unreadable)"
 		_report()
 		return
@@ -221,13 +223,13 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 		for stem in stems:
 			var file := MusicRows.stem_file(path, String(clip["files"][stem]))
 			var stream: AudioStreamOggVorbis = kept.get(file)
-			if stream == null:
+			if not is_instance_valid(stream):
 				if not FileAccess.file_exists(file):
 					missing = file
 					_report()
 					return
 				stream = AudioStreamOggVorbis.load_from_file(file)
-				if stream == null:
+				if not is_instance_valid(stream):
 					missing = file + " (not Ogg Vorbis)"
 					_report()
 					return
@@ -260,12 +262,12 @@ func _read_guests(kept: Dictionary, sidecar_dir: String) -> void:
 		var stem := String(guest["stem"])
 		var file := MusicRows.stem_file(path, String(clip["files"][stem]))
 		var stream: AudioStreamOggVorbis = streams.get(file, kept.get(file))
-		if stream == null and FileAccess.file_exists(file):
+		if not is_instance_valid(stream) and FileAccess.file_exists(file):
 			stream = AudioStreamOggVorbis.load_from_file(file)
-			if stream != null:
+			if is_instance_valid(stream):
 				stream.loop = bool(clip["loop"])
 				stream.loop_offset = float(clip["loop_offset"]) / RATE
-		if stream != null:
+		if is_instance_valid(stream):
 			streams[file] = stream
 			clip["paths"][stem] = file
 			guest_clips[id] = clip
@@ -290,7 +292,7 @@ static func _build_frames(pack: Dictionary) -> int:
 	var loop_at := int(clip.get("loop_offset", 0))
 	var entry := int(clip.get("entry", 0))
 	var lead := loop_at - entry
-	var whole := bar > 0 and lead >= bar and lead % bar == 0 and int(clip.get("downbeat", entry)) == entry
+	var whole := bar > 0 and lead >= bar and posmod(lead, bar) == 0 and int(clip.get("downbeat", entry)) == entry
 	return lead if bool(clip.get("loop", false)) and whole and loop_at < int(clip.get("sample_count", 0)) else 0
 
 
@@ -360,6 +362,7 @@ func start_level(at: int, fight := false, with_build := false, back_in_fight := 
 		earliest = clock + _ramp_frames(float(manifest.get("join_ms", 10.0)))
 	section = ""
 	trims = {}
+	remains = {}
 	trim_epoch += 1
 	sweep = 0.0
 	cancel_shots("", STOP_RAMP)
@@ -391,6 +394,7 @@ func stop(ramp := STOP_RAMP) -> void:
 	voices.clear()
 	section = ""
 	trims = {}
+	remains = {}
 	trim_epoch += 1
 	sweep = 0.0
 	cancel_shots("", ramp)
@@ -480,6 +484,22 @@ func invalidate_trims(ramp := STOP_RAMP) -> void:
 		_add({"at": clock, "type": "trim", "trims": {}, "frames": maxi(ramp, 1), "sweep": 0.0, "epoch": -1})
 
 
+# From `at` on only these shares of these parts are left.
+func leave_at(at: int, shares: Dictionary, frames: int) -> void:
+	_add({"at": maxi(at, clock), "type": "leave", "remains": shares.duplicate(), "frames": maxi(frames, 1)})
+
+
+# Every part that has left or is about to is back, and whole.
+func come_back(ramp: int) -> void:
+	actions = actions.filter(func(a: Dictionary) -> bool: return a.get("type") != "leave")
+	invalidate_trims(ramp)
+	leave_at(clock, {}, ramp)
+
+
+func is_leaving() -> bool:
+	return not remains.is_empty() or actions.any(func(a: Dictionary) -> bool: return a.get("type") == "leave" and not a["remains"].is_empty())
+
+
 func set_pump(depth_by_section: Dictionary) -> void:
 	if depth_by_section == _pump_depths:
 		return
@@ -566,6 +586,15 @@ func _sweep_to(depth: float, frames: int) -> void:
 		v.wet_step = maxf(absf(want - v.wet), 0.000001) / maxf(frames, 1)
 
 
+func _trim_all(stems: Array, frames: int) -> void:
+	var begun := bool(pending.get("begun", false))
+	var live := String(pending["section"]) if begun else section
+	if live != "":
+		_trim_voices(voices, live, stems, frames)
+	if not pending.is_empty() and not begun:
+		_trim_voices(pending["voices"], String(pending["section"]), stems, int(pending["ramp"]))
+
+
 func _trim_voices(list: Array, name: String, stems: Array, frames: int) -> void:
 	var gains := _profile(name)
 	for v: Voice in list:
@@ -577,9 +606,10 @@ func _trim_voices(list: Array, name: String, stems: Array, frames: int) -> void:
 
 func trim_of(stem: String, at := "") -> float:
 	var name := section if at == "" else at
+	var share := float(remains.get(stem, 1.0))
 	if mode == "piece" or name in PROTECTED or name in LEAD_WHOLE:
-		return 1.0
-	return clampf(float(trims.get(stem, 1.0)), 0.0, 1.0)
+		return share
+	return share * clampf(float(trims.get(stem, 1.0)), 0.0, 1.0)
 
 
 func set_pressure(value: float) -> void:
@@ -1619,17 +1649,13 @@ func _run(action: Dictionary) -> void:
 				return
 			if action.has("sweep"):
 				_sweep_to(0.0, int(action.frames))
-			var stems: Array = trims.keys()
+			var stems: Array = trims.keys() + action.trims.keys()
 			trims = action.trims
-			for stem in trims:
-				if not stem in stems:
-					stems.append(stem)
-			var begun := bool(pending.get("begun", false))
-			var live := String(pending["section"]) if begun else section
-			if live != "":
-				_trim_voices(voices, live, stems, int(action.frames))
-			if not pending.is_empty() and not begun:
-				_trim_voices(pending["voices"], String(pending["section"]), stems, int(pending["ramp"]))
+			_trim_all(stems, int(action.frames))
+		"leave":
+			var stems: Array = remains.keys() + action["remains"].keys()
+			remains = action["remains"]
+			_trim_all(stems, int(action.frames))
 		"stop":
 			stop(int(action["ramp"]))
 		"held":

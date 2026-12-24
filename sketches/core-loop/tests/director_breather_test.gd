@@ -27,6 +27,8 @@ const WANT := {"park_dam": 1, "park_flume": 0}
 const FREE_MIN := 10
 const LINE_MIN := 10
 const CLEAR_M := 25.0
+# A ball that comes out of a rest pays the groups it held back within seconds. That must not happen in a beacon's yard.
+const BEACON_M := 100.0
 # No pack is placed this near the hut with the scales.
 const HUT_M := 60.0
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -36,6 +38,7 @@ var t := T.new("director_breather_test")
 
 func _initialize() -> void:
 	_data()
+	_far_from_beacons()
 	_scales_hut_is_quiet()
 	_refuses_spots()
 	_live_wiring()
@@ -70,6 +73,16 @@ func _data() -> void:
 		if map_id == "park_dam":
 			var planted := {"id": "planted", "at": map.beacon, "radius_m": 60.0}
 			t.check("planted: a breather on the Warden's beacon fails the clearance line", clearance(sites, planted) < CLEAR_M)
+
+
+func _far_from_beacons() -> void:
+	for map_id: String in BreatherRows.ROWS:
+		var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
+		for b in map.breathers():
+			var gap: float = map.beacon.distance_to(b["at"]) - float(b["radius_m"])
+			t.check("%s %s ends far from the beacon" % [map_id, b["id"]], map.ok and gap >= BEACON_M, "%.0f m" % gap)
+	var yard := ParkMap.new("res://src/world/park/park_kilns.json")
+	t.check("planted: a rest at a yard's mouth is too near", yard.beacon.distance_to(Vector2(66.0, 386.0)) - 40.0 < BEACON_M)
 
 
 static func covers(rows: Array, at: Vector2) -> bool:
@@ -136,8 +149,10 @@ func _live_wiring() -> void:
 		var b: Dictionary = d.breathers[0]
 		t.check("%s: the director refuses a pack spot inside it" % row.map, not d._park_safe(b["at"]))
 		var points := Breath.line_points(ParkGraph.read("res://assets/park/%s/graph.bin" % row.map))
+		var in_view := func(at_director: Director, p: Vector2, heading: Vector2) -> bool:
+			return not at_director._window_homes(p, heading).is_empty()
 		var free := func(c: Vector2, r: float) -> int:
-			return points.filter(func(p: Vector2) -> bool: return p.distance_to(c) <= r and d._window_homes(p).is_empty()).size()
+			return points.filter(func(p: Vector2) -> bool: return p.distance_to(c) <= r and not in_view.call(d, p, Vector2.ZERO)).size()
 		var n: int = free.call(b["at"], float(b["radius_m"]))
 		print("[breather] %s %s: %d line nodes inside with no crew home in the window" % [row.map, b["id"], n])
 		t.check("%s: it covers line nodes where the director's own packs land" % row.map, n >= FREE_MIN, "%d" % n)
@@ -147,13 +162,21 @@ func _live_wiring() -> void:
 		open.breathers = []
 		t.check("planted: %s with no breather places packs from the same spot" % row.map, _run(open, Director.BREATH_S - 0.5, b["at"]) > 0)
 		if i == 0:
-			# Planted: the apron below the dam face is quiet but a crew home is always in its window, so it would bank nothing.
-			var apron: int = free.call(Vector2(-8.0, 240.0), 60.0)
-			t.check("planted: a quiet circle with a crew home always ahead covers no free line node", apron < FREE_MIN, "%d" % apron)
+			# A circle on the line where a crew home is in view keeps that home's fight, so it banks nothing.
+			var heading := Vector2(0.0, 1.0)
 			var d2 := _staged(row)
-			d2.breathers = [{"id": "apron", "at": Vector2(-8.0, 240.0), "radius_m": 60.0}]
-			_run(d2, Director.BREATH_S - 0.5, Vector2(-8.0, 240.0))
+			var held: Array = Array(points).filter(func(p: Vector2) -> bool: return in_view.call(d2, p, heading))
+			t.check("some line node has a crew home in view", not held.is_empty())
+			if held.is_empty():
+				continue
+			d2.breathers = [{"id": "held", "at": held[0], "radius_m": 60.0}]
+			_run(d2, Director.BREATH_S - 0.5, held[0])
 			t.eq("and a ball there banks nothing: the crew home keeps its fight", d2.banked, 0)
+			var d3 := _staged(row)
+			d3.breathers = d2.breathers
+			d3.homes.clear()
+			_run(d3, Director.BREATH_S - 0.5, held[0])
+			t.check("planted: the same circle with no crew home banks its beats", d3.banked > 0, "%d" % d3.banked)
 
 
 func _banks_and_pays_back() -> void:

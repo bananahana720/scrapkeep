@@ -8,7 +8,7 @@ const ROWS := {
 	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E01": ["WINDUP"]},
 		"idle": {"style": "bob", "amplitude": 0.06, "beats": 3.0}, "death": {"style": "scatter", "parts": 4, "seconds": 0.5,
 			"shell": {"kit": "Rat", "split": 0.12, "size": 1.0, "paint": PackRat.PAINT[PackRat.BLUE]}}},
-	"lobber": {"color_role": "hazard", "shape": "cross", "sound": "threat_whistle", "attacks": {"E02": ["TELEGRAPH"]},
+	"lobber": {"color_role": "hazard", "shape": "cross", "sound": "lob_draw", "ends_with_windup": true, "attacks": {"E02": ["TELEGRAPH"]},
 		"idle": {"style": "breathe", "amplitude": 0.03, "beats": 2.5}, "death": {"style": "collapse", "parts": 6, "seconds": 0.6,
 			"shell": {"kit": "Mortar", "split": 0.12, "size": 1.14, "paint": Color("ab5641")}}},
 	"miniboss": {"color_role": "hazard", "shape": "burst", "sound": "none", "attacks": {"E03": ["slam_crouch", "SLAM_LEAP"], "E04": ["charge_brace"]},
@@ -112,7 +112,7 @@ const ROWS := {
 	"gap_net": {"color_role": "hazard", "shape": "star", "sound": "none", "attacks": {"E33": ["warn_seconds"]},
 		"idle": {"style": "sway", "amplitude": 0.05, "beats": 3.0}, "death": {"style": "scatter", "parts": 5, "seconds": 0.5,
 			"shell": {"kit": "Winch", "split": 0.11, "size": 1.03, "paint": Color("53989b")}}},
-	"rogue_crane": {"color_role": "hazard", "shape": "wave", "sound": "none", "attacks": {"E34": ["wind_lane"], "E35": ["wind_ring"]},
+	"rogue_crane": {"color_role": "hazard", "shape": "wave", "sound": "warn_winch", "heard_from_body": true, "attacks": {"E34": ["wind_lane"], "E35": ["wind_ring"]},
 		"idle": {"style": "tick", "amplitude": 0.02, "beats": 4.0}, "death": {"style": "spin_down", "parts": 8, "seconds": 0.7,
 			"shell": {"kit": "Winch", "split": 0.13, "size": 1.61, "paint": Color("b77731")}}},
 	"rogue_skip": {"color_role": "hazard", "shape": "arrow", "sound": "none", "attacks": {"E36": ["wind_lane"], "E37": ["wind_ring"]},
@@ -139,7 +139,8 @@ static func row(kind: String, enemy: Object, attack: String) -> Dictionary:
 		lead += float(value)
 	var shape: String = EventKinds.attack_glyph(attack) if spec.attacks.size() > 1 else spec.shape
 	return {"attack": attack, "phase": "none" if attack == EventKinds.NONE else "windup",
-		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": spec.sound}
+		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": spec.sound,
+		"heard_from_body": spec.get("heard_from_body", false), "ends_with_windup": spec.get("ends_with_windup", false)}
 
 
 static func timing_window(kind: String, enemy: Object, attack: String) -> Dictionary:

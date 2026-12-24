@@ -232,6 +232,7 @@ static func take(o: Dictionary, run, at: Vector3) -> Dictionary:
 			run.bonus_cores -= cost
 	match String(o["win_kind"]):
 		"part":
+			o["win"] = Parts.without_withheld([o["win"]], run.class_id(), run.parts, hash([run.run_seed, run.stage, o["kind"]]))[0]
 			run.add_part(String(o["win"]), String(o["kind"]))
 		"scrap":
 			run.add_scrap(int(o["win"]), at)
@@ -415,7 +416,7 @@ func words() -> String:
 		var grade: String = ["Common", "Rare", "Rare/relic"][Trade.BIDS.find(offer.cost)]
 		return "%s %d cogs · %s" % ["Hold" if ctx.run.cogs >= offer.cost else "Need", offer.cost, grade]
 	if spec.get("contract") == Trade.OVERTIME_CONTRACT:
-		return "Double Shift · Clear in %ds" % Trade.CONTRACTS[Trade.OVERTIME_CONTRACT].time_limit_s
+		return "Hold to bet: clear in %ds" % Trade.CONTRACTS[Trade.OVERTIME_CONTRACT].time_limit_s
 	if spec.has("risk"):
 		return "Hold −%d HP, +1 curse" % offer.cost
 	if kind == CHALLENGE_DEVICE:

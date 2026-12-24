@@ -5,6 +5,8 @@ const KEPT := "kept"
 const LOST := "lost"
 const NEITHER := ""
 const HEADERS := [[KEPT, "Kept in your totals"], [LOST, "Lost with this run"], [NEITHER, ""]]
+# Nothing is mourned after a win.
+const WON_HEADER := "Carried this run"
 
 
 static func rows(s: Dictionary, stage_count: int) -> Array:
@@ -22,10 +24,10 @@ static func rows(s: Dictionary, stage_count: int) -> Array:
 	return out
 
 
-static func grouped(all_rows: Array) -> Array:
+static func grouped(all_rows: Array, won := false) -> Array:
 	var out := []
 	for pair in HEADERS:
 		var in_group := all_rows.filter(func(row): return row[3] == pair[0])
 		if not in_group.is_empty():
-			out.append([pair[1], in_group])
+			out.append([WON_HEADER if won and pair[0] == LOST else pair[1], in_group])
 	return out

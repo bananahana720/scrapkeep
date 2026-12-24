@@ -1,0 +1,306 @@
+extends SceneTree
+
+# Five moments of the Waking, drawn without a hand on the controls: ramp, field, machine, arrival,
+# ending. scripts/waking-moments.mjs starts it. Every picture is named on one line, with the
+# numbers that belong to it.
+# Evidence limit: ball and view are placed, and the player cannot be hurt. It shows what a moment
+# looks like, not how often a player meets it.
+
+const Game := preload("res://src/game.gd")
+const Waking := preload("res://src/boss/waking.gd")
+const Floors := preload("res://src/boss/waking_floors.gd")
+const Intent := preload("res://src/movement/intent.gd")
+
+var game
+var boss: Waking
+var out := ""
+var moment := ""
+var hands: Intent.Scripted
+
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--moment="):
+			moment = arg.trim_prefix("--moment=")
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open}
+	if DisplayServer.get_name() == "headless" or out.is_empty() or not play.has(moment):
+		printerr("waking_moments: needs a drawn run, --out= and --moment=")
+		quit(2)
+		return
+	game = Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	await physics_frame
+	hands = Intent.Scripted.new()
+	game.player.source = hands
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.flow.enter_stage(game.ctx.stages.last_of(2), Vector3.ZERO, false)
+	game.flow.enter_boss(Vector3.ZERO)
+	for node in root.find_children("*", "Node", true, false):
+		if node is Waking:
+			boss = node
+	await play[moment].call()
+	print("waking_moments: %s done" % moment)
+	game.free()
+	quit(0)
+
+
+func _ticks(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _again(floor_number: int) -> void:
+	hands.hold = {}
+	boss.exit_arena()
+	game.run.max_hp = 100000.0
+	game.run.hp = 100000.0
+	game.flow.in_arena = true
+	boss.enter_arena(Vector3.ZERO)
+	boss.jump_to_phase(floor_number)
+
+
+func _picture() -> Image:
+	RenderingServer.force_draw(false)
+	return root.get_texture().get_image()
+
+
+func _keep(shot: Image, title: String, note := "") -> void:
+	shot.save_png("%s/%s.png" % [out, title])
+	print("waking_moments: %s.png %s" % [title, note])
+
+
+func _shoot(title: String, note := "") -> void:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	_keep(root.get_texture().get_image(), title, note)
+
+
+func _on_deck(at: Vector3) -> Vector3:
+	return boss.arena_center() + Vector3.UP * (boss.floors.floor_height(boss.top_floor()) + 1.0) + at
+
+
+# How much of the ball's round outline shows the ball: drawn with it and without it.
+func _ball_share(shot: Image) -> float:
+	var camera := root.get_camera_3d()
+	var at: Vector3 = game.player.shown_position()
+	if camera.is_position_behind(at):
+		return 0.0
+	var middle := camera.unproject_position(at)
+	var reach := middle.distance_to(camera.unproject_position(at + camera.global_basis.x)) * 0.8
+	game.player.visible = false
+	var bare := _picture()
+	game.player.visible = true
+	var seen := 0
+	var all := 0
+	for y in range(floori(middle.y - reach), ceili(middle.y + reach), 2):
+		for x in range(floori(middle.x - reach), ceili(middle.x + reach), 2):
+			if Vector2(x, y).distance_to(middle) > reach:
+				continue
+			all += 1
+			if x < 0 or y < 0 or x >= shot.get_width() or y >= shot.get_height():
+				continue
+			var a := shot.get_pixel(x, y)
+			var b := bare.get_pixel(x, y)
+			seen += int(absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.06)
+	return float(seen) / maxi(all, 1)
+
+
+# High in the outer wall of the climb, looking along it, 35 degrees and 90 degrees inwards.
+func _ramp() -> void:
+	for turn: float in [0.0, 35.0, 90.0]:
+		_again(4)
+		await _ticks(3)
+		var f := boss.floors
+		var from := 0.5
+		f.built_angle = from + 0.1
+		var ahead := (f.ramp_at(from + 0.02) - f.ramp_at(from)).normalized()
+		var outward := f.ramp_line.rotated(Vector3.UP, from)
+		game.player.reset_to(boss.arena_center() + f.ramp_at(from) + outward * 3.5 + Vector3.UP * 1.6, ahead * 24.0 + outward * 6.0)
+		# Without this the lens is still forty metres away and flies in through the rock.
+		game.ctx.camera.snap(ahead)
+		var least := INF
+		var in_slab := INF
+		var worst: Image
+		for i in 600:
+			var angle := minf(f.ramp_angle(game.player.shown_position() - boss.arena_center()), Floors.RAMP_ARC - 0.05)
+			var on := f.ramp_at(angle + 0.05) - f.ramp_at(angle)
+			game.ctx.camera.yaw = atan2(-on.x, -on.z) + deg_to_rad(turn)
+			hands.hold = {"move": Vector2(0, 1).rotated(deg_to_rad(turn))}
+			await physics_frame
+			if boss.seating() > 0.0 or i > 30 and not f.riding:
+				break
+			if i % 15 != 14:
+				continue
+			var shot := _picture()
+			var share := _ball_share(shot)
+			if f.debris_left > 0.0:
+				in_slab = minf(in_slab, share)
+			if share < least:
+				least = share
+				worst = shot
+		_keep(worst, "ramp-view-%02d" % turn, "the picture that shows least of the ball: %.0f %%, least while a slab falls: %s, climbed %.1f of %.1f" % [
+			least * 100.0, "none fell" if is_inf(in_slab) else "%.0f %%" % (in_slab * 100.0), f.ride_angle, Floors.RAMP_ARC])
+
+
+# The broom's field from both of its sides, in colour and in grey.
+func _field() -> void:
+	_again(3)
+	await _ticks(150)
+	for i in 4:
+		var f := boss.floors
+		var arm := f.broom + f.direction * 0.9
+		var at := Vector3(sin(arm), 0, cos(arm)) * 19.0
+		game.player.reset_to(_on_deck(at), Vector3.ZERO)
+		game.ctx.camera.snap(-at.normalized() if i % 2 == 0 else Vector3(sin(arm - 1.6), 0, cos(arm - 1.6)))
+		await _ticks(20)
+		await _shoot("field-%d" % i, "%.1f s into the floor" % f.age)
+		var grey := root.get_texture().get_image()
+		grey.convert(Image.FORMAT_L8)
+		_keep(grey, "field-%d-grey" % i)
+		await _ticks(25)
+
+
+# Straight through the middle of the third floor, below the machine, at three speeds.
+func _machine() -> void:
+	for speed: float in [14.0, 30.0, 38.0]:
+		_again(3)
+		await _ticks(150)
+		game.player.reset_to(_on_deck(Vector3.LEFT * 24.0), Vector3.RIGHT * speed)
+		game.ctx.camera.snap(Vector3.RIGHT)
+		var under := false
+		var before := 0.0
+		for i in 400:
+			await physics_frame
+			var x: float = game.player.shown_position().x - boss.arena_center().x
+			if before == 0.0 and x > -8.0:
+				before = game.player.planar_velocity().length()
+			if not under and x > 0.0:
+				under = true
+				await _shoot("machine-%d-below" % speed)
+			if x > 8.0:
+				await _shoot("machine-%d-past" % speed, "%.1f m/s before the machine, %.1f m/s after it" % [before, game.player.planar_velocity().length()])
+				break
+
+
+# The ball flies one way and the view looks 78 degrees aside, as after "Continue". Then the same,
+# with the view turned right round as soon as the machine has chosen its place.
+func _arrival() -> void:
+	for turned: bool in [false, true]:
+		boss.exit_arena()
+		game.ctx.camera.snap(Vector3.FORWARD.rotated(Vector3.UP, 1.36))
+		boss.enter_arena(Vector3.FORWARD * 14.0)
+		if turned:
+			game.ctx.camera.snap(Vector3.FORWARD.rotated(Vector3.UP, 1.36 + PI))
+		var due := [0.1, 0.5, 0.8, 1.2, 2.0, 3.0, 5.0, 6.8, 7.4, 8.5]
+		var clock := 0.0
+		var seen := -1.0
+		while not due.is_empty():
+			await physics_frame
+			clock += 1.0 / Engine.physics_ticks_per_second
+			if seen < 0.0 and boss.in_picture():
+				seen = clock
+			if clock >= due[0]:
+				await _shoot("arrival-%s-%03.1f" % ["turned" if turned else "aside", due.pop_front()],
+					"not in the picture yet" if seen < 0.0 else "in the picture since %.2f s" % seen)
+
+
+# The mark of every blow on the first two floors and on the climb, the ball at rest in the middle of it.
+func _marks() -> void:
+	for floor_number: int in [1, 2]:
+		_again(floor_number)
+		await _ticks(200)
+		var f := boss.floors
+		game.player.reset_to(_on_deck(Vector3.RIGHT * 14.0), Vector3.ZERO)
+		game.ctx.camera.snap(Vector3.LEFT)
+		var shots := 0
+		var last: Node3D = null
+		for i in 1800:
+			await physics_frame
+			var blow := boss.blow()
+			if blow == null or blow == last or blow.seconds_until_live() > 0.35:
+				continue
+			last = blow
+			shots += 1
+			await _shoot("marks-floor%d-%d" % [floor_number, shots], blow.attack_id)
+			if shots == 3:
+				break
+			if floor_number == 2:
+				f.slab_due = true
+
+
+# Each floor just before it can go, in the beat it says so, a second later, and with a mark lit on it.
+func _open() -> void:
+	for floor_number: int in [1, 2, 3]:
+		_again(floor_number)
+		await _ticks(260)
+		var f := boss.floors
+		game.player.reset_to(_on_deck(Vector3.RIGHT * 16.0), Vector3.ZERO)
+		game.ctx.camera.snap(Vector3.LEFT)
+		await _ticks(20)
+		if floor_number == 1:
+			f.strike(Floors.spoke(3) * Floors.RING, true, 0.0)
+		elif floor_number == 2:
+			for i in 9:
+				f.strike(Floors.spoke(i / 2) * Floors.RING, true, 0.0)
+		else:
+			for i in 4:
+				f.leaves[i] = Floors.TORN
+			f.swept = 4
+		await _ticks(30)
+		await _in_both("open-floor%d-0-before" % floor_number)
+		if floor_number == 1:
+			f.landed = f.age
+			f.hump = f.target(3)
+		elif floor_number == 2:
+			f.strike(Floors.spoke(4) * Floors.RING, true, 0.0)
+		else:
+			f.leaves[4] = Floors.TORN
+			f.swept = 5
+		await _ticks(12)
+		await _in_both("open-floor%d-1-beat" % floor_number)
+		await _ticks(90)
+		await _in_both("open-floor%d-2-after" % floor_number)
+		for i in 900:
+			await physics_frame
+			if boss.blow() != null and boss.blow().seconds_until_live() < 0.4:
+				break
+		await _in_both("open-floor%d-3-marked" % floor_number)
+
+
+func _in_both(name: String) -> void:
+	await _shoot(name, "%.1f s into the floor" % boss.floors.age)
+	var grey := root.get_texture().get_image()
+	grey.convert(Image.FORMAT_L8)
+	_keep(grey, name + "-grey")
+
+
+# From just below the last bolt to the end, the view turning slowly as a player's does.
+func _ending() -> void:
+	_again(4)
+	await _ticks(200)
+	var f := boss.floors
+	var ahead := (f.ramp_at(5.1) - f.ramp_at(5.0)).normalized()
+	game.player.reset_to(boss.arena_center() + f.ramp_at(5.0) + Vector3.UP, ahead * 15.0)
+	f.riding = true
+	f.built_angle = 5.0
+	f.ride_angle = 5.0
+	game.ctx.camera.snap((ahead * Vector3(1, 0, 1)).normalized())
+	boss.seat_bolt()
+	var due := [1.0, 1.9, 2.1, 2.5, 3.4, 4.6, 8.1, 8.25, 8.4, 8.55, 8.72, 8.88, 8.98, 9.2, 11.2]
+	for i in 1400:
+		await physics_frame
+		if due.is_empty():
+			break
+		game.ctx.camera.yaw += 0.35 / Engine.physics_ticks_per_second
+		if boss.seating() >= due[0]:
+			await _shoot("ending-%05.2f" % due.pop_front())

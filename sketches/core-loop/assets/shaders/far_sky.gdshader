@@ -7,7 +7,7 @@ render_mode unshaded, blend_mix, depth_draw_never, fog_disabled, shadows_disable
 uniform sampler2D sky_fine : filter_linear, repeat_enable;
 uniform vec2 wind = vec2(9.0, 4.0);
 uniform float cloud_m = 1700.0;
-global uniform vec4 cliff_cut;
+#include "res://assets/shaders/bank_within.gdshaderinc"
 // Where a cut or a hole opens the ground, the eye looks down into shaded earth. Over the cloud sea it is cloud.
 uniform float earth = 0.0;
 uniform vec3 sky_colour : source_color = vec3(0.6, 0.7, 0.85);
@@ -148,11 +148,11 @@ void fragment() {
 	float over = ray.y > sin(radians(HIGH)) ? smoothstep(HIGH, HIGH + 5.0, degrees(asin(min(ray.y, 1.0)))) : 0.0;
 	vec3 one = scan(mix(ray, drifted(ray, (a - 0.5) * CYCLE_S), low), over);
 	vec3 two = scan(mix(ray, drifted(ray, (b - 0.5) * CYCLE_S), low), over);
-	vec3 c = mix(one, two, smoothstep(0.0, 1.0, mix_b)) * sky_level;
+	vec3 c = own_look(mix(one, two, smoothstep(0.0, 1.0, mix_b)), ray.y) * sky_level;
 	float haze = 1.0 - smoothstep(0.0, 0.085, ray.y);
 	vec3 ground = vec3(0.17, 0.095, 0.062) * (0.25 + sky_colour * sky_energy);
 	c = mix(mix(c, air_light(ray), haze), ground, earth * smoothstep(-0.012, -0.10, ray.y));
 	ALBEDO = under_park_fog(c, ray, 1.0e5);
-	// With the lens in the rock the sky behind (time_sky.gdshader) shows stone below the horizon.
-	ALPHA = 1.0 - cliff_cut.w * smoothstep(0.0, 0.13, -ray.y);
+	// With the lens in the rock the sky behind (time_sky.gdshader) shows stone below the horizon and through a bank.
+	ALPHA = 1.0 - max(cliff_cut.w * smoothstep(0.0, 0.03, -ray.y), bank_within(ray));
 }

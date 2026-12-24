@@ -20,6 +20,7 @@ const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
@@ -109,6 +110,8 @@ const DEFAULT_HIT_FLASH_SECONDS := 0.12
 const STRIKE_DONE := -1
 const STRIKE_TINT := 0.85
 const STRIKE_GLOW := 1.6
+# The light that stays on whoever cost the ball something: so little that paint, light and shadow stay readable.
+const HELD_TINT := 0.25
 const PHASE_RECOVER := _TelegraphRecord.PHASE_RECOVERY
 const PHASE_CANCELLED := _TelegraphRecord.PHASE_CANCELLED
 const FACTS_UNMAPPED := {}
@@ -164,6 +167,8 @@ func lod_slot_id() -> int:
 	return _unit_serial
 var radius := 1.0
 var half_height := 1.5
+# Too near to the lens to be drawn. It fights and is hit as ever, but no mark may hang on it.
+var gone_at_lens := false
 # A ranked body is scaled whole, so its hull, hit shape and far batch agree.
 var body_size := 1.0
 var mark_size := 1.0
@@ -193,6 +198,10 @@ var _flash := 0.0
 var _strike_frames := 0
 # How long the strike's red light still burns after its blow cost the ball something.
 var _strike_held := 0.0
+var _strike_held_for := 1.0
+# How red the strike paints it now, and whether it glows with it.
+var _strike_tint := STRIKE_TINT
+var _strike_glow := STRIKE_GLOW
 var _dead := false
 var _material: StandardMaterial3D
 var _base_color := Palette.RUST
@@ -301,6 +310,11 @@ var has_combat_mark := false
 var is_swarm := false
 # True while something holds this machine in the air. It neither walks nor strikes, and a line on it bears a ball's weight.
 var hangs := false
+# True while it carries something the player must tell from afar: the crowd's stand-in never takes its place.
+var stands_out := false
+# Let go in the air and not down yet, and how hard it came down until that is told.
+var _falls := false
+var _fell_mps := 0.0
 var _is_priority := false
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
@@ -397,6 +411,11 @@ func _visual_parent() -> Node3D:
 
 func visual_root() -> Node3D:
 	return _visual_parent()
+
+
+# The nodes that hold what the player sees of it.
+func figure() -> Array:
+	return [visual_root()]
 
 
 func crowd_model_root() -> Node3D:
@@ -715,6 +734,9 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	live = live_ref
 	spec = spec_ref
 	hangs = false
+	stands_out = false
+	_falls = false
+	_fell_mps = 0.0
 	_clear_rank()
 	_spec_armour = String(spec_ref.get("armour", ""))
 	_refresh_priority()
@@ -1481,6 +1503,7 @@ func reset_for_pool() -> void:
 	_flash = 0.0
 	_hit_profile = SOLO_HIT
 	_strike_frames = 0
+	_strike_held = 0.0
 	_last_inst_energy = -1.0
 	_soaked_left = 0.0
 	_spec_armour = ""
@@ -1731,6 +1754,7 @@ func _move(delta: float, desired: Vector3) -> void:
 
 
 func _move_body(delta: float, desired: Vector3) -> void:
+	_tell_fall()
 	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
 		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
 		return
@@ -1762,7 +1786,10 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		return
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
+	var falling := -velocity.y
 	_slide_body()
+	if _falls and is_on_floor():
+		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = 0.0
 	_wall_slam()
@@ -1788,9 +1815,12 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 		next_velocity.y -= GRAVITY * delta
 		pos.y += next_velocity.y * delta
 		if pos.y <= floor_y:
+			if _falls:
+				_come_down(-next_velocity.y)
 			pos.y = floor_y
 			next_velocity.y = 0.0
 	else:
+		_falls = false
 		pos.y = floor_y
 		next_velocity.y = 0.0
 	velocity = next_velocity
@@ -2064,15 +2094,19 @@ func _update_flash(delta: float) -> void:
 	if _material == null and _shader_instances.is_empty():
 		return
 	if _strike_held > 0.0:
-		_strike_held -= delta
-		_strike_frames = 0
-		if _flash <= 0.0:
-			if _strike_held > 0.0:
-				_show_strike()
-			else:
-				_apply_rest_look()
-	elif _strike_frames > 0:
+		_strike_held = 0.0 if _is_open() else maxf(0.0, _strike_held - delta)
+		if _strike_frames <= 0:
+			_strike_frames = 0
+			if _flash <= 0.0:
+				if _strike_held > 0.0:
+					_show_held()
+				else:
+					_apply_rest_look()
+			return
+	if _strike_frames > 0:
 		_strike_frames -= 1
+		_strike_tint = STRIKE_TINT
+		_strike_glow = STRIKE_GLOW
 		if _flash <= 0.0:
 			_show_strike()
 		if _strike_frames == 0:
@@ -2083,19 +2117,44 @@ func _update_flash(delta: float) -> void:
 			_apply_rest_look()
 
 
-# Its blow cost the ball something: the red light of the strike stays, so the eye finds who it was.
+# Its blow cost the ball something: a trace of the strike's red stays and fades, so the eye finds who it was.
+# Not on a machine that lies open: there its posture speaks.
 func hold_strike_light(seconds: float) -> void:
+	if _is_open():
+		return
 	_strike_held = seconds
-	if _flash <= 0.0 and not is_proxy_rendered():
-		_show_strike()
+	_strike_held_for = maxf(seconds, 0.001)
+	if _flash <= 0.0 and _strike_frames <= 0 and not is_proxy_rendered():
+		_show_held()
+
+
+func _show_held() -> void:
+	_strike_tint = HELD_TINT * _strike_held / _strike_held_for
+	_strike_glow = 0.0
+	_show_strike()
+
+
+# Whether it lies open for the ball just now. Most machines never do.
+func _is_open() -> bool:
+	return false
+
+
+# One tick of its light alone, for whoever steps it by hand.
+func show_light(delta: float) -> void:
+	_update_flash(delta)
+
+
+# How much of the strike's red lies on it now.
+func strike_tint() -> float:
+	return _strike_tint if strike_flashing() else 0.0
 
 
 func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
 	# A machine's blow is told by its pose and its lamp.
 	if machine != null:
 		return
-	var mix_amt := FlashGuard.info(STRIKE_TINT)
-	var energy := FlashGuard.spike(0.0, STRIKE_GLOW)
+	var mix_amt := FlashGuard.info(_strike_tint)
+	var energy := FlashGuard.spike(0.0, _strike_glow)
 	if mat == null:
 		_push_instance_shader(Palette.HAZARD, mix_amt, Palette.HAZARD, energy)
 		mat = _material
@@ -2114,6 +2173,12 @@ func flash_amount() -> float:
 
 func strike_flashing() -> bool:
 	return _flash <= 0.0 and (_strike_held > 0.0 or _strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
+
+
+# For a picture that stands still: drawn as itself and not in a crowd's batch, without the flash of a blow.
+func stand_clear() -> void:
+	set_proxy_rendered(false)
+	_settle_look()
 
 
 func _settle_look() -> void:
@@ -2140,6 +2205,8 @@ func _add_capsule(capsule_radius: float, capsule_height: float, color: Color) ->
 	add_child(shape)
 	_base_color = color
 	_material = Palette.solid(color)
+	# Lit as well: the small parts of a plain crew glow, and most kinds throw that crew away at once.
+	PaintKeep.hold_lit_and_unlit(_material)
 	var mesh := MeshInstance3D.new()
 	var capsule_mesh := CapsuleMesh.new()
 	capsule_mesh.radius = capsule_radius
@@ -2399,7 +2466,7 @@ func _lod_base_step(dt: float) -> void:
 
 func step_affix_rig(dt: float) -> void:
 	if _elite_cue != null:
-		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on)
+		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on, _reaction_ball())
 
 
 func _affix_progress() -> float:
@@ -2454,7 +2521,11 @@ func _dress_bake() -> void:
 		_dressed = true
 		sync_shader_instances(true)
 		var owned := owned_materials()
+		for paint in owned:
+			PaintKeep.hold(paint)
 		BakeLook.dress(self, owned)
+		for paint in owned:
+			PaintKeep.hold_lit_and_unlit(paint)
 		var role := "warden" if kind in ["warden", "miniboss"] else "enemy"
 		var use_single_pass := bool(_EnemyModelKit.single_pass_outline_enabled)
 		if role == "warden" or not use_single_pass:
@@ -2467,7 +2538,7 @@ func _dress_bake() -> void:
 func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = hangs or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
+	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
@@ -2523,6 +2594,18 @@ func part_apart() -> Node3D:
 func hull_parts() -> Array[GeometryInstance3D]:
 	_cache_lod_nodes()
 	return _hull_parts
+
+
+# All that makes up its body: the hull and what opens for the ball by itself.
+func whole_body() -> Array[GeometryInstance3D]:
+	_cache_lod_nodes()
+	return _hull_parts + _shader_instances
+
+
+# Everything of it that is drawn, with the parts that open for the ball by themselves.
+func drawn_parts() -> Array[GeometryInstance3D]:
+	_cache_lod_nodes()
+	return _lod_geos
 
 
 func apply_shadow_lod(cast_shadows: bool) -> void:
@@ -3078,6 +3161,14 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 			_sync_step_rate()
 
 
+func stand_out(on: bool) -> void:
+	stands_out = on
+	soa_dirty = true
+	_refresh_priority()
+	if on and lod_tier != LodTier.NEAR:
+		set_lod_tier(LodTier.NEAR)
+
+
 # Whoever holds it calls this every tick. `velocity` tells how fast it is carried.
 func hang(at: Vector3, lean: Basis, delta: float) -> void:
 	if _dead:
@@ -3098,9 +3189,24 @@ func unhang(thrown: Vector3) -> void:
 	if not hangs:
 		return
 	hangs = false
+	_falls = true
 	global_basis = Basis.IDENTITY
 	velocity = thrown
 	_refresh_priority()
+
+
+func _come_down(speed: float) -> void:
+	_falls = false
+	_fell_mps = speed
+
+
+# Told one step after the touch: a machine that dies on it takes no more steps, and only its end is heard.
+func _tell_fall() -> void:
+	if _fell_mps <= 0.0:
+		return
+	if _reaction_bus != null and _reaction_bus.has_signal("enemy_fell"):
+		_reaction_bus.enemy_fell.emit(global_position - Vector3.UP * half_height, _fell_mps)
+	_fell_mps = 0.0
 
 
 func _dangle(_delta: float) -> void:

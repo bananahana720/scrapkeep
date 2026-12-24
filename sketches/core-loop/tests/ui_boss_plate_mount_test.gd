@@ -3,18 +3,24 @@ extends SceneTree
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Fisher := preload("res://src/combat/rogue_fisher.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const WorldPrompt := preload("res://src/ui/world_prompt.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The HUD seats the boss plate itself (LEGIBILITY section 4):
 # - on the slice, striking the posture Warden engages it and the plate goes up top-centre,
-#   bound to that Warden, with the objective plate under it;
+#   bound to that Warden, with the objective plate beside it;
 # - a retry takes it down, and engaging again puts it back;
 # - breaking the Warden takes it down;
-# - a rogue machine that wakes (world.gd _watch_rogue) with the slot free puts the plate up in the
-#   Rogue's hand, stencilled with its crew number; an engaged Warden takes the plate from it and the
-#   rogue does not take it back; the rogue's death takes its plate down.
+# - while a Warden's bar is up no sign that names a price or a stake is seated, and any other sign is;
+# - a rogue machine that comes down to fight with the slot free puts the plate up in the Rogue's hand
+#   (while it only stands there, awake and far off, there is none), stencilled with its crew number; an engaged Warden takes the plate from it and the
+#   rogue does not take it back; the rogue's leaving and its death take its plate down.
+
+const LEAVES_WITHIN_S := 25
 
 var _t := T.new("ui_boss_plate_mount_test")
 # F6 2026-10-04: the local plating row is gone; every Warden gets a plate.
@@ -59,10 +65,39 @@ func _strike(warden: Node3D) -> void:
 	await _frames(2)
 
 
+# Which of three signs gets a seat, each alone beside the ball in front of the camera.
+func _seated_signs() -> Array:
+	ClearScreen.hold_ball(_game)
+	await _frames(3)
+	var ball: Vector3 = _game.player.shown_position()
+	var ahead: Vector3 = -_game.camera.cam.global_basis.z.slide(Vector3.UP).normalized()
+	var anchor := Node3D.new()
+	_game.add_child(anchor)
+	anchor.global_position = ball + ahead * 4.0 + Vector3.UP * 2.0
+	var seated := []
+	for kind: String in ["plain", "price", "stake"]:
+		var prompt := WorldPrompt.new()
+		match kind:
+			"plain": prompt.set_parts("Relay")
+			"price": prompt.set_parts("Fabricator", "40 cogs")
+			"stake": prompt.set_stakes({"reward_kind": "maker", "cogs": 30})
+		prompt.attach(anchor, Vector3.ZERO, 200.0)
+		anchor.add_child(prompt)
+		_game.hud.place_prompts(root.get_visible_rect().size, true)
+		if _game.hud.prompt_rects.has(prompt):
+			seated.append(kind)
+		_game.hud.prompt_rects.erase(prompt)
+		prompt.free()
+	anchor.free()
+	ClearScreen.hold_ball(_game, false)
+	return seated
+
+
 func _slice() -> void:
 	var warden: Node3D = await _start("slice")
 	_t.check("the slice Warden fights by posture", is_instance_valid(warden) and warden.fight() == "posture")
 	_t.eq("before the fight no plate is up", _plates().size(), 0)
+	_t.eq("before the fight the offers have their signs", await _seated_signs(), ["plain", "price", "stake"])
 	await _strike(warden)
 	var up := _plates()
 	_t.eq("striking the Warden puts one plate up", up.size(), 1)
@@ -82,8 +117,12 @@ func _slice() -> void:
 			await physics_frame
 		await process_frame
 		var objective: Rect2 = _game.hud.objective_rect()
-		_t.check("the objective plate sits under it", objective.has_area() and objective.position.y >= mounted.end.y,
+		_t.check("the objective plate sits beside it", objective.has_area() and objective.end.x < mounted.position.x
+			and objective.position.y >= mounted.position.y and objective.end.y <= mounted.end.y,
 			"objective %s, plate %s" % [objective, mounted])
+		plate.watch(true, 0.0)
+		_t.check("the begun fight has its bar", _game.hud.boss_bar_up())
+		_t.eq("in the fight no sign offers anything", await _seated_signs(), ["plain"])
 	_game.flow.retry_stage()
 	await _frames(4)
 	_t.eq("a retry takes the plate down", _plates().size(), 0)
@@ -112,9 +151,12 @@ func _wake_rogue() -> Node3D:
 	_game.world.rogue_plan = {"kind": "rogue_crane", "site": "test", "at": Vector2(ball.x, ball.z), "radius_m": 12.0, "trigger_m": 20.0}
 	_game.world._watch_rogue(ball)
 	_game.ctx.calm = true
-	_t.check("waking the rogue puts up its plate before the next draw", _plates().size() == 1 and _plates()[0].hand() == UiTokens.Hand.ROGUE)
+	var rogue: Node3D = _game.world.rogue
+	_t.eq("a rogue that only stands there has no plate", _plates().size(), 0)
+	rogue.begin_act(Fisher.Act.OPEN)
+	_t.check("the rogue that comes to fight puts up its plate before the next draw", _plates().size() == 1 and _plates()[0].hand() == UiTokens.Hand.ROGUE)
 	await _frames(3)
-	return _game.world.rogue
+	return rogue
 
 
 func _rogue() -> void:
@@ -142,6 +184,16 @@ func _rogue() -> void:
 	_t.eq("a retry takes the plate down", _plates().size(), 0)
 	rogue = await _wake_rogue()
 	_t.check("the next attempt's rogue wakes with its plate up", is_instance_valid(rogue) and _plates().size() == 1 and _plates()[0].hand() == UiTokens.Hand.ROGUE)
+	rogue.break_off()
+	var waited := 0
+	while is_instance_valid(rogue) and waited < LEAVES_WITHIN_S * Engine.physics_ticks_per_second:
+		await physics_frame
+		waited += 1
+	_t.check("a rogue that has had enough gets away", not is_instance_valid(rogue), "%d ticks" % waited)
+	_t.eq("it takes its plate with it", _plates().size(), 0)
+	await _frames(2)
+	rogue = await _wake_rogue()
+	rogue.meet(2)
 	var guard := 0
 	while is_instance_valid(rogue) and not rogue.is_dead() and guard < 120:
 		rogue.take_damage(rogue.max_hp)

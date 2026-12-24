@@ -14,6 +14,7 @@ var _render_start := 0
 var _pipes := Vector4i.ZERO
 var _specializations := 0
 var _materials: Node
+var _unshipped: Node
 var _arrived: Array[WeakRef] = []
 var _arrived_before: Array[WeakRef] = []
 
@@ -29,6 +30,9 @@ func _ready() -> void:
 	if "--collect-materials" in OS.get_cmdline_user_args():
 		_materials = load("res://tools/code_materials.gd").new()
 		add_child(_materials)
+		if OS.has_feature("template"):
+			_unshipped = load("res://tools/unshipped_shaders.gd").new()
+			add_child(_unshipped)
 	_route.call_deferred()
 
 
@@ -118,7 +122,7 @@ func _route() -> void:
 	while game.has_meta(&"intro_hold"):
 		await get_tree().process_frame
 	print("LIVE_PRESS ms=%d pending_load=%d" % [Time.get_ticks_msec(), int(not game.gameplay_ready())])
-	await _press(KEY_SPACE)
+	await _press(KEY_P)
 	if game.play_pending() or game.flow.state_name() == "class_select":
 		print("LIVE_ACCEPTED ms=%d" % Time.get_ticks_msec())
 	while game.flow.state_name() != "class_select":
@@ -167,6 +171,8 @@ func _route() -> void:
 	_totals("before_retry")
 	if _materials != null:
 		_materials.save()
+	if _unshipped != null:
+		await _unshipped.tell()
 	print("LIVE_RETRY ms=%d" % Time.get_ticks_msec())
 	game.flow.retry_stage()
 	await RenderingServer.frame_post_draw

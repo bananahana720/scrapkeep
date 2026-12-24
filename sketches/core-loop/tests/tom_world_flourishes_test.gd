@@ -12,17 +12,16 @@ const Worlds := preload("res://src/core/worlds.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SEED := 41
-const W2_NEW := ["dig_cold_open", "swarm_warden_reveal", "lamp_warden_reveal", "kest_freed", "waking_handoff"]
-const W3_NEW := ["highdraft_cold_open", "hand_warden_reveal", "crown_warden_reveal", "tally_freed", "crown_handoff"]
+const W2_NEW := ["dig_cold_open", "swarm_warden_reveal", "lamp_warden_reveal", "kest_freed"]
+const W3_NEW := ["highdraft_cold_open", "hand_warden_reveal", "crown_warden_reveal", "tally_freed"]
 const ALL_NEW := [
-	"dig_cold_open", "swarm_warden_reveal", "lamp_warden_reveal", "kest_freed", "waking_handoff",
-	"highdraft_cold_open", "hand_warden_reveal", "crown_warden_reveal", "tally_freed", "crown_handoff",
+	"dig_cold_open", "swarm_warden_reveal", "lamp_warden_reveal", "kest_freed",
+	"highdraft_cold_open", "hand_warden_reveal", "crown_warden_reveal", "tally_freed",
 ]
 const W1_STINGS_EXPECTED := {
 	"cold_open": "sting_cold_open",
 	"rivet_freed": "sting_rivet_cage",
 	"flume_warden_reveal": "sting_warden_reveal",
-	"bowl_handoff": "sting_bowl_handoff",
 	"spillway_clear": "sting_spillway_clear",
 }
 
@@ -65,7 +64,7 @@ func _run() -> void:
 func _check_world1_invariance() -> void:
 	_t.eq("01 SpillwayStory.STINGS intact for audio.gd:393", SpillwayStory.STINGS, W1_STINGS_EXPECTED)
 	_t.eq("02 SpillwayStory.ROWS intact", SpillwayStory.ROWS,
-		["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_handoff", "spillway_clear"])
+		["cold_open", "rivet_freed", "flume_warden_reveal", "spillway_clear"])
 
 
 func _validate_row_data(id: String, row: Dictionary) -> Array[String]:
@@ -109,7 +108,9 @@ func _validate_row_data(id: String, row: Dictionary) -> Array[String]:
 
 
 func _check_row_contracts() -> void:
-	_t.eq("10 all 10 World 2 & 3 rows exist", ALL_NEW.filter(func(id): return Rows.has(id)), ALL_NEW)
+	_t.eq("10 all 8 World 2 & 3 rows exist", ALL_NEW.filter(func(id): return Rows.has(id)), ALL_NEW)
+	_t.eq("10b no hand-off row names the next place",
+		["bowl_handoff", "waking_handoff", "crown_handoff"].filter(func(id): return Rows.has(id)), [])
 	for id in ALL_NEW:
 		_t.eq("11 %s passes row validator" % id, _validate_row_data(id, Rows.row(id)), [])
 	var w2_short := Rows.length("dig_clear", true)
@@ -147,7 +148,7 @@ func _check_planted_traps() -> void:
 	var res_a := _validate_row_data("trap_words", bad_words)
 	_t.check("20 trap A 15-word line rejected", not res_a.is_empty(), str(res_a))
 
-	var bad_tone := Rows.row("waking_handoff").duplicate(true)
+	var bad_tone := Rows.row("dig_clear").duplicate(true)
 	bad_tone["full"][0]["text"] = "Next stop the sinkhole!"
 	var res_b := _validate_row_data("trap_tone", bad_tone)
 	_t.check("21 trap B exclamation mark rejected", not res_b.is_empty(), str(res_b))
@@ -269,10 +270,7 @@ func _check_live_hooks_and_retirement(player) -> void:
 
 	_game.run.stage = 4
 	events.beacon_unsealed.emit(4)
-	_t.eq("49 Stage 4 beacon unsealed plays waking_handoff", player.id, "waking_handoff")
-	player.advance(Rows.length("waking_handoff", false) + 0.01)
-	events.beacon_unsealed.emit(4)
-	_t.check("50 waking_handoff plays once per run", not player.playing, player.id)
+	_t.check("49 Stage 4 beacon unsealed names no next place", not player.playing, player.id)
 
 	_game.run.stage = 5
 	events.stage_entered.emit(5, false)
@@ -320,15 +318,12 @@ func _check_live_hooks_and_retirement(player) -> void:
 
 	_game.run.stage = 6
 	events.beacon_unsealed.emit(6)
-	_t.check("60 Stage 6 unseal plays highdraft_clear and queues crown_handoff",
-		player.id == "highdraft_clear" and "crown_handoff" in player.queued(),
+	_t.check("60 Stage 6 unseal plays highdraft_clear and queues nothing",
+		player.id == "highdraft_clear" and player.queued().is_empty(),
 		"id=%s queued=%s" % [player.id, player.queued()])
 	player.advance(Rows.wait("highdraft_clear") - 0.01)
 	_t.check("60b nothing is written over the leaning spire", player.playing and player.live_kinds().is_empty(), str(player.live_kinds()))
 	player.advance(Rows.length("highdraft_clear", false) + 0.02)
-	_t.eq("61 crown_handoff plays automatically after highdraft_clear", player.id, "crown_handoff")
-	player.advance(Rows.length("crown_handoff", false) + 0.01)
-	_t.check("62 crown_handoff marks SEEN_PREFIX", _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "crown_handoff"), "")
 	events.beacon_unsealed.emit(6)
 	_t.check("63 Stage 6 unseal plays once per run", not player.playing, player.id)
 

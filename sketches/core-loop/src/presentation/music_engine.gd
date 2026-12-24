@@ -755,6 +755,13 @@ func parameters_run_started() -> void:
 	parameters.erase("armour")
 
 
+# Play that is no fight starts on reading alone: nothing the last fight committed shapes its band.
+func parameters_ride_started(reading: Dictionary) -> void:
+	parameters_run_started()
+	parameters = reading.duplicate()
+	parameter_committed_values = reading.duplicate()
+
+
 func parameters_arena_entered() -> void:
 	parameters_stage_entered()
 	parameter_committed_released = false
@@ -1460,6 +1467,11 @@ func free_bass() -> void:
 	_bass_duck_target = 1.0
 
 
+## Where the band and its bass are being pulled to, 1.0 when nothing pulls them down.
+func duck_targets() -> Array[float]:
+	return [_duck_target, _bass_duck_target]
+
+
 func pending_actions() -> int:
 	return _actions.size()
 
@@ -1567,7 +1579,7 @@ static func _render_park(row: Dictionary, cell: int, length: int, progress: floa
 	else:
 		var n: int = length
 		var midi: int = row.notes[cell] + live_key
-		match row.voice:
+		match String(row.voice):
 			"lead": buf = Synth.lead(midi, n)
 			"brass": buf = Synth.brass(midi, n)
 			"talk": buf = Synth.talk(midi, n)
@@ -1865,6 +1877,9 @@ func _run(action: Dictionary) -> void:
 			var buf := park_cue_samples(action, live_key)
 			var row: Dictionary = action.row
 			var db := SfxBank.trim_db(row.trim_sound) + float(action.priority_db)
+			# A row may set its recorded file above its trim; the synth notes that lead into it stay at the trim.
+			if row.get("stinger", false):
+				db += float(row.get("stinger_db", 0.0))
 			var voice := _start(buf, buf.size(), -1, db_to_linear(db), 0.0, true)
 			if action.get("late", false):
 				voice.pos = clampi(clock - int(action.at), 0, voice.end)

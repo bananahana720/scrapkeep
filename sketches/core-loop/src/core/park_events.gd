@@ -6,7 +6,7 @@ extends RefCounted
 # Events and weather that do not run: not by clock, Warden phase or activity, and not for anything
 # in the world that calls trigger_event().
 const OFF := {
-	"park_dam": ["plunge_pool_flood", "slot_flash_flood", "rim_lightning", "toe_vents_wake", "powerhouse_boiler", "monsoon_buildup"],
+	"park_dam": ["plunge_pool_flood", "slot_flash_flood", "rim_lightning", "toe_vents_wake", "powerhouse_boiler", "monsoon_buildup", "east_bench_dropship"],
 	"park_flume": ["wasteway_flash_flood", "dust_squall"],
 	"park_pit": ["tailings_slump", "bench3_drill_barge", "sump_flood", "hoist_boiler", "dust_devils"],
 	"park_sinkhole": ["cenote_drain", "pump_boiler", "bore_barge", "afternoon_monsoon"],
@@ -21,11 +21,9 @@ const BY_HAND := {
 }
 
 # Events that come only once the park's Warden is down, whatever the layout says starts them.
-const AFTER_WARDEN := {
-	"park_dam": ["east_bench_dropship"],
-}
+const AFTER_WARDEN := {}
 
 
 # Whether trigger_event() starts this row in this park.
 static func answers(map_id: String, id: String) -> bool:
-	return not OFF.get(map_id, []).has(id) or BY_HAND.get(map_id, []).has(id)
+	return not (OFF.get(map_id, []) as Array).has(id) or (BY_HAND.get(map_id, []) as Array).has(id)

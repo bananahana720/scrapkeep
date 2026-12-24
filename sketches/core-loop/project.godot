@@ -49,9 +49,25 @@ bowl_rise={
 "type": "float",
 "value": 0.0
 }
+chase_pass={
+"type": "float",
+"value": 0.0
+}
+rib_pass={
+"type": "float",
+"value": 0.0
+}
 cliff_cut={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+cliff_heights={
+"type": "sampler2D",
+"value": ""
+}
+cliff_bank={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
 }
 
 tick_crack={
@@ -90,6 +106,14 @@ world_works={
 world_works_rect={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+mine_water_clock={
+"type": "float",
+"value": 0.0
+}
+mine_water_rings={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }
 world_bedding={
 "type": "sampler2D",

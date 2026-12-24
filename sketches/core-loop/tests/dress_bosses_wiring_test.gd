@@ -4,7 +4,6 @@ const Game := preload("res://src/game.gd")
 const BossHarness := preload("res://tests/doubles/boss_harness.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
-const WakingDress := preload("res://src/boss/waking_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -150,44 +149,11 @@ func _waking() -> void:
 	Harness.boot(game)
 	Harness.enter_world(game, 2)
 	var mod = Harness.module(game, 2)
-	var warden = mod.warden
-	_t.check("the Waking builds the architecture and the seat kit", mod._dress != null and mod._dress.base != null and warden.get_node_or_null("WakingKit") != null,
-			"dress %s" % [mod._dress])
-	await physics_frame
-	var body := _from_glb(_visible_meshes(warden))
-	var native := _primitive(_visible_meshes(warden))
-	_t.check("only the kit meshes show under the Waking's Warden", body.size() >= 8 and native.is_empty(), "%d GLB, %d primitives" % [body.size(), native.size()])
-	var core: Node3D = warden.get_node("WakingKit").find_child("CoreSocket", true, false)
-	_t.check("the kit's core sits on the Warden's family point", core.global_position.distance_to(warden.family_point_at()) < 0.01,
-			"core %s, point %s" % [core.global_position, warden.family_point_at()])
-	_t.check("the architecture hangs at the pit's centre", absf(mod._dress.base.global_position.y - mod._center.y) < 0.01
-			and mod._dress.base.find_child("BellHousing", true, false).global_position.y > mod._center.y + 20.0, "base %s" % [mod._dress.base.global_position])
-	_t.eq("the fight opens on the wake clip", mod._dress._kit_anim.assigned_animation, "wake")
-	mod._dropping = 1
-	mod._drop_left = 1.0
-	await physics_frame
-	_t.eq("a floor warning plays its collar clip", mod._dress._kit_anim.assigned_animation, "floor_warn")
-	mod._drop_left = 0.0
-	await physics_frame
-	_t.eq("the floor drop plays its clip", mod._dress._kit_anim.assigned_animation, "floor_drop")
-	var frames := 0
-	while not warden.staggered() and frames < FRAME_CAP:
-		if frames % 20 == 0:
-			Harness.hit(mod)
-		frames += 1
+	for i in 4:
 		await physics_frame
-	await physics_frame
-	_t.check("a stagger opens the core on its own player", warden.staggered() and mod._dress._core_anim.assigned_animation == "core_open",
-			"staggered %s, clip %s" % [warden.staggered(), mod._dress._core_anim.assigned_animation])
+	_t.check("the Waking's stand-in enemy shows nothing, the sorter is the body",
+		_visible_meshes(mod.warden).is_empty() and mod.finale_at().is_finite(), str(_visible_meshes(mod.warden)))
 	mod.exit_arena()
-	WakingDress.base_path = MISSING
-	Harness.enter_world(game, 2)
-	mod = Harness.module(game, 2)
-	await physics_frame
-	_t.check("with the GLB missing the Waking keeps the stub Warden body", mod._dress == null and mod.warden.get_node_or_null("WakingKit") == null
-			and mod.warden._look.visible, "dress %s, kit %s, look %s, warden %s" % [mod._dress, mod.warden.get_node_or_null("WakingKit"), mod.warden._look.visible, mod.warden])
-	mod.exit_arena()
-	WakingDress.base_path = WakingDress.BASE
 
 
 # --- The Mind ----------------------------------------------------------------------------

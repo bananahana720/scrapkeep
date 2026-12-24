@@ -4,7 +4,6 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
-const WakingDress := preload("res://src/boss/waking_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
 const T := preload("res://tests/support/t.gd")
@@ -13,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 # Compare both the split cue tracks and the original libraries, including loop flags.
 # Headless evidence only: this checks resource ownership, not rendered animation quality.
 const MODELS := [Requisition.MODEL, Requisition.SCOOTER_MODEL,
-	WakingDress.BASE, WakingDress.KIT, MindDress.BASE, MindDress.KIT, MindHand.MODEL]
+	MindDress.BASE, MindDress.KIT, MindHand.MODEL]
 
 var _t := T.new("boss_clip_isolation_test")
 var _game
@@ -47,7 +46,6 @@ func _run() -> void:
 	_game.ctx.calm = true
 	Harness.boot(_game)
 	_brindle()
-	_waking()
 	_mind()
 	_hand()
 	for path in MODELS:
@@ -70,25 +68,6 @@ func _brindle() -> void:
 	boss.jump_to_phase(4)
 	_same("Brindle retry keeps scooter tracks", _signature(boss._scooter_anim), scooter)
 	boss.exit_arena()
-
-
-func _waking() -> void:
-	Harness.enter_world(_game, 2)
-	var mod = Harness.module(_game, 2)
-	var dress = mod._dress
-	_owned("Waking base", dress._base_anim, WakingDress.BASE)
-	_owned("Waking kit", dress._kit_anim, WakingDress.KIT)
-	var base := _signature(dress._base_anim)
-	var kit := _signature(dress._kit_anim)
-	var core := _signature(dress._core_anim)
-	var core_tracks: int = dress._core_anim.get_animation("core_open").get_track_count()
-	_t.check("first Waking core has tracks", core_tracks > 0, "tracks %d" % core_tracks)
-	_game.flow._retry_arena()
-	dress = mod._dress
-	_t.eq("Waking retry keeps core_open tracks", dress._core_anim.get_animation("core_open").get_track_count(), core_tracks)
-	_same("Waking retry keeps all base, kit and core tracks",
-		[_signature(dress._base_anim), _signature(dress._kit_anim), _signature(dress._core_anim)], [base, kit, core])
-	mod.exit_arena()
 
 
 func _mind() -> void:

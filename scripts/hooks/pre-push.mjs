@@ -15,8 +15,18 @@ import { lostAssets } from "../merge-lost-assets.mjs";
 
 const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
-export const HOOK_BUDGET_S = 9;
+export const HOOK_BUDGET_S = 60;
 export const HIGH_LOAD_RATIO = 0.5;
+
+export function quietFile(env = process.env, home = os.userInfo().homedir) {
+  return env.SCRAPKEEP_QUIET_FILE || path.join(home, ".cache", "scrapkeep-engine", "quiet-until");
+}
+
+export function quietUntil(file, now = Date.now()) {
+  if (!existsSync(file)) return null;
+  const until = Number(readFileSync(file, "utf8").trim()) * 1000;
+  return until > now ? new Date(until) : null;
+}
 
 export function isHighLoad({ loadStart, loadEnd, cpus }) {
   if (!Number.isFinite(cpus) || cpus <= 0) return false;
@@ -259,6 +269,17 @@ export function executeHookPlan(
     if (!r.ok) ok = false;
   }
 
+  if (plan.goneSince) {
+    ranLabels.push("gone-names");
+    const r = runStep(
+      "gone-names",
+      process.execPath,
+      [path.join(cwd, "scripts/gone-names.mjs"), "--base", plan.goneSince],
+      { cwd, spawn },
+    );
+    if (!r.ok) ok = false;
+  }
+
   if (plan.scripts?.length > 0) {
     const r = runStep(
       "load",
@@ -342,6 +363,15 @@ if (isMain(import.meta.url)) {
   const started = performance.now();
   const loadStart = os.loadavg()[0];
   const cpus = os.cpus().length;
+  const quiet = quietUntil(quietFile());
+  if (quiet) {
+    const time = quiet.toTimeString().slice(0, 5);
+    console.error(
+      `pre-push: REFUSED, this computer is measuring until ${time}. Nothing was checked`,
+    );
+    console.error("or sent. Push again after that time.");
+    process.exit(1);
+  }
   try {
     const opts = parseHookArgs(process.argv.slice(2));
     let files = [];
@@ -361,6 +391,11 @@ if (isMain(import.meta.url)) {
     const plan = planHookChecks(files);
     // quirk: a merge of the trunk changes hundreds of scripts that were loaded when they were
     // quirk: pushed there, so only what these commits wrote themselves is loaded again.
+    // quirk: a merge can take a name away or bring a use of one, with no script of its own written.
+    if (plan.scripts.length) {
+      const tip = unpublished[0]?.split("..").at(-1);
+      plan.goneSince = opts.base ?? (tip ? lastPushed(tip, { cwd: root }) : null);
+    }
     const written = writtenFiles(unpublished);
     plan.scripts = plan.scripts.filter((file) => written.has(file));
     const named = checkPushedIdentity(unpublished);

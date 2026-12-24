@@ -4,6 +4,7 @@ extends RefCounted
 # count, a guarded skip barely gives, the machine walks its phases, and every tick rate gives the same fight.
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
+const Look := preload("res://src/combat/pit_hoist_look.gd")
 
 const RATES := [60, 90, 120]
 const HEFT := 3.0
@@ -20,6 +21,7 @@ func run(t) -> void:
 	_nudge(t)
 	_window(t)
 	_rates(t)
+	_sign(t)
 
 
 func _run(hoist: Hoist, seconds: float, hz := 90) -> Array:
@@ -168,3 +170,11 @@ func _rates(t) -> void:
 				same = same and logs[k][i][0] == logs[1][i][0]
 				worst = maxf(worst, absf(logs[k][i][1] - logs[1][i][1]))
 		t.check("%d Hz plays the same fight as 90 Hz" % RATES[k], same and logs[1].size() == 8 and worst <= 2.0 / 60.0, "%d events, worst %.3f s apart" % [logs[k].size(), worst])
+
+
+func _sign(t) -> void:
+	var paint := Look.ore_warning().surface_get_material(0) as BaseMaterial3D
+	t.check("the sign over falling ore is gone right before the lens and whole across the yard",
+		paint.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED
+		and paint.distance_fade_min_distance >= 4.0 and paint.distance_fade_max_distance <= 12.0,
+		"%.1f to %.1f m" % [paint.distance_fade_min_distance, paint.distance_fade_max_distance])

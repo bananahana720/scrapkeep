@@ -47,7 +47,7 @@ func _run() -> void:
 	works.enter(2)
 	var last := works.vents.back() as Node3D
 	var glance := Vector3.RIGHT * 8.0
-	var side := last.global_position + Vector3.UP * 4.8
+	var side := last.global_position + Vector3.UP * (Works.WHEEL_REACH + 0.5)
 	works.nudge(19.9, last)
 	_t.check("a pass beyond the wheel misses", not works.open_vent(side, glance))
 	works.nudge(0.11, last)
@@ -154,7 +154,7 @@ func _impatient(hz: int) -> void:
 	var change := works.reminders == 0 and Works.impatience(45.0) == 0.0
 	works.nudge(dt, vent, elapsed)
 	works.nudge(dt, vent, elapsed + dt)
-	change = change and works.reminders == 1 and works.open_vent(Vector3.UP * 4.8, Vector3.RIGHT * 8.0)
+	change = change and works.reminders == 1 and works.open_vent(Vector3.UP * (Works.WHEEL_REACH + 0.5), Vector3.RIGHT * 8.0)
 	change = change and Works.run_on(45.0) == Rules.CHARGE_OVERSHOOT and Works.run_on(48.0) > Works.run_on(45.0)
 	# The scooter does not wait that long. He tires between twenty and thirty seconds and stays at his slowest.
 	change = change and Works.pace({}, 60.0, 30.0, 20.0) < Works.pace({}, 60.0, 20.0, 20.0)

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -36,6 +36,7 @@ import {
   resolveExportTemplate,
   tarArgs,
   trackedManifests,
+  winProofErrorLines,
   winProofFailures,
   winProofLine,
   WIN_PROOFS,
@@ -231,6 +232,30 @@ test("two rows fail", () => {
 
 test("an ERROR line fails beside a won row", () => {
   assert.equal(winProofFailures("ERROR: boom\n", 0, row("won")).length, 1);
+});
+
+const RESULT =
+  "bot_run: skipper seed 13 (line_splicer) -> won at stage 6, 56971 ticks (633.0 s game)\n";
+const LEAKS = [
+  "ERROR: Pages in use exist at exit in PagedAllocator: N20RasterizerSceneDummy21GeometryInstanceDummyE",
+  "ERROR: 8 resources still in use at exit (run with --verbose for details).",
+  "ERROR: 2 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.",
+];
+
+test("the engine's leak lines after the result are counted and do not fail a won run", () => {
+  const output = RESULT + LEAKS.join("\n") + "\n";
+  assert.deepEqual(winProofFailures(output, 0, row("won")), []);
+  assert.equal(winProofErrorLines(output).leaks, 3);
+});
+
+test("a leak line before the result, or without one, fails", () => {
+  assert.equal(winProofFailures(LEAKS[1] + "\n" + RESULT, 0, row("won")).length, 1);
+  assert.equal(winProofFailures(LEAKS[1] + "\n", 0, row("won")).length, 1);
+});
+
+test("any other error after the result still fails", () => {
+  for (const line of ["ERROR: boom", "SCRIPT ERROR: Invalid call", "ERROR: 8 resources were lost"])
+    assert.equal(winProofFailures(RESULT + line + "\n", 0, row("won")).length, 1, line);
 });
 
 test("status 1 fails beside a won row", () => {
@@ -832,6 +857,26 @@ test("isolatedXdgEnv and withIsolatedXdg isolate XDG dirs and clean up on return
   } finally {
     rmSync(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test("withIsolatedXdg has the export templates in place before the first engine start", async () => {
+  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), "sketch-export-test-"));
+  try {
+    const templates = path.join(tmpRoot, "templates");
+    mkdirSync(templates);
+    await withIsolatedXdg(
+      async (env) => {
+        const linked = path.join(env.XDG_DATA_HOME, "godot", "export_templates");
+        assert.equal(realpathSync(linked), realpathSync(templates));
+      },
+      { baseEnv: {}, tmpRoot, templates },
+    );
+    assert.ok(existsSync(templates));
+  } finally {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  }
+  const source = readFileSync(new URL("./sketch-export.mjs", import.meta.url), "utf8");
+  assert.match(source, /\{ templates \},?\s*\);/);
 });
 
 test("winProofEnv passes SCRAPKEEP_REPO_ROOT beside isolated XDG dirs and playWinProof uses it", () => {

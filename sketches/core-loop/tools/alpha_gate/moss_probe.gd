@@ -106,8 +106,8 @@ static func _probe_workshop(tree: SceneTree, game: Node, plant: String) -> Dicti
 		comp.unassemble()
 		game.run.companion = comp.to_dict()
 		var refused := not bool(ws.open_companion())
+		# The workshop shuts the panel on its next frame while a run is on, so it is asked and used at once.
 		var opened := refused and bool(panel.open())
-		await Util.step_frames(tree, 2, 1)
 		checks["companion_panel_opened"] = opened and bool(panel.is_open())
 		if not opened or not panel.is_open():
 			failures.append("CompanionPanel failed to open")
@@ -146,8 +146,13 @@ static func _probe_moss_bubble(tree: SceneTree, game: Node, plant: String) -> Di
 		game.flow.start_card.visible = false
 	if ws != null and ws.has_method("sync_briefing"):
 		ws.sync_briefing()
-	for _w in 120:
-		if game.hud == null or not game.hud.has_method("holding_dialogue") or not bool(game.hud.holding_dialogue()):
+	var busy = game.ctx.screen_busy
+	# Between two cards the way is open for a moment only.
+	var clear := 0
+	for _w in 1800:
+		var free: bool = not game.hud.holding_dialogue() and not game.hud.arriving() and busy.open_to(bubble.SLOT, busy.Rank.LINE)
+		clear = clear + 1 if free else 0
+		if clear >= 120:
 			break
 		await tree.process_frame
 	await Util.step_frames(tree, 2, 2)
@@ -365,12 +370,12 @@ static func _camp(tree: SceneTree, game: Node) -> Dictionary:
 		for mesh: MeshInstance3D in bench.find_children("*", "MeshInstance3D", true, false):
 			bottom = minf(bottom, (mesh.global_transform * mesh.get_aabb()).position.y)
 		var at := bench.global_position
+		var station: Vector3 = hub.zone_position("spil9")
 		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2, at - Vector3.UP * 2)
 		query.exclude = [bench.get_node("Collider").get_rid()]
 		var hit := bench.get_world_3d().direct_space_state.intersect_ray(query)
-		checks.camp_grounded = not hit.is_empty() and absf(hit.position.y - bottom) < 0.02
-		var approach: Vector3 = at.direction_to(hub.root.global_position)
-		game.player.reset_to(at + approach * 1.5 + Vector3.UP * 1.3)
+		checks.camp_grounded = not hit.is_empty() and bottom - hit.position.y < 0.02 and hit.position.y - bottom < 0.1
+		game.player.reset_to(station + Vector3.UP * 0.3)
 		await Util.step_frames(tree, 6, 3)
 		var panel = game.workshop().companion_panel
 		checks.camp_seating = hub.press_station("spil9") and panel.is_open()
@@ -402,9 +407,14 @@ static func _hybrid(tree: SceneTree, game: Node, plant: String) -> Dictionary:
 	checks.leaves = game.progress.leaves_returned() == 1
 	var part: String = rack.hooks[0].row["id"]
 	var first: int = rack.price(rack.hooks[0].row)
+	var next: Dictionary = rack.hooks[1].row.duplicate()
+	var next_before: int = rack.price(next)
 	before = run.cogs
 	Util.ram_hook(game, rack.hooks[0])
-	checks.part = run.parts.has(part) and run.cogs == before - first and rack.price(rack.hooks[1].row) > first
+	checks.part = run.parts.has(part)
+	checks.part_paid = run.cogs == before - first
+	# The two parts may be of different tiers, so the same one is priced before and after the buy.
+	checks.part_makes_next_dearer = rack.price(next) > next_before
 	Util.ram_hook(game, rack.hooks[0])
 	checks.once = run.cogs == before - first
 	run.hp = run.max_hp

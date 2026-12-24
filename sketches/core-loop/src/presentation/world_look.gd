@@ -77,7 +77,7 @@ const ARENAS := {
 			"glow": Color("c8682c"), "energy": 0.96}},
 	# The last of the evening, low and warm: the fires, the ring and the glowing stone are the brightest things in it.
 	"great": {"name": "great", "sky": "dome", "background": Color("3a4468"),
-		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.08, "exposure": 1.10, "saturation": 1.20,
+		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.16, "horizon_fill": 0.24, "exposure": 1.10, "saturation": 1.20,
 		"fog": {"color": Color("2a2c42"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0},
 		"sun_color": Color("ffb27a"), "sun_energy": 0.95, "sun_rotation": Vector3(-20.0, 62.0, 0.0),
 		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"), "air": {}},
@@ -132,13 +132,13 @@ const STAGE_TIME := {1: "dawn", 2: "morning", 3: "noon", 4: "afternoon", 5: "gol
 # In the Spillway, ambient carries the cool sky. The light opposite the
 # sun stands in for warm sandstone across the cut, strongest on steep faces.
 const TIME_ROWS := {
-	"dawn": {"sun_rotation": Vector3(-8.0, -100.0, 0.0), "sun_color": Color("ffb878"), "sun_energy": 1.45,
-		"fill_color": Color("c7ad92"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
-		"ambient": Color("9191a5"), "energy": 0.25, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
+	"dawn": {"sun_rotation": Vector3(-8.0, -100.0, 0.0), "sun_color": Color("ffb878"), "sun_energy": 1.45, "saturation": 1.26,
+		"ground_color": Color("f0e2cc"), "fill_color": Color("c4b8ac"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
+		"ambient": Color("a09fb8"), "energy": 0.28, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
 		"grade": {"top": Color("587ec4"), "horizon": Color("ffd09c"), "recolor": 0.44, "highlight": 1.6,
 			"glow": Color("c87638"), "energy": 0.84}},
-	"morning": {"sun_rotation": Vector3(-28.0, -70.0, 0.0), "sun_color": Color("ffd292"), "sun_energy": 2.05,
-		"fill_color": Color("c7ad92"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
+	"morning": {"sun_rotation": Vector3(-28.0, -70.0, 0.0), "sun_color": Color("fff4e6"), "sun_energy": 1.6, "saturation": 1.33,
+		"ground_color": Color("dfe4ec"), "fill_color": Color("b4bcc8"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
 		"ambient": Color("b8cbc8"), "energy": 0.26, "ground_fill": 0.265, "fog_tint": Color("c6e6e2"),
 		"grade": {"top": Color("bfeaf0"), "horizon": Color("f6d4b4"), "recolor": 0.24, "highlight": 6.5,
 			"glow": Color("5a3818"), "energy": 1.0}},
@@ -179,27 +179,28 @@ const WEATHER_SKY := {
 }
 const LOOK_ROWS := {
 	"dam_night": {"sun_rotation": Vector3(-40.0, 150.0, 0.0), "sun_color": Color("8fa8dc"), "sun_energy": 1.18, "ground_fill": 0.22,
+		"ground_color": SAND_BOUNCE, "saturation": 1.30,
 		"ambient": Color("4e6394"), "energy": 0.65, "fog_tint": Color("1f3152"), "fog_color": Color("24344f"),
 		"fill": 0.78, "fill_pitch": -15.0, "fill_color": Color("5a72a8"),
-		"grade": {"top": Color("0c1630"), "horizon": Color("24405e"), "recolor": 0.8, "highlight": 1.0,
-			"glow": Color("152436"), "energy": 0.35},
+		"grade": {"top": Color("16244a"), "horizon": Color("2c4a6c"), "recolor": 0.8, "highlight": 1.0,
+			"glow": Color("152436"), "energy": 0.8},
 		"floods": {"model": "res://assets/models/camp/camp_lamp_post.glb", "socket": "light_0", "scale": 1.5,
 			"card_m": 2.2, "fade_m": 450.0,
-			"at": [[76, -372, 89], [24, -320, 89], [-47, -265, 89], [158, -180, 270], [165, -240, 270], [180, -120, 270], [165, 40, 270],
-				[95, 99, 89], [162, 144, 270], [28, 170, 89], [203, 186, 270], [-207, 240, 89]],
+			"at": [[76, -372, 89], [24, -320, 89], [-47, -265, 89], [158, -180, 270], [165, -240, 270], [180, -120, 270], [165, 36, 270],
+				[95, 132, 89], [162, 144, 270], [28, 170, 89], [203, 186, 270], [-207, 240, 89]],
 			"lamps": {"color": Palette.SODIUM, "count": 6, "energy": 6.0, "range": 36.0, "attenuation": 0.9, "drop": 0.4, "every": 0.25},
 			"dam": {"at": [[-70.0, 118.0, 632.0], [0.0, 124.0, 632.0], [70.0, 118.0, 632.0]], "aim_z": 470.0,
 				"color": Palette.SODIUM, "energy": 4.0, "range": 260.0, "angle": 24.0}},
 		"seams": {"energy": 6.0}},
 }
 const DISTRICT_GRADES := {
-	"dam_intake": {"time": "dawn", "ambient": Color("9898b0"), "fog_tint": Color("c8d4e0"),
+	"dam_intake": {"time": "dawn", "ambient": Color("a09fb8"), "fog_tint": Color("c8d4e0"),
 		"grade": {"top": Color("4e74c4"), "horizon": Color("ffd8ae"), "glow": Color("b4703c")},
 		"exposure_add": -0.04, "saturation_add": -0.04},
-	"dam_apron": {"time": "dawn", "ambient": Color("9c9cab"), "fog_tint": Color("e4cca8"),
+	"dam_apron": {"time": "dawn", "ambient": Color("a3a1b2"), "fog_tint": Color("e4cca8"),
 		"grade": {"top": Color("6c88bc"), "horizon": Color("ffc084"), "glow": Color("d27c34")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"dam_pump": {"time": "dawn", "ambient": Color("818194"), "fog_tint": Color("b4c2ce"),
+	"dam_pump": {"time": "dawn", "ambient": Color("9a98b0"), "fog_tint": Color("b4c2ce"),
 		"grade": {"top": Color("48629c"), "horizon": Color("e8b688"), "glow": Color("965a34")},
 		"exposure_add": -0.08, "saturation_add": -0.06},
 	"flume_weir": {"time": "morning", "ambient": Color("aabcc3"), "fog_tint": Color("b6d8e8"),
@@ -531,7 +532,8 @@ static func grade(look: Dictionary) -> Dictionary:
 	return {"shader_parameter/top_tint": spec.top, "shader_parameter/horizon_tint": spec.horizon,
 		"shader_parameter/recolor": spec.recolor, "shader_parameter/highlight": spec.highlight,
 		"shader_parameter/glow": spec.glow, "shader_parameter/sun_dir": toward_sun,
-		"shader_parameter/energy": spec.energy, "shader_parameter/away_lift": spec.get("away_lift", 0.0)}
+		"shader_parameter/energy": spec.energy, "shader_parameter/away_lift": spec.get("away_lift", 0.0),
+		"shader_parameter/own_sky": 1.0 if LOOK_ROWS.get(look.get("look_id", ""), {}).has("grade") else 0.0}
 
 
 static func sky_rows(look: Dictionary) -> Array:

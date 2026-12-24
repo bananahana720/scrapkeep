@@ -17,6 +17,10 @@ const GOLDEN := 0.618034
 const CLOTHS := [Color("d8cdb4"), Color("c9b48a"), Color("6f8796"), Color("9c5a3c"), Color("e4dcc8")]
 
 
+## What the tiring of the air is drawn with.
+var looks: Array[ShaderMaterial] = []
+
+
 func build(radius: float, height: float, erosion: Texture2D) -> void:
 	var rate := CALM_RATE if MotionPrefs.reduced_motion else 1.0
 	_add("Dust", dust_mesh(), Dust, {"erosion": erosion, "radius": radius, "height": height, "rate": rate}, radius, height)
@@ -33,6 +37,7 @@ func _add(part: String, mesh: ArrayMesh, shader: Shader, values: Dictionary, rad
 	for key: String in values:
 		material.set_shader_parameter(key, values[key])
 	view.material_override = material
+	looks.append(material)
 	# The shader moves every point, so the box is the whole column.
 	view.custom_aabb = AABB(Vector3(-1.4 * radius, -2.0, -1.4 * radius), Vector3(2.8 * radius, height * 1.2, 2.8 * radius))
 	add_child(view)

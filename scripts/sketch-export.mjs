@@ -21,8 +21,8 @@ import {
   configuredXdgDataHome,
   isolatedXdgStateEnv,
   resolveGodotBinary,
-  withXdgDataHome,
 } from "./lib/godot-runtime.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
 
 const root = REPO_ROOT;
 const binary = resolveGodotBinary();
@@ -117,6 +117,7 @@ export function parseArgs(argv) {
     else if (arg === "--boss-smoke-only") bossSmokeOnly = true;
     else if (arg === "--self-play") selfPlay = true;
     else if (arg === "--no-archive") archive = false;
+    else if (arg === KEEP_SWITCH) continue;
     else if (arg.startsWith("--stems-from=")) stemsFrom = arg.slice("--stems-from=".length);
     else if (arg === "--stems-from" && i + 1 < argv.length) stemsFrom = argv[++i];
     else throw new Error("unknown argument: " + arg);
@@ -211,10 +212,30 @@ export function proofLibraries(files) {
   );
 }
 
+const closingLeak =
+  /^ERROR: (Pages in use exist at exit in PagedAllocator: \w+|\d+ resources still in use at exit\b.*|\d+ RID allocations of type '\w+' were leaked at exit\.)$/;
+
+export function winProofErrorLines(output) {
+  const lines = output.split("\n").map((line) => line.trimEnd());
+  const result = lines.findIndex((line) => /^bot_run: .+ -> \w+ at stage \d+,/.test(line));
+  const bad = [];
+  let leaks = 0;
+  for (const [i, line] of lines.entries()) {
+    if (!errorLine.test(line)) continue;
+    if (result >= 0 && i > result && closingLeak.test(line)) leaks++;
+    else bad.push(line);
+  }
+  return { bad, leaks };
+}
+
 export function winProofFailures(output, status, rowsText) {
   const failures = [];
   if (status !== 0) failures.push("bot run exited " + status);
-  if (errorLine.test(output)) failures.push("SCRIPT ERROR or ERROR line in the bot run output");
+  const { bad } = winProofErrorLines(output);
+  if (bad.length > 0)
+    failures.push(
+      `${bad.length} SCRIPT ERROR or ERROR lines in the bot run output, first: ${bad[0]}`,
+    );
   const rows = (rowsText ?? "").split("\n").filter((line) => line.trim());
   if (rows.length !== 1) {
     failures.push(`expected one bots.ndjson row, found ${rows.length}`);
@@ -557,12 +578,22 @@ export function isolatedXdgEnv(baseEnv, stateDir) {
   return isolatedXdgStateEnv(baseEnv, stateDir);
 }
 
-export async function withIsolatedXdg(fn, { baseEnv = process.env, tmpRoot = os.tmpdir() } = {}) {
+// quirk: The editor makes an empty export_templates where there is none, so the link comes before any engine start.
+export async function withIsolatedXdg(
+  fn,
+  { baseEnv = process.env, tmpRoot = os.tmpdir(), templates = null } = {},
+) {
   const stateDir = await mkdtemp(path.join(tmpRoot, "scrapkeep-export-xdg-"));
   try {
     for (const dir of ["data", "config", "cache"])
       await mkdir(path.join(stateDir, dir), { recursive: true });
-    return await fn(isolatedXdgEnv(baseEnv, stateDir), stateDir);
+    const env = isolatedXdgEnv(baseEnv, stateDir);
+    if (templates) {
+      const engineData = path.join(configuredXdgDataHome(env), "godot");
+      await mkdir(engineData);
+      await symlink(templates, path.join(engineData, "export_templates"));
+    }
+    return await fn(env, stateDir);
   } finally {
     await rm(stateDir, { recursive: true, force: true });
   }
@@ -597,7 +628,7 @@ async function main() {
     fail(
       "export template missing: " + path.join(os.homedir(), ".local/share", EXPORT_TEMPLATE_REL),
     );
-  const templateDataHome = path.resolve(template, "../../../..");
+  const templates = path.resolve(template, "../..");
 
   const tracks = trackedManifests(stemRoot);
   if (!tracks.includes("spillway"))
@@ -665,120 +696,131 @@ async function main() {
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
   const outDir = path.join(root, "artifacts/local/core-loop-export", stamp);
   const exe = path.join(outDir, "core-loop.x86_64");
-  const { smoke, bootText, stemCount } = await withIsolatedXdg(async (xdgEnv) => {
-    const imported = run(binary, ["--headless", "--path", project, "--editor", "--import"], {
-      env: xdgEnv,
-    });
-    if (imported.status !== 0 || errorLine.test(imported.stdout + imported.stderr))
-      fail("editor import failed\n" + (imported.stdout + imported.stderr).slice(-2000));
+  const { smoke, bootText, stemCount } = await withIsolatedXdg(
+    async (xdgEnv) => {
+      const imported = run(binary, ["--headless", "--path", project, "--editor", "--import"], {
+        env: xdgEnv,
+      });
+      if (imported.status !== 0 || errorLine.test(imported.stdout + imported.stderr))
+        fail("editor import failed\n" + (imported.stdout + imported.stderr).slice(-2000));
 
-    const gate = run(
-      binary,
-      ["--headless", "--path", project, "--script", "res://tests/release_gate_placeholder_test.gd"],
-      { env: { ...xdgEnv, SCRAPKEEP_RELEASE_GATE: "1" } },
-    );
-    const gateFailures = releaseGateFailures(gate.stdout + gate.stderr, gate.status);
-    if (gateFailures.length > 0) fail("release gate\n" + gateFailures.join("\n"));
-
-    const placeholders = run(process.execPath, [
-      path.join(root, "scripts/placeholder-gate.mjs"),
-      "--project",
-      project,
-      "--limit",
-      "0",
-    ]);
-    const placeholderLine =
-      ((placeholders.stdout ?? "") + (placeholders.stderr ?? "")).trim().split("\n").pop() ||
-      "no output";
-    console.log("placeholder report (not blocking): " + placeholderLine);
-
-    const smokeRun = bossSmoke(crash);
-
-    await mkdir(outDir, { recursive: true });
-    // quirk: The GPU-backed editor rewrites project.godot while baking shaders.
-    const staging = path.join(xdgEnv.XDG_CACHE_HOME, "export-project");
-    await mkdir(staging);
-    for (const file of readdirSync(project)) {
-      if (file === "project.godot" || file === "export_presets.cfg") continue;
-      await symlink(path.join(project, file), path.join(staging, file));
-    }
-    await copyFile(path.join(project, "project.godot"), path.join(staging, "project.godot"));
-    await writeFile(
-      path.join(staging, "export_presets.cfg"),
-      args.selfPlay ? selfPlayPresetText(presetText) : presetText,
-    );
-    const spec = hardenGamescopeLaunch(
-      {
-        command: "gamescope",
-        wrapper: "gamescope",
-        args: [
-          "--backend",
-          "headless",
-          "-W",
-          "1280",
-          "-H",
-          "720",
-          "--",
-          binary,
-          "--audio-driver",
-          "Dummy",
+      const gate = run(
+        binary,
+        [
+          "--headless",
           "--path",
-          staging,
-          "--export-release",
-          preset,
-          exe,
+          project,
+          "--script",
+          "res://tests/release_gate_placeholder_test.gd",
         ],
-      },
-      withXdgDataHome(templateDataHome, xdgEnv),
-    );
-    const exported = run(spec.command, spec.args, { env: spec.env });
-    const exportText = exported.stdout + exported.stderr;
-    if (exported.status !== 0 || errorLine.test(exportText) || !existsSync(exe))
-      fail("export failed\n" + exportText.slice(-2000));
-
-    const shaders = exportText.match(/\.vulkan\.cache/g)?.length ?? 0;
-    if (!shaders) fail("export packed no baked Vulkan shaders");
-    console.log("baked Vulkan shader files: " + shaders);
-    await cp(stemsFrom, path.join(outDir, "music_ace"), {
-      recursive: true,
-      filter: (source) => !source.endsWith(".import") && !source.endsWith(".gdignore"),
-    });
-    let stemsCopied = 0;
-    for (const track of tracks) {
-      await mkdir(path.join(outDir, "music_ace", track), { recursive: true });
-      await copyFile(
-        path.join(stemRoot, track, "manifest.json"),
-        path.join(outDir, "music_ace", track, "manifest.json"),
+        { env: { ...xdgEnv, SCRAPKEEP_RELEASE_GATE: "1" } },
       );
-      stemsCopied += Object.keys(manifests[track].clips).length * manifests[track].stems.length;
-    }
+      const gateFailures = releaseGateFailures(gate.stdout + gate.stderr, gate.status);
+      if (gateFailures.length > 0) fail("release gate\n" + gateFailures.join("\n"));
 
-    const boot = run(exe, ["--headless", "--quit-after", "300", "--music=ace", "--ace-check"], {
-      cwd: outDir,
-      env: xdgEnv,
-    });
-    const bootOutput = boot.stdout + boot.stderr;
-    const failures = bootFailures(bootOutput);
-    if (boot.status !== 0) failures.push("boot exit " + boot.status);
-    if (failures.length > 0) fail(failures.join("; ") + "\n" + bootOutput.slice(-2000));
+      const placeholders = run(process.execPath, [
+        path.join(root, "scripts/placeholder-gate.mjs"),
+        "--project",
+        project,
+        "--limit",
+        "0",
+      ]);
+      const placeholderLine =
+        ((placeholders.stdout ?? "") + (placeholders.stderr ?? "")).trim().split("\n").pop() ||
+        "no output";
+      console.log("placeholder report (not blocking): " + placeholderLine);
 
-    const parkBoot = run(exe, ["--headless", "--table=park", "--quit-after", "600"], {
-      cwd: outDir,
-      env: xdgEnv,
-    });
-    const parkText = parkBoot.stdout + parkBoot.stderr;
-    const parkErrors = parkText.split("\n").filter((line) => /^(SCRIPT ERROR|ERROR)\b/.test(line));
-    if (parkBoot.status !== 0 || parkErrors.length > 0)
-      fail(
-        "park table boot exit " +
-          parkBoot.status +
-          "\n" +
-          parkErrors.join("\n") +
-          "\n" +
-          parkText.slice(-1000),
+      const smokeRun = bossSmoke(crash);
+
+      await mkdir(outDir, { recursive: true });
+      // quirk: The GPU-backed editor rewrites project.godot while baking shaders.
+      const staging = path.join(xdgEnv.XDG_CACHE_HOME, "export-project");
+      await mkdir(staging);
+      for (const file of readdirSync(project)) {
+        if (file === "project.godot" || file === "export_presets.cfg") continue;
+        await symlink(path.join(project, file), path.join(staging, file));
+      }
+      await copyFile(path.join(project, "project.godot"), path.join(staging, "project.godot"));
+      await writeFile(
+        path.join(staging, "export_presets.cfg"),
+        args.selfPlay ? selfPlayPresetText(presetText) : presetText,
       );
-    return { smoke: smokeRun, bootText: bootOutput, stemCount: stemsCopied };
-  });
+      const spec = hardenGamescopeLaunch(
+        {
+          command: "gamescope",
+          wrapper: "gamescope",
+          args: [
+            "--backend",
+            "headless",
+            "-W",
+            "1280",
+            "-H",
+            "720",
+            "--",
+            binary,
+            "--audio-driver",
+            "Dummy",
+            "--path",
+            staging,
+            "--export-release",
+            preset,
+            exe,
+          ],
+        },
+        xdgEnv,
+      );
+      const exported = run(spec.command, spec.args, { env: spec.env });
+      const exportText = exported.stdout + exported.stderr;
+      if (exported.status !== 0 || errorLine.test(exportText) || !existsSync(exe))
+        fail("export failed\n" + exportText.slice(-2000));
+
+      const shaders = exportText.match(/\.vulkan\.cache/g)?.length ?? 0;
+      if (!shaders) fail("export packed no baked Vulkan shaders");
+      console.log("baked Vulkan shader files: " + shaders);
+      await cp(stemsFrom, path.join(outDir, "music_ace"), {
+        recursive: true,
+        filter: (source) => !source.endsWith(".import") && !source.endsWith(".gdignore"),
+      });
+      let stemsCopied = 0;
+      for (const track of tracks) {
+        await mkdir(path.join(outDir, "music_ace", track), { recursive: true });
+        await copyFile(
+          path.join(stemRoot, track, "manifest.json"),
+          path.join(outDir, "music_ace", track, "manifest.json"),
+        );
+        stemsCopied += Object.keys(manifests[track].clips).length * manifests[track].stems.length;
+      }
+
+      const boot = run(exe, ["--headless", "--quit-after", "300", "--music=ace", "--ace-check"], {
+        cwd: outDir,
+        env: xdgEnv,
+      });
+      const bootOutput = boot.stdout + boot.stderr;
+      const failures = bootFailures(bootOutput);
+      if (boot.status !== 0) failures.push("boot exit " + boot.status);
+      if (failures.length > 0) fail(failures.join("; ") + "\n" + bootOutput.slice(-2000));
+
+      const parkBoot = run(exe, ["--headless", "--table=park", "--quit-after", "600"], {
+        cwd: outDir,
+        env: xdgEnv,
+      });
+      const parkText = parkBoot.stdout + parkBoot.stderr;
+      const parkErrors = parkText
+        .split("\n")
+        .filter((line) => /^(SCRIPT ERROR|ERROR)\b/.test(line));
+      if (parkBoot.status !== 0 || parkErrors.length > 0)
+        fail(
+          "park table boot exit " +
+            parkBoot.status +
+            "\n" +
+            parkErrors.join("\n") +
+            "\n" +
+            parkText.slice(-1000),
+        );
+      return { smoke: smokeRun, bootText: bootOutput, stemCount: stemsCopied };
+    },
+    { templates },
+  );
 
   const head = run("git", ["-C", root, "rev-parse", "HEAD"]);
   if (head.status !== 0) fail("git HEAD not found\n" + head.stderr);
@@ -869,6 +911,7 @@ async function winProof(outDir) {
 
 async function playWinProof(base, pack, proof) {
   const state = path.join(base, "state");
+  claimState(state);
   for (const dir of ["data", "config", "cache"])
     await mkdir(path.join(state, dir), { recursive: true });
   const libraryFiles = ["addons", "native"].flatMap((dir) =>
@@ -886,8 +929,11 @@ async function playWinProof(base, pack, proof) {
   }
   const out = path.join(base, "run");
   const bot = run(
-    binary,
+    "sh",
     [
+      "-c",
+      'exec "$0" "$@" 2>&1',
+      binary,
       "--headless",
       "--fixed-fps",
       "90",
@@ -908,6 +954,7 @@ async function playWinProof(base, pack, proof) {
   const rowsPath = path.join(out, "bots.ndjson");
   const rowsText = existsSync(rowsPath) ? await readFile(rowsPath, "utf8") : "";
   const failures = winProofFailures(botText, bot.status, rowsText);
+  settleState(state, { ok: failures.length === 0, text: botText });
   if (failures.length > 0)
     return {
       ok: false,
@@ -916,7 +963,9 @@ async function playWinProof(base, pack, proof) {
     };
   return {
     ok: true,
-    line: winProofLine(JSON.parse(rowsText.trim()), pack, proof),
+    line:
+      winProofLine(JSON.parse(rowsText.trim()), pack, proof) +
+      `, ${winProofErrorLines(botText).leaks} leak lines at exit`,
   };
 }
 

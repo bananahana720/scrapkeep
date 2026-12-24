@@ -1,6 +1,6 @@
 {
  "assets": [
-  {"id": "smoke_column_a.png", "path": "res://assets/smoke/column_a.png", "class": "texture", "ships": false, "loader": "tools/smoke_look.gd", "provenance": {"recipe": "smoke column lit from six sides, sheet A"}},
-  {"id": "smoke_column_b.png", "path": "res://assets/smoke/column_b.png", "class": "texture", "ships": false, "loader": "tools/smoke_look.gd", "provenance": {"recipe": "smoke column lit from six sides, sheet B"}}
+  {"id": "smoke_column_a.png", "path": "res://assets/smoke/column_a.png", "class": "texture", "ships": false, "loader": "tools/smoke_look.gd", "exception": {"max_side": 3136}, "exception_why": "A sheet of animation frames that only the smoke viewing tool reads; it does not ship.", "provenance": {"recipe": "smoke column lit from six sides, sheet A"}},
+  {"id": "smoke_column_b.png", "path": "res://assets/smoke/column_b.png", "class": "texture", "ships": false, "loader": "tools/smoke_look.gd", "exception": {"max_side": 3136}, "exception_why": "A sheet of animation frames that only the smoke viewing tool reads; it does not ship.", "provenance": {"recipe": "smoke column lit from six sides, sheet B"}}
  ]
 }

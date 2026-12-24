@@ -190,7 +190,6 @@ var _wheel := -1
 var _aboard := -1
 var _rope := -1
 var _idle := 0.0
-var _ball: PhysicsBody3D
 
 
 func cuts() -> int:
@@ -241,19 +240,11 @@ func install(w) -> void:
 	# A lit mast in the middle of the bowl looks like the switch. The mountain and its ropes are the sign.
 	w.set_meta("hides_beacon", true)
 	w.set_meta("hides_goal_mast", true)
-	_ball = w.target.body()
-	_ball.add_collision_exception_with(w)
-	w.tree_exiting.connect(_leave_ball.bind(w))
+	w.target.exceptions.hold(w)
 	_view = Moorings.new()
 	w.add_child(_view)
 	_view.build(w.terrain, FEET, TOPS, HOLDS)
 	_view.hang_hoops(WHEELS)
-
-
-# A body that is gone would stay in the ball's list of exceptions, and every reading of the list would be an error.
-func _leave_ball(w) -> void:
-	if is_instance_valid(_ball):
-		_ball.remove_collision_exception_with(w)
 
 
 func step(w, delta: float) -> void:

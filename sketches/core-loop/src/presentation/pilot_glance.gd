@@ -9,6 +9,7 @@ const REACH := deg_to_rad(120.0)
 const FIRST_AFTER := 3.0
 const EVERY := 7.0
 const HOLD := 1.2
+const BACK_HOLD := 0.9
 const TURN_RATE := 5.0
 const RETURN_RATE := 9.0
 
@@ -21,6 +22,7 @@ var _pilot: Node
 var _side := 0.0
 var _wait := FIRST_AFTER
 var _held := 0.0
+var _back_left := 0.0
 var _liveliness: SkeletonModifier3D
 
 
@@ -52,6 +54,11 @@ func liveliness() -> SkeletonModifier3D:
 	return _liveliness
 
 
+# Over the shoulder at the back of the ball, rolling or not.
+func look_back() -> void:
+	_back_left = BACK_HOLD
+
+
 func observe(still: bool, eye: Vector3, delta: float) -> void:
 	var skeleton := get_skeleton()
 	if skeleton == null:
@@ -60,7 +67,12 @@ func observe(still: bool, eye: Vector3, delta: float) -> void:
 	if live != null and live.is_reduced_motion():
 		turn = 0.0
 		still = false
-	if not still:
+		_back_left = 0.0
+	if _back_left > 0.0:
+		_back_left -= delta
+		_side = 1.0
+		_held = 0.0
+	elif not still:
 		_wait = FIRST_AFTER
 		_held = 0.0
 		_side = 0.0

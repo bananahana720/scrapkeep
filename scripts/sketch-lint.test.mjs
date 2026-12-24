@@ -57,7 +57,9 @@ import {
   lintL50,
   lintL52,
   lintL53,
+  lintL55,
   lintSketch,
+  lintSketchInParallel,
   loadCanonicalIds,
   parseBatchDriverRefs,
   parseBatchDriverVars,
@@ -759,6 +761,20 @@ const owners = {
   },
 };
 
+test("L55 flags a resource file that names a file which is gone", () => {
+  const text = `[gd_resource type="Resource" format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/here.gdshader" id="1"]
+[ext_resource type="Shader" uid="uid://x" path="res://assets/materials/gone.gdshader" id="2"]
+`;
+  const bad = lintL55("s/list.tres", text, (rel) => rel === "assets/materials/here.gdshader");
+  assert.deepEqual(
+    bad.map((item) => `${item.rule} ${item.line} ${item.unconditional}`),
+    ["L55 4 true"],
+  );
+  assert.match(bad[0].message, /gone\.gdshader/);
+});
+
 test("L6 flags a Light3D created under a stage-freed node in an unlisted file", () => {
   const bad = lintL6(
     "sketches/s/src/combat/warden_dress.gd",
@@ -818,6 +834,11 @@ function coreLoopFindings() {
   if (!cachedCoreLoopFindings) cachedCoreLoopFindings = lintSketch("core-loop");
   return cachedCoreLoopFindings;
 }
+test("the lint on several threads finds what it finds on one", async () => {
+  const alone = coreLoopFindings();
+  assert.ok(new Set(alone.map((item) => item.rule)).size > 5);
+  assert.deepEqual(await lintSketchInParallel("core-loop"), alone);
+});
 const realNames = readFileSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), "sketch-lint-names.json"),
   "utf8",

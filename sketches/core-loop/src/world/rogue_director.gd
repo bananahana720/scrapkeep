@@ -18,19 +18,31 @@ static func read_sites(map_id: String) -> Dictionary:
 	return ParkSchema.read_file(sites_path(map_id))["data"]
 
 
-static func plan(seed_value: int, world: int, sites_doc: Dictionary) -> Dictionary:
+static func plan(seed_value: int, world: int, sites_doc: Dictionary, meeting := 1) -> Dictionary:
 	if not KINDS.has(world) or sites_doc.get("schema") != SCHEMA:
 		return {}
-	var sites: Array = sites_doc.get("miniboss_sites", [])
+	var sites: Array = sites_doc.get("rogue_places", sites_doc.get("miniboss_sites", []))
 	if sites.is_empty():
 		return {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var site: Dictionary = sites[rng.randi_range(0, sites.size() - 1)]
 	var radius := float(site.get("radius_m", 20.0))
-	return {"kind": KINDS[world], "site": String(site.get("id", "")),
+	return {"kind": KINDS[world], "meeting": meeting, "place": site, "site": String(site.get("id", "")),
 		"at": Vector2(float(site.at[0]), float(site.at[1])), "radius_m": radius,
-		"trigger_m": radius + TRIGGER_PAD_M}
+		"trigger_m": float(site.get("wakes_m", radius + TRIGGER_PAD_M))}
+
+
+# Where it is found: the one of its stands nearest to the ball, or the place itself.
+static func stand(plan_row: Dictionary, ball: Vector3) -> Vector2:
+	var best: Vector2 = plan_row.at
+	var least := INF
+	for spot in plan_row.get("place", {}).get("stands", []):
+		var at := Vector2(float(spot[0]), float(spot[1]))
+		if at.distance_to(Vector2(ball.x, ball.z)) < least:
+			least = at.distance_to(Vector2(ball.x, ball.z))
+			best = at
+	return best
 
 
 static func wakes(plan_row: Dictionary, ball: Vector3) -> bool:

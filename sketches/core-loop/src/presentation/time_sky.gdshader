@@ -13,15 +13,15 @@ uniform float highlight = 65504.0;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform float energy = 1.0;
+// 1 in a look that brings its own sky. The far land's scan then takes these values too (far_land.gd).
+uniform float own_sky = 0.0;
 // Lifts the low sky on the side away from the sun (full from 80 degrees off its bearing, fading out by 53; full at the horizon, half at
 // about 24 degrees up, none by 53), in the drawn
 // background only: the radiance pass skips it, so the ambient and reflections the ground takes from the sky do not rise with it.
 uniform float away_lift = 0.0;
 
-// Lens XZ, distance down to the pod's contact plane, and cut strength.
 // World-locked stone sits behind every solid pixel, including the shell.
-global uniform vec4 cliff_cut;
-uniform sampler2D strata : source_color, repeat_enable, filter_linear_mipmap;
+#include "res://assets/shaders/bank_within.gdshaderinc"
 
 void sky() {
 	vec3 c = min(texture(panorama, SKY_COORDS).rgb, vec3(highlight));
@@ -38,11 +38,8 @@ void sky() {
 		c *= 1.0 + away_lift * away * (1.0 - smoothstep(0.0, 0.8, EYEDIR.y));
 	}
 	COLOR = c * energy;
-	if (!AT_CUBEMAP_PASS && cliff_cut.w > 0.0 && EYEDIR.y < 0.0) {
-		vec2 floor_xz = cliff_cut.xz + EYEDIR.xz * (cliff_cut.y / max(-EYEDIR.y, 0.03));
-		vec3 stone = texture(strata, floor_xz * 0.095).rgb;
-		vec3 shadow = vec3(0.009, 0.006, 0.006) + stone * vec3(0.085, 0.057, 0.044);
+	if (!AT_CUBEMAP_PASS && cliff_cut.w > 0.0) {
 		// Custom fog is applied after distance haze. Treat the stone as near.
-		FOG = vec4(shadow, cliff_cut.w * smoothstep(0.0, 0.13, -EYEDIR.y));
+		FOG = vec4(bank_stone(EYEDIR), max(cliff_cut.w * smoothstep(0.0, 0.03, -EYEDIR.y), bank_within(EYEDIR)));
 	}
 }

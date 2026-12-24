@@ -2,11 +2,14 @@ extends SceneTree
 # Scope: the land, lake, cloud sea and sky beyond a park's edge (far_land.gd). Each park gets its rings from files that
 # exist, inside the draw budget, with nothing to bump into, and a stage that goes away while they load leaves cleanly.
 # PLANT --plant-signs-adrift -> [the mine behind the first lip stands on its rock]
+# PLANT --plant-day-sky-at-night -> [park_dam sky beyond the park is a night shift's own]
 # Evidence limit: headless, so no shader is compiled and no picture is judged here.
 
 const T := preload("res://tests/support/t.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
+const Palette := preload("res://src/core/palette.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
+const WorldLook := preload("res://src/presentation/world_look.gd")
 const MOST_TRIANGLES := 150000
 # All slices in every direction, and the most one 75 degree view may draw.
 const MOST_SLICES := 30
@@ -115,6 +118,7 @@ func _park(park: String) -> void:
 		if row.has("sea") and String(view.name) in ["CloudSea", "Pillar", "Wide"]:
 			t.check("%s %s knows the shape of the cloud sea" % [park, view.name], view.material_override.get_shader_parameter("sea_shape") is Texture2DArray)
 	t.check(park + " a dust storm in the park reaches all the land and sky beyond it", clear.is_empty(), ", ".join(clear))
+	_own_sky(park, land, views, air)
 	if row.has("sea"):
 		_pillars(park, land, views)
 	else:
@@ -128,6 +132,33 @@ func _park(park: String) -> void:
 	_inside(park, land, row)
 	_taken_apart(park, land, views)
 	stage.free()
+
+
+# A look that brings its own sky darkens the scan, and the next ordinary day gives it back as it was.
+func _own_sky(park: String, land: Node3D, views: Array, air: Environment) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = Palette.TIME_SKY
+	air.sky = Sky.new()
+	air.sky.sky_material = paint
+	var night := WorldLook.stage_look(1, 1, "park_dam", {}, "dam_night")
+	for look: Dictionary in [night, WorldLook.stage_look(1, 1, "park_dam")]:
+		var values := WorldLook.grade(look)
+		if "--plant-day-sky-at-night" in OS.get_cmdline_user_args():
+			values["shader_parameter/own_sky"] = 0.0
+		for key: String in values:
+			paint.set(key, values[key])
+		land.follow_light()
+		var wrong := PackedStringArray()
+		for view: MeshInstance3D in views:
+			var far := view.material_override as ShaderMaterial
+			if far == null:
+				continue
+			var own: bool = far.get_shader_parameter("own_sky") == 1.0 and far.get_shader_parameter("own_top") == night.grade.top \
+				and far.get_shader_parameter("own_energy") == night.grade.energy
+			if own != (look == night):
+				wrong.append(view.name)
+		t.check(park + (" sky beyond the park is a night shift's own" if look == night else " sky beyond the park is the scan itself by day"),
+			wrong.is_empty(), ", ".join(wrong))
 
 
 # How far a point lies outside an outline, 0 inside.

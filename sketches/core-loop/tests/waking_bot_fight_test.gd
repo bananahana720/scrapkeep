@@ -7,38 +7,38 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 
-# Bots fight the Waking with its own attacks on (waking.gd, waking_attacks.gd): each run
-# starts normally, breaks world 2's last stage Warden through the spawner seam, launches
-# into the arena and fights with ordinary inputs. Each run must win inside BUDGET, the
-# Waking must have attacked on every floor, and the first stagger must land in the posture
-# band, 45 to 70 s (Andrew, 19:42Z 17 Oct), give or take STAGGER_SLACK. In the fixed-90-fps
-# child each seed repeats exactly. At waking.gd POSTURE_GAIN 0.565, seeds 1 to 3: the skipper
-# staggers it at 67.8, 65.2 and 65.8 s; the brawler at 48.0 s on seed 2, but at 9.8 s on
-# seeds 1 and 3, where one smash slam fills the bar from about 17 to 100. Those seeds are
-# not run here; the smash fill is the posture rule's, not the Waking's.
-#
-# Evidence limit: two bots, one seed each; bots dodge on a fixed reaction time and never
-# carve, so this says nothing about feel or about the bank's reward.
-
+# Enter through the stage Warden as before, then use ordinary pilot inputs.
+# Floor work replaces the first-stagger band. Measure each descent and the ramp.
 const BUDGET := 240.0
-const STAGGER_MIN := 45.0
-const STAGGER_MAX := 70.0
-const STAGGER_SLACK := 2.0
 const RUNS := [["skipper", 0, 4], ["completionist", 1, 4]]
 # WAKING_BOT_RUNS="skipper:0:3,completionist:1:4" measures other policy:class:seed runs.
 var _runs: Array = RUNS
 
 var _game
 var _driver
-var _module
 var _t := T.new("waking_bot_fight_test")
 var _run := -1
 var _seconds := 0.0
 var _boss_seconds := 0.0
-var _first_stagger := -1.0
+var _phases := []
+var _began := 0.0
 var _damage := {}
 var _entered := false
+# What the boss told the crew: before the last bolt was struck, and after it.
+var _cues := {}
+var _late := 0
+# What it said during the fight: the line and the second.
+var _said: Array = []
+var _said_late := 0
 var _report: Array = []
+# For the FIGHT line: one for each fight, with the seconds in all and on each floor, the lowest health, the
+# leaves mended and slabs dropped on floor two, the slabs on the ramp, the ticks the ball spent inside the
+# machine's picture on each floor, and what hurt it. It asks nothing that the fight's first version did not
+# have, so this file can be laid into an older state for the other side of a table.
+var _low := 1.0
+var _mends := 0
+var _slabs := {}
+var _inside := {}
 
 
 func _initialize() -> void:
@@ -54,11 +54,6 @@ func _initialize() -> void:
 		return
 	SimClock.ticks = true
 	seed(1)
-	# Weak points off whatever the Waking ships on: the first stagger is read off weak_point_opened, which on dial 1
-	# fires when a hatch opens on a tell (5.1 s on skipper seed 1), and a broken seal removes a family by design. The
-	# dial-1 fight's pace is the band table's (challenge:bands); boss_weak_points_test owns the open and break rules.
-	ChallengeDials.set_overrides({"waking.weak_points": 0.0, "waking.damage_by_phase": [1.0, 1.0, 1.0, 1.0], "waking.period_by_phase": [1.0, 1.0, 1.0, 1.0],
-			"warden.pulse_cycle_by_stage": ChallengeDials.ONES6, "warden.pulse_ratchet_by_stage": ChallengeDials.ONES6})
 	var spec := OS.get_environment("WAKING_BOT_RUNS")
 	if spec != "":
 		_runs = []
@@ -80,10 +75,18 @@ func _next() -> void:
 		return
 	_seconds = 0.0
 	_boss_seconds = 0.0
-	_first_stagger = -1.0
+	_phases.clear()
+	_began = 0.0
 	_damage = {}
+	_cues = {}
+	_late = 0
+	_said = []
+	_said_late = 0
 	_entered = false
-	_module = null
+	_low = 1.0
+	_mends = 0
+	_slabs = {}
+	_inside = {}
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -99,12 +102,24 @@ func _physics_process(delta: float) -> bool:
 		_driver.class_index = _runs[_run][1]
 		_driver.start()
 		flow.enter_stage(_game.ctx.stages.last_of(2), Vector3.ZERO, false)
-		_game.events.weak_point_opened.connect(func(_id, _at, _s):
-			if _entered and _first_stagger < 0.0:
-				_first_stagger = _boss_seconds)
+		_game.events.boss_phase_changed.connect(func(phase: int, _name: String):
+			if _entered and phase > 1:
+				_phases.append(_boss_seconds - _began)
+				_began = _boss_seconds)
+		_game.events.moment_seen.connect(func(moment: String, detail: Dictionary):
+			if moment == "boss_cue" and detail.who == "waking":
+				_cues[detail.what] = int(_cues.get(detail.what, 0)) + 1
+				_late += int(_game.ctx.boss.seating() > 0.0))
+		_game.ctx.lines.director.picked.connect(func(id: String, _moment: String):
+			if _entered and _game.ctx.boss.active() and id.begins_with("waking."):
+				_said.append([id, snappedf(_boss_seconds, 0.1)])
+				_said_late += int(_game.ctx.boss.seating() > 0.0))
 		_game.events.player_hit.connect(func(amount: float, source: String):
 			if _entered:
 				_damage[source] = snappedf(float(_damage.get(source, 0.0)) + amount, 0.1))
+		_game.events.boss_attack_telegraphed.connect(func(id: String, _s: float):
+			if _entered and id == "waking_fall":
+				_slabs[_game.ctx.boss.phase] = _slabs.get(_game.ctx.boss.phase, 0) + 1)
 		return false
 	_seconds += delta
 	if flow.state_name() in ["stage", "beacon"] and is_instance_valid(flow.warden):
@@ -113,26 +128,36 @@ func _physics_process(delta: float) -> bool:
 		_game.player.smash_landing = null
 	if flow.state_name() == "boss":
 		if not _entered:
-			_module = _game.ctx.boss
 			_entered = true
 		_boss_seconds += delta
+		_note_fight(_game.ctx.boss)
 	var over: bool = _driver.tick(delta)
 	if flow.state_name() == "victory" or over or _seconds >= BUDGET:
 		var label := "%s class %d" % [policy, _runs[_run][1]]
-		var families := {}
-		if _module != null:
-			for w in _module.warnings:
-				var id := String(w["id"])
-				if not id.begins_with("waking_floor_"):
-					families[id.get_slice("_", 1)] = true
-		_report.append({"run": label, "state": flow.state_name(), "boss_s": snappedf(_boss_seconds, 0.1),
-			"first_stagger_s": snappedf(_first_stagger, 0.1), "damage": _damage, "landings": _module.landings.size() if _module != null else -1,
-			"warnings": _module.warnings.size() if _module != null else -1})
-		_t.check("%s wins" % label, _entered and flow.state_name() == "victory", "state %s, boss %.1f s" % [flow.state_name(), _boss_seconds])
-		_t.check("%s: the Waking used all three families" % label, families.has("burrow") and families.has("cave") and families.has("bore"),
-				str(families.keys()))
-		_t.check("%s: first stagger in %.0f to %.0f s" % [label, STAGGER_MIN, STAGGER_MAX], _first_stagger >= STAGGER_MIN - STAGGER_SLACK and _first_stagger <= STAGGER_MAX + STAGGER_SLACK,
-				"%.1f s" % _first_stagger)
+		_phases.append(_boss_seconds - _began)
+		print("FIGHT %s:%d:%d %s total %.0f floors %s low %.0f%% mends %d slabs %s inside %s hurt %s" % [policy, _runs[_run][1], _runs[_run][2],
+			flow.state_name(), _boss_seconds, _phases.map(func(s): return roundi(s)), _low * 100.0, _mends, _slabs, _inside, _damage])
+		_report.append({"run": label, "state": flow.state_name(), "boss_s": _boss_seconds,
+			"phases": _phases.duplicate(), "damage": _damage})
+		_t.check("%s wins" % label, _entered and flow.state_name() == "victory", str(_report.back()))
+		_t.check("%s hears of a blow that hit big and of one that missed, and of none after the last bolt" % label,
+			_cues.get("hit_big", 0) > 0 and _cues.get("missed", 0) > 0 and _late == 0, "%s, %d late" % [_cues, _late])
+		_t.check("%s hears it speak as the fight begins" % label, not _said.is_empty() and String(_said[0][0]).begins_with("waking.boss_beat.1") and _said[0][1] < 15.0, str(_said))
+		_t.check("%s hears at most one remark in 20 s, no line twice and none in the last scene" % label,
+			_said.size() <= int(_boss_seconds / 20.0) + 1 and _said.map(func(said): return said[0]).all(func(id): return _said.filter(func(other): return other[0] == id).size() == 1) and _said_late == 0,
+			"%d in %.0f s, %d late: %s" % [_said.size(), _boss_seconds, _said_late, _said])
+		_t.check("%s plays four phases under 50 s each" % label, _phases.size() == 4 and _phases.min() > 0 and _phases.max() < 50.0, str(_phases))
 		_next()
-		return false
 	return false
+
+
+func _note_fight(boss) -> void:
+	if boss == null or boss.get("floors") == null or not boss.active():
+		return
+	_low = minf(_low, _game.run.hp / _game.run.max_hp)
+	if boss.phase == 2:
+		_mends = maxi(_mends, boss.floors.repaired)
+	var face: Vector3 = boss.machine_at() if boss.has_method("machine_at") else boss.whereabouts()
+	if _game.player.shown_position().distance_to(face) < 5.4:
+		var where := "end" if boss.seating() > 0.0 else str(boss.phase)
+		_inside[where] = _inside.get(where, 0) + 1

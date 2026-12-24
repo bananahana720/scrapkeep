@@ -56,7 +56,7 @@ func _drape(w, at: Vector3, above: float) -> Vector3:
 
 func pose(w, driver, base: Vector3) -> void:
 	var count = driver.count
-	pour.step(count.time, GateWater.runs(count), get_physics_process_delta_time())
+	pour.step(count.time, GateWater.runs(count), count.phase, get_physics_process_delta_time())
 	_pool.visible = GateWater.flow(_pool.material_override, count, pour, base, YARD.end.y, driver.in_backwash())
 	var line := Vector3(count.travel(), base.y, base.z)
 	var camera := get_viewport().get_camera_3d()
@@ -83,6 +83,14 @@ func pose(w, driver, base: Vector3) -> void:
 	_last = line
 	_warn_steam(w, driver.vent)
 	_warn_splash(w, count, base)
+
+
+# The fight is won: the lamps and marks go, and the water leaves the yard from the gates on, `u` from 0 to 1.
+func run_off(u: float) -> void:
+	for mark: Node3D in get_children():
+		mark.visible = mark == _pool and _pool.visible and u < 1.0
+	_pool.material_override.set_shader_parameter("lands", Vector3(-1e4, 0.0, 1.0))
+	_pool.material_override.set_shader_parameter("tail", lerpf(-5.0, YARD.size.y, u))
 
 
 # Both blows of the winch are said in the danger light every other attack uses, so its bars

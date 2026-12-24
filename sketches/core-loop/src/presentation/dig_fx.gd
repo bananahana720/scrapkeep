@@ -2,11 +2,9 @@ extends Node3D
 
 signal drive_advanced(seconds: float)
 
-const StageCard := preload("res://src/presentation/stage_card.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
-const LoreRows := preload("res://src/core/lore_rows.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -51,8 +49,12 @@ var _ambient := true
 var _grit_on := true
 var _frozen := false
 var _played := {}
-var _cold_open_shown := false
-var _story: StageCard
+
+
+# Freed for good, not merely taken out of the tree: a roof still being planned is given up.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and vault != null:
+		vault.stop()
 
 
 ## Height of the roof over a place in the stage that is shown, INF under open sky.
@@ -110,26 +112,8 @@ func bind_context(ctx, stage: int) -> void:
 		ctx.events.world_fact.connect(_on_world_fact)
 		ctx.events.stage_entered.connect(_on_stage_entered)
 		ctx.events.stage_content_cleared.connect(_on_content_cleared)
-		if ctx.events.has_signal("boss_arena_entered"):
-			ctx.events.boss_arena_entered.connect(_dismiss_cards)
-		if ctx.events.has_signal("flow_changed"):
-			ctx.events.flow_changed.connect(_on_flow_changed)
 		ctx.terrain.stage_freed.connect(_on_stage_freed)
 	_on_stage_entered(stage, false)
-
-
-func _on_flow_changed(flow_state: String) -> void:
-	if flow_state not in ["stage", "beacon", "gates"]:
-		_dismiss_cards()
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
-		_dismiss_cards()
-
-
-func _exit_tree() -> void:
-	_dismiss_cards()
 
 
 func _on_stage_freed(stage: int) -> void:
@@ -139,11 +123,6 @@ func _on_stage_freed(stage: int) -> void:
 			[_ctx.events.stage_content_cleared, _on_content_cleared], [_ctx.terrain.stage_freed, _on_stage_freed]]:
 		if row[0].is_connected(row[1]):
 			row[0].disconnect(row[1])
-	if _ctx.events.has_signal("boss_arena_entered") and _ctx.events.boss_arena_entered.is_connected(_dismiss_cards):
-		_ctx.events.boss_arena_entered.disconnect(_dismiss_cards)
-	if _ctx.events.has_signal("flow_changed") and _ctx.events.flow_changed.is_connected(_on_flow_changed):
-		_ctx.events.flow_changed.disconnect(_on_flow_changed)
-	_dismiss_cards()
 	active = false
 	set_process(false)
 
@@ -156,12 +135,6 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	clear()
 	active = stage == _stage
 	_sync_dressing()
-	if active and not _cold_open_shown and _map != null and "park" in _map:
-		var landmark_kind := String(_map.park.get("landmark", {}).get("kind", ""))
-		var card := LoreRows.world_two_cold_open(landmark_kind)
-		if not card.is_empty():
-			_cold_open_shown = true
-			_enqueue(card)
 
 
 func _deactivate() -> void:
@@ -275,8 +248,6 @@ func _process(delta: float) -> void:
 	if _post_wait <= 0.0:
 		_post_wait = 0.25
 		sync_post_lamps()
-	if _story != null:
-		_story.step(delta)
 	_tick_wayfinding_fx()
 	if not available:
 		return
@@ -330,20 +301,6 @@ func _spawn_strut_dust(at: Vector3) -> void:
 	bursts.append({"node": burst, "age": 0.0})
 
 
-func _enqueue(beat: Dictionary) -> void:
-	if _story == null:
-		_story = StageCard.new()
-		_story.name = "DigStoryCard"
-		add_child(_story)
-	_story.enqueue(beat)
-
-
-func _dismiss_cards() -> void:
-	if _story != null:
-		_story.free()
-		_story = null
-
-
 static func _pose(rupture: Dictionary, seconds: float) -> void:
 	var t := clampf(seconds / RUPTURE_SECONDS, 0, 1)
 	var early := seconds <= 0.18
@@ -391,7 +348,6 @@ func freeze_rupture(seconds: float = 0.18) -> void:
 
 
 func clear() -> void:
-	_dismiss_cards()
 	for row in ruptures + bursts:
 		if is_instance_valid(row["node"]):
 			row["node"].free()

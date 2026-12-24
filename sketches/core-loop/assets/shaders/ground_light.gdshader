@@ -10,6 +10,7 @@ render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_fro
 
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 ink : source_color = vec3(0.09, 0.07, 0.07);
+uniform vec3 lamp_warm : source_color = vec3(1.0, 0.72, 0.3);
 global uniform vec4 horde_sight_ball;
 // Up a wall (src/combat/reach.gd): metres above the floor the light reaches, how upright a wall
 // is, and metres it is filled.
@@ -28,6 +29,8 @@ instance uniform vec4 band;
 instance uniform vec2 slope;
 // World height above which no wall or ledge takes the light (reach.gd).
 instance uniform float ceiling = 1000000.0;
+// The ball's own strike: only the ground its middle stands on, never a wall up or down from it.
+instance uniform bool own_ground = false;
 instance uniform vec4 tone : source_color;
 // Share filled, fill kind, front half width, strength.
 instance uniform vec4 fill;
@@ -59,6 +62,7 @@ void fragment() {
 	vec3 at = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
 	vec2 p = at.xz - origin.xz;
 	int kind = int(fill.y + 0.5);
+	bool sweeps = kind == SWEEP || kind == HATCH;
 
 	// Signed distance in metres to the zone's outline, seen from above; negative inside.
 	float d;
@@ -70,7 +74,7 @@ void fragment() {
 		if (extent.x > 0.0) {
 			d = max(d, extent.x - r);
 		}
-		if (kind != SWEEP && extent.w < PI - 0.001) {
+		if (!sweeps && extent.w < PI - 0.001) {
 			float over = abs(wrap_angle(atan(p.y, p.x) - extent.z)) - extent.w;
 			d = max(d, r * sin(clamp(over, -1.5707, 1.5707)));
 		}
@@ -115,6 +119,9 @@ void fragment() {
 	if (face.y < climb.y && over > climb.x) {
 		discard;
 	}
+	if (own_ground && (face.y < climb.y || abs(height) > climb.x)) {
+		discard;
+	}
 	// Nor anything above the highest floor the blow walks up to, nor a ledge higher than any bank
 	// beside the middle line rolls up to (reach.gd).
 	if (over > climb.x && at.y > ceiling) {
@@ -139,6 +146,8 @@ void fragment() {
 	} else if (kind == LANE) {
 		span = max(extent.z, 0.01);
 		u = abs(across) / span;
+	} else if (kind == LAMPLIT) {
+		span = max(extent.z, 0.01);
 	} else if (kind == SHOVE) {
 		span = max(extent.x + extent.y, 0.01);
 		u = (along + extent.x) / span;
@@ -147,14 +156,16 @@ void fragment() {
 	float ahead = 0.0;
 	if (kind == RING_FRONT && band.z >= 0.0) {
 		front = abs(r - band.z) - fill.z;
-	} else if (kind == SWEEP) {
+	} else if (sweeps) {
 		float a = mod((atan(p.y, p.x) - extent.z) * sign(extent.w), TAU);
 		ahead = step(max(band.z, 0.0), a) * step(a, abs(extent.w));
 		front = r * abs(sin(min(abs(a - max(band.z, 0.0)), 1.5707))) - fill.z;
 		d = max(d, r * sin(clamp(a - abs(extent.w), -1.5707, 1.5707)));
+	} else if (kind == LAMPLIT) {
+		front = band.z;
 	}
 
-	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w);
+	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z);
 	float a = max(light.x, light.y);
 	float line_w = max(band.w, 1.6 * px);
 	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);
@@ -163,7 +174,7 @@ void fragment() {
 	// ends, so the wall says "up to here". A travelling ring or spoke still shows where it is.
 	if (face.y < climb.y && over > climb.z) {
 		float outline = smoothstep(-line_w - 2.0 * px, -line_w, d);
-		if (kind == RING_FRONT || kind == SWEEP) {
+		if (kind == RING_FRONT || sweeps) {
 			outline = max(outline, 1.0 - smoothstep(-px, px, front));
 		}
 		float lip = max(band.w, 1.6 * rise_px);
@@ -174,6 +185,11 @@ void fragment() {
 			inky = 0.0;
 		}
 	}
-	ALBEDO = mix(tone.rgb, ink, inky);
+	vec3 lit = tone.rgb;
+	if (kind == LAMPLIT) {
+		// The outline keeps the danger's colour; inside it the light is the lamps'.
+		lit = mix(lit, lamp_warm, 1.0 - smoothstep(-line_w - 2.0 * px, -line_w, d));
+	}
+	ALBEDO = mix(lit, ink, inky);
 	ALPHA = a * lie * tone.a * fill.w;
 }

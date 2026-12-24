@@ -28,6 +28,8 @@ const LANDED_S := 0.1
 var _standing := {}
 var _falling: Array[Dictionary] = []
 var relay: Relay
+# The cups on the posts of a Warden who hops between them.
+var _posts: Relay.Rig
 var carry: Strike
 var arcs: Array[Vector3] = []
 var _arc_left := 0.0
@@ -78,6 +80,28 @@ func setup(world, needles: Array, jars := [], rests_on := []) -> void:
 		_hum = _loop_voice(HUM_UNIT_M, HUM_FAR_M)
 
 
+# A Warden with a relay sits in the cup of his post from the moment the park stands.
+func raise_posts(warden: Dictionary) -> void:
+	if not warden.get("strike_relay", false):
+		return
+	var feet: Array[Vector3] = []
+	for at in warden.path:
+		feet.append(Vector3(at[0], _world.terrain.height(at[0], at[2]), at[2]))
+	_posts = Relay.Rig.new()
+	add_child(_posts)
+	_posts.raise_posts(feet, warden.path[0][1])
+
+
+# He was beaten before the run was closed: his spire stands as the end of the fight left it.
+func stand_won(rows) -> void:
+	if _posts == null or relay != null:
+		return
+	relay = Relay.new()
+	add_child(relay)
+	relay.posts = _posts
+	relay.stand_won(_world.terrain, rows)
+
+
 func _loop_voice(unit_m: float, far_m: float) -> AudioStreamPlayer3D:
 	var voice := AudioStreamPlayer3D.new()
 	var loop := Whine.duplicate() as AudioStreamWAV
@@ -85,7 +109,7 @@ func _loop_voice(unit_m: float, far_m: float) -> AudioStreamPlayer3D:
 	loop.loop_begin = int(loop.mix_rate * 0.2)
 	loop.loop_end = int(loop.mix_rate * (loop.get_length() - 0.2))
 	voice.stream = loop
-	voice.bus = "SFX"
+	voice.bus = "SfxWarn" if AudioServer.get_bus_index("SfxWarn") >= 0 else "SFX"
 	voice.unit_size = unit_m
 	voice.max_distance = far_m
 	add_child(voice)
@@ -114,13 +138,13 @@ func _engage(stage: int) -> void:
 	relay.called.connect(_post_calls)
 	relay.fracture.connect(func(at): _world.ctx.events.world_fact.emit("crust_crack_landed", at))
 	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
-	relay.inside_foot = _world.ctx.flow.get("beacon")
+	relay.posts = _posts
 	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
 	if _world.warden_chunk_loose():
 		hand.receive_strike()
 
 
-# The hum keeps its length. It is the choice of the next needle that waits, for less than one tick.
+# Asked before a needle starts to hum, whose choice waits for less than one tick, and again as its hum runs out.
 func _strikes_on_tick(hum_s: float, step_s: float) -> bool:
 	var tick = _world.ctx.get("work_tick")
 	return tick == null or not tick.going() or tick.until(hum_s) < hum_s + step_s
@@ -177,6 +201,9 @@ func release() -> void:
 		relay.restore()
 		relay.queue_free()
 		relay = null
+	if _posts != null:
+		_posts.queue_free()
+		_posts = null
 	carry.reset()
 	_pops.clear()
 	arcs.clear()
@@ -198,6 +225,9 @@ func _physics_process(delta: float) -> void:
 		_arc_left -= delta
 		if _arc_left <= 0.0:
 			arcs.clear()
+	if _posts != null:
+		var hand = ctx.flow.warden
+		_posts.hold(hand.global_position if is_instance_valid(hand) else Vector3.INF, ball)
 	bite_left = maxf(0.0, bite_left - delta)
 	if not _contacts.is_empty():
 		_jump_chain(ball)

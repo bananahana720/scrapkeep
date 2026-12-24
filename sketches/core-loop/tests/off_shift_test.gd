@@ -136,10 +136,13 @@ func _goes_off_shift(kind: String) -> void:
 	var hp: float = game.run.hp
 	var told := []
 	var hear := func(beaten: String, _at: Vector3): told.append(beaten)
+	var mark: int = game.presentation.audio.cue_log_total
 	game.events.pack_offshift.connect(hear)
 	var body := await _beat(kind)
 	game.events.pack_offshift.disconnect(hear)
 	t.eq("%s is announced once" % kind, told, [kind])
+	var heard: Array = game.presentation.audio.cues_since(mark).filter(func(cue): return str(cue[0]) == "pack_offshift")
+	t.eq("%s is heard once" % kind, heard.map(func(cue): return cue[1]), ["offshift_sit"])
 	t.check("%s stays" % kind, body != null)
 	if body == null:
 		return

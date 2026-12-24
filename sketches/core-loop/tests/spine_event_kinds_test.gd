@@ -24,7 +24,7 @@ func _initialize() -> void:
 		ok = ok and row.get("group", "") in EventKinds.GROUPS
 		ok = ok and row.get("shape", "") in EventKinds.SHAPES
 		ok = ok and row.get("color") is Color
-		ok = ok and String(row.get("sound", "")) != ""
+		ok = ok and (String(row.get("sound", "")) == "") == EventKinds.SILENT.has(kind)
 		ok = ok and int(row.get("priority", -1)) >= 0 and int(row.get("priority", -1)) <= 3
 		if not ok:
 			malformed.append(kind)

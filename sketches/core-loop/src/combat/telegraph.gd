@@ -15,6 +15,8 @@ signal went_live
 
 enum Shape { RING, LANE, WEDGE }
 
+const UNTIMED_WARN_S := 1.0
+
 var type := Threat.UNSET
 var shape := Shape.RING
 var center := Vector3.ZERO
@@ -52,9 +54,13 @@ var lands_on_live := true
 var _body_m := 0.0
 var _body_reach := -1.0
 var _driven := false
+var _lamplit := false
+var _dark := false
 var _fine_lines := false
 var _ground_strike := false
 var _crowd_warning := false
+# The ball's own strike: a thin ring on the ground, never a filled or standing mark.
+var _own := false
 var _fill_tint := Color(-1.0, -1.0, -1.0, -1.0)
 var _bound := AABB()
 var _bound_centre := Vector3.ZERO
@@ -68,6 +74,22 @@ static func ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_
 		tint := Palette.HAZARD, ground_strike := false) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
 	node._ground_strike = ground_strike
+	node.type = threat_type
+	node.color = tint
+	node.shape = Shape.RING
+	node.terrain = terrain_ref
+	node.radius = ring_radius
+	node.reach_up = reach
+	node.center = Vector3(at.x, ground_under(terrain_ref, at), at.z)
+	parent.add_child(node)
+	node._build()
+	return node
+
+
+static func own_ring(parent: Node, terrain_ref, at: Vector3, ring_radius: float, reach: float, tint: Color,
+		threat_type := Threat.Type.INSTANT) -> Node3D:
+	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	node._own = true
 	node.type = threat_type
 	node.color = tint
 	node.shape = Shape.RING
@@ -180,9 +202,8 @@ func contains(point: Vector3) -> bool:
 	if not _covers(point):
 		return false
 	if not aerial and not tall and terrain != null:
-		var height := func(at: Vector3) -> float: return ground_under(terrain, at)
-		_reach.lay(descriptor(), height)
-		if not _reach.reaches(point, height):
+		_reach.lay_for([center, dir, radius, length, width, half_angle], descriptor, _ground)
+		if not _reach.reaches(point, _ground):
 			return false
 	var ground: float = center.y if aerial else (ground_under(terrain, point) if terrain != null else center.y)
 	var above := point.y - ground
@@ -203,6 +224,16 @@ func _covers(point: Vector3) -> bool:
 	if along < 0.0 or along > length:
 		return false
 	return (flat - dir * along).length() <= width * 0.5
+
+
+# Metres over the ground from `point` to the nearest edge of what this mark covers, 0 inside it. A wedge counts as its
+# whole circle, so the answer can be short for one and never long.
+func gap_to(point: Vector3) -> float:
+	var flat := Vector3(point.x - center.x, 0.0, point.z - center.z)
+	if shape == Shape.LANE:
+		flat -= dir * clampf(flat.dot(dir), 0.0, length)
+		return maxf(0.0, flat.length() - width * 0.5)
+	return maxf(0.0, flat.length() - radius)
 
 
 func end_point() -> Vector3:
@@ -300,7 +331,7 @@ func land() -> void:
 		d["type"] = Threat.Type.PROJECTILE
 	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
 	if lit and flash != null:
-		GroundLight.strike(flash, zone, _ground if floor else Callable())
+		GroundLight.strike(flash, zone, _ground, _light)
 
 
 func run_body(along: float, reach: float) -> void:
@@ -319,6 +350,11 @@ func descriptor() -> Dictionary:
 		d["fine_lines"] = true
 	if tall:
 		d["tall"] = true
+	if _lamplit:
+		d["lamplit"] = true
+	if _own:
+		d["outline_only"] = true
+		d["own"] = true
 	match shape:
 		Shape.RING:
 			d["form"] = "radial"
@@ -367,6 +403,19 @@ func threat_at() -> Vector3:
 	return center
 
 
+# How far from threat_at() it still hits.
+func threat_reach() -> float:
+	return length if shape == Shape.LANE else radius
+
+
+# `heard_s` is how long ago its warning sounded.
+func seconds_until_hit(heard_s: float) -> float:
+	# A mark that is only driven by its progress does not say how long it runs: its pace so far does.
+	if warn_seconds > 0.0:
+		return remaining_warn() + volley_flight
+	return heard_s * (1.0 - progress) / progress if progress > 0.1 else UNTIMED_WARN_S
+
+
 func painter():
 	return _painter
 
@@ -375,10 +424,29 @@ func light():
 	return _light
 
 
+# While live, this strip is lit as lamp light on the ground.
+func set_lamplit() -> void:
+	_lamplit = true
+	_shine()
+
+
+# The strip has no harm left in it: its light goes out. contains() still answers.
+func put_out() -> void:
+	_dark = true
+	_shine()
+
+
 # A lesser blow shows a lesser light.
 func soften(strength: float) -> void:
 	if _light != null:
 		_light.strength = strength
+		_shine()
+
+
+# Only the floor shows the mark, up to `metres` over it: no wall and nothing that falls through it.
+func keep_low(metres: float) -> void:
+	if _light != null:
+		_light.low_m = metres
 		_shine()
 
 
@@ -443,6 +511,7 @@ func _build() -> void:
 	# the ground a runner has left, which one light to a mark cannot do.
 	if not aerial and not _crowd_warning and GroundLight.floor_light:
 		_light = GroundLight.new()
+		_light.share_floor(_reach)
 		add_child(_light)
 	if _crowd_warning:
 		_painter.paint_crowd(Threat.crowd_marks(d), half_angle)
@@ -458,13 +527,18 @@ func _build() -> void:
 
 # What the mesh painter still draws: all of a mark in the air, only what stands up from a floor one.
 func _meshed(marks: Array) -> Array:
-	return marks if _light == null else GroundLight.standing(marks)
+	if _light == null:
+		return marks
+	if _own:
+		# Nothing but the thin line a sent-back shell flies along.
+		return marks.filter(func(m: Dictionary) -> bool: return m["role"] in ["trace", "trace_under"])
+	return GroundLight.standing(marks)
 
 
 func _shine() -> void:
 	if _light == null:
 		return
-	_light.visible = not _ground_strike or progress < 1.0
+	_light.visible = not _dark and (not _ground_strike or progress < 1.0)
 	_light.show_zone(descriptor(), _ground)
 
 

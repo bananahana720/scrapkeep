@@ -68,6 +68,14 @@ float chase_coverage(vec3 chase_eye, mat4 chase_view) {
 	float chase_visible = chase_lens * mix(chase_edge, 1.0, smoothstep(0.88, 1.0, chase_fraction));
 	// Ground that climbs towards the eye still lies well under the line of sight, so what counts as deck climbs too.
 	float chase_deck = -0.95 + 0.6 * max(0.95 - dot(chase_ball, chase_view[1].xyz), 0.0) * (1.0 - chase_fraction);
+	// An eye well under the ball looks up at it, and a wall on that line opens too. Ground the ball climbs faces up or has
+	// the ball before it, and it stays whole.
+	float chase_under = dot(chase_ball, chase_view[1].xyz);
+	vec3 chase_face = cross(dFdx(chase_eye), dFdy(chase_eye));
+	chase_face *= (dot(chase_face, chase_eye) > 0.0 ? -1.0 : 1.0) / max(length(chase_face), 0.000001);
+	float chase_wall = (1.0 - smoothstep(0.35, 0.5, dot(chase_face, chase_view[1].xyz)))
+			* (1.0 - smoothstep(0.4, 0.6, dot(chase_ball - chase_eye, chase_face)));
+	chase_deck -= chase_under * (1.0 - chase_fraction) * smoothstep(0.7, 0.95, chase_under) * chase_wall;
 	chase_visible = mix(1.0, chase_visible, smoothstep(chase_deck, chase_deck + 0.5, chase_height));
 	return min(chase_visible, chase_kept);
 }
@@ -82,4 +90,12 @@ bool chase_cut(vec3 chase_eye, mat4 chase_view, vec2 chase_pixel) {
 bool chase_cut_ridden(vec3 chase_eye, vec3 normal, mat4 chase_view, vec2 chase_pixel) {
 	vec3 chase_ball = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	return dot(chase_ball - chase_eye, normal) < 0.4 * horde_sight_ball.w && chase_cut(chase_eye, chase_view, chase_pixel);
+}
+
+// Where any cut above may drop a pixel in a park. What lies under a surface that opens has to be drawn there, and only the
+// distance decides it: two surfaces that each ask by their own face disagree at the edges, and the empty world shows there.
+// The metres behind the ball are for a flat look, which meets the lower surface later than the upper one.
+bool chase_may_open(vec3 chase_eye, mat4 chase_view) {
+	float chase_ball_z = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).z;
+	return horde_sight_ball.w > 0.0 && chase_eye.z > chase_ball_z - 12.0;
 }

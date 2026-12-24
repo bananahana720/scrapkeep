@@ -65,6 +65,24 @@ func _run() -> void:
 	var played: bool = _take.play(func(): ran[0] = true)
 	_t.check("not live, on_cover runs at once and nothing shows", not played and ran[0] and not _take.busy() and not _take._layer.visible, "")
 
+	# The word stands on the bare panel only. A first start waits long, so it drops the rays as well.
+	_take.force_live = true
+	_take.live = true
+	var park := {"map": "park_dam"}
+	for row: Array in [["a swipe without a picture", {}, false], ["a swipe with a picture", park, false], ["a first start", park, true]]:
+		_take.destination(row[1])
+		_take.first_start = row[2]
+		_take.play(func(): pass, Callable(), func(): return false)
+		_take.set_process(false)
+		_take.advance(1.0)
+		_take.advance(1.0)
+		var on: Dictionary = _take.dressing()
+		_t.check("%s covers with the right things on it" % row[0],
+			_take.covering() and on.word == row[1].is_empty() and on.rays == (not row[2] and not _take.reduced_motion), str(on))
+		_take.advance(LaunchTake.HOLD_MAX_S)
+		_take.advance(1.0)
+	_t.check("the next take is an ordinary one again", not _take.busy() and not _take.first_start)
+
 	# A long draw with new pipelines must block the release even after the
 	# ordinary hold times out. Inject the draw without actually sleeping.
 	_take.force_live = true
@@ -83,6 +101,7 @@ func _run() -> void:
 	_take.observe_draw(1, LaunchTake.COLD_DRAW_US + 1)
 	_take.advance(3.0)
 	_t.check("cold cover suspends the simulation past the normal timeout", _take.covering() and paused)
+	_t.check("a wait that turns out long drops the word and the rays", _take.dressing() == {"word": false, "rays": false})
 	_take.show_preparation(4, 6)
 	_take.show_preparation(2, 6)
 	var mark = _take.find_child("FirstStartProgress", true, false)
@@ -211,7 +230,7 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 
-	# A first run at the gate goes by pilot select, where the prologue plays.
+	# A first run at the gate rolls straight in too, and Moss says the note over the radio.
 	_game.screens.prologue_enabled = true
 	_game.hud.profile.callouts_seen.erase("lore.prologue")
 	if _game.screens.prologue_due():
@@ -222,13 +241,18 @@ func _run() -> void:
 		await _physics(4)
 		_game.screen_key(KEY_SPACE)
 		await _frames(2)
-		_t.check("a first run at the gate goes to pilot select with the prologue", flow.state_name() == "class_select"
-			and _game.screens.prologue_showing() and not _take.busy(), flow.state_name())
-		_game.screens.end_prologue()
+		_t.check("a first run at the gate starts the take, not the pilot page", flow.state_name() == "title" and _take.busy()
+			and not _game.screens.prologue_showing(), flow.state_name())
+		_take.set_process(false)
+		await _step_while(LaunchTake.WIND)
+		await _step_while(LaunchTake.COVER)
+		_t.check("and the run is on under the swipe", flow.in_stage(), flow.state_name())
+		await _step_while(LaunchTake.HOLD)
+		await _step_while(LaunchTake.REVEAL)
 		flow.show_title()
 		await _frames(2)
 	else:
-		_t.check("the prologue was due for the fallback check", false, "seen already")
+		_t.check("the note was due for the first-run check", false, "seen already")
 	_game.screens.prologue_enabled = false
 
 	# Reduced motion: no wind, still lines.

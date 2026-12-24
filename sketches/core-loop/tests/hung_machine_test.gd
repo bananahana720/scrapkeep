@@ -9,6 +9,8 @@ extends SceneTree
 # (e) killed on the launcher, it takes the launcher along, and pigs run ahead of the ball; passed by, it leaves it standing;
 # (i) hung low on a trolley it slides into the ball's way, alike at 60, 90 and 120 Hz, no farther than its row lets it;
 # (g) on a cable it sways over the way and ends as the others do;
+# (j) passed while a whole pack is on the ball, it stays at its work, alike at 60, 90 and 120 Hz, and comes when there is room
+#     and the ball is still about; hurt or hooked by the ball, it comes at once;
 # (f) a real enemy stays where it is held, neither walking nor falling, and falls once let go.
 
 const Rake := preload("res://src/world/canal_rake.gd")
@@ -31,6 +33,7 @@ const LINE := {"id": "line", "at": [0, 0], "yaw_deg": 0, "span": 44, "kind": "ch
 var t := preload("res://tests/support/t.gd").new("hung_machine_test")
 var facts := []
 var told := []
+var passed := []
 
 
 class FakeGround:
@@ -44,6 +47,7 @@ class FakeGround:
 class FakeEvents:
 	signal world_fact(kind: String, at: Vector3)
 	signal hung_machine_ended(holder_id: String, how: String, at: Vector3)
+	signal hung_machine_passed(holder_id: String)
 
 
 class FakeState:
@@ -74,6 +78,8 @@ class FakeBody extends Node3D:
 	signal died(at: Vector3, scrap: int)
 	var held := false
 	var thrown := 0
+	var hp := 60.0
+	var max_hp := 60.0
 
 	func hang(point: Vector3, _lean: Basis, _delta: float) -> void:
 		held = true
@@ -96,7 +102,19 @@ class FakeSpawner:
 		return body
 
 
+class FakeWorld:
+	var busy := 0
+
+	func attackers() -> int:
+		return busy
+
+
+class FakeRoot:
+	var world := FakeWorld.new()
+
+
 class FakeCtx:
+	var root := FakeRoot.new()
 	var terrain := FakeGround.new()
 	var events := FakeEvents.new()
 	var player := FakePlayer.new()
@@ -113,6 +131,7 @@ func _initialize() -> void:
 	_torn()
 	_smashed()
 	_passed()
+	_crowded()
 	_launcher()
 	_line()
 	_slides()
@@ -126,16 +145,20 @@ func _names() -> void:
 	for p: Dictionary in FakeCtx.new().get_property_list():
 		if p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			t.check("the game's own context has a %s" % p["name"], p["name"] in real)
-	t.check("the game's spawner makes one", Combat.new().has_method("spawn_enemy"))
+	var spawner := Combat.new()
+	t.check("the game's spawner makes one", spawner.has_method("spawn_enemy"))
+	spawner.free()
 
 
 func _stand(script: Script, row: Dictionary) -> Array:
 	facts.clear()
 	told.clear()
+	passed.clear()
 	var ctx := FakeCtx.new()
 	ctx.spawner.root = root
 	ctx.events.world_fact.connect(func(kind: String, _at: Vector3) -> void: facts.append(kind))
 	ctx.events.hung_machine_ended.connect(func(holder: String, how: String, _at: Vector3) -> void: told.append([holder, how]))
+	ctx.events.hung_machine_passed.connect(func(holder: String) -> void: passed.append(holder))
 	var pieces := Destructibles.new()
 	root.add_child(pieces)
 	pieces.build([], {"no_visuals": true, "cruise": 14.0})
@@ -254,6 +277,50 @@ func _passed() -> void:
 	t.check("(d) and drops behind it", not body.held and made[1].player.at.z > body.position.z + 10.0, "ball at %.0f" % made[1].player.at.z)
 	t.check("(d) alone: the magnet has a load", facts.is_empty() and made[2].state_of(made[0].load_id()) == "intact", str(facts))
 	_drop(made)
+
+
+func _crowded() -> void:
+	for hz: int in [60, 90, 120]:
+		var made := _behind(hz)
+		var body: FakeBody = made[1].spawner.made[0]
+		t.check("(j) %d Hz: with six on the ball it stays at its work" % hz, body.held and told.is_empty() and passed == ["rake"], "ball at %.0f" % made[1].player.at.z)
+		made[1].root.world.busy = 5
+		_go(made, 1.0 / hz, hz)
+		t.check("(j) %d Hz: with room it comes" % hz, not body.held and told == [["rake", "let_go"]], str(told))
+		_drop(made)
+	var far := _behind(90)
+	far[1].player.at = Vector3(0, 1, HungMachine.JOIN_M + 5.0)
+	far[1].root.world.busy = 0
+	_go(far, 1.0)
+	t.check("(j) with the ball gone it does not come down to stand about", far[1].spawner.made[0].held)
+	far[1].player.at = Vector3(0, 1, HungMachine.JOIN_M - 5.0)
+	_go(far, 0.1)
+	t.check("(j) and comes when the ball is back near", not far[1].spawner.made[0].held)
+	_drop(far)
+	var hurt := _behind(90)
+	hurt[1].spawner.made[0].hp -= 1.0
+	_go(hurt, 0.1)
+	t.check("(j) hurt, it comes though there is no room", not hurt[1].spawner.made[0].held)
+	_drop(hurt)
+	var caught := _behind(90)
+	caught[1].player.kit.hooked = true
+	caught[1].player.kit.anchor_body = caught[1].spawner.made[0]
+	_go(caught, 0.1)
+	t.check("(j) hooked, it bears the ball", caught[1].spawner.made[0].held)
+	caught[1].player.kit.hooked = false
+	_go(caught, 0.1)
+	t.check("(j) and comes though there is no room", not caught[1].spawner.made[0].held)
+	_drop(caught)
+
+
+# A rake with six on the ball, and the ball gone under it.
+func _behind(hz: int) -> Array:
+	var made := _stand(Rake, RAKE)
+	made[1].root.world.busy = 6
+	made[1].player.state.velocity = Vector3(0, 0, 24)
+	_go(made, 6.5, hz)
+	made[1].player.state.velocity = Vector3.ZERO
+	return made
 
 
 func _launcher() -> void:

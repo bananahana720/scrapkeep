@@ -143,6 +143,7 @@ func setup(world_ref) -> void:
 			field = StrikeField.new()
 			add_child(field)
 			field.setup(world, row.effect.needles, row.effect.get("jars", []), row.effect.get("rests_on", []))
+			field.raise_posts(_original_map.park.get("landmark", {}).get("warden", {}))
 		_adopt_row(row, planned[row.id])
 	_plan_marks(planned)
 	hits_enemies = HazardHits.applies_to(world.ctx.get("run"))
@@ -574,7 +575,7 @@ static func _bench_face_foot(terrain, geometry: Dictionary) -> float:
 static func _at(terrain, site: Dictionary) -> Vector3:
 	var x := float(site.at[0])
 	var z := float(site.at[1])
-	return Vector3(x, float(site.y) if site.y != null else terrain.height(x, z), z)
+	return Vector3(x, float(site.y) if typeof(site.y) != TYPE_NIL else terrain.height(x, z), z)
 
 
 func _make_water(entry: Dictionary) -> WaterView:

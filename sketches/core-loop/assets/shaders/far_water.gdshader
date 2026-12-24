@@ -20,6 +20,7 @@ uniform vec3 fill_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 fill_colour : source_color = vec3(0.55, 0.72, 0.89);
 uniform float fill_energy = 0.0;
 uniform vec2 breeze = vec2(0.91, 0.41);
+#include "res://assets/shaders/bank_within.gdshaderinc"
 #include "res://assets/shaders/far_air.gdshaderinc"
 #include "res://assets/shaders/far_depth.gdshaderinc"
 #include "res://assets/shaders/far_cloud.gdshaderinc"
@@ -90,7 +91,7 @@ void fragment() {
 	vec3 sky = vec3(0.0);
 	for (int i = 0; i < 3; i++) {
 		vec3 ray = normalize(back + vec3(0.0, crowd * (0.35 + float(i) * 0.95), 0.0));
-		sky += textureLod(sky_light, sky_uv(ray), 0.0).rgb * sky_level / 3.0;
+		sky += own_look(textureLod(sky_light, sky_uv(ray), 0.0).rgb, ray.y) * sky_level / 3.0;
 	}
 	// Canyon walls stand in calm water. Ruffled water tips past them to the sky.
 	vec3 rock = shore_rock * (sun_colour * sun_energy * 0.30 + sky_colour * sky_energy * 0.8);
@@ -115,4 +116,5 @@ void fragment() {
 	// Damp air lies over the water, so its far end has no edge.
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place) * (1.0 - 0.8 * smoothstep(4500.0, 12000.0, metres));
 	ALBEDO = under_park_fog(c * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
+	ALBEDO = behind_bank(ALBEDO, VERTEX, INV_VIEW_MATRIX);
 }

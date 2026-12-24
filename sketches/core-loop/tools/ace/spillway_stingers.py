@@ -17,16 +17,15 @@ differ even where they share an id.
   drop_reactor_blow      a reactor going: a boom, a rising whine, a ragged sub sweep
   drop_sluice_surge      the head gate lifts: a metal grind, then a gush through the gap
 
-and the story stings, five gestures that every world plays in its own key and voice (WORLDS, one row per
-world). In the Spillway's D Dorian they are:
+and the story stings, gestures played in each world's own key and voice (WORLDS, one row per world; the last
+one is World 1's alone). In the Spillway's D Dorian they are:
 
   sting_cold_open        a plucked climb: D A C D, the run's first morning
   sting_rivet_cage       KLANG: a cage-bar clang, then a bright release bell on A
   sting_warden_reveal    a low brass fall onto the flat second (D to Eb), a held sub
-  sting_bowl_handoff     a horn call down from A to D into Brindle's bowl
   sting_spillway_clear   a bell run up the scale, D to D, and a held major sixth glint
 
-The Dig (E Phrygian) plays the first four an octave and more lower: a dark pluck that rubs the flat second, heavy
+The Dig (E Phrygian) plays the first three an octave and more lower: a dark pluck that rubs the flat second, heavy
 driven low brass that steps onto it, more sub, and a hum-toned bell. The Highdraft (G with a minor third under a
 raised fourth) plays them higher and thinner: a glassy pluck that leans C sharp into D, a thin bright brass that
 steps onto the raised fourth and holds it in a ringing glass tail, and glass bells. Each world's stings go in its
@@ -52,13 +51,16 @@ from cut_stingers import PROJECT, RATE, finish, level, lufs, true_peak_db, write
 ZONES = {"1_1": 0, "1_2": 2}
 CUES = ("riser_dam_siren", "drop_flood_horn", "drop_flash_flood", "drop_spill_dropship", "drop_relic_wake",
         "drop_spill_boiler", "drop_cracked_wall", "drop_reactor_blow", "drop_sluice_surge")
-STINGS = ("sting_cold_open", "sting_rivet_cage", "sting_warden_reveal", "sting_bowl_handoff", "sting_spillway_clear")
+STINGS = ("sting_cold_open", "sting_rivet_cage", "sting_warden_reveal", "sting_spillway_clear")
+SHARED_STINGS = ("sting_cold_open", "sting_rivet_cage", "sting_warden_reveal")
 DAM = ("riser_dam_siren", "drop_flood_horn", "drop_flash_flood", "drop_spill_dropship", "drop_relic_wake", "drop_spill_boiler")
 FLUME = ("drop_flash_flood", "drop_spill_dropship", "drop_relic_wake", "drop_cracked_wall", "drop_reactor_blow", "drop_sluice_surge")
 BY_ZONE = {"1_1": DAM, "1_2": FLUME}
 # Every file is drawn in this order from one noise generator, so the order is part of each file's bytes.
 ORDER = ("1_1", "1_2", "2_1", "3_1")
 rng = np.random.default_rng(1801)
+# Samples drawn and thrown away after each world's Warden reveal: the shipped files behind it were drawn with this gap.
+DRAW_GAP = 2 * RATE
 
 BELL = ((1.0, 1.0), (2.0, 0.5), (2.76, 0.4), (5.4, 0.2), (8.9, 0.1))
 DARK_BELL = ((0.5, 0.45), (1.0, 1.0), (1.2, 0.3), (2.0, 0.35), (2.76, 0.15), (5.4, 0.04))
@@ -70,20 +72,20 @@ GLASS_BELL = ((1.0, 1.0), (2.76, 0.55), (5.4, 0.4), (8.9, 0.25))
 # (World 1's stop dead). pluck: harmonics, rolloff, decay. ring scales every bell's
 # decay; brass: harmonics and rolloff, with vibrato and attack as multiples of World 1's and drive as a tanh soft
 # clip (0 for none). weight scales the sub, thump puts a sub hit under the cage clang, metal scales the clang's noise
-# band and rumble is the hand-off's noise tail (low Hz, high Hz, lowpass Hz, level).
+# band.
 WORLD_ROWS = {
     1: {"zone": "1_1", "cue": "roam-spillway", "stings": STINGS, "octaves": (0, -2, -3),
         "climb": (0, 7, 10, 12), "glint": 24, "tension": 1, "tail": 0.0, "choke": 0.0, "pluck": (8, 1.0, 0.18), "bell": BELL,
         "ring": 1.0, "brass": (10, 0.9), "vibrato": 1.0, "attack": 1.0, "drive": 0.0, "weight": 1.0, "thump": 0.0,
-        "shimmer": 0.0, "metal": 1.0, "rumble": (60, 700, 400, 0.15)},
-    2: {"zone": "2_1", "cue": "roam-dig", "stings": STINGS[:4], "octaves": (-1, -2, -3),
+        "shimmer": 0.0, "metal": 1.0},
+    2: {"zone": "2_1", "cue": "roam-dig", "stings": SHARED_STINGS, "octaves": (-1, -2, -3),
         "climb": (0, 1, 7, 12), "glint": 24, "tension": 1, "tail": 0.0, "choke": 0.05, "pluck": (6, 1.4, 0.26), "bell": DARK_BELL,
         "ring": 1.0, "brass": (12, 0.5), "vibrato": 0.6, "attack": 1.3, "drive": 1.6, "weight": 1.5, "thump": 0.9,
-        "shimmer": 0.0, "metal": 0.55, "rumble": (40, 500, 300, 0.3)},
-    3: {"zone": "3_1", "cue": "roam-highdraft", "stings": STINGS[:4], "octaves": (0, -2, -3),
+        "shimmer": 0.0, "metal": 0.55},
+    3: {"zone": "3_1", "cue": "roam-highdraft", "stings": SHARED_STINGS, "octaves": (0, -2, -3),
         "climb": (0, 6, 7, 12), "glint": 30, "tension": 6, "tail": 0.25, "choke": 0.05, "pluck": (10, 0.85, 0.14), "bell": GLASS_BELL,
         "ring": 1.4, "brass": (7, 0.75), "vibrato": 1.8, "attack": 0.6, "drive": 0.0, "weight": 0.6, "thump": 0.0,
-        "shimmer": 0.35, "metal": 1.35, "rumble": (1500, 8000, 6000, 0.07)},
+        "shimmer": 0.35, "metal": 1.35},
 }
 
 
@@ -319,18 +321,6 @@ def sting_warden_reveal(w):
     return x
 
 
-def sting_bowl_handoff(w):
-    n = int(2.0 * RATE)
-    harmonics, rolloff = w["brass"]
-    vibrato, attack = 0.15 * w["vibrato"], w["attack"]
-    call1 = tone(w["lead"] - 5, 0.7, harmonics, rolloff, vibrato) * env(t_of(0.7), 0.04 * attack, 0.4, 0.1)
-    call2 = tone(w["lead"] - 12, 1.3, harmonics, rolloff, vibrato) * env(t_of(1.3), 0.04 * attack, 0.6, 0.3)
-    lo, hi, cut, amount = w["rumble"]
-    tail = lowpass(noise(n, lo, hi), cut) * env(t_of(2.0), 0.4, 0.6, 0.2) * amount
-    call1, call2 = (choke(drive(call, w["drive"]), w["choke"]) for call in (call1, call2))
-    return place(n, 0.0, call1) + place(n, 0.5, call2) + tail
-
-
 def sting_spillway_clear(w):
     n = int(2.2 * RATE)
     x = np.zeros(n)
@@ -360,6 +350,8 @@ def design(out_dir):
     report = {}
     for zone, cue, make in plan():
         x = level(finish(make(), 0.1))
+        if cue == "sting_warden_reveal":
+            rng.standard_normal(DRAW_GAP)
         write_wav(out_dir / zone / f"{cue}.wav", x)
         report.setdefault(zone, {})[cue] = {"kind": "designed", "samples": len(x), "lufs": round(float(lufs(x)), 2),
                                             "dbtp": round(float(true_peak_db(x)), 2)}

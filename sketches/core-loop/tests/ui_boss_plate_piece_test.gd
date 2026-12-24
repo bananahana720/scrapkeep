@@ -1,9 +1,11 @@
 extends SceneTree
 
 const BossPlate := preload("res://src/ui/boss_plate.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 
 # A piece of the boss counts until it is gone: a crack shows in it and takes nothing off its length.
-# The plate stands only for a machine that is in the picture, or was a moment ago.
+# The bar of a begun fight stays until it is won or the ball has left the place, in the picture or not;
+# a rogue's goes with the rogue.
 
 var _t := preload("res://tests/support/t.gd").new("ui_boss_plate_piece_test")
 
@@ -70,6 +72,12 @@ func _initialize() -> void:
 			and shards.size() >= 2, "%s in %d shards" % [box, shards.size()])
 	_t.check("and the more it is worked on the more it is broken", BossPlate.shards(piece, 0.99).size() > BossPlate.shards(piece, 0.01).size())
 
+	for hz: int in [60, 90, 120]:
+		_begun_fight(plate, hz)
+	for id: String in Worlds.BOSSES:
+		_t.check("%s is fought in a closed arena" % id, bool(Worlds.BOSSES[id].get("bar", {}).get("closed", false)))
+	plate.leaves = {}
+	plate.bind(machine)
 	_t.check("a machine not seen yet has no plate", not plate.in_mind())
 	plate.watch(true, 0.1)
 	_t.check("in the picture it has", plate.in_mind())
@@ -88,3 +96,37 @@ func _initialize() -> void:
 	plate.watch(true, BossPlate.EMPTY_SECONDS * 2.0)
 	_t.check("a boss with phases keeps its plate between two of them", plate.in_mind())
 	quit(_t.verdict())
+
+
+# How often the bar came or went in these seconds, the ball that far from the machine's home.
+func _watch(plate, hz: int, seconds: float, here: bool, away: Callable) -> int:
+	var turns := 0
+	for i in roundi(seconds * hz):
+		var was: bool = plate.in_mind()
+		plate.watch(here, 1.0 / hz, away.call(float(i) / hz))
+		turns += int(plate.in_mind() != was)
+	return turns
+
+
+func _begun_fight(plate, hz: int) -> void:
+	var rule: Dictionary = Worlds.FIGHT_BAR
+	var at := func(metres: float) -> Callable: return func(_s: float) -> float: return metres
+	plate.leaves = rule
+	plate.bind(plate.body())
+	_watch(plate, hz, 5.0, false, at.call(60.0))
+	_t.check("%d Hz: before the first sight of the machine there is no bar" % hz, not plate.in_mind())
+	_watch(plate, hz, 0.1, true, at.call(60.0))
+	_t.check("%d Hz: with it the bar comes" % hz, plate.in_mind())
+	_t.eq("%d Hz: twenty seconds behind rocks, 110 m off, it stays" % hz, [_watch(plate, hz, 20.0, false, at.call(110.0)), plate.in_mind()], [0, true])
+	_t.eq("%d Hz: a short way out of the place it stays" % hz, [_watch(plate, hz, rule.leave_s - 0.5, false, at.call(rule.leave_m + 20.0)), plate.in_mind()], [0, true])
+	_watch(plate, hz, 1.0, false, at.call(60.0))
+	_t.eq("%d Hz: the ball that has left takes it away" % hz, [_watch(plate, hz, rule.leave_s + 0.5, false, at.call(rule.leave_m + 20.0)), plate.in_mind()], [1, false])
+	_t.eq("%d Hz: and from there the machine in the picture does not bring it back" % hz, _watch(plate, hz, 5.0, true, at.call(rule.leave_m + 20.0)), 0)
+	_watch(plate, hz, 0.1, true, at.call(60.0))
+	_t.check("%d Hz: back at the place it is there" % hz, plate.in_mind())
+	var border := func(s: float) -> float: return rule.leave_m - 4.0 + 8.0 * sin(TAU * s)
+	_t.check("%d Hz: at the border it does not flicker" % hz, _watch(plate, hz, 40.0, true, border) <= 1)
+	plate.leaves = rule.merged({"closed": true}, true)
+	plate.bind(plate.body())
+	_watch(plate, hz, 0.1, true, at.call(60.0))
+	_t.eq("%d Hz: in a closed arena nothing but the end takes it" % hz, [_watch(plate, hz, 40.0, false, at.call(400.0)), plate.in_mind()], [0, true])

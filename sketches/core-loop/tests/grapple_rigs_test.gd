@@ -107,6 +107,7 @@ func _run() -> void:
 	for rate in [60, 90, 120]:
 		_check_cast(rate)
 		_check_mobile(rate)
+		_check_kest_empty_throw(rate)
 	quit(t.verdict())
 
 
@@ -431,6 +432,18 @@ func _check_mobile(rate: int) -> void:
 	view.step(delta)
 	rig.step(delta)
 	t.check("%d Hz no ghost cable on an unhooked landing" % rate, view.pop.visible and not view.cable.visible and not sparks.visible)
+	stub.kit.empty_way = Vector3.FORWARD
+	stub.kit.empty_reach = 46.0
+	stub.kit.empty_age = 0.25
+	view.step(delta)
+	rig.step(delta)
+	var head: Node3D = rig.head_node
+	var size := GrappleRig.size_of(head)
+	var wide := maxf(size.x, size.y) * head.scale.x / view.metres_per_px(head.global_position)
+	# With its jaws open it is wider than the 42 px it has at rest.
+	t.check("%d Hz a hook thrown at nothing is seen at the rope's end" % rate, wide > 34.0 and wide < 60.0 and head.global_position.is_equal_approx(view.cable_tip),
+		"%.1f px wide, %.1f m out" % [wide, view.cable_tip.distance_to(stub.shown_position())])
+	stub.kit.empty_age = -1.0
 	var start := Vector3(-8, 5, -10)
 	var finish := Vector3(8, 5, -10)
 	var chord := {"from": start, "to": finish, "width": 2.0, "color": Palette.TURQUOISE, "tick": 0.15, "period": 0.25}
@@ -523,6 +536,34 @@ func _check_socket_target() -> void:
 	t.check("socket behind cover retains free aim", blocked.state == Augments.AIM_REACH and not blocked.has("socket"), str(blocked))
 	stub.free()
 	mount.free()
+
+
+# Folded, Kest's hook is no wider than the rope in front of it.
+func _check_kest_empty_throw(rate: int) -> void:
+	var stub := StubPlayer.new()
+	root.add_child(stub)
+	stub.setup_class(_class_by_id("demolitions_caster"))
+	var events := GameEvents.new()
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = Vector3(0, 2, 6)
+	var view := LineView.new()
+	root.add_child(view)
+	view.setup(stub, camera, events)
+	var rig := GrappleRig.new()
+	root.add_child(rig)
+	rig.setup_standalone(stub, events, null, view)
+	stub.kit.empty_way = Vector3.FORWARD
+	stub.kit.empty_reach = 46.0
+	stub.kit.empty_age = 0.25
+	view.step(1.0 / rate)
+	rig.step(1.0 / rate)
+	t.near("%d Hz kest's hook flies open when it is thrown at nothing" % rate, float(rig.actuator_state()["fluke_deg"]), 0.0, 0.01)
+	rig.free()
+	view.free()
+	camera.free()
+	events.free()
+	stub.free()
 
 
 func _check_cast(rate: int) -> void:

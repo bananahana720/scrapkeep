@@ -139,6 +139,22 @@ func _check_stage(stage: int) -> void:
 			if worst > MAX_AIR_M:
 				bad.append("BasaltColumnWalls@%s air=%.2fm" % [_xz(xf.origin), worst])
 
+	# A free stand reaches at least 0.4 m into the floor, all round, a cliff piece all along its front.
+	var stands := scenery.get_node_or_null("BasaltCliffs")
+	if stands != null:
+		for i in stands.get_child_count():
+			var stand := stands.get_child(i) as Node3D
+			var feet := [Vector3(-10, -0.4, 1.5), Vector3(-5, -0.4, 4.5), Vector3(0, -0.4, 5), Vector3(5, -0.4, 4.5), Vector3(10, -0.4, 1.5)]
+			if String(stand.name).contains("basalt_stand"):
+				feet = [Vector3(-10, -0.4, 0), Vector3(10, -0.4, 0), Vector3(-5, -0.4, 5.5), Vector3(5, -0.4, 5.5), Vector3(-5, -0.4, -5.5), Vector3(5, -0.4, -5.5)]
+			checked += 1
+			var worst := -INF
+			for off: Vector3 in feet:
+				var foot := stand.transform * (off * float(DigScenery.BASALT_CLIFFS[i].scale))
+				worst = maxf(worst, foot.y - float(ground_h.call(foot.x, foot.z)))
+			if worst > MAX_AIR_M:
+				bad.append("BasaltCliffs/%s@%s air=%.2fm" % [stand.name, _xz(stand.position), worst])
+
 	var gantries := scenery.get_node_or_null("PitSwingGantries")
 	if gantries != null:
 		for g: Node3D in gantries.get_children():

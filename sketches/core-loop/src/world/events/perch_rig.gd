@@ -5,24 +5,13 @@ const ARC_S := 2.0
 const SPANS := 18
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const CLIMB_S := 1.1
-const FOOT_LIGHT := 6.0
 const CLIMB_UP_S := 0.35
+# The glass in the torn sides of the spire: bright when it splits, soon down to embers, and then slowly cold.
+const VEIN := preload("res://assets/park/crown_vein.tres")
+const COOL_S := 6.0
+const EMBER_S := 0.7
+const EMBER := 0.4
 const BOLT := Color(1.45, 2.0, 2.4)
-# The crack in the great spire: dark until the last light runs up it, and cut off where the foot has gone.
-const CRACK := """shader_type spatial;
-render_mode unshaded, cull_disabled;
-uniform vec3 dark : source_color;
-uniform vec3 light;
-uniform float lit = 0.0;
-uniform float from = 0.0;
-void fragment() {
-	// The strip's V counts down from the tip.
-	float up = 1.0 - UV.y;
-	if (up < from) discard;
-	ALBEDO = mix(light, dark, step(lit, up));
-}
-"""
-const CRACK_DARK := Color("1c2733")
 const ION := Color("75e6ff")
 const ARROW_OUT_M := 10.0
 const ARROW_UP_M := 6.0
@@ -38,6 +27,17 @@ const FLARE_TO_Y := 17.0
 const FLARE_IN_X := -12.0
 const FLARE_OUT_X := 3.0
 const FLARE_Z := 1.95
+# The cup of a post stands this far below the middle of the hand that sits in it: his palm lies in its rim, and his
+# fingers hang over it. A neck carries it from the tip of the stone, above the place where a hook takes the post.
+const CUP_DOWN_M := 4.0
+const NECK_M := 3.4
+const NECK_TIP_M := 0.6
+const NECK_TOP_M := 2.3
+const NECK_BRONZE := Color(0.74, 0.68, 0.6)
+# A hand this near opens a cup. An open cup waits until no ball is this near its middle before it closes.
+const CUP_HAND_M := 10.0
+const CUP_ROOM_M := 7.5
+const CUP_MIDDLE_M := 2.0
 const CAGE := preload("res://assets/models/world_three/crown_perch_cage.glb")
 const ARROW := preload("res://assets/models/world_three/crown_post_arrow.glb")
 const LEFT := preload("res://assets/models/world_three/crown_spire_left.glb")
@@ -51,17 +51,85 @@ var _climbing := false
 var _crack: ShaderMaterial
 var _glass: MeshInstance3D
 var _lamps: Array[MeshInstance3D] = []
-# The bolts of glass in the two feet, down where the ball sees them.
-var _foot_glass: Array[BaseMaterial3D] = []
+var _cups: Array[Node3D] = []
+# Seconds since the spire split.
+var _torn := INF
 var _lit := paint(ION)
 var _dark := paint(Color("334558"))
 
 
-func setup(posts: Array[Vector3], top: Vector3) -> void:
+# The cups stand on their posts from the start of the park. `hand_y` is the height of the hand's middle on a post.
+func raise_posts(posts: Array[Vector3], hand_y: float) -> void:
+	chill()
 	for foot in posts:
-		var cage := _part(CAGE, self)
-		cage.global_position = Vector3(foot.x, top.y - 6.0, foot.z)
-		_lamps.append(cage.find_child("Lamp", true, false))
+		var cup := _part(CAGE, self)
+		cup.global_position = Vector3(foot.x, hand_y - CUP_DOWN_M, foot.z)
+		_lamps.append(cup.find_child("Lamp", true, false))
+		var body := StaticBody3D.new()
+		body.name = "Solid"
+		body.collision_layer = 0
+		var ribs := CollisionShape3D.new()
+		ribs.shape = (cup.find_child("Cage", true, false) as MeshInstance3D).mesh.create_trimesh_shape()
+		body.add_child(ribs)
+		var neck := _neck(cup)
+		var stem := CollisionShape3D.new()
+		stem.shape = neck.mesh.create_convex_shape()
+		stem.position = neck.position
+		body.add_child(stem)
+		cup.add_child(neck)
+		cup.add_child(body)
+		_cups.append(cup)
+	light_post(-1)
+
+
+static func _neck(cup: Node3D) -> MeshInstance3D:
+	var neck := MeshInstance3D.new()
+	neck.name = "Neck"
+	var horn := CylinderMesh.new()
+	horn.top_radius = NECK_TOP_M
+	horn.bottom_radius = NECK_TIP_M
+	horn.height = NECK_M
+	horn.radial_segments = 12
+	horn.rings = 0
+	neck.mesh = horn
+	neck.position.y = 0.2 - NECK_M * 0.5
+	# The cup's own bronze, darker, laid on without a seam.
+	var bronze := (cup.find_child("Cage", true, false) as MeshInstance3D).get_surface_override_material(0).duplicate() as BaseMaterial3D
+	bronze.albedo_color = NECK_BRONZE
+	bronze.uv1_triplanar = true
+	bronze.uv1_scale = Vector3.ONE * 0.5
+	neck.material_override = bronze
+	return neck
+
+
+func has_posts() -> bool:
+	return not _cups.is_empty()
+
+
+# The cup of the post that goes over here, or null. It falls as the post does and never turns solid again.
+func let_go(foot: Vector3) -> Node3D:
+	for cup in _cups:
+		if Vector2(cup.global_position.x - foot.x, cup.global_position.z - foot.z).length() < 1.0:
+			(cup.get_node("Solid") as StaticBody3D).collision_layer = 0
+			_cups.erase(cup)
+			return cup
+	return null
+
+
+# An empty cup is solid, whatever a ball does. Under the hand it lets the ball and its hook through to him, and once he
+# has left it closes only when no ball is in it.
+func hold(hand: Vector3, ball: Vector3) -> void:
+	for cup in _cups:
+		var middle := cup.to_global(Vector3.UP * CUP_MIDDLE_M)
+		var body := cup.get_node("Solid") as StaticBody3D
+		if middle.distance_to(hand) <= CUP_HAND_M:
+			body.collision_layer = 0
+		elif middle.distance_to(ball) > CUP_ROOM_M:
+			body.collision_layer = 1
+
+
+# The lightning that jumps from post to post.
+func string_links() -> void:
 	light_post(0)
 	var mesh := BoxMesh.new()
 	var white := paint(BOLT)
@@ -96,18 +164,31 @@ func jump(a: Vector3, b: Vector3, rise: float) -> void:
 # Keep the crack dark and ready for the last light.
 func hold_crack(piece: MeshInstance3D) -> void:
 	_glass = piece
-	_crack = ShaderMaterial.new()
-	_crack.shader = Shader.new()
-	_crack.shader.code = CRACK
-	_crack.set_shader_parameter("dark", CRACK_DARK)
-	_crack.set_shader_parameter("light", Vector3(BOLT.r, BOLT.g, BOLT.b))
-	piece.material_override = _crack
+	var light := piece.get_node_or_null("CrackLight")
+	if light != null:
+		_crack = light.take()
 
 
-# The share of the crack that went with the foot.
-func cut_crack(share: float) -> void:
-	if _crack != null:
-		_crack.set_shader_parameter("from", share)
+# The spire has just split: its torn sides glow and cool down.
+func split() -> void:
+	_torn = 0.0
+	_warm(cooling(0.0))
+
+
+func chill() -> void:
+	_torn = INF
+	_warm(0.0)
+
+
+# How hot the glass still is, so long after the split.
+static func cooling(age: float) -> float:
+	if age < EMBER_S:
+		return lerpf(1.0, EMBER, age / EMBER_S)
+	return EMBER * clampf((COOL_S - age) / (COOL_S - EMBER_S), 0.0, 1.0)
+
+
+func _warm(share: float) -> void:
+	VEIN.set_shader_parameter("glow", FlashGuard.alpha(share))
 
 
 # The last light: it runs up the crack in jags, link by link, and stays a moment.
@@ -127,15 +208,19 @@ func climb(from: Vector3, to: Vector3) -> void:
 
 
 func step(delta: float) -> void:
+	if _torn < COOL_S:
+		_torn += delta
+		_warm(cooling(_torn))
 	if _left > 0.0:
 		_left -= delta
 		if _climbing:
 			for i in SPANS:
 				_trail[i].visible = CLIMB_S - _left >= CLIMB_UP_S * i / SPANS
-			for glass in _foot_glass:
-				glass.emission_energy_multiplier = lerpf(1.0, FlashGuard.spike(1.0, FOOT_LIGHT), clampf(_left / CLIMB_S, 0.0, 1.0))
+			var rest := clampf(_left / CLIMB_S, 0.0, 1.0)
+			_warm(maxf(rest, cooling(_torn)))
 			if _crack != null:
-				_crack.set_shader_parameter("lit", (CLIMB_S - _left) / CLIMB_UP_S)
+				_crack.set_shader_parameter("light", Vector2(minf((CLIMB_S - _left) / CLIMB_UP_S, 1.0), FlashGuard.alpha(rest)))
+			if _glass != null:
 				# The halves have parted by then, and nothing holds the light any more.
 				_glass.visible = _left > 0.0
 			_climbing = _left > 0.0
@@ -193,11 +278,6 @@ func stone(side: int, center: Vector3, foot := false) -> Node3D:
 	_part(LEFT_BOLTS if side < 0 else RIGHT_BOLTS, shell)
 	if foot:
 		reshape(shell, _under_the_spire.bind(side))
-		for part: MeshInstance3D in shell.find_children("*", "MeshInstance3D", true, false):
-			for i in part.get_surface_override_material_count():
-				var glass := part.get_surface_override_material(i) as BaseMaterial3D
-				if glass != null and glass.emission_enabled:
-					_foot_glass.append(glass)
 	shell.scale = Vector3(0.5, 1.0, 0.5)
 	shell.global_position = center + Vector3(side * 2.0, 19.0, 0.0)
 	return shell
@@ -239,16 +319,15 @@ static func _part(scene: PackedScene, parent: Node3D) -> Node3D:
 	for part: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
 		for i in part.mesh.get_surface_count():
 			var source := part.get_active_material(i)
+			if source.resource_name == "strike_glass":
+				part.set_surface_override_material(i, VEIN)
+				continue
 			var mat := source.duplicate() as BaseMaterial3D
 			if source.resource_name == "stone":
 				var rock := ShaderMaterial.new()
 				rock.shader = load("res://assets/park/highdraft_spire.gdshader")
 				part.set_surface_override_material(i, rock)
 				continue
-			elif source.resource_name == "strike_glass":
-				mat.emission_enabled = true
-				mat.emission = ION
-				mat.emission_energy_multiplier = 1.0
 			elif source.resource_name == "cast_bronze":
 				mat.vertex_color_use_as_albedo = true
 				mat.albedo_color = Color.WHITE
@@ -258,6 +337,18 @@ static func _part(scene: PackedScene, parent: Node3D) -> Node3D:
 			_fade(mat)
 			part.set_surface_override_material(i, mat)
 	return piece
+
+
+# Detach the lenses and their surface overrides before their RIDs retire.
+static func strip(owner: Node3D) -> void:
+	for mesh: MeshInstance3D in owner.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = null
+		for i in mesh.get_surface_override_material_count():
+			mesh.set_surface_override_material(i, null)
+
+
+func _exit_tree() -> void:
+	strip(self)
 
 
 static func paint(tint: Color) -> StandardMaterial3D:
