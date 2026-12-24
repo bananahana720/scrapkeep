@@ -68,8 +68,8 @@ var full := 0.0
 var _seen_through := {}
 var dark := -1.0
 var falls := []
-# The layers of each part that clear_view() hides now, by its id, and since when nobody has asked.
-var _cleared: Dictionary[int, int] = {}
+# The parts clear_view() last looked at, and since when nobody has asked for it.
+var _looked: Array = []
 var _unasked := 0.0
 var _box := BoxMesh.new()
 var _glow: StandardMaterial3D
@@ -517,40 +517,38 @@ func clear_view(body: Node3D, ball: Vector3) -> void:
 	var lens := camera.global_position
 	# The reach around the line ends at the ball, so what stands behind the ball stays whole.
 	var end := ball.move_toward(lens, LINE_M)
-	for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
-		var id := part.get_instance_id()
-		var gone := _cleared.has(id)
+	_looked = body.find_children("*", "GeometryInstance3D", true, false)
+	for part: GeometryInstance3D in _looked:
+		var gone := part.has_meta("clear_layers")
 		var reach := LINE_M + (LINE_SLACK_M if gone else 0.0)
 		var box := (part.global_transform * part.get_aabb()).grow(reach)
 		var hides := box.has_point(lens) or box.intersects_segment(lens, end) != null
 		if hides and not gone:
-			_cleared[id] = part.layers
+			part.set_meta("clear_layers", part.layers)
 			part.layers = 0
 		elif gone and not hides:
-			_give_back(id)
-
-
-# He is beaten, left or set aside: all that clear_view() hid is drawn again.
-func leave_view() -> void:
-	for id: int in _cleared.keys():
-		_give_back(id)
-
-
-func _give_back(id: int) -> void:
-	var part := instance_from_id(id) as GeometryInstance3D if is_instance_id_valid(id) else null
-	# Whoever gave it other layers since wants it so.
-	if part != null and part.layers == 0:
-		part.layers = _cleared[id]
-	_cleared.erase(id)
-
-
-func _exit_tree() -> void:
-	leave_view()
+			part.layers = part.get_meta("clear_layers")
+			part.remove_meta("clear_layers")
 
 
 func beckon(on: bool) -> void:
 	for bulb in beckons:
 		bulb.visible = on
+
+
+# He is beaten, left or set aside: what clear_view() took off its layers gets them back, and nothing else. Whoever gave a
+# part other layers since wants it so.
+func leave_view() -> void:
+	for part: Variant in _looked:
+		if is_instance_valid(part) and part.has_meta("clear_layers"):
+			if part.layers == 0:
+				part.layers = part.get_meta("clear_layers")
+			part.remove_meta("clear_layers")
+	_looked = []
+
+
+func _exit_tree() -> void:
+	leave_view()
 
 
 # The pool closes over the floor once the fight is won. The lamps ride up with it.
