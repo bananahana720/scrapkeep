@@ -4,7 +4,8 @@ import { zstdDecompressSync } from "node:zlib";
 
 // A lining (a park row with a liner_* recipe) is drawn stone without a body: the baked ground below it holds the ball. Its model is
 // shaped to that ground and hung by the ground at one point, so a new bake can leave it in the air. This compares the two.
-export const LINING_MAX_M = 0.3;
+// The ball sinks into the stone by as much: with a radius of 1 m, the builder's 0.12 m hides no more than its lowest hand's breadth.
+export const LINING_MAX_M = 0.13;
 const LINING_MIN_M = -0.05;
 const SIDE = 801;
 const STEP = 2;

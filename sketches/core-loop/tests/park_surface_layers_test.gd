@@ -27,7 +27,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown"]
 const MAX_LAYERS := 3
 const FLUME_STAGE := 2
-const HANG_M := 0.3
+const HANG_M := 0.13
 const SUNK_M := 0.05
 const RAY_EVERY := 23
 
@@ -147,7 +147,7 @@ func _check_linings_on_ground() -> void:
 	_t.check("(f) every lining row of the flume is drawn and measured (%d of %d)" % [linings.size(), rowed.size()],
 		not rowed.is_empty() and linings.size() == rowed.size() and rowed.all(func(n: String) -> bool: return linings.has(n)), str(linings.keys()))
 	var off := _off_ground(linings, ground)
-	_t.check("(f) every lining lies on the ground, at most %.1f m over it" % HANG_M, off.is_empty(), str(off))
+	_t.check("(f) every lining lies on the ground, at most %.2f m over it" % HANG_M, off.is_empty(), str(off))
 	for metres: float in [-1.0, 1.0]:
 		var moved := _off_ground(linings, func(x: float, z: float) -> float: return float(ground.call(x, z)) + metres)
 		_t.check("(f) planted: a ground %+.0f m elsewhere is caught under all of them" % metres, moved.size() == linings.size(), str(moved.keys()))
