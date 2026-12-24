@@ -193,7 +193,7 @@ const SOLO_HIT := Vector3(DEFAULT_HIT_FLASH_SECONDS, 1.0, 0.0)
 # Metres round the place struck that a hit turns cream: at least this, and more on a big body, or the ball that
 # struck it stands in front of the whole patch.
 const HIT_CREAM_M := 1.6
-const HIT_CREAM_MOST_M := 3.6
+const HIT_CREAM_MOST_M := 3.1
 const CROWD_HITS := [
 	Vector3(0.15, 0.38, 0.046), Vector3(0.085, 0.52, 0.0),
 	Vector3(0.125, 0.42, 0.032), Vector3(0.105, 0.48, 0.016),
