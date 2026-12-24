@@ -120,7 +120,7 @@ def line_cutter():
     m.breaks = [["Part_Cart", "CutterCart", 1.1], ["Part_Drum", "CutterDrum", 0.8], ["Part_WheelL", "WheelL", 0.35], ["Part_WheelR", "WheelR", 0.35]]
     m.rolling, m.tools = ["Part_Drum", "Part_WheelL", "Part_WheelR"], ["Part_Drum"]
     # It carries its wheel tipped forward, so the painted face is seen from the ball.
-    m.crest("CutterCart", (0, -1.70, 1.00), [w for s in (-1, 1) for w in ([(s * 0.30, -1.15, 1.06), (s * 0.20, -1.48, 0.94)], [(s * 0.30, -1.28, 0.58), (s * 0.20, -1.88, 0.94)])])
+    m.crest("CutterCart", (0, -1.80, 1.45), [w for s in (-1, 1) for w in ([(s * 0.30, -1.15, 1.06), (s * 0.20, -1.58, 1.39)], [(s * 0.30, -1.28, 0.58), (s * 0.20, -1.98, 1.39)])])
     m.pose("rest", CutterHead=((0, 0, 0), (-26, 0, 0)))
     m.pose("notice", CutterHead=((0, 0, 0), (12, 0, 0)), CutterCart=((0, 0, 0), (3, 0, 0)))
     m.pose("windup", CutterCart=((0, -0.10, 0), (7, 0, 0)), CutterHead=((0, 0, 0), (66, 0, 0)), CutterDisc=((0, 0, 0), (0, 0, 170)), CutterDrum=((0, 0, 0), (0, 0, 170)))
@@ -255,7 +255,8 @@ def anchor_crew():
                 "AnchorCordR": ((0, 0, 0), (0, 0, cord)), "AnchorCordL": ((0, 0, 0), (0, 0, -cord)), **more}
 
     # Off duty it looks past you. Winding up it swings round, and the claw points at you.
-    m.crest("AnchorDeck", (0, -1.95, 1.25), [w for s in (-1, 1) for w in ([(s * 0.20, -1.40, 1.24), (s * 0.20, -1.74, 1.19)], [(s * 0.20, -1.54, 0.70), (s * 0.20, -2.14, 1.19)])])
+    # Up past the lamp, which swings between the two stanchions: lower down the anchor hides it from the ball.
+    m.crest("AnchorDeck", (0, -1.20, 3.52), [[(s * 0.20, -1.40, 1.22), (s * 0.34, -1.30, 2.30), (s * 0.20, -1.20, 3.46)] for s in (-1, 1)])
     m.pose("rest", **drawn(y0, AnchorStock=((0, 0, 0), (-9, 0, 52))))
     m.pose("notice", **drawn(y0 - 0.15, AnchorStock=((0, 0, 0), (-2, 0, 24)), AnchorIron=((0, -0.15, 0), (0, 0, 0))))
     m.pose("windup", **drawn(y0 - 0.86, AnchorDeck=((0, -0.06, 0.05), (2.5, 0, 0)), AnchorStock=((0, 0, 0), (7, 0, 0)), AnchorIron=((0, -0.86, 0), (0, 0, 0)), AnchorDrum=((0, 0, 0), (0, 0, 150))))

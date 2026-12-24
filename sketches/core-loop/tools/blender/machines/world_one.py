@@ -565,7 +565,7 @@ def hooker():
                 ["Part_Hook", "HookerHarpoon", 0.8], ["Part_Jib", "HookerDavit", 0.6]]
     m.rolling, m.tools = ["Part_Drum"], ["Part_Hook"]
     # Rest: davit swung off to the right, hook hanging vertical facing forward so drum and lamp show.
-    m.crest("HookerBody", (0, -1.56, 1.39), [[(s * 0.30, -1.48, 0.85), (s * 0.20, -1.76, 1.32)] for s in (-1, 1)])
+    m.crest("HookerBody", (0, -1.30, 2.60), [w for s in (-1, 1) for w in ([(s * 0.34, -1.38, 1.32), (s * 0.20, -1.36, 2.54)], [(s * 0.47, -0.80, 1.65), (s * 0.20, -1.12, 2.54)])])
     m.pose("rest", HookerDavit=((0, 0, 0), (-6, 0, -46)), HookerHarpoon=((0, 0, 0), (6, 0, 46)))
     m.pose("notice", HookerBody=((0, 0, 0.02), (3, 0, 0)),
            HookerDavit=((0, 0, 0), (6, 0, -24)), HookerHarpoon=((0, 0, 0), (-6, 0, 24)))
