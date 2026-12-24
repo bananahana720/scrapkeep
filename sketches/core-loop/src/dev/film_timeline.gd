@@ -4,13 +4,15 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const CoverProbe := preload("res://src/dev/cover_probe.gd")
+const HurtDull := preload("res://src/presentation/hurt_dull.gd")
 # Track name: the bus it is read from, and whether at its entry (before the bus's effects) or its
-# end (after them). Every track is taken before its bus's own fader.
+# end (after them), or by a mark: right before the effect that bears it. Every track is taken before its bus's own fader.
 const TRACKS := {
 	"master_out": ["Master", false], "master_in": ["Master", true],
 	"music": ["Music", false], "stinger": ["StingerMusic", false],
 	"sfx": ["SFX", false], "sfx_in": ["SFX", true], "warn": ["SfxWarn", false], "rest_in": ["SfxRest", true], "rest": ["SfxRest", false], "hits": ["SfxHits", false], "shots": ["SfxShots", false], "others": ["SfxOthers", false],
 	"ui": ["UI", false], "ambient": ["Ambient", false],
+	"music_clear": ["Music", HurtDull.MARK], "stinger_clear": ["StingerMusic", HurtDull.MARK], "ambient_clear": ["Ambient", HurtDull.MARK], "others_clear": ["SfxOthers", HurtDull.MARK],
 }
 const FADERS := ["Master", "Music", "SFX", "UI", "Ambient"]
 # The longest wait between two pictures that loses no sound.
@@ -151,7 +153,7 @@ func _record_buses() -> void:
 				continue
 			var tap := AudioEffectCapture.new()
 			tap.buffer_length = HELD_SECONDS
-			AudioServer.add_bus_effect(bus, tap, 0 if TRACKS[track][1] else -1)
+			AudioServer.add_bus_effect(bus, tap, _place(bus, TRACKS[track][1]))
 			_taps[track] = {"tap": tap, "held": PackedByteArray(), "parts": 0, "frames": 0}
 		print("SCRAPKEEP_RECORD %.3f %d" % [_stamp(), AudioServer.get_mix_rate()])
 		get_parent().events.slammed.connect(func(_at: Vector3, strength: float, flatness: float):
@@ -173,6 +175,16 @@ func _record_buses() -> void:
 		if not is_equal_approx(fader, _faders.get(bus, -1.0)):
 			_faders[bus] = fader
 			print("SCRAPKEEP_FADER %.3f %s %.5f" % [_stamp(), bus, fader])
+
+
+func _place(bus: int, where: Variant) -> int:
+	if where is bool:
+		return 0 if where else -1
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i).resource_name == where:
+			return i
+	push_error("film: no effect marked %s on bus %s" % [where, AudioServer.get_bus_name(bus)])
+	return -1
 
 
 # Written in parts as it is played (music-000.f32: stereo, 32-bit floats, no head), so a run that is
