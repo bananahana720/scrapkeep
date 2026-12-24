@@ -12,6 +12,8 @@ extends SceneTree
 #       Puts the finds of all parts into groups of 6 m.
 #   --map=park_dam --replay=groups.json --out=real.json [--shard=0/4] [--top=60]
 #       Repeats each group with the real player ball and keeps the ride that shows it.
+#   --map=park_dam --same=24
+#       Rides the same starts with the real player ball and with a crowd ball and says how far apart they are.
 #   --map=park_dam --plant=1
 #       The proof: digs a pit and a hole into the loaded ground and lays a lip on it. Ends red if the search misses one,
 #       or finds something there without them.
@@ -35,11 +37,15 @@ const PEN_S := 6.0
 const LOSS_S := 0.1
 const LOSS := 0.5
 const LOSS_FROM_MPS := 7.0
+# A ball that comes down this fast onto a slope loses speed as it must.
+const LANDING_MPS := 5.0
 const MAX_LIFT_M := 1.0
 const MAX_SLOPE_DEG := 45.0
 const STEEP_Y := 0.707
 # A face this square to the stick stops the ball plainly.
 const SQUARE_DOT := 0.82
+# Two faces that stand closer to each other than about 75 degrees make a notch. A wider corner is plain.
+const NOTCH_DOT := -0.26
 # An obstacle no higher than this over the ball's foot is a lip, not a wall.
 const LIP_M := 0.7
 const BELOW_M := 1.5
@@ -68,11 +74,12 @@ class Rider:
 	var pen_at := Vector3.ZERO
 	var pen := 0
 	var far := 0.0
-	var speeds := PackedFloat32Array()
+	var moves := PackedVector3Array()
 	var floors := PackedByteArray()
 	var bumps: Array = []
 	var trail: Array = []
 	var quiet := 0
+	var under := false
 	var last := Vector3.ZERO
 	var way := Vector3.ZERO
 
@@ -86,6 +93,7 @@ var _hz := 90
 var _riders: Array = []
 var _jobs: Array = []
 var _next := 0
+var _start_count := 0
 var _finds: Array = []
 var _tally := {}
 var _reach := {}
@@ -93,6 +101,8 @@ var _source := Intent.Scripted.new()
 var _real := false
 var _t0 := 0
 var _stopping := false
+var _own_us := 0
+var _ball_ticks := 0
 
 
 func _initialize() -> void:
@@ -103,7 +113,7 @@ func _initialize() -> void:
 	if _set.has("merge") and _set.has("out"):
 		quit(_merge(String(_set["merge"]).split(",", false), String(_set["out"])))
 		return
-	if not _set.has("map") or not (_set.has("out") or _set.has("at") or _set.has("plant")):
+	if not _set.has("map") or not (_set.has("out") or _set.has("at") or _set.has("same") or _set.has("plant")):
 		printerr("stuck_search: see the first lines of tools/qa/stuck_search.gd")
 		quit(2)
 		return
@@ -125,15 +135,18 @@ func _run() -> void:
 		for f in _finds:
 			print("find: %s" % JSON.stringify(f))
 		print("stuck_search: %d finds, ride %s" % [_finds.size(), _tally])
+	elif _set.has("same"):
+		await _compare(int(_set["same"]))
 	elif _set.has("replay"):
 		code = await _replay()
 	else:
 		var starts := _starts(float(_set.get("grid", str(GRID_M))))
 		if _set.has("starts"):
 			_print_starts(starts, String(_set["starts"]))
+		_start_count = starts.size()
 		_jobs = _all_jobs(starts)
 		await _search(int(_set.get("balls", "250")), float(_set.get("budget", "0")))
-		_write(String(_set["out"]), starts.size())
+		_write(String(_set["out"]))
 	quit(code)
 
 
@@ -297,6 +310,9 @@ func _search(count: int, budget_s: float) -> void:
 		root.add_child(r.ball)
 		r.ball.set_active(true)
 		r.ball.set_physics_process(false)
+		# The ball casts its ground probe itself on every tick. Left on, the engine casts it a second time.
+		for probe in r.ball.find_children("*", "ShapeCast3D", false, false):
+			probe.enabled = false
 		_riders.append(r)
 	print("stuck_search: %d rides from number %d, %d balls" % [_jobs.size() - _next, _next, _riders.size()])
 	var first := _next
@@ -304,9 +320,9 @@ func _search(count: int, budget_s: float) -> void:
 	var said := began
 	_stopping = false
 	while true:
-		if budget_s > 0.0 and _wall_s() - began > budget_s:
-			_stopping = true
+		_stopping = _stopping or (budget_s > 0.0 and _wall_s() - began > budget_s)
 		var live := 0
+		var t := Time.get_ticks_usec()
 		for r: Rider in _riders:
 			if not r.live and not _stopping and _next < _jobs.size():
 				_seat(r, _jobs[_next])
@@ -314,15 +330,20 @@ func _search(count: int, budget_s: float) -> void:
 			if r.live:
 				live += 1
 				_step(r)
+		_own_us += Time.get_ticks_usec() - t
+		_ball_ticks += live
 		if live == 0:
 			break
 		if _wall_s() - said > 60.0:
 			said = _wall_s()
 			print("stuck_search: %d rides begun, %d finds, %.0f s" % [_next - first, _finds.size(), said])
+			if _set.has("out"):
+				_write(String(_set["out"]))
 		await physics_frame
 	for r: Rider in _riders:
 		r.ball.queue_free()
 	_riders.clear()
+	print("stuck_search: %d ball ticks, %.0f us each, %.0f of it the watching" % [_ball_ticks, (_wall_s() - began) * 1e6 / maxi(1, _ball_ticks), float(_own_us) / maxi(1, _ball_ticks)])
 	print("stuck_search: rides %d to %d done in %.0f s: %s" % [first, _next, _wall_s() - began, _tally])
 
 
@@ -341,11 +362,12 @@ func _seat(r: Rider, job: Dictionary) -> void:
 	r.pen = 0
 	r.far = 0.0
 	r.quiet = 0
+	r.under = false
 	r.bumps.clear()
 	r.trail.clear()
-	r.speeds.resize(maxi(1, roundi(LOSS_S * _hz)))
-	r.speeds.fill(0.0)
-	r.floors.resize(r.speeds.size())
+	r.moves.resize(maxi(1, roundi(LOSS_S * _hz)))
+	r.moves.fill(Vector3.ZERO)
+	r.floors.resize(r.moves.size())
 	r.floors.fill(0)
 	r.pen_at = job.at
 	r.last = job.at
@@ -376,6 +398,8 @@ func _hold(r: Rider, way: Vector3) -> void:
 func _end(r: Rider, how: String) -> void:
 	_tally[how] = int(_tally.get(how, 0)) + 1
 	r.live = false
+	r.job["how"] = how
+	r.job["trail"] = r.trail.duplicate()
 	if r.job.has("start"):
 		_reach[r.job.start] = maxf(float(_reach.get(r.job.start, 0.0)), r.far)
 
@@ -400,10 +424,14 @@ func _step(r: Rider) -> void:
 			_end(r, "left the park")
 			return
 		if at.y < _bed(at.x, at.z) - BELOW_M:
-			var floor_under := _ray(at, at + Vector3.DOWN * 60.0)
-			_find(r, "below" if floor_under.is_empty() else "below, on a floor", at, _contacts(r))
-			_end(r, "below the ground")
-			return
+			# With a floor under it the ball rides on: a pit that nobody drew still has to show whether it lets go.
+			var falls := _ray(at, at + Vector3.DOWN * 60.0).is_empty()
+			if falls or not r.under:
+				_find(r, "below" if falls else "below, on a floor", at, _contacts(r))
+			r.under = true
+			if falls:
+				_end(r, "below the ground")
+				return
 		r.far = maxf(r.far, at.distance_to(r.job.at))
 	if r.escaping:
 		_escape(r, at)
@@ -454,7 +482,7 @@ func _escape(r: Rider, at: Vector3) -> void:
 # What stopped a ball that could roll away again. A steep face square to the stick is a plain wall.
 func _held_by(r: Rider) -> String:
 	var way := way_of(r.job.dir)
-	var against := 0
+	var against: Array[Vector3] = []
 	var slope := false
 	for c in r.held:
 		var flat := Vector3(c.n.x, 0.0, c.n.z)
@@ -467,60 +495,70 @@ func _held_by(r: Rider) -> String:
 			return "lip"
 		if -flat.normalized().dot(way) >= SQUARE_DOT:
 			return "plain wall"
-		against += 1
-	if against > 1:
-		return "corner"
-	if against == 1:
+		against.append(flat.normalized())
+	for a in against:
+		for b in against:
+			if a.dot(b) < NOTCH_DOT:
+				return "notch"
+	for a in against:
+		for b in against:
+			if a.dot(b) < 0.7:
+				return "plain corner"
+	if not against.is_empty():
 		return "slanted face"
 	return "slope" if slope else "nothing in front"
 
 
-# True when the top of what the ball touches is hardly over its foot, there and further on.
+# True when what the ball touches is hardly higher than its foot, there and further on.
 func _is_lip(c: Dictionary, at: Vector3, way: Vector3) -> bool:
+	if c.p.y > at.y - Tuning.RADIUS + LIP_M:
+		return false
 	var into := -Vector3(c.n.x, 0.0, c.n.z).normalized()
 	if into == Vector3.ZERO:
 		into = way
-	for ahead in [0.3, 1.5]:
+	for ahead in [0.1, 0.4, 1.5]:
 		var p: Vector3 = c.p + into * ahead
 		var top := _ray(Vector3(p.x, at.y + 6.0, p.z), Vector3(p.x, at.y - 4.0, p.z))
-		if top.is_empty() or top.position.y > at.y - Tuning.RADIUS + LIP_M:
+		if not top.is_empty() and top.position.y > at.y - Tuning.RADIUS + LIP_M:
 			return false
 	return true
 
 
 func _watch_loss(r: Rider, at: Vector3, v: Vector3) -> void:
-	var size := r.speeds.size()
+	var size := r.moves.size()
 	var slot := r.ticks % size
-	var before := r.speeds[slot]
+	var was := r.moves[slot]
 	var on_floor := r.floors[slot] == 1
-	var last := r.speeds[(slot + size - 1) % size]
+	var last := r.moves[(slot + size - 1) % size]
 	var speed := Vector2(v.x, v.z).length()
-	if last - speed > 1.0:
+	var before := Vector2(was.x, was.z).length()
+	if Vector2(last.x, last.z).length() - speed > 1.0:
 		for c in _contacts(r):
 			c["tick"] = r.ticks
 			c["ball"] = at
+			c["move"] = last
 			r.bumps.append(c)
-	r.speeds[slot] = speed
+	r.moves[slot] = v
 	r.floors[slot] = 1 if r.state.grounded else 0
 	r.quiet = maxi(0, r.quiet - 1)
 	if before < LOSS_FROM_MPS or speed > before * (1.0 - LOSS) or not on_floor or r.quiet > 0 or r.ticks <= size + 3:
 		return
 	r.quiet = _hz
-	var way: Vector3 = r.way
-	if not r.trail.is_empty():
-		var was: Vector3 = r.trail[-1][1]
-		way = Vector3(was.x, 0.0, was.z).normalized()
 	var seen: Array = r.bumps.filter(func(c): return r.ticks - int(c.tick) <= size)
 	r.bumps.clear()
-	var lip := {}
+	var lip := false
 	for c in seen:
-		if c.n.y > 0.9 or Vector3(c.n.x, 0.0, c.n.z).normalized().dot(way) > -0.2:
+		if c.n.y > 0.5 and c.move.y < -LANDING_MPS:
+			_tally["loss at a landing"] = int(_tally.get("loss at a landing", 0)) + 1
+			return
+		var way := Vector3(c.move.x, 0.0, c.move.z).normalized()
+		if c.n.y > 0.97 or Vector3(c.n.x, 0.0, c.n.z).normalized().dot(way) > -0.1:
 			continue
 		if not _is_lip(c, c.ball, way):
 			_tally["loss at a wall or slope"] = int(_tally.get("loss at a wall or slope", 0)) + 1
 			return
-		lip = c
-	_find(r, "speed lost, nothing there" if lip.is_empty() else "speed lost at a lip", at, seen, [before, speed])
+		lip = true
+	_find(r, "speed lost at a lip" if lip else "speed lost, nothing there", at, seen, [before, speed])
 
 
 func _contacts(r: Rider) -> Array:
@@ -576,8 +614,8 @@ func _find(r: Rider, kind: String, at: Vector3, contacts: Array, speeds := []) -
 	_finds.append(row)
 
 
-func _write(path: String, starts: int) -> void:
-	var out := {"map": _set["map"], "shard": _set.get("shard", "0/1"), "starts": starts, "from": int(_set.get("from", "0")),
+func _write(path: String) -> void:
+	var out := {"map": _set["map"], "shard": _set.get("shard", "0/1"), "starts": _start_count, "from": int(_set.get("from", "0")),
 		"next": _next, "of": _jobs.size(), "tally": _tally, "finds": _finds, "reach": _reach}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
@@ -595,6 +633,31 @@ func _ride_real(job: Dictionary) -> void:
 		await physics_frame
 		_step(r)
 	_source.hold = {}
+
+
+func _compare(count: int) -> void:
+	_jobs = _all_jobs(_starts(GRID_M)).slice(0, count)
+	_real = true
+	var real := []
+	for job in _jobs:
+		await _ride_real(job)
+		real.append(job.duplicate())
+	_real = false
+	await _search(count, 0.0)
+	var apart := {2: [], 6: [], 12: []}
+	var same := 0
+	for i in count:
+		same += 1 if real[i].how == _jobs[i].how else 0
+		for k: int in apart:
+			if mini(real[i].trail.size(), _jobs[i].trail.size()) > k:
+				apart[k].append(real[i].trail[k][0].distance_to(_jobs[i].trail[k][0]))
+		print("start %s dir %d %.0f m/s: real %s, crowd %s" % [_jobs[i].at, _jobs[i].dir, _jobs[i].speed, real[i].how, _jobs[i].how])
+	for k in apart:
+		apart[k].sort()
+		if not apart[k].is_empty():
+			print("after %.1f s: half of the pairs within %.1f m, nine of ten within %.1f m, %d pairs" % [(k + 1) * 45.0 / _hz,
+				apart[k][apart[k].size() / 2], apart[k][int(apart[k].size() * 0.9)], apart[k].size()])
+	print("same end in %d of %d" % [same, count])
 
 
 func _replay() -> int:
