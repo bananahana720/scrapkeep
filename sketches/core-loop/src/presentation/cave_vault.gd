@@ -126,6 +126,11 @@ func start() -> void:
 	_task = WorkerThreadPool.add_task(_plan, false, "cave vault")
 
 
+## Whether the roof is still being worked out behind the game.
+func planning() -> bool:
+	return _task >= 0 and not WorkerThreadPool.is_task_completed(_task)
+
+
 # Adds one piece per call and says whether more are left.
 func build_next(parent: Node3D) -> bool:
 	if _task >= 0:
