@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90 (one physics tick a frame: over slow frames the ball rolls out of the board's reach)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
