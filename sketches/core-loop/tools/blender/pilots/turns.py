@@ -25,13 +25,27 @@ import clay
 from ball import BRASS, GLAZE, HIDE, LAMP, LOOKS, PAINT, RING_Z, STEEL, Kit, box, hexbolt, rivet
 from clay import length, v3
 
-IRON, RAW, WOOD, CREAM, WIRE, SOOT = "77736c", "8d8a83", "8a6a48", "e8dab6", "9a6b42", "191512"
+IRON, RAW, WOOD, CREAM, SOOT = "77736c", "8d8a83", "8a6a48", "e8dab6", "191512"
 GUN_OUT = 0.050  # so far the short gun stands out from its bar: the arms pass close behind its breech
 HORN, HORN_TIP = "cdbb93", "6b5a45"
+# From behind a part stands against the dark arm that carries it, and metal mirrors the ground there. What must be found at a
+# glance wears pale enamel instead.
+PALE_BRASS, PALE_STEEL, PALE_TEAL, PALE_COPPER = "f8e9bd", "f4eee0", "9fdcd1", "ecc7a0"
 ARC = "58cfc4"  # the glass of Sable's poles, as they glow in the ground
 TILT = math.radians(20)  # what lies in a rack points outward and this much up
 STANDS = (1.31, -0.30, 0.12)
 MAST = math.radians(48)  # the crown's mast rises ahead of the right arm: from behind, the ball hides it
+
+
+def tint(ob, colour, at, way, low, high):
+    """Another colour for the points between two heights along a line: no edge and no triangle more."""
+    p = clay.points(ob.data)
+    h = (p - v3(at)) @ (v3(way) / np.linalg.norm(way))
+    tone = np.empty(len(p) * 4, np.float32)
+    ob.data.attributes["tone"].data.foreach_get("color", tone)
+    tone = tone.reshape(-1, 4)
+    tone[(h > low) & (h < high)] = np.append(clay.srgb(colour), PAINT)
+    ob.data.attributes["tone"].data.foreach_set("color", tone.ravel())
 
 
 def bent(points_, reach=0.05, steps=3):
@@ -128,9 +142,9 @@ def coil(look):
     for i in range(6):
         h = 0.052 + i * 0.043
         wound += [(0.180, h), (0.203, h + 0.010), (0.203, h + 0.030), (0.180, h + 0.040)]
-    k.put(body.lathe("wound", rack.at, rack.out, wound + [(0.125, 0.322), (0.0, 0.322)], 18), WIRE, BRASS, flat=50)
+    k.put(body.lathe("wound", rack.at, rack.out, wound + [(0.125, 0.322), (0.0, 0.322)], 18), PALE_COPPER, PAINT, flat=50)
     for h in (0.0, 0.312):
-        k.put(body.lathe("cheek", rack.spot(h), rack.out, [(0.0, 0.0), (0.206, 0.0), (0.216, 0.007), (0.216, 0.033), (0.206, 0.040), (0.0, 0.040)], 18), look["coat"], PAINT, flat=35)
+        k.put(body.lathe("cheek", rack.spot(h), rack.out, [(0.0, 0.0), (0.206, 0.0), (0.216, 0.007), (0.216, 0.033), (0.206, 0.040), (0.0, 0.040)], 18), PALE_TEAL, PAINT, flat=35)
     k.put(body.lathe("core", rack.spot(0.345), rack.out, [(0.0, 0.0), (0.082, 0.0), (0.082, 0.028), (0.070, 0.040), (0.030, 0.040), (0.026, 0.064), (0.0, 0.064)], 14), look["trim"], BRASS, flat=35)
     for i in range(6):
         a = math.tau * i / 6
@@ -159,12 +173,12 @@ def storm_drum(look):
     rack, name = Rack(1), "storm_drum"
     rack.at = rack.spot(0.018)  # the arms pass close behind its lower edge
     k, out = Kit(name), []
-    k.put(body.lathe("base", rack.at, rack.out, [(0.0, -0.02), (0.150, -0.02), (0.160, -0.012), (0.160, 0.018), (0.150, 0.026), (0.0, 0.026)], 18), look["coat"], PAINT, flat=35)
+    k.put(body.lathe("base", rack.at, rack.out, [(0.0, -0.02), (0.150, -0.02), (0.160, -0.012), (0.160, 0.018), (0.150, 0.026), (0.0, 0.026)], 18), PALE_TEAL, PAINT, flat=35)
     k.put(body.lathe("drum", rack.at, rack.out, [(0.0, 0.02), (0.108, 0.02), (0.108, 0.392), (0.0, 0.392)], 16), "4c4843", STEEL, flat=35)
     k.put(body.lathe("cap", rack.spot(0.385), rack.out, [(0.0, 0.0), (0.122, 0.0), (0.130, 0.008), (0.130, 0.024), (0.105, 0.040), (0.040, 0.046), (0.032, 0.072), (0.0, 0.080)], 16), look["trim"], BRASS, flat=35)
     for i in range(4):
         r = Kit("%s_%d" % (name, i + 1))
-        r.put(body.lathe("ring", rack.spot(0.040 + 0.086 * i), rack.out, [(0.100, 0.0), (0.176, 0.0), (0.192, 0.012), (0.196, 0.034), (0.192, 0.056), (0.176, 0.068), (0.100, 0.068)], 20), "d3a95a", BRASS, flat=35)
+        r.put(body.lathe("ring", rack.spot(0.040 + 0.086 * i), rack.out, [(0.100, 0.0), (0.176, 0.0), (0.192, 0.012), (0.196, 0.034), (0.192, 0.056), (0.176, 0.068), (0.100, 0.068)], 20), PALE_COPPER, PAINT, flat=35)
         r.dice = np.random.default_rng(0)
         out.append(r)
     return [k, *out, brace(name, look, 1)]
@@ -294,10 +308,11 @@ def barrel(k, look, at, way, r, long_, sides=18):
     outer = [(0.0, 0.0), (r * 0.80, 0.0), (r * 1.18, 0.012), (r * 1.22, 0.026), (r * 1.22, long_ * 0.22), (r * 1.12, long_ * 0.27), (r, long_ * 0.30), (r * 0.94, long_ - 0.075),
              (r * 1.10, long_ - 0.066), (r * 1.24, long_ - 0.052), (r * 1.26, long_ - 0.020), (r * 1.18, long_ - 0.005), (r * 1.04, long_), (r * 0.84, long_ - 0.004), (r * 0.74, long_ - 0.018), (r * 0.72, long_ - 0.040)]
     k.put(body.lathe("barrel", at, way, outer, sides), "8f8778", STEEL, flat=40)
+    tint(k.obs[-1], PALE_STEEL, at, way, long_ - 0.070, long_ + 0.001)
     k.put(body.lathe("bore", at, way, [(r * 0.73, long_ - 0.032), (r * 0.70, long_ * 0.35), (0.0, long_ * 0.35)], sides), SOOT, HIDE, flat=40)
     # The bore is seen from inside.
     k.obs[-1].data.flip_normals()
-    collar(k, v3(at) + v3(way) * long_ * 0.52, way, r * 0.96, look["trim"], 0.034, sides=sides)
+    collar(k, v3(at) + v3(way) * long_ * 0.52, way, r * 0.96, PALE_BRASS, 0.034, PAINT, sides)
 
 
 def barrels(look):
@@ -346,7 +361,7 @@ def shell_rack(look):
         at = rack.spot(0.0, 0, up)
         k.put(body.lathe("cup", at, rack.out, [(0.0, 0.0), (0.066, 0.0), (0.066, 0.040), (0.058, 0.048), (0.050, 0.048), (0.050, 0.010), (0.0, 0.010)], 16), IRON, STEEL, flat=35)
         p = Kit("%s_%d" % (name, i + 1))
-        p.put(body.lathe("case", at, rack.out, [(0.0, 0.014), (0.048, 0.014), (0.047, 0.220), (0.040, 0.236), (0.0, 0.236)], 16), "c79a4e", BRASS, flat=35)
+        p.put(body.lathe("case", at, rack.out, [(0.0, 0.014), (0.048, 0.014), (0.047, 0.220), (0.040, 0.236), (0.0, 0.236)], 16), PALE_BRASS, PAINT, flat=35)
         p.put(body.lathe("band", at, rack.out, [(0.038, 0.232), (0.046, 0.238), (0.046, 0.254), (0.0, 0.254)], 16), look["coat"], PAINT, flat=35)
         p.put(body.lathe("nose", at, rack.out, [(0.043, 0.252), (0.042, 0.290), (0.034, 0.336), (0.020, 0.372), (0.008, 0.386), (0.0, 0.388)], 16), CREAM, PAINT, flat=60)
         out.append(p)
