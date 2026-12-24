@@ -88,7 +88,7 @@ func _paints() -> void:
 # How fast the ball itself falls, so that a throw peaks where it should.
 func _weigh() -> void:
 	player.source.hold = {}
-	player.reset_to(rig.global_position + rig.bearings[0] * 60.0 + Vector3.UP * 60.0)
+	player.reset_to(rig.global_position + rig.bearings[0] * Rig.FLARE_FROM + Vector3.UP * Rig.FLARE_FROM)
 	for i in 4:
 		await physics_frame
 	var before: float = player.body().linear_velocity.y
