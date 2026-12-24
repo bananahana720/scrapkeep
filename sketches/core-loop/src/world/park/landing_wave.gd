@@ -1,8 +1,11 @@
 extends Node3D
 
-# What a landed mountain does to the ground round it, so that a pilot who looks elsewhere knows of it too: a low ring of
-# dust rolls outward past the ball, and small stones jump where it passes. It is a picture only: it has no body, it takes
-# no health, and it lies thin over the way out.
+# What a landed mountain does to the ground round it, so that a pilot who looks elsewhere knows of it too: dust shoots out
+# at its foot and stands there for seconds, a closed front of it rolls outward past the ball, and small stones jump where
+# it passes. It is a picture only: it has no body, it takes no health, and wherever the ball is, it lies thin between the
+# ball and the way out.
+
+const Dust := preload("res://assets/shaders/break_dust.gdshader")
 
 const RAYS := 96
 const ROWS := 2
@@ -13,18 +16,34 @@ const REACH_M := 320.0
 const FROM_M := 9.0
 # It starts fast and rolls out.
 const SLOWS_S := 2.2
-const LIFE_S := 5.0
-const WIDE_M := Vector2(7.0, 17.0)
-# Low, so that a pilot looks over it.
-const FLAT := 0.42
-const THICK := 0.5
+const ROLLS_S := 5.0
+const LIFE_S := 9.0
+# Each cloud of the front is so many times as wide as the next one is away, so that it has no gaps, and never narrower.
+const OVERLAP := 2.2
+const NARROWEST_M := 11.0
+# High near the foot. Farther out it is so low that a pilot looks over it.
+const HIGH_M := Vector2(14.0, 5.0)
+const LOW_FROM_M := 110.0
+const THICK := 0.62
+# The dust at the foot: how many clouds, how far they shoot out and up, how wide they swell, and how long they stand.
+const FOOT_CLOUDS := 54
+const FOOT_OUT_M := Vector2(9.0, 31.0)
+const FOOT_UP_M := Vector2(2.0, 24.0)
+const FOOT_WIDE_M := Vector2(9.0, 21.0)
+const FOOT_STANDS_S := Vector2(4.2, 8.4)
+# The dry grass of the bowl in the grey of the rock.
+const GRASS := Color(0.6, 0.56, 0.44)
+# So far beside the sight from the ball to the way out it is thin, and from there on so far until it is whole.
+const SIGHT_M := 3.0
+const SIGHT_SOFT_M := 12.0
+const BEHIND_BALL_M := 16.0
 const STEP_M := 12.0
 # It does not run down over an edge: steeper than this it ends.
 const STEEPEST := 1.3
 const FADES_M := 14.0
 # Round the way out, half as wide as this, there is only a haze.
 const CLEAR_RAD := 0.35
-const HAZE := 0.2
+const HAZE := 0.16
 const STONES := 44
 const STONES_FROM := Vector2(6.0, 40.0)
 const STONE_SIZE := Vector2(0.35, 0.9)
@@ -33,7 +52,9 @@ const FALL_MPS2 := 20.0
 const LIES_S := 0.5
 
 var _middle := Vector3.ZERO
+var _gate := Vector2.ZERO
 var _out := 0.0
+var _sight_from := Vector2.ZERO
 var _color := Color.WHITE
 var _ground
 var _pilot
@@ -47,19 +68,24 @@ var _rng := RandomNumberGenerator.new()
 
 
 # Lays it out before it is needed: `middle` is where the mountain goes in, `way_out` what has to stay in sight.
-func lay(middle: Vector3, way_out: Vector3, ground, color: Color, dust: Material, chip: Mesh) -> void:
+func lay(middle: Vector3, way_out: Vector3, ground, color: Color, chip: Mesh) -> void:
 	name = "LandingWave"
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_middle = middle
+	_gate = Vector2(way_out.x, way_out.z)
 	_out = atan2(way_out.z - middle.z, way_out.x - middle.x)
 	_ground = ground
 	_color = color
 	_rng.seed = 5
 	_survey()
 	var card := QuadMesh.new()
-	card.material = dust
-	_puffs = _many(card, RAYS * ROWS, true)
+	var look := ShaderMaterial.new()
+	look.shader = Dust
+	look.set_shader_parameter("many", true)
+	look.set_shader_parameter("clear_ball", true)
+	card.material = look
+	_puffs = _many(card, RAYS * ROWS + FOOT_CLOUDS, true)
 	_chips = _many(chip, STONES, false)
 	visible = false
 	set_process(false)
@@ -70,6 +96,7 @@ func roll(pilot) -> void:
 	_age = 0.0
 	global_transform = Transform3D.IDENTITY
 	visible = true
+	_look_from_ball()
 	_draw_all()
 	set_process(true)
 
@@ -88,23 +115,69 @@ func jumping() -> int:
 	return _stones.filter(func(s: Dictionary) -> bool: return s.age >= 0.0 and s.age < s.air).size()
 
 
-# One puff of the ring: where its middle is, how wide and high it is, how thick, and how high the ground lies there.
+# How many clouds there are. The first ones are the front, the last ones stand at the foot.
+func count() -> int:
+	return RAYS * ROWS + FOOT_CLOUDS
+
+
+# One cloud: where its middle is, how wide and high it is, how thick, and how high the ground lies there.
 func puff(i: int) -> Dictionary:
+	var one := _rolling(i) if i < RAYS * ROWS else _standing(i - RAYS * ROWS)
+	one.thick *= _lets_see(Vector2(one.at.x, one.at.z), one.size.x)
+	return one
+
+
+func _rolling(i: int) -> Dictionary:
 	var ray := i % RAYS
 	var row := i / RAYS
-	var odd := fposmod(sin(i * 12.9898) * 43758.5453, 1.0)
-	var angle := TAU * (ray + 0.5 * row + 0.3 * (odd - 0.5)) / RAYS
-	var away := radius() * (1.0 - 0.09 * row - 0.05 * odd)
-	var share := clampf(_age / LIFE_S, 0.0, 1.0)
-	var wide := lerpf(WIDE_M.x, WIDE_M.y, sqrt(share)) * lerpf(0.75, 1.15, odd)
+	var odd := _odd(i)
+	var angle := TAU * (ray + 0.5 * row + 0.2 * (odd - 0.5)) / RAYS
+	var share := clampf(_age / ROLLS_S, 0.0, 1.0)
+	var wide := maxf(NARROWEST_M, TAU * radius() / RAYS * OVERLAP) * lerpf(0.9, 1.15, odd)
+	var away := maxf(0.0, radius() - wide * (0.4 * row + 0.12 * odd))
 	var line := ray * LINES / RAYS
 	var ground := _height_on(line, away)
-	var thick := THICK * smoothstep(0.0, 0.04, share) * (1.0 - smoothstep(0.35, 1.0, share))
+	var thick := THICK * smoothstep(0.0, 0.03, share) * (1.0 - smoothstep(0.45, 1.0, share))
 	thick *= 1.0 - smoothstep(_ends[line] - FADES_M, _ends[line], away)
 	thick *= lerpf(HAZE, 1.0, smoothstep(CLEAR_RAD, CLEAR_RAD * 1.8, absf(angle_difference(angle, _out))))
-	var size := Vector2(wide, wide * FLAT)
-	var at := Vector3(_middle.x + cos(angle) * away, ground + size.y * 0.35, _middle.z + sin(angle) * away)
-	return {"at": at, "size": size, "thick": thick, "ground": ground}
+	var high := lerpf(HIGH_M.x, HIGH_M.y, smoothstep(FROM_M, LOW_FROM_M, away)) * lerpf(0.8, 1.0, odd)
+	var at := Vector3(_middle.x + cos(angle) * away, ground + high * 0.3, _middle.z + sin(angle) * away)
+	return {"at": at, "size": Vector2(wide, high), "thick": thick, "ground": ground}
+
+
+# Out and up at once, then it swells, sinks a little and thins out.
+func _standing(i: int) -> Dictionary:
+	var odd := _odd(i + 500)
+	var up := _odd(i + 900)
+	var angle := TAU * (i + 0.6 * odd) / FOOT_CLOUDS * 5.0
+	var burst := 1.0 - exp(-_age / 0.45)
+	# The higher it goes the less far it goes out, like a crown.
+	var away := lerpf(FOOT_OUT_M.x, FOOT_OUT_M.y, odd * (1.0 - 0.35 * up)) * burst + 0.5 * _age
+	var high := lerpf(FOOT_UP_M.x, FOOT_UP_M.y, up * up) * (1.0 - exp(-_age / 0.7)) * (1.0 - 0.035 * _age)
+	var wide := lerpf(FOOT_WIDE_M.x, FOOT_WIDE_M.y, burst * smoothstep(-1.0, 5.0, _age)) * lerpf(0.8, 1.1, odd)
+	var thick := THICK * smoothstep(0.0, 0.12, _age) * (1.0 - smoothstep(FOOT_STANDS_S.x, FOOT_STANDS_S.y, _age))
+	var line := posmod(roundi(angle / TAU * LINES), LINES)
+	var ground := _height_on(line, away)
+	return {"at": Vector3(_middle.x + cos(angle) * away, ground + wide * 0.25 + high, _middle.z + sin(angle) * away),
+			"size": Vector2(wide, wide * 0.8), "thick": thick, "ground": ground}
+
+
+# Between the ball and the way out there is only a haze, wherever the ball is.
+func _lets_see(at: Vector2, wide: float) -> float:
+	var near := Geometry2D.get_closest_point_to_segment(at, _sight_from, _gate)
+	var off := at.distance_to(near) - wide * 0.5
+	return lerpf(HAZE, 1.0, smoothstep(SIGHT_M, SIGHT_M + SIGHT_SOFT_M, off))
+
+
+static func _odd(i: int) -> float:
+	return fposmod(sin(i * 12.9898) * 43758.5453, 1.0)
+
+
+func _look_from_ball() -> void:
+	var ball: Vector3 = _pilot.shown_position()
+	var from := Vector2(ball.x, ball.z)
+	# The lens is behind the ball.
+	_sight_from = from + (from - _gate).normalized() * BEHIND_BALL_M
 
 
 func _process(delta: float) -> void:
@@ -120,6 +193,7 @@ func _process(delta: float) -> void:
 			stone.age += delta
 		elif radius() >= stone.off:
 			stone.age = 0.0
+	_look_from_ball()
 	_draw_all()
 
 
@@ -127,7 +201,9 @@ func _draw_all() -> void:
 	for i in _puffs.instance_count:
 		var one := puff(i)
 		_puffs.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(one.size.x, one.size.y, 1.0)), one.at))
-		_puffs.set_instance_color(i, Color(_color, one.thick))
+		var odd := _odd(i)
+		_puffs.set_instance_color(i, _color.lightened(0.18).lerp(GRASS, 0.4 * odd))
+		_puffs.set_instance_custom_data(i, Color(_age * 0.12, odd, one.thick, 0.0))
 	for i in _chips.instance_count:
 		var pose := Transform3D(Basis.from_scale(Vector3.ONE * 0.001), _middle)
 		if i < _stones.size() and _stones[i].age >= 0.0:
@@ -192,6 +268,7 @@ func _many(mesh: Mesh, count: int, tinted: bool) -> MultiMesh:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_colors = tinted
+	many.use_custom_data = tinted
 	many.mesh = mesh
 	many.instance_count = count
 	var view := MultiMeshInstance3D.new()

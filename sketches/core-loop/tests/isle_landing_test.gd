@@ -1,13 +1,18 @@
 # smoke: fixed-fps=60 timeout=300s
 extends SceneTree
 
-# A mountain has landed, and a pilot who looks elsewhere knows it: the camera shakes once, a ring of dust rolls past the
-# ball and stones jump round it. None of it has a body or turns the ball, it stays low, it lies thin over the way out, and
-# nothing is left of it. With reduced motion the camera does not shake. A mountain that came down unseen does none of it.
+# A mountain has landed, and a pilot who looks elsewhere knows it: the camera shakes once, a closed front of dust rolls past
+# the ball and stones jump round it. At the foot dust shoots out wider than the rock, still stands after 4 s and is thin
+# after 8. None of it has a body or turns the ball, away from the foot it is so low that a pilot looks over it, it lies
+# thin on the sight from the ball to the way out, and nothing is left of it. What stays are the slabs that lean round the
+# tip: as solid as they look, and clear of the road. With reduced motion the camera does not shake. A mountain that came down unseen does none of it.
 # PLANT --plant-still -> [the ring rolls past the ball]
 # PLANT --plant-veil -> [the way out stays in sight]
 # PLANT --plant-calm -> [the camera is shaken once]
 # PLANT --plant-tall -> [a pilot looks over it]
+# PLANT --plant-gaps -> [the front is closed]
+# PLANT --plant-short -> [the dust at the foot stands after 4 s]
+# PLANT --plant-ghost -> [the slabs are as solid as they look]
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const T := preload("res://tests/support/t.gd")
@@ -23,9 +28,12 @@ const GROUND := 46.0
 const GATES := Vector3(0, 46, 666)
 const PLANTS := {
 	"--plant-still": [WAVE, "(1.0 - exp(-age / SLOWS_S))", "0.1"],
-	"--plant-veil": [WAVE, "const HAZE := 0.2", "const HAZE := 1.0"],
+	"--plant-veil": [WAVE, "const HAZE := 0.16", "const HAZE := 1.0"],
 	"--plant-calm": [RIG, "		_pilot.shockwave.emit(foot, LAND_SHAKE)", "		pass"],
-	"--plant-tall": [WAVE, "const FLAT := 0.42", "const FLAT := 1.6"],
+	"--plant-tall": [WAVE, "const HIGH_M := Vector2(14.0, 5.0)", "const HIGH_M := Vector2(14.0, 16.0)"],
+	"--plant-gaps": [WAVE, "const OVERLAP := 2.2", "const OVERLAP := 0.5"],
+	"--plant-short": [WAVE, "const FOOT_STANDS_S := Vector2(4.2, 8.4)", "const FOOT_STANDS_S := Vector2(1.0, 2.4)"],
+	"--plant-ghost": [RIG, "		body.add_child(solid, true)", "		solid.free()"],
 }
 
 class Bowl:
@@ -113,7 +121,13 @@ func _rolls_past() -> void:
 	var veil := 0.0
 	var beside := 0.0
 	var bent := 0.0
-	for k in 7 * _hz:
+	var gap := 0.0
+	var foot_high := 0.0
+	var wide_at_4 := 0.0
+	var thick_at_4 := 0.0
+	var thick_at_8 := 0.0
+	var sight := 0.0
+	for k in 10 * _hz:
 		await physics_frame
 		if not is_instance_valid(wave) or wave.is_queued_for_deletion():
 			break
@@ -122,9 +136,34 @@ func _rolls_past() -> void:
 		if passed == INF and wave.radius() > (ball - foot).slide(Vector3.UP).length():
 			passed = float(k) / _hz
 		jumped = maxi(jumped, wave.jumping())
-		for i in RAYS:
+		var age := float(k) / _hz
+		var eye := Vector2(ball.x, ball.z)
+		for i in wave.count():
 			var one: Dictionary = wave.puff(i)
-			top = maxf(top, one.at.y + one.size.y * 0.5 - one.ground)
+			var at := Vector2(one.at.x, one.at.z)
+			var near := Geometry2D.get_closest_point_to_segment(at, eye, Vector2(GATES.x, GATES.z))
+			if at.distance_to(near) < one.size.x * 0.5:
+				sight = maxf(sight, one.thick)
+			var high: float = one.at.y + one.size.y * 0.5 - one.ground
+			if i >= RAYS * 2:
+				if absf(age - 4.0) < 0.05 and one.thick > 0.3:
+					# So wide is the rock there.
+					var rock := 7.0 + 0.45 * maxf(0.0, one.at.y - foot.y)
+					wide_at_4 = maxf(wide_at_4, at.distance_to(Vector2(foot.x, foot.z)) + one.size.x * 0.3 - rock)
+				if absf(age - 4.0) < 0.05:
+					thick_at_4 = maxf(thick_at_4, one.thick)
+				elif age > 8.0:
+					thick_at_8 = maxf(thick_at_8, one.thick)
+				continue
+			if wave.radius() < 60.0:
+				foot_high = maxf(foot_high, high)
+			elif wave.radius() > 130.0:
+				top = maxf(top, high)
+			if i >= RAYS:
+				continue
+			var next: Dictionary = wave.puff((i + 1) % RAYS)
+			if one.thick > 0.05 and next.thick > 0.05:
+				gap = maxf(gap, at.distance_to(Vector2(next.at.x, next.at.z)) / (0.5 * (one.size.x + next.size.x)))
 			var way := Vector2(one.at.x - foot.x, one.at.z - foot.z).angle()
 			var off := absf(angle_difference(way, Vector2(GATES.x - foot.x, GATES.z - foot.z).angle()))
 			if off < 0.3:
@@ -134,11 +173,46 @@ func _rolls_past() -> void:
 	t.check(_named("the ring rolls past the ball"), passed < 3.0, "after %.2f s" % passed)
 	t.check(_named("stones jump round it"), jumped >= 5, "%d at once" % jumped)
 	t.check(_named("a pilot looks over it"), top > 2.0 and top < 8.5, "%.1f m high" % top)
+	t.check(_named("near the foot it is about three times as high"), foot_high > top * 1.8 and foot_high < top * 3.5, "%.1f m" % foot_high)
+	t.check(_named("the front is closed"), gap > 0.0 and gap < 0.75, "%.2f of a cloud to the next" % gap)
+	t.check(_named("the dust at the foot stands after 4 s"), thick_at_4 > 0.4, "%.2f" % thick_at_4)
+	t.check(_named("wider than the rock"), wide_at_4 > 6.0, "%.1f m wider" % wide_at_4)
+	t.check(_named("and is thin after 8"), thick_at_8 < 0.08, "%.2f" % thick_at_8)
+	t.check(_named("nothing thick stands between the ball and the way out"), sight < 0.15, "%.2f" % sight)
 	t.check(_named("the way out stays in sight"), veil < 0.12 and beside > 0.35, "%.2f there, %.2f elsewhere" % [veil, beside])
 	t.check(_named("the ball rolls on straight"), bent < 0.3, "%.2f m aside" % bent)
 	await _wait(0.2)
+	_slabs_stand()
 	t.check(_named("nothing is left of it"), _world.find_children("LandingWave", "", true, false).is_empty())
 	_close()
+
+
+# From above onto each slab: a ball meets the rock where the slab is drawn. And none reaches the lane.
+func _slabs_stand() -> void:
+	var road := _world.get_node_or_null("KeelRoad")
+	if not t.check(_named("the road is there with its slabs"), road != null):
+		return
+	var slabs := road.get_node("Rock").find_children("Slab*", "MeshInstance3D", false, false)
+	var space := _world.get_world_3d().direct_space_state
+	var off := 0.0
+	var lane := INF
+	var out := 0
+	for slab: MeshInstance3D in slabs:
+		var faces := slab.mesh.get_faces()
+		var highest := Vector3.DOWN * 1000.0
+		for k in range(0, faces.size(), 3):
+			for n in 3:
+				lane = minf(lane, absf((slab.global_transform * faces[k + n]).x))
+			var at := slab.global_transform * ((faces[k] + faces[k + 1] + faces[k + 2]) / 3.0)
+			highest = at if at.y > highest.y else highest
+		var ray := PhysicsRayQueryParameters3D.create(highest + Vector3.UP * 0.5, highest + Vector3.DOWN * 0.5, road.collision_layer)
+		ray.exclude = [_rig.tip.get_rid()]
+		var hit := space.intersect_ray(ray)
+		off = maxf(off, INF if hit.is_empty() else absf(hit.position.y - highest.y))
+		out += int(highest.y > GROUND + 3.0)
+	t.check(_named("five slabs lean round the tip"), slabs.size() == 5 and out == 5, "%d, %d of them over 3 m high" % [slabs.size(), out])
+	t.check(_named("the slabs are as solid as they look"), off < 0.3, "%.2f m off" % off)
+	t.check(_named("and leave the lane free"), lane > 10.5, "%.1f m from its middle" % lane)
 
 
 func _unseen() -> void:

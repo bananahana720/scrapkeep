@@ -106,6 +106,14 @@ const RISE_FROM_M := 6.0
 const RESEAT_S := 0.28
 # How hard the camera shakes when it goes in. The camera leaves it out for a pilot who wants little motion.
 const LAND_SHAKE := 1.0
+# Slabs that broke where it struck and lean against it, all round but for the side of the road. For each: which one, how
+# many times its size, how far round from the side away from the road, and how steep it stands.
+const SLABS := ["res://assets/models/rubble/w3_slab_a_lod1.glb", "res://assets/models/rubble/w3_slab_b_lod1.glb",
+		"res://assets/models/rubble/w3_slab_c_lod1.glb", "res://assets/models/rubble/w3_slab_d_lod1.glb"]
+const LEANING := [[1, 3.3, -84.0, 42.0], [3, 3.6, -42.0, 55.0], [2, 3.0, 2.0, 46.0], [0, 4.2, 44.0, 58.0],
+		[1, 3.1, 86.0, 40.0]]
+const LEAN_AT_M := 9.5
+const LEAN_BURIED_M := 0.8
 const STONE_DUST := Color(0.5, 0.485, 0.455)
 
 
@@ -520,12 +528,10 @@ func _strike() -> void:
 
 # Made ready while the mountain still comes down, so that the blow itself has nothing to build.
 func _lay_wave() -> void:
-	var look: StandardMaterial3D = _dust_look()
-	look.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_wave = LandingWave.new()
 	landmark.add_child(_wave)
 	_litter.append(_wave)
-	_wave.lay(_foot(), rest.origin + Vector3.BACK * GATES_AT, _ground, STONE_DUST, look, _chip())
+	_wave.lay(_foot(), rest.origin + Vector3.BACK * GATES_AT, _ground, STONE_DUST, _chip())
 
 
 # Never puts a new surface under or into a rolling ball: as long as one is in the way, the ground stays as it is.
@@ -671,7 +677,45 @@ static func build_road(crest: Vector3, foot: Vector3, ground, beyond := 60.0) ->
 	var shape := CollisionShape3D.new()
 	shape.shape = road.mesh.create_trimesh_shape()
 	body.add_child(shape)
+	_lean_slabs(body, road, crest, foot, ground)
 	return body
+
+
+# They come up with the road and are as solid as they look. The outer edge of each lies in the ground, so that a ball
+# rolls up on it and never under it.
+static func _lean_slabs(body: StaticBody3D, road: Node3D, crest: Vector3, foot: Vector3, ground) -> void:
+	var from_road := Vector3(signf(foot.x - crest.x), 0.0, 0.0)
+	for row: Array in LEANING:
+		var scene: Node = load(SLABS[row[0]]).instantiate()
+		var mesh: Mesh = scene.find_children("*", "MeshInstance3D", true, false)[0].mesh
+		scene.free()
+		var out := from_road.rotated(Vector3.UP, deg_to_rad(row[2]))
+		var steep := deg_to_rad(row[3])
+		var box := mesh.get_aabb()
+		var down := (out * cos(steep) + Vector3.DOWN * sin(steep)).normalized()
+		var face := out * sin(steep) + Vector3.UP * cos(steep)
+		var turned := Basis(face.cross(down), face, down)
+		var edge: Vector3 = foot + out * (LEAN_AT_M + box.size.z * 0.5 * row[1] * cos(steep))
+		var heap := 1.0 - smoothstep(HEAP_REACH.x, HEAP_REACH.y, Vector2(edge.x - foot.x, edge.z - foot.z).length())
+		edge.y = ground.height(edge.x, edge.z) + HEAP_M * heap - LEAN_BURIED_M
+		var place := Transform3D(turned.scaled(Vector3.ONE * row[1]), Vector3.ZERO)
+		var middle := box.get_center()
+		place.origin = edge - place.basis * Vector3(middle.x, middle.y, box.end.z)
+		var slab := MeshInstance3D.new()
+		slab.name = "Slab"
+		slab.mesh = mesh
+		slab.material_override = _granite()
+		road.add_child(slab, true)
+		slab.transform = place
+		var solid := CollisionShape3D.new()
+		var hull := ConcavePolygonShape3D.new()
+		var faces := mesh.get_faces()
+		for k in faces.size():
+			faces[k] = place * faces[k]
+		hull.set_faces(faces)
+		solid.shape = hull
+		solid.name = "SlabSolid"
+		body.add_child(solid, true)
 
 
 # The mountain's own rock, freshly broken.
