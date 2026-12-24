@@ -131,21 +131,22 @@ func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float)
 		_sheets[i].material_override.set_shader_parameter("front_m", _front_of(i, ride) if live else DRY_M)
 	_sheets[0].material_override.set_shader_parameter("gone_m", _gone(ride) if live else Vector2.ZERO)
 	_shell.set_shader_parameter("front_m", ride.trough_front if live else DRY_M)
+	var at_m := 0.0
 	if live:
-		var at_m: float = ride.line().locate(ball).x
+		at_m = ride.line().locate(ball).x
 		var slip := velocity.dot(ride.line().tangent(at_m)) - FLOW_MPS
 		_slip = lerpf(_slip, slip, 1.0 - exp(-4.0 * delta))
 		for sheet in _sheets:
 			sheet.material_override.set_shader_parameter("slip_mps", _slip)
 			sheet.material_override.set_shader_parameter("ball_back_m", ride.front - at_m)
 	if live:
-		_drift.show_ride(ride, ball, delta)
+		_drift.show_ride(ride, ball, at_m, delta)
 	elif not still():
 		_drift.still()
-	_show_head(ride if live and ride.front < ride.line().total else null, ball)
+	_show_head(ride if live and ride.front < ride.line().total else null, at_m)
 	_show_fall(ride, live, delta)
 	_show_dust(ride)
-	_show_splash(ride if live else null, ball, velocity, delta)
+	_show_splash(ride if live else null, ball, at_m, velocity, delta)
 
 
 # Where the water of a sheet starts. The flood in the trough runs on after the ball has gone on below, as long as any of it stands.
@@ -167,13 +168,13 @@ func _gone(ride: TroughRide) -> Vector2:
 	return Vector2(0.0 if ride.on_ground_line else from, to)
 
 
-func _show_head(ride: TroughRide, ball: Vector3) -> void:
+func _show_head(ride: TroughRide, ball_m: float) -> void:
 	if ride == null:
 		for anchor in [_head] + _rims:
 			anchor.set_level(0.0, true)
 		return
 	var over := ride.line()
-	var near := 1.0 - clampf(absf(over.locate(ball).x - ride.front) / HEARD_FROM_M, 0.0, 1.0)
+	var near := 1.0 - clampf(absf(ball_m - ride.front) / HEARD_FROM_M, 0.0, 1.0)
 	var crest := maxf(ride.front - HEAD_BACK_M, 0.0)
 	var facing := _facing(over.tangent(crest))
 	var lean := 0.0 if ride.on_ground_line else _trough.lean(crest)
@@ -209,10 +210,10 @@ func _show_dust(ride: TroughRide) -> void:
 		_dust[i].set_level(clampf(1.0 - late / DUST_FOR_S, 0.0, 1.0) if late >= 0.0 else 0.0, late < 0.0 or late > DUST_FOR_S)
 
 
-func _show_splash(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float) -> void:
+func _show_splash(ride: TroughRide, ball: Vector3, ball_m: float, velocity: Vector3, delta: float) -> void:
 	_splash_wait -= delta
 	var caught := ride != null and ride.caught
-	var along := ride.line().tangent(ride.line().locate(ball).x) if caught else Vector3.BACK
+	var along := ride.line().tangent(ball_m) if caught else Vector3.BACK
 	var slip := TroughRide.FRONT_MPS - velocity.dot(along)
 	if caught and not _was_caught and _splash_wait <= 0.0:
 		_splash_wait = SPLASH_AGAIN_S

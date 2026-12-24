@@ -23,11 +23,17 @@ const SUNK_M := 0.04
 const SWINGS := 0.3
 const DIPS := 0.16
 const FLOATS := 16
+# Each frame places every other board anew and carries the rest along. After a leap of the front this long all are placed.
+const LEAPS_M := 2.5
 
 var _trough: Trough
 var _seeds: Array[Vector4] = []
 var _buffer := PackedFloat32Array()
 var _clock := 0.0
+var _turn := 0
+var _was_front := INF
+var _was_over: Trough.Line
+var _ways := PackedVector3Array()
 
 
 func setup(of: Trough, boards: TextureLayered) -> void:
@@ -47,6 +53,7 @@ func setup(of: Trough, boards: TextureLayered) -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
 	_buffer.resize(COUNT * FLOATS)
+	_ways.resize(COUNT)
 	for i in COUNT:
 		_seeds.append(Vector4(luck.randf(), luck.randf_range(-1.0, 1.0), luck.randf(), luck.randf()))
 		var pole := i % 3 == 2
@@ -58,27 +65,41 @@ func setup(of: Trough, boards: TextureLayered) -> void:
 
 
 func still() -> void:
+	_was_front = INF
 	for i in COUNT:
 		_write(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	multimesh.buffer = _buffer
 
 
-func show_ride(ride: TroughRide, ball: Vector3, delta: float) -> void:
+# ball_m: how far along the ride's line the ball is.
+func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> void:
 	_clock += delta
 	var over := ride.line()
 	var on_ground := ride.on_ground_line
-	var reached := smoothstep(-2.0, 2.0, ride.front - over.locate(ball).x)
+	var moved := ride.front - _was_front
+	var all := absf(moved) > LEAPS_M or over != _was_over
+	_was_front = ride.front
+	_was_over = over
+	_turn = 1 - _turn
+	var reached := smoothstep(-2.0, 2.0, ride.front - ball_m)
 	var eye := get_viewport().get_camera_3d()
 	var sight := (eye.global_position - ball).normalized() if eye != null else Vector3.ZERO
 	for i in COUNT:
 		var luck := _seeds[i]
 		var left := lerpf(LEFT_BEHIND_MPS.x, LEFT_BEHIND_MPS.y, luck.z)
+		if not all and i % 2 != _turn:
+			var by := _ways[i] * (moved - left * delta)
+			for row in 3:
+				_buffer[i * FLOATS + row * 4 + 3] += by[row]
+			continue
 		var back := fposmod(luck.x * (AHEAD_M + BEHIND_M) + _clock * left, AHEAD_M + BEHIND_M) - AHEAD_M
 		var d := ride.front - back
 		if d < 1.0 or d > over.total - 1.0 or not on_ground and _trough.break_span >= 0 and ride.fallen[_trough.break_span] == 1 and d > _trough.spans[_trough.break_span].x:
 			_write(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			continue
-		var side := over.side(d)
+		var along := over.tangent(d)
+		_ways[i] = along
+		var side := Vector3(-along.z, 0.0, along.x).normalized()
 		var half := TroughRide.GROUND_HALF_M if on_ground else _trough.radius * 0.72
 		var across := (luck.y + 0.12 * sin(_clock * 1.7 + luck.w * 20.0)) * half * 0.8
 		var deep := TroughRide.depth_behind(maxf(back, 0.4))
@@ -96,7 +117,6 @@ func show_ride(ride: TroughRide, ball: Vector3, delta: float) -> void:
 		at += side * off.x + Vector3.UP * (off.y + _trough.radius)
 		var size := smoothstep(CLEAR_OF_BALL_M, CLEAR_OF_BALL_M + 1.5, at.distance_to(ball)) * smoothstep(-AHEAD_M, 0.0, back) \
 			* (1.0 - smoothstep(BEHIND_M - 4.0, BEHIND_M, back))
-		var along := over.tangent(d)
 		if eye != null:
 			size *= smoothstep(CLEAR_OF_EYE_M, CLEAR_OF_EYE_M + 2.0, at.distance_to(eye.global_position))
 		var swings := atan2(along.x, along.z) + SWINGS * (0.4 + wild) * sin(_clock * 0.9 + luck.w * TAU)
