@@ -173,7 +173,7 @@ func _hud_checks() -> void:
 
 func _blow(source: String) -> Dictionary:
 	var from: Vector3 = _game.player.shown_position() + Vector3(3.0, 0.0, 0.0)
-	return {"amount": 7.0, "source": source, "from": from, "side": from, "attack": "", "by": null, "marked": false, "shove": Vector3.ZERO, "frame": 0}
+	return {"amount": 7.0, "lost": 7.0, "hull": 7.0, "armoured": 0.0, "source": source, "from": from, "side": from, "attack": "", "by": null, "marked": false, "shove": Vector3.ZERO, "frame": 0}
 
 
 # The colour juice.gd actually hands the effect layer (a recorder in place of vfx) against the
@@ -187,7 +187,7 @@ class Recorder:
 	func play_fx(_kind: String, _at: Vector3, tint := Color.TRANSPARENT, _variant := "", _toward := Vector3.ZERO) -> void:
 		fx_tint.append(tint)
 
-	func hit_scrape(_way: Vector3, _amount: float, _big: bool) -> bool:
+	func hit_scrape(_way: Vector3, _amount: float, _big: bool, _level: int) -> bool:
 		scrapes += 1
 		return false
 

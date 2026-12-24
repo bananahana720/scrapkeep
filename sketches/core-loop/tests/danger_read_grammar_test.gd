@@ -24,6 +24,7 @@ const T := preload("res://tests/support/t.gd")
 # outline draws no reversed or outside fill.
 # Every check runs its own function on a broken copy, which must fail.
 # --plant-short-fill holds every lit fill 10 % short of its outline.
+# --plant-closed-shot-line takes the opening round the ball out of the flight dashes.
 
 const DT := 1.0 / 90.0
 const CM := 0.01
@@ -289,6 +290,8 @@ func _check_lobber() -> void:
 	var end_gap := points[points.size() - 1].distance_to(ring.center) if not points.is_empty() else INF
 	_report("lobber trace is a dashed arc onto the landing", _thin(tris) and end_gap <= 0.5 and points.size() >= 6,
 		"%d dashes, thin ribbons %s, the last dash ends %.2f m from the landing centre" % [points.size(), _thin(tris), end_gap])
+	_report("lobber trace opens round the ball, behind it too", _opens_round_the_ball(ring),
+		"its dashes are flight dots, and the paint drops a flight dot inside the ball's outline")
 	var square := PackedVector3Array()
 	var s := Threat.DOT_SIZE
 	square.append_array([Vector3(-s, -s, 0.0), Vector3(s, -s, 0.0), Vector3(s, s, 0.0), Vector3(-s, -s, 0.0), Vector3(s, s, 0.0), Vector3(-s, s, 0.0)])
@@ -526,3 +529,14 @@ func _check_narrow() -> void:
 		"%s; a reversed span and a vertex 0.8 m out fail the same checks" % ", ".join(rows))
 	for node in nodes:
 		node.free()
+
+
+# Headless tests compile no shader, so this reads the two halves: the trace says it is flight dots, and the paint
+# opens flight dots round the ball.
+func _opens_round_the_ball(ring: Node3D) -> bool:
+	var traces := Threat.driven_marks(ring.descriptor()).filter(func(mark): return String(mark["role"]).begins_with("trace"))
+	var code: String = (load("res://assets/shaders/telegraph_mark.gdshaderinc") as ShaderInclude).code
+	if T.plant_active("--plant-closed-shot-line"):
+		code = code.replace("above = off_the_ball(VERTEX, VIEW_MATRIX);", "")
+	return traces.size() == 2 and traces.all(func(mark): return int(mark["c1"].x) == Threat.Drive.DOTS) \
+		and "if (drive == 3) {\n\t\tabove = off_the_ball(VERTEX, VIEW_MATRIX);" in code and "lens_fade * above;" in code
