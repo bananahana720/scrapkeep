@@ -543,6 +543,17 @@ test("runBossSmoke prints a PASS or FAIL line for every boss and fails on any cr
   assert.deepEqual(result.failures, ["mind: exit 139 (SIGSEGV)", "mind: no BOSS_SMOKE PASS line"]);
 });
 
+test("runBossSmoke starts every boss with the save folder it is given", () => {
+  const env = { XDG_DATA_HOME: "/box/data" };
+  const folders = [];
+  const runner = (command, args, options) => {
+    folders.push(options.env.XDG_DATA_HOME);
+    return { status: 0, signal: null, stdout: smokeOut("bowl"), stderr: "" };
+  };
+  runBossSmoke({ runner, queue: "/q.sh", binary: "/godot", project: "/p", env, now: () => 0 });
+  assert.deepEqual(folders, ["/box/data", "/box/data", "/box/data"]);
+});
+
 test("runBossSmoke builds the crash command only for the boss the control names", () => {
   const scripts = [];
   const runner = (command, args) => {
