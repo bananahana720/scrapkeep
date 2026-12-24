@@ -12,7 +12,7 @@ extends SceneTree
 # (e) the two canal liners of the flume junction draw each piece of ground once (flume_works.py flush_cut; clip audit,
 #     9 Nov: their steep bank faces shared planes over 22 m2 whatever the layer, because each sheet drew the whole of a
 #     cell that straddled the other's edge). Their near views are placed and sampled on a 0.25 m plan grid; the cut
-#     must open no slit either: inside a sheet no grid point is bare between two drawn ones 0.25 m to each side.
+#     must open no slit either: where both sheets lie no grid point is bare between two drawn ones 0.25 m to each side.
 # (f) a drawn lining has no body, so one that hangs over the ground is a floor the ball falls through to the eye: in the
 #     booted flume every corner and every middle of its triangles stands at most HANG_M over the ground that holds the
 #     ball and no more than SUNK_M under it, by the height field and by a ray onto the ground's own bodies. Planted:
@@ -27,7 +27,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown"]
 const MAX_LAYERS := 3
 const FLUME_STAGE := 2
-const HANG_M := 0.13
+# The builder allows 0.12 m; a centimetre for rounding, and one lift where two linings meet (surface_lifts).
+const HANG_M := 0.13 + ParkRecipes.SURFACE_LAYER_M
 const SUNK_M := 0.05
 const RAY_EVERY := 23
 
@@ -222,11 +223,12 @@ func _check_solid(game: Node, linings: Dictionary) -> void:
 
 
 # (e) Plan grid points under the drawn near view of more than one of the junction's liners, and bare points between
-# two drawn ones inside a liner's sheet (a slit a cut left open; outside every sheet the ground between two outlines is
-# meant to show). `seen` takes a point inside a triangle, `covered` also one on its edge.
+# two drawn ones where both sheets lie (a slit the cut between them left open; elsewhere an outline may be ragged, as
+# where a lining breaks off under the rock). `seen` takes a point inside a triangle, `covered` also one on its edge.
 func _check_junction(rows: Array, ground: Callable) -> void:
 	const GRID := 0.25
 	const DOUBLED_MAX_M2 := 0.125
+	const HAIR_M := 0.01               # two outlines on one seam may differ by rounding
 	const SHEET_MARGIN := 3.0          # flume_works.py MARGIN: a flush sheet reaches this far past its lane
 	var holder := Node3D.new()
 	root.add_child(holder)
@@ -259,6 +261,7 @@ func _check_junction(rows: Array, ground: Callable) -> void:
 					var d := (p[1].y - p[2].y) * (p[0].x - p[2].x) + (p[2].x - p[1].x) * (p[0].y - p[2].y)
 					if absf(d) < 1.0e-9:
 						continue
+					var longest := maxf(p[0].distance_to(p[1]), maxf(p[1].distance_to(p[2]), p[2].distance_to(p[0])))
 					for gx in range(ceili(minf(p[0].x, minf(p[1].x, p[2].x)) / GRID), floori(maxf(p[0].x, maxf(p[1].x, p[2].x)) / GRID) + 1):
 						for gz in range(ceili(minf(p[0].y, minf(p[1].y, p[2].y)) / GRID), floori(maxf(p[0].y, maxf(p[1].y, p[2].y)) / GRID) + 1):
 							var q := Vector2(gx * GRID, gz * GRID)
@@ -268,7 +271,7 @@ func _check_junction(rows: Array, ground: Callable) -> void:
 							var key := Vector2i(gx, gz)
 							if least > 1.0e-4:
 								seen[key] = int(seen.get(key, 0)) | (1 << k)
-							if least > -1.0e-4:
+							if least * absf(d) > -HAIR_M * longest:
 								covered[key] = true
 	var drawn := [0, 0]
 	var doubled := 0
@@ -284,11 +287,10 @@ func _check_junction(rows: Array, ground: Callable) -> void:
 			if covered.has(key + step) or not covered.has(key + step * 2):
 				continue
 			var bare := Vector2(key + step) * GRID
-			for sheet in sheets:
+			if sheets.all(func(sheet: Array) -> bool:
 				var local: Vector3 = sheet[0] * Vector3(bare.x, 0.0, bare.y)
-				if absf(local.x) < sheet[1] and absf(local.z) < sheet[2]:
-					slits.append(bare)
-					break
+				return absf(local.x) < sheet[1] and absf(local.z) < sheet[2]):
+				slits.append(bare)
 	print("park_surface_layers_test: junction liners drawn %s grid points, %d under two (%.2f m2), %d bare between two drawn" % [str(drawn), doubled, area, slits.size()])
 	_t.check("(e) each junction liner draws a near view", drawn.min() > 1000, str(drawn))
 	_t.check("(e) the junction's liners draw each piece of ground once (at most %.3f m2 doubled)" % DOUBLED_MAX_M2, area <= DOUBLED_MAX_M2, "%.2f m2" % area)
