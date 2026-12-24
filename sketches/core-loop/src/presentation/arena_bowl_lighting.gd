@@ -124,7 +124,8 @@ func _fire_sheet(mouth: Node3D) -> MeshInstance3D:
 	burning.albedo_texture = Palette.look_texture("rusted-salvaged-plate-worn", true)
 	var sheet := MeshInstance3D.new()
 	sheet.name = "ThroatFire"
-	sheet.mesh = disc
+	sheet.mesh = ArrayMesh.new()
+	sheet.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, disc.get_mesh_arrays())
 	sheet.material_override = burning
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mouth.add_child(sheet)
