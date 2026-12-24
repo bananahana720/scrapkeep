@@ -20,7 +20,8 @@ function sources() {
 function rows(files) {
   const out = {};
   for (const file of Object.keys(files).filter((name) => /^combat\/roster\w*\.gd$/.test(name))) {
-    for (const [, kind, body] of files[file].matchAll(/^\t"(\w+)": (\{"faction"[\s\S]*?\}),?$/gm)) {
+    for (const [, kind, body] of files[file].matchAll(/^\t"(\w+)": (\{[\s\S]*?\}),?$/gm)) {
+      if (!body.includes('"faction": ')) continue;
       out[kind] = {
         world: Number(/"world": (\d+)/.exec(body)?.[1] ?? -1),
         holds: /"holds": true/.test(body),

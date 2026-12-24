@@ -88,12 +88,15 @@ jobs:
           sparse-checkout: |
             /*
             !/sketches/core-loop/assets/models/
+            /sketches/core-loop/assets/models/**/manifest.json
+            /sketches/core-loop/assets/models/park/anchor_*.glb
             !/sketches/core-loop/assets/audio/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
             !/sketches/core-loop/addons/
+            /sketches/core-loop/addons/**/*.gd
           sparse-checkout-cone-mode: false
           persist-credentials: true
 
@@ -153,6 +156,8 @@ jobs:
           sparse-checkout: |
             /*
             !/sketches/core-loop/assets/models/
+            /sketches/core-loop/assets/models/**/manifest.json
+            /sketches/core-loop/assets/models/park/anchor_*.glb
             !/sketches/core-loop/assets/audio/
             !/sketches/core-loop/assets/park/**/*.bin
             !/sketches/core-loop/assets/sky/
@@ -160,6 +165,7 @@ jobs:
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
             !/sketches/core-loop/addons/
+            /sketches/core-loop/addons/**/*.gd
           sparse-checkout-cone-mode: false
           persist-credentials: false
 

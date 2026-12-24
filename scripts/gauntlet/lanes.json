@@ -269,7 +269,7 @@
         31
       ],
       "highlight_metric": "boss_telegraph",
-      "frozen_sha256": "7422d033f3754a096beb122f0ba0558c9956838480f5e617fb4dd67c9ad24762"
+      "frozen_sha256": "684e6cd2c20836964fda7e9c3231f87886225a7951847511d90806025e05f47f"
     },
     {
       "key": "pois",
@@ -299,8 +299,8 @@
         31
       ],
       "highlight_metric": "station_trade",
-      "frozen_sha256": "acab6b85509a1bacf663440f87abb67ec2be620305d2499ad861fefdce57c34a"
+      "frozen_sha256": "ee0415c662d079a9c007efad97345cb90a8536fe4ce973b518aefe1720551c7c"
     }
   ],
-  "manifest_sha256": "cb00f695ab33cd6f9668b40bb6b29a3af2ecd5d68937d126fad262fb0f4b15eb"
+  "manifest_sha256": "de39f40484e82d1417d01a0ef6ce7445a55ae0503d5ce560b597f56da116a71c"
 }

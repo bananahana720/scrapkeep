@@ -109,7 +109,15 @@ test("a run script the gate lets through takes its own place in the queue", () =
   try {
     mkdirSync(path.join(home, ".local/bin"), { recursive: true });
     const cpuq = path.join(home, ".local/bin/cpuq");
-    writeFileSync(cpuq, '#!/bin/sh\n# --kind)\necho "$@" > "$HOME/ticket"\n');
+    writeFileSync(
+      cpuq,
+      `#!/bin/sh
+# --kind)
+echo "$@" > "$HOME/ticket"
+while [ "$1" != "--" ]; do shift; done
+exec "$2" "$3" "$4" "$5" true
+`,
+    );
     chmodSync(cpuq, 0o755);
     const env = { ...process.env, HOME: home, GODOT_BIN: "/bin/false" };
     for (const key of ["CPUQ_HELD", "CI", "GITHUB_ACTIONS", "NODE_TEST_CONTEXT"]) delete env[key];
