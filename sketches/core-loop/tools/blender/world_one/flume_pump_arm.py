@@ -192,6 +192,26 @@ def _add_shield(p):
         arm = gbeam(p, "hot_steel", (5.40 + x * 0.55, -2.50 + y * 0.55, -0.56),
                     (5.40 + x * 2.52, -2.50 + y * 2.52, -0.56), 0.13, pc.C_PUMP_IRON_DK)
         _paint_arm_iron(p, arm, pc.C_PUMP_IRON_DK)
+    _add_shield_back(p, centre, turn)
+
+
+def _add_shield_back(p, centre, turn):
+    # A player close by sees the back as often as the front. A worn rim, spokes and hub say there too that it is a wheel,
+    # in grey as well. No yellow and no cream: nothing on this side can be hooked.
+    rim = gpipe_shell(p, "hot_steel", [
+        (2.30, -0.10), (2.34, -0.19), (2.58, -0.19), (2.64, -0.09),
+    ], segs=40, loc_g=centre, rot_g=turn, color=pc.C_IRON_WORN)
+    p.paint(rim, "hot_steel", pc.C_IRON_WORN)
+    hub = gpipe_shell(p, "hot_steel", [
+        (0.72, -0.10), (0.64, -0.24), (0.40, -0.30), (0.05, -0.30),
+    ], segs=20, loc_g=centre, rot_g=turn, color=pc.C_IRON_WORN)
+    p.paint(hub, "hot_steel", pc.C_IRON_WORN)
+    for k in range(6):
+        a = math.tau * k / 6.0
+        x, y = math.cos(a), math.sin(a)
+        spoke = gbeam(p, "hot_steel", (5.40 + x * 0.60, -2.50 + y * 0.60, -0.76),
+                      (5.40 + x * 2.36, -2.50 + y * 2.36, -0.76), 0.16, pc.C_IRON_WORN)
+        p.paint(spoke, "hot_steel", pc.C_IRON_WORN)
 
 
 def build():
