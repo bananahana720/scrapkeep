@@ -8,7 +8,8 @@
  "exit": {"kind": "launch", "speed_cruise": 1, "opens": "warden_broken"},
  "arrives": {"kind": "land", "speed_cruise": 0.9, "from": "slag bowl drop"},
  "play_rect": [-460, -760, 810, 1160],
- "far_rooms": false,
+ "far_rooms": true,
+ "wall_stands": true,
  "approach": {"to": "waking_shaft", "smoke": [60, 2200], "far_card": {"at": [180, 1180], "to": "park_sinkhole", "size": [380, 140], "yaw_deg": 180}},
  "district_rows": [
   {"id": "moab_rim_archway", "name": "Moab Rim Archway", "rect": [-460, -760, 810, 490], "grade": "pit_moab_rim"},
@@ -37,7 +38,7 @@
   {"id": "undercut_lip", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-20, -496.4], "y": null, "size": [239, 4.5, 33], "yaw_deg": 0.28, "verb": "bank", "ride_fact": "", "home": "undercut_lamps", "recipe": "", "stamp": "wash", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "undercut_shelf", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-19.1, -492.9], "y": null, "size": [234, 5.4, 30], "yaw_deg": -0.25, "verb": "drop", "ride_fact": "", "home": "undercut_lamps", "recipe": "", "stamp": "channel", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "undercut_bench", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-16.7, -499.4], "y": null, "size": [181, 5.5, 22], "yaw_deg": 0.38, "verb": "drop", "ride_fact": "", "home": "undercut_lamps", "recipe": "", "stamp": "channel", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "undercut_run", "element": "half_pipe", "landform": "open_pit", "society": "mining", "at": [-15.3, -504.4], "y": null, "size": [137, 5.8, 16], "yaw_deg": -0.17, "verb": "pump", "ride_fact": "ride_chute", "home": "undercut_lamps", "recipe": "ore_bin", "edge_kit": "bore_rail", "stamp": "channel", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "undercut_run", "element": "half_pipe", "landform": "open_pit", "society": "mining", "at": [-15.3, -504.4], "y": null, "size": [137, 5.8, 16], "yaw_deg": -0.17, "verb": "pump", "ride_fact": "ride_chute", "home": "undercut_lamps", "recipe": "scatter", "stamp": "channel", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "undercut_scoop", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-13.2, -559.9], "y": null, "size": [68, 4.7, 21], "yaw_deg": -1, "verb": "bank", "ride_fact": "", "home": "undercut_lamps", "recipe": "", "stamp": "bowl", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "undercut_hollow", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-13.6, -478.4], "y": null, "size": [89, 3.7, 22], "yaw_deg": 1.5, "verb": "bank", "ride_fact": "", "home": "undercut_lamps", "recipe": "", "stamp": "bowl", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "pit", "element": "bowl", "landform": "open_pit", "society": "mining", "at": [-60, 77], "y": null, "size": [704, 20, 780], "yaw_deg": 0, "verb": "bank", "ride_fact": "ride_bowl", "home": "", "recipe": "", "stamp": "terrace", "hole": false, "budget": "landform", "routes": ["main", "west_climb", "floor_bowl"], "fragment": "mining_bench_survey"},
@@ -45,13 +46,13 @@
   {"id": "pit_bench_3", "element": "terrace", "landform": "open_pit", "society": "mining", "at": [-25, 146], "y": null, "size": [502, -20, 550], "yaw_deg": 0, "verb": "roll", "ride_fact": "ride_bowl", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "pit_bench_4", "element": "terrace", "landform": "open_pit", "society": "mining", "at": [-7.5, 180.5], "y": null, "size": [401, -20, 435], "yaw_deg": 0, "verb": "roll", "ride_fact": "ride_bowl", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "pit_floor", "element": "terrace", "landform": "open_pit", "society": "mining", "at": [0, 215], "y": null, "size": [300, -20, 302], "yaw_deg": 0, "verb": "roll", "ride_fact": "ride_bowl", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "haul_road_west_1", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-412.5, -80], "y": null, "size": [140, -20, 40], "yaw_deg": 180, "verb": "cast", "ride_fact": "ride_chute", "home": "", "recipe": "ore_bin", "edge_kit": "bore_rail", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_top_cut"},
+  {"id": "haul_road_west_1", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-412.5, -80], "y": null, "size": [140, -20, 40], "yaw_deg": 180, "verb": "cast", "ride_fact": "ride_chute", "home": "", "recipe": "scatter", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_top_cut"},
   {"id": "west_drift_1", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-384, -24], "y": null, "size": [18, -20, 46], "yaw_deg": 90, "verb": "cast", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_drift_chalk"},
-  {"id": "haul_road_west_2", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-337.5, 80], "y": null, "size": [140, -20, 40], "yaw_deg": 180, "verb": "cast", "ride_fact": "ride_chute", "home": "powder_cut_lamps", "recipe": "ore_bin", "edge_kit": "bore_rail", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_powder_cut"},
+  {"id": "haul_road_west_2", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-337.5, 80], "y": null, "size": [140, -20, 40], "yaw_deg": 180, "verb": "cast", "ride_fact": "ride_chute", "home": "powder_cut_lamps", "recipe": "scatter", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_powder_cut"},
   {"id": "west_drift_2", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-309, 136], "y": null, "size": [16, -20, 46], "yaw_deg": 90, "verb": "cast", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": ""},
-  {"id": "haul_road_west_3", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-262.5, 240], "y": null, "size": [140, -20, 40], "yaw_deg": 180, "verb": "cast", "ride_fact": "ride_chute", "home": "barge_cut_burrowers", "recipe": "ore_bin", "edge_kit": "bore_rail", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_adit_docket"},
+  {"id": "haul_road_west_3", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-262.5, 240], "y": null, "size": [140, -20, 40], "yaw_deg": 180, "verb": "cast", "ride_fact": "ride_chute", "home": "barge_cut_burrowers", "recipe": "scatter", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_adit_docket"},
   {"id": "west_drift_3", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-234, 292], "y": null, "size": [18, -20, 50], "yaw_deg": 90, "verb": "cast", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": ""},
-  {"id": "haul_road_west_4", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-187.5, 240], "y": null, "size": [140, -20, 40], "yaw_deg": 0, "verb": "cast", "ride_fact": "ride_chute", "home": "", "recipe": "ore_bin", "edge_kit": "bore_rail", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_collar_cut"},
+  {"id": "haul_road_west_4", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-187.5, 240], "y": null, "size": [140, -20, 40], "yaw_deg": 0, "verb": "cast", "ride_fact": "ride_chute", "home": "", "recipe": "scatter", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_collar_cut"},
   {"id": "west_drift_4", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-159, 184], "y": null, "size": [16, -20, 46], "yaw_deg": 90, "verb": "cast", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": ""},
   {"id": "haul_road_west_5", "element": "flow_line", "landform": "open_pit", "society": "mining", "at": [-95, 200], "y": null, "size": [103, 0.1, 24], "yaw_deg": 60.9, "verb": "roll", "ride_fact": "ride_chute", "home": "", "recipe": "", "stamp": "", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_haul_grade"},
   {"id": "conveyor_head_ramp", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-262.5, -68], "y": null, "size": [20, 3.4, 8], "yaw_deg": 180, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "talus_ramp", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
@@ -180,7 +181,7 @@
   {"id": "dust_devils", "kind": "dust_squall", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 6, "live_s": 30, "gap_s": 90, "fog": {"density": 0.006, "color": "#c9a36b"}, "sky": "dust", "sound": "dust_hiss", "event_odds": {"bench3_drill_barge": 1.5}, "handling": "none"}
  ],
  "activity_rows": [
-  {"id": "cache_lip", "activity": "cracked_cache", "site": "pit", "at": [-235, -245], "pack": [], "pay": {"rarities": ["rare"]}},
+  {"id": "cache_lip", "activity": "cracked_cache", "site": "pit", "at": [240, 112], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "switchback_camp_site", "activity": "enemy_camp", "site": "switchback_camp", "at": [180, -160], "pack": ["burrower", "burrower", "drill_crew"], "pay": {"named": "rivet_plating"}},
   {"id": "bench3_altar", "activity": "ambush_altar", "site": "pit", "at": [-205, -20], "pack": ["drill_crew", "lamp_swarm", "drill_crew"], "pay": {"rarities": ["common", "rare"]}},
   {"id": "moab_rim_relay", "activity": "hold_the_relay", "site": "pit", "at": [130, -240], "pack": [], "pay": {"rarities": ["common", "rare"]}},
@@ -848,10 +849,9 @@
   {"id": "moab_bin_3", "kind": "ore_bin", "at": [178, -50], "yaw_deg": 0},
   {"id": "moab_bin_4", "kind": "ore_bin", "at": [196, -50], "yaw_deg": 0, "falls_on": "chute_jaws"},
   {"id": "moab_brow", "kind": "shored_brow", "at": [-112, -6], "yaw_deg": 0},
-  {"id": "moab_rick_1", "kind": "log_rick", "at": [10, -150], "yaw_deg": 0},
-  {"id": "moab_rick_2", "kind": "log_rick", "at": [15.5, -150.5], "yaw_deg": 20, "roll_m": 50},
-  {"id": "moab_rick_3", "kind": "log_rick", "at": [22.5, -151.5], "yaw_deg": -8, "roll_m": 50},
-  {"id": "moab_rick_4", "kind": "log_rick", "at": [28, -150], "yaw_deg": 0},
-  {"id": "moab_rick_5", "kind": "log_rick", "at": [35.5, -151], "yaw_deg": -17, "roll_m": 50}
+  {"id": "moab_rick_1", "kind": "log_rick", "at": [11, -151], "yaw_deg": 5},
+  {"id": "moab_rick_2", "kind": "log_rick", "at": [15.6, -149.4], "yaw_deg": 11, "roll_m": 50},
+  {"id": "moab_rick_3", "kind": "log_rick", "at": [27.5, -156.5], "yaw_deg": -34, "roll_m": 50},
+  {"id": "moab_rick_5", "kind": "log_rick", "at": [38.5, -134], "yaw_deg": 24, "roll_m": 50}
  ]
 }

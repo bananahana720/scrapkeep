@@ -138,14 +138,14 @@ static func look_texture(id: String, neutral := false) -> Texture2D:
 	if _look_textures.has(key):
 		return _look_textures[key]
 	var source := load("res://assets/textures/%s.webp" % id) as Texture2D
-	if source == null:
+	if not is_instance_valid(source):
 		push_warning("palette: missing look texture " + id)
 		return painted_texture(128)
 	if not neutral:
 		_look_textures[key] = source
 		return source
 	var raw := source.get_image()
-	if raw == null:
+	if not is_instance_valid(raw):
 		push_warning("palette: unreadable look texture " + id)
 		return painted_texture(128)
 	# The headless renderer can return the source texture's backing image.
@@ -196,7 +196,7 @@ static func slot_material(role: String) -> Material:
 		push_warning("palette: unknown material slot " + role)
 		return null
 	var mat: Material
-	match row.kind:
+	match String(row.kind):
 		"resource":
 			mat = load(row.path) as Material
 		"standard":
@@ -206,12 +206,12 @@ static func slot_material(role: String) -> Material:
 			shader_mat.shader = load(row.shader) as Shader
 			for key in row.params:
 				shader_mat.set_shader_parameter(key, _slot_value(row.params[key]))
-			if row.triplanar_scale > 0.0:
+			if float(row.triplanar_scale) > 0.0:
 				shader_mat.set_shader_parameter("strata_metres", row.triplanar_scale)
 			for key in row.textures:
 				shader_mat.set_shader_parameter(key, look_texture(row.textures[key]))
 			mat = shader_mat
-	if mat != null:
+	if is_instance_valid(mat):
 		mat.resource_name = role
 	_slot_materials[role] = mat
 	return mat
@@ -227,7 +227,7 @@ static func _standard_slot(row: Dictionary) -> StandardMaterial3D:
 			mat.set_meta("greybox_checker", true)
 		mat.albedo_texture = stripe_texture(_slot_value(params.stripe_a), _slot_value(params.stripe_b))
 		mat.uv1_triplanar = true
-		mat.uv1_scale = Vector3.ONE / row.triplanar_scale
+		mat.uv1_scale = Vector3.ONE / float(row.triplanar_scale)
 	else:
 		mat.albedo_color = _slot_value(params.albedo)
 	return mat
@@ -296,10 +296,10 @@ static func striped(a: Color, b: Color) -> StandardMaterial3D:
 
 static func stripe_texture(a: Color, b: Color, size := 64) -> ImageTexture:
 	var image := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
-	var band := size / 4
+	var band := size >> 2
 	for y in size:
 		for x in size:
-			image.set_pixel(x, y, a if ((x + y) / band) % 2 == 0 else b)
+			image.set_pixel(x, y, a if (floori(float(x + y) / band) & 1) == 0 else b)
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
@@ -465,7 +465,7 @@ static func hdri_sky() -> Sky:
 static func time_sky_material(panorama: Texture2D) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = TIME_SKY
-	material.set_shader_parameter("strata", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
+	material.set_shader_parameter("bank_strata", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
 	material.set_shader_parameter("panorama", panorama)
 	return material
 

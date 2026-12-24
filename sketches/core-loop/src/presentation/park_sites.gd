@@ -23,7 +23,7 @@ func _init(park_map, ground_at: Callable, stage: int) -> void:
 			if cage.has(part[0]):
 				_keepouts.append({"what": part[1], "points": PackedVector2Array([cage[part[0]]]), "radius": CAGE_CLEAR, "ride": false})
 	for row in map.park["park_rows"]:
-		if row["element"] != "ground" and (String(row["stamp"]).is_empty() or maxf(float(row["size"][0]), float(row["size"][2])) <= STAMP_KEEP_M):
+		if String(row["element"]) != "ground" and (String(row["stamp"]).is_empty() or maxf(float(row["size"][0]), float(row["size"][2])) <= STAMP_KEEP_M):
 			_bucket(row)
 	_bucket(map.park["landmark"])
 

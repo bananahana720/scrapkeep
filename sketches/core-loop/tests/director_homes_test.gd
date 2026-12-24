@@ -6,6 +6,9 @@ const EventDirector := preload("res://src/world/event_director.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
 const CLEARANCE := EventDirector.PARK_CORRIDOR_M
+# The director passes over a home, and a spot in it, further than HOLD_M from the ball; the margin keeps a whole
+# group standing at the home inside that.
+const HOME_REACH_M := Director.HOLD_M - 20.0
 
 var _game
 var _graph
@@ -234,10 +237,12 @@ func _place_ball() -> void:
 
 func _window_ball(site: Dictionary) -> Vector2:
 	var home_d: float = _graph.d_landmark(_at(site))
+	var aim: Vector3 = _game.ctx.heading()
 	for n in _graph.px.size():
 		var p := Vector2(_graph.px[n], _graph.pz[n])
 		var ahead: float = _graph.d_landmark_node(n) - home_d
-		if ahead >= 120.0 and ahead <= 180.0 and p.distance_to(_at(site)) < 200.0:
+		if ahead >= 120.0 and ahead <= 180.0 and p.distance_to(_at(site)) < HOME_REACH_M \
+				and Director.facing(Vector2(aim.x, aim.z), _at(site) - p, Director.HOME_CONE):
 			return p
 	return Vector2.INF
 
