@@ -1,0 +1,109 @@
+extends Node
+
+# Shows a newcomer the park before its Warden: tells the flow where the goal lamp stands. core/park_first.gd chooses;
+# this module knows what a park has to offer and how far away it is.
+
+const ParkFirst := preload("res://src/core/park_first.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
+const Activities := preload("res://src/world/activities.gd")
+
+# The activity sites a ball can use without stopping.
+const SITES := ["enemy_camp", "elite_arena", "cracked_cache", "hauler_bounty"]
+
+var ctx
+var _choice: ParkFirst
+var _graph
+
+
+func setup(ctx_ref) -> void:
+	ctx = ctx_ref
+	name = "ParkLead"
+	ctx.events.stage_entered.connect(_on_stage_entered)
+
+
+# {"kind", "at", "site"} of the thing the lamp shows before the Warden, or {} when the Warden has it.
+# `site` is null for what is no activity.
+func leading() -> Dictionary:
+	return _choice.leading() if _choice != null and _asks() else {}
+
+
+func _on_stage_entered(stage: int, _retry := false) -> void:
+	_choice = null
+	_graph = null
+	ctx.flow.lead_to(Vector3.INF)
+	var map_id := String(ctx.stages.of(stage).get("map", ""))
+	var row := LockRows.park_first(map_id)
+	if row.is_empty():
+		return
+	_graph = Activities.shared_graph(Activities.graph_path(map_id))
+	if _graph != null:
+		_choice = ParkFirst.new(row)
+
+
+func _physics_process(delta: float) -> void:
+	if _choice == null or not _choice.due(delta):
+		return
+	if not _asks():
+		ctx.flow.lead_to(Vector3.INF)
+		return
+	var ball: Vector3 = ctx.player.shown_position()
+	var from: float = _graph.d_spawn(_ground(ball))
+	var left: float = _graph.d_landmark(_ground(ball))
+	if is_finite(left):
+		var warden: Vector3 = ctx.flow.warden.global_position
+		_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "left": left,
+			"warden_m": ball.distance_to(warden), "fight": _fight_on()}, _offers(ball, from, left, warden))
+	ctx.flow.lead_to(_aim())
+
+
+# Whether there is a Warden to show something before, in a park that stands complete.
+func _asks() -> bool:
+	var world = ctx.root.world
+	return ctx.flow.state == ctx.flow.STAGE and ctx.flow.sealed and is_instance_valid(ctx.flow.warden) \
+		and not ctx.flow.warden_held() and world != null and world.activities != null and world.activities.is_built()
+
+
+# The one place that says a fight is running.
+func _fight_on() -> bool:
+	return ctx.flow.big_fight_on() or (ctx.flow.gate != null and ctx.flow.gate.lock_active())
+
+
+# Where rock stands in between, the park's own stop on the way comes first.
+func _aim() -> Vector3:
+	var lead := _choice.leading()
+	if lead.is_empty():
+		return Vector3.INF
+	var stop: Vector3 = ctx.flow.way_stop()
+	return Vector3.INF if stop.is_finite() and _graph.d_landmark(_ground(stop)) > lead.left else lead.at
+
+
+func _offers(ball: Vector3, from: float, left: float, warden: Vector3) -> Array:
+	var world = ctx.root.world
+	var out := []
+	for site in world.activities.on_offer():
+		if site.id not in SITES or site.failed or site.has_meta("room") or site.has_meta("door"):
+			continue
+		if site.id == "hauler_bounty" and (not is_instance_valid(site.brute) or site.brute.is_dead()):
+			continue
+		out.append(_offer(site.id, site.get_instance_id(), site.global_position, site))
+	for cage in world.rescue.waiting():
+		out.append(_offer("cage", cage.quest, cage.at))
+	for guard in world.guards():
+		var at: Vector3 = guard.offer_at()
+		if at.is_finite():
+			out.append(_offer("guard", guard.name, at))
+	for offer in out:
+		var there := _ground(offer.at)
+		offer.left = _graph.d_landmark(there)
+		var gone: float = absf(_graph.d_spawn(there) - from)
+		offer.road = maxf(ball.distance_to(offer.at), maxf(absf(offer.left - left), gone if is_finite(gone) else 0.0))
+		offer.warden_m = warden.distance_to(offer.at)
+	return out
+
+
+static func _offer(kind: String, key: Variant, at: Vector3, site: Variant = null) -> Dictionary:
+	return {"kind": kind, "key": "%s:%s" % [kind, key], "at": at, "site": site}
+
+
+static func _ground(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)

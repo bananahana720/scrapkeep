@@ -86,6 +86,7 @@ var _warden_at := Vector3.ZERO
 var _held := false
 var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
+var _lead_at := Vector3.INF
 var _seen_s := 0.0
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
@@ -1387,13 +1388,26 @@ func _place_ball(at: Vector3, velocity: Vector3, heading: Vector3, keep_aim := f
 		ctx.camera.snap(heading)
 
 
-# The next place to roll to on the way to the Warden. INF when the Warden itself is the goal.
+# Where the goal lamp stands instead of on the Warden: what the park shows first, else the next stop on the way.
+# INF when the Warden itself is the goal.
 func goal_stop() -> Vector3:
-	return _stop_at if sealed and not _engaged else Vector3.INF
+	if not sealed or _engaged:
+		return Vector3.INF
+	return _lead_at if _lead_at.is_finite() else _stop_at
 
 
 func goal_stop_mast() -> bool:
-	return _stops.wants_mast()
+	return not _lead_at.is_finite() and _stops.wants_mast()
+
+
+# The next place to roll to where rock stands before the Warden, whatever the lamp shows. INF when there is none.
+func way_stop() -> Vector3:
+	return _stop_at
+
+
+# The lamp shows this place before the Warden. INF gives it back.
+func lead_to(at: Vector3) -> void:
+	_lead_at = at
 
 
 func _show_stop() -> void:
