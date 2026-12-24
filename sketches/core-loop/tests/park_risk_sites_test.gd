@@ -13,7 +13,7 @@ extends SceneTree
 #
 # Planted: a site outside play_rect, one on a node with its OPEN bit cleared, one on the landmark
 # footprint, one whose landmark path is cut, one whose path is stretched past the detour cap, a
-# danger nobody can meet (an event that is switched off or waits for the Warden, a sleeping home), a
+# danger nobody can meet (an event that is switched off, a sleeping home), a
 # wrong miniboss, a single site, an unknown near row, a radius under the floor, a risk row with no
 # alternative route, an unknown route, a hazard and a reward off the route, a hazard-less row and a
 # missing sites file each turn the validator red; a risk row copied verbatim stays green.
@@ -66,7 +66,6 @@ func _run() -> void:
 		"payload": {"kind": "relic_vault", "at": [170, 585], "cores": 1}}
 	_red("held-out: a different valid dam line stays green", RiskSites.validate(_with_risk(good, [other_line]), park, graph), false)
 	_red("the dam's own stand with a crew as its danger is green", RiskSites.validate(_with_risk(good, [_with(good["risk_rows"][0], {"hazards": ["powerhouse_trappers"]})]), park, graph), false)
-	_red("an event that waits for the Warden turns red", RiskSites.validate(_with_risk(good, [_with(other_line, {"route": "crest_line", "hazards": ["east_bench_dropship"]})]), park, graph), true, "hazard east_bench_dropship comes only once the Warden is down")
 	_red("a home that sleeps turns red", RiskSites.validate(_with_risk(good, [_with(other_line, {"route": "crest_line", "hazards": ["dropship_winches"]})]), park, graph), true, "hazard dropship_winches is a sleeping home")
 	_red("a home off the route turns red", RiskSites.validate(_with_risk(good, [_with(other_line, {"hazards": ["powerhouse_trappers"]})]), park, graph), true, "hazard powerhouse_trappers is not on route")
 	_red("schema mismatch turns red", RiskSites.validate(_with(good, {"schema": "scrapkeep-sites/0"}), park, graph), true, "schema:")

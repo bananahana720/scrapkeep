@@ -11,6 +11,7 @@ const Warden := preload("res://src/combat/warden.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Director := preload("res://src/world/director.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
+const RunTier := preload("res://src/core/run_tier.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const PRESSURE_ZERO := ["pack.lead_by_stage", "pack.crew_extra_by_stage", "pack.flank_by_stage", "ground.churn_by_stage", "hazard.boil_by_stage"]
 # Dials whose default is tuned for world 1 by wave 37 (ruling cu), one line a unit; each value is pinned in _rules.
@@ -28,6 +29,7 @@ const W37_TUNED := [
 	"mobs.interval_scale_by_stage",  # W1-31: the flume's crowd comes sooner
 ]
 const T := preload("res://tests/support/t.gd")
+const MIND_BLOW_MOST := 0.35
 
 # The difficulty dials (src/core/challenge_dials.gd): defaults, parsing, the 0.6 s tell floor, damage
 # and combo on the real Waking and Mind. The byte-identity proof for default dials is
@@ -59,14 +61,32 @@ func _raw_identity() -> float:
 	return v
 
 
+# The Mind hits harder from phase to phase. Full health is what a player usually has in its world.
+# An armoured ball never loses more than about a third of it to one blow, on the hardest run too; on a first run neither
+# does a ball without armour.
+func _mind_damage() -> void:
+	_t.eq("the Mind's blows grow from phase to phase", ChallengeDials.value("mind.damage_by_phase"), [1.0, 1.125, 1.5, 1.5])
+	var worst := 0.0
+	var bare := 0.0
+	for phase in range(1, 5):
+		var blow := DamageRule.BIG_HIT_SHARE * ChallengeDials.damage("mind", 1.0, phase)
+		bare = maxf(bare, blow)
+		for tier: int in RunTier.LADDER:
+			var harder := float(RunTier.LADDER[tier].get("mind.damage_mult", 1.0))
+			worst = maxf(worst, blow * harder * (1.0 - DamageRule.ARMOUR_SHARE))
+	_t.check("no blow of the Mind takes more than 35 % of an armoured ball's health", worst <= MIND_BLOW_MOST, "%.1f %%" % (worst * 100.0))
+	_t.check("nor of a ball without armour on a first run", bare <= MIND_BLOW_MOST, "%.1f %%" % (bare * 100.0))
+
+
 func _rules() -> void:
 	_t.eq("no override: describe is empty", ChallengeDials.describe(), {})
 	for key in ChallengeDials.DEFAULTS:
 		if not ChallengeDials.value(key) == ChallengeDials.DEFAULTS[key]:
 			_t.check("default " + key, false)
 	_t.eq("default damage_by_phase", ChallengeDials.value("waking.damage_by_phase"), ChallengeDials.ONES4)
-	_t.near("default damage is the base: the damage rule sizes the hit", ChallengeDials.damage("mind", 10.0, 2), 10.0, 1e-6)
-	# Brindle's periods ship tuned (Spillway PR, W46-S1); its damage, and every other key, is identity.
+	_t.near("default damage is the base: the damage rule sizes the hit", ChallengeDials.damage("waking", 10.0, 2), 10.0, 1e-6)
+	_mind_damage()
+	# Brindle's periods ship tuned (Spillway PR, W46-S1); its damage, and every other key but the Mind's damage, is identity.
 	_t.eq("brindle tuned period_by_phase", ChallengeDials.value("brindle.period_by_phase"), [0.6, 0.35, 0.5, 1.0])
 	_t.eq("brindle damage_by_phase is identity", ChallengeDials.value("brindle.damage_by_phase"), ChallengeDials.ONES4)
 	_t.near("tuned Requisition period", ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1), Rules.CRANE_PERIOD * 0.6, 1e-6)
@@ -81,7 +101,7 @@ func _rules() -> void:
 		# The tuned lists, and the fight-phase follow-up counts (a count, not a multiplier; Andrew's
 		# 23 Oct phase ruling sets them, fight_phases.gd).
 		# The silt boils ship on world 1 (pack pressure E, 24 Oct); W46-S1 raises the world 1 lead defaults.
-		if key in ["brindle.period_by_phase", "brindle.follow_ups_by_phase", "waking.period_by_phase", "mind.period_by_phase", "hazard.boil_by_stage", "pack.lead_by_stage", "pack.lead_cruise_by_stage"]:
+		if key in ["brindle.period_by_phase", "brindle.follow_ups_by_phase", "waking.period_by_phase", "mind.period_by_phase", "mind.damage_by_phase", "hazard.boil_by_stage", "pack.lead_by_stage", "pack.lead_cruise_by_stage"]:
 			continue
 		# World 1's hazards hit enemies too (W44, PR 1123), an on/off flag pinned below.
 		if key == "hazard.hits_enemies_by_stage":

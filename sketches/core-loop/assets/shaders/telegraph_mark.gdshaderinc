@@ -109,8 +109,23 @@ float seen_from_above(vec3 eye_at, vec3 up) {
 	return smoothstep(-0.10, -0.02, facing / max(length(side), 1.0e-9));
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
+// A shot's flight dashes hang in the air, so they also open behind the ball, where its glass would show them on it.
+float off_the_ball(vec3 eye_at, mat4 view) {
+	vec3 ball = (view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	if (horde_sight_ball.w <= 0.0 || ball.z >= -0.1) {
+		return 1.0;
+	}
+	float off = length(eye_at.xy * (ball.z / min(eye_at.z, -0.01)) - ball.xy);
+	return smoothstep(horde_sight_ball.w * 1.15, horde_sight_ball.w * 1.45, off);
+}
+
 void fragment() {
 	float above = drive <= 2 && is_fence < 0.5 ? seen_from_above(VERTEX, VIEW_MATRIX[1].xyz) : 1.0;
+	if (drive == 3) {
+		above = off_the_ball(VERTEX, VIEW_MATRIX);
+	}
 	float lead = 0.0;
 	float back_ink = 0.0;
 	if (drive == 1) {
@@ -193,7 +208,8 @@ void fragment() {
 		col = mix(col, min(col * 1.18, vec3(1.0)), rail_lift * 0.4);
 	}
 	ALBEDO = col;
-	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX));
+	// Paint on a ramp between the eye and the ball opens round the ball, as the ramp does.
+	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_coverage(VERTEX, VIEW_MATRIX);
 	if (lens_fade <= 0.002) {
 		discard;
 	}

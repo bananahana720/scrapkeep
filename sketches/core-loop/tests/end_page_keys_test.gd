@@ -112,8 +112,7 @@ func _run() -> void:
 		_press(key)
 	_t.eq("K2 nothing lies over the way to Camp", _where(), "camp")
 	_t.check("K3 the gate is shut while Camp is not there", _game.key_gate.holding())
-	while not _game.camp_hub.build_a_little():
-		pass
+	_game.camp_hub.ensure_built()
 	_game.staged_boot_override = false
 	_game.screens.toggle_camp()
 	_t.check("K3 and open when it stands", not _game.key_gate.holding() and _game.screens.walk_live())

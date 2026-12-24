@@ -47,6 +47,7 @@ import {
 } from "./lib.mjs";
 import { checkImportStamp, REIMPORT_HINT } from "../import-stamp.mjs";
 import { pool, runProcess as runGodotProc, stateEnv } from "./proc.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "../lib/run-state.mjs";
 
 const root = REPO_ROOT;
 const godot = configuredGodotBin();
@@ -112,6 +113,7 @@ for (const arg of process.argv.slice(2)) {
   else if (k === "strict") opts.strict = true;
   else if (k === "stale-import-ok") opts.staleImportOk = true;
   else if (k === "early-stop") opts.earlyStop = true;
+  else if (arg === KEEP_SWITCH) continue;
   else die("unknown option " + arg);
 }
 
@@ -208,6 +210,7 @@ async function buildLibrary() {
     const out = path.join(dir, "raw", name);
     mkdirSync(out, { recursive: true });
     log("start " + name);
+    claimState(path.join(out, "state"));
     const p = await runProcess(
       [
         "--headless",
@@ -234,6 +237,7 @@ async function buildLibrary() {
       },
     );
     const row = parseNdjson(read(path.join(out, "bots.ndjson"))).at(-1);
+    settleState(path.join(out, "state"), { ok: !p.timedOut && p.exit === 0, text: p.text });
     let stages = 0;
     for (let n = 1; n <= 6; n++) {
       const src = path.join(out, `entrance-s${n}.json`);
@@ -420,11 +424,13 @@ async function runTable() {
     const dir = path.join(outDir, "jobs", job.id + (attempt > 1 ? "-rerun" : ""));
     const out = path.join(dir, "out");
     mkdirSync(out, { recursive: true });
+    claimState(path.join(dir, "state"));
     const p = await runProcess(botArgs(job, out), {
       env: stateEnv(path.join(dir, "state")),
       timeout: KIND_TIMEOUT_MS,
       logFile: path.join(dir, "log.txt"),
     });
+    settleState(path.join(dir, "state"), { ok: !p.timedOut && p.exit === 0, text: p.text });
     const row = parseNdjson(read(path.join(out, "bots.ndjson"))).at(-1) ?? null;
     const qaFile = path.join(out, `qa-${job.seed}.ndjson`);
     return {

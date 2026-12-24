@@ -28,6 +28,7 @@ const MATERIALS := {
 	"copper": ["w3_cast_bronze", 1.2, Color(1.52, 1.40, 1.52), 0.55, 0.7],
 	"brass": ["w3_cast_bronze", 1.2, Color(1.1, 0.95, 0.70), 0.8, 0.8],
 }
+const CARRIED_TINT := {"worn": Vector3(1.35, 1.45, 1.5), "iron": Vector3(0.30, 0.31, 0.34), "brass": Vector3(1.9, 1.75, 0.62)}
 const GLOW := {"bulb": [Color("ffb45e"), 14.0], "lamp": [Color("ffe0ae"), 16.0], "dish": [Color("ffa045"), 1.5], "window": [Color("ff8a34"), 1.15], "ember": [Color("ff5a1c"), 3.0]}
 
 static var _cache := {}
@@ -58,15 +59,27 @@ static func polished(key: String) -> Material:
 	return _cache[name]
 
 
+# The same rubbed metal for what hangs on the ball, where the world's own paint would open up. Its colours keep away from
+# the red ground it is seen against: steel is grey, brass is yellow.
+static func carried(key: String) -> Material:
+	var name := "carried_" + key
+	if not _cache.has(name):
+		var made := polished(key).duplicate() as ShaderMaterial
+		made.set_shader_parameter("carried", true)
+		made.set_shader_parameter("tint", CARRIED_TINT.get(key, made.get_shader_parameter("tint")))
+		_cache[name] = made
+	return _cache[name]
+
+
 # Gives a model its surfaces: a slot named camp_iron gets "iron", and so on. Other slots keep their own. `clean`: the
-# metals among them are rubbed bright, a lamp shines as ever.
-static func dress(model: Node, clean := false) -> void:
+# metals among them are rubbed bright, a lamp shines as ever. `on_ball`: so they are, and nothing opens in them.
+static func dress(model: Node, clean := false, on_ball := false) -> void:
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in view.mesh.get_surface_count():
 			var own := view.mesh.surface_get_material(i)
 			var key := String(own.resource_name).trim_prefix("camp_") if own != null else ""
 			if own != null and own.resource_name.begins_with("camp_") and (MATERIALS.has(key) or GLOW.has(key)):
-				view.set_surface_override_material(i, polished(key) if clean and MATERIALS.has(key) else material(key))
+				view.set_surface_override_material(i, material(key) if not MATERIALS.has(key) else carried(key) if on_ball else polished(key) if clean else material(key))
 
 
 static func _glowing(row: Array) -> Material:

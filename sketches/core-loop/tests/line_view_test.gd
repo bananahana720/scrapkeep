@@ -475,6 +475,34 @@ func _transients(view, player) -> void:
 	for i in 30:
 		view.step(FRAME)
 	_t.check("the next empty throw is the short one again", not view.cable.visible)
+	player.kit.empty_way = Vector3.RIGHT
+	player.kit.empty_reach = 20.0
+	var there: Vector3 = player.shown_position() + Vector3.FORWARD * 40.0
+	for case in [[true, false], [false, false], [true, true], [false, true]]:
+		var sent: bool = case[0]
+		# Pressed again while a throw of the other kind is still out.
+		if case[1]:
+			player.kit.empty_age = 0.0
+			if not sent:
+				view.throw_to(there, 0.36)
+			while player.kit.empty_age < 0.1:
+				view.step(FRAME)
+				player.kit.empty_age += FRAME
+		player.kit.empty_age = 0.0
+		if sent:
+			view.throw_to(there, 0.36)
+		var end := Vector3.ZERO
+		while player.kit.empty_age < Tuning.EMPTY_THROW_S:
+			view.step(FRAME)
+			player.kit.empty_age += FRAME
+			var out: Vector3 = view.cable_tip - player.shown_position()
+			end = out if out.length() > end.length() else end
+		var home: float = view.cable_tip.distance_to(player.shown_position())
+		player.kit.empty_age = -1.0
+		view.step(FRAME)
+		var way := Vector3.FORWARD * 40.0 if sent else Vector3.RIGHT * 20.0
+		_t.check("a hook that is out flies where it is sent and comes home, the next one where it was thrown",
+			end.distance_to(way) < 2.5 and home < 5.0 and not view.cable.visible, "sent %s, one still out %s: out to %s, home to %.1f m" % [sent, case[1], end, home])
 	player.events.line_state_changed.emit("broke", null, Vector3(4.0, 0.0, 0.0), "out_of_reach")
 	view.step(FRAME)
 	var pieces: int = view.cable.mesh.get_surface_count()
