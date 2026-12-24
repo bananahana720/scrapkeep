@@ -1822,11 +1822,11 @@ func _brake_charge(h, clear := false) -> void:
 
 func _charge_hit(h, ball: Vector3) -> void:
 	if not _marked_hit("brindle_charge"):
-		# Another blow came just before and he may not hurt the ball again so soon. He has it all the same.
-		if ctx.flow.in_play() and not ctx.run.shielded():
-			_charge["off"] = true
-			ship.hull.add_collision_exception_with(ctx.player.body())
-			_ghost_until = clock + Rules.CHARGE_GRACE
+		if ctx.flow.in_play():
+			# Another blow came just before and he may not hurt the ball again so soon. He has it all the same.
+			# A shielded ball he has not got, and his hull goes over it: a solid one takes it along through the wall.
+			_charge["off"] = not ctx.run.shielded()
+			_let_ball_through()
 		return
 	if not ctx.flow.in_play():
 		return
@@ -1834,10 +1834,16 @@ func _charge_hit(h, ball: Vector3) -> void:
 	_charge["off"] = true
 	if ctx.calm:
 		return
-	ship.hull.add_collision_exception_with(ctx.player.body())
+	_let_ball_through()
+	_throw_aside(h, ball)
+
+
+# The physics counts every time it is told, and _step_ghost takes it back once.
+func _let_ball_through() -> void:
+	if _ghost_until < 0.0:
+		ship.hull.add_collision_exception_with(ctx.player.body())
 	ship.follow_shoved_rider(ctx.player.body())
 	_ghost_until = clock + Rules.CHARGE_GRACE
-	_throw_aside(h, ball)
 
 
 func _throw_aside(h, ball: Vector3) -> void:

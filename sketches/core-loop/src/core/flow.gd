@@ -1577,7 +1577,8 @@ func physics_step(delta: float) -> void:
 			_prewarm_next_stage_events()
 		_victory_left -= delta
 		play_out = maxf(0.0, play_out - delta)
-		if roams():
+		# The ball still rolls while the win is told, so it can still go over the edge. The ending has no floor to go back to.
+		if not is_instance_valid(lap) and (roams() or not ctx.player.in_set_piece()):
 			_rescue_in_arena(ctx.player.ball_position())
 		if _victory_left <= 0.0 and not roams() and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
 			_advance_from(ctx.run.stage)
