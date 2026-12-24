@@ -308,7 +308,7 @@ const NOT_ACT := [
 		"facts": ["WORLD_ROWS:hoist_ore", "WORLD_ROWS:pig_struck", "WORLD_ROWS:surge_burst", "WORLD_ROWS:rake_load_landed", "WORLD_ROWS:tank_burst"]},
 	{"why": "the hoist answers the player's own blow: skip, cage, ropes and props move or fly apart as it sounds", "traced": true,
 		"facts": ["WORLD_ROWS:hoist_struck", "WORLD_ROWS:hoist_level", "WORLD_ROWS:hoist_snap", "WORLD_ROWS:hoist_prop_crack", "WORLD_ROWS:hoist_prop_out",
-			"WORLD_ROWS:hoist_miss"]},
+			"WORLD_ROWS:hoist_miss", "WORLD_ROWS:hoist_weak", "WORLD_ROWS:hoist_tap"]},
 	{"why": "the player's own ram goes through a machine: the bow wave spreads around it in the same call, combat.gd _on_ran_through", "traced": true,
 		"facts": ["site:weapons.gd:top:bat_return_clang"]},
 	{"why": "the player's own blow on the Mind, turned aside or taken, or a piece of its room they broke or pulled down", "traced": true,
