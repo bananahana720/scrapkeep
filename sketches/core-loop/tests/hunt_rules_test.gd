@@ -22,7 +22,7 @@ const T := preload("res://tests/support/t.gd")
 # on one rack of the park; a rack sold out stays so, the last hook keeps its repair or cell, Continue
 # hangs it again, and when the pair closes the part it stood in for comes back. A rack changes only
 # while the ball is far off, and never a piece that still swings. The gift may offer a first half and
-# never the missing one, and what hangs there stays. The other trick of the pair's maker still
+# never the missing one, and what hangs there stays and is what one gets, a second gift rack or not. The other trick of the pair's maker still
 # wakes on any two of its parts, but not on just the pair.
 # Planted: with the guard already met the same rolls do deal the missing half.
 # smoke: timeout=240s
@@ -336,6 +336,13 @@ func _gift() -> void:
 	_run.add_part(_second, "test")
 	_far(standing)
 	_t.eq("a gift that hangs already stays as it is", _ids(standing), [_first, "cogs", "core"])
+	var second = _build.racks.hang_gift(standing.global_position + Vector3(40.0, 0.0, 0.0), Vector3.BACK, 1)
+	_t.check("a second gift rack, hung after the other half was found, does without the missing one",
+		not _first in _ids(second) and _ids(second).size() == 3 and _ids(standing)[0] == _first, "%s beside %s" % [_ids(second), _ids(standing)])
+	Util.ram_hook(_game, standing.hooks[0])
+	_t.eq("the first rack still gives what hangs on it", [_run.start_pick["taken"], _run.part_count(_first)], [_first, 1])
+	Util.ram_hook(_game, second.hooks[0])
+	_t.eq("and the run has had its one gift", _run.parts.size(), 2)
 
 
 func _next_park() -> void:

@@ -1,7 +1,8 @@
 extends RefCounted
 
 # Where a net can set a ball down: nodes of the park's graph on a deck above the open sky that lead on to the landmark,
-# with open and level ground all round. Each place also knows the point a ball should roll toward from there.
+# with open and level ground all round. Each place also knows the point a ball should roll toward from there, and which
+# deck it is on.
 
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 
@@ -13,6 +14,9 @@ const ROAD_HOPS := 6
 
 var at := PackedVector3Array()
 var onward := PackedVector2Array()
+var deck := PackedInt32Array()
+# For each deck, how many decks after the start it comes.
+var step := PackedInt32Array()
 # Where the way goes on from the landmark's own deck.
 var gate := Vector2.INF
 
@@ -21,6 +25,7 @@ func _init(graph, above: float, landmark: Vector2, way_out: Vector2) -> void:
 	gate = way_out
 	if graph == null:
 		return
+	var on := _decks(graph, above)
 	var last: int = graph.zone_of(ParkGraph.lattice_index(landmark.x, landmark.y))
 	for z in range(0, ParkGraph.SIDE, EVERY):
 		for x in range(0, ParkGraph.SIDE, EVERY):
@@ -29,7 +34,94 @@ func _init(graph, above: float, landmark: Vector2, way_out: Vector2) -> void:
 				var on_last: bool = last >= 0 and graph.zone_of(node) == last
 				if on_last or not _is_rim(graph, node, last):
 					at.append(graph.position(node))
+					deck.append(on[node])
 					onward.append(gate if on_last else _road(graph, node))
+
+
+# Whether the way of the park has already gone past the other deck when it gets to the one a ball comes from.
+func is_back(from: int, other: int) -> bool:
+	return step[other] < step[from]
+
+
+# The deck of the place next to a point.
+func deck_at(point: Vector3) -> int:
+	var best := -1
+	var near := INF
+	for i in at.size():
+		var off := at[i].distance_squared_to(point)
+		if off < near:
+			near = off
+			best = deck[i]
+	return best
+
+
+# Numbers the decks from the start on, and gives the deck of each node or -1. A deck is all the ground above the open sky
+# that hangs together. From one deck the search goes on over rides, glides and drops to the ones that come next.
+func _decks(graph, above: float) -> PackedInt32Array:
+	var on := PackedInt32Array()
+	on.resize(graph.px.size())
+	on.fill(-1)
+	var seen := PackedByteArray()
+	seen.resize(on.size())
+	var open := PackedInt32Array([graph.spawn_node])
+	var hops := 0
+	while not open.is_empty():
+		var next := PackedInt32Array()
+		for first in open:
+			if on[first] < 0:
+				step.append(hops)
+				next.append_array(_flood(graph, above, first, on))
+		open = _beyond(graph, above, next, on, seen)
+		hops += 1
+	return on
+
+
+# Gives a whole deck its number, and returns its nodes.
+func _flood(graph, above: float, first: int, on: PackedInt32Array) -> PackedInt32Array:
+	var number := step.size() - 1
+	var nodes := PackedInt32Array([first])
+	on[first] = number
+	var k := 0
+	while k < nodes.size():
+		var node := nodes[k]
+		k += 1
+		for e in range(graph.off[node], graph.off[node + 1]):
+			if graph.ride[e] < 0 and on[graph.to[e]] < 0 and _is_deck(graph, above, graph.to[e]):
+				on[graph.to[e]] = number
+				nodes.append(graph.to[e])
+		for e in range(graph.roff[node], graph.roff[node + 1]):
+			if on[graph.rto[e]] < 0 and _is_deck(graph, above, graph.rto[e]) and _rolls(graph, graph.rto[e], node):
+				on[graph.rto[e]] = number
+				nodes.append(graph.rto[e])
+	return nodes
+
+
+# The first nodes of other decks that can be reached from these without crossing a further deck.
+func _beyond(graph, above: float, from: PackedInt32Array, on: PackedInt32Array, seen: PackedByteArray) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var nodes := from.duplicate()
+	var k := 0
+	while k < nodes.size():
+		var node := nodes[k]
+		k += 1
+		for e in range(graph.off[node], graph.off[node + 1]):
+			var to: int = graph.to[e]
+			if on[to] >= 0 or seen[to]:
+				continue
+			seen[to] = 1
+			(out if _is_deck(graph, above, to) else nodes).append(to)
+	return out
+
+
+static func _is_deck(graph, above: float, node: int) -> bool:
+	return node < ParkGraph.SIDE * ParkGraph.SIDE and graph.node_flags[node] & ParkGraph.OPEN != 0 and graph.py[node] > above
+
+
+static func _rolls(graph, from: int, to: int) -> bool:
+	for e in range(graph.off[from], graph.off[from + 1]):
+		if graph.to[e] == to and graph.ride[e] < 0:
+			return true
+	return false
 
 
 static func _roomy(graph, node: int) -> bool:

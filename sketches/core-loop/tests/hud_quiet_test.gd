@@ -10,6 +10,7 @@ const BossRules := preload("res://src/boss/boss_rules.gd")
 const T := preload("res://tests/support/t.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const MachineNear := preload("res://tests/support/machine_near.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
 # Nothing talks over a fight (PF-19, wave 36 unit hud), and an unlock note never talks over play.
@@ -125,6 +126,8 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
+	# The fights below are the crowd score emitted by hand, which is one only with a machine near.
+	MachineNear.stand(_game)
 	# The hello is asked for at the end of the frame: put away after it, it cannot come before the cards.
 	await _frames(3)
 	ClearScreen.now(_game)

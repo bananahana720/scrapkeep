@@ -10,6 +10,8 @@ out=$(realpath -m "$1")
 scene=$2
 godot=${GODOT_SYM:?set GODOT_SYM to a Godot binary with symbols}
 state=${PERF_MATRIX_STATE:-$out/state}
+made=""
+[ -n "${PERF_MATRIX_STATE:-}" ] || [ -e "$state" ] || made=1
 mkdir -p "$out" "$state"
 log="$out/$scene.log"
 rm -f "$log"
@@ -29,6 +31,8 @@ done
 [ -n "$pid" ] || { echo "perf_record: no $godot process for $scene" >&2; exit 1; }
 perf record -e cycles:u -F 999 -g --user-callchains -p "$pid" -o "$out/$scene.perf.data" >/dev/null 2>&1
 wait "$waiter"
+ran=$?
+if [ "$ran" = 0 ] && [ -n "$made" ] && ! grep -qE 'SCRIPT ERROR|SHADER ERROR' "$log"; then rm -rf "$state"; fi
 perf report -i "$out/$scene.perf.data" --stdio --no-children --sort comm,dso 2>/dev/null | grep -v '^$' | head -60 >"$out/$scene.by-thread-dso.txt"
 perf report -i "$out/$scene.perf.data" --stdio --no-children --sort symbol -g none --percent-limit 0.3 2>/dev/null | grep -v '^$' >"$out/$scene.self.txt"
 perf report -i "$out/$scene.perf.data" --stdio --children --sort symbol -g none --percent-limit 1 2>/dev/null | grep -v '^$' >"$out/$scene.inclusive.txt"

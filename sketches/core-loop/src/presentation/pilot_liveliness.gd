@@ -52,6 +52,8 @@ var _look_yaw := 0.0
 var _look_pitch := 0.0
 var _bank := 0.0
 var _bank_vel := 0.0
+# How much further the upper body bows forward than speed alone makes it, in radians.
+var bow := 0.0
 var _lean := 0.0
 var _lean_vel := 0.0
 var _bounce := 0.0
@@ -743,7 +745,7 @@ func _process_modification() -> void:
 	var sway := sin(_phase * 0.5 + 0.9) * deg_to_rad(1.6) * w
 
 	var spine1_pitch := clampf((breath * deg_to_rad(2.2) - _lean * 0.22 + _bounce * 0.30 + _recoil * 0.90) * w, -deg_to_rad(6.0), deg_to_rad(18.0))
-	var spine2_pitch := clampf((breath * deg_to_rad(3.2) - _lean * 0.25 + _bounce * 0.38 + _recoil * 1.15) * w, -deg_to_rad(6.0), deg_to_rad(20.0))
+	var spine2_pitch := clampf((breath * deg_to_rad(3.2) - _lean * 0.25 + _bounce * 0.38 + _recoil * 1.15) * w, -deg_to_rad(6.0), deg_to_rad(20.0)) - bow * w
 	var spine1_roll := clampf((_bank * 0.36 + sway * 0.5) * w, -deg_to_rad(10.0), deg_to_rad(10.0))
 	var spine2_roll := clampf((_bank * 0.44 + sway) * w, -deg_to_rad(11.0), deg_to_rad(11.0))
 

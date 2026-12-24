@@ -879,10 +879,9 @@ static func _probe_early_phase_clamp(tree: SceneTree, game: Node, boss: Node, bi
 		await Util.step_physics(tree, 2)
 		var elapsed := float(boss.clock) - elapsed_before if "clock" in boss else 0.0
 		var hold_active := bool(boss.hold_active()) if boss.has_method("hold_active") else false
-		var hold_left := float(boss.hold_left()) if boss.has_method("hold_left") else 0.0
 		var chunks_after := int(w.chunks_left()) if is_instance_valid(w) and w.has_method("chunks_left") else chunks_before
 		var phase_after := int(boss.phase)
-		var clamped := elapsed < 3.0 and (hold_active or hold_left > 0.1 or (chunks_after < chunks_before and phase_after == phase_before))
+		var clamped := elapsed < 3.0 and (hold_active or (chunks_after < chunks_before and phase_after == phase_before))
 		return {
 			"elapsed_s": Util.round_f(elapsed),
 			"phase_before": phase_before,
@@ -890,7 +889,6 @@ static func _probe_early_phase_clamp(tree: SceneTree, game: Node, boss: Node, bi
 			"chunks_before": chunks_before,
 			"chunks_after": chunks_after,
 			"hold_active": hold_active,
-			"hold_left_s": Util.round_f(hold_left),
 			"clamped_under_3s": clamped,
 		}
 

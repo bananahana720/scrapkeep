@@ -8,6 +8,7 @@ import { copySave, launch, local, savePath, userDir } from "./lib/play-runtime.m
 import { fps, parseInputs } from "./lib/play-input.mjs";
 import { pictures, PendingFrame } from "./lib/play-movie.mjs";
 import { reach } from "./lib/play-reach.mjs";
+import { settleState } from "./lib/run-state.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const help = `Play Scrapkeep offscreen with Godot and ffmpeg.
@@ -33,6 +34,8 @@ Hold keys or LMB, RMB, MMB for seconds. Use + to combine. Tap releases after 0.1
 Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug on act for ball position.
 Use "aim 900 400 over 0.3 while W" to turn the view until that screen pixel is in the middle.
 Start accepts --save <folder or reach name>, --size 1600x900 and --fps 60 for judging motion. Only a copy is used.
+Stop and reach remove their own state/ folder when the run ended well. It stays after a crash, a time limit or a
+script error, when the session started from --save, and with --keep-state on start, stop or reach.
 trace.csv has one row per physics tick: film frame, ball place, speed, hook. Events of the line stand between the rows.
 Start with --yard <row> for a flat test ground with one pack on it, rolling at once. Hold R 0.6 s to start it
 again. Rows: sketches/core-loop/src/dev/yard_table.gd. --seed <n> plays another fight.
@@ -69,6 +72,7 @@ async function main() {
       beyond: { type: "boolean" },
       seed: { type: "string", default: "1" },
       debug: { type: "boolean", default: false },
+      "keep-state": { type: "boolean" },
       help: { type: "boolean" },
     },
   });
@@ -120,12 +124,17 @@ async function main() {
   const at = played / rate;
   if (cmd === "stop") {
     const { pid } = JSON.parse(readFileSync(path.join(out, "ready.json")));
-    if (isPidAlive(pid)) {
+    const running = isPidAlive(pid);
+    if (running) {
       await sendMailboxRequest(out, { stop: true });
       for (let i = 0; i < 600 && isPidAlive(pid); i++) await sleep(50);
       if (isPidAlive(pid)) throw new Error("Game still closing");
     }
     copySave(userDir(out), path.join(out, "save"));
+    settleState(path.join(out, "state"), {
+      ok: running,
+      logs: [path.join(out, "play.log")],
+    });
     return console.log(out);
   }
   if (!input) throw new Error("Expected quoted inputs or note");

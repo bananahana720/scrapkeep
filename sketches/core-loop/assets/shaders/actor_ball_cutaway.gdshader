@@ -12,6 +12,8 @@ uniform vec3 lining : source_color = vec3(0.73, 0.85, 0.83);
 // The inside of the plating is built, not bare: six longerons, two ring frames and a hub plate at
 // each axle, in big shapes that still read at play size and show the roll.
 uniform vec3 lining_frame : source_color = vec3(0.48, 0.62, 0.61);
+// The marks on the far wall.
+uniform vec3 wall_mark : source_color = vec3(0.42, 0.55, 0.55);
 uniform vec3 lining_hub : source_color = vec3(0.70, 0.53, 0.32);
 uniform vec3 ink : source_color = vec3(0.14, 0.16, 0.16);
 uniform vec3 rim_bone : source_color = vec3(0.824, 0.773, 0.647);
@@ -35,6 +37,13 @@ uniform vec3 enamel = vec3(1.0);
 uniform float enamel_take = 0.0;
 // Only the rolling shell's paint carries contrasting panels.
 uniform vec4 roll_panel : source_color = vec4(0.0);
+// 1 on a hand-built ball: its own big, dark and warm paint (roll_paint), at rest too, and no pale sky light on the edge.
+uniform float marked = 0.0;
+// The pilot's own colour for the pale stripe; at alpha 0 it is the enamel.
+uniform vec4 stripe : source_color = vec4(0.0);
+// Above zero, everything farther than this from the line between the eye and the centre is cut, in the model's own units:
+// the flat sides of the plating then end in a true circle. Its shadow keeps the full plating.
+uniform float round_at = 0.0;
 // The level part keeps what sits inside the ball (seat, controls): only what stands farther
 // from the centre than this, in the model's own units, is cut.
 uniform float keep_within = 0.0;
@@ -63,6 +72,7 @@ varying flat float model_scale;
 varying vec3 from_centre;
 varying flat vec3 camera_axis;
 varying flat vec3 to_eye;
+varying flat vec3 eye_from_centre;
 
 void vertex() {
 	if (VERTEX.y > seat_back_top && VERTEX.y < -0.05 && abs(VERTEX.x) < 0.26 && VERTEX.z > 0.13 && VERTEX.z < 0.27) {
@@ -73,6 +83,7 @@ void vertex() {
 	world_up = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
 	model_scale = length(MODEL_MATRIX[0].xyz);
 	vec3 centre = held ? centre_at : (MODEL_MATRIX * vec4(centre_local, 1.0)).xyz;
+	eye_from_centre = CAMERA_POSITION_WORLD - centre;
 	from_centre = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - centre;
 	camera_axis = normalize(CAMERA_POSITION_WORLD - centre);
 	to_eye = INV_VIEW_MATRIX[2].xyz;
@@ -82,6 +93,11 @@ void fragment() {
 	// Only the shell has a lining. Reject the back faces of fittings before any paint samples.
 	if (!FRONT_FACING && !inside) {
 		discard;
+	}
+	if (round_at > 0.0 && !IN_SHADOW_PASS) {
+		if (length(cross(normalize(from_centre - eye_from_centre), from_centre)) > round_at * model_scale) {
+			discard;
+		}
 	}
 	vec3 seat_pos = local_pos - centre_local;
 	float radius_sq = dot(from_centre, from_centre);
@@ -142,6 +158,11 @@ void fragment() {
 			vec3 coat = mix(enamel * lift.rgb, paint_tint.rgb, paint_take);
 			vec3 striped = mix(vec3(0.74, 0.70, 0.63), roll_panel.rgb, smoothstep(0.08 - softness, 0.08 + softness, seam));
 			base = mix(mix(base, coat, 0.56), striped, panel * 0.40);
+			if (marked > 0.0) {
+				// Dents and rubbed ridges of the plating stay in sight under the paint.
+				float worn = mix(0.72, 1.12, clamp(dot(base, vec3(0.299, 0.587, 0.114)) * 1.4, 0.0, 1.0));
+				base = mix(base, roll_paint(seat_pos, mix(coat, stripe.rgb, stripe.a)) * worn, marked);
+			}
 			emit += base * mix(0.06, 0.14, panel);
 			rough_out = mix(rough_out, 0.54, panel);
 		}
@@ -170,7 +191,7 @@ void fragment() {
 			// hemisphere off shadowed canyon floors.
 			float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 			float crescent = clamp(1.0 - ndv / 0.48, 0.0, 1.0);
-			float fresnel = crescent * crescent;
+			float fresnel = crescent * crescent * (1.0 - 0.85 * marked);
 			float sky_facing = clamp(world_up * 0.18 + 0.90, 0.78, 1.0);
 			base = mix(base, rim_bone, fresnel * 0.28);
 			emit += rim_sky * (fresnel * 0.46 * sky_facing);
@@ -203,6 +224,11 @@ void fragment() {
 		float rib = 1.0 - smoothstep(0.74, 1.0, min(longeron / 0.04815, frame / 0.029));
 		vec3 wall = mix(lining, lining_frame, rib * shoulder);
 		wall = mix(wall, lining_hub, smoothstep(0.93, 0.96, abs(n.x)) * shoulder);
+		if (marked > 0.0) {
+			// Behind the pilot the marks are only a darker wall, never pale: a white pilot must stay the brightest thing there.
+			vec4 marks = roll_marks(n);
+			wall = mix(wall, wall_mark, marked * max(max(marks.x, marks.y), max(marks.z, abs(marks.w))));
+		}
 		wall *= 1.0 - 0.30 * shoulder;
 		ALBEDO = facing > edge ? ink : wall;
 		EMISSION = facing > edge ? vec3(0.0) : wall * (0.42 - 0.28 * shoulder);

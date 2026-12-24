@@ -218,6 +218,8 @@ var stop_warning
 var first_steps
 var edge_markers
 var part_name
+# Field tools fitted whose name has not yet stood its whole time at the ball, in the order they were fitted.
+var _tools_unsaid: Array[String] = []
 var rack_name: RackName
 var danger_mark
 var hurt_mark
@@ -649,6 +651,7 @@ func setup(game_ref, menu_profile = null) -> void:
 			_seat_part_name())
 	part_name = PartName.new()
 	add_child(part_name)
+	part_name.said.connect(func(id: String): _tools_unsaid.erase(id))
 	boss_spot = BossSpot.new()
 	boss_spot.find_words = func() -> Array[Rect2]: return game.build.gates.keep_clear_rects()
 	edge_markers.find_words = boss_spot.find_words
@@ -705,8 +708,8 @@ func setup(game_ref, menu_profile = null) -> void:
 			launch_card.stamp_part(EquipmentMarks.for_id(part_id)))
 	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):
 		if phase == "fit":
-			if not part_name.visible:
-				part_name.show_part(id)
+			if not id in _tools_unsaid:
+				_tools_unsaid.append(id)
 			part_name.beside_tool = true)
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
@@ -743,6 +746,7 @@ func setup(game_ref, menu_profile = null) -> void:
 		_begin_engagement(false)
 		_armor_peak = ARMOR_PEAK_FLOOR
 		_hud_last_armor_share = -1.0
+		_tools_unsaid.clear()
 		part_name.clear()
 		_health.clear())
 	game.run.mended.connect(_on_mended)
@@ -885,9 +889,12 @@ func _moss_speaking() -> bool:
 	return shop != null and shop.bubble.greeting()
 
 
-# A new place is still showing its name, or the first driving lesson has not had its time yet.
+# A new place is still showing its name, still owes the stamp for the one before it, or the first driving
+# lesson has not had its time yet. The stamp goes first: a talk has no end for a ball that does not move.
 func arriving() -> bool:
-	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads())
+	var presentation = game.get("presentation")
+	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads()) \
+		or (presentation != null and presentation.clear_pending())
 
 
 func _hold_crew() -> bool:
@@ -1555,7 +1562,16 @@ func _step_cards() -> void:
 	elif part_name.visible and not _busy.holds(PART_KEY):
 		part_name.clear()
 	elif not part_name.visible:
+		_name_next_tool()
+
+
+# A fitted tool's name asks for the card like any other and waits its turn. One taken down early asks again.
+func _name_next_tool() -> void:
+	if _tools_unsaid.is_empty() or kit_confirming() or not game.flow.in_play():
 		_busy.done(PART_KEY)
+	elif _busy.may_show(PART_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.EVENT):
+		part_name.show_part(_tools_unsaid[0])
+		part_name.beside_tool = true
 
 
 func _on_card_lost(key: String) -> void:
@@ -2003,13 +2019,7 @@ func _place_boss_spot(delta: float) -> void:
 
 # Where the ball is drawn, in screen pixels; empty when it is behind the camera.
 func ball_rect() -> Rect2:
-	var cam: Camera3D = game.camera.cam
-	var at: Vector3 = game.player.shown_position()
-	if cam == null or cam.is_position_behind(at):
-		return Rect2()
-	var centre := cam.unproject_position(at)
-	var half := centre.distance_to(cam.unproject_position(at + cam.global_basis.x * Tuning.RADIUS))
-	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
+	return ScreenRegions.ball_box(game.camera.cam, game.player.shown_position())
 
 
 func objective_rect() -> Rect2:
@@ -2164,9 +2174,8 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 			continue
 		var screen_at := cam.unproject_position(entry[2])
 		var blocked := taken
-		# A stake's price sign is read on the way in, so it steps beside the ball and out from
-		# under a card.
-		if prompt is WorldPrompt and prompt.route_preview:
+		# A price is read on the way in, so it steps beside the ball and out from under a card.
+		if prompt is WorldPrompt and prompt.sells():
 			blocked = taken.duplicate()
 			blocked.append_array(ScreenCards.rects(get_tree()))
 			if ball_box.has_area():
@@ -2426,6 +2435,9 @@ func _process(delta: float) -> void:
 			signs.append_array(flourish.keep_clear_rects())
 		if way_picture.shown():
 			signs.append(way_picture.rect())
+		var crew = game.get_node_or_null("Workshop")
+		if crew != null:
+			signs.append_array(crew.bubble.card_rects())
 		edge_markers.sign_rects = signs
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)
