@@ -13,7 +13,17 @@ const ParkGround := preload("res://tests/support/park_ground.gd")
 const MIN_OVER_M := 2.35
 # Vector3 is float32: an end set at exactly the minimum can read a hair under it.
 const EPS_M := 0.001
-const MAPS := ["park_crown", "park_dam", "park_flume", "park_islands", "park_pit", "park_sinkhole"]
+# Every cable of every park. A cable is a way to ride: one that is gone has to be meant, and one that is new belongs in here.
+const CABLES := {
+	"park_crown": ["raft_line"],
+	"park_dam": ["bend_cable", "ledge_cable", "rim_zip"],
+	"park_flume": ["forecourt_headhouse_zip"],
+	"park_islands": ["bullwheel_east_1", "bullwheel_east_2", "bullwheel_east_3", "bullwheel_east_4", "bullwheel_west_1",
+		"bullwheel_west_2", "bullwheel_west_3", "bullwheel_west_4", "bullwheel_west_5", "kite_string", "long_tram", "roost_line",
+		"stray_line", "tramway"],
+	"park_pit": ["floor_zip", "hoist_overlook_zip", "rim_zip", "skip_cable"],
+	"park_sinkhole": ["caisson_gallery_zip", "great_room_cenote_zip"],
+}
 # park_test is the bake fixture: its bench_zip is a flat-world stand-in over a 40 m bench, not a played cable.
 
 # A landing's runout: the ride's ball leaves a cable and rolls on over the channel bend. A post stamped on the
@@ -67,24 +77,35 @@ static func disc_rise(ground: Callable, c: Vector2, r: float) -> float:
 	return hi - lo
 
 
+# What is in `names` and not in `others`.
+static func missing(names: Array, others: Array) -> Array:
+	return names.filter(func(name: String) -> bool: return not others.has(name))
+
+
+func _same_cables(park: String, listed: Array, found: Array) -> void:
+	t.eq("%s has lost no cable" % park, missing(listed, found), [])
+	t.eq("%s has no cable that is not listed" % park, missing(found, listed), [])
+
+
 func _run() -> void:
-	var rows := 0
-	for id in MAPS:
+	for id: String in CABLES:
 		var ground: Callable = ParkGround.ground(id)
 		if not t.check("%s has a baked ground" % id, ground.is_valid()):
 			continue
 		var pm = ParkMap.new("res://src/world/park/%s.json" % id)
+		var found: Array = []
 		for spec in pm.contraptions.filter(func(s): return s["kind"] == "cable"):
 			var end: Vector3 = spec["to"]
-			rows += 1
+			found.append(String(spec["id"]))
 			t.check("%s %s to end is %.2f m over its ground, want %.2f" % [id, spec["id"], end.y - float(ground.call(end.x, end.z)), MIN_OVER_M], end_clear(end, ground))
-	t.check("the walk found cable rows (%d)" % rows, rows >= 30)
+		_same_cables(id, CABLES[id], found)
 	var sink: Callable = ParkGround.ground("park_sinkhole")
 	var rise := disc_rise(sink, BEND_AT, BEND_RADIUS_M)
 	t.check("park_sinkhole bend runout: ground rises %.1f m over a %.0f m disc at %s, want at most %.1f" % [rise, BEND_RADIUS_M, BEND_AT, BEND_RISE_MAX_M], rise <= BEND_RISE_MAX_M)
 	for ps in POST_STRIKES:
 		var pr := disc_rise(sink, ps[1], BEND_RADIUS_M)
 		t.check("park_sinkhole %s strike: ground rises %.1f m over a %.0f m disc at %s, want at most %.1f" % [ps[0], pr, BEND_RADIUS_M, ps[1], BEND_RISE_MAX_M], pr <= BEND_RISE_MAX_M)
+	t.eq("control: a lost cable names itself", missing(["a", "b"], ["b"]), ["a"])
 	# Control: a row at ground + 1.0 fails; the minimum itself passes.
 	var flat := func(_x: float, _z: float) -> float: return -40.0
 	t.check("control: an end 1.0 m over the ground fails", not end_clear(Vector3(150.0, -39.0, -178.0), flat))
