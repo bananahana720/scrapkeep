@@ -380,6 +380,13 @@ func soften(strength: float) -> void:
 		_shine()
 
 
+# Only the floor shows the mark, up to `metres` over it: no wall and nothing that falls through it.
+func keep_low(metres: float) -> void:
+	if _light != null:
+		_light.low_m = metres
+		_shine()
+
+
 func screen_bound_box() -> AABB:
 	if _painter == null or center != _bound_centre:
 		return AABB()
