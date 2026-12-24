@@ -99,9 +99,11 @@ func _run() -> void:
 
 	var shown := _gain(1)
 	var from := _clock
-	while _word() != shown[0] and _clock < from + 8.0:
+	# Parts with a card of their own were gained on the way to this one, and their cards come first.
+	while _word() != shown[0] and _clock < from + WATCH_S:
 		await _settle(0.05)
-	_t.eq("planted control: the next part's name stands at the ball", _word(), shown[0])
+	_t.check("planted control: the next part's name stands at the ball", _word() == shown[0],
+		"want %s, got '%s', card held by '%s', waiting %s" % [shown[0], _word(), _game.ctx.screen_busy.showing(), _game.ctx.screen_busy.waiting()])
 	var was = _game.flow.state
 	_game.flow.state = "summary"
 	await _settle(PartName.SHOW_SECONDS + 1.0)

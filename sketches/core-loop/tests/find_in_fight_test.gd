@@ -202,7 +202,7 @@ func _physics_process(_delta: float) -> bool:
 				return _finish()
 			if _wait == _hold_frames():
 				_report("a first find in a fight draws no card", _words_in_hold == 0 and _banner().cards_shown == _cards_before and _ceremony().view.card.is_empty()
-						and _banner().queued() == 0 and _ceremony()._cards.size() == 1 and _name_up and _fight_on(),
+						and _banner().queued() == 0 and _ceremony()._cards.size() == 1 and not _name_up and _fight_on(),
 					"%s held %d frames behind a live Warden: card words %d, banner queued %d, name at the ball %s" % [_first, _hold_frames(), _words_in_hold, _banner().queued(), _name_up])
 				_report("held and unseen", _unseen_both(_first), "%s unseen in the ceremony's record (%s) and the banner's (%s)" % [_first, _ceremony().seen(_first), _banner()._was_seen("part:" + _first)])
 				_report("no hit-stop while held", _rare_stops() == _stops, "reward_rare stops asked during the held find: %d" % (_rare_stops() - _stops))
@@ -220,7 +220,7 @@ func _physics_process(_delta: float) -> bool:
 			if _wait == _quiet_frames():
 				var presented: Array = _ceremony().presented.filter(func(p: Array): return p[0] in [_repeat_common, _repeat_rare])
 				_report("a repeat in a fight shows nothing", _banner().cards_shown == _cards_before and _banner().queued() == 0
-						and _ceremony()._cards.size() == 1 and _ceremony().queued() == 0 and _name_showing()
+						and _ceremony()._cards.size() == 1 and _ceremony().queued() == 0 and not _name_showing()
 						and presented.all(func(p: Array): return p[1] in ["common", "rare"]),
 					"common and relic repeats for %d frames in a fight: no card, no pop; tiers %s" % [_quiet_frames(), presented.map(func(p: Array): return p[1])])
 				# A quick break (RunClock) would stand a third arch on the middle slot too: not this fight's.

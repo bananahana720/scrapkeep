@@ -1587,7 +1587,8 @@ func _name_next_tool() -> void:
 func _on_card_lost(key: String) -> void:
 	match key:
 		TEACH_KEY:
-			first_steps.hold_back(_busy.showing() != LAUNCH_KEY)
+			if _busy.showing() != LAUNCH_KEY:
+				first_steps.take_down()
 		TOAST_KEY:
 			_toast_row.visible = false
 		LAUNCH_KEY:

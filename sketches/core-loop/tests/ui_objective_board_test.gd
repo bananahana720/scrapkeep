@@ -252,8 +252,6 @@ func _part_name() -> void:
 	_report("O1-5 part name", first == "Sunforged Core" and held and gone and replaced == "Boost Coil" and held_again and shown.text == "",
 		"a pickup reads \"%s\" for 1.19 s (%s), is gone at 1.21 s (%s); a second at 0.6 s replaces it with \"%s\", which then runs its own 1.2 s (%s)"
 			% [first, held, gone, replaced, held_again])
-	_game.events.pressure_changed.emit(0.0)
-	machine.free()
 	_hud.set_physics_process(true)
 
 
