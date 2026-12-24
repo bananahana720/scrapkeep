@@ -127,9 +127,14 @@ static func waiting_bytes() -> int:
 
 
 static func bytes_of(texture: TextureLayered) -> int:
-	var texel := 1 if texture.get_format() in [Image.FORMAT_L8, Image.FORMAT_R8, Image.FORMAT_BPTC_RGBA] else 4
-	var bytes := texture.get_width() * texture.get_height() * texture.get_layers() * texel
-	return bytes + (floori(bytes / 3.0) if texture.has_mipmaps() else 0)
+	return texture.get_layers() * size_on_card(texture.get_width(), texture.get_height(), texture.get_format(), texture.has_mipmaps())
+
+
+# Every format can make a square of 4 by 4, compressed or not.
+static func size_on_card(width: int, height: int, format: Image.Format, mipmaps: bool) -> int:
+	var square := Image.create_empty(4, 4, false, format).get_data_size()
+	var bytes := width * height * square >> 4
+	return bytes + (floori(bytes / 3.0) if mipmaps else 0)
 
 
 static func _step() -> void:

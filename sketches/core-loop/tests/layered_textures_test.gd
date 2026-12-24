@@ -85,6 +85,7 @@ func _run() -> void:
 	_reset()
 	var path: String = LayeredTextures.IMPORTED[0]
 	var imported := load(path) as TextureLayered
+	t.eq("a compressed one counts one byte a pixel, and a third for its smaller copies", LayeredTextures.bytes_of(imported), 12 * floori(1024 * 1024 * 4 / 3.0))
 	LayeredTextures.step(0, 0)
 	imported = null
 	LayeredTextures.step(1, 1)
@@ -98,6 +99,11 @@ func _run() -> void:
 	_reset()
 	var looks := ParkTerrain.make_render(root, "Slot", "park_dam")
 	var first: WeakRef = weakref(looks.assets)
+	var on_card := 0
+	for i in int(looks.assets.get_texture_count()):
+		var look: Object = looks.assets.get_texture(i)
+		on_card += look.albedo_texture.get_image().get_data_size() + look.normal_texture.get_image().get_data_size()
+	t.check("ground looks count what their pictures hold", on_card > 0 and absf(ParkTerrain.looks_bytes(looks.assets) - on_card) < on_card * 0.01, "%d of %d" % [ParkTerrain.looks_bytes(looks.assets), on_card])
 	ParkTerrain.dress_floor(looks, "park_pit")
 	t.check("the ground looks a slot gives up are held", first.get_ref() != null and first.get_ref() != looks.assets)
 	LayeredTextures.step(0, 0)
@@ -122,15 +128,15 @@ func _shared_by_content(t: T) -> void:
 	t.check("one changed pixel makes another", _far(1) != first)
 	t.check("the same pixels made at run time, without a file, are not", _far(0, "") != _far(0, ""))
 	t.eq("every far land picture of the game has a file of its own", _far_pictures_without_file(), [] as Array[String])
-	var picture := Image.create(8, 4, false, Image.FORMAT_L8)
-	var names: Array[String] = [LayeredTextures.content_name("near", [picture]), LayeredTextures.content_name("own", [picture]), LayeredTextures.content_name("near", [picture, picture])]
-	picture = Image.create(4, 8, false, Image.FORMAT_L8)
-	names.append(LayeredTextures.content_name("near", [picture]))
-	picture.take_over_path("res://other_picture.webp")
-	names.append(LayeredTextures.content_name("near", [picture]))
-	names.sort()
-	for i in range(1, names.size()):
-		t.check("kind, count, shape and file are in the name", names[i] != names[i - 1])
+	# All black, so 8 by 4 has the same bytes as 4 by 8, and L8 the same as R8.
+	var plain := _name("near", 1, "a", 8, 4)
+	t.eq("the same picture read twice has one name", _name("near", 1, "a", 8, 4), plain)
+	t.check("the kind is in the name", _name("own", 1, "a", 8, 4) != plain)
+	t.check("the count is in the name", _name("near", 2, "a", 8, 4) != plain)
+	t.check("the file is in the name", _name("near", 1, "b", 8, 4) != plain)
+	t.check("the shape is in the name", _name("near", 1, "a", 4, 8) != plain)
+	t.check("the format is in the name", _name("near", 1, "a", 8, 4, Image.FORMAT_R8) != plain)
+	t.check("the smaller copies are in the name", _name("near", 1, "a", 8, 4, Image.FORMAT_L8, true) != plain)
 	var maps: Array[TextureLayered] = []
 	for mark: int in [0, 0, 1]:
 		_write_works(mark)
@@ -140,6 +146,15 @@ func _shared_by_content(t: T) -> void:
 		t.check("the same works file gives one texture", maps[1] == maps[0])
 		t.check("a new bake of the same park gives another", maps[2] != maps[0])
 	DirAccess.remove_absolute(WORKS)
+
+
+func _name(kind: String, count: int, file: String, width: int, height: int, format := Image.FORMAT_L8, mipmaps := false) -> String:
+	var picture := Image.create(width, height, mipmaps, format)
+	picture.take_over_path("res://%s.webp" % file)
+	var pictures: Array[Image] = []
+	pictures.resize(count)
+	pictures.fill(picture)
+	return LayeredTextures.content_name(kind, pictures)
 
 
 func _far(mark: int, file := "res://far_land_of_the_test.webp") -> TextureLayered:

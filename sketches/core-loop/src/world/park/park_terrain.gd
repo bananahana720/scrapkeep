@@ -632,14 +632,15 @@ static func ground_assets(ids: Array, metres: Array, ground: Dictionary) -> Obje
 	return assets
 
 
-# What the two arrays of these ground looks take on the card, rather too much than too little.
+# What the two arrays of these ground looks take on the card: Terrain3D copies the pictures as they are.
+# All have smaller copies, which an imported picture does not tell: its has_mipmaps() is always false (Godot 4.7.2).
 static func looks_bytes(assets: Object) -> int:
 	var bytes := 0
 	for i in int(assets.get_texture_count()):
 		var look: Object = assets.get_texture(i)
 		for picture: Texture2D in [look.albedo_texture, look.normal_texture]:
 			if is_instance_valid(picture):
-				bytes += picture.get_width() * picture.get_height() * 4
+				bytes += LayeredTextures.size_on_card(picture.get_width(), picture.get_height(), picture.get_format(), true)
 	return bytes
 
 
