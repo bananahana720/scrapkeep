@@ -32,6 +32,8 @@ const ROWS := [
 	{"id": "mind", "world": 3, "phases": 4, "radius": 46.0, "above": 14.0, "below": 6.0, "tells": []},
 	{"id": "brindle", "world": 1, "phases": 4, "radius": 60.0, "above": 14.0, "below": 6.0, "tells": []},
 	{"id": "waking", "world": 2, "phases": 4, "radius": 36.0, "above": 14.0, "below": 4.0, "tells": []},
+	# Its bowl is far too wide to search: only the places it sets a ball down are asked, while the stone rolls about.
+	{"id": "great", "world": 4, "table": "beyond", "phases": 4, "radius": 60.0, "tells": [], "only": ["landing"]},
 	{"id": "dam", "stage": 1, "at": Vector2(0, 548), "radius": 42.0, "above": 30.0, "below": 20.0,
 		"tells": ["vent.remaining"]},
 	{"id": "flume", "stage": 2, "at": Vector2(230, 480), "radius": 46.0, "above": 30.0, "below": 20.0,
@@ -51,6 +53,7 @@ const SPEEDS := [5.0, 15.0, 30.0]
 const RUN_UP := 8.0
 const HELD_M := 3.0
 const PARK_LANDINGS := 160
+const GREAT_EVERY_S := 0.5
 # A ball set this far into a slope is pushed out of it by the first step. Deeper counts as inside.
 const GRAZE_M := 0.25
 # A search that finds this share of its columns empty has looked past the floor and proves nothing.
@@ -81,12 +84,14 @@ func _run() -> void:
 		return
 	var args := OS.get_cmdline_user_args()
 	var long := "--long" in args
-	var ids := _list(args, "--rows=", ROWS.map(func(row): return row["id"]) if long else ["mind", "brindle", "waking"])
+	var every := ROWS.filter(func(row): return not row.has("table")).map(func(row): return row["id"])
+	var ids := _list(args, "--rows=", every if long else ["mind", "brindle", "waking"])
 	var parts := _list(args, "--parts=", PARTS if long else SHORT_PARTS)
 	var only := _list(args, "--phases=", [])
 	game = Game.new()
 	game.test_mode = true
-	game.table = "park"
+	var table := _table_of(ids)
+	game.table = table
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -101,13 +106,21 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	for row in ROWS:
-		if row["id"] in ids:
-			await _row(row, parts, only)
+		if row["id"] in ids and t.check("%s is on the table %s" % [row["id"], table], row.get("table", "park") == table):
+			await _row(row, parts.filter(func(part): return part in row.get("only", PARTS)), only)
 	print("FINDINGS %d" % findings.size())
 	for key in findings:
 		print("FINDING %s | in %s" % [findings[key]["line"], ", ".join(findings[key]["when"])])
 	game.free()
 	quit(t.verdict())
+
+
+# One game knows one table of stages, so the first row asked for decides.
+static func _table_of(ids: Array) -> String:
+	for row in ROWS:
+		if row["id"] in ids:
+			return row.get("table", "park")
+	return "park"
 
 
 static func _list(args: PackedStringArray, flag: String, otherwise: Array) -> Array:
@@ -177,7 +190,9 @@ func _fight(row: Dictionary) -> Node:
 
 
 func _next_phase(row: Dictionary, phase: int) -> void:
-	if row.has("world"):
+	if row["id"] == "great":
+		_fight(row).fight.begin(phase - 1)
+	elif row.has("world"):
 		_fight(row).jump_to_phase(phase)
 	else:
 		var w = game.flow.warden
@@ -210,6 +225,8 @@ func _floor_middle(row: Dictionary) -> Vector3:
 	var module = _fight(row)
 	if row["id"] == "brindle":
 		return module.arena.global_position
+	if row["id"] == "great":
+		return module.fight.global_position
 	var at: Vector3 = module.arena_center() if module.has_method("arena_center") else module.pad.global_position
 	at.y = module.floor_y() + module.RESCUE_DEPTH
 	return at
@@ -240,7 +257,7 @@ func _find(kind: String, where: String, at: Vector3, more: String) -> void:
 
 
 func _landings(row: Dictionary, where: String, phase: int, arrival: Vector3, middle: Vector3) -> void:
-	var places: Array = _returns(row, middle) if row.has("world") else await _net_returns(row, where, middle)
+	var places: Array = await _returns(row, middle) if row.has("world") else await _net_returns(row, where, middle)
 	if phase == 1:
 		places.append({"at": arrival, "by": "arrival and retry"})
 	if T.plant_active("--plant-block") and not places.is_empty():
@@ -249,7 +266,7 @@ func _landings(row: Dictionary, where: String, phase: int, arrival: Vector3, mid
 	var out := await ground.can_leave(places.map(func(p): return p["at"]))
 	for i in places.size():
 		var at: Vector3 = places[i]["at"]
-		var free := ground.fits(at, Ground.R - (Ground.SLACK if row.has("world") else GRAZE_M))
+		var free: bool = places[i].get("free", ground.fits(at, Ground.R - (Ground.SLACK if row.has("world") else GRAZE_M)))
 		var stands := ground.under(at).is_finite()
 		if free and stands and out[i]["ways"] >= 1:
 			continue
@@ -266,6 +283,12 @@ func _landings(row: Dictionary, where: String, phase: int, arrival: Vector3, mid
 func _returns(row: Dictionary, middle: Vector3) -> Array:
 	var out := []
 	var module = _fight(row)
+	if row["id"] == "great":
+		for k in DIRECTIONS:
+			var back: Vector3 = module.rescue_point()
+			out.append({"at": back, "free": ground.fits(back), "by": "return, %.1f s on" % (k * GREAT_EVERY_S)})
+			await _seconds(GREAT_EVERY_S)
+		return out
 	for k in DIRECTIONS:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / DIRECTIONS)
 		out.append({"at": module.rescue_point(middle + way * row["radius"] * FELL_AT), "by": "return, fell out at %d deg" % (k * 360 / DIRECTIONS)})
