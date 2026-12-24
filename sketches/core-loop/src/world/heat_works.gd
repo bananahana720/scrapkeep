@@ -58,6 +58,8 @@ const DOOR_SIDES := 4
 # So many rings of the wall have the door in them. The same ones are left when it bursts.
 const DOOR_RINGS := 2
 const STUMP_RINGS := 1
+# A bottle stands at a place if its middle is this near to it.
+const BOTTLE_NEAR_M := 1.0
 # Shut in, steam throws harder. It reaches the middle of the neck as it comes up to it.
 const BOTTLE_UP := 1.5
 const TO_NECK_S := 0.8
@@ -249,6 +251,18 @@ static func bottle_faces(size: Vector3, from: int, to: int) -> PackedVector3Arra
 				q.append(Vector3(sin(turn) * out_m, (BOTTLE[k.x][1] - 0.5) * size.y, cos(turn) * out_m))
 			out.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
 	return out
+
+
+# The door of the bottle that stands there, for keep_out.gd. {} for none, and while its gate is shut.
+func door(at: Vector2) -> Dictionary:
+	for r in rows:
+		if r.kind != "bottle" or Vector2(r.frame.origin.x, r.frame.origin.z).distance_to(at) > BOTTLE_NEAR_M:
+			continue
+		var sill: Vector3 = r.frame * Vector3(0.0, r.size.y * -0.5 + Tuning.RADIUS, r.size.z * 0.5)
+		if rows.any(func(gate: Dictionary) -> bool: return gate.kind == "gate" and not gate.open and _inside(gate, sill, Tuning.RADIUS)):
+			return {}
+		return {"way": Vector2(r.frame.basis.z.x, r.frame.basis.z.z).normalized(), "wall_m": r.size.z * 0.5}
+	return {}
 
 
 func reset() -> void:

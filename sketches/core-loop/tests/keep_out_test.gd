@@ -5,6 +5,8 @@ extends SceneTree
 # PLANT --plant-all -> [90 Hz: a Warden and a boss's pieces go where they like]
 # PLANT --plant-follows -> [the packs of the Kilns stay out of the foot of a bottle, with the ball in it]
 # PLANT --plant-safe -> [machines outside reach whoever stays in there]
+# PLANT --plant-no-door -> [90 Hz: from every side they find the door once it is open]
+# PLANT --plant-lost -> [behind the wall they come round and in at the door, and strike]
 
 # Round places packs stay out of (world/keep_out.gd), first with stand-ins, then with real machines after a ball in a kiln.
 
@@ -18,12 +20,36 @@ const STAGE := 7
 const FOOT := Vector3(58, 0, 40)
 const SECONDS := 6
 const ALONE_S := 20.0
+const IN_AND_AT_THEM_S := 20.0
+const WALL_M := 11.0
+const DOOR_HALF := PI / 10.0
 var t := T.new("keep_out_test")
 
 
 class Unit:
 	extends CharacterBody3D
 	var kind := "chaser"
+
+
+# Runs at the ball as a chaser does, stopped by a round wall with a door in it, unless it is told where to go.
+class Runner:
+	extends Node3D
+	var kind := "chaser"
+	var told := Vector3.INF
+
+	func rally_to(spot: Vector3, _seconds: float) -> bool:
+		told = spot
+		return true
+
+	func run(step: float, way: Vector2) -> void:
+		var middle := Vector2(MIDDLE.x, MIDDLE.z)
+		var from := Vector2(global_position.x, global_position.z) - middle
+		var to := Vector2(told.x, told.z) - middle if told.is_finite() else Vector2.ZERO
+		told = Vector3.INF
+		var next := from.move_toward(to, step)
+		if from.length() > WALL_M and next.length() < WALL_M + 1.0 and absf(next.angle_to(way)) > DOOR_HALF:
+			next = next.normalized() * (WALL_M + 1.0)
+		global_position = Vector3(middle.x + next.x, global_position.y, middle.y + next.y)
 
 
 class Hand:
@@ -41,6 +67,7 @@ func _run() -> void:
 	for rate: int in [60, 90, 120]:
 		await _edge(rate)
 		_opens(rate)
+		_door(rate)
 	await _kilns()
 	quit(t.verdict())
 
@@ -129,6 +156,49 @@ func _opens(rate: int) -> void:
 	keeper.free()
 
 
+func _door(rate: int) -> void:
+	var way := Vector2(0.0, -1.0)
+	var hand := Hand.new()
+	hand.at = MIDDLE
+	var keeper := KeepOut.new()
+	root.add_child(keeper)
+	keeper.set_physics_process(false)
+	keeper.setup([PLACE], hand, Callable() if T.plant_active("--plant-no-door") else func(_at: Vector2) -> Dictionary: return {"way": way, "wall_m": WALL_M})
+	var runners: Array[Runner] = []
+	for i in 12:
+		var runner := Runner.new()
+		root.add_child(runner)
+		runner.global_position = MIDDLE + Vector3(sin(TAU * i / 12.0), 0.0, cos(TAU * i / 12.0)) * 24.0
+		runner.add_to_group("enemy")
+		runners.append(runner)
+	var post := Runner.new()
+	post.kind = "lobber"
+	root.add_child(post)
+	post.global_position = MIDDLE + Vector3(0, 0, 14)
+	post.add_to_group("enemy")
+	var off := func(runner: Runner) -> float: return runner.global_position.distance_to(MIDDLE)
+	var step := func(seconds: float) -> void:
+		for i in roundi(seconds * rate):
+			keeper._physics_process(1.0 / rate)
+			for runner in runners:
+				runner.run(10.0 / rate, way)
+	step.call(KeepOut.OPENS_S - 0.5)
+	var shut: bool = runners.all(func(runner: Runner) -> bool: return off.call(runner) > WALL_M)
+	var told: bool = post.told.is_finite()
+	step.call(8.0)
+	var led := runners.filter(func(runner: Runner) -> bool: return off.call(runner) < WALL_M - 2.0).size()
+	t.check("%d Hz: nobody is led in while it is closed" % rate, shut and not told)
+	t.check("%d Hz: from every side they find the door once it is open" % rate, led == runners.size(), "%d of %d" % [led, runners.size()])
+	t.check("%d Hz: what stands on its post stays there" % rate, not post.told.is_finite())
+	# Out of the door again, nobody is sent into an empty place.
+	hand.at = Vector3(10, 0, 60)
+	runners[0].global_position = MIDDLE + Vector3(0, 0, 14)
+	keeper._physics_process(1.0 / rate)
+	t.check("%d Hz: nobody is led in to a ball that has left" % rate, keeper.open("a") and not runners[0].told.is_finite())
+	for node: Node in [post, keeper] + runners:
+		node.free()
+
+
 func _kilns() -> void:
 	var game := Game.new()
 	game.test_mode = true
@@ -152,6 +222,8 @@ func _kilns() -> void:
 				floors.append(row.id)
 		print("bottle %s stands at %.1f, the ground there %.1f" % [r.id, low.y, game.world.terrain.height(low.x, low.z)])
 	t.check("each on the floor its bottle stands on", floors.size() == 3, str(floors))
+	var doors: Array = keepers[0].rows.map(func(row: Dictionary) -> bool: return not game.world.heat_works.door(row.at).is_empty())
+	t.check("the first bottle's gate is shut, the others' doors stand open", doors == [false, true, true], str(doors))
 	if T.plant_active("--plant-follows"):
 		keepers[0].setup([], game.player)
 	game.player.set_frozen(false)
@@ -164,12 +236,42 @@ func _kilns() -> void:
 	for unit in pack:
 		if is_instance_valid(unit):
 			unit.queue_free()
+	await _in_at_the_door(game, foot, keepers[0])
 	# The machines of the place itself, with nobody sent for the test. Slingers within 28 m scatter low and hit the wall.
 	var hits: Array[String] = []
 	game.events.player_blow.connect(func(blow: Dictionary) -> void: hits.append(blow.source))
 	await _stand(game, foot + Vector3.UP * (70.0 if T.plant_active("--plant-safe") else 0.0), [], ALONE_S)
 	t.check("machines outside reach whoever stays in there", not hits.is_empty(), str(hits))
 	game.free()
+
+
+# Four behind the wall, on the side away from the door.
+func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
+	if T.plant_active("--plant-lost"):
+		keeper.door = Callable()
+	var pack: Array[Node3D] = []
+	for i in 4:
+		pack.append(game.combat.spawn_enemy("chaser", foot + Vector3(-6.0 + 4.0 * i, 0.5, 20.0)))
+	var struck := [0]
+	var count := func(_a = null, _b = null) -> void: struck[0] += 1
+	game.events.player_blow.connect(count)
+	game.events.near_miss.connect(count)
+	var before := INF
+	while not keeper.open("second bottle"):
+		before = minf(before, await _stand(game, foot, pack, 0.5))
+	struck[0] = 0
+	var after := INF
+	var waited := 0.0
+	while waited < IN_AND_AT_THEM_S and struck[0] == 0:
+		after = minf(after, await _stand(game, foot, pack, 0.5))
+		waited += 0.5
+	t.check("they wait outside until it opens", before > WALL_M + 0.5, "%.1f m" % before)
+	t.check("behind the wall they come round and in at the door, and strike", after < WALL_M and struck[0] > 0, "%.1f m, %.1f s" % [after, waited])
+	game.events.player_blow.disconnect(count)
+	game.events.near_miss.disconnect(count)
+	for unit in pack:
+		if is_instance_valid(unit):
+			unit.queue_free()
 
 
 # Holds the ball there, unhurt, and gives how near one of them came to it.

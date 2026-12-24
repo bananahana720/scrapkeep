@@ -448,7 +448,7 @@ func _lay_heat(stage: int, m) -> void:
 	var places: Array = _great_rows(m).get("keep_out", [])
 	if not places.is_empty():
 		var keeper := KeepOut.new()
-		keeper.setup(places, ctx.player)
+		keeper.setup(places, ctx.player, heat_works.door)
 		heat_works.add_child(keeper)
 
 
