@@ -2,6 +2,7 @@ extends Label
 
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const Makers := preload("res://src/ui/makers.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
@@ -295,6 +296,10 @@ func shown_extent() -> Vector2:
 	return _extent_of(title_size(), shown_lines(), minf(text_width() + 8.0, ScreenRegions.PROMPT_WIDTH))
 
 
+# The words lie on a riveted plate of the shop's.
+var ledger := false
+
+
 func text_width() -> float:
 	var width := 0.0
 	for row in drawn_rows():
@@ -331,8 +336,12 @@ func _process(delta: float) -> void:
 func _draw_owned(font: Font, color: Color, outline: Color, extent: Vector2) -> void:
 	if _equipment != null:
 		var plate := Rect2(Vector2(-3, -3), extent + Vector2(6, 6))
-		draw_colored_polygon(UiDraw.chamfer_poly(plate, 6.0), Color("07111de3"))
-		draw_line(Vector2(4, extent.y + 2), extent + Vector2(-4, 2), color, 2.0)
+		if ledger:
+			Makers.draw(self, "ledger", plate.grow_individual(13.0, 8.0, 13.0, 8.0))
+		else:
+			draw_colored_polygon(UiDraw.chamfer_poly(plate, 6.0), Color("07111de3"))
+		if not ledger:
+			draw_line(Vector2(4, extent.y + 2), extent + Vector2(-4, 2), color, 2.0)
 	var y := 0.0
 	var names := maxi(1, name_rows.size())
 	var lines := shown_lines()

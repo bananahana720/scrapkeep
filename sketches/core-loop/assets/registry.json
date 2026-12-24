@@ -66476,6 +66476,281 @@
    }
   },
   {
+   "id": "makers_arrow.webp",
+   "path": "res://assets/ui/makers/arrow.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_board.webp",
+   "path": "res://assets/ui/makers/board.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_board_box.webp",
+   "path": "res://assets/ui/makers/board_box.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_case.webp",
+   "path": "res://assets/ui/makers/case.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_clip.webp",
+   "path": "res://assets/ui/makers/clip.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_flap.webp",
+   "path": "res://assets/ui/makers/flap.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_glass.webp",
+   "path": "res://assets/ui/makers/glass.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_glass_box.webp",
+   "path": "res://assets/ui/makers/glass_box.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_lamp.webp",
+   "path": "res://assets/ui/makers/lamp.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_ledger.webp",
+   "path": "res://assets/ui/makers/ledger.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_nail.webp",
+   "path": "res://assets/ui/makers/nail.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_name.webp",
+   "path": "res://assets/ui/makers/name.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_note.webp",
+   "path": "res://assets/ui/makers/note.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_plate.webp",
+   "path": "res://assets/ui/makers/plate.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_plate_b.webp",
+   "path": "res://assets/ui/makers/plate_b.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_plate_c.webp",
+   "path": "res://assets/ui/makers/plate_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_pocket.webp",
+   "path": "res://assets/ui/makers/pocket.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_post.webp",
+   "path": "res://assets/ui/makers/post.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_poster.webp",
+   "path": "res://assets/ui/makers/poster.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_shade.webp",
+   "path": "res://assets/ui/makers/shade.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_switch.webp",
+   "path": "res://assets/ui/makers/switch.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_switch_box.webp",
+   "path": "res://assets/ui/makers/switch_box.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_tag.webp",
+   "path": "res://assets/ui/makers/tag.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_timecard.webp",
+   "path": "res://assets/ui/makers/timecard.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_well.webp",
+   "path": "res://assets/ui/makers/well.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
    "id": "pilot_portrait_demolitions_caster.png",
    "path": "res://assets/ui/pilots/demolitions_caster.png",
    "class": "texture",
@@ -69826,6 +70101,31 @@
   "machine_ramp_flipper_far.glb",
   "machine_ramp_flipper_parts.glb",
   "mag_trapper_clips",
+  "makers_arrow.webp",
+  "makers_board.webp",
+  "makers_board_box.webp",
+  "makers_case.webp",
+  "makers_clip.webp",
+  "makers_flap.webp",
+  "makers_glass.webp",
+  "makers_glass_box.webp",
+  "makers_lamp.webp",
+  "makers_ledger.webp",
+  "makers_nail.webp",
+  "makers_name.webp",
+  "makers_note.webp",
+  "makers_plate.webp",
+  "makers_plate_b.webp",
+  "makers_plate_c.webp",
+  "makers_pocket.webp",
+  "makers_post.webp",
+  "makers_poster.webp",
+  "makers_shade.webp",
+  "makers_switch.webp",
+  "makers_switch_box.webp",
+  "makers_tag.webp",
+  "makers_timecard.webp",
+  "makers_well.webp",
   "mend_ward_post",
   "mesa_lip_kicker",
   "mesa_lip_kicker_12x4x300",

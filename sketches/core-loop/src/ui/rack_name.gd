@@ -5,6 +5,10 @@ extends Control
 # on it, the name goes.
 
 const Palette := preload("res://src/core/palette.gd")
+const Icons := preload("res://src/ui/icons.gd")
+const Makers := preload("res://src/ui/makers.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const RackWords := preload("res://src/ui/rack_words.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
@@ -16,14 +20,28 @@ const BACK_PX := 32.0
 # It goes this near the ball, and comes back with this much room.
 const OFF_BALL_PX := 6.0
 const BACK_BALL_PX := 30.0
+# The receipt stays this long after a buy, and the stamp is down after the first part of it.
+const PAID := "PAID"
+const PAID_S := 0.85
+const STAMP_S := 0.09
+const TAG_H := 34.0
+const TAG_PAD := 14.0
 
-var racks: Node3D
+var racks: Node3D:
+	set(value):
+		racks = value
+		if racks != null and racks.has_signal("bought") and not racks.bought.is_connected(_on_bought):
+			racks.bought.connect(_on_bought)
 var playing := Callable()
 var ball_box := Callable()
 var plate: WorldPrompt
 var _named := []
 var _under := false
 var _off := false
+var _price := 0
+var _covered := true
+var _paid := INF
+var _hung: Control
 
 
 func _init() -> void:
@@ -35,9 +53,57 @@ func _init() -> void:
 	plate.visible = false
 	plate.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	add_child(plate)
+	plate.ledger = Makers.pages != ""
+	if plate.ledger:
+		_hung = Control.new()
+		_hung.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hung.draw.connect(_draw_hung)
+		plate.add_child(_hung)
 
 
-func _process(_delta: float) -> void:
+func _on_bought(row: Dictionary) -> void:
+	if _hung != null and plate.visible and _named == [row["kind"], row["id"]]:
+		_paid = 0.0
+		_hung.queue_redraw()
+
+
+# The price on a brass tag at the plate's end, clear of the price lights, and over the plate the stamp once it is paid.
+func _draw_hung() -> void:
+	if _price > 0:
+		var digits := str(_price)
+		var font := Makers.poster_face()
+		var tag := _tag_box()
+		var left := tag.position.x + TAG_PAD
+		var shine := 1.05 if _covered else 0.62
+		Makers.draw(_hung, "tag", tag, Color(shine, shine, shine))
+		_hung.draw_texture_rect(Icons.texture("res_scrap"), Rect2(left, tag.get_center().y - 10.0, 20.0, 20.0), false, Makers.PRINT)
+		Makers.print_words(_hung, font, Vector2(left + 26.0, Makers.baseline(font, Makers.WORDS, tag.get_center().y)), digits, Makers.WORDS, Makers.PRINT)
+	if _paid < PAID_S:
+		var down := 1.0 if UiTokens.reduced_motion else clampf(_paid / STAMP_S, 0.0, 1.0)
+		var press := lerpf(1.8, 1.0, down * down)
+		var font := Makers.poster_face()
+		var ink := Color(Makers.STAMP_PAINT, 0.96 * down)
+		var wide := font.get_string_size(PAID, HORIZONTAL_ALIGNMENT_LEFT, -1, Makers.NAME).x
+		_hung.draw_set_transform(plate.size * 0.5, -0.12, Vector2.ONE * press)
+		var frame := Rect2(-wide * 0.5 - 14.0, -28.0, wide + 28.0, 56.0)
+		_hung.draw_rect(frame, Color(Makers.PRINT, 0.82 * down))
+		_hung.draw_rect(frame.grow(-4.0), ink, false, 3.0)
+		_hung.draw_string(font, Vector2(-wide * 0.5, Makers.baseline(font, Makers.NAME, 0.0)), PAID, HORIZONTAL_ALIGNMENT_LEFT, -1, Makers.NAME, ink)
+		_hung.draw_set_transform(Vector2.ZERO)
+
+
+func _tag_box() -> Rect2:
+	var wide := Makers.poster_face().get_string_size(str(_price), HORIZONTAL_ALIGNMENT_LEFT, -1, Makers.WORDS).x + 26.0 + TAG_PAD * 2.0
+	return Rect2(plate.size.x + 6.0, (plate.size.y - TAG_H) * 0.5, wide, TAG_H)
+
+
+func _process(delta: float) -> void:
+	if _paid < PAID_S:
+		_paid += delta
+		_hung.queue_redraw()
+		if _paid < PAID_S:
+			plate.visible = (not playing.is_valid() or playing.call()) and not (ball_box.is_valid() and on_ball(rect_kept(), ball_box.call(), _off))
+			return
 	var what: Dictionary = racks.ahead() if racks != null and (not playing.is_valid() or playing.call()) else {}
 	var cam := get_viewport().get_camera_3d()
 	if what.is_empty() or cam == null or cam.is_position_behind(what["top"]):
@@ -51,6 +117,10 @@ func _process(_delta: float) -> void:
 		var words := RackWords.of(what["row"])
 		plate.set_parts(words["name"], words["effect"])
 		plate.set_mark(words["mark"])
+	if _hung != null and (_price != what.get("price", 0) or _covered != what.get("covered", true)):
+		_price = what.get("price", 0)
+		_covered = what.get("covered", true)
+		_hung.queue_redraw()
 	var view := get_viewport().get_visible_rect().size
 	var space := Rect2(0.0, ScreenRegions.rect("top", view).end.y, view.x, 0.0)
 	space.end.y = ScreenRegions.rect("bottom", view).position.y
@@ -76,8 +146,15 @@ static func on_ball(name_rect: Rect2, ball: Rect2, was: bool) -> bool:
 	return ball.has_area() and name_rect.intersects(ball.grow(BACK_BALL_PX if was else OFF_BALL_PX))
 
 
+func rect_kept() -> Rect2:
+	return Rect2(plate.position, plate.size)
+
+
 func rect() -> Rect2:
-	return Rect2(plate.position, plate.size) if plate.visible else Rect2()
+	if not plate.visible:
+		return Rect2()
+	var tag := _tag_box()
+	return rect_kept().merge(Rect2(plate.position + tag.position, tag.size)) if _hung != null and _price > 0 else rect_kept()
 
 
 func keep_clear_rects() -> Array[Rect2]:

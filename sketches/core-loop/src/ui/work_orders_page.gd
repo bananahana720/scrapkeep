@@ -12,6 +12,8 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const Departures := preload("res://src/ui/departures.gd")
+const Makers := preload("res://src/ui/makers.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
@@ -467,6 +469,10 @@ func _show_contracts() -> void:
 		btn.text = "%s\n%s" % [row.title, detail]
 		btn.get_node("Action").text = action
 		btn.accessibility_description = action
+		if Makers.pages != "":
+			btn.get_node("Action").hide()
+			Departures.on(btn).announce(row.title, action, detail, btn.icon, open)
+			continue
 		btn.add_theme_color_override("font_color", Palette.AMBER if chosen else Palette.SAND)
 
 

@@ -40,7 +40,15 @@ var tool_sign: Texture2D:
 var _art := {}
 var _comparisons: Array = []
 var _piece := ""
-var _print: TextureRect
+var _print: Control
+var _clips: Control
+# What the line does to a hanging poster: how far off its place it is, and how it swings (x, y, turn).
+var hang := Vector3.ZERO:
+	set(value):
+		if value != hang:
+			hang = value
+			_hang_up()
+var _torn := 0.0
 var _effect := ""
 var _glint := 0.0
 var _set_piece: Label
@@ -126,6 +134,10 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 		_comparisons = KitArt.comparisons(node, _art, world_one, shell, _piece)
 		if Makers.cards != "":
 			_print = JobCard.print_picture(self, KitArt.SIZE, _job())
+			_clips = Control.new()
+			_clips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_clips.draw.connect(_draw_clips)
+			add_child(_clips)
 		return
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -146,8 +158,48 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 
 
 func _job() -> Dictionary:
-	return {"id": node_id(), "name": accessibility_name, "rows": _comparisons, "print": _art.picture, "mark": _art.mark,
+	return {"id": node_id(), "name": accessibility_name, "family": String(node.get("key", "")), "rows": _comparisons, "mark": _art.mark,
 		"key": KitArt.pick_key(key, has_focus() or _taken), "sign": tool_sign}
+
+
+# Torn off the line: `t` runs from 0 to 1 while the poster falls and the scraps stay in the clips.
+func tear(t: float) -> void:
+	_torn = t
+	_hang_up()
+
+
+func picture_rect() -> Rect2:
+	return JobCard.layout(KitArt.SIZE, _job()).picture
+
+
+func _side() -> float:
+	return -1.0 if get_index() % 2 == 0 else 0.8
+
+
+func _poster_pose() -> Transform2D:
+	var base := JobCard.pose(KitArt.SIZE, _side(), _lit(), hang)
+	if _torn <= 0.0:
+		return base
+	var pivot := base * (KitArt.SIZE * 0.5)
+	var fall := Vector2(_side() * 46.0 * _torn, JobCard.FALL * _torn * _torn - 26.0 * sin(minf(1.0, _torn * 3.0) * PI))
+	return Transform2D(0.0, pivot + fall) * Transform2D(_side() * 0.30 * _torn, Vector2.ZERO) * Transform2D(0.0, -pivot) * base
+
+
+func _lit() -> float:
+	return maxf(_lift, 1.0 if _taken else 0.0)
+
+
+func _hang_up() -> void:
+	queue_redraw()
+	if _clips != null:
+		_clips.queue_redraw()
+
+
+func _draw_clips() -> void:
+	var base := JobCard.pose(KitArt.SIZE, _side(), 0.0 if _torn > 0.0 else _lit(), hang)
+	if _torn > 0.0:
+		JobCard.draw_scraps(_clips, KitArt.SIZE, base)
+	JobCard.draw_clips(_clips, KitArt.SIZE, base)
 
 
 func mark_taken() -> void:
@@ -215,7 +267,8 @@ func node_id() -> String:
 
 func emblem() -> Dictionary:
 	if not _art.is_empty():
-		return {"rect": KitArt.SOCKET, "texture": _art.mark, "ink": _art.ink, "picture": _art.picture}
+		return {"rect": KitArt.SOCKET, "texture": _art.mark, "ink": _art.ink, "picture": _art.picture,
+			"part": Makers.part(node_id()), "family": Makers.family(String(node.get("key", "")))}
 	var icon := String(node.get("icon", ""))
 	return {"rect": Rect2((size.x - SLOT) * 0.5, 28.0, SLOT, SLOT), "texture": Icons.texture(icon), "ink": Palette.SODIUM}
 
@@ -277,14 +330,17 @@ func _draw() -> void:
 	if not _art.is_empty():
 		var lit := has_focus() or _taken
 		if Makers.cards != "":
-			var side := 1.0 if get_index() % 2 == 0 else -0.8
-			var lift := maxf(_lift, 1.0 if _taken else 0.0)
-			JobCard.draw(self, KitArt.SIZE, _job(), side, lift, snap_curve(_stamp_t) if _taken else 0.0)
+			var pose := _poster_pose()
+			var gone := smoothstep(0.62, 1.0, _torn)
+			self_modulate.a = 1.0 - gone
+			JobCard.draw(self, KitArt.SIZE, _job(), pose, _lit())
 			if _print != null:
-				var pose := JobCard.pose(KitArt.SIZE, side, lift)
 				_print.rotation = pose.get_rotation()
 				_print.scale = pose.get_scale()
-				_print.position = pose * Vector2(JobCard.MARGIN + 8.0, 34.0 if Makers.cards == "tray" else 86.0)
+				_print.position = pose * (_print.get_meta(&"at") as Vector2)
+				_print.visible = _torn <= 0.0
+			if _clips != null:
+				_clips.queue_redraw()
 			return
 		var breath := 0.0 if UiTokens.reduced_motion or FlashGuard.on else sin(_glint * TAU / KitArt.GLINT_PERIOD)
 		KitArt.draw_face(self, _art, node, _comparisons, key, lit, _lift, breath, tool_sign)

@@ -2356,7 +2356,7 @@ func _clamp_content() -> void:
 func _fit_actions() -> void:
 	var title := _state == "title"
 	_actions.custom_minimum_size.x = (TitleSign.WIDTH if _sign != null else Wordmark.BUTTON.x) if title else minf(_screen().x, NARROW_W) - 2.0 * SIDE
-	_actions.add_theme_constant_override("v_separation", 6 if title else ACTION_GAP)
+	_actions.add_theme_constant_override("v_separation", (TitleSign.POST_ROW_GAP if _sign != null and Makers.title == "post" else 6) if title else ACTION_GAP)
 
 
 func _screen() -> Vector2:

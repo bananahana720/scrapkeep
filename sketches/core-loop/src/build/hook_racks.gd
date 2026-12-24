@@ -361,7 +361,9 @@ func dear_on_sale() -> Dictionary:
 func ahead() -> Dictionary:
 	if not is_instance_valid(_ahead) or not _ahead.open or not _ahead.visible:
 		return {}
-	return {"row": _ahead.row}.merged(_name_points(_ahead.get_parent().get_parent(), _ahead))
+	var rack: Rack = _ahead.get_parent().get_parent()
+	var price := 0 if _ahead.row["kind"] == GIFT else rack.price(_ahead.row)
+	return {"row": _ahead.row, "price": price, "covered": ctx.run.cogs >= price}.merged(_name_points(rack, _ahead))
 
 
 # On the beam, and right under the price lights.

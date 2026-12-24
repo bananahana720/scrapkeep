@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Makers := preload("res://src/ui/makers.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 
 
@@ -16,6 +17,7 @@ var waiting := false
 var alert := false
 # Whoever draws the whole button draws its key as well.
 var bare := false
+var _ink := Color.TRANSPARENT
 var hand: int = UiTokens.Hand.KEEPER
 var _dots := 0.0
 var _backing: PageShell.PlateBacking
@@ -70,6 +72,15 @@ func title_row(primary: bool) -> void:
 		var box := get_theme_stylebox(state)
 		box.content_margin_left = inset
 		box.content_margin_right = inset
+
+
+# Stamped into another piece than a switch plate, in dark letters.
+func made_of(piece: String) -> void:
+	_backing.piece = piece
+	_ink = Makers.PRINT
+	for word in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+		add_theme_color_override(word, _ink)
+	_backing.queue_redraw()
 
 
 func plate_rect() -> Rect2:
@@ -184,6 +195,8 @@ func _draw() -> void:
 		_draw_dots()
 		return
 	if key != "" and not bare:
+		if _ink.a > 0.0:
+			tint = Makers.FLAP_INK
 		Keycap.draw(self, Vector2(key_pad() + Keycap.size_of(key, KEY_H).x * 0.5, size.y * 0.5), key, tint, KEY_H)
 
 

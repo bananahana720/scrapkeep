@@ -1,10 +1,10 @@
 shader_type canvas_item;
 
-// Ink that did not take everywhere. `wear` is how much is missing; a `tone` with alpha prints a whole
-// picture in that one ink, its lights left to the paper.
+// Ink that did not take everywhere. `wear` is how much is missing; `block` is the printed area in canvas pixels
+// and gives it a rough edge. `cut` prints a mark as a woodcut: what is bright in it stands, the gouge leaves lines.
 uniform float wear : hint_range(0.0, 1.0) = 0.3;
-// The printed block in canvas pixels; zero leaves the edge alone.
 uniform vec2 block = vec2(0.0);
+uniform bool cut = false;
 uniform vec4 tone : source_color = vec4(0.0);
 varying vec2 at;
 
@@ -29,14 +29,16 @@ float patchy(vec2 p) {
 void fragment() {
 	float grain = patchy(at * 0.11) * 0.55 + patchy(at * 0.42) * 0.30 + patchy(at * 1.3) * 0.15;
 	float took = smoothstep(wear - 0.16, wear + 0.10, grain);
-	if (tone.a > 0.0) {
+	if (cut) {
 		float light = dot(COLOR.rgb, vec3(0.30, 0.59, 0.11));
-		// The block's edge never prints straight.
-		if (block.x > 0.0) {
-			vec2 rim = min(at, block - at);
-			took *= smoothstep(0.0, 3.0, min(rim.x, rim.y) - patchy(at * 0.23) * 11.0 + 2.0);
-		}
-		COLOR = vec4(tone.rgb, COLOR.a * (1.0 - smoothstep(0.10, 0.82, light)) * tone.a);
+		float stands = smoothstep(0.40, 0.52, light) * COLOR.a;
+		float gouge = abs(fract((at.y + at.x * 0.45) * 0.115 + patchy(at * 0.05) * 0.35) - 0.5) * 2.0;
+		float open = smoothstep(0.0, 0.16, gouge - 0.30 * smoothstep(0.45, 1.0, light));
+		COLOR = vec4(tone.rgb, stands * mix(1.0, open, 0.85));
+	}
+	if (block.x > 0.0) {
+		vec2 rim = min(at, block - at);
+		took *= smoothstep(0.0, 3.0, min(rim.x, rim.y) - patchy(at * 0.23) * 11.0 + 2.0);
 	}
 	COLOR.a *= took;
 }

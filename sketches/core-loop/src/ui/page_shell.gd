@@ -20,6 +20,8 @@ class PlateBacking extends Node2D:
 	var accent_override := Color.TRANSPARENT
 	var top_offset := 0.0
 	var pad := Vector2.ZERO
+	# A piece of its own instead of the board or plate its maker would take.
+	var piece := ""
 	var _state_sig := ""
 	var _boxes: Dictionary = {}
 
@@ -164,7 +166,9 @@ class PlateBacking extends Node2D:
 		var lit := state in ["focus", "pressed", "active"] or highlighted
 		var light := 1.22 if lit else (1.10 if state == "hover" else (0.66 if state == "disabled" else 0.94))
 		var tone := Color(light, light, light) if pressable else Color.WHITE
-		if primary_chrome:
+		if piece != "":
+			Makers.draw(self, piece, rect, tone)
+		elif primary_chrome:
 			Makers.draw(self, "plate", rect, Color(tone.r * 1.05, tone.g * 0.72, tone.b * 0.34))
 		else:
 			Makers.draw(self, "glass" if company else ("switch" if pressable else "board"), rect, tone)
