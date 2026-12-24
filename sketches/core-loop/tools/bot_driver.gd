@@ -17,6 +17,7 @@ const SkillBand := preload("res://tools/skill_band.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
+const BotGreat := preload("res://tools/bot_great.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotFightLog := preload("res://tools/bot_fight_log.gd")
 const BotThrowerLog := preload("res://tools/bot_thrower_log.gd")
@@ -231,6 +232,7 @@ var press_ticks: Array[int] = []
 var class_index := 0
 var rng := RandomNumberGenerator.new()
 var source := Intent.Scripted.new()
+var _great: BotGreat
 var trace := false
 var tree_policy := "world_one"
 var tree_picks: Array[String] = []
@@ -3951,6 +3953,11 @@ func _fight_boss(delta: float) -> void:
 	var boss = _boss()
 	if boss_note.is_empty():
 		_on_boss_entered()
+	if String(boss.name) == "GreatBoss":
+		if _great == null:
+			_great = BotGreat.new(self)
+		_great.step(boss, delta)
+		return
 	var ship = boss.get("ship")
 	var arena = boss.get("arena")
 	if ship == null:

@@ -17,6 +17,8 @@ const FrameSplit := preload("res://tools/frame_split.gd")
 const BotPlants := preload("res://tools/bot_plants.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const QaWatch := preload("res://tools/qa_watch.gd")
+# The launch table with the stages behind its last one (game.gd).
+const BEYOND := "beyond"
 
 
 var _render_errors := preload("res://tools/render_errors.gd").new()
@@ -69,8 +71,8 @@ func _initialize() -> void:
 		printerr("bot_run: usage: -- --out=<dir> --policy=skipper|completionist|random [--seeds=1,2,3,4] [--pilot=<class id>] [--table=park]")
 		quit(2)
 		return
-	if not Game.TABLES.has(_table()):
-		printerr("bot_run: unknown --table=%s; use %s" % [_table(), ", ".join(Game.TABLES.keys())])
+	if _table() != BEYOND and not Game.TABLES.has(_table()):
+		printerr("bot_run: unknown --table=%s; use %s" % [_table(), ", ".join(Game.TABLES.keys() + [BEYOND])])
 		quit(2)
 		return
 	if _settings.has("pilot") and (String(_settings["pilot"]) == "" or BotDriver.class_index_for(0, String(_settings["pilot"])) < 0):
