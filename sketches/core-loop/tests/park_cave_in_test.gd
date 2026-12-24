@@ -298,8 +298,9 @@ func _prepare_rim(site: Dictionary) -> void:
 		low = low.min(at)
 		high = high.max(at)
 	var query := AABB(Vector3(low.x - 1.0, -10000.0, low.y - 1.0), Vector3(high.x - low.x + 2.0, 20000.0, high.y - low.y + 2.0))
-	for tile in w.terrain.park_ground(1).tiles:
-		for child in tile.get_children():
+	var tiles = w.terrain.park_ground(1)
+	for k in tiles.tile_count():
+		for child in tiles.tile_shapes(k):
 			if not child is CollisionShape3D:
 				continue
 			var collider := child as CollisionShape3D
@@ -343,7 +344,8 @@ func _sample_rim(label: String, expected_drop: float) -> void:
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		for k in arrays[Mesh.ARRAY_INDEX]:
 			faces.append(roof_view.global_transform * vertices[k])
-	var included: Array = w.terrain.park_ground(1).tiles.duplicate()
+	var tiles = w.terrain.park_ground(1)
+	var included: Array = range(tiles.tile_count()).map(func(k): return tiles.tile_shapes(k)[0].get_parent())
 	included.append(roof_body)
 	var excluded: Array[RID] = []
 	for body in w.find_children("*", "CollisionObject3D", true, false):
