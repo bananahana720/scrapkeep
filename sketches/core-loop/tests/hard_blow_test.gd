@@ -85,6 +85,9 @@ func _process(_delta: float) -> bool:
 	_blow_at = _audio.engine.clock
 	_game.ctx.events.beacon_unsealed.emit(0)
 	_game.ctx.events.heft_class_changed.emit(2, 1.0)
+	# The reward is placed before the next frame. Without playback the music is made in pieces and falls behind the game's
+	# clock in a long frame, so a place worked out after one could not be compared with the blow's.
+	_audio.advance_music(0)
 	return false
 
 
@@ -337,7 +340,8 @@ func _reward_place() -> void:
 func _reward() -> void:
 	var rewards: Array = _audio.cue_log.filter(func(c): return c[1] in ["stinger_unseal", "beacon_open_chime", "class_up"] and c[2] in ["now", "beat"])
 	_t.eq("a broken Warden has one reward sound, and a new weight class waits", rewards.map(func(c): return c[1]), ["stinger_unseal"])
-	_t.check("not before its time", rewards.size() == 1 and rewards[0][3] - _blow_at >= float(MixRows.HARD_BLOW["reward"]["from_s"]) * Harmony.RATE)
+	var after := float(rewards[0][3] - _blow_at) / Harmony.RATE if rewards.size() == 1 else -1.0
+	_t.check("not before its time", after >= float(MixRows.HARD_BLOW["reward"]["from_s"]), "%.3f s after the blow" % after)
 	_t.eq("the weight class is heard once the reward had its time", _classes(2.0), 1)
 	_t.eq("and only once", _classes(2.0), 1)
 
