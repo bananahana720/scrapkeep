@@ -54,7 +54,7 @@ func _run() -> void:
 	g.flow.enter_stage(6, Vector3.ZERO, false)
 	for i in 400:
 		await physics_frame
-		if i > 90 and _ground() != null and _ground().is_ready() and _ground().tile_count() == _ground().TILE_COUNT:
+		if i > 90 and _ground() != null and _ground().is_ready():
 			break
 	g.run.set_max_hp(99999.0)
 	if real_ground:

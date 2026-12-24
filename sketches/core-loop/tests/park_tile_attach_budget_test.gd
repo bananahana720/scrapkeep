@@ -30,8 +30,8 @@ func _run() -> void:
 	t.check("never more than TILES_PER_FRAME a frame", not ParkTerrain.tile_fits(ParkTerrain.TILES_PER_FRAME, 0, budget, 0))
 
 	# Rule (#512 4080 probe, w29 seed 3): a played attach adds no body until every tile's Jolt shape is built on the
-	# pool. It makes TILES_PER_FRAME holders a step, starts the build on the step that makes the last, then adds the shapes of
-	# TILES_PER_FRAME bodies a step, which take the built shapes (no Jolt build on the main thread).
+	# pool. It makes TILES_PER_FRAME holders a step, starts the build on the step that makes the last, then puts the shapes of
+	# TILES_PER_FRAME tiles a step into the body, built as they are (no Jolt build on the main thread).
 	# The holder cap is wall-clock (SHAPE_BUDGET_USEC), so a loaded box may make fewer in a step; never more, never none.
 	var steps := 0
 	var odd_steps := 0

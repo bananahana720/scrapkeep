@@ -299,8 +299,8 @@ func _prepare_rim(site: Dictionary) -> void:
 		high = high.max(at)
 	var query := AABB(Vector3(low.x - 1.0, -10000.0, low.y - 1.0), Vector3(high.x - low.x + 2.0, 20000.0, high.y - low.y + 2.0))
 	var tiles = w.terrain.park_ground(1)
-	for k in tiles.tile_count():
-		for child in tiles.tile_shapes(k):
+	for nr in tiles.tile_count():
+		for child in tiles.tile_shapes(nr):
 			if not child is CollisionShape3D:
 				continue
 			var collider := child as CollisionShape3D
