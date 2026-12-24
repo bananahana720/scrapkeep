@@ -450,7 +450,7 @@ func guard() -> float:
 
 
 func open_left() -> float:
-	if not active() or not (_open() or (_warden.has_method("ram_breaks") and _warden.ram_breaks())):
+	if not active() or not _open():
 		return 0.0
 	# A machine that times its own opening runs the ring by that clock.
 	if not rogue() and _warden.has_method("open_share") and _warden.open_share() >= 0.0:
