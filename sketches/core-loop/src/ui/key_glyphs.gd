@@ -466,7 +466,7 @@ func step(delta: float, view: Dictionary) -> void:
 # Whether a hook thrown there takes the ball out of the fight that is on.
 func hook_leads_away(at: Vector3) -> bool:
 	var foe = game.flow.get("warden")
-	return fight_live(game.flow) and is_instance_valid(foe) and foe.has_method("hook_leads_away") and foe.hook_leads_away(at)
+	return fight_live(game.flow) and game.run.alive() and is_instance_valid(foe) and foe.has_method("hook_leads_away") and foe.hook_leads_away(at)
 
 
 static func fight_live(flow) -> bool:
