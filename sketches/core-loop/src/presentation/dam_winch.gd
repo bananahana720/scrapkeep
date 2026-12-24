@@ -30,7 +30,8 @@ const Broken := preload(MODELS + "dw_timber_broken.glb")
 const COAT := "f2b52c"
 const FACE := "ffe6a6"
 # The open part is its eye: behind steel while a blow would only bounce off, wide and lit while one counts.
-const EYE_WIDE := 1.75
+const EYE_WIDE := 2.7
+const EYE_OUT := 2.2
 # From a blow that does not count the drum swings away from whoever struck it and back, wider than anything a robot
 # does when it breaks.
 const SHRUG := 1.5
@@ -56,6 +57,74 @@ const SHOULDER := Vector3(3.9, 4.6, 0.0)
 const LAMP_WIDE := 1.25
 const BEAM := 2.2
 const LAMP_GLOW := 1.05
+const EYE_GLOW := 1.5
+# A lamp lies open towards -Z. Its shape from the axis outward and along it, for a glass one metre wide to each side:
+# the housing from its back to the rim, the tube from the front of the rim in to the glass, and the glass itself, a shallow dome.
+const HOUSING: Array[Vector2] = [Vector2(0.0, 0.75), Vector2(0.55, 0.7), Vector2(0.86, 0.4), Vector2(1.12, -0.35), Vector2(1.12, -1.0),
+	Vector2(1.24, -1.0), Vector2(1.24, -1.16)]
+const TUBE: Array[Vector2] = [Vector2(1.24, -1.16), Vector2(1.07, -1.16), Vector2(1.0, -0.4)]
+const GLASS: Array[Vector2] = [Vector2(1.0, -0.4), Vector2(0.78, -0.52), Vector2(0.45, -0.61), Vector2(0.0, -0.64)]
+# So much further out does the upper edge of the rim stand, like the peak of a cap.
+const PEAK := 0.32
+const LAMP_SIDES := 36
+# Glass over a reflector: what lies behind it shifts with the view, a bulb is bright in the middle and the edge is dark.
+# Without light it is dark glass that shows the sky. Broken, it is a jagged hole with some panes left round it.
+const LAMP_SHADER := """
+shader_type spatial;
+render_mode depth_draw_always;
+uniform vec3 glow : source_color;
+uniform float energy = 0.0;
+uniform bool tube = false;
+uniform bool broken = false;
+varying vec3 at;
+varying vec3 into;
+void vertex() {
+	at = VERTEX;
+	into = VERTEX - (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+}
+void fragment() {
+	ALPHA = 1.0;
+	if (tube) {
+		float near = smoothstep(-1.65, -0.4, at.z);
+		ALBEDO = vec3(0.03, 0.04, 0.045);
+		ROUGHNESS = 0.7;
+		EMISSION = glow * energy * 0.42 * near * near;
+	} else {
+		vec2 d = at.xy;
+		float out_to = length(d);
+		vec3 sight = normalize(into);
+		vec2 slant = sight.xy / max(sight.z, 0.35);
+		float q = length(d + slant * 0.5);
+		float cycles = q * 7.0;
+		float ribs = mix(0.5 + 0.5 * cos(cycles * TAU), 0.5, smoothstep(0.2, 0.6, fwidth(cycles)));
+		float bowl = (1.0 - smoothstep(0.2, 1.1, q)) * mix(0.72, 1.0, ribs);
+		float bulb = 1.0 - smoothstep(0.14, 0.34, length(d + slant * 0.3));
+		float edge = 1.0 - 0.8 * smoothstep(0.7, 1.0, out_to);
+		vec3 bent = normalize(vec3(d * 0.8, -1.0));
+		ALBEDO = vec3(0.02, 0.03, 0.036) + vec3(0.07, 0.08, 0.08) * bowl * edge;
+		ROUGHNESS = 0.12;
+		SPECULAR = 0.7;
+		vec2 sky = (d - vec2(0.3, 0.52)) * mat2(vec2(0.87, -0.5), vec2(0.5, 0.87));
+		ALBEDO += vec3(0.5, 0.56, 0.6) * (1.0 - smoothstep(0.6, 1.0, length(sky / vec2(0.34, 0.13))));
+		EMISSION = glow * energy * edge * (0.05 + 0.38 * bowl + 0.5 * bulb);
+		if (broken) {
+			vec2 from = d - vec2(-0.12, 0.1);
+			float turn = (atan(from.y, from.x) / TAU + 0.5) * 9.0;
+			float pane = floor(turn);
+			float tooth = abs(fract(turn) - 0.5) * 2.0;
+			float hole = 0.34 + 0.5 * fract(sin(pane * 12.9 + 4.0) * 43.7) * (1.0 - tooth) + 0.14 * tooth;
+			float rest = step(hole, length(from));
+			float crack = 1.0 - smoothstep(0.0, 0.05, min(fract(turn), 1.0 - fract(turn)) * length(from));
+			bent = normalize(bent + vec3(fract(pane * 0.37) - 0.5, fract(pane * 0.71) - 0.5, 0.0) * 0.5);
+			ALBEDO = mix(vec3(0.006), vec3(0.05, 0.065, 0.07) + 0.3 * crack, rest);
+			ROUGHNESS = mix(1.0, 0.15, rest);
+			SPECULAR = 0.7 * rest;
+			EMISSION = vec3(0.0);
+		}
+		NORMAL = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * bent, 0.0)).xyz);
+	}
+}
+"""
 # The wreck comes down this far to the side of the ball, a little ahead of it, and lies there until the river takes it.
 const FALL_SIDE := 15.0
 const FALL_AHEAD := 9.0
@@ -66,9 +135,11 @@ const WRECK_NEAR := 9.0
 const FALL_SECONDS := 0.9
 const LIES := preload("res://src/world/park/dam_ride.gd").STILL
 
+var _lamp_shader := Shader.new()
 var _coat := _paint(COAT)
 var _face := _paint(FACE)
-var _glass := _paint("fff1cf", BEAM)
+var _glass := _lamp_paint("ffbd68")
+var _glass_tube := _lamp_paint("ffbd68", "tube")
 var _heads := Node3D.new()
 var _shells: Array[MeshInstance3D] = []
 var _awake := 0.0
@@ -76,8 +147,12 @@ var _clock := 0.0
 var _iron := _paint("283943")
 var _warm := _paint("bc6c27", 0.14)
 var _lamp := _paint("ffbd38", LAMP_GLOW)
-var _lens := _paint("d7ff68", 0.86)
+# Lime is the part to strike: it shows only while a blow counts.
+var _lens := _lamp_paint("b9ef3c")
+var _lens_tube := _lamp_paint("b9ef3c", "tube")
+var _shattered := _lamp_paint("000000", "broken")
 var _eyes: Array[MeshInstance3D] = []
+var _eye := Node3D.new()
 var _wood: Node3D
 var _broken: Node3D
 var _frame := Node3D.new()
@@ -133,6 +208,44 @@ static func _paint(hex: String, glow := 0.0) -> StandardMaterial3D:
 	return mat
 
 
+func _lamp_paint(hex: String, kind := "") -> ShaderMaterial:
+	if _lamp_shader.code == "":
+		_lamp_shader.code = LAMP_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = _lamp_shader
+	mat.render_priority = 10
+	mat.set_shader_parameter("glow", Color(hex))
+	if kind != "":
+		mat.set_shader_parameter(kind, true)
+	return mat
+
+
+# A shape turned round Z. Outward is to the left of its line, with the axis below and -Z ahead.
+static func _turned(line: Array[Vector2]) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in line.size() - 1:
+		var from := line[i]
+		var to := line[i + 1]
+		var out := Vector2(from.y - to.y, to.x - from.x).normalized()
+		for k in LAMP_SIDES:
+			for corner: Array in [[from, k], [from, k + 1], [to, k], [from, k + 1], [to, k + 1], [to, k]]:
+				var round_it := Vector2.from_angle(TAU * corner[1] / LAMP_SIDES)
+				var point: Vector2 = corner[0]
+				st.set_normal(Vector3(round_it.x * out.x, round_it.y * out.x, out.y))
+				st.add_vertex(Vector3(round_it.x * point.x, round_it.y * point.x, point.y - PEAK * maxf(0.0, round_it.y) * smoothstep(-0.4, -1.0, point.y)))
+	return st.commit()
+
+
+# One lamp: a housing, a tube that its glass lights from within, and the glass, which it gives back.
+func _lamp_in(parent: Node3D, wide: float, shell: Material, glass: Material, tube: Material) -> MeshInstance3D:
+	var body := _part(parent, _turned(HOUSING), Vector3.ZERO, shell)
+	body.scale = Vector3.ONE * wide
+	var pane := _part(body, _turned(GLASS), Vector3.ZERO, glass)
+	_part(pane, _turned(TUBE), Vector3.ZERO, tube)
+	return pane
+
+
 func _part(parent: Node3D, mesh: Mesh, at: Vector3, mat: Material) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
@@ -164,9 +277,8 @@ func build(w) -> void:
 	for node in [_core, _frame, _rack, _ground, _lesson]:
 		add_child(node)
 	# Draw lit glass after transparent steam, still depth-tested against iron.
-	for glass in [_lamp, _lens]:
-		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		glass.render_priority = 10
+	_lamp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_lamp.render_priority = 10
 	_ground.build(w, _lamp, _warm)
 	add_child(_glance)
 	_glance.build(w, _core, _play)
@@ -214,8 +326,12 @@ func build(w) -> void:
 			piece.material_override = _face
 		elif piece.name.begins_with("Hand"):
 			piece.material_override = _iron
-	_eyes.append(clock.find_child("Lens_Front", true, false))
-	(clock.find_child("Lens_Back", true, false) as Node3D).visible = false
+	for flat in ["Lens_Front", "Lens_Back"]:
+		(clock.find_child(flat, true, false) as Node3D).visible = false
+	# It comes out between the slats as they fold away.
+	_core.add_child(_eye)
+	_eye.position.z = -EYE_OUT
+	_eyes.append(_lamp_in(_eye, EYE_WIDE, _iron, _lens, _lens_tube))
 	_core.add_child(_shutter)
 	_headlamps()
 	var signals := _mount(_bar, SignalBox)
@@ -243,19 +359,11 @@ func figure() -> Array:
 
 
 func _headlamps() -> void:
-	var shell := CylinderMesh.new()
-	shell.top_radius = LAMP_WIDE * 0.75
-	shell.bottom_radius = LAMP_WIDE * 1.15
-	shell.height = 1.9
-	var glass := SphereMesh.new()
-	glass.radius = LAMP_WIDE
-	glass.height = LAMP_WIDE
 	for side in [-1.0, 1.0]:
-		var at := Vector3(SHOULDER.x * side, SHOULDER.y, 0.0)
-		_part(_heads, shell, at, _coat).rotation.x = PI * 0.5
-		var pane := _part(_heads, glass, at + Vector3.FORWARD * 0.95, _iron)
-		pane.rotation.x = PI * 0.5
-		_shells.append(pane)
+		var stand := Node3D.new()
+		_heads.add_child(stand)
+		stand.position = Vector3(SHOULDER.x * side, SHOULDER.y, 0.0)
+		_shells.append(_lamp_in(stand, LAMP_WIDE, _coat, _glass, _glass_tube))
 
 
 # The lamps go on with the fight and swing onto the ball.
@@ -269,10 +377,11 @@ func _look_for(w, dt: float) -> void:
 	var sight := ball - _heads.global_position
 	if sight.length() > 6.0 and absf(sight.normalized().y) < 0.98:
 		_heads.global_basis = _heads.global_basis.orthonormalized().slerp(Basis.looking_at(sight), 1.0 - exp(-6.0 * dt))
-	_glass.emission_energy_multiplier = FlashGuard.emit(BEAM) * _awake
+	for paint: ShaderMaterial in [_glass, _glass_tube]:
+		paint.set_shader_parameter("energy", FlashGuard.emit(BEAM) * _awake)
+	for paint: ShaderMaterial in [_lens, _lens_tube]:
+		paint.set_shader_parameter("energy", FlashGuard.emit(EYE_GLOW))
 	_lamp.emission_energy_multiplier = FlashGuard.emit(LAMP_GLOW)
-	for i in 2:
-		_shells[i].material_override = _glass if _awake > 0.0 else _iron
 
 
 func _flume(width: float) -> MeshInstance3D:
@@ -363,10 +472,8 @@ func pose(w, driver) -> void:
 	# Never before a ball that is on its way in.
 	_snap = 0.0 if driver.riding else maxf(0.0, _snap - get_physics_process_delta_time())
 	_shutter.pose(open and not _lesson.blinks() and _snap == 0.0, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 else 1.0))
-	for eye in _eyes:
-		eye.material_override = _lens
-		eye.scale = Vector3.ONE * EYE_WIDE * (1.0 + breath) * (1.0 - _shutter.shut())
-		eye.visible = _shutter.shut() < 1.0
+	_eye.scale = Vector3.ONE * maxf(0.01, (1.0 + breath) * (1.0 - _shutter.shut()))
+	_eye.visible = _shutter.shut() < 1.0
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1
 		_stripes[i].material_override = _lamp if active and counting else null
@@ -614,7 +721,9 @@ func _on_flow_changed(state: String) -> void:
 
 func _put_out(panes: Array) -> void:
 	for pane: MeshInstance3D in panes:
-		pane.material_override = _iron
+		pane.material_override = _shattered
+		for tube: MeshInstance3D in pane.get_children():
+			tube.material_override = _iron
 	_play("ride_cable_clink", _core.global_position, 0.7)
 
 
