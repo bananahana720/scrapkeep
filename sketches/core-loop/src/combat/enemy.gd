@@ -108,6 +108,11 @@ const PHASE_WINDUP := _TelegraphRecord.PHASE_STARTUP
 const PHASE_STRIKE := _TelegraphRecord.PHASE_ACTIVE
 const STRIKE_FRAMES := 2
 const DEFAULT_HIT_FLASH_SECONDS := 0.12
+# How a machine goes whose master has fallen: down, a moment on the ground, then into it. Under a second in all.
+const DROP_S := 0.4
+const DROP_LIES_S := 0.2
+const DROP_SINK_S := 0.3
+const DROP_TILT := 0.6
 const STRIKE_DONE := -1
 const STRIKE_TINT := 0.85
 const STRIKE_GLOW := 1.6
@@ -1356,14 +1361,38 @@ func _shed_floor() -> Callable:
 func withdraw() -> void:
 	if _dead:
 		return
+	_recall()
+	visible = false
+	queue_free()
+
+
+# The same in view: its light goes out, it drops where it stands and sinks into the ground.
+func drop_out() -> void:
+	if _dead:
+		return
+	_recall()
+	_go_dark()
+	var floor_y: float = terrain.height(global_position.x, global_position.z) if terrain != null else global_position.y - half_height
+	var fall := create_tween()
+	fall.tween_property(self, "global_position:y", floor_y + half_height * 0.6, DROP_S).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fall.parallel().tween_property(self, "rotation:z", DROP_TILT, DROP_S).set_ease(Tween.EASE_IN)
+	fall.tween_interval(DROP_LIES_S)
+	fall.tween_property(self, "global_position:y", floor_y - half_height * 2.0, DROP_SINK_S)
+	fall.tween_callback(queue_free)
+
+
+func _go_dark() -> void:
+	if is_instance_valid(machine):
+		machine.go_dark()
+
+
+func _recall() -> void:
 	_leave_combat()
 	_AttackBudget.forget(self)
 	if _movement_index != null:
 		_movement_index.remove(self)
 		track_movement(null)
-	visible = false
 	set_physics_process(false)
-	queue_free()
 
 
 func _leave_combat() -> void:

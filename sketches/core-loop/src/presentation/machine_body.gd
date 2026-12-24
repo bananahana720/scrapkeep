@@ -104,6 +104,8 @@ var _risen_from := "notice"
 var _answer_left := false
 # Where it has been told to look, or INF when it looks about by itself.
 var _look_point := Vector3.INF
+# While this says yes its lamp is out.
+var _dazed := Callable()
 var _head := Vector2.ZERO
 var _head_bone := -1
 var _sprung_bone := -1
@@ -356,6 +358,35 @@ func gaze(point: Vector3) -> void:
 	_look_point = point
 
 
+# Its lamp is out and its head turned to this point for as long as `asked` says yes.
+func daze(point: Vector3, asked: Callable) -> void:
+	_dazed = asked
+	gaze(point)
+	# At once: further off the body stops moving with the end of its blow, and its lamp would stay red.
+	_burn(-1.0)
+
+
+func _is_dazed() -> bool:
+	if _dazed.is_null():
+		return false
+	if _dazed.is_valid() and _dazed.call():
+		return true
+	_dazed = Callable()
+	gaze(Vector3.INF)
+	return false
+
+
+# Whether its lamp is out.
+func dark() -> bool:
+	return _lamp <= -1.0
+
+
+# Its lamp goes out for good and it stops moving by itself.
+func go_dark() -> void:
+	set_physics_process(false)
+	_burn(-1.0)
+
+
 func _burn(red: float) -> void:
 	if red != _lamp:
 		_lamp = red
@@ -428,7 +459,7 @@ func _physics_process(delta: float) -> void:
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
 	_turn_head(delta)
-	var red := 1.0 if _pose in RED else 0.0
+	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
 	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
