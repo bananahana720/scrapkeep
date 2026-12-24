@@ -2408,6 +2408,11 @@ func fast_straight_ram(enemy: Node3D) -> bool:
 	return to.dot(way) > 0.0 and absf(way.normalized().cross(to).y) <= BREAK_ASIDE
 
 
+# True while the ball's own contact with `enemy` is worked out and the ball is at cruise or faster.
+func rams_at_cruise(enemy: Node3D) -> bool:
+	return enemy == _meeting_body and state.tier >= SpeedTier.CRUISE
+
+
 # Out of the ball's way: to its own side of the ball's path, and ahead.
 func _throw_aside(enemy: Node3D, before: Vector3) -> void:
 	if not is_instance_valid(enemy) or enemy.is_dead():

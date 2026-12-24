@@ -96,6 +96,8 @@ const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const ARC_MARK_FRACTION := 0.10
 const ARC_MARK_SECONDS := 5.0
 const ARC_MARK_KIND := "arc"
+# At cruise a ram also takes what is left of a machine, up to this share of what it has just taken.
+const FINISH_SHARE := 0.8
 const MASS_K_RADIUS := 0.25
 const MASS_K_SATURATION := 990.0
 const SYNERGY := "synergy"
@@ -1145,7 +1147,8 @@ func _door_caps(hit: Dictionary) -> void:
 	# the health it has left.
 	# A harpoon smash from above lands as a stomp.
 	var rams: bool = hit["kind"] == "ram" or (hit["kind"] == "stomp" and ctx != null and ctx.player != null and ctx.player.get("smash_landing") == enemy)
-	if rams and bool(result.get("full", false)) and not bool(result.get("absorbed", false)) and breaks_outright(enemy):
+	if rams and bool(result.get("full", false)) and not bool(result.get("absorbed", false)) \
+			and (breaks_outright(enemy) or (hit["kind"] == "ram" and _ram_finishes(enemy, result))):
 		result["dealt"] = maxf(float(result["dealt"]), _hp_of(enemy))
 
 
@@ -1884,13 +1887,29 @@ func would_crush(enemy: Node3D, kind: String, force: float) -> bool:
 	return result["plating"] <= 0.0 and dealt >= enemy.hp
 
 
-# A straight ram from high speed breaks a light machine at any health. A roster row keeps its
-# machine standing through one with "outlasts_fast_ram".
+# A straight ram from high speed breaks a light, ordinary machine at any health. A strong one has to
+# be worn down, and a roster row keeps its machine standing with "outlasts_fast_ram".
 func breaks_outright(enemy: Node3D) -> bool:
-	if ctx == null or ctx.player == null or not ctx.player.has_method("fast_straight_ram") or not Grip.light(enemy):
+	if ctx == null or ctx.player == null or not ctx.player.has_method("fast_straight_ram") \
+			or not Grip.light(enemy) or _is_strong(enemy):
 		return false
 	return not bool(Roster.ROWS[String(enemy.get("kind"))].get("outlasts_fast_ram", false)) \
 			and ctx.player.fast_straight_ram(enemy)
+
+
+# An elite, the leader of a pack, or a machine that still has its plates. Wardens, bosses and rivals
+# are never light.
+func _is_strong(enemy: Node3D) -> bool:
+	return bool(enemy.get_meta("elite_pack", false)) or String(enemy.get_meta("elite_affix", "")) != "" \
+			or bool(enemy.get_meta("pack_lead", false)) or String(enemy.get("kind")) in Roster.PACK_LEADERS or plating_of(enemy) > 0.0
+
+
+func _ram_finishes(enemy: Node3D, result: Dictionary) -> bool:
+	if ctx == null or ctx.player == null or not ctx.player.has_method("rams_at_cruise") or not ctx.player.rams_at_cruise(enemy):
+		return false
+	if enemy.has_method("crushable") and not enemy.crushable():
+		return false
+	return float(result["plating"]) <= 0.0 and float(result["dealt"]) * (1.0 + FINISH_SHARE) >= _hp_of(enemy)
 
 
 func register_part(part_id: String, transformer_ids: Array) -> void:

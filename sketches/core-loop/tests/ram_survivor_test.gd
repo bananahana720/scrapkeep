@@ -2,11 +2,15 @@ extends SceneTree
 
 # A rolling ball is never stopped by a light machine. One that survives the ram is thrown out of
 # the way, to the side and ahead, and lies for a moment; the ball keeps four fifths of its speed
-# or more. A heavy machine stays hard. A straight ram from 22 m/s on breaks a light machine outright.
+# or more. A heavy machine stays hard. A straight ram from 22 m/s on breaks a light machine outright,
+# but not a strong one: an elite, the leader of a pack or a machine with plates has to be worn down.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LevelGround := preload("res://tests/support/level_ground.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const Grip := preload("res://src/movement/grip.gd")
+const Rogue := preload("res://src/combat/rogue.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KEPT := 0.8
@@ -15,6 +19,7 @@ const ASIDE_M := 1.5
 const RUN_UP_M := 6.0
 # More than any ram's own damage.
 const TOUGH := 1.0e6
+const STRONG := ["elite", "elite pack", "leader", "plated"]
 
 var _t := T.new("ram_survivor_test")
 var _game
@@ -32,10 +37,10 @@ func _run() -> void:
 	await _case("lobber", 11.0, true)
 	await _case("plated_brute", 11.0, false)
 	await _pair(10.0)
-	await _breaking("chaser", 21.0, 0.0, false)
+	await _breaking("chaser", 21.0, 0.0, false, TOUGH)
 	await _breaking("chaser", 23.0, 0.0, true)
 	await _breaking("chaser", 23.0, 1.0, true)
-	await _breaking("chaser", 23.0, 1.8, false)
+	await _breaking("chaser", 23.0, 1.8, false, TOUGH)
 	await _breaking("lobber", 23.0, 0.0, true)
 	await _breaking("splitter", 23.0, 0.0, true)
 	await _breaking("plated_brute", 30.0, 0.0, false)
@@ -43,6 +48,11 @@ func _run() -> void:
 	for kind in ["splitter_pod", "pit_jaw"]:
 		await _breaking(kind, 23.0, 0.0, true, TOUGH)
 		await _breaking(kind, 21.0, 0.0, false, TOUGH)
+	await _breaking("chaser", 23.0, 0.0, true, TOUGH)
+	for strong: String in STRONG:
+		await _breaking("chaser", 23.0, 0.0, false, TOUGH, strong)
+	await _breaking("miniboss", 30.0, 0.0, false, TOUGH)
+	_never_light()
 	await _from_afar()
 	quit(_t.verdict())
 
@@ -175,7 +185,7 @@ func _pair(speed: float) -> void:
 
 
 # A machine at full health, and one ram from `speed` that passes its middle `aside` metres off.
-func _breaking(kind: String, speed: float, aside: float, breaks: bool, health := 0.0) -> void:
+func _breaking(kind: String, speed: float, aside: float, breaks: bool, health := 0.0, strong := "") -> void:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	var player = _game.player
@@ -192,6 +202,15 @@ func _breaking(kind: String, speed: float, aside: float, breaks: bool, health :=
 	var line := Vector3(toward.x, 0.0, toward.z).normalized()
 	var from: Vector3 = enemy.global_position - line * RUN_UP_M + line.cross(Vector3.UP) * aside
 	from.y = _game.ctx.terrain.drop_point(from.x, from.z, 1.05).y
+	match strong:
+		"elite":
+			EliteAffixes.apply_to_enemy(enemy, EliteAffixes.for_world(1, 0))
+		"elite pack":
+			enemy.set_meta("elite_pack", true)
+		"leader":
+			enemy.take_rank({"lead": true})
+		"plated":
+			enemy.plating = 1.0
 	if health > 0.0:
 		enemy.hp = health
 	var full: float = enemy.hp
@@ -199,10 +218,21 @@ func _breaking(kind: String, speed: float, aside: float, breaks: bool, health :=
 	for i in Engine.physics_ticks_per_second / 2:
 		await physics_frame
 	var dead: bool = not is_instance_valid(enemy) or enemy.is_dead()
-	_t.check("%s at %.0f m/s, %.1f m off its middle: %s" % [kind, speed, aside, "breaks" if breaks else "stands"],
+	_t.check("%s at %.0f m/s, %.1f m off its middle: %s" % [(strong + " " + kind).strip_edges(), speed, aside, "breaks" if breaks else "stands"],
 		dead == breaks, "dead %s, health %s of %.0f" % [dead, "0" if dead else "%.0f" % enemy.hp, full])
 	if is_instance_valid(enemy):
 		enemy.free()
+
+
+# Only a light machine breaks outright. Neither a Warden nor a rival is one.
+func _never_light() -> void:
+	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(_spot.x, _spot.z + 8.0, 3.5))
+	_t.check("a chaser is a light machine", Grip.light(enemy))
+	for kind: String in ["warden"] + Rogue.ROWS.keys():
+		enemy.kind = kind
+		_t.check("%s is no light machine" % kind, not Grip.light(enemy))
+	enemy.kind = "chaser"
+	enemy.free()
 
 
 # A hit counted as a ram that the ball's own body does not deal takes only its own damage.
