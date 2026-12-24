@@ -37,23 +37,25 @@ class PlantedClamp extends "res://src/boss/boss.gd":
 			super()
 
 
-static func run(tree: SceneTree, game: Node, plant := "") -> Dictionary:
+static func run_enemies(tree: SceneTree, game: Node) -> Dictionary:
 	game.ctx.calm = false
 	var contracts := await _probe_contracts(tree, game)
 	var meta_rows := _probe_meta_option_rows(game)
 	game.ctx.calm = true
 	var affixes_pack := await _probe_elite_affixes(tree, game)
 	var wardens := await _probe_wardens(tree, game)
-	game.ctx.calm = false
-	var bosses := await _probe_bosses(tree, game, plant)
 	return {
 		"contracts": contracts,
 		"meta_options": meta_rows,
 		"elite_affixes": affixes_pack["affixes"],
 		"elite_affixes_director_default_tier": affixes_pack["director_default_tier"],
 		"wardens": wardens,
-		"bosses": bosses,
 	}
+
+
+static func run_bosses(tree: SceneTree, game: Node, plant := "") -> Dictionary:
+	game.ctx.calm = false
+	return {"bosses": await _probe_bosses(tree, game, plant)}
 
 
 static func _probe_contracts(tree: SceneTree, game: Node) -> Array:
@@ -836,17 +838,14 @@ static func _probe_early_phase_clamp(tree: SceneTree, game: Node, boss: Node, bi
 	var elapsed_before := float(boss.clock) if "clock" in boss else 0.0
 	var chunks_before := -1
 	if bid == "brindle":
-		var hull = boss.ship.hull if is_instance_valid(boss.ship) and "hull" in boss.ship else boss.ship
-		chunks_before = int(boss.chunks_left()) if boss.has_method("chunks_left") else 4
-		var prev_smash = game.player.smash_landing
+		chunks_before = int(boss.chunks_left())
+		# Only the hits on his own machine end his phases, so the probe lands all of them at once.
+		for _i in boss.works.QUOTAS[phase_before]:
+			boss.works.score(phase_before, boss.works.mouth())
 		for _i in 45:
-			if (boss.has_method("reeling") and boss.reeling()) or (int(boss.phase) if "phase" in boss else 1) > phase_before:
+			if int(boss.phase) > phase_before:
 				break
-			if is_instance_valid(hull) and game.combat.has_method("strike"):
-				game.player.smash_landing = hull
-				game.combat.strike(hull, "slam", 400.0)
 			await Util.step_physics(tree, 1)
-		game.player.smash_landing = prev_smash
 		var elapsed := float(boss.phase_clock) if "phase_clock" in boss else float(boss.clock)
 		var phase_after := int(boss.phase) if "phase" in boss else 1
 		var chunks_after := int(boss.chunks_left()) if boss.has_method("chunks_left") else chunks_before

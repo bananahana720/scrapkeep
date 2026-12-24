@@ -44,6 +44,10 @@ func throw(plate: MeshInstance3D, from: Vector3, way: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# The room can go while the plate is still in the air, and its floor goes with it.
+	if not ground.is_valid():
+		queue_free()
+		return
 	if _down >= 0.0:
 		_down += delta
 	if _down > STAYS:

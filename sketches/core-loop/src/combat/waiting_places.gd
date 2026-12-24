@@ -94,7 +94,7 @@ static func _lean(unit: Node3D) -> Vector3:
 		var gap := off.length()
 		if gap >= SHY_M:
 			continue
-		var away := off / gap if gap > 0.05 else Vector3(signf(id - other), 0.0, 0.0)
+		var away := off / gap if gap > 0.05 else (Vector3.RIGHT if unit.is_greater_than(entry.unit) else Vector3.LEFT)
 		lean += away * (SHY_M - gap) / SHY_M * 3.0
 	return lean
 

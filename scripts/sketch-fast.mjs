@@ -55,8 +55,7 @@ import {
   parseLedger as parseUiLedger,
 } from "./ui-audit.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
-import { packDurationShards } from "./ci/shard-plan.mjs";
-import { resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { OWN_JOB_TESTS, resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
@@ -76,6 +75,7 @@ export {
 const root = REPO_ROOT;
 export const SKETCH = "sketches/core-loop";
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
+const CI_TIMINGS_FILE = path.join(root, "scripts", "ci", "godot-ci-timings.json");
 const RECEIPT_SCHEMA = "scrapkeep-fast-receipt/1";
 export const DEFAULT_ESTIMATE_MS = 180_000;
 export const UNKNOWN_BOT_NAME = /^(bot_.*|.*_sweep_.*)\.gd$/;
@@ -550,17 +550,41 @@ export function plan({
   };
 }
 
-function sliceShardRows(rows, index, total) {
-  if (total === 1) return [...rows];
-  const packed = packDurationShards(
-    rows.map((row) => ({ name: row.test, ms: row.ms })),
-    total,
-  );
-  const keep = new Set(packed[index - 1].tests);
-  return rows.filter((row) => keep.has(row.test));
+export const SHARD_PACK_WIDTH = 4;
+export const BOOT_CHECK_MS = 30_000;
+
+export function shardCostMs({ parallel, solo, index }, msOf, width = SHARD_PACK_WIDTH) {
+  const lane = parallel.map(msOf);
+  if (index === 1) lane.push(BOOT_CHECK_MS);
+  const laneMs = lane.reduce((sum, ms) => sum + ms, 0) / Math.max(1, width);
+  return Math.max(laneMs, ...lane) + solo.reduce((sum, row) => sum + msOf(row), 0);
 }
 
-export function shardLanePlan(lanePlan, shard, width = 1) {
+function packLaneShards({ parallel, solo }, total, msOf) {
+  const shards = Array.from({ length: total }, (_, i) => ({
+    index: i + 1,
+    parallel: [],
+    solo: [],
+  }));
+  const items = [
+    ...parallel.map((row) => ({ row, lane: "parallel" })),
+    ...solo.map((row) => ({ row, lane: "solo" })),
+  ].sort(
+    (a, b) =>
+      msOf(b.row) - msOf(a.row) || (a.row.test < b.row.test ? -1 : a.row.test > b.row.test ? 1 : 0),
+  );
+  for (const { row, lane } of items) {
+    let best = null;
+    for (const shard of shards) {
+      const after = shardCostMs({ ...shard, [lane]: [...shard[lane], row] }, msOf);
+      if (best === null || after < best.after) best = { shard, after };
+    }
+    best.shard[lane].push(row);
+  }
+  return shards;
+}
+
+export function shardLanePlan(lanePlan, shard, width = 1, ciTimings = {}) {
   if (!shard) return lanePlan;
   const { index, total } = shard;
   if (
@@ -572,15 +596,14 @@ export function shardLanePlan(lanePlan, shard, width = 1) {
   ) {
     throw new Error(`--shard ${index}/${total} out of range`);
   }
-  const parallel = sliceShardRows(lanePlan.parallel, index, total);
-  const solo = sliceShardRows(lanePlan.solo, index, total);
-  const parallelMs = parallel.reduce((sum, row) => sum + row.ms, 0);
-  const soloMs = solo.reduce((sum, row) => sum + row.ms, 0);
+  const msOf = (row) => (ciTimings[row.test] > 0 ? ciTimings[row.test] : row.ms);
+  const mine = packLaneShards(lanePlan, total, msOf)[index - 1];
+  const keep = new Set([...mine.parallel, ...mine.solo]);
   return {
     ...lanePlan,
-    parallel,
-    solo,
-    estimateMs: Math.round(parallelMs / Math.max(1, width) + soloMs),
+    parallel: lanePlan.parallel.filter((row) => keep.has(row)),
+    solo: lanePlan.solo.filter((row) => keep.has(row)),
+    estimateMs: Math.round(shardCostMs(mine, msOf, width)),
   };
 }
 
@@ -857,9 +880,9 @@ function git(args, cwd = root) {
   return gitExec(args, { cwd });
 }
 
-function readTimings() {
+function readTimings(file = TIMINGS_FILE) {
   try {
-    return JSON.parse(readFileSync(TIMINGS_FILE, "utf8")).tests ?? {};
+    return JSON.parse(readFileSync(file, "utf8")).tests ?? {};
   } catch {
     return {};
   }
@@ -1880,7 +1903,7 @@ async function main() {
     });
   }
   if (options.shard) {
-    lanePlan = shardLanePlan(lanePlan, options.shard, width);
+    lanePlan = shardLanePlan(lanePlan, options.shard, width, readTimings(CI_TIMINGS_FILE));
     receipt.shard = {
       ...options.shard,
       parallel: lanePlan.parallel.length,
@@ -1934,7 +1957,7 @@ async function main() {
       if (options.ciGodotOnly) {
         try {
           const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-          coveredByCi = resolveCiTestFiles(pkg.scripts?.test ?? "", root);
+          coveredByCi = [...resolveCiTestFiles(pkg.scripts?.test ?? "", root), ...OWN_JOB_TESTS];
         } catch {
           coveredByCi = [];
         }
@@ -1970,9 +1993,7 @@ async function main() {
       nodeTests.length > 0
         ? spawnText(process.execPath, ["--test", "--test-reporter=tap", ...nodeTests], {
             cwd: root,
-            timeoutMs: nodeTests.includes("scripts/alpha-completeness-gate.test.mjs")
-              ? 660_000
-              : 300_000,
+            timeoutMs: nodeTests.some((file) => OWN_JOB_TESTS.includes(file)) ? 660_000 : 300_000,
           })
         : Promise.resolve(null),
     ]);
@@ -2116,6 +2137,7 @@ async function main() {
         );
         kept.log = path.relative(root, file);
         log(`  log of this red run of ${run.test}: ${kept.log}`);
+        if (run.checks?.length > 0) log(`  failing checks: ${run.checks.slice(0, 20).join("; ")}`);
       } catch (error) {
         log(
           `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,

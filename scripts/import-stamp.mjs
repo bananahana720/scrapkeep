@@ -8,11 +8,13 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { walkFiles } from "./lib/fs-walk.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { requireGodotBinary, resolveGodotBinary, scratchHomeEnv } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
@@ -23,6 +25,12 @@ const STAMP = "scrapkeep-import.json";
 const SIDECARS = "scrapkeep-sidecars.json";
 const GODOT_ASSET_FILE =
   /(?:^|\/)project\.godot$|\.(?:gd|tscn|tres|glb|png|ogg|wav|ttf|otf|gdshader|json|bin|import|uid)$/i;
+const COMMIT_SHA = /^[0-9a-f]{7,40}$/;
+const IMPORTED_PREFIX = "res://.godot/imported/";
+const INVALID_IMPORT = /^valid=false$/m;
+const FIXED_ASSET_TIME = new Date("2025-01-01T00:00:00Z");
+const FETCH_TIMEOUT_MS = 60_000;
+export const MAX_INCREMENTAL_IMPORTS = 20;
 const GD_CACHE_HEADER_RE = /^\s*(?:@tool\b|@abstract\b|@icon\b|class_name\b|extends\b)/;
 
 export function godotIdentity(godotBin = resolveGodotBinary()) {
@@ -126,21 +134,28 @@ function isSafeSidecarRel(rel) {
   return !rel.split("/").some((part) => part === "" || part === "." || part === "..");
 }
 
-export function captureSidecarImports(root, sketch = DEFAULT_SKETCH) {
-  const listing = gitOptional(
-    ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", sketch],
-    { cwd: root, trim: false },
-  );
-  const files = {};
-  if (!listing) return { version: 1, files };
+function listSidecars(root, sketch, lsFilesArgs) {
+  const listing = gitOptional(["ls-files", "-z", ...lsFilesArgs, "--", sketch], {
+    cwd: root,
+    trim: false,
+  });
+  if (listing === null) return null;
   const prefix = sketch.replace(/\/+$/, "") + "/";
-  const entries = listing
+  return listing
     .split("\0")
     .filter((entry) => entry.startsWith(prefix))
     .map((entry) => entry.slice(prefix.length))
     .filter(isSafeSidecarRel)
     .sort();
-  for (const rel of entries) {
+}
+
+const trackedSidecars = (root, sketch) => listSidecars(root, sketch, []);
+const ignoredSidecars = (root, sketch) =>
+  listSidecars(root, sketch, ["--others", "--ignored", "--exclude-standard"]);
+
+export function captureSidecarImports(root, sketch = DEFAULT_SKETCH) {
+  const files = {};
+  for (const rel of ignoredSidecars(root, sketch) ?? []) {
     const full = path.join(root, sketch, rel);
     const source = full.slice(0, -".import".length);
     if (!existsSync(source)) continue;
@@ -240,11 +255,111 @@ export function verifySidecarImports(
   return { ok: true, restored, reason: "" };
 }
 
+function readStamp(root, sketch) {
+  try {
+    const stamp = JSON.parse(readFileSync(stampPath(root, sketch), "utf8"));
+    return stamp && typeof stamp === "object" ? stamp : null;
+  } catch {
+    return null;
+  }
+}
+
+function stampCommit(stamp) {
+  const head = stamp?.head;
+  return !stamp?.dirty && typeof head === "string" && COMMIT_SHA.test(head) ? head : null;
+}
+
+function gitLocal(args, options = {}) {
+  return gitOptional(args, {
+    ...options,
+    spawn: (command, argv, spawnOptions) =>
+      spawnSync(command, argv, {
+        ...spawnOptions,
+        env: { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0" },
+      }),
+  });
+}
+
+const hasCommit = (root, sha) =>
+  gitLocal(["cat-file", "-e", `${sha}^{commit}`], { cwd: root }) !== null;
+
+export function fetchStampCommit(root, sketch = DEFAULT_SKETCH) {
+  const sha = stampCommit(readStamp(root, sketch));
+  if (!sha) return false;
+  if (hasCommit(root, sha)) return true;
+  gitLocal(["fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", sha], {
+    cwd: root,
+    timeout: FETCH_TIMEOUT_MS,
+  });
+  return hasCommit(root, sha);
+}
+
+function projectChangeReason(root, sketch, stamp) {
+  const sha = stampCommit(stamp);
+  if (!sha) return "the import stamp names no clean commit";
+  const projectAt = (commit) =>
+    gitLocal(["rev-parse", "--verify", "--quiet", `${commit}:${sketch}/project.godot`], {
+      cwd: root,
+    });
+  const before = projectAt(sha);
+  const now = projectAt("HEAD");
+  if (!before || !now) return `git cannot compare project.godot at ${sha.slice(0, 9)} with HEAD`;
+  return before === now ? "" : `project.godot changed since ${sha.slice(0, 9)}`;
+}
+
+export function restoreSidecarImports(
+  root,
+  sketch = DEFAULT_SKETCH,
+  { godot = godotIdentity() } = {},
+) {
+  const refuse = (reason) => ({ ok: false, restored: 0, reason });
+  const stamp = readStamp(root, sketch);
+  if (!stamp) return refuse("there is no readable import stamp");
+  if (stamp.godot && godot && stamp.godot !== godot)
+    return refuse(`the cache was imported with Godot ${stamp.godot}, not ${godot}`);
+  const projectChange = projectChangeReason(root, sketch, stamp);
+  if (projectChange) return refuse(projectChange);
+
+  let files;
+  try {
+    files = JSON.parse(readFileSync(sidecarsPath(root, sketch), "utf8"))?.files;
+  } catch {
+    return refuse(`${SIDECARS} is missing or not readable JSON`);
+  }
+  if (!files || typeof files !== "object" || Array.isArray(files))
+    return refuse(`${SIDECARS} has no valid files map`);
+  const entries = Object.entries(files);
+  const unsafe = entries.find(([rel, text]) => !isSafeSidecarRel(rel) || typeof text !== "string");
+  if (unsafe) return refuse(`${SIDECARS} has an unsafe sidecar entry: ${unsafe[0]}`);
+  if (typeof stamp.sidecarCount === "number" && stamp.sidecarCount !== entries.length)
+    return refuse(`${SIDECARS} lists ${entries.length} sidecars, expected ${stamp.sidecarCount}`);
+  const trackedList = trackedSidecars(root, sketch);
+  if (!trackedList) return refuse("git cannot list the tracked .import files");
+
+  const tracked = new Set(trackedList);
+  let restored = 0;
+  for (const [rel, text] of entries) {
+    const dest = path.join(root, sketch, rel);
+    if (tracked.has(rel) || existsSync(dest)) continue;
+    if (!existsSync(dest.slice(0, -".import".length))) continue;
+    // quirk: Godot never retries an asset whose sidecar says valid=false, even after its source is fixed.
+    if (INVALID_IMPORT.test(text)) continue;
+    try {
+      writeFileSync(dest, text, { flag: "wx" });
+    } catch (error) {
+      return { ok: false, restored, reason: `cannot write ${rel}: ${error.message}` };
+    }
+    restored++;
+  }
+  return { ok: true, restored, reason: "" };
+}
+
 export function writeImportStamp(root, sketch = DEFAULT_SKETCH, nowOrOptions = new Date()) {
   const isDate = nowOrOptions instanceof Date;
   const now = isDate ? nowOrOptions : (nowOrOptions?.now ?? new Date());
   const godot =
     !isDate && nowOrOptions && "godot" in nowOrOptions ? nowOrOptions.godot : godotIdentity();
+  const incrementalImports = nowOrOptions?.incrementalImports;
   const state = sketchState(root, sketch);
   const sidecarCount = writeSidecarImports(root, sketch);
   writeJsonAtomic(stampPath(root, sketch), {
@@ -254,6 +369,7 @@ export function writeImportStamp(root, sketch = DEFAULT_SKETCH, nowOrOptions = n
     ...(typeof sidecarCount === "number" ? { sidecarCount } : {}),
     dirty: state.dirty,
     ...(godot ? { godot } : {}),
+    ...(Number.isInteger(incrementalImports) ? { incrementalImports } : {}),
     at: now.toISOString(),
   });
   return state;
@@ -397,6 +513,147 @@ export function importSketch(root, sketch = DEFAULT_SKETCH, options = {}) {
   return { passes: 2, skippedSecond: false };
 }
 
+function importedNames(rel, text) {
+  if (!/^\[remap\]$/m.test(text)) return null;
+  const importer = /^importer="([^"]+)"$/m.exec(text)?.[1];
+  if (!importer) return null;
+  const source = rel.slice(0, -".import".length);
+  const sourceHash = createHash("md5").update(`res://${source}`).digest("hex");
+  const names = [`${path.posix.basename(source)}-${sourceHash}.md5`];
+  const dest = /^dest_files=(.*)$/m.exec(text)?.[1];
+  if (dest === undefined)
+    return ["keep", "skip"].includes(importer) || INVALID_IMPORT.test(text) ? names : null;
+  let files;
+  try {
+    files = JSON.parse(dest);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(files) || files.some((file) => typeof file !== "string")) return null;
+  for (const file of files)
+    if (file.startsWith(IMPORTED_PREFIX)) names.push(file.slice(IMPORTED_PREFIX.length));
+  return names;
+}
+
+export function unreferencedImports(root, sketch = DEFAULT_SKETCH) {
+  const refuse = (reason) => ({ files: [], reason });
+  const sketchRoot = path.join(root, sketch);
+  const tracked = trackedSidecars(root, sketch);
+  if (!tracked) return refuse("git cannot list the tracked .import files");
+  const sidecars = walkFiles(sketchRoot, {
+    extensions: new Set([".import"]),
+    skipDir: (rel) => rel === ".godot",
+  });
+  const onDisk = new Set(sidecars.map(({ rel }) => rel));
+  const absent = tracked.find((rel) => !onDisk.has(rel));
+  if (absent) return refuse(`tracked ${absent} is not on disk`);
+  const named = new Set();
+  for (const { rel, full } of sidecars) {
+    const names = importedNames(rel, readFileSync(full, "utf8"));
+    if (!names) return refuse(`${rel} cannot be parsed`);
+    for (const name of names) named.add(name);
+  }
+  const files = walkFiles(path.join(sketchRoot, ".godot", "imported"))
+    .filter(({ rel }) => !named.has(rel))
+    .map(({ full }) => full);
+  return { files, reason: "" };
+}
+
+function assetsChangedSinceStamp(root, sketch) {
+  const sha = stampCommit(readStamp(root, sketch));
+  if (!sha) return null;
+  const listing = gitLocal(
+    ["diff", "--no-renames", "--name-only", "-z", `${sha}..HEAD`, "--", `${sketch}/assets`],
+    { cwd: root, trim: false },
+  );
+  return listing === null ? null : new Set(listing.split("\0").filter(Boolean));
+}
+
+function setAssetTimes(root, sketch, changed) {
+  const now = new Date();
+  for (const { rel, full } of walkFiles(path.join(root, sketch, "assets"), { baseDir: root })) {
+    const time = changed.has(rel) ? now : FIXED_ASSET_TIME;
+    utimesSync(full, time, time);
+  }
+}
+
+function countImportedSince(root, sketch, startMs) {
+  return walkFiles(path.join(root, sketch, ".godot", "imported"), {
+    extensions: new Set([".md5"]),
+  }).filter(({ full }) => statSync(full).mtimeMs >= startMs).length;
+}
+
+const sidecarSummary = ({ ok, restored, reason }) =>
+  `restored ${restored} sidecar .import files${ok ? "" : `: ${reason}`}`;
+
+// quirk: hashFiles hashes contents without names, so an exact cache hit does not rule out a renamed asset.
+export function ciImport(root, sketch = DEFAULT_SKETCH, options = {}) {
+  const { cacheHit = false, log = console.log, runPass = runGodotImportPass } = options;
+  const godot = "godot" in options ? options.godot : godotIdentity();
+  const strict = Boolean(options.seedsCache) && !cacheHit;
+  const cacheDir = path.join(root, sketch, ".godot");
+  const timed = (label, run) => {
+    const start = performance.now();
+    try {
+      return run();
+    } finally {
+      log(`import timing: ${label} ${((performance.now() - start) / 1000).toFixed(1)} s`);
+    }
+  };
+  const importAndStamp = (incrementalImports) => {
+    const start = Date.now();
+    const { passes } = importSketch(root, sketch, {
+      runPass: (...args) => timed(`Godot pass ${args[2]}`, () => runPass(...args)),
+    });
+    timed("stamp", () => writeImportStamp(root, sketch, { godot, incrementalImports }));
+    log(
+      `imported ${countImportedSince(root, sketch, start)} assets of ${sketch} in ${passes} pass${passes === 1 ? "" : "es"}, ${incrementalImports} incremental imports after a clean one`,
+    );
+  };
+
+  const importIncrementally = () => {
+    if (!existsSync(cacheDir)) return "no .godot folder was restored";
+    const previous = readStamp(root, sketch)?.incrementalImports;
+    const chain = Number.isInteger(previous) && previous > 0 ? previous : 0;
+    if (strict && chain >= MAX_INCREMENTAL_IMPORTS)
+      return `the cache comes from ${chain} incremental imports in a row`;
+    timed("fetch stamp commit", () => fetchStampCommit(root, sketch));
+    const sidecars = timed("restore sidecars", () =>
+      restoreSidecarImports(root, sketch, { godot }),
+    );
+    log(sidecarSummary(sidecars));
+    if (strict && !sidecars.ok) return sidecars.reason;
+    timed("set asset times", () => {
+      const changed = assetsChangedSinceStamp(root, sketch);
+      if (changed) setAssetTimes(root, sketch, changed);
+    });
+    try {
+      importAndStamp(chain + 1);
+    } catch (error) {
+      return `the incremental import failed: ${error.message}`;
+    }
+    return "";
+  };
+
+  const cleanReason = importIncrementally();
+  if (cleanReason) {
+    log(`running a clean import: ${cleanReason}`);
+    rmSync(cacheDir, { recursive: true, force: true });
+    for (const rel of ignoredSidecars(root, sketch) ?? [])
+      rmSync(path.join(root, sketch, rel), { force: true });
+    timed("set asset times", () => setAssetTimes(root, sketch, new Set()));
+    importAndStamp(0);
+    return { clean: true, reason: cleanReason };
+  }
+  const { files, reason } = timed("prune", () => {
+    const unreferenced = unreferencedImports(root, sketch);
+    for (const file of unreferenced.files) rmSync(file, { force: true });
+    return unreferenced;
+  });
+  log(`pruned ${files.length} files from .godot/imported${reason ? `: ${reason}` : ""}`);
+  return { clean: false, reason: "" };
+}
+
 // quirk: the store only saves time. Without it, or when it fails, Godot imports everything itself.
 function shareImports(move, sketchDir) {
   try {
@@ -442,7 +699,21 @@ function main(argv) {
     );
     return 0;
   }
-  console.error("usage: node scripts/import-stamp.mjs check|import [--sketch <dir>] [--double]");
+  if (verb === "restore-sidecars") {
+    console.log(sidecarSummary(restoreSidecarImports(root, sketch)));
+    return 0;
+  }
+  if (verb === "ci-import") {
+    ciImport(root, sketch, {
+      cacheHit: argv.includes("--cache-hit"),
+      seedsCache: argv.includes("--seeds-cache"),
+    });
+    return 0;
+  }
+  console.error(
+    "usage: node scripts/import-stamp.mjs check|import|restore-sidecars [--sketch <dir>] [--double]\n" +
+      "       node scripts/import-stamp.mjs ci-import [--sketch <dir>] [--cache-hit] [--seeds-cache]",
+  );
   return 2;
 }
 

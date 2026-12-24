@@ -1,20 +1,36 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import {
+  MAX_INCREMENTAL_IMPORTS,
   checkImportStamp,
+  ciImport,
   computeImportDigest,
   extractGdImportHeaders,
+  fetchStampCommit,
   hasValidUidCache,
   importSketch,
   isCleanImportPass,
+  restoreSidecarImports,
   sidecarsPath,
   stampPath,
+  unreferencedImports,
   writeImportStamp,
 } from "./import-stamp.mjs";
+import { walkFiles } from "./lib/fs-walk.mjs";
 
 function repo() {
   const dir = mkdtempSync(path.join(os.tmpdir(), "import-stamp-"));
@@ -317,6 +333,372 @@ test("sidecar .import manifest captures gitignored sidecars, restores missing on
     );
     assert.equal(checkImportStamp(dir, "sk", { restoreSidecars: true }).ok, false);
     assert.equal(existsSync(path.join(dir, "escape.import")), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const md5 = (data) => createHash("md5").update(data).digest("hex");
+const seconds = (file) => (existsSync(file) ? Math.floor(statSync(file).mtimeMs / 1000) : 0);
+const assetPath = (dir, name) => path.join(dir, "sk", "assets", name);
+const sidecarPath = (dir, name) => assetPath(dir, `${name}.import`);
+const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
+const editJson = (file, edit) => writeFileSync(file, JSON.stringify(edit(readJson(file))));
+
+// quirk: Godot 4.7.2 EditorFileSystem trusts equal mtimes unread and md5-tests any other file.
+function fakeGodot(dir) {
+  const sketch = path.join(dir, "sk");
+  const imported = [];
+  const runPass = () => {
+    const outDir = path.join(sketch, ".godot", "imported");
+    const recordFile = path.join(sketch, ".godot", "filesystem_cache.json");
+    mkdirSync(outDir, { recursive: true });
+    const old = existsSync(recordFile) ? readJson(recordFile) : {};
+    const record = {};
+    const assets = walkFiles(path.join(sketch, "assets"), { extensions: new Set([".glb"]) });
+    for (const { rel, full } of assets) {
+      const sidecar = `${full}.import`;
+      const base = `${path.basename(rel)}-${md5(`res://assets/${rel}`)}`;
+      const out = path.join(outDir, `${base}.scn`);
+      const sums = path.join(outDir, `${base}.md5`);
+      const text = existsSync(sidecar) ? readFileSync(sidecar, "utf8") : "";
+      const source = readFileSync(full, "utf8");
+      const known = old[rel];
+      const trusted =
+        known?.source === seconds(full) && known.sidecar === seconds(sidecar) && existsSync(out);
+      const upToDate =
+        text &&
+        (known?.md5 ?? md5(text)) === md5(text) &&
+        (text.includes("valid=false") ||
+          (existsSync(out) &&
+            existsSync(sums) &&
+            readFileSync(sums, "utf8") === `source_md5="${md5(source)}"\n`));
+      if (!trusted && !upToDate) {
+        imported.push(rel);
+        const broken = source === "broken";
+        const deps = broken ? "" : `dest_files=["res://.godot/imported/${base}.scn"]\n`;
+        writeFileSync(
+          sidecar,
+          `[remap]\n\nimporter="scene"\n${broken ? "valid=false\n" : ""}\n[deps]\n\n${deps}`,
+        );
+        writeFileSync(sums, `source_md5="${md5(source)}"\n`);
+        if (!broken) writeFileSync(out, `scene of ${source}`);
+      }
+      record[rel] = {
+        source: seconds(full),
+        sidecar: seconds(sidecar),
+        md5: md5(readFileSync(sidecar, "utf8")),
+      };
+    }
+    writeFileSync(recordFile, JSON.stringify(record));
+    writeFileSync(path.join(sketch, ".godot", "uid_cache.bin"), "uid");
+    return { status: 0, signal: null, stdout: "", stderr: "" };
+  };
+  return { imported, runPass };
+}
+
+function importedRepo(assets = { "a.glb": "a1", "b.glb": "b1", "gone.glb": "g1" }) {
+  const { dir, commit } = repo();
+  commit("sk/.gitignore", ".godot/\n*.import\n!assets/tracked.glb.import\n");
+  commit("sk/project.godot", "config_version=5\n");
+  for (const [name, text] of Object.entries(assets)) commit(`sk/assets/${name}`, text);
+  const run = (options = {}) => {
+    const godot = fakeGodot(dir);
+    const lines = [];
+    const result = ciImport(dir, "sk", {
+      godot: null,
+      log: (line) => lines.push(line),
+      runPass: godot.runPass,
+      ...options,
+    });
+    return { ...result, imported: godot.imported, log: lines.join("\n") };
+  };
+  run();
+  return { dir, commit, run };
+}
+
+function dropIgnoredSidecars(dir) {
+  execFileSync("git", ["-C", dir, "clean", "-fdXq", "-e", "!.godot/", "--", "sk/assets"]);
+}
+
+const outputs = (dir) =>
+  Object.fromEntries(
+    walkFiles(path.join(dir, "sk"))
+      .filter(({ rel }) => rel.startsWith(".godot/imported/") || rel.endsWith(".import"))
+      .map(({ rel, full }) => [rel, readFileSync(full, "utf8")]),
+  );
+
+test("ci-import from a restored cache imports only changed assets and ends with the files of a clean import", () => {
+  const { dir, commit, run } = importedRepo({
+    "a.glb": "a1",
+    "b.glb": "b1",
+    "gone.glb": "g1",
+    "ü.glb": "u1",
+  });
+  try {
+    dropIgnoredSidecars(dir);
+    assert.deepEqual(run({ seedsCache: true }).imported, []);
+
+    commit("sk/assets/a.glb", "a2");
+    commit("sk/assets/ü.glb", "u2");
+    commit("sk/assets/new.glb", "n1");
+    rmSync(assetPath(dir, "gone.glb"));
+    commit("sk/a.gd", "extends Node\n");
+    dropIgnoredSidecars(dir);
+    assert.equal(existsSync(sidecarPath(dir, "b.glb")), false);
+
+    const incremental = run({ seedsCache: true });
+    assert.equal(incremental.clean, false);
+    assert.deepEqual(incremental.imported.sort(), ["a.glb", "new.glb", "ü.glb"]);
+    assert.match(incremental.log, /restored 3 sidecar/);
+    assert.match(incremental.log, /pruned 2 files/);
+    for (const part of ["fetch stamp commit", "restore sidecars", "Godot pass 1", "prune"])
+      assert.match(incremental.log, new RegExp(`import timing: ${part} \\d+\\.\\d s`));
+    assert.equal(checkImportStamp(dir, "sk", { godot: null }).ok, true);
+
+    const fromCache = outputs(dir);
+    rmSync(path.join(dir, "sk", ".godot"), { recursive: true });
+    assert.equal(run().clean, true);
+    assert.deepEqual(fromCache, outputs(dir));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("contents that move between asset names are imported again although the cache key matched", () => {
+  const { dir, commit, run } = importedRepo({ "t1.glb": "one", "t2.glb": "two" });
+  try {
+    dropIgnoredSidecars(dir);
+    run({ seedsCache: true });
+    commit("sk/assets/t3.glb", "two");
+    commit("sk/assets/t2.glb", "one");
+    rmSync(assetPath(dir, "t1.glb"));
+    commit("sk/a.gd", "extends Node\n");
+    dropIgnoredSidecars(dir);
+    assert.deepEqual(run({ cacheHit: true }).imported.sort(), ["t2.glb", "t3.glb"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an asset whose last import failed is imported again once its source is fixed", () => {
+  const { dir, commit, run } = importedRepo({ "a.glb": "broken" });
+  try {
+    assert.match(readFileSync(sidecarPath(dir, "a.glb"), "utf8"), /valid=false/);
+    commit("sk/assets/a.glb", "fixed");
+    dropIgnoredSidecars(dir);
+    assert.deepEqual(run({ seedsCache: true }).imported, ["a.glb"]);
+    assert.doesNotMatch(readFileSync(sidecarPath(dir, "a.glb"), "utf8"), /valid=false/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a cache that seeds others is imported clean after 20 incremental imports, a project change or damage; a pull request is not", () => {
+  const { dir, commit, run } = importedRepo();
+  const count = () => readJson(stampPath(dir, "sk")).incrementalImports;
+  try {
+    assert.equal(count(), 0);
+    editJson(stampPath(dir, "sk"), (stamp) => ({
+      ...stamp,
+      incrementalImports: undefined,
+    }));
+    assert.equal(run({ seedsCache: true }).clean, false);
+    assert.equal(count(), 1);
+
+    const at = (incrementalImports) =>
+      editJson(stampPath(dir, "sk"), (stamp) => ({ ...stamp, incrementalImports }));
+    at(MAX_INCREMENTAL_IMPORTS - 1);
+    assert.equal(run({ seedsCache: true }).clean, false);
+    assert.equal(count(), MAX_INCREMENTAL_IMPORTS);
+    assert.equal(run().clean, false);
+    at(MAX_INCREMENTAL_IMPORTS);
+    const capped = run({ seedsCache: true });
+    assert.match(capped.reason, /20 incremental imports in a row/);
+    assert.equal(count(), 0);
+    assert.deepEqual(capped.imported.sort(), ["a.glb", "b.glb", "gone.glb"]);
+
+    for (const [damage, reason] of [
+      [() => commit("sk/project.godot", "config_version=6\n"), /project\.godot changed/],
+      [() => writeFileSync(sidecarsPath(dir, "sk"), "{"), /not readable JSON/],
+      [() => writeFileSync(stampPath(dir, "sk"), "{"), /no readable import stamp/],
+      [() => rmSync(path.join(dir, "sk", ".godot"), { recursive: true }), /no \.godot folder/],
+    ]) {
+      damage();
+      const seeded = run({ seedsCache: true });
+      assert.equal(seeded.clean, true);
+      assert.match(seeded.reason, reason);
+      assert.equal(run({ seedsCache: true }).clean, false);
+    }
+
+    writeFileSync(sidecarsPath(dir, "sk"), "{");
+    dropIgnoredSidecars(dir);
+    const pullRequest = run();
+    assert.equal(pullRequest.clean, false);
+    assert.equal(pullRequest.imported.length, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a failed incremental import falls back to a clean one that ignores the sidecars it left", () => {
+  const { dir, run } = importedRepo();
+  try {
+    const godot = fakeGodot(dir);
+    let passes = 0;
+    const result = run({
+      runPass: () => {
+        if (++passes > 2) return godot.runPass();
+        writeFileSync(sidecarPath(dir, "a.glb"), '[remap]\n\nimporter="scene"\nvalid=false\n');
+        return { status: 1, stdout: "", stderr: "" };
+      },
+    });
+    assert.equal(result.clean, true);
+    assert.match(result.reason, /incremental import failed/);
+    assert.deepEqual(godot.imported.sort(), ["a.glb", "b.glb", "gone.glb"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("restore-sidecars writes only missing sidecars of present sources and refuses a cache it cannot vouch for", () => {
+  const { dir, commit } = importedRepo();
+  const restore = (options) => restoreSidecarImports(dir, "sk", { godot: null, ...options });
+  try {
+    commit("sk/assets/tracked.glb", "t1");
+    commit("sk/assets/tracked.glb.import", "[remap]\ntracked=1\n");
+    editJson(sidecarsPath(dir, "sk"), ({ files }) => ({
+      version: 1,
+      files: { ...files, "assets/tracked.glb.import": "[remap]\nstale=1\n" },
+    }));
+    editJson(stampPath(dir, "sk"), ({ sidecarCount, ...stamp }) => ({
+      ...stamp,
+      sidecarCount: sidecarCount + 1,
+    }));
+    dropIgnoredSidecars(dir);
+    writeFileSync(sidecarPath(dir, "b.glb"), "local");
+    rmSync(assetPath(dir, "gone.glb"));
+    rmSync(sidecarPath(dir, "tracked.glb"));
+    assert.deepEqual(restore(), { ok: true, restored: 1, reason: "" });
+    assert.match(readFileSync(sidecarPath(dir, "a.glb"), "utf8"), /importer="scene"/);
+    assert.equal(readFileSync(sidecarPath(dir, "b.glb"), "utf8"), "local");
+    assert.equal(existsSync(sidecarPath(dir, "gone.glb")), false);
+    assert.equal(existsSync(sidecarPath(dir, "tracked.glb")), false);
+
+    dropIgnoredSidecars(dir);
+    const goodStamp = readFileSync(stampPath(dir, "sk"), "utf8");
+    const goodManifest = readFileSync(sidecarsPath(dir, "sk"), "utf8");
+    const refused = (pattern, options) => {
+      const result = restore(options);
+      assert.equal(result.ok, false);
+      assert.match(result.reason, pattern);
+      assert.equal(existsSync(sidecarPath(dir, "a.glb")), false);
+      writeFileSync(stampPath(dir, "sk"), goodStamp);
+      writeFileSync(sidecarsPath(dir, "sk"), goodManifest);
+    };
+    const stampWith = (fields) =>
+      editJson(stampPath(dir, "sk"), (stamp) => ({ ...stamp, ...fields }));
+    for (const head of ["0".repeat(40), "--upload-pack=x", "HEAD", null]) {
+      stampWith({ head });
+      refused(/cannot compare project\.godot|names no clean commit/);
+    }
+    stampWith({ dirty: true });
+    refused(/names no clean commit/);
+    stampWith({ sidecarCount: 1 });
+    refused(/expected 1/);
+    stampWith({ godot: "Godot_v4.7.2:100" });
+    refused(/imported with Godot/, { godot: "Godot_v4.7.3:200" });
+    for (const rel of [
+      "../escape.glb.import",
+      "/tmp/x.import",
+      ".godot/x.import",
+      "assets/a.glb",
+    ]) {
+      editJson(sidecarsPath(dir, "sk"), ({ files }) => ({ files: { ...files, [rel]: "bad" } }));
+      refused(/unsafe sidecar entry/);
+    }
+    writeFileSync(sidecarsPath(dir, "sk"), "not json");
+    const cli = execFileSync(
+      process.execPath,
+      [path.join(import.meta.dirname, "import-stamp.mjs"), "restore-sidecars", "--sketch", "sk"],
+      { cwd: dir, encoding: "utf8" },
+    );
+    assert.match(cli, /restored 0 sidecar .import files: .*not readable JSON/);
+    refused(/not readable JSON/);
+
+    commit("sk/project.godot", "config_version=6\n");
+    refused(/project\.godot changed/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("pruning keeps every named output and prunes nothing when one .import is in doubt", () => {
+  const { dir, commit } = importedRepo();
+  try {
+    const orphan = path.join(dir, "sk", ".godot", "imported", "old.glb-0123.scn");
+    writeFileSync(orphan, "old");
+    assert.deepEqual(unreferencedImports(dir, "sk"), { files: [orphan], reason: "" });
+
+    const sidecar = readFileSync(sidecarPath(dir, "a.glb"), "utf8");
+    for (const text of [
+      "",
+      "garbage",
+      sidecar.replace("[remap]", "[remap"),
+      sidecar.replace(/^importer=.*$/m, ""),
+      sidecar.replace(/^dest_files=.*$/m, ""),
+      sidecar.replace(/\]\n$/, "\n"),
+    ]) {
+      writeFileSync(sidecarPath(dir, "a.glb"), text);
+      const doubtful = unreferencedImports(dir, "sk");
+      assert.deepEqual(doubtful.files, []);
+      assert.match(doubtful.reason, /a\.glb\.import cannot be parsed/);
+    }
+    writeFileSync(sidecarPath(dir, "a.glb"), '[remap]\n\nimporter="keep"\n');
+    assert.equal(unreferencedImports(dir, "sk").files.length, 2);
+
+    writeFileSync(sidecarPath(dir, "a.glb"), sidecar);
+    commit("sk/assets/tracked.glb.import", sidecar);
+    rmSync(sidecarPath(dir, "tracked.glb"));
+    assert.match(unreferencedImports(dir, "sk").reason, /tracked .* is not on disk/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a shallow blobless clone fetches the stamped commit alone and keeps the history it has", () => {
+  const { dir, commit } = importedRepo();
+  const clone = path.join(dir, "clone");
+  const git = (...args) => execFileSync("git", ["-C", clone, ...args], { encoding: "utf8" }).trim();
+  try {
+    for (const key of ["uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"])
+      execFileSync("git", ["-C", dir, "config", key, "true"]);
+    commit("sk/assets/a.glb", "a2");
+    commit("docs/x.md", "doc\n");
+    commit("docs/y.md", "doc\n");
+    execFileSync(
+      "git",
+      ["clone", "-q", "--filter=blob:none", "--depth=2", pathToFileURL(dir).href, clone],
+      { stdio: "ignore" },
+    );
+    mkdirSync(path.join(clone, "sk", ".godot"));
+    const stamped = readJson(stampPath(dir, "sk"));
+    writeFileSync(stampPath(clone, "sk"), JSON.stringify(stamped));
+    writeFileSync(sidecarsPath(clone, "sk"), readFileSync(sidecarsPath(dir, "sk")));
+    assert.match(restoreSidecarImports(clone, "sk", { godot: null }).reason, /cannot compare/);
+    assert.equal(fetchStampCommit(clone, "sk"), true);
+    assert.deepEqual(restoreSidecarImports(clone, "sk", { godot: null }).restored, 3);
+    assert.equal(git("rev-list", "--count", stamped.head), "1");
+    assert.equal(git("rev-list", "--count", "HEAD"), "2");
+
+    const present = JSON.stringify({ ...stamped, head: git("rev-parse", "HEAD") });
+    writeFileSync(stampPath(clone, "sk"), present);
+    assert.equal(fetchStampCommit(clone, "sk"), true);
+    assert.equal(git("rev-list", "--count", "HEAD"), "2");
+
+    execFileSync("git", ["-C", clone, "remote", "set-url", "origin", path.join(dir, "nowhere")]);
+    writeFileSync(stampPath(clone, "sk"), JSON.stringify({ ...stamped, head: "1".repeat(40) }));
+    assert.equal(fetchStampCommit(clone, "sk"), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

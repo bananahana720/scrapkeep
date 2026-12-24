@@ -12,14 +12,21 @@ func _init() -> void:
 func _run() -> void:
 	var opts := _parse_args()
 	var only := String(opts["only"])
+	var part := String(opts["part"])
 	var plant := String(opts["plant"])
 	var out_path := String(opts["out"])
 	var started_ms := Time.get_ticks_msec()
+
+	if part != "" and (only != "behavioral" or not BehavioralProbe.PARTS.has(part)):
+		push_error("alpha_completeness_probe: unknown part %s of section %s" % [part, only])
+		quit(2)
+		return
 
 	var payload := {
 		"schema": 1,
 		"profile": "default",
 		"only": only,
+		"part": part,
 		"plant": plant,
 		"sections": {},
 	}
@@ -27,7 +34,7 @@ func _run() -> void:
 	if only == "" or only == "spatial":
 		payload["sections"]["spatial"] = await SpatialProbe.run(self, plant)
 	if only == "" or only == "behavioral":
-		payload["sections"]["behavioral"] = await BehavioralProbe.run(self, plant)
+		payload["sections"]["behavioral"] = await BehavioralProbe.run(self, plant, part)
 	if only == "" or only == "moss":
 		payload["sections"]["moss"] = await MossProbe.run(self, plant)
 
@@ -45,7 +52,7 @@ func _run() -> void:
 			return
 		f.store_string(json_text)
 		f.close()
-		print("alpha_completeness_probe: wrote %s (only=%s, plant=%s, ms=%d)" % [out_path, only, plant, int(payload["elapsed_ms"])])
+		print("alpha_completeness_probe: wrote %s (only=%s, part=%s, plant=%s, ms=%d)" % [out_path, only, part, plant, int(payload["elapsed_ms"])])
 	else:
 		print(json_text)
 
@@ -53,10 +60,12 @@ func _run() -> void:
 
 
 func _parse_args() -> Dictionary:
-	var opts := {"only": "", "plant": "", "out": ""}
+	var opts := {"only": "", "part": "", "plant": "", "out": ""}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			opts["only"] = arg.trim_prefix("--only=")
+		elif arg.begins_with("--part="):
+			opts["part"] = arg.trim_prefix("--part=")
 		elif arg.begins_with("--plant="):
 			opts["plant"] = arg.trim_prefix("--plant=")
 		elif arg.begins_with("--out="):

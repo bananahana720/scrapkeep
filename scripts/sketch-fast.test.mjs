@@ -1,11 +1,23 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { shuffleFiles } from "./ci/node-tests.mjs";
+import { packDurationShards } from "./ci/shard-plan.mjs";
 import {
+  BOOT_CHECK_MS,
   nodeTestsForPaths,
   defaultWidth,
   mergedBranch,
@@ -32,6 +44,7 @@ import {
   batchable,
   resolveNamedTests,
   runBootTask,
+  shardCostMs,
   shardLanePlan,
   shouldRunBoot,
   splitBatch,
@@ -1644,17 +1657,243 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
 
   const s1 = shardLanePlan(base, { index: 1, total: 2 }, 4);
   const s2 = shardLanePlan(base, { index: 2, total: 2 }, 4);
-  const pSum = (s) => s.parallel.reduce((a, r) => a + r.ms, 0);
-  const soloSum = (s) => s.solo.reduce((a, r) => a + r.ms, 0);
-  assert.ok(Math.abs(pSum(s1) - pSum(s2)) <= 10_000, `parallel sums ${pSum(s1)} vs ${pSum(s2)}`);
-  assert.ok(
-    Math.abs(soloSum(s1) - soloSum(s2)) <= 15_000,
-    `solo sums ${soloSum(s1)} vs ${soloSum(s2)}`,
-  );
+  const [c1, c2] = [s1, s2].map((s, i) => shardCostMs({ ...s, index: i + 1 }, (r) => r.ms));
+  assert.ok(Math.abs(c1 - c2) <= 10_000, `shard costs ${c1} vs ${c2}`);
   assert.deepEqual(
     shardLanePlan(base, { index: 1, total: 2 }, 4).parallel.map((r) => r.test),
     s1.parallel.map((r) => r.test),
   );
+});
+
+const shardAll = (base, total, ciTimings, widthOf = () => 4) =>
+  Array.from({ length: total }, (_, i) =>
+    shardLanePlan(base, { index: i + 1, total }, widthOf(i + 1), ciTimings),
+  );
+
+function realisticLane() {
+  const picked = new Map();
+  const timings = {};
+  const ciTimings = {};
+  for (let i = 0; i < 90; i++) {
+    const solo = i % 8 === 3;
+    const name = `tests/${solo ? "solo" : "p"}_${String(i).padStart(2, "0")}_test.gd`;
+    picked.set(name, { tier: i % 3 === 0 ? 0 : 1 + (i % 2), why: "names" });
+    if (i % 4 !== 0) timings[name] = 200 + ((i * 7919) % 61) * 1_000;
+    if (i % 5 !== 0) ciTimings[name] = 100 + ((i * 6151) % 97) * 1_000;
+  }
+  const lane = (rowTimings) =>
+    plan({
+      picked,
+      timings: rowTimings,
+      budgetMs: 900_000,
+      width: 4,
+      solo: (t) => t.includes("solo_"),
+    });
+  return { base: lane(timings), ciTimings, lane };
+}
+
+function partitionFaults(base, shards) {
+  const faults = [];
+  for (const lane of ["parallel", "solo"]) {
+    const runs = new Map(base[lane].map((row) => [row.test, 0]));
+    for (const shard of shards)
+      for (const { test: name } of shard[lane]) runs.set(name, (runs.get(name) ?? NaN) + 1);
+    for (const [name, count] of runs) if (count !== 1) faults.push(`${lane} ${name}: ${count}`);
+  }
+  return faults;
+}
+
+test("the shards together run every kept test exactly once, for 1 to 8 shards, with and without CI timings", () => {
+  const { base, ciTimings } = realisticLane();
+  assert.ok(base.parallel.length > 40 && base.solo.length > 5 && base.deferred.length > 0);
+  for (const timings of [{}, ciTimings]) {
+    for (let total = 1; total <= 8; total++) {
+      const shards = shardAll(base, total, timings);
+      assert.deepEqual(partitionFaults(base, shards), [], `${total} shards`);
+      assert.deepEqual(
+        partitionFaults(
+          base,
+          shardAll(base, total, timings, (index) => 2 ** index),
+        ),
+        [],
+        `${total} shards on machines of different widths`,
+      );
+      const reversed = {
+        ...base,
+        parallel: [...base.parallel].reverse(),
+        solo: [...base.solo].reverse(),
+      };
+      const names = (shard) => [...shard.parallel, ...shard.solo].map((row) => row.test).sort();
+      assert.deepEqual(shardAll(reversed, total, timings).map(names), shards.map(names));
+    }
+  }
+
+  const shards = shardAll(base, 4, ciTimings);
+  const lost = shards.map((shard, i) =>
+    i === 2 ? { ...shard, solo: shard.solo.slice(1) } : shard,
+  );
+  assert.deepEqual(partitionFaults(base, lost), [`solo ${shards[2].solo[0].test}: 0`]);
+  const twice = [...shards.slice(1), shards[1]];
+  assert.ok(partitionFaults(base, twice).some((fault) => fault.endsWith(": 2")));
+  const disagreeing = [...shards.slice(0, 3), shardAll(base, 4, {})[3]];
+  assert.notDeepEqual(partitionFaults(base, disagreeing), []);
+});
+
+test("CI timings steer only the shard a test goes to, never its row, the deferred list or the bots", () => {
+  const { base, ciTimings, lane } = realisticLane();
+  const before = structuredClone(base);
+  const shards = shardAll(base, 4, ciTimings);
+  assert.deepEqual(base, before);
+  const rows = new Map([...base.parallel, ...base.solo].map((row) => [row.test, row]));
+  for (const shard of shards) {
+    assert.deepEqual(shard.deferred, base.deferred);
+    assert.deepEqual(shard.bots, base.bots);
+    for (const row of [...shard.parallel, ...shard.solo]) assert.deepEqual(row, rows.get(row.test));
+  }
+  const firstShard = (all) => all[0].parallel.map((row) => row.test);
+  assert.notDeepEqual(firstShard(shards), firstShard(shardAll(base, 4, {})));
+  assert.notDeepEqual(lane(ciTimings).deferred, base.deferred);
+
+  const broken = Object.fromEntries(Object.keys(ciTimings).map((name) => [name, "slow"]));
+  assert.deepEqual(shardAll(base, 4, broken), shardAll(base, 4, {}));
+});
+
+test("shards count solo time, lane time and the boot check together, so a lopsided list comes out even", () => {
+  const picked = new Map();
+  const timings = {};
+  const add = (name, seconds) => {
+    picked.set(`tests/${name}_test.gd`, { tier: 0, why: "changed" });
+    timings[`tests/${name}_test.gd`] = seconds * 1_000;
+  };
+  add("solo_long", 120);
+  add("solo_short", 20);
+  add("p_long", 110);
+  for (let i = 0; i < 12; i++) add(`p_${i}`, 40 - i);
+  const base = plan({
+    picked,
+    timings,
+    budgetMs: 1,
+    width: 4,
+    solo: (t) => t.includes("solo_"),
+  });
+  const cost = (shards) =>
+    Math.max(...shards.map((shard, i) => shardCostMs({ ...shard, index: i + 1 }, (r) => r.ms)));
+  const apart = ["parallel", "solo"].map((lane) =>
+    packDurationShards(
+      base[lane].map((row) => ({ name: row.test, ms: row.ms })),
+      4,
+    ),
+  );
+  const packedApart = Array.from({ length: 4 }, (_, i) => ({
+    parallel: base.parallel.filter((row) => apart[0][i].tests.includes(row.test)),
+    solo: base.solo.filter((row) => apart[1][i].tests.includes(row.test)),
+  }));
+  assert.equal(cost(packedApart), 230_000);
+  assert.equal(cost(shardAll(base, 4, {})), 120_000);
+
+  const row = (name, ms) => ({ test: name, ms });
+  const ms = (r) => r.ms;
+  assert.equal(
+    shardCostMs({ index: 2, parallel: [row("a", 8_000), row("b", 8_000)], solo: [] }, ms),
+    8_000,
+  );
+  assert.equal(
+    shardCostMs({ index: 2, parallel: [], solo: [row("a", 8_000), row("b", 8_000)] }, ms),
+    16_000,
+  );
+  assert.equal(shardCostMs({ index: 1, parallel: [], solo: [] }, ms), BOOT_CHECK_MS);
+  assert.equal(shardCostMs({ index: 2, parallel: [], solo: [] }, ms), 0);
+});
+
+test("a CI timings file changes neither the kept nor the deferred list of a real dry run", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fast-ci-timings-"));
+  try {
+    const real = path.dirname(fileURLToPath(import.meta.url));
+    const scripts = path.join(dir, "scripts");
+    mkdirSync(path.join(scripts, "ci"), { recursive: true });
+    for (const [from, to, own] of [
+      [real, scripts, ["ci", "sketch-fast.mjs", "sketch-fast.timings.json"]],
+      [path.join(real, "ci"), path.join(scripts, "ci"), ["godot-ci-timings.json"]],
+    ])
+      for (const name of readdirSync(from))
+        if (!own.includes(name)) symlinkSync(path.join(from, name), path.join(to, name));
+    const source = readFileSync(path.join(real, "sketch-fast.mjs"), "utf8");
+    const laneFile = path.join(scripts, "sketch-fast.mjs");
+    writeFileSync(laneFile, source);
+
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests"), { recursive: true });
+    mkdirSync(path.join(sketch, "src"));
+    const names = Array.from(
+      { length: 16 },
+      (_, i) => `tests/lane_${String(i).padStart(2, "0")}_test.gd`,
+    );
+    names.forEach((name, i) =>
+      writeFileSync(
+        path.join(sketch, name),
+        `${i % 4 === 0 ? "# smoke: solo\n" : ""}extends SceneTree\nconst M := preload("res://src/thing.gd")\n`,
+      ),
+    );
+    const tests = Object.fromEntries(names.map((name, i) => [name, (i + 1) * 4_000]));
+    writeFileSync(path.join(scripts, "sketch-fast.timings.json"), JSON.stringify({ tests }));
+    const git = (...args) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=test", "-c", "user.email=test@example.invalid", ...args],
+        { cwd: dir, encoding: "utf8" },
+      ).trim();
+    git("init", "-q");
+    for (const body of ["extends RefCounted\n", "extends RefCounted\nvar x := 1\n"]) {
+      writeFileSync(path.join(sketch, "src/thing.gd"), body);
+      git("add", "sketches");
+      git("commit", "-qm", "step", "--no-gpg-sign");
+    }
+
+    const dryRun = (shard = null) => {
+      const run = spawnSync(
+        process.execPath,
+        [
+          "--preserve-symlinks",
+          "--preserve-symlinks-main",
+          "scripts/sketch-fast.mjs",
+          ...["--base", "HEAD~1", "--dry-run", "--ci-godot-only", "--no-base-check"],
+          ...["--width", "4", "--budget", "60"],
+          ...(shard ? ["--shard", shard] : []),
+        ],
+        { cwd: dir, encoding: "utf8", timeout: 20_000 },
+      );
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+      return {
+        kept: [...run.stdout.matchAll(/^ {2}[\d.]+s t\d (\S+)/gm)].map((m) => m[1]).sort(),
+        deferred: [...run.stdout.matchAll(/^ {2}deferred t\d (\S+)/gm)].map((m) => m[1]).sort(),
+      };
+    };
+    const shardRuns = () => [1, 2, 3].map((index) => dryRun(`${index}/3`));
+    const whole = dryRun();
+    const without = shardRuns();
+    assert.ok(whole.kept.length > 5 && whole.deferred.length > 2, JSON.stringify(whole));
+
+    const ciFile = path.join(scripts, "ci", "godot-ci-timings.json");
+    const ciTests = Object.fromEntries(names.map((name, i) => [name, (16 - i) * 9_000]));
+    writeFileSync(ciFile, JSON.stringify({ source: "planted", tests: ciTests }));
+    assert.deepEqual(dryRun(), whole);
+    const withCi = shardRuns();
+    for (const runs of [without, withCi]) {
+      assert.deepEqual(runs.flatMap((run) => run.kept).sort(), whole.kept);
+      for (const run of runs) assert.deepEqual(run.deferred, whole.deferred);
+    }
+    assert.notDeepEqual(withCi, without, "the CI timings file must reach the shard packing");
+
+    const leaked = source.replaceAll(
+      "const timings = readTimings();",
+      "const timings = readTimings(CI_TIMINGS_FILE);",
+    );
+    assert.notEqual(leaked, source);
+    writeFileSync(laneFile, leaked);
+    assert.notDeepEqual(dryRun(), whole);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("shouldRunBoot runs on unsharded and shard 1 only, never on shard > 1 or --test mode", () => {

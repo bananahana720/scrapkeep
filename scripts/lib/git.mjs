@@ -39,6 +39,17 @@ export function gitLines(args, options = {}) {
     .filter(Boolean);
 }
 
+// quirk: a deleted file is not among these; only what a sparse checkout leaves out is.
+export function sparseOmitted(cwd = REPO_ROOT) {
+  const listing = gitOptional(["ls-files", "-t", "-z", "--", "."], { cwd, trim: false }) ?? "";
+  return new Set(
+    listing
+      .split("\0")
+      .filter((entry) => entry.startsWith("S "))
+      .map((entry) => entry.slice(2)),
+  );
+}
+
 export function gitMetadata(cwd = REPO_ROOT) {
   return {
     git_sha: gitExec(["rev-parse", "HEAD"], { cwd }),
