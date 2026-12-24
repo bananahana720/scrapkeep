@@ -28,6 +28,8 @@ if (run_out.x < 10.0) {
 	masks.r = mix(bed, (1.0 - smoothstep(2.6, 6.8, frayed)) * run_out.y, smoothstep(0.0, 3.0, field.g));
 }
 Surface loose = mine_ground(quarry_ground(p, face, masks, field, 0.0), p, face, fall, field.r, brow);
+vec4 shine;
+loose = mine_pool(loose, p, face, normalize(CAMERA_POSITION_WORLD - p), shine);
 Surface cut = world_rock(p, face, 0.62, 0.0);
 float rock = 1.0 - smoothstep(0.47, 0.75, facet.y + 0.24 * (loose.occlusion - cut.occlusion));
 float copper = smoothstep(0.04, 0.23, color_map.g - color_map.r);
@@ -37,6 +39,7 @@ NORMAL = normalize(mat3(VIEW_MATRIX) * mix(loose.normal, cut.normal, rock));
 NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 NORMAL_MAP_DEPTH = 0.0;
 ROUGHNESS = mix(loose.roughness, cut.roughness, rock);
-SPECULAR = 0.26;
+SPECULAR = mix(0.26, 0.62, shine.w * (1.0 - rock));
+EMISSION = shine.rgb * (1.0 - rock);
 AO = mix(loose.occlusion, cut.occlusion, rock);
-AO_LIGHT_AFFECT = 0.46;
+AO_LIGHT_AFFECT = 0.46 * (1.0 - shine.w);
