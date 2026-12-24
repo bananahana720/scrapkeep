@@ -7,6 +7,7 @@ const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const T := preload("res://tests/support/t.gd")
+const AceStub := preload("res://tests/support/ace_stub.gd")
 
 # The music is a second controller output (INTEGRATION section 2): the drum stem follows
 # rolling speed and the lead stem follows the kill chain. A bot run drives the real
@@ -20,6 +21,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
+		AceStub.install()
 	_fader_table()
 	_roll_table()
 	_roll_swell()
