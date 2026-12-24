@@ -23,3 +23,5 @@ control-start2 exit 0, script errors 0, contact watch 0: 2 hull 100, dead at 236
 ```
 not started yet
 ```
+
+Note: a second session ran this same job and already held claude/ball-gap, so this copy is on claude/ball-gap-2. Neither branch was overwritten.
