@@ -208,7 +208,7 @@ func _check_solid(game: Node, linings: Dictionary) -> void:
 		for i in range(0, points.size(), RAY_EVERY):
 			var ray := PhysicsRayQueryParameters3D.create(points[i] + Vector3.UP * 3.0, points[i] + Vector3.DOWN * 12.0)
 			var hit := space.intersect_ray(ray)
-			while not hit.is_empty() and not game.ctx.terrain.tiles.has(hit.collider):
+			while not hit.is_empty() and not String(hit.collider.name).begins_with("Tile"):
 				ray.exclude = ray.exclude + [hit.rid]
 				hit = space.intersect_ray(ray)
 			seen += 1
