@@ -424,6 +424,13 @@ func _check_pulse(w, label: String, radius: float, engage: float) -> void:
 	var target = w.target
 	var driver = w.mount_driver
 	var fleet = w.fleet
+	# A Warden that is worked by the park's own machine never pulses, so its ground owes the pulse nothing.
+	# The machine takes over with the first step of its mount.
+	if driver != null and driver.has_method("machine_runs"):
+		driver.mount_offset(w, 0.0)
+	if driver != null and driver.has_method("machine_runs") and driver.machine_runs():
+		t.check(label + " machine fight lays no pulse", not driver.charge_allowed(w))
+		return
 	var probe := PulseTarget.new()
 	w.target = probe
 	w.mount_driver = null

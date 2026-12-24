@@ -392,7 +392,7 @@ func _on_park_built(i: int) -> void:
 		var sites: Array = maps[i].park.park_rows.filter(func(site): return site.id == row.site and bool(site.hole))
 		if sites.is_empty():
 			continue
-		var roof := EventGround.cave_roof(_heights[i], _holes[i], sites[0], _roots[i])
+		var roof := EventGround.cave_roof(_heights[i], _holes[i], sites[0], _roots[i], ParkTerrain.loose_ground_material(String(maps[i].park.map)))
 		roof.body.name = "CaveRoof_" + row.id
 		_cave_roofs[i][row.id] = roof
 		for cell: Vector2i in roof.baseline.cells:

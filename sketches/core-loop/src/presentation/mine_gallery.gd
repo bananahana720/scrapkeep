@@ -2,6 +2,7 @@ extends Node3D
 
 const DigFx := preload("res://src/presentation/dig_fx.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const SteelRope := preload("res://src/world/steel_rope.gd")
 const RimCut := preload("res://src/presentation/rim_cut.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Stone := preload("res://src/presentation/rim_vault.gdshader")
@@ -46,6 +47,14 @@ const OF_THE_ARCH := ["BrokenArch", "PendantStone", "RailHangers", "RailBeyond",
 
 # From where to where along the rail, in metres, anybody under such a roof sees it. RailBeyond is the rest.
 const IN_SIGHT_M := {"sinkhole": [Vector2(63, 506), Vector2(959, 1412), Vector2(1523, 1679)]}
+
+# The lamp cradles built into GantryRail are as wide as a hut and hang from the rock on one thin pole. A rope at each corner
+# carries them: which lamps, the corner across and along the cradle, its top over the lamp, and how far up is well inside the rock.
+const CRADLES := {"sinkhole": ["Gantry_Lift02", "Gantry_Lift03", "Gantry_Lift05", "Gantry_Lift06"]}
+const CRADLE_CORNER := Vector2(4.1, 1.1)
+const CRADLE_TOP_M := 12.9
+const CRADLE_ROPE_M := 29.0
+const CRADLE_ROPE_THICK := 2.0
 
 
 # All three exports use the park's axes. The smaller tiered arenas have their own frame. `roofed` says that the place has a
@@ -124,6 +133,28 @@ func _dress(plan: Dictionary) -> void:
 	_view("Carriers", _cars, steel)
 	if not _bottom.is_empty():
 		_view("Cages", _cages, steel)
+	if _roofed:
+		_rope_cradles(CRADLES.get(plan.model, []))
+
+
+func _rope_cradles(lamps: Array) -> void:
+	if lamps.is_empty():
+		return
+	var rope := SteelRope.build(Vector3.ZERO, Vector3.UP * CRADLE_ROPE_M, 0.0)
+	var ropes := MultiMesh.new()
+	ropes.transform_format = MultiMesh.TRANSFORM_3D
+	ropes.mesh = rope.mesh
+	ropes.instance_count = lamps.size() * 4
+	for i in ropes.instance_count:
+		var lamp := find_child(lamps[i / 4], true, false) as Node3D
+		var corner := CRADLE_CORNER * Vector2(1.0 if i & 1 else -1.0, 1.0 if i & 2 else -1.0)
+		ropes.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(CRADLE_ROPE_THICK, 1.0, CRADLE_ROPE_THICK)),
+			lamp.position + Vector3(corner.x, CRADLE_TOP_M + _lift, corner.y)))
+	# Nothing rides on these, so no bright line is worn into them.
+	var plain := rope.material_override as ShaderMaterial
+	plain.set_shader_parameter("wear", Color(0.3, 0.31, 0.32))
+	_view("CradleRopes", ropes, plain)
+	rope.free()
 
 
 func _view(label: String, batch: MultiMesh, finish: Material) -> void:

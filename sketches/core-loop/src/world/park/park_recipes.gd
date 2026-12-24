@@ -113,11 +113,16 @@ const ROWS := {
 	"haulage_bed": {"family": "grind_lines", "budget": "park_large"},
 }
 
+## Ground that rises this much under one face of a draped piece, and this steeply, is a step in the rock.
+const TORN_RISE_M := 0.5
+const TORN_SLOPE := 1.1
+const STONE_MOST_M := 8.0
 const DRAPED := ["lava_channel", "lava_wash", "lava_wash_short", "gallery_wash", "drift_wash"]
 const WASH_VARIANTS := ["lava_wash", "gallery_wash", "drift_wash"]
 # The channel's cooling lava marks the line, so its painted road edge stays off.
 # The spire's stains were made for a smooth shaft and would hang in the air before its rock.
-const SHELLS_LEFT_OUT := ["lava_channel_detail2", "landmark_spire_detail2"]
+# The drift's props and the plates on them stood in rows along an open road and held up nothing.
+const SHELLS_LEFT_OUT := ["lava_channel_detail2", "landmark_spire_detail2", "drift_wash_detail1", "drift_wash_detail2"]
 
 const ELEMENT_FACTS := {
 	"half_pipe": "ride_chute", "flow_line": "ride_chute", "tunnel": "ride_chute",
@@ -823,26 +828,92 @@ static func drape(node: Node3D, row: Dictionary, at_origin: Transform3D, ground:
 		if mesh == null:
 			continue
 		var out := ArrayMesh.new()
+		var overrides := []
 		for i in mesh.get_surface_count():
 			var arrays := mesh.surface_get_arrays(i)
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var beds := PackedVector3Array()
+			beds.resize(verts.size())
 			for k in verts.size():
 				var v := view.transform * verts[k]
 				var p := back * v
 				var w := frame * v
-				v.y = float(ground.call(w.x, w.z)) - frame.origin.y + p.y - wash_profile(p.x, width, depth)
+				w.y = float(ground.call(w.x, w.z))
+				beds[k] = w
+				v.y = w.y - frame.origin.y + p.y - wash_profile(p.x, width, depth)
 				verts[k] = v
 			arrays[Mesh.ARRAY_VERTEX] = verts
+			if arrays[Mesh.ARRAY_INDEX] != null:
+				arrays[Mesh.ARRAY_INDEX] = untorn(arrays[Mesh.ARRAY_INDEX], beds,
+					String(view.name).contains("_levee") or String(view.name).contains("_detail"))
+				if (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+					continue
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			out.surface_set_material(i, mesh.surface_get_material(i))
-		var overrides := []
-		for i in mesh.get_surface_count():
+			out.surface_set_material(out.get_surface_count() - 1, mesh.surface_get_material(i))
 			overrides.append(view.get_surface_override_material(i))
 		view.mesh = out
 		for i in overrides.size():
 			if overrides[i] != null:
 				view.set_surface_override_material(i, overrides[i])
 		view.transform = Transform3D.IDENTITY
+
+
+## The faces of a draped piece that lie on ground a road can lie on. Over a step in the rock the drape pulls a face into
+## a hanging shard, so it goes; of a loose stone among `stones` the whole stone goes. `beds` holds the ground under every corner.
+static func untorn(faces: PackedInt32Array, beds: PackedVector3Array, stones: bool) -> PackedInt32Array:
+	var torn := PackedInt32Array()
+	for t in range(0, faces.size(), 3):
+		var a := beds[faces[t]]
+		var b := beds[faces[t + 1]]
+		var c := beds[faces[t + 2]]
+		var rise := maxf(a.y, maxf(b.y, c.y)) - minf(a.y, minf(b.y, c.y))
+		if rise < TORN_RISE_M:
+			continue
+		var run := maxf(Vector2(a.x - b.x, a.z - b.z).length(), maxf(Vector2(b.x - c.x, b.z - c.z).length(), Vector2(c.x - a.x, c.z - a.z).length()))
+		if rise > run * TORN_SLOPE:
+			torn.append(t)
+	if torn.is_empty():
+		return faces
+	var gone := {}
+	for t in torn:
+		gone[t] = true
+	if stones:
+		# Corners in the same place belong to the same stone, also where the faces keep corners of their own.
+		var spots := {}
+		var stone := PackedInt32Array()
+		stone.resize(beds.size())
+		for k in beds.size():
+			stone[k] = spots.get_or_add(Vector2(beds[k].x, beds[k].z).snapped(Vector2.ONE * 0.01), k)
+		for t in range(0, faces.size(), 3):
+			var root := _stone_of(stone, faces[t])
+			for k in [faces[t + 1], faces[t + 2]]:
+				stone[_stone_of(stone, k)] = root
+		var wide := {}
+		for k in beds.size():
+			var at := Vector2(beds[k].x, beds[k].z)
+			var root := _stone_of(stone, k)
+			wide[root] = (wide.get(root, Rect2(at, Vector2.ZERO)) as Rect2).expand(at)
+		var broken := {}
+		for t in torn:
+			var root := _stone_of(stone, faces[t])
+			# The bank of rubble under the stones runs the whole length of the road. It only loses its torn faces.
+			if (wide[root] as Rect2).size.length() < STONE_MOST_M:
+				broken[root] = true
+		for t in range(0, faces.size(), 3):
+			if broken.has(_stone_of(stone, faces[t])):
+				gone[t] = true
+	var kept := PackedInt32Array()
+	for t in range(0, faces.size(), 3):
+		if not gone.has(t):
+			kept.append_array([faces[t], faces[t + 1], faces[t + 2]])
+	return kept
+
+
+static func _stone_of(stone: PackedInt32Array, k: int) -> int:
+	while stone[k] != k:
+		stone[k] = stone[stone[k]]
+		k = stone[k]
+	return k
 
 
 static func place_greybox(row: Dictionary, element: String, parent: Node3D, ground := Callable(), publish := Callable()) -> Node3D:

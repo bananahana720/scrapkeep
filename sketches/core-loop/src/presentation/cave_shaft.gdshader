@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode unshaded, cull_front, blend_add, depth_draw_never, depth_test_disabled, fog_disabled;
-#include "res://assets/shaders/env_weathering.gdshaderinc"
 
 // Daylight in the dusty air under a hole of the cave's roof. The mesh is only the box the light lies in:
 // what is drawn is how much lit dust the line of sight crosses, so the shaft has no side to see.
@@ -17,6 +16,13 @@ varying vec3 back;
 varying vec2 dawn;
 
 const int STEPS = 8;
+
+// Slow banks of dust, 0 to 1. Waves instead of env_noise2: its cells can disagree by a rounding error about the corner they
+// share, and in light as wide as the sky that shows as a straight edge.
+float banks(vec2 p) {
+	vec2 q = p + .6 * sin(p.yx * 1.7 + vec2(.4, 2.1));
+	return .5 + .27 * sin(q.x * 2.3 + q.y * .8) + .23 * sin(q.y * 2.9 - q.x * 1.1 + 1.3);
+}
 
 void vertex() {
 	eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -61,7 +67,7 @@ void fragment() {
 	// 1 for a level look through the middle; a look along the shaft levels off instead of burning out.
 	float depth = dust / float(STEPS) * stretch / (radius_m * 1.0667);
 	vec3 middle = eye + ray * (start + stretch * .5);
-	float haze = .84 + .32 * env_noise2(vec2(middle.x + middle.z, middle.y * 46.0) * .11 + TIME * vec2(.021, .013));
+	float haze = .84 + .32 * banks(vec2(middle.x + middle.z, middle.y * 46.0) * .11 + TIME * vec2(.021, .013));
 	ALBEDO = beam_color.rgb;
 	ALPHA = alpha_scale * 1.9 * (1.0 - exp(-depth * 1.4)) * haze;
 }
