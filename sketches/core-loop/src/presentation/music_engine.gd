@@ -755,6 +755,13 @@ func parameters_run_started() -> void:
 	parameters.erase("armour")
 
 
+# Play that is no fight starts on reading alone: nothing the last fight committed shapes its band.
+func parameters_ride_started(reading: Dictionary) -> void:
+	parameters_run_started()
+	parameters = reading.duplicate()
+	parameter_committed_values = reading.duplicate()
+
+
 func parameters_arena_entered() -> void:
 	parameters_stage_entered()
 	parameter_committed_released = false

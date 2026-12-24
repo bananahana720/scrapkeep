@@ -1158,7 +1158,7 @@ func _dsp_state() -> Dictionary:
 		var max_hp := float(ctx.run.max_hp)
 		hp_low = max_hp > 0.0 and float(ctx.run.hp) < max_hp * 0.3
 	var armour_low := _hull_seen > 0.0 and ace != null and ace.parameters.has("armour") and float(ace.parameters["armour"]) < 0.3
-	var low_hull := hp_low or armour_low
+	var low_hull := (hp_low or armour_low) and not _lap_rides
 	var tension := 0.0
 	if _launch_armed or _ult_armed:
 		tension = 1.0
@@ -2397,7 +2397,7 @@ func _select_ace_manifest(manifest: String) -> void:
 func music_state() -> Dictionary:
 	var zone := ""
 	if ctx != null and ctx.get("run") != null:
-		zone = MusicRows.zone_id(int(ctx.run.stage), _music_stages())
+		zone = lap_tune if _lap_rides else MusicRows.zone_id(int(ctx.run.stage), _music_stages())
 	var pack := _ace_from.get_base_dir().get_file().replace("_", "-") if ace_playing() else ""
 	return {"mode": MusicEngine.MODE_NAMES[engine.mode], "track": engine.track, "section": engine.section,
 		"lounge": engine.lounge, "zone": zone, "pack": pack}
@@ -2565,6 +2565,9 @@ func radio_release() -> void:
 			_phase_music_done = 1
 			phase_music(_boss_phase)
 		_log_cue(["radio", "score", "bar", engine.next_bar(), 1.0])
+		return
+	if _lap_rides:
+		_lap_band(engine.next_bar())
 		return
 	if _stage_now <= 0:
 		return
@@ -4781,12 +4784,57 @@ func _on_flow_changed(state: String) -> void:
 		play("flow_changed", 0.0, 1.0, "UI")
 	if state == "title" or state == "class_select":
 		_flow_queue.append(["idle"])
+	elif state == "lap" and lap_tune != "":
+		_flow_queue.append(["lap"])
+	elif state == "summary" and _lap_rides:
+		_flow_queue.append(["lap_over"])
 	if state == "boss" and sound_ready and engine.mode != MusicEngine.PLAY:
 		engine.schedule_mode(engine.next_beat(), MusicEngine.PLAY)
 
 
 var _flow_state := ""
 var _combat := false
+var lap_tune: String = MusicRows.LAP_TUNE
+# The ride after a won run plays its own tune.
+var _lap_rides := false
+# What the ride's band reads: the whole band, whatever the last fight left of hull and armour.
+const LAP_READING := {"threat": 1.0}
+
+
+# Nothing of the run's last stage or fight answers for the ride, so none of it can take its band.
+func _begin_lap() -> void:
+	_lap_rides = true
+	# The run's end, flushed just before, may have written over the state the ride set.
+	if _flow_state == "victory":
+		_flow_state = "lap"
+	_stage_now = 0
+	_moments.clear()
+	_moment_playing = ""
+	_pressure = 0.0
+	_combat = false
+	_set_pocket(false)
+	engine.parameters_ride_started(LAP_READING if engine.parameter_source.is_valid() else {})
+	if radio_hold == "":
+		_lap_band(engine.next_bar())
+
+
+func _lap_band(at: int) -> void:
+	engine.cancel_track_changes()
+	engine.schedule_restart(at, MusicEngine.PLAY, MusicRows.stage_theme(lap_tune))
+	_ace_named(lap_tune, at)
+	if ace_playing():
+		ace.start_level(at)
+
+
+func _end_lap() -> void:
+	_lap_rides = false
+	_radio_drop("flow")
+	engine.cancel_track_changes()
+	engine.parameters_left_play()
+	var at := engine.next_bar()
+	engine.schedule_mode(at, MusicEngine.IDLE)
+	engine.menu_theme("summary", true, at)
+	_ace_named(summary_row(true), at, false, true)
 
 
 func mix_state() -> String:
@@ -6931,6 +6979,9 @@ func sample_run_parameters() -> Dictionary:
 	if ctx.run == null or ctx.player == null or ctx.flow == null or not ctx.flow.in_play():
 		_cached_run_parameters = {}
 		return {}
+	if _lap_rides:
+		_cached_run_parameters = LAP_READING
+		return LAP_READING
 	var at: Vector3 = ctx.player.shown_position()
 	var forward: Vector3 = ctx.aim_forward()
 	var enemies: Array = []
@@ -7020,6 +7071,7 @@ func _flush_flow() -> void:
 	var kinds := burst.map(func(item: Array): return item[0])
 	if "run" in kinds or "idle" in kinds or "stage" in kinds:
 		_summary_due = -1
+		_lap_rides = false
 	for item in burst:
 		match item[0]:
 			"run":
@@ -7083,6 +7135,7 @@ func _flush_flow() -> void:
 				_last_run_won = won
 				if won:
 					_flow_state = "victory"
+					read_ace_ahead(MusicRows.take_manifest(lap_tune))
 				_streak_landed_ms = kill_streak.last_ms
 				var held := _handover_at if not won and "dead" in kinds and ace_playing() else -1
 				if held < 0:
@@ -7114,6 +7167,10 @@ func _flush_flow() -> void:
 				if sound_ready:
 					for i in DEATH_FALL.size():
 						_note_at("player_died", DEATH_FALL_VOICE, DEATH_FALL[i], at + i * grid_unit(2), SfxBank.DEATH_FALL_DB, true)
+			"lap":
+				_begin_lap()
+			"lap_over":
+				_end_lap()
 			"idle":
 				_radio_drop("flow")
 				_disarm_ultimate()
