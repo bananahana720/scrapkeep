@@ -4,7 +4,11 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const WardenDam := preload("res://src/combat/warden_dam.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const T := preload("res://tests/support/t.gd")
 
+# PLANT --plant-ball-unseen -> [behind the ball its head stands beside it]
+# PLANT --plant-shut -> [standing open its head has the second shape]
+# PLANT --plant-ball-elsewhere -> [the head at the edge never lies on the ball]
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
 # points at it. Once it has left the picture its own head stands at the edge, and stays until the
 # machine is well back inside. A fight may hand over one place, "where now", and marks it. While it does,
@@ -13,9 +17,10 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 
 const SIZE := Vector2(1280.0, 720.0)
 
-var _t := preload("res://tests/support/t.gd").new("ui_fight_point_test")
+var _t := T.new("ui_fight_point_test")
 var _cam := Camera3D.new()
 var _marks = EdgeMarkers.new()
+var _size := SIZE
 
 
 class Plain:
@@ -81,8 +86,10 @@ class Flow:
 
 
 class Ball:
+	var at := Vector3(0.0, 1.0, 0.0)
+
 	func shown_position() -> Vector3:
-		return Vector3(0.0, 1.0, 0.0)
+		return at
 
 
 func _initialize() -> void:
@@ -93,14 +100,16 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _shown(warden: Node3D, engaged := true, row := "find_warden") -> Array:
+func _shown(warden: Node3D, engaged := true, row := "find_warden", ball_at := Vector3(0.0, 1.0, 0.0)) -> Array:
 	var flow := Flow.new()
+	var ball := Ball.new()
+	ball.at = ball_at
 	flow.warden = warden
-	_marks.game = {"flow": flow, "player": Ball.new(), "camera": {"cam": _cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
+	_marks.game = {"flow": flow, "player": ball, "camera": {"cam": _cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
 	_marks.engaged = engaged
 	_marks.foe = warden if engaged else null
 	_marks.objective_id = row
-	return _marks.markers(SIZE)
+	return _marks.markers(_size)
 
 
 func _lamps(shown: Array) -> bool:
@@ -170,7 +179,11 @@ func _run() -> void:
 		_t.check("the family %s has a head" % id, FoeShapes.PICTURES.has(FoeShapes.Roster.WARDEN_HEADS[id]))
 	_beside(plain)
 	for hz: int in [60, 90, 120]:
+		_behind_the_ball(plain, hz)
+	_stands_open(plain)
+	for hz: int in [60, 90, 120]:
 		_over(plain, hz)
+		_high_behind(plain, hz)
 	_aims(warden)
 	_offers(plain)
 	_marks.free()
@@ -222,9 +235,133 @@ func _beside(plain: Node3D) -> void:
 		_t.check("clear of the ball", disc.distance_to(_cam.unproject_position(Vector3(0.0, 1.0, 0.0))) > EdgeMarkers.HEAD_DISC + 40.0, str(disc))
 	plain.global_position = Vector3(0.4, 0.0, 60.0)
 	_t.eq("out of the picture it is one head at the edge, not two", _shown(plain).size(), 1)
+	_past_a_sign(plain)
 	for hz: int in [60, 90, 120]:
 		_dial(hz)
 	_marks.point_out = false
+
+
+func _disc_of(mark: Dictionary) -> Vector2:
+	return mark.at - mark.dir * (EdgeMarkers.HEAD_DISC + (EdgeMarkers.OPEN_POINT if mark.open else EdgeMarkers.HEAD_POINT))
+
+
+# How far the nearest part of a head, its point included, is from the ball's rim. Below nothing: it lies on the ball.
+func _clear_of_ball(mark: Dictionary) -> float:
+	var ball := Ball.new().at
+	var middle := _cam.unproject_position(ball)
+	return minf(_disc_of(mark).distance_to(middle) - EdgeMarkers.HEAD_DISC, mark.at.distance_to(middle)) \
+		- middle.distance_to(_cam.unproject_position(ball + _cam.global_basis.x * EdgeMarkers.Tuning.RADIUS))
+
+
+# Rolling at the machine the ball hides it: its head stands beside the ball then, and goes once the machine is out from behind it.
+func _behind_the_ball(plain: Node3D, hz: int) -> void:
+	var ball := Ball.new().at
+	var beyond := func(aside: float) -> Vector3:
+		return _cam.project_position(_cam.unproject_position(ball) + Vector2(aside, 0.0), 70.0) - Vector3.UP * EdgeMarkers.HEAD_LIFT_M
+	var rim := _cam.unproject_position(ball).distance_to(_cam.unproject_position(ball + _cam.global_basis.x * EdgeMarkers.Tuning.RADIUS))
+	_marks.foe_open = T.plant_active("--plant-ball-unseen")
+	var changes := 0
+	var least := INF
+	var there := false
+	var seen := []
+	# From well beside the ball to right behind it, and back.
+	for i in hz * 4 + 1:
+		plain.global_position = beyond.call(rim * 2.5 * absf(cos(float(i) / hz * PI * 0.25)))
+		var shown := _shown(plain)
+		if i in [0, hz * 2, hz * 4]:
+			seen.append(shown.size())
+		changes += int(shown.is_empty() == there)
+		there = not shown.is_empty()
+		for mark: Dictionary in shown:
+			least = minf(least, _clear_of_ball(mark))
+	_t.check("%d Hz: behind the ball its head stands beside it" % hz, seen == [0, 1, 0], "%s at the side, behind, at the side" % [seen])
+	_t.check("%d Hz: never on the ball" % hz, least > 0.0 and is_finite(least), "%.0f px" % least)
+	_t.eq("%d Hz: coming once and going once" % hz, changes, 2)
+	# To and fro over the place where it comes, and over the one where it goes.
+	for border: float in [0.85, 1.15]:
+		var turns := 0
+		there = not _shown(plain).is_empty()
+		for i in hz * 2:
+			plain.global_position = beyond.call(rim * (border + 0.06 * sin(float(i) / hz * TAU * 3.0)))
+			var now := not _shown(plain).is_empty()
+			turns += int(now != there)
+			there = now
+		_t.check("%d Hz: at %.2f of the ball's rim it does not flicker" % [hz, border], turns <= 1, "%d times" % turns)
+	plain.global_position = Vector3(0.0, 0.0, 6.0)
+	_t.eq("%d Hz: a machine before the ball is not behind it" % hz, _shown(plain).size(), 0)
+	_marks.foe_open = true
+	plain.global_position = beyond.call(0.0)
+	_t.eq("%d Hz: with the mark on the open machine up it needs no head" % hz, _shown(plain).size(), 0)
+	_marks.foe_open = false
+
+
+# Open or shut is a shape. And however low the lens has the ball, the head at the edge makes way for it.
+func _stands_open(plain: Node3D) -> void:
+	plain.global_position = Vector3(-200.0, 20.0, 30.0)
+	_marks.foe_stands_open = false
+	var shut: Dictionary = _shown(plain)[0]
+	_marks.foe_stands_open = not T.plant_active("--plant-shut")
+	var open: Dictionary = _shown(plain)[0]
+	_t.check("standing open its head has the second shape, on the same point of the edge", open.open and not shut.open and open.at == shut.at
+		and is_equal_approx(_disc_of(open).distance_to(open.at) - _disc_of(shut).distance_to(shut.at), EdgeMarkers.OPEN_POINT - EdgeMarkers.HEAD_POINT), "%s, %s" % [shut, open])
+	var lens := _cam.global_transform
+	var least := INF
+	var near_ball := 0
+	# The lens sees the whole viewport, which is larger than SIZE here.
+	_size = _cam.get_viewport().get_visible_rect().size
+	for low: float in [0.2, 0.28, 0.36, 0.44]:
+		# The ball this share of the picture's height under its middle.
+		_cam.look_at_from_position(Vector3(0.0, 4.0, 10.0), Vector3(0.0, 1.0, 0.0))
+		_cam.rotate_object_local(Vector3.RIGHT, atan(low * 2.0 * tan(deg_to_rad(_cam.fov * 0.5))))
+		for deg in range(0, 360, 2):
+			var turn := deg_to_rad(deg)
+			plain.global_position = _cam.global_position - _cam.global_basis.z * 20.0 + (_cam.global_basis.x * cos(turn) + _cam.global_basis.y * sin(turn)) * 200.0
+			for stands_open: bool in [false, true]:
+				_marks.foe_stands_open = stands_open
+				for mark: Dictionary in _shown(plain, true, "find_warden", Vector3(0.0, 1.0, 900.0) if T.plant_active("--plant-ball-elsewhere") else Ball.new().at):
+					least = minf(least, _clear_of_ball(mark))
+					near_ball += int(_clear_of_ball(mark) < 60.0)
+	_t.check("the head at the edge never lies on the ball", least >= 0.0 and near_ball > 20, "nearest %.0f px, %d near it" % [least, near_ball])
+	_shown(plain)
+	_marks.foe = null
+	_t.eq("a fight whose machine is gone already has no head", _marks.markers(_size).size(), 0)
+	_marks.foe_stands_open = false
+	_size = SIZE
+	_cam.global_transform = lens
+
+
+# All round the picture's edge, a sign lies where the machine's head would stand. The head makes way for it, and
+# never onto the gauge or the tools.
+func _past_a_sign(plain: Node3D) -> void:
+	_marks.corner_rects.assign([Rect2(16.0, 516.0, 188.0, 188.0), Rect2(216.0, 592.0, 270.0, 100.0)])
+	var close := 0
+	var moved := 0
+	for deg in range(0, 360, 2):
+		var turn := deg_to_rad(deg)
+		plain.global_position = _cam.global_position - _cam.global_basis.z * 20.0 + (_cam.global_basis.x * cos(turn) + _cam.global_basis.y * sin(turn)) * 200.0
+		_marks.sign_rects.clear()
+		var free: Vector2 = _shown(plain)[0].at
+		for aside: Vector2 in [Vector2(0.0, -30.0), Vector2(0.0, 30.0), Vector2(-30.0, 0.0), Vector2(30.0, 0.0)]:
+			_marks.sign_rects.assign([Rect2(free + aside, Vector2.ZERO).grow(50.0)])
+			var head: Dictionary = _shown(plain)[0]
+			var body := Rect2(head.at - head.dir * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT), Vector2.ZERO).grow(EdgeMarkers.HEAD_DISC).expand(head.at)
+			moved += int(head.at.distance_to(free) > 1.0)
+			close += int(_marks.corner_rects.any(func(piece: Rect2): return piece.grow(EdgeMarkers.CORNER_ROOM - 0.5).intersects(body)))
+	_t.check("a head makes way for a sign at the edge", moved > 100, "%d times" % moved)
+	_t.eq("and keeps %d px of air from the gauge and the tools as it does" % EdgeMarkers.CORNER_ROOM, close, 0)
+	# A tool that comes up right beside a head which has made way sends it on.
+	_marks.corner_rects.clear()
+	_marks.sign_rects.clear()
+	plain.global_position = _cam.global_position - _cam.global_basis.z * 20.0 - _cam.global_basis.y * 200.0
+	var below: Vector2 = _shown(plain)[0].at
+	_marks.sign_rects.assign([Rect2(below + Vector2(4.0, 0.0), Vector2.ZERO).grow(20.0)])
+	var beside: Vector2 = _shown(plain)[0].at
+	_marks.corner_rects.assign([Rect2(beside.x - EdgeMarkers.HEAD_DISC - 5.0 - 120.0, below.y - 90.0, 120.0, 90.0)])
+	var sent: Vector2 = _shown(plain)[0].at
+	_t.check("a tool coming up 5 px beside such a head gets its %d px too" % EdgeMarkers.CORNER_ROOM, beside.x < below.x - 1.0
+		and sent.x - _marks.corner_rects[0].end.x >= EdgeMarkers.HEAD_DISC + EdgeMarkers.CORNER_ROOM - 0.5, "%s, then %s, then %s" % [below, beside, sent])
+	_marks.sign_rects.clear()
+	_marks.corner_rects.clear()
 
 
 # The part to strike is what the player reads: while it swings, near, far and at the upper edge of the
@@ -275,14 +412,14 @@ func _dial(hz: int) -> void:
 
 # Which edge its head stands at while the machine moves along `path` at 8 m/s: how often that changes,
 # whether it was ever at the bottom, and the farthest it went sideways in one frame.
-func _edges(plain: Node3D, path: Array, hz: int) -> Dictionary:
+func _edges(plain: Node3D, path: Array, hz: int, engaged := true) -> Dictionary:
 	var out := {"changes": 0, "bottom": 0, "top": 0, "jump": 0.0, "missing": 0}
 	var before := {}
 	for leg in path.size() - 1:
 		var steps := maxi(1, ceili(path[leg].distance_to(path[leg + 1]) / 8.0 * hz))
 		for i in steps:
 			plain.global_position = path[leg].lerp(path[leg + 1], float(i) / steps)
-			var shown := _shown(plain)
+			var shown := _shown(plain, engaged)
 			if shown.size() != 1:
 				out.missing += 1
 				continue
@@ -296,14 +433,16 @@ func _edges(plain: Node3D, path: Array, hz: int) -> Dictionary:
 	return out
 
 
-# A machine hanging over the player stays at the top when the lens has passed under it. One behind
-# the player stays at the bottom.
+# A machine hanging nearly straight over the player stays at the top when the lens has passed under it.
+# One behind the player stays at the bottom.
 func _over(plain: Node3D, hz: int) -> void:
 	var lens := _cam.global_position
 	var lift := EdgeMarkers.HEAD_LIFT_M
 	var high := Vector3(0.4, 16.0 - lift, lens.z)
-	var over := _edges(plain, [high + Vector3.FORWARD * 5.0, high + Vector3.BACK * 5.0, high + Vector3.FORWARD * 5.0], hz)
-	_t.check("%d Hz: fifteen metres over the ball it never drops to the bottom" % hz, over.bottom == 0 and over.missing == 0, str(over))
+	# From over the ball to 3.5 m past the lens, which is 8 m under it: still nearly straight up.
+	var over_ball := Vector3(high.x, high.y, 0.0)
+	var over := _edges(plain, [over_ball, high + Vector3.BACK * 3.5, over_ball], hz)
+	_t.check("%d Hz: hanging fifteen metres over the player it never drops to the bottom" % hz, over.bottom == 0 and over.missing == 0, str(over))
 	var low := Vector3(0.0, 1.0 - lift, lens.z + 16.0)
 	var behind := _edges(plain, [low + Vector3.LEFT * 0.5, low + Vector3.RIGHT * 0.5, low + Vector3.LEFT * 0.5], hz)
 	_t.check("%d Hz: straight behind it stays at the bottom" % hz, behind.top == 0 and behind.missing == 0, str(behind))
@@ -316,6 +455,37 @@ func _over(plain: Node3D, hz: int) -> void:
 		var wobble := [high + Vector3.BACK * rim * 0.95, high + Vector3.BACK * rim * 1.05]
 		var still := _edges(plain, wobble + wobble + wobble, hz)
 		_t.check("%d Hz: at the border %.1f it does not flicker" % [hz, border], still.changes <= 1, str(still))
+
+
+# A machine on a high ledge, its head 14 m over the ball, while the ball rolls away from it: behind is
+# behind, near and far, and looking up does not throw the head to the other edge.
+func _high_behind(plain: Node3D, hz: int) -> void:
+	var game_lens := _cam.global_transform
+	var ball := Vector3(0.0, 1.0, 0.0)
+	var top := ball.y + 14.0 - EdgeMarkers.HEAD_LIFT_M
+	for pitch: float in [-0.30, 0.0, 0.5]:
+		var back := Vector3.BACK * cos(pitch) + Vector3.DOWN * sin(pitch)
+		_cam.look_at_from_position(ball + Vector3.UP * 2.0 + back * 7.5, ball + Vector3.UP * 2.0)
+		for aside: float in [0.0, 15.0]:
+			var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(aside))
+			var path := [way * 16.0 + Vector3.UP * top, way * 26.0 + Vector3.UP * top, way * 16.0 + Vector3.UP * top]
+			for engaged: bool in [true, false]:
+				var seen := _edges(plain, path, hz, engaged)
+				_t.check("%d Hz: 14 m up, 16 to 26 m behind, %d degrees aside, lens tilted %.1f, %s: always at the bottom" % [hz, aside, pitch, "its head" if engaged else "the goal lamp"],
+					seen.top == 0 and seen.missing == 0, str(seen))
+		var overhead := ball + Vector3.UP * (14.0 - EdgeMarkers.HEAD_LIFT_M)
+		var hangs := _edges(plain, [overhead + Vector3.LEFT, overhead + Vector3.RIGHT], hz)
+		_t.check("%d Hz: right over the ball, lens tilted %.1f, it is never at the bottom" % [hz, pitch], hangs.bottom == 0 and (hangs.top > 0 or pitch > 0.0), str(hangs))
+	# Standing still under it and looking up from the ground to nearly overhead and down again.
+	plain.global_position = Vector3(0.0, top, 16.0)
+	var tilted := {"top": 0, "bottom": 0}
+	for i in hz * 2:
+		var pitch := lerpf(-0.3, 1.2, pingpong(float(i) / hz, 1.0))
+		_cam.look_at_from_position(ball + Vector3.UP * 2.0 + (Vector3.BACK * cos(pitch) + Vector3.DOWN * sin(pitch)) * 7.5, ball + Vector3.UP * 2.0)
+		for mark: Dictionary in _shown(plain):
+			tilted["bottom" if mark.dir.y > 0.0 else "top"] += 1
+	_t.check("%d Hz: looking up does not throw it to the top" % hz, tilted.top == 0 and tilted.bottom > hz, str(tilted))
+	_cam.global_transform = game_lens
 
 
 # What the fight wants hit now: one ring on it, as on an open boss, and only in the picture.
