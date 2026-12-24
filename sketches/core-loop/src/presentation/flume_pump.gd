@@ -31,7 +31,7 @@ const NEAR_WHEEL_LEFT := 1.5
 const TOUCHES := 1.0
 const TOUCHES_LEFT := 1.5
 # The horn's own room. A ball that is in it, or gets there in this time, draws the lens in after it.
-const COMES_IN := 0.05
+const COMES_IN := 0.15
 const HORN_ROOM := AABB(Vector3(-2.3, -3.6, -3.6), Vector3(7.0, 8.7, 7.2))
 # While a horn is as good as gone, thin lines still say where it hangs: rings along the bell, X how far in and Y how wide,
 # and four ribs from one to the next.
@@ -97,6 +97,9 @@ const STAVE := Vector3(2.2, 2.4, 0.14)
 const STAVE_SPREAD := 10.0
 const STAVE_AHEAD := 1.1
 const STAVE_LIFT := 6.0
+# A plate in the air that comes this near the lens, or this near the way from the lens to the ball, leaves the picture.
+const STAVE_NEAR := 4.5
+const STAVE_BESIDE := 0.9
 const BracedPlate := preload("res://src/presentation/braced_plate.gd")
 const WaterBurst := preload("res://src/presentation/water_burst.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
@@ -135,6 +138,14 @@ var _column: Node3D
 var _heat_ring: MeshInstance3D
 var _lamps: Array[Node3D] = []
 var _lenses: Array[MeshInstance3D] = []
+# The lamps of the fallen tower turn to glass together: their paints, and the room they take up in the tower.
+var _lamp_paints: Dictionary[Material, BaseMaterial3D] = {}
+var _lamp_parts: Array[MeshInstance3D] = []
+var _lamp_room := AABB()
+var _lamp_glass := 0.0
+var _lamp_clear := STAYS
+var _fallen: Node3D
+var _staves: Array[BracedPlate.Shard] = []
 var _near: Dictionary[MeshInstance3D, Mesh] = {}
 var _far: Dictionary[MeshInstance3D, Mesh] = {}
 var _distant := false
@@ -534,6 +545,9 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 		elif _clear_for[part] < STAYS:
 			want = GLASS
 		_set_glass(part, move_toward(_glass[part], want, GLASS_RATE * dt))
+	if _fallen != null:
+		_look_past_lamps(lens, points, dt)
+		_clear_staves(lens)
 	for i in _lines.size():
 		_lines[i].visible = _glass[_dark[i]] > GLASS and not round_lens[i]
 
@@ -544,7 +558,7 @@ func _takes_ball(horn: Node3D, ball: Vector3) -> bool:
 
 # How much of a part is see-through now.
 func glass(part: MeshInstance3D) -> float:
-	return _glass.get(part, 0.0)
+	return _lamp_glass if part in _lamp_parts else _glass.get(part, 0.0)
 
 
 # What turns to glass here is left alone by the rule for whole machines near the lens.
@@ -815,12 +829,62 @@ func _topple(wreck: Wreck) -> void:
 		# The foot node stands at the rim, the tower's own middle lies this far behind it.
 		sole.transform = Transform3D(Basis.IDENTITY, foot.transform.affine_inverse() * (Vector3.UP * at.x))
 		_veil(sole)
+	_fallen = foot
+	_veil_lamps()
 	var tip := func(share: float) -> void: foot.transform = _drawn(wreck.tower(share))
 	var fall := foot.create_tween()
 	fall.tween_method(tip, 0.0, 1.0, wreck.fall_time)
 	fall.tween_callback(_crash.bind(wreck.tower(1.0)))
 	fall.tween_method(tip, 1.0, 0.97, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	fall.tween_method(tip, 0.97, 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+# Forty lamps in four rows would hide the ball one after the other, so all of them share one rule and one set of paints.
+func _veil_lamps() -> void:
+	for lamp in _lamps:
+		for part: MeshInstance3D in lamp.find_children("*", "MeshInstance3D", true, false):
+			var room: AABB = _fallen.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
+			_lamp_room = room if _lamp_parts.is_empty() else _lamp_room.merge(room)
+			_lamp_parts.append(part)
+			if part.material_override != null:
+				part.material_override = _lamp_paint(part.material_override)
+				continue
+			for i in part.mesh.get_surface_count():
+				part.set_surface_override_material(i, _lamp_paint(part.get_active_material(i)))
+
+
+func _lamp_paint(paint: Material) -> BaseMaterial3D:
+	if not _lamp_paints.has(paint):
+		_lamp_paints[paint] = paint.duplicate()
+		_thin(_lamp_paints[paint], 0.0)
+	return _lamp_paints[paint]
+
+
+func _look_past_lamps(lens: Vector3, points: Array[Vector3], dt: float) -> void:
+	var into := _fallen.global_transform.affine_inverse()
+	var hides := points.any(func(at: Vector3) -> bool: return _lamp_room.intersects_segment(into * lens, into * at) != null)
+	_lamp_clear = 0.0 if hides else _lamp_clear + dt
+	var amount := move_toward(_lamp_glass, THIN if _lamp_clear < STAYS else 0.0, GLASS_RATE * dt)
+	if amount == _lamp_glass:
+		return
+	_lamp_glass = amount
+	for paint: BaseMaterial3D in _lamp_paints.values():
+		_thin(paint, amount)
+
+
+# No plate in the air fills the picture or hides the ball, wherever the player turns. One that has left does not come back:
+# it would blink.
+func _clear_staves(lens: Vector3) -> void:
+	var ball: Vector3 = _ball.shown_position()
+	for stave in _staves:
+		if not is_instance_valid(stave) or not stave.visible or not stave.is_processing():
+			continue
+		var look := stave.get_child(0) as MeshInstance3D
+		var into := look.global_transform.affine_inverse()
+		var box := look.get_aabb()
+		var from := into * lens
+		var near := from.distance_to(from.clamp(box.position, box.end)) < STAVE_NEAR
+		stave.visible = not near and box.grow(STAVE_BESIDE).intersects_segment(from, into * ball) == null
 
 
 # A round iron plate with ribs and a hub.
@@ -880,6 +944,7 @@ func _burst_core() -> void:
 		look.material_override = _paint(RIBS if i % 3 == 0 else SOLE)
 		stave.add_child(look)
 		add_child(stave)
+		_staves.append(stave)
 		stave.transform = Transform3D(Basis(Vector3.UP, yaw), out * 4.3 + Vector3.UP * (1.3 + STAVE.y * row))
 	_play("warden_gate_clunk", global_position + Vector3.UP * 2.0, 0.7, 8.0)
 	FxLibrary.burst(self, "slam_dust", global_position + Vector3.UP, 16, Palette.SLATE)

@@ -9,9 +9,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const View := preload("res://src/presentation/flume_pump.gd")
 const ACROSS := 16
 const DOWN := 9
-# So much of the picture may be dark, but for a blink.
+# So much of the picture may be dark, but for one picture.
 const DARK := 0.25
-const BLINK_S := 0.1
+const BLINK := 1
 const T := preload("res://tests/support/t.gd")
 var t := T.new("flume_mouth_view_test")
 var game
@@ -93,7 +93,7 @@ func _run() -> void:
 	await _frames(3)
 	eye = Eye.new()
 	root.add_child(eye)
-	for speed: float in [14.0, 28.0]:
+	for speed: float in [14.0, 20.0, 28.0, 40.0]:
 		for aside: float in [0.0, 2.5, 4.5]:
 			await _pass(false, speed, aside)
 	await _pass(true, 20.0, 0.0)
@@ -145,5 +145,5 @@ func _pass(open: bool, speed: float, aside: float) -> void:
 		longest = maxi(longest, over)
 	var case := "%.0f m/s, %.1f m aside, %s" % [speed, aside, "open" if open else "shut"]
 	t.check(case + ": the lens saw the horn", most > 0.05, "%.0f %%" % (most * 100.0))
-	t.check(case + ": the horn never darkens the picture for long", longest <= roundi(Engine.physics_ticks_per_second * BLINK_S),
+	t.check(case + ": the horn never darkens the picture for long", longest <= BLINK,
 			"at most %.0f %% dark, over a quarter for %d pictures on end" % [dark * 100.0, longest])

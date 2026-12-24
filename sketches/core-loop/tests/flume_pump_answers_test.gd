@@ -1,6 +1,7 @@
 # smoke: solo timeout=300s fixed-fps=90 (hooks, circles and rams the pump and listens for its answers)
 # `-- --only-lens` runs the part about the lens alone.
 # PLANT --plant=marks -> [... right before the lens ...: not hidden as well]
+# PLANT --plant=lost-part -> [no part is gone]
 # PLANT --plant=paint -> [dark wheel right before the lens ...: does not stay solid]
 extends SceneTree
 
@@ -467,8 +468,13 @@ func _throw_at_wheel(case: String, far: float, holds: bool, on_wheel: bool) -> v
 # Nothing of the pump vanishes. What hides the ball turns to glass, and back.
 func _glass() -> void:
 	var bell := view.find_child("Bell", true, false) as MeshInstance3D
+	# Out in the open first: the thin lines of a horn round the ball come and go with the glass and are no part of it.
+	game.player.reset_to(_at(2.0, 12.0))
+	await _frames(2)
+	for n in 2:
+		driver.clock += 1.0
+		view.pose(w, driver)
 	var whole := view.find_children("*", "MeshInstance3D", true, false).filter(func(part: Node3D) -> bool: return part.is_visible_in_tree())
-	var seen := {}
 	for behind: bool in [false, true, false]:
 		var here := _at(2.0, -12.0 if behind else 12.0)
 		game.player.reset_to(here)
@@ -482,8 +488,10 @@ func _glass() -> void:
 			t.check("the skirt before the ball is glass", view.glass(bell) > 0.5, "%.2f" % view.glass(bell))
 		else:
 			t.eq("the skirt behind the ball is solid", view.glass(bell), 0.0)
-		seen[behind] = whole.all(func(part: Node3D) -> bool: return part.is_visible_in_tree())
-		t.check("no part is gone", seen[behind])
+		if T.plant_active("--plant=lost-part"):
+			bell.hide()
+		var lost := whole.filter(func(part: Node3D) -> bool: return not part.is_visible_in_tree()).map(func(part: Node3D) -> String: return str(view.get_path_to(part)))
+		t.check("no part is gone", lost.is_empty(), ", ".join(lost))
 	# A horn the lens has got into does not darken the picture.
 	var horn: Node3D = view.find_child("Horn", true, false)
 	var middle: Vector3 = driver.pressure.origin + driver.booms.horn_point(0)

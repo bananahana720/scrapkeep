@@ -11,6 +11,11 @@ extends SceneTree
 # PLANT --plant-hard-core -> [a fast ball goes through the core]
 # PLANT --plant-slow-plates -> [the plates of the core leave the picture free]
 # PLANT --plant-slow-plates -> [no plate of the core hides the ball]
+# PLANT --plant-plates-at-lens -> [the plates of the core leave the picture free]
+# PLANT --plant-plates-at-lens -> [no plate of the core hides the ball]
+# PLANT --plant-blinking-plates -> [a plate that left the picture stays out of it]
+# PLANT --plant-few-plates -> [most plates of the core stay to be seen]
+# PLANT --plant-solid-lamps -> [the lamps of the fallen tower never hide the ball for long]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
@@ -27,13 +32,18 @@ const HANGS := 0.15
 const BURIED := 1.0
 # So long a part of the wreck may hide the ball, and from this share on it is see-through.
 const HIDES_S := 0.4
+const LAMPS_S := 0.2
 const SEEN := 0.6
 const FAST := 20.0
 # So much of the picture may be behind flying plates of the core.
 const PLATES := 0.2
+# So many of its 24 plates stay to be seen, or the burst has no weight.
+const STAY := 14
 const ACROSS := 24
 const DOWN := 14
 const SLOW := 5.0
+# How fast a player turns the lens back to the core while the plates fly.
+const TURNS := deg_to_rad(120.0)
 var t := T.new("flume_wreck_test")
 var game
 var hz := Engine.physics_ticks_per_second
@@ -141,7 +151,9 @@ func _win(speed: float, yaw: float) -> void:
 	_compare(case, view, wreck, middle)
 	_rests(case, view)
 	await _look_past_foot(case, view, wreck, middle)
+	await _look_past_lamps(case, view, wreck, middle)
 	await _meet_core(case, view, wreck, middle)
+	await _turn_among_plates(case, view, wreck, middle)
 	game.flow.retry_stage()
 	await _frames(3)
 	t.check(case + ": it goes with the park", not is_instance_valid(wreck))
@@ -229,13 +241,40 @@ func _look_past_foot(case: String, view: Node3D, wreck: Wreck, middle: Vector3) 
 	t.check("the fallen foot never hides the ball for long", longest <= roundi(hz * HIDES_S), "%s: %.2f s" % [case, float(longest) / hz])
 
 
+# The ball rolls along the fallen shaft, and the lens follows aslant through it: the rows of lamps stand between the two.
+func _look_past_lamps(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> void:
+	var side := wreck.way.cross(Vector3.UP)
+	var places := view.find_child("Fallen", true, false).find_children("Hood", "", true, false).map(func(hood: Node3D) -> float: return (hood.global_position - middle).dot(wreck.way))
+	var starts: float = places.min() - 1.0
+	var ends: float = places.max() + 1.0
+	var ticks := roundi(hz * 0.8)
+	var longest := 0
+	var covered := 0
+	for along: float in [-1.0, 1.0]:
+		for beside: float in [-1.0, 1.0]:
+			var look := (wreck.way * along * 0.87 + side * beside * 0.5).normalized()
+			var hidden := 0
+			for tick in ticks:
+				game.player.reset_to(middle + wreck.way * lerpf(starts, ends, float(tick if along > 0.0 else ticks - tick) / ticks) + side * beside * 3.6 + Vector3.UP * 1.05)
+				game.camera.snap(look)
+				await _frames(1)
+				var hides := _hides(view, ["Hood", "Lens"])
+				if hides >= 0.0 and T.plant_active("--plant-solid-lamps"):
+					hides = 0.0
+				covered += int(hides >= 0.0)
+				hidden = hidden + 1 if hides >= 0.0 and hides < SEEN else 0
+				longest = maxi(longest, hidden)
+	t.check(case + ": the lamps do come between the lens and the ball", covered > hz / 4, "%d ticks, lamps %.0f to %.0f m out" % [covered, starts, ends])
+	t.check("the lamps of the fallen tower never hide the ball for long", longest <= roundi(hz * LAMPS_S), "%s: %.2f s" % [case, float(longest) / hz])
+
+
 # How see-through the least see-through part between the lens and the ball is, or -1 when nothing is there.
-func _hides(view: Node3D) -> float:
+func _hides(view: Node3D, only: Array[String] = []) -> float:
 	var lens: Vector3 = root.get_camera_3d().global_position
 	var ball: Vector3 = game.player.shown_position()
 	var least := -1.0
 	for part: MeshInstance3D in view.find_child("Fallen", true, false).find_children("*", "MeshInstance3D", true, false):
-		if not part.is_visible_in_tree() or part.mesh == null:
+		if not part.is_visible_in_tree() or part.mesh == null or not (only.is_empty() or String(part.name) in only):
 			continue
 		var into := part.global_transform.affine_inverse()
 		if not part.get_aabb().intersects_segment(into * lens, into * ball):
@@ -277,16 +316,17 @@ func _meet_core(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> vo
 		# The core lies within this time. After it the ball only rolls out.
 		if tick < hz * 1.2:
 			least = minf(least, game.player.planar_velocity().length())
-		var staves := view.get_children().filter(func(part: Node) -> bool: return part is Plate.Shard)
+		var staves := _staves(view)
 		if plates == 0 and not staves.is_empty() and T.plant_active("--plant-slow-plates"):
 			for stave in staves:
 				stave.speed = -from * FAST * 0.35 + Vector3.UP * 6.0
 		if plates == 0 and not staves.is_empty():
 			broke_at = (game.player.shown_position() - middle).slide(Vector3.UP).length()
 		plates = maxi(plates, staves.size())
-		most = maxf(most, _filled(staves))
+		var drawn := _drawn(staves)
+		most = maxf(most, _filled(drawn))
 		since += int(plates > 0)
-		var before := _before_ball(staves)
+		var before := _before_ball(drawn)
 		if not before.is_empty():
 			hidden += 1
 			when += " %d:%s" % [since, before]
@@ -295,8 +335,63 @@ func _meet_core(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> vo
 	t.check("the plates of the core leave the picture free", most <= PLATES, "%s: at most %.0f %% of it" % [case, most * 100.0])
 	t.check("no plate of the core hides the ball", hidden == 0, "%s: %d ticks, tick after the break and plate%s" % [case, hidden, when])
 	rel = (game.player.shown_position() - middle).slide(Vector3.UP)
+	var left := _staves(view).filter(func(stave: Node3D) -> bool: return stave.visible).size()
+	t.check("most plates of the core stay to be seen", T.plant_active("--plant-hard-core") or left >= STAY, "%s: %d" % [case, left])
 	t.check("a fast ball goes through the core", least > FAST * 0.85 and rel.dot(-from) > 3.0, "%s: slowest %.1f of %.0f m/s, %.1f m past the middle" % [case, least, FAST, rel.dot(-from)])
 	t.check(case + ": the broken core is gone", T.plant_active("--plant-hard-core") or (not core.is_visible_in_tree() and wreck.find_children("*", "StaticBody3D", false, false).size() == 2))
+
+
+# The ball goes through beside the middle, and the player turns back to look at the plates while they fly.
+func _turn_among_plates(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> void:
+	var from := -wreck.way.rotated(Vector3.UP, 0.6)
+	var most := 0.0
+	var hidden := 0
+	var flew := 0
+	var back_again := 0
+	var fewest := 24
+	for aside: float in [-3.0, 3.0]:
+		for old in _staves(view):
+			old.free()
+		var starts := middle + from * 4.0 + from.cross(Vector3.UP) * aside + Vector3.UP * 1.05
+		game.player.reset_to(starts, -from * FAST)
+		game.camera.snap(-from)
+		await _frames(2)
+		wreck.core_broke.emit()
+		var gone := {}
+		for tick in roundi(hz * 1.4):
+			await _frames(1)
+			if T.plant_active("--plant-few-plates"):
+				for stave in _staves(view).slice(0, 18):
+					stave.hide()
+			if T.plant_active("--plant-blinking-plates"):
+				for stave in gone:
+					stave.visible = tick % 2 == 0
+			for stave: Node3D in _staves(view):
+				if not stave.visible:
+					gone[stave] = true
+				back_again += int(stave.visible and gone.has(stave))
+			var back: Vector3 = middle - game.player.shown_position()
+			game.camera.yaw = rotate_toward(game.camera.yaw, atan2(-back.x, -back.z), TURNS / hz)
+			flew = maxi(flew, _staves(view).size())
+			var drawn := _drawn(_staves(view))
+			most = maxf(most, _filled(drawn))
+			hidden += int(not _before_ball(drawn).is_empty())
+		fewest = mini(fewest, _staves(view).size() - gone.size())
+	t.eq("a plate that left the picture stays out of it", back_again, 0)
+	t.check("most plates of the core stay to be seen", fewest >= STAY, "%s, turning: at least %d" % [case, fewest])
+	t.check(case + ": plates fly round a player who turns", flew > 10, "%d" % flew)
+	t.check("the plates of the core leave the picture free", most <= PLATES, "%s, turning: at most %.0f %% of it" % [case, most * 100.0])
+	t.check("no plate of the core hides the ball", hidden == 0, "%s, turning: %d ticks" % [case, hidden])
+
+
+func _staves(view: Node3D) -> Array[Node]:
+	return view.get_children().filter(func(part: Node) -> bool: return part is Plate.Shard)
+
+
+func _drawn(staves: Array[Node]) -> Array[Node]:
+	if T.plant_active("--plant-plates-at-lens"):
+		return staves
+	return staves.filter(func(stave: Node3D) -> bool: return stave.visible)
 
 
 # The share of the picture that lies behind the plates of the core.
