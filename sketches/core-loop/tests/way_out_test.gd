@@ -304,7 +304,7 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label
 		if _is_out(row) or not game.flow.state == game.flow.GATES:
 			player.source.hold = {}
 			looked_s = float(i) / hz
-			_tell_walls(label, looked_s, rounds, float(rolled) / hz)
+			_tell_walls(label + (" (new player: no nearer)" if nearer else " (old player: hardly moved)"), looked_s, rounds, float(rolled) / hz)
 			return true
 		if T.plant_active("--plant-hold"):
 			player.reset_to(_spot(row, _middle(row) + way * 23.0))
@@ -324,14 +324,14 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label
 				along = to.cross(Vector3.UP)
 				along *= signf(along.dot(way) + 0.001) * (1.0 if rounds % 2 == 1 else -1.0)
 			was = player.shown_position()
-			was_off = off
+			was_off = INF if through else off
 		if i < round_until:
 			to = along
 			rolled += 1
 		_hold(to)
 		await physics_frame
 	player.source.hold = {}
-	_tell_walls(label, BACK_S, rounds, float(rolled) / hz)
+	_tell_walls(label + (" (new player: no nearer)" if nearer else " (old player: hardly moved)"), BACK_S, rounds, float(rolled) / hz)
 	return false
 
 
