@@ -1723,6 +1723,7 @@ func tile_shapes(t: int) -> Array[CollisionShape3D]:
 	return _tile_shapes[t]
 
 
+# One call costs about 1.5 ms, because the whole ground is one body and is put together again: never call it in a fight.
 func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictionary:
 	var started := Time.get_ticks_usec()
 	if _tile_shapes.size() != TILE_COUNT or heights.size() != SIDE * SIDE or radius_m <= 0.0:
