@@ -1868,3 +1868,4 @@ ERROR: 3 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextur
 ERROR: 14 RID allocations of type 'N17RendererSceneCull8InstanceE' were leaked at exit.
 
 the test exited with code 1
+sketch:smoke waited 0s for the machine
