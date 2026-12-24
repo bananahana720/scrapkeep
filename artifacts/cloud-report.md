@@ -2,9 +2,9 @@
 
 New read-only tool `scripts/park-empty-road.mjs`, commit b4fcd099a. `--kinds` names source lines and seeing distances. Nothing changes for players.
 
-Empty: over 125 m with nothing within 40 m. No stop: no job, cache, fight or shop. Sorted by the shortest way.
+Empty: over 125 m with nothing within 40 m. No stop: no job, cache, fight or shop. Longest stretches, sorted by the shortest way.
 
-| Park | Shortest / scrap line / all side places | Longest empty, shortest way | Longest empty, pilot lines | Longest no stop, shortest way | First stop |
+| Park | Shortest / scrap line / all side places | Empty, shortest way | Empty, pilot lines | No stop, shortest way | First stop |
 |---|---|---|---|---|---|
 | flume | 56 / 79 / 100 s | 252 m (92,52)→(200,259) | 210 m (-240,-131)→(-176,52) | 376 m | 174 m |
 | sinkhole | 42 / 55 / 66 s | 218 m (-64,-300)→(-64,-82) | 247 m (144,-272)→(58,-90) | 333 m | 93 m |
@@ -16,13 +16,12 @@ Empty: over 125 m with nothing within 40 m. No stop: no job, cache, fight or sho
 **Proof**
 - `park-empty-road.test.mjs`: 15 pass, 0 fail, planted gaps included.
 - `sketch:lint`: 0 findings. `check:node-arch`: passed. `sketch:load`: no script changed.
-- Headless, all six parks, no script errors: a check matched 573 of 590 listed things; I settled the other 17 by later visits or by hand. Empty stretches held only ground, rock, edges of listed things, roaming enemies and per-run things.
-- This exposed wrong heights in the tool; fixed and tested.
+- Headless, six parks, no script errors: 573 of 590 listed things matched automatically; the other 17 I settled by visits or by hand. Empty stretches held only ground, rock, edges of listed things, roaming enemies, per-run things.
+- That exposed wrong heights in the tool; fixed, tested.
 
 **Not proven**
 - Whether rock hides a thing; seeing distance of guard, slick, catch wall, hook post.
-- The dam's rogue never came; only its smoke stood there.
-- Per-run things are not counted.
+- The dam's rogue never came, only its smoke.
 - Up to 8 flume pilot waypoints are off the graph.
 
 **Open:** somebody with a screen should ride the worst stretches.
