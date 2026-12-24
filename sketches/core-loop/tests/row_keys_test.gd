@@ -13,6 +13,10 @@ const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const AbilityBar := preload("res://src/ui/ability_bar.gd")
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
+
+const STEP_RATES := [60, 90, 120]
 
 const PILOTS := ["pylon_engineer", "tarn", "line_splicer"]
 const PLATE := "headrace_slam_plate"
@@ -29,7 +33,35 @@ var _ground := Vector3.ZERO
 var _plate := Vector3.ZERO
 
 
+# What slam_key() reads of a game, with the ground under the test's hand.
+class Holder:
+	extends Control
+
+	class Kit:
+		var hooked := false
+		var mounted := false
+
+		func on(_augment) -> bool:
+			return true
+
+	class Ball:
+		var kit := Kit.new()
+		var state := {"grounded": true}
+
+		func slam_key_busy() -> bool:
+			return false
+
+		func in_set_piece() -> bool:
+			return false
+
+	class Fake:
+		var player := Ball.new()
+
+	var game := Fake.new()
+
+
 func _initialize() -> void:
+	_bumps()
 	for pilot: String in PILOTS:
 		await _pilot(pilot, false)
 	await _pilot(PILOTS[0], true)
@@ -89,6 +121,9 @@ func _pilot(pilot: String, moved: bool) -> void:
 		await _state(state)
 		t.check("%s, %s: the ball is where the state says" % [name, state], player.state.grounded == (state == "ground"),
 			"grounded %s at %s" % [player.state.grounded, player.shown_position()])
+		if state == "air" and pilot == PILOTS[0]:
+			await _flight(name)
+			await _state(state)
 		var row := _written()
 		var slam := Glyphs.of("haul")
 		var free := state in ["air", "plate"]
@@ -110,6 +145,42 @@ func _pilot(pilot: String, moved: bool) -> void:
 	game.queue_free()
 	await physics_frame
 	await physics_frame
+
+
+# A ride over bumps, hops shorter than the wait, writes no key. A real flight writes it by 0.2 s.
+func _bumps() -> void:
+	for hz: int in STEP_RATES:
+		var holder := Holder.new()
+		root.add_child(holder)
+		var row: Control = AbilityBar.new()
+		holder.add_child(row)
+		row.set_process(false)
+		row.set_physics_process(false)
+		row.resting = false
+		var ball = holder.game.player
+		var written := 0
+		var flight := -1.0
+		var after := func(grounded: bool) -> bool:
+			ball.state.grounded = grounded
+			row._physics_process(1.0 / hz)
+			var entry := AbilitySlots.slot("arc_slam", "ab_sable_smash", AbilitySlots.slam_key(holder.game), 0.0, 1, 1, "ready")
+			entry["slot"] = "smash"
+			row.update_slots([entry], Color.WHITE, "ring")
+			row.step(1.0 / hz)
+			return row.drawn_words().has("Ctrl")
+		for hop in 6:
+			for tick in int(0.14 * hz):
+				written += int(after.call(false))
+			for tick in 2:
+				written += int(after.call(true))
+		for tick in hz:
+			if after.call(false):
+				flight = float(tick + 1) / hz
+				break
+		var gone: bool = not after.call(true)
+		t.check("%d Hz: bumps write no slam key, a flight writes it by 0.2 s, the ground takes it at once" % hz,
+			written == 0 and flight > 0.0 and flight <= 0.2 and gone, "written %d ticks on bumps, in flight after %.3f s, gone %s" % [written, flight, gone])
+		holder.queue_free()
 
 
 # Held still, so that the row rests and writes all its keys.
@@ -139,6 +210,17 @@ func _state(state: String) -> void:
 		var tool = player.abilities.slot(slot)
 		tool.charges = tool.max_charges
 	await _wait(1.0)
+
+
+# The same in the running game, on a ball that is moving.
+func _flight(name: String) -> void:
+	await _state("ground")
+	player.body().gravity_scale = 0.0
+	player.reset_to(_ground + Vector3.UP * HIGH, Vector3.FORWARD * 14.0)
+	await _wait(0.2)
+	var words: PackedStringArray = bar.drawn_words()
+	t.check("%s: a moving ball in the air reads the slam's key by 0.2 s" % name,
+		words.has(Glyphs.of("haul").trim_prefix("key_").capitalize()), str(words))
 
 
 func _wait(seconds: float) -> void:

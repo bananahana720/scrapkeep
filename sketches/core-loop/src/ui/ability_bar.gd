@@ -9,9 +9,12 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
+const AbilityState := preload("res://src/core/ability_state.gd")
 const DISC := preload("res://assets/ui/signs/tool_disc.svg")
 
 
+# How long a press has to be able to slam, unbroken, before the row writes its key: a hop over a bump is shorter.
+const SLAM_WRITE_S := 0.15
 const SLOT := UiTokens.TARGET
 const GAP := float(UiTokens.GAP_M)
 const KEY_GAP := float(UiTokens.GAP_XS)
@@ -85,6 +88,7 @@ var _keys := 1.0
 # A key already stands on a thing out there: the row keeps its own to itself.
 var key_elsewhere := false
 var _key_of := ""
+var _slam_for := 0.0
 var _was_elsewhere := false
 var _there := {}
 var _stay := {}
@@ -146,7 +150,8 @@ func _any_key() -> bool:
 
 func _speaks(entry: Dictionary) -> bool:
 	var name := slot_name(entry)
-	return entry["state"] == "active" or pulse_left(entry["id"]) > 0.0 or _refusals.has(name) \
+	# The slam speaks while it can be pressed, so a ball in flight reads its key.
+	return _is_slam(entry) and _slam_for >= SLAM_WRITE_S - 0.001 or entry["state"] == "active" or pulse_left(entry["id"]) > 0.0 or _refusals.has(name) \
 		or _refund_flashes.has(name) or name == _fitted or float(entry.get("select_left", 0.0)) > 0.0
 
 
@@ -385,9 +390,29 @@ func hide_keys(glyphs: Array[String]) -> void:
 var hidden_source := Callable()
 
 
+static func _is_slam(entry: Dictionary) -> bool:
+	return slot_name(entry) == AbilityState.SMASH and entry.get("shape", "") != "reel"
+
+
+# Whether the row writes the slam's key now. A row with no game around it has nothing to wait for.
+func slam_written() -> bool:
+	return _hud_game() == null or _slam_for >= SLAM_WRITE_S - 0.001
+
+
+# On the physics clock, so that a touch of the ground between two looks is not missed.
+func _physics_process(delta: float) -> void:
+	var game = _hud_game()
+	if game == null or game.get("player") == null:
+		return
+	var was := slam_written()
+	_slam_for = _slam_for + delta if AbilitySlots.slam_key(game) != "" else 0.0
+	if was != slam_written():
+		queue_redraw()
+
+
 # A tool that no key would work right now has none written under it.
 func key_hidden(entry: Dictionary) -> bool:
-	if entry["key"] == "":
+	if entry["key"] == "" or _is_slam(entry) and not slam_written():
 		return true
 	if hidden_source.is_valid():
 		return entry["key"] in hidden_source.call()
