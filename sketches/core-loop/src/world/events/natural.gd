@@ -833,9 +833,6 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 	add_child(mark)
 	mark.position = Vector3.UP * 0.15
 	var spec: Dictionary = Kinds.world_row(EventDirector.PARK_LAND_FACTS[row.telegraph.form] if landed else row.telegraph.form)
-	# A row whose mark takes no health names its own colour: red is kept for danger.
-	if spec.has("mark_color"):
-		spec = spec.merged({"color": spec.mark_color}, true)
 	var mesh := MeshInstance3D.new()
 	mesh.name = "DustCurtain" if surfaces.has("CrawlingCrack") else "Style"
 	mesh.set_meta("shape", spec.shape)
@@ -853,6 +850,16 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 		# A sheet of dust stands metres tall. Solid red, it read as a bar across the view and hid the edge line.
 		EventGround.see_through(mesh.material_override as StandardMaterial3D)
 	mark.add_child(mesh)
+	if surfaces.has("Rim"):
+		var rim := Node3D.new()
+		rim.name = "Rim"
+		rim.position = Vector3.UP * 0.01
+		var band := MeshInstance3D.new()
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		band.mesh = surfaces.Rim.mesh
+		band.material_override = Palette.unshaded(Palette.CHARCOAL)
+		rim.add_child(band)
+		mark.add_child(rim)
 	if surfaces.has("Footprint"):
 		var boundary := Node3D.new()
 		boundary.name = "Footprint"
@@ -860,7 +867,7 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 		var outline := MeshInstance3D.new()
 		outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		outline.mesh = surfaces.Footprint.mesh
-		outline.material_override = EventGround.edge_line(spec.color, geometry) if spec.get("mark_rim", true) else Palette.unshaded(spec.color)
+		outline.material_override = EventGround.edge_line(spec.color, geometry)
 		boundary.add_child(outline)
 	return mark
 
@@ -939,15 +946,21 @@ static func _mark_surfaces(world, row: Dictionary, geometry: Dictionary, landed:
 		shapes = [EventGround._rectangle(-half, half)]
 		offset = func(local, _base): return 0.2 * (1.0 + sin((local.y / (half.y * 2.0) + 0.5) * TAU * 3.0))
 	else:
-		var segments := 32
+		# A ring is seen from inside and close by: enough sides that it reads round.
+		var segments := 96 if spec.shape == "ring" else 32
+		var rim := []
 		for k in segments:
 			var a := Vector2(cos(TAU * k / segments), sin(TAU * k / segments)) * half
 			var b := Vector2(cos(TAU * (k + 1) / segments), sin(TAU * (k + 1) / segments)) * half
 			shapes.append([Vector2.ZERO, a, b] if spec.shape == "burst" else [a, b, b * 0.97, a * 0.97])
+			if spec.get("dark_rim", false):
+				rim.append([a, b, b * 0.994, a * 0.994])
+		if not rim.is_empty():
+			out.Rim = project.call(rim, Callable())
 		if spec.shape == "burst":
 			offset = func(local, _base): return 0.3 * maxf(0.0, 1.0 - (local / half).length_squared())
 	out.Style = project.call(shapes, offset)
-	if row.kind != "lightning":
+	if row.kind != "lightning" and spec.get("outline", true):
 		out.Footprint = project.call(EventGround.edge_shapes(half), Callable())
 	return out
 
