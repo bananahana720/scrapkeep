@@ -6,7 +6,7 @@ extends SceneTree
 #   - Once they are up they stay for their whole time, though a fight begins 0.3 s later, a Warden is sighted whose
 #     crew has something to say, a message comes in, which then waits, and a warning asks for the screen on every frame.
 #   - With a fight on from the start they wait for it, and come in the calm after it.
-#   - A save whose first run ended before they were heard hears them in the next.
+#   - A save whose first run ended after 5 seconds, or under the first line, hears that line in the next.
 #   - They are said once. Only when a scene that wants everybody quiet took them down do they come again.
 #
 # PLANT --plant-like-any-line -> [Sable: the line stands to the end, whatever begins]
@@ -168,7 +168,9 @@ func _run() -> void:
 		await _under_attack(index, pilots[index])
 		await _after_the_fight(index, pilots[index])
 	await _after_a_scene(pilots.keys()[0])
-	await _in_the_second_run(pilots.keys()[0])
+	for index in pilots:
+		await _lost_early(index, pilots[index], false)
+	await _lost_early(pilots.keys()[0], pilots.values()[0], true)
 	quit(_t.verdict())
 
 
@@ -219,19 +221,25 @@ func _after_a_scene(index: int) -> void:
 	await _end()
 
 
-# The ball is lost in the first seconds, and the player starts again.
-func _in_the_second_run(index: int) -> void:
+# The ball is lost after 5 seconds, or when the first line has been up for most of its time, and the player starts again.
+func _lost_early(index: int, who: String, under_the_line: bool) -> void:
 	await _start(index)
-	while _clock < 5.0:
+	var until := 5.0
+	if under_the_line:
+		await _until_opening(LOST_AFTER_S)
+		until = _clock + 0.8 * (MossBubble.HOLD_BASE + MossBubble.HOLD_PER_WORD * _words().split(" ").size())
+	while _clock < until:
 		await _play_frame()
+	var ended := "%s, first run lost %s" % [who, "under the line" if under_the_line else "after 5 seconds"]
+	_t.eq("%s: said by then" % ended, _picked.size(), 1 if under_the_line else 0)
 	_game.run.damage(1.0e9, "test")
 	while _game.flow.in_play():
 		await _play_frame()
-	_t.eq("a run may end before the first words", _picked, [])
 	await _launch(index)
 	var came := await _until_opening(LOST_AFTER_S)
-	_t.check("the next run has them", came and _game.ctx.profile.stat("deaths") >= 1, "%s, deaths %s" % [_picked, _game.ctx.profile.stat("deaths")])
+	_t.check("%s: the next run has it" % ended, came and _picked[0].id == _picked.back().id and _game.ctx.profile.stat("deaths") >= 1,
+		"%s, deaths %s" % [_picked, _game.ctx.profile.stat("deaths")])
 	if came:
 		var up: Array = await _stands(true)
-		_t.check("and they stand to the end there too", up[0] >= up[1] - FRAME_S, "%.2f s of %.2f" % up)
+		_t.check("%s: and it stands to the end there" % ended, up[0] >= up[1] - FRAME_S, "%.2f s of %.2f" % up)
 	await _end()

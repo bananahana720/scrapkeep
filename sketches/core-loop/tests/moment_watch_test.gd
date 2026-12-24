@@ -539,16 +539,20 @@ func _opening() -> void:
 	_play(second, 120.0, 0.1)
 	_t.eq("a later run has none of it", second[2].lines.filter(func(l): return l.begins_with("open.")), [])
 
-	# The first run ends under the first line, before anybody could read it.
-	var early := _game(_profile("ended_early"), null, "pylon_engineer", ["opening"])
-	while early[2].lines.is_empty():
-		_play(early, 0.1, 0.1)
-	early[0].events.run_ended.emit(false)
-	var early_save: Profile = early[0].ctx.profile
-	early_save.add_stat("deaths", 1)
-	var after_it := _game(early_save, null, "pylon_engineer", ["opening"])
-	_play(after_it, 60.0, 0.1)
-	_t.eq("a first line that the run's end took is said in the next run", after_it[2].lines.slice(0, 1), ["open.0"])
+	# The first run ends under the first line: at once, just before the line's own end, and after it.
+	var next := {0.0: ["open.0"], 1.7: ["open.0"], 2.5: []}
+	for at in next:
+		var early := _game(_profile("ended_early%d" % int(at * 10.0)), null, "pylon_engineer", ["opening"])
+		while early[2].lines.is_empty():
+			_play(early, 0.1, 0.1)
+		_play(early, at, 0.1)
+		early[0].events.run_ended.emit(false)
+		var early_save: Profile = early[0].ctx.profile
+		early_save.add_stat("deaths", 1)
+		var after_it := _game(early_save, null, "pylon_engineer", ["opening"])
+		_play(after_it, 60.0, 0.1)
+		_t.eq("the next run brings the first line unless it was up for its whole time, %.1f s" % at,
+			after_it[2].lines.slice(0, 1), next[at])
 
 	# The crew's hello is slow to be read: the pilot's first words leave their rest after it. In the
 	# player's very first run that rest is short.
