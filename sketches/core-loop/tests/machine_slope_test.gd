@@ -26,6 +26,10 @@ const FLIES := ["kite_drone"]
 # It is set down across its gap and never turns.
 const NEVER_TURNS := ["gap_net"]
 const GAP_M := 5.5
+# Five in a row keeps them all in the ball's near tier. Past it, from 55 m, a machine only follows the terrain and falls through the slab.
+const ROW := 5
+# So often its hull is turned the way it looks: some see the ball late and turn once more.
+const TURNS := 3
 const BALL_M := 22.0
 const SOLID := 1 << 27
 const DRAWN := 1 << 28
@@ -112,7 +116,7 @@ func _stand(degrees: float, look: String, top: Vector3) -> Dictionary:
 	var units := {}
 	for kind: String in MachineBody.BUILT:
 		if not kind in PICKS_ITS_PLACE + FLIES:
-			var place := aside * (units.size() % 3 - 1) * GAP_M - way * (units.size() / 3) * GAP_M
+			var place := aside * (units.size() % ROW - ROW / 2) * GAP_M - way * (units.size() / ROW) * GAP_M
 			var unit = game.combat.spawn_enemy(kind, _on(top, place, slope) + Vector3.UP * 2.5)
 			if "walk_speed" in unit:
 				unit.walk_speed = 0.0
@@ -121,10 +125,11 @@ func _stand(degrees: float, look: String, top: Vector3) -> Dictionary:
 	for i in 120:
 		await physics_frame
 	# While it only watches the ball it turns what is drawn, and its hull stays as it was until it attacks. Here both face the ball.
-	for kind: String in units.keys():
-		units[kind].rotation.y += units[kind].reaction_pivot.basis.get_euler().y
-	for i in RESTED:
-		await physics_frame
+	for turn in TURNS:
+		for kind: String in units:
+			units[kind].rotation.y += units[kind].reaction_pivot.basis.get_euler().y
+		for i in RESTED:
+			await physics_frame
 	for kind: String in units.keys():
 		var unit = units.get(kind)
 		# A leap or a lunge leans by itself.
