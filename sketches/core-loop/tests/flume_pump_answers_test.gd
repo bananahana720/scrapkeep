@@ -448,7 +448,8 @@ func _throw_at_wheel(case: String, far: float, holds: bool, on_wheel: bool) -> v
 	await _shut()
 	p.reset_to(_at(2.0, far))
 	game.camera.snap(((driver.pressure.origin - _at(2.0, far)) * Vector3(1, 0, 1)).normalized())
-	await _frames(12)
+	# The mark rests after a hook that came off, and the wheel still takes one just after its light went out.
+	await _frames(ceili(Engine.physics_ticks_per_second * (maxf(Pump.RING_WAITS, Pump.KEEPS_S) + 0.1)))
 	if on_wheel:
 		await _dot_on_wheel(case)
 	var ring := view.find_child("Handle", true, false) as MeshInstance3D
