@@ -589,6 +589,11 @@ func in_sight_of(ball: Vector3) -> bool:
 	return mount_driver == null or not mount_driver.has_method("in_sight_of") or mount_driver.in_sight_of(self, ball)
 
 
+# Whether a blow of this kind on it opens its fight.
+func woken_by(kind: String) -> bool:
+	return mount_driver == null or not mount_driver.has_method("woken_by") or mount_driver.woken_by(kind)
+
+
 # The same for its announcement: one that must be seen for it says whether it is.
 func in_plain_view() -> bool:
 	return mount_driver == null or not mount_driver.has_method("in_plain_view") or mount_driver.in_plain_view(self)

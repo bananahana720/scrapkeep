@@ -1959,8 +1959,8 @@ func _unseal() -> void:
 	ctx.events.beacon_charge_changed.emit(1.0)
 
 
-func _on_enemy_struck(enemy: Node3D, _kind: String, _force: float) -> void:
-	if sealed and enemy == warden:
+func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
+	if sealed and enemy == warden and (not warden.has_method("woken_by") or warden.woken_by(kind)):
 		_engage()
 
 
