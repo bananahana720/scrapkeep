@@ -35,6 +35,8 @@ const FIND_SEEDS := 24
 const PROBE_SAMPLES := 12
 const NEAR_ROAD_M := 20.0
 const FAR_FROM_ROAD_M := 40.0
+# How far beside its place the rack is planted that nobody rolls past.
+const BESIDE_M := 30.0
 
 var _failures := 0
 
@@ -101,7 +103,7 @@ func _run() -> void:
 				var refused := ParkSchema.validate(sided).any(func(found: Dictionary) -> bool: return found["rule"] == "ring_side")
 				_report("a rack on side %s" % side, refused == (side is String or side is float and side == 0.5), "refused" if refused else "accepted")
 			var beside: Dictionary = siblings.filter(func(spot: Dictionary) -> bool: return spot.kind == "line")[0].duplicate()
-			beside["at"] = Vector2(180.0, 470.0)
+			beside["at"] += Vector2(beside["facing"].x, beside["facing"].z).orthogonal() * BESIDE_M
 			var beside_errs := _check_row(beside, park, terrain, space, exclude, segs, siblings)
 			_report("planted rack beside the driving line rejected", beside_errs.any(func(e: String): return e.begins_with("lies")), "; ".join(beside_errs))
 			var on_site := {"kind": "line", "at": Vector2(site[0], site[1]), "facing": Vector3.BACK}
