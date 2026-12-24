@@ -77,7 +77,7 @@ const ARENAS := {
 			"glow": Color("c8682c"), "energy": 0.96}},
 	# The last of the evening, low and warm: the fires, the ring and the glowing stone are the brightest things in it.
 	"great": {"name": "great", "sky": "dome", "background": Color("3a4468"),
-		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.08, "exposure": 1.10, "saturation": 1.20,
+		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.16, "horizon_fill": 0.24, "exposure": 1.10, "saturation": 1.20,
 		"fog": {"color": Color("2a2c42"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0},
 		"sun_color": Color("ffb27a"), "sun_energy": 0.95, "sun_rotation": Vector3(-20.0, 62.0, 0.0),
 		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"), "air": {}},
