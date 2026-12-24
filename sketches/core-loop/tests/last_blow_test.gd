@@ -169,6 +169,7 @@ func _after_a_hurt() -> void:
 func _breaks_the_guard() -> void:
 	var events = _game.ctx.events
 	var player := _voices()
+	_fight()
 	_audio.play("posture_changed", 6.0, 1.0, "SFX", "chunk_low")
 	_t.check("fixture: a low hit is sounding", _sounding("chunk_low"))
 	for hz: int in [60, 90, 120]:
