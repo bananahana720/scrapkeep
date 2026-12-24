@@ -170,10 +170,14 @@ func step(ball: Vector3) -> void:
 		if (_both_ways[i] or (_fixed and not _one_way)) and was > 0.0 and along <= 0.0:
 			through = true
 		if through and _armed[i] and inside_arch(rel, offer["facing"]):
-			var id: String = offer["part_id"]
-			close()
-			chosen.emit(id)
+			_choose(i)
 			return
+
+
+func _choose(index: int) -> void:
+	var id: String = offers[index]["part_id"]
+	close()
+	chosen.emit(id)
 
 
 # Whether gate `index` would take a ball that comes in through it now.
