@@ -709,8 +709,8 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 		var key: String = spec.keys()[0]
 		var seconds := BossPosture.STAGGER_SECONDS
 		var vent := follow(key, enemy, int(spec[key]), _lift(enemy), seconds)
-		var halo := follow("daze_halo", enemy, 6, _lift(enemy) * 2.0 + 1.0, seconds, Color.TRANSPARENT, DAZE_SPIN)
-		_dazes[id] = {"until": _clock + seconds, "emitters": [vent, halo]}
+		# No stars here: a Warden or a boss says "dazed" with its own slumped body and open ring.
+		_dazes[id] = {"until": _clock + seconds, "emitters": [vent]}
 		if not enemy.has_meta(BossRules.QUIET_HITS):
 			word(WORDS["stagger"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
 		_note("stagger", family, at)
