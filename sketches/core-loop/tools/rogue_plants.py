@@ -2,6 +2,7 @@
 """Runs the haul skip's checks, then takes out one rule at a time and says whether the check went red.
 
     python3 sketches/core-loop/tools/rogue_plants.py hoist [floor] [stand] [hill] [--clean-only]
+    python3 sketches/core-loop/tools/rogue_plants.py stand:1-3       only these of its faults
 
 hoist  the Pit's hoist and a rogue, one after the other   tests/pit_fight_test.gd -- rogue
 floor  the haul skip keeps to its floor in the Pit        tests/rogue_pit_floor_test.gd
@@ -97,7 +98,9 @@ def bare(line):
 
 
 def main():
-    groups = [word for word in sys.argv[1:] if not word.startswith("--")]
+    asked = [word.partition(":") for word in sys.argv[1:] if not word.startswith("--")]
+    groups = [group for group, _, _ in asked]
+    only = {group: [int(end) for end in span.split("-")] for group, _, span in asked if span}
     if not groups or any(word not in CLEAN for word in groups):
         sys.exit(__doc__)
     if subprocess.run(["git", "status", "--porcelain", "-uno"], cwd=ROOT, capture_output=True, text=True).stdout.strip():
@@ -116,6 +119,8 @@ def main():
             continue
         runs = {"hoist": HOIST, "floor": FLOOR, "hill": HILL, "stand": STAND}[group]
         for number, (name, file, there, instead) in enumerate(FAULTS[group], 1):
+            if group in only and not only[group][0] <= number <= only[group][-1]:
+                continue
             path = os.path.join(GAME, file)
             with open(path, "rb") as source:
                 was = source.read()
