@@ -86,6 +86,8 @@ func _view(r: Dictionary) -> Node3D:
 		return null
 	if r.kind in ["fire", "pool"]:
 		return _bed(r)
+	if r.kind == "bottle":
+		return _bottle(r)
 	var view := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = r.size
@@ -151,8 +153,6 @@ func _view(r: Dictionary) -> Node3D:
 			up = 0.04 - r.size.y * 0.5
 			color = EYE_DEPTH
 			glow = 2.0
-		"bottle":
-			return _bottle(r)
 	if r.kind != "draught" and view.mesh == null:
 		view.mesh = mesh
 	view.material_override = paint(color, glow)
