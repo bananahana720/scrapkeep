@@ -17,7 +17,7 @@ NOT for: pictures, films, frame times, sound, anything that needs the music file
 If the waiting is cut off, the run goes on at GitHub: cloudrun --again TAG waits for it and fetches the result.
 Start it in the background: it only waits, it needs no place in cpuq.
 """
-import argparse, base64, io, json, os, re, secrets, subprocess, sys, tarfile, time, zipfile
+import argparse, base64, contextlib, fcntl, io, json, os, re, secrets, subprocess, sys, tarfile, time, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -48,6 +48,23 @@ def patient(*words, raw=False):
     stop(f"GitHub does not answer: {last}", 3)
 
 
+@contextlib.contextmanager
+def push_place():
+    """Each push runs the whole push check. Forty at once stalled the PC, so two at a time."""
+    folder = Path.home() / ".cache/scrapkeep-dev"
+    folder.mkdir(parents=True, exist_ok=True)
+    while True:
+        for n in (0, 1):
+            with open(folder / f"cloud-push-{n}.lock", "w") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    continue
+                yield
+                return
+        time.sleep(3)
+
+
 def together(tests):
     """Three tests at a time on one machine, each with its own save folder, their output in order afterwards."""
     lines = ["one() { mkdir -p \"$XDG_DATA_HOME/$1\"; XDG_DATA_HOME=\"$XDG_DATA_HOME/$1\" bash -c \"$2\" > \"$CLOUD_OUT/$1.txt\" 2>&1; echo \"$1 $?\" >> \"$CLOUD_OUT/codes.txt\"; }"]
@@ -67,6 +84,7 @@ def main():
     p.add_argument("--minutes", type=int, default=30)
     p.add_argument("--machines", type=int)
     p.add_argument("--wide", action="store_true")
+    p.add_argument("--today", action="store_true")
     p.add_argument("--test", action="append", default=[])
     p.add_argument("--job", nargs=2, action="append", default=[], metavar=("NAME", "CMD"))
     p.add_argument("--file", action="append", default=[])
@@ -78,6 +96,9 @@ def main():
         return finish(a.again, **kept)
     if not a.title:
         stop("say with --title what is tested")
+    waiting = int(call("gh", "api", f"repos/{REPO}/actions/runs?status=queued&per_page=1", "--jq", ".total_count"))
+    if waiting > 6 and not a.today:
+        stop(f"{waiting} runs already wait for GitHub's 20 machines. --today sends it anyway, only for work of today's groups. Else send it later, or give it to a Claude cloud session (cloud/README.md, Big batches).")
     sha = call("git", "rev-parse", "--verify", a.sha + "^{commit}")
     if call("gh", "api", f"repos/{REPO}/commits/{sha}", "--jq", ".sha", check=False) != sha:
         if not a.push:
@@ -87,7 +108,8 @@ def main():
         for commit in PRIVATE.read_text().split():
             if subprocess.run(["git", "merge-base", "--is-ancestor", commit, sha], capture_output=True).returncode != 1:
                 stop(f"{sha[:10]} holds {commit}, which must never be public (or this checkout does not know it). Not sent.")
-        done = subprocess.run(["git", "push", "origin", f"{sha}:refs/heads/scratch/cloud-{sha[:10]}"], capture_output=True, text=True)
+        with push_place():
+            done = subprocess.run(["git", "push", "origin", f"{sha}:refs/heads/scratch/cloud-{sha[:10]}"], capture_output=True, text=True)
         if done.returncode:
             stop("the push failed: " + (done.stdout + done.stderr)[-600:])
     if a.sha == "HEAD" and call("git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"):
