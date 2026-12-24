@@ -6,6 +6,7 @@ extends Node3D
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Palette := preload("res://src/core/palette.gd")
 const OwnMark := preload("res://src/movement/own_mark.gdshader")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 const LIFT := 0.12
@@ -17,6 +18,8 @@ const EXTENT := 0.06
 const LINE_ALPHA := 0.9
 # The ball with its tools and its pilot: no mark is drawn inside it or across it.
 const HULL := 1.6
+# Beyond the ball only what would shine through its glass is spared, or a lane loses its middle to the ball.
+const SHELL := Tuning.RADIUS + 0.1
 # On these parks' pale floors a pilot's colour stands out less than 1.5 to 1 in grey, so there a thin dark edge goes round
 # every line. It stands out this far on each side.
 const PALE_FLOORS := ["park_pit"]
@@ -199,6 +202,7 @@ func _process(delta: float) -> void:
 		for mat in _materials:
 			mat.set_shader_parameter("ball", ball_at.call())
 			mat.set_shader_parameter("hull", HULL)
+			mat.set_shader_parameter("shell", SHELL)
 	if not _collapsing.is_empty():
 		_dirty = true
 		for layer in _collapsing.keys():
