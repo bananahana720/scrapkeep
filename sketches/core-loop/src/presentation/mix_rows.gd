@@ -223,6 +223,7 @@ const CROWD_FLOOR_DB := -9.0
 #   as      the thinner sound that stands in for it
 #   hard    only with a blow of the ball of at least HARD_BLOW_FORCE
 #   share   it shares one place in every half beat with all others that share, and leaves the start of a warning free
+#   share_shots  only what a shot sets off shares; the ball's own blow is always told
 const FIGHT_PARTS := {
 	"armor_reclaim": {"as": "reclaim_tick", "share": true},
 	"scrap_tick": {"share": true},
@@ -231,6 +232,7 @@ const FIGHT_PARTS := {
 	"panel_note": {"share": true},
 	"weapon_zap": {"as": "shot_click", "share": true},
 	"clank": {"share": true},
+	"strike_deflected/clank": {"share_shots": true},
 	"synergy_hit": {"share": true},
 	"shot_pierce/breach_crack": {"as": "hit_tick", "share": true},
 	"hit_tick": {"share": true},
@@ -321,8 +323,9 @@ static func countdown_db(sound: String, heard_s: float, seconds: float) -> float
 	return float(row["start_db"]) * (1.0 - pow(clampf(heard_s / maxf(seconds, 0.001), 0.0, 1.0), float(row["curve"])))
 
 
-static func fight_part(kind: String, sound: String) -> Dictionary:
-	return FIGHT_PARTS.get("%s/%s" % [kind, sound], FIGHT_PARTS.get(sound, {}))
+static func fight_part(kind: String, sound: String, shot := false) -> Dictionary:
+	var part: Dictionary = FIGHT_PARTS.get("%s/%s" % [kind, sound], FIGHT_PARTS.get(sound, {}))
+	return {"share": shot} if part.has("share_shots") else part
 
 
 static func blow_db(force: float) -> float:

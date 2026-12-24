@@ -3244,7 +3244,7 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 	var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 	if kind.ends_with("_refused"):
 		_menu_sounds.refused()
-	var part := _fight_part(kind, sound) if bus == "SFX" else {}
+	var part := _fight_part(kind, sound, shot) if bus == "SFX" else {}
 	sound = part.get("as", sound)
 	if bus == "SFX" and _blow_takes(kind, sound, part, play.bind(kind, db + float(MixRows.HARD_BLOW["answer_db"]), pitch, bus, sound_override, priority_override, shot)):
 		return false
@@ -3445,7 +3445,7 @@ func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", s
 	_last_spatial_handle = {}
 	if bus == "SFX" and sound_ready and (live_output or allow_spatial_without_live_output) and is_inside_tree() and get_viewport() != null and get_viewport().get_camera_3d() != null:
 		var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
-		var part := _fight_part(kind, sound)
+		var part := _fight_part(kind, sound, shot)
 		sound = part.get("as", sound)
 		if _blow_takes(kind, sound, part, play_at.bind(kind, at, db + float(MixRows.HARD_BLOW["answer_db"]), pitch, bus, sound_override, priority_override, shot)):
 			return false
@@ -3673,8 +3673,8 @@ func clear_sound_gap(sound := "") -> void:
 
 
 # The row a sound follows while a fight is on (mix_rows.gd FIGHT_PARTS), empty when it has none.
-func _fight_part(kind: String, sound: String) -> Dictionary:
-	return MixRows.fight_part(kind, sound) if _in_fight() else {}
+func _fight_part(kind: String, sound: String, shot := false) -> Dictionary:
+	return MixRows.fight_part(kind, sound, shot) if _in_fight() else {}
 
 
 # The answer to a hard blow belongs to the fight the blow landed in, even when that blow ended it.
