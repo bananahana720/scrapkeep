@@ -176,4 +176,8 @@ func _sheet(row: Dictionary) -> void:
 
 
 func _ground_ready() -> bool:
-	return _g.ctx.terrain.is_ready(STAGE)
+	for n in root.find_children("Tiles", "", true, false):
+		var t = n.get_parent()
+		if "map_id" in t and String(t.map_id) == "park_islands":
+			return t.is_ready() and t.tiles.size() == t.TILE_COUNT
+	return false
