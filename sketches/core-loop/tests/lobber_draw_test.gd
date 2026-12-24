@@ -37,6 +37,7 @@ func _run() -> void:
 	await _broken("knocked down", func(lobber): lobber.knockdown(1.0))
 	await _broken("told to stop", func(lobber): lobber.break_attack())
 	await _late()
+	await _run_out()
 	await _one_voice_for_two()
 	quit(_t.verdict())
 
@@ -175,6 +176,17 @@ func _late() -> void:
 		_t.check("and only its last part, so it still peaks at the throw", voices[0]["player"].get_playback_position() >= _seconds(DRAW) - 0.31,
 			"at %.2f s of %.2f" % [voices[0]["player"].get_playback_position(), _seconds(DRAW)])
 	_audio.end_attack_warning(late)
+
+
+# The queue forgets an attack once its time is over. Its sound still stops when the attack says it has ended.
+func _run_out() -> void:
+	await _lobber(FAR)
+	var ball: Vector3 = _game.player.shown_position()
+	var over: Dictionary = _audio.attack_warning(DRAW, ball + Vector3(30.0, 0.0, 0.0), 0.2)
+	await _frames(ceili(0.3 * Engine.physics_ticks_per_second))
+	_t.eq("a draw whose time is over may still sound", _voices(DRAW).size(), 1)
+	_audio.end_attack_warning(over)
+	_t.eq("and stops when the throw is told", _voices(DRAW).size(), 0)
 
 
 func _one_voice_for_two() -> void:
