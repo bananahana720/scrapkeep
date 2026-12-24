@@ -134,6 +134,12 @@ func _run() -> void:
 	await _settle(0.5)
 	cards = _game.screens.class_cards()
 	_t.check("P3-1 the unlocked pilot's card loses the locked look", not cards[1].locked and _shows_pilot(cards[1]) and cards[1].trace() == "" and cards[1].name_label().get_theme_color("font_color").a > 0.9 and cards[1]._glyph.visible, "locked %s" % cards[1].locked)
+	_t.check("no card is stamped before anybody was hired", cards.all(func(c): return not c.hired_last()))
+	_game.ctx.profile.set_last_pilot(cards[1].def.id)
+	_enter_select()
+	await _settle(0.5)
+	cards = _game.screens.class_cards()
+	_t.eq("the pilot of the last run still wears the stamp, nobody else", cards.map(func(c): return c.hired_last()), range(cards.size()).map(func(j): return j == 1))
 	# A card's paint.
 	var profile = _game.ctx.profile
 	var sable = cards[0]

@@ -163,6 +163,8 @@ var _heading: HBoxContainer
 var _made := false
 var _shifts := 0
 var _stamped := -1.0
+# The run starts in the moment of the press, so the stamp is what the player finds on the card next time.
+var _rode_last := false
 var _top: Control
 
 
@@ -347,15 +349,28 @@ func _draw_rubbed() -> void:
 		draw_line(Vector2(box.position.x - 12.0 + lean, y + 4.0), Vector2(box.end.x + 12.0 + lean, y - 4.0), Color(Makers.FLAP_INK, 0.11), 7.0, true)
 
 
+# Whether the last run's stamp is still on this card.
+func hired_last() -> bool:
+	return _made and _rode_last and not locked
+
+
 func _draw_stamp() -> void:
-	if _stamped < 0.0:
+	var fresh := _stamped >= 0.0
+	if not fresh and not hired_last():
 		return
-	var down := 1.0 if still() else clampf(_stamped / STAMP_S, 0.0, 1.0)
+	var down := clampf(_stamped / STAMP_S, 0.0, 1.0) if fresh and not still() else 1.0
 	var font := Makers.poster_face()
 	var px := 64
 	var wide := font.get_string_size(HIRED, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var tone := Color(Makers.STAMP, 0.95 * down)
-	_top.draw_set_transform(Vector2(size.x * 0.5, PREVIEW_TOP + _preview_h * 0.86), -0.14, Vector2.ONE * lerpf(1.7, 1.0, down * down) * minf(1.0, (size.x - 40.0) / (wide + 40.0)))
+	var fit := minf(1.0, (size.x - 40.0) / (wide + 40.0))
+	var at := Vector2(size.x * 0.5, PREVIEW_TOP + _preview_h * 0.86)
+	var grown := lerpf(1.7, 1.0, down * down) * fit
+	if not fresh:
+		# Dry and small in the corner of the photo, clear of the face.
+		grown = 0.5 * fit
+		at = Vector2(size.x - PAD - (wide * 0.5 + 24.0) * grown, PREVIEW_TOP + _preview_h - 34.0 * grown - 6.0)
+	_top.draw_set_transform(at, -0.14 if fresh else -0.09, Vector2.ONE * grown)
 	var frame := Rect2(-wide * 0.5 - 18.0, -42.0, wide + 36.0, 84.0)
 	_top.draw_rect(frame, Color(STOCK, 0.88 * down))
 	_top.draw_rect(frame.grow(-5.0), tone, false, 5.0)
@@ -699,6 +714,9 @@ func bind_profile(profile, sitting := false) -> void:
 	_sitting = sitting
 	if profile != null and def != null:
 		_shifts = int(profile.stat("habit.pilot_runs." + String(def.id)))
+		_rode_last = profile.last_pilot() == String(def.id)
+		if _top != null:
+			_top.queue_redraw()
 	queue_redraw()
 	if _paint_row == null:
 		return
