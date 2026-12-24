@@ -31,7 +31,7 @@ The native horde_stepper library did not load in at least one test; the slower s
   [whoever stays off the climb is called every few seconds] at the rim: 9, longest 8.1 s -> FAIL
   waking_off_climb_test: FAIL (1 of 7 checks)
   ```
-  comparison: not run yet
+  comparison: this test does not exist at accca08c, so it cannot be compared (not 'old')
 - waking_attacks: green, 10 s
 - waking_floors: green, 6 s
 - waking_foot: green, 344 s
@@ -43,7 +43,7 @@ The native horde_stepper library did not load in at least one test; the slower s
   [the rim keeps the speed, 20 m/s] least 0.51, wanted 0.60 -> FAIL
   waking_rim_test: FAIL (1 of 8 checks)
   ```
-  comparison: not run yet
+  comparison: this test does not exist at accca08c, so it cannot be compared (not 'old')
 - caisson_ride: green, 123 s
 - caisson_reach: green, 53 s
 - warden_guard_goes: green, 178 s
@@ -71,4 +71,8 @@ The native horde_stepper library did not load in at least one test; the slower s
   [presentation listener coverage] got ["pack_offshift"], want [] -> FAIL
   unit_suite_test: FAIL (5 of 1171 checks)
   ```
-  comparison: not run yet
+  comparison: red at accca08c too (29 s, exit 1) but NOT the same lines, so not 'old'. Lines there:
+  ```
+  [presentation listener coverage] got ["pack_offshift"], want [] -> FAIL
+  unit_suite_test: FAIL (1 of 1152 checks)
+  ```
