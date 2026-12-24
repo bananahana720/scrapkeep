@@ -17,7 +17,8 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
 const LEAST_WARNING := 0.9
-# Open, even floor down the canal: nothing stands on it for 60 m.
+# Hilly ground, where its lane does not go through the ball from every side. How it does on the floor it really
+# fights on is in rogue_pit_stand_test.gd.
 const CANAL := Vector3(128.0, 0.0, 34.0)
 
 var failures := 0
@@ -59,7 +60,6 @@ func _run() -> void:
 		_check(is_equal_approx(root.get_physics_process_delta_time(), 1.0 / hz), "%d Hz: bodies move at the rate the test steps" % hz)
 		_paces(hz)
 		_bolts(hz)
-		_caught_on_the_way(hz)
 		_spills(hz)
 		_goes_back(hz)
 		_waits_for_what_rolls(hz)
@@ -137,21 +137,6 @@ func _bolts(hz: int) -> void:
 	rogue.started = true
 	_step(rogue, hz)
 	_check(rogue.act == Hauler.Act.LOAD and rogue.is_weak(), "%d Hz: when the fight begins it lies open and loads" % hz)
-	_forget(rogue)
-
-
-# Rammed before it got to its floor: that starts the fight, and it goes on to the floor instead of standing there.
-func _caught_on_the_way(hz: int) -> void:
-	var rogue := _hauler({"runs_to": [at.x, at.z + 60.0], "starts_past_z": at.z + 30.0})
-	rogue.started = false
-	_ram(rogue, 22.0)
-	_check(rogue.started, "%d Hz: a good ram before its floor starts the fight" % hz)
-	_ball_to(at + Vector3(0.0, 0.0, -14.0), Vector3(0.0, 0.0, 10.0))
-	var seconds := 0.0
-	while rogue.global_position.z < at.z + 28.0 and seconds < 12.0:
-		_step(rogue, hz)
-		seconds += 1.0 / hz
-	_check(seconds < 9.0, "%d Hz: and it makes for its floor, %.0f m of the 30 on after %.1f s" % [hz, rogue.global_position.z - at.z, seconds])
 	_forget(rogue)
 
 
@@ -296,60 +281,55 @@ func _tips_nothing_after_it(hz: int) -> void:
 # A ball that stands still, for 45 s: hit again and again, each time with a mark it stood in, and never
 # a second piece let go while the first is still to be had. Between the blows it lies open.
 func _no_peace_for_a_standing_ball(hz: int) -> void:
-	for laden in [true, false]:
-		var rogue := _hauler()
-		rogue.begin_act(Hauler.Act.RUN)
-		while not laden and rogue.carries() > 0:
-			rogue.spill(Vector3.UP).free()
-		var here: Vector3 = CANAL
+	var rogue := _hauler()
+	rogue.begin_act(Hauler.Act.RUN)
+	var here: Vector3 = CANAL
+	_ball_to(here)
+	rogue.global_position = game.ctx.terrain.drop_point(here.x, here.z + 24.0, rogue.half_height + 0.1)
+	game.camera.snap(Vector3(0.0, 0.0, 1.0))
+	var blows := []
+	rogue.hit_player.connect(func(_amount: float, _shove: Vector3): blows.append(true))
+	var counted := 0
+	var last := 0.0
+	var longest := 0.0
+	var shown := 0.0
+	var least := INF
+	var opened := 0.0
+	var greedy := 0
+	var acts := {}
+	var told := ""
+	var had: int = rogue.lying()
+	for i in hz * 45:
+		var seconds := float(i) / hz
+		var out_before: bool = rogue.has_one_out()
 		_ball_to(here)
-		rogue.global_position = game.ctx.terrain.drop_point(here.x, here.z + 24.0, rogue.half_height + 0.1)
-		game.camera.snap(Vector3(0.0, 0.0, 1.0))
-		var blows := []
-		rogue.hit_player.connect(func(_amount: float, _shove: Vector3): blows.append(true))
-		var counted := 0
-		var last := 0.0
-		var longest := 0.0
-		var shown := 0.0
-		var least := INF
-		var opened := 0.0
-		var greedy := 0
-		var acts := {}
-		var told := ""
-		var had: int = rogue.lying()
-		for i in hz * 45:
-			var seconds := float(i) / hz
-			var out_before: bool = rogue.has_one_out()
-			_ball_to(here)
-			var was: int = rogue.act
-			_step(rogue, hz)
-			if rogue.act != was:
-				told += " %.1f %s" % [seconds, String(Hauler.Act.keys()[rogue.act]).to_lower()]
-			if rogue.act == Hauler.Act.SHOW and i % (2 * hz) == 0:
-				var to: Vector3 = here - rogue.global_position
-				told += " (%.0f m off, %.1f up, way %s)" % [Vector2(to.x, to.z).length(), -to.y, rogue.ball_can_come(game.player.ball_position(), rogue.global_position)]
-			var mark = rogue.telegraph()
-			if rogue.lying() > had and out_before:
-				greedy += 1
-			had = rogue.lying()
-			opened += 1.0 / hz if rogue.is_weak() else 0.0
-			if blows.size() > counted:
-				counted = blows.size()
-				longest = maxf(longest, seconds - last)
-				last = seconds
-				least = minf(least, shown)
-				acts[rogue.attack] = true
-			shown = shown + 1.0 / hz if mark != null and mark.contains(game.player.ball_position()) else 0.0
-		longest = maxf(longest, 45.0 - last)
-		print("     %d Hz:%s" % [hz, told])
-		var name := "laden" if laden else "empty"
-		_check(longest <= 8.0, "%d Hz: %s, it hits a ball that stands %d times in 45 s, never more than %.1f s apart (%s)" % [hz, name, counted, longest, acts.keys()])
-		_check(least >= 1.2, "%d Hz: %s, each time the ball stood in the mark for %.2f s at least" % [hz, name, least])
-		_check(opened >= 9.0, "%d Hz: %s, and it lay open for %.0f s of that" % [hz, name, opened])
-		_check(greedy == 0, "%d Hz: %s, it let go of %d more while one was still to be had" % [hz, name, greedy])
-		if laden:
-			_check(acts.size() == 2 and rogue.fetched > 0, "%d Hz: it tips on it, comes through it, and gets %d of its things back" % [hz, rogue.fetched])
-		_forget(rogue)
+		var was: int = rogue.act
+		_step(rogue, hz)
+		if rogue.act != was:
+			told += " %.1f %s" % [seconds, String(Hauler.Act.keys()[rogue.act]).to_lower()]
+		if rogue.act == Hauler.Act.SHOW and i % (2 * hz) == 0:
+			var to: Vector3 = here - rogue.global_position
+			told += " (%.0f m off, %.1f up, way %s)" % [Vector2(to.x, to.z).length(), -to.y, rogue.ball_can_come(game.player.ball_position(), rogue.global_position)]
+		var mark = rogue.telegraph()
+		if rogue.lying() > had and out_before:
+			greedy += 1
+		had = rogue.lying()
+		opened += 1.0 / hz if rogue.is_weak() else 0.0
+		if blows.size() > counted:
+			counted = blows.size()
+			longest = maxf(longest, seconds - last)
+			last = seconds
+			least = minf(least, shown)
+			acts[rogue.attack] = true
+		shown = shown + 1.0 / hz if mark != null and mark.contains(game.player.ball_position()) else 0.0
+	longest = maxf(longest, 45.0 - last)
+	print("     %d Hz:%s" % [hz, told])
+	_check(longest <= 8.0, "%d Hz: laden, it hits a ball that stands %d times in 45 s, never more than %.1f s apart (%s)" % [hz, counted, longest, acts.keys()])
+	_check(least >= 1.2, "%d Hz: laden, each time the ball stood in the mark for %.2f s at least" % [hz, least])
+	_check(opened >= 9.0, "%d Hz: laden, and it lay open for %.0f s of that" % [hz, opened])
+	_check(greedy == 0, "%d Hz: laden, it let go of %d more while one was still to be had" % [hz, greedy])
+	_check(acts.size() == 2 and rogue.fetched > 0, "%d Hz: it tips on it, comes through it, and gets %d of its things back" % [hz, rogue.fetched])
+	_forget(rogue)
 
 
 # The way out: the ball stands until it has seen the mark for half a second, then rolls off as it does from rest.

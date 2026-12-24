@@ -6,6 +6,7 @@
 hoist  the Pit's hoist and a rogue, one after the other   tests/pit_fight_test.gd -- rogue
 floor  the haul skip keeps to its floor in the Pit        tests/rogue_pit_floor_test.gd
 stand  a ball that stands gets no peace, and the rest     tests/rogue_hauler_test.gd -- 60 / 90 / 120
+                                                          tests/rogue_pit_stand_test.gd -- 60 / 90 / 120
 
 The engine is $GODOT_BIN, or `godot` on the PATH. The tree has to be clean and imported. Every fault is put back,
 also after Ctrl-C. Logs and the game's own folders are under artifacts/local/rogue-plants. It ends with 1 when a
@@ -21,9 +22,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 GAME = os.path.join(ROOT, "sketches/core-loop")
 OUT = os.path.join(ROOT, "artifacts/local/rogue-plants")
 SKIP, RIVAL, PIT, WORLD = (f"src/{name}.gd" for name in ("combat/rogue_hauler", "combat/rival", "combat/pit_fight", "world/world"))
-HOIST, FLOOR = ("pit_fight_test", "rogue"), ("rogue_pit_floor_test", "")
-STAND = ("rogue_hauler_test", "90")
-CLEAN = {"hoist": [HOIST], "floor": [FLOOR], "stand": [("rogue_hauler_test", rate) for rate in ("60", "90", "120")]}
+HOIST, FLOOR = [("pit_fight_test", "rogue")], [("rogue_pit_floor_test", "")]
+STAND = [("rogue_hauler_test", "90"), ("rogue_pit_stand_test", "90")]
+CLEAN = {"hoist": HOIST, "floor": FLOOR, "stand": [(test, rate) for test, _ in STAND for rate in ("60", "90", "120")]}
 LIMIT_S = 420
 
 # group: (name, file, what stands there, what is put there instead)
@@ -108,7 +109,7 @@ def main():
             print(f"{group}: {test} {part} without a fault: {'RED' if red else 'green'}, {time.time() - began:.0f} s", *red[:12], sep="\n    ", flush=True)
         if "--clean-only" in sys.argv:
             continue
-        test, part = {"hoist": HOIST, "floor": FLOOR, "stand": STAND}[group]
+        runs = {"hoist": HOIST, "floor": FLOOR, "stand": STAND}[group]
         for number, (name, file, there, instead) in enumerate(FAULTS[group], 1):
             path = os.path.join(GAME, file)
             with open(path, "rb") as source:
@@ -123,11 +124,12 @@ def main():
             try:
                 with open(path, "wb") as source:
                     source.write(was.replace(old, new))
-                red = run(test, part, f"{group}-{number}")
+                fresh = []
+                for test, part in runs:
+                    fresh += [line for line in run(test, part, f"{group}-{number}-{test}") if bare(line) not in known[(test, part)]]
             finally:
                 with open(path, "wb") as source:
                     source.write(was)
-            fresh = [line for line in red if bare(line) not in known[(test, part)]]
             broken = any("Parse Error" in line for line in fresh)
             bad += 0 if fresh and not broken else 1
             print(f"{group} fault {number}, {name}: {'BROKEN SCRIPT' if broken else 'red, as it should' if fresh else 'NOT NOTICED'}", *fresh[:3], sep="\n    ", flush=True)
