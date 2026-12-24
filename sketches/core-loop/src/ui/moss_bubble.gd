@@ -722,6 +722,16 @@ func _is_urgent_call(row: Dictionary) -> bool:
 # Whether a line may start now. An urgent one may come in a fight and past a warning mark;
 # `in_fight` alone still yields to the mark; `past_marks` passes it but yields to a find's card.
 func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool:
+	return (urgent or not _card_waiting()) and _has_room(urgent, in_fight, past_marks)
+
+
+# A pilot's first words go before a find that only waits: after a fight those come one behind the other, until
+# the next fight is there. Nobody else's line does.
+func open_for_first_words() -> bool:
+	return _has_room(false, false, false)
+
+
+func _has_room(urgent: bool, in_fight: bool, past_marks: bool) -> bool:
 	if not (urgent or past_marks) and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
 		return false
 	# The gap between two attacks is too short to read in: a quiet line waits for a breath without either.
@@ -729,15 +739,7 @@ func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
-		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 \
-			and (not _card_waiting() or _first_words_due()))
-
-
-# A pilot's first words go before a find that only waits: after a fight those come one behind the other, until
-# the next fight is there.
-func _first_words_due() -> bool:
-	var lines = _game.ctx.get("lines") if _game != null and _game.get("ctx") != null else null
-	return lines != null and lines.has_method("first_words_due") and lines.first_words_due()
+		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
 # A find card that has asked for the screen has it before the next line does.

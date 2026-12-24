@@ -402,6 +402,8 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			var other_side := is_other_side(speaker)
 			var past: bool = rule.get("after_fight", false)
 			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
+			if owed and rule.get("first_call", false):
+				room = "free_first"
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
 			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past):
