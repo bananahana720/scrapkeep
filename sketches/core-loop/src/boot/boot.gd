@@ -43,6 +43,7 @@ var _stamp: Label
 var _loading := false
 var _game: Node
 var _start_wanted := false
+var _nobody_looks := false
 var _closing := false
 var _failed := false
 var _ground_wait := 0.0
@@ -153,6 +154,8 @@ func _add_game(scene: PackedScene) -> void:
 		game.set_meta(&"intro_hold", true)
 		game.process_mode = Node.PROCESS_MODE_DISABLED
 	tree.root.add_child(game)
+	if "nobody_looks" in game:
+		game.nobody_looks = _nobody_looks
 	if _card != null:
 		await game.prepare(_advance)
 		_bar.value = _bar.max_value
@@ -294,6 +297,8 @@ func _quit() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_nobody_looks = what == NOTIFICATION_APPLICATION_FOCUS_OUT
 	if what != NOTIFICATION_WM_CLOSE_REQUEST:
 		return
 	# A close in the middle of the threaded load waits for it, a frame at a time (_poll).

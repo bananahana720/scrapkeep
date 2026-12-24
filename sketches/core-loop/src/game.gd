@@ -244,10 +244,13 @@ var next_morning
 var key_gate: KeyGate
 var _hands_on := false
 var _first_control_said := false
+# Whoever asks for camp_hub gets Camp, and with it every part of the menu that is still missing. _camp only says whether it is there.
+var _camp
 var camp_hub:
 	get:
-		menu_modules()
-		return camp_hub
+		if _camp == null:
+			menu_modules()
+		return _camp
 var _menu_step := 0
 var _menu_wait := -1
 var _bg_queue: Array[String] = []
@@ -299,7 +302,7 @@ var _park_still_ms := 0
 var _park_asked_ms := 0
 var _pending_play_action := ""
 # The window lost the focus. The one who pauses for that comes only once the park is loaded.
-var _nobody_looks := false
+var nobody_looks := false
 var _camp_wanted := false
 # Set for as long as the game runs. The card takes its own mark away once it has faded.
 var _booted_in_steps := false
@@ -313,6 +316,10 @@ var _pending_on := "class_select"
 var force_morning := false
 var _pending_since_ms := 0
 var _camp_asked := false
+# How far Camp was when the wait for it was first looked at, and since when only its far land is missing.
+var _camp_seen := 0.0
+var _camp_seen_ms := -1
+var _camp_all_up_ms := -1
 var _gameplay_bg_queue: Array[String] = []
 var _park_scripts_total := 0
 var _gameplay_bg_total := 0
@@ -460,7 +467,6 @@ func wait_for_camp() -> bool:
 
 
 func _step_camp() -> void:
-	const FRAME_USEC := 9000
 	if flow.state_name() != "title":
 		_camp_wanted = false
 		return
@@ -469,14 +475,21 @@ func _step_camp() -> void:
 			_menu_step_once()
 		screens.sync_play_waiting(true, 0.0, CAMP_WAIT)
 		return
-	var from := Time.get_ticks_usec()
-	var up: bool = camp_hub.build_a_little()
-	while not up and not camp_hub.only_waits() and Time.get_ticks_usec() - from < FRAME_USEC:
-		up = camp_hub.build_a_little()
+	var up := _raise_camp()
 	screens.sync_play_waiting(not up, camp_hub.how_built(), CAMP_WAIT)
 	if up:
 		_camp_wanted = false
 		screens.toggle_camp()
+
+
+# Somebody waits for Camp. It gets 9 ms of a frame and half of a slow one, so a slow computer waits less long.
+func _raise_camp() -> bool:
+	const FRAME_USEC := 9000
+	var until := Time.get_ticks_usec() + maxi(FRAME_USEC, int(get_process_delta_time() * 0.5e6))
+	var up: bool = camp_hub.build_a_little()
+	while not up and not camp_hub.only_waits() and Time.get_ticks_usec() < until:
+		up = camp_hub.build_a_little()
+	return up
 
 
 func _run_play_action(action: String) -> void:
@@ -999,7 +1012,7 @@ func _setup_gameplay_controls() -> void:
 	var auto_pause: Node = _take_script(AUTO_PAUSE_PATH).new()
 	add_child(auto_pause)
 	auto_pause.setup(self)
-	if _nobody_looks:
+	if nobody_looks:
 		auto_pause.pause()
 	if test_mode:
 		run_menu_modules()
@@ -1032,6 +1045,8 @@ func _finish_gameplay_ready() -> void:
 		_raise_first_park()
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
+		# The step that makes Camp makes this one too, so it is read before Camp.
+		_bg_queue.append(CAMP_MORNING_PATH)
 		for step in range(RUN_MENU_STEPS, MENU_STEPS):
 			_bg_queue.append(MENU_PATHS[step])
 		if presentation.title_stage != null:
@@ -1305,7 +1320,7 @@ func _prepare_title() -> void:
 	_boot("title")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
-		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BAKE_WARM_PATH, BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
+		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BAKE_WARM_PATH, BOSS_PATH, CAMP_MORNING_PATH, MENU_PATHS[2], MENU_PATHS[3]]
 	if _launch_flag("--self-play") and not test_mode:
 		_start_self_play()
 	if _launch_flag(SITTING_NOTES_FLAG) and not test_mode:
@@ -1368,16 +1383,16 @@ func _menu_step_once() -> void:
 		1:
 			add_child(script.new())
 		2:
-			if camp_hub == null:
-				_raise_camp()
+			if _camp == null:
+				_make_camp()
 		3:
 			script.watch(self)
 	_boot("menu_modules step %d: script %d ms, main-thread build %d ms" % [step, loaded - started, Time.get_ticks_msec() - loaded])
 
 
-func _raise_camp() -> void:
+func _make_camp() -> void:
 	var hub = _take_script(MENU_PATHS[2]).new()
-	camp_hub = hub
+	_camp = hub
 	add_child(hub)
 	hub.setup(self)
 	hub.camp_store = ctx.profile
@@ -1433,7 +1448,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_settle_bg_loads()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		_nobody_looks = what == NOTIFICATION_APPLICATION_FOCUS_OUT
+		nobody_looks = what == NOTIFICATION_APPLICATION_FOCUS_OUT
 
 
 func workshop() -> Node:
@@ -1465,7 +1480,7 @@ func _step_menu_modules_later() -> void:
 			BackgroundLoads.request(next_path)
 			_bg_inflight = next_path
 			break
-	if _gameplay_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() in ["title", "class_select"] and camp_hub != null and _bg_inflight.is_empty():
+	if _gameplay_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() in ["title", "class_select"] and _camp != null and _bg_inflight.is_empty():
 		camp_hub.build_a_little()
 	if not _gameplay_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
@@ -1564,7 +1579,7 @@ func _park_on_title_ground(stage: int) -> void:
 		ctx.terrain.stage_built.disconnect(_park_on_title_ground)
 	if flow.in_play():
 		return
-	if _menu_step >= MENU_STEPS and camp_hub != null and camp_hub.get("walking") == true:
+	if _menu_step >= MENU_STEPS and _camp != null and camp_hub.get("walking") == true:
 		return
 	player.reset_to(ctx.terrain.spawn_point(1))
 	camera.snap(ctx.terrain.entry_heading(1))
@@ -1946,7 +1961,7 @@ func _process(delta: float) -> void:
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	# Whoever opens a page while the park loads takes Play back.
-	if _pending_play_action in ["start", "resume", "pilot"] and screens.page_open():
+	if _pending_play_action not in ["", "supper"] and screens.page_open():
 		_take_play_back()
 	_step_gameplay_bg_load()
 	if not _gameplay_ready:
@@ -2297,14 +2312,14 @@ func _camp_first() -> bool:
 
 
 func _camp_stands_first() -> bool:
-	return _camp_first() and _gameplay_setup_step >= 2 and not _building_module or camp_hub != null and not _gameplay_ready
+	return _camp_first() and _gameplay_setup_step >= 2 and not _building_module or _camp != null and not _gameplay_ready
 
 
 func _build_camp_first() -> void:
 	const FRAME_USEC := 9000
-	if camp_hub == null:
+	if _camp == null:
 		if [MENU_PATHS[2], CAMP_MORNING_PATH, CAMP_ANSWERS].all(_bg_loaded.has):
-			_raise_camp()
+			_make_camp()
 			_boot("camp_first_begins")
 		return
 	var from := Time.get_ticks_usec()
@@ -2324,6 +2339,8 @@ func _open_day(index: int) -> void:
 	_pending_on = flow.state_name()
 	_pending_since_ms = SimClock.display_msec()
 	_camp_asked = false
+	_camp_seen_ms = -1
+	_camp_all_up_ms = -1
 	_step_morning()
 
 
@@ -2337,9 +2354,9 @@ func run_is_coming() -> bool:
 
 
 # The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
-# it, but not for long: then the run starts by itself. A computer's first start takes longer, and the title moves on.
+# it, but not for long, and no longer once it is clear that Camp comes too late: then the run starts by itself.
+# A computer's first start takes longer, and the title moves on.
 func _step_morning() -> void:
-	const FRAME_USEC := 9000
 	const PATIENCE_MS := 6000
 	const FIRST_PATIENCE_MS := 20000
 	var index := _pending_pilot
@@ -2350,20 +2367,18 @@ func _step_morning() -> void:
 		if not _camp_wanted:
 			screens.sync_play_waiting(false, 1.0)
 		return
-	var late := SimClock.display_msec() - _pending_since_ms > (FIRST_PATIENCE_MS if _first_start else PATIENCE_MS)
+	var waited := SimClock.display_msec() - _pending_since_ms
+	var patience := FIRST_PATIENCE_MS if _first_start else PATIENCE_MS
 	var up := false
-	if camp_hub == null:
+	if _camp == null:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
 			_menu_step_once()
 	else:
-		var from := Time.get_ticks_usec()
-		up = camp_hub.build_a_little()
-		while not up and not camp_hub.only_waits() and Time.get_ticks_usec() - from < FRAME_USEC:
-			up = camp_hub.build_a_little()
-	if not late and not (up and _driver_knows_camp()):
+		up = _raise_camp()
+	if waited <= patience and (up or _first_start or _camp_comes_in_time(waited, patience)) and not (up and _driver_knows_camp()):
 		if not from_title:
 			screens.wait_for_park(index)
-		screens.sync_play_waiting(true, camp_hub.how_built() if camp_hub != null else 0.0, CAMP_WAIT)
+		screens.sync_play_waiting(true, camp_hub.how_built() if _camp != null else 0.0, CAMP_WAIT)
 		return
 	_pending_pilot = -1
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
@@ -2371,6 +2386,7 @@ func _step_morning() -> void:
 		var ready_go := go
 		go = func(): _go_when_ready(ready_go)
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
+		_boot("dawn_left_out " + _what_camp_lacked(up))
 		screens.sync_play_waiting(false, 1.0)
 		owe_day()
 		go.call()
@@ -2384,6 +2400,35 @@ func _go_when_ready(go: Callable) -> void:
 	_boot("camp_first_goes %s" % first_park().state)
 	_listen_for_progress()
 	go.call()
+
+
+# For the log. Asking for camp_hub makes every part of the menu that is still missing, so those come first.
+func _what_camp_lacked(up: bool) -> String:
+	if _camp == null:
+		return "why=menu camp=0.00"
+	return "why=%s camp=%.2f" % ["scene" if up else "far_land" if camp_hub.only_waits() else "slow", camp_hub.how_built()]
+
+
+# Whether the wait for Camp will be worth it, judged by how fast it has grown since it was asked for. The parts of
+# the menu come before it, and the far land after it, on a worker that says nothing about how far it is.
+func _camp_comes_in_time(waited: int, patience: int) -> bool:
+	const LOOK_MS := 500
+	const MENU_MS := 1000
+	const FAR_LAND_MS := 2000
+	if _camp == null:
+		return waited < MENU_MS
+	if camp_hub.only_waits():
+		if _camp_all_up_ms < 0:
+			_camp_all_up_ms = waited
+		return waited - _camp_all_up_ms < FAR_LAND_MS
+	var stands: float = camp_hub.how_built()
+	if _camp_seen_ms < 0:
+		_camp_seen_ms = waited
+		_camp_seen = stands
+	var looked := waited - _camp_seen_ms
+	if looked < LOOK_MS:
+		return true
+	return stands > _camp_seen and waited + looked * (1.0 - stands) / (stands - _camp_seen) <= patience
 
 
 # On a first start Camp's first picture would stand still until the driver has compiled it.
@@ -2474,6 +2519,7 @@ func launch_straight() -> void:
 	if _started_cold:
 		owe_day()
 	_launch_known(_leave_menu.bind(def.id if def != null else ""))
+	screens.say_starting()
 
 
 func _launch_known(wind: Callable) -> void:
@@ -2765,6 +2811,7 @@ static func set_motion_statics(on: bool) -> void:
 func set_reduced_motion(on: bool) -> void:
 	_reduced_motion_cached = on
 	set_motion_statics(on)
+	_tell_comfort_followers()
 	if ResourceLoader.has_cached(WORLD_FX_PATH):
 		var wfx_cur = (load(WORLD_FX_PATH) as Script).get("current")
 		if is_instance_valid(wfx_cur):
@@ -2791,8 +2838,14 @@ func set_reduced_motion(on: bool) -> void:
 				node.reduced_motion = on
 
 
+func _tell_comfort_followers() -> void:
+	if is_inside_tree():
+		get_tree().call_group(MotionPrefs.FOLLOWERS, "comfort_changed")
+
+
 func set_reduce_flashes(on: bool) -> void:
 	FlashGuard.on = on
+	_tell_comfort_followers()
 	if is_inside_tree() and ResourceLoader.has_cached(FX_LIBRARY_PATH):
 		var fx_lib := load(FX_LIBRARY_PATH) as Script
 		for p in get_tree().get_nodes_in_group(String(fx_lib.get("HEAT_GROUP"))):
