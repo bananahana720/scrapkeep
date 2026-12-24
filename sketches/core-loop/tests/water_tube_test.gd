@@ -128,7 +128,8 @@ func _run() -> void:
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
-		var rides := await _ride(tube, _many(tube.course))
+		var rides := await _in_turn(tube, _many(tube.course))
+		print("%d Hz plain rolls: %s" % [hz, _tally(rides)])
 		t.check("%d Hz: every plain roll comes out, nearly all over the ceiling" % hz, _carried(rides), _tally(rides))
 		t.check("%d Hz: no ball gets through the wall" % hz, rides.all(func(r): return not r.leak), str(rides.map(_line)))
 	Engine.physics_ticks_per_second = 90
@@ -157,7 +158,8 @@ func _run() -> void:
 	t.check("plant: still water leaves a resting ball inside", stuck.all(func(r): return not r.out), str(stuck.map(_line)))
 	still.free()
 	var slow := await _bench(spec, {"water": 8}, 2)
-	var low := await _ride(slow, _many(slow.course), 8.0)
+	var low := await _in_turn(slow, _many(slow.course), 8.0)
+	print("slow water rolls: %s" % _tally(low))
 	t.check("plant: slow water never reaches the ceiling", low.all(func(r): return not r.over), _tally(low))
 	t.check("plant: and so fails the rule for plain rolls", not _carried(low), _tally(low))
 	slow.free()
@@ -319,6 +321,14 @@ func _many(way: WaterTube.Course) -> Array:
 		start["at"] += way.first.x * rng.randf_range(-0.5, 0.5) + way.first.z * rng.randf_range(-0.5, 0.5)
 		out.append(start)
 	return out
+
+
+# One ball in the tube at a time, so that none can touch or see another.
+func _in_turn(tube: WaterTube, starts: Array, seconds := RIDE_S) -> Array:
+	var rides := []
+	for start in starts:
+		rides.append_array(await _ride(tube, [start], seconds))
+	return rides
 
 
 func _carried(rides: Array) -> bool:
