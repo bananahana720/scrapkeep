@@ -54,6 +54,8 @@ const SPECS := {
 		"size": 0.7, "colour": "LEDGER", "alpha": 0.75, "attach": "world", "blend": "mix", "shape": "point", "owner": "machine"},
 	"steam_jet": {"pool": 16, "max": 10, "life": 0.6, "speed": [3.0, 6.0], "spread": 12.0, "gravity": 0.8, "grow": true,
 		"size": 0.8, "colour": "LEDGER", "alpha": 0.75, "attach": "persist", "blend": "mix", "shape": "point", "owner": "machine"},
+	"daze_plume": {"pool": 6, "max": 6, "life": 0.9, "speed": [1.2, 1.5], "spread": 6.0, "gravity": 0.2, "grow": true,
+		"size": 0.45, "colour": "SLATE_INK", "alpha": 0.72, "attach": "persist", "blend": "mix", "shape": "point", "owner": "machine"},
 	"brass_spark": {"pool": 6, "max": 16, "life": 0.35, "speed": [6.0, 13.0], "spread": 70.0, "gravity": -16.0,
 		"size": Vector3(0.28, 0.28, 1.15), "colour": "BRASS", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.35, "owner": "machine"},
 	"steel_spark": {"pool": 2, "max": 10, "life": 0.22, "speed": [6.0, 11.0], "spread": 60.0, "gravity": -16.0,

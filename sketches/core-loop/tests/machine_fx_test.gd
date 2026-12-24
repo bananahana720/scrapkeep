@@ -37,6 +37,11 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
+func _ticks(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
 func _moments(fx, name: String) -> Array:
 	return fx.moments.filter(func(m: Array): return m[1] == name)
 
@@ -192,6 +197,8 @@ func _run() -> void:
 	t.check("the fall plays out to its ring", fx._queue.is_empty() and fx.spawned.get("phase_ring", 0) == rings_before + 1)
 	t.eq("no word stands over a boss that falls", words, [])
 
+	await _dazed_plumes(game, fx, ball)
+
 	# Pools: twenty wind-ups at once never error; the extras just skip.
 	var bodies: Array = []
 	for i in 20:
@@ -210,3 +217,34 @@ func _run() -> void:
 	game.queue_free()
 	await _frames(2)
 	quit(t.verdict())
+
+
+# A real stunned machine: the plume starts with the stun, ends with it, and only the nearest few get one.
+func _dazed_plumes(game, fx, ball: Vector3) -> void:
+	var bodies: Array = []
+	for i in 8:
+		var body: Node3D = game.ctx.spawner.spawn_enemy("swatter", ball + Vector3(8.0 + 2.0 * i, 1.0, 10.0))
+		body.set_physics_process(false)
+		bodies.append(body)
+	await _ticks(20)
+	t.check("an awake machine has no plume", not fx.steaming(bodies[0]))
+	bodies[0].stun_left = 5.0
+	await _ticks(20)
+	t.check("a stunned machine steams", fx.steaming(bodies[0]))
+	t.check("its neighbour does not", not fx.steaming(bodies[1]))
+	bodies[0].stun_left = 0.0
+	await _ticks(20)
+	t.check("the plume ends with the stun", not fx.steaming(bodies[0]))
+	for body in bodies:
+		body.stun_left = 5.0
+	await _ticks(20)
+	var steaming := bodies.filter(func(body: Node3D): return fx.steaming(body))
+	var from: Vector3 = game.player.shown_position()
+	var nearest := bodies.duplicate()
+	nearest.sort_custom(func(a: Node3D, b: Node3D):
+		return a.global_position.distance_squared_to(from) < b.global_position.distance_squared_to(from))
+	t.check("six plumes at once, over the nearest six", steaming.size() == 6
+		and nearest.slice(0, 6).all(func(body: Node3D): return body in steaming), str(steaming.size()))
+	for body in bodies:
+		body.queue_free()
+	await _frames(2)

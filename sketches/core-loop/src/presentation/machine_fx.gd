@@ -95,6 +95,7 @@ const CROWD_BALL_MARGIN := 1.4
 const HIT_GAP := 0.12
 const HITS_PER_TENTH := 8
 const SAMPLE_SECONDS := 0.1
+const PLUME := "daze_plume"
 const SPOT_STEPS := [Vector2(0, 0), Vector2(0, -1), Vector2(0, 1), Vector2(0, -2), Vector2(0, 2), Vector2(-1, 0), Vector2(1, 0),
 		Vector2(0, -3), Vector2(0, 3), Vector2(-2, 0), Vector2(2, 0), Vector2(-3, 0), Vector2(3, 0), Vector2(0, -4), Vector2(0, 4)]
 
@@ -111,6 +112,7 @@ var _busy := {}
 var _follows: Array = []
 var _windups := {}
 var _dazes := {}
+var _plumes := {}
 var _status_emitters := {}
 var _arrivals := {}
 var _chunks := {}
@@ -131,6 +133,11 @@ var _sample := 0.0
 var _boss_at := Vector3.ZERO
 var director_ref = null
 var kill_mark = null
+
+
+func steaming(enemy: Node3D) -> bool:
+	var plume: GPUParticles3D = _plumes.get(enemy.get_instance_id())
+	return plume != null and plume.emitting
 
 
 func marked(enemy: Node3D) -> bool:
@@ -206,6 +213,7 @@ func clear() -> void:
 	_follows.clear()
 	_windups.clear()
 	_dazes.clear()
+	_plumes.clear()
 	_status_emitters.clear()
 	_arrivals.clear()
 	_chunks.clear()
@@ -726,6 +734,39 @@ func _enemy_pool() -> Array:
 	return get_tree().get_nodes_in_group("enemy")
 
 
+# A thin steam stands over a stunned machine for as long as the stun does: over the nearest
+# ones, as many as the pool holds. A Warden or a boss is never stunned; its open ring speaks.
+func _sample_dazed() -> void:
+	if ctx == null or not ctx.player is Node3D:
+		return
+	var from: Vector3 = ctx.player.shown_position()
+	var dazed := _enemy_pool().filter(func(node):
+		if not is_instance_valid(node) or not (node is Node3D) or not node.is_inside_tree() or node.is_queued_for_deletion():
+			return false
+		if node.has_method("is_dead") and node.is_dead():
+			return false
+		var stun = node.get("stun_left")
+		return stun != null and float(stun) > 0.0)
+	dazed.sort_custom(func(a: Node3D, b: Node3D):
+		var near := a.global_position.distance_squared_to(from)
+		var far := b.global_position.distance_squared_to(from)
+		return near < far if near != far else a.get_instance_id() < b.get_instance_id())
+	var kept := {}
+	for enemy: Node3D in dazed.slice(0, int(FxLibrary.spec(PLUME)["pool"])):
+		kept[enemy.get_instance_id()] = enemy
+	for id in _plumes.keys():
+		if not kept.has(id):
+			stop_follow(_plumes[id])
+			_plumes.erase(id)
+	for id in kept:
+		if _plumes.has(id):
+			continue
+		var plume := follow(PLUME, kept[id], int(FxLibrary.spec(PLUME)["max"]), _lift(kept[id]))
+		if plume != null:
+			plume.restart()
+			_plumes[id] = plume
+
+
 func _sample_statuses() -> void:
 	if Density.live().value >= 0.7 or reduced_motion:
 		for id in _status_emitters.keys():
@@ -1039,6 +1080,7 @@ func _process(delta: float) -> void:
 	_sample -= step_delta
 	if _sample <= 0.0:
 		_sample = SAMPLE_SECONDS
+		_sample_dazed()
 		_sample_statuses()
 		_sample_arrivals()
 	var kept: Array = []
