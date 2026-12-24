@@ -296,10 +296,11 @@ func _process(_delta: float) -> bool:
 				_finish()
 				return true
 			_watch_toasts()
-			if _wait == SETTLE * 3:
-				_report("s1 the second choice does not follow at once", not _ws.pick.is_open() and _game.player.tree.pending(), "open %s" % _ws.pick.is_open())
+			if _wait == 1:
+				# Opened by hand while the first card is still leaving: that is when one notice names both kits.
+				_report("s1 the second choice does not follow by itself", not _ws.pick.is_open() and _game.player.tree.pending(), "open %s" % _ws.pick.is_open())
 				_ws.open_pick()
-			if _wait >= SETTLE * 4 and _ws.pick.is_open() and _ws.pick.depth == 2:
+			if _wait >= SETTLE and _ws.pick.is_open() and _ws.pick.depth == 2:
 				_skip_names.append(String(_ws.pick.cards()[1].node.get("name", "")))
 				Push.key(root, KEY_2)
 				_next("skip_gone")
