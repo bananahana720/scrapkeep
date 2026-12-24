@@ -13,6 +13,11 @@ const Palette := preload("res://src/core/palette.gd")
 # piece stands on the rung's foot (none for common), and the shop's four frames differ by
 # shape (lines, corner marks, dashing), never by colour or line width alone.
 
+# The chase camera sees the pilot through the shell. A foot this large hides 3 % of that pilot when it rolls past the back.
+const FOOT_MAX_M2 := 0.075
+# Half the width of the widest part.
+const PART_HALF_M := 0.25
+
 var _t := T.new("tier_mark_test")
 
 
@@ -82,6 +87,40 @@ func _check_feet() -> void:
 		sigs[_signature(foot)] = id
 		foot.free()
 	_t.check("rare, relic and evolved feet differ in shape", sigs.size() == 3, str(sigs))
+	var rare := TierMark.foot("rare", mat)
+	var seen := _seen_from_above(rare)
+	rare.free()
+	_t.check("a rare part's foot leaves the pilot in sight", seen.area <= FOOT_MAX_M2, "%.3f m2 of %.3f" % [seen.area, FOOT_MAX_M2])
+	_t.check("its diamonds stand clear of the widest part on both sides",
+		seen.left < -PART_HALF_M - 0.1 and seen.right > PART_HALF_M + 0.1, "%.2f to %.2f m" % [seen.left, seen.right])
+	_t.check("each end is a point, not a flat edge", seen.tip < 0.03 and seen.belly > 0.1, "tip %.3f m, middle %.3f m" % [seen.tip, seen.belly])
+
+
+# What the foot covers when it is seen face on, counted on a 5 mm grid.
+func _seen_from_above(foot: Node3D) -> Dictionary:
+	const STEP := 0.005
+	var cells := {}
+	for m: MeshInstance3D in foot.find_children("*", "MeshInstance3D", true, false):
+		var faces := m.mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			var a := Vector2(faces[i].x, faces[i].z)
+			var b := Vector2(faces[i + 1].x, faces[i + 1].z)
+			var c := Vector2(faces[i + 2].x, faces[i + 2].z)
+			var low := (a.min(b).min(c) / STEP).floor()
+			var high := (a.max(b).max(c) / STEP).ceil()
+			for x in range(int(low.x), int(high.x) + 1):
+				for z in range(int(low.y), int(high.y) + 1):
+					if Geometry2D.point_is_inside_triangle(Vector2(x, z) * STEP, a, b, c):
+						cells[Vector2i(x, z)] = true
+	var columns := {}
+	for cell: Vector2i in cells:
+		columns[cell.x] = int(columns.get(cell.x, 0)) + 1
+	if columns.is_empty():
+		return {"area": INF, "left": 0.0, "right": 0.0, "tip": INF, "belly": 0.0}
+	var last: int = columns.keys().max()
+	var nut_middle := roundi(TierMark.STRAP_REACH / STEP)
+	return {"area": cells.size() * STEP * STEP, "left": int(columns.keys().min()) * STEP, "right": last * STEP,
+		"tip": int(columns[last]) * STEP, "belly": int(columns.get(nut_middle, 0)) * STEP}
 
 
 # One part per rung, built as the ball draws it: the foot under it names the rung's shape.
