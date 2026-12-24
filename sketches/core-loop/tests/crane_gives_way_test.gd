@@ -38,11 +38,15 @@ const GOOD_MPS := 14.0
 const KEEPS := 0.9
 # A ball under this strikes nothing; one this fast has lost too little by the touch to be under a good ram.
 const STRIKES_MPS := 10.0
+# The ball's ram speed, a little under: a slower one that a slope brings up to it may strike.
+const RAM_MPS := 7.6
 const SURE_GOOD_MPS := 18.0
 const TURNS_DEG := 10.0
 const RUN_UP_M := 16.0
-const PAST_M := 6.0
-const AFTER_S := 0.5
+# Just beyond all that hangs from it. Further out the ground's own seams tell, not the crane.
+const PAST_M := 10.0
+# The longest a ride is watched: the slowest needs it to get past.
+const RIDE_S := 7.0
 # Flat ground with nothing on it, 45 m before and 25 m after, 6 m to each side.
 const OPEN_AT := Vector2(210.0, 400.0)
 const TROUGH_ON_M := 60.0
@@ -51,6 +55,7 @@ var _game
 var _course
 var _crane_node
 var _struck := 0
+var _struck_mps := INF
 var _t := preload("res://tests/support/t.gd").new("crane_gives_way_test")
 
 
@@ -95,6 +100,9 @@ func _run() -> void:
 				# What the ground alone takes on a line, which the ride with a crane on it is held against.
 				var alone := {}
 				for case: String in cases:
+					# The trough bends: a line through the gap on the flat is not one there.
+					if case == GAP and place == "in the trough":
+						continue
 					# Off the middle, the line depends on which way the crane is turned.
 					var key := [CASES[case][1], CASES[case][2], CASES[case][0] if CASES[case][2] != 0.0 else 0.0]
 					if not alone.has(key):
@@ -132,12 +140,12 @@ func _meet(hz: int, speed: float, place: String, case: String, alone: Dictionary
 	_game.player.reset_to(from + Vector3.UP * 1.05, way * speed)
 	_game.camera.snap(way)
 	_struck = 0
+	_struck_mps = INF
 	var entry := 0.0
 	var least := INF
 	var out := Vector3.ZERO
-	var after := 0.0
 	var past := false
-	for tick in int(4.0 * hz):
+	for tick in int(RIDE_S * hz):
 		# It stands without its own tick: until the first blow it is told the ball's speed afresh.
 		if crane != null and _struck == 0:
 			crane.judge_afresh()
@@ -152,12 +160,9 @@ func _meet(hz: int, speed: float, place: String, case: String, alone: Dictionary
 			continue
 		least = minf(least, v.length())
 		if along > PAST_M:
-			if not past:
-				out = v
+			out = v
 			past = true
-			after += 1.0 / hz
-			if after >= AFTER_S:
-				break
+			break
 	_t.check(name + ("" if with_crane else "(without it) ") + "the ball comes out the far side", past)
 	if crane != null:
 		var off := rad_to_deg(out.angle_to(alone.out))
@@ -165,7 +170,10 @@ func _meet(hz: int, speed: float, place: String, case: String, alone: Dictionary
 		_t.check(name + "it keeps its line (%.0f degrees off the ride without it)" % off, past and off <= TURNS_DEG)
 		var blows := 1 if speed >= STRIKES_MPS and case != GAP else 0
 		var good: bool = blows == 1 and speed >= SURE_GOOD_MPS
-		_t.check(name + "%d blow in the pass (%d, %d of them good)" % [blows, _struck, crane.good_rams], _struck == blows and crane.good_rams <= blows and (not good or crane.good_rams == 1))
+		var counted: bool = _struck == blows and crane.good_rams <= blows and (not good or crane.good_rams == 1)
+		if speed < STRIKES_MPS:
+			counted = _struck <= 1 and _struck_mps >= RAM_MPS
+		_t.check(name + "one pass is one blow at most, and none under ram speed (%d, %d of them good)" % [_struck, crane.good_rams], counted)
 		crane.free()
 		_crane_node = null
 	return {"least": least, "out": out}
@@ -186,5 +194,7 @@ func _crane(at: Vector3, turn: float) -> Node3D:
 	return rogue
 
 
-func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
-	_struck += int(enemy == _crane_node)
+func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
+	if enemy == _crane_node:
+		_struck += 1
+		_struck_mps = minf(_struck_mps, force)
