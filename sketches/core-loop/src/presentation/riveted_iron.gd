@@ -13,7 +13,7 @@ const DENTS := preload("res://assets/textures/pbr/works_steel_dents.webp")
 
 enum Paint { TEAL, CREAM, ORANGE, IRON, PRIMER, YELLOW }
 enum Rivets { NONE, EDGE, ROWS, GRID }
-## What the steel's shader calls SHELL.
+## What the shaders of steel and concrete call SHELL.
 const SHELL := 4
 enum Scan { STAINED, LAYERS, BOARDS, CRACKED }
 
@@ -102,7 +102,8 @@ func tone(rivets: Rivets, paint: Paint, open := 1.0) -> Color:
 	return Color(_dice.randf(), rivets / 8.0, open * daylight, paint / 8.0)
 
 
-## The same plate on the outside of a channel, which OpenShell opens up.
+## The same plate on the outside of a channel, which OpenShell opens up. In concrete, the narrow side of a buttress,
+## which opens with the wall it stands on.
 static func shell(look: Color) -> Color:
 	return Color(look.r, look.g + SHELL / 8.0, look.b, look.a)
 
