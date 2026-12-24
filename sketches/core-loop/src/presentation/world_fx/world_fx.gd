@@ -42,6 +42,7 @@ var _camera: Node3D
 var _ball: Node3D
 var _bursts := {}
 var _next := {}
+var _voices := {}
 var _rank_wait := 0.0
 var _relay: Node3D
 var _relay_quarters := 0
@@ -95,6 +96,23 @@ func has_shallows() -> bool:
 static func fire(hook: String, at: Vector3, tint := Color.TRANSPARENT) -> void:
 	if is_instance_valid(current):
 		current.play(hook, at, tint)
+
+
+# Builds what `hook` needs, so that its first firing in a fight builds nothing.
+static func prepare(hook: String) -> void:
+	if is_instance_valid(current):
+		current._prepare(hook)
+
+
+func _prepare(hook: String) -> void:
+	for id in Specs.HOOKS[hook]["effects"]:
+		_pool(id)
+	if not _voices.has(hook) and WorldSound.stream(hook) != null:
+		_voices[hook] = range(BURST_POOL).map(func(_i: int) -> AudioStreamPlayer3D:
+			var spot := Node3D.new()
+			spot.name = "Voice_" + hook
+			add_child(spot)
+			return WorldSound.voice(hook, spot))
 
 
 func _enter_tree() -> void:
@@ -316,7 +334,12 @@ func _play_row(hook: String, row: Dictionary, at: Vector3, tint: Color, size: fl
 		p.restart()
 		p.emitting = true
 	if WorldSound.row(hook).get("play", "") == "once" and not resting:
-		WorldSound.one_shot(hook, self, at, linear_to_db(size))
+		if _voices.has(hook):
+			var p: AudioStreamPlayer3D = _voices[hook].pop_front()
+			_voices[hook].append(p)
+			WorldSound.strike(p, hook, at, linear_to_db(size))
+		else:
+			WorldSound.one_shot(hook, self, at, linear_to_db(size))
 
 
 func live_ceiling() -> int:
@@ -333,16 +356,21 @@ func _add(id: String) -> GPUParticles3D:
 	return p
 
 
-func _burst(id: String) -> GPUParticles3D:
+func _pool(id: String) -> Array:
 	if not _bursts.has(id):
 		var pool: Array[GPUParticles3D] = []
 		for i in BURST_POOL:
 			pool.append(_add(id))
 		_bursts[id] = pool
 		_next[id] = 0
+	return _bursts[id]
+
+
+func _burst(id: String) -> GPUParticles3D:
+	var pool := _pool(id)
 	var i: int = _next[id]
 	_next[id] = (i + 1) % BURST_POOL
-	return _bursts[id][i]
+	return pool[i]
 
 
 func _sync() -> void:

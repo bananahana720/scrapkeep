@@ -77,7 +77,7 @@ const ARENAS := {
 			"glow": Color("c8682c"), "energy": 0.96}},
 	# The last of the evening, low and warm: the fires, the ring and the glowing stone are the brightest things in it.
 	"great": {"name": "great", "sky": "dome", "background": Color("3a4468"),
-		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.08, "exposure": 1.10, "saturation": 1.20,
+		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.16, "horizon_fill": 0.24, "exposure": 1.10, "saturation": 1.20,
 		"fog": {"color": Color("2a2c42"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0},
 		"sun_color": Color("ffb27a"), "sun_energy": 0.95, "sun_rotation": Vector3(-20.0, 62.0, 0.0),
 		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"), "air": {}},
@@ -191,12 +191,12 @@ const LOOK_ROWS := {
 		"ground_color": SAND_BOUNCE, "saturation": 1.30,
 		"ambient": Color("4e6394"), "energy": 0.65, "fog_tint": Color("1f3152"), "fog_color": Color("24344f"),
 		"fill": 0.78, "fill_pitch": -15.0, "fill_color": Color("5a72a8"),
-		"grade": {"top": Color("0c1630"), "horizon": Color("24405e"), "recolor": 0.8, "highlight": 1.0,
-			"glow": Color("152436"), "energy": 0.35},
+		"grade": {"top": Color("16244a"), "horizon": Color("2c4a6c"), "recolor": 0.8, "highlight": 1.0,
+			"glow": Color("152436"), "energy": 0.8},
 		"floods": {"model": "res://assets/models/camp/camp_lamp_post.glb", "socket": "light_0", "scale": 1.5,
 			"card_m": 2.2, "fade_m": 450.0,
-			"at": [[76, -372, 89], [24, -320, 89], [-47, -265, 89], [158, -180, 270], [165, -240, 270], [180, -120, 270], [165, 40, 270],
-				[95, 99, 89], [162, 144, 270], [28, 170, 89], [203, 186, 270], [-207, 240, 89]],
+			"at": [[76, -372, 89], [24, -320, 89], [-47, -265, 89], [158, -180, 270], [165, -240, 270], [180, -120, 270], [165, 36, 270],
+				[95, 132, 89], [162, 144, 270], [28, 170, 89], [203, 186, 270], [-207, 240, 89]],
 			"lamps": {"color": Palette.SODIUM, "count": 6, "energy": 6.0, "range": 36.0, "attenuation": 0.9, "drop": 0.4, "every": 0.25},
 			"dam": {"at": [[-70.0, 118.0, 632.0], [0.0, 124.0, 632.0], [70.0, 118.0, 632.0]], "aim_z": 470.0,
 				"color": Palette.SODIUM, "energy": 4.0, "range": 260.0, "angle": 24.0}},
@@ -541,7 +541,8 @@ static func grade(look: Dictionary) -> Dictionary:
 	return {"shader_parameter/top_tint": spec.top, "shader_parameter/horizon_tint": spec.horizon,
 		"shader_parameter/recolor": spec.recolor, "shader_parameter/highlight": spec.highlight,
 		"shader_parameter/glow": spec.glow, "shader_parameter/sun_dir": toward_sun,
-		"shader_parameter/energy": spec.energy, "shader_parameter/away_lift": spec.get("away_lift", 0.0)}
+		"shader_parameter/energy": spec.energy, "shader_parameter/away_lift": spec.get("away_lift", 0.0),
+		"shader_parameter/own_sky": 1.0 if LOOK_ROWS.get(look.get("look_id", ""), {}).has("grade") else 0.0}
 
 
 static func sky_rows(look: Dictionary) -> Array:

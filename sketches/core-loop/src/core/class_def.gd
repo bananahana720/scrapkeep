@@ -150,7 +150,7 @@ static func all() -> Array[Resource]:
 
 static func by_id(wanted: String) -> Resource:
 	for def in all():
-		if def.id == wanted:
+		if String(def.id) == wanted:
 			return def
 	return null
 

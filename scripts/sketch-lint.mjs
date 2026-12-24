@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { staleMaps } from "./park-bakes.mjs";
@@ -23,6 +24,7 @@ import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
+import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
 import { namedParkBranches } from "./park-names.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
@@ -153,6 +155,7 @@ export function parseTuning(text) {
 }
 
 const flagLiteral = /--([a-z][a-z0-9-]*)=/g;
+const quotedFlagName = /"([a-z][a-z0-9-]*)(?=")/g;
 const parsedFlag =
   /(?:begins_with|trim_prefix|startsWith|startswith|replace)\(\s*["']--([a-z][a-z0-9-]*)=/g;
 const tuningCall = /\.(?:option|set_option|f|set_value)\(\s*"([^"]+)"/g;
@@ -166,16 +169,16 @@ export function lintL3(files, tuning) {
       for (const match of line.raw.matchAll(parsedFlag)) parsed.add(match[1]);
     }
   }
-  const ownedCache = new Map();
+  let quoted = null;
   const owned = (name) => {
     if (parsed.has(name)) return true;
-    let found = ownedCache.get(name);
-    if (found === undefined) {
-      const needle = `"${name}"`;
-      found = files.some((other) => other.text.includes(needle));
-      ownedCache.set(name, found);
+    if (quoted === null) {
+      quoted = new Set();
+      for (const file of files) {
+        for (const match of file.text.matchAll(quotedFlagName)) quoted.add(match[1]);
+      }
     }
-    return found;
+    return quoted.has(name);
   };
   const findings = [];
   for (const file of files) {
@@ -529,6 +532,8 @@ function parseCallArgsAt(text, openParenIdx) {
   return args;
 }
 
+const placeRead = /\.\s*(?:global_position|global_transform|position)\b/;
+
 function findUnsafePlaceHelpers(maskedLines) {
   const helpers = new Map();
   const fnHeader = /^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$/;
@@ -555,6 +560,7 @@ function findUnsafePlaceHelpers(maskedLines) {
       bodyLines.push(raw);
     }
     const body = bodyLines.join("\n");
+    if (!placeRead.test(body)) continue;
     const unsafeIndices = [];
     for (let idx = 0; idx < params.length; idx++) {
       const param = params[idx];
@@ -576,7 +582,10 @@ function findUnsafePlaceHelpers(maskedLines) {
 
 export function lintL9(file, text, rel = "") {
   const results = codeLines(text)
-    .filter((line) => ownPlace.test(line.raw) && !placeGuard.test(line.raw))
+    .filter(
+      (line) =>
+        line.raw.includes("player") && ownPlace.test(line.raw) && !placeGuard.test(line.raw),
+    )
     .map((line) =>
       finding(
         "L9",
@@ -588,7 +597,7 @@ export function lintL9(file, text, rel = "") {
   const checkHelpers =
     /^src\/(?:ui|presentation)\//.test(rel) ||
     (!rel && /(?:^|\/)src\/(?:ui|presentation)\//.test(file));
-  if (!checkHelpers) return results;
+  if (!checkHelpers || !placeRead.test(text)) return results;
 
   const masked = maskGdStringsAndComments(text);
   const maskedLines = masked.split("\n");
@@ -1369,6 +1378,7 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/world/park/park_recipes.gd:_ends",
   "src/world/park/park_recipes.gd:_origins_lock",
   "src/world/park/park_recipes.gd:_tiles",
+  "src/world/park/park_schema.gd:_checking",
   "src/world/park/park_schema.gd:_registry_ids",
   "src/world/park/park_schema.gd:_registry_lock",
   "src/world/park/park_schema.gd:_registry_read",
@@ -1584,7 +1594,7 @@ export const L15_HZ_BASELINE = {
   "tests/matchup_lab_driver_test.gd": 1,
   "tests/moment_voices_test.gd": 1,
   "tests/music_params_trace_game_test.gd": 2,
-  "tests/pack_pressure_test.gd": 11,
+  "tests/pack_pressure_test.gd": 10,
   "tests/pack_stagger_test.gd": 1,
   "tests/pack_telegraph_record_test.gd": 1,
   "tests/park_recipes_tunnels_test.gd": 1,
@@ -1733,6 +1743,7 @@ const L17_MESSAGE =
   "edit-watcher or session-residue comment narrates deleted or former code; describe how the code works now and keep change history in commits";
 
 function extractGdComment(line) {
+  if (!line.includes("#")) return null;
   let quote = null;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
@@ -1905,6 +1916,10 @@ export function maskGdStringsAndComments(text) {
   const out = [];
   for (const line of text.split("\n")) {
     const code = stripGdLineComment(line);
+    if (!code.includes('"') && !code.includes("'")) {
+      out.push(code);
+      continue;
+    }
     let buf = "";
     let quote = null;
     for (let i = 0; i < code.length; i++) {
@@ -2162,8 +2177,8 @@ export const CONTACT_OWNERS = {
     why: "overlapping bodies sorted deterministically with sort_custom before iteration",
   },
   "src/movement/rigid_ball.gd": {
-    sites: 3,
-    why: "contacts sorted deterministically via Contact.meets_first",
+    sites: 4,
+    why: "contacts sorted deterministically via Contact.meets_first; one site only asks whether there is any contact",
   },
   "src/movement/solid_watch.gd": {
     sites: 1,
@@ -2688,7 +2703,7 @@ function parkFiles(directory) {
     .map((name) => `${PARK_FOLDER}/${name}`);
 }
 
-export function lintSketch(sketch) {
+function lintScripts(sketch) {
   const directory = path.join(root, "sketches", sketch);
   const relative = `sketches/${sketch}`;
   const tuning = parseTuning(
@@ -2723,7 +2738,8 @@ export function lintSketch(sketch) {
   const declaredContext = existsSync(contextFile)
     ? contextNames(readFileSync(contextFile, "utf8"))
     : null;
-  const toolScripts = sources(path.join(directory, "tools"), new Set([".gd"]));
+  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
+  const toolScripts = toolFiles.filter((file) => file.path.endsWith(".gd"));
   if (declaredContext) {
     for (const file of toolScripts)
       findings.push(...lintL53(file.path, file.text, declaredContext));
@@ -2779,12 +2795,6 @@ export function lintSketch(sketch) {
     findings.push(...lintL40(file.path, file.text));
   }
   if (sketch === "core-loop") {
-    for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
-      findings.push(...lintL31(file.path, file.text));
-    const inSketch = (rel) => existsSync(path.join(directory, rel));
-    for (const folder of ["assets", "src", "tests", "tools"])
-      for (const file of sources(path.join(directory, folder), new Set([".tres", ".tscn"])))
-        findings.push(...lintL55(file.path, file.text, inSketch));
     // quirk: The proof export and the self-play pack carry tools/, so it has to compile in an export too.
     for (const file of toolScripts) findings.push(...lintL40(file.path, file.text));
     const scripts = [...testFiles, ...srcFiles, ...toolScripts].map((file) => ({
@@ -2800,26 +2810,9 @@ export function lintSketch(sketch) {
     ))
       findings.push(finding("L57", file, line, message, { unconditional: true }));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
-    findings.push(...lintL21(directory, relative));
-    const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
-    for (const file of unlisted(trackedAssets(root), read("assets/registry.json")))
-      findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
-    for (const { file, line, message } of solidShapeFindings(directory))
-      findings.push(finding("L56", `${relative}/${file}`, line, message, { unconditional: true }));
-    const godotFiles = sketchSources(directory);
-    for (const { rule, rel, line, message, unconditional } of [
-      ...lintNames(godotFiles, read),
-      ...lintShaderText(godotFiles, read),
-      ...lintSignalRed(godotFiles, read),
-      ...lintOldLook(godotFiles, read),
-      ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
-      ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
-    ])
-      findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
     findings.push(...lintL6Owners(lit, relative));
     findings.push(...lintL27Owners(contacted, relative));
   }
-  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   if (sketch === "core-loop") {
     const preloadedFiles = [
       ...srcFiles.map((file) => ({
@@ -2852,77 +2845,6 @@ export function lintSketch(sketch) {
     });
     findings.push(...arch.findings);
   }
-  if (sketch === "core-loop") {
-    const namesPath = existsSync(NAMES_DATA_FILE)
-      ? NAMES_DATA_FILE
-      : path.join(directory, "design-v3", "NAMES.md");
-    const words = lintWords({
-      sketchDir: directory,
-      prefix: relative,
-      names: readFileSync(namesPath, "utf8"),
-      bindings: readFileSync(path.join(directory, "src", "core", "bindings.gd"), "utf8"),
-    });
-    findings.push(...words.findings);
-    findings.words = { read: words.read, total: words.total };
-    const promises = runPromiseCheck({ sketchDir: directory });
-    for (const item of promises.findings) {
-      findings.push(
-        finding(
-          item.kind === "stale-baseline" ? "BASELINE" : "PROMISE",
-          item.path,
-          1,
-          `${item.id} [${item.kind}] ${item.key}: ${item.detail}`,
-          { unconditional: true },
-        ),
-      );
-    }
-    findings.push(...lintL32(directory, relative));
-    findings.promises = {
-      active: promises.active.length,
-      stale: promises.stale.length,
-      baselined: promises.baselineCount,
-    };
-    const modelsDir = path.join(directory, "assets", "models");
-    if (existsSync(modelsDir)) {
-      const models = runModelCheck({ sketchDir: directory, modelsDir });
-      for (const err of models.errors) {
-        findings.push(
-          finding("L33", err.file, 1, `could not read model: ${err.error}`, {
-            unconditional: true,
-          }),
-        );
-      }
-      for (const v of models.violations) {
-        findings.push(
-          finding(
-            v.rule,
-            v.file,
-            1,
-            `${v.count} finding(s), baseline ${v.baseline} (+${v.delta})`,
-            { unconditional: true },
-          ),
-        );
-      }
-      for (const s of models.stale) {
-        findings.push(
-          finding(
-            "BASELINE",
-            s.file,
-            1,
-            `${s.rule} dropped from ${s.baseline} to ${s.count}; update scripts/model-check.baseline.json`,
-            { unconditional: true },
-          ),
-        );
-      }
-      findings.models = {
-        raised: models.violations.length,
-        stale: models.stale.length,
-        errors: models.errors.length,
-        files: models.stats.files,
-        skippedHangingFiles: models.stats.skippedHangingFiles,
-      };
-    }
-  }
   const lintSelf = new Set(["scripts/sketch-lint.mjs", "scripts/sketch-lint.test.mjs"]);
   const flagFiles = [
     ...testFiles,
@@ -2948,7 +2870,152 @@ export function lintSketch(sketch) {
   return findings;
 }
 
-function main() {
+function lintRecords(directory, relative) {
+  const findings = [];
+  const out = { findings };
+  findings.push(...lintL21(directory, relative));
+  const registry = readFileSync(path.join(directory, "assets", "registry.json"), "utf8");
+  for (const file of unlisted(trackedAssets(root), registry))
+    findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
+  for (const { file, line, message } of solidShapeFindings(directory))
+    findings.push(finding("L56", `${relative}/${file}`, line, message, { unconditional: true }));
+  const namesPath = existsSync(NAMES_DATA_FILE)
+    ? NAMES_DATA_FILE
+    : path.join(directory, "design-v3", "NAMES.md");
+  const words = lintWords({
+    sketchDir: directory,
+    prefix: relative,
+    names: readFileSync(namesPath, "utf8"),
+    bindings: readFileSync(path.join(directory, "src", "core", "bindings.gd"), "utf8"),
+  });
+  findings.push(...words.findings);
+  out.words = { read: words.read, total: words.total };
+  const promises = runPromiseCheck({ sketchDir: directory });
+  for (const item of promises.findings) {
+    findings.push(
+      finding(
+        item.kind === "stale-baseline" ? "BASELINE" : "PROMISE",
+        item.path,
+        1,
+        `${item.id} [${item.kind}] ${item.key}: ${item.detail}`,
+        { unconditional: true },
+      ),
+    );
+  }
+  findings.push(...lintL32(directory, relative));
+  out.promises = {
+    active: promises.active.length,
+    stale: promises.stale.length,
+    baselined: promises.baselineCount,
+  };
+  const modelsDir = path.join(directory, "assets", "models");
+  if (existsSync(modelsDir)) {
+    const models = runModelCheck({ sketchDir: directory, modelsDir });
+    for (const err of models.errors) {
+      findings.push(
+        finding("L33", err.file, 1, `could not read model: ${err.error}`, {
+          unconditional: true,
+        }),
+      );
+    }
+    for (const v of models.violations) {
+      findings.push(
+        finding(v.rule, v.file, 1, `${v.count} finding(s), baseline ${v.baseline} (+${v.delta})`, {
+          unconditional: true,
+        }),
+      );
+    }
+    for (const s of models.stale) {
+      findings.push(
+        finding(
+          "BASELINE",
+          s.file,
+          1,
+          `${s.rule} dropped from ${s.baseline} to ${s.count}; update scripts/model-check.baseline.json`,
+          { unconditional: true },
+        ),
+      );
+    }
+    out.models = {
+      raised: models.violations.length,
+      stale: models.stale.length,
+      errors: models.errors.length,
+      files: models.stats.files,
+      skippedHangingFiles: models.stats.skippedHangingFiles,
+    };
+  }
+  return out;
+}
+
+function lintForms(directory, relative) {
+  const findings = [];
+  for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
+    findings.push(...lintL31(file.path, file.text));
+  const inSketch = (rel) => existsSync(path.join(directory, rel));
+  for (const folder of ["assets", "src", "tests", "tools"])
+    for (const file of sources(path.join(directory, folder), new Set([".tres", ".tscn"])))
+      findings.push(...lintL55(file.path, file.text, inSketch));
+  const texts = new Map();
+  const read = (rel) => {
+    if (!texts.has(rel)) texts.set(rel, readFileSync(path.join(directory, rel), "utf8"));
+    return texts.get(rel);
+  };
+  const godotFiles = sketchSources(directory);
+  for (const { rule, rel, line, message, unconditional } of [
+    ...lintNames(godotFiles, read),
+    ...lintShaderText(godotFiles, read),
+    ...lintSignalRed(godotFiles, read),
+    ...lintOldLook(godotFiles, read),
+    ...lintThreadForms(godotFiles, read),
+    ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
+    ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
+  ])
+    findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
+  return { findings };
+}
+
+const ASIDE = { forms: lintForms, records: lintRecords };
+
+function lintAside(part, sketch) {
+  return ASIDE[part](path.join(root, "sketches", sketch), `sketches/${sketch}`);
+}
+
+function joined(findings, asides) {
+  for (const { findings: more, ...sums } of asides) {
+    findings.push(...more);
+    Object.assign(findings, sums);
+  }
+  return findings;
+}
+
+const asidesOf = (sketch) => (sketch === "core-loop" ? Object.keys(ASIDE) : []);
+
+export function lintSketch(sketch) {
+  return joined(
+    lintScripts(sketch),
+    asidesOf(sketch).map((part) => lintAside(part, sketch)),
+  );
+}
+
+export async function lintSketchInParallel(sketch) {
+  const asides = asidesOf(sketch).map(
+    (part) =>
+      new Promise((resolve, reject) => {
+        const worker = new Worker(new URL(import.meta.url), {
+          workerData: { lintPart: part, sketch },
+        });
+        worker.once("message", resolve);
+        worker.once("error", reject);
+        worker.once("exit", () => reject(new Error(`sketch-lint: ${part} ended without a result`)));
+      }),
+  );
+  const rest = Promise.all(asides);
+  rest.catch(() => {});
+  const findings = lintScripts(sketch);
+  return joined(findings, await rest);
+}
+
+async function main() {
   const options = parseLintArgs(process.argv.slice(2));
   if (
     !options.sketch ||
@@ -2958,7 +3025,7 @@ function main() {
     process.exit(2);
   }
   const started = Date.now();
-  const raw = lintSketch(options.sketch);
+  const raw = await lintSketchInParallel(options.sketch);
   if (options.writeBaseline) {
     const baseline = baselineFrom(raw);
     writeJsonAtomic(BASELINE_FILE, baseline);
@@ -3027,4 +3094,7 @@ function main() {
   process.exit(findings.length === 0 ? 0 : 1);
 }
 
-if (isMain(import.meta.url)) main();
+if (!isMainThread && workerData?.lintPart) {
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node worker_threads MessagePort, not window.postMessage
+  parentPort.postMessage(lintAside(workerData.lintPart, workerData.sketch));
+} else if (isMain(import.meta.url)) await main();

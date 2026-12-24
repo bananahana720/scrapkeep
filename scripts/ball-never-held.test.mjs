@@ -20,7 +20,9 @@ function sources() {
 function rows(files) {
   const out = {};
   for (const file of Object.keys(files).filter((name) => /^combat\/roster\w*\.gd$/.test(name))) {
-    for (const [, kind, body] of files[file].matchAll(/^\t"(\w+)": (\{"faction"[\s\S]*?\}),?$/gm)) {
+    for (const [, kind, body] of files[file].matchAll(
+      /^\t"(\w+)": (\{[^{}\n]*"faction"[\s\S]*?\}),?$/gm,
+    )) {
       out[kind] = {
         world: Number(/"world": (\d+)/.exec(body)?.[1] ?? -1),
         holds: /"holds": true/.test(body),
@@ -62,8 +64,13 @@ test("a pull or a hold put back into a met machine is found", () => {
     /("mag_trapper": \{[^}]*"holds": )false/,
     "$1true",
   );
+  files["combat/roster_dig.gd"] = files["combat/roster_dig.gd"].replace(
+    /("pit_jaw": \{"stays"[^}]*"holds": )false/,
+    "$1true",
+  );
   const found = faults(files);
-  assert.equal(found.length, 3, found.join(", "));
+  assert.equal(found.length, 4, found.join(", "));
   assert.match(found.join(" "), /pit_jaw.*boom_tender|boom_tender.*pit_jaw/);
   assert.ok(found.includes("roster: mag_trapper holds"));
+  assert.ok(found.includes("roster: pit_jaw holds"));
 });
