@@ -478,7 +478,7 @@ func _boss() -> void:
 	_t.eq("a cue a second and a half late is gone", late, [])
 	director = _director([_row("beat", "boss_beat", "waking", {"needs": ["phase=3"]})])
 	director.notice("boss_cue", {"who": "waking", "what": "piece_off", "phase": 3})
-	_t.eq("a cue may use a line that needs nothing but the phase", _play(director, 0.1, fight), ["beat"])
+	_t.eq("a cue takes none of the phase's own lines", _play(director, 0.1, fight), [])
 
 
 # A park's first seconds: its gate has spoken, and the crew just passed goes before the opening.

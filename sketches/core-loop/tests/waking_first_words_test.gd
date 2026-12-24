@@ -11,7 +11,8 @@ const T := preload("res://tests/support/t.gd")
 # The Waking's first words are heard at the start of its fight: after the ball stands on the floor, soon after, and over
 # no warning mark. Three fresh starts with nothing pressed, and one where the ball is thrown at the machine at once.
 #
-# A line still waiting when its phase ends, or when the fight is over, is never said.
+# A later phase's words start with the change, over blows, air and warnings, and end whatever was being said. With no quiet instant at all the first words
+# speak anyway. A line still waiting when its phase ends, or when the fight is over, is never said.
 #
 # Evidence limit: the arena is entered as a launch enters it, out of a stage already played. The attacking ball is put on
 # its way, not steered. Headless.
@@ -21,6 +22,8 @@ const WORDS := "waking.boss_beat.10"
 const SOON_S := 12.0
 const WAIT_S := 30.0
 const HELD_S := 6.0
+const PRESSED_S := 8.0
+const TURN_S := 1.0
 
 var _t := T.new("waking_first_words_test")
 
@@ -33,7 +36,9 @@ func _run() -> void:
 	for start in 3:
 		await _start("start %d, nothing pressed" % (start + 1), false)
 	await _start("an attack at once", true)
+	await _never_quiet()
 	await _next_phase()
+	await _turn()
 	await _fight_over()
 	quit(_t.verdict())
 
@@ -109,8 +114,6 @@ func _next_phase() -> void:
 	await _wait(game, 1.0)
 	_t.check("the first phase's words are waiting", director.is_waiting("boss_beat"))
 	mod.jump_to_phase(2)
-	# Its attacks are stopped: under a rain of blows a standing ball hears nothing at all.
-	mod.process_mode = Node.PROCESS_MODE_DISABLED
 	await _wait(game, WAIT_S)
 	_t.check("after the second phase began only its own words come",
 		not said.is_empty() and said.all(func(needs): return "phase=2" in needs), str(said))
@@ -118,6 +121,64 @@ func _next_phase() -> void:
 	_t.check("a reaction is waiting", director.is_waiting("boss_cue"))
 	mod.jump_to_phase(3)
 	_t.check("it does not cross into the next phase", not director.is_waiting("boss_cue"))
+	game.free()
+	await physics_frame
+
+
+# Seconds until a boss's line starts, or -1, the ball hit twice a second all the while so that no
+# quiet instant comes. Counted from the first tick on which `from` is true.
+func _under_blows(game, from: Callable, longest: float) -> float:
+	var picked := [false]
+	var heard := func(_id: String, moment: String):
+		if moment == "boss_beat":
+			picked[0] = true
+	game.ctx.lines.director.picked.connect(heard)
+	var rate := Engine.physics_ticks_per_second
+	var began := -1
+	var after := -1.0
+	for tick in int(longest * rate):
+		game.run.hp = game.run.max_hp
+		if tick % (rate / 2) == 0:
+			game.ctx.events.player_hit.emit(1.0, "test")
+		await physics_frame
+		if began < 0 and from.call():
+			began = tick
+		if picked[0]:
+			after = float(tick - began) / rate if began >= 0 else -1.0
+			break
+	game.ctx.lines.director.picked.disconnect(heard)
+	return after
+
+
+func _never_quiet() -> void:
+	var game = await _at_the_arena()
+	game.flow.enter_boss(Vector3.ZERO)
+	var after := await _under_blows(game, func(): return game.player.state.grounded, WAIT_S)
+	_t.check("with no quiet instant the first words still come, %d s after the ball stood" % int(PRESSED_S),
+		after >= PRESSED_S - 0.5 and after <= PRESSED_S + 4.0, "%.1f s" % after)
+	game.free()
+	await physics_frame
+
+
+func _turn() -> void:
+	var game = await _at_the_arena()
+	game.flow.enter_boss(Vector3.ZERO)
+	var mod = Harness.module(game, WORLD)
+	await _wait(game, WAIT_S)
+	var said := _needs_of_said(game)
+	mod.jump_to_phase(2)
+	var after := await _under_blows(game, func(): return true, WAIT_S)
+	_t.check("the second phase's words start with the change, under blows", after >= 0.0 and after <= TURN_S,
+		"%.1f s: %s" % [after, said])
+	said.clear()
+	mod.jump_to_phase(3)
+	after = await _under_blows(game, func(): return true, WAIT_S)
+	_t.check("a turn that comes while the last one is still speaking takes the voice", after >= 0.0 and after <= TURN_S
+		and not said.is_empty() and "phase=3" in said[0], "%.1f s: %s" % [after, said])
+	said.clear()
+	game.ctx.events.moment_seen.emit("boss_cue", {"who": "waking", "what": "hit_big"})
+	await _wait(game, 3.0)
+	_t.check("a reaction takes none of the phase's lines", said.is_empty(), str(said))
 	game.free()
 	await physics_frame
 
