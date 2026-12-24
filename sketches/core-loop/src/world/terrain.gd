@@ -30,6 +30,12 @@ const FREE_RUN_STEPS := 4
 const FREE_RUN_STEP_M := 2.5
 const FREE_RUN_SLOPE := 0.5
 const FREE_RUN_LIFT_M := 1.6
+# How far a ball's height may be off that of a ball on level ground: on a slope of 50 degrees it lies this much higher.
+const ON_GROUND_M := 0.6
+# World and enemy bodies.
+const BALL_MEETS := 1 | 4
+# The tallest body a lost ball could be set down inside of.
+const SHELL_M := 12.0
 const PARK_FILES := ["res://src/world/park/%s.json", "res://assets/park/%s_stage1.json"]
 const MAPS := {"spillway": Spillway, "gorge": Gorge, "reach": Reach, "dig": Dig, "highdraft": Highdraft, "dig_deep": DigDeep, "highdraft_crown": HighdraftCrown}
 
@@ -1065,8 +1071,35 @@ func _safe_ground():
 		var m = map()
 		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])
 		if graph != null:
-			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run, BackPlaces.of(m.park["map"]))
+			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run, BackPlaces.of(m.park["map"]), on_ground, has_room)
 	return _safe
+
+
+# Whether a ball lies on the ground that `drop_point` gives for its x and z, and not on a body that stands there.
+func on_ground(ball: Vector3) -> bool:
+	return absf(ball.y - Tuning.RADIUS - height(ball.x, ball.z)) <= ON_GROUND_M
+
+
+# Whether a ball fits at the drop point there. A ball wholly inside a hollow body touches nothing, but the first face
+# over it is then one seen from behind.
+func has_room(at: Vector2) -> bool:
+	var from := drop_point(at.x, at.y)
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS
+	query.shape = ball
+	query.collision_mask = BALL_MEETS
+	query.transform = Transform3D(Basis.IDENTITY, from)
+	var space := _parent.get_world_3d().direct_space_state
+	if not space.intersect_shape(query, 1).is_empty():
+		return false
+	var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * SHELL_M, BALL_MEETS)
+	var first := space.intersect_ray(up)
+	if first.is_empty():
+		return true
+	up.hit_back_faces = false
+	var front := space.intersect_ray(up)
+	return not front.is_empty() and front["position"].y <= first["position"].y + 0.01
 
 
 # Whether a ball can roll off from here: no step, wall or rock in the first metres of that way.

@@ -4,6 +4,7 @@ extends RefCounted
 # is kept: where it stood while the park's graph was open there, led on to the landmark and had open nodes and no drop all
 # round, and from where it was still rolling half a second later. On a road between rock and a drop, where no such ground
 # is, it is the named place (BackPlaces) the ball rolled past.
+# A few such places are kept. The ball goes to the newest where a ball has room now, for things rise in a park.
 # The ball comes back to that very spot with the speed it had when it left the ground, heading along its road, from a named
 # place along the way its row gives. Where a wall or a rock stands in that line it heads the way it rolled there.
 # Before the first good place that is the stage's start.
@@ -12,6 +13,7 @@ extends RefCounted
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 
 const LOOK_EVERY_S := 0.5
+const KEPT := 8
 const ROOM_M := 16.0
 # A ball further than this above or below a node does not stand on it.
 const LEVEL_M := 3.0
@@ -27,15 +29,12 @@ var _graph
 var _start := Vector2.ZERO
 var _start_way := Vector3.FORWARD
 var _free := Callable()
-var _node := -1
-var _at := Vector2.ZERO
-var _way := Vector3.FORWARD
+var _lies := Callable()
+var _room := Callable()
+# The newest last. `way` is how the ball rolled there, `named_way` what a named place gives, zero at any other.
+var _kept: Array[Dictionary] = []
 # A good place it has not yet rolled on from.
-var _next := -1
-var _next_at := Vector2.ZERO
-# The way a named place gives, zero at any other.
-var _named_way := Vector3.ZERO
-var _next_way := Vector3.ZERO
+var _next := {}
 var _named := []
 var _inside := Rect2()
 var _speed := 0.0
@@ -44,11 +43,15 @@ var _beyond_s := 0.0
 
 
 # `free` takes a place and a way, and says whether a ball can roll off along it. `named` are the park's BackPlaces.
-func _init(graph, inside: Rect2, start: Vector2, start_way: Vector3, free: Callable, named := []) -> void:
+# `lies` takes a ball and says whether it lies on the ground that a place's x and z lead back to, not on something above.
+# `room` takes a place and says whether a ball fits there now.
+func _init(graph, inside: Rect2, start: Vector2, start_way: Vector3, free: Callable, named := [], lies := _always, room := _always) -> void:
 	_graph = graph
 	_inside = inside
 	_start = start
 	_free = free
+	_lies = lies
+	_room = room
 	_start_way = Vector3(start_way.x, 0.0, start_way.z).normalized()
 	_named = named.filter(func(row: Dictionary) -> bool:
 		return good_by_rock(graph, inside, row["at"]))
@@ -64,25 +67,34 @@ func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> voi
 		return
 	_look_left = LOOK_EVERY_S
 	var rolling := _speed >= ROLLING
-	if _next >= 0 and rolling:
-		_node = _next
-		_at = _next_at
-		_way = Vector3(ball.x - _at.x, 0.0, ball.z - _at.y).normalized()
-		_named_way = _next_way
-	_next = -1
-	_next_way = Vector3.ZERO
+	if not _next.is_empty() and rolling:
+		_next["way"] = Vector3(ball.x - _next["at"].x, 0.0, ball.z - _next["at"].y).normalized()
+		_kept.append(_next)
+		if _kept.size() > KEPT:
+			_kept.pop_front()
+	_next = {}
 	var here := ParkGraph.lattice_index(ball.x, ball.z)
 	if not rolling or absf(_graph.py[here] - ball.y) > LEVEL_M:
 		return
-	if good(_graph, _inside, here):
-		_next = here
-		_next_at = Vector2(ball.x, ball.z)
+	if good(_graph, _inside, here) and _lies.call(ball):
+		_next = {"node": here, "at": Vector2(ball.x, ball.z), "named_way": Vector3.ZERO}
 		return
 	var row := _past(ball)
 	if not row.is_empty():
-		_next_at = row["at"]
-		_next = ParkGraph.lattice_index(_next_at.x, _next_at.y)
-		_next_way = Vector3(row["way"].x, 0.0, row["way"].y).normalized()
+		_next = {"node": ParkGraph.lattice_index(row["at"].x, row["at"].y), "at": row["at"],
+			"named_way": Vector3(row["way"].x, 0.0, row["way"].y).normalized()}
+
+
+static func _always(_what) -> bool:
+	return true
+
+
+# The newest place kept that has room, empty when there is none.
+func _back() -> Dictionary:
+	for i in range(_kept.size() - 1, -1, -1):
+		if _room.call(_kept[i]["at"]):
+			return _kept[i]
+	return {}
 
 
 # The nearest named place the ball rolls past, empty when there is none.
@@ -130,7 +142,7 @@ func came_back() -> void:
 
 
 func place() -> Vector2:
-	return _start if _node < 0 else _at
+	return _back().get("at", _start)
 
 
 func velocity() -> Vector3:
@@ -138,15 +150,16 @@ func velocity() -> Vector3:
 
 
 func _heading() -> Vector3:
-	if _node < 0:
+	var back := _back()
+	if back.is_empty():
 		return _start_way
-	if _named_way != Vector3.ZERO:
-		return _named_way
+	if back["named_way"] != Vector3.ZERO:
+		return back["named_way"]
 	for hops in [ROAD_HOPS, 1]:
-		var way := _road(_node, hops)
-		if way != Vector3.ZERO and _free.call(_at, way):
+		var way := _road(back["node"], hops)
+		if way != Vector3.ZERO and _free.call(back["at"], way):
 			return way
-	return _way
+	return back["way"]
 
 
 # The way a road leaves a node, a few nodes on so that it does not follow the grid's own corners.
