@@ -138,7 +138,11 @@ func _run() -> void:
 	var fall_on_ball = crew.knock_prop()
 	var hit := []
 	fall_on_ball.landed.connect(func(_crushed: Array, hit_ball: bool): hit.append(hit_ball))
-	await _seconds(1.4)
+	# The floor slopes here and nothing holds the ball, so it is put back under the roof shortly before the roof lands.
+	await _seconds(crew.ROOF_WARN - 0.3)
+	t.check("the roof has not landed yet", hit.is_empty())
+	game.player.reset_to(here)
+	await _seconds(0.7)
 	t.check("the roof hits a ball on the floor under it", hit == [true] and game.run.hp < hp, "hit %s, hp %.1f to %.1f" % [hit, hp, game.run.hp])
 	_clear()
 	await _frames(2)
