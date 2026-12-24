@@ -490,7 +490,7 @@ func pose(w, driver) -> void:
 		_core.position = _core.position.lerp(Vector3(_aim * Count.PITCH, 9.0, 15.5), sway)
 	_shake(c, get_physics_process_delta_time())
 	_look_for(w, get_physics_process_delta_time())
-	_light_ramp(move_toward(_ramp_lit, 0.0 if _awake > 0.0 else 1.0, get_physics_process_delta_time() * 2.0))
+	_light_ramp(move_toward(_ramp_lit, 0.0 if _awake > 0.0 and w.hp > 0.0 else 1.0, get_physics_process_delta_time() * 2.0))
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)

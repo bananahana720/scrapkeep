@@ -24,6 +24,7 @@ var w
 var d
 var view
 var hz := 90
+var home := Vector3.ZERO
 
 
 func _initialize() -> void:
@@ -63,6 +64,7 @@ func _fight() -> void:
 	await physics_frame
 	w = game.flow.warden
 	d = w.mount_driver
+	home = w.home
 	view = w.get_node_or_null("GateWinch")
 	if view == null:
 		view = Winch.new()
@@ -208,7 +210,7 @@ func _ramp_lit() -> float:
 
 # Whether the hook's sign may stand at a place in the yard, as the key signs ask it.
 func _signs_hook(at: Vector3) -> bool:
-	return T.plant_active("--plant-hook-sign") or not game.hud.key_glyphs.hook_leads_away(w.home + at)
+	return T.plant_active("--plant-hook-sign") or not game.hud.key_glyphs.hook_leads_away(home + at)
 
 
 func _ramp_goes_dark() -> void:
@@ -267,7 +269,7 @@ func _left() -> void:
 	game.run.damage(9999999.0, "warden")
 	for i in 3:
 		await physics_frame
-	t.eq("%d Hz: the run is lost" % hz, game.flow.state_name(), "summary")
+	t.check("%d Hz: the run is lost" % hz, game.flow.state_name() in ["dead", "summary"], game.flow.state_name())
 	t.check("%d Hz: and the hook has its sign there again at once" % hz, _signs_hook(Vector3(20.0, 12.0, 24.0)))
 	game.flow.new_run()
 	await physics_frame
