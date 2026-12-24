@@ -1,0 +1,30 @@
+# part-5370094860, 329 s in all
+## 5370094860-enemy_mind_test | exit 0 | 63 s | 36 script errors
+     36 SCRIPT ERROR: Cannot call method 'has_method' on a null value.
+      1 enemy_mind_test: PASS
+## 5370094860-enemy_prop_crew_test | exit 0 | 58 s | 0 script errors
+      1 enemy_prop_crew_test: PASS (18 checks)
+## 5370094860-enemy_ground_contact_test | exit 1 | 83 s | 0 script errors
+      1 [hooker stands on the slope] hooker on the slope: sinks 0.00 m, floats 0.52 m -> FAIL
+      1 [hooker stands on the flat] hooker on the flat: sinks 0.65 m, floats 0.10 m -> FAIL
+      1 [mag_trapper stands on the slope] mag_trapper on the slope: sinks 0.00 m, floats 0.38 m -> FAIL
+      1 enemy_ground_contact_test: FAIL (3 of 21 checks)
+## 5370094860-pack_telegraph_record_test | exit 1 | 89 s | 0 script errors
+      1 [mag_trapper recovery lasts the shared value] measured 0.000 s, RECOVERY 0.75 s, within one tick -> FAIL
+      1 [mag_trapper stands still and starts nothing in recovery] drift 0.000 m (at most 0.25), warned inside false -> FAIL
+      1 [ramp_flipper recovery lasts the shared value] measured 1.211 s, RECOVERY 0.75 s, within one tick -> FAIL
+      1 [boom_tender recovery measured] no recover in 1500 frames -> FAIL
+      1 [pit_jaw stands still and starts nothing in recovery] drift 5.400 m (at most 0.25), warned inside false -> FAIL
+      1 [line_cutter pre-shoot is its warn] record 0.75, warn_seconds 0.90 -> FAIL
+      1 [kite_drone pre-shoot is its warn] record 0.80, warn_seconds 0.90 -> FAIL
+      1 [splitter_pod recovery measured] no recover in 1500 frames -> FAIL
+      1 pack_telegraph_record_test: FAIL (8 of 272 checks)
+## 5370094860-attack_facts_enemy_test | exit 1 | 67 s | 1 script errors
+      1 [chaser0_phases] phases ["windup", "strike", "cancelled"] -> FAIL
+      1 [chaser1_phases] phases ["windup"] -> FAIL
+      1 [overlap] 1 attacks open at once -> FAIL
+      1 SCRIPT ERROR: Out of bounds get index '1' (on base: 'Array')
+      1 [timeline] attack timing and lane geometry match base (md5 a45ccb1e9d12f5a0edbebd6875fbc245) -> FAIL
+      1 attack_facts_enemy_test: FAIL (4)
+## 5370094860-enemy_body_push_test | this part does not have the test
+## 5370094860-harpoon_break_test | this part does not have the test
