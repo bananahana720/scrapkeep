@@ -46,8 +46,7 @@ const ROAD_M := 40.0
 const ROAD_FLAT := PI / 2.0
 const ROAD_UP := 1.29
 const TOPPLE_S := 0.9
-# The crack is this high, and the foot that gives way this high.
-const CRACK_M := 330.0
+# The foot that gives way is this high.
 const FOOT_HIGH_M := 38.0
 const HELP_S := 20.0
 # Before the first delivery the help comes sooner.
@@ -61,8 +60,6 @@ const SINK := Color("fff3a6")
 const COLD := Color("637485")
 
 var active := false
-# What stands where the foot of the spire hides it, and would bar the lane once the foot is gone.
-var inside_foot: Node3D
 var pull_beside_m := PULL_BESIDE_M
 var source := Vector3.INF
 var destination := Vector3.INF
@@ -393,6 +390,7 @@ func _after_hit() -> void:
 		return
 	if _hand.chunks_left() == 2:
 		_split = true
+		_rig.split()
 		fracture.emit(_center)
 		_open_gap()
 		_flash()
@@ -479,11 +477,8 @@ func _open_gap() -> void:
 		var foot := _spire_piece("foot")
 		_let_through(_rows.landmark)
 		_retire(foot if foot != null else _rows.landmark)
-		_rig.cut_crack(FOOT_HIGH_M / CRACK_M)
-		for half in ["left", "right"]:
-			_shorten(_spire_piece(half))
-		if is_instance_valid(inside_foot):
-			_retire(inside_foot)
+		for part in ["left", "right", "crack"]:
+			_shorten(_spire_piece(part))
 		var stones := _spire_piece("detail2")
 		if stones != null:
 			_retire(stones)
@@ -506,7 +501,7 @@ func _open_gap() -> void:
 			stone.position.x = -side * ROAD_RIM_M * 0.5
 
 
-# The rods that ran down over the foot end where the foot has gone.
+# The rods and the crack that ran down over the foot end where the foot has gone.
 func _shorten(half: Node3D) -> void:
 	if not half is MeshInstance3D:
 		return
@@ -658,12 +653,11 @@ func restore() -> void:
 			row.piece.global_transform = row.stood
 	_tipping.clear()
 	_hollow.clear()
+	if is_instance_valid(_rig):
+		_rig.chill()
 	for piece in _hidden:
 		if is_instance_valid(piece):
 			piece.show()
-	var crack := _spire_piece("crack") as MeshInstance3D
-	if crack != null:
-		crack.material_override = null
 	for half: MeshInstance3D in _whole:
 		half.mesh = _whole[half]
 	_whole.clear()
@@ -679,4 +673,6 @@ func restore() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_rig):
+		_rig.chill()
 	Rig.strip(self)

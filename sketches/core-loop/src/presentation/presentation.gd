@@ -311,6 +311,11 @@ func setup(ctx_ref, staged := false) -> void:
 		PipeLook.dress(works, works.plan()[0], works.plan()[1])
 
 
+# A room with a light of its own stands in the park.
+func has_lit_room() -> bool:
+	return not get_tree().get_nodes_in_group(PipeLook.ROOM_GROUP).is_empty()
+
+
 # A card for this part is up or in line, so nothing else needs to name it.
 func has_find_card(part_id: String) -> bool:
 	return ceremony != null and ceremony.has_card(part_id) or banner.has_queued(RewardCeremony.FIND_CARD + part_id)

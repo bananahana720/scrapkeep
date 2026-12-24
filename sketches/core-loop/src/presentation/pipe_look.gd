@@ -58,6 +58,8 @@ const SHARDS := 34
 const MISSING := 0.07
 const FLOOR_M := 3.0
 const MODELS := "res://assets/models/world_one/"
+## The light of a room is in it, so the first start can tell that one stands.
+const ROOM_GROUP := &"room_light"
 ## What the walls of the hall throw back at each other, in place of the open sky.
 const HALL_AMBIENT := Color(0.40, 0.36, 0.31)
 const HALL_AMBIENT_ENERGY := 1.0
@@ -215,6 +217,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 ## Keeps the light of the sky out of the room, for the ball and the enemies in it too.
 static func _indoors(hall: AABB) -> ReflectionProbe:
 	var probe := ReflectionProbe.new()
+	probe.add_to_group(ROOM_GROUP)
 	probe.interior = true
 	probe.box_projection = true
 	probe.size = hall.size
@@ -827,7 +830,7 @@ func _side_wall(walls: Iron, a: PipeSweep.Frame, b: PipeSweep.Frame, side: float
 				var foot: Vector3 = corner[0]
 				var lip: Vector3 = corner[1]
 				if lip.y - floor_y > 0.1:
-					walls.flat(foot, lip - foot, out * float(part[2]), corner[2], walls.pour(Iron.Scan.BOARDS, 0.8))
+					walls.flat(foot, lip - foot, out * float(part[2]), corner[2], Iron.shell(walls.pour(Iron.Scan.BOARDS, 0.8)))
 
 
 ## A wall or a roof of the building, told apart by the side it is thinnest on.
