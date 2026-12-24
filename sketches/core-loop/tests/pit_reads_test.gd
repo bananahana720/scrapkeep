@@ -249,6 +249,16 @@ func _crew_keeps_off(hz: int) -> void:
 				for drone in perch.alive():
 					near = minf(near, Vector2(drone.global_position.x - rig.global_position.x, drone.global_position.z - rig.global_position.z).length())
 	t.check("the small machines keep off while the harpoon can take the big one, at %d Hz" % hz, near >= 20.0 and near < INF, "%.1f m from the middle" % near)
+	# A step in the ground under a drone does not fire it upwards into a ball.
+	var fastest := 0.0
+	for drone in pit.perches[0].alive():
+		drone.global_position.y -= 2.0
+	for i in roundi(0.2 * hz):
+		player.reset_to(at)
+		await physics_frame
+		for drone in pit.perches[0].alive():
+			fastest = maxf(fastest, drone.velocity.y)
+	t.check("a step in the ground lifts them and does not fire them, at %d Hz" % hz, fastest > 5.0 and fastest <= 45.0, "%.0f m/s" % fastest)
 	t.check("and have no hold on a skip yet, at %d Hz" % hz, not pit.guarded(0) and not pit.guarded(1))
 
 
