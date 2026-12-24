@@ -1586,7 +1586,10 @@ func take_up_now(doc: Dictionary) -> bool:
 	var ran := run_time
 	var totals := tallies()
 	var met := _seen_wardens
+	# Drawn on the way in and already standing. The saved list leaves out what is drawn again each time.
+	var drawn := pocket_draw_cache
 	from_entrance_doc(doc.run)
+	pocket_draw_cache = drawn
 	_snapshot = entrance
 	_stage_starts = starts
 	cleared = false
