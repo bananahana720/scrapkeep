@@ -2,6 +2,7 @@ extends MeshInstance3D
 
 # The warning lamp of a rogue, the same for all of them: clear dark glass at rest, plain signal red from the first of the
 # mark until the blow is over. It stands over everything else on its machine and is seen from every side.
+const Palette := preload("res://src/core/palette.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const GLASS := preload("res://assets/shaders/beacon_glass.gdshader")
@@ -28,7 +29,8 @@ static func fit(row: Dictionary) -> MeshInstance3D:
 	glass.set_shader_parameter("bulb", row.bulb)
 	glass.set_shader_parameter("foot", row.foot)
 	for i in lamp.mesh.get_surface_count():
-		lamp.set_surface_override_material(i, glass if lamp.mesh.surface_get_material(i).resource_name == "lamp_glass" else WornPaint.material())
+		# Nobody but the lamp holds its glass, so it has to last until the lamp is gone.
+		Palette.override_surface(lamp, i, glass if lamp.mesh.surface_get_material(i).resource_name == "lamp_glass" else WornPaint.material())
 	HordeSkin.set_rest_shape(lamp, _from_afar.bind(lamp.mesh))
 	return lamp
 
