@@ -15,8 +15,6 @@ uniform float rough;
 uniform float metal;
 uniform float relief;
 uniform bool vertex_paint;
-// The mesh's own colours are screen colours and have to be made linear first.
-uniform bool vertex_srgb;
 uniform bool triplanar;
 uniform bool double_sided;
 uniform bool unlit;
@@ -40,10 +38,6 @@ void vertex() {
 	}
 }
 
-vec3 mesh_tone(vec3 tone) {
-	return vertex_srgb ? mix(pow((tone + 0.055) / 1.055, vec3(2.4)), tone / 12.92, lessThan(tone, vec3(0.04045))) : tone;
-}
-
 vec3 sample_paint(sampler2D tex, vec2 uv) {
 	if (!triplanar) { return texture(tex, uv).rgb; }
 	return texture(tex, point.xy).rgb * weights.z + texture(tex, point.xz).rgb * weights.y
@@ -54,7 +48,7 @@ void fragment() {
 	if (!IN_SHADOW_PASS && (length(VERTEX) < clear_m || (!FRONT_FACING && !double_sided) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	if (!IN_SHADOW_PASS && rout_fade > 0.0 && fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) < rout_fade) { discard; }
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	vec3 base = paint.rgb * sample_paint(pigment, UV) * (vertex_paint ? mesh_tone(COLOR.rgb) : vec3(1.0));
+	vec3 base = paint.rgb * sample_paint(pigment, UV) * (vertex_paint ? COLOR.rgb : vec3(1.0));
 	ALBEDO = unlit ? vec3(0.0) : base;
 	EMISSION = unlit ? base : glow * energy;
 	ROUGHNESS = rough * sample_paint(grain, UV).r;
