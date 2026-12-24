@@ -767,19 +767,21 @@ static func guard_state(was: String, posture: float, staggered: bool) -> String:
 	return "closed"
 
 
-func follow_guard(posture: float, staggered: bool, landed: bool) -> int:
+# from: the drop waits until this frame and then for an even part of a bar, per_bar of them to one.
+func follow_guard(posture: float, staggered: bool, landed: bool, from := -1, per_bar := 2) -> int:
 	if mode != "warden":
 		return -1
 	var state := guard_state(warden_state, posture, staggered)
 	if landed:
 		warden_state = state
-		return drop_now()
+		return drop_now(from, per_bar)
 	if state != warden_state:
 		set_warden_state(state)
 	return -1
 
 
-func drop_now() -> int:
+# With a from the band is silent up to the drop: no fill leads into it.
+func drop_now(from := -1, per_bar := 2) -> int:
 	if flat or mode in ["off", "menu"] or (mode == "piece" and not piece_after_drop and section in ["break", "return", "home"]):
 		return -1
 	if mode == "piece" and pending.get("section", "") == "break":
@@ -787,14 +789,16 @@ func drop_now() -> int:
 	if mode == "level":
 		mode = "warden"
 	_cancel_pending()
-	var at := next_beat(clock + maxi(GAP_RAMP, _ramp_frames(float(manifest.get("join_ms", 10.0)))))
+	var least := clock + maxi(GAP_RAMP, _ramp_frames(float(manifest.get("join_ms", 10.0))))
+	var at := next_beat(least) if from < 0 else next_part(per_bar, maxi(least, from))
 	for v: Voice in voices:
 		_ramp_to(v, 0.0, GAP_RAMP)
 		fading.append(v)
 	voices.clear()
 	_end_ring(GAP_RAMP)
 	events_log.append(["gap", clock, section])
-	_open_fill(at)
+	if from < 0:
+		_open_fill(at)
 	_schedule("drop", at)
 	return at
 
@@ -857,6 +861,12 @@ func next_beat(from := -1) -> int:
 
 func next_bar(from := -1) -> int:
 	return _next(true, from)
+
+
+func next_part(per_bar: int, from := -1) -> int:
+	var part := maxi(grid_bar / maxi(per_bar, 1), 1)
+	var bar := next_bar(from)
+	return bar - (bar - maxi(clock, from)) / part * part
 
 
 # Before its first section begins, a band reads its grid from that section's start; it has no

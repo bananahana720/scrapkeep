@@ -1,0 +1,139 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Ace := preload("res://src/presentation/ace_sequencer.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
+const WardenMusic := preload("res://src/presentation/warden_music.gd")
+const T := preload("res://tests/support/t.gd")
+const AceStub := preload("res://tests/support/ace_stub.gd")
+
+# A hard blow of the ball that takes a phase off a Warden stands alone: the band is silent and its drop comes on the
+# first half bar 0.6 s or more after it (warden_music.gd PHASE_RETURN). A soft blow has its drop on the next beat, and
+# the blow that beats the Warden leaves the break and the reward where every other end has them. The real Game, with a
+# stand-in for the Warden and its blows told over the game's own events.
+
+class Guard extends Node3D:
+	var chunks := 4
+
+	func chunks_left() -> int:
+		return chunks
+
+
+var t := T.new("warden_hard_blow_test")
+var _game
+var _audio
+var _band
+var _guard: Guard
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
+		AceStub.install()
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	_game.ctx.calm = true
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.player.set_frozen(true)
+	_audio = _game.presentation.audio
+	_audio.bake_now()
+	_audio.set_process(false)
+	_audio.advance_music(4096)
+	_band = _audio.ace
+	_band.start_level(_band.clock, true)
+	if t.check("the recorded band plays the fight", _audio.ace_playing() and _band.mode == "warden", _band.mode):
+		for ninth in 9:
+			_phase(ninth, true)
+		_phase(3, false)
+		_last()
+	_game.flow.warden = null
+	if is_instance_valid(_guard):
+		_guard.free()
+	_game.queue_free()
+	await process_frame
+	quit(t.verdict())
+
+
+# A fresh Warden in its stagger, and the band at a place in its bar.
+func _staggered(chunks: int, into: int) -> void:
+	if is_instance_valid(_guard):
+		_guard.free()
+	_guard = Guard.new()
+	_guard.chunks = chunks
+	root.add_child(_guard)
+	_game.flow.warden = _guard
+	_audio.advance_music(_band.grid_bar * 6)
+	_tell(100.0, true)
+	_audio.advance_music(_band.grid_bar)
+	_audio.advance_music(_band.next_bar() - _band.clock + into)
+	_audio.clock += 1.0
+	_audio.cue_log.clear()
+
+
+func _tell(posture: float, staggered: bool) -> void:
+	_game.events.posture_changed.emit(_guard, posture, staggered)
+
+
+# The ball's blow takes one piece, and the stagger ends with it.
+func _blow(force: float) -> void:
+	_game.events.enemy_struck.emit(_guard, "ram", force)
+	_guard.chunks -= 1
+	_tell(0.0, false)
+
+
+func _places(kind: String) -> Array:
+	return _audio.cue_log.filter(func(cue): return cue[0] == kind).map(func(cue): return int(cue[3]))
+
+
+func _sounding() -> float:
+	var sum := 0.0
+	for v in _band.voices + _band.fading:
+		sum += v.effective_gain
+	return sum
+
+
+func _phase(ninth: int, hard: bool) -> void:
+	_staggered(4, _band.grid_bar * ninth / 9)
+	var blow: int = _band.clock
+	var origin: int = _band.origin
+	_blow(MixRows.HARD_BLOW_FORCE + (0.0 if hard else -1.0))
+	var places := _places("warden_form")
+	if not t.eq("the blow lands one drop", places.size(), 1):
+		return
+	var wait: int = places[0] - blow
+	if not hard:
+		t.check("a soft blow has its drop on the next beat", wait > 0 and wait <= _band.grid_beat * 1.1, "%.2f s" % (float(wait) / Harmony.RATE))
+		return
+	var part: int = _band.grid_bar / int(WardenMusic.PHASE_RETURN["per_bar"])
+	var least := int(float(WardenMusic.PHASE_RETURN["wait_s"]) * Harmony.RATE)
+	var name := "a hard blow %d ninths into the bar" % ninth
+	t.check(name + ": the drop is on the first half bar after the wait", wait >= least and wait < least + part and posmod(places[0] - origin, part) == 0,
+		"%.2f s, off by %d" % [float(wait) / Harmony.RATE, posmod(places[0] - origin, part)])
+	_audio.advance_music(Ace.GAP_RAMP * 2)
+	var loudest := 0.0
+	while _band.clock < places[0] - 1024:
+		loudest = maxf(loudest, _sounding())
+		_audio.advance_music(512)
+	t.check(name + ": silence until then", loudest == 0.0 and _band.section != "drop", "%.3f %s" % [loudest, _band.section])
+	_audio.advance_music(places[0] - _band.clock + 2048)
+	t.check(name + ": the drop starts whole, on its own first beat", _band.section == "drop" and _sounding() > 0.5 and _band.origin == places[0], "%s %.2f" % [_band.section, _sounding()])
+
+
+# One beat before a bar: the break has that bar, sooner than the wait would let it.
+func _last() -> void:
+	_staggered(1, _band.grid_bar - _band.grid_beat)
+	var bar: int = _band.next_bar()
+	_blow(MixRows.HARD_BLOW_FORCE * 2.0)
+	t.eq("the blow that beats the Warden lands no drop", _places("warden_form"), [])
+	_game.events.beacon_unsealed.emit(1)
+	_audio.advance_music(1)
+	t.eq("its break has the next bar, not the wait", [_band.pending.get("section", ""), _band.pending.get("at", -1)], ["break", bar])
+	var reward := _places("beacon_unsealed")
+	t.check("and its reward the next beat", reward.size() == 1 and reward[0] - _audio.engine.clock <= _band.grid_beat * 1.1, "%s at %d" % [reward, _audio.engine.clock])

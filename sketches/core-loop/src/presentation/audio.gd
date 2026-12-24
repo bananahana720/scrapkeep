@@ -18,6 +18,7 @@ const WarningQueue := preload("res://src/presentation/warning_queue.gd")
 const BossBreath := preload("res://src/presentation/boss_breath.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
+const WardenMusic := preload("res://src/presentation/warden_music.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Streak := preload("res://src/presentation/streak.gd")
@@ -3547,12 +3548,17 @@ func _in_fight() -> bool:
 	return mix_state() in MixRows.FIGHT_STATES
 
 
+# Whether a hard blow of the ball has just landed, so what is told now is its work.
+func by_hard_blow() -> bool:
+	return clock - _hard_blow_at <= MixRows.HARD_BLOW_S
+
+
 # One place in every half beat for all small sounds, and none at the start of a warning.
 func _has_place(part: Dictionary) -> bool:
 	if part.get("silent", false):
 		return false
 	if part.get("hard", false):
-		return clock - _hard_blow_at <= MixRows.HARD_BLOW_S
+		return by_hard_blow()
 	if not part.get("share", false):
 		return true
 	if clock - _warned_at < MixRows.WARNING_FREE_S or clock - _small_at < float(grid_unit(2)) / Harmony.RATE:
@@ -6601,7 +6607,9 @@ func _follow_warden_form(posture: float, staggered: bool, landed: bool) -> void:
 	_warden_staggered = staggered
 	var ace_at := -1
 	if on_ace:
-		ace_at = ace.follow_guard(posture, staggered, landed)
+		var after: Dictionary = WardenMusic.PHASE_RETURN
+		var from := _heard_sample(ace.clock) + int(float(after["wait_s"]) * Harmony.RATE) if landed and by_hard_blow() else -1
+		ace_at = ace.follow_guard(posture, staggered, landed, from, int(after["per_bar"]))
 		if ace_at >= 0:
 			_log_cue(["warden_form", "drop", "beat", ace_at, 1.0, 0.0])
 			_make_drop_room(ace_at)

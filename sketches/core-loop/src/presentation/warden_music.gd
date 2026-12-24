@@ -102,6 +102,10 @@ const ROWS := {
 	},
 }
 
+# A hard blow of the ball takes a phase off the Warden: it stands alone, the band is silent, and the drop
+# comes at the first even part of a bar this long after it. The blow that beats the Warden is not one of these.
+const PHASE_RETURN := {"wait_s": 0.6, "per_bar": 2}
+
 # A test's rows, in place of ROWS.
 static var stand_in := {}
 
