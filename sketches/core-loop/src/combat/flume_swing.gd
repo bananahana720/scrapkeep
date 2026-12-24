@@ -17,6 +17,8 @@ const WAITS := 0.99
 const HELP := 20.0
 const REVERSE := 2.8
 const CREST := 3.1
+# Without a wave the wheel is down again this long after it went up in the last round.
+const LONGEST_UP := 4.0
 # In the second round the wheel climbs this far, in this time, once the line turns the pump the right way.
 const CLIMB := 8.0
 const CLIMB_TIME := 1.0
@@ -27,6 +29,8 @@ var phase := 1
 var turn := 0.0
 var return_left := 0.0
 var _wait_for_ride := false
+# How long the wheel still waits at the top for a wave.
+var _patience := 0.0
 var _last_spin := 0.0
 var lift := 0.0
 var taut := false
@@ -68,14 +72,21 @@ func answer_height() -> float:
 func advance() -> void:
 	phase += 1
 	turn = -_last_spin if phase == 2 else 0.0
-	return_left = REVERSE if phase == 2 else CREST
-	_wait_for_ride = phase == 3
+	return_left = REVERSE
+	if phase == 3:
+		_throw_up()
 	help_left = 0.0
 	lift = 0.0
 	_wait = 0.0
 	_extra = 0.0
 	_offered = false
 	_clear_line()
+
+
+func _throw_up() -> void:
+	return_left = CREST
+	_wait_for_ride = true
+	_patience = LONGEST_UP - CREST
 
 
 func _clear_line() -> void:
@@ -114,8 +125,7 @@ func unproven() -> bool:
 	return phase < 3 and not _offered
 
 
-# The first crest brings the handle down. Miss it and the next
-# pulse returns it anyway, even for a rider who stayed on the floor.
+# A wave brings the wheel down at once. Whoever misses it gets the wheel back at LONGEST_UP.
 func catch_crest() -> void:
 	_wait_for_ride = false
 
@@ -128,6 +138,9 @@ func winds(spin: float) -> bool:
 # `placed` says the horn stands ahead of the ball, `rammed` that the ball has just run into a closed cap.
 func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: float, released: bool, placed := true,
 		rammed := false) -> Beat:
+	if _wait_for_ride and return_left <= CREST * 0.5:
+		_patience -= dt
+		_wait_for_ride = _patience > 0.0
 	return_left = maxf(CREST * 0.5 if _wait_for_ride else 0.0, return_left - dt)
 	help_left = maxf(0.0, help_left - dt)
 	var climbs := phase == 2 and attached and not jammed and (taut or rise > 0.0)
@@ -176,9 +189,8 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 			lift = 0.65
 			if phase == 3:
 				# The blow takes the handle back up. Keep the pawl
-				# where it caught and ride the next crest to retry.
-				return_left = CREST
-				_wait_for_ride = true
+				# where it caught for the next try.
+				_throw_up()
 			_clear_line()
 			return Beat.VENT
 		_extra += paid

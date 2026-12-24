@@ -1,5 +1,8 @@
 extends Node3D
 
+## The ball flew through the wheel.
+signal clanged(at: Vector3)
+
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Flood := preload("res://src/presentation/flume_flood.gd")
@@ -27,6 +30,8 @@ const NEAR_WHEEL_LEFT := 1.5
 # This near, a part beside the way to the ball goes too.
 const TOUCHES := 1.0
 const TOUCHES_LEFT := 1.5
+# The horn's own room. A ball that is in it, or gets there in this time, draws the lens in after it.
+const COMES_IN := 0.05
 const HORN_ROOM := AABB(Vector3(-2.3, -3.6, -3.6), Vector3(7.0, 8.7, 7.2))
 # While a horn is as good as gone, thin lines still say where it hangs: rings along the bell, X how far in and Y how wide,
 # and four ribs from one to the next.
@@ -60,6 +65,8 @@ const ARM_REACH := 5.4
 const STRETCH := 1.06
 # The handle and its yoke, as a share of the model. The arm's end droops until the handle hangs at its height.
 const HANDLE_SIZE := 0.62
+# A ball that flies through the wheel clangs once, and not again so soon.
+const CLANG_APART := 0.6
 const HANG := 2.5
 # A knock swings the wheel under its hinge toward the way that winds, like a struck bell.
 const KICK := deg_to_rad(56.0)
@@ -151,6 +158,8 @@ var _flood := Flood.new()
 var _blast := WaterBurst.new()
 var _ring: MeshInstance3D
 var _away := 0.0
+var _in_wheel := false
+var _clang_rest := 0.0
 var _creamed := false
 var _veils: Dictionary[MeshInstance3D, Array] = {}
 var _coats: Dictionary[MeshInstance3D, Dictionary] = {}
@@ -392,6 +401,7 @@ func pose(w, driver) -> void:
 		_cream_tyre()
 	_wear(_ring, _danger if swing.parting() > 0.0 else (_hot if swing.ready() else (_iron if dead else null)))
 	_ring_in(driver)
+	_clang(w, swing, dt)
 	_part(driver)
 	_pose_mark(w, pressure)
 	_flood.pose(pressure, driver.clock)
@@ -502,7 +512,7 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 	var round_lens: Array[bool] = []
 	for horn in _horns:
 		round_lens.append(HORN_ROOM.has_point(horn.to_local(lens)))
-		wholes.append(THIN if round_lens[-1] else 0.0)
+		wholes.append(THIN if round_lens[-1] or _takes_ball(horn, ball) else 0.0)
 	var before: Array[Vector3] = [-camera.global_basis.z]
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
 		before.append((camera.global_basis * Vector3(corner.x, corner.y, -1.0)).normalized())
@@ -526,6 +536,10 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 		_set_glass(part, move_toward(_glass[part], want, GLASS_RATE * dt))
 	for i in _lines.size():
 		_lines[i].visible = _glass[_dark[i]] > GLASS and not round_lens[i]
+
+
+func _takes_ball(horn: Node3D, ball: Vector3) -> bool:
+	return HORN_ROOM.has_point(horn.to_local(ball)) or HORN_ROOM.has_point(horn.to_local(ball + _ball.planar_velocity() * COMES_IN))
 
 
 # How much of a part is see-through now.
@@ -665,6 +679,25 @@ func cue(event: String, driver) -> void:
 		"ride": _play("sluice_gush_roar", _steam.global_position)
 		"chunk", "win": _play("destructible_timber", _lid.global_position)
 		"offer": _play("warden_gate_clunk", _lid.global_position)
+
+
+# The wheel is there to hook and has no body: a ball flies on through it and takes nothing from it. It is told so.
+func _clang(w, swing, dt: float) -> void:
+	_clang_rest = maxf(0.0, _clang_rest - dt)
+	if not is_instance_valid(_ball):
+		return
+	var ball: Vector3 = _ball.shown_position()
+	var bounds := _ring.get_aabb()
+	var near := (_ring.global_transform.affine_inverse() * ball).clamp(bounds.position, bounds.end)
+	var at := _ring.global_transform * near
+	var before := _in_wheel
+	_in_wheel = at.distance_to(ball) <= Tuning.RADIUS
+	if before or not _in_wheel or _clang_rest > 0.0 or swing.hooked or swing.return_left > 0.0 or w.staggered():
+		return
+	_clang_rest = CLANG_APART
+	_play("warden_gate_clunk", at, 0.5, 3.0)
+	FxLibrary.burst(self, "brass_spark", at, 5, Palette.SLATE)
+	clanged.emit(at)
 
 
 # The answer to a blow that does nothing: grey dust, a low clang, and the nearest horn hardly stirs.
