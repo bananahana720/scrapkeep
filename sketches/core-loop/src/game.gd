@@ -289,6 +289,8 @@ var _menu_music: AudioStreamPlayer
 var _menu_ready := false
 var _gameplay_ready := false
 var _pending_play_action := ""
+# The window lost the focus. The one who pauses for that comes only once the park is loaded.
+var _nobody_looks := false
 var _camp_wanted := false
 # Set for as long as the game runs. The card takes its own mark away once it has faded.
 var _booted_in_steps := false
@@ -346,7 +348,7 @@ func gameplay_ready() -> bool:
 
 
 func play_pending() -> bool:
-	return _pending_pilot >= 0 or _camp_wanted or not _pending_play_action.is_empty()
+	return _pending_pilot >= 0 or _camp_wanted or not _pending_play_action.is_empty() or morning_playing()
 
 
 func reduced_motion_on() -> bool:
@@ -379,11 +381,18 @@ func request_play(action := "start") -> void:
 				screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
 	if _gameplay_ready or (action == "pilot" and screens != null and screens.roster_ready()):
+		_take_play_back()
 		_run_play_action(action)
 		return
 	_pending_play_action = action
 	if screens != null:
 		screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
+
+
+func _take_play_back() -> void:
+	if not _pending_play_action.is_empty():
+		_pending_play_action = ""
+		screens.sync_play_waiting(false, 1.0)
 
 
 # Prepare the roster independently of the park. A player can read or turn a pilot
@@ -943,6 +952,8 @@ func _setup_gameplay_controls() -> void:
 	var auto_pause: Node = _take_script(AUTO_PAUSE_PATH).new()
 	add_child(auto_pause)
 	auto_pause.setup(self)
+	if _nobody_looks:
+		auto_pause.pause()
 	if test_mode:
 		run_menu_modules()
 	else:
@@ -1363,6 +1374,8 @@ func _settle_bg_loads() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_settle_bg_loads()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_nobody_looks = what == NOTIFICATION_APPLICATION_FOCUS_OUT
 
 
 func workshop() -> Node:
@@ -1874,6 +1887,9 @@ func _process(delta: float) -> void:
 	step_summary_latch()
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
+	# Whoever opens a page while the park loads takes Play back.
+	if _pending_play_action in ["start", "resume", "pilot"] and screens.page_open():
+		_take_play_back()
 	_step_gameplay_bg_load()
 	if not _gameplay_ready:
 		_step_roster()
@@ -2192,7 +2208,8 @@ func pick_pilot(index: int) -> void:
 	if launch_take.busy() or _pending_pilot >= 0 or morning_playing():
 		return
 	if not _opens_day():
-		_owe_day()
+		if _started_cold:
+			owe_day()
 		_take_off(index)
 		return
 	_open_day(index)
@@ -2206,9 +2223,9 @@ func _opens_day() -> bool:
 	return force_morning or (_take_live() and not launch_take.force_live and not _started_cold)
 
 
-# The first run of this save begins without its day on a computer's first start. The next start makes it up.
-func _owe_day() -> void:
-	if _started_cold and ctx.profile != null and not ctx.profile.began_a_run():
+# The first run of this save begins without its day. The next run that can have it makes it up.
+func owe_day() -> void:
+	if ctx.profile != null and not ctx.profile.began_a_run():
 		screens.ui_profile.mark_seen(DAY_OWED)
 
 
@@ -2226,7 +2243,7 @@ func morning_playing() -> bool:
 
 # A run was asked for and nobody can stop it by pausing yet.
 func run_is_coming() -> bool:
-	return not flow.in_play() and (_pending_pilot >= 0 or morning_playing() or (launch_take != null and launch_take.busy()))
+	return not flow.in_play() and (_pending_pilot >= 0 or _pending_play_action in ["start", "resume"] or morning_playing() or (launch_take != null and launch_take.busy()))
 
 
 # The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
@@ -2262,9 +2279,10 @@ func _step_morning() -> void:
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
 		screens.sync_play_waiting(false, 1.0)
-		if ctx.profile != null and not ctx.profile.began_a_run():
-			screens.ui_profile.mark_seen(DAY_OWED)
+		owe_day()
 		go.call()
+	elif from_title:
+		screens.say_starting()
 
 
 # On a first start Camp's first picture would stand still until the driver has compiled it.
@@ -2339,6 +2357,7 @@ func launch_from_gate(thrown: bool) -> void:
 				screens.stop_walk_for_launch()
 				_run_play_action("resume"), wind, _dam_drawn)
 		return
+	owe_day()
 	_launch_known(wind)
 
 
@@ -2351,7 +2370,8 @@ func launch_straight() -> void:
 	if def != null and _opens_day():
 		_open_day(flow.classes.find(def))
 		return
-	_owe_day()
+	if _started_cold:
+		owe_day()
 	_launch_known(_leave_menu.bind(def.id if def != null else ""))
 
 

@@ -210,6 +210,14 @@ func _run() -> void:
 	_game.screen_key(KEY_SPACE)
 	_t.eq("once", await _pictures(), SHORT)
 	await _boot()
+	_game.screens.toggle_camp()
+	_game.launch_from_gate(false)
+	await _until(_in_park, SCENE_S)
+	_t.check("the first run of a save rolls out of Camp's gate", _in_park() and _runs[0] == 1, _game.flow.state_name())
+	await _back_to_title()
+	_game.screen_key(KEY_SPACE)
+	_t.eq("and the first one from the title still gets the whole scene", await _pictures(), WHOLE)
+	await _boot()
 	_game.ctx.profile.add_stat("deaths")
 	_game.camp_hub.walking = true
 	_game.launch_straight()
@@ -242,6 +250,17 @@ func _waits_for_camp(what: String, leave: Callable, ends_on: String) -> void:
 
 
 func _says_starting() -> void:
+	await _boot()
+	_game.screen_key(KEY_SPACE)
+	await _until(_playing, SCENE_S)
+	var kept := 0
+	var open := 0
+	while _game.screens.visible and _playing():
+		var play: Button = _game.screens.button_for("start")
+		kept += int(play.text == "Starting" and play.disabled)
+		open += int(play.text != "Starting" or not play.disabled)
+		await process_frame
+	_t.check("with Camp up already Play says so too, and cannot be pressed again", kept > 5 and open == 0, "%d frames, %d not" % [kept, open])
 	await _boot(false)
 	var word: String = _game.screens.button_for("start").text
 	_game.screen_key(KEY_SPACE)

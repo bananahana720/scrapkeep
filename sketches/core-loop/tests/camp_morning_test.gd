@@ -193,6 +193,26 @@ func _run() -> void:
 	_day.leave()
 	await process_frame
 
+	_game.screens.ui_profile.callouts_seen.erase(_day.SEEN)
+	_begin(3)
+	_day.step(1.0 / Engine.physics_ticks_per_second)
+	_t.check("somebody covers it before Camp is lit", not _day.up() and _game.mouse_taken)
+	_day.leave()
+	_t.check("and the mouse is free again", not _day.playing() and not _game.mouse_taken)
+	await process_frame
+	SimClock.movie_input = true
+	_begin(3)
+	while _day.shot() == "":
+		_day.step(1.0 / Engine.physics_ticks_per_second)
+	for i in int(SLOW_S) * Engine.physics_ticks_per_second:
+		await physics_frame
+	_day.step(0.05)
+	_t.check("a computer that stood still before the first picture came out of the dark goes on to the run", _calls == 1 and not _day.stands())
+	_t.check("and the save has not had its day", not _day.seen())
+	SimClock.reset_for_tests()
+	_day.leave()
+	await process_frame
+
 	Wishes.bring_home(_game.ctx.profile, "pylon_engineer")
 	var stands = _hub.root.get_node("Wishes")
 	stands.settle()
