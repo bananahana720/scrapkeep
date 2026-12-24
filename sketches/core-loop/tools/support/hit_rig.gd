@@ -373,9 +373,12 @@ func _back_on_the_way(ball: Vector3, path: String, ring: float, spin: float) -> 
 # A mark that goes on aiming until the blow falls: it takes every change of the ball's way and pace along.
 func _slide_marks(units: Array, motion: Vector3) -> void:
 	for unit in units:
-		if not is_instance_valid(unit.body) or not unit.has("blow") or unit.blow.struck >= 0 or unit.body.telegraph() == null:
+		if not is_instance_valid(unit.body) or not unit.has("blow") or unit.body.telegraph() == null:
 			continue
 		var tele: Node3D = unit.body.telegraph()
+		# A lunge is steered to its end, a ring lies still once the blow has fallen.
+		if unit.blow.struck >= 0 and tele.shape != Telegraph.Shape.LANE:
+			continue
 		var there: Vector3 = game.player.ball_position() + motion * (unit.body.strikes_in() if unit.body.has_method("strikes_in") else 0.0)
 		if tele.shape == Telegraph.Shape.LANE:
 			tele.dir = Vector3(there.x - tele.center.x, 0.0, there.z - tele.center.z).normalized()
