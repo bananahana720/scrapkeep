@@ -29,6 +29,11 @@ const HOUSING_COMES_S := 0.25
 # It comes back only when the lens is this far outside its skin, and the way to the ball passes this far beside it.
 const HOUSING_OUT := 2.0
 const HOUSING_BESIDE := 0.3
+# And only if that still holds this long from now, should the ball go on in the same bend. Or it would come back for a blink.
+const HOUSING_AHEAD_S := 0.8
+const AHEAD_STEPS := 8
+const BEND := 6.0
+const BEND_SEEN_S := 0.1
 # This near its middle the shell never turns to glass before what it covers has gone, or comes back after it.
 const HOUSING_NEAR := 14.0
 const HOUSING_LEFT := 16.0
@@ -195,6 +200,8 @@ var _house_goes := false
 var _house_gone := 0.0
 var _house_top := THIN
 var _house_free := STAYS
+var _ball_way := Vector3.ZERO
+var _ball_bends := 0.0
 var _coats: Dictionary[MeshInstance3D, Dictionary] = {}
 var _glass: Dictionary[MeshInstance3D, float] = {}
 var _horn_of: Dictionary[MeshInstance3D, int] = {}
@@ -627,6 +634,11 @@ func _takes_ball(horn: Node3D, ball: Vector3) -> bool:
 # out on the booms, and a Warden that has fallen has none. So only the housing gives its glass back, and only once it is
 # solid again: never two holes, and never a jump.
 func _open_housing(inside: bool, hides: bool, lens: Vector3, ball: Vector3, dt: float) -> void:
+	var way: Vector3 = _ball.planar_velocity()
+	if dt > 0.0:
+		var bends := _ball_way.signed_angle_to(way, Vector3.UP) / dt if _ball_way.length() > 1.0 and way.length() > 1.0 else 0.0
+		_ball_bends = lerpf(_ball_bends, clampf(bends, -BEND, BEND), 1.0 - exp(-dt / BEND_SEEN_S))
+		_ball_way = way
 	var had := _beside or _house_gone > 0.0
 	_beside = (lens - global_position).slide(Vector3.UP).length() < (HOUSING_LEFT if _beside else HOUSING_NEAR)
 	if inside or hides and (_beside or had):
@@ -634,7 +646,7 @@ func _open_housing(inside: bool, hides: bool, lens: Vector3, ball: Vector3, dt: 
 		_house_free = 0.0
 		_house_top = GONE if inside else THIN
 	else:
-		_house_free = 0.0 if _house_goes and _by_housing(lens, ball) else _house_free + dt
+		_house_free = 0.0 if _house_goes and _soon_by_housing(lens, ball) else _house_free + dt
 		_house_goes = _house_goes and _house_free < STAYS
 	# It hides the ball at the very moment the hole of the game closes: then there is no time to fade.
 	if hides and not had and _beside:
@@ -647,6 +659,18 @@ func _open_housing(inside: bool, hides: bool, lens: Vector3, ball: Vector3, dt: 
 		if own != _own.get(part, false):
 			_own[part] = own
 			NearLens.leave_to_itself(part, own)
+
+
+func _soon_by_housing(lens: Vector3, ball: Vector3) -> bool:
+	var step := HOUSING_AHEAD_S / AHEAD_STEPS
+	var way := _ball_way
+	for i in AHEAD_STEPS + 1:
+		if _by_housing(lens, ball):
+			return true
+		way = way.rotated(Vector3.UP, _ball_bends * step)
+		lens += way * step
+		ball += way * step
+	return false
 
 
 # Whether the lens is still right outside the housing, or the way from it to the ball leads close by.

@@ -80,6 +80,7 @@ func _break(old: String, new: String) -> bool:
 
 func _run() -> void:
 	for fault: Array in [["--plant-near", "const HOUSING_OUT := 2.0", "const HOUSING_OUT := -99.0"], ["--plant-near", "const HOUSING_BESIDE := 0.3", "const HOUSING_BESIDE := -99.0"],
+			["--plant-near", "const HOUSING_AHEAD_S := 0.8", "const HOUSING_AHEAD_S := 0.0"], ["--plant-near", "	return _housing.keys().any(func(part: MeshInstance3D) -> bool: return _pipe", "	return false and _housing.keys().any(func(part: MeshInstance3D) -> bool: return _pipe"],
 			["--plant-pops-back", "const HOUSING_COMES_S := 0.25", "const HOUSING_COMES_S := 0.001"], ["--plant-stays", "const HOUSING_GOES_S := 0.12", "const HOUSING_GOES_S := 3.0"]]:
 		if T.plant_active(fault[0]) and not _break(fault[1], fault[2]):
 			_did_not_run("there is nothing left to break for %s" % fault[0])
@@ -123,15 +124,18 @@ func _start() -> void:
 	game.flow.choose_class(1)
 	await _frames(9)
 	game.flow.enter_stage(2, Vector3.ZERO, false)
-	await _frames(9)
 	w = game.flow.warden
-	view = View.new()
-	w.add_child(view)
-	view.build(w)
-	w.mount_driver.bind_pump(view)
-	foot = w.mount_driver.pressure.origin
 	if T.plant_active("--plant-building"):
 		w.find_child("PumpSkirt", true, false).remove_meta(View.NearLens.OWN_RULE)
+	await _frames(20)
+	# The game builds the pump itself where it draws its Wardens. A second one would stand in the first.
+	view = w.get_node_or_null("FlumePump")
+	if view == null:
+		view = View.new()
+		w.add_child(view)
+		view.build(w)
+		w.mount_driver.bind_pump(view)
+	foot = w.mount_driver.pressure.origin
 	game.flow.wake_warden()
 	await _frames(hz)
 
@@ -232,7 +236,9 @@ func _look(delta: float) -> void:
 			last.erase(part)
 			continue
 		var now := _share(part)
-		if last.has(part) and now - last[part] > delta / BACK_S + SPARE and now - last[part] > popped:
+		# The pump moves by ticks, so a picture shows whole ticks of the way back, however short it is itself.
+		var due := ceilf(delta * hz - 0.001) / hz
+		if last.has(part) and now - last[part] > due / BACK_S + SPARE and now - last[part] > popped:
 			popped = now - last[part]
 			pop = "%s from %.2f to %.2f" % [part.name, last[part], now]
 		last[part] = now
