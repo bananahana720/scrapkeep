@@ -5,6 +5,9 @@ extends Node3D
 
 const Stokers := preload("res://src/world/stokers.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
+const STOKER_SCENE: PackedScene = preload("res://assets/models/world_four/w4_stoker.glb")
+const STOKER_SHOVEL_SCENE: PackedScene = preload("res://assets/models/world_four/w4_stoker_shovel.glb")
+const COAL_CART_SCENE: PackedScene = preload("res://assets/models/world_four/w4_coal_cart.glb")
 
 const BRONZE := Color(0.62, 0.42, 0.18)
 const CLAY := Color(0.55, 0.32, 0.22)
@@ -110,6 +113,13 @@ static func clear_of_the_ball(on: Node3D) -> void:
 	for part: MeshInstance3D in on.find_children("*", "MeshInstance3D", true, false):
 		if part.material_override is StandardMaterial3D:
 			part.material_override = near_thin(part.material_override)
+		elif part.mesh != null:
+			for s in part.mesh.get_surface_count():
+				var surf := part.get_surface_override_material(s)
+				if surf == null:
+					surf = part.mesh.surface_get_material(s)
+				if surf is StandardMaterial3D:
+					part.set_surface_override_material(s, near_thin(surf.duplicate() as StandardMaterial3D))
 
 
 static func near_thin(look: StandardMaterial3D) -> StandardMaterial3D:
@@ -135,35 +145,21 @@ func _dress() -> void:
 		var root := Node3D.new()
 		var body := Node3D.new()
 		root.add_child(body)
-		var clay := CLAY.lightened(_rng.randf_range(0.0, 0.2))
-		body.add_child(box(Vector3(row.wide, 1.05, 1.3), Vector3(0, 0.75, 0), clay, 0.22))
-		# The hopper: coals glow in the belly.
-		body.add_child(box(Vector3(0.9, 0.5, 0.1), Vector3(0, 0.8, -0.66), COAL.darkened(0.45), 0.5))
-		body.add_child(box(Vector3(0.6, 0.42, 0.6), Vector3(0, 1.55, 0), clay, 0.26))
-		var arm := Node3D.new()
-		arm.position = Vector3(0.75, 1.2, 0)
-		arm.add_child(box(Vector3(0.24, 0.24, 1.0), Vector3(0, 0, -0.5), clay, 0.1))
-		var pot := box(Vector3(0.55, 0.55, 0.55), Vector3(0, 0.3, -1.0), COAL, 2.4)
+		var has_shovel := i == int(row.shovel.who)
+		var model: Node3D = (STOKER_SHOVEL_SCENE if has_shovel else STOKER_SCENE).instantiate()
+		body.add_child(model)
+		var arm: Node3D = model.find_child("Stoker_ArmPivot", true, false) as Node3D
+		var pot := box(Vector3(0.55, 0.55, 0.55), Vector3(0, 0.25, -0.95), COAL, 2.4)
 		pot.visible = false
 		arm.add_child(pot)
-		body.add_child(arm)
-		body.add_child(lamp(Vector3(-0.35, 2.05, 0.1)))
-		var shovel: Node3D = null
-		if i == int(row.shovel.who):
-			shovel = Node3D.new()
-			shovel.position = Vector3(-0.85, 1.3, 0)
-			shovel.add_child(box(Vector3(0.12, 0.12, 2.3), Vector3(0, 0, -1.0), BRONZE, 0.15))
-			shovel.add_child(box(Vector3(0.7, 0.1, 0.8), Vector3(0, 0, -2.4), BLADE, 0.35))
-			body.add_child(shovel)
+		var head: Node3D = model.find_child("Stoker_Head", true, false) as Node3D
+		var lamp_node := head if head != null else body
+		lamp_node.add_child(lamp_halo(Vector3(0.35, 2.05, 0.1)))
+		var shovel: Node3D = model.find_child("Stoker_LeftPivot", true, false) as Node3D if has_shovel else null
 		add_child(root)
 		_folk.append({"root": root, "body": body, "arm": arm, "shovel": shovel, "pot": pot, "phase": _rng.randf_range(0.0, TAU), "over": Vector3.FORWARD, "fell": 0.0})
 	_cart = Node3D.new()
-	var size: Array = row.cart.size
-	_cart.add_child(box(Vector3(size[0], 1.2, size[2]), Vector3(0, 1.1, 0), BRONZE.darkened(0.2), 0.1))
-	_cart.add_child(box(Vector3(size[0] * 0.85, 0.3, size[2] * 0.9), Vector3(0, 1.75, 0), COAL, 1.6))
-	for x in [-1, 1]:
-		for z in [-1, 1]:
-			_cart.add_child(box(Vector3(0.25, 0.9, 0.9), Vector3(x * size[0] * 0.5, 0.45, z * size[2] * 0.32), BRONZE, 0.12))
+	_cart.add_child(COAL_CART_SCENE.instantiate())
 	add_child(_cart)
 	_smoke = thin(HeatView.cloud(150, 2.6, Vector2(3.6, 3.6), SMOKE, Color(SMOKE.darkened(0.4), 0.0)))
 	_embers = _bright(HeatView.cloud(90, 2.0, Vector2(0.34, 0.34), EMBER, Color(COAL, 0.0)))
@@ -181,7 +177,13 @@ func _dress() -> void:
 
 static func lamp(at: Vector3) -> Node3D:
 	var out := box(Vector3(0.26, 0.34, 0.26), at, LAMP, 2.2)
+	out.add_child(lamp_halo(Vector3.ZERO))
+	return out
+
+
+static func lamp_halo(at: Vector3) -> MeshInstance3D:
 	var halo := MeshInstance3D.new()
+	halo.position = at
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * LAMP_HALO_M
 	var look := StandardMaterial3D.new()
@@ -204,8 +206,7 @@ static func lamp(at: Vector3) -> Node3D:
 	look.albedo_texture = soft
 	quad.material = look
 	halo.mesh = quad
-	out.add_child(halo)
-	return out
+	return halo
 
 
 # Sparks are seen from close by too, they never cover the picture.

@@ -5,6 +5,8 @@ const CrewDefs := preload("res://src/world/crew_defs.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const StokerView := preload("res://src/presentation/stoker_view.gd")
+const SWEEPER_SCENE: PackedScene = preload("res://assets/models/world_four/w4_sweeper.glb")
+const BRUSH_SCENE: PackedScene = preload("res://assets/models/world_four/w4_brush.glb")
 
 const BRONZE := StokerView.BRONZE
 const CLAY := StokerView.CLAY
@@ -83,40 +85,21 @@ func _dress() -> void:
 		var root := Node3D.new()
 		var body := Node3D.new()
 		root.add_child(body)
-		var clay := CLAY.lightened(_rng.randf_range(0.0, 0.25))
 		var tall := _rng.randf_range(0.82, 1.18)
-		var skirt := _box(Vector3(row.wide, 0.75, 1.5), Vector3(0, 0.375, 0), BRISTLE, 0.08)
-		body.add_child(skirt)
-		body.add_child(_box(Vector3(1.15, 0.7, 0.9), Vector3(0, 1.1, 0), clay, 0.10))
-		var head := _box(Vector3(0.62, 0.5, 0.62), Vector3(0, 1.72, 0), clay, 0.14)
-		body.add_child(head)
-		# A lamp on the brow: it says where they look, and three in a row are seen from far off.
-		head.add_child(StokerView.lamp(Vector3(0, 0.1, -0.3)))
-		# And one low at the back, for whoever comes up behind them.
-		body.add_child(_box(Vector3(0.42, 0.16, 0.1), Vector3(0, 0.42, 0.78), TAIL, 2.0))
+		var model: Node3D = SWEEPER_SCENE.instantiate()
+		body.add_child(model)
+		var skirt: Node3D = model.find_child("Sweeper_Skirt", true, false) as Node3D
+		var head: Node3D = model.find_child("Sweeper_HeadPivot", true, false) as Node3D
+		# Pale brow lamp halo (matches brow lamp position +4 cm forward from hat brim).
+		head.add_child(StokerView.lamp_halo(Vector3(0, 0.08, -0.38)))
 		add_child(root)
 		_folk.append({"tall": tall, "root": root, "body": body, "head": head, "skirt": skirt, "tilt": Vector2.ZERO, "swing": Vector2.ZERO,
 			"squash": 0.0, "habit": _rng.randi_range(0, 3), "every": _rng.randf_range(3.5, 8.0), "phase": _rng.randf_range(0.0, 8.0)})
 	_brush = Node3D.new()
 	add_child(_brush)
-	_disc = Node3D.new()
-	_brush.add_child(_disc)
-	var hub := MeshInstance3D.new()
-	var plate := CylinderMesh.new()
-	plate.top_radius = row.brush.radius * 0.7
-	plate.bottom_radius = row.brush.radius * 0.8
-	plate.height = 0.3
-	hub.mesh = plate
-	hub.position.y = 0.75
-	hub.material_override = HeatView.paint(BRONZE, 0.12)
-	_disc.add_child(hub)
-	for k in 12:
-		var spoke := Node3D.new()
-		spoke.rotation.y = TAU * k / 12.0
-		spoke.add_child(_box(Vector3(0.75, 0.6, 1.0), Vector3(0, 0.35, row.brush.radius - 0.5), BRISTLE.darkened(0.45 * (k % 2)), 0.10))
-		_disc.add_child(spoke)
-	_brush.add_child(_box(Vector3(5.2, 0.16, 0.16), Vector3(0, 1.0, row.brush.ahead - 0.9), BRONZE, 0.1))
-	_brush.add_child(_box(Vector3(0.16, 0.16, 2.6), Vector3(0, 1.0, 2.0), BRONZE, 0.1))
+	var brush_model: Node3D = BRUSH_SCENE.instantiate()
+	_brush.add_child(brush_model)
+	_disc = brush_model.find_child("Brush_Disc", true, false) as Node3D
 	StokerView.clear_of_the_ball(_brush)
 	_fan = StokerView.thin(HeatView.cloud(70, 0.8, Vector2(1.8, 1.8), Color(DUST, 0.3), Color(DUST, 0.0)))
 	_fan.local_coords = false
