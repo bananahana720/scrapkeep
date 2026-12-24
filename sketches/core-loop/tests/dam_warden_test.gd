@@ -3,7 +3,8 @@ extends SceneTree
 
 # Plants, each must turn this red: --plant-no-call (the wave's sign does not swell when the water starts),
 # --plant-always-swollen (it is large all the time), --plant-sign-gone (it goes out 0.6 s after the water starts),
-# --plant-one-row (the crowd's row has no number of its own for each phase).
+# --plant-one-row (the crowd's row has no number of its own for each phase), --plant-still-extra (one more machine comes to
+# a ball that stands still in every phase).
 
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")
@@ -14,6 +15,7 @@ const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
+const FightRoom := preload("res://src/combat/fight_room.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 # How long the last wave is watched after the win.
 const SINK_LOOK := 1.0
@@ -112,14 +114,16 @@ func _run() -> void:
 	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
 	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
-	if not T.plant_active("--plant-one-row"):
-		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"by_phase": [{"attackers": 5}, {"attackers": 4}, {"attackers": 3}]}, true)}, true)
+	if T.plant_active("--plant-one-row"):
+		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"by_phase": []}, true)}, true)
+	if T.plant_active("--plant-still-extra"):
+		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"still_extra": 1}, true)}, true)
 	game.ctx.spawner.strike(w, "ram", 400.0)
-	var limits := [await _limit()]
+	var limits := [await _limits(w)]
 	for i in 2:
 		await _roll(w, d, i)
-		limits.append(await _limit())
-	t.eq("the crowd's limit follows the Dam's own three phases", limits, [5, 4, 3])
+		limits.append(await _limits(w))
+	t.eq("attackers for a ball that rolls and for one that stands, in each phase of the fight", limits, [[2, 3], [1, 1], [1, 1]])
 	var helper = game.ctx.spawner.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(9, 556, 1.2))
 	var view = _winch(w)
 	await _roll(w, d, 2)
@@ -236,11 +240,16 @@ func _place(above: float, look: Vector3, speed := Vector3.ZERO) -> void:
 	game.camera.snap(look)
 
 
-# How many machines may strike at once, two ticks from now.
-func _limit() -> int:
-	for i in 2:
-		await physics_frame
-	return int(game.world.director.crowd.attackers)
+# How many machines may strike at once: at a ball that rolls and at one that has stood still, before the first lamp.
+func _limits(w) -> Array:
+	var out := []
+	for stands in [false, true]:
+		for i in int((FightRoom.STILL_S + 0.5) * Engine.physics_ticks_per_second):
+			w.mount_driver.count.time = -2.0
+			_place(1.05, Vector3.BACK, Vector3.ZERO if stands else Vector3.LEFT * 9.0)
+			await physics_frame
+		out.append(FightRoom.cap(99))
+	return out
 
 
 func _again():

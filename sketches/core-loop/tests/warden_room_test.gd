@@ -4,9 +4,10 @@ extends SceneTree
 # A Warden's fight with room for one attacker ("crowd": {"attackers": 1}, combat/fight_room.gd), in the real game
 # beside the awake Warden of the Dam. Round a rolling ball one machine strikes at a time, round one that has stood
 # still for two seconds two do, and within half a minute each of six has had its turn. While the Warden shows its
-# opening a standing ball faces one. A machine that is refused stays in the fight.
-# --hz=60, 90 or 120 runs one rate alone, --only=rolling, standing or shows one part of it.
+# opening a standing ball faces one. A row that says "still_extra": 0 lets only one strike there at any time. A machine that is refused stays in the fight.
+# --hz=60, 90 or 120 runs one rate alone, --only=rolling, standing, alone or shows one part of it.
 # PLANT --plant-no-room -> [round a rolling ball never more than one strikes]
+# PLANT --plant-still-extra -> [where no one more may come, a standing ball faces one]
 # PLANT --plant-forgotten -> [each of six has had its turn]
 
 const HandsOff := preload("res://tests/support/hands_off.gd")
@@ -42,6 +43,8 @@ func _run() -> void:
 				await _rolling(hz)
 			if _wanted("standing"):
 				await _standing(hz)
+			if _wanted("alone"):
+				await _alone(hz)
 			if _wanted("shows"):
 				await _while_it_shows(hz)
 	Engine.physics_ticks_per_second = hz_before
@@ -54,10 +57,10 @@ func _wanted(part: String) -> bool:
 			or T.plant_active("--only=" + part)
 
 
-func _begin(hz: int) -> void:
+func _begin(hz: int, more := {}) -> void:
 	_yard.held = false
 	await _yard.begin(hz, true, SIX)
-	var rule := {} if T.plant_active("--plant-no-room") else {"attackers": 1}
+	var rule := {} if T.plant_active("--plant-no-room") else {"attackers": 1}.merged(more)
 	_yard.game.world.director.near_warden({"crowd": rule}, 0.0)
 	_quiet_water()
 	_yard.move_to(_yard.game.flow.warden.home + Vector3(0.0, 0.0, -85.0))
@@ -111,6 +114,14 @@ func _standing(hz: int) -> void:
 	_t.check("%d Hz: round a standing ball two strike at once, never three" % hz, seen.most == 2, "%d: %s" % [seen.most, seen.who])
 	_t.check("%d Hz: each of six has had its turn" % hz, seen.turns.min() >= 1, "%s in %.0f s" % [seen.turns, TURNS_S])
 	_t.check("%d Hz: nobody was taken out of the fight" % hz, _yard.pack.all(func(e) -> bool: return is_instance_valid(e) and not e.is_dead()))
+
+
+func _alone(hz: int) -> void:
+	await _begin(hz, {} if T.plant_active("--plant-still-extra") else {"still_extra": 0})
+	_yard.held = true
+	var seen := await _watch(hz, ROLL_S, func(_at_s: float) -> void: _quiet_water())
+	_t.check("%d Hz: where no one more may come, a standing ball faces one" % hz, LandingBook.slow_for() > 2.0 and seen.most == 1, "%d: %s" % [seen.most, seen.who])
+	_t.check("%d Hz: and there too the strikes keep coming" % hz, seen.all >= 6, "%s in %.0f s" % [seen.turns, ROLL_S])
 
 
 func _while_it_shows(hz: int) -> void:

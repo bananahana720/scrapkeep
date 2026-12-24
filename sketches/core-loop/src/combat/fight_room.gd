@@ -2,7 +2,8 @@ extends RefCounted
 
 # What a Warden's own data says about the crowd in its fight ("crowd" in the park's file):
 #   "attackers": how many other machines strike at once, second blows and big machines counted. A ball that
-#                has stood still for STILL_S faces one more, but not while the Warden shows its opening.
+#                has stood still for STILL_S faces more, but not while the Warden shows its opening.
+#   "still_extra": how many more come to that standing ball, 0 for none. Without a word one does.
 #   "lane": true keeps the way from the ball to the opening free while it shows or is about to.
 #   "lane_on": [x, z, half], how far the way goes on past that point, up a ramp for example, and how far to each
 #                side it is kept free there.
@@ -31,6 +32,7 @@ const LEFT_S := 10.0
 const COME_IN_S := 3.0
 
 static var _few := 0
+static var _still_extra := 1
 static var _opening := false
 static var _goal := Vector3.INF
 # The stretch from the ball to the point and the one past it, each a strip.
@@ -43,6 +45,7 @@ static var _number := 0
 
 static func _reset() -> void:
 	_few = 0
+	_still_extra = 1
 	_opening = false
 	_goal = Vector3.INF
 	_ways = {}
@@ -56,6 +59,7 @@ static func _reset() -> void:
 static func watch(ball: Vector3, warden, crowd: Dictionary) -> void:
 	var rule := crowd if warden != null else {}
 	_few = int(rule.get("attackers", 0))
+	_still_extra = int(rule.get("still_extra", 1))
 	_lunge_s = float(rule.get("lunge_s", 0.0))
 	WaitingPlaces.let_move_up(_few > 0)
 	if _few <= 0:
@@ -120,7 +124,7 @@ static func waits_within(usual: float) -> float:
 static func cap(usual: int) -> int:
 	if _few <= 0 or usual <= 0:
 		return usual
-	return mini(usual, _few + int(not _opening and LandingBook.slow_for() >= STILL_S))
+	return mini(usual, _few + (_still_extra if not _opening and LandingBook.slow_for() >= STILL_S else 0))
 
 
 # Whether a blow that starts now and lands `lead` seconds on would come down in the way to the opening.

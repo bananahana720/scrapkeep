@@ -3,7 +3,8 @@ extends SceneTree
 
 # While the water stands before the Dam's Warden, the way from the ball to its foot and up the ramp is free: whoever
 # waits for a turn waits beside it. Nine machines begin in a ring round the ball, some of them in the way. Only one that
-# strikes may be there, one at a time, and it is gone soon after it is up again.
+# strikes may be there, one at a time, and it is gone soon after it is up again. That holds with the two attackers of the
+# first phase and with the one of the others.
 # A lobber never walks, so the director places none in the run-up, on the ramps or on the crest.
 # The way is called free from the first lamp until the water has stopped, also when a ball that comes in fast or a
 # jammed gate brings the water early. A ball between the water and the gates is sent back first: no way is kept for it.
@@ -55,7 +56,8 @@ func _run() -> void:
 		if Array(OS.get_cmdline_user_args()).any(func(arg: String) -> bool: return arg.begins_with("--hz=")) \
 				and not T.plant_active("--hz=%d" % hz):
 			continue
-		await _stands(hz)
+		for phase in [1, 2]:
+			await _stands(hz, phase)
 		await _called(hz, "a ball that comes in fast", func(w):
 			var foot: Vector3 = w.where_now()
 			_yard.game.player.reset_to(_yard.game.ctx.terrain.drop_point(foot.x, foot.z - BEGINS_M - 20.0, 1.05), Vector3.BACK * 28.0))
@@ -67,15 +69,17 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _stands(hz: int) -> void:
+func _stands(hz: int, phase: int) -> void:
+	var label := "%d Hz, phase %d" % [hz, phase]
 	await _yard.begin(hz, true)
 	var game = _yard.game
 	var w = game.flow.warden
 	var rule: Dictionary = w.spec.get("crowd", {})
-	_t.check("%d Hz: the Dam's row asks for a free lane, one attacker and one big machine" % hz,
-		rule.get("lane", false) and rule.get("attackers", 0) == 1 and rule.get("large_max", 0) == 1, str(rule))
-	_t.eq("%d Hz: and for the whole ramp: as long and as wide as the water" % hz, rule.get("lane_on", []).map(func(m): return float(m)), [0.0, Count.RUN, Count.SPAN])
-	game.world.director.near_warden(w.spec, 0.0)
+	_t.eq("%s: and for the whole ramp: as long and as wide as the water" % label, rule.get("lane_on", []).map(func(m): return float(m)), [0.0, Count.RUN, Count.SPAN])
+	game.world.director.near_warden(w.spec, 0.0, phase)
+	rule = game.world.director.crowd
+	_t.check("%s: the Dam's row asks for a free lane, its attackers and one big machine" % label,
+		rule.get("lane", false) and rule.get("attackers", 0) == 3 - phase and rule.get("large_max", 0) == 1, str(rule))
 	if T.plant_active("--plant-no-lane"):
 		game.world.director.crowd = rule.merged({"lane": false}, true)
 	if T.plant_active("--plant-no-post"):
@@ -137,10 +141,10 @@ func _stands(hz: int) -> void:
 				wrong[stretch[i].who] = "%.1f s up, %s, %.1f m from the ball" % [up.get(i, INF), _yard.why(enemy.get_instance_id()), _yard.metres_off(enemy)]
 	for i in _yard.pack.size():
 		_tell(hz, stretch, i)
-	_t.check("%d Hz: the water stands all along, and some machine stood in the way at first" % hz, open and began > 0, str([open, began]))
-	_t.check("%d Hz: after that nobody does, but for one that has struck and is not up for %.0f s yet" % [hz, UP_S], wrong.is_empty(), str(wrong))
-	_t.check("%d Hz: never two of them at once" % hz, worst <= 1, "%d at once" % worst)
-	_t.check("%d Hz: together for %.0f s of the %.0f at most" % [hz, LIES_S, STANDS_S], blocked <= LIES_S * hz, "%.1f s" % (float(blocked) / hz))
+	_t.check("%s: the water stands all along, and some machine stood in the way at first" % label, open and began > 0, str([open, began]))
+	_t.check("%s: after that nobody does, but for one that has struck and is not up for %.0f s yet" % [label, UP_S], wrong.is_empty(), str(wrong))
+	_t.check("%s: never two of them at once" % label, worst <= 1, "%d at once" % worst)
+	_t.check("%s: together for %.0f s of the %.0f at most" % [label, LIES_S, STANDS_S], blocked <= LIES_S * hz, "%.1f s" % (float(blocked) / hz))
 
 
 # One line for each stay in the way, once it is over.
