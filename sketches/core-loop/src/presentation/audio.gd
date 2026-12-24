@@ -1151,13 +1151,12 @@ func _tend_mix(delta: float) -> void:
 	music_dsp.step(delta, _dsp_state())
 
 
+var _low_health := false
+
+
 func _dsp_state() -> Dictionary:
-	var hp_low := false
-	if ctx != null and ctx.run != null and ctx.run.get("max_hp") != null:
-		var max_hp := float(ctx.run.max_hp)
-		hp_low = max_hp > 0.0 and float(ctx.run.hp) < max_hp * 0.3
-	var armour_low := _hull_seen > 0.0 and ace != null and ace.parameters.has("armour") and float(ace.parameters["armour"]) < 0.3
-	var low_hull := hp_low or armour_low
+	var max_hp := float(ctx.run.max_hp) if ctx != null and ctx.run != null and ctx.run.get("max_hp") != null else 0.0
+	_low_health = max_hp > 0.0 and MixRows.low_health_after(_low_health, float(ctx.run.hp) / max_hp)
 	var tension := 0.0
 	if _launch_armed or _ult_armed:
 		tension = 1.0
@@ -1166,7 +1165,7 @@ func _dsp_state() -> Dictionary:
 	return {
 		"focus": clock < _focus_until,
 		"slowed": _slowed,
-		"low_hull": low_hull,
+		"low_hull": _low_health,
 		"closed": closed_in,
 		"build_tension": tension,
 	}
@@ -1359,7 +1358,7 @@ var _deferred_landmark_approach := -1.0
 
 
 func _process(delta: float) -> void:
-	music_dsp.step_kick(delta / maxf(Engine.time_scale, 0.05))
+	music_dsp.step_moments(delta / maxf(Engine.time_scale, 0.05))
 	clock += delta
 	if _deferred_landmark_approach >= 0.0:
 		var deferred_approach := _deferred_landmark_approach
@@ -2924,6 +2923,7 @@ func _duck(amount: float, hold_seconds: float) -> void:
 		ace.duck(amount, hold_seconds)
 
 
+# By voice: [sound, level, when it began, whether it is the body of a hard blow].
 var _voice_db := {}
 var _roomed := {}
 var _room_for := ""
@@ -2954,13 +2954,7 @@ func _make_room(kind: String, sound: String) -> void:
 				_room_until_ms = maxi(_room_until_ms, now_ms + int(hold * 1000.0))
 				if _sfx != null and now_ms - _room_scanned_ms >= 150:
 					_room_scanned_ms = now_ms
-					for id in _voice_db:
-						var vrow: Array = _voice_db[id]
-						var room := _room_offset(vrow[0])
-						if room != 0.0 and not _roomed.has(id) and _voice_live(id):
-							_roomed[id] = vrow[1]
-							_voice_level(id, float(vrow[1]) + room)
-							_log_gain(kind, vrow[0], "duck", vrow[2], room)
+					_duck_voices_for_room(kind)
 					_duck_spatial_for_room(kind)
 				return
 			if float(MixRows.MAKE_ROOM[_room_for]["db"]) < float(row["db"]):
@@ -2972,11 +2966,15 @@ func _make_room(kind: String, sound: String) -> void:
 	_room_scanned_ms = now_ms
 	_log_cue([kind, sound, "room", engine.clock, hold, float(row["db"]), row.get("only", [])])
 	_duck_spatial_for_room(kind)
-	if _sfx == null:
-		return
+	if _sfx != null:
+		_duck_voices_for_room(kind)
+
+
+func _duck_voices_for_room(kind: String) -> void:
+	var blow_keeps: bool = MixRows.MAKE_ROOM[_room_for].get("blow_keeps", false)
 	for id in _voice_db:
 		var vrow: Array = _voice_db[id]
-		var room := _room_offset(vrow[0])
+		var room := 0.0 if blow_keeps and vrow[3] else _room_offset(vrow[0])
 		if room != 0.0 and not _roomed.has(id) and _voice_live(id):
 			_roomed[id] = vrow[1]
 			_voice_level(id, float(vrow[1]) + room)
@@ -3022,10 +3020,15 @@ func reset_room_for_tests() -> void:
 	_restore_roomed()
 
 
+# The headless audio driver starts no effect voices: a test hands in a real player, and null when it is done.
+func set_voices_for_tests(voices: AudioStreamPlaybackPolyphonic) -> void:
+	_sfx = voices
+
+
 func _room_offset(sound: String, sounding := true) -> float:
 	if SimClock.display_msec() >= _room_until_ms:
 		return 0.0
-	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS, sounding, _lane_of("", sound) == "hits")
+	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS, sounding)
 
 
 # The answers that wait, one for each hard blow at most: [when the blow landed, place in the list, the call that plays it].
@@ -3123,10 +3126,12 @@ func blow_hush_db() -> float:
 
 # How far a sound that starts now is turned down for the room another one holds.
 func start_room_of(kind: String, sound: String) -> float:
-	var hard := kind == "enemy_struck" and clock - _hard_blow_at <= MixRows.HARD_BLOW_S and _in_fight()
-	if hard and sound in MixRows.HARD_BLOW["keeps_level"] and _room_for != "hurt":
-		return 0.0
-	return _room_offset(sound, false)
+	return 0.0 if _of_hard_blow(kind, sound) else _room_offset(sound, false)
+
+
+# Whether a sound that starts now is the body of a hard blow of the ball.
+func _of_hard_blow(kind: String, sound: String) -> bool:
+	return kind == "enemy_struck" and sound in MixRows.HARD_BLOW["keeps_level"] and clock - _hard_blow_at <= MixRows.HARD_BLOW_S and _in_fight()
 
 
 func _log_gain(kind: String, sound: String, how: String, start: int, db: float) -> void:
@@ -3706,7 +3711,7 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 		live.append(id)
 		_sfx_budget.record(cls, id)
 		if not ui:
-			_voice_db[id] = [sound, volume, engine.clock]
+			_voice_db[id] = [sound, volume, engine.clock, _of_hard_blow(kind, sound)]
 			if room != 0.0:
 				_roomed[id] = volume
 				_log_gain(kind, sound, "duck", engine.clock, room)
@@ -5243,10 +5248,10 @@ func _ordinary_hit() -> float:
 	return DamageRule.ordinary(LandingBook.hit_share(int(run.stage) if run != null else 1))
 
 
-# Being hurt a lot opens the music's lows as a hard blow does, but blows in a row must not hold them open.
+# Being hurt a lot makes a wider hole in the music than a blow of the player's own, but blows in a row must not hold it open.
 func _kick_for_hurt() -> void:
-	var row: Dictionary = fight_mix().get("kick", {})
-	if row.is_empty() or clock - _hurt_kick_at < float(row["hurt_gap_s"]):
+	var row: Dictionary = fight_mix().get("hurt_kick", {})
+	if row.is_empty() or clock - _hurt_kick_at < float(row["gap_s"]):
 		return
 	_hurt_kick_at = clock
 	music_dsp.kick(row)
