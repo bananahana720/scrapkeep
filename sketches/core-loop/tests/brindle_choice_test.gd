@@ -4,12 +4,14 @@ extends SceneTree
 # After Brindle's win two gates open and the win waits for them. While they wait the ball stays the player's,
 # the win's clock stands, and no page, trophy or new pilot comes over the arena; drawn edge marks know the gates,
 # and the game may be paused. A gate taken gives its part, once, told at once as a gate's part is, with no card
-# kept for after the trophy; then the win goes on to the next world. No gate taken within
+# kept for after the trophy; the chime and the ring on the ball have a beat to themselves before the new pilot or a
+# page; then the win goes on to the next world. No gate taken within
 # Boss.CHOICE_LIMIT_S: the first part is given, once, as when the gates were only a clock. A quit while the
 # gates wait and a Continue give the first part once and offer no second choice.
 
 const Game := preload("res://src/game.gd")
 const Boss := preload("res://src/boss/boss.gd")
+const Cues := preload("res://src/presentation/flourish_cues.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -26,10 +28,16 @@ const THROUGH_S := 3.0
 const ON_S := 40.0
 const OPEN_S := 4.0
 const SAVED_S := 2.0
+# After the taken part's beat the new pilot, when the win brings one, starts within this.
+const PILOT_LATE_S := 1.0
+# The beat counts drawn frames and the test physics ticks: one frame and a tick apart at most.
+const BEAT_SLACK_S := 0.05
 
 var _t := T.new("brindle_choice_test")
 var _game
 var _stage := 0
+# Whether this win earned the new pilot, so the win's telling brings one.
+var _signs_on := false
 # --only=take, none or continue runs that part alone, at every rate.
 var _only := ""
 
@@ -103,8 +111,10 @@ func _win() -> bool:
 		return false
 	Harness.put_ball(_game, Harness.ground_spot(_game.boss, 0.0, 0.0, 1.0))
 	await _frames(1)
+	var earned: bool = _game.ctx.profile.earned("brindle_routed")
 	Harness.defeat(_game)
 	await _frames(1)
+	_signs_on = not earned and _game.ctx.profile.earned("brindle_routed")
 	return _game.flow.state_name() == "victory" and _game.boss.brindle_cobalt_offers.size() == 2
 
 
@@ -185,6 +195,15 @@ func _take_second(hz: int) -> void:
 	_t.check("%dHz: the part taken is told at once as a choice, with no card kept for later" % hz,
 		told.size() == 1 and told[0][2] == "boss_cobalt" and told[0][1] in ["rare", "common"] and not ceremony.has_card(offers[1]),
 		"told %s, card kept %s" % [told, ceremony.has_card(offers[1])])
+	var quiet := 0
+	while quiet < _ticks(Cues.TAKEN_BEAT_S + PILOT_LATE_S) and not _new_pilot() and not _page_up():
+		await physics_frame
+		quiet += 1
+	var alone := float(quiet) / Engine.physics_ticks_per_second
+	var after := "the new pilot" if _new_pilot() else ("a page" if _page_up() else "nothing")
+	_t.check("%dHz: the part taken has %.1f s to itself, then the new pilot signs on when the win brings one" % [hz, Cues.TAKEN_BEAT_S],
+		alone >= Cues.TAKEN_BEAT_S - BEAT_SLACK_S and not _page_up() and _new_pilot() == _signs_on,
+		"%.2f s, then %s; new pilot due %s" % [alone, after, _signs_on])
 	var on := await _until(func(): return _game.flow.state_name() == "stage", ON_S)
 	_t.check("%dHz: then the win goes on to the next world, the second part held once and the first never" % hz,
 		on and _game.run.stage == _stage + 1 and _count(offers[1]) == 1 and _count(offers[0]) == 0
