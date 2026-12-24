@@ -212,13 +212,14 @@ BROWS = {"rest": ((0.2840, 0.2930, 0.2760), (0.2900, 0.3050, 0.2880)),
 
 def brow_strip(side, heights):
     """A tapering strip of dark hair flat on the forehead. Every face has its own places, all laid on the same skull."""
-    cols, t = 17, np.linspace(0, 1, 17)
+    cols, t = 17, 0.5 - 0.5 * np.cos(np.linspace(0, math.pi, 17))
+    ends = np.sqrt(np.clip(1 - np.clip(1 - t / 0.10, 0, 1) ** 2, 0.004, 1) * np.clip(1 - np.clip((t - 0.84) / 0.16, 0, 1) ** 2, 0.004, 1))  # round and closed, never cut off
     bend = np.polyfit((0.0, 0.55, 1.0), heights, 2)
     x, z, slope = 0.022 + 0.090 * t, np.polyval(bend, t), np.polyval(np.polyder(bend), t) / 0.090
-    half = 0.0105 * (1 - 0.72 * t ** 2.4) * np.sqrt(np.clip(t / 0.09 + 0.25, 0, 1))
+    half = 0.0105 * (1 - 0.60 * t ** 2.4) * ends
     across = np.stack([-slope, np.ones(cols)], 1) / np.sqrt(1 + slope ** 2)[:, None]
     rows, deep = [], np.arange(0.24, -0.06, -0.001)
-    for a, h in ((-1.0, -0.0060), (-0.72, 0.0012), (0.0, 0.0036), (0.72, 0.0012), (1.0, -0.0060)):
+    for a, h in ((-1.0, -0.0050), (-0.72, 0.0042), (0.0, 0.0062), (0.72, 0.0042), (1.0, -0.0050)):
         frayed = half * (1 + (0.05 + 0.20 * t ** 2) * np.sin(t * 31 + a * 2.2))
         px, pz = x + across[:, 0] * a * frayed, z + across[:, 1] * a * frayed
         ask = np.stack([np.repeat(px, len(deep)), np.tile(deep, cols), np.repeat(pz, len(deep))], 1).astype(F)
@@ -226,8 +227,10 @@ def brow_strip(side, heights):
         y, met = deep[np.argmax(solid, 1)], solid.any(1)  # a high brow may run past the edge of the skull: there it follows its own line
         soft = np.polyval(np.polyfit(t[met], y[met], 3 if met.all() else 2), t)  # it bridges the hollow over the eye and never dips into it
         y = np.where(met, y, soft)
-        at = np.stack([px, np.maximum(y, soft - 0.012), pz], 1).astype(F)
-        rows.append(at + HEAD.grad(at, 0.006)[0] * h)
+        ball = (EYE_R + 0.0060) ** 2 - (px - EYE[0]) ** 2 - (pz - EYE[2]) ** 2
+        over = np.where(ball > 0, EYE[1] + np.sqrt(np.maximum(ball, 0)), -1.0)  # nor under the lid when it comes down
+        at = np.stack([px, np.maximum(np.maximum(y, soft - 0.004), over), pz], 1).astype(F)
+        rows.append(at + HEAD.grad(at, 0.006)[0] * (h * ends - 0.002 * (1 - ends))[:, None])
     pts = np.stack(rows, 1).reshape(-1, 3)
     pts[:, 0] *= side
     return pts, body.net((cols, 5))
@@ -829,6 +832,7 @@ streak = np.where(is_wool, 0.5 + (noise(p, 0.010) - 0.5) * 1.2, (streak - 0.5) *
 col = col * np.clip(0.95 + 0.14 * streak, 0.86, 1.14)[:, None]
 ln[is_head] *= np.clip(1 + (broad - 0.5) * 1.8, 0.65, 1.30)[is_head]  # locks, not a lawn
 col = lay(col, SILVER, np.clip((streak - 0.55) * 0.5, 0, 0.13) * is_head)  # silver tips
+ao[is_lid] = np.maximum(ao, 0.85)[is_lid]  # a lid moves: the shade of the open eye would stay on it
 col *= (0.80 + 0.20 * ao)[:, None]
 flow = np.stack([np.einsum("ij,ij->i", comb, sheet.t) * 0.5 + 0.5, np.einsum("ij,ij->i", comb, sheet.b) * 0.5 + 0.5, np.clip(ln / 0.064, 0, 1), ao], 1)
 stem = STEM

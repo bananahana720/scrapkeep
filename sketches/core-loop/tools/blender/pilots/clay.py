@@ -211,6 +211,51 @@ class Clay:
         return ob
 
 
+def finer(ob, solid, where, snap=3):
+    """Halves the faces around the points that `where` names and lays the new points on the solid again."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    named = where(points(ob.data))
+    bm.verts.ensure_lookup_table()
+    edges = [e for e in bm.edges if named[e.verts[0].index] and named[e.verts[1].index]]
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=1, use_grid_fill=True)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(ob.data)
+    bm.free()
+    p = points(ob.data)
+    for _ in range(snap):
+        n, slope = solid.grad(p)
+        p = p - n * np.clip(solid.dist(p) / np.maximum(slope, 0.35), -0.01, 0.01)[:, None]
+    put(ob.data, p)
+    return ob
+
+
+def edge_on(ob, solid, at, r, where):
+    """Moves the nearest points of the net onto the line where a ball round `at` (on both sides) comes out of the solid: that line then runs along edges, not across faces."""
+    p, at = points(ob.data), v3(at)
+    ends = np.array([e.vertices[:] for e in ob.data.edges])
+    side = np.where(p[:, :1] < 0, -1, 1) * np.array([1, 0, 0]) + np.array([0, 1, 1])
+    middle = at * side
+    off = length(p - middle) - r
+    a, b = ends[:, 0], ends[:, 1]
+    met = (off[a] * off[b] < 0) & where(p)[a] & where(p)[b]
+    a, b = a[met], b[met]
+    t = off[a] / (off[a] - off[b])
+    spot, near_ = p[a] + (p[b] - p[a]) * t[:, None], np.where(t < 0.5, a, b)
+    total, count = np.zeros_like(p), np.zeros(len(p))
+    np.add.at(total, near_, spot)
+    np.add.at(count, near_, 1)
+    k = count > 0
+    q = total[k] / count[k][:, None]
+    for _ in range(6):
+        n, slope = solid.grad(q.astype(F))
+        q = q - n * np.clip(solid.dist(q.astype(F)) / np.maximum(slope, 0.35), -0.004, 0.004)[:, None]
+        q = middle[k] + (q - middle[k]) * (r / length(q - middle[k]))[:, None]
+    p[k] = q
+    put(ob.data, p)
+    return ob
+
+
 def clean(me):
     """The quad net refuses a mesh with edges of almost no length; the grid leaves a few of those."""
     bm = bmesh.new()

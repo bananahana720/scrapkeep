@@ -37,6 +37,7 @@ def say(*a):
 # ---------------------------------------------------------------- the solid shapes
 
 EYE, EYE_R = (0.084, 0.099, 0.214), 0.056
+LID_OFF = 0.0032  # how far the lids stand off the eyeball
 EYE_TURN = rot(z=-8, y=0) @ rot(x=2)
 
 
@@ -203,7 +204,7 @@ def lids(side):
     arch = lambda u: 1 - abs(u) ** 2.2
     open_up, shut, half_up = LID_EDGES
     half_low = lambda u: -2 - 5 * arch(u) + 6 * u
-    grow = lambda t: EYE_R + 0.0015  # thinner than the socket, so that brow and cheek hide what is not the edge
+    grow = lambda t: EYE_R + LID_OFF  # thicker than the socket is wide: its wall never shows beside the lid, where the two would fight for the front
     obs, shuts, squints = [], [], []
     for edge, closed, half, far in ((open_up, shut, half_up, 84), (LOW_EDGE, lambda u: shut(u) - 1.0, half_low, -72)):
         made = []
@@ -230,7 +231,7 @@ def lash(side):
     arch = lambda u: 1 - abs(u) ** 2.2
     made = []
     for edge in LID_EDGES:
-        line = body.ball_patch("lash", at, EYE_R + 0.0028, turn, 80, edge, edge, cols=19, rows=2)[0][:19]
+        line = body.ball_patch("lash", at, EYE_R + LID_OFF + 0.0013, turn, 80, edge, edge, cols=19, rows=2)[0][:19]
         ob = body.tube("lash", line, [0.0012 + 0.0030 * arch(u) ** 0.6 for u in np.linspace(-1, 1, 19)], 7)
         made.append(clay.points(ob.data) * v3((s, 1, 1)))
         if len(made) == 1:
@@ -252,11 +253,12 @@ BROWS = {"rest": ((0.2550, 0.2655, 0.2615), (0.2630, 0.2850, 0.2790)),
 
 
 def brow_strip(side, heights):
-    """A tapering strip of dark hair flat on the forehead. Every face has its own places, all laid on the same skull."""
-    cols, t = 17, np.linspace(0, 1, 17)
+    """A tapering strip of dark hair flat on the forehead, round at both ends. Every face has its own places, all laid on the same skull."""
+    cols, t = 17, 0.5 - 0.5 * np.cos(np.linspace(0, math.pi, 17))
+    ends = np.sqrt(np.clip(1 - np.clip(1 - t / 0.10, 0, 1) ** 2, 0.004, 1) * np.clip(1 - np.clip((t - 0.80) / 0.20, 0, 1) ** 2, 0.004, 1))
     bend = np.polyfit((0.0, 0.55, 1.0), heights, 2)
     x, z, slope = 0.031 + 0.092 * t, np.polyval(bend, t), np.polyval(np.polyder(bend), t) / 0.092
-    half = 0.0080 * (1 - 0.88 * t ** 2.0) * np.sqrt(np.clip(t / 0.09 + 0.25, 0, 1))
+    half = 0.0080 * (1 - 0.66 * t ** 2.0) * ends
     across = np.stack([-slope, np.ones(cols)], 1) / np.sqrt(1 + slope ** 2)[:, None]
     rows, deep = [], np.arange(0.24, -0.06, -0.001)
     for a, h in ((-1.0, -0.0010), (-0.72, 0.0056), (0.0, 0.0076), (0.72, 0.0056), (1.0, -0.0010)):
@@ -264,8 +266,10 @@ def brow_strip(side, heights):
         ask = np.stack([np.repeat(px, len(deep)), np.tile(deep, cols), np.repeat(pz, len(deep))], 1).astype(F)
         y = deep[np.argmax(HEAD.dist(ask).reshape(cols, -1) < 0, 1)]
         soft = np.polyval(np.polyfit(t, y, 3), t)  # it bridges the hollow over the eye and never dips into it
-        at = np.stack([px, np.maximum(y, soft), pz], 1).astype(F)
-        rows.append(at + HEAD.grad(at, 0.006)[0] * h)
+        ball = (EYE_R + 0.0050) ** 2 - (px - EYE[0]) ** 2 - (pz - EYE[2]) ** 2
+        over = np.where(ball > 0, EYE[1] + np.sqrt(np.maximum(ball, 0)), -1.0)  # nor under the lid when it comes down
+        at = np.stack([px, np.maximum(np.maximum(y, soft), over), pz], 1).astype(F)
+        rows.append(at + HEAD.grad(at, 0.006)[0] * (h * ends)[:, None])
     pts = np.stack(rows, 1).reshape(-1, 3)
     pts[:, 0] *= side
     return pts, body.net((cols, 5))
@@ -453,6 +457,10 @@ JAWS = {"shout_open": jaw_move(24), "cheer_grin": jaw_move(2.5), "brace_grimace"
 
 say("solids")
 head = HEAD.mesh("head", (-0.24, -0.23, -0.10), (0.24, 0.40, 0.42), 0.0045, 2300)
+# The rim over the eye is one clean line in every face, also where no brow lies on it.
+from_eye = lambda p: length(np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1) - v3(EYE)) - EYE_R
+clay.finer(head, HEAD, lambda p: (np.abs(from_eye(p)) < 0.017) & (p[:, 2] > EYE[2] + 0.004) & (p[:, 1] > EYE[1] - 0.02))
+clay.edge_on(head, HEAD, EYE, EYE_R + LID_OFF, lambda p: p[:, 1] > EYE[1] - 0.01)
 keep(fur, head, head_weights(clay.points(head.data)), 1, FACE)
 jaw = JAW.mesh("jaw", (-0.09, -0.03, 0.03), (0.09, 0.33, 0.16), 0.004, 260)
 keep(fur, jaw, {"head": 0.0, "jaw": 1.0}, 2, JAWS)
@@ -746,7 +754,7 @@ say("light")
 # A red fox. From behind the coat hangs in the shade and turns dark red there, close to the colour of danger: BACK, a lighter orange, lies on nape, ear backs and tail, so that it looks like the face.
 BACK = srgb("dc6322")
 RED, DEEP, DUSK, SOOT, WHITE, CREAM, GREY = [srgb(h) for h in ("c74f1c", "a83c12", "7c2a10", "2a1d18", "fffcf4", "dcc09a", "b8966c")]
-FACE_WHITE = srgb("fff0d6")  # under the blue sky a pure white turns violet and looks like plastic
+FACE_WHITE = srgb("ffdfae")  # under the blue sky a pure white turns violet and looks like plastic
 sheet = bake.Sheet(FUR, SIZE, "part")
 p, n = sheet.p, sheet.n
 inside = np.zeros(len(FUR.data.vertices), F)
@@ -802,7 +810,7 @@ ln[is_lock] = 0.034
 L = 0.017 + 0.036 * near(q, (0.155, -0.040, 0.105), 0.120, 0.8) + 0.012 * throat + 0.006 * ramp(-p[:, 1], 0.02, 0.12)
 L *= 1 - (0.50 + 0.30 * ramp(p[:, 1], 0.150, 0.210)) * ramp(p[:, 1], 0.00, 0.09) * ramp(p[:, 2], 0.06, 0.11)
 cheek = near(q, (0.105, 0.105, 0.140), 0.125, 0.85)
-L = np.maximum(L, 0.0138 * cheek)  # fur right up to the eye, long enough to be seen as fur
+L = np.maximum(L, 0.0100 * cheek)  # fur right up to the eye, long enough to be seen as fur
 L *= 1 - 0.70 * near(q, EYE, EYE_R + 0.007, 0.15)
 L *= 1 - near(q, (0, 0.350, 0.135), 0.045, 0.45)
 L *= ramp(lip, 0.0015, 0.009) * 0.85 + 0.15
@@ -813,7 +821,7 @@ for a in BAND:
 L *= 0.15 + 0.85 * ramp(from_band, 0.018, 0.034)  # the strap presses the fur down
 ln[is_head] = L[is_head]
 col[is_brow] = SOOT
-ln[is_brow] = 0.006
+ln[is_brow] = (0.0050 * ramp(q[:, 0], 0.038, 0.050) * ramp(q[:, 0], 0.112, 0.092))[is_brow]  # no hair at the ends: there it stands out as spikes
 
 jawc = lay(np.tile(FACE_WHITE, (len(p), 1)).astype(F), SOOT, ramp(HEAD.dist(p), 0.0045, 0.0015) * on_muzzle)
 ln[is_jaw] = (0.012 * ramp(HEAD.dist(p), 0.0, 0.010) * (1 - 0.5 * ramp(p[:, 1], 0.12, 0.24)))[is_jaw]
@@ -877,11 +885,12 @@ streak = np.where(is_wool, 0.5 + (noise(p, 0.010) - 0.5) * 1.2, (streak - 0.5) *
 col = col * np.clip(0.95 + 0.14 * streak, 0.86, 1.14)[:, None]
 red = is_head | is_tail
 ln[is_head] *= np.clip(1 + (broad - 0.5) * 1.8, 0.65, 1.30)[is_head]  # locks, not a lawn
-col = lay(col, GREY, np.clip((streak - 0.54) * 1.0, 0, 0.08) * is_head * white)  # single hairs in the white, or it looks like plastic
+col = lay(col, CREAM, np.clip((streak - 0.54) * 1.0, 0, 0.10) * is_head * white)  # single hairs in the white, or it looks like plastic
 col = lay(col, col.mean(1)[:, None] * v3((1.30, 1.02, 0.72)), np.clip((streak - 0.60) * 0.4, 0, 0.10) * red)
 # The cream of cheeks, ruff and collar hangs in the shade of the head already. Shaded twice it looks dusty beside the tail tip.
 pale = ramp(col[:, 2], 0.22, 0.45) * (is_head | is_jaw | is_lock | is_wool)
-ao = ao + (1 - ao) * 0.65 * pale
+ao = ao + (1 - ao) * 0.92 * pale
+ao[is_lid] = np.maximum(ao, 0.85)[is_lid]  # a lid moves: the shade of the open eye would stay on it
 col *= (0.80 + 0.20 * ao)[:, None]
 flow = np.stack([np.einsum("ij,ij->i", comb, sheet.t) * 0.5 + 0.5, np.einsum("ij,ij->i", comb, sheet.b) * 0.5 + 0.5, np.clip(ln / 0.064, 0, 1), ao], 1)
 stem = STEM
