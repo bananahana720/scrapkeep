@@ -1,16 +1,16 @@
 {
-  "bake_json_sha256": "2645f9e8f715e059c1a9e1dd8c644cb5c99f7ef525e1d18f3f93e487fd521968",
+  "bake_json_sha256": "7bc2010d107223a13f5a01732fda182326c836bcad92d7c29076b918cc494779",
   "files": {
     "cliff_mask.bin": "ea989c60e3e03514d42f9af05d52e758125f1e97741713a8ebe21d83c7e21333",
-    "cliffs.res": "10a4a03e538b8dd1f147f5f578b5acf07d5abc226973ed63bba5f9388cc51613",
+    "cliffs.res": "18a1d55ccf9a449bde4493f6e6c4000fab800c15606e0effe72d2fcb9256d410",
     "rubble.bin": "f3a182678222429438c6a94e5ba85f9f8beea71818c6cfdd65b11d9fbdeacdff"
   },
   "map": "park_dam",
-  "park_sha256": "b6529a1a483e1cf1e69aba255c31d1fdd74f72251f6230b8fea2d69f4f84eca0",
+  "park_sha256": "7e2666e76e7632beafa6b14f515bf0bfcedf1691727adf28551760c3f9721a41",
   "schema": "scrapkeep-cliff-bake/1",
   "stones": 49505,
   "tiles": 198,
-  "tool_sha256": "a315e8bea9e16d9b89a64b1e12862b8e865ae84e403f9b7145890217be778a48",
-  "triangles": 419819,
-  "vertices": 252149
+  "tool_sha256": "3a76288d62780730a92c7db3c31b03a384de8e1a18378360f722c4f018ff5279",
+  "triangles": 419871,
+  "vertices": 252173
 }
