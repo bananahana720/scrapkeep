@@ -369,7 +369,7 @@ func _draw_stamp() -> void:
 	if not fresh:
 		# Dry and small in the corner of the photo, clear of the face.
 		grown = 0.5 * fit
-		at = Vector2(size.x - PAD - (wide * 0.5 + 24.0) * grown, PREVIEW_TOP + _preview_h - 34.0 * grown - 6.0)
+		at = Vector2(size.x - PAD - (wide * 0.5 + 24.0) * grown, PREVIEW_TOP + 46.0 * grown + 12.0)
 	_top.draw_set_transform(at, -0.14 if fresh else -0.09, Vector2.ONE * grown)
 	var frame := Rect2(-wide * 0.5 - 18.0, -42.0, wide + 36.0, 84.0)
 	_top.draw_rect(frame, Color(STOCK, 0.88 * down))
