@@ -530,10 +530,13 @@ func _watch_reading(delta: float) -> void:
 	if _on_air.is_empty():
 		return
 	_up_for += delta
+	var up: bool = _drawer.still_up(String(_on_air.text))
 	if _up_for >= READ_S + READ_WORD_S * int(_on_air.words):
-		_on_air = {}
-		_keep(false)
-	elif not _drawer.still_up(String(_on_air.text)):
+		# One that stands to its end is heard when that has come.
+		if not (up and MomentRows.ROWS[director.last_pick.moment].get("to_end", false)):
+			_on_air = {}
+			_keep(false)
+	elif not up:
 		director.cut()
 		if Director.question(_on_air) != "":
 			memory.told = ""
