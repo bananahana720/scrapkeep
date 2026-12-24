@@ -33,7 +33,6 @@ var _landing: Array[MeshInstance3D] = []
 var _turn_to := Vector3.ZERO
 var _camera = null
 var _turn := 0.0
-var _view_turn := 0.0
 var _view_given := 0.0
 
 
@@ -88,10 +87,7 @@ func fire(origin: Vector3, velocity: Vector3, from := Vector3.INF) -> void:
 	_time = 0.0
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	_turn = flat.signed_angle_to(_turn_to, Vector3.UP) if _turn_to != Vector3.ZERO and flat.length() > 0.5 else 0.0
-	_view_turn = 0.0
 	_view_given = 0.0
-	if _turn_to != Vector3.ZERO and is_instance_valid(_camera):
-		_view_turn = angle_difference(float(_camera.yaw), atan2(-_turn_to.x, -_turn_to.z))
 	for i in RINGS:
 		var t := RING_FIRST + i * RING_STEP
 		_place_ring(_rings[i], path_point(origin, _from, velocity, gravity, _turn, t), rail_velocity(_from, velocity, gravity, _turn, t))
@@ -133,8 +129,9 @@ func rail(delta: float):
 		if _rings[i].visible and RING_FIRST + i * RING_STEP < _time - THREADED:
 			_rings[i].visible = false
 	var share := turned_share(_time)
-	if _view_turn != 0.0 and is_instance_valid(_camera):
-		_camera.yaw += _view_turn * (share - _view_given)
+	# Added to what the player turns themselves meanwhile.
+	if _turn != 0.0 and is_instance_valid(_camera):
+		_camera.yaw += _turn * (share - _view_given)
 	_view_given = share
 	return rail_velocity(_from, _velocity, gravity, _turn, _time)
 

@@ -31,6 +31,8 @@ enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, V
 
 const NAMES := ["title", "class_select", "stage", "beacon", "gates", "launch", "summary", "dead", "boss", "victory", "lap"]
 const VICTORY_SECONDS := 2.5
+# Below it a ball counts as at rest when it changes places.
+const TURNS_FROM_MPS := 1.0
 const HELD_TOOL := "active"
 const FORGE_SOLD := "forge_sold"
 const BOSS_WON_KEY := "boss_won"
@@ -1108,7 +1110,7 @@ func arrival_velocity(index: int, carried: Vector3, crossing := true) -> Vector3
 
 
 func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
-	var over_crest := riding_exit() and state == LAUNCH
+	var crossing := not retry and state in [LAUNCH, VICTORY]
 	var height := entry_lift(index)
 	ctx.run.enter_stage(index)
 	var world: int = ctx.stages.world_of(index)
@@ -1120,11 +1122,10 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	_flight = 0.0
 	_last_percent = -1
 	var heading: Vector3 = ctx.terrain.entry_heading(index)
-	var velocity := arrival_velocity(index, carried, not retry and state in [LAUNCH, VICTORY])
-	if over_crest:
-		var incoming := Vector3(carried.x, 0.0, carried.z)
-		ctx.camera.yaw += incoming.signed_angle_to(heading, Vector3.UP)
-	ctx.run.snapshot(Vector3.ZERO, velocity, ctx.camera.yaw)
+	var velocity := arrival_velocity(index, carried, crossing)
+	# A retry looks along the way in, wherever the player looked as they came.
+	var ahead := atan2(-heading.x, -heading.z)
+	ctx.run.snapshot(Vector3.ZERO, velocity, ahead)
 	var doc: Dictionary = _entrance_doc() if store != null else {}
 	seed_stage_stream(index)
 	var held := _going_on
@@ -1135,13 +1136,17 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	ctx.events.stage_entered.emit(index, retry)
 	_clear_exit_ride()
 	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * height
-	_place_ball(at, velocity, heading, over_crest)
+	var place := _place_ball.bind(at, velocity, heading)
+	if crossing:
+		_arrive(carried, place)
+	else:
+		place.call()
 	_place_beacon()
-	ctx.run.set_snapshot_entry(at, velocity, ctx.camera.yaw)
+	ctx.run.set_snapshot_entry(at, velocity, ahead)
 	if store != null:
 		doc["entry_position"] = [at.x, at.y, at.z]
 		doc["entry_velocity"] = [velocity.x, velocity.y, velocity.z]
-		doc["camera_yaw"] = ctx.camera.yaw
+		doc["camera_yaw"] = ahead
 		_entrance = doc
 		_save(doc)
 	_set_state(STAGE)
@@ -1227,11 +1232,15 @@ func enter_boss(carried: Vector3) -> void:
 		ctx.boss = boss
 	in_arena = true
 	ctx.run.snapshot(Vector3.ZERO, Vector3.ZERO, ctx.camera.yaw)
+	var crossing := state == LAUNCH
 	_set_state(BOSS)
 	ctx.events.stage_content_cleared.emit("arena")
 	ctx.player.set_frozen(false)
 	seed_stage_stream(ctx.run.stage, "arena")
-	boss.enter_arena(carried)
+	if crossing:
+		_arrive(carried, boss.enter_arena.bind(carried))
+	else:
+		boss.enter_arena(carried)
 	_arrival = _met(_boss_called(), boss_plating_now())
 	ctx.run.set_snapshot_entry(ctx.player.ball_position(), ctx.player.state.velocity, ctx.camera.yaw)
 
@@ -1252,6 +1261,9 @@ func _retry_arena() -> void:
 	ctx.events.stage_content_cleared.emit("arena_retry")
 	seed_stage_stream(ctx.run.stage, "arena")
 	boss.enter_arena(ctx.run.snapshot_value("entry_velocity"))
+	var goes := _flat(ctx.player.state.velocity)
+	if goes.length() > TURNS_FROM_MPS:
+		ctx.camera.snap(goes, ctx.camera.pitch)
 	_arrival = _met(_boss_called(), boss_plating_now())
 
 
@@ -1425,13 +1437,29 @@ func arrival_heading_after(stage: int) -> Vector3:
 	return ctx.terrain.entry_heading(stage + 1)
 
 
-func _place_ball(at: Vector3, velocity: Vector3, heading: Vector3, keep_aim := false) -> void:
+func _place_ball(at: Vector3, velocity: Vector3, heading: Vector3) -> void:
 	ctx.player.set_frozen(false)
 	ctx.player.reset_to(at, velocity)
-	if keep_aim:
-		ctx.camera.snap(Vector3.ZERO, ctx.camera.pitch)
-	else:
-		ctx.camera.snap(heading)
+	ctx.camera.snap(heading)
+
+
+# Every way out of one place into the next. `place` puts the ball there and may look where it likes: afterwards the view
+# has turned by as much as the ball has, so the player looks as far aside as before and the key they hold pushes the same
+# way on the screen. A ball at rest has no way it goes, there the place's own view stays.
+func _arrive(carried: Vector3, place: Callable) -> void:
+	var view: float = ctx.camera.yaw
+	var pitch: float = ctx.camera.pitch
+	place.call()
+	var came := _flat(carried)
+	var goes := _flat(ctx.player.state.velocity)
+	if came.length() < TURNS_FROM_MPS or goes.length() < TURNS_FROM_MPS:
+		return
+	ctx.camera.yaw = view + came.signed_angle_to(goes, Vector3.UP)
+	ctx.camera.snap(Vector3.ZERO, pitch)
+
+
+static func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0.0, v.z)
 
 
 # The next place to roll to on the way to the Warden. INF when the Warden itself is the goal.
@@ -1795,7 +1823,8 @@ func start_lap() -> void:
 	var hud = ctx.root.get("hud") if ctx.root != null else null
 	if hud != null and hud.has_method("clear_toasts"):
 		hud.clear_toasts()
-	lap.begin(ctx.player.state.velocity)
+	var carried: Vector3 = ctx.player.state.velocity
+	_arrive(carried, lap.begin.bind(carried))
 	_set_state(LAP)
 
 
