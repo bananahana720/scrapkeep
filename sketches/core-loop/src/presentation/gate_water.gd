@@ -55,7 +55,7 @@ const OUTLET_HALF_M := 16.0
 const ROW_M := 1.5
 # While the lamps count the river presses through the gaps of the gate, and the ground of its lane gets wet up to where a
 # run-up begins, in this many seconds.
-const SOAKS_S := 2.2
+const SOAKS_S := 1.4
 const LANE_HALF_M := 12.0
 # Each jet: where it leaves the leaf, half its width, and the press it needs. They leave the lit slats free.
 const LEAKS := [
