@@ -69,6 +69,27 @@ func lay_for(place: Array, describe: Callable, ground: Callable) -> void:
 		_place = place
 
 
+# `to` seen from above, or the last ground before the first wall on the way there: a rise the
+# walked floor cannot take and that stands more than CLIMB_M above it.
+static func foot(from: Vector3, to: Vector3, ground: Callable) -> Vector3:
+	if not ground.is_valid():
+		return to
+	var length := Vector2(to.x - from.x, to.z - from.z).length()
+	var strides := maxi(1, ceili(length / SLOPE_STEP_M))
+	var climb := WALL_GRADE * length / strides
+	var level := float(ground.call(from))
+	var last := from
+	for i in range(1, strides + 1):
+		var point := from.lerp(to, i / float(strides))
+		var height := float(ground.call(point))
+		if height - level > CLIMB_M:
+			return last
+		if height - level <= climb:
+			last = point
+		level = _stride(level, height, climb)
+	return to
+
+
 # The floor falls with the ground and climbs it no steeper than a wall's angle. A rise higher than
 # CLIMB_M above it is a wall or a ledge, and the floor stays where it was.
 func _walk(ground: Callable) -> void:

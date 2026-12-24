@@ -71,7 +71,7 @@ async function main(argv) {
   const { out, size, engine, game, orders } = toolArgs(argv);
   if (orders) return hand(out, orders);
   await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "look-walk" });
-  const child = launch(out, { size, engine, game });
+  let child;
   const stop = () => {
     try {
       process.kill(-child.pid, "SIGTERM");
@@ -80,6 +80,7 @@ async function main(argv) {
   };
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
+  child = launch(out, { size, engine, game });
   const [code] = await once(child, "exit");
   const log = readFileSync(path.join(out, "play.log"), "utf8");
   const done = log.split("\n").filter((line) => /look_walk|SCRIPT ERROR/.test(line));
