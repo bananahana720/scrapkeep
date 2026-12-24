@@ -115,13 +115,16 @@ func _shoot(shot: String, height: float) -> void:
 			await _player_view(shot + "_behind", warden.global_position - out * 6.0, -out)
 			if shot == "low":
 				await _player_view("low_lens", ball, -out, 0.35)
-			_show_whole()
+			var look := ball.lerp(warden.global_position + Vector3.UP * 2.4, 0.4)
+			var eye := look + out.cross(Vector3.UP) * 13.0 + Vector3.UP * 1.0
+			cam.global_position = eye
+			cam.current = true
 			game.player.reset_to(ball)
 			await _ticks(2)
 			game.player.body().freeze = true
 			await _ticks(2)
-			var look := ball.lerp(warden.global_position + Vector3.UP * 2.4, 0.4)
-			await _snap_cam(out_dir(), [[shot, look + out.cross(Vector3.UP) * 13.0 + Vector3.UP * 1.0, look, 42.0]])
+			_show_whole()
+			await _snap_cam(out_dir(), [[shot, eye, look, 42.0]])
 			game.ctx.spawner.set_process(true)
 			game.player.body().freeze = false
 			game.camera.cam.current = true
@@ -145,10 +148,13 @@ func _player_view(shot: String, at: Vector3, heading: Vector3, pitch := -0.30) -
 		await physics_frame
 	await RenderingServer.frame_post_draw
 	var parts: Array = warden.get_node("HeroWarden").find_children("*", "MeshInstance3D", true, false)
-	print("  PLAYER %s: %d of %d parts drawn, the lens %.1f m from the ball, he stands at %s from it" % [shot,
+	var lens := root.get_camera_3d().global_position
+	var box := _aabb(warden.get_node("HeroWarden"))
+	print("  PLAYER %s: %s, %d of %d parts drawn, the lens %.1f m from his box and %.1f m from the ball, he stands at %s from it" % [shot,
+		"gone near the lens" if game.ctx.spawner.near_lens.gone(warden) else "not gone near the lens",
 		parts.filter(func(m): return m.is_visible_in_tree() and m.layers != 0).size(), parts.size(),
-		root.get_camera_3d().global_position.distance_to(at), (warden.global_position - at).snappedf(0.1)])
-	_from_ball = root.get_camera_3d().global_position - at
+		lens.distance_to(lens.clamp(box.position, box.end)), lens.distance_to(at), (warden.global_position - at).snappedf(0.1)])
+	_from_ball = lens - at
 	_save(shot + "_player")
 	game.player.body().freeze = false
 
@@ -166,20 +172,24 @@ func _lens_inside() -> void:
 
 # The last hit with the ball on the floor below him, and what the player sees while he comes down on it.
 func _after_win() -> void:
-	var at: Vector3 = warden.global_position + Vector3.RIGHT
-	at.y = game.ctx.terrain.height(at.x, at.z) + Tuning.RADIUS + 0.05
-	game.player.reset_to(at)
-	game.camera.snap(Vector3.LEFT)
-	await _ticks(2)
+	var ready := false
 	for i in 30:
 		if not is_instance_valid(warden) or warden.is_dead():
 			break
+		if warden.chunks_left() == 1 and not ready:
+			ready = true
+			await _ticks(90)
+			var at: Vector3 = warden.global_position + Vector3.RIGHT * 3.0
+			at.y = game.ctx.terrain.height(at.x, at.z) + Tuning.RADIUS + 0.05
+			game.player.reset_to(at)
+			game.camera.snap(Vector3.LEFT)
+			await _ticks(20)
 		warden.open_guard(4.0)
 		warden.fleet.combat.strike(warden, "ram", 60.0)
 		await _ticks(27)
 	print("  WIN: he is gone %s" % (not is_instance_valid(warden)))
-	for k in 6:
-		await _ticks(45)
+	for k in 8:
+		await _ticks(30)
 		await RenderingServer.frame_post_draw
 		_save("win_%d" % k)
 
