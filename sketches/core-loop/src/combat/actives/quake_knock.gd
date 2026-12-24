@@ -153,7 +153,7 @@ func step(delta: float) -> void:
 
 
 func _commit(at: Vector3, radius: float) -> Node3D:
-	var ring: Node3D = Telegraph.ring(ctx.root, combat.ground, Threat.Type.INSTANT, at, radius, REACH_UP, COLOR)
+	var ring: Node3D = Telegraph.own_ring(ctx.root, combat.ground, at, radius, REACH_UP, COLOR)
 	ring.set_progress(0.0)
 	return ring
 
@@ -161,7 +161,7 @@ func _commit(at: Vector3, radius: float) -> Node3D:
 func _strike(ring: Node3D, dmg: float) -> void:
 	knocks += 1
 	ring.set_progress(1.0)
-	combat.effects.ring(ring.center, ring.radius, ActiveFx.peak(COLOR))
+	combat.effects.ring(ring.center, ring.radius, ActiveFx.peak(ActiveFx.OWN_TONE))
 	ctx.break_props(ring.center, ring.radius, "quake_knock")
 	var struck: Array = []
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
@@ -177,35 +177,7 @@ func _strike(ring: Node3D, dmg: float) -> void:
 
 
 static func build_shock_ring_mesh(radius: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 24
-	var inner_r := maxf(0.2, radius * 0.78)
-	var crest_r := maxf(0.25, radius * 0.94)
-	var c_ink := ActiveFx.peak(Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.90))
-	var c_rim := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.88))
-	var c_in := ActiveFx.peak(Color(Palette.COPPER.r, Palette.COPPER.g, Palette.COPPER.b, 0.25))
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var d0 := Vector3(cos(a0), 0.0, sin(a0))
-		var d1 := Vector3(cos(a1), 0.0, sin(a1))
-		var lift0 := 0.42 if i % 2 == 0 else 0.18
-		var lift1 := 0.42 if (i + 1) % 2 == 0 else 0.18
-		st.set_color(c_in); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
-		st.set_color(c_in); st.add_vertex(d1 * inner_r + Vector3(0.0, 0.05, 0.0))
-		st.set_color(c_rim); st.add_vertex(d1 * crest_r + Vector3(0.0, lift1, 0.0))
-		st.set_color(c_in); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
-		st.set_color(c_rim); st.add_vertex(d1 * crest_r + Vector3(0.0, lift1, 0.0))
-		st.set_color(c_rim); st.add_vertex(d0 * crest_r + Vector3(0.0, lift0, 0.0))
-		st.set_color(c_rim); st.add_vertex(d0 * crest_r + Vector3(0.0, lift0, 0.0))
-		st.set_color(c_rim); st.add_vertex(d1 * crest_r + Vector3(0.0, lift1, 0.0))
-		st.set_color(c_ink); st.add_vertex(d1 * radius + Vector3(0.0, lift1 * 0.45, 0.0))
-		st.set_color(c_rim); st.add_vertex(d0 * crest_r + Vector3(0.0, lift0, 0.0))
-		st.set_color(c_ink); st.add_vertex(d1 * radius + Vector3(0.0, lift1 * 0.45, 0.0))
-		st.set_color(c_ink); st.add_vertex(d0 * radius + Vector3(0.0, lift0 * 0.45, 0.0))
-	st.generate_normals()
-	return st.commit()
+	return ActiveFx.thin_ring_mesh(radius, ActiveFx.peak(Color(ActiveFx.OWN_TONE, 0.88)))
 
 
 func _spawn_shock_ring(at: Vector3, radius: float) -> MeshInstance3D:
@@ -279,13 +251,13 @@ func _cracks(ring: Node3D, progress: float) -> void:
 	var seed := float(knocks) * 2.39996
 	for i in CRACKS:
 		var a := seed + TAU * i / CRACKS
-		combat.effects.arc(center, center + Vector3(cos(a), 0.0, sin(a)) * reach, ActiveFx.peak(COLOR))
+		combat.effects.arc(center, center + Vector3(cos(a), 0.0, sin(a)) * reach, ActiveFx.peak(ActiveFx.OWN_TONE))
 	var rim := ceili(CRACKS * 2 * progress)
 	for i in rim:
 		var a0 := seed + TAU * i / (CRACKS * 2)
 		var a1 := seed + TAU * (i + 1) / (CRACKS * 2)
 		combat.effects.arc(center + Vector3(cos(a0), 0.0, sin(a0)) * ring.radius,
-			center + Vector3(cos(a1), 0.0, sin(a1)) * ring.radius, ActiveFx.peak(COLOR))
+			center + Vector3(cos(a1), 0.0, sin(a1)) * ring.radius, ActiveFx.peak(ActiveFx.OWN_TONE))
 
 
 func _free(ring) -> void:

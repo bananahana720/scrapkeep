@@ -336,12 +336,12 @@ static func feather(cells: Image, cancel: BuildCancel = null) -> Image:
 	padded.fill(Color(1.0, 1.0, 1.0, float(COLOR_ALPHA_BYTE) / 255.0))
 	padded.blit_rect(cells, Rect2i(0, 0, CELLS, CELLS), Vector2i(FEATHER_PAD, FEATHER_PAD))
 	padded.generate_mipmaps()
-	if cancel != null and cancel.is_stopped():
+	if is_instance_valid(cancel) and cancel.is_stopped():
 		return null
 	var texels := side >> FEATHER_LEVEL
 	var from := padded.get_mipmap_offset(FEATHER_LEVEL)
 	var level := Image.create_from_data(texels, texels, false, Image.FORMAT_RGBA8, padded.get_data().slice(from, from + texels * texels * 4))
-	if cancel == null:
+	if not is_instance_valid(cancel):
 		level.resize(texels * 8, texels * 8, Image.INTERPOLATE_BILINEAR)
 		return level
 	# Keep a texel on each side so bilinear sampling agrees across strip edges.
@@ -893,9 +893,9 @@ func _load() -> void:
 static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
-	if state.surface != null:
-		var park: Dictionary = state.map.park if state.map != null and "park" in state.map else {}
-		var tracks: Array = park.get("trace_rows", []).filter(func(row: Dictionary) -> bool: return row["kind"] == "track").map(func(row: Dictionary) -> Array: return row["points"])
+	if is_instance_valid(state.surface):
+		var park: Dictionary = state.map.park if is_instance_valid(state.map) and "park" in state.map else {}
+		var tracks: Array = park.get("trace_rows", []).filter(func(row: Dictionary) -> bool: return String(row["kind"]) == "track").map(func(row: Dictionary) -> Array: return row["points"])
 		state.surface.load_park(state.map_id, park.get("park_rows", []), tracks)
 	var dir := bake_dir(state.map_id)
 	if state.baked:
@@ -918,7 +918,7 @@ static func _load_state(state: BuildState) -> void:
 			return
 		if state.use_region_bake:
 			var meta = JSON.parse_string(FileAccess.get_file_as_string(dir + "/terrain3d_bake.json"))
-			if meta is Dictionary and meta.get("schema") == "scrapkeep-terrain3d-bake/1" \
+			if meta is Dictionary and String((meta as Dictionary).get("schema", "")) == "scrapkeep-terrain3d-bake/1" \
 					and (meta.get("regions", []) as Array).size() == REGION_COUNT:
 				state.region_meta = meta
 				state.bite_masked = int(meta.get("bite_masked", 0))
@@ -989,10 +989,10 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 	state.tints = feather(image, state.cancel if OS.get_thread_caller_id() != OS.get_main_thread_id() else null)
 	if state.cancel.is_stopped():
 		return
-	if state.map != null and "park" in state.map:
+	if is_instance_valid(state.map) and "park" in state.map:
 		var patch: Dictionary = FLOOR_PATCHES.get(state.map_id, {})
 		var ground_cfg: Dictionary = patch.get("ground", {})
-		var wear := paint_wear(state.tints, state.map.park.get("wear_rows", []) + patch.get("aprons", []), state.cancel, bool(ground_cfg.get("cloth_load", false)))
+		var wear := paint_wear(state.tints, (state.map.park.get("wear_rows", []) as Array) + (patch.get("aprons", []) as Array), state.cancel, bool(ground_cfg.get("cloth_load", false)))
 		if bool(ground_cfg.get("cloth_load", false)):
 			paint_cloth_load(state.tints, state.map.park.get("park_rows", []), state.cancel)
 		if state.draw_regions and ground_cfg.get("deck_lanes", false):
@@ -1031,7 +1031,7 @@ static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null, br
 			var lo := (Vector2(minf(a.x, line[i].x), minf(a.y, line[i].y)) - Vector2.ONE * reach).floor()
 			var hi := (Vector2(maxf(a.x, line[i].x), maxf(a.y, line[i].y)) + Vector2.ONE * reach).ceil()
 			for z in range(maxi(int(lo.y), -origin.y), mini(int(hi.y), size.y - 1 - origin.y) + 1):
-				if cancel != null and cancel.is_stopped():
+				if is_instance_valid(cancel) and cancel.is_stopped():
 					return {}
 				for x in range(maxi(int(lo.x), -origin.x), mini(int(hi.x), size.x - 1 - origin.x) + 1):
 					var at := Vector2(x, z)
@@ -1047,7 +1047,7 @@ static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null, br
 			base += seg_len
 	var count := 0
 	for pixel: Vector2i in strength:
-		if (count & 2047) == 0 and cancel != null and cancel.is_stopped():
+		if (count & 2047) == 0 and is_instance_valid(cancel) and cancel.is_stopped():
 			return {}
 		count += 1
 		var amount := float(strength[pixel]) * WEAR_DARKEN
@@ -1076,7 +1076,7 @@ static func paint_cloth_load(tints: Image, rows: Array, cancel: BuildCancel = nu
 		var z0 := maxi(0, int(floor(float(box[1]))) + origin.y)
 		var z1 := mini(size.y - 1, int(ceil(float(box[3]))) + origin.y)
 		for z in range(z0, z1 + 1):
-			if (z & 15) == 0 and cancel != null and cancel.is_stopped():
+			if (z & 15) == 0 and is_instance_valid(cancel) and cancel.is_stopped():
 				return
 			var wz := float(z - origin.y)
 			for x in range(x0, x1 + 1):
@@ -1123,15 +1123,15 @@ static func _berm_mask_state(state: BuildState) -> PackedByteArray:
 		if not ids.has(String(row["id"])):
 			continue
 		var f := ParkStamps.frame(row)
-		var box := ParkStamps.bounds(f)
+		var box := PackedFloat64Array(ParkStamps.bounds(f))
 		var pad := PylonBite.BERM_PAD_M
 		var reach := pad * sqrt(2.0)
 		var i0 := maxi(floori((box[0] - reach + HALF) / STEP), 0)
 		var i1 := mini(ceili((box[2] + reach + HALF) / STEP), SIDE - 1)
 		var j0 := maxi(floori((box[1] - reach + HALF) / STEP), 0)
 		var j1 := mini(ceili((box[3] + reach + HALF) / STEP), SIDE - 1)
-		var rel_x: float = f["length"] * 0.5 + pad
-		var rel_z: float = f["width"] * 0.5 + pad
+		var rel_x: float = float(f["length"]) * 0.5 + pad
+		var rel_z: float = float(f["width"]) * 0.5 + pad
 		for j in range(j0, j1 + 1):
 			for i in range(i0, i1 + 1):
 				var d: Vector2 = Vector2(-HALF + i * STEP, -HALF + j * STEP) - (f["at"] as Vector2)
@@ -1187,7 +1187,7 @@ static func _apply_bite_state(state: BuildState) -> void:
 	if cells.is_empty():
 		return
 	var pixels := PackedByteArray()
-	if state.tints != null:
+	if is_instance_valid(state.tints):
 		pixels = state.tints.get_data()
 	else:
 		pixels.resize((CELLS * 2 + 2 * FEATHER_MARGIN) * (CELLS * 2 + 2 * FEATHER_MARGIN) * 4)
@@ -1201,8 +1201,8 @@ static func _apply_bite_state(state: BuildState) -> void:
 		if (index & 255) == 0 and state.cancel.is_stopped():
 			return
 		var k := cells[index]
-		var i := k % CELLS
-		var j := k / CELLS
+		var j := floori(float(k) / CELLS)
+		var i := k - j * CELLS
 		var a := j * SIDE + i
 		var b := a + 1
 		var c := a + SIDE
@@ -1236,7 +1236,7 @@ static func _apply_bite_state(state: BuildState) -> void:
 
 static func _read_zstd(path: String, size: int) -> PackedByteArray:
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null:
+	if not is_instance_valid(file):
 		push_error("park_terrain: cannot read %s" % path)
 		return PackedByteArray()
 	var bytes := file.get_buffer(size)
@@ -1271,7 +1271,7 @@ static func _build_piece_state(p: int, state: BuildState) -> void:
 			state.regions[p] = _load_region_bake(state, p) if state.use_region_bake else _build_region_state(state, REGIONS[p])
 	else:
 		var index := p - REGION_COUNT
-		state.collision_tiles[index] = _build_heightmap_tile_state(state, index % TILES_PER_SIDE, index / TILES_PER_SIDE)
+		state.collision_tiles[index] = _build_heightmap_tile_state(state, posmod(index, TILES_PER_SIDE), floori(float(index) / TILES_PER_SIDE))
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		state.lock.lock()
 		state.worker_pieces += 1
@@ -1377,10 +1377,11 @@ static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
 		for pixel: Vector2i in state.deck:
 			if rect.has_point(pixel):
 				var local := pixel - rect.position
-				control[local.y * REGION_SIZE + local.x] = blend | Terrain3DUtil.enc_blend(roundi(state.deck[pixel] * 255.0))
+				control[local.y * REGION_SIZE + local.x] = blend | Terrain3DUtil.enc_blend(roundi(float(state.deck[pixel]) * 255.0))
 	for k in state.hole_cells:
-		var px := -inner + 2 * (k % CELLS) - x0
-		var pz := -inner + 2 * (k / CELLS) - z0
+		var row := floori(float(k) / CELLS)
+		var px := -inner + 2 * (k - row * CELLS) - x0
+		var pz := -inner + 2 * row - z0
 		for dz in 2:
 			for dx in 2:
 				var cx := px + dx
@@ -1419,7 +1420,7 @@ static func sink_under(data: PackedFloat32Array, net: float) -> float:
 
 
 static func color_map(tints: Image = null, x := 0, z := 0) -> Image:
-	if tints == null:
+	if not is_instance_valid(tints):
 		var white := Image.create_empty(REGION_SIZE, REGION_SIZE, true, Image.FORMAT_RGBA8)
 		white.fill(Color(1.0, 1.0, 1.0, float(COLOR_ALPHA_BYTE) / 255.0))
 		return white
@@ -1496,8 +1497,8 @@ static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> 
 	if not state.hole_cells.is_empty():
 		var tile_holes: Array[int] = []
 		for hc in state.hole_cells:
-			var ci := hc % CELLS
-			var cj := hc / CELLS
+			var cj := floori(float(hc) / CELLS)
+			var ci := hc - cj * CELLS
 			if ci >= i0 and ci < i0 + TILE_CELLS and cj >= j0 and cj < j0 + TILE_CELLS:
 				tile_holes.append(hc)
 		if not tile_holes.is_empty():
@@ -1505,8 +1506,8 @@ static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> 
 			nan_v.resize(TILE_SIDE * TILE_SIDE)
 			var touched := {}
 			for hc in tile_holes:
-				var ci := hc % CELLS
-				var cj := hc / CELLS
+				var cj := floori(float(hc) / CELLS)
+				var ci := hc - cj * CELLS
 				var li := ci - i0
 				var lj := cj - j0
 				var v0 := lj * TILE_SIDE + li
@@ -1527,8 +1528,8 @@ static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> 
 						if ni >= i0 and ni < i0 + TILE_CELLS and state.holes[nj * CELLS + ni] == 0:
 							touched[nj * CELLS + ni] = true
 			for tc: int in touched:
-				var ci := tc % CELLS
-				var cj := tc / CELLS
+				var cj := floori(float(tc) / CELLS)
+				var ci := tc - cj * CELLS
 				var li := ci - i0
 				var lj := cj - j0
 				var v0 := lj * TILE_SIDE + li

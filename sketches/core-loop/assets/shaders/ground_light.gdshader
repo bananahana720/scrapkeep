@@ -29,6 +29,8 @@ instance uniform vec4 band;
 instance uniform vec2 slope;
 // World height above which no wall or ledge takes the light (reach.gd).
 instance uniform float ceiling = 1000000.0;
+// The ball's own strike: only the ground its middle stands on, never a wall up or down from it.
+instance uniform bool own_ground = false;
 instance uniform vec4 tone : source_color;
 // Share filled, fill kind, front half width, strength.
 instance uniform vec4 fill;
@@ -115,6 +117,9 @@ void fragment() {
 	vec2 under = floor_under(p);
 	float over = at.y - under.x;
 	if (face.y < climb.y && over > climb.x) {
+		discard;
+	}
+	if (own_ground && (face.y < climb.y || abs(height) > climb.x)) {
 		discard;
 	}
 	// Nor anything above the highest floor the blow walks up to, nor a ledge higher than any bank
