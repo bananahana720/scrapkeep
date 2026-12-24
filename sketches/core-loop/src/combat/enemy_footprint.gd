@@ -3,7 +3,8 @@ extends RefCounted
 # Local centre above ground and box size or cylinder (radius, height), in metres. Keep the fighting radius and
 # primary capsule independent of the low parts that the rolling ball can catch.
 # A leader scales about its feet. Keep the undersides in reach of a rolling
-# ball even when the rest of the tool rises above it.
+# ball even when the rest of the tool rises above it, and off the ground: the capsule carries the machine. A long box at
+# the ground rests on its two ends in a hollow and holds the wheels off it.
 const PARTS := {
 	"miniboss": [
 		[Vector3(-2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
@@ -15,11 +16,11 @@ const PARTS := {
 		[Vector3(0, 1.02, -0.64), Vector3(2.08, 1.57, 2.14)],
 	],
 	# Hull only; thin overhanging davit and harpoon stay free.
-	"hooker": [[Vector3(0.05, 1.00, -0.27), Vector3(2.24, 2.00, 2.81)]],
+	"hooker": [[Vector3(0.05, 1.15, -0.27), Vector3(2.24, 1.70, 2.81)]],
 	# Hull only; the tilted flap box is mounted and toggled by ramp_flipper via MachineBody.lend.
-	"ramp_flipper": [[Vector3(0, 0.64, -0.41), Vector3(2.38, 1.26, 3.14)]],
+	"ramp_flipper": [[Vector3(0, 0.785, -0.41), Vector3(2.38, 0.97, 3.14)]],
 	# Stand only; the three hanging lamps stay free.
-	"lamp_swarm": [[Vector3(0, 0.97, -0.24), Vector3(2.10, 1.95, 1.85)]],
+	"lamp_swarm": [[Vector3(0, 1.12, -0.24), Vector3(2.10, 1.65, 1.85)]],
 	"netcaster": [[Vector3(0, 1.55, -0.24), Vector3(2.72, 0.64, 0.54)]],
 	"plated_brute": [
 		[Vector3(0, 1.15, 0.28), Vector3(3.13, 1.85, 1.75)],
@@ -29,7 +30,7 @@ const PARTS := {
 	# The tracks, the hull that hangs out over both of their ends, and its bow. The cab stays free: a box that high on ground
 	# that slopes catches under roofs the machine has to pass. Swinging boom and floats are tracked/popped separately.
 	"boom_tender": [
-		[Vector3(0, 0.59, 0.02), Vector3(2.36, 1.18, 2.44)],
+		[Vector3(0, 0.74, 0.02), Vector3(2.36, 0.88, 2.44)],
 		[Vector3(0, 1.07, 0.11), Vector3(1.92, 0.74, 3.02)],
 		[Vector3(0, 1.13, -1.52), Vector3(1.92, 0.37, 0.24)],
 	],
@@ -39,13 +40,13 @@ const PARTS := {
 	],
 	# Hull + hub plus three tapering boxes inside the auger cone so the full drill bit is solid at ball height.
 	"drill_crew": [
-		[Vector3(0, 1.00, 0.31), Vector3(2.32, 2.00, 3.34)],
+		[Vector3(0, 1.15, 0.31), Vector3(2.32, 1.70, 3.34)],
 		[Vector3(0, 1.02, 2.44), Vector3(0.42, 0.42, 0.92)],
 		[Vector3(0, 1.02, 3.40), Vector3(0.24, 0.24, 1.00)],
 		[Vector3(0, 1.02, 4.08), Vector3(0.14, 0.14, 0.35)],
 	],
 	# Hull + skids; overhead crib sits above rolling height and posts stay inside.
-	"prop_crew": [[Vector3(0, 0.83, 0.01), Vector3(2.46, 1.66, 2.18)]],
+	"prop_crew": [[Vector3(0, 0.98, 0.01), Vector3(2.46, 1.36, 2.18)]],
 	"pit_jaw": [
 		[Vector3(0, 0.38, 0.24), Vector2(1.83, 0.66)],
 		[Vector3(0, 0.51, -2.94), Vector3(0.95, 0.83, 1.47)],
