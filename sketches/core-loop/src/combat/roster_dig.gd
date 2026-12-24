@@ -27,6 +27,7 @@ const ROWS := {
 		"secondary": "flash_beam", "secondary_counter": "boost_apex_warden_posture",
 		"line": "Blooms a ring of lure lamps that bends your steering toward the light; boost straight through the wave."},
 	"prop_crew": {"stays": true, "faction": "fleet", "role": "controller", "mechanic": "roof_drop", "telegraph": Threat.Type.INSTANT, "holds": false,
+		"work": {"act": "argue", "sound": "prop_crew_strain", "alert": 30.0},
 		"breaks": ["ram"], "tag": "", "tests": "contact", "script": "res://src/combat/prop_crew.gd", "world": 2,
 		"secondary": "jack_hammer", "secondary_counter": "wall_ram_2x_collapse",
 		"line": "Shores a cracked roof over its pack; ram the prop from the wall side and the roof comes down on them, and on you if you are on the floor."},

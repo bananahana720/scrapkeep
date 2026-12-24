@@ -206,8 +206,8 @@ func _pack(kinds: Array, away := FAR, patience := INF, way := Vector3.RIGHT) -> 
 
 
 func _at_work() -> void:
-	for kinds in [["chaser", "chaser"], ["chaser"], ["chaser", "lobber"], ["lobber", "lobber"],
-			["hooker", "hooker"], ["plated_brute"]]:
+	for kinds in [["chaser", "chaser"], ["prop_crew", "prop_crew"], ["kite_drone", "kite_drone"], ["chaser"], ["chaser", "lobber"],
+			["lobber", "lobber"], ["hooker", "hooker"], ["plated_brute"]]:
 		var told := []
 		var made: Array = await _pack(kinds)
 		var label := " and ".join(kinds)
@@ -229,9 +229,9 @@ func _at_work() -> void:
 		t.check("%s are still at it" % label, made[1].all(func(enemy) -> bool: return enemy.is_at_work()))
 
 
-# Their acts wait in camp_acts.gd. Until one is in their row, they arrive as before.
+# Its act waits in camp_acts.gd. Until one is in its row, it arrives as before.
 func _who_has_no_trade_just_comes() -> void:
-	for kind in ["prop_crew", "lamp_swarm", "kite_drone"]:
+	for kind in ["lamp_swarm"]:
 		var made: Array = await _pack([kind, kind])
 		t.check("a pack of only %s arrives" % kind, made[1].size() == 2 and made[1].all(func(enemy) -> bool: return is_instance_valid(enemy) and not enemy.is_dead()))
 		t.check("%s have no scene" % kind, made[0] == null and get_nodes_in_group(CampWork.GROUP).is_empty())
@@ -256,7 +256,7 @@ func _one_tells_the_next() -> void:
 
 
 func _a_hit_wakes_them() -> void:
-	var made: Array = await _pack(["lobber", "lobber"])
+	var made: Array = await _pack(["prop_crew", "prop_crew"])
 	var heard := []
 	made[1][1].noticed.connect(func(cause: String): heard.append(cause))
 	var hp: float = made[1][1].hp
