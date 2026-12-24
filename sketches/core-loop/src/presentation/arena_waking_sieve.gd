@@ -36,6 +36,7 @@ var _duration := 0.0
 var _iron := _metalwork("quarry_iron")
 # Worn cream paint is the one sign for what the player can use: the leaves' rings, which the
 # deck's own shader draws, the ramp, the help. Lit, it says that this one can go now.
+var _paint := _worn_cream(0.22)
 var _paint_lit := _worn_cream(0.95)
 var _dark := _metalwork("basalt_stone")
 
