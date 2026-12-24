@@ -15,6 +15,7 @@ const Launch := preload("res://src/world/launch.gd")
 
 const BEACON_SECONDS := 0.6
 const APPROACH := 16.0
+# Another speed in front of the arch: --approach=MPS
 const APPROACH_SPEED := 21.0
 const TOLERANCE := 0.15
 const ROLL_ON := 45
@@ -26,6 +27,7 @@ const LAUNCH_SAMPLE := 2
 var _game
 var _source := Intent.Scripted.new()
 var _failures := 0
+var _approach_mps := APPROACH_SPEED
 var _ticks := 0
 var _started := false
 var _done := false
@@ -37,6 +39,9 @@ var _records: Array[Dictionary] = []
 
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--approach="):
+			_approach_mps = float(arg.trim_prefix("--approach="))
 	_check_pure()
 	_game = Game.new()
 	_game.test_mode = true
@@ -148,7 +153,7 @@ func _on_offered(offers: Array) -> void:
 	var facing: Vector3 = _offer["facing"]
 	var start: Vector3 = _offer["at"] - facing * APPROACH
 	var at: Vector3 = _game.ctx.terrain.drop_point(start.x, start.z, 1.05)
-	_game.player.reset_to(at, facing * APPROACH_SPEED)
+	_game.player.reset_to(at, facing * _approach_mps)
 	_game.player.body().global_position = at
 	_game.camera.snap(facing)
 	_source.hold = {"move": Vector2(0.0, 1.0)}

@@ -272,7 +272,7 @@ func _pilots_and_pause(game) -> void:
 	game.flow.press_start()
 	await process_frame
 	var roster := preload("res://src/core/class_def.gd").all()
-	_station("menu/pilot-select", game, game.screens.class_cards().size() == roster.size())
+	_station("menu/pilot-select", game, game.screens.class_cards().size() == game.flow.roster().size())
 	game.flow.choose_class(0)
 	await physics_frame
 	var hero = game.presentation.hero_assets
