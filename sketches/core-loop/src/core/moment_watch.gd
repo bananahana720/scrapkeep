@@ -41,6 +41,7 @@ const LONG_FLIGHT_S := 3.0
 const SETUP_FLIGHT_S := 2.0
 const OFF_GROUND_S := 0.15
 # Reading a line takes this long, and this much more for each word.
+const LOOK_LEAD_S := 0.3
 const READ_S := 0.8
 const READ_WORD_S := 0.25
 # A landing counts once this long has passed without it hurting.
@@ -107,6 +108,10 @@ var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
 var _on_air := {}
 var _up_for := 0.0
+# A line the pilot is already looking back for, and the seconds until it goes up.
+var _coming := {}
+var _coming_in := 0.0
+var _looks_back := false
 
 
 func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
@@ -138,6 +143,9 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	events.launched.connect(func(_velocity: Vector3): _open("launch"))
 	events.player_hit.connect(_on_player_hit)
 	events.player_died.connect(_on_player_died)
+	events.player_hit.connect(func(_amount: float, _source: String): _look_ahead())
+	events.jumped.connect(func(_air: bool): _look_ahead())
+	events.slammed.connect(func(_at: Vector3, _strength: float, _flatness: float): _look_ahead())
 	events.near_miss.connect(func(_kind: String, _at: Vector3): notice("near_miss"))
 	events.moment_seen.connect(notice)
 	events.bumped.connect(_on_bumped)
@@ -209,9 +217,11 @@ func hushed() -> bool:
 
 func _on_hush() -> void:
 	# The line the scene takes down is not owed again, save one that is asked for until it was heard.
-	if not _on_air.is_empty() and director.last_pick.moment in ["opening", "turn"]:
+	if not (_on_air.is_empty() and _coming.is_empty()) and director.last_pick.moment in ["opening", "turn"]:
 		director.cut()
 	_on_air = {}
+	_coming = {}
+	_look_ahead()
 	director.drop_all("hush")
 	_drawer.stand_down()
 
@@ -268,6 +278,7 @@ func step(delta: float) -> void:
 	_watch_greeting()
 	_watch_warden(delta)
 	_watch_reading(delta)
+	_watch_coming(delta)
 	# Nobody warns of a hull that has been mended since.
 	if director.is_waiting("low_health") and _run().hp >= _run().max_hp * LOW_HULL:
 		director.forget("low_health", "mended")
@@ -276,6 +287,45 @@ func step(delta: float) -> void:
 		return
 	if director.last_pick.moment == "warden_dry":
 		_dry_told = true
+	if MomentRows.ROWS[director.last_pick.moment].get("look_back", false):
+		_coming = row
+		_coming_in = LOOK_LEAD_S
+		_looks_back = true
+	else:
+		_say(row)
+
+
+# Whether the pilot looks back over the shoulder now.
+func looking_back() -> bool:
+	return _looks_back
+
+
+func _look_ahead() -> void:
+	_looks_back = false
+
+
+# The line follows the look, unless something has come in between: then it was not said, and is asked for again.
+func _watch_coming(delta: float) -> void:
+	if _looks_back and _coming.is_empty() and (_on_air.is_empty() or _up_for >= _reading_time(int(_on_air.words))):
+		_look_ahead()
+	if _coming.is_empty():
+		return
+	_coming_in -= delta
+	var row := _coming
+	var last := _is_last_call()
+	# There was time for the last call when the look began: only a fight or somebody else's words come in between.
+	var between: bool = _way_out_fought() or _drawer.showing() if last \
+		else _drawer.in_combat() or _game.flow.state_name() == "boss" or not _drawer.open_for_line(false, true)
+	if between:
+		_coming = {}
+		_look_ahead()
+		director.cut()
+	elif _coming_in <= 0.0:
+		_coming = {}
+		_say(row)
+
+
+func _say(row: Dictionary) -> void:
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
@@ -305,7 +355,7 @@ func _scene() -> Dictionary:
 		"free_last": _open_for_last(),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
-		"speaking": _drawer.showing(),
+		"speaking": _drawer.showing() or not _coming.is_empty(),
 		"fighting": _drawer.in_combat(),
 		"aloft": _air > OFF_GROUND_S or (busy != null and busy.held_back()),
 		"act": world,
@@ -536,7 +586,7 @@ func _way_out_fought() -> bool:
 
 # Begun only if it can be read: before the last boss strikes, and before or after what the screen has due.
 func _open_for_last() -> bool:
-	var needs := _reading_time(director.words_of("turn", _pilot()))
+	var needs := LOOK_LEAD_S + _reading_time(director.words_of("turn", _pilot()))
 	return _on_the_way_out() and (_game.flow.state_name() != "boss" or _game.flow.door_quiet_left() >= needs) and _drawer.open_for_last(needs)
 
 
@@ -667,6 +717,8 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		_opening_ready = 0
 		_turn_due = false
 		_on_air = {}
+		_coming = {}
+		_look_ahead()
 		if new_run:
 			director.notice("first_words")
 	var breakables = _game.ctx.destructibles
@@ -761,7 +813,7 @@ func _keep(disk: bool) -> void:
 	if profile == null or _run_id == "":
 		return
 	# A run that ends under a line nobody has read yet still owes it.
-	memory.heard = director.heard if _on_air.is_empty() else director.heard_but_last()
+	memory.heard = director.heard if _on_air.is_empty() and _coming.is_empty() else director.heard_but_last()
 	memory.marks = director.recent
 	memory.now = RunFacts.of(_run())
 	memory.now_where = RunFacts.places(_run())

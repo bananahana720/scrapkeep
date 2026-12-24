@@ -43,6 +43,8 @@ extends RefCounted
 # earlier run; before that it is certain. asked_for: whoever raises it goes on until it was heard, so
 # a line of it that was cut does not come again by itself.
 
+# look_back: the pilot looks back over the shoulder LOOK_LEAD_S before the line goes up, and forward again on its
+# last words (moment_watch.gd looking_back()).
 # last_call: carried by a notice that will not come again in this run. It waits for nothing but a fight and whoever
 # else is speaking.
 
@@ -52,7 +54,7 @@ const TURN := {"zone": "2-2", "at": Vector2(0.0, -20.0), "within": 45.0, "door":
 
 const ROWS := {
 	"turn": {"rank": 99, "wait": 60.0, "first": true, "set_piece": true, "fixed": true, "odds": true, "until_heard": true,
-		"must_read": true, "to_end": true, "asked_for": true, "gap": 8.0, "hush": {"tally": 60.0}},
+		"must_read": true, "to_end": true, "asked_for": true, "look_back": true, "gap": 8.0, "hush": {"tally": 60.0}},
 	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true, "to_end": true,
 		"through_fight": true, "after_arrival": 15.0},
 	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},

@@ -126,7 +126,7 @@ const SEATS := {
 		"breath_hz": 0.34, "ear_gain": 0.95, "crest_gain": 0.45, "goggles_gain": 0.70, "tail_gain": 0.75, "head_snap": 0.95,
 		"scope_lift": 0.074, "strut_kick": Vector3(0.45, 1.02, -0.12), "look_window": Vector2(0.11, 0.34),
 		"tempo": 0.82, "backlight": Color(0.70, 0.93, 0.91),
-		"peek": Vector3(0.05, 2.75, 0.0), "bank": 0.67, "crouch": 0.78, "rise": 0.62, "ear_pin": 0.0,
+		"peek": Vector3(0.05, 2.75, 0.0), "body_yaw": 0.52, "bank": 0.67, "crouch": 0.78, "rise": 0.62, "ear_pin": 0.0,
 		"air_l": Vector3(0.48, 0.59, -0.09), "air_r": Vector3(0.48, -0.59, 0.09),
 		"salute": Vector3(0.65, -0.54, 0.21), "elbow": Vector3(0.26, 0.12, -0.86), "wave": Vector3(0.53, 0.15, 0.65),
 		"faces": {

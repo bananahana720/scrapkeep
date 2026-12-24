@@ -184,6 +184,7 @@ func _initialize() -> void:
 	_over_runs()
 	_cut_off()
 	_turn()
+	_look_back()
 	_opening()
 	_dry_warden()
 	_farewells()
@@ -532,6 +533,50 @@ func _on_the_way(name: String, pilot := "pylon_engineer", stage := 4, run_of = n
 	_play(rig, 60.0, 0.1)
 	rig[2].lines.clear()
 	return rig
+
+
+# The pilot looks back a moment before the turn goes up and forward again when it has been read. A blow, a jump, a slam
+# or a fight ends the look at once.
+func _look_back() -> void:
+	var inside := Vector3(0.0, 0.0, -20.0)
+	var begun := func(name: String, delta: float) -> Array:
+		var rig := _on_the_way(name)
+		rig[0].player.at = inside
+		for i in int(20.0 / delta):
+			if rig[1].looking_back():
+				break
+			_play(rig, delta, delta)
+		return rig
+	for hz in HZ:
+		var delta := 1.0 / float(hz)
+		var rig: Array = begun.call("look%d" % int(hz), delta)
+		_t.check("the look comes before the line at %d Hz" % int(hz), rig[1].looking_back() and rig[2].lines.is_empty())
+		_play(rig, Watch.LOOK_LEAD_S * 0.8, delta)
+		_t.eq("which is still to come at %d Hz" % int(hz), rig[2].lines, [])
+		_play(rig, Watch.LOOK_LEAD_S * 0.4, delta)
+		_t.check("then both are there at %d Hz" % int(hz), rig[1].looking_back() and rig[2].lines == ["turn"], str(rig[2].lines))
+		_play(rig, Watch.READ_S + Watch.READ_WORD_S, delta)
+		_t.check("and the way ahead comes with the words still up at %d Hz" % int(hz), not rig[1].looking_back() and rig[2].up > 0.0)
+	var ends := {
+		"a blow": func(rig): rig[0].events.player_hit.emit(1.0, "chaser"),
+		"a jump": func(rig): rig[0].events.jumped.emit(false),
+		"a slam": func(rig): rig[0].events.slammed.emit(Vector3.ZERO, 1.0, 1.0)}
+	for what in ends:
+		var rig: Array = begun.call("look_" + what, 0.05)
+		_play(rig, 0.5, 0.05)
+		var before: bool = rig[1].looking_back()
+		ends[what].call(rig)
+		var after: bool = rig[1].looking_back()
+		_play(rig, 0.3, 0.05)
+		_t.check("%s ends the look and not the line" % what, before and not after and not rig[1].looking_back() and rig[2].up > 0.0)
+	var fought: Array = begun.call("look_fight", 0.05)
+	fought[2].fighting = true
+	_play(fought, 5.0, 0.05)
+	_t.check("a fight ends the look, and no line comes of it", not fought[1].looking_back() and fought[2].lines.is_empty())
+	_t.check("nothing was heard", not fought[0].ctx.profile.memory().heard.has("turn.here"))
+	fought[2].fighting = false
+	_play(fought, 20.0, 0.05)
+	_t.eq("so it comes after the fight", fought[2].lines, ["turn"])
 
 
 # The turn is said in the room or after it, with nothing near, until it was read once in the run.
