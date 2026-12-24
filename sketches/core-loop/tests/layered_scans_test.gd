@@ -8,6 +8,9 @@ const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FRAMES_MAX := 2000
+const TROUGH: Array[String] = ["res://assets/textures/surfaces/trough_staves_ah.webp", "res://assets/textures/surfaces/trough_staves_nr.webp"]
+const SCRIPT := "res://src/combat/hot_floor.gd"
+const SOUNDS := "res://assets/audio/baked_sfx/"
 
 
 # Stands in for the engine's reader of the scans and counts how often each is read.
@@ -18,7 +21,7 @@ class Reader:
 	var lock := Mutex.new()
 
 	func _recognize_path(path: String, _type: StringName) -> bool:
-		return path.begins_with("res://assets/textures/surfaces/world_")
+		return BackgroundLoads.is_scan(path)
 
 	func _handles_type(_type: StringName) -> bool:
 		return true
@@ -42,8 +45,14 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check_names()
 	_check_order()
-	await _check_reads()
+	var reader := Reader.new()
+	ResourceLoader.add_resource_format_loader(reader, true)
+	await _check_line(reader)
+	await _check_reads(reader)
+	ResourceLoader.remove_resource_format_loader(reader)
+	BackgroundLoads.reset_for_tests()
 	quit(t.verdict())
 
 
@@ -61,6 +70,51 @@ static func _brings(path: String, known: Dictionary) -> void:
 
 static func _layered(path: String) -> bool:
 	return path.ends_with(".webp") and FileAccess.get_file_as_string(path + ".import").contains("importer=\"2d_array_texture\"")
+
+
+# BackgroundLoads knows a layered scan by its name.
+func _check_names() -> void:
+	var folder := "res://assets/textures/surfaces/"
+	var files := Array(DirAccess.get_files_at(folder)).filter(func(file: String) -> bool: return file.ends_with(".import"))
+	var paths := files.map(func(file: String) -> String: return folder + file.trim_suffix(".import"))
+	t.check("there are layered scans", paths.any(_layered))
+	t.eq("a layered scan and nothing else is named like one", paths.filter(func(path: String) -> bool: return _layered(path) != BackgroundLoads.is_scan(path)), [])
+
+
+# With room for three loads and no pool thread free: scans go ahead of what waits, and no script starts beside them.
+func _check_line(reader: Reader) -> void:
+	var sounds: Array[String] = []
+	for file in DirAccess.get_files_at(SOUNDS):
+		if file.ends_with(".import") and sounds.size() < 4:
+			sounds.append(SOUNDS + file.trim_suffix(".import"))
+	var asked: Array[String] = sounds + ([SCRIPT] as Array[String]) + TROUGH
+	t.check("nothing of the line is loaded yet", not asked.any(ResourceLoader.has_cached))
+	BackgroundLoads.reset_for_tests(3)
+	var busy: Array[int] = []
+	for i in OS.get_processor_count():
+		busy.append(WorkerThreadPool.add_task(_gate.wait, true))
+	for path in asked:
+		BackgroundLoads.request(path)
+	t.eq("the first three run", BackgroundLoads.running(), sounds.slice(0, 3))
+	_gate.post(busy.size())
+	for task in busy:
+		WorkerThreadPool.wait_for_task_completion(task)
+	var started := BackgroundLoads.running()
+	var side_by_side := 0
+	var frames := 0
+	while frames < FRAMES_MAX and asked.any(func(path: String) -> bool: return BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+		var running := BackgroundLoads.running()
+		side_by_side += int(running.has(SCRIPT) and running.any(BackgroundLoads.is_scan))
+		for path in running:
+			if path not in started:
+				started.append(path)
+		frames += 1
+		await process_frame
+	t.eq("then the scans, before the sound and the script that were asked for earlier", started.slice(3, 5), TROUGH)
+	t.check("the script runs, but never beside a scan", started.has(SCRIPT) and side_by_side == 0, "%d frames" % side_by_side)
+	t.eq("each scan is read once", TROUGH.map(func(path: String) -> int: return reader.reads.get(path, 0)), [1, 1])
+	for path in asked:
+		BackgroundLoads.drop(path)
 
 
 func _check_order() -> void:
@@ -84,12 +138,10 @@ func _check_order() -> void:
 	t.eq("each is asked for before the first script that brings it", late, [])
 
 
-func _check_reads() -> void:
+func _check_reads(reader: Reader) -> void:
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.current = true
-	var reader := Reader.new()
-	ResourceLoader.add_resource_format_loader(reader, true)
 	BackgroundLoads.reset_for_tests(1)
 	for id: String in ["park_pit", "park_islands"]:
 		var files := WorldSurface.files(id)
@@ -113,5 +165,3 @@ func _check_reads() -> void:
 			WorkerThreadPool.wait_for_task_completion(task)
 		t.eq("%s: each of its scans is read once" % id, files.map(func(path: String) -> int: return reader.reads.get(path, 0)), [1, 1])
 		ground.free()
-	ResourceLoader.remove_resource_format_loader(reader)
-	BackgroundLoads.reset_for_tests()
