@@ -123,7 +123,7 @@ def build_tie():
         part.paint([part.bm.faces.new((ib[ns], ib[s], ob[s], ob[ns])),
                     part.bm.faces.new((it[s], ot[s], ot[ns], it[ns]))], "cast_bronze", C_IRON)
         part.paint([part.bm.faces.new((ib[s], ib[ns], it[ns], it[s]))], "cast_bronze", C_IRON_WORN)
-        part.paint([part.bm.faces.new((ob[ns], ob[s], ot[s], ot[ns]))], "cast_bronze", C_RUST if s % 4 == 0 else C_IRON_LT)
+        part.paint([part.bm.faces.new((ob[ns], ob[s], ot[s], ot[ns]))], "cast_bronze", C_IRON if s % 4 == 0 else C_IRON_LT)
     # Forged flanged rock-anchor plate & twin bolt heads atop iron eye
     part.box("cast_bronze", (3.2, 1.85, 0.55), loc=g(0.0, 4.45, 0.0), color=C_IRON_LT)
     part.box("cast_bronze", (2.4, 1.55, 2.35), loc=g(0.0, 5.45, 0.0), color=C_IRON)

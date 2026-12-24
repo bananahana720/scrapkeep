@@ -11,6 +11,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const DeepBeat := preload("res://src/core/deep_beat.gd")
 const WorkTick := preload("res://src/core/work_tick.gd")
+const LateSight := preload("res://src/world/late_sight.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HZ := 90.0
@@ -21,6 +22,12 @@ const AHEAD_S := 40.0
 var t := T.new("work_tick_dropped_test")
 var g
 var said := {"falls": 0, "dropped": 0, "blows": 0}
+
+
+# The player always sees the machine, so only the beat keeps a late tick away.
+class AllEyes extends LateSight:
+	func step(_delta: float, _ctx, _camera: Camera3D) -> bool:
+		return true
 
 
 func _initialize() -> void:
@@ -39,6 +46,7 @@ func _run() -> void:
 	g.flow.press_start()
 	g.flow.choose_class(0)
 	await physics_frame
+	g.world.tick_watch.sight = AllEyes.new()
 	var beat = g.ctx.deep_beat
 	beat.falls.connect(func(_beat: Dictionary): said["falls"] += 1)
 	beat.struck.connect(func(_blow: int, _beat: Dictionary): said["blows"] += 1)

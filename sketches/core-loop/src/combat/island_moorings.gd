@@ -80,7 +80,7 @@ func build(terrain, feet: Array, tops: Array) -> void:
 		var cords := Rope.new()
 		cords.name = "Cords"
 		rope.add_child(cords)
-		cords.build(foot, tops[i])
+		cords.build(foot, tops[i], on_deck)
 		_strands.append(cords)
 		_lines.append(_mesh(rope, _shape("tie"), _iron, "Tie"))
 		var winch := Winch.new()
