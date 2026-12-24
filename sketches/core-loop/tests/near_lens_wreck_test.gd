@@ -79,15 +79,15 @@ func _warden() -> void:
 	var warden: Enemy = _game.flow.warden
 	var body := warden.get_node("HeroWarden") as Node3D
 	var near := Watch.new()
-	# So far off he goes whenever he is in the way.
-	near.near_at = Vector2(90.0, 91.0)
 	_game.combat.near_lens.clear()
 	_game.combat.near_lens = near
-	var here := warden.global_position + Vector3(0.0, 0.0, 24.0)
-	_game.player.reset_to(_game.ctx.terrain.drop_point(here.x, here.z, 1.05), Vector3.ZERO)
-	_game.ctx.camera.snap(Vector3.FORWARD, 0.0)
-	for i in 30:
+	# The ball is held behind him, so that the lens is inside him.
+	for i in 240:
+		_game.player.reset_to(_middle(body) + Vector3(0.0, 0.0, -4.0), Vector3.ZERO)
+		_game.ctx.camera.snap(Vector3.FORWARD, 0.0)
 		await process_frame
+		if warden.gone_at_lens:
+			break
 	var parts := body.find_children("*", "GeometryInstance3D", true, false).filter(func(part) -> bool: return near.hides(part))
 	_t.check("the Sinkhole's Warden: he is hidden before the last blow", warden.gone_at_lens and parts.size() > 2, "%d parts" % parts.size())
 	warden.hp = 0.0
@@ -96,6 +96,15 @@ func _warden() -> void:
 		await process_frame
 	_t.check("the Sinkhole's Warden: his body lies there as a wreck", is_instance_valid(body) and not warden_owns(warden, body))
 	_given_back("the Sinkhole's Warden: every part of the wreck", near, parts)
+
+
+static func _middle(body: Node3D) -> Vector3:
+	var box := AABB()
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree() and part.mesh != null:
+			var own: AABB = part.global_transform * part.get_aabb()
+			box = own if not box.has_surface() else box.merge(own)
+	return box.get_center()
 
 
 static func warden_owns(warden: Variant, body: Node) -> bool:

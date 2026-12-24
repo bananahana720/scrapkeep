@@ -115,6 +115,11 @@ func _box() -> AABB:
 	return box
 
 
+func _off(part: GeometryInstance3D) -> float:
+	var box: AABB = part.global_transform * part.get_aabb()
+	return _view.global_position.clamp(box.position, box.end).distance_to(_view.global_position)
+
+
 func _hold(near: NearLens, dt: float, seconds := 0.6) -> Vector2:
 	for i in ceili(seconds / dt):
 		near.step([_body], _view, _ball, dt)
@@ -200,6 +205,20 @@ func _left_to_itself() -> void:
 	_t.check("asked, what was hidden is there in the next picture", hidden.is_empty(), "%d of %d parts are not" % [hidden.size(), parts.size()])
 	_hold(near, _step_s)
 	_t.check("asked, it stays", near.kept(_body) == Vector2(1.0, 0.0), str(near.kept(_body)))
+	# The part farthest from the lens asks and takes it back again and again, while the nearest keeps the machine hidden.
+	parts.sort_custom(func(a, b) -> bool: return _off(a) > _off(b))
+	for part: GeometryInstance3D in parts.slice(1):
+		NearLens.leave_to_itself(part, false)
+	var one: GeometryInstance3D = parts[0]
+	var wrong := 0
+	for i in 6:
+		var asked := i % 2 == 1
+		NearLens.leave_to_itself(one, asked and not T.plant_active("--plant=itself"))
+		_hold(near, _step_s)
+		wrong += int(near.hides(one) == asked or not near.hides(parts.back()) or asked and one.get_instance_shader_parameter(NearLens.VALUE) != Vector2(1.0, 0.0))
+	_t.check("asked and taken back three times, it is there and hidden each time", wrong == 0, "%d of 6 wrong" % wrong)
+	for part: GeometryInstance3D in parts:
+		NearLens.leave_to_itself(part, not T.plant_active("--plant=itself"))
 	_stand(8.0)
 	cover.present([], _view.global_position, _ball, 1.05, parts)
 	_t.check("asked, nothing is painted over", not parts.any(func(part) -> bool: return cover.covers(part)))
