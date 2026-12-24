@@ -725,7 +725,7 @@ func _game_part() -> void:
 	game.get_tree().paused = false
 	_t.check("G. a pause (a menu over the world) hides the names", paused_named == 0, "%d named while paused" % paused_named)
 	# The water carries the ball the last stretch to the gates, and there the player chooses.
-	game.ctx.screen_busy.ride("test", true)
+	game.ctx.carry.ride("test", true)
 	for _i in 3:
 		await process_frame
 	_t.check("G. the names stay while something carries the ball", showing > 0 and game.ctx.screen_busy.riding() and _named(gates).size() == showing, "%d named" % _named(gates).size())

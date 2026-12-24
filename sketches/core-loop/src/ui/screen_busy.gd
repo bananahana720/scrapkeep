@@ -43,7 +43,7 @@ var _rank := Rank.NOTE
 var _clock := 0.0
 var _asked := {}
 var _flow = null
-var _rides := {}
+var _carry = null
 var _ride_tail := 0.0
 var _ctx = null
 var _flying := 0.0
@@ -55,6 +55,9 @@ func setup(ctx) -> void:
 	add_to_group(ScreenCards.OWNER)
 	_flow = ctx.flow
 	_ctx = ctx
+	_carry = ctx.carry
+	_carry.took.connect(_hush)
+	_carry.let_go.connect(func(): _ride_tail = RIDE_TAIL)
 	var events = ctx.events
 	# The reveal and its codex card can request the screen in the very
 	# same signal that grants the part, before the deal has closed.
@@ -69,10 +72,8 @@ func setup(ctx) -> void:
 	events.boss_defeated.connect(func(): _fights.clear())
 	events.beacon_unsealed.connect(func(_stage: int): fight_over())
 	events.run_started.connect(func(_class_id: String): fight_over(); drop_all(); _combat_quiet = INF)
-	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF; _rides.clear())
+	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF)
 	events.stage_content_cleared.connect(func(reason: String):
-		# The park goes, and whatever carried the ball in it goes too, without saying so.
-		_rides.clear()
 		if reason != "arena_retry":
 			_fights.clear())
 	events.run_ended.connect(func(_won: bool): drop_all())
@@ -118,23 +119,14 @@ func calm_for(hold: float) -> bool:
 	return not fighting() and _combat_quiet >= hold
 
 
-# Something carries the player (a water tube, a trough, a line, the water over the dam): from the way
-# in until RIDE_TAIL after the way out only danger speaks. Cards wait and come afterwards, in the order
-# they were asked for.
-func ride(key: String, on: bool) -> void:
-	if on:
-		_rides[key] = true
-		_hush()
-	elif _rides.erase(key):
-		_ride_tail = RIDE_TAIL
-
-
+# Something carries the player (ball_carry.gd): from the way in until RIDE_TAIL after the way out only
+# danger speaks. Cards wait and come afterwards, in the order they were asked for.
 func riding() -> bool:
 	return _carried() or _ride_tail > 0.0
 
 
 func _carried() -> bool:
-	return not _rides.is_empty() or _flow != null and _flow.has_method("ride_carrying") and _flow.ride_carrying()
+	return _carry != null and _carry.quiet()
 
 
 # A ride, or a big enemy still falling: nothing new comes up and what is up steps down.
@@ -288,7 +280,6 @@ func drop_all() -> void:
 	_waiting.clear()
 	_asked.clear()
 	_firsts.clear()
-	_rides.clear()
 	_ride_tail = 0.0
 	_flying = 0.0
 	_hit = 0.0

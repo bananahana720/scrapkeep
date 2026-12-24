@@ -1393,9 +1393,10 @@ func _physics_process(delta: float) -> void:
 		blasts.step(delta)
 	if draft != null and not riding:
 		_step_draft(delta, player.shown_position(), player.body().linear_velocity)
-	var screen = ctx.get("screen_busy")
-	if screen != null:
-		screen.ride("world", riding)
+	var carry = ctx.get("carry")
+	if carry != null:
+		carry.ride("world", riding)
+		carry.ride("tube", contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].in_tube(ball), false)
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)
 		neutral_works.step(delta, ball, velocity, ctx.tuning.f("cruise"))

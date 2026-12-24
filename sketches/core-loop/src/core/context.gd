@@ -11,8 +11,10 @@ const DeepBeat := preload("res://src/core/deep_beat.gd")
 const WorkTick := preload("res://src/core/work_tick.gd")
 const RunLamps := preload("res://src/core/run_lamps.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
+const BallCarry := preload("res://src/core/ball_carry.gd")
 
 
+var carry := BallCarry.new()
 var buffs: BuffLedger = BuffLedger.new():
 	set(value):
 		if buffs != null and buffs != value:
@@ -27,6 +29,8 @@ var events: GameEvents:
 		events = value
 		if buffs != null:
 			buffs.bind_events(value if is_instance_valid(value) else null)
+		if is_instance_valid(value):
+			carry.follow(value)
 var run: RunState
 var tuning: Tuning
 var player: PlayerBall:
@@ -36,8 +40,13 @@ var player: PlayerBall:
 		player = value
 		if is_instance_valid(value) and value.get("abilities") != null and value.abilities.has_method("bind_buffs"):
 			value.abilities.bind_buffs(buffs)
+		if is_instance_valid(value):
+			value.carried_by = carry.carried
 var camera: ChaseCamera
-var flow: Node
+var flow: Node:
+	set(value):
+		flow = value
+		carry.watch_dam(value)
 var terrain: RefCounted
 var spawner: Node
 var build: Node
