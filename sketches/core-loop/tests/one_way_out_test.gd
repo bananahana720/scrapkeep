@@ -64,6 +64,8 @@ func _marks() -> Array:
 			["%s street" % kind, func() -> Node: return _hazard(func(h: Hazard) -> void: h.commit_lane("stamp", type, Vector3.ZERO, Vector3.FORWARD, 3.0, 40.0, 4.0, 5.0, WARN, 1.0)), Vector3(0.0, 0.0, -20.0), Vector3.RIGHT],
 			["%s short street" % kind, func() -> Node: return _hazard(func(h: Hazard) -> void: h.commit_lane("stamp", type, Vector3.ZERO, Vector3.FORWARD, 5.0, 5.0, 5.0, 5.0, WARN, 1.0)), Vector3.ZERO, Vector3(1.0, 0.0, 1.0).normalized()],
 		])
+	# A shell comes down on a round mark only.
+	rows = rows.filter(func(row: Array) -> bool: return not row[0].begins_with("shell") or row[0] in ["shell ring", "shell disc"])
 	rows.append(["wave", func() -> Node: return Telegraph.wave(root, level, Vector3.ZERO, 16.0, 12.0, WARN), Vector3(8.0, 0.0, 0.0), Vector3.RIGHT])
 	return rows
 
