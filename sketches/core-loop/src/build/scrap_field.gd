@@ -426,12 +426,13 @@ static func _pickup_meshes() -> Array[Mesh]:
 # The pieces as they are drawn: the model's shapes, which also know where their edges are.
 static func drawn_meshes() -> Array[Mesh]:
 	var meshes := _pickup_meshes()
-	if not _pickup_assets[model_path].has("drawn"):
+	var kit: Dictionary = _pickup_assets[model_path]
+	if not kit.has("drawn"):
 		var drawn: Array[Mesh] = []
 		for mesh in meshes:
 			drawn.append(ScrapEdges.of(mesh))
-		_pickup_assets[model_path]["drawn"] = drawn
-	return _pickup_assets[model_path]["drawn"]
+		kit["drawn"] = drawn
+	return kit["drawn"]
 
 
 static func _valid_pickup(part: MeshInstance3D) -> bool:

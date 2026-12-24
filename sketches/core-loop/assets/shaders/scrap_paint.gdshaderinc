@@ -58,14 +58,19 @@ vec2 scrap_enamel(vec3 paint, vec2 uv) {
 	float hit = smoothstep(spared, spared + 0.22, scrap_grain(uv * 3.4 + 7.3));
 	float reach = broken_m * hit + 0.004;
 	float ragged = broken_m * 0.6 * hit + 0.006;
-	vec3 chip = scrap_splinter(uv * 15.0);
 	float pixel = max(fwidth(uv.x), fwidth(uv.y)) * 0.7;
 	float soft = max(pixel, 0.0015);
+	if (broad <= 0.0) { return vec2(0.0); }
+	// The two crackings cost most of the paint, so each is worked out only where it can show.
+	vec3 flake = scrap_splinter(uv * 4.2 + 3.7);
+	bool torn = flake.x <= flakes_gone;
+	bool worn_edge = edge - reach < ragged * 0.5 + max(soft, 0.016);
+	if (!torn && !worn_edge) { return vec2(broad, 0.0); }
+	vec3 chip = scrap_splinter(uv * 15.0);
 	vec2 left = smoothstep(vec2(-soft), vec2(soft), vec2(edge - reach) + (chip.xy - 0.5) * ragged);
 	float coat = mix(0.5 * (left.x + left.y), left.x, clamp(chip.z / max(pixel * 22.0, 0.03), 0.0, 1.0));
 	// A few larger flakes in the middle of a face.
-	vec3 flake = scrap_splinter(uv * 4.2 + 3.7);
-	float hole = step(flake.x, flakes_gone) * smoothstep(-soft * 6.0, soft * 6.0, flake.z - 0.16 - 0.16 * chip.x);
+	float hole = torn ? smoothstep(-soft * 6.0, soft * 6.0, flake.z - 0.16 - 0.16 * chip.x) : 0.0;
 	coat *= 1.0 - hole;
 	float rust = (1.0 - smoothstep(0.0, 0.016, abs(edge - reach + (chip.x - 0.5) * ragged))) * (1.0 - smoothstep(0.004, 0.012, pixel));
 	return vec2(broad * coat, broad * (1.0 - coat) * rust);

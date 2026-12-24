@@ -16,7 +16,7 @@ const BLUNT := 0.35
 static func of(mesh: Mesh) -> ArrayMesh:
 	var from := mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
-	var order: PackedInt32Array = from[Mesh.ARRAY_INDEX] if from[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(points.size()))
+	var order: PackedInt32Array = from[Mesh.ARRAY_INDEX] if typeof(from[Mesh.ARRAY_INDEX]) != TYPE_NIL else PackedInt32Array(range(points.size()))
 	var corners := PackedVector3Array()
 	for i in order:
 		corners.append(points[i])

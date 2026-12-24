@@ -175,7 +175,7 @@ func _broken_edges() -> void:
 		var share := Array(heights).map(func(at: Vector2) -> float: return at.x) if heights is PackedVector2Array else [-1.0]
 		feet.append([share.min(), share.max()])
 		var was: Array = assets[i].surface_get_arrays(0)
-		var corners: int = (was[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if was[Mesh.ARRAY_INDEX] != null else was[Mesh.ARRAY_VERTEX].size()
+		var corners: int = (was[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if typeof(was[Mesh.ARRAY_INDEX]) != TYPE_NIL else was[Mesh.ARRAY_VERTEX].size()
 		same.append((drawn[i] as Mesh).get_aabb().is_equal_approx(assets[i].get_aabb())
 			and (drawn[i] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == corners)
 	t.check("every drawn piece knows its edges", known.size() == 4 and known.all(func(share: float) -> bool: return share > 0.3), "%s" % [known])
