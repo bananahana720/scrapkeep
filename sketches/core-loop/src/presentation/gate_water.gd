@@ -21,6 +21,9 @@ const HURTS_S := 0.5
 const YARD_M := 60.0
 const SLOWS_S := 1.9
 const YARD_DRIES_S := 1.6
+# It breaks into threads over this much ground, as in river_water.gdshaderinc, and the sand stays dark this long.
+const THINS_M := 18.0
+const DAMP_S := 2.4
 const SHEET_LIP_M := 1.1
 const YARD_LIP_M := 0.45
 # Behind its crest the wave is a wall of foam that comes down over this much ground, beside its face over this much, and a little way under it.
@@ -33,6 +36,18 @@ const SHEET_DEEP_M := 0.65
 const YARD_DEEP_M := 0.35
 # Ground this much higher than the lanes the gates pour on stays dry.
 const MOUND_M := 0.6
+# Nothing in the yard's water pushes, so its edge is a picture only. It wanders this far to both sides of a line this far inside
+# its bed, round corners this wide, and draws back this many metres from every metre the sand rises.
+# Beside it the sand is wet this far, as in river_water.gdshaderinc.
+const WET_M := 1.6
+const EDGE_IN_M := 7.5
+const EDGE_WANDERS_M := 3.5
+const EDGE_ROUND_M := 26.0
+const EDGE_YIELDS := 12.0
+const EDGE_FROM_M := 0.2
+# Where a breaking wave hurts, before each of the three gates, the water always reaches: metres to each side, and z from and to.
+const HURTS_HALF_M := 31.0
+const HURTS_Z := Vector2(-94.0, -34.0)
 # The yard's bed begins this many metres up the outlet, which is this wide to each side.
 const OUTLET_M := 8.0
 const OUTLET_HALF_M := 16.0
@@ -52,6 +67,7 @@ static func yard_material() -> ShaderMaterial:
 	out.set_shader_parameter("froths", 0.3)
 	out.set_shader_parameter("greens", 1.0)
 	out.set_shader_parameter("rough_m", 0.3)
+	out.set_shader_parameter("shelves", 1.0)
 	# Before everything else one sees through: the thin edges of the wave, the danger marks and the ball's glass lie over it.
 	out.render_priority = -1
 	return out
@@ -92,15 +108,48 @@ static func _flank(x: float, width: float) -> float:
 
 # The yard in front of the gates, `area` in x and z. `drape` gives the place on the ground. UV runs from `area`'s far edge.
 static func yard(area: Rect2, drape: Callable) -> ArrayMesh:
+	var shore := Shore.new(area, drape)
 	return _grid(ceili(area.size.x / 3.0), ceili(area.size.y / 2.0), func(x: float, down: float) -> Array:
 		var z := area.end.y - down * area.size.y
 		var at := Vector3(area.position.x + x * area.size.x, 0.0, z)
 		var here: Vector3 = drape.call(at)
 		var next: Vector3 = drape.call(at + Vector3.FORWARD)
-		# The lanes of the side gates lie higher than the middle one.
-		var level := maxf(drape.call(Vector3(0.0, 0.0, z)).y, drape.call(Vector3(-Count.PITCH, 0.0, z)).y)
+		var rises := here.y - shore.level(z)
 		return [here, (next - here).normalized(), Vector2(down * area.size.y, at.x),
-			Vector2(YARD_DEEP_M - maxf(0.0, here.y - level - MOUND_M) - _off_outlet(at.x, down * area.size.y), (0.5 - absf(x - 0.5)) * area.size.x)])
+			Vector2(YARD_DEEP_M - maxf(0.0, rises - MOUND_M) - _off_outlet(at.x, down * area.size.y), shore.inside(at, rises))])
+
+
+# Where the yard's water ends. What the shader adds to it is a fringe of under two metres.
+class Shore:
+	var _area: Rect2
+	var _drape: Callable
+	var _wander := FastNoiseLite.new()
+
+	func _init(area: Rect2, drape: Callable) -> void:
+		_area = area
+		_drape = drape
+		_wander.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		_wander.seed = 7
+		_wander.frequency = 1.0 / 34.0
+		_wander.fractal_octaves = 2
+
+	# The lanes of the side gates lie higher than the middle one.
+	func level(z: float) -> float:
+		return maxf(_drape.call(Vector3(0.0, 0.0, z)).y, _drape.call(Vector3(-Count.PITCH, 0.0, z)).y)
+
+	# Metres to the edge from here, below 0 on dry ground. `rises` is how high the ground is over the lanes.
+	func inside(at: Vector3, rises: float) -> float:
+		var off := Vector2(_area.size.x * 0.5 - absf(at.x - _area.get_center().x), at.z - _area.position.y)
+		var wanders := clampf(_wander.get_noise_2d(at.x, at.z) * 1.8, -1.0, 1.0)
+		var open := EDGE_ROUND_M - (Vector2.ONE * EDGE_ROUND_M - off).max(Vector2.ZERO).length() - EDGE_IN_M
+		open += EDGE_WANDERS_M * wanders - EDGE_YIELDS * maxf(0.0, rises - EDGE_FROM_M)
+		var beside := maxf(maxf(absf(at.x) - HURTS_HALF_M, 0.0), maxf(HURTS_Z.x - at.z, at.z - HURTS_Z.y))
+		return maxf(open, 4.0 + 2.0 * wanders - beside)
+
+	func wets(at: Vector3) -> bool:
+		if not _area.has_point(Vector2(at.x, at.z)):
+			return false
+		return inside(at, _drape.call(at).y - level(at.z)) > 0.0
 
 
 # What the bed lacks in depth up in the outlet: it starts thin, and beside the opening there is none.
@@ -197,9 +246,15 @@ static func flow(water: ShaderMaterial, count: Count, now: Pour, foot: Vector3, 
 	water.set_shader_parameter("wave", out + past + (6.0 * maxf(0.0, now.ran - Count.COUNT) if stands else 0.0) if now.dry < INF else -9e2)
 	water.set_shader_parameter("front", 1e4 if stands else out + past)
 	water.set_shader_parameter("hurts", hurts(count) if running else 0.0)
-	water.set_shader_parameter("tail", -1e4 if stands else (out + YARD_M) * now.dry / YARD_DRIES_S - 5.0)
+	water.set_shader_parameter("tail", -1e4 if stands else tail_m(now.dry / YARD_DRIES_S, out + YARD_M))
+	water.set_shader_parameter("damp", 0.0 if stands else 1.0 - smoothstep(YARD_DRIES_S, YARD_DRIES_S + DAMP_S, now.dry))
 	# Where the sheet comes down on it, and along its sides, it boils.
 	water.set_shader_parameter("beside_m", 42.0 if count.jammed else Count.SPAN if count.phase > 1 else 12.0)
 	water.set_shader_parameter("lands", Vector3(out + 1.0, foot.x, 13.0) if count.live() else Vector3(-1e4, 0.0, 1.0))
 	water.set_shader_parameter("lane", Vector4(foot.x, 1e4, 0.0, 0.0) if stands else Vector4(foot.x, 12.0, 0.12, out))
-	return stands or running
+	return stands or now.dry < YARD_DRIES_S + DAMP_S
+
+
+# Upstream of here the yard has run out, `u` from 0 to 1 over `long_m`.
+static func tail_m(u: float, long_m: float) -> float:
+	return lerpf(-THINS_M, long_m, u)

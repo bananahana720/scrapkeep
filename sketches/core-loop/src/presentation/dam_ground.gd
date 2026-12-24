@@ -18,6 +18,7 @@ const SPLASH_WIDTH := 16.5
 var pour := GateWater.Pour.new()
 
 var _pool := MeshInstance3D.new()
+var _shore: GateWater.Shore
 var _lanes: Array[Node3D] = []
 var _glass: Array[MeshInstance3D] = []
 var _steam: Node3D
@@ -43,10 +44,17 @@ func build(w, lamp: Material, iron: Material) -> void:
 				piece.visibility_range_begin = 6.0
 				piece.visibility_range_begin_margin = 1.0
 			_glass.append(light.find_child("Chevron", true, false))
-	_pool.mesh = GateWater.yard(YARD, func(at: Vector3) -> Vector3: return _drape(w, at, 0.18))
+	var bed := func(at: Vector3) -> Vector3: return _drape(w, at, 0.18)
+	_shore = GateWater.Shore.new(YARD, bed)
+	_pool.mesh = GateWater.yard(YARD, bed)
 	_pool.material_override = GateWater.yard_material()
 	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_pool)
+
+
+# Whether the yard's water covers this place while it stands there. `at` counts from the Warden's home, as YARD does.
+func wets(at: Vector3) -> bool:
+	return _shore != null and _shore.wets(at)
 
 
 func _drape(w, at: Vector3, above: float) -> Vector3:
@@ -90,7 +98,7 @@ func run_off(u: float) -> void:
 	for mark: Node3D in get_children():
 		mark.visible = mark == _pool and _pool.visible and u < 1.0
 	_pool.material_override.set_shader_parameter("lands", Vector3(-1e4, 0.0, 1.0))
-	_pool.material_override.set_shader_parameter("tail", lerpf(-5.0, YARD.size.y, u))
+	_pool.material_override.set_shader_parameter("tail", GateWater.tail_m(u, YARD.size.y))
 
 
 # Both blows of the winch are said in the danger light every other attack uses, so its bars
