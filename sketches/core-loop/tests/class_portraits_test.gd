@@ -31,7 +31,7 @@ func _initialize() -> void:
 		var heading := card.name_label().get_parent()
 		var name_color := card.name_label().get_theme_color("font_color")
 		var dim := Color(0.78, 0.78, 0.78)
-		t.check("another pilot has focus " + id, UiTokens.contrast(name_color * dim, UiTokens.INK * dim) >= 4.5,
+		t.check("another pilot has focus " + id, UiTokens.contrast(name_color * dim, ClassCard.STOCK * dim) >= 4.5,
 			"the dimmed pilot name is still legible")
 		var glyph: TextureRect = heading.find_children("*", "TextureRect", false, false).front()
 		t.check("card " + id, glyph.texture == texture and glyph.modulate == Color.WHITE
@@ -39,9 +39,12 @@ func _initialize() -> void:
 			"portrait keeps its colours and minimum 28 px size")
 		card.set_locked(true, "Find the cage")
 		var lock = heading.get_children().filter(func(item): return item is ClassCard.LockGlyph).front()
-		t.check("locked " + id, lock.visible and lock.portrait == texture
-			and lock.custom_minimum_size == glyph.custom_minimum_size,
-			"keep the pilot visible and the name still when the lock clears")
+		var room: Vector2 = heading.get_combined_minimum_size()
+		t.check("locked " + id, not lock.visible and not glyph.visible and card.trace() != "",
+			"an empty slot shows the owner's trace, no portrait and no lock")
+		card.set_locked(false)
+		t.check("free again " + id, glyph.visible and glyph.texture == texture and card.trace() == ""
+			and heading.get_combined_minimum_size().y == room.y, "the portrait is back and the name kept its height")
 		card.free()
 		var image := Image.new()
 		var error := image.load_svg_from_buffer(FileAccess.get_file_as_bytes(path), float(SIDE) / Icons.SIZE)

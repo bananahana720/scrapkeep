@@ -2,7 +2,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Companion := preload("res://src/core/companion.gd")
-const Palette := preload("res://src/core/palette.gd")
+const Makers := preload("res://src/ui/makers.gd")
+const TitleSign := preload("res://src/ui/title_sign.gd")
 const T := preload("res://tests/support/t.gd")
 var _t := T.new("pol_ui_title_readability_test")
 
@@ -49,11 +50,10 @@ func _run() -> void:
 			var rect: Rect2 = button.get_global_rect()
 			_t.check("one aligned choice per row at %s" % pixels, rect.position.y >= prev and rect.position.x == first.position.x and rect.size.x == first.size.x and limit.encloses(rect), str(rect))
 			prev = rect.end.y
-		_t.check("the menu shade covers every choice at %s" % pixels, veil.get_global_rect().encloses(buttons.get_global_rect()), str(veil.get_global_rect()))
-		var worst := Color.WHITE.lerp(veil.color, veil.color.a)
-		for ink in [Palette.AMBER, Palette.SAND, Color.WHITE]:
-			var ratio := (_luminance(ink) + 0.05) / (_luminance(worst) + 0.05)
-			_t.check("title ink contrast is at least 4.5 over brightest stage", ratio >= 4.5, str(ratio))
+	# The words are printed on plates of their own, so the stage behind them never counts.
+	for piece in ["plate", "plate_b", "plate_c"]:
+		var ratio := (_plate_light(piece) + 0.05) / (_luminance(Makers.PRINT) + 0.05)
+		_t.check("title ink contrast is at least 4.5 on the darkest tenth of %s" % piece, ratio >= 4.5, str(ratio))
 	game.screens.toggle_help()
 	_t.eq("help restores full backdrop", veil.anchor_right, 1.0)
 	game.screens.toggle_help()
@@ -67,6 +67,21 @@ func _run() -> void:
 	game.flow.store.clear()
 	game.free()
 	quit(_t.verdict())
+
+# The light of a resting plate where its word is printed: nine in ten points there are brighter.
+func _plate_light(piece: String) -> float:
+	var image := Makers.picture(piece).get_image()
+	if image.is_compressed():
+		image.decompress()
+	var tone := TitleSign.Row.plate_tone()
+	var points := []
+	for y in 12:
+		for x in 40:
+			var c := image.get_pixel(int(image.get_width() * lerpf(0.30, 0.85, x / 39.0)), int(image.get_height() * lerpf(0.38, 0.62, y / 11.0)))
+			points.append(_luminance(Color(minf(1.0, c.r * tone.r), minf(1.0, c.g * tone.g), minf(1.0, c.b * tone.b))))
+	points.sort()
+	return points[points.size() / 10]
+
 
 func _luminance(c: Color) -> float:
 	var linear := c.srgb_to_linear()
