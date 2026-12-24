@@ -3,6 +3,10 @@ extends SceneTree
 # PLANT --plant-frozen-panel -> [60 Hz each turn carries the panel over the sloping crown]
 # PLANT --plant-broken-spray -> [60 Hz low spray follows the measured bank arc through a small skip]
 # PLANT --plant-orange-shadow -> [the shadow on dry ground is neutral]
+# PLANT --plant-flat-dust -> [dust takes the light of the ground]
+# PLANT --plant-spotted-dust -> [dust has no hard cells in it]
+# PLANT --plant-dust-over-ball -> [no dust between the eye and the ball]
+# PLANT --plant-cold-dust -> [the first dust of a run is drawn before play]
 
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
@@ -11,6 +15,8 @@ const BallState := preload("res://src/movement/ball_state.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
+const DustRows := preload("res://src/core/dust_rows.gd")
+const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
@@ -20,6 +26,25 @@ const FLOOR_HALF := 40.0
 const NEUTRAL_SHADE := "shade = vec3(dot(shade, vec3(0.2126, 0.7152, 0.0722)));"
 
 var t := T.new("roll_contact_test")
+
+
+class Floor extends RefCounted:
+	var stage := 1
+	var flood
+	var title := "park_dam"
+	var baked := "sandstone"
+
+	func map():
+		return self
+
+	func park_ground(_stage: int):
+		return self
+
+	func finish_at(_point: Vector3, _fallback: String) -> String:
+		return baked
+
+	func material_at(_point: Vector3) -> Dictionary:
+		return {"material": "sandstone", "surface_y": 0.0}
 
 
 func _initialize() -> void:
@@ -50,6 +75,8 @@ func _run() -> void:
 	t.check("the shadow falls beneath the trail ink and the landing ring",
 		contact.get_active_material(0).render_priority < Vfx.TRAIL_PRIORITY - 2)
 	_shadow_colour(contact)
+	_dust_colour(contact, dust)
+	_dust_look(dust)
 	await physics_frame
 	await physics_frame
 	for hz in [60, 90, 120]:
@@ -204,6 +231,58 @@ func _shadow_colour(contact: RollContact) -> void:
 	if T.plant_active("--plant-orange-shadow"):
 		code = code.replace(NEUTRAL_SHADE, "")
 	t.check("the shadow on dry ground is neutral", code.contains("if (!water) {\n\t\t" + NEUTRAL_SHADE))
+
+
+# The dust is the ground it comes from, also where a road crosses ground of the same kind.
+func _dust_colour(contact: RollContact, dust: GPUParticles3D) -> void:
+	for map_id: String in DustRows.ROWS:
+		var slots := FileAccess.get_file_as_bytes("res://assets/park/%s/surface.bin" % map_id)
+		for slot in ParkStamps.SURFACE_SLOTS.size():
+			var surface: String = ParkStamps.SURFACE_SLOTS[slot]
+			if slots.count(slot) == 0:
+				continue
+			t.check("%s: %s has its measured colour" % [map_id, surface], DustRows.ROWS[map_id].has(surface))
+			var tone := DustRows.of(map_id, surface, Vector2.INF)
+			t.check("%s: dust off %s is not yellow" % [map_id, surface], tone.s < 0.45 and (tone.s < 0.2 or tone.h < 0.1), "hue %.2f, strength %.2f" % [tone.h, tone.s])
+	var ground := Floor.new()
+	var roll := RollResponse.new()
+	roll.setup({"terrain": ground})
+	var state := BallState.new()
+	state.grounded = true
+	state.velocity = Vector3.FORWARD * 14.0
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	var seen := {}
+	for place: Array in [["rock", Vector3(300, 1, 0)], ["road", Vector3(0, 1, 658)]]:
+		roll.step(dt, place[1], state)
+		contact.step(dt, place[1], state, roll)
+		seen[place[0]] = (dust.material_override as ShaderMaterial).get_shader_parameter("sand")
+	t.eq("rock gives the dust of rock", seen["rock"], DustRows.of("park_dam", "sandstone", Vector2.INF))
+	t.eq("the road over it gives the dust of concrete", seen["road"], DustRows.of("park_dam", "concrete", Vector2.INF))
+	contact.clear()
+
+
+# A headless run draws nothing, so this reads what the shader does. The pictures were judged by eye.
+func _dust_look(dust: GPUParticles3D) -> void:
+	var shader := (dust.material_override as ShaderMaterial).shader
+	var code := shader.code
+	if T.plant_active("--plant-flat-dust"):
+		code = code.replace("vertex_lighting", "unshaded")
+	if T.plant_active("--plant-spotted-dust"):
+		code = code.replace("+ drift, 3.0).r", "+ drift).r")
+	if T.plant_active("--plant-dust-over-ball"):
+		code = code.replace("VERTEX.z > ball.z", "false")
+	t.check("dust takes the light of the ground", code.contains("vertex_lighting") and not code.contains("unshaded"))
+	t.check("dust has no hard cells in it", code.contains("texture(erosion, UV * vec2(0.5, 0.34) + drift, 3.0).r"))
+	t.check("no dust between the eye and the ball", code.contains("if (VERTEX.z > ball.z && horde_sight_ball.w > 0.0)"))
+	var warm := Vfx.warm_views()
+	var ready := warm.filter(func(view: Node3D) -> bool:
+		return (view is GPUParticles3D or view is CPUParticles3D) and view.emitting and view.visible \
+			and view.material_override is ShaderMaterial and view.material_override.shader == shader)
+	if T.plant_active("--plant-cold-dust"):
+		ready.clear()
+	t.eq("the first dust of a run is drawn before play", ready.map(func(view: Node3D) -> String: return view.get_class()), ["GPUParticles3D", "CPUParticles3D"])
+	for view in warm:
+		view.free()
 
 
 func _diameter(contact: RollContact) -> float:
