@@ -1,4 +1,6 @@
 # smoke: timeout=600s
+# PLANT --plant-late-answer -> [the first sound comes within a second of the last blow, the first light comes within a second of the last blow, the machine gives way within a second of the last blow]
+# PLANT --plant-still-fights -> [nothing in the hall looks like a target after the win]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -35,15 +37,60 @@ func _run() -> void:
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
+	await _answers()
 	for side in 6:
 		await _roll_on(side, 26.0 if side % 2 == 0 else 14.0, false)
 		await _roll_on(side, 24.0 if side % 2 == 1 else 12.0, true)
 	# The ball rolls away over the whole hall and nobody turns the view after the machine.
 	t.check("the machine is seen picking up its bolt in a third of the rides", seen_at.pick >= 4, "%d of 12" % seen_at.pick)
 	t.check("the hop of the bolts is seen, or comes after a second", seen_at.knock >= 8 and seen_at.knock + waited_out.knock == 12, "seen %d, waited out %d" % [seen_at.knock, waited_out.knock])
-	t.check("every check was reached", t.checks == 50, "%d of 50" % t.checks)
+	t.check("every check was reached", t.checks == 55, "%d of 55" % t.checks)
 	game.free()
 	quit(t.verdict())
+
+
+# What the hall says to the last blow, and what it still shows two seconds later. A slab is in the air when
+# the blow falls: its mark must go with it.
+func _answers() -> void:
+	Harness.boot(game)
+	Harness.enter_world(game, 2)
+	boss = Harness.module(game, 2)
+	boss.jump_to_phase(4)
+	for i in 30:
+		await physics_frame
+	boss.floors.debris_left = 0.6
+	game.player.reset_to(boss.arena_center() + Vector3.UP * 1.2, Vector3.RIGHT * 12.0)
+	var hits := [0]
+	var hurt := func(_amount: float, _source: String): hits[0] += 1
+	game.events.player_hit.connect(hurt)
+	game.presentation.audio.reset_cue_log()
+	var first := {"sound": INF, "light": INF, "gives": INF}
+	var clock := 0.0
+	var late := 1.2 if T.plant_active("--plant-late-answer") else 0.0
+	while clock < 2.5:
+		if boss.seating() == 0.0 and clock >= late:
+			boss.seat_bolt()
+		if game.presentation.audio.cues_since(0).any(func(cue): return cue[1] == "slam_boom"):
+			first.sound = minf(first.sound, clock)
+		if boss.floor_light() > 0.0:
+			first.light = minf(first.light, clock)
+		if boss.machine_bows() > 0.12:
+			first.gives = minf(first.gives, clock)
+		await physics_frame
+		clock += 1.0 / Engine.physics_ticks_per_second
+	if T.plant_active("--plant-still-fights"):
+		(boss.find_child("GoalRing", true, false) as Node3D).show()
+	print("ANSWER after the last blow: sound %.2f s, light %.2f s, gives way %.2f s" % [first.sound, first.light, first.gives])
+	t.check("the first sound comes within a second of the last blow", first.sound < 1.0, "%.2f s" % first.sound)
+	t.check("the first light comes within a second of the last blow", first.light < 1.0, "%.2f s" % first.light)
+	t.check("the machine gives way within a second of the last blow", first.gives < 1.0, "%.2f s" % first.gives)
+	var marks: Vector2 = Vector2(boss.attack_motion().wind, boss.floor_warning_fraction())
+	t.check("nothing in the hall looks like a target after the win", boss.active_hazards().is_empty() and marks == Vector2.ZERO and not boss.goal_lit() and not game.flow.boss_active,
+		"marks %s, deck %s, goal %s, bar %s" % [boss.active_hazards().size(), marks, boss.goal_lit(), game.flow.boss_active])
+	# The nuts that asked for a slam stand as high as they are wide. What is left lies flat and long.
+	var left: Vector3 = (boss.find_child("LooseBolts", true, false) as MultiMeshInstance3D).multimesh.mesh.get_aabb().size
+	t.check("what lies on the last floor has not the shape of a target, and nothing hurts after the win", left.z > 2.0 * maxf(left.x, left.y) and hits[0] == 0, "%s, %d hits" % [left, hits[0]])
+	game.events.player_hit.disconnect(hurt)
 
 
 func _roll_on(side: int, speed: float, along_bank: bool) -> void:

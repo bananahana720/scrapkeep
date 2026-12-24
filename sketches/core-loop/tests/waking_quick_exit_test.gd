@@ -8,7 +8,7 @@ const RunStore := preload("res://src/core/run_store.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A win over the Waking counts the same for a player who rolls out in the first moment the way is open as
+# A win over the Waking counts the same for a player who rolls out as soon as the hall lets go as
 # for one who stays to the last word: the win is told once, the run is saved behind it, the same marks and
 # finds are earned, the trophy comes, and the next world opens. Both play a game of their own with a save
 # of their own. The one who stays presses a pad's confirm button in the middle of the scene: it ends nothing.
@@ -35,7 +35,7 @@ func _run() -> void:
 		t.check("%s: the win is counted once and the way leads into the next world" % told[0],
 			books.wins == 1 and books.state == "stage" and books.next and books.worlds == [3], str(books))
 		t.check("%s: the run on disk stands behind the win" % told[0], books.saved_stage == books.stage and not books.marked, str(books))
-	t.check("the quick one was out within a second and the other stayed for the whole scene", quick.seconds < 1.0 and slow.seconds > 9.0,
+	t.check("the quick one was out as soon as the blow had been seen and the other stayed for the whole scene", quick.seconds >= 2.95 and quick.seconds < 3.5 and slow.seconds > 9.0,
 		"%.1f s, %.1f s" % [quick.seconds, slow.seconds])
 	t.check("a pad's confirm button ends nothing for whoever stays", slow.pressed)
 	for books: Dictionary in [quick, slow]:

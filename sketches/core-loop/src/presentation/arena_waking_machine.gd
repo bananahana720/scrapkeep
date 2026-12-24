@@ -29,6 +29,9 @@ const RAM_FOOT := 0.7
 # Nothing of it is drawn nearer to the lens than this.
 const LENS_CLEAR := 2.4
 const GOAL_GLOW := 1.35
+# How far it sinks forward when the last bolt is in, and how fast. Then it rights itself and moves aside.
+const BOW := 0.26
+const BOW_SECONDS := 0.55
 # The ram hangs so far ahead of the ball, in the picture. From RAM_GOES on it runs up to the bolt, and at RAM_THERE it is there.
 const RAM_AHEAD := 0.6
 const RAM_GOES := 1.4
@@ -88,7 +91,8 @@ var _cream: StandardMaterial3D
 var _lamp_off: Material
 var _lamp_on: Material
 var _eye_paint: Material
-var _goal: Material
+var _goal_ring: MeshInstance3D
+var _bow := 0.0
 var _last: Node3D
 var _stage := Vector3.INF
 var _from := Vector3.ZERO
@@ -217,7 +221,6 @@ func _open_round_ball() -> void:
 	_lamp_on = ClearViewProps.material(_lamp_on, LENS_CLEAR)
 	_lamp_off = paints[_lamp_off]
 	_eye_paint = paints[_lens]
-	_goal = paints[_goal]
 
 
 func _shine_eye(energy: float) -> void:
@@ -391,8 +394,9 @@ func _build_hub() -> void:
 	_bar(_hand, Vector3(8, -3.7, 0), Vector3(1.1, 0.46, 4.8), _brass)
 	_wheel(_ram, Vector3.ZERO, 2.3, 1.0, _brass)
 	# The one amber ring of the climb: here the ball goes in. It goes ahead of the ball all the way.
-	_goal = Palette.solid(Color("ff982e"), GOAL_GLOW)
-	_hoop(_ram, Vector3.DOWN * 0.5, 2.4, 0.28, _goal)
+	var goal := Palette.solid(Color("ff982e"), GOAL_GLOW)
+	_goal_ring = _hoop(_ram, Vector3.DOWN * 0.5, 2.4, 0.28, goal)
+	_goal_ring.name = "GoalRing"
 	_wheel(_ram, Vector3.UP * 1.5, 1.75, 1.8, _iron)
 	_hoop(_ram, Vector3.UP * 2.1, 1.68, 0.14, _iron)
 
@@ -560,6 +564,14 @@ func _build_last_bolts() -> void:
 		view.material_override = _cream
 
 
+func bows() -> float:
+	return _bow
+
+
+func goal_lit() -> bool:
+	return _goal_ring.is_visible_in_tree()
+
+
 func face_at() -> Vector3:
 	return _head.global_position
 
@@ -619,6 +631,8 @@ func drive_home(f: Floors) -> void:
 	_hand.visible = false
 	_count.hide()
 	_hub.hide()
+	# The goal is reached. What marked it is gone with the blow.
+	_goal_ring.hide()
 
 
 # One clock, one picture at a time: it stands still and goes dark, moves aside, picks up the
@@ -636,13 +650,13 @@ func play_finale(f: Floors, scene: Finale) -> void:
 		_ram.position = _from.lerp(_stage + Vector3.UP * RAM_FOOT, way) + Vector3.UP * 3.0 * sin(PI * way)
 	# The blow runs through the whole machine once. Then the light goes.
 	var jolt := exp(-t * 5.0) * sin(t * 26.0)
-	_head.rotation.x = -0.10 * jolt
+	_bow = BOW * smoothstep(0.0, BOW_SECONDS, t) * (1.0 - way)
+	_head.rotation.x = _bow - 0.10 * jolt
 	_head.rotation.z = 0.05 * jolt
 	var dark := smoothstep(0.1, 1.2, t)
 	var wakes := smoothstep(0.0, 0.3, scene.since_knock()) * 0.55
 	set_eye_sleep(maxf(0.0, dark * 0.92 - wakes))
 	_shine_eye(lerpf(1.7, 0.22, dark) + wakes * 1.1)
-	_goal.set_shader_parameter("energy", GOAL_GLOW * (1.0 - 0.95 * dark))
 	if _look != null:
 		_look.light_energy = Guard.info(2.4) * (1.0 - 0.85 * dark + wakes * 0.6)
 	if _glow != null:

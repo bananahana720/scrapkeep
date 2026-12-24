@@ -626,18 +626,17 @@ func _fill_puffs() -> void:
 
 # Bolts of three broken floors lie about the last one. They look like litter
 # until the ground knocks.
+# Long bolts that lie on their side in plain iron. They must not look like the brass nuts of the floors above:
+# those ask for a slam, and here there is nothing to hit but the end of the climb.
 func _strew_bolts() -> void:
-	var packed := _load_waking_glb("waking_leaf_fastener")
-	var source := packed.instantiate() as Node3D
-	var mesh: Mesh = (source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-	source.free()
+	var mesh := _long_bolt()
 	_loose = MultiMeshInstance3D.new()
 	_loose.name = "LooseBolts"
 	_loose.multimesh = MultiMesh.new()
 	_loose.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_loose.multimesh.mesh = mesh
 	_loose.multimesh.instance_count = LOOSE
-	_loose.material_override = _iron_vc
+	_loose.material_override = _iron
 	add_child(_loose)
 	# What stays on the deck when they jump. Without it nobody sees that they are in the air.
 	_spots = MultiMeshInstance3D.new()
@@ -651,10 +650,24 @@ func _strew_bolts() -> void:
 	for i in LOOSE:
 		var a := i * 2.399963
 		var r := 4.0 + 25.0 * sqrt((i + 0.5) / LOOSE)
-		var frame := Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * (0.42 + 0.05 * (i % 4)))
+		var frame := Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * (0.85 + 0.1 * (i % 4)))
 		_loose_at.append(Transform3D(frame, Vector3(sin(a) * r, 0.02, cos(a) * r)))
 	_place_bolts(0.0)
 	_loose.hide()
+
+
+static func _long_bolt() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	var lying := Basis(Vector3.RIGHT, PI * 0.5)
+	for piece: Array in [[0.2, 1.9, 12, 0.0], [0.4, 0.34, 6, 1.0]]:
+		var rod := CylinderMesh.new()
+		rod.top_radius = piece[0]
+		rod.bottom_radius = piece[0]
+		rod.height = piece[1]
+		rod.radial_segments = piece[2]
+		rod.rings = 1
+		st.append_from(rod, 0, Transform3D(lying, Vector3(0, 0.34, piece[3])))
+	return st.commit()
 
 
 # Whether this part of the last scene is before the player's eyes: a few of the loose bolts for
@@ -808,6 +821,14 @@ func floor_light() -> float:
 
 func face_at() -> Vector3:
 	return _machine.face_at()
+
+
+func machine_bows() -> float:
+	return _machine.bows()
+
+
+func goal_lit() -> bool:
+	return _machine.goal_lit()
 
 
 func finale_props() -> Array[Vector3]:

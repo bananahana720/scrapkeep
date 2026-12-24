@@ -57,6 +57,8 @@ var _lens := Lens.new()
 var stage_at := Vector3.INF
 var _quiet := false
 var _promised := false
+# The ball has rolled out through the way out.
+var _left := false
 var _blow: Node3D
 var _blow_spent := false
 var _struck_at := -INF
@@ -180,6 +182,7 @@ func exit_arena() -> void:
 	_passed.clear()
 	_finale = Finale.new()
 	_promised = false
+	_left = false
 	_falling = false
 	_slam = Vector3.INF
 	_phases = null
@@ -344,6 +347,16 @@ func loose_bolts() -> Array[Vector3]:
 
 func machine_at() -> Vector3:
 	return _sieve.face_at()
+
+
+# How far the machine has sunk forward since the last blow, in radians, and whether the ring on its ram still
+# marks a goal.
+func machine_bows() -> float:
+	return _sieve.machine_bows()
+
+
+func goal_lit() -> bool:
+	return _sieve.goal_lit()
 
 
 func _struck(at: Vector3) -> void:
@@ -673,9 +686,12 @@ func _play_finale(delta: float, ball: Vector3) -> void:
 			"over":
 				_trace("over")
 				_still(false)
-				ctx.flow.end_play_out()
-	if _sieve.ball_left(ball - _center, ctx.player.planar_velocity()):
+				# Nobody has to find the way out. Whoever rolls on, or missed it, is taken on now.
+				ctx.flow.end_play_out(true)
+	if not _left and _sieve.ball_left(ball - _center, ctx.player.planar_velocity()):
+		_left = true
 		_trace("leaves")
+	if _left and _finale.seen():
 		_still(false)
 		ctx.flow.end_play_out(true)
 
@@ -784,7 +800,10 @@ func dropping_floor() -> int:
 	return phase if floors.opening >= 0 else 0
 
 
+# After the last blow nothing winds up any more, so the deck shows no mark of it either.
 func floor_warning_fraction() -> float:
+	if _finale.running():
+		return 0.0
 	return minf(1.0, maxf(floors.bite_left, floors.debris_left))
 
 
