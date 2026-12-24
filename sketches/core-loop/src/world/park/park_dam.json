@@ -180,7 +180,7 @@
   {"id": "slot_bulkhead", "kind": "cracked_wall", "site": "corkscrew_slot", "recipe": "gauge", "finish": "sluice", "at": [20, 30], "size": [10, 8, 1.4], "turn": 0.25, "break_at_cruise": true, "model": "world_one/slot_bulkhead", "wreck": "world_one/slot_bulkhead_broken", "stays": ["BulkheadFrame"]},
   {"id": "service_lift", "kind": "lift", "site": "lobber_ledge", "recipe": "lift_platform", "at": [-185, 435], "radius": 4.5, "rise": 24.0, "charge": 3.2, "offset": 0.0},
   {"id": "culvert_glaze", "kind": "glaze", "site": "headrace", "recipe": "geyser_vent", "finish": "sluice", "strips": [[128, -35, 0, 140, 11, 16.5]], "push": 6.0, "cap": 30.0, "sheen": true},
-  {"id": "apron_overlook_geyser", "kind": "launcher", "site": "toe_apron", "recipe": "geyser_vent", "style": "geyser", "at": [84, 448], "radius": 3.5, "target": [121, 28.6, 515], "floor": 18.0, "min_flight": 2.0, "charge": 3.0},
+  {"id": "apron_overlook_geyser", "kind": "launcher", "site": "toe_apron", "recipe": "geyser_vent", "style": "geyser", "at": [84, 448], "radius": 3.5, "target": [121, 28.6, 515], "floor": 18.0, "min_flight": 2.8, "charge": 3.0},
   {"id": "bend_cable", "kind": "cable", "site": "powerhouse", "recipe": "gauge", "finish": "sluice", "from": [120.0, 27.0, 537.0], "to": [113.0, 35.0, 562.0], "radius": 3.0, "floor": 24.0, "hung": true}
  ],
  "weather_rows": [
