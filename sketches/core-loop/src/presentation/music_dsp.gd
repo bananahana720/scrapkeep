@@ -36,6 +36,8 @@ var _hpf: AudioEffectHighPassFilter
 var _kick: AudioEffectLowShelfFilter
 var _kick_row := {}
 var _kick_age := INF
+var _kick_from := 0.0
+var _kick_db := 0.0
 var _dip_age := INF
 var _open_hz := LPF_REST_HZ
 var _was_low := false
@@ -106,18 +108,20 @@ func reset() -> void:
 
 
 # Opens a hole in the music's lows for a hit (mix_rows.gd FIGHT_MIXES, `kick` and `hurt_kick`). It opens at once, with the
-# hit's first sample; step_moments() closes it. A hit within gap_s of the last one gets none, so a flurry never holds it
-# open, and none cuts a hole short that is still open. Only a wider one takes the place of a narrower.
+# hit's first sample, or over the row's in_s; step_moments() closes it. A hit within gap_s of the last one gets none, so a
+# flurry never holds it open, and none cuts a hole short that is still more than half as deep as its own. Only a wider one
+# takes the place of a narrower.
 func kick(row: Dictionary) -> bool:
 	if _kick == null:
 		return false
 	if not is_inf(_kick_age) and float(row["hz"]) <= float(_kick_row["hz"]):
-		if _kick_age < maxf(float(row["gap_s"]), float(_kick_row["hold_s"]) + float(_kick_row["back_s"])):
+		if _kick_age < float(row["gap_s"]) or _kick_db < float(row["db"]) * 0.5:
 			return false
 	_kick_row = row
 	_kick_age = 0.0
+	_kick_from = _kick_db
 	_kick.cutoff_hz = float(row["hz"])
-	_kick_level(float(row["db"]))
+	_step_kick(0.0)
 	return true
 
 
@@ -131,7 +135,11 @@ func _step_kick(delta: float) -> void:
 	if is_inf(_kick_age):
 		return
 	_kick_age += delta
-	var back := (_kick_age - float(_kick_row["hold_s"])) / float(_kick_row["back_s"])
+	var opens: float = _kick_row.get("in_s", 0.0)
+	if _kick_age < opens:
+		_kick_level(lerpf(_kick_from, float(_kick_row["db"]), _kick_age / opens))
+		return
+	var back := (_kick_age - opens - float(_kick_row["hold_s"])) / float(_kick_row["back_s"])
 	_kick_level(float(_kick_row["db"]) * clampf(1.0 - back, 0.0, 1.0))
 	if back >= 1.0 and _kick_age >= float(_kick_row["gap_s"]):
 		_kick_age = INF
@@ -139,6 +147,7 @@ func _step_kick(delta: float) -> void:
 
 # The filter stays on the bus at 0 dB, where it changes nothing: switching it on mid-play would click.
 func _kick_level(db: float) -> void:
+	_kick_db = db
 	if _kick != null:
 		_kick.gain = shelf_gain(db)
 

@@ -172,10 +172,11 @@ func _real_blows() -> void:
 		_run.set(hook, hooks[hook])
 
 
-# How far the music's lows are down after a blow.
+# How far the music's lows are down after a blow, once its hole is open.
 func _kick_after(blow: Callable) -> float:
 	_audio.music_dsp.step_moments(10.0)
 	blow.call()
+	_audio.music_dsp.step_moments(MixRows.FIGHT_MIXES["room"]["hurt_kick"]["in_s"])
 	return _audio.music_dsp.snapshot()["kick_db"]
 
 
@@ -189,24 +190,38 @@ func _music() -> void:
 		var at: Dictionary = dsp.snapshot()
 		return [at["kick_hz"], snappedf(at["kick_db"], 0.01)]
 	_t.near("a lot opens the music", _kick_after(func(): _blow(full, {})), kick["db"], 0.01)
-	_t.eq("up into the tune, where the hurt lies", hole.call(), [900.0, -6.0])
+	_t.eq("up into the tune, where the hurt lies", hole.call(), [900.0, -4.5])
 	_t.eq("not again within %.1f s" % gap, _kick_after(func(): _blow(full, {}, gap - 0.1)), 0.0)
 	_t.near("and again after them, counted from the one that did", _kick_after(func(): _blow(full, {}, 0.2)), kick["db"], 0.01)
-	dsp.step_moments(0.13)
+	dsp.step_moments(0.08)
 	_t.near("it holds for the body of the blow", dsp.snapshot()["kick_db"], kick["db"], 0.01)
-	dsp.step_moments(0.09)
+	dsp.step_moments(0.1)
 	var closing: Array = hole.call()
 	var cut: bool = dsp.kick(own)
-	_t.check("a blow of the player's own does not cut it short", not cut and closing[1] < -1.0 and hole.call() == closing, "%s, %s" % [closing, hole.call()])
-	dsp.step_moments(0.05)
+	_t.check("a blow of the player's own does not cut it short", not cut and closing[1] < -3.0 and hole.call() == closing, "%s, %s" % [closing, hole.call()])
+	dsp.step_moments(0.3)
 	_t.near("the music is whole again before the next can come", dsp.snapshot()["kick_db"], 0.0, 0.01)
+	dsp.step_moments(10.0)
+	_audio.clock += 20.0
+	_blow(full, {})
+	var course := [dsp.snapshot()["kick_db"]]
+	for step_s: float in [0.015, 0.015, 0.08, 0.2, 0.2]:
+		dsp.step_moments(step_s)
+		course.append(dsp.snapshot()["kick_db"])
+	_t.eq("the music goes back softly and comes back slowly", course.map(func(db): return snappedf(db, 0.01)), [0.0, -2.25, -4.5, -4.5, -2.25, 0.0])
+	_audio.clock += 20.0
+	dsp.step_moments(10.0)
+	_blow(full, {})
+	dsp.step_moments(0.35)
+	_t.check("a blow of the player's own gets its hole when most of it is over", dsp.kick(own) and hole.call() == [300.0, -6.0], str(hole.call()))
 	_t.check("and blows in a row get theirs", gap <= 0.6, str(gap))
 	dsp.step_moments(10.0)
 	_game.ctx.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
 	_t.eq("a blow of the player's own stays under the tune", hole.call(), [300.0, -6.0])
 	dsp.step_moments(0.05)
 	_blow(full, {})
-	_t.eq("being hurt right after it still opens the wider one", hole.call(), [900.0, -6.0])
+	dsp.step_moments(kick["in_s"])
+	_t.eq("being hurt right after it still opens the wider one", hole.call(), [900.0, -4.5])
 	_t.eq("a little never does", _kick_after(func(): _blow(full, {"lost": full * 0.3})), 0.0)
 	_audio.clock += 20.0
 	_t.eq("nor does one that slides off", _kick_after(func(): _game.ctx.events.blow_glanced.emit(Vector3.INF)), 0.0)
