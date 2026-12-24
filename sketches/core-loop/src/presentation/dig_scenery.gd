@@ -24,7 +24,6 @@ const LAMP_STRINGS := [
 	[Vector2(-67.0, 33.0), Vector2(-85.0, 67.0), Vector2(-86.0, 100.0)],
 ]
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
-const LAMP_STUMP_GLB := "res://assets/models/world_two/sink_lamp_post_stump.glb"
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const CounterweightDress := preload("res://src/presentation/counterweight_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -1146,19 +1145,6 @@ static func _in_own_colours(source: Mesh) -> Mesh:
 	return mesh
 
 
-# The second post of this pair snapped off; its top lies pointing away from the track.
-static func _add_lip_stump(scenery: Node3D, at: Vector2, sites: ParkSites) -> void:
-	var packed := load(LAMP_STUMP_GLB) as PackedScene
-	if packed == null:
-		return
-	var stump := packed.instantiate() as Node3D
-	stump.name = "PitLipStump"
-	for part: MeshInstance3D in stump.find_children("*", "MeshInstance3D", true, false):
-		part.mesh = _in_own_colours(part.mesh)
-	stump.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 1.5), Vector3(at.x, sites.height(at) - 0.1, at.y))
-	scenery.add_child(stump)
-
-
 # A haulage signal for trucks that no longer come: a mast, a dropped arm, and the lever that worked it.
 static func _add_lip_signal(scenery: Node3D, at: Vector2, sites: ParkSites) -> void:
 	var kit := IndustrialKit.new()
@@ -1185,9 +1171,7 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 			continue
 		var lip := Vector2(float(row.at[0]), float(row.at[1]) - float(row.size[0]) * 0.5)
 		places.append_array(_lip_lamp_places(String(row.lip_lamps), lip, sites))
-		if row.lip_lamps == "broken":
-			_add_lip_stump(scenery, lip + Vector2(-10.5, -1.25), sites)
-		elif row.lip_lamps == "signal":
+		if row.lip_lamps == "signal":
 			_add_lip_signal(scenery, lip + Vector2(10.5, -1.25), sites)
 	var base_mesh: Mesh = null
 	var lamp_mesh: Mesh = null

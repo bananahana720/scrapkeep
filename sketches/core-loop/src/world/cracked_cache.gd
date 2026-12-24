@@ -1,5 +1,6 @@
 extends "res://src/world/device.gd"
 
+const Heavy := preload("res://src/core/heavy.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
@@ -578,14 +579,18 @@ func _build_model(kit: Array) -> void:
 	var tall := HEIGHT + SINK
 	var mid := tall * 0.5 - SINK
 	_back = _collision_box(Vector3(HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -HALF_D - 0.5))
+	var sides: Array[StaticBody3D] = [_back]
 	for s in [-1.0, 1.0]:
-		_collision_box(Vector3(1.0, tall, HALF_D * 2.0 + 2.0), Vector3(s * (HALF_W + 0.5), mid, 0.0))
+		sides.append(_collision_box(Vector3(1.0, tall, HALF_D * 2.0 + 2.0), Vector3(s * (HALF_W + 0.5), mid, 0.0)))
 	_collision_box(Vector3(HALF_W * 2.0 + 2.0, 1.0, HALF_D * 2.0 + 2.0), Vector3(0.0, HEIGHT + 0.5, 0.0))
 	_wall = _collision_box(Vector3(HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, HALF_D + 0.5))
 	var panel := ModelKit.attach(kit, "CacheWall", _wall)
 	panel.position = Vector3.ZERO
 	_shell = ModelKit.attach(kit, "CacheShell", self)
-	ModelKit.attach(kit, "CacheRoof", self)
+	var roof := ModelKit.attach(kit, "CacheRoof", self)
+	Heavy.mark(_wall, "rock", tall, [panel], true)
+	for side in sides:
+		Heavy.mark(side, "rock", tall, [_shell, roof])
 
 
 func _build_rim_glow() -> void:

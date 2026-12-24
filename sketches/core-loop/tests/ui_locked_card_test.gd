@@ -70,6 +70,9 @@ func _run() -> void:
 	for prop in ["role", "species", "pitch", "weapon_id", "movement_id", "special_id", "smash_id", "color", "shape", "motif", "sound", "bible_home", "synergy_hooks"]:
 		locked_def.set(prop, rivet.get(prop))
 	_game.flow.classes[1] = locked_def
+	# The row has to hold every pilot, so each one's body counts as ready here.
+	for def in _game.flow.classes:
+		def.body_ready = true
 	# Sable is the only starter: earn every non-starter but the second so only the second card is locked.
 	for i in range(2, _game.flow.classes.size()):
 		_game.ctx.profile.unlock_pilot(_game.flow.classes[i].id)

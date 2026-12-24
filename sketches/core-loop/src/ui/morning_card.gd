@@ -2,11 +2,12 @@ extends Control
 
 # The next morning on a plain dark ground: a time clock comes down on the runner's card and leaves one
 # more round hole than yesterday, two lunch tins stand ready, and one line is written on the card by hand.
-# A pilot who became free that day is pinned to it: the face, with an open lock.
+# A pilot who became free that day is pinned to it: the face, with an open lock once the pilot can be chosen.
 
 signal punched
 
 const Palette := preload("res://src/core/palette.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -213,10 +214,16 @@ func _draw_card() -> void:
 		_draw_freed(FACE_AT - Vector2(FACE_STEP * i, 0.0), freed[i])
 
 
+static func shows_lock(pilot: String) -> bool:
+	return not ClassDef.waits_for_body(pilot)
+
+
 func _draw_freed(at: Vector2, pilot: String) -> void:
 	draw_circle(at + Vector2(3.0, 5.0), FACE_R + 5.0, Color(0.0, 0.0, 0.0, 0.3), true, -1.0, true)
 	draw_circle(at, FACE_R + 5.0, TABLE, true, -1.0, true)
 	draw_texture_rect(Icons.texture(Icons.class_icon_id(pilot)), Rect2(at - Vector2.ONE * FACE_R, Vector2.ONE * FACE_R * 2.0), false)
+	if not shows_lock(pilot):
+		return
 	var lock := at + Vector2(FACE_R * 0.78, FACE_R * 0.72)
 	draw_circle(lock, 24.0, TABLE, true, -1.0, true)
 	# Only one leg of the shackle is still in the lock.
