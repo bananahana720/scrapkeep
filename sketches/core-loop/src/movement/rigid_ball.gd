@@ -59,6 +59,12 @@ var free_spin := false
 # the stick has turned since.
 var _more_spin := Vector3.ZERO
 var _flew := false
+# This long after a wall or a roof the spin stays as that face left it. What suits a floor is the wrong way round under
+# a lip, and the next touch there took up to a third of the speed.
+const STEEP_SPIN_S := 0.1
+# For the test's planted faults.
+var steep_spin_s := STEEP_SPIN_S
+var _steep_left := 0.0
 
 
 func setup(tuning_ref, state_ref) -> void:
@@ -203,6 +209,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		var axis := Rules.roll_axis(_pending_velocity, Vector3.UP)
 		body_state.angular_velocity = axis / Tuning.RADIUS if axis != Vector3.ZERO else Vector3.ZERO
 		_flew = false
+		_steep_left = 0.0
 		_pending_velocity = null
 	if not _active or intent == null:
 		return
@@ -232,6 +239,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 
 	var wish := Vector3.ZERO
 	var held: bool = Augments.holding(kit)
+	_mark_steep(body_state, delta)
 	var flying := not held and _flies_free(body_state)
 	if flying:
 		# Left to itself the spin dies down or stays behind a change of heading, and the landing pays for it in speed.
@@ -317,9 +325,21 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	_land_held(body_state)
 
 
-# Off the ground, touching nothing, and not in a slam, which has its own landing.
+func _mark_steep(body_state: PhysicsDirectBodyState3D, delta: float) -> void:
+	var up: float = state.contact_normal.y if state.grounded else -INF
+	if not state.grounded:
+		for i in body_state.get_contact_count():
+			if Rules.world_face(body_state.get_contact_collider_object(i)):
+				up = maxf(up, body_state.get_contact_local_normal(i).y)
+	if up == -INF:
+		_steep_left = maxf(0.0, _steep_left - delta)
+	else:
+		_steep_left = steep_spin_s if up <= Tuning.MAX_SLOPE_DOT else 0.0
+
+
+# Off the ground, touching nothing, not fresh from a wall or a roof, and not in a slam, which has its own landing.
 func _flies_free(body_state: PhysicsDirectBodyState3D) -> bool:
-	return not free_spin and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not kit.slamming)
+	return not free_spin and _steep_left <= 0.0 and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not kit.slamming)
 
 
 func _turn_up(body_state: PhysicsDirectBodyState3D, torque: Vector3, flying: bool) -> void:

@@ -2176,8 +2176,8 @@ export const CONTACT_OWNERS = {
     why: "overlapping bodies sorted deterministically with sort_custom before iteration",
   },
   "src/movement/rigid_ball.gd": {
-    sites: 4,
-    why: "contacts sorted deterministically via Contact.meets_first; one site only asks whether there is any contact",
+    sites: 5,
+    why: "contacts sorted deterministically via Contact.meets_first; one site only asks whether there is any contact, one takes the highest normal",
   },
   "src/movement/solid_watch.gd": {
     sites: 1,
