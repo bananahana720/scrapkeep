@@ -415,7 +415,7 @@ describe("cold launch and process timeouts", { concurrency: true }, () => {
         fake(
           dir,
           "late.sh",
-          `sleep 0.8; echo "${TITLE_INTERACTIVE} ms=800"; echo "${MENU_READY} ms=900"; sleep 30`,
+          `sleep 30; echo "${TITLE_INTERACTIVE} ms=800"; echo "${MENU_READY} ms=900"; sleep 30`,
         ),
         { seconds: 0.4 },
       ),
@@ -482,6 +482,24 @@ describe("cold launch and process timeouts", { concurrency: true }, () => {
     assert.match(held.output, /last words/);
     assert.ok(held.ms < 10000, `judged in ${held.ms} ms`);
     assert.equal(quoted.status, "pass");
+  });
+
+  test("cold launch: a title card that comes after its budget fails as too late", async () => {
+    let reads = 0;
+    const clock = () => (reads++ === 0 ? 0 : 3_600_000);
+    const result = await launchAppImage(
+      fake(
+        tmp(),
+        "slow.sh",
+        `echo "${TITLE_INTERACTIVE} ms=800"; echo "${MENU_READY} ms=900"; exec sleep 30`,
+      ),
+      { seconds: 5, clock },
+    );
+    assert.equal(result.status, "fail");
+    assert.match(
+      result.note,
+      /^title card too late: interactive title in 3600\.0 s \(budget 5 s\), 3D title in 3600\.0 s/,
+    );
   });
 
   test("runProcess returns the exit, and a timeout kills the group and reads as killed", async () => {

@@ -58,12 +58,6 @@ export function launch(command, argv, { env, cwd, timeoutMs, signal: cancellatio
     let output = "";
     let timedOut = false;
     let child;
-    try {
-      child = spawn(command, argv, { env, cwd, stdio: ["ignore", "pipe", "pipe"], detached: true });
-    } catch (error) {
-      resolve({ exit: null, signal: null, output: String(error.message ?? error), timedOut });
-      return;
-    }
     const cancel = () => killGroup(child);
     let interrupted;
     const onSignal = (signal) => {
@@ -71,9 +65,22 @@ export function launch(command, argv, { env, cwd, timeoutMs, signal: cancellatio
       process.exitCode = interrupted;
       cancel();
     };
-    cancellation?.addEventListener("abort", cancel, { once: true });
+    const release = () => {
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+      cancellation?.removeEventListener("abort", cancel);
+    };
+    // quirk: a signal that lands inside spawn is delivered only after it returns, so listening first leaves no moment where the group outlives this process.
     process.on("SIGINT", onSignal);
     process.on("SIGTERM", onSignal);
+    try {
+      child = spawn(command, argv, { env, cwd, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    } catch (error) {
+      release();
+      resolve({ exit: null, signal: null, output: String(error.message ?? error), timedOut });
+      return;
+    }
+    cancellation?.addEventListener("abort", cancel, { once: true });
     child.stdout.on("data", (d) => {
       output += d;
     });
@@ -89,9 +96,7 @@ export function launch(command, argv, { env, cwd, timeoutMs, signal: cancellatio
       if (done) return;
       done = true;
       clearTimeout(timer);
-      process.off("SIGINT", onSignal);
-      process.off("SIGTERM", onSignal);
-      cancellation?.removeEventListener("abort", cancel);
+      release();
       resolve({ pid: child.pid, exit: interrupted ?? exit, interrupted, signal, output, timedOut });
     };
     child.on("error", (error) => {
