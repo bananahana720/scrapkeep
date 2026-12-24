@@ -795,6 +795,18 @@ func nearest_at_work(from: Vector3, reach_m: float) -> Vector3:
 	return best
 
 
+# The arms of all machines at work whose middle lies between those distances from there.
+func arms_at_work(from: Vector3, near_m: float, far_m: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for p in _moving:
+		var gap := p.centre.distance_to(from)
+		if gap >= near_m and gap <= far_m:
+			for s in p.strokes:
+				if s.move == WorkStrokes.Move.SWAY:
+					out.append(WorkStrokes.blade_of(s))
+	return out
+
+
 func parts_at_work(id: String) -> Array:
 	return (_pieces[id] as Piece).strokes.map(func(s: WorkStrokes.Stroke) -> Node3D: return s.node) if _pieces.has(id) else []
 
@@ -1585,6 +1597,9 @@ func _build_collider(p: Piece) -> void:
 	body.collision_layer = 1 << (WORLD_LAYER - 1)
 	body.collision_mask = 0
 	body.set_meta("destructible_id", p.id)
+	# Its picture hangs beside it. Whoever has to take the piece out of the view finds it here.
+	if p.visual != null:
+		body.set_meta("picture", p.visual)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = p.half * 2.0
@@ -1672,6 +1687,7 @@ func _make_mesh(p: Piece) -> void:
 			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(node)
 		p.mesh = node
+		p.body.set_meta("picture", node)
 		if p.tint != "":
 			var frame := MeshInstance3D.new()
 			frame.name = "Frame_" + p.id
