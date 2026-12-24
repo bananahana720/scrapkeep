@@ -17,12 +17,16 @@ extends SceneTree
 #     booted flume every corner and every middle of its triangles stands at most HANG_M over the ground that holds the
 #     ball and no more than SUNK_M under it, by the height field and by a ray onto the ground's own bodies. Planted:
 #     gap_wash drawn again, and all linings over a ground 1 m lower and 1 m higher. Every park: scripts/lib/linings.mjs.
+#     The same for the granite under a deck in the sky: rock less than FLOOR_M under the rim looks like floor, so ground at
+#     its height lies within REACH_M of every corner and middle of its triangles. Planted: that rock pushed out by 1 m.
 # Evidence limit: placement data, placed rows and the height field (drawn cliff rock is not ground); the look is stills.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const CliffBake := preload("res://tools/park_cliff_bake.gd")
+const CliffShape := preload("res://src/world/park/cliff_shape.gd")
 
 const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown"]
 const MAX_LAYERS := 3
@@ -30,6 +34,14 @@ const FLUME_STAGE := 2
 const HANG_M := 0.13
 const SUNK_M := 0.05
 const RAY_EVERY := 23
+## Decks that tools/park_crags.py ends flush with the ground (FLUSH there): the park row, and its park.
+const FLUSH_DECKS := {"net_bowl_deck": "islands"}
+const FLOOR_M := 3.0
+const REACH_M := 0.5
+## The rock read lies this near the rim, and its rim is the nearest ground of the deck, at most so many cells of 2 m away.
+const BAND_M := 12.0
+const RIM_CELLS := 7
+const SKY_Y := preload("res://src/world/park/crag_shape.gd").SKY_Y
 
 var _t := T.new("park_surface_layers_test")
 
@@ -117,6 +129,8 @@ func _run() -> void:
 	lifted.free()
 	_check_junction(rows, flat)
 	await _check_linings_on_ground()
+	for deck: String in FLUSH_DECKS:
+		_check_rim(deck, FLUSH_DECKS[deck])
 	quit(_t.verdict())
 
 
@@ -219,6 +233,80 @@ func _check_solid(game: Node, linings: Dictionary) -> void:
 			low = minf(low, points[i].y - hit.position.y)
 		_t.check("(f) %s lies on what holds the ball: %.2f to %.2f m over it at %d points" % [lining, low, high, seen],
 			seen > 100 and missed == 0 and high <= HANG_M and low >= -SUNK_M, "%d points without ground" % missed)
+
+
+func _check_rim(deck: String, name: String) -> void:
+	var park := _park(name)
+	var row: Dictionary = park.park_rows[_index(park.park_rows, deck)]
+	var middle := Vector2(row.at[0], row.at[1])
+	var dir := "res://assets/park/park_%s" % name
+	var heights: PackedFloat32Array = CliffBake.read_ground(dir).heights
+	var pack: Resource = load(dir + "/cliffs.res")
+	var tiles: Array = pack.get_meta(&"tiles")
+	var places: PackedVector3Array = pack.get_meta(&"places")
+	var rock := PackedVector3Array()
+	for k in tiles.size():
+		var faces: PackedVector3Array = Transform3D(Basis.IDENTITY, places[k]) * (tiles[k] as Mesh).get_faces()
+		for i in range(0, faces.size(), 3):
+			var a := faces[i]
+			var b := faces[i + 1]
+			var c := faces[i + 2]
+			if absf(Vector2(a.x, a.z).distance_to(middle) - float(row.size[0]) * 0.5) < BAND_M:
+				rock.append_array([a, b, c, (a + b) * 0.5, (b + c) * 0.5, (c + a) * 0.5, (a + b + c) / 3.0])
+	var off := _past_ground(rock, heights)
+	_t.check("(f) %s: rock that looks like floor lies where the ground holds a ball (%d points)" % [deck, off.seen], off.seen > 5000 and off.bad == 0,
+		"%d points off, first %s" % [off.bad, off.first])
+	for i in rock.size():
+		var out := (Vector2(rock[i].x, rock[i].z) - middle).normalized()
+		rock[i] += Vector3(out.x, 0.0, out.y)
+	var planted := _past_ground(rock, heights)
+	_t.check("(f) planted: %s with its rock a metre further out is caught" % deck, planted.bad > 500, "%d points off" % planted.bad)
+
+
+# Points of `rock` less than FLOOR_M under the nearest rim, and those with no ground at their height within REACH_M.
+func _past_ground(rock: PackedVector3Array, heights: PackedFloat32Array) -> Dictionary:
+	var out := {"seen": 0, "bad": 0, "first": Vector3.ZERO}
+	var rims := {}
+	for at: Vector3 in rock:
+		var cell := Vector2i(((Vector2(at.x, at.z) + Vector2.ONE * CliffShape.HALF) / CliffShape.STEP).round())
+		if not rims.has(cell):
+			var rim := -INF
+			var nearest := INF
+			for j in range(cell.y - RIM_CELLS, cell.y + RIM_CELLS + 1):
+				for i in range(cell.x - RIM_CELLS, cell.x + RIM_CELLS + 1):
+					var far := Vector2(i, j).distance_to(cell)
+					if heights[j * CliffShape.SIDE + i] > SKY_Y and far < nearest:
+						nearest = far
+						rim = heights[j * CliffShape.SIDE + i]
+			rims[cell] = rim
+		if at.y < float(rims[cell]) - FLOOR_M:
+			continue
+		out.seen += 1
+		var here := Vector2(at.x, at.z)
+		var held := _solid_height(heights, here) >= at.y - HANG_M
+		for turn in 16:
+			if held:
+				break
+			held = _solid_height(heights, here + Vector2.from_angle(turn * TAU / 16.0) * REACH_M) >= at.y - HANG_M
+		if not held:
+			if out.bad == 0:
+				out.first = at
+			out.bad += 1
+	return out
+
+
+# The solid ground: every cell of the grid is two triangles that meet between its +x and its +z corner.
+func _solid_height(heights: PackedFloat32Array, at: Vector2) -> float:
+	var on := ((at + Vector2.ONE * CliffShape.HALF) / CliffShape.STEP).clampf(0.0, CliffShape.SIDE - 1.001)
+	var k := int(on.y) * CliffShape.SIDE + int(on.x)
+	var u := on.x - int(on.x)
+	var v := on.y - int(on.y)
+	var b := heights[k + 1]
+	var c := heights[k + CliffShape.SIDE]
+	if u + v <= 1.0:
+		return heights[k] + u * (b - heights[k]) + v * (c - heights[k])
+	var d := heights[k + CliffShape.SIDE + 1]
+	return d + (1.0 - u) * (c - d) + (1.0 - v) * (b - d)
 
 
 # (e) Plan grid points under the drawn near view of more than one of the junction's liners, and bare points between
