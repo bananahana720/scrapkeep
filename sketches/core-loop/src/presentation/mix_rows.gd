@@ -308,12 +308,14 @@ const WARNINGS := {"full": 2, "back_db": -9.0, "step_db_s": 90.0, "together_s": 
 const WARNING_FREE_S := 0.12
 
 # A warning that counts down: it starts as far into its recording as the attack is near, so the recording's end is the
-# hit. It grows from `start_db` along `curve`. Of several the first to land is in front, `behind` more stand back, the
-# rest are silent until their turn. One that is broken off fades and never reaches its end. A row taken out is an
-# ordinary warning again. What it sounds like is its row in SfxBank.FILE_SOUNDS.
+# hit. It grows from `start_db` along `curve`. With `attack` it is heard at the throw first: `db` for `hold_s`, then down
+# to its growth within `back_s`. Of several the first to land is in front, `behind` more stand back, the rest are silent
+# until their turn. One that is broken off fades and never reaches its end. A row taken out is an ordinary warning again.
+# What it sounds like is its row in SfxBank.FILE_SOUNDS.
 # With `keeps_level` it is as loud from far as from near: it is about a place the ball is heading for. Its side stays.
 const COUNTDOWNS := {
-	"leave_spot": {"front": 1, "behind": 2, "start_db": -16.0, "curve": 1.4, "keeps_level": true},
+	"leave_spot": {"front": 1, "behind": 2, "start_db": -7.9, "curve": 1.0, "keeps_level": true,
+		"attack": {"db": -1.0, "hold_s": 0.05, "back_s": 0.15}},
 }
 const COUNTDOWN_SILENT_DB := -60.0
 
@@ -321,7 +323,12 @@ const COUNTDOWN_SILENT_DB := -60.0
 # The level `heard_s` into a warning of `seconds`.
 static func countdown_db(sound: String, heard_s: float, seconds: float) -> float:
 	var row: Dictionary = COUNTDOWNS[sound]
-	return float(row["start_db"]) * (1.0 - pow(clampf(heard_s / maxf(seconds, 0.001), 0.0, 1.0), float(row["curve"])))
+	var grown := float(row["start_db"]) * (1.0 - pow(clampf(heard_s / maxf(seconds, 0.001), 0.0, 1.0), float(row["curve"])))
+	if not row.has("attack"):
+		return grown
+	var attack: Dictionary = row["attack"]
+	var back := clampf((heard_s - float(attack["hold_s"])) / float(attack["back_s"]), 0.0, 1.0)
+	return maxf(grown, lerpf(float(attack["db"]), float(row["start_db"]), back))
 
 
 static func keeps_level(sound: String) -> bool:
