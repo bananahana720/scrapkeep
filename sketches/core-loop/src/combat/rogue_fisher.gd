@@ -285,7 +285,7 @@ func _watch_shut(delta: float) -> void:
 func _breaks_off() -> bool:
 	if not way_out_of_shut().is_finite():
 		stayed_tight += 1
-		_shut_wait = _beat_of(FISH.slump_beats)
+		_shut_wait = beat()
 		return false
 	_drop_load(false)
 	_hook_at = Vector3.INF
