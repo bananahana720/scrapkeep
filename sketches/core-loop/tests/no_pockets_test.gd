@@ -328,6 +328,14 @@ func _landings(row: Dictionary, where: String, phase: int, arrival: Vector3, mid
 	if T.plant_active("--plant-block") and not places.is_empty():
 		_block(places[0]["at"])
 	var bad := 0
+	# A gate that lay flat when the list was made can stand up by now. A net that asks for room at that moment says no.
+	var terrain = game.ctx.terrain
+	if row.has("stage") and terrain.has_method("has_room"):
+		var shut := places.filter(func(p): return p["by"] == "the park's net" and not ground.has_room(p["at"], Ground.R - GRAZE_M) \
+			and not terrain.has_room(Vector2(p["at"].x, p["at"].z)))
+		if not shut.is_empty():
+			print("[refused] %s: something moved into %d places since, and the net refuses them now: %s" % [where, shut.size(), shut.map(func(p): return p["at"])])
+		places = places.filter(func(p): return p not in shut)
 	var out := await ground.can_leave(places.map(func(p): return p["at"]))
 	for i in places.size():
 		var at: Vector3 = places[i]["at"]
