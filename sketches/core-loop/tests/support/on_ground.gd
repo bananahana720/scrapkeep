@@ -1,17 +1,10 @@
 extends RefCounted
 
-# Stands a machine on what is under it: the ground's height, and higher where its body would still be in something solid.
+# Lifts a machine that was set down inside something solid until it is free of it. One that stands free stays put.
 # A machine that begins inside the ground is pushed out of it first, and a test then measures that push.
 
 const STEP_M := 0.05
 const HIGHEST_M := 20.0
-
-
-static func stand(machine: CharacterBody3D, terrain, over_m := 0.0) -> void:
-	var at := machine.global_position
-	at.y = terrain.height(at.x, at.z) + machine.half_height + over_m
-	machine.global_position = at
-	lift(machine)
 
 
 static func lift(machine: CharacterBody3D) -> void:
