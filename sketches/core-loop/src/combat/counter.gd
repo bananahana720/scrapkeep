@@ -7,6 +7,7 @@ const LandingBook := preload("res://src/combat/landing_book.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
+const FightRoom := preload("res://src/combat/fight_room.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -351,6 +352,8 @@ func _roam(to_ball: Vector3) -> Vector3:
 	elif distance < keep_near:
 		go = -toward * walk_speed
 	var room := _waiting_room()
+	if FightRoom.limited() and room > 0.0 and room < PackPressure.WAIT_M and distance > room:
+		go = toward * walk_speed
 	if room >= PackPressure.WAIT_M:
 		var near := clampf(keep_near, PackPressure.WAIT_M + 0.5, PackPressure.HOLD_M)
 		if attack_range >= PackPressure.WAIT_M + 1.0:
@@ -366,7 +369,7 @@ func _roam(to_ball: Vector3) -> Vector3:
 func _waiting_room() -> float:
 	if LandingBook.fight_cap() <= 0:
 		return 0.0
-	if attack_range > 0.0 and attack_range < PackPressure.WAIT_M and _rest <= 0.0 and AttackBudget.may_come_in(self):
+	if attack_range > 0.0 and attack_range < FightRoom.waits_within(PackPressure.WAIT_M) and _rest <= 0.0 and AttackBudget.may_come_in(self):
 		return attack_range - 0.5
 	return PackPressure.WAIT_M
 
@@ -450,6 +453,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
 				if _lod_horde_active and lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
+				if not open:
+					roam = WaitingPlaces.step_aside(self, roam, walk_speed)
 				if OnTheHook.holds(self):
 					roam = Vector3.ZERO
 				if _lod_horde_active and lod_tier == LodTier.MID:

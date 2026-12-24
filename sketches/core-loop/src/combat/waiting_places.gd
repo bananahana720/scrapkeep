@@ -10,9 +10,12 @@ extends RefCounted
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const FreeGround := preload("res://src/combat/free_ground.gd")
 
 # The least distance between two walking machines, and from a heavy one to any other.
 const APART_M := 5.0
+# The ring most of them wait on.
+const NEAREST_M := PackPressure.WAIT_M + 0.5
 const HEAVY_APART_M := 7.0
 # A second ring this much further out takes whoever finds the first one full, or this much further
 # in where that would be past holding distance. Two ordinary machines on rings a step apart are clear
@@ -43,13 +46,24 @@ const AHEAD_M := 15.0
 # A ball with no floor this near under it is in the air, and places are left as they are.
 const AIR_M := 4.0
 const WORLD_LAYER := 1
+# Whoever has left ground that is kept free stays this far off its edge, and no new place is given nearer.
+# A place already held may come up to the edge, so a small turn of the ground moves nobody.
+const CLEAR_M := 1.5
+# Nobody on the way out walks closer to the ball than this.
+const BALL_ROOM_M := 3.5
 
 static var _held := {}
 static var _refused := {}
 static var _out := {}
+static var _free := {}
+static var _leaving := {}
+static var _moves_up := false
 
 
 static func _reset() -> void:
+	_free = {}
+	_leaving = {}
+	_moves_up = false
 	_held = {}
 	_refused = {}
 	_out = {}
@@ -57,6 +71,93 @@ static func _reset() -> void:
 
 static func forget() -> void:
 	_reset()
+
+
+# Whether one that waits on the outer ring takes a place further in as soon as one is free. Its blow may not
+# reach the ball from out there, so in a fight with few turns it would never get one.
+static func let_move_up(on: bool) -> void:
+	_moves_up = on
+
+
+# Ground that nobody waits on, in a fight or out of one, until the same `name` is given an empty shape. Give
+# it again whenever it moves. The shape is a strip or a sector (combat/free_ground.gd):
+#   {"points": [Vector3, ...], "half": 5.0}
+#   {"centre": Vector3, "toward": Vector3, "angle_deg": 90.0, "reach": 60.0}
+static func keep_free(name: String, shape: Dictionary) -> void:
+	if shape.is_empty():
+		_free.erase(name)
+		if _free.is_empty():
+			_leaving.clear()
+	else:
+		_free[name] = shape
+
+
+# The way a walker that means to go `desired` goes: off kept ground at its pace, by the shorter side it can
+# walk, and never back onto it.
+static func step_aside(unit: Node3D, desired: Vector3, pace: float) -> Vector3:
+	if _free.is_empty() or pace <= 0.0:
+		return desired
+	var id := unit.get_instance_id()
+	var at := unit.global_position
+	for name: String in _free:
+		var shape: Dictionary = _free[name]
+		var off := FreeGround.outside(shape, at)
+		var mine: Dictionary = _leaving.get(id, {})
+		var leaves: bool = mine.get("name", "") == name
+		if off >= CLEAR_M:
+			if leaves:
+				_leaving.erase(id)
+			continue
+		var ways := FreeGround.ways_out(shape, at)
+		if off >= 0.0 and not leaves:
+			desired -= ways[0].way * minf(0.0, desired.dot(ways[0].way))
+			continue
+		var frame := Engine.get_physics_frames()
+		if not leaves or (mine.number == null and frame >= int(mine.look)):
+			mine = {"name": name, "number": _walkable_way(unit, ways), "look": frame + ceili(RECHECK_S * Engine.physics_ticks_per_second)}
+			_leaving[id] = mine
+		for way: Dictionary in ways:
+			if way.number == mine.number:
+				return _past_ball(unit, way.way) * pace
+		return Vector3.ZERO
+	return desired
+
+
+# The shortest way out that has floor, no wall, no other kept ground and not the ball's way out at its end.
+# Null when there is none.
+static func _walkable_way(unit: Node3D, ways: Array[Dictionary]) -> Variant:
+	var at := unit.global_position
+	var feet := _floor(unit, Vector3(at.x, at.y - float(unit.half_height), at.z), STEP_M)
+	for way: Dictionary in ways:
+		var end: Vector3 = at + way.way * (float(way.metres) + CLEAR_M)
+		if LandingBook.in_exit(end) or _free.values().any(func(shape: Dictionary) -> bool: return FreeGround.outside(shape, end) < 0.0):
+			continue
+		if feet == INF or _walk(unit, Vector3(at.x, feet, at.z), end, INF) != INF:
+			return way.number
+	return null
+
+
+static func _past_ball(unit: Node3D, way: Vector3) -> Vector3:
+	var target = unit.get("target")
+	if target == null or not target.has_method("ball_position"):
+		return way
+	var off: Vector3 = unit.global_position - target.ball_position()
+	off.y = 0.0
+	var gap := off.length()
+	if gap >= BALL_ROOM_M or gap < 0.05:
+		return way
+	return way - off / gap * minf(0.0, way.dot(off / gap))
+
+
+# Whether a place and the straight way to it stay off kept ground, by `room` metres at the place.
+static func _off_free_ground(unit: Node3D, ball: Vector3, yaw: float, far: float, room: float) -> bool:
+	for shape: Dictionary in _free.values():
+		for off: float in [-SWAY_M, 0.0, SWAY_M]:
+			if FreeGround.outside(shape, _point(ball, yaw + off / far, far)) < room:
+				return false
+		if FreeGround.outside(shape, unit.global_position) >= 0.0 and FreeGround.crossed(shape, unit.global_position, _point(ball, yaw, far)):
+			return false
+	return true
 
 
 # The way a unit walks to its place at its pace, or INF when there is no place to be had.
@@ -109,11 +210,16 @@ static func place(unit: Node3D, ball: Vector3, near: float) -> Vector3:
 	_out.erase(id)
 	var mine: Dictionary = _held.get(id, {})
 	if not mine.is_empty():
-		var good := _clear_of_exit(ball, mine.yaw, mine.far)
+		var good := _clear_of_exit(ball, mine.yaw, mine.far) and _off_free_ground(unit, ball, mine.yaw, mine.far, 0.0)
 		if good and frame >= int(mine.look):
 			mine.look = frame + every
 			var under := _under(unit, ball)
 			good = under == INF or _reachable(unit, ball, under, _point(ball, mine.yaw, mine.far), mine.wade)
+			if good and _moves_up and float(mine.far) > near and under != INF:
+				_held.erase(id)
+				if not _take_place(unit, ball, [near], under):
+					_held[id] = mine
+				mine = _held[id]
 		if good:
 			mine.frame = frame
 			return _point(ball, mine.yaw + _sway(unit, mine.far, frame), mine.far)
@@ -123,23 +229,32 @@ static func place(unit: Node3D, ball: Vector3, near: float) -> Vector3:
 	var floor_y := _under(unit, ball)
 	if floor_y == INF:
 		return Vector3.INF
+	var out := near + RING_STEP_M
+	var second := out if out <= PackPressure.HOLD_M else minf(near, PackPressure.WAIT_M + 0.5)
+	if _take_place(unit, ball, [near, second], floor_y):
+		return _point(ball, _held[id].yaw + _sway(unit, _held[id].far, frame), _held[id].far)
+	_refused[id] = frame + every
+	return Vector3.INF
+
+
+# Gives a unit the first free place on these rings, a dry one if there is any. False when there is none.
+static func _take_place(unit: Node3D, ball: Vector3, rings: Array, floor_y: float) -> bool:
+	var frame := Engine.get_physics_frames()
 	var heavy := String(Roster.row(String(unit.kind)).get("chassis", "")) == "heavy"
 	var apart := HEAVY_APART_M if heavy else APART_M
 	var own := atan2(unit.global_position.x - ball.x, unit.global_position.z - ball.z)
-	var out := near + RING_STEP_M
-	var second := out if out <= PackPressure.HOLD_M else minf(near, PackPressure.WAIT_M + 0.5)
 	for wade: bool in [false, true]:
-		for far: float in [near, second]:
+		for far: float in rings:
 			# The free bearing nearest to where it stands, so nobody crosses the ring for a place.
 			for step in range(0, BEARINGS + 1):
 				var yaw := own + ceilf(step * 0.5) * (1.0 if step % 2 else -1.0) * TAU / BEARINGS
 				if _clear_of_others(ball, yaw, far, apart) and _clear_of_exit(ball, yaw, far) \
+						and _off_free_ground(unit, ball, yaw, far, CLEAR_M) \
 						and _reachable(unit, ball, floor_y, _point(ball, yaw, far), wade):
-					_held[id] = {"unit": unit, "yaw": yaw, "far": far, "apart": apart, "wade": wade,
-						"frame": frame, "look": frame + every}
-					return _point(ball, yaw + _sway(unit, far, frame), far)
-	_refused[id] = frame + every
-	return Vector3.INF
+					_held[unit.get_instance_id()] = {"unit": unit, "yaw": yaw, "far": far, "apart": apart, "wade": wade,
+						"frame": frame, "look": frame + ceili(RECHECK_S * Engine.physics_ticks_per_second)}
+					return true
+	return false
 
 
 static func _point(ball: Vector3, yaw: float, far: float) -> Vector3:
@@ -231,6 +346,9 @@ static func _lapse(frame: int) -> void:
 		var entry: Dictionary = _held[id]
 		if not is_instance_valid(entry.unit) or frame - int(entry.frame) > limit:
 			_held.erase(id)
+	for id in _leaving.keys():
+		if not is_instance_id_valid(id):
+			_leaving.erase(id)
 	for id in _out.keys():
 		var entry: Dictionary = _out[id]
 		if not is_instance_valid(entry.unit) or frame - int(entry.frame) > limit:

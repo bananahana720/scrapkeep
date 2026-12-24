@@ -105,6 +105,11 @@ static func slow() -> bool:
 	return _slow
 
 
+# Seconds since the ball became slow, 0 while it rolls.
+static func slow_for() -> float:
+	return seconds(now() - _slow_since) if _slow else 0.0
+
+
 static func stopped() -> bool:
 	return _stopped
 
@@ -261,11 +266,11 @@ static func fight_cap() -> int:
 	return int(row().in_fight) if _big_fight else 0
 
 
-# The small machines whose hit is still to come, by instance id.
-static func coming_from() -> Array:
+# The small machines whose hit is still to come, by instance id, and the big ones if asked for.
+static func coming_from(big_too := false) -> Array:
 	_prune()
 	var t := now()
-	return _entries.values().filter(func(e: Dictionary) -> bool: return e.tick > t and not e.big).map(
+	return _entries.values().filter(func(e: Dictionary) -> bool: return e.tick > t and (big_too or not e.big)).map(
 		func(e: Dictionary) -> int: return e.by)
 
 

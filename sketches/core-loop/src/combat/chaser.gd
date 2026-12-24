@@ -374,7 +374,7 @@ func _physics_process(delta: float) -> void:
 		var far_reach := radius + 1.4
 		if to_ball.length_squared() > far_reach * far_reach:
 			far_desired = to_ball.normalized() * _pace()
-		_move(step_dt, _pack_approach(far_desired))
+		_move(step_dt, WaitingPlaces.step_aside(self, _pack_approach(far_desired), _pace()))
 		return
 	if state == State.CHASE and OnTheHook.holds(self):
 		AttackBudget.withdraw(self)
@@ -610,7 +610,7 @@ func _approach(to_ball: Vector3, slow: bool) -> Vector3:
 # lunge reaches from there.
 func _give_room(desired: Vector3) -> Vector3:
 	var room := PackPressure.WAIT_M if LandingBook.fight_cap() > 0 else 0.0
-	return PackPressure.elbow_room(desired, global_position, target, _pace(), room)
+	return WaitingPlaces.step_aside(self, PackPressure.elbow_room(desired, global_position, target, _pace(), room), _pace())
 
 
 func _lunge_lead(to_ball: Vector3) -> float:
