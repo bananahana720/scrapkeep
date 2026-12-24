@@ -78,6 +78,8 @@ const FIRST_LATEST := 9.0
 const COMING_IN := 3.0
 const HELP_AFTER := 20.0
 const CALL_SECONDS := 8.0
+# Whoever is over the broom when it passes may come down behind it.
+const HOP_GRACE := 0.25
 const BEND := 1.18
 const SEAT_RADIUS := 12.0
 const STRIKE_ARC := 0.115
@@ -141,6 +143,8 @@ var guided := false
 # A cracked leaf the ball struck again before the machine was there. The machine comes to it.
 var called := -1
 var called_left := 0.0
+# Cracked plates of this floor that had their second blow before the machine was there.
+var early := {}
 var guide_leaf := -1
 var idle := 0.0
 var bite_left := 0.0
@@ -180,6 +184,8 @@ var _moved := Vector3.ZERO
 var _broom_was := 0.0
 var built_angle := 0.0
 var last_struck := -1
+# When the ball was last above the broom.
+var hopped := -INF
 var lockout := 0.0
 
 var names: Array
@@ -283,6 +289,7 @@ func descend(k: int) -> void:
 	age = 0.0
 	leaves.fill(WHOLE)
 	strikes.clear()
+	early.clear()
 	repairs.clear()
 	brood.clear()
 	fitted = 0.0
@@ -301,6 +308,7 @@ func descend(k: int) -> void:
 	repaired = 0
 	opening = -1
 	last_struck = -1
+	hopped = -INF
 	lockout = 0.0
 	_progress()
 	if k == 1:
@@ -312,13 +320,19 @@ func descend(k: int) -> void:
 			brood.append(spoke(i) * RING)
 
 
+# The first floor goes at its second plate: one is already broken open, this one is cracked.
+func _last_plate(i: int) -> bool:
+	return leaves[i] == CRACK and leaves.has(TORN)
+
+
 # A right blow too early. True when the machine will come and make it count.
 func call_machine(at: Vector3) -> bool:
 	var i := sector(at)
-	if current_floor() != 1 or opening >= 0 or at.length() > 29.5 or at.length() < 2.0 or leaves[i] != CRACK or ready(i):
+	if current_floor() != 1 or opening >= 0 or at.length() > 29.5 or at.length() < 2.0 or not _last_plate(i) or ready(i):
 		return false
 	called = i
 	called_left = CALL_SECONDS
+	early[i] = true
 	return true
 
 
@@ -328,12 +342,40 @@ func floor_share() -> float:
 		return 1.0
 	match current_floor():
 		1:
-			return 0.5 if leaves.has(CRACK) else 0.0
+			return _first_share()
 		2:
-			return minf(repairs.size() + (0.5 if leaves.has(CRACK) else 0.0), TEARS) / TEARS
+			return _second_share()
 		3:
-			return float(mini(swept, THROWN)) / THROWN
+			return _third_share()
 	return clampf(snappedf(ride_angle / RAMP_ARC, 0.1), 0.0, 1.0) if riding else 0.0
+
+
+# The bar on the first floor. A crack takes a little, the plate that breaks takes a lot, and a right blow
+# before the machine is there takes a sliver. A rest always stays for the blow that opens the floor.
+func _first_share() -> float:
+	var cracked := leaves.count(CRACK)
+	if not leaves.has(TORN):
+		return 0.1 + 0.065 * (cracked - 1) if cracked > 0 else 0.0
+	return 0.55 + (0.07 + 0.05 * cracked if cracked > 0 else 0.0) + 0.02 * early.size()
+
+
+# On the second, in the five plates that need least: a crack is one part, breaking one is two, and
+# the last part is the blow that opens the floor. What the crew mends goes back.
+func _second_share() -> float:
+	var each: Array[int] = []
+	for state: int in leaves:
+		each.append(0 if state == TORN else 2 if state == CRACK or (state == PATCH and not patch_holds) else 3)
+	each.sort()
+	var left := 1.0
+	for i in TEARS:
+		left += each[i]
+	return 1.0 - left / (3 * TEARS + 1)
+
+
+# On the third a plate counts the moment it goes, and a crack for a part of that.
+func _third_share() -> float:
+	var gone := mini(swept, THROWN)
+	return 0.9 * (gone + 0.25 * mini(leaves.count(CRACK), THROWN - gone)) / THROWN
 
 
 func _progress() -> void:
@@ -365,7 +407,7 @@ func ready(i: int) -> bool:
 	match current_floor():
 		1:
 			# It has bitten once before its own floor can go, so nobody leaves here unwarned.
-			return landed >= 0.0 and leaves[i] == CRACK and hump.distance_to(target(i)) <= 8.0
+			return landed >= 0.0 and _last_plate(i) and hump.distance_to(target(i)) <= 8.0
 		2:
 			return leaves[i] == TORN and repairs.size() >= TEARS
 		3:
@@ -412,11 +454,11 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 	elif old == WHOLE or old == PATCH:
 		leaves[i] = TORN if old == PATCH and not patch_holds else CRACK
 		strikes[i] = at
-	elif old == CRACK and current_floor() == 2:
+	elif old == CRACK and (current_floor() == 2 or (current_floor() == 1 and slam and not leaves.has(TORN))):
 		leaves[i] = TORN
 	else:
 		return false
-	if leaves[i] == TORN:
+	if leaves[i] == TORN and current_floor() == 2:
 		repairs.append(i)
 	last_struck = i
 	lockout = 0.6
@@ -485,7 +527,8 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 			return cue
 		broom += dt * broom_rate()
 		for i in LEAVES:
-			if leaves[i] == CRACK and absf(angle_difference(broom, i * ARC)) < 0.055:
+			# What the bar cannot count any more stays where it is.
+			if leaves[i] == CRACK and swept < THROWN and absf(angle_difference(broom, i * ARC)) < 0.055:
 				leaves[i] = TORN
 				brood[i] = Vector3.ZERO
 				swept += 1
@@ -658,7 +701,7 @@ func _aim_lane(at: Vector3) -> void:
 # The arm sweeps a strip between two ticks and the ball rolls through it in the same
 # time. Both are laid into the arm's own frame, so nothing slips through between.
 func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
-	if age < BROOM_START or reversing > 0.0 or clearance >= 2.0:
+	if age < BROOM_START or reversing > 0.0:
 		return false
 	var along := Vector3(sin(broom), 0, cos(broom))
 	# Whoever rolls ahead of it as fast as it sweeps there is never caught. Whoever it catches is hit.
@@ -667,7 +710,11 @@ func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
 	var to := _by_arm(flat, broom)
 	var from := _by_arm(flat - _moved, _broom_was) if _moved.length() < 2.0 else to
 	var near := Geometry2D.get_closest_points_between_segments(from, to, Vector2(0, BROOM_IN + BROOM_ROUND), Vector2(0, BROOM_OUT - BROOM_ROUND))
-	return near[0].distance_to(near[1]) < BROOM_HALF
+	if near[0].distance_to(near[1]) >= BROOM_HALF:
+		return false
+	if clearance >= 2.0:
+		hopped = age
+	return age - hopped > HOP_GRACE
 
 
 # The next strip the arm is about to sweep, once, when it is due to be marked. Else empty.
@@ -693,7 +740,7 @@ static func _by_arm(at: Vector3, angle: float) -> Vector2:
 func _wanted(i: int) -> bool:
 	match current_floor():
 		1:
-			return leaves[i] == CRACK or not leaves.has(CRACK)
+			return leaves[i] == CRACK or (leaves[i] == WHOLE and not leaves.has(CRACK))
 		2:
 			return (leaves[i] == TORN) == (repairs.size() >= TEARS)
 		3:

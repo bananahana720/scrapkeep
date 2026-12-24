@@ -482,10 +482,12 @@ func calm() -> bool:
 	var row := EventKinds.reward_row("ceremony")
 	var game = ctx.root
 	var state: String = ctx.flow.state_name()
-	if not (ctx.flow.in_play() or state == "victory" and not ctx.flow.plays_out()) or state == "launch":
+	if not (ctx.flow.in_play() or state == "victory" and (ctx.flow.roams() or not ctx.flow.plays_out())) or state == "launch":
 		return false
 	if get_tree().paused or (game != null and game.menu_held()) or ctx.player.frozen():
 		return false
+	if ctx.flow.roams():
+		return true
 	var st = ctx.player.state
 	if not st.grounded and absf(st.velocity.y) > float(row["fall_speed"]):
 		return false
