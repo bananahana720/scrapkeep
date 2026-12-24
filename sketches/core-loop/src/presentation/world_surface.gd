@@ -30,6 +30,7 @@ var _works: TextureLayered
 var _works_rect := Vector4.ZERO
 var _tops: Texture2D
 var _cover: Texture2D
+var _burnt := Vector4.ZERO
 
 
 # Call once on an instantiated glTF, before batching it. Override the
@@ -160,6 +161,9 @@ func load_park(id: String, rows: Array, tracks: Array = []) -> void:
 	_read_works("res://assets/park/%s/works.bin" % id)
 	if _row.has("tops"):
 		_tops = load(_row.tops)
+	for row: Dictionary in rows:
+		if row["id"] == _row.get("burnt", ""):
+			_burnt = Vector4(row.at[0], row.at[1], float(row["size"][0]) * 0.5, 0.0)
 	_cover = cover_map(rows, _row, tracks) if _row.has("tops") or not tracks.is_empty() else _bare()
 
 
@@ -305,6 +309,7 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_works_rect", _works_rect if _works != null else Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_tops", _tops)
 	RenderingServer.global_shader_parameter_set(&"world_cover", _cover)
+	RenderingServer.global_shader_parameter_set(&"world_burnt", _burnt)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", _bedding)
 	RenderingServer.global_shader_parameter_set(&"world_dip", RockBeds.DIP)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", _row.floor)
@@ -339,6 +344,7 @@ static func reset() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_works_rect", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_tops", null)
 	RenderingServer.global_shader_parameter_set(&"world_cover", null)
+	RenderingServer.global_shader_parameter_set(&"world_burnt", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", null)
 	RenderingServer.global_shader_parameter_set(&"world_dip", Vector2.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_ah", null)

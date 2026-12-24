@@ -138,6 +138,8 @@ const SURFACES := {
 		"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT,
 		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
 		"canvas": ["yard", "drum", "storm_raft_ramp", "drum_raft_ramp", "kite_raft_ramp"],
+		# Every storm strikes the spire, and what strikes it runs out over this rock.
+		"burnt": "crown_bowl_rim",
 	},
 	"park_kilns": {"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 5)},
 	# The very old hole. It has no baked ground maps: its own shader says where the gravel lies.
