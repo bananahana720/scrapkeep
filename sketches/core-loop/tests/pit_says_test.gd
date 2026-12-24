@@ -15,12 +15,19 @@ const LOOKS_SHUT := 1.0
 const QUIET_SECONDS := 45.0
 # A middling run: this fast at the ramp, then forward and the view alone.
 const MIDDLING := 20.0
+# The first piece stands open this long to within so much, at every rate.
+const OPEN_WITHIN := 0.15
+# A ball that only watches is put back beside the ramp this often, or it rolls down into the Warden.
+const KEEP_AWAY := 1.0
 
 # Everything the marks did since `_listen`.
 var most := 0
 var fastest := 0.0
 var last_at := Vector3.INF
 var whats: Array[String] = []
+# How the last `_run` ended, and how long the lid had been up by then.
+var lost_piece := false
+var open_for := 0.0
 
 
 func _initialize() -> void:
@@ -176,10 +183,13 @@ func _beside(hz: int, slams: bool) -> void:
 # A middling run up a ramp, a slam, and the drive to the Warden. Once driven, once only watched until the lid is shut.
 func _opened(hz: int, skip: int) -> void:
 	var drive := await _run(hz, skip, true)
+	var broke := lost_piece
 	var watched := await _run(hz, skip, false)
-	print("ramp %d at %d Hz: drive %.1f s from the slam, lid shut %.1f s after it" % [skip, hz, drive, watched])
+	print("ramp %d at %d Hz: drive %.2f s from the slam, lid shut %.2f s after it and up for %.2f s" % [skip, hz, drive, watched, open_for])
 	var id := "ramp %d at %d Hz" % [skip, hz]
-	t.check("%s: the drive gets there" % id, drive > 0.0, "%.1f s" % drive)
+	t.check("%s: the drive gets there" % id, drive > 0.0 and broke, "%.1f s" % drive)
+	t.check("%s: the lid shuts by its own clock, after the same time at every rate" % id,
+		not lost_piece and absf(open_for - Hoist.FIRST_OPEN) <= OPEN_WITHIN, "up for %.2f s, piece lost: %s" % [open_for, lost_piece])
 	t.check("%s: the lid stays up for twice that drive" % id, watched >= 2.0 * drive and drive > 0.0, "%.1f s against %.1f s" % [watched, drive])
 
 
@@ -197,6 +207,9 @@ func _run(hz: int, skip: int, drives: bool) -> float:
 	var up := false
 	var left_early := 0
 	var ended := -1.0
+	var away := 0.0
+	lost_piece = false
+	open_for = 0.0
 	for i in roundi(22.0 * hz):
 		var along: float = (player.shown_position() - rig.global_position).dot(out)
 		player.source.hold = {"move": Vector2(0, 1)} if since < 0.0 or drives else {}
@@ -211,6 +224,10 @@ func _run(hz: int, skip: int, drives: bool) -> float:
 		_look(hz)
 		if since >= 0.0:
 			since += 1.0 / hz
+			away += 1.0 / hz
+			if not drives and away >= KEEP_AWAY:
+				away = 0.0
+				_place(skip, 60.0, 30.0, 12.0)
 		elif pit.slams > slams:
 			since = 0.0
 			if not drives:
@@ -218,8 +235,10 @@ func _run(hz: int, skip: int, drives: bool) -> float:
 				_place(skip, 60.0, 30.0, 12.0)
 		if warden.chunks_left() < chunks:
 			ended = since
+			lost_piece = true
 			break
 		up = up or warden.staggered()
+		open_for += 1.0 / hz if warden.staggered() else 0.0
 		if up and not warden.staggered():
 			ended = since
 			break
