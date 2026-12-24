@@ -50,10 +50,12 @@ func setup(size: Vector3, look: ThrowLook) -> void:
 		flap.box(beam, Vector3(wide, 0.3, JAW_M / 6.0 - 0.05), Vector3(0.0, 0.0, JAW_M * (k + 0.5) / 6.0), Basis.IDENTITY, TONE * (0.86 + 0.09 * (k % 3)))
 	for k in 5:
 		flap.box(iron, Vector3(0.36, 0.16, JAW_M), Vector3((k - 2) * wide * 0.23, 0.2, JAW_M * 0.5))
-	# Light bars on the inside, slanting from both sides down to the plate.
+	# Light bars on iron ones on the inside, slanting from both sides down to the plate.
 	for k in 3:
 		for side: float in [-1.0, 1.0]:
-			flap.box(cream, Vector3(1.1, 0.12, JAW_M * 1.05), Vector3(side * (2.0 + k * 3.6), -0.2, JAW_M * 0.5), Basis(Vector3.UP, side * deg_to_rad(34.0)))
+			var slant := Basis(Vector3.UP, side * deg_to_rad(34.0))
+			flap.box(iron, Vector3(1.5, 0.12, JAW_M * 1.1), Vector3(side * (2.0 + k * 3.6), -0.17, JAW_M * 0.5), slant)
+			flap.box(cream, Vector3(1.0, 0.12, JAW_M * 1.03), Vector3(side * (2.0 + k * 3.6), -0.22, JAW_M * 0.5), slant)
 	flap.box(cream, Vector3(wide, 0.5, 0.5), Vector3(0.0, -0.05, JAW_M))
 	flap.mount(_jaw, "Flap")
 	var still := ThrowLook.Weld.new()

@@ -19,6 +19,7 @@ extends SceneTree
 # PLANT --plant-fat -> (k) one solid is a centimetre wider
 # PLANT --plant-shut -> (b) the bin asks for more hits than the line has
 # PLANT --plant-deaf -> (g) the boost key never reaches the machine
+# PLANT --plant-blind -> (j) nobody looks what stands between the lens and a ball behind a machine
 # PLANT --plant-still -> (h) the mouth never gets its time
 
 const T := preload("res://tests/support/t.gd")
@@ -264,6 +265,28 @@ func _lens(row: Dictionary) -> void:
 			return line.get_node(String(id)).find_children("*", "GeometryInstance3D", true, false).all(func(part): return part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY))
 		_t.check("from %s the buffer is %s" % ["behind" if view[1] else "in front", "seen through" if view[1] else "whole"],
 			thin == (["buffer"] if view[1] else []), str(thin))
+	# The ball rolls round the back: whole machines and the hanging arm must give way there too.
+	var tipple: Node3D = line.get_node("tipple")
+	var hidden := func(node: Node): return node.find_children("*", "GeometryInstance3D", true, false).all(func(part):
+		return part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	if not T.plant_active("--plant-blind"):
+		line.see_through(tipple.to_global(Vector3(1.0, 5.0, 1.8)), tipple.to_global(Vector3(0.0, 1.0, -7.0)))
+	_t.check("a ball behind the tipple is seen through it", hidden.call(tipple))
+	var arm: Node3D = line.get_node("belt/Pointer/Arm")
+	var board: Node3D = arm.get_node("Board")
+	var hub := board.to_global(Vector3(5.0, 0.0, 0.0))
+	var side := board.global_basis.z.normalized() * 4.0
+	line.see_through(hub + side + Vector3.UP * 2.0, hub - side)
+	_t.check("the arm in the way is left out", hidden.call(arm))
+	line.see_through(hub + side * 6.0, hub + side * 4.0)
+	_t.check("the arm comes back", not hidden.call(arm))
+	for rate: int in [60, 90, 120]:
+		line.see_through(hub + side + Vector3.UP * 2.0, hub - side, 1.0 / rate)
+		var ticks := 0
+		while hidden.call(arm) and ticks < rate:
+			line.see_through(hub + side * 6.0, hub + side * 4.0, 1.0 / rate)
+			ticks += 1
+		_t.check("the arm never blinks, at %d Hz" % rate, absf(float(ticks) / rate - 0.3) < 0.03, "%.2f s" % (float(ticks) / rate))
 	line.see_through(line.mouth.to_global(Vector3(3.0, 4.0, 3.0)), line.mouth.to_global(Vector3(0.0, 1.0, 8.0)))
 	_t.check("the mouth that asks stays in the picture", not line.mouth.find_children("*", "GeometryInstance3D", true, false).any(func(part):
 		return part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY))
