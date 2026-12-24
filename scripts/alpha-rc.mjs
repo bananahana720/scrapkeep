@@ -294,8 +294,8 @@ export function judgeRedteam(findings, head, previous) {
   };
 }
 
-export function freshProfile() {
-  const home = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-rc-home-"));
+export function freshProfile(homes = os.tmpdir()) {
+  const home = mkdtempSync(path.join(homes, "scrapkeep-rc-home-"));
   return { home, env: freshXdgProfileEnv(home) };
 }
 
@@ -403,9 +403,10 @@ export function launchAppImage(
     menuWaitSeconds = MENU_WAIT_S,
     env = process.env,
     clock = Date.now,
+    homes,
   } = {},
 ) {
-  const profile = freshProfile();
+  const profile = freshProfile(homes);
   return new Promise((resolve) => {
     const started = clock();
     let output = "";

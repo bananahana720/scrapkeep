@@ -383,14 +383,10 @@ test("cold launch: menu-ready line passes on a fresh XDG profile, and the profil
     "ready.sh",
     `sleep 30 & echo $! > ${pidFile}; echo "home=$HOME cfg=$XDG_CONFIG_HOME data=$XDG_DATA_HOME godot=$GODOT_BIN"; echo "${TITLE_INTERACTIVE} ms=700"; sleep 0.2; echo "${MENU_READY} ms=2500"; wait`,
   );
-  const shared = process.env.TMPDIR;
-  process.env.TMPDIR = homes;
   const result = await launchAppImage(ready, {
     seconds: 5,
     env: { ...process.env, GODOT_BIN: "/opt/godot" },
-  }).finally(() => {
-    if (shared === undefined) delete process.env.TMPDIR;
-    else process.env.TMPDIR = shared;
+    homes,
   });
   assert.equal(result.status, "pass");
   assert.match(result.note, /interactive title in \d\.\d s \(budget 5 s\), 3D title in \d\.\d s/);
