@@ -1,44 +1,49 @@
 """Something will land on this spot. usage: leave_spot.py <folder>
 
-A head of water rushes in: it opens up from 1.5 to 4.3 kHz and is cut off by the hit. One smooth rush with no beat and no
-creak, so nobody takes it for a machine that draws back (loading.py). A second band at 500 to 800 Hz carries it on small
-speakers and through a loud hit.
-The recording has one level from end to end and runs towards its end: the game starts it as late as the hit is near, and
-the row leave_spot in MixRows.COUNTDOWNS gives it its growth."""
+A heavy weight swung round on a rope, each pass quicker and nearer, until the last one is the hit. The first turns are
+slow and low, so nobody takes it for the lobber drawing its spring (loading.py). A pass is felt at 150 to 600 Hz, and one
+small bright contact a turn carries it on small speakers.
+Its passes hang on the time left. The game starts it as late as the hit is near, and the row leave_spot in
+MixRows.COUNTDOWNS gives it its growth."""
 import os
 import sys
 import numpy as np
-from scipy import signal
-from dsp import RATE, band, noise, save, secs, t_of
+from dsp import RATE, band, noise, save, secs
 
 SECONDS = 2.1       # longer than any flight in the game
-STROKE_S = 0.07     # at the very end the same water gets brighter
-LOW_DB = -4.0
+LEFT_S = [0, 0.35, 0.75, 1.2, 2.1]
+TURNS = [8.5, 6.6, 4.6, 3.2, 2.1]   # a second, by the time left
+FAR = 0.25          # what is heard of it at the far side of a turn
+CONTACT = ((1.0, 1650, 0.010), (0.7, 2310, 0.008), (1.3, 3350, 0.006))   # level, Hz, seconds to fade
 
 
-def even(x, seconds):
-    sos = signal.butter(1, 1 / seconds / 2, fs=RATE, output="sos")
-    return x / np.sqrt(np.maximum(signal.sosfiltfilt(sos, x * x), 1e-9))
+def grain(rng, low, high):
+    x = band(noise(SECONDS, rng), low, high, 2)
+    return x / x.std()
 
 
-# Noise whose middle climbs without a pitch: a row of wide bands, faded over.
-def climb(rng, low, high, way, layers=7, wide=0.8):
-    out = np.zeros(len(way))
-    for i, hz in enumerate(np.geomspace(low, high, layers)):
-        x = band(noise(SECONDS, rng), hz * (1 - wide / 2), hz * (1 + wide / 2))
-        out += np.sqrt(np.clip(1 - np.abs(way * (layers - 1) - i), 0, 1)) * x / x.std()
-    return out
+def contact(n, bend):
+    t = np.arange(n) / RATE
+    ring = sum(level * np.sin(2 * np.pi * hz * bend * t) * np.exp(-t / fade) for level, hz, fade in CONTACT)
+    return ring * np.minimum(t / 0.0008, 1)
 
 
 def leave_spot(rng):
-    t = t_of(SECONDS)
-    knots = np.arange(0, SECONDS + 0.4, 0.35)
-    wander = 1 + 0.12 * np.interp(t, knots, rng.standard_normal(len(knots)))
-    rush = even(climb(rng, 1500, 4300, (t / SECONDS) ** 1.4) * wander, 0.25)
-    low = even(band(noise(SECONDS, rng), 500, 800, 3), 0.25)
-    stroke = np.clip((t - SECONDS + STROKE_S) / STROKE_S, 0, 1)
-    x = rush + low * 10 ** (LOW_DB / 20) + 1.9 * stroke * band(rush, 2500, 6500)
-    x = np.tanh(x / 3.2)
+    n = secs(SECONDS)
+    left = SECONDS - np.arange(n) / RATE
+    turn = np.cumsum(np.interp(left, LEFT_S, TURNS)[::-1])[::-1] / RATE     # nearest at every whole turn
+    near = 0.5 + 0.5 * np.cos(2 * np.pi * turn)
+    coming = np.sin(2 * np.pi * turn)
+    # It comes lower and leaves higher.
+    body = grain(rng, 150, 300) * (0.75 - 0.25 * coming) + grain(rng, 260, 600) * (0.75 + 0.25 * coming)
+    x = body * (FAR + near ** 1.6) + 0.16 * grain(rng, 700, 1700) * near ** 3
+    for k in range(int(turn[0]) + 1):
+        at = int(np.argmin(np.abs(turn - k))) if k else n - secs(0.012)
+        long = min(secs(0.05), n - at)
+        x[at:at + long] += 1.3 * contact(long, rng.uniform(0.96, 1.04))
+    x += 0.8 * np.clip((0.06 - left) / 0.06, 0, 1) ** 1.5 * grain(rng, 1400, 3600)
+    loudest = np.sqrt(np.convolve(x * x, np.ones(secs(0.05)) / secs(0.05), "same").max())
+    x = np.tanh(x / loudest / 1.6)
     x *= 0.9 / np.max(np.abs(x))
     x[:32] *= np.linspace(0, 1, 32)
     x[-secs(0.004):] *= np.linspace(1, 0, secs(0.004))
@@ -48,7 +53,7 @@ def leave_spot(rng):
 def main():
     folder = sys.argv[1]
     os.makedirs(folder, exist_ok=True)
-    save(f"{folder}/leave_spot.wav", leave_spot(np.random.default_rng([88, 7])))
+    save(f"{folder}/leave_spot.wav", leave_spot(np.random.default_rng([88, 9])))
 
 
 if __name__ == "__main__":
