@@ -51,7 +51,20 @@ FLOOR_M = 3.4  # rock less deep than this under a rim looks like floor
 HELD_M = 0.1  # so far past the last ground at full height the edge still holds a ball
 BALL_M = 1.0
 # Decks whose drawn rim ends where the ground holds a ball, each named by a place on it.
-FLUSH = {"park_islands": ((0.0, 520.0),)}
+FLUSH = {
+    "park_islands": (
+        (0.0, 520.0),
+        (0.0, -710.0),
+        (0.0, -458.0),
+        (-44.0, -318.0),
+        (42.0, -318.0),
+        (-48.0, -2.0),
+        (-270.0, -14.0),
+        (260.0, -20.0),
+        (-136.0, 172.0),
+    ),
+    "park_crown": ((0.0, -700.0), (176.0, -410.0), (-238.0, -188.0), (190.0, 154.0), (0.0, 470.0)),
+}
 COARSER = (1, 2, 4, 8)  # further away the ground is drawn on every second, fourth, eighth sample and cuts across a fold of the cloth
 
 
