@@ -1,0 +1,58 @@
+extends "res://tools/bot_run.gd"
+
+# A bot plays a park to its Warden and crosses; printed is where the next park's plants stood.
+# HURRY=1 breaks the Warden the moment the fight opens. Run with --wall-clock=1 --threaded-stages=1.
+
+var _watched := false
+var _engaged_frame := -1
+var _ready_frame := -1
+var _planted_frame := -1
+var _last_frame := -1
+var _stage := 0
+var _plants_ahead: Node
+var _done := 0
+var _starved := 0
+var _busy := 0
+
+
+func _physics_process(delta: float) -> bool:
+	var over := super(delta)
+	if _game == null or _game.ctx == null or _game.ctx.terrain == null:
+		return over
+	if not _watched:
+		_watched = true
+		_game.ctx.events.warden_engaged.connect(func(_s: int) -> void: _engaged_frame = Engine.get_process_frames())
+	if OS.get_environment("HURRY") == "1" and _engaged_frame >= 0 and is_instance_valid(_game.flow.warden):
+		_game.flow.warden.take_damage(1000000.0)
+	var terrain = _game.ctx.terrain
+	var frame := Engine.get_process_frames()
+	if _stage == 0:
+		_stage = terrain.stage
+	if terrain.stage != _stage:
+		var in_use: int = (_plants_ahead.pieces_done() - _done) if is_instance_valid(_plants_ahead) else 0
+		print("plant_crossing: stage %d to %d hurry=%s: frames from the fight's start: ground ready %d, planted %d, crossing %d; frames with a slice %d, without %d; %d pieces left to use(); use() took %.2f ms"
+			% [_stage, terrain.stage, OS.get_environment("HURRY"), _ready_frame - _engaged_frame,
+				_planted_frame - _engaged_frame if _planted_frame >= 0 else -1, frame - _engaged_frame, _busy, _starved, in_use, terrain.last_use_usec / 1000.0])
+		quit()
+		return true
+	var next: int = terrain.stage + 1
+	if next > terrain.maps.size() or not terrain.is_ready(next):
+		return over
+	var ahead: Node = terrain.geometry_root(next).get_node_or_null("Flora")
+	if ahead == null:
+		return over
+	if _ready_frame < 0:
+		_ready_frame = frame
+		_plants_ahead = ahead
+		_done = ahead.pieces_done()
+	if frame != _last_frame:
+		if _last_frame >= 0 and _planted_frame < 0:
+			if ahead.pieces_done() > _done:
+				_busy += 1
+			else:
+				_starved += 1
+		_last_frame = frame
+		_done = ahead.pieces_done()
+		if _planted_frame < 0 and ahead.planted():
+			_planted_frame = frame
+	return over
