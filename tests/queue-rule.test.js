@@ -109,7 +109,16 @@ test("a run script the gate lets through takes its own place in the queue", () =
   try {
     mkdirSync(path.join(home, ".local/bin"), { recursive: true });
     const cpuq = path.join(home, ".local/bin/cpuq");
-    writeFileSync(cpuq, '#!/bin/sh\n# --kind)\necho "$@" > "$HOME/ticket"\n');
+    // Starts what it is given the way the queue does, with an exit 7 in place of the script behind the start mark.
+    writeFileSync(
+      cpuq,
+      `#!/bin/sh
+# --kind)
+echo "$@" > "$HOME/ticket"
+while [ "$1" != -- ]; do shift; done
+exec "$2" "$3" "$4" "$5" sh -c 'exit 7'
+`,
+    );
     chmodSync(cpuq, 0o755);
     const env = { ...process.env, HOME: home, GODOT_BIN: "/bin/false" };
     for (const key of ["CPUQ_HELD", "CI", "GITHUB_ACTIONS", "NODE_TEST_CONTEXT"]) delete env[key];
@@ -124,8 +133,10 @@ test("a run script the gate lets through takes its own place in the queue", () =
         encoding: "utf8",
         timeout: 20_000,
       });
-      assert.equal(result.status, 0, `${script}\n${result.stderr}`);
-      assert.match(readFileSync(ticket, "utf8"), /--cores \d/, script);
+      assert.equal(result.status, 7, `${script}\n${result.stderr}`);
+      const asked = readFileSync(ticket, "utf8").trim();
+      assert.match(asked, /--cores \d/, script);
+      assert.ok(asked.endsWith(path.join(root, "scripts", script)), `${script}\n${asked}`);
     }
   } finally {
     rmSync(home, { recursive: true, force: true });
