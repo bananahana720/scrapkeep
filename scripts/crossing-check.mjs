@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Drawn check: what the player would feel as a hitch at the first rocket and at the ride into the Flume,
-// and whether the renderer complains on the way.
-// node scripts/crossing-check.mjs [--plant-cold] [--reject-ahead]
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -9,8 +6,7 @@ import { REPO_ROOT } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
 import { renderErrors } from "./lib/render-errors.mjs";
 
-// New graphics pipelines allowed at each moment.
-const LIMITS = { rocket: 4, crossing: 30 };
+const NEW_PIPELINES_ALLOWED = { rocket: 4, crossing: 30 };
 const WALL_MS = 900_000;
 
 const parent = path.join(REPO_ROOT, "artifacts/local/crossing-check");
@@ -38,7 +34,7 @@ console.log(
 const result = /CROSSING_RESULT rocket=(\d+) ride=\d+ crossing=(\d+)/.exec(log);
 const found = result && { rocket: Number(result[1]), crossing: Number(result[2]) };
 const over = found
-  ? Object.entries(LIMITS)
+  ? Object.entries(NEW_PIPELINES_ALLOWED)
       .filter(([name, limit]) => found[name] > limit)
       .map(([name, limit]) => `${name}: ${found[name]} new pipelines, limit ${limit}`)
   : ["the run ended without a result"];
