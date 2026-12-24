@@ -336,7 +336,8 @@ func under_edge(place: Vector3, fallen := PackedByteArray()) -> float:
 	var arc := arcs(at.x)
 	var out := maxf(absf(at.y) - half_width(at.x) + radius, 0.0)
 	var off := Vector2(out, radius - at.z).length() - radius
-	if off > THICK_M or off > 0.0 and at.z >= _edge_height(arc.x if at.y < 0.0 else arc.y):
+	# The wood ends straight off the wall, so its end is an angle and no height.
+	if off > THICK_M or off > 0.0 and atan2(out, radius - at.z) > (arc.x if at.y < 0.0 else arc.y) + 0.001:
 		return 0.0
 	return maxf(_edge_height(maxf(arc.x, arc.y)) - at.z, 0.0)
 
