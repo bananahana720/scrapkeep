@@ -47,7 +47,13 @@ const SETS = [
 ];
 const same = (mode, set, ran, differ = 0, detail = "") =>
   `[same state ${mode}: ${set}] ${ran} orders ran, ${differ} differ from the first${detail} -> ${differ ? "FAIL" : "ok"}`;
-const contactLog = ({ parted = null, orders = PINNED_ORDERS, drop = 0, known = "ok" } = {}) => {
+const contactLog = ({
+  parted = null,
+  orders = PINNED_ORDERS,
+  drop = 0,
+  known = "ok",
+  hazard = true,
+} = {}) => {
   const rows = SETS.map(([set, n]) =>
     parted && parted.set === set
       ? same("block", set, n, 1, `; first differing order [2, 0, 1], fields: ["run.hp: 60 vs 65"]`)
@@ -60,8 +66,14 @@ const contactLog = ({ parted = null, orders = PINNED_ORDERS, drop = 0, known = "
     `[orders ran] ${orders} orders of ${PINNED_ORDERS} expected -> ${orders === PINNED_ORDERS ? "ok" : "FAIL"}`,
     "[planted control fails the comparison] 3 of 8 unsorted orders differ -> ok",
     `[known dependence seen: pickup then hazard] differs in run.hp -> ${known}`,
-    `SUMMARY ${JSON.stringify({ orders, pinned: PINNED_ORDERS, sets: 5, differ: parted ? 1 : 0 })}`,
+    `SUMMARY ${JSON.stringify({ orders: orders - 24, pinned: PINNED_ORDERS - 24, sets: 4, differ: parted ? 1 : 0 })}`,
     `contact_orders_all_test: ${failed || orders !== PINNED_ORDERS ? "FAIL (1)" : "PASS"}`,
+    ...(hazard
+      ? [
+          `SUMMARY ${JSON.stringify({ orders: 24, pinned: 24, sets: 1, differ: 0 })}`,
+          "contact_orders_hazard_test: PASS",
+        ]
+      : []),
   ].join("\n");
 };
 const plantRun = ({ fails = true } = {}) => ({
@@ -118,6 +130,11 @@ test("contact orders: too few orders, or a set check missing, is a miss", () => 
   const r = contactReceipt({ ok: true, log: contactLog({ drop: 1 }) }, plantRun(), HEAD);
   assert.equal(r.pass, false);
   assert.match(r.measured, /too few orders were tried to judge/);
+  assert.equal(
+    contactReceipt({ ok: true, log: contactLog({ hazard: false }) }, plantRun(), HEAD).pass,
+    false,
+    "the part with the hazard set is missing",
+  );
   assert.match(
     contactReceipt({ ok: false, log: "crashed" }, plantRun(), HEAD).measured,
     /^no SUMMARY or same-state lines/,
@@ -146,18 +163,20 @@ test("contact orders: the producer takes the head from git, runs the plant with 
     const calls = [];
     const run = (cwd, name, env = {}) => {
       calls.push([name, env]);
-      return env.CONTACT_PLANT ? plantRun() : { ok: true, log: contactLog() };
+      if (env.CONTACT_PLANT) return plantRun();
+      return { ok: true, log: name === "contact_orders_all_test" ? contactLog() : "" };
     };
     const r = contactProduce({ cwd: repo, run });
     assert.equal(r.head, head);
     assert.equal(r.pass, true);
     assert.deepEqual(calls, [
       ["contact_orders_all_test", {}],
+      ["contact_orders_hazard_test", {}],
       ["contact_orders_all_test", { CONTACT_PLANT: "nosort" }],
     ]);
     writeFileSync(path.join(repo, "a.txt"), "two");
     assert.throws(() => contactProduce({ cwd: repo, run }), /refusing: uncommitted changes/);
-    assert.equal(calls.length, 2, "a dirty checkout never runs the test");
+    assert.equal(calls.length, 3, "a dirty checkout never runs the test");
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }

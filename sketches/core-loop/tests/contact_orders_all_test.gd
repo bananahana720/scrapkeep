@@ -1,4 +1,4 @@
-# smoke: timeout=360s (62 orders, each on a fresh game: 156 s alone at load 6 to 7 on 18 threads, 17 Nov; 360 s, the runner ceiling, is 2.3 times that)
+# smoke: timeout=360s (38 orders, each on a fresh game, about 2 s apiece on an idle PC)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -8,7 +8,8 @@ const ClassDef := preload("res://src/core/class_def.gd")
 # Contacts met in one physics tick end in one game state whatever order they arrive in.
 # contact_order_test tries 3 of the 6 orders of a pair or trio on real physics; this one
 # builds up to four contacts, runs EVERY order (2, 6 or 24; 62 in all) on a fresh game and
-# compares each snapshot with the first.
+# compares each snapshot with the first. The last set and the controls run in
+# contact_orders_hazard_test: 74 fresh games in one test do not fit its time limit on a slow runner.
 #
 # Contacts are of two sorts:
 # - A touch (an enemy the ball meets): listed to the real RigidBall._note_enemies through a fake
@@ -39,8 +40,10 @@ const ClassDef := preload("res://src/core/class_def.gd")
 
 # Places the contacts (_place); it is not the run's seed.
 const SEED := 4301
-# 2 + 6 + 6 + 24 + 24 over SETS: a fixed count, so the check cannot agree with itself.
-const ORDERS_EXPECTED := 62
+# How many of SETS run here, and 2 + 6 + 6 + 24 orders over them: a fixed count, so the check
+# cannot agree with itself.
+const SETS_HERE := 4
+const ORDERS_EXPECTED := 38
 
 # Each set is a list of contact kinds. Touches: heavy (rebounds the ball), kill (a ram that
 # kills), soft (a ram that does not kill), stomp (a drop onto an enemy below). Direct: hit,
@@ -209,7 +212,8 @@ func _plain(value):
 			keys.sort_custom(func(a, b): return str(a) < str(b))
 			for key in keys:
 				var shown = _tags.get(key, key) if typeof(key) == TYPE_INT else key
-				out[str(shown)] = _plain(value[key])
+				# A blow carries the tick it landed on, which differs between fresh games: compare how many ticks ago.
+				out[str(shown)] = Engine.get_physics_frames() - int(value[key]) if str(key) == "frame" else _plain(value[key])
 			return out
 		TYPE_CALLABLE, TYPE_SIGNAL, TYPE_RID:
 			return null
@@ -374,15 +378,20 @@ func _all_orders(set: Array, mode: String, noise: Dictionary) -> Dictionary:
 	return {"ran": ran, "expected": orders.size(), "findings": findings, "list_differs": list_differs}
 
 
+func _noise_keys() -> Dictionary:
+	var noise := {}
+	for key in NOISE:
+		noise[key] = true
+	return noise
+
+
 func _run() -> void:
 	# Noise: keys that differ between two games run through the SAME order (ids, clocks).
 	var probe_set: Array = SETS[3]
 	var probe_order := [0, 1, 2, 3]
 	var a := await _order(probe_set, probe_order, "block")
 	var b := await _order(probe_set, probe_order, "block")
-	var noise := {}
-	for key in NOISE:
-		noise[key] = true
+	var noise := _noise_keys()
 	var unpinned := []
 	var seen := []
 	for row in _diff(a["state"], b["state"]):
@@ -401,40 +410,31 @@ func _run() -> void:
 			planted_differ += result["findings"].size()
 			_same_state_check("planted no sort", set, result)
 		print("PLANT %s" % JSON.stringify({"switch": "CONTACT_PLANT=nosort", "sets": CONTROL_SETS.size(), "orders_differ": planted_differ}))
-		print("contact_orders_all_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-		quit(1 if _failures > 0 else 0)
+		_finish("contact_orders_all_test")
 		return
 
+	await _run_sets(SETS.slice(0, SETS_HERE), ORDERS_EXPECTED, noise)
+	_finish("contact_orders_all_test")
+
+
+func _finish(test: String) -> void:
+	print("%s: %s" % [test, "PASS" if _failures == 0 else "FAIL (%d)" % _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _run_sets(sets: Array, pinned: int, noise: Dictionary) -> void:
 	var total_expected := 0
 	var total_ran := 0
 	var differ := 0
-	for set in SETS:
+	for set in sets:
 		var result := await _all_orders(set, "block", noise)
 		total_expected += result["expected"]
 		total_ran += result["ran"]
 		differ += result["findings"].size()
 		_same_state_check("block", set, result)
 		print("note: %s event lists in raw order differ in %d of %d orders" % ["+".join(set), result["list_differs"], result["ran"]])
-	_check("orders ran", total_ran == ORDERS_EXPECTED and total_expected == ORDERS_EXPECTED, "%d orders of %d expected (2+6+6+24+24)" % [total_ran, ORDERS_EXPECTED])
-
-	# Planted control: no sort. At least one set must show an order-dependent state.
-	var control_hits := 0
-	var control_ran := 0
-	for set in CONTROL_SETS:
-		var result := await _all_orders(set, "bypass", noise)
-		control_ran += result["ran"]
-		control_hits += result["findings"].size()
-		print("control (no sort) %s: %d of %d orders differ; e.g. %s" % ["+".join(set), result["findings"].size(), result["ran"], str(result["findings"][0] if not result["findings"].is_empty() else [])])
-	_check("planted control fails the comparison", control_ran > 0 and control_hits > 0, "%d of %d unsorted orders differ" % [control_hits, control_ran])
-
-	# A real, documented dependence the comparison must be able to see.
-	var known := await _all_orders(KNOWN_PAIR, "block", noise)
-	var named: String = known["findings"][0][1][0] if not known["findings"].is_empty() else "none"
-	_check("known dependence seen: pickup then hazard", known["ran"] == 2 and not known["findings"].is_empty() and str(known["findings"][0][1]).contains("run.hp"), "differs in %s" % named.left(80))
-
-	print("SUMMARY %s" % JSON.stringify({"orders": total_ran, "pinned": ORDERS_EXPECTED, "sets": SETS.size(), "differ": differ, "control_differ": control_hits, "excluded": "a pickup with any damage in the same tick"}))
-	print("contact_orders_all_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	quit(1 if _failures > 0 else 0)
+	_check("orders ran", total_ran == pinned and total_expected == pinned, "%d orders of %d expected" % [total_ran, pinned])
+	print("SUMMARY %s" % JSON.stringify({"orders": total_ran, "pinned": pinned, "sets": sets.size(), "differ": differ, "excluded": "a pickup with any damage in the same tick"}))
 
 
 func _same_state_check(mode: String, set: Array, result: Dictionary) -> void:

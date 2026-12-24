@@ -3,7 +3,7 @@ import { isMain, parseKeyValueFlags, writeReceiptOutput } from "../lib/cli.mjs";
 import { cleanHead, root } from "./clean-head.mjs";
 import { runAlone } from "./solo-run.mjs";
 
-export const TEST = "contact_orders_all_test";
+export const TESTS = ["contact_orders_all_test", "contact_orders_hazard_test"];
 export const PINNED_ORDERS = 62;
 export const PINNED_SETS = 5;
 export const MODE = "block";
@@ -11,15 +11,16 @@ export const PLANT_ENV = { CONTACT_PLANT: "nosort" };
 export const EXCLUDED =
   "not claimed: a pickup with any damage in the same tick ends in a state that depends on which lands first (the scrap armours the hull against any damage; the test tries a hazard); whether a same-tick pickup always lands first is a design call waiting on Andrew";
 
-const jsonLine = (text, tag) => {
-  const line = text.split("\n").find((l) => l.startsWith(`${tag} {`));
+const jsonLines = (text, tag) => {
+  const lines = text.split("\n").filter((l) => l.startsWith(`${tag} {`));
   try {
-    return line ? JSON.parse(line.slice(tag.length + 1)) : null;
+    return lines.map((l) => JSON.parse(l.slice(tag.length + 1)));
   } catch {
-    return null;
+    return [];
   }
 };
-const verdictLine = (text) => text.split("\n").find((l) => l.startsWith(`${TEST}: `)) ?? "";
+const total = (rows, key) => rows.reduce((n, r) => n + r[key], 0);
+const verdictLine = (text, test) => text.split("\n").find((l) => l.startsWith(`${test}: `)) ?? "";
 const SAME =
   /^\[same state (\S+(?: \S+)*?): ([^\]]+)\] (\d+) orders ran, (\d+) differ from the first(.*) -> (ok|FAIL)$/;
 const sameRows = (text) =>
@@ -41,40 +42,41 @@ export function buildReceipt(run, plant, head) {
   const lines = mainLog.split("\n");
   const failed = lines.filter((l) => l.endsWith("-> FAIL"));
   const rows = sameRows(mainLog).filter((r) => r.mode === MODE);
-  const summary = jsonLine(mainLog, "SUMMARY");
+  const parts = jsonLines(mainLog, "SUMMARY");
+  const orders = total(parts, "orders");
   const known =
     lines.find((l) => l.startsWith("[known dependence seen: pickup then hazard]")) ?? "";
   const counted =
-    Boolean(summary) &&
-    summary.orders === PINNED_ORDERS &&
-    summary.pinned === PINNED_ORDERS &&
+    parts.length === TESTS.length &&
+    orders === PINNED_ORDERS &&
+    total(parts, "pinned") === PINNED_ORDERS &&
     rows.length === PINNED_SETS &&
-    rows.reduce((n, r) => n + r.ran, 0) === PINNED_ORDERS;
+    total(rows, "ran") === PINNED_ORDERS;
   const plantRows = sameRows(plant.log).filter((r) => r.mode === "planted no sort");
-  const plantLine = jsonLine(plant.log, "PLANT");
+  const [plantLine] = jsonLines(plant.log, "PLANT");
   const caught =
     !plant.ok &&
     Boolean(plantLine) &&
     plantRows.some((r) => !r.ok && r.differ > 0) &&
-    verdictLine(plant.log).includes("FAIL");
+    verdictLine(plant.log, TESTS[0]).includes("FAIL");
   const parted = rows.filter((r) => !r.ok);
   const pass =
     run.ok &&
     failed.length === 0 &&
     counted &&
     known.endsWith("-> ok") &&
-    verdictLine(mainLog).endsWith("PASS") &&
+    TESTS.every((test) => verdictLine(mainLog, test).endsWith("PASS")) &&
     caught;
   let measured;
-  if (!summary || rows.length === 0)
+  if (!parts.length || rows.length === 0)
     measured = "no SUMMARY or same-state lines: the test did not finish";
   else if (!counted)
-    measured = `${summary.orders} orders ran in ${rows.length} set checks, pinned ${PINNED_ORDERS} in ${PINNED_SETS}: too few orders were tried to judge`;
+    measured = `${orders} orders ran in ${rows.length} set checks, pinned ${PINNED_ORDERS} in ${PINNED_SETS}: too few orders were tried to judge`;
   else if (parted.length)
     measured = `order dependence: ${parted.map((r) => `${r.set} parts in ${r.differ} of ${r.ran} orders; ${r.detail.slice(0, 240)}`).join(" | ")}`;
   else if (failed.length) measured = `${failed.length} check(s) failed: ${failed[0].slice(0, 160)}`;
   else
-    measured = `all ${summary.orders} arrival orders of ${PINNED_SETS} contact sets (up to four same-tick contacts, each order a fresh game) end in one state; what is faked: the physics server, for one tick, with every contact new, the state read before the next tick, and calm on, so a hit lands its damage but not its knock`;
+    measured = `all ${orders} arrival orders of ${PINNED_SETS} contact sets (up to four same-tick contacts, each order a fresh game) end in one state; what is faked: the physics server, for one tick, with every contact new, the state read before the next tick, and calm on, so a hit lands its damage but not its knock`;
   measured += `; ${EXCLUDED}`;
   if (plantLine)
     measured += `; plant: with the contact sort bypassed (CONTACT_PLANT=nosort) ${plantLine.orders_differ} orders parted and the test ${plant.ok ? "still passed" : "failed"}`;
@@ -84,8 +86,9 @@ export function buildReceipt(run, plant, head) {
 
 export function produce({ cwd = root, run = runAlone } = {}) {
   const head = cleanHead(cwd);
-  const mainRun = run(cwd, TEST);
-  const plant = run(cwd, TEST, PLANT_ENV);
+  const runs = TESTS.map((test) => run(cwd, test));
+  const mainRun = { ok: runs.every((r) => r.ok), log: runs.map((r) => r.log).join("\n") };
+  const plant = run(cwd, TESTS[0], PLANT_ENV);
   return buildReceipt(mainRun, plant, head);
 }
 
