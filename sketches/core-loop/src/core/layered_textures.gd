@@ -3,9 +3,10 @@ extends RefCounted
 # The one keeper of layered textures: it lets go of them late. Godot 4.7.2 uploads every layer through
 # whichever upload worker is free and remembers only the last of them. Freed too early, a texture leaves
 # entries behind that name an image the card no longer has, and the graphics driver crashes on them.
-# Entries were seen to stay up to 6.2 seconds, and nothing tells the game when they are gone. So a
-# texture nobody uses any more stays HOLD_MS longer, and HOLD_FRAMES drawn frames, since a frozen game
-# passes nothing on. A load that wants a kept texture again gets it back instead of making a second one.
+# Nothing tells the game when the entries are gone. They were seen to stay 7 seconds while the game draws, and
+# as long as a frame stands still, 20 seconds in one start. So a texture nobody uses any more stays HOLD_MS
+# longer, and HOLD_FRAMES drawn frames on top: neither is enough alone.
+# A load that wants a kept texture again gets it back instead of making a second one.
 # So the name says everything a texture is made of (content_name, or a file's checksum), and nobody writes
 # into a layered texture once it is made. Terrain3D makes arrays of its own:
 # those of its ground looks live as long as the Terrain3DAssets, which hold() keeps, and its maps as long as the
