@@ -90,8 +90,9 @@ func _planted_rows() -> void:
 	_report("non-solid edge_kit under solid_edge_kits fails as deck [edge_kit]",
 		unsolid_errs.any(func(e): return e["id"] == "deck" and e["rule"] == "edge_kit" and e["detail"].contains("without a solid")),
 		ParkSchema.describe(unsolid_errs))
-	_plant("masts on something that is no cable", "deck_cannon", "mast", func(p): _row(p, "contraption_rows", "deck_cannon")["mast"] = "iron")
 	_plant("canvas on something that is no glaze", "deck_cannon", "ends_at_walls", func(p): _row(p, "contraption_rows", "deck_cannon")["ends_at_walls"] = true)
+	_plant("hanging cloths on something that is no canopy", "deck", "hem", func(p): _row(p, "park_rows", "deck")["hem"] = true)
+	_plant("masts on something that is no cable", "deck_cannon", "mast", func(p): _row(p, "contraption_rows", "deck_cannon")["mast"] = "iron")
 	_plant("unknown machinery finish", "deck_cannon", "finish", func(p): _row(p, "contraption_rows", "deck_cannon")["finish"] = "paper")
 	# A row's optional clear_view needs a depth and a half width above zero.
 	_plant("clear_view without a depth", "deck", "missing", func(p): _row(p, "park_rows", "deck")["clear_view"] = {"half_width_m": 8})
