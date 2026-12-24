@@ -28,7 +28,8 @@ const HAUL := {
 	# Round a ball that stands: it tips no sooner than this, and looks no longer for a good side to come from.
 	"first_look": 0.5, "lines_up": 0.8, "lined_up": 0.4, "comes_from": 30.0, "goes_past": 16.0, "by_the_ball": 25.0, "thinks_every": 0.15,
 	# With no way to the ball for so long, it goes to a piece it has lying about, and lies open there while it loads.
-	"fetches_after": 3.0,
+	# With no way to that either, or none so long after, it lies open where it is.
+	"fetches_after": 3.0, "fetches_for": 1.5,
 	# A piece this near to it, and this far from the ball, it takes along before it comes in, if that takes no longer.
 	"handy": 14.0, "off_the_ball": 6.0, "handy_for": 1.5, "scoops": 5.0,
 	# So far back over the edge of its floor it goes for a ball that hardly rolls there.
@@ -541,7 +542,7 @@ func _step_show(delta: float) -> void:
 		_skid(delta)
 	elif not in_reach:
 		_wait_at_the_edge(delta)
-	elif _fetches and _nearest_lying() != null:
+	elif _fetches:
 		_goes_to(_nearest_lying(), delta)
 		if act != Act.SHOW:
 			return
@@ -567,7 +568,7 @@ func _step_show(delta: float) -> void:
 		return
 	var lined_up := absf(_bearing().signed_angle_to(_good_side(), Vector3.UP)) <= float(HAUL.lined_up)
 	_halts = (lined_up or _clock >= float(HAUL.lines_up)) and (_handy() == null or _clock >= float(HAUL.handy_for)) and _has_a_way_in()
-	_fetches = in_reach and _clock >= float(HAUL.fetches_after) and not _way_through().is_finite() and _nearest_lying() != null
+	_fetches = in_reach and _clock >= float(HAUL.fetches_after) and not _way_through().is_finite()
 
 
 func _has_a_way_in() -> bool:
@@ -583,10 +584,12 @@ func _handy() -> Node3D:
 
 
 func _goes_to(thing: Node3D, delta: float) -> void:
-	_drive(delta, _flat_to(thing).normalized(), float(HAUL.show_mps))
-	if _flat_to(thing).length() <= float(HAUL.there):
-		_wants = thing
+	var gets_it := thing != null and _flat_to(thing).length() <= float(HAUL.there)
+	if gets_it or thing == null or _clock >= float(HAUL.fetches_after) + float(HAUL.fetches_for):
+		_wants = thing if gets_it else null
 		_begin(Act.LOAD)
+		return
+	_drive(delta, _flat_to(thing).normalized(), float(HAUL.show_mps))
 
 
 func _takes_along(delta: float) -> bool:

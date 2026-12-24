@@ -130,7 +130,10 @@ def main():
                 with open(path, "wb") as source:
                     source.write(was.replace(old, new))
                 fresh = []
-                for test, part in runs:
+                # Some rules only show at another rate.
+                for test, part in runs + [run for run in CLEAN[group] if run not in runs]:
+                    if fresh:
+                        break
                     fresh += [line for line in run(test, part, f"{group}-{number}-{test}") if bare(line) not in known[(test, part)]]
             finally:
                 with open(path, "wb") as source:

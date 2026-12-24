@@ -1,7 +1,8 @@
 extends SceneTree
 
-# Films the haul skip in the Pit as the slope before its floor holds its hull and it is lifted out, seen by a
-# ball at the foot of that slope. It stands there with a corner in the ground, at x -14 and at x 8, both z 82.
+# Films the haul skip in the Pit as the slope before its floor holds its hull and it is lifted out, seen from
+# the foot of that slope with the ball up behind it. It starts with a corner in the ground, at z 82 and one x after the other, until it
+# was lifted twice: mostly it gets free by itself.
 #
 #   godot --fixed-fps 60 --audio-driver Dummy --path sketches/core-loop --script tools/rogue_lift_film.gd -- <folder>
 #
@@ -14,15 +15,19 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 
-const PLACES := [-14.0, 8.0]
+const PLACES := [8.0, -14.0, 0.0, -3.0, 3.0, -8.0, 12.0, -20.0, -6.0, 5.0]
+const LIFTS := 2
 const SLOPE_Z := 82.0
-const BALL_OFF := Vector2(11.0, 14.0)
-const FILMS_FOR := 270
+const BALL_OFF := Vector2(3.0, -14.0)
+# Where the picture is taken from: beside it at the foot of the slope, so far over the ground there.
+const EYE_OFF := Vector3(13.0, 4.0, 13.0)
+const FILMS_FOR := 200
 
 var game
 var ticks := 0
 var pictures := 0
 var films := false
+var lifts := 0
 
 
 func _initialize() -> void:
@@ -61,6 +66,8 @@ func _run() -> void:
 			break
 	game.run.set_max_hp(99999.0)
 	for x in PLACES:
+		if lifts >= LIFTS:
+			break
 		await _film(x, RogueDirector.read_sites("park_pit").rogue_places[0])
 	game.free()
 	quit(0)
@@ -78,6 +85,12 @@ func _film(x: float, row: Dictionary) -> void:
 	rogue.take_place(row)
 	rogue.started = true
 	rogue.begin_act(rogue.Act.RUN)
+	var eye := Camera3D.new()
+	eye.fov = 60.0
+	game.add_child(eye)
+	eye.global_position = game.ctx.terrain.drop_point(x + EYE_OFF.x, SLOPE_Z + EYE_OFF.z, EYE_OFF.y)
+	eye.look_at(rogue.global_position)
+	eye.make_current()
 	var high: float = rogue.global_position.y
 	var most := 0.0
 	var all := 0.0
@@ -96,5 +109,7 @@ func _film(x: float, row: Dictionary) -> void:
 			all += maxf(0.0, rogue.global_position.y - high)
 		high = rogue.global_position.y
 	films = false
+	lifts += 1 if first >= 0 else 0
 	print("LIFT at x %.0f: pictures %d to %d, at most %.3f m from one frame to the next, %.2f m in all, then at %s" % [x, first, last, most, all, rogue.global_position.round()])
+	eye.free()
 	rogue.free()
