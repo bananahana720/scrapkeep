@@ -105,7 +105,7 @@ jobs:
           CMD: ${{ matrix.job.cmd }}
           OVERLAY: ${{ inputs.overlay }}
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # GitHub starts bash with -e, a red command would skip its own verdict
           out="$RUNNER_TEMP/out"; mkdir -p "$out/files" "$RUNNER_TEMP/bin" artifacts/local/cloud-home/data
           ln -s "$GODOT_BIN" "$RUNNER_TEMP/bin/godot"
           export PATH="$RUNNER_TEMP/bin:$PATH" CLOUD_OUT="$out/files" XDG_DATA_HOME="$PWD/artifacts/local/cloud-home/data"
