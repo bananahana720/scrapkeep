@@ -2,13 +2,15 @@
 extends SceneTree
 # The way out of a park with a river, with the arches that really stand there. Whatever a player does with the stick,
 # the ball gets a card and leaves the park: through an arch, or past them, where the water takes it with the nearest
-# arch's card. The water takes only a slow ball that presses on, and one that turns back still chooses.
+# arch's card. It never loses speed there, one that steers back still chooses, and before the Warden is beaten the
+# exit line does nothing.
 # Alone it rides one ball per arch and start at 90 Hz. All of them: --all --rate=60|90|120 [--park=dam|flume] [--only=NAME]
 # Planted: --plant-dry, no bar ever lifts and the water never takes a ball.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Parts := preload("res://src/build/parts.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BEFORE_M := 16.0
@@ -17,8 +19,12 @@ const PARKS := {
 	"dam": {"stage": 1, "behind": [[13.0, 0.0], [23.0, 0.0], [23.0, 25.0], [23.0, -25.0]]},
 	"flume": {"stage": 2, "behind": [[13.0, 0.0], [23.0, 0.0], [23.0, 12.0], [23.0, -12.0]]},
 }
-# A slow ball is one under this speed (DamRide.SLOW_MPS), with what one tick can add.
-const SLOW_MPS := 8.6
+# From the arches' line to the card with the stick held onward, and behind the arches with no key held.
+const PRESSED_S := 3.0
+const RESTED_S := 10.0
+# The exit line (DamRide.EXIT_LINE_M), metres past the arches, and where a ball turns round before it.
+const LINE_M := 19.0
+const TURNS_M := 4.0
 const OUT_S := 45.0
 
 var t := T.new("exit_ball_test")
@@ -65,7 +71,7 @@ func _run() -> void:
 	for park: String in parks:
 		if only in ["", "forward", "letgo"]:
 			for arch in 3:
-				for mps: float in [8.0, 12.0, 21.0, 28.0] if all else [[12.0, 21.0, 28.0][arch]]:
+				for mps: float in [2.0, 8.0, 12.0, 21.0, 28.0, 45.0] if all else [[12.0, 21.0, 28.0][arch]]:
 					for stick: String in ["forward", "letgo"] if all else ["forward"]:
 						if only in ["", stick]:
 							await _ride(park, "arch %d %.0f m/s" % [arch, mps], arch, [-BEFORE_M, 0.0], mps, stick)
@@ -76,6 +82,10 @@ func _run() -> void:
 						if only == "back" and stick != "back" or only == "behind" and stick == "back":
 							continue
 						await _ride(park, "behind %s %.0f m/s" % [start, mps], -1, start, mps, stick)
+		if only in ["", "line"]:
+			await _before_the_win(park)
+			for mps: float in [12.0, 21.0, 28.0] if all else [21.0]:
+				await _ride(park, "arch 1 %.0f m/s" % mps, 1, [-BEFORE_M, 0.0], mps, "turn")
 	if not waits.is_empty():
 		waits.sort()
 		print("EXIT %d Hz forward held, from the arches' line to the card: middle %.1f s, longest %.1f s, of %d" % [hz, waits[waits.size() / 2], waits[-1], waits.size()])
@@ -91,6 +101,28 @@ func _way(offer: Dictionary) -> Vector3:
 func _stick(way: Vector3) -> Dictionary:
 	var yaw: float = game.camera.yaw
 	return {"move": Vector2(way.dot(Vector3(cos(yaw), 0.0, -sin(yaw))), way.dot(Vector3(-sin(yaw), 0.0, -cos(yaw)))).limit_length(1.0)}
+
+
+# With the Warden still up a ball rolls over the exit line and nothing happens.
+func _before_the_win(park: String) -> void:
+	var player = game.player
+	cards = []
+	game.flow.enter_stage(PARKS[park].stage, Vector3.ZERO, false)
+	for i in 3:
+		await physics_frame
+	var slots: Array = game.ctx.terrain.map().gate_slots
+	var way := _way(slots[1])
+	var line: Vector3 = Vector3(slots[1].at.x, 0.0, slots[1].at.y) + way * LINE_M
+	var from := line - way * 15.0
+	player.reset_to(game.ctx.terrain.drop_point(from.x, from.z, player.tuning.RADIUS + 0.05), way * 21.0)
+	game.camera.snap(way)
+	for i in 3 * hz:
+		player.source.hold = _stick(way)
+		await physics_frame
+	player.source.hold = {}
+	var past: float = (player.shown_position() - line).dot(way)
+	t.check("%s %d Hz the line does nothing before the win" % [park, hz], past > 5.0 and cards.is_empty() and game.run.stage == PARKS[park].stage and game.flow.state in [game.flow.STAGE, game.flow.BEACON],
+		"%.0f m past it, %s, %s" % [past, cards, game.flow.state_name()])
 
 
 func _ride(park: String, start_name: String, arch: int, start: Array, mps: float, stick: String) -> void:
@@ -124,13 +156,21 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	# Turning back it heads for the outer arch that is further away.
 	var goal: Dictionary = shown[0] if absf((at - shown[0].at).dot(side)) > absf((at - shown[-1].at).dot(side)) else shown[-1]
 	var again := false
+	var turned := false
+	var before_mps := 0.0
+	var held_mps := 0.0
+	var parts_before: int = game.run.parts.size()
 	var line_s := -1.0
 	var card_s := -1.0
 	var card_at := Vector3.ZERO
 	ticks = 0
 	while game.flow.state in [game.flow.GATES, game.flow.LAUNCH] and game.run.stage == stage and ticks < OUT_S * hz:
 		var p: Vector3 = player.shown_position()
-		match stick:
+		var steer := stick
+		if stick == "turn":
+			turned = turned or (p - shown[0].at).dot(way) > TURNS_M
+			steer = "back" if turned else "forward"
+		match steer:
 			"forward":
 				player.source.hold = _stick(way)
 			"back":
@@ -140,6 +180,7 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 				player.source.hold = _stick(way if again else Vector3(to.x, 0.0, to.z).normalized())
 		if T.plant_active("--plant-dry"):
 			game.build.gates.set_physics_process(false)
+		before_mps = player.state.velocity.length()
 		await physics_frame
 		ticks += 1
 		if line_s < 0.0 and (player.shown_position() - shown[0].at).dot(way) >= 0.0:
@@ -147,6 +188,7 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 		if card_s < 0.0 and not cards.is_empty():
 			card_s = float(ticks) / hz
 			card_at = player.shown_position()
+			held_mps = before_mps
 		if T.plant_active("--trace") and ticks % (hz / 2) == 0:
 			print("  %.1f s %.1v %.1f m/s %s" % [float(ticks) / hz, player.shown_position(), player.state.velocity.length(), game.flow.state_name()])
 	player.source.hold = {}
@@ -156,7 +198,10 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	t.check(label + " gets one card", cards.size() == 1, str(cards))
 	if card_s < 0.0:
 		return
-	if stick == "back":
+	if Parts.def(cards[0]) != null:
+		t.check(label + " keeps the card's part", game.run.parts.size() == parts_before + 1 and cards[0] in game.run.parts, str(game.run.parts))
+	t.check(label + " keeps its speed as the card comes", taken_mps > held_mps - 1.0, "%.1f, then %.1f m/s" % [held_mps, taken_mps])
+	if stick in ["back", "turn"]:
 		t.check(label + " gets the card it turned back for", cards[0] == goal.part_id, "%s, wanted %s" % [cards[0], goal.part_id])
 	elif past > 2.0:
 		var near: Dictionary = shown[0]
@@ -164,9 +209,11 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 			if absf((offer.at - card_at).dot(side)) < absf((near.at - card_at).dot(side)):
 				near = offer
 		t.check(label + " gets the nearest arch's card", cards[0] == near.part_id, "%s at %s" % [cards[0], card_at])
-		if stick == "forward":
-			t.check(label + " is taken while it is slow", taken_mps < SLOW_MPS, "%.1f m/s" % taken_mps)
+		if stick == "forward" and line_s > 0.0:
+			t.check(label + " has its card soon", card_s - line_s <= PRESSED_S, "%.1f s" % (card_s - line_s))
 			waits.append(card_s - line_s)
+		elif line_s >= 0.0:
+			t.check(label + " has its card with no key", card_s - line_s <= RESTED_S, "%.1f s" % (card_s - line_s))
 
 
 func _start(from: Array, arch: int, start: Array) -> Vector3:

@@ -30,7 +30,9 @@ var _climbed := false
 var _entered := false
 var _run_up := false
 var _carrying := false
-var _settled := 0.0
+var _behind_s := 0.0
+var _was_past := INF
+var _came_past := false
 # The arch whose card a ball gets that the water takes without one. -1: none.
 var gives := -1
 var _rig
@@ -43,11 +45,12 @@ const POOL_DEEP_M := 0.9
 const SILL_M := 14.0
 # The pool is looked for this far past the point where the ball leaves.
 const SHORE_REACH_M := 60.0
-# A ball without a card can turn round and choose on this stretch behind the arches. Further on, once it presses onward
-# slower than SLOW_MPS for SETTLED_S, the water takes it. It never takes one that rolls fast or heads back.
-const TURN_ROOM_M := 19.0
-const SLOW_MPS := 8.0
-const SETTLED_S := 0.5
+# A ball that got behind the arches without a card gets the nearest arch's, and the water takes it: at once where it
+# crosses the exit line, this far past the arches, at any speed; PRESSED_S after it came past them if it presses on; and
+# RESTED_S after it got there, or after the arches rose around it, whatever else it does. Whoever steers back keeps the choice.
+const EXIT_LINE_M := 19.0
+const PRESSED_S := 2.2
+const RESTED_S := 8.0
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -174,7 +177,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	# Off the side before the crest and back on the dry yard: the water has let go of this ball.
 	if profile != "channel" and not _climbed and not over and pos.z < 0.0:
 		_entered = false
-	gives = -1 if chosen or offers.is_empty() else _give(delta, pos, v, offers, player)
+	gives = -1 if chosen or offers.is_empty() else _give(delta, pos, offers, player)
 	if not chosen and not wet and not _entered:
 		if _collecting and not offers.is_empty():
 			var gate: Dictionary = offers[offers.size() >> 1]
@@ -244,15 +247,23 @@ func _arch_line(offers: Array) -> float:
 	return line
 
 
-func _give(delta: float, pos: Vector3, v: Vector3, offers: Array, player) -> int:
-	var along := _along(pos)
-	var half := half_width_at(along) if profile == "channel" else width * 0.5
-	if along < _arch_line(offers) + TURN_ROOM_M or absf(_side(pos)) > half:
-		_settled = 0.0
+func _give(delta: float, pos: Vector3, offers: Array, player) -> int:
+	var past := _along(pos) - _arch_line(offers)
+	var was := _was_past
+	_was_past = past
+	var half := half_width_at(_along(pos)) if profile == "channel" else width * 0.5
+	if past < 0.0:
+		_behind_s = 0.0
+		_came_past = false
 		return -1
-	var presses: bool = _along(player.held_heading()) > 0.3 and v.length() < SLOW_MPS and _along(v) > -0.5
-	_settled = _settled + delta if presses else 0.0
-	if _settled < SETTLED_S and not _collecting:
+	_came_past = _came_past or was < 0.0
+	var steers := _along(player.held_heading())
+	if steers < -0.3 or absf(_side(pos)) > half:
+		return -1
+	if was < EXIT_LINE_M and past >= EXIT_LINE_M:
+		_behind_s = RESTED_S
+	_behind_s += delta * (RESTED_S / PRESSED_S if _came_past and steers > 0.3 else 1.0)
+	if _behind_s < RESTED_S:
 		return -1
 	var nearest := 0
 	for i in offers.size():
