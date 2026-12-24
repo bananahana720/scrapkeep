@@ -90,8 +90,6 @@ var pole_throw := Callable()
 # The push off a wall that is being shown (show_kick), and whether this run had one before.
 var _kick := {}
 var _kicked := false
-# TRIAL: the first push of a run with or without its two side arrows.
-var first_kick_sides := true
 var _cc_ignored_at := {}
 var immune_left := 0.0
 var _smashes := {}
@@ -2126,7 +2124,7 @@ func _update_aim_cones(at: Vector3) -> void:
 	else:
 		indicator.clear("bank")
 	var vault_aim: Dictionary = kit.vault_aim if not kit.vault_aim.is_empty() else _kest_wall_aim
-	if not vault_aim.is_empty():
+	if not vault_aim.is_empty() and not _just_kicked(vault_aim["dir"]):
 		indicator.set_shape("vault", _aim_cone(at, vault_aim["dir"], AIM_CONE_LENGTH))
 	else:
 		indicator.clear("vault")
@@ -2146,9 +2144,14 @@ func kick_shown() -> bool:
 	return not _kick.is_empty()
 
 
+# The push that is on the screen went this way, so an arrow that offers the same push stays away.
+func _just_kicked(way: Vector3) -> bool:
+	return not _kick.is_empty() and way.normalized().dot(_kick["dir"]) > 0.8
+
+
 func show_kick(way: Vector3) -> void:
 	var size := KICK if _kicked else FIRST_KICK
-	_kick = {"dir": way.normalized(), "age": 0.0, "life": size.x, "reach": size.y, "sides": first_kick_sides and not _kicked}
+	_kick = {"dir": way.normalized(), "age": 0.0, "life": size.x, "reach": size.y}
 	_kicked = true
 
 
@@ -2157,7 +2160,7 @@ func _kick_arrow(at: Vector3) -> Dictionary:
 	var t := clampf(_kick["age"] / _kick["life"], 0.0, 1.0)
 	var near := Indicator.TOOLS
 	var tip := lerpf(near + Indicator.HEAD.x, _kick["reach"], ease(minf(t * 3.0, 1.0), 0.4))
-	return _aim_cone(at, _kick["dir"], tip, {"solid": true, "sides": _kick["sides"],
+	return _aim_cone(at, _kick["dir"], tip, {"solid": true,
 		"clear": lerpf(near, tip - Indicator.HEAD.x, smoothstep(0.45, 1.0, t))})
 
 

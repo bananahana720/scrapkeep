@@ -19,8 +19,8 @@ const LINE_ALPHA := 0.9
 const HULL := 1.6
 # Its tool points reach this far. An arrow starts beyond them and is cut in front of and behind them.
 const TOOLS := 2.2
-# The two short arrows beside the first push off a wall: how far they are turned aside, and their share of its length.
-const ASIDE := Vector2(0.55, 0.62)
+# A solid arrow comes up once its whole head stands this far clear of them, and goes when the head touches them again.
+const HEAD_CLEAR := 0.15
 # On these parks' pale floors a pilot's colour stands out less than 1.5 to 1 in grey, so there a thin dark edge goes round
 # every line. It stands out this far on each side.
 const PALE_FLOORS := ["park_pit"]
@@ -61,6 +61,7 @@ var _anchor := Vector3.ZERO
 var _dirty := false
 var _on_ground := false
 var _rebuild_count := 0
+var _head_out := false
 
 
 func _ready() -> void:
@@ -214,12 +215,18 @@ func _process(delta: float) -> void:
 	_dirty = false
 	_rebuild_count += 1
 	_tris.clear_surfaces()
+	var was_out := _head_out
+	_head_out = false
 	if shapes.is_empty() and _collapsing.is_empty():
 		return
 	var now := SimClock.display_msec() / 1000.0
 	var drawn := [[], []]
 	for layer in shapes:
 		if draws(shapes[layer]):
+			if shapes[layer].get("solid", false):
+				if not _head_clear(shapes[layer], TOOLS if was_out else TOOLS + HEAD_CLEAR):
+					continue
+				_head_out = true
 			drawn[int(is_aim(shapes[layer]))].append([shapes[layer], 1.0])
 	for layer in _collapsing:
 		var entry: Dictionary = _collapsing[layer]
@@ -301,9 +308,6 @@ func _draw(shape: Dictionary, now: float) -> void:
 					_arrow(apex + dir * maxf(clear_of, TOOLS), apex + dir * length, edge)
 					return
 				_solid_arrow(apex, dir, clear_of, length, edge)
-				if shape.get("sides", false):
-					for turn in [-ASIDE.x, ASIDE.x]:
-						_solid_arrow(apex, dir.rotated(_cone_side(dir).cross(dir).normalized(), turn), clear_of, clear_of + (length - clear_of) * ASIDE.y, edge)
 				return
 			for tip in cone_tips(shape):
 				_dashed(apex.lerp(tip, minf(1.0, clear_of / maxf(length, 0.01))), tip, EDGE, edge)
@@ -372,15 +376,43 @@ func _arrow(from: Vector3, tip: Vector3, color: Color) -> void:
 func _solid_arrow(apex: Vector3, dir: Vector3, near: float, far: float, color: Color) -> void:
 	var from := apex + dir * near
 	var tip := apex + dir * far
-	var camera := get_viewport().get_camera_3d()
-	var side := dir.cross(camera.global_position - from.lerp(tip, 0.5)) if camera != null else Vector3.ZERO
-	side = side.normalized() if side.length_squared() > 0.0001 else _cone_side(dir)
+	var side := _lens_side(from.lerp(tip, 0.5), dir)
 	var neck := tip - dir * minf(HEAD.x, far - near)
 	var dark := Color(Palette.CHARCOAL, color.a)
 	_strip(from - dir * DARK_EDGE, neck, side, EDGE * 0.5 + DARK_EDGE, dark)
 	_triangle(tip + dir * DARK_EDGE * 2.5, neck - dir * DARK_EDGE + side * (HEAD.y + DARK_EDGE * 1.6), neck - dir * DARK_EDGE - side * (HEAD.y + DARK_EDGE * 1.6), dark)
 	_strip(from, neck, side, EDGE * 0.5, color)
 	_triangle(tip, neck + side * HEAD.y, neck - side * HEAD.y, color)
+
+
+# Across an arrow, as the lens sees it.
+func _lens_side(at: Vector3, dir: Vector3) -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	var side := dir.cross(camera.global_position - at) if camera != null else Vector3.ZERO
+	return side.normalized() if side.length_squared() > 0.0001 else _cone_side(dir)
+
+
+# No part of the head lies within `room` of the ball or behind it, where own_mark.gdshader would cut it.
+func _head_clear(shape: Dictionary, room: float) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not ball_at.is_valid():
+		return true
+	var dir: Vector3 = (shape["dir"] as Vector3).normalized()
+	var far := float(shape["length"])
+	var foot: Vector3 = shape["apex"] + Vector3.UP * LIFT
+	var side := _lens_side(foot + dir * (float(shape.get("clear", 0.0)) + far) * 0.5, dir) * (HEAD.y + DARK_EDGE * 1.6)
+	var neck := foot + dir * (far - HEAD.x - DARK_EDGE)
+	var corners := [foot + dir * (far + DARK_EDGE * 2.5), neck + side, neck - side]
+	var eye := camera.global_position
+	var to_ball: Vector3 = ball_at.call() - eye
+	for i in 3:
+		for part in 4:
+			var at: Vector3 = corners[i].lerp(corners[(i + 1) % 3], part / 4.0) - eye
+			var way := at.normalized()
+			var along := to_ball.dot(way)
+			if at.distance_to(to_ball) < room or along > 0.0 and to_ball.distance_to(way * along) < room:
+				return false
+	return true
 
 
 func _dashed(a: Vector3, b: Vector3, width: float, color: Color) -> void:

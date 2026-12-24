@@ -3,8 +3,9 @@ extends SceneTree
 # A push off a wall answers with the ball's own arrow (player_ball.gd show_kick): in the pilot's colour, from outside
 # the ball and its tools along the flight, soon gone, and no ring stays behind. It is the same for the three pilots
 # who can push and for both ways to do it: Space beside a wall in the air, and Space on a wall the ball holds on to. The
-# first one of a run is larger. `--plant-no-kick` keeps the arrow away, `--plant-into-wall` turns it round, `--plant-long` lets it stay: each
-# must turn its check red.
+# first one of a run is larger. The arrow shows only while its whole head stands clear of the ball. `--plant-no-kick` keeps the arrow away,
+# `--plant-into-wall` turns it round, `--plant-long` lets it stay, `--plant-double` leaves the arrow that offered the push
+# beside it, `--plant-cut-head` draws it where the ball cuts it: each must turn its check red.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -72,6 +73,7 @@ func _run() -> void:
 				continue
 			_t.check(name + ": one arrow along the flight, away from the wall", seen["pushes"] == 1 and seen["frames"] > 3 and seen["along"] > 0.9 and seen["out"] > 0.2,
 				"%d pushes, %d frames, along %.2f, out %.2f" % [seen["pushes"], seen["frames"], seen["along"], seen["out"]])
+			_t.check(name + ": no second arrow offers the same push", not seen["doubled"])
 			_t.check(name + ": it stays outside the ball and its tools", seen["near"] >= Indicator.TOOLS - 0.06, "%.2f m" % seen["near"])
 			_t.check(name + ": it wears the pilot's colour and a dark edge", seen["colours"] == 2 and seen["own"], "%d colours" % seen["colours"])
 			_t.check(name + ": nothing of it is left after a second", not seen["left"], "%.2f s" % seen["seconds"])
@@ -80,6 +82,7 @@ func _run() -> void:
 			else:
 				_t.check(name + ": it is smaller than the first of the run", seen["far"] < first["far"] and seen["seconds"] < first["seconds"],
 					"%.1f m and %.2f s, first %.1f m and %.2f s" % [seen["far"], seen["seconds"], first["far"], first["seconds"]])
+	await _straight_away()
 	_t.check("every pilot was asked", ClassDef.all().size() == 7 and PUSHERS.all(func(id: String): return ClassDef.by_id(id) != null))
 	_game.events.run_started.emit("pylon_engineer")
 	await _sim(0.2)
@@ -87,6 +90,34 @@ func _run() -> void:
 	_t.check("the first push of the next run is the large one again", again["far"] > 7.0, "%.1f m" % again["far"])
 	_game.free()
 	quit(_t.verdict())
+
+
+# A push straight away from the lens: the ball hides the head all the while, so no part of the arrow is drawn.
+func _straight_away() -> void:
+	_source.press = {}
+	_player.reset_to(_game.ctx.terrain.drop_point(SHELF.x + 8.0, SHELF.z, 6.0))
+	_game.camera.snap(Vector3.FORWARD, -0.2)
+	await _sim(0.2)
+	if T.plant_active("--plant-cut-head"):
+		_player.indicator.ball_at = Callable()
+	var camera: Camera3D = root.get_camera_3d()
+	_player.show_kick(camera.global_position.direction_to(_player.ball_position()))
+	var asked := 0
+	var drawn := 0
+	while _player.kick_shown() and asked < Engine.physics_ticks_per_second:
+		_player._process(1.0 / Engine.physics_ticks_per_second)
+		_alone(_player.indicator)
+		asked += 1
+		drawn += _player.indicator.get_child(0).mesh.get_surface_count()
+		await physics_frame
+	_t.check("straight away from the lens no splinter of the arrow shows", asked > 3 and drawn == 0, "drawn in %d of %d frames" % [drawn, asked])
+
+
+func _alone(ind) -> void:
+	for layer in ind.shapes.keys():
+		if layer != "kick":
+			ind.clear(layer)
+	ind._process(0.0)
 
 
 func _push(hold: bool) -> Dictionary:
@@ -105,7 +136,7 @@ func _push(hold: bool) -> Dictionary:
 		await _sim(0.4)
 	_pushes = 0
 	_source.press = {"jump_pressed": true}
-	var out := {"pushes": 0, "frames": 0, "along": 1.0, "out": 1.0, "near": INF, "far": 0.0, "colours": 0, "own": true, "seconds": 0.0, "left": false}
+	var out := {"doubled": false, "pushes": 0, "frames": 0, "along": 1.0, "out": 1.0, "near": INF, "far": 0.0, "colours": 0, "own": true, "seconds": 0.0, "left": false}
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
 		if T.plant_active("--plant-long") and _player.kick_shown() and i % 10 == 9:
@@ -115,12 +146,14 @@ func _push(hold: bool) -> Dictionary:
 		out["left"] = not kick.is_empty()
 		if kick.is_empty():
 			continue
-		for layer in ind.shapes.keys():
-			if layer != "kick":
-				ind.clear(layer)
-		ind._process(0.0)
-		out["frames"] += 1
+		# With the plant, what the ball still offers counts as drawn.
+		var offer: Dictionary = _player.kit.vault_aim if T.plant_active("--plant-double") else ind.shapes.get("vault", {})
+		out["doubled"] = out["doubled"] or not offer.is_empty() and offer["dir"].normalized().dot(kick["dir"]) > 0.8
+		_alone(ind)
 		out["seconds"] += 1.0 / Engine.physics_ticks_per_second
+		if ind.get_child(0).mesh.get_surface_count() == 0:
+			continue
+		out["frames"] += 1
 		var way: Vector3 = kick["dir"] * (-1.0 if T.plant_active("--plant-into-wall") else 1.0)
 		if out["frames"] == 2:
 			out["along"] = way.dot(_player.state.velocity.normalized())
