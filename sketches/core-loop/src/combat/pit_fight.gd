@@ -63,6 +63,8 @@ const ONE_PASS := 1.5
 const RAM := "ram"
 const SHOT := "shot"
 const CONTACT := ["ram", "slam", "stomp"]
+# Where the park's list of what this run has done says that he is awake, so that Continue finds him so.
+const WOKEN := "warden_awake"
 
 var hoist: Hoist
 var rig: Rig
@@ -96,10 +98,11 @@ static func fits(warden) -> bool:
 
 
 # Asked while the Warden is set up, before flow reads the mark: the guide beacon would stand lit in the hoist's own
-# ground, where it can be taken for the switch.
+# ground, where it can be taken for the switch. And he sleeps until the ball goes to him on purpose.
 static func mark(warden) -> void:
 	if fits(warden):
 		warden.set_meta("hides_beacon", true)
+		warden.set_meta("sleeps", true)
 
 
 func open(warden) -> void:
@@ -143,7 +146,7 @@ func step(warden, delta: float) -> void:
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
-	if not _awake and (_engaged(warden) or meant(warden)):
+	if not _awake and (_engaged(warden) or _woken_before(warden) or meant(warden)):
 		wake(warden)
 	# The fight is on from the moment the job is first said, so no other job arrives in the middle of it.
 	if _awake:
@@ -173,7 +176,16 @@ func awake() -> bool:
 
 # He stays awake from here on. While the park still holds him back nothing wakes him.
 func wake(warden) -> void:
-	_awake = _awake or not _held(warden)
+	if _awake or _held(warden):
+		return
+	_awake = true
+	warden.set_meta("sleeps", false)
+	if warden.fleet != null and warden.fleet.ctx.get("given") != null:
+		warden.fleet.ctx.given.take(WOKEN)
+
+
+func _woken_before(warden) -> bool:
+	return warden.fleet != null and warden.fleet.ctx.get("given") != null and warden.fleet.ctx.given.taken(WOKEN)
 
 
 # Whether the ball goes to him on purpose: up a ramp, onto a skip or in between the bars of his cage. A ball that rolls
@@ -182,11 +194,6 @@ func meant(warden) -> bool:
 	var ball: Vector3 = warden.target.ball_position()
 	return rig.climbs(ball, warden.target.body().linear_velocity) or rig.in_cage(ball) \
 		or range(rig.skips.size()).any(func(i: int) -> bool: return rig.touches(i, ball))
-
-
-# Of the blows on himself only the ball's own wake him, never a shot or the weather.
-func woken_by(kind: String) -> bool:
-	return _awake or kind in CONTACT
 
 
 # What a player should do next, as an objective id. Blank while he sleeps.
@@ -355,7 +362,9 @@ func _on_struck(enemy: Node3D, kind: String, _force: float, warden) -> void:
 	if enemy != warden or not is_instance_valid(warden):
 		return
 	if not _awake:
-		if woken_by(kind):
+		# Of the blows on himself only the ball's own wake him, never a shot or the weather. A thrown disc also counts as
+		# a ram, so the ball has to be at his deck for it.
+		if kind in CONTACT and rig.at_deck(warden.target.ball_position()):
 			wake(warden)
 		else:
 			_sleep_on(warden)
@@ -391,14 +400,16 @@ func _judge_try(warden, delta: float) -> void:
 		_tried = {}
 
 
-# A shot does nothing to him while he sleeps. His cage shakes it off, and the arrow at the nearer skip says where to go.
+# A shot does nothing to him while he sleeps. His cage shakes it off, and the arrow over the nearer skip says where to go.
 func _sleep_on(warden) -> void:
 	if _held(warden) or _since_refused < ASLEEP_EVERY:
 		return
 	_since_refused = 0.0
 	var ball: Vector3 = warden.target.ball_position()
 	rig.refuse(ball, false)
-	_say(warden, {"skip": best_skip(ball), "answer": Hoist.NOTHING, "reach": 0.0, "at": warden.global_position})
+	rig.answer(best_skip(ball), Hoist.WEAK, 0.0)
+	if warden.fleet != null:
+		warden.fleet.events().world_fact.emit(ANSWERS[Hoist.NOTHING], warden.global_position)
 
 
 func _refuse(warden, how: String) -> void:
@@ -448,7 +459,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 
 
 func _miss(at: Vector3, warden) -> void:
-	if _awake and Vector2(at.x - rig.global_position.x, at.z - rig.global_position.z).length() <= MISS_REACH:
+	if Vector2(at.x - rig.global_position.x, at.z - rig.global_position.z).length() <= MISS_REACH:
 		rig.puff(at)
 		warden.fleet.events().world_fact.emit(MISS_FACT, at)
 

@@ -734,6 +734,11 @@ func in_cage(ball: Vector3) -> bool:
 	return Vector2(local.x, local.z).length() <= HATCH + TOUCH and local.y > -2.0 and local.y < _hoist.height + Hoist.LEVEL + Look.CAGE_PITCH
 
 
+# Whether the ball is over the deck, at any height.
+func at_deck(ball: Vector3) -> bool:
+	return Vector2(ball.x - global_position.x, ball.z - global_position.z).length() <= DECK_RADIUS
+
+
 # The raised machine took no harm. `hook` also says what would take a piece of it.
 func refuse(ball: Vector3, hook: bool) -> void:
 	var way := Vector3(ball.x - global_position.x, 0.0, ball.z - global_position.z)
@@ -748,6 +753,10 @@ func keep_clear(eye: Vector3, ball: Vector3) -> void:
 
 func hook_shown() -> bool:
 	return _answer.hook_shown()
+
+
+func arrow_shown(i: int) -> bool:
+	return _answer.arrow_shown(i)
 
 
 func _goes_through(i: int, before: Vector3, ball: Vector3, wide: float) -> bool:
@@ -770,6 +779,8 @@ func touches(i: int, ball: Vector3) -> bool:
 		return false
 	var above: float = local.y - dish_depth - lane_height(r, off) + drop_at(i, r)
 	return above * normal_at(r, out).y <= TOUCH and above > -2.0
+
+
 # Whether the ball is on its way up a ramp: on the upper half of one, and going in more than across.
 func climbs(ball: Vector3, velocity: Vector3) -> bool:
 	var local := ball - global_position

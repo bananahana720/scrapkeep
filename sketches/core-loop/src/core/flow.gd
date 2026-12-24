@@ -1544,7 +1544,7 @@ func physics_step(delta: float) -> void:
 				return
 			# A ball far overhead, or one the Warden does not wake for, has not arrived: the ring stays as it was, and only a
 			# later one inside starts it.
-			var wakes: bool = not sealed or (ball_is_low() and (not warden.has_method("in_sight_of") or warden.in_sight_of(ball)))
+			var wakes: bool = not sealed or (not _warden_sleeps() and ball_is_low() and (not warden.has_method("in_sight_of") or warden.in_sight_of(ball)))
 			var done: bool = beacon.advance(delta, ball, sealed, wakes)
 			if sealed:
 				var charge: float = 1.0 - warden_integrity()
@@ -1959,9 +1959,14 @@ func _unseal() -> void:
 	ctx.events.beacon_charge_changed.emit(1.0)
 
 
-func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
-	if sealed and enemy == warden and (not warden.has_method("woken_by") or warden.woken_by(kind)):
+func _on_enemy_struck(enemy: Node3D, _kind: String, _force: float) -> void:
+	if sealed and enemy == warden and not _warden_sleeps():
 		_engage()
+
+
+# A Warden that sleeps says itself what wakes it. A ball that is near and a blow from afar do not.
+func _warden_sleeps() -> bool:
+	return is_instance_valid(warden) and bool(warden.get_meta("sleeps", false))
 
 
 func _read_sighting(ball: Vector3) -> void:
