@@ -9,6 +9,8 @@ extends SceneTree
 # PLANT --plant-clear -> [the sky clears in six seconds]
 # PLANT --plant-retry -> [retry restores a fresh sleeping column]
 # PLANT --plant-palette -> [every open park draws its world colours]
+# PLANT --plant-flare -> [the Dam's flare pipe stands on its landmark]
+# PLANT --plant-stands -> [60 Hz: the pipe is out of the river a second before the water can take a ball]
 # PLANT --plant-roof -> [park_sinkhole lies under a roof and has no Warden smoke]
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -19,6 +21,9 @@ const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const Column := preload("res://src/presentation/smoke_column.gd")
+const ShiftVariants := preload("res://src/core/shift_variants.gd")
+const DamRide := preload("res://src/world/park/dam_ride.gd")
 
 const PARK := "res://src/world/park/park_flume.json"
 const ROAD_M := 20
@@ -156,7 +161,8 @@ func _fight(game, stage_root: Node3D, stage: int) -> void:
 func _parks(game) -> void:
 	# The Pit smokes from its boiler house, so nothing burns on the headframe.
 	# The Sinkhole lies under a roof and has none.
-	var feet := ["ff891d", "ff891d", "6d6a6b", "739ebb", "739ebb"]
+	# The Dam's burns only in the flare's own flame.
+	var feet := ["1c1614", "ff891d", "6d6a6b", "739ebb", "739ebb"]
 	var seen := []
 	var necks := []
 	var roofed := 0
@@ -188,7 +194,7 @@ func _parks(game) -> void:
 		t.check("park %d marks the Warden's landmark" % stage, Vector2(column.home.x, column.home.z) == Vector2(top[0], top[2])
 			and column.view.visible and mat.get_shader_parameter("pressure") == 0.0)
 	t.eq("every open park draws its world colours", seen, feet)
-	t.eq("only the thin spire narrows its foot", necks, [14.0, 14.0, 14.0, 14.0, 3.5])
+	t.eq("only the Dam's flare and the thin spire narrow the foot", necks, [1.6, 14.0, 14.0, 14.0, 3.5])
 	t.eq("one park lies under a roof", roofed, 1)
 	var column = game.ctx.terrain.geometry_root(6).get_node("WardenSmoke")
 	var mat: ShaderMaterial = column.view.material_override
@@ -210,6 +216,133 @@ func _parks(game) -> void:
 		var lifting: bool = column.view.visible
 		column.advance(1.0 / hz)
 		t.check("six-second release at %d Hz" % hz, lifting and not column.view.visible)
+	_flare(game)
+
+
+# A flame needs something that burns: a pipe that stands on the Dam, with the smoke coming off the flame.
+func _flare(game) -> void:
+	game.flow.enter_stage(1, Vector3.ZERO, true)
+	var column = game.ctx.terrain.geometry_root(1).get_node("WardenSmoke")
+	var flare = column.flare
+	if not t.check("the Dam's smoke has a flare", flare != null):
+		return
+	if T.plant_active("--plant-flare"):
+		flare.position.y += 4.0
+	var foot: Vector3 = flare.global_position
+	var top := -INF
+	for part: MeshInstance3D in game.ctx.terrain.park_rows(1).landmark.find_children("landmark_dam*", "MeshInstance3D", true, false):
+		for v: Vector3 in part.mesh.get_faces():
+			var at := part.global_transform * v
+			if Vector2(at.x - foot.x, at.z - foot.z).length() < 3.5:
+				top = maxf(top, at.y)
+	t.check("the Dam's flare pipe stands on its landmark", foot.y <= top and foot.y > top - 2.0, "foot %.1f, iron up to %.1f" % [foot.y, top])
+	var mat: ShaderMaterial = column.view.material_override
+	var smoke: Vector3 = column.home + mat.get_shader_parameter("tip") - foot
+	t.check("its smoke comes off the flame", smoke.y > flare.tall and smoke.y < flare.tall + flare.FLAME_M
+		and Vector2(smoke.x, smoke.z).length() < flare.FLAME_M * 0.3, str(smoke))
+	var fire: ShaderMaterial = flare.flame.material_override
+	column.advance(1.0)
+	var climbed: float = fire.get_shader_parameter("burn")
+	var previous := MotionPrefs.reduced_motion
+	MotionPrefs.reduced_motion = true
+	column.advance(1.0)
+	MotionPrefs.reduced_motion = previous
+	t.check("the flame climbs, and stands still in reduced motion", climbed > 0.0 and fire.get_shader_parameter("burn") == climbed)
+	var asleep: float = fire.get_shader_parameter("tall")
+	game.events.warden_engaged.emit(1)
+	column.advance(1.5)
+	t.check("the flame grows when the Warden wakes", fire.get_shader_parameter("tall") > asleep * 1.25)
+	game.events.beacon_unsealed.emit(1)
+	column.advance(1.5)
+	t.check("the flame is out before the smoke has gone", not flare.flame.visible and column.view.visible and flare.visible)
+	game.flow.enter_stage(1, Vector3.ZERO, true)
+	t.check("a retry lights it again", flare.flame.visible and fire.get_shader_parameter("tall") == asleep and flare.mast.rotation == Vector3.ZERO)
+	_way_out(game, column, flare)
+
+
+# The river out of the Dam leads right over the flare pipe. The pipe has to be down a second before the water moves at all,
+# so also a ball that waits up on the crest finds the way free.
+func _way_out(game, column, flare) -> void:
+	var exit: Dictionary = game.ctx.terrain.map_for(1).park.exit
+	var ride := DamRide.new(exit, game.ctx.tuning.f("cruise"), null, game.ctx.terrain.entry_heading(2))
+	var foot: Vector3 = flare.global_position
+	var lowest := _river_floor(game, ride, foot.z - ride.foot.z) + ride.foot.y
+	t.check("standing, the pipe is in the river's way", flare.span().y > lowest and absf(foot.x - ride.foot.x) < ride.width * 0.5,
+		"pipe up to %.1f, river from %.1f" % [flare.span().y, lowest])
+	var said := []
+	flare.tips.connect(func(at: Vector3): said.append(["tips", at.y > foot.y]))
+	flare.rests.connect(func(at: Vector3): said.append(["rests", at.y < foot.y - 10.0]))
+	for hz in [60, 90, 120]:
+		game.flow.enter_stage(1, Vector3.ZERO, true)
+		game.events.beacon_unsealed.emit(1)
+		for tick in floori((DamRide.STILL - 1.0) * hz):
+			column.advance(1.0 / hz)
+		var worst := -INF
+		for tick in 5 * hz:
+			if T.plant_active("--plant-stands"):
+				flare.mast.rotation = Vector3.ZERO
+			if tick % (hz / 10) == 0:
+				worst = maxf(worst, flare.span().y)
+			column.advance(1.0 / hz)
+		t.check("%d Hz: the pipe is out of the river a second before the water can take a ball" % hz, worst < lowest,
+			"pipe up to %.1f, river from %.1f" % [worst, lowest])
+		t.check("%d Hz: it hangs still on the hoist house" % hz, is_equal_approx(flare.mast.rotation.x, flare.HANG) and flare.span().x > foot.y - flare.tall)
+	var moved := [["tips", true], ["rests", true]]
+	t.eq("each fall tells its beginning at the foot and its end at the hanging mouth, once", said, moved + moved + moved)
+	said.clear()
+	var hangs: Transform3D = flare.mast.transform
+	var previous := MotionPrefs.reduced_motion
+	MotionPrefs.reduced_motion = true
+	game.flow.enter_stage(1, Vector3.ZERO, true)
+	game.events.beacon_unsealed.emit(1)
+	column.advance(1.0 / Engine.physics_ticks_per_second)
+	MotionPrefs.reduced_motion = previous
+	t.check("reduced motion: it is down at once", flare.mast.transform.is_equal_approx(hangs) and not flare.flame.visible)
+	game.flow.enter_stage(1, Vector3.ZERO, true)
+	game.ctx.given.take(game.flow.WARDEN_BEATEN, {"beacon_hidden": false})
+	Column.enter_stage(game.ctx, 1)
+	t.check("a Dam already won has its pipe down and its sky clear", flare.mast.transform.is_equal_approx(hangs)
+		and not flare.flame.visible and not column.view.visible)
+	t.eq("a pipe that is down at once tells nothing", said, [])
+	_at_night(game, column)
+	t.check("nothing of the pipe is solid", flare.find_children("*", "CollisionObject3D", true, false).is_empty())
+	game.flow.enter_stage(1, Vector3.ZERO, true)
+
+
+# At night the smoke is a dark shape. Only its foot, right over the flame, is warm.
+func _at_night(game, column) -> void:
+	var mat: ShaderMaterial = column.view.material_override
+	game.flow.enter_stage(1, Vector3.ZERO, true)
+	var day: Color = mat.get_shader_parameter("light_side")
+	game.run.extra[ShiftVariants.RUN_KEY] = [ShiftVariants.DAM_NIGHT_SHIFT]
+	game.flow.enter_stage(1, Vector3.ZERO, true)
+	var above: Color = mat.get_shader_parameter("light_side")
+	var foot: Color = mat.get_shader_parameter("foot")
+	t.check("at night the smoke is dark and only its foot is lit", game.flow.stage_look_id() == ShiftVariants.NIGHT_LOOK_ID
+		and above.get_luminance() < day.get_luminance() * 0.5 and foot.get_luminance() > above.get_luminance() * 3.0, str([day, above, foot]))
+	game.run.extra.erase(ShiftVariants.RUN_KEY)
+
+
+# The lowest a ball's underside comes over the pipe, from the ride's own force, whatever speed it starts with.
+func _river_floor(game, ride, along: float) -> float:
+	var gravity: float = game.ctx.tuning.f("gravity")
+	var low := INF
+	var hz := Engine.physics_ticks_per_second
+	for start_z: float in [-20.0, 0.0, 26.0]:
+		for speed: float in [0.0, 14.0, 34.0, 45.0]:
+			var p := Vector3(0.0, 1.0, start_z)
+			var v := Vector3(0.0, 0.0, speed)
+			for tick in hz * 12:
+				v += (ride.current(p, v, gravity) + Vector3.DOWN * gravity) / hz
+				p += v / hz
+				if p.y < 1.0:
+					p.y = 1.0
+					v.y = maxf(v.y, 0.0)
+				if absf(p.z - along) < 20.0:
+					low = minf(low, p.y - 1.0)
+				if p.z > ride.run:
+					break
+	return low
 
 
 # The spire is a few metres thin up there: smoke that starts wider or higher hangs free in the air.
