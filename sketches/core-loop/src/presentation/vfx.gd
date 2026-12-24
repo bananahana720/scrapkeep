@@ -286,10 +286,12 @@ func setup(ctx_ref, staged := false) -> void:
 	SignalWire.listen(events, "enemy_killed", _on_wreck)
 	events.scrap_collected.connect(_on_scrap)
 	SignalWire.listen(events, "cogs_collected", _on_cogs)
-	SignalWire.listen_part_shown(events, func(id: String, source: String, held: Array):
-		if source != StartPicks.SOURCE and not Hunts.closes(id, held):
-			glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5),
-		func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
+	SignalWire.listen_part_shown(events, func(id: String, source: String, gain: Dictionary):
+		if source != StartPicks.SOURCE and not Hunts.closes(id, gain.held):
+			# A part that flew here is answered where it landed, no wider than the ball.
+			glyph("part_gained", player.shown_position() + (gain.at if gain.flew else Vector3.UP * 2.2), 0.4, 0.8 if gain.flew else 1.1, 0.5),
+		func() -> Dictionary: return {"held": ctx.run.parts.duplicate() if ctx.get("run") != null else [],
+			"flew": events.part_on_its_way_s > 0.0, "at": events.part_lands_at})
 	events.milestone_won.connect(func(_id: String): glyph("milestone_won", player.shown_position() + Vector3.UP * 2.5, 0.5, 1.6, 0.7))
 	events.launched.connect(func(v: Vector3):
 		_launch_boost = 1.2

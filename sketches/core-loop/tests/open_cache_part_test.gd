@@ -13,6 +13,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
+const PartFlight := preload("res://src/build/part_flight.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The rim's row stands under a name of its own, so the blocks and posts that dress the rim stay away from the lane.
@@ -79,15 +80,15 @@ func _rides(hz: int) -> void:
 		_t.check("%d Hz: %+.0f m beside the middle, the part is taken once" % [hz, aside], s.done and got.parts == 1 and got.z < -Activities.WALL_DEPTH,
 			"%d parts, ball ends %.1f m on" % [got.parts, -got.z])
 		if aside == 5.0:
-			_t.check("%d Hz: the part flies to the ball and is gone" % hz, got.flew and got.nearest < 2.0 and got.fly_s <= Activities.PICKUP_FLY_S + Activities.PICKUP_DASH_FADE_S + 0.1,
-				"flew %s, %.2f s, ended %.1f m from the ball" % [got.flew, got.fly_s, got.nearest])
-			_t.check("%d Hz: dashes behind it show where it comes from" % hz, got.dashes >= 4, "%d dashes" % got.dashes)
+			_t.check("%d Hz: the part flies to the ball and is gone" % hz, got.flew and got.nearest < 1.5 and got.fly_s <= PartFlight.FLY_S + PartFlight.DASH_FADE_S + 0.1,
+				"flew %s, %.2f s, ended %.1f m from its place on the ball" % [got.flew, got.fly_s, got.nearest])
+			_t.check("%d Hz: dashes behind it show where it comes from" % hz, got.dashes >= 3, "%d dashes" % got.dashes)
 			_t.check("%d Hz: the part is held at once, its show waits for the arrival" % hz,
-				got.held_s >= 0.0 and absf(got.shown_s - got.held_s - Activities.PICKUP_FLY_S) < 0.06, "held at %.2f s, shown at %.2f s" % [got.held_s, got.shown_s])
+				got.held_s >= 0.0 and absf(got.shown_s - got.held_s - PartFlight.FLY_S) < 0.06, "held at %.2f s, shown at %.2f s" % [got.held_s, got.shown_s])
 	var quick := await _roll(await _cache(true), Vector3(-5.0, 0.0, 9.0), -FAST * 2.0, 0.6)
 	_t.check("%d Hz: the part lands on a ball twice as fast, and is shown once" % hz,
-		quick.parts == 1 and quick.shows == 1 and quick.nearest < 2.0 and quick.shown_s - quick.held_s < Activities.PICKUP_FLY_S + 0.06,
-		"%d parts, shown %d times after %.2f s, ended %.1f m from the ball at %.1f m/s" % [quick.parts, quick.shows, quick.shown_s - quick.held_s, quick.nearest, quick.speed])
+		quick.parts == 1 and quick.shows == 1 and quick.nearest < 1.5 and quick.shown_s - quick.held_s < PartFlight.FLY_S + 0.06,
+		"%d parts, shown %d times after %.2f s, ended %.1f m from its place on the ball at %.1f m/s" % [quick.parts, quick.shows, quick.shown_s - quick.held_s, quick.nearest, quick.speed])
 
 	_stand([])
 	await _ticks(2)
@@ -189,13 +190,13 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 		if not turned and ball.z < turn_at:
 			turned = true
 			_game.player.set_velocity_now(-_game.player.state.velocity)
-		var part: MeshInstance3D = s.find_child("Loose_*", false, false) if s != null else null
+		var part: Node3D = s.find_child("PartFlight*", false, false) if s != null else null
 		if part != null and not part.is_queued_for_deletion():
 			out.flew = true
 			out.fly_s += 1.0 / hz
-			if part.mesh != null:
-				out.nearest = part.global_position.distance_to(_game.player.shown_position())
-			out.dashes = maxi(out.dashes, part.find_children("Dash*", "MeshInstance3D", false, false).filter(func(dash) -> bool: return dash.visible).size())
+			out.dashes = maxi(out.dashes, part.dashes_shown())
+			if not part.landed:
+				out.nearest = part.metres_to_go()
 		if out.held_s < 0.0 and _gained > 0:
 			out.held_s = float(tick) / hz
 		if out.shown_s < 0.0 and _shown > 0:

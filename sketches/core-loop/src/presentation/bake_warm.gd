@@ -40,7 +40,7 @@ const Consumables := preload("res://src/build/consumables.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
-const PairSeat := preload("res://src/build/pair_seat.gd")
+const PartFlight := preload("res://src/build/part_flight.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
@@ -713,7 +713,9 @@ func _step_extra(step: Dictionary) -> Node3D:
 			holder.add_child(crafted)
 			# A part on its own way to the ball, taken from an open cache or a guard at full speed.
 			for part_id in ["stat"] + Hunts.parts():
-				holder.add_child(PairSeat.flying_view(part_id))
+				var flight := PartFlight.new()
+				flight.dress(part_id)
+				holder.add_child(flight)
 			ParkProps.warm_finishes(holder, crafted.mesh, step.get("map", ""))
 			InkOutline.apply(crafted, "pilot")
 			for rarity in ["rare", "relic"]:

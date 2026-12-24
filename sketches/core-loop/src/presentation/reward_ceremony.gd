@@ -112,7 +112,8 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	_embers.draw.connect(_draw_handoff)
 	view.add_child(_embers)
 	var events = ctx.events
-	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate())
+	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Dictionary:
+		return {"held": ctx.run.parts.duplicate(), "flew": events.part_on_its_way_s > 0.0, "at": events.part_lands_at})
 	if events.has_signal("maker_set_completed"):
 		events.maker_set_completed.connect(_on_maker_set)
 	events.run_started.connect(func(_class_id: String): _reset(true))
@@ -221,11 +222,13 @@ static func payoff_fact(part_id: String) -> String:
 	return "enemy_struck"
 
 
-func _on_part_gained(part_id: String, source: String, held: Array) -> void:
+func _on_part_gained(part_id: String, source: String, gain: Dictionary) -> void:
 	# The half that closes a hunted pair belongs to its lock.
-	if Hunts.closes(part_id, held):
+	if Hunts.closes(part_id, gain.held):
 		return
-	var find := find_with(part_id, source, held)
+	var find := find_with(part_id, source, gain.held)
+	if gain.flew:
+		find["landed_at"] = gain.at
 	# The half that opens the hole is heard; the hole on the ball says the rest.
 	if Hunts.pair_of(part_id) != "":
 		find["tier"] = "common"
@@ -361,7 +364,9 @@ func _flare(find: Dictionary) -> void:
 		var ball: Vector3 = ctx.player.shown_position()
 		var tint := RewardGates.rarity_color(find["rarity"])
 		vfx.glyph("reward_rare", ball + Vector3.UP * 0.3, 1.0, float(row["ring_m"]), float(row["flare_s"]), Vector3.ZERO, "ring", tint)
-		vfx.glyph("reward_rare", ball + Vector3.UP * 2.4, 0.4, 1.8, float(row["flare_s"]), Vector3.ZERO, "star", tint)
+		# The star of a part that flew here stands where it landed, no wider than the ball.
+		var flew := find.has("landed_at")
+		vfx.glyph("reward_rare", ball + (find["landed_at"] if flew else Vector3.UP * 2.4), 0.4, 0.9 if flew else 1.8, float(row["flare_s"]), Vector3.ZERO, "star", tint)
 
 
 func _demote(find: Dictionary) -> void:
