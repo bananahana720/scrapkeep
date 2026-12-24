@@ -394,9 +394,9 @@ func _holds_card() -> bool:
 	return held
 
 
-# The line that is up stays for its whole time, whatever happens.
+# The line that is up stays for its whole time: whatever happens, or until a fight begins.
 func _stands() -> bool:
-	return _call_up() and not _fading and _on_air.has("to_end")
+	return _call_up() and not _fading and _on_air.has("to_end") and (_on_air.has("through_fight") or not _in_combat())
 
 
 # Something that matters more came up. The hello and the line on a Warden or a boss wait for it to
@@ -858,7 +858,7 @@ func _tick_call(delta: float) -> void:
 	if combat:
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
-		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight") and not _stands():
+		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight"):
 			hush()
 	else:
 		_breathe_quiet += delta

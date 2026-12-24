@@ -204,7 +204,7 @@ func cut() -> void:
 		heard[row.id] = _last.was
 	(recent.get(row.speaker, []) as Array).pop_back()
 	_last_speaker = ""
-	if not MOMENTS[_last.moment].get("after_fight", false):
+	if not (MOMENTS[_last.moment].get("after_fight", false) or MOMENTS[_last.moment].get("asked_for", false)):
 		_again.append({"row": row, "moment": _last.moment})
 	_rest = minf(_rest, CUT_REST)
 	dropped.emit(_last.moment, "cut")
@@ -603,10 +603,25 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 # An opening asks for a pilot's first run. Until a line of it was heard in an earlier one, every run is that.
 func _needs_hold(row: Dictionary, rule: Dictionary, facts: Dictionary) -> bool:
 	var needs: Array = row.get("needs", [])
-	if rule.get("first_call", false) and not _rows_by_moment.get(row.moment, []).any(func(other):
-			return other.speaker == row.speaker and int(heard.get(other.id, _run_no)) != _run_no):
+	if rule.get("first_call", false) and not _heard_before(row.moment, row.speaker):
 		needs = needs.filter(func(need): return not need in FIRST_RUN)
 	return needs.all(func(need): return RunFacts.holds(facts, need))
+
+
+# Whether a line for this moment was heard in an earlier run, of `speaker` or of anybody.
+func _heard_before(moment: String, speaker := "") -> bool:
+	return _rows_by_moment.get(moment, []).any(func(row):
+		return (speaker == "" or row.speaker == speaker) and int(heard.get(row.id, _run_no)) != _run_no)
+
+
+# Whether a line for this moment was said in this run and not cut.
+func said_now(moment: String) -> bool:
+	return _rows_by_moment.get(moment, []).any(func(row): return int(heard.get(row.id, -1)) == _run_no)
+
+
+# Whether `speaker` has a line for this moment that belongs to no park.
+func anywhere(moment: String, speaker: String) -> bool:
+	return _rows_by_moment.get(moment, []).any(func(row): return row.speaker == speaker and String(row.get("place", "")) == "")
 
 
 # What has been heard, without the line just said, which nobody has read yet.
@@ -647,7 +662,8 @@ func _pair_due(scene: Dictionary) -> bool:
 
 # Certain on a pilot's first run, later in one run out of PAIR_ODDS.
 func _odds(moment: String, scene: Dictionary) -> bool:
-	return int(scene.get("pilot_runs", 1)) < 2 or posmod(hash([_run_seed, moment]), PAIR_ODDS) == 0
+	return int(scene.get("pilot_runs", 1)) < 2 or MOMENTS[moment].get("until_heard", false) and not _heard_before(moment) \
+		or posmod(hash([_run_seed, moment]), PAIR_ODDS) == 0
 
 
 func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:

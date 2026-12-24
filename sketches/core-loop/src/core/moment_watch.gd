@@ -55,6 +55,8 @@ const WARDEN_DRY_S := 40.0
 const ROLLING_MPS := 3.0
 const LOW_HULL := 0.3
 const PACK_M := 30.0
+# How long no machine has been near before the turn is asked for.
+const TURN_ALONE_S := 2.0
 # The rest after the crew's hello while the pilot's first words are owed, in a player's first run.
 const FIRST_RUN_REST := 12.0
 
@@ -87,6 +89,9 @@ var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
 var _opening_ready := 0
+# Whether the pilot owes the turn, and for how long no machine has been near.
+var _turn_due := false
+var _alone := 0.0
 # The Warden whose dry spell is counted (by run and stage, so a retry keeps the count), the body
 # last seen for it and what that had left, the seconds by it without a dent, and whether it has
 # had its hint.
@@ -178,8 +183,6 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if moment == "trace_seen":
 		_open("trace")
 		_pair("first_trace")
-		if "knocks" in detail.things:
-			director.notice("turn", {"things": detail.things})
 
 
 # A cage has just opened and `who` is out of it, a pilot or a neighbour. Returns at once the id
@@ -201,8 +204,8 @@ func hushed() -> bool:
 
 
 func _on_hush() -> void:
-	# The line the scene takes down is not owed again, save a pilot's opening: that is asked for until it was heard.
-	if not _on_air.is_empty() and director.last_pick.moment == "opening":
+	# The line the scene takes down is not owed again, save one that is asked for until it was heard.
+	if not _on_air.is_empty() and director.last_pick.moment in ["opening", "turn"]:
 		director.cut()
 	_on_air = {}
 	director.drop_all("hush")
@@ -257,6 +260,7 @@ func step(delta: float) -> void:
 	if not over.is_empty():
 		notice("fight_over", over)
 	_watch_opening()
+	_watch_turn(delta)
 	_watch_greeting()
 	_watch_warden(delta)
 	_watch_reading(delta)
@@ -271,7 +275,8 @@ func step(delta: float) -> void:
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
-	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false), rule.get("to_end", false))
+	_drawer.say_line(speaker, String(row.text), urgent, \
+		rule.get("after_fight", false) or rule.get("through_fight", false), rule.get("to_end", false))
 	_on_air = row if director.must_be_read(row, director.last_pick.moment) else {}
 	_up_for = 0.0
 	if Director.question(row) != "":
@@ -492,6 +497,34 @@ func _has_traces() -> bool:
 	return map != null and "park" in map and not (map.park.get("trace_rows", []) as Array).is_empty()
 
 
+# The turn is owed from its room on, until it has been read once in this run, and asked for only while
+# nothing is near. A park further on takes it from a pilot whose words fit any park.
+func _watch_turn(delta: float) -> void:
+	_alone = 0.0 if _drawer.in_combat() or _machine_near() else _alone + delta
+	_turn_due = _turn_due or _turn_reached()
+	if not _turn_due or director.said_now("turn"):
+		return
+	var here := _zone() == MomentRows.TURN.zone or director.anywhere("turn", _pilot())
+	if not here or _alone < TURN_ALONE_S or _game.flow.state_name() == "boss" or not _drawer.open_for_line(false):
+		director.forget("turn")
+	elif not hushed() and not director.is_waiting("turn"):
+		director.notice("turn")
+
+
+func _turn_reached() -> bool:
+	if _zone() != MomentRows.TURN.zone:
+		return _zone() > String(MomentRows.TURN.zone)
+	var ball: Vector3 = _game.player.shown_position()
+	var within: float = MomentRows.TURN.within
+	return ball.z > MomentRows.TURN.at.y + within or Vector2(ball.x, ball.z).distance_to(MomentRows.TURN.at) <= within
+
+
+func _machine_near() -> bool:
+	var combat = _game.get("combat")
+	return combat != null and combat.spatial_hash.query_radius(_game.player.shown_position(), FightWatch.NEAR_M) \
+		.any(func(enemy): return "kind" in enemy)
+
+
 # A fight or a higher card may take a line down before anybody could have read it.
 func _watch_reading(delta: float) -> void:
 	if _on_air.is_empty():
@@ -588,6 +621,7 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		_finishers.clear()
 		_habit = ""
 		_opening_ready = 0
+		_turn_due = false
 		_on_air = {}
 		if new_run:
 			director.notice("first_words")

@@ -162,6 +162,7 @@ func _initialize() -> void:
 	_other_moments()
 	_over_runs()
 	_cut_off()
+	_turn()
 	_opening()
 	_dry_warden()
 	_farewells()
@@ -187,7 +188,8 @@ static func _rows(unasked := []) -> Array:
 	rows.append({"id": "hint", "speaker": "moss", "moment": "warden_dry", "text": "hint", "words": 1})
 	rows.append({"id": "bye", "speaker": "brindle", "moment": "boss_beat", "text": "bye", "words": 1,
 		"needs": ["phase=defeat"], "act": [1], "place": "park_slag_bowl"})
-	rows.append({"id": "wall", "speaker": "moss", "moment": "turn", "text": "turn", "words": 1, "thing": "knocks"})
+	rows.append({"id": "turn.here", "speaker": "sable", "moment": "turn", "text": "turn", "words": 1, "place": "park_sinkhole"})
+	rows.append({"id": "turn.any", "speaker": "rivet", "moment": "turn", "text": "turn", "words": 1})
 	rows.append({"id": "evening", "speaker": "moss", "moment": "present_used", "text": "evening", "words": 1,
 		"needs": ["evening>=1", "not_yet=where"]})
 	rows.append({"id": "evening.again", "speaker": "moss", "moment": "present_used", "text": "evening.again", "words": 1,
@@ -455,12 +457,6 @@ func _over_runs() -> void:
 	_play(there, 1.0)
 	_t.eq("being shot there is not a hole", there[2].lines, [])
 
-	var knocked := _game(_profile("knocked"))
-	_settle(knocked)
-	knocked[0].events.moment_seen.emit("trace_seen", {"by": "knocks", "beside": "", "id": "b"})
-	_play(knocked, 0.2)
-	_t.eq("the knocked wall has its own line", knocked[2].lines, ["turn"])
-
 	var nights := _profile("nights")
 	var tonight := _game(nights)
 	_settle(tonight)
@@ -482,21 +478,20 @@ func _over_runs() -> void:
 
 # A line the story needs, taken down by a fight before it could be read, comes again.
 func _cut_off() -> void:
-	var game := _game(_profile("cut"))
-	_settle(game)
-	game[0].events.moment_seen.emit("trace_seen", {"by": "knocks", "beside": "", "id": "b"})
-	_play(game, 0.2)
+	var game := _game(_profile("cut"), null, "pylon_engineer", ["opening"])
+	while game[2].lines.is_empty():
+		_play(game, 0.1, 0.1)
 	game[2].up = 0.0
 	game[2].fighting = true
 	_play(game, 40.0)
-	_t.eq("a cut line stays away while the fight is on", game[2].lines, ["turn"])
+	_t.eq("a cut line stays away while the fight is on", game[2].lines, ["open.0"])
 	game[2].fighting = false
 	_play(game, 5.0)
-	_t.eq("and comes again in the quiet after it", game[2].lines, ["turn", "turn"])
+	_t.eq("and comes again in the quiet after it", game[2].lines, ["open.0", "open.0"])
 	_play(game, 8.0)
 	game[2].up = 0.0
 	_play(game, 8.0)
-	_t.eq("read once, it is said", game[2].lines.count("turn"), 2)
+	_t.eq("read once, it is said", game[2].lines.count("open.0"), 2)
 	var everyday := _game(_profile("cut_everyday"))
 	_settle(everyday)
 	everyday[0].events.moment_seen.emit("rolled_past", {"by": "cage"})
@@ -504,6 +499,85 @@ func _cut_off() -> void:
 	everyday[2].up = 0.0
 	_play(everyday, 8.0)
 	_t.eq("an everyday line that is cut is simply gone", everyday[2].lines, ["rolled_past"])
+
+
+# A game on its way to the room of the turn, or at `stage`, with everything said that a park's start brings.
+func _on_the_way(name: String, pilot := "pylon_engineer", stage := 4, run_of = null) -> Array:
+	var rig := _game(_profile(name) if name != "" else run_of[0].ctx.profile, run_of[0].ctx.run if run_of != null else null, pilot)
+	rig[0].combat = Combat.new()
+	rig[0].ctx.run.stage = stage
+	rig[0].player.at = Vector3(0.0, 0.0, -320.0)
+	rig[0].events.stage_entered.emit(stage, false)
+	_play(rig, 60.0, 0.1)
+	rig[2].lines.clear()
+	return rig
+
+
+# The turn is said in the room or after it, with nothing near, until it was read once in the run.
+func _turn() -> void:
+	var inside := Vector3(0.0, 0.0, -20.0)
+	var beyond := Vector3(200.0, 0.0, 80.0)
+	for hz in HZ:
+		var delta := 1.0 / float(hz)
+		var rig := _on_the_way("turn%d" % int(hz))
+		_t.eq("nothing on the way there at %d Hz" % int(hz), rig[2].lines, [])
+		rig[0].player.at = inside
+		rig[0].combat.spatial_hash.near = [{"kind": "chaser"}]
+		_play(rig, 20.0, delta)
+		_t.eq("nor with a machine near at %d Hz" % int(hz), rig[2].lines, [])
+		rig[0].combat.spatial_hash.near = []
+		_play(rig, Watch.TURN_ALONE_S * 0.5, delta)
+		_t.eq("nor as soon as it is gone at %d Hz" % int(hz), rig[2].lines, [])
+		_play(rig, Watch.TURN_ALONE_S, delta)
+		_t.eq("but in the quiet after it at %d Hz" % int(hz), rig[2].lines, ["turn"])
+		rig[2].up = 0.0
+		rig[2].fighting = true
+		_play(rig, 20.0, delta)
+		_t.eq("a fight ends it at %d Hz" % int(hz), rig[2].lines, ["turn"])
+		rig[2].fighting = false
+		rig[0].player.at = beyond
+		_play(rig, 8.0, delta)
+		_t.eq("and it comes again, wherever that is, at %d Hz" % int(hz), rig[2].lines, ["turn", "turn"])
+		_play(rig, 120.0, 0.1)
+		_t.eq("once it was read, no more at %d Hz" % int(hz), rig[2].lines.count("turn"), 2)
+
+	var ended := _on_the_way("turn_kept")
+	ended[0].player.at = inside
+	_play(ended, 5.0, 0.1)
+	var goes_on := _on_the_way("", "pylon_engineer", 4, ended)
+	goes_on[0].player.at = inside
+	_play(goes_on, 60.0, 0.1)
+	_t.eq("a run that is continued does not say it twice", ended[2].lines + goes_on[2].lines, ["turn"])
+
+	var broken := _on_the_way("turn_broken")
+	broken[0].player.at = inside
+	while broken[2].lines.is_empty():
+		_play(broken, 0.1, 0.1)
+	var resumed := _on_the_way("", "pylon_engineer", 4, broken)
+	resumed[0].player.at = beyond
+	_play(resumed, 60.0, 0.1)
+	_t.eq("left before it was read, it comes in the run that is continued", resumed[2].lines, ["turn"])
+
+	var missed := _on_the_way("turn_missed", "runner_gunner")
+	missed[0].player.at = inside
+	missed[2].fighting = true
+	_play(missed, 60.0, 0.1)
+	missed[2].fighting = false
+	missed[0].flow.boss = true
+	_play(missed, 30.0, 0.1)
+	_t.eq("a boss's ground is no place for it", missed[2].lines, [])
+	missed[0].flow.boss = false
+	missed[0].ctx.run.stage = 5
+	missed[0].events.stage_entered.emit(5, false)
+	_play(missed, 40.0, 0.1)
+	_t.eq("the next park has it, in words that fit any park", missed[2].lines, ["turn"])
+	var bound := _on_the_way("turn_bound", "pylon_engineer", 5)
+	_play(bound, 60.0, 0.1)
+	_t.eq("words about the room stay there", bound[2].lines, [])
+	var other := _on_the_way("turn_elsewhere", "runner_gunner", 3)
+	other[0].player.at = inside
+	_play(other, 60.0, 0.1)
+	_t.eq("the same spot in the park before is only a spot", other[2].lines, [])
 
 
 # Sable's first lines in a new game: in order, each after what it waits for, never again.

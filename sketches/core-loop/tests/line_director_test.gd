@@ -897,11 +897,22 @@ func _turn() -> void:
 	said.append_array(_play(director, 20.0, scene))
 	_t.eq("it waits for a quiet instant", said.slice(0, 1), ["turn"])
 	var played := 0
+	var unheard := 0
 	for seed_of_run in 90:
-		var later := _director(rows, seed_of_run, {}, 3)
+		var later := _director(rows, seed_of_run, {"turn": 1}, 3)
 		later.notice("turn", {"things": ["knocks"]})
 		played += _play(later, 0.1, scene.merged({"pilot_runs": 2}, true)).size()
-	_t.check("from the second run about one run in three", played >= 18 and played <= 42, "%d of 90" % played)
+		var owed := _director(rows, seed_of_run, {}, 3)
+		owed.notice("turn", {"things": ["knocks"]})
+		unheard += _play(owed, 0.1, scene.merged({"pilot_runs": 2}, true)).size()
+	_t.check("once it was heard, about one later run in three has it", played >= 18 and played <= 42, "%d of 90" % played)
+	_t.eq("until then, every run", unheard, 90)
+	director = _director(rows)
+	director.notice("turn", {"things": ["knocks"]})
+	_play(director, 0.1, scene)
+	director.cut()
+	_t.check("cut, it is not heard, and it does not come by itself",
+		not director.said_now("turn") and _play(director, 60.0, scene).is_empty())
 
 
 # What the player has not seen is told, one answer an evening, the earliest first, once ever.
