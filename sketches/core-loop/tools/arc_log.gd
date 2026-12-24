@@ -10,6 +10,7 @@ const DangerLog := preload("res://tools/danger_log.gd")
 const NEAR_M := 45.0
 const CROWD_M := 60.0
 const CLOSE_M := 12.0
+const STRIKE_M := 40.0
 const SAY_EVERY_S := 1.0
 const LATER := ["stage_entered", "stage_cleared", "world_entered", "warden_sighted", "warden_engaged", "boss_arena_entered",
 	"boss_phase_changed", "fight_phase_changed", "boss_defeated", "player_died", "part_gained", "panel_gained", "evolution_fired",
@@ -105,19 +106,22 @@ func _write_second(ball: Vector3, speed: float) -> void:
 	var flow = _game.flow
 	var near := 0
 	var close := 0
+	var within := 0
 	var kinds := {}
 	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
 		if enemy is Node3D and enemy.is_inside_tree() and enemy.global_position.distance_to(ball) < NEAR_M:
 			near += 1
 			if enemy.global_position.distance_to(ball) < CLOSE_M:
 				close += 1
+			if enemy.global_position.distance_to(ball) < STRIKE_M:
+				within += 1
 			var kind := String(enemy.get("kind")) if enemy.get("kind") != null else ""
 			if kind != "":
 				kinds[kind] = int(kinds.get(kind, 0)) + 1
 	var row := {"t": snappedf(_t, 0.1), "row": "s", "stage": run.stage, "flow": flow.state_name(), "st": snappedf(run.stage_time, 0.1),
 		"hp": snappedf(run.hp, 0.1), "max": snappedf(run.max_hp, 0.1), "armour": snappedf(run.mass / run.scrap_per_hp, 0.1),
 		"speed": snappedf(speed, 0.1), "top": snappedf(_fast, 0.1), "m": snappedf(_far, 0.1), "air": snappedf(_air, 0.01),
-		"at": [snappedf(ball.x, 0.1), snappedf(ball.y, 0.1), snappedf(ball.z, 0.1)], "near": near, "close": close, "kinds": kinds,
+		"at": [snappedf(ball.x, 0.1), snappedf(ball.y, 0.1), snappedf(ball.z, 0.1)], "near": near, "close": close, "within": within, "kinds": kinds,
 		"kills": _kills, "hits": _hits, "taken": snappedf(_taken, 0.1), "heft": snappedf(run.heft(), 0.01), "class": run.heft_class(),
 		"parts": run.parts.size(), "panels": run.panels.size(), "scrap": run.scrap, "cogs": run.cogs,
 		"tree": _game.player.tree.picks.size(), "fight": flow.big_fight_on(), "paused": _game.get_tree().paused,

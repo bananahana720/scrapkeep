@@ -24,6 +24,7 @@ const LINGER_S := 6.0
 const TOUCH_M := 0.5
 # A machine fell to automatic fire alone when nothing the player did had hit it this long before.
 const ALONE_S := 4.0
+const STRIKE_M := 40.0
 # The damage ledger's sources. Anything else it files is a part firing by itself.
 const HOW := {"ram_or_contact": "ball", "drop_or_slam": "ball", "weapon": "shot", "special": "special or hook",
 	"debris": "set off"}
@@ -35,6 +36,7 @@ var _now := 0.0
 var _marks: Array[Dictionary] = []
 var _enemy_facts := {}
 var _mended := 0.0
+var _strikes := 0
 var _armour := {}
 var _kills := {}
 var _rolling := 0
@@ -90,7 +92,7 @@ func _watch_charges() -> void:
 # What the second that just ended healed, mended and could have mended.
 func second() -> Dictionary:
 	var run = _game.run
-	var out := {"mend": snappedf(run.mend_rate(_game.flow.big_fight_on()), 0.01), "wait": snappedf(run.mend_delay(), 0.01),
+	var out := {"strikes": _strikes, "mend": snappedf(run.mend_rate(_game.flow.big_fight_on()), 0.01), "wait": snappedf(run.mend_delay(), 0.01),
 		"roll": snappedf(float(_rolling) / maxi(1, _ticks), 0.01)}
 	if _mended > 0.0:
 		out["mended"] = snappedf(_mended, 0.01)
@@ -103,6 +105,7 @@ func second() -> Dictionary:
 		out["gauge"] = snappedf(_game.hud.armour_share(), 0.01)
 	if not _kills.is_empty():
 		out["kills_by"] = _kills.duplicate()
+	_strikes = 0
 	_mended = 0.0
 	_armour.clear()
 	_kills.clear()
@@ -169,8 +172,15 @@ func _how(fell: Dictionary) -> String:
 	return "nothing recorded"
 
 
+func _count_strike(at: Vector3) -> void:
+	if at != Vector3.INF and at.distance_to(_game.player.ball_position()) < STRIKE_M:
+		_strikes += 1
+
+
 # An enemy says which of its rows a Telegraph it just laid belongs to.
 func _on_attack_phase(facts: Dictionary) -> void:
+	if facts.get("phase", "") == "strike":
+		_count_strike(facts.get("at", Vector3.INF))
 	var geometry: Dictionary = facts.get("geometry", {})
 	if geometry.is_empty():
 		return
@@ -195,6 +205,8 @@ func _on_mark_laid(id: String, data: Dictionary) -> void:
 
 
 func _on_mark_struck(id: String) -> void:
+	if is_instance_valid(_game.flow.warden):
+		_count_strike(_game.flow.warden.global_position)
 	for mark in _marks:
 		if not mark.has("node") and mark.id == id and not mark.has("struck"):
 			_strike(mark)
