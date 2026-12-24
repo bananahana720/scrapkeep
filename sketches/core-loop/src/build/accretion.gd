@@ -326,6 +326,20 @@ func _sync_chunk_materials(horde: bool) -> void:
 					mi.material_override = InkOutline.strip(mi.material_override)
 
 
+# How far what the ball wears stands out from its middle, in metres.
+func reach() -> float:
+	var out := 0.0
+	var home := global_transform.affine_inverse()
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if mesh.mesh == null or not mesh.is_visible_in_tree():
+			continue
+		var box := (home * mesh.global_transform) * mesh.get_aabb()
+		var middle := box.get_center()
+		var tip := middle.abs() + box.size * 0.5
+		out = maxf(out, maxf(middle.length() + middle.normalized().abs().dot(box.size * 0.5), tip[tip.max_axis_index()]))
+	return out * scale.x
+
+
 func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) -> void:
 	var horde := _is_horde_active()
 	_sync_chunk_materials(horde)

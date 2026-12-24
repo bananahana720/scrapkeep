@@ -14,6 +14,7 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 
 const MODELS := "res://assets/models/world_two/%s.glb"
 const LOG_MODEL := "res://assets/models/world_two/camp_prop_crew_log.glb"
@@ -593,8 +594,12 @@ func _model(model: String, at: Vector3, facing: Basis, parent: Node) -> Node3D:
 		# as flat black slabs beside the face in daylight, so it takes the mine's rock instead.
 		if model.begins_with("pit_shored_brow"):
 			EnemyCampBodies.dress_rock(node, "world_rock" if model == "pit_shored_brow" else "world_rock_loose")
+		# A piece of cave roof is the stone of that roof. The models' own basalt is a blue grey, which nothing else there has.
+		elif model.begins_with("sink_roof"):
+			EnemyCampBodies.dress_rock(node, "plain_rock")
 	parent.add_child(node)
 	node.transform = Transform3D(facing, at)
+	NearLens.stand(node)
 	return node
 
 
@@ -680,7 +685,8 @@ func _show_broken(l: Load, part_id: String) -> void:
 		for model: Array in l.data.legs:
 			if leg >= 0 and leg < model.size():
 				(model[leg] as Node3D).visible = false
-	elif part.begins_with("post"):
+	# A shoring set comes down whole, so its posts are not drawn one by one.
+	elif part.begins_with("post") and l.data.has("posts"):
 		var i := int(part.trim_prefix("post"))
 		if i < (l.data.posts as Array).size():
 			(l.data.posts[i] as Node3D).visible = false

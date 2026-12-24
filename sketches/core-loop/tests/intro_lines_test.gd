@@ -25,7 +25,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 # PLANT --plant-no-warning -> [nor while an attack is announced]
 # PLANT --plant-warning-stays -> [boss line shows after the exchange and the card]
 # PLANT --plant-short-wait -> [a boss's line that finds no gap is dropped], [a Warden's line that finds no gap is dropped]
-# PLANT --plant-no-danger -> [a low hull is called while the boss's line waits]
+# PLANT --plant-no-danger -> [a warning goes up while the boss's line waits]
 # PLANT --plant-line-cut -> [the retry writes the boss's line when its title has gone]
 # PLANT --plant-no-retry -> [Reach Warden line shows on the retry], [the next sighting writes the dropped line], [intro plays once the pause lifts]
 
@@ -240,12 +240,10 @@ func _physics_process(_delta: float) -> bool:
 			# Past the moment his title has at the door, so only the attack holds the line back.
 			_bubble._process(0.1)
 			_t.check("nor while an attack is announced", _silent(), _bubble.text)
-			var hp: float = _game.run.hp
-			_game.run.hp = _game.run.max_hp * 0.2
-			if not T.plant_active("--plant-no-danger"):
-				_game.events.player_hit.emit(1.0, "test")
-			_t.check("a low hull is called while the boss's line waits", _bubble.visible and _bubble.caller() == "moss", _bubble.text)
-			_game.run.hp = hp
+			# The warning is the chooser's (line_director_test); here it only has to get past the line that waits.
+			if not T.plant_active("--plant-no-danger") and _bubble.open_for_line(true):
+				_bubble.say_line("moss", "Hull is low.", true)
+			_t.check("a warning goes up while the boss's line waits", _bubble.visible and _bubble.caller() == "moss", _bubble.text)
 			_bubble.hush()
 			_bubble.hide()
 			_cards_read()
@@ -256,6 +254,8 @@ func _physics_process(_delta: float) -> bool:
 			_without_card(_game.events.boss_arena_entered, _arrive)
 			_t.check("arena entry twice in a run shows nothing", _silent(), _bubble.text)
 			# Arena, then a sighting, is this test's order and not a run's.
+			# And that arena's fight is over: a Warden's line waits for a fight before it.
+			_game.ctx.screen_busy.fight_over()
 			_sight()
 			named = _game.presentation.introducing(true)
 			if T.plant_active("--plant-card-cut"):

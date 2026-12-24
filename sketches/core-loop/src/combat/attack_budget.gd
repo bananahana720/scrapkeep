@@ -302,7 +302,7 @@ static func ask_follow_up(unit: Node, lead: float) -> bool:
 
 # An elite affix's own strike, which runs beside whatever its host is doing.
 static func ask_elite(unit: Node, lead: float) -> bool:
-	if OnTheHook.holds(unit):
+	if clocked_out(unit) or OnTheHook.holds(unit):
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true

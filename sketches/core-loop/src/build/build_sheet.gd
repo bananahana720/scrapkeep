@@ -59,7 +59,7 @@ static func from_parts(held: Array) -> RefCounted:
 		sheet.max_hp_bonus += d.max_hp_bonus
 		sheet.punch += d.punch
 	var counted_makers := Parts.maker_counts(held)
-	sheet.synergies = Synergies.active(counted_makers)
+	sheet.synergies = Synergies.active(counted_makers, held)
 	for key in sheet.synergies:
 		sheet.fold_row(Synergies.ROWS[key])
 	return sheet

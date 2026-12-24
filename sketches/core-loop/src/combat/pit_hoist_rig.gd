@@ -1,13 +1,15 @@
 extends Node3D
 
 # The iron and timber of the Pit hoist: a ramp and an ore skip on each bearing, the grated deck over the shaft,
-# and the cage the Warden rides. The ball rolls on these bodies. The rig reads the ball and never writes to it,
-# except to blow it back out of the open shaft once the fight is won.
+# and the cage the Warden rides. The ball rolls on these bodies. The rig reads the ball and never writes to it.
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
+# What lies over the shaft is in this group for as long as it does.
+const COVERS := "shaft_cover"
 const HALF_WIDTH := 8.0
 const MOUTH := 22.0
 const FLARE_FROM := 48.0
@@ -25,7 +27,6 @@ const LIP_CLEAR := 0.08
 const BANK := 1.6
 const SHELL := 0.6
 const DECK_RADIUS := 13.0
-const SHAFT_RADIUS := 9.0
 const DECK_RINGS := 8
 const DECK_SIDES := 40
 const HATCH := 3.4
@@ -56,23 +57,31 @@ const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [
 	[Vector3(0.4, 1.9, -0.9), 0.45], [Vector3(-0.8, 1.2, 1.5), 0.35], [Vector3(0.9, -1.0, 1.6), 0.5],
 	[Vector3(0.2, -0.4, -2.0), 0.6], [Vector3(-1.4, 2.3, -0.5), 0.25], [Vector3(1.5, -1.6, -1.1), 0.3]]
 const PLANKS := 15
+# The road of sleepers up a ramp, and how little they and the ore stand over what the ball rolls on.
+const ROAD := 7.2
+const SLEEPER_WIDE := 1.0
+const SLEEPER_THICK := 0.4
+const SLEEPER_UP := 0.1
+const LOG_TO := 70.0
+const POSTS := 7
+const ORE_ON_LANE := 0.1
+const ORE_GAP := 1.35
 # A slam counts on the skip and down the ramp under it as far as this from the shaft.
 const SLAM_REACH := (CREST + FOOT) * 0.5
 const SLAM_HIGH := 5.0
 const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
+const SPLINTERS := 9
 const PIECE_SECONDS := 2.4
 const PIECE_FALL := 26.0
-const DRAFT_SPEED := 36.0
-const DRAFT_DEPTH := 3.0
-const DRAFT_SECONDS := 1.0
 
 var skips: Array[AnimatableBody3D] = []
 var bearings: Array[Vector3] = []
 var deck: StaticBody3D
 var cage: Node3D
 var props: Array[MeshInstance3D] = []
+var _worn: Array[Array] = []
 var ground: Ground
 # The dish the deck sits in. Only the layout's own bowl row sets the depth, so iron and ground cannot disagree.
 # Unread, it stays flat: there is no depth to guess.
@@ -84,6 +93,7 @@ var _chute := CHUTE
 
 var _hoist: Hoist
 var _look := Look.new()
+var _open_paints := {}  # A ramp or a skip between the lens and the ball opens round the ball.
 var _clear: Array[float] = []
 var _armed: Array[bool] = []
 var _last_velocity := Vector3.ZERO
@@ -169,6 +179,7 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	_build_deck()
 	_build_cage()
 	pose()
+	add_to_group(COVERS)
 
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
@@ -243,14 +254,16 @@ func _build_lane(deg: float) -> void:
 	var ramp := StaticBody3D.new()
 	ramp.name = "Ramp%d" % int(deg)
 	_plate(ramp, out, CREST, FOOT, _look.spoil())
-	for k in PLANKS:
-		var r := lerpf(CREST + 0.4, FOOT - 6.0, float(k) / (PLANKS - 1))
-		ramp.add_child(Look.view(Look.skin(_stripe(out, r, 1.5, 0.0)), _look.sleeper()))
+	ramp.add_child(Look.view(Look.skin(_timbers(out), true), _look.sleeper()))
+	for heap in Look.stones(_ore_places(out), _look.ore(), int(deg)):
+		ramp.add_child(heap)
+	ClearViewProps.mark(ramp, _open_paints)
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
 	_plate(skip, out, LIP, CREST, _look.cream())
 	_dress_skip(skip, out)
+	ClearViewProps.mark(skip, _open_paints)
 	_place(skip)
 	skips.append(skip)
 	_clear.append(CLEAR_SECONDS)
@@ -267,6 +280,56 @@ func _build_lane(deg: float) -> void:
 		add_child(splice)
 		splices.append(splice)
 	_splices.append(splices)
+
+
+# A road of sleepers up the heap, a log along each edge that climbs with it, and raked posts under the logs that grow
+# towards the crest: from the side the logs and posts are what says ramp.
+func _timbers(out: Vector3) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for k in PLANKS:
+		var r := lerpf(CREST + 0.8, FOOT - 3.0, float(k) / (PLANKS - 1))
+		var long := ROAD + 0.35 * sin(k * 2.4)
+		var spine := range(STRIPE_PARTS + 1).map(func(j: int) -> Vector3:
+			return _lane_point(out, r, lerpf(-long, long, float(j) / STRIPE_PARTS)) + Vector3.UP * (SLEEPER_UP - SLEEPER_THICK * 0.5))
+		Look.beam(faces, spine, SLEEPER_WIDE, SLEEPER_THICK, Vector3.UP)
+	for hand in [-1.0, 1.0]:
+		var edge := range(STEPS + 1).map(func(k: int) -> Vector3:
+			var r := lerpf(CREST, LOG_TO, float(k) / STEPS)
+			return _lane_point(out, r, half_width(r) * hand))
+		Look.beam(faces, edge, 0.7, 0.7, Vector3.UP)
+		for k in POSTS:
+			var r := lerpf(CREST + 0.6, LOG_TO, float(k) / POSTS)
+			var half := half_width(r)
+			var foot := _lane_point(out, r, hand * (half + _fall(out, r, hand) * BANK))
+			Look.beam(faces, [_lane_point(out, r, hand * half), foot], 0.55, 0.55, out)
+	return faces
+
+
+# Broken ore over the whole heap: low between the sleepers, where the ball rolls, and big and loose down the banks.
+func _ore_places(out: Vector3) -> Array[Transform3D]:
+	var places: Array[Transform3D] = []
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 41
+	var r := CREST + 0.8
+	while r < FOOT - 0.6:
+		var half := half_width(r)
+		var reach := half + minf(_fall(out, r, -1.0), _fall(out, r, 1.0)) * BANK
+		var off := -reach
+		while off < reach:
+			var at := Vector2(r + dice.randf_range(-0.6, 0.6), off + dice.randf_range(-0.6, 0.6))
+			var on_bank := absf(at.y) > half + 0.6
+			var wide := dice.randf_range(1.0, 1.75) if on_bank else dice.randf_range(0.75, 1.3)
+			var stands := dice.randf_range(0.35, 0.6) if on_bank else ORE_ON_LANE
+			# None reaches over the crest onto the skip.
+			at.x = maxf(at.x, CREST + wide)
+			var here := _lane_point(out, at.x, at.y)
+			var up := (_lane_point(out, at.x, at.y + 0.2) - here).cross(_lane_point(out, at.x + 0.2, at.y) - here).normalized()
+			up = up if up.y > 0.0 else -up
+			var turned := Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, dice.randf() * TAU)
+			places.append(Transform3D(turned * Basis.from_scale(Vector3(wide, stands, wide)), here))
+			off += ORE_GAP
+		r += ORE_GAP
+	return places
 
 
 # This is the thing to hit: a cream floor with chevrons that say which way it throws you, hung from a tall cream
@@ -339,11 +402,14 @@ func _build_cage() -> void:
 	cage.name = "Cage"
 	add_child(cage)
 	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.iron()), Vector3.DOWN * 0.2))
-	cage.add_child(Look.view(Look.drum(HATCH - 0.1, 0.4), Look.at_lens(_look.bright_iron()), Vector3.UP * (Hoist.LEVEL - 0.2)))
+	cage.add_child(Look.view(Look.cage_frame(HATCH - 0.3, Hoist.LEVEL), Look.at_lens(_look.dark_iron())))
+	cage.add_child(Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.bright_iron()), Vector3.UP * Hoist.LEVEL))
 	# The long props span the resting camera arm as they swing past the ball.
 	var timber := Look.at_lens(_look.timber(), 4.75)
 	for k in Hoist.PROP_CHIPS:
-		var prop := Look.view(Look.drum(PROP_RADIUS, Hoist.HUNG, 9), timber, prop_offset(k) + Vector3.DOWN * Hoist.HUNG * 0.5)
+		var stages := range(Hoist.PROP_CHIPS).map(func(wear: int) -> Mesh: return Look.prop(PROP_RADIUS, Hoist.HUNG, wear, prop_offset(k).normalized()))
+		_worn.append(stages)
+		var prop := Look.view(stages[0], timber, prop_offset(k))
 		cage.add_child(prop)
 		props.append(prop)
 	_cage_rope = Look.view(Look.drum(Look.ROPE_RADIUS * 1.6, 1.0, 8), _look.rope())
@@ -372,7 +438,7 @@ func pose() -> void:
 			Look.span(_ropes[i][hand], eye, sheave + bearings[i] * 2.0)
 			_run_splices(i, hand, eye, sheave + bearings[i] * 2.0)
 	_cage_rope.visible = tied
-	Look.span(_cage_rope, Vector3.UP * (_hoist.height + Hoist.LEVEL), sheave)
+	Look.span(_cage_rope, Vector3.UP * (_hoist.height + Hoist.LEVEL + Look.CAGE_PITCH * 0.86), sheave)
 
 
 func _run_splices(i: int, hand: int, eye: Vector3, top: Vector3) -> void:
@@ -501,10 +567,22 @@ func meets_prop(ball: Vector3, delta: float) -> bool:
 func show_event(event: Dictionary) -> void:
 	match event["kind"]:
 		Hoist.CHIPPED:
-			_throw_prop(int(event["left"]))
+			_wear_props(Hoist.PROP_CHIPS - int(event["left"]))
 		Hoist.PROP_OUT:
 			for k in props.size():
 				_throw_prop(k)
+
+
+# A blow that does not take the timbers out stays to be seen on them, and throws splinters.
+func _wear_props(blows: int) -> void:
+	for k in props.size():
+		if is_instance_valid(props[k]):
+			props[k].mesh = _worn[k][mini(blows, _worn[k].size() - 1)]
+	for k in SPLINTERS:
+		var away := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / SPLINTERS)
+		var bit := Look.view(Look.box(Vector3(0.14, 1.3, 0.14)), _look.timber(), away * PROP_REACH + Vector3.UP * (2.0 + k % 3))
+		add_child(bit)
+		_let_fly(bit, _last_velocity * 0.4 + away * 6.0 + Vector3.UP * 7.0, away.cross(Vector3.UP) * 6.0)
 
 
 func _throw_prop(k: int) -> void:
@@ -529,7 +607,7 @@ func break_deck() -> void:
 
 func make_rock(radius: float) -> Node3D:
 	_shards += 1
-	var rock := Look.view(Look.shard(radius, _shards), _look.loose_rock())
+	var rock := Look.view(Look.shard(radius, _shards, Look.ORE_SHADES[_shards % Look.ORE_SHADES.size()]), _look.ore())
 	rock.rotation = Vector3(_shards * 1.7, _shards * 2.3, _shards * 0.9)
 	add_child(rock)
 	return rock
@@ -561,9 +639,9 @@ func _let_fly(node: Node3D, velocity: Vector3, spin: Vector3) -> void:
 	_pieces.append({"node": node, "velocity": velocity, "spin": spin, "left": PIECE_SECONDS})
 
 
-# Called when the Warden goes and the shaft is open: the iron stays until the stage does.
+# Called when the Warden goes and the shaft is open: the iron covers it no longer and stays until the stage goes.
 func outlive(warden) -> void:
-	open_draft(warden.target)
+	remove_from_group(COVERS)
 	if warden.fleet != null:
 		var events = warden.fleet.events()
 		SignalLifetime.listen(self, events.stage_content_cleared, func(_reason = ""): queue_free())
@@ -582,35 +660,6 @@ func _physics_process(delta: float) -> void:
 		piece["node"].global_position += piece["velocity"] * delta
 		if piece["spin"].length_squared() > 0.0:
 			piece["node"].global_rotate(piece["spin"].normalized(), piece["spin"].length() * delta)
-
-
-# Each ball gets its own release timer when the deck gives way.
-func open_draft(player) -> void:
-	var draft := ShaftDraft.new()
-	draft.ball = player
-	draft.origin = global_position
-	add_child(draft)
-
-
-class ShaftDraft:
-	extends Node
-
-	var ball
-	var origin: Vector3
-	var wait := 0.0
-
-	func _physics_process(delta: float) -> void:
-		wait = maxf(0.0, wait - delta)
-		if not is_instance_valid(ball) or wait > 0.0:
-			return
-		var local: Vector3 = ball.shown_position() - origin
-		if Vector2(local.x, local.z).length() > SHAFT_RADIUS or local.y > -DRAFT_DEPTH:
-			return
-		var rising: float = ball.body().linear_velocity.y
-		if rising >= DRAFT_SPEED:
-			return
-		wait = DRAFT_SECONDS
-		ball.add_external_accel(Vector3.UP * (DRAFT_SPEED - rising) / maxf(delta, 0.0001))
 
 
 func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Material) -> void:

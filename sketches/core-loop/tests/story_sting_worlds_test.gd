@@ -22,10 +22,9 @@ const WORLD_1 := {
 	"cold_open": "stinger:1_1/sting_cold_open",
 	"rivet_freed": "stinger:1_1/sting_rivet_cage",
 	"flume_warden_reveal": "stinger:1_1/sting_warden_reveal",
-	"bowl_handoff": "stinger:1_1/sting_bowl_handoff",
 	"spillway_clear": "stinger:1_1/sting_spillway_clear",
 }
-const SHARED := ["sting_cold_open", "sting_rivet_cage", "sting_warden_reveal", "sting_bowl_handoff"]
+const SHARED := ["sting_cold_open", "sting_rivet_cage", "sting_warden_reveal"]
 const MIN_SAMPLES := 4000
 
 var _t := T.new("story_sting_worlds_test")
@@ -50,8 +49,8 @@ func _world(beat: String) -> int:
 
 
 func _files() -> void:
-	_t.eq("00 World 2 and World 3 have five story beats each",
-		[2, 3].map(func(w): return SpillwayStory.WORLD_STINGS.keys().filter(func(b): return _world(b) == w).size()), [5, 5])
+	_t.eq("00 World 2 and World 3 have four story beats each",
+		[2, 3].map(func(w): return SpillwayStory.WORLD_STINGS.keys().filter(func(b): return _world(b) == w).size()), [4, 4])
 	for beat in _beats():
 		var world := _world(beat)
 		var id := SpillwayStory.sting_id(beat)

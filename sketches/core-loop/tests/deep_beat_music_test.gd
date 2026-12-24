@@ -11,7 +11,8 @@ const T := preload("res://tests/support/t.gd")
 
 # Where the double beat lies in the music: on the band's next beat while the band is heard, and
 # as soon as it is asked for while nobody hears one. A band that has played its boss off still
-# counts its bars, and beats asked for evenly in that silence must come evenly.
+# counts its bars, and beats asked for evenly in that silence must come evenly. A part that has left
+# stays away, also when a mixing move from before it left ends in the silence.
 
 const APART_S := 1.9
 
@@ -45,7 +46,31 @@ func _run() -> void:
 		audio.radio_silenced = true
 		_evenly(audio, hz, "with the music turned off")
 		audio.free()
+		_stays_away(hz)
 	quit(t.verdict())
+
+
+func _stays_away(hz: int) -> void:
+	for leaves: bool in [true, false]:
+		var audio := _with_band()
+		_play(audio, hz, 2.0)
+		var ace: Ace = audio.ace
+		var silent := {"drums": 0.0, "bass": 0.0, "other": 0.0}
+		ace.trim_bar(ace.next_bar(), {"bass": 0.0}, ace.grid_bar, audio.grid_unit(1))
+		if leaves:
+			ace.leave_at(ace.clock, silent, audio.grid_unit(1))
+		else:
+			ace.trim_at(ace.next_bar() + audio.grid_unit(1), silent, audio.grid_unit(1))
+		_play(audio, hz, 4.0 * ace.grid_bar / Harmony.RATE)
+		if not leaves:
+			t.check("%d Hz: planted: a band that is only turned down comes back" % hz, audio.music_heard())
+			audio.free()
+			continue
+		t.check("%d Hz: a band that has left stays away when a mixing move ends" % hz, ace.is_leaving() and not audio.music_heard())
+		ace.come_back(audio.grid_unit(1))
+		_play(audio, hz, 1.0)
+		t.check("%d Hz: and is back when it is called" % hz, not ace.is_leaving() and audio.music_heard())
+		audio.free()
 
 
 func _with_band() -> Audio:

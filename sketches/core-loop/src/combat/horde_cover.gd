@@ -6,6 +6,7 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 
 # Keep a small pool of the same opaque paint used for the far silhouettes.
 # Stock materials stay on the scene nodes so attack lamps and hit paints
@@ -44,7 +45,7 @@ func clear() -> void:
 	_open.clear()
 
 
-func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = []) -> void:
+func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = [], near: NearLens = null) -> void:
 	var distance := eye.distance_to(ball)
 	if distance <= radius:
 		clear()
@@ -61,20 +62,21 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 		var center: Vector3 = body.global_position - ball
 		var reach: float = body.hull_reach()
 		var ahead := clampf(center.dot(toward), 0.0, distance)
+		var thin := near != null and near.thins(body)
 		# The machine may be out of the way while what it laid down at the ball is not.
 		var apart := body.part_apart()
 		var aside := center.distance_squared_to(toward * ahead) > reach * reach
-		if aside and apart == null:
+		if aside and not thin and apart == null:
 			continue
 		for piece: Variant in body.hull_parts():
 			# A shed armour plate can disappear between two draws.
 			if not is_instance_valid(piece):
 				continue
-			var laid: bool = apart != null and (piece == apart or apart.is_ancestor_of(piece))
-			if aside and not laid:
+			var laid := NearLens.lies_apart(piece, apart)
+			if aside and not thin and not laid:
 				continue
 			# A laid down plate fades at the lens too, beside the line to the ball.
-			_consider(piece, eye, ball, toward, distance, radius, seen, ModelKit.LENS_FADE.y if laid else 0.0)
+			_consider(piece, eye, ball, toward, distance, radius, seen, ModelKit.LENS_FADE.y if laid else 0.0, thin and not laid)
 	for part in hulls:
 		_consider(part, eye, ball, toward, distance, radius, seen)
 	clear()
@@ -82,13 +84,13 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 
 
 func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Vector3, distance: float,
-		radius: float, seen: Dictionary[int, bool], at_lens := 0.0) -> void:
+		radius: float, seen: Dictionary[int, bool], at_lens := 0.0, always := false) -> void:
 	if seen.has(part.get_instance_id()):
 		return
 	if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 		return
 	var box := part.global_transform * part.get_aabb()
-	if not (at_lens > 0.0 and box.grow(at_lens).has_point(eye)) and not _crosses(part, box, eye, ball, toward, distance, radius):
+	if not always and not (at_lens > 0.0 and box.grow(at_lens).has_point(eye)) and not _crosses(part, box, eye, ball, toward, distance, radius):
 		return
 	if _paint(part):
 		var id := part.get_instance_id()

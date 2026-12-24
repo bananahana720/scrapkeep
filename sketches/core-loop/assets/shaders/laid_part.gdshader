@@ -17,20 +17,31 @@ uniform vec4 worn : source_color = vec4(0.62, 0.58, 0.52, 1.0);
 uniform float ground_light = 0.3;
 
 instance uniform float kept = 1.0;
+global uniform vec4 horde_sight_ball;
 
 varying vec3 at;
 varying float down;
+varying flat vec3 ball_view;
 
 void vertex() {
 	at = VERTEX;
 	down = -NORMAL.y;
+	ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 }
 
 void fragment() {
 	vec2 out_to = abs(at.xz) / half_size;
 	float inside = round_rim ? (1.0 - length(out_to)) * min(half_size.x, half_size.y) : min((1.0 - out_to.x) * half_size.x, (1.0 - out_to.y) * half_size.y);
 	float edge = 1.0 - smoothstep(rim * 0.8, rim, inside);
-	if (!IN_SHADOW_PASS && kept < 1.0 && mix(kept, 1.0, edge) <= fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) {
+	// Across the ball the rim goes thin with the face.
+	float stays = edge;
+	if (horde_sight_ball.w > 0.0 && VERTEX.z > ball_view.z) {
+		vec3 offset = VERTEX - ball_view;
+		vec3 across = offset - VIEW * dot(offset, VIEW);
+		float radius_sq = horde_sight_ball.w * horde_sight_ball.w;
+		stays *= smoothstep(radius_sq, 1.5 * radius_sq, dot(across, across));
+	}
+	if (!IN_SHADOW_PASS && kept < 1.0 && mix(kept, 1.0, stays) <= fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) {
 		discard;
 	}
 	float bare = max(smoothstep(0.4, 0.8, down), round_rim ? 0.0 : edge * smoothstep(-0.5, 0.0, down));

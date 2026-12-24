@@ -1,0 +1,17 @@
+{
+  "assets": [
+    {"id": "mn_ramp.glb", "path": "res://assets/models/world_three/mn_ramp.glb", "class": "warden_base", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_ramp.py"}},
+    {"id": "mn_glove.glb", "path": "res://assets/models/world_three/mn_glove.glb", "class": "warden_base", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_glove.py"}},
+    {"id": "mn_legs.glb", "path": "res://assets/models/world_three/mn_legs.glb", "class": "warden_base", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_legs.py"}},
+    {"id": "mn_body.glb", "path": "res://assets/models/world_three/mn_body.glb", "class": "warden_base", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_body_pillar.py"}},
+    {"id": "mn_pillar.glb", "path": "res://assets/models/world_three/mn_pillar.glb", "class": "warden_base", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_body_pillar.py"}},
+    {"id": "mn_head.glb", "path": "res://assets/models/world_three/mn_head.glb", "class": "warden_base", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "exception": {"draws": 35, "why": "9 separately articulated fan arms (Arm_1..9) each with merged iron rail/mullion/enamel block + dimmable Lamp_n panel, plus Dial/Glass/Hour/Minute/WorksFrame/WorksGears"}, "provenance": {"recipe": "tools/blender/bosses/mn_head.py"}},
+    {"id": "mn_weight.glb", "path": "res://assets/models/world_three/mn_weight.glb", "class": "warden_kit", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_weight.py"}},
+    {"id": "mn_weight_chain.glb", "path": "res://assets/models/world_three/mn_weight_chain.glb", "class": "warden_kit", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_weight.py"}},
+    {"id": "mn_card_cabinet.glb", "path": "res://assets/models/world_three/mn_card_cabinet.glb", "class": "warden_kit", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_cabinet.py"}},
+    {"id": "mn_card_cabinet_broken.glb", "path": "res://assets/models/world_three/mn_card_cabinet_broken.glb", "class": "warden_kit", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_cabinet.py"}},
+    {"id": "mn_card.glb", "path": "res://assets/models/world_three/mn_card.glb", "class": "warden_kit", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_cabinet.py"}},
+    {"id": "mn_clock_hand.glb", "path": "res://assets/models/world_three/mn_clock_hand.glb", "class": "warden_base", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_clock_hand.py"}},
+    {"id": "mn_bell.glb", "path": "res://assets/models/world_three/mn_bell.glb", "class": "warden_kit", "ships": true, "loader": "res://src/presentation/mind_surfaces.gd", "provenance": {"recipe": "tools/blender/bosses/mn_bell.py"}}
+  ]
+}

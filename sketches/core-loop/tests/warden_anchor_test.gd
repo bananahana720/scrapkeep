@@ -238,7 +238,7 @@ func _latch(from: Vector3, velocity := Vector3.ZERO) -> bool:
 		await physics_frame
 	_player.reset_to(from, velocity)
 	_aim_at(_warden.global_position)
-	_latch_note = "rewind %.2f, cooldown %.2f, ball %.1f m from the body" % [_kit().rewind_left, _player.chain.miss_left,
+	_latch_note = "rewind %.2f, ball %.1f m from the body" % [_kit().rewind_left,
 			_player.ball_position().distance_to(_warden.global_position)]
 	_line_hold()
 	_source.press = {"harpoon_pressed": true}

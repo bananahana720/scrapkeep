@@ -49,6 +49,11 @@ func setup(ctx_ref) -> void:
 	name = "BossSpawnerDouble"
 
 
+# No landmark here keeps any kind away.
+func clear_ground(_kind: String) -> Dictionary:
+	return {}
+
+
 func spawn_enemy(kind: String, at: Vector3, _affix_id := "") -> Node3D:
 	if kind != "lobber":
 		return null

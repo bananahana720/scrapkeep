@@ -534,11 +534,7 @@ func _routes(game) -> void:
 		game.world.interact.fire(device)
 		costs.append(hp - run.hp)
 		run.stage_time = end
-		var result: Dictionary
-		if trade.has_method("settle_contract"):
-			result = trade.call("settle_contract", run, Trade.OVERTIME_CONTRACT, end)
-		else:
-			result = trade.call("settle_overtime_contract", run, end)
+		var result: Dictionary = trade.call("settle_overtime_contract", run, end)
 		if result.get("ok", false):
 			outcomes.append(result.get("won"))
 	_record("SYS-07", "contracts_single_debit", {"single_debit": charges == [40, 90, 160],
@@ -748,23 +744,16 @@ func _encounters(game) -> void:
 	game.flow.enter_stage(game.ctx.stages.last_of(2), Vector3.ZERO, false)
 	Harness.enter(game, Vector3.ZERO)
 	await physics_frame
-	var dress = game.find_child("WakingDress", true, false)
-	var waking = dress.get_parent()
-	var bell = waking.find_child("BellHousing", true, false)
-	var original := float(bell.global_position.y)
-	waking.set_physics_process(false)
-	waking.phase = 4
-	waking.warden.global_position = waking.arena_center() + Vector3.RIGHT * 13.0
+	var waking = game.ctx.boss
+	waking.jump_to_phase(4)
 	for i in maxi(30, Engine.physics_ticks_per_second / 2):
 		await physics_frame
-	var drop := original - float(bell.global_position.y)
-	var mantle := _source("boss/waking_mantle.gd") + _source("boss/waking_mantle.gdshader")
-	var furnace := _source("boss/waking_dress.gd") + mantle
+	var machine := _source("presentation/arena_waking_machine.gd")
 	_record("ENC-01", "enc_waking_phase4", {
-		"phase": dress.phase_visual_state().phase == 4 and not _has(mantle, r"clampi\(.*phase.*, 1, 3\)"),
-		"collapsed": not bell.is_visible_in_tree() or drop > 1.0,
-		"magma": _has(furnace, "magma|incandescent") and _has(furnace, "FlashGuard.(emit|spike)")},
-		{"bell_drop": drop, "visual_phase": dress.phase_visual_state().phase})
+		"phase": waking.phase == 4,
+		"collapsed": waking.find_child("WakingFloor3", true, false) == null,
+		"magma": _has(machine, "Guard.(emit|spike|set_emission)")},
+		{"phase": waking.phase})
 	waking.exit_arena()
 	await physics_frame
 	game.flow.enter_stage(game.ctx.stages.last_of(3), Vector3.ZERO, false)

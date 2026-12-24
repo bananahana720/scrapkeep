@@ -143,9 +143,10 @@ func _help(t) -> void:
 	t.eq("until a blow lands", guard.open_counts(3), 3)
 
 
-# Every line of a script that reaches the ball by anything but a plain read, or the camera at all.
+# Every line of a script that reaches the ball or the camera by anything but a plain read.
 func _touches(code: String) -> Array:
-	var reads := RegEx.create_from_string("ctx\\.player\\.(ball_position\\(\\)|shown_position\\(\\)|planar_velocity\\(\\)|speed_tier\\(\\)|state\\.velocity(?!\\s*[-+*/]?=[^=])|kit$)|ctx\\.player [!=]= null")
+	var unwritten := "(?!(\\.\\w+)?\\s*[-+*/]?=[^=])"
+	var reads := RegEx.create_from_string("ctx\\.player\\.(ball_position\\(\\)|shown_position\\(\\)|planar_velocity\\(\\)|speed_tier\\(\\)|state\\.(velocity|grounded)\\b" + unwritten + "|kit$)|ctx\\.player [!=]= null|\\bcamera\\.global_position\\b" + unwritten)
 	var bad := RegEx.create_from_string("ctx\\.player\\b|linear_velocity|angular_velocity|apply_(central_)?(impulse|force)|reset_to|camera\\.|\\.yaw\\b|kit\\.(hooked|anchor_body)\\s*=[^=]|kit\\.\\w*(hook|winch|release|grapple|brake|boost)\\w*\\(")
 	var out := []
 	for line in code.split("\n"):
@@ -163,9 +164,11 @@ func _hands_off(t) -> void:
 			found.append("%s: %s" % [file, line])
 	t.check("no script of the fight writes the ball or the camera", found.is_empty() and scripts.size() >= 8, "%s" % [found])
 	var planted := ["ctx.player.state.velocity = Vector3.ZERO", "ctx.player.state.velocity *= 0.5", "ctx.player.body().linear_velocity = push",
-		"ctx.player.reset_to(at)", "ctx.player.body().apply_central_impulse(push)", "kit.hooked = false", "kit.release_hook()", "ctx.camera.yaw = 0.0"]
+		"ctx.player.reset_to(at)", "ctx.player.body().apply_central_impulse(push)", "kit.hooked = false", "kit.release_hook()", "ctx.camera.yaw = 0.0",
+		"ctx.player.state.velocity.x = 0.0", "ctx.player.state.grounded = true", "camera.global_position = eye", "camera.global_position.y += 1.0"]
 	t.eq("a write planted in it is caught", _touches("\n".join(planted)), planted)
-	t.eq("a plain read is not", _touches("var gap := ctx.player.state.velocity == Vector3.ZERO\nvar ball: Vector3 = ctx.player.ball_position()"), [])
+	t.eq("a plain read is not", _touches("var gap := ctx.player.state.velocity == Vector3.ZERO\nvar ball: Vector3 = ctx.player.ball_position()"
+		+ "\nif not ctx.player.state.grounded:\nvar eye := camera.global_position if camera != null else ball"), [])
 
 
 # A ball that rolls straight on at 14 m/s from the middle of a mark is out before it strikes. The hand is as long as the

@@ -7,6 +7,9 @@ const Palette := preload("res://src/core/palette.gd")
 
 const SHEAVE_UP := 116.0
 const ROPE_RADIUS := 0.16
+const CAGE_SIDES := 8
+const CAGE_BARS := 3.2
+const CAGE_PITCH := 2.6
 
 var _paint := {}
 
@@ -27,11 +30,21 @@ func timber() -> StandardMaterial3D:
 	return _plain("timber", Palette.SANDSTONE.darkened(0.28), 0.0)
 
 
-# The ramps' body and planks, at the values the park's shared material table gives ore rock and strut timber.
+# The heap under the stones: the Pit's red-brown rock, broken small and dark, so the stones and timbers stand off it.
 func spoil() -> StandardMaterial3D:
-	return _surface("w2_basalt_strata", Color(1.14, 1.12, 1.08), 17.0, true)
+	return _surface("w2_cinder_slag", Color(0.44, 0.33, 0.28), 5.0, true)
 
 
+# The broken ore itself, on the ramps and in the falling loads. Each stone and each of its faces brings its own shade.
+func ore() -> StandardMaterial3D:
+	var mat := _surface("w2_cinder_slag", Color(1.5, 1.5, 1.5), 3.0, false)
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.9
+	return mat
+
+
+# The planks and logs, at the value the park's shared material table gives strut timber.
 func sleeper() -> StandardMaterial3D:
 	return _surface("w2_timber_shoring", Color(1.12, 1.08, 1.04), 2.4, false)
 
@@ -41,13 +54,10 @@ func cream() -> StandardMaterial3D:
 	return _plain("cream", Palette.LEDGER_CREAM.darkened(0.06), 0.0)
 
 
-func loose_rock() -> StandardMaterial3D:
-	return _plain("rock", Palette.SANDSTONE.darkened(0.4), 0.0)
-
-
 func _surface(id: String, tint: Color, metres: float, world: bool) -> StandardMaterial3D:
-	if _paint.has(id):
-		return _paint[id]
+	var key := id + ("_laid" if world else "")
+	if _paint.has(key):
+		return _paint[key]
 	var mat := StandardMaterial3D.new()
 	mat.resource_name = "pit_hoist_" + id
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -61,7 +71,7 @@ func _surface(id: String, tint: Color, metres: float, world: bool) -> StandardMa
 	mat.normal_enabled = true
 	mat.roughness_texture = Palette.look_roughness(id)
 	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	_paint[id] = mat
+	_paint[key] = mat
 	return mat
 
 
@@ -92,9 +102,11 @@ static func at_lens(paint: StandardMaterial3D, clearance := 0.0) -> StandardMate
 	return copy
 
 
-static func skin(faces: PackedVector3Array) -> ArrayMesh:
+static func skin(faces: PackedVector3Array, sharp := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if sharp:
+		st.set_smooth_group(-1)
 	for point in faces:
 		st.add_vertex(point)
 	st.generate_normals()
@@ -179,6 +191,10 @@ static func _slab(faces: PackedVector3Array, quad: Array, thick: float) -> void:
 # A downward warning above the centre, where the red stripes blend into the ore.
 static func ore_warning() -> ArrayMesh:
 	var paint := Palette.unshaded(Color.WHITE)
+	# It stands in the air, so near the lens it would hide the ball: gone at 5 m, whole from 10 m on.
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	paint.distance_fade_min_distance = 5.0
+	paint.distance_fade_max_distance = 10.0
 	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	paint.vertex_color_use_as_albedo = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -199,9 +215,10 @@ static func ore_warning() -> ArrayMesh:
 	return st.commit()
 
 
-# A broken piece of rock, `radius` across its widest: two rough rings and two points, every face flat.
-static func shard(radius: float, turn: int) -> ArrayMesh:
-	var rough := func(k: int) -> float: return 0.6 + 0.4 * absf(sin(float(k * 37 + turn * 11 + 3)))
+# A broken piece of rock, `radius` across its widest: two rough rings and two points, every face flat
+# and in its own tone of `shade`, so the edges show from far off.
+static func shard(radius: float, turn: int, shade := Color.WHITE) -> ArrayMesh:
+	var rough := func(k: int) -> float: return 0.5 + 0.5 * absf(sin(float(k * 37 + turn * 11 + 3)))
 	var top: Vector3 = Vector3.UP * radius * rough.call(10)
 	var bottom: Vector3 = Vector3.DOWN * radius * rough.call(11)
 	var high: Array[Vector3] = []
@@ -212,15 +229,129 @@ static func shard(radius: float, turn: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
+	var face_at := 0
 	for k in 5:
 		var n := (k + 1) % 5
 		for face: Array in [[top, high[k], high[n]], [high[k], low[k], high[n]], [high[n], low[k], low[n]], [bottom, low[n], low[k]]]:
 			# Godot shows the face whose corners run clockwise to the eye.
 			var inward: bool = (face[1] - face[0]).cross(face[2] - face[0]).dot(face[0] + face[1] + face[2]) < 0.0
+			face_at += 1
+			st.set_color(shade * FACE_TONES[(face_at * 3 + turn) % FACE_TONES.size()])
 			for i in ([0, 1, 2] if inward else [0, 2, 1]):
 				st.add_vertex(face[i])
 	st.generate_normals()
 	return st.commit()
+
+
+const ORE_SHADES := [Color("8a6856"), Color("9b7760"), Color("75594b"), Color("a88468"), Color("806050"), Color("665046")]
+const FACE_TONES := [1.0, 0.5, 0.78, 0.36, 0.9, 0.62, 0.44]
+const ORE_SHAPES := 3
+const PROP_SIDES := 9
+const PROP_RINGS := 26
+const PROP_BITE_UP := 3.5
+const PROP_BITE := [0.0, 0.6, 0.85]
+const PROP_SPLINTERS := [0, 9, 14]
+const PROP_BOW := 3.0
+
+
+# One of the timbers the cage hangs on, its head at 0 and its foot `long` below. `wear` 0 is whole. At 1 it is bitten
+# half through and split, with splinters standing out. At 2 it hangs on a thread and bows away from the others.
+# `out` is the way it bows.
+static func prop(radius: float, long: float, wear: int, out: Vector3) -> ArrayMesh:
+	var faces := PackedVector3Array()
+	var rings := []
+	for k in PROP_RINGS + 1:
+		var up := long * k / PROP_RINGS
+		var bite: float = PROP_BITE[wear] * maxf(0.0, 1.0 - absf(up - PROP_BITE_UP) / 2.6)
+		var ring := []
+		for j in PROP_SIDES:
+			var way := out.rotated(Vector3.UP, TAU * j / PROP_SIDES)
+			var rough := 0.75 + 0.25 * sin(j * 5.0 + k * 3.0)
+			var deep: float = bite * (0.4 + 0.6 * maxf(0.0, way.dot(out))) * rough
+			ring.append(way * radius * (1.0 - deep) + _bowed(out, up, long, wear) + Vector3.DOWN * (long - up))
+		rings.append(ring)
+	for k in PROP_RINGS:
+		for j in PROP_SIDES:
+			var n := (j + 1) % PROP_SIDES
+			faces.append_array([rings[k][j], rings[k + 1][j], rings[k + 1][n], rings[k][j], rings[k + 1][n], rings[k][n]])
+	for k: int in PROP_SPLINTERS[wear]:
+		var way := out.rotated(Vector3.UP, sin(k * 4.1) * 1.3)
+		var up := PROP_BITE_UP + (k % 5 - 2) * 0.8
+		var root := way * radius * 0.7 + _bowed(out, up, long, wear) + Vector3.DOWN * (long - up)
+		var side := way.cross(Vector3.UP) * 0.22
+		var tip := root + way * (1.2 + 0.4 * (k % 3)) + Vector3.UP * (1.5 if k % 2 else -1.5)
+		faces.append_array([root - side, root + side, tip, root - side + way * 0.2, root + side + way * 0.2, tip])
+	return skin(faces, true)
+
+
+static func _bowed(out: Vector3, up: float, long: float, wear: int) -> Vector3:
+	return out * (PROP_BOW * (1.0 - absf(up - PROP_BITE_UP * 1.6) / (long - PROP_BITE_UP * 1.6)) if wear == 2 else 0.0) * clampf(up / 2.0, 0.0, 1.0)
+
+
+# Stones lying at `places`, each its own size, turn and shade. Three shapes, so a whole heap is three draws.
+static func stones(places: Array[Transform3D], mat: Material, turn: int) -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
+	for shape in ORE_SHAPES:
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.use_colors = true
+		many.mesh = shard(1.0, shape + 1)
+		many.instance_count = (places.size() + ORE_SHAPES - 1 - shape) / ORE_SHAPES
+		for k in many.instance_count:
+			var n := k * ORE_SHAPES + shape
+			many.set_instance_transform(k, places[n])
+			many.set_instance_color(k, ORE_SHADES[(n * 7 + turn + n / 5) % ORE_SHADES.size()])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = many
+		node.material_override = mat
+		out.append(node)
+	return out
+
+
+# A squared beam through `spine`, `wide` across and `thick` deep, with its ends closed. `up` is the way its top faces.
+static func beam(faces: PackedVector3Array, spine: Array, wide: float, thick: float, up: Vector3) -> void:
+	var rings := []
+	for k in spine.size():
+		var along: Vector3 = (spine[mini(k + 1, spine.size() - 1)] - spine[maxi(k - 1, 0)]).normalized()
+		var side := along.cross(up).normalized() * wide * 0.5
+		var lift := side.cross(along).normalized() * thick * 0.5
+		var at: Vector3 = spine[k]
+		rings.append([at - side + lift, at + side + lift, at + side - lift, at - side - lift])
+	for k in rings.size() - 1:
+		for i in 4:
+			var j := (i + 1) % 4
+			faces.append_array([rings[k][i], rings[k][j], rings[k + 1][j], rings[k][i], rings[k + 1][j], rings[k + 1][i]])
+	for ring: Array in [rings[0], rings[-1]]:
+		faces.append_array([ring[0], ring[1], ring[2], ring[0], ring[2], ring[3]])
+
+
+# The top of a hoist cage: a pitched iron roof on a hoop, bars below it and four corner rods down to the floor.
+static func cage_frame(radius: float, tall: float) -> ArrayMesh:
+	var faces := PackedVector3Array()
+	var ring := func(k: float, out: float, up: float) -> Vector3: return Vector3(cos(TAU * k / CAGE_SIDES) * out, up, sin(TAU * k / CAGE_SIDES) * out)
+	for hoop: float in [tall - 0.3, tall - CAGE_BARS]:
+		var spine := []
+		for k in CAGE_SIDES + 1:
+			spine.append(ring.call(k, radius, hoop))
+		beam(faces, spine, 0.16, 0.5, Vector3.UP)
+	for k in CAGE_SIDES * 2:
+		var foot := 0.0 if k % 4 == 0 else tall - CAGE_BARS
+		var out := radius * (1.0 if k % 2 == 0 else cos(PI / CAGE_SIDES))
+		beam(faces, [ring.call(k * 0.5, out, foot), ring.call(k * 0.5, out, tall)], 0.2, 0.2, Vector3.RIGHT)
+	return skin(faces, true)
+
+
+# The roof's sheets fall from a hub to eaves that stand out past the bars.
+static func cage_roof(radius: float) -> ArrayMesh:
+	var faces := PackedVector3Array()
+	for k in CAGE_SIDES:
+		var a := Vector3(radius, 0.0, 0.0).rotated(Vector3.UP, -TAU * k / CAGE_SIDES)
+		var b := Vector3(radius, 0.0, 0.0).rotated(Vector3.UP, -TAU * (k + 1) / CAGE_SIDES)
+		var top := Vector3.UP * CAGE_PITCH
+		var drip := Vector3.DOWN * 0.35
+		faces.append_array([a.lerp(top, 0.86), b.lerp(top, 0.86), b, a.lerp(top, 0.86), b, a])
+		faces.append_array([a, b, b + drip, a, b + drip, a + drip])
+	return skin(faces, true)
 
 
 # A band across a lane of half width `half` at `r`. `sweep` bends it into a chevron that points down the lane.

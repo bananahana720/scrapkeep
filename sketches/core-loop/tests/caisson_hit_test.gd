@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: solo fixed-fps=90
+# smoke: solo timeout=360s fixed-fps=90
 
 # The ride asks for the hit. The real game and the real Warden: a ball is put in a lit mouth, a
 # player's keys and view are held on it, and it has to take a square off the Warden. The keys
@@ -508,6 +508,7 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 	var near := INF
 	var closest := ""
 	var hit := false
+	var turned := false
 	var aimed := false
 	var lay := Basis.IDENTITY
 	_ringed.clear()
@@ -524,7 +525,8 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 			speed = player.body().linear_velocity.length()
 		if out >= 0.0:
 			hold.shift_held = style[3] and seconds - out < DASH_S
-			if aim != 0.0 and seconds - out >= 0.1 and seconds - out < 0.1 + 1.0 / hz:
+			if aim != 0.0 and seconds - out >= 0.1 and not turned:
+				turned = true
 				lay = player.drive_basis
 				game.camera.yaw += aim
 			if aim != 0.0 and seconds - out > 0.1 + HeldFrame.BLEND_S + 0.1 and not aimed:

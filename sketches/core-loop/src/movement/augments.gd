@@ -46,6 +46,9 @@ const GRAPPLE_HANDLE_MASK := 1 << 12
 const HANDLES := &"grapple_handles"
 # On a tall machine that is hooked at its own position: where its visible body below that place begins, in the world.
 const BODY_FROM := &"hook_body_from"
+# Parts an enemy wears in the open: plain nodes in WORN_GROUP. A hook tears one off and lets go.
+const WORN := &"grapple_worn"
+const WORN_GROUP := &"grapple_worn_part"
 const STAKE_MASK := 128
 const STAKE_GROUP := "sable_stake"
 
@@ -505,6 +508,15 @@ static func handles_of(body) -> Array:
 	return body.get_meta(HANDLES) if _live_enemy(body) and body.has_meta(HANDLES) else []
 
 
+# A body that wears parts is still hooked by its own shell.
+static func worn_by(body) -> Array:
+	return body.get_meta(WORN).filter(is_worn) if _live_enemy(body) and body.has_meta(WORN) else []
+
+
+static func is_worn(node) -> bool:
+	return is_instance_valid(node) and node.is_in_group(WORN_GROUP)
+
+
 static func _live_enemy(body) -> bool:
 	return body is CollisionObject3D and not body.is_queued_for_deletion() and body.is_in_group("enemy") and (body.collision_layer & ENEMY_MASK) != 0 \
 		and not (body.has_method("is_dead") and body.is_dead())
@@ -539,7 +551,8 @@ static func _can_hook(hit: Dictionary, walkable: bool) -> bool:
 
 static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
-	var opens: bool = v.y < 0.0 or (kit.open_sky and kit.gliding) or kit.climbs_on_sail()
+	var opens: bool = v.y < 0.0 or (kit.gliding and (kit.open_sky or kit.in_updraft)) or kit.climbs_on_sail()
+	kit.in_updraft = false
 	kit.gliding = kit.can_glide() and intent.jump_held and not state.grounded \
 		and state.air_actions <= 0 and opens and not kit.slamming
 	if not kit.gliding:

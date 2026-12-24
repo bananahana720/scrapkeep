@@ -27,6 +27,7 @@ const MATERIAL_SURFACES := {
 		"rock": {"source": "w2", "kind": "basalt_stone", "keep_vcol": true},
 		"basalt_columns": {"source": "w2", "kind": "basalt_columns", "keep_vcol": true},
 		"basalt_hex": {"source": "w2", "kind": "basalt_hex", "keep_vcol": true},
+		"basalt_cliff": {"source": "basalt_cliff"},
 		"scorch": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true, "scorch": true},
 		"lamp": {"source": "lamp"},
 	},

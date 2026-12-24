@@ -29,6 +29,8 @@ func take(mesh: ArrayMesh) -> void:
 		var paint := mesh.surface_get_material(i)
 		if paint == null or mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
 			continue
+		# Two that differ only in their pictures have the same shader.
+		paint = Materials.bare(paint)
 		var kind := "%s %x" % [Materials.kind_of(paint), mesh.surface_get_format(i)]
 		if _kinds.has(kind):
 			continue
@@ -50,7 +52,7 @@ func _paint(paint: Material) -> Material:
 	for known in file.materials:
 		if Materials.kind_of(known) == Materials.kind_of(paint):
 			return known
-	return Materials.bare(paint)
+	return paint
 
 
 static func _triangle(mesh: ArrayMesh, at: int) -> ArrayMesh:

@@ -35,7 +35,7 @@ normal_enabled = true
 
 [resource]
 script = ExtResource("1_pe270")
-materials = Array[Material]([SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_amcrx"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_0m0yv"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_8icv1"), SubResource("StandardMaterial3D_w5pra"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_amcrx"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_amcrx"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_0m0yv"), SubResource("StandardMaterial3D_0m0yv"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_qd8g8")])
+materials = Array[Material]([SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_amcrx"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_0m0yv"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_8icv1"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_w5pra"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_amcrx"), SubResource("StandardMaterial3D_kapht"), SubResource("StandardMaterial3D_amcrx"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_0m0yv"), SubResource("StandardMaterial3D_0m0yv"), SubResource("StandardMaterial3D_rdhfk"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_0s23x"), SubResource("StandardMaterial3D_qd8g8"), SubResource("StandardMaterial3D_qd8g8")])
 surfaces = Array[Dictionary]([{
 "aabb": AABB(-9.95017, 0.46996623, 0.079997405, 19.900043, 0.26000553, 1e-05),
 "attribute_data": PackedByteArray(117, 104, 91, 255, 117, 104, 91, 255, 117, 104, 91, 255),
@@ -117,6 +117,16 @@ surfaces = Array[Dictionary]([{
 "vertex_count": 3,
 "vertex_data": PackedByteArray(66, 179, 195, 62, 52, 27, 157, 190, 0, 0, 0, 0, 55, 127, 124, 62, 20, 115, 244, 60, 57, 62, 67, 190, 243, 63, 56, 62, 36, 111, 135, 190, 134, 188, 61, 190, 32, 196, 104, 113, 2, 244, 156, 105, 230, 234, 142, 75, 7, 3, 5, 18, 38, 247, 86, 31, 206, 17, 241, 39)
 }, {
+"aabb": AABB(-0.046016548, 0.09132249, -0.011300499, 0.02721423, 0.025859311, 0.048027866),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 128, 63),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(50, 90, 37, 189, 73, 7, 187, 61, 208, 242, 150, 60, 217, 123, 60, 189, 126, 50, 235, 61, 186, 37, 57, 188, 82, 7, 154, 188, 3, 253, 239, 61, 112, 111, 22, 61, 3, 48, 212, 130, 255, 255, 255, 63, 0, 0, 22, 141, 255, 255, 255, 191, 91, 89, 164, 132, 255, 255, 255, 63)
+}, {
 "aabb": AABB(-0.23500079, 0.09499541, -0.33000863, 0.46998915, 1e-05, 0.66000617),
 "attribute_data": PackedByteArray(6, 8, 9, 255, 38, 188, 132, 43, 255, 255, 255, 127, 6, 7, 9, 255, 213, 67, 120, 212, 127, 224, 255, 127, 6, 8, 9, 255, 213, 67, 132, 43, 255, 255, 255, 127),
 "format": 34896613439,
@@ -187,6 +197,25 @@ surfaces = Array[Dictionary]([{
 "vertex_count": 3,
 "vertex_data": PackedByteArray(255, 255, 0, 0, 179, 93, 255, 255, 0, 0, 255, 255, 255, 255, 176, 230, 194, 221, 255, 255, 0, 0, 56, 206, 105, 191, 40, 129, 73, 180, 196, 23, 64, 132, 215, 188)
 }, {
+"aabb": AABB(-4.25, 0.016000003, -3.2, 8.5, 1e-05, 3.2),
+"format": 34896613383,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 255, 255, 183, 253, 0, 0, 0, 0, 0, 0, 133, 253, 255, 255, 0, 0, 255, 255, 183, 253, 194, 190, 176, 2, 123, 130, 42, 188, 194, 190, 176, 2)
+}, {
+"aabb": AABB(-4.25, -0.7, -2.85, 1e-05, 1.4, 5.7),
+"attribute_data": PackedByteArray(255, 95, 255, 255, 255, 159, 255, 191, 255, 159, 255, 255),
+"format": 34896613399,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 255, 255, 84, 213, 0, 0, 255, 255, 0, 0, 84, 213, 0, 0, 255, 255, 255, 255, 84, 213, 84, 213, 84, 213, 84, 213, 84, 213, 84, 213, 84, 213)
+}, {
 "aabb": AABB(2.4003077e-16, 1.340719, 1.94, 3.6835952, 2.579281, 0.3399999),
 "attribute_data": PackedByteArray(181, 107, 10, 255, 10, 215, 35, 61, 143, 194, 117, 63, 181, 107, 10, 255, 10, 215, 35, 61, 143, 194, 117, 63, 181, 107, 10, 255, 10, 215, 35, 61, 143, 194, 117, 63),
 "format": 34359742495,
@@ -231,6 +260,28 @@ surfaces = Array[Dictionary]([{
 "vertex_count": 3,
 "vertex_data": PackedByteArray(199, 218, 163, 62, 65, 134, 34, 61, 183, 106, 188, 190, 120, 205, 152, 62, 78, 24, 19, 61, 99, 19, 193, 190, 62, 25, 144, 62, 194, 13, 6, 62, 81, 144, 192, 190, 10, 93, 214, 120, 255, 255, 255, 63, 10, 93, 214, 120, 255, 255, 255, 63, 10, 93, 214, 120, 255, 255, 255, 63)
 }, {
+"aabb": AABB(-0.247, 2.472884, -0.19232222, 0.02849999, 0.08864331, 0.08539334),
+"attribute_data": PackedByteArray(0, 86, 0, 255, 0, 0, 0, 0, 0, 0, 128, 63, 154, 153, 1, 63, 0, 0, 0, 61, 0, 142, 0, 255, 0, 0, 0, 0, 91, 219, 115, 63, 154, 153, 1, 63, 0, 0, 0, 61, 0, 81, 0, 255, 223, 222, 57, 61, 0, 0, 128, 63, 154, 153, 1, 63, 0, 0, 0, 61),
+"bone_aabbs": [AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(-0.247, 2.472884, -0.19232222, 0.02849999, 0.08864331, 0.08540334)],
+"format": 34359745599,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"skin_data": PackedByteArray(12, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0),
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(145, 237, 124, 190, 175, 137, 30, 64, 136, 253, 218, 189, 119, 190, 95, 190, 187, 67, 30, 64, 30, 240, 68, 190, 177, 172, 109, 190, 16, 240, 35, 64, 88, 161, 227, 189, 147, 1, 216, 94, 204, 141, 252, 254, 126, 2, 171, 75, 1, 148, 24, 253, 194, 25, 128, 181, 128, 165, 129, 239)
+}, {
+"aabb": AABB(-0.247, -0.009890944, -0.5095159, 0.028493479, 0.08864388, 0.08539474),
+"attribute_data": PackedByteArray(0, 86, 0, 255, 0, 0, 255, 255, 153, 129, 255, 7, 0, 142, 0, 255, 0, 0, 218, 243, 153, 129, 255, 7, 0, 81, 0, 255, 157, 11, 255, 255, 153, 129, 255, 7),
+"format": 34896613439,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 85, 12, 255, 255, 158, 223, 255, 255, 0, 0, 0, 0, 250, 230, 210, 133, 255, 255, 90, 243, 215, 216, 214, 211, 150, 207, 156, 209, 125, 203, 125, 216, 129, 197)
+}, {
 "aabb": AABB(0.13855492, 9.770119, 0.6464051, 0.92732394, 1.0798817, 1.0397512),
 "attribute_data": PackedByteArray(4, 12, 11, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 152, 60, 0, 128, 190, 62, 10, 25, 24, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 128, 164, 62, 5, 12, 11, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 61, 0, 0, 176, 62),
 "format": 34359742527,
@@ -251,76 +302,45 @@ surfaces = Array[Dictionary]([{
 "vertex_count": 3,
 "vertex_data": PackedByteArray(11, 242, 110, 190, 51, 51, 35, 64, 18, 242, 110, 62, 194, 245, 168, 190, 51, 51, 35, 64, 0, 0, 0, 0, 11, 242, 110, 190, 51, 51, 35, 64, 18, 242, 110, 190, 0, 128, 255, 255, 0, 0, 255, 191, 0, 128, 255, 255, 0, 0, 255, 191, 0, 128, 255, 255, 0, 0, 255, 191)
 }, {
-"aabb": AABB(0.05917248, -0.65000004, -0.0912464, 0.56165504, 0.100000024, 0.33013254),
-"attribute_data": PackedByteArray(3, 4, 4, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 192, 17, 63, 0, 0, 0, 63, 3, 4, 4, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 192, 43, 63, 0, 0, 0, 63, 4, 5, 4, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 192, 93, 63, 0, 0, 0, 63),
-"bone_aabbs": [AABB(0.05917248, -0.65000004, -0.0912464, 0.56165504, 0.100000024, 0.33014256)],
-"format": 34359745599,
-"index_count": 3,
-"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
-"primitive": 3,
-"skin_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0),
-"uv_scale": Vector4(0, 0, 0, 0),
-"vertex_count": 3,
-"vertex_data": PackedByteArray(255, 110, 42, 62, 103, 102, 38, 191, 146, 158, 116, 62, 141, 238, 30, 63, 103, 102, 38, 191, 98, 223, 186, 189, 216, 94, 114, 61, 205, 204, 12, 191, 100, 223, 186, 189, 67, 97, 6, 73, 255, 255, 255, 63, 198, 197, 169, 52, 255, 255, 255, 191, 55, 58, 85, 203, 255, 255, 255, 191)
-}, {
-"aabb": AABB(-0.082289934, 3.0400002, -0.113262795, 0.16457988, 1e-05, 0.22652477),
-"attribute_data": PackedByteArray(199, 89, 14, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 12, 63, 0, 0, 63, 62, 199, 89, 14, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 128, 44, 63, 0, 128, 184, 62, 199, 89, 14, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 64, 22, 63, 0, 0, 80, 62),
-"format": 34359742527,
-"index_count": 3,
-"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
-"primitive": 3,
-"uv_scale": Vector4(0, 0, 0, 0),
-"vertex_count": 3,
-"vertex_data": PackedByteArray(160, 135, 168, 61, 93, 143, 66, 64, 229, 245, 231, 61, 162, 135, 168, 61, 94, 143, 66, 64, 83, 246, 231, 189, 160, 135, 168, 189, 93, 143, 66, 64, 229, 245, 231, 61, 0, 128, 0, 0, 255, 255, 255, 191, 137, 205, 158, 32, 255, 255, 255, 191, 0, 128, 0, 0, 255, 255, 255, 191)
-}, {
-"aabb": AABB(117.93167, -1.7803226, -34.442207, 2.5740967, 0.22899914, 1.0453987),
-"attribute_data": PackedByteArray(74, 130, 175, 255, 74, 105, 175, 255, 74, 136, 175, 255),
+"aabb": AABB(42.909794, -0.823863, -12.963029, 1.8009644, 1.539464, 6.948488),
+"attribute_data": PackedByteArray(82, 22, 10, 255, 223, 132, 53, 255, 80, 21, 10, 255),
 "format": 34896613391,
 "index_count": 3,
 "index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
 "primitive": 3,
 "uv_scale": Vector4(0, 0, 0, 0),
 "vertex_count": 3,
-"vertex_data": PackedByteArray(224, 46, 152, 207, 0, 0, 50, 239, 255, 255, 0, 0, 162, 67, 122, 240, 0, 0, 255, 255, 255, 255, 104, 176, 99, 91, 9, 199, 228, 198, 136, 80, 237, 125, 10, 194)
+"vertex_data": PackedByteArray(41, 16, 42, 55, 255, 255, 72, 230, 255, 255, 255, 255, 204, 120, 200, 250, 0, 0, 0, 0, 0, 0, 100, 241, 161, 110, 234, 91, 2, 58, 94, 10, 55, 70, 124, 233)
 }, {
-"aabb": AABB(40.8599, -1.46, -9.054396, 1.0589638, 0.29571986, 2.2831407),
-"attribute_data": PackedByteArray(1, 3, 2, 255, 0, 0, 0, 64, 0, 0, 0, 0, 3, 9, 3, 255, 0, 0, 0, 64, 0, 0, 0, 0, 1, 5, 3, 255, 0, 0, 0, 64, 0, 0, 0, 0),
-"format": 34359742495,
-"index_count": 3,
-"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
-"primitive": 3,
-"uv_scale": Vector4(0, 0, 0, 0),
-"vertex_count": 3,
-"vertex_data": PackedByteArray(51, 209, 36, 66, 72, 225, 186, 191, 227, 13, 251, 192, 138, 112, 35, 66, 72, 225, 186, 191, 31, 174, 216, 192, 235, 172, 39, 66, 34, 7, 149, 191, 206, 222, 16, 193, 17, 140, 32, 225, 255, 255, 255, 63, 155, 118, 23, 226, 255, 255, 255, 63, 238, 151, 15, 232, 255, 255, 255, 191)
-}, {
-"aabb": AABB(-31.83577, -10.428777, 11.920535, 3.5115852, 0.09855747, 1.162612),
-"attribute_data": PackedByteArray(1, 6, 3, 255, 0, 0, 0, 64, 0, 0, 0, 0, 4, 13, 1, 255, 0, 0, 0, 64, 0, 0, 0, 0, 1, 6, 3, 255, 0, 0, 0, 64, 0, 0, 0, 0),
-"format": 34359742495,
-"index_count": 3,
-"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
-"primitive": 3,
-"uv_scale": Vector4(0, 0, 0, 0),
-"vertex_count": 3,
-"vertex_data": PackedByteArray(125, 121, 237, 193, 148, 72, 37, 193, 146, 84, 81, 65, 168, 175, 254, 193, 69, 220, 38, 193, 131, 186, 62, 65, 238, 151, 226, 193, 171, 88, 38, 193, 8, 60, 78, 65, 17, 140, 32, 225, 255, 255, 255, 63, 155, 118, 23, 226, 255, 255, 255, 63, 238, 151, 15, 232, 255, 255, 255, 191)
-}, {
-"aabb": AABB(-134, -7.5200663, 46.99958, 5.9980774, 3.599331, 2.9996414),
-"attribute_data": PackedByteArray(12, 9, 153, 255, 0, 0, 255, 255, 12, 9, 153, 255, 0, 0, 0, 224, 12, 9, 153, 255, 170, 42, 255, 255),
+"aabb": AABB(-22.089827, 8.676157, -10.013141, 0.1697712, 0.7527275, 0.4030857),
+"attribute_data": PackedByteArray(33, 45, 8, 255, 0, 0, 0, 0, 33, 45, 8, 255, 0, 0, 255, 31, 33, 45, 8, 255, 255, 255, 0, 0),
 "format": 34896613407,
 "index_count": 3,
 "index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
 "primitive": 3,
-"uv_scale": Vector4(36, 23.998356, 0, 0),
+"uv_scale": Vector4(0, 0, 0, 0),
 "vertex_count": 3,
-"vertex_data": PackedByteArray(0, 0, 255, 255, 255, 255, 255, 191, 0, 0, 0, 0, 0, 0, 255, 191, 255, 255, 255, 255, 255, 255, 255, 191, 255, 255, 0, 128, 255, 255, 0, 128, 255, 255, 0, 128)
+"vertex_data": PackedByteArray(0, 0, 255, 255, 255, 255, 254, 31, 255, 255, 0, 0, 0, 0, 254, 31, 118, 176, 255, 255, 255, 255, 254, 31, 255, 255, 0, 128, 255, 255, 0, 128, 255, 255, 0, 128)
 }, {
-"aabb": AABB(29.998901, -2.9595249, 26.5, 24.001099, 32.248898, 1e-05),
-"format": 34896613383,
+"aabb": AABB(-53.81554, 0.005204866, -46.39838, 0.4830551, 2.3565488, 0.27503967),
+"attribute_data": PackedByteArray(10, 19, 5, 255, 0, 0, 0, 0, 0, 0, 0, 0, 97, 86, 14, 255, 0, 0, 0, 0, 123, 20, 46, 63, 10, 19, 5, 255, 0, 0, 128, 63, 0, 0, 0, 0),
+"format": 34359742495,
 "index_count": 3,
 "index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
 "primitive": 3,
 "uv_scale": Vector4(0, 0, 0, 0),
 "vertex_count": 3,
-"vertex_data": PackedByteArray(255, 255, 255, 255, 0, 0, 255, 191, 255, 255, 0, 0, 0, 0, 255, 191, 0, 0, 0, 0, 0, 0, 255, 191, 255, 127, 255, 127, 255, 127, 255, 127, 255, 127, 255, 127)
+"vertex_data": PackedByteArray(29, 67, 87, 194, 149, 141, 170, 59, 241, 151, 57, 194, 119, 84, 85, 194, 249, 38, 23, 64, 77, 126, 56, 194, 196, 236, 86, 194, 149, 141, 170, 59, 199, 102, 57, 194, 15, 191, 6, 157, 201, 156, 103, 105, 15, 191, 6, 157, 201, 156, 150, 150, 15, 191, 6, 157, 201, 156, 103, 105)
+}, {
+"aabb": AABB(23.336441, 0.31365025, 48.9856, 0.3173046, 1.3373396, 1.4834938),
+"attribute_data": PackedByteArray(2, 9, 15, 255, 0, 0, 0, 0, 0, 0, 0, 0, 2, 27, 36, 255, 0, 0, 0, 0, 0, 0, 0, 0, 2, 9, 15, 255, 0, 0, 0, 0, 0, 0, 0, 0),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(223, 58, 189, 65, 196, 150, 160, 62, 51, 67, 72, 66, 31, 136, 187, 65, 203, 26, 18, 63, 65, 241, 67, 66, 8, 177, 186, 65, 163, 83, 211, 63, 90, 224, 73, 66, 13, 37, 213, 102, 255, 255, 255, 63, 11, 22, 53, 100, 255, 255, 255, 191, 238, 34, 84, 106, 255, 255, 255, 63)
 }, {
 "aabb": AABB(-5.6, -6.6819043, -10.278948, 11.2, 1.525042, 0.91934586),
 "attribute_data": PackedByteArray(9, 7, 6, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 128, 17, 63, 0, 0, 0, 63, 11, 9, 7, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 192, 105, 63, 0, 0, 0, 63, 9, 8, 6, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 64, 24, 63, 0, 0, 0, 63),
@@ -332,15 +352,15 @@ surfaces = Array[Dictionary]([{
 "vertex_count": 3,
 "vertex_data": PackedByteArray(51, 51, 179, 192, 41, 210, 213, 192, 238, 192, 21, 193, 51, 51, 179, 64, 4, 5, 165, 192, 146, 118, 36, 193, 51, 51, 179, 64, 41, 210, 213, 192, 238, 192, 21, 193, 255, 127, 36, 176, 255, 255, 255, 63, 255, 127, 36, 176, 255, 255, 255, 63, 255, 127, 36, 176, 255, 255, 255, 63)
 }, {
-"aabb": AABB(-0.17986774, 0.030000001, -0.17986774, 0.39286774, 1e-05, 0.39286774),
-"attribute_data": PackedByteArray(170, 147, 99, 255, 0, 0, 255, 255, 191, 245, 63, 79, 178, 154, 104, 255, 0, 0, 255, 255, 255, 255, 191, 49, 177, 153, 103, 255, 0, 0, 255, 255, 191, 245, 255, 39),
-"format": 34896613439,
+"aabb": AABB(1.1121806, -0.22629483, 0.17, 2.3404112, 3.502673, 1e-05),
+"attribute_data": PackedByteArray(65, 222, 166, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 30, 62, 65, 222, 166, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 61, 63, 0, 0, 222, 61, 65, 222, 166, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 30, 62),
+"format": 34359742527,
 "index_count": 3,
 "index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
 "primitive": 3,
 "uv_scale": Vector4(0, 0, 0, 0),
 "vertex_count": 3,
-"vertex_data": PackedByteArray(0, 0, 0, 0, 255, 255, 255, 191, 255, 255, 0, 0, 0, 0, 255, 191, 255, 255, 0, 0, 103, 234, 255, 191, 255, 255, 0, 128, 255, 255, 0, 128, 255, 255, 0, 128)
+"vertex_data": PackedByteArray(239, 91, 142, 63, 46, 176, 81, 64, 123, 20, 46, 62, 211, 85, 24, 64, 127, 180, 45, 64, 123, 20, 46, 62, 68, 247, 92, 64, 213, 185, 103, 190, 123, 20, 46, 62, 255, 127, 255, 127, 255, 255, 255, 63, 255, 127, 255, 127, 255, 255, 255, 63, 255, 127, 255, 127, 255, 255, 255, 63)
 }, {
 "aabb": AABB(-0.17999999, 0.084388524, -0.08061149, 0.29999802, 0.16121951, 1e-05),
 "attribute_data": PackedByteArray(255, 255, 255, 255, 19, 174, 175, 33, 191, 10, 255, 127, 255, 255, 255, 255, 225, 58, 175, 33, 255, 0, 255, 127, 255, 255, 255, 255, 225, 58, 151, 95, 255, 0, 255, 127),
@@ -408,13 +428,13 @@ surfaces = Array[Dictionary]([{
 "vertex_count": 3,
 "vertex_data": PackedByteArray(89, 209, 194, 189, 118, 123, 245, 61, 46, 232, 232, 188, 6, 140, 197, 189, 140, 141, 206, 61, 230, 199, 168, 188, 158, 158, 157, 189, 119, 186, 215, 61, 206, 49, 210, 188, 127, 30, 34, 213, 68, 244, 104, 34, 2, 53, 96, 37, 67, 253, 158, 95, 122, 215, 148, 46, 204, 187, 0, 59)
 }, {
-"aabb": AABB(-0.027500033, -0.067499876, 0.01699999, 0.003000021, 0.0029997826, 0.003000021),
-"attribute_data": PackedByteArray(92, 143, 2, 189, 101, 170, 130, 63, 253, 58, 240, 188, 244, 253, 130, 63, 253, 58, 240, 188, 101, 170, 130, 63),
-"format": 34359742487,
+"aabb": AABB(-2.8163195e-06, -0.31000525, -0.14500488, 0.07249822, 0.09000102, 0.030001983),
+"attribute_data": PackedByteArray(154, 101, 38, 255, 255, 255, 93, 233, 154, 101, 38, 255, 255, 255, 255, 255, 154, 101, 38, 255, 84, 245, 255, 255),
+"format": 34896613407,
 "index_count": 3,
 "index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
 "primitive": 3,
-"uv_scale": Vector4(0, 0, 0, 0),
+"uv_scale": Vector4(2.8, 1.9796875, 0, 0),
 "vertex_count": 3,
-"vertex_data": PackedByteArray(64, 180, 200, 188, 96, 61, 138, 189, 144, 67, 139, 60, 192, 71, 225, 188, 160, 24, 132, 189, 144, 67, 139, 60, 64, 180, 200, 188, 160, 24, 132, 189, 16, 215, 163, 60, 84, 85, 83, 85, 254, 127, 0, 32, 84, 85, 83, 85, 254, 127, 0, 32, 84, 85, 83, 85, 254, 127, 0, 32)
+"vertex_data": PackedByteArray(0, 0, 255, 255, 255, 255, 117, 245, 0, 0, 0, 0, 0, 0, 117, 245, 255, 255, 0, 0, 196, 165, 117, 245, 79, 147, 62, 2, 79, 147, 62, 2, 79, 147, 62, 2)
 }])

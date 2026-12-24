@@ -4,9 +4,20 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
+const Yard := preload("res://src/dev/yard.gd")
+const YardTable := preload("res://src/dev/yard_table.gd")
 const BIG_FORCE := 100.0
 const SECOND_FORCE := 20.0
 const WAIT_FRAMES := 240
+
+# The yard's flat, empty ground: on a slope a resting ball rolls out of the ring before a bore.
+const MIDDLE := Vector2(0.0, -40.0)
+
+
+class YardGame extends Game:
+	func _chosen_table():
+		return YardTable
+
 
 var game
 var t := T.new("enemy_drill_crew_test")
@@ -23,24 +34,22 @@ func _frames(count: int) -> void:
 
 
 func _boot() -> void:
-	game = Game.new()
+	game = YardGame.new()
 	game.test_mode = true
-	game.table = "slice"
 	root.add_child(game)
-	while game.flow == null:
+	while game.flow == null or game.camera == null or game.presentation == null:
 		await physics_frame
+	var yard = Yard.hook(game, "one_chaser", 11)
+	while yard.pack.is_empty():
+		await physics_frame
+	yard.set_physics_process(false)
 	game.ctx.calm = true
-	game.ctx.rng.seed = 11
 	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(0)
 	game.run.set_max_hp(99999.0)
 	game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
-	await _frames(3)
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
-	var spawn: Vector3 = game.ctx.terrain.spawn_point(1)
-	ball = game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
+	ball = game.ctx.terrain.drop_point(MIDDLE.x, MIDDLE.y, 1.05)
 	game.player.reset_to(ball)
 
 

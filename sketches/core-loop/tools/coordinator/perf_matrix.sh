@@ -24,6 +24,8 @@ while [ $# -gt 0 ]; do
 	esac
 done
 state=${PERF_MATRIX_STATE:-$out/state}
+made=""
+[ -n "${PERF_MATRIX_STATE:-}" ] || [ -e "$state" ] || made=1
 mkdir -p "$state"
 failed=0
 for k in $(seq 1 "$runs"); do
@@ -50,4 +52,5 @@ for k in $(seq 1 "$runs"); do
 		done
 	done
 done
+if [ "$failed" = 0 ] && [ -n "$made" ] && ! grep -qsE 'SCRIPT ERROR|SHADER ERROR' "$out"/*/run*.log; then rm -rf "$state"; fi
 exit "$failed"

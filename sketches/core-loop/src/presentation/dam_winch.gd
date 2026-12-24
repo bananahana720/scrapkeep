@@ -2,11 +2,16 @@ extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Count := preload("res://src/combat/dam_count.gd")
+const Dam := preload("res://src/combat/warden_dam.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
+const Glance := preload("res://src/presentation/dam_glance.gd")
+const Lesson := preload("res://src/presentation/dam_barrel.gd")
+const Shutter := preload("res://src/presentation/dam_shutter.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
+const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 
 const MODELS := "res://assets/models/world_one/"
 const Eye := preload(MODELS + "dw_eye_drum.glb")
@@ -23,11 +28,17 @@ const Broken := preload(MODELS + "dw_timber_broken.glb")
 # The Warden is the one bright thing against the grey face. Everything else in its yard stays iron.
 const COAT := "f2b52c"
 const FACE := "ffe6a6"
-# The open part is its eye: a dark slot while a blow would only bounce off, wide and lit while one counts.
-const EYE_SHUT := 0.6
+# The open part is its eye: behind steel while a blow would only bounce off, wide and lit while one counts.
 const EYE_WIDE := 1.75
-# How long the drum swings away and back from a blow that does not count.
-const SHRUG := 0.8
+# From a blow that does not count the drum swings away and back, wider than anything a robot does when it breaks.
+const SHRUG := 1.5
+const SWING := Vector3(0.0, 2.6, 8.0)
+const NOSE_UP := 0.9
+# Against a gate it flies in this time, and is home again before the lamps are out.
+const TO_GATE := 0.38
+const FROM_GATE := 1.4
+const GATE_SHAKES := 1.2
+const GREY := Color("9a9d9e")
 # Two headlamps on its shoulders, dark until the fight begins.
 const SHOULDER := Vector3(3.9, 4.6, 0.0)
 const LAMP_WIDE := 1.25
@@ -62,11 +73,19 @@ var _hoist := Node3D.new()
 var _rack := Node3D.new()
 var _bar := Node3D.new()
 var _ground := Ground.new()
+var _glance := Glance.new()
+var _lesson := Lesson.new()
+var _shutter := Shutter.new()
 var _drums: Array[Node3D] = []
 var _cables: Array[MeshInstance3D] = []
 var _slats: Array[Node3D] = []
 var _split := 0.0
 var _shrugged := SHRUG
+# The gate the drum flies against and the one that shook last, by lane.
+var _aim := Dam.NO_GATE
+var _shaken := Dam.NO_GATE
+var _shaking := GATE_SHAKES
+var _trickle := 0.0
 var _split_angle := 0.0
 var _runaway := false
 var _ratchet := 0.0
@@ -126,13 +145,19 @@ func build(w) -> void:
 	_terrain = w.terrain
 	top_level = true
 	global_position = Vector3(w.home.x, 0, w.home.z)
-	for node in [_core, _frame, _rack, _ground]:
+	for node in [_core, _frame, _rack, _ground, _lesson]:
 		add_child(node)
 	# Draw lit glass after transparent steam, still depth-tested against iron.
 	for glass in [_lamp, _lens]:
 		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		glass.render_priority = 10
 	_ground.build(w, _lamp, _warm)
+	add_child(_glance)
+	_glance.build(w, _core, _play)
+	_lesson.wear(_coat)
+	_lesson.struck.connect(func(at: Vector3):
+		_play("bay_bell_ring", at, 0.62)
+		_play("destructible_timber", at, 0.8))
 	add_child(_heads)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
@@ -175,6 +200,7 @@ func build(w) -> void:
 			piece.material_override = _iron
 	for face in ["Lens_Front", "Lens_Back"]:
 		_eyes.append(clock.find_child(face, true, false))
+	_core.add_child(_shutter)
 	_headlamps()
 	var signals := _mount(_bar, SignalBox)
 	for i in 3:
@@ -193,6 +219,11 @@ func build(w) -> void:
 	for width in [Count.SPAN * 2, 84.0]:
 		_chutes.append(_flume(width))
 	pose(w, w.mount_driver)
+
+
+# The Warden itself, without its gates, cables and water.
+func figure() -> Array:
+	return [_core, _heads]
 
 
 func _headlamps() -> void:
@@ -261,14 +292,22 @@ func pose(w, driver) -> void:
 	if camera != null and w.fleet != null:
 		var ball: Vector3 = w.fleet.ctx.player.shown_position()
 		_core.global_position = framed_eye(camera, ball, _core.global_position)
+		_core.global_position = _lesson.meets(_core.global_position, driver.crest(w), ball)
 	_shrugged = minf(SHRUG, _shrugged + get_physics_process_delta_time())
 	# A rider meets the drum where it really is.
-	var sway := 0.0 if driver.riding else sin(PI * _shrugged / SHRUG)
-	_core.position += Vector3(0.0, 1.2, 3.6) * sway
+	var sway := 0.0 if driver.riding else _swing(_shrugged / SHRUG)
+	if _aim == Dam.NO_GATE:
+		_core.position += SWING * sway
+	elif not driver.riding:
+		sway = _flight(_shrugged)
+		_core.position = _core.position.lerp(Vector3(_aim * Count.PITCH, 9.0, 15.5), sway)
+	_shake(c, get_physics_process_delta_time())
 	_look_for(w, get_physics_process_delta_time())
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)
+	_glance.pose(get_physics_process_delta_time())
+	_lesson.pose(w, driver, get_physics_process_delta_time())
 	var spin := 15.0 if c.jammed else (6.0 if open else 0.7)
 	for drum in _drums:
 		if not MotionPrefs.reduced_motion:
@@ -294,7 +333,7 @@ func pose(w, driver) -> void:
 	# Turn before the carriage finishes travelling, then face the approach.
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
 	_core.rotation.y = -0.72 * lead
-	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - 0.4 * sway
+	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - 0.45 * _lesson.swing() - NOSE_UP * sway
 	if beat > 0 and beat != _beat:
 		var source := global_position + Vector3(base.x, 11, 20)
 		# Keep the bearing of the door, even past the mixer's 140 m cutoff.
@@ -304,9 +343,11 @@ func pose(w, driver) -> void:
 	_beat = beat
 	_clock += get_physics_process_delta_time()
 	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
+	_shutter.pose(open and not _lesson.blinks(), get_physics_process_delta_time())
 	for eye in _eyes:
-		eye.material_override = _lens if open else (_warm if counting else _iron)
-		eye.scale = Vector3.ONE * (EYE_WIDE * (1.0 + breath) if open else lerpf(EYE_SHUT, 1.0, smoothstep(0.0, 3.0, c.time)))
+		eye.material_override = _lens
+		eye.scale = Vector3.ONE * EYE_WIDE * (1.0 + breath) * (1.0 - _shutter.shut())
+		eye.visible = _shutter.shut() < 1.0
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1
 		_stripes[i].material_override = _lamp if active and counting else null
@@ -375,7 +416,7 @@ func pose(w, driver) -> void:
 
 
 func _play(sound_id: String, at: Vector3, pitch := 1.0) -> void:
-	var sound = preload("res://src/presentation/world_fx/world_fx_anchor.gd").WorldSound.audio
+	var sound = Anchor.WorldSound.audio
 	if is_instance_valid(sound):
 		sound.play_at("ride_sheet", at, 3.0, pitch, "SFX", sound_id)
 
@@ -391,17 +432,67 @@ func break_timber(at: Vector3) -> void:
 	Fx.burst(self, "brass_spark", at, 12, Color("ffc078"), Vector3.UP, true)
 
 
-# A blow that does not count: dull iron and dust, no light and no sparks.
-func shrug() -> void:
+# Away at once, back past its place, and to rest.
+static func _swing(u: float) -> float:
+	return exp(-2.4 * u) * sin(TAU * u) * 1.7 if u < 1.0 else 0.0
+
+
+# How far it is on its way to the gate and back.
+static func _flight(seconds: float) -> float:
+	return pow(seconds / TO_GATE, 2.0) if seconds < TO_GATE else 1.0 - smoothstep(TO_GATE + 0.06, FROM_GATE, seconds)
+
+
+# It bumps the gate, the gate shakes, and water trickles out below until it opens.
+func _shake(c: Count, dt: float) -> void:
+	if _aim != Dam.NO_GATE and _shrugged >= TO_GATE and _shaken == Dam.NO_GATE:
+		_shaken = _aim
+		_shaking = 0.0
+		var at := _gates[_aim + 1].global_position + Vector3(0.0, 9.0, -2.0)
+		_play("clank", at, 0.45)
+		Fx.burst(self, "slam_dust", at, 24, GREY, Vector3.FORWARD, true)
+	if _shaken == Dam.NO_GATE:
+		return
+	_shaking += dt
+	var gate := _gates[_shaken + 1]
+	var rattle := 0.0 if MotionPrefs.reduced_motion else exp(-3.0 * _shaking) * sin(TAU * 9.0 * _shaking)
+	gate.position.x = _shaken * Count.PITCH + 0.5 * rattle
+	gate.rotation.z = 0.03 * rattle
+	_trickle -= dt
+	if not c.live() and _trickle <= 0.0:
+		_trickle = 0.12
+		_splash(gate.global_position + Vector3(6.0 * sin(_shaking * 31.0), 0.6, -1.5), int(signf(sin(_shaking * 31.0))))
+	if c.live() or _shaking > 3.0:
+		gate.position.x = _shaken * Count.PITCH
+		gate.rotation.z = 0.0
+		_shaken = Dam.NO_GATE
+		_aim = Dam.NO_GATE
+
+
+# What does not count: dull iron and dust from a blow, a jerk away from a miss, no light and no sparks.
+# With a gate it flies back against that one.
+func recoil(ball: Vector3, struck: bool, gate: int) -> void:
 	_shrugged = 0.0
+	_aim = gate
+	_shaken = Dam.NO_GATE
 	var at := _core.global_position
+	if not struck:
+		_play("ride_cable_clink", at, 0.6)
+		return
 	_play("clank", at, 0.42)
 	_play("land_thud", at, 0.7)
-	Fx.burst(self, "slam_dust", at + Vector3(0.0, -2.0, -4.0), 16, Color("b9a68c"), Vector3.FORWARD, true)
+	var out := at.direction_to(ball)
+	Fx.burst(self, "slam_dust", at + out * 4.6, 24, GREY, out, true)
 
 
-func whistle(at: Vector3) -> void:
-	_play("sluice_valve_warning", at)
+# A hook on its way to the drum: the rope shows how far it gets.
+func throw_hook(at: Vector3, seconds: float) -> void:
+	_glance.hook(at, seconds)
+
+
+# The vent under `at` blows in `seconds`.
+func whistle(at: Vector3, seconds: float) -> void:
+	if is_instance_valid(Anchor.WorldSound.audio):
+		Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", at, seconds, null, 1.0, -3.0)
 
 
 func burst(at: Vector3) -> void:
@@ -419,8 +510,9 @@ func release(root: Node3D, player, events) -> void:
 	events.run_ended.connect(queue_free.unbind(1))
 	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for gone: Node3D in _chutes + _cables + [_ground, _rack]:
+	for gone: Node3D in _cables + [_rack, _lesson]:
 		gone.visible = false
+	create_tween().tween_method(_run_off, 0.0, GateWater.YARD_DRIES_S, GateWater.YARD_DRIES_S)
 	# Whoever rolls up to the wreck looks through it.
 	for piece: MeshInstance3D in _core.find_children("*", "MeshInstance3D", true, false):
 		piece.visibility_range_begin = WRECK_NEAR
@@ -456,6 +548,20 @@ func release(root: Node3D, player, events) -> void:
 	swept.tween_interval(LIES)
 	swept.tween_property(self, "position:y", position.y - 40.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	swept.tween_callback(queue_free)
+
+
+# The last wave is only a picture now: it sinks under the ball and holds nothing.
+func _run_off(since: float) -> void:
+	var wave := _chutes[_poured]
+	GateWater.sink(wave.material_override, since / GateWater.SINKS_S)
+	wave.visible = wave.visible and since < GateWater.SINKS_S
+	_ground.run_off(since / GateWater.YARD_DRIES_S)
+
+
+# How high the drawn wave stands over its bed.
+func wave_high() -> float:
+	var wave := _chutes[_poured]
+	return maxf(0.0, wave.material_override.get_shader_parameter("upright")) * wave.scale.y * (Count.RISE - 1.0) if wave.visible else 0.0
 
 
 func wreck_at() -> Vector3:

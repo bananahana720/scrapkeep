@@ -108,8 +108,6 @@ func _build_tool() -> void:
 		for bone_name in ["KitePawLeft", "KitePawRight"]:
 			_paw_bones.append(_windup_rig.find_bone(bone_name))
 		for part in parts.meshes:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh

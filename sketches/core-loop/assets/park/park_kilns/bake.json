@@ -52,7 +52,7 @@
     "min": 8.0
   },
   "map": "park_kilns",
-  "park_sha256": "c8dfc1585c36ebe16d4bea59d003937a89396d127d941471f9d9e39e6d832e34",
+  "park_sha256": "7e32f9fd1975a478efcafdc0b7a275f2923aee30d307bf03dd39b2944acc9aff",
   "schema": "scrapkeep-park-bake/1",
   "tool_sha256": "9ad4b0322ae603a2346ba8a2a2e625c005fc7c30321b310cab2fd8d3747f56cf"
 }

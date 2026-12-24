@@ -2,6 +2,9 @@
  "miniboss_sites": [
   {"id": "pit_mb_early", "at": [-140, -230], "radius_m": 38, "near": "fall_hill_1_a", "third": "early", "miniboss": "rogue_skip"},
   {"id": "pit_mb_mid", "at": [175, -140], "radius_m": 38, "near": "switchback_camp", "third": "mid", "miniboss": "rogue_skip"}],
+ "rogue_places": [
+  {"id": "pit_rogue", "at": [-14, -52], "radius_m": 40, "wakes_m": 85, "starts_past_z": 112, "ends_past_z": 195, "keeps_x": [-30, 30],
+   "why": "it shows itself on the bench between the third and fourth fall, 14 m beside the line, and lets the ball drop at the lip at z -22; the fight is on the mine floor, after the repair ring at z 102 and before the run-up to the Warden, never west of x -30"}],
  "risk_rows": [
   {"id": "pit_floor_sump", "route": "floor_bowl", "hazards": ["floor_sump_jaws"], "reward": "floor_sump",
    "payload": {"kind": "relic_vault", "cores": 1, "at": [-90, 120]}},

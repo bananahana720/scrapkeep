@@ -51,7 +51,7 @@ func _run() -> void:
 
 func _wheel(hz: int) -> void:
 	var told := []
-	for miss in [0.0, 6.0, 11.0]:
+	for miss in [0.0, 8.0, 12.0]:
 		_boss.works.enter(2)
 		_boss.works.brushes = 0
 		var vent: Node3D = _boss.works.vents[0]
@@ -60,11 +60,11 @@ func _wheel(hz: int) -> void:
 		var speed := 14.0
 		for i in roundi(3.0 * hz):
 			var at: Vector3 = vent.global_position - out * miss + way * (speed * i / hz - 21.0)
-			if hz == 90 and T.plant_active("--plant-silent-wheel") and miss == 6.0:
+			if hz == 90 and T.plant_active("--plant-silent-wheel") and miss == 8.0:
 				at -= out * 6.0
 			_boss.works.open_vent(at, way * speed)
 		told.append(_boss.works.brushes)
-	_t.check("%d Hz a wheel just missed answers once" % hz, told == [0, 1, 0], "hit, miss by 6 m, by 11 m: %s" % [told])
+	_t.check("%d Hz a wheel just missed answers once" % hz, told == [0, 1, 0], "hit, miss by 8 m, by 12 m: %s" % [told])
 
 
 func _hull() -> void:

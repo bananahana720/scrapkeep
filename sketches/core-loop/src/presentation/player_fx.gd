@@ -163,6 +163,7 @@ func setup(ctx_ref, vfx_ref = null, staged := false) -> void:
 	if staged:
 		await get_tree().process_frame
 	_build_rim()
+	ctx.events.player_died.connect(overdrive_out)
 	_build_rivet_fire()
 	if staged:
 		await get_tree().process_frame
@@ -927,6 +928,10 @@ func impact_frame(at: Vector3, strength: float) -> bool:
 		return false
 	if camera == null or camera.cam == null or camera.cam.is_position_behind(at):
 		return false
+	# A blow that bounced off a boss does not flash like one that counted.
+	var boss = ctx.get("boss") if ctx != null else null
+	if boss != null and boss.has_method("holds_flash") and boss.holds_flash(at):
+		return false
 	_last_frame = _clock
 	_frame.fire(camera.cam.unproject_position(at), strength, _rng.randi(), heat_k(might))
 	spawned["impact_frame"] = spawned.get("impact_frame", 0) + 1
@@ -1443,6 +1448,13 @@ func _build_rim() -> void:
 	_rim.visible = false
 	_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(_rim)
+
+
+# A broken ball does not glow, and nothing would put it out while the world stands still.
+func overdrive_out() -> void:
+	overdrive = false
+	heat = 0.0
+	_rim.visible = false
 
 
 func overdrive_step(speed: float, delta: float) -> bool:

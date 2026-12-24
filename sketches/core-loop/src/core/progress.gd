@@ -461,6 +461,7 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 	elif signal_name == "enemy_killed" and not is_bot:
 		var rogue_id := PilotStory.patch_rogue_for_kind(String(fact.get("kind", "")))
 		if rogue_id != "":
+			PilotStory.note_rogue_beaten(_run, _codex, rogue_id, fact.get("at", Vector3.ZERO))
 			if _codex != null and _codex.has_method("mark_known"):
 				_codex.mark_known(rogue_id)
 			if _events != null and _events.has_signal("world_fact"):

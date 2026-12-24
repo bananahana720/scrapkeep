@@ -2,10 +2,12 @@ extends SceneTree
 
 # No ground stands inside a water tube: in every park the baked ground stays outside the bore of every row of kind
 # water_tube, all round it and from the start of the full bore to the way out. Ground in there stops a ball dead in the ride.
-# Planted: a ridge across each tube, and a wall that only reaches over its floor, are found.
+# Planted: a ridge across each tube, and a wall that only reaches over its floor, are found. So is the park's own rock
+# where the room cut out of it for a tube is left out.
 
 const T := preload("res://tests/support/t.gd")
 const Traps := preload("res://tests/support/ground_traps.gd")
+const ParkRock := preload("res://src/world/park/park_rock.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 
 const PARK_DIR := "res://src/world/park"
@@ -28,17 +30,33 @@ func _initialize() -> void:
 		if rows.is_empty():
 			continue
 		var heights: PackedFloat32Array = Traps.of_park(park["map"])["heights"]
+		_uncut(park, rows, heights)
 		for row: Dictionary in rows:
 			tubes += 1
 			var course := WaterTube.Course.new(row)
 			var name := "%s, %s" % [park["map"], row["id"]]
 			var found := inside(course, heights)
-			_t.check("%s: no ground in the bore" % name, found.is_empty(), "%d places, the worst %s" % [found.size(), _worst(found)])
+			_t.check("%s: no ground in the bore" % name, found.is_empty(), "ground stands in it at %d places, the worst %s" % [found.size(), _worst(found)])
 			var middle := course.frame(course.straight * 0.5).origin
 			_t.check("PLANTED: %s, a ridge across it is found" % name, not inside(course, _with(heights, middle, middle.y + RIDGE_M)).is_empty())
 			_t.check("PLANTED: %s, a sill on its floor is found" % name, not inside(course, _with(heights, middle, _floor(course) + SILL_M)).is_empty())
 	_t.check("there are water tubes", tubes > 0, str(tubes))
 	quit(_t.verdict())
+
+
+func _uncut(park: Dictionary, rows: Array, heights: PackedFloat32Array) -> void:
+	var rocks: Array = park.get("rock_rows", []).duplicate(true)
+	var niches := 0
+	for rock: Dictionary in rocks:
+		niches += rock.get("niches", []).size()
+		rock.erase("niches")
+	if niches == 0:
+		return
+	var solid := heights.duplicate()
+	ParkRock.lay(solid, park.merged({"rock_rows": rocks}, true))
+	var hit := rows.filter(func(row: Dictionary) -> bool: return not inside(WaterTube.Course.new(row), solid).is_empty())
+	_t.check("PLANTED: %s, the rock without its %d niches fills a tube" % [park["map"], niches], not hit.is_empty(),
+			", ".join(hit.map(func(row: Dictionary) -> String: return row["id"])))
 
 
 # Every place on the bore's wall that the ground is higher than: {s: metres down the tube, at, deep: metres of ground over it}.

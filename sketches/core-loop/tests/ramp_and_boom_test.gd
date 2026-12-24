@@ -126,6 +126,7 @@ func _plate_is_a_ramp() -> void:
 			"rides %d, slowest %.1f m/s, %.1f m up, turned %.1f" % [unit.rides, row["low"], row["top"], row["turned"]])
 	var late = await _warning("ramp_flipper", 12.0)
 	var where: Vector3 = late.telegraph().center
+	t.check("the plate is seen lying on the mark, and is gone from the machine's back", _plate_lies(late, where) and _flap_size(late) < 0.01, "flap %.3f" % _flap_size(late))
 	# Away from the plate at the snap.
 	game.player.reset_to(_ground(START.x - 14.0, START.y))
 	while not late.is_ramp():
@@ -135,6 +136,23 @@ func _plate_is_a_ramp() -> void:
 	t.check("and lifts a ball that rolls over it", late.rides == 1 and row["top"] > 1.0 and row["low"] > 13.0, "rides %d, %.1f m up" % [late.rides, row["top"]])
 	await _frames(roundi(hz * Flipper.STANDS_S))
 	t.check("then it folds", not late.is_ramp(), "")
+	await _frames(roundi(hz * (Flipper.FOLD_S + 0.1)))
+	t.check("and the machine has it on its back again, once", not _plate_of(late).is_visible_in_tree() and _flap_size(late) > 0.99, "flap %.3f" % _flap_size(late))
+
+
+func _plate_lies(unit, at: Vector3) -> bool:
+	var plate := _plate_of(unit)
+	return plate.is_visible_in_tree() and plate.top_level and plate.global_position.distance_to(at) < 0.5
+
+
+func _plate_of(unit) -> Node3D:
+	return unit.find_child("RampPlate", true, false)
+
+
+# The bone the machine's own flap hangs on; next to nothing means it is not drawn.
+func _flap_size(unit) -> float:
+	var bones: Skeleton3D = unit.machine.skeleton
+	return bones.get_bone_pose_scale(bones.find_bone("RampPlate")).x
 
 
 func _boom_misses_and_sticks() -> void:
