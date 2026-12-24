@@ -592,12 +592,14 @@ func _transients(view, player) -> void:
 			player.kit.empty_age += FRAME
 			var out: Vector3 = view.cable_tip - player.shown_position()
 			end = out if out.length() > end.length() else end
+		player.kit.empty_age = Tuning.EMPTY_THROW_S - 0.0001
+		view.step(FRAME)
 		var home: float = view.cable_tip.distance_to(player.shown_position())
 		player.kit.empty_age = -1.0
 		view.step(FRAME)
 		var way := Vector3.FORWARD * 40.0 if sent else Vector3.RIGHT * 20.0
 		_t.check("a hook that is out flies where it is sent and comes home, the next one where it was thrown",
-			end.distance_to(way) < 2.5 and home < 5.0 and not view.cable.visible, "sent %s, one still out %s: out to %s, home to %.1f m" % [sent, case[1], end, home])
+			end.distance_to(way) < 2.5 and home < 1.5 and not view.cable.visible, "sent %s, one still out %s: out to %s, home to %.1f m" % [sent, case[1], end, home])
 	player.events.line_state_changed.emit("broke", null, Vector3(4.0, 0.0, 0.0), "out_of_reach")
 	view.step(FRAME)
 	var pieces: int = view.cable.mesh.get_surface_count()
