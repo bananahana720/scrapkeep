@@ -1,4 +1,4 @@
-# smoke: solo (world 2 stage entrance, gate and posture boss; 200 s simulated budget)
+# smoke: solo fixed-fps=90 (world 2 stage entrance, gate and posture boss; 200 s simulated budget)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
