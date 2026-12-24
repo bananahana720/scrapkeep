@@ -1,10 +1,10 @@
 # Fast crowd library on older Linux
 
-**For a player:** the library now loads from glibc 2.31 on (before: only 2.43). On this machine (2.39), a crowd step with 100 enemies takes 1.48 ms instead of 1.78 ms.
+**For a player:** the library now loads from glibc 2.31 on (before: 2.43). On this machine (2.39), a crowd step with 100 enemies takes 1.48 ms instead of 1.78 ms.
 
 **For a builder:** `scons zig="python -m ziglang"` builds the Linux library (ziglang 0.13.0). Bearings use float64 like GDScript. Lint rule L61 names a library that asks for more than 2.31.
 
-**Commits:** 415e98756, 830f063fd, 92b95c9ca. The report is a fourth.
+**Commits:** 415e98756, 830f063fd, 92b95c9ca, then this report.
 
 **Tests, library loaded**
 - horde_native_ulp_parity_test: before 9 of 17 red here (7 where the library loads), now 3
@@ -23,7 +23,7 @@
 - winch_drone never catches the ball in either
 
 **Open**
-- The terrain add-on needs a newer libstdc++ (GLIBCXX_3.4.29) than Ubuntu 20.04 has, so the game still breaks there. L61 does not check this.
+- The terrain add-on needs a newer libstdc++ (GLIBCXX_3.4.29) than Ubuntu 20.04 has, so the game still breaks there. L61 misses this.
 - The Mac library is not rebuilt and keeps the float32 maths.
 - Three Node tests are red: two model budgets, one Moss probe timeout (also with the library off).
-- Nobody has looked at a crowd on a screen.
+- Not looked at on a screen.
