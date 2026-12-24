@@ -22,6 +22,8 @@ const PARKS := {
 # From the arches' line to the card with the stick held onward, and behind the arches with no key held.
 const PRESSED_S := 3.0
 const RESTED_S := 10.0
+# A ball that lay beyond the exit line when the arches rose has at least this long to choose.
+const WAITS_S := 7.0
 # The exit line (DamRide.EXIT_LINE_M), metres past the arches, and where a ball turns round before it.
 const LINE_M := 19.0
 const TURNS_M := 4.0
@@ -84,6 +86,7 @@ func _run() -> void:
 						await _ride(park, "behind %s %.0f m/s" % [start, mps], -1, start, mps, stick)
 		if only in ["", "line"]:
 			await _before_the_win(park)
+			await _ride(park, "arch 1 28 m/s with the Warden's drop", 1, [-BEFORE_M, 0.0], 28.0, "forward", true)
 			for mps: float in [12.0, 21.0, 28.0] if all else [21.0]:
 				await _ride(park, "arch 1 %.0f m/s" % mps, 1, [-BEFORE_M, 0.0], mps, "turn")
 	if not waits.is_empty():
@@ -125,7 +128,7 @@ func _before_the_win(park: String) -> void:
 		"%.0f m past it, %s, %s" % [past, cards, game.flow.state_name()])
 
 
-func _ride(park: String, start_name: String, arch: int, start: Array, mps: float, stick: String) -> void:
+func _ride(park: String, start_name: String, arch: int, start: Array, mps: float, stick: String, drop := false) -> void:
 	var player = game.player
 	var stage: int = PARKS[park].stage
 	var label := "%s %d Hz %s %s" % [park, hz, start_name, stick]
@@ -163,6 +166,13 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	var line_s := -1.0
 	var card_s := -1.0
 	var card_at := Vector3.ZERO
+	var owed := 0
+	var cogs_before: int = game.run.cogs
+	var scrap_before: int = game.run.scrap
+	if drop:
+		owed = game.build.scrap.cog_value()
+		game.events.enemy_killed.emit("warden", shown[0].at.lerp(shown[-1].at, 0.5) + way * 28.0, 60)
+		owed = game.build.scrap.cog_value() - owed
 	ticks = 0
 	while game.flow.state in [game.flow.GATES, game.flow.LAUNCH] and game.run.stage == stage and ticks < OUT_S * hz:
 		var p: Vector3 = player.shown_position()
@@ -198,6 +208,9 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	t.check(label + " gets one card", cards.size() == 1, str(cards))
 	if card_s < 0.0:
 		return
+	if drop:
+		t.check(label + " takes along all that the Warden dropped", owed > 0 and game.run.cogs - cogs_before >= owed and game.run.scrap - scrap_before >= owed,
+			"%d dropped of each, %d cogs and %d scrap in hand" % [owed, game.run.cogs - cogs_before, game.run.scrap - scrap_before])
 	if Parts.def(cards[0]) != null:
 		t.check(label + " keeps the card's part", game.run.parts.size() == parts_before + 1 and cards[0] in game.run.parts, str(game.run.parts))
 	t.check(label + " keeps its speed as the card comes", taken_mps > held_mps - 1.0, "%.1f, then %.1f m/s" % [held_mps, taken_mps])
@@ -210,8 +223,11 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 				near = offer
 		t.check(label + " gets the nearest arch's card", cards[0] == near.part_id, "%s at %s" % [cards[0], card_at])
 		if stick == "forward" and line_s > 0.0:
-			t.check(label + " has its card soon", card_s - line_s <= PRESSED_S, "%.1f s" % (card_s - line_s))
-			waits.append(card_s - line_s)
+			t.check(label + " has its card soon", card_s - line_s <= (PRESSED_S if arch >= 0 else RESTED_S), "%.1f s" % (card_s - line_s))
+			if arch >= 0:
+				waits.append(card_s - line_s)
+			elif start[0] > LINE_M:
+				t.check(label + " was beyond the line already and is not taken at once", card_s >= WAITS_S, "%.1f s" % card_s)
 		elif line_s >= 0.0:
 			t.check(label + " has its card with no key", card_s - line_s <= RESTED_S, "%.1f s" % (card_s - line_s))
 

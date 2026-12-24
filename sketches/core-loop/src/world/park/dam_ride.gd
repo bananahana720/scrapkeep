@@ -33,6 +33,7 @@ var _carrying := false
 var _behind_s := 0.0
 var _was_past := INF
 var _came_past := false
+var _line_counts := true
 # The arch whose card a ball gets that the water takes without one. -1: none.
 var gives := -1
 var _rig
@@ -47,7 +48,8 @@ const SILL_M := 14.0
 const SHORE_REACH_M := 60.0
 # A ball that got behind the arches without a card gets the nearest arch's, and the water takes it: at once where it
 # crosses the exit line, this far past the arches, at any speed; PRESSED_S after it came past them if it presses on; and
-# RESTED_S after it got there, or after the arches rose around it, whatever else it does. Whoever steers back keeps the choice.
+# RESTED_S after it got there, or after the arches rose around it, whatever else it does. The line does not count for a ball
+# that lay beyond it when they rose. Whoever steers back keeps the choice.
 const EXIT_LINE_M := 19.0
 const PRESSED_S := 2.2
 const RESTED_S := 8.0
@@ -251,16 +253,21 @@ func _give(delta: float, pos: Vector3, offers: Array, player) -> int:
 	var past := _along(pos) - _arch_line(offers)
 	var was := _was_past
 	_was_past = past
+	if was == INF:
+		_line_counts = past < EXIT_LINE_M
 	var half := half_width_at(_along(pos)) if profile == "channel" else width * 0.5
 	if past < 0.0:
 		_behind_s = 0.0
 		_came_past = false
+		_line_counts = true
 		return -1
 	_came_past = _came_past or was < 0.0
 	var steers := _along(player.held_heading())
+	if steers < -0.3:
+		_behind_s = 0.0
 	if steers < -0.3 or absf(_side(pos)) > half:
 		return -1
-	if was < EXIT_LINE_M and past >= EXIT_LINE_M:
+	if _line_counts and was < EXIT_LINE_M and past >= EXIT_LINE_M:
 		_behind_s = RESTED_S
 	_behind_s += delta * (RESTED_S / PRESSED_S if _came_past and steers > 0.3 else 1.0)
 	if _behind_s < RESTED_S:
