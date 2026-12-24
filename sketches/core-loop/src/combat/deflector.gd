@@ -51,6 +51,8 @@ func _build_tool() -> void:
 	_body = MeshInstance3D.new()
 	_body.name = "Body"
 	_body.mesh = parts["body"]
+	_base_color = Palette.SLATE_INK
+	_material.albedo_color = _base_color
 	EnemyModelKit.edge_light(_material)
 	_body.set_surface_override_material(parts["flash"], _material)
 	_dish.add_child(_body)
