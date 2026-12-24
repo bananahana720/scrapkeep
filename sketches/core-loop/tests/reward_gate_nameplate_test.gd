@@ -709,6 +709,9 @@ func _game_part() -> void:
 	for _i in 3:
 		await process_frame
 
+	game.flow._set_state(game.flow.GATES)
+	await _under_the_lamp(game, middle, stood)
+
 	# Names hide when the game is not in play: the run ends under the standing gates, or a menu pauses the game.
 	var showing := _named(gates).size()
 	game.flow._set_state(game.flow.DEAD)
@@ -719,7 +722,6 @@ func _game_part() -> void:
 	for _i in 3:
 		await process_frame
 	_t.check("G. and the names are back when play resumes", _named(gates).size() == showing, "%d named" % _named(gates).size())
-	await _under_the_lamp(game, middle, stood)
 	game.get_tree().paused = true
 	for _i in 3:
 		await process_frame
@@ -743,7 +745,6 @@ func _game_part() -> void:
 	# G. The hand-over, as the game emits it. Flow and world both hear reward_chosen; whichever is first, the
 	# take's stamp is the part's name.
 	game.launch_take.force_live = true
-	game.flow._set_state(game.flow.GATES)
 	game.events.reward_chosen.emit("impact_driver")
 	var natural_word: String = game.launch_take._word.text
 	_t.check("G. reward_chosen through the game's events: the take is running with the part's name", game.launch_take.busy() and natural_word == "Impact Driver" and not game.launch_take._wordless,
