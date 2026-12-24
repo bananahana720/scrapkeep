@@ -444,18 +444,19 @@ def ballast_heavy():
     m.crest("BallastSled", (0, -1.20, 3.30), [w for s in (-1, 1) for w in ([(s * 0.86, -1.10, 1.20), (s * 0.20, -1.36, 3.24)], [(s * 0.57, -0.28, 2.90), (s * 0.20, -0.98, 3.24)])])
     m.pose("rest")
     m.pose("notice", BallastStone=((0, 0, 0.24), (0, 0, 5)), BallastDrum=((0, 0, 0), (40, 0, 0)))
-    m.pose("windup", BallastSled=((0, -0.05, 0.03), (4, 0, 0)), BallastStone=((0, 0, HOIST), (-4, 0, 0)), BallastDrum=((0, 0, 0), (170, 0, 0)))
+    m.pose("windup", BallastSled=((0, -0.05, 0.05), (4, 0, 0)), BallastStone=((0, 0, HOIST), (-4, 0, 0)), BallastDrum=((0, 0, 0), (170, 0, 0)))
     m.pose("strike", BallastStone=((0, 0, -0.10), (0, 0, 0)))
     # It lies crooked in its own dent, and the poles lean after it.
     m.pose("spent", BallastSled=((0, 0, 0), (0, 3, 0)), BallastStone=((0.03, 0, -0.07), (0, 6, 10)))
     m.pose("work", BallastStone=((0, 0, 0.45), (0, 0, -7)), BallastDrum=((0, 0, 0), (80, 0, 0)))
     m.pose("off", BallastStone=((0, 0, -0.10), (0, 0, 4)), BallastSled=((0, 0, 0), (-2, 0, 0)))
-    m.pose("stumble", BallastSled=((0, 0, 0.08), (3, 11, 0)), BallastStone=((0.18, 0, 0.55), (0, -20, 12)))
+    m.pose("stumble", BallastSled=((0, 0, 0.30), (3, 11, 0)), BallastStone=((0.18, 0, 0.55), (0, -20, 12)))
     m.pose("hang", BallastSled=((0, 0, 0), (0, 10, 0)), BallastStone=((0.10, 0, 0.25), (0, -22, 8)))
-    # The pull: it rears back into the guy rope with its nose off the ground, and hauls.
-    m.pose("haul", BallastSled=((0, -0.30, 0.42), (17, 0, 0)), BallastStone=((0, 0, 0.62), (-17, 0, 0)), BallastDrum=((0, 0, 0), (-120, 0, 0)))
-    m.pose("hauling", BallastSled=((0, -0.42, 0.58), (24, 0, 0)), BallastStone=((0, 0, 0.30), (-24, 0, 0)), BallastDrum=((0, 0, 0), (-290, 0, 0)))
-    m.pose("brace", BallastSled=((0, -0.12, 0), (13, 0, 0)), BallastStone=((0, 0, 0.10), (-13, 0, 0)))
+    # The pull: it rears back into the guy rope with its nose off the ground, and hauls. Its heels stay down: the sled goes up
+    # by what they would dig in, 1.16 sin a + 0.18 cos a - 0.20.
+    m.pose("haul", BallastSled=((0, -0.30, 0.29), (17, 0, 0)), BallastStone=((0, 0, 0.62), (-17, 0, 0)), BallastDrum=((0, 0, 0), (-120, 0, 0)))
+    m.pose("hauling", BallastSled=((0, -0.42, 0.41), (24, 0, 0)), BallastStone=((0, 0, 0.30), (-24, 0, 0)), BallastDrum=((0, 0, 0), (-290, 0, 0)))
+    m.pose("brace", BallastSled=((0, -0.12, 0.22), (13, 0, 0)), BallastStone=((0, 0, 0.10), (-13, 0, 0)))
     return m
 
 
