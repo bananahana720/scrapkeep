@@ -9,6 +9,9 @@ const Activities := preload("res://src/world/activities.gd")
 
 # The activity sites a ball can use without stopping.
 const SITES := ["enemy_camp", "elite_arena", "cracked_cache", "hauler_bounty"]
+# A ball that just rolls along is this fast. A cache that asks for more, or shows the road its back, is left out.
+const ROLL_MPS := 25.0
+const FRONT_M := 15.0
 
 var ctx
 var _choice: ParkFirst
@@ -85,6 +88,8 @@ func _offers(ball: Vector3, from: float, left: float, warden: Vector3) -> Array:
 			continue
 		if site.id == "hauler_bounty" and (not is_instance_valid(site.brute) or site.brute.is_dead()):
 			continue
+		if site.wall != null and not (world.activities.ram_bar(site) <= ROLL_MPS and _faces_road(site)):
+			continue
 		out.append(_offer(site.id, site.get_instance_id(), site.global_position, site))
 	for cage in world.rescue.waiting():
 		out.append(_offer("cage", cage.quest, cage.at))
@@ -99,6 +104,12 @@ func _offers(ball: Vector3, from: float, left: float, warden: Vector3) -> Array:
 		offer.road = maxf(ball.distance_to(offer.at), maxf(absf(offer.left - left), gone if is_finite(gone) else 0.0))
 		offer.warden_m = warden.distance_to(offer.at)
 	return out
+
+
+# Whether the road from the arrival comes to the front wall before it comes to the back.
+func _faces_road(site: Node3D) -> bool:
+	var out := site.global_basis.z.slide(Vector3.UP).normalized() * FRONT_M
+	return _graph.d_spawn(_ground(site.global_position + out)) < _graph.d_spawn(_ground(site.global_position - out))
 
 
 static func _offer(kind: String, key: Variant, at: Vector3, site: Variant = null) -> Dictionary:
