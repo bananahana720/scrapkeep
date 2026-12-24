@@ -97,6 +97,17 @@ func _run() -> void:
 	want.append_array(unsaid.slice(GAINED - PARTS_NAMED))
 	_t.eq("three are named after it, the tool first, then the newest parts in the order gained", await _heard(WATCH_S), want)
 
+	var shown := _gain(1)
+	var from := _clock
+	while _word() != shown[0] and _clock < from + 8.0:
+		await _settle(0.05)
+	_t.eq("planted control: the next part's name stands at the ball", _word(), shown[0])
+	var was = _game.flow.state
+	_game.flow.state = "summary"
+	await _settle(PartName.SHOW_SECONDS + 1.0)
+	_game.flow.state = was
+	_t.eq("a name the screen hid before it was read comes again", await _heard(8.0), shown)
+
 	_game.events.fight_phase_changed.emit("miniboss", 1, 2)
 	_t.check("planted control: a part waits again", _gain(1).size() == 1, "")
 	_game.events.stage_entered.emit(_game.run.stage, true)

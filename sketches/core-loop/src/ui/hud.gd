@@ -2644,7 +2644,8 @@ func _physics_process(delta: float) -> void:
 		if slow_phys or _hud_done_words == "":
 			_hud_done_words = String(objective_reading()["words"])
 		_done.step(delta, _hud_done_words)
-	if part_name.bought or not kit_confirming():
+	# A name the screen hides keeps its time: one still to be read is not used up unseen.
+	if part_name.bought or (part_name.visible and not kit_confirming()):
 		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:
 		_step_fight_hint()
