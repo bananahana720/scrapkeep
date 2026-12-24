@@ -33,7 +33,7 @@ const FOUND_AT := 0.79
 const KNOCK_PLACE := "waking_bolts"
 # Where a ball that left the arena may come back: turns from the place it left by, nearest first.
 const BACK_TURNS := [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5, 1.8, -1.8, 2.1, -2.1, 2.5, -2.5, PI]
-const BACK_TURNS_LANE := [0.0, 0.2, -0.2]
+const BACK_TURNS_LANE := [0.0, 0.2, -0.2, -0.36]
 const BEFORE_FOOT := 0.5
 const BACK_OFF_MACHINE := 9.0
 const BACK_OFF_CART := 4.0
@@ -664,6 +664,7 @@ func _hurt(kind: String, push: Vector3) -> void:
 		_trace("spared_" + kind)
 		return
 	_trace("hit_" + kind)
+	floors.thrown = floors.age
 	ctx.player.add_velocity(DamageRule.shove(ctx.player.state.velocity, push))
 
 
