@@ -35,6 +35,12 @@ const REEL := 0.5
 # Its hanging leaf rammed: a real hit, and it takes that long to find its balance. As long the ball rolls on past it.
 const TUGGED_S := 0.8
 const SWAYS_AT := 14.0
+# Half its foot, how far the ball passes beside it, over which low edges it is dragged, and how it comes to rest.
+const FOOT_HALF := 1.9
+const SWEPT_CLEAR := 0.4
+const SWEPT_OVER := 0.4
+const SWEPT_LEAST_S := 0.1
+const SWEPT_ENDS := 0.25
 # Its lamp sits in its back between two plates, where the ball mostly does not see it. While it warns
 # the lamp stands up here on the mast, over everything else, and is seen from every side.
 const LAMP_UP := Vector3(0.0, 4.95, 0.4)
@@ -77,8 +83,9 @@ var friends_hit := 0
 
 var _leaf := Leaf.new()
 var _passes := false
-var _by_the_leaf := false
 var _past_left := 0.0
+var _swept := Vector3.ZERO
+var _swept_left := 0.0
 var _beats_open := 6.0
 var _airborne := false
 var _leaps := 0
@@ -1052,26 +1059,44 @@ func _tug(speed: float) -> void:
 	if target.get("exceptions") != null:
 		target.exceptions.hold(self)
 	if speed >= SpeedTier.MULTIPLES[SpeedTier.CRUISE] * target.tuning.tier_cruise():
-		_by_the_leaf = true
 		target.struck.emit(self, "ram", speed)
-		_by_the_leaf = false
 	else:
 		clanked.emit(global_position)
 	_lean_way = _leaf.way()
 	_lean = maxf(_lean, minf(1.0, speed / SWAYS_AT))
+	if not is_dead():
+		_sweep_aside(_leaf.way(), speed)
+
+
+# The pulled rope drags it off the ball's way: a ball that comes straight at it rolls past beside it, not through it.
+func _sweep_aside(way: Vector3, speed: float) -> void:
+	var to := global_position - _ball()
+	var side := way.cross(Vector3.UP)
+	var ahead := to.dot(way)
+	var off := to.dot(side)
+	var facing := absf(global_basis.z.normalized().dot(way))
+	var half := FOOT_HALF * site_scale * (facing + sqrt(maxf(0.0, 1.0 - facing * facing)))
+	var clear := half + Tuning.RADIUS + SWEPT_CLEAR
+	if ahead <= 0.0 or absf(off) >= clear:
+		return
+	var goal := clear if off >= 0.0 else -clear
+	var over := global_transform.translated(Vector3.UP * SWEPT_OVER)
+	if test_move(over, side * (goal - off)) and not test_move(over, side * (-goal - off)):
+		goal = -goal
+	_swept_left = maxf(SWEPT_LEAST_S, (ahead - half - Tuning.RADIUS) / speed)
+	_swept = side * (goal - off) / _swept_left
 
 
 func _let_past(delta: float) -> void:
+	if _swept_left > 0.0 and not _passes:
+		_swept_left -= delta
+		var pull := 1.0 if _swept_left > 0.0 else SWEPT_ENDS
+		_knock = Vector3(_swept.x * pull, _knock.y, _swept.z * pull)
 	if _past_left <= 0.0:
 		return
 	_past_left -= delta
 	if _past_left <= 0.0 and not _passes and target.get("exceptions") != null:
 		target.exceptions.release(self)
-
-
-# A ram into the leaf pulls it off its balance, so it counts as one into an open machine.
-func hit_mult(hit_kind: String, part: String) -> float:
-	return SHARE_OPEN if _by_the_leaf and _is_good_ram(hit_kind) else super.hit_mult(hit_kind, part)
 
 
 func _pose_model(delta: float, blend: float) -> void:

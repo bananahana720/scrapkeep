@@ -7,6 +7,9 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Leaf := preload("res://src/combat/rival_leaf.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
+const Augments := preload("res://src/movement/augments.gd")
+const Hitscan := preload("res://src/combat/hitscan.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 const SPEEDS := [8.0, 14.0, 22.0]
@@ -14,6 +17,9 @@ const FLOOR := Vector3(128.0, 0.0, 20.0)
 const AHEAD := 6.9
 
 const KEPT := 0.85
+# Half its foot: what stands on it is as wide. A hand of the ball may reach over its edge.
+const FOOT_HALF := 1.9
+const TOUCHES := 0.15
 const ROWS := [["box, middle", 0.0, false], ["box, beside", 1.6, false], ["body, middle", 0.0, true], ["body, beside", 1.6, true]]
 
 var t := T.new("crane_box_test")
@@ -48,6 +54,7 @@ func _run() -> void:
 		for i in 60:
 			await physics_frame
 		var swung := {}
+		var costs := {}
 		for speed in SPEEDS:
 			for open in [false, true]:
 				for row in ROWS:
@@ -59,11 +66,19 @@ func _run() -> void:
 						continue
 					t.check(name + ": the ball rolls on the way it went", got.slowest >= speed * KEPT and got.along >= speed * KEPT, said)
 					t.check(name + ": and it is hit once, if that was a ram", got.rams == (1 if speed >= player.tuning.tier_cruise() * 0.55 else 0) and got.hurt == 0, said)
+					t.check(name + ": and it rolls past beside the machine, not through it", got.gap >= -TOUCHES, "%.2f m between them, it moved %.1f m" % [got.gap, got.moved])
+					costs["%s %.0f %s" % [row[0], speed, open]] = got.cost
 					swung[row[0] + str(open)] = swung.get(row[0] + str(open), []) + [got.swung]
+		for speed in SPEEDS.filter(func(v): return v > 14.0):
+			for row in ROWS.filter(func(r): return not r[2]):
+				var shut: float = costs["%s %.0f false" % [row[0], speed]]
+				var opened: float = costs["%s %.0f true" % [row[0], speed]]
+				t.check("%d Hz, %s, %.0f m/s: the box counts as the machine does, half as much while it is shut" % [hz, row[0], speed], shut > 0.0 and absf(opened / shut - 2.0) < 0.2, "%.1f %% shut, %.1f %% open" % [shut * 100.0, opened * 100.0])
 		for from in swung:
 			var wide: Array = swung[from]
 			t.check("%d Hz, %s: the harder the hit, the wider it swings" % [hz, from], wide[0] > 0.3 and wide[1] > wide[0] + 0.1 and wide[2] > wide[1] + 0.1, str(wide.map(func(angle): return snappedf(rad_to_deg(angle), 0.1))))
 		await _swings_back(hz)
+	await _aimed_at()
 	Engine.physics_ticks_per_second = usual
 	game.free()
 	quit(t.verdict())
@@ -100,17 +115,47 @@ func _roll(speed: float, open: bool, beside: float, body: bool) -> Dictionary:
 	var slowest := INF
 	var after := Vector3.ZERO
 	var swung := 0.0
+	var gap := INF
+	var stood: Vector3 = rogue.global_position
 	for i in int(1.4 * 9.0 / speed * hz) + hz / 4:
 		await physics_frame
 		var v: Vector3 = player.planar_velocity()
 		slowest = minf(slowest, v.length())
 		after = v
 		swung = maxf(swung, rogue.hanging_leaf().out)
+		var at: Vector3 = rogue.global_transform.orthonormalized().affine_inverse() * player.ball_position()
+		var half: float = FOOT_HALF * rogue.site_scale
+		gap = minf(gap, Vector2(maxf(0.0, absf(at.x) - half), maxf(0.0, absf(at.z) - half)).length() - 1.0)
 	var out := {"before": before, "slowest": slowest, "after": after.length(), "along": after.dot(way), "cost": (had - rogue.hp) / rogue.max_hp, "hp": rogue.max_hp,
-		"rams": rams.size(), "hurt": hurt.size(), "swung": swung}
+		"rams": rams.size(), "hurt": hurt.size(), "swung": swung, "gap": gap, "moved": rogue.global_position.distance_to(stood)}
 	player.struck.disconnect(struck)
 	rogue.free()
 	return out
+
+
+# The hook and a shot aimed at the box: the box itself stops neither, and the hook still takes the machine.
+func _aimed_at() -> void:
+	player.reset_to(game.ctx.terrain.drop_point(FLOOR.x - 60.0, FLOOR.z, 1.05))
+	await physics_frame
+	var rogue = game.ctx.spawner.spawn_enemy("rogue_crane", game.ctx.terrain.drop_point(FLOOR.x, FLOOR.z, 3.6))
+	rogue.set_physics_process(false)
+	rogue.rotation.y = PI
+	for i in 3:
+		await physics_frame
+	var space: PhysicsDirectSpaceState3D = root.get_world_3d().direct_space_state
+	var box: Vector3 = rogue.hanging_leaf().pose(Transform3D(Basis(Vector3.UP, PI), rogue.global_position), rogue.site_scale, 0.0).origin
+	for from in [["the front", Vector3(0.0, 0.0, 1.0)], ["aslant", Vector3(1.0, 0.0, 1.0).normalized()], ["the side", Vector3.RIGHT]]:
+		for far in [12.0, 20.0, 30.0]:
+			var ball: Vector3 = box + from[1] * far
+			ball.y = game.ctx.terrain.height(ball.x, ball.z) + 1.0
+			var eye: Vector3 = ball + from[1] * 7.0 + Vector3.UP * 3.5
+			player.kit.lock_body = null
+			player.kit.aim = Augments.no_aim()
+			var hook := Harpoon.target(player.kit, player.tuning, space, [rogue], eye, eye.direction_to(box), ball)
+			t.check("a hook aimed at the box from %s, %.0f m away, takes the machine" % [from[0], far], hook.get("body") == rogue)
+			var shot := Hitscan.cast(space, eye, eye.direction_to(box), ball, 60.0)
+			print("     a shot at the box from %s, %.0f m away: %s" % [from[0], far, "hits the machine" if shot.enemy == rogue else "goes past it"])
+	rogue.free()
 
 
 # With nothing rolling into it any more it comes to hang where it hung, and can then be hit again.
