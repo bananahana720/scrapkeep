@@ -127,7 +127,8 @@ var paused := false
 var arrivals: Array[Dictionary] = []
 # A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
 # may be near the ball at once, "attackers" how many machines may strike at once, "no_post" the "kinds" never placed in
-# its "area" [x, z, x, z]: one that cannot walk would stand in the way for good. Empty: no limit of its own.
+# its "area" [x, z, x, z]: one that cannot walk would stand in the way for good. "by_phase" says what is different in each
+# phase of the fight, [{"attackers": 2}, {}, {}] for example. Empty: no limit of its own.
 var crowd := {}
 # Big machines near the ball now, counted by the world.
 var large_near := 0
@@ -1371,9 +1372,13 @@ func _kind_stopped(kind: int) -> bool:
 
 # A Warden's limit on its crowd counts from the approach on, or the ball would find the crowd already there. It
 # outlasts the Warden, until the next stage.
-func near_warden(spec: Dictionary, off_m: float) -> void:
-	if spec.has("crowd") and off_m <= CROWD_M:
-		crowd = spec["crowd"]
+func near_warden(spec: Dictionary, off_m: float, phase := 1) -> void:
+	if not spec.has("crowd") or off_m > CROWD_M:
+		return
+	crowd = spec["crowd"]
+	var by_phase: Array = crowd.get("by_phase", [])
+	if by_phase.size() >= phase:
+		crowd = crowd.merged(by_phase[phase - 1], true)
 
 
 func is_large(kind_name: String) -> bool:

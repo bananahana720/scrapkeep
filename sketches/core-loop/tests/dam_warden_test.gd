@@ -2,7 +2,8 @@
 extends SceneTree
 
 # Plants, each must turn this red: --plant-no-call (the wave's sign does not swell when the water starts),
-# --plant-always-swollen (it is large all the time), --plant-sign-gone (it goes out 0.6 s after the water starts).
+# --plant-always-swollen (it is large all the time), --plant-sign-gone (it goes out 0.6 s after the water starts),
+# --plant-one-row (the crowd's row has no number of its own for each phase).
 
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")
@@ -111,9 +112,14 @@ func _run() -> void:
 	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
 	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
+	if not T.plant_active("--plant-one-row"):
+		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"by_phase": [{"attackers": 5}, {"attackers": 4}, {"attackers": 3}]}, true)}, true)
 	game.ctx.spawner.strike(w, "ram", 400.0)
+	var limits := [await _limit()]
 	for i in 2:
 		await _roll(w, d, i)
+		limits.append(await _limit())
+	t.eq("the crowd's limit follows the Dam's own three phases", limits, [5, 4, 3])
 	var helper = game.ctx.spawner.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(9, 556, 1.2))
 	var view = _winch(w)
 	await _roll(w, d, 2)
@@ -228,6 +234,13 @@ func _picture() -> int:
 func _place(above: float, look: Vector3, speed := Vector3.ZERO) -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(0, 530, above), speed)
 	game.camera.snap(look)
+
+
+# How many machines may strike at once, two ticks from now.
+func _limit() -> int:
+	for i in 2:
+		await physics_frame
+	return int(game.world.director.crowd.attackers)
 
 
 func _again():
