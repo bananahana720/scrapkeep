@@ -1,0 +1,109 @@
+# three-56, 547 s in all
+## trunk-10-5 | exit 0 | 102 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>15 lived 4.7 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 422, "phase<null>+knocked": 3 }
+      1 RT SUM #1 chaser hp 48>0 lived 10.8 s, from the middle 6.3 m, on the course 42%, { "chase": 283, "windup": 275, "lunge": 142, "recover": 272, "lunge+knocked": 1 }
+      1 RT SUM #2 chaser hp 48>18 lived 7.1 s, from the middle 6.2 m, on the course 39%, { "chase": 254, "windup": 165, "lunge": 82, "recover": 136, "lunge+knocked": 1 }
+      1 RT SUM #3 chaser hp 48>18 lived 7.6 s, from the middle 6.6 m, on the course 29%, { "chase": 291, "windup": 165, "lunge": 93, "recover": 136, "recover+knocked": 1 }
+      1 RING | pace 10 | hits 0 {  } | health 0.0 | glances 0 {  } | attacks 12, 0.40 a machine and second | beaten 4 of 4 at [4.7, 7.1, 7.6, 10.8] s | rams 9, took 186 | machine seconds 30 | ball 9.9 m/s on average | in the air 0%, at most 1.1 m up
+## standing-10-5 | exit 0 | 109 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 4.7 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 422 }
+      1 RT SUM #1 chaser hp 48>48 lived 60.0 s, from the middle 8.1 m, on the course 95%, { "gather": 10, "windup": 55, "lunge": 21, "recover": 68, "chase": 5246 }
+      1 RT SUM #2 chaser hp 48>48 lived 60.0 s, from the middle 8.1 m, on the course 97%, { "chase": 5400 }
+      1 RT SUM #3 chaser hp 48>48 lived 60.0 s, from the middle 8.0 m, on the course 93%, { "chase": 5218, "gather": 28, "windup": 55, "lunge": 31, "recover": 68 }
+      1 RING | pace 10 | hits 2 { "chaser": 1, "lobber": 1 } | health 20.0 | glances 0 {  } | attacks 3, 0.02 a machine and second | beaten 1 of 4 at [4.7] s | rams 1, took 42 | machine seconds 185 | ball 9.9 m/s on average | in the air 0%, at most 1.0 m up
+## both-10-5 | exit 0 | 109 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 4.7 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 422 }
+      1 RT SUM #1 chaser hp 48>48 lived 60.0 s, from the middle 8.1 m, on the course 95%, { "gather": 10, "windup": 55, "lunge": 21, "recover": 68, "chase": 5246 }
+      1 RT SUM #2 chaser hp 48>48 lived 60.0 s, from the middle 8.1 m, on the course 97%, { "chase": 5400 }
+      1 RT SUM #3 chaser hp 48>48 lived 60.0 s, from the middle 8.0 m, on the course 93%, { "chase": 5218, "gather": 28, "windup": 55, "lunge": 31, "recover": 68 }
+      1 RING | pace 10 | hits 2 { "chaser": 1, "lobber": 1 } | health 20.0 | glances 0 {  } | attacks 3, 0.02 a machine and second | beaten 1 of 4 at [4.7] s | rams 1, took 42 | machine seconds 185 | ball 9.9 m/s on average | in the air 0%, at most 1.0 m up
+## trunk-14-5 | exit 0 | 126 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>9 lived 2.1 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 189, "phase<null>+knocked": 1 }
+      1 RT SUM #1 chaser hp 48>15 lived 28.0 s, from the middle 6.9 m, on the course 44%, { "chase": 906, "windup": 495, "lunge": 252, "recover": 544, "aside": 294, "gather": 28, "lunge+knocked": 1 }
+      1 RT SUM #2 chaser hp 48>30 lived 28.4 s, from the middle 6.6 m, on the course 39%, { "chase": 907, "windup": 540, "lunge": 266, "recover": 673, "aside": 123, "recover+knocked": 11, "windup+knocked": 16, "lunge+knocked": 22 }
+      1 RT SUM #3 chaser hp 48>15 lived 41.9 s, from the middle 8.0 m, on the course 44%, { "chase": 1264, "windup": 693, "lunge": 357, "recover": 816, "aside": 588, "gather": 56, "windup+knocked": 1 }
+      1 RING | pace 14 | hits 4 { "heat_cook_off": 4 } | health 39999.6 | glances 0 {  } | attacks 33, 0.33 a machine and second | beaten 4 of 4 at [2.1, 28.0, 28.4, 41.9] s | rams 8, took 186 | machine seconds 100 | ball 13.8 m/s on average | in the air 0%, at most 1.0 m up
+## standing-14-5 | exit 0 | 96 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 2.1 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 189 }
+      1 RT SUM #1 chaser hp 48>34 lived 10.7 s, from the middle 6.0 m, on the course 28%, { "chase": 652, "gather": 84, "windup": 75, "lunge": 45, "recover": 68, "windup+knocked": 39 }
+      1 RT SUM #2 chaser hp 48>48 lived 12.6 s, from the middle 6.1 m, on the course 41%, { "gather": 68, "windup": 165, "lunge": 72, "recover": 136, "chase": 403, "aside": 294 }
+      1 RT SUM #3 chaser hp 48>48 lived 9.5 s, from the middle 7.5 m, on the course 26%, { "chase": 540, "gather": 84, "windup": 110, "lunge": 54, "recover": 68 }
+      1 RING | pace 14 | hits 2 { "chaser": 2 } | health 20.0 | glances 1 { "chaser lunge": 1 } | attacks 8, 0.23 a machine and second | beaten 4 of 4 at [2.1, 9.5, 10.7, 12.6] s | rams 4, took 186 | machine seconds 35 | ball 13.9 m/s on average | in the air 0%, at most 1.0 m up
+## both-14-5 | exit 0 | 98 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 2.1 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 189 }
+      1 RT SUM #1 chaser hp 48>48 lived 11.9 s, from the middle 3.9 m, on the course 12%, { "chase": 635, "aside": 294, "gather": 56, "windup": 55, "lunge": 27 }
+      1 RT SUM #2 chaser hp 48>48 lived 8.9 s, from the middle 6.7 m, on the course 32%, { "gather": 68, "windup": 165, "lunge": 74, "recover": 136, "chase": 354 }
+      1 RT SUM #3 chaser hp 48>48 lived 7.6 s, from the middle 7.6 m, on the course 31%, { "chase": 400, "gather": 56, "windup": 110, "lunge": 50, "recover": 68 }
+      1 RING | pace 14 | hits 0 {  } | health 0.0 | glances 3 { "chaser lunge": 3 } | attacks 7, 0.23 a machine and second | beaten 4 of 4 at [2.1, 7.6, 8.9, 11.9] s | rams 4, took 186 | machine seconds 30 | ball 13.9 m/s on average | in the air 0%, at most 1.0 m up
+## trunk-22-5 | exit 0 | 94 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 1.9 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 167 }
+      1 RT SUM #1 chaser hp 48>3 lived 3.7 s, from the middle 9.4 m, on the course 23%, { "chase": 147, "windup": 90, "lunge": 31, "recover": 68, "windup+knocked": 1 }
+      1 RT SUM #2 chaser hp 48>1 lived 5.1 s, from the middle 6.8 m, on the course 55%, { "chase": 131, "windup": 145, "lunge": 49, "recover": 136, "windup+knocked": 1 }
+      1 RT SUM #3 chaser hp 48>48 lived 9.2 s, from the middle 7.4 m, on the course 25%, { "chase": 134, "windup": 142, "lunge": 47, "recover": 136, "aside": 340, "gather": 28 }
+      1 RING | pace 22 | hits 0 {  } | health 0.0 | glances 0 {  } | attacks 9, 0.45 a machine and second | beaten 4 of 4 at [1.9, 3.7, 5.1, 9.2] s | rams 7, took 186 | machine seconds 20 | ball 21.7 m/s on average | in the air 0%, at most 1.0 m up
+## standing-22-5 | exit 0 | 105 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 1.9 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 167 }
+      1 RT SUM #1 chaser hp 48>48 lived 60.0 s, from the middle 3.7 m, on the course 1%, { "chase": 4700, "gather": 700 }
+      1 RT SUM #2 chaser hp 48>48 lived 9.2 s, from the middle 6.2 m, on the course 29%, { "gather": 40, "windup": 110, "lunge": 45, "recover": 68, "chase": 215, "aside": 347 }
+      1 RT SUM #3 chaser hp 48>48 lived 60.0 s, from the middle 3.9 m, on the course 2%, { "chase": 4728, "gather": 672 }
+      1 RING | pace 22 | hits 0 {  } | health 0.0 | glances 1 { "chaser lunge": 1 } | attacks 3, 0.02 a machine and second | beaten 2 of 4 at [1.9, 9.2] s | rams 2, took 90 | machine seconds 131 | ball 21.7 m/s on average | in the air 0%, at most 1.0 m up
+## both-22-5 | exit 0 | 108 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 1.9 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 167 }
+      1 RT SUM #1 chaser hp 48>48 lived 4.9 s, from the middle 5.1 m, on the course 6%, { "chase": 342, "gather": 28, "windup": 55, "lunge": 16 }
+      1 RT SUM #2 chaser hp 48>48 lived 60.0 s, from the middle 3.7 m, on the course 2%, { "gather": 684, "windup": 55, "lunge": 19, "recover": 68, "chase": 4574 }
+      1 RT SUM #3 chaser hp 48>48 lived 60.0 s, from the middle 4.0 m, on the course 3%, { "chase": 4399, "aside": 344, "gather": 657 }
+      1 RING | pace 22 | hits 0 {  } | health 0.0 | glances 1 { "chaser lunge": 1 } | attacks 3, 0.02 a machine and second | beaten 2 of 4 at [1.9, 4.9] s | rams 2, took 90 | machine seconds 127 | ball 21.7 m/s on average | in the air 0%, at most 1.0 m up
+## trunk-10-6 | exit 0 | 102 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>12 lived 4.0 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 360, "phase<null>+knocked": 3 }
+      1 RT SUM #1 chaser hp 48>16 lived 6.6 s, from the middle 6.5 m, on the course 45%, { "chase": 211, "windup": 165, "lunge": 82, "recover": 136, "lunge+knocked": 1 }
+      1 RT SUM #2 chaser hp 48>16 lived 7.2 s, from the middle 6.2 m, on the course 40%, { "chase": 264, "windup": 165, "lunge": 81, "recover": 136, "lunge+knocked": 1 }
+      1 RT SUM #3 chaser hp 48>21 lived 1.4 s, from the middle 6.6 m, on the course 0%, { "chase": 67, "windup": 55, "lunge": 2, "lunge+knocked": 1 }
+      1 RING | pace 10 | hits 1 { "chaser": 1 } | health 10.0 | glances 0 {  } | attacks 8, 0.42 a machine and second | beaten 4 of 4 at [1.4, 4.0, 6.6, 7.2] s | rams 8, took 186 | machine seconds 19 | ball 9.9 m/s on average | in the air 0%, at most 1.0 m up
+## standing-10-6 | exit 0 | 108 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 4.0 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 358 }
+      1 RT SUM #1 chaser hp 48>48 lived 60.0 s, from the middle 8.0 m, on the course 95%, { "gather": 6, "windup": 55, "lunge": 24, "recover": 68, "chase": 5247 }
+      1 RT SUM #2 chaser hp 48>48 lived 60.0 s, from the middle 8.1 m, on the course 97%, { "chase": 5400 }
+      1 RT SUM #3 chaser hp 48>48 lived 1.1 s, from the middle 6.6 m, on the course 12%, { "chase": 90, "gather": 12 }
+      1 RING | pace 10 | hits 1 { "lobber": 1 } | health 10.0 | glances 0 {  } | attacks 2, 0.02 a machine and second | beaten 2 of 4 at [1.1, 4.0] s | rams 2, took 90 | machine seconds 125 | ball 9.9 m/s on average | in the air 0%, at most 1.0 m up
+## both-10-6 | exit 0 | 110 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 4.0 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 358 }
+      1 RT SUM #1 chaser hp 48>48 lived 60.0 s, from the middle 8.0 m, on the course 95%, { "gather": 6, "windup": 55, "lunge": 24, "recover": 68, "chase": 5247 }
+      1 RT SUM #2 chaser hp 48>48 lived 60.0 s, from the middle 8.1 m, on the course 97%, { "chase": 5400 }
+      1 RT SUM #3 chaser hp 48>48 lived 1.1 s, from the middle 6.6 m, on the course 12%, { "chase": 90, "gather": 12 }
+      1 RING | pace 10 | hits 1 { "lobber": 1 } | health 10.0 | glances 0 {  } | attacks 2, 0.02 a machine and second | beaten 2 of 4 at [1.1, 4.0] s | rams 2, took 90 | machine seconds 125 | ball 9.9 m/s on average | in the air 0%, at most 1.0 m up
+## trunk-14-6 | exit 0 | 127 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>9 lived 2.1 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 189, "phase<null>+knocked": 1 }
+      1 RT SUM #1 chaser hp 48>11 lived 12.0 s, from the middle 9.4 m, on the course 39%, { "chase": 412, "windup": 143, "lunge": 62, "recover": 136, "aside": 294, "gather": 28, "windup+knocked": 1 }
+      1 RT SUM #2 chaser hp 48>11 lived 44.2 s, from the middle 8.5 m, on the course 43%, { "chase": 1296, "windup": 636, "lunge": 328, "recover": 748, "aside": 882, "gather": 84, "windup+knocked": 1 }
+      1 RT SUM #3 chaser hp 48>10 lived 19.9 s, from the middle 7.0 m, on the course 49%, { "chase": 671, "windup": 440, "lunge": 205, "recover": 476, "lunge+knocked": 1 }
+      1 RING | pace 14 | hits 3 { "heat_cook_off": 3 } | health 30.0 | glances 0 {  } | attacks 24, 0.31 a machine and second | beaten 4 of 4 at [2.1, 12.0, 19.9, 44.2] s | rams 8, took 186 | machine seconds 78 | ball 13.8 m/s on average | in the air 0%, at most 1.0 m up
+## standing-14-6 | exit 0 | 116 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 2.1 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 189 }
+      1 RT SUM #1 chaser hp 48>48 lived 9.8 s, from the middle 6.3 m, on the course 31%, { "chase": 573, "gather": 84, "windup": 110, "lunge": 50, "recover": 68 }
+      1 RT SUM #2 chaser hp 48>48 lived 8.6 s, from the middle 6.7 m, on the course 33%, { "gather": 68, "windup": 165, "lunge": 73, "recover": 136, "chase": 335 }
+      1 RT SUM #3 chaser hp 48>48 lived 11.7 s, from the middle 9.6 m, on the course 44%, { "chase": 474, "gather": 56, "windup": 110, "lunge": 48, "recover": 68, "aside": 294 }
+      1 RING | pace 14 | hits 0 {  } | health 0.0 | glances 3 { "chaser lunge": 3 } | attacks 8, 0.25 a machine and second | beaten 4 of 4 at [2.1, 8.6, 9.8, 11.7] s | rams 4, took 186 | machine seconds 32 | ball 13.9 m/s on average | in the air 0%, at most 1.0 m up
+## both-14-6 | exit 0 | 116 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 2.1 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 189 }
+      1 RT SUM #1 chaser hp 48>48 lived 11.9 s, from the middle 4.1 m, on the course 12%, { "chase": 638, "aside": 294, "gather": 56, "windup": 55, "lunge": 26 }
+      1 RT SUM #2 chaser hp 48>48 lived 8.9 s, from the middle 6.7 m, on the course 32%, { "gather": 68, "windup": 165, "lunge": 74, "recover": 136, "chase": 354 }
+      1 RT SUM #3 chaser hp 48>48 lived 7.6 s, from the middle 7.6 m, on the course 31%, { "chase": 401, "gather": 56, "windup": 110, "lunge": 49, "recover": 68 }
+      1 RING | pace 14 | hits 1 { "chaser": 1 } | health 10.0 | glances 2 { "chaser lunge": 2 } | attacks 7, 0.23 a machine and second | beaten 4 of 4 at [2.1, 7.6, 8.9, 11.9] s | rams 4, took 186 | machine seconds 30 | ball 13.9 m/s on average | in the air 0%, at most 1.0 m up
+## trunk-22-6 | exit 0 | 117 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 1.9 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 167 }
+      1 RT SUM #1 chaser hp 48>0 lived 3.7 s, from the middle 9.4 m, on the course 22%, { "chase": 148, "windup": 89, "lunge": 31, "recover": 68, "windup+knocked": 1 }
+      1 RT SUM #2 chaser hp 48>48 lived 5.1 s, from the middle 6.8 m, on the course 55%, { "chase": 131, "windup": 141, "lunge": 49, "recover": 136 }
+      1 RT SUM #3 chaser hp 48>48 lived 9.1 s, from the middle 7.6 m, on the course 28%, { "chase": 161, "windup": 139, "lunge": 47, "recover": 136, "aside": 310, "gather": 28 }
+      1 RING | pace 22 | hits 1 { "heat_cook_off": 1 } | health 10.0 | glances 0 {  } | attacks 9, 0.45 a machine and second | beaten 4 of 4 at [1.9, 3.7, 5.1, 9.1] s | rams 5, took 186 | machine seconds 20 | ball 21.7 m/s on average | in the air 0%, at most 1.0 m up
+## standing-22-6 | exit 0 | 116 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 1.9 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 167 }
+      1 RT SUM #1 chaser hp 48>48 lived 60.0 s, from the middle 3.7 m, on the course 1%, { "chase": 4700, "gather": 700 }
+      1 RT SUM #2 chaser hp 48>48 lived 8.7 s, from the middle 9.9 m, on the course 36%, { "gather": 40, "windup": 110, "lunge": 40, "recover": 68, "chase": 218, "aside": 309 }
+      1 RT SUM #3 chaser hp 48>48 lived 6.4 s, from the middle 7.4 m, on the course 35%, { "chase": 472, "gather": 28, "windup": 55, "lunge": 25 }
+      1 RING | pace 22 | hits 0 {  } | health 0.0 | glances 2 { "chaser lunge": 2 } | attacks 4, 0.05 a machine and second | beaten 3 of 4 at [1.9, 6.4, 8.7] s | rams 3, took 138 | machine seconds 77 | ball 21.7 m/s on average | in the air 0%, at most 1.0 m up
+## both-22-6 | exit 0 | 116 s | 0 script errors
+      1 RT SUM #0 lobber hp 42>42 lived 1.9 s, from the middle 10.1 m, on the course 100%, { "phase<null>": 167 }
+      1 RT SUM #1 chaser hp 48>48 lived 4.9 s, from the middle 5.1 m, on the course 6%, { "chase": 342, "gather": 28, "windup": 55, "lunge": 16 }
+      1 RT SUM #2 chaser hp 48>48 lived 60.0 s, from the middle 3.7 m, on the course 2%, { "gather": 684, "windup": 55, "lunge": 19, "recover": 68, "chase": 4574 }
+      1 RT SUM #3 chaser hp 48>48 lived 60.0 s, from the middle 4.1 m, on the course 4%, { "chase": 4429, "aside": 313, "gather": 658 }
+      1 RING | pace 22 | hits 0 {  } | health 0.0 | glances 1 { "chaser lunge": 1 } | attacks 3, 0.02 a machine and second | beaten 2 of 4 at [1.9, 4.9] s | rams 2, took 90 | machine seconds 127 | ball 21.7 m/s on average | in the air 0%, at most 1.0 m up
