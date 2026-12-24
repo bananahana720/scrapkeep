@@ -7,6 +7,10 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const SHAPES := {"common": "bar", "rare": "diamond", "relic": "star", "evolved": "crown"}
 const CROWN_POINTS := 5
+# A rare part's strap reaches past the widest part and ends in two diamond nuts, so the diamonds show and the pilot does too.
+const STRAP_REACH := 0.31
+const STRAP_WIDE := 0.04
+const NUT := Vector2(0.10, 0.07)
 
 
 static func reset_for_tests() -> void:
@@ -75,8 +79,13 @@ static func _build_foot_mesh(shape: String, size: float) -> ArrayMesh:
 	var st_bolt: SurfaceTool = null
 	match shape:
 		"diamond":
-			_append_surface(st_body, _plate(0.46 * size, 0.07 * size))
-			_append_surface(st_ink, _plate(0.51 * size, 0.04 * size), Transform3D(Basis.IDENTITY, Vector3.DOWN * 0.02 * size))
+			for side: float in [-1.0, 1.0]:
+				# The strap follows a shell one metre in radius.
+				var bend := asin(STRAP_REACH) * side
+				var end := Vector3(sin(bend), cos(bend) - 1.0, 0.0) * size
+				var half := _box(Vector3(end.length(), 0.03 * size, STRAP_WIDE * size))
+				_append_surface(st_ink, half, Transform3D(Basis(Vector3.BACK, -bend * 0.5), end * 0.5))
+				_append_surface(st_body, _nut(size), Transform3D(Basis(Vector3.BACK, -bend), end))
 		"star":
 			var arm_m := _plate(0.56 * size, 0.06 * size)
 			var rim_m := _plate(0.61 * size, 0.035 * size)
@@ -208,6 +217,16 @@ static func _sphere(radius: float) -> ArrayMesh:
 	PropMeshes.bevel_cyl(st, Vector3(0.0, radius * 0.55, 0.0), radius * 0.86, radius * 0.36, radius * 0.72, 8, radius * 0.08, 1.0)
 	PropMeshes.bevel_cyl(st, Vector3.ZERO, radius, radius, radius * 0.52, 8, radius * 0.08, 1.0)
 	PropMeshes.bevel_cyl(st, Vector3(0.0, -radius * 0.55, 0.0), radius * 0.36, radius * 0.86, radius * 0.72, 8, radius * 0.08, 1.0)
+	st.generate_tangents()
+	return st.commit()
+
+
+# Four sides, longer along the strap than across it.
+static func _nut(size: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var long := Basis.from_scale(Vector3(1.0, 1.0, NUT.y / NUT.x))
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, NUT.x * size, NUT.x * size * 0.86, 0.07 * size, 4, 0.012 * size, 1.0, Transform3D(long, Vector3.ZERO))
 	st.generate_tangents()
 	return st.commit()
 
