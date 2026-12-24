@@ -1,8 +1,10 @@
-import not clean (second pass SIGABRT in both trees; 4964 imported assets in each). Run still going: 22 of 26.
+import not clean (second pass SIGABRT in both trees; 4964 imported assets in each). Run still going: 25 of 26 (taking_turns left).
 
 control GREEN chaser_lobber_plated_brute_hooker_secondary exit 0, script errors 0, 51 s: chaser_lobber_plated_brute_hooker_secondary_test: PASS (21 checks)
+mine GREEN attack_body_push exit 0, script errors 0, 539 s: attack_body_push_test: PASS (139 checks)
 mine GREEN attack_budget exit 0, script errors 0, 213 s: attack_budget_test: PASS (25 checks)
 mine GREEN attack_budget_late exit 0, script errors 0, 182 s: attack_budget_late_test: PASS (21 checks)
+mine GREEN big_hit exit 0, script errors 0, 342 s: big_hit_test: PASS (170 checks)
 mine GREEN chaser_circled--only=120 exit 0, script errors 0, 143 s: chaser_circled_test: PASS (13 checks)
 mine GREEN chaser_circled--only=60 exit 0, script errors 0, 100 s: chaser_circled_test: PASS (13 checks)
 mine GREEN chaser_circled--only=90 exit 0, script errors 0, 116 s: chaser_circled_test: PASS (13 checks)
@@ -19,6 +21,7 @@ SCRIPT ERROR: Invalid type in function '_kinds' in base 'SceneTree (landing_shoc
           at: _slam_on_chaser (res://tests/landing_shockwave_test.gd:166)
               [0] _slam_on_chaser (res://tests/landing_shockwave_test.gd:166)
               [1] _sim (res://tests/landing_shockwave_test.gd:43)
+mine GREEN lone_attack exit 0, script errors 0, 937 s: lone_attack_test: PASS (8 checks)
 mine RED overdue_booking exit 0, script errors 3, 2 s: overdue_booking_test: PASS (36 checks)
 SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
           at: volley_of (res://src/combat/attack_budget.gd:423)
