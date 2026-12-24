@@ -305,6 +305,7 @@ func _dress_made() -> void:
 	_hint.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	_hint.add_theme_color_override("font_color", Makers.FLAP_INK)
 	_fade_rect.visible = false
+	_name_label.item_rect_changed.connect(queue_redraw)
 	_top = Control.new()
 	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_top.set_anchors_preset(Control.PRESET_FULL_RECT)

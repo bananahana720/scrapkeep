@@ -226,9 +226,11 @@ class Row extends Control:
 			var last = post.get_meta(&"arrow_row", null)
 			if last != self and is_instance_valid(last):
 				last.let_go()
+				post.set_meta(&"arrow_moves", not UiTokens.reduced_motion)
 			post.set_meta(&"arrow_row", self)
 		var here: bool = post.get_meta(&"arrow_row", null) == self
-		z_index = 1 if here else 0
+		# On its way it passes behind the plates it leaves, so no word is ever covered.
+		z_index = int(here != bool(post.get_meta(&"arrow_moves", false)))
 		host.z_index = z_index
 		if not here:
 			return false
@@ -239,6 +241,7 @@ class Row extends Control:
 			now = home
 		post.set_meta(&"arrow_y", now)
 		_arrow_off = now - home
+		post.set_meta(&"arrow_moves", absf(_arrow_off) > 10.0)
 		var first := _arrow == 0.0
 		_arrow = 1.0
 		_clock += delta
@@ -270,9 +273,9 @@ class Row extends Control:
 		var mine: Dictionary = PLATES[host.get_index() % PLATES.size()]
 		var body := Rect2(0.0, 0.0, PLAY_W if primary else mine.width, size.y)
 		if _arrow > 0.0:
-			var tall := minf(ARROW.y, size.y + 66.0)
+			var tall := minf(ARROW.y, size.y + 46.0)
 			_draw_arrow(Rect2(-22.0, (size.y - tall) * 0.5 + _arrow_off, ARROW.x, tall))
-		var nail := Vector2(body.size.x * 0.5, 8.0)
+		var nail := Vector2(body.size.x - 17.0 if primary else 17.0, size.y * 0.5)
 		var turn: float = 0.0 if UiTokens.reduced_motion else deg_to_rad(mine.tilt) * (1.0 - _lift) + _swing()
 		draw_set_transform_matrix(Transform2D(turn, nail) * Transform2D(0.0, -nail))
 		var tone := Color(light * 1.04, light * 0.90, light * 0.74)
@@ -288,7 +291,7 @@ class Row extends Control:
 
 	# A plate that is chosen gets a knock and swings out on its nail.
 	func _swing() -> float:
-		return 0.055 * exp(-_since * 3.6) * sin(_since * 13.0) if _lit else 0.0
+		return 0.030 * exp(-_since * 3.6) * sin(_since * 13.0) if _lit else 0.0
 
 	func _draw_arrow(body: Rect2) -> void:
 		Makers.draw(self, "arrow", body, Color(1.0, 0.96, 0.90, _arrow))
@@ -297,13 +300,13 @@ class Row extends Control:
 			var at := lamps[i]
 			# The light runs from the tail to the tip and starts again; one lamp has never been right.
 			var run := fposmod(_clock / RUN_S - (at.x + 0.5) * 0.72, 1.0)
-			var burn := 1.0 if steady else 0.42 + 0.72 * smoothstep(0.66, 0.96, run) * (1.0 - smoothstep(0.96, 1.0, run))
+			var burn := 1.0 if steady else 0.26 + 0.74 * smoothstep(0.30, 0.90, run) * (1.0 - smoothstep(0.95, 1.0, run))
 			if i == WEAK_LAMP:
 				burn = 0.30 if steady else 0.18 + 0.30 * absf(sin(_clock * 7.3) * sin(_clock * 3.1))
 			var seat := body.get_center() + at * body.size
 			var reach := 26.0 * burn
 			draw_texture_rect(GLOW, Rect2(seat - Vector2.ONE * reach, Vector2.ONE * reach * 2.0), false, Color(Makers.LAMP, 0.75 * burn * _arrow))
-			Makers.draw(self, "lamp", Rect2(seat - Vector2.ONE * 9.0, Vector2.ONE * 18.0), Color(burn + 0.12, burn + 0.10, burn + 0.04, _arrow))
+			Makers.draw(self, "lamp", Rect2(seat - Vector2.ONE * 9.0, Vector2.ONE * 18.0), Color(Color(0.60, 0.46, 0.40).lerp(Color(1.12, 1.08, 1.0), burn), _arrow))
 
 	func _key(at: Vector2, height: float, light: float) -> void:
 		var face: String = host.get("key")

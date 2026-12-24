@@ -30,11 +30,17 @@ var _ink := Color.WHITE
 var _t := 0.0
 var _part: Texture2D
 var _family := {}
+# The mark as the poster printed it. A node of its own because ink takes a shader.
+var _print := TextureRect.new()
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_print.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_print.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_print.material = Makers.woodcut(Makers.FLAP_INK)
+	add_child(_print)
 	hide()
 
 
@@ -54,6 +60,8 @@ func launch(card: Control, emblem: Dictionary, destination: Rect2, ball := Vecto
 	_ink = emblem.ink
 	_part = emblem.get("part")
 	_family = emblem.get("family", {})
+	_print.texture = _mark
+	_print.visible = Makers.cards != "" and not _family.is_empty() and _part == null
 	if card.has_method("picture_rect") and Makers.cards != "":
 		_socket = from * card.picture_rect()
 	show()
@@ -128,7 +136,10 @@ func _thing(at: Vector2, side: float, turn: float) -> void:
 		draw_texture_rect(_part, seat.grow(side * 0.08), false)
 	else:
 		draw_colored_polygon(JobCard.shape(_family.shape, Vector2.ZERO, side * 0.46), _family.ink)
-		draw_texture_rect(_mark, seat.grow(-side * 0.14), false)
+		_print.size = Vector2.ONE * side * 0.72
+		_print.pivot_offset = _print.size * 0.5
+		_print.position = at - _print.pivot_offset
+		_print.rotation = turn
 	draw_set_transform(Vector2.ZERO)
 
 
