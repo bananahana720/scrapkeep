@@ -13,6 +13,10 @@ const FALL := preload("res://src/world/trough_fall.gdshader")
 
 # Water bursts over the rims this far in front of the head, so the rider sees it overtake before it arrives.
 const RIM_AHEAD_M := 26.0
+# The spray of the head and the jets on the rims take turns, one a frame, the head every other time, unless the water has run
+# this much further since.
+const TURNS := [0, 1, 0, 2]
+const LAGS_M := 3.0
 const HEARD_FROM_M := 170.0
 # The spray leaves the crest this far over the boards, and leans up the outside wall with it.
 const HEAD_UP_M := 3.9
@@ -42,6 +46,8 @@ var _fall: MeshInstance3D
 var _drift: FloodDrift
 var _head: Node3D
 var _rims: Array[Node3D] = []
+var _placed_m := [INF, INF, INF]
+var _turn := 0
 var _lip: Node3D
 var _splash: Node3D
 var _dust: Array[Node3D] = []
@@ -177,25 +183,36 @@ func _gone(ride: TroughRide) -> Vector2:
 
 func _show_head(ride: TroughRide, ball_m: float) -> void:
 	if ride == null:
+		_placed_m.fill(INF)
 		for anchor in [_head] + _rims:
 			_tell(anchor, 0.0, true)
 		return
 	var over := ride.line()
 	var near := 1.0 - clampf(absf(ball_m - ride.front) / HEARD_FROM_M, 0.0, 1.0)
-	var crest := maxf(ride.front - HEAD_BACK_M, 0.0)
-	var facing := _facing(over.tangent(crest))
-	var lean := 0.0 if ride.on_ground_line else _trough.lean(crest)
-	var foot := over.at(crest) if ride.on_ground_line else _trough.on_wall(crest, lean)
-	var off_wall := Vector3.UP * cos(lean) - over.side(crest) * sin(lean)
-	_head.transform = Transform3D(facing.rotated(facing.z, lean * signf(over.side(crest).dot(facing.x))), foot + off_wall * HEAD_UP_M)
-	_tell(_head, near)
+	_turn = (_turn + 1) % TURNS.size()
+	if _is_due(0, ride.front):
+		var crest := maxf(ride.front - HEAD_BACK_M, 0.0)
+		var facing := _facing(over.tangent(crest))
+		var lean := 0.0 if ride.on_ground_line else _trough.lean(crest)
+		var foot := over.at(crest) if ride.on_ground_line else _trough.on_wall(crest, lean)
+		var off_wall := Vector3.UP * cos(lean) - over.side(crest) * sin(lean)
+		_head.transform = Transform3D(facing.rotated(facing.z, lean * signf(over.side(crest).dot(facing.x))), foot + off_wall * HEAD_UP_M)
+		_tell(_head, near)
 	var d := minf(ride.front + RIM_AHEAD_M, over.total)
-	var arcs := _trough.arcs(d)
 	for i in 2:
+		if not _is_due(i + 1, ride.front):
+			continue
 		var way := i * 2.0 - 1.0
-		var at := over.at(d) + over.side(d) * TroughRide.GROUND_HALF_M * way if ride.on_ground_line else _trough.on_wall(d, arcs[i] * way)
+		var at := over.at(d) + over.side(d) * TroughRide.GROUND_HALF_M * way if ride.on_ground_line else _trough.on_wall(d, _trough.arcs(d)[i] * way)
 		_rims[i].transform = Transform3D(_facing(over.tangent(d)), at)
 		_tell(_rims[i], near, d < _trough.mouth_m)
+
+
+func _is_due(part: int, front: float) -> bool:
+	if TURNS[_turn] != part and absf(front - _placed_m[part]) < LAGS_M:
+		return false
+	_placed_m[part] = front
+	return true
 
 
 func _show_fall(ride: TroughRide, live: bool, delta: float) -> void:

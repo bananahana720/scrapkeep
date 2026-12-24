@@ -24,7 +24,7 @@ const SWINGS := 0.3
 const DIPS := 0.16
 const FLOATS := 16
 # Each frame places one board in this many anew and carries the rest along. After a leap of the front this long all are placed.
-const TURNS := 3
+const TURNS := 5
 const LEAPS_M := 2.5
 
 var _trough: Trough
@@ -90,8 +90,10 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 		var left := lerpf(LEFT_BEHIND_MPS.x, LEFT_BEHIND_MPS.y, luck.z)
 		if not all and i % TURNS != _turn:
 			var by := _ways[i] * (moved - left * delta)
-			for row in 3:
-				_buffer[i * FLOATS + row * 4 + 3] += by[row]
+			var from := i * FLOATS
+			_buffer[from + 3] += by.x
+			_buffer[from + 7] += by.y
+			_buffer[from + 11] += by.z
 			continue
 		var back := fposmod(luck.x * (AHEAD_M + BEHIND_M) + _clock * left, AHEAD_M + BEHIND_M) - AHEAD_M
 		var d := ride.front - back
