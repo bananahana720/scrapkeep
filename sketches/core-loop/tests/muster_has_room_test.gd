@@ -7,10 +7,10 @@ extends SceneTree
 # No bypass flags exist here or in activities.gd; planted faults patch activities.gd externally.
 
 const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
-const CHECKS_PER_RATE := 5
 const EXPECTED_CHECKS := 15
 
 var _t := T.new("muster_has_room_test")
@@ -84,13 +84,16 @@ func _hold_at(game, p: Vector2, vel: Vector3, ticks: int) -> void:
 		await physics_frame
 
 
-func _exit_call_range(game, s) -> void:
-	var row := Vector2(s.global_position.x, s.global_position.z)
-	var far := row + Vector2(float(s.rule["call_m"]) + 40.0, 0.0)
-	await _hold_at(game, far, Vector3.ZERO, 3)
+func _fresh_stage(game, called_seed: int):
+	game.run.run_seed = called_seed
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	game.run.set_max_hp(99999.0)
+	for _i in 4:
+		await physics_frame
+	return _find_muster(game)
 
 
-func _run_at_hz(hz: int) -> void:
+func _run_at_hz(hz: int) -> bool:
 	Engine.physics_ticks_per_second = hz
 	var game = Game.new()
 	game.test_mode = true
@@ -98,12 +101,15 @@ func _run_at_hz(hz: int) -> void:
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
-	game.ctx.calm = true
+	# Do NOT set ctx.calm = true: activities.gd:943 calls no survival site while calm is on.
+	# Match stocktake_muster_test.gd by using Scripted intent and high max HP.
 	game.flow.force_warden = false
 	game.ctx.rng.seed = 23
+	game.player.source = Intent.Scripted.new()
 	game.ctx.tuning.set_option("stocktake", "on")
 	game.flow.press_start()
 	game.flow.choose_class(0)
+	game.run.set_max_hp(99999.0)
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	for _i in 4:
 		await physics_frame
@@ -118,24 +124,19 @@ func _run_at_hz(hz: int) -> void:
 		_t.check("%d Hz called seed found" % hz, false, "no seed in 0..59 called stocktake_muster")
 		game.free()
 		await physics_frame
-		return
-	game.run.run_seed = called_seed
-	game.flow.enter_stage(2, Vector3.ZERO, false)
-	for _i in 6:
-		await physics_frame
-	var s = _find_muster(game)
-	if s == null:
-		_t.check("%d Hz muster present" % hz, false, "seed %d built no muster" % called_seed)
-		game.free()
-		await physics_frame
-		return
+		return false
 	var announced := []
 	game.events.event_announced.connect(func(id: String, sec: float, _at: Vector3):
 		if id == "stocktake_muster":
 			announced.append(sec))
 
-	# 1-3: bad ground asks at once, stays <= 5/s, and never calls a siren.
-	await _exit_call_range(game, s)
+	# 1-3: fresh stage, bad ground asks at once, stays <= 5/s, and never calls a siren.
+	var s = await _fresh_stage(game, called_seed)
+	if s == null:
+		_t.check("%d Hz muster present" % hz, false, "seed %d built no muster" % called_seed)
+		game.free()
+		await physics_frame
+		return false
 	var bad := _pick_spot(game, s, false)
 	if bad == Vector2.INF:
 		_t.check("%d Hz bad spot found" % hz, false, "none inside call_m")
@@ -153,10 +154,10 @@ func _run_at_hz(hz: int) -> void:
 			not s.yard_called and announced.is_empty(),
 			"bad=%s called=%s announced=%s" % [str(bad), str(s.yard_called), str(announced)])
 
-	# 4: clear ground now, but projected 6 s travel hits bad ground -> no siren.
-	await _exit_call_range(game, s)
+	# 4: fresh stage (so a planted call in 1-3 cannot leak into 4), clear now + bad in 6 s -> no siren.
 	announced.clear()
-	var into_bad := _pick_heading_into_bad(game, s)
+	s = await _fresh_stage(game, called_seed)
+	var into_bad := _pick_heading_into_bad(game, s) if s != null else {}
 	if into_bad.is_empty():
 		_t.check("%d Hz heading-into-bad spot found" % hz, false, "none inside call_m")
 	else:
@@ -165,10 +166,10 @@ func _run_at_hz(hz: int) -> void:
 			not s.yard_called and announced.is_empty(),
 			"at=%s vel=%s called=%s announced=%s" % [str(into_bad["at"]), str(into_bad["vel"]), str(s.yard_called), str(announced)])
 
-	# 5: clear ground now and projected -> siren begins once and ends in a landed ring.
-	await _exit_call_range(game, s)
+	# 5: fresh stage (so a planted call in 4 cannot leak into 5), clear now and projected -> siren + ring.
 	announced.clear()
-	var safe := _pick_safe_pair(game, s)
+	s = await _fresh_stage(game, called_seed)
+	var safe := _pick_safe_pair(game, s) if s != null else {}
 	if safe.is_empty():
 		_t.check("%d Hz safe landing pair found" % hz, false, "none inside call_m")
 	else:
@@ -180,12 +181,16 @@ func _run_at_hz(hz: int) -> void:
 
 	game.free()
 	await physics_frame
+	return true
 
 
 func _run() -> void:
 	var old_hz := Engine.physics_ticks_per_second
 	for hz in RATES:
-		await _run_at_hz(hz)
+		if not await _run_at_hz(hz):
+			Engine.physics_ticks_per_second = old_hz
+			quit(_t.verdict())
+			return
 	Engine.physics_ticks_per_second = old_hz
 	_t.eq("expected check count", _t.checks, EXPECTED_CHECKS)
 	_t.eq("no skipped checks", _t.skips, 0)
