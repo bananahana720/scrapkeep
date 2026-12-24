@@ -760,7 +760,6 @@ func _clear_for_scene(on: bool) -> void:
 	if _scene_tween != null:
 		_scene_tween.kill()
 	_scene_tween = create_tween().set_parallel(true)
-	_scene_on = on
 	for part in get_children():
 		if part is CanvasItem:
 			_scene_tween.tween_property(part, "modulate:a", 0.0 if on else 1.0, 0.0 if UiTokens.reduced_motion else 0.35)
@@ -2067,6 +2066,8 @@ func objective_reading() -> Dictionary:
 			var boss_body = _brindle_hull()
 			var boss_open: bool = is_instance_valid(boss_body) and boss_body.has_method("staggered") and boss_body.staggered()
 			words = String(boss_row["obj_open"]) if boss_open else String(boss_row["obj_closed"])
+			if game.ctx.boss != null and game.ctx.boss.has_method("goal_words"):
+				words = game.ctx.boss.goal_words()
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
 	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
@@ -2228,7 +2229,6 @@ var _hud_phys_tick := 0
 var _hud_done_words := ""
 var _hud_last_playing := -1
 var _hud_last_quiet := false
-var _scene_on := false
 var _hud_last_kit := false
 var _hud_last_lead := false
 
@@ -2320,12 +2320,6 @@ func _process(delta: float) -> void:
 	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis
-	if _scene_on:
-		# In a quiet scene only a boss that waits to be looked at keeps its arrow.
-		var boss = game.ctx.boss
-		var calls: bool = is_instance_valid(boss) and boss.has_method("waits_for_eyes") and boss.waits_for_eyes()
-		if calls or edge_markers.modulate.a > 0.0 and _scene_tween != null and not _scene_tween.is_running():
-			edge_markers.modulate.a = move_toward(edge_markers.modulate.a, float(calls), get_process_delta_time() * 4.0)
 	if _quiet and not _hud_last_quiet:
 		_hud_last_quiet = true
 		for piece in _quiet_pieces:
