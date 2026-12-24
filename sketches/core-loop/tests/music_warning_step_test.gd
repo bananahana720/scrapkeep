@@ -10,7 +10,9 @@ const CHORD := {"bass": [100, 200], "tune": [500, 1100], "edge": [2300, 3700, 53
 const TONE := 0.03
 # The glides run this much slower than in the game: within two pieces they move the level less than 0.1 dB.
 const SLOWER := {"before": 1.0, "comes": 0.1, "goes": 0.5}
-const LASTS_S := {"before": 0.6, "comes": 1.2, "goes": 1.6}
+const GLIDE_S := {"before": 0.0, "comes": MusicDsp.GLIDE_DOWN_S, "goes": MusicDsp.GLIDE_UP_S}
+# So much is still heard of each part when its glide is over.
+const RESTS_S := 0.4
 const STEP_DB := 0.2
 # What a warning does to each part of the chord, in dB. These are the figures of the six-band EQ that the shelves replaced.
 # Worked out from the filters' curves the shelves come within 0.12 dB of them on this chord; the rest is margin.
@@ -22,6 +24,8 @@ var _dsp := MusicDsp.new()
 var _tap := AudioEffectCapture.new()
 var _heard := {"before": PackedVector2Array(), "comes": PackedVector2Array(), "goes": PackedVector2Array()}
 var _part := 0
+var _glided := 0.0
+var _rested := 0.0
 var _rate := 0
 
 
@@ -40,12 +44,24 @@ func _initialize() -> void:
 	player.play.call_deferred()
 
 
-func _process(delta: float) -> bool:
+# The glide moves only with the sound that was heard, a little each time. On a busy machine the sound stands still for
+# a moment, and a glide on the frames' clock would go on under it and be heard as a step.
+func _process(_delta: float) -> bool:
 	var part: String = _heard.keys()[_part]
-	_heard[part].append_array(_tap.get_buffer(_tap.get_frames_available()))
-	_dsp.step(minf(delta, 0.02) * float(SLOWER[part]), {"focus": part == "comes"})
-	if _heard[part].size() < int(float(LASTS_S[part]) * _rate):
+	var new := _tap.get_buffer(_tap.get_frames_available())
+	if new.is_empty():
 		return false
+	_heard[part].append_array(new)
+	var heard_s := float(new.size()) / _rate
+	if _glided >= float(GLIDE_S[part]):
+		_rested += heard_s
+	var dt := minf(heard_s, 0.02) * float(SLOWER[part])
+	_glided += dt
+	_dsp.step(dt, {"focus": part == "comes"})
+	if _rested < RESTS_S:
+		return false
+	_glided = 0.0
+	_rested = 0.0
 	_part += 1
 	if _part < _heard.size():
 		return false
