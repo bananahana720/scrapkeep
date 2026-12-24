@@ -366,6 +366,11 @@ func run_stage_count() -> int:
 	return last if last > 0 else int(ctx.stages.COUNT)
 
 
+# Whether the fight in hand is the one whose win the ending follows.
+func ending_due() -> bool:
+	return _ending_due()
+
+
 func _ending_due() -> bool:
 	return _final_world_cleared() and Worlds.is_final(ctx.stages.world_of(ctx.run.stage))
 

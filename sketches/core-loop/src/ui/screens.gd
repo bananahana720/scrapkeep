@@ -27,6 +27,7 @@ const RADIO_PAGE_PATH := "res://src/ui/radio_page.gd"
 const Tuning := preload("res://src/movement/tuning.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const ENDING_SEQUENCE_PATH := "res://src/ui/ending_sequence.gd"
+const EndingPrep := preload("res://src/ui/ending_prep.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const DEATH_TIPS_PATH := "res://src/core/death_tips.gd"
@@ -305,6 +306,9 @@ func setup(game_ref) -> void:
 	_latch_cue = CreditsHint.new()
 	_latch_cue.visible = false
 	add_child(_latch_cue)
+	var ending_prep := EndingPrep.new()
+	add_child(ending_prep)
+	ending_prep.setup(game)
 	game.events.flow_changed.connect(_on_flow_changed)
 	game.events.run_started.connect(func(_class_id):
 		_victory_boss = {}

@@ -40,6 +40,19 @@ const PILLAR_NUMBERS := 7
 const PILLAR_LEVELS := [620.0, 1300.0, INF]
 
 var _bundle := ""
+# A map's land brought in ahead of its standing: the file by the background loader, the pictures
+# unpacked on a worker, so that finish() only has the nodes left to make. Main thread only.
+class Ahead:
+	var claims := {}
+	var files := {}
+	var maps := {}
+	var task := -1
+
+
+static var _ahead: Dictionary[String, Ahead] = {}
+# Maps whose pictures a finish() had to unpack on the main thread, for tests.
+static var unpacked_in_place := 0
+
 var _files := {}
 var _maps := {}
 var _unpacking := -1
@@ -129,9 +142,71 @@ func start(map: String, environment: Environment) -> void:
 	_row = ROWS[map].duplicate()
 	_environment = environment
 	var path := DIR + map + ".tres"
-	if ResourceLoader.exists(path):
+	var ahead: Ahead = _ahead.get(map)
+	if ahead != null and ahead.task >= 0:
+		_files = ahead.files
+		_maps = ahead.maps
+		_unpacking = ahead.task
+		_bundle = path
+		_ahead.erase(map)
+	elif ResourceLoader.exists(path):
 		BackgroundLoads.request(path)
 		_bundle = path
+		# Still on its way: this land has asked for itself now, so the earlier claim goes without a wait.
+		if ahead != null:
+			BackgroundLoads.drop_claims(ahead.claims)
+			_ahead.erase(map)
+
+
+# One step of bringing a map's land in ahead; true once its pictures are unpacked. Call it again until then.
+static func bring_ahead(map: String) -> bool:
+	var path := DIR + map + ".tres"
+	var ahead: Ahead = _ahead.get(map)
+	if ahead == null:
+		if not ResourceLoader.exists(path):
+			return true
+		ahead = Ahead.new()
+		_ahead[map] = ahead
+		BackgroundLoads.claim(ahead.claims, path)
+		return false
+	if ahead.task >= 0:
+		return WorkerThreadPool.is_task_completed(ahead.task)
+	if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return false
+	var bundle := BackgroundLoads.take_claimed(ahead.claims, path)
+	ahead.files = bundle.get_meta("files") if bundle != null else {}
+	ahead.task = WorkerThreadPool.add_task(unpack.bind(ahead.files, ahead.maps), false, "far land maps")
+	return false
+
+
+# Gives back what was brought in and not stood. False while a load or an unpack is still under way:
+# ending either would hold the main thread, so ask again in a later frame.
+static func give_up_ahead() -> bool:
+	for map: String in _ahead.keys():
+		var ahead: Ahead = _ahead[map]
+		var path := DIR + map + ".tres"
+		if ahead.task >= 0:
+			if not WorkerThreadPool.is_task_completed(ahead.task):
+				continue
+			WorkerThreadPool.wait_for_task_completion(ahead.task)
+		elif BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		BackgroundLoads.drop_claims(ahead.claims)
+		_ahead.erase(map)
+	return _ahead.is_empty()
+
+
+static func brought_ahead() -> Array[String]:
+	return _ahead.keys()
+
+
+static func reset_for_tests() -> void:
+	for ahead: Ahead in _ahead.values():
+		if ahead.task >= 0:
+			WorkerThreadPool.wait_for_task_completion(ahead.task)
+		BackgroundLoads.drop_claims(ahead.claims)
+	_ahead.clear()
+	unpacked_in_place = 0
 
 
 # What a map's far land is loaded from, for whoever means to have it in hand early.
@@ -260,6 +335,7 @@ func finish() -> void:
 		return
 	if _unpacking < 0:
 		_take()
+		unpacked_in_place += 1
 		unpack(_files, _maps)
 	else:
 		WorkerThreadPool.wait_for_task_completion(_unpacking)
