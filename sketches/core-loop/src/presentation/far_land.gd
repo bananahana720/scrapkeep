@@ -93,14 +93,14 @@ static func lend(stage_root: Node3D, arena: Node3D, map: String, environment: En
 	return land
 
 
+# The arena's own land goes with the arena, and so does land whose stage is gone or has new land by now.
 func give_back(stage_root: Node3D) -> void:
 	show_towers(false)
-	if stage_root == null or top_level:
-		return
-	if stage_root.has_node(NAME):
+	if top_level or stage_root == null or stage_root.has_node(NAME):
 		queue_free()
 	else:
-		reparent(stage_root)
+		# The whole game may be on its way out, and then the land has no place in the world to keep.
+		reparent(stage_root, false)
 		transform = Transform3D.IDENTITY
 
 
