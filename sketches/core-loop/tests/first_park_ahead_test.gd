@@ -46,7 +46,7 @@ func _look() -> Node:
 
 # Dark in Camp with the given pilot, as the scene does it, and whether anything waits afterwards.
 func _dark() -> bool:
-	_game.camp_morning.darkened.emit()
+	_game.camp_morning.readied.emit()
 	return _game.presentation.raised_pipe_works != null
 
 

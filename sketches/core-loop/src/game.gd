@@ -956,7 +956,7 @@ func _setup_gameplay_presentation() -> void:
 	await module.setup(ctx, not test_mode and not AppShell.headless())
 	presentation = module
 	# The title's stage came while Camp is being shown.
-	if morning_playing() and camp_morning.up() and presentation.title_stage != null:
+	if morning_playing() and camp_morning.covers() and presentation.title_stage != null:
 		presentation.title_stage.set_camp_walk(true)
 	if presentation != null and presentation.juice != null:
 		presentation.juice.localized_stop_sink = localized_hit_stop
@@ -1399,7 +1399,8 @@ func _make_camp() -> void:
 	camp_morning = _take_script(CAMP_MORNING_PATH).new()
 	add_child(camp_morning)
 	camp_morning.setup(hub, self)
-	camp_morning.darkened.connect(_raise_first_park)
+	camp_morning.readied.connect(_raise_first_park)
+	camp_morning.darkened.connect(_boot.bind("dawn_dark"))
 	camp_morning.shown.connect(_boot.bind("dawn_first_picture"))
 	camp_morning.ended.connect(_boot.bind("dawn_end"))
 	# Play says that it starts until nobody sees it any more.
