@@ -13,6 +13,8 @@ uniform vec3 glow : source_color;
 uniform float energy;
 uniform float rough;
 uniform float metal;
+uniform float rim;
+uniform float rim_tint;
 uniform float relief;
 uniform bool vertex_paint;
 // The mesh's own colours are screen colours and have to be made linear first.
@@ -59,6 +61,10 @@ void fragment() {
 	EMISSION = unlit ? base : glow * energy;
 	ROUGHNESS = rough * sample_paint(grain, UV).r;
 	METALLIC = metal;
+	if (rim > 0.0) {
+		RIM = rim;
+		RIM_TINT = rim_tint;
+	}
 	if (relief > 0.0) {
 		NORMAL_MAP = sample_paint(bumps, UV);
 		NORMAL_MAP_DEPTH = relief;
