@@ -96,7 +96,9 @@ func _run() -> void:
 				await _cross(line, spot)
 	else:
 		for speed: float in [8.0, 14.0, 20.0, 40.0]:
-			await _ride(speed)
+			if not await _ride(speed):
+				LensFollows.did_not_run(self, "flume_hand_over_test")
+				return
 		for line: float in [View.HOUSING_NEAR, View.HOUSING_LEFT]:
 			var least := _least_arm(8.0 if T.plant_active("--plant-far-line") else line)
 			t.check("lens at %.0f m: the lens never gets so far from the ball that the housing could stand between" % line, longest + SPARE < least, "it gets %.1f m away, and from %.1f m on it could" % [longest, least])
@@ -115,28 +117,32 @@ func _least_arm(line: float) -> float:
 	return LONGEST
 
 
-# Once round his foot, while the player keeps looking one way. The lens comes near and goes far again.
-func _ride(speed: float) -> void:
+# Once round his foot, while the player keeps looking one way. The lens comes near and goes far again. False: it did not.
+func _ride(speed: float) -> bool:
 	var body: RigidBody3D = game.player.body()
 	game.player.reset_to(foot + Vector3.BACK * PAST + Vector3.UP * 1.05)
 	game.camera.snap(Vector3.FORWARD)
 	var settle: int = Engine.physics_ticks_per_second
-	var went := 0.0
+	var way := LensFollows.Way.new()
 	for i in settle + ceili(TAU * PAST / speed * Engine.physics_ticks_per_second):
 		if i == settle:
 			rows.clear()
 			last.clear()
 			longest = kept
+			way = LensFollows.Way.new()
 		var now: Vector3 = game.player.shown_position()
 		var out := (now - foot).slide(Vector3.UP).normalized()
 		var goal := foot + out.rotated(Vector3.UP, speed * 0.25 / PAST) * PAST
 		pressure.warning = 0.0
 		body.linear_velocity = (goal - now).slide(Vector3.UP).normalized() * speed + Vector3.UP * body.linear_velocity.y
 		await _frames(1)
-		went += (game.player.shown_position() - now).slide(Vector3.UP).length()
+		way.step(game.camera.cam.global_position, game.player.shown_position())
 	kept = longest
-	print("RIDE %.0f m/s: %.0f m rolled, the lens at most %.1f m from the ball" % [speed, went, longest])
+	print("RIDE %.0f m/s: %.0f m rolled, the lens went %.0f m and was at most %.1f m from the ball" % [speed, way.ball, way.lens, longest])
+	if not way.followed():
+		return false
 	_judge("%.0f m/s" % speed)
+	return true
 
 
 func _judge(what: String) -> void:
