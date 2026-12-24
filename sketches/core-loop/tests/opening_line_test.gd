@@ -18,7 +18,9 @@ extends SceneTree
 #
 # PLANT --plant-like-any-line -> [Sable: the line stands to the end, whatever begins]
 # PLANT --plant-no-fight -> [Sable waits while the fight is on]
+# PLANT --plant-old-rest -> [Sable: the first words of a plain ride are up in time]
 # PLANT --plant-old-rest -> [Rivet: the first words of a plain ride are up in time]
+# PLANT --plant-old-rest -> [Cannon: the first words of a plain ride are up in time]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -254,10 +256,6 @@ func _run() -> void:
 func _plain_ride(index: int, who: String) -> void:
 	await _start(index)
 	_game.ctx.calm = false
-	if T.plant_active("--plant-old-rest"):
-		_bubble.said.connect(func(mood: String):
-			if mood == "exchange":
-				_game.ctx.lines.director.spoke())
 	var told: Array[String] = []
 	_bubble.said.connect(func(mood: String): told.append("%.1f %s up" % [_clock, mood]))
 	var due: float = RIDE_WITHIN_S.get(who, RIDE_AT_LATEST_S)
@@ -268,6 +266,9 @@ func _plain_ride(index: int, who: String) -> void:
 		stuck = stuck + _game.get_process_delta_time() if speed < SLOW else 0.0
 		var turning := stuck > STUCK_S and fmod(stuck, 2.0 * STUCK_S) > STUCK_S
 		_game.player.source.hold = {"move": Vector2(1.0, 0.0) if turning else Vector2(0.0, 1.0)}
+		# A full rest, begun anew for as long as the hello stands.
+		if T.plant_active("--plant-old-rest") and _bubble.greeting():
+			_game.ctx.lines.director.spoke()
 		await process_frame
 		_clock += _game.get_process_delta_time()
 		if _bubble.in_combat() != fighting:
