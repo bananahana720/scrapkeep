@@ -25,6 +25,12 @@ const SPREAD := 9.0
 const WIDTH := 8.0
 const HEIGHT := 7.0
 const SLOPE_BELOW := 4.0
+# A gate standing in one of the map's slots remembers a ball that came in from outside and went through while the gate
+# was still shut, no flatter to its line than 30 degrees (ONWARD). Once its bar is up the ball gets its card, if it is
+# still behind the gate and the stick presses on (PRESSES) or it rolls on (ROLLS_MS). Steering or rolling back ends it.
+const ONWARD := 0.5
+const PRESSES := 0.3
+const ROLLS_MS := 0.5
 # A gate takes nothing until it has stood drawn this long, and then only from a ball that comes in from outside:
 # a ball already in its mouth (in_mouth) at that moment passes freely, until it rolls out or stands slow there.
 const READY_S := 1.0
@@ -68,6 +74,8 @@ const PRICE_BACK_M := 6.0
 var offers: Array = []
 var mark_for: Callable
 var active_row: Callable
+# The way the stick presses the ball, level.
+var steers := Callable()
 
 var _terrain
 var _ball := Vector3.INF
@@ -91,6 +99,12 @@ var _spin := 0.0
 var _warned_blocked := false
 var _fixed := false
 var _one_way := false
+# Which gates the ball has been in front of, outside their mouths, and the shut gate it went through last (-1: none).
+var _in_front: Array[bool] = []
+var _passed := -1
+# How long that gate's bar has been going up, -1 while it is still down.
+var _passed_up_s := -1.0
+var _last_at := Vector3.INF
 var _seen_s: Array[float] = []
 var _armed: Array[bool] = []
 var _slow_s: Array[float] = []
@@ -133,6 +147,7 @@ func close() -> void:
 	_gates.clear()
 	beside = {}
 	_name_beside()
+	_forget()
 	_seen_s.clear()
 	_armed.clear()
 	_slow_s.clear()
@@ -163,6 +178,7 @@ func step(ball: Vector3) -> void:
 		var mouth := in_mouth(rel, offer["facing"])
 		if dt > 0.0:
 			_slow_s[i] = _slow_s[i] + dt if mouth and speed <= SLOW_MS and dt <= SLOW_GAP_S else 0.0
+		_remember(i, ball, was, along, mouth)
 		if not _armed[i] and _seen_s[i] >= READY_S and (not mouth or _slow_s[i] >= SLOW_S):
 			_armed[i] = true
 			_both_ways[i] = mouth
@@ -174,6 +190,50 @@ func step(ball: Vector3) -> void:
 		if through and _armed[i] and inside_arch(rel, offer["facing"]):
 			_choose(i)
 			return
+	_give_late(ball, dt)
+	_last_at = ball
+
+
+func _forget() -> void:
+	_in_front.clear()
+	_passed = -1
+	_last_at = Vector3.INF
+
+
+func _remember(i: int, ball: Vector3, was: float, along: float, mouth: bool) -> void:
+	if was < 0.0 and along >= 0.0 and _fixed and visible and not _armed[i] and _in_front[i] and _last_at.is_finite():
+		var facing: Vector3 = offers[i]["facing"]
+		var way := (ball - _last_at) * Vector3(1.0, 0.0, 1.0)
+		# Where the ball cut the gate's line: with a crowd alive the steps lie six ticks apart.
+		var cut := _last_at.lerp(ball, was / (was - along)) - (offers[i]["at"] as Vector3)
+		if way.dot(facing) >= way.length() * ONWARD and inside_arch(cut, facing):
+			_passed = i
+			_passed_up_s = -1.0
+	_in_front[i] = along < 0.0 and (_in_front[i] or not mouth)
+
+
+func _give_late(ball: Vector3, dt: float) -> void:
+	if _passed < 0 or dt <= 0.0 or not _last_at.is_finite():
+		return
+	var facing: Vector3 = offers[_passed]["facing"]
+	var presses: float = (steers.call() as Vector3).dot(facing) if steers.is_valid() else 0.0
+	var rolls := (ball - _last_at).dot(facing) / dt
+	var behind := (ball - (offers[_passed]["at"] as Vector3)).dot(facing) >= 0.0
+	if not behind or presses < -PRESSES or (presses <= PRESSES and rolls < -ROLLS_MS):
+		_passed = -1
+		return
+	if not _armed[_passed]:
+		return
+	# The bar starts to go up in the step that opens the gate: that step's own time is before it.
+	_passed_up_s = _passed_up_s + minf(dt, SLOW_GAP_S) if _passed_up_s >= 0.0 else 0.0
+	if _passed_up_s >= BAR_LIFT_S and (presses > PRESSES or rolls > ROLLS_MS):
+		_choose(_passed)
+
+
+func _choose(index: int) -> void:
+	var id: String = offers[index]["part_id"]
+	close()
+	chosen.emit(id)
 
 
 # Takes gate `index` for a ball that cannot come through it any more. The gate stays up for TAKEN_S and shows that it is
@@ -186,12 +246,6 @@ func take(index: int) -> void:
 	gate.reparent(get_parent())
 	gate.create_tween().tween_callback(gate.queue_free).set_delay(TAKEN_S)
 	_choose(index)
-
-
-func _choose(index: int) -> void:
-	var id: String = offers[index]["part_id"]
-	close()
-	chosen.emit(id)
 
 
 # Whether gate `index` would take a ball that comes in through it now.
@@ -208,12 +262,14 @@ func _physics_process(delta: float) -> void:
 
 # Every gate stands up shut and opens once it has been seen; see READY_S.
 func _stand_shut() -> void:
+	_forget()
 	_seen_s.clear()
 	_armed.clear()
 	_slow_s.clear()
 	_both_ways.clear()
 	_step_tick = -1
 	for i in _gates.size():
+		_in_front.append(false)
 		_seen_s.append(0.0)
 		_armed.append(false)
 		_slow_s.append(0.0)
