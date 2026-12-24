@@ -1,5 +1,24 @@
-import not clean (second pass SIGABRT in both trees; 4964 imported assets in each). Run still going: 25 of 26 (taking_turns left).
+import not clean (second import pass SIGABRT in both trees; 4,964 assets imported in each)
 
+# Ball final: def77363 against control 544609b4
+
+All 26 runs finished (21:45 UTC). No game file or test changed.
+
+**The candidate is not all green: 17 of its 20 runs pass, 3 are red.**
+
+1. Brute: 2 of 21 checks fail. No shield-charge warning is seen (-1.000 s, min 0.90) and the baited wall stays intact. The control passes (0.911 s). It fails the same way run alone, and with the control's test file, so the game change causes it and the test's new reset does not cure it.
+2. `overdue_booking`: all 36 checks pass, but 3 script errors. The test's stand-in machines have no `kind`, which `volley_of` reads; this looks like a test problem, not a game crash.
+3. `landing_shockwave`: passes, with 1 script error (freed object, test line 166) in the four-at-once run. Alone, once per tree: no error.
+
+All four planted faults went red, as meant. `no-queue-repair` fails 6 real checks besides the script errors.
+
+Not proven: the fast crowd library `horde_stepper` did not load here, so the slower script path ran. Whether error 3 is chance. Nothing was seen on a screen or heard.
+
+No pull request (the worker instructions say none).
+
+## result.txt
+
+```
 control GREEN chaser_lobber_plated_brute_hooker_secondary exit 0, script errors 0, 51 s: chaser_lobber_plated_brute_hooker_secondary_test: PASS (21 checks)
 mine GREEN attack_body_push exit 0, script errors 0, 539 s: attack_body_push_test: PASS (139 checks)
 mine GREEN attack_budget exit 0, script errors 0, 213 s: attack_budget_test: PASS (25 checks)
@@ -39,6 +58,7 @@ mine GREEN ram_finishes exit 0, script errors 0, 175 s: ram_finishes_test: PASS 
 mine GREEN ram_survivor exit 0, script errors 0, 109 s: ram_survivor_test: PASS (49 checks)
 mine GREEN slow_gap exit 0, script errors 0, 54 s: slow_gap_test: PASS (27 checks)
 mine GREEN stop_threat exit 0, script errors 0, 243 s: stop_threat_test: PASS (48 checks)
+mine GREEN taking_turns exit 0, script errors 0, 794 s: taking_turns_test: PASS (49 checks)
 no-exemption RED slow_gap exit 1, script errors 0, 43 s: slow_gap_test: FAIL (1 of 27 checks)
 [at a wall: holding on, the short gap] 2.00 s -> FAIL
 slow_gap_test: FAIL (1 of 27 checks)
@@ -70,3 +90,4 @@ touch-holds RED slow_gap exit 1, script errors 0, 49 s: slow_gap_test: FAIL (2 o
 [at a wall: a ball that only touches it does not count as holding on] held true, found a place true -> FAIL
 [at a wall: only touching it, the long gap] 0.60 s -> FAIL
 slow_gap_test: FAIL (2 of 27 checks)
+```
