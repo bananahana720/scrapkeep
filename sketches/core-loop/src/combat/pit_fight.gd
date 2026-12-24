@@ -180,23 +180,29 @@ func targets(warden) -> Array:
 		return [{"what": "prop", "at": rig.global_position + Vector3.UP * 2.5}] if hoist.hanging() else []
 	if hoist.phase > Hoist.Phase.PROP:
 		return []
-	if warden.staggered():
-		return [{"what": "ram", "at": warden.global_position}]
-	var out := []
-	for i in rig.skips.size():
-		if i == mark_on.held or (mark_on.held < 0 and _worth(i)):
-			out.append({"what": "skip", "at": rig.crest_mark(i)})
-	return out
+	if not mark_on.at.is_finite():
+		return []
+	return [{"what": "ram" if _opens(warden) else "skip", "at": mark_on.at}]
+
+
+# From the blow that counts until the machine has sunk again, the thing to strike is the Warden itself.
+func _opens(warden) -> bool:
+	return warden.staggered() or hoist.is_open() or hoist.coming()
 
 
 func _worth(i: int) -> bool:
 	return not guarded(i) or _all_guarded()
 
 
-# The skip a ball is on its way to is the only one offered until the ball has struck it or gone.
+# One mark at a time: on the ramp to strike, then, as the cage comes up, over to the Warden under it, and back.
 func _hold_mark(warden, delta: float) -> void:
-	if hoist.phase > Hoist.Phase.SWARM or warden.staggered():
+	if hoist.phase > Hoist.Phase.SWARM:
 		mark_on.drop()
+		mark_on.hide()
+		return
+	if _opens(warden):
+		mark_on.drop()
+		mark_on.point_at("ram", warden.strike_point_at(), delta)
 		return
 	var marks: Array[Vector3] = []
 	var open: Array[bool] = []
@@ -204,6 +210,7 @@ func _hold_mark(warden, delta: float) -> void:
 		marks.append(rig.crest_mark(i))
 		open.append(_worth(i))
 	mark_on.step(delta, warden.target.ball_position(), warden.target.body().linear_velocity, marks, rig.bearings, open)
+	mark_on.point_at("skip%d" % mark_on.held, marks[mark_on.held], delta)
 
 
 # The skip a ball here should go for: a free one before a guarded one, then the nearer run-up.
@@ -406,6 +413,16 @@ func _miss(at: Vector3, warden) -> void:
 	if Vector2(at.x - rig.global_position.x, at.z - rig.global_position.z).length() <= MISS_REACH:
 		rig.puff(at)
 		warden.fleet.events().world_fact.emit(MISS_FACT, at)
+		_lead_to_mark(at, warden)
+
+
+# A blow that went wide: the mark starts where it landed and goes to the ramp it belongs on, and that ramp's gantry
+# shakes and clanks.
+func _lead_to_mark(at: Vector3, warden) -> void:
+	if mark_on.held < 0 or _opens(warden):
+		return
+	mark_on.lead_from(at)
+	_say(warden, {"skip": mark_on.held, "answer": Hoist.NOTHING, "reach": 0.0})
 
 
 func _arrived(warden) -> bool:
@@ -461,7 +478,10 @@ func _dust(warden, at: Vector3) -> void:
 
 # The guard bar is the cage's height, so a player sees every blow count.
 func _show_height(warden) -> void:
-	if hoist.phase < Hoist.Phase.PROP and not warden.staggered():
+	if hoist.phase == Hoist.Phase.SKIP and not warden.staggered():
+		# Its ring would be a second mark beside the one on the ramp, for a player who has yet to learn which counts.
+		warden.show_guard(0.0)
+	elif hoist.phase < Hoist.Phase.PROP and not warden.staggered():
 		warden.show_guard(hoist.height / Hoist.LEVEL)
 	elif hoist.hanging():
 		warden.show_guard(float(hoist.chips) / Hoist.PROP_CHIPS)
@@ -490,6 +510,8 @@ func _on_event(warden, event: Dictionary) -> void:
 		Hoist.CHIPPED, Hoist.PROP_OUT:
 			_dust(warden, rig.hole())
 		Hoist.NUDGED:
+			if mark_on.held >= 0:
+				rig.answer(mark_on.held, Hoist.NOTHING, 0.0)
 			for perch in perches:
 				if perch != null:
 					perch.scatter(perch.centre)
@@ -506,6 +528,9 @@ func _on_event(warden, event: Dictionary) -> void:
 func _event_at(warden, event: Dictionary) -> Vector3:
 	if event["kind"] in [Hoist.CHIPPED, Hoist.PROP_OUT]:
 		return rig.hole()
+	if event["kind"] == Hoist.NUDGED:
+		# It calls from the ramp to strike.
+		return rig.crest_mark(mark_on.held) if mark_on.held >= 0 else rig.hole()
 	return rig.skip_mark(event["skip"]) if event.has("skip") else warden.global_position
 
 

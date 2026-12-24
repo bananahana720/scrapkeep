@@ -28,7 +28,9 @@ const HOLD_MOST := 3.0
 const SKIP_RETURN := 5.0
 const SKIP_TRAVEL := 15.0
 const IDLE_SECONDS := 20.0
-const NUDGE_SHARE := 0.5
+# While the first piece stands, a touch that does not bring the cage level stirs it by this much and no more: its floor
+# must never hang so high that the shaft under it looks open.
+const STIR := 0.8
 const HUNG := 26.0
 const FALL := 26.0
 const DEEP := -10.0
@@ -102,6 +104,8 @@ func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 
 	var thrown := throw_of(punch, heft) * (GUARDED_SHARE if guarded else 1.0)
 	if not guarded:
 		thrown = maxf(thrown, at_least - before)
+	if phase == Phase.SKIP and at_least <= 0.0 and _top(before + thrown) < LEVEL * CATCH_SHARE:
+		thrown = maxf(0.0, minf(thrown, sqrt(2.0 * SAG * maxf(0.0, STIR - height)) - before))
 	last_skip = skip
 	speed = before + thrown
 	_hang = 0.0
@@ -121,8 +125,17 @@ func raise(at_least: float) -> void:
 
 # How much of the way up the cage will go as it moves now, 1.0 for level.
 func reach() -> float:
-	var top := height + speed * speed / (2.0 * SAG)
+	var top := _top(speed)
 	return 1.0 if top >= LEVEL * CATCH_SHARE else maxf(0.0, top / LEVEL)
+
+
+func _top(leaving: float) -> float:
+	return height + leaving * leaving / (2.0 * SAG)
+
+
+# The cage is on its way to level and will open there.
+func coming() -> bool:
+	return phase <= Phase.SWARM and speed > 0.0 and reach() >= 1.0
 
 
 # What a slam on a free skip is worth at least: one brings the first piece level, and every later one shows.
@@ -276,8 +289,6 @@ func _step_idle(delta: float) -> void:
 	if idle < IDLE_SECONDS:
 		return
 	idle = 0.0
-	if phase != Phase.PROP and height < LEVEL * NUDGE_SHARE:
-		speed = sqrt(2.0 * SAG * (LEVEL * NUDGE_SHARE - height))
 	_events.append({"kind": NUDGED})
 
 
