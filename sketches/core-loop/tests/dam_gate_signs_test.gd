@@ -162,7 +162,7 @@ func _one_count(phase: int, lane: int) -> void:
 	var early := _pressed()
 	t.eq(at + ": the count lights the gate that opens next and no other", _lit_gates(), [lane + 1])
 	t.eq(at + ": the river comes through that one only", early.keys(), [lane + 1])
-	t.check(at + ": the drum's lamps are down", _drum_light() < bright * 0.34, "%.2f of %.2f" % [_drum_light(), bright])
+	t.check(at + ": the drum's lamps are down, and still a landmark", _drum_light() > bright * 0.25 and _drum_light() < bright * 0.4, "%.2f of %.2f" % [_drum_light(), bright])
 	_check_mark(at)
 	while d.count.time < Count.COUNT - 0.1:
 		await physics_frame

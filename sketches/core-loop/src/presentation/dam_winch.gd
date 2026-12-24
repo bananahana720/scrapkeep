@@ -57,8 +57,9 @@ const SHOULDER := Vector3(3.9, 4.6, 0.0)
 const LAMP_WIDE := 1.25
 const BEAM := 2.2
 const LAMP_GLOW := 1.05
-# While a gate counts, that gate is the light to look at: the headlamps keep this share.
-const DIMMED := 0.1
+# While a gate counts, that gate is the light to look at: the headlamps keep this share. Players find
+# their way back by the drum, so it stays a light one sees from the far end of the yard.
+const DIMMED := 0.33
 # Four lamps on the posts of each gate, at these heights. The posts of two gates stand three metres apart.
 const POST_LAMP_WIDE := 1.15
 const POST_X := 9.5
