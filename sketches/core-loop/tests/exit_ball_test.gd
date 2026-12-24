@@ -29,6 +29,7 @@ const WAITS_S := 7.0
 const LINE_M := 19.0
 const TURNS_M := 4.0
 const OUT_S := 45.0
+const SLANT := PI / 5.0
 # A player who pulls against the water does it this long after the card, then lets go and is out this soon.
 const PULLS_S := 5.0
 const LETS_GO_S := 20.0
@@ -95,6 +96,13 @@ func _run() -> void:
 						if only == "back" and stick != "back" or only == "behind" and stick == "back":
 							continue
 						await _ride(park, "behind %s %.0f m/s" % [start, mps], -1, start, mps, stick)
+		# From the outer places, onward and slanting outward: over a bank or not, the ball leaves with a card.
+		if only == "bank":
+			for past: float in [3.0, 23.0]:
+				for side: float in [-0.6, 0.6]:
+					for mps: float in [21.0, 30.0, 45.0]:
+						for stick: String in ["forward", "slant"]:
+							await _ride(park, "behind %s %.0f m/s" % [[past, side], mps], -1, [past, side * PARKS[park].half], mps, stick)
 		if only == "side":
 			for start: Array in PARKS[park].behind:
 				for stick: String in ["left", "right"]:
@@ -179,8 +187,9 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	var way := _way(shown[0])
 	var side := way.cross(Vector3.UP)
 	at = _start(shown, arch, start)
-	player.reset_to(at, way * mps)
-	game.camera.snap(way)
+	var aim := way.rotated(Vector3.UP, -signf(start[1]) * SLANT) if stick == "slant" else way
+	player.reset_to(at, aim * mps)
+	game.camera.snap(aim)
 	# Turning back it heads for the outer arch that is further away.
 	var goal: Dictionary = shown[0] if absf((at - shown[0].at).dot(side)) > absf((at - shown[-1].at).dot(side)) else shown[-1]
 	var again := false
@@ -214,8 +223,8 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 				player.source.hold = {"move": Vector2(-1.0, 0.0)}
 			"right":
 				player.source.hold = {"move": Vector2(1.0, 0.0)}
-			"forward":
-				player.source.hold = _stick(way)
+			"forward", "slant":
+				player.source.hold = _stick(aim)
 			"back":
 				var rel: Vector3 = p - goal.at
 				again = again or rel.dot(way) < -3.0 and absf(rel.dot(side)) < 3.0
@@ -238,9 +247,10 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	var out_s := float(ticks) / hz
 	var past: float = (card_at - shown[0].at).dot(way)
 	print("EXIT %s: line %.1f s, card %.1f s at %.0v, %.0f m past the arches, %.1f m/s, out after %.1f s in %s" % [label, line_s, card_s, card_at, past, taken_mps, float(ticks) / hz, game.flow.state_name()])
-	# Back before the arches with no key, or over a bank: that is the open park, and from there an arch must be in reach.
+	# Back before the arches with no key, or over a bank before the exit line, or over it still steering back: that is the
+	# open park, and from there an arch must be in reach.
 	var rel_end: Vector3 = player.shown_position() - (shown[0].at + shown[-1].at) * 0.5
-	var over_bank: bool = (arch < 0 or stick == "turn") and absf(rel_end.dot(side)) > PARKS[park].half
+	var over_bank: bool = not stick in ["forward", "slant"] and absf(rel_end.dot(side)) > PARKS[park].half and (rel_end.dot(way) < LINE_M or stick == "turn")
 	if game.flow.state == game.flow.GATES and game.run.stage == stage and (over_bank or stick == "letgo" and rel_end.dot(way) < 0.0):
 		var ends: Vector3 = player.shown_position()
 		var back_s: float = await _finds_an_arch(shown, way)

@@ -1523,7 +1523,7 @@ func physics_step(delta: float) -> void:
 		_prewarm_next_stage_events()
 	if riding_exit() and state in [GATES, LAUNCH]:
 		if _exit_ride.step(delta, ctx.player, ctx.build.gates.offers, state == LAUNCH):
-			var crest: Vector3 = ctx.player.state.velocity
+			var crest: Vector3 = _exit_ride.leaving(ctx.player.state.velocity, ctx.player)
 			ctx.events.launched.emit(crest)
 			_finish_stage(crest)
 			return
