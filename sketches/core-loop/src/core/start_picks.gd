@@ -14,16 +14,16 @@ const COGS_EFFECT := "Ram racks to spend them"
 const CORE_EFFECT := "Rarer parts this stage"
 
 const LISTS := {
-	"pylon_engineer": [{"do": "part", "part": "chain_arc"}, {"do": "part", "part": "hot_rivets"},
+	"pylon_engineer": [{"do": "part", "part": "chain_arc"}, {"do": "part", "part": "focus_lens"},
 		{"do": "part", "part": "long_barrel"}, {"do": "part", "part": "rivet_plating"},
 		{"do": "cogs"}, {"do": "core"}],
-	"runner_gunner": [{"do": "part", "part": "loose_trigger"}, {"do": "part", "part": "double_feed"},
-		{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "hot_rivets"},
+	"runner_gunner": [{"do": "part", "part": "loose_trigger"}, {"do": "part", "part": "long_barrel"},
+		{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "slag_rounds"},
 		{"do": "cogs"}, {"do": "core"}],
 	"demolitions_caster": [{"do": "part", "part": "slag_rounds"}, {"do": "part", "part": "cross_split"},
-		{"do": "part", "part": "hot_rivets"}, {"do": "part", "part": "magnet_spool"},
+		{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "magnet_spool"},
 		{"do": "cogs"}, {"do": "core"}],
-	"tarn": [{"do": "part", "part": "rivet_plating"}, {"do": "part", "part": "hot_rivets"},
+	"tarn": [{"do": "part", "part": "rivet_plating"}, {"do": "part", "part": "long_barrel"},
 		{"do": "part", "part": "slag_rounds"}, {"do": "part", "part": "magnet_spool"},
 		{"do": "cogs"}, {"do": "core"}],
 	"tally": [{"do": "part", "part": "chain_arc"}, {"do": "part", "part": "loose_trigger"},

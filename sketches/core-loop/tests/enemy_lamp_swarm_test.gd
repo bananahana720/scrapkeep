@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
@@ -66,6 +67,29 @@ func _to_live(unit) -> void:
 
 func _ram(unit) -> void:
 	game.combat._hit(unit, "ram", 1.0, Vector3.RIGHT, EventKinds.IMPACT["ram"]["knock"], "", "", "ram")
+
+
+# The strip is lamp light while it can burn, and goes out with its one hit.
+# --plant-lamp-stays relights it after the hit.
+func _beam() -> void:
+	var unit = _spawn()
+	unit.next_attack = "flash_beam"
+	await _to_live(unit)
+	var light = unit.telegraph().light()
+	var lit: bool = light != null and light.visible and GroundLight.kind_of(unit.telegraph().descriptor()) == GroundLight.LAMPLIT
+	t.check("LS-9 the live beam is lit as lamp light", lit, "light %s" % light)
+	game.player.reset_to(unit.telegraph().center + unit.telegraph().dir * 8.0 + Vector3.UP * 0.6)
+	game.player.set_velocity_now(Vector3.ZERO)
+	var hp: float = game.run.hp
+	for frame in 20:
+		await physics_frame
+		if game.run.hp < hp:
+			break
+	if T.plant_active("--plant-lamp-stays"):
+		light.visible = true
+	t.check("LS-10 the light is out after the hit", game.run.hp < hp and unit.telegraph() != null and not light.visible,
+		"hp %s -> %s, light %s" % [hp, game.run.hp, light.visible if light != null else null])
+	unit.free()
 
 
 func _run() -> void:
@@ -146,6 +170,8 @@ func _run() -> void:
 		await physics_frame
 	t.check("LS-8 the lure follows the wave front", flat_to < front.BLOOM_RADIUS and outside_hits[0] == 0 and inside_hits[0] > 0,
 		"ball %.1f m from the bloom, hits outside the front %d, on the front %d" % [flat_to, outside_hits[0], inside_hits[0]])
+	front.free()
+	await _beam()
 	game.free()
 	game = null
 	quit(t.verdict())

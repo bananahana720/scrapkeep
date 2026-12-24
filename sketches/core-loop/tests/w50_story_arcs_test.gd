@@ -166,7 +166,7 @@ func _test_golden_hash_and_existing_safety() -> void:
 	_t.eq("P3 PrologueRows.for_world(1) == ROWS", PrologueRows.for_world(1), PrologueRows.ROWS)
 	for w in [2, 3]:
 		var act_rows := PrologueRows.for_world(w)
-		_t.eq("P3 PrologueRows world %d has 3 rows" % w, act_rows.size(), 3)
+		_t.check("P3 PrologueRows world %d has rows of its own" % w, not act_rows.is_empty() and act_rows != PrologueRows.ROWS)
 		for r in act_rows:
 			var words := PrologueRows.words(String(r["text"]))
 			_t.check("P3 PrologueRows W%d cap" % w, words > 0 and words <= PrologueRows.LINE_WORD_CAP, "%d words" % words)

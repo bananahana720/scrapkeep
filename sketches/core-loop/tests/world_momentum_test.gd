@@ -274,7 +274,7 @@ func _flat(v: Vector3) -> Vector3:
 # the world pushes, level.
 func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 	var ball := _player.ball_position()
-	var context := {"player": _player, "run": Run.new(), "calm": false}
+	var context := {"player": _player, "run": Run.new(), "calm": false, "camera": {"yaw": 0.0}}
 	match kind:
 		"boss":
 			var boss := BossProbe.new()

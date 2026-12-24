@@ -827,7 +827,8 @@ static func _spin_for(death_style: String, out: Vector3) -> Vector3:
 static func _parts_of(enemy: Node3D) -> Array:
 	var parts := []
 	for found in enemy.find_children("*", "GeometryInstance3D", true, false):
-		if not (found as Node3D).is_visible_in_tree():
+		# A plain part under a finished body is hidden by its layers alone.
+		if not (found as Node3D).is_visible_in_tree() or (found as VisualInstance3D).layers == 0:
 			continue
 		if found is MeshInstance3D and (found as MeshInstance3D).mesh != null:
 			var mi := found as MeshInstance3D

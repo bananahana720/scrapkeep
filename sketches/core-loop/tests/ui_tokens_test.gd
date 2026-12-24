@@ -1,5 +1,6 @@
 extends SceneTree
 
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -7,7 +8,7 @@ const T := preload("res://tests/support/t.gd")
 #   - the project theme file matches the tokens it is written from (tools/ui_theme_build.gd);
 #   - every literal font size and container gap a UI script writes in src/ui is a step of the scale
 #     (a size computed at run time is not read here);
-#   - no UI script draws a gradient;
+#   - no UI script draws a gradient but the ones counted in GRADIENTS;
 #   - every literal corner radius in src/ui is RADIUS, and no plate is charcoal at a hand-set alpha (W1-27);
 #   - the HUD in play (HUD_FILES) sets every gap const on the spacing scale, and its marks draw the
 #     five colours by their token names, never the palette's sand, charcoal or amber or a literal colour;
@@ -28,6 +29,8 @@ const MARK_COLOR := "Palette\\.(?:SAND|CHARCOAL|AMBER)\\b|Color\\(\\d"
 const HUD_FILES := ["ability_bar.gd", "aim_reticle.gd", "speed_glyph.gd", "danger_mark.gd", "hud.gd", "build_read.gd"]
 # Of those, the ones drawn as marks; their colours are the tokens by name.
 const MARK_FILES := ["ability_bar.gd", "aim_reticle.gd", "speed_glyph.gd", "danger_mark.gd"]
+# Words laid on a picture need a backing with no edge in it: the ending's foot shade and credits fade.
+const GRADIENTS := {"ending_sequence.gd": 2}
 
 var _t := T.new("ui_tokens_test")
 
@@ -37,6 +40,7 @@ func _initialize() -> void:
 	_scans()
 	_contrast()
 	_nine_patch_hands()
+	await _world_words()
 	quit(_t.verdict())
 
 
@@ -68,13 +72,33 @@ func _theme_matches() -> void:
 			and a_np.draw_center == b_np.draw_center)
 
 
+# A word in the world without a font of its own stands in the one family, not in the engine's face.
+func _world_words() -> void:
+	var widths := {}
+	for row in [["bare", null], ["family", UiFonts.bold()], ["spare", load(UiFonts.SPARE_PATH)]]:
+		var label := Label3D.new()
+		label.text = "Find the Warden 128"
+		label.font_size = 96
+		if row[1] != null:
+			label.font = row[1]
+		root.add_child(label)
+		for i in 3:
+			await process_frame
+		widths[row[0]] = snappedf(label.get_aabb().size.x, 0.001)
+		label.free()
+	_t.check("a word in the world is set in the one family", widths.bare > 0.0 and widths.bare == widths.family, str(widths))
+	_t.check("another face would show", widths.bare != widths.spare, str(widths))
+
+
 func _scans() -> void:
 	var fonts := RegEx.create_from_string(FONT_LITERAL)
 	var gaps := RegEx.create_from_string(GAP_LITERAL)
 	_t.eq("planted: a literal 13 px size is found", _font_misses(fonts, 'x.add_theme_font_size_override("font_size", 13)'), ["13"])
 	_t.eq("planted: a word label at 24 px is found", _font_misses(fonts, 'x.add_child(_label(read["name"], 24, c))'), ["24"])
 	_t.eq("planted: a gap of 10 is found", _gap_misses(gaps, 'x.add_theme_constant_override("separation", 10)'), ["10"])
-	_t.check("planted: a Gradient is found", _gradient("var g := Gradient.new()"))
+	_t.check("planted: a Gradient is found", _gradient_miss("hud.gd", "var g := Gradient.new()"))
+	_t.check("planted: a third texture on a counted file's gradient is found",
+		_gradient_miss("ending_sequence.gd", "Gradient.new() ".repeat(2) + "GradientTexture2D.new() ".repeat(3)))
 	var radii := RegEx.create_from_string(RADIUS_LITERAL)
 	var plates := RegEx.create_from_string(PLATE_LITERAL)
 	var gap_consts := RegEx.create_from_string(GAP_CONST)
@@ -100,7 +124,7 @@ func _scans() -> void:
 			font_bad.append("%s %s" % [file, size])
 		for gap in _gap_misses(gaps, text):
 			gap_bad.append("%s %s" % [file, gap])
-		if _gradient(text):
+		if _gradient_miss(file, text):
 			gradient_bad.append(file)
 		for radius in _radius_misses(radii, text):
 			radius_bad.append("%s %s" % [file, radius])
@@ -148,8 +172,9 @@ func _radius_misses(regex: RegEx, text: String) -> Array:
 	return out
 
 
-func _gradient(text: String) -> bool:
-	return text.contains("Gradient.new()") or text.contains("GradientTexture")
+func _gradient_miss(file: String, text: String) -> bool:
+	var allowed: int = GRADIENTS.get(file, 0)
+	return text.count("Gradient.new()") != allowed or text.count("GradientTexture") != allowed
 
 
 func _contrast() -> void:

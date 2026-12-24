@@ -8,6 +8,8 @@ const GLASS := preload("res://assets/shaders/roll_glass.gdshader")
 const STAMPS := ["ring", "chevron", "burst", "cross", "square", "lane", "wave"]
 
 var coat := ShaderMaterial.new()
+# The coat starts to show at the first speed and is all there at the second, in m/s.
+var shows_between := Vector2(3.0, 10.0)
 var _strength := 0.0
 var _pilot: Resource
 var _coat := Color.TRANSPARENT
@@ -27,7 +29,7 @@ func _init() -> void:
 
 # The parent is the actual rolling mount. The coating reads motion and kit without steering it.
 func show_speed(speed: float, reduced: bool, roll: RollResponse = null, pilot: Resource = null) -> void:
-	var motion := smoothstep(3.0, 10.0, speed)
+	var motion := smoothstep(shows_between.x, shows_between.y, speed)
 	if roll != null:
 		# A vertical slam can lose all horizontal speed on the frame the suspension loads.
 		motion = maxf(motion, maxf(roll.wind, roll.compression))

@@ -220,6 +220,11 @@ func build(w) -> void:
 	pose(w, w.mount_driver)
 
 
+# The Warden itself, without its gates, cables and water.
+func figure() -> Array:
+	return [_core, _heads]
+
+
 func _headlamps() -> void:
 	var shell := CylinderMesh.new()
 	shell.top_radius = LAMP_WIDE * 0.75

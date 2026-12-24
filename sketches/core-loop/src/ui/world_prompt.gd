@@ -118,6 +118,12 @@ func _trading() -> bool:
 	return keycap != "" and not _trade.is_empty()
 
 
+# It names a price, or what a stake pays.
+func sells() -> bool:
+	var p := parts()
+	return not _trade.is_empty() or route_preview or p["icon"] == "obj_fabricator" or (String(p["title"]) + String(p["detail"])).contains(PRICE_WORD)
+
+
 func trade_grade() -> int:
 	return int(_trade.grade) if _trading() else 0
 

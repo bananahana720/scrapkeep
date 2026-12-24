@@ -42,9 +42,10 @@ const DROP_ROOM_BARS := 2
 const DROP_ROOM_LEAD_S := 0.1
 
 const MAKE_ROOM := {
-	"hurt": {"db": -10.0, "hold_s": 0.35},
+	"hurt": {"db": -10.0, "hold_s": 0.35, "spare": ["blow_taken_1", "blow_taken_2"]},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},
+	"reactor_tick": {"db": -8.0, "hold_s": 0.35, "only": ["bomb_blast_1", "bomb_blast_2", "bomb_blast_3"]},
 	"threat_window": {"db": -6.0, "hold_s": 0.38},
 	"boss_telegraph": {"db": -7.5, "hold_s": 0.45},
 	"ratchet_cue": {"db": -6.0, "hold_s": 0.38},
@@ -69,18 +70,18 @@ const MAKE_ROOM := {
 }
 
 
-# `only` names who steps back. One that starts during the hold keeps its level, unless the row says `late`.
+# `only` names who steps back, `spare` who does not. One that starts during the hold keeps its level, unless the row says `late`.
 static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
 	if sound == room_for or not MAKE_ROOM.has(room_for):
 		return 0.0
 	if MAKE_ROOM[room_for].has("only"):
 		return float(MAKE_ROOM[room_for]["db"]) if (sounding or MAKE_ROOM[room_for].get("late", false)) and sound in MAKE_ROOM[room_for]["only"] else 0.0
-	if warning:
+	if warning or sound in MAKE_ROOM[room_for].get("spare", []):
 		return 0.0
 	return float(MAKE_ROOM[room_for]["db"])
 
 const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_tick", "kill_pop", "crit_ping", "shatter",
-	"dash_whoosh", "near_whoosh", "kest_kick_thump", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
+	"dash_whoosh", "near_whoosh", "bomb_blast_1", "bomb_blast_2", "bomb_blast_3", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
 	"pin_double_thwack", "rebound_spring_snap", "kest_snare_crack", "cracked_wall_crumble",
 	"synergy_hit", "breach_crack"]
 const CROWD_FREE := 6
@@ -89,7 +90,7 @@ const CROWD_FLOOR_DB := -9.0
 
 const VOICE_DEFAULT := 3
 const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
-	"synergy_hit": 1, "breach_crack": 2, "shell_spring": 1, "rebound_spring_snap": 1, "boss_weak_hit": 2,
+	"synergy_hit": 1, "breach_crack": 2, "bomb_blast_1": 1, "bomb_blast_2": 1, "bomb_blast_3": 1, "shell_spring": 1, "rebound_spring_snap": 1, "boss_weak_hit": 2,
 	"hop": 2, "land_thud": 2, "hurt": 2, "babble": 1, "rarity_tick": 2, "panel_note": 3, "clank": 2, "grapple_clink": 2,
 	"swarm_buzz": 2, "kill_chain_tier": 1, "achievement_chime": 1, "rescue_fanfare": 1,
 	"menu_move": 2, "menu_confirm": 1, "menu_back": 1, "verb_fail": 1, "gauge_dry_click": 1, "marble_tick_ladder": 3,

@@ -62,9 +62,9 @@ func _init() -> void:
 	var blade := MeshInstance3D.new()
 	blade.name = "Blade"
 	blade.mesh = PropMeshes.cached_mesh("mind_clock_hand", _blade)
-	blade.material_override = _brass()
+	blade.material_override = _thins(PropMeshes.weathered_material(Palette.BRASS, 0.6, 0.35))
 	_arm.add_child(blade)
-	_edge = Palette.solid(Palette.SAND, 0.6, false)
+	_edge = _thins(Palette.solid(Palette.SAND, 0.6, false))
 	var marks := MeshInstance3D.new()
 	marks.name = "Chevrons"
 	marks.mesh = PropMeshes.cached_mesh("mind_clock_hand_marks", _chevrons)
@@ -85,8 +85,8 @@ func _init() -> void:
 
 
 # It sweeps between the ball and the camera, so what is close to the camera thins out.
-static func _brass() -> StandardMaterial3D:
-	var mat := PropMeshes.weathered_material(Palette.BRASS, 0.6, 0.35).duplicate() as StandardMaterial3D
+static func _thins(look: StandardMaterial3D) -> StandardMaterial3D:
+	var mat := look.duplicate() as StandardMaterial3D
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 	mat.distance_fade_min_distance = 5.0
 	mat.distance_fade_max_distance = 9.0

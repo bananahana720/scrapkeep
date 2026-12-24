@@ -77,6 +77,27 @@ func follow() -> void:
 			_body.shape_owner_set_transform(part.owner, pose)
 
 
+# The point of the picture nearest to this one, or INF without a part. A point inside a part is its own nearest.
+func nearest(point: Vector3) -> Vector3:
+	var best := Vector3.INF
+	for part in _parts:
+		var place: Transform3D = _body.global_transform * _body.shape_owner_get_transform(part.owner)
+		var local := place.affine_inverse() * point
+		var shape: Shape3D = part.shape
+		var on := local
+		if shape is BoxShape3D:
+			on = local.clamp(-shape.size * 0.5, shape.size * 0.5)
+		elif shape is CylinderShape3D:
+			var flat := Vector2(local.x, local.z).limit_length(shape.radius)
+			on = Vector3(flat.x, clampf(local.y, -shape.height * 0.5, shape.height * 0.5), flat.y)
+		elif shape is SphereShape3D:
+			on = local.limit_length(shape.radius)
+		var spot := place * on
+		if spot.distance_squared_to(point) < best.distance_squared_to(point):
+			best = spot
+	return best
+
+
 static func _shape(size) -> Shape3D:
 	if size is Vector3:
 		var box := BoxShape3D.new()

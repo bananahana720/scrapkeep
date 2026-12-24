@@ -173,8 +173,17 @@ func bind_pump(view) -> void:
 	_view = view
 
 
+func figure() -> Array:
+	return _view.figure() if is_instance_valid(_view) else []
+
+
 func line_fuse() -> Swing:
 	return swing
+
+
+# How far the player has wound the live cap open, from 0 to 1. Without a line on the wheel it is 0.
+func build_share() -> float:
+	return clampf(swing.lift, 0.0, 1.0) if swing.hooked else 0.0
 
 
 func arm_extension() -> float:
