@@ -96,7 +96,7 @@ func bake_broken(bent: Dictionary, knee_y: float) -> Array[ArrayMesh]:
 		var slant := Vector3(0.0, 1.0, SLANT * way).normalized()
 		for half: float in [1.0, -1.0]:
 			var by_slot := {}
-			for surface: Dictionary in _legs[_size(bent.tall + LEGS_TOP.y)]:
+			for surface: Dictionary in _legs[_size(float(bent.tall) + LEGS_TOP.y)]:
 				var side := _clipped(surface, Plane(Vector3(way, 0.0, 0.0), 0.0))
 				_add(by_slot, _clipped(side, Plane(slant * half, (knee_y - LEGS_TOP.y) * slant.y * half)), Transform3D(Basis.IDENTITY, LEGS_TOP))
 			out.append(mesh_of(by_slot))
@@ -110,8 +110,8 @@ func bake_splinter() -> ArrayMesh:
 	var splinter := empty()
 	for i in 4:
 		for tip: float in [1.0, -1.0]:
-			var corners := [Vector3(half.x * 0.3, half.y * tip, 0.0), ring[(i + 1) % 4], ring[i]] if tip > 0.0 else [Vector3(-half.x * 0.4, half.y * tip, 0.0), ring[i], ring[(i + 1) % 4]]
-			var normal: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
+			var corners := PackedVector3Array([Vector3(half.x * 0.3, half.y * tip, 0.0), ring[posmod(i + 1, 4)], ring[i]] if tip > 0.0 else [Vector3(-half.x * 0.4, half.y * tip, 0.0), ring[i], ring[posmod(i + 1, 4)]])
+			var normal := (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
 			for corner: Vector3 in corners:
 				splinter.points.append(corner)
 				splinter.normals.append(normal)
@@ -194,7 +194,7 @@ static func board(into: Dictionary, from: Transform3D, to: Transform3D, half: Ve
 		high.append(to * Vector3(c.x * half_to.x, 0.0, c.y * half_to.y))
 	var round_m := 0.0
 	for i in 4:
-		var j := (i + 1) % 4
+		var j := posmod(i + 1, 4)
 		var wide := low[i].distance_to(low[j])
 		var normal := (high[i] - low[i]).cross(low[j] - low[i]).normalized()
 		var grain := [Vector2(0.0, round_m), Vector2(long, round_m), Vector2(long, round_m + wide), Vector2(0.0, round_m + wide)]
@@ -357,7 +357,7 @@ static func _clipped(surface: Dictionary, plane: Plane) -> Dictionary:
 		var edge := PackedVector3Array()
 		for n in 3:
 			var a := t * 3 + n
-			var b := t * 3 + (n + 1) % 3
+			var b := t * 3 + posmod(n + 1, 3)
 			var over_a := plane.distance_to(surface.points[a])
 			var over_b := plane.distance_to(surface.points[b])
 			if over_a >= 0.0:
@@ -381,7 +381,7 @@ static func _clipped(surface: Dictionary, plane: Plane) -> Dictionary:
 		for p in edges:
 			middle += p / edges.size()
 		for i in range(0, edges.size(), 2):
-			var ends := [middle, edges[i], edges[i + 1]]
+			var ends: Array[Vector3] = [middle, edges[i], edges[i + 1]]
 			if (ends[1] - middle).cross(ends[2] - middle).dot(-plane.normal) > 0.0:
 				ends = [middle, edges[i + 1], edges[i]]
 			out.beams.append(beam)
