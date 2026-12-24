@@ -103,7 +103,7 @@ func _around(id: String, c: Dictionary) -> void:
 				if not start.is_finite():
 					print("AROUND ", JSON.stringify([id, 360.0 * part / SIDES, past, speed, "no ground"]))
 					continue
-				_put(start, _flat(mark - start) * speed)
+				await _put(start, _flat(mark - start) * speed)
 				var took := await _taken(mark, 3.0 * START_M / speed)
 				print("AROUND ", JSON.stringify([id, 360.0 * part / SIDES, past, speed, "taken" if took else "free", _row(start)]))
 
@@ -120,7 +120,7 @@ func _wants(id: String, c: Dictionary) -> void:
 				if not start.is_finite():
 					start = mark - way * LINE_M
 					on = "air"
-				_put(start, way * speed)
+				await _put(start, way * speed)
 				var took := await _taken(mark, 3.0 * LINE_M / speed)
 				var arrived = null
 				if took and turn == 0.0 and aside == 0.0:
@@ -208,7 +208,7 @@ func _chain(id: String, c: Dictionary) -> void:
 
 # Puts the ball right behind the hoop on its way through.
 func _board(c: Dictionary, speed := 20.0) -> bool:
-	_put(c["from"] - _way(c) * 2.0, _way(c) * speed + Vector3.UP)
+	await _put(c["from"] - _way(c) * 2.0, _way(c) * speed + Vector3.UP)
 	for i in _hz / 2:
 		_g.camera.snap(_way(c))
 		_g.player.source.hold = {"move": Vector2(0.0, 1.0)}
@@ -248,7 +248,13 @@ func _steer_at(mark: Vector3) -> void:
 	_g.player.source.hold = {"move": Vector2(0.0, 1.0)}
 
 
+# A ball that has left the park since the last row is told, and the park is entered again.
 func _put(at: Vector3, velocity: Vector3) -> void:
+	if not _here():
+		print("LEFT ", JSON.stringify([_g.run.stage, _g.flow.state_name(), _row(_ball())]))
+		_g.flow.enter_stage(_stage, Vector3.ZERO, false)
+		for i in 240:
+			await physics_frame
 	_g.world.ride = null
 	for c: Dictionary in _machines().cables:
 		c["rest"] = 0.0
@@ -272,6 +278,10 @@ func _leads_on(p: Vector3) -> bool:
 		if _graph.flags(n) & ParkGraph.OPEN != 0 and is_finite(_graph.d_land[n]) and absf(_graph.position(n).y - p.y) < 6.0:
 			return true
 	return false
+
+
+func _here() -> bool:
+	return _g.run.stage == _stage and _g.world.contraptions.has(_stage) and _g.flow.state in [_g.flow.STAGE, _g.flow.BEACON]
 
 
 func _machines() -> Node:

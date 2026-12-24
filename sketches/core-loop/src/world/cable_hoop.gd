@@ -1,7 +1,7 @@
 extends RefCounted
 
-# When a cable takes the ball: only if the ball wants it. It goes through the hoop from behind, about the way the cable runs,
-# or it stands in the hoop and is steered along the cable. A ball that rolls past, across or against the cable is left alone.
+# When a cable takes the ball: only if the ball wants it. It goes through the hoop from behind, about the way the cable runs.
+# Or it stands in the hoop and is steered along the cable, or was set down there on that way. A ball that rolls past, across or against the cable is left alone.
 # The hoop stands upright at the cable's start and faces along its level direction. Hooks are not asked here.
 
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -26,9 +26,13 @@ static func goes_through(was: Vector3, now: Vector3, from: Vector3, to: Vector3,
 
 
 # A ball that starts in the hoop, after a rescue for one, has no way through it.
-static func stands_in(ball: Vector3, velocity: Vector3, held: Vector3, from: Vector3, to: Vector3, radius: float) -> bool:
+static func starts_in(was: Vector3, ball: Vector3, velocity: Vector3, held: Vector3, from: Vector3, to: Vector3, radius: float) -> bool:
 	var off := ball - from
-	return absf(off.dot(_level(from, to))) <= Tuning.RADIUS and off.length() <= radius and velocity.length() < STANDS_MPS and steers_along(held, from, to)
+	if absf(off.dot(_level(from, to))) > Tuning.RADIUS or off.length() > radius:
+		return false
+	if velocity.length() < STANDS_MPS:
+		return steers_along(held, from, to)
+	return was.distance_to(ball) > MOVED_M and velocity.normalized().dot(_level(from, to)) >= ALONG
 
 
 static func steers_along(held: Vector3, from: Vector3, to: Vector3) -> bool:

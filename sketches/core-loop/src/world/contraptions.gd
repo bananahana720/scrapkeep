@@ -1116,12 +1116,13 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var base_r: float = float(c["spec"]["radius"])
 		var grapple_auto := hooked_cable and dist_from <= maxf(base_r * CABLE_SNAP_SCALE, 8.5)
 		var grapple_release := was_hooked and not hooked_cable and dist_from <= maxf(base_r * CABLE_RELEASE_SNAP_SCALE, 12.0)
-		var wanted := _wants_cable(c, was, ball, velocity, held)
+		var through := CableHoop.goes_through(was, ball, c["from"], c["to"], base_r)
+		var wanted := through or _wants_cable(c, was, ball, velocity, held)
 		var car: TramCar = c.get("car")
 		if car != null:
 			car.listen(_ctx_field("deep_beat"))
 			car.step(delta, ball, velocity, hooked_cable or (wanted and not riding))
-		if riding or c["still"] or c["rest"] > 0.0 or not (wanted or grapple_auto or grapple_release):
+		if riding or c["still"] or c["rest"] > 0.0 and not through or not (wanted or grapple_auto or grapple_release):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
 			kit.drop_line("ride")
@@ -3186,13 +3187,13 @@ func bite_bodies() -> Array[Node3D]:
 	return out
 
 
-# Whether the ball goes for this cable without a hook. One that begins where the last ride ended, as the wheels do, goes on
+# Whether the ball goes for this cable without a hook and without a way through its hoop. One that begins where the last ride ended, as the wheels do, goes on
 # with the ball whatever way it turns. A ball that let go on purpose is handed to nothing.
 func _wants_cable(c: Dictionary, was: Vector3, ball: Vector3, velocity: Vector3, held: Vector3) -> bool:
 	var from: Vector3 = c["from"]
 	var to: Vector3 = c["to"]
 	var radius := float(c["spec"]["radius"])
-	if CableHoop.goes_through(was, ball, from, to, radius) or CableHoop.stands_in(ball, velocity, held, from, to, radius):
+	if CableHoop.starts_in(was, ball, velocity, held, from, to, radius):
 		return true
 	if _cable_ride == null or not _cable_ride.arrived() or _since_ride > HAND_ON_S or ball.distance_to(from) > radius:
 		return false

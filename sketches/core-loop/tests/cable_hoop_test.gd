@@ -4,7 +4,8 @@ extends SceneTree
 # ride_rail.gd). At 60, 90 and 120 Hz, slow to fast:
 #   - a ball that goes through the hoop about the way the cable runs is taken, also beside the middle and at 45 degrees;
 #   - one that comes from the side, from the front, or passes beside the hoop is left alone;
-#   - one that stands in the hoop is taken once it is steered along the cable;
+#   - one that stands in the hoop is taken once it is steered along the cable, one that is set down in it at speed only if it
+#     goes along the cable; and one that comes through again right after a ride is taken again;
 #   - at the end of a ride the next cable goes on with the ball, whichever way it turns, but a rider who let go is left alone;
 #   - steering aside or back for half a second lets go; a touch, a wobble and a look round do not.
 
@@ -61,6 +62,7 @@ func _run() -> void:
 			for aside: float in [-1.2, 1.2]:
 				_t.check("beside the hoop, %.1f of the rim aside, %s" % [aside, at], not _rolls(0.0, aside, speed), "left alone")
 		_stands(hz)
+		_starts_at_speed(hz)
 		_hands_on(hz)
 		_lets_go(hz)
 	world.free()
@@ -98,6 +100,19 @@ func _stands(hz: int) -> void:
 		_rest()
 		var took: bool = _step(FROM + Vector3.DOWN, Vector3.ZERO, false, held[0]) != null
 		_t.check("a ball that is set down in the hoop and steered %s, %d Hz" % [held[2], hz], took == held[1], "taken" if took else "left alone")
+
+
+func _starts_at_speed(hz: int) -> void:
+	for way: Array in [[Vector3.RIGHT, true, "along the cable"], [Vector3.BACK, false, "across it"], [Vector3.LEFT, false, "against it"]]:
+		_rest()
+		var took: bool = _step(FROM + Vector3.DOWN, way[0] * 22.0, false, way[0]) != null
+		_t.check("a ball that is set down in the hoop at speed %s, %d Hz" % [way[2], hz], took == way[1], "taken" if took else "left alone")
+	_rest()
+	var rides := 0
+	for go in 2:
+		_step(FROM - Vector3.RIGHT * 0.2, Vector3.RIGHT * 20.0)
+		rides += int(_step(FROM + Vector3.RIGHT * 0.1, Vector3.RIGHT * 20.0) != null)
+	_t.eq("a ball that comes through twice in a moment is taken twice, %d Hz" % hz, rides, 2)
 
 
 # Along the first cable to its end or, with `off`, until the rider lets go beside the second one's hoop.
