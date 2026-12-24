@@ -1,7 +1,6 @@
-# Ball tests 1: first round complete (19:40 UTC)
+# Ball tests 1: two rounds done, two tests being run alone (20:59 UTC)
 
-Timed-out tests are being rerun with a longer limit; a timeout is no verdict, even where the script prints 'same failing lines, 0'.
-
+## First round
 ```
 mine GREEN attack_hold exit 0, script errors 0, 21 s: attack_hold_test: PASS (17 checks)
 mine TIMEOUT alpha_posture_bands exit 124, script errors 0, 600 s: 
@@ -109,4 +108,35 @@ same failing lines, 0
 > [every place that pushes the ball is driven here] ["combat/ball_sense.gd:sense", "dev/heat_yard.gd:_throw", "presentation/great_fight.gd:_throw", "world/great_ball.gd:_place", "world/great_bout.gd:_place", "world/great_climb.gd:_place", "world/wish_thing.gd:
 == taking_turns: < only mine, > only control
 same failing lines, 0
+```
+## Second round (limit 2400 s)
+```
+mine RED alpha_posture_bands exit 1, script errors 0, 902 s: alpha_posture_bands_test: FAIL (12 of 13 checks)
+mine GREEN attack_budget exit 0, script errors 0, 1801 s: attack_budget_test: PASS (25 checks)
+mine RED bot_fairness exit 1, script errors 0, 2049 s: bot_fairness_test: FAIL (2 of 102 checks)
+mine GREEN crawling_ball exit 0, script errors 0, 1372 s: crawling_ball_test: PASS (15 checks)
+mine TIMEOUT attack_body_push exit 124, script errors 0, 2400 s: 
+mine RED harpoon_rebound_cut exit 0, script errors 1, 39 s: harpoon_rebound_cut_test: PASS
+mine GREEN presentation_hitstop exit 0, script errors 0, 39 s: presentation_hitstop_test: PASS
+mine RED fight_places exit 1, script errors 0, 236 s: fight_places_test: FAIL (1 of 15 checks)
+mine GREEN taking_turns exit 0, script errors 0, 876 s: taking_turns_test: PASS (49 checks)
+mine GREEN lone_attack exit 0, script errors 0, 1124 s: lone_attack_test: PASS (8 checks)
+control ABSENT attack_body_push
+control RED fight_places exit 137, script errors 0, 255 s: 
+control GREEN harpoon_rebound_cut exit 0, script errors 0, 259 s: harpoon_rebound_cut_test: PASS
+control RED alpha_posture_bands exit 1, script errors 0, 901 s: alpha_posture_bands_test: FAIL (12 of 13 checks)
+control RED bot_fairness exit 1, script errors 0, 1751 s: bot_fairness_test: FAIL (2 of 102 checks)
+== alpha_posture_bands: < only mine, > only control
+same failing lines, 12
+== bot_fairness: < only mine, > only control
+< [drain leaves F2 within 50%] planted 2.179, unplanted 5.789 -> FAIL
+< [fast_tax leaves F1 within 0.15] planted 0.694, unplanted 1.0 -> FAIL
+> [fast_tax leaves F1 within 0.15] planted 0.718, unplanted 1.0 -> FAIL
+> [unplanted F2 is measured (hull lost at cruise and slow) and on the passing side] stop_tax 1.662, slow 149.2 hull / 442.35 s, fast 30.0 hull / 147.81 s -> FAIL
+== attack_body_push: < only mine, > only control
+same failing lines, 0
+== harpoon_rebound_cut: < only mine, > only control
+< SCRIPT ERROR: Invalid access to property or key 'global_position' on a base object of type 'previously freed'.
+== fight_places: < only mine, > only control
+< [60 Hz, 0 m/s: waiting chasers keep apart] 2.9 m at all but the worst tick in twenty (least 2.3, middle 4.7) -> FAIL
 ```
