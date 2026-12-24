@@ -269,8 +269,8 @@ func _check_park_live_carve_and_momentum() -> void:
 	var kit = game.combat.get_node("RivetKit")
 	var terrain = game.ctx.terrain
 	var ground = terrain.park_ground(1)
-	t.check("park_dam loaded with 100 HeightMapShape3D tiles", ground != null and ground.tiles.size() == ParkTerrain.TILE_COUNT
-		and ground.tiles[0].get_child(0).shape is HeightMapShape3D)
+	t.check("park_dam loaded with 100 HeightMapShape3D tiles", ground != null and ground.tile_count() == ParkTerrain.TILE_COUNT
+		and ground.tile_shapes(0)[0].shape is HeightMapShape3D)
 
 	# Momentum preservation across Rivet Breach carve while PlayerBall rolls at 60, 90, and 120 Hz.
 	# Use clean park_dam runway around (-168, -660) rolling toward (+14, 0, +22) ~ 26 m/s.
@@ -290,8 +290,8 @@ func _check_park_live_carve_and_momentum() -> void:
 	t.eq("standing warm_cycle after initial warm triggers 0 builds", kit.terrain.builds - builds_after_first, 0)
 	# Verify no HeightMapShape3D tile is in the TerrainFaces cache.
 	var cached_hm := 0
-	for tile in ground.tiles:
-		var h: CollisionShape3D = tile.get_child(0)
+	for k in ground.tile_count():
+		var h: CollisionShape3D = ground.tile_shapes(k)[0]
 		if not kit.terrain.cached(h.shape, h.global_transform).is_empty():
 			cached_hm += 1
 	t.eq("warm_cycle never caches HeightMapShape3D tiles in TerrainFaces", cached_hm, 0)

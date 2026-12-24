@@ -27,7 +27,7 @@ func _run() -> void:
 	game.player.source = Intent.Scripted.new()
 	Harness.boot(game)
 	_ceremony = game.presentation.ceremony
-	_ceremony.pause_armed = true
+	_ceremony.crest_armed = true
 	_ceremony.now_ms = func() -> int: return _clock
 	for i in 180:
 		await physics_frame

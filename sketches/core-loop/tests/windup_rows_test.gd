@@ -137,7 +137,7 @@ func _signal_path() -> void:
 	_report("uncommitted lobber read", _glyphs() == before + 1 and is_equal_approx(glyph.get("life", 0.0), lobber.TELEGRAPH * 0.5), "charge progress shortens the row's lead without committing aim")
 	var heard := false
 	for cue in _game.presentation.audio.cue_log:
-		heard = heard or cue[1] == "threat_whistle"
+		heard = heard or cue[1] == WindupRows.ROWS["lobber"]["sound"]
 	_report("row drives sound", heard, "Lobber's early warning reaches the existing audio cue path")
 	lobber.free()
 

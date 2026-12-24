@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+import { REPO_ROOT } from "./lib/cli.mjs";
+import {
+  bareCover,
+  heightAt,
+  measureLining,
+  measureLinings,
+  offGround,
+  readGround,
+  readTriangles,
+} from "./lib/linings.mjs";
+import { parkIds } from "./park-bakes.mjs";
+
+const SKETCH = path.join(REPO_ROOT, "sketches", "core-loop");
+const SIDE = 801;
+
+test("a cell of the ground is two triangles that meet between its +x and its +z corner", () => {
+  const ground = new Float32Array(SIDE * SIDE);
+  ground[SIDE + 1] = 4;
+  assert.equal(heightAt(ground, -799.5, -799.5), 0);
+  assert.equal(heightAt(ground, -798.5, -798.5), 2);
+  assert.equal(heightAt(ground, -798, -798), 4);
+});
+
+test("every drawn lining of every park lies on the ground, and no ground is left out beside one", () => {
+  const linings = measureLinings(SKETCH);
+  assert.ok(linings.length >= 6, `only ${linings.length} linings measured`);
+  assert.deepEqual(offGround(linings), []);
+  for (const park of parkIds(SKETCH)) assert.deepEqual(bareCover(SKETCH, park), [], park);
+});
+
+test("ground that moved 1 m under a part of a lining, or at the point it hangs from, is caught", () => {
+  const triangles = readTriangles(path.join(SKETCH, "assets/models/park/liner_weir_chute.glb"));
+  const row = { id: "weir_chute", at: [-299, -595], y: null, yaw_deg: 90 };
+  const baked = readGround(path.join(SKETCH, "assets/park/park_flume/ground.bin"));
+  const at = (x, z) => ((z + 800) / 2) * SIDE + (x + 800) / 2;
+  assert.equal(measureLining(row, triangles, baked).off, 0);
+  for (const metres of [-1, 1]) {
+    const dug = baked.slice();
+    dug[at(-260, -594)] += metres;
+    assert.ok(measureLining(row, triangles, dug).off > 0, `one point ${metres} m`);
+    const hung = baked.slice();
+    for (const [x, z] of [
+      [-300, -596],
+      [-298, -596],
+      [-300, -594],
+      [-298, -594],
+    ])
+      hung[at(x, z)] += metres;
+    assert.ok(
+      measureLining(row, triangles, hung).off > 0.5 * triangles.length,
+      `its middle ${metres} m`,
+    );
+  }
+});
