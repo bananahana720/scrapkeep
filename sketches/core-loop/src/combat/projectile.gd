@@ -149,7 +149,8 @@ func bat() -> bool:
 	_orient_shell(launch, 0.0)
 	if is_instance_valid(ring):
 		ring.queue_free()
-	ring = Telegraph.ring(world_root, terrain, Threat.Type.PROJECTILE, to, BLAST_RADIUS, 3.5, Palette.AMBER)
+	# Only says where the sent-back shell comes down.
+	ring = Telegraph.own_ring(world_root, terrain, to, BLAST_RADIUS, 3.5, Palette.AMBER, Threat.Type.PROJECTILE)
 	ring.set_flight(origin, Threat.lob_bump(GRAVITY, flight))
 	return true
 
