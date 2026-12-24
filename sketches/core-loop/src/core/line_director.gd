@@ -417,7 +417,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			var past: bool = rule.get("after_fight", false)
 			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
 			if _last_call(moment):
-				room = "free_urgent"
+				room = "free_last"
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
 			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past or _last_call(moment)):
@@ -638,6 +638,12 @@ func said_now(moment: String) -> bool:
 # Whether `speaker` has a line for this moment that belongs to no park.
 func anywhere(moment: String, speaker: String) -> bool:
 	return _rows_by_moment.get(moment, []).any(func(row): return row.speaker == speaker and String(row.get("place", "")) == "")
+
+
+# The most words `speaker` may say for this moment in any park.
+func words_of(moment: String, speaker: String) -> int:
+	return _rows_by_moment.get(moment, []).filter(func(row): return row.speaker == speaker and String(row.get("place", "")) == "") \
+		.reduce(func(most, row): return maxi(most, int(row.words)), 0)
 
 
 # What has been heard, without the line just said, which nobody has read yet.

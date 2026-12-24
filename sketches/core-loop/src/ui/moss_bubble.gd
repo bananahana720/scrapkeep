@@ -25,6 +25,7 @@ const RADIUS := 18.0
 const TOOTH := 16.0
 const MAX_EXASPERATION := 5
 const SLOT := "moss"
+const LAST_SLIP_S := 0.5
 const HOLD_BASE := 1.6
 const HOLD_PER_WORD := 0.3
 const FADE := 0.25
@@ -389,7 +390,8 @@ func _holds_card() -> bool:
 		return true
 	if not busy.lost.is_connected(_on_card_lost):
 		busy.lost.connect(_on_card_lost)
-	var held: bool = busy.claim(SLOT, busy.Rank.BOSS if _call_up() and _is_urgent_call(_on_air) else busy.Rank.LINE)
+	var last := _call_up() and _on_air.has("last")
+	var held: bool = busy.claim(SLOT, busy.Rank.BOSS if last or _call_up() and _is_urgent_call(_on_air) else busy.Rank.LINE, last)
 	busy.keep(SLOT, _stands())
 	return held
 
@@ -728,6 +730,20 @@ func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
 
 
+# Whether a line with no later chance may start now, if it takes `needs` seconds to read. A ride does not hold it off.
+# What a flourish is about to write is not kept waiting for it by more than LAST_SLIP_S: then the line comes after that.
+func open_for_last(needs: float) -> bool:
+	var busy = _busy()
+	var presentation = _game.get("presentation")
+	return _game.flow.in_play() and not visible and not get_tree().paused \
+		and (presentation == null or not presentation.close_up() and _fits_before(presentation.words_due_in(), needs)) \
+		and (busy == null or busy.open_to(SLOT, busy.Rank.BOSS, true))
+
+
+func _fits_before(due_in: float, needs: float) -> bool:
+	return due_in > 0.0 and needs <= due_in + LAST_SLIP_S
+
+
 # A find card that has asked for the screen has it before the next line does.
 func _card_waiting() -> bool:
 	var busy = _game.ctx.get("screen_busy") if _game != null and _game.get("ctx") != null else null
@@ -742,6 +758,24 @@ func say_line(speaker: String, words: String, urgent := false, through_fight := 
 	_on_air = {"when": "low_hull"} if urgent else ({"through_fight": true} if through_fight else {})
 	if to_end:
 		_on_air.to_end = true
+	_present_line(speaker, words)
+
+
+# A line with no later chance: it stands until it has been read (`give_way`), and whoever starts it ends it for a fight.
+func say_last(speaker: String, words: String) -> void:
+	_end_exchange(false)
+	_call_quiet = 0.0
+	_on_air = {"through_fight": true, "to_end": true, "last": true}
+	_present_line(speaker, words)
+
+
+# The last line has been read: whatever is due may have the screen.
+func give_way() -> void:
+	if _on_air.has("last"):
+		_on_air = {"through_fight": true}
+
+
+func _present_line(speaker: String, words: String) -> void:
 	_present(speaker, words, 0.0 if MomentRows.VOICES.has(speaker) else _voice(speaker, words))
 
 

@@ -160,6 +160,11 @@ func reading(row_id := "") -> bool:
 	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < float(piece.at) + float(piece["for"]) + quiet)
 
 
+# The seconds a row still holds back before its first words: 0 once they are due, INF when no row has any.
+func words_due_in() -> float:
+	return _wait if reading() else INF
+
+
 func holding_rout() -> bool:
 	return playing and Rows.row(id).get("on") == "rout" and reading()
 
@@ -244,6 +249,9 @@ func _process(delta: float) -> void:
 		var busy = _busy()
 		if busy == null or not busy.kept():
 			_waited += delta
+		elif not busy.held_back():
+			# What a row holds back for is no matter of the card: its words come when they would have come.
+			_wait = maxf(0.0, _wait - delta)
 		if _waited > QUEUE_WAIT:
 			_finish("expired")
 

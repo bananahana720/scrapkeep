@@ -247,7 +247,7 @@ static func _row(id: String, moment: String, speaker := "moss", extra := {}) -> 
 
 
 static func _scene(extra := {}) -> Dictionary:
-	var scene := {"free": true, "free_fight": true, "free_urgent": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
+	var scene := {"free": true, "free_fight": true, "free_urgent": true, "free_last": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
 		"act": 1, "pilot": "sable", "pilot_runs": 1, "crew": "pump_crew", "boss": "",
 		"place": "park_dam", "facts": {}}
 	scene.merge(extra, true)
@@ -921,7 +921,7 @@ func _turn() -> void:
 		_t.eq("the last call sits out no rest and is said at the gates" if last else "any other waits for both",
 			_play(director, 3.0, scene.merged({"free": false}, true)), ["turn"] if last else [])
 	var busy := scene.merged({"free": false, "free_fight": false, "free_marks": false, "fighting": true, "aloft": true}, true)
-	for held in [{}, {"speaking": true}, {"free_urgent": false}]:
+	for held in [{}, {"speaking": true}, {"free_last": false}]:
 		director = _director(rows)
 		director.enter_place()
 		director.notice("turn", {"things": ["knocks"], "last_call": true})

@@ -598,7 +598,11 @@ func rout_anchor() -> Node3D:
 
 
 func door_quiet() -> bool:
-	return active() and clock < QUIET_DOOR
+	return door_quiet_left() > 0.0
+
+
+func door_quiet_left() -> float:
+	return maxf(0.0, QUIET_DOOR - clock) if active() else 0.0
 
 
 # How bright each floor ring is: they fill outward as the hand winds, and empty inward while the guard is open.

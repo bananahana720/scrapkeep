@@ -86,13 +86,13 @@ var _last := LastInFrame.new()
 
 # A screen that says yes to everything: every card comes up at once.
 class NoOwner extends "res://src/ui/screen_busy.gd":
-	func claim(_key: String, _rank: Rank) -> bool:
+	func claim(_key: String, _rank: Rank, _aboard := false) -> bool:
 		return true
 
 	func holds(_key: String) -> bool:
 		return true
 
-	func open_to(_key: String, _rank: Rank) -> bool:
+	func open_to(_key: String, _rank: Rank, _aboard := false) -> bool:
 		return true
 
 
@@ -545,6 +545,60 @@ func _check_kept_words() -> void:
 	_game.world.set_physics_process(true)
 
 
+# A line with no later chance is read before the park's stamp, which comes when it would have come. With no time for that
+# it waits until the stamp is gone. A ride holds off everything else, not this.
+func _check_last_line() -> void:
+	const NEEDS := 3.3
+	const STEP := 1.0 / 60.0
+	var flourish = _game.presentation.flourish
+	var bubble = _game.get_node("Workshop").bubble
+	_game.world.set_physics_process(false)
+	var due := {}
+	var may := {}
+	var up_to := 0.0
+	for spoken in [false, true]:
+		flourish.stop_all()
+		ClearScreen.now(_game)
+		await _settle()
+		flourish.play("highdraft_clear")
+		var clock := 0.0
+		while clock < 12.0 and flourish.playing:
+			clock += STEP
+			if spoken and clock >= 0.5 and not may.has("early"):
+				may.early = bubble.open_for_last(NEEDS)
+				bubble.say_last("cannon", "Words that have to be read now.")
+				up_to = clock + NEEDS
+			if spoken and clock >= up_to and up_to > 0.0:
+				if up_to < INF:
+					may.stood = bubble.still_up("Words that have to be read now.")
+				up_to = INF
+				bubble.give_way()
+			if not spoken and clock >= 2.0 and not may.has("late"):
+				may.late = bubble.open_for_last(NEEDS)
+			if not due.has(spoken) and flourish.clock > 0.0:
+				due[spoken] = clock
+				may["under the stamp"] = bubble.open_for_last(0.1)
+			flourish._process(STEP)
+			bubble._process(STEP)
+		may.after = bubble.open_for_last(NEEDS)
+	_t.check("the stamp comes when it would have come without the line", due.size() == 2 and absf(due[true] - due[false]) <= 0.5, str(due))
+	_t.eq("the last line goes before it or after it", may,
+		{"late": false, "under the stamp": false, "after": true, "early": true, "stood": true})
+	flourish.stop_all()
+	ClearScreen.now(_game)
+	await _settle()
+	_busy().ride("test", true)
+	var riding: Array = [bubble.open_for_line(false), bubble.open_for_last(NEEDS)]
+	bubble.say_last("cannon", "Words that have to be read now.")
+	for i in 30:
+		bubble._process(STEP)
+	riding.append(bubble.still_up("Words that have to be read now."))
+	_busy().ride("test", false)
+	_t.eq("on a ride it may start, any other may not, and it stays", riding, [false, true, true])
+	bubble.stand_down()
+	_game.world.set_physics_process(true)
+
+
 # Thrown or just hit, nothing new comes up but danger; at speed no sign stands ahead of the ball.
 func _check_settling() -> void:
 	var busy = _busy()
@@ -753,6 +807,7 @@ func _run() -> void:
 	await _check_job_line_waits()
 	await _check_introductions()
 	await _check_kept_words()
+	await _check_last_line()
 
 	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "trophy words", "health", "count", "tools"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])

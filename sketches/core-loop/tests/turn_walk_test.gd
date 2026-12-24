@@ -39,6 +39,7 @@ var _t := T.new("turn_walk_test")
 var _game
 var _bot
 var _playing := false
+var _marks := {}
 var _clock := 0.0
 
 
@@ -110,10 +111,13 @@ func _walk(who: String, part: String) -> void:
 	var up_from := -1.0
 	var stood := 0.0
 	var whole := INF
+	var words_up := ""
 	var in_fight := false
+	_marks = {}
 	var through := part != "hurry"
 	while _clock < LIMIT_S and stood < whole and bot.outcome == "" and not in_fight:
 		await process_frame
+		_mark(from)
 		in_fight = _game.flow.state_name() == "boss" and not _game.flow.door_quiet()
 		if not through:
 			through = _through_the_gate()
@@ -128,12 +132,16 @@ func _walk(who: String, part: String) -> void:
 			continue
 		if up_from < 0.0:
 			up_from = _clock
+			words_up = words
 			whole = MomentWatch.READ_S + MomentWatch.READ_WORD_S * words.split(" ").size()
 			print("%s: %s in stage %d at %.1f s, %.1f s after the start, the room at %.1f s, ball %s" % [
 				name, said.back(), _game.run.stage, up_from, up_from - from, room_at, ball.snappedf(1.0)])
 		stood = _clock - up_from
+	if part in ["door", "hurry"]:
+		await _tell_times(name, from, up_from, words_up)
 	_bot = null
 	_playing = false
+	_t.eq("%s: begun once" % name, said.size(), 1)
 	_t.check("%s has the turn on the way" % name, not said.is_empty(),
 		"%.0f s played, the room at %.1f s, stage %d, %s %s" % [_clock, room_at, _game.run.stage, _game.flow.state_name(), bot.outcome])
 	_t.check("%s: and it stands until it was read" % name, stood >= whole, "%.1f s of %.1f, begun %d times" % [stood, whole, said.size()])
@@ -150,6 +158,29 @@ func _walk(who: String, part: String) -> void:
 
 func _place(stage: int) -> String:
 	return String(_game.ctx.stages.of(stage).get("map", ""))
+
+
+# What happens when after the Warden's fall, in seconds.
+func _mark(from: float) -> void:
+	var at := _clock - from
+	var stamp: bool = _game.presentation.flourish.playing and _game.presentation.flourish.live_kinds().has("stamp")
+	if stamp and not _marks.has("stamp"):
+		_marks.stamp = at
+	if _marks.has("stamp") and not stamp and not _marks.has("stamp gone"):
+		_marks["stamp gone"] = at
+	if _game.flow.state_name() in ["launch", "boss"] and not _marks.has(_game.flow.state_name()):
+		_marks[_game.flow.state_name()] = at
+
+
+func _tell_times(name: String, from: float, up_from: float, words: String) -> void:
+	var bubble = _game.get_node("Workshop").bubble
+	var gone := -1.0
+	while _clock - from < 14.0 and not (_game.flow.state_name() == "boss" and not _game.flow.door_quiet()):
+		await process_frame
+		_mark(from)
+		if gone < 0.0 and up_from >= 0.0 and not bubble.still_up(words):
+			gone = _clock - from
+	print("TIMES %s: line %.2f to %.2f, %s" % [name, up_from - from, gone, _marks])
 
 
 # Sends the ball through the middle gate at full speed as soon as its bar is up.

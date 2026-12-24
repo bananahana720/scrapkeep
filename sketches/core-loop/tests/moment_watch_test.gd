@@ -45,6 +45,7 @@ class Flow extends RefCounted:
 	var boss := false
 	var state := "stage"
 	var quiet_door := false
+	var quiet_s := 5.0
 	var warden: Node3D
 
 	func engaged() -> bool:
@@ -58,6 +59,9 @@ class Flow extends RefCounted:
 
 	func door_quiet() -> bool:
 		return quiet_door
+
+	func door_quiet_left() -> float:
+		return quiet_s if quiet_door else 0.0
 
 	func last_hit_source() -> String:
 		return "chaser"
@@ -106,6 +110,15 @@ class Drawer extends RefCounted:
 		lines.append(words)
 		up = 2.0
 		said.emit("call")
+
+	func open_for_last(_needs: float) -> bool:
+		return up <= 0.0
+
+	func give_way() -> void:
+		pass
+
+	func say_last(speaker: String, words: String) -> void:
+		say_line(speaker, words)
 
 	func still_up(words: String) -> bool:
 		return up > 0.0 and not lines.is_empty() and lines.back() == words
@@ -605,6 +618,17 @@ func _turn() -> void:
 			hunted[0].combat.spatial_hash.near = []
 			_play(hunted, 10.0, 0.1)
 			_t.eq("a new fight takes it down, and it comes once more, state %s" % state, hunted[2].lines, ["turn", "turn"])
+	var short := _on_the_way("turn_short", "runner_gunner")
+	short[2].fighting = true
+	short[0].ctx.run.stage = 6
+	short[0].events.stage_entered.emit(6, false)
+	_play(short, 30.0, 0.1)
+	short[0].flow.state = "boss"
+	short[0].flow.quiet_door = true
+	short[0].flow.quiet_s = 0.5
+	_play(short, 3.0, 0.1)
+	_t.eq("not begun where the last boss strikes before it is read", short[2].lines, [])
+	_t.check("and still owed", not short[0].ctx.profile.memory().heard.has("turn.any"))
 	var bound := _on_the_way("turn_bound", "pylon_engineer", 5)
 	_play(bound, 60.0, 0.1)
 	_t.eq("words about the room stay there", bound[2].lines, [])

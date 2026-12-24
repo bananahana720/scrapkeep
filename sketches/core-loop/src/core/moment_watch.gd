@@ -57,9 +57,9 @@ const LOW_HULL := 0.3
 const PACK_M := 30.0
 # How long no machine has been near before the turn is asked for.
 const TURN_ALONE_S := 2.0
-# After the last Warden there is no later park: this long after the way out has opened, or once a gate is taken, the
-# turn waits for nothing but a fight and whoever else is speaking.
-const LAST_CALL_S := 2.0
+# After the last Warden there is no later park: from this long after the fall the turn waits for nothing but a fight,
+# whoever else is speaking, and the park's own stamp if there is no time to read before that.
+const LAST_CALL_S := 0.5
 # The rest after the crew's hello while the pilot's first words are owed, in a player's first run.
 const FIRST_RUN_REST := 12.0
 
@@ -279,8 +279,11 @@ func step(delta: float) -> void:
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
-	_drawer.say_line(speaker, String(row.text), urgent, \
-		rule.get("after_fight", false) or rule.get("through_fight", false) or _is_last_call(), rule.get("to_end", false))
+	if _is_last_call():
+		_drawer.say_last(speaker, String(row.text))
+	else:
+		_drawer.say_line(speaker, String(row.text), urgent, \
+			rule.get("after_fight", false) or rule.get("through_fight", false), rule.get("to_end", false))
 	_on_air = row if director.must_be_read(row, director.last_pick.moment) else {}
 	_up_for = 0.0
 	if Director.question(row) != "":
@@ -299,6 +302,7 @@ func _scene() -> Dictionary:
 		"free": _drawer.open_for_line(false),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
+		"free_last": _open_for_last(),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
 		"speaking": _drawer.showing(),
@@ -510,9 +514,9 @@ func _watch_turn(delta: float) -> void:
 	if not _turn_due or director.said_now("turn"):
 		return
 	var here := _zone() == MomentRows.TURN.zone or director.anywhere("turn", _pilot())
-	var last: bool = _leaving >= LAST_CALL_S or _leaving > 0.0 and _game.flow.state_name() != "gates"
+	var last := _leaving >= LAST_CALL_S
 	var quiet: bool = not _way_out_fought() if last else _alone >= TURN_ALONE_S and _game.flow.state_name() != "boss"
-	if not here or not quiet or not _drawer.open_for_line(last):
+	if not here or not quiet or not (_open_for_last() if last else _drawer.open_for_line(false)):
 		director.forget("turn")
 	elif not hushed() and (last or not director.is_waiting("turn")):
 		director.notice("turn", {"last_call": last})
@@ -524,9 +528,20 @@ func _on_the_way_out() -> bool:
 	return _zone() == MomentRows.TURN.door and (state in ["gates", "launch"] or state == "boss" and _game.flow.door_quiet())
 
 
-# A fight that is on now. The screen calls it one for some seconds longer, and on the way out those are all there is.
+# A fight that is on now. The screen calls it one for some seconds after the last machine, and on the way out those are
+# all there is.
 func _way_out_fought() -> bool:
-	return not _on_the_way_out() or _game.flow.state_name() != "boss" and _machine_near()
+	return not _on_the_way_out() or _game.flow.state_name() != "boss" and _drawer.in_combat() and _machine_near()
+
+
+# Begun only if it can be read: before the last boss strikes, and before or after what the screen has due.
+func _open_for_last() -> bool:
+	var needs := _reading_time(director.words_of("turn", _pilot()))
+	return _on_the_way_out() and (_game.flow.state_name() != "boss" or _game.flow.door_quiet_left() >= needs) and _drawer.open_for_last(needs)
+
+
+func _reading_time(words: int) -> float:
+	return READ_S + READ_WORD_S * words
 
 
 func _is_last_call() -> bool:
@@ -555,7 +570,9 @@ func _watch_reading(delta: float) -> void:
 	if _is_last_call() and _way_out_fought():
 		_drawer.stand_down()
 	var up: bool = _drawer.still_up(String(_on_air.text))
-	if _up_for >= READ_S + READ_WORD_S * int(_on_air.words):
+	if _up_for >= _reading_time(int(_on_air.words)):
+		if _is_last_call():
+			_drawer.give_way()
 		# One that stands to its end is heard when that has come.
 		if not (up and MomentRows.ROWS[director.last_pick.moment].get("to_end", false)):
 			_on_air = {}
