@@ -215,6 +215,8 @@ func _changed(asked := true) -> void:
 	_dirty = true
 	if dial != null:
 		dial.swell(asked)
+		if radio.station == Radio.OFF:
+			dial.forget()
 	_plan_now()
 
 

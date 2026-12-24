@@ -927,7 +927,7 @@ func _open_radio(asked: bool) -> bool:
 		return true
 	if asked:
 		return _busy.claim(RADIO_KEY, ScreenBusy.Rank.STORY)
-	return not _busy.view_first and not _busy.named_fight() and _busy.claim(RADIO_KEY, ScreenBusy.Rank.NOTE)
+	return not _busy.view_first and not words_wait() and not _busy.named_fight() and _busy.claim(RADIO_KEY, ScreenBusy.Rank.NOTE)
 
 
 func _hold_radio() -> bool:

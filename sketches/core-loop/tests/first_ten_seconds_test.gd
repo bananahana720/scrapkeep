@@ -7,17 +7,23 @@ extends SceneTree
 #   - The radio's card (ui/radio_dial.gd) comes by itself after a song somebody found, or when a song has had its time. Then
 #     it takes no other card's place, waits while one is up or a named fight is on, and shows what is on the air when it
 #     opens. One waits at most.
-#   - A press opens it at once, over a gift's card too, and clears the one that waits. So do a new stage, a new run and
-#     leaving the run, and none comes along from one place into the next.
+#     One that another card takes down before it can have been read waits again.
+#   - A press opens it at once, over a gift's card too, and clears the one that waits. A press that can open nothing (a
+#     bigger card is up) leaves it waiting. The radio turned off, a new stage, a new run and leaving the run clear it, and
+#     none comes along from one place into the next.
 #   - The song itself never waits for its card.
 #
 # PLANT --plant-no-view -> [the gift's card waits for the ten seconds]
 # PLANT --plant-no-view -> [the radio's card waits for the ten seconds]
 # PLANT --plant-no-view -> [the foreman's note waits for the ten seconds]
 # PLANT --plant-no-view -> [tried again: the gift's card waits for the ten seconds]
+# PLANT --plant-goal-last -> [after a fight the goal comes before the radio's card]
 # PLANT --plant-no-view -> [a name that comes late goes before the gift]
 # PLANT --plant-asked -> [a song that has had its time takes no card's place]
 # PLANT --plant-lost -> [the radio's card comes once the place is free]
+# PLANT --plant-folded -> [tried again: the radio's card comes after the gift that took its place]
+# PLANT --plant-refused -> [a press that opens nothing leaves the card waiting]
+# PLANT --plant-off -> [the radio turned off clears the card that waits]
 # PLANT --plant-kept -> [a press clears the card that waits]
 # PLANT --plant-stale -> [the card shows what is on the air when it opens]
 # PLANT --plant-fight -> [no radio card comes in a named fight]
@@ -39,6 +45,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 const VIEW_S := 10.0
 const WATCHED_S := 32.0
+const FIGHT_S := 12.0
 const TICK := 0.05
 const OTHER := "test:card"
 const FIGHT := "planted_foe"
@@ -57,13 +64,21 @@ func _initialize() -> void:
 	if T.plant_active("--plant-asked"):
 		_plant(RadioDeck, "_changed(false)", "_changed()")
 	if T.plant_active("--plant-lost"):
-		_plant(RadioDial, "_owed = not asked and not opens", "_owed = false")
+		_plant(RadioDial, "_owed = _owed or not asked", "pass")
+	if T.plant_active("--plant-folded"):
+		_plant(RadioDial, "_owed = _owed or _by_itself and _swell > SWELL - READ_S", "pass")
+	if T.plant_active("--plant-refused"):
+		_plant(RadioDial, "_owed = _owed or not asked", "_owed = not asked")
+	if T.plant_active("--plant-off"):
+		_plant(RadioDeck, "dial.forget()", "pass")
+	if T.plant_active("--plant-goal-last"):
+		_plant(Hud, "not _busy.view_first and not words_wait() and", "not _busy.view_first and")
 	if T.plant_active("--plant-kept"):
-		_plant(RadioDial, "_owed = not asked and not opens", "_owed = _owed or not asked and not opens")
+		_plant(RadioDial, "\t_owed = false\n\t_by_itself = not asked", "\t_by_itself = not asked")
 	if T.plant_active("--plant-stale"):
 		_plant(RadioDial, "\t_read = deck.reading()", "\t_read = deck.reading() if _read.is_empty() else _read")
 	if T.plant_active("--plant-fight"):
-		_plant(Hud, "not _busy.view_first and not _busy.named_fight() and", "not _busy.view_first and")
+		_plant(Hud, "not words_wait() and not _busy.named_fight() and", "not words_wait() and")
 	if T.plant_active("--plant-comes-along"):
 		_plant(RadioDeck, "\t\tdial.drop()", "\t\tpass")
 	_run.call_deferred()
@@ -96,11 +111,16 @@ func _run() -> void:
 	_game.presentation.banner.cards = true
 	_gifts = Synergies.ROWS.keys().filter(func(id): return not Hunts.has(id))
 	ClearScreen.openings_heard(_game)
-	await _early_smash()
+	# The run's own hello is over before the first park is entered.
+	ClearScreen.now(_game)
+	await _step(0.5)
+	await _one_by_one()
 	await _late_smash()
 	await _tried_again()
+	await _fought()
 	await _songs()
 	await _waiting()
+	await _left()
 	quit(_t.verdict())
 
 
@@ -141,12 +161,17 @@ func _step(seconds: float) -> void:
 
 
 # When each card first came up in this stay, and when the name and the goal went.
-func _stay(smash_at: float) -> Dictionary:
+func _stay(smash_at: float, seconds := WATCHED_S, fight_s := 0.0) -> Dictionary:
 	var out := {"name": INF, "note": INF, "goal": INF, "gift": INF, "radio": INF, "name_gone": INF, "goal_gone": INF}
 	var clock := 0.0
 	var smashed := false
 	var hud = _game.hud
-	while clock < WATCHED_S:
+	if fight_s > 0.0:
+		_game.events.fight_phase_changed.emit(FIGHT, 2, 3)
+	while clock < seconds:
+		if fight_s > 0.0 and clock >= fight_s:
+			fight_s = 0.0
+			_fight_over()
 		if clock >= smash_at and not smashed:
 			smashed = true
 			_smash()
@@ -164,16 +189,24 @@ func _stay(smash_at: float) -> Dictionary:
 	return out
 
 
-func _early_smash() -> void:
+# Each of the three by itself, so that none hides behind another.
+func _one_by_one() -> void:
+	_enter()
+	var seen := await _stay(0.3, 20.0)
+	_t.check("the name and the goal come inside the ten seconds, after a smash", seen.name < 2.0 and seen.goal < VIEW_S and seen.goal > seen.name, str(seen))
+	_t.check("the foreman's note waits for the ten seconds", _in_time(seen.note, 20.0), str(seen))
 	_enter()
 	_gift()
+	seen = await _stay(0.3, 20.0)
+	_t.check("the gift's card waits for the ten seconds", _in_time(seen.gift, 20.0), str(seen))
+	_enter()
 	_find_song()
-	var seen := await _stay(0.3)
-	_t.check("the name and the goal come inside the ten seconds, after a smash", seen.name < 2.0 and seen.goal < VIEW_S and seen.goal > seen.name, str(seen))
-	_t.check("the gift's card waits for the ten seconds", seen.gift >= VIEW_S - TICK, str(seen))
-	_t.check("the radio's card waits for the ten seconds", seen.radio >= VIEW_S - TICK, str(seen))
-	_t.check("the foreman's note waits for the ten seconds", seen.note >= VIEW_S - TICK, str(seen))
-	_t.check("all three come after them", maxf(maxf(seen.gift, seen.radio), seen.note) < WATCHED_S, str(seen))
+	seen = await _stay(0.3, 20.0)
+	_t.check("the radio's card waits for the ten seconds", _in_time(seen.radio, 20.0), str(seen))
+
+
+func _in_time(at: float, watched: float) -> bool:
+	return at >= VIEW_S - TICK and at < watched
 
 
 func _late_smash() -> void:
@@ -189,8 +222,19 @@ func _tried_again() -> void:
 	_gift()
 	_find_song()
 	var seen := await _stay(0.3)
-	_t.check("tried again: the gift's card waits for the ten seconds", seen.gift >= VIEW_S - TICK and seen.gift < WATCHED_S, str(seen))
-	_t.check("tried again: and so does the radio's", seen.radio >= VIEW_S - TICK and seen.radio < WATCHED_S, str(seen))
+	_t.check("tried again: the gift's card waits for the ten seconds", _in_time(seen.gift, WATCHED_S), str(seen))
+	_t.check("tried again: the radio's card comes after the gift that took its place", seen.gift < seen.radio and seen.radio < WATCHED_S, str(seen))
+
+
+func _fight_over() -> void:
+	_game.events.enemy_killed.emit(FIGHT, _game.player.shown_position() + Vector3.RIGHT * 200.0, 0)
+
+
+func _fought() -> void:
+	_enter()
+	_find_song()
+	var seen := await _stay(0.3, WATCHED_S, FIGHT_S)
+	_t.check("after a fight the goal comes before the radio's card", seen.goal >= FIGHT_S - TICK and seen.goal < seen.radio and seen.radio < WATCHED_S, str(seen))
 
 
 # A park whose first words are over, and an empty screen.
@@ -263,7 +307,7 @@ func _waiting() -> void:
 	_find_song()
 	await _step(0.3)
 	_t.check("no radio card comes in a named fight", _busy.named_fight() and not _card_up(), _busy.showing())
-	_game.events.enemy_killed.emit(FIGHT, _game.player.shown_position() + Vector3.RIGHT * 200.0, 0)
+	_fight_over()
 	await _step(0.3)
 	_t.check("it comes after it", _card_up(), _busy.showing())
 	_dial.drop()
@@ -281,12 +325,26 @@ func _waiting() -> void:
 		_busy.claim(OTHER, ScreenBusy.Rank.VICTORY)
 		_dial.swell()
 		_t.check("a card waits before %s" % how, _dial.waits())
+		if how == "a new run":
+			_deck.toggle_pin()
+			_t.check("a press that opens nothing leaves the card waiting", _dial.waits() and not _dial.swollen())
 		clears[how].call()
 		_t.check("%s clears the card that waits" % how, not _dial.waits())
 		_busy.done(OTHER)
-	_deck.turn(1)
-	_dial.swell(true)
-	_game.flow.show_title()
-	await process_frame
-	await process_frame
-	_t.check("a card that is open does not come along out of the run", not _dial.swollen() and not _dial.waits())
+
+
+func _left() -> void:
+	for open: bool in [true, false]:
+		await _calm()
+		ClearScreen.now(_game)
+		if not open:
+			_busy.claim(OTHER, ScreenBusy.Rank.VICTORY)
+		_dial.swell()
+		_t.check("a card is up, or waits, as the run is left", _dial.swollen() == open and _dial.waits() != open, _busy.showing())
+		_game.flow.show_title()
+		await process_frame
+		await process_frame
+		_t.check("and does not come along (it was %s)" % ("up" if open else "waiting"), not _dial.swollen() and not _dial.waits())
+		_game.flow.press_start()
+		await process_frame
+		_game.flow.choose_class(0)
