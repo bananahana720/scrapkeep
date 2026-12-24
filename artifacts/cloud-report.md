@@ -5,27 +5,27 @@ import not clean: the second import pass crashed (SIGABRT), no stamp written, 49
 Start commit accca08cc2be6d291ac7defe0474e8c4c7a13ea2. No game file changed, nothing repaired.
 The native horde_stepper library did not load (needs GLIBC_2.43), so crowd tests ran the slower script path.
 
-So far: 4 green, 3 red, 22 not run yet.
+So far: 10 green, 7 red, 12 not run yet.
 
 | group | test | result | exit | seconds |
 |---|---|---|---|---|
 | 1 | attack_rows_test | RED | 1 | 5 |
 | 1 | unit_suite_test | RED | 1 | 34 |
-| 1 | off_shift_test | not run yet | | |
+| 1 | off_shift_test | RED | 1 | 154 |
 | 1 | enemy_camps_test | green | 0 | 53 |
 | 1 | death_warm_test | green | 0 | 17 |
 | 1 | tom2_mob_animations_test | RED | 1 | 46 |
 | 1 | sound_twins_test | green | 0 | 17 |
 | 1 | content_registry_reach_test | green | 0 | 4 |
-| 2 | leader_debris_test | not run yet | | |
-| 2 | machine_bodies_test | not run yet | | |
-| 2 | machine_pieces_test | not run yet | | |
-| 2 | enemy_clips_test | not run yet | | |
-| 2 | enemy_shader_autoregister_test | not run yet | | |
-| 2 | park_machines_test | not run yet | | |
-| 2 | impact_families_test | not run yet | | |
-| 2 | impact_roster_test | not run yet | | |
-| 2 | horde_correctness_regression_test | not run yet | | |
+| 2 | leader_debris_test | green | 0 | 97 |
+| 2 | machine_bodies_test | RED | 124 | 401 |
+| 2 | machine_pieces_test | green | 0 | 138 |
+| 2 | enemy_clips_test | RED | 1 | 87 |
+| 2 | enemy_shader_autoregister_test | green | 0 | 41 |
+| 2 | park_machines_test | green | 0 | 17 |
+| 2 | impact_families_test | RED | 1 | 47 |
+| 2 | impact_roster_test | green | 0 | 6 |
+| 2 | horde_correctness_regression_test | green | 0 | 52 |
 | 3 | bake_warm_test | not run yet | | |
 | 3 | first_warm_test | not run yet | | |
 | 3 | first_draws_test | not run yet | | |
@@ -55,6 +55,13 @@ attack_rows_test: FAIL (1)
 unit_suite_test: FAIL (1 of 1152 checks)
 ```
 
+### off_shift_test
+
+```
+[nothing of the lamp_swarm hangs about the ball] longest 0.34 s -> FAIL
+off_shift_test: FAIL (1 of 102 checks)
+```
+
 ### tom2_mob_animations_test
 
 ```
@@ -70,5 +77,35 @@ SCRIPT ERROR: Invalid access to property or key '_procedural' on a base object o
 SCRIPT ERROR: Invalid access to property or key 'transform' on a base object of type 'Nil'.
 [mob animation and breakup without engine errors] ["_driver_joint Invalid access to property or key \'_procedural\' on a base object of type \'Node3D (machine_body.gd)\'. ", "_driver_joint Invalid access to property or key \'_procedural\' on a base object of type \'Node3D (machine_body.gd)\'. ", "_driver_joint Invalid access to property or key \'_procedural\' on a base object of type \'Node3D (machine_body.gd)\'. ", "_check_articulated_parts Invalid access to property or key \'basis\' on a base object of type \'Nil\'. ", "_driver_joint Invalid access to property or key \'_procedural\' on a base object of type \'Node3D (machine_body.gd)\'. ", "_check_planted_traps Invalid access to property or key \'transform\' on a base object of type \'Nil\'. "] -> FAIL
 tom2_mob_animations_test: FAIL (5 of 66 checks)
+```
+
+### machine_bodies_test
+
+```
+(no FAIL or SCRIPT ERROR line; last lines follow)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2223)
+         [1] _ace_stage (res://src/presentation/audio.gd:2332)
+         [2] _flush_flow (res://src/presentation/audio.gd:7097)
+         [3] _process (res://src/presentation/audio.gd:1433)
+[silent] near_miss arrived
+```
+
+### enemy_clips_test
+
+```
+[seated clip enemy skips double WindupPoses transform] clips=true wound=false tilted=false -> FAIL
+[planted control: unseated enemy tilts via WindupPoses] clips=true wound=false tilted=false -> FAIL
+enemy_clips_test: FAIL (2 of 380 checks)
+```
+
+### impact_families_test
+
+```
+[the Warden sheds its own collar on a posture break]  -> FAIL
+[the falling roof keeps its warning while the crew sheds its tools]  -> FAIL
+impact_families_test: FAIL (2 of 47 checks)
 ```
 
