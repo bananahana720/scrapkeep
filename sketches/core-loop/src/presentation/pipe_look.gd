@@ -827,7 +827,7 @@ func _side_wall(walls: Iron, a: PipeSweep.Frame, b: PipeSweep.Frame, side: float
 				var foot: Vector3 = corner[0]
 				var lip: Vector3 = corner[1]
 				if lip.y - floor_y > 0.1:
-					walls.flat(foot, lip - foot, out * float(part[2]), corner[2], walls.pour(Iron.Scan.BOARDS, 0.8))
+					walls.flat(foot, lip - foot, out * float(part[2]), corner[2], Iron.shell(walls.pour(Iron.Scan.BOARDS, 0.8)))
 
 
 ## A wall or a roof of the building, told apart by the side it is thinnest on.
