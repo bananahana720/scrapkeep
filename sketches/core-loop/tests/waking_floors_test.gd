@@ -437,6 +437,19 @@ func _finale(hz: int) -> void:
 		else:
 			_t.check("no knock, no hop: the scene goes on without one", ups.long == 0.0 and ups.short == 0.0, str(ups))
 		_t.check("nothing stirs before the knock, and the bolts lie still before the line", quiet == 0.0 and not spoke_over)
+	# Nobody ever looks: the bolt waits its second, the knock its moment, and nothing hangs.
+	var blind := Finale.new()
+	var asked := 0.0
+	var spent := 0.0
+	var order: Array = []
+	while spent < 15.0 and not blind.over():
+		spent += 1.0 / hz
+		for beat in blind.tick(1.0 / hz, false):
+			order.append(beat)
+			if beat == "knock":
+				asked = spent
+	_t.check("a player who never looks still gets the whole scene in its time at %d Hz" % hz,
+		order == ["win", "go", "place", "knock", "speak", "over"] and absf(asked - Finale.KNOCK - Finale.HELD) < 0.1 and spent < Finale.LAST + 0.1, "%s, knock at %.2f s, over at %.2f s" % [order, asked, spent])
 	var cut := Finale.new()
 	while cut.clock < Finale.KNOCK:
 		cut.tick(1.0 / hz)

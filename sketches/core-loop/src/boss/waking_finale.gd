@@ -33,6 +33,9 @@ const SEEN := 3.0
 # The hop is for the eyes. It waits until it is in the picture, but never longer than this:
 # whoever looks away on purpose is not kept.
 const HELD := 0.3
+# The bolt springs out when the ball has come back far enough for the machine to be in the picture. A slow ball
+# takes longer over that. This wait is taken out of the silence before the knock, so the scene is no longer for it.
+const HELD_PICK := 1.0
 const LONG_BEAT := 0.6
 const SHORT_BEAT := 0.3
 
@@ -62,9 +65,16 @@ func seen() -> bool:
 	return _spent >= SEEN
 
 
-# What must be in the picture before the clock goes on past now: "knock" or "".
+# What must be in the picture before the clock goes on past now: "pick", "knock" or "".
 func needs(delta: float) -> String:
-	return "knock" if clock < KNOCK and KNOCK <= clock + delta else ""
+	if clock < SPRING and SPRING <= clock + delta:
+		return "pick"
+	return "knock" if clock < knock_at() and knock_at() <= clock + delta else ""
+
+
+# When the scene asks for the knock, on its own clock.
+func knock_at() -> float:
+	return KNOCK - minf(_held.get("pick", 0.0), HELD_PICK)
 
 
 # Each beat once, in order, whatever the clock rate.
@@ -73,16 +83,16 @@ func tick(delta: float, in_picture := true) -> Array[String]:
 	var was_over := over()
 	_spent += delta
 	var gate := needs(delta)
-	if gate != "" and not in_picture and _held.get(gate, 0.0) < HELD:
+	if gate != "" and not in_picture and _held.get(gate, 0.0) < (HELD_PICK if gate == "pick" else HELD):
 		_held[gate] = _held.get(gate, 0.0) + delta
 		waiting = gate
 		return []
 	var from := clock
 	clock += delta
-	if not is_finite(_done_at) and clock > (_long_at if is_finite(_long_at) else KNOCK) + PATIENCE:
+	if not is_finite(_done_at) and clock > (_long_at if is_finite(_long_at) else knock_at()) + PATIENCE:
 		_done_at = clock
 	var out: Array[String] = []
-	for beat: Array in [["win", WIN], ["go", GO], ["place", PLACE], ["knock", KNOCK]]:
+	for beat: Array in [["win", WIN], ["go", GO], ["place", PLACE], ["knock", knock_at()]]:
 		if from < beat[1] and beat[1] <= clock:
 			out.append(beat[0])
 	# The line has its full time, whatever came before it took.
@@ -96,7 +106,7 @@ func tick(delta: float, in_picture := true) -> Array[String]:
 
 # True from the end of the silence until the short blow has landed.
 func waits() -> bool:
-	return clock >= KNOCK and not is_finite(_done_at)
+	return clock >= knock_at() and not is_finite(_done_at)
 
 
 # The knock from below landed: 1 the long blow, 2 the short one. Anything before
