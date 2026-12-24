@@ -11,6 +11,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 # Each mouth's hood is wide and nearly flat on top, and a ball that came down there stayed. A
 # pitched roof this steep lies over it, so a ball rolls off.
 const ROOF_DEG := 35.0
@@ -46,6 +47,24 @@ const HOP_S := 0.24
 const HOP_M := 1.3
 const SWELL_S := 0.4
 
+# Torn strips of canvas hang in the frame of every mouth that gives no answer now: out of use, but nothing a ball need
+# brake for. They are only drawn. They are drawn aside when the mouth is lit, and in front of a ball that comes anyway.
+const STRIPS := 6
+const STRIP_WIDE := 2.1
+const STRIP_COLOR := Color(0.36, 0.33, 0.29)
+# From the floor to the ragged ends, the longest and the shortest strip.
+const STRIP_ENDS := Vector2(0.6, 3.4)
+const PART_S := 0.25
+const HANG_S := 0.6
+# What is left of the curtain's width when it is drawn aside.
+const ASIDE := 0.08
+# How far outside its mouth and inside it a ball keeps the strips apart. Inside, the lens is still to come after the ball.
+const PARTS_NEAR := Vector2(14.0, 26.0)
+# From the last blow until he lies still and his lamps are out. So long no card may cover him.
+const FALLS_S := 2.0
+# Beaten, he lies this far to the side of the plate and towards the gates: in the picture, but not before a gate.
+const LIES_AT := Vector2(17.0, -12.0)
+
 var water: MeshInstance3D
 var lamps := []
 var lantern: Node3D
@@ -55,6 +74,16 @@ var arches := []
 var spills := []
 # The solid of the roof over each mouth's hood, in the tubes' order.
 var roofs: Array[StaticBody3D] = []
+# Per mouth its two half curtains, and how far they hang closed: 1 across the mouth, 0 aside.
+var curtains: Array = []
+var curtained: Array[float] = []
+# False leaves every mouth open, for the proof that the curtains are looked for.
+var hangs_curtains := true
+# How high the floor that closes the bowl stands, once it rises.
+var surface := -INF
+# INF holds the cards back for good, for the proof that this is noticed.
+var falls_s := FALLS_S
+var _terrain
 var puffs := []
 var kicks := []
 # Per tube: the bars, their arrows, where each rests, and the seconds since the blow set out (below
@@ -79,6 +108,7 @@ var _globe := SphereMesh.new()
 
 func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	top_level = true
+	_terrain = terrain
 	global_position = centre
 	_glow = Paint.weathered_material(WARM, 0.55, 0.1, 1.0).duplicate()
 	Palette.fade_scenery(_glow)
@@ -89,6 +119,7 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	_globe.radius = 0.6
 	_globe.height = 1.2
 	add_to_group("world_telegraphs")
+	add_to_group(ScreenCards.FALLING)
 	var bar := BoxMesh.new()
 	bar.size = Vector3(4.4, 0.24, SEAM_STEP - 0.35)
 	bar.material = _iron
@@ -119,6 +150,8 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 		var lip: Transform3D = way.frame(-way.mouth_m)
 		spills.append(_spill(lip, terrain))
 		arches.append(_arch(way, terrain, arches.size() == 2))
+		curtains.append(_curtain(way, terrain, curtains.size() == 2))
+		curtained.append(1.0)
 		roofs.append(_roof(way))
 		seams.append(_seam(lip.origin, terrain, bar, arrow))
 		kicks.append(1.0)
@@ -303,6 +336,76 @@ func _arch(way, terrain, pointed: bool) -> Array:
 	for end: int in [0, points.size() - 2]:
 		bulbs.append(_bulb(holder, (points[end] + points[end + 1]) * 0.5))
 	return bulbs
+
+
+func _curtain(way, terrain, pointed: bool) -> Array:
+	var lip: Transform3D = way.frame(-way.mouth_m)
+	var floor_y: float = way.ring(-way.mouth_m)[0].y
+	var crown := POINTED_CROWN if pointed else ROUND_CROWN
+	var cloth := Paint.weathered_material(STRIP_COLOR, 0.95, 0.0).duplicate() as StandardMaterial3D
+	Palette.fade_scenery(cloth)
+	var facing := lip.basis.orthonormalized()
+	var wide := crown[0].x
+	var halves := []
+	for side: float in [-1.0, 1.0]:
+		# It hangs from the leg, so that its own X is the way it is drawn.
+		var half := MeshInstance3D.new()
+		half.name = "MouthCurtain%d" % (curtains.size() * 2 + halves.size() + 1)
+		half.material_override = cloth
+		half.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(half)
+		half.global_transform = Transform3D(facing, lip.origin + lip.basis.x * side * wide)
+		var back := half.global_transform.affine_inverse()
+		var st := SurfaceTool.new()
+		for k in STRIPS:
+			var out := wide * (k + 0.5) / STRIPS
+			var foot := lip.origin + lip.basis.x * side * out
+			var low := maxf(terrain.height(foot.x, foot.z), floor_y) + lerpf(STRIP_ENDS.x, STRIP_ENDS.y, fposmod((k + 1) * 0.618 + side * 0.21, 1.0))
+			var high := floor_y + _crown_at(crown, out)
+			foot.y = (low + high) * 0.5
+			var lean := Basis(Vector3.BACK, 0.05 * sin(k * 2.4 + side))
+			st.append_from(_box, 0, back * Transform3D(facing * lean * Basis.from_scale(Vector3(STRIP_WIDE, high - low, 0.12)), foot))
+		half.mesh = st.commit()
+		halves.append(half)
+	return halves
+
+
+# How high the frame stands so far from its middle.
+static func _crown_at(crown: Array[Vector2], out: float) -> float:
+	for i in range(1, crown.size()):
+		if out >= crown[i].x:
+			return lerpf(crown[i].y, crown[i - 1].y, (out - crown[i].x) / (crown[i - 1].x - crown[i].x))
+	return crown.back().y
+
+
+# `ball` keeps the curtain of a mouth it is at out of its way and out of the picture.
+func hang(delta: float, ways: Array, lit: int, alternate: int, ball: Vector3) -> void:
+	for i in curtains.size():
+		_draw_curtain(i, hangs_curtains and dark < 0.0 and i != lit and i != alternate and not _at_mouth(ways[i], ball), delta)
+
+
+func _draw_curtain(i: int, closed: bool, delta: float) -> void:
+	curtained[i] = move_toward(curtained[i], 1.0 if closed else 0.0, delta / (HANG_S if closed else PART_S))
+	for half: MeshInstance3D in curtains[i]:
+		half.basis = half.basis.orthonormalized().scaled_local(Vector3(lerpf(ASIDE, 1.0, curtained[i]), 1.0, 1.0))
+
+
+# The screen keeps its cards back while this is so.
+func falling() -> bool:
+	return dark >= 0.0 and dark < falls_s
+
+
+# Where the beaten Warden comes to lie, and how high the floor stands there now.
+func resting_place(struck_at: Vector3) -> Vector3:
+	var side := -1.0 if struck_at.x < global_position.x else 1.0
+	var at := global_position + Vector3(side * LIES_AT.x, 0.0, LIES_AT.y)
+	at.y = maxf(_terrain.height(at.x, at.z), surface)
+	return at
+
+
+static func _at_mouth(way, ball: Vector3) -> bool:
+	var at: Vector3 = way.frame(-way.mouth_m).affine_inverse() * ball
+	return at.z > -PARTS_NEAR.x and at.z < PARTS_NEAR.y and absf(at.x) < ROUND_CROWN[0].x + 3.0 and absf(at.y) < POINTED_CROWN.back().y
 
 
 # Two rails from the floor of a mouth to the lip of its way out, with a lamp at each step. The pairs
@@ -490,6 +593,8 @@ func _process(delta: float) -> void:
 	if dark < 0.0:
 		return
 	dark += delta
+	for i in curtains.size():
+		_draw_curtain(i, false, delta)
 	for seam in seams:
 		_lay(seam, dark < TUBE_OUT_S)
 	lantern.visible = dark < CAGE_OUT_S
@@ -554,12 +659,13 @@ func _exit_tree() -> void:
 
 
 # The pool closes over the floor once the fight is won. The lamps ride up with it.
-func float_on(surface: float) -> void:
+func float_on(at_y: float) -> void:
+	surface = at_y
 	for lamp in lamps:
 		var post: Node3D = lamp
 		while post.get_parent() != self:
 			post = post.get_parent()
-		post.global_position.y += maxf(0.0, surface + 1.5 - lamp.global_position.y)
+		post.global_position.y += maxf(0.0, at_y + 1.5 - lamp.global_position.y)
 	lantern.global_position.y = lamps.back().global_position.y + 2.4
 
 func pose(delta: float, lit: int, age: float, alternate := -1) -> void:

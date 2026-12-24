@@ -52,9 +52,11 @@ const FALLEN_DUST_PUFFS := 48
 # tips over sideways, so that he lies across the player's view. His clip stops while the hull still holds, so he lies there as one wreck.
 const HIVE_BURST_BLEND_S := 0.12
 const HIVE_BURST_UNTIL_S := 0.7
-const HIVE_LAMPS_OUT_S := 0.5
+const HIVE_LAMPS_OUT_S := 1.5
 const HIVE_TIP_S := 0.7
 const HIVE_TIP := 1.45
+# Where his fight gives him a resting place, the blow carries him there in this time.
+const HIVE_THROWN_S := 1.0
 # The last blow heats his armour, and the clock that cools it goes with him, so the wreck cools here. His
 # own paint is so near to black that he would be a hole without that heat: the wreck is dull ash all over,
 # and the light that is there gives him his shape and one lit edge.
@@ -4376,6 +4378,7 @@ func _warden_died(_at: Vector3, _scrap: int, id: int) -> void:
 	_update_warden(rec)
 	rec.ground = rec.warden.terrain
 	rec.lies_s = rec.warden.lies_seconds()
+	rec.rest = rec.warden.resting_place()
 	var authored: bool = rec.get("body") != null
 	var away: Vector3 = -rec.warden.flat_to_ball()
 	rec.warden.hide_placeholder_body()
@@ -4410,6 +4413,9 @@ func _step_fallen_wardens(delta: float) -> void:
 		var box := _body_box(rec.body)
 		_drop_fallen(rec, box, delta)
 		var dust_at: float = rec.lies_s - FALLEN_DUST_THICK_S
+		# One that lies for good only goes with the stage.
+		if is_inf(rec.lies_s):
+			continue
 		if rec.lain >= rec.lies_s or (rec.over and not rec.has("dust") and not _in_picture(box)):
 			rec.body.queue_free()
 			_fallen_wardens.erase(id)
@@ -4500,6 +4506,13 @@ func _tip_hive(rec: Dictionary) -> void:
 func _drop_fallen(rec: Dictionary, box: AABB, delta: float) -> void:
 	var at := box.get_center()
 	var floor_y: float = rec.ground.height(at.x, at.z)
+	if rec.rest.is_valid():
+		if not rec.has("struck_at"):
+			rec.struck_at = at
+		var spot: Vector3 = rec.rest.call(rec.struck_at)
+		var on: Vector3 = rec.struck_at.lerp(spot, smoothstep(0.0, HIVE_THROWN_S, rec.lain))
+		rec.body.global_position += (on - at) * Vector3(1, 0, 1)
+		floor_y = maxf(rec.ground.height(on.x, on.z), spot.y)
 	var gap := box.position.y - floor_y if floor_y >= ctx.terrain.map().sky_below() else INF
 	if rec.has("tip_axis"):
 		gap += HIVE_SUNK_M

@@ -4,14 +4,22 @@ extends SceneTree
 # What the Lamp Warden's fight tells a newcomer without a word. A blow on him while his cage is shut has no look of a hit
 # and rings the cage; one on the open Warden breaks him, and the ball that leans on him just after is not told no. His cage falls
 # open before he can be struck and shuts again. Of two lit tubes one is pointed out, and it stays so while the ball swings
-# between them, until the ball is clearly at the other. And the torn plate's lid lies flat.
+# between them, until the ball is clearly at the other. The first choice is the one the ball rolls towards. A mouth that
+# gives no answer has torn strips before it; they hold nothing, and part for a ball that comes anyway. And the torn plate's lid lies flat. Beaten, he lies beside the plate on the rising floor until the stage goes.
 # PLANT --plant-never-shut -> [a blow on the shut Warden is refused]
 # PLANT --plant-mark-jumps -> [the mark stays on its tube while the ball swings]
+# PLANT --plant-no-curtain -> [strips hang in the dark mouth]
+# PLANT --plant-goes -> [12.0 s after the last blow he still lies there]
+# PLANT --plant-stuck -> [and four seconds after it they may come]
+# PLANT --plant-sinks -> [on the floor, neither over it nor sunk in it]
 # Evidence limit: the blows are struck by the test and the ball is placed. How it looks is for the drawn run
 # (scripts/caisson-moments.mjs reads).
 
+const LIES_WATCHED_S := 12.0
+
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -58,6 +66,8 @@ func _run() -> void:
 			_warden.spec.erase("is_shut")
 		if T.plant_active("--plant-mark-jumps"):
 			_fight.point_gain = 0.0
+		if T.plant_active("--plant-no-curtain"):
+			_fight.rig.hangs_curtains = false
 		_game.events.strike_deflected.connect(func(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
 			_refused += int(enemy == _warden))
 		for hz in [60, 90, 120]:
@@ -66,6 +76,8 @@ func _run() -> void:
 			for left in [3, 2]:
 				await _one_mark(hz, left)
 		_lid()
+		_anew()
+		await _lies(120)
 	Engine.physics_ticks_per_second = rate
 	StageLocks.active = locks
 	_game.free()
@@ -111,10 +123,27 @@ func _one_mark(hz: int, left: int) -> void:
 	await _pass(1.2)
 	if not t.check(label + ": two tubes are lit", _fight.lit >= 0 and _fight.alternate >= 0 and _fight.lit != _fight.alternate):
 		return
+	var dark := 3 - int(_fight.lit) - int(_fight.alternate)
+	t.check(label + ": strips hang in the dark mouth", _fight.rig.curtained[dark] == 1.0 and _fight.rig.curtains[dark].all(func(half): return half.is_visible_in_tree()))
+	t.check(label + ": the lit ones are free", _fight.rig.curtained[_fight.lit] == 0.0 and _fight.rig.curtained[_fight.alternate] == 0.0)
+	t.eq(label + ": the strips hold nothing", _fight.rig.curtains[dark].filter(func(half): return not half.find_children("*", "CollisionObject3D", true, false).is_empty()).size(), 0)
+	_at_rest(_over(_fight.mouth(dark) - _fight.ways[dark].first.z * 4.0))
+	await _pass(0.45)
+	t.eq(label + ": they part for a ball that comes anyway", _fight.rig.curtained[dark], 0.0)
+	_at_rest(_fight.centre + Vector3(0, 2, 10))
+	await _pass(0.8)
+	t.eq(label + ": and hang again behind it", _fight.rig.curtained[dark], 1.0)
 	var here: Vector3 = _fight.mouth(_fight.lit)
 	var there: Vector3 = _fight.mouth(_fight.alternate)
 	var across := (there - here).slide(Vector3.UP).normalized()
 	var middle := (here + there) * 0.5
+	for choice: int in [_fight.lit, _fight.alternate]:
+		var to: Vector3 = _fight.mouth(choice) - middle
+		_game.player.reset_to(_over(middle), to.slide(Vector3.UP).normalized() * 30.0)
+		_fight.pointed = -1
+		await physics_frame
+		await physics_frame
+		t.eq(label + ": the first choice is where the ball rolls", _marked(), choice)
 	var seen := []
 	for swing in 8:
 		_at_rest(_over(middle + across * (8.0 if swing % 2 == 0 else -8.0)))
@@ -135,6 +164,66 @@ func _marked() -> int:
 		return -1
 	var at: Vector3 = marks[0]["at"]
 	return _fight.lit if at.distance_to(_fight.mouth(_fight.lit)) < at.distance_to(_fight.mouth(_fight.alternate)) else _fight.alternate
+
+
+# Beaten, he is thrown beside the plate and stays there, on the floor that rises under him, with nobody looking at him.
+func _lies(hz: int) -> void:
+	Engine.physics_ticks_per_second = hz
+	var body := _warden.get_node_or_null("HeroWarden") as Node3D
+	if not t.check("he wears his body", body != null):
+		return
+	var rig = _fight.rig
+	if T.plant_active("--plant-goes"):
+		_warden.spec["lies_s"] = 4.5
+	if T.plant_active("--plant-sinks"):
+		_warden.spec["resting_place"] = Callable()
+	if T.plant_active("--plant-stuck"):
+		rig.falls_s = INF
+	t.check("no card is held back while he fights", rig.is_in_group(ScreenCards.FALLING) and not rig.falling())
+	_at_rest(_fight.centre + Vector3(0, 2, 30))
+	_warden.open_guard(3.0)
+	await _pass(0.1)
+	for blow in 9:
+		if _warden.chunks_left() == 1:
+			break
+		_strike()
+		await _pass(0.3)
+		_warden.open_guard(3.0)
+	_strike()
+	await _pass(0.1)
+	t.check("from the last blow on the cards wait", rig.falling())
+	await _pass(1.1)
+	for at_s: float in [1.2, 5.0, LIES_WATCHED_S]:
+		if at_s > 1.2:
+			await _pass(at_s - (1.2 if at_s == 5.0 else 5.0))
+		if not t.check("%.1f s after the last blow he still lies there" % at_s, is_instance_valid(body) and body.is_visible_in_tree()):
+			return
+		if at_s >= 4.0:
+			t.check("and four seconds after it they may come", not rig.falling())
+		var box := _box(body)
+		var middle := box.get_center()
+		var floor_y := maxf(_game.ctx.terrain.height(middle.x, middle.z), rig.surface)
+		var off := (middle - _fight.centre) * Vector3(1, 0, 1)
+		t.check("%.1f s: on the floor, neither over it nor sunk in it" % at_s, absf(box.position.y - floor_y) < 1.2,
+			"%.2f m over it, %.1f m high" % [box.position.y - floor_y, box.size.y])
+		t.check("%.1f s: beside the plate" % at_s, off.length() > 16.0 and off.length() < 25.0, "%.1f m from its middle" % off.length())
+
+
+# A fight begun anew holds nothing back either, however far the last fall had come.
+func _anew() -> void:
+	var rig = _fight.rig
+	rig.drain(0)
+	t.check("a fall begins with the last piece", rig.falling())
+	rig.drain(4)
+	t.check("a fight begun anew holds no card back", not rig.falling())
+
+
+func _box(body: Node3D) -> AABB:
+	var out := AABB(body.global_position, Vector3.ZERO)
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree():
+			out = out.merge(part.global_transform * part.get_aabb())
+	return out
 
 
 func _lid() -> void:

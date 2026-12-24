@@ -22,7 +22,7 @@ const WardenSolid := preload("res://src/combat/warden_solid.gd")
 signal counter_hit(amount: float, shove: Vector3)
 
 const HALF_HEIGHT := 1.6
-# How long his finished body lies after his death. His own row may ask for another time with "lies_s".
+# How long his finished body lies after his death. His own row may ask for another time with "lies_s", and INF is until the stage goes.
 const LIES_S := 8.0
 const RADIUS := 2.8
 const DEFAULT_REACH := 30.0
@@ -1542,6 +1542,11 @@ func shed_shell() -> void:
 
 func lies_seconds() -> float:
 	return float(spec.get("lies_s", LIES_S))
+
+
+# Told where he was struck, it says where he comes to lie and how high the floor stands there. Without one he falls straight down.
+func resting_place() -> Callable:
+	return spec.get("resting_place", Callable())
 
 
 func take_damage(_amount: float) -> float:

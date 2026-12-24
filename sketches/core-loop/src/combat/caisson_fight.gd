@@ -40,6 +40,8 @@ const EXIT_CUE := 0.3
 const KEYS_TURN_LEVEL := 0.35
 # With two tubes lit one of them is pointed out. It keeps the mark until the ball is this much nearer to the other.
 const POINT_GAIN_M := 24.0
+# How far ahead of a rolling ball the first choice looks.
+const POINT_AHEAD_M := 40.0
 # So long after a blow that broke him the ball may still lean on him without being told no.
 const AFTER_BREAK_S := 0.6
 
@@ -145,6 +147,9 @@ func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	cage = Cage.new()
 	cage.build(warden)
 	warden.spec["is_shut"] = shut
+	# Beaten, he stays beside the plate until the player leaves by a gate.
+	warden.spec["lies_s"] = INF
+	warden.spec["resting_place"] = rig.resting_place
 
 
 # Whether he is shut, so that a blow on him costs him nothing. It does not say so to the ball that has just broken him.
@@ -270,26 +275,30 @@ func step(warden, delta: float) -> void:
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
 	_lamped = _lamped or lit >= 0
-	_point_out(ball)
+	_point_out(ball, warden.target.planar_velocity())
 	_since_break += delta
 	cage.pose(delta, warden.staggered())
 	rig.pose(delta, lit, _age, alternate)
+	rig.hang(delta, ways, lit, alternate, ball)
 	rig.beckon(wants_knock())
 	if not warden.staggered():
 		warden.show_guard(0.75 if riding >= 0 else (0.45 if lit >= 0 else 0.0))
 
 
-# The first choice is the nearer mouth. From then on only a ball that is clearly at the other one moves the mark.
-func _point_out(ball: Vector3) -> void:
+# The first choice is the mouth the ball is heading for. From then on the mark moves only for a ball that is clearly at the
+# other one and no longer on its way to this one.
+func _point_out(ball: Vector3, travel: Vector3) -> void:
 	if lit < 0:
 		pointed = -1
 	elif alternate < 0:
 		pointed = lit
 	elif pointed not in [lit, alternate]:
-		pointed = lit if ball.distance_to(mouth(lit)) <= ball.distance_to(mouth(alternate)) else alternate
+		var soon := ball + travel.limit_length(POINT_AHEAD_M)
+		pointed = lit if soon.distance_to(mouth(lit)) <= soon.distance_to(mouth(alternate)) else alternate
 	elif riding < 0 and flying < 0:
 		var other := alternate if pointed == lit else lit
-		if ball.distance_to(mouth(other)) + point_gain < ball.distance_to(mouth(pointed)):
+		var left_behind := ball.distance_to(mouth(other)) + point_gain < ball.distance_to(mouth(pointed))
+		if left_behind and travel.dot(mouth(pointed) - ball) <= 0.0:
 			pointed = other
 
 
