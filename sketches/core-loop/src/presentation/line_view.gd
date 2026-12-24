@@ -553,7 +553,8 @@ func empty_way() -> float:
 		back = clampf(player.kit.empty_reach / EMPTY_HOME_SPEED, EMPTY_HOME_MIN_S, back)
 	if age < out:
 		return age / out
-	return 1.0 + (age - out) / back if age < out + back else -1.0
+	# At home it is drawn once more, or the rope would end on its way.
+	return minf(2.0, 1.0 + (age - out) / back) if age < out + back + 1.0 / Engine.physics_ticks_per_second else -1.0
 
 
 func has_fixed_eye() -> bool:
@@ -679,6 +680,11 @@ func half_width(radius: float, depth: float) -> float:
 
 func focal_px(lens: Camera3D = camera) -> float:
 	return lens.get_camera_projection()[1][1] * REF_HEIGHT * 0.5
+
+
+# The level direction in which the rope leaves the ball.
+func rope_way() -> Vector3:
+	return Vector3(-sin(_fairlead_yaw), 0.0, -cos(_fairlead_yaw))
 
 
 # Where the hook is while it is out and holds nothing, Vector3.INF at any other time.

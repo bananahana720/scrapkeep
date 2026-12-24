@@ -1229,7 +1229,7 @@ func steer_hook(pod: Node3D, kit, view, delta: float, carriage: Node3D = null) -
 	if hooked:
 		steer_fairlead(pod, kit.anchor, delta, carriage)
 	elif loose.is_finite():
-		steer_fairlead(pod, loose, INF, carriage)
+		steer_fairlead(pod, pod.global_position + view.rope_way(), INF, carriage)
 	elif view != null and view.hanger.visible:
 		steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else delta, carriage)
 

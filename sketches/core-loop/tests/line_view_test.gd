@@ -168,7 +168,7 @@ func _empty_throw(view, player) -> void:
 	HeroAssets.add_fairlead(pod)
 	var barbs: MeshInstance3D = view.get_node("HarpoonWake")
 	player.kit.empty_reach = 40.0
-	for way: Vector3 in [Vector3.RIGHT, Vector3(-0.6, 0.0, 0.8), Vector3(0.0, 0.6, -0.8)]:
+	for way: Vector3 in [Vector3.RIGHT, Vector3(-0.8, 0.0, 0.2), Vector3(0.0, 0.6, -0.8)]:
 		player.kit.empty_way = way
 		player.kit.empty_age = 0.0
 		var off := 0.0
@@ -182,7 +182,8 @@ func _empty_throw(view, player) -> void:
 			follows = follows and craft.held_at == view.cable_tip
 			var mark: AABB = barbs.mesh.get_aabb()
 			var wide: float = mark.size.length() / view.metres_per_px(view.cable_tip)
-			narrowest = minf(narrowest, wide if barbs.visible and mark.grow(0.05).has_point(view.cable_tip) else 0.0)
+			if view.cable_tip.distance_to(player.shown_position()) > 3.0:
+				narrowest = minf(narrowest, wide if barbs.visible and mark.grow(0.05).has_point(view.cable_tip) else 0.0)
 		player.kit.empty_age = -1.0
 		view.step(FRAME)
 		hero.steer_hook(pod, player.kit, view, FRAME)
