@@ -7,7 +7,8 @@ extends RefCounted
 # texture nobody uses any more stays HOLD_MS longer, and HOLD_FRAMES drawn frames, since a frozen game
 # passes nothing on. A load that wants a kept texture again gets it back instead of making a second one.
 # So the name says everything a texture is made of (content_name, or a file's checksum), and nobody writes
-# into a layered texture once it is made. Terrain3D frees its own arrays, see park_terrain.gd renew_map.
+# into a layered texture once it is made. Terrain3D makes arrays of its own:
+# those of its ground looks live as long as the Terrain3DAssets, which hold() keeps; its maps it frees itself.
 
 const HOLD_MS := 30_000
 const HOLD_FRAMES := 60
@@ -36,7 +37,7 @@ const IMPORTED: Array[String] = [
 
 
 class Kept:
-	var texture: TextureLayered
+	var thing: RefCounted
 	var bytes := 0
 	var waits := false
 	var since_ms := 0
@@ -44,7 +45,7 @@ class Kept:
 
 	# Asked in here, because a read from outside holds a reference of its own while it counts.
 	func only_kept() -> bool:
-		return texture.get_reference_count() == 1
+		return thing.get_reference_count() == 1
 
 
 static var let_go_early := 0
@@ -78,7 +79,7 @@ static func again(name: String) -> TextureLayered:
 	var found: Kept = _kept.get(name)
 	var texture: TextureLayered = null
 	if is_instance_valid(found):
-		texture = found.texture
+		texture = found.thing as TextureLayered
 		found.waits = false
 	_lock.unlock()
 	return texture
@@ -88,13 +89,22 @@ static func again(name: String) -> TextureLayered:
 static func keep(name: String, texture: TextureLayered) -> void:
 	if not is_instance_valid(texture):
 		return
+	_put(name, texture, bytes_of(texture))
+
+
+# The same wait for something that owns layered textures and frees them when it goes. It is never handed back. Any thread.
+static func hold(owner: RefCounted, bytes: int) -> void:
+	_put("held", owner, bytes)
+
+
+static func _put(name: String, thing: RefCounted, bytes: int) -> void:
 	var fresh := Kept.new()
-	fresh.texture = texture
-	fresh.bytes = bytes_of(texture)
+	fresh.thing = thing
+	fresh.bytes = bytes
 	_lock.lock()
 	# Two loads may have made the same one at once. The first keeps the name, the other waits beside it.
-	if _kept.has(name) and _kept[name].texture.get_instance_id() != texture.get_instance_id():
-		name = "%s#%d" % [name, texture.get_instance_id()]
+	if _kept.has(name) and _kept[name].thing.get_instance_id() != thing.get_instance_id():
+		name = "%s#%d" % [name, thing.get_instance_id()]
 	if not _kept.has(name):
 		_kept[name] = fresh
 	_lock.unlock()

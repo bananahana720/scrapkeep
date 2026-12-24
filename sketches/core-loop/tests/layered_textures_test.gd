@@ -3,6 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const WORKS := "user://layered_textures_test_works.bin"
 const HOLD := LayeredTextures.HOLD_MS
@@ -75,6 +76,14 @@ func _initialize() -> void:
 	surface = null
 	LayeredTextures.step(0, 0)
 	t.check("a park given up before the next frame leaves its scans here", LayeredTextures.waiting_bytes() > 0)
+	_reset()
+	var looks := ParkTerrain.make_render(root, "Slot", "park_dam")
+	var first := weakref(looks.assets)
+	ParkTerrain.dress_floor(looks, "park_pit")
+	t.check("the ground looks a slot gives up are held", first.get_ref() != null and first.get_ref() != looks.assets)
+	LayeredTextures.step(0, 0)
+	t.check("and counted", LayeredTextures.waiting_bytes() > 0)
+	looks.free()
 	_reset()
 	t.eq("the list names every imported layered texture", _imported(), LayeredTextures.IMPORTED)
 
