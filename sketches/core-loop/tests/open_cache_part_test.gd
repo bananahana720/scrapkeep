@@ -79,9 +79,9 @@ func _rides(hz: int) -> void:
 		_t.check("%d Hz: %+.0f m beside the middle, the part is taken once" % [hz, aside], s.done and got.parts == 1 and got.z < -Activities.WALL_DEPTH,
 			"%d parts, ball ends %.1f m on" % [got.parts, -got.z])
 		if aside == 5.0:
-			_t.check("%d Hz: the part flies to the ball and is gone" % hz, got.flew and got.nearest < 2.0 and got.fly_s <= Activities.PICKUP_FLY_S + Activities.PICKUP_BAND_FADE_S + 0.1,
+			_t.check("%d Hz: the part flies to the ball and is gone" % hz, got.flew and got.nearest < 2.0 and got.fly_s <= Activities.PICKUP_FLY_S + Activities.PICKUP_DASH_FADE_S + 0.1,
 				"flew %s, %.2f s, ended %.1f m from the ball" % [got.flew, got.fly_s, got.nearest])
-			_t.check("%d Hz: a band behind it shows where it comes from" % hz, got.band > 1.0, "%.1f m long" % got.band)
+			_t.check("%d Hz: dashes behind it show where it comes from" % hz, got.dashes >= 4, "%d dashes" % got.dashes)
 			_t.check("%d Hz: the part is held at once, its show waits for the arrival" % hz,
 				got.held_s >= 0.0 and absf(got.shown_s - got.held_s - Activities.PICKUP_FLY_S) < 0.06, "held at %.2f s, shown at %.2f s" % [got.held_s, got.shown_s])
 	var quick := await _roll(await _cache(true), Vector3(-5.0, 0.0, 9.0), -FAST * 2.0, 0.6)
@@ -174,7 +174,7 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 	_gained = 0
 	_shown = 0
 	await _put(from, speed)
-	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0, "flew": false, "fly_s": 0.0, "nearest": INF, "band": 0.0, "held_s": -1.0, "shown_s": -1.0, "shows": 0}
+	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0, "flew": false, "fly_s": 0.0, "nearest": INF, "dashes": 0, "held_s": -1.0, "shown_s": -1.0, "shows": 0}
 	var hz := Engine.physics_ticks_per_second
 	var side := 0.0
 	var turned := false
@@ -189,14 +189,13 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 		if not turned and ball.z < turn_at:
 			turned = true
 			_game.player.set_velocity_now(-_game.player.state.velocity)
-		var part: Node3D = s.find_child("Loose_*", false, false) if s != null else null
+		var part: MeshInstance3D = s.find_child("Loose_*", false, false) if s != null else null
 		if part != null and not part.is_queued_for_deletion():
 			out.flew = true
 			out.fly_s += 1.0 / hz
-			out.nearest = part.global_position.distance_to(_game.player.shown_position())
-			var band: Node3D = part.get_node("Band")
-			if band.visible:
-				out.band = maxf(out.band, band.global_basis.y.length())
+			if part.mesh != null:
+				out.nearest = part.global_position.distance_to(_game.player.shown_position())
+			out.dashes = maxi(out.dashes, part.find_children("Dash*", "MeshInstance3D", false, false).filter(func(dash) -> bool: return dash.visible).size())
 		if out.held_s < 0.0 and _gained > 0:
 			out.held_s = float(tick) / hz
 		if out.shown_s < 0.0 and _shown > 0:

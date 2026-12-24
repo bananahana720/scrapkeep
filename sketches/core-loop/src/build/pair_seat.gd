@@ -38,8 +38,11 @@ const LINE_OVER := 0.02
 const GLOW := 0.35
 # Off the ball it is seen from far and often from its shaded side.
 const LOOSE_GLOW := 0.75
-const RIM_M := 0.035
-const BAND_RADIUS := 0.2
+const RIM_M := 0.03
+const DASHES := 6
+const DASH_RADIUS := 0.17
+const DASH_STEP_M := 0.75
+const DASH_LONG_M := 0.5
 const CHARGED_GLOW := 0.9
 
 static var _metals := {}
@@ -91,43 +94,66 @@ static func loose_view(part_id: String) -> MeshInstance3D:
 	return view
 
 
-# A loose part on its way to the ball: in its own paint, with a dark rim, and a band behind it in the colour that
-# answers at the ball. Place it with fly_at.
-static func flying_view(part_id: String) -> MeshInstance3D:
+# A loose part on its way to the ball: in its own paint, with a dark rim, and dashes along the way it has come, in the
+# colour that answers at the ball. Drawn at `size` and placed with fly_at.
+static func flying_view(part_id: String, size := 1.0) -> MeshInstance3D:
 	var view := loose_view(part_id)
 	var d: Resource = Parts.def(part_id)
 	if Hunts.side_of(part_id) < 0:
 		view.material_override = _paint(Accretion.TAG_COLORS.get(d.tags[0], Color.WHITE) if d != null and not d.tags.is_empty() else Color.WHITE)
-	view.material_overlay = _rim()
-	var band := MeshInstance3D.new()
-	band.name = "Band"
-	band.top_level = true
-	var cone := CylinderMesh.new()
-	cone.top_radius = BAND_RADIUS
-	cone.bottom_radius = BAND_RADIUS * 0.2
-	cone.height = 1.0
-	cone.radial_segments = 8
-	cone.rings = 1
-	band.mesh = cone
-	band.material_override = _glowing(RewardGates.rarity_color(String(d.rarity) if d != null else "common"))
-	band.material_overlay = _rim()
-	view.add_child(band)
+	view.material_overlay = _rim(RIM_M / size)
+	var dash := CylinderMesh.new()
+	dash.top_radius = 1.0
+	dash.bottom_radius = 0.7
+	dash.height = 1.0
+	dash.radial_segments = 8
+	dash.rings = 1
+	for i in DASHES:
+		var one := MeshInstance3D.new()
+		one.name = "Dash%d" % i
+		one.top_level = true
+		one.mesh = dash
+		one.material_override = _glowing(RewardGates.rarity_color(String(d.rarity) if d != null else "common"))
+		view.add_child(one)
 	return view
 
 
-# Puts a flying part at `at` with its band reaching back to `from`.
-static func fly_at(view: MeshInstance3D, turn: Basis, at: Vector3, from: Vector3) -> void:
-	view.global_transform = Transform3D(turn, at)
-	var band := view.get_node("Band") as MeshInstance3D
-	var way := at - from
-	band.visible = way.length() > BAND_RADIUS
-	if band.visible:
+# Puts a flying part at the end of `path`, the places it has passed. `left` is how much of its dashes still shows,
+# 0 to 1; they go out from the far end.
+static func fly_at(view: MeshInstance3D, turn: Basis, path: Array[Vector3], left := 1.0) -> void:
+	view.global_transform = Transform3D(turn, path[-1])
+	var whole := 0.0
+	for i in range(1, path.size()):
+		whole += path[i].distance_to(path[i - 1])
+	var shown := minf(whole, DASHES * DASH_STEP_M) * left
+	for i in DASHES:
+		var dash := view.get_node("Dash%d" % i) as MeshInstance3D
+		var far := (i + 1) * DASH_STEP_M
+		dash.visible = far <= shown
+		if not dash.visible:
+			continue
+		var head := _back_along(path, far - DASH_LONG_M)
+		var tail := _back_along(path, far)
+		var way := head - tail
+		if way.length() < 0.01:
+			dash.visible = false
+			continue
 		var along := way.normalized()
 		var across := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
-		band.global_transform = Transform3D(Basis(across, way, across.cross(along)), (at + from) * 0.5)
+		var wide := DASH_RADIUS * (1.0 - 0.7 * i / DASHES)
+		dash.global_transform = Transform3D(Basis(across * wide, way, across.cross(along) * wide), (head + tail) * 0.5)
 
 
-# The part has reached the ball: only its band is still drawn.
+static func _back_along(path: Array[Vector3], metres: float) -> Vector3:
+	for i in range(path.size() - 1, 0, -1):
+		var step := path[i].distance_to(path[i - 1])
+		if metres <= step and step > 0.0:
+			return path[i].lerp(path[i - 1], metres / step)
+		metres -= step
+	return path[0]
+
+
+# The part has reached the ball: only its dashes are still drawn.
 static func land(view: MeshInstance3D) -> void:
 	view.mesh = null
 	if view.has_node("DarkEdge"):
@@ -319,7 +345,7 @@ static func _metal(kind: String) -> StandardMaterial3D:
 static func _paint(tint: Color) -> StandardMaterial3D:
 	var kind := "paint:" + tint.to_html()
 	if not _metals.has(kind):
-		var mat := Palette.solid(tint, 0.0, false)
+		var mat := Palette.solid(tint, GLOW, false)
 		mat.vertex_color_use_as_albedo = true
 		mat.metallic = 0.2
 		mat.roughness = 0.45
@@ -334,15 +360,16 @@ static func _glowing(color: Color) -> StandardMaterial3D:
 	return _metals[kind]
 
 
-static func _rim() -> StandardMaterial3D:
-	if not _metals.has("rim"):
+static func _rim(wide: float) -> StandardMaterial3D:
+	var kind := "rim:%.4f" % wide
+	if not _metals.has(kind):
 		var mat := Palette.solid(Color.BLACK, 0.0, false)
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.cull_mode = BaseMaterial3D.CULL_FRONT
 		mat.grow = true
-		mat.grow_amount = RIM_M
-		_metals["rim"] = mat
-	return _metals["rim"]
+		mat.grow_amount = wide
+		_metals[kind] = mat
+	return _metals[kind]
 
 
 static func _dark() -> StandardMaterial3D:
