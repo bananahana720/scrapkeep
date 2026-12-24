@@ -2,12 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PARTS, brokeHere, readRides, readTest } from "./pit-blast-rides.mjs";
 
-const head =
-  "Godot Engine v4.7.2\nstrips 5, one falls 1.50 s, gap 0.25 s\n| ride   ball   in   out\n";
+const head = "Godot Engine v4.7.2\n| ride   ball   in   out\n";
 
 test("only the lines the ride tool marks are rows", () => {
   const got = readRides(`${head}WARNING: a  wide  line\n| top crest   light   0   27\n`, 1);
-  assert.equal(got.way, "strips 5, one falls 1.50 s, gap 0.25 s");
   assert.deepEqual(got.table, ["ride   ball   in   out", "top crest   light   0   27"]);
   assert.equal(got.ok, true);
 });

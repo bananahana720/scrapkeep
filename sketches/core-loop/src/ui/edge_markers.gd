@@ -89,7 +89,8 @@ const CREW_GAIN_M := 4.0
 # How fast a mark steps aside, in pixels a second.
 const ASIDE_PXS := 1200.0
 # In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
-# own head stands at the edge. A fight that sends the player to its water first has a wave there instead.
+# own head stands at the edge. While a fight names a place, that place has the one sign there instead: a wave
+# where the fight sends the player to its water, else the lamp.
 const WAVE := "wave"
 const WAVE_SIGN := preload("res://assets/ui/signs/ways/wave.svg")
 # Water that starts to run out of the picture calls once: its sign swells and is itself again.
@@ -166,7 +167,6 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
-var _to_water := false
 var _water_runs := false
 var _called_at := -INF
 # What comes before the marks, as the HUD ranks it: {over, corner}, see hud.gd before_marks().
@@ -673,7 +673,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var bounds := job_view(size, target.tag) if job else screen
 		var inner := bounds.grow(-EDGE_HIDE_INSET) if job else inner_screen
 		var offscreen := projected == Vector2.INF or not bounds.has_point(projected)
-		var latch := not is_mark or job
+		var latch := not is_mark or job or target.has("go")
 		var hold_edge := latch and _edge_latched.has(key) and not inner.has_point(projected)
 		if offscreen or hold_edge:
 			if latch:
@@ -741,11 +741,18 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if _is_behind(cam, target.at):
 			over_now[_latch_key(target)] = _hangs_over(cam, target)
 	if fighting():
-		away.clear()
-		var head := _foe_mark(cam, screen, inner_screen)
-		if not head.is_empty():
-			away.append(head)
-		elif point_out and is_instance_valid(foe) and (not _to_water or in_picture(foe, size, false)):
+		# `all` holds what the fight wants now: no place while it names none, or while the machine lies open.
+		var sent := all.any(func(target): return target.has("go"))
+		away = away.filter(func(target): return target.has("go") and next_latched.has(_latch_key(target)))
+		var water = foe.where_open() if sent and is_instance_valid(foe) and foe.has_method("where_open") else null
+		_sign_water(away, water)
+		if sent:
+			_foe_away = false
+		else:
+			var head := _foe_mark(cam, screen, inner_screen)
+			if not head.is_empty():
+				away.append(head)
+		if away.is_empty() and point_out and is_instance_valid(foe) and (not sent or (water != null and in_picture(foe, size, false))):
 			var beside := _head_beside(cam, view, taken, ball_at)
 			if not beside.is_empty():
 				out.append(beside)
@@ -807,11 +814,13 @@ func fighting() -> bool:
 	return engaged or is_instance_valid(foe)
 
 
-# The one thing a fight wants struck or hooked now, as long as it is in the picture.
+# The one thing a fight wants struck or hooked now, as long as it is in the picture, or the place it sends to.
 func _one_aim(all: Array[Dictionary], cam: Camera3D, screen: Rect2, ball: Vector3) -> Array[Dictionary]:
 	var seen: Array[Dictionary] = []
 	for target in all:
-		if not foe_open and not cam.is_position_behind(target.at) and screen.has_point(cam.unproject_position(target.at)):
+		if foe_open:
+			continue
+		if target.has("go") or (not cam.is_position_behind(target.at) and screen.has_point(cam.unproject_position(target.at))):
 			seen.append(target)
 	if seen.size() > 1:
 		seen = [_one_lead(seen, ball)]
@@ -845,35 +854,31 @@ func _head_aim() -> Vector3:
 	return foe.family_point_at() if foe.has_method("family_point_at") else _face_of(foe)
 
 
-# Where to go in the fight, once that has left the picture and until it is well back in it: the water the fight
-# sends the player to, else the machine itself. While the machine's head is to stand beside it that head takes over
-# at the border, so that the one at the edge never lies on what comes in there.
+# The machine's head, once the machine has left the picture and until it is well back in it. While the head is to
+# stand beside it that one takes over at the border, so that the one at the edge never lies on what comes in there.
 func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
-	if not is_instance_valid(foe):
-		_foe_away = false
-		return {}
-	var place = where_now()
-	var running = foe.where_open() if foe.has_method("where_open") else null
-	var to_water: bool = running != null and place != null and place.is_finite()
-	if to_water != _to_water:
-		_to_water = to_water
-		_foe_away = false
-	var at: Vector3 = place + Vector3.UP * WHERE_LIFT_M if to_water else _head_aim()
+	var at := _head_aim() if is_instance_valid(foe) else Vector3.INF
 	if not at.is_finite():
 		_foe_away = false
 		return {}
-	var hands_over := point_out and not to_water
-	var back := screen if hands_over else inner
-	var out := screen.grow(EDGE_HIDE_INSET) if hands_over else screen
-	var seen := not cam.is_position_behind(at) and (back if _foe_away else out).has_point(cam.unproject_position(at))
-	_foe_away = not seen
+	var back := screen if point_out else inner
+	var out := screen.grow(EDGE_HIDE_INSET) if point_out else screen
+	_foe_away = cam.is_position_behind(at) or not (back if _foe_away else out).has_point(cam.unproject_position(at))
+	return {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe), "swell": 1.0} if _foe_away else {}
+
+
+# Gives the place in `away` the wave for its sign when the fight sends the player to water. `water` is whether that
+# runs now, or null in a fight without water.
+func _sign_water(away: Array[Dictionary], water) -> void:
 	var now := SimClock.display_msec() * 0.001
-	var runs: bool = to_water and running
-	if runs and not _water_runs and not seen:
+	var runs: bool = water != null and water
+	if runs and not _water_runs and not away.is_empty():
 		_called_at = now
 	_water_runs = runs
-	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": WAVE if to_water else head_of(foe),
-		"swell": _swell(now - _called_at) if to_water else 1.0}
+	if water != null:
+		for place in away:
+			place["head"] = WAVE
+			place["swell"] = _swell(now - _called_at)
 
 
 static func _swell(since: float) -> float:

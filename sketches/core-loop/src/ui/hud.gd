@@ -219,6 +219,8 @@ var stop_warning
 var first_steps
 var edge_markers
 var part_name
+# Field tools fitted whose name has not yet stood its whole time at the ball, in the order they were fitted.
+var _tools_unsaid: Array[String] = []
 var rack_name: RackName
 var danger_mark
 var hurt_mark
@@ -650,6 +652,7 @@ func setup(game_ref, menu_profile = null) -> void:
 			_seat_part_name())
 	part_name = PartName.new()
 	add_child(part_name)
+	part_name.said.connect(func(id: String): _tools_unsaid.erase(id))
 	boss_spot = BossSpot.new()
 	boss_spot.find_words = func() -> Array[Rect2]: return game.build.gates.keep_clear_rects()
 	edge_markers.find_words = boss_spot.find_words
@@ -705,8 +708,8 @@ func setup(game_ref, menu_profile = null) -> void:
 			launch_card.stamp_part(EquipmentMarks.for_id(part_id)))
 	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):
 		if phase == "fit":
-			if not part_name.visible:
-				part_name.show_part(id)
+			if not id in _tools_unsaid:
+				_tools_unsaid.append(id)
 			part_name.beside_tool = true)
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
@@ -743,6 +746,7 @@ func setup(game_ref, menu_profile = null) -> void:
 		_begin_engagement(false)
 		_armor_peak = ARMOR_PEAK_FLOOR
 		_hud_last_armor_share = -1.0
+		_tools_unsaid.clear()
 		part_name.clear()
 		_health.clear())
 	game.run.mended.connect(_on_mended)
@@ -1533,7 +1537,16 @@ func _step_cards() -> void:
 	elif part_name.visible and not _busy.holds(PART_KEY):
 		part_name.clear()
 	elif not part_name.visible:
+		_name_next_tool()
+
+
+# A fitted tool's name asks for the card like any other and waits its turn. One taken down early asks again.
+func _name_next_tool() -> void:
+	if _tools_unsaid.is_empty() or kit_confirming() or not game.flow.in_play():
 		_busy.done(PART_KEY)
+	elif _busy.may_show(PART_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.EVENT):
+		part_name.show_part(_tools_unsaid[0])
+		part_name.beside_tool = true
 
 
 func _on_card_lost(key: String) -> void:
