@@ -16,7 +16,9 @@ extends SceneTree
 # (j) the second blow of the beat lifts the wall and says so once. For its free second a slow ball breaks the wall, before and
 #     after it does not, and the wall sinks back to where it stood. A beat meant for another place does nothing;
 # (k) a steep bank on both sides lifts no timber: none goes higher than its flight over flat ground takes it, and each
-#     comes down to ground it can lie on, at 60, 90 and 120 Hz.
+#     comes down to ground it can lie on, at 60, 90 and 120 Hz;
+# (l) the halves move at once, part to both sides of the ball's line more than they run ahead, are all falling or lying
+#     half a second on, and none comes to the ball, at 15, 22 and 30 m/s through the left, middle and right of the gate.
 
 const Flood := preload("res://src/world/stoplog_flood.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
@@ -55,6 +57,9 @@ func _initialize() -> void:
 		_breaks(hz)
 		_beaten(hz)
 		_banks(hz)
+		for pace: float in [15.0, 22.0, 30.0]:
+			for offset: float in [-5.0, 0.0, 5.0]:
+				_burst(hz, pace, offset)
 	quit(t.verdict())
 
 
@@ -436,3 +441,68 @@ func _banks(hz: int) -> void:
 		if absf(at.x) > BANK_FOOT + 0.1 or absf(over) > 0.3:
 			left.append([at.snappedf(0.1), snappedf(over, 0.1)])
 	t.eq("(k) %d Hz: all 48 halves lie on the channel floor" % hz, [alive, left.slice(0, 4)], [48, []])
+
+
+func _burst(hz: int, pace: float, offset: float) -> void:
+	var ctx := FakeCtx.new()
+	var pieces := Destructibles.new()
+	root.add_child(pieces)
+	pieces.build([], {"no_visuals": true, "cruise": CRUISE})
+	ctx.destructibles = pieces
+	var wall := Stoplogs.new()
+	root.add_child(wall)
+	wall.setup(ctx, {"id": "wall", "at": [0, 100], "yaw_deg": 0, "bays": 3, "pond": [-23, 60, 46, 40], "level": 0.4,
+		"run": [[0, 84, 17], [0, 200, 18], [0, 300, 20]], "wrecks": []}, true)
+	ctx.player.at = Vector3(offset, 1, 97)
+	ctx.player.state.velocity = Vector3(0, 0, pace)
+	pieces.on_ball(ctx.player.at, ctx.player.state.velocity, 1, 1.0 / hz)
+	# Where each half is on each tick from the one that lets it go.
+	var paths := {}
+	var views: Array = wall.find_children("StoplogHalf*", "MultiMeshInstance3D", true, false)
+	var nearest := INF
+	for i in hz * 3:
+		ctx.player.at += ctx.player.state.velocity / hz
+		wall._physics_process(1.0 / hz)
+		wall._process(1.0 / hz)
+		for view: MultiMeshInstance3D in views:
+			var box: AABB = view.multimesh.mesh.get_aabb()
+			for slot in view.multimesh.instance_count:
+				var place := view.multimesh.get_instance_transform(slot)
+				if absf(place.basis.determinant()) < 0.001:
+					continue
+				var key := [view.get_instance_id(), slot]
+				if not paths.has(key):
+					paths[key] = PackedVector3Array()
+				paths[key].append(place.origin)
+				# The ball is in the wall for the first moments; after those no timber may reach it.
+				if i >= hz / 4:
+					var near: Vector3 = place * (place.affine_inverse() * ctx.player.at).clamp(box.position, box.end)
+					nearest = minf(nearest, near.distance_to(ctx.player.at))
+	var held := 0
+	var hanging := 0
+	var wrong_way := 0
+	var ahead_most := 0.0
+	var launch := 0.0
+	var early := hz / 10
+	var half_s := hz / 2
+	for path: PackedVector3Array in paths.values():
+		if path[1].is_equal_approx(path[0]):
+			held += 1
+		if path[half_s].y >= path[half_s - 1].y - 0.001 and path[half_s].y > Stoplogs.LOG_REST_M + 0.05:
+			hanging += 1
+		var gone := path[early] - path[0]
+		var side := signf(path[0].x - offset)
+		if gone.x * side <= 0.0 or absf(gone.x) <= absf(gone.z):
+			wrong_way += 1
+		ahead_most = maxf(ahead_most, gone.z * hz / early)
+		launch += Vector2(gone.x, gone.z).length() * hz / early / paths.size()
+	var where := "%d Hz, %.0f m/s at %+.0f" % [hz, pace, offset]
+	t.eq("(l) %s: all 48 halves fly" % where, paths.size(), 48)
+	t.eq("(l) %s: none waits in the air" % where, held, 0)
+	t.eq("(l) %s: none stands in the air half a second on" % where, hanging, 0)
+	t.eq("(l) %s: each parts from the ball's line, more out than ahead" % where, wrong_way, 0)
+	t.check("(l) %s: none runs along with the camera" % where, ahead_most <= pace * 0.5, "%.1f m/s" % ahead_most)
+	t.check("(l) %s: the burst is no weaker" % where, launch >= pace * 0.7, "%.1f m/s" % launch)
+	t.check("(l) %s: no timber comes to the ball" % where, nearest > 1.0, "%.2f m" % nearest)
+	wall.free()
+	pieces.free()
