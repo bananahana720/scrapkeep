@@ -12,6 +12,7 @@ const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
+const LiftBreathShader := preload("res://src/world/lift_breath.gdshader")
 const DustDevil := preload("res://src/world/dust_devil.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
@@ -314,6 +315,31 @@ const PLATE_SPEED := 56.0
 const LIFT_SIDES := 32
 const LIFT_PLATE_FLOOR := -0.5
 const LIFT_REST_SINK := 0.45
+# A lift stays down until a ball has rested on its plate: rest_s on it, slower than slow_mps over the ground. A ball
+# that rolls across never raises it. A row with "waits" is thrown by a ride instead, and a "clocked" row rises by itself.
+const WEIGHED_LIFT := {"slow_mps": 4.0, "rest_s": 0.6}
+# The plate drawn this much lower under a ball slow enough to be taken; its collider stays put.
+const LIFT_GIVE := 0.04
+const LIFT_GIVE_MPS := 0.6
+# The rim lies on the ground round a resting plate, in the cream that marks what a ball can use: a dashed ring whose gaps
+# close one by one while the plate takes hold. Its radii are shares of the plate's own.
+const LIFT_RIM_SHARES := Vector2(0.76, 1.15)
+const LIFT_RIM_MARKS := 16
+const LIFT_RIM_DASH := 0.55
+const LIFT_RIM_OVER := 0.045
+# A ground this far from the lift's foot is a wall or a drop, and the rim does not climb it.
+const LIFT_RIM_REACH := 0.25
+# With a ball near, a resting lift breathes: a thin steam along the rim, and the plate gives a little with it.
+const LIFT_BREATH_EVERY := 3.5
+const LIFT_BREATH_S := 1.8
+const LIFT_BREATH_FIRST_S := 1.0
+const LIFT_BREATH_NEAR_M := 45.0
+const LIFT_BREATH_ALPHA := 0.25
+const LIFT_BREATH_HEIGHT := 0.6
+# Where a ball's centre counts as on the plate, over the plate's top.
+const LIFT_ON_M := 1.6
+# A raised plate stays up while a ball is within this of its rim at any height: it throws its rider high over itself.
+const LIFT_BESIDE_M := 2.0
 const LIFT_CATCH_M := 3.0
 const LIFT_THROW_MPS := 18.0
 const LIFT_MIN_FLIGHT_S := 2.2
@@ -331,6 +357,11 @@ var cruise := 14.0
 var gravity := 26.0
 
 const CABLE_HANG := 1.3
+const GRATE_SIZES: Array[float] = [1.0, 0.8, 0.62, 0.5]
+const GRATE_GAP_M := 0.12
+const GRATE_REACH_M := 1.6
+## In these finishes a cable is a taut steel rope, also in a row that gives it no sag.
+const TAUT_ROPE_FINISHES := ["bore"]
 const CABLE_LAND_CLEAR := 1.05
 const CABLE_GRAPPLE_BOOST := 1.15
 const CABLE_SNAP_SCALE := 1.65
@@ -388,6 +419,7 @@ var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
 var guide_marks: GuideMarks
 var _last_ball := Vector3.ZERO
+var _loose_grates: Array[Dictionary] = []
 var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
 var _unbuilt: Array = []
@@ -445,6 +477,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	name = "Contraptions"
 	_activated = false
 	_bite_collars.clear()
+	_loose_grates.clear()
 	_fx_clock = 0.0
 	_last_ball = Vector3(spawn_xz.x, 0.0, spawn_xz.y) if spawn_xz.is_finite() else Vector3.ZERO
 	var world_num := _world_for_map(map)
@@ -643,11 +676,17 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 # A lift eases out quadratically and returns linearly. Scale both
 # strokes to the shaft to keep the peak below 56 m/s.
 static func _lift_cycle(spec: Dictionary) -> SteamCycle:
-	var cycle := SteamCycle.new(SteamCycle.WAITING if spec.get("waits", false) else SteamCycle.PERIODIC, spec.charge, spec.offset)
+	var waits: bool = spec.get("waits", false)
+	var weighed := not _weighing(spec).is_empty()
+	var cycle := SteamCycle.new(SteamCycle.WAITING if waits or weighed else SteamCycle.PERIODIC, 0.0 if weighed else float(spec.charge), spec.offset)
 	var travel := float(spec.rise) / PLATE_SPEED
 	cycle.rise = maxf(spec.get("rise_seconds", 0.85), 2.0 * travel)
 	cycle.sink = maxf(cycle.sink, travel)
 	return cycle
+
+
+static func _weighing(spec: Dictionary) -> Dictionary:
+	return {} if spec.get("waits", false) or spec.get("clocked", false) else WEIGHED_LIFT
 
 
 func _reset_built_item(kind: String, d: Dictionary) -> void:
@@ -982,6 +1021,8 @@ func _delegated_to_grapple_sluice(id: String) -> bool:
 
 func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false, held := Vector3.ZERO) -> Array:
 	_last_ball = ball
+	if not _loose_grates.is_empty():
+		_seat_grates()
 	var facts := []
 	if not _pending_facts.is_empty():
 		facts.append_array(_pending_facts)
@@ -998,6 +1039,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			var keep := Vector3.ZERO if steering else (v - velocity) * KEEP_STATION
 			facts.append({"kind": "carry", "accel": a + keep})
 	for l in lifts:
+		if not l["weigh"].is_empty():
+			_step_weighed(l, delta, ball, velocity, riding, facts)
+			continue
 		var what: String = l["cycle"].step(delta)
 		_place_lift(l)
 		if what == "fired":
@@ -1750,6 +1794,121 @@ func barge_position(index: int) -> Vector3:
 	return barges[index]["body"].global_position
 
 
+func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3, riding: bool, facts: Array) -> void:
+	var cycle: SteamCycle = l["cycle"]
+	var weigh: Dictionary = l["weigh"]
+	var radius := float(l["spec"]["radius"])
+	var top: float = l["body"].global_position.y + LIFT_PROFILE[0].y
+	var out := Vector2(ball.x - l["home"].x, ball.z - l["home"].z).length()
+	var held := out <= radius + LIFT_BESIDE_M
+	if not (held and cycle.phase in [SteamCycle.HOLDING, SteamCycle.RETURNING]):
+		cycle.step(delta)
+	var on := not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
+	# A ball that rolls across fast gets no answer: nothing moves or sounds that could read as a hit.
+	var taken := on and Vector2(velocity.x, velocity.z).length() < float(weigh["slow_mps"])
+	if taken and not l["laden"]:
+		facts.append({"kind": "fact", "fact": "lift_weighed", "at": ball})
+	l["laden"] = taken
+	l["rested"] = l["rested"] + delta if taken else 0.0
+	if l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 and cycle.trigger():
+		facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
+		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
+	_place_lift(l)
+	var resting := cycle.phase in [SteamCycle.CHARGING, SteamCycle.READY]
+	var hold: float = clampf(l["rested"] / float(weigh["rest_s"]), 0.0, 1.0) if resting else cycle.gauge()
+	_needle(l["needle"], hold)
+	_close_rim(l, hold)
+	_breathe(l, delta, resting and not taken and out <= LIFT_BREATH_NEAR_M)
+
+
+func _close_rim(l: Dictionary, share: float) -> void:
+	var closers: Array = l["closers"]
+	var shut := int(share * closers.size() + 0.001)
+	for i in closers.size():
+		(closers[i] as MeshInstance3D).visible = i < shut
+
+
+func _breathe(l: Dictionary, delta: float, near: bool) -> void:
+	l["breath"] = fposmod(l["breath"] + delta, LIFT_BREATH_EVERY) if near else LIFT_BREATH_EVERY - LIFT_BREATH_FIRST_S
+	var share: float = l["breath"] / LIFT_BREATH_S
+	var out := near and share < 1.0
+	var haze: MeshInstance3D = l["haze"]
+	haze.visible = out
+	if out:
+		var mat := haze.material_override as ShaderMaterial
+		mat.set_shader_parameter("alpha", sin(share * PI) * LIFT_BREATH_ALPHA)
+		mat.set_shader_parameter("climb", share * 1.5)
+	var give := LIFT_GIVE if l["laden"] else (LIFT_GIVE * sin(share * PI) if out else 0.0)
+	var plate: Node3D = l["plate"]
+	plate.position.y = move_toward(plate.position.y, -give, LIFT_GIVE_MPS * delta)
+	# The rim gives less than the plate, so that it never sinks into the ground it lies on.
+	(l["rim"] as Node3D).position.y = (l["foot"] as Vector3).y + plate.position.y * 0.75
+
+
+# A strip round `foot` following the ground, from angle `from` to `to` (shares of a turn): flat between two radii, or
+# standing on one of them when `height` is given.
+func _rim_strip(st: SurfaceTool, foot: Vector3, from: float, to: float, inner: float, outer: float, height := 0.0) -> void:
+	var across := 1 if height > 0.0 else 4
+	var along := maxi(2, ceili((to - from) * 96.0))
+	var at := func(i: int, k: int) -> Vector3:
+		var turn := lerpf(from, to, float(i) / along) * TAU
+		var r := outer if height > 0.0 else lerpf(inner, outer, float(k) / across)
+		var x := cos(turn) * r
+		var z := sin(turn) * r
+		var y: float = (ground.call(foot.x + x, foot.z + z, 0.0) as Vector3).y - foot.y
+		y = clampf(y, -LIFT_RIM_REACH, LIFT_RIM_REACH) + LIFT_RIM_OVER
+		return Vector3(x, y + (height * k if height > 0.0 else 0.0), z)
+	for i in along:
+		for k in across:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				st.set_uv(Vector2(lerpf(from, to, float(i + corner.x) / along), float(k + corner.y) / across))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(at.call(i + corner.x, k + corner.y))
+
+
+func _rim_part(parent: Node3D, st: SurfaceTool, mat: Material) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = st.commit()
+	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_range_part(view)
+	parent.add_child(view)
+	return view
+
+
+# The rim, its closing marks (hidden) and the breath (hidden) of a weighed lift.
+func _build_rim(spec: Dictionary, foot: Vector3) -> Dictionary:
+	var rim := Node3D.new()
+	rim.name = String(spec["id"]) + "_rim"
+	rim.position = foot
+	add_child(rim)
+	var radius := float(spec["radius"])
+	var inner := radius * LIFT_RIM_SHARES.x
+	var outer := radius * LIFT_RIM_SHARES.y
+	var cream := PropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.8, 0.0, 0.0, "lift_rim")
+	var dashes := SurfaceTool.new()
+	dashes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var closers: Array[MeshInstance3D] = []
+	for i in LIFT_RIM_MARKS:
+		var from := float(i) / LIFT_RIM_MARKS
+		var mid := from + LIFT_RIM_DASH / LIFT_RIM_MARKS
+		_rim_strip(dashes, foot, from, mid, inner, outer)
+		var gap := SurfaceTool.new()
+		gap.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_rim_strip(gap, foot, mid, from + 1.0 / LIFT_RIM_MARKS, inner, outer)
+		closers.append(_rim_part(rim, gap, cream))
+		closers[i].visible = false
+	_rim_part(rim, dashes, cream)
+	var steam := SurfaceTool.new()
+	steam.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_rim_strip(steam, foot, 0.0, 1.0, outer, outer, LIFT_BREATH_HEIGHT)
+	var mat := ShaderMaterial.new()
+	mat.shader = LiftBreathShader
+	var haze := _rim_part(rim, steam, mat)
+	haze.visible = false
+	return {"rim": rim, "closers": closers, "haze": haze}
+
+
 func _build_lift(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var foot: Vector3 = ground.call(at.x, at.y, 0.0)
@@ -1783,7 +1942,10 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 	drum.shape = cyl
 	drum.position = Vector3.UP * (drum_top - drum_len * 0.5)
 	body.add_child(drum)
-	var skinned := _recipe_of(spec) == "lift_platform" and not _skin_views(spec, "lift_platform", body,
+	var plate_view := Node3D.new()
+	plate_view.name = "PlateView"
+	body.add_child(plate_view)
+	var skinned := _recipe_of(spec) == "lift_platform" and not _skin_views(spec, "lift_platform", plate_view,
 		Transform3D(Basis.from_scale(Vector3(skin_scale, 1.0, skin_scale)), Vector3.ZERO)).is_empty()
 	if not skinned:
 		var plate := MeshInstance3D.new()
@@ -1792,12 +1954,17 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 		_lathe(st, outline)
 		plate.mesh = st.commit()
 		plate.material_override = Palette.striped(Palette.COPPER, Palette.CHARCOAL)
-		body.add_child(plate)
+		plate_view.add_child(plate)
 	body.add_child(_drum_view(drum_r, drum_top, drum_len))
 	add_child(body)
 	var home := foot + Vector3.DOWN * LIFT_REST_SINK
 	var needle := _dial(foot + Vector3(float(spec["radius"]) + 1.6, 0.0, 0.0), spec)
-	return {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null}
+	var item := {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null,
+		"plate": plate_view, "layer": body.collision_layer, "weigh": _weighing(spec).duplicate(), "rested": 0.0, "laden": false}
+	if not item["weigh"].is_empty():
+		item.merge({"foot": foot, "breath": 0.0})
+		item.merge(_build_rim(spec, foot))
+	return item
 
 
 func _drum_view(r: float, top: float, length: float) -> Node3D:
@@ -1860,12 +2027,21 @@ static func _lathe(st: SurfaceTool, outline: Array, shade_bottom := INF, shade_t
 func _rest_lift(l: Dictionary) -> void:
 	l["cycle"] = _lift_cycle(l["spec"])
 	l["aim"] = {}
+	l["rested"] = 0.0
+	l["laden"] = false
+	l["plate"].position = Vector3.ZERO
+	if not l["weigh"].is_empty():
+		_close_rim(l, 0.0)
+		_breathe(l, 0.0, false)
 	_place_lift(l)
 
 
 func _place_lift(l: Dictionary) -> void:
 	var ext: float = l["cycle"].extension() if l["cycle"] != null else 0.0
 	var body: AnimatableBody3D = l["body"]
+	# A weighed lift at rest is solid to nothing: a ball rolls on the ground it lies in, not on a lip over it.
+	if not l["weigh"].is_empty():
+		body.collision_layer = l["layer"] if ext > 0.0 else 0
 	body.transform = Transform3D(Basis.IDENTITY, (l["home"] as Vector3) + Vector3.UP * float(l["spec"]["rise"]) * ext)
 
 
@@ -2051,8 +2227,8 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var from: Vector3 = spec["from"]
 	var to: Vector3 = spec["to"]
 	var roped: bool = spec.has("sag_m")
-	if roped:
-		add_child(SteelRope.build(from, to, float(spec["sag_m"])))
+	if roped or String(spec.get("finish", "")) in TAUT_ROPE_FINISHES:
+		add_child(SteelRope.build(from, to, float(spec.get("sag_m", 0.0))))
 	else:
 		var cable := MeshInstance3D.new()
 		cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
@@ -2822,6 +2998,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	grate.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.64, 0.42, 0.0, "thermal_grate")
 	grate.position = base + Vector3.UP * 0.1
 	add_child(grate)
+	_loose_grates.append({"view": grate, "base": base, "radius": float(spec["radius"]) * 0.6})
 	var pylon := instantiate_landmark("highdraft_wind_pylon") if spec.get("finish", "wind") == "wind" else null
 	if pylon != null:
 		pylon.name = "HighdraftWindPylon"
@@ -2829,6 +3006,46 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 		_range_tree(pylon)
 		add_child(pylon)
 	return {"spec": spec, "base": base}
+
+
+# A vent may open in a piece of the park, such as a plate over a hole, that stands a little over the ground and is
+# narrower than the grate. Then the grate lies on that piece and is made small enough for it. The pieces' bodies are there
+# once the game steps.
+func _seat_grates() -> void:
+	var space := get_world_3d().direct_space_state
+	for loose: Dictionary in _loose_grates:
+		var grate: MeshInstance3D = loose["view"]
+		var middle := _solid_under(space, loose["base"])
+		if middle.is_empty():
+			continue
+		var up: Vector3 = middle["normal"]
+		var side := up.cross(Vector3.BACK).normalized()
+		var flat := Basis(side, up, side.cross(up))
+		var fits: float = GRATE_SIZES[-1]
+		for size: float in GRATE_SIZES:
+			var lies := true
+			for i in 8:
+				var turn := TAU * i / 8.0
+				var rim: Vector3 = middle["position"] + flat * Vector3(cos(turn), 0.0, sin(turn)) * float(loose["radius"]) * size
+				var hit := _solid_under(space, rim)
+				if hit.is_empty() or absf((hit["position"] - rim).dot(up)) > GRATE_GAP_M:
+					lies = false
+					break
+			if lies:
+				fits = size
+				break
+		grate.transform = Transform3D(flat.scaled_local(Vector3(fits, 1.0, fits)), middle["position"] + up * 0.1)
+	_loose_grates.clear()
+
+
+static func _solid_under(space: PhysicsDirectSpaceState3D, at: Vector3) -> Dictionary:
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * GRATE_REACH_M, at + Vector3.DOWN * GRATE_REACH_M)
+	for tries in 4:
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty() or hit["collider"] is StaticBody3D:
+			return hit
+		ray.exclude = ray.exclude + [hit["rid"]]
+	return {}
 
 
 func _dial(at: Vector3, spec := {}) -> MeshInstance3D:

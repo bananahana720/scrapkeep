@@ -5,6 +5,9 @@ extends SceneTree
 # PLANT --plant-flip-hit -> [a hit never turns a rolling ball]
 # PLANT --plant-braking-wind -> [the world never brakes a rolling ball]
 # PLANT --plant-line-cut -> [the line stays]
+# PLANT --plant-waking-brake -> [the world never brakes a rolling ball]
+# PLANT --plant-roof-brake -> [the world never brakes a rolling ball]
+# PLANT --plant-pile-drag -> [what only moves scrap leaves the ball alone]
 # PLANT --plant-standing-throw -> [a ball that hardly moves is not thrown]
 
 # Nothing takes the wheel from a rolling ball. Every place the world or an enemy
@@ -32,6 +35,9 @@ const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const HungMachine := preload("res://src/world/hung_machine.gd")
 const World := preload("res://src/world/world.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
+const Waking := preload("res://src/boss/waking.gd")
+const PitProps := preload("res://src/world/pit_props.gd")
+const MagnetPile := preload("res://src/combat/magnet_pile.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
@@ -60,6 +66,7 @@ const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_tou
 
 # Every driven place, by `file:function`. `force` acts every tick while the ball
 # is in it; `net` is a wall the ball runs into; `airborne` starts off the ground.
+# `scrap_only` draws loose scrap about and must leave the ball as if it were not there.
 const PLACES := {
 	"boss/boss.gd:_shove_ball": {"drive": "boss"},
 	"combat/gap_net.gd:_live": {"drive": "net", "net": true, "airborne": true},
@@ -74,6 +81,9 @@ const PLACES := {
 	"world/world.gd:_on_neutral_player_hit": {"drive": "neutral"},
 	"world/hung_machine.gd:_on_died": {"drive": "hung"},
 	"world/fender_run.gd:_strike": {"drive": "drum"},
+	"boss/waking.gd:_hurt": {"drive": "waking"},
+	"world/pit_props.gd:_push_clear": {"drive": "roof"},
+	"combat/magnet_pile.gd:_carry_scrap": {"drive": "pile", "force": true, "scrap_only": true},
 }
 
 
@@ -82,6 +92,8 @@ class Run extends RefCounted:
 		pass
 	func lose_scrap(_amount: int, _at: Vector3, _cause: String) -> int:
 		return 0
+	func big_hit(_source: String, _hits := 1.0) -> bool:
+		return true
 
 
 class BossProbe extends Boss:
@@ -139,6 +151,41 @@ class NeutralProbe extends World:
 		_on_neutral_player_hit(0.0, push, "works_surge")
 
 
+class WakingProbe extends Waking:
+	func hit(push: Vector3) -> void:
+		_hurt("bite", push)
+
+
+class RoofProbe extends PitProps:
+	func land(player, middle: Vector3) -> void:
+		_ctx = {"player": player}
+		var slab := Load.new()
+		slab.origin = middle
+		_push_clear(slab)
+
+
+class PileProbe extends MagnetPile:
+	func run(scrap, middle: Vector3, delta: float) -> void:
+		_scrap = scrap
+		_terrain = scrap
+		_middle = middle
+		for i in SCRAP_EVERY:
+			_carry_scrap(delta, 1.0)
+
+
+# One piece of scrap beside the ball, moved the way the field moves it.
+class ScrapDouble extends RefCounted:
+	var piece := Vector3.ZERO
+	var moved := 0.0
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+	func carry(drift: Callable, _ground: Callable, delta: float) -> int:
+		var by: Vector3 = drift.call(piece) * delta
+		piece += by
+		moved += by.length()
+		return 1
+
+
 class WorldDouble extends Node:
 	var ctx
 
@@ -172,6 +219,7 @@ var _table := false
 var _world: Node3D
 var _player: PlayerBall
 var _made: Array = []
+var _scrap: ScrapDouble
 
 
 func _initialize() -> void:
@@ -365,6 +413,23 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 			drums.setup(context.merged({"root": {}}), {"drums": [[foot.x, foot.z], [900.0, 900.0]]}, func(_x, _z): return 0.0, Callable())
 			_made.append(drums)
 			return func(): drums.step(delta, _player.ball_position(), _player.state.velocity)
+		"waking":
+			var waking := WakingProbe.new()
+			waking.ctx = context
+			_made.append(waking)
+			# As hard as its blows throw, from every side, also the ones its own aim avoids.
+			return func(): waking.hit(push * 9.0 + Vector3.UP * 5.0)
+		"roof":
+			var roof := RoofProbe.new()
+			_made.append(roof)
+			# The slab's middle lies on the far side of the push, the ball still under it.
+			return func(): roof.land(_player, ball - push * 3.0)
+		"pile":
+			var pile := PileProbe.new()
+			_made.append(pile)
+			_scrap = ScrapDouble.new()
+			_scrap.piece = ball
+			return func(): pile.run(_scrap, ball + push * 5.0, delta)
 	return Callable()
 
 
@@ -433,6 +498,10 @@ func _case(kind: String, row: Dictionary, speed: float, heading: String, hz: int
 		apply = func(): _player.set_velocity_now(-_player.state.velocity)
 	if T.plant_active("--plant-braking-wind") and kind == "wash":
 		apply = func(): _player.add_external_accel(-_flat(_player.state.velocity).normalized() * 40.0)
+	var against := func(): _player.add_velocity(-_flat(_player.state.velocity).normalized() * 1.0)
+	if T.plant_active("--plant-waking-brake") and kind == "waking" or T.plant_active("--plant-roof-brake") and kind == "roof" \
+			or T.plant_active("--plant-pile-drag") and kind == "pile":
+		apply = against
 	var before: Vector3 = _player.state.velocity
 	var last := before
 	var seen := {"lost": 0.0, "turned": 0.0, "against": 0.0}
@@ -484,11 +553,14 @@ func _measure(place: String, row: Dictionary, hz: int) -> void:
 	var worst := {"lost": 0.0, "turned": 0.0, "against": 0.0}
 	var moved := 0.0
 	var lifted := 0.0
+	var drawn := INF
 	for speed in SPEEDS:
 		for heading in HEADINGS:
 			if speed == 0.0 and heading != "with":
 				continue
 			var hit := await _case(row.drive, row, speed, heading, hz)
+			if row.get("scrap_only", false):
+				drawn = minf(drawn, _scrap.moved)
 			var alone := await _case("", row, speed, heading, hz)
 			var before := _flat(hit.before)
 			var after := _flat(hit.after)
@@ -509,6 +581,8 @@ func _measure(place: String, row: Dictionary, hz: int) -> void:
 	t.check("the world never brakes a rolling ball", worst.against <= 0.01, "%s: %.2f m/s against the roll" % [at, worst.against])
 	if row.get("lifts", false):
 		t.check("a hit that lifts still lifts a standing ball", lifted >= 3.0, "%s: %.1f m/s up" % [at, lifted])
+	elif row.get("scrap_only", false):
+		t.check("what only moves scrap leaves the ball alone", moved <= 0.01 and drawn >= 1.0, "%s: ball %.3f m/s, scrap %.1f m" % [at, moved, drawn])
 	else:
 		t.check("the ball still feels it", moved >= 3.0, "%s: %.1f m/s" % [at, moved])
 	var kept := await _line_kept(row, hz)

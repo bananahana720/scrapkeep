@@ -19,6 +19,7 @@ const WARDEN_MANTLES := {
 	5: {"family": "mind", "path": "res://assets/models/warden_mantle_hand.glb"},
 	6: {"family": "mind", "path": "res://assets/models/warden_mantle_choir.glb"},
 }
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
@@ -46,6 +47,22 @@ const FALLEN_DUST_S := 2.0
 # The dust stands thickest this long after it rises. The body goes then.
 const FALLEN_DUST_THICK_S := 0.4
 const FALLEN_DUST_PUFFS := 48
+# The hive bursts at the last hit and his lamps go out one after another, from the crown down, while he
+# tips over sideways, so that he lies across the player's view. His clip stops while the hull still holds, so he lies there as one wreck.
+const HIVE_BURST_BLEND_S := 0.12
+const HIVE_BURST_UNTIL_S := 0.7
+const HIVE_LAMPS_OUT_S := 0.5
+const HIVE_TIP_S := 0.7
+const HIVE_TIP := 1.45
+# His paint goes this far towards charcoal, and keeps this share of its shine, so his shape stays readable.
+const HIVE_DULL := 0.35
+const HIVE_SHINE := 0.3
+const HIVE_POD_DULL := 0.75
+# So deep the lying hull is in the floor. His box is wider than his round side.
+const HIVE_SUNK_M := 0.7
+const HIVE_LIES_OVER_S := 3.0
+# He is whole from this far off the lens and gone at the nearer distance, so he never fills the picture.
+const HIVE_LENS_M := Vector2(7.0, 11.0)
 const WARDEN_REACTOR_PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
 const MIND_CHUNK_FINGERS := [
 	{"clip": "chunk_lost", "seam": "ancient_light_seam3"},
@@ -3599,6 +3616,10 @@ func _hold_body(id: int) -> void:
 			for i in rec.lost.size():
 				if i != falling and rec.lost[i].bone >= 0:
 					skel.set_bone_pose_scale(rec.lost[i].bone, Vector3.ZERO)
+			var lamps: Array = rec.get("lamps", [])
+			for i in lamps.size():
+				if rec.lain * lamps.size() >= HIVE_LAMPS_OUT_S * i:
+					skel.set_bone_pose_scale(lamps[i], Vector3.ZERO)
 		"mind":
 			_hold_mind(rec, current, falling)
 
@@ -4338,6 +4359,7 @@ func _warden_died(_at: Vector3, _scrap: int, id: int) -> void:
 	rec.ground = rec.warden.terrain
 	rec.lies_s = rec.warden.lies_seconds()
 	var authored: bool = rec.get("body") != null
+	var away: Vector3 = -rec.warden.flat_to_ball()
 	rec.warden.hide_placeholder_body()
 	if rec.lies_s <= 0.0:
 		return
@@ -4353,6 +4375,8 @@ func _warden_died(_at: Vector3, _scrap: int, id: int) -> void:
 		rec.lain = 0.0
 		rec.drop_mps = 0.0
 		_fallen_wardens[id] = rec
+		if rec.body_kind == "swarm":
+			_burst_hive(rec, away)
 
 
 # He goes once his last clip is over and he is out of the picture. A player who keeps looking sees him go behind dust.
@@ -4363,6 +4387,8 @@ func _step_fallen_wardens(delta: float) -> void:
 			_fallen_wardens.erase(id)
 			continue
 		rec.lain += delta
+		if rec.has("tip_axis"):
+			_tip_hive(rec)
 		var box := _body_box(rec.body)
 		_drop_fallen(rec, box, delta)
 		var dust_at: float = rec.lies_s - FALLEN_DUST_THICK_S
@@ -4373,13 +4399,92 @@ func _step_fallen_wardens(delta: float) -> void:
 			rec.dust = _fallen_dust(rec.body)
 
 
+func _burst_hive(rec: Dictionary, away: Vector3) -> void:
+	rec.queue = []
+	for player: AnimationPlayer in rec.players:
+		player.play(WARDEN_BODY_FINAL.swarm, HIVE_BURST_BLEND_S)
+	var skel: Skeleton3D = rec.skeleton
+	var lamps := range(skel.get_bone_count()).filter(func(bone): return skel.get_bone_name(bone).begins_with("Seam"))
+	lamps.sort_custom(func(a, b): return skel.get_bone_global_rest(a).origin.y > skel.get_bone_global_rest(b).origin.y)
+	rec.lamps = lamps
+	rec.tip_axis = away.normalized() if away.length() > 0.1 else Vector3.RIGHT
+	rec.paint = rec.materials.ancient_enamel.albedo_color
+	rec.shine = rec.materials.ancient_enamel.emission_energy_multiplier
+	# The crown's pods share one glowing material. Each goes dark in its turn.
+	rec.pods = rec.body.find_children("*", "MeshInstance3D", true, false).filter(func(part): return part.material_override is StandardMaterial3D and part.material_override.emission_enabled)
+	rec.stood = rec.body.global_basis
+
+
+# A player who rolls through him sees the way, not his side or his inside. The ink round him has no
+# such fade, so it goes as the lens comes near.
+func _clear_lens(rec: Dictionary) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or rec.has("open"):
+		return
+	if not _body_box(rec.body).grow(HIVE_LENS_M.y).has_point(camera.global_position):
+		return
+	rec.open = true
+	var faded := {}
+	for part: MeshInstance3D in rec.body.find_children("*", "MeshInstance3D", true, false):
+		# The see-through list would paint its own fade over this one.
+		part.remove_from_group(HordeCover.HULL_GROUP)
+		if part.material_override is StandardMaterial3D:
+			part.material_override = _lens_faded(part.material_override)
+			continue
+		for i in part.mesh.get_surface_count():
+			var paint := part.get_active_material(i) as StandardMaterial3D
+			if paint == null:
+				continue
+			if not faded.has(paint):
+				faded[paint] = _lens_faded(paint)
+			Palette.override_surface(part, i, faded[paint])
+	# What still dims him must reach the paint he now wears.
+	for slot in rec.materials:
+		rec.materials[slot] = faded.get(rec.materials[slot], rec.materials[slot])
+
+
+static func _lens_faded(paint: StandardMaterial3D) -> StandardMaterial3D:
+	var faded := paint.duplicate() as StandardMaterial3D
+	faded.next_pass = null
+	Palette.fade_scenery(faded)
+	faded.distance_fade_min_distance = HIVE_LENS_M.x
+	faded.distance_fade_max_distance = HIVE_LENS_M.y
+	return faded
+
+
+func _tip_hive(rec: Dictionary) -> void:
+	var share := clampf(rec.lain / HIVE_TIP_S, 0.0, 1.0)
+	rec.body.global_basis = Basis(rec.tip_axis, HIVE_TIP * share * share) * rec.stood
+	for player: AnimationPlayer in rec.players:
+		if player.is_playing() and rec.lain >= HIVE_BURST_UNTIL_S:
+			player.pause()
+	var out := clampf(rec.lain / HIVE_LAMPS_OUT_S, 0.0, 1.0)
+	rec.materials.ancient_enamel.albedo_color = rec.paint.lerp(Palette.CHARCOAL, HIVE_DULL * out)
+	rec.materials.ancient_enamel.emission_energy_multiplier = FlashGuard.emit(rec.shine * lerpf(1.0, HIVE_SHINE, out))
+	for i in rec.pods.size():
+		if out * rec.pods.size() >= i + 1 and is_instance_valid(rec.pods[i]) and rec.pods[i].material_override.emission_enabled:
+			var dark := rec.pods[i].material_override.duplicate() as StandardMaterial3D
+			dark.emission_enabled = false
+			dark.albedo_color = dark.albedo_color.lerp(Palette.CHARCOAL, HIVE_POD_DULL)
+			rec.pods[i].material_override = dark
+	if out >= 1.0:
+		rec.materials.ancient_light.emission_energy_multiplier = 0.0
+		rec.materials.ancient_light.albedo_color = Palette.CHARCOAL
+	_clear_lens(rec)
+	rec.over = rec.lain >= HIVE_LIES_OVER_S
+
+
 # A Warden that died in the air comes down onto the ground, or to the bottom of the water. Over the open sky he falls on.
 func _drop_fallen(rec: Dictionary, box: AABB, delta: float) -> void:
 	var at := box.get_center()
 	var floor_y: float = rec.ground.height(at.x, at.z)
 	var gap := box.position.y - floor_y if floor_y >= ctx.terrain.map().sky_below() else INF
+	if rec.has("tip_axis"):
+		gap += HIVE_SUNK_M
 	if gap <= 0.0:
 		rec.drop_mps = 0.0
+		if rec.has("tip_axis"):
+			rec.body.global_position.y -= gap
 		return
 	rec.drop_mps += FALLEN_GRAVITY * delta
 	rec.body.global_position.y -= minf(gap, rec.drop_mps * delta)

@@ -4,6 +4,8 @@ const Terrain := preload("res://src/world/terrain.gd")
 const Natural := preload("res://src/world/events/natural.gd")
 const Director := preload("res://src/world/event_director.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
+const Palette := preload("res://src/core/palette.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const T := preload("res://tests/support/t.gd")
 
 class Table:
@@ -71,6 +73,7 @@ func _run() -> void:
 	w.add_child(handler)
 	handler.setup(w)
 	await _sample("before", 0.0, false)
+	_check_look()
 	w.events.register_family("natural", Callable(handler, "handle"))
 	descent = w.events._park_states.filter(func(s): return s.row.id == row.id)[0]
 	var clear := Vector3(700, 200, 700)
@@ -107,6 +110,7 @@ func _run() -> void:
 	t.near("handler resumes without consuming held time", float(handler.active[row.id].elapsed_s), fill_s)
 	w.events.advance(2.0, clear, Vector3.ZERO, ctx)
 	await _sample(str(fill_s + 2.0), fill_s + 2.0, true)
+	_check_look()
 	var out := FileAccess.open("user://cave-in-samples.json", FileAccess.WRITE)
 	out.store_string(JSON.stringify(samples, "  ") + "\n")
 	out.close()
@@ -117,6 +121,53 @@ func _run() -> void:
 	w.free()
 	var result := t.verdict()
 	quit(result)
+
+# Before the event nothing gives the lid away, and when it sinks the ground round it stays closed.
+# PLANT --plant-look -> the lid wears the shared sandstone again
+# PLANT --plant-rim  -> the ring round it sinks with it
+# PLANT --plant-step -> the whole ring lies low and leaves a step beside the lid
+func _check_look() -> void:
+	var body: Node3D = w.terrain.cave_roof(row.id).body
+	var lid := body.get_child(0) as MeshInstance3D
+	var rim := body.get_node("Rim") as MeshInstance3D
+	if "--plant-look" in OS.get_cmdline_user_args():
+		lid.material_override = Palette.ground_material()
+	if "--plant-rim" in OS.get_cmdline_user_args():
+		rim.position = lid.position
+	if "--plant-step" in OS.get_cmdline_user_args() and lid.position.y == 0.0:
+		rim.position = Vector3.DOWN * 0.03
+	var look := ParkTerrain.loose_ground_material("park_sinkhole")
+	t.check("the lid and its ring wear the ground of their park", look != Palette.ground_material() and lid.material_override == look and rim.material_override == look)
+	var code: String = look.shader.code
+	t.check("in the shadow of a low sun the lid stands back as far as the ground does",
+			code.contains("if (IN_SHADOW_PASS)") and code.count("sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX)") == 1)
+	var open := 0
+	for cell: Vector2i in roof_cells:
+		for z in range(-1, 2):
+			for x in range(-1, 2):
+				var beside := cell + Vector2i(x, z)
+				if holes[beside.y * 800 + beside.x] == 1:
+					continue
+				var at := Vector2(beside) * 2.0 - Vector2.ONE * 799.0 + Vector2(0.3, 0.1)
+				if absf(_mesh_height(rim, at) - w.terrain.height(at.x, at.y)) > 0.05:
+					open += 1
+	t.eq("the ring closes the ground right up to the lid", open, 0)
+	if lid.position.y == 0.0:
+		var edge := {}
+		for corner: Vector3 in lid.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var at := lid.global_transform * corner
+			edge[Vector2(at.x, at.z).snappedf(0.01)] = at.y
+		var met := 0
+		var steps := 0
+		for corner: Vector3 in rim.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var at := rim.global_transform * corner
+			var key := Vector2(at.x, at.z).snappedf(0.01)
+			if edge.has(key):
+				met += 1
+				if absf(at.y - float(edge[key])) > 0.001:
+					steps += 1
+		t.check("the ring meets the lid without a step", met > 0 and steps == 0, "%d of %d shared corners step" % [steps, met])
+
 
 func _hold(label: String, ball: Vector3, velocity: Vector3, elapsed: float, ctx: Dictionary) -> void:
 	for tick in 2:
@@ -379,7 +430,7 @@ func _faces_height(faces: PackedVector3Array, at: Vector2) -> float:
 func _mesh_height(view: MeshInstance3D, at: Vector2) -> float:
 	var arrays := view.mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var indices := PackedInt32Array(range(vertices.size())) if arrays[Mesh.ARRAY_INDEX] == null else arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
 	for k in range(0, indices.size(), 3):
 		var a: Vector3 = view.global_transform * vertices[indices[k]]
 		var b: Vector3 = view.global_transform * vertices[indices[k + 1]]

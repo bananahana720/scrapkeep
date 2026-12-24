@@ -519,11 +519,20 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 	var bare := {}
 	var flown := {}
 	var dust := false
+	var stood := body.global_basis.y
+	var lit := []
 	for i in 12 * hz:
 		await physics_frame
 		if not is_instance_valid(body) or not body.is_inside_tree() or not body.is_visible_in_tree():
 			break
 		lain += 1
+		if case.family == "swarm" and lain <= hz:
+			lit.append(_lit_lamps(rec.skeleton))
+			if lain == hz:
+				_t.check(label + ": he lies on his side a second after the last hit", body.global_basis.y.angle_to(stood) > 1.2)
+				_t.check(label + ": all his lamps are out by then", lit[0] > 0 and lit[-1] == 0, "%d, then %d" % [lit[0], lit[-1]])
+				var steps := range(1, lit.size()).map(func(at_tick): return lit[at_tick - 1] - lit[at_tick])
+				_t.check(label + ": they went out one after another", steps.min() >= 0 and steps.max() * 4 < lit[0], str(steps.max()))
 		aside = maxf(aside, Vector2(body.global_position.x - at.x, body.global_position.z - at.z).length())
 		var box: AABB = _box(body)
 		air = box.position.y - _game.ctx.terrain.height(box.get_center().x, box.get_center().z)
@@ -569,6 +578,11 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 	if is_instance_valid(before):
 		before.make_current()
 	await _frames(2)
+
+
+static func _lit_lamps(skeleton: Skeleton3D) -> int:
+	return range(skeleton.get_bone_count()).filter(func(bone):
+		return skeleton.get_bone_name(bone).begins_with("Seam") and skeleton.get_bone_pose_scale(bone).length() > 0.01).size()
 
 
 # The shapes a ball meets on him, where they stand now.

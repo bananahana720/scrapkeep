@@ -82,6 +82,7 @@ const FIRST_DRAWS_PATH := "res://src/presentation/first_draws.gd"
 const BOSS_CODEX_PATH := "res://src/boss/codex_entries.gd"
 const CALLER_TILE_PATH := "res://src/ui/caller_tile.gd"
 const FLOURISH_PLAYER_PATH := "res://src/presentation/flourish_player.gd"
+const MINE_WATER_PATH := "res://src/presentation/mine_water.gd"
 const PANEL_DRAWER_PATH := "res://src/ui/panel_drawer.gd"
 const AUTO_PAUSE_PATH := "res://src/ui/auto_pause.gd"
 const QUALITY_PRESETS := ["high", "low", "target"]
@@ -99,6 +100,7 @@ const MOTION_STATIC_SPECS := [
 	[BOSS_PLATE_PATH, "reduced_motion"],
 	[WORLD_FX_PATH, "preferred"],
 	[FLOURISH_PLAYER_PATH, "reduced_motion"],
+	[MINE_WATER_PATH, "calm"],
 ]
 const PARK_BG_PATHS := [
 	CLASS_CARD_PATH,
