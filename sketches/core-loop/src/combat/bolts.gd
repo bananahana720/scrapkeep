@@ -6,6 +6,8 @@ const ShotBits := preload("res://src/build/shot_bits.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const BOLT_SHADER := preload("res://assets/shaders/bolt_projectile.gdshader")
 
 const MAX_LIVE := 64
@@ -105,7 +107,8 @@ const BOOMERANG_MAX_DAMAGE_MULT := 2.0
 const BOOMERANG_MAX_WIDTH_MULT := 2.25
 const BOOMERANG_RETURN_PIERCE := 4
 const RAILGUN_MAX_BOOSTS := 2
-const QUERY_PAD := 6.25
+# How far beside a low part a bolt still catches it. The round body keeps the whole width of the bolt.
+const PART_EDGE := 0.1
 const BOUND_SLACK := 0.01
 
 static var reduce_flashes := false
@@ -478,8 +481,9 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 				wall_collider = wall.get("collider", null)
 				blocked = true
 		var bolt_radius: float = float(bolt["radius"])
-		var candidates: Array = index.query_segment(from, end, bolt_radius, QUERY_PAD) if index != null else enemies
-		var target := _first_enemy(from, end, bolt_radius, candidates, bolt["exclude"])
+		var candidates: Array = index.query_line(from, end, bolt_radius) if index != null else enemies
+		var left := from.distance_to(end) if blocked else float(bolt["max_dist"]) - before
+		var target := _first_enemy(from, end, bolt_radius, candidates, bolt["exclude"], left)
 		var shell := _first_shell(from, end, bolt_radius, shells)
 		if not shell.is_empty() and (target.is_empty() or shell["along"] < target["along"]):
 			if on_shell.is_valid() and on_shell.call(bolt, shell["shell"]):
@@ -512,8 +516,8 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 				break
 			(bolt["exclude"] as Array).append(hit_id)
 			if index != null:
-				candidates = index.query_segment(from, end, bolt_radius, QUERY_PAD)
-			target = _first_enemy(from, end, bolt_radius, candidates, bolt["exclude"])
+				candidates = index.query_line(from, end, bolt_radius)
+			target = _first_enemy(from, end, bolt_radius, candidates, bolt["exclude"], left)
 		if on_flight.is_valid():
 			on_flight.call(bolt, from, flown)
 		if stopped:
@@ -697,15 +701,19 @@ static func _is_better_hit(best: Dictionary, along: float, perp_d2: float, part:
 	return SpatialHash.target_before(enemy, best["enemy"])
 
 
-func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, candidates: Array, exclude := []) -> Dictionary:
+# `left` is how far the bolt can still fly from `from`.
+func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, candidates: Array, exclude := [], left := INF) -> Dictionary:
 	var best := {}
 	var mid := (from + to) * 0.5
 	var half_span := from.distance_to(to) * 0.5
 	for enemy in candidates:
 		if not is_instance_valid(enemy) or enemy.is_dead() or (not exclude.is_empty() and enemy.get_instance_id() in exclude):
 			continue
-		var centre: Vector3 = enemy.global_position
-		var weak_list: Array = enemy.weak_points()
+		var body: Node3D = enemy
+		var machine := body as EnemyBase
+		var centre := body.global_position
+		var mid_d2 := centre.distance_squared_to(mid)
+		var weak_list: Array = machine.weak_points() if machine != null else enemy.weak_points()
 		for weak in weak_list:
 			var at: Vector3 = weak["at"]
 			var w_reach: float = float(weak["radius"]) + bolt_radius
@@ -721,11 +729,21 @@ func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, candidates: Ar
 				var part_id: String = String(weak["id"])
 				if _is_better_hit(best, weak_along, perp_d2, part_id, enemy):
 					best = {"enemy": enemy, "point": near, "part": part_id, "along": weak_along, "perp_d2": perp_d2}
-		var rad: float = float(enemy.radius)
-		var inner: float = maxf(0.0, float(enemy.half_height) - rad)
-		var reach: float = rad + bolt_radius
+		if machine != null and machine.body_reach > 0.0:
+			var far := machine.body_reach + PART_EDGE
+			var bound := half_span + far
+			if mid_d2 <= bound * bound:
+				var edge := Footprint.line_hit(enemy, from, to, minf(bolt_radius, PART_EDGE))
+				if edge.is_finite():
+					var edge_along := from.distance_to(edge)
+					if _is_better_hit(best, edge_along, 0.0, "", enemy) \
+							and (weak_list.is_empty() or not _weak_ahead(enemy, weak_list, from, (to - from).normalized(), minf(left, edge_along + far * 2.0), bolt_radius)):
+						best = {"enemy": enemy, "point": edge, "part": "", "along": edge_along, "perp_d2": 0.0}
+		var rad: float = machine.radius if machine != null else float(enemy.radius)
+		var inner := maxf(0.0, (machine.half_height if machine != null else float(enemy.half_height)) - rad)
+		var reach := rad + bolt_radius
 		var cap_reach := half_span + reach + inner + BOUND_SLACK
-		if centre.distance_squared_to(mid) > cap_reach * cap_reach:
+		if mid_d2 > cap_reach * cap_reach:
 			continue
 		var points := Geometry3D.get_closest_points_between_segments(from, to,
 			centre - Vector3.UP * inner, centre + Vector3.UP * inner)
@@ -738,6 +756,20 @@ func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, candidates: Ar
 		if _is_better_hit(best, along, body_perp_d2, "", enemy):
 			best = {"enemy": enemy, "point": points[0], "part": "", "along": along, "perp_d2": body_perp_d2}
 	return best
+
+
+# A low part never takes the shot from a weak point the bolt would still reach past it before the round body stops it.
+func _weak_ahead(enemy: Node3D, weak_list: Array, from: Vector3, dir: Vector3, reach: float, bolt_radius: float) -> bool:
+	var to := from + dir * reach
+	var inner := maxf(0.0, float(enemy.half_height) - float(enemy.radius))
+	var centre: Vector3 = enemy.global_position
+	var body := Geometry3D.get_closest_points_between_segments(from, to, centre - Vector3.UP * inner, centre + Vector3.UP * inner)
+	var stop := from.distance_to(body[0]) if body[0].distance_to(body[1]) <= float(enemy.radius) + bolt_radius else INF
+	for weak in weak_list:
+		var near := Geometry3D.get_closest_point_to_segment(weak["at"], from, to)
+		if near.distance_to(weak["at"]) <= float(weak["radius"]) + bolt_radius and from.distance_to(near) - 0.01 <= stop:
+			return true
+	return false
 
 
 func _first_shell(from: Vector3, to: Vector3, bolt_radius: float, shells: Array) -> Dictionary:

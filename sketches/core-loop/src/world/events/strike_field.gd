@@ -99,7 +99,6 @@ func stand_won(rows) -> void:
 	relay = Relay.new()
 	add_child(relay)
 	relay.posts = _posts
-	relay.inside_foot = _world.ctx.flow.get("beacon")
 	relay.stand_won(_world.terrain, rows)
 
 
@@ -140,7 +139,6 @@ func _engage(stage: int) -> void:
 	relay.fracture.connect(func(at): _world.ctx.events.world_fact.emit("crust_crack_landed", at))
 	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
 	relay.posts = _posts
-	relay.inside_foot = _world.ctx.flow.get("beacon")
 	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
 	if _world.warden_chunk_loose():
 		hand.receive_strike()

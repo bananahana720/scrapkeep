@@ -168,6 +168,12 @@ func lod_slot_id() -> int:
 	return _unit_serial
 var radius := 1.0
 var half_height := 1.5
+# The wide low parts from enemy_footprint.gd in the body's own space, which of them are round, and how far they reach
+# from the middle, 0 without any. Shots and blasts meet them; radius stays what pushes, rams and spacing go by.
+var part_boxes: Array[AABB] = []
+var part_drums: Array[bool] = []
+var body_reach := 0.0
+var _part_reach := 0.0
 # Too near to the lens to be drawn. It fights and is hit as ever, but no mark may hang on it.
 var gone_at_lens := false
 # A ranked body is scaled whole, so its hull, hit shape and far batch agree.
@@ -229,6 +235,7 @@ var _atk := {}
 var _bait_clock := 0.0
 var _player_bait_at := -INF
 var _player_bait_cause := ""
+var _hand_at := -INF
 var affix_attacks := 0
 var _elite_attack := {}
 var _elite_warn: Node3D
@@ -918,6 +925,7 @@ func take_rank(rank: Dictionary) -> void:
 	body_size = next
 	mark_size = 1.0 + (body_size - 1.0) * MARK_GROWTH
 	scale = Vector3.ONE * body_size
+	_tell_reach()
 	_set_health(max_hp * share)
 	if scrap_value > 0:
 		scrap_value = maxi(1, roundi(scrap_value * share))
@@ -930,6 +938,7 @@ func _clear_rank() -> void:
 	leads_pack = false
 	body_size = 1.0
 	mark_size = 1.0
+	_tell_reach()
 	if scale != Vector3.ONE:
 		scale = Vector3.ONE
 
@@ -1137,6 +1146,19 @@ func hit_mult(_kind: String, _part: String) -> float:
 	return 1.0
 
 
+func set_parts(boxes: Array[AABB], drums: Array[bool], reach: float) -> void:
+	part_boxes = boxes
+	part_drums = drums
+	_part_reach = reach
+	_tell_reach()
+
+
+func _tell_reach() -> void:
+	body_reach = _part_reach * body_size
+	if _movement_index != null and _movement_index.has_method("note_reach"):
+		_movement_index.note_reach(self)
+
+
 func weak_points() -> Array:
 	return []
 
@@ -1168,6 +1190,17 @@ func player_bait_cause() -> String:
 func player_bait_age() -> float:
 	_flush_soa_clocks()
 	return _bait_clock - _player_bait_at if _player_bait_at >= 0.0 else INF
+
+
+# The ball, the line, a shot the player fired or something they set off has just touched this machine.
+func note_hand() -> void:
+	_flush_soa_clocks()
+	_hand_at = _bait_clock
+
+
+func had_hand(window := PLAYER_BAIT_WINDOW) -> bool:
+	_flush_soa_clocks()
+	return _bait_clock - _hand_at <= window
 
 
 func clear_player_bait() -> void:
@@ -1598,6 +1631,7 @@ func reset_for_pool() -> void:
 	_bait_clock = 0.0
 	_player_bait_at = -INF
 	_player_bait_cause = ""
+	_hand_at = -INF
 	_react_row = {}
 	_react_pose = Quaternion.IDENTITY
 	_line_lean = 0.0

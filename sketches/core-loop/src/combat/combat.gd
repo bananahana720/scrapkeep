@@ -1,6 +1,7 @@
 extends Node
 
 const Chaser := preload("res://src/combat/chaser.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
@@ -99,6 +100,11 @@ const MASS_K_RADIUS := 0.25
 const MASS_K_SATURATION := 990.0
 const SYNERGY := "synergy"
 const DEBRIS := "debris"
+# What items and devices do by themselves. Every other strike is the player's own.
+const BY_ITSELF := ["item_proc", "persistent_actor"]
+# Falls the ball causes without a strike before them.
+const BALL_FALLS := ["air_ram", "boomerang_bat", "tear"]
+const HAND_LINE := ["latched_body", "smash_committed", "fling", "tether_fling"]
 const FIGHT_GROUPS := ["enemy", "enemy_shot", "telegraph", "ally_husk", "ally_zone", "leader_debris"]
 const CHIP := 0.2
 # A face leaning further than this is a wall of rock; anything flatter is ground.
@@ -184,6 +190,7 @@ var _ledger := {}
 var _warden_slam_hits := 0
 var _boss_add_ids := {}
 var _forced_source := ""
+var _by_hand := false
 var _warden_warned := {}
 var stage_defs = null
 
@@ -493,7 +500,8 @@ func setup(ctx_ref) -> void:
 				and collider is Node and (collider as Node).has_meta("destructible_id") \
 				and ctx.destructibles.has_method("on_damage"):
 			ctx.destructibles.on_damage(at, float(bolt.get("radius", 0.4)) + 0.6, float(bolt.get("damage", 0.0)),
-				String(bolt.get("weapon", "damage")), bolt.get("dir", Vector3.FORWARD))
+				ctx.destructibles.BY_ITSELF if bolt.get("source", "weapon") in BY_ITSELF else String(bolt.get("weapon", "damage")),
+				bolt.get("dir", Vector3.FORWARD))
 	bolts.on_bounce = _on_bolt_bounce
 	bolts.on_flight = _on_bolt_flight
 	sticky = Sticky.new()
@@ -808,6 +816,8 @@ func _dispatch_reaction_hit(enemy: Node3D, hit: String, force: float) -> void:
 func _dispatch_reaction_line(state: String, held: Node3D, at: Vector3, cause: String) -> void:
 	if state.begins_with("chain_"):
 		return
+	if state in HAND_LINE and is_instance_valid(held) and held.has_method("note_hand"):
+		held.note_hand()
 	if is_instance_valid(_reaction_lean_target) and _reaction_lean_target != held and _reaction_lean_target.has_method("on_reaction_line"):
 		_reaction_lean_target.on_reaction_line(state, held, at, cause)
 	if is_instance_valid(held) and held.has_method("on_reaction_line"):
@@ -1047,12 +1057,24 @@ static func _reenter_space(body: CollisionObject3D) -> void:
 	PhysicsServer3D.body_set_space(rid, space)
 
 
+# Whether the player had a hand in this machine's fall: in the last four seconds the ball, the line, a shot they
+# fired, their special or something they set off touched it.
+func had_hand_in(enemy: Node3D) -> bool:
+	var eb := enemy as EnemyBase
+	if eb == null:
+		return true
+	var kit = ctx.player.kit
+	if kit != null and kit.hooked and kit.anchor_body == eb:
+		return true
+	return eb.had_hand() or eb.last_damage_source in BALL_FALLS
+
+
 func _kill_tags(enemy: Node3D, affix_id: String) -> Dictionary:
 	var jackpot := false
 	if enemy.has_meta(REEL_MARK):
 		jackpot = _clock - float(enemy.get_meta(REEL_MARK)) <= REEL_KILL_WINDOW
 	var tags := {"elite": bool(enemy.get_meta("elite_pack", false)) or affix_id != "",
-		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false))}
+		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false)), "hand": had_hand_in(enemy)}
 	var look := ImpactLook.current(enemy)
 	if look.has("wreck"):
 		tags["wreck"] = look.wreck
@@ -1091,8 +1113,13 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 			enemy.set_meta(REEL_MARK, _clock)
 	_sync_tick_counters()
 	_tick_strikes += 1
+	var outer := _by_hand
+	_by_hand = outer or not (source in BY_ITSELF or _classify_source(kind, source if source != "" else _forced_source) in BY_ITSELF)
+	if _by_hand and eb != null:
+		eb.note_hand()
 	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
 		"impact": impact, "dunk": dunk, "chip": chip, "contact": contact, "element": element})
+	_by_hand = outer
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
 
@@ -1612,6 +1639,8 @@ func _record_delivered(enemy: Node3D, kind: String, removed: float, dealt: float
 
 func _trail_deal(enemy: Node3D, amount: float, action := "spark", source := "persistent_actor") -> float:
 	var target_class := _target_class(enemy)
+	if _by_hand and enemy is EnemyBase:
+		enemy.note_hand()
 	var removed := DamageDoor.health(enemy, amount, _hp_of(enemy))
 	_record_delivered(enemy, action, removed, amount, source, target_class)
 	return removed
@@ -3299,7 +3328,7 @@ func deal_proc_hit(enemy: Node3D, kind: String, damage: float, direction: Vector
 		if _draining_procs:
 			return
 		_deferred_procs.append({"enemy": enemy, "kind": kind, "damage": damage, "direction": direction,
-			"knock": knock, "part": part, "source": source, "impact": impact, "chip": chip})
+			"knock": knock, "part": part, "source": source, "impact": impact, "chip": chip, "hand": _by_hand})
 		return
 	_hit(enemy, kind, damage, direction, knock, part, source, impact, chip)
 
@@ -3317,8 +3346,10 @@ func _step_deferred_procs() -> void:
 		var enemy = entry["enemy"]
 		if DamageDoor.dead(enemy):
 			continue
+		_by_hand = entry["hand"]
 		_hit(enemy, entry["kind"], float(entry["damage"]), entry["direction"], float(entry["knock"]),
 			entry["part"], entry["source"], entry["impact"], float(entry["chip"]))
+	_by_hand = false
 	_draining_procs = false
 
 
@@ -5496,16 +5527,17 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		damage *= 1.55 if _evolution_live("command_grid") else 1.35
 	var charge_src: String = charge.get("_source", "weapon")
 	var on_metal := false
-	var candidates := spatial_hash.query_radius(at, radius * (1.0 + AbilityState.FORGIVENESS), 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	var candidates := spatial_hash.query_line(at, at, radius * (1.0 + AbilityState.FORGIVENESS)) if spatial_hash.size() > 0 else _enemies_pool()
 	for enemy in candidates:
 		if enemy.is_dead():
 			continue
-		if (enemy.global_position - at).length() - _hull(enemy) > radius * (1.0 + AbilityState.FORGIVENESS):
+		var gap := Footprint.body_gap(enemy, at, _hull(enemy))
+		if gap > radius * (1.0 + AbilityState.FORGIVENESS):
 			continue
 		var dealt := damage
 		if float(enemy.get("plating") if enemy.get("plating") != null else 0.0) > 0.0:
 			dealt *= _knob("sticky_breach")
-		on_metal = on_metal or (enemy.global_position - at).length() - _hull(enemy) < STUFF_REACH
+		on_metal = on_metal or gap < STUFF_REACH
 		if _marks.get(enemy.get_instance_id(), -1.0) > _clock:
 			dealt *= Weapons.MARK_BONUS
 		if charge.has("_kest_cast"):

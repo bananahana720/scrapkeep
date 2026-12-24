@@ -13,6 +13,7 @@ const CURTAIN := 34
 const SEAM := 14
 const JET := Color(0.66, 0.6, 0.54)
 const SMOKE := Color(0.5, 0.44, 0.38)
+const LATTICE := 64
 
 var _view: MultiMeshInstance3D
 var _paint: ShaderMaterial
@@ -65,11 +66,20 @@ func _puff(at: Vector3, fly: Vector3, grow: Vector3, start: float, life: float, 
 		"tint": tint.srgb_to_linear() * _rng.randf_range(0.8, 1.2), "seed": _rng.randf()})
 
 
+func _lattice() -> ImageTexture:
+	var bytes := PackedByteArray()
+	bytes.resize(LATTICE * LATTICE)
+	for i in bytes.size():
+		bytes[i] = _rng.randi() & 255
+	return ImageTexture.create_from_image(Image.create_from_data(LATTICE, LATTICE, false, Image.FORMAT_R8, bytes))
+
+
 func _draw(parent: Node3D, place: Transform3D, size: Vector3) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	_paint = ShaderMaterial.new()
 	_paint.shader = SHADER
+	_paint.set_shader_parameter("lattice", _lattice())
 	quad.material = _paint
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
