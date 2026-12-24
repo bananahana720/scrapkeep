@@ -784,10 +784,10 @@ void fragment() {
 	col = mix(col, ink_colour, clamp(ink_edge * 0.72, 0.0, 0.80));
 	float a = max(max(rim_lum * 0.90, body_band * 0.75), ink_edge * 0.55) * seg * edge_fade;
 	float lens_fade = smoothstep(2.2, 5.2, -glyph_view.z);
-	// A blow's ring is one thin line with an ink edge, and nothing inside it.
+	// A blow's ring is one thin cream line, a shade deeper at its outer edge, and nothing inside it.
 	if (thin > 0.5) {
 		float line = smoothstep(0.68, 0.76, r) * (1.0 - smoothstep(0.96, 1.0, r));
-		col = mix(tint.rgb * 1.2, ink_colour, smoothstep(0.88, 0.93, r) * 0.7);
+		col = tint.rgb * mix(1.2, 0.85, smoothstep(0.86, 0.96, r));
 		a = line * edge_fade;
 	}
 	ALBEDO = col;
