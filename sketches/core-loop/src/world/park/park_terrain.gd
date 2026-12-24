@@ -599,7 +599,7 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 		hang_rock(id, threaded)
 		var stones := Rubble.new()
 		add_child(stones)
-		stones.start(id, threaded)
+		stones.start(id, threaded, map != null and "park" in map and Rubble.has_stands(map.park))
 	_regions.resize(REGION_COUNT)
 	_collision_tiles.resize(COLLISION_PIECES)
 	_build = _make_build_state()

@@ -436,6 +436,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_rows(out, park, "blast_rows", BLAST_FIELDS)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
+	if park.has("wall_stands"):
+		_fields(out, "park", park, {"wall_stands": "b"})
 	if park.has("fall_rows"):
 		_fall_rows(out, park, homes)
 	if park.has("outer_places"):

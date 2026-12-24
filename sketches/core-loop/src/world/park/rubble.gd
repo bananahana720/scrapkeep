@@ -12,7 +12,7 @@ const DEEP_M := 300.0
 const CHUNK_M := 80.0
 # Stones seen from afar are drawn in larger lots: this many chunks a side.
 const LOT := 2
-# What tools/park_rubble.gd picks from, by number: four blocks, four stones, three heaps, a shelf.
+# What tools/park_rubble.gd picks from, by number: four blocks, four stones, three heaps.
 const MODELS := {
 	"w1": [
 		"w1_block_a_lod1", "w1_block_b_lod1", "w1_block_c_lod1", "w1_block_d_lod1", "w1_stone_a_lod1", "w1_stone_b_lod1",
@@ -20,7 +20,7 @@ const MODELS := {
 	],
 	"w2": [
 		"w2_block_a_lod1", "w2_block_b_lod1", "w2_block_c_lod1", "w2_block_a_lod1", "w2_block_a_lod2", "w2_block_b_lod2",
-		"w2_block_c_lod2", "w2_block_b_lod2", "w2_scree_a_lod1", "w2_scree_b_lod1", "w2_scree_c_lod1", "w3_slab_c_lod1",
+		"w2_block_c_lod2", "w2_block_b_lod2", "w2_scree_a_lod1", "w2_scree_b_lod1", "w2_scree_c_lod1",
 	],
 	"w3": [
 		"w3_slab_a_lod1", "w3_slab_b_lod1", "w3_slab_c_lod1", "w3_slab_d_lod1", "w3_slab_a_lod2", "w3_slab_b_lod2",
@@ -32,13 +32,15 @@ const SMALL := ["w1_stone_a_lod2", "w1_stone_b_lod2", "w1_stone_c_lod2", "w1_sto
 const BLOCKS := 0
 const STONES := 4
 const SCREE := 8
-# A slab that sticks out of a wall, and the square timber under it. Only in a world whose list goes that far.
-const SHELF := 11
+# A slab that sticks out of a wall, by its number, and the square timber under it. Only in a park with "wall_stands".
+const SHELF_MODELS := {11: "w3_slab_c_lod1", 13: "w3_slab_a_lod1", 14: "w3_slab_b_lod1", 15: "w3_slab_d_lod1"}
+const SHELVES: Array[int] = [11, 13, 14, 15]
 const POST := 12
 const TIMBER := "res://assets/textures/pbr/w2_timber_post_%s.png"
 const SMALL_M := 0.35
 # Every small stone is tilted and stretched a little, by no more than this. Blocks lie nearly as they were laid.
 const TILT := 0.17
+const POST_TILT := 0.16
 const TALLEST := 1.2
 const SEEN_M := 380.0
 const SMALL_SEEN_M := 75.0
@@ -52,11 +54,16 @@ var _waiting: Array[String] = []
 static var _paint: ShaderMaterial
 
 
+# Whether this park has slabs on posts along its walls.
+static func has_stands(park: Dictionary) -> bool:
+	return park.get("wall_stands", false)
+
+
 static func chunk_of(x: float, z: float) -> Vector2i:
 	return Vector2i(int((x + 800.0) / CHUNK_M), int((z + 800.0) / CHUNK_M))
 
 
-func start(map_id: String, threaded: bool) -> void:
+func start(map_id: String, threaded: bool, with_stands := false) -> void:
 	name = "Rubble"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_path = "res://assets/park/%s/rubble.bin" % map_id
@@ -67,7 +74,7 @@ func start(map_id: String, threaded: bool) -> void:
 			_hang(_chunks[_next])
 			_next += 1
 		return
-	for model: String in MODELS[_world] + SMALL:
+	for model: String in MODELS[_world] + SMALL + (SHELF_MODELS.values() if with_stands else []):
 		if not _waiting.has(KIT % model):
 			_waiting.append(KIT % model)
 			BackgroundLoads.request(_waiting[-1])
@@ -142,7 +149,7 @@ static func _read(path: String, chunks: Array[Dictionary]) -> void:
 			chunks.append(by_key[key])
 		var chunk: Dictionary = by_key[key]
 		var small: bool = stone.kind >= STONES and stone.kind < SCREE
-		var tilt := TILT * 2.0 if small else 0.06
+		var tilt := TILT * 2.0 if small else POST_TILT if stone.kind == POST else 0.06
 		var lie := Basis.from_euler(Vector3((rng.randf() - 0.5) * tilt, stone.yaw, (rng.randf() - 0.5) * tilt))
 		var stretch := lerpf(0.8, TALLEST, rng.randf())
 		lie = lie.scaled(Vector3(1.0, stretch if small else 1.0, 1.0) * stone.size)
@@ -161,7 +168,7 @@ func _hang(chunk: Dictionary) -> void:
 		var small := set_id.y == 1
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = _post() if set_id.x == POST else _model(KIT % (SMALL[set_id.x % 4] if small else MODELS[_world][set_id.x]))
+		many.mesh = _post() if set_id.x == POST else _model(KIT % (SMALL[set_id.x % 4] if small else _name_of(_world, set_id.x)))
 		many.instance_count = buffer.size() / 12
 		many.buffer = buffer
 		var view := MultiMeshInstance3D.new()
@@ -173,6 +180,21 @@ func _hang(chunk: Dictionary) -> void:
 		if small:
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(view)
+
+
+static func _name_of(world: String, kind: int) -> String:
+	return SHELF_MODELS[kind] if SHELF_MODELS.has(kind) else MODELS[world][kind]
+
+
+# How high the underside of a slab one metre long is at a place seen from its middle, INF where there is no slab.
+static func underside(kind: int, at: Vector2) -> float:
+	var low := INF
+	var faces := _model(KIT % SHELF_MODELS[kind]).get_faces()
+	for k in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(at.x, -1.0, at.y), Vector3.UP, faces[k], faces[k + 1], faces[k + 2])
+		if hit != null:
+			low = minf(low, hit.y)
+	return low
 
 
 # How far a block lying on level floor can stand out of it, for every metre of its length.

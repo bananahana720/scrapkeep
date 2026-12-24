@@ -21,6 +21,7 @@ const CliffMesher := preload("res://tools/cliff_mesher.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const ParkRubble := preload("res://tools/park_rubble.gd")
+const Rubble := preload("res://src/world/park/rubble.gd")
 
 const BAKE_SCHEMA := "scrapkeep-cliff-bake/1"
 const PARK_DIR := "res://src/world/park"
@@ -260,7 +261,7 @@ static func _lay_stones(map_id: String, ground: CliffShape.Ground) -> int:
 		for k in skip.size():
 			if ground.heights[k + k / (CliffShape.SIDE - 1)] < CragShape.SKY_Y:
 				skip[k] = 1
-	var stones := ParkRubble.new(ground, skip, map_id).lay(ParkSpill.rows_of(park))
+	var stones := ParkRubble.new(ground, skip, map_id).lay(ParkSpill.rows_of(park), Rubble.has_stands(park))
 	var file := FileAccess.open_compressed(dir + "/rubble.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return -1
