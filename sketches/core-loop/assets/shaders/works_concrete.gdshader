@@ -8,7 +8,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 //
 // UV      place on the panel, along and up (or along and across a deck)
 // UV2     size of the panel
-// COLOR   r a number of its own, g which scan / 8, b how open to the sky, a 0 plain, 1/8 a deck with paint
+// COLOR   r a number of its own, g which scan / 8 (and SHELL more for the narrow side of a buttress), b how open to
+//         the sky, a 0 plain, 1/8 a deck with paint
 // CUSTOM0 on a deck: along the ramp, across it from the middle, 1, unused
 // CUSTOM1 on a deck: where the kept lane lies, its half width, half the deck's width, unused
 
@@ -30,6 +31,7 @@ uniform vec3 sky_light : source_color = vec3(0.60, 0.57, 0.52);
 uniform float shade_fill = 0.34;
 
 const float LIFT = 1.5;
+const float SHELL = 4.0;
 const float SCAN_LUM = 0.205;
 
 varying flat vec2 size;
@@ -54,12 +56,17 @@ float hash(float n) {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)) {
+	float scan = round(panel.g * 8.0);
+	bool narrow = scan >= SHELL;
+	scan -= narrow ? SHELL : 0.0;
+	// The narrow side of a buttress looks along its wall and so never hides the ball by itself. It opens with the wall,
+	// whose outward way is this face's binormal, and like the wall it has no back to be seen from.
+	if (!IN_SHADOW_PASS && (chase_cut_ridden(VERTEX, narrow ? BINORMAL : NORMAL, VIEW_MATRIX, FRAGCOORD.xy)
+			|| narrow && dot(VERTEX, BINORMAL) > 0.0)) {
 		discard;
 	}
 	vec2 p = UV;
 	float seed = panel.r;
-	float scan = round(panel.g * 8.0);
 	bool deck = panel.a > 0.06;
 	float metres = scan_metres[int(scan)];
 	float pixel = max(length(dFdx(UV)), length(dFdy(UV)));
