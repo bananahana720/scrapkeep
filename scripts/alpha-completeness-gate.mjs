@@ -19,6 +19,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "..");
 export const DEFAULT_PROJECT = path.join(REPO_ROOT, "sketches/core-loop");
 export const SECTIONS = ["spatial", "behavioral", "moss"];
+export const SECTION_PARTS = { behavioral: ["abilities", "mutations", "enemies", "bosses"] };
 
 export const MINIMUM_DOMAIN_COUNTS = {
   spatial: {
@@ -337,7 +338,25 @@ export function scanMossReferences(projectDir = DEFAULT_PROJECT) {
   };
 }
 
-function runGodotSection({ godot, projectDir, section, plant, timeoutSec }) {
+export function mergeSectionParts(results) {
+  const merged = new Map();
+  for (const { section, part, data, elapsed_ms, stderr_lines } of results) {
+    const entry = merged.get(section) ?? { data: {}, meta: { elapsed_ms: 0, stderr_errors: [] } };
+    for (const [key, value] of Object.entries(data)) {
+      if (key !== "plant" && Object.hasOwn(entry.data, key))
+        throw new Error(`${section} part '${part}' reports '${key}' a second time`);
+      entry.data[key] = value;
+    }
+    entry.meta.elapsed_ms = Math.max(entry.meta.elapsed_ms, elapsed_ms);
+    entry.meta.stderr_errors.push(...stderr_lines);
+    if (part) entry.meta.part_elapsed_ms = { ...entry.meta.part_elapsed_ms, [part]: elapsed_ms };
+    merged.set(section, entry);
+  }
+  return merged;
+}
+
+function runGodotSection({ godot, projectDir, section, part, plant, timeoutSec }) {
+  const label = part ? `${section}/${part}` : section;
   return new Promise((resolve, reject) => {
     const stateDir = mkdtempSync(path.join(os.tmpdir(), `scrapkeep-alpha-gate-${section}-`));
     const outFile = path.join(stateDir, `${section}.json`);
@@ -356,6 +375,9 @@ function runGodotSection({ godot, projectDir, section, plant, timeoutSec }) {
       `--only=${section}`,
       `--out=${outFile}`,
     ];
+    if (part) {
+      args.push(`--part=${part}`);
+    }
     if (plant) {
       args.push(`--plant=${plant}`);
     }
@@ -386,20 +408,20 @@ function runGodotSection({ godot, projectDir, section, plant, timeoutSec }) {
       clearTimeout(timer);
       try {
         if (timedOut) {
-          reject(new Error(`Godot ${section} probe timed out after ${timeoutSec}s`));
+          reject(new Error(`Godot ${label} probe timed out after ${timeoutSec}s`));
           return;
         }
-        assertCleanGodotOutput(section, stdout, stderr);
+        assertCleanGodotOutput(label, stdout, stderr);
         if (code !== 0) {
           reject(
-            new Error(`Godot ${section} probe exited with code ${code}\n${stderr.slice(-1500)}`),
+            new Error(`Godot ${label} probe exited with code ${code}\n${stderr.slice(-1500)}`),
           );
           return;
         }
         if (!existsSync(outFile)) {
           reject(
             new Error(
-              `Godot ${section} probe exited 0 but produced no output file\n${stderr.slice(-1000)}`,
+              `Godot ${label} probe exited 0 but produced no output file\n${stderr.slice(-1000)}`,
             ),
           );
           return;
@@ -408,12 +430,13 @@ function runGodotSection({ godot, projectDir, section, plant, timeoutSec }) {
         const secData = parsed?.sections?.[section];
         if (!secData || typeof secData !== "object" || Array.isArray(secData)) {
           reject(
-            new Error(`Godot ${section} probe output is missing valid sections.${section} payload`),
+            new Error(`Godot ${label} probe output is missing valid sections.${section} payload`),
           );
           return;
         }
         resolve({
           section,
+          part,
           elapsed_ms: parsed.elapsed_ms ?? 0,
           data: secData,
           stderr_lines: stderr
@@ -424,9 +447,7 @@ function runGodotSection({ godot, projectDir, section, plant, timeoutSec }) {
         });
       } catch (err) {
         reject(
-          new Error(
-            `Failed reading ${section} probe output: ${err.message}\n${stderr.slice(-1000)}`,
-          ),
+          new Error(`Failed reading ${label} probe output: ${err.message}\n${stderr.slice(-1000)}`),
         );
       } finally {
         rmSync(stateDir, { recursive: true, force: true });
@@ -804,25 +825,25 @@ export async function runGate(opts) {
   const targetSections = opts.only ? [opts.only] : SECTIONS;
 
   const probeResults = await Promise.all(
-    targetSections.map((section) =>
-      runGodotSection({
-        godot,
-        projectDir: opts.project,
-        section,
-        plant: opts.plant,
-        timeoutSec: opts.timeoutSec,
-      }),
+    targetSections.flatMap((section) =>
+      (SECTION_PARTS[section] ?? [""]).map((part) =>
+        runGodotSection({
+          godot,
+          projectDir: opts.project,
+          section,
+          part,
+          plant: opts.plant,
+          timeoutSec: opts.timeoutSec,
+        }),
+      ),
     ),
   );
 
   const sections = {};
   const probeMeta = {};
-  for (const res of probeResults) {
-    sections[res.section] = res.data;
-    probeMeta[res.section] = {
-      elapsed_ms: res.elapsed_ms,
-      stderr_errors: res.stderr_lines,
-    };
+  for (const [section, { data, meta }] of mergeSectionParts(probeResults)) {
+    sections[section] = data;
+    probeMeta[section] = meta;
   }
 
   if (sections.moss) {

@@ -45,34 +45,34 @@ test("godot sketch change triggers godot and node tests", () => {
 
   const hub = classifyAffected(["sketches/core-loop/src/game.gd"]);
   assert.equal(hub.godot, true);
-  assert.equal(hub.godot_shards, 4);
-  assert.equal(hub.godot_matrix, "[1,2,3,4]");
+  assert.equal(hub.godot_shards, 8);
+  assert.equal(hub.godot_matrix, "[1,2,3,4,5,6,7,8]");
 
   const supportHub = classifyAffected(["sketches/core-loop/tests/support/source_scan.gd"]);
   assert.equal(supportHub.godot, true);
-  assert.equal(supportHub.godot_shards, 4);
-  assert.equal(supportHub.godot_matrix, "[1,2,3,4]");
+  assert.equal(supportHub.godot_shards, 8);
+  assert.equal(supportHub.godot_matrix, "[1,2,3,4,5,6,7,8]");
 
   const park = classifyAffected(["sketches/core-loop/assets/park/park_dam/lines.json"]);
   assert.equal(park.godot, true);
-  assert.equal(park.godot_shards, 4);
-  assert.equal(park.godot_matrix, "[1,2,3,4]");
+  assert.equal(park.godot_shards, 8);
+  assert.equal(park.godot_matrix, "[1,2,3,4,5,6,7,8]");
 
   const threeFiles = Array.from({ length: 3 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
   assert.equal(classifyAffected(threeFiles).godot_shards, 1);
   assert.equal(classifyAffected(threeFiles).godot_matrix, "[1]");
 
   const fourFiles = Array.from({ length: 4 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
-  assert.equal(classifyAffected(fourFiles).godot_shards, 2);
-  assert.equal(classifyAffected(fourFiles).godot_matrix, "[1,2]");
+  assert.equal(classifyAffected(fourFiles).godot_shards, 3);
+  assert.equal(classifyAffected(fourFiles).godot_matrix, "[1,2,3]");
 
   const sevenFiles = Array.from({ length: 7 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
-  assert.equal(classifyAffected(sevenFiles).godot_shards, 2);
-  assert.equal(classifyAffected(sevenFiles).godot_matrix, "[1,2]");
+  assert.equal(classifyAffected(sevenFiles).godot_shards, 3);
+  assert.equal(classifyAffected(sevenFiles).godot_matrix, "[1,2,3]");
 
   const eightFiles = Array.from({ length: 8 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
-  assert.equal(classifyAffected(eightFiles).godot_shards, 4);
-  assert.equal(classifyAffected(eightFiles).godot_matrix, "[1,2,3,4]");
+  assert.equal(classifyAffected(eightFiles).godot_shards, 8);
+  assert.equal(classifyAffected(eightFiles).godot_matrix, "[1,2,3,4,5,6,7,8]");
 });
 
 test("sitting-kit, .agents/hooks, ui-audit, and weekly.mjs trigger node and docs surfaces", () => {
@@ -100,8 +100,8 @@ test("CLI --stdin writes github-output and rejects unknown arguments", () => {
     assert.equal(parsed.docs, true);
     assert.equal(Object.hasOwn(parsed, "web"), false);
     assert.match(readFileSync(out, "utf8"), /godot=true/);
-    assert.match(readFileSync(out, "utf8"), /godot_shards=4/);
-    assert.match(readFileSync(out, "utf8"), /godot_matrix=\[1,2,3,4\]/);
+    assert.match(readFileSync(out, "utf8"), /godot_shards=8/);
+    assert.match(readFileSync(out, "utf8"), /godot_matrix=\[1,2,3,4,5,6,7,8\]/);
 
     const bad = spawnSync(process.execPath, [affectedScript, "--bogus"], { encoding: "utf8" });
     assert.equal(bad.status, 2);
@@ -140,4 +140,16 @@ test("composite actions under .github/actions trigger workflow surfaces and sele
     (file) => !listed.some((entry) => file === entry || file.startsWith(`${entry}/`)),
   );
   assert.deepEqual(missing, []);
+});
+
+test("every job of a pull request run fits the 20 jobs a free runner account runs at once", () => {
+  const root = path.resolve(path.dirname(affectedScript), "..", "..");
+  const workflow = readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8");
+  const nodeJob = workflow.match(/\n  node-tests:\n((?:(?: {4}.*)?\n)+?)(?=  \S|$)/)?.[1] ?? "";
+  const nodeShards = JSON.parse(nodeJob.match(/\n {8}shard: (\[[\d, ]+\])/)?.[1] ?? "[]").length;
+  assert.ok(nodeShards > 0, "node-tests must list its shards");
+  const wide = classifyAffected(["sketches/core-loop/src/game.gd", ".github/workflows/ci.yml"]);
+  const jobs = (godotShards) =>
+    ["changes", "lint"].length + Number(wide.docs) + nodeShards + godotShards;
+  assert.ok(jobs(wide.godot_shards) <= 20, `${jobs(wide.godot_shards)} jobs at once`);
 });

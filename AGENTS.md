@@ -1,6 +1,6 @@
 # Scrapkeep
 
-3D physics-rolling roguelite in Godot 4.7.2 + Jolt (`sketches/core-loop/`). Run verification commands to completion in the foreground; get explicit user approval before paid services or deployments.
+3D physics-rolling roguelite in Godot 4.7.2 + Jolt (`sketches/core-loop/`). Run verification commands to completion in the foreground; get explicit user approval before paid services or deployments. On the Linux PC, Godot tests (`sketch:fast` included) share a queue: run them through `~/.local/bin/cpuq --cores 2 --name <name> -- <command>` instead of starting them directly. Lint runs directly.
 
 ## Domain judgment
 
