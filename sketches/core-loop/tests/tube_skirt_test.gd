@@ -81,7 +81,8 @@ func _run() -> void:
 	for tube in _tubes:
 		_bore(tube)
 		await _under(tube, speeds, modes)
-	if only == "":
+	# The named places lie by the third ring tube.
+	if only == "" or only == "ring_tube_3":
 		await _places()
 	for tube in _tubes:
 		tube.free()
