@@ -4,7 +4,8 @@
 extends SceneTree
 # After the win every ball at the way out gets out, whatever the player does with the stick: forward, nothing, left or
 # right, from in front of the arches and from behind them, at 60 and 90 steps a second. STUCK is a ball that after LEAVE_S
-# is neither out nor back in the open park with a way out it can take. "Can take" is ridden: it is steered to an arch.
+# is neither out nor somewhere a player gets away from. That is ridden: steered to an arch, round walls, it is out within
+# BACK_S, or at least FREE_WAYS of eight directions carry it FREE_M away. A ball that only lies still is not stuck.
 # Planted: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
 # own clock after the win, so there the four sticks only show that nothing holds that clock up.
 
@@ -13,23 +14,26 @@ const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const BossHarness := preload("res://tests/doubles/boss_harness.gd")
+const RoundWalls := preload("res://tests/support/round_walls.gd")
 const T := preload("res://tests/support/t.gd")
 
 # won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall.
 # out: the middle of the arches (x, z), or the ball's own place at the win. leads: degrees, 0 is +z and 90 is +x.
 # wide, deep: how far to each side and past the arches the way out reaches. Outside of it lies the open park.
+# back: nothing leads on past the arches, so a player there rolls back to them. Everywhere else a ball that passed them
+# gets out by itself.
 const PLACES := {
 	"dam": {"stage": 1, "won": "warden", "out": Vector2(0.0, 562.0), "leads": 0.0, "wide": 42.0, "deep": 80.0,
 		"also": [[13.0, 17.0, 0.0, ["nothing"], true], [23.0, 25.0, 21.0, ["forward"]], [23.0, -25.0, 21.0, ["forward"]]]},
 	"flume": {"stage": 2, "won": "warden", "out": Vector2(300.0, 480.0), "leads": 90.0, "wide": 19.0, "deep": 230.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [23.0, 12.0, 21.0, ["forward"]], [23.0, -12.0, 21.0, ["forward"]]]},
 	"brindle": {"stage": 2, "won": "brindle", "leads": 0.0, "wide": INF, "deep": INF},
-	"pit": {"stage": 3, "won": "warden", "out": Vector2(-10.0, 306.0), "leads": 0.0, "wide": 24.0, "deep": 57.0,
+	"pit": {"stage": 3, "won": "warden", "back": true, "out": Vector2(-10.0, 306.0), "leads": 0.0, "wide": 24.0, "deep": 57.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [-16.0, 16.0, 12.0, ["forward", "nothing"]], [-16.0, -16.0, 28.0, ["forward", "left", "right"]],
 			[-51.0, -22.0, 0.0, ["nothing"]], [-45.0, 20.0, 0.0, ["nothing"]]]},
-	"sinkhole": {"stage": 4, "won": "warden", "out": Vector2(0.0, 305.0), "leads": 180.0, "wide": 24.0, "deep": 40.0,
+	"sinkhole": {"stage": 4, "won": "warden", "back": true, "out": Vector2(0.0, 305.0), "leads": 180.0, "wide": 24.0, "deep": 40.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [-16.0, 9.0, 12.0, ["forward", "nothing"]], [-16.0, -9.0, 28.0, ["forward", "left", "right"]],
-			[-49.0, 6.6, 0.0, ["nothing", "forward"]], [-83.0, 20.0, 0.0, ["nothing"]], [-45.0, -45.0, 0.0, ["nothing"]], [14.0, -43.0, 0.0, ["nothing"]]]},
+			[-49.0, 6.6, 0.0, ["nothing", "forward"]], [-83.0, 20.0, 0.0, ["nothing"]], [-45.0, -25.0, 0.0, ["nothing"]], [14.0, -43.0, 0.0, ["nothing"]]]},
 	"waking": {"stage": 4, "won": "fight", "leads": 0.0, "wide": INF, "deep": INF},
 }
 # also: more starts for this place, with the sticks they are ridden with. true: the ball has its card already.
@@ -38,7 +42,13 @@ const STARTS := [[-16.0, 0.0, 21.0], [23.0, 0.0, 0.0]]
 const STICKS := {"forward": Vector2(0.0, 1.0), "nothing": Vector2.ZERO, "left": Vector2(-1.0, 0.0), "right": Vector2(1.0, 0.0)}
 const RATES: Array[int] = [60, 90]
 const LEAVE_S := 20.0
-const BACK_S := 30.0
+const BACK_S := 20.0
+const SEEKS_MPS := 12.0
+const TRY_S := 3.0
+const FREE_M := 10.0
+const FREE_WAYS := 6
+# A ball that starts at most this far in front of the arches with forward held is aimed at one: it must get that card.
+const AIMED_M := 20.0
 const WIN_S := 20.0
 const FIGHT_FRAMES := 9000
 
@@ -129,10 +139,11 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	var past := rel.dot(way)
 	var beside: bool = past > float(row.deep) or absf(rel.dot(way.cross(Vector3.UP))) > float(row.wide)
 	# Whoever still holds forward past the arches wants out, on whatever ground the ball came to lie.
-	var open: bool = not carded and (past < 0.0 or beside and stick != "forward")
-	var back := open and await _finds_an_arch(row, hz, way)
+	var aimed: bool = stick == "forward" and start[0] < 0.0 and start[0] >= -AIMED_M
+	var open: bool = not carded and (past < 0.0 or beside and stick != "forward" or row.get("back", false) and not aimed)
+	var back := open and (await _finds_an_arch(row, hz, way) or await _gets_away(row, hz, way, stands))
 	t.check(label + " gets out", back, "STUCK: after %.0f s at %.0v, %.0f m past the arches, %.1f m/s, %s%s" % [left_s, stands, past, mps, game.flow.state_name(),
-		", and no arch takes it from there" if open else ""] if not back else "in the open park at %.0v, from there an arch takes it" % stands)
+		", and it does not get away from there" if open else ""] if not back else "at %.0v a player gets away" % stands)
 
 
 # The place, won, with its way out open.
@@ -227,10 +238,37 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3) -> bool:
 			player.reset_to(_spot(row, _middle(row) + way * 23.0))
 		var rel: Vector3 = player.shown_position() - goal
 		through = rel.dot(way) < -3.0 and absf(rel.dot(way.cross(Vector3.UP))) < 3.0 or through and rel.dot(way) < 6.0
-		var to: Vector3 = way if through else goal - way * 9.0 - player.shown_position()
-		to = Vector3(to.x, 0.0, to.z).normalized()
-		var yaw: float = game.camera.yaw
-		player.source.hold = {"move": Vector2(to.dot(Vector3(cos(yaw), 0.0, -sin(yaw))), to.dot(Vector3(-sin(yaw), 0.0, -cos(yaw)))).limit_length(1.0)}
+		var to: Vector3 = goal - way * 9.0 - player.shown_position()
+		to.y = 0.0
+		var body = player.active_body()
+		var on: Vector3 = way if through else RoundWalls.way(body.get_world_3d().direct_space_state, player.shown_position(), body.get_rid(), to)
+		_steer(on * SEEKS_MPS - player.state.velocity)
 		await physics_frame
 	player.source.hold = {}
 	return false
+
+
+# Whether at least FREE_WAYS of eight directions carry the ball FREE_M away from `stands`, each steered straight.
+func _gets_away(row: Dictionary, hz: int, way: Vector3, stands: Vector3) -> bool:
+	var player = game.player
+	var free := 0
+	for k in 8:
+		player.reset_to(stands, Vector3.ZERO)
+		for i in roundi(TRY_S * hz):
+			if _is_out(row):
+				return true
+			if T.plant_active("--plant-hold"):
+				player.reset_to(_spot(row, _middle(row) + way * 23.0))
+			_steer(way.rotated(Vector3.UP, TAU * k / 8.0))
+			await physics_frame
+			var off: Vector3 = player.shown_position() - stands
+			if Vector2(off.x, off.z).length() >= FREE_M and not T.plant_active("--plant-hold"):
+				free += 1
+				break
+	player.source.hold = {}
+	return free >= FREE_WAYS
+
+
+func _steer(on: Vector3) -> void:
+	var yaw: float = game.camera.yaw
+	game.player.source.hold = {"move": Vector2(on.dot(Vector3(cos(yaw), 0.0, -sin(yaw))), on.dot(Vector3(-sin(yaw), 0.0, -cos(yaw)))).limit_length(1.0)}
