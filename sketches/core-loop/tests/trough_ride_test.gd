@@ -127,6 +127,7 @@ func _shape() -> void:
 	for d in range(ceili(trough.mouth_m), floori(trough.spans[0].x) - 3, 3):
 		steepest = maxf(steepest, (trough.ring(d + 3.0)[Trough.PROFILE / 2].y - trough.ring(d)[Trough.PROFILE / 2].y) / 3.0)
 	t.check("(a) from there the floor climbs less than 1 in 20", steepest < 0.05, "%.3f" % steepest)
+	t.check("(a) no edge up the wall a ball rolls on turns it by more than 5 degrees", _edge_deg(trough, bend) < 5.0, "%.1f" % _edge_deg(trough, bend))
 	t.near("(a) and is at its own height at the first stand", trough.line.at(trough.spans[0].x).distance_to(stand), 0.0, 0.05)
 
 
@@ -137,6 +138,21 @@ func _leaning(trough: Trough, most: bool) -> float:
 		if (absf(trough.lean(d)) > absf(trough.lean(best))) == most:
 			best = d
 	return best
+
+
+# The sharpest edge between two facets of the solid wall that lie side by side here.
+func _edge_deg(trough: Trough, d: float) -> float:
+	var faces := trough.solid(d, d + Trough.STEP_M)
+	var worst := 0.0
+	var before := Vector3.ZERO
+	for i in range(0, faces.size(), 6):
+		var out := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
+		if out.length() < 0.001:
+			continue
+		if before != Vector3.ZERO:
+			worst = maxf(worst, rad_to_deg(before.angle_to(out)))
+		before = out
+	return worst
 
 
 # x: how high the outside wall stands over the floor here, y: the inside one.

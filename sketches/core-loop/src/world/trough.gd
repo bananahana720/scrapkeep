@@ -10,6 +10,9 @@ const STEP_M := 3.0
 const PROFILE := 20
 # Ring step and wall step of the two triangles between four points.
 const CUT: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]
+# The solid wall of a trough that is ridden has this many facets for each drawn one. On the drawn ones alone a fast ball
+# that climbs a bend lost over 1 m/s at an edge.
+const SOLID_CUT := 3
 const LEAN_OVER_M := 15.0
 const LEAN_FULL_RADIUS_M := 90.0
 const MOUTH_FLAT_M := 44.0
@@ -358,19 +361,20 @@ func inner_side() -> int:
 	return 0 if lean(spans[break_span - 1].x) > 0.0 else 1
 
 
-func ring(d: float) -> PackedVector3Array:
+# With `cut` each facet is that many, on the same curve.
+func ring(d: float, cut := 1) -> PackedVector3Array:
 	var arc := arcs(d)
 	var floor_half := lerpf(MOUTH_FLAT_M, flat, _closed(d)) * 0.5
 	var at := line.at(d)
 	var side := line.side(d)
 	var out := PackedVector3Array()
-	for k in PROFILE + 1:
-		var a := _angle(d, k, arc)
+	for k in PROFILE * cut + 1:
+		var a := _angle(d, float(k) / cut, arc)
 		out.append(at + side * (radius * sin(a) + floor_half * clampf(a / 0.12, -1.0, 1.0)) + Vector3.UP * radius * (1.0 - cos(a)))
 	if d < mouth_m + APRON_M and not _apron.is_empty():
 		var sunk := 1.0 - smoothstep(mouth_m, mouth_m + APRON_M, d)
 		for k in out.size():
-			out[k].y += _apron[k] * sunk
+			out[k].y += lerpf(_apron[k / cut], _apron[mini(k / cut + 1, PROFILE)], float(k % cut) / cut) * sunk
 	return out
 
 
@@ -387,8 +391,8 @@ func _skin(d: float) -> PackedVector3Array:
 
 # The points sit at the same angles however high the wall goes, and the ones past its top fall together on the rim.
 # Points that spread and closed with the height made waves in the planks between them.
-func _angle(d: float, k: int, arc: Vector2) -> float:
-	var a := (float(k) / PROFILE * 2.0 - 1.0) * deg_to_rad(lerpf(MOUTH_ARC_DEG, arc_deg, _closed(d)))
+func _angle(d: float, k: float, arc: Vector2) -> float:
+	var a := (k / PROFILE * 2.0 - 1.0) * deg_to_rad(lerpf(MOUTH_ARC_DEG, arc_deg, _closed(d)))
 	return clampf(a, -arc.x, arc.y)
 
 
@@ -469,7 +473,23 @@ func eye_inside(eye: Vector3, ball: Vector3, looks: Vector3, sag: float, tip: fl
 	return eye - line.side(at.x) * signf(at.y) * back.x - Vector3.UP * back.y
 
 
-# {"faces": for collision, "arrays": for drawing}, in the frame of `origin`.
+# The inner face to roll on, finer than the drawn one.
+func solid(from: float, to: float, origin := Transform3D.IDENTITY) -> PackedVector3Array:
+	var count := maxi(1, roundi((to - from) / STEP_M))
+	var inverse := origin.affine_inverse()
+	var out := PackedVector3Array()
+	var last := inverse * ring(from, SOLID_CUT)
+	for i in range(1, count + 1):
+		var next := inverse * ring(lerpf(from, to, float(i) / count), SOLID_CUT)
+		for k in PROFILE * SOLID_CUT:
+			# Past a rim the points of a ring lie on each other.
+			if not (last[k].is_equal_approx(last[k + 1]) and next[k].is_equal_approx(next[k + 1])):
+				out.append_array([last[k], next[k + 1], next[k], last[k], last[k + 1], next[k + 1]])
+		last = next
+	return out
+
+
+# {"faces": for collision, corner for corner the inner face of "arrays", which is for drawing}, in the frame of `origin`.
 func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary:
 	var count := maxi(1, roundi((to - from) / STEP_M))
 	var inverse := origin.affine_inverse()
