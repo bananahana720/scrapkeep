@@ -181,6 +181,9 @@ var _home_doors := {}
 # A pack needs room for its twins, and a crew does not move evenly: arrivals stay so much farther off than the crew's distance.
 const CREW_SPARE_M := 4.0
 const CREW_FASTEST := 40.0
+# A group that starts round a beacon that charges has a crew at work there beside it, so near at the least.
+const CREW_BESIDE_M := 12.0
+var crew_beside_m := CREW_BESIDE_M
 # The crews at work and the great balls: no pack is sent while the ball is near one, and none arrives near one. By id: where it
 # is, where it is when a warning sent now has run out, its distances, and whether the ball counts as near.
 var _crews := {}
@@ -501,9 +504,11 @@ func near_a_crew() -> bool:
 
 
 func _clear_of_crews(spot: Vector2) -> bool:
+	var beside := charging and beacon_crowd.has("start_m") and spot.distance_to(_park_map.beacon) <= beacon_crowd["start_m"].y + PACK_SPREAD * 2.0
 	for id in _crews:
 		var crew: Dictionary = _crews[id]
-		if Geometry2D.get_closest_point_to_segment(spot, crew.at, crew.then).distance_to(spot) < crew.calm_m.in + CREW_SPARE_M:
+		var room: float = crew_beside_m if beside else crew.calm_m.in + CREW_SPARE_M
+		if Geometry2D.get_closest_point_to_segment(spot, crew.at, crew.then).distance_to(spot) < room:
 			return false
 	return true
 
