@@ -2427,16 +2427,16 @@ export const CONTACT_OWNERS = {
     why: "legacy experimental pad overlap loop; sort bodies deterministically before promoting out of experimental",
   },
   "src/movement/ball_rules.gd": {
-    sites: 2,
-    why: "contacts reduced with deterministic _faced_first tie-break; one site only asks whether every contact is without friction",
+    sites: 1,
+    why: "contacts reduced with deterministic _faced_first tie-break",
   },
   "src/movement/player_ball.gd": {
     sites: 1,
     why: "overlapping bodies sorted deterministically with sort_custom before iteration",
   },
   "src/movement/rigid_ball.gd": {
-    sites: 6,
-    why: "contacts sorted deterministically via Contact.meets_first; two sites only ask whether there is any contact; the touch of a large machine sorts its normals",
+    sites: 7,
+    why: "contacts sorted deterministically via Contact.meets_first; two sites only ask whether there is any contact; one takes the highest normal and whether any contact has friction; the touch of a large machine sorts its normals",
   },
   "src/movement/solid_watch.gd": {
     sites: 1,
