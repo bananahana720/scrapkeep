@@ -4,7 +4,8 @@ extends SceneTree
 # The first words of every pilot a new player can choose, in a real start from an empty save: through the menu and
 # the launch take, with a ball that never stops.
 #   - Once they are up they stay for their whole time, though a fight begins 0.3 s later, a Warden is sighted whose
-#     crew has something to say, a message comes in, which then waits, and a warning asks for the screen on every frame.
+#     crew has something to say, messages come in, of which the needed one then waits, and a warning asks for the
+#     screen on every frame. A hull that breaks meanwhile is spoken of within DANGER_WITHIN_S.
 #   - With a fight on from the start they wait for it, and come in the calm after it.
 #   - A save whose first run ended after 5 seconds, or under the first line, hears that line in the next.
 #   - They are said once. Only when a scene that wants everybody quiet took them down do they come again.
@@ -18,6 +19,9 @@ const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const LineRows := preload("res://src/core/line_rows.gd")
+const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
+const MomentWatch := preload("res://src/core/moment_watch.gd")
+const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STEP := 1.0 / 30.0
@@ -30,6 +34,9 @@ const CALM_WITHIN_S := 20.0
 const AGAIN_S := 45.0
 const FRAME_S := 0.05
 const MESSAGE := "A message in the meantime"
+const LESSER := "A lesser message"
+# No warning waits longer than this behind the words.
+const DANGER_WITHIN_S := 8.0
 
 var _t := T.new("opening_line_test")
 var _game
@@ -143,7 +150,9 @@ func _stands(disturbed: bool) -> Array:
 		if disturbed and not _fighting and _clock - from >= FIGHT_AFTER_S:
 			_fight(true)
 			_game.events.warden_sighted.emit(_game.run.stage)
+			_game.hud.toast(LESSER, Palette.SAND, "diamond", 2)
 			_game.hud.toast(MESSAGE)
+			_game.hud.toast(LESSER, Palette.SAND, "diamond", 2)
 		if _fighting:
 			_game.ctx.screen_busy.claim("test:warning", ScreenBusy.Rank.BOSS)
 		await _play_frame()
@@ -163,10 +172,17 @@ func _run() -> void:
 		if _game.pilot_unlocked(_game.flow.classes[i]):
 			pilots[i] = _game.flow.classes[i].display_name
 	await _end()
+	var longest := 0.0
+	for row in LineRows.ROWS:
+		if row.moment == "opening":
+			longest = maxf(longest, MossBubble.HOLD_BASE + MossBubble.HOLD_PER_WORD * row.text.split(" ").size() + MossBubble.FADE)
+	_t.check("the longest first line is gone before a warning or a Warden's name has waited too long",
+		longest < minf(DANGER_WITHIN_S, FlourishPlayer.QUEUE_WAIT), "%.2f s" % longest)
 	_t.eq("a new player can choose these", pilots.values(), ["Sable", "Rivet", "Cannon"])
 	for index in pilots:
 		await _under_attack(index, pilots[index])
 		await _after_the_fight(index, pilots[index])
+		await _hull_breaks(index, pilots[index])
 	await _after_a_scene(pilots.keys()[0])
 	for index in pilots:
 		await _lost_early(index, pilots[index], false)
@@ -205,6 +221,28 @@ func _after_the_fight(index: int, who: String) -> void:
 	if came:
 		var up: Array = await _stands(true)
 		_t.check("%s: and that line stands to the end too" % who, up[0] >= up[1] - FRAME_S, "%.2f s of %.2f" % up)
+	await _end()
+
+
+# The hull breaks just after the line has gone up: the pilot's word on it comes right behind the line.
+func _hull_breaks(index: int, who: String) -> void:
+	await _start(index)
+	var warned: Array[float] = []
+	_game.ctx.lines.director.picked.connect(func(_id: String, moment: String):
+		if moment == "low_health":
+			warned.append(_clock))
+	if await _until_opening(LOST_AFTER_S):
+		while _clock < float(_picked[0].at) + FIGHT_AFTER_S:
+			await _play_frame()
+		var run = _game.run
+		run.hp = run.max_hp * MomentWatch.LOW_HULL * 0.5
+		run.damage(1.0, "test")
+		var from := _clock
+		while warned.is_empty() and _clock < from + 2.0 * DANGER_WITHIN_S:
+			await _play_frame()
+		_t.check("%s: a hull that breaks under the line is spoken of in time" % who,
+			not warned.is_empty() and warned[0] - from <= DANGER_WITHIN_S,
+			"%.1f s after it" % (warned[0] - from) if not warned.is_empty() else "never")
 	await _end()
 
 
