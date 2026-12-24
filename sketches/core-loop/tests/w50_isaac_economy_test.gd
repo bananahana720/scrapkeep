@@ -18,6 +18,7 @@ const RunClock := preload("res://src/build/run_clock.gd")
 const Elements := preload("res://src/build/elements.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+const MagnetSling := preload("res://src/combat/actives/magnet_sling.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -51,6 +52,8 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_player = _game.player
 	_player.source = _source
+	# The Trade Counter contracts deal their parts from the run seed, which is otherwise new in every process.
+	_game.run.run_seed_override = 7
 	_game.flow.press_start()
 	_game.flow.choose_class(1) # Rivet
 	await _sim(6)
@@ -133,7 +136,7 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 	_t.check("ingot doc round-trip restores counts", Fabricators.ingots_from_doc(run, doc) and Fabricators.ingot_count(run, t1) == 1)
 
 	# Bay Tri-Terminal multi-choice shelf.
-	run.add_cogs(500)
+	run.add_cogs(1000) # enough for any tri-terminal part
 	shop.enter()
 	var tri := shop.tri_terminal_offers()
 	_t.check("tri-terminal offers 3 choices while keeping SHELF_SIZE == 3",
@@ -340,6 +343,7 @@ func _check_new_actives() -> void:
 		slag_e.queue_free()
 
 	# Test magnet_sling: cluster-pull anchor buoy pulls enemies inward before item_proc snap.
+	rack.reset() # the slag pool must not be what hurts the cluster
 	var drop := func(dx: float, dz: float) -> Vector3:
 		return _game.ctx.terrain.drop_point(ball_at.x + dx, ball_at.z + dz, 1.0)
 	var mag_a = _combat.spawn_enemy("chaser", drop.call(0.0, -7.0))
@@ -352,7 +356,7 @@ func _check_new_actives() -> void:
 	var dist_before: float = mag_a.global_position.distance_to(mag_b.global_position)
 	rack.rack("magnet_sling", true)
 	var mag_press: String = rack.press()
-	await _sim(45)
+	await _sim(ceili(MagnetSling.PULL_SECONDS * Engine.physics_ticks_per_second) + 2)
 	var dist_after: float = mag_a.global_position.distance_to(mag_b.global_position)
 	_t.check("magnet_sling pulls cluster inward before snapping for item_proc damage (spares far enemy)",
 		mag_press == "" and dist_after < dist_before - 1.0 and mag_a.hp < 500.0 and mag_b.hp < 500.0 and is_equal_approx(mag_far.hp, 500.0),
@@ -464,6 +468,21 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	var good_bid := TradePockets.bid_salvage_auction(run, 100)
 	_t.check("Salvage Auction spends bid and grants part",
 		bool(good_bid["ok"]) and run.cogs == cogs_auc_pre - 100 and run.parts.size() == parts_pre + 1 and Parts.def(String(good_bid["part_id"])) != null)
+
+	# A won part that completes an evolution also grants the evolved part.
+	var rng := RandomNumberGenerator.new()
+	var won := ""
+	for s in 400:
+		run.parts.clear()
+		run.trade_contracts = {}
+		run.add_part("barbed_reel", "test")
+		run.add_cogs(100)
+		rng.seed = s
+		won = String(TradePockets.bid_salvage_auction(run, 100, rng).get("part_id", ""))
+		if won == "slag_furnace":
+			break
+	_t.check("Salvage Auction part that completes an evolution brings the evolved part and nothing else",
+		won == "slag_furnace" and run.parts == ["barbed_reel", "slag_furnace", "furnace_core"], str(run.parts))
 
 
 # ---- 6. 4th SPIL-9 Companion Family (SALVAGE_MAGNET) ----------------------------------

@@ -59,6 +59,8 @@ var _dark := false
 var _fine_lines := false
 var _ground_strike := false
 var _crowd_warning := false
+# The ball's own strike: a thin ring on the ground, never a filled or standing mark.
+var _own := false
 var _fill_tint := Color(-1.0, -1.0, -1.0, -1.0)
 var _bound := AABB()
 var _bound_centre := Vector3.ZERO
@@ -72,6 +74,22 @@ static func ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_
 		tint := Palette.HAZARD, ground_strike := false) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
 	node._ground_strike = ground_strike
+	node.type = threat_type
+	node.color = tint
+	node.shape = Shape.RING
+	node.terrain = terrain_ref
+	node.radius = ring_radius
+	node.reach_up = reach
+	node.center = Vector3(at.x, ground_under(terrain_ref, at), at.z)
+	parent.add_child(node)
+	node._build()
+	return node
+
+
+static func own_ring(parent: Node, terrain_ref, at: Vector3, ring_radius: float, reach: float, tint: Color,
+		threat_type := Threat.Type.INSTANT) -> Node3D:
+	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	node._own = true
 	node.type = threat_type
 	node.color = tint
 	node.shape = Shape.RING
@@ -334,6 +352,9 @@ func descriptor() -> Dictionary:
 		d["tall"] = true
 	if _lamplit:
 		d["lamplit"] = true
+	if _own:
+		d["outline_only"] = true
+		d["own"] = true
 	match shape:
 		Shape.RING:
 			d["form"] = "radial"
@@ -506,7 +527,12 @@ func _build() -> void:
 
 # What the mesh painter still draws: all of a mark in the air, only what stands up from a floor one.
 func _meshed(marks: Array) -> Array:
-	return marks if _light == null else GroundLight.standing(marks)
+	if _light == null:
+		return marks
+	if _own:
+		# Nothing but the thin line a sent-back shell flies along.
+		return marks.filter(func(m: Dictionary) -> bool: return m["role"] in ["trace", "trace_under"])
+	return GroundLight.standing(marks)
 
 
 func _shine() -> void:
