@@ -50,6 +50,8 @@ func _run() -> void:
 func _route(game, hz: int, stage: int, needs: Array, first: int) -> void:
 	var tag := "%d Hz %d %s first " % [hz, stage, needs[first]]
 	game.flow.enter_stage(stage, Vector3.ZERO, first == 1)
+	# The job alone. How it takes turns with what the park shows first is park_lead_test's.
+	game.world.park_lead.begin("", {})
 	game.player.set_frozen(true)
 	for frame in 3:
 		await physics_frame

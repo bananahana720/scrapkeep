@@ -87,6 +87,7 @@ var _held := false
 var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
 var _lead_at := Vector3.INF
+var _leads_alone := false
 var _seen_s := 0.0
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
@@ -1405,9 +1406,15 @@ func way_stop() -> Vector3:
 	return _stop_at
 
 
-# The lamp shows this place before the Warden. INF gives it back.
-func lead_to(at: Vector3) -> void:
+# The lamp shows this place before the Warden. INF gives it back. `alone`: a job of two parts keeps its own marks to
+# itself meanwhile.
+func lead_to(at: Vector3, alone := false) -> void:
 	_lead_at = at
+	_leads_alone = alone
+
+
+func leads_alone() -> bool:
+	return _leads_alone
 
 
 func _show_stop() -> void:

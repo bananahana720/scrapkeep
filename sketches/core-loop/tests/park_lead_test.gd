@@ -3,6 +3,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const LoreRows := preload("res://src/core/lore_rows.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -17,6 +18,7 @@ const T := preload("res://tests/support/t.gd")
 #
 # PLANT --plant-no-lead -> [park_pit: the lamp shows the park first]
 # PLANT --plant-short-reach -> [park_islands: from the guard the lamp goes straight to the outpost]
+# PLANT --plant-two-leaders -> [an untouched job of two parts leaves the lamp alone]
 # PLANT --plant-back-wall -> [park_flume: no cache shows the road its back]
 
 const ARRIVES_S := 2.0
@@ -65,6 +67,7 @@ func _go() -> void:
 		if not handed_over and _game.world.park_lead.leading().get("site") != null and not _game.flow.way_stop().is_finite():
 			handed_over = true
 			await _handing_over()
+	await _two_parts()
 	_t.check("one park begins with a site on an open road", handed_over)
 	_game.queue_free()
 	quit(_t.verdict())
@@ -90,6 +93,68 @@ func _guard_first(map_id: String) -> void:
 	_game.world.guards()[0].state = PartGuard.TAKEN
 	await _hold(lead.at + Vector3.UP * 30.0, 0.3)
 	_t.eq(map_id + ": from the guard the lamp goes straight to the outpost", _game.world.park_lead.leading().get("kind", ""), "enemy_camp")
+
+
+# A job of two parts, wherever the draw has one. Untouched it has no marks; half done it leads, and the goal line and
+# the lamp name its other half; whole, the park's next thing or the Warden follows.
+func _two_parts() -> void:
+	var seen := 0
+	for stage in range(1, ParkDefs.COUNT + 1):
+		var map_id := String(ParkDefs.of(stage).get("map", ""))
+		for draw in 2:
+			var needs: Array = LockRows.job(map_id, draw).get("needs", [])
+			if needs.size() != 2 or LockRows.park_first(map_id).is_empty():
+				continue
+			seen += 1
+			_game.run.run_seed_override = draw
+			_game.run.run_seed = draw
+			_game.flow.enter_stage(stage, Vector3.ZERO, false)
+			await _two_parts_in(map_id + " ", needs)
+	_t.check("a park has a job of two parts", seen > 0)
+
+
+func _two_parts_in(tag: String, needs: Array) -> void:
+	var gate = _game.world.locks
+	await _hold(_game.player.shown_position(), ARRIVES_S)
+	if T.plant_active("--plant-two-leaders"):
+		_game.flow.lead_to(_game.flow.goal_stop(), false)
+	_t.check(tag + "has both parts open", gate.open_part().get("step", 0) == 1)
+	_t.eq("an untouched job of two parts leaves the lamp alone", _job_marks().size(), 0)
+	_one_place(tag + "untouched: ")
+	var first: Dictionary = gate.open_part()
+	for site in _game.world.activities.sites:
+		if site.id == first.kind:
+			site.done = true
+	_game.events.activity_done.emit(first.kind, first.at)
+	await _hold(_game.player.shown_position(), 0.3)
+	var second: Dictionary = gate.open_part()
+	_t.eq(tag + "half done, its other half is left", [second.get("kind"), second.get("step")], [needs[1], 2])
+	_t.check(tag + "the lamp stands on it, or on the stop before it", _lamp().is_equal_approx(second.at) or _lamp().is_equal_approx(_game.flow.way_stop()), str(_lamp()))
+	_t.eq(tag + "its own mark is back", _job_marks().size(), 1)
+	_t.check(tag + "the crew's word about it is due", not LoreRows.job_handoff(first.kind, second).is_empty())
+	_one_place(tag + "half done: ")
+	_game.events.activity_done.emit(second.kind, second.at)
+	for site in _game.world.activities.sites:
+		if site.id == second.kind:
+			site.done = true
+	await _hold(_game.player.shown_position(), 0.3)
+	_t.check(tag + "whole, it leads no more", _job_marks().is_empty() and String(_game.world.park_lead.leading().get("key", "")) != "part:" + String(second.kind))
+	_one_place(tag + "whole: ")
+
+
+func _job_marks() -> Array:
+	return _game.hud.edge_markers.targets().filter(func(target): return target.has("job_step"))
+
+
+# The lamp and the goal line name the same place.
+func _one_place(tag: String) -> void:
+	var lead: Dictionary = _game.world.park_lead.leading()
+	var reading: Dictionary = _game.hud.objective_reading()
+	var same: bool = reading.id != "park_first" if lead.is_empty() else reading.id == "park_first" and reading.words == Objectives.lead_words(lead.kind)
+	var lamp := _lamp()
+	var on_it: bool = not _game.flow.goal_stop().is_finite() or lamp.is_equal_approx(_game.flow.way_stop()) if lead.is_empty() \
+		else lamp.is_equal_approx(lead.at) or lamp.is_equal_approx(_game.flow.way_stop())
+	_t.check(tag + "the lamp and the goal line name one place", same and on_it, "%s, %s, lamp %s" % [lead, reading.words, lamp])
 
 
 # Where the lamp on the screen stands: the one mark of the goal.

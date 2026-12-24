@@ -16,6 +16,8 @@ const FRONT_M := 15.0
 var ctx
 var _choice: ParkFirst
 var _graph
+# The second part of a job of two, once the first is done. It leads until it is done, and the choice waits.
+var _part := {}
 
 
 func setup(ctx_ref) -> void:
@@ -27,38 +29,41 @@ func setup(ctx_ref) -> void:
 # {"kind", "at", "site"} of the thing the lamp shows before the Warden, or {} when the Warden has it.
 # `site` is null for what is no activity.
 func leading() -> Dictionary:
-	return _choice.leading() if _choice != null and _asks() else {}
+	if _choice == null or not _asks():
+		return {}
+	return _part if not _part.is_empty() else _choice.leading()
 
 
 func _on_stage_entered(stage: int, _retry := false) -> void:
-	ctx.flow.lead_to(Vector3.INF)
 	var map_id := String(ctx.stages.of(stage).get("map", ""))
 	begin(map_id, LockRows.park_first(map_id))
 
 
 # A stay in this park under these limits.
 func begin(map_id: String, row: Dictionary) -> void:
-	_choice = null
-	if row.is_empty():
-		return
-	_graph = Activities.shared_graph(Activities.graph_path(map_id))
-	if _graph != null:
-		_choice = ParkFirst.new(row)
+	_graph = Activities.shared_graph(Activities.graph_path(map_id)) if not row.is_empty() else null
+	_choice = ParkFirst.new(row) if _graph != null else null
+	_part = {}
+	ctx.flow.lead_to(Vector3.INF, _choice != null)
 
 
 func _physics_process(delta: float) -> void:
 	if _choice == null or not _choice.due(delta):
 		return
+	_part = {}
 	if not _asks():
-		ctx.flow.lead_to(Vector3.INF)
+		ctx.flow.lead_to(Vector3.INF, true)
 		return
 	var ball: Vector3 = ctx.player.shown_position()
+	var warden_m: float = ball.distance_to(ctx.flow.warden.global_position)
 	var left: float = _graph.d_landmark(_ground(ball))
-	if is_finite(left):
-		var warden: Vector3 = ctx.flow.warden.global_position
+	var part: Dictionary = ctx.flow.gate.second_part() if ctx.flow.gate != null else {}
+	if not part.is_empty() and not _choice.meet(warden_m):
+		_part = {"kind": part.kind, "key": "part:" + part.kind, "at": part.at, "site": null, "left": _graph.d_landmark(_ground(part.at))}
+	elif is_finite(left):
 		_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "left": left,
-			"warden_m": ball.distance_to(warden), "fight": _fight_on()}, offers())
-	ctx.flow.lead_to(_aim())
+			"warden_m": warden_m, "fight": _fight_on()}, offers())
+	ctx.flow.lead_to(_aim(), _part.is_empty())
 
 
 # Whether there is a Warden to show something before, in a park that stands complete.
@@ -75,7 +80,7 @@ func _fight_on() -> bool:
 
 # Where rock stands in between, the park's own stop on the way comes first.
 func _aim() -> Vector3:
-	var lead := _choice.leading()
+	var lead := leading()
 	if lead.is_empty():
 		return Vector3.INF
 	var stop: Vector3 = ctx.flow.way_stop()

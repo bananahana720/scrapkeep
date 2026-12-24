@@ -27,6 +27,7 @@ var _shown := 0
 var _passed := 0
 var _gone := {}
 var _over := false
+var _met := false
 var _wait_s := 0.0
 
 
@@ -53,14 +54,21 @@ func is_over() -> bool:
 	return _over
 
 
+# Whether the ball has been near the Warden in this stay, now included. That ends it.
+func meet(warden_m: float) -> bool:
+	if warden_m < _row.warden_m:
+		_met = true
+		_over = true
+		_held = {}
+	return _met
+
+
 # `ball`: at, velocity, left (metres along the road to the Warden), warden_m (as the crow flies), fight.
 # Each offer: key, at, road (metres from the ball), left, warden_m, and whatever else its owner wants back.
 func look(ball: Dictionary, offers: Array) -> void:
 	if _over:
 		return
-	if ball.warden_m < _row.warden_m:
-		_held = {}
-		_over = true
+	if meet(ball.warden_m):
 		return
 	if ball.fight:
 		return
