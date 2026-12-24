@@ -5,6 +5,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const Habits := preload("res://src/combat/habits.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -73,6 +74,7 @@ func setup(ctx_ref, combat_ref) -> void:
 	holds.setup(ctx)
 	habits.bind(ctx.events)
 	ctx.events.run_started.connect(func(_class_id: String): reset_run())
+	ctx.events.stage_entered.connect(_habits_enter)
 	ctx.events.stage_entered.connect(_warm_scripts.unbind(2))
 	ctx.events.enemy_pinned.connect(_on_pinned)
 
@@ -85,6 +87,20 @@ func reset_run() -> void:
 	mind_memory.clear()
 	packs.clear()
 	last_pack = {}
+
+
+# A new try after a fall meets machines that know nothing.
+func _habits_enter(stage: int, retry: bool) -> void:
+	if retry:
+		habits.forget()
+	habits.enter(ctx.stages.world_of(stage), ctx.stages.local(stage))
+
+
+# A machine of a pack has fallen, to this source or else to the blow it is just taking. A hook counts while its chain
+# runs, and where it brought the ball in.
+func note_fall(enemy: Node3D, source: String, hooked_in: bool) -> void:
+	var by := source if source != "" else String(ImpactLook.current(enemy).get("kind", ""))
+	habits.fell(int(enemy.get_meta("pack_seq", -1)), by, hooked_in or ctx.player.chain.active())
 
 
 func makes(kind: String) -> bool:

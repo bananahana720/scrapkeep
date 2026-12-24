@@ -121,7 +121,7 @@ static func strike(enemy: Node3D, hit: Dictionary, player, plating: float, hot: 
 	var beat: Dictionary = CONTACT[impact.stop if through else "none"]
 	var weight := EventKinds.weigh("enemy_struck", {"kind": key, "damage": float(result.get("dealt", hit.force)),
 		"crit": crit, "strength": 1.0}) if impact.stop == "heavy" else {}
-	return {"at": point, "impact": impact, "beat": beat, "weight": weight, "plating": plating, "crit": crit, "split": split,
+	return {"kind": kind, "at": point, "impact": impact, "beat": beat, "weight": weight, "plating": plating, "crit": crit, "split": split,
 		"element": element, "finish": FINISH[finish], "through": through}
 
 

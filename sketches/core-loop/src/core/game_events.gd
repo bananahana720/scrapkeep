@@ -97,6 +97,8 @@ signal pack_offshift(kind: String, at: Vector3)
 # A pack at its nest has come into earshot, and each time its little scene lands.
 signal pack_idle(kind: String, at: Vector3)
 signal pack_work(kind: String, at: Vector3)
+# How far the machines are with the pilot's favourite act, in which park of this world. Step 0: forgotten.
+signal habit_stepped(habit: String, step: int, park: int)
 signal enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float)
 # The first touch of the ground after it hung in the air, at its feet.
 signal enemy_fell(at: Vector3, speed: float)

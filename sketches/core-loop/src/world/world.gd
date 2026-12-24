@@ -38,6 +38,7 @@ const Activities := preload("res://src/world/activities.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
+const GreasedPosts := preload("res://src/world/greased_posts.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
 const BlastRows := preload("res://src/world/blast_rows.gd")
 const TickWatch := preload("res://src/world/tick_watch.gd")
@@ -141,6 +142,7 @@ var activities
 var survey_posts: Node3D
 var goal_mast: Node3D
 var bowl_approach: Node3D
+var greased_posts: GreasedPosts
 var beat_watch: BeatWatch
 var tick_watch: TickWatch
 var rescue
@@ -297,6 +299,9 @@ func setup(ctx_ref, staged := false) -> void:
 	bowl_approach = BowlApproach.new()
 	ctx.root.add_child(bowl_approach)
 	bowl_approach.setup(ctx)
+	greased_posts = GreasedPosts.new()
+	ctx.root.add_child(greased_posts)
+	greased_posts.setup(ctx)
 	beat_watch = BeatWatch.new()
 	ctx.root.add_child(beat_watch)
 	beat_watch.setup(ctx)
@@ -414,6 +419,7 @@ func _build_trail(stage: int, _retry: bool) -> void:
 		planned = BowlApproach.plan_for(terrain.map_for(stage), terrain.height, terrain.park_rows(stage))
 	survey_posts.build(stage, BowlApproach.taken(planned) if not planned.is_empty() else [])
 	bowl_approach.build(stage, planned)
+	greased_posts.build(terrain.map_for(stage), terrain.park_rows(stage))
 
 
 func preparing_machines(stage: int) -> bool:

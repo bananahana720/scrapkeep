@@ -947,6 +947,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			source = "hazard"
 		if source != "fuse":
 			ctx.run.kill_tags = _kill_tags(enemy, affix_id)
+			if source != "hazard":
+				fleet.note_fall(enemy, source, ctx.run.kill_tags.jackpot)
 			ctx.run.record_kill(kind, where, scrap, source)
 			if source != "hazard" and ctx.flow != null and ctx.flow.in_stage() and consumables.live_drop_count() < 8:
 				consumables.try_drop_for_counter_kill(kind, where)
