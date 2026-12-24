@@ -320,7 +320,6 @@ static func worker_builds() -> bool:
 
 
 static var threaded_in_bot_runs := false
-static var _registered_fields: Array = []
 # A stage reuses its sampled hills, with independent resources for each world.
 static var _ground_templates := {}
 var _owner_key := ""
@@ -328,7 +327,6 @@ var _owner_key := ""
 
 static func reset_for_tests() -> void:
 	threaded_in_bot_runs = false
-	_registered_fields.clear()
 	_ground_templates.clear()
 
 
@@ -1177,7 +1175,6 @@ func register_with_field(field) -> void:
 		return
 	var owner := _field_owner_key(field)
 	field.register_dynamic_material("water", owner, Callable(self, "_water_material_at"))
-	_registered_fields.append(weakref(field))
 
 
 func unregister_field(field) -> void:
