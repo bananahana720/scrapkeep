@@ -55,15 +55,7 @@ func _run() -> void:
 			places = [arg.trim_prefix("--place=")]
 		elif arg.begins_with("--rate="):
 			rates.assign([int(arg.trim_prefix("--rate="))])
-	game = Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	game.ctx.calm = true
-	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(1)
-	game.events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
+	_begin()
 	for place: String in places:
 		if not t.check(place + " has a row", PLACES.has(place)):
 			continue
@@ -76,8 +68,24 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+func _begin() -> void:
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	game.ctx.calm = true
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(1)
+	game.events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
+
+
 func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	var row: Dictionary = PLACES[place]
+	# The last boss ends the run, so the next ride needs a new one.
+	if game.run.over:
+		game.free()
+		_begin()
 	var player = game.player
 	var carded: bool = start.size() > 4 and start[4]
 	var label := "%s %d Hz from %.0f past, %.0f aside, %.0f m/s%s, %s" % [place, hz, start[0], start[1], start[2], ", with its card" if carded else "", stick]
@@ -95,7 +103,7 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	var ticks := 0
 	while not _is_out(row) and ticks < LEAVE_S * hz:
 		player.source.hold = {"move": STICKS[stick]} if STICKS[stick] != Vector2.ZERO else {}
-		if T.plant_active("--plant-hold") and ticks > hz:
+		if T.plant_active("--plant-hold"):
 			player.reset_to(_spot(row, middle + way * 23.0))
 		await physics_frame
 		ticks += 1
@@ -190,7 +198,8 @@ func _is_out(row: Dictionary) -> bool:
 	var flow = game.flow
 	if row.won == "warden":
 		return game.run.stage != row.stage or not flow.state in [flow.GATES, flow.LAUNCH]
-	return not flow.state in [flow.BOSS, flow.VICTORY]
+	# After the last boss the hall is gone before the state changes: the closing story runs first.
+	return game.run.over and flow.run_won or not flow.state in [flow.BOSS, flow.VICTORY]
 
 
 # A player who looks for the way out: to a spot in front of the nearest arch, then through it.
@@ -207,6 +216,8 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3) -> bool:
 		if _is_out(row) or not game.flow.state == game.flow.GATES:
 			player.source.hold = {}
 			return true
+		if T.plant_active("--plant-hold"):
+			player.reset_to(_spot(row, _middle(row) + way * 23.0))
 		var rel: Vector3 = player.shown_position() - goal
 		through = rel.dot(way) < -3.0 and absf(rel.dot(way.cross(Vector3.UP))) < 3.0 or through and rel.dot(way) < 6.0
 		var to: Vector3 = way if through else goal - way * 9.0 - player.shown_position()
