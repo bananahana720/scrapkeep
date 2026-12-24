@@ -6,6 +6,7 @@ extends SceneTree
 # PLANT --plant-rolls-in -> [a cart that gets away straight at the third bottle tips before it]
 # PLANT --plant-no-strip -> [below_the_steps: no cart and no coal in front of a bottle's door, 60 Hz]
 # PLANT --plant-moved-bottle -> [each bottle stands in its own free place]
+# PLANT --plant-works-on -> [machines fight near by: the cart stands and all four are behind it, 60 Hz]
 # PLANT --plant-late-pots -> [no pot comes down beside or behind a ball that rolls past, 25 m/s]
 
 const T := preload("res://tests/support/t.gd")
@@ -76,6 +77,7 @@ func _initialize() -> void:
 		_check_from_above(rate)
 		_check_pusher(rate)
 		_check_view(rate)
+		_check_watch(rate)
 	_check_place()
 	_check_bottles()
 	quit(_t.verdict())
@@ -302,6 +304,51 @@ func _check_pusher(rate: int) -> void:
 	_t.check("one of them goes over and the cart gets away, %d Hz" % rate, told.over >= 1 and told.ran > 0.0, "%d over" % told.over)
 	crew.works.free()
 	crew.free()
+
+
+# Machines that fight beside them, on either side of the line: they stop work and stand behind the cart, a ball still comes
+# first, and afterwards they go on.
+func _check_watch(rate: int) -> void:
+	var dt := 1.0 / rate
+	var stood := true
+	var behind := true
+	var braced := true
+	var again := true
+	for side: float in [-1.0, 1.0]:
+		var ball := Ball.new()
+		var crew := _crew(ball, 4)
+		ball.at = Vector3(0, 1, 400)
+		var fight := Vector3(25.0 * side, 0.0, 0.0)
+		for i in 4 * rate:
+			if not T.plant_active("--plant-works-on"):
+				crew.mind(fight)
+			crew.step(dt)
+		var at := crew.cart_at
+		var most := 0.0
+		for i in 2 * rate:
+			if not T.plant_active("--plant-works-on"):
+				# It goes to and fro there.
+				crew.mind(fight + Vector3(0, 0, 3.0 * sin(TAU * i * dt)))
+			crew.step(dt)
+			most = maxf(most, crew.cart_at.distance_to(at))
+		stood = stood and most < 0.01
+		for one in crew.folk:
+			behind = behind and one.at.distance_to(fight) > crew.cart_at.distance_to(fight) + 1.5
+		ball.at = crew.cart_at + Vector3(0, 1, 30)
+		ball.state.velocity = Vector3(0, 0, -20)
+		crew.mind(fight)
+		crew.step(dt)
+		braced = braced and crew.state == Stokers.BRACE
+		ball.at = Vector3(0, 1, 400)
+		ball.state.velocity = Vector3.ZERO
+		for i in roundi((crew.row.watch.stay_s + 3.0) * rate):
+			crew.step(dt)
+		again = again and crew.state == Stokers.WORK and crew.cart_at.distance_to(at) > 1.0
+		crew.works.free()
+		crew.free()
+	_t.check("machines fight near by: the cart stands and all four are behind it, %d Hz" % rate, stood and behind, "stands %s, behind %s" % [stood, behind])
+	_t.check("a ball that comes at them counts before the fight, %d Hz" % rate, braced)
+	_t.check("when it is over they go on with their work, %d Hz" % rate, again)
 
 
 # From the ball back to where the camera hangs lies nothing of theirs, once the ball is through.

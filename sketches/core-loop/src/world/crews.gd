@@ -15,6 +15,8 @@ const GrooveRound := preload("res://src/world/groove_round.gd")
 const BIG_FIGHTS := ["beacon", "gates"]
 # So near to the skin of a great ball a machine is hit.
 const REACH_M := 1.4
+# How often the crews look for machines near them.
+const LOOK_EVERY_S := 0.2
 
 # A great ball threw the player off its way, or its line let go of them. Whoever owns the ball applies it.
 signal thrown(push: Vector3, hurts: float)
@@ -23,6 +25,9 @@ var crews: Array[Stokers] = []
 var carts: Array[CartBody] = []
 # One per great ball: "stone", the "crew" that brushes its groove, and the "roads" it rolls over.
 var rounds: Array[Dictionary] = []
+# Whether the state the run is in is one of BIG_FIGHTS. Then a crew minds the machines near it.
+var big_fight := false
+var _look_in := 0.0
 
 
 # `works` is the stage's heat_works.gd: what they set alight burns there.
@@ -66,15 +71,38 @@ func roll(ball, ids: Array, height: Callable, seed_value: int) -> void:
 		rounds.append({"stone": stone, "crew": crew, "roads": roads, "calm_m": row.calm_m, "runs_over": row.runs_over, "struck": {}})
 
 
-# Where every crew and every great ball is now, over the ground, and how far off packs stay from it.
+# Where every crew and every great ball is now, over the ground, and how far off packs stay from it. A crew with a cart also has
+# the "line" the cart goes on and where each of its "folk" is.
 func whereabouts() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for i in crews.size():
-		out.append(_whereabouts("crew %d" % i, to_global(crews[i].cart_at), crews[i].row.calm_m))
+		var row := _whereabouts("crew %d" % i, to_global(crews[i].cart_at), crews[i].row.calm_m)
+		row.line = crews[i].line().map(_over_ground)
+		row.folk = crews[i].folk.map(func(one: Dictionary) -> Vector2: return _over_ground(one.at))
+		out.append(row)
 	for i in rounds.size():
 		out.append(_whereabouts("sweepers %d" % i, to_global(rounds[i].crew.body_at(1)), rounds[i].crew.row.calm_m))
 		out.append(_whereabouts("great ball %d" % i, rounds[i].stone.centre(), rounds[i].calm_m))
 	return out
+
+
+func _over_ground(at: Vector3) -> Vector2:
+	var there := to_global(at)
+	return Vector2(there.x, there.z)
+
+
+# The middle of the machines near a crew, in its own metres. INF when there are none.
+func _fight_near(crew: Stokers) -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for machine in get_tree().get_nodes_in_group("enemy"):
+		if not machine is Node3D:
+			continue
+		var at := crew.to_local(machine.global_position)
+		if Vector2(at.x - crew.cart_at.x, at.z - crew.cart_at.z).length() < crew.row.watch.near_m:
+			sum += at
+			n += 1
+	return sum / n if n > 0 else Vector3.INF
 
 
 static func _whereabouts(id: String, at: Vector3, calm_m: Dictionary) -> Dictionary:
@@ -111,6 +139,13 @@ static func _on_ground(at: Vector2, height: Callable) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	_look_in -= delta
+	if big_fight and _look_in <= 0.0:
+		_look_in = LOOK_EVERY_S
+		for crew in crews:
+			var there := _fight_near(crew)
+			if there.is_finite():
+				crew.mind(there)
 	for i in crews.size():
 		crews[i].step(delta)
 		carts[i].carry(delta, crews[i].cart_at, crews[i].cart_way)

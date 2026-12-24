@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-whole-map -> [packs come to a ball beside its round]
 # PLANT --plant-no-distance -> [none is sent while something of it is near, and none arrives near it]
 # PLANT --plant-quiet-beacon -> [0: in the big fight packs come to a ball near a crew, and arrive no nearer to the crew]
+# PLANT --plant-deaf -> [0: the crew minds a machine near it while the beacon charges, and only then]
 # PLANT --plant-soft-ball -> [the great ball throws whoever stands on the road, and it hurts]
 
 const T := preload("res://tests/support/t.gd")
@@ -181,6 +182,28 @@ func _check_standing(row: Dictionary, host: Crews) -> void:
 		var fight := _watch(row, host, spot + away * 20.0, WATCHED_S, Vector2.ZERO, null, not T.plant_active("--plant-quiet-beacon"))
 		_t.check("%d: in the big fight packs come to a ball near a crew, and arrive no nearer to the crew" % i, alone > 0 and fight.came.size() >= alone * 0.7 and fight.off_m >= calm.in, "%d came, %d with no crew there, nearest %.1f m" % [fight.came.size(), alone, fight.off_m])
 		_at_work = true
+	_check_minds(host)
+
+
+# A machine beside a crew: nobody minds it on an ordinary day, in the big fight they do, and one far off never.
+func _check_minds(host: Crews) -> void:
+	var machine := Node3D.new()
+	root.add_child(machine)
+	machine.add_to_group("enemy")
+	for i in host.crews.size():
+		var crew: Stokers = host.crews[i]
+		var told := []
+		for big: bool in [false, true]:
+			for off: float in [crew.row.watch.near_m * 0.6, crew.row.watch.near_m * 2.0]:
+				crew.reset()
+				host.big_fight = big and not T.plant_active("--plant-deaf")
+				machine.global_position = crew.to_global(crew.cart_at) + Vector3(off, 0, 0)
+				for _tick in A_SECOND:
+					host._physics_process(DT)
+				told.append(crew.state == Stokers.WATCH)
+		_t.check("%d: the crew minds a machine near it while the beacon charges, and only then" % i, told == [false, false, true, false], str(told))
+	host.big_fight = false
+	machine.free()
 
 
 # A great ball and its crew: they are where they are now, not all over their round.

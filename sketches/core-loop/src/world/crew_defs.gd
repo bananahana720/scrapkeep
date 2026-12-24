@@ -86,6 +86,8 @@ const STOKERS := {
 	"sees_s": 1.7,
 	"sees_wide": 4.5,
 	"stay_s": 0.8,
+	# Machines that fight nearer than this while the beacon charges: they stop the cart, get behind it and watch.
+	"watch": {"near_m": 45.0, "stay_s": 2.5, "turn_dps": 60.0, "turn_from_deg": 25.0},
 	# A cart that has pushed somebody aside where the ground falls this much gets away from them. It runs down until it tips.
 	"runaway": {"falls": 0.04, "gains": 7.0, "most": 17.0, "for_s": 2.6, "turn_dps": 50.0, "weaves": 0.45, "weave_s": 0.8,
 		# A ball that comes from above slower than "slower_than" does not find them behind the cart: it slips out of their hands
