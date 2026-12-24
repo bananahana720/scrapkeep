@@ -264,8 +264,8 @@ func _open_river(delta: float) -> void:
 	if _elapsed >= BREAKTHROUGH and is_instance_valid(_water):
 		_water.visible = true
 		_surface.set_shader_parameter("front", (_elapsed - BREAKTHROUGH) * 97.0)
-		if previous < BREAKTHROUGH and is_instance_valid(sound):
-			sound.play_at("ride_sheet", _reflection.global_position, 5.0, 0.84, "SFX", "sluice_gush_roar")
+		if previous < BREAKTHROUGH and is_instance_valid(sound) and not _races.is_empty():
+			sound.play_at("ride_sheet", _races[0].global_position, 5.0, 0.84, "SFX", "sluice_gush_roar")
 	var surge := BREAKTHROUGH + CLIMB
 	if _elapsed < surge:
 		return
@@ -275,6 +275,7 @@ func _open_river(delta: float) -> void:
 			_curtain.visible = true
 		for falls in _races:
 			falls.visible = true
+		if is_instance_valid(sound) and not _races.is_empty(): sound.play_at("ride_sheet", _races[0].global_position, 5.0, 1.0, "SFX", "dam_surge_rush")
 	if _swell != null:
 		_swell.volume_db = lerpf(-55.0, 0.0, smoothstep(surge, surge + 0.7, _elapsed))
 		if _elapsed >= surge + 0.7:
