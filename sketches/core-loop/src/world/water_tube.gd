@@ -647,7 +647,7 @@ func build_next() -> bool:
 			add_child(made.body(Vector3.ZERO, course.frame(course.total).basis.z * course.water, Vector3.ZERO, far_grip))
 		"bend":
 			add_child(made.body(course.bend_at, Vector3.ZERO, course.bend_axis * course.water / course.bend_r, far_grip))
-		"rock":
+		"rock", "skirt":
 			add_child(made.body())
 		"fill":
 			add_child(_solid(made))
@@ -969,14 +969,17 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		_lay_foot(way, foot, rock)
 	var skirt := _skirt(way, ground)
 	var bed := _beds(way, ground)
-	var over := PackedVector3Array()
+	var walls := SweptRock.new()
 	for run: Array[PackedVector3Array] in skirt:
-		var face := SweptRock.new()
-		_lay_skirt(run, face)
-		rock.add(face)
-		over.append_array(face.faces)
-	if not rock.faces.is_empty():
-		out["rock_mesh"] = rock.arrays()
+		_lay_skirt(run, walls)
+	var over := walls.faces.duplicate()
+	if not walls.faces.is_empty():
+		out["skirt"] = walls
+	var stone := SweptRock.new()
+	stone.add(rock)
+	stone.add(walls)
+	if not stone.faces.is_empty():
+		out["rock_mesh"] = stone.arrays()
 	var wash := SweptRock.new()
 	_lay_apron(way, apron, wash)
 	if not wash.faces.is_empty():
@@ -1000,7 +1003,9 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 				belly.join(last, ring, Vector2(s - STEP_M, s), true)
 				over.append_array(belly.faces)
 			last = ring if low < SKIRT_UNDER_M else PackedVector3Array()
-	var fill := _fill(over, bed)
+	# Nothing is filled where a ball comes to a mouth: up to where a return tube's bore closes, or an iron mouth.
+	var ahead := way.bank_end() if way.return_m > 0.0 else -way.mouth_m
+	var fill := _fill(over, bed, way, ahead)
 	if not fill.is_empty():
 		out["fill"] = fill
 	if not windows.is_empty():
@@ -1011,8 +1016,8 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 
 # Columns under the lowest of `over` that stands clear of the ground: [middle, size] for each, those of one height in a
 # row taken together. A sheet at or under the ground, such as a bank's buried edge, does not count, so what hangs over it
-# is still filled under.
-static func _fill(over: PackedVector3Array, bed: Dictionary) -> Array:
+# is still filled under. No column stands short of `ahead` metres along the way in.
+static func _fill(over: PackedVector3Array, bed: Dictionary, way: Course, ahead: float) -> Array:
 	var rect: Rect2 = bed["rect"]
 	var half := FILL_M * 0.5
 	var wide := ceili(rect.size.x / half) + 1
@@ -1055,7 +1060,8 @@ static func _fill(over: PackedVector3Array, bed: Dictionary) -> Array:
 			var x := rect.position.x + i * half
 			var ground := _bed_at(bed, x + half, z + half)
 			top -= FILL_UNDER_M
-			if open or top <= ground:
+			var along := (Vector3(x + half, 0.0, z + half) - Vector3(way.start.x, 0.0, way.start.z)).dot(way.first.z)
+			if open or top <= ground or along - half < ahead:
 				continue
 			if not run.is_empty() and absf(run[1] - x) < 0.01 and absf(run[2] - top) < FILL_LEVEL_M:
 				run = PackedFloat32Array([run[0], x + FILL_M, minf(run[2], top), minf(run[3], ground - FILL_DEEP_M)])
