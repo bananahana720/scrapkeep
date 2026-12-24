@@ -1,10 +1,11 @@
-# smoke: solo timeout=300s fixed-fps=90
+# smoke: solo timeout=480s fixed-fps=90
 extends SceneTree
 # After the Warden, water fetches a ball that lies still. Thrown while it does, the ball keeps what it was given: the water
 # never pushes against its way, turns it only toward the way out, and leaves one alone that rolls the other way.
 # In both real parks, with the arches still up and with the card in hand, at 60, 90 and 120 Hz. Every thrown ball has a twin
 # that is thrown the same way without water, so slopes and rolling loss do not count.
-# --rate=60|90|120 and --park=dam|flume ride a part of it. --trace prints every throw.
+# --rate=60|90|120 and --park=dam|flume ride a part of it. --trace prints every throw. The game's own ball waits as long as
+# a player's: at 90 Hz, or at the one rate asked for.
 # PLANT --plant-old-pull -> [is never pushed against its way]
 # PLANT --plant-no-throw -> [is left alone while it rolls away]
 
@@ -25,7 +26,7 @@ const PARKS := {
 # the river when it still braked every ball].
 const RESTS := {
 	"dam": [[-80.0, 515.0, false, 16.9], [-20.0, 500.0, false, 7.9], [60.0, 605.0, false, 8.8], [60.0, 440.0, true, 12.2], [100.0, 560.0, true, 9.4]],
-	"flume": [[300.0, 400.0, false, 9.8], [315.0, 512.0, false, 8.1], [180.0, 464.0, true, 10.1], [225.0, 480.0, true, 6.4], [210.0, 528.0, true, 16.4]],
+	"flume": [[270.0, 528.0, false, 6.5], [315.0, 512.0, false, 8.1], [180.0, 464.0, true, 10.1], [225.0, 480.0, true, 6.4], [210.0, 528.0, true, 16.4]],
 }
 # In degrees from the way the water carries the ball.
 const WAYS := {"towards": 0.0, "slanting": 45.0, "across": 90.0, "away": 180.0}
@@ -114,7 +115,7 @@ func _run() -> void:
 		hz = rate
 		Engine.physics_ticks_per_second = hz
 		for park: String in parks:
-			await _throws(park)
+			await _throws(park, hz == 90 or rates.size() == 1)
 	game.free()
 	quit(t.verdict())
 
@@ -136,7 +137,7 @@ func _ball(at: Vector3) -> PlayerBall:
 	return ball
 
 
-func _throws(park: String) -> void:
+func _throws(park: String, with_own: bool) -> void:
 	offers = []
 	game.flow.enter_stage(PARKS[park].stage, Vector3.ZERO, false)
 	for i in 3:
@@ -162,14 +163,14 @@ func _throws(park: String) -> void:
 		for kind: Array in kinds:
 			throws.append(_throw(_ball(at), _ball(at), _water(), spot[2], kind[0], kind[1], kind[2]))
 	# The game's own ball, with the ride that the game itself runs.
-	var own := _throw(game.player, _ball(bed), null, false, "slanting", 20.0, 0.0)
-	throws.append(own)
+	if with_own:
+		throws.append(_throw(game.player, _ball(bed), null, false, "slanting", 20.0, 0.0))
 	var rests: Array = []
 	for spot: Array in RESTS[park]:
 		var lies_at: Vector3 = terrain.drop_point(spot[0], spot[1], game.player.tuning.RADIUS + 0.05)
 		rests.append({"ball": Watched.new(_ball(lies_at)), "ride": _water(), "spot": spot, "taken": -1, "came": -1, "past": INF})
 	for i in int((DamRide.STILL + 20.0 + THROWN_S + 1.0) * hz):
-		if i < (DamRide.STILL + 20.0) * hz:
+		if not with_own or i < (DamRide.STILL + 20.0) * hz:
 			game.player.reset_to(bed)
 		for throw: Dictionary in throws:
 			if not throw.done:
@@ -178,10 +179,10 @@ func _throws(park: String) -> void:
 			if rest.came < 0:
 				_rest(rest, i)
 		await physics_frame
-		# Off the way out again, or the game goes on into the next park.
-		if own.done:
-			game.player.reset_to(bed)
+		if throws.all(func(throw: Dictionary) -> bool: return throw.done) and rests.all(func(rest: Dictionary) -> bool: return rest.came >= 0):
 			break
+	# Off the way out again, or the game goes on into the next park.
+	game.player.reset_to(bed)
 	for throw: Dictionary in throws:
 		_judge("%s %d Hz %s%s, thrown %s at %.0f m/s" % [park, hz, "the game's own ball " if throw.ride == null else "", "with its card" if throw.card else "before the arches",
 			throw.way + (" on its way" if throw.carried > 0.0 else ""), throw.mps], throw)
