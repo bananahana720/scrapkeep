@@ -3664,8 +3664,6 @@ func _warn_threat(node) -> void:
 	var holds := kind in THREAT_RELEASE and threat.has_signal("went_live")
 	var one := WarningQueue.attack(threat, at_pos, clock, float(threat.get("warn_seconds")) if threat.get("warn_seconds") is float else 1.0)
 	if MixRows.COUNTDOWNS.has(row["sound"]):
-		if threat.has_method("is_own") and threat.is_own():
-			return
 		one["lands"] = clock + LandingTimes.lands_in(threat)
 	var named := has_pos and _warnings.spoken_for(threat, at_pos, clock)
 	var attack_id := String(threat.get("attack_id")) if threat.get("attack_id") is String else ""
