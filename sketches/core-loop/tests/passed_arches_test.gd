@@ -6,7 +6,8 @@ extends SceneTree
 # back every other ball: one that last rolled before the line, one that sailed since, one that falls while the arches rise, and any
 # before the win.
 # Each ride ends in a word: "out"; "rests", a ball nobody steers that lies still on the open deck; "back", the net threw it
-# back and it had last rolled before the line. Anything else is red.
+# back and it had last rolled before the line. A ball that ends before the line, whatever the word, is then steered to an arch
+# from where it is, and the arch has to take it: "steered out". Anything else is red.
 # A ball that flies past the arches without touching the deck behind them is thrown back too, and is out before the net has
 # thrown it a third time. One that stands behind the arches gets out, whichever way it is pushed, and one that is wedged after it has its card
 # leaves with the park all the same. The net lets a ball fall to just over the ground under the sky, a little deeper or less
@@ -19,10 +20,11 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
 # "off" is a place over the sky beside the deck, as [metres on from the arches' line, metres to the side].
-# "behind" are the places of the standing balls: metres on from the line, and metres to the side.
+# "behind" are the places of the standing balls: metres on from the line, and metres to the side. "no_ground" are those of
+# them with no deck under them, where the ball stands at the last place before them that has some.
 const PARKS := {
-	"islands": {"stage": 5, "off": [-30.0, 175.0], "behind": [[4.0, 16.0, 28.0, 40.0, 50.0], [0.0, 10.0, 35.0, 80.0]]},
-	"crown": {"stage": 6, "off": [-30.0, 130.0], "behind": [[4.0, 12.0, 20.0, 27.0], [0.0, 10.0, 30.0, 45.0]]},
+	"islands": {"stage": 5, "off": [-30.0, 175.0], "behind": [[4.0, 16.0, 28.0, 40.0, 50.0], [0.0, 10.0, 35.0, 80.0]], "no_ground": [[50.0, 80.0]]},
+	"crown": {"stage": 6, "off": [-30.0, 130.0], "behind": [[4.0, 12.0, 20.0, 27.0], [0.0, 10.0, 30.0, 45.0]], "no_ground": [[27.0, 45.0]]},
 }
 const BEFORE_M := 6.0
 const GAP_M := 10.0
@@ -39,6 +41,13 @@ const IN_THE_ARCH := 4
 const COUNT_UP_S := 0.36
 # A pushed ball is out this soon, or back over the line. Sideways the edge of the deck is further away.
 const PUSHED_S := {"forward": 12.0, "back": 12.0, "left": 25.0, "right": 25.0}
+# A ball in the park before the line leaves through an arch this soon after it is steered to one.
+const STEERED_S := 25.0
+# An arch takes the ball this near to its line.
+const TAKEN_M := 4.0
+# The deck lies no further than this below the arches. Under the sky beside it the ground is far deeper.
+const DECK_BELOW_M := 10.0
+const EDGE_M := 2.0
 # The park ends this soon after the card, whatever holds the ball.
 const WEDGED_S := 6.0
 
@@ -51,6 +60,7 @@ var throws := 0
 var words := {}
 var card_mps := 0.0
 var card_y := 0.0
+var card_at := Vector3.INF
 var card_cogs := 0
 var card_lying := 0
 var payments := 0
@@ -92,7 +102,8 @@ func _run() -> void:
 	game.events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
 	game.events.reward_chosen.connect(func(id: String) -> void:
 		cards.append(id)
-		card_y = game.player.ball_position().y
+		card_at = game.player.ball_position()
+		card_y = card_at.y
 		card_cogs = game.run.cogs
 		card_lying = game.build.scrap.cog_value()
 		card_found_pay = found_pay
@@ -130,7 +141,9 @@ func _run() -> void:
 					for lay: bool in [false, true]:
 						for stick: String in ["nothing", "forward", "left", "right", "back"] if all else ["forward"]:
 							await _stands(park, along, aside, stick, lay)
-	print("PASSED %d Hz %s" % [hz, words])
+			await _no_ground(park)
+		print("COUNT %s %d Hz %s" % [park, hz, words])
+		words = {}
 	game.free()
 	quit(t.verdict())
 
@@ -149,6 +162,44 @@ func _spot(from: Array, along: float, aside: float) -> Vector3:
 	var way := _way(from[0])
 	var at: Vector3 = from[from.size() >> 1].at + way * along + way.cross(Vector3.UP) * aside
 	return game.ctx.terrain.drop_point(at.x, at.z, game.player.tuning.RADIUS + 0.05)
+
+
+# `at` itself where it has deck under it, or else the last place before it with deck under it and around it.
+func _on_deck(at: Vector3, way: Vector3, line_y: float) -> Vector3:
+	var side := way.cross(Vector3.UP)
+	if game.ctx.terrain.height(at.x, at.z) > line_y - DECK_BELOW_M:
+		return at
+	for back in 40:
+		var spot := at - way * float(back)
+		var deck := true
+		for near: Vector3 in [Vector3.ZERO, way * EDGE_M, -way * EDGE_M, side * EDGE_M, -side * EDGE_M]:
+			deck = deck and game.ctx.terrain.height(spot.x + near.x, spot.z + near.z) > line_y - DECK_BELOW_M
+		if deck:
+			return spot
+	return at
+
+
+# Steered as a player does who looks for the way out: to a spot before the nearest arch, then through it. The seconds that
+# took, or INF when the ball did not leave with one card that an arch gave it. The net's card, below the deck, is none.
+func _steered_out(park: String, way: Vector3) -> float:
+	var player = game.player
+	var goal: Vector3 = offers[0].at
+	for offer: Dictionary in offers:
+		if offer.at.distance_to(player.ball_position()) < goal.distance_to(player.ball_position()):
+			goal = offer.at
+	var through := false
+	var ticks := 0
+	while ticks < STEERED_S * hz and game.run.stage == PARKS[park].stage and game.flow.state != game.flow.BOSS:
+		var rel: Vector3 = player.ball_position() - goal
+		through = rel.dot(way) < -3.0 and absf(rel.dot(way.cross(Vector3.UP))) < 3.0 or through and rel.dot(way) < 6.0
+		var to: Vector3 = way if through else goal - way * 9.0 - player.ball_position()
+		player.source.hold = _stick(Vector3(to.x, 0.0, to.z).normalized())
+		await physics_frame
+		ticks += 1
+	player.source.hold = {}
+	var by_arch := cards.size() == 1 and absf((card_at - goal).dot(way)) < TAKEN_M and card_at.y > goal.y - TAKEN_M
+	print("PASSED     then steered: %s after %.1f s, card %s at %.0v, thrown back %d" % ["out" if by_arch else "NOT OUT", float(ticks) / hz, cards, card_at, throws])
+	return float(ticks) / hz if ticks < STEERED_S * hz and by_arch else INF
 
 
 # The park with its Warden beaten and its arches open, the ball at rest 40 m before them.
@@ -213,9 +264,14 @@ func _ride(park: String, aside: float, mps: float, stick: String) -> void:
 			word = "rests" if stick == "nothing" else "STUCK"
 	player.source.hold = {}
 	word = "ROLLS ON" if word == "" else word
-	words[word] = words.get(word, 0) + 1
+	var steered := INF
 	print("PASSED %s: %s, last rolled at %.1f s %.0v, card %s at %.0f then %.0f m/s, over after %.1f s, thrown back %d" % [label, word, left_s, rolled, cards, before_mps, card_mps, float(ticks) / hz, throws])
-	t.check(label + " ends well", word == "out" or word == "rests" or word == "back" and stick in ["left", "right"], "%s at %.0v" % [word, player.shown_position()])
+	var ended: Vector3 = player.shown_position()
+	var before: bool = word == "back" or word != "out" and word != "LOST" and (player.ball_position() - shown[0].at).dot(way) < 0.0
+	if before and (stick in ["left", "right"] or stick == "nothing" and word != "back"):
+		steered = await _steered_out(park, way)
+	_count("rides", word, before, steered)
+	t.check(label + " ends well", word == "out" or word == "rests" and not before or steered < INF, "%s at %.0v, steered out after %.1f s" % [word, ended, steered])
 	if word != "out":
 		return
 	t.check(label + " gets one card", cards.size() == 1, str(cards))
@@ -250,7 +306,7 @@ func _flies(park: String, aside: float, mps: float, stick: String) -> void:
 		sailed = sailed or player.kit.gliding or player.kit.hooked
 	player.source.hold = {}
 	var word := "out" if not cards.is_empty() else "THROWN AGAIN AND AGAIN" if throws > THROWS_MOST else "NEVER OUT"
-	words["flies, " + word] = words.get("flies, " + word, 0) + 1
+	_count("flies", "thrown back, then out" if word == "out" else word, false, INF)
 	print("PASSED %s: %s after %.1f s, thrown back %d, at %.0v" % [label, word, float(ticks) / hz, throws, player.shown_position()])
 	t.check(label + " does not touch the deck behind, nor sail", not landed and not sailed, "landed %s, sailed %s" % [landed, sailed])
 	t.check(label + " is thrown back and then gets out", word == "out" and throws >= 1, "%s, %d throws" % [word, throws])
@@ -429,8 +485,10 @@ func _stands(park: String, along: float, aside: float, stick: String, lay: bool)
 			await physics_frame
 		var slots: Array = game.ctx.terrain.map().gate_slots
 		var middle: Dictionary = slots[slots.size() >> 1]
-		var spot: Vector2 = middle.at + Vector2(middle.facing.x, middle.facing.z) * along + Vector2(-middle.facing.z, middle.facing.x) * aside
-		at = game.ctx.terrain.drop_point(spot.x, spot.y, player.tuning.RADIUS + 0.05)
+		var facing := Vector3(middle.facing.x, 0.0, middle.facing.z).normalized()
+		var line := Vector3(middle.at.x, 0.0, middle.at.y)
+		at = _on_deck(line + facing * along + facing.cross(Vector3.UP) * aside, facing, game.ctx.terrain.height(line.x, line.z))
+		at = game.ctx.terrain.drop_point(at.x, at.z, player.tuning.RADIUS + 0.05)
 		player.reset_to(at)
 		for i in 3:
 			await physics_frame
@@ -444,9 +502,11 @@ func _stands(park: String, along: float, aside: float, stick: String, lay: bool)
 	elif not await _won(park):
 		return
 	else:
-		at = _spot(offers, along, aside)
+		at = _on_deck(_spot(offers, along, aside), _way(offers[0]), offers[0].at.y)
+		at = game.ctx.terrain.drop_point(at.x, at.z, player.tuning.RADIUS + 0.05)
 		player.reset_to(at)
 	var way := _way(offers[0])
+	along = (at - offers[0].at).dot(way)
 	var side := way.cross(Vector3.UP)
 	game.camera.snap(way)
 	var label := "%s %d Hz stands %.0f m behind, %.0f m aside, %s, %s" % [park, hz, along, aside, "lay there" if lay else "came there", stick]
@@ -454,6 +514,8 @@ func _stands(park: String, along: float, aside: float, stick: String, lay: bool)
 	var word := ""
 	var still_s := 0.0
 	var ticks := 0
+	# Where the ball last rolled. One that falls off the deck behind the arches may drift over their line in the air.
+	var past := along
 	while word == "" and ticks < RIDE_S * hz:
 		player.source.hold = _stick(pushes) if pushes != Vector3.ZERO else {}
 		await physics_frame
@@ -461,21 +523,60 @@ func _stands(park: String, along: float, aside: float, stick: String, lay: bool)
 		if game.run.stage != PARKS[park].stage or game.flow.state == game.flow.BOSS:
 			word = "out"
 		elif cards.is_empty():
-			var past: float = (player.ball_position() - offers[0].at).dot(way)
+			if player.state.grounded and throws == 0:
+				past = (player.ball_position() - offers[0].at).dot(way)
 			still_s = still_s + 1.0 / hz if player.state.velocity.length() < STILL_MPS else 0.0
-			if past < -1.0 and throws == 0:
+			if throws > 0:
+				word = "back" if past < 0.0 else "LOST"
+			elif past < -1.0:
 				word = "over the line again"
 			elif still_s >= STILL_S:
 				word = "rests" if stick == "nothing" else "STUCK"
 	player.source.hold = {}
 	var seconds := float(ticks) / hz
 	word = "NEVER OUT" if word == "" else word
-	words["stands, " + word] = words.get("stands, " + word, 0) + 1
+	var steered := INF
 	print("PASSED %s: %s after %.1f s, thrown back %d, card %s, at %.0v" % [label, word, seconds, throws, cards, player.shown_position()])
+	var before: bool = word != "out" and past < 0.0
+	if word == "out":
+		t.check(label + " is not thrown back", throws == 0, "%d throws" % throws)
+	elif before and stick != "forward":
+		steered = await _steered_out(park, way)
+	_count("stands", word, before, steered)
 	if stick == "nothing":
-		t.check(label + " ends well", word in ["out", "rests", "over the line again"], word)
+		t.check(label + " ends well", word == "out" or word == "rests" and not before or steered < INF, "%s, steered out after %.1f s" % [word, steered])
 	else:
-		t.check(label + " gets out", word == "out" and seconds <= PUSHED_S[stick] or word == "over the line again" and stick == "back", "%s after %.1f s" % [word, seconds])
+		t.check(label + " gets out", word == "out" and seconds <= PUSHED_S[stick] or steered < INF, "%s after %.1f s, steered out after %.1f s" % [word, seconds, steered])
+
+
+# Which of the places of the standing balls have no ground under them: those of the table, and no other.
+func _no_ground(park: String) -> void:
+	if not await _won(park):
+		return
+	var middle: Vector3 = offers[offers.size() >> 1].at
+	var way := _way(offers[0])
+	for along: float in PARKS[park].behind[0]:
+		for aside: float in PARKS[park].behind[1]:
+			var spot := middle + way * along + way.cross(Vector3.UP) * aside
+			var down := PhysicsRayQueryParameters3D.create(Vector3(spot.x, middle.y + DECK_BELOW_M, spot.z), Vector3(spot.x, middle.y - DECK_BELOW_M, spot.z), 1)
+			var ground: bool = not root.get_world_3d().direct_space_state.intersect_ray(down).is_empty()
+			var stood := _on_deck(spot, way, middle.y)
+			var none: bool = [along, aside] in PARKS[park].no_ground
+			if none:
+				_count("places", "no ground", false, INF)
+			t.check("%s %d Hz %.0f m behind, %.0f m aside has %s" % [park, hz, along, aside, "no ground, so the ball stands before it" if none else "ground"],
+				ground != none and (stood == spot) != none, "ground %s, the ball stands %.0f m nearer" % [ground, spot.distance_to(stood)])
+
+
+# How each row was judged, so that a ball that came out by itself is never taken for one that was steered.
+func _count(kind: String, word: String, before: bool, steered: float) -> void:
+	var how := word
+	if before:
+		how = "%s before the line, then %s" % [word, "steered out" if steered < INF else "NOT OUT"]
+	elif word == "out":
+		how = "out by itself"
+	var key := "%s: %s" % [kind, how]
+	words[key] = words.get(key, 0) + 1
 
 
 # A ball shut in on all sides takes the card. The launch cannot move it, and the park ends by its own clock.
