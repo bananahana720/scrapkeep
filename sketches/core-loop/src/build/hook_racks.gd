@@ -39,13 +39,13 @@ const PART_REACH := 1.9
 # Every part hangs equally big, whatever its size on the ball. Part and tag must read 1.5 s before a hit at 25 m/s.
 const PART_M := 4.4
 const TAG_Y := -2.0
-const TAG := Vector2(4.2, 2.7)
-const HOLE_ROW_M := 1.05
-const HOLE_R := 0.34
-const HOLE_STEP := 0.78
+const TAG := Vector2(4.2, 3.0)
+const HOLE_ROW_M := 0.6
+const HOLE_R := 0.16
+const HOLE_STEP := 0.52
 const SIGN_M := 1.35
 const SIGN_Z := 0.16
-const SYMBOL_M := 1.95
+const SYMBOL_M := 2.3
 const SYMBOLS := "res://assets/icons/%s.svg"
 const HOLES := 5
 # The signs on a tag, one unit high: the way out for the part that makes room, and health going a step down.
@@ -84,7 +84,7 @@ const SPRING_PUSH := 1.0
 const LENS_M := 7.5
 # Too poor: the empty holes stand out and shiver for this long.
 const NAG_S := 0.9
-const HOLE_EMPTY := Vector3(0.4, 1.0, 0.4)
+const HOLE_EMPTY := Vector3(0.5, 1.0, 0.5)
 const HOIST_M := 3.0
 const HOIST_S := 0.45
 # The part that makes room is thrown ahead of the ball, in sight, and comes back to the empty hook.
@@ -842,7 +842,7 @@ func _hang_tag(hook: Hook) -> void:
 	_box(hook.leaf, Vector3(TAG.x + 0.16, TAG.y + 0.16, 0.12), Vector3(0.0, TAG_Y, 0.0), _dark)
 	_box(hook.leaf, Vector3(TAG.x, TAG.y, 0.18), Vector3(0.0, TAG_Y, 0.0), _cream)
 	for i in HOLES:
-		var hole := _disc(HOLE_R, 0.34, 8)
+		var hole := _disc(HOLE_R, 0.34, 12)
 		hole.position = Vector3((float(i) - float(HOLES - 1) * 0.5) * HOLE_STEP, row_y, 0.0)
 		hook.tag.add_child(hole)
 		hook.holes.append(hole)
@@ -976,7 +976,7 @@ func _sync(rack: Rack) -> void:
 		if lit != hook.lit:
 			hook.lit = lit
 			for i in hook.holes.size():
-				hook.holes[i].material_override = _gold if i < lit else _dull
+				hook.holes[i].material_override = _cream if i < lit else _dull
 				hook.holes[i].scale = Vector3.ONE if i < lit else HOLE_EMPTY
 
 

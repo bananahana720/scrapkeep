@@ -305,6 +305,7 @@ func _rebuild() -> void:
 			_pinned_row.visible = false
 			_hints.setup(HINT_PARTS_TOGGLE)
 			_show_contracts()
+			_show_crew_shifts()
 		"orders":
 			_header_sub.text = "%d of %d crew orders stamped" % [done, total]
 			_pinned_row.visible = true
@@ -441,7 +442,7 @@ func _show_contracts() -> void:
 		if btn == null:
 			btn = _job_button(id, not open, false)
 			btn.custom_minimum_size.y = 126.0
-			btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			btn.size_flags_vertical = Control.SIZE_EXPAND_FILL if Makers.pages == "" else Control.SIZE_SHRINK_BEGIN
 			btn.add_theme_font_size_override("font_size", UiTokens.BODY)
 			btn.icon = Icons.texture(Gear.ROWS[kit].icon)
 			btn.add_theme_constant_override("icon_max_width", 76)
@@ -471,9 +472,21 @@ func _show_contracts() -> void:
 		btn.accessibility_description = action
 		if Makers.pages != "":
 			btn.get_node("Action").hide()
-			Departures.on(btn).announce(row.title, action, detail, btn.icon, open)
+			Departures.on(btn).announce(row.title, action, detail.replace(row.summary, row.risk), row.pays, btn.icon, open)
 			continue
 		btn.add_theme_color_override("font_color", Palette.AMBER if chosen else Palette.SAND)
+
+
+# Under the departures: what the crew asked for that is still clipped on, and who asked.
+func _show_crew_shifts() -> void:
+	if Makers.pages == "":
+		return
+	var strip := HBoxContainer.new()
+	strip.add_theme_constant_override("separation", UiTokens.GAP_M)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for id in WorkOrders.active_ids(_profile):
+		strip.add_child(_clip_card("Shift clip" if WorkOrders.SHIFT_ORDERS.has(String(id)) else "Crew clip", String(id), 11))
+	_body.add_child(strip)
 
 
 func _press_contract(id: String) -> void:

@@ -157,8 +157,29 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	box.add_child(_set_piece)
 
 
+# A sentence with more words than this stands too small on a poster.
+const LONG_LINE := 11
+
+# The poster's words: one plain line, then what a hold adds, what it costs, or what a set piece brings.
+const PLAIN := {
+	"s_static_flutter": ["Each tap throws three sparks.", "Hold for six pulses."],
+	"s_rail_lance": ["Hold, and one lance goes through them all.", "Tap for a single bolt."],
+}
+
+
+func _says() -> Array:
+	if PLAIN.has(node_id()) and _piece.is_empty():
+		return PLAIN[node_id()]
+	var small: Array = _comparisons[1] if _comparisons.size() > 1 else []
+	var plain := _effect.strip_edges()
+	if plain.split(" ").size() > LONG_LINE:
+		# The strip already tells the first thing in fewer words.
+		plain = " ".join(_comparisons[0])
+	return [plain, " ".join(small)]
+
+
 func _job() -> Dictionary:
-	return {"id": node_id(), "name": accessibility_name, "family": String(node.get("key", "")), "rows": _comparisons, "mark": _art.mark,
+	return {"id": node_id(), "name": accessibility_name, "family": String(node.get("key", "")), "rows": _comparisons, "says": _says(), "mark": _art.mark,
 		"key": KitArt.pick_key(key, has_focus() or _taken), "sign": tool_sign}
 
 

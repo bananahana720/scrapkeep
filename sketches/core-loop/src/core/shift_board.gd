@@ -506,11 +506,14 @@ const VARIANT_GATES := {
 
 const CONTRACT_OFFERS := [
 	{"id": "overtime_rush", "title": "Double Shift Rush", "world": 1, "variant": "overtime",
-		"summary": "Wardens wake early. Earn a panel at every lock."},
+		"summary": "Wardens wake early. Earn a panel at every lock.",
+		"risk": "Wardens wake early.", "pays": "A panel at every lock"},
 	{"id": "monsoon_haul", "title": "Malpais Monsoon Haul", "world": 2, "variant": "malpais_monsoon",
-		"summary": "Faster crews guard a wet vault on each Dig map."},
+		"summary": "Faster crews guard a wet vault on each Dig map.",
+		"risk": "Faster crews in the Dig.", "pays": "A wet vault on each map"},
 	{"id": "highdraft_eclipse", "title": "Highdraft Eclipse", "world": 3, "variant": "highdraft_eclipse",
-		"summary": "More elites. Loose scrap counts twice in Highdraft."},
+		"summary": "More elites. Loose scrap counts twice in Highdraft.",
+		"risk": "More elites in Highdraft.", "pays": "Loose scrap counts twice"},
 ]
 
 
