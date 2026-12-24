@@ -2054,6 +2054,8 @@ func objective_reading() -> Dictionary:
 			var boss_body = _brindle_hull()
 			var boss_open: bool = is_instance_valid(boss_body) and boss_body.has_method("staggered") and boss_body.staggered()
 			words = String(boss_row["obj_open"]) if boss_open else String(boss_row["obj_closed"])
+			if game.ctx.boss != null and game.ctx.boss.has_method("goal_words"):
+				words = game.ctx.boss.goal_words()
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
 	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,

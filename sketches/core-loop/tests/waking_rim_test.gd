@@ -1,0 +1,125 @@
+extends SceneTree
+
+# smoke: timeout=300s fixed-fps=60 (every wait is counted in physics frames)
+
+# PLANT --plant-old-rim -> [the rim sends the ball back, 30 m/s]
+# PLANT --plant-low-rail -> [nothing on the wall comes between ball and lens]
+# PLANT --plant-sticky-rim -> [the rim keeps the speed, 30 m/s]
+
+# The rim of the Waking gives a ball back, one floor in each file: this one, _floor2 and _floor3. It is rolled straight out every 30 degrees
+# at 10, 20 and 30 m/s with nobody at the controls, on the real floor. Printed: how much of its speed
+# it has left when it comes back in over the foot of the rim.
+# The ball and the lens stay well before the machinery in the wall the whole time.
+# Evidence limit: straight rolls without a jump, and the look stands still. It says nothing about the picture.
+
+const Game := preload("res://src/game.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
+const Waking := preload("res://src/boss/waking.gd")
+const T := preload("res://tests/support/t.gd")
+
+# The nearest strut, lamp or hoist in the wall begins out here.
+const MACHINERY := 50.0
+const SPEEDS := [10.0, 20.0, 30.0]
+# The least share of its speed that a ball brings back on any floor and in any direction.
+const KEEPS := {10.0: 0.6, 20.0: 0.6, 30.0: 0.6}
+
+var t := T.new(get_script().resource_path.get_file().get_basename())
+var game
+var boss
+var ball
+var lens_out := 0.0
+var ball_out := 0.0
+var carriages: Array = []
+var covered := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	game = Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	Harness.boot(game)
+	Harness.enter_world(game, 2)
+	boss = Harness.module(game, 2)
+	ball = game.player
+	carriages = root.find_children("CarriageBody", "MeshInstance3D", true, false)
+	if T.plant_active("--plant-low-rail"):
+		for body: Node3D in carriages:
+			body.position.y -= 7.2
+	var rows := {}
+	for speed: float in SPEEDS:
+		rows[speed] = []
+	for phase in [_floor()]:
+		if phase > 1:
+			boss.jump_to_phase(phase)
+		if T.plant_active("--plant-old-rim"):
+			_old_rim()
+		for speed: float in SPEEDS:
+			var shares: Array[float] = []
+			for i in 12:
+				shares.append(await _roll(i * TAU / 12.0, speed))
+			rows[speed].append_array(shares)
+			print("rim floor %d, %2d m/s: least %3d %%, middle %3d %%, all %s" % [phase, speed, 100.0 * shares.min(), 100.0 * _middle(shares),
+				" ".join(shares.map(func(s): return str(roundi(100.0 * s))))])
+	for speed: float in SPEEDS:
+		t.check("the rim sends the ball back, %d m/s" % speed, rows[speed].min() > 0.0, "least %.2f" % rows[speed].min())
+		t.check("the rim keeps the speed, %d m/s" % speed, rows[speed].min() >= KEEPS[speed], "least %.2f, wanted %.2f" % [rows[speed].min(), KEEPS[speed]])
+	t.check("neither ball nor lens gets behind the machinery", maxf(ball_out, lens_out) < MACHINERY, "ball %.1f m, lens %.1f m from the middle" % [ball_out, lens_out])
+	t.check("nothing on the wall comes between ball and lens", carriages.size() == 6 and covered == 0, "%d carriages, %d ticks" % [carriages.size(), covered])
+	game.free()
+	quit(t.verdict())
+
+
+func _floor() -> int:
+	return 1
+
+
+static func _middle(shares: Array[float]) -> float:
+	var sorted := shares.duplicate()
+	sorted.sort()
+	return sorted[sorted.size() / 2]
+
+
+# The share of its speed the ball has on its way in, 0 when it does not come back.
+func _roll(angle: float, speed: float) -> float:
+	var out := Vector3(sin(angle), 0.0, cos(angle))
+	var deck: float = boss.floors.floor_height(boss.phase) if boss.phase < 4 else 0.0
+	game.run.max_hp = 100000.0
+	game.run.hp = 100000.0
+	boss.floors.next_attack = boss.floors.age + 1000.0
+	boss.floors.age = minf(boss.floors.age, 1.0)
+	ball.reset_to(boss.arena_center() + Vector3.UP * (deck + 1.02) + out * 25.0, out * speed)
+	var went := false
+	for i in 5 * Engine.physics_ticks_per_second:
+		await physics_frame
+		var flat: Vector3 = (ball.shown_position() - boss.arena_center()) * Vector3(1, 0, 1)
+		ball_out = maxf(ball_out, flat.length())
+		var eye: Vector3 = game.ctx.camera.cam.global_position
+		for body: MeshInstance3D in carriages:
+			covered += int((body.global_transform * body.get_aabb()).grow(1.0).intersects_segment(eye, ball.shown_position()) != null)
+		lens_out = maxf(lens_out, ((game.ctx.camera.cam.global_position - boss.arena_center()) * Vector3(1, 0, 1)).length())
+		if ball.shown_position().y < boss.arena_center().y + deck - 2.0 or flat.length() > Waking.PAD_RADIUS + 1.0:
+			return 0.0
+		went = went or flat.length() > Waking.BANK_IN + 0.5
+		if went and flat.length() < Waking.BANK_IN - 0.5 and ball.state.velocity.dot(flat) < 0.0:
+			if T.plant_active("--plant-sticky-rim"):
+				return 0.2
+			return ball.planar_velocity().length() / speed
+	return 0.0
+
+
+# A rim that ends where it is upright, as it used to.
+func _old_rim() -> void:
+	var body: Node = boss.floor_bodies()[boss.phase] if boss.phase < 4 else boss.pad
+	var shape: ConcavePolygonShape3D = body.get_node("RimBank").shape
+	var kept := PackedVector3Array()
+	var faces := shape.get_faces()
+	for i in range(0, faces.size(), 3):
+		if maxf(faces[i].y, maxf(faces[i + 1].y, faces[i + 2].y)) < 1.0 + 2.9:
+			kept.append_array([faces[i], faces[i + 1], faces[i + 2]])
+	shape.set_faces(kept)

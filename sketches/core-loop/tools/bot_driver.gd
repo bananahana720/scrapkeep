@@ -3777,6 +3777,8 @@ func _fight_sorter(boss, delta: float) -> void:
 	else:
 		if boss.phase == 1 and f.leaves.has(f.CRACK):
 			_sieve_leaf = f.leaves.find(f.CRACK)
+		elif boss.phase == 1 and f.leaves[_sieve_leaf] == f.TORN:
+			_sieve_leaf = posmod(_sieve_leaf + 1, f.LEAVES)
 		elif boss.phase == 2:
 			if f.repairs.size() >= f.TEARS:
 				_sieve_leaf = f.repairs.back()
@@ -3792,7 +3794,7 @@ func _fight_sorter(boss, delta: float) -> void:
 			elif f.leaves[_sieve_leaf] != f.WHOLE and f.leaves.has(f.WHOLE):
 				_sieve_leaf = f.leaves.find(f.WHOLE)
 		target = f.target(_sieve_leaf)
-		slam = f.ready(_sieve_leaf) or (boss.phase == 2 and f.leaves[_sieve_leaf] == f.CRACK)
+		slam = f.ready(_sieve_leaf) or ((boss.phase == 2 or not f.leaves.has(f.TORN)) and f.leaves[_sieve_leaf] == f.CRACK and boss.phase < 3)
 		if boss.phase == 1 and not slam and f.leaves[_sieve_leaf] == f.CRACK:
 			target += f.spoke(_sieve_leaf).cross(Vector3.UP) * (8.0 if fmod(f.age, 4.0) < 2.0 else -8.0)
 		elif not slam and flat.distance_to(target) < 6.0:

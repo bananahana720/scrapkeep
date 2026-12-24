@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open}
+	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim}
 	if DisplayServer.get_name() == "headless" or out.is_empty() or not play.has(moment):
 		printerr("waking_moments: needs a drawn run, --out= and --moment=")
 		quit(2)
@@ -238,6 +238,90 @@ func _marks() -> void:
 				f.slab_due = true
 
 
+# A cracked plate of the first floor beside an uncracked one, from 10 and from 30 metres.
+func _cracked() -> void:
+	_again(1)
+	await _ticks(200)
+	var f := boss.floors
+	f.next_attack = 1000.0
+	f.leaves[1] = Floors.CRACK
+	f.strikes[1] = Floors.spoke(1) * Floors.RING
+	for metres: float in [10.0, 30.0]:
+		var middle := (Floors.spoke(1) + Floors.spoke(2)).normalized() * Floors.RING
+		var at := middle - middle.normalized() * metres
+		game.player.reset_to(_on_deck(at), Vector3.ZERO)
+		game.ctx.camera.snap(middle.normalized())
+		f.hump = -middle
+		for beat in 3:
+			await _ticks(40)
+			f.hump = -middle
+			await _in_both("cracked-%dm-%d" % [metres, beat])
+
+
+# What five cracked plates cost to draw, against the same floor whole. Batches in turn, so that a
+# busy machine weighs on both alike. Reading the picture back waits for the graphics card.
+func _cost() -> void:
+	_again(1)
+	await _ticks(200)
+	var f := boss.floors
+	f.next_attack = 1000.0
+	game.player.reset_to(_on_deck(Vector3.BACK * 4.0), Vector3.ZERO)
+	game.ctx.camera.snap(Vector3.FORWARD)
+	var spent := {Floors.WHOLE: [], Floors.CRACK: []}
+	for batch in 16:
+		var state: int = Floors.CRACK if batch % 2 == 0 else Floors.WHOLE
+		for i in 5:
+			f.leaves[i] = state
+		await _ticks(60)
+		_picture()
+		var from := Time.get_ticks_usec()
+		for i in 30:
+			RenderingServer.force_draw(false)
+		root.get_texture().get_image()
+		spent[state].append((Time.get_ticks_usec() - from) / 30000.0)
+	for state: int in spent:
+		spent[state].sort()
+	print("waking_moments: cost whole %.2f ms, five cracked %.2f ms a picture (middle of 8 batches of 30)" % [spent[Floors.WHOLE][4], spent[Floors.CRACK][4]])
+
+
+# A fast ball in the rim: on its way up, at the lip and on its way back, looked at from behind it.
+func _rim() -> void:
+	for floor_number: int in [1, 2]:
+		_again(floor_number)
+		await _ticks(200)
+		boss.floors.next_attack = 1000.0
+		var out := Vector3(1, 0, 0.35).normalized()
+		game.player.reset_to(_on_deck(out * 14.0), out * 30.0)
+		game.ctx.camera.snap(out)
+		for i in 8:
+			await _ticks(12)
+			await _shoot("rim-floor%d-%d" % [floor_number, i], "%.1f m from the middle, %.1f m/s" % [
+				((game.player.shown_position() - boss.arena_center()) * Vector3(1, 0, 1)).length(), game.player.planar_velocity().length()])
+
+
+# The painted rings from the ball's own camera: whole and cracked, still and while it rolls past.
+func _rings() -> void:
+	for floor_number: int in [1, 2]:
+		_again(floor_number)
+		await _ticks(200)
+		var f := boss.floors
+		f.next_attack = 1000.0
+		f.leaves[1] = Floors.CRACK
+		f.strikes[1] = Floors.spoke(1) * Floors.RING
+		for leaf: int in [1, 2]:
+			var at := Floors.spoke(leaf) * Floors.RING
+			var name := "rings-floor%d-%s" % [floor_number, "cracked" if leaf == 1 else "whole"]
+			game.player.reset_to(_on_deck(at - at.normalized() * 6.0), Vector3.ZERO)
+			game.ctx.camera.snap(at.normalized())
+			await _ticks(40)
+			await _in_both(name)
+			var across := at.normalized().cross(Vector3.UP)
+			game.player.reset_to(_on_deck(at - across * 9.0), across * 12.0)
+			game.ctx.camera.snap(across)
+			await _ticks(20)
+			await _in_both(name + "-rolling")
+
+
 # Each floor just before it can go, in the beat it says so, a second later, and with a mark lit on it.
 func _open() -> void:
 	for floor_number: int in [1, 2, 3]:
@@ -248,6 +332,7 @@ func _open() -> void:
 		game.ctx.camera.snap(Vector3.LEFT)
 		await _ticks(20)
 		if floor_number == 1:
+			f.leaves[5] = Floors.TORN
 			f.strike(Floors.spoke(3) * Floors.RING, true, 0.0)
 		elif floor_number == 2:
 			for i in 9:
@@ -261,6 +346,7 @@ func _open() -> void:
 		if floor_number == 1:
 			f.landed = f.age
 			f.hump = f.target(3)
+			game.ctx.camera.snap(f.target(3) - Vector3.RIGHT * 16.0)
 		elif floor_number == 2:
 			f.strike(Floors.spoke(4) * Floors.RING, true, 0.0)
 		else:

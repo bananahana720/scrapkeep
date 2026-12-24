@@ -12,7 +12,10 @@ const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 
 const BOSS_ID := "waking"
 const FLOOR_NAMES := ["Sweep", "Sort", "Throw out"]
-const CALLS := ["Slam a leaf", "Beat repairs", "Feed the broom", "Ride the ramp"]
+const CRACKED_CALL := "Slam the cracked plate"
+# Said the moment the second or third floor can go, and no longer than it can.
+const HOLE_CALL := "Smash through a hole"
+const CALLS := ["Crack a floor plate", "Break five floor plates", "Crack plates, dodge sweeper", "Ride up the ramp"]
 const FAIR_WARN := 0.9
 const BLOW_HEIGHT := 2.2
 const BLOW_SECONDS := 0.14
@@ -27,8 +30,16 @@ const LOST_AT := 0.96
 const FOUND_AT := 0.79
 const KNOCK_PLACE := "waking_bolts"
 const BANK_IN := 30.0
-const BANK_RISE := PAD_RADIUS - BANK_IN
-const BANK_PROFILE_STEPS := 8
+# The rim is one curve, all of it in the picture: it rises gently, bends over like a wave and sends a fast
+# ball back in with its speed. First a wide bend this far, then a tight one until it points inwards. It is
+# low, because every metre a ball climbs costs it speed. Above the lip a slope leads up to the wall.
+const BANK_BEND := 5.0
+const BANK_TURN := deg_to_rad(40.0)
+const BANK_CURL := 2.2
+const BANK_LIP := deg_to_rad(165.0)
+const BANK_STEPS := Vector2i(8, 16)
+# The highest point of that slope above the deck, at the edge of the floor.
+const BANK_RISE := 7.0
 const BANK_SEGMENTS := 48
 const BANK_COLOR := Color(0.56, 0.50, 0.40)
 
@@ -244,6 +255,7 @@ func _physics_process(delta: float) -> void:
 	_sieve.pose(floors, _top() - _center.y, _gaze())
 	_say_open()
 	_breathe(delta)
+	_name_job()
 	# A blow on its body counts for nothing and leaves nothing behind.
 	warden.posture_model().posture = 0.0
 	ctx.flow.boss_plating = live_plating()
@@ -303,6 +315,13 @@ func _dull(at: Vector3) -> void:
 		return
 	_trace("dull")
 	_sieve.answer_shot(there, floors.next_leaf(), 1.2)
+
+
+# The plate above the bar says the job of this floor, and on the first one which plate to hit.
+func _name_job() -> void:
+	var words := objective_text()
+	if warden.get_meta("plate_name", "") != words:
+		warden.set_meta("plate_name", words)
 
 
 # Heard from where it stands, all the time, and louder while it is out of the player's view.
@@ -410,6 +429,9 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 		"guide":
 			_sound("seal_ratchet", at + floors.guide_at(), 1.1)
 		"reverse":
+			# The broom turns at a plate that goes, and that plate is heard as any other.
+			_sound("seal_ratchet", at + floors.work_at(), 1.1)
+			_discover("plate_drop", at + floors.work_at())
 			_clear_strips()
 			_sound("grown_rattle", at + floors.work_at(), 0.75)
 	if phase == 3 and floors.age >= WakingFloors.BROOM_START and floors.reversing <= 0.0:
@@ -563,6 +585,16 @@ func outlasted() -> Array:
 # A committed warning, or null. For the bots and the checks.
 func blow() -> Node3D:
 	return _blow if is_instance_valid(_blow) else null
+
+
+# Where the next marked blow lands and how far its mark has filled, 0 to 1. Empty while none is coming.
+func coming_blow() -> Dictionary:
+	if blow() == null or _blow.is_done():
+		return {}
+	var at: Vector3 = _blow.centre
+	if phase == 2 and _blow.attack_id == "waking_bite":
+		at += floors.lane_dir * floors.lane_length * 0.5
+	return {"at": at, "share": _blow.warn_fraction()}
 
 
 func active_hazards() -> Array:
@@ -835,7 +867,16 @@ func plate_targets() -> Array[Dictionary]:
 
 
 func objective_text() -> String:
-	return CALLS[phase - 1] if state == FIGHT else super()
+	if state != FIGHT:
+		return super()
+	if phase in [2, 3] and floors != null and floors.open_now():
+		return HOLE_CALL
+	return CRACKED_CALL if phase == 1 and floors != null and floors.leaves.has(WakingFloors.CRACK) else CALLS[phase - 1]
+
+
+# What the line for a stuck player says: the job of this floor, not one for the whole fight.
+func goal_words() -> String:
+	return objective_text()
 
 
 func _row() -> Dictionary:
@@ -855,25 +896,58 @@ func music_state() -> Dictionary:
 	return score
 
 
+# The rim in one cut: how far out and how high above the deck, from its foot over its lip to the wall.
+static func bank_profile() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for j in BANK_STEPS.x:
+		var a := BANK_TURN * j / BANK_STEPS.x
+		out.append(Vector2(BANK_IN + BANK_BEND * sin(a), BANK_BEND * (1.0 - cos(a))))
+	var from := Vector2(BANK_IN + (BANK_BEND - BANK_CURL) * sin(BANK_TURN), BANK_BEND - (BANK_BEND - BANK_CURL) * cos(BANK_TURN))
+	for j in BANK_STEPS.y + 1:
+		var a := lerpf(BANK_TURN, BANK_LIP, float(j) / BANK_STEPS.y)
+		out.append(from + BANK_CURL * Vector2(sin(a), -cos(a)))
+	out.append(Vector2(PAD_RADIUS, BANK_RISE))
+	return out
+
+
+# How high the rim stands under this place. Under the part that bends over, that is its lower face.
 func _bank_rise_at(point: Vector3) -> float:
 	var r := Vector2(point.x - _center.x, point.z - _center.z).length()
 	if r <= BANK_IN or r > PAD_RADIUS:
 		return 0.0
-	var s := clampf((r - BANK_IN) / BANK_RISE, 0.0, 1.0)
-	return BANK_RISE * (1.0 - sqrt(maxf(0.0, 1.0 - s * s)))
+	var out := r - BANK_IN
+	var turn := BANK_BEND * sin(BANK_TURN)
+	if out <= turn:
+		return BANK_BEND - sqrt(BANK_BEND * BANK_BEND - out * out)
+	var middle := (BANK_BEND - BANK_CURL) * sin(BANK_TURN)
+	if out > middle + BANK_CURL:
+		var lip := bank_profile()[-2]
+		return lerpf(lip.y, BANK_RISE, (r - lip.x) / (PAD_RADIUS - lip.x))
+	var x := out - middle
+	return BANK_BEND - (BANK_BEND - BANK_CURL) * cos(BANK_TURN) - sqrt(BANK_CURL * BANK_CURL - x * x)
+
+
+# The faces of a rim with this cut, for the wall the ball rides on. The checks try other cuts with it.
+static func bank_faces(profile: PackedVector2Array) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for i in BANK_SEGMENTS:
+		var from := Vector2.from_angle(TAU * i / BANK_SEGMENTS)
+		var to := Vector2.from_angle(TAU * (i + 1) / BANK_SEGMENTS)
+		for j in profile.size() - 1:
+			var corner: Array[Vector3] = []
+			for at in [profile[j], profile[j + 1]]:
+				for way in [from, to]:
+					corner.append(Vector3(way.x * at.x, at.y, way.y * at.x))
+			for k in [0, 3, 2, 0, 1, 3]:
+				faces.append(corner[k])
+	return faces
 
 
 func _add_bank(body: StaticBody3D) -> void:
 	var top := PAD_THICK * 0.5
 	var profile: Array[Vector2] = []
-	for j in BANK_PROFILE_STEPS + 1:
-		var a := PI * 0.5 * j / BANK_PROFILE_STEPS
-		profile.append(Vector2(BANK_IN + BANK_RISE * sin(a), top + BANK_RISE * (1.0 - cos(a))))
-	# The last plank of the curve still leans out a little, enough to lob a ball over the rim.
-	# Two low courses above it, felt and not seen, send it straight up and back in.
-	profile.append(Vector2(PAD_RADIUS, top + BANK_RISE + 0.8))
-	profile.append(Vector2(PAD_RADIUS - 0.1, top + BANK_RISE + 1.6))
-	var faces := PackedVector3Array()
+	for at in bank_profile():
+		profile.append(at + Vector2(0.0, top))
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in BANK_SEGMENTS:
@@ -888,20 +962,17 @@ func _add_bank(body: StaticBody3D) -> void:
 			var hi1 := Vector3(cos(a1) * q.x, q.y, sin(a1) * q.x)
 			var u0 := float(i) / float(BANK_SEGMENTS) * 16.0
 			var u1 := float(i + 1) / float(BANK_SEGMENTS) * 16.0
-			var v0 := float(j) / float(BANK_PROFILE_STEPS) * 2.0
-			var v1 := float(j + 1) / float(BANK_PROFILE_STEPS) * 2.0
+			var v0 := float(j) / float(profile.size() - 1) * 2.0
+			var v1 := float(j + 1) / float(profile.size() - 1) * 2.0
 			var tri_verts := [lo0, hi1, hi0, lo0, lo1, hi1]
 			var tri_uvs := [Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1), Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1)]
 			for idx in 6:
-				faces.append(tri_verts[idx])
-				if j >= BANK_PROFILE_STEPS:
-					continue
 				surface.set_uv(tri_uvs[idx])
 				surface.add_vertex(tri_verts[idx])
 	var shape := CollisionShape3D.new()
 	shape.name = "RimBank"
 	var trimesh := ConcavePolygonShape3D.new()
-	trimesh.set_faces(faces)
+	trimesh.set_faces(bank_faces(PackedVector2Array(profile)))
 	trimesh.backface_collision = true
 	shape.shape = trimesh
 	body.add_child(shape)
