@@ -94,15 +94,20 @@ func _look() -> Dictionary:
 		"seconds": age - warn_seconds}
 
 
-# Ground the sheet surely covers: below the deepest jag, between its cut ends, and, once it burns,
-# behind the slowest reach of the front.
-func _shows(point: Vector3) -> bool:
+# How far down the bank from the rim.
+func _drop(point: Vector3) -> float:
+	return r_out - Vector2(point.x - centre.x, point.z - centre.z).length()
+
+
+# Once it burns, whether the slowest reach of the front has passed here.
+func _reached(point: Vector3) -> bool:
 	var look := _look()
-	var off := point - centre
-	var drop: float = look.rim - Vector2(off.x, off.z).length()
-	if drop < look.jag_top.y:
-		return false
-	if state != WARN and drop > look.front_mps * look.seconds - look.front_jag:
+	return state == WARN or _drop(point) <= look.front_mps * look.seconds - look.front_jag
+
+
+# Ground the sheet surely covers in the end: below the deepest jag and between its cut ends.
+func _covers(point: Vector3) -> bool:
+	if _drop(point) < JAG_TOP.y:
 		return false
 	var along := sweep_offset(point)
 	return along >= 0.0 and along <= absf(a_to - a_from)
@@ -110,9 +115,13 @@ func _shows(point: Vector3) -> bool:
 
 # Leave the tail of the cooling animation on the bank after it is safe.
 func contains(point: Vector3) -> bool:
+	return will_burn(point) and _reached(point)
+
+
+func will_burn(point: Vector3) -> bool:
 	if Vector2(point.x - centre.x - _dry.x, point.z - centre.z - _dry.y).length() < _dry.z:
 		return false
-	return age < warn_seconds + live_seconds - CRUST_S and super(point) and _shows(point)
+	return age < warn_seconds + live_seconds - CRUST_S and super.contains(point) and _covers(point)
 
 
 # How hot the metal looks, 1 to 0. It holds its colour to the last burn and is black with the first

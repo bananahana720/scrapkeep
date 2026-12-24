@@ -376,6 +376,11 @@ func contains(point: Vector3) -> bool:
 	return above <= reach and above >= -2.0
 
 
+# Whether this point burns now or will before the mark is done.
+func will_burn(point: Vector3) -> bool:
+	return contains(point)
+
+
 func sweep_offset(point: Vector3) -> float:
 	var d := _flat(point - centre)
 	var angle := atan2(d.z, d.x)

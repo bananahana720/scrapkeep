@@ -2447,7 +2447,7 @@ func may_set_down(at: Vector3) -> bool:
 		return false
 	if works.loads.any(func(load) -> bool: return load.visible and (at - load.global_position).slide(Vector3.UP).length() < LOAD_CLEAR):
 		return false
-	return not active_hazards().any(func(mark) -> bool: return mark.contains(at))
+	return SafeReturn.clear_of(active_hazards(), at)
 
 
 func _rescue(ball: Vector3) -> void:

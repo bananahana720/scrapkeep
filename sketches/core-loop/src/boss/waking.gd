@@ -32,11 +32,10 @@ const LOST_AT := 0.96
 const FOUND_AT := 0.79
 const KNOCK_PLACE := "waking_bolts"
 # Where a ball that left the arena comes back: on the last floor so far before the foot of the climb, on every floor this far
-# from the machine, a cart and the edge of a mark, and not where the planks are lower than this.
+# from the machine and a cart, and not where the planks are lower than this.
 const BEFORE_FOOT := 0.5
 const BACK_OFF_MACHINE := 9.0
 const BACK_OFF_CART := 4.0
-const BACK_OFF_MARK := 1.5
 const BACK_UNDER := 4.0
 const BANK_IN := Rim.BANK_IN
 # The cut of the rim is in waking_rim.gd.
@@ -931,10 +930,7 @@ func may_set_down(at: Vector3) -> bool:
 		var planks := floors.ramp_height(flat)
 		if planks > 0.0 and planks < BACK_UNDER:
 			return false
-	for beside: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-		if not super(at + beside * BACK_OFF_MARK):
-			return false
-	return true
+	return super(at)
 
 
 func _warden_spec() -> Dictionary:

@@ -514,7 +514,7 @@ func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
 # Whether a ball may come down at this point of the floor now. A boss adds what the physics cannot show: parts that are on
 # their way, or not solid yet.
 func may_set_down(at: Vector3) -> bool:
-	return not active_hazards().any(func(mark) -> bool: return mark.contains(at))
+	return SafeReturn.clear_of(active_hazards(), at)
 
 
 func live_plating() -> float:

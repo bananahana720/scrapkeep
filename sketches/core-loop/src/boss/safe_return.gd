@@ -25,6 +25,8 @@ const DOWN_M := 0.6
 const TURNS := 12
 # As good as along the ring, not out of it.
 const ALONG := -0.05
+# This far from the edge of a mark.
+const MARK_M := 1.5
 
 
 # The free place nearest to `wish` on the ring round `centre`: room for the ball, a floor below, an open way inwards, and
@@ -77,6 +79,14 @@ static func way(space: PhysicsDirectSpaceState3D, at: Vector3, rolling: Vector3,
 		if turned.normalized().dot(inward) >= ALONG and lies.is_finite() and _open(space, query, lies, lies + turned.normalized() * RUN_M):
 			return turned
 	return inward * level.length()
+
+
+# Whether no mark lies on this point of the floor or right beside it, nor is about to.
+static func clear_of(marks: Array, at: Vector3) -> bool:
+	for beside: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		if marks.any(func(mark) -> bool: return mark.will_burn(at + beside * MARK_M)):
+			return false
+	return true
 
 
 static func _ball() -> PhysicsShapeQueryParameters3D:
