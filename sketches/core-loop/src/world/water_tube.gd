@@ -69,6 +69,18 @@ const PUSH_REACH := 1.6
 # the most it gives. Full back pressure on a climb is 60 m/s², met at over 10 m/s.
 const CURRENT_DRAG := 9.0
 const CURRENT_MAX := 90.0
+# The share of the water's speed that current holds. Above 1 it makes up what a hit took.
+const CURRENT_PACE := 1.35
+# A player whose held way lies this far against the run is braking. The water then also takes a
+# fast ball down toward its carry pace, this hard a metre a second over it and this much at most:
+# with little grip under it the ball's own brake has nothing to push on.
+const BRAKING := 0.5
+const BRAKE_DRAG := 1.5
+const BRAKE_MAX := 40.0
+# The share of the grip left past the turn of a return tube, enough to brake and steer on.
+const FAR_GRIP := 0.25
+# How far the collar at a return tube's way out stands back from the bore.
+const LIP_BACK_M := 0.35
 const STEER := 44.0
 const STEER_UNTIL := 22.0
 const CRUISE := 14.0
@@ -571,6 +583,9 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 				var rim := smoothstep(-course.mouth_m - course.apron_m, -course.mouth_m, s)
 				var bank := 4.4 * shoulder * rim * smoothstep(seam, course.throat(), s)
 				point.y = minf(course.start.y - course.bore.y * 0.55, point.y + bank)
+			# The dry sheet under the water starts below it: flush, its edge catches a ball on the floor.
+			if absi(i) < TROUGH_SIDE and s >= seam - 0.01:
+				point.y -= APRON_SINK
 			row.append(point)
 		out.append(row)
 	return out
@@ -593,15 +608,18 @@ func build_next() -> bool:
 	_made.erase(part)
 	var run := course.first.z * course.water
 	var grip := float(spec["grip"])
+	# Past the turn of a return tube the ball lands hard from the ceiling. Full grip there would drag
+	# it down to the wall's pace at every landing.
+	var far_grip := grip * FAR_GRIP if course.return_m > 0.0 else grip
 	match part:
 		"lead", "tail":
 			add_child(made.body(Vector3.ZERO, run, Vector3.ZERO, grip))
 		"turn":
 			add_child(made.body(course.start, run, course.first.z * course.turn_rate * course.water, grip))
 		"return":
-			add_child(made.body(Vector3.ZERO, course.frame(course.total).basis.z * course.water, Vector3.ZERO, grip))
+			add_child(made.body(Vector3.ZERO, course.frame(course.total).basis.z * course.water, Vector3.ZERO, far_grip))
 		"bend":
-			add_child(made.body(course.bend_at, Vector3.ZERO, course.bend_axis * course.water / course.bend_r, grip))
+			add_child(made.body(course.bend_at, Vector3.ZERO, course.bend_axis * course.water / course.bend_r, far_grip))
 		"rock":
 			add_child(made.body())
 		"bore_mesh":
@@ -749,10 +767,11 @@ func leaves(from: Vector3, to: Vector3) -> bool:
 	return course.leaves(from, to)
 
 
-# What the water adds to a ball that rests or creeps on it. It never slows a ball, and a ball
+# What the water adds to a ball that rests or creeps on it. It slows only a braking ball, and a ball
 # that climbs against the water only feels the wall. Only the upright leg of a return tube also
-# lifts a ball that has fallen away from the wall.
-func push(ball: Vector3, velocity: Vector3) -> Vector3:
+# lifts a ball that has fallen away from the wall. `held` is the level way the player holds:
+# against a braking player a return tube's current only carries them through.
+func push(ball: Vector3, velocity: Vector3, held := Vector3.ZERO) -> Vector3:
 	if not course.contains(ball):
 		return Vector3.ZERO
 	var s := course.locate(ball).x
@@ -760,7 +779,10 @@ func push(ball: Vector3, velocity: Vector3) -> Vector3:
 	# Past the flare of a return tube the water is a current that holds its own pace: up the bend,
 	# over the top and back, a ball that stops pushing or pushes against it still goes through.
 	if course.return_m > 0.0 and s >= 0.0:
-		var lack := course.water * PUSH_UNTIL - velocity.dot(way)
+		if held.dot(way) < -BRAKING:
+			var over := course.water * PUSH_UNTIL - velocity.dot(way)
+			return way * (minf(over * CURRENT_DRAG, CURRENT_MAX) if over > 0.0 else maxf(over * BRAKE_DRAG, -BRAKE_MAX))
+		var lack := course.water * CURRENT_PACE - velocity.dot(way)
 		return way * clampf(lack * CURRENT_DRAG, 0.0, CURRENT_MAX)
 	if not _at_wall(ball):
 		return Vector3.ZERO
@@ -877,7 +899,9 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 			continue
 		var outer := way.ring(s, RIM_M)
 		var collar := SweptRock.new()
-		collar.join(outer, way.ring(s), Vector2(0.0, RIM_M), float(end[1]) < 0.0)
+		# At a return tube's way out the rim falls away, so a ball leaving never catches it.
+		var back := LIP_BACK_M if float(end[1]) < 0.0 and way.return_m > 0.0 else 0.0
+		collar.join(outer, way.ring(s, back), Vector2(0.0, RIM_M), float(end[1]) < 0.0)
 		collar.join(outer, way.ring(s + SLEEVE_M * float(end[1]), RIM_M), Vector2(0.0, SLEEVE_M), float(end[1]) > 0.0)
 		collars.add(collar)
 		out["collar_mesh"].append([collar.arrays(), way.round_m(s)])
