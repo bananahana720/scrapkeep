@@ -490,7 +490,8 @@ func _player_leaves(at: Vector3) -> Dictionary:
 				if here.distance_to(last) > CARRIED_M:
 					carried = ", carried by the game from %s" % last
 				last = here
-				best = maxf(best, here.distance_to(at))
+				# Over the ground only: a high hop between four walls is not a way out.
+				best = maxf(best, Vector2(here.x - at.x, here.z - at.z).length())
 				if best > HELD_M * 2.0:
 					break
 			source.hold = {}
