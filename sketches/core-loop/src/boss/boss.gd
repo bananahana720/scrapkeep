@@ -49,6 +49,7 @@ static var _pickup_mesh: Mesh
 
 const Works := preload("res://src/boss/brindle_works.gd")
 const Backout := preload("res://src/boss/brindle_backout.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const ScooterRush := preload("res://src/boss/scooter_rush.gd")
 const ScooterRoute := preload("res://src/boss/scooter_route.gd")
 const Toss := preload("res://src/boss/crate_toss.gd")
@@ -2531,6 +2532,8 @@ func _cap(part: String):
 
 
 func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
+	# The blow that dazes him is not also the ram that uses the daze.
+	var dazed := stunned()
 	if target.role == "hull" and kind == "ram" and charging() \
 			and float(result.get("punch", 0.0)) >= float(result.get("plating", INF)):
 		clashes += 1
@@ -2542,12 +2545,22 @@ func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
 		if not _cockpit_exposed() and clock - _rebuffed_at >= Rules.REBUFF_GAP:
 			_rebuffed_at = clock
 			works.rebuff(ctx.player.shown_position(), ship.hull.global_position, phase)
-	if target.role == "hull" and result.has("gain"):
+	if target.role == "hull" and kind == "ram" and dazed and _rams_the_core(result):
+		_charge["rammed"] = true
+		works.score(phase, ctx.player.shown_position())
+	elif target.role == "hull" and result.has("gain"):
 		_apply_posture(result)
 	elif target.role == "hull" and not part.begins_with("cap_"):
 		_apply_posture(judge_hit(target, kind, float(result.get("punch", 0.0)), false, 0))
 	elif target.role in ["magnet", "cap"] or part.begins_with("cap_"):
 		_pressure(kind, result)
+
+
+# While he is dazed the marked core takes one ram from a ball at speed, wherever it meets his hull. It is worth
+# what a crash is worth, once for each daze. Never while he passes over a ball: the last piece would leave him in the air.
+func _rams_the_core(result: Dictionary) -> bool:
+	return not _charge.has("rammed") and _backout.height() < 0.1 and bool(result.get("full", false)) \
+		and ctx.player.speed_tier() >= SpeedTier.CRUISE
 
 
 func take_damage(target, _amount: float, full: bool, part: String) -> float:
