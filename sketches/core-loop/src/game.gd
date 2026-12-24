@@ -2290,13 +2290,19 @@ func _step_morning() -> void:
 	_pending_pilot = -1
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
-		# Asking for camp_hub would first make every part of the menu that is still missing.
-		_boot("dawn_left_out camp=%.2f" % (camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0))
+		_boot("dawn_left_out " + _what_camp_lacked(up))
 		screens.sync_play_waiting(false, 1.0)
 		owe_day()
 		go.call()
 	elif from_title:
 		screens.say_starting()
+
+
+# For the log. Asking for camp_hub makes every part of the menu that is still missing, so those come first.
+func _what_camp_lacked(up: bool) -> String:
+	if _menu_step < MENU_STEPS:
+		return "why=menu camp=0.00"
+	return "why=%s camp=%.2f" % ["scene" if up else "far_land" if camp_hub.only_waits() else "slow", camp_hub.how_built()]
 
 
 # Whether the wait for Camp will be worth it, judged by how fast it has grown since it was asked for. The parts of
