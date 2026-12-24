@@ -19,6 +19,10 @@ const FLOATS := 12
 const LANE_BAND_M := 0.12
 
 
+## Batches whose instances lie on the ground, so that they go down with it where it falls in.
+const ON_GROUND := &"lies_on_ground"
+
+
 static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = "GroundScatter"
@@ -54,6 +58,7 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 		multi.buffer = buffer
 		var view := MultiMeshInstance3D.new()
 		view.name = "Scatter_%s" % row["seed"]
+		view.add_to_group(ON_GROUND)
 		view.multimesh = multi
 		# Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
 		view.set_meta("instance_buffer", buffer)
@@ -567,6 +572,7 @@ class Chunked extends Node3D:
 			view.multimesh = multi
 			view.visibility_range_end = float(Rows.RANGE.get(data["kind"], 0.0))
 			view.set_meta("kind", data["kind"])
+			view.add_to_group(ON_GROUND)
 			# Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
 			view.set_meta("instance_buffer", buffer)
 			view.set_meta("origins", data["origins"])

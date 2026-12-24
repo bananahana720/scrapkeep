@@ -1,5 +1,6 @@
 extends Node3D
 
+const Scatter := preload("res://src/world/scatter.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -546,6 +547,7 @@ func _world_litter_batch(label: String, lid: String, buffer: PackedFloat32Array,
 	multi.instance_count = buffer.size() / 12
 	multi.buffer = buffer
 	var view := MultiMeshInstance3D.new()
+	view.add_to_group(Scatter.ON_GROUND)
 	view.name = label
 	view.multimesh = multi
 	view.set_meta("instance_buffer", buffer)
