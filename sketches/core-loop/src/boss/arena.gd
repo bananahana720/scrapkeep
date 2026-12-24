@@ -353,8 +353,8 @@ func _ready() -> void:
 	StandCrew.bind_bowl(self)
 
 
-func step_lighting(phase: int, open: bool, delta: float) -> void:
-	_lights.step(phase, open, delta)
+func step_lighting(phase: int, open: bool, delta: float, fire := -1.0) -> void:
+	_lights.step(phase, open, delta, fire)
 
 
 func _on_arena_child_entered(node: Node) -> void:

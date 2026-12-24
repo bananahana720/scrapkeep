@@ -36,8 +36,16 @@ const LOOSE_SCALE := 1.2
 const VENT_NEAR := 9.5
 const SMASH_HOP := 4.0
 # The machine itself reminds an idle player at 20 s. Only when that did not help is the player stuck.
-# The clock stands still while a mark warns, and the later phases warn far more often, so their waits are shorter.
+# In the crane phase that is plain time. In the later ones the clock stands still while a mark warns, and they
+# warn far more often, so their waits are shorter.
 const STUCK_S := [30.0, 30.0, 15.0, 15.0, 30.0]
+const SHOW_AT := 0.4
+const SHOW_S := 1.9
+const FLARE_S := 0.35
+const SWALLOW_S := 1.2
+const FIRE_LOW := 0.12
+const FIRE_HANG := 0.6
+const FIRE_FLARE := 1.4
 # A crash takes the player far longer to earn than a hit in the phases before.
 const QUOTAS := [0, 4, 4, 3]
 const WALL_NEAR := 5.0
@@ -48,7 +56,14 @@ const LAMP_SCOOTER := Vector3(0.0, 1.5, -1.5)
 const NEAR_SPEED := 17.0
 const FLEE_SPEED := 23.0
 const FLEE_S := 1.5
-const SPIN_S := 0.7
+# How fast he turns at most while he spins out, in radians a second, and how hard he brakes the turn as it comes
+# round. He is solid: his corners sweep with the turn on top of his way, and no point of him may outrun POINT_MPS.
+const SPIN_RATE := 7.5
+const SPIN_BRAKE := 20.0
+const POINT_MPS := 48.0
+const CORNER_M := 2.6
+# On a faster flight than this there is no room for the turn, and he only drives.
+const SPIN_BELOW := 33.0
 # His coat and head as they are drawn on the seat, a hand's breadth smaller. Hat and feather are left out.
 const RIDER_R := 1.6
 const RIDER_H := 3.8
@@ -82,6 +97,8 @@ var reminders := 0
 var _burst: Callable
 var _idle := 0.0
 var _since_gain := 0.0
+var _age := 0.0
+var _since_fed := INF
 var _patience := INF
 var _audio
 var _mouth: Node3D
@@ -110,6 +127,7 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 		var bundle := Load.new()
 		add_child(bundle)
 		bundle.build(ctx.events, _river.dress_part if _river != null else Callable())
+		bundle.strained.connect(_load_strains)
 		loads.append(bundle)
 	_hull = ship.hull
 	add_child(toss)
@@ -168,10 +186,11 @@ func enter(phase: int) -> void:
 	_brushed = null
 	if _river != null:
 		_river.chair.occupied(phase < 4)
-		_river.stoke(phase == 3)
 	if phase == 3 and _lighting != null:
 		_lighting.fit_crash_plates(QUOTAS[phase])
 	_since_gain = 0.0
+	_age = 0.0
+	_since_fed = INF
 	_patience = STUCK_S[phase]
 	if _mouth != null:
 		_mouth.basis = Basis(Vector3.RIGHT, -PI * 0.5)
@@ -191,6 +210,8 @@ func score(phase: int, at: Vector3, part := "cockpit") -> void:
 		return
 	hits += 1
 	_since_gain = 0.0
+	if phase == 1:
+		_since_fed = 0.0
 	if phase in [1, 3] and _lighting != null:
 		_lighting.fracture(hits)
 	if phase == 3:
@@ -243,6 +264,14 @@ func rattle_load(ball: Vector3) -> void:
 	bundle.rattle()
 	if _audio != null:
 		_audio.play_at("slammed", bundle.global_position, -5.0, 1.2, "SFX", "womp")
+
+
+# The load works itself loose on a taut rope: scrap falls off it and its hook groans higher and higher.
+func _load_strains(at: Vector3, share: float) -> void:
+	_burst.call(self, "crack_debris", at, 6 + roundi(6.0 * share))
+	_burst.call(self, "brass_spark", at, 6)
+	if _audio != null:
+		_audio.play_at("slammed", at, -7.0 + 3.0 * share, 1.0 + 0.5 * share, "SFX", "womp")
 
 
 func shake_loose(ball: Vector3) -> int:
@@ -525,6 +554,8 @@ func shed_case(at: Vector3) -> bool:
 
 
 func cooling(dt: float, phase: int, ball: Vector3) -> void:
+	_age += dt
+	_since_fed += dt
 	if _river != null:
 		_river.chair.travel(ball, get_viewport().get_camera_3d(), dt)
 	if phase == 1 or phase == 3:
@@ -540,12 +571,6 @@ func cooling(dt: float, phase: int, ball: Vector3) -> void:
 			var local := _mouth.get_parent_node_3d().global_basis.inverse() * face
 			var turn := Basis.looking_at(local) * Basis(Vector3.RIGHT, -PI * 0.5)
 			_mouth.basis = _mouth.basis.slerp(turn, minf(1.0, dt * 5.0))
-	if phase == 3:
-		_mist -= dt
-		if _mist <= 0.0:
-			_mist = 0.34
-			_burst.call(self, "steam_puff", mouth() + Vector3.UP * 2.6, 12)
-			_burst.call(self, "steam_puff", mouth() + Vector3.UP * 6.0, 6)
 	if phase != 2 or opened == 0:
 		return
 	_mist -= dt
@@ -558,6 +583,16 @@ func cooling(dt: float, phase: int, ball: Vector3) -> void:
 			var angle := (i + (0.15 if _jet % 2 == 0 else 0.85)) * PI / 2.0
 			var at := Vector3.RIGHT.rotated(Vector3.UP, -angle) * (18.0 if _jet % 3 == 0 else 33.0)
 			_burst.call(self, "steam_puff", to_global(at + Vector3.UP * 0.28), 5)
+
+
+# His furnace while he charges: its breath quickens with `effort` and hangs along the way of a run.
+func stoke(dt: float, effort: float, tail := Vector3.INF) -> void:
+	if _river != null:
+		_river.stoke(dt, effort, tail)
+
+
+func smoke() -> Node3D:
+	return _river.smoke if _river != null else null
 
 
 func shutdown() -> void:
@@ -642,8 +677,21 @@ func rev(ship, on: bool) -> void:
 		_audio.play_at("boss_attack_telegraphed", at, -3.0, 1.35, "SFX", "tele_charge")
 
 
+# The furnace mouth is the goal of the crane phase. It shows its fire while the view is on the ship, stands
+# open while a load hangs, flares once when it swallows one and shuts on it.
 func exposed() -> bool:
-	return returning() or not loads[0].is_dead() or not loads[1].is_dead()
+	if _since_fed < SWALLOW_S:
+		return _since_fed < FLARE_S
+	return returning() or not loads[0].is_dead() or not loads[1].is_dead() or (_age >= SHOW_AT and _age < SHOW_AT + SHOW_S)
+
+
+# How hard it burns: 1 with a load on the ball's rope or in the air.
+func fire() -> float:
+	if _since_fed < SWALLOW_S:
+		return FIRE_FLARE if _since_fed < FLARE_S else FIRE_LOW
+	if returning() or loads.any(func(l): return l.hooked and not l.is_dead()):
+		return 1.0
+	return FIRE_HANG if exposed() else FIRE_LOW
 
 
 func returning() -> bool:
@@ -897,12 +945,20 @@ static func landing(arena, ball: Vector3, velocity: Vector3) -> float:
 	return angle + travel / Rules.SCOOTER_RING + side * 0.34
 
 
-# One full turn on the spot of the bump, slowing down as it comes round.
-static func spin_out(eject: Dictionary, clock: float) -> float:
-	var since: float = clock - float(eject.get("spun_at", -INF))
-	if since >= SPIN_S or MotionPrefs.reduced_motion:
-		return 0.0
-	return TAU * (1.0 - pow(1.0 - since / SPIN_S, 2.0))
+# A bump throws him into one full turn.
+static func spin(eject: Dictionary) -> void:
+	eject["spin_left"] = 0.0 if MotionPrefs.reduced_motion or float(eject.get("flee", FLEE_SPEED)) > SPIN_BELOW else TAU
+
+
+# Which way he faces after this step on his ring. While he spins the road does not steer him: turn and steering never add up.
+static func facing_on_ring(eject: Dictionary, yaw: float, ahead: Vector3, speed: float, delta: float) -> float:
+	var left := float(eject.get("spin_left", 0.0))
+	if left <= 0.0:
+		return scooter_facing(yaw, ahead, delta * 1.6).get_euler().y
+	var rate := minf(minf(SPIN_RATE, (POINT_MPS - speed) / CORNER_M), sqrt(2.0 * SPIN_BRAKE * left) + 0.5)
+	var step := minf(left, rate * delta)
+	eject["spin_left"] = left - step
+	return yaw + step
 
 
 # He looks over his shoulder at a ball that comes close, and leans on the horn. Closer is quicker and shriller.

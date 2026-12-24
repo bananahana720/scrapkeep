@@ -105,6 +105,7 @@ var _cap_mats: Array = []
 var _model_cranes: Array = []
 var _model_armour: Array = []
 var _model_magnets: Array = []
+var _magnet_shakes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _model_magnet_meshes: Array = []
 var _model_bow_ram: MeshInstance3D
 var _model_hull: MeshInstance3D
@@ -436,6 +437,11 @@ func step_magnet_motion(delta: float) -> void:
 		rig.step(delta, vel)
 
 
+# Where the magnet is seen.
+func drawn_magnet(i: int) -> Vector3:
+	return (_model_magnets[i] as Node3D).global_position if model != null else (magnets[i] as Node3D).global_position
+
+
 func magnet_motion_rig(i: int) -> PropMotionRig:
 	return _magnet_rigs[i] if i >= 0 and i < _magnet_rigs.size() else null
 
@@ -467,6 +473,10 @@ func _follow_drawn_parts() -> void:
 		if not live:
 			continue
 		var at: Transform3D = node.global_transform
+		var magnet := _model_magnet_meshes.find(node)
+		if magnet >= 0:
+			# The lens does not feel the rattle.
+			at.origin -= _magnet_shakes[magnet]
 		var box: AABB = row[2]
 		var scale := at.basis.get_scale().abs()
 		body.global_transform = Transform3D(at.basis.orthonormalized(), at * box.get_center())
@@ -753,20 +763,22 @@ func rewind_magnet(released: Vector3, rest: Vector3, hazard, elapsed: float) -> 
 	return at
 
 
-func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
+# `shake` moves only what is drawn.
+func set_magnet(i: int, at: Vector3, glow: float, hazard = null, shake := Vector3.ZERO) -> void:
 	magnets[i].move_to(at)
 	var mat: StandardMaterial3D = _magnet_mats[i]
 	mat.emission_enabled = true
 	mat.emission = FIRE
 	mat.emission_energy_multiplier = FlashGuard.emit(maxf(0.0, 2.5 * glow))
+	_magnet_shakes[i] = shake
 	if model != null:
-		(_model_magnets[i] as Node3D).global_position = at
+		(_model_magnets[i] as Node3D).global_position = at + shake
 		BossModel.signal_glow(_model_magnet_meshes[i], FIRE, 2.5 * glow)
 	var from := pivot(i)
 	_fields[i].place(hazard, from, at, _reduced_motion())
 	from = _booms[i].deploy(from, at, hazard, _reduced_motion(), _counterweight if i == 0 else Vector3.ZERO, _buckle)
 	var cable: MeshInstance3D = _cables[i]
-	var span := at - from
+	var span := at + shake - from
 	if span.length() < 0.1:
 		cable.visible = false
 		return

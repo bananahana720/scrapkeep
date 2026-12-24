@@ -1,0 +1,4 @@
+#!/bin/sh
+# A private word or a home path in the message is published as well.
+set -eu
+exec node "$(git rev-parse --show-toplevel)/scripts/private-commit.mjs" --message "$1"

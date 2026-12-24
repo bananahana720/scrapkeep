@@ -49,6 +49,7 @@ static var _pickup_mesh: Mesh
 
 const Works := preload("res://src/boss/brindle_works.gd")
 const Backout := preload("res://src/boss/brindle_backout.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const ScooterRush := preload("res://src/boss/scooter_rush.gd")
 const ScooterRoute := preload("res://src/boss/scooter_route.gd")
 const Toss := preload("res://src/boss/crate_toss.gd")
@@ -393,7 +394,7 @@ func advance(delta: float) -> void:
 	arena.step(clock)
 	var focus: Node3D = works.nearest(ball, phase) if phase < 3 else (scooter if phase == 4 else ship.hull)
 	works.nudge(delta, focus, phase_clock)
-	if _open_to_gain():
+	if _open_to_gain() or (phase == 1 and _up_and_fighting()):
 		works.no_gain(delta)
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
@@ -411,6 +412,7 @@ func advance(delta: float) -> void:
 				_step_furnace(delta)
 			3:
 				_step_charges(delta, ball)
+				_stoke(delta)
 		_was_reeling = reeling()
 		_maybe_turn_phase()
 	elif state == EJECT:
@@ -832,7 +834,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 			works.score(phase, works.mouth(), ship.magnets[i].point_id)
 			if clock < _braked_until:
 				return
-	ship.set_magnet(i, at, glow * FlashGuard.spike(0.5, 1.0), h)
+	ship.set_magnet(i, at, glow * FlashGuard.spike(0.5, 1.0), h, works.loads[i].magnet_shake())
 
 
 func _head(h, angle: float, r: float) -> Vector3:
@@ -1520,6 +1522,21 @@ func _clear_arc(from: Vector3, launch: Vector3) -> bool:
 	return true
 
 
+# What the furnace gives away: slow breaths at rest, quick ones before he goes, a trail on the run.
+func _stoke(delta: float) -> void:
+	var tail := Vector3.INF
+	var effort := 0.0
+	match _charge.get("state", CHARGE_REST):
+		CHARGE_RUN:
+			tail = ship.global_position - (ship.heading as Vector3) * Requisition.HULL.z * 0.5
+		CHARGE_BRACE:
+			var h = _charge.get("hazard")
+			effort = clampf(0.3 + 0.7 * h.age / h.warn_seconds, 0.0, 1.0) if is_instance_valid(h) else 0.0
+		CHARGE_REST:
+			effort = 0.35 if ship.revving() else 0.0
+	works.stoke(delta, effort, tail)
+
+
 func _step_charges(delta: float, ball: Vector3) -> void:
 	match _charge.get("state", CHARGE_REST):
 		CHARGE_REST, CHARGE_RECOVER, CHARGE_STUN, CHARGE_HOOK:
@@ -2005,8 +2022,8 @@ func _step_scooter(delta: float) -> void:
 		ahead = drift.normalized()
 	var slowed: bool = clock < float(_eject.get("slow_until", -1.0))
 	var roll := sin(clock * 24.0) * 0.14 * EnemyMotion.motion_scale if slowed else 0.0
-	_eject["yaw"] = Works.scooter_facing(float(_eject.get("yaw", scooter.rotation.y)), ahead, delta * 1.6).get_euler().y
-	scooter.move_to(at, Basis(Vector3.UP, _eject["yaw"] + Works.spin_out(_eject, clock)) * Basis(Vector3.FORWARD, roll))
+	_eject["yaw"] = Works.facing_on_ring(_eject, float(_eject.get("yaw", scooter.rotation.y)), ahead, speed, delta)
+	scooter.move_to(at, Basis(Vector3.UP, _eject["yaw"]) * Basis(Vector3.FORWARD, roll))
 	works.honk(at, ctx.player.shown_position(), delta)
 	_eject["puff_t"] = float(_eject.get("puff_t", 0.0)) + delta
 	if float(_eject["puff_t"]) >= 0.22 and is_instance_valid(arena):
@@ -2064,6 +2081,7 @@ func _step_rush(delta: float) -> bool:
 			if not ctx.calm:
 				_throw_aside(_rush.mark, ball)
 	_eject.erase("yaw")
+	_eject.erase("spin_left")
 	var next := _rush.advance(delta)
 	if _rush.running() and not _rush_ghost:
 		_rush_ghost = true
@@ -2175,7 +2193,7 @@ func _catch_scooter(kind: String) -> void:
 	if works.shed_case(scooter.global_position):
 		_eject["flee"] = maxf(Works.FLEE_SPEED, ctx.player.planar_velocity().length() + FLEE_LEAD)
 		_eject["boost_until"] = clock + Works.FLEE_S
-		_eject["spun_at"] = clock
+		Works.spin(_eject)
 		_spill_case()
 		return
 	_defeat("stomp" if kind == "stomp" or _from_above(scooter) else kind, scooter.global_position, scooter.last_damage_source)
@@ -2534,6 +2552,8 @@ func _cap(part: String):
 
 
 func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
+	# The blow that dazes him is not also the ram that uses the daze.
+	var dazed := stunned()
 	if target.role == "hull" and kind == "ram" and charging() \
 			and float(result.get("punch", 0.0)) >= float(result.get("plating", INF)):
 		clashes += 1
@@ -2545,12 +2565,22 @@ func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
 		if not _cockpit_exposed() and clock - _rebuffed_at >= Rules.REBUFF_GAP:
 			_rebuffed_at = clock
 			works.rebuff(ctx.player.shown_position(), ship.hull.global_position, phase)
-	if target.role == "hull" and result.has("gain"):
+	if target.role == "hull" and kind == "ram" and dazed and _rams_the_core(result):
+		_charge["rammed"] = true
+		works.score(phase, ctx.player.shown_position())
+	elif target.role == "hull" and result.has("gain"):
 		_apply_posture(result)
 	elif target.role == "hull" and not part.begins_with("cap_"):
 		_apply_posture(judge_hit(target, kind, float(result.get("punch", 0.0)), false, 0))
 	elif target.role in ["magnet", "cap"] or part.begins_with("cap_"):
 		_pressure(kind, result)
+
+
+# While he is dazed the marked core takes one ram from a ball at speed, wherever it meets his hull. It is worth
+# what a crash is worth, once for each daze. Never while he passes over a ball: the last piece would leave him in the air.
+func _rams_the_core(result: Dictionary) -> bool:
+	return not _charge.has("rammed") and _backout.height() < 0.1 and bool(result.get("full", false)) \
+		and ctx.player.speed_tier() >= SpeedTier.CRUISE
 
 
 func take_damage(target, _amount: float, full: bool, part: String) -> float:
@@ -2714,7 +2744,7 @@ func _present_opening(delta: float) -> void:
 		_last_open = clock
 	var seconds := maxf(stagger_left(), float(_charge.timer) if stunned() else 0.0)
 	ship.step_cockpit(open, chunk_cracked(), seconds, delta)
-	arena.step_lighting(phase, works.exposed() if phase == 1 else charge_coming(), delta)
+	arena.step_lighting(phase, works.exposed() if phase == 1 else charge_coming(), delta, works.fire() if phase == 1 else -1.0)
 
 
 func plate_reading() -> Dictionary:
@@ -2724,7 +2754,11 @@ func plate_reading() -> Dictionary:
 
 # Whether the player could gain something now: not while he is down, turns to the next phase or warns.
 func _open_to_gain() -> bool:
-	return not (_in_transition() or stunned() or staggered() or active_hazards().any(func(h): return not h.is_live()))
+	return _up_and_fighting() and not active_hazards().any(func(h): return not h.is_live())
+
+
+func _up_and_fighting() -> bool:
+	return not (_in_transition() or stunned() or staggered())
 
 
 func charge_coming() -> bool:

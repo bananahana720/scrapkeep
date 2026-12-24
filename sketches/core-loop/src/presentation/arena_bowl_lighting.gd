@@ -1,12 +1,27 @@
 extends Node
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Parts := preload("res://src/presentation/brindle_parts.gd")
 const FURNACE := preload("res://assets/models/world_one/fd_furnace_mouth.glb")
 const Fx := preload("res://src/presentation/fx_library.gd")
 
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
+
 const PLATE_FLIGHT := 1.5
+const ROAR := "res://assets/audio/world/camp_fire.wav"
+const ROAR_DB := -4.0
+const ROAR_PITCH := 0.55
+# How far the mouth has to turn from the lens before its light climbs to the crown, and back.
+const AWAY := Vector2(-0.1, 0.15)
+const CROWN := Vector3(0.0, 3.5, 2.6)
+# The doors never quite meet: at rest the fire shows in the gap.
+const AJAR := 0.1
+const FIRE_RADIUS := 2.05
+const FIRE_DEEP := 0.35
+const FIRE_COLOURS := [Color("6e2a0c"), Color("ff7a1c"), Color("ffb347"), Color("ffe2a6")]
+const SPARK_S := 0.28
 
 # Only the cupola, its doors and the nearby deck react to pressure. Preserve
 # the player's daylight, sky and fog throughout the entire fight.
@@ -21,6 +36,12 @@ var _open := false
 var _travel := 0.0
 var _audio
 var _world: Node
+var _fire := 0.0
+var _away := false
+var _climb := 0.0
+var _roar: AudioStreamPlayer3D
+var _sheet: MeshInstance3D
+var _spark := 0.0
 
 
 func bind(world: Node, _environment: Environment) -> void:
@@ -41,10 +62,17 @@ func mount(mouth: Node3D) -> void:
 		_plates.append(shell.find_child("Plate_%d" % (i + 1), true, false))
 	_bolted = _plates[0].transform
 	_lamp = _session_light("BrindleThroat", 3.2)
+	_fire = 0.0
+	_away = false
+	_climb = 0.0
+	_roar = FoleyAudio.spatial_player("FurnaceRoar", FoleyAudio.looped_wav(ROAR, true), FoleyAudio.sfx_bus(), -80.0, 16.0, 140.0, mouth)
+	_roar.pitch_scale = ROAR_PITCH
+	_sheet = _fire_sheet(mouth)
 	_mouth.tree_exiting.connect(extinguish, CONNECT_ONE_SHOT)
 
 
-func step(_phase: int, open: bool, delta: float) -> void:
+# `fire` is how hard the furnace burns. Below nothing it only follows its doors.
+func step(_phase: int, open: bool, delta: float, fire := -1.0) -> void:
 	if not is_instance_valid(_mouth):
 		return
 	if open and not _open:
@@ -56,15 +84,91 @@ func step(_phase: int, open: bool, delta: float) -> void:
 	_travel = move_toward(_travel, float(open), delta * 2.6)
 	var amount := float(open) if MotionPrefs.reduced_motion else smoothstep(0.0, 1.0, _travel)
 	for i in 2:
-		_doors[i].rotation.y = (-1.0 if i else 1.0) * amount * 1.34
-	amount = maxf(amount, _heat * 0.8)
+		_doors[i].rotation.y = (-1.0 if i else 1.0) * maxf(amount, AJAR if fire >= 0.0 else 0.0) * 1.34
+	_fire = lerpf(_fire, maxf(fire, 0.0), 1.0 - exp(-delta / 0.09))
+	amount = maxf(amount if fire < 0.0 else _fire, _heat * 0.8)
+	_sound(amount if fire >= 0.0 else 0.0)
+	_sheet.visible = fire >= 0.0
+	_sheet.material_override.albedo_color = _fire_colour(FlashGuard.spike(minf(_fire, 1.0), _fire))
+	_throw_sparks(delta, fire)
+	_climb = move_toward(_climb, float(fire >= 0.0 and _faces_away()), delta * 4.0)
 	if amount > 0.0:
-		# The recessed firebrick back is 2.5 m behind the door.
-		_lamp.global_position = _mouth.to_global(Vector3.DOWN * 1.15)
+		# The recessed firebrick back is 2.5 m behind the door. From behind the light shows over the crown.
+		_lamp.global_position = _mouth.to_global(Vector3.DOWN * 1.15).lerp(_crown(), smoothstep(0.0, 1.0, _climb))
 		_lamp.light_energy = FlashGuard.spike(4.0, 12.0) * amount
 		_lamp.show()
 	elif _lamp.visible:
 		extinguish()
+
+
+# What it shows: how far the doors stand open, how hard it burns and whether its light is over the crown.
+func throat() -> Dictionary:
+	return {"open": _travel, "fire": _fire, "over": _climb}
+
+
+# On top of the furnace and to its back, so that the roof and the rear wall catch the light.
+func _crown() -> Vector3:
+	return _mouth.global_position + Vector3.UP * CROWN.y - _mouth.global_basis.y.slide(Vector3.UP).normalized() * CROWN.z
+
+
+# A round sheet of fire just behind the doors, made like the embers behind the crash plates.
+func _fire_sheet(mouth: Node3D) -> MeshInstance3D:
+	var disc := CylinderMesh.new()
+	disc.top_radius = FIRE_RADIUS
+	disc.bottom_radius = FIRE_RADIUS
+	disc.height = 0.04
+	disc.radial_segments = 24
+	disc.rings = 1
+	var built := ArrayMesh.new()
+	built.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, disc.get_mesh_arrays())
+	# The worn iron's own blotches break the fire up, so that it is no painted disc.
+	var burning := Palette.unshaded(FIRE_COLOURS[0])
+	burning.albedo_texture = Palette.look_texture("rusted-salvaged-plate-worn", true)
+	var sheet := MeshInstance3D.new()
+	sheet.name = "ThroatFire"
+	sheet.mesh = built
+	sheet.material_override = burning
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mouth.add_child(sheet)
+	sheet.position = Vector3.DOWN * FIRE_DEEP
+	sheet.hide()
+	return sheet
+
+
+# Dull at rest, orange for a hanging load, yellow for a hooked one, pale for the one flare.
+static func _fire_colour(heat: float) -> Color:
+	var stops := [0.1, 0.6, 1.0, 1.4]
+	for i in 3:
+		if heat <= stops[i + 1]:
+			return FIRE_COLOURS[i].lerp(FIRE_COLOURS[i + 1], clampf(inverse_lerp(stops[i], stops[i + 1], heat), 0.0, 1.0))
+	return FIRE_COLOURS[3]
+
+
+# Sparks over the roof while it burns for a load, so that it is seen from behind as well.
+func _throw_sparks(delta: float, fire: float) -> void:
+	_spark -= delta
+	if fire < 0.5 or _spark > 0.0 or MotionPrefs.reduced_motion:
+		return
+	_spark = SPARK_S
+	Fx.burst(_mouth, "brass_spark", _mouth.global_position + Vector3.UP * (CROWN.y + 0.6), 5 if fire < 1.0 else 9)
+
+
+func _faces_away() -> bool:
+	var lens := _mouth.get_viewport().get_camera_3d()
+	if lens == null:
+		return false
+	var facing := _mouth.global_position.direction_to(lens.global_position).dot(_mouth.global_basis.y.normalized())
+	_away = facing < (AWAY.y if _away else AWAY.x)
+	return _away
+
+
+func _sound(loud: float) -> void:
+	if loud < 0.02:
+		_roar.stop()
+		return
+	_roar.volume_db = ROAR_DB + linear_to_db(clampf(loud, 0.0, 1.0))
+	if not _roar.playing:
+		_roar.play()
 
 
 # Use the same iron shoes as the cranes. One flies free per crash.

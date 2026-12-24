@@ -1,7 +1,11 @@
 extends AnimatableBody3D
 
+# On a taut rope the load works loose. `share` runs to 1 as it tears off.
+signal strained(at: Vector3, share: float)
+
 const Augments := preload("res://src/movement/augments.gd")
 const BUNDLE := preload("res://assets/models/world_one/fd_bundle.glb")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const HANDLE_RADIUS := 2.05
@@ -10,6 +14,15 @@ const SURGE := 0.75
 const SWING := 3.4
 const CLUTCH_TRAVEL := 0.3
 const FLIGHT := 1.05
+# Seconds on a taut rope until the load tears off by itself. Time counts, not force: he follows the ball's pull.
+const STRAIN := 1.0
+const CREAKS := 4
+# A rope this much shorter than its length hangs through.
+const TAUT_M := 0.35
+const SHAKE_FIRST_M := 0.14
+const SHAKE_M := 0.36
+# With reduced motion the magnet over it swings this much of its way.
+const CALM_SHARE := 0.5
 const DROP_GRAVITY := 34.0
 enum { EMPTY, LIFT, HANG, FLUNG, SPENT, DROPPED }
 
@@ -17,6 +30,8 @@ var hooked := false
 var hooks := 0
 var stolen := 0
 var _released := false
+var _strain := 0.0
+var _taut := false
 var _state := EMPTY
 var _time := 0.0
 var _velocity := Vector3.ZERO
@@ -78,6 +93,9 @@ func anchor_velocity() -> Vector3:
 func retire() -> void:
 	_state = EMPTY
 	_released = false
+	_strain = 0.0
+	_taut = false
+	_bundle.position = Vector3.ZERO
 	hooked = false
 	hide()
 	collision_layer = 0
@@ -143,6 +161,7 @@ func lift(ball: Vector3, amount: int) -> void:
 	_slack = Vector3.ZERO
 	_swing = 0.0
 	_turn = 0.0
+	_strain = 0.0
 	_state = LIFT
 	_time = 0.0
 	global_position = ball
@@ -195,14 +214,21 @@ func step(dt: float, magnet: Vector3, mouth: Vector3, ball: Vector3, velocity: V
 		_bundle.rotation = Vector3(angle, _time * 0.8, 0.0)
 		_velocity = (global_position - before) / dt
 		_cable(magnet)
+		_work_loose(dt, attached and f >= 1.0, ball, kit)
 		if f >= 1.0:
 			_state = HANG
 			collision_layer = Augments.GRAPPLE_HANDLE_MASK
 			var ram := not attached and _rams(ball, velocity, dt)
-			if _released or ram:
+			var torn := _strain >= STRAIN
+			if _released or ram or torn:
 				_start = global_position
-				_duration = FLIGHT if _released else FLIGHT + 1.6
+				_duration = FLIGHT if _released or torn else FLIGHT + 1.6
+				if torn and attached:
+					# The hook comes away with nothing left to hold it. The ball rolls on as it was.
+					kit.drop_line()
 				_released = false
+				_strain = 0.0
+				_bundle.position = Vector3.ZERO
 				_time = 0.0
 				_state = FLUNG
 				collision_layer = 0
@@ -218,6 +244,31 @@ func step(dt: float, magnet: Vector3, mouth: Vector3, ball: Vector3, velocity: V
 	_time = 0.0
 	hide()
 	return true
+
+
+func _work_loose(dt: float, attached: bool, ball: Vector3, kit) -> void:
+	var was := _strain
+	_taut = attached and ball.distance_to(global_position) >= kit.rope - TAUT_M
+	if _taut:
+		_strain = minf(STRAIN, _strain + dt)
+		# The first sign comes with the first pull, so that it is felt at once.
+		if ceili(_strain / STRAIN * CREAKS) > ceili(was / STRAIN * CREAKS):
+			strained.emit(global_position, _strain / STRAIN)
+	else:
+		_strain = maxf(0.0, _strain - 0.5 * dt)
+	_bundle.position = Vector3.ZERO if MotionPrefs.reduced_motion or _strain <= 0.0 else _shake()
+
+
+func _shake() -> Vector3:
+	return Vector3(sin(_time * 61.0), sin(_time * 47.0 + 1.0), sin(_time * 53.0 + 2.0)) * lerpf(SHAKE_FIRST_M, SHAKE_M, _strain / STRAIN)
+
+
+# The magnet over it rattles along while the rope is taut, where the ball does not cover it. Only drawn:
+# magnet, hook and load are where they were.
+func magnet_shake() -> Vector3:
+	if not _taut or _state != HANG:
+		return Vector3.ZERO
+	return _shake() * (CALM_SHARE if MotionPrefs.reduced_motion else 1.0)
 
 
 # Count contact at the two surfaces. Sweep the next tick so a fast

@@ -1139,7 +1139,8 @@ func _step_actuators(state: Dictionary, line_active: bool, casting: bool) -> voi
 			summary["guide_m"] = guide_m
 			summary["toggle_deg"] = toggle_deg
 		"kest":
-			var in_flight := casting or _dry_age >= 0.0 or _empty_way() >= 0.0
+			# Thrown at nothing it flies open: folded, the rope hides it.
+			var in_flight := casting or _dry_age >= 0.0
 			var fluke_deg := -50.0 if in_flight else 0.0
 			var trolley_m := 0.24 * skill_t if _skill_pulse_age >= 0.0 else (0.08 if hooked else 0.0)
 			_pose_bone_slide(mount_skeleton, _mount_rest, "trolley", Vector3(0.0, trolley_m, 0.0))
