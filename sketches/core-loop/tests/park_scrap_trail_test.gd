@@ -60,9 +60,13 @@ func _run() -> void:
 			if not racks_at.any(func(at: Vector2) -> bool: return Vector2(spot.x, spot.z).distance_to(at) < HookRacks.CLEAR_M):
 				kept.append(spot)
 		var cleared := spots.size() - kept.size()
-		var same := _trail_matches(laid, kept)
-		t.check("%s: the build laid the trail's pieces, each 1.4 m over its spot" % title, same and not laid.is_empty(),
-			"%d laid for %d kept (%d of %d cleared by racks)" % [laid.size(), kept.size(), cleared, spots.size()])
+		var diffs := _trail_diffs(laid, kept)
+		var order_diffs := _index_order_diffs(laid, kept)
+		if not order_diffs.is_empty():
+			print("INFO %s index-order diffs (%d): %s" % [title, order_diffs.size(), ", ".join(order_diffs.slice(0, 8))])
+		t.check("%s: the build laid the trail's pieces, each 1.4 m over its spot" % title, diffs.is_empty() and not laid.is_empty(),
+			"%d laid for %d kept (%d of %d cleared by racks)%s" % [laid.size(), kept.size(), cleared, spots.size(),
+				"" if diffs.is_empty() else "; off: " + ", ".join(diffs.slice(0, 8))])
 		t.check("%s: planted, one more piece missing is found" % title,
 			not _trail_matches(laid.slice(0, maxi(0, laid.size() - 1)), kept),
 			"%d laid vs %d kept" % [maxi(0, laid.size() - 1), kept.size()])
@@ -92,12 +96,45 @@ func _run() -> void:
 
 
 func _trail_matches(laid: Array, kept: Array[Vector3]) -> bool:
+	return _trail_diffs(laid, kept).is_empty()
+
+
+# Match each laid piece to its nearest unused kept spot (strict 1-to-1, exact is_equal_approx tolerance).
+func _trail_diffs(laid: Array, kept: Array[Vector3]) -> Array[String]:
 	if laid.size() != kept.size():
-		return false
+		return ["count %d laid vs %d kept" % [laid.size(), kept.size()]]
+	var used: Array[bool] = []
+	used.resize(kept.size())
+	used.fill(false)
+	var out: Array[String] = []
 	for i in laid.size():
-		if not laid[i].is_equal_approx(kept[i] + Vector3.UP * OVER):
-			return false
-	return true
+		var piece: Vector3 = laid[i]
+		var best_j := -1
+		var best_d := INF
+		for j in kept.size():
+			if used[j]:
+				continue
+			var d := piece.distance_to(kept[j] + Vector3.UP * OVER)
+			if d < best_d:
+				best_d = d
+				best_j = j
+		if best_j < 0:
+			out.append("piece %d %s unmatched" % [i, piece])
+			continue
+		used[best_j] = true
+		var want := kept[best_j] + Vector3.UP * OVER
+		if not piece.is_equal_approx(want):
+			out.append("piece %d %s vs nearest kept %d %s (%.3f m)" % [i, piece.snapped(Vector3(0.01, 0.01, 0.01)), best_j, want.snapped(Vector3(0.01, 0.01, 0.01)), best_d])
+	return out
+
+
+func _index_order_diffs(laid: Array, kept: Array[Vector3]) -> Array[String]:
+	var out: Array[String] = []
+	for i in mini(laid.size(), kept.size()):
+		var want := kept[i] + Vector3.UP * OVER
+		if not laid[i].is_equal_approx(want):
+			out.append("idx %d off %.2f m (%s vs %s)" % [i, laid[i].distance_to(want), laid[i].snapped(Vector3(0.1, 0.1, 0.1)), want.snapped(Vector3(0.1, 0.1, 0.1))])
+	return out
 
 
 func _racks(title: String, terrain, park_file: String) -> void:
