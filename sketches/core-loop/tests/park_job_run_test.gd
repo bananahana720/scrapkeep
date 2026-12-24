@@ -2,6 +2,7 @@ extends SceneTree
 # smoke: solo timeout=300s
 
 const Game := preload("res://src/game.gd")
+const Sample := preload("res://tests/support/park_sample.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Modifier := preload("res://src/world/events/stage_modifier.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
@@ -42,6 +43,8 @@ func _run() -> void:
 		seed_n += 1
 	game.run.run_seed = seed_n
 	game.run.pocket_draw_cache = {}
+	# The shipped monsoon row is off (park_events.gd); switch this run's copy on as the sample.
+	Sample.switch_on(game.ctx.terrain.map_for(4).park, ["afternoon_monsoon"])
 	game.world.set_physics_process(false)
 	game.player.set_physics_process(false)
 	game.camera.set_physics_process(false)
@@ -55,6 +58,9 @@ func _run() -> void:
 	for frame in 900:
 		if not game.flow.sealed:
 			break
+		# Only his own machine opens the Sinkhole's Warden; a slam on the closed hull does nothing.
+		if not game.flow.warden.staggered():
+			game.flow.warden.open_guard(6.0)
 		game.player.smash_landing = game.flow.warden
 		game.ctx.spawner.strike(game.flow.warden, "slam", 1.0e6)
 		game.player.smash_landing = null

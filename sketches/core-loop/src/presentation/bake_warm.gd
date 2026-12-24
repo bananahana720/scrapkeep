@@ -67,6 +67,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
+const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HitRing := preload("res://src/presentation/hit_ring.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
@@ -478,6 +479,10 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 		_extra_queue.append({"kind": "combat_group", "id": "brindle_status"})
 	if not _scheduled.has("combat_extras"):
 		_scheduled["combat_extras"] = true
+		# A weapon's pod is dressed as it is picked up, so the dressed model is drawn here, not the file.
+		for id: String in ActiveDefs.ROWS:
+			var kind: Script = ActiveDefs.ROWS[id].kind
+			_extra_queue.append({"kind": "active", "id": id, "path": String(kind.get_script_constant_map().get("MODEL_PATH", ""))})
 		for group_id in ["enemy_status", "element_field_0", "element_field_1", "panel_sils", "roll_warm_panels"]:
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
 		for group_id in ["roll_warm_chunks_0", "roll_warm_chunks_1", "roll_warm_chunks_2", "enemy_motion_core"]:
@@ -759,6 +764,21 @@ func _step_extra(step: Dictionary) -> Node3D:
 			return holder
 		"combat_group":
 			return _step_combat_group(String(step["id"]))
+		"active":
+			var model: Node3D = ActiveDefs.ROWS[step["id"]].kind.instantiate_model()
+			if model == null:
+				return null
+			var holder := _make_extra_holder("active")
+			holder.add_child(model)
+			for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+				if view.mesh == null:
+					continue
+				for i in view.mesh.get_surface_count():
+					var mat := view.get_active_material(i)
+					if mat != null:
+						_stage_kept.append(mat)
+			_uncull(holder)
+			return holder
 	return null
 
 
@@ -1042,7 +1062,7 @@ func _prefetch_paths() -> void:
 		if item is String and _request_threaded(item):
 			return
 	for step in _extra_queue:
-		if step.kind in ["glb", "glb_hold"] and _request_threaded(step.path):
+		if step.kind in ["glb", "glb_hold", "active"] and _request_threaded(step.path):
 			return
 
 

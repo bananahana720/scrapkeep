@@ -29,12 +29,15 @@ const FALL := 26.0
 const FALLS_ASIDE := 7.0
 const WEDGE_SIZE := Vector3(1.1, 1.7, 2.8)
 const WEDGE_AHEAD_M := 2.0
-# Throw aside and slightly forward so the freed chock clears the chase camera instead of flying back into it.
-const WEDGE_FLIES := Vector3(9.5, 9.5, 1.5)
+# Shares of the car's speed: aside, up and ahead. The strain of the cable throws it, off the line and away from
+# the rider, and a faster ball finds it as far out of its way as a slow one.
+const WEDGE_THROW := Vector3(0.45, 0.1, 0.3)
 const WEDGE_SPIN := Vector3(9.0, 4.0, 6.0)
 const SHAKE_S := 0.5
 const SHAKE_RAD := 0.22
 const SLIPS_M := 0.7
+
+var wedge_throw := WEDGE_THROW
 
 var _from := Vector3.ZERO
 var _way := Vector3.ZERO
@@ -66,7 +69,7 @@ func setup(from: Vector3, to: Vector3, car_row: Dictionary) -> void:
 	if ResourceLoader.exists(MODEL):
 		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
 		for view: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
-			view.material_override = _tarred()
+			view.material_override = _timber(TAR)
 		ClearViewProps.mark(model)
 		_car.add_child(model)
 	add_child(_car)
@@ -107,6 +110,11 @@ func loose() -> bool:
 # Where the car hangs on the cable, or falls after it.
 func where() -> Vector3:
 	return _car.position
+
+
+# Where the wedge sits or flies: its length along z, WEDGE_SIZE times the car's size.
+func wedge() -> Transform3D:
+	return _wedge.transform
 
 
 # The least speed of a ride on this cable, or 0 while nothing pulls.
@@ -167,16 +175,16 @@ func _show(since: float) -> void:
 	var chock := _rest() + _way * WEDGE_AHEAD_M * _size + Vector3.UP * slip
 	var turn := Basis.looking_at(-_way, Vector3.UP) * Basis(Vector3.RIGHT, slip * 0.5 / _size)
 	if _loose:
-		chock += facing * WEDGE_FLIES * since + Vector3.DOWN * FALL * 0.5 * since * since
+		chock += facing * wedge_throw * _speed * since + Vector3.DOWN * FALL * 0.5 * since * since
 		turn = turn * Basis.from_euler(WEDGE_SPIN * since)
 	_wedge.visible = _car.visible
 	_wedge.transform = Transform3D(turn.scaled(Vector3.ONE * _size), chock)
 
 
-static func _tarred() -> StandardMaterial3D:
+static func _timber(tint: Color) -> StandardMaterial3D:
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
-	paint.albedo_color = TAR
+	paint.albedo_color = tint
 	paint.albedo_texture = load(TIMBER % "albedo")
 	paint.normal_enabled = true
 	paint.normal_texture = load(TIMBER % "normal")
