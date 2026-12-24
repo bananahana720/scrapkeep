@@ -43,6 +43,7 @@ Import: second pass crashed (SIGABRT), no stamp written. The native horde_steppe
 | plant_lost-page | red as wanted, planted check failed | 1 | 65 |
 | plant_line-comes-straight-back | red as wanted, planted check failed | 1 | 47 |
 | load-check --all | red | 1 | 1 |
+| load-check --all --base d8e5eca0 (rerun) | green | 0 | 126 |
 
 ## Failing lines
 
@@ -165,5 +166,5 @@ Node.js v22.24.0
 - All five planted faults failed their named check. unit_suite is also red without a plant, so its exit code alone proves nothing there.
 - machine_bodies was killed at the 400 s limit, with three other tests running; one check had already failed. It was not rerun.
 - ink_outline exits 0 and prints PASS, but has a SCRIPT ERROR.
-- load-check --all as written stops at once: this shallow clone has no base commit. It is rerun with `--base d8e5eca0`, which still reads every script.
+- load-check --all as written stops at once: this shallow clone has no base commit. Rerun with `--base d8e5eca0`, which still reads every script: `load check: 0 changed and 3803 using them load`.
 - Not proven: pictures, sound, frame times, the native crowd library. No pull request (the worker file says none).
