@@ -25,6 +25,7 @@ const EVENT_FAMILIES_PATH := "res://src/world/events/families.gd"
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PARK_MAP_PATH := "res://src/world/park/park_map.gd"
 const Tuning := preload("res://src/movement/tuning.gd")
+const WedgeRescue := preload("res://src/core/wedge_rescue.gd")
 
 
 enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, VICTORY, LAP }
@@ -44,6 +45,8 @@ const NET_DAMP := 0.5
 var ctx
 var start_card
 var _pick_waits := false
+# Frees a ball that solid bodies hold fast.
+var wedged = WedgeRescue.new()
 const START_CARD_TOP := 160.0
 const BRIEFING_CENTRE := 0.6
 var beacon
@@ -1580,6 +1583,7 @@ func physics_step(delta: float) -> void:
 			return
 		if _exit_ride.gives >= 0:
 			ctx.build.gates.take(_exit_ride.gives)
+	wedged.step(delta, ctx)
 	var ball: Vector3 = ctx.player.ball_position()
 	if state == STAGE and _stop_at.is_finite():
 		_seen_s = _seen_s + delta if _warden_before_the_eyes() else 0.0
